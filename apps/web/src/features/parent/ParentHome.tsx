@@ -57,6 +57,16 @@ export function ParentHome() {
       </header>
 
       <div className="mx-auto max-w-[680px] px-4 pt-4">
+        <Link to="/parent/calendar" className="mb-4 flex min-h-14 items-center gap-3 rounded-xl bg-card px-4 py-3 shadow-card transition-transform active:scale-[.98]">
+          <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-lg bg-tint text-accent-ink">
+            <Icon name="document" className="size-5" />
+          </span>
+          <span className="min-w-0 flex-1">
+            <b className="block text-headline font-semibold">원 일정</b>
+            <span className="text-footnote text-ink2">행사와 준비할 날을 확인해요</span>
+          </span>
+          <Icon name="chevR" className="size-4 text-ink2" />
+        </Link>
         {todo.length > 0 && (
           <section aria-label="함께 확인해요" className="mb-4 overflow-hidden rounded-xl bg-card shadow-card">
             <h2 className="px-4 pt-4 text-callout font-bold text-ink">함께 확인해요 <span className="ml-1 text-footnote text-accent-ink">{todo.length}건</span></h2>

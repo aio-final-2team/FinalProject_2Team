@@ -28,6 +28,7 @@ import { NewRequestPage } from "@/features/parent/NewRequestPage";
 import { NotificationsPage } from "@/features/parent/NotificationsPage";
 import { RequestDetailPage } from "@/features/parent/RequestDetailPage";
 import { RequestsPage } from "@/features/parent/RequestsPage";
+import { ParentCalendar } from "@/features/parent/ParentCalendar";
 import { ParentLayout } from "@/layouts/ParentLayout";
 import { StaffLayout } from "@/layouts/StaffLayout";
 import { StateView } from "@/components/StateView";
@@ -114,6 +115,7 @@ export const router = createBrowserRouter([
       { path: "home", element: <ParentHome /> },
       { path: "notifications", element: <NotificationsPage /> },
       { path: "memory", element: <MemoryPage role="parent" /> },
+      { path: "calendar", element: <ParentCalendar /> },
       { path: "feed", element: <FeedScreen role="parent" /> },
       { path: "album", element: <Navigate to="/parent/feed?tab=mine" replace /> },
       { path: "requests", element: <RequestsPage /> },

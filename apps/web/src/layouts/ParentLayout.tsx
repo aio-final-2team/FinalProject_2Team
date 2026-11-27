@@ -19,6 +19,7 @@ export function ParentLayout() {
   ];
   const desktopItems = [
     items[0],
+    { to: "/parent/calendar", icon: "document", label: "원 일정" },
     items[1],
     { to: "/parent/requests/new", icon: "write", label: "새 요청 쓰기" },
     items[2],
