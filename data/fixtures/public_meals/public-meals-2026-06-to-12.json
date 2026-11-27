@@ -10339,6 +10339,34 @@
     "meal_date_status": "예정"
   },
   {
+    "id": "junggu-kindergarten-2026-12-01",
+    "date": "2026-12-01",
+    "institution": "서울 중구 어린이·사회복지급식관리지원센터",
+    "institution_type": "유치원 표준식단",
+    "region": "서울 중구",
+    "age_group": "유치원 공통",
+    "source_type": "센터 공개 유치원 표준 예정 식단표",
+    "source_url": "https://www.junggu.seoul.kr/content.do?cid=1490463515&cmsid=14231&mode=view",
+    "lunch": [
+      "쌀밥",
+      "감자된장국 ⑤⑥",
+      "임연수엿장구이 ⑤⑥",
+      "시금치나물 ⑤⑥",
+      "김치 ⑨"
+    ],
+    "morning_snack": [
+      "채소스틱[파프리카],",
+      "떠먹는요구르트 ②"
+    ],
+    "afternoon_snack": [
+      "떡[증편], 차 or",
+      "빵[크로와상]①②⑥, 우유②"
+    ],
+    "source_attachment_url": "https://www.junggu.seoul.kr/cwsboard/board.do?mode=download&bid=457&cid=1490463515&fileIndex=4&filename=149046_202611181042436183.hwp",
+    "source_published": "2026-11-18",
+    "meal_date_status": "예정"
+  },
+  {
     "id": "yongin-2026-12-01",
     "date": "2026-12-01",
     "institution": "용인시어린이급식관리지원센터",
@@ -10368,6 +10396,32 @@
       "generation_tool": "ImageGen",
       "prompt": "Create one original photorealistic Korean preschool lunch record photograph for dataset sample 41, no visible labels. Reproduce the following publicly listed meal exactly, slash separators indicate individual dishes as appropriate, bracketed text indicates optional alternatives omit them, and event names in angle brackets are metadata and not dishes. Korean names: 보리밥/깍두기/부추된장국/*참치두부스테이크/숙주나물. The visual main dish is 참치두부스테이크. A child-size stainless steel lunch tray, small realistically plated portions, muted neutral cafeteria table, diffused daylight, overhead with gentle tilt. Put soup or noodle soup in one larger well or simple stainless bowl, condiments beside the appropriate food, and use a small stainless side cup if needed for a listed item. Entire tray and extra side vessel fully inside a landscape 4:3 frame with padding. Dishes visually recognizable and separated, natural textures, plausible serving utensils absent. Candid realistic school meal documentation, no people, no signage, no text, no logos and no foods beyond the listed meal."
     }
+  },
+  {
+    "id": "junggu-kindergarten-2026-12-02",
+    "date": "2026-12-02",
+    "institution": "서울 중구 어린이·사회복지급식관리지원센터",
+    "institution_type": "유치원 표준식단",
+    "region": "서울 중구",
+    "age_group": "유치원 공통",
+    "source_type": "센터 공개 유치원 표준 예정 식단표",
+    "source_url": "https://www.junggu.seoul.kr/content.do?cid=1490463515&cmsid=14231&mode=view",
+    "lunch": [
+      "잡곡밥",
+      "양배추맑은국 ⑤⑥",
+      "닭볶음탕 ⑤⑥⑮",
+      "미나리나물 ⑤⑥",
+      "김치 ⑨"
+    ],
+    "morning_snack": [
+      "흑임자죽"
+    ],
+    "afternoon_snack": [
+      "물만두 ⑤⑥⑩, 요구르트 ②"
+    ],
+    "source_attachment_url": "https://www.junggu.seoul.kr/cwsboard/board.do?mode=download&bid=457&cid=1490463515&fileIndex=4&filename=149046_202611181042436183.hwp",
+    "source_published": "2026-11-18",
+    "meal_date_status": "예정"
   },
   {
     "id": "yongin-2026-12-02",
@@ -10402,6 +10456,32 @@
     }
   },
   {
+    "id": "junggu-kindergarten-2026-12-03",
+    "date": "2026-12-03",
+    "institution": "서울 중구 어린이·사회복지급식관리지원센터",
+    "institution_type": "유치원 표준식단",
+    "region": "서울 중구",
+    "age_group": "유치원 공통",
+    "source_type": "센터 공개 유치원 표준 예정 식단표",
+    "source_url": "https://www.junggu.seoul.kr/content.do?cid=1490463515&cmsid=14231&mode=view",
+    "lunch": [
+      "돈까스덮밥 ①⑤⑥⑩",
+      "뭇국 ⑤⑥",
+      "명엽채조림 ⑤⑥",
+      "도토리묵상추무침 ⑤⑥",
+      "김치 ⑨"
+    ],
+    "morning_snack": [
+      "과일[단감], 우유 ②"
+    ],
+    "afternoon_snack": [
+      "찐단호박, 주스"
+    ],
+    "source_attachment_url": "https://www.junggu.seoul.kr/cwsboard/board.do?mode=download&bid=457&cid=1490463515&fileIndex=4&filename=149046_202611181042436183.hwp",
+    "source_published": "2026-11-18",
+    "meal_date_status": "예정"
+  },
+  {
     "id": "yongin-2026-12-03",
     "date": "2026-12-03",
     "institution": "용인시어린이급식관리지원센터",
@@ -10434,6 +10514,32 @@
     }
   },
   {
+    "id": "junggu-kindergarten-2026-12-04",
+    "date": "2026-12-04",
+    "institution": "서울 중구 어린이·사회복지급식관리지원센터",
+    "institution_type": "유치원 표준식단",
+    "region": "서울 중구",
+    "age_group": "유치원 공통",
+    "source_type": "센터 공개 유치원 표준 예정 식단표",
+    "source_url": "https://www.junggu.seoul.kr/content.do?cid=1490463515&cmsid=14231&mode=view",
+    "lunch": [
+      "잡곡밥",
+      "미역된장국 ⑤⑥",
+      "쇠고기찹스테이크 ⑤⑥⑫⑯",
+      "세발나물무침 ⑤⑥",
+      "김치 ⑨"
+    ],
+    "morning_snack": [
+      "과일[블루베리]"
+    ],
+    "afternoon_snack": [
+      "빵[핑거스틱] ①②⑥, 우유"
+    ],
+    "source_attachment_url": "https://www.junggu.seoul.kr/cwsboard/board.do?mode=download&bid=457&cid=1490463515&fileIndex=4&filename=149046_202611181042436183.hwp",
+    "source_published": "2026-11-18",
+    "meal_date_status": "예정"
+  },
+  {
     "id": "yongin-2026-12-04",
     "date": "2026-12-04",
     "institution": "용인시어린이급식관리지원센터",
@@ -10459,6 +10565,29 @@
     "meal_date_status": "예정"
   },
   {
+    "id": "junggu-kindergarten-2026-12-05",
+    "date": "2026-12-05",
+    "institution": "서울 중구 어린이·사회복지급식관리지원센터",
+    "institution_type": "유치원 표준식단",
+    "region": "서울 중구",
+    "age_group": "유치원 공통",
+    "source_type": "센터 공개 유치원 표준 예정 식단표",
+    "source_url": "https://www.junggu.seoul.kr/content.do?cid=1490463515&cmsid=14231&mode=view",
+    "lunch": [
+      "수제비 ⑤⑥",
+      "김치 ⑨"
+    ],
+    "morning_snack": [
+      "(오곡)시리얼, 우유 ②"
+    ],
+    "afternoon_snack": [
+      "과일샐러드 ②"
+    ],
+    "source_attachment_url": "https://www.junggu.seoul.kr/cwsboard/board.do?mode=download&bid=457&cid=1490463515&fileIndex=4&filename=149046_202611181042436183.hwp",
+    "source_published": "2026-11-18",
+    "meal_date_status": "예정"
+  },
+  {
     "id": "yongin-2026-12-05",
     "date": "2026-12-05",
     "institution": "용인시어린이급식관리지원센터",
@@ -10479,6 +10608,32 @@
     "afternoon_snack": [],
     "source_attachment_url": "https://www.yongin.go.kr/component/file/ND_fileDownload.do?q_fileId=4ca315d2-d136-41d7-b07b-5bf6980710cc&q_fileSn=527216",
     "source_published": "2026-11-20",
+    "meal_date_status": "예정"
+  },
+  {
+    "id": "junggu-kindergarten-2026-12-07",
+    "date": "2026-12-07",
+    "institution": "서울 중구 어린이·사회복지급식관리지원센터",
+    "institution_type": "유치원 표준식단",
+    "region": "서울 중구",
+    "age_group": "유치원 공통",
+    "source_type": "센터 공개 유치원 표준 예정 식단표",
+    "source_url": "https://www.junggu.seoul.kr/content.do?cid=1490463515&cmsid=14231&mode=view",
+    "lunch": [
+      "쌀밥",
+      "근대된장국 ⑤⑥",
+      "닭다리살구이 ⑤⑥⑮",
+      "연근조림 ⑤⑥",
+      "김치 ⑨"
+    ],
+    "morning_snack": [
+      "방울토마토 ⑫, 저염치즈 ②"
+    ],
+    "afternoon_snack": [
+      "(꼬치)어묵탕 ⑤⑥"
+    ],
+    "source_attachment_url": "https://www.junggu.seoul.kr/cwsboard/board.do?mode=download&bid=457&cid=1490463515&fileIndex=4&filename=149046_202611181042436183.hwp",
+    "source_published": "2026-11-18",
     "meal_date_status": "예정"
   },
   {
@@ -10507,6 +10662,33 @@
     "meal_date_status": "예정"
   },
   {
+    "id": "junggu-kindergarten-2026-12-08",
+    "date": "2026-12-08",
+    "institution": "서울 중구 어린이·사회복지급식관리지원센터",
+    "institution_type": "유치원 표준식단",
+    "region": "서울 중구",
+    "age_group": "유치원 공통",
+    "source_type": "센터 공개 유치원 표준 예정 식단표",
+    "source_url": "https://www.junggu.seoul.kr/content.do?cid=1490463515&cmsid=14231&mode=view",
+    "lunch": [
+      "잡곡밥",
+      "팽이버섯맑은국 ⑤⑥",
+      "오징어채소볶음 ⑤⑥⑰",
+      "유채나물",
+      "김치 ⑨"
+    ],
+    "morning_snack": [
+      "과일[딸기], 견과류[아몬드슬라이스]"
+    ],
+    "afternoon_snack": [
+      "떡[바람떡], 우유 ② or",
+      "빵[소보로빵]①②④⑥, 우유②"
+    ],
+    "source_attachment_url": "https://www.junggu.seoul.kr/cwsboard/board.do?mode=download&bid=457&cid=1490463515&fileIndex=4&filename=149046_202611181042436183.hwp",
+    "source_published": "2026-11-18",
+    "meal_date_status": "예정"
+  },
+  {
     "id": "yongin-2026-12-08",
     "date": "2026-12-08",
     "institution": "용인시어린이급식관리지원센터",
@@ -10529,6 +10711,32 @@
     ],
     "source_attachment_url": "https://www.yongin.go.kr/component/file/ND_fileDownload.do?q_fileId=4ca315d2-d136-41d7-b07b-5bf6980710cc&q_fileSn=527216",
     "source_published": "2026-11-20",
+    "meal_date_status": "예정"
+  },
+  {
+    "id": "junggu-kindergarten-2026-12-09",
+    "date": "2026-12-09",
+    "institution": "서울 중구 어린이·사회복지급식관리지원센터",
+    "institution_type": "유치원 표준식단",
+    "region": "서울 중구",
+    "age_group": "유치원 공통",
+    "source_type": "센터 공개 유치원 표준 예정 식단표",
+    "source_url": "https://www.junggu.seoul.kr/content.do?cid=1490463515&cmsid=14231&mode=view",
+    "lunch": [
+      "쌀밥",
+      "봄동된장국 ⑤⑥",
+      "돼지고기장조림 ⑤⑥⑩",
+      "브로콜리두부무침 ⑤⑥",
+      "김치 ⑨"
+    ],
+    "morning_snack": [
+      "오트밀죽 ②"
+    ],
+    "afternoon_snack": [
+      "잔치국수 ⑤⑥"
+    ],
+    "source_attachment_url": "https://www.junggu.seoul.kr/cwsboard/board.do?mode=download&bid=457&cid=1490463515&fileIndex=4&filename=149046_202611181042436183.hwp",
+    "source_published": "2026-11-18",
     "meal_date_status": "예정"
   },
   {
@@ -10564,6 +10772,32 @@
     }
   },
   {
+    "id": "junggu-kindergarten-2026-12-10",
+    "date": "2026-12-10",
+    "institution": "서울 중구 어린이·사회복지급식관리지원센터",
+    "institution_type": "유치원 표준식단",
+    "region": "서울 중구",
+    "age_group": "유치원 공통",
+    "source_type": "센터 공개 유치원 표준 예정 식단표",
+    "source_url": "https://www.junggu.seoul.kr/content.do?cid=1490463515&cmsid=14231&mode=view",
+    "lunch": [
+      "닭살자장밥 ⑤⑥⑮",
+      "호박새우젓국 ⑨",
+      "달걀찜 ①",
+      "참나물무침 ⑤⑥",
+      "김치 ⑨"
+    ],
+    "morning_snack": [
+      "과일[감귤], 우유 ②"
+    ],
+    "afternoon_snack": [
+      "찐고구마, 요구르트 ②"
+    ],
+    "source_attachment_url": "https://www.junggu.seoul.kr/cwsboard/board.do?mode=download&bid=457&cid=1490463515&fileIndex=4&filename=149046_202611181042436183.hwp",
+    "source_published": "2026-11-18",
+    "meal_date_status": "예정"
+  },
+  {
     "id": "yongin-2026-12-10",
     "date": "2026-12-10",
     "institution": "용인시어린이급식관리지원센터",
@@ -10596,6 +10830,32 @@
     }
   },
   {
+    "id": "junggu-kindergarten-2026-12-11",
+    "date": "2026-12-11",
+    "institution": "서울 중구 어린이·사회복지급식관리지원센터",
+    "institution_type": "유치원 표준식단",
+    "region": "서울 중구",
+    "age_group": "유치원 공통",
+    "source_type": "센터 공개 유치원 표준 예정 식단표",
+    "source_url": "https://www.junggu.seoul.kr/content.do?cid=1490463515&cmsid=14231&mode=view",
+    "lunch": [
+      "쌀밥",
+      "유부맑은국 ⑤",
+      "미트볼케첩조림 ①⑤⑥⑩⑫⑯",
+      "부추사과무침 ⑤⑥",
+      "김치 ⑨"
+    ],
+    "morning_snack": [
+      "과일[골드키위]"
+    ],
+    "afternoon_snack": [
+      "빵[롤빵] ①②⑥, 우유 ②"
+    ],
+    "source_attachment_url": "https://www.junggu.seoul.kr/cwsboard/board.do?mode=download&bid=457&cid=1490463515&fileIndex=4&filename=149046_202611181042436183.hwp",
+    "source_published": "2026-11-18",
+    "meal_date_status": "예정"
+  },
+  {
     "id": "yongin-2026-12-11",
     "date": "2026-12-11",
     "institution": "용인시어린이급식관리지원센터",
@@ -10622,6 +10882,30 @@
     "meal_date_status": "예정"
   },
   {
+    "id": "junggu-kindergarten-2026-12-12",
+    "date": "2026-12-12",
+    "institution": "서울 중구 어린이·사회복지급식관리지원센터",
+    "institution_type": "유치원 표준식단",
+    "region": "서울 중구",
+    "age_group": "유치원 공통",
+    "source_type": "센터 공개 유치원 표준 예정 식단표",
+    "source_url": "https://www.junggu.seoul.kr/content.do?cid=1490463515&cmsid=14231&mode=view",
+    "lunch": [
+      "새우채소볶음밥 ⑤⑥⑨",
+      "맑은장국 ⑤⑥",
+      "김치 ⑨"
+    ],
+    "morning_snack": [
+      "우유(미숫가루) ②⑤"
+    ],
+    "afternoon_snack": [
+      "삶은달걀 ①, 차"
+    ],
+    "source_attachment_url": "https://www.junggu.seoul.kr/cwsboard/board.do?mode=download&bid=457&cid=1490463515&fileIndex=4&filename=149046_202611181042436183.hwp",
+    "source_published": "2026-11-18",
+    "meal_date_status": "예정"
+  },
+  {
     "id": "yongin-2026-12-12",
     "date": "2026-12-12",
     "institution": "용인시어린이급식관리지원센터",
@@ -10642,6 +10926,32 @@
     "afternoon_snack": [],
     "source_attachment_url": "https://www.yongin.go.kr/component/file/ND_fileDownload.do?q_fileId=4ca315d2-d136-41d7-b07b-5bf6980710cc&q_fileSn=527216",
     "source_published": "2026-11-20",
+    "meal_date_status": "예정"
+  },
+  {
+    "id": "junggu-kindergarten-2026-12-14",
+    "date": "2026-12-14",
+    "institution": "서울 중구 어린이·사회복지급식관리지원센터",
+    "institution_type": "유치원 표준식단",
+    "region": "서울 중구",
+    "age_group": "유치원 공통",
+    "source_type": "센터 공개 유치원 표준 예정 식단표",
+    "source_url": "https://www.junggu.seoul.kr/content.do?cid=1490463515&cmsid=14231&mode=view",
+    "lunch": [
+      "잡곡밥",
+      "황탯국 ⑤⑥",
+      "돼지불고기 ⑤⑥⑩",
+      "배추들깨나물 ⑤⑥",
+      "김치 ⑨"
+    ],
+    "morning_snack": [
+      "과일[사과], 우유 ②"
+    ],
+    "afternoon_snack": [
+      "우엉주먹밥 ⑤⑥, 차"
+    ],
+    "source_attachment_url": "https://www.junggu.seoul.kr/cwsboard/board.do?mode=download&bid=457&cid=1490463515&fileIndex=4&filename=149046_202611181042436183.hwp",
+    "source_published": "2026-11-18",
     "meal_date_status": "예정"
   },
   {
@@ -10676,6 +10986,34 @@
     }
   },
   {
+    "id": "junggu-kindergarten-2026-12-15",
+    "date": "2026-12-15",
+    "institution": "서울 중구 어린이·사회복지급식관리지원센터",
+    "institution_type": "유치원 표준식단",
+    "region": "서울 중구",
+    "age_group": "유치원 공통",
+    "source_type": "센터 공개 유치원 표준 예정 식단표",
+    "source_url": "https://www.junggu.seoul.kr/content.do?cid=1490463515&cmsid=14231&mode=view",
+    "lunch": [
+      "쌀밥",
+      "얼갈이된장국 ⑤⑥",
+      "삼치카레구이 ⑤⑥",
+      "콩나물무침 ⑤",
+      "김치 ⑨"
+    ],
+    "morning_snack": [
+      "채소스틱[오이],",
+      "떠먹는요구르트 ②"
+    ],
+    "afternoon_snack": [
+      "떡볶이 ⑤⑥, 차 or",
+      "빵[잼샌드위치]①②⑥, 우유②"
+    ],
+    "source_attachment_url": "https://www.junggu.seoul.kr/cwsboard/board.do?mode=download&bid=457&cid=1490463515&fileIndex=4&filename=149046_202611181042436183.hwp",
+    "source_published": "2026-11-18",
+    "meal_date_status": "예정"
+  },
+  {
     "id": "yongin-2026-12-15",
     "date": "2026-12-15",
     "institution": "용인시어린이급식관리지원센터",
@@ -10700,6 +11038,32 @@
     ],
     "source_attachment_url": "https://www.yongin.go.kr/component/file/ND_fileDownload.do?q_fileId=4ca315d2-d136-41d7-b07b-5bf6980710cc&q_fileSn=527216",
     "source_published": "2026-11-20",
+    "meal_date_status": "예정"
+  },
+  {
+    "id": "junggu-kindergarten-2026-12-16",
+    "date": "2026-12-16",
+    "institution": "서울 중구 어린이·사회복지급식관리지원센터",
+    "institution_type": "유치원 표준식단",
+    "region": "서울 중구",
+    "age_group": "유치원 공통",
+    "source_type": "센터 공개 유치원 표준 예정 식단표",
+    "source_url": "https://www.junggu.seoul.kr/content.do?cid=1490463515&cmsid=14231&mode=view",
+    "lunch": [
+      "잡곡밥",
+      "닭곰탕 ⑮",
+      "두부조림 ⑤⑥",
+      "청경채나물 ⑤⑥",
+      "김치 ⑨"
+    ],
+    "morning_snack": [
+      "찹쌀김가루죽"
+    ],
+    "afternoon_snack": [
+      "호빵 ①②⑤⑥, 요구르트"
+    ],
+    "source_attachment_url": "https://www.junggu.seoul.kr/cwsboard/board.do?mode=download&bid=457&cid=1490463515&fileIndex=4&filename=149046_202611181042436183.hwp",
+    "source_published": "2026-11-18",
     "meal_date_status": "예정"
   },
   {
@@ -10729,6 +11093,32 @@
     "meal_date_status": "예정"
   },
   {
+    "id": "junggu-kindergarten-2026-12-17",
+    "date": "2026-12-17",
+    "institution": "서울 중구 어린이·사회복지급식관리지원센터",
+    "institution_type": "유치원 표준식단",
+    "region": "서울 중구",
+    "age_group": "유치원 공통",
+    "source_type": "센터 공개 유치원 표준 예정 식단표",
+    "source_url": "https://www.junggu.seoul.kr/content.do?cid=1490463515&cmsid=14231&mode=view",
+    "lunch": [
+      "돼지고기목살필라프 ⑤⑥⑩⑱",
+      "시래기된장국 ⑤⑥",
+      "어묵볶음 ⑤⑥",
+      "무나물",
+      "김치 ⑨"
+    ],
+    "morning_snack": [
+      "과일[바나나], 우유 ②"
+    ],
+    "afternoon_snack": [
+      "감자채전 ⑤, 차"
+    ],
+    "source_attachment_url": "https://www.junggu.seoul.kr/cwsboard/board.do?mode=download&bid=457&cid=1490463515&fileIndex=4&filename=149046_202611181042436183.hwp",
+    "source_published": "2026-11-18",
+    "meal_date_status": "예정"
+  },
+  {
     "id": "yongin-2026-12-17",
     "date": "2026-12-17",
     "institution": "용인시어린이급식관리지원센터",
@@ -10755,6 +11145,33 @@
     "meal_date_status": "예정"
   },
   {
+    "id": "junggu-kindergarten-2026-12-18",
+    "date": "2026-12-18",
+    "institution": "서울 중구 어린이·사회복지급식관리지원센터",
+    "institution_type": "유치원 표준식단",
+    "region": "서울 중구",
+    "age_group": "유치원 공통",
+    "source_type": "센터 공개 유치원 표준 예정 식단표",
+    "source_url": "https://www.junggu.seoul.kr/content.do?cid=1490463515&cmsid=14231&mode=view",
+    "lunch": [
+      "잡곡밥",
+      "(숭늉)",
+      "쇠고기단호박조림 ⑤⑥⑯",
+      "취나물무침 ⑤⑥",
+      "김치 ⑨"
+    ],
+    "morning_snack": [
+      "과일[감귤]"
+    ],
+    "afternoon_snack": [
+      "빵[카스테라] ①②⑥,",
+      "우유 ②"
+    ],
+    "source_attachment_url": "https://www.junggu.seoul.kr/cwsboard/board.do?mode=download&bid=457&cid=1490463515&fileIndex=4&filename=149046_202611181042436183.hwp",
+    "source_published": "2026-11-18",
+    "meal_date_status": "예정"
+  },
+  {
     "id": "yongin-2026-12-18",
     "date": "2026-12-18",
     "institution": "용인시어린이급식관리지원센터",
@@ -10778,6 +11195,29 @@
     ],
     "source_attachment_url": "https://www.yongin.go.kr/component/file/ND_fileDownload.do?q_fileId=4ca315d2-d136-41d7-b07b-5bf6980710cc&q_fileSn=527216",
     "source_published": "2026-11-20",
+    "meal_date_status": "예정"
+  },
+  {
+    "id": "junggu-kindergarten-2026-12-19",
+    "date": "2026-12-19",
+    "institution": "서울 중구 어린이·사회복지급식관리지원센터",
+    "institution_type": "유치원 표준식단",
+    "region": "서울 중구",
+    "age_group": "유치원 공통",
+    "source_type": "센터 공개 유치원 표준 예정 식단표",
+    "source_url": "https://www.junggu.seoul.kr/content.do?cid=1490463515&cmsid=14231&mode=view",
+    "lunch": [
+      "로제스파게티 ②⑥⑫",
+      "피클 ⑬"
+    ],
+    "morning_snack": [
+      "(오곡)시리얼, 우유 ②"
+    ],
+    "afternoon_snack": [
+      "과일샐러드 ①⑤"
+    ],
+    "source_attachment_url": "https://www.junggu.seoul.kr/cwsboard/board.do?mode=download&bid=457&cid=1490463515&fileIndex=4&filename=149046_202611181042436183.hwp",
+    "source_published": "2026-11-18",
     "meal_date_status": "예정"
   },
   {
@@ -10810,6 +11250,32 @@
     }
   },
   {
+    "id": "junggu-kindergarten-2026-12-21",
+    "date": "2026-12-21",
+    "institution": "서울 중구 어린이·사회복지급식관리지원센터",
+    "institution_type": "유치원 표준식단",
+    "region": "서울 중구",
+    "age_group": "유치원 공통",
+    "source_type": "센터 공개 유치원 표준 예정 식단표",
+    "source_url": "https://www.junggu.seoul.kr/content.do?cid=1490463515&cmsid=14231&mode=view",
+    "lunch": [
+      "쌀밥",
+      "미역국 ⑤⑥",
+      "오리훈제구이*머스타드소스",
+      "봄동무침 ⑤⑥",
+      "김치 ⑨"
+    ],
+    "morning_snack": [
+      "방울토마토 ⑫, 저염치즈 ②"
+    ],
+    "afternoon_snack": [
+      "볶음우동 ⑤⑥⑱, 차"
+    ],
+    "source_attachment_url": "https://www.junggu.seoul.kr/cwsboard/board.do?mode=download&bid=457&cid=1490463515&fileIndex=4&filename=149046_202611181042436183.hwp",
+    "source_published": "2026-11-18",
+    "meal_date_status": "예정"
+  },
+  {
     "id": "yongin-2026-12-21",
     "date": "2026-12-21",
     "institution": "용인시어린이급식관리지원센터",
@@ -10832,6 +11298,33 @@
     ],
     "source_attachment_url": "https://www.yongin.go.kr/component/file/ND_fileDownload.do?q_fileId=4ca315d2-d136-41d7-b07b-5bf6980710cc&q_fileSn=527216",
     "source_published": "2026-11-20",
+    "meal_date_status": "예정"
+  },
+  {
+    "id": "junggu-kindergarten-2026-12-22",
+    "date": "2026-12-22",
+    "institution": "서울 중구 어린이·사회복지급식관리지원센터",
+    "institution_type": "유치원 표준식단",
+    "region": "서울 중구",
+    "age_group": "유치원 공통",
+    "source_type": "센터 공개 유치원 표준 예정 식단표",
+    "source_url": "https://www.junggu.seoul.kr/content.do?cid=1490463515&cmsid=14231&mode=view",
+    "lunch": [
+      "잡곡밥",
+      "우거지된장국 ⑤⑥",
+      "고등어무조림 ⑤⑥⑦",
+      "숙주나물 ⑤⑥",
+      "김치 ⑨"
+    ],
+    "morning_snack": [
+      "과일[골드키위], 동지팥죽 ⑤"
+    ],
+    "afternoon_snack": [
+      "떡[무지개떡], 우유 ②or",
+      "빵[밤식빵]①②⑥, 우유 ②"
+    ],
+    "source_attachment_url": "https://www.junggu.seoul.kr/cwsboard/board.do?mode=download&bid=457&cid=1490463515&fileIndex=4&filename=149046_202611181042436183.hwp",
+    "source_published": "2026-11-18",
     "meal_date_status": "예정"
   },
   {
@@ -10865,6 +11358,32 @@
       "generation_tool": "ImageGen",
       "prompt": "Create one original photorealistic Korean preschool lunch record photograph for dataset sample 48, no visible labels. Reproduce the following publicly listed meal exactly, slash separators indicate individual dishes as appropriate, bracketed text indicates optional alternatives omit them, and event names in angle brackets are metadata and not dishes. Korean names: 흑미밥/깍두기/백김치찌개/쇠고기떡찜/[쇠고기찜]/취나물무침. The visual main dish is 쇠고기떡찜. A child-size stainless steel lunch tray, small realistically plated portions, neutral soft side daylight, medium brown wood table, slight overhead tilt. Put soup or noodle soup in one larger well or simple stainless bowl, condiments beside the appropriate food, and use a small stainless side cup if needed for a listed item. Entire tray and extra side vessel fully inside a landscape 4:3 frame with padding. Dishes visually recognizable and separated, natural textures, plausible serving utensils absent. Candid realistic school meal documentation, no people, no signage, no text, no logos and no foods beyond the listed meal."
     }
+  },
+  {
+    "id": "junggu-kindergarten-2026-12-23",
+    "date": "2026-12-23",
+    "institution": "서울 중구 어린이·사회복지급식관리지원센터",
+    "institution_type": "유치원 표준식단",
+    "region": "서울 중구",
+    "age_group": "유치원 공통",
+    "source_type": "센터 공개 유치원 표준 예정 식단표",
+    "source_url": "https://www.junggu.seoul.kr/content.do?cid=1490463515&cmsid=14231&mode=view",
+    "lunch": [
+      "쌀밥",
+      "순두붓국 ⑤⑥",
+      "돼지고기수육 ⑩",
+      "양배추쌈*양념장 ⑤⑥",
+      "김치 ⑨"
+    ],
+    "morning_snack": [
+      "타락죽 ②"
+    ],
+    "afternoon_snack": [
+      "시금치새우전 ①⑤⑥⑨, 차"
+    ],
+    "source_attachment_url": "https://www.junggu.seoul.kr/cwsboard/board.do?mode=download&bid=457&cid=1490463515&fileIndex=4&filename=149046_202611181042436183.hwp",
+    "source_published": "2026-11-18",
+    "meal_date_status": "예정"
   },
   {
     "id": "yongin-2026-12-23",
@@ -10901,6 +11420,32 @@
     }
   },
   {
+    "id": "junggu-kindergarten-2026-12-24",
+    "date": "2026-12-24",
+    "institution": "서울 중구 어린이·사회복지급식관리지원센터",
+    "institution_type": "유치원 표준식단",
+    "region": "서울 중구",
+    "age_group": "유치원 공통",
+    "source_type": "센터 공개 유치원 표준 예정 식단표",
+    "source_url": "https://www.junggu.seoul.kr/content.do?cid=1490463515&cmsid=14231&mode=view",
+    "lunch": [
+      "쇠고기토마토스파게티 ②⑥⑫⑯",
+      "브로콜리스프 ②",
+      "스크램블에그 ①",
+      "양상추감귤샐러드",
+      "피클 ⑬"
+    ],
+    "morning_snack": [
+      "과일[딸기], 우유 ②"
+    ],
+    "afternoon_snack": [
+      "찐단호박, 주스"
+    ],
+    "source_attachment_url": "https://www.junggu.seoul.kr/cwsboard/board.do?mode=download&bid=457&cid=1490463515&fileIndex=4&filename=149046_202611181042436183.hwp",
+    "source_published": "2026-11-18",
+    "meal_date_status": "예정"
+  },
+  {
     "id": "yongin-2026-12-24",
     "date": "2026-12-24",
     "institution": "용인시어린이급식관리지원센터",
@@ -10928,6 +11473,30 @@
     "meal_date_status": "예정"
   },
   {
+    "id": "junggu-kindergarten-2026-12-26",
+    "date": "2026-12-26",
+    "institution": "서울 중구 어린이·사회복지급식관리지원센터",
+    "institution_type": "유치원 표준식단",
+    "region": "서울 중구",
+    "age_group": "유치원 공통",
+    "source_type": "센터 공개 유치원 표준 예정 식단표",
+    "source_url": "https://www.junggu.seoul.kr/content.do?cid=1490463515&cmsid=14231&mode=view",
+    "lunch": [
+      "게살볶음밥 ①⑤⑥⑧",
+      "미소장국 ⑤⑥",
+      "김치 ⑨"
+    ],
+    "morning_snack": [
+      "우유(미숫가루) ②⑤"
+    ],
+    "afternoon_snack": [
+      "구운달걀 ①, 차"
+    ],
+    "source_attachment_url": "https://www.junggu.seoul.kr/cwsboard/board.do?mode=download&bid=457&cid=1490463515&fileIndex=4&filename=149046_202611181042436183.hwp",
+    "source_published": "2026-11-18",
+    "meal_date_status": "예정"
+  },
+  {
     "id": "yongin-2026-12-26",
     "date": "2026-12-26",
     "institution": "용인시어린이급식관리지원센터",
@@ -10949,6 +11518,38 @@
     "source_attachment_url": "https://www.yongin.go.kr/component/file/ND_fileDownload.do?q_fileId=4ca315d2-d136-41d7-b07b-5bf6980710cc&q_fileSn=527216",
     "source_published": "2026-11-20",
     "meal_date_status": "예정"
+  },
+  {
+    "id": "junggu-kindergarten-2026-12-28",
+    "date": "2026-12-28",
+    "institution": "서울 중구 어린이·사회복지급식관리지원센터",
+    "institution_type": "유치원 표준식단",
+    "region": "서울 중구",
+    "age_group": "유치원 공통",
+    "source_type": "센터 공개 유치원 표준 예정 식단표",
+    "source_url": "https://www.junggu.seoul.kr/content.do?cid=1490463515&cmsid=14231&mode=view",
+    "lunch": [
+      "잡곡밥",
+      "감자양팟국 ⑤⑥",
+      "간장닭갈비 ⑤⑥⑮",
+      "섬초나물 ⑤⑥",
+      "김치 ⑨"
+    ],
+    "morning_snack": [
+      "과일[블루베리], 우유 ②"
+    ],
+    "afternoon_snack": [
+      "잔멸치주먹밥 ⑤⑥, 차"
+    ],
+    "source_attachment_url": "https://www.junggu.seoul.kr/cwsboard/board.do?mode=download&bid=457&cid=1490463515&fileIndex=4&filename=149046_202611181042436183.hwp",
+    "source_published": "2026-11-18",
+    "meal_date_status": "예정",
+    "representative_image": {
+      "file": "images/51-junggu-kindergarten-2026-12-28.webp",
+      "main_dish": "간장닭갈비",
+      "generation_tool": "ImageGen",
+      "prompt": "Single landscape 4:3 photorealistic Korean kindergarten lunch record smartphone photo. Full child-size five-compartment stainless steel tray on a warm pale wooden table, close to overhead with slight tilt, soft natural side daylight, realistic small portions and casually plated textures. No people, lettering, watermarks or any extra dishes. One dish per compartment. Rice lower left, soup lower right, three sides above. Five dishes: 잡곡밥, white rice speckled with a little mixed grain; 감자양팟국, clear potato and onion broth with visible potatoes and translucent onion; 간장닭갈비, small boneless chicken chunks glistening with a mild brown soy glaze, no red chili; 섬초나물, a small portion of blanched green spinach; 김치, a few pieces of napa cabbage kimchi."
+    }
   },
   {
     "id": "yongin-2026-12-28",
@@ -10977,6 +11578,40 @@
     "meal_date_status": "예정"
   },
   {
+    "id": "junggu-kindergarten-2026-12-29",
+    "date": "2026-12-29",
+    "institution": "서울 중구 어린이·사회복지급식관리지원센터",
+    "institution_type": "유치원 표준식단",
+    "region": "서울 중구",
+    "age_group": "유치원 공통",
+    "source_type": "센터 공개 유치원 표준 예정 식단표",
+    "source_url": "https://www.junggu.seoul.kr/content.do?cid=1490463515&cmsid=14231&mode=view",
+    "lunch": [
+      "쌀밥",
+      "아욱된장국 ⑤⑥",
+      "생선까스*타르타르소스 ①⑤⑥",
+      "파프리카무침 ⑤⑥",
+      "김치 ⑨"
+    ],
+    "morning_snack": [
+      "채소스틱[당근],",
+      "떠먹는요구르트 ②"
+    ],
+    "afternoon_snack": [
+      "떡[절편], 차 or",
+      "빵[소금빵]①②⑥, 우유 ②"
+    ],
+    "source_attachment_url": "https://www.junggu.seoul.kr/cwsboard/board.do?mode=download&bid=457&cid=1490463515&fileIndex=4&filename=149046_202611181042436183.hwp",
+    "source_published": "2026-11-18",
+    "meal_date_status": "예정",
+    "representative_image": {
+      "file": "images/52-junggu-kindergarten-2026-12-29.webp",
+      "main_dish": "생선까스*타르타르소스",
+      "generation_tool": "ImageGen",
+      "prompt": "Single landscape 4:3 photorealistic Korean kindergarten lunch record smartphone photo. Full child-size five-compartment stainless steel tray on a warm pale wooden table, close to overhead with slight tilt, soft natural side daylight, realistic small portions and casually plated textures. No people, lettering, watermarks or any extra dishes. One dish per compartment. Rice lower left, soup lower right, three sides above. Five dishes: 쌀밥, white short-grain rice; 아욱된장국, Korean soybean paste broth with chopped curled mallow leaves; 생선까스*타르타르소스, a golden breaded fish cutlet with visible white flaky fish, and a small dollop of cream-colored tartar sauce beside it in the same compartment; 파프리카무침, small softened red and yellow bell pepper strips; 김치, napa cabbage kimchi."
+    }
+  },
+  {
     "id": "yongin-2026-12-29",
     "date": "2026-12-29",
     "institution": "용인시어린이급식관리지원센터",
@@ -11000,6 +11635,38 @@
     "source_attachment_url": "https://www.yongin.go.kr/component/file/ND_fileDownload.do?q_fileId=4ca315d2-d136-41d7-b07b-5bf6980710cc&q_fileSn=527216",
     "source_published": "2026-11-20",
     "meal_date_status": "예정"
+  },
+  {
+    "id": "junggu-kindergarten-2026-12-30",
+    "date": "2026-12-30",
+    "institution": "서울 중구 어린이·사회복지급식관리지원센터",
+    "institution_type": "유치원 표준식단",
+    "region": "서울 중구",
+    "age_group": "유치원 공통",
+    "source_type": "센터 공개 유치원 표준 예정 식단표",
+    "source_url": "https://www.junggu.seoul.kr/content.do?cid=1490463515&cmsid=14231&mode=view",
+    "lunch": [
+      "잡곡밥",
+      "배춧국 ⑤⑥",
+      "쇠고기버섯불고기 ⑤⑥⑯",
+      "오이무침 ⑤⑥",
+      "김치 ⑨"
+    ],
+    "morning_snack": [
+      "컬리플라워죽"
+    ],
+    "afternoon_snack": [
+      "핫케이크 ①②⑤⑥, 우유 ②"
+    ],
+    "source_attachment_url": "https://www.junggu.seoul.kr/cwsboard/board.do?mode=download&bid=457&cid=1490463515&fileIndex=4&filename=149046_202611181042436183.hwp",
+    "source_published": "2026-11-18",
+    "meal_date_status": "예정",
+    "representative_image": {
+      "file": "images/53-junggu-kindergarten-2026-12-30.webp",
+      "main_dish": "쇠고기버섯불고기",
+      "generation_tool": "ImageGen",
+      "prompt": "Single landscape 4:3 photorealistic Korean kindergarten lunch record smartphone photo. Full child-size five-compartment stainless steel tray on a warm pale wooden table, close to overhead with slight tilt, soft natural side daylight, realistic small portions and casually plated textures. No people, lettering, watermarks or any extra dishes. One dish per compartment. Rice lower left, soup lower right, three sides above. Five dishes: 잡곡밥, white short-grain rice speckled with multigrains; 배춧국, light clear napa cabbage soup with tender pale cabbage pieces; 쇠고기버섯불고기, thin soy-glazed beef slices with clearly visible mushroom slices; 오이무침, a few lightly seasoned sliced cucumbers; 김치, a small portion of napa cabbage kimchi."
+    }
   },
   {
     "id": "yongin-2026-12-30",
@@ -11030,6 +11697,38 @@
       "main_dish": "돼지고기가지덮밥",
       "generation_tool": "ImageGen",
       "prompt": "Generate one realistic candid Korean childcare lunch photo. Near overhead slight tilt, child-size rectangular brushed stainless meal tray on a light woodgrain cafeteria table, landscape, tray fully visible, soft natural daylight, modest portions. Exactly FOUR dishes. A large well Korean pork and eggplant rice bowl. Other large well clear radish soup. Small wells white baek-kimchi and steamed broccoli, last small compartment dry empty bare steel. No roasted seaweed, no seasoning packet, no garnishes, no extra dish. Treat empty compartments as truly empty. No text, people or decor."
+    }
+  },
+  {
+    "id": "junggu-kindergarten-2026-12-31",
+    "date": "2026-12-31",
+    "institution": "서울 중구 어린이·사회복지급식관리지원센터",
+    "institution_type": "유치원 표준식단",
+    "region": "서울 중구",
+    "age_group": "유치원 공통",
+    "source_type": "센터 공개 유치원 표준 예정 식단표",
+    "source_url": "https://www.junggu.seoul.kr/content.do?cid=1490463515&cmsid=14231&mode=view",
+    "lunch": [
+      "돼지고기카레라이스 ⑤⑥⑩",
+      "두부된장국 ⑤⑥",
+      "저염김자반 ⑤",
+      "방풍나물 ⑤⑥",
+      "김치 ⑨"
+    ],
+    "morning_snack": [
+      "과일[사과], 우유 ②"
+    ],
+    "afternoon_snack": [
+      "찐고구마, 주스"
+    ],
+    "source_attachment_url": "https://www.junggu.seoul.kr/cwsboard/board.do?mode=download&bid=457&cid=1490463515&fileIndex=4&filename=149046_202611181042436183.hwp",
+    "source_published": "2026-11-18",
+    "meal_date_status": "예정",
+    "representative_image": {
+      "file": "images/54-junggu-kindergarten-2026-12-31.webp",
+      "main_dish": "돼지고기카레라이스",
+      "generation_tool": "ImageGen",
+      "prompt": "Single landscape 4:3 photorealistic Korean kindergarten lunch record smartphone photo. Full child-size five-compartment stainless steel tray on a warm pale wooden table, close to overhead with slight tilt, soft natural side daylight, realistic small portions and casually plated textures. No people, lettering, watermarks or any extra dishes. One dish per compartment. Rice lower left, soup lower right, three sides above. Five dishes: 돼지고기카레라이스, one well of Korean golden curry with clearly visible small pork cubes, carrot and potato beside short-grain rice; 두부된장국, clear light tan soybean paste broth with tiny pale tofu cubes; 저염김자반, a small pile of loose dark flakes of roasted seaweed; 방풍나물, a small portion of seasoned green coastal hog fennel leaves; 김치, a few pieces of napa cabbage kimchi. No shrimp, fruit or extra vegetables as a separate side."
     }
   },
   {
