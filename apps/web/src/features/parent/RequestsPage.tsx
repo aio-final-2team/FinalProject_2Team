@@ -19,7 +19,7 @@ export function RequestsPage() {
         <div className="grid justify-items-center gap-2 py-12 text-center">
           <Buddy face="waiting" className="size-20" />
           <b className="text-headline">아직 보낸 요청이 없어요</b>
-          <p className="text-callout text-ink2">궁금한 점이 있으면 새 요청으로 물어보세요.</p>
+          <p className="text-callout text-ink2">궁금하거나 전할 내용을 유치온 친구에게 말해 보세요.</p>
         </div>
       ) : (
         <ul className="overflow-hidden rounded-lg bg-card shadow-card">

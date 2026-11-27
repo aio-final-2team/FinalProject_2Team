@@ -1,5 +1,5 @@
 import { Link, useLocation } from "react-router";
-import { SymbolMark } from "./Brand";
+import { Buddy, SymbolMark } from "./Brand";
 import { Icon } from "./Icon";
 
 /** also: 이 탭 아래에 두는 다른 주소(탭에 없는 화면). not: 같은 앞부분이어도 이 탭이 아닌 주소 */
@@ -14,7 +14,7 @@ export const tabOn = (path: string, it: Pick<TabItem, "to" | "also" | "not">) =>
  * 아래 탭 바 (교사·원장·학부모 공통). 숫자 배지, 가운데 큰 버튼(center), 누르면 시트를 여는 칸(extra)을 지원한다.
  * className으로 너비 제한(학부모 480)이나 PC에서 숨김(교사·원장 lg:hidden)을 정한다.
  */
-export function TabBar({ items, center, extra, className = "" }: { items: TabItem[]; center?: { to: string; label: string; mascot?: boolean }; extra?: { icon: string; label: string; onClick: () => void }; className?: string }) {
+export function TabBar({ items, center, extra, className = "" }: { items: TabItem[]; center?: { to: string; label: string; mascot?: boolean; character?: boolean }; extra?: { icon: string; label: string; onClick: () => void }; className?: string }) {
   const { pathname } = useLocation();
   const cell = "relative grid justify-items-center gap-0.5 font-display text-caption font-semibold";
   const left = center ? items.slice(0, Math.ceil(items.length / 2)) : items;
@@ -40,9 +40,15 @@ export function TabBar({ items, center, extra, className = "" }: { items: TabIte
       )}
       {center && !center.mascot && (
         <Link to={center.to} aria-label={center.label} className="grid justify-items-center">
-          <span className="-mt-5 grid size-[52px] place-items-center rounded-full bg-brand-fill text-on-brand shadow-float active:scale-95">
-            <Icon name="plus" className="size-6" />
-          </span>
+          {center.character ? (
+            <span className="m-float -mt-8 grid size-[66px] place-items-center transition-transform active:scale-[.96]">
+              <Buddy face="hello" className="size-[66px] drop-shadow-[0_8px_14px_rgba(11,31,58,.22)]" />
+            </span>
+          ) : (
+            <span className="-mt-5 grid size-[52px] place-items-center rounded-full bg-brand-fill text-on-brand shadow-float active:scale-95">
+              <Icon name="plus" className="size-6" />
+            </span>
+          )}
           <span className="sr-only">{center.label}</span>
         </Link>
       )}

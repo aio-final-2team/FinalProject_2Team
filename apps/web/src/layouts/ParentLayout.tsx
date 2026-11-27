@@ -21,7 +21,7 @@ export function ParentLayout() {
     items[0],
     { to: "/parent/calendar", icon: "document", label: "원 일정" },
     items[1],
-    { to: "/parent/requests/new", icon: "write", label: "새 요청 쓰기" },
+    { to: "/parent/requests/new", icon: "ai", label: "AI와 새 요청" },
     items[2],
   ];
   return (
@@ -60,7 +60,7 @@ export function ParentLayout() {
         <Outlet />
       </main>
 
-      <TabBar className="max-w-none lg:hidden" items={items} center={{ to: "/parent/requests/new", label: "새 요청 쓰기" }} extra={{ icon: "profile", label: "내 정보", onClick: () => setMe(true) }} />
+      <TabBar className="max-w-none lg:hidden" items={items} center={{ to: "/parent/requests/new", label: "유치온 친구에게 말하기", character: true }} extra={{ icon: "profile", label: "내 정보", onClick: () => setMe(true) }} />
       <MeSheet open={me} onClose={() => setMe(false)} />
     </div>
   );
