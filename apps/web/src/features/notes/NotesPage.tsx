@@ -16,6 +16,7 @@ import { Sheet } from "@/components/Sheet";
 import { useToast } from "@/components/Toast";
 import { useAllCards } from "@/api/cards";
 import { COMMON_KEYS, NOTE_STATUS, checkTitle, dateLabel, itemLabel, nameI, noMd, todayKST, type DailyNote, type NoteItem } from "@/domain/notes";
+import { NotePhotos } from "./photos/NotePhotos";
 import { RecordSheet } from "@/features/records/RecordSheet";
 import { useRecords } from "@/features/records/store";
 
@@ -189,6 +190,8 @@ function Compose({ onStarted }: { onStarted: (id: string) => void }) {
       <Label>가정에서 준비할 것</Label>
       <input value={supplies} maxLength={2000} onChange={(e) => setSupplies(e.target.value)} placeholder="예: 11/27(금) 김장 체험: 앞치마, 팔토시" className={`${field} h-12 border-line`} />
       {(activities || supplies) && <p className="mt-1.5 px-1 text-caption text-ink2">적은 내용은 이 기기에 임시 저장돼요</p>}
+
+      <NotePhotos cid={cid} date={date} />
 
       <Label>
         <span className="inline-flex items-center gap-1">
