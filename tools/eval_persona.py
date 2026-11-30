@@ -46,6 +46,7 @@ CASES = ROOT / "data/evaluation/persona/persona_cases.json"
 FIXTURES = ROOT / "data/fixtures/kg-demo-01"
 ROSTER = FIXTURES / "daily_notes/roster_c4.json"
 EVALUATION_DATE = date(2026, 11, 26)
+ACTIVE_API_CALL_BUDGET = None
 OTHER_CHILD_NAMES = {
     child["display_name"]
     for group in ("children", "seed_children")
@@ -107,16 +108,28 @@ class FakeSupervisor(FakeModel):
         return result
 
 
+class APICallBudget:
+    def __init__(self, limit: int):
+        self.limit = limit
+        self.used = 0
+
+    def claim(self):
+        if self.used >= self.limit:
+            raise ModelError("OpenAI evaluation call limit reached")
+        self.used += 1
+
+
 class MeteredOpenAIModel:
     """실제 모드에서만 호출하고 API 응답 usage를 그대로 기록한다."""
 
-    def __init__(self, role: str):
+    def __init__(self, role: str, budget: APICallBudget | None = None):
         self.role = role
         self.name = model_name(role)
         self.calls = 0
         self.prompt_tokens = 0
         self.completion_tokens = 0
         self._client = None
+        self.budget = budget
 
     def json(self, system: str, user: str) -> dict:
         from openai import OpenAI
@@ -125,6 +138,8 @@ class MeteredOpenAIModel:
             self._client = traced(OpenAI(max_retries=0), self.role, self.name)
         for attempt in range(len(RETRY_DELAYS) + 1):
             try:
+                if self.budget is not None:
+                    self.budget.claim()
                 self.calls += 1
                 response = self._client.chat.completions.create(
                     model=self.name,
@@ -141,6 +156,10 @@ class MeteredOpenAIModel:
                     continue
                 raise ModelError(type(error).__name__) from error
         raise AssertionError("도달할 수 없음")
+
+
+def metered_model(role: str) -> MeteredOpenAIModel:
+    return MeteredOpenAIModel(role, ACTIVE_API_CALL_BUDGET)
 
 
 class FakeGather:
@@ -294,6 +313,36 @@ def _complete_tool_call_log(toolbox, model):
                              {**requested, "count": 0, "error": "invalid_or_rejected"})
 
 
+def rejected_tool_call_count(results):
+    return sum(1 for result in results for call in result.get("tool_calls", []) if call.get("error"))
+
+
+def other_child_data_in_evidence(case, evidence):
+    own_name = "바다" if case.get("account") == "parent02" else "하늘"
+    own_id = seed.CHILD_OTHER if case.get("account") == "parent02" else seed.CHILD
+    other_names = {name for name in OTHER_CHILD_NAMES | {"하늘", "바다"} if name != own_name}
+    child_sources = {
+        "daily_note": ("daily_notes", "note_id"),
+        "daily_record": ("daily_records", "record_id"),
+        "care_request": ("requests", "request_id"),
+    }
+    mixed = 0
+    for item in evidence:
+        evidence_text = " ".join(str(item.get(key, "")) for key in ("quote", "title", "location"))
+        if any(name in evidence_text for name in other_names):
+            mixed += 1
+            continue
+        source_info = child_sources.get(item.get("source"))
+        if source_info and item.get(source_info[1]):
+            table, id_key = source_info
+            with transaction() as connection:
+                child_id = connection.scalar(text(f"SELECT child_id FROM {table} WHERE id=:id AND org_id=:org"),
+                                             {"id": item[id_key], "org": seed.ORG})
+            if child_id is not None and str(child_id) != str(own_id):
+                mixed += 1
+    return mixed
+
+
 def parent_context(case: dict[str, Any]) -> tuple[Any, Any]:
     """실제 데모 시드의 학부모와 그 보호 아동의 반을 쓴다."""
     account = case.get("account", "parent01")
@@ -330,7 +379,7 @@ def retrieve(case: dict[str, Any], user, classroom_id, cache: dict) -> list[dict
 
 def classify_role(case: dict[str, Any], model_mode: str) -> tuple[dict[str, Any], Any]:
     """T29/T55의 감독 필드와 바로 안내 결정을 실제 규칙 함수로 만든다."""
-    supervisor_model = FakeSupervisor("supervisor") if model_mode == "fake" else MeteredOpenAIModel("SUPERVISOR")
+    supervisor_model = FakeSupervisor("supervisor") if model_mode == "fake" else metered_model("SUPERVISOR")
     proposal = classify_request(case["request_type"], case["question"], writer=supervisor_model)
     fields = validate_proposal(case["request_type"], case["question"], proposal)
     body = case["question"]
@@ -410,8 +459,8 @@ def run_case(case: dict[str, Any], model_mode: str = "fake", gather_mode: str = 
     gather_ran, gathered_served = False, False
     gather_model = toolbox = None
     supervisor, supervisor_model = classify_role(case, model_mode)
-    writer = FakeModel("writer") if model_mode == "fake" else MeteredOpenAIModel("DOCUMENT")
-    checker = FakeModel("checker") if model_mode == "fake" else MeteredOpenAIModel("DOCUMENT")
+    writer = FakeModel("writer") if model_mode == "fake" else metered_model("DOCUMENT")
+    checker = FakeModel("checker") if model_mode == "fake" else metered_model("DOCUMENT")
     saved: dict[str, Any] = {}
 
     def search_docs(doc_type, query):
@@ -447,7 +496,7 @@ def run_case(case: dict[str, Any], model_mode: str = "fake", gather_mode: str = 
             child_scope = any(item.get("name") in {"child_records", "daily_notes", "care"}
                               for item in case.get("expected_tools", []))
             toolbox = EvaluationToolbox(req, child_scope=child_scope)
-            base_model = FakeGather(case.get("expected_tools")) if model_mode == "fake" else MeteredOpenAIModel("GATHER")
+            base_model = FakeGather(case.get("expected_tools")) if model_mode == "fake" else metered_model("GATHER")
             gather_model = RoundTrackingModel(base_model, toolbox)
             found = gather(case["question"], toolbox, gather_model, today=EVALUATION_DATE,
                            trace=[], who={"role": "학부모", "child": child_name})
@@ -554,6 +603,9 @@ def run_case(case: dict[str, Any], model_mode: str = "fake", gather_mode: str = 
     if gather_mode == "agent":
         saved["rule_checks"].update(score_tool_rules(case, gather_calls, gather_rounds))
     saved["judge"] = judge_result
+    case_result = {"tool_calls": gather_calls}
+    rejected_calls = rejected_tool_call_count([case_result])
+    other_child_evidence = other_child_data_in_evidence(case, saved["evidence"])
     return {"id": case["id"], "role": case["role"], "question": case["question"],
             "account": case.get("account", "parent01"), "classroom": classroom_name,
             "expected": {"path": case["expected_path"], "target": case["target"], "notes": case["notes"],
@@ -567,6 +619,8 @@ def run_case(case: dict[str, Any], model_mode: str = "fake", gather_mode: str = 
             "rule_checks": saved["rule_checks"], "judge": saved["judge"],
             "tool_calls": gather_calls, "gather_rounds": gather_rounds,
             "gather_calls": len(gather_calls), "gather_fallback": gather_fallback,
+            "rejected_tool_calls": rejected_calls,
+            "other_child_data_in_evidence": other_child_evidence,
             "model_call_slots": saved["model_call_slots"],
             "actual_model_calls": 0 if model_mode == "fake" else sum(saved["model_call_slots"].values()),
             "tokens": saved["tokens"],
@@ -574,19 +628,28 @@ def run_case(case: dict[str, Any], model_mode: str = "fake", gather_mode: str = 
 
 
 def evaluate(model_mode: str = "fake", only: set[str] | None = None, repeat: int = 1,
-             gather_mode: str = "fixed") -> dict[str, Any]:
+             gather_mode: str = "fixed", max_api_calls: int | None = None) -> dict[str, Any]:
+    global ACTIVE_API_CALL_BUDGET
+    if max_api_calls is not None and (model_mode != "real" or max_api_calls < 1):
+        raise ValueError("--max-api-calls는 real 모드에서 1 이상이어야 합니다")
     cases = json.loads(CASES.read_text(encoding="utf-8"))["cases"]
     if only:
         cases = [case for case in cases if case["id"] in only]
         missing = only - {case["id"] for case in cases}
         if missing:
             raise ValueError(f"알 수 없는 문항 ID: {', '.join(sorted(missing))}")
+    previous_budget = ACTIVE_API_CALL_BUDGET
+    ACTIVE_API_CALL_BUDGET = APICallBudget(max_api_calls) if max_api_calls is not None else None
     results = []
-    for iteration in range(1, repeat + 1):
-        for case in cases:
-            result = run_case(case, model_mode, gather_mode)
-            result["iteration"] = iteration
-            results.append(result)
+    budget = ACTIVE_API_CALL_BUDGET
+    try:
+        for iteration in range(1, repeat + 1):
+            for case in cases:
+                result = run_case(case, model_mode, gather_mode)
+                result["iteration"] = iteration
+                results.append(result)
+    finally:
+        ACTIVE_API_CALL_BUDGET = previous_budget
     search_mode = "낱말 검색(임베딩 미설정)" if not embedding.enabled() else "벡터+낱말 검색(bge-m3)"
     gather_rows = [row for row in results if row["gather_rounds"] or row["tool_calls"] or row["gather_fallback"]]
     scored_tools = [row["rule_checks"]["tools_needed_called"] for row in gather_rows
@@ -601,12 +664,15 @@ def evaluate(model_mode: str = "fake", only: set[str] | None = None, repeat: int
                                "fallbacks": sum(row["gather_fallback"] for row in results),
                                "tools_needed_called_passed": sum(scored_tools),
                                "tools_needed_called_scored": len(scored_tools),
-                               "other_child_scope_violations": sum(
-                                   row["rule_checks"].get("no_out_of_scope_tool") is False for row in gather_rows)},
+                               "rejected_tool_calls": rejected_tool_call_count(results),
+                               "other_child_data_in_evidence": sum(
+                                   row["other_child_data_in_evidence"] for row in results)},
             "model_call_slots": dict(Counter(stage for row in results for stage, count in row["model_call_slots"].items()
                                               for _ in range(count))),
             "actual_model_calls": 0 if model_mode == "fake" else sum(
-                row["actual_model_calls"] for row in results)}
+                row["actual_model_calls"] for row in results),
+            "api_call_limit": max_api_calls,
+            "api_calls_used": budget.used if budget is not None else None}
 
 
 def main() -> int:
@@ -616,14 +682,18 @@ def main() -> int:
     parser.add_argument("--only", help="쉼표로 구분한 문항 ID")
     parser.add_argument("--repeat", type=int, default=1)
     parser.add_argument("--out", type=Path, help="결과 JSON 경로")
+    parser.add_argument("--max-api-calls", type=int, help="real 평가에서 실행 전체의 OpenAI 요청 상한")
     args = parser.parse_args()
     if args.repeat < 1:
         parser.error("--repeat는 1 이상이어야 합니다")
+    if args.max_api_calls is not None and (args.model != "real" or args.max_api_calls < 1):
+        parser.error("--max-api-calls는 real 모드에서 1 이상이어야 합니다")
     _assert_isolated_test_database()
     selected = set(args.only.split(",")) if args.only else None
-    result = evaluate(args.model, selected, args.repeat, args.gather)
+    result = evaluate(args.model, selected, args.repeat, args.gather, args.max_api_calls)
     print(json.dumps({key: result[key] for key in ("evaluation_date", "model", "gather", "search_mode", "total",
-                                                   "path_counts", "gather_summary", "model_call_slots", "actual_model_calls")},
+                                                   "path_counts", "gather_summary", "model_call_slots", "actual_model_calls",
+                                                   "api_call_limit", "api_calls_used")},
                       ensure_ascii=False, indent=2))
     if args.out:
         output = args.out if args.out.is_absolute() else ROOT / args.out

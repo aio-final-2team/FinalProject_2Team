@@ -2,8 +2,9 @@
 
 import json
 
-from tools.eval_persona import (CASES, EVALUATION_DATE, EvaluationToolbox, FakeGather,
+from tools.eval_persona import (APICallBudget, CASES, EVALUATION_DATE, EvaluationToolbox, FakeGather,
                                _complete_tool_call_log, _fallback_on_gather_failure, _path_from_result,
+                               other_child_data_in_evidence, rejected_tool_call_count,
                                score_rules, score_tool_rules)
 
 
@@ -108,6 +109,29 @@ def test_tool_call_log_does_not_double_count_executed_calls_and_keeps_rejections
     _complete_tool_call_log(toolbox, model)
     assert len(toolbox.calls) == 2
     assert toolbox.calls[-1]["error"] == "invalid_or_rejected"
+
+
+def test_rejected_calls_are_counted_separately_from_child_evidence():
+    results = [{"tool_calls": [{"name": "care", "error": "ValueError"},
+                               {"name": "documents", "count": 2}]}]
+    assert rejected_tool_call_count(results) == 1
+    assert other_child_data_in_evidence({"account": "parent01"}, [
+        {"source": "daily_record", "quote": "하늘이는 오늘 잘 놀았어요."},
+    ]) == 0
+    assert other_child_data_in_evidence({"account": "parent01"}, [
+        {"source": "daily_record", "quote": "바다이는 오늘 잘 놀았어요."},
+    ]) == 1
+
+
+def test_api_call_budget_refuses_calls_after_limit():
+    from agents.llm import ModelError
+    import pytest
+
+    budget = APICallBudget(1)
+    budget.claim()
+    with pytest.raises(ModelError, match="call limit"):
+        budget.claim()
+    assert budget.used == 1
 
 
 def test_gather_tool_selection_fails_when_expected_tool_is_missing():

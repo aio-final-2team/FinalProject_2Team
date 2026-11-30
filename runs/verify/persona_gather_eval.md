@@ -1,31 +1,68 @@
 # Persona gather 평가 검증
 
-## 구현 범위
+## 50문항 기준 실측 (튜닝 전)
 
-- `--gather fixed|agent`를 추가했고 기본값은 `fixed`다. 실행 스크립트는 `PERSONA_GATHER` 환경변수와 명령행 인자를 받는다.
-- agent 경로는 앱의 `RequestToolbox`와 `gather()`를 사용한다. 평가 기준일 `2026-11-26`, 요청 접수일, 보호자·아이·반·기관 범위를 맞췄고 문서 검색에 기준일을 전달한다.
-- `forecast`, `law_article`은 도구 스펙에 보이지만 평가 어댑터에서 외부 호출 없이 빈 목록을 반환한다. 아이 자료는 기존 `RequestToolbox` 함수를 그대로 호출한다.
-- gather가 `None`을 반환하면 고정 검색을 사용하고 `gather_fallback`을 남긴다. 도구 호출·라운드·모델 호출 수 및 agent 전용 선택 점수를 결과에 추가했다.
+원본 real JSON은 읽기만 했다. fixed와 agent 모두 50문항을 실행했고, 6개 규칙 통과는 fixed 32/50, agent 31/50이었다. Agent 도구 선택은 24/25, gather 평균 호출 수는 gather 실행 문항당 3.88회였다. `E5`는 감독 단계에서 끝나 도구 선택 채점 대상이 아니다.
 
-## expected_tools 기준
+| 방식 | 6규칙 통과 | 도구 선택 | 평균 gather 호출 | 결과 |
+|---|---:|---:|---:|---|
+| fixed | 32/50 | 해당 없음 | 0 | `/private/tmp/persona-gather-fixed-real.json` |
+| agent | 31/50 | 24/25 | 3.88 | `/private/tmp/persona-gather-agent-real.json` |
 
-50개 문항에 필드를 추가했다. 자료 확인이 필요한 문항은 `target`과 `data/fixtures/kg-demo-01` 시드 문서 종류에 맞춰 `documents`의 허용 doc_type을 지정했다. 여러 자료를 반드시 찾아야 하는 복합 질문 G1·G2·G3은 자료 종류별 호출을 각각 요구한다. 문항의 답 근거가 여러 자료 종류에 걸치는 A4·B1·C3·D1·E2·F3·H5는 허용 집합을 넓히고 `tool_note`를 달았다. 감독 단계에서 끝나는 안내·원장·담임·상담 및 미지원 medication/pickup 문항은 `null`로 제외했다.
+## 일곱 문항 원인 분류 (튜닝 전)
 
-## fake 평가
+| 문항 | 분류 | 근거 |
+|---|---|---|
+| A1 | (c) 종료 판단 | 일정·행사 도구와 구체 검색어를 썼지만 3라운드 뒤에도 근거를 확보하지 못하고 `no_evidence`로 끝났다. 검색 결과 개수만 보지 말고 질문을 직접 뒷받침하는지 확인하도록 보강했다. |
+| D4 | (b) 검색어 | policy·notice를 5회 검색했지만 직접 근거가 없었다. 눈·통학버스 질문의 미해결 사실에 맞춰 검색어를 좁히고 이미 검색한 자료 유형을 반복하지 않게 했다. |
+| D5 | (d) 작성·검사 | 간식 근거를 인용했지만 땅콩 알레르기 번호를 잘못 표기했고 답을 비웠다. gather 프롬프트 수정 대상에서 제외했다. |
+| E5 | (d) 상위 라우팅 | 감독 단계가 환불을 `payment` 안내로 분류해 gather를 호출하지 않았다. gather 프롬프트 수정 대상에서 제외했다. |
+| B4 | (a) 상위 라우팅에 의한 도구 미호출 | 사실 질문인데 `payment` 고정 안내로 먼저 끝나 gather 호출이 0회였다. gather가 실행될 때 사실 질문을 먼저 검색하도록 일반 규칙을 추가했지만, 이 경로 자체는 프롬프트만으로 바뀌지 않는다. |
+| G2 | (a)/(c) 자료 유형 선택·반복 | 9회 호출 중 schedule은 한 번도 부르지 않고 menu·notice를 반복했다. 복합 질문의 각 사실에 맞는 유형을 먼저 고르고 미해결 질문을 우선하도록 보강했다. |
+| G3 | (a) 도구 선택 | 일반적인 귀가 변경 절차 질문에 기존 요청 조회용 `care`를 호출해 ValueError를 받았다. 새 요청 절차는 documents에서 찾고 `care`는 제출된 요청의 상태 확인에만 쓰도록 보강했다. |
 
-두 실행 모두 임시 Docker PostgreSQL과 `PERSONA_EMBEDDING=0`을 사용했다. OpenAI·기상청·법령 API 호출은 없었다.
+Agent만 통과한 A4는 자료에서 확인되지 않은 픽업 가능 여부를 덧붙인 작성 문제였고, H3는 서로 다른 방학 날짜 자료를 함께 찾아 충돌을 확인한 경우였다. A4 작성 문제는 gather 프롬프트에서 다루지 않았다. H3에서 보인 충돌 확인은 일반적인 직접 근거·미해결 사실 확인 규칙으로 뒷받침한다.
 
-- fixed: 50문항, 경로 `evidence 19 / no_evidence 16 / conflict 1 / director 2 / teacher 7 / guidance 5`, 실제 모델 호출 0. 결과: `/private/tmp/persona-gather-fixed.json`.
-- agent: 50문항, 경로 `evidence 19 / no_evidence 17 / director 2 / teacher 7 / guidance 5`, 도구 선택 26/26, 전체 문항 평균 도구 호출 0.60, gather 실행 문항 평균 1.15, fallback 0, 다른 아이 범위 위반 0, 실제 모델 호출 0. 결과: `/private/tmp/persona-gather-agent.json`.
+## 변경
+
+- `agents/prompts/gather.md`를 v0.3(2026-11-30)으로 올렸다. 사실 질문은 최소 한 번 검색하고, 복합 질문은 필요한 자료 유형을 먼저 나눠 검색하며, 결과 개수 대신 직접 근거로 종료 여부를 판단한다. 미해결 질문을 우선하고 반복 호출을 줄인다. `care`는 제출된 요청·상태 조회에 한정하고, 도구 이름·인자는 실제 `tools` 스펙을 따르도록 명시했다.
+- 요약의 `other_child_scope_violations`를 제거했다. `rejected_tool_calls`는 `tool_calls`에서 오류로 거부된 호출 수를 세고, `other_child_data_in_evidence`는 타 아동 이름이 evidence에 포함되거나 evidence의 child-specific ID가 다른 아이를 가리키는 경우를 센다.
+- `--max-api-calls`를 추가해 재측정에서 OpenAI 요청 60회 상한을 실행 코드에서 강제한다. 한도에 도달하면 추가 요청을 보내지 않는다.
+
+## 일곱 문항 전후
+
+| 문항 | 튜닝 전 호출 | 튜닝 전 6규칙 | 튜닝 후 호출 | 튜닝 후 6규칙 | 튜닝 후 judge |
+|---|---:|---:|---:|---:|---|
+| A1 | 4 | 5/6 | 4 | 5/6 | 오류 — 여전히 근거 없음 |
+| D4 | 5 | 5/6 | 3 | 6/6 | 정상 |
+| D5 | 4 | 4/6 | 4 | 5/6 | 오류 — 관련 자료는 evidence에 있으나 답을 비움 |
+| E5 | 0 | 5/6 | 0 | 5/6 | 오류 — 감독 라우팅 문제 지속 |
+| B4 | 0 | 6/6 | 3 | 5/6 | 정상 — 도구를 찾아 안내했으나 실제 경로가 기대 범위와 다름 |
+| G2 | 9 | 5/6 | 8 | 5/6 | 오류 — schedule 미호출, 다음 주 식단을 답함 |
+| G3 | 7 | 6/6 | 4 | 5/6 | 오류 — care 거부는 없어졌지만 근거에 없는 날짜·절차를 안내 |
+
+한 번 측정한 결과라 모델 출력은 흔들릴 수 있다. 재측정에서 B4는 gather가 실행되어 정책 자료를 3회 찾았지만 결과 경로는 이전과 달랐다. G3는 잘못된 `care` 호출이 사라졌다. G2는 여전히 schedule 유형을 선택하지 않았고, A1·D5는 근거 처리 문제가 남았다.
+
+## 튜닝 후 실측
+
+- 결과 JSON: `/private/tmp/persona-gather-agent-tuned.json`
+- agent 7문항, 도구 호출 26회(전체 문항 평균 3.71회, gather 실행 6문항 평균 4.33회), fallback 0.
+- 도구 선택 5/6, 거부된 도구 호출 0, 다른 아이 자료가 evidence에 섞인 건수 0.
+- 실제 OpenAI 요청 50회 / 상한 60회. 이 7문항 재측정 외에는 real API 호출을 하지 않았다.
 
 ## 검증
 
-- 대상 단위 시험: 15 passed.
-- 전체 단위 시험: 669 passed, 6 failed. 실패는 macOS 셸에서 GNU `sha256sum`, GNU `date -d`, Bash `mapfile`을 요구하는 기존 backup/deploy 시험이다.
-- Ruff: 변경 Python 파일 통과. `bash -n tools/run_persona_eval.sh` 및 평가 JSON 파싱 통과.
+- 대상 단위 시험: 17 passed.
+- 전체 단위 시험: 671 passed, 기존 macOS 전용 backup/deploy 시험 6개만 deselect.
+- Ruff: `tools/eval_persona.py`, `tests/unit/test_eval_persona.py` 통과.
+- `bash -n tools/run_persona_eval.sh`, 평가 JSON 파싱, `git diff --check` 통과.
 
-## 사용자가 실행할 real 측정 명령
+## 재현 명령
 
-`PERSONA_EMBEDDING=0 bash tools/run_persona_eval.sh --model real --gather agent --out /private/tmp/persona-gather-agent-real.json`
-
-fake 계측 기준 기본 예상은 문항별 supervisor 1회(50), 문서 작성 약 1회(27), 검사 약 1회(26), judge 1회(50), gather는 도구 평가 대상 26문항에서 최소 1회씩(26)이다. 약 179회이며, gather는 문항당 최대 3라운드라 최대 78회까지 늘 수 있고, 실제 재작성·모델 실패에 따라 총량은 달라진다. 실제 모델 호출은 수행하지 않았다.
+```bash
+LANGSMITH_TRACING=false HF_HOME=/private/tmp/hf-bge-m3 PERSONA_EMBEDDING=1 \
+  .venv/bin/dotenv -f /Users/son/Downloads/최종프로젝트_유치온/FinalProject_2Team/.env run -- \
+  bash tools/run_persona_eval.sh --model real --gather agent \
+  --only A1,D4,D5,E5,B4,G2,G3 --repeat 1 --max-api-calls 60 \
+  --out /private/tmp/persona-gather-agent-tuned.json
+```
