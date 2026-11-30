@@ -20,6 +20,7 @@ def demo_id(suffix: str) -> UUID:
 
 
 DEMO_PASSWORD = "demo1234"
+DISMISSAL_TIMES = (time(14), time(18), time(19))  # PL-HOURS: 교육과정·방과후·저녁 돌봄
 
 ORG = demo_id("1")                       # KG-DEMO-01 가상 햇살유치원
 CLASS_STAR = demo_id("101")              # CL-DEMO-01 만 4세 별빛반

@@ -381,7 +381,7 @@ CREATE TABLE events (
                                    'consultation_delay_reported', 'consultation_reminded',
                                    'feed_post_created', 'feed_post_deleted', 'feed_post_hidden', 'photo_scope_changed',
                                    'message_added', 'out_of_scope_answered', 'cancelled', 'care_updated',
-                                   'daily_note_corrected', 'slot_conflict_reproposed', 'report_acknowledged', 'consent_agreed')),
+                                   'daily_note_corrected', 'slot_conflict_reproposed', 'report_acknowledged', 'consent_agreed', 'class_meetup_created', 'class_meetup_rsvped', 'class_meetup_fixed', 'class_meetup_cancelled')),
     -- 시스템이 한 일(보류 예정일 자동 재개, 상담 시간 잡아 두기 풀림)은 actor_type = 'system', actor_id = NULL
     from_status  text,
     to_status    text,
@@ -660,7 +660,7 @@ CREATE TABLE notifications (
                                   'completed', 'rejected', 'note_sent',
                                   'slot_hold_expired', 'hold_resumed',
                                   'consultation_ending', 'consultation_delayed', 'care_requested', 'care_confirmed',
-                                  'parent_message', 'reassigned', 'consultation_booked', 'note_corrected', 'cancelled', 'care_rejected', 'memory_candidate')),
+                                  'parent_message', 'reassigned', 'consultation_booked', 'note_corrected', 'cancelled', 'care_rejected', 'memory_candidate', 'class_meetup_fixed', 'class_meetup_cancelled')),
     title         text NOT NULL,
     body          text,
     dedupe_key    text NOT NULL UNIQUE,    -- 요청 이력 또는 상담 예약·종류·수신자 키(설계서 2.6). 같은 알림 두 번 안 감
@@ -831,4 +831,45 @@ CREATE TABLE meal_photos (
     size_bytes integer NOT NULL CHECK (size_bytes > 0),
     created_at timestamptz NOT NULL DEFAULT now(),
     PRIMARY KEY (org_id, meal_date)
+);
+
+-- 보호자가 반 모임을 열면 후보 시간과 참석 답변을 보관해요.
+ALTER TABLE classrooms ADD COLUMN dismissal_times time[] NOT NULL DEFAULT '{}';
+CREATE TABLE class_meetups (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    org_id uuid NOT NULL,
+    classroom_id uuid NOT NULL,
+    organizer_id uuid NOT NULL,
+    title text NOT NULL CHECK (char_length(title) BETWEEN 1 AND 100 AND btrim(title) <> ''),
+    place text NOT NULL CHECK (char_length(place) BETWEEN 1 AND 300 AND btrim(place) <> ''),
+    status text NOT NULL DEFAULT 'open' CHECK (status IN ('open','fixed','cancelled')),
+    fixed_slot_id uuid,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    CHECK (status <> 'fixed' OR fixed_slot_id IS NOT NULL),
+    FOREIGN KEY (classroom_id,org_id) REFERENCES classrooms(id,org_id),
+    FOREIGN KEY (organizer_id,org_id) REFERENCES users(id,org_id),
+    UNIQUE (id,org_id)
+);
+CREATE INDEX class_meetups_class_time_idx ON class_meetups(org_id,classroom_id,created_at DESC,id DESC);
+CREATE TABLE class_meetup_slots (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    org_id uuid NOT NULL,
+    meetup_id uuid NOT NULL,
+    start_at timestamptz NOT NULL,
+    end_at timestamptz NOT NULL,
+    CHECK (end_at-start_at BETWEEN interval '30 minutes' AND interval '180 minutes'),
+    FOREIGN KEY (meetup_id,org_id) REFERENCES class_meetups(id,org_id),
+    UNIQUE (id,meetup_id,org_id)
+);
+ALTER TABLE class_meetups ADD CONSTRAINT class_meetups_fixed_slot_fkey
+    FOREIGN KEY (fixed_slot_id,id,org_id) REFERENCES class_meetup_slots(id,meetup_id,org_id);
+CREATE TABLE class_meetup_rsvps (
+    org_id uuid NOT NULL,
+    meetup_id uuid NOT NULL,
+    guardian_id uuid NOT NULL,
+    attendance text NOT NULL CHECK (attendance IN ('yes','no')),
+    updated_at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (meetup_id,guardian_id),
+    FOREIGN KEY (meetup_id,org_id) REFERENCES class_meetups(id,org_id),
+    FOREIGN KEY (guardian_id,org_id) REFERENCES users(id,org_id)
 );

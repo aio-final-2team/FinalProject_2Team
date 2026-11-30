@@ -29,6 +29,11 @@ def seed_demo(connection, *, refresh_note_requests=False, write_media=True):
             INSERT INTO classrooms (id, org_id, name, age_group, school_year)
             VALUES (:id, :org_id, :name, :age, 2026) ON CONFLICT DO NOTHING
         """), {**classroom, "org_id": seed.ORG, "age": age})
+    if connection.scalar(text("SELECT EXISTS (SELECT 1 FROM information_schema.columns "
+                              "WHERE table_schema='public' AND table_name='classrooms' AND column_name='dismissal_times')")):
+        connection.execute(text("UPDATE classrooms SET dismissal_times=:times WHERE org_id=:org "
+                                "AND id=ANY(:ids) AND dismissal_times='{}'::time[]"),
+                           {"org": seed.ORG, "ids": [c["id"] for c in seed.CLASSROOMS], "times": list(seed.DISMISSAL_TIMES)})
     password_hash = PasswordHasher().hash(seed.DEMO_PASSWORD)
     for user in seed.USERS:
         connection.execute(text("""

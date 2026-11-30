@@ -5,6 +5,7 @@ from app.core.schedule import KST
 CONSENT_VERSION = "2026-11-26"
 
 NOTIFICATION_TITLES = {
+    "class_meetup_fixed": "반 모임이 확정됐어요", "class_meetup_cancelled": "반 모임이 취소됐어요",
     "needs_info": "정보가 더 필요해요", "new_card": "새 카드가 왔어요",
     "urgent_complaint": "긴급 민원", "uncertain_complaint": "AI 판단 불확실 민원",
     "director_report": "원장 보고 카드", "on_hold": "확인이 늦어지고 있어요",

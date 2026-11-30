@@ -4136,6 +4136,288 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: Unprocessable Entity
+  /api/v1/classrooms/{classroom_id}/meetups:
+    get:
+      tags:
+      - 반 모임
+      summary: Listing
+      operationId: listing_api_v1_classrooms__classroom_id__meetups_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: classroom_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Classroom Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MeetupsOut'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not Found
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Conflict
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unprocessable Entity
+    post:
+      tags:
+      - 반 모임
+      summary: Create
+      operationId: create_api_v1_classrooms__classroom_id__meetups_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: classroom_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Classroom Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MeetupIn'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MeetupOut'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not Found
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Conflict
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unprocessable Entity
+  /api/v1/class-meetups/{meetup_id}/rsvp:
+    put:
+      tags:
+      - 반 모임
+      summary: Rsvp
+      operationId: rsvp_api_v1_class_meetups__meetup_id__rsvp_put
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: meetup_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Meetup Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RSVPIn'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MeetupOut'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not Found
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Conflict
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unprocessable Entity
+  /api/v1/class-meetups/{meetup_id}/fix:
+    post:
+      tags:
+      - 반 모임
+      summary: Fix
+      operationId: fix_api_v1_class_meetups__meetup_id__fix_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: meetup_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Meetup Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FixIn'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MeetupOut'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not Found
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Conflict
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unprocessable Entity
+  /api/v1/class-meetups/{meetup_id}/cancel:
+    post:
+      tags:
+      - 반 모임
+      summary: Cancel
+      operationId: cancel_api_v1_class_meetups__meetup_id__cancel_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: meetup_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Meetup Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MeetupOut'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not Found
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Conflict
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unprocessable Entity
   /health:
     get:
       tags:
@@ -5896,6 +6178,16 @@ components:
       - quote
       - is_current
       title: EvidenceView
+    FixIn:
+      properties:
+        slot_id:
+          type: string
+          format: uuid
+          title: Slot Id
+      type: object
+      required:
+      - slot_id
+      title: FixIn
     HidePost:
       properties:
         status:
@@ -6067,6 +6359,148 @@ components:
       required:
       - items
       title: MealPhotoList
+    MeetupIn:
+      properties:
+        title:
+          type: string
+          maxLength: 100
+          minLength: 1
+          title: Title
+        place:
+          type: string
+          maxLength: 300
+          minLength: 1
+          title: Place
+        date_from:
+          type: string
+          format: date
+          title: Date From
+        date_to:
+          type: string
+          format: date
+          title: Date To
+        duration_minutes:
+          type: integer
+          maximum: 180.0
+          minimum: 30.0
+          title: Duration Minutes
+        preference:
+          type: string
+          enum:
+          - weekday_evening
+          - weekend_day
+          title: Preference
+      additionalProperties: false
+      type: object
+      required:
+      - title
+      - place
+      - date_from
+      - date_to
+      - duration_minutes
+      - preference
+      title: MeetupIn
+    MeetupOut:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+        classroom_id:
+          type: string
+          format: uuid
+          title: Classroom Id
+        organizer_id:
+          type: string
+          format: uuid
+          title: Organizer Id
+        title:
+          type: string
+          title: Title
+        place:
+          type: string
+          title: Place
+        status:
+          type: string
+          enum:
+          - open
+          - fixed
+          - cancelled
+          title: Status
+        fixed_slot_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Fixed Slot Id
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+        slots:
+          items:
+            $ref: '#/components/schemas/MeetupSlot'
+          type: array
+          title: Slots
+        attendees:
+          items:
+            type: string
+          type: array
+          title: Attendees
+        attendance_count:
+          type: integer
+          title: Attendance Count
+        notice:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Notice
+      type: object
+      required:
+      - id
+      - classroom_id
+      - organizer_id
+      - title
+      - place
+      - status
+      - fixed_slot_id
+      - created_at
+      - slots
+      - attendees
+      - attendance_count
+      - notice
+      title: MeetupOut
+    MeetupSlot:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+        start_at:
+          type: string
+          format: date-time
+          title: Start At
+        end_at:
+          type: string
+          format: date-time
+          title: End At
+      type: object
+      required:
+      - id
+      - start_at
+      - end_at
+      title: MeetupSlot
+    MeetupsOut:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/MeetupOut'
+          type: array
+          title: Items
+      type: object
+      required:
+      - items
+      title: MeetupsOut
     MemoryCandidateOut:
       properties:
         id:
@@ -6915,6 +7349,8 @@ components:
           - reassigned
           - consultation_booked
           - memory_candidate
+          - class_meetup_fixed
+          - class_meetup_cancelled
           title: Kind
         title:
           type: string
@@ -7351,6 +7787,18 @@ components:
       - name
       - login_prefix
       title: QAOrg
+    RSVPIn:
+      properties:
+        attendance:
+          type: string
+          enum:
+          - 'yes'
+          - 'no'
+          title: Attendance
+      type: object
+      required:
+      - attendance
+      title: RSVPIn
     ReassignIn:
       properties:
         assignee_id:

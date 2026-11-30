@@ -42,6 +42,7 @@ class Classroom:
     id: UUID
     org_id: UUID
     name: str
+    dismissal_times: tuple[time, ...] = ()
 
 
 @dataclass
@@ -173,7 +174,7 @@ class _State:
     def __init__(self) -> None:
         org = seed.ORG
         self.users = {u["id"]: User(org_id=org, password=seed.DEMO_PASSWORD, **u) for u in seed.USERS}
-        self.classrooms = {c["id"]: Classroom(org_id=org, **c) for c in seed.CLASSROOMS}
+        self.classrooms = {c["id"]: Classroom(org_id=org, dismissal_times=seed.DISMISSAL_TIMES, **c) for c in seed.CLASSROOMS}
         self.classroom_staff = [ClassroomStaff(**s) for s in seed.CLASSROOM_STAFF]
         self.children = {c["id"]: Child(org_id=org, **{**c, "guardian_ids": list(c["guardian_ids"])}) for c in seed.CHILDREN}
         self.rooms = {r["id"]: Room(org_id=org, **r) for r in seed.ROOMS}
@@ -196,6 +197,8 @@ class _State:
         self.daily_records = {}
         self.feed_posts = {}
         self.feed_photos = {}
+        self.class_meetups = {}
+        self.meetup_rsvps = {}
         self.memories = {}
         self.saved_answers = {}
         self.saved_answer_sources = {}

@@ -500,3 +500,122 @@ def test_mock_reset_removes_only_mock_files(client, parent, feed_backend):
     assert media.path(marker).is_file() and not media.path(mock_orphan).exists()
     assert path.exists() is (feed_backend == "db")
     assert {p.name for p in media.path("mock").iterdir()} == {f"{p[0]}.jpg" for p in seed.FEED_PHOTOS}
+
+
+@pytest.fixture
+def meetup_backend(feed_backend, monkeypatch):
+    if feed_backend == "mock":
+        from app.mock import meetups, calendar, notifications
+    else:
+        from app.modules.meetups import meetups
+        from app.modules.documents import calendar
+        from app.modules.notifications import notifications
+    for name, module in (("meetups", meetups), ("calendar", calendar), ("notifications", notifications)):
+        monkeypatch.setattr(backend, name, module)
+    return feed_backend
+
+
+def meetup(client, parent, **changes):
+    data = {"title": "[TEST] 반 모임", "place": "[TEST] 가상 공원", "date_from": "2026-12-01",
+            "date_to": "2026-12-14", "duration_minutes": 60, "preference": "weekday_evening"} | changes
+    return client.post(CLASS + "/meetups", headers=parent, json=data)
+
+
+def meetup_url(row, action):
+    return f"{BASE}/class-meetups/{row['id']}/{action}"
+
+
+def test_meetup_candidates_avoid_calendar_and_dismissal_and_validate(client, parent, meetup_backend):
+    from datetime import datetime, timedelta
+    from tests.integration.api.test_calendar import add
+    add(meetup_backend, "- 원 행사: 2026-12-01 ~ 2026-12-02", targets=[seed.CLASS_STAR])
+    response = meetup(client, parent)
+    assert response.status_code == 201, response.text
+    row = response.json()
+    assert row["attendance_count"] == 0 and row["attendees"] == [] and len(row["slots"]) == 3
+    for slot in row["slots"]:
+        start, end = (datetime.fromisoformat(slot[k]) for k in ("start_at", "end_at"))
+        assert start.date().isoformat() >= "2026-12-03" and start.weekday() < 5
+        assert end - start == timedelta(minutes=60)
+        for t in seed.DISMISSAL_TIMES:
+            dismissal = start.replace(hour=t.hour, minute=t.minute)
+            assert end <= dismissal-timedelta(minutes=30) or start >= dismissal+timedelta(minutes=30)
+    if meetup_backend == "db":
+        with transaction() as connection:
+            assert tuple(connection.scalar(text("SELECT dismissal_times FROM classrooms WHERE id=:id"),
+                                           {"id": seed.CLASS_STAR})) == seed.DISMISSAL_TIMES
+    for changes in ({"date_to": "2026-12-15"}, {"date_to": "2026-11-30"}, {"title": " "},
+                    {"duration_minutes": 29}, {"duration_minutes": 181}, {"preference": "unknown"}):
+        err(meetup(client, parent, **changes), 422, "VALIDATION_FAILED")
+
+
+def test_meetup_empty_candidates_and_weekend_window(client, parent, meetup_backend):
+    from tests.integration.api.test_calendar import add
+    row = meetup(client, parent, date_from="2026-12-01", date_to="2026-12-01", preference="weekend_day").json()
+    assert row["slots"] == [] and "다른 날짜" in row["notice"]
+    add(meetup_backend, "- 원 행사: 2026-12-01 ~ 2026-12-14")
+    row = meetup(client, parent).json()
+    assert row["slots"] == [] and row["notice"]
+    err(client.post(meetup_url(row, "fix"), headers=parent, json={"slot_id": str(uuid4())}), 422, "VALIDATION_FAILED")
+    weekend = meetup(client, parent, date_from="2027-01-09", date_to="2027-01-10",
+                     preference="weekend_day", duration_minutes=180).json()
+    assert len(weekend["slots"]) == 3 and weekend["slots"][0]["start_at"] == "2027-01-09T10:00:00+09:00"
+
+
+def test_meetup_only_yes_names_and_no_or_unanswered_counts_are_private(client, parent, parent_other, meetup_backend):
+    row = meetup(client, parent).json()
+    url = meetup_url(row, "rsvp")
+    for answer in ("no", "yes", "yes", "no"):
+        result = client.put(url, headers=parent_other, json={"attendance": answer})
+        assert result.status_code == 200, result.text
+        result = result.json()
+        assert result["attendees"] == (["바다 보호자(노을)"] if answer == "yes" else [])
+        assert result["attendance_count"] == int(answer == "yes")
+        assert not any(key in result for key in ("rsvps", "no_count", "unanswered_count"))
+    assert client.get(CLASS + "/meetups", headers=parent).json()["items"][0] == result
+    if meetup_backend == "db":
+        with transaction() as connection:
+            assert connection.scalar(text("SELECT count(*) FROM class_meetup_rsvps WHERE meetup_id=:id AND updated_at IS NOT NULL"),
+                                     {"id": UUID(row["id"])}) == 1
+
+
+def test_meetup_class_permissions_all_endpoints_and_unknown_org(client, parent, parent_other, teacher, director, meetup_backend):
+    row = meetup(client, parent).json()
+    unlink(meetup_backend, seed.demo_id("503"), seed.PARENT_OTHER)
+    for actor in (parent_other, teacher, director):
+        err(client.get(CLASS + "/meetups", headers=actor), 403, "FORBIDDEN")
+        err(meetup(client, actor), 403, "FORBIDDEN")
+        err(client.put(meetup_url(row, "rsvp"), headers=actor, json={"attendance": "yes"}), 403, "FORBIDDEN")
+        err(client.post(meetup_url(row, "fix"), headers=actor, json={"slot_id": row["slots"][0]["id"]}), 403, "FORBIDDEN")
+        err(client.post(meetup_url(row, "cancel"), headers=actor), 403, "FORBIDDEN")
+    err(client.get(CLASS + "/meetups"), 401, "UNAUTHENTICATED")
+    err(client.post(f"{BASE}/class-meetups/{uuid4()}/cancel", headers=parent), 404, "NOT_FOUND")
+    err(client.get(f"{BASE}/classrooms/{seed.CLASS_SUN}/meetups", headers=parent), 403, "FORBIDDEN")
+
+
+def test_meetup_organizer_fix_cancel_and_notifications_once(client, parent, parent_other, meetup_backend):
+    row = meetup(client, parent).json()
+    choice = {"slot_id": row["slots"][0]["id"]}
+    err(client.post(meetup_url(row, "fix"), headers=parent_other, json=choice), 403, "FORBIDDEN")
+    err(client.post(meetup_url(row, "cancel"), headers=parent_other), 403, "FORBIDDEN")
+    err(client.post(meetup_url(row, "fix"), headers=parent, json={"slot_id": str(uuid4())}), 422, "VALIDATION_FAILED")
+    for _ in range(2):
+        fixed = client.post(meetup_url(row, "fix"), headers=parent, json=choice)
+        assert fixed.status_code == 200 and fixed.json()["status"] == "fixed"
+        assert fixed.json()["fixed_slot_id"] == choice["slot_id"]
+    err(client.post(meetup_url(row, "fix"), headers=parent, json={"slot_id": row["slots"][1]["id"]}), 409, "INVALID_TRANSITION")
+    for _ in range(2):
+        cancelled = client.post(meetup_url(row, "cancel"), headers=parent)
+        assert cancelled.status_code == 200 and cancelled.json()["status"] == "cancelled"
+    err(client.put(meetup_url(row, "rsvp"), headers=parent, json={"attendance": "yes"}), 409, "INVALID_TRANSITION")
+    err(client.post(meetup_url(row, "fix"), headers=parent, json=choice), 409, "INVALID_TRANSITION")
+    if meetup_backend == "mock":
+        notes = [n.__dict__ for n in store.state().notifications.values() if n.kind.startswith("class_meetup_")]
+    else:
+        with transaction() as connection:
+            notes = connection.execute(text("SELECT * FROM notifications WHERE kind LIKE 'class_meetup_%'")).mappings().all()
+    recipients = {uid for c in seed.CHILDREN if c["classroom_id"] == seed.CLASS_STAR for uid in c["guardian_ids"]}
+    assert len(notes) == 2 * len(recipients) and {n["recipient_id"] for n in notes} == recipients
+    assert len({n["dedupe_key"] for n in notes}) == len(notes)
+    for actor in (parent, parent_other):
+        assert client.get(BASE + "/notifications", headers=actor).status_code == 200

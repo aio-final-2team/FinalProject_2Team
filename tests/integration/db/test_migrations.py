@@ -21,7 +21,7 @@ from app.mock import seed
 from db.seeds.demo import seed_demo
 
 ROOT = Path(__file__).resolve().parents[3]
-HEAD_CATALOG = {"tables": 34, "views": 2, "triggers": 2, "foreign_keys": 74, "columns": 329}
+HEAD_CATALOG = {"tables": 37, "views": 2, "triggers": 2, "foreign_keys": 80, "columns": 349}
 
 
 def catalog(connection):
@@ -80,7 +80,7 @@ def test_upgrade_downgrade_upgrade(db_engine, alembic_config):
     command.upgrade(alembic_config, "head")
     with db_engine.connect() as connection:
         assert dict(catalog(connection)) == first_catalog
-        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0022"
+        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0023"
     assert schema_dump() == first_dump
 
     # 최신 설계를 직접 적용한 스키마도 마이그레이션 head와 같아야 한다.
@@ -141,7 +141,7 @@ def test_child_memos_backfill_constraints_and_revision_round_trip(db_engine, ale
     command.upgrade(alembic_config, "head")
     with db_engine.begin() as connection:
         assert dict(catalog(connection)) == HEAD_CATALOG
-        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0022"
+        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0023"
         assert dict(connection.execute(text("SELECT * FROM daily_note_inputs WHERE id=:id"),
                                        {"id": before["id"]}).mappings().one()) == {**before, "child_memos": []}
         connection.execute(text("DELETE FROM daily_note_inputs"))
@@ -609,4 +609,38 @@ def test_0022_intent_round_trip_keeps_requests_and_checks_values(seeded_db, alem
     with seeded_db.begin() as connection:
         # 다시 올려도 지운 분류는 복원하지 않아요(NULL = 분류 없음).
         assert connection.scalar(text("SELECT intent FROM requests WHERE id=:id"), {"id": seed.REQUEST_COUGH}) is None
+        assert dict(catalog(connection)) == HEAD_CATALOG
+
+
+def test_meetup_migration_downgrade_preserves_existing_rows_and_reseeds_times(seeded_db, alembic_config):
+    from app.api.schemas.meetups import MeetupIn
+    from app.core import users
+    from app.modules.meetups import meetups
+
+    user = users.get_user(seed.PARENT)
+    row = meetups.create(user, seed.CLASS_STAR, MeetupIn(title="[TEST] 모임", place="[TEST] 가상 공원",
+                         date_from="2026-12-01", date_to="2026-12-14", duration_minutes=60, preference="weekday_evening"))
+    meetups.update(user, row["id"], "rsvp", "yes")
+    meetups.update(user, row["id"], "fix", row["slots"][0]["id"])
+    with seeded_db.begin() as connection:
+        original = dict(connection.execute(text("SELECT * FROM requests WHERE id=:id"),
+                                           {"id": seed.REQUEST_COUGH}).mappings().one())
+        other = meetups.create(user, seed.CLASS_STAR, MeetupIn(title="[TEST] 다른 모임", place="[TEST] 가상 공원",
+                               date_from="2026-12-01", date_to="2026-12-14", duration_minutes=60, preference="weekday_evening"))
+        with pytest.raises(IntegrityError), connection.begin_nested():
+            connection.execute(text("UPDATE class_meetups SET fixed_slot_id=:slot WHERE id=:id"),
+                               {"id": row["id"], "slot": other["slots"][0]["id"]})
+    command.downgrade(alembic_config, "0022")
+    seeded_db.dispose()
+    with seeded_db.begin() as connection:
+        assert connection.scalar(text("SELECT to_regclass('public.class_meetups')")) is None
+        assert connection.scalar(text("SELECT count(*) FROM notifications WHERE kind LIKE 'class_meetup_%'")) == 0
+        assert dict(connection.execute(text("SELECT * FROM requests WHERE id=:id"),
+                                       {"id": seed.REQUEST_COUGH}).mappings().one()) == original
+    command.upgrade(alembic_config, "head")
+    seeded_db.dispose()
+    with seeded_db.begin() as connection:
+        seed_demo(connection)
+        assert tuple(connection.scalar(text("SELECT dismissal_times FROM classrooms WHERE id=:id"),
+                                       {"id": seed.CLASS_STAR})) == seed.DISMISSAL_TIMES
         assert dict(catalog(connection)) == HEAD_CATALOG
