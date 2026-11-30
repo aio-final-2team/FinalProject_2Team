@@ -1,7 +1,6 @@
-"""흐림 점수·비슷한 사진 묶기·얼굴 가리기. 모두 Pillow만 써요."""
+"""Pillow로 흐림 점수를 재고 비슷한 사진을 묶어요."""
 
 from io import BytesIO
-from math import ceil, floor
 
 import numpy as np
 from PIL import Image, ImageFilter, ImageStat
@@ -34,16 +33,3 @@ def similar_groups(images):
         merged = [index] + [j for group in touching for j in group]
         groups = [group for group in groups if group not in touching] + [sorted(merged)]
     return sorted(groups, key=lambda group: group[0])
-
-
-def mask_faces(image_bytes, boxes):
-    image = Image.open(BytesIO(image_bytes)).convert("RGB")
-    for x1, y1, x2, y2 in boxes:
-        pad = max(x2 - x1, y2 - y1) * 0.15
-        box = (max(0, floor(x1 - pad)), max(0, floor(y1 - pad)),
-               min(image.width, ceil(x2 + pad)), min(image.height, ceil(y2 + pad)))
-        if box[2] > box[0] and box[3] > box[1]:
-            image.paste(image.crop(box).filter(ImageFilter.GaussianBlur(max(12, pad))), box)
-    output = BytesIO()
-    image.save(output, "JPEG", quality=90)
-    return output.getvalue()

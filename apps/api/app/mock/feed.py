@@ -3,7 +3,7 @@
 import logging
 from uuid import uuid4
 
-from app.core import feed as rules, feed_ai, class_photos, media
+from app.core import feed as rules, feed_ai, media
 from app.core.errors import ApiError
 from app.core.request_id import active_trace_id
 from app.mock import store
@@ -128,7 +128,7 @@ def file(user, photo_id):
         post, children = checked(user, photo["post_id"])
         if not rules.visible(user, post, photo, children):
             raise ApiError(404, "NOT_FOUND")
-        return {**photo, "mask_boxes": class_photos.mask_boxes(user, photo, photo.get("faces", []), children)}
+        return dict(photo)
 
 
 def notify_face(event, photo_id, face, children, consented):

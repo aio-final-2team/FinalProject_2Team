@@ -6,7 +6,7 @@ from uuid import uuid4
 
 from sqlalchemy import text
 
-from app.core import feed as rules, feed_ai, class_photos, media
+from app.core import feed as rules, feed_ai, media
 from app.core.db import transaction
 from app.core.errors import ApiError
 from app.core.request_id import active_trace_id
@@ -186,7 +186,6 @@ def file(user, photo_id):
         photo = next(p for p in photos(connection, user.org_id, [post["id"]]) if p["id"] == photo_id)
         if not rules.visible(user, post, photo, children):
             raise ApiError(404, "NOT_FOUND")
-        photo["mask_boxes"] = class_photos.mask_boxes(user, photo, photo["faces"], children)
         return photo
 
 

@@ -142,7 +142,7 @@ def file(user, photo_id):
         rows = faces_of(photo_id)
         if user.role == "parent" and not rules.can_receive(user, photo, rows, children):
             raise ApiError(404, "NOT_FOUND")
-        return dict(photo), rules.mask_boxes(user, photo, rows, children) if user.role == "parent" else None
+        return dict(photo)
 
 
 def withdraw(child_id):

@@ -28,6 +28,13 @@ VECTORS = np.eye(512)
 DETECT = rules.faces.detect
 
 
+def encoded_photo(kind):
+    output = BytesIO()
+    with Image.open(BytesIO(PHOTO)) as image:
+        image.save(output, kind)
+    return output.getvalue()
+
+
 @pytest.fixture(params=["mock", "db"])
 def photo_env(request, monkeypatch, tmp_path):
     monkeypatch.setenv("PHOTO_AI_BACKEND", "fixture")
@@ -141,7 +148,9 @@ def test_class_photo_correction_removes_confirmed_training_and_family_access(pho
     assert events[-1]["before"] == str(seed.CHILD) and events[-1]["child_id"] is None
 
 
-def test_class_photo_parent_mask_uses_current_scope_and_hides_uncertain_faces(photo_env, monkeypatch):
+@pytest.mark.parametrize("kind", ["JPEG", "PNG", "WEBP"])
+def test_class_photo_parent_gets_original_with_other_and_unknown_faces(photo_env, monkeypatch, kind):
+    data = encoded_photo(kind)
     boxes = [[10, 10, 100, 100], [150, 10, 260, 100], [10, 170, 120, 280]]
     monkeypatch.setattr(rules.faces, "detect", lambda data: [Face(box, .99, VECTORS[i]) for i, box in zip((0, 1, 3), boxes)])
     if photo_env[0] == "mock":
@@ -149,29 +158,27 @@ def test_class_photo_parent_mask_uses_current_scope_and_hides_uncertain_faces(ph
     else:
         with transaction() as connection:
             connection.execute(text("UPDATE children SET photo_scope='family' WHERE id=:id"), {"id": OTHER})
-    photo = created(photo_env)
+    response = upload(photo_env, data=data)
+    assert response.status_code == 201, response.text
+    photo = next(p for p in listing(photo_env)["items"] if p["id"] == response.json()["items"][0]["id"])
     own_face = next(f for f in photo["faces"] if f["child_id"] == str(seed.CHILD))
     assert assign(photo_env, {**photo, "faces": [own_face]}, OTHER).status_code == 409
     assert publish(photo_env, [photo["id"]], actor=seed.DIRECTOR).status_code == 200
-    from app.api.routes import class_photos as route
-    real_mask, calls = route.mask_faces, []
-    def capture(data, hidden):
-        calls.append(hidden)
-        return real_mask(data, hidden)
-    monkeypatch.setattr(route, "mask_faces", capture)
     response = photo_env[1].get(photo["file_url"], headers=auth(seed.PARENT))
     assert response.status_code == 200 and response.headers["cache-control"] == "private, no-store"
-    assert {tuple(b) for b in calls[-1]} == {tuple(b) for b in boxes[1:]}
-    assert Image.open(BytesIO(response.content)).size == Image.open(BytesIO(PHOTO)).size
-    assert response.content != PHOTO
+    assert response.content == data
+    assert response.headers["content-type"] == f"image/{kind.lower()}"
+    assert int(response.headers["content-length"]) == len(data)
+    assert response.headers["x-content-type-options"] == "nosniff"
+    assert response.headers["content-disposition"] == "inline"
     if photo_env[0] == "mock":
         store.state().children[OTHER].photo_scope = "class"
     else:
         with transaction() as connection:
             connection.execute(text("UPDATE children SET photo_scope='class' WHERE id=:id"), {"id": OTHER})
-    photo_env[1].get(photo["file_url"], headers=auth(seed.PARENT))
-    assert calls[-1] == [boxes[2]]
-    assert photo_env[1].get(photo["file_url"], headers=auth()).content == PHOTO
+    for actor in (seed.PARENT, seed.PARENT_OTHER, seed.TEACHER, seed.DIRECTOR):
+        response = photo_env[1].get(photo["file_url"], headers=auth(actor))
+        assert response.status_code == 200 and response.content == data
     family = photo_env[1].get(BASE + "/class-photos", headers=auth(seed.PARENT)).json()["items"]
     assert len(family) == 1 and "faces" not in family[0] and "storage_path" not in family[0]
 

@@ -18,7 +18,7 @@ def analyze(user, post, photo, data, tags, gallery, children, consented):
         c["classroom_id"] for c in children.values() if user.id in c["guardian_ids"]}
     scoped = {key: c for key, c in children.items() if c["classroom_id"] in classes}
     score, faces = class_photos.analyze({**photo, "classroom_id": None}, data, gallery, scoped, consented)
-    # 직접 표시했으면 그 목록을 우선해요. 다른 아이로 추측한 얼굴은 가린 채 남겨요.
+    # 직접 표시했으면 그 목록을 우선해요. 다른 아이로 추측한 얼굴은 미확인으로 남겨요.
     for face in faces:
         if tags and face["child_id"] not in tags and face["decision"] == "auto":
             face.update(child_id=None, decision="unknown", candidates=[])

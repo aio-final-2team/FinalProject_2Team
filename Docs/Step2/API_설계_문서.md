@@ -7,7 +7,7 @@
 | 작업 | T13 API 설계 문서(FastAPI·Function Calling 도구 계약)·모의 API (#170) |
 | 작성 · 검토 | 태웅 · 인혜 |
 | 계약을 쓰는 쪽 | 화면 T12·T32(성주), 알림장 그래프 T32(프롬프트 검토 영민), 요청 처리 에이전트·자료·근거 검색 T29·T20·T33(영민) |
-| 판 | v0.14 · 2026-11-30 (판마다 바뀐 내용은 맨 끝 변경 이력 참고. 계약을 바꾸면 예시·모의 응답·시험도 함께 고친다) |
+| 판 | v0.15 · 2026-11-30 (판마다 바뀐 내용은 맨 끝 변경 이력 참고. 계약을 바꾸면 예시·모의 응답·시험도 함께 고친다) |
 | 2차 검토 링크 | `develop` 브랜치의 [API 설계 문서](https://github.com/aio-final-2team/FinalProject_2Team/blob/develop/Docs/Step2/API_설계_문서.md). API별 상태(2장)는 develop `24258f2` 코드로 판정했다. 이 커밋은 2장 상태 칸의 기준이고, 시연에 쓰는 커밋은 다음 줄에 따로 적는다 |
 | 시연 코드 기준 커밋 | 레포 [README](../../README.md#2차-검토-문서)의 '시연 코드 기준 커밋' 한 줄을 본다(11/24 밤 기준 develop `641591f`, 흐름 고치기 #338까지 팀 서버에 배포). 팀 서버를 다시 배포하면 README 그 한 줄만 고친다 |
 | 함께 보는 문서 | 아래 기준 판 표의 문서들, T04 흐름·권한 명세 |
@@ -16,7 +16,7 @@
 | --- | --- |
 | [기획서](../Step1/기획서.md) | 11/23 develop 판(`8f45d51`, #319). 3장 기능 요구사항(FR)과 4장 비기능 요구사항(NFR)의 번호를 쓴다 |
 | [입출력 계약표](입출력_계약표_초안.md) | v0.21 · 2026-11-24 |
-| [DB 스키마 설계서](DB_스키마_설계서.md) | v0.29 · 2026-11-30, 마이그레이션 0001~0023 |
+| [DB 스키마 설계서](DB_스키마_설계서.md) | v0.30 · 2026-11-30, 마이그레이션 0001~0023 |
 | OpenAPI 생성물 `contracts/openapi.yaml` | 교사 사진 API 78~83·피드 얼굴 확인 API 84~85까지 반영했다. 앱이 내는 `/openapi.json`과 같은지는 `test_contract_matches_application`으로 확인한다 |
 
 **1차 검토 뒤 보완.** 1차 검토 뒤에 바뀐 내용과 그 내용을 지키는 시험을 표 하나에 모았다. 시험은 모두 시연 코드 기준 커밋에서 다시 돌려 통과했다. DB 시험과 공유 HTTP 시험은 `tools/test_db.sh`로, 계약 시험은 `tests/integration/api/test_openapi.py`로 돌렸다. 표의 시험 파일은 모두 `tests/integration/`(DB는 `db/`, HTTP는 `api/`) 아래에 있고, `api/` 시험 가운데 `test_openapi.py`를 뺀 나머지는 모의·시험 PG 두 모드에서 모두 돈다. 반영 커밋 칸에는 develop에 합쳐진 커밋을 적었다.
@@ -241,7 +241,7 @@ FastAPI가 기본으로 내는 422 응답은 예외 처리기에서 위 형식�
 | 80 | PATCH | `/api/v1/class-photos/{photo_id}/faces/{face_id}` | 현재 그 반 담임·같은 기관 원장 | [제안] 아이 정하기·자동 표시 수정·해제 | 200 | FR-23·AC-08 | 3.42 | 제안 | — | 화면: 이 아이 맞아요·모름 |
 | 81 | POST | `/api/v1/classrooms/{classroom_id}/class-photos/publish` | 현재 그 반 담임·같은 기관 원장 | [제안] 고른 사진을 붙은 아이 가정에 공개 | 200 | NFR-11 | 3.42 | 제안 | — | 화면: 선택한 사진 공개 |
 | 82 | GET | `/api/v1/class-photos` | 학부모(현재 내 아이) | [제안] 내 아이가 붙은 공개 사진 | 200 | FR-23·NFR-11 | 3.42 | 제안 | — | 화면: 내 아이 사진 |
-| 83 | GET | `/api/v1/class-photos/{photo_id}/file` | 그 반 담임·원장·공개 사진의 아이 보호자 | [제안] 교직원 원본·가정별 가린 파일 | 200 | NFR-11 | 3.42 | 제안 | — | 화면: 인증해서 사진 열기 |
+| 83 | GET | `/api/v1/class-photos/{photo_id}/file` | 그 반 담임·원장·공개 사진의 아이 보호자 | [제안] 교직원·가정에 원본 파일 | 200 | NFR-11 | 3.42 | 제안 | — | 화면: 인증해서 사진 열기 |
 | 84 | GET | `/api/v1/photos/{photo_id}/faces` | 피드 칸·사진 권한 | [제안] 본인 아이가 현재 1등 후보인 얼굴 | 200 | FR-22·FR-23 | 3.43 | 제안 | — | 화면: 우리 아이 얼굴 확인 |
 | 85 | PATCH | `/api/v1/photos/{photo_id}/faces/{face_id}` | 현재 1등 후보 아이의 보호자 | [제안] 맞아요·아니에요 | 200 | FR-22·FR-23 | 3.43 | 제안 | — | 화면: 알림에서 확인 |
 
@@ -1670,7 +1670,7 @@ CareOut은 version·pickup_guardian_id·pickup_name·pickup_relation·unregister
 
 ### 3.29 [제안] 피드·앨범
 
-보호자가 피드에 사진을 올리면 아이 이름을 자동으로 붙이고 흐린 사진·비슷한 사진을 표시한다. 누구인지 애매한 얼굴은 가린 채 올리고, 후보 아이 보호자가 “맞아요”라고 확인하면 태그한다. API 38~49는 2장 표의 경로를 쓰며 모두 `/api/v1` 아래에 있다. 직접 표시한 아이 목록은 자동 추측보다 우선한다. 보호자 확인은 3.43의 API 84·85를 쓴다.
+보호자가 피드에 사진을 올리면 아이 이름을 자동으로 붙이고 흐린 사진·비슷한 사진을 표시한다. 누구인지 애매한 얼굴은 후보 아이 보호자가 칸·사진 권한을 통과한 뒤 원본을 보고 “맞아요”라고 확인하면 태그한다. API 38~49는 2장 표의 경로를 쓰며 모두 `/api/v1` 아래에 있다. 직접 표시한 아이 목록은 자동 추측보다 우선한다. 보호자 확인은 3.43의 API 84·85를 쓴다.
 
 | 칸 | 내용 |
 | --- | --- |
@@ -1679,13 +1679,13 @@ CareOut은 version·pickup_guardian_id·pickup_name·pickup_relation·unregister
 | ③ 경로·쿼리 | 기관·반·글·사진·아이 ID는 UUID다. 목록은 기존 규칙대로 page=1·size=20(최대 100)·sort=-created_at이고, 오름차순은 created_at이다. 동률이면 같은 방향의 id로 정렬한다. 앨범의 child_id로는 보호자가 자기 아이만 고를 수 있다 |
 | ④ 요청 본문 | 글 생성은 body 1~2,000자(공백만으로는 안 됨), files 0~10장이다. child_ids는 파일 순서대로 직접 표시한 아이 UUID 배열을 담은 JSON 문자열이다. 예: [["아이 UUID"],[]]. 기본 [] 또는 사진별 빈 배열이면 자동 태그를 쓴다. 숨김은 {"status":"hidden"}, 범위 변경은 {"photo_scope":"family"}(family·class·org 중 하나)다 |
 | ⑤ 검증·권한 | 칸 권한을 먼저 검사하고, 그다음 사진 공개 범위를 검사한다. class 칸은 그 반 아이의 보호자만 읽고 쓴다. 교직원이나 다른 반 보호자가 접근하면 목록·상세·앨범·파일 모두 403 FORBIDDEN을 돌려주고 permission_denied 이력을 남긴다. org 칸은 같은 기관의 교직원과, 지금 연결된 아이(`child_guardians`)가 하나라도 있는 보호자가 읽고 쓴다. 연결된 아이가 없는 보호자(퇴소 등)가 접근하면 목록·상세·앨범·파일·글 올리기 모두 403 FORBIDDEN을 돌려주고 permission_denied 이력을 남긴다. 다른 기관이나 없는 자원은 404다. 다른 아이의 범위를 조회·변경하거나, 남의 글을 삭제하거나, 원장이 아닌 사람이 숨기려 해도 403이다 |
-| ⑥ 정상 응답 | 글 생성 201과 상세/숨김 200은 {post: Post}, 목록·앨범은 {items,total,page,size}다. 범위 조회·변경 200은 {child_id,photo_scope}, 삭제는 204다. 파일은 가릴 검출 얼굴이 있으면 JPEG, 없으면 원본 형식으로 주며 Cache-Control: private, no-store·X-Content-Type-Options: nosniff·Content-Disposition: inline을 붙인다 |
+| ⑥ 정상 응답 | 글 생성 201과 상세/숨김 200은 {post: Post}, 목록·앨범은 {items,total,page,size}다. 범위 조회·변경 200은 {child_id,photo_scope}, 삭제는 204다. 파일은 업로드한 원본의 형식·바이트 그대로 주며 Cache-Control: private, no-store·X-Content-Type-Options: nosniff·Content-Disposition: inline을 붙인다 |
 | ⑦ 오류 응답 | 공통 형식으로 401 UNAUTHENTICATED, 403 FORBIDDEN, 404 NOT_FOUND, 422 VALIDATION_FAILED를 준다. 태그한 아이가 다른 반/원 아이이거나, 태그가 중복되거나, 배열 수가 맞지 않아도 422다. 업로드 몸통이 51MiB를 넘으면 413 VALIDATION_FAILED다 |
 | ⑧ 저장·이력 | feed_posts·feed_photos·feed_photo_children, children.photo_scope(0010)와 얼굴·확인 학습 자료(0023)를 쓴다. 생성·삭제·숨김·범위 변경은 events에 feed_post_created·feed_post_deleted·feed_post_hidden·photo_scope_changed로 남기며 trace_id·대상 ID를 함께 적는다. 애매한 얼굴에는 photo_face_candidate 알림을 만들고, 보호자 확인은 feed_face_decided로 기록한다(3.43) |
 
-Post는 id·lane(class/org)·classroom_id(org 칸은 null)·author_id·body·status(published/hidden)·created_at·photos를 준다. Photo는 id·post_id·media_type·size_bytes·created_at·file_url·blurry·similar_photo_ids를 준다. blurry는 흐림 점수 130 미만, similar_photo_ids는 같은 업로드 묶음 안의 비슷한 사진 중 현재 볼 수 있는 사진 ID다. 저장 경로·sha256·태그·숨은 사진 개수는 주지 않는다. file_url은 `/api/v1/photos/{photo_id}/file`이며 공개 정적 주소는 없다. media_type·size_bytes는 원본 기준이고, 가린 파일은 실제 응답 Content-Type으로 연다.
+Post는 id·lane(class/org)·classroom_id(org 칸은 null)·author_id·body·status(published/hidden)·created_at·photos를 준다. Photo는 id·post_id·media_type·size_bytes·created_at·file_url·blurry·similar_photo_ids를 준다. blurry는 흐림 점수 130 미만, similar_photo_ids는 같은 업로드 묶음 안의 비슷한 사진 중 현재 볼 수 있는 사진 ID다. 저장 경로·sha256·태그·숨은 사진 개수는 주지 않는다. file_url은 `/api/v1/photos/{photo_id}/file`이며 공개 정적 주소는 없다. media_type·size_bytes와 응답 Content-Type·Content-Length는 원본의 형식·크기와 같다.
 
-아이별 photo_scope 기본값은 family다. 보호자가 여럿이면 마지막 변경을 따른다. 칸 권한을 통과한 뒤 사진·얼굴 범위를 검사한다. 얼굴 행에 연결되지 않은 수동 태그는 기존대로 아이 전원이 허용해야 사진이 보이고, 올린 사람은 사진을 볼 수 있다. 얼굴과 연결된 태그는 사진 전체를 숨기는 대신, 현재 내 아이·org 공개 아이·내 자녀와 같은 반의 class 공개 아이 얼굴만 드러내고 나머지 검출 얼굴은 가린다. 애매·모름 얼굴도 가리며 올린 사람도 이 규칙을 따른다. 태그가 없는 사진은 칸 권한으로 열되 미확인 얼굴을 가린다. 볼 수 없는 사진은 글의 photos와 앨범에서 빼고 앨범 total에도 세지 않으며, 파일은 404다. 관계와 공개 범위는 매번 현재 값을 읽으므로, 바꾸면 지난 사진에도 바로 적용된다.
+아이별 photo_scope 기본값은 family다. 보호자가 여럿이면 마지막 변경을 따른다. 칸 권한을 통과한 뒤 사진 권한을 검사한다. 얼굴 행에 연결되지 않은 수동 태그는 기존대로 아이 전원이 허용해야 사진이 보이고, 올린 사람은 사진을 볼 수 있다. 얼굴과 연결된 태그는 이 공개 범위 필터에서 제외한다. 태그가 없는 사진은 칸 권한으로 연다. 허용된 사진은 다른 아이·애매·모름 얼굴을 포함해 원본 그대로 준다. 볼 수 없는 사진은 글의 photos와 앨범에서 빼고 앨범 total에도 세지 않으며, 파일은 404다. 관계와 공개 범위는 매번 현재 값을 읽으므로, 바꾸면 지난 사진에도 바로 적용된다.
 
 자동 후보는 현재 child_face 동의가 있는 보호자와 연결된 아이만이다. 반 피드는 그 반, 원 피드는 올린 보호자 자녀가 속한 반들로 제한한다. 교직원이 원 피드에 올릴 때는 자동 후보를 넓히지 않는다. 얼굴 확률·코사인 기준은 3.42와 같고, 정리는 업로드 요청 안에서 끝낸다. 직접 태그한 목록과 어긋나는 자동 추측은 미확인 얼굴로 남긴다. 흐림 표시는 사진을 지우거나 업로드를 막는 조건이 아니다.
 
@@ -2063,7 +2063,7 @@ Content-Type: image/jpeg
 | ③ 경로·쿼리 | 반·사진·얼굴 ID는 UUID다. 78·79·81에는 taken_on=YYYY-MM-DD 쿼리가 필수다. 82는 쿼리·쪽 나눔 없이 현재 내 아이 공개 사진을 받는다 |
 | ④ 요청 본문 | 78은 files 1~20장만 받으며 장당 5MiB 이하 JPEG·PNG·WebP다. 80은 {child_id: UUID 또는 null}, 생략 불가다. 81은 {photo_ids:[UUID,...]} 1~20개다. 나머지는 본문이 없다 |
 | ⑤ 검증·권한 | 78~81은 현재 배정 기간 안의 그 반 담임·같은 기관 원장만, 82는 학부모만 쓴다. 83은 그 반 교직원 또는 내 아이가 붙은 공개 사진의 보호자다. 정할 아이는 그 반의 현재 child_face 동의한 보호자와 연결된 아이만이다. 기관·반·날짜·사진과 얼굴 관계를 다시 검사한다 |
-| ⑥ 정상 응답 | 78은 201 {items:[ClassPhoto,...]}이고 status=processing이다. 79는 200 {items,children,blurry,review,unclassified}. 80은 200 {photo_id,face_id,child_id}, 81은 200 {photo_ids}, 82는 200 {items:[ClassPhoto,...]}. 83은 교직원에게 원본, 학부모에게 가린 JPEG를 private, no-store로 준다 |
+| ⑥ 정상 응답 | 78은 201 {items:[ClassPhoto,...]}이고 status=processing이다. 79는 200 {items,children,blurry,review,unclassified}. 80은 200 {photo_id,face_id,child_id}, 81은 200 {photo_ids}, 82는 200 {items:[ClassPhoto,...]}. 83은 교직원·학부모 모두에게 업로드한 원본의 형식·바이트 그대로 private, no-store로 준다 |
 | ⑦ 오류 응답 | 401 UNAUTHENTICATED, 역할 밖 403 FORBIDDEN_ROLE, 업로드 필수 동의 미완료 403 CONSENT_REQUIRED. 없거나 다른 원·반·날짜·내 아이 공개 사진 밖은 404 NOT_FOUND. 정리 중 공개·한 사진의 아이 중복 지정·특징값이 지워진 얼굴 재지정은 409 INVALID_TRANSITION. 장수·UUID·날짜·사진 형식·동의/반 밖 아이 지정은 422 VALIDATION_FAILED, 크기 초과는 413 VALIDATION_FAILED |
 | ⑧ 실행 규칙 | 78은 저장 후 ID만 작업 큐에 넣는다(mock은 백그라운드, DB는 작업 설정에 따라 백그라운드/Celery). 흐림·얼굴·판정을 저장하고, 실패는 processing으로 남겨 주기 점검이 다시 처리한다. 80은 이전 확인 학습 자료를 바꾸고 다음 판정부터 다시 배우며 class_photo_face_decided 이력을 남긴다. 81은 묶음 전체를 검사한 뒤 공개하고 승인자·시각과 class_photo_published를 기록한다. 업로드는 class_photo_uploaded다. DB는 0023의 세 표를 쓴다 |
 
@@ -2077,13 +2077,13 @@ Content-Type: image/jpeg
 | 확인이 필요한 얼굴 | review[] | photo_id와 Face. decision=ambiguous인 얼굴만이며 후보 최대 3명의 child_id·percent를 준다 |
 | 아이가 표시되지 않은 사진 | unclassified: UUID[] | 붙은 아이도 애매한 얼굴도 없는 사진. 얼굴 없음·모름·off가 여기에 들어간다 |
 
-ClassPhoto에는 id·classroom_id·taken_on·status·media_type·size_bytes·blur_score·file_url이 있다. 얼굴 Face는 id·box([x1,y1,x2,y2], 원본 픽셀)·det·decision(auto/ambiguous/unknown)·child_id·candidates·decided_by·decided_at이다. blur_score와 결정자·결정 시각은 null일 수 있다. 자동과 사람이 확인한 얼굴은 decision=auto가 같고, decided_by·decided_at으로 사람 확인을 구분한다. 78·82 응답에는 얼굴·후보·특징값·저장 경로를 싣지 않는다. 파일 메타데이터는 원본 기준이며 학부모 파일은 응답 Content-Type을 따른다.
+ClassPhoto에는 id·classroom_id·taken_on·status·media_type·size_bytes·blur_score·file_url이 있다. 얼굴 Face는 id·box([x1,y1,x2,y2], 원본 픽셀)·det·decision(auto/ambiguous/unknown)·child_id·candidates·decided_by·decided_at이다. blur_score와 결정자·결정 시각은 null일 수 있다. 자동과 사람이 확인한 얼굴은 decision=auto가 같고, decided_by·decided_at으로 사람 확인을 구분한다. 78·82 응답에는 얼굴·후보·특징값·저장 경로를 싣지 않는다. 파일 메타데이터와 실제 응답 Content-Type·Content-Length는 원본의 형식·크기와 같다.
 
 자동 판정은 확률 0.4 이상 **그리고** 1등 아이 자신의 얼굴 모음과 최대 코사인 0.5 이상이다. 확률은 넘는데 코사인이 모자라면 애매로, 그 외에는 원 얼굴 모음 최대 코사인 0.25 이상일 때 애매로 보낸다. 나머지는 모름이다. 확률이 높은 얼굴부터 한 사진의 아이를 한 번만 붙인다. 후보는 반·동의로 제한하되 확률을 다시 정규화하지 않으며, %는 반올림한 분류 확률이다. 실제 정답 확률을 보장하지 않는다. [평가 기록](../../data/evaluation/photos/2026-11-30_원별_얼굴_찾기.md)의 확인 1장 조건은 오부착 4개가 있는 알려진 값이라 공개할 때 자동 표시도 확인한다.
 
 상태는 processing → blurry(점수 130 미만) 또는 ready → published다. removed는 목록·파일에서 제외되며 이번 계약에 삭제 API는 없다. 흐린 사진도 얼굴을 찾아 저장하며 교사가 선택해 공개할 수 있다. 81이 정리 중 사진 하나를 만나면 묶음 전체가 바뀌지 않는다. 80에서 null을 보내면 태그와 그 얼굴의 확인 학습 자료를 해제한다. 확인 자료 변경은 이후 사진부터 반영하고 기존 사진을 일괄 재분류하지 않는다.
 
-학부모 파일은 요청할 때 가린다. 내 아이, org 공개 아이, 내 아이와 같은 반의 class 공개 아이 얼굴은 드러내고 그 밖의 검출 얼굴과 애매·모름 얼굴은 상자를 넓혀 흐린다. 현재 보호자 관계·photo_scope를 매번 읽는다. 동의 변경은 다음 정리에 반영하고, 퇴소 작업은 그 아이의 얼굴 모음·태그·후보·연결 얼굴 특징값·모델 캐시를 지운다. 가상 데모 시드는 아이 21명의 프로필·옆모습 기준 얼굴 42개를 넣고 사람별 QA 원에서도 기관별로 나눈다.
+파일을 요청할 때 현재 보호자 관계와 공개 상태를 검사한다. 내 아이가 붙은 공개 사진은 다른 아이·애매·모름 얼굴이 함께 있어도 원본 그대로 준다. 파일의 형식·바이트를 바꾸지 않으며 교직원도 같은 원본을 받는다. 동의 변경은 다음 정리에 반영하고, 퇴소 작업은 그 아이의 얼굴 모음·태그·후보·연결 얼굴 특징값·모델 캐시를 지운다. 가상 데모 시드는 아이 21명의 프로필·옆모습 기준 얼굴 42개를 넣고 사람별 QA 원에서도 기관별로 나눈다.
 
 ```http
 POST /api/v1/classrooms/<반 UUID>/class-photos?taken_on=2026-11-30
@@ -2111,7 +2111,7 @@ Content-Type: application/json
 
 ### 3.43 [제안] 피드 얼굴 확인 — API 84·85
 
-보호자가 “혹시 우리 아이인가요?” 알림을 열면 본인 아이가 가장 유력한 얼굴만 보인다. “맞아요”를 누르면 내 아이 사진으로 붙고, “아니에요”를 누르면 그 아이를 후보에서 빼고 다음 후보 가정에 확인을 부탁한다. 확인 전 얼굴은 가린 채 유지한다.
+보호자가 “혹시 우리 아이인가요?” 알림을 열면 확인 목록에는 본인 아이가 가장 유력한 얼굴만 나온다. 칸·사진 권한이 있으면 원본 사진 전체를 보고 확인한다. “맞아요”를 누르면 내 아이 사진으로 붙고, “아니에요”를 누르면 그 아이를 후보에서 빼고 다음 후보 가정에 확인을 부탁한다. 확인 전에도 사진은 원본 그대로 보이고, 아이 태그는 확인한 뒤에 붙인다.
 
 | 칸 | 내용 |
 | --- | --- |
@@ -2124,7 +2124,7 @@ Content-Type: application/json
 | ⑦ 오류 응답 | 401 UNAUTHENTICATED, 교직원 확인 403 FORBIDDEN_ROLE, 다른 가정·후보 아님·이미 처리함·동의 없음은 403 FORBIDDEN. 칸 접근 불가도 403이다. 다른 원·없는 사진/얼굴·숨김·삭제·사진 범위 밖은 404 NOT_FOUND. true인데 이미 사진에 붙은 아이·지운 특징값은 409 INVALID_TRANSITION. UUID·본문 오류는 422 VALIDATION_FAILED |
 | ⑧ 실행 규칙 | true는 feed_photo_children 태그와 face_gallery의 confirmed 자료를 함께 넣고 원 캐시를 비운다. false는 현재 후보만 지우며 다음 후보에게 알린다. 둘 다 feed_face_decided 이력을 남긴다. 같은 얼굴을 다시 확인해 중복 태그·학습 자료를 만들 수 없다 |
 
-알림은 기존 목록 API 10에서 kind=photo_face_candidate, title="혹시 우리 아이인가요?", subject_type=feed_photo, subject_id=사진 UUID로 온다. 현재 1등 후보 아이의 보호자들에게만 저장하며 기존 알림 노출 시각·읽음 규칙을 따른다. 알림을 열면 84로 현재 목록을 다시 받고 47의 인증 파일 위에 box 위치를 표시한다. 확인 뒤 피드·내 아이 앨범을 다시 조회한다. 자동 태그·가림은 3.29를 따른다.
+알림은 기존 목록 API 10에서 kind=photo_face_candidate, title="혹시 우리 아이인가요?", subject_type=feed_photo, subject_id=사진 UUID로 온다. 현재 1등 후보 아이의 보호자들에게만 저장하며 기존 알림 노출 시각·읽음 규칙을 따른다. 알림을 열면 84로 현재 목록을 다시 받고 47의 인증 파일 위에 box 위치를 표시한다. 확인 뒤 피드·내 아이 앨범을 다시 조회한다. 자동 태그·원본 파일 제공은 3.29를 따른다.
 
 ```http
 PATCH /api/v1/photos/<사진 UUID>/faces/<얼굴 UUID>
@@ -2774,3 +2774,4 @@ MVP 설정값은 서버 설정(`.env`)으로 관리한다. `.env.example`에는 
 | v0.13.7 | 2026-11-27 | [QA 전용] 사람별 QA 원 시드·전체 초기화 API 72·요청 trace API 73·배포 정보 API 74(3.40), QA 안내서를 더함. 목록 74개(DB 연결 35·제안 39) | 태웅 |
 | v0.13.8 | 2026-11-27 | [제안] 아이 프로필 사진 API 75·급식 참고 사진 API 76·77(3.41)을 더하고, 반 아이 목록·내 정보·로그인의 아이에 profile_photo를 더함. 프론트가 임시로 쓰던 데모 아이 ID 고정 사진·다른 기관 공개 식단 사진을 서버 사진으로 바꿈. 목록 77개(DB 연결 35·제안 42) | 태웅 |
 | v0.14 | 2026-11-30 | [제안] 교사 사진 접수·하루 정리·얼굴 지정·공개·가정 목록·파일 API 78~83(3.42), 피드 얼굴 확인 API 84·85(3.43)를 더함. 3.29의 자동 태그·흐림/유사 표시·현재 범위별 얼굴 가림, 새 보호자 확인 알림과 0023 저장 구조를 구현에 맞춤. 목록 85개(DB 연결 35·제안 50). 사진 엔진 평가·라이선스·배포 설정을 연결함 | 태웅 |
+| v0.15 | 2026-11-30 | [제안] 교사 공개 사진·피드 파일을 원본 그대로 제공하도록 3.29·3.42·3.43과 API 83 설명을 고침. 후보 보호자는 칸·사진 권한을 통과한 뒤 원본에서 확인함 | 태웅 |

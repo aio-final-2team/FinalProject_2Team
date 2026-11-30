@@ -1,7 +1,6 @@
 """78~83번 API: 교사 사진 정리·얼굴 확인·공개와 내 아이 사진이에요."""
 
 from datetime import date
-from io import BytesIO
 from uuid import UUID
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Request
@@ -10,7 +9,6 @@ from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException
 from starlette.formparsers import MultiPartException
 
-from agents.photos.quality import mask_faces
 from app import backend
 from app.api.routes.feed import OpenPhotoResponse, uploads
 from app.api.schemas.class_photos import AssignmentResult, FaceAssignment, PhotoDay, PhotoList, PublishPhotos
@@ -94,14 +92,9 @@ def parent_photos(user: CurrentUser = Depends(require_roles("parent"))):
 
 @router.get("/class-photos/{photo_id}/file", response_class=StreamingResponse, responses=errors(401, 403, 404, 422))
 def file(photo_id: UUID, user: CurrentUser = Depends(current_user)):
-    photo, boxes = backend.class_photos.file(user, photo_id)
+    photo = backend.class_photos.file(user, photo_id)
     try:
         handle = media.path(photo["storage_path"]).open("rb")
     except FileNotFoundError:
         raise ApiError(404, "NOT_FOUND") from None
-    if boxes is not None:
-        with handle:
-            data = mask_faces(handle.read(), boxes)
-        return StreamingResponse(BytesIO(data), media_type="image/jpeg", headers={
-            "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff", "Content-Disposition": "inline"})
     return OpenPhotoResponse(handle, photo)

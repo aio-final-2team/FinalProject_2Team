@@ -2,7 +2,6 @@
 
 import json
 import os
-from io import BytesIO
 from typing import Literal
 from uuid import UUID
 
@@ -17,7 +16,6 @@ from app import backend
 from app.api.schemas.common import errors
 from app.api.schemas.feed import (Album, HidePost, PostList, PostResponse, PostUpload, ScopePatch, ScopeResponse,
                                  FaceReview, FaceConfirmation)
-from agents.photos.quality import mask_faces
 from app.core import media
 from app.core.constants import MAX_PHOTO_BYTES, MAX_PHOTOS, MAX_POST_BYTES
 from app.core.auth import CurrentUser, current_user
@@ -162,11 +160,6 @@ def photo_file(photo_id: UUID, user: CurrentUser = Depends(current_user)):
         handle = path.open("rb")
     except FileNotFoundError:
         raise ApiError(404, "NOT_FOUND") from None
-    if photo["mask_boxes"]:
-        with handle:
-            data = mask_faces(handle.read(), photo["mask_boxes"])
-        return StreamingResponse(BytesIO(data), media_type="image/jpeg", headers={
-            "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff", "Content-Disposition": "inline"})
     return OpenPhotoResponse(handle, photo)
 
 

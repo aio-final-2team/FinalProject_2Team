@@ -1,4 +1,4 @@
-"""가상 사진과 고정값으로 판정 선·원별 재학습·가리기·실측 수치를 확인해요."""
+"""가상 사진과 고정값으로 판정 선·원별 재학습·실측 수치를 확인해요."""
 
 from io import BytesIO
 import json
@@ -162,21 +162,6 @@ def test_similar_groups_use_64_bits_distance_six_and_transitive_grouping(monkeyp
     assert quality.similar_groups([0, 127]) == [[0], [1]]  # 7비트 차이
     assert quality.similar_groups([0, 127, 63]) == [[0, 1, 2]]  # 6비트 이내인 사진이 이어 줘요.
     assert quality.similar_groups([]) == []
-
-
-def test_mask_expands_face_box_and_keeps_distant_pixels():
-    pixels = np.full((160, 160, 3), 128, dtype=np.uint8)
-    checker = (np.indices((80, 80)).sum(axis=0) % 2 * 255).astype(np.uint8)
-    pixels[40:120, 40:120] = checker[:, :, None]
-    data = image_bytes(Image.fromarray(pixels))
-    plain = np.asarray(Image.open(BytesIO(quality.mask_faces(data, []))))
-    output = quality.mask_faces(data, [[60, 60, 100, 100], [-5, -5, 5, 5]])
-    image = Image.open(BytesIO(output))
-    masked = np.asarray(image)
-    assert image.format == "JPEG" and image.size == (160, 160)
-    assert masked[60:100, 60:100].var() < plain[60:100, 60:100].var() / 20
-    assert masked[56:60, 64:96].var() < plain[56:60, 64:96].var() / 20
-    np.testing.assert_array_equal(masked[128:, 128:], plain[128:, 128:])
 
 
 def test_evaluation_reproduces_all_four_measured_rows():

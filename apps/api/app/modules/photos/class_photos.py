@@ -1,4 +1,4 @@
-"""교사의 정리·확인·승인을 같은 트랜잭션에서 기록해요. 원본은 교사만 받아요."""
+"""교사의 정리·확인·승인을 같은 트랜잭션에서 기록하고, 허용된 사진은 원본으로 줘요."""
 
 import json
 import logging
@@ -177,4 +177,4 @@ def file(user, photo_id):
         children, _ = context(connection, user.org_id)
         if user.role == "parent" and not rules.can_receive(user, photo, rows, children):
             raise ApiError(404, "NOT_FOUND")
-        return photo, rules.mask_boxes(user, photo, rows, children) if user.role == "parent" else None
+        return photo

@@ -89,17 +89,6 @@ def can_receive(user, photo, face_rows, children):
         f["child_id"] in children and user.id in children[f["child_id"]]["guardian_ids"] for f in face_rows)
 
 
-def mask_boxes(user, photo, face_rows, children):
-    own_classes = {c["classroom_id"] for c in children.values() if user.id in c["guardian_ids"]}
-    boxes = []
-    for face in face_rows:
-        child = children.get(face["child_id"])
-        if child is None or not (user.id in child["guardian_ids"] or child["photo_scope"] == "org"
-                or (child["photo_scope"] == "class" and child["classroom_id"] in own_classes)):
-            boxes.append(face["box"])
-    return boxes
-
-
 def check_child(child_id, photo, children, consented):
     if child_id is not None and (child_id not in children or child_id not in consented
             or children[child_id]["classroom_id"] != photo["classroom_id"]):

@@ -1,4 +1,4 @@
-"""[TEST] 피드의 자동 표시·보호자 확인·가린 파일을 두 저장 방식에서 확인해요."""
+"""[TEST] 피드의 자동 표시·보호자 확인·원본 파일을 두 저장 방식에서 확인해요."""
 
 from uuid import UUID, uuid4
 
@@ -33,11 +33,11 @@ def feed_env(photo_env, monkeypatch):
     return photo_env
 
 
-def upload(env, tags=None, count=1, root=ROOT):
+def upload(env, tags=None, count=1, root=ROOT, data=PHOTO):
     import json
     response = env[1].post(root + "/posts", headers=auth(seed.PARENT),
         data={"body": "[TEST] 피드 사진", "child_ids": json.dumps([[str(c) for c in (tags or [])]] * count)},
-        files=[("files", ("[TEST].jpg", PHOTO, "image/jpeg")) for _ in range(count)])
+        files=[("files", ("[TEST].jpg", data, "image/jpeg")) for _ in range(count)])
     assert response.status_code == 201, response.text
     return response.json()["post"]["photos"]
 
@@ -81,6 +81,8 @@ def test_feed_photo_ambiguous_notice_confirmation_learns_once(feed_env, monkeypa
     notice = next(n for n in notices if n["kind"] == "photo_face_candidate")
     assert notice["title"] == "혹시 우리 아이인가요?"
     assert (notice["subject_type"], notice["subject_id"]) == ("feed_photo", photo["id"])
+    response = feed_env[1].get(photo["file_url"], headers=auth(seed.PARENT))
+    assert response.status_code == 200 and response.content == PHOTO
     before = len(gallery(feed_env))
     assert decide(feed_env, photo, pending[0]["face_id"]).status_code == 200
     assert len(gallery(feed_env)) == before + 1
@@ -99,6 +101,8 @@ def test_feed_photo_rejection_excludes_candidate_and_notifies_next_family(feed_e
     assert review(feed_env, photo).json() == []
     next_candidate = review(feed_env, photo, seed.PARENT_OTHER).json()
     assert next_candidate[0]["child_id"] == str(OTHER)
+    response = feed_env[1].get(photo["file_url"], headers=auth(seed.PARENT_OTHER))
+    assert response.status_code == 200 and response.content == PHOTO
     assert decide(feed_env, photo, face).status_code == 403
     assert len(gallery(feed_env)) == before
     notices = feed_env[1].get(BASE + "/notifications", headers=auth(seed.PARENT_OTHER)).json()["items"]
@@ -108,26 +112,28 @@ def test_feed_photo_rejection_excludes_candidate_and_notifies_next_family(feed_e
     assert len(gallery(feed_env, OTHER)) == before_other + 1
 
 
-def test_feed_photo_masks_other_family_and_unknown_with_current_scope(feed_env, monkeypatch):
+@pytest.mark.parametrize("kind", ["JPEG", "PNG", "WEBP"])
+def test_feed_photo_returns_original_with_other_family_and_unknown(feed_env, monkeypatch, kind):
+    data = photo_tests.encoded_photo(kind)
     boxes = [[10, 10, 100, 100], [150, 10, 260, 100], [10, 170, 120, 280]]
     monkeypatch.setattr(rules.faces, "detect", lambda data: [Face(b, .99, VECTORS[i]) for i, b in zip((0, 1, 3), boxes)])
-    photo = upload(feed_env)[0]
+    photo = upload(feed_env, data=data)[0]
     client = feed_env[1]
     assert client.patch(f"{BASE}/children/{OTHER}/photo-scope", headers=auth(seed.PARENT_OTHER),
                         json={"photo_scope": "family"}).status_code == 200
-    from app.api.routes import feed as route
-    mask, calls = route.mask_faces, []
-    def capture(data, hidden):
-        calls.append(hidden)
-        return mask(data, hidden)
-    monkeypatch.setattr(route, "mask_faces", capture)
-    response = client.get(photo["file_url"], headers=auth(seed.PARENT))
-    assert response.status_code == 200 and response.headers["content-type"] == "image/jpeg"
-    assert response.content != PHOTO and {tuple(b) for b in calls[-1]} == {tuple(b) for b in boxes[1:]}
-    assert response.headers["cache-control"] == "private, no-store"
-    client.patch(f"{BASE}/children/{OTHER}/photo-scope", headers=auth(seed.PARENT_OTHER), json={"photo_scope": "class"})
-    client.get(photo["file_url"], headers=auth(seed.PARENT))
-    assert calls[-1] == [boxes[2]]
+    for actor in (seed.PARENT, seed.PARENT_OTHER):
+        response = client.get(photo["file_url"], headers=auth(actor))
+        assert response.status_code == 200 and response.content == data
+        assert response.headers["content-type"] == f"image/{kind.lower()}"
+        assert int(response.headers["content-length"]) == len(data)
+        assert response.headers["cache-control"] == "private, no-store"
+        assert response.headers["x-content-type-options"] == "nosniff"
+        assert response.headers["content-disposition"] == "inline"
+    assert client.patch(f"{BASE}/children/{OTHER}/photo-scope", headers=auth(seed.PARENT_OTHER),
+                        json={"photo_scope": "class"}).status_code == 200
+    assert client.get(photo["file_url"], headers=auth(seed.PARENT)).content == data
+    assert client.get(photo["file_url"], headers=auth(seed.TEACHER)).status_code == 403
+    assert client.get(photo["file_url"]).status_code == 401
 
 
 def test_feed_photo_confirmation_checks_role_consent_class_and_resource(feed_env, monkeypatch):
@@ -151,7 +157,7 @@ def test_feed_photo_confirmation_checks_role_consent_class_and_resource(feed_env
     monkeypatch.setattr(rules.faces, "detect", lambda data: [Face([20, 20, 130, 150], .99, VECTORS[2])])
     other_class = upload(feed_env, root=f"{BASE}/organizations/{seed.ORG}")[0]
     assert review(feed_env, other_class).json() == []
-    assert feed_env[1].get(other_class["file_url"], headers=auth(seed.PARENT)).content != PHOTO
+    assert feed_env[1].get(other_class["file_url"], headers=auth(seed.PARENT)).content == PHOTO
     if feed_env[0] == "mock":
         store.state().consents.pop((seed.ORG, seed.PARENT, "child_face", CONSENT_VERSION))
     else:
