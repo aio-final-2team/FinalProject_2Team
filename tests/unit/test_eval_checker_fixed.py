@@ -35,3 +35,14 @@ def test_cap_stops_before_next_network_request():
     checker.calls = MAX_CALLS
     with pytest.raises(RuntimeError, match="상한"):
         checker._call("system", "user")
+
+
+def test_positive_plan_uses_same_eight_slots_under_85_calls():
+    cases = ("ND-06", "ND-07", "ND-09", "ND-12", "ND-20")
+    _, drafts, planned = experiment_plan(cases, ("A", "C"))
+    assert planned == 80
+    assert all(len(drafts[case]) == 8 for case in cases)
+    assert sum(not any(line["key"] == "child" for line in row["lines"])
+               for row in drafts["ND-09"]) == 7
+    assert sum(not any(line["key"] == "child" for line in row["lines"])
+               for row in drafts["ND-20"]) == 8

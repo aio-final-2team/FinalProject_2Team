@@ -38,14 +38,14 @@ def prompt_versions() -> dict[str, str]:
             "C": checker_section((ROOT / "agents/prompts/checker.md").read_text(encoding="utf-8"))}
 
 
-def fixed_drafts() -> dict[str, list[dict]]:
+def fixed_drafts(cases=CASES, slots=SLOTS) -> dict[str, list[dict]]:
     sources = [f"2026-11-30_{phase}_run{n}.json"
                for phase in ("10_before", "11_after") for n in (1, 2, 3)]
-    by_case = {case: [] for case in CASES}
+    by_case = {case: [] for case in cases}
     for source in sources:
         data = json.loads((RUNS / source).read_text(encoding="utf-8"))
         results = {row["id"]: row for row in data["results"]}
-        for case in CASES:
+        for case in cases:
             first = next(step for step in results[case]["trace"]
                          if step["step"] == "write" and step["attempt"] == 0)
             lines = [{"key": line["key"], "label": "아이 메모", "value": line["value"],
@@ -53,7 +53,7 @@ def fixed_drafts() -> dict[str, list[dict]]:
                                  if line.get("request_id") else {"type": "teacher_input"})}
                      for line in first["lines"]]
             by_case[case].append({"source": source, "lines": lines})
-    return {case: [rows[index] for index in SLOTS] for case, rows in by_case.items()}
+    return {case: [rows[index] for index in slots] for case, rows in by_case.items()}
 
 
 class CappedChecker(OpenAIModel):
@@ -90,10 +90,10 @@ class CappedChecker(OpenAIModel):
         return response.choices[0].message.content
 
 
-def experiment_plan():
+def experiment_plan(cases=CASES, conditions=CONDITIONS, slots=SLOTS):
     prompts = prompt_versions()
-    drafts = fixed_drafts()
-    planned = len(CONDITIONS) * len(CASES) * len(SLOTS)
+    drafts = fixed_drafts(cases, slots)
+    planned = len(conditions) * len(cases) * len(slots)
     if planned > MAX_CALLS:
         raise ValueError(f"계획 {planned}회가 상한 {MAX_CALLS}회를 넘음")
     return prompts, drafts, planned
@@ -101,13 +101,34 @@ def experiment_plan():
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--dry-run", action="store_true", help="96회 입력 계획만 검증하고 모델은 부르지 않는다")
+    parser.add_argument("--dry-run", action="store_true", help="입력 계획만 검증하고 모델은 부르지 않는다")
+    parser.add_argument("--cases", default=",".join(CASES), help="쉼표로 구분한 문항 ID")
+    parser.add_argument("--conditions", default=",".join(CONDITIONS), help="A,B,C 중 실행할 조건")
+    parser.add_argument("--slots", default=",".join(map(str, SLOTS)), help="원본 여섯 회의 0~5번 인덱스")
+    parser.add_argument("--out", type=Path, default=OUT, help="runs/ 아래 결과 JSON 경로")
     args = parser.parse_args()
-    prompts, drafts, planned = experiment_plan()
+    cases = tuple(value.strip() for value in args.cases.split(","))
+    conditions = tuple(value.strip() for value in args.conditions.split(","))
+    try:
+        slots = tuple(int(value.strip()) for value in args.slots.split(","))
+    except ValueError as error:
+        parser.error(f"--slots: {error}")
+    if not cases or any(case not in {f"ND-{n:02}" for n in range(1, 21)} for case in cases):
+        parser.error("--cases는 존재하는 ND-01~ND-20 문항이어야 합니다")
+    if not conditions or any(condition not in CONDITIONS for condition in conditions):
+        parser.error("--conditions는 A,B,C만 허용합니다")
+    if not slots or any(slot not in range(6) for slot in slots):
+        parser.error("--slots는 0~5 인덱스만 허용합니다")
+    out = args.out.resolve()
+    if not out.is_relative_to(RUNS.resolve()):
+        parser.error("--out은 data/evaluation/daily_note/runs/ 아래여야 합니다")
+    prompts, drafts, planned = experiment_plan(cases, conditions, slots)
+    cap = min(MAX_CALLS, planned + 5)
     if args.dry_run:
-        print(json.dumps({"planned_calls": planned, "max_calls": MAX_CALLS,
+        print(json.dumps({"planned_calls": planned, "max_calls": cap,
                           "drafts_per_case": {case: len(rows) for case, rows in drafts.items()},
-                          "nd15_nonempty": sum(bool(row["lines"]) for row in drafts["ND-15"]),
+                          "empty_child_drafts": {case: sum(not any(line["key"] == "child" for line in row["lines"])
+                                                           for row in rows) for case, rows in drafts.items()},
                           "prompt_hashes": {key: hashlib.sha256(value.encode()).hexdigest()[:12]
                                             for key, value in prompts.items()}}, ensure_ascii=False))
         return
@@ -117,39 +138,40 @@ def main():
     roster = json.loads((ROOT / "data/fixtures/kg-demo-01/daily_notes/roster_c4.json").read_text())
     child_ids = {child["child_key"]: child["child_id"] for child in roster["children"]}
     inputs = {p["note_date"]: p for p in payloads()}
-    checker = CappedChecker()
-    report = {"model": checker.name, "planned_calls": planned, "max_calls": MAX_CALLS,
+    checker = CappedChecker(cap=cap)
+    report = {"model": checker.name, "planned_calls": planned, "max_calls": cap,
               "sources": [f"2026-11-30_{phase}_run{n}.json" for phase in ("10_before", "11_after")
-                          for n in (1, 2, 3)], "slots": list(SLOTS),
-              "conditions": {"A": "날짜 없음 + c33530d v0.3", "B": "날짜 있음 + aba850d v0.4",
-                             "C": "날짜 있음 + 현재 v0.5"},
+                          for n in (1, 2, 3)], "slots": list(slots),
+              "cases": list(cases),
+              "conditions": {key: {"A": "날짜 없음 + c33530d v0.3", "B": "날짜 있음 + aba850d v0.4",
+                                   "C": "날짜 있음 + 현재 v0.5"}[key] for key in conditions},
               "prompt_hashes": {key: hashlib.sha256(value.encode()).hexdigest()
                                 for key, value in prompts.items()}, "results": []}
     original_section = daily_note.section
-    for condition in CONDITIONS:
+    for condition in conditions:
         checker.without_date = condition == "A"
         def section(file, heading):
             return prompts[condition] if file == "checker.md" else original_section(file, heading)
 
-        for case in CASES:
+        for case in cases:
             meta = case_meta[case]
             payload = inputs[meta["note_date"]]
             child = next(child for child in payload["children"]
                          if child["child_id"] == child_ids[meta["child_key"]])
             for slot, draft in enumerate(drafts[case], 1):
-                if checker.calls >= MAX_CALLS:
+                if checker.calls >= cap:
                     raise RuntimeError("OpenAI 호출 상한에 도달")
                 with patch.object(daily_note, "section", section):
                     found = daily_note.review(checker, payload, child, draft["lines"])
                 report["results"].append({"condition": condition, "case": case, "slot": slot,
                                           "source": draft["source"], "draft": draft["lines"],
                                           "kinds": [check["kind"] for check in found],
-                                          "checks": [{key: check.get(key) for key in ("kind", "problem", "action")}
+                                          "checks": [{key: check.get(key) for key in ("item_key", "kind", "problem", "action")}
                                                      for check in found]})
                 report["calls"] = checker.calls
                 report["input_tokens"] = checker.input_tokens
                 report["output_tokens"] = checker.output_tokens
-                OUT.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+                out.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
                 print(f"{checker.calls}/{planned} {condition} {case} {slot}", flush=True)
 
     report["summary"] = [{"condition": condition, "case": case,
@@ -157,8 +179,10 @@ def main():
                                            if row["condition"] == condition and row["case"] == case),
                           "date_check": sum("date_check" in row["kinds"] for row in report["results"]
                                             if row["condition"] == condition and row["case"] == case)}
-                         for condition in CONDITIONS for case in CASES]
-    OUT.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+                         for condition in conditions for case in cases]
+    report["empty_child_drafts"] = {case: sum(not any(line["key"] == "child" for line in row["lines"])
+                                              for row in rows) for case, rows in drafts.items()}
+    out.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(json.dumps({"calls": checker.calls, "input_tokens": checker.input_tokens,
                       "output_tokens": checker.output_tokens}, ensure_ascii=False))
 
