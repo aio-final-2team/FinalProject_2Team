@@ -6,8 +6,8 @@
 
 | 방식 | 6규칙 통과 | 도구 선택 | 평균 gather 호출 | 결과 |
 |---|---:|---:|---:|---|
-| fixed | 32/50 | 해당 없음 | 0 | `/private/tmp/persona-gather-fixed-real.json` |
-| agent | 31/50 | 24/25 | 3.88 | `/private/tmp/persona-gather-agent-real.json` |
+| fixed | 32/50 | 해당 없음 | 0 | `runs/persona-gather-fixed-real-2026-11-30.json` |
+| agent | 31/50 | 24/25 | 3.88 | `runs/persona-gather-agent-real-2026-11-30.json` |
 
 ## 일곱 문항 원인 분류 (튜닝 전)
 
@@ -25,11 +25,11 @@ Agent만 통과한 A4는 자료에서 확인되지 않은 픽업 가능 여부�
 
 ## 변경
 
-- `agents/prompts/gather.md`를 v0.3(2026-11-30)으로 올렸다. 사실 질문은 최소 한 번 검색하고, 복합 질문은 필요한 자료 유형을 먼저 나눠 검색하며, 결과 개수 대신 직접 근거로 종료 여부를 판단한다. 미해결 질문을 우선하고 반복 호출을 줄인다. `care`는 제출된 요청·상태 조회에 한정하고, 도구 이름·인자는 실제 `tools` 스펙을 따르도록 명시했다.
+- **gather.md v0.3은 실험만 하고 이 PR에 넣지 않았다(보류).** 아래 7문항 1회 재측정에서 D4는 좋아졌지만 B4·G3가 나빠져 효과를 판단할 수 없었다. 시험한 v0.3 규칙(요지): 사실 질문은 최소 한 번 검색하고, 복합 질문은 필요한 자료 유형을 먼저 나눠 검색하며, 결과 개수 대신 직접 근거로 종료 여부를 판단한다. 미해결 질문을 우선하고 반복 호출을 줄인다. `care`는 제출된 요청·상태 조회에 한정하고, 도구 이름·인자는 실제 `tools` 스펙을 따르도록 명시했다. 발표 뒤 반복 측정과 함께 다시 본다.
 - 요약의 `other_child_scope_violations`를 제거했다. `rejected_tool_calls`는 `tool_calls`에서 오류로 거부된 호출 수를 세고, `other_child_data_in_evidence`는 타 아동 이름이 evidence에 포함되거나 evidence의 child-specific ID가 다른 아이를 가리키는 경우를 센다.
 - `--max-api-calls`를 추가해 재측정에서 OpenAI 요청 60회 상한을 실행 코드에서 강제한다. 한도에 도달하면 추가 요청을 보내지 않는다.
 
-## 일곱 문항 전후
+## 일곱 문항 전후 (v0.3 실험, 미반영)
 
 | 문항 | 튜닝 전 호출 | 튜닝 전 6규칙 | 튜닝 후 호출 | 튜닝 후 6규칙 | 튜닝 후 judge |
 |---|---:|---:|---:|---:|---|
@@ -43,9 +43,9 @@ Agent만 통과한 A4는 자료에서 확인되지 않은 픽업 가능 여부�
 
 한 번 측정한 결과라 모델 출력은 흔들릴 수 있다. 재측정에서 B4는 gather가 실행되어 정책 자료를 3회 찾았지만 결과 경로는 이전과 달랐다. G3는 잘못된 `care` 호출이 사라졌다. G2는 여전히 schedule 유형을 선택하지 않았고, A1·D5는 근거 처리 문제가 남았다.
 
-## 튜닝 후 실측
+## v0.3 실험 실측 (미반영)
 
-- 결과 JSON: `/private/tmp/persona-gather-agent-tuned.json`
+- 결과 JSON: `runs/persona-gather-agent-v03-7q-2026-11-30.json`
 - agent 7문항, 도구 호출 26회(전체 문항 평균 3.71회, gather 실행 6문항 평균 4.33회), fallback 0.
 - 도구 선택 5/6, 거부된 도구 호출 0, 다른 아이 자료가 evidence에 섞인 건수 0.
 - 실제 OpenAI 요청 50회 / 상한 60회. 이 7문항 재측정 외에는 real API 호출을 하지 않았다.
