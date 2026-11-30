@@ -15,6 +15,7 @@ from starlette.formparsers import MultiPartException
 from app import backend
 from app.api.schemas.common import errors
 from app.api.schemas.feed import Album, HidePost, PostList, PostResponse, PostUpload, ScopePatch, ScopeResponse
+from app.api.schemas.feed import NeighborhoodList, NeighborhoodPatch, NeighborhoodShared
 from app.core import media
 from app.core.constants import MAX_PHOTO_BYTES, MAX_PHOTOS, MAX_POST_BYTES
 from app.core.auth import CurrentUser, current_user
@@ -133,6 +134,18 @@ def delete(post_id: UUID, user: CurrentUser = Depends(current_user)):
 @router.patch("/posts/{post_id}", response_model=PostResponse, responses=errors(401, 403, 404, 422))
 def hide(post_id: UUID, body: HidePost, user: CurrentUser = Depends(current_user)):
     return {"post": backend.feed.hide(user, post_id)}
+
+
+@router.get("/feed/neighborhood", response_model=NeighborhoodList, responses=errors(401, 403, 422))
+def neighborhood(page: int = Query(1, ge=1), size: int = Query(20, ge=1, le=100),
+                 sort: Sort = "-created_at", user: CurrentUser = Depends(current_user)):
+    return backend.feed.neighborhood(user, page, size, sort)
+
+
+@router.patch("/posts/{post_id}/neighborhood", response_model=NeighborhoodShared, responses=errors(401, 403, 404, 422))
+def share_neighborhood(post_id: UUID, body: NeighborhoodPatch, user: CurrentUser = Depends(current_user)):
+    return {"post": backend.feed.share_neighborhood(user, post_id, body.share_neighborhood),
+            "notice": "아이 이름·얼굴이 나가지 않게 확인해 주세요." if body.share_neighborhood else None}
 
 
 class OpenPhotoResponse(StreamingResponse):

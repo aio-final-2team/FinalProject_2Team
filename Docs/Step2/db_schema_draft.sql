@@ -381,7 +381,8 @@ CREATE TABLE events (
                                    'consultation_delay_reported', 'consultation_reminded',
                                    'feed_post_created', 'feed_post_deleted', 'feed_post_hidden', 'photo_scope_changed',
                                    'message_added', 'out_of_scope_answered', 'cancelled', 'care_updated',
-                                   'daily_note_corrected', 'slot_conflict_reproposed', 'report_acknowledged', 'consent_agreed')),
+                                   'daily_note_corrected', 'slot_conflict_reproposed', 'report_acknowledged', 'consent_agreed',
+                                   'neighborhood_shared', 'neighborhood_unshared')),
     -- 시스템이 한 일(보류 예정일 자동 재개, 상담 시간 잡아 두기 풀림)은 actor_type = 'system', actor_id = NULL
     from_status  text,
     to_status    text,
@@ -782,6 +783,8 @@ CREATE TABLE feed_posts (
     status        text NOT NULL DEFAULT 'published' CHECK (status IN ('published', 'hidden')),
     created_at    timestamptz NOT NULL DEFAULT now(),
     deleted_at    timestamptz,
+    share_neighborhood boolean NOT NULL DEFAULT false,
+    CONSTRAINT feed_posts_neighborhood_check CHECK (NOT share_neighborhood OR lane='org'),
     CHECK ((lane='class' AND classroom_id IS NOT NULL) OR (lane='org' AND classroom_id IS NULL)),
     FOREIGN KEY (classroom_id, org_id) REFERENCES classrooms(id, org_id),
     FOREIGN KEY (author_id, org_id) REFERENCES users(id, org_id),
@@ -789,6 +792,8 @@ CREATE TABLE feed_posts (
 );
 CREATE INDEX feed_posts_lane_time_idx ON feed_posts (org_id, lane, classroom_id, created_at DESC, id DESC)
     WHERE deleted_at IS NULL AND status='published';
+CREATE INDEX feed_posts_neighborhood_time_idx ON feed_posts (created_at DESC, id DESC)
+    WHERE share_neighborhood AND status='published' AND deleted_at IS NULL;
 CREATE TABLE feed_photos (
     id            uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     org_id        uuid NOT NULL,

@@ -5,7 +5,7 @@ from typing import Literal
 from uuid import UUID
 
 from fastapi import UploadFile
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, StrictBool
 
 from app.api.schemas.common import Page
 from app.core.constants import MAX_PHOTOS
@@ -37,6 +37,7 @@ class PostView(BaseModel):
     status: Literal["published", "hidden"]
     created_at: datetime
     photos: list[PhotoView]
+    share_neighborhood: bool
 
 
 class PostResponse(BaseModel):
@@ -54,6 +55,26 @@ class Album(Page):
 class HidePost(BaseModel):
     model_config = ConfigDict(extra="forbid")
     status: Literal["hidden"]
+
+
+class NeighborhoodPatch(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    share_neighborhood: StrictBool
+
+
+class NeighborhoodShared(PostResponse):
+    notice: str | None
+
+
+class NeighborhoodPost(BaseModel):
+    id: UUID
+    body: str
+    created_at: datetime
+    author_label: str
+
+
+class NeighborhoodList(Page):
+    items: list[NeighborhoodPost]
 
 
 class ScopePatch(BaseModel):

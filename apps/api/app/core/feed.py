@@ -44,7 +44,19 @@ def photo_view(photo):
 
 def post_view(user, post, photos, children):
     return {key: post[key] for key in ("id", "lane", "classroom_id", "author_id", "body", "status", "created_at")} | {
+        "share_neighborhood": post.get("share_neighborhood", False),
         "photos": [photo_view(p) for p in photos if visible(user, post, p, children)]}
+
+
+def neighborhood_view(post, org_name):
+    return {key: post[key] for key in ("id", "body", "created_at")} | {"author_label": f"{org_name} 학부모"}
+
+
+def check_sharing(user, post, author_role, deny):
+    if user.role != "parent" or author_role != "parent" or post["lane"] != "org":
+        raise ApiError(422, "VALIDATION_FAILED", field="share_neighborhood")
+    if post["author_id"] != user.id:
+        deny(403)
 
 
 def page(items, page, size, sort):

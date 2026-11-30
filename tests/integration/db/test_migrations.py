@@ -21,7 +21,7 @@ from app.mock import seed
 from db.seeds.demo import seed_demo
 
 ROOT = Path(__file__).resolve().parents[3]
-HEAD_CATALOG = {"tables": 34, "views": 2, "triggers": 2, "foreign_keys": 74, "columns": 329}
+HEAD_CATALOG = {"tables": 34, "views": 2, "triggers": 2, "foreign_keys": 74, "columns": 330}
 
 
 def catalog(connection):
@@ -80,7 +80,7 @@ def test_upgrade_downgrade_upgrade(db_engine, alembic_config):
     command.upgrade(alembic_config, "head")
     with db_engine.connect() as connection:
         assert dict(catalog(connection)) == first_catalog
-        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0022"
+        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0023"
     assert schema_dump() == first_dump
 
     # 최신 설계를 직접 적용한 스키마도 마이그레이션 head와 같아야 한다.
@@ -141,7 +141,7 @@ def test_child_memos_backfill_constraints_and_revision_round_trip(db_engine, ale
     command.upgrade(alembic_config, "head")
     with db_engine.begin() as connection:
         assert dict(catalog(connection)) == HEAD_CATALOG
-        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0022"
+        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0023"
         assert dict(connection.execute(text("SELECT * FROM daily_note_inputs WHERE id=:id"),
                                        {"id": before["id"]}).mappings().one()) == {**before, "child_memos": []}
         connection.execute(text("DELETE FROM daily_note_inputs"))
@@ -446,7 +446,7 @@ def test_seed_twice_keeps_same_rows_and_password_hash(db_engine, alembic_config)
     first = snapshot()
     run_seed()
     assert snapshot() == first
-    assert {table: len(rows) for table, rows in first.items()} == dict(zip(tables, (1, 2, 22, 2, 21, 19, 1, 3, 3, 25, 4, 5, 5), strict=True))
+    assert {table: len(rows) for table, rows in first.items()} == dict(zip(tables, (2, 3, 23, 2, 22, 20, 1, 3, 3, 25, 7, 5, 5), strict=True))
     classrooms = {row["id"]: row for row in first["classrooms"]}
     assert (classrooms[seed.CLASS_STAR]["name"], classrooms[seed.CLASS_STAR]["age_group"]) == ("만 4세 별빛반", 4)
     assert (classrooms[seed.CLASS_SUN]["name"], classrooms[seed.CLASS_SUN]["age_group"]) == ("만 5세 햇님반", 5)
@@ -460,7 +460,7 @@ def test_seed_twice_keeps_same_rows_and_password_hash(db_engine, alembic_config)
         assert user["org_id"] == seed.ORG
         assert user["password_hash"].startswith("$argon2id$")
         assert PasswordHasher().verify(user["password_hash"], seed.DEMO_PASSWORD)
-    children = {row["id"]: row for row in first["children"]}
+    children = {row["id"]: row for row in first["children"] if row["org_id"] == seed.ORG}
     assert children.keys() == {row["id"] for row in seed.CHILDREN}
     for expected in seed.CHILDREN:
         child = children[expected["id"]]
@@ -475,7 +475,8 @@ def test_seed_twice_keeps_same_rows_and_password_hash(db_engine, alembic_config)
         for row in seed.CLASSROOM_STAFF}
     assert {(row["child_id"], row["user_id"], row["relation"]) for row in first["child_guardians"]} == {
         (child["id"], guardian, seed.GUARDIAN_RELATIONS.get((child["id"], guardian), "other"))
-        for child in seed.CHILDREN for guardian in child["guardian_ids"]}
+        for child in seed.CHILDREN for guardian in child["guardian_ids"]} | {
+            (seed.NEIGHBORHOOD_CHILD, seed.NEIGHBORHOOD_PARENT, "other")}
     requests = {row["id"]: row for row in first["requests"]}
     for expected in seed.DEMO_NOTE_REQUESTS:
         assert all(requests[expected["id"]][key] == value for key, value in expected.items())
@@ -610,3 +611,34 @@ def test_0022_intent_round_trip_keeps_requests_and_checks_values(seeded_db, alem
         # 다시 올려도 지운 분류는 복원하지 않아요(NULL = 분류 없음).
         assert connection.scalar(text("SELECT intent FROM requests WHERE id=:id"), {"id": seed.REQUEST_COUGH}) is None
         assert dict(catalog(connection)) == HEAD_CATALOG
+
+
+def test_neighborhood_migration_defaults_constraints_events_and_roundtrip(seeded_db, alembic_config):
+    command.downgrade(alembic_config, "0022")
+    seeded_db.dispose()
+    previous = schema_dump()
+    with seeded_db.begin() as connection:
+        original = dict(connection.execute(text("SELECT * FROM feed_posts WHERE id=:id"),
+                                           {"id": seed.demo_id("e05")}).mappings().one())
+        event = connection.scalar(text("INSERT INTO events(org_id,actor_type,action) VALUES (:org,'system','created') RETURNING id"),
+                                  {"org": seed.ORG})
+    command.upgrade(alembic_config, "head")
+    with seeded_db.begin() as connection:
+        assert not connection.scalar(text("SELECT bool_or(share_neighborhood) FROM feed_posts"))
+        for value, post_id in ((None, seed.demo_id("e05")), (True, seed.demo_id("e01"))):
+            with pytest.raises(IntegrityError), connection.begin_nested():
+                connection.execute(text("UPDATE feed_posts SET share_neighborhood=:value WHERE id=:id"),
+                                   {"id": post_id, "value": value})
+        connection.execute(text("UPDATE feed_posts SET share_neighborhood=true WHERE id=:id"), {"id": seed.demo_id("e05")})
+        for action in ("neighborhood_shared", "neighborhood_unshared"):
+            connection.execute(text("INSERT INTO events(org_id,actor_type,action) VALUES (:org,'system',:action)"),
+                               {"org": seed.ORG, "action": action})
+    command.downgrade(alembic_config, "0022")
+    seeded_db.dispose()
+    assert schema_dump() == previous
+    with seeded_db.begin() as connection:
+        assert dict(connection.execute(text("SELECT * FROM feed_posts WHERE id=:id"),
+                                       {"id": seed.demo_id("e05")}).mappings().one()) == original
+        assert connection.scalar(text("SELECT count(*) FROM events WHERE action LIKE 'neighborhood_%'")) == 0
+        assert connection.scalar(text("SELECT action FROM events WHERE id=:id"), {"id": event}) == "created"
+    command.upgrade(alembic_config, "head")

@@ -92,6 +92,41 @@ def listing(user, lane, target_id, page, size, sort):
                 "total": total, "page": page, "size": size}
 
 
+def neighborhood(user, page, size, sort):
+    with transaction() as connection:
+        if user.role != "parent":
+            deny(user, user.org_id)
+        context(connection, user, "org", user.org_id)
+        region = connection.scalar(text("SELECT region FROM organizations WHERE id=:org"), {"org": user.org_id})
+        if not region or not region.strip():
+            return rules.page([], page, size, sort)
+        source = """FROM feed_posts p JOIN organizations o ON o.id=p.org_id
+            JOIN users u ON (u.id,u.org_id)=(p.author_id,p.org_id)
+            WHERE p.org_id<>:org AND o.region=:region
+              AND p.share_neighborhood AND p.lane='org' AND u.role='parent'
+              AND p.status='published' AND p.deleted_at IS NULL"""
+        args = {"org": user.org_id, "region": region, "size": size, "offset": min((page-1)*size, 2**63-1)}
+        total = connection.scalar(text("SELECT count(*) " + source), args)
+        order = "DESC" if sort.startswith("-") else "ASC"
+        rows = connection.execute(text("SELECT p.id,p.body,p.created_at,o.name " + source +
+            f" ORDER BY p.created_at {order},p.id {order} LIMIT :size OFFSET :offset"), args).mappings()
+        return {"items": [rules.neighborhood_view(p, p["name"]) for p in rows], "total": total, "page": page, "size": size}
+
+
+def share_neighborhood(user, post_id, value):
+    with transaction() as connection:
+        post, children = checked(connection, user, post_id, lock=True)
+        author_role = connection.scalar(text("SELECT role FROM users WHERE id=:id AND org_id=:org"),
+                                        {"id": post["author_id"], "org": user.org_id})
+        rules.check_sharing(user, post, author_role, lambda status: deny(user, post_id, status))
+        if post["share_neighborhood"] != value:
+            connection.execute(text("UPDATE feed_posts SET share_neighborhood=:value WHERE id=:id AND org_id=:org"),
+                               {"value": value, "id": post_id, "org": user.org_id})
+            record(connection, user, "neighborhood_shared" if value else "neighborhood_unshared", post_id=str(post_id))
+            post["share_neighborhood"] = value
+        return rules.post_view(user, post, photos(connection, user.org_id, [post_id]), children)
+
+
 def create(user, lane, target_id, body, uploads):
     saved = []
     try:

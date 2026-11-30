@@ -59,7 +59,8 @@ def template(connection):
         """), {"demo": seed.ORG})
         # 같은 자료는 한 번만 채우고 다섯 원에 복사해요. 공개 표를 fill_missing에 넘기지 않아요.
         embedding.fill_missing(connection)
-        return {table: [dict(row) for row in connection.execute(text(f"SELECT * FROM pg_temp.{table}")).mappings()]
+        return {table: [dict(row) for row in connection.execute(text(f"SELECT * FROM pg_temp.{table} WHERE " +
+                ("id=:org" if table == "organizations" else "org_id=:org")), {"org": seed.ORG}).mappings()]
                 for table in INSERT_ORDER}
     finally:
         point.rollback()
@@ -94,6 +95,7 @@ def populate(connection, org, source):
             row = convert(original)
             if table == "organizations":
                 row["name"] = org["name"]
+                row["region"] = f"가상동네:{tag}"
             if table == "users":
                 row.update(login_id=tag + "." + original["login_id"], password_hash=password_hash)
             for key in ("client_request_id", "dedupe_key"):
@@ -118,6 +120,10 @@ def populate(connection, org, source):
 def photos(connection, org):
     """프로필·급식 사진 행을 채우고 파일을 써요. 0021 전에 만든 QA 원도 다음 기동 때 채워져요."""
     seed_photos(connection, qa_id(org["tag"], seed.ORG), lambda child_id: qa_id(org["tag"], child_id))
+    from db.seeds.neighborhood import seed_neighborhood
+    seed_neighborhood(connection, qa_id(org["tag"], seed.ORG), lambda value: qa_id(org["tag"], value),
+                      region=f"가상동네:{org['tag']}", name=org["name"] + " 이웃원", prefix=org["tag"] + ".",
+                      password=settings.qa_password)
 
 
 def seed_qa_orgs(connection):

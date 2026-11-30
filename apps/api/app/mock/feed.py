@@ -59,6 +59,32 @@ def listing(user, lane, target_id, page, size, sort):
         return rules.page(items, page, size, sort)
 
 
+def neighborhood(user, page, size, sort):
+    with store._lock:
+        if user.role != "parent":
+            deny(user, user.org_id)
+        context(user, "org", user.org_id)
+        state = store.state()
+        region = state.organizations[user.org_id]["region"]
+        items = [rules.neighborhood_view(p, state.organizations[p["org_id"]]["name"])
+                 for p in state.feed_posts.values() if region and region.strip() and p["org_id"] != user.org_id
+                 and state.organizations[p["org_id"]]["region"] == region and p.get("share_neighborhood")
+                 and p["lane"] == "org" and state.users[p["author_id"]].role == "parent"
+                 and p["status"] == "published" and not p["deleted_at"]]
+        return rules.page(items, page, size, sort)
+
+
+def share_neighborhood(user, post_id, value):
+    with store._lock:
+        post, children = checked(user, post_id)
+        rules.check_sharing(user, post, store.state().users[post["author_id"]].role,
+                            lambda status: deny(user, post_id, status))
+        if post.get("share_neighborhood", False) != value:
+            record(user, "neighborhood_shared" if value else "neighborhood_unshared", post_id=str(post_id))
+            post["share_neighborhood"] = value
+        return rules.post_view(user, post, photos(post_id), children)
+
+
 def create(user, lane, target_id, body, uploads):
     with store._lock:
         children = context(user, lane, target_id)

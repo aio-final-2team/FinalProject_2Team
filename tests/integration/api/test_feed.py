@@ -270,9 +270,9 @@ def test_text_only_and_ten_photos_and_existing_list_pagination(client, parent):
     assert [p["id"] for p in rows[:2]] == [own["id"], text_post["id"]]
 
 
-def test_seed_four_posts_five_photos_and_anonymous_rejection(client, parent, feed_backend):
+def test_seed_posts_five_photos_and_anonymous_rejection(client, parent, feed_backend):
     for root in (CLASS, ORG):
-        assert client.get(root + "/posts", headers=parent).json()["total"] == 2
+        assert client.get(root + "/posts", headers=parent).json()["total"] == (2 if root == CLASS else 3)
         err(client.get(root + "/posts"), 401, "UNAUTHENTICATED")
     rows = [p for root in (CLASS, ORG) for p in client.get(root + "/posts", headers=parent).json()["items"]]
     assert {p["id"] for p in rows} == {str(p["id"]) for p in seed.FEED_POSTS}
@@ -500,3 +500,120 @@ def test_mock_reset_removes_only_mock_files(client, parent, feed_backend):
     assert media.path(marker).is_file() and not media.path(mock_orphan).exists()
     assert path.exists() is (feed_backend == "db")
     assert {p.name for p in media.path("mock").iterdir()} == {f"{p[0]}.jpg" for p in seed.FEED_PHOTOS}
+
+
+NEIGHBORHOOD = BASE + "/feed/neighborhood"
+
+
+def share(client, actor, post_id, value=True):
+    return client.patch(f"{BASE}/posts/{post_id}/neighborhood", headers=actor, json={"share_neighborhood": value})
+
+
+def neighbor(client):
+    response = client.post(BASE + "/auth/login", json={"login_id": "neighbor01", "password": seed.DEMO_PASSWORD})
+    assert response.status_code == 200, response.text
+    return {"Authorization": "Bearer " + response.json()["access_token"]}
+
+
+def test_neighborhood_author_toggle_permissions_and_audit(client, parent, parent_other, teacher, director, feed_backend):
+    own = post(client, parent, root=ORG)
+    assert own["share_neighborhood"] is False
+    before = len(audit(feed_backend))
+    for value in (True, True, False):
+        result = share(client, parent, own["id"], value)
+        assert result.status_code == 200 and result.json()["post"]["share_neighborhood"] is value
+        assert result.json()["notice"] == ("아이 이름·얼굴이 나가지 않게 확인해 주세요." if value else None)
+    assert [e["action"] for e in audit(feed_backend)[before:]] == ["neighborhood_shared", "neighborhood_unshared"]
+    err(share(client, parent_other, own["id"]), 403, "FORBIDDEN")
+    for actor in (teacher, director):
+        staff = post(client, actor, root=ORG)
+        err(share(client, actor, staff["id"]), 422, "VALIDATION_FAILED")
+        err(share(client, parent, staff["id"]), 422, "VALIDATION_FAILED")
+    err(share(client, parent, post(client, parent)["id"]), 422, "VALIDATION_FAILED")
+    err(share(client, parent, uuid4()), 404, "NOT_FOUND")
+    err(share(client, neighbor(client), own["id"]), 404, "NOT_FOUND")
+    err(share(client, {}, own["id"]), 401, "UNAUTHENTICATED")
+    for value in ("true", 1, None):
+        err(share(client, parent, own["id"], value), 422, "VALIDATION_FAILED")
+
+
+def test_neighborhood_regions_roles_and_current_connections(client, parent, teacher, director, feed_backend):
+    assert client.get(NEIGHBORHOOD, headers=parent).json()["total"] == 2
+    err(client.get(NEIGHBORHOOD), 401, "UNAUTHENTICATED")
+    for actor in (teacher, director):
+        err(client.get(NEIGHBORHOOD, headers=actor), 403, "FORBIDDEN")
+    for region in (None, "", "  ", "\t\n", "[TEST] 다른 동네", seed.NEIGHBORHOOD_REGION):
+        other_region = region if not region or not region.strip() else seed.NEIGHBORHOOD_REGION
+        if feed_backend == "mock":
+            store.state().organizations[seed.ORG]["region"] = region
+            store.state().organizations[seed.NEIGHBORHOOD_ORG]["region"] = other_region
+        else:
+            with transaction() as connection:
+                connection.execute(text("UPDATE organizations SET region=:region WHERE id=:org"),
+                                   [{"org": seed.ORG, "region": region},
+                                    {"org": seed.NEIGHBORHOOD_ORG, "region": other_region}])
+        assert client.get(NEIGHBORHOOD, headers=parent).json()["total"] == (2 if region == seed.NEIGHBORHOOD_REGION else 0)
+    unlink(feed_backend, seed.CHILD, seed.PARENT)
+    err(client.get(NEIGHBORHOOD, headers=parent), 403, "FORBIDDEN")
+    err(share(client, parent, seed.demo_id("e05"), False), 403, "FORBIDDEN")
+
+
+def test_neighborhood_privacy_pagination_and_foreign_files(client, parent, feed_backend):
+    peer = neighbor(client)
+    rows = client.get(NEIGHBORHOOD, headers=parent, params={"size": 1, "sort": "created_at"}).json()
+    assert (rows["total"], rows["page"], rows["size"]) == (2, 1, 1)
+    assert rows["items"][0]["id"] == str(seed.demo_id("e06"))
+    assert client.get(NEIGHBORHOOD, headers=parent, params={"page": 2, "size": 1}).json()["items"] == rows["items"]
+    assert client.get(NEIGHBORHOOD, headers=parent, params={"page": 10**30}).json()["items"] == []
+    for params in ({"page": 0}, {"size": 101}, {"sort": "bad"}):
+        err(client.get(NEIGHBORHOOD, headers=parent, params=params), 422, "VALIDATION_FAILED")
+    own = post(client, parent, root=ORG, tags=[[seed.CHILD]], body="[TEST] 하늘 이름은 본문 그대로예요.")
+    assert share(client, parent, own["id"]).status_code == 200
+    items = client.get(NEIGHBORHOOD, headers=peer).json()["items"]
+    assert {p["id"] for p in items} == {own["id"], str(seed.demo_id("e05"))}
+    assert all(set(p) == {"id", "body", "created_at", "author_label"} for p in items)
+    assert all(p["author_label"] == "가상 햇살유치원 학부모" for p in items)
+    assert next(p for p in items if p["id"] == own["id"])["body"] == own["body"]
+    for path in (f"{BASE}/posts/{own['id']}", own["photos"][0]["file_url"], ORG + "/albums"):
+        err(client.get(path, headers=peer), 404, "NOT_FOUND")
+    err(client.patch(f"{BASE}/posts/{own['id']}", headers=peer, json={"status": "hidden"}), 404, "NOT_FOUND")
+
+
+def test_neighborhood_unshare_hide_and_delete_remove_shared_posts(client, parent, director, feed_backend):
+    peer = neighbor(client)
+    initial = client.get(NEIGHBORHOOD, headers=peer).json()["total"]
+    for action in ("unshare", "hide", "delete"):
+        own = post(client, parent, root=ORG)
+        assert share(client, parent, own["id"]).status_code == 200
+        assert client.get(NEIGHBORHOOD, headers=peer).json()["total"] == initial + 1
+        if action == "unshare":
+            assert share(client, parent, own["id"], False).status_code == 200
+        elif action == "hide":
+            assert client.patch(f"{BASE}/posts/{own['id']}", headers=director, json={"status": "hidden"}).status_code == 200
+            err(share(client, parent, own["id"]), 404, "NOT_FOUND")
+        else:
+            err(client.delete(f"{BASE}/posts/{own['id']}", headers=peer), 404, "NOT_FOUND")
+            assert client.delete(f"{BASE}/posts/{own['id']}", headers=parent).status_code == 204
+        assert client.get(NEIGHBORHOOD, headers=peer).json()["total"] == initial
+
+
+def test_neighborhood_seed_is_symmetric_and_keeps_changes(client, parent, director, feed_backend):
+    if feed_backend == "db":
+        from db.seeds.demo import seed_demo
+        with transaction() as connection:
+            connection.execute(text("UPDATE children SET photo_scope='family' WHERE id=:id"), {"id": seed.demo_id("503")})
+            connection.execute(text("DELETE FROM feed_posts WHERE id=:id"), {"id": seed.demo_id("e05")})
+            seed_demo(connection)
+            assert connection.scalar(text("SELECT photo_scope FROM children WHERE id=:id"), {"id": seed.demo_id("503")}) == "family"
+    assert client.get(NEIGHBORHOOD, headers=parent).json()["total"] == 2
+    peer = neighbor(client)
+    assert client.get(NEIGHBORHOOD, headers=peer).json()["total"] == 1
+    shared = seed.demo_id("e05")
+    assert share(client, parent, shared, False).status_code == 200
+    assert client.patch(f"{BASE}/posts/{shared}", headers=director, json={"status": "hidden"}).status_code == 200
+    if feed_backend == "db":
+        with transaction() as connection:
+            seed_demo(connection)
+            assert connection.execute(text("SELECT share_neighborhood,status FROM feed_posts WHERE id=:id"),
+                                      {"id": shared}).one() == (False, "hidden")
+    assert client.get(NEIGHBORHOOD, headers=peer).json()["total"] == 0

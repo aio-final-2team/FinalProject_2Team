@@ -3009,6 +3009,120 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: Unprocessable Entity
+  /api/v1/feed/neighborhood:
+    get:
+      tags:
+      - '[제안] 피드·앨범'
+      summary: Neighborhood
+      operationId: neighborhood_api_v1_feed_neighborhood_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          default: 1
+          title: Page
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 100
+          minimum: 1
+          default: 20
+          title: Size
+      - name: sort
+        in: query
+        required: false
+        schema:
+          enum:
+          - -created_at
+          - created_at
+          type: string
+          default: -created_at
+          title: Sort
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NeighborhoodList'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unprocessable Entity
+  /api/v1/posts/{post_id}/neighborhood:
+    patch:
+      tags:
+      - '[제안] 피드·앨범'
+      summary: Share Neighborhood
+      operationId: share_neighborhood_api_v1_posts__post_id__neighborhood_patch
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: post_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Post Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NeighborhoodPatch'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NeighborhoodShared'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not Found
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unprocessable Entity
   /api/v1/photos/{photo_id}/file:
     get:
       tags:
@@ -6288,6 +6402,76 @@ components:
       required:
       - message
       title: MessageResponse
+    NeighborhoodList:
+      properties:
+        total:
+          type: integer
+          title: Total
+        page:
+          type: integer
+          title: Page
+        size:
+          type: integer
+          title: Size
+        items:
+          items:
+            $ref: '#/components/schemas/NeighborhoodPost'
+          type: array
+          title: Items
+      type: object
+      required:
+      - total
+      - page
+      - size
+      - items
+      title: NeighborhoodList
+    NeighborhoodPatch:
+      properties:
+        share_neighborhood:
+          type: boolean
+          title: Share Neighborhood
+      additionalProperties: false
+      type: object
+      required:
+      - share_neighborhood
+      title: NeighborhoodPatch
+    NeighborhoodPost:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+        body:
+          type: string
+          title: Body
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+        author_label:
+          type: string
+          title: Author Label
+      type: object
+      required:
+      - id
+      - body
+      - created_at
+      - author_label
+      title: NeighborhoodPost
+    NeighborhoodShared:
+      properties:
+        post:
+          $ref: '#/components/schemas/PostView'
+        notice:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Notice
+      type: object
+      required:
+      - post
+      - notice
+      title: NeighborhoodShared
     NoteBatchChild:
       properties:
         child_id:
@@ -7238,6 +7422,9 @@ components:
             $ref: '#/components/schemas/PhotoView'
           type: array
           title: Photos
+        share_neighborhood:
+          type: boolean
+          title: Share Neighborhood
       type: object
       required:
       - id
@@ -7248,6 +7435,7 @@ components:
       - status
       - created_at
       - photos
+      - share_neighborhood
       title: PostView
     ProfilePhoto:
       properties:

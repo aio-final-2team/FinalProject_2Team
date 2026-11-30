@@ -66,7 +66,15 @@ def create(client, headers, tag="sj", trace=None):
               "child_id": str(qa_id(tag, seed.CHILD) if tag else seed.CHILD)})
 
 
-def test_five_orgs_match_seed_and_second_boot_preserves_edits(qa_db):
+def test_five_orgs_match_seed_and_second_boot_preserves_edits(client, qa_db):
+    from app.modules.feed import feed
+    from unittest.mock import patch
+
+    with patch.object(backend, "feed", feed):
+        for org in QA_ORGS:
+            rows = client.get(BASE + "/feed/neighborhood", headers=login(client, org["tag"], "parent01")).json()
+            assert rows["total"] == 2
+            assert {p["author_label"] for p in rows["items"]} == {org["name"] + " 이웃원 학부모"}
     with transaction() as connection:
         actual = set(connection.scalars(text("""SELECT c.table_name FROM information_schema.columns c
             JOIN information_schema.tables t USING(table_catalog,table_schema,table_name)
@@ -83,7 +91,7 @@ def test_five_orgs_match_seed_and_second_boot_preserves_edits(qa_db):
     before = snapshot(qa_id("sj", seed.ORG))
     with transaction() as connection:
         qa_orgs.seed_qa_orgs(connection)
-        assert connection.scalar(text("SELECT count(*) FROM organizations")) == 6
+        assert connection.scalar(text("SELECT count(*) FROM organizations")) == 12
     assert snapshot(qa_id("sj", seed.ORG)) == before
     assert snapshot(seed.ORG) == demo
 
@@ -251,7 +259,7 @@ def test_info_is_public_allowlisted_and_reports_deployment(client, qa_db, monkey
     response = client.get(BASE + "/qa/info")
     assert response.status_code == 200
     info = response.json()
-    assert info["commit"] == "[TEST] abc123" and info["migration"] == "0022"
+    assert info["commit"] == "[TEST] abc123" and info["migration"] == "0023"
     assert info["deployed_at"] == "2026-11-27T12:00:00+09:00" and info["data_backend"] == "db"
     assert info["qa_orgs"] == list(QA_ORGS)
     assert not any(word in response.text.lower() for word in ("password", "secret", "key", "postgresql"))
@@ -286,7 +294,7 @@ def test_empty_password_or_disabled_seed_leaves_demo_intact(seeded_db, monkeypat
         monkeypatch.setattr(qa_orgs, "settings", replace(config.settings, qa_tools=enabled, qa_password=password))
         with transaction() as connection:
             qa_orgs.seed_qa_orgs(connection)
-            assert connection.scalar(text("SELECT count(*) FROM organizations")) == 1
+            assert connection.scalar(text("SELECT count(*) FROM organizations")) == 2
         assert snapshot(seed.ORG) == before
         with transaction() as connection:
             seed_demo(connection)
