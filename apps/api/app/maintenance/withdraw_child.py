@@ -70,6 +70,9 @@ def run(connection, child_id, record=True):
     key = {"child": child_id, "org": todo["org_id"]}
     if has_faces:
         connection.execute(text("DELETE FROM face_gallery WHERE child_id=:child AND org_id=:org"), key)
+        connection.execute(text("""DELETE FROM feed_photo_children t USING class_photo_faces f
+            WHERE f.org_id=:org AND f.child_id=:child AND f.feed_photo_id=t.photo_id
+            AND t.org_id=:org AND t.child_id=:child"""), key)
         connection.execute(text("""UPDATE class_photo_faces SET child_id=NULL,decision='unknown',candidates='[]',
             embedding=NULL,decided_by=NULL,decided_at=now() WHERE child_id=:child AND org_id=:org"""), key)
         # 후보 목록에도 퇴소한 아이의 이름표를 남기지 않아요.

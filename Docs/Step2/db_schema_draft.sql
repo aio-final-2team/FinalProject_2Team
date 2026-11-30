@@ -382,7 +382,7 @@ CREATE TABLE events (
                                    'feed_post_created', 'feed_post_deleted', 'feed_post_hidden', 'photo_scope_changed',
                                    'message_added', 'out_of_scope_answered', 'cancelled', 'care_updated',
                                    'daily_note_corrected', 'slot_conflict_reproposed', 'report_acknowledged', 'consent_agreed',
-                                   'class_photo_uploaded', 'class_photo_face_decided', 'class_photo_published')),
+                                   'class_photo_uploaded', 'class_photo_face_decided', 'class_photo_published', 'feed_face_decided')),
     -- 시스템이 한 일(보류 예정일 자동 재개, 상담 시간 잡아 두기 풀림)은 actor_type = 'system', actor_id = NULL
     from_status  text,
     to_status    text,
@@ -650,7 +650,7 @@ CREATE TABLE notifications (
     recipient_id  uuid NOT NULL,
     request_id    uuid,
     card_id       uuid,
-    subject_type  text CHECK (subject_type IN ('daily_note')),  -- 요청·카드가 아닌 대상(알림장)
+    subject_type  text CHECK (subject_type IN ('daily_note','feed_photo')),  -- 요청·카드가 아닌 대상(알림장)
     subject_id    uuid,
     -- T04 9장 알림 시점 11가지 + 계약표 6장 기본값 2가지(⑥ 상담 시간 잡아 두기 풀림, ⑨ 보류 자동 재개)
     -- T48 상담 예정 종료 10분 전·명시된 지연의 대체 시간 제안 2가지 추가(v0.13)
@@ -661,7 +661,7 @@ CREATE TABLE notifications (
                                   'completed', 'rejected', 'note_sent',
                                   'slot_hold_expired', 'hold_resumed',
                                   'consultation_ending', 'consultation_delayed', 'care_requested', 'care_confirmed',
-                                  'parent_message', 'reassigned', 'consultation_booked', 'note_corrected', 'cancelled', 'care_rejected', 'memory_candidate')),
+                                  'parent_message', 'reassigned', 'consultation_booked', 'note_corrected', 'cancelled', 'care_rejected', 'memory_candidate', 'photo_face_candidate')),
     title         text NOT NULL,
     body          text,
     dedupe_key    text NOT NULL UNIQUE,    -- 요청 이력 또는 상담 예약·종류·수신자 키(설계서 2.6). 같은 알림 두 번 안 감
@@ -834,8 +834,9 @@ CREATE TABLE meal_photos (
     PRIMARY KEY (org_id, meal_date)
 );
 
--- 교사 사진 정리와 원별 얼굴 모음
+-- 교사·피드 사진 정리와 원별 얼굴 모음
 
+ALTER TABLE feed_photos ADD COLUMN blur_score double precision, ADD COLUMN similar_photo_ids uuid[] NOT NULL DEFAULT '{}';
 CREATE TABLE class_photos (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     org_id uuid NOT NULL REFERENCES organizations(id),
@@ -860,7 +861,8 @@ CREATE INDEX class_photos_day_idx ON class_photos(org_id,classroom_id,taken_on);
 CREATE TABLE class_photo_faces (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     org_id uuid NOT NULL,
-    photo_id uuid NOT NULL,
+    photo_id uuid,
+    feed_photo_id uuid,
     box jsonb NOT NULL CHECK (jsonb_array_length(box)=4),
     det double precision NOT NULL CHECK (det BETWEEN 0 AND 1),
     embedding bytea CHECK (octet_length(embedding)=2048),
@@ -870,10 +872,13 @@ CREATE TABLE class_photo_faces (
     decided_by uuid,
     decided_at timestamptz,
     FOREIGN KEY (photo_id,org_id) REFERENCES class_photos(id,org_id),
+    FOREIGN KEY (feed_photo_id,org_id) REFERENCES feed_photos(id,org_id) ON DELETE CASCADE,
     FOREIGN KEY (child_id,org_id) REFERENCES children(id,org_id),
     FOREIGN KEY (decided_by,org_id) REFERENCES users(id,org_id),
     UNIQUE (id,org_id),
-    UNIQUE (photo_id,child_id)
+    UNIQUE (photo_id,child_id),
+    UNIQUE (feed_photo_id,child_id),
+    CHECK (num_nonnulls(photo_id,feed_photo_id)=1)
 );
 CREATE TABLE face_gallery (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -884,7 +889,7 @@ CREATE TABLE face_gallery (
     source_face_id uuid,
     created_at timestamptz NOT NULL DEFAULT now(),
     FOREIGN KEY (child_id,org_id) REFERENCES children(id,org_id),
-    FOREIGN KEY (source_face_id,org_id) REFERENCES class_photo_faces(id,org_id),
+    FOREIGN KEY (source_face_id,org_id) REFERENCES class_photo_faces(id,org_id) ON DELETE CASCADE,
     UNIQUE (source_face_id)
 );
 CREATE INDEX face_gallery_org_child_idx ON face_gallery(org_id,child_id);

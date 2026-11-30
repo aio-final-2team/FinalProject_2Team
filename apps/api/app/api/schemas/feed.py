@@ -26,6 +26,20 @@ class PhotoView(BaseModel):
     size_bytes: int
     created_at: datetime
     file_url: str
+    blurry: bool = False
+    similar_photo_ids: list[UUID] = []
+
+
+class FaceReview(BaseModel):
+    face_id: UUID
+    box: list[float]
+    child_id: UUID
+    percent: int
+
+
+class FaceConfirmation(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    confirmed: bool
 
 
 class PostView(BaseModel):

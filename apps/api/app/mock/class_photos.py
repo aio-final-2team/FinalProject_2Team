@@ -152,6 +152,9 @@ def withdraw(child_id):
         state.face_gallery = {key: g for key, g in state.face_gallery.items() if g["child_id"] != child_id}
         for face in state.class_photo_faces.values():
             if face["child_id"] == child_id:
+                if face.get("feed_photo_id") in state.feed_photos:
+                    photo = state.feed_photos[face["feed_photo_id"]]
+                    photo["child_ids"] = [c for c in photo["child_ids"] if c != child_id]
                 face.update(child_id=None, decision="unknown", embedding=None, decided_by=None, decided_at=store.now())
             face["candidates"] = [c for c in face["candidates"] if c["child_id"] != str(child_id)]
         child.guardian_ids = []

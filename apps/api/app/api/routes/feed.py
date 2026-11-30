@@ -2,6 +2,7 @@
 
 import json
 import os
+from io import BytesIO
 from typing import Literal
 from uuid import UUID
 
@@ -14,7 +15,9 @@ from starlette.formparsers import MultiPartException
 
 from app import backend
 from app.api.schemas.common import errors
-from app.api.schemas.feed import Album, HidePost, PostList, PostResponse, PostUpload, ScopePatch, ScopeResponse
+from app.api.schemas.feed import (Album, HidePost, PostList, PostResponse, PostUpload, ScopePatch, ScopeResponse,
+                                 FaceReview, FaceConfirmation)
+from agents.photos.quality import mask_faces
 from app.core import media
 from app.core.constants import MAX_PHOTO_BYTES, MAX_PHOTOS, MAX_POST_BYTES
 from app.core.auth import CurrentUser, current_user
@@ -159,7 +162,22 @@ def photo_file(photo_id: UUID, user: CurrentUser = Depends(current_user)):
         handle = path.open("rb")
     except FileNotFoundError:
         raise ApiError(404, "NOT_FOUND") from None
+    if photo["mask_boxes"]:
+        with handle:
+            data = mask_faces(handle.read(), photo["mask_boxes"])
+        return StreamingResponse(BytesIO(data), media_type="image/jpeg", headers={
+            "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff", "Content-Disposition": "inline"})
     return OpenPhotoResponse(handle, photo)
+
+
+@router.get("/photos/{photo_id}/faces", response_model=list[FaceReview], responses=errors(401, 403, 404, 422))
+def face_review(photo_id: UUID, user: CurrentUser = Depends(current_user)):
+    return backend.feed.review(user, photo_id)
+
+
+@router.patch("/photos/{photo_id}/faces/{face_id}", response_model=list[FaceReview], responses=errors(401, 403, 404, 409, 422))
+def face_confirm(photo_id: UUID, face_id: UUID, body: FaceConfirmation, user: CurrentUser = Depends(current_user)):
+    return backend.feed.confirm(user, photo_id, face_id, body.confirmed)
 
 
 @router.get("/children/{child_id}/photo-scope", response_model=ScopeResponse, responses=errors(401, 403, 404, 422))

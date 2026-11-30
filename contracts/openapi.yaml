@@ -3065,6 +3065,126 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: Unprocessable Entity
+  /api/v1/photos/{photo_id}/faces:
+    get:
+      tags:
+      - '[제안] 피드·앨범'
+      summary: Face Review
+      operationId: face_review_api_v1_photos__photo_id__faces_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: photo_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Photo Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/FaceReview'
+                title: Response Face Review Api V1 Photos  Photo Id  Faces Get
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not Found
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unprocessable Entity
+  /api/v1/photos/{photo_id}/faces/{face_id}:
+    patch:
+      tags:
+      - '[제안] 피드·앨범'
+      summary: Face Confirm
+      operationId: face_confirm_api_v1_photos__photo_id__faces__face_id__patch
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: photo_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Photo Id
+      - name: face_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Face Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FaceConfirmation'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/FaceReview'
+                title: Response Face Confirm Api V1 Photos  Photo Id  Faces  Face
+                  Id  Patch
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not Found
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Conflict
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unprocessable Entity
   /api/v1/children/{child_id}/photo-scope:
     get:
       tags:
@@ -6342,6 +6462,41 @@ components:
       required:
       - child_id
       title: FaceAssignment
+    FaceConfirmation:
+      properties:
+        confirmed:
+          type: boolean
+          title: Confirmed
+      additionalProperties: false
+      type: object
+      required:
+      - confirmed
+      title: FaceConfirmation
+    FaceReview:
+      properties:
+        face_id:
+          type: string
+          format: uuid
+          title: Face Id
+        box:
+          items:
+            type: number
+          type: array
+          title: Box
+        child_id:
+          type: string
+          format: uuid
+          title: Child Id
+        percent:
+          type: integer
+          title: Percent
+      type: object
+      required:
+      - face_id
+      - box
+      - child_id
+      - percent
+      title: FaceReview
     FaceView:
       properties:
         id:
@@ -7416,6 +7571,7 @@ components:
           - reassigned
           - consultation_booked
           - memory_candidate
+          - photo_face_candidate
           title: Kind
         title:
           type: string
@@ -7682,6 +7838,17 @@ components:
         file_url:
           type: string
           title: File Url
+        blurry:
+          type: boolean
+          title: Blurry
+          default: false
+        similar_photo_ids:
+          items:
+            type: string
+            format: uuid
+          type: array
+          title: Similar Photo Ids
+          default: []
       type: object
       required:
       - id

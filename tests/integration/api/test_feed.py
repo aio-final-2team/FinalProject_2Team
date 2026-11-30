@@ -1,6 +1,8 @@
 """[제안] T54·AC-06: 같은 HTTP 계약을 mock·임시 PostgreSQL에서 검사해요."""
 
 import json
+from io import BytesIO
+from PIL import Image
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from pathlib import Path
@@ -289,9 +291,11 @@ def test_seed_photo_file_is_fixture_jpeg(client, parent, parent_other, teacher, 
     assert response.content.startswith(b"\xff\xd8\xff") and response.content == seed.feed_photo(photo_id)
 
 
-@pytest.mark.parametrize("signature,kind", [(b"\xff\xd8\xff", "image/jpeg"), (b"RIFFxxxxWEBP", "image/webp")])
-def test_format_uses_signature_even_with_misleading_filename_and_mime(client, parent, signature, kind):
-    own = post(client, parent, data=signature + b"[TEST] synthetic signature")
+@pytest.mark.parametrize("image_format,kind", [("JPEG", "image/jpeg"), ("WEBP", "image/webp")])
+def test_format_uses_signature_even_with_misleading_filename_and_mime(client, parent, image_format, kind):
+    data = BytesIO()
+    Image.new("RGB", (20, 20)).save(data, image_format)
+    own = post(client, parent, data=data.getvalue())
     result = client.get(own["photos"][0]["file_url"], headers=parent)
     assert result.status_code == 200 and result.headers["content-type"] == kind
 

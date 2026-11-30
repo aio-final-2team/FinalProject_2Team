@@ -51,7 +51,8 @@ def analyze(photo, data, gallery_rows, children, consented):
     score = quality.blur_score(data)
     found = faces.detect(data)
     rows = decide(found, photo["org_id"], gallery,
-                  [c for c, row in children.items() if row["classroom_id"] == photo["classroom_id"]], consented)
+                  [c for c, row in children.items() if photo["classroom_id"] is None
+                   or row["classroom_id"] == photo["classroom_id"]], consented)
     return score, [{"id": uuid4(), "photo_id": photo["id"], "org_id": photo["org_id"],
                     "box": row["face"].box, "det": row["face"].det, "embedding": pack(row["face"].emb),
                     "decision": row["decision"], "child_id": row["child_id"],

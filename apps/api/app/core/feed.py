@@ -1,6 +1,7 @@
 """[제안] T54: 칸 권한을 먼저 검사하고, 사진마다 현재 공개 범위를 계산해요."""
 
 from app.core.errors import ApiError
+from agents.photos.quality import BLUR_THRESHOLD
 
 
 def lane_access(user, lane, target_id, classrooms, children, deny):
@@ -29,22 +30,27 @@ def tags_in_scope(lane, target_id, tags, children):
 def visible(user, post, photo, children):
     if post["author_id"] == user.id:
         return True
+    covered = {f["child_id"] for f in photo.get("faces", []) if f["child_id"]}
     return all(child_id in children and (
         user.id in children[child_id]["guardian_ids"]
         or children[child_id]["photo_scope"] == "org"
         or (children[child_id]["photo_scope"] == "class" and post["lane"] == "class")
-    ) for child_id in photo["child_ids"])
+    ) for child_id in photo["child_ids"] if child_id not in covered)
 
 
 def photo_view(photo):
     # 내부 저장 경로·숨은 사진의 태그/건수는 응답에 넣지 않아요.
     return {key: photo[key] for key in ("id", "post_id", "media_type", "size_bytes", "created_at")} | {
-        "file_url": f"/api/v1/photos/{photo['id']}/file"}
+        "file_url": f"/api/v1/photos/{photo['id']}/file",
+        "blurry": photo.get("blur_score") is not None and photo["blur_score"] < BLUR_THRESHOLD,
+        "similar_photo_ids": photo.get("similar_photo_ids", [])}
 
 
 def post_view(user, post, photos, children):
+    allowed = {p["id"] for p in photos if visible(user, post, p, children)}
     return {key: post[key] for key in ("id", "lane", "classroom_id", "author_id", "body", "status", "created_at")} | {
-        "photos": [photo_view(p) for p in photos if visible(user, post, p, children)]}
+        "photos": [photo_view({**p, "similar_photo_ids": [i for i in p.get("similar_photo_ids", []) if i in allowed]})
+                   for p in photos if p["id"] in allowed]}
 
 
 def page(items, page, size, sort):
