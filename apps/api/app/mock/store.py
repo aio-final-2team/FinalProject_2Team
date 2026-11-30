@@ -200,6 +200,10 @@ class _State:
         self.class_meetups = {}
         self.meetup_rsvps = {}
         self.class_missed_reads = {}
+        self.bus_routes = {seed.BUS_ROUTE: {"id": seed.BUS_ROUTE, "org_id": org, "name": "시연 버스(가상)",
+                                          "stops": [dict(s) for s in seed.BUS_STOPS]}}
+        self.bus_stop_children = dict(seed.BUS_ASSIGNMENTS)
+        self.bus_runs, self.bus_positions, self.bus_alerts = {}, {}, set()
         self.memories = {}
         self.saved_answers = {}
         self.saved_answer_sources = {}

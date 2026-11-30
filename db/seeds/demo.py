@@ -73,6 +73,17 @@ def seed_demo(connection, *, refresh_note_requests=False, write_media=True):
                 VALUES (:child_id, :org_id, :user_id, :relation) ON CONFLICT DO NOTHING
             """), {"child_id": child["id"], "org_id": seed.ORG, "user_id": guardian,
                    "relation": seed.GUARDIAN_RELATIONS.get((child["id"], guardian), "other")})
+    if connection.scalar(text("SELECT to_regclass('public.bus_routes') IS NOT NULL")):
+        connection.execute(text("INSERT INTO bus_routes(id,org_id,name) VALUES (:id,:org,'시연 버스(가상)') ON CONFLICT DO NOTHING"),
+                           {"id": seed.BUS_ROUTE, "org": seed.ORG})
+        for stop in seed.BUS_STOPS:
+            connection.execute(text("INSERT INTO bus_stops(id,org_id,route_id,stop_order,name,latitude,longitude) "
+                "VALUES (:id,:org,:route,:stop_order,:name,:latitude,:longitude) ON CONFLICT DO NOTHING"),
+                stop | {"org": seed.ORG, "route": seed.BUS_ROUTE})
+        for (child_id, direction), stop_id in seed.BUS_ASSIGNMENTS.items():
+            connection.execute(text("INSERT INTO bus_stop_children(org_id,child_id,stop_id,direction) "
+                "VALUES (:org,:child,:stop,:direction) ON CONFLICT DO NOTHING"),
+                {"org": seed.ORG, "child": child_id, "stop": stop_id, "direction": direction})
     for room in seed.ROOMS:
         connection.execute(text("""
             INSERT INTO rooms (id, org_id, name) VALUES (:id, :org_id, :name) ON CONFLICT DO NOTHING

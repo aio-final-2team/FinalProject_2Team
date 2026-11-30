@@ -887,3 +887,85 @@ CREATE TABLE class_missed_reads (
     FOREIGN KEY (classroom_id,org_id) REFERENCES classrooms(id,org_id),
     FOREIGN KEY (guardian_id,org_id) REFERENCES users(id,org_id)
 );
+
+-- 통학버스 노선·운행과 종료 때 지우는 위치예요.
+
+CREATE TABLE bus_routes (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    org_id uuid NOT NULL REFERENCES organizations(id),
+    name text NOT NULL,
+    UNIQUE (id,org_id)
+);
+CREATE TABLE bus_stops (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    org_id uuid NOT NULL,
+    route_id uuid NOT NULL,
+    stop_order integer NOT NULL CHECK (stop_order > 0),
+    name text NOT NULL,
+    latitude double precision NOT NULL CHECK (latitude BETWEEN -90 AND 90),
+    longitude double precision NOT NULL CHECK (longitude BETWEEN -180 AND 180),
+    FOREIGN KEY (route_id,org_id) REFERENCES bus_routes(id,org_id),
+    UNIQUE (route_id,stop_order),
+    UNIQUE (id,org_id)
+);
+CREATE TABLE bus_stop_children (
+    org_id uuid NOT NULL,
+    child_id uuid NOT NULL,
+    stop_id uuid NOT NULL,
+    direction text NOT NULL CHECK (direction IN ('inbound','outbound')),
+    PRIMARY KEY (child_id,direction),
+    FOREIGN KEY (child_id,org_id) REFERENCES children(id,org_id),
+    FOREIGN KEY (stop_id,org_id) REFERENCES bus_stops(id,org_id)
+);
+CREATE TABLE bus_runs (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    org_id uuid NOT NULL,
+    route_id uuid NOT NULL,
+    direction text NOT NULL CHECK (direction IN ('inbound','outbound')),
+    status text NOT NULL DEFAULT 'running' CHECK (status IN ('running','ended')),
+    started_at timestamptz NOT NULL DEFAULT now(),
+    ended_at timestamptz,
+    teacher_id uuid NOT NULL,
+    stop_arrivals jsonb NOT NULL DEFAULT '{}' CHECK (jsonb_typeof(stop_arrivals)='object'),
+    CHECK ((status='running' AND ended_at IS NULL) OR (status='ended' AND ended_at IS NOT NULL AND ended_at>=started_at)),
+    FOREIGN KEY (route_id,org_id) REFERENCES bus_routes(id,org_id),
+    FOREIGN KEY (teacher_id,org_id) REFERENCES users(id,org_id),
+    UNIQUE (id,org_id)
+);
+CREATE UNIQUE INDEX bus_runs_one_running_idx ON bus_runs(route_id) WHERE status='running';
+CREATE TABLE bus_positions (
+    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    org_id uuid NOT NULL,
+    run_id uuid NOT NULL,
+    latitude double precision NOT NULL CHECK (latitude BETWEEN -90 AND 90),
+    longitude double precision NOT NULL CHECK (longitude BETWEEN -180 AND 180),
+    recorded_at timestamptz NOT NULL DEFAULT now(),
+    FOREIGN KEY (run_id,org_id) REFERENCES bus_runs(id,org_id)
+);
+CREATE INDEX bus_positions_run_time_idx ON bus_positions(run_id,id DESC);
+CREATE TABLE bus_run_alerts (
+    org_id uuid NOT NULL,
+    run_id uuid NOT NULL,
+    child_id uuid NOT NULL,
+    PRIMARY KEY (run_id,child_id),
+    FOREIGN KEY (run_id,org_id) REFERENCES bus_runs(id,org_id),
+    FOREIGN KEY (child_id,org_id) REFERENCES children(id,org_id)
+);
+
+ALTER TABLE events DROP CONSTRAINT events_action_check;
+ALTER TABLE events ADD CONSTRAINT events_action_check CHECK (action IN ('created', 'classified', 'info_requested', 'assigned',
+    'reassigned', 'drafted', 'checked', 'returned', 'approved', 'rejected', 'held', 'resumed',
+    'escalated', 'instructed', 'sent', 'booked', 'completed', 'tool_called', 'tool_failed',
+    'permission_denied', 'parent_confirmed', 'risk_reclassified', 'dismissed',
+    'answered_from_saved', 'slot_hold_expired', 'daily_note_drafted', 'daily_note_edited',
+    'daily_note_confirmed', 'daily_note_sent', 'agent_requeued', 'consultation_delay_reported',
+    'consultation_reminded', 'feed_post_created', 'feed_post_deleted', 'feed_post_hidden', 'photo_scope_changed',
+    'message_added', 'out_of_scope_answered', 'cancelled', 'care_updated',
+    'daily_note_corrected', 'slot_conflict_reproposed', 'report_acknowledged','consent_agreed','class_meetup_created','class_meetup_rsvped','class_meetup_fixed','class_meetup_cancelled','bus_arriving'));
+ALTER TABLE notifications DROP CONSTRAINT notifications_kind_check;
+ALTER TABLE notifications ADD CONSTRAINT notifications_kind_check CHECK (kind IN ('needs_info', 'new_card', 'urgent_complaint', 'uncertain_complaint',
+                                  'director_report', 'on_hold', 'sent_or_booked', 'parent_confirmed',
+                                  'completed', 'rejected', 'note_sent',
+                                  'slot_hold_expired', 'hold_resumed',
+                                  'consultation_ending', 'consultation_delayed', 'care_requested', 'care_confirmed',
+                                  'parent_message', 'reassigned', 'consultation_booked', 'note_corrected', 'cancelled', 'care_rejected', 'memory_candidate','class_meetup_fixed','class_meetup_cancelled','bus_arriving'));

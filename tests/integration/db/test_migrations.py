@@ -21,7 +21,7 @@ from app.mock import seed
 from db.seeds.demo import seed_demo
 
 ROOT = Path(__file__).resolve().parents[3]
-HEAD_CATALOG = {"tables": 38, "views": 2, "triggers": 2, "foreign_keys": 82, "columns": 355}
+HEAD_CATALOG = {"tables": 44, "views": 2, "triggers": 2, "foreign_keys": 91, "columns": 387}
 
 
 def catalog(connection):
@@ -80,7 +80,7 @@ def test_upgrade_downgrade_upgrade(db_engine, alembic_config):
     command.upgrade(alembic_config, "head")
     with db_engine.connect() as connection:
         assert dict(catalog(connection)) == first_catalog
-        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0024"
+        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0025"
     assert schema_dump() == first_dump
 
     # 최신 설계를 직접 적용한 스키마도 마이그레이션 head와 같아야 한다.
@@ -141,7 +141,7 @@ def test_child_memos_backfill_constraints_and_revision_round_trip(db_engine, ale
     command.upgrade(alembic_config, "head")
     with db_engine.begin() as connection:
         assert dict(catalog(connection)) == HEAD_CATALOG
-        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0024"
+        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0025"
         assert dict(connection.execute(text("SELECT * FROM daily_note_inputs WHERE id=:id"),
                                        {"id": before["id"]}).mappings().one()) == {**before, "child_memos": []}
         connection.execute(text("DELETE FROM daily_note_inputs"))
@@ -668,3 +668,38 @@ def test_missed_migration_round_trip_preserves_feed_and_enforces_organization(se
     with seeded_db.begin() as connection:
         assert connection.scalar(text("SELECT count(*) FROM class_missed_reads")) == 0
         assert dict(catalog(connection)) == HEAD_CATALOG
+
+
+def test_bus_migration_scope_constraints_and_downgrade_preserves_children(seeded_db, alembic_config):
+    from db.seeds.demo import seed_demo
+    with seeded_db.begin() as c:
+        assert c.scalar(text("SELECT count(*) FROM bus_stops WHERE route_id=:route"), {"route": seed.BUS_ROUTE}) == 6
+        seed_demo(c, write_media=False)
+        assert c.scalar(text("SELECT count(*) FROM bus_stops WHERE route_id=:route"), {"route": seed.BUS_ROUTE}) == 6
+        assert c.scalar(text("SELECT count(*) FROM bus_stop_children")) == 4
+        org = uuid4()
+        c.execute(text("INSERT INTO organizations(id,name) VALUES (:id,'[TEST] 외부')"), {"id": org})
+        with pytest.raises(IntegrityError), c.begin_nested():
+            c.execute(text("INSERT INTO bus_stops(org_id,route_id,stop_order,name,latitude,longitude) "
+                "VALUES (:org,:route,7,'[TEST] 외부',0,0)"), {"org": org, "route": seed.BUS_ROUTE})
+        run = c.scalar(text("INSERT INTO bus_runs(org_id,route_id,direction,teacher_id) "
+            "VALUES (:org,:route,'inbound',:teacher) RETURNING id"),
+            {"org": seed.ORG, "route": seed.BUS_ROUTE, "teacher": seed.TEACHER})
+        for sql, values in (
+            ("INSERT INTO bus_runs(org_id,route_id,direction,teacher_id) VALUES (:org,:route,'outbound',:teacher)",
+             {"org": seed.ORG, "route": seed.BUS_ROUTE, "teacher": seed.TEACHER}),
+            ("INSERT INTO bus_positions(org_id,run_id,latitude,longitude) VALUES (:org,:run,0,0)", {"org": org, "run": run}),
+            ("INSERT INTO bus_positions(org_id,run_id,latitude,longitude) VALUES (:org,:run,91,0)", {"org": seed.ORG, "run": run}),
+            ("UPDATE bus_runs SET status='ended' WHERE id=:id", {"id": run}),
+        ):
+            with pytest.raises(IntegrityError), c.begin_nested():
+                c.execute(text(sql), values)
+        original = c.scalar(text("SELECT count(*) FROM children"))
+    command.downgrade(alembic_config, "0024")
+    with seeded_db.connect() as c:
+        assert c.scalar(text("SELECT to_regclass('public.bus_routes')")) is None
+        assert c.scalar(text("SELECT count(*) FROM children")) == original
+    command.upgrade(alembic_config, "head")
+    with seeded_db.connect() as c:
+        assert dict(catalog(c)) == HEAD_CATALOG
+        assert c.scalar(text("SELECT count(*) FROM bus_routes")) == 0

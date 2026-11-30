@@ -401,8 +401,8 @@ def test_request_notification_kinds_and_trace_audit(client, parent, teacher, dir
             result = client.post(f"{BASE}/requests/{care_id}/care-decisions", headers=teacher,
                                  json={"decision": "reject", "version": 1, "reason_text": "[TEST] 재확인 필요"})
         assert result.status_code == 200, result.text
-    # 시간·지연 알림은 test_consultation_reminders, 반 모임 알림은 test_feed에서 양쪽 저장소로 검사해요.
-    request_kinds = {kind for kind in TITLES if not kind.startswith("class_meetup_")}
+    # 시간·지연 알림은 test_consultation_reminders, 반 모임·버스 알림은 test_feed에서 양쪽 저장소로 검사해요.
+    request_kinds = {kind for kind in TITLES if not kind.startswith("class_meetup_") and kind != "bus_arriving"}
     assert {n.kind for n in store.state().notifications.values()} == request_kinds - set(KINDS)
 
 

@@ -4524,6 +4524,278 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: Unprocessable Entity
+  /api/v1/bus/routes:
+    get:
+      tags:
+      - 통학버스
+      summary: Routes
+      operationId: routes_api_v1_bus_routes_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RoutesOut'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Not Found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Unprocessable Entity
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      security:
+      - HTTPBearer: []
+  /api/v1/bus/routes/{route_id}/runs:
+    post:
+      tags:
+      - 통학버스
+      summary: Start
+      operationId: start_api_v1_bus_routes__route_id__runs_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: route_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Route Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StartIn'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RunOut'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not Found
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Conflict
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unprocessable Entity
+  /api/v1/bus/runs/{run_id}/positions:
+    post:
+      tags:
+      - 통학버스
+      summary: Position
+      operationId: position_api_v1_bus_runs__run_id__positions_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: run_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Run Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PositionIn'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RunOut'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not Found
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Conflict
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unprocessable Entity
+  /api/v1/bus/runs/{run_id}/end:
+    post:
+      tags:
+      - 통학버스
+      summary: End
+      operationId: end_api_v1_bus_runs__run_id__end_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: run_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Run Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RunOut'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not Found
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Conflict
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unprocessable Entity
+  /api/v1/children/{child_id}/bus:
+    get:
+      tags:
+      - 통학버스
+      summary: Child
+      operationId: child_api_v1_children__child_id__bus_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: child_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Child Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                anyOf:
+                - $ref: '#/components/schemas/BusActive'
+                - $ref: '#/components/schemas/BusInactive'
+                title: Response Child Api V1 Children  Child Id  Bus Get
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not Found
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Conflict
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unprocessable Entity
   /health:
     get:
       tags:
@@ -4668,6 +4940,53 @@ components:
       - request
       - booking
       title: BookingResponse
+    BusActive:
+      properties:
+        running:
+          type: boolean
+          const: true
+          title: Running
+        remaining_stop_count:
+          type: integer
+          title: Remaining Stop Count
+        estimated_arrival_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Estimated Arrival At
+        last_position_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Last Position At
+        status:
+          type: string
+          enum:
+          - awaiting_position
+          - running
+          - arrived
+          - stale
+          title: Status
+      type: object
+      required:
+      - running
+      - remaining_stop_count
+      - estimated_arrival_at
+      - last_position_at
+      - status
+      title: BusActive
+    BusInactive:
+      properties:
+        running:
+          type: boolean
+          const: false
+          title: Running
+      type: object
+      required:
+      - running
+      title: BusInactive
     BusyBlockIn:
       properties:
         start_at:
@@ -7540,6 +7859,7 @@ components:
           - memory_candidate
           - class_meetup_fixed
           - class_meetup_cancelled
+          - bus_arriving
           title: Kind
         title:
           type: string
@@ -7792,6 +8112,24 @@ components:
       required:
       - items
       title: PickupGuardiansOut
+    PositionIn:
+      properties:
+        latitude:
+          type: number
+          maximum: 90.0
+          minimum: -90.0
+          title: Latitude
+        longitude:
+          type: number
+          maximum: 180.0
+          minimum: -180.0
+          title: Longitude
+      additionalProperties: false
+      type: object
+      required:
+      - latitude
+      - longitude
+      title: PositionIn
     PostList:
       properties:
         total:
@@ -8482,6 +8820,37 @@ components:
       - created_at
       - updated_at
       title: RequestView
+    RouteOut:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+        name:
+          type: string
+          title: Name
+        stops:
+          items:
+            $ref: '#/components/schemas/StopOut'
+          type: array
+          title: Stops
+      type: object
+      required:
+      - id
+      - name
+      - stops
+      title: RouteOut
+    RoutesOut:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/RouteOut'
+          type: array
+          title: Items
+      type: object
+      required:
+      - items
+      title: RoutesOut
     RuleDecisionIn:
       properties:
         decision:
@@ -8539,6 +8908,56 @@ components:
       - rule_text
       - status
       title: RuleView
+    RunOut:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+        route_id:
+          type: string
+          format: uuid
+          title: Route Id
+        direction:
+          type: string
+          enum:
+          - inbound
+          - outbound
+          title: Direction
+        status:
+          type: string
+          enum:
+          - running
+          - ended
+          title: Status
+        started_at:
+          type: string
+          format: date-time
+          title: Started At
+        ended_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Ended At
+        stop_arrivals:
+          additionalProperties:
+            type: string
+            format: date-time
+          propertyNames:
+            format: uuid
+          type: object
+          title: Stop Arrivals
+      type: object
+      required:
+      - id
+      - route_id
+      - direction
+      - status
+      - started_at
+      - ended_at
+      - stop_arrivals
+      title: RunOut
     SandboxResetOut:
       properties:
         org_name:
@@ -9069,6 +9488,50 @@ components:
       - size
       - items
       title: StaffRequestList
+    StartIn:
+      properties:
+        direction:
+          type: string
+          enum:
+          - inbound
+          - outbound
+          title: Direction
+      additionalProperties: false
+      type: object
+      required:
+      - direction
+      title: StartIn
+    StopOut:
+      properties:
+        latitude:
+          type: number
+          maximum: 90.0
+          minimum: -90.0
+          title: Latitude
+        longitude:
+          type: number
+          maximum: 180.0
+          minimum: -180.0
+          title: Longitude
+        id:
+          type: string
+          format: uuid
+          title: Id
+        name:
+          type: string
+          title: Name
+        stop_order:
+          type: integer
+          title: Stop Order
+      additionalProperties: false
+      type: object
+      required:
+      - latitude
+      - longitude
+      - id
+      - name
+      - stop_order
+      title: StopOut
     SuppliesCheckOut:
       properties:
         supplies_checked_at:
