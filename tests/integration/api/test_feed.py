@@ -70,10 +70,6 @@ def unlink(mode, child_id, user_id):
                                {"child": child_id, "user": user_id})
 
 
-def scope(client, actor, child_id, value):
-    return client.patch(f"{BASE}/children/{child_id}/photo-scope", headers=actor, json={"photo_scope": value})
-
-
 @pytest.mark.parametrize("actor", ["teacher", "director", "parent_other"])
 def test_class_all_read_surfaces_and_write_deny_with_persistent_events(client, parent, actor, request, feed_backend):
     own = post(client, parent)
@@ -118,83 +114,68 @@ def test_foreign_organization_is_404_even_for_real_post_photo_child_and_class(cl
             """), {"id": user_id, "org": foreign, "login": str(user_id)})
     headers = {"Authorization": "Bearer " + issue_token(backend.users.get_user(user_id))}
     for path in (CLASS + "/posts", CLASS + "/albums", ORG + "/posts", ORG + "/albums",
-                 f"{BASE}/posts/{own['id']}", own["photos"][0]["file_url"], f"{BASE}/children/{seed.CHILD}/photo-scope"):
+                 f"{BASE}/posts/{own['id']}", own["photos"][0]["file_url"]):
         err(client.get(path, headers=headers), 404, "NOT_FOUND")
     err(create(client, headers), 404, "NOT_FOUND")
     err(create(client, headers, root=ORG), 404, "NOT_FOUND")
     err(create(client, headers, data=b"invalid"), 404, "NOT_FOUND")
-    err(scope(client, headers, seed.CHILD, "org"), 404, "NOT_FOUND")
 
 
-@pytest.mark.parametrize("lane,value,expected", [(CLASS, "family", False), (CLASS, "class", True),
-    (CLASS, "org", True), (ORG, "family", False), (ORG, "class", False), (ORG, "org", True)])
-def test_photo_scope_filters_all_surfaces_and_uploader_always_sees(client, parent, parent_other, lane, value, expected):
-    assert scope(client, parent, seed.CHILD, value).status_code == 200
-    own = post(client, parent_other, root=lane, tags=[[seed.CHILD], []])
-    guarded = own["photos"][0]
-    # 올린 사람은 family에도 보이고, 그 아이 보호자도 보여요.
-    for actor in (parent, parent_other):
-        assert client.get(guarded["file_url"], headers=actor).status_code == 200
-    # 같은 반의 다른 보호자로 검사해요(노을 보호자는 올린 사람이라 별도 계정 사용).
-    login = next(u["login_id"] for u in seed.USERS if u["role"] == "parent" and u["id"] not in (seed.PARENT, seed.PARENT_OTHER))
-    from tests.integration.api.conftest import _login
-    viewer = _login(client, login)
-    detail = client.get(f"{BASE}/posts/{own['id']}", headers=viewer).json()["post"]
-    listing = client.get(lane + "/posts", headers=viewer).json()["items"]
-    listed = next(p for p in listing if p["id"] == own["id"])
-    album = client.get(lane + "/albums", headers=viewer).json()
-    assert len(detail["photos"]) == len(listed["photos"]) == (2 if expected else 1)
-    assert (guarded["id"] in {p["id"] for p in album["items"]}) is expected
-    response = client.get(guarded["file_url"], headers=viewer)
-    assert response.status_code == (200 if expected else 404)
+def photo_access(client, actor, lane, own, expected):
+    detail = client.get(f"{BASE}/posts/{own['id']}", headers=actor).json()["post"]
+    listed = next(p for p in client.get(lane + "/posts", headers=actor).json()["items"] if p["id"] == own["id"])
+    album = client.get(lane + "/albums", headers=actor).json()
+    assert [p["id"] for p in detail["photos"]] == [p["id"] for p in listed["photos"]] == [
+        p["id"] for p in own["photos"] if p["id"] in expected]
+    assert {p["id"] for p in album["items"]}.intersection(p["id"] for p in own["photos"]) == expected
+    assert album["total"] == len(album["items"])
+    for photo in own["photos"]:
+        response = client.get(photo["file_url"], headers=actor)
+        assert response.status_code == (200 if photo["id"] in expected else 404)
+        if response.status_code == 200:
+            assert response.content == seed.feed_png()
     assert all("child_ids" not in p for p in detail["photos"])
 
 
-def test_scope_changes_apply_to_old_photos_immediately_and_all_tagged_children_must_allow(client, parent, parent_other, teacher):
-    own = post(client, parent, root=ORG, tags=[[seed.CHILD, seed.demo_id("503")]])
-    url = own["photos"][0]["file_url"]
-    err(client.get(url, headers=teacher), 404, "NOT_FOUND")
-    assert scope(client, parent, seed.CHILD, "org").status_code == 200
-    err(client.get(url, headers=teacher), 404, "NOT_FOUND")
-    assert scope(client, parent_other, seed.demo_id("503"), "org").status_code == 200
-    assert client.get(url, headers=teacher).status_code == 200
-    assert scope(client, parent, seed.CHILD, "family").status_code == 200
-    err(client.get(url, headers=teacher), 404, "NOT_FOUND")
-    detail = client.get(f"{BASE}/posts/{own['id']}", headers=teacher).json()["post"]
-    assert detail["photos"] == []
-
-
-@pytest.mark.parametrize("actor", ["parent_other", "teacher", "director"])
-def test_only_current_child_guardian_can_read_or_change_scope(client, parent, actor, request, feed_backend):
-    path = f"{BASE}/children/{seed.CHILD}/photo-scope"
-    assert client.get(path, headers=parent).json()["photo_scope"] == "family"
-    headers = request.getfixturevalue(actor)
-    err(client.get(path, headers=headers), 403, "FORBIDDEN")
-    err(scope(client, headers, seed.CHILD, "org"), 403, "FORBIDDEN")
-    assert scope(client, parent, seed.CHILD, "org").status_code == 200
-    changes = [e for e in audit(feed_backend) if e["action"] == "photo_scope_changed"]
-    assert len(changes) == 1 and changes[0]["detail"]["before"] == "family"
-    assert changes[0]["detail"]["after"] == "org"
-    unlink(feed_backend, seed.CHILD, seed.PARENT)
-    err(scope(client, parent, seed.CHILD, "class"), 403, "FORBIDDEN")
-
-
-def test_last_guardian_update_wins_and_filter_only_own_child(client, parent, parent_other, feed_backend):
-    if feed_backend == "mock":
-        child = store.state().children[seed.CHILD]
-        child.guardian_ids = [*child.guardian_ids, seed.PARENT_OTHER]
-    else:
-        with transaction() as connection:
-            connection.execute(text("INSERT INTO child_guardians(org_id,child_id,user_id,relation) VALUES (:org,:child,:user,'other')"),
-                               {"org": seed.ORG, "child": seed.CHILD, "user": seed.PARENT_OTHER})
-    assert scope(client, parent, seed.CHILD, "org").status_code == 200
-    assert scope(client, parent_other, seed.CHILD, "family").status_code == 200
-    assert client.get(f"{BASE}/children/{seed.CHILD}/photo-scope", headers=parent).json()["photo_scope"] == "family"
+def test_class_photos_visible_to_all_same_class_guardians(client, parent, parent_other, teacher):
     own = post(client, parent, tags=[[seed.CHILD], []])
-    result = client.get(CLASS + "/albums", headers=parent, params={"child_id": str(seed.CHILD)}).json()
-    assert own["photos"][0]["id"] in {p["id"] for p in result["items"]}
-    assert own["photos"][1]["id"] not in {p["id"] for p in result["items"]}
+    for actor in (parent, parent_other):
+        photo_access(client, actor, CLASS, own, {p["id"] for p in own["photos"]})
+    err(client.get(own["photos"][0]["file_url"], headers=teacher), 403, "FORBIDDEN")
+    album = client.get(CLASS + "/albums", headers=parent, params={"child_id": str(seed.CHILD)}).json()
+    assert own["photos"][0]["id"] in {p["id"] for p in album["items"]}
+    assert own["photos"][1]["id"] not in {p["id"] for p in album["items"]}
     err(client.get(CLASS + "/albums", headers=parent, params={"child_id": str(seed.CHILD_OTHER)}), 403, "FORBIDDEN")
+    path = f"{BASE}/children/{seed.CHILD}/photo-scope"
+    assert client.get(path, headers=parent).status_code == 404
+    assert client.patch(path, headers=parent, json={"photo_scope": "org"}).status_code == 404
+
+
+def test_org_child_photos_require_same_class_even_for_author(client, parent, parent_other, teacher, teacher_other,
+                                                            director, feed_backend):
+    own = post(client, parent_other, root=ORG, tags=[[seed.CHILD], []])
+    for actor in (parent, parent_other, teacher, teacher_other, director):
+        photo_access(client, actor, ORG, own, {p["id"] for p in own["photos"]})
+    unlink(feed_backend, seed.demo_id("503"), seed.PARENT_OTHER)
+    photo_access(client, parent_other, ORG, own, {own["photos"][1]["id"]})
+    photo_access(client, parent, ORG, own, {p["id"] for p in own["photos"]})
+
+
+def test_org_mixed_class_photo_requires_guardian_in_both_classes(client, parent, parent_other, teacher, feed_backend):
+    own = post(client, parent_other, root=ORG, tags=[[seed.CHILD, seed.CHILD_OTHER]])
+    photo_access(client, parent_other, ORG, own, {own["photos"][0]["id"]})
+    photo_access(client, parent, ORG, own, set())
+    photo_access(client, teacher, ORG, own, {own["photos"][0]["id"]})
+    unlink(feed_backend, seed.demo_id("503"), seed.PARENT_OTHER)
+    photo_access(client, parent_other, ORG, own, set())
+
+
+def test_untagged_org_photo_visible_to_every_lane_member(client, parent, parent_other, teacher, teacher_other,
+                                                       director, feed_backend):
+    own = post(client, teacher, root=ORG)
+    unlink(feed_backend, seed.demo_id("503"), seed.PARENT_OTHER)
+    for actor in (parent, parent_other, teacher, teacher_other, director):
+        photo_access(client, actor, ORG, own, {own["photos"][0]["id"]})
 
 
 def test_author_delete_erases_files_and_hidden_post_can_still_be_deleted(client, parent, parent_other, director, feed_backend):
@@ -300,16 +281,13 @@ def test_format_uses_signature_even_with_misleading_filename_and_mime(client, pa
     assert result.status_code == 200 and result.headers["content-type"] == kind
 
 
-def test_exact_five_mb_is_accepted_and_tags_do_not_leak_hidden_count(client, parent, teacher):
+def test_exact_five_mb_is_accepted_and_staff_can_view_org_child_photo(client, parent, teacher):
     data = seed.feed_png()
     own = post(client, parent, root=ORG, data=data + b"x" * (MAX_PHOTO_BYTES-len(data)), tags=[[seed.CHILD]])
     assert own["photos"][0]["size_bytes"] == MAX_PHOTO_BYTES
-    assert client.get(own["photos"][0]["file_url"], headers=parent).content == data + b"x" * (MAX_PHOTO_BYTES-len(data))
-    before = client.get(ORG + "/albums", headers=teacher).json()
-    assert own["photos"][0]["id"] not in {p["id"] for p in before["items"]}
-    assert scope(client, parent, seed.CHILD, "org").status_code == 200
-    after = client.get(ORG + "/albums", headers=teacher).json()
-    assert after["total"] == before["total"] + 1
+    for actor in (parent, teacher):
+        assert client.get(own["photos"][0]["file_url"], headers=actor).content == data + b"x" * (MAX_PHOTO_BYTES-len(data))
+    assert own["photos"][0]["id"] in {p["id"] for p in client.get(ORG + "/albums", headers=teacher).json()["items"]}
 
 
 def test_partial_disk_write_failure_cleans_saved_files_and_rolls_back_post(client, parent, monkeypatch, tmp_path, feed_backend):

@@ -72,8 +72,6 @@ def populate():
 
     from app.core import media
     media.reset_mock()
-    for child in state.children.values():
-        child.photo_scope = seed.PHOTO_SCOPES.get(child.id, "family")
     for data in seed.FEED_POSTS:
         state.feed_posts[data["id"]] = {**data, "org_id": seed.ORG, "status": "published",
                                         "deleted_at": None, "created_at": seed.FEED_CREATED_AT}

@@ -119,8 +119,6 @@ def test_feed_photo_returns_original_with_other_family_and_unknown(feed_env, mon
     monkeypatch.setattr(rules.faces, "detect", lambda data: [Face(b, .99, VECTORS[i]) for i, b in zip((0, 1, 3), boxes)])
     photo = upload(feed_env, data=data)[0]
     client = feed_env[1]
-    assert client.patch(f"{BASE}/children/{OTHER}/photo-scope", headers=auth(seed.PARENT_OTHER),
-                        json={"photo_scope": "family"}).status_code == 200
     for actor in (seed.PARENT, seed.PARENT_OTHER):
         response = client.get(photo["file_url"], headers=auth(actor))
         assert response.status_code == 200 and response.content == data
@@ -129,11 +127,25 @@ def test_feed_photo_returns_original_with_other_family_and_unknown(feed_env, mon
         assert response.headers["cache-control"] == "private, no-store"
         assert response.headers["x-content-type-options"] == "nosniff"
         assert response.headers["content-disposition"] == "inline"
-    assert client.patch(f"{BASE}/children/{OTHER}/photo-scope", headers=auth(seed.PARENT_OTHER),
-                        json={"photo_scope": "class"}).status_code == 200
     assert client.get(photo["file_url"], headers=auth(seed.PARENT)).content == data
     assert client.get(photo["file_url"], headers=auth(seed.TEACHER)).status_code == 403
     assert client.get(photo["file_url"]).status_code == 401
+    # 원 칸의 자동 태그도 같은 반 규칙을 따라요. 얼굴 행이 있다고 건너뛰지 않아요.
+    org = f"{BASE}/organizations/{seed.ORG}"
+    photo = upload(feed_env, root=org, data=data)[0]
+    for actor in (seed.PARENT, seed.PARENT_OTHER, seed.TEACHER, seed.DIRECTOR):
+        assert client.get(photo["file_url"], headers=auth(actor)).content == data
+    if feed_env[0] == "mock":
+        store.state().children[OTHER].guardian_ids = []
+    else:
+        with transaction() as connection:
+            connection.execute(text("DELETE FROM child_guardians WHERE child_id=:id"), {"id": OTHER})
+    # 다른 반 자녀만 남은 보호자는 글은 보지만 사진·확인 목록은 볼 수 없어요.
+    viewer = auth(seed.PARENT_OTHER)
+    assert client.get(f"{BASE}/posts/{photo['post_id']}", headers=viewer).json()["post"]["photos"] == []
+    assert photo["id"] not in {p["id"] for p in client.get(org + "/albums", headers=viewer).json()["items"]}
+    assert client.get(photo["file_url"], headers=viewer).status_code == 404
+    assert review(feed_env, photo, seed.PARENT_OTHER).status_code == 404
 
 
 def test_feed_photo_confirmation_checks_role_consent_class_and_resource(feed_env, monkeypatch):

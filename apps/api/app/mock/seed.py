@@ -181,7 +181,6 @@ DEMO_DOCUMENTS = [
 ]
 
 # [제안] T54 가상 사진. 반·원 글 두 개씩, 가상 아이 JPEG 다섯 장이에요.
-PHOTO_SCOPES = {CHILD: "family", demo_id("503"): "class", demo_id("5401"): "org"}
 FEED_POSTS = [
     {"id": demo_id("e01"), "lane": "class", "classroom_id": CLASS_STAR, "author_id": PARENT,
      "body": "함께 블록 놀이를 했어요."},

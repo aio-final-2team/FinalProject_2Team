@@ -1,4 +1,4 @@
-"""[제안] v0.7: 사진은 multipart, 파일은 매번 인증·칸·공개 범위를 검사해요."""
+"""[제안] 피드: 사진은 multipart, 파일은 매번 인증·칸·같은 반 여부를 검사해요."""
 
 import json
 import os
@@ -14,7 +14,7 @@ from starlette.formparsers import MultiPartException
 
 from app import backend
 from app.api.schemas.common import errors
-from app.api.schemas.feed import (Album, HidePost, PostList, PostResponse, PostUpload, ScopePatch, ScopeResponse,
+from app.api.schemas.feed import (Album, HidePost, PostList, PostResponse, PostUpload,
                                  FaceReview, FaceConfirmation)
 from app.core import media
 from app.core.constants import MAX_PHOTO_BYTES, MAX_PHOTOS, MAX_POST_BYTES
@@ -171,13 +171,3 @@ def face_review(photo_id: UUID, user: CurrentUser = Depends(current_user)):
 @router.patch("/photos/{photo_id}/faces/{face_id}", response_model=list[FaceReview], responses=errors(401, 403, 404, 409, 422))
 def face_confirm(photo_id: UUID, face_id: UUID, body: FaceConfirmation, user: CurrentUser = Depends(current_user)):
     return backend.feed.confirm(user, photo_id, face_id, body.confirmed)
-
-
-@router.get("/children/{child_id}/photo-scope", response_model=ScopeResponse, responses=errors(401, 403, 404, 422))
-def get_scope(child_id: UUID, user: CurrentUser = Depends(current_user)):
-    return backend.feed.photo_scope(user, child_id)
-
-
-@router.patch("/children/{child_id}/photo-scope", response_model=ScopeResponse, responses=errors(401, 403, 404, 422))
-def patch_scope(child_id: UUID, body: ScopePatch, user: CurrentUser = Depends(current_user)):
-    return backend.feed.photo_scope(user, child_id, body.photo_scope)

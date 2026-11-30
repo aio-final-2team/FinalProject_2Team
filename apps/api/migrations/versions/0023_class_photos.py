@@ -84,6 +84,7 @@ CREATE INDEX face_gallery_org_child_idx ON face_gallery(org_id,child_id);
 
 
 def upgrade():
+    op.drop_column("children", "photo_scope")
     op.execute(TABLES)
     op.execute("ALTER TABLE events DROP CONSTRAINT events_action_check")
     op.execute(f"ALTER TABLE events ADD CONSTRAINT events_action_check CHECK (action IN ({PREVIOUS_ACTIONS},{NEW_ACTIONS}))")
@@ -94,6 +95,8 @@ def upgrade():
 
 
 def downgrade():
+    op.execute("ALTER TABLE children ADD COLUMN photo_scope text NOT NULL DEFAULT 'family' "
+               "CONSTRAINT children_photo_scope_check CHECK (photo_scope IN ('family','class','org'))")
     op.execute("DELETE FROM notifications WHERE kind='photo_face_candidate'")
     op.execute("ALTER TABLE notifications DROP CONSTRAINT notifications_kind_check")
     op.execute(f"ALTER TABLE notifications ADD CONSTRAINT notifications_kind_check CHECK (kind IN ({PREVIOUS_KINDS}))")

@@ -158,6 +158,5 @@ def withdraw(child_id):
                 face.update(child_id=None, decision="unknown", embedding=None, decided_by=None, decided_at=store.now())
             face["candidates"] = [c for c in face["candidates"] if c["child_id"] != str(child_id)]
         child.guardian_ids = []
-        child.photo_scope = "family"
         store.add_event(None, "photo_scope_changed", org_id=child.org_id, child_id=str(child_id), withdrawn=True)
         forget(child.org_id)

@@ -193,16 +193,3 @@ def hide(user, post_id):
             post["status"] = "hidden"
             record(user, "feed_post_hidden", post_id=str(post_id))
         return rules.post_view(user, post, photos(post_id), children)
-
-
-def photo_scope(user, child_id, value=None):
-    with store._lock:
-        child = store.state().children.get(child_id)
-        if child is None or child.org_id != user.org_id:
-            deny(user, child_id, 404)
-        if user.role != "parent" or user.id not in child.guardian_ids:
-            deny(user, child_id)
-        if value is not None and value != child.photo_scope:
-            before, child.photo_scope = child.photo_scope, value
-            record(user, "photo_scope_changed", child_id=str(child_id), before=before, after=value)
-        return {"child_id": child_id, "photo_scope": child.photo_scope}

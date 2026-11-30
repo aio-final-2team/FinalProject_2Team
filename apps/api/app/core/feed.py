@@ -1,4 +1,4 @@
-"""[제안] T54: 칸 권한을 먼저 검사하고, 사진마다 현재 공개 범위를 계산해요."""
+"""[제안] T54: 칸 권한을 먼저 검사하고, 아이 사진은 같은 반 안에서 보여 줘요."""
 
 from app.core.errors import ApiError
 from agents.photos.quality import BLUR_THRESHOLD
@@ -28,14 +28,11 @@ def tags_in_scope(lane, target_id, tags, children):
 
 
 def visible(user, post, photo, children):
-    if post["author_id"] == user.id:
-        return True
-    covered = {f["child_id"] for f in photo.get("faces", []) if f["child_id"]}
-    return all(child_id in children and (
-        user.id in children[child_id]["guardian_ids"]
-        or children[child_id]["photo_scope"] == "org"
-        or (children[child_id]["photo_scope"] == "class" and post["lane"] == "class")
-    ) for child_id in photo["child_ids"] if child_id not in covered)
+    if user.role in ("teacher", "director"):
+        return post["lane"] == "org"
+    classrooms = {c["classroom_id"] for c in children.values() if user.id in c["guardian_ids"]}
+    return all(child_id in children and children[child_id]["classroom_id"] in classrooms
+               for child_id in photo["child_ids"])
 
 
 def photo_view(photo):

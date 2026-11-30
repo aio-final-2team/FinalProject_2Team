@@ -10,8 +10,6 @@ from pydantic import BaseModel, ConfigDict, Field
 from app.api.schemas.common import Page
 from app.core.constants import MAX_PHOTOS
 
-PhotoScope = Literal["family", "class", "org"]
-
 
 class PostUpload(BaseModel):
     body: str = Field(min_length=1, max_length=2000)
@@ -68,12 +66,3 @@ class Album(Page):
 class HidePost(BaseModel):
     model_config = ConfigDict(extra="forbid")
     status: Literal["hidden"]
-
-
-class ScopePatch(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    photo_scope: PhotoScope
-
-
-class ScopeResponse(ScopePatch):
-    child_id: UUID

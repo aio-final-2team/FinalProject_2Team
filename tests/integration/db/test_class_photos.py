@@ -153,11 +153,6 @@ def test_class_photo_parent_gets_original_with_other_and_unknown_faces(photo_env
     data = encoded_photo(kind)
     boxes = [[10, 10, 100, 100], [150, 10, 260, 100], [10, 170, 120, 280]]
     monkeypatch.setattr(rules.faces, "detect", lambda data: [Face(box, .99, VECTORS[i]) for i, box in zip((0, 1, 3), boxes)])
-    if photo_env[0] == "mock":
-        store.state().children[OTHER].photo_scope = "family"
-    else:
-        with transaction() as connection:
-            connection.execute(text("UPDATE children SET photo_scope='family' WHERE id=:id"), {"id": OTHER})
     response = upload(photo_env, data=data)
     assert response.status_code == 201, response.text
     photo = next(p for p in listing(photo_env)["items"] if p["id"] == response.json()["items"][0]["id"])
@@ -171,11 +166,6 @@ def test_class_photo_parent_gets_original_with_other_and_unknown_faces(photo_env
     assert int(response.headers["content-length"]) == len(data)
     assert response.headers["x-content-type-options"] == "nosniff"
     assert response.headers["content-disposition"] == "inline"
-    if photo_env[0] == "mock":
-        store.state().children[OTHER].photo_scope = "class"
-    else:
-        with transaction() as connection:
-            connection.execute(text("UPDATE children SET photo_scope='class' WHERE id=:id"), {"id": OTHER})
     for actor in (seed.PARENT, seed.PARENT_OTHER, seed.TEACHER, seed.DIRECTOR):
         response = photo_env[1].get(photo["file_url"], headers=auth(actor))
         assert response.status_code == 200 and response.content == data
@@ -312,8 +302,17 @@ def test_class_photo_migration_roundtrip_constraints_and_seed_isolation(db_engin
     command.upgrade(alembic_config, "head")
     command.downgrade(alembic_config, "0022")
     before = schema_dump()
+    with db_engine.begin() as connection:
+        seed_demo(connection, write_media=False)
+        connection.execute(text("UPDATE children SET photo_scope='org' WHERE id=:id"), {"id": seed.CHILD})
+        legacy = connection.scalar(text("INSERT INTO events(org_id,actor_type,action,detail) "
+            "VALUES (:org,'system','photo_scope_changed','{\"before\":\"family\",\"after\":\"org\"}') RETURNING id"),
+            {"org": seed.ORG})
     command.upgrade(alembic_config, "0023")
     with db_engine.begin() as connection:
+        assert not connection.scalar(text("SELECT EXISTS(SELECT 1 FROM information_schema.columns "
+                                          "WHERE table_name='children' AND column_name='photo_scope')"))
+        assert connection.scalar(text("SELECT count(*) FROM events WHERE id=:id"), {"id": legacy}) == 1
         connection.execute(text("TRUNCATE organizations CASCADE"))
         seed_demo(connection, write_media=False)
         original = connection.scalar(text("SELECT count(*) FROM face_gallery"))
@@ -331,4 +330,8 @@ def test_class_photo_migration_roundtrip_constraints_and_seed_isolation(db_engin
                            {"org": seed.ORG})
     command.downgrade(alembic_config, "0022")
     assert schema_dump() == before
+    with db_engine.begin() as connection:
+        assert set(connection.scalars(text("SELECT photo_scope FROM children"))) == {"family"}
+        with pytest.raises(IntegrityError), connection.begin_nested():
+            connection.execute(text("UPDATE children SET photo_scope='public'"))
     command.upgrade(alembic_config, "head")

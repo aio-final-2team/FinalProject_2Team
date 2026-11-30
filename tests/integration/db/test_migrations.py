@@ -21,7 +21,7 @@ from app.mock import seed
 from db.seeds.demo import seed_demo
 
 ROOT = Path(__file__).resolve().parents[3]
-HEAD_CATALOG = {"tables": 37, "views": 2, "triggers": 2, "foreign_keys": 84, "columns": 364}
+HEAD_CATALOG = {"tables": 37, "views": 2, "triggers": 2, "foreign_keys": 84, "columns": 363}
 
 
 def catalog(connection):

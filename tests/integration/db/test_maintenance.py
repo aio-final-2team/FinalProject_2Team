@@ -40,7 +40,7 @@ def snapshot(engine):
     with engine.connect() as connection:
         return [connection.execute(text(sql)).all() for sql in (
             "SELECT child_id,user_id FROM child_guardians ORDER BY 1,2",
-            "SELECT id,photo_scope FROM children ORDER BY id",
+            "SELECT id,profile_photo_path FROM children ORDER BY id",
             "SELECT photo_id,child_id FROM feed_photo_children ORDER BY 1,2",
             "SELECT id,content,deleted_at FROM memories ORDER BY id",
             "SELECT count(*) FROM events",
@@ -93,13 +93,11 @@ def test_withdraw_dry_run_changes_nothing_then_apply_follows_four_steps(media_ro
             INSERT INTO memories(org_id,owner_id,kind,content) VALUES (:org,:owner,'tone','[TEST] 남는 기억') RETURNING id
         """), {"org": seed.ORG, "owner": seed.TEACHER})
     parent, class_feed = auth(seed.PARENT), f"{BASE}/classrooms/{seed.CLASS_STAR}/posts"
-    assert db_client.patch(f"{BASE}/children/{seed.CHILD}/photo-scope", headers=parent,
-                           json={"photo_scope": "org"}).status_code == 200
     solo_file = media.path(f"{SOLO}.jpg")
     before = snapshot(seeded_db)
 
     todo = withdraw_child.withdraw(seed.CHILD)
-    assert (todo["guardian_ids"], todo["photo_scope"], todo["memory_ids"]) == ([seed.PARENT], "org", [memory])
+    assert (todo["guardian_ids"], todo["memory_ids"]) == ([seed.PARENT], [memory])
     assert ([p["id"] for p in todo["solo_photos"]], todo["shared_photo_ids"]) == ([SOLO], [SHARED])
     assert snapshot(seeded_db) == before and solo_file.exists()
     assert db_client.get(class_feed, headers=parent).status_code == 200
@@ -107,7 +105,6 @@ def test_withdraw_dry_run_changes_nothing_then_apply_follows_four_steps(media_ro
     withdraw_child.withdraw(seed.CHILD, apply=True)
     with seeded_db.connect() as connection:
         assert connection.scalar(text("SELECT count(*) FROM child_guardians WHERE child_id=:c"), {"c": seed.CHILD}) == 0
-        assert connection.scalar(text("SELECT photo_scope FROM children WHERE id=:c"), {"c": seed.CHILD}) == "family"
         assert connection.scalar(text("SELECT count(*) FROM feed_photos WHERE id=:p"), {"p": SOLO}) == 0
         assert set(connection.scalars(text("SELECT child_id FROM feed_photo_children WHERE photo_id=:p"),
                                       {"p": SHARED})) == {seed.CHILD, seed.demo_id("503")}
@@ -117,13 +114,13 @@ def test_withdraw_dry_run_changes_nothing_then_apply_follows_four_steps(media_ro
         event = connection.execute(text("SELECT actor_type,detail FROM events WHERE action='photo_scope_changed' "
                                         "ORDER BY id DESC LIMIT 1")).one()
     assert event.actor_type == "system" and event.detail["withdrawn"] is True
-    assert (event.detail["before"], event.detail["photo_ids"]) == ("org", [str(SOLO)])
+    assert event.detail["photo_ids"] == [str(SOLO)] and "before" not in event.detail and "after" not in event.detail
     assert not solo_file.exists() and media.path(f"{SHARED}.jpg").exists()
-    # 남은 아이가 없는 보호자는 반 칸·원 칸 모두 403이다. 함께 찍힌 사진은 노을이 보호자에게도 가려진다.
+    # 남은 아이가 없는 보호자는 반 칸·원 칸 모두 403이다. 함께 찍힌 사진은 같은 반 노을이 보호자에게 계속 보인다.
     assert db_client.get(class_feed, headers=parent).status_code == 403
     assert db_client.get(f"{BASE}/organizations/{seed.ORG}/posts", headers=parent).status_code == 403
     shared_post = db_client.get(f"{BASE}/posts/{seed.demo_id('e03')}", headers=auth(seed.PARENT_OTHER)).json()["post"]
-    assert [p["id"] for p in shared_post["photos"]] == [str(seed.demo_id("f03"))]
+    assert [p["id"] for p in shared_post["photos"]] == [str(seed.demo_id("f03")), str(SHARED)]
 
     after = snapshot(seeded_db)
     assert not withdraw_child.pending(withdraw_child.withdraw(seed.CHILD, apply=True))
@@ -146,5 +143,4 @@ def test_demo_seed_does_not_bring_back_a_withdrawn_child(media_root, seeded_db):
         assert connection.scalar(text("SELECT count(*) FROM feed_photos WHERE id=:p"), {"p": SOLO}) == 0
         assert set(connection.scalars(text("SELECT child_id FROM feed_photo_children WHERE photo_id=:p"),
                                       {"p": SHARED})) == {seed.CHILD, other["id"]}
-        assert connection.scalar(text("SELECT photo_scope FROM children WHERE id=:c"), {"c": seed.CHILD}) == "family"
     assert not media.path(f"{SOLO}.jpg").exists() and media.path(f"{SHARED}.jpg").exists()

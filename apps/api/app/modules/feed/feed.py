@@ -263,24 +263,3 @@ def hide(user, post_id):
             post["status"] = "hidden"
             record(connection, user, "feed_post_hidden", post_id=str(post_id))
         return rules.post_view(user, post, photos(connection, user.org_id, [post_id]), children)
-
-
-def photo_scope(user, child_id, value=None):
-    with transaction() as connection:
-        child = connection.execute(text("SELECT * FROM children WHERE id=:id AND org_id=:org" +
-                                        (" FOR NO KEY UPDATE" if value is not None else "")),
-                                   {"id": child_id, "org": user.org_id}).mappings().one_or_none()
-        if child is None:
-            deny(user, child_id, 404)
-        guardian = connection.scalar(text("""
-            SELECT EXISTS(SELECT 1 FROM child_guardians WHERE child_id=:child AND org_id=:org AND user_id=:user)
-        """), {"child": child_id, "org": user.org_id, "user": user.id})
-        if user.role != "parent" or not guardian:
-            deny(user, child_id)
-        scope = child["photo_scope"]
-        if value is not None and value != scope:
-            connection.execute(text("UPDATE children SET photo_scope=:scope WHERE id=:id AND org_id=:org"),
-                               {"scope": value, "id": child_id, "org": user.org_id})
-            record(connection, user, "photo_scope_changed", child_id=str(child_id), before=scope, after=value)
-            scope = value
-        return {"child_id": child_id, "photo_scope": scope}
