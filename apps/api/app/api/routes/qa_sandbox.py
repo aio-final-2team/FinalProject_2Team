@@ -65,6 +65,9 @@ def reset(user: CurrentUser = Depends(current_user)):
     with transaction() as connection:
         lock(connection, org)
         source = template(connection)
+        # 확정 후보와 모임은 서로 참조해요. 연결을 푼 뒤 후보부터 지우고, 실패하면 함께 되돌려요.
+        connection.execute(text("UPDATE class_meetups SET status='open',fixed_slot_id=NULL WHERE org_id=:org"),
+                           {"org": user.org_id})
         deleted = {table: connection.execute(text(f"DELETE FROM {table} WHERE org_id=:org"),
                    {"org": user.org_id}).rowcount for table in DELETE_ORDER}
         # shortcut: 사진·문서 파일은 남겨요. 디스크 정리가 필요해지면 별도 보존 정책으로 처리해요.
