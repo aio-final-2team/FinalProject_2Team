@@ -68,7 +68,7 @@ export function PhotoOrganizer({ cid, date }: { cid: string; date: string }) {
     <section className="mt-4" aria-label="오늘 사진">
       <div className="mb-2 flex items-center justify-between px-1 text-footnote font-semibold text-ink2">
         <span>오늘 사진</span>
-        <span className="rounded-full bg-fill px-2 py-0.5 text-caption font-bold text-ink2">가상 사진</span>
+        <span className="flex items-center gap-1.5"><span className="rounded-full bg-fill px-2 py-0.5 text-caption font-bold text-ink2">가상 사진</span><span className="rounded-full bg-fill px-2 py-0.5 text-caption font-bold text-ink2">선택</span></span>
       </div>
 
       {!sel.loaded ? (

@@ -161,41 +161,45 @@ function Compose({ onStarted }: { onStarted: (id: string) => void }) {
 
   return (
     <Frame title="오늘 알림장 만들기">
-      <Label>관찰 기록</Label>
-      <section className="rounded-lg bg-card p-3 shadow-card">
-        <div className="flex items-baseline gap-1.5">
-          <b className="text-[30px] font-bold leading-9 tracking-[-0.03em] tabular-nums">{recorded.length}</b>
-          <span className="text-callout font-semibold text-ink2">명 기록 반영</span>
-        </div>
-        <p className="text-footnote text-ink2">기록이 있는 아이의 개별 내용만 선택해서 반영돼요</p>
-        <Link to="/teacher/notes?tab=records" className="mt-2 inline-flex h-8 items-center rounded-md bg-fill px-2.5 text-footnote font-semibold">
-          관찰 기록 보기
-        </Link>
-      </section>
-
-      <Label>오늘 함께한 활동</Label>
+      {/* 1. 필수: 오늘 반 활동 (서버가 필수로 받는다. 관찰 기록이 없는 아이는 이 한 줄이 알림장의 중심이 된다) */}
+      <Label right={<span className="rounded-full bg-tint px-2 py-0.5 text-caption font-bold text-accent-ink">필수</span>}>오늘 반 활동</Label>
       <textarea
         id="note-activities"
-        rows={3}
+        rows={2}
         maxLength={2000}
         value={activities}
         onChange={(e) => setActivities(e.target.value)}
-       
         placeholder="예: 가을 낙엽으로 왕관 만들기, 놀이터에서 술래잡기"
         className={`${field} resize-none py-2.5 ${err && !activities.trim() ? "border-danger" : "border-line"}`}
       />
-      {err && (
+      {err ? (
         <p role="alert" className="mt-1.5 text-footnote font-medium text-danger">
           {err}
         </p>
+      ) : (
+        <p className="mt-1.5 px-1 text-caption text-ink2">관찰 기록이 없는 아이는 이 한 줄이 알림장의 중심이 돼요</p>
       )}
-      <Label>가정에서 준비할 것</Label>
+      <PhotoSuggestions inline />
+
+      {/* 2. 선택: 가정에서 준비할 것 */}
+      <Label right={<span className="rounded-full bg-fill px-2 py-0.5 text-caption font-bold text-ink2">선택</span>}>가정에서 준비할 것</Label>
       <input value={supplies} maxLength={2000} onChange={(e) => setSupplies(e.target.value)} placeholder="예: 11/27(금) 김장 체험: 앞치마, 팔토시" className={`${field} h-12 border-line`} />
       {(activities || supplies) && <p className="mt-1.5 px-1 text-caption text-ink2">적은 내용은 이 기기에 임시 저장돼요</p>}
 
+      {/* 3. 선택: 오늘 사진 (사진 AI 정리, 대표 사진 2장) */}
       <PhotoOrganizer cid={cid} date={date} />
-      <PhotoSuggestions />
 
+      {/* 4. 이미 쌓인 것: 관찰 기록 (한 줄 요약) */}
+      <Link to="/teacher/notes?tab=records" className="mt-5 flex items-center gap-3 rounded-lg bg-card p-3 shadow-card active:scale-[.99]">
+        <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-tint text-accent-ink"><Icon name="write" className="size-5" /></span>
+        <span className="min-w-0 flex-1">
+          <b className="block text-callout">관찰 기록 {recorded.length}명 반영</b>
+          <span className="block truncate text-footnote text-ink2">기록이 있는 아이의 개별 내용만 선택해서 반영돼요</span>
+        </span>
+        <Icon name="chevR" className="size-4 shrink-0 text-ink2" />
+      </Link>
+
+      {/* 5. 자동: 식단표, 투약·귀가 요청 */}
       <Label>
         <span className="inline-flex items-center gap-1">
           <Icon name="document" className="size-4" />
