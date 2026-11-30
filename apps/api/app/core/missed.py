@@ -4,11 +4,13 @@ import json
 from datetime import timedelta
 from pathlib import Path
 
+import agents
 from agents.guardrails.sensitive import mask_sensitive
 from agents.llm import OpenAIModel
 from app.core.schedule import KST
 
-PROMPT = Path(__file__).resolve().parents[4] / "agents/prompts/documents.md"
+# 저장소와 api 이미지에서 폴더 깊이가 달라서 agents 패키지 위치로 찾아요.
+PROMPT = Path(agents.__file__).resolve().parent / "prompts" / "documents.md"
 POST_LIMIT = 50
 
 
