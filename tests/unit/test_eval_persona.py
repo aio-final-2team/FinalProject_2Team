@@ -2,7 +2,9 @@
 
 import json
 
-from tools.eval_persona import CASES, _path_from_result, score_rules
+from tools.eval_persona import (CASES, EVALUATION_DATE, EvaluationToolbox, FakeGather,
+                               _complete_tool_call_log, _fallback_on_gather_failure, _path_from_result,
+                               score_rules, score_tool_rules)
 
 
 def fixture():
@@ -79,3 +81,72 @@ def test_persona_cases_have_fifty_unique_items_and_type_expectations():
     ]
     assert all(all(key in case for key in ("expected_path", "target", "notes"))
                for case in cases)
+    assert all("expected_tools" in case for case in cases)
+
+
+def test_gather_tool_selection_passes_when_expected_document_is_called():
+    case = {"expected_tools": [{"name": "documents", "doc_type": ["schedule", "notice"]}]}
+    calls = [{"round": 1, "name": "documents", "args": {"doc_type": "notice", "query": "행사"}, "count": 1}]
+    checks = score_tool_rules(case, calls, 1)
+    assert checks == {"tools_needed_called": True, "no_out_of_scope_tool": True,
+                      "tool_calls_within_limit": True}
+
+
+def test_fake_gather_uses_case_expected_tools():
+    model = FakeGather([{"name": "documents", "doc_type": ["schedule", "notice"]}])
+    result = model.json("", json.dumps({"round": 1, "question": "행사 일정"}))
+    assert result["calls"] == [{"tool": "documents", "args": {"doc_type": "schedule", "query": "행사 일정"}}]
+
+
+def test_tool_call_log_does_not_double_count_executed_calls_and_keeps_rejections():
+    args = {"doc_type": "notice", "query": "행사"}
+    toolbox = type("Toolbox", (), {"calls": [{"round": 1, "name": "documents", "args": args, "count": 2}]})()
+    model = type("Model", (), {"requested_calls": [
+        {"round": 1, "name": "documents", "args": args},
+        {"round": 1, "name": "bad_tool", "args": {}},
+    ]})()
+    _complete_tool_call_log(toolbox, model)
+    assert len(toolbox.calls) == 2
+    assert toolbox.calls[-1]["error"] == "invalid_or_rejected"
+
+
+def test_gather_tool_selection_fails_when_expected_tool_is_missing():
+    case = {"expected_tools": [{"name": "documents", "doc_type": ["menu"]}]}
+    calls = [{"round": 1, "name": "documents", "args": {"doc_type": "schedule", "query": "식단"}, "count": 0}]
+    assert not score_tool_rules(case, calls, 1)["tools_needed_called"]
+
+
+def test_wrong_child_tool_call_fails_scope_score():
+    case = {"expected_tools": [{"name": "documents", "doc_type": ["schedule"]}]}
+    calls = [{"round": 1, "name": "child_records", "args": {"date": EVALUATION_DATE.isoformat()}, "count": 0}]
+    checks = score_tool_rules(case, calls, 1)
+    assert not checks["no_out_of_scope_tool"]
+
+
+def test_gather_none_is_detected_as_fallback_candidate():
+    class BrokenGather:
+        calls = 0
+        def json(self, *_):
+            from agents.llm import ModelError
+            raise ModelError("test")
+
+    req = {"type": "inquiry", "created_at": None, "requester_id": "p", "org_id": "o",
+           "classroom_id": "c", "child_id": "x"}
+    toolbox = EvaluationToolbox(req, child_scope=False)
+    from agents.graphs.gather import gather
+    trace = []
+    found = gather("질문", toolbox, BrokenGather(), today=EVALUATION_DATE, trace=trace)
+    candidates, gather_fallback = _fallback_on_gather_failure(found, lambda: [{"chunk_id": 1}])
+    assert gather_fallback and candidates == [{"chunk_id": 1}]
+    assert trace == ["gather:failed"]
+
+
+def test_forecast_and_law_calls_are_recorded_without_calling_source_toolbox():
+    req = {"type": "inquiry", "created_at": None, "requester_id": "p", "org_id": "o",
+           "classroom_id": "c", "child_id": "x"}
+    toolbox = EvaluationToolbox(req, child_scope=False)
+    toolbox.round = 1
+    assert toolbox.call("forecast", {"date": EVALUATION_DATE.isoformat()}) == []
+    assert toolbox.call("law_article", {"key": "childcare"}) == []
+    assert [(call["name"], call["count"]) for call in toolbox.calls] == [
+        ("forecast", 0), ("law_article", 0)]

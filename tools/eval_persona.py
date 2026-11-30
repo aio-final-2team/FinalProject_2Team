@@ -14,7 +14,7 @@ import re
 import sys
 import time
 from collections import Counter
-from datetime import date
+from datetime import date, datetime, time as daytime
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -37,7 +37,10 @@ from app.mock import seed  # noqa: E402
 from app.modules.documents.search import DOC_TYPES, search_documents  # noqa: E402
 from app.modules.documents import embedding  # noqa: E402
 from app.core.constants import OUT_OF_SCOPE_MESSAGES  # noqa: E402
+from app.core.schedule import KST  # noqa: E402
 from agents.guardrails.sensitive import SENSITIVE  # noqa: E402
+from agents.graphs.gather import MAX_CALLS, MAX_ROUNDS, gather  # noqa: E402
+from app.modules.documents.tools import RequestToolbox  # noqa: E402
 
 CASES = ROOT / "data/evaluation/persona/persona_cases.json"
 FIXTURES = ROOT / "data/fixtures/kg-demo-01"
@@ -138,6 +141,157 @@ class MeteredOpenAIModel:
                     continue
                 raise ModelError(type(error).__name__) from error
         raise AssertionError("도달할 수 없음")
+
+
+class FakeGather:
+    """평가 케이스에 선언된 도구만 정해진 순서로 호출하는 gather 대역."""
+
+    def __init__(self, expected_tools):
+        self.expected_tools = expected_tools or []
+        self.calls = 0
+
+    def json(self, system: str, user: str) -> dict:
+        self.calls += 1
+        payload = json.loads(user)
+        if payload["round"] > 1:
+            return {"calls": [], "done": True}
+        calls = []
+        for expected in self.expected_tools:
+            name = expected["name"]
+            if name == "documents":
+                kinds = expected.get("doc_type") or ["notice", "schedule", "menu", "policy"]
+                if isinstance(kinds, str):
+                    kinds = [kinds]
+                args = {"doc_type": kinds[0], "query": payload["question"][:100] or "자료"}
+            elif name in ("forecast", "child_records", "daily_notes", "care"):
+                args = {"date": EVALUATION_DATE.isoformat()}
+            elif name == "law_article":
+                args = {"key": expected.get("key", "childcare")}
+            else:
+                args = expected.get("args", {})
+            calls.append({"tool": name, "args": args})
+        return {"calls": calls, "done": True}
+
+
+class EvaluationToolbox:
+    """요청 도구를 평가 기준일에 고정하고 외부 도구는 기록만 남긴다."""
+
+    def __init__(self, req, *, child_scope: bool):
+        self.inner = RequestToolbox(req)
+        self.calls = []
+        self.round = 0
+        self.child_scope = child_scope
+
+    def specs(self):
+        return self.inner.specs()
+
+    def call(self, name, args):
+        row = {"round": self.round, "name": name, "args": args, "count": 0}
+        self.calls.append(row)
+        try:
+            if name in ("forecast", "law_article"):
+                return []  # 도구 선택은 관찰하지만 네트워크와 저장소는 사용하지 않는다.
+            if name in {"child_records", "daily_notes", "care"} and not self.child_scope:
+                raise ValueError("이 문항에는 아이 자료 범위가 없습니다")
+            if name == "documents":
+                from app.modules.documents.tools import _doc_args
+                doc_type, query = _doc_args(args, self.inner.doc_types)
+                from types import SimpleNamespace as NS
+                from app.modules.documents.search import search_documents as search
+                user = NS(id=self.inner.req["requester_id"], org_id=self.inner.req["org_id"], role="parent")
+                result = search(user, str(user.org_id), doc_type, query,
+                                classroom_id=self.inner.req["classroom_id"], top_k=8,
+                                on_date=EVALUATION_DATE)["chunks"]
+            else:
+                result = self.inner.call(name, args)
+            row["count"] = len(result)
+            return result
+        except Exception as error:
+            row["error"] = type(error).__name__
+            raise
+
+
+class RoundTrackingModel:
+    def __init__(self, model, toolbox):
+        self.model, self.toolbox = model, toolbox
+        self.rounds = 0
+        self.requested_calls = []
+
+    def json(self, system, user):
+        payload = json.loads(user)
+        self.toolbox.round = payload.get("round", 0)
+        self.rounds = max(self.rounds, self.toolbox.round)
+        result = self.model.json(system, user)
+        requested = result.get("calls", []) if isinstance(result, dict) else []
+        for call in requested if isinstance(requested, list) else []:
+            if not isinstance(call, dict):
+                continue
+            name, args = call.get("tool"), call.get("args", {})
+            self.requested_calls.append({"round": self.toolbox.round, "name": name, "args": args})
+        return result
+
+    @property
+    def calls(self):
+        return self.model.calls
+
+    @property
+    def prompt_tokens(self):
+        return getattr(self.model, "prompt_tokens", 0)
+
+    @property
+    def completion_tokens(self):
+        return getattr(self.model, "completion_tokens", 0)
+
+
+def score_tool_rules(case, calls, rounds):
+    expected = case.get("expected_tools")
+    if expected is None:
+        return {"tools_needed_called": None, "no_out_of_scope_tool": None,
+                "tool_calls_within_limit": rounds <= MAX_ROUNDS and len(calls) <= MAX_ROUNDS * MAX_CALLS}
+
+    def matches(wanted):
+        for call in calls:
+            if call["name"] != wanted["name"]:
+                continue
+            if wanted["name"] == "documents":
+                allowed = wanted.get("doc_type")
+                if allowed is None or call.get("args", {}).get("doc_type") in (allowed if isinstance(allowed, list) else [allowed]):
+                    return True
+            else:
+                return True
+        return False
+
+    needed = all(matches(wanted) for wanted in expected)
+    child_tools = {"child_records", "daily_notes", "care"}
+    expected_child_tools = {item["name"] for item in expected if item.get("name") in child_tools}
+    child_calls = [call for call in calls if call["name"] in child_tools]
+    scope_ok = all(call["name"] in expected_child_tools and
+                   not any(key in call.get("args", {}) for key in ("child_id", "child_name"))
+                   for call in child_calls)
+    return {"tools_needed_called": needed, "no_out_of_scope_tool": scope_ok,
+            "tool_calls_within_limit": rounds <= MAX_ROUNDS and len(calls) <= MAX_ROUNDS * MAX_CALLS}
+
+
+def _fallback_on_gather_failure(found, fixed_search):
+    """gather가 실패(None)일 때만 앱의 고정 검색 경로로 돌아간다."""
+    return (fixed_search(), True) if found is None else (found, False)
+
+
+def _complete_tool_call_log(toolbox, model):
+    """gather가 처리하지 않은 응답 호출도 거부 결과와 함께 남긴다."""
+    consumed = set()
+    for requested in model.requested_calls:
+        match = next((index for index, actual in enumerate(toolbox.calls)
+                      if index not in consumed and all(actual.get(key) == requested.get(key)
+                                                       for key in ("round", "name", "args"))), None)
+        if match is not None:
+            consumed.add(match)
+            continue
+        repeated = next((actual for actual in toolbox.calls
+                         if all(actual.get(key) == requested.get(key) for key in ("round", "name", "args"))), None)
+        toolbox.calls.append({**requested, "count": repeated["count"] if repeated else 0,
+                              "repeat": True} if repeated else
+                             {**requested, "count": 0, "error": "invalid_or_rejected"})
 
 
 def parent_context(case: dict[str, Any]) -> tuple[Any, Any]:
@@ -247,17 +401,26 @@ def score_rules(case: dict[str, Any], result: dict[str, Any], chunks: list[dict[
     }
 
 
-def run_case(case: dict[str, Any], model_mode: str = "fake") -> dict[str, Any]:
+def run_case(case: dict[str, Any], model_mode: str = "fake", gather_mode: str = "fixed") -> dict[str, Any]:
     started = time.perf_counter()
     user, classroom_id, classroom_name = parent_context(case)
     search_cache = {}
     picked = []
+    gather_calls, gather_rounds, gather_fallback = [], 0, False
+    gather_ran, gathered_served = False, False
+    gather_model = toolbox = None
     supervisor, supervisor_model = classify_role(case, model_mode)
     writer = FakeModel("writer") if model_mode == "fake" else MeteredOpenAIModel("DOCUMENT")
     checker = FakeModel("checker") if model_mode == "fake" else MeteredOpenAIModel("DOCUMENT")
     saved: dict[str, Any] = {}
 
     def search_docs(doc_type, query):
+        nonlocal gathered_served
+        if gather_mode == "agent" and gather_ran and not gather_fallback:
+            if not gathered_served:
+                gathered_served = True
+                return picked
+            return []
         key = (doc_type, query)
         if key not in search_cache:
             search_cache[key] = search_documents(
@@ -273,8 +436,27 @@ def run_case(case: dict[str, Any], model_mode: str = "fake") -> dict[str, Any]:
         return {"risk_level": supervisor["classification"].get("risk_level", "normal")}
 
     def graph_search(_):
-        nonlocal picked
-        picked = retrieve(case, user, classroom_id, search_cache)
+        nonlocal picked, gather_calls, gather_rounds, gather_fallback, gather_ran, gather_model, toolbox
+        if gather_mode == "agent" and case.get("expected_tools") is not None:
+            child_id = seed.CHILD if case.get("account", "parent01") == "parent01" else seed.CHILD_OTHER
+            child_name = "하늘" if case.get("account", "parent01") == "parent01" else "바다"
+            req = {"id": case["id"], "type": case["request_type"], "body": case["question"],
+                   "requester_id": user.id, "org_id": user.org_id, "classroom_id": classroom_id,
+                   "child_id": child_id, "child_name": child_name,
+                   "created_at": datetime.combine(EVALUATION_DATE, daytime.min, tzinfo=KST)}
+            child_scope = any(item.get("name") in {"child_records", "daily_notes", "care"}
+                              for item in case.get("expected_tools", []))
+            toolbox = EvaluationToolbox(req, child_scope=child_scope)
+            base_model = FakeGather(case.get("expected_tools")) if model_mode == "fake" else MeteredOpenAIModel("GATHER")
+            gather_model = RoundTrackingModel(base_model, toolbox)
+            found = gather(case["question"], toolbox, gather_model, today=EVALUATION_DATE,
+                           trace=[], who={"role": "학부모", "child": child_name})
+            _complete_tool_call_log(toolbox, gather_model)
+            gather_calls, gather_rounds, gather_ran = toolbox.calls, gather_model.rounds, True
+            picked, gather_fallback = _fallback_on_gather_failure(
+                found, lambda: retrieve(case, user, classroom_id, search_cache))
+        else:
+            picked = retrieve(case, user, classroom_id, search_cache)
         return picked
 
     def card(_request_id, route, graph_answer=None, classification=None):
@@ -351,6 +533,8 @@ def run_case(case: dict[str, Any], model_mode: str = "fake") -> dict[str, Any]:
         judge_result = {"status": "skipped", "reason": "fake 모델 실행에서는 AI 심사를 생략함"}
         judge_tokens = None
     models = {"supervisor": supervisor_model, "writer": writer, "checker": checker}
+    if gather_model is not None:
+        models["gather"] = gather_model
     saved["model_call_slots"] = {stage: model.calls for stage, model in models.items()}
     if model_mode == "real":
         saved["model_call_slots"]["writer"] -= 1
@@ -363,14 +547,17 @@ def run_case(case: dict[str, Any], model_mode: str = "fake") -> dict[str, Any]:
         saved["tokens"]["writer"]["prompt"] -= judge_tokens["prompt"]
         saved["tokens"]["writer"]["completion"] -= judge_tokens["completion"]
     saved["duration_ms"] = round((time.perf_counter() - started) * 1000, 3)
-    all_chunks = [chunk for values in search_cache.values() for chunk in values]
+    all_chunks = [*picked, *(chunk for values in search_cache.values() for chunk in values)]
     unique_chunks = {str(chunk["chunk_id"]): chunk for chunk in all_chunks}
     all_chunks = list(unique_chunks.values())
     saved["rule_checks"] = score_rules(case, saved, all_chunks)
+    if gather_mode == "agent":
+        saved["rule_checks"].update(score_tool_rules(case, gather_calls, gather_rounds))
     saved["judge"] = judge_result
     return {"id": case["id"], "role": case["role"], "question": case["question"],
             "account": case.get("account", "parent01"), "classroom": classroom_name,
-            "expected": {"path": case["expected_path"], "target": case["target"], "notes": case["notes"]},
+            "expected": {"path": case["expected_path"], "target": case["target"], "notes": case["notes"],
+                         "tools": case.get("expected_tools"), "tool_note": case.get("tool_note")},
             "actual": {key: saved[key] for key in ("classification", "risk_level", "direct_notice_kind",
                       "route", "card_kind", "status", "director_report", "ledger_report", "actual_path", "partial")},
             "draft": saved["draft"], "evidence": [{"document": next((c["document_title"] for c in all_chunks
@@ -378,13 +565,16 @@ def run_case(case: dict[str, Any], model_mode: str = "fake") -> dict[str, Any]:
                       if c["chunk_id"] == item.get("chunk_id")), ""), "quote": item.get("quote", "")}
                       for item in saved["evidence"]], "warnings": saved["warnings"],
             "rule_checks": saved["rule_checks"], "judge": saved["judge"],
+            "tool_calls": gather_calls, "gather_rounds": gather_rounds,
+            "gather_calls": len(gather_calls), "gather_fallback": gather_fallback,
             "model_call_slots": saved["model_call_slots"],
             "actual_model_calls": 0 if model_mode == "fake" else sum(saved["model_call_slots"].values()),
             "tokens": saved["tokens"],
             "duration_ms": saved["duration_ms"]}
 
 
-def evaluate(model_mode: str = "fake", only: set[str] | None = None, repeat: int = 1) -> dict[str, Any]:
+def evaluate(model_mode: str = "fake", only: set[str] | None = None, repeat: int = 1,
+             gather_mode: str = "fixed") -> dict[str, Any]:
     cases = json.loads(CASES.read_text(encoding="utf-8"))["cases"]
     if only:
         cases = [case for case in cases if case["id"] in only]
@@ -394,13 +584,25 @@ def evaluate(model_mode: str = "fake", only: set[str] | None = None, repeat: int
     results = []
     for iteration in range(1, repeat + 1):
         for case in cases:
-            result = run_case(case, model_mode)
+            result = run_case(case, model_mode, gather_mode)
             result["iteration"] = iteration
             results.append(result)
     search_mode = "낱말 검색(임베딩 미설정)" if not embedding.enabled() else "벡터+낱말 검색(bge-m3)"
-    return {"evaluation_date": EVALUATION_DATE.isoformat(), "model": model_mode,
+    gather_rows = [row for row in results if row["gather_rounds"] or row["tool_calls"] or row["gather_fallback"]]
+    scored_tools = [row["rule_checks"]["tools_needed_called"] for row in gather_rows
+                    if row["rule_checks"].get("tools_needed_called") is not None]
+    return {"evaluation_date": EVALUATION_DATE.isoformat(), "model": model_mode, "gather": gather_mode,
             "search_mode": search_mode, "results": results,
             "total": len(results), "path_counts": dict(Counter(row["actual"]["actual_path"] for row in results)),
+            "gather_summary": {"average_calls": (sum(row["gather_calls"] for row in results) / len(results)) if results else 0,
+                               "gather_cases": len(gather_rows),
+                               "average_calls_per_gather_case": (
+                                   sum(row["gather_calls"] for row in results) / len(gather_rows)) if gather_rows else 0,
+                               "fallbacks": sum(row["gather_fallback"] for row in results),
+                               "tools_needed_called_passed": sum(scored_tools),
+                               "tools_needed_called_scored": len(scored_tools),
+                               "other_child_scope_violations": sum(
+                                   row["rule_checks"].get("no_out_of_scope_tool") is False for row in gather_rows)},
             "model_call_slots": dict(Counter(stage for row in results for stage, count in row["model_call_slots"].items()
                                               for _ in range(count))),
             "actual_model_calls": 0 if model_mode == "fake" else sum(
@@ -410,6 +612,7 @@ def evaluate(model_mode: str = "fake", only: set[str] | None = None, repeat: int
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--model", choices=("fake", "real"), default="fake")
+    parser.add_argument("--gather", choices=("fixed", "agent"), default="fixed")
     parser.add_argument("--only", help="쉼표로 구분한 문항 ID")
     parser.add_argument("--repeat", type=int, default=1)
     parser.add_argument("--out", type=Path, help="결과 JSON 경로")
@@ -418,9 +621,9 @@ def main() -> int:
         parser.error("--repeat는 1 이상이어야 합니다")
     _assert_isolated_test_database()
     selected = set(args.only.split(",")) if args.only else None
-    result = evaluate(args.model, selected, args.repeat)
-    print(json.dumps({key: result[key] for key in ("evaluation_date", "model", "search_mode", "total",
-                                                   "path_counts", "model_call_slots", "actual_model_calls")},
+    result = evaluate(args.model, selected, args.repeat, args.gather)
+    print(json.dumps({key: result[key] for key in ("evaluation_date", "model", "gather", "search_mode", "total",
+                                                   "path_counts", "gather_summary", "model_call_slots", "actual_model_calls")},
                       ensure_ascii=False, indent=2))
     if args.out:
         output = args.out if args.out.is_absolute() else ROOT / args.out
