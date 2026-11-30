@@ -1,7 +1,8 @@
 import { Link } from "react-router";
 import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
 import { api } from "@/api/client";
-import { TYPE_LABEL, useMyRequests } from "@/api/requests";
+import { TYPE_LABEL, useMyRequests, type RequestType } from "@/api/requests";
 import { Buddy, MainLogo } from "@/components/Brand";
 import { QueryState } from "@/components/QueryState";
 import { Icon } from "@/components/Icon";
@@ -20,6 +21,7 @@ type Me = { user: { display_name: string }; children: { id: string; display_name
  * 답장·준비물 확인은 문서 3.34(API 62·68). 알림은 아직 API가 없다.
  */
 export function ParentHome() {
+  const [showSources, setShowSources] = useState(false);
   const date = todayKST();
   const me = useQuery({ queryKey: ["me"], queryFn: () => api<Me>("/api/v1/me") });
   const notes = useQuery({
@@ -29,6 +31,7 @@ export function ParentHome() {
   const reqs = useMyRequests();
   /* 내가 답해야 멈춘 요청만 홈에 올린다 (상담 시간 고르기, 빠진 내용 채우기) */
   const todo = (reqs.data?.items ?? []).filter((r) => r.status === "needs_info");
+  const active = (reqs.data?.items ?? []).filter((r) => !["completed", "rejected", "cancelled"].includes(r.status)).slice(0, 3);
   const child = me.data?.children[0];
   const note = notes.data?.find((n) => n.child_id === child?.id) ?? notes.data?.[0];
   const sentAt = note?.sent_at ? new Date(note.sent_at).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit", hour12: false }) : "";
@@ -36,6 +39,13 @@ export function ParentHome() {
   const facts = note?.content.items.filter((i) => i.key === "meal" || i.key === "supplies" || i.key === "medication" || i.key === "pickup") ?? [];
   const rest = note?.content.items.filter((i) => i.key === "day") ?? [];
   const story = rest.filter((i, k) => (childLine ? i.value !== childLine : k > 0));
+  const requestTypes: { type: RequestType; label: string; sub: string; icon: string }[] = [
+    { type: "inquiry", label: "문의", sub: "궁금한 내용", icon: "inquiry" },
+    { type: "consultation", label: "상담", sub: "선생님과 이야기", icon: "consult" },
+    { type: "medication", label: "투약", sub: "약 이름·시간", icon: "medication" },
+    { type: "pickup", label: "귀가", sub: "데리러 오는 분", icon: "handover" },
+    { type: "complaint", label: "민원·건의", sub: "불편하거나 걱정된 일", icon: "complaint" },
+  ];
 
   return (
     <div className="min-h-full pb-8">
@@ -58,16 +68,6 @@ export function ParentHome() {
       </header>
 
       <div className="mx-auto max-w-[680px] px-4 pt-4">
-        <Link to="/parent/calendar" className="mb-4 flex min-h-14 items-center gap-3 rounded-xl bg-card px-4 py-3 shadow-card transition-transform active:scale-[.98]">
-          <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-lg bg-tint text-accent-ink">
-            <Icon name="document" className="size-5" />
-          </span>
-          <span className="min-w-0 flex-1">
-            <b className="block text-headline font-semibold">원 일정</b>
-            <span className="text-footnote text-ink2">행사와 준비할 날을 확인해요</span>
-          </span>
-          <Icon name="chevR" className="size-4 text-ink2" />
-        </Link>
         {todo.length > 0 && (
           <section aria-label="함께 확인해요" className="mb-4 overflow-hidden rounded-xl bg-card shadow-card">
             <h2 className="px-4 pt-4 text-callout font-bold text-ink">함께 확인해요 <span className="ml-1 text-footnote text-accent-ink">{todo.length}건</span></h2>
@@ -95,13 +95,13 @@ export function ParentHome() {
             <p className="text-callout text-ink2">선생님이 보내면 여기에 바로 보여요.</p>
           </div>
         ) : (
-          <article className="overflow-hidden rounded-[24px] bg-card shadow-card">
+          <article className="overflow-hidden rounded-[24px] border-[1.5px] border-accent/25 bg-card shadow-card">
             <div className="p-5">
               <div className="flex items-start gap-3">
                 <ChildAvatar name={child?.display_name ?? "아이"} photo={child?.profile_photo} size={48} tone="tint" />
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center justify-between gap-2 text-caption text-ink2">
-                    <span className="font-bold text-accent-ink">오늘 알림장</span>
+                    <span className="rounded-full bg-tint px-2.5 py-1 font-bold text-accent-ink">오늘 알림장</span>
                     <span className="flex items-center gap-2">
                       {note.corrected_at && <b className="text-lav">정정 {new Date(note.corrected_at).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit", hour12: false })}</b>}
                       <time className="tabular-nums">{sentAt}</time>
@@ -111,6 +111,7 @@ export function ParentHome() {
                 </div>
               </div>
               <NotePhotos photos={note.photos} />
+              {note.photos?.length ? <p className="mt-2 text-caption text-ink2">선생님이 확인한 오늘 사진 {note.photos.filter((photo) => !photo.review_status || photo.review_status === "confirmed").length}장이에요.</p> : null}
               {story.length > 0 && <div className="mt-4 rounded-xl bg-g p-3.5">
                 <p className="mb-1 text-footnote font-semibold text-ink2">오늘의 이야기</p>
                 {story.map((i, k) => (
@@ -123,7 +124,7 @@ export function ParentHome() {
               {facts.length > 0 && (
                 <><dl className="mt-3 grid gap-2 text-callout sm:grid-cols-2">
                   {facts.map((f, k) => (
-                    <div key={k} className="rounded-xl bg-tint px-3.5 py-3">
+                    <div key={k} className={`rounded-xl px-3.5 py-3 ${f.key === "supplies" ? "bg-[#FFF5D9]" : f.key === "medication" || f.key === "pickup" ? "bg-lav-tint" : "bg-tint"}`}>
                       <dt className="font-display text-footnote font-bold text-accent-ink">{itemLabel(f)}</dt>
                       <dd className="mt-0.5 min-w-0 leading-relaxed">{f.source.type === "request" && <span className="mr-1.5 font-display text-footnote font-semibold text-lav">내 요청</span>}{noMd(f.value)}</dd>
                     </div>
@@ -132,11 +133,61 @@ export function ParentHome() {
                 {facts.find((fact) => fact.key === "meal") && <MealRepresentative date={date} />}
                 </>
               )}
+              <button type="button" onClick={() => setShowSources((value) => !value)} aria-expanded={showSources} className="mt-4 flex min-h-11 w-full items-center gap-2 border-t border-sep pt-3 text-left text-footnote font-semibold text-ink2 transition-transform active:scale-[.99]">
+                <Icon name="ai" className="size-4 text-accent-ink" />
+                이 알림장은 어떻게 만들어졌나요?
+                <Icon name="chevR" className={`ml-auto size-4 transition-transform duration-200 ${showSources ? "rotate-90" : ""}`} />
+              </button>
+              {showSources && (
+                <div className="rounded-xl bg-g p-3 text-footnote leading-relaxed text-ink2">
+                  <p>AI가 오늘 기록과 원 자료를 모아 초안을 만들었어요.</p>
+                  <ul className="mt-1.5 grid gap-1">
+                    <li>· 선생님이 적은 오늘 활동과 관찰 기록</li>
+                    <li>· 식단표와 원 자료</li>
+                    <li>· 이 아이에게 해당하는 투약·귀가 요청</li>
+                  </ul>
+                  <p className="mt-2 font-semibold text-ink">선생님이 내용을 읽고 확인한 뒤 보낸 알림장이에요.</p>
+                </div>
+              )}
             </div>
             <NoteReply note={note} />
           </article>
         )}
         </QueryState>
+
+        <section className="mt-6" aria-labelledby="parent-help-title">
+          <div className="mb-2.5 flex items-end justify-between px-1">
+            <div><h2 id="parent-help-title" className="text-headline font-bold">무엇을 도와드릴까요?</h2><p className="mt-0.5 text-footnote text-ink2">가까운 내용을 고르면 유치온 친구가 함께 정리해요.</p></div>
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            {requestTypes.map((item, index) => (
+              <Link key={item.type} to={`/parent/requests/new?type=${item.type}`} className={`group flex min-h-[84px] items-center gap-3 rounded-2xl bg-card p-3.5 shadow-card transition-transform duration-150 active:scale-[.97] ${index === requestTypes.length - 1 ? "col-span-2" : ""}`}>
+                <span className={`grid size-10 shrink-0 place-items-center rounded-xl ${item.type === "complaint" ? "bg-lav-tint text-lav" : "bg-tint text-accent-ink"}`}><Icon name={item.icon} className="size-5" /></span>
+                <span className="min-w-0"><b className="block text-callout">{item.label}</b><span className="block truncate text-footnote text-ink2">{item.sub}</span></span>
+                <Icon name="chevR" className="ml-auto size-4 shrink-0 text-ink2" />
+              </Link>
+            ))}
+          </div>
+        </section>
+
+        {active.length > 0 && (
+          <section className="mt-6" aria-labelledby="active-request-title">
+            <div className="mb-2.5 flex items-center justify-between px-1"><h2 id="active-request-title" className="text-headline font-bold">진행 중인 내 요청</h2><Link to="/parent/requests" className="text-footnote font-semibold text-accent-ink">전체 보기</Link></div>
+            <ul className="overflow-hidden rounded-2xl bg-card shadow-card">
+              {active.map((request) => (
+                <li key={request.id} className="[&+&]:border-t [&+&]:border-sep"><Link to={`/parent/requests/${request.id}`} className="flex min-h-16 items-center gap-3 px-4 py-3 transition-transform active:scale-[.99]"><span className="grid size-9 shrink-0 place-items-center rounded-xl bg-tint text-caption font-bold text-accent-ink">{(TYPE_LABEL[request.type] ?? request.type).slice(0, 2)}</span><span className="min-w-0 flex-1"><b className="block truncate text-callout">{request.title ?? `${TYPE_LABEL[request.type] ?? "요청"} 내용`}</b><span className="block truncate text-footnote text-ink2">{request.next_action ?? term(request.status_label)}</span></span><span className="shrink-0 rounded-full bg-lav-tint px-2.5 py-1 text-caption font-bold text-lav">{term(request.status_label)}</span></Link></li>
+              ))}
+            </ul>
+          </section>
+        )}
+
+        <section className="mt-6" aria-labelledby="class-today-title">
+          <h2 id="class-today-title" className="mb-2.5 px-1 text-headline font-bold">우리 원과 우리 반</h2>
+          <div className="grid gap-2 sm:grid-cols-2">
+            <Link to="/parent/calendar" className="flex min-h-16 items-center gap-3 rounded-2xl bg-card px-4 py-3 shadow-card transition-transform active:scale-[.98]"><span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[#FFF5D9] text-[#94671D]"><Icon name="document" className="size-5" /></span><span className="min-w-0 flex-1"><b className="block text-callout">원 일정</b><span className="block truncate text-footnote text-ink2">행사와 준비할 날을 확인해요</span></span><Icon name="chevR" className="size-4 text-ink2" /></Link>
+            <Link to="/parent/feed" className="flex min-h-16 items-center gap-3 rounded-2xl bg-card px-4 py-3 shadow-card transition-transform active:scale-[.98]"><span className="grid size-10 shrink-0 place-items-center rounded-xl bg-ok-tint text-ok"><Icon name="photo" className="size-5" /></span><span className="min-w-0 flex-1"><b className="block text-callout">원 소식과 사진</b><span className="block truncate text-footnote text-ink2">오늘 올라온 이야기를 보아요</span></span><Icon name="chevR" className="size-4 text-ink2" /></Link>
+          </div>
+        </section>
       </div>
 
     </div>

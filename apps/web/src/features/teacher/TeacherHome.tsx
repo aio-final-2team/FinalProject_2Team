@@ -10,7 +10,6 @@ import { Icon } from "@/components/Icon";
 import { dateLabel, todayKST } from "@/domain/notes";
 import { useRecords } from "@/features/records/store";
 import { QueryState } from "@/components/QueryState";
-import { SOON } from "./SoonPage";
 import { TodayClass } from "./TodayClass";
 
 /** 홈은 입력 화면이 아니라 API 상태를 요약하고 다음 행동 하나를 안내한다. */
@@ -89,9 +88,7 @@ export function TeacherHome() {
         <NavRow to="/teacher/busy" icon="hourglass" title="바쁜 시간" sub="상담을 받을 수 없는 시간을 정해요" />
         <NavRow to="/teacher/class-consents" icon="document" title="보호자 동의 현황" sub="아이별로 필수 동의를 확인해요" />
         <NavRow to="/teacher/memory" icon="memory" title="내 AI 기억" sub="내가 거절한 이유를 보고 지울 수 있어요" />
-        {Object.entries(SOON).map(([k, v]) => (
-          <NavRow key={k} to={`/teacher/soon/${k}`} icon={v.icon} title={v.title} sub={v.sub} soon />
-        ))}
+        <NavRow to="/teacher/notes?tab=notes" icon="photo" title="알림장 사진 정리" sub="오늘 사진을 정리하고 알림장에 넣어요" />
       </NavList>
 
       </QueryState>
@@ -112,7 +109,7 @@ function NavList({ children }: { children: React.ReactNode }) {
   return <ul className="overflow-hidden rounded-xl bg-card shadow-card">{children}</ul>;
 }
 
-function NavRow({ to, icon, title, sub, count = 0, soon = false }: { to: string; icon: string; title: string; sub: string; count?: number; soon?: boolean }) {
+function NavRow({ to, icon, title, sub, count = 0 }: { to: string; icon: string; title: string; sub: string; count?: number }) {
   return (
     <li className="[&+&]:border-t [&+&]:border-sep">
       <Link to={to} className="flex min-h-[68px] items-center gap-3 px-3.5 py-3 transition-[transform,background-color] duration-100 active:scale-[.99] active:bg-fill">
@@ -122,7 +119,6 @@ function NavRow({ to, icon, title, sub, count = 0, soon = false }: { to: string;
           <span className="block truncate text-footnote text-ink2">{sub}</span>
         </span>
         {count > 0 && <span className="grid h-6 min-w-6 place-items-center rounded-full bg-accent px-1.5 text-caption font-bold text-on-accent">{count}</span>}
-        {soon && <span className="text-caption font-semibold text-ink2">준비 중</span>}
         <Icon name="chevR" className="size-4 shrink-0 text-ink2" />
       </Link>
     </li>

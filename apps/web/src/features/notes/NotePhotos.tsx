@@ -3,7 +3,7 @@ import { AuthPhoto } from "@/components/AuthPhoto";
 import { Icon } from "@/components/Icon";
 import type { DailyNotePhoto } from "@/domain/notes";
 
-/** 알림장 확정 사진. 서버가 photos를 주기 전에는 교사에게만 연결 예정 상태를 보여 준다. */
+/** 알림장에 최종 확정된 사진. 보호자에게는 confirmed 사진만 보여 준다. */
 export function NotePhotos({ photos = [], teacher = false }: { photos?: DailyNotePhoto[]; teacher?: boolean }) {
   const [open, setOpen] = useState<DailyNotePhoto | null>(null);
   const confirmed = teacher ? photos : photos.filter((photo) => !photo.review_status || photo.review_status === "confirmed");
@@ -19,8 +19,8 @@ export function NotePhotos({ photos = [], teacher = false }: { photos?: DailyNot
         <div className="flex items-center gap-3 rounded-lg border border-dashed border-line bg-card p-4">
           <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-tint text-accent-ink"><Icon name="album" className="size-5" /></span>
           <div>
-            <b className="text-callout">아직 연결된 사진이 없어요</b>
-            <p className="mt-0.5 text-footnote leading-relaxed text-ink2">사진 없이도 알림장을 확인하고 보낼 수 있어요. 사진 AI가 준비되면 추천 사진을 여기서 확인해요.</p>
+            <b className="text-callout">이 알림장에는 사진을 넣지 않았어요</b>
+            <p className="mt-0.5 text-footnote leading-relaxed text-ink2">사진 없이도 내용을 확인하고 보낼 수 있어요. 사진을 넣으려면 알림장 만들기에서 먼저 확정해 주세요.</p>
           </div>
         </div>
       </section>

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useNavigate } from "react-router";
+import { useNavigate, useSearchParams } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { api, ApiError } from "@/api/client";
 import { useCreateRequest, usePickupGuardians, type CareInput, type RequestType } from "@/api/requests";
@@ -53,10 +53,13 @@ const loadDraft = (): Draft | null => {
 /** P-03 새 요청 쓰기. 문의·상담·민원·투약·귀가 */
 export function NewRequestPage() {
   const nav = useNavigate();
+  const [params] = useSearchParams();
   const me = useQuery({ queryKey: ["me"], queryFn: () => api<{ children: { id: string; display_name: string }[] }>("/api/v1/me") });
   const create = useCreateRequest();
   const saved = useMemo(loadDraft, []);
-  const [type, setType] = useState<RequestType | null>(saved?.type ?? null);
+  const requestedType = params.get("type");
+  const initialType = TYPES.some(([value]) => value === requestedType) ? requestedType as RequestType : null;
+  const [type, setType] = useState<RequestType | null>(saved?.type ?? initialType);
   const [body, setBody] = useState(saved?.body ?? "");
   const [care, setCare] = useState<CareInput>(saved?.care ?? {});
   const sent = useRef(false);
