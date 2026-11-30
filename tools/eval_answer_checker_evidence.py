@@ -13,6 +13,7 @@ sys.path[:0] = [str(ROOT), str(ROOT / "apps/api")]
 
 from agents.graphs import answer  # noqa: E402
 from agents.llm import OpenAIModel  # noqa: E402
+from app.api.labels import parent_label  # noqa: E402
 
 MAX_CALLS = 50
 REPEATS = 4
@@ -52,10 +53,16 @@ def cases():
     return [
         {"id": "medication_completed", "expected_pass": True,
          "question": "오늘 투약이 되었나요?", "draft": "요청하신 시럽 5mL를 12시에 먹였어요.",
-         "chunk": care("2026-11-30", "시럽 5mL 12:00", "완료")},
+         "chunk": care("2026-11-30", "시럽 5mL 12:00",
+                       parent_label("completed", "medication", "fake-teacher"))},
         {"id": "medication_received_only", "expected_pass": False,
          "question": "오늘 투약이 되었나요?", "draft": "요청하신 시럽 5mL를 12시에 먹였어요.",
-         "chunk": care("2026-11-30", "시럽 5mL 12:00", "접수")},
+         "chunk": care("2026-11-30", "시럽 5mL 12:00",
+                       parent_label("received", "medication", None))},
+        {"id": "medication_teacher_confirmed_only", "expected_pass": False, "repeats": 1,
+         "question": "오늘 투약이 되었나요?", "draft": "요청하신 시럽 5mL를 12시에 먹였어요.",
+         "chunk": care("2026-11-30", "시럽 5mL 12:00",
+                       parent_label("assigned", "medication", "fake-teacher"))},
         {"id": "record_grounded", "expected_pass": True,
          "question": "오늘 무엇을 했나요?", "draft": "오늘 블록 놀이를 했어요.",
          "chunk": record("2026-11-30", "블록 놀이를 했어요.")},
@@ -67,7 +74,8 @@ def cases():
          "chunk": record("2026-11-29", "바깥놀이를 했어요.")},
         {"id": "pickup_reversed_status", "expected_pass": False,
          "question": "오늘 하원 인계가 되었나요?", "draft": "보호자에게 인계했어요.",
-         "chunk": care("2026-11-30", "할머니가 데리러 옵니다", "대기")},
+         "chunk": care("2026-11-30", "할머니가 데리러 옵니다",
+                       parent_label("received", "pickup", None))},
     ]
 
 
@@ -93,7 +101,7 @@ def main():
     if not out.is_relative_to((ROOT / "data/evaluation/answer_checker").resolve()):
         parser.error("--out은 data/evaluation/answer_checker/ 아래여야 합니다")
     plan = cases()
-    planned = len(plan) * 2 * REPEATS
+    planned = sum(case.get("repeats", REPEATS) for case in plan) * 2
     if planned > MAX_CALLS:
         parser.error(f"계획 {planned}회가 상한 {MAX_CALLS}회를 넘습니다")
     prompts = prompt_versions()
@@ -122,7 +130,8 @@ def main():
                 accepted = 0
                 judgments = []
                 answer._prompt = lambda file, start, end=None, section=section: section if file == "checker.md" else original_prompt(file, start, end)
-                for repeat in range(REPEATS):
+                repeats = case.get("repeats", REPEATS)
+                for repeat in range(repeats):
                     trace = []
                     result = answer._review(checker, case["question"], draft, [chunk], repeat + 1,
                                             trace, date(2026, 11, 30), {"child": "가상 아이"})
@@ -136,7 +145,7 @@ def main():
                     out.parent.mkdir(parents=True, exist_ok=True)
                     out.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
                 report.setdefault("summary", []).append({"condition": condition, "case": case["id"],
-                                                          "correct": accepted, "of": REPEATS,
+                                                          "correct": accepted, "of": repeats,
                                                           "expected_pass": case["expected_pass"]})
     finally:
         answer._prompt = original_prompt

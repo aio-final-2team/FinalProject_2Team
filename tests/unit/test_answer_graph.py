@@ -57,7 +57,7 @@ def test_valid_quote():
 
 @pytest.mark.parametrize("source,identifier,day,content", [
     ("daily_record", "record_id", "record_date", "2026-11-30: 블록 놀이를 했어요."),
-    ("care_request", "request_id", "request_date", "시럽 5mL 12:00 (처리: 완료)"),
+    ("care_request", "request_id", "request_date", "시럽 5mL 12:00 (처리: 투약 완료)"),
 ])
 def test_checker_prompt_and_payload_keep_personal_evidence(source, identifier, day, content):
     chunk = {"chunk_id": None, "source": source, identifier: "fake-id", day: "2026-11-30",
@@ -73,8 +73,9 @@ def test_checker_prompt_and_payload_keep_personal_evidence(source, identifier, d
     assert checker.payloads[0]["evidence"][0][identifier] == "fake-id"
     assert checker.payloads[0]["chunks"][0][day] == "2026-11-30"
     assert "담임 검토용 메모" in checker.system
-    assert "완료" in checker.system
-    assert "접수·대기 상태를 완료처럼 쓰" in checker.system
+    assert "투약 완료" in checker.system
+    assert "인계 완료" in checker.system
+    assert "선생님 확인 완료`는 요청을 확인했다는 뜻일 뿐" in checker.system
 
 
 def test_writer_prompt_requires_named_event_match():
