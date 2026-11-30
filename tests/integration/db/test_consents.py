@@ -26,7 +26,8 @@ def test_0016_round_trip_constraints_seed_idempotency_and_event_retention(seeded
     with seeded_db.begin() as connection:
         seed_demo(connection)
         first = connection.execute(text("SELECT * FROM user_consents ORDER BY id")).mappings().all()
-        assert len(first) == sum(6 if u["role"] == "parent" else 3 for u in seed.USERS)
+        # 가상 이웃 원 보호자도 데모 시드가 함께 넣어요.
+        assert len(first) == sum(6 if u["role"] == "parent" else 3 for u in [*seed.USERS, seed.NEIGHBORHOOD_USER])
         seed_demo(connection)
         assert connection.execute(text("SELECT * FROM user_consents ORDER BY id")).mappings().all() == first
         foreign = uuid4()
