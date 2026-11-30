@@ -16,7 +16,7 @@ import { Sheet } from "@/components/Sheet";
 import { useToast } from "@/components/Toast";
 import { useAllCards } from "@/api/cards";
 import { COMMON_KEYS, NOTE_STATUS, checkTitle, dateLabel, itemLabel, nameI, noMd, todayKST, type DailyNote, type NoteItem } from "@/domain/notes";
-import { NotePhotos } from "./photos/NotePhotos";
+import { NotePhotos, PreparedPhotoPreview } from "./photos/NotePhotos";
 import { RecordSheet } from "@/features/records/RecordSheet";
 import { useRecords } from "@/features/records/store";
 
@@ -456,6 +456,8 @@ function Review({ notes }: { notes: DailyNote[] }) {
         </div>
       </section>}
 
+      {!allSent && <div className="mt-4"><PreparedPhotoPreview cid={cid} date={date} /></div>}
+
       {blocked && !allSent && (
         <section role="alert" className="mt-4 rounded-lg bg-danger-tint p-3 text-callout">
           <b className="text-danger">보내기가 막혔어요</b>
@@ -578,6 +580,7 @@ function Review({ notes }: { notes: DailyNote[] }) {
       {/* A-07 일괄 발송 시트 */}
       <Sheet open={sheet} onClose={() => setSheet(false)} title={`${notes.length}명에게 한 번에 보내기`}>
         <p className="text-footnote text-ink2">반 전체 {notes.length}명에게 보내요. 아이별 내용은 그 아이의 보호자에게만 가요. 보낸 뒤에는 정정으로만 고칠 수 있어요</p>
+        <PreparedPhotoPreview cid={cid} date={date} compact />
         {common.length > 0 && (
           <div className="grid gap-1 rounded-lg bg-g p-3 text-callout">
             <b className="text-headline">함께 보낼 공통 내용</b>

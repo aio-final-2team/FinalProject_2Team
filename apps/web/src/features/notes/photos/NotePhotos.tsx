@@ -15,7 +15,8 @@ import { MOCK_PHOTOS, repBlock, type MockPhoto } from "./mockPhotos";
  * 프론트 흐름을 확인할 수 있게 한다. 현재 사진 결과는 가상 자료 어댑터에서 오며,
  * 서버 계약이 확정되면 어댑터만 교체한다.
  */
-type Saved = { loaded: boolean; out: string[]; back: string[]; rep: string | null; approved: boolean };
+export type PreparedNotePhotos = { loaded: boolean; out: string[]; back: string[]; rep: string | null; approved: boolean };
+type Saved = PreparedNotePhotos;
 const EMPTY: Saved = { loaded: false, out: [], back: [], rep: null, approved: false };
 const key = (cid: string, date: string) => `yuchion.notePhotos.${cid}.${date}`;
 
@@ -27,6 +28,32 @@ function load(cid: string, date: string): Saved {
   } catch {
     return EMPTY;
   }
+}
+
+/** 작성 화면에서 확정한 사진을 개별 알림장·발송 확인 화면이 같은 방식으로 읽는다. */
+export const loadPreparedNotePhotos = (cid: string, date: string) => load(cid, date);
+
+/** 사진 API 연결 전 작성 단계에서 확정한 결과. 서버 photos가 오면 기존 NotePhotos가 우선한다. */
+export function PreparedPhotoPreview({ cid, date, compact = false }: { cid: string; date: string; compact?: boolean }) {
+  const saved = load(cid, date);
+  if (!saved.approved) return null;
+  const rep = MOCK_PHOTOS.find((photo) => photo.id === saved.rep) ?? MOCK_PHOTOS.find((photo) => !repBlock(photo, photo.blur ? !saved.back.includes(photo.id) : saved.out.includes(photo.id)));
+  if (!rep) return null;
+  return (
+    <section className={compact ? "rounded-lg bg-g p-3" : "mb-4"} aria-label="확정한 오늘 사진">
+      <div className="mb-2 flex items-center justify-between gap-2 text-footnote font-semibold text-ink2">
+        <span>확정한 오늘 사진</span>
+        <span className="inline-flex items-center gap-1 text-ok"><Icon name="check" className="size-3.5" />선생님 확인</span>
+      </div>
+      <div className={`grid items-center gap-3 ${compact ? "grid-cols-[72px_1fr]" : "grid-cols-[112px_1fr]"}`}>
+        <img src={rep.src} alt="오늘 활동 대표 사진" className="aspect-[4/3] w-full rounded-md object-cover" />
+        <div>
+          <b className="text-callout">오늘 활동 대표 사진</b>
+          <p className="mt-0.5 text-footnote leading-relaxed text-ink2">알림장을 보내면 식단 사진과 함께 보호자에게 보여요.</p>
+        </div>
+      </div>
+    </section>
+  );
 }
 
 export function NotePhotos({ cid, date }: { cid: string; date: string }) {
