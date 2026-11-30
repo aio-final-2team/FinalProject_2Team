@@ -28,6 +28,8 @@ def tags_in_scope(lane, target_id, tags, children):
 
 
 def visible(user, post, photo, children):
+    if post["author_id"] == user.id:  # 올린 사람은 이미 원본을 가진 사람이라 자기 글 사진은 늘 봐요.
+        return True
     if user.role in ("teacher", "director"):
         return post["lane"] == "org"
     classrooms = {c["classroom_id"] for c in children.values() if user.id in c["guardian_ids"]}

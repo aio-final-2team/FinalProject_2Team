@@ -151,14 +151,16 @@ def test_class_photos_visible_to_all_same_class_guardians(client, parent, parent
     assert client.patch(path, headers=parent, json={"photo_scope": "org"}).status_code == 404
 
 
-def test_org_child_photos_require_same_class_even_for_author(client, parent, parent_other, teacher, teacher_other,
+def test_org_child_photos_require_same_class_except_author(client, parent, parent_other, teacher, teacher_other,
                                                             director, feed_backend):
     own = post(client, parent_other, root=ORG, tags=[[seed.CHILD], []])
     for actor in (parent, parent_other, teacher, teacher_other, director):
         photo_access(client, actor, ORG, own, {p["id"] for p in own["photos"]})
     unlink(feed_backend, seed.demo_id("503"), seed.PARENT_OTHER)
-    photo_access(client, parent_other, ORG, own, {own["photos"][1]["id"]})
+    photo_access(client, parent_other, ORG, own, {p["id"] for p in own["photos"]})
     photo_access(client, parent, ORG, own, {p["id"] for p in own["photos"]})
+    other = post(client, parent, root=ORG, tags=[[seed.CHILD], []])
+    photo_access(client, parent_other, ORG, other, {other["photos"][1]["id"]})
 
 
 def test_org_mixed_class_photo_requires_guardian_in_both_classes(client, parent, parent_other, teacher, feed_backend):
@@ -167,7 +169,7 @@ def test_org_mixed_class_photo_requires_guardian_in_both_classes(client, parent,
     photo_access(client, parent, ORG, own, set())
     photo_access(client, teacher, ORG, own, {own["photos"][0]["id"]})
     unlink(feed_backend, seed.demo_id("503"), seed.PARENT_OTHER)
-    photo_access(client, parent_other, ORG, own, set())
+    photo_access(client, parent_other, ORG, own, {own["photos"][0]["id"]})
 
 
 def test_untagged_org_photo_visible_to_every_lane_member(client, parent, parent_other, teacher, teacher_other,
