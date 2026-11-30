@@ -48,6 +48,14 @@ export function NotesPage() {
         <QueryState queries={[notes]} errorTitle="알림장을 불러오지 못했어요">{null}</QueryState>
       </Frame>
     );
+  /* 개발용 미리보기(?preview=compose): 오늘 알림장을 이미 보냈어도 작성 화면의 사진 칸을 눌러 볼 수 있다. 운영 빌드에는 들어가지 않는다 */
+  if (import.meta.env.DEV && new URLSearchParams(window.location.search).get("preview") === "compose")
+    return (
+      <>
+        <p role="note" className="mx-4 mt-3 rounded-lg bg-danger-tint p-3 text-footnote font-semibold text-danger">개발용 미리보기예요. 사진 칸만 눌러 보세요. '아이별 초안 만들기'는 누르지 마세요. 팀 서버에 실제 초안이 만들어져요.</p>
+        <Compose onStarted={setJobId} />
+      </>
+    );
   if (jobId) return <Progress jobId={jobId} onDone={() => setJobId(undefined)} />;
   if (!notes.data?.length) {
     if (stored && resume.data && resume.data.draft_status !== "succeeded") return <Progress jobId={stored} onDone={() => setJobId(undefined)} />;
