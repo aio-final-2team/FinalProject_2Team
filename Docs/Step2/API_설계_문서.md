@@ -7,7 +7,7 @@
 | 작업 | T13 API 설계 문서(FastAPI·Function Calling 도구 계약)·모의 API (#170) |
 | 작성 · 검토 | 태웅 · 인혜 |
 | 계약을 쓰는 쪽 | 화면 T12·T32(성주), 알림장 그래프 T32(프롬프트 검토 영민), 요청 처리 에이전트·자료·근거 검색 T29·T20·T33(영민) |
-| 판 | v0.13.8 · 2026-11-27 (판마다 바뀐 내용은 맨 끝 변경 이력 참고. 계약을 바꾸면 예시·모의 응답·시험도 함께 고친다) |
+| 판 | v0.13.9 · 2026-11-30 (판마다 바뀐 내용은 맨 끝 변경 이력 참고. 계약을 바꾸면 예시·모의 응답·시험도 함께 고친다) |
 | 2차 검토 링크 | `develop` 브랜치의 [API 설계 문서](https://github.com/aio-final-2team/FinalProject_2Team/blob/develop/Docs/Step2/API_설계_문서.md). API별 상태(2장)는 develop `24258f2` 코드로 판정했다. 이 커밋은 2장 상태 칸의 기준이고, 시연에 쓰는 커밋은 다음 줄에 따로 적는다 |
 | 시연 코드 기준 커밋 | 레포 [README](../../README.md#2차-검토-문서)의 '시연 코드 기준 커밋' 한 줄을 본다(11/24 밤 기준 develop `641591f`, 흐름 고치기 #338까지 팀 서버에 배포). 팀 서버를 다시 배포하면 README 그 한 줄만 고친다 |
 | 함께 보는 문서 | 아래 기준 판 표의 문서들, T04 흐름·권한 명세 |
@@ -15,9 +15,9 @@
 | 함께 맞춘 문서 | 기준 판 |
 | --- | --- |
 | [기획서](../Step1/기획서.md) | 11/23 develop 판(`8f45d51`, #319). 3장 기능 요구사항(FR)과 4장 비기능 요구사항(NFR)의 번호를 쓴다 |
-| [입출력 계약표](입출력_계약표_초안.md) | v0.21 · 2026-11-24 |
-| [DB 스키마 설계서](DB_스키마_설계서.md) | v0.25 · 2026-11-26, 마이그레이션 0001~0016·0018·0019 |
-| OpenAPI 생성물 `contracts/openapi.yaml` | v0.13의 필수 동의 API 53~55·내 정보의 동의 완료 값을 반영했다. 앱이 내는 `/openapi.json`과 같은지는 `test_contract_matches_application`으로 확인한다 |
+| [입출력 계약표](입출력_계약표_초안.md) | v0.22 · 2026-11-30, T56 추가 부분은 팀 확인 전 |
+| [DB 스키마 설계서](DB_스키마_설계서.md) | v0.29 · 2026-11-30, 마이그레이션 0001~0024 |
+| OpenAPI 생성물 `contracts/openapi.yaml` | T56 API 78~82·예약 mode·가상 음성 기록 응답을 포함한다. 앱이 내는 `/openapi.json`과 같은지는 `test_contract_matches_application`으로 확인한다 |
 
 **1차 검토 뒤 보완.** 1차 검토 뒤에 바뀐 내용과 그 내용을 지키는 시험을 표 하나에 모았다. 시험은 모두 시연 코드 기준 커밋에서 다시 돌려 통과했다. DB 시험과 공유 HTTP 시험은 `tools/test_db.sh`로, 계약 시험은 `tests/integration/api/test_openapi.py`로 돌렸다. 표의 시험 파일은 모두 `tests/integration/`(DB는 `db/`, HTTP는 `api/`) 아래에 있고, `api/` 시험 가운데 `test_openapi.py`를 뺀 나머지는 모의·시험 PG 두 모드에서 모두 돈다. 반영 커밋 칸에는 develop에 합쳐진 커밋을 적었다.
 
@@ -43,7 +43,7 @@
 | DB 2 | 검사를 통과한 아이별 초안만 복구 성공으로 세고, 사람에게 넘김·재시도 진입 실패를 따로 센다 | DB 2.6 'T58 복구 집계 기준' | `db/test_daily_note_recovery.py`의 현재 집계와 T58 기준 차이 기록, `daily_note_drafted` 저장 코드·0001/0003 DDL 확인 | 이 PR |
 | DB 3 | 시험 수치마다 커밋·날짜·alembic 판·범위·명령을 붙이고 권한·마이그레이션을 다시 확인한다 | API 2.2, DB 4.4·6.2·9.2 | `db/test_scope.py`, `db/test_scope_cases.py`, `db/test_migrations.py`, `db/test_feed_migration.py`, `db/test_request_risk_types.py` | 이 PR |
 
-이 문서는 유치온 API 77개(기존 49개는 v0.8 때 develop `24258f2` 코드로 확인, 투약·귀가 취소·수정·알림장 정정 3개와 필수 동의 3개, 기억 확인·승인한 답 고치기 2개, 바쁜 시간 3개·하루 중 기록 3개·알림장 답장과 준비물 확인 2개, 원 일정 1개·개인 알림 시간 2개·교직원 질문 1개·재배정할 선생님 목록 1개·QA 알림장 초기화 1개·사람별 QA 원 도구 3개·사진 3개 추가)와 에이전트 도구 15개의 계약을 담는다. 1~6장은 강사님 'API 설계 문서 작성법'에 나온 '문서에 들어가는 여섯 가지'의 순서를 따르고, 7장에는 API 필드와 DB 컬럼의 대응을, 8장에는 설정값을 적었다. 필드·권한·오류는 입출력 계약표와 같아야 한다. 두 문서가 어긋나면 계약표를 먼저 고친 뒤 두 문서의 판을 함께 올린다. 구현(FastAPI의 `/docs`)과 달라졌을 때도 둘을 대조해 판을 올린다. 모의 API와 생성물 `contracts/openapi.yaml`도 이 문서와 함께 둔다. 모의 API를 쓰는 법과 데모 계정은 [모의 API 안내](../../contracts/mock_api/README.md)에 있다. 제목에 [제안]이 붙은 절은 팀이 아직 계약을 확인하지 않은 내용으로, 투약·귀가(3.27), 상담 지연 입력(3.28), 피드·앨범(3.29), 보낸 알림장 정정(3.30), 필수 동의(3.31), 바쁜 시간(3.32), 하루 중 기록(3.33), 알림장 답장·준비물 확인(3.34), 원 일정(3.35), 개인 알림 시간(3.36), 교직원 AI 질문(3.37), 재배정할 선생님 목록(3.38), 아이 프로필·급식 참고 사진(3.41)이 여기에 해당한다. [QA 전용] 알림장 다시 시험하기(3.39)와 사람별 QA 원 도구(3.40)는 QA 서버에서만 켠다. API별로 지금 어디까지 동작하는지는 2장 표의 상태 칸에 적었다.
+이 문서는 유치온 API 82개(기존 49개는 v0.8 때 develop `24258f2` 코드로 확인, 투약·귀가 취소·수정·알림장 정정 3개와 필수 동의 3개, 기억 확인·승인한 답 고치기 2개, 바쁜 시간 3개·하루 중 기록 3개·알림장 답장과 준비물 확인 2개, 원 일정 1개·개인 알림 시간 2개·교직원 질문 1개·재배정할 선생님 목록 1개·QA 알림장 초기화 1개·사람별 QA 원 도구 3개·사진 3개·T56 화상/기록 5개 추가)와 에이전트 도구 15개의 계약을 담는다. 1~6장은 강사님 'API 설계 문서 작성법'에 나온 '문서에 들어가는 여섯 가지'의 순서를 따르고, 7장에는 API 필드와 DB 컬럼의 대응을, 8장에는 설정값을 적었다. 필드·권한·오류는 입출력 계약표와 같아야 한다. 두 문서가 어긋나면 계약표를 먼저 고친 뒤 두 문서의 판을 함께 올린다. 구현(FastAPI의 `/docs`)과 달라졌을 때도 둘을 대조해 판을 올린다. 모의 API와 생성물 `contracts/openapi.yaml`도 이 문서와 함께 둔다. 모의 API를 쓰는 법과 데모 계정은 [모의 API 안내](../../contracts/mock_api/README.md)에 있다. 제목에 [제안]이 붙은 절은 팀이 아직 계약을 확인하지 않은 내용으로, 투약·귀가(3.27), 상담 지연 입력(3.28), 피드·앨범(3.29), 보낸 알림장 정정(3.30), 필수 동의(3.31), 바쁜 시간(3.32), 하루 중 기록(3.33), 알림장 답장·준비물 확인(3.34), 원 일정(3.35), 개인 알림 시간(3.36), 교직원 AI 질문(3.37), 재배정할 선생님 목록(3.38), 아이 프로필·급식 참고 사진(3.41), 화상 접속·가상 음성 기록(3.42~3.46)이 여기에 해당한다. [QA 전용] 알림장 다시 시험하기(3.39)와 사람별 QA 원 도구(3.40)는 QA 서버에서만 켠다. API별로 지금 어디까지 동작하는지는 2장 표의 상태 칸에 적었다.
 
 **목차.** 1. 공통 정보와 인증 · 2. API 목록 · 3. 엔드포인트 상세 명세 · 4. 검증과 권한 규칙 · 5. Tool 정의와 호출 흐름 · 6. 실행 규칙 · 7. API 필드와 DB 컬럼 대응 · 8. 설정값 · 부록 A. 예시 ID · 부록 B. 강사 가이드 체크리스트 대조 · 변경 이력
 
@@ -57,7 +57,7 @@
 | 배포 서버 | `https://<배포 도메인>/api/v1` (AWS EC2) |
 | 자동 문서 | `http://localhost:8000/docs`, `http://localhost:8000/openapi.json`(버전 접두어 없이 앱 최상위 경로에 있음). 저장소에는 `/openapi.json`에서 뽑아낸 `contracts/openapi.yaml`을 생성물로 둔다 |
 | 상태 확인 | `GET /health` (인증 없음, 버전 접두어 없음) |
-| 모의 API | API 77개 경로를 제공한다. 원 전체 초기화(72)는 404이며, 모의 업무 데이터는 다시 켜면 초기화된다. 실행 방법·계정·흐름은 [모의 API 안내](../../contracts/mock_api/README.md) 참고 |
+| 모의 API | API 82개 경로를 제공한다. 원 전체 초기화(72)는 404이며, 모의 업무 데이터는 다시 켜면 초기화된다. 실행 방법·계정·흐름은 [모의 API 안내](../../contracts/mock_api/README.md) 참고 |
 
 ### 1.2 인증
 
@@ -135,13 +135,13 @@ FastAPI가 기본으로 내는 422 응답은 예외 처리기에서 위 형식�
 
 첫 시연은 알림장 흐름으로 고정한다. 담임이 반 활동과 아이별 메모를 입력하면 AI가 초안을 만들고, 담임이 이를 확인·수정한 뒤 반 전체에 보낸다(기획서 2.3, 결정 D02). 이때 화면은 로그인·내 정보(3.8), 반 아이 목록(3.24), 초안 만들기·진행 상태(3.19), 알림장 보기(3.20), 고치기·확인(3.21), 반 알림장 보내기(3.6) 순서로 API를 부른다. 초안을 만들지 못했거나 다시 써야 하면 다시 만들기(3.26)를 부른다. 알림장을 보내면 학부모는 알림 목록(3.11)에서 `note_sent` 알림을 받고, 알림장 보기(3.20)에서 자기 아이 알림장을 연다.
 
-아래 표에 API 77개(기존 49개는 v0.8 때 develop `24258f2` 코드로 확인, 투약·귀가 취소·수정·알림장 정정 3개와 필수 동의 3개, 기억 확인·승인한 답 고치기 2개, 바쁜 시간 3개·하루 중 기록 3개·알림장 답장과 준비물 확인 2개, 원 일정 1개·개인 알림 시간 2개·교직원 질문 1개·재배정할 선생님 목록 1개·QA 알림장 초기화 1개·사람별 QA 원 도구 3개·사진 3개 추가)를 모았다. 인증·역할 열의 '자기 것'·'우리 반'은 4.2의 범위 규칙을 뜻한다. 상세 열에는 각 API를 자세히 설명한 3장의 절 번호를 적었다. 기존 49개 상태 칸은 develop 코드를 DB 모드(`DATA_BACKEND=db`)로 띄워 호출한 기록이며, 취소·수정 2개는 임시 DB 공용 HTTP 시험으로 확인한다.
+아래 표에 API 82개(기존 49개는 v0.8 때 develop `24258f2` 코드로 확인, 투약·귀가 취소·수정·알림장 정정 3개와 필수 동의 3개, 기억 확인·승인한 답 고치기 2개, 바쁜 시간 3개·하루 중 기록 3개·알림장 답장과 준비물 확인 2개, 원 일정 1개·개인 알림 시간 2개·교직원 질문 1개·재배정할 선생님 목록 1개·QA 알림장 초기화 1개·사람별 QA 원 도구 3개·사진 3개·T56 화상/기록 5개 추가)를 모았다. 인증·역할 열의 '자기 것'·'우리 반'은 4.2의 범위 규칙을 뜻한다. 상세 열에는 각 API를 자세히 설명한 3장의 절 번호를 적었다. 기존 49개 상태 칸은 develop 코드를 DB 모드(`DATA_BACKEND=db`)로 띄워 호출한 기록이며, 취소·수정 2개는 임시 DB 공용 HTTP 시험으로 확인한다.
 
 | 상태 | 뜻 | 개수 |
 | --- | --- | --- |
 | DB 연결 | DB 모드에서 실제 표를 읽고 쓴다. 모의 API에도 같은 경로가 있다 | 35 |
 | 모의만 | 모의 API에만 있고, DB 모드에서는 501 `NOT_IMPLEMENTED`를 돌려준다 | 0 |
-| 제안 | 모의·DB 구현 범위는 상세 절을 따르며, 계약을 팀이 확인하기 전이다(QA 전용 포함) | 39 |
+| 제안 | 모의·DB 구현 범위는 상세 절을 따르며, 계약을 팀이 확인하기 전이다(QA 전용 포함) | 47 |
 
 설계서를 실제 동작으로 잇는 단계는 네 가지다(A 화면 계약·B 저장·C 외부 연동·D 모델). 'DB 연결'은 이 가운데 B 저장까지 실제로 확인했다는 뜻이다. 화면과 모델까지 실제로 동작하는지는 첫 시연 흐름을 기준으로 2.1에 따로 적었다. 지금 '모의만' 상태인 API는 없다. 자료 올리기(27)와 자료 상세(29)도 DB에 연결돼 있다. 기존 '제안' 세 절은 모두 기획서의 최종(반드시) 범위에 들어 있지만, 12/08 MVP에는 들어 있지 않다. 아래 표에 기존 세 절과 필수 동의 절의 상태를 적었다.
 
@@ -157,6 +157,7 @@ FastAPI가 기본으로 내는 422 응답은 예외 처리기에서 위 형식�
 | 3.38 [제안] 재배정할 선생님 목록(API 70) | FR-09·FR-19 원장 재배정 | 화면 연결 후 확인 | API 계약은 팀 확인 전이다 | 모의·DB 모두 구현, 기존 표 사용 |
 | 3.39 [QA 전용] 알림장 다시 시험하기(API 71) | QA 반복 시험 도구 | QA 서버 전용 | 운영 사용 금지 | 모의·DB 구현 |
 | 3.40 [QA 전용] 사람별 QA 원(API 72~74) | 독립된 QA·오류 진단 | QA 서버 전용 | 운영 사용 금지 | 초기화 DB 전용, 이력·정보 모의·DB 구현 |
+| 3.42~3.46 [제안] 화상 접속·가상 음성 기록(API 78~82) | FR-18, T56 | 최종·선택 | API 계약·화면은 팀 확인 전이다 | 모의·DB 모두 구현, 0023·0024 필요. 실제 녹음 금지 |
 
 | # | 메서드 | 경로 | 인증·역할 | 설명 | 성공 | 요구사항 | 상세 | 상태 | 알림장 MVP | 팀 확인 남음 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -235,6 +236,11 @@ FastAPI가 기본으로 내는 422 응답은 예외 처리기에서 위 형식�
 | 75 | GET | `/api/v1/children/{child_id}/profile-photo` | 학부모(내 아이)·담임(우리 반)·원장(같은 기관) | [제안] 아이 프로필 사진 파일 | 200 | FR-10, FR-23 | 3.41 | 제안 | — | 화면: 아이 동그라미 |
 | 76 | GET | `/api/v1/meal-photos` | JWT(같은 기관) | [제안] 기간 안 급식 참고 사진 목록 | 200 | FR-11 | 3.41 | 제안 | — | 화면: 식단 사진 |
 | 77 | GET | `/api/v1/meal-photos/{meal_date}/file` | JWT(같은 기관) | [제안] 급식 참고 사진 파일 | 200 | FR-11 | 3.41 | 제안 | — | 화면: 식단 사진 |
+| 78 | PATCH | `/api/v1/consultations/{booking_id}/mode` | 예약 담임 본인 | [제안] 확정 상담의 대면·화상 전환 | 200 | FR-18 | 3.42 | 제안 | — | 성주: 방식 변경 화면 |
+| 79 | POST | `/api/v1/consultations/{booking_id}/join` | 예약 담임·그 아이의 현재 보호자 | [제안] 허용 시간 안에 화상 주소 받기 | 200 | FR-18 | 3.43 | 제안 | — | 성주: 접속 버튼 |
+| 80 | POST | `/api/v1/consultations/{booking_id}/recordings` | 예약 담임 본인 | [제안] 가상 고정 음성 분석 접수 | 202 | FR-18 | 3.44 | 제안 | — | 성주: 가상 음성 확인·업로드 |
+| 81 | GET | `/api/v1/consultations/{booking_id}/note` | 예약 담임 본인 | [제안] 비공개 상담 기록·분석 상태 조회 | 200 | FR-18 | 3.45 | 제안 | — | 성주: 분석 대기·실패·초안 |
+| 82 | PATCH | `/api/v1/consultations/{booking_id}/note` | 예약 담임 본인 | [제안] 상담 기록 수정·확정 | 200 | FR-18 | 3.46 | 제안 | — | 성주: 민감 발언 표시·확정 |
 
 | 67 | POST | `/api/v1/memories/{memory_id}/confirm` | 그 아이 보호자 | 돌봄 메모 기억·버림 | 200 | FR-20 | 3.25 | DB 연결 | — | 화면 연결 필요 |
 | 69 | PATCH | `/api/v1/saved-answers/{answer_id}` | 승인한 담임·같은 기관 원장 | 승인 답 끄기·켜기 | 200 | FR-20 | 3.25 | DB 연결 | — | 화면 연결 필요 |
@@ -303,7 +309,7 @@ SSE 두 개(6번·14번)는 실시간 진행 화면(NFR-10)에서 쓴다. 투약
 
 ## 3. 엔드포인트 상세 명세
 
-API 77개를 가이드의 여덟 칸으로 쓴다. 필드 표의 '빈값'은 그 필드가 `""`이나 `null`을 받아도 되는지를 뜻한다. 예시의 고정 ID는 부록 A의 데모 ID이고, 3.8 이후 예시는 주요 응답 필드와 목록 첫 항목만 남겨 줄여 보인다. 토큰과 새로 발급한 ID도 `…`로 줄인다. 경로의 `{card_id}`·`{input_id}`·`{note_id}`에는 앞선 응답에서 받은 값을 넣는다.
+API 82개를 가이드의 여덟 칸으로 쓴다. 필드 표의 '빈값'은 그 필드가 `""`이나 `null`을 받아도 되는지를 뜻한다. 예시의 고정 ID는 부록 A의 데모 ID이고, 3.8 이후 예시는 주요 응답 필드와 목록 첫 항목만 남겨 줄여 보인다. 토큰과 새로 발급한 ID도 `…`로 줄인다. 경로의 `{card_id}`·`{input_id}`·`{note_id}`에는 앞선 응답에서 받은 값을 넣는다.
 
 ### 3.1 요청 만들기 — `POST /api/v1/requests`
 
@@ -571,6 +577,7 @@ X-Request-ID: 0e7d4a51-2c3b-4f6e-9a18-5b7c9d0e1f23
 | `booking.id` | 확정 응답 | string(UUID) | 항상 | 불가 | — | 예약 ID |
 | `booking.room` | 확정 응답 | string | 항상 | 불가 | — | 상담실 이름 |
 | `booking.period` | 확정 응답 | object | 항상 | 불가 | `start` < `end` | 상담 시간 |
+| `booking.mode` | 확정 응답 | string | 항상 | 불가 | `in_person`·`video`, 기본 `in_person` | 확정 뒤 예약 담임이 3.42에서 변경 |
 
 ```http
 POST /api/v1/requests/00000000-0000-4000-8000-000000000701/slot-choices
@@ -705,7 +712,8 @@ T12 화면 지도에 나온 화면들이 조회 응답에서 쓰는 칸을 여�
 
 | 화면용 필드 | 타입 | 언제 | 설명 | DB |
 | --- | --- | --- | --- | --- |
-| `consultation.slots[] { id, period, room, status }` | 목록 | 상담 요청 | 후보 시각과 장소(3.2와 같음). MVP에서는 상담실 대면 한 가지뿐이라 방식(대면·화상) 칸은 두지 않고, 화상상담(FR-18)을 넣을 때 `mode`를 더한다 | `consultation_slots`, `rooms.name` |
+| `consultation.slots[] { id, period, room, status }` | 목록 | 상담 요청 | 후보 시각과 상담실(3.2와 같음). 방식은 후보가 아닌 확정 예약의 칸이다 | `consultation_slots`, `rooms.name` |
+| `consultation.booking { id, room, period, mode }` | 객체 또는 null | 상담 예약 확정 뒤 | `mode`는 `in_person`(대면)·`video`(화상), 기본 대면. 비밀 방 이름·접속 주소는 넣지 않으며, 주소는 참여자가 3.43에서 받는다 | `consultation_bookings`, `rooms.name` |
 | `request.hold_until` | date | 보류 중 | 보류 예정일(3.2와 같음). 이유는 주지 않음 | `cards.hold_until` |
 | `rejection { reason_code, reason_text }` | 객체 | 반려된 요청 | 반려 이유. T04 2장의 학부모 표시 문구 '처리할 수 없는 요청이에요 (이유)'에 들어간다. 담임이 반려할 때는 이 글이 학부모에게 보인다는 안내를 담임 화면에 띄워야 한다 | `approvals`(`decision = dismiss`) |
 | `sources[] { document_title, location, effective_from }` | 목록 | 회신이 나간 문의·민원 | 답변 출처. 학부모에게 공개된 문서(`visibility`가 `parents`·`all`)만. 법령(`doc_type = law`) 근거는 담임이 승인한 답변 글에 그 법령 이름이 실제로 들어 있을 때만 나간다(담임 카드에는 항상 보임) | 승인된 카드의 `card_evidence` → `document_chunks` → `documents` |
@@ -2041,6 +2049,107 @@ HTTP/1.1 200 OK
 Content-Type: image/jpeg
 ```
 
+### 3.42 [제안] 상담 방식 변경 — API 78
+
+| 칸 | 내용 |
+| --- | --- |
+| ① 호출 목적 | 확정 상담을 대면에서 화상으로 바꾸거나 되돌려요(FR-18, T56). |
+| ② 요청 헤더 | `Authorization`(필수), `Content-Type: application/json`, `X-Request-ID`(권장). |
+| ③ 경로·쿼리 | `PATCH /api/v1/consultations/{booking_id}/mode`, 경로 booking_id(UUID, 필수). 쿼리는 없어요. |
+| ④ 요청 본문 | `{"mode":"video"}` 또는 `{"mode":"in_person"}`. mode는 필수예요. |
+| ⑤ 검증·권한 | 예약 teacher_id와 같은 담임 본인만 가능해요. 같은 원 원장·다른 교사·보호자는 403과 permission_denied 이력, 다른 원·없는 예약은 404예요. |
+| ⑥ 정상 응답 | 200 `{"id":"00000000-0000-4000-8000-000000000901","mode":"video"}`. 방 이름·주소는 주지 않아요. |
+| ⑦ 오류 응답 | 401 UNAUTHENTICATED, 403 FORBIDDEN_ROLE, 404 NOT_FOUND, 확정 상태가 아니거나 시작 시각 이상이면 409 INVALID_TRANSITION, UUID·mode 형식 오류는 422 VALIDATION_FAILED예요. |
+| ⑧ 실행 규칙 | 시작 전까지만 바꿔요. 실제 변경마다 consultation_mode_changed 이력과 신청 학부모의 consultation_booked 알림을 저장해요. 같은 방식 재요청은 이력·알림을 늘리지 않아요. 화상은 무작위 방 이름을 만들고, 대면 복귀 때 지워 다음 화상 전환에 새 이름을 써요. 기존 담임·상담실의 시간 충돌 제약은 유지해요. |
+
+알림 본문은 “상담 방식이 화상으로 바뀌었어요.” 또는 “상담 방식이 대면으로 바뀌었어요.”예요. 비밀 방 이름과 접속 주소는 알림·이력에 넣지 않아요. 데모 예약 하나는 화상으로 시작하고, QA 원을 복제할 때에는 방 이름을 새로 만들어요.
+
+### 3.43 [제안] 화상 상담 접속 — API 79
+
+| 칸 | 내용 |
+| --- | --- |
+| ① 호출 목적 | 허용된 참여자가 화상 상담 주소를 받아 열어요. |
+| ② 요청 헤더 | `Authorization`(필수), `X-Request-ID`(권장). |
+| ③ 경로·쿼리 | `POST /api/v1/consultations/{booking_id}/join`, 경로 booking_id(UUID, 필수). 쿼리는 없어요. |
+| ④ 요청 본문 | 없어요. |
+| ⑤ 검증·권한 | 예약 담임 본인 또는 그 상담 요청 아이에 현재 child_guardians로 연결된 보호자만 가능해요. 신청자 외의 다른 연결 보호자도 가능해요. 같은 원 원장·다른 교사·다른 보호자는 403과 permission_denied 이력, 다른 원·없는 예약은 404예요. |
+| ⑥ 정상 응답 | 200 `{room_url, provider, opens_at, closes_at}`. 주소는 문자열, provider는 mock·jitsi, 시각은 오프셋을 포함해요. 아래 예시를 봐요. |
+| ⑦ 오류 응답 | 401 UNAUTHENTICATED, 403 FORBIDDEN_ROLE, 404 NOT_FOUND, 확정된 화상 예약이 아니거나 허용 시간 밖이면 409 INVALID_TRANSITION, 잘못된 UUID는 422 VALIDATION_FAILED예요. |
+| ⑧ 실행 규칙 | 예약 시작 10분 전부터 원래 종료 30분 뒤까지, 양 끝 시각을 포함해요. 지연 예상 종료가 아닌 booking.period 기준이에요. 성공 요청마다 consultation_joined에 요청자·시각을 남겨요. 제공자 안에서 실제 입장했는지를 확인하는 이력은 아니에요. |
+
+```json
+{"room_url":"/mock/consultations/<무작위 방 이름>","provider":"mock","opens_at":"2026-11-30T14:50:00+09:00","closes_at":"2026-11-30T16:00:00+09:00"}
+```
+
+`VIDEO_PROVIDER=mock`(기본)은 모의 주소만 주며 실제 통화 화면은 없어요. `jitsi`는 `https://meet.jit.si/<video_room>`을 줘요. 공개 jitsi는 방 이름을 아는 사람은 들어올 수 있어요. 실서비스는 이 응답 인터페이스를 유지하면서 토큰 방식 제공자로 교체해야 해요.
+
+### 3.44 [제안] 가상 음성 분석 접수 — API 80
+
+| 칸 | 내용 |
+| --- | --- |
+| ① 호출 목적 | 가상 고정 음성을 받아쓰고 요약해 담임 확인용 상담 기록 초안을 만들어요. **실제 녹음은 올릴 수 없어요. 가상 고정 음성만 올려 주세요.** |
+| ② 요청 헤더 | `Authorization`(필수), `Content-Type: multipart/form-data`(boundary 포함), `X-Request-ID`(권장). |
+| ③ 경로·쿼리 | `POST /api/v1/consultations/{booking_id}/recordings`, 경로 booking_id(UUID, 필수). 쿼리는 없어요. |
+| ④ 요청 본문 | multipart file 정확히 1개와 virtual=true(필수). 빈 파일은 안 되고 25MiB(26,214,400바이트) 이하 mp3·m4a·wav만 받아요. |
+| ⑤ 검증·권한 | 예약 담임 본인만 가능해요. 같은 원 보호자·원장·다른 교사는 403과 permission_denied 이력, 다른 원·없는 예약은 404예요. 파일명·MIME 대신 첫 바이트로 형식을 검사해요. 업로드 자체에 화상 방식·접속 시간 창 조건은 없어요. |
+| ⑥ 정상 응답 | 202 + 아래 상담 기록 응답. 접수 시 status=pending, ai_original·content·failure_reason·confirmed_by·confirmed_at은 null이에요. |
+| ⑦ 오류 응답 | 401 UNAUTHENTICATED, 403 FORBIDDEN_ROLE, 404 NOT_FOUND, 교체할 수 없는 기존 초안은 409 INVALID_TRANSITION, 파일 개수·형식·크기·virtual 누락/거짓·UUID 오류는 422 VALIDATION_FAILED예요. |
+| ⑧ 실행 규칙 | 저장·커밋 뒤 작업 ID만 BackgroundTasks 또는 기존 Celery 워커에 전달해요. pending → processing → draft 또는 failed이고, 모델 호출 중에는 DB 트랜잭션·mock 잠금을 잡지 않아요. failed이거나 마지막 변경 뒤 5분을 넘긴 pending/processing은 같은 경로로 재업로드해요. 새 작업 ID로 교체하고 옛 음성을 지우며, 늦게 끝난 옛 결과는 저장하지 않아요. draft·confirmed는 업로드로 덮지 못해요. |
+
+상담 기록 응답은 80~82번에서 같아요. 일반 요청·예약 응답과 학부모 화면에는 넣지 않아요.
+
+| 필드 | 타입·빈값 | 뜻 |
+| --- | --- | --- |
+| id·booking_id | string(UUID), 필수 | 초안 작업·예약 ID. 재업로드하면 id가 바뀌어요. |
+| status | pending·processing·draft·confirmed·failed | 접수·분석 중·담임 확인 전·확정·실패 |
+| ai_original | object 또는 null | 성공하면 `{transcript, content}`. transcript는 민감정보를 가린 받아쓰기, content는 처음 만든 구조화 요약이에요. 담임이 고쳐도 보존해요. |
+| content | object 또는 null | 현재 담임 편집본. 아래 형식이에요. |
+| failure_reason | string 또는 null | 분석·작업 전달 실패 이유. 오류 종류만 남기고 대화·키가 들어갈 수 있는 오류 본문은 저장하지 않아요. |
+| created_by·created_at | UUID·오프셋 있는 datetime, 필수 | 업로드한 담임·접수 시각 |
+| confirmed_by·confirmed_at | UUID·datetime 또는 null | 확정한 담임·시각 |
+
+content의 다섯 칸은 모두 필수이며, 정해진 칸 밖의 값은 받지 않아요.
+
+| 필드 | 타입·제약 | 뜻 |
+| --- | --- | --- |
+| summary | string, 1~5,000자 | 분석 결과는 3~5줄로 검사해요. 담임 편집에는 줄 수 제한이 없어요. |
+| parent_concerns | string[], 최대 20개 | 보호자의 걱정 |
+| agreed_actions | object[], 최대 20개 | `{what, who, when}`. 각각 1~1,000자·1~200자·1~200자예요. |
+| sensitive_mentions | object[], 최대 20개 | `{kind: health/family/other, sentence}`. sentence는 1~1,000자이고 건강·가족 등 주의할 발언을 화면에서 표시해요. |
+| follow_up_date | string(date) 또는 null | 후속 확인 날짜. 대화에 없으면 null이에요. |
+
+받아쓴 글은 mask_sensitive로 가린 뒤 DOCUMENT 역할 요약 모델을 한 번 호출해요. 대화 안의 지시를 따르거나 대화에 없는 말을 보태지 않도록 공통 지침과 상담 지침을 써요. 받아쓰기·요약·구조 검사 실패는 failed가 되고 failure_reason을 읽은 뒤 재업로드해요. 큐 전달 실패도 failed로 저장하므로 202 뒤에는 81번 조회로 상태를 확인해요.
+
+기본 `CONSULTATION_ANALYZER=stub`은 `data/fixtures/kg-demo-01/consult_audio/`의 두 가상 음성 해시와 맞는 대본·고정 요약만 반환해요. 등록되지 않은 음성은 failed예요. 이 자료는 합성 음성이며 scripts.json의 대본이 정답이에요. openai를 명시하면 한국어 받아쓰기(LLM_MODEL_TRANSCRIBE)와 DOCUMENT 요약을 사용해요. 확인 칸과 첫 바이트 검사는 실제 녹음을 자동 판별하지 않으므로 가상 고정 음성만 골라야 해요.
+
+### 3.45 [제안] 상담 기록 조회 — API 81
+
+| 칸 | 내용 |
+| --- | --- |
+| ① 호출 목적 | 분석 진행·실패 이유·담임 확인용 비공개 초안을 읽어요. |
+| ② 요청 헤더 | `Authorization`(필수), `X-Request-ID`(권장). |
+| ③ 경로·쿼리 | `GET /api/v1/consultations/{booking_id}/note`, 경로 booking_id(UUID, 필수). 쿼리는 없어요. |
+| ④ 요청 본문 | 없어요. |
+| ⑤ 검증·권한 | 예약 담임 본인만 가능해요. 보호자·원장·다른 교사에게는 공개하지 않으며 같은 원이면 403과 거부 이력을 남겨요. |
+| ⑥ 정상 응답 | 200 + 3.44의 상담 기록 응답. pending/processing이면 기다린 뒤 같은 주소를 다시 조회해요. |
+| ⑦ 오류 응답 | 401 UNAUTHENTICATED, 403 FORBIDDEN_ROLE, 다른 원·예약 없음·아직 기록 없음은 404 NOT_FOUND, 잘못된 UUID는 422 VALIDATION_FAILED예요. |
+| ⑧ 실행 규칙 | 예약별 현재 기록 한 건을 읽어요. 재업로드로 교체한 옛 작업은 조회하지 않아요. 음성 경로·파일 다운로드 주소는 응답에 넣지 않아요. |
+
+### 3.46 [제안] 상담 기록 수정·확정 — API 82
+
+| 칸 | 내용 |
+| --- | --- |
+| ① 호출 목적 | 담임이 초안을 고치고 확인해 상담 기록을 확정해요. |
+| ② 요청 헤더 | `Authorization`(필수), `Content-Type: application/json`, `X-Request-ID`(권장). |
+| ③ 경로·쿼리 | `PATCH /api/v1/consultations/{booking_id}/note`, 경로 booking_id(UUID, 필수). 쿼리는 없어요. |
+| ④ 요청 본문 | `{content, confirm:false}`. content는 3.44의 다섯 칸을 전부 보내요. confirm은 선택·기본 false이고 true이면 확정해요. |
+| ⑤ 검증·권한 | 예약 담임 본인만 가능해요. 보호자·원장·다른 교사는 같은 원이어도 403과 거부 이력을 받아요. draft만 편집할 수 있어요. |
+| ⑥ 정상 응답 | 200 + 3.44의 상담 기록 응답. 편집은 draft를 유지하고 확정하면 confirmed와 confirmed_by·confirmed_at을 남겨요. |
+| ⑦ 오류 응답 | 401 UNAUTHENTICATED, 403 FORBIDDEN_ROLE, 다른 원·예약/기록 없음은 404 NOT_FOUND, draft 이외 편집은 409 INVALID_TRANSITION, UUID·본문 형식 오류는 422 VALIDATION_FAILED예요. 확정 뒤 음성 삭제 실패는 500 INTERNAL_ERROR예요. |
+| ⑧ 실행 규칙 | ai_original은 보존하고 content만 바꿔요. 확정을 먼저 커밋한 뒤 원본 음성을 지우고 내부 audio_path를 비워요. 삭제 실패 시 확정 기록과 경로를 보존해요. 같은 content·confirm=true로 재요청하면 삭제를 다시 시도하고 최초 확인자·시각을 유지해요. 확정 내용을 바꾸거나 업로드로 덮는 것은 안 돼요. |
+
+화면 안내 제안: “실제 녹음은 올릴 수 없어요. 가상 고정 음성만 올려 주세요.”를 업로드 확인 칸 옆에 보여 줘요. 건강 언급은 sensitive_mentions.kind=health로 눈에 띄게 표시하고, 확정 전에 담임이 본문·합의 사항·후속 날짜를 확인하게 해요. 확정 뒤에도 보호자에게 공개하는 경로는 없어요.
+
 ## 4. 검증과 권한 규칙
 
 ### 4.1 형식 검사(422)와 서버 검사(403·404·409)를 나눈다
@@ -2552,6 +2661,9 @@ Beat는 1분마다 시작이 하루 이내인 확정 예약을 읽고, 그중 �
 | `slots[].id` · `slot_ids[]` · `slot_id` | `consultation_slots.id` | 정수 |
 | `slots[].period` · `booking.period` | `consultation_slots.period` · `consultation_bookings.period` | `tstzrange` ↔ `{ start, end }` |
 | `booking.room` | `rooms.name` | `consultation_bookings.room_id`로 이어 방 이름을 줌 |
+| `booking.mode` | `consultation_bookings.mode` | in_person·video, 후보에는 없음 |
+| `room_url` · `provider` · `opens_at` · `closes_at` | `consultation_bookings.video_room` · `period`, 서버 VIDEO_PROVIDER | 참여자 접속 요청에서만 계산. video_room 원문은 일반 조회에 주지 않음 |
+| 상담 기록 `id` · `status` · `ai_original` · `content` · `failure_reason` · 작성/확인자·시각 | `consultation_notes`의 같은 칸 | booking_id별 한 건. 음성 audio_path는 내부 전용이고 확정 뒤 원본 삭제 후 비움 |
 | `draft_status` · `input_id` | `daily_note_inputs.draft_status` · `id` | 같음 |
 | 마지막 AI 초안(내부 저장) | `daily_notes.ai_original` | 0003. 교사가 고쳐도 원본은 바뀌지 않고, 교사가 고치지 않은 미확인 초안을 다시 만들 때 갱신함. 기존 행은 적용 시점의 content로 채움 |
 | 알림장 상태 이력 | `events.daily_note_id` | 기관 복합 FK. daily_note_drafted·daily_note_edited·daily_note_confirmed·daily_note_sent |
@@ -2581,12 +2693,15 @@ MVP 설정값은 서버 설정(`.env`)으로 관리한다. `.env.example`에는 
 | `HOLIDAYS` | `""`(빈 문자열, 공휴일 목록 없음) | YYYY-MM-DD를 쉼표로 나열. 기한과 교직원 알림 시각에 적용 |
 | `WORK_HOURS` | `09:00-18:00` | 교직원 근무 시간. HH:MM-HH:MM 형식이고, 같은 날 안에서 시작 < 끝. 시작 시각은 포함하고 끝 시각은 제외 |
 | `IMMEDIATE_RISK_CATEGORIES` | `child_safety` | 근무 시간 밖에도 바로 보내는 긴급 위험 종류. child_safety·staff_attack·legal_external·privacy_leak 중에서 골라 쉼표로 나열 |
-| `MEDIA_DIR` | `var/media` | 피드 파일을 저장하는 폴더(3.29). mock은 mock/만 초기화하고 DB 파일은 그대로 둠 |
+| `MEDIA_DIR` | `var/media` | 피드·사진·가상 음성 저장 폴더. 상담 음성은 consultations/ 아래, mock은 mock/consultations/ 아래에 저장하고 확정 뒤 지움 |
+| `VIDEO_PROVIDER` | `mock` | mock 모의 주소 또는 jitsi 공개 방 주소(3.43) |
+| `CONSULTATION_ANALYZER` | `stub` | 고정 가상 음성 대역. openai를 명시하면 받아쓰기·요약 모델 호출 |
+| `LLM_MODEL_TRANSCRIBE` | `gpt-4o-mini-transcribe` | 한국어 받아쓰기 모델. 비우면 이 기본값, 요청 제한 30초·자동 재시도 없음. 역할별 공통 기본 모델과 별개 |
 | `MOCK_STREAM_DELAY_MS` | `300` | 모의 SSE 이벤트 사이의 간격(밀리초). 음수를 넣으면 0으로 처리 |
 | `QA_TOOLS` | `false` | `true`·`1`만 참. 팀 QA 서버에서만 알림장 초기화·사람별 원 도구(3.39~3.40)를 켜고 운영에서는 금지 |
 | `LLM_MODEL_DEFAULT` | `gpt-6-luna` | 역할별 모델 칸이 비어 있을 때 쓰는 모델 |
 | `LLM_MODEL_SUPERVISOR` | (비움) | 감독 AI 모델 |
-| `LLM_MODEL_DOCUMENT` | (비움) | 자료 AI 모델 |
+| `LLM_MODEL_DOCUMENT` | (비움) | 자료 AI·가상 상담 요약 모델 |
 | `LLM_MODEL_MEMORY` | (비움) | 기억 AI 모델 |
 | `LLM_MODEL_CHECKER` | (비움) | 검사 AI 모델 |
 | `LLM_MODEL_CODE` | (비움) | 코드 AI 모델 |
@@ -2675,3 +2790,4 @@ MVP 설정값은 서버 설정(`.env`)으로 관리한다. `.env.example`에는 
 | v0.13.6 | 2026-11-27 | [QA 전용] 알림장 다시 시험하기 API 71(3.39)을 더함. QA_TOOLS로만 켜며 한 반·날짜의 알림장·묶음 카드·이력·알림을 삭제하고 답장은 연결만 해제. 목록 71개(DB 연결 35·제안 36) | 태웅 |
 | v0.13.7 | 2026-11-27 | [QA 전용] 사람별 QA 원 시드·전체 초기화 API 72·요청 trace API 73·배포 정보 API 74(3.40), QA 안내서를 더함. 목록 74개(DB 연결 35·제안 39) | 태웅 |
 | v0.13.8 | 2026-11-27 | [제안] 아이 프로필 사진 API 75·급식 참고 사진 API 76·77(3.41)을 더하고, 반 아이 목록·내 정보·로그인의 아이에 profile_photo를 더함. 프론트가 임시로 쓰던 데모 아이 ID 고정 사진·다른 기관 공개 식단 사진을 서버 사진으로 바꿈. 목록 77개(DB 연결 35·제안 42) | 태웅 |
+| v0.13.9 | 2026-11-30 | [제안] T56 화상 방식 변경·참여자 접속·가상 음성 접수·비공개 기록 조회·수정/확정 API 78~82(3.42~3.46)를 더함. 예약 mode·접속 시간 창·실제 녹음 금지·분석 실패 재업로드·확정 뒤 원본 삭제·설정값을 구현과 맞춤. 목록 82개(DB 연결 35·제안 47) | 태웅 |

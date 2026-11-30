@@ -4,12 +4,12 @@
 | --- | --- |
 | 작업 | T09 데이터베이스 스키마 설계서 (#166) |
 | 작성 · 검토 | 태웅 · 영민 |
-| 판 | v0.28 · 2026-11-27 (판마다 바뀐 내용은 맨 끝 변경 이력에 있다) |
+| 판 | v0.29 · 2026-11-30 (판마다 바뀐 내용은 맨 끝 변경 이력에 있다) |
 | 2차 검토 링크 | `develop` 브랜치의 [DB 스키마 설계서](https://github.com/aio-final-2team/FinalProject_2Team/blob/develop/Docs/Step2/DB_스키마_설계서.md) |
 | 시연 코드 기준 커밋 | 레포 [README](../../README.md#2차-검토-문서)의 '시연 코드 기준 커밋' 한 줄을 본다(11/24 밤 기준 develop `641591f`, 흐름 고치기 #338까지 팀 서버에 배포). 팀 서버를 다시 배포하면 README 그 한 줄만 고친다 |
 | 대상 DB | PostgreSQL 16 + pgvector 0.8 (`compose.yaml`의 `pgvector/pgvector:pg16`). Supabase를 쓰지 않는 이유는 5.1에 있다 |
-| DDL | 최종 모양은 [`db_schema_draft.sql`](db_schema_draft.sql)에 있고, 실제 DB에는 `apps/api/migrations`의 0001~0020을 차례로 적용한다 |
-| 함께 보는 문서 | 기획서 11/23 develop 판(`8f45d51`, #319) 3장(FR-01~FR-13)·4장(NFR)·6장(공통 상태)·7장, T04 흐름·권한 명세, [입출력 계약표 v0.21](입출력_계약표_초안.md), [API 설계 문서 v0.13](API_설계_문서.md) |
+| DDL | 최종 모양은 [`db_schema_draft.sql`](db_schema_draft.sql)에 있고, 실제 DB에는 `apps/api/migrations`의 0001~0024를 차례로 적용한다. T56은 0023·0024다 |
+| 함께 보는 문서 | 기획서 11/23 develop 판(`8f45d51`, #319) 3장(FR-01~FR-13)·4장(NFR)·6장(공통 상태)·7장, T04 흐름·권한 명세, [입출력 계약표 v0.22](입출력_계약표_초안.md), [API 설계 문서 v0.13.9](API_설계_문서.md) |
 
 **1차 검토 뒤 보완.** 1차 검토 뒤에 바뀐 내용과 그 내용을 지키는 시험을 표 하나에 모았다. 시험은 모두 시연 코드 기준 커밋에서 `tools/test_db.sh`로 다시 돌려 통과했다. 표의 시험 파일은 모두 `tests/integration/`(DB는 `db/`, HTTP는 `api/`) 아래에 있고, `api/` 시험은 모의·시험 PG 두 모드에서 모두 돈다. 반영 커밋 칸에는 develop에 합쳐진 커밋을 적었다.
 
@@ -33,7 +33,7 @@
 | DB 2 | 검사를 통과한 아이별 초안만 복구 성공으로 세고, 사람에게 넘김·재시도 진입 실패를 따로 센다 | DB 2.6 'T58 복구 집계 기준' | `db/test_daily_note_recovery.py`의 현재 집계와 T58 기준 차이 기록, `daily_note_drafted` 저장 코드·0001/0003 DDL 확인 | 이 PR |
 | DB 3 | 시험 수치마다 커밋·날짜·alembic 판·범위·명령을 붙이고 권한·마이그레이션을 다시 확인한다 | API 2.2, DB 4.4·6.2·9.2 | `db/test_scope.py`, `db/test_scope_cases.py`, `db/test_migrations.py`, `db/test_feed_migration.py`, `db/test_request_risk_types.py` | 이 PR |
 
-이 문서는 유치온 DB에 있는 표 32개, 뷰 2개, 트리거 2개를 설명한다. 1~6장은 강사님의 'DB 스키마 설계서 작성법'에 나온 여섯 가지 순서를 따른다. 7장부터는 이 서비스에만 있는 범위·원칙·상태 값·시험 결과를 덧붙였다. 피드·앨범 표처럼 제목에 [제안]이 붙은 절은 아직 팀이 확인하지 않았다.
+이 문서는 유치온 DB에 있는 표 35개, 뷰 2개, 트리거 2개를 설명한다. 1~6장은 강사님의 'DB 스키마 설계서 작성법'에 나온 여섯 가지 순서를 따른다. 7장부터는 이 서비스에만 있는 범위·원칙·상태 값·시험 결과를 덧붙였다. 피드·앨범 표처럼 제목에 [제안]이 붙은 절은 아직 팀이 확인하지 않았다.
 
 **목차.** 1. ERD와 관계 명세 · 2. 엔터티 정의 · 3. pgvector 스키마 · 4. 권한 정책(RLS 대신 API 검사) · 5. 세션·캐시 설계 · 6. 인덱스와 쿼리 최적화 · 7. 범위와 설계 원칙 · 8. 상태 값과 세 흐름 대조 · 9. DB가 막는 것과 확인 결과 · 10. LangGraph 체크포인트 · 11. 나중에 더하는 표 · [제안] T54 피드·앨범 표 · 변경 이력 · 부록. 가이드 제출 전 체크리스트
 
@@ -41,7 +41,7 @@
 
 ### 1.1 영역과 그리는 방법
 
-ERD는 피드·앨범 표 3개(맨 끝 절)를 뺀 표 29개를 여섯 영역으로 나눠 그린다. 상자 안에는 키 컬럼(PK·FK·UK)만 적고, 다른 영역에 있는 부모 표는 `id PK`만 든 작은 상자로 넣는다. 선 하나는 DDL의 FK 제약 하나와 짝을 이루고, 선 이름으로는 FK 컬럼을 적는다. 다만 기관 짝(`org_id`)과 함께 거는 FK는 `org_id`를 빼고 남은 컬럼 이름만 적는다.
+ERD는 피드·앨범 표 3개와 급식 사진 표 1개(맨 끝 절)를 뺀 표 31개를 여섯 영역으로 나눠 그린다. 상자 안에는 키 컬럼(PK·FK·UK)만 적고, 다른 영역에 있는 부모 표는 `id PK`만 든 작은 상자로 넣는다. 선 하나는 DDL의 FK 제약 하나와 짝을 이루고, 선 이름으로는 FK 컬럼을 적는다. 다만 기관 짝(`org_id`)과 함께 거는 FK는 `org_id`를 빼고 남은 컬럼 이름만 적는다.
 
 - `||--o{` 1 : N (자식의 FK가 NOT NULL) · `|o--o{` 0..1 : N (FK가 비어도 됨) · `|o--o|` 0..1 : 0..1 (FK에 UNIQUE)
 - N : M 관계는 다음 중간 테이블로 푼다: `classroom_staff`(반 ↔ 교사), `child_guardians`(아이 ↔ 보호자), `card_evidence`(카드 ↔ 문서 조각), `saved_answer_sources`(원에 남은 답 ↔ 문서), `document_classrooms`(문서 ↔ 대상 반).
@@ -51,7 +51,7 @@ ERD는 피드·앨범 표 3개(맨 끝 절)를 뺀 표 29개를 여섯 영역으
 | ① 기관·사람 | `organizations` `classrooms` `users` `classroom_staff` `children` `child_guardians` `user_consents` `user_settings` | 10 |
 | ② 요청·카드·승인 | `requests` `request_messages` `cards` `approvals` `card_evidence` `events` | 19 |
 | ③ 자료·검색 | `documents` `document_chunks` `document_classrooms` | 6 |
-| ④ 상담 | `rooms` `staff_busy_blocks` `consultation_slots` `consultation_bookings` | 10 |
+| ④ 상담 | `rooms` `staff_busy_blocks` `consultation_slots` `consultation_bookings` `consultation_notes` | 13 |
 | ⑤ 기억·원에 남은 답 | `memories` `memory_rules` `saved_answers` `saved_answer_sources` | 9 |
 | ⑥ 알림장·알림·평가 | `daily_records` `daily_note_inputs` `daily_notes` `notifications` `eval_runs`(기관에 속하지 않는 평가 기록이라 선 없음) | 13 |
 
@@ -145,6 +145,7 @@ erDiagram
     staff_busy_blocks { bigint id PK uuid org_id FK uuid user_id FK }
     consultation_slots { bigint id PK uuid card_id FK uuid org_id FK uuid teacher_id FK uuid room_id FK }
     consultation_bookings { uuid id PK uuid org_id FK uuid request_id FK bigint slot_id FK uuid teacher_id FK uuid room_id FK uuid confirmed_by FK }
+    consultation_notes { uuid id PK uuid org_id FK uuid booking_id FK,UK uuid created_by FK uuid confirmed_by FK }
     cards { uuid id PK }
     organizations { uuid id PK }
     requests { uuid id PK }
@@ -154,6 +155,9 @@ erDiagram
     rooms ||--o{ consultation_bookings : "room_id"
     consultation_slots |o--o{ consultation_bookings : "slot_id"
     users ||--o{ consultation_bookings : "teacher_id"
+    consultation_bookings ||--o| consultation_notes : "booking_id"
+    users ||--o{ consultation_notes : "created_by"
+    users |o--o{ consultation_notes : "confirmed_by"
     cards ||--o{ consultation_slots : "card_id"
     rooms ||--o{ consultation_slots : "room_id"
     users ||--o{ consultation_slots : "teacher_id"
@@ -286,8 +290,11 @@ erDiagram
 | 65 | `users` | 1 : N | `daily_records` | `daily_records.(author_id, org_id)` → `users.(id, org_id)` |
 | 66 | `daily_notes` | 0..1 : N | `requests` | `requests.(source_note_id, org_id)` → `daily_notes.(id, org_id)` |
 | 67 | `users` | 1 : 0..1 | `user_settings` | `user_settings.(user_id, org_id)` → `users.(id, org_id)` |
+| 68 | `consultation_bookings` | 1 : 0..1 | `consultation_notes` | `consultation_notes.(booking_id, org_id)` → `consultation_bookings.(id, org_id)`, booking_id는 UNIQUE |
+| 69 | `users` | 1 : N | `consultation_notes` | `consultation_notes.(created_by, org_id)` → `users.(id, org_id)` |
+| 70 | `users` | 0..1 : N | `consultation_notes` | `consultation_notes.(confirmed_by, org_id)` → `users.(id, org_id)` |
 
-**ERD 선 수 = 표 행 수 = 67.** 같은 부모와 자식 사이에 FK가 둘 이상 있으면(예: `requests`의 `requester_id`·`assignee_id` → `users`) 선과 행을 FK마다 따로 센다. DDL에 있는 FK 제약은 모두 73개인데, 이 중 6개는 맨 끝 피드·앨범 절의 표에 걸려 있어서 이 그림과 표에는 넣지 않았다. FK 제약 수는 DB 카탈로그에서 센다(9장 C3).
+**ERD 선 수 = 표 행 수 = 70.** 같은 부모와 자식 사이에 FK가 둘 이상 있으면(예: `requests`의 `requester_id`·`assignee_id` → `users`) 선과 행을 FK마다 따로 센다. DDL에 있는 FK 제약은 모두 77개인데, 이 중 7개는 맨 끝 피드·앨범·급식 사진 절의 표에 걸려 있어서 이 그림과 표에는 넣지 않았다. FK 제약 수는 DB 카탈로그에서 센다(9장 C3).
 
 
 FK를 걸 수 없는 참조가 두 곳 있다. `cards.subject_id`와 `notifications.subject_id`는 대상 종류(`subject_type`)에 따라 가리키는 표가 달라지므로 FK를 두지 않았다. 대신 저장하기 전에 API가 대상이 같은 기관에 있는지 확인한다.
@@ -318,7 +325,7 @@ FK를 걸 수 없는 참조가 두 곳 있다. `cards.subject_id`와 `notificati
 
 | PK 형식 | 테이블 | API에서 |
 | --- | --- | --- |
-| `uuid` (`gen_random_uuid()`) | `organizations` `classrooms` `users` `children` `requests` `documents` `cards` `rooms` `consultation_bookings` `memory_rules` `saved_answers` `daily_note_inputs` `daily_notes` `user_consents` `daily_records` (15개) | UUID 문자열 |
+| `uuid` (`gen_random_uuid()`) | `organizations` `classrooms` `users` `children` `requests` `documents` `cards` `rooms` `consultation_bookings` `memory_rules` `saved_answers` `daily_note_inputs` `daily_notes` `user_consents` `daily_records` `consultation_notes` (16개) | UUID 문자열 |
 | `bigint` (자동 증가) | `request_messages` `document_chunks` `approvals` `events` `staff_busy_blocks` `consultation_slots` `memories` `notifications` `eval_runs` (9개) | 정수 |
 | 복합 PK | `classroom_staff (classroom_id, user_id)` `child_guardians (child_id, user_id)` `card_evidence (card_id, chunk_id)` `saved_answer_sources (saved_answer_id, document_id)` `document_classrooms (document_id, classroom_id)` (5개) | 두 ID 짝 |
 
@@ -528,6 +535,7 @@ FK를 걸 수 없는 참조가 두 곳 있다. `cards.subject_id`와 `notificati
 
 - `events.action`: 생성·분류·정보 요청·배정·재배정·초안·검사·돌려보내기·승인·거절·보류·보류 재개(`resumed`)·원장 보고·원장 지시(`instructed`)·발송·예약·완료·도구 호출·도구 실패·권한 거부·학부모 확인·위험 등급 다시 분류·반려·원에 남은 답으로 답함. 부재로 담당을 바꾼 일(FR-19)은 `reassigned`로 남기고, 이전 담당·새 담당·이유를 `detail`에 넣는다. 권한이 없는 요청도 `permission_denied`로 남긴다(NFR-01).
 - 0012는 `message_added`(학부모 추가 글) · `out_of_scope_answered`(권한 밖 안내) · `cancelled`(취소) · `care_updated`(투약·귀가 수정) · `daily_note_corrected`(알림장 정정) · `slot_conflict_reproposed`(상담 충돌 뒤 재제안) · `report_acknowledged`(원장 보고 확인)를 허용한다. 발생 시점의 애플리케이션 변경은 후속 묶음에서 한다.
+- 0023은 `consultation_mode_changed`(예약 담임의 대면·화상 전환)와 `consultation_joined`(참여자가 접속 주소를 받음)를 더한다. 행위자·시각·booking_id를 남기고 방식 변경에는 mode도 넣는다. 비밀 방 이름·주소·받아쓴 글은 이력에 넣지 않는다. 0023을 되돌리면 이 두 action의 행을 지워 이전 CHECK를 복구한다.
 - 0012를 0011로 되돌리면 `care_detail` 값을 첫 접수 이력의 `detail`로 돌려놓고 `fields`와 칸을 없앤다. 새 action·kind를 쓴 이력·알림 행은 삭제하거나 값을 바꾸지 않는다. 해당 행이 남아 있으면 이전 CHECK를 `NOT VALID`로 복구해 기존 행을 보존하고 이후 쓰기에는 이전 값 목록을 적용한다. 새 값이 없으면 제약 검증도 마쳐 원래 0011 스키마로 돌아간다. 다시 0012를 올리면 전체 제약을 검증한다.
 - 누가 한 일인지는 행위자 칸으로 나눈다. 사람이 한 일은 `actor_type = 'user'`와 `actor_id`로, AI가 한 일은 `actor_type = 'agent'`와 `agent_name`으로 남긴다. 시스템이 한 일(보류 자동 재개, 상담 시간 잡아 두기 풀림 `slot_hold_expired`)은 `actor_type = 'system'`으로 남기고 `actor_id`는 비운다.
 - 알림장 이력은 `daily_note_drafted`·`daily_note_edited`·`daily_note_confirmed`·`daily_note_sent` 네 가지이고, `daily_note_id`로 해당 알림장에 잇는다. 상태를 바꾸는 트랜잭션 안에서 함께 저장하며, 메모·초안 원문은 이력에 복사하지 않는다.
@@ -587,7 +595,7 @@ FK를 걸 수 없는 참조가 두 곳 있다. `cards.subject_id`와 `notificati
 
 ### 2.4 상담 예약 (자산 = 상담실)
 
-표: `rooms` 상담실(FR-05) · `staff_busy_blocks` 담임이 상담할 수 없는 시간(FR-05) · `consultation_slots` 일정 계산 코드가 낸 후보(FR-05, FR-06) · `consultation_bookings` 담임이 확정한 예약(FR-05, FR-17)
+표: `rooms` 상담실(FR-05) · `staff_busy_blocks` 담임이 상담할 수 없는 시간(FR-05) · `consultation_slots` 일정 계산 코드가 낸 후보(FR-05, FR-06) · `consultation_bookings` 담임이 확정한 예약(FR-05, FR-17, FR-18) · `consultation_notes` 담임 전용 가상 음성 기록 초안(FR-18, T56)
 
 | 테이블 | 컬럼 | 타입 / 제약 | 의미 |
 | --- | --- | --- | --- |
@@ -624,10 +632,30 @@ FK를 걸 수 없는 참조가 두 곳 있다. `cards.subject_id`와 `notificati
 | `consultation_bookings` | `confirmed_by` | `uuid` / NOT NULL, FK (confirmed_by, org_id) → users | 확정한 담임 |
 | `consultation_bookings` | `created_at` | `timestamptz` / NOT NULL, 기본값 now() | 확정 시각 |
 | `consultation_bookings` | `expected_end_at` | `timestamptz` / NULL 허용, 유한한 시각·예정 종료 뒤, 원래 종료 + 3시간 이내·예약 시작과 같은 KST 날짜 | 담임이 기록한 예상 종료. 비면 지연으로 판단하지 않음 |
+| `consultation_bookings` | `mode` | `text` / NOT NULL, CHECK in_person·video, 기본값 'in_person' (0023) | 확정 예약의 대면·화상 방식. 후보에는 없음 |
+| `consultation_bookings` | `video_room` | `text` / NULL 허용, 방식과 일치 CHECK (0023) | 추측하기 어려운 무작위 방 이름. 대면이면 NULL, 화상이면 NULL이 아니고 길이 32 이상 |
+| `consultation_notes` | `id` | `uuid` / PK, 기본값 gen_random_uuid() | 재업로드마다 새 작업 ID |
+| `consultation_notes` | `org_id` | `uuid` / NOT NULL, 기관 짝 FK에 들어감 | 기관 |
+| `consultation_notes` | `booking_id` | `uuid` / NOT NULL, UNIQUE, FK (booking_id, org_id) → consultation_bookings | 예약별 기록 한 건 |
+| `consultation_notes` | `created_by` | `uuid` / NOT NULL, FK (created_by, org_id) → users | 업로드한 예약 담임 |
+| `consultation_notes` | `status` | `text` / NOT NULL, 기본값 'pending', CHECK pending·processing·draft·confirmed·failed | 접수·분석 중·확인 전·확정·실패 |
+| `consultation_notes` | `audio_path` | `text` / NULL 허용, 상태 CHECK | MEDIA_DIR 아래 내부 파일 경로. 확정 뒤 삭제 성공하면 비움, API에는 주지 않음 |
+| `consultation_notes` | `ai_original` | `jsonb` / NULL 허용, 성공 상태에서는 object | 민감정보를 가린 transcript와 처음 만든 content. 담임 수정 뒤에도 보존 |
+| `consultation_notes` | `content` | `jsonb` / NULL 허용, 성공 상태에서는 object | summary·parent_concerns·agreed_actions·sensitive_mentions·follow_up_date. 구조 검사는 API에서 함 |
+| `consultation_notes` | `failure_reason` | `text` / NULL 허용, failed이면 필수 | 대화·키를 담을 수 있는 오류 원문 대신 오류 종류·재업로드 안내 |
+| `consultation_notes` | `created_at` | `timestamptz` / NOT NULL, 기본값 now() | 접수 시각 |
+| `consultation_notes` | `updated_at` | `timestamptz` / NOT NULL, 기본값 now() | 마지막 상태·편집 시각. 멈춘 분석 교체 판단에도 씀 |
+| `consultation_notes` | `confirmed_at` | `timestamptz` / NULL 허용, confirmed이면 필수 | 담임 확정 시각 |
+| `consultation_notes` | `confirmed_by` | `uuid` / NULL 허용, FK (confirmed_by, org_id) → users, confirmed이면 필수 | 확정한 담임 |
 
 - `rooms` 표 제약: `UNIQUE (id, org_id)` · `UNIQUE (org_id, name)`
 - `consultation_slots` 표 제약: `CHECK ((status <> 'chosen_by_parent') OR (chosen_at IS NOT NULL))` · `UNIQUE (card_id, round, rank)` · `UNIQUE (id, org_id)`
-- `consultation_bookings` 표 제약: `EXCLUDE(gist) (room_id WITH =, period WITH &&) WHERE (status = 'confirmed')` · `EXCLUDE(gist) (teacher_id WITH =, period WITH &&) WHERE (status = 'confirmed')` · `부분 UNIQUE (request_id) WHERE (status = 'confirmed')`
+- `consultation_bookings` 표 제약: `EXCLUDE(gist) (room_id WITH =, period WITH &&) WHERE (status = 'confirmed')` · `EXCLUDE(gist) (teacher_id WITH =, period WITH &&) WHERE (status = 'confirmed')` · `부분 UNIQUE (request_id) WHERE (status = 'confirmed')` · `UNIQUE (id, org_id)`(0024). mode/video_room CHECK는 대면에서 NULL, 화상에서 32자 이상인 방 이름만 허용한다.
+- `consultation_notes`의 세 복합 FK는 예약·작성자·확인자가 같은 기관임을 보장한다. 예약 담임 본인이라는 역할 검사와 보호자·원장 접근 차단은 API에서 한다. pending/processing은 audio_path 필수·content/ai_original NULL, failed는 audio_path·failure_reason 필수·content NULL, draft는 audio_path 필수·content/ai_original JSON object, confirmed는 content/ai_original JSON object와 confirmed_at/confirmed_by가 필수다. 확정 상태에서는 삭제 재시도를 위해 audio_path가 남아 있을 수 있다.
+
+T56 접속은 확정된 화상 예약의 담임 또는 요청 아이의 현재 보호자만, 시작 10분 전부터 원래 종료 30분 뒤까지 API가 허용한다. 일반 예약 응답에는 mode만 더하고 방 이름은 숨긴다. 방식 변경·접속 주소 요청은 events에, 방식 변경 알림은 기존 consultation_booked 종류로 저장한다. 데모 예약 하나는 video이고 QA 원마다 새 방 이름을 쓴다.
+
+가상 음성은 저장·커밋 뒤 잠금 밖에서 받아쓰기·민감정보 가리기·요약을 한다. pending을 한 번만 processing으로 가져가 중복 전달을 무시하고, failed 또는 마지막 변경 후 5분 초과 pending/processing의 재업로드는 새 ID로 같은 예약 행을 교체한다. 늦은 옛 작업은 새 기록을 덮지 않는다. 담임이 draft를 고쳐 확정하면 원본 음성을 지우고 audio_path를 비운다. 삭제 실패 시 확정·경로를 보존하고 같은 내용의 확정 요청으로 다시 삭제한다. 받아쓴 글은 이 비공개 기록 안에만 저장하고 학부모에게 공개하지 않는다. 실제 녹음은 사용하지 않는다.
 
 `consultation_bookings`에는 배제 제약 두 개를 둔다. 확정된 예약끼리 **같은 상담실의 시간이 겹치거나, 같은 담임의 시간이 겹치면** DB가 저장을 거부한다. 일정 계산 코드가 미리 확인하더라도, 저장 직전에 두 사람이 동시에 확정하면 겹칠 수 있기 때문이다. 이 제약이 있으면 동시에 저장해도 한 건만 성공한다(FR-05, AC-02). 취소된 예약은 제약에서 빠지므로 그 시간을 다시 예약할 수 있다.
 
@@ -988,7 +1016,8 @@ LIMIT 1;
 | `rooms` | 담 · 원 | 시(초기 자료) | 시 | 금지 |
 | `staff_busy_blocks` | 담(본인) · 원 · 시(일정 계산) | 시(가상 시간표) | 시 | 시 |
 | `consultation_slots` | 학(자기 요청 후보) · 담 · 원 | 시(일정 계산 코드) | 학(1~3개 체크) · 시(버림·확정 표시) | 금지 |
-| `consultation_bookings` | 학(자기 예약) · 담 · 원 | 시(담임 확정 뒤 저장) | 시(취소·끝남) | 금지 |
+| `consultation_bookings` | 학(자기 예약) · 담 · 원. 방 주소는 예약 담임·그 아이 현재 보호자만 | 시(담임 확정 뒤 저장) | 예약 담임(시작 전 방식) · 시(취소·끝남) | 금지 |
+| `consultation_notes` | 예약 담임 본인만(학·원·다른 교사 금지) | 예약 담임 업로드 뒤 시 | 예약 담임(초안 편집·확정) · 시(분석 상태·결과·원본 삭제 경로) | 일반 API 없음. QA 원 전체 초기화 때 시 |
 | `memories` | 본인 | 시(기억 AI) | 본인(지우기 = `deleted_at`) | 금지 |
 | `memory_rules` | 본인 | 시(제안) | 본인(켜기·끄기) | 금지 |
 | `saved_answers` | 시(같은 질문 찾기) · 담(`approved_by` = 본인) | 시(담임 승인 뒤) | 담(본인 승인 답 끄기) · 시(무효 트리거) | 금지 |
@@ -1147,7 +1176,7 @@ WHERE type = 'complaint' AND classroom_id = :classroom_id AND topic_key = :topic
 
 ### 7.1 범위
 
-이 문서는 MVP(12/08) 기능 FR-01~FR-13이 쓰는 표를 모두 정의한다. 최종(반드시) 기능 가운데 MVP 표를 그대로 쓰는 상담 지연 알림·부재 재배정·원장 현황·내 AI 기억은 어느 표를 쓰는지까지 적는다. 투약·귀가(T46)는 요청·이력을 쓰고, 피드·앨범(T54)은 맨 끝 절의 표 세 개를 쓴다. 최종(선택) 기능인 사진·화상상담·반 모임·통학버스·동네 피드·성장 영상은 착수하기로 정한 뒤에 표를 설계한다.
+이 문서는 MVP(12/08) 기능 FR-01~FR-13이 쓰는 표를 모두 정의한다. 최종(반드시) 기능 가운데 MVP 표를 그대로 쓰는 상담 지연 알림·부재 재배정·원장 현황·내 AI 기억은 어느 표를 쓰는지까지 적는다. 투약·귀가(T46)는 요청·이력을 쓰고, 피드·앨범(T54)은 맨 끝 절의 표 세 개를 쓴다. T56 화상 접속·가상 음성 기록은 2.4의 0023·0024에 정의한다. 최종(선택) 기능인 사진·반 모임·통학버스·동네 피드·성장 영상은 착수하기로 정한 뒤에 표를 설계한다.
 
 ### 7.2 설계 원칙
 
@@ -1360,10 +1389,11 @@ WHERE type = 'complaint' AND classroom_id = :classroom_id AND topic_key = :topic
 | 투약·귀가 요청 | T46 | 새 표 없이 기존 `requests`·`events`·`notifications` 사용(2.2 `type` 글머리). 팀 확인 전 초안 |
 | 우리 반·원 피드와 앨범 | T54 | 표는 0010에 있음(맨 끝 피드·앨범 절). API는 mock·DB 두 모드 모두 구현. 팀 확인·화면 연결은 아직 |
 | 상담 지연·종료 알림 | T48 | 기존 `consultation_bookings`·`notifications` 사용 |
+| 화상 접속·가상 음성 기록 | T56 | 0023 예약 mode·video_room, 0024 consultation_notes 구현. API 설계 3.42~3.46, 팀 확인·화면 연결은 남음 |
 | 부재 재배정·원장 현황 | T53 | 기존 `cards`·`events`·`director_overview` 사용 |
 | 내 AI 기억 보기·지우기 | 최종 | 기존 `memories`·`memory_rules` 사용 |
 | 같은 질문 묶기 | MVP 뒤(작업 미정) | MVP에서는 요청마다 카드 한 장. 더할 때 카드 한 장에 요청 여러 건을 잇는 표 `card_requests (card_id, request_id)`를 더하고, 승인하면 묶인 요청 모두에 회신. 일반 문의·같은 반만 묶고 민원과 아이 개인 정보가 든 질문은 뺌 |
-| 최종(선택) 기능 | T50·T56·T59·T60 | 착수를 정한 뒤 설계함 |
+| 최종(선택) 기능 | T50·T59·T60 | 착수를 정한 뒤 설계함 |
 
 ## [제안] T54 피드·앨범 표
 
@@ -1493,6 +1523,7 @@ MVP에서 이미 적용되는 삭제는 담임 기억의 내용 비우기·`dele
 | v0.26 | 2026-11-27 | [제안] 0018 하루 중 기록 표·기관 복합 FK·활성 인덱스·soft delete·알림장 메모 우선순위를 추가함. | 태웅 |
 | v0.27 | 2026-11-27 | [제안] 0020 개인 알림 설정(`user_settings`, 교직원 본인 알림 받는 시간)을 0019 뒤로 이음. 관계 표 67행·FK 73·컬럼 320으로 맞춤 | 태웅 |
 | v0.28 | 2026-11-27 | [제안] 0021 아이 프로필 사진 경로(`children.profile_photo_path`)와 원별 급식 참고 사진(`meal_photos`)을 0020 뒤로 이음. 퇴소 작업이 프로필 사진도 지움. FK 74·컬럼 328 | 태웅 |
+| v0.29 | 2026-11-30 | [제안] T56 0023 상담 방식·비밀 방 이름·전환/접속 이력, 0024 담임 전용 consultation_notes 13개 칸·예약별 UNIQUE·기관 복합 FK·상태 CHECK를 문서화함. 원본 삭제와 재시도·초안 비공개를 명시. 현재 head 0024: 표 35·뷰 2·트리거 2·FK 77·컬럼 344 | 태웅 |
 
 ## 부록. 가이드 제출 전 체크리스트
 
