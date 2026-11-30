@@ -9,6 +9,7 @@ from argon2 import PasswordHasher
 from sqlalchemy import text
 
 from app.core import media
+from app.core.consultation_video import new_room
 from app.core.config import settings
 from app.core.db import transaction
 from app.core.qa_orgs import QA_ORGS, qa_id
@@ -96,6 +97,8 @@ def populate(connection, org, source):
                 row["name"] = org["name"]
             if table == "users":
                 row.update(login_id=tag + "." + original["login_id"], password_hash=password_hash)
+            if table == "consultation_bookings" and row["mode"] == "video":
+                row["video_room"] = new_room()
             for key in ("client_request_id", "dedupe_key"):
                 if row.get(key):
                     row[key] = tag + ":" + row[key]

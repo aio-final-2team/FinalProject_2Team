@@ -381,7 +381,8 @@ CREATE TABLE events (
                                    'consultation_delay_reported', 'consultation_reminded',
                                    'feed_post_created', 'feed_post_deleted', 'feed_post_hidden', 'photo_scope_changed',
                                    'message_added', 'out_of_scope_answered', 'cancelled', 'care_updated',
-                                   'daily_note_corrected', 'slot_conflict_reproposed', 'report_acknowledged', 'consent_agreed')),
+                                   'daily_note_corrected', 'slot_conflict_reproposed', 'report_acknowledged', 'consent_agreed',
+                                   'consultation_mode_changed', 'consultation_joined')),
     -- 시스템이 한 일(보류 예정일 자동 재개, 상담 시간 잡아 두기 풀림)은 actor_type = 'system', actor_id = NULL
     from_status  text,
     to_status    text,
@@ -459,6 +460,8 @@ CREATE TABLE consultation_bookings (
     confirmed_by  uuid NOT NULL,
     created_at    timestamptz NOT NULL DEFAULT now(),
     expected_end_at timestamptz,          -- 담임이 기록한 예상 종료. NULL이면 지연을 추측하지 않아요.
+    mode          text NOT NULL DEFAULT 'in_person' CHECK (mode IN ('in_person','video')),
+    video_room    text,
     FOREIGN KEY (request_id, org_id) REFERENCES requests(id, org_id),
     FOREIGN KEY (slot_id, org_id) REFERENCES consultation_slots(id, org_id),
     FOREIGN KEY (teacher_id, org_id) REFERENCES users(id, org_id),
@@ -470,6 +473,8 @@ CREATE TABLE consultation_bookings (
         CHECK (expected_end_at <= upper(period) + interval '3 hours'
           AND (expected_end_at AT TIME ZONE 'Asia/Seoul')::date
               = (lower(period) AT TIME ZONE 'Asia/Seoul')::date),
+    CONSTRAINT consultation_bookings_video_room_check CHECK (
+        (mode='in_person' AND video_room IS NULL) OR (mode='video' AND length(video_room)>=32 AND video_room IS NOT NULL)),
     EXCLUDE USING gist (room_id WITH =, period WITH &&) WHERE (status = 'confirmed'),
     EXCLUDE USING gist (teacher_id WITH =, period WITH &&) WHERE (status = 'confirmed')
 );

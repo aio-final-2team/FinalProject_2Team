@@ -57,6 +57,118 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
       security:
       - HTTPBearer: []
+  /api/v1/consultations/{booking_id}/mode:
+    patch:
+      tags:
+      - 학부모 요청
+      summary: 확정 상담 방식 변경 (FR-18)
+      operationId: consultation_mode_api_v1_consultations__booking_id__mode_patch
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: booking_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Booking Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConsultationModeIn'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConsultationModeOut'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not Found
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Conflict
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unprocessable Entity
+  /api/v1/consultations/{booking_id}/join:
+    post:
+      tags:
+      - 학부모 요청
+      summary: 화상 상담 접속 (FR-18)
+      operationId: consultation_join_api_v1_consultations__booking_id__join_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: booking_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Booking Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConsultationJoinOut'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not Found
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Conflict
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unprocessable Entity
   /api/v1/children/{child_id}/pickup-guardians:
     get:
       tags:
@@ -4263,6 +4375,13 @@ components:
           title: Room
         period:
           $ref: '#/components/schemas/Period'
+        mode:
+          type: string
+          enum:
+          - in_person
+          - video
+          title: Mode
+          default: in_person
       type: object
       required:
       - id
@@ -5283,6 +5402,61 @@ components:
       - booking
       - affected_bookings
       title: ConsultationDelayResponse
+    ConsultationJoinOut:
+      properties:
+        room_url:
+          type: string
+          title: Room Url
+        provider:
+          type: string
+          enum:
+          - mock
+          - jitsi
+          title: Provider
+        opens_at:
+          type: string
+          format: date-time
+          title: Opens At
+        closes_at:
+          type: string
+          format: date-time
+          title: Closes At
+      type: object
+      required:
+      - room_url
+      - provider
+      - opens_at
+      - closes_at
+      title: ConsultationJoinOut
+    ConsultationModeIn:
+      properties:
+        mode:
+          type: string
+          enum:
+          - in_person
+          - video
+          title: Mode
+      type: object
+      required:
+      - mode
+      title: ConsultationModeIn
+    ConsultationModeOut:
+      properties:
+        mode:
+          type: string
+          enum:
+          - in_person
+          - video
+          title: Mode
+        id:
+          type: string
+          format: uuid
+          title: Id
+      type: object
+      required:
+      - mode
+      - id
+      title: ConsultationModeOut
     ConsultationOut:
       properties:
         slots:

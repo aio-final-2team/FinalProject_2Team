@@ -21,6 +21,7 @@ class Settings:
     immediate_risk_categories: tuple[str, ...] = ("child_safety",)
     media_dir: str = "var/media"
     data_backend: str = "mock"
+    video_provider: str = "mock"
     daily_note_writer: str = "app.modules.daily_notes.stub_writer:write"
     daily_note_writer_timeout: float = 300.0
     request_agent: str = "app.modules.requests.agent_stub:run_request"
@@ -34,6 +35,9 @@ def load_settings() -> Settings:
     backend = os.getenv("DATA_BACKEND", "mock")
     if backend not in ("mock", "db"):
         raise ValueError("DATA_BACKEND: mock 또는 db 필요")
+    video_provider = os.getenv("VIDEO_PROVIDER", "mock")
+    if video_provider not in ("mock", "jitsi"):
+        raise ValueError("VIDEO_PROVIDER: mock 또는 jitsi 필요")
     run_in = os.getenv("RUN_IN", "api")
     if run_in not in ("api", "worker"):
         raise ValueError("RUN_IN: api 또는 worker 필요")
@@ -64,6 +68,7 @@ def load_settings() -> Settings:
         work_hours=work_hours, immediate_risk_categories=categories,
         media_dir=os.getenv("MEDIA_DIR", "var/media"),
         data_backend=backend,
+        video_provider=video_provider,
         daily_note_writer=os.getenv("DAILY_NOTE_WRITER", "app.modules.daily_notes.stub_writer:write"),
         daily_note_writer_timeout=writer_timeout,
         request_agent=os.getenv("REQUEST_AGENT", "app.modules.requests.agent_stub:run_request"),
