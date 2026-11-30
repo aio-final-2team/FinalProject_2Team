@@ -10,6 +10,7 @@ import { MealRepresentative } from "@/components/MealRepresentative";
 import { dateLabel, itemLabel, nameI, noMd, todayKST, type DailyNote } from "@/domain/notes";
 import { NoteReply } from "./NoteReply";
 import { term } from "@/domain/wording";
+import { NotePhotos } from "@/features/notes/NotePhotos";
 
 type Me = { user: { display_name: string }; children: { id: string; display_name: string; classroom_id: string; profile_photo?: ProfilePhoto }[] };
 
@@ -95,7 +96,6 @@ export function ParentHome() {
           </div>
         ) : (
           <article className="overflow-hidden rounded-[24px] bg-card shadow-card">
-            {/* 사진 칸은 B안(사진 확장)에서 붙는다. 사진 없는 날 규칙대로 글만 보여 준다 */}
             <div className="p-5">
               <div className="flex items-start gap-3">
                 <ChildAvatar name={child?.display_name ?? "아이"} photo={child?.profile_photo} size={48} tone="tint" />
@@ -110,6 +110,7 @@ export function ParentHome() {
                   <h2 className="mt-1.5 text-headline font-bold leading-snug">{noMd(childLine ?? rest[0]?.value ?? "아이의 하루가 도착했어요")}</h2>
                 </div>
               </div>
+              <NotePhotos photos={note.photos} />
               {story.length > 0 && <div className="mt-4 rounded-xl bg-g p-3.5">
                 <p className="mb-1 text-footnote font-semibold text-ink2">오늘의 이야기</p>
                 {story.map((i, k) => (

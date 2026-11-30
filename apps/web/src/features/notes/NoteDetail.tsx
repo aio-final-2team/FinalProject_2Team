@@ -13,6 +13,7 @@ import { useToast } from "@/components/Toast";
 import { useRecords } from "@/features/records/store";
 import { fmtDateTime } from "@/domain/datetime";
 import { COMMON_KEYS, NOTE_STATUS, SOURCE_LABEL, checkActions, checkTitle, dateLabel, itemLabel, nameI, noMd, todayKST, type DailyNote, type NoteItem, type OpenCheck } from "@/domain/notes";
+import { NotePhotos } from "./NotePhotos";
 
 /**
  * 아이별 알림장 (API 25 PATCH). 줄마다 출처, 검사 AI가 짚은 곳(제목=problem, 할 일=action, 버튼=kind),
@@ -226,6 +227,7 @@ function Detail({ note, notes, name, names }: { note: DailyNote; notes: DailyNot
       )}
 
       <div className="mb-2 px-1 text-footnote font-semibold text-ink2">보호자에게 보낼 내용</div>
+      <NotePhotos photos={note.photos} teacher />
       <section className="rounded-lg rounded-tr-xs border-[1.5px] border-accent bg-card p-3">
         <span className="text-caption font-bold text-accent-ink">AI 초안, 고칠 수 있어요</span>
         {items.map((it, i) => {
