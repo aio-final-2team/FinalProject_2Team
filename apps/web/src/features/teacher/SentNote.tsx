@@ -6,6 +6,7 @@ import { useNotes } from "@/api/notes";
 import { useSession } from "@/app/session";
 import { AuthPhoto } from "@/components/AuthPhoto";
 import { SubButton } from "@/components/Dock";
+import { Icon } from "@/components/Icon";
 import { noMd, todayKST } from "@/domain/notes";
 
 /** 알림장 식사 줄 "점심: … / 오후 간식: …"을 점심·간식으로 나눈다 */
@@ -68,13 +69,17 @@ export function SentNote({ state, allSent, sentCount }: { state: NoteState; allS
         </div>
         <h2 className="mt-1.5 text-headline font-bold leading-snug">{sentCount}가정에 알림장을 보냈어요</h2>
 
-        {(story.length > 0 || activityPhoto) && (
-          <div className="mt-4 rounded-xl bg-g p-3.5">
-            <p className="mb-1 text-footnote font-semibold text-ink2">오늘의 이야기</p>
-            {activityPhoto && <AuthPhoto photo={activityPhoto} alt={activityPhoto.alt || "오늘 활동 대표 사진"} className="mb-2 aspect-[16/9] w-full overflow-hidden rounded-lg" />}
-            {story.map((t, k) => <p key={k} className="mt-1 text-callout leading-relaxed">{t}</p>)}
-          </div>
-        )}
+        <div className="mt-4 rounded-xl bg-g p-3.5">
+          <p className="mb-2 text-footnote font-semibold text-ink2">오늘의 이야기</p>
+          {activityPhoto ? (
+            <AuthPhoto photo={activityPhoto} alt={activityPhoto.alt || "오늘 활동 대표 사진"} className="mb-2.5 aspect-[16/9] w-full overflow-hidden rounded-lg" />
+          ) : (
+            <div className="mb-2.5 grid aspect-[16/9] w-full place-items-center rounded-lg border border-dashed border-line bg-card px-4 text-center">
+              <span className="grid justify-items-center gap-1 text-ink2"><Icon name="photo" className="size-6" /><span className="text-footnote leading-snug">오늘 활동 대표 사진은 연결되면 여기에 나와요</span></span>
+            </div>
+          )}
+          {story.length > 0 ? story.map((t, k) => <p key={k} className="mt-1 text-callout leading-relaxed">{t}</p>) : <p className="text-callout text-ink2">알림장에 적은 반 활동이 없어요</p>}
+        </div>
 
         <dl className="mt-3 grid gap-2 text-callout sm:grid-cols-2">
           {supplies && (
