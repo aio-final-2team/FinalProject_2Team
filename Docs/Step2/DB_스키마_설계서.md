@@ -4,12 +4,12 @@
 | --- | --- |
 | 작업 | T09 데이터베이스 스키마 설계서 (#166) |
 | 작성 · 검토 | 태웅 · 영민 |
-| 판 | v0.28 · 2026-11-27 (판마다 바뀐 내용은 맨 끝 변경 이력에 있다) |
+| 판 | v0.29 · 2026-11-30 (판마다 바뀐 내용은 맨 끝 변경 이력에 있다) |
 | 2차 검토 링크 | `develop` 브랜치의 [DB 스키마 설계서](https://github.com/aio-final-2team/FinalProject_2Team/blob/develop/Docs/Step2/DB_스키마_설계서.md) |
 | 시연 코드 기준 커밋 | 레포 [README](../../README.md#2차-검토-문서)의 '시연 코드 기준 커밋' 한 줄을 본다(11/24 밤 기준 develop `641591f`, 흐름 고치기 #338까지 팀 서버에 배포). 팀 서버를 다시 배포하면 README 그 한 줄만 고친다 |
 | 대상 DB | PostgreSQL 16 + pgvector 0.8 (`compose.yaml`의 `pgvector/pgvector:pg16`). Supabase를 쓰지 않는 이유는 5.1에 있다 |
-| DDL | 최종 모양은 [`db_schema_draft.sql`](db_schema_draft.sql)에 있고, 실제 DB에는 `apps/api/migrations`의 0001~0020을 차례로 적용한다 |
-| 함께 보는 문서 | 기획서 11/23 develop 판(`8f45d51`, #319) 3장(FR-01~FR-13)·4장(NFR)·6장(공통 상태)·7장, T04 흐름·권한 명세, [입출력 계약표 v0.21](입출력_계약표_초안.md), [API 설계 문서 v0.13](API_설계_문서.md) |
+| DDL | 최종 모양은 [`db_schema_draft.sql`](db_schema_draft.sql)에 있고, 실제 DB에는 `apps/api/migrations`의 0001~0024를 차례로 적용한다. T60은 0023 동네 공개·0024 성장 영상이다 |
+| 함께 보는 문서 | 기획서 11/23 develop 판(`8f45d51`, #319) 3장(FR-01~FR-13)·4장(NFR)·6장(공통 상태)·7장, T04 흐름·권한 명세, [입출력 계약표 v0.21](입출력_계약표_초안.md), [API 설계 문서 v0.14](API_설계_문서.md) |
 
 **1차 검토 뒤 보완.** 1차 검토 뒤에 바뀐 내용과 그 내용을 지키는 시험을 표 하나에 모았다. 시험은 모두 시연 코드 기준 커밋에서 `tools/test_db.sh`로 다시 돌려 통과했다. 표의 시험 파일은 모두 `tests/integration/`(DB는 `db/`, HTTP는 `api/`) 아래에 있고, `api/` 시험은 모의·시험 PG 두 모드에서 모두 돈다. 반영 커밋 칸에는 develop에 합쳐진 커밋을 적었다.
 
@@ -1109,6 +1109,8 @@ Supabase도 속은 PostgreSQL + pgvector이므로, 가이드의 테이블·제�
 | `events (request_id, id)` · `events (card_id, id)` | 요청·카드 처리 이력 | — |
 | `notifications (recipient_id, created_at DESC)` 안 읽은 것만 | 알림 목록 | — |
 | `notifications (deliver_after)` 보낼 것만 | 알림 발송 대기열 | — |
+| `feed_posts_neighborhood_time_idx (created_at DESC, id DESC)` 동네 공개·published·미삭제 글만 | 같은 동네 다른 원의 공개 글 시간순 목록(0023) | — |
+| `growth_videos_active_idx (child_id)` queued·running만, UNIQUE | 같은 아이의 진행 중 영상 작업 하나(0024) | — |
 
 ### 6.2 실행 계획 (EXPLAIN ANALYZE)
 
@@ -1363,17 +1365,18 @@ WHERE type = 'complaint' AND classroom_id = :classroom_id AND topic_key = :topic
 | 부재 재배정·원장 현황 | T53 | 기존 `cards`·`events`·`director_overview` 사용 |
 | 내 AI 기억 보기·지우기 | 최종 | 기존 `memories`·`memory_rules` 사용 |
 | 같은 질문 묶기 | MVP 뒤(작업 미정) | MVP에서는 요청마다 카드 한 장. 더할 때 카드 한 장에 요청 여러 건을 잇는 표 `card_requests (card_id, request_id)`를 더하고, 승인하면 묶인 요청 모두에 회신. 일반 문의·같은 반만 묶고 민원과 아이 개인 정보가 든 질문은 뺌 |
-| 최종(선택) 기능 | T50·T56·T59·T60 | 착수를 정한 뒤 설계함 |
+| 동네 공개·성장 영상 | T60 | 0023·0024에 구현. 아래 T60 절과 API 3.42·3.43 참고, 화면 연결은 후속 |
+| 최종(선택) 기능 | T50·T56·T59 | 착수를 정한 뒤 설계함 |
 
 ## [제안] T54 피드·앨범 표
 
 | 표·칸 | 저장 내용·제약 |
 | --- | --- |
 | children.photo_scope | NOT NULL, family 기본값. CHECK는 family·class·org다. 기존 아이는 family로 채운다. 아이 보호자만 바꾸며 마지막 값이 이긴다 |
-| feed_posts | UUID id, org_id, classroom_id, lane, author_id, body, status, created_at, deleted_at. class는 반 필수, org는 반 없음. body 1~2,000자, status published·hidden. 기관·반·작성자는 같은 기관 FK다 |
+| feed_posts | UUID id, org_id, classroom_id, lane, author_id, body, status, created_at, deleted_at, share_neighborhood(0023). class는 반 필수, org는 반 없음. body 1~2,000자, status published·hidden. 기관·반·작성자는 같은 기관 FK다. 동네 공개는 기본 false이며 org 칸만 true가 된다 |
 | feed_photos | UUID id, org_id, post_id, storage_path(유니크 UUID 파일명), media_type, size_bytes(1~5,242,880), sha256(64자리 소문자 16진수), created_at. 글·기관 FK다. 바이트는 DB가 아니라 MEDIA_DIR 파일이다 |
 | feed_photo_children | org_id·photo_id·child_id. PK는 (photo_id,child_id), 사진·아이 모두 기관과 묶인 FK다. 반 일치는 API에서 검사한다 |
-| events.action | feed_post_created·feed_post_deleted·feed_post_hidden·photo_scope_changed. 대상 ID와 범위 변경 전후는 detail에 넣는다. 범위 거부는 별도 트랜잭션으로 남긴다 |
+| events.action | feed_post_created·feed_post_deleted·feed_post_hidden·photo_scope_changed, 0023의 neighborhood_shared·neighborhood_unshared. 대상 ID와 범위 변경 전후는 detail에 넣는다. 범위 거부는 별도 트랜잭션으로 남긴다 |
 
 칸·사진 권한은 API 설계 문서 3.29를 따른다. API는 요청이 올 때마다 현재 보호자 관계와 공개 범위를 읽어 검사한다.
 교직원이나 다른 반 보호자가 우리 반 피드를 요청하면 403 FORBIDDEN을 돌려주고 permission_denied 이력을 남긴다. 다른 기관에서 요청하면 다른 자원과 마찬가지로 404다.
@@ -1381,6 +1384,48 @@ WHERE type = 'complaint' AND classroom_id = :classroom_id AND topic_key = :topic
 사진 한 장에 태그된 아이가 여럿이면 전원이 허용해야 사진이 보이고, 보이지 않는 사진은 앨범 total에도 세지 않는다.
 글을 삭제하면 deleted_at을 남기고 파일은 실제로 지운다. 반면 0010 downgrade는 표·새 이력·photo_scope만 되돌리고 파일 볼륨은 지우지 않는다.
 T50이 붙기 전까지는 사진을 올린 사람이 아이를 직접 표시한다. 얼굴 찾기·흐림·알림·화면은 이번 계약에 들어 있지 않다.
+
+## [제안] T60 동네 공개·성장 영상 (0023·0024)
+
+보호자가 자기 원에 쓴 글의 동네 공개를 켜면 같은 동네 다른 원 보호자에게 본문과 원 이름 학부모 표시만 보인다. 우리 아이 앨범에서 영상 만들기를 요청하면 현재 보이는 사진으로 영상을 만들고, 사진을 더 볼 수 없게 되면 다음 조회에서 영상을 만료시킨다. 두 기능 모두 현재 보호자 연결을 다시 검사한다(API 3.42·3.43).
+
+### 동네 공개에 더하는 칸·이력 (0023)
+
+보호자가 공개를 켜거나 끄면 그 글의 공개 값과 변경 이력을 함께 저장한다. 같은 동네 다른 원에는 공개한 글만 보이며 사진은 나가지 않는다.
+
+| 표·칸 | 저장 내용·제약 |
+| --- | --- |
+| organizations.region | 기존 text를 그대로 사용한다. 내 원과 정확히 같은 값의 다른 원만 조회하며, 내 값이 NULL·빈 문자열·공백뿐이면 빈 목록이다. 별도 동네 표는 만들지 않는다 |
+| feed_posts.share_neighborhood | boolean NOT NULL DEFAULT false. 기존 글은 false로 채운다. `feed_posts_neighborhood_check`는 `NOT share_neighborhood OR lane='org'`다. 보호자 글·본인 여부는 API에서 기존 칸 권한을 통과한 뒤 검사한다 |
+| feed_posts_neighborhood_time_idx | created_at DESC·id DESC. share_neighborhood=true·status=published·deleted_at IS NULL인 글만 넣는 부분 인덱스다 |
+| events.action | neighborhood_shared·neighborhood_unshared를 허용한다. 값이 실제로 바뀔 때 글 ID·trace_id를 남기며, 같은 값 재요청은 이력을 더하지 않는다 |
+
+동네 목록은 사진 표를 읽거나 사진 수를 세지 않는다. 글의 id·body·created_at과 `organizations.name + ' 학부모'`만 돌려준다. 본문 속 이름은 자동으로 가리지 않으므로 공개를 켤 때 안내를 보여 준다. 숨김·삭제·공개 해제는 다음 목록부터 반영한다. 다른 원의 글 상세·사진·관리 권한은 열지 않는다.
+
+시드는 가상 본원 공개 글 1개와 같은 동네 가상 이웃 원(보호자·아이·반 최소 구성)의 공개 글 2개를 넣는다. 사람별 QA 원은 기존 ID 변환을 따르고 `가상동네:<tag>`로 각 원·이웃 원 쌍을 나눈다. 재시드가 공개 해제·숨김·삭제를 덮지 않는다. 0023 downgrade는 새 공개 이력만 지우고 이전 action CHECK를 복원하며, 새 열과 그 열에 딸린 CHECK·부분 인덱스를 제거한다.
+
+### 성장 영상 작업 표 (0024)
+
+보호자가 영상 만들기를 누르면 아이·요청자·선택한 사진을 작업 한 건으로 저장한다. 만드는 중 다시 눌러도 같은 작업을 돌려주고, 끝나면 파일 위치와 크기를 채운다.
+
+| growth_videos 칸 | 타입·제약 | 뜻 |
+| --- | --- | --- |
+| id | uuid PK, 기본 gen_random_uuid() | 영상 작업 ID |
+| org_id | uuid NOT NULL, organizations FK | 요청한 원 |
+| child_id | uuid NOT NULL, (child_id,org_id) → children(id,org_id) FK | 영상의 아이, 다른 원 아이를 연결할 수 없음 |
+| requester_id | uuid NOT NULL, (requester_id,org_id) → users(id,org_id) FK | 처음 요청한 보호자. 현재 보호자 연결은 API에서 검사 |
+| status | text NOT NULL DEFAULT queued, CHECK queued·running·done·failed·expired | 접수·실행·완료·실패·만료 |
+| photo_ids | uuid[] NOT NULL, cardinality 3~12 CHECK | 최근 사진을 고른 뒤 업로드 시각·ID 오름차순으로 보관. 사진 행 FK 배열이 아니며, 현재 접근·존재 여부는 매번 다시 검사 |
+| storage_path | text, NULL 허용 | MEDIA_DIR 안 UUID mp4 상대 경로. DB는 videos/, mock은 mock/videos/. 파일 바이트를 DB에 넣지 않음 |
+| size_bytes | bigint, NULL 허용, 값이 있으면 양수 CHECK | 완성 파일 크기 |
+| created_at | timestamptz NOT NULL DEFAULT now() | 접수 시각 |
+| error | text, NULL 허용 | 실패·만료의 일반 안내 문구. 내부 예외·경로는 응답에 넣지 않음 |
+
+`growth_videos_active_idx`는 queued·running 행의 child_id만 담는 UNIQUE 인덱스다. 접수는 아이 행을 먼저 잠그고 진행 중 작업이 있으면 재사용한다. mock은 기존 저장소 잠금으로 같은 동작을 한다. 사진 선정은 반·원 앨범에서 지금 보이는 그 아이 사진을 합쳐 최근 최대 12장을 골라 시간순으로 저장하며, 3장 미만이면 접수하지 않는다. 파일은 1280×720·무음 H.264 MP4, 장당 2.5초·0.5초 겹침 전환이다.
+
+요청자와 조회하는 보호자의 현재 원본 사진 권한을 확인한다. queued·running·done 상태에서 글 삭제·숨김·사진 공개 축소 등으로 원본을 더 볼 수 없거나 원본 파일이 없으면 파일을 지우고 expired·안내 문구를 저장하며, 경로·크기는 NULL로 비운다. 완료 파일 누락도 같은 처리다. 만료는 되돌리지 않고 새 POST로 다시 접수한다. 상태·파일 조회는 그 아이의 현재 보호자만 하며, 파일 응답은 private, no-store다. photo_ids·requester_id·storage_path는 HTTP 응답에서 제외한다.
+
+퇴소 작업은 아이 행 잠금 안에서 해당 아이의 영상 행을 삭제하고, 커밋 뒤 완성 파일을 지운다. 만들던 영상은 완료 저장 전에 행·사진 상태를 다시 확인하므로 퇴소 뒤 새 파일이 남지 않게 정리한다. 0024 downgrade는 growth_videos 표와 부분 인덱스를 제거하며, 파일 볼륨은 지우지 않는다. 마이그레이션과 설계 DDL은 같은 제약을 둔다. DB 제약·기본값·기관 FK·왕복은 `test_migrations.py`의 동네·성장 영상 시험, 권한·실제 가상 사진 인코딩·만료·퇴소는 `test_feed.py`의 mock·DB 공유 시험으로 확인한다.
 
 ## [제안] 아이 프로필 사진·급식 참고 사진 (0021)
 
@@ -1405,6 +1450,8 @@ T50이 붙기 전까지는 사진을 올린 사람이 아이를 직접 표시한
 2. 그 아이의 `photo_scope`를 `family`로 되돌린다. 보호자가 없으므로 그 아이가 태그된 사진은 올린 사람 말고는 아무도 볼 수 없게 된다.
 3. 그 아이만 태그된 사진은 태그(`feed_photo_children`), 사진 행(`feed_photos`), 파일 순서로 지운다. 다른 아이와 함께 태그된 사진은 태그를 그대로 두어 계속 가려 둔다.
 4. 그 아이 요청에서 나온 기억을 아래 방식으로 비운다.
+
+성장 영상(0024)도 같은 퇴소 트랜잭션에서 그 아이 작업 행을 지우고 커밋 뒤 파일을 지운다. 완료·접수·실행 중 작업을 모두 대상으로 한다. 영상 완료 처리도 같은 아이 행 잠금을 쓰며, 퇴소와 겹치면 완성 파일을 저장하지 않고 정리한다.
 
 관리 작업에 아이 ID만 넘기면 할 일만 보여 주고, `--apply`를 붙여야 실제로 실행한다. 네 단계는 한 트랜잭션 안에서 처리하며, 사진 파일은 커밋이 끝난 뒤에 지운다. 보호자 계정은 끄지 않는다. 처리한 내용은 `photo_scope_changed` 이력 한 줄로 남는데, 이때 `actor_type`은 `system`이고 `detail`에는 아이 ID, 바뀌기 전과 후의 범위, `withdrawn: true`, 지운 사진 ID가 들어간다. 이미 퇴소 처리가 끝난 아이에게 다시 돌려도 바뀌는 것은 없다. 시험(`test_maintenance.py::test_withdraw_dry_run_changes_nothing_then_apply_follows_four_steps`)에서는 `C-DEMO-01` 하늘이를 퇴소 처리했다. 할 일만 출력했을 때는 DB와 파일이 그대로였다. 실행한 뒤에는 보호자 `P-DEMO-01`이 반 칸과 원 칸 모두에서 403을 받았고, 하늘이와 노을이가 함께 찍힌 사진은 노을이 보호자에게도 가려졌다. 데모 시드는 이 이력이 있는 아이에게 보호자 연결, 공개 범위, 그 아이가 태그된 사진을 다시 넣지 않는다. 그래서 `SEED_DEMO`가 켜진 API가 다시 떠도 퇴소가 되돌아가지 않는다(`test_maintenance.py::test_demo_seed_does_not_bring_back_a_withdrawn_child`).
 
@@ -1493,6 +1540,7 @@ MVP에서 이미 적용되는 삭제는 담임 기억의 내용 비우기·`dele
 | v0.26 | 2026-11-27 | [제안] 0018 하루 중 기록 표·기관 복합 FK·활성 인덱스·soft delete·알림장 메모 우선순위를 추가함. | 태웅 |
 | v0.27 | 2026-11-27 | [제안] 0020 개인 알림 설정(`user_settings`, 교직원 본인 알림 받는 시간)을 0019 뒤로 이음. 관계 표 67행·FK 73·컬럼 320으로 맞춤 | 태웅 |
 | v0.28 | 2026-11-27 | [제안] 0021 아이 프로필 사진 경로(`children.profile_photo_path`)와 원별 급식 참고 사진(`meal_photos`)을 0020 뒤로 이음. 퇴소 작업이 프로필 사진도 지움. FK 74·컬럼 328 | 태웅 |
+| v0.29 | 2026-11-30 | [제안] T60 0023 동네 공개 값·org 칸 CHECK·공개 글 부분 인덱스·공개/해제 이력, 0024 growth_videos·기관 복합 FK·사진 3~12장 CHECK·진행 중 작업 UNIQUE를 설명함. 사진 변경 만료·퇴소 영상 삭제·가상 이웃 시드와 downgrade 범위를 반영함. API v0.14와 맞춤 | 태웅 |
 
 ## 부록. 가이드 제출 전 체크리스트
 
