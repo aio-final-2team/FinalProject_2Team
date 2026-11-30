@@ -4248,6 +4248,171 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: Unprocessable Entity
+  /api/v1/consultations/{booking_id}/recordings:
+    post:
+      tags:
+      - 상담 기록
+      summary: 가상 상담 음성 분석 접수 (FR-18)
+      description: 실제 녹음은 올릴 수 없어요. 가상 고정 음성 1개와 virtual=true 확인이 필요해요.
+      operationId: recording_api_v1_consultations__booking_id__recordings_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: booking_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Booking Id
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Body_recording_api_v1_consultations__booking_id__recordings_post'
+      responses:
+        '202':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConsultationNoteOut'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not Found
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Conflict
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unprocessable Entity
+  /api/v1/consultations/{booking_id}/note:
+    get:
+      tags:
+      - 상담 기록
+      summary: 담임 전용 상담 기록 조회 (FR-18)
+      operationId: note_api_v1_consultations__booking_id__note_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: booking_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Booking Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConsultationNoteOut'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not Found
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unprocessable Entity
+    patch:
+      tags:
+      - 상담 기록
+      summary: 상담 기록 수정·확정 (FR-18)
+      operationId: edit_note_api_v1_consultations__booking_id__note_patch
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: booking_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Booking Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConsultationNoteEdit'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConsultationNoteOut'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not Found
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Conflict
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unprocessable Entity
   /health:
     get:
       tags:
@@ -4266,6 +4431,30 @@ paths:
                 title: Response Health Health Get
 components:
   schemas:
+    Action:
+      properties:
+        what:
+          type: string
+          maxLength: 1000
+          minLength: 1
+          title: What
+        who:
+          type: string
+          maxLength: 200
+          minLength: 1
+          title: Who
+        when:
+          type: string
+          maxLength: 200
+          minLength: 1
+          title: When
+      additionalProperties: false
+      type: object
+      required:
+      - what
+      - who
+      - when
+      title: Action
     Album:
       properties:
         total:
@@ -4301,6 +4490,24 @@ components:
       - assignee
       - version
       title: AssignmentView
+    Body_recording_api_v1_consultations__booking_id__recordings_post:
+      properties:
+        file:
+          items:
+            type: string
+            contentMediaType: application/octet-stream
+          type: array
+          maxItems: 1
+          minItems: 1
+          title: File
+        virtual:
+          type: boolean
+          title: Virtual
+      type: object
+      required:
+      - file
+      - virtual
+      title: Body_recording_api_v1_consultations__booking_id__recordings_post
     Body_upload_document_api_v1_documents_post:
       properties:
         file:
@@ -5379,6 +5586,46 @@ components:
       - complete
       - items
       title: ConsentOut
+    ConsultationContent:
+      properties:
+        summary:
+          type: string
+          maxLength: 5000
+          minLength: 1
+          title: Summary
+        parent_concerns:
+          items:
+            type: string
+          type: array
+          maxItems: 20
+          title: Parent Concerns
+        agreed_actions:
+          items:
+            $ref: '#/components/schemas/Action'
+          type: array
+          maxItems: 20
+          title: Agreed Actions
+        sensitive_mentions:
+          items:
+            $ref: '#/components/schemas/SensitiveMention'
+          type: array
+          maxItems: 20
+          title: Sensitive Mentions
+        follow_up_date:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          title: Follow Up Date
+      additionalProperties: false
+      type: object
+      required:
+      - summary
+      - parent_concerns
+      - agreed_actions
+      - sensitive_mentions
+      - follow_up_date
+      title: ConsultationContent
     ConsultationDelayIn:
       properties:
         expected_end_at:
@@ -5457,6 +5704,86 @@ components:
       - mode
       - id
       title: ConsultationModeOut
+    ConsultationNoteEdit:
+      properties:
+        content:
+          $ref: '#/components/schemas/ConsultationContent'
+        confirm:
+          type: boolean
+          title: Confirm
+          default: false
+      additionalProperties: false
+      type: object
+      required:
+      - content
+      title: ConsultationNoteEdit
+    ConsultationNoteOut:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+        booking_id:
+          type: string
+          format: uuid
+          title: Booking Id
+        status:
+          type: string
+          enum:
+          - pending
+          - processing
+          - draft
+          - confirmed
+          - failed
+          title: Status
+        ai_original:
+          anyOf:
+          - additionalProperties: true
+            type: object
+          - type: 'null'
+          title: Ai Original
+        content:
+          anyOf:
+          - $ref: '#/components/schemas/ConsultationContent'
+          - type: 'null'
+        failure_reason:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Failure Reason
+        created_by:
+          type: string
+          format: uuid
+          title: Created By
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+        confirmed_by:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Confirmed By
+        confirmed_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Confirmed At
+      type: object
+      required:
+      - id
+      - booking_id
+      - status
+      - ai_original
+      - content
+      - failure_reason
+      - created_by
+      - created_at
+      - confirmed_by
+      - confirmed_at
+      title: ConsultationNoteOut
     ConsultationOut:
       properties:
         slots:
@@ -8190,6 +8517,26 @@ components:
       required:
       - sent_count
       title: SendResponse
+    SensitiveMention:
+      properties:
+        kind:
+          type: string
+          enum:
+          - health
+          - family
+          - other
+          title: Kind
+        sentence:
+          type: string
+          maxLength: 1000
+          minLength: 1
+          title: Sentence
+      additionalProperties: false
+      type: object
+      required:
+      - kind
+      - sentence
+      title: SensitiveMention
     SlotChoicesIn:
       properties:
         slot_ids:

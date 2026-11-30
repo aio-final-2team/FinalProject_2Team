@@ -481,6 +481,33 @@ CREATE TABLE consultation_bookings (
 CREATE UNIQUE INDEX consultation_bookings_one_per_request
     ON consultation_bookings (request_id) WHERE status = 'confirmed';
 
+ALTER TABLE consultation_bookings ADD CONSTRAINT consultation_bookings_id_org_key UNIQUE (id, org_id);
+CREATE TABLE consultation_notes (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    org_id uuid NOT NULL,
+    booking_id uuid NOT NULL UNIQUE,
+    created_by uuid NOT NULL,
+    status text NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','processing','draft','confirmed','failed')),
+    audio_path text,
+    ai_original jsonb,
+    content jsonb,
+    failure_reason text,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    updated_at timestamptz NOT NULL DEFAULT now(),
+    confirmed_at timestamptz,
+    confirmed_by uuid,
+    FOREIGN KEY (booking_id,org_id) REFERENCES consultation_bookings(id,org_id),
+    FOREIGN KEY (created_by,org_id) REFERENCES users(id,org_id),
+    FOREIGN KEY (confirmed_by,org_id) REFERENCES users(id,org_id),
+    CONSTRAINT consultation_notes_state_check CHECK (
+        (status IN ('pending','processing') AND audio_path IS NOT NULL AND content IS NULL AND ai_original IS NULL)
+        OR (status='failed' AND audio_path IS NOT NULL AND failure_reason IS NOT NULL AND content IS NULL)
+        OR (status='draft' AND audio_path IS NOT NULL AND content IS NOT NULL AND ai_original IS NOT NULL AND jsonb_typeof(content)='object' AND jsonb_typeof(ai_original)='object')
+        OR (status='confirmed' AND content IS NOT NULL AND ai_original IS NOT NULL AND jsonb_typeof(content)='object' AND jsonb_typeof(ai_original)='object'
+            AND confirmed_at IS NOT NULL AND confirmed_by IS NOT NULL)
+    )
+);
+
 -- ─────────────────────────────────────────────
 -- 7. 기억·개인 규칙
 -- ─────────────────────────────────────────────
