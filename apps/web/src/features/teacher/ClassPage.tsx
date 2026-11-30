@@ -3,18 +3,14 @@ import { Link } from "react-router";
 import { useState } from "react";
 import { useDocuments, type Doc } from "@/api/documents";
 import { menuWeek, useNextMeal } from "@/api/meals";
-import { useSession } from "@/app/session";
 import { Icon } from "@/components/Icon";
 import { QueryState } from "@/components/QueryState";
 import { MealRepresentative } from "@/components/MealRepresentative";
-import { UploadSheet } from "./UploadSheet";
 import { dateLabel, todayKST } from "@/domain/notes";
 
 
 /** 식단표 (API 28·29 자료). 가정통신문은 원 일정 화면에 있다. 식단은 식단표 본문 표에서 오늘 또는 가장 가까운 날짜를 읽어 점심·오후 간식으로 나눠 보여 준다. */
 export function ClassPage() {
-  const { user } = useSession();
-  const cid = user?.classroom_ids[0];
   const date = todayKST();
   const meal = useNextMeal(date).data;
   const docs = useDocuments();
@@ -24,15 +20,12 @@ export function ClassPage() {
   const weeks = weekly.filter((d) => menuWeek(d)!.end >= date).sort((a, b) => menuWeek(a)!.start.localeCompare(menuWeek(b)!.start));
   const past = weekly.filter((d) => menuWeek(d)!.end < date).sort((a, b) => menuWeek(b)!.start.localeCompare(menuWeek(a)!.start));
   const guides = menuDocs.filter((d) => !menuWeek(d));
-  const [up, setUp] = useState(false);
   const [morePast, setMorePast] = useState(false);
   const FOLD = 4;
 
   return (
     <div className="mx-auto max-w-[680px] px-4 pb-10">
       <ScreenTop back={{ to: "/teacher/home", label: "홈" }} title="식단표" sub={dateLabel(date)} />
-      <button type="button" onClick={() => setUp(true)} className="mt-3 inline-flex h-10 items-center rounded-md bg-tint px-4 text-callout font-semibold text-accent-ink active:scale-[.97]">자료 올리기</button>
-      <UploadSheet open={up} onClose={() => setUp(false)} classroomId={cid} />
 
       <QueryState queries={[docs]} skeleton={2}>
         <Group title={meal && !meal.today ? "다음 식단" : "오늘 식단"} empty="등록된 식단표가 없어요" count={(meal ? 1 : 0) + weeks.length}>

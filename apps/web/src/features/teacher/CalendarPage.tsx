@@ -6,7 +6,9 @@ import { kstDate, useCalendar, type CalendarItem } from "@/api/staff";
 import { QueryState } from "@/components/QueryState";
 import { ScreenTop } from "@/components/ScreenTop";
 import { StateView } from "@/components/StateView";
+import { useSession } from "@/app/session";
 import { dateLabel } from "@/domain/notes";
+import { UploadSheet } from "./UploadSheet";
 
 const DAYS = 45;
 /** 문서에서 일정을 찾은 위치. 본문이면 알려 줄 게 없어서 숨긴다 */
@@ -17,6 +19,8 @@ export function CalendarPage() {
   const from = kstDate();
   const to = kstDate(DAYS);
   const q = useCalendar(from, to);
+  const { user } = useSession();
+  const [up, setUp] = useState(false);
   const docs = useDocuments();
   const notices = (docs.data ?? []).filter((d) => d.doc_type === "notice" && d.status === "active").sort((a, b) => b.effective_from.localeCompare(a.effective_from));
   const [moreNotice, setMoreNotice] = useState(false);
@@ -27,6 +31,8 @@ export function CalendarPage() {
   return (
     <div className="mx-auto max-w-[680px] px-4 pb-10">
       <ScreenTop back={{ to: "/teacher/home", label: "홈" }} title="원 일정" sub={`가정통신문과 ${dateLabel(from)}부터 ${DAYS}일 동안의 일정이에요`} />
+      <button type="button" onClick={() => setUp(true)} className="mt-3 inline-flex h-10 items-center rounded-md bg-tint px-4 text-callout font-semibold text-accent-ink active:scale-[.97]">자료 올리기</button>
+      <UploadSheet open={up} onClose={() => setUp(false)} classroomId={user?.classroom_ids[0]} />
       {notices.length > 0 && (
         <section className="mt-5" aria-label="가정통신문">
           <h2 className="mb-2 px-1 text-footnote font-semibold text-ink2">가정통신문</h2>
