@@ -88,8 +88,16 @@ export function TeacherHome() {
           <SubButton className="mt-3 w-full rounded-lg !bg-card" onClick={() => nav("/teacher/notes?tab=notes")}>{noteState.action}</SubButton>
         </section>
 
-        <Tile to="/teacher/inbox" icon="inbox" title="받은함" sub={`보호자 이야기 ${inbox.data?.counts.review ?? 0}건`} count={inbox.data?.counts.review ?? 0} tone="bg-lav-tint" />
-        <Tile to="/teacher/care" icon="medication" title="귀가·투약" sub={careOpen ? `확인할 요청 ${careOpen}건` : "확인할 요청이 없어요"} count={careOpen} tone="bg-tint" />
+        <Tile to="/teacher/inbox" icon="inbox" title="받은함" sub={`보호자 이야기 ${inbox.data?.counts.review ?? 0}건`} count={inbox.data?.counts.review ?? 0} tone="bg-lav-tint" wide />
+        {/* 귀가·투약은 확인하면 보호자께 알림이 가는 가벼운 줄로 둔다 */}
+        <Link to="/teacher/care" className="col-span-2 flex min-h-[56px] items-center gap-3 rounded-[20px] bg-tint px-4 py-2.5 transition-transform duration-100 active:scale-[.98]">
+          <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-card text-accent-ink shadow-card"><Icon name="medication" className="size-[18px]" /></span>
+          <span className="min-w-0 flex-1">
+            <b className="block text-callout">{careOpen ? `귀가·투약 ${careOpen}건` : "귀가·투약"}</b>
+            <span className="block truncate text-footnote text-ink2">{careOpen ? "확인하면 보호자께 알림이 가요" : "확인할 요청이 없어요"}</span>
+          </span>
+          <Icon name="chevR" className="size-4 shrink-0 text-ink2" />
+        </Link>
       </div>
 
       <Label>더 보기</Label>

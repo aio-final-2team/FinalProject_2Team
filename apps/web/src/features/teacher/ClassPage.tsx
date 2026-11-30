@@ -11,7 +11,7 @@ import { UploadSheet } from "./UploadSheet";
 import { dateLabel, todayKST } from "@/domain/notes";
 
 
-/** 식단표와 가정통신문 (API 28·29 자료). 식단은 식단표 본문 표에서 오늘 또는 가장 가까운 날짜를 읽어 점심·오후 간식으로 나눠 보여 준다. */
+/** 식단표 (API 28·29 자료). 가정통신문은 원 일정 화면에 있다. 식단은 식단표 본문 표에서 오늘 또는 가장 가까운 날짜를 읽어 점심·오후 간식으로 나눠 보여 준다. */
 export function ClassPage() {
   const { user } = useSession();
   const cid = user?.classroom_ids[0];
@@ -24,15 +24,13 @@ export function ClassPage() {
   const weeks = weekly.filter((d) => menuWeek(d)!.end >= date).sort((a, b) => menuWeek(a)!.start.localeCompare(menuWeek(b)!.start));
   const past = weekly.filter((d) => menuWeek(d)!.end < date).sort((a, b) => menuWeek(b)!.start.localeCompare(menuWeek(a)!.start));
   const guides = menuDocs.filter((d) => !menuWeek(d));
-  const notices = active("notice");
   const [up, setUp] = useState(false);
   const [morePast, setMorePast] = useState(false);
-  const [moreNotice, setMoreNotice] = useState(false);
   const FOLD = 4;
 
   return (
     <div className="mx-auto max-w-[680px] px-4 pb-10">
-      <ScreenTop back={{ to: "/teacher/home", label: "홈" }} title="식단표와 가정통신문" sub={dateLabel(date)} />
+      <ScreenTop back={{ to: "/teacher/home", label: "홈" }} title="식단표" sub={dateLabel(date)} />
       <button type="button" onClick={() => setUp(true)} className="mt-3 inline-flex h-10 items-center rounded-md bg-tint px-4 text-callout font-semibold text-accent-ink active:scale-[.97]">자료 올리기</button>
       <UploadSheet open={up} onClose={() => setUp(false)} classroomId={cid} />
 
@@ -67,10 +65,6 @@ export function ClassPage() {
             {guides.map((d) => <DocRow key={d.id} d={d} />)}
           </Group>
         )}
-        <Group title="가정통신문" empty="등록된 가정통신문이 없어요" count={notices.length}>
-          {(moreNotice ? notices : notices.slice(0, FOLD)).map((d) => <DocRow key={d.id} d={d} />)}
-          {notices.length > FOLD && <li><button type="button" onClick={() => setMoreNotice((v) => !v)} className="h-11 w-full text-footnote font-semibold text-accent-ink">{moreNotice ? "접기" : `${notices.length - FOLD}개 더 보기`}</button></li>}
-        </Group>
       </QueryState>
       
     </div>
