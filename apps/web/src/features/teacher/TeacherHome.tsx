@@ -79,9 +79,9 @@ export function TeacherHome() {
 
       <h2 className="mb-2.5 mt-6 px-1 text-callout font-bold text-ink">오늘 우리 반</h2>
       <div className="grid grid-cols-2 gap-3">
-        <div className="col-span-2"><TodayClass /></div>
+        <TodayClass />
 
-        <section className="col-span-2 rounded-[22px] bg-ok-tint p-4">
+        <section className="col-span-2 rounded-[24px] bg-ok-tint p-4">
           <span className={`inline-flex rounded-full px-2.5 py-1 text-caption font-bold ${allSent ? "bg-card text-ok" : "bg-card text-accent-ink"}`}>알림장</span>
           <h3 className="mt-2 text-headline font-bold">{noteState.title}</h3>
           <p className="mt-1 text-footnote leading-relaxed text-ink2">{noteState.sub}</p>
@@ -111,9 +111,9 @@ function Label({ children }: { children: React.ReactNode }) {
 /** 벤토 칸: 색으로 종류를 나누고, 칸 전체가 눌린다. 개수는 오른쪽 위에 둔다 */
 function Tile({ to, icon, title, sub, count = 0, tone, wide = false }: { to: string; icon: string; title: string; sub: string; count?: number; tone: string; wide?: boolean }) {
   return (
-    <Link to={to} className={`relative flex rounded-[22px] p-4 transition-transform duration-100 active:scale-[.98] ${wide ? "col-span-2 items-center gap-3" : "min-h-[112px] flex-col justify-between"} ${tone}`}>
-      <span className="grid size-10 place-items-center rounded-xl bg-card text-accent-ink shadow-card"><Icon name={icon} className="size-5" /></span>
-      {count > 0 && <span className="absolute right-3.5 top-3.5 grid h-6 min-w-6 place-items-center rounded-full bg-accent px-1.5 text-caption font-bold text-on-accent">{count}</span>}
+    <Link to={to} className={`relative flex rounded-[24px] p-4 transition-transform duration-100 active:scale-[.98] ${wide ? "col-span-2 items-center gap-3" : "min-h-[112px] flex-col justify-between"} ${tone}`}>
+      <span className="grid size-11 place-items-center rounded-2xl bg-card text-accent-ink shadow-card"><Icon name={icon} className="size-5" /></span>
+      {count > 0 && <span className="absolute right-4 top-3 font-display text-[34px] font-bold leading-none tracking-tight text-accent-ink tabular-nums">{count}</span>}
       <span className={wide ? "block" : "mt-3 block"}>
         <b className="block text-callout">{title}</b>
         <span className="block text-footnote text-ink2">{sub}</span>

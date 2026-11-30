@@ -35,44 +35,40 @@ export function TodayClass() {
   const photo = latest?.photos[0];
   const line = firstLine(noticeBody?.chunks?.[0]?.content);
 
+  /* 작은 카드 세 장: 급식(사진), 가정통신문, 반 활동. 홈의 벤토 칸 안에 그대로 들어간다 */
   return (
-    <section aria-label="식단표와 가정통신문">
-      <div className="rounded-[22px] bg-card p-4 shadow-card">
-        <Link to="/teacher/class" className="mb-3 flex items-center justify-between active:opacity-70">
-          <b className="text-callout">식단표와 가정통신문</b>
-          <Icon name="chevR" className="size-4 text-ink2" />
-        </Link>
-        <dl className="grid grid-cols-[6.5rem_minmax(0,1fr)] gap-x-3 gap-y-2.5 text-callout">
-          <dt className="pt-px text-footnote font-bold text-accent-ink">급식</dt>
-          <dd>
-            <Link to="/teacher/class" className="block active:opacity-70">
-              {meal ? `점심 ${meal.lunch}` : "등록된 식단이 없어요"}
-              {meal?.snack && <span className="block text-footnote text-ink2">오후 간식 {meal.snack}</span>}
-            </Link>
-          </dd>
-          <dt className="pt-px text-footnote font-bold text-accent-ink">가정통신문</dt>
-          <dd>
-            <Link to={notice ? `/teacher/class/${notice.id}` : "/teacher/class"} className="block active:opacity-70">
-              <span className="block truncate">{notice ? notice.title : "등록된 가정통신문이 없어요"}</span>
-              {line && <span className="line-clamp-1 text-footnote text-ink2">{line}</span>}
-            </Link>
-          </dd>
-          {latest && (
-            <>
-              <dt className="pt-px text-footnote font-bold text-accent-ink">반 활동</dt>
-              <dd>
-                <Link to="/teacher/feed" className="line-clamp-2 block active:opacity-70">{latest.body}</Link>
-              </dd>
-            </>
-          )}
-        </dl>
-        {(mealImg || photo) && (
-          <div className={`mt-3 grid gap-2 ${mealImg && photo ? "grid-cols-2" : "grid-cols-1"}`}>
-            {mealImg ? <Link to="/teacher/class" className="block overflow-hidden rounded-lg active:opacity-80"><img src={mealImg.fileUrl} alt={`${mealImg.mainDish} 급식 참고 사진`} className="aspect-[16/9] w-full object-cover" /></Link> : null}
-            {photo ? <Link to="/teacher/feed" className="block overflow-hidden rounded-lg active:opacity-80"><AuthPhoto photo={photo} className="aspect-[16/9] w-full" /></Link> : null}
-          </div>
+    <>
+      <Link to="/teacher/class" aria-label="급식" className="flex flex-col gap-2.5 rounded-[24px] bg-card p-3 shadow-card transition-transform duration-100 active:scale-[.98]">
+        {mealImg ? (
+          <img src={mealImg.fileUrl} alt={`${mealImg.mainDish} 급식 참고 사진`} className="aspect-[4/3] w-full rounded-[18px] object-cover" />
+        ) : (
+          <span className="grid aspect-[4/3] w-full place-items-center rounded-[18px] bg-ok-tint text-ok"><Icon name="class" className="size-8" /></span>
         )}
-      </div>
-    </section>
+        <span className="block px-0.5">
+          <b className="text-footnote text-accent-ink">급식</b>
+          <span className="mt-0.5 line-clamp-2 block text-callout font-semibold leading-snug">{meal ? meal.lunch : "등록된 식단이 없어요"}</span>
+          {meal?.snack && <span className="mt-0.5 line-clamp-1 block text-footnote text-ink2">간식 {meal.snack}</span>}
+        </span>
+      </Link>
+
+      <Link to={notice ? `/teacher/class/${notice.id}` : "/teacher/class"} aria-label="가정통신문" className="flex flex-col gap-2.5 rounded-[24px] bg-tint p-4 transition-transform duration-100 active:scale-[.98]">
+        <span className="grid size-11 place-items-center rounded-2xl bg-card text-accent-ink shadow-card"><Icon name="document" className="size-5" /></span>
+        <span className="block">
+          <b className="text-footnote text-accent-ink">가정통신문</b>
+          <span className="mt-0.5 line-clamp-2 block text-callout font-semibold leading-snug">{notice ? notice.title : "등록된 가정통신문이 없어요"}</span>
+          {line && <span className="mt-1 line-clamp-3 block text-footnote leading-relaxed text-ink2">{line}</span>}
+        </span>
+      </Link>
+
+      {latest && (
+        <Link to="/teacher/feed" aria-label="반 활동" className="col-span-2 flex items-center gap-3 rounded-[24px] bg-lav-tint p-3 transition-transform duration-100 active:scale-[.98]">
+          {photo && <AuthPhoto photo={photo} className="aspect-[4/3] w-24 shrink-0 overflow-hidden rounded-[18px]" />}
+          <span className="min-w-0 flex-1 px-1">
+            <b className="text-footnote text-lav">반 활동</b>
+            <span className="mt-0.5 line-clamp-3 block text-callout font-semibold leading-snug">{latest.body}</span>
+          </span>
+        </Link>
+      )}
+    </>
   );
 }
