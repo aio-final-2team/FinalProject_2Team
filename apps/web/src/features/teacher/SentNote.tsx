@@ -1,5 +1,5 @@
 import { useNavigate } from "react-router";
-import { usePhotoUrl } from "@/api/feed";
+import { usePhotoUrl, usePosts } from "@/api/feed";
 import { useNextMeal } from "@/api/meals";
 import { useMealPhoto } from "@/api/mealPhotos";
 import { useNotes } from "@/api/notes";
@@ -30,6 +30,9 @@ export function SentNote({ state, allSent, sentCount }: { state: NoteState; allS
 
   const docMeal = useNextMeal(date).data;
   const mealPhoto = useMealPhoto(docMeal?.date).data;
+  /* 임시: 알림장에 대표 사진이 오기 전에는 팀 서버 원 소식에 올라온 가장 최근 사진을 '임시 사진'으로 보인다 */
+  const posts = usePosts(user ? { kind: "org", id: user.org_id } : undefined).data;
+  const tempPhoto = (posts ?? []).filter((p) => p.status === "published" && p.photos.length > 0).sort((a, b) => b.created_at.localeCompare(a.created_at))[0]?.photos[0];
   const mealSrc = usePhotoUrl(mealPhoto?.file_url ?? "").data;
 
   if (!allSent || !note) {
@@ -55,7 +58,8 @@ export function SentNote({ state, allSent, sentCount }: { state: NoteState; allS
   const confirmed = (note.photos ?? []).filter((x) => !x.review_status || x.review_status === "confirmed");
   const hasRole = confirmed.some((x) => x.role);
   const mealNotePhoto = confirmed.find((x) => x.role === "meal") ?? (!hasRole && confirmed.length >= 2 ? confirmed[0] : undefined);
-  const activityPhoto = confirmed.find((x) => x.role === "activity") ?? (!hasRole ? (confirmed.length >= 2 ? confirmed[1] : confirmed[0]) : undefined);
+  const notePhoto = confirmed.find((x) => x.role === "activity") ?? (!hasRole ? (confirmed.length >= 2 ? confirmed[1] : confirmed[0]) : undefined);
+  const activityPhoto = notePhoto ?? tempPhoto;
 
   return (
     <article aria-label="오늘 알림장" className="overflow-hidden rounded-[24px] bg-card shadow-card">
@@ -72,7 +76,10 @@ export function SentNote({ state, allSent, sentCount }: { state: NoteState; allS
         <div className="mt-4 rounded-xl bg-g p-3.5">
           <p className="mb-2 text-footnote font-semibold text-ink2">오늘의 이야기</p>
           {activityPhoto ? (
-            <AuthPhoto photo={activityPhoto} alt={activityPhoto.alt || "오늘 활동 대표 사진"} className="mb-2.5 aspect-[16/9] w-full overflow-hidden rounded-lg" />
+            <div className="relative mb-2.5">
+              <AuthPhoto photo={activityPhoto} alt={notePhoto?.alt || "오늘 활동 대표 사진"} className="aspect-[16/9] w-full overflow-hidden rounded-lg" />
+              {!notePhoto && <span className="absolute left-2 top-2 rounded-full bg-ink/75 px-2.5 py-1 text-caption font-bold text-card">임시 사진</span>}
+            </div>
           ) : (
             <div className="mb-2.5 grid aspect-[16/9] w-full place-items-center rounded-lg border border-dashed border-line bg-card px-4 text-center">
               <span className="grid justify-items-center gap-1 text-ink2"><Icon name="photo" className="size-6" /><span className="text-footnote leading-snug">오늘 활동 대표 사진은 연결되면 여기에 나와요</span></span>
@@ -98,7 +105,10 @@ export function SentNote({ state, allSent, sentCount }: { state: NoteState; allS
               {mealNotePhoto ? (
                 <AuthPhoto photo={mealNotePhoto} alt={mealNotePhoto.alt || "오늘 급식 사진"} className="mt-2 aspect-[16/9] w-full overflow-hidden rounded-lg" />
               ) : mealPhoto && mealSrc ? (
-                <img src={mealSrc} alt={`${mealPhoto.main_dish} 급식 참고 사진`} className="mt-2 aspect-[16/9] w-full rounded-lg object-cover" />
+                <div className="relative mt-2">
+                  <img src={mealSrc} alt={`${mealPhoto.main_dish} 급식 참고 사진`} className="aspect-[16/9] w-full rounded-lg object-cover" />
+                  <span className="absolute left-2 top-2 rounded-full bg-ink/75 px-2.5 py-1 text-caption font-bold text-card">참고 이미지</span>
+                </div>
               ) : null}
             </div>
           )}
