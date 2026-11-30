@@ -454,6 +454,15 @@ def test_trace_records_first_check_for_evaluation():
     assert note["open_checks"] == []
 
 
+def test_checker_gets_note_date_with_correct_weekday():
+    writer = Script({"child": "내일 준비해요.", "requests": []})
+    checker = Script(OK)
+    [note] = draft_daily_notes(payload([kid("a", "가온", "내일 준비")]), writer, checker)
+    assert note["end"] == "done"
+    assert checker.users[0]["note_date"] == "2026-11-18(수)"
+    assert writer.users[0]["note_date"] == "2026-11-18"
+
+
 def test_stub_and_graph_have_same_common_lines_with_fake_models():
     from app.modules.daily_notes import stub_writer
 

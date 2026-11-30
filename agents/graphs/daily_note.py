@@ -14,6 +14,7 @@ import json
 import os
 import re
 from concurrent.futures import ThreadPoolExecutor
+from datetime import date
 from pathlib import Path
 
 from agents.guardrails.sensitive import mask_sensitive
@@ -263,7 +264,10 @@ def memo_left_out(memo: str, own: list[dict], found: list[dict]) -> bool:
 
 
 def review(model: JsonModel, payload, child, own) -> list[dict]:
+    note_date = payload["note_date"]
+    weekday = "월화수목금토일"[date.fromisoformat(note_date).weekday()]
     user = json.dumps({
+        "note_date": f"{note_date}({weekday})",
         "activities": masked(payload["activities"]), "supplies": masked(payload.get("supplies")),
         "menu": (payload.get("menu") or {}).get("text"),
         "child_memo": masked(child.get("memo") or ""), "requests": masked_requests(child),
