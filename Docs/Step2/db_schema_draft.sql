@@ -837,3 +837,19 @@ CREATE TABLE meal_photos (
     created_at timestamptz NOT NULL DEFAULT now(),
     PRIMARY KEY (org_id, meal_date)
 );
+
+CREATE TABLE growth_videos (
+        id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+        org_id uuid NOT NULL REFERENCES organizations(id),
+        child_id uuid NOT NULL,
+        requester_id uuid NOT NULL,
+        status text NOT NULL DEFAULT 'queued' CHECK (status IN ('queued','running','done','failed','expired')),
+        photo_ids uuid[] NOT NULL CHECK (cardinality(photo_ids) BETWEEN 3 AND 12),
+        storage_path text,
+        size_bytes bigint CHECK (size_bytes > 0),
+        created_at timestamptz NOT NULL DEFAULT now(),
+        error text,
+        FOREIGN KEY (child_id,org_id) REFERENCES children(id,org_id),
+        FOREIGN KEY (requester_id,org_id) REFERENCES users(id,org_id)
+    );
+CREATE UNIQUE INDEX growth_videos_active_idx ON growth_videos(child_id) WHERE status IN ('queued','running');

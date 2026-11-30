@@ -65,6 +65,13 @@ def request_redraft(request_id):
         redraft_request(request_id)
 
 
+@celery_app.task(name="yuchion.growth_video")
+def growth_video(video_id):
+    if enabled():
+        from app.core.growth_videos import run
+        run(video_id)
+
+
 @celery_app.task(name="yuchion.sweep")
 def sweep():
     if enabled():

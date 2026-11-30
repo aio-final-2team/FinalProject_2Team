@@ -21,7 +21,7 @@ from app.mock import seed
 from db.seeds.demo import seed_demo
 
 ROOT = Path(__file__).resolve().parents[3]
-HEAD_CATALOG = {"tables": 34, "views": 2, "triggers": 2, "foreign_keys": 74, "columns": 330}
+HEAD_CATALOG = {"tables": 35, "views": 2, "triggers": 2, "foreign_keys": 77, "columns": 340}
 
 
 def catalog(connection):
@@ -80,7 +80,7 @@ def test_upgrade_downgrade_upgrade(db_engine, alembic_config):
     command.upgrade(alembic_config, "head")
     with db_engine.connect() as connection:
         assert dict(catalog(connection)) == first_catalog
-        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0023"
+        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0024"
     assert schema_dump() == first_dump
 
     # 최신 설계를 직접 적용한 스키마도 마이그레이션 head와 같아야 한다.
@@ -141,7 +141,7 @@ def test_child_memos_backfill_constraints_and_revision_round_trip(db_engine, ale
     command.upgrade(alembic_config, "head")
     with db_engine.begin() as connection:
         assert dict(catalog(connection)) == HEAD_CATALOG
-        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0023"
+        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0024"
         assert dict(connection.execute(text("SELECT * FROM daily_note_inputs WHERE id=:id"),
                                        {"id": before["id"]}).mappings().one()) == {**before, "child_memos": []}
         connection.execute(text("DELETE FROM daily_note_inputs"))
@@ -642,3 +642,38 @@ def test_neighborhood_migration_defaults_constraints_events_and_roundtrip(seeded
         assert connection.scalar(text("SELECT count(*) FROM events WHERE action LIKE 'neighborhood_%'")) == 0
         assert connection.scalar(text("SELECT action FROM events WHERE id=:id"), {"id": event}) == "created"
     command.upgrade(alembic_config, "head")
+
+
+def test_growth_video_migration_constraints_and_roundtrip(seeded_db, alembic_config):
+    command.downgrade(alembic_config, "0023")
+    seeded_db.dispose()
+    previous = schema_dump()
+    command.upgrade(alembic_config, "head")
+    with seeded_db.begin() as connection:
+        video_id = connection.scalar(text("""
+            INSERT INTO growth_videos(org_id,child_id,requester_id,photo_ids)
+            VALUES (:org,:child,:user,:photos) RETURNING id
+        """), {"org": seed.ORG, "child": seed.CHILD, "user": seed.PARENT,
+               "photos": [seed.demo_id(f"f0{n}") for n in range(1, 4)]})
+        assert connection.scalar(text("SELECT status FROM growth_videos WHERE id=:id"), {"id": video_id}) == "queued"
+        invalid = [("status", "unknown"), ("photo_ids", []), ("photo_ids", [seed.demo_id("f01")] * 13),
+                   ("size_bytes", -1), ("requester_id", seed.NEIGHBORHOOD_PARENT), ("child_id", seed.NEIGHBORHOOD_CHILD)]
+        for field, value in invalid:
+            with pytest.raises(IntegrityError), connection.begin_nested():
+                connection.execute(text(f"UPDATE growth_videos SET {field}=:value WHERE id=:id"),
+                                   {"value": value, "id": video_id})
+        with pytest.raises(IntegrityError), connection.begin_nested():
+            connection.execute(text("""
+                INSERT INTO growth_videos(org_id,child_id,requester_id,photo_ids)
+                SELECT org_id,child_id,requester_id,photo_ids FROM growth_videos WHERE id=:id
+            """), {"id": video_id})
+        for status in ("running", "done", "failed", "expired"):
+            connection.execute(text("UPDATE growth_videos SET status=:status WHERE id=:id"),
+                               {"status": status, "id": video_id})
+    command.downgrade(alembic_config, "0023")
+    seeded_db.dispose()
+    assert schema_dump() == previous
+    command.upgrade(alembic_config, "head")
+    with seeded_db.connect() as connection:
+        assert dict(catalog(connection)) == HEAD_CATALOG
+        assert connection.scalar(text("SELECT count(*) FROM growth_videos")) == 0

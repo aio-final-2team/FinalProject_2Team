@@ -30,11 +30,14 @@ def feed_backend(request, monkeypatch, tmp_path, _reset_store):
         from app.core import users
         from app.modules.feed import feed as db_feed
         modules = users, db_feed
+        from app.modules.feed import growth_videos
     else:
         store.reset()
         modules = store, feed
+        from app.mock import growth_videos
     for name, module in zip(("users", "feed"), modules, strict=True):
         monkeypatch.setattr(backend, name, module)
+    monkeypatch.setattr(backend, "growth_videos", growth_videos)
     return request.param
 
 
@@ -617,3 +620,187 @@ def test_neighborhood_seed_is_symmetric_and_keeps_changes(client, parent, direct
             assert connection.execute(text("SELECT share_neighborhood,status FROM feed_posts WHERE id=:id"),
                                       {"id": shared}).one() == (False, "hidden")
     assert client.get(NEIGHBORHOOD, headers=peer).json()["total"] == 0
+
+
+VIDEO_CREATE = f"{BASE}/children/{seed.CHILD}/growth-videos"
+
+
+@pytest.fixture
+def video_queue(monkeypatch):
+    from app.core import jobs
+    captured, original = [], jobs.dispatch
+    monkeypatch.setenv("GROWTH_VIDEO_TEST_SECONDS", "1")
+    monkeypatch.setattr(jobs, "dispatch", lambda *args: captured.append(args[:2]))
+    return captured, original
+
+
+def video_row(video_id):
+    with backend.growth_videos.session(seed.CHILD) as videos:
+        return videos.get(UUID(str(video_id)))
+
+
+def test_growth_video_permissions_minimum_and_recent_twelve_in_time_order(client, parent, parent_other, teacher,
+                                                                        director, video_queue, feed_backend):
+    err(client.post(VIDEO_CREATE), 401, "UNAUTHENTICATED")
+    for actor in (parent_other, teacher, director):
+        err(client.post(VIDEO_CREATE, headers=actor), 403, "FORBIDDEN")
+    err(client.post(VIDEO_CREATE, headers=neighbor(client)), 404, "NOT_FOUND")
+    err(client.post(f"{BASE}/children/{uuid4()}/growth-videos", headers=parent), 404, "NOT_FOUND")
+    err(client.post(VIDEO_CREATE, headers=parent), 422, "VALIDATION_FAILED")
+    first = post(client, parent, tags=[[seed.CHILD]] * 3)
+    second = post(client, parent, root=ORG, tags=[[seed.CHILD]] * 10)
+    post(client, parent, root=ORG, tags=[[]])
+    result = client.post(VIDEO_CREATE, headers=parent)
+    assert result.status_code == 202 and result.json()["status"] == "queued", result.text
+    row = video_row(result.json()["id"])
+    assert [str(p) for p in row["photo_ids"]] == [first["photos"][-2]["id"], first["photos"][-1]["id"],
+                                                 *(p["id"] for p in second["photos"])]
+    assert len(video_queue[0]) == 1 and "photo_ids" not in result.json() and "storage_path" not in result.json()
+    unlink(feed_backend, seed.CHILD, seed.PARENT)
+    err(client.post(VIDEO_CREATE, headers=parent), 403, "FORBIDDEN")
+
+
+def test_growth_video_concurrent_reuse_worker_dispatch_and_broker_failure(client, parent, video_queue,
+                                                                       feed_backend, monkeypatch):
+    from app import worker
+    from app.core import growth_videos, jobs
+    post(client, parent, tags=[[seed.CHILD]] * 3)
+    user, barrier = backend.users.get_user(seed.PARENT), Barrier(4)
+    def submit(_):
+        barrier.wait(timeout=10)
+        return growth_videos.create(user, seed.CHILD)
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        rows = list(pool.map(submit, range(4)))
+    video_id = rows[0][0]["id"]
+    assert len({r[0]["id"] for r in rows}) == 1 and sum(r[1] for r in rows) == 1
+    assert client.post(VIDEO_CREATE, headers=parent).json()["id"] == str(video_id) and not video_queue[0]
+    with backend.growth_videos.session(seed.CHILD) as videos:
+        row = videos.get(video_id)
+        row["status"] = "running"
+        videos.save(row)
+    assert client.post(VIDEO_CREATE, headers=parent).json()["status"] == "running"
+    monkeypatch.setattr(worker.growth_video, "apply_async", lambda **kw: (_ for _ in ()).throw(ConnectionError("[TEST] secret")))
+    jobs.publish("growth_video", video_id)
+    assert client.get(f"{BASE}/growth-videos/{video_id}", headers=parent).json()["status"] == "failed"
+    assert "secret" not in client.get(f"{BASE}/growth-videos/{video_id}", headers=parent).text
+    # 새 작업은 커밋된 ID만 큐에 보내요. 실제 브로커에는 접속하지 않아요.
+    calls = []
+    monkeypatch.setattr(worker.growth_video, "apply_async", lambda **kw: calls.append(kw))
+    monkeypatch.setattr(jobs, "settings", replace(jobs.settings, data_backend="db", run_in="worker"))
+    monkeypatch.setattr(jobs, "dispatch", video_queue[1])
+    result = client.post(VIDEO_CREATE, headers=parent)
+    assert result.status_code == 202 and calls == [{"args": [result.json()["id"]], "retry": False}]
+    monkeypatch.setattr(worker, "enabled", lambda: True)
+    monkeypatch.setattr(growth_videos, "encode", lambda *args: (_ for _ in ()).throw(ValueError("[TEST] corrupt")))
+    worker.growth_video.apply(args=[result.json()["id"]]).get()
+    assert video_row(result.json()["id"])["status"] == "failed"
+    assert not list(media.path("").rglob("*.mp4"))
+
+
+def test_growth_video_real_ffmpeg_private_file_and_other_guardian(client, parent, parent_other, teacher,
+                                                               director, video_queue, feed_backend, monkeypatch):
+    import subprocess
+    import imageio_ffmpeg
+    from app.core import jobs
+    monkeypatch.setattr(jobs, "dispatch", video_queue[1])
+    post(client, parent, tags=[[seed.CHILD]] * 3)
+    result = client.post(VIDEO_CREATE, headers=parent)
+    assert result.status_code == 202, result.text
+    video_id = result.json()["id"]
+    url = f"{BASE}/growth-videos/{video_id}"
+    detail = client.get(url, headers=parent).json()
+    assert detail["status"] == "done", detail
+    file = client.get(detail["file_url"], headers=parent)
+    assert file.status_code == 200 and b"ftyp" in file.content[:32]
+    assert file.headers["content-type"] == "video/mp4" and file.headers["cache-control"] == "private, no-store"
+    assert len(file.content) == detail["size_bytes"]
+    path = media.path(video_row(video_id)["storage_path"])
+    reader = imageio_ffmpeg.read_frames(str(path))
+    metadata = next(reader)
+    frames = list(reader)
+    assert metadata["codec"] == "h264" and metadata["size"] == (1280, 720)
+    expected_seconds = (len(video_row(video_id)["photo_ids"]) + 1) * 0.5
+    assert metadata["duration"] == pytest.approx(expected_seconds, abs=0.05)
+    assert len(frames) == pytest.approx(expected_seconds * 25, abs=1)
+    probe = subprocess.run([imageio_ffmpeg.get_ffmpeg_exe(), "-i", str(path), "-f", "null", "-"],
+                           capture_output=True, text=True, check=True)
+    assert "Audio:" not in probe.stderr
+    for actor in (parent_other, teacher, director):
+        err(client.get(url, headers=actor), 403, "FORBIDDEN")
+        err(client.get(url + "/file", headers=actor), 403, "FORBIDDEN")
+    for suffix in ("", "/file"):
+        err(client.get(url + suffix), 401, "UNAUTHENTICATED")
+        err(client.get(url + suffix, headers=neighbor(client)), 404, "NOT_FOUND")
+    if feed_backend == "mock":
+        store.state().children[seed.CHILD].guardian_ids.append(seed.PARENT_OTHER)
+    else:
+        with transaction() as connection:
+            connection.execute(text("INSERT INTO child_guardians(child_id,org_id,user_id,relation) VALUES (:child,:org,:user,'other')"),
+                               {"child": seed.CHILD, "org": seed.ORG, "user": seed.PARENT_OTHER})
+    assert client.get(url + "/file", headers=parent_other).content == file.content
+    unlink(feed_backend, seed.CHILD, seed.PARENT)
+    err(client.get(url + "/file", headers=parent), 403, "FORBIDDEN")
+    assert client.get(url, headers=parent_other).json()["status"] == "expired" and not path.exists()
+
+
+@pytest.mark.parametrize("change", ["hidden", "deleted", "scope", "missing"])
+def test_growth_video_rechecks_every_source_and_expires_queued_and_done(client, parent, parent_other, director,
+                                                                     video_queue, feed_backend, monkeypatch, change):
+    from app.core import growth_videos
+    scope(client, parent_other, seed.demo_id("503"), "org")
+    own = post(client, parent_other, root=ORG, tags=[[seed.CHILD, seed.demo_id("503")]] * 3)
+    video_id = client.post(VIDEO_CREATE, headers=parent).json()["id"]
+    monkeypatch.setattr(growth_videos, "encode", lambda paths, output: (output.parent.mkdir(parents=True, exist_ok=True),
+                                                                     output.write_bytes(b"[TEST] video")))
+    growth_videos.run(video_id)
+    path = media.path(video_row(video_id)["storage_path"])
+    assert path.exists()
+    queued = client.post(VIDEO_CREATE, headers=parent).json()["id"]
+    if change == "hidden":
+        assert client.patch(f"{BASE}/posts/{own['id']}", headers=director, json={"status": "hidden"}).status_code == 200
+    elif change == "deleted":
+        assert client.delete(f"{BASE}/posts/{own['id']}", headers=parent_other).status_code == 204
+    elif change == "scope":
+        assert scope(client, parent_other, seed.demo_id("503"), "family").status_code == 200
+    else:
+        photo = backend.feed.file(backend.users.get_user(seed.PARENT), UUID(own["photos"][0]["id"]))
+        media.remove(photo["storage_path"])
+    url = f"{BASE}/growth-videos/{video_id}"
+    assert client.get(url + "/file", headers=parent).status_code == 404
+    detail = client.get(url, headers=parent).json()
+    assert detail["status"] == "expired" and detail["file_url"] is None and "다시" in detail["error"]
+    assert not path.exists() and client.get(url, headers=parent).json() == detail
+    growth_videos.run(queued)
+    assert video_row(queued)["status"] == "expired"
+
+
+def test_growth_video_withdrawal_removes_finished_queued_and_inflight_files(client, parent, video_queue,
+                                                                         feed_backend, monkeypatch):
+    from app.core import growth_videos
+    from app.maintenance import withdraw_child
+    post(client, parent, tags=[[seed.CHILD]] * 3)
+    monkeypatch.setattr(growth_videos, "encode", lambda paths, output: (output.parent.mkdir(parents=True, exist_ok=True),
+                                                                     output.write_bytes(b"[TEST] video")))
+    done = client.post(VIDEO_CREATE, headers=parent).json()["id"]
+    growth_videos.run(done)
+    path = media.path(video_row(done)["storage_path"])
+    running = client.post(VIDEO_CREATE, headers=parent).json()["id"]
+    def withdraw_during_render(paths, output):
+        output.write_bytes(b"[TEST] incomplete")
+        if feed_backend == "db":
+            assert len(withdraw_child.withdraw(seed.CHILD)["growth_video_ids"]) == 2
+            assert path.exists() and video_row(done)["status"] == "done"
+            withdraw_child.withdraw(seed.CHILD, apply=True)
+            assert not withdraw_child.pending(withdraw_child.withdraw(seed.CHILD, apply=True))
+        else:
+            # DB 유지보수의 같은 영상 삭제 훅을 모의 저장소에도 적용해요.
+            names = backend.growth_videos.delete_child(None, seed.CHILD)
+            withdraw_child.remove_files([name for name in names if name])
+            store.state().children[seed.CHILD].guardian_ids.clear()
+    monkeypatch.setattr(growth_videos, "encode", withdraw_during_render)
+    growth_videos.run(running)
+    assert video_row(done) is None and video_row(running) is None and not path.exists()
+    assert not list(media.path("").rglob("*.mp4"))
+    for video_id in (done, running):
+        err(client.get(f"{BASE}/growth-videos/{video_id}", headers=parent), 404, "NOT_FOUND")
+    growth_videos.run(running)

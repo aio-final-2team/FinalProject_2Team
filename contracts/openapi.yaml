@@ -4250,6 +4250,148 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: Unprocessable Entity
+  /api/v1/children/{child_id}/growth-videos:
+    post:
+      tags:
+      - 성장 영상
+      summary: Create
+      operationId: create_api_v1_children__child_id__growth_videos_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: child_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Child Id
+      responses:
+        '202':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GrowthVideo'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not Found
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unprocessable Entity
+  /api/v1/growth-videos/{video_id}:
+    get:
+      tags:
+      - 성장 영상
+      summary: Detail
+      operationId: detail_api_v1_growth_videos__video_id__get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: video_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Video Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GrowthVideo'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not Found
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unprocessable Entity
+  /api/v1/growth-videos/{video_id}/file:
+    get:
+      tags:
+      - 성장 영상
+      summary: File
+      operationId: file_api_v1_growth_videos__video_id__file_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: video_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Video Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            video/mp4:
+              schema:
+                type: string
+                format: binary
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not Found
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unprocessable Entity
   /health:
     get:
       tags:
@@ -6010,6 +6152,51 @@ components:
       - quote
       - is_current
       title: EvidenceView
+    GrowthVideo:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+        child_id:
+          type: string
+          format: uuid
+          title: Child Id
+        status:
+          type: string
+          enum:
+          - queued
+          - running
+          - done
+          - failed
+          - expired
+          title: Status
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+        size_bytes:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Size Bytes
+        error:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Error
+        file_url:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: File Url
+      type: object
+      required:
+      - id
+      - child_id
+      - status
+      - created_at
+      title: GrowthVideo
     HidePost:
       properties:
         status:
