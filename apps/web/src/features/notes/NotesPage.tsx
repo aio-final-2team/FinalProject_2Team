@@ -17,6 +17,8 @@ import { useToast } from "@/components/Toast";
 import { useAllCards } from "@/api/cards";
 import { COMMON_KEYS, NOTE_STATUS, checkTitle, dateLabel, itemLabel, nameI, noMd, todayKST, type DailyNote, type NoteItem } from "@/domain/notes";
 import { PhotoSuggestions } from "./PhotoSuggestions";
+import { PhotoOrganizer } from "./photos/PhotoOrganizer";
+import { ConfirmedPhotos } from "./photos/ConfirmedPhotos";
 import { RecordSheet } from "@/features/records/RecordSheet";
 import { useRecords } from "@/features/records/store";
 
@@ -191,6 +193,7 @@ function Compose({ onStarted }: { onStarted: (id: string) => void }) {
       <input value={supplies} maxLength={2000} onChange={(e) => setSupplies(e.target.value)} placeholder="예: 11/27(금) 김장 체험: 앞치마, 팔토시" className={`${field} h-12 border-line`} />
       {(activities || supplies) && <p className="mt-1.5 px-1 text-caption text-ink2">적은 내용은 이 기기에 임시 저장돼요</p>}
 
+      <PhotoOrganizer cid={cid} date={date} />
       <PhotoSuggestions />
 
       <Label>
@@ -585,6 +588,7 @@ function Review({ notes }: { notes: DailyNote[] }) {
       {/* A-07 일괄 발송 시트 */}
       <Sheet open={sheet} onClose={() => setSheet(false)} title={`${notes.length}명에게 한 번에 보내기`}>
         <p className="text-footnote text-ink2">반 전체 {notes.length}명에게 보내요. 아이별 내용은 그 아이의 보호자에게만 가요. 보낸 뒤에는 정정으로만 고칠 수 있어요</p>
+        <ConfirmedPhotos cid={cid} date={date} compact />
         {common.length > 0 && (
           <div className="grid gap-1 rounded-lg bg-g p-3 text-callout">
             <b className="text-headline">함께 보낼 공통 내용</b>

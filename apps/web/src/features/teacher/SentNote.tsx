@@ -5,6 +5,9 @@ import { useMealPhoto } from "@/api/mealPhotos";
 import { useNotes } from "@/api/notes";
 import { useSession } from "@/app/session";
 import { AuthPhoto } from "@/components/AuthPhoto";
+import { NotePhotoImg } from "@/components/NotePhotoImg";
+import { useAiPhotoBatch } from "@/api/virtualPhotos";
+import { useNotePhotoSelection } from "@/features/notes/photos/selection";
 import { SubButton } from "@/components/Dock";
 import { Icon } from "@/components/Icon";
 import { noMd, todayKST } from "@/domain/notes";
@@ -59,7 +62,12 @@ export function SentNote({ state, allSent, sentCount }: { state: NoteState; allS
   const hasRole = confirmed.some((x) => x.role);
   const mealNotePhoto = confirmed.find((x) => x.role === "meal") ?? (!hasRole && confirmed.length >= 2 ? confirmed[0] : undefined);
   const notePhoto = confirmed.find((x) => x.role === "activity") ?? (!hasRole ? (confirmed.length >= 2 ? confirmed[1] : confirmed[0]) : undefined);
-  const activityPhoto = notePhoto ?? tempPhoto;
+  /* 이 기기에서 선생님이 확정한 대표 사진(서버 사진 칸이 생기기 전까지) */
+  const [sel] = useNotePhotoSelection(user?.classroom_ids[0], date);
+  const picks = useAiPhotoBatch(date).data;
+  const localRep = sel.confirmed ? picks?.find((p) => p.id === sel.repId) : undefined;
+  const activityUrl = notePhoto?.file_url ?? localRep?.url ?? tempPhoto?.file_url;
+  const isTemp = !notePhoto && !localRep;
 
   return (
     <article aria-label="오늘 알림장" className="overflow-hidden rounded-[24px] bg-card shadow-card">
@@ -85,14 +93,14 @@ export function SentNote({ state, allSent, sentCount }: { state: NoteState; allS
         <div className={`mt-3 grid gap-2.5 ${meal ? "grid-cols-2" : "grid-cols-1"}`}>
           <section aria-label="오늘의 이야기" className="overflow-hidden rounded-xl bg-g">
             <div className="relative">
-              {activityPhoto ? (
-                <AuthPhoto photo={activityPhoto} alt={notePhoto?.alt || "오늘 활동 대표 사진"} className="aspect-[4/3] w-full overflow-hidden" />
+              {activityUrl ? (
+                <NotePhotoImg url={activityUrl} alt={notePhoto?.alt || "오늘 활동 대표 사진"} className="aspect-[4/3] w-full overflow-hidden" />
               ) : (
                 <div className="grid aspect-[4/3] w-full place-items-center bg-tint px-3 text-center">
                   <span className="grid justify-items-center gap-1 text-ink2"><Icon name="photo" className="size-6" /><span className="text-caption leading-snug">활동 대표 사진은 연결되면 여기에 나와요</span></span>
                 </div>
               )}
-              <span className="absolute left-2 top-2 rounded-full bg-ink/75 px-2.5 py-1 text-caption font-bold text-card">{notePhoto ? "활동 사진" : "활동 임시 사진"}</span>
+              <span className="absolute left-2 top-2 rounded-full bg-ink/75 px-2.5 py-1 text-caption font-bold text-card">{isTemp ? "활동 임시 사진" : "활동 사진"}</span>
             </div>
             <div className="px-3 py-2.5">
               <p className="font-display text-footnote font-bold text-accent-ink">오늘의 이야기</p>
