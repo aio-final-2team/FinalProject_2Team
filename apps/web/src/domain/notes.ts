@@ -59,6 +59,8 @@ export type DailyNotePhoto = {
   id: string;
   file_url: string;
   alt?: string | null;
+  /** 식단 사진인지 활동 대표 사진인지. 구분이 없으면 첫 장은 식단, 둘째 장은 활동으로 본다 */
+  role?: "meal" | "activity";
   review_status?: "suggested" | "needs_check" | "confirmed";
 };
 

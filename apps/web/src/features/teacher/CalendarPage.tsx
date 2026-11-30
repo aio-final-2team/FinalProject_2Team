@@ -1,25 +1,58 @@
+import { useState } from "react";
 import { Link } from "react-router";
+import { useDocuments } from "@/api/documents";
+import { Icon } from "@/components/Icon";
 import { kstDate, useCalendar, type CalendarItem } from "@/api/staff";
 import { QueryState } from "@/components/QueryState";
 import { ScreenTop } from "@/components/ScreenTop";
 import { StateView } from "@/components/StateView";
+import { useSession } from "@/app/session";
 import { dateLabel } from "@/domain/notes";
+import { UploadSheet } from "./UploadSheet";
 
 const DAYS = 45;
 /** 문서에서 일정을 찾은 위치. 본문이면 알려 줄 게 없어서 숨긴다 */
 const place = (i: CalendarItem) => (i.location === "본문" || /^\d+\s*쪽$/.test(i.location) ? "" : i.location);
 
-/** 원 일정. 오늘부터 45일 동안 원 자료에 적힌 일정을 날짜순으로 보여 준다 */
+/** 원 일정. 가정통신문과 함께, 오늘부터 45일 동안 원 자료에 적힌 일정을 날짜순으로 보여 준다 */
 export function CalendarPage() {
   const from = kstDate();
   const to = kstDate(DAYS);
   const q = useCalendar(from, to);
+  const { user } = useSession();
+  const [up, setUp] = useState(false);
+  const docs = useDocuments();
+  const notices = (docs.data ?? []).filter((d) => d.doc_type === "notice" && d.status === "active").sort((a, b) => b.effective_from.localeCompare(a.effective_from));
+  const [moreNotice, setMoreNotice] = useState(false);
+  const FOLD = 3;
   const days = new Map<string, CalendarItem[]>();
   (q.data ?? []).forEach((i) => days.set(i.date, [...(days.get(i.date) ?? []), i]));
 
   return (
     <div className="mx-auto max-w-[680px] px-4 pb-10">
-      <ScreenTop back={{ to: "/teacher/home", label: "홈" }} title="원 일정" sub={`${dateLabel(from)}부터 ${DAYS}일 동안의 일정이에요`} />
+      <ScreenTop back={{ to: "/teacher/home", label: "홈" }} title="원 일정" sub={`가정통신문과 ${dateLabel(from)}부터 ${DAYS}일 동안의 일정이에요`} />
+      <button type="button" onClick={() => setUp(true)} className="mt-3 inline-flex h-10 items-center rounded-md bg-tint px-4 text-callout font-semibold text-accent-ink active:scale-[.97]">자료 올리기</button>
+      <UploadSheet open={up} onClose={() => setUp(false)} classroomId={user?.classroom_ids[0]} />
+      {notices.length > 0 && (
+        <section className="mt-5" aria-label="가정통신문">
+          <h2 className="mb-2 px-1 text-footnote font-semibold text-ink2">가정통신문</h2>
+          <ul className="overflow-hidden rounded-lg bg-card shadow-card [&>li+li]:border-t [&>li+li]:border-sep">
+            {(moreNotice ? notices : notices.slice(0, FOLD)).map((d) => (
+              <li key={d.id}>
+                <Link to={`/teacher/class/${d.id}`} className="flex items-center gap-3 px-3 py-3 active:bg-fill">
+                  <span className="grid size-9 shrink-0 place-items-center rounded-md bg-fill"><Icon name="document" className="size-5" /></span>
+                  <span className="min-w-0 flex-1">
+                    <b className="block truncate text-callout">{d.title}</b>
+                    <span className="text-caption text-ink2">{d.effective_from}부터</span>
+                  </span>
+                  <Icon name="chevR" className="size-4 shrink-0 text-ink2" />
+                </Link>
+              </li>
+            ))}
+            {notices.length > FOLD && <li><button type="button" onClick={() => setMoreNotice((v) => !v)} className="h-11 w-full text-footnote font-semibold text-accent-ink">{moreNotice ? "접기" : `${notices.length - FOLD}개 더 보기`}</button></li>}
+          </ul>
+        </section>
+      )}
       <QueryState queries={[q]} skeleton={3} errorTitle="일정을 불러오지 못했어요">
         {days.size === 0 ? (
           <div className="mt-6">
