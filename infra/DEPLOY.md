@@ -251,11 +251,13 @@ LangSmith에는 모델에 보낸 글이 그대로 남아요. 문의·민원 글�
 
 ### 5-6. 서버 안에서 얼굴 찾기
 
-사진 엔진은 기본 `PHOTO_AI_BACKEND=fixture`로 가상 사진 고정값만 읽어요.
-실제 모델은 `.env.server`에 `INSTALL_PHOTO_AI=1`과 `PHOTO_AI_BACKEND=insightface`를 넣고
-api 이미지를 다시 빌드해요. api·worker는 같은 이미지와 환경을 써요.
-빌드할 때 공식 buffalo_l 묶음에서 `det_10g.onnx`·`w600k_r50.onnx`만 남겨요.
+사진 엔진이 사진을 받으면 서버 안의 모델로 얼굴을 찾아요. 배포 설정에서는 기본으로 켜져 있어요.
+`INSTALL_PHOTO_AI=1`·`PHOTO_AI_BACKEND=insightface`가 기본이며, api·worker는 같은 이미지와 환경을 써요.
+끄려면 `.env.server`에 `INSTALL_PHOTO_AI=0`과 `PHOTO_AI_BACKEND=off`를 같이 넣고 api 이미지를 다시 빌드해요.
+빌드할 때 공식 buffalo_l 묶음에서 `det_10g.onnx`·`w600k_r50.onnx`만 남기며, 두 파일을 쓰기 전에 SHA-256을 확인해요. 다르면 빌드가 실패해요.
 `PHOTO_MODEL_DIR` 아래 `models/buffalo_l/`이 모델 폴더예요. 실행 중 내려받거나 외부로 사진을 보내지 않아요.
+모델은 처음 얼굴을 찾을 때 그 프로세스에만 올라가요. 11/30 실측에서 두 모델을 띄운 프로세스의 최대 메모리는 약 670MB, CPU로 사진 한 장은 약 1초였어요.
+이미지에 사진 AI 패키지 없이 `PHOTO_AI_BACKEND=insightface`를 고르면 첫 사진에서 오류가 나요.
 `PHOTO_AI_BACKEND=off`면 흐림만 보고 얼굴은 찾지 않아요.
 공개 가중치는 비상업 연구용이에요. **실서비스 전 상용 라이선스 또는 다른 모델로 교체(인터페이스 그대로)**해야 해요.
 이 단계는 엔진 준비이며 사진 API·피드 연결은 다음 단계예요.
