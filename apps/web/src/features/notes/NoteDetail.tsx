@@ -1,5 +1,5 @@
 import { ScreenTop } from "@/components/ScreenTop";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { QueryState } from "@/components/QueryState";
 import { Link, useNavigate, useParams } from "react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -72,6 +72,7 @@ function Detail({ note, notes, name, names }: { note: DailyNote; notes: DailyNot
     patch.mutate(
       { id: note.id, body },
       {
+        onSettled: () => { lock.current = false; },
         onSuccess: () => {
           setErr("");
           if (done) toast({ kind: "ok", title: done });
@@ -130,23 +131,31 @@ function Detail({ note, notes, name, names }: { note: DailyNote; notes: DailyNot
     setAdded(false);
     save({ content: { items: nextItems }, resolved_checks: open.filter((c) => c.item_key === items[i].key).map((c) => c.id) }, "고친 내용을 저장했어요");
   };
+  /* 확인·확인 취소·되돌리기가 같은 순간 두 번 눌려도 요청은 한 번만 보낸다(알림장 이력이 불어나지 않게) */
+  const lock = useRef(false);
+  const once = (run: () => void) => {
+    if (lock.current) return;
+    lock.current = true;
+    run();
+  };
   const confirm = () =>
-    patch.mutate(
+    once(() => patch.mutate(
       { id: note.id, body: { confirm: true } },
       {
+        onSettled: () => { lock.current = false; },
         onSuccess: () => {
           toast({
             kind: "undo",
             title: `${nameI(name)} 알림장을 확인했어요`,
             sub: "보내기 전까지 다시 고칠 수 있어요",
-            action: { label: "되돌리기", run: () => patch.mutate({ id: note.id, body: { confirm: false } }) },
+            action: { label: "되돌리기", run: () => once(() => patch.mutate({ id: note.id, body: { confirm: false } }, { onSettled: () => { lock.current = false; } })) },
           });
           if (next) nav(`/teacher/notes/${next.id}`);
           else nav("/teacher/notes?tab=notes");
         },
         onError: (e) => setErr(e instanceof ApiError ? e.message : "확인하지 못했어요. 다시 눌러 주세요."),
       },
-    );
+    ));
 
   const st = NOTE_STATUS[note.status];
   return (
@@ -299,7 +308,7 @@ function Detail({ note, notes, name, names }: { note: DailyNote; notes: DailyNot
       {!locked && (
         <Dock reason={open.length ? `확인할 곳 ${open.length}개를 먼저 정리해 주세요` : note.status === "ready" ? "확인했어요. 반 전체를 보낼 때 함께 나가요" : undefined} reasonIcon={open.length ? "lock" : "check"}>
           {note.status === "ready" ? (
-            <SubButton tone="gray" className="h-[52px] w-full" onClick={() => save({ confirm: false }, "확인을 취소했어요")}>
+            <SubButton tone="gray" className="h-[52px] w-full" disabled={patch.isPending} onClick={() => once(() => save({ confirm: false }, "확인을 취소했어요"))}>
               확인 취소하기
             </SubButton>
           ) : (

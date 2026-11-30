@@ -352,7 +352,10 @@ function Review({ notes }: { notes: DailyNote[] }) {
   const notReady = notes.filter((n) => n.status === "needs_check" || n.status === "draft").length;
 
   /* 한꺼번에 확인하는 API가 없어서 아이마다 PATCH를 차례로 부른다 */
+  const cleanLock = useRef(false); /* 한 번에 확인을 두 번 눌러도 알림장마다 확인은 한 번만 보낸다 */
   const confirmClean = async () => {
+    if (cleanLock.current) return;
+    cleanLock.current = true;
     setBusy(true);
     let ok = 0;
     for (const n of clean) {
@@ -364,14 +367,18 @@ function Review({ notes }: { notes: DailyNote[] }) {
       }
     }
     setBusy(false);
+    cleanLock.current = false;
     toast({ kind: "ok", title: `${ok}명 알림장을 확인했어요` });
   };
 
   /* 기록 없는 아이에게 한 줄을 쓰면 오늘 기록에도 남기고, 그 아이 알림장에 child 줄로 넣는다 */
+  const writing = useRef(new Set<string>()); /* 같은 아이에게 한 줄이 두 번 들어가 오늘 기록이 겹쳐 쌓이지 않게 */
   const writeLine = (n: DailyNote, text: string) => {
+    if (writing.current.has(n.id) || n.content.items.some((i) => i.key === "child")) return;
+    writing.current.add(n.id);
     add(n.child_id, text);
     const items: NoteItem[] = [...n.content.items, { key: "child", label: "아이 메모", value: text, source: { type: "teacher_input" } }];
-    patch.mutate({ id: n.id, body: { content: { items } } }, { onSuccess: () => toast({ kind: "ok", title: `${nameI(names[n.child_id] ?? "아이")} 한 줄을 넣었어요` }) });
+    patch.mutate({ id: n.id, body: { content: { items } } }, { onSettled: () => writing.current.delete(n.id), onSuccess: () => toast({ kind: "ok", title: `${nameI(names[n.child_id] ?? "아이")} 한 줄을 넣었어요` }) });
   };
 
   const sendLock = useRef(false); /* 같은 순간 두 번 눌려도 발송 요청은 한 번만 보낸다 */
