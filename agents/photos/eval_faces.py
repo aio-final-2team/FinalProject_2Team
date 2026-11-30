@@ -46,5 +46,26 @@ def evaluate():
     return results
 
 
+def evaluate_unknown_faces():
+    """기준 얼굴만 있는 작은 원에서 명단 밖 얼굴이 자동으로 붙는지 재요."""
+    manifest = json.loads((FIXTURE_DIR / "manifest.json").read_text())
+    keys = [child["key"] for child in manifest["children"]]
+    unknown = [fixture_faces((FIXTURE_DIR / photo["file"]).read_bytes())
+               for photo in manifest["photos"] if photo["kind"] == "unknown_kids"]
+    refs = {}
+    for key in keys[:8]:
+        detected = [fixture_faces((FIXTURE_DIR / f"faces/{key}_{side}.jpg").read_bytes())
+                    for side in ("front", "side")]
+        refs[key] = [max(rows, key=lambda f: (f.box[2] - f.box[0]) * (f.box[3] - f.box[1])).emb
+                     for rows in detected if rows]
+    results = []
+    for count in (2, 3, 5, 8):
+        gallery = {key: refs[key] for key in keys[:count]}
+        auto = sum(row["decision"] == "auto" for photo in unknown
+                   for row in decide(photo, "unknown-evaluation", gallery, keys[:count], keys[:count]))
+        results.append({"org_children": count, "unknown_faces": sum(map(len, unknown)), "auto_tags": auto})
+    return results
+
+
 if __name__ == "__main__":
     print(json.dumps(evaluate(), ensure_ascii=False, indent=2))

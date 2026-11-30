@@ -10,7 +10,7 @@ from PIL import Image
 import pytest
 
 from agents.photos import decide, faces, org_model, quality
-from agents.photos.eval_faces import evaluate
+from agents.photos.eval_faces import evaluate, evaluate_unknown_faces
 
 
 def image_bytes(image):
@@ -90,12 +90,13 @@ def test_org_cache_is_separate_and_relearns_after_gallery_changes():
 
 def test_decision_probability_and_cosine_boundaries(monkeypatch):
     face = faces.Face([0, 0, 10, 10], 1, np.ones(1))
-    for probability, similarity, expected in ((0.4, 0, "auto"), (0.399, 0.25, "ambiguous"),
+    for probability, similarity, expected in ((0.4, 0.5, "auto"), (0.4, 0.4999, "ambiguous"),
+                                               (0.399, 0.25, "ambiguous"),
                                                (0.399, 0.2499, "unknown")):
         model = SimpleNamespace(samples=np.array([[similarity]]),
                                 probabilities=lambda emb: {"a": probability, "b": 0.234, "c": 0.2, "d": 0.1})
         monkeypatch.setattr(decide, "get_model", lambda *args: model)
-        result = decide.decide([face], "org", {}, "abcd", "abcd")[0]
+        result = decide.decide([face], "org", {"a": [[similarity]]}, "abcd", "abcd")[0]
         assert result["decision"] == expected
         assert result["child_id"] == ("a" if expected == "auto" else None)
         assert result["candidates"] == ([] if expected == "unknown" else [
@@ -104,13 +105,31 @@ def test_decision_probability_and_cosine_boundaries(monkeypatch):
 
 def test_highest_probability_face_gets_child_once_and_keeps_face_order(monkeypatch):
     predictions = [{"a": 0.55, "b": 0.45}, {"a": 0.9, "b": 0.1}]
-    model = SimpleNamespace(samples=np.ones((1, 1)), probabilities=lambda emb: predictions[int(emb[0])])
+    model = SimpleNamespace(samples=np.eye(2), probabilities=lambda emb: predictions[int(emb[1])])
     monkeypatch.setattr(decide, "get_model", lambda *args: model)
-    detected = [faces.Face([], 1, np.array([i])) for i in (0, 1, 1)]
-    result = decide.decide(detected, "org", {}, "ab", "ab")
+    detected = [faces.Face([], 1, np.array([1 - i, i])) for i in (0, 1, 1)]
+    result = decide.decide(detected, "org", {"a": np.eye(2), "b": np.eye(2)}, "ab", "ab")
     assert [row["face"] is face for row, face in zip(result, detected)] == [True] * 3
     assert [row["child_id"] for row in result] == ["b", "a", None]
     assert [row["decision"] for row in result] == ["auto", "auto", "ambiguous"]
+
+
+def test_high_probability_requires_winning_child_gallery_cosine(monkeypatch):
+    face = faces.Face([], 1, np.array([1.0, 0.0]))
+    for similarity in (0.0, 0.4999):
+        gallery = {"a": [[similarity, np.sqrt(1 - similarity ** 2)]], "b": [[1.0, 0.0]]}
+        model = SimpleNamespace(samples=np.concatenate(list(gallery.values())),
+                                probabilities=lambda emb: {"a": 0.99, "b": 0.01})
+        monkeypatch.setattr(decide, "get_model", lambda *args: model)
+        result = decide.decide([face], "org", gallery, "ab", "ab")[0]
+        assert result["decision"] == "ambiguous" and result["child_id"] is None
+        assert result["candidates"] == [{"child_id": "a", "percent": 99}, {"child_id": "b", "percent": 1}]
+
+
+def test_small_org_unknown_faces_are_never_automatically_tagged():
+    results = evaluate_unknown_faces()
+    assert results == [{"org_children": count, "unknown_faces": 37, "auto_tags": 0} for count in (2, 3, 5, 8)]
+    print("[TEST] " + json.dumps(results, ensure_ascii=False))
 
 
 def test_classroom_and_consent_filter_candidates_without_raising_probability(monkeypatch):
@@ -163,8 +182,8 @@ def test_mask_expands_face_box_and_keeps_distant_pixels():
 def test_evaluation_reproduces_all_four_measured_rows():
     results = evaluate()
     assert [row["confirmed_per_child"] for row in results] == [0, 1, 2, 4]
-    for row, (scene, blur, wrong, tags) in zip(results, [(0.719, 0.245, 1, 173), (0.747, 0.302, 4, 185),
-                                                       (0.774, 0.358, 1, 191), (0.855, 0.358, 1, 209)]):
+    for row, (scene, blur, wrong, tags) in zip(results, [(0.719, 0.151, 1, 168), (0.747, 0.208, 4, 180),
+                                                       (0.774, 0.226, 1, 184), (0.855, 0.226, 1, 202)]):
         assert row["test_photos"] == 133
         assert abs(row["scene_recall"] - scene) <= 0.005
         assert abs(row["blur_recall"] - blur) <= 0.005
