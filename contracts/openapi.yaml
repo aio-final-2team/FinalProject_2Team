@@ -4136,6 +4136,112 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: Unprocessable Entity
+  /api/v1/classrooms/{classroom_id}/missed:
+    get:
+      tags:
+      - 반 모임
+      summary: Missed
+      operationId: missed_api_v1_classrooms__classroom_id__missed_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: classroom_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Classroom Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MissedOut'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not Found
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Conflict
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unprocessable Entity
+  /api/v1/classrooms/{classroom_id}/missed/read:
+    post:
+      tags:
+      - 반 모임
+      summary: Read Missed
+      operationId: read_missed_api_v1_classrooms__classroom_id__missed_read_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: classroom_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Classroom Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MissedRead'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not Found
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Conflict
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unprocessable Entity
   /api/v1/classrooms/{classroom_id}/meetups:
     get:
       tags:
@@ -6722,6 +6828,89 @@ components:
       required:
       - message
       title: MessageResponse
+    MissedConflict:
+      properties:
+        meetup_id:
+          type: string
+          format: uuid
+          title: Meetup Id
+        title:
+          type: string
+          title: Title
+        slot_id:
+          type: string
+          format: uuid
+          title: Slot Id
+        start_at:
+          type: string
+          format: date-time
+          title: Start At
+        end_at:
+          type: string
+          format: date-time
+          title: End At
+        events:
+          items:
+            $ref: '#/components/schemas/CalendarItem'
+          type: array
+          title: Events
+      type: object
+      required:
+      - meetup_id
+      - title
+      - slot_id
+      - start_at
+      - end_at
+      - events
+      title: MissedConflict
+    MissedOut:
+      properties:
+        read_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Read At
+        post_count:
+          type: integer
+          title: Post Count
+        summary:
+          items:
+            type: string
+          type: array
+          title: Summary
+        status:
+          type: string
+          enum:
+          - ok
+          - empty
+          - summary_failed
+          title: Status
+        conflicts:
+          items:
+            $ref: '#/components/schemas/MissedConflict'
+          type: array
+          title: Conflicts
+      type: object
+      required:
+      - read_at
+      - post_count
+      - summary
+      - status
+      - conflicts
+      title: MissedOut
+    MissedRead:
+      properties:
+        read_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Read At
+      type: object
+      required:
+      - read_at
+      title: MissedRead
     NoteBatchChild:
       properties:
         child_id:

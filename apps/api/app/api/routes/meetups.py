@@ -7,9 +7,20 @@ from fastapi import APIRouter, Depends
 from app import backend
 from app.api.schemas.common import errors
 from app.api.schemas.meetups import FixIn, MeetupIn, MeetupOut, MeetupsOut, RSVPIn
+from app.api.schemas.missed import MissedOut, MissedRead
 from app.core.auth import CurrentUser, current_user
 
 router = APIRouter(tags=["반 모임"], responses=errors(401, 403, 404, 409, 422))
+
+
+@router.get("/classrooms/{classroom_id}/missed", response_model=MissedOut)
+def missed(classroom_id: UUID, user: CurrentUser = Depends(current_user)):
+    return backend.missed.listing(user, classroom_id)
+
+
+@router.post("/classrooms/{classroom_id}/missed/read", response_model=MissedRead)
+def read_missed(classroom_id: UUID, user: CurrentUser = Depends(current_user)):
+    return backend.missed.listing(user, classroom_id, read=True)
 
 
 @router.get("/classrooms/{classroom_id}/meetups", response_model=MeetupsOut)

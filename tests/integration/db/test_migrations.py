@@ -21,7 +21,7 @@ from app.mock import seed
 from db.seeds.demo import seed_demo
 
 ROOT = Path(__file__).resolve().parents[3]
-HEAD_CATALOG = {"tables": 37, "views": 2, "triggers": 2, "foreign_keys": 80, "columns": 349}
+HEAD_CATALOG = {"tables": 38, "views": 2, "triggers": 2, "foreign_keys": 82, "columns": 355}
 
 
 def catalog(connection):
@@ -80,7 +80,7 @@ def test_upgrade_downgrade_upgrade(db_engine, alembic_config):
     command.upgrade(alembic_config, "head")
     with db_engine.connect() as connection:
         assert dict(catalog(connection)) == first_catalog
-        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0023"
+        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0024"
     assert schema_dump() == first_dump
 
     # 최신 설계를 직접 적용한 스키마도 마이그레이션 head와 같아야 한다.
@@ -141,7 +141,7 @@ def test_child_memos_backfill_constraints_and_revision_round_trip(db_engine, ale
     command.upgrade(alembic_config, "head")
     with db_engine.begin() as connection:
         assert dict(catalog(connection)) == HEAD_CATALOG
-        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0023"
+        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0024"
         assert dict(connection.execute(text("SELECT * FROM daily_note_inputs WHERE id=:id"),
                                        {"id": before["id"]}).mappings().one()) == {**before, "child_memos": []}
         connection.execute(text("DELETE FROM daily_note_inputs"))
@@ -643,4 +643,28 @@ def test_meetup_migration_downgrade_preserves_existing_rows_and_reseeds_times(se
         seed_demo(connection)
         assert tuple(connection.scalar(text("SELECT dismissal_times FROM classrooms WHERE id=:id"),
                                        {"id": seed.CLASS_STAR})) == seed.DISMISSAL_TIMES
+        assert dict(catalog(connection)) == HEAD_CATALOG
+
+
+def test_missed_migration_round_trip_preserves_feed_and_enforces_organization(seeded_db, alembic_config):
+    with seeded_db.begin() as connection:
+        original = [dict(p) for p in connection.execute(text("SELECT * FROM feed_posts ORDER BY id")).mappings()]
+        connection.execute(text("""
+            INSERT INTO class_missed_reads(org_id,classroom_id,guardian_id,read_at,cache_key,summary)
+            VALUES (:org,:class,:user,clock_timestamp(),'[TEST] last','["[TEST] 하나","[TEST] 둘","[TEST] 셋"]')
+        """), {"org": seed.ORG, "class": seed.CLASS_STAR, "user": seed.PARENT})
+        foreign = connection.scalar(text("INSERT INTO organizations(name) VALUES ('[TEST] 다른 원') RETURNING id"))
+        with pytest.raises(IntegrityError), connection.begin_nested():
+            connection.execute(text("UPDATE class_missed_reads SET org_id=:org"), {"org": foreign})
+        with pytest.raises(IntegrityError), connection.begin_nested():
+            connection.execute(text("UPDATE class_missed_reads SET summary='[" + '"[TEST] 한 줄"' + "]'"))
+    command.downgrade(alembic_config, "0023")
+    seeded_db.dispose()
+    with seeded_db.begin() as connection:
+        assert connection.scalar(text("SELECT to_regclass('public.class_missed_reads')")) is None
+        assert [dict(p) for p in connection.execute(text("SELECT * FROM feed_posts ORDER BY id")).mappings()] == original
+    command.upgrade(alembic_config, "head")
+    seeded_db.dispose()
+    with seeded_db.begin() as connection:
+        assert connection.scalar(text("SELECT count(*) FROM class_missed_reads")) == 0
         assert dict(catalog(connection)) == HEAD_CATALOG

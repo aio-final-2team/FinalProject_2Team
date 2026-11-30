@@ -199,6 +199,7 @@ class _State:
         self.feed_photos = {}
         self.class_meetups = {}
         self.meetup_rsvps = {}
+        self.class_missed_reads = {}
         self.memories = {}
         self.saved_answers = {}
         self.saved_answer_sources = {}

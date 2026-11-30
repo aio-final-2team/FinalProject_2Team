@@ -873,3 +873,17 @@ CREATE TABLE class_meetup_rsvps (
     FOREIGN KEY (meetup_id,org_id) REFERENCES class_meetups(id,org_id),
     FOREIGN KEY (guardian_id,org_id) REFERENCES users(id,org_id)
 );
+
+-- 보호자가 놓친 글을 열면 마지막 읽음과 세 줄 요약을 보관해요.
+
+CREATE TABLE class_missed_reads (
+    org_id uuid NOT NULL,
+    classroom_id uuid NOT NULL,
+    guardian_id uuid NOT NULL,
+    read_at timestamptz,
+    cache_key text NOT NULL DEFAULT '',
+    summary jsonb CHECK (jsonb_typeof(summary) = 'array' AND jsonb_array_length(summary) = 3),
+    PRIMARY KEY (classroom_id,guardian_id),
+    FOREIGN KEY (classroom_id,org_id) REFERENCES classrooms(id,org_id),
+    FOREIGN KEY (guardian_id,org_id) REFERENCES users(id,org_id)
+);

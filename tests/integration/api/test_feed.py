@@ -619,3 +619,139 @@ def test_meetup_organizer_fix_cancel_and_notifications_once(client, parent, pare
     assert len({n["dedupe_key"] for n in notes}) == len(notes)
     for actor in (parent, parent_other):
         assert client.get(BASE + "/notifications", headers=actor).status_code == 200
+
+
+@pytest.fixture
+def missed_backend(meetup_backend, monkeypatch):
+    from app.core import missed as rules
+    if meetup_backend == "mock":
+        from app.mock import missed
+    else:
+        from app.modules.feed import missed
+    monkeypatch.setattr(backend, "missed", missed)
+    calls = []
+
+    class SummaryModel:
+        result = {"summary": ["[TEST] 하늘이 준비물을 나눠요.", "[TEST] 모임 시간을 정해요.", "[TEST] 원문을 확인해요."]}
+
+        def __init__(self, role, **options):
+            assert role == "DOCUMENT" and options == {"retry_delays": ()}
+
+        def json(self, system, payload):
+            calls.append((system, json.loads(payload)))
+            if isinstance(self.result, Exception):
+                raise self.result
+            return self.result
+
+    monkeypatch.setattr(rules, "OpenAIModel", SummaryModel)
+    return meetup_backend, calls, SummaryModel
+
+
+def missed_post(mode, body="[TEST] 하늘이 준비물", **changes):
+    row = {"id": uuid4(), "org_id": seed.ORG, "lane": "class", "classroom_id": seed.CLASS_STAR,
+           "author_id": seed.PARENT, "body": body, "status": "published", "created_at": store.now(),
+           "deleted_at": None} | changes
+    if mode == "mock":
+        store.state().feed_posts[row["id"]] = row
+    else:
+        with transaction() as connection:
+            connection.execute(text("INSERT INTO feed_posts (" + ",".join(row) + ") VALUES (" +
+                                    ",".join(":" + k for k in row) + ")"), row)
+    return row
+
+
+def test_missed_empty_range_masking_cache_and_separate_guardian_read(client, parent, parent_other, missed_backend):
+    from datetime import datetime
+    mode, calls, _ = missed_backend
+    url = CLASS + "/missed"
+    old = meetup(client, parent).json()
+    marker = client.post(url + "/read", headers=parent).json()["read_at"]
+    client.post(url + "/read", headers=parent_other)
+    empty = client.get(url, headers=parent).json()
+    assert empty == {"read_at": marker, "post_count": 0, "summary": [], "status": "empty", "conflicts": []}
+    assert calls == []
+    missed_post(mode, created_at=datetime.fromisoformat(marker))  # 마지막으로 본 순간은 포함하지 않아요.
+    missed_post(mode, lane="org", classroom_id=None)
+    missed_post(mode, classroom_id=seed.CLASS_SUN)
+    missed_post(mode, deleted_at=store.now())
+    missed_post(mode, body="[TEST] 하늘이 010-1234-5678 test@example.com 900101-1234567 123-45-67890")
+    result = client.get(url, headers=parent).json()
+    assert result["post_count"] == 1 and result["status"] == "ok" and len(result["summary"]) == 3
+    assert len(calls) == 1 and "아이 이름은 그대로" in calls[0][0] and "다른 집 사정" in calls[0][0]
+    payload = calls[0][1]["posts"]
+    assert len(payload) == 1 and payload[0]["body"] == "[TEST] 하늘이 [전화번호] [이메일] [주민등록번호] [계좌번호]"
+    assert client.get(url, headers=parent).json() == result and len(calls) == 1
+    missed_post(mode)
+    assert client.get(url, headers=parent).json()["post_count"] == 2 and len(calls) == 2
+    assert client.get(url, headers=parent_other).json()["post_count"] == 2 and len(calls) == 3
+    assert client.post(url + "/read", headers=parent).status_code == 200
+    assert client.get(url, headers=parent).json()["status"] == "empty" and len(calls) == 3
+    assert client.get(url, headers=parent_other).json()["post_count"] == 2 and len(calls) == 3
+    assert old["id"] not in {c["meetup_id"] for c in result["conflicts"]}
+
+
+def test_missed_latest_fifty_and_deleted_post_invalidates_same_last_id(client, parent, missed_backend):
+    mode, calls, _ = missed_backend
+    url = CLASS + "/missed"
+    client.post(url + "/read", headers=parent)
+    rows = [missed_post(mode, body=f"[TEST] 글 {i}") for i in range(53)]
+    first = client.get(url, headers=parent).json()
+    assert first["post_count"] == 50 and len(calls) == 1
+    assert [p["id"] for p in calls[0][1]["posts"]] == [str(p["id"]) for p in rows[-50:]]
+    removed = rows[-2]["id"]
+    if mode == "mock":
+        store.state().feed_posts[removed]["deleted_at"] = store.now()
+    else:
+        with transaction() as connection:
+            connection.execute(text("UPDATE feed_posts SET deleted_at=clock_timestamp() WHERE id=:id"), {"id": removed})
+    assert client.get(url, headers=parent).json()["post_count"] == 50 and len(calls) == 2
+    assert calls[-1][1]["posts"][-1]["id"] == str(rows[-1]["id"])
+    assert str(removed) not in {p["id"] for p in calls[-1][1]["posts"]}
+
+
+def test_missed_summary_failure_and_calendar_conflicts_include_open_candidates(client, parent, missed_backend):
+    from tests.integration.api.test_calendar import add
+    mode, calls, model = missed_backend
+    url = CLASS + "/missed"
+    old = meetup(client, parent).json()
+    client.post(url + "/read", headers=parent)
+    opened, fixed, cancelled = [meetup(client, parent).json() for _ in range(3)]
+    client.post(meetup_url(fixed, "fix"), headers=parent, json={"slot_id": fixed["slots"][0]["id"]})
+    client.post(meetup_url(cancelled, "cancel"), headers=parent)
+    add(mode, "- 원 행사 변경: 2026-12-01 ~ 2026-12-02", targets=[seed.CLASS_STAR])
+    result = client.get(url, headers=parent).json()
+    assert result["status"] == "empty" and calls == []
+    conflicts = result["conflicts"]
+    assert len(conflicts) == 4 and {c["meetup_id"] for c in conflicts} == {opened["id"], fixed["id"]}
+    assert old["id"] not in {c["meetup_id"] for c in conflicts}
+    assert {c["slot_id"] for c in conflicts if c["meetup_id"] == fixed["id"]} == {fixed["slots"][0]["id"]}
+    assert all(c["events"][0]["title"] == "원 행사 변경" for c in conflicts)
+    missed_post(mode)
+    for bad in (RuntimeError("[TEST] 호출 실패"), {"summary": ["두", "줄"]}, {"summary": ["줄\n바꿈", "둘", "셋"]}):
+        model.result = bad
+        result = client.get(url, headers=parent).json()
+        assert result["status"] == "summary_failed" and result["summary"] == [] and result["post_count"] == 1
+        assert result["conflicts"] == conflicts
+    assert len(calls) == 3  # 실패는 캐시하지 않아 같은 글도 다시 요약할 수 있어요.
+    model.result = {"summary": ["[TEST] 하나", "[TEST] 둘", "[TEST] 셋"]}
+    assert client.get(url, headers=parent).json()["status"] == "ok" and len(calls) == 4
+    assert client.get(url, headers=parent).json()["status"] == "ok" and len(calls) == 4
+
+
+def test_missed_permissions_apply_before_model_and_after_guardian_unlink(client, parent, parent_other, teacher, director, missed_backend):
+    mode, calls, _ = missed_backend
+    url = CLASS + "/missed"
+    unlink(mode, seed.demo_id("503"), seed.PARENT_OTHER)
+    for actor in (teacher, director, parent_other):
+        err(client.get(url, headers=actor), 403, "FORBIDDEN")
+        err(client.post(url + "/read", headers=actor), 403, "FORBIDDEN")
+    err(client.get(url), 401, "UNAUTHENTICATED")
+    err(client.post(url + "/read"), 401, "UNAUTHENTICATED")
+    err(client.get(f"{BASE}/classrooms/{seed.CLASS_SUN}/missed", headers=parent), 403, "FORBIDDEN")
+    err(client.get(f"{BASE}/classrooms/{uuid4()}/missed", headers=parent), 404, "NOT_FOUND")
+    assert calls == []
+    assert client.get(url, headers=parent).status_code == 200 and len(calls) == 1
+    unlink(mode, seed.CHILD, seed.PARENT)
+    err(client.get(url, headers=parent), 403, "FORBIDDEN")
+    err(client.post(url + "/read", headers=parent), 403, "FORBIDDEN")
+    assert len(calls) == 1
