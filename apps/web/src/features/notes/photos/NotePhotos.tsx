@@ -11,7 +11,9 @@ import { MOCK_PHOTOS, repBlock, type MockPhoto } from "./mockPhotos";
 /**
  * 오늘 알림장 만들기의 '오늘 사진' 칸 (기획서 FR-15 알림장 사진 정리).
  * 사진을 올리면 흐린 사진을 빼고 아이별로 나눈 결과를 보여 주고, 대표 사진 2장(식단 1, 활동 1)을 고른 뒤 선생님이 확인한다.
- * 서버에 알림장 사진 칸과 사진 AI가 아직 없어서 가상 사진 11장과 고정 결과로 보여 준다. 서버로는 아무것도 보내지 않는다.
+ * 사진 AI API가 붙기 전에도 빈 상태부터 분류·대표 사진 선택·최종 확인까지
+ * 프론트 흐름을 확인할 수 있게 한다. 현재 사진 결과는 가상 자료 어댑터에서 오며,
+ * 서버 계약이 확정되면 어댑터만 교체한다.
  */
 type Saved = { loaded: boolean; out: string[]; back: string[]; rep: string | null; approved: boolean };
 const EMPTY: Saved = { loaded: false, out: [], back: [], rep: null, approved: false };
@@ -44,7 +46,7 @@ export function NotePhotos({ cid, date }: { cid: string; date: string }) {
     }
   }, [cid, date, s]);
 
-  /* 사진 AI가 아직 없어서 올리면 잠깐 살펴보는 모습만 보여 준 뒤 고정 결과를 낸다 */
+  /* API 연결 전 미리보기에서만 정리 진행 상태를 재현한다. */
   useEffect(() => {
     if (!busy) return;
     const t = setTimeout(() => { setBusy(false); setS({ ...EMPTY, loaded: true }); }, 1400);
@@ -109,7 +111,7 @@ export function NotePhotos({ cid, date }: { cid: string; date: string }) {
             <Icon name="photo" className="size-4" />
             사진 올리기
           </SubButton>
-          <p className="mt-2 text-caption text-ink2">시연 화면이에요. 가상 사진 {MOCK_PHOTOS.length}장으로 보여 주고, 서버에는 올리지 않아요.</p>
+          <p className="mt-2 text-caption text-ink2">프론트 미리보기에서는 가상 사진 {MOCK_PHOTOS.length}장으로 정리 결과를 보여 드려요.</p>
         </section>
       </>
     );
@@ -214,7 +216,7 @@ export function NotePhotos({ cid, date }: { cid: string; date: string }) {
           </>
         )}
       </div>
-      <p className="mt-1.5 px-1 text-caption text-ink2">시연 화면이에요. 가상 사진 {MOCK_PHOTOS.length}장으로 보여 주고, 서버에는 보내지 않아요.</p>
+      <p className="mt-1.5 px-1 text-caption text-ink2">현재는 프론트 미리보기용 가상 사진이에요. 사진 API가 연결되면 같은 화면에 원의 오늘 사진이 나와요.</p>
 
       <Sheet open={!!sheet} onClose={() => setSheet(null)} title={sheet?.title ?? ""}>
         <ul className="grid max-h-[60vh] grid-cols-3 gap-2 overflow-y-auto">{grid(sheet?.ids ?? []).map(tile)}</ul>
