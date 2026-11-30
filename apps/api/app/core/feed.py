@@ -48,8 +48,9 @@ def post_view(user, post, photos, children):
         "photos": [photo_view(p) for p in photos if visible(user, post, p, children)]}
 
 
-def neighborhood_view(post, org_name):
-    return {key: post[key] for key in ("id", "body", "created_at")} | {"author_label": f"{org_name} 학부모"}
+def neighborhood_view(post, org_name, photos):
+    return {key: post[key] for key in ("id", "body", "created_at")} | {
+        "author_label": f"{org_name} 학부모", "photos": [photo_view(p) for p in photos]}
 
 
 def check_sharing(user, post, author_role, deny):

@@ -71,6 +71,7 @@ class NeighborhoodPost(BaseModel):
     body: str
     created_at: datetime
     author_label: str
+    photos: list[PhotoView]
 
 
 class NeighborhoodList(Page):

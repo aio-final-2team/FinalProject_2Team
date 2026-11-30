@@ -13,6 +13,12 @@ from app.core.request_id import active_trace_id
 
 log = logging.getLogger(__name__)
 
+NEIGHBORHOOD_SOURCE = """FROM feed_posts p JOIN organizations o ON o.id=p.org_id
+    JOIN users u ON (u.id,u.org_id)=(p.author_id,p.org_id)
+    WHERE p.org_id<>:org AND o.region=:region
+      AND p.share_neighborhood AND p.lane='org' AND u.role='parent'
+      AND p.status='published' AND p.deleted_at IS NULL"""
+
 
 def record(connection, user, action, **detail):
     connection.execute(text("""
@@ -61,6 +67,12 @@ def photos(connection, org_id, post_ids):
     """), {"org": org_id, "ids": post_ids}).mappings()]
 
 
+def neighborhood_photos(connection, post_ids):
+    return [dict(p) for p in connection.execute(text("""
+        SELECT * FROM feed_photos WHERE post_id=ANY(:ids) ORDER BY created_at,id
+    """), {"ids": post_ids}).mappings()]
+
+
 def posts(connection, user, lane, target_id, *, page=None, size=None, sort="-created_at"):
     order = "DESC" if sort.startswith("-") else "ASC"
     # PostgreSQL OFFSET은 bigint예요. 그보다 큰 페이지도 기존처럼 빈 목록으로 답해요.
@@ -100,17 +112,16 @@ def neighborhood(user, page, size, sort):
         region = connection.scalar(text("SELECT region FROM organizations WHERE id=:org"), {"org": user.org_id})
         if not region or not region.strip():
             return rules.page([], page, size, sort)
-        source = """FROM feed_posts p JOIN organizations o ON o.id=p.org_id
-            JOIN users u ON (u.id,u.org_id)=(p.author_id,p.org_id)
-            WHERE p.org_id<>:org AND o.region=:region
-              AND p.share_neighborhood AND p.lane='org' AND u.role='parent'
-              AND p.status='published' AND p.deleted_at IS NULL"""
         args = {"org": user.org_id, "region": region, "size": size, "offset": min((page-1)*size, 2**63-1)}
-        total = connection.scalar(text("SELECT count(*) " + source), args)
+        total = connection.scalar(text("SELECT count(*) " + NEIGHBORHOOD_SOURCE), args)
         order = "DESC" if sort.startswith("-") else "ASC"
-        rows = connection.execute(text("SELECT p.id,p.body,p.created_at,o.name " + source +
-            f" ORDER BY p.created_at {order},p.id {order} LIMIT :size OFFSET :offset"), args).mappings()
-        return {"items": [rules.neighborhood_view(p, p["name"]) for p in rows], "total": total, "page": page, "size": size}
+        rows = list(connection.execute(text("SELECT p.id,p.body,p.created_at,o.name " + NEIGHBORHOOD_SOURCE +
+            f" ORDER BY p.created_at {order},p.id {order} LIMIT :size OFFSET :offset"), args).mappings())
+        grouped = {p["id"]: [] for p in rows}
+        for photo in neighborhood_photos(connection, list(grouped)):
+            grouped[photo["post_id"]].append(photo)
+        return {"items": [rules.neighborhood_view(p, p["name"], grouped[p["id"]]) for p in rows],
+                "total": total, "page": page, "size": size}
 
 
 def share_neighborhood(user, post_id, value):
@@ -181,10 +192,20 @@ def album(user, lane, target_id, child_id, page, size, sort):
 
 def file(user, photo_id):
     with transaction() as connection:
-        row = connection.execute(text("SELECT post_id FROM feed_photos WHERE id=:id AND org_id=:org"),
-                                 {"id": photo_id, "org": user.org_id}).mappings().one_or_none()
+        row = connection.execute(text("SELECT post_id,org_id FROM feed_photos WHERE id=:id"),
+                                 {"id": photo_id}).mappings().one_or_none()
         if row is None:
             deny(user, photo_id, 404)
+        if row["org_id"] != user.org_id:
+            region = connection.scalar(text("SELECT region FROM organizations WHERE id=:org"), {"org": user.org_id})
+            if user.role != "parent" or not region or not region.strip():
+                deny(user, photo_id, 404)
+            allowed = connection.scalar(text("SELECT p.id " + NEIGHBORHOOD_SOURCE + """
+                AND p.id=:post AND EXISTS (SELECT 1 FROM child_guardians WHERE org_id=:org AND user_id=:user)
+            """), {"org": user.org_id, "region": region, "post": row["post_id"], "user": user.id})
+            if not allowed:
+                deny(user, photo_id, 404)
+            return next(p for p in neighborhood_photos(connection, [row["post_id"]]) if p["id"] == photo_id)
         post, children = checked(connection, user, row["post_id"])
         photo = next(p for p in photos(connection, user.org_id, [post["id"]]) if p["id"] == photo_id)
         if not rules.visible(user, post, photo, children):

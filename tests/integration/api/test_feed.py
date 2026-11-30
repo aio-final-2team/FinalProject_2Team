@@ -525,7 +525,7 @@ def test_neighborhood_author_toggle_permissions_and_audit(client, parent, parent
     for value in (True, True, False):
         result = share(client, parent, own["id"], value)
         assert result.status_code == 200 and result.json()["post"]["share_neighborhood"] is value
-        assert result.json()["notice"] == ("아이 이름·얼굴이 나가지 않게 확인해 주세요." if value else None)
+        assert result.json()["notice"] == ("같은 동네 다른 원 학부모에게 이 글과 사진이 보여요." if value else None)
     assert [e["action"] for e in audit(feed_backend)[before:]] == ["neighborhood_shared", "neighborhood_unshared"]
     err(share(client, parent_other, own["id"]), 403, "FORBIDDEN")
     for actor in (teacher, director):
@@ -574,10 +574,11 @@ def test_neighborhood_privacy_pagination_and_foreign_files(client, parent, feed_
     assert share(client, parent, own["id"]).status_code == 200
     items = client.get(NEIGHBORHOOD, headers=peer).json()["items"]
     assert {p["id"] for p in items} == {own["id"], str(seed.demo_id("e05"))}
-    assert all(set(p) == {"id", "body", "created_at", "author_label"} for p in items)
+    assert all(set(p) == {"id", "body", "created_at", "author_label", "photos"} for p in items)
     assert all(p["author_label"] == "가상 햇살유치원 학부모" for p in items)
     assert next(p for p in items if p["id"] == own["id"])["body"] == own["body"]
-    for path in (f"{BASE}/posts/{own['id']}", own["photos"][0]["file_url"], ORG + "/albums"):
+    assert next(p for p in items if p["id"] == own["id"])["photos"] == own["photos"]
+    for path in (f"{BASE}/posts/{own['id']}", ORG + "/albums"):
         err(client.get(path, headers=peer), 404, "NOT_FOUND")
     err(client.patch(f"{BASE}/posts/{own['id']}", headers=peer, json={"status": "hidden"}), 404, "NOT_FOUND")
 
@@ -589,6 +590,7 @@ def test_neighborhood_unshare_hide_and_delete_remove_shared_posts(client, parent
         own = post(client, parent, root=ORG)
         assert share(client, parent, own["id"]).status_code == 200
         assert client.get(NEIGHBORHOOD, headers=peer).json()["total"] == initial + 1
+        assert client.get(own["photos"][0]["file_url"], headers=peer).status_code == 200
         if action == "unshare":
             assert share(client, parent, own["id"], False).status_code == 200
         elif action == "hide":
@@ -598,6 +600,62 @@ def test_neighborhood_unshare_hide_and_delete_remove_shared_posts(client, parent
             err(client.delete(f"{BASE}/posts/{own['id']}", headers=peer), 404, "NOT_FOUND")
             assert client.delete(f"{BASE}/posts/{own['id']}", headers=parent).status_code == 204
         assert client.get(NEIGHBORHOOD, headers=peer).json()["total"] == initial
+        err(client.get(own["photos"][0]["file_url"], headers=peer), 404, "NOT_FOUND")
+
+
+def test_neighborhood_photos_include_other_families_at_every_scope(client, parent, parent_other):
+    peer = neighbor(client)
+    own = post(client, parent, root=ORG, tags=[[], [seed.CHILD], [seed.CHILD, seed.CHILD_OTHER], [seed.CHILD_OTHER]])
+    assert share(client, parent, own["id"]).status_code == 200
+    for value in ("family", "class", "org"):
+        assert scope(client, parent, seed.CHILD, value).status_code == 200
+        assert scope(client, parent_other, seed.CHILD_OTHER, value).status_code == 200
+        visible = next(p for p in client.get(NEIGHBORHOOD, headers=peer).json()["items"] if p["id"] == own["id"])
+        assert visible["photos"] == own["photos"]
+        assert len(client.get(f"{BASE}/posts/{own['id']}", headers=parent).json()["post"]["photos"]) == 4
+        for photo in own["photos"]:
+            response = client.get(photo["file_url"], headers=peer)
+            assert response.status_code == 200 and response.content == seed.feed_png()
+            assert response.headers["cache-control"] == "private, no-store"
+
+
+def test_neighborhood_photos_do_not_filter_by_authors_guardian_links(client, parent, feed_backend):
+    peer = neighbor(client)
+    own = post(client, parent, root=ORG, tags=[[seed.CHILD], []])
+    assert share(client, parent, own["id"]).status_code == 200
+    assert client.get(own["photos"][0]["file_url"], headers=peer).status_code == 200
+    unlink(feed_backend, seed.CHILD, seed.PARENT)
+    visible = next(p for p in client.get(NEIGHBORHOOD, headers=peer).json()["items"] if p["id"] == own["id"])
+    assert visible["photos"] == own["photos"]
+    for photo in own["photos"]:
+        assert client.get(photo["file_url"], headers=peer).status_code == 200
+
+
+def test_neighborhood_photo_file_requires_same_region_linked_parent(client, parent, teacher, director, feed_backend):
+    peer = neighbor(client)
+    peer_org = f"{BASE}/organizations/{seed.NEIGHBORHOOD_ORG}"
+    own = post(client, peer, root=peer_org, tags=[[seed.NEIGHBORHOOD_CHILD], []])
+    urls = [p["file_url"] for p in own["photos"]]
+    for url in urls:
+        err(client.get(url, headers=parent), 404, "NOT_FOUND")
+    assert share(client, peer, own["id"]).status_code == 200
+    for url in urls:
+        err(client.get(url), 401, "UNAUTHENTICATED")
+        for actor in (teacher, director):
+            err(client.get(url, headers=actor), 404, "NOT_FOUND")
+    for region in (None, "", " \t\n", "[TEST] 다른 동네", seed.NEIGHBORHOOD_REGION):
+        if feed_backend == "mock":
+            store.state().organizations[seed.ORG]["region"] = region
+        else:
+            with transaction() as connection:
+                connection.execute(text("UPDATE organizations SET region=:region WHERE id=:org"),
+                                   {"org": seed.ORG, "region": region})
+        for url in urls:
+            assert client.get(url, headers=parent).status_code == (200 if region == seed.NEIGHBORHOOD_REGION else 404)
+    unlink(feed_backend, seed.CHILD, seed.PARENT)
+    for url in urls:
+        err(client.get(url, headers=parent), 404, "NOT_FOUND")
+        assert client.get(url, headers=peer).status_code == 200
 
 
 def test_neighborhood_seed_is_symmetric_and_keeps_changes(client, parent, director, feed_backend):

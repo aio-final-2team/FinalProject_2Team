@@ -45,6 +45,15 @@ def photos(post_id):
     return [p for p in store.state().feed_photos.values() if p["post_id"] == post_id]
 
 
+def shared_with(user, post):
+    state = store.state()
+    region = state.organizations[user.org_id]["region"]
+    return (user.role == "parent" and region and region.strip() and post["org_id"] != user.org_id
+            and state.organizations[post["org_id"]]["region"] == region and post.get("share_neighborhood")
+            and post["lane"] == "org" and state.users[post["author_id"]].role == "parent"
+            and post["status"] == "published" and not post["deleted_at"])
+
+
 def check_access(user, lane, target_id):
     with store._lock:
         context(user, lane, target_id)
@@ -65,12 +74,8 @@ def neighborhood(user, page, size, sort):
             deny(user, user.org_id)
         context(user, "org", user.org_id)
         state = store.state()
-        region = state.organizations[user.org_id]["region"]
-        items = [rules.neighborhood_view(p, state.organizations[p["org_id"]]["name"])
-                 for p in state.feed_posts.values() if region and region.strip() and p["org_id"] != user.org_id
-                 and state.organizations[p["org_id"]]["region"] == region and p.get("share_neighborhood")
-                 and p["lane"] == "org" and state.users[p["author_id"]].role == "parent"
-                 and p["status"] == "published" and not p["deleted_at"]]
+        items = [rules.neighborhood_view(p, state.organizations[p["org_id"]]["name"], photos(p["id"]))
+                 for p in state.feed_posts.values() if shared_with(user, p)]
         return rules.page(items, page, size, sort)
 
 
@@ -134,8 +139,15 @@ def album(user, lane, target_id, child_id, page, size, sort):
 def file(user, photo_id):
     with store._lock:
         photo = store.state().feed_photos.get(photo_id)
-        if photo is None or photo["org_id"] != user.org_id:
+        if photo is None:
             deny(user, photo_id, 404)
+        if photo["org_id"] != user.org_id:
+            post = store.state().feed_posts[photo["post_id"]]
+            linked = any(c.org_id == user.org_id and user.id in c.guardian_ids
+                         for c in store.state().children.values())
+            if not linked or not shared_with(user, post):
+                deny(user, photo_id, 404)
+            return dict(photo)
         post, children = checked(user, photo["post_id"])
         if not rules.visible(user, post, photo, children):
             raise ApiError(404, "NOT_FOUND")

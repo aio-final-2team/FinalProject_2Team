@@ -6638,12 +6638,18 @@ components:
         author_label:
           type: string
           title: Author Label
+        photos:
+          items:
+            $ref: '#/components/schemas/PhotoView'
+          type: array
+          title: Photos
       type: object
       required:
       - id
       - body
       - created_at
       - author_label
+      - photos
       title: NeighborhoodPost
     NeighborhoodShared:
       properties:

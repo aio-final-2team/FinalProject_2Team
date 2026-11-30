@@ -145,7 +145,7 @@ def neighborhood(page: int = Query(1, ge=1), size: int = Query(20, ge=1, le=100)
 @router.patch("/posts/{post_id}/neighborhood", response_model=NeighborhoodShared, responses=errors(401, 403, 404, 422))
 def share_neighborhood(post_id: UUID, body: NeighborhoodPatch, user: CurrentUser = Depends(current_user)):
     return {"post": backend.feed.share_neighborhood(user, post_id, body.share_neighborhood),
-            "notice": "아이 이름·얼굴이 나가지 않게 확인해 주세요." if body.share_neighborhood else None}
+            "notice": "같은 동네 다른 원 학부모에게 이 글과 사진이 보여요." if body.share_neighborhood else None}
 
 
 class OpenPhotoResponse(StreamingResponse):
