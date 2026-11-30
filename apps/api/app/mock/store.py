@@ -186,6 +186,7 @@ class _State:
         self.events: list[Event] = []
         self.approvals: list[Approval] = []
         self.bookings: dict[UUID, Booking] = {}
+        self.consultation_notes = {}
         self.staff_busy_blocks: list[dict] = []
         self.notifications: dict[int, Notification] = {}
         self.documents: dict[UUID, Document] = {}

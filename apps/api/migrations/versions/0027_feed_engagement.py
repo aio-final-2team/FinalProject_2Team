@@ -2,8 +2,8 @@
 
 from alembic import op
 
-revision = "0025"
-down_revision = "0024"
+revision = "0027"
+down_revision = "0026"
 branch_labels = depends_on = None
 
 PREVIOUS_ACTIONS = """'created', 'classified', 'info_requested', 'assigned',
@@ -14,7 +14,7 @@ PREVIOUS_ACTIONS = """'created', 'classified', 'info_requested', 'assigned',
     'daily_note_confirmed', 'daily_note_sent', 'agent_requeued', 'consultation_delay_reported',
     'consultation_reminded', 'feed_post_created', 'feed_post_deleted', 'feed_post_hidden', 'photo_scope_changed',
     'message_added', 'out_of_scope_answered', 'cancelled', 'care_updated',
-    'daily_note_corrected', 'slot_conflict_reproposed', 'report_acknowledged', 'consent_agreed', 'neighborhood_shared', 'neighborhood_unshared'"""
+    'daily_note_corrected', 'slot_conflict_reproposed', 'report_acknowledged', 'consent_agreed', 'consultation_mode_changed', 'consultation_joined', 'neighborhood_shared', 'neighborhood_unshared'"""
 PREVIOUS_KINDS = """'needs_info', 'new_card', 'urgent_complaint', 'uncertain_complaint',
     'director_report', 'on_hold', 'sent_or_booked', 'parent_confirmed', 'completed', 'rejected',
     'note_sent', 'slot_hold_expired', 'hold_resumed', 'consultation_ending', 'consultation_delayed',

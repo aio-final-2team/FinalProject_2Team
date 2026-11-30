@@ -24,10 +24,13 @@ def consultation_backend(request, monkeypatch):
         from app.core import users
         from app.modules.cards import cards, card_views
         from app.modules.requests import requests
+        from app.modules.consultations import notes as consultation_notes
     else:
         from app.mock import cards, card_views, request_actions as requests
+        from app.mock import consultation_notes
         users = store
-    for name, module in dict(users=users, cards=cards, card_views=card_views, request_actions=requests).items():
+    for name, module in dict(users=users, cards=cards, card_views=card_views, request_actions=requests,
+                             consultation_notes=consultation_notes).items():
         monkeypatch.setattr(backend, name, module)
     return request.param
 
@@ -725,3 +728,220 @@ def test_active_time_rule_limits_candidates_in_both_backends(client, parent, tea
             store.state().rules[row.id] = row
     _, _, slots = prepare(client, parent, teacher)
     assert all(datetime.fromisoformat(s["period"]["start"]).astimezone(store.KST).hour >= 16 for s in slots)
+
+
+@pytest.fixture
+def audio_context(consultation_backend, tmp_path, monkeypatch):
+    from dataclasses import replace
+    from types import SimpleNamespace
+    from agents import consultations as analysis
+    from app.core import consultation_notes as notes, media, jobs
+    from app.core.db import get_engine
+    from tests.integration.api.test_consultation_reminders import booking
+
+    monkeypatch.setattr(media, "settings", replace(media.settings, media_dir=str(tmp_path)))
+    monkeypatch.setattr(notes, "settings", replace(notes.settings, consultation_analyzer="stub"))
+    monkeypatch.setattr(jobs, "settings", replace(jobs.settings, run_in="api"))
+    ctx = SimpleNamespace(engine=get_engine() if consultation_backend == "db" else None)
+    ctx.bid, ctx.rid = booking(ctx)
+    ctx.audio = analysis.FIXTURES / "consult-01.mp3"
+    ctx.url = f"{BASE}/consultations/{ctx.bid}"
+    ctx.root = tmp_path
+    return ctx
+
+
+def audio_upload(client, teacher, ctx, data=None, virtual="true", **kwargs):
+    return client.post(ctx.url+"/recordings", headers=teacher, data={"virtual": virtual},
+                       files={"file": ("../private.mp3", ctx.audio.read_bytes() if data is None else data)}, **kwargs)
+
+
+def audio_saved(ctx):
+    if ctx.engine is None:
+        return store.state().consultation_notes[ctx.bid].copy()
+    with ctx.engine.connect() as c:
+        return dict(c.execute(text("SELECT * FROM consultation_notes WHERE booking_id=:id"),
+                              {"id": ctx.bid}).mappings().one())
+
+
+def test_consultation_recording_draft_edit_confirm_and_delete(audio_context, client, teacher, parent, monkeypatch):
+    from agents import consultations as analysis
+    from app.core import media
+    ctx = audio_context
+    assert client.get(ctx.url+"/note", headers=teacher).status_code == 404
+    accepted = audio_upload(client, teacher, ctx)
+    assert accepted.status_code == 202, accepted.text
+    assert accepted.json()["status"] == "pending" and accepted.json()["content"] is None
+    note = client.get(ctx.url+"/note", headers=teacher).json()
+    assert note["status"] == "draft" and note["created_by"] == str(seed.TEACHER)
+    assert note["content"]["sensitive_mentions"][0]["kind"] == "health"
+    assert len(note["content"]["summary"].splitlines()) == 3
+    assert "기침약" in note["ai_original"]["transcript"]
+    original = note["ai_original"]
+    path = media.path(audio_saved(ctx)["audio_path"])
+    assert path.is_file() and path.parent == ctx.root / ("mock" if ctx.engine is None else "") / "consultations"
+    assert "private.mp3" not in str(path)
+    assert audio_upload(client, teacher, ctx).status_code == 409
+    note["content"]["summary"] = "[TEST] 담임이 확인한 기록"
+    edit = client.patch(ctx.url+"/note", headers=teacher, json={"content": note["content"]})
+    assert edit.status_code == 200 and edit.json()["status"] == "draft"
+    assert path.exists() and edit.json()["ai_original"] == original
+    with monkeypatch.context() as patch:
+        def fail_delete(_):
+            raise OSError("[TEST] 삭제 일시 실패")
+        patch.setattr(media, "remove", fail_delete)
+        failed = client.patch(ctx.url+"/note", headers=teacher, json={"content": note["content"], "confirm": True})
+        assert failed.status_code == 500
+    assert path.exists() and client.get(ctx.url+"/note", headers=teacher).json()["status"] == "confirmed"
+    confirm = client.patch(ctx.url+"/note", headers=teacher, json={"content": note["content"], "confirm": True})
+    assert confirm.status_code == 200, confirm.text
+    assert confirm.json()["status"] == "confirmed" and confirm.json()["confirmed_by"] == str(seed.TEACHER)
+    assert confirm.json()["confirmed_at"] and confirm.json()["ai_original"] == original
+    assert not path.exists() and audio_saved(ctx)["audio_path"] is None
+    assert client.patch(ctx.url+"/note", headers=teacher, json={"content": note["content"]}).status_code == 409
+    assert audio_upload(client, teacher, ctx).status_code == 409
+    assert "기침약" not in client.get(f"{BASE}/requests/{ctx.rid}", headers=parent).text
+    assert analysis.transcribe(analysis.FIXTURES/"consult-02.mp3", stub=True).startswith("teacher: 아버님")
+
+
+def test_consultation_recording_validation(audio_context, client, teacher, monkeypatch):
+    from dataclasses import replace
+    from agents import consultations as analysis
+    from app.core import consultation_notes as notes
+    ctx = audio_context
+    for data, virtual in ((b"", "true"), (b"[TEST] not audio", "true"), (b"ID3[TEST]", "false")):
+        assert audio_upload(client, teacher, ctx, data, virtual).status_code == 422
+    assert audio_upload(client, teacher, ctx, b"ID3"+b"0"*notes.MAX_AUDIO_BYTES).status_code == 422
+    assert client.post(ctx.url+"/recordings", headers=teacher,
+                       files={"file": ("test.mp3", b"ID3[TEST]")}).status_code == 422
+    assert client.post(ctx.url+"/recordings", headers=teacher, data={"virtual": "true"},
+                       files=[("file", ("a.mp3", b"ID3")), ("file", ("b.mp3", b"ID3"))]).status_code == 422
+    for data, extension in ((b"ID3[TEST]", "mp3"), (b"\xff\xfb[TEST]", "mp3"),
+                            (b"RIFF0000WAVE[TEST]", "wav"), (b"0000ftypM4A [TEST]", "m4a")):
+        assert notes.inspect(data)["extension"] == extension
+    # 실제 분석 모드에서도 등록 안 된 음성은 저장·받아쓰기 전에 막혀요.
+    monkeypatch.setattr(notes, "settings", replace(notes.settings, consultation_analyzer="openai"))
+    sent = []
+    monkeypatch.setattr(analysis, "transcribe", lambda *args, **kwargs: sent.append(args))
+    for data in (b"ID3[TEST] unregistered", ctx.audio.read_bytes() + b"[TEST]"):
+        refused = audio_upload(client, teacher, ctx, data)
+        assert refused.status_code == 422 and "등록된 가상 상담 음성" in refused.text
+    assert not sent and not list(ctx.root.rglob("*.*"))
+    from app.core.config import load_settings
+    monkeypatch.setenv("CONSULTATION_ANALYZER", "typo")
+    with pytest.raises(ValueError, match="CONSULTATION_ANALYZER"):
+        load_settings()
+
+
+def test_consultation_recording_permissions_all_operations(audio_context, client, teacher, parent, director,
+                                                          teacher_other, parent_other):
+    from uuid import uuid4
+    from app.core.auth import CurrentUser, current_user
+    from app.main import app
+    ctx = audio_context
+    assert audio_upload(client, teacher, ctx).status_code == 202
+    content = client.get(ctx.url+"/note", headers=teacher).json()["content"]
+    for auth in (parent, parent_other, director, teacher_other):
+        assert audio_upload(client, auth, ctx).status_code == 403
+        assert client.get(ctx.url+"/note", headers=auth).status_code == 403
+        assert client.patch(ctx.url+"/note", headers=auth, json={"content": content, "confirm": True}).status_code == 403
+    assert client.get(ctx.url+"/note").status_code == 401
+    # 다른 원 교사는 실제 계정 없이 인증 의존성만 바꿔 404와 거부 이력을 확인해요.
+    foreign = uuid4()
+    if ctx.engine:
+        with ctx.engine.begin() as c:
+            c.execute(text("INSERT INTO organizations(id,name) VALUES (:id,'[TEST] 다른 원')"), {"id": foreign})
+            c.execute(text("INSERT INTO users(id,org_id,role,display_name,login_id,password_hash) "
+                           "VALUES (:id,:id,'teacher','[TEST]',:login,'[TEST]')"), {"id": foreign, "login": str(foreign)})
+    app.dependency_overrides[current_user] = lambda: CurrentUser(id=foreign, org_id=foreign, role="teacher")
+    try:
+        assert audio_upload(client, teacher, ctx).status_code == 404
+        assert client.get(ctx.url+"/note").status_code == 404
+        assert client.patch(ctx.url+"/note", json={"content": content}).status_code == 404
+    finally:
+        app.dependency_overrides.pop(current_user)
+    assert client.get(f"{BASE}/consultations/{uuid4()}/note", headers=teacher).status_code == 404
+
+
+def test_consultation_recording_failures_reupload_and_queue_failure(audio_context, client, teacher, monkeypatch):
+    from dataclasses import replace
+    from agents import consultations as analysis
+    from app import worker
+    from app.core import jobs, media
+    ctx = audio_context
+    for function in ("transcribe", "summarize"):
+        with monkeypatch.context() as patch:
+            def fail(*args, **kwargs):
+                raise RuntimeError("[TEST] private transcript and secret")
+            patch.setattr(analysis, function, fail)
+            assert audio_upload(client, teacher, ctx).status_code == 202
+        failed = client.get(ctx.url+"/note", headers=teacher).json()
+        assert failed["status"] == "failed" and "RuntimeError" in failed["failure_reason"]
+        assert "secret" not in str(failed) and failed["ai_original"] is None
+        previous = media.path(audio_saved(ctx)["audio_path"])
+        assert previous.exists()
+    with monkeypatch.context() as patch:
+        patch.setattr(analysis, "summarize", lambda *args, **kwargs: {"summary": "[TEST] invalid"})
+        assert audio_upload(client, teacher, ctx).status_code == 202
+        assert not previous.exists()
+        assert client.get(ctx.url+"/note", headers=teacher).json()["status"] == "failed"
+    with monkeypatch.context() as patch:
+        patch.setattr(jobs, "settings", replace(jobs.settings, run_in="worker"))
+        def broken(**kwargs):
+            raise ConnectionError("[TEST] private broker")
+        patch.setattr(worker.consultation_note, "apply_async", broken)
+        assert audio_upload(client, teacher, ctx).status_code == 202
+        failure = client.get(ctx.url+"/note", headers=teacher).json()
+        assert failure["status"] == "failed" and "전달" in failure["failure_reason"]
+    assert audio_upload(client, teacher, ctx, (analysis.FIXTURES/"consult-02.mp3").read_bytes()).status_code == 202
+    note = client.get(ctx.url+"/note", headers=teacher).json()
+    assert note["status"] == "draft" and note["content"]["sensitive_mentions"] == []
+    assert "아버님" in note["ai_original"]["transcript"]
+
+
+def test_consultation_recording_queue_idempotence_and_recovery(audio_context, client, teacher, monkeypatch):
+    from dataclasses import replace
+    from datetime import timedelta
+    from threading import Event
+    from concurrent.futures import ThreadPoolExecutor
+    from uuid import UUID
+    from types import SimpleNamespace
+    from app import worker
+    from agents import consultations as analysis
+    from app.core import consultation_notes as notes, jobs, media
+    ctx = audio_context
+    captured = []
+    monkeypatch.setattr(jobs, "settings", replace(jobs.settings, run_in="worker"))
+    monkeypatch.setattr(worker.consultation_note, "apply_async", lambda **kw: captured.append(kw))
+    note = audio_upload(client, teacher, ctx).json()
+    assert captured == [{"args": [note["id"]], "retry": False}]
+    started, release = Event(), Event()
+    original = analysis.transcribe
+    def blocked(*args, **kwargs):
+        started.set()
+        assert release.wait(15)
+        return original(*args, **kwargs)
+    with ThreadPoolExecutor(2) as pool, monkeypatch.context() as patch:
+        patch.setattr(analysis, "transcribe", blocked)
+        running = pool.submit(notes.run, note["id"])
+        try:
+            assert started.wait(15)
+            assert client.get(ctx.url+"/note", headers=teacher).json()["status"] == "processing"
+            assert audio_upload(client, teacher, ctx).status_code == 409
+            assert pool.submit(notes.run, note["id"]).result(timeout=5) is None
+            # 중단된 작업은 5분 뒤 재업로드하며, 늦은 옛 결과는 새 초안을 덮지 못해요.
+            with backend.consultation_notes.edit(SimpleNamespace(
+                    id=seed.TEACHER, org_id=seed.ORG, role="teacher"), ctx.bid) as box:
+                box["note"]["updated_at"] -= timedelta(minutes=6)
+            previous = media.path(audio_saved(ctx)["audio_path"])
+            new = audio_upload(client, teacher, ctx).json()
+            assert new["status"] == "pending" and new["id"] != note["id"] and not previous.exists()
+        finally:
+            release.set()
+        running.result(timeout=15)
+    assert audio_saved(ctx)["id"] == UUID(new["id"]) and audio_saved(ctx)["status"] == "pending"
+    monkeypatch.setattr(worker, "settings", replace(worker.settings, data_backend="db", run_in="worker"))
+    worker.consultation_note.apply(args=[new["id"]]).get()
+    assert audio_saved(ctx)["status"] == "draft"
+    # 재전달돼도 이미 만든 초안은 그대로예요.
+    worker.consultation_note.apply(args=[new["id"]]).get()
+    assert audio_saved(ctx)["status"] == "draft"

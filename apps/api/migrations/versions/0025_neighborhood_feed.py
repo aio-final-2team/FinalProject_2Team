@@ -2,8 +2,8 @@
 
 from alembic import op
 
-revision = "0023"
-down_revision = "0022"
+revision = "0025"
+down_revision = "0024"
 branch_labels = None
 depends_on = None
 
@@ -15,7 +15,7 @@ PREVIOUS_ACTIONS = """'created', 'classified', 'info_requested', 'assigned',
     'daily_note_confirmed', 'daily_note_sent', 'agent_requeued', 'consultation_delay_reported',
     'consultation_reminded', 'feed_post_created', 'feed_post_deleted', 'feed_post_hidden', 'photo_scope_changed',
     'message_added', 'out_of_scope_answered', 'cancelled', 'care_updated',
-    'daily_note_corrected', 'slot_conflict_reproposed', 'report_acknowledged', 'consent_agreed'"""
+    'daily_note_corrected', 'slot_conflict_reproposed', 'report_acknowledged', 'consent_agreed', 'consultation_mode_changed', 'consultation_joined'"""
 NEW_ACTIONS = "'neighborhood_shared', 'neighborhood_unshared'"
 
 

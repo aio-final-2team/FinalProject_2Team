@@ -41,9 +41,9 @@ def check_broker():
 
 
 def publish(job, object_id):
-    from app.worker import daily_note_drafts, request_agent, request_redraft, growth_video
+    from app.worker import daily_note_drafts, request_agent, request_redraft, growth_video, consultation_note
     task = {"daily_note": daily_note_drafts, "request": request_agent, "redraft": request_redraft,
-            "growth_video": growth_video}[job]
+            "growth_video": growth_video, "consultation_note": consultation_note}[job]
     try:
         task.apply_async(args=[str(object_id)], retry=False)
     except Exception as error:
@@ -55,6 +55,9 @@ def publish(job, object_id):
         elif job == "growth_video":
             from app.core.growth_videos import queue_failed
             queue_failed(object_id)
+        elif job == "consultation_note":
+            from app.core.consultation_notes import queue_failed
+            queue_failed(object_id)
 
 
 def dispatch(job, object_id, background_tasks):
@@ -65,5 +68,7 @@ def dispatch(job, object_id, background_tasks):
         from app.modules.requests.redraft import redraft_request
         from app.modules.requests.runner import run_request
         from app.core.growth_videos import run as run_growth_video
+        from app.core.consultation_notes import run as run_consultation_note
         background_tasks.add_task({"daily_note": run_daily_note_drafts, "request": run_request,
-                                   "redraft": redraft_request, "growth_video": run_growth_video}[job], object_id)
+                                   "redraft": redraft_request, "growth_video": run_growth_video,
+                                   "consultation_note": run_consultation_note}[job], object_id)

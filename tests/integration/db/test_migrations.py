@@ -21,7 +21,7 @@ from app.mock import seed
 from db.seeds.demo import seed_demo
 
 ROOT = Path(__file__).resolve().parents[3]
-HEAD_CATALOG = {"tables": 37, "views": 2, "triggers": 2, "foreign_keys": 83, "columns": 351}
+HEAD_CATALOG = {"tables": 38, "views": 2, "triggers": 2, "foreign_keys": 86, "columns": 366}
 
 
 def catalog(connection):
@@ -80,7 +80,7 @@ def test_upgrade_downgrade_upgrade(db_engine, alembic_config):
     command.upgrade(alembic_config, "head")
     with db_engine.connect() as connection:
         assert dict(catalog(connection)) == first_catalog
-        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0025"
+        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0027"
     assert schema_dump() == first_dump
 
     # 최신 설계를 직접 적용한 스키마도 마이그레이션 head와 같아야 한다.
@@ -141,7 +141,7 @@ def test_child_memos_backfill_constraints_and_revision_round_trip(db_engine, ale
     command.upgrade(alembic_config, "head")
     with db_engine.begin() as connection:
         assert dict(catalog(connection)) == HEAD_CATALOG
-        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0025"
+        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0027"
         assert dict(connection.execute(text("SELECT * FROM daily_note_inputs WHERE id=:id"),
                                        {"id": before["id"]}).mappings().one()) == {**before, "child_memos": []}
         connection.execute(text("DELETE FROM daily_note_inputs"))
@@ -613,8 +613,76 @@ def test_0022_intent_round_trip_keeps_requests_and_checks_values(seeded_db, alem
         assert dict(catalog(connection)) == HEAD_CATALOG
 
 
-def test_neighborhood_migration_defaults_constraints_events_and_roundtrip(seeded_db, alembic_config):
+def test_0023_video_constraints_and_downgrade_preserve_booking(seeded_db, alembic_config):
+    from types import SimpleNamespace
+    from app.core.consultation_video import new_room
+    from tests.integration.api.test_consultation_reminders import booking
+
+    bid, rid = booking(SimpleNamespace(engine=seeded_db))
+    with seeded_db.begin() as connection:
+        for mode, room in (("telephone", None), ("video", None), ("video", "short"), ("in_person", new_room())):
+            with pytest.raises(IntegrityError), connection.begin_nested():
+                connection.execute(text("UPDATE consultation_bookings SET mode=:mode,video_room=:room WHERE id=:id"),
+                                   {"id": bid, "mode": mode, "room": room})
+        connection.execute(text("UPDATE consultation_bookings SET mode='video',video_room=:room WHERE id=:id"),
+                           {"id": bid, "room": new_room()})
+        before = dict(connection.execute(text("SELECT * FROM consultation_bookings WHERE id=:id"),
+                                         {"id": bid}).mappings().one())
+        for action in ("consultation_mode_changed", "consultation_joined", "created"):
+            connection.execute(text("INSERT INTO events(org_id,request_id,actor_type,action) VALUES (:org,:rid,'system',:action)"),
+                               {"org": seed.ORG, "rid": rid, "action": action})
     command.downgrade(alembic_config, "0022")
+    seeded_db.dispose()
+    before.pop("mode")
+    before.pop("video_room")
+    with seeded_db.connect() as connection:
+        assert dict(connection.execute(text("SELECT * FROM consultation_bookings WHERE id=:id"),
+                                       {"id": bid}).mappings().one()) == before
+        assert connection.scalars(text("SELECT action FROM events WHERE request_id=:rid"), {"rid": rid}).all() == ["created"]
+    command.upgrade(alembic_config, "head")
+    seeded_db.dispose()
+    with seeded_db.connect() as connection:
+        assert connection.execute(text("SELECT mode,video_room FROM consultation_bookings WHERE id=:id"),
+                                  {"id": bid}).one() == ("in_person", None)
+        assert dict(catalog(connection)) == HEAD_CATALOG
+
+
+def test_0024_consultation_notes_constraints_and_round_trip(seeded_db, alembic_config, monkeypatch):
+    from types import SimpleNamespace
+    from app import backend
+    from agents.consultations import FIXTURES
+    from app.core import consultation_notes as service, media
+    from app.modules.consultations import notes
+    from tests.integration.api.test_consultation_reminders import booking, user
+    monkeypatch.setattr(backend, "consultation_notes", notes)
+    bid, _ = booking(SimpleNamespace(engine=seeded_db))
+    note = service.upload(user(), bid, (FIXTURES / "consult-01.mp3").read_bytes(), True)
+    with seeded_db.begin() as c:
+        before = dict(c.execute(text("SELECT * FROM consultation_bookings WHERE id=:id"), {"id": bid}).mappings().one())
+        for changes in ("status='confirmed'", "status='other'", "audio_path=NULL"):
+            with pytest.raises(IntegrityError), c.begin_nested():
+                c.execute(text(f"UPDATE consultation_notes SET {changes} WHERE booking_id=:id"), {"id": bid})
+        foreign = c.scalar(text("INSERT INTO organizations(name) VALUES ('[TEST] 다른 원') RETURNING id"))
+        with pytest.raises(IntegrityError), c.begin_nested():
+            c.execute(text("UPDATE consultation_notes SET org_id=:org WHERE booking_id=:id"), {"org": foreign, "id": bid})
+        audio = c.scalar(text("SELECT audio_path FROM consultation_notes WHERE id=:id"), {"id": note["id"]})
+    try:
+        command.downgrade(alembic_config, "0023")
+        seeded_db.dispose()
+        with seeded_db.connect() as c:
+            assert c.scalar(text("SELECT to_regclass('consultation_notes')")) is None
+            assert dict(c.execute(text("SELECT * FROM consultation_bookings WHERE id=:id"), {"id": bid}).mappings().one()) == before
+        command.upgrade(alembic_config, "head")
+        seeded_db.dispose()
+        with seeded_db.connect() as c:
+            assert c.scalar(text("SELECT count(*) FROM consultation_notes")) == 0
+            assert dict(catalog(c)) == HEAD_CATALOG
+    finally:
+        media.remove(audio)
+
+
+def test_0025_neighborhood_migration_defaults_constraints_events_and_roundtrip(seeded_db, alembic_config):
+    command.downgrade(alembic_config, "0024")
     seeded_db.dispose()
     previous = schema_dump()
     with seeded_db.begin() as connection:
@@ -622,6 +690,9 @@ def test_neighborhood_migration_defaults_constraints_events_and_roundtrip(seeded
                                            {"id": seed.demo_id("e05")}).mappings().one())
         event = connection.scalar(text("INSERT INTO events(org_id,actor_type,action) VALUES (:org,'system','created') RETURNING id"),
                                   {"org": seed.ORG})
+        for action in ("consultation_mode_changed", "consultation_joined"):
+            connection.execute(text("INSERT INTO events(org_id,actor_type,action) VALUES (:org,'system',:action)"),
+                               {"org": seed.ORG, "action": action})
     command.upgrade(alembic_config, "head")
     with seeded_db.begin() as connection:
         assert not connection.scalar(text("SELECT bool_or(share_neighborhood) FROM feed_posts"))
@@ -633,7 +704,7 @@ def test_neighborhood_migration_defaults_constraints_events_and_roundtrip(seeded
         for action in ("neighborhood_shared", "neighborhood_unshared"):
             connection.execute(text("INSERT INTO events(org_id,actor_type,action) VALUES (:org,'system',:action)"),
                                {"org": seed.ORG, "action": action})
-    command.downgrade(alembic_config, "0022")
+    command.downgrade(alembic_config, "0024")
     seeded_db.dispose()
     assert schema_dump() == previous
     with seeded_db.begin() as connection:
@@ -641,11 +712,12 @@ def test_neighborhood_migration_defaults_constraints_events_and_roundtrip(seeded
                                        {"id": seed.demo_id("e05")}).mappings().one()) == original
         assert connection.scalar(text("SELECT count(*) FROM events WHERE action LIKE 'neighborhood_%'")) == 0
         assert connection.scalar(text("SELECT action FROM events WHERE id=:id"), {"id": event}) == "created"
+        assert connection.scalar(text("SELECT count(*) FROM events WHERE action IN ('consultation_mode_changed','consultation_joined')")) == 2
     command.upgrade(alembic_config, "head")
 
 
-def test_growth_video_migration_constraints_and_roundtrip(seeded_db, alembic_config):
-    command.downgrade(alembic_config, "0023")
+def test_0026_growth_video_migration_constraints_and_roundtrip(seeded_db, alembic_config):
+    command.downgrade(alembic_config, "0025")
     seeded_db.dispose()
     previous = schema_dump()
     command.upgrade(alembic_config, "head")
@@ -670,7 +742,7 @@ def test_growth_video_migration_constraints_and_roundtrip(seeded_db, alembic_con
         for status in ("running", "done", "failed", "expired"):
             connection.execute(text("UPDATE growth_videos SET status=:status WHERE id=:id"),
                                {"status": status, "id": video_id})
-    command.downgrade(alembic_config, "0023")
+    command.downgrade(alembic_config, "0025")
     seeded_db.dispose()
     assert schema_dump() == previous
     command.upgrade(alembic_config, "head")
@@ -679,8 +751,8 @@ def test_growth_video_migration_constraints_and_roundtrip(seeded_db, alembic_con
         assert connection.scalar(text("SELECT count(*) FROM growth_videos")) == 0
 
 
-def test_feed_engagement_migration_constraints_cascades_and_roundtrip(seeded_db, alembic_config):
-    command.downgrade(alembic_config, "0024")
+def test_0027_feed_engagement_migration_constraints_cascades_and_roundtrip(seeded_db, alembic_config):
+    command.downgrade(alembic_config, "0026")
     seeded_db.dispose()
     previous = schema_dump()
     command.upgrade(alembic_config, "head")
@@ -700,7 +772,8 @@ def test_feed_engagement_migration_constraints_cascades_and_roundtrip(seeded_db,
         for body in (None, "", " ", "가" * 1001):
             with pytest.raises(IntegrityError), connection.begin_nested():
                 connection.execute(comment, {**args, "body": body})
-        for action in ("feed_liked", "feed_unliked", "feed_comment_created", "feed_comment_deleted"):
+        for action in ("consultation_mode_changed", "consultation_joined", "neighborhood_shared", "neighborhood_unshared",
+                       "feed_liked", "feed_unliked", "feed_comment_created", "feed_comment_deleted"):
             connection.execute(text("INSERT INTO events(org_id,actor_type,action) VALUES (:org,'system',:a)"), {**args, "a": action})
         connection.execute(text("""INSERT INTO notifications(org_id,recipient_id,kind,title,dedupe_key,subject_type,subject_id)
             VALUES (:org,:user,'feed_comment','[TEST] 댓글','feed_comment:test','feed_post',:post)"""), args)
@@ -708,10 +781,11 @@ def test_feed_engagement_migration_constraints_cascades_and_roundtrip(seeded_db,
         connection.execute(text("DELETE FROM feed_posts WHERE id=:post"), args)
         assert connection.scalar(text("SELECT count(*) FROM feed_likes")) == 0
         assert connection.scalar(text("SELECT count(*) FROM feed_comments WHERE id=:id"), {"id": cid}) == 0
-    command.downgrade(alembic_config, "0024")
+    command.downgrade(alembic_config, "0026")
     seeded_db.dispose()
     assert schema_dump() == previous
     with seeded_db.connect() as connection:
         assert connection.scalar(text("SELECT count(*) FROM events WHERE action LIKE 'feed_comment_%' OR action IN ('feed_liked','feed_unliked')")) == 0
         assert connection.scalar(text("SELECT count(*) FROM notifications WHERE kind='feed_comment'")) == 0
+        assert connection.scalar(text("SELECT count(*) FROM events WHERE action IN ('consultation_mode_changed','consultation_joined','neighborhood_shared','neighborhood_unshared')")) == 4
     command.upgrade(alembic_config, "head")
