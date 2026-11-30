@@ -20,7 +20,7 @@ import { ChildAlbum } from "./ChildAlbum";
 
 type TabKey = "class" | "org" | "album" | "mine";
 const TABS: Record<Role, { key: TabKey; label: string }[]> = {
-  parent: [{ key: "class", label: "우리 반" }, { key: "org", label: "원 전체" }, { key: "mine", label: "우리 아이" }],
+  parent: [{ key: "org", label: "원 소식·사진" }, { key: "mine", label: "우리 아이" }],
   teacher: [{ key: "org", label: "원 소식" }, { key: "album", label: "앨범" }],
   director: [{ key: "org", label: "원 소식" }, { key: "album", label: "앨범" }],
 };
@@ -28,7 +28,7 @@ type Me = { children: { id: string; display_name: string; classroom_id: string }
 
 /**
  * 소식(피드)과 앨범 (API 38~49 [제안]). 사진 AI가 없어서 올리는 사람이 아이를 직접 고른다.
- * 반 칸은 그 반 보호자만 읽고 쓰고(교사는 403), 원 칸은 같은 원 교직원과 보호자가 쓴다.
+ * 학부모와 선생님은 같은 원 소식·사진 칸을 함께 본다. 학부모에게는 내 아이 사진만 모은 앨범을 추가로 보여 준다.
  */
 export function FeedScreen({ role }: { role: Role }) {
   const { user } = useSession();
@@ -79,8 +79,8 @@ export function FeedScreen({ role }: { role: Role }) {
       <ScreenTop
         audience={role === "parent" ? "parent" : "staff"}
         back={role === "teacher" ? { to: "/teacher/home", label: "홈" } : undefined}
-        title={role === "parent" ? "사진" : "원 소식"}
-        sub={role === "parent" ? "우리 반과 원의 소식, 우리 아이 사진을 볼 수 있어요" : "원 전체에 올라온 이야기와 사진이에요"}
+        title={role === "parent" ? "원 소식과 사진" : "원 소식"}
+        sub={role === "parent" ? "선생님과 함께 보는 원 이야기와 우리 아이 사진이에요" : "학부모와 함께 보는 원 이야기와 사진이에요"}
         right={
           tab === "mine" ? undefined : <button type="button" disabled={!lane} onClick={() => setCompose(true)} className="mr-1 inline-flex h-10 items-center gap-1.5 rounded-full bg-brand-fill px-4 text-callout font-semibold text-on-brand active:scale-95 disabled:opacity-50">
             <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M4 8a2 2 0 0 1 2-2h1.5l1.2-1.6A1 1 0 0 1 9.5 4h5a1 1 0 0 1 .8.4L16.5 6H18a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z" /><circle cx="12" cy="12.5" r="3.2" /></svg>
@@ -120,10 +120,10 @@ export function FeedScreen({ role }: { role: Role }) {
         </>
       ) : (
         <>
-        {tab === "class" && (
+        {tab === "org" && role === "parent" && (
           <p className="mb-3 flex items-start gap-2 rounded-lg bg-card p-3 text-footnote text-ink2 shadow-card">
-            <Icon name="lock" className="mt-0.5 size-4 shrink-0" />
-            <span className="break-keep">우리 반 부모님끼리만 보는 칸이에요. 선생님·원장님은 이 칸을 볼 수 없어요. 원에 할 말은 요청으로 보내 주세요.</span>
+            <Icon name="photo" className="mt-0.5 size-4 shrink-0 text-accent-ink" />
+            <span className="break-keep">원의 선생님과 학부모가 함께 보는 소식·사진 공간이에요. 개별 상담이나 투약·귀가 내용은 요청으로 보내 주세요.</span>
           </p>
         )}
         <QueryState queries={[...waiting, posts]} skeleton={3} errorTitle="소식을 불러오지 못했어요">

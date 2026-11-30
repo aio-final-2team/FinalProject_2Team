@@ -14,7 +14,7 @@ export function ParentLayout() {
   const [me, setMe] = useState(false);
   const items = [
     { to: "/parent/home", icon: "home", label: "홈", also: ["/parent/notifications"] },
-    { to: "/parent/feed", icon: "photo", label: "사진" },
+    { to: "/parent/feed", icon: "photo", label: "소식·사진" },
     { to: "/parent/requests", icon: "inquiry", label: "요청", not: ["/parent/requests/new"] },
   ];
   const desktopItems = [
