@@ -2081,7 +2081,7 @@ Content-Type: image/jpeg
 {"room_url":"/mock/consultations/<무작위 방 이름>","provider":"mock","opens_at":"2026-11-30T14:50:00+09:00","closes_at":"2026-11-30T16:00:00+09:00"}
 ```
 
-`VIDEO_PROVIDER=mock`(기본)은 모의 주소만 주며 실제 통화 화면은 없어요. `jitsi`는 `https://meet.jit.si/<video_room>`을 줘요. 공개 jitsi는 방 이름을 아는 사람은 들어올 수 있어요. 실서비스는 이 응답 인터페이스를 유지하면서 토큰 방식 제공자로 교체해야 해요.
+`VIDEO_PROVIDER=mock`(기본)은 모의 주소만 주며 실제 통화 화면은 없어요. `jitsi`는 `<JITSI_URL>/<video_room>`을 줘요(기본 `https://meet.jit.si`). `JITSI_APP_ID`·`JITSI_APP_SECRET`을 넣으면 주소 끝에 `?jwt=<입장권>`이 붙어요. 입장권(HS256)에는 방 이름·끝 시각(closes_at)·역할(담임은 방장)이 들어 있어서, 우리 서버 Jitsi(infra/jitsi)는 입장권 없이는 방을 열지도 들어가지도 못하게 해요. 이름은 "담임 선생님"·"보호자"만 넣어요. 비밀값이 비면 입장권 없는 공개 jitsi 주소예요(방 이름을 아는 사람은 들어올 수 있어요).
 
 ### 3.44 [제안] 가상 음성 분석 접수 — API 80
 
@@ -2694,7 +2694,9 @@ MVP 설정값은 서버 설정(`.env`)으로 관리한다. `.env.example`에는 
 | `WORK_HOURS` | `09:00-18:00` | 교직원 근무 시간. HH:MM-HH:MM 형식이고, 같은 날 안에서 시작 < 끝. 시작 시각은 포함하고 끝 시각은 제외 |
 | `IMMEDIATE_RISK_CATEGORIES` | `child_safety` | 근무 시간 밖에도 바로 보내는 긴급 위험 종류. child_safety·staff_attack·legal_external·privacy_leak 중에서 골라 쉼표로 나열 |
 | `MEDIA_DIR` | `var/media` | 피드·사진·가상 음성 저장 폴더. 상담 음성은 consultations/ 아래, mock은 mock/consultations/ 아래에 저장하고 확정 뒤 지움 |
-| `VIDEO_PROVIDER` | `mock` | mock 모의 주소 또는 jitsi 공개 방 주소(3.43) |
+| `VIDEO_PROVIDER` | `mock` | mock 모의 주소 또는 jitsi 방 주소(3.43) |
+| `JITSI_URL` | `https://meet.jit.si` | jitsi 방 주소 앞부분. https만(3.43) |
+| `JITSI_APP_ID`·`JITSI_APP_SECRET` | 빈 값 | 둘 다 넣으면 jitsi 주소에 입장권을 붙여요. 비밀값은 32바이트 이상(3.43) |
 | `CONSULTATION_ANALYZER` | `stub` | 고정 가상 음성 대역. openai를 명시하면 받아쓰기·요약 모델 호출 |
 | `LLM_MODEL_TRANSCRIBE` | `gpt-4o-mini-transcribe` | 한국어 받아쓰기 모델. 비우면 이 기본값, 요청 제한 30초·자동 재시도 없음. 역할별 공통 기본 모델과 별개 |
 | `MOCK_STREAM_DELAY_MS` | `300` | 모의 SSE 이벤트 사이의 간격(밀리초). 음수를 넣으면 0으로 처리 |

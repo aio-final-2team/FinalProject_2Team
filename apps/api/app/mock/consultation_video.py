@@ -37,6 +37,6 @@ def change_mode(user, booking_id, mode, *, now=None):
 def join(user, booking_id, *, now=None):
     with store._lock:
         booking, req = _booking(user, booking_id, joining=True)
-        result = rules.check(booking.__dict__, now or store.now(), joining=True)
+        result = rules.check(booking.__dict__, now or store.now(), joining=True, user=user)
         store.add_event(req, "consultation_joined", actor_type="user", actor_id=user.id, booking_id=str(booking_id))
         return result
