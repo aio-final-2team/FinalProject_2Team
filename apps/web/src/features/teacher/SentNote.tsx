@@ -73,46 +73,54 @@ export function SentNote({ state, allSent, sentCount }: { state: NoteState; allS
         </div>
         <h2 className="mt-1.5 text-headline font-bold leading-snug">{sentCount}가정에 알림장을 보냈어요</h2>
 
+        {/* 글: 오늘의 이야기(활동 내용) 바로 밑에 선생님이 쓴 준비물 */}
         <div className="mt-4 rounded-xl bg-g p-3.5">
-          <p className="mb-2 text-footnote font-semibold text-ink2">오늘의 이야기</p>
-          {activityPhoto ? (
-            <div className="relative mb-2.5">
-              <AuthPhoto photo={activityPhoto} alt={notePhoto?.alt || "오늘 활동 대표 사진"} className="aspect-[16/9] w-full overflow-hidden rounded-lg" />
-              {!notePhoto && <span className="absolute left-2 top-2 rounded-full bg-ink/75 px-2.5 py-1 text-caption font-bold text-card">임시 사진</span>}
-            </div>
-          ) : (
-            <div className="mb-2.5 grid aspect-[16/9] w-full place-items-center rounded-lg border border-dashed border-line bg-card px-4 text-center">
-              <span className="grid justify-items-center gap-1 text-ink2"><Icon name="photo" className="size-6" /><span className="text-footnote leading-snug">오늘 활동 대표 사진은 연결되면 여기에 나와요</span></span>
+          <p className="mb-1 text-footnote font-semibold text-ink2">오늘의 이야기</p>
+          {story.length > 0 ? story.map((t, k) => <p key={k} className="mt-1 text-callout leading-relaxed">{t}</p>) : <p className="text-callout text-ink2">알림장에 적은 반 활동이 없어요</p>}
+          {supplies && (
+            <div className="mt-3 border-t border-sep pt-3">
+              <p className="mb-1 text-footnote font-semibold text-ink2">준비물</p>
+              <p className="text-callout leading-relaxed">{noMd(supplies)}</p>
             </div>
           )}
-          {story.length > 0 ? story.map((t, k) => <p key={k} className="mt-1 text-callout leading-relaxed">{t}</p>) : <p className="text-callout text-ink2">알림장에 적은 반 활동이 없어요</p>}
         </div>
 
-        <dl className="mt-3 grid gap-2 text-callout sm:grid-cols-2">
-          {supplies && (
-            <div className="rounded-xl bg-tint px-3.5 py-3">
-              <dt className="font-display text-footnote font-bold text-accent-ink">준비물</dt>
-              <dd className="mt-0.5 leading-relaxed">{noMd(supplies)}</dd>
-            </div>
-          )}
+        {/* 사진 카드: 활동 사진 / 식단 사진 */}
+        <div className={`mt-3 grid gap-2.5 ${meal ? "grid-cols-2" : "grid-cols-1"}`}>
+          <figure className="overflow-hidden rounded-xl bg-tint">
+            {activityPhoto ? (
+              <div className="relative">
+                <AuthPhoto photo={activityPhoto} alt={notePhoto?.alt || "오늘 활동 대표 사진"} className="aspect-[4/3] w-full overflow-hidden" />
+                {!notePhoto && <span className="absolute left-2 top-2 rounded-full bg-ink/75 px-2 py-0.5 text-caption font-bold text-card">임시 사진</span>}
+              </div>
+            ) : (
+              <div className="grid aspect-[4/3] w-full place-items-center border-b border-dashed border-line px-3 text-center">
+                <span className="grid justify-items-center gap-1 text-ink2"><Icon name="photo" className="size-6" /><span className="text-caption leading-snug">활동 대표 사진은 연결되면 여기에 나와요</span></span>
+              </div>
+            )}
+            <figcaption className="px-3 py-2.5"><b className="font-display text-footnote text-accent-ink">활동 사진</b></figcaption>
+          </figure>
+
           {meal && (
-            <div className="rounded-xl bg-tint px-3.5 py-3">
-              <dt className="font-display text-footnote font-bold text-accent-ink">식사</dt>
-              <dd className="mt-0.5 grid gap-1 font-semibold leading-snug">
-                {meal.lunch && <span className="flex gap-2"><span className="w-9 shrink-0 text-ink2">점심</span><span className="min-w-0">{meal.lunch}</span></span>}
-                {meal.snack && <span className="flex gap-2"><span className="w-9 shrink-0 text-ink2">간식</span><span className="min-w-0">{meal.snack}</span></span>}
-              </dd>
+            <figure className="overflow-hidden rounded-xl bg-tint">
               {mealNotePhoto ? (
-                <AuthPhoto photo={mealNotePhoto} alt={mealNotePhoto.alt || "오늘 급식 사진"} className="mt-2 aspect-[16/9] w-full overflow-hidden rounded-lg" />
+                <AuthPhoto photo={mealNotePhoto} alt={mealNotePhoto.alt || "오늘 식단 사진"} className="aspect-[4/3] w-full overflow-hidden" />
               ) : mealPhoto && mealSrc ? (
-                <div className="relative mt-2">
-                  <img src={mealSrc} alt={`${mealPhoto.main_dish} 급식 참고 사진`} className="aspect-[16/9] w-full rounded-lg object-cover" />
-                  <span className="absolute left-2 top-2 rounded-full bg-ink/75 px-2.5 py-1 text-caption font-bold text-card">참고 이미지</span>
+                <div className="relative">
+                  <img src={mealSrc} alt={`${mealPhoto.main_dish} 식단 참고 사진`} className="aspect-[4/3] w-full object-cover" />
+                  <span className="absolute left-2 top-2 rounded-full bg-ink/75 px-2 py-0.5 text-caption font-bold text-card">참고 이미지</span>
                 </div>
-              ) : null}
-            </div>
+              ) : (
+                <div className="grid aspect-[4/3] w-full place-items-center bg-ok-tint text-ok"><Icon name="class" className="size-7" /></div>
+              )}
+              <figcaption className="grid gap-0.5 px-3 py-2.5">
+                <b className="font-display text-footnote text-accent-ink">식단 사진</b>
+                {meal.lunch && <span className="flex gap-1.5 text-footnote font-semibold leading-snug"><span className="w-7 shrink-0 text-ink2">점심</span><span className="min-w-0">{meal.lunch}</span></span>}
+                {meal.snack && <span className="flex gap-1.5 text-footnote font-semibold leading-snug"><span className="w-7 shrink-0 text-ink2">간식</span><span className="min-w-0">{meal.snack}</span></span>}
+              </figcaption>
+            </figure>
           )}
-        </dl>
+        </div>
 
         <SubButton className="mt-4 w-full rounded-lg" onClick={() => nav("/teacher/notes?tab=notes")}>보낸 알림장 보기</SubButton>
       </div>
