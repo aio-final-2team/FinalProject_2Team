@@ -44,9 +44,9 @@ def check_broker():
 
 
 def publish(job, object_id):
-    from app.worker import daily_note_drafts, request_agent, request_redraft, class_photo
+    from app.worker import daily_note_drafts, request_agent, request_redraft, class_photo, growth_video, consultation_note
     task = {"daily_note": daily_note_drafts, "request": request_agent, "redraft": request_redraft,
-            "class_photo": class_photo}[job]
+            "class_photo": class_photo, "growth_video": growth_video, "consultation_note": consultation_note}[job]
     try:
         task.apply_async(args=[str(object_id)], retry=False)
     except Exception as error:
@@ -55,15 +55,24 @@ def publish(job, object_id):
         if job == "daily_note":
             from app.modules.daily_notes.runner import queue_failed
             queue_failed(object_id)
+        elif job == "growth_video":
+            from app.core.growth_videos import queue_failed
+            queue_failed(object_id)
+        elif job == "consultation_note":
+            from app.core.consultation_notes import queue_failed
+            queue_failed(object_id)
 
 
 def dispatch(job, object_id, background_tasks):
-    if settings.run_in == "worker":
+    if settings.run_in == "worker" and not (job == "growth_video" and settings.data_backend == "mock"):
         background_tasks.add_task(publish, job, object_id)
     else:
         from app.modules.daily_notes.runner import run_daily_note_drafts
         from app.modules.requests.redraft import redraft_request
         from app.modules.requests.runner import run_request
         from app.modules.photos.class_photos import run as run_class_photo
+        from app.core.growth_videos import run as run_growth_video
+        from app.core.consultation_notes import run as run_consultation_note
         background_tasks.add_task({"daily_note": run_daily_note_drafts, "request": run_request,
-                                   "redraft": redraft_request, "class_photo": run_class_photo}[job], object_id)
+                                   "redraft": redraft_request, "class_photo": run_class_photo, "growth_video": run_growth_video,
+                                   "consultation_note": run_consultation_note}[job], object_id)

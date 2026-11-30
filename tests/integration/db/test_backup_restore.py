@@ -91,8 +91,6 @@ def test_dump_restore_revives_later_deletions_until_after_restore_applies_them(d
     assert db_client.get(f"{BASE}/posts/{post['id']}", headers=parent).json()["post"]["body"] == "[TEST] 지울 글"
     assert db_client.get(post["photos"][0]["file_url"], headers=parent).status_code == 200
 
-    assert "photo_scopes" not in exported
-    exported["photo_scopes"] = [{"child_id": str(seed.CHILD), "org_id": str(seed.ORG), "photo_scope": "org"}]
     with seeded_db.begin() as connection:
         first = after_restore.apply(connection, exported)
     assert first == {"posts_deleted": 1, "posts_hidden": 0, "withdrawn_children": 1,

@@ -33,6 +33,12 @@ PARENT_OTHER = demo_id("402")            # P-DEMO-02 다른 아이 학부모
 CHILD = demo_id("501")                   # C-DEMO-01 우리 아이
 CHILD_OTHER = demo_id("502")             # C-DEMO-02 다른 아이
 ROOM = demo_id("601")                    # RM-DEMO-01 상담실
+NEIGHBORHOOD_ORG, NEIGHBORHOOD_CLASS, NEIGHBORHOOD_PARENT, NEIGHBORHOOD_CHILD = (
+    demo_id(suffix) for suffix in ("2", "103", "403", "504"))
+NEIGHBORHOOD_REGION = "가상동네"
+NEIGHBORHOOD_NAME = "가상 새싹유치원"
+NEIGHBORHOOD_USER = {"id": NEIGHBORHOOD_PARENT, "role": "parent", "login_id": "neighbor01",
+                     "display_name": "새싹 보호자"}
 
 
 def demo_busy_blocks(on=None):
@@ -190,7 +196,13 @@ FEED_POSTS = [
      "body": "우리 원 가상 행사예요."},
     {"id": demo_id("e04"), "lane": "org", "classroom_id": None, "author_id": PARENT_OTHER,
      "body": "가상 전시를 구경해요."},
+    {"id": demo_id("e05"), "lane": "org", "classroom_id": None, "author_id": PARENT,
+     "body": "가상동네 산책길을 나눠요.", "share_neighborhood": True},
 ]
+NEIGHBORHOOD_POSTS = [
+    {"id": demo_id(suffix), "lane": "org", "classroom_id": None, "author_id": NEIGHBORHOOD_PARENT,
+     "body": body, "share_neighborhood": True}
+    for suffix, body in (("e06", "가상동네 도서관에서 책을 읽어요."), ("e07", "가상동네 공원을 소개해요."))]
 FEED_PHOTOS = [
     (demo_id("f01"), demo_id("e01"), [demo_id("503")]),
     (demo_id("f02"), demo_id("e02"), [CHILD]),

@@ -10,7 +10,8 @@ from app.core.schedule import deliver_after
 
 
 
-def enqueue(connection, event, req, recipient_id, kind, body=None, *, dedupe_key=None, subject_id=None, subject_type="daily_note"):
+def enqueue(connection, event, req, recipient_id, kind, body=None, *, dedupe_key=None, subject_id=None,
+            subject_type="daily_note"):
     org_id = req["org_id"] if req else event["org_id"]
     recipient = connection.execute(text("SELECT role FROM users WHERE id=:id AND org_id=:org"),
                                    {"id": recipient_id, "org": org_id}).mappings().one_or_none()

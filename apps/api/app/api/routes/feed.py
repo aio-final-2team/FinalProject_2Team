@@ -16,6 +16,8 @@ from app import backend
 from app.api.schemas.common import errors
 from app.api.schemas.feed import (Album, HidePost, PostList, PostResponse, PostUpload,
                                  FaceReview, FaceConfirmation)
+from app.api.schemas.feed import NeighborhoodList, NeighborhoodPatch, NeighborhoodShared
+from app.api.schemas.feed import Engagement, CommentBody, CommentResponse, CommentList
 from app.core import media
 from app.core.constants import MAX_PHOTO_BYTES, MAX_PHOTOS, MAX_POST_BYTES
 from app.core.auth import CurrentUser, current_user
@@ -134,6 +136,46 @@ def delete(post_id: UUID, user: CurrentUser = Depends(current_user)):
 @router.patch("/posts/{post_id}", response_model=PostResponse, responses=errors(401, 403, 404, 422))
 def hide(post_id: UUID, body: HidePost, user: CurrentUser = Depends(current_user)):
     return {"post": backend.feed.hide(user, post_id)}
+
+
+@router.get("/feed/neighborhood", response_model=NeighborhoodList, responses=errors(401, 403, 422))
+def neighborhood(page: int = Query(1, ge=1), size: int = Query(20, ge=1, le=100),
+                 sort: Sort = "-created_at", user: CurrentUser = Depends(current_user)):
+    return backend.feed.neighborhood(user, page, size, sort)
+
+
+@router.patch("/posts/{post_id}/neighborhood", response_model=NeighborhoodShared, responses=errors(401, 403, 404, 422))
+def share_neighborhood(post_id: UUID, body: NeighborhoodPatch, user: CurrentUser = Depends(current_user)):
+    return {"post": backend.feed.share_neighborhood(user, post_id, body.share_neighborhood),
+            "notice": "같은 동네 다른 원 학부모에게 이 글과 사진이 보여요." if body.share_neighborhood else None}
+
+
+@router.put("/posts/{post_id}/like", response_model=Engagement, responses=errors(401, 403, 404, 422))
+def like(post_id: UUID, user: CurrentUser = Depends(current_user)):
+    return backend.feed.like(user, post_id, True)
+
+
+@router.delete("/posts/{post_id}/like", response_model=Engagement, responses=errors(401, 403, 404, 422))
+def unlike(post_id: UUID, user: CurrentUser = Depends(current_user)):
+    return backend.feed.like(user, post_id, False)
+
+
+@router.get("/posts/{post_id}/comments", response_model=CommentList, responses=errors(401, 403, 404, 422))
+def comments(post_id: UUID, page: int = Query(1, ge=1), size: int = Query(20, ge=1, le=100),
+             user: CurrentUser = Depends(current_user)):
+    return backend.feed.comments(user, post_id, page, size)
+
+
+@router.post("/posts/{post_id}/comments", status_code=201, response_model=CommentResponse,
+             responses=errors(401, 403, 404, 422))
+def comment(post_id: UUID, body: CommentBody, user: CurrentUser = Depends(current_user)):
+    return {"comment": backend.feed.comment(user, post_id, body.body)}
+
+
+@router.delete("/comments/{comment_id}", status_code=204, responses=errors(401, 403, 404, 422))
+def delete_comment(comment_id: UUID, user: CurrentUser = Depends(current_user)):
+    backend.feed.delete_comment(user, comment_id)
+    return Response(status_code=204)
 
 
 class OpenPhotoResponse(StreamingResponse):

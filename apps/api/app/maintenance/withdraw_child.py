@@ -16,6 +16,7 @@ from sqlalchemy import text
 
 from app.core.db import transaction
 from app.maintenance.media_sweep import safe_path
+from app.modules.feed import growth_videos
 
 log = logging.getLogger(__name__)
 
@@ -42,6 +43,7 @@ def plan(connection, child_id, lock=False):
             "SELECT user_id FROM child_guardians WHERE child_id=:child AND org_id=:org ORDER BY user_id"), key)),
         "solo_photos": [{"id": p["id"], "storage_path": p["storage_path"]} for p in photos if p["tags"] == 1],
         "shared_photo_ids": [p["id"] for p in photos if p["tags"] > 1],
+        "growth_video_ids": list(connection.scalars(text("SELECT id FROM growth_videos WHERE child_id=:child"), key)),
         # 돌봄 메모는 아이에 직접, 담임 기억은 카드 → 요청 → 아이로 이어져요.
         "memory_ids": list(connection.scalars(text("""
             SELECT m.id FROM memories m
@@ -54,7 +56,7 @@ def plan(connection, child_id, lock=False):
 
 def pending(todo):
     return bool(todo["guardian_ids"] or todo["solo_photos"] or todo["memory_ids"] or todo["profile_photo"]
-                or todo["face_count"])
+                or todo["face_count"] or todo["growth_video_ids"])
 
 
 def run(connection, child_id, record=True):
@@ -81,6 +83,7 @@ def run(connection, child_id, record=True):
             WHERE org_id=:org AND candidates @> jsonb_build_array(jsonb_build_object('child_id',CAST(:child AS text)))"""), key)
         from agents.photos.org_model import forget
         forget(todo["org_id"])
+    video_files = [name for name in growth_videos.delete_child(connection, child_id) if name]
     connection.execute(text("DELETE FROM child_guardians WHERE child_id=:child AND org_id=:org"), key)
     connection.execute(text("UPDATE children SET profile_photo_path=NULL "
                             "WHERE id=:child AND org_id=:org"), key)
@@ -101,7 +104,7 @@ def run(connection, child_id, record=True):
             INSERT INTO events(org_id,actor_type,action,detail)
             VALUES (:org,'system','photo_scope_changed',CAST(:detail AS jsonb))
         """), {**key, "detail": json.dumps(detail)})
-    return todo, [p["storage_path"] for p in todo["solo_photos"]] + ([todo["profile_photo"]] if todo["profile_photo"] else [])
+    return todo, video_files + [p["storage_path"] for p in todo["solo_photos"]] + ([todo["profile_photo"]] if todo["profile_photo"] else [])
 
 
 def remove_files(names):

@@ -4,12 +4,12 @@
 | --- | --- |
 | 작업 | T09 데이터베이스 스키마 설계서 (#166) |
 | 작성 · 검토 | 태웅 · 영민 |
-| 판 | v0.31 · 2026-11-30 (판마다 바뀐 내용은 맨 끝 변경 이력에 있다) |
+| 판 | v0.34 · 2026-11-30 (판마다 바뀐 내용은 맨 끝 변경 이력에 있다) |
 | 2차 검토 링크 | `develop` 브랜치의 [DB 스키마 설계서](https://github.com/aio-final-2team/FinalProject_2Team/blob/develop/Docs/Step2/DB_스키마_설계서.md) |
 | 시연 코드 기준 커밋 | 레포 [README](../../README.md#2차-검토-문서)의 '시연 코드 기준 커밋' 한 줄을 본다(11/24 밤 기준 develop `641591f`, 흐름 고치기 #338까지 팀 서버에 배포). 팀 서버를 다시 배포하면 README 그 한 줄만 고친다 |
 | 대상 DB | PostgreSQL 16 + pgvector 0.8 (`compose.yaml`의 `pgvector/pgvector:pg16`). Supabase를 쓰지 않는 이유는 5.1에 있다 |
-| DDL | 최종 모양은 [`db_schema_draft.sql`](db_schema_draft.sql)에 있고, 실제 DB에는 `apps/api/migrations`의 0001~0023을 차례로 적용한다. 0023의 사진 표는 아래 T50 절을 본다 |
-| 함께 보는 문서 | 기획서 11/23 develop 판(`8f45d51`, #319) 3장(FR-01~FR-13)·4장(NFR)·6장(공통 상태)·7장, T04 흐름·권한 명세, [입출력 계약표 v0.21](입출력_계약표_초안.md), [API 설계 문서 v0.16](API_설계_문서.md) |
+| DDL | 최종 모양은 [`db_schema_draft.sql`](db_schema_draft.sql)에 있고, 실제 DB에는 `apps/api/migrations`의 0001~0028을 차례로 적용한다. T56은 0023 상담 방식·0024 상담 기록이고, T60은 0025 동네 공개·0026 성장 영상·0027 좋아요와 댓글이고 T50은 0028 사진 정리·얼굴 확인이다 |
+| 함께 보는 문서 | 기획서 11/23 develop 판(`8f45d51`, #319) 3장(FR-01~FR-13)·4장(NFR)·6장(공통 상태)·7장, T04 흐름·권한 명세, [입출력 계약표 v0.22](입출력_계약표_초안.md), [API 설계 문서 v0.18](API_설계_문서.md) |
 
 **1차 검토 뒤 보완.** 1차 검토 뒤에 바뀐 내용과 그 내용을 지키는 시험을 표 하나에 모았다. 시험은 모두 시연 코드 기준 커밋에서 `tools/test_db.sh`로 다시 돌려 통과했다. 표의 시험 파일은 모두 `tests/integration/`(DB는 `db/`, HTTP는 `api/`) 아래에 있고, `api/` 시험은 모의·시험 PG 두 모드에서 모두 돈다. 반영 커밋 칸에는 develop에 합쳐진 커밋을 적었다.
 
@@ -33,7 +33,7 @@
 | DB 2 | 검사를 통과한 아이별 초안만 복구 성공으로 세고, 사람에게 넘김·재시도 진입 실패를 따로 센다 | DB 2.6 'T58 복구 집계 기준' | `db/test_daily_note_recovery.py`의 현재 집계와 T58 기준 차이 기록, `daily_note_drafted` 저장 코드·0001/0003 DDL 확인 | 이 PR |
 | DB 3 | 시험 수치마다 커밋·날짜·alembic 판·범위·명령을 붙이고 권한·마이그레이션을 다시 확인한다 | API 2.2, DB 4.4·6.2·9.2 | `db/test_scope.py`, `db/test_scope_cases.py`, `db/test_migrations.py`, `db/test_feed_migration.py`, `db/test_request_risk_types.py` | 이 PR |
 
-이 문서는 0023 기준 유치온 DB의 표 37개, 뷰 2개, 트리거 2개를 설명한다(FK 84개·컬럼 363개). 1~6장은 강사님의 'DB 스키마 설계서 작성법'에 나온 여섯 가지 순서를 따른다. 7장부터는 이 서비스에만 있는 범위·원칙·상태 값·시험 결과를 덧붙였다. 피드·앨범·사진 표처럼 제목에 [제안]이 붙은 절은 아직 팀이 확인하지 않았다. 본문의 이전 판 시험 숫자는 당시 기록이며 현재 카탈로그와 구분한다.
+이 문서는 0028 기준 유치온 DB의 표 41개, 뷰 2개, 트리거 2개를 설명한다(FK 96개·컬럼 400개). 1~6장은 강사님의 'DB 스키마 설계서 작성법'에 나온 여섯 가지 순서를 따른다. 7장부터는 이 서비스에만 있는 범위·원칙·상태 값·시험 결과를 덧붙였다. 피드·앨범·사진 표처럼 제목에 [제안]이 붙은 절은 아직 팀이 확인하지 않았다. 본문의 이전 판 시험 숫자는 당시 기록이며 현재 카탈로그와 구분한다.
 
 **목차.** 1. ERD와 관계 명세 · 2. 엔터티 정의 · 3. pgvector 스키마 · 4. 권한 정책(RLS 대신 API 검사) · 5. 세션·캐시 설계 · 6. 인덱스와 쿼리 최적화 · 7. 범위와 설계 원칙 · 8. 상태 값과 세 흐름 대조 · 9. DB가 막는 것과 확인 결과 · 10. LangGraph 체크포인트 · 11. 나중에 더하는 표 · [제안] T54 피드·앨범 표 · [제안] T50 교사 사진과 원별 얼굴 모음 · 변경 이력 · 부록. 가이드 제출 전 체크리스트
 
@@ -41,7 +41,7 @@
 
 ### 1.1 영역과 그리는 방법
 
-ERD는 피드·앨범 표 3개(맨 끝 절)를 뺀 표 29개를 여섯 영역으로 나눠 그린다. 상자 안에는 키 컬럼(PK·FK·UK)만 적고, 다른 영역에 있는 부모 표는 `id PK`만 든 작은 상자로 넣는다. 선 하나는 DDL의 FK 제약 하나와 짝을 이루고, 선 이름으로는 FK 컬럼을 적는다. 다만 기관 짝(`org_id`)과 함께 거는 FK는 `org_id`를 빼고 남은 컬럼 이름만 적는다.
+ERD는 피드·앨범·급식 사진·성장 영상·반응 표 7개(맨 끝 절)를 뺀 표 31개를 여섯 영역으로 나눠 그린다. 상자 안에는 키 컬럼(PK·FK·UK)만 적고, 다른 영역에 있는 부모 표는 `id PK`만 든 작은 상자로 넣는다. 선 하나는 DDL의 FK 제약 하나와 짝을 이루고, 선 이름으로는 FK 컬럼을 적는다. 다만 기관 짝(`org_id`)과 함께 거는 FK는 `org_id`를 빼고 남은 컬럼 이름만 적는다.
 
 - `||--o{` 1 : N (자식의 FK가 NOT NULL) · `|o--o{` 0..1 : N (FK가 비어도 됨) · `|o--o|` 0..1 : 0..1 (FK에 UNIQUE)
 - N : M 관계는 다음 중간 테이블로 푼다: `classroom_staff`(반 ↔ 교사), `child_guardians`(아이 ↔ 보호자), `card_evidence`(카드 ↔ 문서 조각), `saved_answer_sources`(원에 남은 답 ↔ 문서), `document_classrooms`(문서 ↔ 대상 반).
@@ -51,7 +51,7 @@ ERD는 피드·앨범 표 3개(맨 끝 절)를 뺀 표 29개를 여섯 영역으
 | ① 기관·사람 | `organizations` `classrooms` `users` `classroom_staff` `children` `child_guardians` `user_consents` `user_settings` | 10 |
 | ② 요청·카드·승인 | `requests` `request_messages` `cards` `approvals` `card_evidence` `events` | 19 |
 | ③ 자료·검색 | `documents` `document_chunks` `document_classrooms` | 6 |
-| ④ 상담 | `rooms` `staff_busy_blocks` `consultation_slots` `consultation_bookings` | 10 |
+| ④ 상담 | `rooms` `staff_busy_blocks` `consultation_slots` `consultation_bookings` `consultation_notes` | 13 |
 | ⑤ 기억·원에 남은 답 | `memories` `memory_rules` `saved_answers` `saved_answer_sources` | 9 |
 | ⑥ 알림장·알림·평가 | `daily_records` `daily_note_inputs` `daily_notes` `notifications` `eval_runs`(기관에 속하지 않는 평가 기록이라 선 없음) | 13 |
 
@@ -145,6 +145,7 @@ erDiagram
     staff_busy_blocks { bigint id PK uuid org_id FK uuid user_id FK }
     consultation_slots { bigint id PK uuid card_id FK uuid org_id FK uuid teacher_id FK uuid room_id FK }
     consultation_bookings { uuid id PK uuid org_id FK uuid request_id FK bigint slot_id FK uuid teacher_id FK uuid room_id FK uuid confirmed_by FK }
+    consultation_notes { uuid id PK uuid org_id FK uuid booking_id FK,UK uuid created_by FK uuid confirmed_by FK }
     cards { uuid id PK }
     organizations { uuid id PK }
     requests { uuid id PK }
@@ -154,6 +155,9 @@ erDiagram
     rooms ||--o{ consultation_bookings : "room_id"
     consultation_slots |o--o{ consultation_bookings : "slot_id"
     users ||--o{ consultation_bookings : "teacher_id"
+    consultation_bookings ||--o| consultation_notes : "booking_id"
+    users ||--o{ consultation_notes : "created_by"
+    users |o--o{ consultation_notes : "confirmed_by"
     cards ||--o{ consultation_slots : "card_id"
     rooms ||--o{ consultation_slots : "room_id"
     users ||--o{ consultation_slots : "teacher_id"
@@ -286,8 +290,11 @@ erDiagram
 | 65 | `users` | 1 : N | `daily_records` | `daily_records.(author_id, org_id)` → `users.(id, org_id)` |
 | 66 | `daily_notes` | 0..1 : N | `requests` | `requests.(source_note_id, org_id)` → `daily_notes.(id, org_id)` |
 | 67 | `users` | 1 : 0..1 | `user_settings` | `user_settings.(user_id, org_id)` → `users.(id, org_id)` |
+| 68 | `consultation_bookings` | 1 : 0..1 | `consultation_notes` | `consultation_notes.(booking_id, org_id)` → `consultation_bookings.(id, org_id)`, booking_id는 UNIQUE |
+| 69 | `users` | 1 : N | `consultation_notes` | `consultation_notes.(created_by, org_id)` → `users.(id, org_id)` |
+| 70 | `users` | 0..1 : N | `consultation_notes` | `consultation_notes.(confirmed_by, org_id)` → `users.(id, org_id)` |
 
-**ERD 선 수 = 표 행 수 = 67.** 같은 부모와 자식 사이에 FK가 둘 이상 있으면(예: `requests`의 `requester_id`·`assignee_id` → `users`) 선과 행을 FK마다 따로 센다. DDL에 있는 FK 제약은 모두 73개인데, 이 중 6개는 맨 끝 피드·앨범 절의 표에 걸려 있어서 이 그림과 표에는 넣지 않았다. FK 제약 수는 DB 카탈로그에서 센다(9장 C3).
+**ERD 선 수 = 표 행 수 = 70.** 같은 부모와 자식 사이에 FK가 둘 이상 있으면(예: `requests`의 `requester_id`·`assignee_id` → `users`) 선과 행을 FK마다 따로 센다. DDL에 있는 FK 제약은 모두 86개인데, 이 중 16개는 맨 끝 피드·앨범·급식 사진·성장 영상·반응 절의 표에 걸려 있어서 이 그림과 표에는 넣지 않았다. FK 제약 수는 DB 카탈로그에서 센다(9장 C3).
 
 
 FK를 걸 수 없는 참조가 두 곳 있다. `cards.subject_id`와 `notifications.subject_id`는 대상 종류(`subject_type`)에 따라 가리키는 표가 달라지므로 FK를 두지 않았다. 대신 저장하기 전에 API가 대상이 같은 기관에 있는지 확인한다.
@@ -298,7 +305,7 @@ FK를 걸 수 없는 참조가 두 곳 있다. `cards.subject_id`와 `notificati
 
 | 일부러 겹쳐 둔 것 | 어디 | 이유 | 어긋남을 막는 방법 |
 | --- | --- | --- | --- |
-| 기관 경계 `org_id` | 기관에 속한 표 29개(피드·앨범 표 3개 포함) | 부모를 따라가면 알 수 있지만, 다른 원의 행이 섞여 들어오면 DB에서 거부하도록 둠(NFR-01) | `(id, org_id)` 복합 FK. 부모와 `org_id`가 다르면 저장 거부(9장 B1~B11·B13) |
+| 기관 경계 `org_id` | 기관에 속한 표 36개(동네 글의 반응은 글과 반응한 사람의 기관을 따로 확인) | 부모를 따라가면 알 수 있지만, 다른 원의 행이 섞여 들어오면 DB에서 거부하도록 둠(NFR-01) | `(id, org_id)` 복합 FK. 부모와 `org_id`가 다르면 저장 거부(9장 B1~B11·B13) |
 | AI 결과 `jsonb` | `cards.draft`·`check_result`, `approvals.edited_content`, `requests.missing_fields`, `events.detail`, `memories.structured`, `memory_rules.rule_json`, `daily_notes.content`·`open_checks` | AI 출력 모양이 자주 바뀌고, SQL에서 안쪽 값으로 찾지 않음 | 저장 전 Pydantic 검사. SQL에서 꼭 봐야 하는 값(`open_checks` 개수)만 CHECK |
 | 집계는 저장하지 않음 | 반복 민원 수, 받은함 필터, 원장 현황 | 숫자를 칸에 저장해 두면 실제와 어긋날 수 있음 | 볼 때마다 뷰(`staff_inbox`·`director_overview`)와 인덱스(`requests_repeat_idx`)로 셈 |
 | 복사 ① 상담 예약의 후보 값 | `consultation_bookings.teacher_id`·`room_id`·`period` (`slot_id`로도 알 수 있음) | 배제 제약(EXCLUDE)으로 겹침을 막으려면 비교할 칸이 같은 표에 있어야 함 | 확정하는 트랜잭션에서 API가 후보 값을 그대로 복사 |
@@ -308,7 +315,7 @@ FK를 걸 수 없는 참조가 두 곳 있다. `cards.subject_id`와 `notificati
 
 ## 2. 엔터티 정의
 
-이 장은 컬럼마다 타입 / 제약 / 의미를 적는다(피드·앨범을 뺀 표 29개). 피드·앨범 표 3개는 맨 끝 절에 있다. 0010의 `children.photo_scope`는 0023에서 없앴다. 표는 DDL을 적용한 DB 카탈로그에서 뽑았으므로 DDL과 내용이 같다. 값이 정해진 컬럼에는 허용 값을 적었고, 여러 컬럼에 걸친 제약은 영역마다 표 아래 '표 제약'에 모았다.
+이 장은 컬럼마다 타입 / 제약 / 의미를 적는다(맨 끝 절의 표 10개를 뺀 표 31개). 피드·앨범·급식 사진·성장 영상·반응 표와 교사 사진 표 3개는 맨 끝 절에 있다. 표는 DDL을 적용한 DB 카탈로그에서 뽑았으므로 DDL과 내용이 같다. 값이 정해진 컬럼에는 허용 값을 적었고, 여러 컬럼에 걸친 제약은 영역마다 표 아래 '표 제약'에 모았다.
 
 ### 2.0 공통 규칙과 ID 형식
 
@@ -318,7 +325,7 @@ FK를 걸 수 없는 참조가 두 곳 있다. `cards.subject_id`와 `notificati
 
 | PK 형식 | 테이블 | API에서 |
 | --- | --- | --- |
-| `uuid` (`gen_random_uuid()`) | `organizations` `classrooms` `users` `children` `requests` `documents` `cards` `rooms` `consultation_bookings` `memory_rules` `saved_answers` `daily_note_inputs` `daily_notes` `user_consents` `daily_records` (15개) | UUID 문자열 |
+| `uuid` (`gen_random_uuid()`) | `organizations` `classrooms` `users` `children` `requests` `documents` `cards` `rooms` `consultation_bookings` `memory_rules` `saved_answers` `daily_note_inputs` `daily_notes` `user_consents` `daily_records` `consultation_notes` (16개) | UUID 문자열 |
 | `bigint` (자동 증가) | `request_messages` `document_chunks` `approvals` `events` `staff_busy_blocks` `consultation_slots` `memories` `notifications` `eval_runs` (9개) | 정수 |
 | 복합 PK | `classroom_staff (classroom_id, user_id)` `child_guardians (child_id, user_id)` `card_evidence (card_id, chunk_id)` `saved_answer_sources (saved_answer_id, document_id)` `document_classrooms (document_id, classroom_id)` (5개) | 두 ID 짝 |
 
@@ -528,6 +535,7 @@ FK를 걸 수 없는 참조가 두 곳 있다. `cards.subject_id`와 `notificati
 
 - `events.action`: 생성·분류·정보 요청·배정·재배정·초안·검사·돌려보내기·승인·거절·보류·보류 재개(`resumed`)·원장 보고·원장 지시(`instructed`)·발송·예약·완료·도구 호출·도구 실패·권한 거부·학부모 확인·위험 등급 다시 분류·반려·원에 남은 답으로 답함. 부재로 담당을 바꾼 일(FR-19)은 `reassigned`로 남기고, 이전 담당·새 담당·이유를 `detail`에 넣는다. 권한이 없는 요청도 `permission_denied`로 남긴다(NFR-01).
 - 0012는 `message_added`(학부모 추가 글) · `out_of_scope_answered`(권한 밖 안내) · `cancelled`(취소) · `care_updated`(투약·귀가 수정) · `daily_note_corrected`(알림장 정정) · `slot_conflict_reproposed`(상담 충돌 뒤 재제안) · `report_acknowledged`(원장 보고 확인)를 허용한다. 발생 시점의 애플리케이션 변경은 후속 묶음에서 한다.
+- 0023은 `consultation_mode_changed`(예약 담임의 대면·화상 전환)와 `consultation_joined`(참여자가 접속 주소를 받음)를 더한다. 행위자·시각·booking_id를 남기고 방식 변경에는 mode도 넣는다. 비밀 방 이름·주소·받아쓴 글은 이력에 넣지 않는다. 0023을 되돌리면 이 두 action의 행을 지워 이전 CHECK를 복구한다.
 - 0012를 0011로 되돌리면 `care_detail` 값을 첫 접수 이력의 `detail`로 돌려놓고 `fields`와 칸을 없앤다. 새 action·kind를 쓴 이력·알림 행은 삭제하거나 값을 바꾸지 않는다. 해당 행이 남아 있으면 이전 CHECK를 `NOT VALID`로 복구해 기존 행을 보존하고 이후 쓰기에는 이전 값 목록을 적용한다. 새 값이 없으면 제약 검증도 마쳐 원래 0011 스키마로 돌아간다. 다시 0012를 올리면 전체 제약을 검증한다.
 - 누가 한 일인지는 행위자 칸으로 나눈다. 사람이 한 일은 `actor_type = 'user'`와 `actor_id`로, AI가 한 일은 `actor_type = 'agent'`와 `agent_name`으로 남긴다. 시스템이 한 일(보류 자동 재개, 상담 시간 잡아 두기 풀림 `slot_hold_expired`)은 `actor_type = 'system'`으로 남기고 `actor_id`는 비운다.
 - 알림장 이력은 `daily_note_drafted`·`daily_note_edited`·`daily_note_confirmed`·`daily_note_sent` 네 가지이고, `daily_note_id`로 해당 알림장에 잇는다. 상태를 바꾸는 트랜잭션 안에서 함께 저장하며, 메모·초안 원문은 이력에 복사하지 않는다.
@@ -587,7 +595,7 @@ FK를 걸 수 없는 참조가 두 곳 있다. `cards.subject_id`와 `notificati
 
 ### 2.4 상담 예약 (자산 = 상담실)
 
-표: `rooms` 상담실(FR-05) · `staff_busy_blocks` 담임이 상담할 수 없는 시간(FR-05) · `consultation_slots` 일정 계산 코드가 낸 후보(FR-05, FR-06) · `consultation_bookings` 담임이 확정한 예약(FR-05, FR-17)
+표: `rooms` 상담실(FR-05) · `staff_busy_blocks` 담임이 상담할 수 없는 시간(FR-05) · `consultation_slots` 일정 계산 코드가 낸 후보(FR-05, FR-06) · `consultation_bookings` 담임이 확정한 예약(FR-05, FR-17, FR-18) · `consultation_notes` 담임 전용 가상 음성 기록 초안(FR-18, T56)
 
 | 테이블 | 컬럼 | 타입 / 제약 | 의미 |
 | --- | --- | --- | --- |
@@ -624,10 +632,30 @@ FK를 걸 수 없는 참조가 두 곳 있다. `cards.subject_id`와 `notificati
 | `consultation_bookings` | `confirmed_by` | `uuid` / NOT NULL, FK (confirmed_by, org_id) → users | 확정한 담임 |
 | `consultation_bookings` | `created_at` | `timestamptz` / NOT NULL, 기본값 now() | 확정 시각 |
 | `consultation_bookings` | `expected_end_at` | `timestamptz` / NULL 허용, 유한한 시각·예정 종료 뒤, 원래 종료 + 3시간 이내·예약 시작과 같은 KST 날짜 | 담임이 기록한 예상 종료. 비면 지연으로 판단하지 않음 |
+| `consultation_bookings` | `mode` | `text` / NOT NULL, CHECK in_person·video, 기본값 'in_person' (0023) | 확정 예약의 대면·화상 방식. 후보에는 없음 |
+| `consultation_bookings` | `video_room` | `text` / NULL 허용, 방식과 일치 CHECK (0023) | 추측하기 어려운 무작위 방 이름. 대면이면 NULL, 화상이면 NULL이 아니고 길이 32 이상 |
+| `consultation_notes` | `id` | `uuid` / PK, 기본값 gen_random_uuid() | 재업로드마다 새 작업 ID |
+| `consultation_notes` | `org_id` | `uuid` / NOT NULL, 기관 짝 FK에 들어감 | 기관 |
+| `consultation_notes` | `booking_id` | `uuid` / NOT NULL, UNIQUE, FK (booking_id, org_id) → consultation_bookings | 예약별 기록 한 건 |
+| `consultation_notes` | `created_by` | `uuid` / NOT NULL, FK (created_by, org_id) → users | 업로드한 예약 담임 |
+| `consultation_notes` | `status` | `text` / NOT NULL, 기본값 'pending', CHECK pending·processing·draft·confirmed·failed | 접수·분석 중·확인 전·확정·실패 |
+| `consultation_notes` | `audio_path` | `text` / NULL 허용, 상태 CHECK | MEDIA_DIR 아래 내부 파일 경로. 확정 뒤 삭제 성공하면 비움, API에는 주지 않음 |
+| `consultation_notes` | `ai_original` | `jsonb` / NULL 허용, 성공 상태에서는 object | 민감정보를 가린 transcript와 처음 만든 content. 담임 수정 뒤에도 보존 |
+| `consultation_notes` | `content` | `jsonb` / NULL 허용, 성공 상태에서는 object | summary·parent_concerns·agreed_actions·sensitive_mentions·follow_up_date. 구조 검사는 API에서 함 |
+| `consultation_notes` | `failure_reason` | `text` / NULL 허용, failed이면 필수 | 대화·키를 담을 수 있는 오류 원문 대신 오류 종류·재업로드 안내 |
+| `consultation_notes` | `created_at` | `timestamptz` / NOT NULL, 기본값 now() | 접수 시각 |
+| `consultation_notes` | `updated_at` | `timestamptz` / NOT NULL, 기본값 now() | 마지막 상태·편집 시각. 멈춘 분석 교체 판단에도 씀 |
+| `consultation_notes` | `confirmed_at` | `timestamptz` / NULL 허용, confirmed이면 필수 | 담임 확정 시각 |
+| `consultation_notes` | `confirmed_by` | `uuid` / NULL 허용, FK (confirmed_by, org_id) → users, confirmed이면 필수 | 확정한 담임 |
 
 - `rooms` 표 제약: `UNIQUE (id, org_id)` · `UNIQUE (org_id, name)`
 - `consultation_slots` 표 제약: `CHECK ((status <> 'chosen_by_parent') OR (chosen_at IS NOT NULL))` · `UNIQUE (card_id, round, rank)` · `UNIQUE (id, org_id)`
-- `consultation_bookings` 표 제약: `EXCLUDE(gist) (room_id WITH =, period WITH &&) WHERE (status = 'confirmed')` · `EXCLUDE(gist) (teacher_id WITH =, period WITH &&) WHERE (status = 'confirmed')` · `부분 UNIQUE (request_id) WHERE (status = 'confirmed')`
+- `consultation_bookings` 표 제약: `EXCLUDE(gist) (room_id WITH =, period WITH &&) WHERE (status = 'confirmed')` · `EXCLUDE(gist) (teacher_id WITH =, period WITH &&) WHERE (status = 'confirmed')` · `부분 UNIQUE (request_id) WHERE (status = 'confirmed')` · `UNIQUE (id, org_id)`(0024). mode/video_room CHECK는 대면에서 NULL, 화상에서 32자 이상인 방 이름만 허용한다.
+- `consultation_notes`의 세 복합 FK는 예약·작성자·확인자가 같은 기관임을 보장한다. 예약 담임 본인이라는 역할 검사와 보호자·원장 접근 차단은 API에서 한다. pending/processing은 audio_path 필수·content/ai_original NULL, failed는 audio_path·failure_reason 필수·content NULL, draft는 audio_path 필수·content/ai_original JSON object, confirmed는 content/ai_original JSON object와 confirmed_at/confirmed_by가 필수다. 확정 상태에서는 삭제 재시도를 위해 audio_path가 남아 있을 수 있다.
+
+T56 접속은 확정된 화상 예약의 담임 또는 요청 아이의 현재 보호자만, 시작 10분 전부터 원래 종료 30분 뒤까지 API가 허용한다. 일반 예약 응답에는 mode만 더하고 방 이름은 숨긴다. 방식 변경·접속 주소 요청은 events에, 방식 변경 알림은 기존 consultation_booked 종류로 저장한다. 데모 예약 하나는 video이고 QA 원마다 새 방 이름을 쓴다.
+
+가상 음성은 저장·커밋 뒤 잠금 밖에서 받아쓰기·민감정보 가리기·요약을 한다. pending을 한 번만 processing으로 가져가 중복 전달을 무시하고, failed 또는 마지막 변경 후 5분 초과 pending/processing의 재업로드는 새 ID로 같은 예약 행을 교체한다. 늦은 옛 작업은 새 기록을 덮지 않는다. 담임이 draft를 고쳐 확정하면 원본 음성을 지우고 audio_path를 비운다. 삭제 실패 시 확정·경로를 보존하고 같은 내용의 확정 요청으로 다시 삭제한다. 받아쓴 글은 이 비공개 기록 안에만 저장하고 학부모에게 공개하지 않는다. 실제 녹음은 사용하지 않는다.
 
 `consultation_bookings`에는 배제 제약 두 개를 둔다. 확정된 예약끼리 **같은 상담실의 시간이 겹치거나, 같은 담임의 시간이 겹치면** DB가 저장을 거부한다. 일정 계산 코드가 미리 확인하더라도, 저장 직전에 두 사람이 동시에 확정하면 겹칠 수 있기 때문이다. 이 제약이 있으면 동시에 저장해도 한 건만 성공한다(FR-05, AC-02). 취소된 예약은 제약에서 빠지므로 그 시간을 다시 예약할 수 있다.
 
@@ -768,7 +796,7 @@ FK를 걸 수 없는 참조가 두 곳 있다. `cards.subject_id`와 `notificati
 
 - `daily_note_inputs` 표 제약: `UNIQUE (classroom_id, note_date)` · `UNIQUE (id, org_id, note_date)` · `daily_note_inputs_child_memos_array`: `CHECK (jsonb_typeof(child_memos) = 'array')`
 - `daily_notes` 표 제약: `CHECK ((status <> 'sent') OR (jsonb_array_length(open_checks) = 0))` · `CHECK ((status <> ALL (ARRAY['ready', 'sent'])) OR ((confirmed_by IS NOT NULL) AND (confirmed_at IS NOT NULL)))` · `UNIQUE (child_id, note_date)` · `UNIQUE (id, org_id)`(events·답장 requests의 기관 짝 FK용)
-- `notifications` 표 제약: `CHECK ((subject_type IS NULL) = (subject_id IS NULL))` · `CHECK (subject_type = 'daily_note')`
+- `notifications` 표 제약: `CHECK ((subject_type IS NULL) = (subject_id IS NULL))` · `CHECK (subject_type IN ('daily_note','feed_post','feed_photo'))`
 - `eval_runs` 표 제약: `CHECK ((passed + errors) <= total)`
 
 **알림장.** 상태 값 `draft`·`needs_check`·`ready`·`sent`는 T04 6장의 `note_drafted`·`note_needs_check`·`note_ready`·`note_sent`와 뜻이 같다. 알림장 표가 따로 있어서 앞의 `note_`만 뺐다. MVP는 반 전체를 한 번에 보내고, 반에 `needs_check`가 하나라도 있으면 보내기를 잠근다. 잠금은 두 겹이다. **아이별로는 DB CHECK가** `open_checks`가 남은 알림장을 `sent`로 바꾸지 못하게 막고, **반 단위 잠금은 API 트랜잭션이** 맡는다. API는 그 반·그날의 알림장을 모두 잠근 뒤, 하나라도 `ready`가 아니면 아무것도 보내지 않고 409 `NOTE_BATCH_BLOCKED`로 답한다(FR-10, AC-04). `ready`·`sent`로 저장하려면 교사 확인(`confirmed_by`·`confirmed_at`)도 있어야 한다(NFR-03). `content`에는 식단·일정을 `documents`에서, 투약·귀가 줄을 `requests`에서 가져와 넣는다. 초안 뒤 접수된 당일 보호자 투약·귀가는 입력→아이 알림장 순서로 같은 잠금을 잡고 `request_missed`·`request_id`를 붙인다. ready도 확인자·시각을 비우고 needs_check로 되돌리며 기존 returned 이력을 남긴다. sent는 보존하고 반 카드 담당자에게 new_card 알림만 보낸다. 전입 아이처럼 알림장 행이 없는 현재 반 아이도 API가 발송을 막고 카드 조회에서 missing으로 표시한다. 모든 아이가 sent이면 반 카드를 done으로 닫는다.
@@ -988,7 +1016,8 @@ LIMIT 1;
 | `rooms` | 담 · 원 | 시(초기 자료) | 시 | 금지 |
 | `staff_busy_blocks` | 담(본인) · 원 · 시(일정 계산) | 시(가상 시간표) | 시 | 시 |
 | `consultation_slots` | 학(자기 요청 후보) · 담 · 원 | 시(일정 계산 코드) | 학(1~3개 체크) · 시(버림·확정 표시) | 금지 |
-| `consultation_bookings` | 학(자기 예약) · 담 · 원 | 시(담임 확정 뒤 저장) | 시(취소·끝남) | 금지 |
+| `consultation_bookings` | 학(자기 예약) · 담 · 원. 방 주소는 예약 담임·그 아이 현재 보호자만 | 시(담임 확정 뒤 저장) | 예약 담임(시작 전 방식) · 시(취소·끝남) | 금지 |
+| `consultation_notes` | 예약 담임 본인만(학·원·다른 교사 금지) | 예약 담임 업로드 뒤 시 | 예약 담임(초안 편집·확정) · 시(분석 상태·결과·원본 삭제 경로) | 일반 API 없음. QA 원 전체 초기화 때 시 |
 | `memories` | 본인 | 시(기억 AI) | 본인(지우기 = `deleted_at`) | 금지 |
 | `memory_rules` | 본인 | 시(제안) | 본인(켜기·끄기) | 금지 |
 | `saved_answers` | 시(같은 질문 찾기) · 담(`approved_by` = 본인) | 시(담임 승인 뒤) | 담(본인 승인 답 끄기) · 시(무효 트리거) | 금지 |
@@ -1111,6 +1140,8 @@ Supabase도 속은 PostgreSQL + pgvector이므로, 가이드의 테이블·제�
 | `events (request_id, id)` · `events (card_id, id)` | 요청·카드 처리 이력 | — |
 | `notifications (recipient_id, created_at DESC)` 안 읽은 것만 | 알림 목록 | — |
 | `notifications (deliver_after)` 보낼 것만 | 알림 발송 대기열 | — |
+| `feed_posts_neighborhood_time_idx (created_at DESC, id DESC)` 동네 공개·published·미삭제 글만 | 같은 동네 다른 원의 공개 글 시간순 목록(0025) | — |
+| `growth_videos_active_idx (child_id)` queued·running만, UNIQUE | 같은 아이의 진행 중 영상 작업 하나(0026) | — |
 
 ### 6.2 실행 계획 (EXPLAIN ANALYZE)
 
@@ -1149,7 +1180,7 @@ WHERE type = 'complaint' AND classroom_id = :classroom_id AND topic_key = :topic
 
 ### 7.1 범위
 
-이 문서는 MVP(12/08) 기능 FR-01~FR-13이 쓰는 표를 모두 정의한다. 최종(반드시) 기능 가운데 MVP 표를 그대로 쓰는 상담 지연 알림·부재 재배정·원장 현황·내 AI 기억은 어느 표를 쓰는지까지 적는다. 투약·귀가(T46)는 요청·이력을 쓰고, 피드·앨범(T54)은 맨 끝 절의 표 세 개를 쓴다. 최종(선택) 기능인 사진·화상상담·반 모임·통학버스·동네 피드·성장 영상은 착수하기로 정한 뒤에 표를 설계한다.
+이 문서는 MVP(12/08) 기능 FR-01~FR-13이 쓰는 표를 모두 정의한다. 최종(반드시) 기능 가운데 MVP 표를 그대로 쓰는 상담 지연 알림·부재 재배정·원장 현황·내 AI 기억은 어느 표를 쓰는지까지 적는다. 투약·귀가(T46)는 요청·이력을 쓰고, 피드·앨범(T54)은 맨 끝 절의 표 세 개를 쓴다. T56 화상 접속·가상 음성 기록은 2.4의 0023·0024에 정의한다. T60 동네 공개·성장 영상·반응 표는 맨 끝 절에 정의한다. T50 사진 정리·얼굴 확인은 0028에 정의하며 반 모임·통학버스는 후속 작업에서 설계한다.
 
 ### 7.2 설계 원칙
 
@@ -1362,34 +1393,36 @@ WHERE type = 'complaint' AND classroom_id = :classroom_id AND topic_key = :topic
 | 투약·귀가 요청 | T46 | 새 표 없이 기존 `requests`·`events`·`notifications` 사용(2.2 `type` 글머리). 팀 확인 전 초안 |
 | 우리 반·원 피드와 앨범 | T54 | 표는 0010에 있음(맨 끝 피드·앨범 절). API는 mock·DB 두 모드 모두 구현. 팀 확인·화면 연결은 아직 |
 | 상담 지연·종료 알림 | T48 | 기존 `consultation_bookings`·`notifications` 사용 |
+| 화상 접속·가상 음성 기록 | T56 | 0023 예약 mode·video_room, 0024 consultation_notes 구현. API 설계 3.42~3.46, 팀 확인·화면 연결은 남음 |
 | 부재 재배정·원장 현황 | T53 | 기존 `cards`·`events`·`director_overview` 사용 |
 | 내 AI 기억 보기·지우기 | 최종 | 기존 `memories`·`memory_rules` 사용 |
 | 같은 질문 묶기 | MVP 뒤(작업 미정) | MVP에서는 요청마다 카드 한 장. 더할 때 카드 한 장에 요청 여러 건을 잇는 표 `card_requests (card_id, request_id)`를 더하고, 승인하면 묶인 요청 모두에 회신. 일반 문의·같은 반만 묶고 민원과 아이 개인 정보가 든 질문은 뺌 |
-| 사진 정리·얼굴 찾기 | T50 | 0023의 교사 사진·공유 얼굴·원별 얼굴 모음, 아래 절. 모의·DB 구현, 화면 연결·팀 확인은 남음 |
-| 나머지 최종(선택) 기능 | T56·T59·T60 | 착수를 정한 뒤 설계함 |
+| 동네 공개·성장 영상 | T60 | 0025~0027에 구현. 아래 T60 절과 API 3.47~3.50 참고, 화면 연결은 후속 |
+| 사진 정리·얼굴 찾기 | T50 | 0028의 교사 사진·공유 얼굴·원별 얼굴 모음, 아래 절. 모의·DB 구현, 화면 연결·팀 확인은 남음 |
+| 나머지 최종(선택) 기능 | T59 | 착수를 정한 뒤 설계함 |
 
 ## [제안] T54 피드·앨범 표
 
 | 표·칸 | 저장 내용·제약 |
 | --- | --- |
-| children.photo_scope(삭제됨) | 0010에서 생겼으나 0023에서 없앤다. 0023 downgrade는 family 기본값·NOT NULL·기존 CHECK로 되살린다. 과거 설정값은 복원하지 않는다 |
-| feed_posts | UUID id, org_id, classroom_id, lane, author_id, body, status, created_at, deleted_at. class는 반 필수, org는 반 없음. body 1~2,000자, status published·hidden. 기관·반·작성자는 같은 기관 FK다 |
-| feed_photos | UUID id, org_id, post_id, storage_path(유니크 UUID 파일명), media_type, size_bytes(1~5,242,880), sha256(64자리 소문자 16진수), created_at. 0023에서 blur_score(double precision, NULL 허용)·similar_photo_ids(uuid[], NOT NULL DEFAULT '{}')를 더한다. 글·기관 FK다. 바이트는 DB가 아니라 MEDIA_DIR 파일이다 |
+| children.photo_scope(삭제됨) | 0010에서 생겼으나 0028에서 없앤다. 0028 downgrade는 family 기본값·NOT NULL·기존 CHECK로 되살린다. 과거 설정값은 복원하지 않는다 |
+| feed_posts | UUID id, org_id, classroom_id, lane, author_id, body, status, created_at, deleted_at, share_neighborhood(0025). class는 반 필수, org는 반 없음. body 1~2,000자, status published·hidden. 기관·반·작성자는 같은 기관 FK다. 동네 공개는 기본 false이며 org 칸만 true가 된다 |
+| feed_photos | UUID id, org_id, post_id, storage_path(유니크 UUID 파일명), media_type, size_bytes(1~5,242,880), sha256(64자리 소문자 16진수), created_at. 0028에서 blur_score(double precision, NULL 허용)·similar_photo_ids(uuid[], NOT NULL DEFAULT '{}')를 더한다. 글·기관 FK다. 바이트는 DB가 아니라 MEDIA_DIR 파일이다 |
 | feed_photo_children | org_id·photo_id·child_id. PK는 (photo_id,child_id), 사진·아이 모두 기관과 묶인 FK다. 반 일치는 API에서 검사한다 |
-| events.action | feed_post_created·feed_post_deleted·feed_post_hidden·photo_scope_changed. 대상 ID를 detail에 넣는다. photo_scope_changed는 옛 이력과 퇴소 기록을 위해 허용 목록에 남긴다. 범위 거부는 별도 트랜잭션으로 남긴다 |
+| events.action | feed_post_created·feed_post_deleted·feed_post_hidden·photo_scope_changed와 동네 공개·반응 이력(0025·0027). 대상 ID를 detail에 넣는다. photo_scope_changed는 옛 이력과 퇴소 기록을 위해 허용 목록에 남긴다. 범위 거부는 별도 트랜잭션으로 남긴다 |
 
 칸·사진 권한은 API 설계 문서 3.29를 따른다. API는 요청이 올 때마다 현재 보호자 관계와 아이의 반을 읽어 검사한다.
 교직원이나 다른 반 보호자가 우리 반 피드를 요청하면 403 FORBIDDEN을 돌려주고 permission_denied 이력을 남긴다. 다른 기관에서 요청하면 다른 자원과 마찬가지로 404다.
 원 칸을 열 수 있는 사람은 같은 기관의 교직원과, 지금 연결된 아이가 하나라도 있는 보호자다. 따라서 연결된 아이가 없는 보호자는 원 칸에서도 403 FORBIDDEN을 받고, 같은 이력이 남는다.
-원 칸 사진은 붙은 아이가 모두 자녀와 같은 반인 보호자와 교직원만 본다. 두 반 아이가 함께 붙으면 두 반 모두에 자녀가 있어야 한다. 반 칸은 같은 반 보호자만 본다. 자동·수동 태그에 같은 규칙을 적용하고, 글쓴이는 자기 글 사진을 늘 본다. 아이가 안 붙으면 칸 권한으로 연다. 허용된 사진 파일은 다른 아이·미확인 얼굴까지 원본 그대로 준다. 현재 사용자가 볼 수 없는 사진은 앨범 total·similar_photo_ids에도 넣지 않는다(세부 규칙은 API 3.29).
+동네 공개 글의 사진은 그 글을 볼 수 있는 사람이 모두 본다. 동네 공개를 끈 원 칸 사진은 붙은 아이가 모두 자녀와 같은 반인 보호자와 교직원만 본다. 두 반 아이가 함께 붙으면 두 반 모두에 자녀가 있어야 한다. 반 칸은 같은 반 보호자만 본다. 자동·수동 태그에 같은 규칙을 적용하고, 글쓴이는 자기 글 사진을 늘 본다. 아이가 안 붙으면 칸 권한으로 연다. 허용된 사진 파일은 다른 아이·미확인 얼굴까지 원본 그대로 준다. 현재 사용자가 볼 수 없는 사진은 앨범 total·similar_photo_ids에도 넣지 않는다(세부 규칙은 API 3.29).
 글을 삭제하면 deleted_at을 남기고 파일은 실제로 지운다. 반면 0010 downgrade는 표·새 이력·photo_scope만 되돌리고 파일 볼륨은 지우지 않는다.
-보호자가 사진을 올리면 자동 태그·흐림/유사 표시를 만들고, 애매한 얼굴은 후보 아이 보호자에게 확인을 부탁한다. 직접 태그한 목록이 있으면 우선한다. 0023의 얼굴·학습 자료와 알림을 함께 쓰며 화면 연결은 별도다(API 3.43).
+보호자가 사진을 올리면 자동 태그·흐림/유사 표시를 만들고, 애매한 얼굴은 후보 아이 보호자에게 확인을 부탁한다. 직접 태그한 목록이 있으면 우선한다. 0028의 얼굴·학습 자료와 알림을 함께 쓰며 화면 연결은 별도다(API 3.52).
 
-## [제안] T50 교사 사진과 원별 얼굴 모음 (0023)
+## [제안] T50 교사 사진과 원별 얼굴 모음 (0028)
 
 교사가 사진을 올리면 반·찍은 날과 정리 상태를 저장하고, 사진마다 검출한 얼굴과 후보를 따로 둔다. 교사가 얼굴을 정하거나 보호자가 피드의 얼굴을 확인하면 그 원의 얼굴 모음에 넣어 다음 사진부터 다시 배운다. 교사 사진은 승인한 뒤에만 붙은 아이 가정에 보이며, 허용된 파일은 업로드한 형식·바이트 그대로 준다.
 
-0023은 0022 뒤에 이어지며 교사 사진 1개 표와 교사·피드가 함께 쓰는 얼굴·학습 자료 2개 표를 더한다. 원 밖 자원은 (id, org_id) 복합 FK로 막는다. 얼굴 특징값은 문서 검색용 pgvector와 별개인 정규화 512차원 float32 little-endian 바이트(2048바이트)다. API에는 특징값을 보내지 않는다. 고정 평가 파일은 float16 저장이므로 DB 형식과 구분한다.
+0028은 0027 뒤에 이어지며 교사 사진 1개 표와 교사·피드가 함께 쓰는 얼굴·학습 자료 2개 표를 더한다. 원 밖 자원은 (id, org_id) 복합 FK로 막는다. 얼굴 특징값은 문서 검색용 pgvector와 별개인 정규화 512차원 float32 little-endian 바이트(2048바이트)다. API에는 특징값을 보내지 않는다. 고정 평가 파일은 float16 저장이므로 DB 형식과 구분한다.
 
 ### 사진 `class_photos`
 
@@ -1459,7 +1492,7 @@ erDiagram
     class_photo_faces |o--o| face_gallery : source_face_id
 ```
 
-그림의 선 10개가 0023의 새 FK 10개다. org_id 단독 FK는 class_photos의 한 개이며 나머지는 위 컬럼 표의 기관 복합 FK다. 기존 1.2의 여섯 영역 ERD와 별도로 사진 영역을 그린 것이다.
+그림의 선 10개가 0028의 새 FK 10개다. org_id 단독 FK는 class_photos의 한 개이며 나머지는 위 컬럼 표의 기관 복합 FK다. 기존 1.2의 여섯 영역 ERD와 별도로 사진 영역을 그린 것이다.
 
 ### 이력·알림·시드·되돌리기
 
@@ -1469,7 +1502,68 @@ events.action에 class_photo_uploaded·class_photo_face_decided·class_photo_pub
 
 퇴소 관리 작업은 face_gallery 삭제, 교사·피드의 해당 아이 얼굴 태그 해제, 후보 제거, 연결 얼굴 embedding=null, 원 캐시 삭제도 함께 한다. 얼굴에 연결된 피드 태그는 해제하며, 예전 수동 태그만 있는 사진의 보존은 아래 기존 규칙을 따른다. 교사 사진 원본 파일 자체를 퇴소만으로 전부 지우는 기능은 아니다. 특징값을 비운 얼굴을 다른 아이로 다시 지정하면 409로 다시 업로드하도록 안내한다. 고아 파일 점검은 status가 removed가 아닌 교사 사진 경로도 사용 중인 파일로 센다.
 
-0023 downgrade는 새 사진 확인 알림·이력 행을 정리하고 이전 CHECK 허용 값으로 복구한 뒤 face_gallery → class_photo_faces → class_photos, feed_photos의 추가 두 컬럼을 되돌린다. 파일 볼륨은 지우지 않는다. 이번 0023 안에 피드 연결까지 포함했으므로 이전 초안 0023을 이미 적용한 환경에는 upgrade head만으로 새 열이 생기지 않는다. 팀 배포 전 적용 판을 대조해야 한다. 이 문서의 검증은 일회용 시험 DB 기준이며 배포 적용 기록은 아니다.
+0028 downgrade는 새 사진 확인 알림·이력 행을 정리하고 이전 CHECK 허용 값으로 복구한 뒤 face_gallery → class_photo_faces → class_photos, feed_photos의 추가 두 컬럼을 되돌린다. 파일 볼륨은 지우지 않는다. 이번 0028 안에 피드 연결까지 포함했으므로 이전 초안 0028을 이미 적용한 환경에는 upgrade head만으로 새 열이 생기지 않는다. 팀 배포 전 적용 판을 대조해야 한다. 이 문서의 검증은 일회용 시험 DB 기준이며 배포 적용 기록은 아니다.
+
+## [제안] T60 동네 공개·성장 영상·좋아요와 댓글 (0025~0027)
+
+보호자가 자기 원에 쓴 글의 동네 공개를 켜면 같은 동네 다른 원 보호자에게 본문·붙은 사진 전부와 원 이름 학부모 표시가 보인다. 우리 아이 앨범에서 영상 만들기를 요청하면 현재 보이는 사진으로 영상을 만들고, 사진을 더 볼 수 없게 되면 다음 조회에서 영상을 만료시킨다. 두 기능 모두 현재 보호자 연결을 다시 검사한다(API 3.47·3.48).
+
+### 동네 공개에 더하는 칸·이력 (0025)
+
+보호자가 공개를 켜거나 끄면 그 글의 공개 값과 변경 이력을 함께 저장한다. 같은 동네 다른 원에는 공개한 글과 붙은 사진 전부가 보인다.
+
+| 표·칸 | 저장 내용·제약 |
+| --- | --- |
+| organizations.region | 기존 text를 그대로 사용한다. 내 원과 정확히 같은 값의 다른 원만 조회하며, 내 값이 NULL·빈 문자열·공백뿐이면 빈 목록이다. 별도 동네 표는 만들지 않는다 |
+| feed_posts.share_neighborhood | boolean NOT NULL DEFAULT false. 기존 글은 false로 채운다. `feed_posts_neighborhood_check`는 `NOT share_neighborhood OR lane='org'`다. 보호자 글·본인 여부는 API에서 기존 칸 권한을 통과한 뒤 검사한다 |
+| feed_posts_neighborhood_time_idx | created_at DESC·id DESC. share_neighborhood=true·status=published·deleted_at IS NULL인 글만 넣는 부분 인덱스다 |
+| events.action | neighborhood_shared·neighborhood_unshared를 허용한다. 값이 실제로 바뀔 때 글 ID·trace_id를 남기며, 같은 값 재요청은 이력을 더하지 않는다 |
+
+동네 목록은 글의 id·body·created_at·원 이름 학부모 표시·photos·좋아요와 댓글 수를 돌려준다. 붙은 사진은 아이 표시·개별 공개 범위에 관계없이 전부 내보낸다. 본문 이름과 얼굴은 가리지 않으며, 켤 때 "같은 동네 다른 원 학부모에게 이 글과 사진이 보여요."를 안내한다. 파일 API도 같은 동네 공개 권한을 검사하고 숨김·삭제·공개 해제 뒤에는 404다. 다른 원의 글 상세·앨범·숨김·삭제 권한은 열지 않는다.
+
+시드는 가상 본원 공개 글 1개와 같은 동네 가상 이웃 원(보호자·아이·반 최소 구성)의 공개 글 2개를 넣는다. 사람별 QA 원은 기존 ID 변환을 따르고 `가상동네:<tag>`로 각 원·이웃 원 쌍을 나눈다. 재시드가 공개 해제·숨김·삭제를 덮지 않는다. 0025 downgrade는 새 공개 이력만 지우고 이전 action CHECK를 복원하며, 새 열과 그 열에 딸린 CHECK·부분 인덱스를 제거한다.
+
+### 좋아요·댓글과 글쓴이 알림 (0027)
+
+글을 읽은 사람이 좋아요를 누르거나 댓글을 쓰면 그 사람의 원과 글을 연결해 저장한다. 같은 동네 다른 원 보호자의 반응도 들어오므로, 글의 원과 반응한 사람의 원이 달라도 연결할 수 있다. 댓글을 쓰면 글쓴이에게 한 줄 알림을 저장하며 자기 댓글은 제외한다(API 3.49·3.50).
+
+| 표·칸 | 저장 내용·제약 |
+| --- | --- |
+| feed_likes.org_id·post_id·user_id·created_at | org_id는 누른 사람의 원, post_id는 글의 전역 UUID다. UNIQUE(post_id,user_id)로 한 사람 한 번만 세고 created_at은 timestamptz NOT NULL DEFAULT now()다. 원 FK, users(user_id,org_id) 복합 FK로 사용자 원을 검증한다. |
+| feed_comments.id·org_id·post_id·author_id | id는 UUID PK, org_id는 댓글 쓴 사람의 원이다. 원 FK, users(author_id,org_id) 복합 FK, feed_posts(post_id) FK를 둔다. 사용자·글 FK는 ON DELETE CASCADE로 실제 정리 때 다른 원 반응도 남지 않는다. 좋아요도 같은 삭제 규칙이다. |
+| feed_comments.body·created_at·deleted_at | body는 text NOT NULL, 1~1000자·빈/공백 문자열 금지 CHECK다. created_at은 timestamptz NOT NULL DEFAULT now(), deleted_at은 nullable timestamptz다. 댓글 삭제는 시각만 채우고 목록과 건수에서 뺀다. API는 공백만 있는 본문도 거부한다. |
+| feed_comments_post_time_idx | (post_id,created_at,id), deleted_at IS NULL 부분 인덱스. 오래된 댓글부터 페이지를 읽는다. |
+| events.action | feed_liked·feed_unliked·feed_comment_created·feed_comment_deleted를 허용한다. 실제 변경 때만 글 ID·댓글 ID(댓글 동작)·trace_id를 남기며 댓글 본문을 복사하지 않는다. |
+| notifications.kind·subject_type·subject_id | kind=feed_comment, subject_type=feed_post, subject_id=글 ID를 더한다. 알림의 원·수신자는 글쓴이 기준이며 기존 알림 시간·중복 키 저장을 따른다. 제목은 '내 글에 새 댓글이 달렸어요', body는 NULL이다. 댓글 본문이나 다른 원 사람 이름을 알림에 복사하지 않는다. |
+
+반·원·동네 목록과 글 상세는 like_count·liked_by_me·comment_count를 매번 집계한다. 반응과 댓글 삭제도 현재 글 권한을 먼저 확인하며, 글이 숨겨지거나 삭제되면 404다. 공개 해제 뒤 다른 원 보호자의 접근도 404다. 댓글 이름은 읽는 사람과 같은 원이면 표시 이름, 다른 원이면 원 이름 학부모로 계산하고 사용자 ID는 돌려주지 않는다. 삭제는 본인 또는 글이 속한 원 원장만 허용한다.
+
+QA 초기화의 DELETE_ORDER는 feed_likes·feed_comments를 feed_posts·users보다 먼저 지운다. 다른 원의 반응이 초기화 대상 글을 참조하면 글 FK의 CASCADE로 함께 정리한다. 퇴소는 기존처럼 계정·피드 기록을 유지하고 보호자 연결을 끝내므로, 다른 아이 연결이 없는 보호자의 다음 반응 요청이 닫힌다. 계정을 실제 정리하면 사용자 FK가 그 계정 반응을 함께 지운다.
+
+0027 downgrade는 새 댓글 알림·새 반응 이력을 지우고 이전 events.action·notifications.kind·subject_type CHECK를 복원한 뒤 새 두 표를 지운다. 기존 피드 글과 사진은 유지한다. 설계 DDL과 마이그레이션 왕복·기관 FK·중복·삭제 연동은 test_migrations.py에서, 권한·동시 반응·알림은 test_feed.py에서, QA 정리는 test_qa_sandbox.py에서 확인한다.
+
+### 성장 영상 작업 표 (0026)
+
+보호자가 영상 만들기를 누르면 아이·요청자·선택한 사진을 작업 한 건으로 저장한다. 만드는 중 다시 눌러도 같은 작업을 돌려주고, 끝나면 파일 위치와 크기를 채운다.
+
+| growth_videos 칸 | 타입·제약 | 뜻 |
+| --- | --- | --- |
+| id | uuid PK, 기본 gen_random_uuid() | 영상 작업 ID |
+| org_id | uuid NOT NULL, organizations FK | 요청한 원 |
+| child_id | uuid NOT NULL, (child_id,org_id) → children(id,org_id) FK | 영상의 아이, 다른 원 아이를 연결할 수 없음 |
+| requester_id | uuid NOT NULL, (requester_id,org_id) → users(id,org_id) FK | 처음 요청한 보호자. 현재 보호자 연결은 API에서 검사 |
+| status | text NOT NULL DEFAULT queued, CHECK queued·running·done·failed·expired | 접수·실행·완료·실패·만료 |
+| photo_ids | uuid[] NOT NULL, cardinality 3~12 CHECK | 최근 사진을 고른 뒤 업로드 시각·ID 오름차순으로 보관. 사진 행 FK 배열이 아니며, 현재 접근·존재 여부는 매번 다시 검사 |
+| storage_path | text, NULL 허용 | MEDIA_DIR 안 UUID mp4 상대 경로. DB는 videos/, mock은 mock/videos/. 파일 바이트를 DB에 넣지 않음 |
+| size_bytes | bigint, NULL 허용, 값이 있으면 양수 CHECK | 완성 파일 크기 |
+| created_at | timestamptz NOT NULL DEFAULT now() | 접수 시각 |
+| error | text, NULL 허용 | 실패·만료의 일반 안내 문구. 내부 예외·경로는 응답에 넣지 않음 |
+
+`growth_videos_active_idx`는 queued·running 행의 child_id만 담는 UNIQUE 인덱스다. 접수는 아이 행을 먼저 잠그고 진행 중 작업이 있으면 재사용한다. mock은 기존 저장소 잠금으로 같은 동작을 한다. 사진 선정은 반·원 앨범에서 지금 보이는 그 아이 사진을 합쳐 최근 최대 12장을 골라 시간순으로 저장하며, 3장 미만이면 접수하지 않는다. 파일은 1280×720·무음 H.264 MP4, 장당 2.5초·0.5초 겹침 전환이다.
+
+요청자와 조회하는 보호자의 현재 원본 사진 권한을 확인한다. queued·running·done 상태에서 글 삭제·숨김·사진 공개 축소 등으로 원본을 더 볼 수 없거나 원본 파일이 없으면 파일을 지우고 expired·안내 문구를 저장하며, 경로·크기는 NULL로 비운다. 완료 파일 누락도 같은 처리다. 만료는 되돌리지 않고 새 POST로 다시 접수한다. 상태·파일 조회는 그 아이의 현재 보호자만 하며, 파일 응답은 private, no-store다. photo_ids·requester_id·storage_path는 HTTP 응답에서 제외한다.
+
+퇴소 작업은 아이 행 잠금 안에서 해당 아이의 영상 행을 삭제하고, 커밋 뒤 완성 파일을 지운다. 만들던 영상은 완료 저장 전에 행·사진 상태를 다시 확인하므로 퇴소 뒤 새 파일이 남지 않게 정리한다. 0026 downgrade는 growth_videos 표와 부분 인덱스를 제거하며, 파일 볼륨은 지우지 않는다. 마이그레이션과 설계 DDL은 같은 제약을 둔다. DB 제약·기본값·기관 FK·왕복은 `test_migrations.py`의 동네·성장 영상 시험, 권한·실제 가상 사진 인코딩·만료·퇴소는 `test_feed.py`의 mock·DB 공유 시험으로 확인한다.
 
 ## [제안] 아이 프로필 사진·급식 참고 사진 (0021)
 
@@ -1484,7 +1578,7 @@ events.action에 class_photo_uploaded·class_photo_face_decided·class_photo_pub
 
 ### 사진·기억의 보존과 삭제
 
-**0010이 미치는 범위.** 피드·앨범 표 세 개와 `children.photo_scope`는 0010에서 생기며 공개 범위 열은 0023에서 없앤다. 알림장 첫 시연(MVP)은 이 표를 읽지도 쓰지도 않으므로, 0010을 적용해도 알림장 흐름은 그대로다. 알림장 시험은 모두 0010까지 올린 DB에서 통과했다(9.2).
+**0010이 미치는 범위.** 피드·앨범 표 세 개와 `children.photo_scope`는 0010에서 생기며 공개 범위 열은 0028에서 없앤다. 알림장 첫 시연(MVP)은 이 표를 읽지도 쓰지도 않으므로, 0010을 적용해도 알림장 흐름은 그대로다. 알림장 시험은 모두 0010까지 올린 DB에서 통과했다(9.2).
 
 **아이의 반·보호자 연결이 바뀔 때.** 피드 사진은 현재 붙은 아이 전원이 보호자 자녀의 반에 속해야 보인다. 사진을 올린 사람이나 얼굴 자동 태그도 예외가 없다. 보호자가 범위를 고르는 설정·API는 없으며, 원 칸 교직원과 아이가 안 붙은 사진은 칸 권한으로 연다. 허용된 피드 사진과 내 아이가 붙은 공개 교사 사진은 원본 그대로 주며 파일을 다시 만들지 않는다. 이미 내려받은 파일은 회수할 수 없다. 예전 공개 범위 이력은 보존하지만 사진 권한에는 쓰지 않는다.
 
@@ -1494,6 +1588,8 @@ events.action에 class_photo_uploaded·class_photo_face_decided·class_photo_pub
 2. 그 아이의 얼굴 모음과 얼굴 행에 연결된 자동·확인 태그를 지우고, 후보 목록에서도 뺀다.
 3. 그 아이만 태그된 사진은 태그(`feed_photo_children`), 사진 행(`feed_photos`), 파일 순서로 지운다. 다른 아이와 함께 태그된 사진은 태그를 그대로 두어 사진 전체의 열람 제한을 유지한다.
 4. 그 아이 요청에서 나온 기억을 아래 방식으로 비운다.
+
+성장 영상(0026)도 같은 퇴소 트랜잭션에서 그 아이 작업 행을 지우고 커밋 뒤 파일을 지운다. 완료·접수·실행 중 작업을 모두 대상으로 한다. 영상 완료 처리도 같은 아이 행 잠금을 쓰며, 퇴소와 겹치면 완성 파일을 저장하지 않고 정리한다.
 
 관리 작업에 아이 ID만 넘기면 할 일만 보여 주고, `--apply`를 붙여야 실제로 실행한다. 네 단계는 한 트랜잭션 안에서 처리하며, 사진 파일은 커밋이 끝난 뒤에 지운다. 보호자 계정은 끄지 않는다. 처리한 내용은 `photo_scope_changed` 이력 한 줄로 남는데, 이때 `actor_type`은 `system`이고 `detail`에는 아이 ID, `withdrawn: true`, 지운 사진 ID가 들어간다. 이미 퇴소 처리가 끝난 아이에게 다시 돌려도 바뀌는 것은 없다. 시험(`test_maintenance.py::test_withdraw_dry_run_changes_nothing_then_apply_follows_four_steps`)에서는 `C-DEMO-01` 하늘이를 퇴소 처리했다. 할 일만 출력했을 때는 DB와 파일이 그대로였다. 실행한 뒤에는 보호자 `P-DEMO-01`이 반 칸과 원 칸 모두에서 403을 받았고, 하늘이와 노을이가 함께 찍힌 사진의 수동 태그는 남아 같은 반 노을이 보호자에게 계속 보였다. 데모 시드는 이 이력이 있는 아이에게 보호자 연결, 그 아이가 태그된 사진을 다시 넣지 않는다. 그래서 `SEED_DEMO`가 켜진 API가 다시 떠도 퇴소가 되돌아가지 않는다(`test_maintenance.py::test_demo_seed_does_not_bring_back_a_withdrawn_child`).
 
@@ -1513,9 +1609,9 @@ events.action에 class_photo_uploaded·class_photo_face_decided·class_photo_pub
 | 퇴소 | `detail.withdrawn`이 있는 `photo_scope_changed` 이력 | 퇴소 관리 작업을 이력 없이 다시 돌린다 |
 | 피드 이력 행 | `feed_post_deleted`·`feed_post_hidden`·`photo_scope_changed` | 같은 시각·내용의 행이 없을 때만 넣는다 |
 
-이력에 찍히는 시각은 트랜잭션이 시작된 시각이다. 백업 직전에 시작해 덤프 뒤에 커밋된 변경까지 잡으려고, export는 백업 시각보다 10분 앞부터 본다. 옛 JSON의 photo_scopes 값은 다시 적용하지 않는다. apply는 이미 닫힌 행을 건너뛰므로 두 번 돌려도 결과가 같고, 파일은 지우지 않는다.
+이력에 찍히는 시각은 트랜잭션이 시작된 시각이다. 백업 직전에 시작해 덤프 뒤에 커밋된 변경까지 잡으려고, export는 백업 시각보다 10분 앞부터 본다. 사진 공개 범위는 복원 뒤 다시 적용하지 않는다. apply는 이미 닫힌 행을 건너뛰므로 두 번 돌려도 결과가 같고, 파일은 지우지 않는다.
 
-복원 시험은 0023에서도 실행하며 현재 계약은 공개 범위 설정을 제외한다. 과거 2026-11-24, 0011의 시험 명령은 `tools/test_db.sh -p no:cacheprovider`였다(9.2). 현재도 해당 파일을 임시 PG에서 골라 시험한다. DB 덤프와 사진 tar를 보관하고 `meta.json.created_at`을 재적용 기준으로 읽는다. 백업 뒤 글 삭제·기억 삭제·노을 퇴소를 한 뒤 DB와 사진을 복원한다. 삭제했던 글과 사진 파일이 다시 200으로 열리는 것을 확인하고, 저장한 JSON을 재적용하면 글 1건·퇴소 1건·기억 1건·이력 2줄이 복원 전의 차단 상태로 돌아간다. 글 목록·앨범에서 삭제 대상이 빠지고, 상세·사진 파일은 404, 지운 기억은 목록에서 빠진다. 같은 JSON의 두 번째 적용은 전부 0건이다(`test_backup_restore.py::test_dump_restore_revives_later_deletions_until_after_restore_applies_them`). 이 시험은 전용 PG의 `pg_dump`/`psql`과 로컬 사진 tar를 쓰며 팀 서버용 Compose 스크립트 전체를 실행하는 시험은 아니다.
+복원 시험은 0028에서도 실행하며 현재 계약은 공개 범위 설정을 제외한다. 과거 2026-11-24, 0011의 시험 명령은 `tools/test_db.sh -p no:cacheprovider`였다(9.2). 현재도 해당 파일을 임시 PG에서 골라 시험한다. DB 덤프와 사진 tar를 보관하고 `meta.json.created_at`을 재적용 기준으로 읽는다. 백업 뒤 글 삭제·기억 삭제·노을 퇴소를 한 뒤 DB와 사진을 복원한다. 삭제했던 글과 사진 파일이 다시 200으로 열리는 것을 확인하고, 저장한 JSON을 재적용하면 글 1건·퇴소 1건·기억 1건·이력 2줄이 복원 전의 차단 상태로 돌아간다. 글 목록·앨범에서 삭제 대상이 빠지고, 상세·사진 파일은 404, 지운 기억은 목록에서 빠진다. 같은 JSON의 두 번째 적용은 전부 0건이다(`test_backup_restore.py::test_dump_restore_revives_later_deletions_until_after_restore_applies_them`). 이 시험은 전용 PG의 `pg_dump`/`psql`과 로컬 사진 tar를 쓰며 팀 서버용 Compose 스크립트 전체를 실행하는 시험은 아니다.
 
 복원은 `infra/backup/restore.sh <백업 폴더>`로 하고, 스크립트가 아래 순서대로 진행한다. 폴더만 주면 할 일만 보여 주며, `--yes`를 붙여야 실행한다. 시작하기 전에 두 파일을 `meta.json`의 sha256과 맞춰 보고, 어느 단계든 실패하면 그 자리에서 멈춘다.
 
@@ -1547,7 +1643,7 @@ MVP에서 이미 적용되는 삭제는 담임 기억의 내용 비우기·`dele
 
 1. `meta.json.created_at`·`git_commit`·`alembic_version`·DB/사진 sha256을 확인한다. 복원 전에 현재 DB에서 `PYTHONPATH=apps/api .venv/bin/python -m app.maintenance.after_restore export --since <created_at> > reapply.json`으로 변경을 따로 보관한다. 찾는 표·이력은 바로 위 대응표다. 별도의 영구 삭제 원장은 없으며 현재 DB·export 파일을 둘 다 잃으면 백업만으로 이후 삭제를 알 수 없다.
 2. DB·사진 복원과 마이그레이션 뒤 같은 명령 접두어로 `app.maintenance.after_restore apply reapply.json`을 실행한다. `app.maintenance.media_sweep --apply --min-age 0`으로 되살아난 고아 파일도 지운다. 정리가 끝날 때까지 외부 목록·파일 경로를 열지 않는다.
-3. 권한 있는 계정의 정상 호출과 함께, 지운 글은 목록·상세에서 빠지고 앨범에 사진이 없으며 `/photos/{id}/file`도 404인지 본다. 숨긴 글·family로 좁힌 사진·퇴소 보호자도 목록·앨범·파일 전체에서 4.4와 API 3.29의 403/404를 받는지 본다. 파일 볼륨을 정적 URL로 공개하지 않는다. 지운 기억은 본인 목록에서 빠지고 내용이 비워져야 한다.
+3. 권한 있는 계정의 정상 호출과 함께, 지운 글은 목록·상세에서 빠지고 앨범에 사진이 없으며 `/photos/{id}/file`도 404인지 본다. 숨긴 글·다른 반 사진·퇴소 보호자도 목록·앨범·파일 전체에서 4.4와 API 3.29의 403/404를 받는지 본다. 파일 볼륨을 정적 URL로 공개하지 않는다. 지운 기억은 본인 목록에서 빠지고 내용이 비워져야 한다.
 4. 변경 기록을 못 가져오면 공개를 보류한다. 사진은 백업 시각 이후 것뿐 아니라 삭제·범위 변경 여부가 불명인 기존 사진도 우선 닫고, 보호자 연결·사진 범위·삭제·숨김·기억을 담임/관리자가 대조해 확인한 범위만 연다. 이후 복원에 쓸 삭제·공개 제한 기록을 외부에 보관하는 운영 방법은 T54 운영 확정 때 더한다. `SKIP_EXPORT=1`의 종료 코드나 파일이 없다는 사실을 공개 허가로 쓰지 않는다.
 
 ## 변경 이력
@@ -1581,20 +1677,22 @@ MVP에서 이미 적용되는 삭제는 담임 기억의 내용 비우기·`dele
 | v0.26 | 2026-11-27 | [제안] 0018 하루 중 기록 표·기관 복합 FK·활성 인덱스·soft delete·알림장 메모 우선순위를 추가함. | 태웅 |
 | v0.27 | 2026-11-27 | [제안] 0020 개인 알림 설정(`user_settings`, 교직원 본인 알림 받는 시간)을 0019 뒤로 이음. 관계 표 67행·FK 73·컬럼 320으로 맞춤 | 태웅 |
 | v0.28 | 2026-11-27 | [제안] 0021 아이 프로필 사진 경로(`children.profile_photo_path`)와 원별 급식 참고 사진(`meal_photos`)을 0020 뒤로 이음. 퇴소 작업이 프로필 사진도 지움. FK 74·컬럼 328 | 태웅 |
-| v0.29 | 2026-11-30 | [제안] 0023 교사 사진·공유 검출 얼굴·원별 학습 자료 세 표의 모든 열·제약·FK 10개와 ERD를 더함. 피드 흐림/유사 칸·보호자 확인 알림·사람 확인 이력·퇴소 정리·되돌리기를 구현에 맞춤. 현재 표 37·뷰 2·트리거 2·FK 84·컬럼 364(0022의 intent 포함) | 태웅 |
-| v0.30 | 2026-11-30 | [제안] 교사 공개 사진·피드 파일의 얼굴 가리기를 없애고 원본 제공·열람 제한 설명을 현재 동작에 맞춤. 표·열·마이그레이션 변경 없음 | 태웅 |
-| v0.31 | 2026-11-30 | [제안] 0023에서 children.photo_scope를 삭제(컬럼 363). 같은 반 고정 사진 권한·퇴소·복원·시드 설명을 맞춤. downgrade는 family 기본으로 복원하고 옛 photo_scope_changed 이력은 보존함 | 태웅 |
+| v0.29 | 2026-11-30 | [제안] T56 0023 상담 방식·비밀 방 이름·전환/접속 이력, 0024 담임 전용 consultation_notes 13개 칸·예약별 UNIQUE·기관 복합 FK·상태 CHECK를 문서화함. 원본 삭제와 재시도·초안 비공개를 명시. 현재 head 0024: 표 35·뷰 2·트리거 2·FK 77·컬럼 344 | 태웅 |
+| v0.30 | 2026-11-30 | [제안] T60 0025 동네 공개 값·org 칸 CHECK·공개 글 부분 인덱스·공개/해제 이력, 0026 growth_videos·기관 복합 FK·사진 3~12장 CHECK·진행 중 작업 UNIQUE를 설명함. 사진 변경 만료·퇴소 영상 삭제·가상 이웃 시드와 downgrade 범위를 반영함. API v0.14와 맞춤 | 태웅 |
+| v0.31 | 2026-11-30 | [제안] 동네 사진 공개·파일 권한 설명을 현재 동작으로 맞추고 0027 좋아요·댓글 표, 반응한 사람 원의 복합 FK·글 FK CASCADE, 댓글 소프트 삭제·글쓴이 알림·QA 초기화·downgrade를 더함. API v0.15와 맞춤 | 태웅 |
+| v0.32 | 2026-11-30 | [제안] 0028 교사 사진·공유 검출 얼굴·원별 학습 자료 세 표의 모든 열·제약·FK 10개와 ERD를 더함. 피드 흐림/유사 칸·보호자 확인 알림·사람 확인 이력·퇴소 정리·되돌리기를 구현에 맞춤. 현재 표 41·뷰 2·트리거 2·FK 96·컬럼 401(0022의 intent 포함) | 태웅 |
+| v0.33 | 2026-11-30 | [제안] 교사 공개 사진·피드 파일의 얼굴 가리기를 없애고 원본 제공·열람 제한 설명을 현재 동작에 맞춤. 표·열·마이그레이션 변경 없음 | 태웅 |
+| v0.34 | 2026-11-30 | [제안] 0028에서 children.photo_scope를 삭제(컬럼 400). 동네 공개 예외와 같은 반 사진 권한·퇴소·복원·시드 설명을 맞춤. downgrade는 family 기본으로 복원하고 옛 photo_scope_changed 이력은 보존함 | 태웅 |
 
 ## 부록. 가이드 제출 전 체크리스트
 
 | 체크리스트(가이드 22쪽) | 이 문서 |
 | --- | --- |
-| ERD 그림과 관계 명세 표가 서로 일치한다 | 1.2·1.3은 0020 영역 기준(선·관계 표 67개, 피드 FK 6개 별도). 0023 사진 영역은 아래 T50 절의 컬럼 표·ERD에서 새 FK 10개를 따로 대조함 |
-| 모든 컬럼에 타입·제약·의미가 적혀 있다 | 2장과 [제안] 피드·앨범·사진 절. 0023 head는 363컬럼이며 새 사진 표 33컬럼·피드 품질 2컬럼을 포함함 |
+| ERD 그림과 관계 명세 표가 서로 일치한다 | 1.2·1.3은 T56까지 반영한 선·관계 표 70개이며, 피드·앨범·급식 사진·성장 영상·반응 FK 16개는 별도다. 0028 사진 영역은 아래 T50 절의 컬럼 표·ERD에서 새 FK 10개를 따로 대조함 |
+| 모든 컬럼에 타입·제약·의미가 적혀 있다 | 2장과 [제안] 피드·앨범·사진 절. 0028 head는 400컬럼이며 새 사진 표 33컬럼·피드 품질 2컬럼을 포함함 |
 | 모든 테이블에 기본키와 시각의 의미가 있다 | 2장·사진 표. 필수 동의 시각은 agreed_at이며, feed_photo_children에는 created_at이 없다. class_photo_faces는 decided_at을 쓰고 별도 created_at은 없다 |
 | API 설계 문서와 필드명·ID 형식이 같다 | 2.0 ID 형식 표. 필드와 DB 컬럼 대응표는 API 설계 문서 7장 |
 | 벡터 차원, 인덱스 연산자, 임베딩 모델이 적혀 있다 | 3장 |
 | 테이블마다 역할별 권한 표가 있다 | 4.2. PostgreSQL RLS 대신 API가 검사함(4.1) |
 | Redis 키 이름 규칙과 TTL이 적혀 있다 | 5.3. 해당 없음(Redis를 쓰지 않음) |
 | 문서의 SQL을 실제로 실행해 확인했다 | 9장·9.1(과거 SQL 기록, 실행 커밋·원 명령 미확인), 9.2(마이그레이션 적용 기록), 6.2(실행 계획), 3.3(검색 SQL) |
-

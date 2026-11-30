@@ -13,12 +13,25 @@ from app.core.schedule import KST
 from app import backend
 from app.api.schemas.actions import MessageIn, SlotChoicesIn, ConsultationDelayIn
 from app.api.schemas.requests import RequestStatus, RequestType
+from app.api.schemas.requests import ConsultationModeIn, ConsultationModeOut, ConsultationJoinOut
 from app.api.schemas.requests import CareDecisionIn, CareDecisionOut, CareUpdateIn, PickupGuardiansOut
 from app.api.schemas.views import CareRequestList, RequestList, StaffRequestList, MessageResponse, ChoicesResponse, ConfirmResponse, ConsultationDelayResponse
 from fastapi import Query
 from typing import Literal
 
 router = APIRouter(tags=["학부모 요청"])
+
+
+@router.patch("/consultations/{booking_id}/mode", response_model=ConsultationModeOut,
+              responses=errors(401, 403, 404, 409, 422), summary="확정 상담 방식 변경 (FR-18)")
+def consultation_mode(booking_id: UUID, body: ConsultationModeIn, user: CurrentUser = Depends(current_user)):
+    return backend.consultation_video.change_mode(user, booking_id, body.mode)
+
+
+@router.post("/consultations/{booking_id}/join", response_model=ConsultationJoinOut,
+             responses=errors(401, 403, 404, 409, 422), summary="화상 상담 접속 (FR-18)")
+def consultation_join(booking_id: UUID, user: CurrentUser = Depends(current_user)):
+    return backend.consultation_video.join(user, booking_id)
 
 
 @router.get("/children/{child_id}/pickup-guardians", response_model=PickupGuardiansOut,

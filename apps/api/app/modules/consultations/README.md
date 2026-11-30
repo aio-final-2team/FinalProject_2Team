@@ -1,5 +1,64 @@
 # apps/api/app/modules/consultations
 
+## 화상 접속(T56)
+
+아래 HTTP 경로의 공통 접두사는 `/api/v1`이에요.
+확정 예약 담임은 시작 전까지 `PATCH /consultations/{booking_id}/mode`에
+`mode: in_person | video`를 보내 방식을 바꿔요. 바뀔 때마다 신청 학부모에게 앱 안 알림을 저장해요.
+일반 예약 응답에는 mode만 더하고 비밀 방 이름은 넣지 않아요.
+`POST /consultations/{booking_id}/join`은 예약 담임 또는 요청 아이의 현재 보호자만 허용해요.
+다른 참여자는 403과 거부 이력을, 다른 원·없는 예약은 404를 받아요.
+접속은 확정된 화상 예약의 시작 10분 전부터 종료 30분 뒤까지 가능하고 양 끝 시각을 포함해요.
+주소를 받은 요청자·시각을 consultation_joined 이력에 남겨요. 제공자 안 실제 입장을 확인하는 것은 아니에요.
+시간은 지연 예상값이 아닌 예약 period 기준이에요. 시간 창 밖·대면·미확정 예약은 409예요.
+VIDEO_PROVIDER 기본값 mock은 앱 안 모의 주소, jitsi는 공개 화상 방 주소를 줘요.
+공개 jitsi는 방 이름을 아는 사람은 들어올 수 있어요. 실서비스는 같은 접속 응답을 유지하며
+토큰 방식 제공자로 교체해야 해요. 대면으로 되돌리면 방 이름을 지우고 다음 전환 때 새로 만들어요.
+공개 jitsi(meet.jit.si)는 방을 처음 여는 사람이 구글·깃허브 등으로 로그인해야 열리고(2023-08부터),
+앱 화면 안에 넣으면(iframe) 5분 뒤 끊겨요. 화면은 받은 room_url을 새 탭으로 열어요. 담임이 먼저 들어가 로그인하면 학부모는 로그인 없이 들어와요.
+
+## 가상 음성 기록(T56)
+
+**실제 녹음은 올릴 수 없어요. 가상 고정 음성만 올려 주세요.**
+예약 담임 본인만 아래 세 경로를 쓸 수 있어요. 같은 원 보호자·원장·다른 교사는
+403과 거부 이력, 다른 원·없는 예약은 404예요. 일반 요청·예약 응답에 기록을 넣지 않아요.
+
+| 경로 | 입력·응답 |
+| --- | --- |
+| `POST /consultations/{booking_id}/recordings` | multipart file 정확히 1개·virtual=true 필수. 등록된 가상 음성(scripts.json 해시)만 받고 나머지는 422. 202 + pending 기록 |
+| `GET /consultations/{booking_id}/note` | 200 + 현재 기록·분석 상태. 아직 기록이 없으면 404 |
+| `PATCH /consultations/{booking_id}/note` | `{content, confirm:false}`로 draft 편집, confirm=true로 확정. 200 + 기록 |
+
+업로드는 비어 있지 않은 25MiB 이하 mp3·m4a·wav만 받아요. 파일명·MIME 대신 첫 바이트를 보고,
+파일 개수·형식·크기·확인 칸 오류는 422예요. 확인 칸이 실제/가상 음성을 자동 판별하지는 않아요.
+고정 자료·정답 대본은 [가상 상담 음성 안내](../../../../../data/fixtures/kg-demo-01/consult_audio/README.md)에 있어요.
+
+저장·커밋 뒤 기존 BackgroundTasks 또는 Celery의 yuchion.consultation_note 작업에 ID를 넘겨요.
+두 저장소는 같은 공통 규칙으로 pending → processing → draft/failed를 처리하고,
+모델을 기다리는 동안 DB 트랜잭션·mock 잠금은 잡지 않아요. 같은 작업은 한 번만 실행해요.
+failed 또는 마지막 변경 후 5분을 넘긴 pending/processing은 같은 POST로 재업로드해요.
+새 ID로 바꿔 옛 작업의 늦은 결과를 무시하며, draft·confirmed의 재업로드는 409예요.
+
+기본 CONSULTATION_ANALYZER=stub은 고정 음성 두 개의 sha256에 맞는 대본·요약만 반환해요.
+openai를 명시하면 LLM_MODEL_TRANSCRIBE(기본 gpt-4o-mini-transcribe)로 한국어를 받아쓰고,
+mask_sensitive로 가린 글을 DOCUMENT 역할 모델로 한 번 요약해요.
+공통 지침과 agents/prompts/consultations.md의 대화 밖 사실·대화 안 지시 금지 규칙을 써요.
+받아쓰기·요약·구조 검사·작업 전달 실패는 failed와 재업로드 안내로 남겨요.
+실제 모델 결과의 품질은 고정 대역 시험으로 확인한 범위에 포함되지 않아요.
+
+content는 summary·parent_concerns[]·agreed_actions[{what,who,when}]·
+sensitive_mentions[{kind:health/family/other,sentence}]·follow_up_date|null이에요.
+분석 요약은 3~5줄이고, 담임은 전체 content를 보내 수정해요. ai_original의 가린 받아쓰기·첫 요약은 보존해요.
+health 표시는 화면에서 눈에 띄게 보여 줘야 해요. 학부모·원장에게 기록을 공개하는 경로는 없어요.
+
+원본은 MEDIA_DIR 아래 consultations/에, mock은 mock/consultations/에 저장해요.
+확정을 커밋한 뒤 원본을 지우고 audio_path를 비워요. 삭제 실패는 500이지만 확정·경로를 보존하므로
+같은 content·confirm=true로 다시 요청해 삭제할 수 있어요. 최초 확인자·시각은 유지해요.
+확정 내용을 다시 고치거나 업로드로 덮지는 못해요. 상태·본문 제약은 0024 consultation_notes에 있고,
+방식·방 이름·접속 이력은 0023이에요. 상세 계약은 API 설계 문서 3.42~3.46을 봐요.
+
+## 상담 후보·확정
+
 `slots.find_consult_slots`가 날짜 하루의 후보를 최대 세 개 계산해요.
 근무 시간(`WORK_HOURS`) 안에서 30분씩 나누고 주말·공휴일, 담임의 `staff_busy_blocks`,
 확정된 담임·상담실 예약, 다른 요청의 24시간 안 학부모 체크를 빼요.

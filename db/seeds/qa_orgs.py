@@ -9,6 +9,7 @@ from argon2 import PasswordHasher
 from sqlalchemy import text
 
 from app.core import media
+from app.core.consultation_video import new_room
 from app.core.config import settings
 from app.core.db import transaction
 from app.core.qa_orgs import QA_ORGS, qa_id
@@ -24,16 +25,17 @@ from db.seeds.photos import seed_photos
 
 # FK 자식부터. 요청의 source_note_id 때문에 requests를 daily_notes보다 먼저 지워요.
 DELETE_ORDER = tuple("saved_answer_sources saved_answers notifications events approvals card_evidence "
-                     "consultation_bookings consultation_slots memories memory_rules cards request_messages requests "
-                     "daily_notes daily_note_inputs daily_records face_gallery class_photo_faces class_photos "
+                     "consultation_notes consultation_bookings consultation_slots memories memory_rules cards request_messages requests "
+                     "daily_notes daily_note_inputs daily_records growth_videos feed_likes feed_comments "
+                     "face_gallery class_photo_faces class_photos "
                      "feed_photo_children feed_photos feed_posts meal_photos "
                      "document_classrooms document_chunks documents staff_busy_blocks rooms child_guardians children "
                      "classroom_staff user_consents user_settings users classrooms".split())
 INSERT_ORDER = tuple("organizations classrooms users user_consents user_settings classroom_staff children "
                      "child_guardians rooms staff_busy_blocks documents document_chunks document_classrooms requests "
-                     "request_messages cards card_evidence approvals consultation_slots consultation_bookings memories "
+                     "request_messages cards card_evidence approvals consultation_slots consultation_bookings consultation_notes memories "
                      "memory_rules saved_answers saved_answer_sources daily_note_inputs daily_notes daily_records "
-                     "events notifications feed_posts feed_photos feed_photo_children meal_photos "
+                     "events notifications feed_posts feed_photos feed_photo_children meal_photos growth_videos feed_likes feed_comments "
                      "class_photos class_photo_faces face_gallery".split())
 UUID_PATTERN = re.compile(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}")
 
@@ -61,7 +63,8 @@ def template(connection):
         """), {"demo": seed.ORG})
         # 같은 자료는 한 번만 채우고 다섯 원에 복사해요. 공개 표를 fill_missing에 넘기지 않아요.
         embedding.fill_missing(connection)
-        return {table: [dict(row) for row in connection.execute(text(f"SELECT * FROM pg_temp.{table}")).mappings()]
+        return {table: [dict(row) for row in connection.execute(text(f"SELECT * FROM pg_temp.{table} WHERE " +
+                ("id=:org" if table == "organizations" else "org_id=:org")), {"org": seed.ORG}).mappings()]
                 for table in INSERT_ORDER}
     finally:
         point.rollback()
@@ -98,8 +101,11 @@ def populate(connection, org, source):
             row = convert(original)
             if table == "organizations":
                 row["name"] = org["name"]
+                row["region"] = f"가상동네:{tag}"
             if table == "users":
                 row.update(login_id=tag + "." + original["login_id"], password_hash=password_hash)
+            if table == "consultation_bookings" and row["mode"] == "video":
+                row["video_room"] = new_room()
             for key in ("client_request_id", "dedupe_key"):
                 if row.get(key):
                     row[key] = tag + ":" + row[key]
@@ -125,6 +131,10 @@ def populate(connection, org, source):
 def photos(connection, org):
     """프로필·급식 사진 행을 채우고 파일을 써요. 0021 전에 만든 QA 원도 다음 기동 때 채워져요."""
     seed_photos(connection, qa_id(org["tag"], seed.ORG), lambda child_id: qa_id(org["tag"], child_id))
+    from db.seeds.neighborhood import seed_neighborhood
+    seed_neighborhood(connection, qa_id(org["tag"], seed.ORG), lambda value: qa_id(org["tag"], value),
+                      region=f"가상동네:{org['tag']}", name=org["name"] + " 이웃원", prefix=org["tag"] + ".",
+                      password=settings.qa_password)
 
 
 def seed_qa_orgs(connection):

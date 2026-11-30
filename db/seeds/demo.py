@@ -126,6 +126,10 @@ def seed_demo(connection, *, refresh_note_requests=False, write_media=True):
 
     if has_feed:
         seed_feed(connection, withdrawn, write_media=write_media)
+    if connection.scalar(text("""SELECT EXISTS(SELECT 1 FROM information_schema.columns
+        WHERE table_schema='public' AND table_name='feed_posts' AND column_name='share_neighborhood')""")):
+        from db.seeds.neighborhood import seed_neighborhood
+        seed_neighborhood(connection)
     from db.seeds.photos import seed_photos
 
     seed_photos(connection, write_media=write_media)
@@ -134,11 +138,16 @@ def seed_demo(connection, *, refresh_note_requests=False, write_media=True):
 def seed_feed(connection, withdrawn=frozenset(), *, write_media=True):
     from app.core import media
 
+    has_neighborhood = connection.scalar(text("""SELECT EXISTS(SELECT 1 FROM information_schema.columns
+        WHERE table_schema='public' AND table_name='feed_posts' AND column_name='share_neighborhood')"""))
     for post in seed.FEED_POSTS:
-        connection.execute(text("""
-            INSERT INTO feed_posts(id,org_id,lane,classroom_id,author_id,body,created_at)
-            VALUES (:id,:org,:lane,:classroom_id,:author_id,:body,:now) ON CONFLICT DO NOTHING
-        """), {**post, "org": seed.ORG, "now": seed.FEED_CREATED_AT})
+        if post.get("share_neighborhood") and not has_neighborhood:
+            continue
+        columns, values = (",share_neighborhood", ",:share_neighborhood") if has_neighborhood else ("", "")
+        connection.scalar(text(f"""
+            INSERT INTO feed_posts(id,org_id,lane,classroom_id,author_id,body,created_at{columns})
+            VALUES (:id,:org,:lane,:classroom_id,:author_id,:body,:now{values}) ON CONFLICT DO NOTHING RETURNING id
+        """), {"share_neighborhood": False, **post, "org": seed.ORG, "now": seed.FEED_CREATED_AT})
     legacy_sha = media.inspect(seed.feed_png())["sha256"]
     for photo_id, post_id, tags in seed.FEED_PHOTOS:
         # 작성자가 지운 시드 글과 퇴소한 아이가 태그된 사진은 기동 때도 복원하지 않아요.

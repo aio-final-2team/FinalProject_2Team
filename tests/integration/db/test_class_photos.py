@@ -293,14 +293,14 @@ def test_class_photo_off_backend_leaves_blur_and_unclassified_only(photo_env, mo
     assert photo_env[1].get(BASE + "/class-photos", headers=auth(seed.PARENT)).json() == {"items": []}
 
 
-def test_class_photo_migration_roundtrip_constraints_and_seed_isolation(db_engine, alembic_config):
+def test_0028_class_photo_migration_roundtrip_constraints_and_seed_isolation(db_engine, alembic_config):
     from alembic import command
     from sqlalchemy.exc import IntegrityError
     from db.seeds.demo import seed_demo
     from db.seeds.photos import seed_photos
     from tests.integration.db.test_migrations import schema_dump
     command.upgrade(alembic_config, "head")
-    command.downgrade(alembic_config, "0022")
+    command.downgrade(alembic_config, "0027")
     before = schema_dump()
     with db_engine.begin() as connection:
         seed_demo(connection, write_media=False)
@@ -308,7 +308,7 @@ def test_class_photo_migration_roundtrip_constraints_and_seed_isolation(db_engin
         legacy = connection.scalar(text("INSERT INTO events(org_id,actor_type,action,detail) "
             "VALUES (:org,'system','photo_scope_changed','{\"before\":\"family\",\"after\":\"org\"}') RETURNING id"),
             {"org": seed.ORG})
-    command.upgrade(alembic_config, "0023")
+    command.upgrade(alembic_config, "0028")
     with db_engine.begin() as connection:
         assert not connection.scalar(text("SELECT EXISTS(SELECT 1 FROM information_schema.columns "
                                           "WHERE table_name='children' AND column_name='photo_scope')"))
@@ -328,9 +328,20 @@ def test_class_photo_migration_roundtrip_constraints_and_seed_isolation(db_engin
                 connection.execute(text(statement), params)
         connection.execute(text("INSERT INTO events(org_id,actor_type,action) VALUES (:org,'system','class_photo_uploaded')"),
                            {"org": seed.ORG})
-    command.downgrade(alembic_config, "0022")
+        preserved = ["consultation_mode_changed", "consultation_joined", "neighborhood_shared",
+                     "neighborhood_unshared", "feed_liked", "feed_unliked", "feed_comment_created", "feed_comment_deleted"]
+        for action in preserved:
+            connection.execute(text("INSERT INTO events(org_id,actor_type,action) VALUES (:org,'system',:action)"),
+                               {"org": seed.ORG, "action": action})
+        notice = connection.scalar(text("INSERT INTO notifications(org_id,recipient_id,kind,title,subject_type,subject_id,dedupe_key) "
+            "VALUES (:org,:user,'feed_comment','[TEST] 댓글','feed_post',:post,'[TEST] preserve-comment') RETURNING id"),
+            {"org": seed.ORG, "user": seed.PARENT, "post": seed.demo_id("e05")})
+    command.downgrade(alembic_config, "0027")
     assert schema_dump() == before
     with db_engine.begin() as connection:
+        assert set(connection.scalars(text("SELECT action FROM events WHERE action=ANY(:actions)"),
+                                      {"actions": preserved})) == set(preserved)
+        assert connection.scalar(text("SELECT subject_type FROM notifications WHERE id=:id"), {"id": notice}) == "feed_post"
         assert set(connection.scalars(text("SELECT photo_scope FROM children"))) == {"family"}
         with pytest.raises(IntegrityError), connection.begin_nested():
             connection.execute(text("UPDATE children SET photo_scope='public'"))

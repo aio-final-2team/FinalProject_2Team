@@ -1,8 +1,8 @@
--- 유치온 DB 스키마 초안 (T09) · 문서 버전 v0.27 (보호자 확인 돌봄 메모·하루 중 기록·알림장 답장 11/26, 개인 알림 시간 11/27 반영)
+-- 유치온 DB 스키마 초안 (T09) · 문서 버전 v0.34 (화상 상담·상담 기록·동네 공개·성장 영상·좋아요와 댓글·사진 정리·얼굴 확인 11/30 반영)
 -- 설계서: Docs/Step2/DB_스키마_설계서.md
--- 이 파일은 최종 설계 모양이다. 실제 적용은 apps/api/migrations의 0001~0020을 차례로 적용한다.
+-- 이 파일은 최종 설계 모양이다. 실제 적용은 apps/api/migrations의 0001~0028을 차례로 적용한다.
 -- 대상: PostgreSQL 16 + pgvector 0.8 (compose.yaml의 pgvector/pgvector:pg16). Supabase는 쓰지 않는다(설계서 5.1)
--- 기관 경계: 기관에 속한 표끼리는 (id, org_id) 짝으로 참조해서 다른 원 행을 섞어 넣으면 DB가 거부한다
+-- 기관 경계: 기관에 속한 표끼리는 (id, org_id) 짝으로 참조한다. 동네 글의 반응은 글 ID와 반응한 사람의 원을 따로 잇는다
 
 CREATE EXTENSION IF NOT EXISTS vector;      -- 문서 조각 임베딩
 CREATE EXTENSION IF NOT EXISTS btree_gist;  -- 상담실·담임 시간 겹침 막기(EXCLUDE)
@@ -380,6 +380,9 @@ CREATE TABLE events (
                                    'feed_post_created', 'feed_post_deleted', 'feed_post_hidden', 'photo_scope_changed',
                                    'message_added', 'out_of_scope_answered', 'cancelled', 'care_updated',
                                    'daily_note_corrected', 'slot_conflict_reproposed', 'report_acknowledged', 'consent_agreed',
+                                   'consultation_mode_changed', 'consultation_joined',
+                                   'neighborhood_shared', 'neighborhood_unshared',
+                                   'feed_liked', 'feed_unliked', 'feed_comment_created', 'feed_comment_deleted',
                                    'class_photo_uploaded', 'class_photo_face_decided', 'class_photo_published', 'feed_face_decided')),
     -- 시스템이 한 일(보류 예정일 자동 재개, 상담 시간 잡아 두기 풀림)은 actor_type = 'system', actor_id = NULL
     from_status  text,
@@ -458,6 +461,8 @@ CREATE TABLE consultation_bookings (
     confirmed_by  uuid NOT NULL,
     created_at    timestamptz NOT NULL DEFAULT now(),
     expected_end_at timestamptz,          -- 담임이 기록한 예상 종료. NULL이면 지연을 추측하지 않아요.
+    mode          text NOT NULL DEFAULT 'in_person' CHECK (mode IN ('in_person','video')),
+    video_room    text,
     FOREIGN KEY (request_id, org_id) REFERENCES requests(id, org_id),
     FOREIGN KEY (slot_id, org_id) REFERENCES consultation_slots(id, org_id),
     FOREIGN KEY (teacher_id, org_id) REFERENCES users(id, org_id),
@@ -469,11 +474,40 @@ CREATE TABLE consultation_bookings (
         CHECK (expected_end_at <= upper(period) + interval '3 hours'
           AND (expected_end_at AT TIME ZONE 'Asia/Seoul')::date
               = (lower(period) AT TIME ZONE 'Asia/Seoul')::date),
+    CONSTRAINT consultation_bookings_video_room_check CHECK (
+        (mode='in_person' AND video_room IS NULL) OR (mode='video' AND length(video_room)>=32 AND video_room IS NOT NULL)),
     EXCLUDE USING gist (room_id WITH =, period WITH &&) WHERE (status = 'confirmed'),
     EXCLUDE USING gist (teacher_id WITH =, period WITH &&) WHERE (status = 'confirmed')
 );
 CREATE UNIQUE INDEX consultation_bookings_one_per_request
     ON consultation_bookings (request_id) WHERE status = 'confirmed';
+
+ALTER TABLE consultation_bookings ADD CONSTRAINT consultation_bookings_id_org_key UNIQUE (id, org_id);
+CREATE TABLE consultation_notes (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    org_id uuid NOT NULL,
+    booking_id uuid NOT NULL UNIQUE,
+    created_by uuid NOT NULL,
+    status text NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','processing','draft','confirmed','failed')),
+    audio_path text,
+    ai_original jsonb,
+    content jsonb,
+    failure_reason text,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    updated_at timestamptz NOT NULL DEFAULT now(),
+    confirmed_at timestamptz,
+    confirmed_by uuid,
+    FOREIGN KEY (booking_id,org_id) REFERENCES consultation_bookings(id,org_id),
+    FOREIGN KEY (created_by,org_id) REFERENCES users(id,org_id),
+    FOREIGN KEY (confirmed_by,org_id) REFERENCES users(id,org_id),
+    CONSTRAINT consultation_notes_state_check CHECK (
+        (status IN ('pending','processing') AND audio_path IS NOT NULL AND content IS NULL AND ai_original IS NULL)
+        OR (status='failed' AND audio_path IS NOT NULL AND failure_reason IS NOT NULL AND content IS NULL)
+        OR (status='draft' AND audio_path IS NOT NULL AND content IS NOT NULL AND ai_original IS NOT NULL AND jsonb_typeof(content)='object' AND jsonb_typeof(ai_original)='object')
+        OR (status='confirmed' AND content IS NOT NULL AND ai_original IS NOT NULL AND jsonb_typeof(content)='object' AND jsonb_typeof(ai_original)='object'
+            AND confirmed_at IS NOT NULL AND confirmed_by IS NOT NULL)
+    )
+);
 
 -- ─────────────────────────────────────────────
 -- 7. 기억·개인 규칙
@@ -648,7 +682,7 @@ CREATE TABLE notifications (
     recipient_id  uuid NOT NULL,
     request_id    uuid,
     card_id       uuid,
-    subject_type  text CHECK (subject_type IN ('daily_note','feed_photo')),  -- 요청·카드가 아닌 대상(알림장)
+    subject_type  text CHECK (subject_type IN ('daily_note', 'feed_post', 'feed_photo')),  -- 알림장·피드 글·사진
     subject_id    uuid,
     -- T04 9장 알림 시점 11가지 + 계약표 6장 기본값 2가지(⑥ 상담 시간 잡아 두기 풀림, ⑨ 보류 자동 재개)
     -- T48 상담 예정 종료 10분 전·명시된 지연의 대체 시간 제안 2가지 추가(v0.13)
@@ -659,7 +693,7 @@ CREATE TABLE notifications (
                                   'completed', 'rejected', 'note_sent',
                                   'slot_hold_expired', 'hold_resumed',
                                   'consultation_ending', 'consultation_delayed', 'care_requested', 'care_confirmed',
-                                  'parent_message', 'reassigned', 'consultation_booked', 'note_corrected', 'cancelled', 'care_rejected', 'memory_candidate', 'photo_face_candidate')),
+                                  'parent_message', 'reassigned', 'consultation_booked', 'note_corrected', 'cancelled', 'care_rejected', 'memory_candidate', 'feed_comment', 'photo_face_candidate')),
     title         text NOT NULL,
     body          text,
     dedupe_key    text NOT NULL UNIQUE,    -- 요청 이력 또는 상담 예약·종류·수신자 키(설계서 2.6). 같은 알림 두 번 안 감
@@ -781,6 +815,8 @@ CREATE TABLE feed_posts (
     status        text NOT NULL DEFAULT 'published' CHECK (status IN ('published', 'hidden')),
     created_at    timestamptz NOT NULL DEFAULT now(),
     deleted_at    timestamptz,
+    share_neighborhood boolean NOT NULL DEFAULT false,
+    CONSTRAINT feed_posts_neighborhood_check CHECK (NOT share_neighborhood OR lane='org'),
     CHECK ((lane='class' AND classroom_id IS NOT NULL) OR (lane='org' AND classroom_id IS NULL)),
     FOREIGN KEY (classroom_id, org_id) REFERENCES classrooms(id, org_id),
     FOREIGN KEY (author_id, org_id) REFERENCES users(id, org_id),
@@ -788,6 +824,8 @@ CREATE TABLE feed_posts (
 );
 CREATE INDEX feed_posts_lane_time_idx ON feed_posts (org_id, lane, classroom_id, created_at DESC, id DESC)
     WHERE deleted_at IS NULL AND status='published';
+CREATE INDEX feed_posts_neighborhood_time_idx ON feed_posts (created_at DESC, id DESC)
+    WHERE share_neighborhood AND status='published' AND deleted_at IS NULL;
 CREATE TABLE feed_photos (
     id            uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     org_id        uuid NOT NULL,
@@ -831,6 +869,43 @@ CREATE TABLE meal_photos (
     created_at timestamptz NOT NULL DEFAULT now(),
     PRIMARY KEY (org_id, meal_date)
 );
+
+CREATE TABLE growth_videos (
+        id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+        org_id uuid NOT NULL REFERENCES organizations(id),
+        child_id uuid NOT NULL,
+        requester_id uuid NOT NULL,
+        status text NOT NULL DEFAULT 'queued' CHECK (status IN ('queued','running','done','failed','expired')),
+        photo_ids uuid[] NOT NULL CHECK (cardinality(photo_ids) BETWEEN 3 AND 12),
+        storage_path text,
+        size_bytes bigint CHECK (size_bytes > 0),
+        created_at timestamptz NOT NULL DEFAULT now(),
+        error text,
+        FOREIGN KEY (child_id,org_id) REFERENCES children(id,org_id),
+        FOREIGN KEY (requester_id,org_id) REFERENCES users(id,org_id)
+    );
+CREATE UNIQUE INDEX growth_videos_active_idx ON growth_videos(child_id) WHERE status IN ('queued','running');
+
+-- 글쓴이 원과 다른 원의 반응도 글 ID로 연결해요. org_id는 반응한 사람의 원이에요.
+CREATE TABLE feed_likes (
+    org_id uuid NOT NULL REFERENCES organizations(id),
+    post_id uuid NOT NULL REFERENCES feed_posts(id) ON DELETE CASCADE,
+    user_id uuid NOT NULL,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    UNIQUE (post_id,user_id),
+    FOREIGN KEY (user_id,org_id) REFERENCES users(id,org_id) ON DELETE CASCADE
+);
+CREATE TABLE feed_comments (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    org_id uuid NOT NULL REFERENCES organizations(id),
+    post_id uuid NOT NULL REFERENCES feed_posts(id) ON DELETE CASCADE,
+    author_id uuid NOT NULL,
+    body text NOT NULL CHECK (char_length(body) BETWEEN 1 AND 1000 AND btrim(body) <> ''),
+    created_at timestamptz NOT NULL DEFAULT now(),
+    deleted_at timestamptz,
+    FOREIGN KEY (author_id,org_id) REFERENCES users(id,org_id) ON DELETE CASCADE
+);
+CREATE INDEX feed_comments_post_time_idx ON feed_comments(post_id,created_at,id) WHERE deleted_at IS NULL;
 
 -- 교사·피드 사진 정리와 원별 얼굴 모음
 

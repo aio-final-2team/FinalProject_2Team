@@ -2,8 +2,8 @@
 
 from alembic import op
 
-revision = "0023"
-down_revision = "0022"
+revision = "0028"
+down_revision = "0027"
 branch_labels = None
 depends_on = None
 
@@ -15,12 +15,12 @@ PREVIOUS_ACTIONS = """'created', 'classified', 'info_requested', 'assigned',
     'daily_note_confirmed', 'daily_note_sent', 'agent_requeued', 'consultation_delay_reported',
     'consultation_reminded', 'feed_post_created', 'feed_post_deleted', 'feed_post_hidden', 'photo_scope_changed',
     'message_added', 'out_of_scope_answered', 'cancelled', 'care_updated',
-    'daily_note_corrected', 'slot_conflict_reproposed', 'report_acknowledged', 'consent_agreed'"""
+    'daily_note_corrected', 'slot_conflict_reproposed', 'report_acknowledged', 'consent_agreed', 'consultation_mode_changed', 'consultation_joined', 'neighborhood_shared', 'neighborhood_unshared', 'feed_liked', 'feed_unliked', 'feed_comment_created', 'feed_comment_deleted'"""
 NEW_ACTIONS = "'class_photo_uploaded', 'class_photo_face_decided', 'class_photo_published', 'feed_face_decided'"
 PREVIOUS_KINDS = """'needs_info', 'new_card', 'urgent_complaint', 'uncertain_complaint', 'director_report',
     'on_hold', 'sent_or_booked', 'parent_confirmed', 'completed', 'rejected', 'note_sent', 'slot_hold_expired',
     'hold_resumed', 'consultation_ending', 'consultation_delayed', 'care_requested', 'care_confirmed',
-    'parent_message', 'reassigned', 'consultation_booked', 'note_corrected', 'cancelled', 'care_rejected', 'memory_candidate'"""
+    'parent_message', 'reassigned', 'consultation_booked', 'note_corrected', 'cancelled', 'care_rejected', 'memory_candidate', 'feed_comment'"""
 
 TABLES = """
 ALTER TABLE feed_photos ADD COLUMN blur_score double precision, ADD COLUMN similar_photo_ids uuid[] NOT NULL DEFAULT '{}';
@@ -91,7 +91,7 @@ def upgrade():
     op.execute("ALTER TABLE notifications DROP CONSTRAINT notifications_kind_check")
     op.execute(f"ALTER TABLE notifications ADD CONSTRAINT notifications_kind_check CHECK (kind IN ({PREVIOUS_KINDS},'photo_face_candidate'))")
     op.execute("ALTER TABLE notifications DROP CONSTRAINT notifications_subject_type_check")
-    op.execute("ALTER TABLE notifications ADD CONSTRAINT notifications_subject_type_check CHECK (subject_type IN ('daily_note','feed_photo'))")
+    op.execute("ALTER TABLE notifications ADD CONSTRAINT notifications_subject_type_check CHECK (subject_type IN ('daily_note','feed_post','feed_photo'))")
 
 
 def downgrade():
@@ -101,7 +101,7 @@ def downgrade():
     op.execute("ALTER TABLE notifications DROP CONSTRAINT notifications_kind_check")
     op.execute(f"ALTER TABLE notifications ADD CONSTRAINT notifications_kind_check CHECK (kind IN ({PREVIOUS_KINDS}))")
     op.execute("ALTER TABLE notifications DROP CONSTRAINT notifications_subject_type_check")
-    op.execute("ALTER TABLE notifications ADD CONSTRAINT notifications_subject_type_check CHECK (subject_type IN ('daily_note'))")
+    op.execute("ALTER TABLE notifications ADD CONSTRAINT notifications_subject_type_check CHECK (subject_type IN ('daily_note','feed_post'))")
     op.execute(f"DELETE FROM events WHERE action IN ({NEW_ACTIONS})")
     op.execute("ALTER TABLE events DROP CONSTRAINT events_action_check")
     op.execute(f"ALTER TABLE events ADD CONSTRAINT events_action_check CHECK (action IN ({PREVIOUS_ACTIONS}))")
