@@ -249,6 +249,17 @@ LangSmith에는 모델에 보낸 글이 그대로 남아요. 문의·민원 글�
 "${compose[@]}" exec -T api python -m db.seeds.embed
 ```
 
+### 5-6. 서버 안에서 얼굴 찾기
+
+사진 엔진은 기본 `PHOTO_AI_BACKEND=fixture`로 가상 사진 고정값만 읽어요.
+실제 모델은 `.env.server`에 `INSTALL_PHOTO_AI=1`과 `PHOTO_AI_BACKEND=insightface`를 넣고
+api 이미지를 다시 빌드해요. api·worker는 같은 이미지와 환경을 써요.
+빌드할 때 공식 buffalo_l 묶음에서 `det_10g.onnx`·`w600k_r50.onnx`만 남겨요.
+`PHOTO_MODEL_DIR` 아래 `models/buffalo_l/`이 모델 폴더예요. 실행 중 내려받거나 외부로 사진을 보내지 않아요.
+`PHOTO_AI_BACKEND=off`면 흐림만 보고 얼굴은 찾지 않아요.
+공개 가중치는 비상업 연구용이에요. **실서비스 전 상용 라이선스 또는 다른 모델로 교체(인터페이스 그대로)**해야 해요.
+이 단계는 엔진 준비이며 사진 API·피드 연결은 다음 단계예요.
+
 ## 6. 배포 확인
 
 API 기준 주소를 `API_BASE_URL`, 웹 주소를 `WEB_BASE_URL`로 정해요.
