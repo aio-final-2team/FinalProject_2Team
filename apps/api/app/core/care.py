@@ -31,6 +31,10 @@ def note_result(line):
 
 
 def missed_request_check(request_type, request_id):
+    if request_type in CARE_REQUEST_TYPES:
+        return {"id": str(uuid4()), "item_key": request_type, "kind": "sensitive",
+                "problem": "초안 뒤에 보호자 요청이 왔어요.", "action": "다시 만들기로 요청을 반영하거나 이 줄을 직접 써 주세요.",
+                "sentence": None, "request_id": str(request_id)}
     return {"id": str(uuid4()), "item_key": request_type, "kind": "request_missed",
             "problem": "보호자 요청을 초안에 반영해 주세요", "sentence": None, "request_id": str(request_id)}
 

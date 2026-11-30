@@ -79,7 +79,7 @@ def test_request_received_during_writer_is_kept_as_missed_check_at_save(db_clien
     note = next(n for n in notes(db_client, teacher) if n["child_id"] == str(seed.CHILD))
     checks = [c for c in note["open_checks"] if c["request_id"] == request_id]
     assert note["status"] == "needs_check" and len(checks) == 1
-    assert checks[0]["kind"] == "request_missed"
+    assert checks[0]["kind"] == "sensitive"
     if original_check:
         assert checks[0] == original_check
     assert not any(line["source"]["request_id"] == request_id for line in note["content"]["items"])
@@ -178,8 +178,10 @@ def test_writer_can_round_trip_json_input_and_output(db_client, teacher, monkeyp
         assert child["memo"] == "[TEST] 아이 메모"
         assert child["requests"] == []  # 하늘의 기침 문의는 알림장 재료가 아니에요
         other = next(c for c in decoded["children"] if c["child_id"] == str(seed.demo_id("503")))
-        assert other["requests"] == [{"request_id": str(seed.REQUEST_PICKUP), "type": "pickup", "text": "오늘 할머니가 데리러 가요",
+        assert [{k: v for k, v in req.items() if k != "care"} for req in other["requests"]] == [{"request_id": str(seed.REQUEST_PICKUP), "type": "pickup", "text": "오늘 할머니가 데리러 가요",
                                       "result_line": None}]  # 완료 전이라 처리 결과가 없어요
+        assert other["requests"][0]["care"]["completed_at"] is None
+        assert other["requests"][0]["care"]["pickup_name"] is None  # 기존 시드는 구조화 인계자 없이 원문만 있어요
         assert decoded["menu"]["document_id"] == str(seed.MENU)
         return json.loads(json.dumps(stub_writer.write(decoded)))
 

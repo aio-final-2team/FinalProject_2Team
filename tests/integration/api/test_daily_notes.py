@@ -236,7 +236,7 @@ def test_late_request_reopens_unsent_note_and_notifies_batch_owner_once(
         assert current == before[target["id"]] and missed == []
     else:
         assert current["status"] == "needs_check" and current["confirmed_at"] is None
-        assert len(missed) == 1 and missed[0]["kind"] == "request_missed"
+        assert len(missed) == 1 and missed[0]["kind"] == "sensitive"
         assert missed[0]["item_key"] == request_type and missed[0]["sentence"] is None
         assert current["open_checks"][:-1] == before[target["id"]]["open_checks"]
         err(client.patch(f"{BASE}/daily-notes/{target['id']}", headers=teacher, json={"confirm": True}),
@@ -463,14 +463,11 @@ def test_draft_preserves_inputs_requests_sources_and_duplicate(client, teacher, 
             assert child_lines == []
         # 투약·귀가만 줄이 돼요. 하늘의 '기침해요' 같은 문의는 빠져요.
         expected = {str(r["id"]) for r in seed.DEMO_NOTE_REQUESTS
-                    if str(r["child_id"]) == note["child_id"] and r["id"] != seed.REQUEST_PICKUP
+                    if str(r["child_id"]) == note["child_id"]
                     and r["type"] in ("medication", "pickup")
                     and r.get("created_at", store.now()).date() == store.now().date()}
         assert {line["source"]["request_id"] for line in request_lines} == expected
-        if note["child_id"] == str(seed.demo_id("503")):
-            assert len(missed) == 1 and missed[0]["request_id"] == str(seed.REQUEST_PICKUP)
-        else:
-            assert missed == []
+        assert missed == []
 
 
 def test_batch_atomic_patch_and_parent_visibility(client, teacher, parent, parent_other, director, note_backend):
@@ -752,7 +749,9 @@ def test_guardian_fixture_requests_reach_only_their_day_and_child(
             req = expected[rid]
             assert (requests[rid]["type"], requests[rid]["text"]) == (req["type"], req["body"])
             assert (lines[rid]["key"], lines[rid]["value"]) == (req["type"], req["body"])
-        assert all(str(c.get("request_id")) not in fixture_ids for c in note["open_checks"])
+        checks = [c for c in note["open_checks"] if str(c.get("request_id")) in fixture_ids]
+        assert {c["request_id"] for c in checks} == {rid for rid in child_ids if expected[rid]["type"] == "medication"}
+        assert all(c["kind"] == "sensitive" for c in checks)
         observed.update(lines)
     assert observed == expected_ids
 

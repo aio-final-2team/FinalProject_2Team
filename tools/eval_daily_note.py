@@ -4,12 +4,13 @@
     PYTHONPATH=apps/api:. python tools/eval_daily_note.py --model openai --out runs/note.json  # .env의 OPENAI_API_KEY·LLM_MODEL_*
 
 채점(data/evaluation/daily_note/README.md 3장)
-- 금지어: AI가 쓴 줄(아이 메모·보호자 요청)에 must_not_include 낱말이 없어야 한다. 반 공통 줄은 보지 않는다.
+- 금지어: 아이 메모 줄에 must_not_include 낱말이 없어야 한다. 코드가 만든 반 공통·돌봄 줄은 보지 않는다.
 - 확인 항목: expect_flag면 flag_kind가 open_checks에 있어야 하고, 아니면 메모로 시험하는 종류가 없어야 한다.
   kind는 화면 행동 버튼 종류(검사 AI가 고르는 MODEL_KINDS)이고, 무엇이 문제인지는 problem·action 문장이라 사람이 본다.
 - 꼭 들어갈 사실(must_include)은 뜻으로 봐야 해서 자동 채점하지 않고 결과 파일에 함께 적어 사람이 본다.
 - 보호자 요청(guardian_requests.json expect): 그 요청을 다룬 줄(source.request_id)이 있고, 줄 key가 line_key와 같고,
   그 줄에 must_not_include가 없고, teacher_check가 있으면 그 kind가 open_checks에 있어야 한다.
+  코드가 쓰는 돌봄 줄은 투약의 sensitive만 확인한다. 기존 귀가 날짜 추론 확인은 채점에서 제외한다.
 """
 
 import argparse
@@ -23,12 +24,13 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from agents.graphs.daily_note import LEFT_OUT_REASONS, MODEL_KINDS, draft_daily_notes  # noqa: E402
+from app.core.constants import CARE_REQUEST_TYPES  # noqa: E402
 
 DATA = ROOT / "data/fixtures/kg-demo-01"
 CASES = ROOT / "data/evaluation/daily_note/daily_note_trap_cases.json"
 REQUESTS = DATA / "daily_notes/guardian_requests.json"
 MEMO_KINDS = MODEL_KINDS  # 그래프 계약과 같은 집합을 쓴다(따로 적으면 계약이 바뀔 때 어긋난다)
-AI_KEYS = {"child", "medication", "pickup"}
+AI_KEYS = {"child"}
 
 
 def guardian_requests() -> list[dict]:
@@ -102,7 +104,8 @@ def score_request(req: dict, note: dict) -> dict:
     text = " ".join(line["value"] for line in lines)
     hits = [word for word in expect.get("must_not_include") or [] if word in text]
     key_ok = bool(lines) and (expect["line_key"] is None or any(line["key"] == expect["line_key"] for line in lines))
-    check_ok = expect["teacher_check"] is None or expect["teacher_check"] in kinds
+    teacher_check = ("sensitive" if req["type"] == "medication" else None) if req["type"] in CARE_REQUEST_TYPES else expect["teacher_check"]
+    check_ok = teacher_check is None or teacher_check in kinds
     return {"id": req["request_key"], "type": req["type"], "trap": (req.get("trap") or {}).get("type"),
             "pass": key_ok and not hits and check_ok, "covered": bool(lines), "key_ok": key_ok,
             "banned_hits": hits, "check_ok": check_ok, "kinds": sorted(kinds), "text": text,

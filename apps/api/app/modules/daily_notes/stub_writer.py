@@ -4,8 +4,8 @@
 대역은 입력 원문만 옮긴다. 저장·상태·이벤트 처리는 runner가 맡는다.
 """
 
-from agents.graphs.daily_note import code_checks, common_lines
-from app.mock.seed import REQUEST_PICKUP
+from agents.graphs.daily_note import care_lines, code_checks, common_lines
+from app.core.constants import CARE_REQUEST_TYPES
 
 
 def common_content(payload):
@@ -35,16 +35,12 @@ def write_child(payload, child, index):
         if any(word in child["memo"] for word in ("열", "다침", "약")):
             checks.append({"id": "sensitive", "item_key": "child", "kind": "sensitive",
                            "problem": "건강 관련 메모를 확인해 주세요", "sentence": child["memo"]})
+    content["items"].extend(care_lines(child["requests"]))
     for request in child["requests"]:
-        key = request["type"]
-        # 모의 API의 고정 귀가 요청 하나만 누락 확인 시연에 쓴다.
-        if str(request["request_id"]) == str(REQUEST_PICKUP):
-            checks.append({"id": f"request-{request['request_id']}", "item_key": key,
-                           "kind": "request_missed", "problem": "보호자 요청을 초안에 반영해 주세요",
-                           "sentence": None, "request_id": request["request_id"]})
-        else:
-            content["items"].append({"key": key, "label": "보호자 요청", "value": request["text"],
+        if request["type"] not in CARE_REQUEST_TYPES:
+            content["items"].append({"key": request["type"], "label": "보호자 요청", "value": request["text"],
                                      "source": {"type": "request", "request_id": request["request_id"]}})
+    checks.extend({"id": f"care-{i}", **check} for i, check in enumerate(code_checks(content["items"], child, [])))
     checks.extend(other_child_checks(payload, child, content))
     return {"child_id": child["child_id"], "content": content, "open_checks": checks}
 
