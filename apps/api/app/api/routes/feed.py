@@ -1,4 +1,4 @@
-"""[제안] v0.7: 사진은 multipart, 파일은 매번 인증·칸·공개 범위를 검사해요."""
+"""[제안] 피드: 사진은 multipart, 파일은 매번 인증·칸·같은 반 여부를 검사해요."""
 
 import json
 import os
@@ -14,7 +14,10 @@ from starlette.formparsers import MultiPartException
 
 from app import backend
 from app.api.schemas.common import errors
-from app.api.schemas.feed import Album, HidePost, PostList, PostResponse, PostUpload, ScopePatch, ScopeResponse
+from app.api.schemas.feed import (Album, HidePost, PostList, PostResponse, PostUpload,
+                                 FaceReview, FaceConfirmation)
+from app.api.schemas.feed import NeighborhoodList, NeighborhoodPatch, NeighborhoodShared
+from app.api.schemas.feed import Engagement, CommentBody, CommentResponse, CommentList
 from app.core import media
 from app.core.constants import MAX_PHOTO_BYTES, MAX_PHOTOS, MAX_POST_BYTES
 from app.core.auth import CurrentUser, current_user
@@ -65,14 +68,14 @@ async def create_post(request, user, lane, target_id):
         raise ApiError(422, "VALIDATION_FAILED", field="body/files/child_ids") from None
 
 
-def uploads(files, child_ids):
+def uploads(files, child_ids, max_photos=MAX_PHOTOS):
     try:
         tags = TypeAdapter(list[list[UUID]]).validate_python(json.loads(child_ids))
     except (ValueError, ValidationError):
         raise ApiError(422, "VALIDATION_FAILED", field="child_ids") from None
     if not tags:
         tags = [[] for _ in files]
-    if len(files) > MAX_PHOTOS or len(tags) != len(files) or any(len(t) != len(set(t)) for t in tags):
+    if len(files) > max_photos or len(tags) != len(files) or any(len(t) != len(set(t)) for t in tags):
         raise ApiError(422, "VALIDATION_FAILED", field="files/child_ids")
     result = []
     for file, children in zip(files, tags, strict=True):
@@ -135,6 +138,46 @@ def hide(post_id: UUID, body: HidePost, user: CurrentUser = Depends(current_user
     return {"post": backend.feed.hide(user, post_id)}
 
 
+@router.get("/feed/neighborhood", response_model=NeighborhoodList, responses=errors(401, 403, 422))
+def neighborhood(page: int = Query(1, ge=1), size: int = Query(20, ge=1, le=100),
+                 sort: Sort = "-created_at", user: CurrentUser = Depends(current_user)):
+    return backend.feed.neighborhood(user, page, size, sort)
+
+
+@router.patch("/posts/{post_id}/neighborhood", response_model=NeighborhoodShared, responses=errors(401, 403, 404, 422))
+def share_neighborhood(post_id: UUID, body: NeighborhoodPatch, user: CurrentUser = Depends(current_user)):
+    return {"post": backend.feed.share_neighborhood(user, post_id, body.share_neighborhood),
+            "notice": "같은 동네 다른 원 학부모에게 이 글과 사진이 보여요." if body.share_neighborhood else None}
+
+
+@router.put("/posts/{post_id}/like", response_model=Engagement, responses=errors(401, 403, 404, 422))
+def like(post_id: UUID, user: CurrentUser = Depends(current_user)):
+    return backend.feed.like(user, post_id, True)
+
+
+@router.delete("/posts/{post_id}/like", response_model=Engagement, responses=errors(401, 403, 404, 422))
+def unlike(post_id: UUID, user: CurrentUser = Depends(current_user)):
+    return backend.feed.like(user, post_id, False)
+
+
+@router.get("/posts/{post_id}/comments", response_model=CommentList, responses=errors(401, 403, 404, 422))
+def comments(post_id: UUID, page: int = Query(1, ge=1), size: int = Query(20, ge=1, le=100),
+             user: CurrentUser = Depends(current_user)):
+    return backend.feed.comments(user, post_id, page, size)
+
+
+@router.post("/posts/{post_id}/comments", status_code=201, response_model=CommentResponse,
+             responses=errors(401, 403, 404, 422))
+def comment(post_id: UUID, body: CommentBody, user: CurrentUser = Depends(current_user)):
+    return {"comment": backend.feed.comment(user, post_id, body.body)}
+
+
+@router.delete("/comments/{comment_id}", status_code=204, responses=errors(401, 403, 404, 422))
+def delete_comment(comment_id: UUID, user: CurrentUser = Depends(current_user)):
+    backend.feed.delete_comment(user, comment_id)
+    return Response(status_code=204)
+
+
 class OpenPhotoResponse(StreamingResponse):
     def __init__(self, handle, photo):
         self.handle = handle
@@ -162,11 +205,11 @@ def photo_file(photo_id: UUID, user: CurrentUser = Depends(current_user)):
     return OpenPhotoResponse(handle, photo)
 
 
-@router.get("/children/{child_id}/photo-scope", response_model=ScopeResponse, responses=errors(401, 403, 404, 422))
-def get_scope(child_id: UUID, user: CurrentUser = Depends(current_user)):
-    return backend.feed.photo_scope(user, child_id)
+@router.get("/photos/{photo_id}/faces", response_model=list[FaceReview], responses=errors(401, 403, 404, 422))
+def face_review(photo_id: UUID, user: CurrentUser = Depends(current_user)):
+    return backend.feed.review(user, photo_id)
 
 
-@router.patch("/children/{child_id}/photo-scope", response_model=ScopeResponse, responses=errors(401, 403, 404, 422))
-def patch_scope(child_id: UUID, body: ScopePatch, user: CurrentUser = Depends(current_user)):
-    return backend.feed.photo_scope(user, child_id, body.photo_scope)
+@router.patch("/photos/{photo_id}/faces/{face_id}", response_model=list[FaceReview], responses=errors(401, 403, 404, 409, 422))
+def face_confirm(photo_id: UUID, face_id: UUID, body: FaceConfirmation, user: CurrentUser = Depends(current_user)):
+    return backend.feed.confirm(user, photo_id, face_id, body.confirmed)

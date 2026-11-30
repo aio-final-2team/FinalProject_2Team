@@ -2,8 +2,8 @@
 
 from alembic import op
 
-revision = "0023"
-down_revision = "0022"
+revision = "0029"
+down_revision = "0028"
 branch_labels = depends_on = None
 
 PREVIOUS_ACTIONS = """'created', 'classified', 'info_requested', 'assigned',
@@ -14,13 +14,11 @@ PREVIOUS_ACTIONS = """'created', 'classified', 'info_requested', 'assigned',
     'daily_note_confirmed', 'daily_note_sent', 'agent_requeued', 'consultation_delay_reported',
     'consultation_reminded', 'feed_post_created', 'feed_post_deleted', 'feed_post_hidden', 'photo_scope_changed',
     'message_added', 'out_of_scope_answered', 'cancelled', 'care_updated',
-    'daily_note_corrected', 'slot_conflict_reproposed', 'report_acknowledged','consent_agreed'"""
-PREVIOUS_KINDS = """'needs_info', 'new_card', 'urgent_complaint', 'uncertain_complaint',
-                                  'director_report', 'on_hold', 'sent_or_booked', 'parent_confirmed',
-                                  'completed', 'rejected', 'note_sent',
-                                  'slot_hold_expired', 'hold_resumed',
-                                  'consultation_ending', 'consultation_delayed', 'care_requested', 'care_confirmed',
-                                  'parent_message', 'reassigned', 'consultation_booked', 'note_corrected', 'cancelled', 'care_rejected', 'memory_candidate'"""
+    'daily_note_corrected', 'slot_conflict_reproposed', 'report_acknowledged', 'consent_agreed', 'consultation_mode_changed', 'consultation_joined', 'neighborhood_shared', 'neighborhood_unshared', 'feed_liked', 'feed_unliked', 'feed_comment_created', 'feed_comment_deleted', 'class_photo_uploaded', 'class_photo_face_decided', 'class_photo_published', 'feed_face_decided'"""
+PREVIOUS_KINDS = """'needs_info', 'new_card', 'urgent_complaint', 'uncertain_complaint', 'director_report',
+    'on_hold', 'sent_or_booked', 'parent_confirmed', 'completed', 'rejected', 'note_sent', 'slot_hold_expired',
+    'hold_resumed', 'consultation_ending', 'consultation_delayed', 'care_requested', 'care_confirmed',
+    'parent_message', 'reassigned', 'consultation_booked', 'note_corrected', 'cancelled', 'care_rejected', 'memory_candidate', 'feed_comment', 'photo_face_candidate'"""
 NEW_ACTIONS = "'class_meetup_created','class_meetup_rsvped','class_meetup_fixed','class_meetup_cancelled'"
 NEW_KINDS = "'class_meetup_fixed','class_meetup_cancelled'"
 DDL = """

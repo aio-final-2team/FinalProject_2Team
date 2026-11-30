@@ -1,4 +1,4 @@
-"""백업 뒤에 지운 글·좁힌 사진 범위·지운 기억·퇴소가 덤프 복원으로 되살아나고, after_restore로 다시 닫히는지 본다."""
+"""백업 뒤에 지운 글·지운 기억·퇴소가 덤프 복원으로 되살아나고, after_restore로 다시 닫히는지 본다."""
 
 import json
 import os
@@ -30,7 +30,6 @@ def state(engine, post_id, memory_id):
         return {
             "post_deleted": connection.scalar(text("SELECT deleted_at IS NOT NULL FROM feed_posts WHERE id=:id"),
                                               {"id": post_id}),
-            "scope": connection.scalar(text("SELECT photo_scope FROM children WHERE id=:id"), {"id": seed.CHILD}),
             "memory": connection.scalar(text("SELECT content FROM memories WHERE id=:id"), {"id": memory_id}),
             "noeul_guardians": connection.scalar(text("SELECT count(*) FROM child_guardians WHERE child_id=:id"),
                                                  {"id": NOEUL}),
@@ -49,12 +48,10 @@ def test_dump_restore_revives_later_deletions_until_after_restore_applies_them(d
     monkeypatch.setattr(backend, "feed", db_feed)
     parent = {"Authorization": "Bearer " + issue_token(users.get_user(seed.PARENT))}
     teacher = {"Authorization": "Bearer " + issue_token(users.get_user(seed.TEACHER))}
-    scope_path = f"{BASE}/children/{seed.CHILD}/photo-scope"
     response = db_client.post(f"{BASE}/classrooms/{seed.CLASS_STAR}/posts", headers=parent,
                               files=[("files", ("virtual.png", seed.feed_png(), "image/png"))],
                               data={"body": "[TEST] 지울 글", "child_ids": "[[]]"})
     post = response.json()["post"]
-    assert db_client.patch(scope_path, headers=parent, json={"photo_scope": "org"}).status_code == 200
     with seeded_db.begin() as connection:
         memory = connection.scalar(text("""
             INSERT INTO memories(org_id,owner_id,kind,content) VALUES (:org,:owner,'tone','[TEST] 지울 기억') RETURNING id
@@ -69,9 +66,8 @@ def test_dump_restore_revives_later_deletions_until_after_restore_applies_them(d
     meta.write_text(json.dumps({"created_at": since.isoformat()}))
     backed_up = state(seeded_db, post["id"], memory)
 
-    # 백업 뒤에 글을 지우고, 공개 범위를 좁히고, 기억을 지우고, 노을이를 퇴소 처리한다.
+    # 백업 뒤에 글과 기억을 지우고, 노을이를 퇴소 처리한다.
     assert db_client.delete(f"{BASE}/posts/{post['id']}", headers=parent).status_code == 204
-    assert db_client.patch(scope_path, headers=parent, json={"photo_scope": "family"}).status_code == 200
     assert db_client.delete(f"{BASE}/memories/{memory}", headers=teacher).status_code == 204
     withdraw_child.withdraw(NOEUL, apply=True)
     closed = state(seeded_db, post["id"], memory)
@@ -90,20 +86,18 @@ def test_dump_restore_revives_later_deletions_until_after_restore_applies_them(d
     seeded_db.dispose()
     with tarfile.open(archive) as backup:
         backup.extractall(media_dir, filter="data")
-    # 복원하면 글·사진 파일·넓은 범위·기억·보호자 연결이 다시 살아난다.
+    # 복원하면 글·사진 파일·기억·보호자 연결이 다시 살아난다.
     assert state(seeded_db, post["id"], memory) == backed_up
     assert db_client.get(f"{BASE}/posts/{post['id']}", headers=parent).json()["post"]["body"] == "[TEST] 지울 글"
     assert db_client.get(post["photos"][0]["file_url"], headers=parent).status_code == 200
 
     with seeded_db.begin() as connection:
         first = after_restore.apply(connection, exported)
-    assert first == {"posts_deleted": 1, "posts_hidden": 0, "photo_scopes": 2, "withdrawn_children": 1,
-                     "memories_deleted": 1, "events": 3}
-    # 범위는 하늘이(org→family)와 노을이(class→family) 두 명이다. 이력은 백업 전에 있던 범위 변경을 빼고
-    # 글 삭제·범위 좁힘·퇴소 세 줄을 되돌려 넣어 복원 전과 같아진다.
+    assert first == {"posts_deleted": 1, "posts_hidden": 0, "withdrawn_children": 1,
+                     "memories_deleted": 1, "events": 2}
+    # 글 삭제·퇴소 이력을 되돌려 넣어 복원 전과 같아진다.
     assert state(seeded_db, post["id"], memory) == closed
     assert db_client.get(f"{BASE}/posts/{post['id']}", headers=parent).status_code == 404
-    assert db_client.get(scope_path, headers=parent).json()["photo_scope"] == "family"
     assert post["id"] not in {p["id"] for p in db_client.get(
         f"{BASE}/classrooms/{seed.CLASS_STAR}/posts", headers=parent).json()["items"]}
     assert post["photos"][0]["id"] not in {p["id"] for p in db_client.get(

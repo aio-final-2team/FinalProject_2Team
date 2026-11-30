@@ -9,9 +9,12 @@ if settings.data_backend == "mock":
     from app.mock import qa_reset
     from app.mock import cards, card_views, documents, memories, notes, notifications, request_actions, store
     from app.mock import consultation_reminders
+    from app.mock import consultation_video
+    from app.mock import consultation_notes
     from app.mock import feed, consents, busy_blocks, daily_records, calendar, notification_settings, staff_ask
-    from app.mock import photos
     from app.mock import meetups, missed, bus
+    from app.mock import photos, class_photos
+    from app.mock import growth_videos
     users = store
 else:
     from app.modules.daily_notes import reset as qa_reset
@@ -20,10 +23,14 @@ else:
     from app.modules.consents import consents
     from app.modules.feed import feed
     from app.modules.feed import missed
-    from app.modules.photos import photos
     from app.modules.meetups import meetups
     from app.modules.bus import bus
+    from app.modules.feed import growth_videos
+    from app.modules.photos import photos
+    from app.modules.photos import class_photos
     from app.modules.consultations import reminders as consultation_reminders
+    from app.modules.consultations import video as consultation_video
+    from app.modules.consultations import notes as consultation_notes
     from app.core import users
     from app.modules.daily_notes import notes
     from app.modules.documents import documents

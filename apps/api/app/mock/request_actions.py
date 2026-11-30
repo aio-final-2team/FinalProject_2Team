@@ -36,7 +36,7 @@ def detail(user, request_id):
             consultation = ConsultationOut(slots=[
                 SlotOut(id=s.id, period=Period(**s.period), room=store.room_name(s.room_id), status=s.status)
                 for s in store.slots_of_request(req.id) if s.status != "discarded"
-            ], booking=BookingOut(id=booking.id, room=store.room_name(booking.room_id), period=Period(**booking.period))
+            ], booking=BookingOut(id=booking.id, room=store.room_name(booking.room_id), period=Period(**booking.period), mode=booking.mode)
                 if booking else None)
         care_state = care.view(req) if req.type in CARE_REQUEST_TYPES else None
         return RequestDetailOut(

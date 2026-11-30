@@ -4,9 +4,9 @@ from importlib import import_module
 
 from alembic import op
 
-previous = import_module("apps.api.migrations.versions.0023_class_meetups")
-revision = "0025"
-down_revision = "0024"
+previous = import_module("apps.api.migrations.versions.0029_class_meetups")
+revision = "0031"
+down_revision = "0030"
 branch_labels = depends_on = None
 DDL = """
 CREATE TABLE bus_routes (

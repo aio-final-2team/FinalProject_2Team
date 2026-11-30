@@ -1,0 +1,100 @@
+"""78~83번 API: 교사 사진 정리·얼굴 확인·공개와 내 아이 사진이에요."""
+
+from datetime import date
+from uuid import UUID
+
+from fastapi import APIRouter, BackgroundTasks, Depends, Request
+from fastapi.responses import StreamingResponse
+from starlette.concurrency import run_in_threadpool
+from starlette.exceptions import HTTPException
+from starlette.formparsers import MultiPartException
+
+from app import backend
+from app.api.routes.feed import OpenPhotoResponse, uploads
+from app.api.schemas.class_photos import AssignmentResult, FaceAssignment, PhotoDay, PhotoList, PublishPhotos
+from app.api.schemas.common import errors
+from app.core import class_photos as rules, jobs, media
+from app.core.auth import CurrentUser, current_user, require_roles
+from app.core.consents import require_complete
+from app.core.constants import MAX_PHOTO_BYTES, MAX_CLASS_PHOTOS
+from app.core.errors import ApiError
+
+router = APIRouter(tags=["교사 사진 정리"])
+MAX_BODY = MAX_CLASS_PHOTOS * MAX_PHOTO_BYTES + 1024 * 1024
+
+
+@router.post("/classrooms/{classroom_id}/class-photos", status_code=201, response_model=PhotoList,
+             responses=errors(401, 403, 404, 413, 422), openapi_extra={"requestBody": {"required": True, "content": {
+                 "multipart/form-data": {"schema": {"type": "object", "required": ["files"], "properties": {
+                     "files": {"type": "array", "minItems": 1, "maxItems": MAX_CLASS_PHOTOS,
+                               "items": {"type": "string", "format": "binary"}}}}}}}})
+async def upload(classroom_id: UUID, taken_on: date, request: Request, background_tasks: BackgroundTasks,
+                 user: CurrentUser = Depends(require_roles("teacher", "director"))):
+    await run_in_threadpool(backend.class_photos.check_access, user, classroom_id)
+    await run_in_threadpool(require_complete, user)
+    received = 0
+    try:
+        if int(request.headers.get("content-length", "0")) > MAX_BODY:
+            raise ApiError(413, "VALIDATION_FAILED", field="files")
+    except ValueError:
+        raise ApiError(422, "VALIDATION_FAILED", field="Content-Length") from None
+
+    async def receive():
+        nonlocal received
+        message = await request.receive()
+        received += len(message.get("body", b""))
+        if received > MAX_BODY:
+            raise MultiPartException("Upload body too large")
+        return message
+
+    try:
+        async with Request(request.scope, receive).form(max_files=MAX_CLASS_PHOTOS, max_fields=0) as form:
+            files = form.getlist("files")
+            if not 1 <= len(files) <= MAX_CLASS_PHOTOS or any(not hasattr(f, "file") for f in files):
+                raise ApiError(422, "VALIDATION_FAILED", field="files")
+            data = await run_in_threadpool(uploads, files, "[]", MAX_CLASS_PHOTOS)
+            for image, _, _ in data:
+                await run_in_threadpool(rules.validate_image, image)
+            items = await run_in_threadpool(backend.class_photos.create, user, classroom_id, taken_on, data)
+    except HTTPException:
+        raise ApiError(413 if received > MAX_BODY else 422, "VALIDATION_FAILED", field="files") from None
+    for photo in items:
+        if backend.class_photos.__name__.startswith("app.mock."):
+            background_tasks.add_task(backend.class_photos.run, photo["id"])
+        else:
+            jobs.dispatch("class_photo", photo["id"], background_tasks)
+    return {"items": items}
+
+
+@router.get("/classrooms/{classroom_id}/class-photos", response_model=PhotoDay, responses=errors(401, 403, 404, 422))
+def day(classroom_id: UUID, taken_on: date, user: CurrentUser = Depends(require_roles("teacher", "director"))):
+    return backend.class_photos.day(user, classroom_id, taken_on)
+
+
+@router.patch("/class-photos/{photo_id}/faces/{face_id}", response_model=AssignmentResult,
+              responses=errors(401, 403, 404, 409, 422))
+def assign(photo_id: UUID, face_id: UUID, body: FaceAssignment,
+           user: CurrentUser = Depends(require_roles("teacher", "director"))):
+    return backend.class_photos.assign(user, photo_id, face_id, body.child_id)
+
+
+@router.post("/classrooms/{classroom_id}/class-photos/publish", response_model=PublishPhotos,
+             responses=errors(401, 403, 404, 409, 422))
+def publish(classroom_id: UUID, taken_on: date, body: PublishPhotos,
+            user: CurrentUser = Depends(require_roles("teacher", "director"))):
+    return backend.class_photos.publish(user, classroom_id, taken_on, body.photo_ids)
+
+
+@router.get("/class-photos", response_model=PhotoList, responses=errors(401, 403))
+def parent_photos(user: CurrentUser = Depends(require_roles("parent"))):
+    return backend.class_photos.parent_list(user)
+
+
+@router.get("/class-photos/{photo_id}/file", response_class=StreamingResponse, responses=errors(401, 403, 404, 422))
+def file(photo_id: UUID, user: CurrentUser = Depends(current_user)):
+    photo = backend.class_photos.file(user, photo_id)
+    try:
+        handle = media.path(photo["storage_path"]).open("rb")
+    except FileNotFoundError:
+        raise ApiError(404, "NOT_FOUND") from None
+    return OpenPhotoResponse(handle, photo)

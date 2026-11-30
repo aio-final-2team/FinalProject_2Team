@@ -60,7 +60,6 @@ class Child:
     classroom_id: UUID
     display_name: str
     guardian_ids: list[UUID]
-    photo_scope: str = "family"
 
     @property
     def profile_photo(self):
@@ -173,6 +172,8 @@ class Event:
 class _State:
     def __init__(self) -> None:
         org = seed.ORG
+        self.organizations = {org: {"name": "가상 햇살유치원", "region": seed.NEIGHBORHOOD_REGION},
+                              seed.NEIGHBORHOOD_ORG: {"name": seed.NEIGHBORHOOD_NAME, "region": seed.NEIGHBORHOOD_REGION}}
         self.users = {u["id"]: User(org_id=org, password=seed.DEMO_PASSWORD, **u) for u in seed.USERS}
         self.classrooms = {c["id"]: Classroom(org_id=org, dismissal_times=seed.DISMISSAL_TIMES, **c) for c in seed.CLASSROOMS}
         self.classroom_staff = [ClassroomStaff(**s) for s in seed.CLASSROOM_STAFF]
@@ -185,6 +186,7 @@ class _State:
         self.events: list[Event] = []
         self.approvals: list[Approval] = []
         self.bookings: dict[UUID, Booking] = {}
+        self.consultation_notes = {}
         self.staff_busy_blocks: list[dict] = []
         self.notifications: dict[int, Notification] = {}
         self.documents: dict[UUID, Document] = {}
@@ -204,6 +206,12 @@ class _State:
                                           "stops": [dict(s) for s in seed.BUS_STOPS]}}
         self.bus_stop_children = dict(seed.BUS_ASSIGNMENTS)
         self.bus_runs, self.bus_positions, self.bus_alerts = {}, {}, set()
+        self.class_photos = {}
+        self.class_photo_faces = {}
+        self.face_gallery = {}
+        self.feed_likes = {}
+        self.feed_comments = {}
+        self.growth_videos = {}
         self.memories = {}
         self.saved_answers = {}
         self.saved_answer_sources = {}

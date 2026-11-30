@@ -5,12 +5,10 @@ from typing import Literal
 from uuid import UUID
 
 from fastapi import UploadFile
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, StrictBool
 
 from app.api.schemas.common import Page
 from app.core.constants import MAX_PHOTOS
-
-PhotoScope = Literal["family", "class", "org"]
 
 
 class PostUpload(BaseModel):
@@ -26,9 +24,29 @@ class PhotoView(BaseModel):
     size_bytes: int
     created_at: datetime
     file_url: str
+    blurry: bool = False
+    similar_photo_ids: list[UUID] = []
 
 
-class PostView(BaseModel):
+class FaceReview(BaseModel):
+    face_id: UUID
+    box: list[float]
+    child_id: UUID
+    percent: int
+
+
+class FaceConfirmation(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    confirmed: bool
+
+
+class Engagement(BaseModel):
+    like_count: int
+    liked_by_me: bool
+    comment_count: int
+
+
+class PostView(Engagement):
     id: UUID
     lane: Literal["class", "org"]
     classroom_id: UUID | None
@@ -37,6 +55,7 @@ class PostView(BaseModel):
     status: Literal["published", "hidden"]
     created_at: datetime
     photos: list[PhotoView]
+    share_neighborhood: bool
 
 
 class PostResponse(BaseModel):
@@ -56,10 +75,44 @@ class HidePost(BaseModel):
     status: Literal["hidden"]
 
 
-class ScopePatch(BaseModel):
+class NeighborhoodPatch(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    photo_scope: PhotoScope
+    share_neighborhood: StrictBool
 
 
-class ScopeResponse(ScopePatch):
-    child_id: UUID
+class NeighborhoodShared(PostResponse):
+    notice: str | None
+
+
+class NeighborhoodPost(Engagement):
+    id: UUID
+    body: str
+    created_at: datetime
+    author_label: str
+    photos: list[PhotoView]
+
+
+class NeighborhoodList(Page):
+    items: list[NeighborhoodPost]
+
+
+class CommentBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    body: str = Field(min_length=1, max_length=1000, pattern=r"\S")
+
+
+class CommentView(BaseModel):
+    id: UUID
+    post_id: UUID
+    body: str
+    created_at: datetime
+    author_label: str
+    can_delete: bool
+
+
+class CommentResponse(BaseModel):
+    comment: CommentView
+
+
+class CommentList(Page):
+    items: list[CommentView]

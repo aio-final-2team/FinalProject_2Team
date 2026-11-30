@@ -57,6 +57,118 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
       security:
       - HTTPBearer: []
+  /api/v1/consultations/{booking_id}/mode:
+    patch:
+      tags:
+      - 학부모 요청
+      summary: 확정 상담 방식 변경 (FR-18)
+      operationId: consultation_mode_api_v1_consultations__booking_id__mode_patch
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: booking_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Booking Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConsultationModeIn'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConsultationModeOut'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not Found
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Conflict
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unprocessable Entity
+  /api/v1/consultations/{booking_id}/join:
+    post:
+      tags:
+      - 학부모 요청
+      summary: 화상 상담 접속 (FR-18)
+      operationId: consultation_join_api_v1_consultations__booking_id__join_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: booking_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Booking Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConsultationJoinOut'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not Found
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Conflict
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unprocessable Entity
   /api/v1/children/{child_id}/pickup-guardians:
     get:
       tags:
@@ -3009,6 +3121,372 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: Unprocessable Entity
+  /api/v1/feed/neighborhood:
+    get:
+      tags:
+      - '[제안] 피드·앨범'
+      summary: Neighborhood
+      operationId: neighborhood_api_v1_feed_neighborhood_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          default: 1
+          title: Page
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 100
+          minimum: 1
+          default: 20
+          title: Size
+      - name: sort
+        in: query
+        required: false
+        schema:
+          enum:
+          - -created_at
+          - created_at
+          type: string
+          default: -created_at
+          title: Sort
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NeighborhoodList'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unprocessable Entity
+  /api/v1/posts/{post_id}/neighborhood:
+    patch:
+      tags:
+      - '[제안] 피드·앨범'
+      summary: Share Neighborhood
+      operationId: share_neighborhood_api_v1_posts__post_id__neighborhood_patch
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: post_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Post Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NeighborhoodPatch'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NeighborhoodShared'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not Found
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unprocessable Entity
+  /api/v1/posts/{post_id}/like:
+    put:
+      tags:
+      - '[제안] 피드·앨범'
+      summary: Like
+      operationId: like_api_v1_posts__post_id__like_put
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: post_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Post Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Engagement'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not Found
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unprocessable Entity
+    delete:
+      tags:
+      - '[제안] 피드·앨범'
+      summary: Unlike
+      operationId: unlike_api_v1_posts__post_id__like_delete
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: post_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Post Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Engagement'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not Found
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unprocessable Entity
+  /api/v1/posts/{post_id}/comments:
+    get:
+      tags:
+      - '[제안] 피드·앨범'
+      summary: Comments
+      operationId: comments_api_v1_posts__post_id__comments_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: post_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Post Id
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          default: 1
+          title: Page
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 100
+          minimum: 1
+          default: 20
+          title: Size
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommentList'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not Found
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unprocessable Entity
+    post:
+      tags:
+      - '[제안] 피드·앨범'
+      summary: Comment
+      operationId: comment_api_v1_posts__post_id__comments_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: post_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Post Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CommentBody'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommentResponse'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not Found
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unprocessable Entity
+  /api/v1/comments/{comment_id}:
+    delete:
+      tags:
+      - '[제안] 피드·앨범'
+      summary: Delete Comment
+      operationId: delete_comment_api_v1_comments__comment_id__delete
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: comment_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Comment Id
+      responses:
+        '204':
+          description: Successful Response
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not Found
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unprocessable Entity
   /api/v1/photos/{photo_id}/file:
     get:
       tags:
@@ -3065,29 +3543,32 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: Unprocessable Entity
-  /api/v1/children/{child_id}/photo-scope:
+  /api/v1/photos/{photo_id}/faces:
     get:
       tags:
       - '[제안] 피드·앨범'
-      summary: Get Scope
-      operationId: get_scope_api_v1_children__child_id__photo_scope_get
+      summary: Face Review
+      operationId: face_review_api_v1_photos__photo_id__faces_get
       security:
       - HTTPBearer: []
       parameters:
-      - name: child_id
+      - name: photo_id
         in: path
         required: true
         schema:
           type: string
           format: uuid
-          title: Child Id
+          title: Photo Id
       responses:
         '200':
           description: Successful Response
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ScopeResponse'
+                type: array
+                items:
+                  $ref: '#/components/schemas/FaceReview'
+                title: Response Face Review Api V1 Photos  Photo Id  Faces Get
         '401':
           content:
             application/json:
@@ -3112,34 +3593,46 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: Unprocessable Entity
+  /api/v1/photos/{photo_id}/faces/{face_id}:
     patch:
       tags:
       - '[제안] 피드·앨범'
-      summary: Patch Scope
-      operationId: patch_scope_api_v1_children__child_id__photo_scope_patch
+      summary: Face Confirm
+      operationId: face_confirm_api_v1_photos__photo_id__faces__face_id__patch
       security:
       - HTTPBearer: []
       parameters:
-      - name: child_id
+      - name: photo_id
         in: path
         required: true
         schema:
           type: string
           format: uuid
-          title: Child Id
+          title: Photo Id
+      - name: face_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Face Id
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/ScopePatch'
+              $ref: '#/components/schemas/FaceConfirmation'
       responses:
         '200':
           description: Successful Response
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ScopeResponse'
+                type: array
+                items:
+                  $ref: '#/components/schemas/FaceReview'
+                title: Response Face Confirm Api V1 Photos  Photo Id  Faces  Face
+                  Id  Patch
         '401':
           content:
             application/json:
@@ -3158,6 +3651,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: Not Found
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Conflict
         '422':
           content:
             application/json:
@@ -4796,6 +5295,644 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: Unprocessable Entity
+  /api/v1/classrooms/{classroom_id}/class-photos:
+    post:
+      tags:
+      - 교사 사진 정리
+      summary: Upload
+      operationId: upload_api_v1_classrooms__classroom_id__class_photos_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: classroom_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Classroom Id
+      - name: taken_on
+        in: query
+        required: true
+        schema:
+          type: string
+          format: date
+          title: Taken On
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PhotoList'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not Found
+        '413':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Request Entity Too Large
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unprocessable Entity
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+              - files
+              properties:
+                files:
+                  type: array
+                  minItems: 1
+                  maxItems: 20
+                  items:
+                    type: string
+                    format: binary
+    get:
+      tags:
+      - 교사 사진 정리
+      summary: Day
+      operationId: day_api_v1_classrooms__classroom_id__class_photos_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: classroom_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Classroom Id
+      - name: taken_on
+        in: query
+        required: true
+        schema:
+          type: string
+          format: date
+          title: Taken On
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PhotoDay'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not Found
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unprocessable Entity
+  /api/v1/class-photos/{photo_id}/faces/{face_id}:
+    patch:
+      tags:
+      - 교사 사진 정리
+      summary: Assign
+      operationId: assign_api_v1_class_photos__photo_id__faces__face_id__patch
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: photo_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Photo Id
+      - name: face_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Face Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FaceAssignment'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AssignmentResult'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not Found
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Conflict
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unprocessable Entity
+  /api/v1/classrooms/{classroom_id}/class-photos/publish:
+    post:
+      tags:
+      - 교사 사진 정리
+      summary: Publish
+      operationId: publish_api_v1_classrooms__classroom_id__class_photos_publish_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: classroom_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Classroom Id
+      - name: taken_on
+        in: query
+        required: true
+        schema:
+          type: string
+          format: date
+          title: Taken On
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PublishPhotos'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublishPhotos'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not Found
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Conflict
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unprocessable Entity
+  /api/v1/class-photos:
+    get:
+      tags:
+      - 교사 사진 정리
+      summary: Parent Photos
+      operationId: parent_photos_api_v1_class_photos_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PhotoList'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      security:
+      - HTTPBearer: []
+  /api/v1/class-photos/{photo_id}/file:
+    get:
+      tags:
+      - 교사 사진 정리
+      summary: File
+      operationId: file_api_v1_class_photos__photo_id__file_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: photo_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Photo Id
+      responses:
+        '200':
+          description: Successful Response
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not Found
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unprocessable Entity
+  /api/v1/consultations/{booking_id}/recordings:
+    post:
+      tags:
+      - 상담 기록
+      summary: 가상 상담 음성 분석 접수 (FR-18)
+      description: 실제 녹음은 올릴 수 없어요. 가상 고정 음성 1개와 virtual=true 확인이 필요해요.
+      operationId: recording_api_v1_consultations__booking_id__recordings_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: booking_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Booking Id
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Body_recording_api_v1_consultations__booking_id__recordings_post'
+      responses:
+        '202':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConsultationNoteOut'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not Found
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Conflict
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unprocessable Entity
+  /api/v1/consultations/{booking_id}/note:
+    get:
+      tags:
+      - 상담 기록
+      summary: 담임 전용 상담 기록 조회 (FR-18)
+      operationId: note_api_v1_consultations__booking_id__note_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: booking_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Booking Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConsultationNoteOut'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not Found
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unprocessable Entity
+    patch:
+      tags:
+      - 상담 기록
+      summary: 상담 기록 수정·확정 (FR-18)
+      operationId: edit_note_api_v1_consultations__booking_id__note_patch
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: booking_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Booking Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConsultationNoteEdit'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConsultationNoteOut'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not Found
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Conflict
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unprocessable Entity
+  /api/v1/children/{child_id}/growth-videos:
+    post:
+      tags:
+      - 성장 영상
+      summary: Create
+      operationId: create_api_v1_children__child_id__growth_videos_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: child_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Child Id
+      responses:
+        '202':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GrowthVideo'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not Found
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unprocessable Entity
+  /api/v1/growth-videos/{video_id}:
+    get:
+      tags:
+      - 성장 영상
+      summary: Detail
+      operationId: detail_api_v1_growth_videos__video_id__get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: video_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Video Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GrowthVideo'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not Found
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unprocessable Entity
+  /api/v1/growth-videos/{video_id}/file:
+    get:
+      tags:
+      - 성장 영상
+      summary: File
+      operationId: file_api_v1_growth_videos__video_id__file_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: video_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Video Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            video/mp4:
+              schema:
+                type: string
+                format: binary
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not Found
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unprocessable Entity
   /health:
     get:
       tags:
@@ -4814,6 +5951,30 @@ paths:
                 title: Response Health Health Get
 components:
   schemas:
+    Action:
+      properties:
+        what:
+          type: string
+          maxLength: 1000
+          minLength: 1
+          title: What
+        who:
+          type: string
+          maxLength: 200
+          minLength: 1
+          title: Who
+        when:
+          type: string
+          maxLength: 200
+          minLength: 1
+          title: When
+      additionalProperties: false
+      type: object
+      required:
+      - what
+      - who
+      - when
+      title: Action
     Album:
       properties:
         total:
@@ -4837,6 +5998,29 @@ components:
       - size
       - items
       title: Album
+    AssignmentResult:
+      properties:
+        child_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Child Id
+        photo_id:
+          type: string
+          format: uuid
+          title: Photo Id
+        face_id:
+          type: string
+          format: uuid
+          title: Face Id
+      additionalProperties: false
+      type: object
+      required:
+      - child_id
+      - photo_id
+      - face_id
+      title: AssignmentResult
     AssignmentView:
       properties:
         assignee:
@@ -4849,6 +6033,24 @@ components:
       - assignee
       - version
       title: AssignmentView
+    Body_recording_api_v1_consultations__booking_id__recordings_post:
+      properties:
+        file:
+          items:
+            type: string
+            contentMediaType: application/octet-stream
+          type: array
+          maxItems: 1
+          minItems: 1
+          title: File
+        virtual:
+          type: boolean
+          title: Virtual
+      type: object
+      required:
+      - file
+      - virtual
+      title: Body_recording_api_v1_consultations__booking_id__recordings_post
     Body_upload_document_api_v1_documents_post:
       properties:
         file:
@@ -4923,6 +6125,13 @@ components:
           title: Room
         period:
           $ref: '#/components/schemas/Period'
+        mode:
+          type: string
+          enum:
+          - in_person
+          - video
+          title: Mode
+          default: in_person
       type: object
       required:
       - id
@@ -5139,6 +6348,20 @@ components:
       - document_title
       - location
       title: CalendarSource
+    Candidate:
+      properties:
+        child_id:
+          type: string
+          format: uuid
+          title: Child Id
+        percent:
+          type: integer
+          title: Percent
+      type: object
+      required:
+      - child_id
+      - percent
+      title: Candidate
     CardDetail:
       properties:
         card:
@@ -5809,6 +7032,23 @@ components:
       - guardians_complete
       - complete
       title: ChildConsent
+    ChildGroup:
+      properties:
+        child_id:
+          type: string
+          format: uuid
+          title: Child Id
+        photo_ids:
+          items:
+            type: string
+            format: uuid
+          type: array
+          title: Photo Ids
+      type: object
+      required:
+      - child_id
+      - photo_ids
+      title: ChildGroup
     ChildList:
       properties:
         items:
@@ -5874,6 +7114,54 @@ components:
       - request
       - slots
       title: ChoicesResponse
+    ClassPhoto:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+        classroom_id:
+          type: string
+          format: uuid
+          title: Classroom Id
+        taken_on:
+          type: string
+          format: date
+          title: Taken On
+        status:
+          type: string
+          enum:
+          - processing
+          - blurry
+          - ready
+          - published
+          - removed
+          title: Status
+        media_type:
+          type: string
+          title: Media Type
+        size_bytes:
+          type: integer
+          title: Size Bytes
+        blur_score:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Blur Score
+        file_url:
+          type: string
+          title: File Url
+      type: object
+      required:
+      - id
+      - classroom_id
+      - taken_on
+      - status
+      - media_type
+      - size_bytes
+      - blur_score
+      - file_url
+      title: ClassPhoto
     ClassroomConsents:
       properties:
         items:
@@ -5899,6 +7187,82 @@ components:
       - id
       - name
       title: ClassroomView
+    CommentBody:
+      properties:
+        body:
+          type: string
+          maxLength: 1000
+          minLength: 1
+          pattern: \S
+          title: Body
+      additionalProperties: false
+      type: object
+      required:
+      - body
+      title: CommentBody
+    CommentList:
+      properties:
+        total:
+          type: integer
+          title: Total
+        page:
+          type: integer
+          title: Page
+        size:
+          type: integer
+          title: Size
+        items:
+          items:
+            $ref: '#/components/schemas/CommentView'
+          type: array
+          title: Items
+      type: object
+      required:
+      - total
+      - page
+      - size
+      - items
+      title: CommentList
+    CommentResponse:
+      properties:
+        comment:
+          $ref: '#/components/schemas/CommentView'
+      type: object
+      required:
+      - comment
+      title: CommentResponse
+    CommentView:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+        post_id:
+          type: string
+          format: uuid
+          title: Post Id
+        body:
+          type: string
+          title: Body
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+        author_label:
+          type: string
+          title: Author Label
+        can_delete:
+          type: boolean
+          title: Can Delete
+      type: object
+      required:
+      - id
+      - post_id
+      - body
+      - created_at
+      - author_label
+      - can_delete
+      title: CommentView
     ConfirmResponse:
       properties:
         request:
@@ -5967,6 +7331,46 @@ components:
       - complete
       - items
       title: ConsentOut
+    ConsultationContent:
+      properties:
+        summary:
+          type: string
+          maxLength: 5000
+          minLength: 1
+          title: Summary
+        parent_concerns:
+          items:
+            type: string
+          type: array
+          maxItems: 20
+          title: Parent Concerns
+        agreed_actions:
+          items:
+            $ref: '#/components/schemas/Action'
+          type: array
+          maxItems: 20
+          title: Agreed Actions
+        sensitive_mentions:
+          items:
+            $ref: '#/components/schemas/SensitiveMention'
+          type: array
+          maxItems: 20
+          title: Sensitive Mentions
+        follow_up_date:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          title: Follow Up Date
+      additionalProperties: false
+      type: object
+      required:
+      - summary
+      - parent_concerns
+      - agreed_actions
+      - sensitive_mentions
+      - follow_up_date
+      title: ConsultationContent
     ConsultationDelayIn:
       properties:
         expected_end_at:
@@ -5990,6 +7394,141 @@ components:
       - booking
       - affected_bookings
       title: ConsultationDelayResponse
+    ConsultationJoinOut:
+      properties:
+        room_url:
+          type: string
+          title: Room Url
+        provider:
+          type: string
+          enum:
+          - mock
+          - jitsi
+          title: Provider
+        opens_at:
+          type: string
+          format: date-time
+          title: Opens At
+        closes_at:
+          type: string
+          format: date-time
+          title: Closes At
+      type: object
+      required:
+      - room_url
+      - provider
+      - opens_at
+      - closes_at
+      title: ConsultationJoinOut
+    ConsultationModeIn:
+      properties:
+        mode:
+          type: string
+          enum:
+          - in_person
+          - video
+          title: Mode
+      type: object
+      required:
+      - mode
+      title: ConsultationModeIn
+    ConsultationModeOut:
+      properties:
+        mode:
+          type: string
+          enum:
+          - in_person
+          - video
+          title: Mode
+        id:
+          type: string
+          format: uuid
+          title: Id
+      type: object
+      required:
+      - mode
+      - id
+      title: ConsultationModeOut
+    ConsultationNoteEdit:
+      properties:
+        content:
+          $ref: '#/components/schemas/ConsultationContent'
+        confirm:
+          type: boolean
+          title: Confirm
+          default: false
+      additionalProperties: false
+      type: object
+      required:
+      - content
+      title: ConsultationNoteEdit
+    ConsultationNoteOut:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+        booking_id:
+          type: string
+          format: uuid
+          title: Booking Id
+        status:
+          type: string
+          enum:
+          - pending
+          - processing
+          - draft
+          - confirmed
+          - failed
+          title: Status
+        ai_original:
+          anyOf:
+          - additionalProperties: true
+            type: object
+          - type: 'null'
+          title: Ai Original
+        content:
+          anyOf:
+          - $ref: '#/components/schemas/ConsultationContent'
+          - type: 'null'
+        failure_reason:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Failure Reason
+        created_by:
+          type: string
+          format: uuid
+          title: Created By
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+        confirmed_by:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Confirmed By
+        confirmed_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Confirmed At
+      type: object
+      required:
+      - id
+      - booking_id
+      - status
+      - ai_original
+      - content
+      - failure_reason
+      - created_by
+      - created_at
+      - confirmed_by
+      - confirmed_at
+      title: ConsultationNoteOut
     ConsultationOut:
       properties:
         slots:
@@ -6445,6 +7984,23 @@ components:
       - input_id
       - draft_status
       title: DraftResponse
+    Engagement:
+      properties:
+        like_count:
+          type: integer
+          title: Like Count
+        liked_by_me:
+          type: boolean
+          title: Liked By Me
+        comment_count:
+          type: integer
+          title: Comment Count
+      type: object
+      required:
+      - like_count
+      - liked_by_me
+      - comment_count
+      title: Engagement
     ErrorBody:
       properties:
         code:
@@ -6603,6 +8159,109 @@ components:
       - quote
       - is_current
       title: EvidenceView
+    FaceAssignment:
+      properties:
+        child_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Child Id
+      additionalProperties: false
+      type: object
+      required:
+      - child_id
+      title: FaceAssignment
+    FaceConfirmation:
+      properties:
+        confirmed:
+          type: boolean
+          title: Confirmed
+      additionalProperties: false
+      type: object
+      required:
+      - confirmed
+      title: FaceConfirmation
+    FaceReview:
+      properties:
+        face_id:
+          type: string
+          format: uuid
+          title: Face Id
+        box:
+          items:
+            type: number
+          type: array
+          title: Box
+        child_id:
+          type: string
+          format: uuid
+          title: Child Id
+        percent:
+          type: integer
+          title: Percent
+      type: object
+      required:
+      - face_id
+      - box
+      - child_id
+      - percent
+      title: FaceReview
+    FaceView:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+        box:
+          items:
+            type: number
+          type: array
+          title: Box
+        det:
+          type: number
+          title: Det
+        decision:
+          type: string
+          enum:
+          - auto
+          - ambiguous
+          - unknown
+          title: Decision
+        child_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Child Id
+        candidates:
+          items:
+            $ref: '#/components/schemas/Candidate'
+          type: array
+          title: Candidates
+        decided_by:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Decided By
+        decided_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Decided At
+      type: object
+      required:
+      - id
+      - box
+      - det
+      - decision
+      - child_id
+      - candidates
+      - decided_by
+      - decided_at
+      title: FaceView
     FixIn:
       properties:
         slot_id:
@@ -6613,6 +8272,51 @@ components:
       required:
       - slot_id
       title: FixIn
+    GrowthVideo:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+        child_id:
+          type: string
+          format: uuid
+          title: Child Id
+        status:
+          type: string
+          enum:
+          - queued
+          - running
+          - done
+          - failed
+          - expired
+          title: Status
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+        size_bytes:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Size Bytes
+        error:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Error
+        file_url:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: File Url
+      type: object
+      required:
+      - id
+      - child_id
+      - status
+      - created_at
+      title: GrowthVideo
     HidePost:
       properties:
         status:
@@ -7230,6 +8934,94 @@ components:
       required:
       - read_at
       title: MissedRead
+    NeighborhoodList:
+      properties:
+        total:
+          type: integer
+          title: Total
+        page:
+          type: integer
+          title: Page
+        size:
+          type: integer
+          title: Size
+        items:
+          items:
+            $ref: '#/components/schemas/NeighborhoodPost'
+          type: array
+          title: Items
+      type: object
+      required:
+      - total
+      - page
+      - size
+      - items
+      title: NeighborhoodList
+    NeighborhoodPatch:
+      properties:
+        share_neighborhood:
+          type: boolean
+          title: Share Neighborhood
+      additionalProperties: false
+      type: object
+      required:
+      - share_neighborhood
+      title: NeighborhoodPatch
+    NeighborhoodPost:
+      properties:
+        like_count:
+          type: integer
+          title: Like Count
+        liked_by_me:
+          type: boolean
+          title: Liked By Me
+        comment_count:
+          type: integer
+          title: Comment Count
+        id:
+          type: string
+          format: uuid
+          title: Id
+        body:
+          type: string
+          title: Body
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+        author_label:
+          type: string
+          title: Author Label
+        photos:
+          items:
+            $ref: '#/components/schemas/PhotoView'
+          type: array
+          title: Photos
+      type: object
+      required:
+      - like_count
+      - liked_by_me
+      - comment_count
+      - id
+      - body
+      - created_at
+      - author_label
+      - photos
+      title: NeighborhoodPost
+    NeighborhoodShared:
+      properties:
+        post:
+          $ref: '#/components/schemas/PostView'
+        notice:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Notice
+      type: object
+      required:
+      - post
+      - notice
+      title: NeighborhoodShared
     NoteBatchChild:
       properties:
         child_id:
@@ -7860,6 +9652,8 @@ components:
           - class_meetup_fixed
           - class_meetup_cancelled
           - bus_arriving
+          - photo_face_candidate
+          - feed_comment
           title: Kind
         title:
           type: string
@@ -8051,6 +9845,54 @@ components:
       - id
       - display_name
       title: Person
+    PhotoDay:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/TeacherPhoto'
+          type: array
+          title: Items
+        children:
+          items:
+            $ref: '#/components/schemas/ChildGroup'
+          type: array
+          title: Children
+        blurry:
+          items:
+            type: string
+            format: uuid
+          type: array
+          title: Blurry
+        review:
+          items:
+            $ref: '#/components/schemas/Review'
+          type: array
+          title: Review
+        unclassified:
+          items:
+            type: string
+            format: uuid
+          type: array
+          title: Unclassified
+      type: object
+      required:
+      - items
+      - children
+      - blurry
+      - review
+      - unclassified
+      title: PhotoDay
+    PhotoList:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/ClassPhoto'
+          type: array
+          title: Items
+      type: object
+      required:
+      - items
+      title: PhotoList
     PhotoView:
       properties:
         id:
@@ -8078,6 +9920,17 @@ components:
         file_url:
           type: string
           title: File Url
+        blurry:
+          type: boolean
+          title: Blurry
+          default: false
+        similar_photo_ids:
+          items:
+            type: string
+            format: uuid
+          type: array
+          title: Similar Photo Ids
+          default: []
       type: object
       required:
       - id
@@ -8163,6 +10016,15 @@ components:
       title: PostResponse
     PostView:
       properties:
+        like_count:
+          type: integer
+          title: Like Count
+        liked_by_me:
+          type: boolean
+          title: Liked By Me
+        comment_count:
+          type: integer
+          title: Comment Count
         id:
           type: string
           format: uuid
@@ -8201,8 +10063,14 @@ components:
             $ref: '#/components/schemas/PhotoView'
           type: array
           title: Photos
+        share_neighborhood:
+          type: boolean
+          title: Share Neighborhood
       type: object
       required:
+      - like_count
+      - liked_by_me
+      - comment_count
       - id
       - lane
       - classroom_id
@@ -8211,6 +10079,7 @@ components:
       - status
       - created_at
       - photos
+      - share_neighborhood
       title: PostView
     ProfilePhoto:
       properties:
@@ -8222,6 +10091,21 @@ components:
       required:
       - file_url
       title: ProfilePhoto
+    PublishPhotos:
+      properties:
+        photo_ids:
+          items:
+            type: string
+            format: uuid
+          type: array
+          maxItems: 20
+          minItems: 1
+          title: Photo Ids
+      additionalProperties: false
+      type: object
+      required:
+      - photo_ids
+      title: PublishPhotos
     QAClassroom:
       properties:
         id:
@@ -8820,6 +10704,66 @@ components:
       - created_at
       - updated_at
       title: RequestView
+    Review:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+        box:
+          items:
+            type: number
+          type: array
+          title: Box
+        det:
+          type: number
+          title: Det
+        decision:
+          type: string
+          enum:
+          - auto
+          - ambiguous
+          - unknown
+          title: Decision
+        child_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Child Id
+        candidates:
+          items:
+            $ref: '#/components/schemas/Candidate'
+          type: array
+          title: Candidates
+        decided_by:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Decided By
+        decided_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Decided At
+        photo_id:
+          type: string
+          format: uuid
+          title: Photo Id
+      type: object
+      required:
+      - id
+      - box
+      - det
+      - decision
+      - child_id
+      - candidates
+      - decided_by
+      - decided_at
+      - photo_id
+      title: Review
     RouteOut:
       properties:
         id:
@@ -9030,39 +10974,6 @@ components:
       - status
       - approved_at
       title: SavedAnswerView
-    ScopePatch:
-      properties:
-        photo_scope:
-          type: string
-          enum:
-          - family
-          - class
-          - org
-          title: Photo Scope
-      additionalProperties: false
-      type: object
-      required:
-      - photo_scope
-      title: ScopePatch
-    ScopeResponse:
-      properties:
-        photo_scope:
-          type: string
-          enum:
-          - family
-          - class
-          - org
-          title: Photo Scope
-        child_id:
-          type: string
-          format: uuid
-          title: Child Id
-      additionalProperties: false
-      type: object
-      required:
-      - photo_scope
-      - child_id
-      title: ScopeResponse
     SendResponse:
       properties:
         sent_count:
@@ -9072,6 +10983,26 @@ components:
       required:
       - sent_count
       title: SendResponse
+    SensitiveMention:
+      properties:
+        kind:
+          type: string
+          enum:
+          - health
+          - family
+          - other
+          title: Kind
+        sentence:
+          type: string
+          maxLength: 1000
+          minLength: 1
+          title: Sentence
+      additionalProperties: false
+      type: object
+      required:
+      - kind
+      - sentence
+      title: SensitiveMention
     SlotChoicesIn:
       properties:
         slot_ids:
@@ -9603,6 +11534,60 @@ components:
       - display_name
       - classrooms
       title: TeacherItem
+    TeacherPhoto:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+        classroom_id:
+          type: string
+          format: uuid
+          title: Classroom Id
+        taken_on:
+          type: string
+          format: date
+          title: Taken On
+        status:
+          type: string
+          enum:
+          - processing
+          - blurry
+          - ready
+          - published
+          - removed
+          title: Status
+        media_type:
+          type: string
+          title: Media Type
+        size_bytes:
+          type: integer
+          title: Size Bytes
+        blur_score:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Blur Score
+        file_url:
+          type: string
+          title: File Url
+        faces:
+          items:
+            $ref: '#/components/schemas/FaceView'
+          type: array
+          title: Faces
+      type: object
+      required:
+      - id
+      - classroom_id
+      - taken_on
+      - status
+      - media_type
+      - size_bytes
+      - blur_score
+      - file_url
+      - faces
+      title: TeacherPhoto
     TeachersOut:
       properties:
         items:

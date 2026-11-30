@@ -28,10 +28,13 @@ def safe_path(name):
 
 
 def live_paths(connection):
-    return set(connection.scalars(text("""
+    live = set(connection.scalars(text("""
         SELECT p.storage_path FROM feed_photos p JOIN feed_posts f ON (f.id,f.org_id)=(p.post_id,p.org_id)
         WHERE f.deleted_at IS NULL
     """)))
+    if connection.scalar(text("SELECT to_regclass('class_photos') IS NOT NULL")):
+        live.update(connection.scalars(text("SELECT storage_path FROM class_photos WHERE status<>'removed'")))
+    return live
 
 
 def live_profiles(connection):

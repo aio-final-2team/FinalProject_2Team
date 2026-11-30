@@ -54,19 +54,16 @@ def seed_demo(connection, *, refresh_note_requests=False, write_media=True):
             VALUES (:classroom_id, :org_id, :user_id, :valid_from, :valid_to) ON CONFLICT DO NOTHING
         """), {**assignment, "org_id": seed.ORG})
     has_feed = connection.scalar(text("SELECT to_regclass('public.feed_posts') IS NOT NULL"))
-    # 퇴소 작업(withdraw_child)을 거친 아이에게는 보호자 연결·공개 범위·태그된 사진을 다시 넣지 않아요.
+    # 퇴소 작업(withdraw_child)을 거친 아이에게는 보호자 연결·태그된 사진을 다시 넣지 않아요.
     withdrawn = set(connection.scalars(text("""
         SELECT (detail->>'child_id')::uuid FROM events
         WHERE org_id=:org AND action='photo_scope_changed' AND detail->>'withdrawn'='true'
     """), {"org": seed.ORG}))
     for child in seed.CHILDREN:
-        # 옛 revision의 왕복 시험에서도 시드를 쓸 수 있게 새 칸은 0010부터 넣어요.
-        columns = ", photo_scope" if has_feed else ""
-        values = ", :photo_scope" if has_feed else ""
-        connection.execute(text(f"""
-            INSERT INTO children (id, org_id, classroom_id, display_name, is_virtual{columns})
-            VALUES (:id, :org_id, :classroom_id, :display_name, true{values}) ON CONFLICT DO NOTHING
-        """), {**child, "org_id": seed.ORG, "photo_scope": seed.PHOTO_SCOPES.get(child["id"], "family")})
+        connection.execute(text("""
+            INSERT INTO children (id, org_id, classroom_id, display_name, is_virtual)
+            VALUES (:id, :org_id, :classroom_id, :display_name, true) ON CONFLICT DO NOTHING
+        """), {**child, "org_id": seed.ORG})
         for guardian in [] if child["id"] in withdrawn else child["guardian_ids"]:
             connection.execute(text("""
                 INSERT INTO child_guardians (child_id, org_id, user_id, relation)
@@ -145,6 +142,10 @@ def seed_demo(connection, *, refresh_note_requests=False, write_media=True):
 
     if has_feed:
         seed_feed(connection, withdrawn, write_media=write_media)
+    if connection.scalar(text("""SELECT EXISTS(SELECT 1 FROM information_schema.columns
+        WHERE table_schema='public' AND table_name='feed_posts' AND column_name='share_neighborhood')""")):
+        from db.seeds.neighborhood import seed_neighborhood
+        seed_neighborhood(connection)
     from db.seeds.photos import seed_photos
 
     seed_photos(connection, write_media=write_media)
@@ -153,20 +154,16 @@ def seed_demo(connection, *, refresh_note_requests=False, write_media=True):
 def seed_feed(connection, withdrawn=frozenset(), *, write_media=True):
     from app.core import media
 
-    first_posts = False
+    has_neighborhood = connection.scalar(text("""SELECT EXISTS(SELECT 1 FROM information_schema.columns
+        WHERE table_schema='public' AND table_name='feed_posts' AND column_name='share_neighborhood')"""))
     for post in seed.FEED_POSTS:
-        inserted = connection.scalar(text("""
-            INSERT INTO feed_posts(id,org_id,lane,classroom_id,author_id,body,created_at)
-            VALUES (:id,:org,:lane,:classroom_id,:author_id,:body,:now) ON CONFLICT DO NOTHING RETURNING id
-        """), {**post, "org": seed.ORG, "now": seed.FEED_CREATED_AT})
-        first_posts = first_posts or inserted is not None
-    if first_posts:
-        # 0009 시드→0010에서도 새 DB와 같게, 이후 가족이 바꾼 값은 보존해요.
-        for child_id, scope in seed.PHOTO_SCOPES.items():
-            if child_id in withdrawn:
-                continue
-            connection.execute(text("UPDATE children SET photo_scope=:scope WHERE id=:id AND org_id=:org"),
-                               {"id": child_id, "org": seed.ORG, "scope": scope})
+        if post.get("share_neighborhood") and not has_neighborhood:
+            continue
+        columns, values = (",share_neighborhood", ",:share_neighborhood") if has_neighborhood else ("", "")
+        connection.scalar(text(f"""
+            INSERT INTO feed_posts(id,org_id,lane,classroom_id,author_id,body,created_at{columns})
+            VALUES (:id,:org,:lane,:classroom_id,:author_id,:body,:now{values}) ON CONFLICT DO NOTHING RETURNING id
+        """), {"share_neighborhood": False, **post, "org": seed.ORG, "now": seed.FEED_CREATED_AT})
     legacy_sha = media.inspect(seed.feed_png())["sha256"]
     for photo_id, post_id, tags in seed.FEED_PHOTOS:
         # 작성자가 지운 시드 글과 퇴소한 아이가 태그된 사진은 기동 때도 복원하지 않아요.
