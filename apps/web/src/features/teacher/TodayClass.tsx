@@ -4,6 +4,7 @@ import { usePhotoUrl, usePosts } from "@/api/feed";
 import { pickNotice, plain, useNextMeal } from "@/api/meals";
 import { useMealPhoto } from "@/api/mealPhotos";
 import { useSession } from "@/app/session";
+import { Icon } from "@/components/Icon";
 import { AuthPhoto } from "@/components/AuthPhoto";
 import { todayKST } from "@/domain/notes";
 
@@ -35,9 +36,12 @@ export function TodayClass() {
   const line = firstLine(noticeBody?.chunks?.[0]?.content);
 
   return (
-    <section aria-label="오늘 우리 반" className="mt-4">
-      <h2 className="mb-2 px-1 text-footnote font-semibold text-ink2">오늘 우리 반</h2>
-      <div className="rounded-xl bg-tint p-4 shadow-card">
+    <section aria-label="식단표와 가정통신문">
+      <div className="rounded-[22px] bg-card p-4 shadow-card">
+        <Link to="/teacher/class" className="mb-3 flex items-center justify-between active:opacity-70">
+          <b className="text-callout">식단표와 가정통신문</b>
+          <Icon name="chevR" className="size-4 text-ink2" />
+        </Link>
         <dl className="grid grid-cols-[6.5rem_minmax(0,1fr)] gap-x-3 gap-y-2.5 text-callout">
           <dt className="pt-px text-footnote font-bold text-accent-ink">급식</dt>
           <dd>
@@ -64,8 +68,8 @@ export function TodayClass() {
         </dl>
         {(mealImg || photo) && (
           <div className={`mt-3 grid gap-2 ${mealImg && photo ? "grid-cols-2" : "grid-cols-1"}`}>
-            {mealImg ? <Link to="/teacher/class" className="block overflow-hidden rounded-lg active:opacity-80"><img src={mealImg.fileUrl} alt={`${mealImg.mainDish} 급식 참고 사진`} className="aspect-[4/3] w-full object-cover" /></Link> : null}
-            {photo ? <Link to="/teacher/feed" className="block overflow-hidden rounded-lg active:opacity-80"><AuthPhoto photo={photo} className="aspect-[4/3] w-full" /></Link> : null}
+            {mealImg ? <Link to="/teacher/class" className="block overflow-hidden rounded-lg active:opacity-80"><img src={mealImg.fileUrl} alt={`${mealImg.mainDish} 급식 참고 사진`} className="aspect-[16/9] w-full object-cover" /></Link> : null}
+            {photo ? <Link to="/teacher/feed" className="block overflow-hidden rounded-lg active:opacity-80"><AuthPhoto photo={photo} className="aspect-[16/9] w-full" /></Link> : null}
           </div>
         )}
       </div>

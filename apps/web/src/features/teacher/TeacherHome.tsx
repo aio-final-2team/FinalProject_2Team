@@ -3,7 +3,7 @@ import { useCards } from "@/api/cards";
 import { useCareRequests } from "@/api/care";
 import { useChildren, useNotes } from "@/api/notes";
 import { useSession } from "@/app/session";
-import { ScreenTop } from "@/components/ScreenTop";
+import { MainLogo, SymbolMark } from "@/components/Brand";
 import { SubButton } from "@/components/Dock";
 import { BellLink } from "@/components/BellLink";
 import { Icon } from "@/components/Icon";
@@ -50,37 +50,49 @@ export function TeacherHome() {
 
   return (
     <div className="mx-auto max-w-[680px] px-4 pb-32 lg:pb-10">
-      <ScreenTop title={homeTitle} sub={dateLabel(date)} right={<BellLink to="/teacher/notifications" />} />
+      <div className="flex min-h-[52px] items-center justify-between pt-2">
+        <MainLogo className="h-9" />
+        <BellLink to="/teacher/notifications" />
+      </div>
+
+      {/* 오늘 카드: 반·담임, 날짜, 일정으로 가는 버튼 */}
+      <section className="relative mt-1 overflow-hidden rounded-[26px] bg-tint p-5">
+        <h1 className="max-w-[16rem] text-large-title font-bold tracking-[-0.01em]">{homeTitle}</h1>
+        <p className="mt-0.5 text-footnote font-medium text-ink2">{dateLabel(date)}</p>
+        <Link to="/teacher/calendar" className="mt-4 inline-flex h-9 items-center rounded-full bg-card px-3.5 text-footnote font-bold text-accent-ink shadow-card active:scale-[.97]">원 일정 보기</Link>
+        <SymbolMark motion="blink" className="pointer-events-none absolute right-5 top-1/2 size-[72px] -translate-y-1/2" />
+      </section>
 
       <QueryState queries={[kids, notes, inbox]} skeleton={3}>
-      <TodayClass />
       {urgent.length > 0 && (
-        <>
-          <Label>먼저 확인해 주세요</Label>
-          <section className="rounded-lg bg-ink p-3 text-card">
-            <span className="text-caption font-bold">긴급</span>
-            <h2 className="mt-1 text-headline font-bold">아이 안전과 관련된 요청 {urgent.length}건이 있어요</h2>
-            <p className="mt-1 text-footnote opacity-90">{[...new Set(urgent.map((c) => c.urgentReason).filter(Boolean))].join(" · ") || "원장님께도 함께 보고됐어요"}</p>
-            <button type="button" onClick={() => nav(`/teacher/inbox/${urgent[0].id}`)} className="mt-3 flex h-[52px] w-full items-center justify-center rounded-md bg-card text-body font-semibold text-ink active:scale-[.97]">
-              긴급 요청 확인하기
-            </button>
-          </section>
-        </>
+        <section className="mt-5 rounded-[22px] bg-ink p-4 text-card">
+          <div className="flex items-center justify-between">
+            <span className="text-callout font-bold">먼저 확인해요</span>
+            <span className="rounded-full bg-card/15 px-2.5 py-0.5 text-caption font-bold">긴급 {urgent.length}건</span>
+          </div>
+          <h2 className="mt-2 text-headline font-bold">아이 안전과 관련된 요청이 있어요</h2>
+          <p className="mt-1 text-footnote opacity-90">{[...new Set(urgent.map((c) => c.urgentReason).filter(Boolean))].join(" · ") || "원장님께도 함께 보고됐어요"}</p>
+          <button type="button" onClick={() => nav(`/teacher/inbox/${urgent[0].id}`)} className="mt-3 flex h-[52px] w-full items-center justify-center rounded-md bg-card text-body font-semibold text-ink active:scale-[.98]">
+            긴급 요청 확인하기
+          </button>
+        </section>
       )}
-      <Label>오늘 알림장</Label>
-      <Card accent>
-        <span className={`inline-flex rounded-full px-2.5 py-1 text-caption font-bold ${allSent ? "bg-ok-tint text-ok" : "bg-tint text-accent-ink"}`}>오늘 알림장</span>
-        <h2 className="mt-2 text-headline font-bold">{noteState.title}</h2>
-        <p className="mt-1.5 text-footnote leading-relaxed text-ink2">{noteState.sub}</p>
-        <SubButton className="mt-3 w-full rounded-lg" onClick={() => nav("/teacher/notes?tab=notes")}>{noteState.action}</SubButton>
-      </Card>
 
-      <Label>오늘 살펴볼 것</Label>
-      <NavList>
-        <NavRow to="/teacher/inbox" icon="inbox" title={`받은함 ${inbox.data?.counts.review ?? 0}건`} sub="보호자가 보낸 이야기를 살펴봐요" count={inbox.data?.counts.review ?? 0} />
-        <NavRow to="/teacher/care" icon="medication" title={careOpen ? `귀가·투약 ${careOpen}건` : "귀가·투약"} sub={careOpen ? "오늘의 귀가와 투약 약속을 확인해요" : "오늘은 확인할 요청이 없어요"} count={careOpen} />
-        <NavRow to="/teacher/notes?tab=records" icon="class" title="관찰 기록" sub={`오늘 ${recorded}명의 순간을 남겼어요 · 필요한 아이만 적어도 돼요`} />
-      </NavList>
+      <h2 className="mb-2.5 mt-6 px-1 text-callout font-bold text-ink">오늘 우리 반</h2>
+      <div className="grid grid-cols-2 gap-3">
+        <div className="col-span-2"><TodayClass /></div>
+
+        <section className="col-span-2 rounded-[22px] bg-ok-tint p-4">
+          <span className={`inline-flex rounded-full px-2.5 py-1 text-caption font-bold ${allSent ? "bg-card text-ok" : "bg-card text-accent-ink"}`}>알림장</span>
+          <h3 className="mt-2 text-headline font-bold">{noteState.title}</h3>
+          <p className="mt-1 text-footnote leading-relaxed text-ink2">{noteState.sub}</p>
+          <SubButton className="mt-3 w-full rounded-lg !bg-card" onClick={() => nav("/teacher/notes?tab=notes")}>{noteState.action}</SubButton>
+        </section>
+
+        <Tile to="/teacher/inbox" icon="inbox" title="받은함" sub={`보호자 이야기 ${inbox.data?.counts.review ?? 0}건`} count={inbox.data?.counts.review ?? 0} tone="bg-lav-tint" />
+        <Tile to="/teacher/care" icon="medication" title="귀가·투약" sub={careOpen ? `확인할 요청 ${careOpen}건` : "확인할 요청이 없어요"} count={careOpen} tone="bg-tint" />
+        <Tile to="/teacher/notes?tab=records" icon="class" title="관찰 기록" sub={`오늘 ${recorded}명의 순간을 남겼어요`} tone="bg-card shadow-card" wide />
+      </div>
 
       <Label>더 보기</Label>
       <NavList>
@@ -103,8 +115,18 @@ function Label({ children }: { children: React.ReactNode }) {
   return <div className="mb-2.5 mt-6 px-1 text-callout font-bold text-ink">{children}</div>;
 }
 
-function Card({ children, accent }: { children: React.ReactNode; accent?: boolean }) {
-  return <section className={`rounded-xl bg-card p-4 ${accent ? "border-[1.5px] border-accent shadow-card" : "shadow-card"}`}>{children}</section>;
+/** 벤토 칸: 색으로 종류를 나누고, 칸 전체가 눌린다. 개수는 오른쪽 위에 둔다 */
+function Tile({ to, icon, title, sub, count = 0, tone, wide = false }: { to: string; icon: string; title: string; sub: string; count?: number; tone: string; wide?: boolean }) {
+  return (
+    <Link to={to} className={`relative flex rounded-[22px] p-4 transition-transform duration-100 active:scale-[.98] ${wide ? "col-span-2 items-center gap-3" : "min-h-[112px] flex-col justify-between"} ${tone}`}>
+      <span className="grid size-10 place-items-center rounded-xl bg-card text-accent-ink shadow-card"><Icon name={icon} className="size-5" /></span>
+      {count > 0 && <span className="absolute right-3.5 top-3.5 grid h-6 min-w-6 place-items-center rounded-full bg-accent px-1.5 text-caption font-bold text-on-accent">{count}</span>}
+      <span className={wide ? "block" : "mt-3 block"}>
+        <b className="block text-callout">{title}</b>
+        <span className="block text-footnote text-ink2">{sub}</span>
+      </span>
+    </Link>
+  );
 }
 
 /** 이동 행 묶음. 행 전체가 눌리고 높이 60 이상이라 손가락으로 누르기 쉽다 */
