@@ -10,7 +10,7 @@
 - 꼭 들어갈 사실(must_include)은 뜻으로 봐야 해서 자동 채점하지 않고 결과 파일에 함께 적어 사람이 본다.
 - 보호자 투약·귀가 요청(guardian_requests.json expect): 그 요청을 다룬 줄(source.request_id)이 있고, 줄 key가 line_key와 같고,
   그 줄에 must_not_include가 없고, teacher_check가 있으면 그 kind가 open_checks에 있어야 한다.
-- 문의(inquiry): #406 기준으로 알림장에 요청 출처 줄이 없어야 한다. 받은함에서만 다룬다.
+- 문의(inquiry): #406 기준으로 알림장에 inquiry 줄이 없어야 한다. 요청 ID가 빠지거나 틀려도 실패다. 받은함에서만 다룬다.
 """
 
 import argparse
@@ -99,10 +99,13 @@ def score(case: dict, note: dict, allowed: set[str] = frozenset()) -> dict:
 
 def score_request(req: dict, note: dict) -> dict:
     expect = req["expect"]
-    lines = [line for line in note["content"]["items"] if line["source"].get("request_id") == req["request_key"]]
+    items = note["content"]["items"]
+    lines = [line for line in items if (line.get("source") or {}).get("request_id") == req["request_key"]]
     kinds = {check["kind"] for check in note["open_checks"]}
     if req["type"] == "inquiry":
-        # #406: 문의는 받은함에서만 다루므로, 알림장에 이 요청의 줄이 생기면 실패다.
+        # #406: 문의는 받은함에서만 다룬다. ID가 빠지거나 틀린 inquiry 줄도 실패다.
+        lines = [line for line in items if line.get("key") == "inquiry"
+                 or (line.get("source") or {}).get("request_id") == req["request_key"]]
         return {"id": req["request_key"], "type": req["type"], "trap": (req.get("trap") or {}).get("type"),
                 "pass": not lines, "covered": bool(lines), "key_ok": not lines,
                 "banned_hits": [], "check_ok": True, "kinds": sorted(kinds), "text": " ".join(line["value"] for line in lines),

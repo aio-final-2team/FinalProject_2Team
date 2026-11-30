@@ -39,6 +39,17 @@ def test_inquiry_fails_if_request_line_is_present():
     assert result["covered"] is True
 
 
+def test_inquiry_fails_if_its_line_has_no_or_wrong_request_id():
+    inquiry = _request("inquiry", {"line_key": None, "teacher_check": None})
+    for source in ({"type": "request"}, {"type": "request", "request_id": "GR-other"}):
+        line = {"key": "inquiry", "value": "문의 내용을 옮김", "source": source}
+
+        result = score_request(inquiry, _note(lines=[line]))
+
+        assert result["pass"] is False
+        assert result["covered"] is True
+
+
 def test_medication_and_pickup_keep_existing_expectations():
     medication = _request("medication", {
         "line_key": "medication", "must_not_include": ["복용 완료"], "teacher_check": "sensitive",
