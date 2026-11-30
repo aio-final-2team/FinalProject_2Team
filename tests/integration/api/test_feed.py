@@ -31,13 +31,16 @@ def feed_backend(request, monkeypatch, tmp_path, _reset_store):
         from app.modules.feed import feed as db_feed
         modules = users, db_feed
         from app.modules.feed import growth_videos
+        from app.modules.notifications import notifications
     else:
         store.reset()
         modules = store, feed
         from app.mock import growth_videos
+        from app.mock import notifications
     for name, module in zip(("users", "feed"), modules, strict=True):
         monkeypatch.setattr(backend, name, module)
     monkeypatch.setattr(backend, "growth_videos", growth_videos)
+    monkeypatch.setattr(backend, "notifications", notifications)
     return request.param
 
 
@@ -574,7 +577,7 @@ def test_neighborhood_privacy_pagination_and_foreign_files(client, parent, feed_
     assert share(client, parent, own["id"]).status_code == 200
     items = client.get(NEIGHBORHOOD, headers=peer).json()["items"]
     assert {p["id"] for p in items} == {own["id"], str(seed.demo_id("e05"))}
-    assert all(set(p) == {"id", "body", "created_at", "author_label", "photos"} for p in items)
+    assert all(set(p) == {"id", "body", "created_at", "author_label", "photos", "like_count", "liked_by_me", "comment_count"} for p in items)
     assert all(p["author_label"] == "가상 햇살유치원 학부모" for p in items)
     assert next(p for p in items if p["id"] == own["id"])["body"] == own["body"]
     assert next(p for p in items if p["id"] == own["id"])["photos"] == own["photos"]
@@ -862,3 +865,162 @@ def test_growth_video_withdrawal_removes_finished_queued_and_inflight_files(clie
     for video_id in (done, running):
         err(client.get(f"{BASE}/growth-videos/{video_id}", headers=parent), 404, "NOT_FOUND")
     growth_videos.run(running)
+
+
+def add_comment(client, actor, post_id, body="[TEST] 함께 읽었어요"):
+    response = client.post(f"{BASE}/posts/{post_id}/comments", headers=actor, json={"body": body})
+    assert response.status_code == 201, response.text
+    return response.json()["comment"]
+
+
+def test_feed_likes_are_idempotent_and_counts_follow_each_view(client, parent, parent_other):
+    peer = neighbor(client)
+    for root in (CLASS, ORG):
+        own = post(client, parent, root=root)
+        path = f"{BASE}/posts/{own['id']}/like"
+        assert (own["like_count"], own["liked_by_me"], own["comment_count"]) == (0, False, 0)
+        for actor, count in ((parent, 1), (parent, 1), (parent_other, 2)):
+            response = client.put(path, headers=actor)
+            assert response.status_code == 200 and response.json() == {
+                "like_count": count, "liked_by_me": True, "comment_count": 0}
+        add_comment(client, parent, own["id"])
+        detail = client.get(f"{BASE}/posts/{own['id']}", headers=parent).json()["post"]
+        listed = next(p for p in client.get(root + "/posts", headers=parent).json()["items"] if p["id"] == own["id"])
+        assert listed == detail and (detail["like_count"], detail["comment_count"]) == (2, 1)
+        if root == ORG:
+            share(client, parent, own["id"])
+            assert client.put(path, headers=peer).json()["like_count"] == 3
+            shared = next(p for p in client.get(NEIGHBORHOOD, headers=peer).json()["items"] if p["id"] == own["id"])
+            assert (shared["like_count"], shared["liked_by_me"], shared["comment_count"]) == (3, True, 1)
+        for _ in range(2):
+            response = client.delete(path, headers=parent)
+            assert response.status_code == 200 and response.json()["liked_by_me"] is False
+            assert response.json()["like_count"] == (2 if root == ORG else 1)
+
+
+def test_feed_comments_names_pagination_validation_and_author_notice(client, parent, parent_other):
+    peer = neighbor(client)
+    own = post(client, parent, root=ORG)
+    share(client, parent, own["id"])
+    path = f"{BASE}/posts/{own['id']}/comments"
+    first = add_comment(client, parent, own["id"])
+    assert not [n for n in client.get(BASE + "/notifications", headers=parent).json()["items"] if n["kind"] == "feed_comment"]
+    second = add_comment(client, peer, own["id"])
+    third = add_comment(client, parent_other, own["id"], "가" * 1000)
+    rows = client.get(path, headers=parent).json()
+    assert [c["id"] for c in rows["items"]] == [first["id"], second["id"], third["id"]]
+    assert rows["items"][0]["author_label"] == backend.users.get_user(seed.PARENT).display_name
+    assert rows["items"][1]["author_label"] == seed.NEIGHBORHOOD_NAME + " 학부모"
+    assert rows["items"][2]["author_label"] == backend.users.get_user(seed.PARENT_OTHER).display_name
+    foreign = client.get(path, headers=peer).json()["items"]
+    assert foreign[0]["author_label"] == "가상 햇살유치원 학부모"
+    assert foreign[1]["author_label"] == backend.users.get_user(seed.NEIGHBORHOOD_PARENT).display_name
+    assert all(set(c) == {"id", "post_id", "body", "created_at", "author_label", "can_delete"} for c in foreign)
+    page = client.get(path, headers=parent, params={"page": 2, "size": 1}).json()
+    assert page["total"] == 3 and page["items"] == [rows["items"][1]]
+    assert client.get(path, headers=peer, params={"page": 10**30}).json()["items"] == []
+    for body in ("", " \t\n", "가" * 1001, None):
+        err(client.post(path, headers=peer, json={"body": body}), 422, "VALIDATION_FAILED")
+    for params in ({"page": 0}, {"size": 101}):
+        err(client.get(path, headers=peer, params=params), 422, "VALIDATION_FAILED")
+    notices = [n for n in client.get(BASE + "/notifications", headers=parent).json()["items"] if n["kind"] == "feed_comment"]
+    assert len(notices) == 2
+    assert all(n["title"] == "내 글에 새 댓글이 달렸어요" and n["body"] is None
+               and n["subject_type"] == "feed_post" and n["subject_id"] == own["id"] for n in notices)
+    assert not [n for n in client.get(BASE + "/notifications", headers=peer).json()["items"] if n["kind"] == "feed_comment"]
+
+
+def test_feed_comment_delete_is_author_or_posts_director_only(client, parent, parent_other, teacher, director, feed_backend):
+    peer = neighbor(client)
+    own = post(client, parent, root=ORG)
+    share(client, parent, own["id"])
+    for deleter in (peer, director):
+        c = add_comment(client, peer, own["id"])
+        path = f"{BASE}/comments/{c['id']}"
+        for actor in (parent, parent_other, teacher):
+            err(client.delete(path, headers=actor), 403, "FORBIDDEN")
+        rows = client.get(f"{BASE}/posts/{own['id']}/comments", headers=deleter).json()["items"]
+        assert rows[0]["can_delete"] is True
+        assert client.delete(path, headers=deleter).status_code == 204
+        assert client.get(f"{BASE}/posts/{own['id']}/comments", headers=parent).json()["total"] == 0
+        err(client.delete(path, headers=deleter), 404, "NOT_FOUND")
+        if feed_backend == "mock":
+            assert store.state().feed_comments[UUID(c["id"])]["deleted_at"]
+        else:
+            with transaction() as connection:
+                assert connection.scalar(text("SELECT deleted_at FROM feed_comments WHERE id=:id"), {"id": c["id"]})
+    foreign = post(client, peer, root=f"{BASE}/organizations/{seed.NEIGHBORHOOD_ORG}")
+    share(client, peer, foreign["id"])
+    c = add_comment(client, parent, foreign["id"])
+    err(client.delete(f"{BASE}/comments/{c['id']}", headers=director), 404, "NOT_FOUND")
+
+
+def test_feed_reactions_close_on_hidden_deleted_or_unshared_posts(client, parent, director):
+    peer = neighbor(client)
+    for action in ("hide", "delete", "unshare"):
+        own = post(client, parent, root=ORG)
+        share(client, parent, own["id"])
+        c = add_comment(client, peer, own["id"])
+        if action == "hide":
+            client.patch(f"{BASE}/posts/{own['id']}", headers=director, json={"status": "hidden"})
+        elif action == "delete":
+            client.delete(f"{BASE}/posts/{own['id']}", headers=parent)
+        else:
+            share(client, parent, own["id"], False)
+        for actor in ((peer,) if action == "unshare" else (parent, director, peer)):
+            for method, path, kwargs in (
+                ("put", f"/posts/{own['id']}/like", {}), ("delete", f"/posts/{own['id']}/like", {}),
+                ("get", f"/posts/{own['id']}/comments", {}),
+                ("post", f"/posts/{own['id']}/comments", {"json": {"body": "[TEST] 닫힌 글"}}),
+                ("delete", f"/comments/{c['id']}", {}),
+            ):
+                err(getattr(client, method)(BASE + path, headers=actor, **kwargs), 404, "NOT_FOUND")
+
+
+def test_feed_reactions_require_lane_or_current_neighborhood_access(client, parent, teacher, director, feed_backend):
+    peer = neighbor(client)
+    foreign = post(client, peer, root=f"{BASE}/organizations/{seed.NEIGHBORHOOD_ORG}")
+    path = f"{BASE}/posts/{foreign['id']}"
+    share(client, peer, foreign["id"])
+    for actor, expected in (({}, 401), (teacher, 404), (director, 404)):
+        for method, suffix, kwargs in (("put", "/like", {}), ("get", "/comments", {}),
+                                       ("post", "/comments", {"json": {"body": "[TEST] 접근"}})):
+            assert getattr(client, method)(path + suffix, headers=actor, **kwargs).status_code == expected
+    for region in (None, "", " \t", "[TEST] 다른 동네"):
+        if feed_backend == "mock":
+            store.state().organizations[seed.ORG]["region"] = region
+        else:
+            with transaction() as connection:
+                connection.execute(text("UPDATE organizations SET region=:r WHERE id=:org"), {"r": region, "org": seed.ORG})
+        assert client.put(path + "/like", headers=parent).status_code == 404
+        assert client.get(path + "/comments", headers=parent).status_code == 404
+    own = post(client, parent)
+    assert client.put(f"{BASE}/posts/{own['id']}/like", headers=teacher).status_code == 403
+    assert client.get(f"{BASE}/posts/{own['id']}/comments", headers=director).status_code == 403
+    if feed_backend == "mock":
+        store.state().organizations[seed.ORG]["region"] = seed.NEIGHBORHOOD_REGION
+    else:
+        with transaction() as connection:
+            connection.execute(text("UPDATE organizations SET region=:r WHERE id=:org"),
+                               {"r": seed.NEIGHBORHOOD_REGION, "org": seed.ORG})
+    assert client.put(path + "/like", headers=parent).status_code == 200
+    unlink(feed_backend, seed.CHILD, seed.PARENT)
+    assert client.put(path + "/like", headers=parent).status_code == 404
+    assert client.put(f"{BASE}/posts/{own['id']}/like", headers=parent).status_code == 403
+
+
+def test_feed_concurrent_reactions_count_each_person_and_comment_once(client, parent, parent_other, feed_backend):
+    own = post(client, parent, root=ORG)
+    user = backend.users.get_user(seed.PARENT_OTHER)
+    from app.core.auth import CurrentUser
+    actor = CurrentUser(id=user.id, org_id=user.org_id, role=user.role)
+    def react(_):
+        backend.feed.like(actor, UUID(own["id"]), True)
+        return backend.feed.comment(actor, UUID(own["id"]), "[TEST] 동시 댓글")
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        rows = list(pool.map(react, range(4)))
+    result = client.get(f"{BASE}/posts/{own['id']}", headers=parent_other).json()["post"]
+    assert (result["like_count"], result["comment_count"], result["liked_by_me"]) == (1, 4, True)
+    assert len({r["id"] for r in rows}) == 4
+    actions = [e["action"] for e in audit(feed_backend) if e["detail"].get("post_id") == own["id"]]
+    assert actions.count("feed_liked") == 1 and actions.count("feed_comment_created") == 4

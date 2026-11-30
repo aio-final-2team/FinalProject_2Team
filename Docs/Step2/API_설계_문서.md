@@ -7,7 +7,7 @@
 | 작업 | T13 API 설계 문서(FastAPI·Function Calling 도구 계약)·모의 API (#170) |
 | 작성 · 검토 | 태웅 · 인혜 |
 | 계약을 쓰는 쪽 | 화면 T12·T32(성주), 알림장 그래프 T32(프롬프트 검토 영민), 요청 처리 에이전트·자료·근거 검색 T29·T20·T33(영민) |
-| 판 | v0.14 · 2026-11-30 (판마다 바뀐 내용은 맨 끝 변경 이력 참고. 계약을 바꾸면 예시·모의 응답·시험도 함께 고친다) |
+| 판 | v0.15 · 2026-11-30 (판마다 바뀐 내용은 맨 끝 변경 이력 참고. 계약을 바꾸면 예시·모의 응답·시험도 함께 고친다) |
 | 2차 검토 링크 | `develop` 브랜치의 [API 설계 문서](https://github.com/aio-final-2team/FinalProject_2Team/blob/develop/Docs/Step2/API_설계_문서.md). API별 상태(2장)는 develop `24258f2` 코드로 판정했다. 이 커밋은 2장 상태 칸의 기준이고, 시연에 쓰는 커밋은 다음 줄에 따로 적는다 |
 | 시연 코드 기준 커밋 | 레포 [README](../../README.md#2차-검토-문서)의 '시연 코드 기준 커밋' 한 줄을 본다(11/24 밤 기준 develop `641591f`, 흐름 고치기 #338까지 팀 서버에 배포). 팀 서버를 다시 배포하면 README 그 한 줄만 고친다 |
 | 함께 보는 문서 | 아래 기준 판 표의 문서들, T04 흐름·권한 명세 |
@@ -16,8 +16,8 @@
 | --- | --- |
 | [기획서](../Step1/기획서.md) | 11/23 develop 판(`8f45d51`, #319). 3장 기능 요구사항(FR)과 4장 비기능 요구사항(NFR)의 번호를 쓴다 |
 | [입출력 계약표](입출력_계약표_초안.md) | v0.21 · 2026-11-24 |
-| [DB 스키마 설계서](DB_스키마_설계서.md) | v0.29 · 2026-11-30, T60 동네 공개 0023·성장 영상 0024 반영 |
-| OpenAPI 생성물 `contracts/openapi.yaml` | 동네 공개 API 78~79·성장 영상 API 80~82까지 반영했다. 앱이 내는 `/openapi.json`과 같은지는 `test_contract_matches_application`으로 확인한다 |
+| [DB 스키마 설계서](DB_스키마_설계서.md) | v0.30 · 2026-11-30, T60 동네 공개 0023·성장 영상 0024·좋아요와 댓글 0025 반영 |
+| OpenAPI 생성물 `contracts/openapi.yaml` | 동네 공개·성장 영상 API 78~82와 좋아요·댓글 API 83~87까지 반영했다. 앱이 내는 `/openapi.json`과 같은지는 `test_contract_matches_application`으로 확인한다 |
 
 **1차 검토 뒤 보완.** 1차 검토 뒤에 바뀐 내용과 그 내용을 지키는 시험을 표 하나에 모았다. 시험은 모두 시연 코드 기준 커밋에서 다시 돌려 통과했다. DB 시험과 공유 HTTP 시험은 `tools/test_db.sh`로, 계약 시험은 `tests/integration/api/test_openapi.py`로 돌렸다. 표의 시험 파일은 모두 `tests/integration/`(DB는 `db/`, HTTP는 `api/`) 아래에 있고, `api/` 시험 가운데 `test_openapi.py`를 뺀 나머지는 모의·시험 PG 두 모드에서 모두 돈다. 반영 커밋 칸에는 develop에 합쳐진 커밋을 적었다.
 
@@ -28,7 +28,7 @@
 | **초안 실패 뒤 처리 — 알림장.** 작업 전체가 실패하면 `draft_status = failed`와 `error`로 알리고, 아이 한 명만 실패하면 그 아이에게만 확인 항목 `draft_failed`를 단다. 어느 쪽이든 반 발송은 막힌다. 다시 만들기까지의 복구 이력은 DB 설계서 2.6에 있다 | [3.19.1](#3191-접수부터-결과-조회까지-한-번에-따라가기), [3.26](#326-알림장-다시-만들기--post-apiv1daily-notesdraftsinput_idregenerate), DB 설계서 [2.6](DB_스키마_설계서.md#26-알림장알림평가) | `api/test_daily_notes.py::test_failed_writer_job_is_queryable_without_partial_notes`, `db/test_daily_notes_runner.py::test_one_child_failure_keeps_other_children_and_blocks_batch`, `db/test_daily_note_recovery.py::test_timeout_then_regenerate_is_one_recovered_incident_with_times`, `db/test_daily_note_recovery.py::test_failed_retry_is_handed_off_then_partial_template_is_fallback` | [`c80ee67`](https://github.com/aio-final-2team/FinalProject_2Team/commit/c80ee67), [`bf75f8f`](https://github.com/aio-final-2team/FinalProject_2Team/commit/bf75f8f) |
 | **초안 실패 뒤 처리 — 요청 처리 3분 마감.** 3분이 지나면 초안 없는 사람 카드로 넘기고(`ai_timeout`), 처리 중에 예외가 나면 `ai_failed`로 넘긴다. 코드 규칙으로 위험·주제를 다시 저장하고 유효한 담임에게 배정한다. 긴급·판단 필요면 원장 보고와 담임·원장 위험 알림도 남긴다. 모델 응답을 기다리는 동안에는 요청 행 잠금도 DB 연결도 잡지 않는다. 늦게 끝난 결과는 저장 직전에 다시 확인해서 버린다 | [6.1](#61-타임아웃), [6.3](#63-202로-접수하는-작업의-상태-조회) | `db/test_request_lock_timeout.py::test_answer_models_run_outside_request_row_lock`, `db/test_request_lock_timeout.py::test_ai_timeout_hands_off_empty_card_and_drops_late_draft`, `db/test_request_lock_timeout.py::test_timeout_error_raised_by_agent_is_ai_failed` | [`ab58b7c`](https://github.com/aio-final-2team/FinalProject_2Team/commit/ab58b7c) |
 | **초안 실패 뒤 처리 — 거절 뒤 재초안.** 담임이 회신 초안을 거절하면 새 회신 카드에는 초안 문장도 검사 결과도 없다. 그래서 그대로 승인하면 409가 나고, 담임이 직접 쓴 글(`edit_approve`)만 나간다 | [3.3](#33-카드-결정--post-apiv1cardscard_iddecisions) '결정마다 바뀌는 것' | `api/test_cards.py::test_reject_redraft_has_no_text_and_needs_teacher_text` | [`ab58b7c`](https://github.com/aio-final-2team/FinalProject_2Team/commit/ab58b7c) |
-| 첫 시연 순서, API 목록의 상태 칸(DB 연결·모의만·제안. 보완 당시 52개, 지금 82개) | [2](#2-api-목록), [2.1](#21-첫-시연-흐름의-연결표와-실제-연결-범위) | `api/test_openapi.py::test_all_documented_endpoints_exist`(목록 행이 앱 경로와 같은지) | [`c80ee67`](https://github.com/aio-final-2team/FinalProject_2Team/commit/c80ee67) |
+| 첫 시연 순서, API 목록의 상태 칸(DB 연결·모의만·제안. 보완 당시 52개, 지금 87개) | [2](#2-api-목록), [2.1](#21-첫-시연-흐름의-연결표와-실제-연결-범위) | `api/test_openapi.py::test_all_documented_endpoints_exist`(목록 행이 앱 경로와 같은지) | [`c80ee67`](https://github.com/aio-final-2team/FinalProject_2Team/commit/c80ee67) |
 | 요청은 접수됐지만 인계 카드 저장에 실패한 경우 | [5.5.3](#553-사람-인계-카드--create_card), [6.7](#67-대표-사례-대조--화면apidb가-같은-상태로-보이는지) | `db/test_requests.py::test_agent_failure_preserves_request_and_hands_off_without_private_error`, `db/test_requests.py::test_sweep_exact_age_states_card_exclusion_and_concurrent_idempotency` | [`c80ee67`](https://github.com/aio-final-2team/FinalProject_2Team/commit/c80ee67) |
 | 기획서·계약표·DB 설계서와 맞춘 기준 판, 생성물이 앱 계약과 같은지 | 위 기준 판 표 | `api/test_openapi.py::test_contract_matches_application` | [`c80ee67`](https://github.com/aio-final-2team/FinalProject_2Team/commit/c80ee67) |
 
@@ -43,7 +43,7 @@
 | DB 2 | 검사를 통과한 아이별 초안만 복구 성공으로 세고, 사람에게 넘김·재시도 진입 실패를 따로 센다 | DB 2.6 'T58 복구 집계 기준' | `db/test_daily_note_recovery.py`의 현재 집계와 T58 기준 차이 기록, `daily_note_drafted` 저장 코드·0001/0003 DDL 확인 | 이 PR |
 | DB 3 | 시험 수치마다 커밋·날짜·alembic 판·범위·명령을 붙이고 권한·마이그레이션을 다시 확인한다 | API 2.2, DB 4.4·6.2·9.2 | `db/test_scope.py`, `db/test_scope_cases.py`, `db/test_migrations.py`, `db/test_feed_migration.py`, `db/test_request_risk_types.py` | 이 PR |
 
-이 문서는 유치온 API 82개(기존 49개는 v0.8 때 develop `24258f2` 코드로 확인, 투약·귀가 취소·수정·알림장 정정 3개와 필수 동의 3개, 기억 확인·승인한 답 고치기 2개, 바쁜 시간 3개·하루 중 기록 3개·알림장 답장과 준비물 확인 2개, 원 일정 1개·개인 알림 시간 2개·교직원 질문 1개·재배정할 선생님 목록 1개·QA 알림장 초기화 1개·사람별 QA 원 도구 3개·사진 3개·동네 공개 2개·성장 영상 3개 추가)와 에이전트 도구 15개의 계약을 담는다. 1~6장은 강사님 'API 설계 문서 작성법'에 나온 '문서에 들어가는 여섯 가지'의 순서를 따르고, 7장에는 API 필드와 DB 컬럼의 대응을, 8장에는 설정값을 적었다. 필드·권한·오류는 입출력 계약표와 같아야 한다. 두 문서가 어긋나면 계약표를 먼저 고친 뒤 두 문서의 판을 함께 올린다. 구현(FastAPI의 `/docs`)과 달라졌을 때도 둘을 대조해 판을 올린다. 모의 API와 생성물 `contracts/openapi.yaml`도 이 문서와 함께 둔다. 모의 API를 쓰는 법과 데모 계정은 [모의 API 안내](../../contracts/mock_api/README.md)에 있다. 제목에 [제안]이 붙은 절은 팀이 아직 계약을 확인하지 않은 내용으로, 투약·귀가(3.27), 상담 지연 입력(3.28), 피드·앨범(3.29), 보낸 알림장 정정(3.30), 필수 동의(3.31), 바쁜 시간(3.32), 하루 중 기록(3.33), 알림장 답장·준비물 확인(3.34), 원 일정(3.35), 개인 알림 시간(3.36), 교직원 AI 질문(3.37), 재배정할 선생님 목록(3.38), 아이 프로필·급식 참고 사진(3.41), 동네 공개(3.42), 성장 영상(3.43)이 여기에 해당한다. [QA 전용] 알림장 다시 시험하기(3.39)와 사람별 QA 원 도구(3.40)는 QA 서버에서만 켠다. API별로 지금 어디까지 동작하는지는 2장 표의 상태 칸에 적었다.
+이 문서는 유치온 API 87개(기존 49개는 v0.8 때 develop `24258f2` 코드로 확인, 투약·귀가 취소·수정·알림장 정정 3개와 필수 동의 3개, 기억 확인·승인한 답 고치기 2개, 바쁜 시간 3개·하루 중 기록 3개·알림장 답장과 준비물 확인 2개, 원 일정 1개·개인 알림 시간 2개·교직원 질문 1개·재배정할 선생님 목록 1개·QA 알림장 초기화 1개·사람별 QA 원 도구 3개·사진 3개·동네 공개 2개·성장 영상 3개·좋아요와 댓글 5개 추가)와 에이전트 도구 15개의 계약을 담는다. 1~6장은 강사님 'API 설계 문서 작성법'에 나온 '문서에 들어가는 여섯 가지'의 순서를 따르고, 7장에는 API 필드와 DB 컬럼의 대응을, 8장에는 설정값을 적었다. 필드·권한·오류는 입출력 계약표와 같아야 한다. 두 문서가 어긋나면 계약표를 먼저 고친 뒤 두 문서의 판을 함께 올린다. 구현(FastAPI의 `/docs`)과 달라졌을 때도 둘을 대조해 판을 올린다. 모의 API와 생성물 `contracts/openapi.yaml`도 이 문서와 함께 둔다. 모의 API를 쓰는 법과 데모 계정은 [모의 API 안내](../../contracts/mock_api/README.md)에 있다. 제목에 [제안]이 붙은 절은 팀이 아직 계약을 확인하지 않은 내용으로, 투약·귀가(3.27), 상담 지연 입력(3.28), 피드·앨범(3.29), 보낸 알림장 정정(3.30), 필수 동의(3.31), 바쁜 시간(3.32), 하루 중 기록(3.33), 알림장 답장·준비물 확인(3.34), 원 일정(3.35), 개인 알림 시간(3.36), 교직원 AI 질문(3.37), 재배정할 선생님 목록(3.38), 아이 프로필·급식 참고 사진(3.41), 동네 공개(3.42), 성장 영상(3.43), 좋아요·댓글(3.44·3.45)이 여기에 해당한다. [QA 전용] 알림장 다시 시험하기(3.39)와 사람별 QA 원 도구(3.40)는 QA 서버에서만 켠다. API별로 지금 어디까지 동작하는지는 2장 표의 상태 칸에 적었다.
 
 **목차.** 1. 공통 정보와 인증 · 2. API 목록 · 3. 엔드포인트 상세 명세 · 4. 검증과 권한 규칙 · 5. Tool 정의와 호출 흐름 · 6. 실행 규칙 · 7. API 필드와 DB 컬럼 대응 · 8. 설정값 · 부록 A. 예시 ID · 부록 B. 강사 가이드 체크리스트 대조 · 변경 이력
 
@@ -57,7 +57,7 @@
 | 배포 서버 | `https://<배포 도메인>/api/v1` (AWS EC2) |
 | 자동 문서 | `http://localhost:8000/docs`, `http://localhost:8000/openapi.json`(버전 접두어 없이 앱 최상위 경로에 있음). 저장소에는 `/openapi.json`에서 뽑아낸 `contracts/openapi.yaml`을 생성물로 둔다 |
 | 상태 확인 | `GET /health` (인증 없음, 버전 접두어 없음) |
-| 모의 API | API 82개 경로를 제공한다. 원 전체 초기화(72)는 404이며, 모의 업무 데이터는 다시 켜면 초기화된다. 실행 방법·계정·흐름은 [모의 API 안내](../../contracts/mock_api/README.md) 참고 |
+| 모의 API | API 87개 경로를 제공한다. 원 전체 초기화(72)는 404이며, 모의 업무 데이터는 다시 켜면 초기화된다. 실행 방법·계정·흐름은 [모의 API 안내](../../contracts/mock_api/README.md) 참고 |
 
 ### 1.2 인증
 
@@ -135,13 +135,13 @@ FastAPI가 기본으로 내는 422 응답은 예외 처리기에서 위 형식�
 
 첫 시연은 알림장 흐름으로 고정한다. 담임이 반 활동과 아이별 메모를 입력하면 AI가 초안을 만들고, 담임이 이를 확인·수정한 뒤 반 전체에 보낸다(기획서 2.3, 결정 D02). 이때 화면은 로그인·내 정보(3.8), 반 아이 목록(3.24), 초안 만들기·진행 상태(3.19), 알림장 보기(3.20), 고치기·확인(3.21), 반 알림장 보내기(3.6) 순서로 API를 부른다. 초안을 만들지 못했거나 다시 써야 하면 다시 만들기(3.26)를 부른다. 알림장을 보내면 학부모는 알림 목록(3.11)에서 `note_sent` 알림을 받고, 알림장 보기(3.20)에서 자기 아이 알림장을 연다.
 
-아래 표에 API 82개(기존 49개는 v0.8 때 develop `24258f2` 코드로 확인, 투약·귀가 취소·수정·알림장 정정 3개와 필수 동의 3개, 기억 확인·승인한 답 고치기 2개, 바쁜 시간 3개·하루 중 기록 3개·알림장 답장과 준비물 확인 2개, 원 일정 1개·개인 알림 시간 2개·교직원 질문 1개·재배정할 선생님 목록 1개·QA 알림장 초기화 1개·사람별 QA 원 도구 3개·사진 3개·동네 공개 2개·성장 영상 3개 추가)를 모았다. 인증·역할 열의 '자기 것'·'우리 반'은 4.2의 범위 규칙을 뜻한다. 상세 열에는 각 API를 자세히 설명한 3장의 절 번호를 적었다. 기존 49개 상태 칸은 develop 코드를 DB 모드(`DATA_BACKEND=db`)로 띄워 호출한 기록이며, 취소·수정 2개는 임시 DB 공용 HTTP 시험으로 확인한다.
+아래 표에 API 87개(기존 49개는 v0.8 때 develop `24258f2` 코드로 확인, 투약·귀가 취소·수정·알림장 정정 3개와 필수 동의 3개, 기억 확인·승인한 답 고치기 2개, 바쁜 시간 3개·하루 중 기록 3개·알림장 답장과 준비물 확인 2개, 원 일정 1개·개인 알림 시간 2개·교직원 질문 1개·재배정할 선생님 목록 1개·QA 알림장 초기화 1개·사람별 QA 원 도구 3개·사진 3개·동네 공개 2개·성장 영상 3개·좋아요와 댓글 5개 추가)를 모았다. 인증·역할 열의 '자기 것'·'우리 반'은 4.2의 범위 규칙을 뜻한다. 상세 열에는 각 API를 자세히 설명한 3장의 절 번호를 적었다. 기존 49개 상태 칸은 develop 코드를 DB 모드(`DATA_BACKEND=db`)로 띄워 호출한 기록이며, 취소·수정 2개는 임시 DB 공용 HTTP 시험으로 확인한다.
 
 | 상태 | 뜻 | 개수 |
 | --- | --- | --- |
 | DB 연결 | DB 모드에서 실제 표를 읽고 쓴다. 모의 API에도 같은 경로가 있다 | 35 |
 | 모의만 | 모의 API에만 있고, DB 모드에서는 501 `NOT_IMPLEMENTED`를 돌려준다 | 0 |
-| 제안 | 모의·DB 구현 범위는 상세 절을 따르며, 계약을 팀이 확인하기 전이다(QA 전용 포함) | 47 |
+| 제안 | 모의·DB 구현 범위는 상세 절을 따르며, 계약을 팀이 확인하기 전이다(QA 전용 포함) | 52 |
 
 설계서를 실제 동작으로 잇는 단계는 네 가지다(A 화면 계약·B 저장·C 외부 연동·D 모델). 'DB 연결'은 이 가운데 B 저장까지 실제로 확인했다는 뜻이다. 화면과 모델까지 실제로 동작하는지는 첫 시연 흐름을 기준으로 2.1에 따로 적었다. 지금 '모의만' 상태인 API는 없다. 자료 올리기(27)와 자료 상세(29)도 DB에 연결돼 있다. 기존 '제안' 세 절은 모두 기획서의 최종(반드시) 범위에 들어 있지만, 12/08 MVP에는 들어 있지 않다. 아래 표에 기존 세 절과 필수 동의 절의 상태를 적었다.
 
@@ -159,6 +159,7 @@ FastAPI가 기본으로 내는 422 응답은 예외 처리기에서 위 형식�
 | 3.40 [QA 전용] 사람별 QA 원(API 72~74) | 독립된 QA·오류 진단 | QA 서버 전용 | 운영 사용 금지 | 초기화 DB 전용, 이력·정보 모의·DB 구현 |
 | 3.42 [제안] 동네 공개(API 78~79) | FR-28 동네 보호자 글 나누기 | 화면 연결 후 확인 | API 계약은 팀 확인 전이다 | 모의·DB 모두 구현, 0023 필요 |
 | 3.43 [제안] 성장 영상(API 80~82) | FR-29 우리 아이 앨범 영상 | 화면 연결 후 확인 | API 계약은 팀 확인 전이다 | 모의·DB 모두 구현, 0024 필요 |
+| 3.44~3.45 [제안] 좋아요·댓글(API 83~87) | FR-22·FR-28 피드 반응 | 화면 연결 후 확인 | API 계약은 팀 확인 전이다 | 모의·DB 모두 구현, 0025 필요 |
 
 | # | 메서드 | 경로 | 인증·역할 | 설명 | 성공 | 요구사항 | 상세 | 상태 | 알림장 MVP | 팀 확인 남음 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -242,7 +243,11 @@ FastAPI가 기본으로 내는 422 응답은 예외 처리기에서 위 형식�
 | 80 | POST | `/api/v1/children/{child_id}/growth-videos` | 그 아이 보호자 | [제안] 아이 앨범 성장 영상 접수·진행 중 작업 재사용 | 202 | FR-29 | 3.43 | 제안 | — | 화면: 영상 만들기 |
 | 81 | GET | `/api/v1/growth-videos/{video_id}` | 그 아이 보호자 | [제안] 성장 영상 상태 조회 | 200 | FR-29 | 3.43 | 제안 | — | 화면: 영상 진행·완료·다시 만들기 |
 | 82 | GET | `/api/v1/growth-videos/{video_id}/file` | 그 아이 보호자 | [제안] 완성된 성장 영상 파일 받기 | 200 | FR-29 | 3.43 | 제안 | — | 화면: 영상 보기·받기 |
-
+| 83 | PUT | `/api/v1/posts/{post_id}/like` | 글을 볼 수 있는 사람 | [제안] 좋아요 누르기(한 사람 한 번) | 200 | FR-22·FR-28 | 3.44 | 제안 | — | 화면: 좋아요 버튼 |
+| 84 | DELETE | `/api/v1/posts/{post_id}/like` | 글을 볼 수 있는 사람 | [제안] 내 좋아요 취소 | 200 | FR-22·FR-28 | 3.44 | 제안 | — | 화면: 좋아요 버튼 |
+| 85 | GET | `/api/v1/posts/{post_id}/comments` | 글을 볼 수 있는 사람 | [제안] 댓글 목록(오래된 순) | 200 | FR-22·FR-28 | 3.45 | 제안 | — | 화면: 댓글 목록 |
+| 86 | POST | `/api/v1/posts/{post_id}/comments` | 글을 볼 수 있는 사람 | [제안] 댓글 쓰기·글쓴이 알림 | 201 | FR-22·FR-28 | 3.45 | 제안 | — | 화면: 댓글 입력 |
+| 87 | DELETE | `/api/v1/comments/{comment_id}` | 댓글 본인·글이 속한 원 원장 | [제안] 댓글 지우기 | 204 | FR-22·FR-28 | 3.45 | 제안 | — | 화면: 댓글 삭제 |
 | 67 | POST | `/api/v1/memories/{memory_id}/confirm` | 그 아이 보호자 | 돌봄 메모 기억·버림 | 200 | FR-20 | 3.25 | DB 연결 | — | 화면 연결 필요 |
 | 69 | PATCH | `/api/v1/saved-answers/{answer_id}` | 승인한 담임·같은 기관 원장 | 승인 답 끄기·켜기 | 200 | FR-20 | 3.25 | DB 연결 | — | 화면 연결 필요 |
 
@@ -310,7 +315,7 @@ SSE 두 개(6번·14번)는 실시간 진행 화면(NFR-10)에서 쓴다. 투약
 
 ## 3. 엔드포인트 상세 명세
 
-API 82개를 가이드의 여덟 칸으로 쓴다. 필드 표의 '빈값'은 그 필드가 `""`이나 `null`을 받아도 되는지를 뜻한다. 예시의 고정 ID는 부록 A의 데모 ID이고, 3.8 이후 예시는 주요 응답 필드와 목록 첫 항목만 남겨 줄여 보인다. 토큰과 새로 발급한 ID도 `…`로 줄인다. 경로의 `{card_id}`·`{input_id}`·`{note_id}`에는 앞선 응답에서 받은 값을 넣는다.
+API 87개를 가이드의 여덟 칸으로 쓴다. 필드 표의 '빈값'은 그 필드가 `""`이나 `null`을 받아도 되는지를 뜻한다. 예시의 고정 ID는 부록 A의 데모 ID이고, 3.8 이후 예시는 주요 응답 필드와 목록 첫 항목만 남겨 줄여 보인다. 토큰과 새로 발급한 ID도 `…`로 줄인다. 경로의 `{card_id}`·`{input_id}`·`{note_id}`에는 앞선 응답에서 받은 값을 넣는다.
 
 ### 3.1 요청 만들기 — `POST /api/v1/requests`
 
@@ -1679,11 +1684,11 @@ API 38~49는 2장 표의 경로를 쓰며 모두 `/api/v1` 아래에 있다. 사
 | ⑤ 검증·권한 | 칸 권한을 먼저 검사하고, 그다음 사진 공개 범위를 검사한다. class 칸은 그 반 아이의 보호자만 읽고 쓴다. 교직원이나 다른 반 보호자가 접근하면 목록·상세·앨범·파일 모두 403 FORBIDDEN을 돌려주고 permission_denied 이력을 남긴다. org 칸은 같은 기관의 교직원과, 지금 연결된 아이(`child_guardians`)가 하나라도 있는 보호자가 읽고 쓴다. 연결된 아이가 없는 보호자(퇴소 등)가 접근하면 목록·상세·앨범·파일·글 올리기 모두 403 FORBIDDEN을 돌려주고 permission_denied 이력을 남긴다. 다른 기관이나 없는 자원은 404다. 다른 아이의 범위를 조회·변경하거나, 남의 글을 삭제하거나, 원장이 아닌 사람이 숨기려 해도 403이다 |
 | ⑥ 정상 응답 | 글 생성 201과 상세/숨김 200은 {post: Post}, 목록·앨범은 {items,total,page,size}다. 범위 조회·변경 200은 {child_id,photo_scope}, 삭제는 204다. 파일은 검사한 형식의 바이트를 Cache-Control: private, no-store·X-Content-Type-Options: nosniff·Content-Disposition: inline과 함께 준다 |
 | ⑦ 오류 응답 | 공통 형식으로 401 UNAUTHENTICATED, 403 FORBIDDEN, 404 NOT_FOUND, 422 VALIDATION_FAILED를 준다. 태그한 아이가 다른 반/원 아이이거나, 태그가 중복되거나, 배열 수가 맞지 않아도 422다. 업로드 몸통이 51MiB를 넘으면 413 VALIDATION_FAILED다 |
-| ⑧ 저장·이력 | feed_posts·feed_photos·feed_photo_children, children.photo_scope(0010)를 쓴다. 생성·삭제·숨김·범위 변경은 events에 feed_post_created·feed_post_deleted·feed_post_hidden·photo_scope_changed로 남기며 trace_id·대상 ID를 함께 적는다. 새 알림은 만들지 않는다 |
+| ⑧ 저장·이력 | feed_posts·feed_photos·feed_photo_children, children.photo_scope(0010)를 쓴다. 생성·삭제·숨김·범위 변경은 events에 feed_post_created·feed_post_deleted·feed_post_hidden·photo_scope_changed로 남기며 trace_id·대상 ID를 함께 적는다. 글 생성은 새 알림을 만들지 않는다. 새 댓글은 글쓴이에게 알림을 저장한다(3.45) |
 
-Post는 id·lane(class/org)·classroom_id(org 칸은 null)·author_id·body·status(published/hidden)·created_at·photos·share_neighborhood(기본 false)를 준다. Photo는 id·post_id·media_type·size_bytes·created_at·file_url만 주고, 저장 경로·sha256·태그·숨은 사진 개수는 주지 않는다. file_url은 `/api/v1/photos/{photo_id}/file`이며 공개 정적 주소는 없다.
+Post는 id·lane(class/org)·classroom_id(org 칸은 null)·author_id·body·status(published/hidden)·created_at·photos·share_neighborhood(기본 false)·like_count·liked_by_me·comment_count를 준다. Photo는 id·post_id·media_type·size_bytes·created_at·file_url만 주고, 저장 경로·sha256·태그·숨은 사진 개수는 주지 않는다. file_url은 `/api/v1/photos/{photo_id}/file`이며 공개 정적 주소는 없다.
 
-동네 칸은 보호자가 원 칸에서 공개를 켠 글의 본문·시각·원 이름 학부모 표시만 다른 원에 보여 준다(3.42). 사진 공개 범위는 여전히 원까지라 동네 칸에는 사진·사진 개수·작성자 이름을 주지 않으며, 성장 영상도 그 아이 보호자만 받는다(3.43).
+보호자가 동네 공개를 켜면 같은 동네 다른 원 보호자는 글과 붙은 사진 전부를 보고 좋아요·댓글을 남길 수 있다(3.42·3.44·3.45). 반·원·동네 글 응답에 like_count·liked_by_me·comment_count가 함께 나온다. 동네 칸의 글쓴이는 원 이름 학부모로 표시하며, 성장 영상은 그 아이 보호자만 받는다(3.43).
 
 아이별 photo_scope 기본값은 family다. family는 그 아이의 보호자와 올린 사람, class는 반 칸까지, org는 반·원 칸까지 허용한다. 보호자가 여럿이면 마지막 변경을 따른다. 사진을 보여 줄지는 칸 권한을 통과한 뒤에 정한다. 올린 사람은 모든 사진을 본다. 다른 사람은 표시된 아이 **전원**에 대해, 그 아이가 자기 아이이거나 그 아이의 공개 범위가 이 칸을 덮어야 볼 수 있다. 태그가 없는 사진은 칸 권한만 본다. 볼 수 없는 사진은 글의 photos와 앨범에서 빼고 앨범 total에도 세지 않으며, 파일은 404다. 관계와 공개 범위는 매번 현재 값을 읽으므로, 바꾸면 지난 사진에도 바로 적용된다.
 
@@ -2052,7 +2057,7 @@ Content-Type: image/jpeg
 
 ### 3.42 [제안] 동네 공개 글 — API 78~79
 
-보호자가 자기 원에 쓴 글에서 '동네 공개'를 켜면, 같은 동네 다른 원의 보호자가 동네 칸에서 그 글을 읽는다. 글쓴이는 원 이름 뒤에 '학부모'로 표시되고 사진은 나오지 않는다. 공개를 끄거나 글쓴이 원의 원장이 숨기면 다음 목록부터 사라진다.
+보호자가 자기 원에 쓴 글에서 '동네 공개'를 켜면, 같은 동네 다른 원의 보호자가 동네 칸에서 그 글을 읽는다. 붙은 사진은 표시된 아이와 공개 범위에 관계없이 전부 보이고, 글쓴이는 원 이름 뒤에 '학부모'로 표시된다. 공개를 끄거나 글쓴이 원의 원장이 숨기면 다음 목록부터 사라진다.
 
 | 칸 | 내용 |
 | --- | --- |
@@ -2061,11 +2066,11 @@ Content-Type: image/jpeg
 | ③ 경로·쿼리 | 78은 `GET /api/v1/feed/neighborhood`, `page=1`·`size=20`(1~100)·`sort=-created_at` 또는 `created_at`이다. 같은 시각이면 같은 방향의 id로 정렬한다. 79는 `PATCH /api/v1/posts/{post_id}/neighborhood`, post_id는 UUID다. |
 | ④ 요청 본문 | 목록은 없다. 공개 변경은 `{"share_neighborhood":true}` 또는 false다. 실제 불리언만 받으며 문자열·숫자·null·추가 필드는 422다. 글을 만든 뒤 별도 PATCH로 공개를 켠다. |
 | ⑤ 검증·권한 | 목록은 현재 연결된 아이가 있는 보호자만 연다. `organizations.region`이 정확히 같은 다른 원의 보호자가 쓴 org 칸 글 중 공개=true·published·미삭제 글만 고른다. 자기 원·다른 동네는 빠지고, 내 region이 NULL·빈 문자열·공백뿐이면 빈 목록이다. 공개 변경은 기존 칸 권한을 먼저 확인하고 작성자 보호자 본인만 허용한다. 칸 권한을 통과했어도 교직원 글·반 칸 글은 422, 같은 원 다른 보호자 글은 403이다. |
-| ⑥ 정상 응답 | 목록 200은 `{items,total,page,size}`이며 각 글은 `id`·`body`·`created_at`·`author_label` 네 칸뿐이다. author_label은 `원 이름 학부모`다. 사진·사진 수·사진 URL·작성자 ID/이름·아이 이름 필드는 없다. PATCH 200은 `{post: Post, notice}`이며 Post는 3.29 형식이다. 켤 때 notice는 `아이 이름·얼굴이 나가지 않게 확인해 주세요.`, 끌 때는 null이다. |
+| ⑥ 정상 응답 | 목록 200은 `{items,total,page,size}`이며 각 글은 `id`·`body`·`created_at`·`author_label`·`photos`·`like_count`·`liked_by_me`·`comment_count`다. author_label은 `원 이름 학부모`, photos는 3.29의 Photo 배열이다. 작성자 ID/이름·아이 이름 필드는 없다. PATCH 200은 `{post: Post, notice}`다. 켤 때 notice는 `같은 동네 다른 원 학부모에게 이 글과 사진이 보여요.`, 끌 때는 null이다. |
 | ⑦ 오류 응답 | 401 UNAUTHENTICATED, 403 FORBIDDEN(목록의 교직원·연결 없는 보호자, 공개 변경의 칸 권한·작성자 거부), 404 NOT_FOUND(PATCH의 다른 원·없는 글·숨김·삭제 글), 422 VALIDATION_FAILED(입력·공개 대상 부적합). 빈 동네 목록은 오류가 아니다. |
 | ⑧ 저장·이력 | 0023의 `feed_posts.share_neighborhood` 기본값은 false다. 실제 값이 바뀔 때만 events에 `neighborhood_shared`·`neighborhood_unshared`와 글 ID·trace_id를 남긴다. 같은 값 재요청은 이력을 더하지 않는다. 기존 글쓴이 삭제·글쓴이 원 원장 숨김을 그대로 적용한다. |
 
-본문은 이름을 자동으로 가리지 않고 그대로 나간다. 따라서 공개를 켜기 전에 위 안내를 화면에 보여 주고 글을 확인하게 한다. 동네 글의 ID를 받아도 다른 원의 글 상세·앨범·사진 파일·숨김·삭제 권한은 생기지 않는다. 다른 원 글 신고 API는 이번 범위에 없다.
+본문은 이름을 자동으로 가리지 않고 그대로 나간다. 따라서 공개를 켜기 전에 위 안내를 화면에 보여 주고 글을 확인하게 한다. 동네에 보이는 글의 사진 파일은 같은 보호자에게 인증 뒤 열리고, 동네 공개를 끄거나 글을 숨기거나 지우면 404다. 사진에 다른 집 아이가 표시되어 있어도 그대로 보여 주며 얼굴을 가리지 않는다. 다른 원의 글 상세·앨범·숨김·삭제 권한은 그대로 404다. 다른 원 글 신고 API는 이번 범위에 없다.
 
 데모 본원의 `parent01`은 가상 이웃 원의 공개 글 2개를, 이웃 원의 `neighbor01`은 본원의 공개 글 1개를 본다. 비밀번호는 기존 데모 값이다. 사람별 QA 원도 같은 방식의 이웃 원과 `<tag>.neighbor01` 계정을 쓰며, 동네 값을 `가상동네:<tag>`로 나눠 다른 사람의 QA 글과 섞이지 않는다. 시드를 다시 넣어도 공개 해제·숨김·삭제를 되돌리지 않는다.
 
@@ -2085,7 +2090,7 @@ Authorization: Bearer <같은 동네 다른 원 보호자 토큰>
 ```
 
 ```json
-{"items":[{"id":"00000000-0000-4000-8000-000000000e06","body":"가상동네 도서관에서 책을 읽어요.","created_at":"2026-11-30T09:00:00+09:00","author_label":"가상 새싹유치원 학부모"}],"total":2,"page":1,"size":1}
+{"items":[{"id":"00000000-0000-4000-8000-000000000e06","body":"가상동네 도서관에서 책을 읽어요.","created_at":"2026-11-30T09:00:00+09:00","author_label":"가상 새싹유치원 학부모","photos":[],"like_count":0,"liked_by_me":false,"comment_count":0}],"total":2,"page":1,"size":1}
 ```
 
 ### 3.43 [제안] 우리 아이 성장 영상 — API 80~82
@@ -2124,6 +2129,40 @@ Authorization: Bearer <그 아이 보호자 토큰>
 ```json
 {"id":"00000000-0000-4000-8000-00000000a001","child_id":"00000000-0000-4000-8000-000000000501","status":"queued","created_at":"2026-11-30T09:00:00+09:00","size_bytes":null,"error":null,"file_url":null}
 ```
+
+### 3.44 [제안] 글에 좋아요 남기기 — API 83~84
+
+보호자가 반·원·동네 칸에서 읽던 글의 좋아요를 누르면 숫자가 하나 늘고 내 버튼이 켜진다. 다시 누른 요청이 겹쳐도 한 사람당 한 번만 세며, 취소하면 내 좋아요만 빠진다.
+
+| 칸 | 내용 |
+| --- | --- |
+| ① 호출 목적 | 지금 볼 수 있는 글에 좋아요를 남기거나 내 좋아요를 취소한다. |
+| ② 요청 헤더 | JWT 필수. 요청 본문은 없다. |
+| ③ 경로·쿼리 | `PUT /api/v1/posts/{post_id}/like`, `DELETE /api/v1/posts/{post_id}/like`. post_id는 UUID이며 쿼리는 없다. |
+| ④ 요청 본문 | 없다. 사용자는 토큰에서 정한다. |
+| ⑤ 검증·권한 | 반·원은 3.29의 현재 칸 권한, 다른 원 글은 3.42의 현재 동네 공개 권한을 검사한다. 같은 동네·연결된 아이가 있는 보호자만 다른 원 공개 글에 반응한다. 숨김·삭제 글과 공개 해제 뒤의 다른 원 글은 404다. |
+| ⑥ 정상 응답 | 200 `{like_count,liked_by_me,comment_count}`. PUT 중복·이미 취소한 DELETE도 성공하며 현재 수치를 준다. 이 세 칸은 반·원·동네 목록과 글 상세·생성·숨김·공개 변경 응답에도 있다. |
+| ⑦ 오류 응답 | 401 UNAUTHENTICATED, 같은 원 칸 권한 부족은 403 FORBIDDEN, 없는 글·숨김·삭제·다른 원 권한 부족은 404 NOT_FOUND, UUID 형식 오류는 422 VALIDATION_FAILED. |
+| ⑧ 저장·이력 | 0025의 feed_likes에 누른 사람의 원·사용자와 글 ID를 저장한다. UNIQUE(post_id,user_id)와 글 행 잠금으로 중복을 막는다(mock은 저장소 잠금). 실제 변화만 feed_liked·feed_unliked 이력에 남긴다. |
+
+### 3.45 [제안] 댓글 나누기 — API 85~87
+
+글을 읽은 사람이 댓글을 쓰면 글쓴이에게 '내 글에 새 댓글이 달렸어요' 알림이 간다. 같은 원 사람의 댓글에는 표시 이름이 보이고, 다른 원 사람은 '원 이름 학부모'로 보인다. 본인이 쓴 댓글과 그 글이 속한 원 원장은 댓글을 지울 수 있다.
+
+| 칸 | 내용 |
+| --- | --- |
+| ① 호출 목적 | 지금 볼 수 있는 글에 댓글을 쓰고 읽으며, 본인 또는 글의 원 원장이 지운다. |
+| ② 요청 헤더 | JWT 필수. 쓰기는 Content-Type: application/json. |
+| ③ 경로·쿼리 | `GET·POST /api/v1/posts/{post_id}/comments`, `DELETE /api/v1/comments/{comment_id}`. UUID. 목록 page=1·size=20(최대 100), created_at·id 오름차순 고정이다. |
+| ④ 요청 본문 | POST만 `{body}` 1~1000자이며 공백만 있는 글은 422다. 그 외 요청에는 본문이 없다. |
+| ⑤ 검증·권한 | 읽기·쓰기·삭제 모두 3.44와 같은 현재 글 권한을 먼저 검사한다. 삭제는 댓글 작성자 본인 또는 글이 속한 원의 원장만 허용한다. 다른 사람은 403이며 다른 원 원장은 404다. |
+| ⑥ 정상 응답 | POST 201 `{comment}`, GET 200 `{items,total,page,size}`, DELETE 204. Comment는 id·post_id·body·created_at·author_label·can_delete다. 읽는 사람과 댓글 작성자가 같은 원이면 display_name, 다른 원이면 원 이름 학부모를 준다. 작성자 ID는 응답에 넣지 않는다. |
+| ⑦ 오류 응답 | 401 UNAUTHENTICATED, 칸·삭제 권한 거부는 403 FORBIDDEN, 없는/지운 댓글·숨김/삭제 글·다른 원 접근 거부는 404 NOT_FOUND, 본문·UUID·목록 인자 오류는 422 VALIDATION_FAILED. |
+| ⑧ 저장·이력 | 0025의 feed_comments에 댓글 쓴 사람의 원·글·작성자·본문·시각을 저장하고 deleted_at으로 소프트 삭제한다. 목록·comment_count는 지운 댓글을 뺀다. feed_comment_created·feed_comment_deleted 이력은 글·댓글 ID와 trace_id만 담는다. 글쓴이에게 기존 notifications 저장 방식으로 kind=feed_comment·subject_type=feed_post·subject_id=글 ID 알림을 한 번 저장하며 자기 댓글은 제외한다. 알림에는 댓글 본문·이름을 넣지 않고 기존 알림 시간 설정을 따른다. |
+
+QA 원 초기화는 새 두 표를 글·사용자보다 먼저 지운다. 글을 실제 삭제할 때 다른 원 사람의 반응도 FK로 함께 지운다. 퇴소는 기존처럼 보호자 연결을 끝내며, 다른 아이 연결이 없으면 다음 요청부터 반응도 닫힌다. 좋아요·댓글 기록은 유지하고 계정을 비활성화하지 않는 기존 퇴소 방식을 따른다.
+
+공유하기는 화면에서 사진 파일·글을 휴대폰 공유 창으로 넘긴다. 서버 공유 API와 다른 원 글 신고 API는 이번 범위에 없다.
 
 ## 4. 검증과 권한 규칙
 
@@ -2651,7 +2690,8 @@ Beat는 1분마다 시작이 하루 이내인 확정 예약을 읽고, 그중 �
 | `notification.kind` · `read_at` | `notifications.kind` · `read_at` | 같음 |
 | `completed_unconfirmed` 등 원장 현황 숫자 | `director_overview` 뷰 | 뷰의 칸 이름 그대로 |
 | 피드 글·사진·아이 표시·공개 범위 | `feed_posts` · `feed_photos` · `feed_photo_children` · `children.photo_scope` | 3.29. 사진 바이트는 파일로 두고, file_url은 인증 API 주소로 계산함 |
-| `post.share_neighborhood` · 동네 `author_label` | `feed_posts.share_neighborhood` · `organizations.name` | 3.42. 공개 기본값 false, 원 이름 뒤에 학부모를 붙임. 동네 응답은 Post와 다른 네 칸 형식 |
+| 좋아요·내 좋아요·댓글 수 | `feed_likes` · 미삭제 `feed_comments` 집계 | 3.44·3.45. 반·원·동네·상세에 같은 세 칸 |
+| `post.share_neighborhood` · 동네 `author_label` | `feed_posts.share_neighborhood` · `organizations.name` | 3.42. 공개 기본값 false, 원 이름 뒤에 학부모를 붙임. 동네 응답은 사진·반응 건수와 원 이름 학부모 표시를 포함 |
 | 성장 영상 `id`·`child_id`·`status`·`created_at`·`size_bytes`·`error` | `growth_videos`의 같은 이름 칸 | 3.43. file_url은 done일 때만 계산. 내부 photo_ids·storage_path·requester_id는 응답에서 제외 |
 | `trace_id` · `X-Request-ID` | `events.detail->>'trace_id'` | 칸을 따로 두지 않고 이력 `detail`에 넣음 |
 
@@ -2765,3 +2805,4 @@ MVP 설정값은 서버 설정(`.env`)으로 관리한다. `.env.example`에는 
 | v0.13.7 | 2026-11-27 | [QA 전용] 사람별 QA 원 시드·전체 초기화 API 72·요청 trace API 73·배포 정보 API 74(3.40), QA 안내서를 더함. 목록 74개(DB 연결 35·제안 39) | 태웅 |
 | v0.13.8 | 2026-11-27 | [제안] 아이 프로필 사진 API 75·급식 참고 사진 API 76·77(3.41)을 더하고, 반 아이 목록·내 정보·로그인의 아이에 profile_photo를 더함. 프론트가 임시로 쓰던 데모 아이 ID 고정 사진·다른 기관 공개 식단 사진을 서버 사진으로 바꿈. 목록 77개(DB 연결 35·제안 42) | 태웅 |
 | v0.14 | 2026-11-30 | [제안] T60 동네 공개 API 78~79(3.42)·성장 영상 API 80~82(3.43)를 더함. 3.29에 동네 칸·공개 기본값·가상 이웃 시드, 6장에 영상 상태·작업 재사용, 7~8장에 저장 대응·시험 설정을 반영함. 동네 사진·식별정보 제외, 보호자 영상 권한·사진 변경 만료·퇴소 삭제를 설명함. 목록 82개(DB 연결 35·제안 47), 화면 연결·다른 원 글 신고는 후속 | 태웅 |
+| v0.15 | 2026-11-30 | [제안] 동네 사진·인증 파일·공개 안내를 현재 동작으로 맞추고, 좋아요·댓글 API 83~87(3.44·3.45)과 응답 건수·작성자 표시·글쓴이 알림·QA 정리(0025)를 설명함. 목록 87개(DB 연결 35·제안 52), 공유하기는 화면 후속 | 태웅 |

@@ -11,6 +11,7 @@ NOTIFICATION_TITLES = {
     "sent_or_booked": "답변 도착", "parent_confirmed": "학부모가 확인했어요 · 처리 완료를 눌러 주세요",
     "completed": "처리 완료", "rejected": "처리할 수 없는 요청이에요", "note_sent": "오늘 알림장",
     "note_corrected": "알림장이 고쳐졌어요",
+    "feed_comment": "내 글에 새 댓글이 달렸어요",
     "slot_hold_expired": "잡아 둔 시간이 풀렸어요", "hold_resumed": "보류 카드가 재개됐어요",
     "care_requested": "투약·귀가 요청이 왔어요", "care_confirmed": "선생님이 요청을 확인했어요",
     "parent_message": "학부모가 글을 더 남겼어요",

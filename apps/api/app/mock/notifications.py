@@ -13,7 +13,7 @@ from app.mock.records import Notification
 
 
 
-def create(ev, recipient_id, kind, body=None, subject_id=None, *, dedupe_key=None):
+def create(ev, recipient_id, kind, body=None, subject_id=None, *, dedupe_key=None, subject_type="daily_note"):
     state = store.state()
     recipient = state.users.get(recipient_id)
     if recipient is None or recipient.org_id != ev.org_id:
@@ -26,7 +26,7 @@ def create(ev, recipient_id, kind, body=None, subject_id=None, *, dedupe_key=Non
         id=state.next_int(), org_id=ev.org_id, recipient_id=recipient_id, kind=kind,
         title=notification_title(kind, req.type if req else None),
         body=body, dedupe_key=key, request_id=ev.request_id, card_id=ev.card_id,
-        subject_type="daily_note" if subject_id else None, subject_id=subject_id, created_at=ev.created_at,
+        subject_type=subject_type if subject_id else None, subject_id=subject_id, created_at=ev.created_at,
         deliver_after=deliver_after(ev.created_at, recipient.role, req.risk_level if req else None,
                                     req.risk_category if req else None, request_type=req.type if req else None,
                                     user_id=recipient_id, lookup=notification_settings.get))

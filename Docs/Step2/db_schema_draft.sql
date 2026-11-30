@@ -1,8 +1,8 @@
--- 유치온 DB 스키마 초안 (T09) · 문서 버전 v0.27 (보호자 확인 돌봄 메모·하루 중 기록·알림장 답장 11/26, 개인 알림 시간 11/27 반영)
+-- 유치온 DB 스키마 초안 (T09) · 문서 버전 v0.30 (동네 공개·성장 영상·좋아요와 댓글 11/30 반영)
 -- 설계서: Docs/Step2/DB_스키마_설계서.md
--- 이 파일은 최종 설계 모양이다. 실제 적용은 apps/api/migrations의 0001~0020을 차례로 적용한다.
+-- 이 파일은 최종 설계 모양이다. 실제 적용은 apps/api/migrations의 0001~0025를 차례로 적용한다.
 -- 대상: PostgreSQL 16 + pgvector 0.8 (compose.yaml의 pgvector/pgvector:pg16). Supabase는 쓰지 않는다(설계서 5.1)
--- 기관 경계: 기관에 속한 표끼리는 (id, org_id) 짝으로 참조해서 다른 원 행을 섞어 넣으면 DB가 거부한다
+-- 기관 경계: 기관에 속한 표끼리는 (id, org_id) 짝으로 참조한다. 동네 글의 반응은 글 ID와 반응한 사람의 원을 따로 잇는다
 
 CREATE EXTENSION IF NOT EXISTS vector;      -- 문서 조각 임베딩
 CREATE EXTENSION IF NOT EXISTS btree_gist;  -- 상담실·담임 시간 겹침 막기(EXCLUDE)
@@ -382,7 +382,8 @@ CREATE TABLE events (
                                    'feed_post_created', 'feed_post_deleted', 'feed_post_hidden', 'photo_scope_changed',
                                    'message_added', 'out_of_scope_answered', 'cancelled', 'care_updated',
                                    'daily_note_corrected', 'slot_conflict_reproposed', 'report_acknowledged', 'consent_agreed',
-                                   'neighborhood_shared', 'neighborhood_unshared')),
+                                   'neighborhood_shared', 'neighborhood_unshared',
+                                   'feed_liked', 'feed_unliked', 'feed_comment_created', 'feed_comment_deleted')),
     -- 시스템이 한 일(보류 예정일 자동 재개, 상담 시간 잡아 두기 풀림)은 actor_type = 'system', actor_id = NULL
     from_status  text,
     to_status    text,
@@ -650,7 +651,7 @@ CREATE TABLE notifications (
     recipient_id  uuid NOT NULL,
     request_id    uuid,
     card_id       uuid,
-    subject_type  text CHECK (subject_type IN ('daily_note')),  -- 요청·카드가 아닌 대상(알림장)
+    subject_type  text CHECK (subject_type IN ('daily_note', 'feed_post')),  -- 알림장·피드 글
     subject_id    uuid,
     -- T04 9장 알림 시점 11가지 + 계약표 6장 기본값 2가지(⑥ 상담 시간 잡아 두기 풀림, ⑨ 보류 자동 재개)
     -- T48 상담 예정 종료 10분 전·명시된 지연의 대체 시간 제안 2가지 추가(v0.13)
@@ -661,7 +662,7 @@ CREATE TABLE notifications (
                                   'completed', 'rejected', 'note_sent',
                                   'slot_hold_expired', 'hold_resumed',
                                   'consultation_ending', 'consultation_delayed', 'care_requested', 'care_confirmed',
-                                  'parent_message', 'reassigned', 'consultation_booked', 'note_corrected', 'cancelled', 'care_rejected', 'memory_candidate')),
+                                  'parent_message', 'reassigned', 'consultation_booked', 'note_corrected', 'cancelled', 'care_rejected', 'memory_candidate', 'feed_comment')),
     title         text NOT NULL,
     body          text,
     dedupe_key    text NOT NULL UNIQUE,    -- 요청 이력 또는 상담 예약·종류·수신자 키(설계서 2.6). 같은 알림 두 번 안 감
@@ -853,3 +854,24 @@ CREATE TABLE growth_videos (
         FOREIGN KEY (requester_id,org_id) REFERENCES users(id,org_id)
     );
 CREATE UNIQUE INDEX growth_videos_active_idx ON growth_videos(child_id) WHERE status IN ('queued','running');
+
+-- 글쓴이 원과 다른 원의 반응도 글 ID로 연결해요. org_id는 반응한 사람의 원이에요.
+CREATE TABLE feed_likes (
+    org_id uuid NOT NULL REFERENCES organizations(id),
+    post_id uuid NOT NULL REFERENCES feed_posts(id) ON DELETE CASCADE,
+    user_id uuid NOT NULL,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    UNIQUE (post_id,user_id),
+    FOREIGN KEY (user_id,org_id) REFERENCES users(id,org_id) ON DELETE CASCADE
+);
+CREATE TABLE feed_comments (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    org_id uuid NOT NULL REFERENCES organizations(id),
+    post_id uuid NOT NULL REFERENCES feed_posts(id) ON DELETE CASCADE,
+    author_id uuid NOT NULL,
+    body text NOT NULL CHECK (char_length(body) BETWEEN 1 AND 1000 AND btrim(body) <> ''),
+    created_at timestamptz NOT NULL DEFAULT now(),
+    deleted_at timestamptz,
+    FOREIGN KEY (author_id,org_id) REFERENCES users(id,org_id) ON DELETE CASCADE
+);
+CREATE INDEX feed_comments_post_time_idx ON feed_comments(post_id,created_at,id) WHERE deleted_at IS NULL;

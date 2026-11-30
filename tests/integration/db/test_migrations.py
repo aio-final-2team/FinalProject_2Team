@@ -21,7 +21,7 @@ from app.mock import seed
 from db.seeds.demo import seed_demo
 
 ROOT = Path(__file__).resolve().parents[3]
-HEAD_CATALOG = {"tables": 35, "views": 2, "triggers": 2, "foreign_keys": 77, "columns": 340}
+HEAD_CATALOG = {"tables": 37, "views": 2, "triggers": 2, "foreign_keys": 83, "columns": 351}
 
 
 def catalog(connection):
@@ -80,7 +80,7 @@ def test_upgrade_downgrade_upgrade(db_engine, alembic_config):
     command.upgrade(alembic_config, "head")
     with db_engine.connect() as connection:
         assert dict(catalog(connection)) == first_catalog
-        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0024"
+        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0025"
     assert schema_dump() == first_dump
 
     # 최신 설계를 직접 적용한 스키마도 마이그레이션 head와 같아야 한다.
@@ -141,7 +141,7 @@ def test_child_memos_backfill_constraints_and_revision_round_trip(db_engine, ale
     command.upgrade(alembic_config, "head")
     with db_engine.begin() as connection:
         assert dict(catalog(connection)) == HEAD_CATALOG
-        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0024"
+        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0025"
         assert dict(connection.execute(text("SELECT * FROM daily_note_inputs WHERE id=:id"),
                                        {"id": before["id"]}).mappings().one()) == {**before, "child_memos": []}
         connection.execute(text("DELETE FROM daily_note_inputs"))
@@ -677,3 +677,41 @@ def test_growth_video_migration_constraints_and_roundtrip(seeded_db, alembic_con
     with seeded_db.connect() as connection:
         assert dict(catalog(connection)) == HEAD_CATALOG
         assert connection.scalar(text("SELECT count(*) FROM growth_videos")) == 0
+
+
+def test_feed_engagement_migration_constraints_cascades_and_roundtrip(seeded_db, alembic_config):
+    command.downgrade(alembic_config, "0024")
+    seeded_db.dispose()
+    previous = schema_dump()
+    command.upgrade(alembic_config, "head")
+    with seeded_db.begin() as connection:
+        args = {"org": seed.NEIGHBORHOOD_ORG, "post": seed.demo_id("e05"), "user": seed.NEIGHBORHOOD_PARENT}
+        like = text("INSERT INTO feed_likes(org_id,post_id,user_id) VALUES (:org,:post,:user)")
+        comment = text("INSERT INTO feed_comments(org_id,post_id,author_id,body) VALUES (:org,:post,:user,:body) RETURNING id")
+        connection.execute(like, args)
+        cid = connection.scalar(comment, {**args, "body": "[TEST] 다른 원 댓글"})
+        with pytest.raises(IntegrityError), connection.begin_nested():
+            connection.execute(like, args)
+        for changes in ({"org": seed.ORG}, {"post": uuid4()}):
+            with pytest.raises(IntegrityError), connection.begin_nested():
+                connection.execute(like, {**args, **changes})
+            with pytest.raises(IntegrityError), connection.begin_nested():
+                connection.execute(comment, {**args, "body": "[TEST] 기관 FK", **changes})
+        for body in (None, "", " ", "가" * 1001):
+            with pytest.raises(IntegrityError), connection.begin_nested():
+                connection.execute(comment, {**args, "body": body})
+        for action in ("feed_liked", "feed_unliked", "feed_comment_created", "feed_comment_deleted"):
+            connection.execute(text("INSERT INTO events(org_id,actor_type,action) VALUES (:org,'system',:a)"), {**args, "a": action})
+        connection.execute(text("""INSERT INTO notifications(org_id,recipient_id,kind,title,dedupe_key,subject_type,subject_id)
+            VALUES (:org,:user,'feed_comment','[TEST] 댓글','feed_comment:test','feed_post',:post)"""), args)
+        # 다른 원 사람의 반응도 글을 실제로 정리할 때 FK로 함께 지워요.
+        connection.execute(text("DELETE FROM feed_posts WHERE id=:post"), args)
+        assert connection.scalar(text("SELECT count(*) FROM feed_likes")) == 0
+        assert connection.scalar(text("SELECT count(*) FROM feed_comments WHERE id=:id"), {"id": cid}) == 0
+    command.downgrade(alembic_config, "0024")
+    seeded_db.dispose()
+    assert schema_dump() == previous
+    with seeded_db.connect() as connection:
+        assert connection.scalar(text("SELECT count(*) FROM events WHERE action LIKE 'feed_comment_%' OR action IN ('feed_liked','feed_unliked')")) == 0
+        assert connection.scalar(text("SELECT count(*) FROM notifications WHERE kind='feed_comment'")) == 0
+    command.upgrade(alembic_config, "head")

@@ -10,6 +10,7 @@ from app.core import feed as rules, media
 from app.core.db import transaction
 from app.core.errors import ApiError
 from app.core.request_id import active_trace_id
+from app.modules.notifications.notifications import enqueue
 
 log = logging.getLogger(__name__)
 
@@ -73,6 +74,91 @@ def neighborhood_photos(connection, post_ids):
     """), {"ids": post_ids}).mappings()]
 
 
+def engagement(connection, user, post_id):
+    return dict(connection.execute(text("""
+        SELECT (SELECT count(*) FROM feed_likes WHERE post_id=:post) AS like_count,
+          EXISTS(SELECT 1 FROM feed_likes WHERE post_id=:post AND user_id=:user) AS liked_by_me,
+          (SELECT count(*) FROM feed_comments WHERE post_id=:post AND deleted_at IS NULL) AS comment_count
+    """), {"post": post_id, "user": user.id}).mappings().one())
+
+
+def view(connection, user, post, photos, children):
+    return rules.post_view(user, post, photos, children) | engagement(connection, user, post["id"])
+
+
+def interaction_post(connection, user, post_id, lock=False):
+    own = connection.scalar(text("SELECT org_id FROM feed_posts WHERE id=:id"), {"id": post_id})
+    if own == user.org_id:
+        return checked(connection, user, post_id, lock=lock)[0]
+    region = connection.scalar(text("SELECT region FROM organizations WHERE id=:org"), {"org": user.org_id})
+    post = None
+    if user.role == "parent" and region and region.strip():
+        post = connection.execute(text("SELECT p.* " + NEIGHBORHOOD_SOURCE + """
+            AND p.id=:post AND EXISTS(SELECT 1 FROM child_guardians WHERE org_id=:org AND user_id=:user)
+        """ + (" FOR UPDATE OF p" if lock else "")),
+            {"org": user.org_id, "region": region, "post": post_id, "user": user.id}).mappings().one_or_none()
+    if post is None:
+        deny(user, post_id, 404)
+    return post
+
+
+def like(user, post_id, value):
+    with transaction() as connection:
+        interaction_post(connection, user, post_id, lock=True)
+        args = {"org": user.org_id, "post": post_id, "user": user.id}
+        sql = ("INSERT INTO feed_likes(org_id,post_id,user_id) VALUES (:org,:post,:user) "
+               "ON CONFLICT (post_id,user_id) DO NOTHING" if value else
+               "DELETE FROM feed_likes WHERE post_id=:post AND user_id=:user")
+        if connection.execute(text(sql), args).rowcount:
+            record(connection, user, "feed_liked" if value else "feed_unliked", post_id=str(post_id))
+        return engagement(connection, user, post_id)
+
+
+def comment_view(connection, user, post, comment):
+    author = connection.execute(text("SELECT u.display_name,o.name FROM users u "
+        "JOIN organizations o ON o.id=u.org_id WHERE u.id=:id"), {"id": comment["author_id"]}).mappings().one()
+    return rules.comment_view(user, post, comment, author["display_name"], author["name"])
+
+
+def comments(user, post_id, page, size):
+    with transaction() as connection:
+        post = interaction_post(connection, user, post_id)
+        args = {"post": post_id, "size": size, "offset": min((page-1)*size, 2**63-1)}
+        source = "FROM feed_comments WHERE post_id=:post AND deleted_at IS NULL"
+        total = connection.scalar(text("SELECT count(*) " + source), args)
+        rows = connection.execute(text("SELECT * " + source + " ORDER BY created_at,id LIMIT :size OFFSET :offset"), args)
+        return {"items": [comment_view(connection, user, post, r) for r in rows.mappings()],
+                "total": total, "page": page, "size": size}
+
+
+def comment(user, post_id, body):
+    with transaction() as connection:
+        post = interaction_post(connection, user, post_id, lock=True)
+        row = connection.execute(text("""INSERT INTO feed_comments(org_id,post_id,author_id,body)
+            VALUES (:org,:post,:author,:body) RETURNING *"""),
+            {"org": user.org_id, "post": post_id, "author": user.id, "body": body}).mappings().one()
+        record(connection, user, "feed_comment_created", post_id=str(post_id), comment_id=str(row["id"]))
+        if post["author_id"] != user.id:
+            enqueue(connection, {"id": row["id"], "org_id": post["org_id"], "card_id": None,
+                "created_at": row["created_at"]}, None, post["author_id"], "feed_comment",
+                subject_id=post_id, subject_type="feed_post", dedupe_key=f"feed_comment:{row['id']}")
+        return comment_view(connection, user, post, row)
+
+
+def delete_comment(user, comment_id):
+    with transaction() as connection:
+        row = connection.execute(text("SELECT * FROM feed_comments WHERE id=:id AND deleted_at IS NULL"),
+                                 {"id": comment_id}).mappings().one_or_none()
+        if row is None:
+            deny(user, comment_id, 404)
+        post = interaction_post(connection, user, row["post_id"], lock=True)
+        if not rules.can_delete_comment(user, post, row):
+            deny(user, comment_id)
+        if connection.execute(text("UPDATE feed_comments SET deleted_at=now() WHERE id=:id AND deleted_at IS NULL"),
+                              {"id": comment_id}).rowcount:
+            record(connection, user, "feed_comment_deleted", post_id=str(post["id"]), comment_id=str(comment_id))
+
+
 def posts(connection, user, lane, target_id, *, page=None, size=None, sort="-created_at"):
     order = "DESC" if sort.startswith("-") else "ASC"
     # PostgreSQL OFFSET은 bigint예요. 그보다 큰 페이지도 기존처럼 빈 목록으로 답해요.
@@ -100,7 +186,7 @@ def listing(user, lane, target_id, page, size, sort):
         grouped = {p["id"]: [] for p in rows}
         for photo in photos(connection, user.org_id, list(grouped)):
             grouped[photo["post_id"]].append(photo)
-        return {"items": [rules.post_view(user, p, grouped[p["id"]], children) for p in rows],
+        return {"items": [view(connection, user, p, grouped[p["id"]], children) for p in rows],
                 "total": total, "page": page, "size": size}
 
 
@@ -120,7 +206,7 @@ def neighborhood(user, page, size, sort):
         grouped = {p["id"]: [] for p in rows}
         for photo in neighborhood_photos(connection, list(grouped)):
             grouped[photo["post_id"]].append(photo)
-        return {"items": [rules.neighborhood_view(p, p["name"], grouped[p["id"]]) for p in rows],
+        return {"items": [rules.neighborhood_view(p, p["name"], grouped[p["id"]]) | engagement(connection, user, p["id"]) for p in rows],
                 "total": total, "page": page, "size": size}
 
 
@@ -135,7 +221,7 @@ def share_neighborhood(user, post_id, value):
                                {"value": value, "id": post_id, "org": user.org_id})
             record(connection, user, "neighborhood_shared" if value else "neighborhood_unshared", post_id=str(post_id))
             post["share_neighborhood"] = value
-        return rules.post_view(user, post, photos(connection, user.org_id, [post_id]), children)
+        return view(connection, user, post, photos(connection, user.org_id, [post_id]), children)
 
 
 def create(user, lane, target_id, body, uploads):
@@ -163,7 +249,7 @@ def create(user, lane, target_id, body, uploads):
                         INSERT INTO feed_photo_children(photo_id,org_id,child_id) VALUES (:photo,:org,:child)
                     """), {"photo": photo_id, "org": user.org_id, "child": child_id})
             record(connection, user, "feed_post_created", post_id=str(post["id"]))
-            result = rules.post_view(user, post, photos(connection, user.org_id, [post["id"]]), children)
+            result = view(connection, user, post, photos(connection, user.org_id, [post["id"]]), children)
         return result
     except Exception:
         for name in saved:
@@ -174,7 +260,7 @@ def create(user, lane, target_id, body, uploads):
 def detail(user, post_id):
     with transaction() as connection:
         post, children = checked(connection, user, post_id)
-        return rules.post_view(user, post, photos(connection, user.org_id, [post_id]), children)
+        return view(connection, user, post, photos(connection, user.org_id, [post_id]), children)
 
 
 def album(user, lane, target_id, child_id, page, size, sort):
@@ -240,7 +326,7 @@ def hide(user, post_id):
                                {"id": post_id, "org": user.org_id})
             post["status"] = "hidden"
             record(connection, user, "feed_post_hidden", post_id=str(post_id))
-        return rules.post_view(user, post, photos(connection, user.org_id, [post_id]), children)
+        return view(connection, user, post, photos(connection, user.org_id, [post_id]), children)
 
 
 def photo_scope(user, child_id, value=None):

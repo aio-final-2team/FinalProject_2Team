@@ -259,7 +259,7 @@ def test_info_is_public_allowlisted_and_reports_deployment(client, qa_db, monkey
     response = client.get(BASE + "/qa/info")
     assert response.status_code == 200
     info = response.json()
-    assert info["commit"] == "[TEST] abc123" and info["migration"] == "0024"
+    assert info["commit"] == "[TEST] abc123" and info["migration"] == "0025"
     assert info["deployed_at"] == "2026-11-27T12:00:00+09:00" and info["data_backend"] == "db"
     assert info["qa_orgs"] == list(QA_ORGS)
     assert not any(word in response.text.lower() for word in ("password", "secret", "key", "postgresql"))
@@ -299,3 +299,23 @@ def test_empty_password_or_disabled_seed_leaves_demo_intact(seeded_db, monkeypat
         with transaction() as connection:
             seed_demo(connection)
         assert snapshot(seed.ORG) == before
+
+
+def test_feed_reactions_qa_reset_cleans_cross_org_references_and_keeps_other_pairs(client, qa_db):
+    with transaction() as connection:
+        for tag in ("sj", "ym"):
+            args = {"org": qa_id(tag, seed.NEIGHBORHOOD_ORG), "post": qa_id(tag, seed.demo_id("e05")),
+                    "user": qa_id(tag, seed.NEIGHBORHOOD_PARENT)}
+            connection.execute(text("INSERT INTO feed_likes(org_id,post_id,user_id) VALUES (:org,:post,:user)"), args)
+            connection.execute(text("INSERT INTO feed_comments(org_id,post_id,author_id,body) VALUES (:org,:post,:user,'[TEST] 이웃 댓글')"), args)
+            own = {"org": qa_id(tag, seed.ORG), "post": qa_id(tag, seed.demo_id("e06")), "user": qa_id(tag, seed.PARENT)}
+            connection.execute(text("INSERT INTO feed_likes(org_id,post_id,user_id) VALUES (:org,:post,:user)"), own)
+            connection.execute(text("INSERT INTO feed_comments(org_id,post_id,author_id,body) VALUES (:org,:post,:user,'[TEST] 본원 댓글')"), own)
+    others = {org: snapshot(org) for org in (qa_id("ym", seed.ORG), qa_id("ym", seed.NEIGHBORHOOD_ORG))}
+    response = client.post(RESET, headers=login(client, role="parent01"))
+    assert response.status_code == 200, response.text
+    assert response.json()["deleted"]["feed_likes"] == response.json()["deleted"]["feed_comments"] == 1
+    for org in (qa_id("sj", seed.ORG), qa_id("sj", seed.NEIGHBORHOOD_ORG)):
+        rows = snapshot(org)
+        assert rows["feed_likes"] == rows["feed_comments"] == []
+    assert {org: snapshot(org) for org in others} == others

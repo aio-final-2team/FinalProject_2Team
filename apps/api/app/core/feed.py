@@ -60,6 +60,16 @@ def check_sharing(user, post, author_role, deny):
         deny(403)
 
 
+def can_delete_comment(user, post, comment):
+    return comment["author_id"] == user.id or (user.role == "director" and post["org_id"] == user.org_id)
+
+
+def comment_view(user, post, comment, name, org_name):
+    return {key: comment[key] for key in ("id", "post_id", "body", "created_at")} | {
+        "author_label": name if comment["org_id"] == user.org_id else f"{org_name} 학부모",
+        "can_delete": can_delete_comment(user, post, comment)}
+
+
 def page(items, page, size, sort):
     items.sort(key=lambda row: (row["created_at"], row["id"]), reverse=sort.startswith("-"))
     return {"items": items[(page-1)*size:page*size], "total": len(items), "page": page, "size": size}

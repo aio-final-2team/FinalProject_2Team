@@ -3123,6 +3123,258 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: Unprocessable Entity
+  /api/v1/posts/{post_id}/like:
+    put:
+      tags:
+      - '[제안] 피드·앨범'
+      summary: Like
+      operationId: like_api_v1_posts__post_id__like_put
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: post_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Post Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Engagement'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not Found
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unprocessable Entity
+    delete:
+      tags:
+      - '[제안] 피드·앨범'
+      summary: Unlike
+      operationId: unlike_api_v1_posts__post_id__like_delete
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: post_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Post Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Engagement'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not Found
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unprocessable Entity
+  /api/v1/posts/{post_id}/comments:
+    get:
+      tags:
+      - '[제안] 피드·앨범'
+      summary: Comments
+      operationId: comments_api_v1_posts__post_id__comments_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: post_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Post Id
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          default: 1
+          title: Page
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 100
+          minimum: 1
+          default: 20
+          title: Size
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommentList'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not Found
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unprocessable Entity
+    post:
+      tags:
+      - '[제안] 피드·앨범'
+      summary: Comment
+      operationId: comment_api_v1_posts__post_id__comments_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: post_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Post Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CommentBody'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommentResponse'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not Found
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unprocessable Entity
+  /api/v1/comments/{comment_id}:
+    delete:
+      tags:
+      - '[제안] 피드·앨범'
+      summary: Delete Comment
+      operationId: delete_comment_api_v1_comments__comment_id__delete
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: comment_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Comment Id
+      responses:
+        '204':
+          description: Successful Response
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not Found
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unprocessable Entity
   /api/v1/photos/{photo_id}/file:
     get:
       tags:
@@ -5448,6 +5700,82 @@ components:
       - id
       - name
       title: ClassroomView
+    CommentBody:
+      properties:
+        body:
+          type: string
+          maxLength: 1000
+          minLength: 1
+          pattern: \S
+          title: Body
+      additionalProperties: false
+      type: object
+      required:
+      - body
+      title: CommentBody
+    CommentList:
+      properties:
+        total:
+          type: integer
+          title: Total
+        page:
+          type: integer
+          title: Page
+        size:
+          type: integer
+          title: Size
+        items:
+          items:
+            $ref: '#/components/schemas/CommentView'
+          type: array
+          title: Items
+      type: object
+      required:
+      - total
+      - page
+      - size
+      - items
+      title: CommentList
+    CommentResponse:
+      properties:
+        comment:
+          $ref: '#/components/schemas/CommentView'
+      type: object
+      required:
+      - comment
+      title: CommentResponse
+    CommentView:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+        post_id:
+          type: string
+          format: uuid
+          title: Post Id
+        body:
+          type: string
+          title: Body
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+        author_label:
+          type: string
+          title: Author Label
+        can_delete:
+          type: boolean
+          title: Can Delete
+      type: object
+      required:
+      - id
+      - post_id
+      - body
+      - created_at
+      - author_label
+      - can_delete
+      title: CommentView
     ConfirmResponse:
       properties:
         request:
@@ -5994,6 +6322,23 @@ components:
       - input_id
       - draft_status
       title: DraftResponse
+    Engagement:
+      properties:
+        like_count:
+          type: integer
+          title: Like Count
+        liked_by_me:
+          type: boolean
+          title: Liked By Me
+        comment_count:
+          type: integer
+          title: Comment Count
+      type: object
+      required:
+      - like_count
+      - liked_by_me
+      - comment_count
+      title: Engagement
     ErrorBody:
       properties:
         code:
@@ -6624,6 +6969,15 @@ components:
       title: NeighborhoodPatch
     NeighborhoodPost:
       properties:
+        like_count:
+          type: integer
+          title: Like Count
+        liked_by_me:
+          type: boolean
+          title: Liked By Me
+        comment_count:
+          type: integer
+          title: Comment Count
         id:
           type: string
           format: uuid
@@ -6645,6 +6999,9 @@ components:
           title: Photos
       type: object
       required:
+      - like_count
+      - liked_by_me
+      - comment_count
       - id
       - body
       - created_at
@@ -7292,6 +7649,7 @@ components:
           - reassigned
           - consultation_booked
           - memory_candidate
+          - feed_comment
           title: Kind
         title:
           type: string
@@ -7577,6 +7935,15 @@ components:
       title: PostResponse
     PostView:
       properties:
+        like_count:
+          type: integer
+          title: Like Count
+        liked_by_me:
+          type: boolean
+          title: Liked By Me
+        comment_count:
+          type: integer
+          title: Comment Count
         id:
           type: string
           format: uuid
@@ -7620,6 +7987,9 @@ components:
           title: Share Neighborhood
       type: object
       required:
+      - like_count
+      - liked_by_me
+      - comment_count
       - id
       - lane
       - classroom_id

@@ -28,7 +28,13 @@ class PhotoView(BaseModel):
     file_url: str
 
 
-class PostView(BaseModel):
+class Engagement(BaseModel):
+    like_count: int
+    liked_by_me: bool
+    comment_count: int
+
+
+class PostView(Engagement):
     id: UUID
     lane: Literal["class", "org"]
     classroom_id: UUID | None
@@ -66,7 +72,7 @@ class NeighborhoodShared(PostResponse):
     notice: str | None
 
 
-class NeighborhoodPost(BaseModel):
+class NeighborhoodPost(Engagement):
     id: UUID
     body: str
     created_at: datetime
@@ -85,3 +91,25 @@ class ScopePatch(BaseModel):
 
 class ScopeResponse(ScopePatch):
     child_id: UUID
+
+
+class CommentBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    body: str = Field(min_length=1, max_length=1000, pattern=r"\S")
+
+
+class CommentView(BaseModel):
+    id: UUID
+    post_id: UUID
+    body: str
+    created_at: datetime
+    author_label: str
+    can_delete: bool
+
+
+class CommentResponse(BaseModel):
+    comment: CommentView
+
+
+class CommentList(Page):
+    items: list[CommentView]

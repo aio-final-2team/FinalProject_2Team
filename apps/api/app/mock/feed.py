@@ -6,7 +6,7 @@ from uuid import uuid4
 from app.core import feed as rules, media
 from app.core.errors import ApiError
 from app.core.request_id import active_trace_id
-from app.mock import store
+from app.mock import store, notifications
 
 log = logging.getLogger(__name__)
 
@@ -54,6 +54,80 @@ def shared_with(user, post):
             and post["status"] == "published" and not post["deleted_at"])
 
 
+def engagement(user, post_id):
+    state = store.state()
+    return {"like_count": sum(p == post_id for p, _ in state.feed_likes),
+            "liked_by_me": (post_id, user.id) in state.feed_likes,
+            "comment_count": sum(c["post_id"] == post_id and not c["deleted_at"] for c in state.feed_comments.values())}
+
+
+def view(user, post, photos, children):
+    return rules.post_view(user, post, photos, children) | engagement(user, post["id"])
+
+
+def interaction_post(user, post_id):
+    post = store.state().feed_posts.get(post_id)
+    if post and post["org_id"] == user.org_id:
+        return checked(user, post_id)[0]
+    linked = any(c.org_id == user.org_id and user.id in c.guardian_ids for c in store.state().children.values())
+    if not post or not linked or not shared_with(user, post):
+        deny(user, post_id, 404)
+    return post
+
+
+def like(user, post_id, value):
+    with store._lock:
+        interaction_post(user, post_id)
+        likes, key = store.state().feed_likes, (post_id, user.id)
+        if value != (key in likes):
+            if value:
+                likes[key] = {"post_id": post_id, "user_id": user.id, "org_id": user.org_id, "created_at": store.now()}
+            else:
+                del likes[key]
+            record(user, "feed_liked" if value else "feed_unliked", post_id=str(post_id))
+        return engagement(user, post_id)
+
+
+def comment_view(user, post, comment):
+    state = store.state()
+    return rules.comment_view(user, post, comment, state.users[comment["author_id"]].display_name,
+                              state.organizations[comment["org_id"]]["name"])
+
+
+def comments(user, post_id, page, size):
+    with store._lock:
+        post = interaction_post(user, post_id)
+        rows = [comment_view(user, post, c) for c in store.state().feed_comments.values()
+                if c["post_id"] == post_id and not c["deleted_at"]]
+        return rules.page(rows, page, size, "created_at")
+
+
+def comment(user, post_id, body):
+    with store._lock:
+        post = interaction_post(user, post_id)
+        row = {"id": uuid4(), "org_id": user.org_id, "post_id": post_id, "author_id": user.id,
+               "body": body, "created_at": store.now(), "deleted_at": None}
+        store.state().feed_comments[row["id"]] = row
+        record(user, "feed_comment_created", post_id=str(post_id), comment_id=str(row["id"]))
+        if post["author_id"] != user.id:
+            event = store.Event(store.state().next_int(), post["org_id"], "feed_comment_created", created_at=row["created_at"])
+            notifications.create(event, post["author_id"], "feed_comment", subject_id=post_id,
+                                 subject_type="feed_post", dedupe_key=f"feed_comment:{row['id']}")
+        return comment_view(user, post, row)
+
+
+def delete_comment(user, comment_id):
+    with store._lock:
+        row = store.state().feed_comments.get(comment_id)
+        if not row or row["deleted_at"]:
+            deny(user, comment_id, 404)
+        post = interaction_post(user, row["post_id"])
+        if not rules.can_delete_comment(user, post, row):
+            deny(user, comment_id)
+        row["deleted_at"] = store.now()
+        record(user, "feed_comment_deleted", post_id=str(post["id"]), comment_id=str(comment_id))
+
+
 def check_access(user, lane, target_id):
     with store._lock:
         context(user, lane, target_id)
@@ -62,7 +136,7 @@ def check_access(user, lane, target_id):
 def listing(user, lane, target_id, page, size, sort):
     with store._lock:
         children = context(user, lane, target_id)
-        items = [rules.post_view(user, p, photos(p["id"]), children) for p in store.state().feed_posts.values()
+        items = [view(user, p, photos(p["id"]), children) for p in store.state().feed_posts.values()
                  if p["org_id"] == user.org_id and p["lane"] == lane and not p["deleted_at"]
                  and p["status"] == "published" and (lane == "org" or p["classroom_id"] == target_id)]
         return rules.page(items, page, size, sort)
@@ -74,7 +148,7 @@ def neighborhood(user, page, size, sort):
             deny(user, user.org_id)
         context(user, "org", user.org_id)
         state = store.state()
-        items = [rules.neighborhood_view(p, state.organizations[p["org_id"]]["name"], photos(p["id"]))
+        items = [rules.neighborhood_view(p, state.organizations[p["org_id"]]["name"], photos(p["id"])) | engagement(user, p["id"])
                  for p in state.feed_posts.values() if shared_with(user, p)]
         return rules.page(items, page, size, sort)
 
@@ -87,7 +161,7 @@ def share_neighborhood(user, post_id, value):
         if post.get("share_neighborhood", False) != value:
             record(user, "neighborhood_shared" if value else "neighborhood_unshared", post_id=str(post_id))
             post["share_neighborhood"] = value
-        return rules.post_view(user, post, photos(post_id), children)
+        return view(user, post, photos(post_id), children)
 
 
 def create(user, lane, target_id, body, uploads):
@@ -111,13 +185,13 @@ def create(user, lane, target_id, body, uploads):
         store.state().feed_posts[post["id"]] = post
         store.state().feed_photos.update((p["id"], p) for p in added)
         record(user, "feed_post_created", post_id=str(post["id"]))
-        return rules.post_view(user, post, added, children)
+        return view(user, post, added, children)
 
 
 def detail(user, post_id):
     with store._lock:
         post, children = checked(user, post_id)
-        return rules.post_view(user, post, photos(post_id), children)
+        return view(user, post, photos(post_id), children)
 
 
 def album(user, lane, target_id, child_id, page, size, sort):
@@ -177,7 +251,7 @@ def hide(user, post_id):
         if post["status"] != "hidden":
             post["status"] = "hidden"
             record(user, "feed_post_hidden", post_id=str(post_id))
-        return rules.post_view(user, post, photos(post_id), children)
+        return view(user, post, photos(post_id), children)
 
 
 def photo_scope(user, child_id, value=None):
