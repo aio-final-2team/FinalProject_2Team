@@ -73,52 +73,53 @@ export function SentNote({ state, allSent, sentCount }: { state: NoteState; allS
         </div>
         <h2 className="mt-1.5 text-headline font-bold leading-snug">{sentCount}가정에 알림장을 보냈어요</h2>
 
-        {/* 글: 오늘의 이야기(활동 내용) 바로 밑에 선생님이 쓴 준비물 */}
-        <div className="mt-4 rounded-xl bg-g p-3.5">
-          <p className="mb-1 text-footnote font-semibold text-ink2">오늘의 이야기</p>
-          {story.length > 0 ? story.map((t, k) => <p key={k} className="mt-1 text-callout leading-relaxed">{t}</p>) : <p className="text-callout text-ink2">알림장에 적은 반 활동이 없어요</p>}
-          {supplies && (
-            <div className="mt-3 border-t border-sep pt-3">
-              <p className="mb-1 text-footnote font-semibold text-ink2">준비물</p>
-              <p className="text-callout leading-relaxed">{noMd(supplies)}</p>
-            </div>
-          )}
-        </div>
+        {/* 준비물이 맨 위 */}
+        {supplies && (
+          <div className="mt-4 rounded-xl bg-tint px-3.5 py-3">
+            <p className="font-display text-footnote font-bold text-accent-ink">준비물</p>
+            <p className="mt-0.5 text-callout leading-relaxed">{noMd(supplies)}</p>
+          </div>
+        )}
 
-        {/* 사진 카드: 활동 사진 / 식단 사진 */}
+        {/* 오늘의 이야기와 식단: 각각 사진 아래에 글 */}
         <div className={`mt-3 grid gap-2.5 ${meal ? "grid-cols-2" : "grid-cols-1"}`}>
-          <figure className="overflow-hidden rounded-xl bg-tint">
-            {activityPhoto ? (
-              <div className="relative">
+          <section aria-label="오늘의 이야기" className="overflow-hidden rounded-xl bg-g">
+            <div className="relative">
+              {activityPhoto ? (
                 <AuthPhoto photo={activityPhoto} alt={notePhoto?.alt || "오늘 활동 대표 사진"} className="aspect-[4/3] w-full overflow-hidden" />
-                {!notePhoto && <span className="absolute left-2 top-2 rounded-full bg-ink/75 px-2 py-0.5 text-caption font-bold text-card">임시 사진</span>}
-              </div>
-            ) : (
-              <div className="grid aspect-[4/3] w-full place-items-center border-b border-dashed border-line px-3 text-center">
-                <span className="grid justify-items-center gap-1 text-ink2"><Icon name="photo" className="size-6" /><span className="text-caption leading-snug">활동 대표 사진은 연결되면 여기에 나와요</span></span>
-              </div>
-            )}
-            <figcaption className="px-3 py-2.5"><b className="font-display text-footnote text-accent-ink">활동 사진</b></figcaption>
-          </figure>
+              ) : (
+                <div className="grid aspect-[4/3] w-full place-items-center bg-tint px-3 text-center">
+                  <span className="grid justify-items-center gap-1 text-ink2"><Icon name="photo" className="size-6" /><span className="text-caption leading-snug">활동 대표 사진은 연결되면 여기에 나와요</span></span>
+                </div>
+              )}
+              <span className="absolute left-2 top-2 rounded-full bg-ink/75 px-2.5 py-1 text-caption font-bold text-card">{notePhoto ? "활동 사진" : "활동 임시 사진"}</span>
+            </div>
+            <div className="px-3 py-2.5">
+              <p className="font-display text-footnote font-bold text-accent-ink">오늘의 이야기</p>
+              {story.length > 0 ? story.map((t, k) => <p key={k} className="mt-0.5 text-callout leading-snug">{t}</p>) : <p className="mt-0.5 text-callout text-ink2">알림장에 적은 반 활동이 없어요</p>}
+            </div>
+          </section>
 
           {meal && (
-            <figure className="overflow-hidden rounded-xl bg-tint">
-              {mealNotePhoto ? (
-                <AuthPhoto photo={mealNotePhoto} alt={mealNotePhoto.alt || "오늘 식단 사진"} className="aspect-[4/3] w-full overflow-hidden" />
-              ) : mealPhoto && mealSrc ? (
-                <div className="relative">
+            <section aria-label="식단" className="overflow-hidden rounded-xl bg-g">
+              <div className="relative">
+                {mealNotePhoto ? (
+                  <AuthPhoto photo={mealNotePhoto} alt={mealNotePhoto.alt || "오늘 식단 사진"} className="aspect-[4/3] w-full overflow-hidden" />
+                ) : mealPhoto && mealSrc ? (
                   <img src={mealSrc} alt={`${mealPhoto.main_dish} 식단 참고 사진`} className="aspect-[4/3] w-full object-cover" />
-                  <span className="absolute left-2 top-2 rounded-full bg-ink/75 px-2 py-0.5 text-caption font-bold text-card">참고 이미지</span>
+                ) : (
+                  <div className="grid aspect-[4/3] w-full place-items-center bg-ok-tint text-ok"><Icon name="class" className="size-7" /></div>
+                )}
+                <span className="absolute left-2 top-2 rounded-full bg-ink/75 px-2.5 py-1 text-caption font-bold text-card">{mealNotePhoto ? "식단 사진" : "식단 참고 사진"}</span>
+              </div>
+              <div className="px-3 py-2.5">
+                <p className="font-display text-footnote font-bold text-accent-ink">식단</p>
+                <div className="mt-0.5 grid gap-1 text-callout font-semibold leading-snug">
+                  {meal.lunch && <p><span className="mr-1.5 text-ink2">점심</span>{meal.lunch}</p>}
+                  {meal.snack && <p><span className="mr-1.5 text-ink2">간식</span>{meal.snack}</p>}
                 </div>
-              ) : (
-                <div className="grid aspect-[4/3] w-full place-items-center bg-ok-tint text-ok"><Icon name="class" className="size-7" /></div>
-              )}
-              <figcaption className="grid gap-0.5 px-3 py-2.5">
-                <b className="font-display text-footnote text-accent-ink">식단 사진</b>
-                {meal.lunch && <span className="flex gap-1.5 text-footnote font-semibold leading-snug"><span className="w-7 shrink-0 text-ink2">점심</span><span className="min-w-0">{meal.lunch}</span></span>}
-                {meal.snack && <span className="flex gap-1.5 text-footnote font-semibold leading-snug"><span className="w-7 shrink-0 text-ink2">간식</span><span className="min-w-0">{meal.snack}</span></span>}
-              </figcaption>
-            </figure>
+              </div>
+            </section>
           )}
         </div>
 
