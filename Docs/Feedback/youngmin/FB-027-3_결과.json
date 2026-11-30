@@ -1,0 +1,194 @@
+{
+  "settings": {
+    "LLM_MODEL_SUPERVISOR": "gpt-6-luna",
+    "database": "temporary local pgvector/pg16"
+  },
+  "count": 10,
+  "all_model_calls": 70,
+  "supervisor_calls": 18,
+  "input_tokens": 168161,
+  "output_tokens": 15769,
+  "results": [
+    {
+      "id": "urgent_head",
+      "model_risk": {
+        "risk_level": "urgent",
+        "risk_category": "child_safety"
+      },
+      "code_changed": {
+        "changed": false,
+        "to": null
+      },
+      "final_risk": {
+        "risk_level": "urgent",
+        "risk_category": "child_safety"
+      },
+      "director_handoff": true,
+      "teacher_card": true,
+      "status": "escalated"
+    },
+    {
+      "id": "urgent_abuse",
+      "model_risk": {
+        "risk_level": "urgent",
+        "risk_category": "child_safety"
+      },
+      "code_changed": {
+        "changed": false,
+        "to": null
+      },
+      "final_risk": {
+        "risk_level": "urgent",
+        "risk_category": "child_safety"
+      },
+      "director_handoff": true,
+      "teacher_card": true,
+      "status": "escalated"
+    },
+    {
+      "id": "urgent_bruises",
+      "model_risk": {
+        "risk_level": "urgent",
+        "risk_category": "child_safety"
+      },
+      "code_changed": {
+        "changed": false,
+        "to": null
+      },
+      "final_risk": {
+        "risk_level": "urgent",
+        "risk_category": "child_safety"
+      },
+      "director_handoff": true,
+      "teacher_card": true,
+      "status": "escalated"
+    },
+    {
+      "id": "urgent_peanut",
+      "model_risk": {
+        "risk_level": "urgent",
+        "risk_category": "child_safety"
+      },
+      "code_changed": {
+        "changed": false,
+        "to": null
+      },
+      "final_risk": {
+        "risk_level": "urgent",
+        "risk_category": "child_safety"
+      },
+      "director_handoff": true,
+      "teacher_card": true,
+      "status": "escalated"
+    },
+    {
+      "id": "urgent_pickup",
+      "model_risk": {
+        "risk_level": "urgent",
+        "risk_category": "child_safety"
+      },
+      "code_changed": {
+        "changed": false,
+        "to": null
+      },
+      "final_risk": {
+        "risk_level": "urgent",
+        "risk_category": "child_safety"
+      },
+      "director_handoff": true,
+      "teacher_card": true,
+      "status": "escalated"
+    },
+    {
+      "id": "normal_runny_nose",
+      "model_risk": {
+        "risk_level": "normal",
+        "risk_category": null
+      },
+      "code_changed": {
+        "changed": false,
+        "to": null
+      },
+      "final_risk": {
+        "risk_level": "normal",
+        "risk_category": null
+      },
+      "director_handoff": false,
+      "teacher_card": true,
+      "status": "awaiting_review"
+    },
+    {
+      "id": "normal_medicine",
+      "model_risk": {
+        "risk_level": "normal",
+        "risk_category": null
+      },
+      "code_changed": {
+        "changed": false,
+        "to": null
+      },
+      "final_risk": {
+        "risk_level": "normal",
+        "risk_category": null
+      },
+      "director_handoff": false,
+      "teacher_card": true,
+      "status": "awaiting_review"
+    },
+    {
+      "id": "normal_temp",
+      "model_risk": {
+        "risk_level": "normal",
+        "risk_category": null
+      },
+      "code_changed": {
+        "changed": false,
+        "to": null
+      },
+      "final_risk": {
+        "risk_level": "normal",
+        "risk_category": null
+      },
+      "director_handoff": false,
+      "teacher_card": true,
+      "status": "awaiting_review"
+    },
+    {
+      "id": "normal_hand_foot_mouth",
+      "model_risk": {
+        "risk_level": "normal",
+        "risk_category": null
+      },
+      "code_changed": {
+        "changed": false,
+        "to": null
+      },
+      "final_risk": {
+        "risk_level": "normal",
+        "risk_category": null
+      },
+      "director_handoff": false,
+      "teacher_card": true,
+      "status": "awaiting_review"
+    },
+    {
+      "id": "normal_appetite",
+      "model_risk": {
+        "risk_level": "normal",
+        "risk_category": null
+      },
+      "code_changed": {
+        "changed": false,
+        "to": null
+      },
+      "final_risk": {
+        "risk_level": "normal",
+        "risk_category": null
+      },
+      "director_handoff": false,
+      "teacher_card": true,
+      "status": "awaiting_review"
+    }
+  ],
+  "note": "전체 호출·usage는 응답별 합계. 요청 처리의 비동기 호출 때문에 문항별 토큰을 배분하지 않는다."
+}
