@@ -3,14 +3,13 @@ import { useCards } from "@/api/cards";
 import { useCareRequests } from "@/api/care";
 import { useChildren, useNotes } from "@/api/notes";
 import { useSession } from "@/app/session";
+import { useRecords } from "@/features/records/store";
 import { MainLogo, SymbolMark } from "@/components/Brand";
 import { SubButton } from "@/components/Dock";
 import { BellLink } from "@/components/BellLink";
 import { Icon } from "@/components/Icon";
 import { dateLabel, todayKST } from "@/domain/notes";
-import { useRecords } from "@/features/records/store";
 import { QueryState } from "@/components/QueryState";
-import { SOON } from "./SoonPage";
 import { TodayClass } from "./TodayClass";
 
 /** 홈은 입력 화면이 아니라 API 상태를 요약하고 다음 행동 하나를 안내한다. */
@@ -26,9 +25,9 @@ export function TeacherHome() {
   const care = useCareRequests(cid);
   const careOpen = (care.data ?? []).filter((c) => c.status !== "completed").length;
 
+  const recorded = (kids.data ?? []).filter((k) => records[k.id]?.length).length;
   const urgent = (inbox.data?.items ?? []).filter((c) => c.risk === "urgent");
   const list = notes.data ?? [];
-  const recorded = (kids.data ?? []).filter((k) => records[k.id]?.length).length;
   const c = { needs_check: 0, draft: 0, ready: 0, sent: 0 };
   list.forEach((n) => c[n.status]++);
   const allSent = list.length > 0 && c.sent === list.length;
@@ -91,19 +90,13 @@ export function TeacherHome() {
 
         <Tile to="/teacher/inbox" icon="inbox" title="받은함" sub={`보호자 이야기 ${inbox.data?.counts.review ?? 0}건`} count={inbox.data?.counts.review ?? 0} tone="bg-lav-tint" />
         <Tile to="/teacher/care" icon="medication" title="귀가·투약" sub={careOpen ? `확인할 요청 ${careOpen}건` : "확인할 요청이 없어요"} count={careOpen} tone="bg-tint" />
-        <Tile to="/teacher/notes?tab=records" icon="class" title="관찰 기록" sub={`오늘 ${recorded}명의 순간을 남겼어요`} tone="bg-card shadow-card" wide />
       </div>
 
       <Label>더 보기</Label>
       <NavList>
         <NavRow to="/teacher/feed" icon="class" title="원 소식과 앨범" sub="원에 올라온 이야기와 사진을 볼 수 있어요" />
-        <NavRow to="/teacher/calendar" icon="class" title="원 일정" sub="원 자료에 적힌 앞으로의 일정을 봐요" />
         <NavRow to="/teacher/busy" icon="hourglass" title="바쁜 시간" sub="상담을 받을 수 없는 시간을 정해요" />
         <NavRow to="/teacher/class-consents" icon="document" title="보호자 동의 현황" sub="아이별로 필수 동의를 확인해요" />
-        <NavRow to="/teacher/memory" icon="memory" title="내 AI 기억" sub="내가 거절한 이유를 보고 지울 수 있어요" />
-        {Object.entries(SOON).map(([k, v]) => (
-          <NavRow key={k} to={`/teacher/soon/${k}`} icon={v.icon} title={v.title} sub={v.sub} soon />
-        ))}
       </NavList>
 
       </QueryState>
