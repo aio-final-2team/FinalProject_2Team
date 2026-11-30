@@ -3,9 +3,10 @@ import { useDocument, useDocuments } from "@/api/documents";
 import { usePhotoUrl, usePosts } from "@/api/feed";
 import { pickNotice, plain, useNextMeal } from "@/api/meals";
 import { useMealPhoto } from "@/api/mealPhotos";
+import { useNotes } from "@/api/notes";
 import { useSession } from "@/app/session";
 import { AuthPhoto } from "@/components/AuthPhoto";
-import { todayKST } from "@/domain/notes";
+import { noMd, todayKST } from "@/domain/notes";
 
 /** 통신문 본문 조각의 앞 두 줄을 한 줄로 잇는다(제목·표 줄은 건너뛰고 목록 기호는 뗀다) */
 const firstLine = (text?: string) =>
@@ -17,7 +18,16 @@ const firstLine = (text?: string) =>
     .join(" · ")
     .slice(0, 90);
 
-/** 홈 '오늘 우리 반': 급식(오늘 또는 가장 가까운 날짜)·가정통신문 한 건·반 활동(가장 최근 소식)과 각 이미지 */
+/** 보낸 알림장의 식사 줄 "점심: … / 오후 간식: …"을 점심·오후 간식으로 나눈다 */
+const splitMeal = (value: string) => {
+  const [lunch, snack] = noMd(value).split(/\s*\/\s*(?=오후\s*간식)/);
+  return { lunch: (lunch ?? "").replace(/^점심\s*[:：]\s*/, "").trim(), snack: (snack ?? "").replace(/^오후\s*간식\s*[:：]\s*/, "").trim() };
+};
+
+/**
+ * 홈 '오늘 우리 반': 급식·가정통신문 한 건·반 활동과 각 이미지.
+ * 알림장을 보낸 뒤에는 최종으로 보낸 알림장의 식사·반 활동 줄을 보여 준다. 보내기 전에는 식단표와 오늘 올라온 소식을 쓴다.
+ */
 export function TodayClass() {
   const { user } = useSession();
   const date = todayKST();
@@ -34,6 +44,16 @@ export function TodayClass() {
   const photo = latest?.photos[0];
   const line = firstLine(noticeBody?.chunks?.[0]?.content);
 
+  /* 보낸 알림장(반 공통 줄은 아이마다 같다): 식사 줄과 반 활동 줄 */
+  const sent = useNotes(user?.classroom_ids[0], date).data?.find((n) => n.status === "sent");
+  const sentMealItem = sent?.content.items.find((i) => i.key === "meal");
+  const sentMeal = sentMealItem ? splitMeal(sentMealItem.value) : null;
+  const childLine = sent?.content.items.find((i) => i.key === "child")?.value;
+  const sentActivity = sent?.content.items.filter((i) => i.key === "day" && i.value !== childLine).map((i) => noMd(i.value)).join(" ");
+  const lunch = sentMeal?.lunch || meal?.lunch;
+  const snack = sentMeal ? sentMeal.snack : meal?.snack;
+  const activity = sentActivity || latest?.body;
+
   return (
     <section aria-label="오늘 우리 반" className="mt-4">
       <h2 className="mb-2 px-1 text-footnote font-semibold text-ink2">오늘 우리 반</h2>
@@ -42,8 +62,8 @@ export function TodayClass() {
           <dt className="pt-px text-footnote font-bold text-accent-ink">급식</dt>
           <dd>
             <Link to="/teacher/class" className="block active:opacity-70">
-              {meal ? `점심 ${meal.lunch}` : "등록된 식단이 없어요"}
-              {meal?.snack && <span className="block text-footnote text-ink2">오후 간식 {meal.snack}</span>}
+              {lunch ? `점심 ${lunch}` : "등록된 식단이 없어요"}
+              {snack && <span className="block text-footnote text-ink2">오후 간식 {snack}</span>}
             </Link>
           </dd>
           <dt className="pt-px text-footnote font-bold text-accent-ink">가정통신문</dt>
@@ -53,11 +73,11 @@ export function TodayClass() {
               {line && <span className="line-clamp-1 text-footnote text-ink2">{line}</span>}
             </Link>
           </dd>
-          {latest && (
+          {activity && (
             <>
               <dt className="pt-px text-footnote font-bold text-accent-ink">반 활동</dt>
               <dd>
-                <Link to="/teacher/feed" className="line-clamp-2 block active:opacity-70">{latest.body}</Link>
+                <Link to={sentActivity ? "/teacher/notes" : "/teacher/feed"} className="line-clamp-2 block active:opacity-70">{activity}</Link>
               </dd>
             </>
           )}

@@ -17,7 +17,7 @@ export function NotePhotos({ photos = [], teacher = false }: { photos?: DailyNot
           <span>선택 사항</span>
         </div>
         <div className="flex items-center gap-3 rounded-lg border border-dashed border-line bg-card p-4">
-          <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-tint text-accent-ink"><Icon name="album" className="size-5" /></span>
+          <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-tint text-accent-ink"><Icon name="photo" className="size-5" /></span>
           <div>
             <b className="text-callout">이 알림장에는 사진을 넣지 않았어요</b>
             <p className="mt-0.5 text-footnote leading-relaxed text-ink2">사진 없이도 내용을 확인하고 보낼 수 있어요. 사진을 넣으려면 알림장 만들기에서 먼저 확정해 주세요.</p>
