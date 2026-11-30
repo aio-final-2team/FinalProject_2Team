@@ -150,7 +150,8 @@ def draft_child(payload, child, common, names, writer, checker) -> dict:
                               request_id=line["source"]["request_id"])
                     for line in own if line.pop("_repeats_child", False)]
         trace.append({"step": "write", "attempt": attempt, "result": "ok",
-                      "lines": [{"key": line["key"], "value": line["value"]} for line in own]})
+                      "lines": [{"key": line["key"], "value": line["value"],
+                                 "request_id": line["source"].get("request_id")} for line in own]})
         found = code_checks(own, child, names)
         try:
             found += twice(lambda: review(checker, payload, child, own))
@@ -165,7 +166,9 @@ def draft_child(payload, child, common, names, writer, checker) -> dict:
             issues.append(new_check("child", "memo_left_out"))  # 자료 AI에만 전달하고 open_checks에는 넣지 않는다
         trace.append({"step": "check", "attempt": attempt, "result": review_result,
                       "kinds": [f["kind"] for f in found], "memo_left_out": missing_memo,
-                      "repeats_child": len(repeated)})
+                      "repeats_child": len(repeated),
+                      "checks": [{"kind": f["kind"], "item_key": f["item_key"],
+                                  "request_id": f.get("request_id")} for f in found]})
         if any(f["kind"] == "check_failed" for f in found):
             return result(child, common, own, found, trace, "handoff", "check_failed")
         if not issues:

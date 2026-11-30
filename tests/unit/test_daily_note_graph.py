@@ -445,6 +445,15 @@ def test_trace_keeps_first_and_final_draft_and_end():
     assert note["end"] == "done" and "생각" not in str(note["trace"])
 
 
+def test_trace_records_first_check_for_evaluation():
+    writer = Script({"child": "메모 밖 문장", "requests": []}, {"child": "블록 놀이", "requests": []})
+    checker = Script({"checks": [{"item_key": "child", "kind": "not_in_memo", "problem": "근거 없음"}]}, OK)
+    [note] = draft_daily_notes(payload([kid("a", "가온", "블록 놀이")]), writer, checker)
+    first = next(step for step in note["trace"] if step["step"] == "check")
+    assert first["checks"] == [{"kind": "not_in_memo", "item_key": "child", "request_id": None}]
+    assert note["open_checks"] == []
+
+
 def test_stub_and_graph_have_same_common_lines_with_fake_models():
     from app.modules.daily_notes import stub_writer
 
