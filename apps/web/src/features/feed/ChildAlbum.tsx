@@ -15,14 +15,15 @@ import { PhotoViewer } from "./parts";
 import { ScopeSheet } from "./ScopeSheet";
 
 type Me = { children: { id: string; display_name: string; classroom_id: string; profile_photo?: ProfilePhoto }[] };
-type Group = { post: Post; photos: Photo[] };
+type Group = { post: Post; photos: Photo[]; source: "class" | "org" };
 
 const DAY = 24 * 60 * 60 * 1000;
 const dayLabel = (iso: string) => (new Date(iso).toDateString() === new Date().toDateString() ? "오늘" : new Date(iso).toLocaleDateString("ko-KR", { month: "long", day: "numeric" }));
 const title = (body: string) => body.split("\n")[0].slice(0, 22);
 
 /**
- * 우리 아이 (학부모 앨범). 반 소식 글 중에서 내 아이가 표시된 사진만 행사(글)별로 모아 보여 준다.
+ * 우리 아이 (학부모 앨범). 우리 반·우리 원 글 중에서 내 아이가 표시되고
+ * 현재 가정 공개 범위로 볼 수 있는 사진만 행사(글)별로 모아 보여 준다.
  * 아이 표시는 올린 사람이 직접 한다. 사진 AI가 붙기 전이라 '이 아이가 맞나요?'와 성장 앨범은 준비 중 칸으로만 둔다.
  */
 export function ChildAlbum({ embedded = false }: { embedded?: boolean }) {
@@ -32,23 +33,29 @@ export function ChildAlbum({ embedded = false }: { embedded?: boolean }) {
   const kids = me.data?.children ?? [];
   const [pick, setPick] = useState<string>();
   const kid = kids.find((k) => k.id === pick) ?? kids[0];
-  const lane: Lane | undefined = kid ? { kind: "class", id: kid.classroom_id } : undefined;
-  const album = useAlbum(lane, kid?.id);
-  const posts = usePosts(lane);
+  const classLane: Lane | undefined = kid ? { kind: "class", id: kid.classroom_id } : undefined;
+  const orgLane: Lane | undefined = user ? { kind: "org", id: user.org_id } : undefined;
+  const classAlbum = useAlbum(classLane, kid?.id);
+  const orgAlbum = useAlbum(orgLane, kid?.id);
+  const classPosts = usePosts(classLane);
+  const orgPosts = usePosts(orgLane);
   const [scope, setScope] = useState(false);
   const [viewer, setViewer] = useState<{ photos: Photo[]; index: number } | null>(null);
 
   const { groups, week, people } = useMemo(() => {
-    const ids = new Set((album.data ?? []).map((p) => p.id));
-    const groups: Group[] = (posts.data ?? [])
-      .map((post) => ({ post, photos: post.photos.filter((p) => ids.has(p.id)) }))
-      .filter((g) => g.photos.length > 0)
-      .sort((a, b) => +new Date(b.post.created_at) - +new Date(a.post.created_at));
+    const collect = (posts: Post[], photos: Photo[], source: Group["source"]): Group[] => {
+      const ids = new Set(photos.map((photo) => photo.id));
+      return posts.map((post) => ({ post, source, photos: post.photos.filter((photo) => ids.has(photo.id)) })).filter((group) => group.photos.length > 0);
+    };
+    const groups: Group[] = [
+      ...collect(classPosts.data ?? [], classAlbum.data ?? [], "class"),
+      ...collect(orgPosts.data ?? [], orgAlbum.data ?? [], "org"),
+    ].sort((a, b) => +new Date(b.post.created_at) - +new Date(a.post.created_at));
     const week = groups.filter((g) => Date.now() - +new Date(g.post.created_at) < 7 * DAY).reduce((n, g) => n + g.photos.length, 0);
     return { groups, week, people: new Set(groups.map((g) => g.post.author_id)).size };
-  }, [album.data, posts.data]);
+  }, [classAlbum.data, classPosts.data, orgAlbum.data, orgPosts.data]);
 
-  const total = album.data?.length ?? 0;
+  const total = (classAlbum.data?.length ?? 0) + (orgAlbum.data?.length ?? 0);
   const name = kid?.display_name ?? "아이";
   const soon = (what: string) => toast({ kind: "ok", title: `${what} 준비 중이에요`, sub: "사진 AI가 연결되면 열려요" });
 
@@ -64,16 +71,16 @@ export function ChildAlbum({ embedded = false }: { embedded?: boolean }) {
     <div className={embedded ? "" : "pb-24"}>
       {embedded ? (
         <div className="flex items-center justify-between">
-          <p className="min-w-0 text-footnote font-medium text-ink2">반 사진에서 모은 {name} 기록</p>
+          <p className="min-w-0 text-footnote font-medium text-ink2">반·원 사진에서 모은 {name} 기록</p>
           <div className="flex shrink-0 items-center">{actions}</div>
         </div>
       ) : (
       <div className="px-4">
-        <ScreenTop audience="parent" title="우리 아이" sub={`반 사진에서 모은 ${name} 기록`} right={actions} />
+        <ScreenTop audience="parent" title="우리 아이" sub={`반·원 사진에서 모은 ${name} 기록`} right={actions} />
       </div>
       )}
 
-      <QueryState queries={[me, album, posts]} skeleton={3} errorTitle="앨범을 불러오지 못했어요">
+      <QueryState queries={[me, classAlbum, classPosts, orgAlbum, orgPosts]} skeleton={3} errorTitle="앨범을 불러오지 못했어요">
         <div className={embedded ? "" : "px-4"}>
           {kids.length > 1 && (
             <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="아이 고르기">
@@ -87,7 +94,7 @@ export function ChildAlbum({ embedded = false }: { embedded?: boolean }) {
             <ChildAvatar name={name} photo={kid?.profile_photo} size={72} tone="tint" textClass="text-[28px]" />
             <div className="min-w-0">
               <h2 className="truncate text-title font-bold tracking-[-0.02em]">{name}</h2>
-              <p className="text-footnote text-ink2">우리 반</p>
+              <p className="text-footnote text-ink2">우리 반과 우리 원</p>
             </div>
           </div>
 
@@ -114,7 +121,7 @@ export function ChildAlbum({ embedded = false }: { embedded?: boolean }) {
           </section>
 
           {groups.length === 0 ? (
-            <StateView kind="empty" audience="parent" title={`아직 ${nameI(name)}가 나온 사진이 없어요`} sub={"소식에 글을 올릴 때 사진에 나온 아이를 고르면\n여기에 모여요"} />
+            <StateView kind="empty" audience="parent" title={`아직 ${nameI(name)}가 나온 사진이 없어요`} sub={"우리 반·원 소식에 사진을 올리고 아이를 표시하면\n공개 범위에 맞는 사진이 여기에 모여요"} />
           ) : (
             <div className="mt-6 grid gap-6">
               {groups.map((g) => {
@@ -125,14 +132,14 @@ export function ChildAlbum({ embedded = false }: { embedded?: boolean }) {
                       <span className="min-w-0 truncate">{title(g.post.body)}</span>
                       <time className="shrink-0 text-footnote font-medium text-ink2">{dayLabel(g.post.created_at)}</time>
                     </h3>
-                    <p className="mt-0.5 text-footnote text-ink2">{mine ? "내가" : "다른 보호자가"} 올린 사진 {g.photos.length}장</p>
+                    <p className="mt-0.5 flex items-center gap-1.5 text-footnote text-ink2"><span className={`rounded-full px-2 py-0.5 text-caption font-semibold ${g.source === "org" ? "bg-ok-tint text-ok" : "bg-tint text-accent-ink"}`}>{g.source === "org" ? "우리 원" : "우리 반"}</span>{mine ? "내가" : g.source === "org" ? "원에서" : "다른 보호자가"} 올린 사진 {g.photos.length}장</p>
                     <ul className="mt-2 grid grid-cols-3 gap-1 overflow-hidden rounded-lg">
                       {g.photos.map((p, i) => (
                         <li key={p.id} className="relative">
                           <button type="button" aria-label={`${title(g.post.body)} 사진 ${i + 1}장 크게 보기`} onClick={() => setViewer({ photos: g.photos, index: i })} className="block w-full active:opacity-80">
                             <AuthPhoto photo={p} className="aspect-square w-full" />
                           </button>
-                          <span className="pointer-events-none absolute bottom-1 left-1 rounded bg-ink/60 px-1.5 py-0.5 text-caption font-semibold text-card">{mine ? "내가 올림" : "보호자"}</span>
+                          <span className="pointer-events-none absolute bottom-1 left-1 rounded bg-ink/60 px-1.5 py-0.5 text-caption font-semibold text-card">{mine ? "내가 올림" : g.source === "org" ? "원 소식" : "보호자"}</span>
                         </li>
                       ))}
                     </ul>
