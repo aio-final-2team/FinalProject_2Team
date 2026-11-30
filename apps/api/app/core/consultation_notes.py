@@ -46,6 +46,9 @@ def upload(user, booking_id, data, virtual):
             ):
                 raise ApiError(409, "INVALID_TRANSITION")
             metadata = inspect(data)
+            if analysis.registered(data) is None:
+                raise ApiError(422, "VALIDATION_FAILED", field="file",
+                               problem="등록된 가상 상담 음성만 올릴 수 있어요. 실제 녹음은 받지 않아요.")
             saved = media.save(data, metadata, file_id=f"consultations/{uuid4()}", mock=_repo().is_mock)
             now = datetime.now(KST)
             box["note"] = {"id": uuid4(), "org_id": user.org_id, "booking_id": booking_id,

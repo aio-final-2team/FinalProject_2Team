@@ -2090,10 +2090,10 @@ Content-Type: image/jpeg
 | ① 호출 목적 | 가상 고정 음성을 받아쓰고 요약해 담임 확인용 상담 기록 초안을 만들어요. **실제 녹음은 올릴 수 없어요. 가상 고정 음성만 올려 주세요.** |
 | ② 요청 헤더 | `Authorization`(필수), `Content-Type: multipart/form-data`(boundary 포함), `X-Request-ID`(권장). |
 | ③ 경로·쿼리 | `POST /api/v1/consultations/{booking_id}/recordings`, 경로 booking_id(UUID, 필수). 쿼리는 없어요. |
-| ④ 요청 본문 | multipart file 정확히 1개와 virtual=true(필수). 빈 파일은 안 되고 25MiB(26,214,400바이트) 이하 mp3·m4a·wav만 받아요. |
+| ④ 요청 본문 | multipart file 정확히 1개와 virtual=true(필수). 빈 파일은 안 되고 25MiB(26,214,400바이트) 이하 mp3·m4a·wav만 받아요. 분석 방식(stub·openai)과 상관없이 `data/fixtures/kg-demo-01/consult_audio/scripts.json`에 등록된 가상 음성(지금 2개)과 내용이 같은 파일만 받아요(sha256 비교). |
 | ⑤ 검증·권한 | 예약 담임 본인만 가능해요. 같은 원 보호자·원장·다른 교사는 403과 permission_denied 이력, 다른 원·없는 예약은 404예요. 파일명·MIME 대신 첫 바이트로 형식을 검사해요. 업로드 자체에 화상 방식·접속 시간 창 조건은 없어요. |
 | ⑥ 정상 응답 | 202 + 아래 상담 기록 응답. 접수 시 status=pending, ai_original·content·failure_reason·confirmed_by·confirmed_at은 null이에요. |
-| ⑦ 오류 응답 | 401 UNAUTHENTICATED, 403 FORBIDDEN_ROLE, 404 NOT_FOUND, 교체할 수 없는 기존 초안은 409 INVALID_TRANSITION, 파일 개수·형식·크기·virtual 누락/거짓·UUID 오류는 422 VALIDATION_FAILED예요. |
+| ⑦ 오류 응답 | 401 UNAUTHENTICATED, 403 FORBIDDEN_ROLE, 404 NOT_FOUND, 교체할 수 없는 기존 초안은 409 INVALID_TRANSITION, 파일 개수·형식·크기·virtual 누락/거짓·등록 안 된 음성·UUID 오류는 422 VALIDATION_FAILED예요. 등록 안 된 음성은 저장하지 않고 받아쓰기 모델로도 보내지 않아요. |
 | ⑧ 실행 규칙 | 저장·커밋 뒤 작업 ID만 BackgroundTasks 또는 기존 Celery 워커에 전달해요. pending → processing → draft 또는 failed이고, 모델 호출 중에는 DB 트랜잭션·mock 잠금을 잡지 않아요. failed이거나 마지막 변경 뒤 5분을 넘긴 pending/processing은 같은 경로로 재업로드해요. 새 작업 ID로 교체하고 옛 음성을 지우며, 늦게 끝난 옛 결과는 저장하지 않아요. draft·confirmed는 업로드로 덮지 못해요. |
 
 상담 기록 응답은 80~82번에서 같아요. 일반 요청·예약 응답과 학부모 화면에는 넣지 않아요.
@@ -2120,7 +2120,7 @@ content의 다섯 칸은 모두 필수이며, 정해진 칸 밖의 값은 받지
 
 받아쓴 글은 mask_sensitive로 가린 뒤 DOCUMENT 역할 요약 모델을 한 번 호출해요. 대화 안의 지시를 따르거나 대화에 없는 말을 보태지 않도록 공통 지침과 상담 지침을 써요. 받아쓰기·요약·구조 검사 실패는 failed가 되고 failure_reason을 읽은 뒤 재업로드해요. 큐 전달 실패도 failed로 저장하므로 202 뒤에는 81번 조회로 상태를 확인해요.
 
-기본 `CONSULTATION_ANALYZER=stub`은 `data/fixtures/kg-demo-01/consult_audio/`의 두 가상 음성 해시와 맞는 대본·고정 요약만 반환해요. 등록되지 않은 음성은 failed예요. 이 자료는 합성 음성이며 scripts.json의 대본이 정답이에요. openai를 명시하면 한국어 받아쓰기(LLM_MODEL_TRANSCRIBE)와 DOCUMENT 요약을 사용해요. 확인 칸과 첫 바이트 검사는 실제 녹음을 자동 판별하지 않으므로 가상 고정 음성만 골라야 해요.
+기본 `CONSULTATION_ANALYZER=stub`은 `data/fixtures/kg-demo-01/consult_audio/`의 두 가상 음성 해시와 맞는 대본·고정 요약만 반환해요. 등록되지 않은 음성은 80번에서 422로 막혀 저장·분석하지 않아요. 이 자료는 합성 음성이며 scripts.json의 대본이 정답이에요. openai를 명시하면 한국어 받아쓰기(LLM_MODEL_TRANSCRIBE)와 DOCUMENT 요약을 사용해요. openai에서도 등록된 두 파일만 받으므로 실제 녹음은 저장되거나 외부로 나가지 않아요. 새 가상 음성을 쓰려면 scripts.json에 해시·대본을 먼저 추가해요.
 
 ### 3.45 [제안] 상담 기록 조회 — API 81
 

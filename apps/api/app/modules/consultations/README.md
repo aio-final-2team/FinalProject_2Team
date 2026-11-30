@@ -25,7 +25,7 @@ VIDEO_PROVIDER 기본값 mock은 앱 안 모의 주소, jitsi는 공개 화상 �
 
 | 경로 | 입력·응답 |
 | --- | --- |
-| `POST /consultations/{booking_id}/recordings` | multipart file 정확히 1개·virtual=true 필수. 202 + pending 기록 |
+| `POST /consultations/{booking_id}/recordings` | multipart file 정확히 1개·virtual=true 필수. 등록된 가상 음성(scripts.json 해시)만 받고 나머지는 422. 202 + pending 기록 |
 | `GET /consultations/{booking_id}/note` | 200 + 현재 기록·분석 상태. 아직 기록이 없으면 404 |
 | `PATCH /consultations/{booking_id}/note` | `{content, confirm:false}`로 draft 편집, confirm=true로 확정. 200 + 기록 |
 

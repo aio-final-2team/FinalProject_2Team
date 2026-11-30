@@ -649,12 +649,13 @@ def test_0023_video_constraints_and_downgrade_preserve_booking(seeded_db, alembi
 def test_0024_consultation_notes_constraints_and_round_trip(seeded_db, alembic_config, monkeypatch):
     from types import SimpleNamespace
     from app import backend
+    from agents.consultations import FIXTURES
     from app.core import consultation_notes as service, media
     from app.modules.consultations import notes
     from tests.integration.api.test_consultation_reminders import booking, user
     monkeypatch.setattr(backend, "consultation_notes", notes)
     bid, _ = booking(SimpleNamespace(engine=seeded_db))
-    note = service.upload(user(), bid, b"ID3[TEST] virtual", True)
+    note = service.upload(user(), bid, (FIXTURES / "consult-01.mp3").read_bytes(), True)
     with seeded_db.begin() as c:
         before = dict(c.execute(text("SELECT * FROM consultation_bookings WHERE id=:id"), {"id": bid}).mappings().one())
         for changes in ("status='confirmed'", "status='other'", "audio_path=NULL"):

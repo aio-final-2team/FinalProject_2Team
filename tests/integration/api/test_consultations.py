@@ -804,6 +804,8 @@ def test_consultation_recording_draft_edit_confirm_and_delete(audio_context, cli
 
 
 def test_consultation_recording_validation(audio_context, client, teacher, monkeypatch):
+    from dataclasses import replace
+    from agents import consultations as analysis
     from app.core import consultation_notes as notes
     ctx = audio_context
     for data, virtual in ((b"", "true"), (b"[TEST] not audio", "true"), (b"ID3[TEST]", "false")):
@@ -816,7 +818,14 @@ def test_consultation_recording_validation(audio_context, client, teacher, monke
     for data, extension in ((b"ID3[TEST]", "mp3"), (b"\xff\xfb[TEST]", "mp3"),
                             (b"RIFF0000WAVE[TEST]", "wav"), (b"0000ftypM4A [TEST]", "m4a")):
         assert notes.inspect(data)["extension"] == extension
-    assert not list(ctx.root.rglob("*.*"))
+    # 실제 분석 모드에서도 등록 안 된 음성은 저장·받아쓰기 전에 막혀요.
+    monkeypatch.setattr(notes, "settings", replace(notes.settings, consultation_analyzer="openai"))
+    sent = []
+    monkeypatch.setattr(analysis, "transcribe", lambda *args, **kwargs: sent.append(args))
+    for data in (b"ID3[TEST] unregistered", ctx.audio.read_bytes() + b"[TEST]"):
+        refused = audio_upload(client, teacher, ctx, data)
+        assert refused.status_code == 422 and "등록된 가상 상담 음성" in refused.text
+    assert not sent and not list(ctx.root.rglob("*.*"))
     from app.core.config import load_settings
     monkeypatch.setenv("CONSULTATION_ANALYZER", "typo")
     with pytest.raises(ValueError, match="CONSULTATION_ANALYZER"):

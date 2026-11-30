@@ -12,13 +12,18 @@ FIXTURES = Path(__file__).resolve().parents[1] / "data/fixtures/kg-demo-01/consu
 PROMPTS = Path(__file__).with_name("prompts")
 
 
+def registered(data):
+    """분석 방식과 상관없이 등록된 가상 음성만 저장·전송해요."""
+    digest = sha256(data).hexdigest()
+    return next((s for s in json.loads((FIXTURES / "scripts.json").read_text()) if s["sha256"] == digest), None)
+
+
 def transcribe(path, *, stub):
     if stub:
-        digest = sha256(path.read_bytes()).hexdigest()
-        for script in json.loads((FIXTURES / "scripts.json").read_text()):
-            if script["sha256"] == digest:
-                return "\n".join(f"{role}: {line}" for role, line in script["lines"])
-        raise ValueError("등록되지 않은 가상 음성이에요.")
+        script = registered(path.read_bytes())
+        if script is None:
+            raise ValueError("등록되지 않은 가상 음성이에요.")
+        return "\n".join(f"{role}: {line}" for role, line in script["lines"])
     from openai import OpenAI
     with path.open("rb") as audio:
         return OpenAI(timeout=30, max_retries=0).audio.transcriptions.create(
