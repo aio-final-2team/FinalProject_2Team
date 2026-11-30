@@ -8,6 +8,10 @@ import numpy as np
 _cache = {}
 
 
+def forget(org_id):
+    _cache.pop(org_id, None)
+
+
 @dataclass
 class OrgModel:
     children: tuple

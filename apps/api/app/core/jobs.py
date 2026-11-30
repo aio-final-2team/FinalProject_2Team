@@ -25,6 +25,9 @@ def run_api_maintenance():
                 return
             sweep_expired_requests()
             sweep_missing_cards(datetime.now(KST))
+            from app.modules.photos.class_photos import pending, run
+            for photo_id in pending():
+                run(photo_id)
     except Exception as error:
         log.error("API 주기 점검 실패 error_type=%s", type(error).__name__)
 
@@ -41,8 +44,9 @@ def check_broker():
 
 
 def publish(job, object_id):
-    from app.worker import daily_note_drafts, request_agent, request_redraft
-    task = {"daily_note": daily_note_drafts, "request": request_agent, "redraft": request_redraft}[job]
+    from app.worker import daily_note_drafts, request_agent, request_redraft, class_photo
+    task = {"daily_note": daily_note_drafts, "request": request_agent, "redraft": request_redraft,
+            "class_photo": class_photo}[job]
     try:
         task.apply_async(args=[str(object_id)], retry=False)
     except Exception as error:
@@ -60,5 +64,6 @@ def dispatch(job, object_id, background_tasks):
         from app.modules.daily_notes.runner import run_daily_note_drafts
         from app.modules.requests.redraft import redraft_request
         from app.modules.requests.runner import run_request
+        from app.modules.photos.class_photos import run as run_class_photo
         background_tasks.add_task({"daily_note": run_daily_note_drafts, "request": run_request,
-                                   "redraft": redraft_request}[job], object_id)
+                                   "redraft": redraft_request, "class_photo": run_class_photo}[job], object_id)

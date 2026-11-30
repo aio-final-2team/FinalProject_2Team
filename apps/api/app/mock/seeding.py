@@ -11,6 +11,12 @@ from app.mock.records import Document, Rule
 def populate():
     from app.mock.documents import add_chunks
     state = store.state()
+    from app.core.class_photos import seed_gallery
+    from uuid import uuid5, NAMESPACE_URL
+    for child_id, source, embedding in seed_gallery():
+        key = uuid5(NAMESPACE_URL, f"{seed.ORG}:{child_id}:{source}")
+        state.face_gallery[key] = {"id": key, "org_id": seed.ORG, "child_id": child_id,
+                                   "source": source, "embedding": embedding, "source_face_id": None}
     state.staff_busy_blocks = [{"id": state.next_int(), **b} for b in seed.demo_busy_blocks(store.now().date())]
     from app.core.consents import required_items
     from app.core.constants import CONSENT_VERSION

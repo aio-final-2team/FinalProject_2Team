@@ -65,6 +65,13 @@ def request_redraft(request_id):
         redraft_request(request_id)
 
 
+@celery_app.task(name="yuchion.class_photo")
+def class_photo(photo_id):
+    if enabled():
+        from app.modules.photos.class_photos import run
+        run(photo_id)
+
+
 @celery_app.task(name="yuchion.sweep")
 def sweep():
     if enabled():
@@ -74,6 +81,9 @@ def sweep():
         count = sweep_missing_cards(datetime.now(KST))
         for input_id in requeue_daily_note_drafts(stale_only=True):
             publish("daily_note", input_id)
+        from app.modules.photos.class_photos import pending
+        for photo_id in pending():
+            publish("class_photo", photo_id)
         return count
     return 0
 

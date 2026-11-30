@@ -1,0 +1,160 @@
+"""DB 판과 같은 정리 규칙을 쓰고, 확인한 얼굴도 원별 메모리에 남겨요."""
+
+from uuid import uuid4
+import logging
+
+from agents.photos.org_model import forget
+from agents.photos.quality import BLUR_THRESHOLD
+from app.core import class_photos as rules, media
+from app.core.constants import CONSENT_VERSION
+from app.core.errors import ApiError
+from app.mock import store
+from app.mock.feed import record
+
+
+def check_access(user, classroom_id):
+    if user.role not in ("teacher", "director"):
+        raise ApiError(403, "FORBIDDEN_ROLE")
+    store.classroom_in_scope(user, classroom_id)
+
+
+def context(org_id):
+    children = {c.id: c.__dict__ for c in store.state().children.values() if c.org_id == org_id}
+    agreed = {uid for org, uid, item, version in store.state().consents
+              if (org, item, version) == (org_id, "child_face", CONSENT_VERSION)}
+    return children, {c for c, row in children.items() if agreed.intersection(row["guardian_ids"])}
+
+
+def checked(user, photo_id, *, teacher=False):
+    photo = store.state().class_photos.get(photo_id)
+    if photo is None or photo["org_id"] != user.org_id or photo["status"] == "removed":
+        raise ApiError(404, "NOT_FOUND")
+    if teacher or user.role != "parent":
+        check_access(user, photo["classroom_id"])
+    return photo
+
+
+def faces_of(photo_id):
+    return sorted((f for f in store.state().class_photo_faces.values() if f["photo_id"] == photo_id), key=lambda f: f["id"])
+
+
+def create(user, classroom_id, taken_on, uploads):
+    with store._lock:
+        check_access(user, classroom_id)
+        photos = []
+        try:
+            for data, metadata, _ in uploads:
+                photos.append({"id": uuid4(), "org_id": user.org_id, "classroom_id": classroom_id,
+                               "uploaded_by": user.id, "taken_on": taken_on, "status": "processing", **metadata,
+                               "storage_path": media.save(data, metadata, mock=True), "blur_score": None,
+                               "published_by": None, "published_at": None, "created_at": store.now()})
+        except Exception:
+            for photo in photos:
+                media.remove(photo["storage_path"])
+            raise
+        store.state().class_photos.update((p["id"], p) for p in photos)
+        record(user, "class_photo_uploaded", photo_ids=[str(p["id"]) for p in photos])
+        return [rules.photo_view(p) for p in photos]
+
+
+def run(photo_id):
+    with store._lock:
+        state = store.state()
+        photo = state.class_photos.get(photo_id)
+        if photo is None or photo["status"] != "processing":
+            return
+        children, consented = context(photo["org_id"])
+        gallery = [g for g in state.face_gallery.values() if g["org_id"] == photo["org_id"]]
+        try:
+            score, faces = rules.analyze(photo, media.path(photo["storage_path"]).read_bytes(), gallery, children, consented)
+        except Exception as error:
+            logging.getLogger(__name__).error("사진 정리 실패 photo_id=%s error_type=%s", photo_id, type(error).__name__)
+            return
+        state.class_photo_faces.update((f["id"], f) for f in faces)
+        photo.update(blur_score=score, status="blurry" if score < BLUR_THRESHOLD else "ready")
+
+
+def day(user, classroom_id, taken_on):
+    with store._lock:
+        check_access(user, classroom_id)
+        rows = [p for p in store.state().class_photos.values() if p["org_id"] == user.org_id
+                and p["classroom_id"] == classroom_id and p["taken_on"] == taken_on and p["status"] != "removed"]
+        return rules.day_view(rows, [f for p in rows for f in faces_of(p["id"])])
+
+
+def assign(user, photo_id, face_id, child_id):
+    with store._lock:
+        photo = checked(user, photo_id, teacher=True)
+        children, consented = context(user.org_id)
+        rules.check_child(child_id, photo, children, consented)
+        rows = faces_of(photo_id)
+        face = next((f for f in rows if f["id"] == face_id), None)
+        if face is None:
+            raise ApiError(404, "NOT_FOUND")
+        if child_id is not None and face["embedding"] is None:
+            raise ApiError(409, "INVALID_TRANSITION", problem="얼굴 자료가 지워졌어요. 사진을 다시 올려 주세요.")
+        if child_id is not None and any(f["id"] != face_id and f["child_id"] == child_id for f in rows):
+            raise ApiError(409, "INVALID_TRANSITION", problem="이 사진에 이미 붙은 아이예요.")
+        before = face["child_id"]
+        face.update(child_id=child_id, decision="auto" if child_id else "unknown", candidates=[],
+                    decided_by=user.id, decided_at=store.now())
+        state = store.state()
+        state.face_gallery = {key: g for key, g in state.face_gallery.items() if g["source_face_id"] != face_id}
+        if child_id is not None:
+            key = uuid4()
+            state.face_gallery[key] = {"id": key, "org_id": user.org_id, "child_id": child_id,
+                                       "embedding": face["embedding"], "source": "confirmed", "source_face_id": face_id}
+        record(user, "class_photo_face_decided", photo_id=str(photo_id), face_id=str(face_id),
+               before=str(before) if before else None, child_id=str(child_id) if child_id else None)
+        forget(user.org_id)
+        return {"photo_id": photo_id, "face_id": face_id, "child_id": child_id}
+
+
+def publish(user, classroom_id, taken_on, photo_ids):
+    with store._lock:
+        check_access(user, classroom_id)
+        photos = [checked(user, key, teacher=True) for key in photo_ids]
+        for photo in photos:
+            if photo["classroom_id"] != classroom_id or photo["taken_on"] != taken_on:
+                raise ApiError(404, "NOT_FOUND")
+            if photo["status"] == "processing":
+                raise ApiError(409, "INVALID_TRANSITION")
+        for photo in photos:
+            if photo["status"] != "published":
+                photo.update(status="published", published_by=user.id, published_at=store.now())
+        record(user, "class_photo_published", photo_ids=[str(p) for p in photo_ids])
+        return {"photo_ids": photo_ids}
+
+
+def parent_list(user):
+    with store._lock:
+        children, _ = context(user.org_id)
+        rows = sorted((p for p in store.state().class_photos.values() if p["org_id"] == user.org_id),
+                      key=lambda p: (p["taken_on"], p["created_at"]), reverse=True)
+        return {"items": [rules.photo_view(p, parent=True) for p in rows
+                          if rules.can_receive(user, p, faces_of(p["id"]), children)]}
+
+
+def file(user, photo_id):
+    with store._lock:
+        photo = checked(user, photo_id)
+        children, _ = context(user.org_id)
+        rows = faces_of(photo_id)
+        if user.role == "parent" and not rules.can_receive(user, photo, rows, children):
+            raise ApiError(404, "NOT_FOUND")
+        return dict(photo), rules.mask_boxes(user, photo, rows, children) if user.role == "parent" else None
+
+
+def withdraw(child_id):
+    with store._lock:
+        state = store.state()
+        child = state.children[child_id]
+        state.face_gallery = {key: g for key, g in state.face_gallery.items() if g["child_id"] != child_id}
+        for face in state.class_photo_faces.values():
+            if face["child_id"] == child_id:
+                face.update(child_id=None, decision="unknown", embedding=None, decided_by=None, decided_at=store.now())
+            face["candidates"] = [c for c in face["candidates"] if c["child_id"] != str(child_id)]
+        child.guardian_ids = []
+        child.photo_scope = "family"
+        store.add_event(None, "photo_scope_changed", org_id=child.org_id, child_id=str(child_id), withdrawn=True)
+        forget(child.org_id)

@@ -26,6 +26,8 @@ def plan(connection, child_id, lock=False):
     if child is None:
         return None
     key = {"child": child_id, "org": child["org_id"]}
+    face_count = connection.scalar(text("SELECT count(*) FROM face_gallery WHERE child_id=:child AND org_id=:org"), key) \
+        if connection.scalar(text("SELECT to_regclass('face_gallery') IS NOT NULL")) else 0
     photos = connection.execute(text("""
         SELECT p.id, p.storage_path,
                (SELECT count(*) FROM feed_photo_children o WHERE o.photo_id=p.id AND o.org_id=p.org_id) AS tags
@@ -35,6 +37,7 @@ def plan(connection, child_id, lock=False):
     return {
         "child_id": child_id, "org_id": child["org_id"], "photo_scope": child["photo_scope"],
         "profile_photo": child["profile_photo_path"],
+        "face_count": face_count,
         "guardian_ids": list(connection.scalars(text(
             "SELECT user_id FROM child_guardians WHERE child_id=:child AND org_id=:org ORDER BY user_id"), key)),
         "solo_photos": [{"id": p["id"], "storage_path": p["storage_path"]} for p in photos if p["tags"] == 1],
@@ -51,15 +54,30 @@ def plan(connection, child_id, lock=False):
 
 def pending(todo):
     return bool(todo["guardian_ids"] or todo["solo_photos"] or todo["memory_ids"] or todo["profile_photo"]
-                or todo["photo_scope"] != "family")
+                or todo["face_count"] or todo["photo_scope"] != "family")
 
 
 def run(connection, child_id, record=True):
     """DB만 바꾸고 지울 파일 이름을 돌려준다. 파일은 커밋 뒤에 지운다."""
+    has_faces = connection.scalar(text("SELECT to_regclass('face_gallery') IS NOT NULL"))
+    if has_faces:
+        from app.modules.photos.class_photos import lock_org
+        org_id = connection.scalar(text("SELECT org_id FROM children WHERE id=:id"), {"id": child_id})
+        lock_org(connection, org_id)
     todo = plan(connection, child_id, lock=True)
     if todo is None or not pending(todo):
         return todo, []
     key = {"child": child_id, "org": todo["org_id"]}
+    if has_faces:
+        connection.execute(text("DELETE FROM face_gallery WHERE child_id=:child AND org_id=:org"), key)
+        connection.execute(text("""UPDATE class_photo_faces SET child_id=NULL,decision='unknown',candidates='[]',
+            embedding=NULL,decided_by=NULL,decided_at=now() WHERE child_id=:child AND org_id=:org"""), key)
+        # 후보 목록에도 퇴소한 아이의 이름표를 남기지 않아요.
+        connection.execute(text("""UPDATE class_photo_faces f SET candidates=coalesce((SELECT jsonb_agg(c)
+            FROM jsonb_array_elements(f.candidates) c WHERE c->>'child_id'<>CAST(:child AS text)), '[]')
+            WHERE org_id=:org AND candidates @> jsonb_build_array(jsonb_build_object('child_id',CAST(:child AS text)))"""), key)
+        from agents.photos.org_model import forget
+        forget(todo["org_id"])
     connection.execute(text("DELETE FROM child_guardians WHERE child_id=:child AND org_id=:org"), key)
     connection.execute(text("UPDATE children SET photo_scope='family', profile_photo_path=NULL "
                             "WHERE id=:child AND org_id=:org"), key)
@@ -75,6 +93,7 @@ def run(connection, child_id, record=True):
         detail = {"child_id": str(child_id), "before": todo["photo_scope"], "after": "family",
                   "withdrawn": True, "photo_ids": [str(i) for i in solo],
                   "profile_photo_removed": bool(todo["profile_photo"])}
+        detail["face_gallery_removed"] = todo["face_count"]
         connection.execute(text("""
             INSERT INTO events(org_id,actor_type,action,detail)
             VALUES (:org,'system','photo_scope_changed',CAST(:detail AS jsonb))

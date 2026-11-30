@@ -5,6 +5,7 @@
 """
 
 from sqlalchemy import text
+from uuid import uuid5, NAMESPACE_URL
 
 from app.core import media
 from app.mock import seed
@@ -27,6 +28,17 @@ def seed_photos(connection, org_id=seed.ORG, child_id_of=lambda child_id: child_
         SELECT (detail->>'child_id')::uuid FROM events
         WHERE org_id=:org AND action='photo_scope_changed' AND detail->>'withdrawn'='true'
     """), {"org": org_id}))
+    if connection.scalar(text("SELECT to_regclass('face_gallery') IS NOT NULL")):
+        from app.core.class_photos import seed_gallery
+        for original, source, embedding in seed_gallery():
+            child_id = child_id_of(original)
+            if child_id in withdrawn:
+                continue
+            connection.execute(text("""INSERT INTO face_gallery(id,org_id,child_id,embedding,source)
+                SELECT :id,:org,:child,:embedding,:source WHERE EXISTS
+                (SELECT 1 FROM children WHERE id=:child AND org_id=:org) ON CONFLICT (id) DO NOTHING"""),
+                {"id": uuid5(NAMESPACE_URL, f"{org_id}:{child_id}:{source}"), "org": org_id,
+                 "child": child_id, "embedding": embedding, "source": source})
     for child in seed.CHILDREN:
         source, child_id = seed.profile_photo(child["id"]), child_id_of(child["id"])
         if source is None or child_id in withdrawn:

@@ -65,14 +65,14 @@ async def create_post(request, user, lane, target_id):
         raise ApiError(422, "VALIDATION_FAILED", field="body/files/child_ids") from None
 
 
-def uploads(files, child_ids):
+def uploads(files, child_ids, max_photos=MAX_PHOTOS):
     try:
         tags = TypeAdapter(list[list[UUID]]).validate_python(json.loads(child_ids))
     except (ValueError, ValidationError):
         raise ApiError(422, "VALIDATION_FAILED", field="child_ids") from None
     if not tags:
         tags = [[] for _ in files]
-    if len(files) > MAX_PHOTOS or len(tags) != len(files) or any(len(t) != len(set(t)) for t in tags):
+    if len(files) > max_photos or len(tags) != len(files) or any(len(t) != len(set(t)) for t in tags):
         raise ApiError(422, "VALIDATION_FAILED", field="files/child_ids")
     result = []
     for file, children in zip(files, tags, strict=True):

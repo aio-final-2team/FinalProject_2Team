@@ -196,6 +196,9 @@ class _State:
         self.daily_records = {}
         self.feed_posts = {}
         self.feed_photos = {}
+        self.class_photos = {}
+        self.class_photo_faces = {}
+        self.face_gallery = {}
         self.memories = {}
         self.saved_answers = {}
         self.saved_answer_sources = {}
