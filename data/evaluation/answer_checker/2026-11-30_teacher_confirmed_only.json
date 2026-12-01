@@ -5,6 +5,7 @@
   "max_calls": 50,
   "actual_calls": 4,
   "synthetic_data_only": true,
+  "prompt_sources": {"old_v0.5": "checker_v0.5_023ba501.md (original commit 023ba501)", "new_v0.6": "agents/prompts/checker.md"},
   "conditions": [
     "old_v0.5",
     "new_v0.6"

@@ -2,6 +2,8 @@
 
 2026-11-30 · checker 프롬프트 v0.5 → v0.6
 
+비교 기준 v0.5는 `023ba501` 커밋의 `agents/prompts/checker.md`를 고정한 `data/evaluation/answer_checker/checker_v0.5_023ba501.md`에서 읽었다. 결과 JSON의 `prompt_sources.old_v0.5`에도 같은 출처를 기록했다. v0.6은 작업 트리의 `agents/prompts/checker.md`다. 기존 결과 수치는 재계산하지 않았다.
+
 ## 바꾼 줄
 
 - 답변 검사 항목 아래에 `daily_record`의 아이·날짜·인용 대조, 기록에 없는 행동·감정 금지, 담임 검토 표시 기준을 추가했다.

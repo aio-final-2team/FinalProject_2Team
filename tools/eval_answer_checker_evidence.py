@@ -3,7 +3,6 @@
 import argparse
 import json
 import os
-import subprocess
 import sys
 from datetime import date
 from pathlib import Path
@@ -33,8 +32,8 @@ def load_original_env():
 
 
 def prompt_versions():
-    old = subprocess.check_output(
-        ["git", "show", "HEAD:agents/prompts/checker.md"], cwd=ROOT, text=True)
+    frozen = ROOT / "data/evaluation/answer_checker/checker_v0.5_023ba501.md"
+    old = frozen.read_text(encoding="utf-8").partition("\n")[2]
     new = (ROOT / "agents/prompts/checker.md").read_text(encoding="utf-8")
     return {"old_v0.5": old, "new_v0.6": new}
 
