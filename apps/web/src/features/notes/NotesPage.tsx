@@ -17,7 +17,7 @@ import { useToast } from "@/components/Toast";
 import { useAllCards } from "@/api/cards";
 import { COMMON_KEYS, NOTE_STATUS, checkTitle, dateLabel, itemLabel, nameI, noMd, todayKST, type DailyNote, type NoteItem } from "@/domain/notes";
 import { PhotoSuggestions } from "./PhotoSuggestions";
-import { PhotoOrganizer } from "./photos/PhotoOrganizer";
+import { PhotoOrganizer, RepresentativePhotoPicker } from "./photos/PhotoOrganizer";
 import { ConfirmedPhotos } from "./photos/ConfirmedPhotos";
 import { RecordSheet } from "@/features/records/RecordSheet";
 import { useRecords } from "@/features/records/store";
@@ -146,6 +146,16 @@ function Compose({ onStarted }: { onStarted: (id: string) => void }) {
   useEffect(() => { saveCompose(cid, date, { activities, supplies }); }, [cid, date, activities, supplies]);
   const [err, setErr] = useState("");
   const recorded = (kids.data ?? []).filter((k) => records[k.id]?.length);
+  const applyPhotoSuggestion = (suggestion: string) => {
+    setActivities((current) => {
+      const clean = current.trim();
+      if (!clean) return suggestion;
+      if (clean.includes(suggestion)) return current;
+      return `${clean}\n${suggestion}`;
+    });
+    setErr("");
+    requestAnimationFrame(() => document.getElementById("note-activities")?.focus());
+  };
 
   const submit = () => {
     if (!activities.trim()) {
@@ -169,15 +179,23 @@ function Compose({ onStarted }: { onStarted: (id: string) => void }) {
 
   return (
     <Frame title="오늘 알림장 만들기">
-      {/* 1. 필수: 오늘 반 활동 (서버가 필수로 받는다. 관찰 기록이 없는 아이는 이 한 줄이 알림장의 중심이 된다) */}
-      <Label right={<span className="rounded-full bg-tint px-2 py-0.5 text-caption font-bold text-accent-ink">필수</span>}>오늘 반 활동</Label>
+      <p className="mt-3 rounded-lg bg-tint p-3 text-footnote leading-relaxed text-accent-ink">사진을 먼저 정리하면 AI가 오늘 활동 문장을 제안해요. 선생님이 고르고 다듬은 내용만 아이별 알림장 초안에 들어가요.</p>
+
+      {/* 1. 오늘 사진을 정리하고 얼굴·제외 사진을 확인한다. */}
+      <PhotoOrganizer cid={cid} date={date} />
+
+      {/* 2. 사진 장면에서 활동 후보를 받는다. 현재는 API 계약을 요청하기 위한 화면 뼈대다. */}
+      <PhotoSuggestions cid={cid} date={date} onApply={applyPhotoSuggestion} />
+
+      {/* 3. 필수: AI 제안을 고친 최종 반 활동. 사진 없는 날에는 직접 작성한다. */}
+      <Label right={<span className="rounded-full bg-tint px-2 py-0.5 text-caption font-bold text-accent-ink">필수</span>}>3. 오늘 반 활동 확인</Label>
       <textarea
         id="note-activities"
         rows={2}
         maxLength={2000}
         value={activities}
         onChange={(e) => setActivities(e.target.value)}
-        placeholder="예: 가을 낙엽으로 왕관 만들기, 놀이터에서 술래잡기"
+        placeholder="AI 제안을 선택하거나, 사진 없이 직접 적어 주세요"
         className={`${field} resize-none py-2.5 ${err && !activities.trim() ? "border-danger" : "border-line"}`}
       />
       {err ? (
@@ -185,19 +203,18 @@ function Compose({ onStarted }: { onStarted: (id: string) => void }) {
           {err}
         </p>
       ) : (
-        <p className="mt-1.5 px-1 text-caption text-ink2">관찰 기록이 없는 아이는 이 한 줄이 알림장의 중심이 돼요</p>
+        <p className="mt-1.5 px-1 text-caption text-ink2">AI 제안은 그대로 전송되지 않아요. 선생님이 확인하고 고친 이 내용이 알림장의 중심이 돼요.</p>
       )}
-      <PhotoSuggestions inline />
 
-      {/* 2. 선택: 가정에서 준비할 것 */}
-      <Label right={<span className="rounded-full bg-fill px-2 py-0.5 text-caption font-bold text-ink2">선택</span>}>가정에서 준비할 것</Label>
+      {/* 4. 오늘 활동을 확인한 뒤 대표 사진을 고른다. */}
+      <RepresentativePhotoPicker cid={cid} date={date} />
+
+      {/* 5. 선택: 가정에서 준비할 것 */}
+      <Label right={<span className="rounded-full bg-fill px-2 py-0.5 text-caption font-bold text-ink2">선택</span>}>5. 가정에서 준비할 것</Label>
       <input value={supplies} maxLength={2000} onChange={(e) => setSupplies(e.target.value)} placeholder="예: 11/27(금) 김장 체험: 앞치마, 팔토시" className={`${field} h-12 border-line`} />
       {(activities || supplies) && <p className="mt-1.5 px-1 text-caption text-ink2">적은 내용은 이 기기에 임시 저장돼요</p>}
 
-      {/* 3. 선택: 오늘 사진 (사진 AI 정리, 대표 사진 2장) */}
-      <PhotoOrganizer cid={cid} date={date} />
-
-      {/* 4. 이미 쌓인 것: 관찰 기록 (한 줄 요약) */}
+      {/* 6. 이미 쌓인 것: 관찰 기록 (한 줄 요약) */}
       <Link to="/teacher/notes?tab=records" className="mt-5 flex items-center gap-3 rounded-lg bg-card p-3 shadow-card active:scale-[.99]">
         <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-tint text-accent-ink"><Icon name="write" className="size-5" /></span>
         <span className="min-w-0 flex-1">
@@ -207,7 +224,7 @@ function Compose({ onStarted }: { onStarted: (id: string) => void }) {
         <Icon name="chevR" className="size-4 shrink-0 text-ink2" />
       </Link>
 
-      {/* 5. 자동: 식단표, 투약·귀가 요청 */}
+      {/* 7. 자동: 식단표, 투약·귀가 요청 */}
       <Label>
         <span className="inline-flex items-center gap-1">
           <Icon name="document" className="size-4" />
