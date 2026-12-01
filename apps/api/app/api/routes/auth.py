@@ -2,11 +2,21 @@
 
 from fastapi import APIRouter, Depends
 
-from app.api.schemas.auth import ChildOut, LoginIn, LoginOut, MeOut, UserOut
+from app.api.schemas.auth import (
+    AccountOut, ChildOut, LoginIn, LoginOut, MeOut, PhoneStartIn, PhoneStartOut,
+    PhoneVerifyIn, PhoneVerifyOut, SignupIn, SignupOut, SwitchIn, UserOut,
+)
 from app.api.schemas.common import errors
 from app.core.auth import CurrentUser, current_user, issue_token
+from app.core.account_auth import (
+    CurrentAccount, current_account, issue_account_token, issue_phone_token,
+    read_kakao_link_token, read_phone_token,
+)
+from app.core.config import settings
 from app.core.errors import ApiError
 from app.core.consents import complete
+from app.core.signup import normalize_phone
+from app.core.users import hash_password, password_matches
 from app import backend
 
 router = APIRouter(tags=["인증"])
@@ -21,16 +31,78 @@ def _me(user) -> MeOut:
                      classroom_ids=classroom_ids),
         children=[ChildOut(id=c.id, display_name=c.display_name, classroom_id=c.classroom_id,
                            profile_photo=getattr(c, "profile_photo", None)) for c in children],
+        memberships=backend.accounts.memberships(user.account_id, user_id=user.id),
     )
+
+
+def _account_view(account):
+    return AccountOut(id=account.id, phone=account.phone, display_name=account.display_name)
+
+
+def account_login(account, user_id=None) -> LoginOut:
+    memberships = backend.accounts.memberships(account.id)
+    user_id = user_id or (memberships[0]["user_id"] if memberships else None)
+    detail = {"user": None, "children": [], "memberships": memberships}
+    access_token = None
+    if user_id:
+        backend.accounts.select_membership(account.id, user_id)
+        member = backend.users.get_user(user_id)
+        detail = _me(member).model_dump()
+        access_token = issue_token(member)
+    return LoginOut(access_token=access_token, account_token=issue_account_token(account),
+                    account=_account_view(account), **detail)
+
+
+@router.post("/auth/phone/start", status_code=202, response_model=PhoneStartOut,
+             response_model_exclude_none=True, responses=errors(422, 429), summary="휴대폰 인증번호를 받아요")
+def phone_start(body: PhoneStartIn):
+    code = backend.accounts.start_phone(normalize_phone(body.phone))
+    return PhoneStartOut(dev_code=code if settings.sms_provider == "mock" else None)
+
+
+@router.post("/auth/phone/verify", response_model=PhoneVerifyOut, responses=errors(422, 429),
+             summary="휴대폰 번호를 확인해요")
+def phone_verify(body: PhoneVerifyIn):
+    phone = normalize_phone(body.phone)
+    backend.accounts.verify_phone(phone, body.code)
+    return PhoneVerifyOut(phone_token=issue_phone_token(phone))
+
+
+@router.post("/auth/signup", status_code=201, response_model=SignupOut, responses=errors(401, 409, 422),
+             summary="확인한 번호로 가입해요")
+def signup(body: SignupIn):
+    phone = read_phone_token(body.phone_token)
+    kakao = read_kakao_link_token(body.kakao_link_token) if body.kakao_link_token is not None else None
+    if body.password is None and kakao is None:
+        raise ApiError(422, "VALIDATION_FAILED", "비밀번호를 여덟 글자 이상 넣어 주세요.")
+    account = backend.accounts.create_account(phone, body.display_name,
+        hash_password(body.password) if body.password is not None else None, kakao["kakao_id"] if kakao else None)
+    return SignupOut(account_token=issue_account_token(account), account=_account_view(account),
+                     memberships=[], pending_invites=backend.accounts.pending_invites(phone))
 
 
 @router.post("/auth/login", response_model=LoginOut, responses=errors(401, 422),
              summary="로그인, 토큰 발급 (FR-01)")
 def login(body: LoginIn) -> LoginOut:
+    try:
+        phone = normalize_phone(body.login_id)
+    except ApiError:
+        phone = None
+    if phone:
+        account = backend.accounts.by_phone(phone)
+        if not password_matches(account.password_hash if account else None, body.password):
+            raise ApiError(401, "UNAUTHENTICATED", "아이디나 비밀번호가 맞지 않아요.")
+        return account_login(account)
     user = backend.users.authenticate(body.login_id, body.password)
     if user is None:
         raise ApiError(401, "UNAUTHENTICATED", "아이디나 비밀번호가 맞지 않아요.")
     return LoginOut(access_token=issue_token(user), **_me(user).model_dump())
+
+
+@router.post("/auth/switch", response_model=LoginOut, responses=errors(401, 404, 422),
+             summary="내 다른 소속으로 들어가요")
+def switch(body: SwitchIn, account: CurrentAccount = Depends(current_account)):
+    return account_login(backend.accounts.get_account(account.id), body.user_id)
 
 
 @router.get("/me", response_model=MeOut, responses=errors(401), summary="내 정보 (FR-01)")

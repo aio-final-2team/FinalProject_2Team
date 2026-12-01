@@ -3,6 +3,9 @@
 from app.core.schedule import KST
 
 CONSENT_VERSION = "2026-12-01"
+SIGNUP_PHONE_WINDOW_SECONDS = 3600
+SIGNUP_PHONE_MAX_ATTEMPTS = 5
+SIGNUP_PHONE_MESSAGE = "유치온 인증번호는 {code}예요. 5분 안에 입력해 주세요."
 
 NOTIFICATION_TITLES = {
     "bus_arriving": "우리 정류장에 버스가 5분 안에 도착해요",

@@ -77,6 +77,7 @@ CREATE TABLE users (
     is_active      boolean NOT NULL DEFAULT true,
     created_at     timestamptz NOT NULL DEFAULT now(),
     account_id uuid REFERENCES accounts(id),
+    last_used_at timestamptz,       -- 로그인·소속 바꾸기에서 마지막 선택을 기억해요.
     CONSTRAINT users_credentials_check CHECK (account_id IS NOT NULL OR (login_id IS NOT NULL AND password_hash IS NOT NULL)),
     UNIQUE (account_id,org_id,role),
     UNIQUE (id, org_id)

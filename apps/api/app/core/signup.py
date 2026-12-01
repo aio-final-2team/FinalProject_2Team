@@ -1,14 +1,15 @@
 """두 저장소가 함께 쓰는 계정·번호·인증 코드 규칙이에요."""
 
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 import hashlib
 import hmac
 import re
 import secrets
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from app.core.config import settings
+from app.core.constants import SIGNUP_PHONE_MAX_ATTEMPTS
 from app.core.errors import ApiError
 
 INVITE_ALPHABET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ"
@@ -26,6 +27,47 @@ class Account:
     phone_verified_at: datetime | None = None
     created_at: datetime | None = None
     deleted_at: datetime | None = None
+
+
+@dataclass
+class PhoneVerification:
+    id: UUID
+    phone: str
+    code_hash: str
+    expires_at: datetime
+    created_at: datetime
+    purpose: str = "signup"
+    attempts: int = 0
+    verified_at: datetime | None = None
+
+
+def now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def phone_challenge(phone: str, recent_count: int) -> tuple[PhoneVerification, str]:
+    if recent_count >= 5:
+        raise ApiError(429, "RATE_LIMITED", "인증번호는 한 시간에 다섯 번까지 받을 수 있어요.")
+    code, at = new_phone_code(), now()
+    return PhoneVerification(uuid4(), phone, hash_code(code, purpose=f"signup:{phone}"),
+                             at + timedelta(minutes=5), at), code
+
+
+def check_phone_code(row: PhoneVerification | None, code: str) -> ApiError | None:
+    # 틀린 횟수도 저장해야 하므로 저장소가 커밋한 뒤 오류를 내요.
+    if row is None:
+        return ApiError(422, "CODE_INVALID", "인증번호를 먼저 받아 주세요.")
+    if row.attempts >= SIGNUP_PHONE_MAX_ATTEMPTS:
+        return ApiError(429, "LOCKED", "확인 횟수를 넘었어요. 인증번호를 다시 받아 주세요.")
+    if row.expires_at <= now():
+        return ApiError(422, "CODE_EXPIRED", "인증번호 시간이 지났어요. 다시 받아 주세요.")
+    if not verify_code(code, row.code_hash, purpose=f"signup:{row.phone}"):
+        row.attempts += 1
+        locked = row.attempts == SIGNUP_PHONE_MAX_ATTEMPTS
+        return ApiError(429 if locked else 422, "LOCKED" if locked else "CODE_INVALID",
+                        "인증번호가 맞지 않아요. 다섯 번 틀리면 다시 받아야 해요.")
+    row.verified_at = now()
+    return None
 
 
 def normalize_phone(phone: str) -> str:

@@ -18,6 +18,18 @@ _passwords = PasswordHasher()
 _DUMMY_PASSWORD_HASH = _passwords.hash(token_urlsafe(32))
 
 
+def hash_password(password: str) -> str:
+    return _passwords.hash(password)
+
+
+def password_matches(password_hash: str | None, password: str) -> bool:
+    try:
+        _passwords.verify(password_hash or _DUMMY_PASSWORD_HASH, password)
+    except (VerificationError, InvalidHashError):
+        return False
+    return password_hash is not None
+
+
 @dataclass(frozen=True)
 class User:
     id: UUID
@@ -46,10 +58,7 @@ def authenticate(login_id: str, password: str) -> User | None:
         user = _user(connection.execute(text("SELECT * FROM users WHERE login_id=:login_id"),
                                         {"login_id": login_id}).mappings().one_or_none())
     active = user is not None and user.is_active and user.password_hash is not None
-    password_hash = user.password_hash if active else _DUMMY_PASSWORD_HASH
-    try:
-        _passwords.verify(password_hash, password)
-    except (VerificationError, InvalidHashError):
+    if not password_matches(user.password_hash if active else None, password):
         return None
     return user if active else None
 

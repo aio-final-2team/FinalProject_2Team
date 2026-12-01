@@ -29,6 +29,7 @@ CREATE TABLE accounts (
         NOT is_active OR (phone IS NOT NULL AND (password_hash IS NOT NULL OR kakao_id IS NOT NULL)))
 );
 ALTER TABLE users ADD COLUMN account_id uuid REFERENCES accounts(id);
+ALTER TABLE users ADD COLUMN last_used_at timestamptz;
 ALTER TABLE users ALTER COLUMN login_id DROP NOT NULL;
 ALTER TABLE users ALTER COLUMN password_hash DROP NOT NULL;
 ALTER TABLE users ADD CONSTRAINT users_credentials_check CHECK (
@@ -126,6 +127,7 @@ def downgrade():
     """)
     op.drop_constraint("users_credentials_check", "users", type_="check")
     op.drop_column("users", "account_id")
+    op.drop_column("users", "last_used_at")
     op.alter_column("users", "login_id", nullable=False)
     op.alter_column("users", "password_hash", nullable=False)
     op.drop_table("accounts")

@@ -173,6 +173,9 @@ class Event:
 class _State:
     def __init__(self) -> None:
         self.accounts = {}
+        self.phone_verifications = {}
+        self.invites = {}
+        self.membership_used_at = {}
         org = seed.ORG
         self.organizations = {org: {"name": "가상 햇살유치원", "region": seed.NEIGHBORHOOD_REGION},
                               seed.NEIGHBORHOOD_ORG: {"name": seed.NEIGHBORHOOD_NAME, "region": seed.NEIGHBORHOOD_REGION}}

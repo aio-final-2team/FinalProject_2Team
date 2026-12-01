@@ -1,7 +1,82 @@
 """계정의 메모리 저장소예요. 초기화할 때 함께 비워요."""
 
+from datetime import timedelta
+from uuid import uuid4
+
+from app.core import signup, sms
+from app.core.constants import SIGNUP_PHONE_MESSAGE, SIGNUP_PHONE_WINDOW_SECONDS
+from app.core.errors import ApiError
 from app.mock import store
 
 
 def get_account(account_id):
     return store.state().accounts.get(account_id)
+
+
+def by_phone(phone):
+    return next((a for a in store.state().accounts.values() if a.phone == phone and a.is_active), None)
+
+
+def start_phone(phone):
+    with store._lock:
+        rows = [r for r in store.state().phone_verifications.values() if r.phone == phone]
+        since = signup.now() - timedelta(seconds=SIGNUP_PHONE_WINDOW_SECONDS)
+        row, code = signup.phone_challenge(phone, sum(r.created_at > since for r in rows))
+        sms.send(phone, SIGNUP_PHONE_MESSAGE.format(code=code))
+        for old in rows:
+            old.expires_at = min(old.expires_at, row.created_at)
+        store.state().phone_verifications[row.id] = row
+        return code
+
+
+def verify_phone(phone, code):
+    with store._lock:
+        row = max((r for r in store.state().phone_verifications.values()
+                   if r.phone == phone and r.verified_at is None), key=lambda r: r.created_at, default=None)
+        error = signup.check_phone_code(row, code)
+    if error:
+        raise error
+
+
+def create_account(phone, display_name, password_hash, kakao_id):
+    with store._lock:
+        rows = list(store.state().accounts.values())
+        if any(a.phone == phone and a.is_active for a in rows):
+            raise ApiError(409, "PHONE_TAKEN", "이미 가입한 번호예요. 로그인해 주세요.")
+        if kakao_id and any(a.kakao_id == kakao_id and a.is_active for a in rows):
+            raise ApiError(409, "KAKAO_TAKEN", "이미 다른 계정에 연결한 카카오예요.")
+        for old in rows:
+            if not old.is_active:
+                if old.phone == phone:
+                    old.phone = None
+                if kakao_id and old.kakao_id == kakao_id:
+                    old.kakao_id = None
+        account = signup.Account(uuid4(), phone, display_name, password_hash, kakao_id,
+                                 phone_verified_at=signup.now(), created_at=signup.now())
+        store.state().accounts[account.id] = account
+        return account
+
+
+def pending_invites(phone):
+    with store._lock:
+        return sum(r["phone"] == phone and r["expires_at"] > signup.now()
+                   and r.get("used_at") is None and r.get("revoked_at") is None
+                   for r in store.state().invites.values())
+
+
+def memberships(account_id, *, user_id=None):
+    with store._lock:
+        members = [u for u in store.state().users.values() if u.is_active
+                   and (u.account_id == account_id if account_id else u.id == user_id)]
+        used = store.state().membership_used_at
+        members.sort(key=lambda u: (-used[u.id].timestamp() if u.id in used else float("inf"), str(u.id)))
+        return [{"user_id": u.id, "org_id": u.org_id, "org_name": store.state().organizations[u.org_id]["name"],
+                 "role": u.role} for u in members]
+
+
+def select_membership(account_id, user_id):
+    with store._lock:
+        member = store.get_user(user_id)
+        if member is None or not member.is_active or member.account_id != account_id:
+            raise ApiError(404, "NOT_FOUND")
+        store.state().membership_used_at[user_id] = signup.now()
