@@ -10,6 +10,10 @@ services:
     environment: &api-environment
       MEDIA_DIR: ${MEDIA_DIR:-/media}
       DATA_BACKEND: ${DATA_BACKEND:-mock}
+      VIDEO_PROVIDER: ${VIDEO_PROVIDER:-mock}
+      JITSI_URL: ${JITSI_URL:-https://meet.jit.si}
+      JITSI_APP_ID: ${JITSI_APP_ID:-}
+      JITSI_APP_SECRET: ${JITSI_APP_SECRET:-}
       QA_TOOLS: ${QA_TOOLS:-false}
       QA_PASSWORD: ${QA_PASSWORD:-}
       GIT_SHA: ${GIT_SHA:-}
@@ -31,6 +35,8 @@ services:
       MOCK_STREAM_DELAY_MS: ${MOCK_STREAM_DELAY_MS:-300}
       DAILY_NOTE_WRITER: ${DAILY_NOTE_WRITER:-app.modules.daily_notes.stub_writer:write}
       DAILY_NOTE_WRITER_TIMEOUT: ${DAILY_NOTE_WRITER_TIMEOUT:-300}
+      CONSULTATION_ANALYZER: ${CONSULTATION_ANALYZER:-stub}
+      LLM_MODEL_TRANSCRIBE: ${LLM_MODEL_TRANSCRIBE:-gpt-4o-mini-transcribe}
       NOTE_DRAFT_CONCURRENCY: ${NOTE_DRAFT_CONCURRENCY:-5}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       LAW_GO_KR_OC: ${LAW_GO_KR_OC:-}

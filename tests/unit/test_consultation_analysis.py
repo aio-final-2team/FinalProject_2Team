@@ -1,0 +1,47 @@
+"""실제 호출 없이 받아쓰기 인자·가리기·요약 1회를 확인해요."""
+
+from dataclasses import replace
+from datetime import datetime
+from types import SimpleNamespace
+from uuid import uuid4
+
+from agents import consultations as analysis
+from app.core import consultation_notes as notes, media
+from app.core.schedule import KST
+
+
+def test_consultation_transcription_and_masked_summary(monkeypatch, tmp_path):
+    import openai
+    monkeypatch.setattr(media, "settings", replace(media.settings, media_dir=str(tmp_path)))
+    path = tmp_path/"virtual.mp3"
+    path.write_bytes(b"ID3[TEST]")
+    calls, writes, models = [], [], []
+    def transcribe(**kwargs):
+        calls.append(kwargs)
+        assert kwargs["file"].read() == b"ID3[TEST]"
+        return "[TEST] 기침약, 010-1234-5678, parent@example.com"
+    monkeypatch.setattr(openai, "OpenAI", lambda **kw: SimpleNamespace(
+        audio=SimpleNamespace(transcriptions=SimpleNamespace(create=transcribe))))
+    class Summary:
+        def __init__(self, role):
+            assert role == "DOCUMENT"
+        def json(self, system, user):
+            models.append((system, user))
+            assert "010-1234-5678" not in user and "parent@example.com" not in user
+            assert "[전화번호]" in user and "[이메일]" in user and "기침약" in user
+            assert "대화에 없는 말은 쓰지 않는다" in system and "공통 규칙" in system
+            return {"summary": "[TEST] 대화\n걱정\n합의", "parent_concerns": [], "agreed_actions": [],
+                    "sensitive_mentions": [{"kind": "health", "sentence": "[TEST] 기침약"}], "follow_up_date": None}
+    monkeypatch.setattr(analysis, "OpenAIModel", Summary)
+    monkeypatch.setattr(notes, "settings", replace(notes.settings, consultation_analyzer="openai"))
+    monkeypatch.setattr(notes, "_repo", lambda: SimpleNamespace(
+        claim=lambda _: {"id": uuid4(), "audio_path": path.name, "created_at": datetime.now(KST)},
+        finish=lambda *args, **kwargs: writes.append(kwargs)))
+    monkeypatch.delenv("LLM_MODEL_TRANSCRIBE", raising=False)
+    notes.run(uuid4())
+    assert len(models) == 1 and writes[-1]["status"] == "draft"
+    assert "010-1234-5678" not in str(writes) and "parent@example.com" not in str(writes)
+    assert calls[-1]["model"] == "gpt-4o-mini-transcribe" and calls[-1]["language"] == "ko"
+    monkeypatch.setenv("LLM_MODEL_TRANSCRIBE", "[TEST] custom-transcriber")
+    analysis.transcribe(path, stub=False)
+    assert calls[-1]["model"] == "[TEST] custom-transcriber"

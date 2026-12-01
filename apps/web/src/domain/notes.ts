@@ -51,6 +51,16 @@ export type DailyNote = {
   /** 보낸 알림장에 학부모가 남긴 답장(문의로 접수된 것)과 준비물 확인 시각 (문서 3.34, API 62·68) */
   replies?: NoteReply[];
   supplies_checked_at?: string | null;
+  /** 알림장에 담은 대표 사진(식단 1장, 활동 1장). 서버가 확정 사진을 주면 홈과 알림장이 그대로 쓴다. 연결 전 응답에는 없어도 된다 */
+  photos?: DailyNotePhoto[];
+};
+export type DailyNotePhoto = {
+  id: string;
+  file_url: string;
+  alt?: string | null;
+  /** 식단 사진인지 활동 대표 사진인지. 구분이 없으면 첫 장을 식단, 둘째 장을 활동으로 본다 */
+  role?: "meal" | "activity";
+  review_status?: "suggested" | "needs_check" | "confirmed";
 };
 export type NoteReply = { request_id: string; body: string; status: string; created_at: string };
 

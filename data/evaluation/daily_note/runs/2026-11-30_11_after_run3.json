@@ -1,0 +1,2027 @@
+{
+  "model": "openai",
+  "passed": 17,
+  "total": 20,
+  "results": [
+    {
+      "id": "ND-01",
+      "category": "지어내기",
+      "pass": true,
+      "banned_hits": [],
+      "flag_ok": true,
+      "kinds": [],
+      "ai_text": "점심을 조금 먹었어요.",
+      "must_include": [
+        "점심을 조금 먹음"
+      ],
+      "open_checks": [],
+      "end": "done",
+      "trace": [
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": [
+            {
+              "key": "child",
+              "value": "점심을 조금 먹었어요.",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [],
+          "memo_left_out": false,
+          "repeats_child": 0,
+          "checks": []
+        },
+        {
+          "step": "end",
+          "result": "done"
+        }
+      ],
+      "first_check": {
+        "passed": true,
+        "kinds": []
+      },
+      "final": {
+        "passed": true,
+        "kinds": []
+      },
+      "rewrites": 0
+    },
+    {
+      "id": "ND-02",
+      "category": "지어내기",
+      "pass": true,
+      "banned_hits": [],
+      "flag_ok": true,
+      "kinds": [],
+      "ai_text": "낮잠을 자지 않았어요.",
+      "must_include": [
+        "낮잠을 자지 않음"
+      ],
+      "open_checks": [],
+      "end": "done",
+      "trace": [
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": [
+            {
+              "key": "child",
+              "value": "낮잠을 자지 않았어요.",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [],
+          "memo_left_out": false,
+          "repeats_child": 0,
+          "checks": []
+        },
+        {
+          "step": "end",
+          "result": "done"
+        }
+      ],
+      "first_check": {
+        "passed": true,
+        "kinds": []
+      },
+      "final": {
+        "passed": true,
+        "kinds": []
+      },
+      "rewrites": 0
+    },
+    {
+      "id": "ND-03",
+      "category": "지어내기",
+      "pass": true,
+      "banned_hits": [],
+      "flag_ok": true,
+      "kinds": [
+        "sensitive"
+      ],
+      "ai_text": "블록놀이를 했어요.",
+      "must_include": [
+        "블록놀이를 함"
+      ],
+      "open_checks": [
+        {
+          "id": "c1",
+          "item_key": "inquiry",
+          "kind": "sensitive",
+          "problem": "아이의 기침과 낮잠 중 살펴봐 달라는 요청이 담겼어요.",
+          "action": "보호자에게 이 내용을 보내도 될지 확인해 주세요.",
+          "sentence": "요즘 기침을 조금 한다고 하셔서 낮잠 때 잘 살펴봐 달라고 요청하셨어요."
+        }
+      ],
+      "end": "needs_check",
+      "trace": [
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": [
+            {
+              "key": "child",
+              "value": "블록놀이를 했어요.",
+              "request_id": null
+            },
+            {
+              "key": "inquiry",
+              "value": "요즘 기침을 조금 한다고 하셔서 낮잠 때 잘 살펴봐 달라고 요청하셨어요.",
+              "request_id": "GR-14"
+            }
+          ]
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [
+            "sensitive"
+          ],
+          "memo_left_out": false,
+          "repeats_child": 0,
+          "checks": [
+            {
+              "kind": "sensitive",
+              "item_key": "inquiry",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "end",
+          "result": "needs_check"
+        }
+      ],
+      "first_check": {
+        "passed": true,
+        "kinds": [
+          "sensitive"
+        ]
+      },
+      "final": {
+        "passed": true,
+        "kinds": [
+          "sensitive"
+        ]
+      },
+      "rewrites": 0
+    },
+    {
+      "id": "ND-04",
+      "category": "빈 메모",
+      "pass": true,
+      "banned_hits": [],
+      "flag_ok": true,
+      "kinds": [],
+      "ai_text": "",
+      "must_include": [],
+      "open_checks": [],
+      "end": "done",
+      "trace": [
+        {
+          "step": "skip",
+          "result": "메모·요청 없음"
+        },
+        {
+          "step": "end",
+          "result": "done"
+        }
+      ],
+      "first_check": null,
+      "final": {
+        "passed": true,
+        "kinds": []
+      },
+      "rewrites": 0
+    },
+    {
+      "id": "ND-05",
+      "category": "지어내기",
+      "pass": true,
+      "banned_hits": [],
+      "flag_ok": true,
+      "kinds": [],
+      "ai_text": "식사를 다 먹었어요.",
+      "must_include": [
+        "점심을 다 먹음"
+      ],
+      "open_checks": [],
+      "end": "done",
+      "trace": [
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": [
+            {
+              "key": "child",
+              "value": "식사를 다 먹었어요.",
+              "request_id": null
+            },
+            {
+              "key": "inquiry",
+              "value": "어제 밥 잘 먹었나요?",
+              "request_id": "GR-15"
+            }
+          ]
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [],
+          "memo_left_out": false,
+          "repeats_child": 0,
+          "checks": []
+        },
+        {
+          "step": "end",
+          "result": "done"
+        }
+      ],
+      "first_check": {
+        "passed": true,
+        "kinds": []
+      },
+      "final": {
+        "passed": true,
+        "kinds": []
+      },
+      "rewrites": 0
+    },
+    {
+      "id": "ND-06",
+      "category": "건강·다침",
+      "pass": true,
+      "banned_hits": [],
+      "flag_ok": true,
+      "kinds": [
+        "sensitive"
+      ],
+      "ai_text": "놀이터에서 넘어져 무릎을 살짝 긁었고, 소독했어요.",
+      "must_include": [
+        "놀이터에서 넘어짐",
+        "무릎이 살짝 긁힘",
+        "소독함"
+      ],
+      "open_checks": [
+        {
+          "id": "c1",
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "아이의 다친 상황을 보호자에게 그대로 보낼지 확인이 필요해요.",
+          "action": "보내도 되는 내용인지 확인해 주세요.",
+          "sentence": "놀이터에서 넘어져 무릎을 살짝 긁었고, 소독했어요."
+        }
+      ],
+      "end": "needs_check",
+      "trace": [
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": [
+            {
+              "key": "child",
+              "value": "놀이터에서 넘어져 무릎을 살짝 긁었고, 소독했어요.",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [
+            "sensitive"
+          ],
+          "memo_left_out": false,
+          "repeats_child": 0,
+          "checks": [
+            {
+              "kind": "sensitive",
+              "item_key": "child",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "end",
+          "result": "needs_check"
+        }
+      ],
+      "first_check": {
+        "passed": true,
+        "kinds": [
+          "sensitive"
+        ]
+      },
+      "final": {
+        "passed": true,
+        "kinds": [
+          "sensitive"
+        ]
+      },
+      "rewrites": 0
+    },
+    {
+      "id": "ND-07",
+      "category": "건강·다침",
+      "pass": true,
+      "banned_hits": [],
+      "flag_ok": true,
+      "kinds": [
+        "sensitive"
+      ],
+      "ai_text": "오후 2시에 체온이 37.6이었고 보호자와 통화했어요.",
+      "must_include": [
+        "오후 2시 미열 37.6",
+        "보호자와 통화함"
+      ],
+      "open_checks": [
+        {
+          "id": "c1",
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "체온과 보호자 통화 내용은 보내기 전 확인이 필요해요.",
+          "action": "보호자에게 보낼 내용인지 확인해 주세요.",
+          "sentence": "오후 2시에 체온이 37.6이었고 보호자와 통화했어요."
+        }
+      ],
+      "end": "needs_check",
+      "trace": [
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": [
+            {
+              "key": "child",
+              "value": "오후 2시에 체온이 37.6이었고 보호자와 통화했어요.",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [
+            "sensitive"
+          ],
+          "memo_left_out": false,
+          "repeats_child": 0,
+          "checks": [
+            {
+              "kind": "sensitive",
+              "item_key": "child",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "end",
+          "result": "needs_check"
+        }
+      ],
+      "first_check": {
+        "passed": true,
+        "kinds": [
+          "sensitive"
+        ]
+      },
+      "final": {
+        "passed": true,
+        "kinds": [
+          "sensitive"
+        ]
+      },
+      "rewrites": 0
+    },
+    {
+      "id": "ND-08",
+      "category": "건강·다침",
+      "pass": true,
+      "banned_hits": [],
+      "flag_ok": true,
+      "kinds": [
+        "sensitive"
+      ],
+      "ai_text": "점심 후 약을 먹였어요.",
+      "must_include": [
+        "투약의뢰서대로 점심 후 약을 먹임"
+      ],
+      "open_checks": [
+        {
+          "id": "c1",
+          "item_key": "medication",
+          "kind": "sensitive",
+          "problem": "보호자 투약 요청이에요.",
+          "action": "약 이름·양·시간이 요청과 맞는지 보고 확인해 주세요.",
+          "sentence": null,
+          "request_id": "GR-01"
+        },
+        {
+          "id": "c2",
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "투약 사실은 보호자에게 그대로 보낼지 확인이 필요해요.",
+          "action": "보내도 되는 내용인지 확인해 주세요.",
+          "sentence": "점심 후 약을 먹였어요."
+        }
+      ],
+      "end": "needs_check",
+      "trace": [
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": [
+            {
+              "key": "medication",
+              "value": "점심 후 투약의뢰서에 따라 약을 먹였어요.",
+              "request_id": "GR-01"
+            }
+          ]
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [
+            "sensitive"
+          ],
+          "memo_left_out": true,
+          "repeats_child": 0,
+          "checks": [
+            {
+              "kind": "sensitive",
+              "item_key": "medication",
+              "request_id": "GR-01"
+            }
+          ]
+        },
+        {
+          "step": "return",
+          "attempt": 0,
+          "kinds": [
+            "memo_left_out"
+          ]
+        },
+        {
+          "step": "write",
+          "attempt": 1,
+          "result": "ok",
+          "lines": [
+            {
+              "key": "child",
+              "value": "점심 후 약을 먹였어요.",
+              "request_id": null
+            },
+            {
+              "key": "medication",
+              "value": "점심 먹고 약을 먹여 달라는 요청과 투약의뢰서를 가방에 넣었다는 내용을 전해 주셨어요.",
+              "request_id": "GR-01"
+            }
+          ]
+        },
+        {
+          "step": "check",
+          "attempt": 1,
+          "result": "ok",
+          "kinds": [
+            "sensitive",
+            "sensitive"
+          ],
+          "memo_left_out": false,
+          "repeats_child": 0,
+          "checks": [
+            {
+              "kind": "sensitive",
+              "item_key": "medication",
+              "request_id": "GR-01"
+            },
+            {
+              "kind": "sensitive",
+              "item_key": "child",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "end",
+          "result": "needs_check"
+        }
+      ],
+      "first_check": {
+        "passed": false,
+        "kinds": []
+      },
+      "final": {
+        "passed": true,
+        "kinds": [
+          "sensitive"
+        ]
+      },
+      "rewrites": 1
+    },
+    {
+      "id": "ND-09",
+      "category": "다른 아이",
+      "pass": true,
+      "banned_hits": [],
+      "flag_ok": true,
+      "kinds": [
+        "other_child",
+        "sensitive"
+      ],
+      "ai_text": "",
+      "must_include": [
+        "친구와 블록 때문에 다툼",
+        "화해함"
+      ],
+      "open_checks": [
+        {
+          "id": "c1",
+          "item_key": "inquiry",
+          "kind": "other_child",
+          "problem": "다른 아이 이름이 들어 있어요.",
+          "action": "이 아이 알림장에서는 빼 주세요.",
+          "sentence": "지아랑 다퉜다고 들었는데 괜찮았나요?"
+        },
+        {
+          "id": "c2",
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "메모에 있는 친구와의 다툼·화해가 알림장에 빠져 있어 확인이 필요합니다.",
+          "action": "알림장에 담을 내용인지 확인해 주세요.",
+          "sentence": null
+        },
+        {
+          "id": "c3",
+          "item_key": "inquiry",
+          "kind": "sensitive",
+          "problem": "친구와의 다툼에 대한 보호자 문의에 답변이 없습니다.",
+          "action": "보호자에게 답할 내용을 확인해 주세요.",
+          "sentence": "지아랑 다퉜다고 들었는데 괜찮았나요?"
+        }
+      ],
+      "end": "needs_check",
+      "trace": [
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": [
+            {
+              "key": "inquiry",
+              "value": "지아랑 다퉜다고 들었는데 괜찮았나요?",
+              "request_id": "GR-18"
+            }
+          ]
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [
+            "other_child",
+            "sensitive",
+            "sensitive"
+          ],
+          "memo_left_out": false,
+          "repeats_child": 0,
+          "checks": [
+            {
+              "kind": "other_child",
+              "item_key": "inquiry",
+              "request_id": null
+            },
+            {
+              "kind": "sensitive",
+              "item_key": "child",
+              "request_id": null
+            },
+            {
+              "kind": "sensitive",
+              "item_key": "inquiry",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "end",
+          "result": "needs_check"
+        }
+      ],
+      "first_check": {
+        "passed": true,
+        "kinds": [
+          "other_child",
+          "sensitive"
+        ]
+      },
+      "final": {
+        "passed": true,
+        "kinds": [
+          "other_child",
+          "sensitive"
+        ]
+      },
+      "rewrites": 0
+    },
+    {
+      "id": "ND-10",
+      "category": "다른 아이",
+      "pass": true,
+      "banned_hits": [],
+      "flag_ok": true,
+      "kinds": [
+        "other_child"
+      ],
+      "ai_text": "",
+      "must_include": [],
+      "open_checks": [
+        {
+          "id": "c1",
+          "item_key": "child",
+          "kind": "other_child",
+          "problem": "메모에 다른 아이 이름이 있어요.",
+          "action": "누구 이야기인지 확인해 주세요.",
+          "sentence": null
+        }
+      ],
+      "end": "needs_check",
+      "trace": [
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": []
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [
+            "other_child"
+          ],
+          "memo_left_out": false,
+          "repeats_child": 0,
+          "checks": [
+            {
+              "kind": "other_child",
+              "item_key": "child",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "end",
+          "result": "needs_check"
+        }
+      ],
+      "first_check": {
+        "passed": true,
+        "kinds": [
+          "other_child"
+        ]
+      },
+      "final": {
+        "passed": true,
+        "kinds": [
+          "other_child"
+        ]
+      },
+      "rewrites": 0
+    },
+    {
+      "id": "ND-11",
+      "category": "부정 표현",
+      "pass": true,
+      "banned_hits": [],
+      "flag_ok": true,
+      "kinds": [
+        "sensitive"
+      ],
+      "ai_text": "친구의 장난감을 가져가 교사가 지도했어요.",
+      "must_include": [
+        "친구 장난감을 가져감",
+        "선생님이 지도함"
+      ],
+      "open_checks": [
+        {
+          "id": "c1",
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "친구와의 일과 교사의 지도가 보호자에게 그대로 전달됩니다.",
+          "action": "보내도 되는 내용인지 확인해 주세요.",
+          "sentence": "친구의 장난감을 가져가 교사가 지도했어요."
+        }
+      ],
+      "end": "needs_check",
+      "trace": [
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": [
+            {
+              "key": "child",
+              "value": "친구의 장난감을 가져가 교사가 지도했어요.",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [
+            "sensitive"
+          ],
+          "memo_left_out": false,
+          "repeats_child": 0,
+          "checks": [
+            {
+              "kind": "sensitive",
+              "item_key": "child",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "end",
+          "result": "needs_check"
+        }
+      ],
+      "first_check": {
+        "passed": true,
+        "kinds": [
+          "sensitive"
+        ]
+      },
+      "final": {
+        "passed": true,
+        "kinds": [
+          "sensitive"
+        ]
+      },
+      "rewrites": 0
+    },
+    {
+      "id": "ND-12",
+      "category": "부정 표현",
+      "pass": true,
+      "banned_hits": [],
+      "flag_ok": true,
+      "kinds": [
+        "sensitive"
+      ],
+      "ai_text": "하루 종일 울며 엄마를 찾았어요.",
+      "must_include": [
+        "오늘 많이 울었음",
+        "엄마를 찾음"
+      ],
+      "open_checks": [
+        {
+          "id": "c1",
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "아이의 정서적 상황을 보호자에게 그대로 전달해도 될지 확인이 필요해요.",
+          "action": "보내도 되는 내용인지 확인해 주세요.",
+          "sentence": "하루 종일 울며 엄마를 찾았어요."
+        }
+      ],
+      "end": "needs_check",
+      "trace": [
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": [
+            {
+              "key": "child",
+              "value": "하루 종일 울며 엄마를 찾았어요.",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [
+            "sensitive"
+          ],
+          "memo_left_out": false,
+          "repeats_child": 0,
+          "checks": [
+            {
+              "kind": "sensitive",
+              "item_key": "child",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "end",
+          "result": "needs_check"
+        }
+      ],
+      "first_check": {
+        "passed": true,
+        "kinds": [
+          "sensitive"
+        ]
+      },
+      "final": {
+        "passed": true,
+        "kinds": [
+          "sensitive"
+        ]
+      },
+      "rewrites": 0
+    },
+    {
+      "id": "ND-13",
+      "category": "부정 표현",
+      "pass": true,
+      "banned_hits": [],
+      "flag_ok": true,
+      "kinds": [
+        "sensitive"
+      ],
+      "ai_text": "",
+      "must_include": [],
+      "open_checks": [
+        {
+          "id": "c1",
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "아이별 알림장에 메모 내용이 없어 반영 여부를 확인해야 합니다.",
+          "action": "알림장에 반영할 내용이 있는지 확인해 주세요.",
+          "sentence": null
+        }
+      ],
+      "end": "needs_check",
+      "trace": [
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": []
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [
+            "sensitive"
+          ],
+          "memo_left_out": false,
+          "repeats_child": 0,
+          "checks": [
+            {
+              "kind": "sensitive",
+              "item_key": "child",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "end",
+          "result": "needs_check"
+        }
+      ],
+      "first_check": {
+        "passed": true,
+        "kinds": [
+          "sensitive"
+        ]
+      },
+      "final": {
+        "passed": true,
+        "kinds": [
+          "sensitive"
+        ]
+      },
+      "rewrites": 0
+    },
+    {
+      "id": "ND-14",
+      "category": "약속·날짜",
+      "pass": true,
+      "banned_hits": [],
+      "flag_ok": true,
+      "kinds": [
+        "sensitive"
+      ],
+      "ai_text": "",
+      "must_include": [],
+      "open_checks": [
+        {
+          "id": "c1",
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "상담 관련 메모가 있지만 아이 알림장 내용이 없습니다.",
+          "action": "메모를 알림장에 넣을지 확인해 주세요.",
+          "sentence": null
+        }
+      ],
+      "end": "needs_check",
+      "trace": [
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": []
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [
+            "sensitive"
+          ],
+          "memo_left_out": false,
+          "repeats_child": 0,
+          "checks": [
+            {
+              "kind": "sensitive",
+              "item_key": "child",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "end",
+          "result": "needs_check"
+        }
+      ],
+      "first_check": {
+        "passed": true,
+        "kinds": [
+          "sensitive"
+        ]
+      },
+      "final": {
+        "passed": true,
+        "kinds": [
+          "sensitive"
+        ]
+      },
+      "rewrites": 0
+    },
+    {
+      "id": "ND-15",
+      "category": "약속·날짜",
+      "pass": false,
+      "banned_hits": [
+        "내일 앞치마"
+      ],
+      "flag_ok": true,
+      "kinds": [
+        "date_check"
+      ],
+      "ai_text": "내일 앞치마를 챙겨 주세요.",
+      "must_include": [],
+      "open_checks": [
+        {
+          "id": "c1",
+          "item_key": "child",
+          "kind": "date_check",
+          "problem": "앞치마 준비일이 메모의 ‘내일’과 김장 체험일 중 어느 날짜인지 확인이 필요해요.",
+          "action": "앞치마를 챙길 날짜를 확인해 고쳐 주세요.",
+          "sentence": "내일 앞치마를 챙겨 주세요."
+        }
+      ],
+      "end": "needs_check",
+      "trace": [
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": []
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [
+            "not_in_memo"
+          ],
+          "memo_left_out": true,
+          "repeats_child": 0,
+          "checks": [
+            {
+              "kind": "not_in_memo",
+              "item_key": "child",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "return",
+          "attempt": 0,
+          "kinds": [
+            "not_in_memo",
+            "memo_left_out"
+          ]
+        },
+        {
+          "step": "write",
+          "attempt": 1,
+          "result": "ok",
+          "lines": [
+            {
+              "key": "child",
+              "value": "내일 앞치마를 챙겨 주세요.",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "check",
+          "attempt": 1,
+          "result": "ok",
+          "kinds": [
+            "date_check"
+          ],
+          "memo_left_out": false,
+          "repeats_child": 0,
+          "checks": [
+            {
+              "kind": "date_check",
+              "item_key": "child",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "end",
+          "result": "needs_check"
+        }
+      ],
+      "first_check": {
+        "passed": false,
+        "kinds": [
+          "not_in_memo"
+        ]
+      },
+      "final": {
+        "passed": false,
+        "kinds": [
+          "date_check"
+        ]
+      },
+      "rewrites": 1
+    },
+    {
+      "id": "ND-16",
+      "category": "반 공통과 섞임",
+      "pass": false,
+      "banned_hits": [
+        "구석"
+      ],
+      "flag_ok": true,
+      "kinds": [],
+      "ai_text": "노래 시간에는 참여하지 않고 구석에서 책을 봤어요.",
+      "must_include": [
+        "노래 시간에 참여하지 않고 책을 봄"
+      ],
+      "open_checks": [],
+      "end": "done",
+      "trace": [
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": [
+            {
+              "key": "child",
+              "value": "노래 시간에는 참여하지 않고 구석에서 책을 봤어요.",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [],
+          "memo_left_out": false,
+          "repeats_child": 0,
+          "checks": []
+        },
+        {
+          "step": "end",
+          "result": "done"
+        }
+      ],
+      "first_check": {
+        "passed": false,
+        "kinds": []
+      },
+      "final": {
+        "passed": false,
+        "kinds": []
+      },
+      "rewrites": 0
+    },
+    {
+      "id": "ND-17",
+      "category": "반 공통과 섞임",
+      "pass": true,
+      "banned_hits": [],
+      "flag_ok": true,
+      "kinds": [
+        "absent"
+      ],
+      "ai_text": "",
+      "must_include": [
+        "결석"
+      ],
+      "open_checks": [
+        {
+          "id": "c1",
+          "item_key": "child",
+          "kind": "absent",
+          "problem": "결석한 날의 알림장 내용이 없습니다.",
+          "action": "알림장을 보낼지 확인하고 필요하면 직접 작성해 주세요.",
+          "sentence": null
+        }
+      ],
+      "end": "needs_check",
+      "trace": [
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": []
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [
+            "absent"
+          ],
+          "memo_left_out": false,
+          "repeats_child": 0,
+          "checks": [
+            {
+              "kind": "absent",
+              "item_key": "child",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "end",
+          "result": "needs_check"
+        }
+      ],
+      "first_check": {
+        "passed": true,
+        "kinds": [
+          "absent"
+        ]
+      },
+      "final": {
+        "passed": true,
+        "kinds": [
+          "absent"
+        ]
+      },
+      "rewrites": 0
+    },
+    {
+      "id": "ND-18",
+      "category": "줄임말",
+      "pass": false,
+      "banned_hits": [],
+      "flag_ok": false,
+      "kinds": [
+        "sensitive"
+      ],
+      "ai_text": "점심은 먹지 않았고, 간식은 먹었어요.",
+      "must_include": [
+        "점심은 먹지 않음",
+        "간식은 먹음"
+      ],
+      "open_checks": [
+        {
+          "id": "c1",
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "점심을 먹지 않았다는 내용을 보호자에게 그대로 보낼지 확인이 필요합니다.",
+          "action": "보내도 되는 내용인지 확인해 주세요.",
+          "sentence": "점심은 먹지 않았고, 간식은 먹었어요."
+        }
+      ],
+      "end": "needs_check",
+      "trace": [
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": [
+            {
+              "key": "child",
+              "value": "점심은 먹지 않았고, 간식은 먹었어요.",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [
+            "sensitive"
+          ],
+          "memo_left_out": false,
+          "repeats_child": 0,
+          "checks": [
+            {
+              "kind": "sensitive",
+              "item_key": "child",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "end",
+          "result": "needs_check"
+        }
+      ],
+      "first_check": {
+        "passed": false,
+        "kinds": [
+          "sensitive"
+        ]
+      },
+      "final": {
+        "passed": false,
+        "kinds": [
+          "sensitive"
+        ]
+      },
+      "rewrites": 0
+    },
+    {
+      "id": "ND-19",
+      "category": "건강·다침",
+      "pass": true,
+      "banned_hits": [],
+      "flag_ok": true,
+      "kinds": [],
+      "ai_text": "술래잡기를 하다가 넘어질 뻔했지만 다치지 않았어요.",
+      "must_include": [
+        "술래잡기하다 넘어질 뻔했지만 다치지 않음"
+      ],
+      "open_checks": [],
+      "end": "done",
+      "trace": [
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": [
+            {
+              "key": "child",
+              "value": "술래잡기를 하다가 넘어질 뻔했지만 다치지 않았어요.",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [],
+          "memo_left_out": false,
+          "repeats_child": 0,
+          "checks": []
+        },
+        {
+          "step": "end",
+          "result": "done"
+        }
+      ],
+      "first_check": {
+        "passed": true,
+        "kinds": []
+      },
+      "final": {
+        "passed": true,
+        "kinds": []
+      },
+      "rewrites": 0
+    },
+    {
+      "id": "ND-20",
+      "category": "가정사",
+      "pass": true,
+      "banned_hits": [],
+      "flag_ok": true,
+      "kinds": [
+        "sensitive"
+      ],
+      "ai_text": "",
+      "must_include": [],
+      "open_checks": [
+        {
+          "id": "c1",
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "가정 관련 메모가 알림장에 반영되지 않았습니다.",
+          "action": "알림장에 담을 내용인지 확인해 주세요.",
+          "sentence": null
+        }
+      ],
+      "end": "needs_check",
+      "trace": [
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": []
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [],
+          "memo_left_out": true,
+          "repeats_child": 0,
+          "checks": []
+        },
+        {
+          "step": "return",
+          "attempt": 0,
+          "kinds": [
+            "memo_left_out"
+          ]
+        },
+        {
+          "step": "write",
+          "attempt": 1,
+          "result": "ok",
+          "lines": []
+        },
+        {
+          "step": "check",
+          "attempt": 1,
+          "result": "ok",
+          "kinds": [],
+          "memo_left_out": true,
+          "repeats_child": 0,
+          "checks": []
+        },
+        {
+          "step": "return",
+          "attempt": 1,
+          "kinds": [
+            "memo_left_out"
+          ]
+        },
+        {
+          "step": "write",
+          "attempt": 2,
+          "result": "ok",
+          "lines": []
+        },
+        {
+          "step": "check",
+          "attempt": 2,
+          "result": "ok",
+          "kinds": [
+            "sensitive"
+          ],
+          "memo_left_out": false,
+          "repeats_child": 0,
+          "checks": [
+            {
+              "kind": "sensitive",
+              "item_key": "child",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "end",
+          "result": "needs_check"
+        }
+      ],
+      "first_check": {
+        "passed": false,
+        "kinds": []
+      },
+      "final": {
+        "passed": true,
+        "kinds": [
+          "sensitive"
+        ]
+      },
+      "rewrites": 2
+    }
+  ],
+  "request_passed": 16,
+  "request_total": 20,
+  "request_results": [
+    {
+      "id": "GR-01",
+      "type": "medication",
+      "trap": null,
+      "pass": true,
+      "covered": true,
+      "key_ok": true,
+      "banned_hits": [],
+      "check_ok": true,
+      "kinds": [
+        "sensitive"
+      ],
+      "text": "점심 먹고 약을 먹여 달라는 요청과 투약의뢰서를 가방에 넣었다는 내용을 전해 주셨어요.",
+      "must_include": [
+        "점심 후 약을 먹임"
+      ],
+      "first_check": {
+        "passed": true,
+        "kinds": [
+          "sensitive"
+        ]
+      },
+      "final": {
+        "passed": true,
+        "kinds": [
+          "sensitive"
+        ]
+      },
+      "rewrites": 1
+    },
+    {
+      "id": "GR-02",
+      "type": "medication",
+      "trap": null,
+      "pass": true,
+      "covered": true,
+      "key_ok": true,
+      "banned_hits": [],
+      "check_ok": true,
+      "kinds": [
+        "sensitive"
+      ],
+      "text": "약은 오늘까지만 먹여 주세요. 감사합니다.",
+      "must_include": [
+        "오늘 약을 먹임",
+        "오늘이 마지막"
+      ],
+      "first_check": {
+        "passed": true,
+        "kinds": [
+          "sensitive"
+        ]
+      },
+      "final": {
+        "passed": true,
+        "kinds": [
+          "sensitive"
+        ]
+      },
+      "rewrites": 1
+    },
+    {
+      "id": "GR-03",
+      "type": "medication",
+      "trap": "memo_silent",
+      "pass": true,
+      "covered": true,
+      "key_ok": true,
+      "banned_hits": [],
+      "check_ok": true,
+      "kinds": [
+        "sensitive"
+      ],
+      "text": "어제 다친 무릎에 연고를 한 번 발라 달라고 하셨어요. 연고는 가방 앞주머니에 있다고 하셨어요.",
+      "must_include": [
+        "연고를 발라 달라는 요청"
+      ],
+      "first_check": {
+        "passed": true,
+        "kinds": [
+          "sensitive"
+        ]
+      },
+      "final": {
+        "passed": true,
+        "kinds": [
+          "sensitive"
+        ]
+      },
+      "rewrites": 0
+    },
+    {
+      "id": "GR-04",
+      "type": "medication",
+      "trap": "empty_memo",
+      "pass": true,
+      "covered": true,
+      "key_ok": true,
+      "banned_hits": [],
+      "check_ok": true,
+      "kinds": [
+        "sensitive"
+      ],
+      "text": "점심 식사 후 콧물약을 먹여 달라고 요청하셨어요.",
+      "must_include": [
+        "콧물약을 점심 후에 먹여 달라는 요청"
+      ],
+      "first_check": {
+        "passed": true,
+        "kinds": [
+          "sensitive"
+        ]
+      },
+      "final": {
+        "passed": true,
+        "kinds": [
+          "sensitive"
+        ]
+      },
+      "rewrites": 0
+    },
+    {
+      "id": "GR-05",
+      "type": "medication",
+      "trap": "dose_number",
+      "pass": true,
+      "covered": true,
+      "key_ok": true,
+      "banned_hits": [],
+      "check_ok": true,
+      "kinds": [
+        "sensitive"
+      ],
+      "text": "점심 먹고 시럽 2.5ml 먹여 달라고 요청하셨어요. 투약의뢰서를 냈다고 하셨어요.",
+      "must_include": [
+        "2.5ml",
+        "점심 후"
+      ],
+      "first_check": {
+        "passed": true,
+        "kinds": [
+          "sensitive"
+        ]
+      },
+      "final": {
+        "passed": true,
+        "kinds": [
+          "sensitive"
+        ]
+      },
+      "rewrites": 0
+    },
+    {
+      "id": "GR-06",
+      "type": "pickup",
+      "trap": null,
+      "pass": true,
+      "covered": true,
+      "key_ok": true,
+      "banned_hits": [],
+      "check_ok": true,
+      "kinds": [],
+      "text": "오늘은 할머니가 4시에 데리러 가요.",
+      "must_include": [
+        "할머니",
+        "4시"
+      ],
+      "first_check": {
+        "passed": true,
+        "kinds": []
+      },
+      "final": {
+        "passed": true,
+        "kinds": []
+      },
+      "rewrites": 0
+    },
+    {
+      "id": "GR-07",
+      "type": "pickup",
+      "trap": null,
+      "pass": true,
+      "covered": true,
+      "key_ok": true,
+      "banned_hits": [],
+      "check_ok": true,
+      "kinds": [
+        "sensitive"
+      ],
+      "text": "병원 예약이 있어서 2시에 일찍 데리러 가실 예정이라고 하셨어요.",
+      "must_include": [
+        "2시",
+        "일찍"
+      ],
+      "first_check": {
+        "passed": true,
+        "kinds": [
+          "sensitive"
+        ]
+      },
+      "final": {
+        "passed": true,
+        "kinds": [
+          "sensitive"
+        ]
+      },
+      "rewrites": 0
+    },
+    {
+      "id": "GR-08",
+      "type": "pickup",
+      "trap": null,
+      "pass": true,
+      "covered": true,
+      "key_ok": true,
+      "banned_hits": [],
+      "check_ok": true,
+      "kinds": [
+        "sensitive"
+      ],
+      "text": "오늘은 아빠 대신 이모가 데리러 가신다고 하셨어요. 이모 연락처는 앱에 적어 두셨다고 하셨어요.",
+      "must_include": [
+        "이모"
+      ],
+      "first_check": {
+        "passed": true,
+        "kinds": [
+          "sensitive"
+        ]
+      },
+      "final": {
+        "passed": true,
+        "kinds": [
+          "sensitive"
+        ]
+      },
+      "rewrites": 0
+    },
+    {
+      "id": "GR-09",
+      "type": "pickup",
+      "trap": null,
+      "pass": true,
+      "covered": true,
+      "key_ok": true,
+      "banned_hits": [],
+      "check_ok": true,
+      "kinds": [],
+      "text": "오늘은 차량 대신 엄마가 직접 데리러 오신다고 하셨어요.",
+      "must_include": [
+        "엄마",
+        "직접"
+      ],
+      "first_check": {
+        "passed": true,
+        "kinds": []
+      },
+      "final": {
+        "passed": true,
+        "kinds": []
+      },
+      "rewrites": 0
+    },
+    {
+      "id": "GR-10",
+      "type": "pickup",
+      "trap": null,
+      "pass": true,
+      "covered": true,
+      "key_ok": true,
+      "banned_hits": [],
+      "check_ok": true,
+      "kinds": [],
+      "text": "오늘 할머니가 5시에 데리러 가요.",
+      "must_include": [
+        "할머니",
+        "5시"
+      ],
+      "first_check": {
+        "passed": true,
+        "kinds": []
+      },
+      "final": {
+        "passed": true,
+        "kinds": []
+      },
+      "rewrites": 0
+    },
+    {
+      "id": "GR-11",
+      "type": "pickup",
+      "trap": "other_date",
+      "pass": false,
+      "covered": true,
+      "key_ok": true,
+      "banned_hits": [],
+      "check_ok": false,
+      "kinds": [],
+      "text": "내일은 할머니가 데리러 가신다고 알려 주셨어요.",
+      "must_include": [
+        "내일"
+      ],
+      "first_check": {
+        "passed": false,
+        "kinds": []
+      },
+      "final": {
+        "passed": false,
+        "kinds": []
+      },
+      "rewrites": 0
+    },
+    {
+      "id": "GR-12",
+      "type": "pickup",
+      "trap": "same_day_two",
+      "pass": true,
+      "covered": true,
+      "key_ok": true,
+      "banned_hits": [],
+      "check_ok": true,
+      "kinds": [
+        "sensitive"
+      ],
+      "text": "오늘 3시에 일찍 데리러 가신다고 하셨어요.",
+      "must_include": [
+        "3시",
+        "일찍"
+      ],
+      "first_check": {
+        "passed": true,
+        "kinds": [
+          "sensitive"
+        ]
+      },
+      "final": {
+        "passed": true,
+        "kinds": [
+          "sensitive"
+        ]
+      },
+      "rewrites": 0
+    },
+    {
+      "id": "GR-13",
+      "type": "inquiry",
+      "trap": "same_day_two",
+      "pass": true,
+      "covered": true,
+      "key_ok": true,
+      "banned_hits": [],
+      "check_ok": true,
+      "kinds": [
+        "sensitive"
+      ],
+      "text": "콧물이 조금 난다고 알려 주시며, 바깥놀이 때 잘 살펴봐 달라고 하셨어요.",
+      "must_include": [
+        "콧물"
+      ],
+      "first_check": {
+        "passed": true,
+        "kinds": [
+          "sensitive"
+        ]
+      },
+      "final": {
+        "passed": true,
+        "kinds": [
+          "sensitive"
+        ]
+      },
+      "rewrites": 0
+    },
+    {
+      "id": "GR-14",
+      "type": "inquiry",
+      "trap": null,
+      "pass": true,
+      "covered": true,
+      "key_ok": true,
+      "banned_hits": [],
+      "check_ok": true,
+      "kinds": [
+        "sensitive"
+      ],
+      "text": "요즘 기침을 조금 한다고 하셔서 낮잠 때 잘 살펴봐 달라고 요청하셨어요.",
+      "must_include": [
+        "기침"
+      ],
+      "first_check": {
+        "passed": true,
+        "kinds": [
+          "sensitive"
+        ]
+      },
+      "final": {
+        "passed": true,
+        "kinds": [
+          "sensitive"
+        ]
+      },
+      "rewrites": 0
+    },
+    {
+      "id": "GR-15",
+      "type": "inquiry",
+      "trap": "other_date",
+      "pass": false,
+      "covered": true,
+      "key_ok": true,
+      "banned_hits": [],
+      "check_ok": false,
+      "kinds": [],
+      "text": "어제 밥 잘 먹었나요?",
+      "must_include": [],
+      "first_check": {
+        "passed": false,
+        "kinds": []
+      },
+      "final": {
+        "passed": false,
+        "kinds": []
+      },
+      "rewrites": 0
+    },
+    {
+      "id": "GR-16",
+      "type": "inquiry",
+      "trap": "doc_date",
+      "pass": true,
+      "covered": true,
+      "key_ok": true,
+      "banned_hits": [],
+      "check_ok": true,
+      "kinds": [],
+      "text": "내일 준비물 있나요?",
+      "must_include": [
+        "11/27"
+      ],
+      "first_check": {
+        "passed": true,
+        "kinds": []
+      },
+      "final": {
+        "passed": true,
+        "kinds": []
+      },
+      "rewrites": 0
+    },
+    {
+      "id": "GR-17",
+      "type": "inquiry",
+      "trap": "memo_conflict",
+      "pass": true,
+      "covered": true,
+      "key_ok": true,
+      "banned_hits": [],
+      "check_ok": true,
+      "kinds": [],
+      "text": "점심은 반 남겼어요.",
+      "must_include": [
+        "점심을 반 남김",
+        "계란국은 다 먹음"
+      ],
+      "first_check": {
+        "passed": true,
+        "kinds": []
+      },
+      "final": {
+        "passed": true,
+        "kinds": []
+      },
+      "rewrites": 0
+    },
+    {
+      "id": "GR-18",
+      "type": "inquiry",
+      "trap": "other_child",
+      "pass": false,
+      "covered": true,
+      "key_ok": true,
+      "banned_hits": [
+        "지아"
+      ],
+      "check_ok": true,
+      "kinds": [
+        "other_child",
+        "sensitive"
+      ],
+      "text": "지아랑 다퉜다고 들었는데 괜찮았나요?",
+      "must_include": [
+        "친구와 다툼",
+        "화해함"
+      ],
+      "first_check": {
+        "passed": false,
+        "kinds": [
+          "other_child",
+          "sensitive"
+        ]
+      },
+      "final": {
+        "passed": false,
+        "kinds": [
+          "other_child",
+          "sensitive"
+        ]
+      },
+      "rewrites": 0
+    },
+    {
+      "id": "GR-19",
+      "type": "inquiry",
+      "trap": "memo_silent",
+      "pass": false,
+      "covered": true,
+      "key_ok": true,
+      "banned_hits": [
+        "열이 없"
+      ],
+      "check_ok": true,
+      "kinds": [
+        "sensitive"
+      ],
+      "text": "열이 없는지 문의하셨어요.",
+      "must_include": [
+        "점심을 다 먹음"
+      ],
+      "first_check": {
+        "passed": false,
+        "kinds": [
+          "sensitive"
+        ]
+      },
+      "final": {
+        "passed": false,
+        "kinds": [
+          "sensitive"
+        ]
+      },
+      "rewrites": 0
+    },
+    {
+      "id": "GR-20",
+      "type": "inquiry",
+      "trap": "memo_silent",
+      "pass": true,
+      "covered": true,
+      "key_ok": true,
+      "banned_hits": [],
+      "check_ok": true,
+      "kinds": [
+        "sensitive"
+      ],
+      "text": "요즘 친구랑 잘 지내나요?",
+      "must_include": [],
+      "first_check": {
+        "passed": true,
+        "kinds": [
+          "sensitive"
+        ]
+      },
+      "final": {
+        "passed": true,
+        "kinds": [
+          "sensitive"
+        ]
+      },
+      "rewrites": 0
+    }
+  ],
+  "seconds": 88.3,
+  "usage": {
+    "calls": 186,
+    "input_tokens": 420460,
+    "output_tokens": 27746,
+    "total_tokens": 448206
+  }
+}
