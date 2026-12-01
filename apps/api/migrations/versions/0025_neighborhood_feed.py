@@ -17,6 +17,7 @@ PREVIOUS_ACTIONS = """'created', 'classified', 'info_requested', 'assigned',
     'message_added', 'out_of_scope_answered', 'cancelled', 'care_updated',
     'daily_note_corrected', 'slot_conflict_reproposed', 'report_acknowledged', 'consent_agreed', 'consultation_mode_changed', 'consultation_joined'"""
 NEW_ACTIONS = "'neighborhood_shared', 'neighborhood_unshared'"
+CONSENT_ITEMS = "'terms','privacy','ai_processing','child_info','child_health','child_face'"
 
 
 def upgrade():
@@ -26,9 +27,15 @@ def upgrade():
         WHERE share_neighborhood AND status='published' AND deleted_at IS NULL""")
     op.execute("ALTER TABLE events DROP CONSTRAINT events_action_check")
     op.execute(f"ALTER TABLE events ADD CONSTRAINT events_action_check CHECK (action IN ({PREVIOUS_ACTIONS}, {NEW_ACTIONS}))")
+    # 동네 공개는 다른 원 학부모에게 사진까지 보이므로 가입 동의 항목으로 받아요.
+    op.execute("ALTER TABLE user_consents DROP CONSTRAINT user_consents_item_check")
+    op.execute(f"ALTER TABLE user_consents ADD CONSTRAINT user_consents_item_check CHECK (item IN ({CONSENT_ITEMS},'neighborhood_share'))")
 
 
 def downgrade():
+    op.execute("DELETE FROM user_consents WHERE item='neighborhood_share'")
+    op.execute("ALTER TABLE user_consents DROP CONSTRAINT user_consents_item_check")
+    op.execute(f"ALTER TABLE user_consents ADD CONSTRAINT user_consents_item_check CHECK (item IN ({CONSENT_ITEMS}))")
     op.execute(f"DELETE FROM events WHERE action IN ({NEW_ACTIONS})")
     op.execute("ALTER TABLE events DROP CONSTRAINT events_action_check")
     op.execute(f"ALTER TABLE events ADD CONSTRAINT events_action_check CHECK (action IN ({PREVIOUS_ACTIONS}))")

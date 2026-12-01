@@ -75,7 +75,7 @@ def agree(client, headers, role="parent", **changes):
                        json={"items": required_items(role), "terms_version": CONSENT_VERSION, **changes})
 
 
-@pytest.mark.parametrize("role,login,count", [("parent", "parent01", 6), ("teacher", "teacher01", 3),
+@pytest.mark.parametrize("role,login,count", [("parent", "parent01", 7), ("teacher", "teacher01", 3),
                                             ("director", "director01", 3)])
 def test_role_items_and_seed_accounts_start_complete(client, role, login, count):
     headers = _login(client, login)
