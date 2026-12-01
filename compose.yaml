@@ -12,6 +12,9 @@ services:
       MEDIA_DIR: ${MEDIA_DIR:-/media}
       DATA_BACKEND: ${DATA_BACKEND:-mock}
       VIDEO_PROVIDER: ${VIDEO_PROVIDER:-mock}
+      JITSI_URL: ${JITSI_URL:-https://meet.jit.si}
+      JITSI_APP_ID: ${JITSI_APP_ID:-}
+      JITSI_APP_SECRET: ${JITSI_APP_SECRET:-}
       QA_TOOLS: ${QA_TOOLS:-false}
       QA_PASSWORD: ${QA_PASSWORD:-}
       GIT_SHA: ${GIT_SHA:-}
