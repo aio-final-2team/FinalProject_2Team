@@ -252,7 +252,8 @@ def test_memo_left_out_is_returned_then_fixed():
 def test_memo_left_out_preserves_sensitive_check():
     checker = Script({"checks": [{"item_key": "child", "kind": "sensitive", "problem": "다침", "sentence": None}]})
     [note] = draft_daily_notes(payload([kid("a", "다온", "무릎을 다침")]), Script({"child": None}), checker)
-    assert [c["kind"] for c in note["open_checks"]] == ["sensitive"]
+    assert [c["kind"] for c in note["open_checks"]] == ["sensitive", "return_limit"]
+    assert note["trace"][1]["memo_left_out"] is True
 
 
 def test_not_in_memo_check_does_not_hide_missing_child_line():
@@ -268,10 +269,11 @@ def test_memo_rewrite_signal_is_not_exposed_when_checker_fails():
     assert [c["kind"] for c in note["open_checks"]] == ["check_failed"]
 
 
-def test_memo_left_out_with_checker_kind_adds_nothing_more():
+def test_memo_left_out_with_date_check_still_returns():
     checker = Script({"checks": [{"item_key": "child", "kind": "date_check", "problem": "날짜", "sentence": None}]})
     [note] = draft_daily_notes(payload([kid("a", "라온", "앞치마 내일")]), Script({"child": None}), checker)
-    assert [c["kind"] for c in note["open_checks"]] == ["date_check"]
+    assert [c["kind"] for c in note["open_checks"]] == ["date_check", "return_limit"]
+    assert note["trace"][1]["memo_left_out"] is True
 
 
 def test_other_child_name_in_memo_is_caught_even_when_line_left_out():
