@@ -2,7 +2,7 @@
 
 from app.core.schedule import KST
 
-CONSENT_VERSION = "2026-11-26"
+CONSENT_VERSION = "2026-12-01"
 
 NOTIFICATION_TITLES = {
     "photo_face_candidate": "혹시 우리 아이인가요?",
