@@ -3,15 +3,13 @@ import { useCards } from "@/api/cards";
 import { useCareRequests } from "@/api/care";
 import { useChildren, useNotes } from "@/api/notes";
 import { useSession } from "@/app/session";
-import { ScreenTop } from "@/components/ScreenTop";
-import { SubButton } from "@/components/Dock";
+import { useRecords } from "@/features/records/store";
+import { MainLogo, SymbolMark } from "@/components/Brand";
 import { BellLink } from "@/components/BellLink";
 import { Icon } from "@/components/Icon";
 import { dateLabel, todayKST } from "@/domain/notes";
-import { useRecords } from "@/features/records/store";
 import { QueryState } from "@/components/QueryState";
-import { SOON } from "./SoonPage";
-import { TodayClass } from "./TodayClass";
+import { SentNote } from "./SentNote";
 
 /** 홈은 입력 화면이 아니라 API 상태를 요약하고 다음 행동 하나를 안내한다. */
 export function TeacherHome() {
@@ -26,9 +24,9 @@ export function TeacherHome() {
   const care = useCareRequests(cid);
   const careOpen = (care.data ?? []).filter((c) => c.status !== "completed").length;
 
+  const recorded = (kids.data ?? []).filter((k) => records[k.id]?.length).length;
   const urgent = (inbox.data?.items ?? []).filter((c) => c.risk === "urgent");
   const list = notes.data ?? [];
-  const recorded = (kids.data ?? []).filter((k) => records[k.id]?.length).length;
   const c = { needs_check: 0, draft: 0, ready: 0, sent: 0 };
   list.forEach((n) => c[n.status]++);
   const allSent = list.length > 0 && c.sent === list.length;
@@ -49,62 +47,60 @@ export function TeacherHome() {
             : { title: "알림장을 확인하고 있어요", sub: `확인 완료 ${c.ready}명`, action: "계속 확인하기" };
 
   return (
-    <div className="mx-auto max-w-[680px] px-4 pb-32 lg:pb-10">
-      <ScreenTop title={homeTitle} sub={dateLabel(date)} right={<BellLink to="/teacher/notifications" />} />
+    <div className="min-h-full pb-32 lg:pb-10">
+      {/* 파란 머리: 학부모 홈과 같은 구성. 교사·원장은 버디 대신 '온' 심볼 */}
+      <header className="relative overflow-hidden bg-brand-fill px-4 pb-6 pt-[max(12px,env(safe-area-inset-top))] text-on-brand">
+        <div className="mx-auto flex max-w-[680px] items-center justify-between">
+          <MainLogo onBlue className="h-9" />
+          <BellLink to="/teacher/notifications" onBlue />
+        </div>
+        <div className="relative mx-auto max-w-[680px] pr-24 lg:pr-32">
+          <h1 className="mt-4 text-large-title font-bold tracking-[-0.01em]">{homeTitle}</h1>
+          <p className="mt-0.5 text-footnote font-medium text-on-brand/80">{dateLabel(date)}</p>
+          <Link to="/teacher/calendar" className="mt-3 inline-flex h-9 items-center rounded-full bg-card/95 px-3.5 text-footnote font-bold text-accent-ink active:scale-[.97]">원 일정 보기</Link>
+          <SymbolMark motion="blink" className="pointer-events-none absolute -bottom-3 right-0 size-20 lg:size-24" />
+        </div>
+      </header>
 
-      <QueryState queries={[kids, notes, inbox]} skeleton={3}>
-      <TodayClass />
-      {urgent.length > 0 && (
-        <>
-          <Label>먼저 확인해 주세요</Label>
-          <section className="rounded-lg bg-ink p-3 text-card">
-            <span className="text-caption font-bold">긴급</span>
-            <h2 className="mt-1 text-headline font-bold">아이 안전과 관련된 요청 {urgent.length}건이 있어요</h2>
+      <div className="mx-auto max-w-[680px] px-4 pt-4">
+        <QueryState queries={[kids, notes, inbox]} skeleton={3}>
+        {urgent.length > 0 && (
+          <section className="mb-4 rounded-[24px] bg-ink p-4 text-card">
+            <div className="flex items-center justify-between">
+              <span className="text-callout font-bold">먼저 확인해요</span>
+              <span className="rounded-full bg-card/15 px-2.5 py-0.5 text-caption font-bold">긴급 {urgent.length}건</span>
+            </div>
+            <h2 className="mt-2 text-headline font-bold">아이 안전과 관련된 요청이 있어요</h2>
             <p className="mt-1 text-footnote opacity-90">{[...new Set(urgent.map((c) => c.urgentReason).filter(Boolean))].join(" · ") || "원장님께도 함께 보고됐어요"}</p>
-            <button type="button" onClick={() => nav(`/teacher/inbox/${urgent[0].id}`)} className="mt-3 flex h-[52px] w-full items-center justify-center rounded-md bg-card text-body font-semibold text-ink active:scale-[.97]">
+            <button type="button" onClick={() => nav(`/teacher/inbox/${urgent[0].id}`)} className="mt-3 flex h-[52px] w-full items-center justify-center rounded-md bg-card text-body font-semibold text-ink active:scale-[.98]">
               긴급 요청 확인하기
             </button>
           </section>
-        </>
-      )}
-      <Label>오늘 알림장</Label>
-      <Card accent>
-        <span className={`inline-flex rounded-full px-2.5 py-1 text-caption font-bold ${allSent ? "bg-ok-tint text-ok" : "bg-tint text-accent-ink"}`}>오늘 알림장</span>
-        <h2 className="mt-2 text-headline font-bold">{noteState.title}</h2>
-        <p className="mt-1.5 text-footnote leading-relaxed text-ink2">{noteState.sub}</p>
-        <SubButton className="mt-3 w-full rounded-lg" onClick={() => nav("/teacher/notes?tab=notes")}>{noteState.action}</SubButton>
-      </Card>
+        )}
 
-      <Label>오늘 살펴볼 것</Label>
-      <NavList>
-        <NavRow to="/teacher/inbox" icon="inbox" title={`받은함 ${inbox.data?.counts.review ?? 0}건`} sub="보호자가 보낸 이야기를 살펴봐요" count={inbox.data?.counts.review ?? 0} />
-        <NavRow to="/teacher/care" icon="medication" title={careOpen ? `귀가·투약 ${careOpen}건` : "귀가·투약"} sub={careOpen ? "오늘의 귀가와 투약 약속을 확인해요" : "오늘은 확인할 요청이 없어요"} count={careOpen} />
-        <NavRow to="/teacher/notes?tab=records" icon="class" title="관찰 기록" sub={`오늘 ${recorded}명의 순간을 남겼어요 · 필요한 아이만 적어도 돼요`} />
-      </NavList>
+        <SentNote state={noteState} allSent={allSent} sentCount={c.sent} />
 
-      <Label>더 보기</Label>
-      <NavList>
-        <NavRow to="/teacher/feed" icon="class" title="원 소식과 앨범" sub="원에 올라온 이야기와 사진을 볼 수 있어요" />
-        <NavRow to="/teacher/calendar" icon="class" title="원 일정" sub="원 자료에 적힌 앞으로의 일정을 봐요" />
-        <NavRow to="/teacher/busy" icon="hourglass" title="바쁜 시간" sub="상담을 받을 수 없는 시간을 정해요" />
-        <NavRow to="/teacher/class-consents" icon="document" title="보호자 동의 현황" sub="아이별로 필수 동의를 확인해요" />
-        <NavRow to="/teacher/memory" icon="memory" title="내 AI 기억" sub="내가 거절한 이유를 보고 지울 수 있어요" />
-        {Object.entries(SOON).map(([k, v]) => (
-          <NavRow key={k} to={`/teacher/soon/${k}`} icon={v.icon} title={v.title} sub={v.sub} soon />
-        ))}
-      </NavList>
+        <Label>오늘 확인할 것</Label>
+        <NavList>
+          <NavRow to="/teacher/inbox" icon="inbox" title={`받은함 ${inbox.data?.counts.review ?? 0}건`} sub="보호자가 보낸 이야기를 살펴봐요" count={inbox.data?.counts.review ?? 0} />
+          <NavRow to="/teacher/care" icon="medication" title={careOpen ? `귀가·투약 ${careOpen}건` : "귀가·투약"} sub={careOpen ? "확인하면 보호자께 알림이 가요" : "확인할 요청이 없어요"} count={careOpen} />
+        </NavList>
 
-      </QueryState>
+        <Label>더 보기</Label>
+        <NavList>
+          <NavRow to="/teacher/class" icon="class" title="식단표" sub="오늘과 이번 주 식단을 확인해요" />
+          <NavRow to="/teacher/feed" icon="class" title="원 소식과 앨범" sub="원에 올라온 이야기와 사진을 볼 수 있어요" />
+          <NavRow to="/teacher/busy" icon="hourglass" title="바쁜 시간" sub="상담을 받을 수 없는 시간을 정해요" />
+          <NavRow to="/teacher/class-consents" icon="document" title="보호자 동의 현황" sub="아이별로 필수 동의를 확인해요" />
+        </NavList>
+        </QueryState>
+      </div>
     </div>
   );
 }
 
 function Label({ children }: { children: React.ReactNode }) {
   return <div className="mb-2.5 mt-6 px-1 text-callout font-bold text-ink">{children}</div>;
-}
-
-function Card({ children, accent }: { children: React.ReactNode; accent?: boolean }) {
-  return <section className={`rounded-xl bg-card p-4 ${accent ? "border-[1.5px] border-accent shadow-card" : "shadow-card"}`}>{children}</section>;
 }
 
 /** 이동 행 묶음. 행 전체가 눌리고 높이 60 이상이라 손가락으로 누르기 쉽다 */

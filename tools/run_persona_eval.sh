@@ -3,6 +3,7 @@
 set -Eeuo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 export PATH="$PWD/.venv/bin:$PATH"
+export PYTHONPATH="apps/api:.:${PYTHONPATH:-}"
 
 container="yuchion-persona-pg-$(python -c 'import secrets; print(secrets.token_hex(6))')"
 created=0
@@ -54,11 +55,11 @@ fi
 
 echo "임시 평가 DB: 127.0.0.1:$port ($container)"
 python -m alembic -c apps/api/alembic.ini upgrade head
-PYTHONPATH=apps/api:. python -m db.seeds.demo
-PYTHONPATH=apps/api:. python -m db.seeds.documents
+python -m db.seeds.demo
+python -m db.seeds.documents
 if [[ "${PERSONA_EMBEDDING:-0}" == "1" ]]; then
-    PYTHONPATH=apps/api:. python -m db.seeds.embed
-    PYTHONPATH=apps/api:. python - <<'PY'
+    python -m db.seeds.embed
+    python - <<'PY'
 from app.core.db import transaction
 from sqlalchemy import text
 
@@ -69,4 +70,4 @@ if not count:
     raise SystemExit("임베딩 조각이 없어 실측을 시작하지 않습니다")
 PY
 fi
-PYTHONPATH=apps/api:. python tools/eval_persona.py "$@"
+python tools/eval_persona.py --gather "${PERSONA_GATHER:-fixed}" "$@"

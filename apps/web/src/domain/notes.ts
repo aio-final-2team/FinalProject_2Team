@@ -51,8 +51,18 @@ export type DailyNote = {
   /** 보낸 알림장에 학부모가 남긴 답장(문의로 접수된 것)과 준비물 확인 시각 (문서 3.34, API 62·68) */
   replies?: NoteReply[];
   supplies_checked_at?: string | null;
+  /** 사진 AI가 연결되면 알림장에 확정된 사진만 내려준다. 연결 전 서버 응답에는 이 칸이 없어도 된다. */
+  photos?: DailyNotePhoto[];
 };
 export type NoteReply = { request_id: string; body: string; status: string; created_at: string };
+export type DailyNotePhoto = {
+  id: string;
+  file_url: string;
+  alt?: string | null;
+  /** 식단 사진인지 활동 대표 사진인지. 구분이 없으면 첫 장은 식단, 둘째 장은 활동으로 본다 */
+  role?: "meal" | "activity";
+  review_status?: "suggested" | "needs_check" | "confirmed";
+};
 
 export type Child = { id: string; display_name: string; classroom_id: string };
 export type DraftStatus = "queued" | "running" | "succeeded" | "failed";
@@ -91,9 +101,9 @@ export const checkTitle = (c: OpenCheck) => c.problem?.trim() || checkActions(c)
 export const itemLabel = (it: { key: string; label: string }) => (it.key === "medication" ? "투약" : it.key === "pickup" ? "귀가" : it.label);
 
 export const SOURCE_LABEL: Record<SourceType, string> = {
-  teacher_input: "선생님 입력",
-  document: "원 자료",
-  request: "보호자 요청",
+  teacher_input: "선생님 기록 기반",
+  document: "원 자료 기반",
+  request: "보호자 요청 기반",
 };
 
 /** 한국 날짜 YYYY-MM-DD. 초안은 오늘 또는 지난날만 만들 수 있다 */
