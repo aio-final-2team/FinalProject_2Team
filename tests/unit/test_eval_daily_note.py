@@ -1,6 +1,27 @@
 """평가 결과가 첫 검사와 최종 검사를 구분하는지 확인한다."""
 
-from tools.eval_daily_note import score, score_request
+import pytest
+
+from tools.eval_daily_note import CallLimitReached, MeteredOpenAIModel, Usage, score, score_request
+
+
+def test_api_call_cap_reserves_exactly_200_requests():
+    usage = Usage(200)
+    for _ in range(200):
+        usage.reserve()
+    with pytest.raises(CallLimitReached):
+        usage.reserve()
+    assert usage.summary()["calls"] == 200
+
+
+def test_api_call_cap_escapes_model_error_wrapper(monkeypatch):
+    def limit(*_args):
+        raise CallLimitReached("limit")
+
+    monkeypatch.setattr(MeteredOpenAIModel, "_call", limit)
+    model = MeteredOpenAIModel("CHECKER", Usage(200))
+    with pytest.raises(CallLimitReached):
+        model.json("system", "user")
 
 
 def test_score_records_rewrite_and_first_check():

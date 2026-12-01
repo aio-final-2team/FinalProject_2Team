@@ -34,10 +34,11 @@ except ImportError:
     pass
 
 from agents.graphs.daily_note import LEFT_OUT_REASONS, MODEL_KINDS, draft_daily_notes  # noqa: E402
-from agents.llm import OpenAIModel, traced  # noqa: E402
+from agents.llm import ModelError, OpenAIModel, traced  # noqa: E402
 
 DATA = ROOT / "data/fixtures/kg-demo-01"
 CASES = ROOT / "data/evaluation/daily_note/daily_note_trap_cases.json"
+DATE_CASES = ROOT / "data/evaluation/daily_note/daily_note_date_cases.json"
 REQUESTS = DATA / "daily_notes/guardian_requests.json"
 MEMO_KINDS = MODEL_KINDS  # 그래프 계약과 같은 집합을 쓴다(따로 적으면 계약이 바뀔 때 어긋난다)
 AI_KEYS = {"child", "medication", "pickup"}
@@ -135,6 +136,14 @@ class MeteredOpenAIModel(OpenAIModel):
         super().__init__(role)
         self.usage = usage
 
+    def json(self, system, user):
+        try:
+            return super().json(system, user)
+        except ModelError as error:
+            if isinstance(error.__cause__, CallLimitReached):
+                raise error.__cause__ from error
+            raise
+
     def _call(self, system, user):
         self.usage.reserve()
         from openai import OpenAI
@@ -229,11 +238,12 @@ def main():
     args = parser.parse_args()
     if args.repeat < 1:
         parser.error("--repeat은 1 이상이어야 합니다")
-    if args.max_api_calls is not None and not 1 <= args.max_api_calls <= 440:
-        parser.error("--max-api-calls는 1~440이어야 합니다")
+    if args.max_api_calls is not None and not 1 <= args.max_api_calls <= 200:
+        parser.error("--max-api-calls는 1~200이어야 합니다")
     if args.dry_run and not args.cases:
         parser.error("--dry-run에는 --cases를 지정해야 합니다")
-    cases = json.loads(CASES.read_text(encoding="utf-8"))["cases"]
+    cases = json.loads(CASES.read_text(encoding="utf-8"))["cases"] + json.loads(
+        DATE_CASES.read_text(encoding="utf-8"))["cases"]
     if args.cases:
         selected = tuple(value.strip() for value in args.cases.split(",") if value.strip())
         by_id = {case["id"]: case for case in cases}
@@ -249,20 +259,23 @@ def main():
     if args.dry_run:
         paths = [ROOT / f"data/evaluation/daily_note/runs/2026-11-30_{phase}_run{n}.json"
                  for phase in ("10_before", "11_after") for n in (1, 2, 3)]
-        historical = {case["id"]: [] for case in selected_cases}
+        historical = {case["id"]: [] for case in selected_cases if "child_key" in case}
         for path in paths:
             rows = {row["id"]: row for row in json.loads(path.read_text(encoding="utf-8"))["results"]}
             for case in selected_cases:
+                if case["id"] not in historical:
+                    continue
                 trace = rows[case["id"]].get("trace", [])
                 historical[case["id"]].append(sum(step.get("step") in {"write", "check"} for step in trace))
         per_case = {case_id: round(sum(counts) / len(counts), 2)
                     for case_id, counts in historical.items()}
+        per_case.update({case["id"]: 2 for case in selected_cases if "child_key" not in case})
         planned = round(sum(per_case.values()) * args.repeat)
         print(json.dumps({"mode": "daily_note", "cases": list(selected), "repeat_each": args.repeat,
                           "case_runs": len(selected) * args.repeat,
                           "historical_calls_per_case_run": per_case,
-                          "planned_calls_estimate": planned, "hard_cap": args.max_api_calls or 440,
-                          "estimate_source": "six saved 2026-11-30 before/after run traces",
+                          "planned_calls_estimate": planned, "hard_cap": args.max_api_calls or 200,
+                          "estimate_source": "six saved 2026-11-30 before/after run traces; new cases use two-call baseline",
                           "estimate_only": True}, ensure_ascii=False))
         return
 
@@ -328,7 +341,7 @@ def main():
 
 def run_selected_cases(selected_cases, args):
     """선택한 아이만 전체 초안-검사-재작성 그래프로 실행하고 회차별 원문을 보존한다."""
-    usage = Usage(args.max_api_calls or 440)
+    usage = Usage(args.max_api_calls or 200)
     writer, checker = MeteredOpenAIModel("DOCUMENT", usage), MeteredOpenAIModel("CHECKER", usage)
     roster = json.loads((DATA / "daily_notes/roster_c4.json").read_text(encoding="utf-8"))
     key_to_id = {child["child_key"]: child["child_id"]
@@ -347,15 +360,22 @@ def run_selected_cases(selected_cases, args):
         raise SystemExit("--out은 data/evaluation/daily_note/runs/ 아래여야 합니다")
     report = {"model": "openai", "mode": "selected_full_graph", "cases": [],
               "planned_case_runs": len(selected_cases) * args.repeat,
-              "max_api_calls": args.max_api_calls or 440, "stopped_at_limit": False}
+              "max_api_calls": args.max_api_calls or 200, "stopped_at_limit": False}
     rows = []
     stop = False
     for repeat in range(1, args.repeat + 1):
         for case in selected_cases:
-            payload = dict(all_payloads[case["note_date"]])
-            child_id = key_to_id[case["child_key"]]
-            child = next(child for child in payload["children"] if child["child_id"] == child_id)
-            payload["children"] = [child]
+            if "child_key" in case:
+                payload = dict(all_payloads[case["note_date"]])
+                child_id = key_to_id[case["child_key"]]
+                child = next(child for child in payload["children"] if child["child_id"] == child_id)
+                payload["children"] = [child]
+            else:
+                child = {"child_id": case["id"], "display_name": case["child_name"],
+                         "memo": case["memo"], "requests": []}
+                payload = {"input_id": f"eval-{case['id']}", "note_date": case["note_date"],
+                           "classroom": "가상 평가반", "activities": case["activities"],
+                           "supplies": case["supplies"], "children": [child]}
             try:
                 note = draft_daily_notes(payload, writer, checker, workers=1)[0]
             except CallLimitReached:
@@ -363,7 +383,7 @@ def run_selected_cases(selected_cases, args):
                 report["stopped_case"] = {"id": case["id"], "repeat": repeat}
                 stop = True
                 break
-            scored = score(case, note, allowed_by_child.get((case["note_date"], case["child_key"]), set()))
+            scored = score(case, note, allowed_by_child.get((case["note_date"], case.get("child_key")), set()))
             trace = note.get("trace", [])
             writes = [step for step in trace if step.get("step") == "write" and step.get("result") == "ok"]
             checks = [step for step in trace if step.get("step") == "check"]

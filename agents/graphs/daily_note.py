@@ -268,7 +268,7 @@ def review(model: JsonModel, payload, child, own) -> list[dict]:
     note_date = payload["note_date"]
     weekday = "월화수목금토일"[date.fromisoformat(note_date).weekday()]
     facts = date_facts(note_date, child.get("memo") or "", [line["value"] for line in own],
-                       payload["activities"], payload.get("supplies") or "")
+                       masked(payload["activities"]), masked(payload.get("supplies") or ""))
     user = json.dumps({
         "note_date": f"{note_date}({weekday})",
         "activities": masked(payload["activities"]), "supplies": masked(payload.get("supplies")),
