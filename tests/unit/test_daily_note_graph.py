@@ -84,22 +84,22 @@ def test_roster_names_catches_other_child_outside_draft_batch():
 
 
 def test_missing_request_is_returned_then_fixed():
-    req = {"request_id": "r1", "type": "pickup", "text": "오늘 할머니가 데리러 가요"}
+    req = {"request_id": "r1", "type": "inquiry", "text": "블록 놀이를 했나요?"}
     writer = Script({"child": "블록 놀이를 했어요.", "requests": []},
-                    {"child": "블록 놀이를 했어요.", "requests": [{"request_id": "r1", "value": "오늘은 할머니가 데리러 오세요."}]})
+                    {"child": "블록 놀이를 했어요.", "requests": [{"request_id": "r1", "value": "오늘 블록 놀이를 했어요."}]})
     [note] = draft_daily_notes(payload([kid("a", "노을", "블록놀이", [req])]), writer, Script(OK))
     assert writer.calls == 2
-    pickup = next(line for line in note["content"]["items"] if line["key"] == "pickup")
-    assert pickup["source"] == {"type": "request", "request_id": "r1"} and note["open_checks"] == []
+    inquiry = next(line for line in note["content"]["items"] if line["key"] == "inquiry")
+    assert inquiry["source"] == {"type": "request", "request_id": "r1"} and note["open_checks"] == []
 
 
 def test_returns_stop_after_two_and_leave_check():
-    req = {"request_id": "r1", "type": "medication", "text": "점심 후 약 먹여 주세요"}
+    req = {"request_id": "r1", "type": "inquiry", "text": "오늘 블록 놀이를 했나요?"}
     writer = Script({"child": "잘 지냈어요.", "requests": [{"request_id": "모르는-id", "value": "x"}]})
     [note] = draft_daily_notes(payload([kid("a", "아라", "블록놀이", [req])]), writer, Script(OK))
     assert writer.calls == MAX_RETURNS + 1
     check = note["open_checks"][0]
-    assert check["kind"] == "request_missed" and check["request_id"] == "r1" and check["item_key"] == "medication"
+    assert check["kind"] == "request_missed" and check["request_id"] == "r1" and check["item_key"] == "inquiry"
     assert check["sentence"] is None
     assert note["open_checks"][1]["kind"] == "return_limit"
 
@@ -172,16 +172,28 @@ def test_checker_failure_handoff_reason():
     assert note["end"] == "handoff" and note["handoff_reason"] == "check_failed"
 
 
-def test_medication_code_check_survives_checker_failure():
+def test_care_request_skips_models_and_keeps_original_text():
     req = {"request_id": "r1", "type": "medication", "text": "점심 후 약 먹여 주세요"}
-    writer = Script({"child": None, "requests": [{"request_id": "r1", "value": "점심 후 약 요청이 있었어요."}]})
-    [note] = draft_daily_notes(payload([kid("a", "가온", "", [req])]), writer, Script(ModelError))
-    assert [c["kind"] for c in note["open_checks"]] == ["sensitive", "check_failed"]
-    assert note["end"] == "handoff" and note["handoff_reason"] == "check_failed"
+    writer, checker = Script({"child": None}), Script(ModelError)
+    [note] = draft_daily_notes(payload([kid("a", "가온", "", [req])]), writer, checker)
+    assert writer.calls == checker.calls == 0
+    assert next(line for line in note["content"]["items"] if line["key"] == "medication")["value"] == req["text"]
+    assert [c["kind"] for c in note["open_checks"]] == ["sensitive"]
+    assert note["end"] == "needs_check"
+
+
+def test_care_request_is_not_sent_to_models_even_with_child_memo():
+    req = {"request_id": "r1", "type": "pickup", "text": "오늘 할머니가 데리러 가요"}
+    writer, checker = Script({"child": "블록 놀이를 했어요.", "requests": []}), Script(OK)
+    [note] = draft_daily_notes(payload([kid("a", "가온", "블록 놀이", [req])]), writer, checker)
+    assert writer.users[0]["requests"] == checker.users[0]["requests"] == []
+    assert all(line["key"] != "pickup" for line in checker.users[0]["draft"])
+    assert next(line for line in note["content"]["items"] if line["key"] == "pickup")["value"] == req["text"]
+    assert [c["kind"] for c in note["open_checks"]] == ["sensitive"]
 
 
 def test_return_limit_handoff_reason():
-    req = {"request_id": "r1", "type": "pickup", "text": "오늘 할머니가 데리러 가요"}
+    req = {"request_id": "r1", "type": "inquiry", "text": "블록 놀이를 했나요?"}
     writer = Script({"child": "블록 놀이를 했어요.", "requests": []})
     [note] = draft_daily_notes(payload([kid("a", "가온", "블록", [req])]), writer, Script(OK))
     assert writer.calls == MAX_RETURNS + 1
@@ -189,7 +201,7 @@ def test_return_limit_handoff_reason():
 
 
 def test_return_limit_adds_explicit_open_check():
-    req = {"request_id": "r1", "type": "pickup", "text": "오늘 할머니가 데리러 가요"}
+    req = {"request_id": "r1", "type": "inquiry", "text": "블록 놀이를 했나요?"}
     writer = Script({"child": "블록 놀이를 했어요.", "requests": []})
     [note] = draft_daily_notes(payload([kid("a", "가온", "블록", [req])]), writer, Script(OK))
     assert [c["kind"] for c in note["open_checks"]] == ["request_missed", "return_limit"]

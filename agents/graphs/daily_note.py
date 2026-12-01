@@ -39,6 +39,7 @@ PROBLEM = {
     "other_child": "다른 아이 이름이 들어 있어요.",
     "other_child_memo": "메모에 다른 아이 이름이 있어요.",
     "medication": "보호자 투약 요청이에요.",
+    "pickup": "보호자 귀가 요청이에요.",
     "memo_left_out": "선생님 관찰 메모가 초안에서 빠졌어요. 메모를 보고 다시 써 주세요.",
     "request_repeats_child": "보호자 요청 줄이 아이 메모 줄과 같아요. 이 요청에 맞게 다시 써 주세요.",
 }
@@ -50,6 +51,7 @@ ACTION = {
     "other_child": "이 아이 알림장에서는 빼 주세요.",
     "other_child_memo": "누구 이야기인지 확인해 주세요.",
     "medication": "약 이름·양·시간이 요청과 맞는지 보고 확인해 주세요.",
+    "pickup": "인계자와 귀가 시간을 요청과 대조해 확인해 주세요.",
 }
 
 WRITE_FORMAT = """
@@ -57,7 +59,7 @@ WRITE_FORMAT = """
 JSON 하나로만 답한다.
 {"child": "아이 메모 줄 문장, 쓰지 않으면 null", "requests": [{"request_id": "입력의 request_id", "value": "그 요청 줄 문장", "answered": true}]}
 - 반 공통 활동·준비물·식단 줄은 코드가 만든다. 너는 child와 requests만 쓴다.
-- requests에는 입력의 보호자 요청마다 하나씩 쓴다.
+- requests에는 AI가 다룰 문의가 있을 때만 하나씩 쓴다. 투약·귀가는 모델 입력에 오지 않고 코드가 원문을 그대로 붙인다.
 - 문의에 메모로 답했으면 answered는 true, 메모에 답할 내용이 없어 문의 내용만 옮겼으면 false다.
 - 요청 줄에 아이 메모 줄과 같은 문장을 다시 쓰지 않는다.
 """
@@ -134,18 +136,26 @@ def meal_text(text: str, note_date: str) -> str:
 def draft_child(payload, child, common, names, writer, checker) -> dict:
     memo = (child.get("memo") or "").strip()
     requests = child.get("requests") or []
+    # 투약·귀가는 AI에 보내지 않는다. 보호자 원문을 코드가 그대로 옮기고 담임이 확인한다.
+    care = [req for req in requests if req["type"] in ("medication", "pickup")]
+    model_child = {**child, "requests": [req for req in requests if req["type"] not in ("medication", "pickup")]}
+    care_lines = [{"key": req["type"], "label": "보호자 요청", "value": req["text"],
+                   "source": {"type": "request", "request_id": req["request_id"]}} for req in care]
     trace: list[dict] = []  # 단계·결과 요약만 남긴다. 모델의 생각 원문은 남기지 않는다(T25 4칸)
-    if not memo and not requests:  # 쓸 것이 없으면 AI를 부르지 않는다(빈 메모를 채우지 않음)
-        trace.append({"step": "skip", "result": "메모·요청 없음"})
-        return result(child, common, [], [], trace, "done")
+    if not memo and not model_child["requests"]:  # 투약·귀가만 있으면 AI를 부르지 않는다.
+        trace.append({"step": "skip", "result": "AI가 쓸 메모·요청 없음"})
+        checks = code_checks(care_lines, child, names)
+        return result(child, common, care_lines, checks, trace, "needs_check" if checks else "done")
 
     issues: list[dict] = []
     for attempt in range(MAX_RETURNS + 1):
         try:
-            own = twice(lambda: write(writer, payload, child, issues))
+            own = twice(lambda: write(writer, payload, model_child, issues)) + care_lines
         except ModelError as error:
             trace.append({"step": "write", "attempt": attempt, "result": "failed", "error": str(error)})
-            return result(child, common, [], [new_check("child", "draft_failed")], trace, "handoff", "draft_failed")
+            return result(child, common, care_lines,
+                          code_checks(care_lines, child, names) + [new_check("child", "draft_failed")],
+                          trace, "handoff", "draft_failed")
         repeated = [new_check(line["key"], "request_repeats_child", sentence=line["value"],
                               request_id=line["source"]["request_id"])
                     for line in own if line.pop("_repeats_child", False)]
@@ -153,7 +163,8 @@ def draft_child(payload, child, common, names, writer, checker) -> dict:
                       "lines": [{"key": line["key"], "value": line["value"]} for line in own]})
         found = code_checks(own, child, names)
         try:
-            found += twice(lambda: review(checker, payload, child, own))
+            found += twice(lambda: review(checker, payload, model_child,
+                                          [line for line in own if line["key"] not in ("medication", "pickup")]))
             review_result = "ok"
         except ModelError as error:
             found.append(new_check("child", "check_failed"))
@@ -244,9 +255,10 @@ def code_checks(own: list[dict], child: dict, names: list[str]) -> list[dict]:
     for req in child.get("requests") or []:
         if req["request_id"] not in covered:
             found.append(new_check(REQUEST_KEY[req["type"]], "request_missed", request_id=req["request_id"]))
-        elif req["type"] == "medication":  # 투약은 늘 사람이 본다(NFR-03)
-            # 행동은 '보고 그대로 보내거나 고치기'라 sensitive 버튼을 쓴다. 제목은 투약 문장(problem)이 맡는다
-            found.append(new_check("medication", "sensitive", why="medication", request_id=req["request_id"]))
+        elif req["type"] in ("medication", "pickup"):
+            # AI 대신 선생님이 보호자 원문과 실제 처리 내용을 확인한다.
+            key = req["type"]
+            found.append(new_check(key, "sensitive", why=key, request_id=req["request_id"]))
     return found
 
 
