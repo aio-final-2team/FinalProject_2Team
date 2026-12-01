@@ -180,6 +180,8 @@ class _State:
         self.accounts = {}
         self.phone_verifications = {}
         self.invites = {}
+        self.join_requests = {}
+        self.guardian_relations = {}
         self.membership_used_at = {}
         org = seed.ORG
         self.organizations = {org: {"name": "가상 햇살유치원", "region": seed.NEIGHBORHOOD_REGION},

@@ -1,6 +1,6 @@
 """두 저장소가 함께 쓰는 계정·번호·인증 코드 규칙이에요."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 import hashlib
 import hmac
@@ -27,6 +27,7 @@ class Account:
     phone_verified_at: datetime | None = None
     created_at: datetime | None = None
     deleted_at: datetime | None = None
+    join_failures: list[datetime] = field(default_factory=list)
 
 
 @dataclass

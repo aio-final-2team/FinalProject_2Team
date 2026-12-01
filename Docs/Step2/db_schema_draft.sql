@@ -23,6 +23,7 @@ CREATE TABLE accounts (
     is_active boolean NOT NULL DEFAULT true,
     created_at timestamptz NOT NULL DEFAULT now(),
     deleted_at timestamptz,
+    join_failures timestamptz[] NOT NULL DEFAULT '{}',
     CONSTRAINT accounts_credentials_check CHECK (
         NOT is_active OR (phone IS NOT NULL AND (password_hash IS NOT NULL OR kakao_id IS NOT NULL)))
 );
