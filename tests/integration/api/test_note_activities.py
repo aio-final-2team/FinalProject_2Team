@@ -375,12 +375,32 @@ def test_note_activity_suggest_provider_failures_are_503_without_success_event(
     assert response.json()["error"]["details"] == {} and suggestion_events(suggest_env) == []
 
 
-@pytest.mark.parametrize("kind", ["two", "seven", "long_title", "long_text", "bad_source", "bad_confirmed", "bad_photo_ids"])
+@pytest.mark.parametrize("count", [1, 2, 6, 7])
+def test_note_activity_suggest_accepts_short_answers_and_keeps_first_six(
+        client, teacher, suggest_env, monkeypatch, count):
+    ids = [suggest_photo(suggest_env) for _ in range(2)]
+    template = model_answer(ids[:1])["activities"][0]
+    answer = {"activities": [{**template, "title": f"[TEST] 활동 {i}",
+                              "photo_ids": ids[1:] if i == 6 else ids[:1],
+                              "cover_photo_id": ids[1] if i == 6 else ids[0]} for i in range(count)]}
+    seen = fake_openai(monkeypatch, json.dumps(answer))
+    response = suggest(client, teacher, ids)
+    assert response.status_code == 200, response.text
+    result = response.json()
+    assert result["activities"] == answer["activities"][:6]
+    assert result["unused_photo_ids"] == ids[1:]
+    assert seen["calls"] == 1
+    event = suggestion_events(suggest_env)[0]
+    assert {k: v for k, v in event.items() if k != "trace_id"} == {
+        "photo_count": 2, "activity_count": min(count, 6), "provider": "openai"}
+
+
+@pytest.mark.parametrize("kind", ["empty", "long_title", "long_text", "bad_source", "bad_confirmed", "bad_photo_ids"])
 def test_note_activity_suggest_rejects_invalid_model_contract(client, teacher, suggest_env, monkeypatch, kind):
     key = suggest_photo(suggest_env)
     answer = model_answer([key])
-    if kind in ("two", "seven"):
-        answer["activities"] = answer["activities"][:2] if kind == "two" else answer["activities"] * 2 + answer["activities"][:1]
+    if kind == "empty":
+        answer["activities"] = []
     else:
         changes = {"long_title": {"title": "가" * 51}, "long_text": {"text": "가" * 501},
                    "bad_source": {"sources": ["teacher"]}, "bad_confirmed": {"confirmed": "true"},

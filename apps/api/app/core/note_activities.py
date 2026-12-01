@@ -103,7 +103,7 @@ class SuggestedActivity(BaseModel):
 
 
 class ActivitySuggestions(BaseModel):
-    activities: list[SuggestedActivity] = Field(min_length=3, max_length=6)
+    activities: list[SuggestedActivity] = Field(min_length=1, max_length=6)
     unused_photo_ids: list[UUID]
 
 
@@ -198,7 +198,7 @@ def mock_suggest(payload):
 def normalize_suggestions(answer, payload):
     allowed = set(payload["photo_ids"])
     activities = []
-    for raw in answer["activities"]:
+    for raw in answer["activities"][:6]:
         if not isinstance(raw["photo_ids"], list):
             raise ValueError("사진 ID 목록이 아니에요.")
         raw = {**raw, "photo_ids": [p for p in raw["photo_ids"] if str(p) in allowed],
