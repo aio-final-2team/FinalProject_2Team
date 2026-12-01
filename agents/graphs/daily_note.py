@@ -59,7 +59,7 @@ WRITE_FORMAT = """
 JSON 하나로만 답한다.
 {"child": "아이 메모 줄 문장, 쓰지 않으면 null", "requests": [{"request_id": "입력의 request_id", "value": "그 요청 줄 문장", "answered": true}]}
 - 반 공통 활동·준비물·식단 줄은 코드가 만든다. 너는 child와 requests만 쓴다.
-- 아이 메모에 적힌 그 아이의 준비물·챙길 것·날짜 안내는 메모의 날짜 표현을 유지해 child 줄에 쓴다.
+- 아이 메모에 적힌 그 아이의 준비물·챙길 것은 빠뜨리지 말고 child 줄에 쓴다.
 - requests에는 입력의 보호자 요청마다 하나씩 쓴다.
 - 문의에 메모로 답했으면 answered는 true, 메모에 답할 내용이 없어 문의 내용만 옮겼으면 false다.
 - 요청 줄에 아이 메모 줄과 같은 문장을 다시 쓰지 않는다.

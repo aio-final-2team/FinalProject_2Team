@@ -77,8 +77,8 @@ def test_personal_supply_instruction_reaches_writer():
 
     writer = CapturingWriter()
     draft_daily_notes(payload([kid("a", "다온", "다음 주 준비물 챙기기")]), writer, Script(OK), workers=1)
-    assert "아이 메모에 적힌 그 아이의 준비물·챙길 것·날짜 안내" in writer.system
-    assert "메모의 날짜 표현을 유지해 child 줄에 쓴다" in writer.system
+    assert "아이 메모에 적힌 그 아이의 준비물·챙길 것은 빠뜨리지 말고 child 줄에 쓴다" in writer.system
+    assert "날짜 표현을 유지" not in writer.system
 
 
 def test_other_child_name_is_caught_by_code_even_if_checker_passes():
