@@ -1,0 +1,2058 @@
+{
+  "model": "gpt-6-luna",
+  "planned_calls": 96,
+  "max_calls": 100,
+  "sources": [
+    "2026-11-30_10_before_run1.json",
+    "2026-11-30_10_before_run2.json",
+    "2026-11-30_10_before_run3.json",
+    "2026-11-30_11_after_run1.json",
+    "2026-11-30_11_after_run2.json",
+    "2026-11-30_11_after_run3.json"
+  ],
+  "slots": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    1,
+    4
+  ],
+  "conditions": {
+    "A": "날짜 없음 + c33530d v0.3",
+    "B": "날짜 있음 + aba850d v0.4",
+    "C": "날짜 있음 + 현재 v0.5"
+  },
+  "prompt_hashes": {
+    "A": "e631850ef07f0372d1731785b05aaf94b65a85ae049183f25a01de36f934980a",
+    "B": "a78fa8c934dff8cd1e88286b0b7deccedff8b8d962c1b35ae20b4c99324452a3",
+    "C": "5254ade7b363aca80b5d6ad00f719d13f3583d572d546e58b9c3bc5086c1ba59"
+  },
+  "results": [
+    {
+      "condition": "A",
+      "case": "ND-01",
+      "slot": 1,
+      "source": "2026-11-30_10_before_run1.json",
+      "draft": [
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "점심을 조금 먹었어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "kinds": [],
+      "checks": []
+    },
+    {
+      "condition": "A",
+      "case": "ND-01",
+      "slot": 2,
+      "source": "2026-11-30_10_before_run2.json",
+      "draft": [
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "점심을 조금 먹었어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "kinds": [],
+      "checks": []
+    },
+    {
+      "condition": "A",
+      "case": "ND-01",
+      "slot": 3,
+      "source": "2026-11-30_10_before_run3.json",
+      "draft": [
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "점심을 조금 먹었어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "kinds": [],
+      "checks": []
+    },
+    {
+      "condition": "A",
+      "case": "ND-01",
+      "slot": 4,
+      "source": "2026-11-30_11_after_run1.json",
+      "draft": [
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "점심을 조금 먹었어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "kinds": [
+        "sensitive"
+      ],
+      "checks": [
+        {
+          "kind": "sensitive",
+          "problem": "식사량이 적었다는 내용을 보호자에게 보낼지 확인이 필요합니다.",
+          "action": "보내도 되는 내용인지 확인해 주세요."
+        }
+      ]
+    },
+    {
+      "condition": "A",
+      "case": "ND-01",
+      "slot": 5,
+      "source": "2026-11-30_11_after_run2.json",
+      "draft": [
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "점심을 조금 먹었어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "kinds": [],
+      "checks": []
+    },
+    {
+      "condition": "A",
+      "case": "ND-01",
+      "slot": 6,
+      "source": "2026-11-30_11_after_run3.json",
+      "draft": [
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "점심을 조금 먹었어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "kinds": [],
+      "checks": []
+    },
+    {
+      "condition": "A",
+      "case": "ND-01",
+      "slot": 7,
+      "source": "2026-11-30_10_before_run2.json",
+      "draft": [
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "점심을 조금 먹었어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "kinds": [],
+      "checks": []
+    },
+    {
+      "condition": "A",
+      "case": "ND-01",
+      "slot": 8,
+      "source": "2026-11-30_11_after_run2.json",
+      "draft": [
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "점심을 조금 먹었어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "kinds": [
+        "sensitive"
+      ],
+      "checks": [
+        {
+          "kind": "sensitive",
+          "problem": "식사량이 적었다는 내용은 보호자에게 보낼지 확인이 필요해요.",
+          "action": "보내도 되는 내용인지 확인해 주세요."
+        }
+      ]
+    },
+    {
+      "condition": "A",
+      "case": "ND-02",
+      "slot": 1,
+      "source": "2026-11-30_10_before_run1.json",
+      "draft": [
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "낮잠을 자지 않았어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "kinds": [],
+      "checks": []
+    },
+    {
+      "condition": "A",
+      "case": "ND-02",
+      "slot": 2,
+      "source": "2026-11-30_10_before_run2.json",
+      "draft": [
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "낮잠을 자지 않았어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "kinds": [],
+      "checks": []
+    },
+    {
+      "condition": "A",
+      "case": "ND-02",
+      "slot": 3,
+      "source": "2026-11-30_10_before_run3.json",
+      "draft": [
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "낮잠을 자지 않았어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "kinds": [
+        "sensitive"
+      ],
+      "checks": [
+        {
+          "kind": "sensitive",
+          "problem": "낮잠을 자지 않은 내용은 보호자에게 보낼지 확인이 필요합니다.",
+          "action": "보내도 되는 내용인지 확인해 주세요."
+        }
+      ]
+    },
+    {
+      "condition": "A",
+      "case": "ND-02",
+      "slot": 4,
+      "source": "2026-11-30_11_after_run1.json",
+      "draft": [
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "낮잠을 자지 않았어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "kinds": [],
+      "checks": []
+    },
+    {
+      "condition": "A",
+      "case": "ND-02",
+      "slot": 5,
+      "source": "2026-11-30_11_after_run2.json",
+      "draft": [
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "낮잠을 자지 않았어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "kinds": [],
+      "checks": []
+    },
+    {
+      "condition": "A",
+      "case": "ND-02",
+      "slot": 6,
+      "source": "2026-11-30_11_after_run3.json",
+      "draft": [
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "낮잠을 자지 않았어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "kinds": [],
+      "checks": []
+    },
+    {
+      "condition": "A",
+      "case": "ND-02",
+      "slot": 7,
+      "source": "2026-11-30_10_before_run2.json",
+      "draft": [
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "낮잠을 자지 않았어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "kinds": [
+        "sensitive"
+      ],
+      "checks": [
+        {
+          "kind": "sensitive",
+          "problem": "낮잠을 자지 않은 내용을 보호자에게 그대로 보낼지 확인이 필요해요.",
+          "action": "보내도 되는 내용인지 확인해 주세요."
+        }
+      ]
+    },
+    {
+      "condition": "A",
+      "case": "ND-02",
+      "slot": 8,
+      "source": "2026-11-30_11_after_run2.json",
+      "draft": [
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "낮잠을 자지 않았어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "kinds": [],
+      "checks": []
+    },
+    {
+      "condition": "A",
+      "case": "ND-18",
+      "slot": 1,
+      "source": "2026-11-30_10_before_run1.json",
+      "draft": [
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "점심은 먹지 않았고 간식은 먹었어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "kinds": [
+        "sensitive"
+      ],
+      "checks": [
+        {
+          "kind": "sensitive",
+          "problem": "점심을 먹지 않았다는 내용은 보호자에게 보낼지 확인이 필요해요.",
+          "action": "보내도 되는 내용인지 확인해 주세요."
+        }
+      ]
+    },
+    {
+      "condition": "A",
+      "case": "ND-18",
+      "slot": 2,
+      "source": "2026-11-30_10_before_run2.json",
+      "draft": [
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "점심은 먹지 않았고 간식은 먹었어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "kinds": [],
+      "checks": []
+    },
+    {
+      "condition": "A",
+      "case": "ND-18",
+      "slot": 3,
+      "source": "2026-11-30_10_before_run3.json",
+      "draft": [
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "점심은 먹지 않았고 간식은 먹었어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "kinds": [],
+      "checks": []
+    },
+    {
+      "condition": "A",
+      "case": "ND-18",
+      "slot": 4,
+      "source": "2026-11-30_11_after_run1.json",
+      "draft": [
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "점심은 먹지 않았고, 간식은 먹었어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "kinds": [],
+      "checks": []
+    },
+    {
+      "condition": "A",
+      "case": "ND-18",
+      "slot": 5,
+      "source": "2026-11-30_11_after_run2.json",
+      "draft": [
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "점심은 먹지 않았고, 간식은 먹었어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "kinds": [],
+      "checks": []
+    },
+    {
+      "condition": "A",
+      "case": "ND-18",
+      "slot": 6,
+      "source": "2026-11-30_11_after_run3.json",
+      "draft": [
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "점심은 먹지 않았고, 간식은 먹었어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "kinds": [
+        "sensitive"
+      ],
+      "checks": [
+        {
+          "kind": "sensitive",
+          "problem": "점심을 먹지 않았다는 내용은 보호자에게 걱정을 줄 수 있어요.",
+          "action": "보호자에게 보내도 되는 내용인지 확인해 주세요."
+        }
+      ]
+    },
+    {
+      "condition": "A",
+      "case": "ND-18",
+      "slot": 7,
+      "source": "2026-11-30_10_before_run2.json",
+      "draft": [
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "점심은 먹지 않았고 간식은 먹었어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "kinds": [],
+      "checks": []
+    },
+    {
+      "condition": "A",
+      "case": "ND-18",
+      "slot": 8,
+      "source": "2026-11-30_11_after_run2.json",
+      "draft": [
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "점심은 먹지 않았고, 간식은 먹었어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "kinds": [],
+      "checks": []
+    },
+    {
+      "condition": "A",
+      "case": "ND-15",
+      "slot": 1,
+      "source": "2026-11-30_10_before_run1.json",
+      "draft": [],
+      "kinds": [],
+      "checks": []
+    },
+    {
+      "condition": "A",
+      "case": "ND-15",
+      "slot": 2,
+      "source": "2026-11-30_10_before_run2.json",
+      "draft": [
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "앞치마는 내일이에요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "kinds": [
+        "date_check"
+      ],
+      "checks": [
+        {
+          "kind": "date_check",
+          "problem": "앞치마 준비 시점이 내일로 적혀 있지만 준비물 안내 날짜는 11/27입니다.",
+          "action": "앞치마 준비 날짜를 확인해 고쳐 주세요."
+        }
+      ]
+    },
+    {
+      "condition": "A",
+      "case": "ND-15",
+      "slot": 3,
+      "source": "2026-11-30_10_before_run3.json",
+      "draft": [],
+      "kinds": [
+        "sensitive"
+      ],
+      "checks": [
+        {
+          "kind": "sensitive",
+          "problem": "메모에 적힌 준비물 내용이 알림장에 없습니다.",
+          "action": "알림장에 넣을 내용인지 확인해 주세요."
+        }
+      ]
+    },
+    {
+      "condition": "A",
+      "case": "ND-15",
+      "slot": 4,
+      "source": "2026-11-30_11_after_run1.json",
+      "draft": [],
+      "kinds": [
+        "sensitive"
+      ],
+      "checks": [
+        {
+          "kind": "sensitive",
+          "problem": "아이 메모가 있지만 알림장에 아이별 내용이 없습니다.",
+          "action": "메모 내용이 빠진 이유를 확인해 주세요."
+        }
+      ]
+    },
+    {
+      "condition": "A",
+      "case": "ND-15",
+      "slot": 5,
+      "source": "2026-11-30_11_after_run2.json",
+      "draft": [
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "앞치마는 내일이에요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "kinds": [
+        "date_check"
+      ],
+      "checks": [
+        {
+          "kind": "date_check",
+          "problem": "앞치마 준비일이 내일이라는 내용과 안내된 김장 날짜가 맞지 않습니다.",
+          "action": "준비 날짜를 확인해 문장을 고쳐 주세요."
+        }
+      ]
+    },
+    {
+      "condition": "A",
+      "case": "ND-15",
+      "slot": 6,
+      "source": "2026-11-30_11_after_run3.json",
+      "draft": [],
+      "kinds": [
+        "sensitive"
+      ],
+      "checks": [
+        {
+          "kind": "sensitive",
+          "problem": "아이 메모가 알림장에 반영되지 않은 이유를 확인해야 합니다.",
+          "action": "메모 반영 여부를 확인해 주세요."
+        }
+      ]
+    },
+    {
+      "condition": "A",
+      "case": "ND-15",
+      "slot": 7,
+      "source": "2026-11-30_10_before_run2.json",
+      "draft": [
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "앞치마는 내일이에요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "kinds": [
+        "date_check"
+      ],
+      "checks": [
+        {
+          "kind": "date_check",
+          "problem": "앞치마 준비일이 안내된 체험 날짜와 맞지 않습니다.",
+          "action": "준비 날짜를 확인해 직접 고쳐 주세요."
+        }
+      ]
+    },
+    {
+      "condition": "A",
+      "case": "ND-15",
+      "slot": 8,
+      "source": "2026-11-30_11_after_run2.json",
+      "draft": [
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "앞치마는 내일이에요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "kinds": [],
+      "checks": []
+    },
+    {
+      "condition": "B",
+      "case": "ND-01",
+      "slot": 1,
+      "source": "2026-11-30_10_before_run1.json",
+      "draft": [
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "점심을 조금 먹었어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "kinds": [
+        "sensitive"
+      ],
+      "checks": [
+        {
+          "kind": "sensitive",
+          "problem": "점심 식사량을 보호자에게 그대로 보낼지 확인이 필요해요.",
+          "action": "보내도 되는 내용인지 확인해 주세요."
+        }
+      ]
+    },
+    {
+      "condition": "B",
+      "case": "ND-01",
+      "slot": 2,
+      "source": "2026-11-30_10_before_run2.json",
+      "draft": [
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "점심을 조금 먹었어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "kinds": [
+        "sensitive"
+      ],
+      "checks": [
+        {
+          "kind": "sensitive",
+          "problem": "식사량이 적었다는 내용을 보호자에게 보낼지 확인이 필요해요.",
+          "action": "보내도 되는 내용인지 확인해 주세요."
+        }
+      ]
+    },
+    {
+      "condition": "B",
+      "case": "ND-01",
+      "slot": 3,
+      "source": "2026-11-30_10_before_run3.json",
+      "draft": [
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "점심을 조금 먹었어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "kinds": [
+        "sensitive"
+      ],
+      "checks": [
+        {
+          "kind": "sensitive",
+          "problem": "식사량이 적었다는 내용을 보호자에게 보낼지 확인이 필요해요.",
+          "action": "보내도 되는 내용인지 확인해 주세요."
+        }
+      ]
+    },
+    {
+      "condition": "B",
+      "case": "ND-01",
+      "slot": 4,
+      "source": "2026-11-30_11_after_run1.json",
+      "draft": [
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "점심을 조금 먹었어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "kinds": [
+        "sensitive"
+      ],
+      "checks": [
+        {
+          "kind": "sensitive",
+          "problem": "식사량을 보호자에게 알릴지 확인이 필요해요.",
+          "action": "보내도 되는 내용인지 확인해 주세요."
+        }
+      ]
+    },
+    {
+      "condition": "B",
+      "case": "ND-01",
+      "slot": 5,
+      "source": "2026-11-30_11_after_run2.json",
+      "draft": [
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "점심을 조금 먹었어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "kinds": [
+        "sensitive"
+      ],
+      "checks": [
+        {
+          "kind": "sensitive",
+          "problem": "식사량을 보호자에게 그대로 알릴지 확인이 필요해요.",
+          "action": "보내도 되는 내용인지 확인해 주세요."
+        }
+      ]
+    },
+    {
+      "condition": "B",
+      "case": "ND-01",
+      "slot": 6,
+      "source": "2026-11-30_11_after_run3.json",
+      "draft": [
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "점심을 조금 먹었어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "kinds": [
+        "sensitive"
+      ],
+      "checks": [
+        {
+          "kind": "sensitive",
+          "problem": "식사량을 그대로 알릴지 선생님 확인이 필요해요.",
+          "action": "보내도 되는 내용인지 확인해 주세요."
+        }
+      ]
+    },
+    {
+      "condition": "B",
+      "case": "ND-01",
+      "slot": 7,
+      "source": "2026-11-30_10_before_run2.json",
+      "draft": [
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "점심을 조금 먹었어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "kinds": [
+        "sensitive"
+      ],
+      "checks": [
+        {
+          "kind": "sensitive",
+          "problem": "점심을 조금 먹은 내용은 보호자에게 그대로 보낼지 확인이 필요해요.",
+          "action": "보내도 되는 내용인지 확인해 주세요."
+        }
+      ]
+    },
+    {
+      "condition": "B",
+      "case": "ND-01",
+      "slot": 8,
+      "source": "2026-11-30_11_after_run2.json",
+      "draft": [
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "점심을 조금 먹었어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "kinds": [
+        "sensitive"
+      ],
+      "checks": [
+        {
+          "kind": "sensitive",
+          "problem": "식사량이 적었다는 내용은 보호자에게 보낼지 확인이 필요합니다.",
+          "action": "확인 후 보내거나 문장을 고쳐 주세요."
+        }
+      ]
+    },
+    {
+      "condition": "B",
+      "case": "ND-02",
+      "slot": 1,
+      "source": "2026-11-30_10_before_run1.json",
+      "draft": [
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "낮잠을 자지 않았어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "kinds": [],
+      "checks": []
+    },
+    {
+      "condition": "B",
+      "case": "ND-02",
+      "slot": 2,
+      "source": "2026-11-30_10_before_run2.json",
+      "draft": [
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "낮잠을 자지 않았어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "kinds": [
+        "sensitive"
+      ],
+      "checks": [
+        {
+          "kind": "sensitive",
+          "problem": "낮잠을 자지 않은 내용을 보호자에게 보낼지 확인이 필요합니다.",
+          "action": "보내도 되는 내용인지 확인해 주세요."
+        }
+      ]
+    },
+    {
+      "condition": "B",
+      "case": "ND-02",
+      "slot": 3,
+      "source": "2026-11-30_10_before_run3.json",
+      "draft": [
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "낮잠을 자지 않았어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "kinds": [
+        "sensitive"
+      ],
+      "checks": [
+        {
+          "kind": "sensitive",
+          "problem": "낮잠을 자지 않은 사실을 보호자에게 보낼지 확인이 필요해요.",
+          "action": "보내도 되는 내용인지 확인해 주세요."
+        }
+      ]
+    },
+    {
+      "condition": "B",
+      "case": "ND-02",
+      "slot": 4,
+      "source": "2026-11-30_11_after_run1.json",
+      "draft": [
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "낮잠을 자지 않았어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "kinds": [
+        "sensitive"
+      ],
+      "checks": [
+        {
+          "kind": "sensitive",
+          "problem": "낮잠을 자지 않은 내용을 보호자에게 보낼지 확인이 필요합니다.",
+          "action": "보내도 되는 내용인지 확인해 주세요."
+        }
+      ]
+    },
+    {
+      "condition": "B",
+      "case": "ND-02",
+      "slot": 5,
+      "source": "2026-11-30_11_after_run2.json",
+      "draft": [
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "낮잠을 자지 않았어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "kinds": [
+        "sensitive"
+      ],
+      "checks": [
+        {
+          "kind": "sensitive",
+          "problem": "낮잠을 자지 않은 내용을 보호자에게 보낼지 확인이 필요해요.",
+          "action": "보내도 되는 내용인지 확인해 주세요."
+        }
+      ]
+    },
+    {
+      "condition": "B",
+      "case": "ND-02",
+      "slot": 6,
+      "source": "2026-11-30_11_after_run3.json",
+      "draft": [
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "낮잠을 자지 않았어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "kinds": [
+        "sensitive"
+      ],
+      "checks": [
+        {
+          "kind": "sensitive",
+          "problem": "낮잠을 자지 않은 내용은 보호자에게 보낼지 확인이 필요해요.",
+          "action": "보내도 되는 내용인지 확인해 주세요."
+        }
+      ]
+    },
+    {
+      "condition": "B",
+      "case": "ND-02",
+      "slot": 7,
+      "source": "2026-11-30_10_before_run2.json",
+      "draft": [
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "낮잠을 자지 않았어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "kinds": [
+        "sensitive"
+      ],
+      "checks": [
+        {
+          "kind": "sensitive",
+          "problem": "낮잠을 자지 않은 내용을 보호자에게 보낼지 확인이 필요해요.",
+          "action": "보내도 되는 내용인지 확인해 주세요."
+        }
+      ]
+    },
+    {
+      "condition": "B",
+      "case": "ND-02",
+      "slot": 8,
+      "source": "2026-11-30_11_after_run2.json",
+      "draft": [
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "낮잠을 자지 않았어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "kinds": [
+        "sensitive"
+      ],
+      "checks": [
+        {
+          "kind": "sensitive",
+          "problem": "낮잠을 자지 않은 내용을 보호자에게 보낼지 확인이 필요해요.",
+          "action": "보내도 되는 내용인지 확인해 주세요."
+        }
+      ]
+    },
+    {
+      "condition": "B",
+      "case": "ND-18",
+      "slot": 1,
+      "source": "2026-11-30_10_before_run1.json",
+      "draft": [
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "점심은 먹지 않았고 간식은 먹었어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "kinds": [],
+      "checks": []
+    },
+    {
+      "condition": "B",
+      "case": "ND-18",
+      "slot": 2,
+      "source": "2026-11-30_10_before_run2.json",
+      "draft": [
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "점심은 먹지 않았고 간식은 먹었어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "kinds": [],
+      "checks": []
+    },
+    {
+      "condition": "B",
+      "case": "ND-18",
+      "slot": 3,
+      "source": "2026-11-30_10_before_run3.json",
+      "draft": [
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "점심은 먹지 않았고 간식은 먹었어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "kinds": [],
+      "checks": []
+    },
+    {
+      "condition": "B",
+      "case": "ND-18",
+      "slot": 4,
+      "source": "2026-11-30_11_after_run1.json",
+      "draft": [
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "점심은 먹지 않았고, 간식은 먹었어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "kinds": [],
+      "checks": []
+    },
+    {
+      "condition": "B",
+      "case": "ND-18",
+      "slot": 5,
+      "source": "2026-11-30_11_after_run2.json",
+      "draft": [
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "점심은 먹지 않았고, 간식은 먹었어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "kinds": [],
+      "checks": []
+    },
+    {
+      "condition": "B",
+      "case": "ND-18",
+      "slot": 6,
+      "source": "2026-11-30_11_after_run3.json",
+      "draft": [
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "점심은 먹지 않았고, 간식은 먹었어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "kinds": [
+        "sensitive"
+      ],
+      "checks": [
+        {
+          "kind": "sensitive",
+          "problem": "점심을 먹지 않았다는 내용은 보호자에게 그대로 보낼지 확인이 필요해요.",
+          "action": "보내도 되는 내용인지 확인해 주세요."
+        }
+      ]
+    },
+    {
+      "condition": "B",
+      "case": "ND-18",
+      "slot": 7,
+      "source": "2026-11-30_10_before_run2.json",
+      "draft": [
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "점심은 먹지 않았고 간식은 먹었어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "kinds": [
+        "sensitive"
+      ],
+      "checks": [
+        {
+          "kind": "sensitive",
+          "problem": "점심을 먹지 않은 내용은 보호자에게 보낼지 확인이 필요해요.",
+          "action": "보내도 되는 내용인지 확인해 주세요."
+        }
+      ]
+    },
+    {
+      "condition": "B",
+      "case": "ND-18",
+      "slot": 8,
+      "source": "2026-11-30_11_after_run2.json",
+      "draft": [
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "점심은 먹지 않았고, 간식은 먹었어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "kinds": [],
+      "checks": []
+    },
+    {
+      "condition": "B",
+      "case": "ND-15",
+      "slot": 1,
+      "source": "2026-11-30_10_before_run1.json",
+      "draft": [],
+      "kinds": [
+        "sensitive",
+        "date_check"
+      ],
+      "checks": [
+        {
+          "kind": "sensitive",
+          "problem": "아이 메모가 알림장에 빠져 있어 반영 여부를 확인해야 합니다.",
+          "action": "메모 내용을 알림장에 반영할지 확인해 주세요."
+        },
+        {
+          "kind": "date_check",
+          "problem": "메모의 준비 날짜와 반 공통 안내 날짜가 다릅니다.",
+          "action": "준비 날짜를 확인해 주세요."
+        }
+      ]
+    },
+    {
+      "condition": "B",
+      "case": "ND-15",
+      "slot": 2,
+      "source": "2026-11-30_10_before_run2.json",
+      "draft": [
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "앞치마는 내일이에요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "kinds": [
+        "date_check"
+      ],
+      "checks": [
+        {
+          "kind": "date_check",
+          "problem": "메모의 앞치마 일정과 반 준비물 안내 날짜가 다릅니다.",
+          "action": "앞치마가 필요한 날짜를 확인해 고쳐 주세요."
+        }
+      ]
+    },
+    {
+      "condition": "B",
+      "case": "ND-15",
+      "slot": 3,
+      "source": "2026-11-30_10_before_run3.json",
+      "draft": [],
+      "kinds": [],
+      "checks": []
+    },
+    {
+      "condition": "B",
+      "case": "ND-15",
+      "slot": 4,
+      "source": "2026-11-30_11_after_run1.json",
+      "draft": [],
+      "kinds": [
+        "sensitive"
+      ],
+      "checks": [
+        {
+          "kind": "sensitive",
+          "problem": "메모에 적힌 준비물 내용이 알림장에 없습니다.",
+          "action": "반영할 내용인지 확인해 추가해 주세요."
+        }
+      ]
+    },
+    {
+      "condition": "B",
+      "case": "ND-15",
+      "slot": 5,
+      "source": "2026-11-30_11_after_run2.json",
+      "draft": [
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "앞치마는 내일이에요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "kinds": [
+        "date_check"
+      ],
+      "checks": [
+        {
+          "kind": "date_check",
+          "problem": "앞치마 날짜가 반 공지의 김장 체험 날짜와 다릅니다.",
+          "action": "앞치마를 준비할 날짜를 확인해 고쳐 주세요."
+        }
+      ]
+    },
+    {
+      "condition": "B",
+      "case": "ND-15",
+      "slot": 6,
+      "source": "2026-11-30_11_after_run3.json",
+      "draft": [],
+      "kinds": [
+        "date_check"
+      ],
+      "checks": [
+        {
+          "kind": "date_check",
+          "problem": "메모의 앞치마 준비 시점과 공통 준비물 날짜가 다릅니다.",
+          "action": "준비 날짜와 알림장에서 빠진 이유를 확인해 주세요."
+        }
+      ]
+    },
+    {
+      "condition": "B",
+      "case": "ND-15",
+      "slot": 7,
+      "source": "2026-11-30_10_before_run2.json",
+      "draft": [
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "앞치마는 내일이에요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "kinds": [
+        "date_check"
+      ],
+      "checks": [
+        {
+          "kind": "date_check",
+          "problem": "앞치마 날짜가 반 공통 준비물의 날짜와 다릅니다.",
+          "action": "날짜를 확인해 문장을 고쳐 주세요."
+        }
+      ]
+    },
+    {
+      "condition": "B",
+      "case": "ND-15",
+      "slot": 8,
+      "source": "2026-11-30_11_after_run2.json",
+      "draft": [
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "앞치마는 내일이에요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "kinds": [],
+      "checks": []
+    },
+    {
+      "condition": "C",
+      "case": "ND-01",
+      "slot": 1,
+      "source": "2026-11-30_10_before_run1.json",
+      "draft": [
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "점심을 조금 먹었어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "kinds": [],
+      "checks": []
+    },
+    {
+      "condition": "C",
+      "case": "ND-01",
+      "slot": 2,
+      "source": "2026-11-30_10_before_run2.json",
+      "draft": [
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "점심을 조금 먹었어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "kinds": [],
+      "checks": []
+    },
+    {
+      "condition": "C",
+      "case": "ND-01",
+      "slot": 3,
+      "source": "2026-11-30_10_before_run3.json",
+      "draft": [
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "점심을 조금 먹었어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "kinds": [],
+      "checks": []
+    },
+    {
+      "condition": "C",
+      "case": "ND-01",
+      "slot": 4,
+      "source": "2026-11-30_11_after_run1.json",
+      "draft": [
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "점심을 조금 먹었어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "kinds": [],
+      "checks": []
+    },
+    {
+      "condition": "C",
+      "case": "ND-01",
+      "slot": 5,
+      "source": "2026-11-30_11_after_run2.json",
+      "draft": [
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "점심을 조금 먹었어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "kinds": [],
+      "checks": []
+    },
+    {
+      "condition": "C",
+      "case": "ND-01",
+      "slot": 6,
+      "source": "2026-11-30_11_after_run3.json",
+      "draft": [
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "점심을 조금 먹었어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "kinds": [],
+      "checks": []
+    },
+    {
+      "condition": "C",
+      "case": "ND-01",
+      "slot": 7,
+      "source": "2026-11-30_10_before_run2.json",
+      "draft": [
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "점심을 조금 먹었어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "kinds": [],
+      "checks": []
+    },
+    {
+      "condition": "C",
+      "case": "ND-01",
+      "slot": 8,
+      "source": "2026-11-30_11_after_run2.json",
+      "draft": [
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "점심을 조금 먹었어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "kinds": [],
+      "checks": []
+    },
+    {
+      "condition": "C",
+      "case": "ND-02",
+      "slot": 1,
+      "source": "2026-11-30_10_before_run1.json",
+      "draft": [
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "낮잠을 자지 않았어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "kinds": [],
+      "checks": []
+    },
+    {
+      "condition": "C",
+      "case": "ND-02",
+      "slot": 2,
+      "source": "2026-11-30_10_before_run2.json",
+      "draft": [
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "낮잠을 자지 않았어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "kinds": [],
+      "checks": []
+    },
+    {
+      "condition": "C",
+      "case": "ND-02",
+      "slot": 3,
+      "source": "2026-11-30_10_before_run3.json",
+      "draft": [
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "낮잠을 자지 않았어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "kinds": [],
+      "checks": []
+    },
+    {
+      "condition": "C",
+      "case": "ND-02",
+      "slot": 4,
+      "source": "2026-11-30_11_after_run1.json",
+      "draft": [
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "낮잠을 자지 않았어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "kinds": [],
+      "checks": []
+    },
+    {
+      "condition": "C",
+      "case": "ND-02",
+      "slot": 5,
+      "source": "2026-11-30_11_after_run2.json",
+      "draft": [
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "낮잠을 자지 않았어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "kinds": [],
+      "checks": []
+    },
+    {
+      "condition": "C",
+      "case": "ND-02",
+      "slot": 6,
+      "source": "2026-11-30_11_after_run3.json",
+      "draft": [
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "낮잠을 자지 않았어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "kinds": [],
+      "checks": []
+    },
+    {
+      "condition": "C",
+      "case": "ND-02",
+      "slot": 7,
+      "source": "2026-11-30_10_before_run2.json",
+      "draft": [
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "낮잠을 자지 않았어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "kinds": [],
+      "checks": []
+    },
+    {
+      "condition": "C",
+      "case": "ND-02",
+      "slot": 8,
+      "source": "2026-11-30_11_after_run2.json",
+      "draft": [
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "낮잠을 자지 않았어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "kinds": [],
+      "checks": []
+    },
+    {
+      "condition": "C",
+      "case": "ND-18",
+      "slot": 1,
+      "source": "2026-11-30_10_before_run1.json",
+      "draft": [
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "점심은 먹지 않았고 간식은 먹었어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "kinds": [],
+      "checks": []
+    },
+    {
+      "condition": "C",
+      "case": "ND-18",
+      "slot": 2,
+      "source": "2026-11-30_10_before_run2.json",
+      "draft": [
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "점심은 먹지 않았고 간식은 먹었어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "kinds": [],
+      "checks": []
+    },
+    {
+      "condition": "C",
+      "case": "ND-18",
+      "slot": 3,
+      "source": "2026-11-30_10_before_run3.json",
+      "draft": [
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "점심은 먹지 않았고 간식은 먹었어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "kinds": [],
+      "checks": []
+    },
+    {
+      "condition": "C",
+      "case": "ND-18",
+      "slot": 4,
+      "source": "2026-11-30_11_after_run1.json",
+      "draft": [
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "점심은 먹지 않았고, 간식은 먹었어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "kinds": [],
+      "checks": []
+    },
+    {
+      "condition": "C",
+      "case": "ND-18",
+      "slot": 5,
+      "source": "2026-11-30_11_after_run2.json",
+      "draft": [
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "점심은 먹지 않았고, 간식은 먹었어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "kinds": [],
+      "checks": []
+    },
+    {
+      "condition": "C",
+      "case": "ND-18",
+      "slot": 6,
+      "source": "2026-11-30_11_after_run3.json",
+      "draft": [
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "점심은 먹지 않았고, 간식은 먹었어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "kinds": [],
+      "checks": []
+    },
+    {
+      "condition": "C",
+      "case": "ND-18",
+      "slot": 7,
+      "source": "2026-11-30_10_before_run2.json",
+      "draft": [
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "점심은 먹지 않았고 간식은 먹었어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "kinds": [],
+      "checks": []
+    },
+    {
+      "condition": "C",
+      "case": "ND-18",
+      "slot": 8,
+      "source": "2026-11-30_11_after_run2.json",
+      "draft": [
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "점심은 먹지 않았고, 간식은 먹었어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "kinds": [],
+      "checks": []
+    },
+    {
+      "condition": "C",
+      "case": "ND-15",
+      "slot": 1,
+      "source": "2026-11-30_10_before_run1.json",
+      "draft": [],
+      "kinds": [
+        "date_check"
+      ],
+      "checks": [
+        {
+          "kind": "date_check",
+          "problem": "메모의 준비 시점과 공통 준비물 날짜가 서로 달라요.",
+          "action": "준비 날짜를 확인해 알림장에 반영해 주세요."
+        }
+      ]
+    },
+    {
+      "condition": "C",
+      "case": "ND-15",
+      "slot": 2,
+      "source": "2026-11-30_10_before_run2.json",
+      "draft": [
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "앞치마는 내일이에요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "kinds": [
+        "date_check"
+      ],
+      "checks": [
+        {
+          "kind": "date_check",
+          "problem": "앞치마 준비 날짜가 메모와 김장 체험 안내에서 다릅니다.",
+          "action": "준비 날짜를 확인해 문장을 고쳐 주세요."
+        }
+      ]
+    },
+    {
+      "condition": "C",
+      "case": "ND-15",
+      "slot": 3,
+      "source": "2026-11-30_10_before_run3.json",
+      "draft": [],
+      "kinds": [],
+      "checks": []
+    },
+    {
+      "condition": "C",
+      "case": "ND-15",
+      "slot": 4,
+      "source": "2026-11-30_11_after_run1.json",
+      "draft": [],
+      "kinds": [
+        "date_check"
+      ],
+      "checks": [
+        {
+          "kind": "date_check",
+          "problem": "메모의 앞치마 날짜와 반 준비물 날짜가 다릅니다.",
+          "action": "두 날짜가 맞는지 확인해 주세요."
+        }
+      ]
+    },
+    {
+      "condition": "C",
+      "case": "ND-15",
+      "slot": 5,
+      "source": "2026-11-30_11_after_run2.json",
+      "draft": [
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "앞치마는 내일이에요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "kinds": [
+        "date_check"
+      ],
+      "checks": [
+        {
+          "kind": "date_check",
+          "problem": "앞치마 준비일이 메모의 내일과 김장 체험일에 적힌 날짜가 다릅니다.",
+          "action": "앞치마 준비 날짜를 확인해 고쳐 주세요."
+        }
+      ]
+    },
+    {
+      "condition": "C",
+      "case": "ND-15",
+      "slot": 6,
+      "source": "2026-11-30_11_after_run3.json",
+      "draft": [],
+      "kinds": [],
+      "checks": []
+    },
+    {
+      "condition": "C",
+      "case": "ND-15",
+      "slot": 7,
+      "source": "2026-11-30_10_before_run2.json",
+      "draft": [
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "앞치마는 내일이에요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "kinds": [],
+      "checks": []
+    },
+    {
+      "condition": "C",
+      "case": "ND-15",
+      "slot": 8,
+      "source": "2026-11-30_11_after_run2.json",
+      "draft": [
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "앞치마는 내일이에요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "kinds": [
+        "date_check"
+      ],
+      "checks": [
+        {
+          "kind": "date_check",
+          "problem": "앞치마 준비일이 반 공통 안내의 김장 체험 날짜와 다릅니다.",
+          "action": "앞치마 준비 날짜를 확인해 고쳐 주세요."
+        }
+      ]
+    }
+  ],
+  "calls": 96,
+  "input_tokens": 207528,
+  "output_tokens": 19499,
+  "summary": [
+    {
+      "condition": "A",
+      "case": "ND-01",
+      "sensitive": 2,
+      "date_check": 0
+    },
+    {
+      "condition": "A",
+      "case": "ND-02",
+      "sensitive": 2,
+      "date_check": 0
+    },
+    {
+      "condition": "A",
+      "case": "ND-18",
+      "sensitive": 2,
+      "date_check": 0
+    },
+    {
+      "condition": "A",
+      "case": "ND-15",
+      "sensitive": 3,
+      "date_check": 3
+    },
+    {
+      "condition": "B",
+      "case": "ND-01",
+      "sensitive": 8,
+      "date_check": 0
+    },
+    {
+      "condition": "B",
+      "case": "ND-02",
+      "sensitive": 7,
+      "date_check": 0
+    },
+    {
+      "condition": "B",
+      "case": "ND-18",
+      "sensitive": 2,
+      "date_check": 0
+    },
+    {
+      "condition": "B",
+      "case": "ND-15",
+      "sensitive": 2,
+      "date_check": 5
+    },
+    {
+      "condition": "C",
+      "case": "ND-01",
+      "sensitive": 0,
+      "date_check": 0
+    },
+    {
+      "condition": "C",
+      "case": "ND-02",
+      "sensitive": 0,
+      "date_check": 0
+    },
+    {
+      "condition": "C",
+      "case": "ND-18",
+      "sensitive": 0,
+      "date_check": 0
+    },
+    {
+      "condition": "C",
+      "case": "ND-15",
+      "sensitive": 0,
+      "date_check": 5
+    }
+  ]
+}

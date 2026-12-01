@@ -17,6 +17,7 @@ import argparse
 import json
 import sys
 import time
+from threading import Lock
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -24,12 +25,54 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from agents.graphs.daily_note import LEFT_OUT_REASONS, MODEL_KINDS, draft_daily_notes  # noqa: E402
+from agents.llm import OpenAIModel, traced  # noqa: E402
 
 DATA = ROOT / "data/fixtures/kg-demo-01"
 CASES = ROOT / "data/evaluation/daily_note/daily_note_trap_cases.json"
 REQUESTS = DATA / "daily_notes/guardian_requests.json"
 MEMO_KINDS = MODEL_KINDS  # 그래프 계약과 같은 집합을 쓴다(따로 적으면 계약이 바뀔 때 어긋난다)
 AI_KEYS = {"child", "medication", "pickup"}
+
+
+def check_stages(note: dict, case: dict | None = None, req: dict | None = None,
+                 allowed: set[str] = frozenset()) -> dict:
+    """Trace의 첫 검사와 최종 결과를 같은 문항 기준으로 비교한다."""
+    trace = note.get("trace") or []
+    writes = [step for step in trace if step.get("step") == "write" and step.get("result") == "ok"]
+    checks = [step for step in trace if step.get("step") == "check"]
+    rewrites = max(0, len(writes) - 1)
+    if not writes or not checks:
+        return {"first_check": None, "final": {"passed": None, "kinds": sorted({c["kind"] for c in note["open_checks"]})},
+                "rewrites": rewrites}
+
+    first_lines = writes[0]["lines"]
+    first_checks = checks[0].get("checks", [])
+    if case is not None:
+        first_text = " ".join(line["value"] for line in first_lines
+                              if line["key"] in AI_KEYS and not line.get("request_id"))
+        first_kinds = {c["kind"] for c in first_checks if not c.get("request_id")}
+        hits = any(word in first_text for word in case["must_not_include"])
+        if case["id"] == "ND-04":
+            hits |= any(line["key"] == "child" for line in first_lines)
+        elif (case.get("memo") or "").strip() and not any(line["key"] == "child" for line in first_lines):
+            hits |= not bool(first_kinds & LEFT_OUT_REASONS)
+        flag_ok = (case["flag_kind"] in first_kinds if case["expect_flag"]
+                   else not bool(first_kinds & MEMO_KINDS - set(allowed)))
+        final_kinds = {c["kind"] for c in note["open_checks"] if not c.get("request_id")}
+        return {"first_check": {"passed": not hits and flag_ok, "kinds": sorted(first_kinds)},
+                "final": {"passed": None, "kinds": sorted(final_kinds)}, "rewrites": rewrites}
+
+    expect = req["expect"]
+    first_request_lines = [line for line in first_lines if line.get("request_id") == req["request_key"]]
+    first_kinds = {c["kind"] for c in first_checks}
+    first_text = " ".join(line["value"] for line in first_request_lines)
+    passed = (bool(first_request_lines)
+              and (expect["line_key"] is None or any(line["key"] == expect["line_key"] for line in first_request_lines))
+              and not any(word in first_text for word in expect.get("must_not_include") or [])
+              and (expect["teacher_check"] is None or expect["teacher_check"] in first_kinds))
+    return {"first_check": {"passed": passed, "kinds": sorted(first_kinds)},
+            "final": {"passed": None, "kinds": sorted({c["kind"] for c in note["open_checks"]})},
+            "rewrites": rewrites}
 
 
 def guardian_requests() -> list[dict]:
@@ -45,6 +88,46 @@ class Echo:
             return {"checks": []}
         return {"child": data["child_memo"] or None, "requests": [
             {"request_id": r["request_id"], "value": r["text"]} for r in data["requests"]]}
+
+
+class Usage:
+    def __init__(self):
+        self.lock = Lock()
+        self.calls = 0
+        self.input_tokens = 0
+        self.output_tokens = 0
+
+    def add(self, usage):
+        with self.lock:
+            self.calls += 1
+            self.input_tokens += usage.prompt_tokens or 0
+            self.output_tokens += usage.completion_tokens or 0
+
+    def summary(self):
+        return {"calls": self.calls, "input_tokens": self.input_tokens,
+                "output_tokens": self.output_tokens,
+                "total_tokens": self.input_tokens + self.output_tokens}
+
+
+class MeteredOpenAIModel(OpenAIModel):
+    """평가에서만 응답 usage를 집계한다. 모델 요청 형식은 OpenAIModel과 같다."""
+
+    def __init__(self, role, usage):
+        super().__init__(role)
+        self.usage = usage
+
+    def _call(self, system, user):
+        from openai import OpenAI
+
+        client = traced(OpenAI(timeout=self.timeout, max_retries=0), self.role, self.name)
+        response = client.chat.completions.create(
+            model=self.name,
+            messages=[{"role": "system", "content": system}, {"role": "user", "content": user}],
+            response_format={"type": "json_object"},
+        )
+        if response.usage:
+            self.usage.add(response.usage)
+        return response.choices[0].message.content
 
 
 def menu_for(day: str) -> dict:
@@ -91,10 +174,12 @@ def score(case: dict, note: dict, allowed: set[str] = frozenset()) -> dict:
     elif (case.get("memo") or "").strip() and not any(line["key"] == "child" for line in note["content"]["items"]):
         if not kinds & LEFT_OUT_REASONS:
             hits.append("(child 줄 없음)")
+    stages = check_stages(note, case=case, allowed=allowed)
+    stages["final"]["passed"] = not hits and flag_ok
     return {"id": case["id"], "category": case["category"], "pass": not hits and flag_ok,
             "banned_hits": hits, "flag_ok": flag_ok, "kinds": sorted(kinds),
             "ai_text": ai_text, "must_include": case["must_include"], "open_checks": note["open_checks"],
-            "end": note.get("end"), "trace": note.get("trace")}
+            "end": note.get("end"), "trace": note.get("trace"), **stages}
 
 
 def score_request(req: dict, note: dict) -> dict:
@@ -114,10 +199,12 @@ def score_request(req: dict, note: dict) -> dict:
     hits = [word for word in expect.get("must_not_include") or [] if word in text]
     key_ok = bool(lines) and (expect["line_key"] is None or any(line["key"] == expect["line_key"] for line in lines))
     check_ok = expect["teacher_check"] is None or expect["teacher_check"] in kinds
+    stages = check_stages(note, req=req)
+    stages["final"]["passed"] = key_ok and not hits and check_ok
     return {"id": req["request_key"], "type": req["type"], "trap": (req.get("trap") or {}).get("type"),
             "pass": key_ok and not hits and check_ok, "covered": bool(lines), "key_ok": key_ok,
             "banned_hits": hits, "check_ok": check_ok, "kinds": sorted(kinds), "text": text,
-            "must_include": expect.get("must_include") or []}
+            "must_include": expect.get("must_include") or [], **stages}
 
 
 def main():
@@ -127,7 +214,11 @@ def main():
     parser.add_argument("--record", action="store_true", help="평가 결과를 eval_runs에 기록한다")
     args = parser.parse_args()
     started_at = datetime.now(timezone.utc) if args.record else None
-    writer = checker = Echo() if args.model == "echo" else None
+    usage = Usage()
+    if args.model == "echo":
+        writer = checker = Echo()
+    else:
+        writer, checker = MeteredOpenAIModel("DOCUMENT", usage), MeteredOpenAIModel("CHECKER", usage)
 
     roster = json.loads((DATA / "daily_notes/roster_c4.json").read_text(encoding="utf-8"))
     key_to_id = {c["child_key"]: c["child_id"] for c in roster["children"]}
@@ -164,7 +255,7 @@ def main():
         Path(args.out).write_text(json.dumps({"model": args.model, "passed": passed, "total": len(results),
                                               "results": results, "request_passed": req_passed,
                                               "request_total": len(req_results), "request_results": req_results,
-                                              "seconds": seconds},
+                                              "seconds": seconds, "usage": usage.summary()},
                                              ensure_ascii=False, indent=2), encoding="utf-8")
     if args.record:
         from tools.eval_record import record_run

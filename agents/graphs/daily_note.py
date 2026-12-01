@@ -14,6 +14,7 @@ import json
 import os
 import re
 from concurrent.futures import ThreadPoolExecutor
+from datetime import date
 from pathlib import Path
 
 from agents.guardrails.sensitive import mask_sensitive
@@ -150,7 +151,8 @@ def draft_child(payload, child, common, names, writer, checker) -> dict:
                               request_id=line["source"]["request_id"])
                     for line in own if line.pop("_repeats_child", False)]
         trace.append({"step": "write", "attempt": attempt, "result": "ok",
-                      "lines": [{"key": line["key"], "value": line["value"]} for line in own]})
+                      "lines": [{"key": line["key"], "value": line["value"],
+                                 "request_id": line["source"].get("request_id")} for line in own]})
         found = code_checks(own, child, names)
         try:
             found += twice(lambda: review(checker, payload, child, own))
@@ -165,7 +167,9 @@ def draft_child(payload, child, common, names, writer, checker) -> dict:
             issues.append(new_check("child", "memo_left_out"))  # 자료 AI에만 전달하고 open_checks에는 넣지 않는다
         trace.append({"step": "check", "attempt": attempt, "result": review_result,
                       "kinds": [f["kind"] for f in found], "memo_left_out": missing_memo,
-                      "repeats_child": len(repeated)})
+                      "repeats_child": len(repeated),
+                      "checks": [{"kind": f["kind"], "item_key": f["item_key"],
+                                  "request_id": f.get("request_id")} for f in found]})
         if any(f["kind"] == "check_failed" for f in found):
             return result(child, common, own, found, trace, "handoff", "check_failed")
         if not issues:
@@ -260,7 +264,10 @@ def memo_left_out(memo: str, own: list[dict], found: list[dict]) -> bool:
 
 
 def review(model: JsonModel, payload, child, own) -> list[dict]:
+    note_date = payload["note_date"]
+    weekday = "월화수목금토일"[date.fromisoformat(note_date).weekday()]
     user = json.dumps({
+        "note_date": f"{note_date}({weekday})",
         "activities": masked(payload["activities"]), "supplies": masked(payload.get("supplies")),
         "menu": (payload.get("menu") or {}).get("text"),
         "child_memo": masked(child.get("memo") or ""), "requests": masked_requests(child),
