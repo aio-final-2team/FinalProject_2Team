@@ -2677,10 +2677,10 @@ Content-Type: application/json
 | ① 호출 목적 | `DELETE /me`로 계정을 닫고 모든 원·역할의 소속과 보호자 연결을 끊어요. |
 | ② 요청 헤더 | 계정 또는 계정과 연결된 소속 Bearer, 본문이 있으면 JSON이에요. |
 | ③ 경로·쿼리 | 없음. |
-| ④ 요청 본문 | 생략 가능. `{password?:string}`이며 보내면 1~128자·계정 비밀번호와 같아야 해요. |
+| ④ 요청 본문 | `{password?:string}`. 비밀번호가 있는 계정은 꼭 보내야 하고(1~128자·계정 비밀번호와 같아야 함), 카카오로만 가입한 계정은 생략해요. |
 | ⑤ 검증·권한 | 어느 원에서든 이 계정이 유일한 활성 원장이면 전부 거절해요. 계정 없는 시연 소속도 거절해요. |
 | ⑥ 정상 응답 | 204, 본문 없음. 이전 계정·소속 토큰으로는 다시 접근할 수 없어요. |
-| ⑦ 오류 응답 | 401 `UNAUTHENTICATED`(토큰·선택 비밀번호), 409 `LAST_DIRECTOR`·`DEMO_ACCOUNT`, 422 `VALIDATION_FAILED`예요. |
+| ⑦ 오류 응답 | 401 `UNAUTHENTICATED`(토큰·틀린 비밀번호), 409 `LAST_DIRECTOR`·`DEMO_ACCOUNT`, 422 `PASSWORD_REQUIRED`(비밀번호 있는 계정이 안 보냄)·`VALIDATION_FAILED`예요. |
 | ⑧ 실행 규칙 | 계정·원·사진 잠금 아래 모든 소속 비활성·token_version 증가, 보호자 관계·소속 동의·대기 연결 요청·번호 확인 기록 삭제, 미사용 관련 초대 취소를 함께 저장해요. 현재 판 child_face 동의가 있는 활성 보호자가 더 없는 아이는 퇴소 작업의 얼굴 정리 함수로 얼굴·학습 자료를 지워요. 아이 명단·사진 원본은 유지해요. 계정은 phone·password_hash·kakao_id·확인 시각을 비우고 이름을 '탈퇴한 사용자'로, is_active=false·deleted_at을 채우며 계정 판도 올려요. 소속별 member_withdrawn 이력을 남겨요. 실패 시 DB 변경은 모두 되돌려요. |
 
 ## 4. 검증과 권한 규칙

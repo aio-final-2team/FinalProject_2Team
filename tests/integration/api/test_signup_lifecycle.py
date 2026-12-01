@@ -134,6 +134,7 @@ def test_signup_lifecycle_two_orgs_switch_then_withdraw_every_membership(client,
     assert client.post(BASE + "/auth/login", json={"login_id": PHONE, "password": PASSWORD}).json()["user"]["id"] == guardian_id
     aid = UUID(person["account"]["id"])
     change(lifecycle_backend, "accounts", aid, join_failures=[signup.now()])
+    error(withdraw(client, parent["access_token"]), 422, "PASSWORD_REQUIRED")
     error(withdraw(client, parent["access_token"], password="[TEST] wrong"), 401, "UNAUTHENTICATED")
     assert len(backend.accounts.memberships(aid)) == 2
     assert withdraw(client, parent["access_token"], password=PASSWORD).status_code == 204
@@ -160,11 +161,11 @@ def test_signup_lifecycle_demo_last_director_and_simultaneous_director_withdrawa
     first, second = register(client), register(client, "01011113333")
     first_id = member(lifecycle_backend, first["account"]["id"], "director")
     change(lifecycle_backend, "users", seed.DIRECTOR, is_active=False)
-    error(withdraw(client, first["account_token"]), 409, "LAST_DIRECTOR")
+    error(withdraw(client, first["account_token"], password=PASSWORD), 409, "LAST_DIRECTOR")
     assert backend.accounts.get_account(UUID(first["account"]["id"])).is_active
     second_id = member(lifecycle_backend, second["account"]["id"], "director")
     with ThreadPoolExecutor(max_workers=2) as pool:
-        responses = list(pool.map(lambda p: withdraw(client, p["account_token"]), (first, second)))
+        responses = list(pool.map(lambda p: withdraw(client, p["account_token"], password=PASSWORD), (first, second)))
     assert sorted(r.status_code for r in responses) == [204, 409]
     assert sum(backend.users.get_user(UUID(uid)).is_active for uid in (first_id, second_id)) == 1
 
@@ -209,7 +210,7 @@ def test_signup_lifecycle_last_consent_clears_only_faces(client, lifecycle_backe
         return [{k: v for k, v in photo.items() if k != "child_ids"} for photo in rows(lifecycle_backend, "feed_photos")]
     before_photos = photo_metadata()
     org_model._cache[seed.ORG] = object()
-    assert withdraw(client, person["account_token"]).status_code == 204
+    assert withdraw(client, person["account_token"], password=PASSWORD).status_code == 204
     gallery = [g for g in rows(lifecycle_backend, "face_gallery") if g["child_id"] == seed.CHILD]
     faces = [f for f in rows(lifecycle_backend, "class_photo_faces") if f["id"] in face_ids]
     assert bool(gallery) == (remaining == "agreed")
@@ -226,7 +227,7 @@ def test_signup_lifecycle_last_consent_clears_only_faces(client, lifecycle_backe
 
 def test_signup_lifecycle_pending_request_is_removed_and_invite_revoked(client, director, lifecycle_backend):
     person, sent, pending = request_guardian(client, director)
-    assert withdraw(client, person["account_token"]).status_code == 204
+    assert withdraw(client, person["account_token"], password=PASSWORD).status_code == 204
     assert not [r for r in rows(lifecycle_backend, "join_requests") if str(r["id"]) == pending["id"]]
     assert next(r for r in rows(lifecycle_backend, "invites") if str(r["id"]) == sent["invite"]["id"])["revoked_at"]
     assert not client.get(BASE + "/join-requests", headers=director).json()["items"]

@@ -61,6 +61,9 @@ def check_unlink(account):
 def check_withdrawal(account, password, last_director):
     from app.core.users import password_matches
     active_account(account)
+    if account.password_hash and password is None:
+        # 로그인한 기기만 있으면 탈퇴되지 않게, 비밀번호가 있는 계정은 한 번 더 확인해요.
+        raise ApiError(422, "PASSWORD_REQUIRED", "탈퇴하려면 비밀번호를 넣어 주세요.")
     if password is not None and not password_matches(account.password_hash, password):
         raise ApiError(401, "UNAUTHENTICATED", "비밀번호가 맞지 않아요.")
     if last_director:
