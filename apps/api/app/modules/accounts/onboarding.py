@@ -42,6 +42,8 @@ def open_director(account, body):
     # 외부 확인은 행 잠금 밖에서 하고, 저장 직전 선점 여부를 다시 확인해요.
     rules.verify_director(row, body)
     with transaction() as connection:
+        from app.modules.accounts.accounts import _locked_account
+        _locked_account(connection, account.id)
         connection.execute(text("SELECT id FROM org_directory WHERE id=:id FOR UPDATE"), {"id": body.directory_id})
         row = _directory(connection, body.directory_id)
         rules.unclaimed(row)

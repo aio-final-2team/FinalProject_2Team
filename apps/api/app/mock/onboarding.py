@@ -3,7 +3,7 @@
 from dataclasses import asdict
 from uuid import uuid4
 
-from app.core import onboarding as rules
+from app.core import onboarding as rules, signup
 from app.core.config import settings
 from app.core.errors import ApiError
 from app.mock import store
@@ -28,6 +28,7 @@ def open_director(account, body):
     with store._lock:
         row = store.state().org_directory.get(body.directory_id)
         rules.verify_director(_claimed(row) if row else None, body)
+        signup.active_account(store.state().accounts.get(account.id))
         state, org_id, user_id = store.state(), uuid4(), uuid4()
         state.organizations[org_id] = {"name": row["name"], "kind": row["kind"], "region": row["region"],
             "is_virtual": row["source"] == "virtual", "directory_id": row["id"],

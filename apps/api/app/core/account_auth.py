@@ -100,3 +100,15 @@ def signup_account(account: CurrentAccount = Depends(current_account),
     """새 소속을 여는 가입 단계는 계정 토큰으로만 진행해요."""
     read_scoped_token(cred.credentials, "account", "sub", "ver")
     return account
+
+
+def withdrawal_account(request: Request,
+                       cred: HTTPAuthorizationCredentials | None = Depends(_bearer)) -> CurrentAccount:
+    try:
+        return current_account(request, cred)
+    except ApiError as error:
+        if error.status == 401 and cred is not None:
+            user = current_user(request, cred)
+            if backend.users.get_user(user.id).account_id is None:
+                raise ApiError(409, "DEMO_ACCOUNT", "시연 계정은 탈퇴할 수 없어요.") from None
+        raise

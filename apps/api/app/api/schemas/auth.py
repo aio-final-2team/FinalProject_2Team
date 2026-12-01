@@ -103,3 +103,27 @@ class SignupOut(BaseModel):
 
 class SwitchIn(BaseModel):
     user_id: UUID
+
+
+class KakaoAuthorizeOut(BaseModel):
+    state: str
+    authorize_url: str
+
+
+class KakaoIn(BaseModel):
+    code: str = Field(min_length=1, max_length=4096)
+    redirect_uri: str = Field(min_length=1, max_length=2048)
+    state: str = Field(min_length=1, max_length=4096)
+
+
+class KakaoLinkIn(BaseModel):
+    kakao_link_token: str = Field(min_length=1, max_length=4096)
+
+
+class KakaoUnlinkedOut(KakaoLinkIn):
+    linked: Literal[False] = False
+    nickname: str
+
+
+class WithdrawIn(BaseModel):
+    password: str | None = Field(default=None, min_length=1, max_length=128)

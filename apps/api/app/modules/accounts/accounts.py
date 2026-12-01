@@ -1,12 +1,13 @@
 """계정 행을 읽어요. 가입·소속 변경도 이 저장소에 모아요."""
 
 from datetime import timedelta
+from types import SimpleNamespace
 
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 
 from app.core import signup, sms
-from app.core.constants import SIGNUP_PHONE_MESSAGE, SIGNUP_PHONE_WINDOW_SECONDS
+from app.core.constants import CONSENT_VERSION, SIGNUP_PHONE_MESSAGE, SIGNUP_PHONE_WINDOW_SECONDS
 from app.core.db import transaction
 from app.core.errors import ApiError
 from app.core.signup import Account
@@ -24,6 +25,83 @@ def by_phone(phone):
         row = connection.execute(text("SELECT * FROM accounts WHERE phone=:phone AND is_active"),
                                  {"phone": phone}).mappings().one_or_none()
         return Account(**row) if row else None
+
+
+def by_kakao(kakao_id):
+    with transaction() as connection:
+        row = connection.execute(text("SELECT * FROM accounts WHERE kakao_id=:kakao AND is_active"),
+                                 {"kakao": kakao_id}).mappings().one_or_none()
+        return Account(**row) if row else None
+
+
+def _locked_account(connection, account_id):
+    row = connection.execute(text("SELECT * FROM accounts WHERE id=:id FOR UPDATE"),
+                             {"id": account_id}).mappings().one_or_none()
+    return signup.active_account(Account(**row) if row else None)
+
+
+def link_kakao(account_id, kakao_id):
+    try:
+        with transaction() as connection:
+            _locked_account(connection, account_id)
+            connection.execute(text("UPDATE accounts SET kakao_id=:kakao WHERE id=:id"),
+                               {"id": account_id, "kakao": kakao_id})
+    except IntegrityError as exc:
+        if getattr(getattr(exc.orig, "diag", None), "constraint_name", None) != "accounts_kakao_id_key":
+            raise
+        raise ApiError(409, "KAKAO_TAKEN", "이미 다른 계정에 연결한 카카오예요.") from None
+
+
+def unlink_kakao(account_id):
+    with transaction() as connection:
+        signup.check_unlink(_locked_account(connection, account_id))
+        connection.execute(text("UPDATE accounts SET kakao_id=NULL WHERE id=:id"), {"id": account_id})
+
+
+def withdraw(account_id, password=None):
+    from app.maintenance.withdraw_child import clear_faces
+    from app.modules.feed.feed import record
+    from app.modules.photos.class_photos import lock_org
+    with transaction() as connection:
+        account = _locked_account(connection, account_id)
+        key = {"account": account_id}
+        members = list(connection.execute(text("SELECT * FROM users WHERE account_id=:account ORDER BY org_id,id"),
+                                          key).mappings())
+        # 같은 원 원장들의 동시 탈퇴와 사진 작업을 원 순서대로 잠가요.
+        for org in sorted({m["org_id"] for m in members}):
+            connection.execute(text("SELECT id FROM organizations WHERE id=:org FOR UPDATE"), {"org": org})
+            lock_org(connection, org)
+        last = any(m["is_active"] and m["role"] == "director" and not connection.scalar(text("""
+            SELECT EXISTS(SELECT 1 FROM users WHERE org_id=:org AND role='director' AND is_active
+                          AND account_id IS DISTINCT FROM CAST(:account AS uuid))
+        """), {**key, "org": m["org_id"]}) for m in members)
+        signup.check_withdrawal(account, password, last)
+        children = list(connection.execute(text("""
+            SELECT DISTINCT c.id,c.org_id FROM children c JOIN child_guardians g
+            ON (g.child_id,g.org_id)=(c.id,c.org_id) JOIN users u ON (u.id,u.org_id)=(g.user_id,g.org_id)
+            WHERE u.account_id=:account ORDER BY c.org_id,c.id
+        """), key).mappings())
+        connection.execute(text("DELETE FROM child_guardians WHERE user_id IN (SELECT id FROM users WHERE account_id=:account)"), key)
+        connection.execute(text("DELETE FROM user_consents WHERE user_id IN (SELECT id FROM users WHERE account_id=:account)"), key)
+        connection.execute(text("UPDATE users SET is_active=false,token_version=token_version+1,last_used_at=NULL WHERE account_id=:account"), key)
+        connection.execute(text("DELETE FROM join_requests WHERE account_id=:account"), key)
+        connection.execute(text("""UPDATE invites SET revoked_at=coalesce(revoked_at,now()) WHERE used_at IS NULL AND
+            (phone=:phone OR created_by IN (SELECT id FROM users WHERE account_id=:account))"""), {**key, "phone": account.phone})
+        for child in children:
+            agreed = connection.scalar(text("""SELECT EXISTS(SELECT 1 FROM child_guardians g
+                JOIN users u ON (u.id,u.org_id)=(g.user_id,g.org_id)
+                JOIN user_consents s ON (s.user_id,s.org_id)=(u.id,u.org_id)
+                WHERE g.child_id=:child AND g.org_id=:org AND u.is_active AND u.role='parent'
+                AND s.item='child_face' AND s.terms_version=:version)"""),
+                {"child": child["id"], "org": child["org_id"], "version": CONSENT_VERSION})
+            if not agreed:
+                clear_faces(connection, child["id"], child["org_id"])
+        connection.execute(text("DELETE FROM phone_verifications WHERE phone=:phone"), {"phone": account.phone})
+        connection.execute(text("""UPDATE accounts SET phone=NULL,password_hash=NULL,kakao_id=NULL,phone_verified_at=NULL,
+            display_name='탈퇴한 사용자',is_active=false,deleted_at=now(),token_version=token_version+1,join_failures='{}'
+            WHERE id=:account"""), key)
+        for member in members:
+            record(connection, SimpleNamespace(**member), "member_withdrawn")
 
 
 def _phone_lock(connection, phone):

@@ -47,6 +47,27 @@ def snapshot(engine):
         )]
 
 
+def test_signup_lifecycle_withdrawal_failure_rolls_back_all_membership_changes(seeded_db, monkeypatch):
+    from app.modules.accounts import accounts
+    account = accounts.create_account("01033330000", "[가상] 되돌리기 가입자", "[TEST] hash", None)
+    accounts.start_phone(account.phone)
+    with seeded_db.begin() as connection:
+        user = connection.scalar(text("""INSERT INTO users(org_id,role,display_name,account_id)
+            VALUES (:org,'parent','[가상] 보호자',:account) RETURNING id"""), {"org": seed.ORG, "account": account.id})
+        connection.execute(text("INSERT INTO child_guardians(child_id,org_id,user_id,relation) VALUES (:child,:org,:user,'mother')"),
+                           {"child": seed.CHILD, "org": seed.ORG, "user": user})
+    before = snapshot(seeded_db)
+    def fail(*args, **kwargs):
+        raise RuntimeError("[TEST] 탈퇴 이력 저장 실패")
+    monkeypatch.setattr(db_feed, "record", fail)
+    with pytest.raises(RuntimeError, match="탈퇴 이력 저장 실패"):
+        accounts.withdraw(account.id)
+    assert accounts.get_account(account.id) == account and users.get_user(user).is_active
+    assert snapshot(seeded_db) == before
+    with seeded_db.connect() as connection:
+        assert connection.scalar(text("SELECT count(*) FROM phone_verifications WHERE phone=:phone"), {"phone": account.phone}) == 1
+
+
 def test_sweep_lists_only_orphans_and_deletes_them_only_with_apply(media_root, seeded_db, tmp_path):
     with seeded_db.begin() as connection:
         connection.execute(text("UPDATE feed_posts SET deleted_at=now() WHERE id=:id"), {"id": seed.demo_id("e04")})

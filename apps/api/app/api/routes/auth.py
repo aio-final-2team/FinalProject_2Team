@@ -1,17 +1,19 @@
 """1·2번 API: 로그인, 내 정보."""
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Body, Depends, Query, Response
 
 from app.api.schemas.auth import (
     AccountOut, ChildOut, LoginIn, LoginOut, MeOut, PhoneStartIn, PhoneStartOut,
     PhoneVerifyIn, PhoneVerifyOut, SignupIn, SignupOut, SwitchIn, UserOut,
+    KakaoAuthorizeOut, KakaoIn, KakaoLinkIn, KakaoUnlinkedOut, WithdrawIn,
 )
 from app.api.schemas.common import errors
 from app.core.auth import CurrentUser, current_user, issue_token
 from app.core.account_auth import (
     CurrentAccount, current_account, issue_account_token, issue_phone_token,
-    read_kakao_link_token, read_phone_token,
+    read_kakao_link_token, read_phone_token, issue_kakao_link_token, withdrawal_account,
 )
+from app.core import kakao
 from app.core.config import settings
 from app.core.errors import ApiError
 from app.core.consents import complete
@@ -109,3 +111,38 @@ def switch(body: SwitchIn, account: CurrentAccount = Depends(current_account)):
 @router.get("/me", response_model=MeOut, responses=errors(401), summary="내 정보 (FR-01)")
 def me(user: CurrentUser = Depends(current_user)) -> MeOut:
     return _me(backend.users.get_user(user.id))
+
+
+@router.get("/auth/kakao/authorize-url", response_model=KakaoAuthorizeOut, responses=errors(422),
+            summary="카카오 로그인 주소를 받아요")
+def kakao_authorize(redirect_uri: str = Query(min_length=1, max_length=2048)):
+    return kakao.authorize_url(redirect_uri)
+
+
+@router.post("/auth/kakao", response_model=LoginOut | KakaoUnlinkedOut, responses=errors(401, 422, 503),
+             summary="카카오로 로그인해요")
+def kakao_login(body: KakaoIn):
+    identity = kakao.identity(body.code, body.redirect_uri, body.state)
+    account = backend.accounts.by_kakao(identity["kakao_id"])
+    if account:
+        return account_login(account)
+    return KakaoUnlinkedOut(kakao_link_token=issue_kakao_link_token(**identity), nickname=identity["nickname"])
+
+
+@router.post("/me/kakao", status_code=204, responses=errors(401, 409, 422), summary="내 계정에 카카오를 연결해요")
+def link_kakao(body: KakaoLinkIn, account: CurrentAccount = Depends(current_account)):
+    identity = read_kakao_link_token(body.kakao_link_token)
+    backend.accounts.link_kakao(account.id, identity["kakao_id"])
+    return Response(status_code=204)
+
+
+@router.delete("/me/kakao", status_code=204, responses=errors(401, 409), summary="카카오 연결을 해제해요")
+def unlink_kakao(account: CurrentAccount = Depends(current_account)):
+    backend.accounts.unlink_kakao(account.id)
+    return Response(status_code=204)
+
+
+@router.delete("/me", status_code=204, responses=errors(401, 409, 422), summary="모든 소속에서 탈퇴해요")
+def withdraw(body: WithdrawIn | None = Body(default=None), account: CurrentAccount = Depends(withdrawal_account)):
+    backend.accounts.withdraw(account.id, body.password if body else None)
+    return Response(status_code=204)

@@ -24,7 +24,7 @@ from db.seeds.daily_records import seed_daily_records
 from db.seeds.photos import seed_photos
 
 # FK 자식부터. 요청의 source_note_id 때문에 requests를 daily_notes보다 먼저 지워요.
-DELETE_ORDER = tuple("bus_run_alerts bus_positions bus_runs bus_stop_children bus_stops bus_routes "
+DELETE_ORDER = tuple("join_requests invites bus_run_alerts bus_positions bus_runs bus_stop_children bus_stops bus_routes "
                      "class_missed_reads class_meetup_rsvps class_meetup_slots class_meetups "
                      "saved_answer_sources saved_answers notifications events approvals card_evidence "
                      "consultation_notes consultation_bookings consultation_slots memories memory_rules cards request_messages requests "
@@ -40,9 +40,27 @@ INSERT_ORDER = tuple("organizations classrooms users user_consents user_settings
                      "events notifications feed_posts feed_photos feed_photo_children meal_photos growth_videos feed_likes feed_comments "
                      "class_photos class_photo_faces face_gallery "
                      "bus_routes bus_stops bus_stop_children bus_runs bus_positions bus_run_alerts "
-                     "class_meetups class_meetup_slots class_meetup_rsvps class_missed_reads".split())
+                     "class_meetups class_meetup_slots class_meetup_rsvps class_missed_reads invites join_requests".split())
 
 UUID_PATTERN = re.compile(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}")
+
+
+def signup_accounts(connection, org_id):
+    """이 원에서 실제 가입한 계정만 잠가요. 초대만 받은 번호의 계정은 건드리지 않아요."""
+    return list(connection.scalars(text("""SELECT a.id FROM accounts a WHERE a.id IN (
+        SELECT account_id FROM users WHERE org_id=:org UNION
+        SELECT account_id FROM join_requests WHERE org_id=:org UNION
+        SELECT used_by_account FROM invites WHERE org_id=:org) ORDER BY a.id FOR UPDATE"""), {"org": org_id}))
+
+
+def remove_signup_orphans(connection, account_ids):
+    for account_id in account_ids:
+        phone = connection.scalar(text("""DELETE FROM accounts a WHERE id=:id
+            AND NOT EXISTS(SELECT 1 FROM users WHERE account_id=a.id)
+            AND NOT EXISTS(SELECT 1 FROM join_requests WHERE account_id=a.id)
+            AND NOT EXISTS(SELECT 1 FROM invites WHERE used_by_account=a.id) RETURNING phone"""), {"id": account_id})
+        if phone:
+            connection.execute(text("DELETE FROM phone_verifications WHERE phone=:phone"), {"phone": phone})
 
 
 def template(connection):

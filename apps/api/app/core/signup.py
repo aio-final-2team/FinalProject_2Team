@@ -46,6 +46,27 @@ def now() -> datetime:
     return datetime.now(timezone.utc)
 
 
+def active_account(account):
+    if account is None or not account.is_active or account.phone is None:
+        raise ApiError(401, "UNAUTHENTICATED")
+    return account
+
+
+def check_unlink(account):
+    active_account(account)
+    if not account.password_hash:
+        raise ApiError(409, "PASSWORD_REQUIRED", "비밀번호가 없어 카카오 연결을 해제할 수 없어요.")
+
+
+def check_withdrawal(account, password, last_director):
+    from app.core.users import password_matches
+    active_account(account)
+    if password is not None and not password_matches(account.password_hash, password):
+        raise ApiError(401, "UNAUTHENTICATED", "비밀번호가 맞지 않아요.")
+    if last_director:
+        raise ApiError(409, "LAST_DIRECTOR", "원에 다른 원장이 있어야 탈퇴할 수 있어요.")
+
+
 def phone_challenge(phone: str, recent_count: int) -> tuple[PhoneVerification, str]:
     if recent_count >= 5:
         raise ApiError(429, "RATE_LIMITED", "인증번호는 한 시간에 다섯 번까지 받을 수 있어요.")
