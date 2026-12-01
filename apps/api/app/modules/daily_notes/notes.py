@@ -16,6 +16,7 @@ from app.core.consents import require_complete
 from app.core.care import missed_request_check, note_content
 from app.core.constants import LATE_NOTE_REQUEST_NOTICE, NOTE_REQUEST_TYPES, notification_title
 from app.core.jobs import dispatch
+from app.core.note_activities import cover_photo_ids, validate_covers
 from app.core.schedule import KST, deliver_after, due_at
 from app.modules.daily_notes.events import edited_child_ids, record
 from app.modules.daily_notes.runner import requeued
@@ -117,12 +118,20 @@ def draft(user, body, background_tasks):
         for memo in body.child_memos:
             if memo.child_id not in child_ids:
                 raise ApiError(422, "VALIDATION_FAILED", child_id=memo.child_id)
+        covers = cover_photo_ids(body.activity_items)
+        photos = connection.execute(text("""
+            SELECT id,org_id,classroom_id,taken_on,status FROM class_photos
+            WHERE org_id=:org AND id=ANY(:ids) FOR SHARE
+        """), {"org": user.org_id, "ids": covers}).mappings().all() if covers else []
+        validate_covers(covers, photos, user.org_id, body.classroom_id, body.note_date)
         values = {"org": user.org_id, "class": body.classroom_id, "date": body.note_date,
                   "activities": body.activities, "supplies": body.supplies, "author": user.id,
+                  "items": json.dumps([item.model_dump(mode="json") for item in body.activity_items]),
                   "memos": json.dumps([m.model_dump(mode="json") for m in body.child_memos])}
         entry = connection.execute(text("""
-            INSERT INTO daily_note_inputs (org_id, classroom_id, note_date, activities, supplies, author_id, child_memos)
-            VALUES (:org, :class, :date, :activities, :supplies, :author, CAST(:memos AS jsonb))
+            INSERT INTO daily_note_inputs
+                (org_id, classroom_id, note_date, activities, supplies, author_id, child_memos, activity_items)
+            VALUES (:org, :class, :date, :activities, :supplies, :author, CAST(:memos AS jsonb), CAST(:items AS jsonb))
             ON CONFLICT (classroom_id, note_date) DO NOTHING RETURNING *
         """), values).mappings().one_or_none()
         created = entry is not None

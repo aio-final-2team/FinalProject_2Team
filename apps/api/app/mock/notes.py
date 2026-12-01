@@ -10,6 +10,7 @@ from app.core.consents import require_complete
 from app.core.care import missed_request_check, note_content, note_result
 from app.core.constants import LATE_NOTE_REQUEST_NOTICE, NOTE_REQUEST_TYPES
 from app.core.config import settings
+from app.core.note_activities import cover_photo_ids, validate_covers
 from app.core.schedule import KST, due_at
 from app.mock import care, seed, store
 from app.mock.records import NoteInput, Note
@@ -151,6 +152,10 @@ def draft(user, body, background_tasks=None):
         for memo in body.child_memos:
             if memo.child_id not in child_ids:
                 raise ApiError(422, "VALIDATION_FAILED", child_id=memo.child_id)
+        covers = cover_photo_ids(body.activity_items)
+        validate_covers(covers, [store.state().class_photos[key] for key in covers
+                                if key in store.state().class_photos],
+                        user.org_id, body.classroom_id, body.note_date)
         existing = next((i for i in store.state().note_inputs.values() if i.classroom_id == body.classroom_id
                          and i.note_date == body.note_date), None)
         if existing:
@@ -158,7 +163,8 @@ def draft(user, body, background_tasks=None):
         failed = "[실패]" in body.activities
         entry = NoteInput(uuid4(), user.org_id, body.classroom_id, body.note_date, body.activities, body.supplies,
                           user.id, "failed" if failed else "succeeded",
-                          child_memos=[memo.model_dump() for memo in body.child_memos])
+                          child_memos=[memo.model_dump() for memo in body.child_memos],
+                          activity_items=[item.model_dump(mode="json") for item in body.activity_items])
         store.state().note_inputs[entry.id] = entry
         card = store.Card(uuid4(), user.org_id, None, "daily_note", assignee_id=user.id,
                           subject_type="daily_note_batch", subject_id=entry.id, draft={"summary": "반 알림장 확인"},
