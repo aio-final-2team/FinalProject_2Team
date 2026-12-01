@@ -1,5 +1,6 @@
 import { ChildAvatar, type ProfilePhoto } from "@/components/ChildAvatar";
 import { useMemo, useState } from "react";
+import { Link } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/api/client";
 import { useAlbum, usePosts, type Lane, type Photo, type Post } from "@/api/feed";
@@ -12,7 +13,6 @@ import { StateView } from "@/components/StateView";
 import { useToast } from "@/components/Toast";
 import { nameI } from "@/domain/notes";
 import { PhotoViewer } from "./parts";
-import { ScopeSheet } from "./ScopeSheet";
 
 type Me = { children: { id: string; display_name: string; classroom_id: string; profile_photo?: ProfilePhoto }[] };
 type Group = { post: Post; photos: Photo[]; source: "class" | "org" };
@@ -39,7 +39,6 @@ export function ChildAlbum({ embedded = false }: { embedded?: boolean }) {
   const orgAlbum = useAlbum(orgLane, kid?.id);
   const classPosts = usePosts(classLane);
   const orgPosts = usePosts(orgLane);
-  const [scope, setScope] = useState(false);
   const [viewer, setViewer] = useState<{ photos: Photo[]; index: number } | null>(null);
 
   const { groups, week, people } = useMemo(() => {
@@ -62,9 +61,6 @@ export function ChildAlbum({ embedded = false }: { embedded?: boolean }) {
   const actions = (<>
           <button type="button" aria-label="공유" onClick={() => soon("공유는")} className="grid size-11 place-items-center rounded-full text-ink active:scale-95">
             <svg viewBox="0 0 24 24" className="size-6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M12 15V4M8 8l4-4 4 4M5 12v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6" /></svg>
-          </button>
-          <button type="button" aria-label={`${name} 사진 공개 범위 설정`} onClick={() => setScope(true)} className="grid size-11 place-items-center rounded-full text-ink active:scale-95">
-            <svg viewBox="0 0 24 24" className="size-6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" /></svg>
           </button>
         </>);
   return (
@@ -111,14 +107,11 @@ export function ChildAlbum({ embedded = false }: { embedded?: boolean }) {
             ))}
           </dl>
 
-          <section aria-label="사진 AI 확인" className="mt-4 rounded-lg border-[1.5px] border-dashed border-line bg-card p-3">
-            <p className="flex items-center gap-2 text-callout font-semibold"><Icon name="ai" className="size-5 text-accent" />이 아이, {nameI(name)} 맞나요?<span className="ml-auto rounded-full bg-fill px-2 py-0.5 text-caption font-semibold text-ink2">준비 중</span></p>
-            <p className="mt-1 text-footnote text-ink2">사진 AI가 연결되면 확실하지 않은 사진을 여기서 물어봐요.</p>
-            <div className="mt-2 grid grid-cols-2 gap-2">
-              <button type="button" disabled className="h-10 rounded-md bg-fill text-footnote font-semibold text-ink2 opacity-60">맞아요</button>
-              <button type="button" disabled className="h-10 rounded-md bg-fill text-footnote font-semibold text-ink2 opacity-60">아니에요</button>
-            </div>
-          </section>
+          <Link to="/parent/photos" aria-label="선생님 사진과 얼굴 확인 화면" className="mt-4 flex min-h-16 items-center gap-3 rounded-2xl border-[1.5px] border-accent bg-card px-4 py-3 shadow-card transition-transform duration-150 active:scale-[.98]">
+            <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-tint text-accent-ink"><Icon name="photo" className="size-5" /></span>
+            <span className="min-w-0 flex-1"><b className="block text-callout">선생님이 보낸 사진</b><span className="block truncate text-footnote text-ink2">얼굴 확인과 성장 영상 화면도 준비했어요</span></span>
+            <Icon name="chevR" className="size-4 text-ink2" />
+          </Link>
 
           {groups.length === 0 ? (
             <StateView kind="empty" audience="parent" title={`아직 ${nameI(name)}가 나온 사진이 없어요`} sub={"우리 반·원 소식에 사진을 올리고 아이를 표시하면\n공개 범위에 맞는 사진이 여기에 모여요"} />
@@ -149,14 +142,13 @@ export function ChildAlbum({ embedded = false }: { embedded?: boolean }) {
             </div>
           )}
 
-          <section aria-label="성장 앨범" className="mt-8 rounded-lg bg-tint p-4">
-            <p className="flex items-center gap-2 text-callout font-bold">{nameI(name)}의 1년<span className="rounded-full bg-card px-2 py-0.5 text-caption font-semibold text-ink2">준비 중</span></p>
-            <p className="mt-1 text-footnote text-ink2">성장 영상과 앨범은 준비 중이에요.</p>
-          </section>
+          <Link to="/parent/photos" aria-label={`${nameI(name)}의 성장 영상 화면`} className="mt-8 block rounded-2xl bg-tint p-4 transition-transform duration-150 active:scale-[.98]">
+            <p className="flex items-center gap-2 text-callout font-bold">{nameI(name)}의 성장 영상<span className="rounded-full bg-card px-2 py-0.5 text-caption font-semibold text-accent-ink">화면 준비됨</span></p>
+            <p className="mt-1 text-footnote text-ink2">최근 사진으로 영상을 만드는 화면을 미리 볼 수 있어요.</p>
+          </Link>
         </div>
       </QueryState>
 
-      <ScopeSheet open={scope} onClose={() => setScope(false)} kid={kid} />
       {viewer && <PhotoViewer photos={viewer.photos} index={viewer.index} onIndex={(i) => setViewer({ ...viewer, index: i })} onClose={() => setViewer(null)} />}
     </div>
   );

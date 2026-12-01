@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { useSearchParams } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import { api } from "@/api/client";
 import { useChildren } from "@/api/notes";
 import { useAlbum, useDeletePost, useHidePost, usePosts, type Lane, type Photo, type Post } from "@/api/feed";
@@ -18,9 +18,9 @@ import { ComposeSheet, type Kid } from "./ComposeSheet";
 import { PhotoViewer, PostCard } from "./parts";
 import { ChildAlbum } from "./ChildAlbum";
 
-type TabKey = "class" | "org" | "album" | "mine";
+type TabKey = "class" | "org" | "neighborhood" | "album" | "mine";
 const TABS: Record<Role, { key: TabKey; label: string }[]> = {
-  parent: [{ key: "class", label: "우리 반" }, { key: "org", label: "원 전체" }, { key: "mine", label: "우리 아이" }],
+  parent: [{ key: "class", label: "우리 반" }, { key: "org", label: "원 전체" }, { key: "neighborhood", label: "동네" }, { key: "mine", label: "우리 아이" }],
   teacher: [{ key: "org", label: "원 소식" }, { key: "album", label: "앨범" }],
   director: [{ key: "org", label: "원 소식" }, { key: "album", label: "앨범" }],
 };
@@ -44,7 +44,7 @@ export function FeedScreen({ role }: { role: Role }) {
 
   const classLane: Lane | undefined = role === "parent" && myKids[0] ? { kind: "class", id: myKids[0].classroom_id } : undefined;
   const orgLane: Lane | undefined = user ? { kind: "org", id: user.org_id } : undefined;
-  const lane = tab === "class" ? classLane : orgLane;
+  const lane = tab === "class" ? classLane : tab === "org" || tab === "album" ? orgLane : undefined;
 
   const posts = usePosts(tab === "album" ? undefined : lane);
   const album = useAlbum(tab === "album" ? lane : undefined);
@@ -82,7 +82,7 @@ export function FeedScreen({ role }: { role: Role }) {
         title={role === "parent" ? "사진" : "원 소식"}
         sub={role === "parent" ? "우리 반과 원의 소식, 우리 아이 사진을 볼 수 있어요" : "원 전체에 올라온 이야기와 사진이에요"}
         right={
-          tab === "mine" ? undefined : <button type="button" disabled={!lane} onClick={() => setCompose(true)} className="mr-1 inline-flex h-10 items-center gap-1.5 rounded-full bg-brand-fill px-4 text-callout font-semibold text-on-brand active:scale-95 disabled:opacity-50">
+          tab === "mine" || tab === "neighborhood" ? undefined : <button type="button" disabled={!lane} onClick={() => setCompose(true)} className="mr-1 inline-flex h-10 items-center gap-1.5 rounded-full bg-brand-fill px-4 text-callout font-semibold text-on-brand active:scale-95 disabled:opacity-50">
             <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M4 8a2 2 0 0 1 2-2h1.5l1.2-1.6A1 1 0 0 1 9.5 4h5a1 1 0 0 1 .8.4L16.5 6H18a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z" /><circle cx="12" cy="12.5" r="3.2" /></svg>
             올리기
           </button>
@@ -100,6 +100,23 @@ export function FeedScreen({ role }: { role: Role }) {
 
       {tab === "mine" ? (
         <ChildAlbum embedded />
+      ) : tab === "neighborhood" ? (
+        <section className="grid gap-3">
+          <div className="flex items-center gap-2 rounded-xl border border-line bg-card px-3 py-2.5 text-footnote shadow-card">
+            <span className="rounded-full bg-tint px-2.5 py-1 font-bold text-accent-ink">화면 준비됨</span>
+            <span className="text-ink2">동네 피드 API 연결 예정</span>
+          </div>
+          <p className="flex items-start gap-2 rounded-xl bg-ok-tint p-3 text-footnote leading-relaxed text-ink2"><Icon name="lock" className="mt-0.5 size-4 shrink-0 text-ok" />작성자 이름은 숨기고 “○○유치원 학부모”로 보여요. 동네에 공개한 원 소식만 올라와요.</p>
+          {["주말 도서관 인형극이 좋았어요", "아이와 걷기 좋은 동네 산책길"].map((body, index) => (
+            <article key={body} className="rounded-2xl bg-card p-4 shadow-card">
+              <div className="flex items-center justify-between"><b className="text-callout">가상동네 유치원 학부모</b><span className="text-caption text-ink2">미리보기</span></div>
+              <p className="mt-3 text-body leading-relaxed">{body}</p>
+              {index === 0 && <div className="mt-3"><div className="aspect-[16/9] rounded-xl bg-gradient-to-br from-[#DDE9FF] to-[#DDF4EF]" /></div>}
+              <div className="mt-3 flex items-center gap-4 border-t border-sep pt-3 text-footnote font-semibold text-ink2"><button disabled className="inline-flex items-center gap-1"><Icon name="check" className="size-4" />좋아요 0</button><button disabled>댓글 0</button><button disabled className="ml-auto">공유</button></div>
+            </article>
+          ))}
+          <Link to="/parent/community" className="flex h-12 items-center justify-center rounded-xl bg-tint text-callout font-semibold text-accent-ink transition-transform duration-150 active:scale-[.97]">놓친 이야기와 반 모임 보기</Link>
+        </section>
       ) : tab === "album" ? (
         <>
           <QueryState queries={[...waiting, album]} skeleton={3} errorTitle="앨범을 불러오지 못했어요">

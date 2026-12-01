@@ -188,6 +188,24 @@ export function ParentHome() {
             <Link to="/parent/feed" className="flex min-h-16 items-center gap-3 rounded-2xl bg-card px-4 py-3 shadow-card transition-transform active:scale-[.98]"><span className="grid size-10 shrink-0 place-items-center rounded-xl bg-ok-tint text-ok"><Icon name="photo" className="size-5" /></span><span className="min-w-0 flex-1"><b className="block text-callout">원 소식과 사진</b><span className="block truncate text-footnote text-ink2">오늘 올라온 이야기를 보아요</span></span><Icon name="chevR" className="size-4 text-ink2" /></Link>
           </div>
         </section>
+
+        <section className="mt-6" aria-labelledby="next-feature-title">
+          <div className="mb-2.5 px-1"><h2 id="next-feature-title" className="text-headline font-bold">새 기능 화면</h2><p className="mt-0.5 text-footnote text-ink2">API 연결 전에 최종 화면과 동선을 먼저 볼 수 있어요.</p></div>
+          <div className="grid grid-cols-2 gap-2">
+            {[
+              ["/parent/photos", "photo", "선생님 사진", "얼굴 확인·성장 영상"],
+              ["/parent/community", "class", "우리 반 이야기", "놓친 소식·반 모임"],
+              ["/parent/bus", "hourglass", "통학버스", "남은 정류장·도착 예정"],
+              ["/parent/consultations", "consult", "화상 상담", "예약 시간·상담 입장"],
+            ].map(([to, icon, title, sub]) => (
+              <Link key={to} to={to} className="min-h-[116px] rounded-2xl bg-card p-3.5 shadow-card transition-transform duration-150 active:scale-[.97]">
+                <span className="grid size-10 place-items-center rounded-xl bg-tint text-accent-ink"><Icon name={icon} className="size-5" /></span>
+                <b className="mt-3 block text-callout">{title}</b>
+                <span className="mt-0.5 block text-footnote leading-snug text-ink2">{sub}</span>
+              </Link>
+            ))}
+          </div>
+        </section>
       </div>
 
     </div>

@@ -32,6 +32,15 @@ import { ParentCalendar } from "@/features/parent/ParentCalendar";
 import { ParentLayout } from "@/layouts/ParentLayout";
 import { StaffLayout } from "@/layouts/StaffLayout";
 import { StateView } from "@/components/StateView";
+import {
+  ParentBusWorkspace,
+  ParentCommunityWorkspace,
+  ParentConsultationWorkspace,
+  ParentPhotoWorkspace,
+  TeacherBusWorkspace,
+  TeacherConsultationWorkspace,
+  TeacherPhotoWorkspace,
+} from "@/features/final/FinalFeaturePages";
 
 /** 주소 목록: Docs/Step2/유치온_T12_화면지도.md 1.4 */
 export const router = createBrowserRouter([
@@ -75,6 +84,9 @@ export const router = createBrowserRouter([
       { path: "ask", element: <AskPage /> },
       { path: "notify-settings", element: <NotifySettingsPage /> },
       { path: "class-consents", element: <ClassConsentsPage role="teacher" /> },
+      { path: "photos", element: <TeacherPhotoWorkspace /> },
+      { path: "consultations", element: <TeacherConsultationWorkspace /> },
+      { path: "bus", element: <TeacherBusWorkspace /> },
       /* 문의·민원 받은함은 11/27 범위 밖(알림장과 따로). 주소만 남겨 둔다 */
       { path: "inbox", element: <InboxPage role="teacher" /> },
       { path: "inbox/ai/:requestId", element: <AiAnsweredPage role="teacher" /> },
@@ -121,6 +133,10 @@ export const router = createBrowserRouter([
       { path: "requests", element: <RequestsPage /> },
       { path: "requests/new", element: <NewRequestPage /> },
       { path: "requests/:requestId", element: <RequestDetailPage /> },
+      { path: "photos", element: <ParentPhotoWorkspace /> },
+      { path: "community", element: <ParentCommunityWorkspace /> },
+      { path: "bus", element: <ParentBusWorkspace /> },
+      { path: "consultations", element: <ParentConsultationWorkspace /> },
     ],
   },
   {

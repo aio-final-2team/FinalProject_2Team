@@ -92,6 +92,13 @@ export function TeacherHome() {
           <NavRow to="/teacher/busy" icon="hourglass" title="바쁜 시간" sub="상담을 받을 수 없는 시간을 정해요" />
           <NavRow to="/teacher/class-consents" icon="document" title="보호자 동의 현황" sub="아이별로 필수 동의를 확인해요" />
         </NavList>
+
+        <Label>새 기능 화면</Label>
+        <NavList>
+          <NavRow to="/teacher/photos" icon="photo" title="오늘 사진 정리" sub="아이별 분류·얼굴 확인·가정 공개 화면" />
+          <NavRow to="/teacher/consultations" icon="consult" title="상담 관리" sub="화상 상담과 상담 기록 초안 화면" />
+          <NavRow to="/teacher/bus" icon="class" title="통학버스 운행" sub="노선 선택·위치 전송·운행 종료 화면" />
+        </NavList>
         </QueryState>
       </div>
     </div>
