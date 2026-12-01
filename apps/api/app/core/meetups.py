@@ -1,0 +1,60 @@
+"""반 보호자가 모임을 열면 원 행사와 하원 시간을 피한 후보를 받아요."""
+
+from datetime import datetime, time, timedelta
+from uuid import uuid4
+
+from app.core.errors import ApiError
+from app.core.schedule import KST
+
+
+def candidates(body, dismissal_times, events):
+    slots, day = [], body.date_from
+    while day <= body.date_to and len(slots) < 3:
+        weekend = day.weekday() >= 5
+        # 원 일정은 날짜만 알려 줘요. 행사 시각을 추측하지 않고 그날 전체를 피해요.
+        blocked = any(e["date"] <= day <= (e["end_date"] or e["date"]) for e in events)
+        if weekend == (body.preference == "weekend_day") and not blocked and (weekend or dismissal_times):
+            start = datetime.combine(day, time(10 if weekend else 18), KST)
+            limit = datetime.combine(day, time(17 if weekend else 21), KST)
+            while start + timedelta(minutes=body.duration_minutes) <= limit and len(slots) < 3:
+                end = start + timedelta(minutes=body.duration_minutes)
+                if weekend or all(end <= datetime.combine(day, t, KST) - timedelta(minutes=30)
+                                  or start >= datetime.combine(day, t, KST) + timedelta(minutes=30)
+                                  for t in dismissal_times):
+                    slots.append({"id": uuid4(), "start_at": start, "end_at": end})
+                start += timedelta(minutes=30)
+        day += timedelta(days=1)
+    return slots
+
+
+def new(user, classroom_id, body, slots):
+    return {"id": uuid4(), "org_id": user.org_id, "classroom_id": classroom_id, "organizer_id": user.id,
+            "title": body.title, "place": body.place, "status": "open", "fixed_slot_id": None,
+            "created_at": datetime.now(KST), "slots": slots}
+
+
+def view(meetup, children, users, rsvps):
+    attending = sorted(uid for uid, answer in rsvps.items() if answer == "yes" and uid in users
+                       and any(uid in c["guardian_ids"] and c["classroom_id"] == meetup["classroom_id"]
+                               for c in children.values()))
+    names = [users[uid] + "(" + ", ".join(sorted(c["display_name"] for c in children.values()
+             if c["classroom_id"] == meetup["classroom_id"] and uid in c["guardian_ids"])) + ")" for uid in attending]
+    return {k: meetup[k] for k in ("id", "classroom_id", "organizer_id", "title", "place", "status",
+                                   "fixed_slot_id", "created_at", "slots")} | {
+        "attendees": names, "attendance_count": len(names),
+        "notice": None if meetup["slots"] else "가능한 시간이 없어요. 다른 날짜를 골라 주세요."}
+
+
+def change(meetup, user, action, value):
+    if action != "rsvp" and meetup["organizer_id"] != user.id:
+        raise ApiError(403, "FORBIDDEN")
+    target = "fixed" if action == "fix" else "cancelled"
+    if action == "fix" and value not in {s["id"] for s in meetup["slots"]}:
+        raise ApiError(422, "VALIDATION_FAILED")
+    if action != "rsvp" and meetup["status"] == target:
+        if action == "fix" and value != meetup["fixed_slot_id"]:
+            raise ApiError(409, "INVALID_TRANSITION")
+        return False
+    if meetup["status"] == "cancelled" or (action == "fix" and meetup["status"] != "open"):
+        raise ApiError(409, "INVALID_TRANSITION")
+    return True

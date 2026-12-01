@@ -66,15 +66,27 @@ def create(client, headers, tag="sj", trace=None):
               "child_id": str(qa_id(tag, seed.CHILD) if tag else seed.CHILD)})
 
 
-def test_five_orgs_match_seed_and_second_boot_preserves_edits(qa_db):
+def test_five_orgs_match_seed_and_second_boot_preserves_edits(client, qa_db):
+    from app.modules.feed import feed
+    from unittest.mock import patch
+
+    with patch.object(backend, "feed", feed):
+        for org in QA_ORGS:
+            rows = client.get(BASE + "/feed/neighborhood", headers=login(client, org["tag"], "parent01")).json()
+            assert rows["total"] == 2
+            assert {p["author_label"] for p in rows["items"]} == {org["name"] + " 이웃원 학부모"}
     with transaction() as connection:
         actual = set(connection.scalars(text("""SELECT c.table_name FROM information_schema.columns c
             JOIN information_schema.tables t USING(table_catalog,table_schema,table_name)
             WHERE c.table_schema='public' AND c.column_name='org_id' AND t.table_type='BASE TABLE'""")))
         assert set(qa_orgs.DELETE_ORDER) == actual
     demo = snapshot(seed.ORG)
+    rooms = {r["video_room"] for r in demo["consultation_bookings"] if r["mode"] == "video"}
     for org in QA_ORGS:
         current = snapshot(qa_id(org["tag"], seed.ORG))
+        current_rooms = {r["video_room"] for r in current["consultation_bookings"] if r["mode"] == "video"}
+        assert len(current_rooms) == 1 and rooms.isdisjoint(current_rooms)
+        rooms.update(current_rooms)
         assert {t: len(rows) for t, rows in current.items()} == {t: len(rows) for t, rows in demo.items()}
         assert {u["display_name"] for u in current["users"]} == {u["display_name"] for u in demo["users"]}
     with transaction() as connection:
@@ -83,9 +95,26 @@ def test_five_orgs_match_seed_and_second_boot_preserves_edits(qa_db):
     before = snapshot(qa_id("sj", seed.ORG))
     with transaction() as connection:
         qa_orgs.seed_qa_orgs(connection)
-        assert connection.scalar(text("SELECT count(*) FROM organizations")) == 6
+        assert connection.scalar(text("SELECT count(*) FROM organizations")) == 12
     assert snapshot(qa_id("sj", seed.ORG)) == before
     assert snapshot(seed.ORG) == demo
+
+
+def test_existing_qa_org_gets_new_terms_consents_on_next_boot(client, qa_db):
+    # 약관 판이 바뀐 뒤 다시 켜도 이미 있는 QA 원 계정은 동의 화면 없이 들어가야 해요.
+    org = qa_id("sj", seed.ORG)
+    count = "SELECT count(*) FROM user_consents WHERE org_id=:org"
+    with transaction() as connection:
+        before = connection.scalar(text(count), {"org": org})
+        connection.execute(text("DELETE FROM user_consents WHERE org_id=:org"), {"org": org})
+    for role in ("parent01", "teacher01"):
+        headers = login(client, "sj", role)
+        assert client.get(BASE + "/consents", headers=headers).json()["complete"] is False
+    with transaction() as connection:
+        qa_orgs.seed_qa_orgs(connection)
+        assert connection.scalar(text(count), {"org": org}) == before
+    for role in ("parent01", "teacher01"):
+        assert client.get(BASE + "/consents", headers=login(client, "sj", role)).json()["complete"] is True
 
 
 def test_login_sees_own_children_and_rejects_other_orgs(client, qa_db):
@@ -125,6 +154,50 @@ def test_reset_restores_all_tables_and_keeps_other_org_rows_and_token(client, qa
     assert {o: snapshot(o) for o in others} == others
     assert client.get(f"{BASE}/classrooms/{qa_id('sj', seed.CLASS_STAR)}/children", headers=headers).status_code == 200
     assert client.post(RESET, headers=parent).status_code == 200
+
+
+def test_qa_reset_clears_fixed_meetup_rsvps_and_missed_reads(client, qa_db, monkeypatch):
+    from app.modules.feed import missed
+    from app.modules.meetups import meetups
+
+    monkeypatch.setattr(backend, "meetups", meetups)
+    monkeypatch.setattr(backend, "missed", missed)
+    org = qa_id("sj", seed.ORG)
+    initial = snapshot(org)
+    for tag in ("sj", "ym"):
+        parent = login(client, tag, "parent01")
+        classroom = f"{BASE}/classrooms/{qa_id(tag, seed.CLASS_STAR)}"
+        response = client.post(classroom + "/meetups", headers=parent, json={
+            "title": "[TEST] 초기화할 확정 모임", "place": "[TEST] 가상 공원",
+            "date_from": "2027-01-09", "date_to": "2027-01-10",
+            "duration_minutes": 60, "preference": "weekend_day"})
+        assert response.status_code == 201, response.text
+        meetup = response.json()
+        root = f"{BASE}/class-meetups/{meetup['id']}"
+        assert client.put(root + "/rsvp", headers=parent, json={"attendance": "yes"}).status_code == 200
+        fixed = client.post(root + "/fix", headers=parent, json={"slot_id": meetup["slots"][0]["id"]})
+        assert fixed.status_code == 200 and fixed.json()["status"] == "fixed", fixed.text
+        read = client.post(classroom + "/missed/read", headers=parent)
+        assert read.status_code == 200 and read.json()["read_at"], read.text
+    before = snapshot(org)
+    others = {o: snapshot(o) for o in (seed.ORG, qa_id("ym", seed.ORG))}
+    headers = login(client)
+    with monkeypatch.context() as failed:
+        def fail(*args):
+            raise RuntimeError("[TEST] 확정 모임 초기화 실패")
+        failed.setattr(qa_orgs, "populate", fail)
+        assert client.post(RESET, headers=headers).status_code == 500
+        assert snapshot(org) == before
+    response = client.post(RESET, headers=headers)
+    assert response.status_code == 200, response.text
+    assert response.json()["deleted"] == {t: len(rows) for t, rows in before.items()}
+    after = snapshot(org)
+    for table in ("class_meetups", "class_meetup_slots", "class_meetup_rsvps", "class_missed_reads"):
+        assert before[table] and not after[table]
+    assert {t: len(rows) for t, rows in after.items()} == {
+        t: len(rows) + (t == "events") for t, rows in initial.items()}
+    assert {o: snapshot(o) for o in others} == others
+    assert client.get(f"{BASE}/classrooms/{qa_id('sj', seed.CLASS_STAR)}/children", headers=headers).status_code == 200
 
 
 def test_reset_failure_rolls_back_all_deletions(client, qa_db, monkeypatch):
@@ -251,7 +324,7 @@ def test_info_is_public_allowlisted_and_reports_deployment(client, qa_db, monkey
     response = client.get(BASE + "/qa/info")
     assert response.status_code == 200
     info = response.json()
-    assert info["commit"] == "[TEST] abc123" and info["migration"] == "0022"
+    assert info["commit"] == "[TEST] abc123" and info["migration"] == "0031"
     assert info["deployed_at"] == "2026-11-27T12:00:00+09:00" and info["data_backend"] == "db"
     assert info["qa_orgs"] == list(QA_ORGS)
     assert not any(word in response.text.lower() for word in ("password", "secret", "key", "postgresql"))
@@ -286,8 +359,28 @@ def test_empty_password_or_disabled_seed_leaves_demo_intact(seeded_db, monkeypat
         monkeypatch.setattr(qa_orgs, "settings", replace(config.settings, qa_tools=enabled, qa_password=password))
         with transaction() as connection:
             qa_orgs.seed_qa_orgs(connection)
-            assert connection.scalar(text("SELECT count(*) FROM organizations")) == 1
+            assert connection.scalar(text("SELECT count(*) FROM organizations")) == 2
         assert snapshot(seed.ORG) == before
         with transaction() as connection:
             seed_demo(connection)
         assert snapshot(seed.ORG) == before
+
+
+def test_feed_reactions_qa_reset_cleans_cross_org_references_and_keeps_other_pairs(client, qa_db):
+    with transaction() as connection:
+        for tag in ("sj", "ym"):
+            args = {"org": qa_id(tag, seed.NEIGHBORHOOD_ORG), "post": qa_id(tag, seed.demo_id("e05")),
+                    "user": qa_id(tag, seed.NEIGHBORHOOD_PARENT)}
+            connection.execute(text("INSERT INTO feed_likes(org_id,post_id,user_id) VALUES (:org,:post,:user)"), args)
+            connection.execute(text("INSERT INTO feed_comments(org_id,post_id,author_id,body) VALUES (:org,:post,:user,'[TEST] 이웃 댓글')"), args)
+            own = {"org": qa_id(tag, seed.ORG), "post": qa_id(tag, seed.demo_id("e06")), "user": qa_id(tag, seed.PARENT)}
+            connection.execute(text("INSERT INTO feed_likes(org_id,post_id,user_id) VALUES (:org,:post,:user)"), own)
+            connection.execute(text("INSERT INTO feed_comments(org_id,post_id,author_id,body) VALUES (:org,:post,:user,'[TEST] 본원 댓글')"), own)
+    others = {org: snapshot(org) for org in (qa_id("ym", seed.ORG), qa_id("ym", seed.NEIGHBORHOOD_ORG))}
+    response = client.post(RESET, headers=login(client, role="parent01"))
+    assert response.status_code == 200, response.text
+    assert response.json()["deleted"]["feed_likes"] == response.json()["deleted"]["feed_comments"] == 1
+    for org in (qa_id("sj", seed.ORG), qa_id("sj", seed.NEIGHBORHOOD_ORG)):
+        rows = snapshot(org)
+        assert rows["feed_likes"] == rows["feed_comments"] == []
+    assert {org: snapshot(org) for org in others} == others

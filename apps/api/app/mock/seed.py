@@ -20,6 +20,7 @@ def demo_id(suffix: str) -> UUID:
 
 
 DEMO_PASSWORD = "demo1234"
+DISMISSAL_TIMES = (time(14), time(18), time(19))  # PL-HOURS: 교육과정·방과후·저녁 돌봄
 
 ORG = demo_id("1")                       # KG-DEMO-01 가상 햇살유치원
 CLASS_STAR = demo_id("101")              # CL-DEMO-01 만 4세 별빛반
@@ -33,6 +34,12 @@ PARENT_OTHER = demo_id("402")            # P-DEMO-02 다른 아이 학부모
 CHILD = demo_id("501")                   # C-DEMO-01 우리 아이
 CHILD_OTHER = demo_id("502")             # C-DEMO-02 다른 아이
 ROOM = demo_id("601")                    # RM-DEMO-01 상담실
+NEIGHBORHOOD_ORG, NEIGHBORHOOD_CLASS, NEIGHBORHOOD_PARENT, NEIGHBORHOOD_CHILD = (
+    demo_id(suffix) for suffix in ("2", "103", "403", "504"))
+NEIGHBORHOOD_REGION = "가상동네"
+NEIGHBORHOOD_NAME = "가상 새싹유치원"
+NEIGHBORHOOD_USER = {"id": NEIGHBORHOOD_PARENT, "role": "parent", "login_id": "neighbor01",
+                     "display_name": "새싹 보호자"}
 
 
 def demo_busy_blocks(on=None):
@@ -181,7 +188,6 @@ DEMO_DOCUMENTS = [
 ]
 
 # [제안] T54 가상 사진. 반·원 글 두 개씩, 가상 아이 JPEG 다섯 장이에요.
-PHOTO_SCOPES = {CHILD: "family", demo_id("503"): "class", demo_id("5401"): "org"}
 FEED_POSTS = [
     {"id": demo_id("e01"), "lane": "class", "classroom_id": CLASS_STAR, "author_id": PARENT,
      "body": "함께 블록 놀이를 했어요."},
@@ -191,7 +197,13 @@ FEED_POSTS = [
      "body": "우리 원 가상 행사예요."},
     {"id": demo_id("e04"), "lane": "org", "classroom_id": None, "author_id": PARENT_OTHER,
      "body": "가상 전시를 구경해요."},
+    {"id": demo_id("e05"), "lane": "org", "classroom_id": None, "author_id": PARENT,
+     "body": "가상동네 산책길을 나눠요.", "share_neighborhood": True},
 ]
+NEIGHBORHOOD_POSTS = [
+    {"id": demo_id(suffix), "lane": "org", "classroom_id": None, "author_id": NEIGHBORHOOD_PARENT,
+     "body": body, "share_neighborhood": True}
+    for suffix, body in (("e06", "가상동네 도서관에서 책을 읽어요."), ("e07", "가상동네 공원을 소개해요."))]
 FEED_PHOTOS = [
     (demo_id("f01"), demo_id("e01"), [demo_id("503")]),
     (demo_id("f02"), demo_id("e02"), [CHILD]),
@@ -236,3 +248,11 @@ def feed_png():
 
     return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", 2, 2, 8, 2, 0, 0, 0))
             + chunk(b"IDAT", zlib.compress((b"\x00" + b"\x70\xb0\x90" * 2) * 2)) + chunk(b"IEND", b""))
+
+# PL-BUS와 별개인 시연 전용 노선이에요. 실제 장소·좌표가 아니에요.
+BUS_ROUTE = demo_id("e01")
+BUS_STOPS = [{"id": demo_id(f"e1{i}"), "stop_order": i + 1, "name": name + "(가상)",
+              "latitude": 37.5 + i * 0.004, "longitude": 127.0 + i * 0.002}
+             for i, name in enumerate(("가상 정문", "가상 공원", "가상 회관", "가상 놀이터", "가상 광장", "가상 원"))]
+BUS_ASSIGNMENTS = {(CHILD, direction): BUS_STOPS[3]["id"] for direction in ("inbound", "outbound")}
+BUS_ASSIGNMENTS.update({(CHILD_OTHER, d): BUS_STOPS[4]["id"] for d in ("inbound", "outbound")})

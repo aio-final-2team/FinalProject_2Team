@@ -7,9 +7,14 @@ services:
       dockerfile: apps/api/Dockerfile
       args:
         INSTALL_EMBEDDING: ${INSTALL_EMBEDDING:-0}
+        INSTALL_PHOTO_AI: ${INSTALL_PHOTO_AI:-1}
     environment: &api-environment
       MEDIA_DIR: ${MEDIA_DIR:-/media}
       DATA_BACKEND: ${DATA_BACKEND:-mock}
+      VIDEO_PROVIDER: ${VIDEO_PROVIDER:-mock}
+      JITSI_URL: ${JITSI_URL:-https://meet.jit.si}
+      JITSI_APP_ID: ${JITSI_APP_ID:-}
+      JITSI_APP_SECRET: ${JITSI_APP_SECRET:-}
       QA_TOOLS: ${QA_TOOLS:-false}
       QA_PASSWORD: ${QA_PASSWORD:-}
       GIT_SHA: ${GIT_SHA:-}
@@ -31,6 +36,8 @@ services:
       MOCK_STREAM_DELAY_MS: ${MOCK_STREAM_DELAY_MS:-300}
       DAILY_NOTE_WRITER: ${DAILY_NOTE_WRITER:-app.modules.daily_notes.stub_writer:write}
       DAILY_NOTE_WRITER_TIMEOUT: ${DAILY_NOTE_WRITER_TIMEOUT:-300}
+      CONSULTATION_ANALYZER: ${CONSULTATION_ANALYZER:-stub}
+      LLM_MODEL_TRANSCRIBE: ${LLM_MODEL_TRANSCRIBE:-gpt-4o-mini-transcribe}
       NOTE_DRAFT_CONCURRENCY: ${NOTE_DRAFT_CONCURRENCY:-5}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       LAW_GO_KR_OC: ${LAW_GO_KR_OC:-}
@@ -44,6 +51,8 @@ services:
       LANGSMITH_API_KEY: ${LANGSMITH_API_KEY:-}
       LANGSMITH_TRACING: ${LANGSMITH_TRACING:-}
       EMBEDDING_MODEL: ${EMBEDDING_MODEL:-}
+      PHOTO_AI_BACKEND: ${PHOTO_AI_BACKEND:-insightface}
+      PHOTO_MODEL_DIR: ${PHOTO_MODEL_DIR:-/opt/insightface}
     volumes:
       - media_data:${MEDIA_DIR:-/media}
     depends_on:

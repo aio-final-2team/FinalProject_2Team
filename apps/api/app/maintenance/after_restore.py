@@ -29,18 +29,12 @@ def export(connection, since):
         SELECT id,org_id,actor_type,actor_id,agent_name,action,detail,created_at FROM events
         WHERE created_at > :start AND action = ANY(:actions) ORDER BY id
     """, start=start, actions=list(FEED_ACTIONS))
-    scopes = {}
-    for event in events:
-        if event["action"] == "photo_scope_changed":
-            scopes[event["detail"]["child_id"]] = {"child_id": event["detail"]["child_id"], "org_id": event["org_id"],
-                                                   "photo_scope": event["detail"]["after"]}
     return {
         "since": since.isoformat(), "exported_at": datetime.now(timezone.utc).isoformat(),
         "posts_deleted": rows(connection, "SELECT id,org_id,deleted_at FROM feed_posts WHERE deleted_at > :start "
                                           "ORDER BY deleted_at,id", start=start),
         "posts_hidden": [{"id": e["detail"]["post_id"], "org_id": e["org_id"]}
                          for e in events if e["action"] == "feed_post_hidden"],
-        "photo_scopes": list(scopes.values()),
         "memories_deleted": rows(connection, "SELECT id,org_id,deleted_at FROM memories WHERE deleted_at > :start "
                                              "ORDER BY id", start=start),
         "withdrawn_children": [{"child_id": e["detail"]["child_id"], "org_id": e["org_id"]}
@@ -59,8 +53,6 @@ def apply(connection, data):
                          "AND deleted_at IS NULL", data["posts_deleted"])
     run("posts_hidden", "UPDATE feed_posts SET status='hidden' WHERE id=:id AND org_id=:org_id AND status<>'hidden'",
         data["posts_hidden"])
-    run("photo_scopes", "UPDATE children SET photo_scope=:photo_scope WHERE id=:child_id AND org_id=:org_id "
-                        "AND photo_scope<>:photo_scope", data["photo_scopes"])
     # 퇴소는 같은 작업을 이력 없이 다시 돌린다. 이력은 아래에서 원래 행을 그대로 넣는다.
     count["withdrawn_children"] = 0
     for item in data["withdrawn_children"]:

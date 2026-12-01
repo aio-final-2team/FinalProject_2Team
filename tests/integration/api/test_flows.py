@@ -401,8 +401,14 @@ def test_request_notification_kinds_and_trace_audit(client, parent, teacher, dir
             result = client.post(f"{BASE}/requests/{care_id}/care-decisions", headers=teacher,
                                  json={"decision": "reject", "version": 1, "reason_text": "[TEST] 재확인 필요"})
         assert result.status_code == 200, result.text
-    # 시간·지연 기록으로 만드는 두 종류는 test_consultation_reminders에서 양쪽 저장소로 검사해요.
-    assert {n.kind for n in store.state().notifications.values()} == set(TITLES) - set(KINDS)
+    posted = client.post(f"{BASE}/organizations/{seed.ORG}/posts", headers=parent, data={"body": "[TEST] 댓글 알림 글"})
+    assert posted.status_code == 201, posted.text
+    commented = client.post(f"{BASE}/posts/{posted.json()['post']['id']}/comments", headers=teacher,
+                            json={"body": "[TEST] 새 댓글"})
+    assert commented.status_code == 201, commented.text
+    # 시간·지연 알림은 test_consultation_reminders, 반 모임·버스 알림은 test_feed에서 양쪽 저장소로 검사해요.
+    request_kinds = {kind for kind in TITLES if not kind.startswith("class_meetup_") and kind != "bus_arriving"}
+    assert {n.kind for n in store.state().notifications.values()} == request_kinds - set(KINDS) - {"photo_face_candidate"}
 
 
 def test_permission_denial_is_audited_without_parent_leak(client, parent_other, parent, teacher):

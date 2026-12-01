@@ -84,12 +84,9 @@ def test_other_class_guardian_is_blocked_on_read_update_and_file(feed_files, rec
     for path in (f"{BASE}/requests/{records['local_request']}", f"{BASE}/children/{seed.CHILD}/pickup-guardians"):
         assert client.get(path, headers=auth(me, "other-class")).status_code == 404
     assert ask(client, me, seed.CHILD, "other-class").status_code == 404
-    response = client.patch(f"{BASE}/children/{seed.CHILD}/photo-scope", headers=auth(me, "other-class"),
-                            json={"photo_scope": "org"})
-    assert response.status_code == 403
     assert client.get(class_photo["file_url"], headers=auth(me, "other-class")).status_code == 403
-    assert len(denials(seeded_db, "other-class")) == 5
-    # 아이 범위(family)로 가려진 원 칸 사진과 남의 아이 알림장은 거부가 아니라 걸러서 보이지 않는다.
+    assert len(denials(seeded_db, "other-class")) == 4
+    # 같은 반 규칙으로 빠진 원 칸 사진과 남의 아이 알림장은 거부가 아니라 걸러서 보이지 않는다.
     assert client.get(org_photo["file_url"], headers=auth(me, "hidden")).status_code == 404
     with seeded_db.connect() as connection:
         note_date = connection.scalar(text("SELECT note_date FROM daily_notes WHERE id=:id"), {"id": records["local_note"]})

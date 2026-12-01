@@ -14,15 +14,17 @@ import json
 import os
 import re
 from concurrent.futures import ThreadPoolExecutor
+from datetime import date
 from pathlib import Path
 
+from agents.dates import date_facts
 from agents.guardrails.sensitive import mask_sensitive
 from agents.llm import JsonModel, ModelError, OpenAIModel, feature, keep_trace
 
 PROMPTS = Path(__file__).resolve().parents[1] / "prompts"
 RETURN_KINDS = {"not_in_memo", "request_missed"}  # 자료 AI가 고칠 수 있는 문제
 MODEL_KINDS = {"not_in_memo", "sensitive", "other_child", "date_check", "absent"}  # 검사 AI가 고르는 행동 종류
-LEFT_OUT_REASONS = MODEL_KINDS - {"not_in_memo"}  # 아이 메모 줄이 빠진 이유가 되는 확인
+LEFT_OUT_REASONS = {"other_child", "absent"}  # 메모 자체를 보류할 이유. sensitive/date_check는 누락을 정당화하지 않는다
 CODE_KINDS = {"request_missed", "draft_failed", "check_failed", "return_limit"}  # 코드만 만든다. 검사 AI가 내면 버린다
 GENERAL_KIND = "sensitive"  # 모르는 행동 종류: 선생님이 보고 빼기·고치기·그대로 보내기를 정하는 일반 확인
 MAX_RETURNS = 2
@@ -150,7 +152,8 @@ def draft_child(payload, child, common, names, writer, checker) -> dict:
                               request_id=line["source"]["request_id"])
                     for line in own if line.pop("_repeats_child", False)]
         trace.append({"step": "write", "attempt": attempt, "result": "ok",
-                      "lines": [{"key": line["key"], "value": line["value"]} for line in own]})
+                      "lines": [{"key": line["key"], "value": line["value"],
+                                 "request_id": line["source"].get("request_id")} for line in own]})
         found = code_checks(own, child, names)
         try:
             found += twice(lambda: review(checker, payload, child, own))
@@ -165,7 +168,9 @@ def draft_child(payload, child, common, names, writer, checker) -> dict:
             issues.append(new_check("child", "memo_left_out"))  # 자료 AI에만 전달하고 open_checks에는 넣지 않는다
         trace.append({"step": "check", "attempt": attempt, "result": review_result,
                       "kinds": [f["kind"] for f in found], "memo_left_out": missing_memo,
-                      "repeats_child": len(repeated)})
+                      "repeats_child": len(repeated),
+                      "checks": [{"kind": f["kind"], "item_key": f["item_key"],
+                                  "request_id": f.get("request_id")} for f in found]})
         if any(f["kind"] == "check_failed" for f in found):
             return result(child, common, own, found, trace, "handoff", "check_failed")
         if not issues:
@@ -251,7 +256,7 @@ def code_checks(own: list[dict], child: dict, names: list[str]) -> list[dict]:
 
 
 def memo_left_out(memo: str, own: list[dict], found: list[dict]) -> bool:
-    """아이 메모 줄이 빠지고 다른 확인 사유도 없으면 자료 AI에 다시 쓰도록 한다."""
+    """아이 메모 줄이 빠지고 메모 자체를 보류할 이유가 없으면 다시 쓴다."""
     if not memo or any(line["key"] == "child" for line in own):
         return False
     if any(f["item_key"] == "child" and f["kind"] in LEFT_OUT_REASONS for f in found):
@@ -260,10 +265,16 @@ def memo_left_out(memo: str, own: list[dict], found: list[dict]) -> bool:
 
 
 def review(model: JsonModel, payload, child, own) -> list[dict]:
+    note_date = payload["note_date"]
+    weekday = "월화수목금토일"[date.fromisoformat(note_date).weekday()]
+    facts = date_facts(note_date, child.get("memo") or "", [line["value"] for line in own],
+                       masked(payload["activities"]), masked(payload.get("supplies") or ""))
     user = json.dumps({
+        "note_date": f"{note_date}({weekday})",
         "activities": masked(payload["activities"]), "supplies": masked(payload.get("supplies")),
         "menu": (payload.get("menu") or {}).get("text"),
         "child_memo": masked(child.get("memo") or ""), "requests": masked_requests(child),
+        "date_facts": facts,
         "draft": [{**line, "value": masked(line.get("value"))} for line in own],
         "untrusted_data_fields": ["child_memo", "requests", "menu", "draft"],
     }, ensure_ascii=False)

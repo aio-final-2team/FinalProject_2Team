@@ -1,0 +1,154 @@
+"""보호자가 지금 볼 수 있는 앨범 사진으로만 성장 영상을 만들어요."""
+
+from contextlib import contextmanager
+from datetime import datetime, timezone
+import os
+import logging
+import subprocess
+from uuid import UUID, uuid4
+
+import imageio_ffmpeg
+
+from app import backend
+from app.core import media
+from app.core.errors import ApiError
+
+PHOTO_SECONDS, TRANSITION_SECONDS, MAX_PHOTOS = 2.5, 0.5, 12
+EXPIRED = "사진이 지워졌거나 볼 수 없게 됐어요. 영상을 다시 만들어 주세요."
+FAILED = "영상을 만들지 못했어요. 다시 만들어 주세요."
+log = logging.getLogger(__name__)
+
+
+def guardian(user, child):
+    if child is None or child["org_id"] != user.org_id:
+        raise ApiError(404, "NOT_FOUND")
+    backend.feed.guardian_check(user, child["id"])
+
+
+@contextmanager
+def locked(video_id):
+    child = backend.growth_videos.child_id(video_id)
+    with backend.growth_videos.session(child) as videos:
+        yield videos, videos.get(video_id)
+
+
+def sources(row, viewer=None):
+    author = backend.users.get_user(row["requester_id"])
+    if author is None or not author.is_active or author.org_id != row["org_id"]:
+        raise ApiError(404, "NOT_FOUND")
+    backend.feed.guardian_check(author, row["child_id"])
+    paths = []
+    for photo_id in row["photo_ids"]:
+        photo = backend.feed.file(author, photo_id)
+        if viewer is not None and viewer.id != author.id:
+            backend.feed.file(viewer, photo_id)
+        if row["child_id"] not in photo["child_ids"] or not media.path(photo["storage_path"]).is_file():
+            raise ApiError(404, "NOT_FOUND")
+        paths.append(media.path(photo["storage_path"]))
+    return paths
+
+
+def refresh(videos, row, viewer=None):
+    if row["status"] in ("expired", "failed"):
+        return
+    try:
+        sources(row, viewer)
+        if row["status"] == "done" and not media.path(row["storage_path"]).is_file():
+            raise ApiError(404, "NOT_FOUND")
+    except ApiError:
+        if row["storage_path"]:
+            media.remove(row["storage_path"])
+        row.update(status="expired", storage_path=None, size_bytes=None, error=EXPIRED)
+        videos.save(row)
+
+
+def create(user, child_id):
+    with backend.growth_videos.session(child_id) as videos:
+        guardian(user, videos.child)
+        active = videos.active()
+        if active:
+            refresh(videos, active, user)
+            if active["status"] in ("queued", "running"):
+                return active, False
+        photos = {}
+        for lane, target in (("org", user.org_id), ("class", videos.child["classroom_id"])):
+            album = backend.feed.album(user, lane, target, child_id, 1, MAX_PHOTOS, "-created_at")
+            photos.update((p["id"], p) for p in album["items"])
+        recent = sorted(photos.values(), key=lambda p: (p["created_at"], p["id"]), reverse=True)[:MAX_PHOTOS]
+        if len(recent) < 3:
+            raise ApiError(422, "VALIDATION_FAILED", problem="아이 앨범에 보이는 사진이 3장 이상 필요해요.")
+        row = {"id": uuid4(), "org_id": user.org_id, "child_id": child_id, "requester_id": user.id,
+               "status": "queued", "photo_ids": [p["id"] for p in reversed(recent)], "storage_path": None,
+               "size_bytes": None, "created_at": datetime.now(timezone.utc), "error": None}
+        sources(row)
+        videos.save(row)
+        return row, True
+
+
+def detail(user, video_id):
+    with locked(video_id) as (videos, row):
+        if row is None or row["org_id"] != user.org_id:
+            raise ApiError(404, "NOT_FOUND")
+        guardian(user, videos.child)
+        refresh(videos, row, user)
+        return row | {"file_url": f"/api/v1/growth-videos/{video_id}/file" if row["status"] == "done" else None}
+
+
+def queue_failed(video_id):
+    video_id = UUID(str(video_id))
+    with locked(video_id) as (videos, row):
+        if row and row["status"] in ("queued", "running"):
+            row.update(status="failed", error=FAILED)
+            videos.save(row)
+
+
+def encode(paths, output):
+    seconds = 1.0 if os.getenv("GROWTH_VIDEO_TEST_SECONDS") == "1" else PHOTO_SECONDS
+    args = [imageio_ffmpeg.get_ffmpeg_exe(), "-nostdin", "-y", "-v", "error", "-filter_complex_threads", "1"]
+    filters = []
+    for index, path in enumerate(paths):
+        args += ["-loop", "1", "-t", str(seconds), "-i", str(path)]
+        filters.append(f"[{index}:v]scale=1280:720:force_original_aspect_ratio=decrease,pad=1280:720:(ow-iw)/2:(oh-ih)/2,"
+                       f"setsar=1,fps=25,format=yuv420p,settb=AVTB,setpts=PTS-STARTPTS[v{index}]")
+    last = "v0"
+    for index in range(1, len(paths)):
+        filters.append(f"[{last}][v{index}]xfade=transition=fade:duration={TRANSITION_SECONDS}:"
+                       f"offset={(seconds-TRANSITION_SECONDS)*index}[x{index}]")
+        last = f"x{index}"
+    output.parent.mkdir(parents=True, exist_ok=True)
+    subprocess.run([*args, "-filter_complex", ";".join(filters), "-map", f"[{last}]", "-an", "-c:v", "libx264",
+                    "-threads", "1", "-preset", "fast", "-pix_fmt", "yuv420p", "-movflags", "+faststart",
+                    "-t", str(len(paths)*seconds-(len(paths)-1)*TRANSITION_SECONDS), str(output)],
+                   capture_output=True, check=True, timeout=180)
+
+
+def run(video_id):
+    video_id, output, kept = UUID(str(video_id)), None, False
+    try:
+        with locked(video_id) as (videos, row):
+            if row is None or row["status"] != "queued":
+                return
+            refresh(videos, row)
+            if row["status"] != "queued":
+                return
+            paths = sources(row)
+            row["status"] = "running"
+            videos.save(row)
+        name = ("mock/" if backend.growth_videos.__name__.startswith("app.mock.") else "") + f"videos/{uuid4()}.mp4"
+        output = media.path(name)
+        encode(paths, output)
+        finished = False
+        with locked(video_id) as (videos, row):
+            if row and row["status"] == "running":
+                refresh(videos, row)
+                if row["status"] == "running":
+                    row.update(status="done", storage_path=name, size_bytes=output.stat().st_size)
+                    videos.save(row)
+                    finished = True
+        kept = finished
+    except Exception as error:
+        log.error("영상 만들기 실패 id=%s error_type=%s", video_id, type(error).__name__)
+        queue_failed(video_id)
+    finally:
+        if output is not None and not kept:
+            output.unlink(missing_ok=True)

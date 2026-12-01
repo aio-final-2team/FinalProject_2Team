@@ -11,6 +11,17 @@ from app.mock.records import Document, Rule
 def populate():
     from app.mock.documents import add_chunks
     state = store.state()
+    from app.core.class_photos import seed_gallery
+    from uuid import uuid5, NAMESPACE_URL
+    for child_id, source, embedding in seed_gallery():
+        key = uuid5(NAMESPACE_URL, f"{seed.ORG}:{child_id}:{source}")
+        state.face_gallery[key] = {"id": key, "org_id": seed.ORG, "child_id": child_id,
+                                   "source": source, "embedding": embedding, "source_face_id": None}
+    state.users[seed.NEIGHBORHOOD_PARENT] = store.User(
+        org_id=seed.NEIGHBORHOOD_ORG, password=seed.DEMO_PASSWORD, **seed.NEIGHBORHOOD_USER)
+    state.classrooms[seed.NEIGHBORHOOD_CLASS] = store.Classroom(seed.NEIGHBORHOOD_CLASS, seed.NEIGHBORHOOD_ORG, "새싹반")
+    state.children[seed.NEIGHBORHOOD_CHILD] = store.Child(
+        seed.NEIGHBORHOOD_CHILD, seed.NEIGHBORHOOD_ORG, seed.NEIGHBORHOOD_CLASS, "새싹", [seed.NEIGHBORHOOD_PARENT])
     state.staff_busy_blocks = [{"id": state.next_int(), **b} for b in seed.demo_busy_blocks(store.now().date())]
     from app.core.consents import required_items
     from app.core.constants import CONSENT_VERSION
@@ -66,10 +77,9 @@ def populate():
 
     from app.core import media
     media.reset_mock()
-    for child in state.children.values():
-        child.photo_scope = seed.PHOTO_SCOPES.get(child.id, "family")
-    for data in seed.FEED_POSTS:
-        state.feed_posts[data["id"]] = {**data, "org_id": seed.ORG, "status": "published",
+    for data in seed.FEED_POSTS + seed.NEIGHBORHOOD_POSTS:
+        org = seed.NEIGHBORHOOD_ORG if data in seed.NEIGHBORHOOD_POSTS else seed.ORG
+        state.feed_posts[data["id"]] = {"share_neighborhood": False, **data, "org_id": org, "status": "published",
                                         "deleted_at": None, "created_at": seed.FEED_CREATED_AT}
     for photo_id, post_id, tags in seed.FEED_PHOTOS:
         data = seed.feed_photo(photo_id)

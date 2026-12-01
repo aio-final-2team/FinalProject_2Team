@@ -1,5 +1,5 @@
 import { useNavigate } from "react-router";
-import { usePhotoUrl, usePosts } from "@/api/feed";
+import { usePhotoUrl } from "@/api/feed";
 import { useNextMeal } from "@/api/meals";
 import { useMealPhoto } from "@/api/mealPhotos";
 import { useNotes } from "@/api/notes";
@@ -31,9 +31,6 @@ export function SentNote({ state, allSent, sentCount }: { state: NoteState; allS
 
   const docMeal = useNextMeal(date).data;
   const mealPhoto = useMealPhoto(docMeal?.date).data;
-  /* 임시: 알림장에 대표 사진이 오기 전에는 팀 서버 원 소식에 올라온 가장 최근 사진을 '임시 사진'으로 보인다 */
-  const posts = usePosts(user ? { kind: "org", id: user.org_id } : undefined).data;
-  const tempPhoto = (posts ?? []).filter((p) => p.status === "published" && p.photos.length > 0).sort((a, b) => b.created_at.localeCompare(a.created_at))[0]?.photos[0];
   const mealSrc = usePhotoUrl(mealPhoto?.file_url ?? "").data;
 
   if (!allSent || !note) {
@@ -60,9 +57,8 @@ export function SentNote({ state, allSent, sentCount }: { state: NoteState; allS
   const hasRole = confirmed.some((x) => x.role);
   const mealNotePhoto = confirmed.find((x) => x.role === "meal") ?? (!hasRole && confirmed.length >= 2 ? confirmed[0] : undefined);
   const notePhoto = confirmed.find((x) => x.role === "activity") ?? (!hasRole ? (confirmed.length >= 2 ? confirmed[1] : confirmed[0]) : undefined);
-  /* 이 기기에서 선생님이 확정한 대표 사진(서버 사진 칸이 생기기 전까지) */
-  const activityUrl = notePhoto?.file_url ?? tempPhoto?.file_url;
-  const isTemp = !notePhoto;
+  /* 홈에는 실제로 보낸 알림장 사진만 보인다. 서버 사진 칸이 생기기 전까지 승인한 대표 사진은 이 기기에만 있어 여기에 올리지 않는다 */
+  const activityUrl = notePhoto?.file_url;
 
   return (
     <article aria-label="오늘 알림장" className="overflow-hidden rounded-[24px] bg-card shadow-card">
@@ -92,10 +88,10 @@ export function SentNote({ state, allSent, sentCount }: { state: NoteState; allS
                 <NotePhotoImg url={activityUrl} alt={notePhoto?.alt || "오늘 활동 대표 사진"} className="aspect-[4/3] w-full overflow-hidden" />
               ) : (
                 <div className="grid aspect-[4/3] w-full place-items-center bg-tint px-3 text-center">
-                  <span className="grid justify-items-center gap-1 text-ink2"><Icon name="photo" className="size-6" /><span className="text-caption leading-snug">활동 대표 사진은 연결되면 여기에 나와요</span></span>
+                  <span className="grid justify-items-center gap-1 text-ink2"><Icon name="photo" className="size-6" /><span className="text-caption leading-snug">이 알림장에 담긴 활동 사진이 없어요</span></span>
                 </div>
               )}
-              <span className="absolute left-2 top-2 rounded-full bg-ink/75 px-2.5 py-1 text-caption font-bold text-card">{isTemp ? "활동 임시 사진" : "활동 사진"}</span>
+              {notePhoto && <span className="absolute left-2 top-2 rounded-full bg-ink/75 px-2.5 py-1 text-caption font-bold text-card">활동 사진</span>}
             </div>
             <div className="px-3 py-2.5">
               <p className="font-display text-footnote font-bold text-accent-ink">오늘의 이야기</p>
