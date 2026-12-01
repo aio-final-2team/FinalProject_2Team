@@ -2,6 +2,8 @@
 
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
+from copy import deepcopy
+from datetime import date
 import json
 from uuid import UUID, uuid4
 
@@ -11,13 +13,15 @@ from sqlalchemy import text
 
 from agents.photos import org_model
 from app import backend
-from app.core import consents, kakao, onboarding, signup
+from app.core import consents, kakao, media, onboarding, signup
+from app.core.auth import issue_token
 from app.core.account_auth import issue_kakao_link_token, issue_phone_token
 from app.core.constants import CONSENT_VERSION
 from app.core.db import transaction
 from app.core.onboarding import virtual_directory
 from app.mock import seed, store
 from tests.integration.api.test_signup_accounts import member
+from tests.integration.api.test_feed import post
 from tests.integration.api.test_signup_invites import (
     BASE, PASSWORD, PHONE, auth, change, child, error, invite, join, register, request_guardian, rows,
 )
@@ -36,16 +40,20 @@ def lifecycle_backend(request, monkeypatch):
         from app.modules.accounts import accounts, onboarding, invites
         from app.modules.consents import consents
         from app.modules.notifications import notifications
+        from app.modules.feed import feed, growth_videos
+        from app.modules.photos import class_photos
     else:
-        from app.mock import accounts, onboarding, invites, consents, notifications
+        from app.mock import accounts, onboarding, invites, consents, notifications, feed, growth_videos, class_photos
         users = store
     for name, value in dict(accounts=accounts, users=users, onboarding=onboarding, invites=invites,
-                            consents=consents, notifications=notifications).items():
+                            consents=consents, notifications=notifications, feed=feed,
+                            growth_videos=growth_videos, class_photos=class_photos).items():
         monkeypatch.setattr(backend, name, value)
     monkeypatch.setattr(kakao, "settings", replace(kakao.settings, kakao_provider="mock",
                                                    kakao_redirect_uris=(REDIRECT, REDIRECT + "2")))
     yield request.param
     org_model.forget(seed.ORG)
+    org_model.forget(seed.NEIGHBORHOOD_ORG)
 
 
 def kakao_login(client, identity="123", **values):
@@ -248,3 +256,127 @@ def test_signup_lifecycle_withdraw_during_verification_cannot_open_org(client, m
     error(response, 401, "UNAUTHENTICATED")
     assert backend.accounts.memberships(account_id) == []
     assert not next(r for r in backend.onboarding.directory("", "", 20) if r["id"] == free["id"])["claimed"]
+
+
+@pytest.mark.parametrize("failure", [None, "feed_post_deleted", "member_withdrawn"])
+def test_signup_lifecycle_withdraw_content_and_preserve_org_records(
+        client, parent, parent_other, teacher, lifecycle_backend, monkeypatch, tmp_path, failure):
+    mode = lifecycle_backend
+    monkeypatch.setattr(media, "settings", replace(media.settings, media_dir=str(tmp_path)))
+    person = register(client)
+    aid = UUID(person["account"]["id"])
+    members = [seed.PARENT, seed.NEIGHBORHOOD_PARENT]
+    own = []
+    for uid in members:
+        change(mode, "users", uid, account_id=aid)
+        user = backend.users.get_user(uid)
+        own.append(post(client, auth(issue_token(user)), root=f"{BASE}/organizations/{user.org_id}",
+                        tags=[[seed.CHILD if uid == seed.PARENT else seed.NEIGHBORHOOD_CHILD]]))
+    change(mode, "feed_posts", own[1]["id"], status="hidden")
+    change(mode, "users", members[1], is_active=False)
+    if mode == "mock":
+        store.state().children[seed.CHILD].guardian_ids.append(seed.PARENT_OTHER)
+    else:
+        with transaction() as connection:
+            connection.execute(text("INSERT INTO child_guardians(child_id,org_id,user_id,relation) VALUES (:c,:o,:u,'father')"),
+                               {"c": seed.CHILD, "o": seed.ORG, "u": seed.PARENT_OTHER})
+    other = post(client, teacher, root=f"{BASE}/organizations/{seed.ORG}", tags=[[seed.CHILD]])
+    for actor in (parent, parent_other):
+        assert client.post(BASE + f"/posts/{other['id']}/comments", headers=actor,
+                           json={"body": "[TEST] 남의 글에 댓글"}).status_code == 201
+        assert client.put(BASE + f"/posts/{other['id']}/like", headers=actor).status_code == 200
+    uploads = [(seed.feed_png(), media.inspect(seed.feed_png()), [])]
+    backend.class_photos.create(backend.users.get_user(seed.TEACHER), seed.CLASS_STAR, date.today(), uploads)
+    # 탈퇴자가 쓴 알림장 입력도 원의 기록이므로 남겨요.
+    input_id, note_id = uuid4(), uuid4()
+    if mode == "mock":
+        from app.mock.records import Note, NoteInput
+        state = store.state()
+        state.note_inputs[input_id] = NoteInput(input_id, seed.ORG, seed.CLASS_STAR, date.today(), "[TEST] 활동", "", seed.PARENT)
+        state.notes[note_id] = Note(note_id, seed.ORG, input_id, seed.CHILD, date.today(), {"day": "[TEST] 원 기록"})
+    else:
+        with transaction() as connection:
+            connection.execute(text("""INSERT INTO daily_note_inputs(id,org_id,classroom_id,note_date,author_id,activities)
+                VALUES (:id,:org,:class,:day,:user,'[TEST] 활동')"""),
+                {"id": input_id, "org": seed.ORG, "class": seed.CLASS_STAR, "day": date.today(), "user": seed.PARENT})
+            connection.execute(text("""INSERT INTO daily_notes(id,org_id,input_id,child_id,note_date,content)
+                VALUES (:id,:org,:input,:child,:day,'{"day":"[TEST] 원 기록"}')"""),
+                {"id": note_id, "org": seed.ORG, "input": input_id, "child": seed.CHILD, "day": date.today()})
+    owned_photos = {UUID(p["id"]) for item in own for p in item["photos"]}
+    # 같은 아이의 다른 글 얼굴과 학습 자료는 남는지도 확인해요.
+    for photo_id in [*owned_photos, UUID(other["photos"][0]["id"])]:
+        photo = next(p for p in rows(mode, "feed_photos") if p["id"] == photo_id)
+        child_id = seed.CHILD if photo["org_id"] == seed.ORG else seed.NEIGHBORHOOD_CHILD
+        face = {"id": uuid4(), "org_id": photo["org_id"], "feed_photo_id": photo_id, "photo_id": None,
+                "child_id": child_id, "embedding": b"x" * 2048, "candidates": [], "decision": "auto", "box": [0, 0, 1, 1], "det": 1}
+        gallery = {"id": uuid4(), "org_id": photo["org_id"], "child_id": child_id,
+                   "embedding": face["embedding"], "source": "confirmed", "source_face_id": face["id"]}
+        if mode == "mock":
+            store.state().class_photo_faces[face["id"]] = face
+            store.state().face_gallery[gallery["id"]] = gallery
+            store.state().feed_photos[photo_id]["faces"] = [face]
+        else:
+            with transaction() as connection:
+                connection.execute(text("""INSERT INTO class_photo_faces(id,org_id,feed_photo_id,child_id,embedding,candidates,decision,box,det)
+                    VALUES (:id,:org_id,:feed_photo_id,:child_id,:embedding,'[]','auto','[0,0,1,1]',1)"""), face)
+                connection.execute(text("""INSERT INTO face_gallery(id,org_id,child_id,embedding,source,source_face_id)
+                    VALUES (:id,:org_id,:child_id,:embedding,:source,:source_face_id)"""), gallery)
+    for uid in [*members, seed.PARENT_OTHER]:
+        user = backend.users.get_user(uid)
+        child_id = seed.CHILD if user.org_id == seed.ORG else seed.NEIGHBORHOOD_CHILD
+        video = {"id": uuid4(), "org_id": user.org_id, "child_id": child_id, "requester_id": uid,
+                 "status": "done", "photo_ids": [next(iter(owned_photos))] * 3, "created_at": signup.now(),
+                 "storage_path": media.save(b"[TEST] video", {"extension": "mp4"}), "size_bytes": 12, "error": None}
+        with backend.growth_videos.session(child_id) as videos:
+            videos.save(video)
+    aliases = {"daily_notes": "notes", "daily_note_inputs": "note_inputs", "request_messages": "messages", "consultation_bookings": "bookings"}
+    kept = ["class_photos", "daily_notes", "daily_note_inputs", "requests", "request_messages", "consultation_bookings", "consultation_notes", "memories"]
+    tables = kept + ["feed_posts", "feed_photos", "class_photo_faces", "face_gallery", "feed_comments", "feed_likes",
+                     "growth_videos", "accounts", "users", "events", "phone_verifications"]
+    def snapshot():
+        return deepcopy({t: sorted(rows(mode, aliases.get(t, t) if mode == "mock" else t), key=repr) for t in tables})
+    before = snapshot()
+    children_before = {c["id"] for c in rows(mode, "children")}
+    files_before = {p: p.read_bytes() for p in tmp_path.rglob("*") if p.is_file()}
+    for org in (seed.ORG, seed.NEIGHBORHOOD_ORG):
+        org_model._cache[org] = object()
+    if failure:
+        target, name = (store, "add_event") if mode == "mock" and failure == "member_withdrawn" else (backend.feed, "record")
+        original = getattr(target, name)
+        def fail(*args, **kwargs):
+            if failure in args:
+                raise RuntimeError("[TEST] 탈퇴 이력 저장 실패")
+            return original(*args, **kwargs)
+        monkeypatch.setattr(target, name, fail)
+    response = withdraw(client, person["account_token"], password=PASSWORD)
+    if failure:
+        error(response, 500, "INTERNAL_ERROR")
+        assert snapshot() == before
+        assert {p: p.read_bytes() for p in tmp_path.rglob("*") if p.is_file()} == files_before
+        assert backend.accounts.get_account(aid).is_active
+        return
+    assert response.status_code == 204, response.text
+    after = snapshot()
+    assert all(after[t] == before[t] for t in kept)
+    assert {c["id"] for c in rows(mode, "children")} == children_before
+    assert all(org not in org_model._cache for org in (seed.ORG, seed.NEIGHBORHOOD_ORG))
+    assert not owned_photos.intersection(p["id"] for p in after["feed_photos"])
+    assert not [f for f in after["class_photo_faces"] if f["feed_photo_id"] in owned_photos]
+    removed_faces = {f["id"] for f in before["class_photo_faces"] if f["feed_photo_id"] in owned_photos}
+    assert not [g for g in after["face_gallery"] if g["source_face_id"] in removed_faces]
+    assert any(g["source_face_id"] == face["id"] for g in after["face_gallery"])
+    if mode == "db":
+        assert not [t for t in rows(mode, "feed_photo_children") if t["photo_id"] in owned_photos]
+    for table, column in (("feed_comments", "author_id"), ("feed_likes", "user_id"), ("growth_videos", "requester_id")):
+        assert after[table] == [r for r in before[table] if r[column] not in members]
+    gone = {p["storage_path"] for p in before["feed_photos"] if p["id"] in owned_photos}
+    gone.update(v["storage_path"] for v in before["growth_videos"] if v["requester_id"] in members)
+    assert all(not media.path(name).exists() for name in gone)
+    assert all(p.read_bytes() == data for p, data in files_before.items() if p not in {media.path(n) for n in gone})
+    for item, org in zip(own, (seed.ORG, seed.NEIGHBORHOOD_ORG)):
+        if org == seed.ORG:
+            assert item["id"] not in {p["id"] for p in client.get(BASE + f"/organizations/{org}/posts", headers=teacher).json()["items"]}
+        assert next(p for p in after["feed_posts"] if str(p["id"]) == item["id"])["deleted_at"]
+        assert any(e["action"] == "feed_post_deleted" and e["detail"].get("post_id") == item["id"]
+                   and e["detail"].get("reason") == "withdrawn" for e in after["events"])
+    assert client.get(BASE + f"/posts/{other['id']}", headers=teacher).json()["post"]["id"] == other["id"]

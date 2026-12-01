@@ -6,7 +6,7 @@ from types import SimpleNamespace
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 
-from app.core import signup, sms
+from app.core import media, signup, sms
 from app.core.constants import CONSENT_VERSION, SIGNUP_PHONE_MESSAGE, SIGNUP_PHONE_WINDOW_SECONDS
 from app.core.db import transaction
 from app.core.errors import ApiError
@@ -58,10 +58,30 @@ def unlink_kakao(account_id):
         connection.execute(text("UPDATE accounts SET kakao_id=NULL WHERE id=:id"), {"id": account_id})
 
 
+def _delete_content(connection, member):
+    from agents.photos.org_model import forget
+    from app.modules.feed.feed import soft_delete
+    user, key = SimpleNamespace(**member), {"user": member["id"]}
+    posts = list(connection.scalars(text("SELECT id FROM feed_posts WHERE author_id=:user AND deleted_at IS NULL FOR UPDATE"), key))
+    for post_id in posts:
+        soft_delete(connection, user, post_id, reason="withdrawn")
+    photo_ids = list(connection.scalars(text("""SELECT p.id FROM feed_photos p
+        JOIN feed_posts f ON f.id=p.post_id WHERE f.author_id=:user"""), key))
+    connection.execute(text("DELETE FROM feed_photo_children WHERE photo_id=ANY(:ids)"), {"ids": photo_ids})
+    # 사진 삭제의 FK CASCADE로 얼굴 행과 그 얼굴에서 만든 학습 자료도 지워요.
+    names = list(connection.scalars(text("DELETE FROM feed_photos WHERE id=ANY(:ids) RETURNING storage_path"), {"ids": photo_ids}))
+    if photo_ids:
+        forget(user.org_id)
+    connection.execute(text("DELETE FROM feed_comments WHERE author_id=:user"), key)
+    connection.execute(text("DELETE FROM feed_likes WHERE user_id=:user"), key)
+    return names + list(connection.scalars(text("DELETE FROM growth_videos WHERE requester_id=:user RETURNING storage_path"), key))
+
+
 def withdraw(account_id, password=None):
     from app.maintenance.withdraw_child import clear_faces
     from app.modules.feed.feed import record
     from app.modules.photos.class_photos import lock_org
+    names = []
     with transaction() as connection:
         account = _locked_account(connection, account_id)
         key = {"account": account_id}
@@ -76,6 +96,8 @@ def withdraw(account_id, password=None):
                           AND account_id IS DISTINCT FROM CAST(:account AS uuid))
         """), {**key, "org": m["org_id"]}) for m in members)
         signup.check_withdrawal(account, password, last)
+        for member in members:
+            names.extend(_delete_content(connection, member))
         children = list(connection.execute(text("""
             SELECT DISTINCT c.id,c.org_id FROM children c JOIN child_guardians g
             ON (g.child_id,g.org_id)=(c.id,c.org_id) JOIN users u ON (u.id,u.org_id)=(g.user_id,g.org_id)
@@ -102,6 +124,7 @@ def withdraw(account_id, password=None):
             WHERE id=:account"""), key)
         for member in members:
             record(connection, SimpleNamespace(**member), "member_withdrawn")
+    media.remove_files(names)
 
 
 def _phone_lock(connection, phone):
