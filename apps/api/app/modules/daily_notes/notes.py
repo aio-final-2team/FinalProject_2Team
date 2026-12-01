@@ -7,7 +7,7 @@ from uuid import uuid4
 
 from sqlalchemy import text
 
-from app.core import scope
+from app.core import note_activities, scope
 from app.core.config import settings
 from app.core.db import transaction
 from app.core.photos import profile_view
@@ -23,6 +23,35 @@ from app.modules.daily_notes.runner import requeued
 from app.modules.notifications.notifications import enqueue
 
 input_in_scope = scope.note_input_in_scope
+
+
+def suggest_activities(user, classroom_id, body):
+    values = {"org": user.org_id, "class": classroom_id, "user": user.id,
+              "today": datetime.now(KST).date(), "day": body.note_date, "ids": body.photo_ids}
+    with transaction() as connection:
+        classroom = connection.execute(text("SELECT * FROM classrooms WHERE id=:class AND org_id=:org"),
+                                       values).mappings().one_or_none()
+        scope._checked(user, classroom, classroom is not None, "classroom", classroom_id)
+        homeroom = connection.scalar(text("""SELECT EXISTS (SELECT 1 FROM classroom_staff
+            WHERE org_id=:org AND classroom_id=:class AND user_id=:user AND is_homeroom
+              AND (valid_from IS NULL OR valid_from<=:today) AND (valid_to IS NULL OR valid_to>=:today))"""), values)
+        virtual = connection.scalar(text("SELECT is_virtual FROM organizations WHERE id=:org"), values)
+        note_activities.suggest_access(user.role, homeroom, virtual)
+        rows = connection.execute(text("SELECT * FROM class_photos WHERE org_id=:org AND id=ANY(:ids)"),
+                                  values).mappings()
+        by_id = {row["id"]: dict(row) for row in rows}
+        photos = [by_id[key] for key in body.photo_ids if key in by_id]
+        note_activities.validate_suggest_photos(body, photos, user.org_id, classroom_id)
+        records = list(connection.scalars(text("""SELECT body FROM daily_records
+            WHERE org_id=:org AND classroom_id=:class AND note_date=:day AND deleted_at IS NULL
+            ORDER BY child_id,created_at,id"""), values))
+        names = list(connection.scalars(text("SELECT display_name FROM children WHERE org_id=:org"), values))
+    result, provider = note_activities.suggest(body, photos, records, names)
+    from app.modules.feed.feed import record as record_event
+    with transaction() as connection:
+        record_event(connection, user, "note_activities_suggested", photo_count=len(photos),
+                     activity_count=len(result.activities), provider=provider)
+    return result
 
 
 def reply(user, note_id, body, background_tasks, trace_id):

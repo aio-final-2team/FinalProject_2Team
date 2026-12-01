@@ -11,10 +11,34 @@ from app.core.care import missed_request_check, note_content, note_result
 from app.core.constants import LATE_NOTE_REQUEST_NOTICE, NOTE_REQUEST_TYPES
 from app.core.config import settings
 from app.core.note_activities import cover_photo_ids, validate_covers
+from app.core import note_activities
 from app.core.schedule import KST, due_at
 from app.mock import care, seed, store
 from app.mock.records import NoteInput, Note
 from app.mock import daily_records
+
+
+def suggest_activities(user, classroom_id, body):
+    with store._lock:
+        state = store.state()
+        classroom = state.classrooms.get(classroom_id)
+        if classroom is None or classroom.org_id != user.org_id:
+            store.deny(user)
+        today = store.now().date()
+        homeroom = any(s.user_id == user.id and s.classroom_id == classroom_id and s.is_homeroom
+                       and (s.valid_from is None or s.valid_from <= today)
+                       and (s.valid_to is None or s.valid_to >= today) for s in state.classroom_staff)
+        note_activities.suggest_access(user.role, homeroom, state.organizations[user.org_id].get("is_virtual", False))
+        photos = [dict(state.class_photos[key]) for key in body.photo_ids if key in state.class_photos]
+        note_activities.validate_suggest_photos(body, photos, user.org_id, classroom_id)
+        records = [row["body"] for row in daily_records._rows(user.org_id, classroom_id, body.note_date)]
+        names = [c.display_name for c in state.children.values() if c.org_id == user.org_id]
+    result, provider = note_activities.suggest(body, photos, records, names)
+    from app.mock.feed import record
+    with store._lock:
+        record(user, "note_activities_suggested", photo_count=len(photos), activity_count=len(result.activities),
+               provider=provider)
+    return result
 
 
 def note_in_scope(user, note_id):

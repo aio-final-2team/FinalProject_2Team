@@ -15,6 +15,7 @@ from app.api.schemas.common import errors
 from app.core.auth import CurrentUser, current_user as note_user, require_roles as note_roles
 from app.core.constants import DOCUMENT_SIZE_MESSAGE, MAX_DOCUMENT_BYTES
 from app.core.errors import ApiError
+from app.core.note_activities import ActivitySuggestIn, ActivitySuggestions
 from app import backend
 
 # 자료 쓰기·상세도 DB 모드에서 연결했어요(T20). 두 모드 모두 역할만 확인하고 backend.documents를 그때그때 불러요.
@@ -38,6 +39,13 @@ def notification_read(notification_id: int, user: CurrentUser = Depends(note_use
 @router.get("/classrooms/{classroom_id}/children", response_model=ChildList, responses=errors(401, 403, 404, 422))
 def classroom_children(classroom_id: UUID, user: CurrentUser = Depends(note_roles("teacher", "director"))):
     return backend.notes.classroom_children(user, classroom_id)
+
+
+@router.post("/classrooms/{classroom_id}/note-activities/suggest", response_model=ActivitySuggestions,
+             responses=errors(401, 403, 404, 422, 503))
+def suggest_activities(classroom_id: UUID, body: ActivitySuggestIn,
+                       user: CurrentUser = Depends(note_roles("teacher", "director"))):
+    return backend.notes.suggest_activities(user, classroom_id, body)
 
 
 @router.post("/daily-notes/drafts", status_code=202, response_model=DraftResponse,

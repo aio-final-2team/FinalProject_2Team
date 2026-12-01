@@ -1,11 +1,21 @@
 """[TEST] 활동 묶음 초안·사진 검사·재생성을 mock·DB 같은 HTTP로 확인해요."""
 
 from datetime import date, timedelta
+from dataclasses import replace
+from io import BytesIO
+import base64
+import json
+import sys
+from threading import Event
+from types import SimpleNamespace
 from uuid import uuid4
 
+from PIL import Image
 import pytest
 from sqlalchemy import text
 
+from agents import llm
+from app.core import media, note_activities as rules
 from app.core.db import transaction
 from app.mock import seed, store
 from tests.integration.api.helpers import BASE, err
@@ -136,3 +146,302 @@ def test_note_activity_cover_scope_and_removal_rejected_with_photo_id(client, te
     err(response, 422, "VALIDATION_FAILED")
     assert response.json()["error"]["details"]["photo_id"] == cover
     assert inputs(note_backend) == []
+
+
+@pytest.fixture
+def suggest_env(note_backend, monkeypatch, tmp_path):
+    monkeypatch.delenv("PHOTO_ACTIVITY_PROVIDER", raising=False)
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    monkeypatch.setenv("LANGSMITH_TRACING", "false")
+    monkeypatch.setattr(media, "settings", replace(media.settings, media_dir=str(tmp_path)))
+    return note_backend
+
+
+def suggest_photo(mode, **changes):
+    key = photo(mode, **changes)
+    path = f"[TEST]/{key}.jpg"
+    if mode == "mock":
+        store.state().class_photos[next(p for p in store.state().class_photos if str(p) == key)]["storage_path"] = path
+    output = BytesIO()
+    exif = Image.Exif()
+    exif[270] = "[TEST] private location"
+    exif[274] = 6
+    exif[34853] = {1: "N", 3: "E"}
+    Image.new("RGB", (1600, 800), (40, 120, 60)).save(output, "JPEG", exif=exif, comment=b"[TEST] private comment")
+    media.path(path).parent.mkdir(parents=True, exist_ok=True)
+    media.path(path).write_bytes(output.getvalue())
+    return key
+
+
+def suggest(client, teacher, ids, *, classroom_id=seed.CLASS_STAR, **changes):
+    return client.post(f"{BASE}/classrooms/{classroom_id}/note-activities/suggest", headers=teacher,
+                       json={"note_date": batch()["note_date"], "photo_ids": ids, **changes})
+
+
+def suggestion_events(mode):
+    if mode == "mock":
+        return [e.detail for e in store.state().events if e.action == "note_activities_suggested"]
+    with transaction() as connection:
+        return list(connection.scalars(text("SELECT detail FROM events WHERE action='note_activities_suggested'")))
+
+
+def model_answer(ids, **changes):
+    return {"activities": [{"title": f"[TEST] 활동 {i}", "text": "[TEST] 활동 장면이에요.",
+                            "photo_ids": ids, "cover_photo_id": ids[0] if ids else None,
+                            "sources": ["photo"], "confirmed": False, **changes} for i in range(3)],
+            "unused_photo_ids": []}
+
+
+def fake_openai(monkeypatch, answer, *, fail=None):
+    seen = {"calls": 0}
+
+    def create(**options):
+        seen.update(options)
+        seen["calls"] += 1
+        if fail is not None:
+            raise fail
+        return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content=answer))])
+
+    def factory(**options):
+        seen["client"] = options
+        return SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=create)))
+
+    import openai
+    monkeypatch.setattr(openai, "OpenAI", factory)
+    monkeypatch.setenv("PHOTO_ACTIVITY_PROVIDER", "openai")
+    return seen
+
+
+@pytest.mark.parametrize("count", [1, 10])
+def test_note_activity_suggest_mock_is_deterministic_and_audits_only_counts(client, teacher, suggest_env, count):
+    ids = [suggest_photo(suggest_env, status="published" if i % 2 else "ready") for i in range(count)]
+    first = suggest(client, teacher, ids, teacher_text="[TEST] 블록으로 탑을 쌓았어요.")
+    assert first.status_code == 200, first.text
+    assert first.json() == suggest(client, teacher, ids, teacher_text="[TEST] 블록으로 탑을 쌓았어요.").json()
+    rows = first.json()["activities"]
+    assert 3 <= len(rows) <= 6 and rows[0]["text"] == "[TEST] 블록으로 탑을 쌓았어요."
+    assert rows[0]["confirmed"] is True and rows[0]["sources"] == ["teacher_text"]
+    assert all(not row["confirmed"] for row in rows[1:])
+    assert {key for row in rows for key in row["photo_ids"]} == set(ids)
+    assert first.json()["unused_photo_ids"] == []
+    events = suggestion_events(suggest_env)
+    assert len(events) == 2
+    assert all({k: v for k, v in event.items() if k != "trace_id"} == {
+        "photo_count": count, "activity_count": len(rows), "provider": "mock"} for event in events)
+
+
+@pytest.mark.parametrize("actor,status", [("teacher_other", 403), ("parent", 403), ("director", 200)])
+def test_note_activity_suggest_requires_own_homeroom_or_director(client, suggest_env, request, actor, status):
+    headers = request.getfixturevalue(actor)
+    response = suggest(client, headers, [suggest_photo(suggest_env)])
+    assert response.status_code == status, response.text
+
+
+@pytest.mark.parametrize("assignment", ["assistant", "expired", "future", "today"])
+def test_note_activity_suggest_checks_homeroom_period_today(client, teacher, suggest_env, assignment):
+    today = store.now().date()
+    start = today + timedelta(days=1) if assignment == "future" else today - timedelta(days=2)
+    end = start if assignment == "future" else today - timedelta(days=1) if assignment == "expired" else today
+    if suggest_env == "mock":
+        row = next(s for s in store.state().classroom_staff if s.user_id == seed.TEACHER)
+        row.is_homeroom, row.valid_from, row.valid_to = assignment != "assistant", start, end
+    else:
+        with transaction() as connection:
+            connection.execute(text("UPDATE classroom_staff SET is_homeroom=:home,valid_from=:start,valid_to=:end "
+                                    "WHERE user_id=:id AND classroom_id=:class"),
+                               {"home": assignment != "assistant", "start": start, "end": end,
+                                "id": seed.TEACHER, "class": seed.CLASS_STAR})
+    # 사진 날짜가 과거여도 배정은 오늘을 기준으로 검사해요.
+    yesterday = today - timedelta(days=1)
+    response = suggest(client, teacher, [suggest_photo(suggest_env, taken_on=yesterday)], note_date=str(yesterday))
+    assert response.status_code == (200 if assignment == "today" else 403), response.text
+
+
+def test_note_activity_suggest_other_org_and_missing_class_return_404(client, director, suggest_env):
+    for classroom in (seed.NEIGHBORHOOD_CLASS, uuid4()):
+        err(suggest(client, director, [str(uuid4())], classroom_id=classroom), 404, "NOT_FOUND")
+
+
+def test_note_activity_suggest_real_org_rejected_before_provider_or_file_read(client, teacher, suggest_env, monkeypatch):
+    if suggest_env == "mock":
+        store.state().organizations[seed.ORG]["is_virtual"] = False
+    else:
+        with transaction() as connection:
+            connection.execute(text("UPDATE organizations SET is_virtual=false WHERE id=:id"), {"id": seed.ORG})
+    monkeypatch.setattr(rules, "suggest", lambda *args: pytest.fail("[TEST] 실제 원에서 공급자를 부르면 안 돼요"))
+    response = suggest(client, teacher, [str(uuid4())])
+    err(response, 403, "PHOTO_AI_VIRTUAL_ONLY")
+    assert response.json()["error"]["message"] == "실제 원 사진은 아직 AI로 보내지 않아요."
+    assert suggestion_events(suggest_env) == []
+
+
+@pytest.mark.parametrize("kind", ["other_class", "other_date", "other_org", "blurry", "processing", "removed", "missing"])
+def test_note_activity_suggest_rejects_out_of_scope_and_unready_photos(client, teacher, suggest_env, monkeypatch, kind):
+    changes = {"other_class": {"classroom_id": seed.CLASS_SUN},
+               "other_date": {"taken_on": store.now().date() - timedelta(days=1)},
+               "other_org": {"org_id": seed.NEIGHBORHOOD_ORG, "classroom_id": seed.NEIGHBORHOOD_CLASS},
+               "blurry": {"status": "blurry"}, "processing": {"status": "processing"},
+               "removed": {"status": "removed"}, "missing": {}}[kind]
+    key = str(uuid4()) if kind == "missing" else photo(suggest_env, **changes)
+    monkeypatch.setattr(rules, "suggest", lambda *args: pytest.fail("[TEST] 사진 검사 뒤에만 공급자를 불러요"))
+    response = suggest(client, teacher, [photo(suggest_env), key])
+    err(response, 422, "VALIDATION_FAILED")
+    assert response.json()["error"]["details"]["photo_id"] == key
+    assert suggestion_events(suggest_env) == []
+
+
+@pytest.mark.parametrize("kind", ["empty", "eleven", "duplicate", "bad_id", "future", "long_text"])
+def test_note_activity_suggest_validates_request(client, teacher, suggest_env, kind):
+    key = str(uuid4())
+    ids = {"empty": [], "eleven": [str(uuid4()) for _ in range(11)], "duplicate": [key, key],
+           "bad_id": ["bad"], "future": [key], "long_text": [key]}[kind]
+    changes = {"note_date": str(store.now().date() + timedelta(days=1))} if kind == "future" else {}
+    if kind == "long_text":
+        changes["teacher_text"] = "가" * 1001
+    err(suggest(client, teacher, ids, **changes), 422, "VALIDATION_FAILED")
+    assert suggestion_events(suggest_env) == []
+
+
+def test_note_activity_suggest_openai_resizes_strips_metadata_masks_text_and_filters_ids(
+        client, teacher, suggest_env, monkeypatch):
+    ids = [suggest_photo(suggest_env) for _ in range(2)]
+    before = {p.name: p.read_bytes() for p in media.path("[TEST]").iterdir()}
+    answer = model_answer([ids[0], str(uuid4()), "invalid-id"], sources=["photo"], confirmed=True)
+    answer["activities"][0]["cover_photo_id"] = str(uuid4())
+    seen = fake_openai(monkeypatch, json.dumps(answer))
+    monkeypatch.setenv("LLM_MODEL_PHOTO", "[TEST] photo-model")
+    name = store.state().children[seed.CHILD].display_name
+    record_body = f"[TEST] {name}와 블록 놀이, 연락 010-1234-5678, test@example.org"
+    if suggest_env == "mock":
+        records = store.state().daily_records
+        key = uuid4()
+        records[key] = {"id": key, "org_id": seed.ORG, "classroom_id": seed.CLASS_STAR, "child_id": seed.CHILD,
+                        "note_date": store.now().date(), "body": record_body, "deleted_at": None, "created_at": store.now()}
+        records[uuid4()] = {**records[key], "body": "[TEST] 삭제된 비밀 기록", "deleted_at": store.now()}
+        records[uuid4()] = {**records[key], "body": "[TEST] 다른 날짜 비밀 기록", "note_date": date(2020, 1, 1)}
+        records[uuid4()] = {**records[key], "body": "[TEST] 다른 반 비밀 기록", "classroom_id": seed.CLASS_SUN}
+    else:
+        with transaction() as connection:
+            for classroom, child, day, body, deleted in [
+                (seed.CLASS_STAR, seed.CHILD, store.now().date(), record_body, None),
+                (seed.CLASS_STAR, seed.CHILD, store.now().date(), "[TEST] 삭제된 비밀 기록", store.now()),
+                (seed.CLASS_STAR, seed.CHILD, date(2020, 1, 1), "[TEST] 다른 날짜 비밀 기록", None),
+                (seed.CLASS_SUN, seed.CHILD_OTHER, store.now().date(), "[TEST] 다른 반 비밀 기록", None)]:
+                connection.execute(text("""INSERT INTO daily_records(org_id,classroom_id,child_id,note_date,body,author_id,deleted_at)
+                    VALUES (:org,:class,:child,:day,:body,:author,:deleted)"""),
+                    {"org": seed.ORG, "class": classroom, "child": child, "day": day, "body": body,
+                     "author": seed.TEACHER, "deleted": deleted})
+    response = suggest(client, teacher, ids, teacher_text=record_body)
+    assert response.status_code == 200, response.text
+    assert seen["calls"] == 1 and seen["client"] == {"timeout": 30.0, "max_retries": 0}
+    assert seen["model"] == "[TEST] photo-model" and seen["response_format"] == {"type": "json_object"}
+    content = seen["messages"][1]["content"]
+    payload = json.loads(content[0]["text"])
+    assert payload["photo_ids"] == ids and len(payload["daily_records"]) == 1
+    assert name not in content[0]["text"] and "010-1234-5678" not in content[0]["text"]
+    assert "test@example.org" not in content[0]["text"]
+    assert "○○" in payload["teacher_text"] and "[전화번호]" in payload["daily_records"][0]
+    images = [part for part in content if part["type"] == "image_url"]
+    assert len(images) == 2
+    for part in images:
+        prefix, encoded = part["image_url"]["url"].split(",", 1)
+        assert prefix == "data:image/jpeg;base64"
+        with Image.open(BytesIO(base64.b64decode(encoded))) as image:
+            assert image.format == "JPEG" and image.size == (512, 1024)
+            assert not image.getexif() and not image.info.get("comment") and "icc_profile" not in image.info
+    assert {p.name: p.read_bytes() for p in media.path("[TEST]").iterdir()} == before
+    result = response.json()
+    assert all(row["photo_ids"] == [ids[0]] and row["confirmed"] is False for row in result["activities"])
+    assert result["activities"][0]["cover_photo_id"] is None
+    assert result["unused_photo_ids"] == [ids[1]]
+    assert suggestion_events(suggest_env)[0]["provider"] == "openai"
+
+
+@pytest.mark.parametrize("failure", ["missing_key", "timeout", "invalid_json", "invalid_shape", "unsupported_provider"])
+def test_note_activity_suggest_provider_failures_are_503_without_success_event(
+        client, teacher, suggest_env, monkeypatch, failure):
+    key = suggest_photo(suggest_env)
+    if failure == "missing_key":
+        monkeypatch.setenv("PHOTO_ACTIVITY_PROVIDER", "openai")
+    elif failure == "unsupported_provider":
+        monkeypatch.setenv("PHOTO_ACTIVITY_PROVIDER", "bad")
+    else:
+        fake_openai(monkeypatch, "broken" if failure == "invalid_json" else "{}",
+                    fail=TimeoutError("[TEST] private error") if failure == "timeout" else None)
+    response = suggest(client, teacher, [key])
+    err(response, 503, "AI_UNAVAILABLE")
+    assert response.json()["error"]["message"] == "지금은 활동 글을 제안하지 못해요. 직접 적어 주세요."
+    assert response.json()["error"]["details"] == {} and suggestion_events(suggest_env) == []
+
+
+@pytest.mark.parametrize("kind", ["two", "seven", "long_title", "long_text", "bad_source", "bad_confirmed", "bad_photo_ids"])
+def test_note_activity_suggest_rejects_invalid_model_contract(client, teacher, suggest_env, monkeypatch, kind):
+    key = suggest_photo(suggest_env)
+    answer = model_answer([key])
+    if kind in ("two", "seven"):
+        answer["activities"] = answer["activities"][:2] if kind == "two" else answer["activities"] * 2 + answer["activities"][:1]
+    else:
+        changes = {"long_title": {"title": "가" * 51}, "long_text": {"text": "가" * 501},
+                   "bad_source": {"sources": ["teacher"]}, "bad_confirmed": {"confirmed": "true"},
+                   "bad_photo_ids": {"photo_ids": key}}[kind]
+        answer["activities"][0].update(changes)
+    fake_openai(monkeypatch, json.dumps(answer))
+    err(suggest(client, teacher, [key]), 503, "AI_UNAVAILABLE")
+    assert suggestion_events(suggest_env) == []
+
+
+def test_note_activity_suggest_text_evidence_keeps_confirmation_without_inventing_sources(
+        client, teacher, suggest_env, monkeypatch):
+    key = suggest_photo(suggest_env)
+    answer = model_answer([key], sources=["teacher_text", "daily_record", "photo", "photo"], confirmed=True)
+    fake_openai(monkeypatch, json.dumps(answer))
+    result = suggest(client, teacher, [key], teacher_text="[TEST] 블록으로 탑을 쌓았어요.")
+    assert result.status_code == 200, result.text
+    assert all(row["confirmed"] is True and row["sources"] == ["teacher_text", "photo"]
+               for row in result.json()["activities"])
+    result = suggest(client, teacher, [key])
+    assert result.status_code == 200, result.text
+    assert all(row["confirmed"] is False and row["sources"] == ["photo"] for row in result.json()["activities"])
+
+
+def test_note_activity_suggest_deadline_stops_waiting_without_retry_or_late_event(client, teacher, suggest_env, monkeypatch):
+    key = suggest_photo(suggest_env)
+    entered, release, finished = Event(), Event(), Event()
+
+    def slow(*args):
+        entered.set()
+        release.wait(2)
+        finished.set()
+        return model_answer([key])
+
+    monkeypatch.setenv("PHOTO_ACTIVITY_PROVIDER", "openai")
+    monkeypatch.setattr(rules, "openai_suggest", slow)
+    monkeypatch.setattr(llm, "TIMEOUT_SECONDS", .02)
+    try:
+        err(suggest(client, teacher, [key]), 503, "AI_UNAVAILABLE")
+        assert entered.is_set() and not finished.is_set()
+    finally:
+        release.set()
+        assert finished.wait(1)
+    assert suggestion_events(suggest_env) == []
+
+
+def test_note_activity_suggest_traces_names_only_and_uses_default_model(client, teacher, suggest_env, monkeypatch):
+    key = suggest_photo(suggest_env)
+    seen = fake_openai(monkeypatch, json.dumps(model_answer([key])))
+    monkeypatch.delenv("LLM_MODEL_PHOTO", raising=False)
+    monkeypatch.setenv("LLM_MODEL_DEFAULT", "[TEST] default-model")
+    monkeypatch.setenv("LANGSMITH_TRACING", "true")
+    monkeypatch.setenv("LANGSMITH_API_KEY", "[TEST] fake-key")
+    traces = []
+
+    def traceable(**options):
+        traces.append(options)
+        return lambda func: func
+
+    monkeypatch.setitem(sys.modules, "langsmith", SimpleNamespace(traceable=traceable))
+    monkeypatch.setattr(llm, "traced", lambda *args: pytest.fail("[TEST] 사진·본문 추적을 감싸면 안 돼요"))
+    assert suggest(client, teacher, [key], teacher_text="[TEST] 비밀 본문").status_code == 200
+    assert seen["model"] == "[TEST] default-model" and len(traces) == 1
+    assert traces[0]["process_inputs"]({"text": "[TEST] 비밀", "images": ["[TEST] 사진"]}) == {}
+    assert traces[0]["process_outputs"]({"output": "[TEST] 비밀 답"}) == {}
