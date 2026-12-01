@@ -93,3 +93,10 @@ def current_account(request: Request,
             or (claims.get("kind") == "account" and claims["ver"] != account.token_version)):
         raise ApiError(401, "UNAUTHENTICATED")
     return CurrentAccount(id=account.id, phone=account.phone, display_name=account.display_name)
+
+
+def signup_account(account: CurrentAccount = Depends(current_account),
+                   cred: HTTPAuthorizationCredentials = Depends(_bearer)) -> CurrentAccount:
+    """새 소속을 여는 가입 단계는 계정 토큰으로만 진행해요."""
+    read_scoped_token(cred.credentials, "account", "sub", "ver")
+    return account

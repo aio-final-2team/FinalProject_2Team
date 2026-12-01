@@ -59,7 +59,8 @@ def template(connection):
                 connection.execute(text(f"ALTER TABLE pg_temp.{table} ALTER id SET DEFAULT "
                                         f"md5('qa-source:{table}:' || nextval('pg_temp.qa_{table}_ids'))::uuid"))
         connection.execute(text("SET LOCAL search_path=pg_temp,public"))
-        seed_demo(connection, write_media=False)
+        # 명단은 공용이라 임시 원 견본에 복제하지 않아요. 실제 QA 원을 채운 뒤 각각 연결해요.
+        seed_demo(connection, write_media=False, signup_data=False)
         for seeder in (seed_documents, seed_memories, seed_care_notes, seed_consultations, seed_daily_records):
             seeder(connection)
         connection.execute(text("""UPDATE pg_temp.document_chunks q SET embedding=d.embedding,
@@ -140,6 +141,8 @@ def photos(connection, org):
     seed_neighborhood(connection, qa_id(org["tag"], seed.ORG), lambda value: qa_id(org["tag"], value),
                       region=f"가상동네:{org['tag']}", name=org["name"] + " 이웃원", prefix=org["tag"] + ".",
                       password=settings.qa_password)
+    from db.seeds.org_directory import seed_org_directory
+    seed_org_directory(connection)
 
 
 def seed_qa_orgs(connection):

@@ -10,7 +10,8 @@
     "phone": null,
     "business_no": "0000000001",
     "opened_on": "2026-01-01",
-    "representative_name": "[가상] 대표1"
+    "representative_name": "[가상] 대표1",
+    "organization_id": "00000000-0000-4000-8000-000000000001"
   },
   {
     "id": "5b5e1085-b62c-563b-b0fc-f4d6af3a7ba1",
@@ -23,7 +24,8 @@
     "phone": null,
     "business_no": "0000000002",
     "opened_on": "2026-01-01",
-    "representative_name": "[가상] 대표2"
+    "representative_name": "[가상] 대표2",
+    "organization_id": "16f3ea16-0852-5863-80ae-f154aa978842"
   },
   {
     "id": "8450f48f-144f-5428-81b9-fbd4831359fc",
@@ -36,7 +38,8 @@
     "phone": null,
     "business_no": "0000000003",
     "opened_on": "2026-01-01",
-    "representative_name": "[가상] 대표3"
+    "representative_name": "[가상] 대표3",
+    "organization_id": "d3733c9a-a40e-5661-aab2-e81bec286c82"
   },
   {
     "id": "ef2dfffa-815b-5975-a700-4bbc2db6fa57",
@@ -49,7 +52,8 @@
     "phone": null,
     "business_no": "0000000004",
     "opened_on": "2026-01-01",
-    "representative_name": "[가상] 대표4"
+    "representative_name": "[가상] 대표4",
+    "organization_id": "3585e44b-f314-515e-8958-bad1d09b8c5f"
   },
   {
     "id": "cd09d0c9-daf6-5e4d-b4da-34666d443c15",
@@ -62,7 +66,8 @@
     "phone": null,
     "business_no": "0000000005",
     "opened_on": "2026-01-01",
-    "representative_name": "[가상] 대표5"
+    "representative_name": "[가상] 대표5",
+    "organization_id": "0255b99b-3467-55ec-8299-36a4b5b9e8d1"
   },
   {
     "id": "bb42c2c9-f901-5b7e-9349-d35cf7bccdde",
@@ -75,7 +80,8 @@
     "phone": null,
     "business_no": "0000000006",
     "opened_on": "2026-01-01",
-    "representative_name": "[가상] 대표6"
+    "representative_name": "[가상] 대표6",
+    "organization_id": "3d7b6a61-1c33-51d5-ad84-346f185d981d"
   },
   {
     "id": "91e0c386-a49a-53e6-a370-d60a9a09d9fa",

@@ -29,6 +29,10 @@ def seed_neighborhood(connection, org=seed.ORG, convert=lambda value: value, *, 
                AND detail->>'child_id'=CAST(:child AS text) AND detail->>'withdrawn'='true') ON CONFLICT DO NOTHING""",
     ):
         connection.execute(text(sql), args)
+    if connection.scalar(text("""SELECT EXISTS(SELECT 1 FROM information_schema.columns
+            WHERE table_schema='public' AND table_name='children' AND column_name='birth_date')""")):
+        connection.execute(text("UPDATE children SET birth_date=:birth WHERE id=:child AND birth_date IS NULL"),
+                           {"child": child, "birth": seed.CHILDREN[0]["birth_date"]})
     for item in required_items("parent"):
         connection.execute(text("""INSERT INTO user_consents(org_id,user_id,item,terms_version)
             VALUES (:org,:parent,:item,:version) ON CONFLICT DO NOTHING"""),

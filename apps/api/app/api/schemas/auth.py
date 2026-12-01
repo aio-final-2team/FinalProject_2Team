@@ -1,5 +1,6 @@
 """로그인·내 정보(API 설계 문서 1.2, 3.7)."""
 
+from datetime import date
 from typing import Literal
 from uuid import UUID
 
@@ -26,6 +27,7 @@ class ChildOut(BaseModel):
     id: UUID
     display_name: str
     classroom_id: UUID
+    birth_date: date | None = None
     profile_photo: ProfilePhoto | None = Field(default=None, description="없으면 null. 화면은 이름 글자를 보여 줘요")
 
 

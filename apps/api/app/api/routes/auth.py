@@ -30,6 +30,7 @@ def _me(user) -> MeOut:
                      consents_complete=complete(user),
                      classroom_ids=classroom_ids),
         children=[ChildOut(id=c.id, display_name=c.display_name, classroom_id=c.classroom_id,
+                           birth_date=getattr(c, "birth_date", None),
                            profile_photo=getattr(c, "profile_photo", None)) for c in children],
         memberships=backend.accounts.memberships(user.account_id, user_id=user.id),
     )

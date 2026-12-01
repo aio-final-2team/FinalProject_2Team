@@ -97,7 +97,7 @@ def teachers_of(org_id: UUID, on: date | None = None) -> list[dict]:
 def children_of(parent_id: UUID) -> list[SimpleNamespace]:
     with transaction() as connection:
         rows = connection.execute(text("""
-            SELECT c.id, c.display_name, c.classroom_id, c.profile_photo_path FROM children c
+            SELECT c.id, c.display_name, c.classroom_id, c.birth_date, c.profile_photo_path FROM children c
             JOIN child_guardians g ON (g.child_id, g.org_id)=(c.id, c.org_id)
             JOIN users u ON (u.id, u.org_id)=(g.user_id, g.org_id)
             WHERE u.id=:id AND u.role='parent' AND u.is_active ORDER BY c.id
