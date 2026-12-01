@@ -6,7 +6,7 @@
 /apps/web/            @sungju920
 /agents/              @youngmin-0707
 /data/                @youngmin-0707
-/infra/               @glory-mint
-/tools/               @glory-mint
-/compose.yaml         @glory-mint
-/.github/workflows/   @glory-mint
+/infra/               @twlaude
+/tools/               @youngmin-0707
+/compose.yaml         @twlaude
+/.github/workflows/   @twlaude
