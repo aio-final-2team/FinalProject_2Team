@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useLocation, useNavigate } from "react-router";
+import { Link, useLocation, useNavigate } from "react-router";
 import { HOME, useSession } from "@/app/session";
 import { SubButton } from "@/components/Dock";
 import { useToast } from "@/components/Toast";
@@ -63,9 +63,12 @@ function Start({ account }: { account: NonNullable<ReturnType<typeof useSession>
       {invites > 0 && <p className="rounded-md bg-tint px-3 py-2.5 text-footnote font-medium text-accent-ink">내 번호로 온 초대가 {invites}건 있어요. 받은 코드를 넣어 주세요.</p>}
       <FormError>{err}</FormError>
       <section aria-label="들어오는 방법" className="grid gap-2">
-        <ChoiceCard to="/signup/join" title="초대 코드가 있어요" sub="선생님과 보호자는 원에서 받은 코드로 들어와요." />
-        <ChoiceCard to="/signup/director" title="원장이에요" sub="원을 찾아 새로 열어요." />
+        <ChoiceCard to="/signup/join?as=parent" title="학부모예요" sub="아이 초대 코드로 들어와요." />
+        <ChoiceCard to="/signup/join?as=teacher" title="선생님이에요" sub="원장님께 받은 초대 코드로 들어와요." />
       </section>
+      <Link to="/signup/director" className="mx-auto mt-1 flex h-11 items-center text-footnote font-semibold text-accent-ink">
+        원장이에요 · 원 열기
+      </Link>
       <button type="button" onClick={() => { signOut(); nav("/login", { replace: true }); }} className="mx-auto mt-2 text-footnote font-semibold text-ink2">
         로그아웃
       </button>

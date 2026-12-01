@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useNavigate } from "react-router";
+import { useNavigate, useSearchParams } from "react-router";
 import { joinWithCode } from "@/api/account";
 import { HOME, useSession } from "@/app/session";
 import { PrimaryButton } from "@/components/Dock";
@@ -19,7 +19,10 @@ function Join({ token }: { token: string }) {
   const { acceptLogin } = useSession();
   const [code, setCode] = useState("");
   const [birth, setBirth] = useState("");
-  const [guardian, setGuardian] = useState(false);
+  /* 학부모·선생님을 먼저 골랐으면(as=parent|teacher) 코드 종류를 다시 묻지 않는다 */
+  const as = useSearchParams()[0].get("as");
+  const [guardianBox, setGuardian] = useState(false);
+  const guardian = as ? as === "parent" : guardianBox;
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState<string | null>(null);
@@ -56,15 +59,17 @@ function Join({ token }: { token: string }) {
     );
 
   return (
-    <AccountShell title="초대 코드를 넣어 주세요" sub="원에서 받은 8자리 코드예요." back={{ to: "/signup/start", label: "이전" }}>
+    <AccountShell title="초대 코드를 넣어 주세요" sub={as === "parent" ? "원에서 받은 8자리 코드와 아이 생년월일이 필요해요." : "원에서 받은 8자리 코드예요."} back={{ to: "/signup/start", label: "이전" }}>
       <form className="grid gap-4" onSubmit={(e) => { e.preventDefault(); submit(); }}>
         <Field label="초대 코드">
           <input value={code} onChange={(e) => setCode(e.target.value)} autoCapitalize="characters" autoComplete="off" spellCheck={false} maxLength={9} placeholder="8자리" className={`${FIELD} font-semibold tracking-[0.25em]`} autoFocus />
         </Field>
-        <label className="flex min-h-11 items-center gap-2.5 text-callout">
-          <input type="checkbox" checked={guardian} onChange={(e) => setGuardian(e.target.checked)} className="size-5 accent-[var(--accent)]" />
-          보호자 코드예요
-        </label>
+        {!as && (
+          <label className="flex min-h-11 items-center gap-2.5 text-callout">
+            <input type="checkbox" checked={guardianBox} onChange={(e) => setGuardian(e.target.checked)} className="size-5 accent-[var(--accent)]" />
+            보호자 코드예요
+          </label>
+        )}
         {guardian && (
           <Field label="아이 생년월일" hint="초대받은 아이가 맞는지 확인해요.">
             <input type="date" value={birth} onChange={(e) => setBirth(e.target.value)} className={FIELD} />
