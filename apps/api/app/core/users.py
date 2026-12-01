@@ -23,11 +23,12 @@ class User:
     id: UUID
     org_id: UUID
     role: str
-    login_id: str
+    login_id: str | None
     display_name: str
-    password_hash: str
+    password_hash: str | None
     token_version: int
     is_active: bool
+    account_id: UUID | None = None
 
 
 def _user(row):
@@ -44,7 +45,7 @@ def authenticate(login_id: str, password: str) -> User | None:
     with transaction() as connection:
         user = _user(connection.execute(text("SELECT * FROM users WHERE login_id=:login_id"),
                                         {"login_id": login_id}).mappings().one_or_none())
-    active = user is not None and user.is_active
+    active = user is not None and user.is_active and user.password_hash is not None
     password_hash = user.password_hash if active else _DUMMY_PASSWORD_HASH
     try:
         _passwords.verify(password_hash, password)

@@ -35,6 +35,7 @@ class User:
     display_name: str
     token_version: int = 0
     is_active: bool = True
+    account_id: UUID | None = None
 
 
 @dataclass
@@ -171,6 +172,7 @@ class Event:
 
 class _State:
     def __init__(self) -> None:
+        self.accounts = {}
         org = seed.ORG
         self.organizations = {org: {"name": "가상 햇살유치원", "region": seed.NEIGHBORHOOD_REGION},
                               seed.NEIGHBORHOOD_ORG: {"name": seed.NEIGHBORHOOD_NAME, "region": seed.NEIGHBORHOOD_REGION}}

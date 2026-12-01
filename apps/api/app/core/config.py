@@ -33,9 +33,31 @@ class Settings:
     celery_broker_url: str = "redis://redis:6379/0"
     qa_tools: bool = False
     qa_password: str = field(default="", repr=False)
+    sms_provider: str = "mock"
+    business_verifier: str = "mock"
+    nts_api_key: str = field(default="", repr=False)
+    kakao_provider: str = "mock"
+    kakao_rest_api_key: str = field(default="", repr=False)
+    kakao_client_secret: str = field(default="", repr=False)
+    kakao_redirect_uris: tuple[str, ...] = ()
 
 
 def load_settings() -> Settings:
+    sms_provider = os.getenv("SMS_PROVIDER", "mock")
+    business_verifier = os.getenv("BUSINESS_VERIFIER", "mock")
+    kakao_provider = os.getenv("KAKAO_PROVIDER", "mock")
+    if sms_provider != "mock":
+        raise ValueError("SMS_PROVIDER: mock만 지원해요.")
+    if business_verifier not in ("mock", "nts"):
+        raise ValueError("BUSINESS_VERIFIER: mock 또는 nts 필요")
+    if kakao_provider not in ("mock", "kakao"):
+        raise ValueError("KAKAO_PROVIDER: mock 또는 kakao 필요")
+    nts_api_key = os.getenv("NTS_API_KEY", "")
+    kakao_rest_api_key = os.getenv("KAKAO_REST_API_KEY", "")
+    if business_verifier == "nts" and not nts_api_key:
+        raise ValueError("NTS_API_KEY: 국세청 확인에 쓸 키가 필요해요.")
+    if kakao_provider == "kakao" and not kakao_rest_api_key:
+        raise ValueError("KAKAO_REST_API_KEY: 카카오 로그인에 쓸 키가 필요해요.")
     backend = os.getenv("DATA_BACKEND", "mock")
     if backend not in ("mock", "db"):
         raise ValueError("DATA_BACKEND: mock 또는 db 필요")
@@ -91,6 +113,11 @@ def load_settings() -> Settings:
         celery_broker_url=os.getenv("CELERY_BROKER_URL", "redis://redis:6379/0"),
         qa_tools=os.getenv("QA_TOOLS", "") in ("true", "1"),
         qa_password=os.getenv("QA_PASSWORD", ""),
+        sms_provider=sms_provider, business_verifier=business_verifier, nts_api_key=nts_api_key,
+        kakao_provider=kakao_provider, kakao_rest_api_key=kakao_rest_api_key,
+        kakao_client_secret=os.getenv("KAKAO_CLIENT_SECRET", ""),
+        kakao_redirect_uris=tuple(uri.strip() for uri in os.getenv("KAKAO_REDIRECT_URIS", "").split(",")
+                                  if uri.strip()),
     )
 
 
