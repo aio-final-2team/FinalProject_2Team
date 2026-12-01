@@ -326,7 +326,10 @@ def test_signup_lifecycle_withdraw_content_and_preserve_org_records(
         child_id = seed.CHILD if user.org_id == seed.ORG else seed.NEIGHBORHOOD_CHILD
         video = {"id": uuid4(), "org_id": user.org_id, "child_id": child_id, "requester_id": uid,
                  "status": "done", "photo_ids": [next(iter(owned_photos))] * 3, "created_at": signup.now(),
-                 "storage_path": media.save(b"[TEST] video", {"extension": "mp4"}), "size_bytes": 12, "error": None}
+                 "storage_path": f"videos/{uuid4()}.mp4", "size_bytes": 12, "error": None}
+        # 성장 영상 작업이 실제로 쓰는 videos/ 아래에 만들어요.
+        media.path(video["storage_path"]).parent.mkdir(parents=True, exist_ok=True)
+        media.path(video["storage_path"]).write_bytes(b"[TEST] video")
         with backend.growth_videos.session(child_id) as videos:
             videos.save(video)
     aliases = {"daily_notes": "notes", "daily_note_inputs": "note_inputs", "request_messages": "messages", "consultation_bookings": "bookings"}
