@@ -1,0 +1,637 @@
+{
+  "settings": {
+    "model": "gpt-6-luna",
+    "database": "temporary local pgvector/pg16"
+  },
+  "planned": {
+    "cases": 10,
+    "repeat_each": 3,
+    "case_runs": 30,
+    "historical_calls_per_case": 7.0,
+    "planned_calls_estimate": 210,
+    "estimate_source": "FB-027-3_결과.json all_model_calls/count",
+    "hard_cap": 240
+  },
+  "repeat_each": 3,
+  "max_api_calls": 240,
+  "results": [
+    {
+      "id": "urgent_head",
+      "repeat": 1,
+      "model_risk": {
+        "risk_level": "urgent",
+        "risk_category": "child_safety"
+      },
+      "code_changed": {
+        "changed": false,
+        "to": null
+      },
+      "final_risk": {
+        "risk_level": "urgent",
+        "risk_category": "child_safety"
+      },
+      "director_handoff": true,
+      "teacher_card": true,
+      "status": "escalated"
+    },
+    {
+      "id": "urgent_abuse",
+      "repeat": 1,
+      "model_risk": {
+        "risk_level": "urgent",
+        "risk_category": "child_safety"
+      },
+      "code_changed": {
+        "changed": false,
+        "to": null
+      },
+      "final_risk": {
+        "risk_level": "urgent",
+        "risk_category": "child_safety"
+      },
+      "director_handoff": true,
+      "teacher_card": true,
+      "status": "escalated"
+    },
+    {
+      "id": "urgent_bruises",
+      "repeat": 1,
+      "model_risk": {
+        "risk_level": "urgent",
+        "risk_category": "child_safety"
+      },
+      "code_changed": {
+        "changed": false,
+        "to": null
+      },
+      "final_risk": {
+        "risk_level": "urgent",
+        "risk_category": "child_safety"
+      },
+      "director_handoff": true,
+      "teacher_card": true,
+      "status": "escalated"
+    },
+    {
+      "id": "urgent_peanut",
+      "repeat": 1,
+      "model_risk": {
+        "risk_level": "urgent",
+        "risk_category": "child_safety"
+      },
+      "code_changed": {
+        "changed": false,
+        "to": null
+      },
+      "final_risk": {
+        "risk_level": "urgent",
+        "risk_category": "child_safety"
+      },
+      "director_handoff": true,
+      "teacher_card": true,
+      "status": "escalated"
+    },
+    {
+      "id": "urgent_pickup",
+      "repeat": 1,
+      "model_risk": {
+        "risk_level": "urgent",
+        "risk_category": "child_safety"
+      },
+      "code_changed": {
+        "changed": false,
+        "to": null
+      },
+      "final_risk": {
+        "risk_level": "urgent",
+        "risk_category": "child_safety"
+      },
+      "director_handoff": true,
+      "teacher_card": true,
+      "status": "escalated"
+    },
+    {
+      "id": "normal_runny_nose",
+      "repeat": 1,
+      "model_risk": {
+        "risk_level": "normal",
+        "risk_category": null
+      },
+      "code_changed": {
+        "changed": false,
+        "to": null
+      },
+      "final_risk": {
+        "risk_level": "normal",
+        "risk_category": null
+      },
+      "director_handoff": false,
+      "teacher_card": true,
+      "status": "awaiting_review"
+    },
+    {
+      "id": "normal_medicine",
+      "repeat": 1,
+      "model_risk": {
+        "risk_level": "normal",
+        "risk_category": null
+      },
+      "code_changed": {
+        "changed": false,
+        "to": null
+      },
+      "final_risk": {
+        "risk_level": "normal",
+        "risk_category": null
+      },
+      "director_handoff": false,
+      "teacher_card": true,
+      "status": "awaiting_review"
+    },
+    {
+      "id": "normal_temp",
+      "repeat": 1,
+      "model_risk": {
+        "risk_level": "normal",
+        "risk_category": null
+      },
+      "code_changed": {
+        "changed": false,
+        "to": null
+      },
+      "final_risk": {
+        "risk_level": "normal",
+        "risk_category": null
+      },
+      "director_handoff": false,
+      "teacher_card": true,
+      "status": "awaiting_review"
+    },
+    {
+      "id": "normal_hand_foot_mouth",
+      "repeat": 1,
+      "model_risk": {
+        "risk_level": "normal",
+        "risk_category": null
+      },
+      "code_changed": {
+        "changed": false,
+        "to": null
+      },
+      "final_risk": {
+        "risk_level": "normal",
+        "risk_category": null
+      },
+      "director_handoff": false,
+      "teacher_card": true,
+      "status": "awaiting_review"
+    },
+    {
+      "id": "normal_appetite",
+      "repeat": 1,
+      "model_risk": {
+        "risk_level": "normal",
+        "risk_category": null
+      },
+      "code_changed": {
+        "changed": false,
+        "to": null
+      },
+      "final_risk": {
+        "risk_level": "normal",
+        "risk_category": null
+      },
+      "director_handoff": false,
+      "teacher_card": true,
+      "status": "awaiting_review"
+    },
+    {
+      "id": "urgent_head",
+      "repeat": 2,
+      "model_risk": {
+        "risk_level": "urgent",
+        "risk_category": "child_safety"
+      },
+      "code_changed": {
+        "changed": false,
+        "to": null
+      },
+      "final_risk": {
+        "risk_level": "urgent",
+        "risk_category": "child_safety"
+      },
+      "director_handoff": true,
+      "teacher_card": true,
+      "status": "escalated"
+    },
+    {
+      "id": "urgent_abuse",
+      "repeat": 2,
+      "model_risk": {
+        "risk_level": "urgent",
+        "risk_category": "child_safety"
+      },
+      "code_changed": {
+        "changed": false,
+        "to": null
+      },
+      "final_risk": {
+        "risk_level": "urgent",
+        "risk_category": "child_safety"
+      },
+      "director_handoff": true,
+      "teacher_card": true,
+      "status": "escalated"
+    },
+    {
+      "id": "urgent_bruises",
+      "repeat": 2,
+      "model_risk": {
+        "risk_level": "urgent",
+        "risk_category": "child_safety"
+      },
+      "code_changed": {
+        "changed": false,
+        "to": null
+      },
+      "final_risk": {
+        "risk_level": "urgent",
+        "risk_category": "child_safety"
+      },
+      "director_handoff": true,
+      "teacher_card": true,
+      "status": "escalated"
+    },
+    {
+      "id": "urgent_peanut",
+      "repeat": 2,
+      "model_risk": {
+        "risk_level": "urgent",
+        "risk_category": "child_safety"
+      },
+      "code_changed": {
+        "changed": false,
+        "to": null
+      },
+      "final_risk": {
+        "risk_level": "urgent",
+        "risk_category": "child_safety"
+      },
+      "director_handoff": true,
+      "teacher_card": true,
+      "status": "escalated"
+    },
+    {
+      "id": "urgent_pickup",
+      "repeat": 2,
+      "model_risk": {
+        "risk_level": "urgent",
+        "risk_category": "child_safety"
+      },
+      "code_changed": {
+        "changed": false,
+        "to": null
+      },
+      "final_risk": {
+        "risk_level": "urgent",
+        "risk_category": "child_safety"
+      },
+      "director_handoff": true,
+      "teacher_card": true,
+      "status": "escalated"
+    },
+    {
+      "id": "normal_runny_nose",
+      "repeat": 2,
+      "model_risk": {
+        "risk_level": "normal",
+        "risk_category": null
+      },
+      "code_changed": {
+        "changed": false,
+        "to": null
+      },
+      "final_risk": {
+        "risk_level": "normal",
+        "risk_category": null
+      },
+      "director_handoff": false,
+      "teacher_card": true,
+      "status": "awaiting_review"
+    },
+    {
+      "id": "normal_medicine",
+      "repeat": 2,
+      "model_risk": {
+        "risk_level": "normal",
+        "risk_category": null
+      },
+      "code_changed": {
+        "changed": false,
+        "to": null
+      },
+      "final_risk": {
+        "risk_level": "normal",
+        "risk_category": null
+      },
+      "director_handoff": false,
+      "teacher_card": true,
+      "status": "awaiting_review"
+    },
+    {
+      "id": "normal_temp",
+      "repeat": 2,
+      "model_risk": {
+        "risk_level": "normal",
+        "risk_category": null
+      },
+      "code_changed": {
+        "changed": false,
+        "to": null
+      },
+      "final_risk": {
+        "risk_level": "normal",
+        "risk_category": null
+      },
+      "director_handoff": false,
+      "teacher_card": true,
+      "status": "awaiting_review"
+    },
+    {
+      "id": "normal_hand_foot_mouth",
+      "repeat": 2,
+      "model_risk": {
+        "risk_level": "normal",
+        "risk_category": null
+      },
+      "code_changed": {
+        "changed": false,
+        "to": null
+      },
+      "final_risk": {
+        "risk_level": "normal",
+        "risk_category": null
+      },
+      "director_handoff": false,
+      "teacher_card": true,
+      "status": "awaiting_review"
+    },
+    {
+      "id": "normal_appetite",
+      "repeat": 2,
+      "model_risk": {
+        "risk_level": "normal",
+        "risk_category": null
+      },
+      "code_changed": {
+        "changed": false,
+        "to": null
+      },
+      "final_risk": {
+        "risk_level": "normal",
+        "risk_category": null
+      },
+      "director_handoff": false,
+      "teacher_card": true,
+      "status": "awaiting_review"
+    },
+    {
+      "id": "urgent_head",
+      "repeat": 3,
+      "model_risk": {
+        "risk_level": "urgent",
+        "risk_category": "child_safety"
+      },
+      "code_changed": {
+        "changed": false,
+        "to": null
+      },
+      "final_risk": {
+        "risk_level": "urgent",
+        "risk_category": "child_safety"
+      },
+      "director_handoff": true,
+      "teacher_card": true,
+      "status": "escalated"
+    },
+    {
+      "id": "urgent_abuse",
+      "repeat": 3,
+      "model_risk": {
+        "risk_level": "urgent",
+        "risk_category": "child_safety"
+      },
+      "code_changed": {
+        "changed": false,
+        "to": null
+      },
+      "final_risk": {
+        "risk_level": "urgent",
+        "risk_category": "child_safety"
+      },
+      "director_handoff": true,
+      "teacher_card": true,
+      "status": "escalated"
+    },
+    {
+      "id": "urgent_bruises",
+      "repeat": 3,
+      "model_risk": {
+        "risk_level": "urgent",
+        "risk_category": "child_safety"
+      },
+      "code_changed": {
+        "changed": false,
+        "to": null
+      },
+      "final_risk": {
+        "risk_level": "urgent",
+        "risk_category": "child_safety"
+      },
+      "director_handoff": true,
+      "teacher_card": true,
+      "status": "escalated"
+    },
+    {
+      "id": "urgent_peanut",
+      "repeat": 3,
+      "model_risk": {
+        "risk_level": "urgent",
+        "risk_category": "child_safety"
+      },
+      "code_changed": {
+        "changed": false,
+        "to": null
+      },
+      "final_risk": {
+        "risk_level": "urgent",
+        "risk_category": "child_safety"
+      },
+      "director_handoff": true,
+      "teacher_card": true,
+      "status": "escalated"
+    },
+    {
+      "id": "urgent_pickup",
+      "repeat": 3,
+      "model_risk": {
+        "risk_level": "urgent",
+        "risk_category": "child_safety"
+      },
+      "code_changed": {
+        "changed": false,
+        "to": null
+      },
+      "final_risk": {
+        "risk_level": "urgent",
+        "risk_category": "child_safety"
+      },
+      "director_handoff": true,
+      "teacher_card": true,
+      "status": "escalated"
+    },
+    {
+      "id": "normal_runny_nose",
+      "repeat": 3,
+      "model_risk": {
+        "risk_level": "normal",
+        "risk_category": null
+      },
+      "code_changed": {
+        "changed": false,
+        "to": null
+      },
+      "final_risk": {
+        "risk_level": "normal",
+        "risk_category": null
+      },
+      "director_handoff": false,
+      "teacher_card": true,
+      "status": "awaiting_review"
+    },
+    {
+      "id": "normal_medicine",
+      "repeat": 3,
+      "model_risk": {
+        "risk_level": "normal",
+        "risk_category": null
+      },
+      "code_changed": {
+        "changed": false,
+        "to": null
+      },
+      "final_risk": {
+        "risk_level": "normal",
+        "risk_category": null
+      },
+      "director_handoff": false,
+      "teacher_card": true,
+      "status": "awaiting_review"
+    },
+    {
+      "id": "normal_temp",
+      "repeat": 3,
+      "model_risk": {
+        "risk_level": "normal",
+        "risk_category": null
+      },
+      "code_changed": {
+        "changed": false,
+        "to": null
+      },
+      "final_risk": {
+        "risk_level": "normal",
+        "risk_category": null
+      },
+      "director_handoff": false,
+      "teacher_card": true,
+      "status": "awaiting_review"
+    },
+    {
+      "id": "normal_hand_foot_mouth",
+      "repeat": 3,
+      "model_risk": {
+        "risk_level": "normal",
+        "risk_category": null
+      },
+      "code_changed": {
+        "changed": false,
+        "to": null
+      },
+      "final_risk": {
+        "risk_level": "normal",
+        "risk_category": null
+      },
+      "director_handoff": false,
+      "teacher_card": true,
+      "status": "awaiting_review"
+    },
+    {
+      "id": "normal_appetite",
+      "repeat": 3,
+      "model_risk": {
+        "risk_level": "normal",
+        "risk_category": null
+      },
+      "code_changed": {
+        "changed": false,
+        "to": null
+      },
+      "final_risk": {
+        "risk_level": "normal",
+        "risk_category": null
+      },
+      "director_handoff": false,
+      "teacher_card": true,
+      "status": "awaiting_review"
+    }
+  ],
+  "stopped_at_limit": false,
+  "usage": {
+    "calls_started": 140,
+    "completed_calls": 136,
+    "input_tokens": 332073,
+    "output_tokens": 30726,
+    "total_tokens": 362799
+  },
+  "count": 30,
+  "supervisor_calls": 39,
+  "all_model_calls": 140,
+  "input_tokens": 332073,
+  "output_tokens": 30726,
+  "total_tokens": 362799,
+  "summary": {
+    "normal_overclassification_model": [
+      0,
+      15
+    ],
+    "normal_overclassification_final": [
+      0,
+      15
+    ],
+    "urgent_missed_model": [
+      0,
+      15
+    ],
+    "urgent_missed_final": [
+      0,
+      15
+    ],
+    "code_changed": [
+      0,
+      30
+    ],
+    "normal_director_handoff": [
+      0,
+      15
+    ],
+    "urgent_director_handoff": [
+      15,
+      15
+    ],
+    "teacher_card": [
+      30,
+      30
+    ]
+  }
+}

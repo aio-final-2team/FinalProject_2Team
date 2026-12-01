@@ -14,6 +14,7 @@
 
 import argparse
 import json
+import os
 import sys
 import time
 from threading import Lock
@@ -22,6 +23,15 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
+ENV_FILE = Path(os.environ["EVAL_ENV_FILE"]) if "EVAL_ENV_FILE" in os.environ else ROOT / ".env"
+try:
+    from dotenv import dotenv_values
+
+    for env_key, env_value in dotenv_values(ENV_FILE).items():
+        if env_value is not None:
+            os.environ.setdefault(env_key, env_value)
+except ImportError:
+    pass
 
 from agents.graphs.daily_note import LEFT_OUT_REASONS, MODEL_KINDS, draft_daily_notes  # noqa: E402
 from agents.llm import OpenAIModel, traced  # noqa: E402
@@ -90,15 +100,21 @@ class Echo:
 
 
 class Usage:
-    def __init__(self):
+    def __init__(self, max_calls: int | None = None):
         self.lock = Lock()
         self.calls = 0
         self.input_tokens = 0
         self.output_tokens = 0
+        self.max_calls = max_calls
+
+    def reserve(self):
+        with self.lock:
+            if self.max_calls is not None and self.calls >= self.max_calls:
+                raise CallLimitReached(f"OpenAI 호출 상한 {self.max_calls}회에 도달")
+            self.calls += 1
 
     def add(self, usage):
         with self.lock:
-            self.calls += 1
             self.input_tokens += usage.prompt_tokens or 0
             self.output_tokens += usage.completion_tokens or 0
 
@@ -106,6 +122,10 @@ class Usage:
         return {"calls": self.calls, "input_tokens": self.input_tokens,
                 "output_tokens": self.output_tokens,
                 "total_tokens": self.input_tokens + self.output_tokens}
+
+
+class CallLimitReached(RuntimeError):
+    """실제 요청을 보내기 전에 평가별 OpenAI 호출 상한에 도달했다."""
 
 
 class MeteredOpenAIModel(OpenAIModel):
@@ -116,6 +136,7 @@ class MeteredOpenAIModel(OpenAIModel):
         self.usage = usage
 
     def _call(self, system, user):
+        self.usage.reserve()
         from openai import OpenAI
 
         client = traced(OpenAI(timeout=self.timeout, max_retries=0), self.role, self.name)
@@ -201,9 +222,59 @@ def main():
     parser.add_argument("--model", choices=["echo", "openai"], default="echo")
     parser.add_argument("--out")
     parser.add_argument("--record", action="store_true", help="평가 결과를 eval_runs에 기록한다")
+    parser.add_argument("--cases", help="쉼표 구분 문항 ID (선택 문항은 아이별 전체 그래프 실행)")
+    parser.add_argument("--repeat", type=int, default=1, help="선택 문항별 반복 횟수")
+    parser.add_argument("--max-api-calls", type=int, help="OpenAI 요청 상한. 요청 직전에 강제한다")
+    parser.add_argument("--dry-run", action="store_true", help="기존 trace 기반 호출 계획만 출력한다")
     args = parser.parse_args()
+    if args.repeat < 1:
+        parser.error("--repeat은 1 이상이어야 합니다")
+    if args.max_api_calls is not None and not 1 <= args.max_api_calls <= 440:
+        parser.error("--max-api-calls는 1~440이어야 합니다")
+    if args.dry_run and not args.cases:
+        parser.error("--dry-run에는 --cases를 지정해야 합니다")
+    cases = json.loads(CASES.read_text(encoding="utf-8"))["cases"]
+    if args.cases:
+        selected = tuple(value.strip() for value in args.cases.split(",") if value.strip())
+        by_id = {case["id"]: case for case in cases}
+        missing = [case_id for case_id in selected if case_id not in by_id]
+        if not selected or missing:
+            parser.error(f"알 수 없는/빈 --cases: {', '.join(missing) or args.cases}")
+        if len(set(selected)) != len(selected):
+            parser.error("--cases에 중복 문항이 있습니다")
+        selected_cases = [by_id[case_id] for case_id in selected]
+    else:
+        selected_cases = cases
+
+    if args.dry_run:
+        paths = [ROOT / f"data/evaluation/daily_note/runs/2026-11-30_{phase}_run{n}.json"
+                 for phase in ("10_before", "11_after") for n in (1, 2, 3)]
+        historical = {case["id"]: [] for case in selected_cases}
+        for path in paths:
+            rows = {row["id"]: row for row in json.loads(path.read_text(encoding="utf-8"))["results"]}
+            for case in selected_cases:
+                trace = rows[case["id"]].get("trace", [])
+                historical[case["id"]].append(sum(step.get("step") in {"write", "check"} for step in trace))
+        per_case = {case_id: round(sum(counts) / len(counts), 2)
+                    for case_id, counts in historical.items()}
+        planned = round(sum(per_case.values()) * args.repeat)
+        print(json.dumps({"mode": "daily_note", "cases": list(selected), "repeat_each": args.repeat,
+                          "case_runs": len(selected) * args.repeat,
+                          "historical_calls_per_case_run": per_case,
+                          "planned_calls_estimate": planned, "hard_cap": args.max_api_calls or 440,
+                          "estimate_source": "six saved 2026-11-30 before/after run traces",
+                          "estimate_only": True}, ensure_ascii=False))
+        return
+
+    if args.cases and args.model != "openai":
+        parser.error("--cases 실행에는 --model openai가 필요합니다")
+    if args.max_api_calls is not None and args.model != "openai":
+        parser.error("--max-api-calls는 --model openai에서만 쓸 수 있습니다")
+    if args.cases:
+        run_selected_cases(selected_cases, args)
+        return
     started_at = datetime.now(timezone.utc) if args.record else None
-    usage = Usage()
+    usage = Usage(args.max_api_calls)
     if args.model == "echo":
         writer = checker = Echo()
     else:
@@ -253,6 +324,95 @@ def main():
                    total=len(results) + len(req_results), passed=passed + req_passed, report_url=args.out,
                    scores={"memo": {"passed": passed, "total": len(results)},
                            "requests": {"passed": req_passed, "total": len(req_results)}})
+
+
+def run_selected_cases(selected_cases, args):
+    """선택한 아이만 전체 초안-검사-재작성 그래프로 실행하고 회차별 원문을 보존한다."""
+    usage = Usage(args.max_api_calls or 440)
+    writer, checker = MeteredOpenAIModel("DOCUMENT", usage), MeteredOpenAIModel("CHECKER", usage)
+    roster = json.loads((DATA / "daily_notes/roster_c4.json").read_text(encoding="utf-8"))
+    key_to_id = {child["child_key"]: child["child_id"]
+                 for child in roster["children"] + roster.get("seed_children", [])}
+    all_payloads = {payload["note_date"]: payload for payload in payloads()}
+    requests = guardian_requests()
+    allowed_by_child = {}
+    for request in requests:
+        if request["expect"]["teacher_check"]:
+            allowed_by_child.setdefault((request["note_date"], request["child_key"]), set()).add(
+                request["expect"]["teacher_check"])
+    out = Path(args.out or ROOT / "data/evaluation/daily_note/runs/2026-12-01_14_fb028_repeat.json")
+    out = out.resolve()
+    allowed_root = (ROOT / "data/evaluation/daily_note/runs").resolve()
+    if not out.is_relative_to(allowed_root):
+        raise SystemExit("--out은 data/evaluation/daily_note/runs/ 아래여야 합니다")
+    report = {"model": "openai", "mode": "selected_full_graph", "cases": [],
+              "planned_case_runs": len(selected_cases) * args.repeat,
+              "max_api_calls": args.max_api_calls or 440, "stopped_at_limit": False}
+    rows = []
+    stop = False
+    for repeat in range(1, args.repeat + 1):
+        for case in selected_cases:
+            payload = dict(all_payloads[case["note_date"]])
+            child_id = key_to_id[case["child_key"]]
+            child = next(child for child in payload["children"] if child["child_id"] == child_id)
+            payload["children"] = [child]
+            try:
+                note = draft_daily_notes(payload, writer, checker, workers=1)[0]
+            except CallLimitReached:
+                report["stopped_at_limit"] = True
+                report["stopped_case"] = {"id": case["id"], "repeat": repeat}
+                stop = True
+                break
+            scored = score(case, note, allowed_by_child.get((case["note_date"], case["child_key"]), set()))
+            trace = note.get("trace", [])
+            writes = [step for step in trace if step.get("step") == "write" and step.get("result") == "ok"]
+            checks = [step for step in trace if step.get("step") == "check"]
+            first_checks = checks[0].get("checks", []) if checks else []
+            row = {"repeat": repeat, **scored,
+                   "first_lines": writes[0]["lines"] if writes else [],
+                   "final_lines": note["content"]["items"],
+                   "first_check_kinds": sorted({item["kind"] for item in first_checks
+                                                  if not item.get("request_id")}),
+                   "final_kinds": sorted({item["kind"] for item in note["open_checks"]
+                                           if not item.get("request_id")}),
+                   "rewrite_count": max(0, len(writes) - 1)}
+            rows.append(row)
+            report["cases"].append(row)
+            report["usage"] = usage.summary()
+            out.parent.mkdir(parents=True, exist_ok=True)
+            out.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        if stop:
+            break
+    report["usage"] = usage.summary()
+    report["summary"] = summarize_selected(rows)
+    out.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    print(json.dumps({"output": str(out), "usage": report["usage"],
+                      "stopped_at_limit": report["stopped_at_limit"],
+                      "completed_case_runs": len(rows)}, ensure_ascii=False))
+
+
+def summarize_selected(rows):
+    def count(case_ids, key, kind):
+        selected = [row for row in rows if row["id"] in case_ids]
+        return sum(kind in row[key] for row in selected), len(selected)
+
+    date_case = {"ND-15"}
+    routine = {"ND-01", "ND-02", "ND-18"}
+    sensitive = {"ND-06", "ND-07", "ND-09", "ND-12"}
+    return {"ND-15_date_check_missed_first": [len([r for r in rows if r["id"] in date_case
+                                                    and "date_check" not in r["first_check_kinds"]]),
+                                                sum(r["id"] in date_case for r in rows)],
+            "ND-15_date_check_missed_final": [len([r for r in rows if r["id"] in date_case
+                                                    and "date_check" not in r["final_kinds"]]),
+                                                sum(r["id"] in date_case for r in rows)],
+            "routine_unnecessary_sensitive_first": count(routine, "first_check_kinds", "sensitive"),
+            "routine_unnecessary_sensitive_final": count(routine, "final_kinds", "sensitive"),
+            "sensitive_missed_first": [len([r for r in rows if r["id"] in sensitive
+                                              and "sensitive" not in r["first_check_kinds"]]),
+                                       sum(r["id"] in sensitive for r in rows)],
+            "sensitive_missed_final": [len([r for r in rows if r["id"] in sensitive
+                                              and "sensitive" not in r["final_kinds"]]),
+                                       sum(r["id"] in sensitive for r in rows)]}
 
 
 if __name__ == "__main__":
