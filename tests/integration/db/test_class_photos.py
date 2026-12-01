@@ -18,6 +18,7 @@ from app.core.auth import issue_token
 from app.core.constants import CONSENT_VERSION, MAX_PHOTO_BYTES
 from app.core.db import transaction
 from app.mock import seed, store
+from tests.integration.api.helpers import err
 
 BASE = "/api/v1"
 ROOT = f"{BASE}/classrooms/{seed.CLASS_STAR}/class-photos"
@@ -113,7 +114,7 @@ def test_class_photo_upload_runs_and_groups_before_teacher_publish(photo_env):
     assert day["items"][0]["faces"][0]["child_id"] == str(seed.CHILD)
     assert day["children"] == [{"child_id": str(seed.CHILD), "photo_ids": [day["items"][0]["id"]]}]
     assert photo_env[1].get(BASE + "/class-photos", headers=auth(seed.PARENT)).json() == {"items": []}
-    assert photo_env[1].get(day["items"][0]["file_url"], headers=auth(seed.PARENT)).status_code == 403
+    err(photo_env[1].get(day["items"][0]["file_url"], headers=auth(seed.PARENT)), 404, "NOT_FOUND")
 
 
 def test_class_photo_review_confirm_retrains_next_photo(photo_env, monkeypatch):
@@ -139,7 +140,7 @@ def test_class_photo_correction_removes_confirmed_training_and_family_access(pho
     assert photo_env[1].get(photo["file_url"], headers=auth(seed.PARENT)).status_code == 200
     assert assign(photo_env, photo, None).status_code == 200
     assert not any(g["source"] == "confirmed" for g in gallery(photo_env))
-    assert photo_env[1].get(photo["file_url"], headers=auth(seed.PARENT)).status_code == 403
+    err(photo_env[1].get(photo["file_url"], headers=auth(seed.PARENT)), 404, "NOT_FOUND")
     if photo_env[0] == "mock":
         events = [e.detail for e in store.state().events if e.action == "class_photo_face_decided"]
     else:
@@ -277,7 +278,7 @@ def test_class_photo_withdraw_erases_gallery_tags_candidates_and_cached_model(ph
             seed_demo(connection)
     assert not gallery(photo_env) and seed.ORG not in org_model._cache
     assert all(f["child_id"] != str(seed.CHILD) for p in listing(photo_env)["items"] for f in p["faces"])
-    assert photo_env[1].get(photo["file_url"], headers=auth(seed.PARENT)).status_code == 403
+    err(photo_env[1].get(photo["file_url"], headers=auth(seed.PARENT)), 404, "NOT_FOUND")
     assert assign(photo_env, photo, OTHER).status_code == 409
 
 

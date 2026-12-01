@@ -186,5 +186,5 @@ def file(user, photo_id):
                 {"org": user.org_id, "user": user.id, "class": photo["classroom_id"], "day": photo["taken_on"],
                  "cover": json.dumps([{"cover_photo_id": str(photo_id)}])})
             if not allowed:
-                raise ApiError(403, "FORBIDDEN")
+                raise ApiError(404, "NOT_FOUND")
         return photo

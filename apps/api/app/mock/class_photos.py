@@ -152,7 +152,7 @@ def file(user, photo_id):
                     allowed = True
                     break
             if not allowed:
-                raise ApiError(403, "FORBIDDEN")
+                raise ApiError(404, "NOT_FOUND")
         return dict(photo)
 
 

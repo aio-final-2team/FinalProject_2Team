@@ -516,7 +516,7 @@ def test_note_activity_photos_shared_in_order_only_after_own_child_sent(
     public_params = {"date": batch()["note_date"]}
     assert client.get(BASE + "/daily-notes", headers=parent, params=public_params).json()["items"] == []
     for photo in expected:
-        err(client.get(photo["file_url"], headers=parent), 403, "FORBIDDEN")
+        err(client.get(photo["file_url"], headers=parent), 404, "NOT_FOUND")
     confirm_all(client, teacher, listed)
     sent = client.post(BASE + "/daily-notes/send", headers=teacher, json=batch())
     assert sent.status_code == 200 and sent.json()["sent_count"] == 20
@@ -530,7 +530,7 @@ def test_note_activity_photos_shared_in_order_only_after_own_child_sent(
         assert response.status_code == 200 and response.content == original
         assert response.headers["cache-control"] == "private, no-store"
         assert int(response.headers["content-length"]) == len(original)
-    err(client.get(f"{BASE}/class-photos/{unused}/file", headers=parent), 403, "FORBIDDEN")
+    err(client.get(f"{BASE}/class-photos/{unused}/file", headers=parent), 404, "NOT_FOUND")
     # 대표 사진을 발송해도 가정 공개 목록·사진 상태는 바뀌지 않아요.
     gallery = client.get(BASE + "/class-photos", headers=parent)
     assert gallery.status_code == 200 and gallery.json()["items"] == []
@@ -543,12 +543,16 @@ def test_note_activity_photos_shared_in_order_only_after_own_child_sent(
             with transaction() as connection:
                 connection.execute(text("UPDATE daily_notes SET status=:status WHERE id=:id"),
                                    {"status": status, "id": UUID(own_note["id"])})
-        assert client.get(expected[0]["file_url"], headers=parent).status_code == (403 if status == "ready" else 200)
+        response = client.get(expected[0]["file_url"], headers=parent)
+        if status == "ready":
+            err(response, 404, "NOT_FOUND")
+        else:
+            assert response.status_code == 200
     unlink_guardian(note_photo_env, seed.demo_id("503"), seed.PARENT_OTHER)
-    err(client.get(expected[0]["file_url"], headers=parent_other), 403, "FORBIDDEN")
+    err(client.get(expected[0]["file_url"], headers=parent_other), 404, "NOT_FOUND")
     assert client.get(BASE + "/daily-notes", headers=parent_other, params=public_params).json()["items"] == []
     unlink_guardian(note_photo_env, seed.CHILD, seed.PARENT)
-    err(client.get(expected[0]["file_url"], headers=parent), 403, "FORBIDDEN")
+    err(client.get(expected[0]["file_url"], headers=parent), 404, "NOT_FOUND")
     assert client.get(BASE + "/daily-notes", headers=parent, params=public_params).json()["items"] == []
 
 
@@ -571,8 +575,7 @@ def test_note_activity_photos_drop_deleted_or_out_of_scope_covers_after_send(
     assert all(note["photos"] == [] for note in note_list(client, teacher).json()["items"])
     public = client.get(BASE + "/daily-notes", headers=parent, params={"date": batch()["note_date"]}).json()["items"]
     assert len(public) == 1 and public[0]["photos"] == []
-    err(client.get(f"{BASE}/class-photos/{key}/file", headers=parent),
-        404 if change == "removed" else 403, "NOT_FOUND" if change == "removed" else "FORBIDDEN")
+    err(client.get(f"{BASE}/class-photos/{key}/file", headers=parent), 404, "NOT_FOUND")
 
 
 def test_note_activity_legacy_notes_have_empty_photos(client, teacher, note_photo_env):
