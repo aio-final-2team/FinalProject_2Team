@@ -41,8 +41,9 @@ def check_broker():
 
 
 def publish(job, object_id):
-    from app.worker import daily_note_drafts, request_agent, request_redraft
-    task = {"daily_note": daily_note_drafts, "request": request_agent, "redraft": request_redraft}[job]
+    from app.worker import daily_note_drafts, request_agent, request_redraft, consultation_note
+    task = {"daily_note": daily_note_drafts, "request": request_agent, "redraft": request_redraft,
+            "consultation_note": consultation_note}[job]
     try:
         task.apply_async(args=[str(object_id)], retry=False)
     except Exception as error:
@@ -50,6 +51,9 @@ def publish(job, object_id):
         log.error("작업 전달 실패 job=%s id=%s error_type=%s", job, object_id, type(error).__name__)
         if job == "daily_note":
             from app.modules.daily_notes.runner import queue_failed
+            queue_failed(object_id)
+        elif job == "consultation_note":
+            from app.core.consultation_notes import queue_failed
             queue_failed(object_id)
 
 
@@ -60,5 +64,6 @@ def dispatch(job, object_id, background_tasks):
         from app.modules.daily_notes.runner import run_daily_note_drafts
         from app.modules.requests.redraft import redraft_request
         from app.modules.requests.runner import run_request
+        from app.core.consultation_notes import run as run_consultation_note
         background_tasks.add_task({"daily_note": run_daily_note_drafts, "request": run_request,
-                                   "redraft": redraft_request}[job], object_id)
+                                   "redraft": redraft_request, "consultation_note": run_consultation_note}[job], object_id)

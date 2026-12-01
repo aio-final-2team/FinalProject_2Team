@@ -57,6 +57,8 @@ def test_demo_cli_seeds_consultations_with_linked_requests_cards_slots_and_notif
                 "consult_slots", "done", "approve", 2, 1)
             assert row["card_closed_at"] is not None
             assert row["status"] == ("done" if offset < 0 else "confirmed")
+            assert row["mode"] == ("video" if offset == 0 else "in_person")
+            assert (row["video_room"] is not None) == (offset == 0)
             assert row["request_status"] == ("completed" if offset < 0 else "sent_or_booked")
             assert (row["closed_at"] is not None) == (offset < 0)
             values = {"id": row["request_id"], "parent": parent}

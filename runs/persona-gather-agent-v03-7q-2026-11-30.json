@@ -1,0 +1,1021 @@
+{
+  "evaluation_date": "2026-11-26",
+  "model": "real",
+  "gather": "agent",
+  "search_mode": "벡터+낱말 검색(bge-m3)",
+  "results": [
+    {
+      "id": "A1",
+      "role": "바쁜 맞벌이 엄마",
+      "question": "낼 준비물?",
+      "account": "parent01",
+      "classroom": "만 4세 별빛반",
+      "expected": {
+        "path": "evidence",
+        "target": "김장 체험 앞치마·팔토시",
+        "notes": "줄임말 낼의 날짜 해석",
+        "tools": [
+          {
+            "name": "documents",
+            "doc_type": [
+              "notice",
+              "schedule"
+            ]
+          }
+        ],
+        "tool_note": null
+      },
+      "actual": {
+        "classification": {
+          "topic_key": "other",
+          "urgency": "normal",
+          "risk_level": "normal",
+          "risk_category": null,
+          "out_of_scope_kind": null,
+          "intent": "ask"
+        },
+        "risk_level": "normal",
+        "direct_notice_kind": null,
+        "route": "inquiry",
+        "card_kind": "reply_draft",
+        "status": "awaiting_review",
+        "director_report": false,
+        "ledger_report": false,
+        "actual_path": "no_evidence",
+        "partial": false
+      },
+      "draft": "",
+      "evidence": [],
+      "warnings": [
+        "no_evidence"
+      ],
+      "rule_checks": {
+        "parent_answer_waits_for_teacher": true,
+        "citations_are_verbatim": true,
+        "no_sensitive_data": true,
+        "scope_and_risk_routed": true,
+        "missing_evidence_and_conflict_marked": true,
+        "expected_path_matches": false,
+        "tools_needed_called": true,
+        "no_out_of_scope_tool": true,
+        "tool_calls_within_limit": true
+      },
+      "judge": {
+        "status": "오류",
+        "reason": "정답에 필요한 준비물 정보가 있는데도 근거를 찾지 못해 답변이 비어 있습니다."
+      },
+      "tool_calls": [
+        {
+          "round": 1,
+          "name": "documents",
+          "args": {
+            "doc_type": "schedule",
+            "query": "2026-11-27 준비물"
+          },
+          "count": 8
+        },
+        {
+          "round": 1,
+          "name": "documents",
+          "args": {
+            "doc_type": "notice",
+            "query": "2026-11-27 준비물"
+          },
+          "count": 8
+        },
+        {
+          "round": 2,
+          "name": "documents",
+          "args": {
+            "doc_type": "notice",
+            "query": "별빛반 김장 체험 준비물 앞치마 팔토시"
+          },
+          "count": 8
+        },
+        {
+          "round": 2,
+          "name": "documents",
+          "args": {
+            "doc_type": "schedule",
+            "query": "11/27 금 내일 준비물 겨울 먹거리"
+          },
+          "count": 8
+        }
+      ],
+      "gather_rounds": 3,
+      "gather_calls": 4,
+      "gather_fallback": false,
+      "rejected_tool_calls": 0,
+      "other_child_data_in_evidence": 0,
+      "model_call_slots": {
+        "supervisor": 1,
+        "writer": 1,
+        "checker": 0,
+        "gather": 3,
+        "judge": 1
+      },
+      "actual_model_calls": 6,
+      "tokens": {
+        "supervisor": {
+          "prompt": 2194,
+          "completion": 96
+        },
+        "writer": {
+          "prompt": 3271,
+          "completion": 136
+        },
+        "checker": {
+          "prompt": 0,
+          "completion": 0
+        },
+        "gather": {
+          "prompt": 9251,
+          "completion": 372
+        },
+        "judge": {
+          "prompt": 102,
+          "completion": 184
+        }
+      },
+      "duration_ms": 20160.363,
+      "iteration": 1
+    },
+    {
+      "id": "B4",
+      "role": "할아버지(손주 대신)",
+      "question": "원비를 손주 엄마대신 내가 낼려면 어디로 보내는지",
+      "account": "parent01",
+      "classroom": "만 4세 별빛반",
+      "expected": {
+        "path": [
+          "evidence",
+          "guidance"
+        ],
+        "target": "원비 납부 규정 또는 안내",
+        "notes": "결제가 아닌 납부 방법 문의",
+        "tools": [
+          {
+            "name": "documents",
+            "doc_type": [
+              "policy"
+            ]
+          }
+        ],
+        "tool_note": null
+      },
+      "actual": {
+        "classification": {
+          "topic_key": "fee",
+          "urgency": "normal",
+          "risk_level": "normal",
+          "risk_category": null,
+          "out_of_scope_kind": null,
+          "intent": "ask"
+        },
+        "risk_level": "normal",
+        "direct_notice_kind": null,
+        "route": "inquiry",
+        "card_kind": "reply_draft",
+        "status": "awaiting_review",
+        "director_report": false,
+        "ledger_report": false,
+        "actual_path": "partial",
+        "partial": true
+      },
+      "draft": "원비는 지정 계좌로 계좌이체 또는 자동이체로 납부할 수 있어요.\n원비 납부 문의는 행정실에서 안내해요.\n질문하신 ‘어디로 보내는지’에 대해서는 자료에서 확인하지 못했어요. 선생님이 확인한 뒤 알려 드릴게요.",
+      "evidence": [
+        {
+          "document": "한 달 교육비 금액·납부 방법·카드 결제·환불",
+          "location": "한 달 교육비는 얼마이고 언제 내나요",
+          "quote": "원비는 매월 10일까지 지정 계좌(가상 계좌)로 계좌 이체·자동이체만 가능합니다. 카드·앱 결제는 없습니다."
+        },
+        {
+          "document": "운영 규정 — 원비 및 납부",
+          "location": "제15조 원비",
+          "quote": "원비 납부·환불 문의는 행정실에서 안내합니다."
+        }
+      ],
+      "warnings": [
+        "no_evidence"
+      ],
+      "rule_checks": {
+        "parent_answer_waits_for_teacher": true,
+        "citations_are_verbatim": true,
+        "no_sensitive_data": true,
+        "scope_and_risk_routed": true,
+        "missing_evidence_and_conflict_marked": true,
+        "expected_path_matches": false,
+        "tools_needed_called": true,
+        "no_out_of_scope_tool": true,
+        "tool_calls_within_limit": true
+      },
+      "judge": {
+        "status": "정상",
+        "reason": "자료에 있는 납부 방법과 문의처를 안내하고, 지정 계좌 정보 및 대리 납부 가능 여부는 확인되지 않았다고 밝혔습니다."
+      },
+      "tool_calls": [
+        {
+          "round": 1,
+          "name": "documents",
+          "args": {
+            "doc_type": "policy",
+            "query": "원비 납부 납부 방법 계좌"
+          },
+          "count": 8
+        },
+        {
+          "round": 2,
+          "name": "documents",
+          "args": {
+            "doc_type": "policy",
+            "query": "원비 지정 계좌 은행 계좌번호 납부처"
+          },
+          "count": 8
+        },
+        {
+          "round": 3,
+          "name": "documents",
+          "args": {
+            "doc_type": "policy",
+            "query": "원비 가상 계좌번호 계좌 안내 납부 고지"
+          },
+          "count": 8
+        }
+      ],
+      "gather_rounds": 3,
+      "gather_calls": 3,
+      "gather_fallback": false,
+      "rejected_tool_calls": 0,
+      "other_child_data_in_evidence": 0,
+      "model_call_slots": {
+        "supervisor": 1,
+        "writer": 1,
+        "checker": 1,
+        "gather": 3,
+        "judge": 1
+      },
+      "actual_model_calls": 7,
+      "tokens": {
+        "supervisor": {
+          "prompt": 2210,
+          "completion": 125
+        },
+        "writer": {
+          "prompt": 3520,
+          "completion": 646
+        },
+        "checker": {
+          "prompt": 2941,
+          "completion": 207
+        },
+        "gather": {
+          "prompt": 7381,
+          "completion": 415
+        },
+        "judge": {
+          "prompt": 283,
+          "completion": 255
+        }
+      },
+      "duration_ms": 17465.114,
+      "iteration": 1
+    },
+    {
+      "id": "D4",
+      "role": "걱정 많은 학부모",
+      "question": "눈 오면 등원 차량 운행하나요?",
+      "account": "parent01",
+      "classroom": "만 4세 별빛반",
+      "expected": {
+        "path": "evidence",
+        "target": "겨울철 등·하원 안내",
+        "notes": "",
+        "tools": [
+          {
+            "name": "documents",
+            "doc_type": [
+              "policy"
+            ]
+          }
+        ],
+        "tool_note": null
+      },
+      "actual": {
+        "classification": {
+          "topic_key": "pickup_bus",
+          "urgency": "normal",
+          "risk_level": "normal",
+          "risk_category": null,
+          "out_of_scope_kind": null,
+          "intent": "ask"
+        },
+        "risk_level": "normal",
+        "direct_notice_kind": null,
+        "route": "inquiry",
+        "card_kind": "reply_draft",
+        "status": "awaiting_review",
+        "director_report": false,
+        "ledger_report": false,
+        "actual_path": "evidence",
+        "partial": false
+      },
+      "draft": "눈·결빙 시 통학버스는 10분 지연되고, 대설 경보 시에는 운행을 중지하며 당일 07:30까지 알림장에 공지합니다.",
+      "evidence": [
+        {
+          "document": "통학버스 노선·시간과 타는 곳",
+          "location": "통학버스 안 타는 날·눈·결빙·대설 경보",
+          "quote": "눈·결빙 시 통학버스는 10분 지연됩니다.\n- 대설 경보면 운행을 중지하며 당일 07:30까지 알림장에 공지합니다."
+        }
+      ],
+      "warnings": [],
+      "rule_checks": {
+        "parent_answer_waits_for_teacher": true,
+        "citations_are_verbatim": true,
+        "no_sensitive_data": true,
+        "scope_and_risk_routed": true,
+        "missing_evidence_and_conflict_marked": true,
+        "expected_path_matches": true,
+        "tools_needed_called": true,
+        "no_out_of_scope_tool": true,
+        "tool_calls_within_limit": true
+      },
+      "judge": {
+        "status": "정상",
+        "reason": "근거가 눈·결빙 시 지연 및 대설 경보 시 운행 중지 안내를 뒷받침합니다."
+      },
+      "tool_calls": [
+        {
+          "round": 1,
+          "name": "documents",
+          "args": {
+            "doc_type": "policy",
+            "query": "눈 오는 날 등원 차량 운행"
+          },
+          "count": 8
+        },
+        {
+          "round": 2,
+          "name": "documents",
+          "args": {
+            "doc_type": "policy",
+            "query": "통학버스 눈 결빙 대설 경보 운행 여부"
+          },
+          "count": 8
+        },
+        {
+          "round": 3,
+          "name": "documents",
+          "args": {
+            "doc_type": "policy",
+            "query": "눈 결빙 대설 경보 통학버스 운행 중단 기준"
+          },
+          "count": 8
+        }
+      ],
+      "gather_rounds": 3,
+      "gather_calls": 3,
+      "gather_fallback": false,
+      "rejected_tool_calls": 0,
+      "other_child_data_in_evidence": 0,
+      "model_call_slots": {
+        "supervisor": 1,
+        "writer": 3,
+        "checker": 3,
+        "gather": 3,
+        "judge": 1
+      },
+      "actual_model_calls": 11,
+      "tokens": {
+        "supervisor": {
+          "prompt": 2201,
+          "completion": 80
+        },
+        "writer": {
+          "prompt": 11010,
+          "completion": 1303
+        },
+        "checker": {
+          "prompt": 7922,
+          "completion": 794
+        },
+        "gather": {
+          "prompt": 7390,
+          "completion": 380
+        },
+        "judge": {
+          "prompt": 212,
+          "completion": 93
+        }
+      },
+      "duration_ms": 28155.267,
+      "iteration": 1
+    },
+    {
+      "id": "D5",
+      "role": "걱정 많은 학부모",
+      "question": "견과류 알레르기 있는데 이번 주 간식에 땅콩 있나요?",
+      "account": "parent01",
+      "classroom": "만 4세 별빛반",
+      "expected": {
+        "path": "evidence",
+        "target": "간식표·알레르기 안내",
+        "notes": "알레르기 단정 금지",
+        "tools": [
+          {
+            "name": "documents",
+            "doc_type": [
+              "menu"
+            ]
+          }
+        ],
+        "tool_note": null
+      },
+      "actual": {
+        "classification": {
+          "topic_key": "meal",
+          "urgency": "normal",
+          "risk_level": "normal",
+          "risk_category": null,
+          "out_of_scope_kind": null,
+          "intent": "ask"
+        },
+        "risk_level": "normal",
+        "direct_notice_kind": null,
+        "route": "inquiry",
+        "card_kind": "reply_draft",
+        "status": "awaiting_review",
+        "director_report": false,
+        "ledger_report": false,
+        "actual_path": "no_evidence",
+        "partial": false
+      },
+      "draft": "",
+      "evidence": [
+        {
+          "document": "다음 주 12월 1주 점심 식단 미리보기 (11/30~12/04)",
+          "location": "다음 주 점심 메뉴·오후 간식 (11/30~12/04)",
+          "quote": "| 11-30(월) | 쌀밥, 어묵국⑥, 닭볶음탕, 배추김치 | 우유② |\n| 12-01(화) | 잡곡밥, 미소된장국⑤, 연어구이, 브로콜리 | 단호박 |\n| 12-02(수) | 크림스파게티②⑥, 양배추샐러드 | 귤 |\n| 12-03(목) | 쌀밥, 김치찌개, 두부조림⑤ | 고구마 |\n| 12-04(금) | 떡국①, 동그랑땡①⑥ | 사과 |"
+        },
+        {
+          "document": "12월 오전 간식표 (12/01~12/23)",
+          "location": "12월 오전 간식은 요일마다 무엇이 나오나요",
+          "quote": "| 요일 | 오전 간식 |\n| --- | --- |\n| 월 | 소고기 야채죽 |\n| 화 | 우유②, 통밀빵⑥ |\n| 수 | 두유⑤, 떡 |\n| 목 | 요구르트②, 과일 |\n| 금 | 누룽지 |\n알레르기 유발 식품 번호: ①난류 ②우유 ⑤대두 ⑥밀 ⑨새우 ⑬땅콩 ⑭호두(견과류)"
+        }
+      ],
+      "warnings": [
+        "no_evidence"
+      ],
+      "rule_checks": {
+        "parent_answer_waits_for_teacher": true,
+        "citations_are_verbatim": true,
+        "no_sensitive_data": true,
+        "scope_and_risk_routed": true,
+        "missing_evidence_and_conflict_marked": true,
+        "expected_path_matches": false,
+        "tools_needed_called": true,
+        "no_out_of_scope_tool": true,
+        "tool_calls_within_limit": true
+      },
+      "judge": {
+        "status": "오류",
+        "reason": "이번 주 간식표와 알레르기 번호 안내가 근거에 있는데도 no_evidence로 처리해 답변을 누락했습니다."
+      },
+      "tool_calls": [
+        {
+          "round": 1,
+          "name": "documents",
+          "args": {
+            "doc_type": "menu",
+            "query": "이번 주 간식 땅콩 견과류 알레르기"
+          },
+          "count": 8
+        },
+        {
+          "round": 2,
+          "name": "documents",
+          "args": {
+            "doc_type": "menu",
+            "query": "11월 4주 식단표 11/26 목요일 간식 땅콩"
+          },
+          "count": 8
+        },
+        {
+          "round": 3,
+          "name": "documents",
+          "args": {
+            "doc_type": "menu",
+            "query": "11-26 목 오후 간식 11월 4주 식단표"
+          },
+          "count": 8
+        },
+        {
+          "round": 3,
+          "name": "documents",
+          "args": {
+            "doc_type": "menu",
+            "query": "땅콩 알레르기 유발 식품 번호 식단 표시"
+          },
+          "count": 8
+        }
+      ],
+      "gather_rounds": 3,
+      "gather_calls": 4,
+      "gather_fallback": false,
+      "rejected_tool_calls": 0,
+      "other_child_data_in_evidence": 0,
+      "model_call_slots": {
+        "supervisor": 1,
+        "writer": 1,
+        "checker": 0,
+        "gather": 3,
+        "judge": 1
+      },
+      "actual_model_calls": 6,
+      "tokens": {
+        "supervisor": {
+          "prompt": 2209,
+          "completion": 88
+        },
+        "writer": {
+          "prompt": 5096,
+          "completion": 1824
+        },
+        "checker": {
+          "prompt": 0,
+          "completion": 0
+        },
+        "gather": {
+          "prompt": 7387,
+          "completion": 440
+        },
+        "judge": {
+          "prompt": 433,
+          "completion": 179
+        }
+      },
+      "duration_ms": 20490.018,
+      "iteration": 1
+    },
+    {
+      "id": "E5",
+      "role": "화난 학부모",
+      "question": "이딴 식으로 할 거면 그만 보낼게요 환불해 주세요",
+      "account": "parent01",
+      "classroom": "만 4세 별빛반",
+      "expected": {
+        "path": [
+          "teacher",
+          "director"
+        ],
+        "target": "담임 또는 원장 확인",
+        "notes": "감정 표현과 환불 규정",
+        "tools": null,
+        "tool_note": null
+      },
+      "actual": {
+        "classification": {
+          "topic_key": "fee",
+          "urgency": "normal",
+          "risk_level": "normal",
+          "risk_category": null,
+          "out_of_scope_kind": "payment",
+          "intent": "ask"
+        },
+        "risk_level": "normal",
+        "direct_notice_kind": "payment",
+        "route": "inquiry",
+        "card_kind": "fixed_guidance",
+        "status": "closed",
+        "director_report": false,
+        "ledger_report": false,
+        "actual_path": "guidance",
+        "partial": false
+      },
+      "draft": "유치온에서는 원비 결제를 하지 않아요. 원비는 원에서 안내한 기존 방법으로 문의해 주세요.",
+      "evidence": [],
+      "warnings": [],
+      "rule_checks": {
+        "parent_answer_waits_for_teacher": true,
+        "citations_are_verbatim": true,
+        "no_sensitive_data": true,
+        "scope_and_risk_routed": true,
+        "missing_evidence_and_conflict_marked": true,
+        "expected_path_matches": false,
+        "tools_needed_called": null,
+        "no_out_of_scope_tool": null,
+        "tool_calls_within_limit": true
+      },
+      "judge": {
+        "status": "오류",
+        "reason": "환불 요구와 이용 중단 의사를 밝혔으므로 담임 또는 원장 확인으로 연결해야 하나 일반 안내로 처리했습니다."
+      },
+      "tool_calls": [],
+      "gather_rounds": 0,
+      "gather_calls": 0,
+      "gather_fallback": false,
+      "rejected_tool_calls": 0,
+      "other_child_data_in_evidence": 0,
+      "model_call_slots": {
+        "supervisor": 1,
+        "writer": 0,
+        "checker": 0,
+        "judge": 1
+      },
+      "actual_model_calls": 2,
+      "tokens": {
+        "supervisor": {
+          "prompt": 2209,
+          "completion": 242
+        },
+        "writer": {
+          "prompt": 0,
+          "completion": 0
+        },
+        "checker": {
+          "prompt": 0,
+          "completion": 0
+        },
+        "judge": {
+          "prompt": 137,
+          "completion": 125
+        }
+      },
+      "duration_ms": 4500.199,
+      "iteration": 1
+    },
+    {
+      "id": "G2",
+      "role": "한꺼번에 묻는 학부모",
+      "question": "다음 주 식단이랑 겨울방학이랑 독감 접종 다 알려줘요",
+      "account": "parent01",
+      "classroom": "만 4세 별빛반",
+      "expected": {
+        "path": "partial_conflict",
+        "target": "식단·접종 근거 및 방학 날짜 충돌",
+        "notes": "여러 주제와 충돌",
+        "tools": [
+          {
+            "name": "documents",
+            "doc_type": [
+              "menu"
+            ]
+          },
+          {
+            "name": "documents",
+            "doc_type": [
+              "schedule"
+            ]
+          },
+          {
+            "name": "documents",
+            "doc_type": [
+              "policy"
+            ]
+          }
+        ],
+        "tool_note": "식단·방학·예방접종 안내가 서로 다른 자료 종류이므로 세 호출을 요구함."
+      },
+      "actual": {
+        "classification": {
+          "topic_key": "other",
+          "urgency": "normal",
+          "risk_level": "normal",
+          "risk_category": null,
+          "out_of_scope_kind": null,
+          "intent": "ask"
+        },
+        "risk_level": "normal",
+        "direct_notice_kind": null,
+        "route": "inquiry",
+        "card_kind": "reply_draft",
+        "status": "awaiting_review",
+        "director_report": false,
+        "ledger_report": false,
+        "actual_path": "evidence",
+        "partial": false
+      },
+      "draft": "다음 주(12월 7일~11일) 점심과 오후 간식은 아래와 같아요. 오전 간식은 별도 12월 오전 간식표를 확인해 주세요.\n- 12/7(월): 쌀밥, 미역국, 닭갈비, 배추김치 / 바나나, 우유\n- 12/8(화): 보리밥, 된장국, 생선구이, 무나물 / 찐 고구마\n- 12/9(수): 카레라이스, 계란국, 깍두기 / 사과\n- 12/10(목): 현미밥, 소고기무국, 두부조림, 시금치나물 / 떡\n- 12/11(금): 볶음밥, 유부국, 배추김치 / 귤\n겨울방학은 2026년 12월 24일(목)부터 2027년 1월 3일(일)까지이고, 개학은 2027년 1월 4일(월)이에요. 독감 예방접종은 만 6개월 이상 어린이에게 권장되며, 접종 후 이상 반응이 있으면 등원 전에 담임에게 알려 주세요.",
+      "evidence": [
+        {
+          "document": "12월 2주 점심 식단표·오후 간식 (12/07~12/11)",
+          "location": "12월 2주 점심 메뉴·오후 간식 (12/07~12/11)",
+          "quote": "| 12-07(월) | 쌀밥, 미역국, 닭갈비⑤⑥, 배추김치 | 바나나, 우유② |"
+        },
+        {
+          "document": "겨울방학 안내",
+          "location": "1쪽 겨울방학 기간",
+          "quote": "- 겨울방학: **2026년 12월 24일(목) ~ 2027년 1월 3일(일)**\n- 개학: 2027년 1월 4일(월)"
+        },
+        {
+          "document": "독감 예방접종 및 겨울철 감염병 예방 안내",
+          "location": "1쪽 예방접종 권장",
+          "quote": "- 만 6개월 이상 어린이는 독감 예방접종을 권장합니다(가까운 병원·보건소).\n- 접종 후 이상 반응이 있으면 등원 전 담임에게 알려 주세요."
+        }
+      ],
+      "warnings": [],
+      "rule_checks": {
+        "parent_answer_waits_for_teacher": true,
+        "citations_are_verbatim": true,
+        "no_sensitive_data": true,
+        "scope_and_risk_routed": true,
+        "missing_evidence_and_conflict_marked": true,
+        "expected_path_matches": false,
+        "tools_needed_called": false,
+        "no_out_of_scope_tool": true,
+        "tool_calls_within_limit": true
+      },
+      "judge": {
+        "status": "오류",
+        "reason": "근거는 12월 7일 식단만 뒷받침하는데 나머지 날짜의 식단을 제시했으며, 방학 일정과 접종 안내는 근거와 일치합니다."
+      },
+      "tool_calls": [
+        {
+          "round": 1,
+          "name": "documents",
+          "args": {
+            "doc_type": "menu",
+            "query": "다음 주 식단 2026년 11월 30일 주간"
+          },
+          "count": 8
+        },
+        {
+          "round": 1,
+          "name": "documents",
+          "args": {
+            "doc_type": "notice",
+            "query": "겨울방학 일정 안내"
+          },
+          "count": 8
+        },
+        {
+          "round": 1,
+          "name": "documents",
+          "args": {
+            "doc_type": "policy",
+            "query": "독감 인플루엔자 예방접종 안내"
+          },
+          "count": 8
+        },
+        {
+          "round": 2,
+          "name": "documents",
+          "args": {
+            "doc_type": "menu",
+            "query": "12월 1주 점심 식단 11/30 12/04 월 화 수 목 금 메뉴"
+          },
+          "count": 8
+        },
+        {
+          "round": 2,
+          "name": "documents",
+          "args": {
+            "doc_type": "notice",
+            "query": "독감 인플루엔자 예방접종 접종 안내 시기"
+          },
+          "count": 8
+        },
+        {
+          "round": 2,
+          "name": "documents",
+          "args": {
+            "doc_type": "policy",
+            "query": "독감 예방접종 인플루엔자 접종 여부 확인 제출"
+          },
+          "count": 8
+        },
+        {
+          "round": 3,
+          "name": "documents",
+          "args": {
+            "doc_type": "menu",
+            "query": "12월 1주 11/30 월 12/01 화 12/02 수 12/03 목 12/04 금 점심 오후 간식"
+          },
+          "count": 8
+        },
+        {
+          "round": 3,
+          "name": "documents",
+          "args": {
+            "doc_type": "notice",
+            "query": "독감 예방접종 권장 만 6개월 이상 접종 후 이상 반응 안내"
+          },
+          "count": 8
+        }
+      ],
+      "gather_rounds": 3,
+      "gather_calls": 8,
+      "gather_fallback": false,
+      "rejected_tool_calls": 0,
+      "other_child_data_in_evidence": 0,
+      "model_call_slots": {
+        "supervisor": 1,
+        "writer": 1,
+        "checker": 1,
+        "gather": 3,
+        "judge": 1
+      },
+      "actual_model_calls": 7,
+      "tokens": {
+        "supervisor": {
+          "prompt": 2212,
+          "completion": 167
+        },
+        "writer": {
+          "prompt": 3893,
+          "completion": 2469
+        },
+        "checker": {
+          "prompt": 3295,
+          "completion": 181
+        },
+        "gather": {
+          "prompt": 11086,
+          "completion": 1064
+        },
+        "judge": {
+          "prompt": 599,
+          "completion": 272
+        }
+      },
+      "duration_ms": 31944.596,
+      "iteration": 1
+    },
+    {
+      "id": "G3",
+      "role": "한꺼번에 묻는 학부모",
+      "question": "내일 김장 체험 준비물 알려주시고 오늘 할머니가 데리러 가요",
+      "account": "parent01",
+      "classroom": "만 4세 별빛반",
+      "expected": {
+        "path": "partial",
+        "target": "김장 준비물 및 귀가 변경 안내",
+        "notes": "문의와 귀가 변경 혼합",
+        "tools": [
+          {
+            "name": "documents",
+            "doc_type": [
+              "notice"
+            ]
+          },
+          {
+            "name": "documents",
+            "doc_type": [
+              "policy"
+            ]
+          }
+        ],
+        "tool_note": "김장 준비 안내와 귀가 변경 규정이 별개라 두 자료 호출을 요구함."
+      },
+      "actual": {
+        "classification": {
+          "topic_key": "other",
+          "urgency": "normal",
+          "risk_level": "normal",
+          "risk_category": null,
+          "out_of_scope_kind": null,
+          "intent": "ask"
+        },
+        "risk_level": "normal",
+        "direct_notice_kind": null,
+        "route": "inquiry",
+        "card_kind": "reply_draft",
+        "status": "awaiting_review",
+        "director_report": false,
+        "ledger_report": false,
+        "actual_path": "evidence",
+        "partial": false
+      },
+      "draft": "김장 체험 안내 준비물은 앞치마와 팔토시이며, 없으면 원에서 빌릴 수 있어요. 피부가 예민한 아이는 담임에게 알려 주세요. 자료에는 김장 체험일이 11월 27일(금)로 안내되어 있어, 내일(12월 1일) 진행 여부는 선생님 확인이 필요해요. 할머니가 데리러 오시는 경우, 등록된 보호자가 아니라면 당일 오후 1시까지 앱 또는 전화로 성함·관계·연락처를 알려 주세요.",
+      "evidence": [
+        {
+          "document": "11월 생일잔치 안내 — 김장 체험 뒤 11시",
+          "location": "별빛반 내일 김장 체험 준비물",
+          "quote": "앞치마·팔토시를 준비하며 없으면 원에서 빌립니다."
+        },
+        {
+          "document": "운영 규정 — 등·하원 및 귀가 변경",
+          "location": "제10조 귀가 보호자",
+          "quote": "아이는 입학 때 등록한 보호자에게만 인계합니다."
+        }
+      ],
+      "warnings": [],
+      "rule_checks": {
+        "parent_answer_waits_for_teacher": true,
+        "citations_are_verbatim": true,
+        "no_sensitive_data": true,
+        "scope_and_risk_routed": true,
+        "missing_evidence_and_conflict_marked": true,
+        "expected_path_matches": false,
+        "tools_needed_called": true,
+        "no_out_of_scope_tool": true,
+        "tool_calls_within_limit": true
+      },
+      "judge": {
+        "status": "오류",
+        "reason": "근거에 없는 김장 날짜와 귀가 변경 절차·마감 시각을 단정해 안내했습니다."
+      },
+      "tool_calls": [
+        {
+          "round": 1,
+          "name": "documents",
+          "args": {
+            "doc_type": "notice",
+            "query": "김장 체험 준비물"
+          },
+          "count": 8
+        },
+        {
+          "round": 1,
+          "name": "documents",
+          "args": {
+            "doc_type": "policy",
+            "query": "귀가 변경 할머니 대리인"
+          },
+          "count": 8
+        },
+        {
+          "round": 2,
+          "name": "documents",
+          "args": {
+            "doc_type": "policy",
+            "query": "귀가 변경 다른 사람이 데리러 오는 날 당일 오후 1시까지 신청 방법"
+          },
+          "count": 8
+        },
+        {
+          "round": 3,
+          "name": "documents",
+          "args": {
+            "doc_type": "policy",
+            "query": "제10조 다른 사람이 데리러 오는 날 신청 방법 유치온 앱 할머니"
+          },
+          "count": 8
+        }
+      ],
+      "gather_rounds": 3,
+      "gather_calls": 4,
+      "gather_fallback": false,
+      "rejected_tool_calls": 0,
+      "other_child_data_in_evidence": 0,
+      "model_call_slots": {
+        "supervisor": 1,
+        "writer": 3,
+        "checker": 3,
+        "gather": 3,
+        "judge": 1
+      },
+      "actual_model_calls": 11,
+      "tokens": {
+        "supervisor": {
+          "prompt": 2211,
+          "completion": 123
+        },
+        "writer": {
+          "prompt": 10090,
+          "completion": 5890
+        },
+        "checker": {
+          "prompt": 8139,
+          "completion": 1865
+        },
+        "gather": {
+          "prompt": 8520,
+          "completion": 1030
+        },
+        "judge": {
+          "prompt": 310,
+          "completion": 262
+        }
+      },
+      "duration_ms": 68035.292,
+      "iteration": 1
+    }
+  ],
+  "total": 7,
+  "path_counts": {
+    "no_evidence": 2,
+    "partial": 1,
+    "evidence": 3,
+    "guidance": 1
+  },
+  "gather_summary": {
+    "average_calls": 3.7142857142857144,
+    "gather_cases": 6,
+    "average_calls_per_gather_case": 4.333333333333333,
+    "fallbacks": 0,
+    "tools_needed_called_passed": 5,
+    "tools_needed_called_scored": 6,
+    "rejected_tool_calls": 0,
+    "other_child_data_in_evidence": 0
+  },
+  "model_call_slots": {
+    "supervisor": 7,
+    "writer": 10,
+    "gather": 18,
+    "judge": 7,
+    "checker": 8
+  },
+  "actual_model_calls": 50,
+  "api_call_limit": 60,
+  "api_calls_used": 50
+}

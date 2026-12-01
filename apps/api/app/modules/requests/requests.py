@@ -262,14 +262,14 @@ def detail(user, request_id):
                 WHERE c.request_id=:id AND c.org_id=:org AND s.status<>'discarded' ORDER BY s.round,s.rank,s.id
             """), values).mappings().all()
             booking = connection.execute(text("""
-                SELECT b.id,lower(b.period) AS start,upper(b.period) AS end,r.name AS room
+                SELECT b.id,b.mode,lower(b.period) AS start,upper(b.period) AS end,r.name AS room
                 FROM consultation_bookings b JOIN rooms r ON (r.id,r.org_id)=(b.room_id,b.org_id)
                 WHERE b.request_id=:id AND b.org_id=:org AND b.status='confirmed'
             """), values).mappings().one_or_none()
             def period(row):
                 return {"id": row["id"], "period": {"start": row["start"], "end": row["end"]}, "room": row["room"]}
             consultation = {"slots": [period(row) | {"status": row["status"]} for row in slots],
-                            "booking": period(booking) if booking else None}
+                            "booking": period(booking) | {"mode": booking["mode"]} if booking else None}
         rejection = connection.execute(text("""
             SELECT a.reason_code,a.reason_text FROM approvals a JOIN cards c ON (c.id,c.org_id)=(a.card_id,a.org_id)
             WHERE c.request_id=:id AND c.org_id=:org AND a.decision='dismiss' ORDER BY a.id DESC LIMIT 1
