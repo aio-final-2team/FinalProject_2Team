@@ -10,12 +10,17 @@ from argon2 import PasswordHasher
 from argon2.exceptions import InvalidHashError, VerificationError
 from sqlalchemy import text
 
-from app.core.db import transaction
 from app.core.photos import profile_view
 from app.core.schedule import KST
 
 _passwords = PasswordHasher()
 _DUMMY_PASSWORD_HASH = _passwords.hash(token_urlsafe(32))
+
+
+def _transaction():
+    # 비밀번호 함수는 mock도 써요. DB 입구는 실제 조회할 때만 불러요.
+    from app.core.db import transaction
+    return transaction()
 
 
 def hash_password(password: str) -> str:
@@ -48,13 +53,13 @@ def _user(row):
 
 
 def get_user(user_id: UUID) -> User | None:
-    with transaction() as connection:
+    with _transaction() as connection:
         return _user(connection.execute(text("SELECT * FROM users WHERE id=:id"),
                                         {"id": user_id}).mappings().one_or_none())
 
 
 def authenticate(login_id: str, password: str) -> User | None:
-    with transaction() as connection:
+    with _transaction() as connection:
         user = _user(connection.execute(text("SELECT * FROM users WHERE login_id=:login_id"),
                                         {"login_id": login_id}).mappings().one_or_none())
     active = user is not None and user.is_active and user.password_hash is not None
@@ -64,7 +69,7 @@ def authenticate(login_id: str, password: str) -> User | None:
 
 
 def classroom_ids_of(teacher_id: UUID, on: date | None = None) -> list[UUID]:
-    with transaction() as connection:
+    with _transaction() as connection:
         return list(connection.scalars(text("""
             SELECT s.classroom_id FROM classroom_staff s
             JOIN users u ON (u.id, u.org_id)=(s.user_id, s.org_id)
@@ -77,7 +82,7 @@ def classroom_ids_of(teacher_id: UUID, on: date | None = None) -> list[UUID]:
 
 def teachers_of(org_id: UUID, on: date | None = None) -> list[dict]:
     """같은 기관의 활성 선생님과 오늘 맡은 반(70번 API). 연락처·로그인 ID는 넣지 않아요."""
-    with transaction() as connection:
+    with _transaction() as connection:
         rows = connection.execute(text("""
             SELECT u.id, u.display_name,
                    coalesce(json_agg(json_build_object('id', c.id, 'name', c.name) ORDER BY c.name COLLATE "C", c.id)
@@ -95,7 +100,7 @@ def teachers_of(org_id: UUID, on: date | None = None) -> list[dict]:
 
 
 def children_of(parent_id: UUID) -> list[SimpleNamespace]:
-    with transaction() as connection:
+    with _transaction() as connection:
         rows = connection.execute(text("""
             SELECT c.id, c.display_name, c.classroom_id, c.birth_date, c.profile_photo_path FROM children c
             JOIN child_guardians g ON (g.child_id, g.org_id)=(c.id, c.org_id)

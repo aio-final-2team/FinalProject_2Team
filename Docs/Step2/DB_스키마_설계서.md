@@ -4,12 +4,12 @@
 | --- | --- |
 | 작업 | T09 데이터베이스 스키마 설계서 (#166) |
 | 작성 · 검토 | 태웅 · 영민 |
-| 판 | v0.35 · 2026-11-30 (판마다 바뀐 내용은 맨 끝 변경 이력에 있다) |
+| 판 | v0.36 · 2026-12-01 (판마다 바뀐 내용은 맨 끝 변경 이력에 있다) |
 | 2차 검토 링크 | `develop` 브랜치의 [DB 스키마 설계서](https://github.com/aio-final-2team/FinalProject_2Team/blob/develop/Docs/Step2/DB_스키마_설계서.md) |
 | 시연 코드 기준 커밋 | 레포 [README](../../README.md#2차-검토-문서)의 '시연 코드 기준 커밋' 한 줄을 본다(11/24 밤 기준 develop `641591f`, 흐름 고치기 #338까지 팀 서버에 배포). 팀 서버를 다시 배포하면 README 그 한 줄만 고친다 |
 | 대상 DB | PostgreSQL 16 + pgvector 0.8 (`compose.yaml`의 `pgvector/pgvector:pg16`). Supabase를 쓰지 않는 이유는 5.1에 있다 |
-| DDL | 최종 모양은 [`db_schema_draft.sql`](db_schema_draft.sql)에 있고, 실제 DB에는 `apps/api/migrations`의 0001~0031을 차례로 적용한다. T56은 0023 상담 방식·0024 상담 기록이고, T60은 0025 동네 공개·0026 성장 영상·0027 좋아요와 댓글이고 T50은 0028 사진 정리·얼굴 확인이고 T59는 0029 반 모임·0030 읽음·0031 통학버스다 |
-| 함께 보는 문서 | 기획서 11/23 develop 판(`8f45d51`, #319) 3장(FR-01~FR-13)·4장(NFR)·6장(공통 상태)·7장, T04 흐름·권한 명세, [입출력 계약표 v0.22](입출력_계약표_초안.md), [API 설계 문서 v0.19](API_설계_문서.md) |
+| DDL | 최종 모양은 [`db_schema_draft.sql`](db_schema_draft.sql)에 있고, 실제 DB에는 `apps/api/migrations`의 0001~0032를 차례로 적용한다. T56은 0023 상담 방식·0024 상담 기록이고, T60은 0025 동네 공개·0026 성장 영상·0027 좋아요와 댓글이고 T50은 0028 사진 정리·얼굴 확인이고 T59는 0029 반 모임·0030 읽음·0031 통학버스이며 회원가입·계정은 0032다 |
+| 함께 보는 문서 | 기획서 11/23 develop 판(`8f45d51`, #319) 3장(FR-01~FR-13)·4장(NFR)·6장(공통 상태)·7장, T04 흐름·권한 명세, [입출력 계약표 v0.22](입출력_계약표_초안.md), [API 설계 문서 v0.20](API_설계_문서.md) |
 
 **1차 검토 뒤 보완.** 1차 검토 뒤에 바뀐 내용과 그 내용을 지키는 시험을 표 하나에 모았다. 시험은 모두 시연 코드 기준 커밋에서 `tools/test_db.sh`로 다시 돌려 통과했다. 표의 시험 파일은 모두 `tests/integration/`(DB는 `db/`, HTTP는 `api/`) 아래에 있고, `api/` 시험은 모의·시험 PG 두 모드에서 모두 돈다. 반영 커밋 칸에는 develop에 합쳐진 커밋을 적었다.
 
@@ -33,15 +33,15 @@
 | DB 2 | 검사를 통과한 아이별 초안만 복구 성공으로 세고, 사람에게 넘김·재시도 진입 실패를 따로 센다 | DB 2.6 'T58 복구 집계 기준' | `db/test_daily_note_recovery.py`의 현재 집계와 T58 기준 차이 기록, `daily_note_drafted` 저장 코드·0001/0003 DDL 확인 | 이 PR |
 | DB 3 | 시험 수치마다 커밋·날짜·alembic 판·범위·명령을 붙이고 권한·마이그레이션을 다시 확인한다 | API 2.2, DB 4.4·6.2·9.2 | `db/test_scope.py`, `db/test_scope_cases.py`, `db/test_migrations.py`, `db/test_feed_migration.py`, `db/test_request_risk_types.py` | 이 PR |
 
-이 문서는 0031 기준 유치온 DB의 표 51개, 뷰 2개, 트리거 2개를 설명한다(FK 113개·컬럼 458개). 1~6장은 강사님의 'DB 스키마 설계서 작성법'에 나온 여섯 가지 순서를 따른다. 7장부터는 이 서비스에만 있는 범위·원칙·상태 값·시험 결과를 덧붙였다. 피드·앨범·사진 표처럼 제목에 [제안]이 붙은 절은 아직 팀이 확인하지 않았다. 본문의 이전 판 시험 숫자는 당시 기록이며 현재 카탈로그와 구분한다.
+이 문서는 0032 기준 유치온 DB의 표 56개, 뷰 2개, 트리거 2개를 설명한다(FK 124개·컬럼 516개). 1~6장은 강사님의 'DB 스키마 설계서 작성법'에 나온 여섯 가지 순서를 따른다. 7장부터는 이 서비스에만 있는 범위·원칙·상태 값·시험 결과를 덧붙였다. 피드·앨범·사진 표처럼 제목에 [제안]이 붙은 절은 아직 팀이 확인하지 않았다. 본문의 이전 판 시험 숫자는 당시 기록이며 현재 카탈로그와 구분한다.
 
-**목차.** 1. ERD와 관계 명세 · 2. 엔터티 정의 · 3. pgvector 스키마 · 4. 권한 정책(RLS 대신 API 검사) · 5. 세션·캐시 설계 · 6. 인덱스와 쿼리 최적화 · 7. 범위와 설계 원칙 · 8. 상태 값과 세 흐름 대조 · 9. DB가 막는 것과 확인 결과 · 10. LangGraph 체크포인트 · 11. 나중에 더하는 표 · [제안] T54 피드·앨범 표 · [제안] T50 교사 사진과 원별 얼굴 모음 · [제안] T60 동네 공개·성장 영상·반응 · [제안] T59 반 모임·놓친 얘기·통학버스 · 변경 이력 · 부록. 가이드 제출 전 체크리스트
+**목차.** 1. ERD와 관계 명세 · 2. 엔터티 정의 · 3. pgvector 스키마 · 4. 권한 정책(RLS 대신 API 검사) · 5. 세션·캐시 설계 · 6. 인덱스와 쿼리 최적화 · 7. 범위와 설계 원칙 · 8. 상태 값과 세 흐름 대조 · 9. DB가 막는 것과 확인 결과 · 10. LangGraph 체크포인트 · 11. 나중에 더하는 표 · [제안] T54 피드·앨범 표 · [제안] T50 교사 사진과 원별 얼굴 모음 · [제안] T60 동네 공개·성장 영상·반응 · [제안] T59 반 모임·놓친 얘기·통학버스 · [제안] 회원가입(0032) · 변경 이력 · 부록. 가이드 제출 전 체크리스트
 
 ## 1. ERD와 관계 명세
 
 ### 1.1 영역과 그리는 방법
 
-ERD는 피드·앨범·급식 사진·성장 영상·반응 표 7개(맨 끝 절)를 뺀 표 31개를 여섯 영역으로 나눠 그린다. 상자 안에는 키 컬럼(PK·FK·UK)만 적고, 다른 영역에 있는 부모 표는 `id PK`만 든 작은 상자로 넣는다. 선 하나는 DDL의 FK 제약 하나와 짝을 이루고, 선 이름으로는 FK 컬럼을 적는다. 다만 기관 짝(`org_id`)과 함께 거는 FK는 `org_id`를 빼고 남은 컬럼 이름만 적는다.
+아래 여섯 ERD는 기존 업무 표 31개를 나눠 그린다. 뒤에 더한 피드·사진·반 모임·버스·회원가입 표는 각 [제안] 절에서 별도로 설명한다. 상자 안에는 키 컬럼(PK·FK·UK)만 적고, 다른 영역에 있는 부모 표는 `id PK`만 든 작은 상자로 넣는다. 선 하나는 DDL의 FK 제약 하나와 짝을 이루고, 선 이름으로는 FK 컬럼을 적는다. 다만 기관 짝(`org_id`)과 함께 거는 FK는 `org_id`를 빼고 남은 컬럼 이름만 적는다.
 
 - `||--o{` 1 : N (자식의 FK가 NOT NULL) · `|o--o{` 0..1 : N (FK가 비어도 됨) · `|o--o|` 0..1 : 0..1 (FK에 UNIQUE)
 - N : M 관계는 다음 중간 테이블로 푼다: `classroom_staff`(반 ↔ 교사), `child_guardians`(아이 ↔ 보호자), `card_evidence`(카드 ↔ 문서 조각), `saved_answer_sources`(원에 남은 답 ↔ 문서), `document_classrooms`(문서 ↔ 대상 반).
@@ -333,7 +333,7 @@ FK를 걸 수 없는 참조가 두 곳 있다. `cards.subject_id`와 `notificati
 
 ### 2.1 기관·사람
 
-표: `organizations` 유치원(FR-01) · `classrooms` 반(FR-01) · `users` 계정: 학부모·교사·원장(FR-01, NFR-01) · `classroom_staff` 반 담당 교사, 대체 담임 기간 포함(FR-01, FR-05) · `children` 원아, 가상(FR-02, FR-10) · `child_guardians` 원아와 보호자 연결(FR-01, FR-02)
+표: `organizations` 유치원(FR-01) · `classrooms` 반(FR-01) · `users` 소속: 원·역할 한 자리(학부모·교사·원장, FR-01, NFR-01). 사람 계정은 0032의 `accounts` · `classroom_staff` 반 담당 교사, 대체 담임 기간 포함(FR-01, FR-05) · `children` 원아, 가상(FR-02, FR-10) · `child_guardians` 원아와 보호자 연결(FR-01, FR-02)
 
 | 테이블 | 컬럼 | 타입 / 제약 | 의미 |
 | --- | --- | --- | --- |
@@ -349,18 +349,20 @@ FK를 걸 수 없는 참조가 두 곳 있다. `cards.subject_id`와 `notificati
 | `classrooms` | `age_group` | `smallint` / NULL 허용, 값: 3~5 | 연령(만 3~5세) |
 | `classrooms` | `school_year` | `smallint` / NOT NULL | 학년도 |
 | `classrooms` | `created_at` | `timestamptz` / NOT NULL, 기본값 now() | 만든 시각 |
-| `users` | `id` | `uuid` / PK, 기본값 gen_random_uuid() | 계정 ID(토큰의 sub) |
+| `users` | `id` | `uuid` / PK, 기본값 gen_random_uuid() | 소속 ID(소속 토큰의 sub). 사람 계정은 accounts.id |
 | `users` | `org_id` | `uuid` / NOT NULL, FK → organizations.id | 소속 기관(토큰의 org) |
 | `users` | `role` | `text` / NOT NULL, 값: parent·teacher·director | 역할. 원감은 director + title |
 | `users` | `title` | `text` / NULL 허용 | 직함 표시(원장·원감) |
 | `users` | `display_name` | `text` / NOT NULL | 화면에 보이는 이름 |
-| `users` | `login_id` | `text` / NOT NULL, UNIQUE | 로그인 ID |
-| `users` | `password_hash` | `text` / NOT NULL | 비밀번호 해시(argon2 또는 bcrypt). 원문은 저장 안 함 |
+| `users` | `login_id` | `text` / NULL 허용, UNIQUE | 시연·QA 로그인 ID. account_id가 없으면 필수 |
+| `users` | `password_hash` | `text` / NULL 허용 | 시연·QA 비밀번호 해시(argon2). account_id가 없으면 필수, 새 사람 비밀번호는 accounts에 저장 |
+| `users` | `account_id` | `uuid` / NULL 허용, FK → accounts.id | 0032 사람 계정. UNIQUE(account_id,org_id,role) |
+| `users` | `last_used_at` | `timestamptz` / NULL 허용 | 0032 마지막으로 선택한 소속 시각 |
 | `users` | `token_version` | `integer` / NOT NULL, 기본값 0 | 토큰 판. 1 올리면 이전 JWT가 모두 무효(5장) |
-| `users` | `is_active` | `boolean` / NOT NULL, 기본값 true | 사용 중 여부. 계정은 지우지 않고 끔 |
+| `users` | `is_active` | `boolean` / NOT NULL, 기본값 true | 소속 사용 여부. 행은 지우지 않고 끔 |
 | `users` | `created_at` | `timestamptz` / NOT NULL, 기본값 now() | 만든 시각 |
 | `user_consents` | `id` | `uuid` / PK, 기본값 gen_random_uuid() | [제안] 동의 기록 ID |
-| `user_consents` | `org_id` | `uuid` / NOT NULL, FK → organizations | 동의한 계정의 기관 |
+| `user_consents` | `org_id` | `uuid` / NOT NULL, FK → organizations | 동의한 소속의 기관 |
 | `user_consents` | `user_id` | `uuid` / NOT NULL, FK (user_id, org_id) → users | 동의한 사람 |
 | `user_consents` | `item` | `text` / NOT NULL, CHECK: terms·privacy·ai_processing·child_info·child_health·child_face·neighborhood_share(0025) | 필수 항목 키 |
 | `user_consents` | `terms_version` | `text` / NOT NULL | 동의한 약관 판 |
@@ -372,7 +374,7 @@ FK를 걸 수 없는 참조가 두 곳 있다. `cards.subject_id`와 `notificati
 | `user_settings` | `updated_at` | `timestamptz` / NOT NULL, 기본값 now() | 최초 저장·마지막 변경 시각 |
 | `classroom_staff` | `classroom_id` | `uuid` / PK(classroom_id, user_id), FK (classroom_id, org_id) → classrooms | 맡은 반 |
 | `classroom_staff` | `org_id` | `uuid` / NOT NULL, 기관 짝 FK에 들어감 | 기관(경계 짝) |
-| `classroom_staff` | `user_id` | `uuid` / PK(classroom_id, user_id), FK (user_id, org_id) → users | 교사 계정 |
+| `classroom_staff` | `user_id` | `uuid` / PK(classroom_id, user_id), FK (user_id, org_id) → users | 교사 소속 |
 | `classroom_staff` | `is_homeroom` | `boolean` / NOT NULL, 기본값 true | 담임 여부(아니면 부담임) |
 | `classroom_staff` | `valid_from` | `date` / NULL 허용 | 담당 시작일(대체 담임 기간) |
 | `classroom_staff` | `valid_to` | `date` / NULL 허용 | 담당 끝일. 비면 계속 담당 |
@@ -385,7 +387,7 @@ FK를 걸 수 없는 참조가 두 곳 있다. `cards.subject_id`와 `notificati
 | `children` | `created_at` | `timestamptz` / NOT NULL, 기본값 now() | 등록 시각 |
 | `child_guardians` | `child_id` | `uuid` / PK(child_id, user_id), FK (child_id, org_id) → children | 원아 |
 | `child_guardians` | `org_id` | `uuid` / NOT NULL, 기관 짝 FK에 들어감 | 기관(경계 짝) |
-| `child_guardians` | `user_id` | `uuid` / PK(child_id, user_id), FK (user_id, org_id) → users | 보호자 계정 |
+| `child_guardians` | `user_id` | `uuid` / PK(child_id, user_id), FK (user_id, org_id) → users | 보호자 소속 |
 | `child_guardians` | `relation` | `text` / NOT NULL, 값: mother·father·grandparent·other | 관계 |
 | `child_guardians` | `created_at` | `timestamptz` / NOT NULL, 기본값 now() | 연결한 시각 |
 
@@ -1096,13 +1098,13 @@ Supabase도 속은 PostgreSQL + pgvector이므로, 가이드의 테이블·제�
 
 | 단계 | 하는 일 | 정한 것 |
 | --- | --- | --- |
-| ① 발급 | 로그인(`login_id`·비밀번호)이 맞으면 서버가 access token 하나를 준다 | 유효 시간 12시간(시연 기준). 내용: `sub`(계정 ID) · `org`(기관 ID) · `role` · `ver`(`token_version`) · `iat` · `exp` |
+| ① 발급 | 휴대폰 계정은 계정 토큰과 선택한 소속 토큰, 시연 아이디는 기존 소속 토큰을 준다 | 유효 시간 12시간(시연 기준). 내용: `sub`(users 소속 ID) · `org`(기관 ID) · `role` · `ver`(`token_version`) · `iat` · `exp` |
 | ② 검증 | 요청마다 서명·만료(`exp`)를 확인하고, `ver`가 `users.token_version`과 같은지, 역할·기관이 맞는지 본다 | 토큰은 "누구인지"만 알려 준다. 반·아이·요청에 접근할 수 있는지는 요청마다 DB(`classroom_staff`·`child_guardians`·`org_id`)로 다시 확인한다(4장) |
 | ③ 저장 | 서버는 세션을 저장하지 않는다(무상태) | 앱·웹이 토큰을 갖고 있다가 `Authorization: Bearer` 헤더에 실어 보낸다. Android 앱과 브라우저 웹이 같은 API를 쓰므로 쿠키는 쓰지 않는다 |
 | ④ 갱신 | 갱신하지 않는다 | 정함: MVP에서는 refresh token을 두지 않고, 만료되면 다시 로그인한다 |
 | ⑤ 폐기 | 로그아웃·비밀번호 변경·강제 만료 때 `users.token_version`을 1 올린다 | 그 전에 발급한 토큰이 모두 무효가 된다. 로그아웃하면 그 계정의 다른 기기에 있는 토큰도 함께 끝난다 |
 
-토큰이 끝나는 길은 만료(12시간)와 `token_version` 증가, 이 두 가지뿐이다. 서버에 세션이 없으니 "JWT 만료와 세션 TTL 중 어느 쪽이 먼저 끝나는가" 하는 문제도 생기지 않는다. 비밀번호는 argon2(또는 bcrypt)로 만든 해시만 `users.password_hash`에 저장한다. 서명 키는 환경 변수 `JWT_SECRET`에 두고, `.env.example`에는 변수 이름만 적어 둔다.
+소속 토큰은 만료(기본 12시간)·판 증가·소속 비활성 때 끝난다. 계정 토큰은 `sub=accounts.id,kind=account,ver,iat,exp`로 1시간이며 계정 활성·판도 확인한다. 번호 확인·카카오 연결은 각각 15분, 카카오 state는 10분이다. 종류가 다른 토큰은 해당 API에서 거절한다. 서버에 세션이 없으니 "JWT 만료와 세션 TTL 중 어느 쪽이 먼저 끝나는가" 하는 문제도 생기지 않는다. 비밀번호는 argon2 해시만 저장한다. 시연 계정은 `users.password_hash`, 휴대폰 계정은 `accounts.password_hash`를 쓴다. 서명 키는 환경 변수 `JWT_SECRET`에 두고, `.env.example`에는 변수 이름만 적어 둔다.
 
 ### 5.3 Redis 키·TTL과 사진 모델 캐시
 
@@ -1180,7 +1182,7 @@ WHERE type = 'complaint' AND classroom_id = :classroom_id AND topic_key = :topic
 
 ### 7.1 범위
 
-이 문서는 MVP(12/08) 기능 FR-01~FR-13이 쓰는 표를 모두 정의한다. 최종(반드시) 기능 가운데 MVP 표를 그대로 쓰는 상담 지연 알림·부재 재배정·원장 현황·내 AI 기억은 어느 표를 쓰는지까지 적는다. 투약·귀가(T46)는 요청·이력을 쓰고, 피드·앨범(T54)은 맨 끝 절의 표 세 개를 쓴다. T56 화상 접속·가상 음성 기록은 2.4의 0023·0024에 정의한다. T60 동네 공개·성장 영상·반응 표는 맨 끝 절에 정의한다. T50 사진 정리·얼굴 확인은 0028에, T59 반 모임·놓친 얘기·통학버스는 0029~0031의 맨 끝 절에 정의한다.
+이 문서는 MVP(12/08) 기능 FR-01~FR-13이 쓰는 표를 모두 정의한다. 최종(반드시) 기능 가운데 MVP 표를 그대로 쓰는 상담 지연 알림·부재 재배정·원장 현황·내 AI 기억은 어느 표를 쓰는지까지 적는다. 투약·귀가(T46)는 요청·이력을 쓰고, 피드·앨범(T54)은 맨 끝 절의 표 세 개를 쓴다. T56 화상 접속·가상 음성 기록은 2.4의 0023·0024에 정의한다. T60 동네 공개·성장 영상·반응 표는 맨 끝 절에 정의한다. T50 사진 정리·얼굴 확인은 0028에, T59 반 모임·놓친 얘기·통학버스는 0029~0031, 회원가입은 0032의 맨 끝 절에 정의한다.
 
 ### 7.2 설계 원칙
 
@@ -1381,6 +1383,8 @@ WHERE type = 'complaint' AND classroom_id = :classroom_id AND topic_key = :topic
 **0012 기반 마이그레이션 확인(2026-11-24, `taewoong-flow-fix` A0 커밋).** `tools/test_db.sh -p no:cacheprovider`의 임시 PG에서 DB 통합 367개가 통과했다. `test_migrations.py::test_upgrade_downgrade_upgrade`는 base 왕복과 설계 DDL의 `pg_dump` 일치를 확인했다(표 30·뷰 2·트리거 2·FK 64·컬럼 293). `test_0012_care_backfill_and_round_trip_preserve_events_and_notifications`는 투약·귀가 값·JSON null·빈 입력의 이관, 일반 문의·확인 이력 보존, 새 action 7개·kind 6개, 새 값을 쓰는 행을 남긴 0012 → 0011 → 0012 왕복과 새 값이 없을 때의 원래 스키마 복원을 확인했다. 정확한 커밋·공유 HTTP 결과·로그 위치는 루프 A `REPORT.md`에 남긴다. 앞의 0011 기록과 수치를 합치지 않는다.
 
 **다시 확인하는 방법.** 기준 커밋을 받은 뒤 레포 루트에서 `tools/test_db.sh`를 실행하면 된다. 이 스크립트는 `pgvector/pgvector:pg16` 임시 컨테이너를 빈 포트에 띄우며, 공용 DB는 쓰지 않는다. 그 컨테이너에서 `tests/integration/db` 전체와 공유 HTTP 시험을 모의·시험 PG 두 모드로 돌리고, 끝나면 컨테이너와 볼륨을 지운다. 실행 환경은 Python 3.12, 그리고 pgvector를 얹은 PostgreSQL 16이다. 실행 로그에는 시험 이름과 통과 수가 남는다. 현재 판의 통과 개수는 위 이번 실행 표를 따른다. 로컬 기록이며 CI 실행 URL은 없다. 명령·정확한 최종 커밋과 실행 로그 위치는 작업 보고서에도 함께 남긴다.
+
+2026-12-01 회원가입 최종 검증은 head `0032`에서 전체 DB 595개 통과·1개 기대값 실패를 확인하고, 생년월일 NULL 기대값 보완 뒤 해당 시험을 포함한 DB 7개와 공유 HTTP 1,525개를 통과했어요(HTTP 2개는 모드별 비적용). mock의 공용 비밀번호 사용이 DB 모듈을 미리 불러오지 않도록 보완한 뒤, DB 인증·조회 10개와 관련 HTTP 215개도 통과했어요. 전체 DB의 최초 실패와 재검증은 [API 설계 문서](API_설계_문서.md) 2.3과 작업 보고서에 구분해 남겨요. 최종 mock 전체는 1,619개 통과·1,343개 DB/모드별 사례 건너뜀이며 ruff도 통과했어요. 실제 서비스 DB에는 마이그레이션을 적용하지 않았어요.
 
 ## 10. LangGraph 체크포인트
 
@@ -1708,8 +1712,119 @@ erDiagram
 - `bus_runs_one_running_idx(route_id) WHERE status='running'`는 방향에 관계없이 노선 하나의 동시 운행을 막아요. `bus_positions_run_time_idx(run_id,id DESC)`는 최근 위치 다섯 개를 읽어요.
 - 데모 노선 `시연 버스(가상)` 하나·정류장 여섯 개·아이 두 명의 양방향 배정을 넣고 QA 원에도 복사해요. 가상 좌표만 쓰고 기존 설정을 재시드로 덮지 않아요. 모의 운행기는 위치 전송과 종료 API를 수동으로 부르며 상시 작업은 없어요(`tools/simulate_bus.py`).
 - 0031을 내리면 버스 알림·이력의 새 종류를 지우고 이전 CHECK로 복원한 뒤 버스 여섯 표를 자식부터 지워요. 0030은 읽음 표를 지워요. 0029는 모임 알림·이력의 새 종류를 지우고 CHECK 복원·확정 후보 FK 제거·참석→후보→모임 표·하원 시각 칸 순서로 지워요. 기존 아이·반은 남아요.
-- 최신 0031의 카탈로그는 표 **51**·뷰 **2**·트리거 **2**·FK **113**·컬럼 **458**이에요(확장·alembic 관리 표 제외). 기존 절의 과거 판 통과 숫자와 합치지 않아요. 마이그레이션 왕복·DDL 대조와 기능 시험은 `tests/integration/db/test_migrations.py`·`tests/integration/api/test_feed.py`, QA 초기화 회귀는 `tests/integration/api/test_qa_sandbox.py::test_qa_reset_clears_fixed_meetup_rsvps_and_missed_reads`로 확인해요.
+- 0031 당시 카탈로그는 표 **51**·뷰 **2**·트리거 **2**·FK **113**·컬럼 **458**이에요(확장·alembic 관리 표 제외). 기존 절의 과거 판 통과 숫자와 합치지 않아요. 마이그레이션 왕복·DDL 대조와 기능 시험은 `tests/integration/db/test_migrations.py`·`tests/integration/api/test_feed.py`, QA 초기화 회귀는 `tests/integration/api/test_qa_sandbox.py::test_qa_reset_clears_fixed_meetup_rsvps_and_missed_reads`로 확인해요.
 
+
+## [제안] 회원가입 (0032)
+
+사람 한 명을 계정(accounts), 원·역할별 자리를 소속(users)으로 나눠요. 같은 사람이 두 원에 있거나 선생님과 보호자를 겸해도 휴대폰 하나로 들어오기 위해서예요. 기존 users의 원·역할·업무 FK와 소속 토큰 모양은 유지하고, 시연·QA 아이디는 account_id 없이 계속 써요.
+
+원장은 원 명단(org_directory)에서 미개설 원을 골라 사업자 확인 뒤 원장 소속을 만들어요. 선생님은 초대(invites)로 바로 소속을 받고, 보호자는 번호·아이 생년월일을 확인한 연결 요청(join_requests)을 현재 담임·원장이 승인해야 아이와 이어져요. 같은 계정이 다른 원에 들어갈 때도 이 절차를 다시 거쳐요. API 입력·응답은 [API 3.56~3.64](API_설계_문서.md#356-제안-휴대폰-확인과-계정-만들기--api-113115)를 봐요.
+
+### 관계와 기관 경계
+
+```mermaid
+erDiagram
+    accounts ||--o{ users : account_id
+    org_directory |o--o| organizations : directory_id
+    organizations ||--o{ invites : org_id
+    accounts |o--o{ invites : used_by_account
+    children |o--o{ invites : "child_id,org_id"
+    users ||--o{ invites : "created_by,org_id"
+    organizations ||--o{ join_requests : org_id
+    accounts ||--o{ join_requests : account_id
+    invites ||--o| join_requests : "invite_id,org_id"
+    children ||--o{ join_requests : "child_id,org_id"
+    users |o--o{ join_requests : "decided_by,org_id"
+```
+
+0032는 FK 11개를 더해요. 사용자·아이·초대 참조는 (id,org_id) 복합 FK로 다른 원의 행을 섞지 못하게 해요. accounts·org_directory·phone_verifications는 사람·공공 명단·번호 확인이라 org_id가 없어요. 권한은 기존 API 범위 검사에서 계속 확인해요.
+
+### 새 표의 열과 제약
+
+| 표 | 열 | 타입·제약·뜻 |
+| --- | --- | --- |
+| accounts | id | uuid PK, 기본 gen_random_uuid(), 사람 계정 ID |
+| accounts | phone | text NULL UNIQUE, 값이 있으면 `^010[0-9]{8}$`, 탈퇴 때 비움 |
+| accounts | phone_verified_at | timestamptz NULL, 번호를 확인한 시각 |
+| accounts | display_name | text NOT NULL, 이름. 탈퇴 뒤 '탈퇴한 사용자' |
+| accounts | password_hash | text NULL, 기존 argon2 해시. 카카오만 쓰면 비어도 됨 |
+| accounts | kakao_id | text NULL UNIQUE, 카카오 회원번호 |
+| accounts | token_version | integer NOT NULL DEFAULT 0, 계정 토큰 판 |
+| accounts | is_active | boolean NOT NULL DEFAULT true, 계정 사용 여부 |
+| accounts | created_at | timestamptz NOT NULL DEFAULT now() |
+| accounts | deleted_at | timestamptz NULL, 탈퇴 시각 |
+| accounts | join_failures | timestamptz[] NOT NULL DEFAULT '{}', 최근 가입 확인 실패 시각. 시간당 10회 제한을 프로세스 사이에도 공유 |
+| org_directory | id | uuid PK DEFAULT gen_random_uuid(), 명단 줄 ID |
+| org_directory | source | text NOT NULL, kindergarten·daycare·virtual CHECK |
+| org_directory | source_code | text NOT NULL, 출처의 원 코드. UNIQUE(source,source_code) |
+| org_directory | name | text NOT NULL, 원 이름 |
+| org_directory | kind | text NOT NULL, private_kindergarten·public_kindergarten·daycare CHECK |
+| org_directory | address·region·phone | 각각 text NULL, 공개 주소·지역·연락처 |
+| org_directory | loaded_at | timestamptz NOT NULL DEFAULT now(), 마지막 적재 시각 |
+| phone_verifications | id | uuid PK DEFAULT gen_random_uuid() |
+| phone_verifications | phone | text NOT NULL, 정규화된 010 11자리 CHECK |
+| phone_verifications | purpose | text NOT NULL, signup CHECK |
+| phone_verifications | code_hash | text NOT NULL, 번호·용도·서버 키로 만든 HMAC-SHA256. 원문 저장 안 함 |
+| phone_verifications | expires_at | timestamptz NOT NULL, 발급 뒤 5분 |
+| phone_verifications | attempts | integer NOT NULL DEFAULT 0, 0~5 CHECK |
+| phone_verifications | verified_at | timestamptz NULL, 맞춘 시각. 미사용 건 조회에 사용 |
+| phone_verifications | created_at | timestamptz NOT NULL DEFAULT now(), 시간당 발급 제한 기준 |
+| invites | id | uuid PK DEFAULT gen_random_uuid(), UNIQUE(id,org_id) |
+| invites | org_id | uuid NOT NULL FK → organizations |
+| invites | kind | text NOT NULL, teacher·guardian CHECK |
+| invites | phone | text NOT NULL, 정규화된 010 11자리 CHECK |
+| invites | child_id | uuid NULL, (child_id,org_id) FK → children |
+| invites | relation | text NULL, mother·father·grandparent·other CHECK |
+| invites | code_hash | text NOT NULL UNIQUE, 초대용 HMAC-SHA256, 8자리 원문 저장 안 함 |
+| invites | expires_at | timestamptz NOT NULL, 발급 뒤 7일 |
+| invites | created_by | uuid NOT NULL, (created_by,org_id) FK → users |
+| invites | used_by_account | uuid NULL FK → accounts, 초대를 쓴 계정 |
+| invites | used_at·revoked_at | 각각 timestamptz NULL, 사용·취소 시각 |
+| invites | created_at | timestamptz NOT NULL DEFAULT now() |
+| join_requests | id | uuid PK DEFAULT gen_random_uuid() |
+| join_requests | org_id | uuid NOT NULL FK → organizations |
+| join_requests | invite_id | uuid NOT NULL UNIQUE, (invite_id,org_id) FK → invites, 초대별 요청 하나 |
+| join_requests | account_id | uuid NOT NULL FK → accounts |
+| join_requests | child_id | uuid NOT NULL, (child_id,org_id) FK → children |
+| join_requests | relation | text NOT NULL, mother·father·grandparent·other CHECK |
+| join_requests | status | text NOT NULL DEFAULT 'pending', pending·approved·rejected CHECK |
+| join_requests | decided_by | uuid NULL, (decided_by,org_id) FK → users |
+| join_requests | decided_at | timestamptz NULL, 결정 시각 |
+| join_requests | created_at | timestamptz NOT NULL DEFAULT now() |
+
+accounts는 비활성이거나, 번호가 있으면서 비밀번호·카카오 중 하나 이상이 있어야 해요(CHECK). invites는 teacher이면 아이·관계가 모두 NULL, guardian이면 둘 다 NOT NULL이어야 해요(CHECK). 세부 권한·생년월일 일치·만료·상태 전이는 공통 규칙과 API에서 검사해요.
+
+| 기존 표 | 추가·변경 열 | 규칙 |
+| --- | --- | --- |
+| users | account_id uuid NULL FK → accounts | UNIQUE(account_id,org_id,role). 같은 계정·원·역할 소속은 하나 |
+| users | last_used_at timestamptz NULL | 소속 전환·로그인 때 갱신, 최근 소속 선택 기준 |
+| users | login_id·password_hash NULL 허용 | account_id가 있거나 두 로그인 열이 모두 있어야 함(CHECK). 시연 아이디 UNIQUE 유지 |
+| organizations | directory_id uuid NULL UNIQUE FK → org_directory | 같은 원 명단을 두 기관이 선점할 수 없음 |
+| organizations | business_no text NULL | 확인한 사업자번호 숫자만 저장 |
+| organizations | verified_at timestamptz NULL | 원장 확인 시각 |
+| organizations | verified_method text NULL | mock·nts CHECK |
+| children | birth_date date NULL | 초대 확인용. 새 등록은 API에서 필수, 기존 행은 NULL 가능 |
+
+### 잠금·인덱스·알림
+
+번호별 발급·확인은 트랜잭션 자문 잠금과 `phone_verifications_phone_time_idx(phone,created_at DESC)`를 써요. 재발급 때 이전 코드를 만료시키고, 오답 5회는 거절 응답 전에 저장해요. 초대 재발급은 원·번호 잠금과 `invites_phone_time_idx`를 쓰며 같은 번호·kind·아이의 유효 초대를 취소해요. 가입 실패 시각도 거절 응답 전에 계정에 커밋해요.
+
+원 개설은 외부 확인 후 계정·명단 행을 다시 잠가 선점을 검사해요. 초대 사용·보호자 결정은 계정→초대→아이→요청 순서로 잠그고, 소속·관계·사용 표시·결정 이력을 함께 저장해요. 활성 소속은 재사용하고 비활성 소속을 다시 열 때는 토큰 판도 올려요.
+
+events.action에는 `director_verified`·`invite_created`·`invite_revoked`·`invite_used`·`join_requested`·`join_approved`·`join_rejected`·`member_withdrawn`·`classroom_created`·`classroom_staff_assigned`·`child_registered`·`child_updated`를 더해요. notifications.kind의 `join_requested`는 그 반 현재 담임들(없으면 활성 원장들)에게 기존 알림 저장 방식으로 보내요. 코드 원문·사업자 입력 원문을 이력에 복사하지 않아요.
+
+### 탈퇴·QA 초기화·되돌리기
+
+탈퇴는 계정과 관련 원·사진 잠금을 잡고 모든 소속을 비활성화해요. 그 원에 다른 활성 원장이 없으면 LAST_DIRECTOR로 전부 거절해요. 계정 없는 시연 소속은 DEMO_ACCOUNT예요. 비밀번호는 선택 입력이며 보내면 확인해요. 계정·소속 token_version을 올리고 보호자 연결·소속 동의·연결 요청·번호 확인 기록을 지우며 미사용 관련 초대도 취소해요.
+
+남아 있는 활성 보호자에게 현재 약관 판의 child_face 동의가 없다면 퇴소 작업의 `clear_faces`로 그 아이의 얼굴·학습 자료를 정리해요. 원아 명단과 원본 사진은 남겨요. 계정은 전화번호·비밀번호·카카오·번호 확인 시각을 비우고 이름을 '탈퇴한 사용자', is_active=false·deleted_at을 채워요. 계정의 실패 배열·소속의 최근 사용 시각도 비워요. 실패하면 DB 변경을 함께 되돌려요.
+
+QA 초기화는 해당 원의 초대·연결 요청을 FK 순서로 지우고, 그 원만 쓰던 고아 계정과 번호 확인 기록을 정리해요. 다른 원에도 연결된 계정은 보존해요. 가상 명단은 시연 1·QA 5·미개설 2곳 총 8곳이고 데모 원아 생년월일도 결정적으로 시드해요. 공공 CSV 적재는 출처·코드로 갱신하며 이미 개설한 원 연결을 유지해요(`tools/load_org_directory.py`, --dry-run 지원).
+
+0032 downgrade는 새 알림·이력 종류만 지우고 이전 CHECK로 되돌린 뒤 요청→초대→번호 확인 표·새 열·명단·계정을 지워요. 계정만 있던 users 행은 이력 FK 때문에 남기되, 옛 판에서 쓸 수 없는 대체 login_id·password_hash로 채우고 비활성화·토큰 판 증가 후 NOT NULL로 복원해요. 따라서 기존 시연 데이터는 보존하지만 계정 정보는 downgrade 뒤 되살아나지 않아요.
+
+0032 head 카탈로그는 **표 56·뷰 2·트리거 2·FK 124·컬럼 516**이에요(확장·Alembic 관리 표 제외). `test_migrations.py`의 HEAD_CATALOG와 설계 SQL을 왕복 비교해요. 기능은 가입 장면 5개(원장·선생님·보호자·두 소속·탈퇴)와 거절·동시성 시험으로 확인해요. 실제 문자·국세청·카카오 호출은 이 시험에 포함하지 않아요.
 
 ## 변경 이력
 
@@ -1749,13 +1864,14 @@ erDiagram
 | v0.33 | 2026-11-30 | [제안] 교사 공개 사진·피드 파일의 얼굴 가리기를 없애고 원본 제공·열람 제한 설명을 현재 동작에 맞춤. 표·열·마이그레이션 변경 없음 | 태웅 |
 | v0.34 | 2026-11-30 | [제안] 0028에서 children.photo_scope를 삭제(컬럼 400). 동네 공개 예외와 같은 반 사진 권한·퇴소·복원·시드 설명을 맞춤. downgrade는 family 기본으로 복원하고 옛 photo_scope_changed 이력은 보존함 | 태웅 |
 | v0.35 | 2026-11-30 | [제안] T59 0029~0031의 모임·참석·읽음·버스 열 표와 하원 시각, 관계·권한·알림·인덱스·보존·되돌리기·QA 초기화 규칙을 더함. 최신 0031은 표 51·FK 113·컬럼 458 | 태웅 |
+| v0.36 | 2026-12-01 | [제안] 회원가입 0032의 계정·원 명단·번호 확인·초대·보호자 연결 요청과 기존 소속·사업자·생년월일 열, 잠금·토큰·탈퇴·QA 정리·되돌리기를 설명함. 최신 표 56·뷰 2·트리거 2·FK 124·컬럼 516 | 태웅 |
 
 ## 부록. 가이드 제출 전 체크리스트
 
 | 체크리스트(가이드 22쪽) | 이 문서 |
 | --- | --- |
-| ERD 그림과 관계 명세 표가 서로 일치한다 | 1.2·1.3은 T56까지 반영한 선·관계 표 70개이며, 피드·앨범·급식 사진·성장 영상·반응 FK 16개는 별도다. 0028 사진 영역은 아래 T50 절의 컬럼 표·ERD에서 새 FK 10개, T59 절에서 새 FK 17개를 따로 대조함 |
-| 모든 컬럼에 타입·제약·의미가 적혀 있다 | 2장과 [제안] 피드·앨범·사진 절. 0031 head는 458컬럼이며 새 사진 표 33컬럼·피드 품질 2컬럼을 포함함 |
+| ERD 그림과 관계 명세 표가 서로 일치한다 | 1.2·1.3은 T56까지 반영한 선·관계 표 70개이며, 피드·앨범·급식 사진·성장 영상·반응 FK 16개는 별도다. 0028 사진 영역은 아래 T50 절의 컬럼 표·ERD에서 새 FK 10개, T59 절에서 새 FK 17개, 회원가입 절에서 새 FK 11개를 따로 대조함 |
+| 모든 컬럼에 타입·제약·의미가 적혀 있다 | 2장과 [제안] 피드·앨범·사진·회원가입 절. 0032 head는 516컬럼이며 회원가입 새 표·열 58컬럼을 포함함 |
 | 모든 테이블에 기본키와 시각의 의미가 있다 | 2장·사진 표. 필수 동의 시각은 agreed_at이며, feed_photo_children에는 created_at이 없다. class_photo_faces는 decided_at을 쓰고 별도 created_at은 없다 |
 | API 설계 문서와 필드명·ID 형식이 같다 | 2.0 ID 형식 표. 필드와 DB 컬럼 대응표는 API 설계 문서 7장 |
 | 벡터 차원, 인덱스 연산자, 임베딩 모델이 적혀 있다 | 3장 |
