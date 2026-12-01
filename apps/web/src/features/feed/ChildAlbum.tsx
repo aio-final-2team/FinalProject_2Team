@@ -12,7 +12,6 @@ import { StateView } from "@/components/StateView";
 import { useToast } from "@/components/Toast";
 import { nameI } from "@/domain/notes";
 import { PhotoViewer } from "./parts";
-import { ScopeSheet } from "./ScopeSheet";
 
 type Me = { children: { id: string; display_name: string; classroom_id: string; profile_photo?: ProfilePhoto }[] };
 type Group = { post: Post; photos: Photo[] };
@@ -35,7 +34,6 @@ export function ChildAlbum({ embedded = false }: { embedded?: boolean }) {
   const lane: Lane | undefined = kid ? { kind: "class", id: kid.classroom_id } : undefined;
   const album = useAlbum(lane, kid?.id);
   const posts = usePosts(lane);
-  const [scope, setScope] = useState(false);
   const [viewer, setViewer] = useState<{ photos: Photo[]; index: number } | null>(null);
 
   const { groups, week, people } = useMemo(() => {
@@ -55,9 +53,6 @@ export function ChildAlbum({ embedded = false }: { embedded?: boolean }) {
   const actions = (<>
           <button type="button" aria-label="공유" onClick={() => soon("공유는")} className="grid size-11 place-items-center rounded-full text-ink active:scale-95">
             <svg viewBox="0 0 24 24" className="size-6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M12 15V4M8 8l4-4 4 4M5 12v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6" /></svg>
-          </button>
-          <button type="button" aria-label={`${name} 사진 공개 범위 설정`} onClick={() => setScope(true)} className="grid size-11 place-items-center rounded-full text-ink active:scale-95">
-            <svg viewBox="0 0 24 24" className="size-6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" /></svg>
           </button>
         </>);
   return (
@@ -149,7 +144,6 @@ export function ChildAlbum({ embedded = false }: { embedded?: boolean }) {
         </div>
       </QueryState>
 
-      <ScopeSheet open={scope} onClose={() => setScope(false)} kid={kid} />
       {viewer && <PhotoViewer photos={viewer.photos} index={viewer.index} onIndex={(i) => setViewer({ ...viewer, index: i })} onClose={() => setViewer(null)} />}
     </div>
   );

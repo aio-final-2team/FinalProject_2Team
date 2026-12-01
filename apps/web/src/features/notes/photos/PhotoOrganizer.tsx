@@ -110,7 +110,7 @@ export function PhotoOrganizer({ cid, date }: { cid: string; date: string }) {
             <ul className="mt-2 grid gap-2 text-footnote leading-relaxed">
               <li><b>사진 AI</b> {photos.length}장에서 흐린 사진과 우리 반이 아닌 아이를 빼고, 얼굴로 아이별로 나눠 {kept.length}장을 정리했어요</li>
               <li><b>사진 AI</b> 한 아이가 두드러진 사진은 대표 사진 후보에서 뺐어요</li>
-              <li><b>검사 AI</b> 아이마다 사진 공개 범위 확인 <span className="rounded-full bg-fill px-2 py-0.5 text-caption font-bold text-ink2">연결 예정</span> <span className="text-ink2">· 지금은 선생님이 직접 확인해요</span></li>
+              <li><b>선생님 확인</b> 자동으로 찾은 아이가 맞는지 보고, 대표 사진을 승인해요</li>
             </ul>
           </details>
 
@@ -177,11 +177,11 @@ export function PhotoOrganizer({ cid, date }: { cid: string; date: string }) {
               <div className="mt-3 grid gap-2.5">
                 <label className="flex items-start gap-2 text-footnote leading-snug">
                   <input type="checkbox" checked={agree} disabled={!rep} onChange={(e) => setAgree(e.target.checked)} className="mt-0.5 size-4 shrink-0 accent-[var(--accent)]" />
-                  <span>나온 아이들의 사진 공개 범위를 확인했어요.</span>
+                  <span>사진에 나온 아이가 맞는지 확인했어요.</span>
                 </label>
                 <div className="grid grid-cols-[1fr_2fr] gap-2">
                   <Button variant="gray" disabled={!rep} onClick={reject}>거절</Button>
-                  <Button onClick={confirm} lockedReason={!rep ? "대표 사진을 먼저 골라 주세요" : !agree ? "공개 범위를 확인해 주세요" : undefined}>승인</Button>
+                  <Button onClick={confirm} lockedReason={!rep ? "대표 사진을 먼저 골라 주세요" : !agree ? "사진에 나온 아이를 확인해 주세요" : undefined}>승인</Button>
                 </div>
                 <p className="text-caption text-ink2">승인하면 알림장에 활동 사진으로 담겨요. 거절하면 다시 골라요.</p>
               </div>
