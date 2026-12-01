@@ -2,7 +2,7 @@
 
 프로젝트 범위와 일정의 기준 문서를 모아 둔 폴더입니다. 검토 시 Word·Excel 원본을 우선하고, 빠른 검색에는 UTF-8 Markdown을 이용하세요.
 
-## 최신 문서 (2026-11-26)
+## 최신 문서 (WBS 2026-11-30 · 기획서 2026-11-26)
 
 | 확인할 내용 | Word·Excel 원본 | Markdown 열람용 |
 |---|---|---|
@@ -19,6 +19,24 @@
 | 시연 코드 기준 커밋 | [레포 README '2차 검토 문서'](../../README.md#2차-검토-문서)의 '시연 코드 기준 커밋' 한 줄을 봅니다. 팀 서버에 배포된 커밋이고, 값은 그 한 줄에만 둡니다 |
 
 ## 핵심 반영 내용
+
+### 2026-11-30 WBS 갱신
+
+기준은 `develop`의 `c33530d`와 [팀 Projects 보드](https://github.com/orgs/aio-final-2team/projects/1)입니다. 보드 76개 항목을 이슈와 대조하고, 11/26 이후 갱신된 PR 63건(병합 60건·열림 3건)을 검토했습니다. 보드가 완료로 표시돼도 작업의 완료 기준이 남아 있으면 진행으로 기록했습니다. 완료는 **40/79건(50.6%)**이며 T51은 집계에서 제외했습니다.
+
+| 작업 | WBS 반영 | 근거 |
+|---|---|---|
+| T05 · T08 | 완료. 모델 평가·비용 비교와 추가 기술 사용 범위 확인 | [#244](https://github.com/aio-final-2team/FinalProject_2Team/pull/244), [T05 #162](https://github.com/aio-final-2team/FinalProject_2Team/issues/162), [T08 담당자 확인 #165](https://github.com/aio-final-2team/FinalProject_2Team/issues/165) |
+| T16 | 지혜 담당, 태웅 검토, 완료. 11/30은 이슈 완료 기록일. 가상 사진 사용 확인과 Rekognition 호출 증거를 구분하고, 조직 옵트아웃 제한은 유지 | [#173](https://github.com/aio-final-2team/FinalProject_2Team/issues/173), [#230](https://github.com/aio-final-2team/FinalProject_2Team/issues/230) |
+| T23 | 담당자 확인대로 실제 완료 11/27 반영 | [#180](https://github.com/aio-final-2team/FinalProject_2Team/issues/180) |
+| T26 · T30 · T73 | 완료. 알림 재시도·중복 방지, EC2 첫 배포와 자원 실측, AWS 준비 확인. T30은 실측 기준일 11/26, T73의 실제 작업은 태웅이 11/17 수행 | [#286](https://github.com/aio-final-2team/FinalProject_2Team/pull/286), [#288](https://github.com/aio-final-2team/FinalProject_2Team/pull/288), [#381](https://github.com/aio-final-2team/FinalProject_2Team/pull/381), [#230](https://github.com/aio-final-2team/FinalProject_2Team/issues/230) |
+| T55 | 설계·가드레일 구현과 차단 테스트 근거로 완료. 11/30은 이슈 완료 기록일. 실제 모델 미검증 항목은 설계서에 남김 | [#212](https://github.com/aio-final-2team/FinalProject_2Team/issues/212), [#358](https://github.com/aio-final-2team/FinalProject_2Team/pull/358), [#360](https://github.com/aio-final-2team/FinalProject_2Team/pull/360), [#373](https://github.com/aio-final-2team/FinalProject_2Team/pull/373) |
+| T12 · T21 · T28 · T37 · T45 · T49 · T53 · T57 · T62 | 진행. 화면·API 연결 증거는 있으나 각 이슈의 완료 기준 전체는 별도 확인 | [#318](https://github.com/aio-final-2team/FinalProject_2Team/pull/318), [#366](https://github.com/aio-final-2team/FinalProject_2Team/pull/366), [#382](https://github.com/aio-final-2team/FinalProject_2Team/pull/382), [#385](https://github.com/aio-final-2team/FinalProject_2Team/pull/385), [#398](https://github.com/aio-final-2team/FinalProject_2Team/pull/398) |
+| T18 · T22 · T38 | 진행. 개발환경 구성, 멘토링 피드백, 알림장 검사 실측 증거를 각각 확인. 새 팀원 로컬 실행, 멘토링 산출물, 자기 성찰 결과서의 전체 기준은 별도 검증 | [#175](https://github.com/aio-final-2team/FinalProject_2Team/issues/175), [#179](https://github.com/aio-final-2team/FinalProject_2Team/issues/179), [#389](https://github.com/aio-final-2team/FinalProject_2Team/pull/389), [#413](https://github.com/aio-final-2team/FinalProject_2Team/pull/413) |
+| T32 · T36 | 진행. 알림장 가상 반 발송 및 문의 DB 검증을 재사용. T36은 지혜 담당이며 민원·상담·문의·알림장 배포 환경의 통합 검증 결과가 남음 | [#193](https://github.com/aio-final-2team/FinalProject_2Team/issues/193), [#323](https://github.com/aio-final-2team/FinalProject_2Team/pull/323), [#390](https://github.com/aio-final-2team/FinalProject_2Team/pull/390), [#397](https://github.com/aio-final-2team/FinalProject_2Team/pull/397), [#406](https://github.com/aio-final-2team/FinalProject_2Team/pull/406) |
+| T70 | 진행. 준비 문서는 병합됐고 이슈는 닫혔으나 실제 비공개 트랙과 피드백 채널의 설정·결정은 확인 필요 | [#374](https://github.com/aio-final-2team/FinalProject_2Team/pull/374), [#386](https://github.com/aio-final-2team/FinalProject_2Team/pull/386), [Play 준비 문서](../Step5/play-beta/README.md) |
+
+새 구조는 [#410](https://github.com/aio-final-2team/FinalProject_2Team/pull/410)으로 병합됐습니다. 알림장 문서·평가 일치 [#411](https://github.com/aio-final-2team/FinalProject_2Team/pull/411), 휴원일 검색 보완 [#412](https://github.com/aio-final-2team/FinalProject_2Team/pull/412), 도구 선택 실측 [#413](https://github.com/aio-final-2team/FinalProject_2Team/pull/413)은 열린 PR입니다. #413의 페르소나 50문항은 T41의 팀 자체 30문항 결과로 집계하지 않았습니다.
 
 ### 2026-11-16 기준 반영
 
