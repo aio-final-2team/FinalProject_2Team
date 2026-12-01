@@ -297,12 +297,23 @@ def code_checks(own: list[dict], child: dict, names: list[str]) -> list[dict]:
     return found
 
 
+# 오늘 투약·귀가 처리를 적은 조각. "약 봉투 챙겨"(준비물)·"약속"은 돌봄 처리로 보지 않는다.
+CARE_MEMO = re.compile(r"투약|복용|(?:약|시럽|해열제|물약|가루약)\s*(?:을|를)?\s*(?:먹|드시|넣)|귀가|하원|데리러|데려|픽업|인계")
+
+
+def care_only_memo(memo: str) -> bool:
+    """메모의 모든 조각이 투약·귀가 처리일 때만 참. 조각을 잘게 나눌수록 보수적(다시 쓰기 쪽)이다."""
+    parts = [p.strip() for p in re.split(r"[.,!?;·/\n]|그리고|고\s", memo) if p.strip()]
+    return bool(parts) and all(CARE_MEMO.search(part) for part in parts)
+
+
 def memo_left_out(memo: str, own: list[dict], found: list[dict]) -> bool:
     """아이 메모 줄이 빠지고 메모 자체를 보류할 이유가 없으면 다시 쓴다."""
     if not memo or any(line["key"] == "child" for line in own):
         return False
-    # 돌봄 줄만 있는 메모는 허용한다. 다른 내용 누락은 검사 AI가 메모와 대조해 잡는다.
-    if any(line["key"] in CARE_REQUEST_TYPES and line.get("source", {}).get("type") == "request" for line in own):
+    # 메모가 투약·귀가 처리뿐이고 코드가 그 줄을 넣었으면 아이 줄이 없어도 된다(#417 영민 리뷰: 섞인 메모는 그대로 다시 쓴다).
+    if care_only_memo(memo) and any(line["key"] in CARE_REQUEST_TYPES
+                                    and line.get("source", {}).get("type") == "request" for line in own):
         return False
     if any(f["item_key"] == "child" and f["kind"] in LEFT_OUT_REASONS for f in found):
         return False
