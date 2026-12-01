@@ -566,11 +566,12 @@ def test_care_constants_match_app():
 
 def test_care_only_memo_finishes_without_return_but_other_memo_still_returns():
     req = {"request_id": "[TEST] r1", "type": "medication", "text": "[TEST] 점심 후 약 먹음"}
+    # 투약뿐인 메모: 작성 AI에게 한 번 더 묻고, 그래도 비우면 다시 쓰기 한도 없이 끝난다.
     writer, checker = Script({"child": None, "requests": []}), Script(OK)
     [note] = draft_daily_notes(payload([kid("a", "가온", "[TEST] 점심 후 약 먹음", [req])]), writer, checker)
-    assert writer.calls == checker.calls == 1
-    assert not any(t["step"] == "return" for t in note["trace"])
-    assert not any(c["kind"] == "return_limit" for c in note["open_checks"])
+    assert writer.calls == 2
+    assert [i["kind"] for i in writer.users[1]["review_issues"]] == ["care_memo_left_out"]
+    assert not any(c["kind"] in ("return_limit", "care_memo_left_out") for c in note["open_checks"])
     writer = Script({"child": None, "requests": []})
     [note] = draft_daily_notes(payload([kid("a", "가온", "[TEST] 블록 놀이")]), writer, Script(OK))
     assert writer.calls == MAX_RETURNS + 1 and note["handoff_reason"] == "return_limit"
@@ -581,20 +582,17 @@ def test_care_only_memo_finishes_without_return_but_other_memo_still_returns():
     [note] = draft_daily_notes(payload([kid("a", "가온", "[TEST] 약 먹음, 블록 놀이", [req])]), writer, checker)
     assert writer.calls == MAX_RETURNS + 1 and note["handoff_reason"] == "return_limit"
     assert "블록 놀이" in checker.users[0]["child_memo"]
-    # 작성·검사가 둘 다 놓친 섞인 메모(약+놀이, 약 봉투 준비물)는 코드가 다시 쓰게 한다(#417 영민 리뷰).
-    for memo in ("[TEST] 약 먹음, 블록 놀이", "[TEST] 점심 약 먹고 블록 놀이함", "[TEST] 내일 약 봉투 챙겨 주세요"):
-        writer = Script({"child": None, "requests": []})
+
+
+def test_mixed_care_memo_without_punctuation_is_asked_again():
+    # 구두점 없는 섞인 메모에서 작성·검사가 둘 다 아이 줄을 놓쳐도 코드는 넘기지 않고 한 번 더 묻는다(#417 영민 리뷰).
+    req = {"request_id": "[TEST] r1", "type": "medication", "text": "[TEST] 점심 후 약"}
+    for memo in ("[TEST] 약 먹은 뒤 블록 놀이", "[TEST] 약 먹음 블록 놀이", "[TEST] 내일 약 봉투 챙겨 주세요"):
+        writer = Script({"child": None, "requests": []}, {"child": "[TEST] 블록 놀이를 했어요", "requests": []})
         [note] = draft_daily_notes(payload([kid("a", "가온", memo, [req])]), writer, Script(OK))
-        assert writer.calls == MAX_RETURNS + 1 and note["handoff_reason"] == "return_limit", memo
-
-
-def test_care_only_memo_splits_mixed_and_supply_notes():
-    from agents.graphs.daily_note import care_only_memo
-
-    assert care_only_memo("[TEST] 점심 후 약 먹음")
-    assert care_only_memo("[TEST] 13시 해열제 먹임. 할머니가 하원")
-    for memo in ("[TEST] 약 먹음, 블록 놀이", "[TEST] 내일 약 봉투 챙겨 주세요", "[TEST] 친구와 약속 잘 지킴", ""):
-        assert not care_only_memo(memo), memo
+        assert writer.calls == 2, memo
+        assert [i["kind"] for i in writer.users[1]["review_issues"]] == ["care_memo_left_out"], memo
+        assert any(line["key"] == "child" for line in note["content"]["items"]), memo
 
 
 def test_request_note_sync_replaces_duplicate_lines_and_checks_by_id():

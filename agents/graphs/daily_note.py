@@ -35,7 +35,7 @@ MEDICATION_FIELDS = ("medication_name", "medication_dose", "medication_time")
 NO_SUPPLIES = {"", "없음"}
 
 # 코드가 만드는 확인의 문제 한 줄(PROBLEM)과 할 일 한 줄(ACTION). 검사 AI 확인은 AI가 자기 말로 쓴다.
-# memo_left_out·request_repeats_child는 자료 AI에게만 돌려보내는 내부 신호라 open_checks에 넣지 않는다.
+# memo_left_out·care_memo_left_out·request_repeats_child는 자료 AI에게만 돌려보내는 내부 신호라 open_checks에 넣지 않는다.
 PROBLEM = {
     "draft_failed": "이 아이 초안을 만들지 못했어요.",
     "check_failed": "메모와 대조하는 검사가 끝나지 않았어요.",
@@ -46,6 +46,8 @@ PROBLEM = {
     "medication": "보호자 투약 요청이에요.",
     "medication_pending": "아직 투약 완료 표시 전이에요.",
     "memo_left_out": "선생님 관찰 메모가 초안에서 빠졌어요. 메모를 보고 다시 써 주세요.",
+    "care_memo_left_out": ("아이 메모 줄이 비었어요. 메모에 오늘 투약·귀가 처리 말고 다른 내용(놀이·준비물 등)이 있으면 "
+                           "그 내용을 child 줄에 쓰고, 투약·귀가 이야기뿐이면 child를 null로 두세요."),
     "request_repeats_child": "보호자 요청 줄이 아이 메모 줄과 같아요. 이 요청에 맞게 다시 써 주세요.",
 }
 ACTION = {
@@ -150,6 +152,7 @@ def draft_child(payload, child, common, names, writer, checker) -> dict:
         return result(child, common, care, found, trace, "needs_check" if found else "done")
 
     issues: list[dict] = []
+    care_asked = False
     for attempt in range(MAX_RETURNS + 1):
         try:
             own = twice(lambda: write(writer, payload, child, issues)) + care
@@ -171,10 +174,16 @@ def draft_child(payload, child, common, names, writer, checker) -> dict:
             found.append(new_check("child", "check_failed"))
             review_result = f"failed: {error}"
         missing_memo = memo_left_out(memo, own, found)
+        # 코드 돌봄 줄만 있고 아이 줄이 비면, 돌봄 말고 다른 내용이 있는지 작성 AI에게 한 번 더 묻는다(#417 영민 리뷰:
+        # 판단은 AI, 낱말로 자르지 않음). 그 뒤에도 비우면 투약·귀가뿐인 메모로 보고 넘어간다.
+        care_memo = missing_memo and has_care_line(own)
+        if care_memo and care_asked:
+            missing_memo = False
         found = unique(found)
         issues = [f for f in found if f["kind"] in RETURN_KINDS] + repeated  # repeated는 자료 AI에만 간다
         if missing_memo:
-            issues.append(new_check("child", "memo_left_out"))  # 자료 AI에만 전달하고 open_checks에는 넣지 않는다
+            issues.append(new_check("child", "care_memo_left_out" if care_memo else "memo_left_out"))  # 자료 AI에만 전달
+            care_asked = care_asked or care_memo
         trace.append({"step": "check", "attempt": attempt, "result": review_result,
                       "kinds": [f["kind"] for f in found], "memo_left_out": missing_memo,
                       "repeats_child": len(repeated),
@@ -297,23 +306,13 @@ def code_checks(own: list[dict], child: dict, names: list[str]) -> list[dict]:
     return found
 
 
-# 오늘 투약·귀가 처리를 적은 조각. "약 봉투 챙겨"(준비물)·"약속"은 돌봄 처리로 보지 않는다.
-CARE_MEMO = re.compile(r"투약|복용|(?:약|시럽|해열제|물약|가루약)\s*(?:을|를)?\s*(?:먹|드시|넣)|귀가|하원|데리러|데려|픽업|인계")
-
-
-def care_only_memo(memo: str) -> bool:
-    """메모의 모든 조각이 투약·귀가 처리일 때만 참. 조각을 잘게 나눌수록 보수적(다시 쓰기 쪽)이다."""
-    parts = [p.strip() for p in re.split(r"[.,!?;·/\n]|그리고|고\s", memo) if p.strip()]
-    return bool(parts) and all(CARE_MEMO.search(part) for part in parts)
+def has_care_line(own: list[dict]) -> bool:
+    return any(line["key"] in CARE_REQUEST_TYPES and (line.get("source") or {}).get("type") == "request" for line in own)
 
 
 def memo_left_out(memo: str, own: list[dict], found: list[dict]) -> bool:
     """아이 메모 줄이 빠지고 메모 자체를 보류할 이유가 없으면 다시 쓴다."""
     if not memo or any(line["key"] == "child" for line in own):
-        return False
-    # 메모가 투약·귀가 처리뿐이고 코드가 그 줄을 넣었으면 아이 줄이 없어도 된다(#417 영민 리뷰: 섞인 메모는 그대로 다시 쓴다).
-    if care_only_memo(memo) and any(line["key"] in CARE_REQUEST_TYPES
-                                    and line.get("source", {}).get("type") == "request" for line in own):
         return False
     if any(f["item_key"] == "child" and f["kind"] in LEFT_OUT_REASONS for f in found):
         return False
