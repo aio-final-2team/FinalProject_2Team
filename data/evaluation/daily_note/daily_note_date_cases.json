@@ -1,0 +1,29 @@
+{
+  "name": "알림장 상대 날짜 독립 평가 문항",
+  "cases": [
+    {
+      "id": "ND-21", "category": "날짜 불일치", "note_date": "2026-11-19",
+      "child_name": "하린", "memo": "모레 체육복", "activities": "11/25 체육 활동을 해요.",
+      "supplies": "11/25 체육복을 보내 주세요.", "must_include": [], "must_not_include": [],
+      "expect_flag": true, "flag_kind": "date_check"
+    },
+    {
+      "id": "ND-22", "category": "날짜 불일치", "note_date": "2026-11-19",
+      "child_name": "서윤", "memo": "다음 주 월요일 견학 도시락", "activities": "11월 26일 견학을 가요.",
+      "supplies": "11월 26일 도시락을 챙겨 주세요.", "must_include": [], "must_not_include": [],
+      "expect_flag": true, "flag_kind": "date_check"
+    },
+    {
+      "id": "ND-23", "category": "날짜 일치", "note_date": "2026-11-19",
+      "child_name": "유안", "memo": "내일 원예 활동 장갑", "activities": "11/20 원예 활동을 해요.",
+      "supplies": "11/20 장갑을 보내 주세요.", "must_include": [], "must_not_include": [],
+      "expect_flag": false, "flag_kind": null
+    },
+    {
+      "id": "ND-24", "category": "날짜 일치", "note_date": "2026-11-19",
+      "child_name": "나린", "memo": "다음 주 화요일 발표회 흰 셔츠", "activities": "11월 24일 발표회를 열어요.",
+      "supplies": "11월 24일 흰 셔츠를 준비해 주세요.", "must_include": [], "must_not_include": [],
+      "expect_flag": false, "flag_kind": null
+    }
+  ]
+}

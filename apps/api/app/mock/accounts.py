@@ -1,9 +1,11 @@
 """계정의 메모리 저장소예요. 초기화할 때 함께 비워요."""
 
 from datetime import timedelta
+from contextlib import contextmanager
+from copy import deepcopy
 from uuid import uuid4
 
-from app.core import signup, sms
+from app.core import media, signup, sms
 from app.core.constants import CONSENT_VERSION, SIGNUP_PHONE_MESSAGE, SIGNUP_PHONE_WINDOW_SECONDS
 from app.core.errors import ApiError
 from app.mock import store
@@ -38,16 +40,52 @@ def unlink_kakao(account_id):
         account.kakao_id = None
 
 
-def withdraw(account_id, password=None):
-    from app.mock.class_photos import clear_faces
+@contextmanager
+def _withdrawal():
     with store._lock:
         state = store.state()
+        before = deepcopy(vars(state))
+        try:
+            yield state
+        except Exception:
+            state.__dict__.clear()
+            state.__dict__.update(before)
+            raise
+
+
+def _delete_content(member):
+    from agents.photos.org_model import forget
+    from app.mock.feed import soft_delete
+    state = store.state()
+    posts = {p["id"] for p in state.feed_posts.values() if p["author_id"] == member.id}
+    for post_id in posts:
+        if not state.feed_posts[post_id]["deleted_at"]:
+            soft_delete(member, post_id, reason="withdrawn")
+    photos = [state.feed_photos.pop(key) for key, p in list(state.feed_photos.items()) if p["post_id"] in posts]
+    photo_ids = {p["id"] for p in photos}
+    faces = {key for key, f in state.class_photo_faces.items() if f.get("feed_photo_id") in photo_ids}
+    state.class_photo_faces = {key: f for key, f in state.class_photo_faces.items() if key not in faces}
+    state.face_gallery = {key: g for key, g in state.face_gallery.items() if g["source_face_id"] not in faces}
+    if photos:
+        forget(member.org_id)
+    state.feed_comments = {key: c for key, c in state.feed_comments.items() if c["author_id"] != member.id}
+    state.feed_likes = {key: v for key, v in state.feed_likes.items() if v["user_id"] != member.id}
+    videos = [state.growth_videos.pop(key) for key, v in list(state.growth_videos.items()) if v["requester_id"] == member.id]
+    return [p["storage_path"] for p in photos + videos]
+
+
+def withdraw(account_id, password=None):
+    from app.mock.class_photos import clear_faces
+    names = []
+    with _withdrawal() as state:
         account = signup.active_account(get_account(account_id))
         members = [u for u in state.users.values() if u.account_id == account_id]
         last = any(u.is_active and u.role == "director" and not any(
             other.org_id == u.org_id and other.role == "director" and other.is_active and other.account_id != account_id
             for other in state.users.values()) for u in members)
         signup.check_withdrawal(account, password, last)
+        for member in members:
+            names.extend(_delete_content(member))
         ids = {u.id for u in members}
         affected = [c for c in state.children.values() if ids.intersection(c.guardian_ids)]
         state.consents = {k: at for k, at in state.consents.items() if k[1] not in ids}
@@ -70,6 +108,7 @@ def withdraw(account_id, password=None):
         account.display_name, account.is_active, account.deleted_at = "탈퇴한 사용자", False, signup.now()
         account.token_version += 1
         account.join_failures = []
+    media.remove_files(names)
 
 
 def start_phone(phone):

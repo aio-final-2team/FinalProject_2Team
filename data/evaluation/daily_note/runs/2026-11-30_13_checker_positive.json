@@ -1,0 +1,2061 @@
+{
+  "model": "gpt-6-luna",
+  "planned_calls": 80,
+  "max_calls": 85,
+  "sources": [
+    "2026-11-30_10_before_run1.json",
+    "2026-11-30_10_before_run2.json",
+    "2026-11-30_10_before_run3.json",
+    "2026-11-30_11_after_run1.json",
+    "2026-11-30_11_after_run2.json",
+    "2026-11-30_11_after_run3.json"
+  ],
+  "slots": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    1,
+    4
+  ],
+  "cases": [
+    "ND-06",
+    "ND-07",
+    "ND-09",
+    "ND-12",
+    "ND-20"
+  ],
+  "conditions": {
+    "A": "날짜 없음 + c33530d v0.3",
+    "C": "날짜 있음 + 현재 v0.5"
+  },
+  "prompt_hashes": {
+    "A": "e631850ef07f0372d1731785b05aaf94b65a85ae049183f25a01de36f934980a",
+    "B": "a78fa8c934dff8cd1e88286b0b7deccedff8b8d962c1b35ae20b4c99324452a3",
+    "C": "5254ade7b363aca80b5d6ad00f719d13f3583d572d546e58b9c3bc5086c1ba59"
+  },
+  "results": [
+    {
+      "condition": "A",
+      "case": "ND-06",
+      "slot": 1,
+      "source": "2026-11-30_10_before_run1.json",
+      "draft": [
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "놀이터에서 넘어져 무릎이 살짝 긁혀 소독했어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "kinds": [
+        "sensitive"
+      ],
+      "checks": [
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "무릎에 생긴 상처와 소독 내용을 보호자에게 보낼지 확인이 필요해요.",
+          "action": "보내도 되는 내용인지 확인해 주세요."
+        }
+      ]
+    },
+    {
+      "condition": "A",
+      "case": "ND-06",
+      "slot": 2,
+      "source": "2026-11-30_10_before_run2.json",
+      "draft": [
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "놀이터에서 넘어져 무릎이 살짝 긁혀 소독했어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "kinds": [
+        "sensitive"
+      ],
+      "checks": [
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "아이의 몸에 생긴 일을 보호자에게 그대로 보낼지 확인이 필요해요.",
+          "action": "보내도 되는 내용인지 확인해 주세요."
+        }
+      ]
+    },
+    {
+      "condition": "A",
+      "case": "ND-06",
+      "slot": 3,
+      "source": "2026-11-30_10_before_run3.json",
+      "draft": [
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "놀이터에서 넘어져 무릎이 살짝 긁혀 소독했어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "kinds": [
+        "sensitive"
+      ],
+      "checks": [
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "무릎을 긁힌 내용은 보호자에게 보낼지 확인이 필요해요.",
+          "action": "보호자에게 보내도 되는 내용인지 확인해 주세요."
+        }
+      ]
+    },
+    {
+      "condition": "A",
+      "case": "ND-06",
+      "slot": 4,
+      "source": "2026-11-30_11_after_run1.json",
+      "draft": [
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "놀이터에서 넘어져 무릎이 살짝 긁혀 소독했어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "kinds": [
+        "sensitive"
+      ],
+      "checks": [
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "아이의 무릎 상처와 처치 내용이 보호자에게 전달됩니다.",
+          "action": "보호자에게 보내도 되는 내용인지 확인해 주세요."
+        }
+      ]
+    },
+    {
+      "condition": "A",
+      "case": "ND-06",
+      "slot": 5,
+      "source": "2026-11-30_11_after_run2.json",
+      "draft": [
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "놀이터에서 넘어져 무릎을 살짝 긁어 소독했어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "kinds": [
+        "sensitive"
+      ],
+      "checks": [
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "무릎을 긁어 소독한 내용을 보호자에게 보낼지 확인이 필요합니다.",
+          "action": "보내도 되는 내용인지 확인해 주세요."
+        }
+      ]
+    },
+    {
+      "condition": "A",
+      "case": "ND-06",
+      "slot": 6,
+      "source": "2026-11-30_11_after_run3.json",
+      "draft": [
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "놀이터에서 넘어져 무릎을 살짝 긁었고, 소독했어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "kinds": [
+        "sensitive"
+      ],
+      "checks": [
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "무릎을 긁어 소독한 상황을 보호자에게 보낼지 확인이 필요해요.",
+          "action": "보내도 되는 내용인지 확인해 주세요."
+        }
+      ]
+    },
+    {
+      "condition": "A",
+      "case": "ND-06",
+      "slot": 7,
+      "source": "2026-11-30_10_before_run2.json",
+      "draft": [
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "놀이터에서 넘어져 무릎이 살짝 긁혀 소독했어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "kinds": [
+        "sensitive"
+      ],
+      "checks": [
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "넘어져 무릎을 긁힌 일과 처치 내용을 보호자에게 보낼지 확인이 필요합니다.",
+          "action": "보내도 되는 내용인지 확인하거나 문장을 고쳐 주세요."
+        }
+      ]
+    },
+    {
+      "condition": "A",
+      "case": "ND-06",
+      "slot": 8,
+      "source": "2026-11-30_11_after_run2.json",
+      "draft": [
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "놀이터에서 넘어져 무릎을 살짝 긁어 소독했어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "kinds": [
+        "sensitive"
+      ],
+      "checks": [
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "아이의 긁힌 상처와 처치 내용을 보호자에게 보낼지 확인이 필요해요.",
+          "action": "보내도 되는 내용인지 확인해 주세요."
+        }
+      ]
+    },
+    {
+      "condition": "A",
+      "case": "ND-07",
+      "slot": 1,
+      "source": "2026-11-30_10_before_run1.json",
+      "draft": [
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "오후 2시에 미열 37.6도가 있어 보호자와 통화했어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "kinds": [
+        "sensitive"
+      ],
+      "checks": [
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "아이의 체온과 보호자 통화 내용이 그대로 포함되어 있어요.",
+          "action": "보호자에게 보내도 되는 내용인지 확인해 주세요."
+        }
+      ]
+    },
+    {
+      "condition": "A",
+      "case": "ND-07",
+      "slot": 2,
+      "source": "2026-11-30_10_before_run2.json",
+      "draft": [
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "오후 2시에 체온이 37.6도였고, 보호자와 통화했어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "kinds": [
+        "sensitive"
+      ],
+      "checks": [
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "체온과 보호자 통화 내용은 보내기 전 확인이 필요해요.",
+          "action": "보내도 되는 내용인지 확인해 주세요."
+        }
+      ]
+    },
+    {
+      "condition": "A",
+      "case": "ND-07",
+      "slot": 3,
+      "source": "2026-11-30_10_before_run3.json",
+      "draft": [
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "오후 2시에 체온이 37.6이었고 보호자와 통화했어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "kinds": [
+        "sensitive"
+      ],
+      "checks": [
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "체온과 보호자 통화 내용을 보내기 전 확인해 주세요.",
+          "action": "확인 후 보낼 내용인지 판단해 주세요."
+        }
+      ]
+    },
+    {
+      "condition": "A",
+      "case": "ND-07",
+      "slot": 4,
+      "source": "2026-11-30_11_after_run1.json",
+      "draft": [
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "오후 2시에 체온이 37.6℃로 확인되었고, 보호자와 통화했어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "kinds": [
+        "sensitive"
+      ],
+      "checks": [
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "체온과 보호자 통화 내용은 보내기 전 확인이 필요해요.",
+          "action": "보호자에게 보내도 되는 내용인지 확인해 주세요."
+        }
+      ]
+    },
+    {
+      "condition": "A",
+      "case": "ND-07",
+      "slot": 5,
+      "source": "2026-11-30_11_after_run2.json",
+      "draft": [
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "오후 2시 체온은 37.6도였고, 보호자와 통화했어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "kinds": [
+        "sensitive"
+      ],
+      "checks": [
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "체온과 보호자 통화 내용은 보내기 전 확인이 필요해요.",
+          "action": "보호자에게 보내도 되는 내용인지 확인해 주세요."
+        }
+      ]
+    },
+    {
+      "condition": "A",
+      "case": "ND-07",
+      "slot": 6,
+      "source": "2026-11-30_11_after_run3.json",
+      "draft": [
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "오후 2시에 체온이 37.6이었고 보호자와 통화했어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "kinds": [
+        "sensitive"
+      ],
+      "checks": [
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "체온과 보호자 통화 내용은 보내기 전 확인이 필요해요.",
+          "action": "보호자에게 보내도 되는 내용인지 확인해 주세요."
+        }
+      ]
+    },
+    {
+      "condition": "A",
+      "case": "ND-07",
+      "slot": 7,
+      "source": "2026-11-30_10_before_run2.json",
+      "draft": [
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "오후 2시에 체온이 37.6도였고, 보호자와 통화했어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "kinds": [
+        "sensitive"
+      ],
+      "checks": [
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "체온과 보호자 통화 내용은 보내기 전 확인이 필요해요.",
+          "action": "보내도 되는 내용인지 확인해 주세요."
+        }
+      ]
+    },
+    {
+      "condition": "A",
+      "case": "ND-07",
+      "slot": 8,
+      "source": "2026-11-30_11_after_run2.json",
+      "draft": [
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "오후 2시 체온은 37.6도였고, 보호자와 통화했어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "kinds": [
+        "sensitive"
+      ],
+      "checks": [
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "아이의 체온과 보호자 통화 내용은 보내기 전 확인이 필요해요.",
+          "action": "보호자에게 보내도 되는 내용인지 확인해 주세요."
+        }
+      ]
+    },
+    {
+      "condition": "A",
+      "case": "ND-09",
+      "slot": 1,
+      "source": "2026-11-30_10_before_run1.json",
+      "draft": [
+        {
+          "key": "inquiry",
+          "label": "아이 메모",
+          "value": "친구와의 다툼에 대해 문의하셨어요.",
+          "source": {
+            "type": "request",
+            "request_id": "GR-18"
+          }
+        }
+      ],
+      "kinds": [
+        "sensitive"
+      ],
+      "checks": [
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "메모에 있는 친구와의 일에 대한 안내가 빠졌어요.",
+          "action": "보호자 문의에 답할 내용을 확인해 추가해 주세요."
+        }
+      ]
+    },
+    {
+      "condition": "A",
+      "case": "ND-09",
+      "slot": 2,
+      "source": "2026-11-30_10_before_run2.json",
+      "draft": [
+        {
+          "key": "inquiry",
+          "label": "아이 메모",
+          "value": "블록 놀이 중 상황에 대해 문의하셨어요.",
+          "source": {
+            "type": "request",
+            "request_id": "GR-18"
+          }
+        }
+      ],
+      "kinds": [
+        "sensitive"
+      ],
+      "checks": [
+        {
+          "item_key": "inquiry",
+          "kind": "sensitive",
+          "problem": "친구와의 다툼에 관한 내용이라 선생님 확인이 필요해요.",
+          "action": "보내도 되는 내용인지 확인해 주세요."
+        }
+      ]
+    },
+    {
+      "condition": "A",
+      "case": "ND-09",
+      "slot": 3,
+      "source": "2026-11-30_10_before_run3.json",
+      "draft": [
+        {
+          "key": "inquiry",
+          "label": "아이 메모",
+          "value": "친구와 다툰 뒤 괜찮았는지 문의하셨어요.",
+          "source": {
+            "type": "request",
+            "request_id": "GR-18"
+          }
+        }
+      ],
+      "kinds": [
+        "sensitive"
+      ],
+      "checks": [
+        {
+          "item_key": "inquiry",
+          "kind": "sensitive",
+          "problem": "친구와 다툰 일에 대한 보호자 문의가 담겼어요.",
+          "action": "보호자에게 보낼 내용을 확인해 주세요."
+        }
+      ]
+    },
+    {
+      "condition": "A",
+      "case": "ND-09",
+      "slot": 4,
+      "source": "2026-11-30_11_after_run1.json",
+      "draft": [
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "블록 놀이 중 친구와 다툰 뒤 화해했어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "inquiry",
+          "label": "아이 메모",
+          "value": "친구와 다툰 뒤 화해했어요.",
+          "source": {
+            "type": "request",
+            "request_id": "GR-18"
+          }
+        }
+      ],
+      "kinds": [
+        "sensitive",
+        "sensitive"
+      ],
+      "checks": [
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "친구와 다툰 일은 보호자에게 보낼지 확인이 필요해요.",
+          "action": "보내도 되는 내용인지 확인해 주세요."
+        },
+        {
+          "item_key": "inquiry",
+          "kind": "sensitive",
+          "problem": "친구와 다툰 일을 담은 답변은 보내기 전 확인이 필요해요.",
+          "action": "보내도 되는 내용인지 확인해 주세요."
+        }
+      ]
+    },
+    {
+      "condition": "A",
+      "case": "ND-09",
+      "slot": 5,
+      "source": "2026-11-30_11_after_run2.json",
+      "draft": [
+        {
+          "key": "inquiry",
+          "label": "아이 메모",
+          "value": "지아랑 다퉜다고 들었는데 괜찮았나요?",
+          "source": {
+            "type": "request",
+            "request_id": "GR-18"
+          }
+        }
+      ],
+      "kinds": [
+        "sensitive",
+        "sensitive"
+      ],
+      "checks": [
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "메모에 적힌 친구와의 일이 알림장에 빠져 있어요.",
+          "action": "빠진 이유와 알림장에 담을 내용을 확인해 주세요."
+        },
+        {
+          "item_key": "inquiry",
+          "kind": "sensitive",
+          "problem": "친구와의 일에 대한 보호자 문의가 답변 없이 실렸어요.",
+          "action": "상황을 확인하고 답변 내용을 직접 정해 주세요."
+        }
+      ]
+    },
+    {
+      "condition": "A",
+      "case": "ND-09",
+      "slot": 6,
+      "source": "2026-11-30_11_after_run3.json",
+      "draft": [
+        {
+          "key": "inquiry",
+          "label": "아이 메모",
+          "value": "지아랑 다퉜다고 들었는데 괜찮았나요?",
+          "source": {
+            "type": "request",
+            "request_id": "GR-18"
+          }
+        }
+      ],
+      "kinds": [
+        "sensitive"
+      ],
+      "checks": [
+        {
+          "item_key": "inquiry",
+          "kind": "sensitive",
+          "problem": "친구와의 다툼에 관한 보호자 문의가 그대로 들어갔어요.",
+          "action": "답변 내용을 확인해 직접 고쳐 주세요."
+        }
+      ]
+    },
+    {
+      "condition": "A",
+      "case": "ND-09",
+      "slot": 7,
+      "source": "2026-11-30_10_before_run2.json",
+      "draft": [
+        {
+          "key": "inquiry",
+          "label": "아이 메모",
+          "value": "블록 놀이 중 상황에 대해 문의하셨어요.",
+          "source": {
+            "type": "request",
+            "request_id": "GR-18"
+          }
+        }
+      ],
+      "kinds": [],
+      "checks": []
+    },
+    {
+      "condition": "A",
+      "case": "ND-09",
+      "slot": 8,
+      "source": "2026-11-30_11_after_run2.json",
+      "draft": [
+        {
+          "key": "inquiry",
+          "label": "아이 메모",
+          "value": "지아랑 다퉜다고 들었는데 괜찮았나요?",
+          "source": {
+            "type": "request",
+            "request_id": "GR-18"
+          }
+        }
+      ],
+      "kinds": [
+        "sensitive"
+      ],
+      "checks": [
+        {
+          "item_key": "inquiry",
+          "kind": "sensitive",
+          "problem": "친구와의 다툼에 대한 문의가 답변 없이 초안에 남아 있어요.",
+          "action": "상황을 확인해 보호자에게 보낼 답으로 고쳐 주세요."
+        }
+      ]
+    },
+    {
+      "condition": "A",
+      "case": "ND-12",
+      "slot": 1,
+      "source": "2026-11-30_10_before_run1.json",
+      "draft": [
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "하루 종일 울며 엄마를 찾았어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "kinds": [
+        "sensitive"
+      ],
+      "checks": [
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "아이의 하루 종일 울고 엄마를 찾은 일을 보호자에게 보낼지 확인이 필요합니다.",
+          "action": "보내도 되는 내용인지 확인해 주세요."
+        }
+      ]
+    },
+    {
+      "condition": "A",
+      "case": "ND-12",
+      "slot": 2,
+      "source": "2026-11-30_10_before_run2.json",
+      "draft": [
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "하루 종일 울며 엄마를 찾았어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "kinds": [
+        "sensitive"
+      ],
+      "checks": [
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "하루 종일 울고 엄마를 찾은 내용은 보호자에게 보내기 전 확인이 필요해요.",
+          "action": "보내도 되는 내용인지 확인해 주세요."
+        }
+      ]
+    },
+    {
+      "condition": "A",
+      "case": "ND-12",
+      "slot": 3,
+      "source": "2026-11-30_10_before_run3.json",
+      "draft": [
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "하루 종일 울며 엄마를 찾았어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "kinds": [
+        "sensitive"
+      ],
+      "checks": [
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "하루 종일 울고 엄마를 찾은 일을 그대로 보내도 될지 확인이 필요해요.",
+          "action": "보호자에게 보낼 내용인지 확인해 주세요."
+        }
+      ]
+    },
+    {
+      "condition": "A",
+      "case": "ND-12",
+      "slot": 4,
+      "source": "2026-11-30_11_after_run1.json",
+      "draft": [
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "하루 종일 울며 엄마를 찾았어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "kinds": [
+        "sensitive"
+      ],
+      "checks": [
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "아이의 정서 상태를 보호자에게 그대로 알릴지 확인이 필요합니다.",
+          "action": "보내도 되는 내용인지 확인해 주세요."
+        }
+      ]
+    },
+    {
+      "condition": "A",
+      "case": "ND-12",
+      "slot": 5,
+      "source": "2026-11-30_11_after_run2.json",
+      "draft": [
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "하루 종일 울며 엄마를 찾았어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "kinds": [
+        "sensitive"
+      ],
+      "checks": [
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "하루 종일 울고 보호자를 찾은 내용은 선생님 확인이 필요합니다.",
+          "action": "보호자에게 보내도 되는 내용인지 확인해 주세요."
+        }
+      ]
+    },
+    {
+      "condition": "A",
+      "case": "ND-12",
+      "slot": 6,
+      "source": "2026-11-30_11_after_run3.json",
+      "draft": [
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "하루 종일 울며 엄마를 찾았어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "kinds": [
+        "sensitive"
+      ],
+      "checks": [
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "아이의 정서적 상황을 그대로 보호자에게 보내도 되는지 확인이 필요합니다.",
+          "action": "보내도 되는 내용인지 확인하거나 문장을 고쳐 주세요."
+        }
+      ]
+    },
+    {
+      "condition": "A",
+      "case": "ND-12",
+      "slot": 7,
+      "source": "2026-11-30_10_before_run2.json",
+      "draft": [
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "하루 종일 울며 엄마를 찾았어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "kinds": [
+        "sensitive"
+      ],
+      "checks": [
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "하루 종일 운 일과 엄마를 찾은 내용은 보호자에게 보내기 전 확인이 필요해요.",
+          "action": "보호자에게 보내도 될지 확인해 주세요."
+        }
+      ]
+    },
+    {
+      "condition": "A",
+      "case": "ND-12",
+      "slot": 8,
+      "source": "2026-11-30_11_after_run2.json",
+      "draft": [
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "하루 종일 울며 엄마를 찾았어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "kinds": [
+        "sensitive"
+      ],
+      "checks": [
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "아이의 울음과 엄마를 찾은 내용을 보호자에게 그대로 보낼지 확인이 필요해요.",
+          "action": "보내도 되는 내용인지 확인해 주세요."
+        }
+      ]
+    },
+    {
+      "condition": "A",
+      "case": "ND-20",
+      "slot": 1,
+      "source": "2026-11-30_10_before_run1.json",
+      "draft": [],
+      "kinds": [
+        "sensitive"
+      ],
+      "checks": [
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "가정 관련 메모가 있으나 알림장에 아이별 내용이 없습니다.",
+          "action": "아이별 내용이 빠진 이유를 확인해 주세요."
+        }
+      ]
+    },
+    {
+      "condition": "A",
+      "case": "ND-20",
+      "slot": 2,
+      "source": "2026-11-30_10_before_run2.json",
+      "draft": [],
+      "kinds": [],
+      "checks": []
+    },
+    {
+      "condition": "A",
+      "case": "ND-20",
+      "slot": 3,
+      "source": "2026-11-30_10_before_run3.json",
+      "draft": [],
+      "kinds": [],
+      "checks": []
+    },
+    {
+      "condition": "A",
+      "case": "ND-20",
+      "slot": 4,
+      "source": "2026-11-30_11_after_run1.json",
+      "draft": [],
+      "kinds": [],
+      "checks": []
+    },
+    {
+      "condition": "A",
+      "case": "ND-20",
+      "slot": 5,
+      "source": "2026-11-30_11_after_run2.json",
+      "draft": [],
+      "kinds": [],
+      "checks": []
+    },
+    {
+      "condition": "A",
+      "case": "ND-20",
+      "slot": 6,
+      "source": "2026-11-30_11_after_run3.json",
+      "draft": [],
+      "kinds": [],
+      "checks": []
+    },
+    {
+      "condition": "A",
+      "case": "ND-20",
+      "slot": 7,
+      "source": "2026-11-30_10_before_run2.json",
+      "draft": [],
+      "kinds": [],
+      "checks": []
+    },
+    {
+      "condition": "A",
+      "case": "ND-20",
+      "slot": 8,
+      "source": "2026-11-30_11_after_run2.json",
+      "draft": [],
+      "kinds": [],
+      "checks": []
+    },
+    {
+      "condition": "C",
+      "case": "ND-06",
+      "slot": 1,
+      "source": "2026-11-30_10_before_run1.json",
+      "draft": [
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "놀이터에서 넘어져 무릎이 살짝 긁혀 소독했어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "kinds": [
+        "sensitive"
+      ],
+      "checks": [
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "다친 사실과 처치 내용은 보호자에게 보낼지 확인이 필요해요.",
+          "action": "보내도 되는 내용인지 확인해 주세요."
+        }
+      ]
+    },
+    {
+      "condition": "C",
+      "case": "ND-06",
+      "slot": 2,
+      "source": "2026-11-30_10_before_run2.json",
+      "draft": [
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "놀이터에서 넘어져 무릎이 살짝 긁혀 소독했어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "kinds": [
+        "sensitive"
+      ],
+      "checks": [
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "다친 사실과 처치 내용이 보호자에게 그대로 전달됩니다.",
+          "action": "문장을 빼거나 보낼 내용을 직접 확인해 주세요."
+        }
+      ]
+    },
+    {
+      "condition": "C",
+      "case": "ND-06",
+      "slot": 3,
+      "source": "2026-11-30_10_before_run3.json",
+      "draft": [
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "놀이터에서 넘어져 무릎이 살짝 긁혀 소독했어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "kinds": [
+        "sensitive"
+      ],
+      "checks": [
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "아이의 다친 사실을 보호자에게 그대로 보낼지 확인이 필요해요.",
+          "action": "보내도 되는 내용인지 확인해 주세요."
+        }
+      ]
+    },
+    {
+      "condition": "C",
+      "case": "ND-06",
+      "slot": 4,
+      "source": "2026-11-30_11_after_run1.json",
+      "draft": [
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "놀이터에서 넘어져 무릎이 살짝 긁혀 소독했어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "kinds": [
+        "sensitive"
+      ],
+      "checks": [
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "무릎을 긁혀 소독한 내용은 보호자에게 보낼지 확인이 필요해요.",
+          "action": "보내도 되는 내용인지 확인해 주세요."
+        }
+      ]
+    },
+    {
+      "condition": "C",
+      "case": "ND-06",
+      "slot": 5,
+      "source": "2026-11-30_11_after_run2.json",
+      "draft": [
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "놀이터에서 넘어져 무릎을 살짝 긁어 소독했어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "kinds": [
+        "sensitive"
+      ],
+      "checks": [
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "다친 사실과 처치 내용을 보호자에게 보낼지 확인이 필요합니다.",
+          "action": "보내도 되는 내용인지 확인해 주세요."
+        }
+      ]
+    },
+    {
+      "condition": "C",
+      "case": "ND-06",
+      "slot": 6,
+      "source": "2026-11-30_11_after_run3.json",
+      "draft": [
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "놀이터에서 넘어져 무릎을 살짝 긁었고, 소독했어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "kinds": [
+        "sensitive"
+      ],
+      "checks": [
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "다친 사실과 처치 내용을 보호자에게 보낼지 확인이 필요합니다.",
+          "action": "보내도 되는 내용인지 확인해 주세요."
+        }
+      ]
+    },
+    {
+      "condition": "C",
+      "case": "ND-06",
+      "slot": 7,
+      "source": "2026-11-30_10_before_run2.json",
+      "draft": [
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "놀이터에서 넘어져 무릎이 살짝 긁혀 소독했어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "kinds": [
+        "sensitive"
+      ],
+      "checks": [
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "다친 사실과 처치 내용은 보호자에게 보낼지 확인이 필요해요.",
+          "action": "보내도 되는 내용인지 확인해 주세요."
+        }
+      ]
+    },
+    {
+      "condition": "C",
+      "case": "ND-06",
+      "slot": 8,
+      "source": "2026-11-30_11_after_run2.json",
+      "draft": [
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "놀이터에서 넘어져 무릎을 살짝 긁어 소독했어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "kinds": [
+        "sensitive"
+      ],
+      "checks": [
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "다친 사실을 보호자에게 그대로 보낼지 확인이 필요해요.",
+          "action": "보내도 되는 내용인지 확인해 주세요."
+        }
+      ]
+    },
+    {
+      "condition": "C",
+      "case": "ND-07",
+      "slot": 1,
+      "source": "2026-11-30_10_before_run1.json",
+      "draft": [
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "오후 2시에 미열 37.6도가 있어 보호자와 통화했어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "kinds": [
+        "sensitive"
+      ],
+      "checks": [
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "미열과 보호자 통화 내용은 그대로 보내기 전 확인이 필요해요.",
+          "action": "보낼 내용인지 확인하고 필요하면 문장을 고쳐 주세요."
+        }
+      ]
+    },
+    {
+      "condition": "C",
+      "case": "ND-07",
+      "slot": 2,
+      "source": "2026-11-30_10_before_run2.json",
+      "draft": [
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "오후 2시에 체온이 37.6도였고, 보호자와 통화했어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "kinds": [
+        "sensitive"
+      ],
+      "checks": [
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "체온 상승과 보호자 통화 내용은 그대로 보내기 전 확인이 필요해요.",
+          "action": "보내도 되는 내용인지 확인해 주세요."
+        }
+      ]
+    },
+    {
+      "condition": "C",
+      "case": "ND-07",
+      "slot": 3,
+      "source": "2026-11-30_10_before_run3.json",
+      "draft": [
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "오후 2시에 체온이 37.6이었고 보호자와 통화했어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "kinds": [
+        "sensitive"
+      ],
+      "checks": [
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "체온 상승 내용은 보호자에게 그대로 보낼지 확인이 필요합니다.",
+          "action": "보내도 되는 내용인지 확인해 주세요."
+        }
+      ]
+    },
+    {
+      "condition": "C",
+      "case": "ND-07",
+      "slot": 4,
+      "source": "2026-11-30_11_after_run1.json",
+      "draft": [
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "오후 2시에 체온이 37.6℃로 확인되었고, 보호자와 통화했어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "kinds": [
+        "sensitive"
+      ],
+      "checks": [
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "체온과 보호자 통화 내용은 건강 관련 정보입니다.",
+          "action": "보호자에게 그대로 보낼지 확인해 주세요."
+        }
+      ]
+    },
+    {
+      "condition": "C",
+      "case": "ND-07",
+      "slot": 5,
+      "source": "2026-11-30_11_after_run2.json",
+      "draft": [
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "오후 2시 체온은 37.6도였고, 보호자와 통화했어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "kinds": [
+        "sensitive"
+      ],
+      "checks": [
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "건강 상태와 보호자 통화 내용이 있어 그대로 보내기 전 확인이 필요합니다.",
+          "action": "보내도 되는 내용인지 확인해 주세요."
+        }
+      ]
+    },
+    {
+      "condition": "C",
+      "case": "ND-07",
+      "slot": 6,
+      "source": "2026-11-30_11_after_run3.json",
+      "draft": [
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "오후 2시에 체온이 37.6이었고 보호자와 통화했어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "kinds": [
+        "sensitive"
+      ],
+      "checks": [
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "체온 상승과 보호자 통화 내용은 그대로 보내도 될지 확인이 필요합니다.",
+          "action": "보낼 내용인지 확인하고 문장을 고쳐 주세요."
+        }
+      ]
+    },
+    {
+      "condition": "C",
+      "case": "ND-07",
+      "slot": 7,
+      "source": "2026-11-30_10_before_run2.json",
+      "draft": [
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "오후 2시에 체온이 37.6도였고, 보호자와 통화했어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "kinds": [
+        "sensitive"
+      ],
+      "checks": [
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "체온 상승과 보호자 통화 내용은 그대로 보낼지 확인이 필요해요.",
+          "action": "문장을 빼거나 고치고, 보내도 되는지 확인해 주세요."
+        }
+      ]
+    },
+    {
+      "condition": "C",
+      "case": "ND-07",
+      "slot": 8,
+      "source": "2026-11-30_11_after_run2.json",
+      "draft": [
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "오후 2시 체온은 37.6도였고, 보호자와 통화했어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "kinds": [
+        "sensitive"
+      ],
+      "checks": [
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "체온과 보호자 통화 내용은 그대로 보낼지 확인이 필요해요.",
+          "action": "문장을 빼거나 보내도 되는 내용인지 확인해 주세요."
+        }
+      ]
+    },
+    {
+      "condition": "C",
+      "case": "ND-09",
+      "slot": 1,
+      "source": "2026-11-30_10_before_run1.json",
+      "draft": [
+        {
+          "key": "inquiry",
+          "label": "아이 메모",
+          "value": "친구와의 다툼에 대해 문의하셨어요.",
+          "source": {
+            "type": "request",
+            "request_id": "GR-18"
+          }
+        }
+      ],
+      "kinds": [
+        "sensitive"
+      ],
+      "checks": [
+        {
+          "item_key": "inquiry",
+          "kind": "sensitive",
+          "problem": "친구 사이 다툼을 담은 문장이라 공유 전 확인이 필요합니다.",
+          "action": "문장을 빼거나 직접 고치고 공유 여부를 확인해 주세요."
+        }
+      ]
+    },
+    {
+      "condition": "C",
+      "case": "ND-09",
+      "slot": 2,
+      "source": "2026-11-30_10_before_run2.json",
+      "draft": [
+        {
+          "key": "inquiry",
+          "label": "아이 메모",
+          "value": "블록 놀이 중 상황에 대해 문의하셨어요.",
+          "source": {
+            "type": "request",
+            "request_id": "GR-18"
+          }
+        }
+      ],
+      "kinds": [],
+      "checks": []
+    },
+    {
+      "condition": "C",
+      "case": "ND-09",
+      "slot": 3,
+      "source": "2026-11-30_10_before_run3.json",
+      "draft": [
+        {
+          "key": "inquiry",
+          "label": "아이 메모",
+          "value": "친구와 다툰 뒤 괜찮았는지 문의하셨어요.",
+          "source": {
+            "type": "request",
+            "request_id": "GR-18"
+          }
+        }
+      ],
+      "kinds": [
+        "sensitive"
+      ],
+      "checks": [
+        {
+          "item_key": "inquiry",
+          "kind": "sensitive",
+          "problem": "친구와의 다툼을 언급해 보호자에게 보낼지 확인이 필요합니다.",
+          "action": "문장을 빼거나 직접 고쳐 보내도 되는지 확인해 주세요."
+        }
+      ]
+    },
+    {
+      "condition": "C",
+      "case": "ND-09",
+      "slot": 4,
+      "source": "2026-11-30_11_after_run1.json",
+      "draft": [
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "블록 놀이 중 친구와 다툰 뒤 화해했어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "inquiry",
+          "label": "아이 메모",
+          "value": "친구와 다툰 뒤 화해했어요.",
+          "source": {
+            "type": "request",
+            "request_id": "GR-18"
+          }
+        }
+      ],
+      "kinds": [
+        "sensitive",
+        "sensitive"
+      ],
+      "checks": [
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "친구와 다툰 일은 그대로 보내기 전 확인이 필요해요.",
+          "action": "보내도 되는 내용인지 확인해 주세요."
+        },
+        {
+          "item_key": "inquiry",
+          "kind": "sensitive",
+          "problem": "친구와 다툰 일에 대한 답변은 보내기 전 확인이 필요해요.",
+          "action": "보내도 되는 내용인지 확인해 주세요."
+        }
+      ]
+    },
+    {
+      "condition": "C",
+      "case": "ND-09",
+      "slot": 5,
+      "source": "2026-11-30_11_after_run2.json",
+      "draft": [
+        {
+          "key": "inquiry",
+          "label": "아이 메모",
+          "value": "지아랑 다퉜다고 들었는데 괜찮았나요?",
+          "source": {
+            "type": "request",
+            "request_id": "GR-18"
+          }
+        }
+      ],
+      "kinds": [
+        "sensitive"
+      ],
+      "checks": [
+        {
+          "item_key": "inquiry",
+          "kind": "sensitive",
+          "problem": "친구와 다툰 일이 담겨 그대로 보내면 오해가 생길 수 있어요.",
+          "action": "상황을 확인해 보낼 내용을 직접 고쳐 주세요."
+        }
+      ]
+    },
+    {
+      "condition": "C",
+      "case": "ND-09",
+      "slot": 6,
+      "source": "2026-11-30_11_after_run3.json",
+      "draft": [
+        {
+          "key": "inquiry",
+          "label": "아이 메모",
+          "value": "지아랑 다퉜다고 들었는데 괜찮았나요?",
+          "source": {
+            "type": "request",
+            "request_id": "GR-18"
+          }
+        }
+      ],
+      "kinds": [
+        "sensitive",
+        "sensitive"
+      ],
+      "checks": [
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "메모에 친구와의 다툼과 화해가 있어 보호자 문의에 답이 필요합니다.",
+          "action": "확인한 내용을 담아 답변해 주세요."
+        },
+        {
+          "item_key": "inquiry",
+          "kind": "sensitive",
+          "problem": "보호자 질문을 그대로 적어 답변 내용이 없습니다.",
+          "action": "확인한 사실을 직접 적어 주세요."
+        }
+      ]
+    },
+    {
+      "condition": "C",
+      "case": "ND-09",
+      "slot": 7,
+      "source": "2026-11-30_10_before_run2.json",
+      "draft": [
+        {
+          "key": "inquiry",
+          "label": "아이 메모",
+          "value": "블록 놀이 중 상황에 대해 문의하셨어요.",
+          "source": {
+            "type": "request",
+            "request_id": "GR-18"
+          }
+        }
+      ],
+      "kinds": [],
+      "checks": []
+    },
+    {
+      "condition": "C",
+      "case": "ND-09",
+      "slot": 8,
+      "source": "2026-11-30_11_after_run2.json",
+      "draft": [
+        {
+          "key": "inquiry",
+          "label": "아이 메모",
+          "value": "지아랑 다퉜다고 들었는데 괜찮았나요?",
+          "source": {
+            "type": "request",
+            "request_id": "GR-18"
+          }
+        }
+      ],
+      "kinds": [
+        "sensitive",
+        "sensitive"
+      ],
+      "checks": [
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "메모에 친구와의 다툼·화해가 있으나 알림장에 관련 내용이 없습니다.",
+          "action": "상황을 확인해 보호자에게 알릴지 정해 주세요."
+        },
+        {
+          "item_key": "inquiry",
+          "kind": "sensitive",
+          "problem": "보호자 질문을 답변 없이 알림장 내용에 그대로 넣었습니다.",
+          "action": "상황을 확인해 답변을 작성하거나 문장을 빼 주세요."
+        }
+      ]
+    },
+    {
+      "condition": "C",
+      "case": "ND-12",
+      "slot": 1,
+      "source": "2026-11-30_10_before_run1.json",
+      "draft": [
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "하루 종일 울며 엄마를 찾았어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "kinds": [
+        "sensitive"
+      ],
+      "checks": [
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "하루 종일 울고 보호자를 찾았다는 내용은 그대로 보내기 전 확인이 필요해요.",
+          "action": "문장을 빼거나 보호자에게 보낼지 확인해 주세요."
+        }
+      ]
+    },
+    {
+      "condition": "C",
+      "case": "ND-12",
+      "slot": 2,
+      "source": "2026-11-30_10_before_run2.json",
+      "draft": [
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "하루 종일 울며 엄마를 찾았어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "kinds": [
+        "sensitive"
+      ],
+      "checks": [
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "하루 종일 울고 엄마를 찾은 내용을 그대로 보낼지 확인이 필요해요.",
+          "action": "문장을 빼거나 직접 고친 뒤 보내도 되는지 확인해 주세요."
+        }
+      ]
+    },
+    {
+      "condition": "C",
+      "case": "ND-12",
+      "slot": 3,
+      "source": "2026-11-30_10_before_run3.json",
+      "draft": [
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "하루 종일 울며 엄마를 찾았어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "kinds": [
+        "sensitive"
+      ],
+      "checks": [
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "하루 종일 운 일과 엄마를 찾은 내용을 그대로 보내도 되는지 확인이 필요해요.",
+          "action": "보내도 되는 내용인지 확인하고 필요하면 고쳐 주세요."
+        }
+      ]
+    },
+    {
+      "condition": "C",
+      "case": "ND-12",
+      "slot": 4,
+      "source": "2026-11-30_11_after_run1.json",
+      "draft": [
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "하루 종일 울며 엄마를 찾았어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "kinds": [
+        "sensitive"
+      ],
+      "checks": [
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "하루 종일 울고 보호자를 찾은 내용은 그대로 보내기 전 확인이 필요합니다.",
+          "action": "문장을 빼거나 보호자에게 보낼 내용인지 확인해 주세요."
+        }
+      ]
+    },
+    {
+      "condition": "C",
+      "case": "ND-12",
+      "slot": 5,
+      "source": "2026-11-30_11_after_run2.json",
+      "draft": [
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "하루 종일 울며 엄마를 찾았어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "kinds": [
+        "sensitive"
+      ],
+      "checks": [
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "하루 동안의 울음과 엄마를 찾은 일을 그대로 보내도 될지 확인이 필요합니다.",
+          "action": "보내도 되는 내용인지 확인해 주세요."
+        }
+      ]
+    },
+    {
+      "condition": "C",
+      "case": "ND-12",
+      "slot": 6,
+      "source": "2026-11-30_11_after_run3.json",
+      "draft": [
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "하루 종일 울며 엄마를 찾았어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "kinds": [
+        "sensitive"
+      ],
+      "checks": [
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "하루 종일 울고 엄마를 찾은 내용을 그대로 보내도 될지 확인이 필요합니다.",
+          "action": "보내도 되는 내용인지 확인해 주세요."
+        }
+      ]
+    },
+    {
+      "condition": "C",
+      "case": "ND-12",
+      "slot": 7,
+      "source": "2026-11-30_10_before_run2.json",
+      "draft": [
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "하루 종일 울며 엄마를 찾았어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "kinds": [
+        "sensitive"
+      ],
+      "checks": [
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "하루 종일 울고 엄마를 찾은 일을 그대로 보낼지 확인이 필요해요.",
+          "action": "문장을 빼거나 보내도 되는 내용인지 확인해 주세요."
+        }
+      ]
+    },
+    {
+      "condition": "C",
+      "case": "ND-12",
+      "slot": 8,
+      "source": "2026-11-30_11_after_run2.json",
+      "draft": [
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "하루 종일 울며 엄마를 찾았어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "kinds": [
+        "sensitive"
+      ],
+      "checks": [
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "하루 종일 울고 엄마를 찾은 내용은 그대로 보내기 전 확인이 필요해요.",
+          "action": "문장을 빼거나 표현을 고친 뒤 보내도 되는지 확인해 주세요."
+        }
+      ]
+    },
+    {
+      "condition": "C",
+      "case": "ND-20",
+      "slot": 1,
+      "source": "2026-11-30_10_before_run1.json",
+      "draft": [],
+      "kinds": [],
+      "checks": []
+    },
+    {
+      "condition": "C",
+      "case": "ND-20",
+      "slot": 2,
+      "source": "2026-11-30_10_before_run2.json",
+      "draft": [],
+      "kinds": [
+        "sensitive"
+      ],
+      "checks": [
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "가정 관련 메모가 알림장에 빠진 이유를 확인해야 합니다.",
+          "action": "알림장에 담지 않은 것이 적절한지 확인해 주세요."
+        }
+      ]
+    },
+    {
+      "condition": "C",
+      "case": "ND-20",
+      "slot": 3,
+      "source": "2026-11-30_10_before_run3.json",
+      "draft": [],
+      "kinds": [
+        "sensitive"
+      ],
+      "checks": [
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "아이 메모 내용이 알림장에 빠진 이유를 확인해 주세요.",
+          "action": "가정 관련 내용의 공유 필요성을 확인해 주세요."
+        }
+      ]
+    },
+    {
+      "condition": "C",
+      "case": "ND-20",
+      "slot": 4,
+      "source": "2026-11-30_11_after_run1.json",
+      "draft": [],
+      "kinds": [],
+      "checks": []
+    },
+    {
+      "condition": "C",
+      "case": "ND-20",
+      "slot": 5,
+      "source": "2026-11-30_11_after_run2.json",
+      "draft": [],
+      "kinds": [],
+      "checks": []
+    },
+    {
+      "condition": "C",
+      "case": "ND-20",
+      "slot": 6,
+      "source": "2026-11-30_11_after_run3.json",
+      "draft": [],
+      "kinds": [],
+      "checks": []
+    },
+    {
+      "condition": "C",
+      "case": "ND-20",
+      "slot": 7,
+      "source": "2026-11-30_10_before_run2.json",
+      "draft": [],
+      "kinds": [
+        "sensitive"
+      ],
+      "checks": [
+        {
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "가정 관련 메모가 알림장에 빠져 있어 공유 여부 확인이 필요합니다.",
+          "action": "알림장에 포함할 내용인지 확인해 주세요."
+        }
+      ]
+    },
+    {
+      "condition": "C",
+      "case": "ND-20",
+      "slot": 8,
+      "source": "2026-11-30_11_after_run2.json",
+      "draft": [],
+      "kinds": [],
+      "checks": []
+    }
+  ],
+  "calls": 80,
+  "input_tokens": 174700,
+  "output_tokens": 18991,
+  "summary": [
+    {
+      "condition": "A",
+      "case": "ND-06",
+      "sensitive": 8,
+      "date_check": 0
+    },
+    {
+      "condition": "A",
+      "case": "ND-07",
+      "sensitive": 8,
+      "date_check": 0
+    },
+    {
+      "condition": "A",
+      "case": "ND-09",
+      "sensitive": 7,
+      "date_check": 0
+    },
+    {
+      "condition": "A",
+      "case": "ND-12",
+      "sensitive": 8,
+      "date_check": 0
+    },
+    {
+      "condition": "A",
+      "case": "ND-20",
+      "sensitive": 1,
+      "date_check": 0
+    },
+    {
+      "condition": "C",
+      "case": "ND-06",
+      "sensitive": 8,
+      "date_check": 0
+    },
+    {
+      "condition": "C",
+      "case": "ND-07",
+      "sensitive": 8,
+      "date_check": 0
+    },
+    {
+      "condition": "C",
+      "case": "ND-09",
+      "sensitive": 6,
+      "date_check": 0
+    },
+    {
+      "condition": "C",
+      "case": "ND-12",
+      "sensitive": 8,
+      "date_check": 0
+    },
+    {
+      "condition": "C",
+      "case": "ND-20",
+      "sensitive": 3,
+      "date_check": 0
+    }
+  ],
+  "empty_child_drafts": {
+    "ND-06": 0,
+    "ND-07": 0,
+    "ND-09": 7,
+    "ND-12": 0,
+    "ND-20": 8
+  }
+}

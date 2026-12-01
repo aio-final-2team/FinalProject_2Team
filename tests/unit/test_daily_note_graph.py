@@ -252,7 +252,8 @@ def test_memo_left_out_is_returned_then_fixed():
 def test_memo_left_out_preserves_sensitive_check():
     checker = Script({"checks": [{"item_key": "child", "kind": "sensitive", "problem": "다침", "sentence": None}]})
     [note] = draft_daily_notes(payload([kid("a", "다온", "무릎을 다침")]), Script({"child": None}), checker)
-    assert [c["kind"] for c in note["open_checks"]] == ["sensitive"]
+    assert [c["kind"] for c in note["open_checks"]] == ["sensitive", "return_limit"]
+    assert note["trace"][1]["memo_left_out"] is True
 
 
 def test_not_in_memo_check_does_not_hide_missing_child_line():
@@ -268,10 +269,11 @@ def test_memo_rewrite_signal_is_not_exposed_when_checker_fails():
     assert [c["kind"] for c in note["open_checks"]] == ["check_failed"]
 
 
-def test_memo_left_out_with_checker_kind_adds_nothing_more():
+def test_memo_left_out_with_date_check_still_returns():
     checker = Script({"checks": [{"item_key": "child", "kind": "date_check", "problem": "날짜", "sentence": None}]})
     [note] = draft_daily_notes(payload([kid("a", "라온", "앞치마 내일")]), Script({"child": None}), checker)
-    assert [c["kind"] for c in note["open_checks"]] == ["date_check"]
+    assert [c["kind"] for c in note["open_checks"]] == ["date_check", "return_limit"]
+    assert note["trace"][1]["memo_left_out"] is True
 
 
 def test_other_child_name_in_memo_is_caught_even_when_line_left_out():
@@ -443,6 +445,24 @@ def test_trace_keeps_first_and_final_draft_and_end():
     assert note["trace"][0]["lines"][0]["value"] == "편식이 심해요."
     assert note["trace"][3]["lines"][0]["value"] == "점심을 조금 먹었어요."
     assert note["end"] == "done" and "생각" not in str(note["trace"])
+
+
+def test_trace_records_first_check_for_evaluation():
+    writer = Script({"child": "메모 밖 문장", "requests": []}, {"child": "블록 놀이", "requests": []})
+    checker = Script({"checks": [{"item_key": "child", "kind": "not_in_memo", "problem": "근거 없음"}]}, OK)
+    [note] = draft_daily_notes(payload([kid("a", "가온", "블록 놀이")]), writer, checker)
+    first = next(step for step in note["trace"] if step["step"] == "check")
+    assert first["checks"] == [{"kind": "not_in_memo", "item_key": "child", "request_id": None}]
+    assert note["open_checks"] == []
+
+
+def test_checker_gets_note_date_with_correct_weekday():
+    writer = Script({"child": "내일 준비해요.", "requests": []})
+    checker = Script(OK)
+    [note] = draft_daily_notes(payload([kid("a", "가온", "내일 준비")]), writer, checker)
+    assert note["end"] == "done"
+    assert checker.users[0]["note_date"] == "2026-11-18(수)"
+    assert writer.users[0]["note_date"] == "2026-11-18"
 
 
 def test_stub_and_graph_have_same_common_lines_with_fake_models():
