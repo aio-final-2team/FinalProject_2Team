@@ -14,7 +14,7 @@ export const CONSENTS: Consent[] = [
   { id: "child_info", title: "자녀 개인정보 수집", who: ["parent"], summary: "자녀 이름·생년월일·반·사진·알림장을 받습니다.", refuse: "자녀를 등록할 수 없습니다" },
   { id: "child_health", title: "자녀 건강·투약 정보", who: ["parent"], separate: true, summary: "투약·알레르기 같은 건강 정보를 투약 요청 처리에 씁니다. '기억해 둘까요?'에서 확인한 돌봄 메모는 기억해 두고 답변·알림장에 반영합니다." },
   { id: "child_face", title: "자녀 얼굴로 찾기", who: ["parent"], separate: true, summary: "사진에서 우리 아이를 찾기 위해 얼굴 특징정보를 만들어 우리 서버(AWS 서울)의 얼굴 모델로 처리합니다. 외부 얼굴 인식 업체로 보내지 않고, 원마다 따로 씁니다. 퇴소하거나 탈퇴하면 지웁니다." },
-  { id: "neighborhood_share", title: "동네 공개", who: ["parent"], separate: true, summary: "내가 동네 공개를 켠 글은 같은 동네 다른 원 학부모에게 사진까지 그대로 보입니다. 공개를 끄거나 글을 지우면 더 보이지 않습니다." },
+  { id: "neighborhood_share", title: "동네 공개", who: ["parent"], separate: true, summary: "내가 동네 공개를 켠 글과, 우리 아이가 나온 다른 보호자의 동네 공개 글은 같은 동네 다른 원 학부모에게 사진까지 그대로 보입니다. 내 글은 공개를 끄거나 지우면 더 보이지 않습니다." },
 ];
 export const consentsFor = (role: Role) => CONSENTS.filter((c) => c.who.includes(role));
 
