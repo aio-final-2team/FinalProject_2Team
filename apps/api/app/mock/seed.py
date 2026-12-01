@@ -20,6 +20,7 @@ def demo_id(suffix: str) -> UUID:
 
 
 DEMO_PASSWORD = "demo1234"
+DISMISSAL_TIMES = (time(14), time(18), time(19))  # PL-HOURS: 교육과정·방과후·저녁 돌봄
 
 ORG = demo_id("1")                       # KG-DEMO-01 가상 햇살유치원
 CLASS_STAR = demo_id("101")              # CL-DEMO-01 만 4세 별빛반
@@ -247,3 +248,11 @@ def feed_png():
 
     return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", 2, 2, 8, 2, 0, 0, 0))
             + chunk(b"IDAT", zlib.compress((b"\x00" + b"\x70\xb0\x90" * 2) * 2)) + chunk(b"IEND", b""))
+
+# PL-BUS와 별개인 시연 전용 노선이에요. 실제 장소·좌표가 아니에요.
+BUS_ROUTE = demo_id("e01")
+BUS_STOPS = [{"id": demo_id(f"e1{i}"), "stop_order": i + 1, "name": name + "(가상)",
+              "latitude": 37.5 + i * 0.004, "longitude": 127.0 + i * 0.002}
+             for i, name in enumerate(("가상 정문", "가상 공원", "가상 회관", "가상 놀이터", "가상 광장", "가상 원"))]
+BUS_ASSIGNMENTS = {(CHILD, direction): BUS_STOPS[3]["id"] for direction in ("inbound", "outbound")}
+BUS_ASSIGNMENTS.update({(CHILD_OTHER, d): BUS_STOPS[4]["id"] for d in ("inbound", "outbound")})

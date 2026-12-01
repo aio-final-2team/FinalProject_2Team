@@ -12,6 +12,7 @@ if settings.data_backend == "mock":
     from app.mock import consultation_video
     from app.mock import consultation_notes
     from app.mock import feed, consents, busy_blocks, daily_records, calendar, notification_settings, staff_ask
+    from app.mock import meetups, missed, bus
     from app.mock import photos, class_photos
     from app.mock import growth_videos
     users = store
@@ -21,6 +22,9 @@ else:
     from app.modules.consultations import busy_blocks
     from app.modules.consents import consents
     from app.modules.feed import feed
+    from app.modules.feed import missed
+    from app.modules.meetups import meetups
+    from app.modules.bus import bus
     from app.modules.feed import growth_videos
     from app.modules.photos import photos
     from app.modules.photos import class_photos

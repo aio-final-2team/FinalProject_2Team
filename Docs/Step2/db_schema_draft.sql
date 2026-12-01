@@ -1,6 +1,6 @@
--- 유치온 DB 스키마 초안 (T09) · 문서 버전 v0.34 (화상 상담·상담 기록·동네 공개·성장 영상·좋아요와 댓글·사진 정리·얼굴 확인 11/30 반영)
+-- 유치온 DB 스키마 초안 (T09) · 문서 버전 v0.35 (화상 상담·상담 기록·동네 공개·성장 영상·좋아요와 댓글·사진 정리·얼굴 확인·반 모임·읽음·통학버스 11/30 반영)
 -- 설계서: Docs/Step2/DB_스키마_설계서.md
--- 이 파일은 최종 설계 모양이다. 실제 적용은 apps/api/migrations의 0001~0028을 차례로 적용한다.
+-- 이 파일은 최종 설계 모양이다. 실제 적용은 apps/api/migrations의 0001~0031을 차례로 적용한다.
 -- 대상: PostgreSQL 16 + pgvector 0.8 (compose.yaml의 pgvector/pgvector:pg16). Supabase는 쓰지 않는다(설계서 5.1)
 -- 기관 경계: 기관에 속한 표끼리는 (id, org_id) 짝으로 참조한다. 동네 글의 반응은 글 ID와 반응한 사람의 원을 따로 잇는다
 
@@ -383,7 +383,8 @@ CREATE TABLE events (
                                    'consultation_mode_changed', 'consultation_joined',
                                    'neighborhood_shared', 'neighborhood_unshared',
                                    'feed_liked', 'feed_unliked', 'feed_comment_created', 'feed_comment_deleted',
-                                   'class_photo_uploaded', 'class_photo_face_decided', 'class_photo_published', 'feed_face_decided')),
+                                   'class_photo_uploaded', 'class_photo_face_decided', 'class_photo_published', 'feed_face_decided',
+                                    'class_meetup_created', 'class_meetup_rsvped', 'class_meetup_fixed', 'class_meetup_cancelled', 'bus_arriving')),
     -- 시스템이 한 일(보류 예정일 자동 재개, 상담 시간 잡아 두기 풀림)은 actor_type = 'system', actor_id = NULL
     from_status  text,
     to_status    text,
@@ -693,7 +694,7 @@ CREATE TABLE notifications (
                                   'completed', 'rejected', 'note_sent',
                                   'slot_hold_expired', 'hold_resumed',
                                   'consultation_ending', 'consultation_delayed', 'care_requested', 'care_confirmed',
-                                  'parent_message', 'reassigned', 'consultation_booked', 'note_corrected', 'cancelled', 'care_rejected', 'memory_candidate', 'feed_comment', 'photo_face_candidate')),
+                                  'parent_message', 'reassigned', 'consultation_booked', 'note_corrected', 'cancelled', 'care_rejected', 'memory_candidate', 'feed_comment', 'photo_face_candidate', 'class_meetup_fixed', 'class_meetup_cancelled', 'bus_arriving')),
     title         text NOT NULL,
     body          text,
     dedupe_key    text NOT NULL UNIQUE,    -- 요청 이력 또는 상담 예약·종류·수신자 키(설계서 2.6). 같은 알림 두 번 안 감
@@ -966,3 +967,122 @@ CREATE TABLE face_gallery (
     UNIQUE (source_face_id)
 );
 CREATE INDEX face_gallery_org_child_idx ON face_gallery(org_id,child_id);
+
+-- 보호자가 반 모임을 열면 후보 시간과 참석 답변을 보관해요.
+ALTER TABLE classrooms ADD COLUMN dismissal_times time[] NOT NULL DEFAULT '{}';
+CREATE TABLE class_meetups (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    org_id uuid NOT NULL,
+    classroom_id uuid NOT NULL,
+    organizer_id uuid NOT NULL,
+    title text NOT NULL CHECK (char_length(title) BETWEEN 1 AND 100 AND btrim(title) <> ''),
+    place text NOT NULL CHECK (char_length(place) BETWEEN 1 AND 300 AND btrim(place) <> ''),
+    status text NOT NULL DEFAULT 'open' CHECK (status IN ('open','fixed','cancelled')),
+    fixed_slot_id uuid,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    CHECK (status <> 'fixed' OR fixed_slot_id IS NOT NULL),
+    FOREIGN KEY (classroom_id,org_id) REFERENCES classrooms(id,org_id),
+    FOREIGN KEY (organizer_id,org_id) REFERENCES users(id,org_id),
+    UNIQUE (id,org_id)
+);
+CREATE INDEX class_meetups_class_time_idx ON class_meetups(org_id,classroom_id,created_at DESC,id DESC);
+CREATE TABLE class_meetup_slots (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    org_id uuid NOT NULL,
+    meetup_id uuid NOT NULL,
+    start_at timestamptz NOT NULL,
+    end_at timestamptz NOT NULL,
+    CHECK (end_at-start_at BETWEEN interval '30 minutes' AND interval '180 minutes'),
+    FOREIGN KEY (meetup_id,org_id) REFERENCES class_meetups(id,org_id),
+    UNIQUE (id,meetup_id,org_id)
+);
+ALTER TABLE class_meetups ADD CONSTRAINT class_meetups_fixed_slot_fkey
+    FOREIGN KEY (fixed_slot_id,id,org_id) REFERENCES class_meetup_slots(id,meetup_id,org_id);
+CREATE TABLE class_meetup_rsvps (
+    org_id uuid NOT NULL,
+    meetup_id uuid NOT NULL,
+    guardian_id uuid NOT NULL,
+    attendance text NOT NULL CHECK (attendance IN ('yes','no')),
+    updated_at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (meetup_id,guardian_id),
+    FOREIGN KEY (meetup_id,org_id) REFERENCES class_meetups(id,org_id),
+    FOREIGN KEY (guardian_id,org_id) REFERENCES users(id,org_id)
+);
+
+-- 보호자가 놓친 글을 열면 마지막 읽음과 세 줄 요약을 보관해요.
+
+CREATE TABLE class_missed_reads (
+    org_id uuid NOT NULL,
+    classroom_id uuid NOT NULL,
+    guardian_id uuid NOT NULL,
+    read_at timestamptz,
+    cache_key text NOT NULL DEFAULT '',
+    summary jsonb CHECK (jsonb_typeof(summary) = 'array' AND jsonb_array_length(summary) = 3),
+    PRIMARY KEY (classroom_id,guardian_id),
+    FOREIGN KEY (classroom_id,org_id) REFERENCES classrooms(id,org_id),
+    FOREIGN KEY (guardian_id,org_id) REFERENCES users(id,org_id)
+);
+
+-- 통학버스 노선·운행과 종료 때 지우는 위치예요.
+
+CREATE TABLE bus_routes (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    org_id uuid NOT NULL REFERENCES organizations(id),
+    name text NOT NULL,
+    UNIQUE (id,org_id)
+);
+CREATE TABLE bus_stops (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    org_id uuid NOT NULL,
+    route_id uuid NOT NULL,
+    stop_order integer NOT NULL CHECK (stop_order > 0),
+    name text NOT NULL,
+    latitude double precision NOT NULL CHECK (latitude BETWEEN -90 AND 90),
+    longitude double precision NOT NULL CHECK (longitude BETWEEN -180 AND 180),
+    FOREIGN KEY (route_id,org_id) REFERENCES bus_routes(id,org_id),
+    UNIQUE (route_id,stop_order),
+    UNIQUE (id,org_id)
+);
+CREATE TABLE bus_stop_children (
+    org_id uuid NOT NULL,
+    child_id uuid NOT NULL,
+    stop_id uuid NOT NULL,
+    direction text NOT NULL CHECK (direction IN ('inbound','outbound')),
+    PRIMARY KEY (child_id,direction),
+    FOREIGN KEY (child_id,org_id) REFERENCES children(id,org_id),
+    FOREIGN KEY (stop_id,org_id) REFERENCES bus_stops(id,org_id)
+);
+CREATE TABLE bus_runs (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    org_id uuid NOT NULL,
+    route_id uuid NOT NULL,
+    direction text NOT NULL CHECK (direction IN ('inbound','outbound')),
+    status text NOT NULL DEFAULT 'running' CHECK (status IN ('running','ended')),
+    started_at timestamptz NOT NULL DEFAULT now(),
+    ended_at timestamptz,
+    teacher_id uuid NOT NULL,
+    stop_arrivals jsonb NOT NULL DEFAULT '{}' CHECK (jsonb_typeof(stop_arrivals)='object'),
+    CHECK ((status='running' AND ended_at IS NULL) OR (status='ended' AND ended_at IS NOT NULL AND ended_at>=started_at)),
+    FOREIGN KEY (route_id,org_id) REFERENCES bus_routes(id,org_id),
+    FOREIGN KEY (teacher_id,org_id) REFERENCES users(id,org_id),
+    UNIQUE (id,org_id)
+);
+CREATE UNIQUE INDEX bus_runs_one_running_idx ON bus_runs(route_id) WHERE status='running';
+CREATE TABLE bus_positions (
+    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    org_id uuid NOT NULL,
+    run_id uuid NOT NULL,
+    latitude double precision NOT NULL CHECK (latitude BETWEEN -90 AND 90),
+    longitude double precision NOT NULL CHECK (longitude BETWEEN -180 AND 180),
+    recorded_at timestamptz NOT NULL DEFAULT now(),
+    FOREIGN KEY (run_id,org_id) REFERENCES bus_runs(id,org_id)
+);
+CREATE INDEX bus_positions_run_time_idx ON bus_positions(run_id,id DESC);
+CREATE TABLE bus_run_alerts (
+    org_id uuid NOT NULL,
+    run_id uuid NOT NULL,
+    child_id uuid NOT NULL,
+    PRIMARY KEY (run_id,child_id),
+    FOREIGN KEY (run_id,org_id) REFERENCES bus_runs(id,org_id),
+    FOREIGN KEY (child_id,org_id) REFERENCES children(id,org_id)
+);

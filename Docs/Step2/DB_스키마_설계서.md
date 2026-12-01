@@ -4,12 +4,12 @@
 | --- | --- |
 | 작업 | T09 데이터베이스 스키마 설계서 (#166) |
 | 작성 · 검토 | 태웅 · 영민 |
-| 판 | v0.34 · 2026-11-30 (판마다 바뀐 내용은 맨 끝 변경 이력에 있다) |
+| 판 | v0.35 · 2026-11-30 (판마다 바뀐 내용은 맨 끝 변경 이력에 있다) |
 | 2차 검토 링크 | `develop` 브랜치의 [DB 스키마 설계서](https://github.com/aio-final-2team/FinalProject_2Team/blob/develop/Docs/Step2/DB_스키마_설계서.md) |
 | 시연 코드 기준 커밋 | 레포 [README](../../README.md#2차-검토-문서)의 '시연 코드 기준 커밋' 한 줄을 본다(11/24 밤 기준 develop `641591f`, 흐름 고치기 #338까지 팀 서버에 배포). 팀 서버를 다시 배포하면 README 그 한 줄만 고친다 |
 | 대상 DB | PostgreSQL 16 + pgvector 0.8 (`compose.yaml`의 `pgvector/pgvector:pg16`). Supabase를 쓰지 않는 이유는 5.1에 있다 |
-| DDL | 최종 모양은 [`db_schema_draft.sql`](db_schema_draft.sql)에 있고, 실제 DB에는 `apps/api/migrations`의 0001~0028을 차례로 적용한다. T56은 0023 상담 방식·0024 상담 기록이고, T60은 0025 동네 공개·0026 성장 영상·0027 좋아요와 댓글이고 T50은 0028 사진 정리·얼굴 확인이다 |
-| 함께 보는 문서 | 기획서 11/23 develop 판(`8f45d51`, #319) 3장(FR-01~FR-13)·4장(NFR)·6장(공통 상태)·7장, T04 흐름·권한 명세, [입출력 계약표 v0.22](입출력_계약표_초안.md), [API 설계 문서 v0.18](API_설계_문서.md) |
+| DDL | 최종 모양은 [`db_schema_draft.sql`](db_schema_draft.sql)에 있고, 실제 DB에는 `apps/api/migrations`의 0001~0031을 차례로 적용한다. T56은 0023 상담 방식·0024 상담 기록이고, T60은 0025 동네 공개·0026 성장 영상·0027 좋아요와 댓글이고 T50은 0028 사진 정리·얼굴 확인이고 T59는 0029 반 모임·0030 읽음·0031 통학버스다 |
+| 함께 보는 문서 | 기획서 11/23 develop 판(`8f45d51`, #319) 3장(FR-01~FR-13)·4장(NFR)·6장(공통 상태)·7장, T04 흐름·권한 명세, [입출력 계약표 v0.22](입출력_계약표_초안.md), [API 설계 문서 v0.19](API_설계_문서.md) |
 
 **1차 검토 뒤 보완.** 1차 검토 뒤에 바뀐 내용과 그 내용을 지키는 시험을 표 하나에 모았다. 시험은 모두 시연 코드 기준 커밋에서 `tools/test_db.sh`로 다시 돌려 통과했다. 표의 시험 파일은 모두 `tests/integration/`(DB는 `db/`, HTTP는 `api/`) 아래에 있고, `api/` 시험은 모의·시험 PG 두 모드에서 모두 돈다. 반영 커밋 칸에는 develop에 합쳐진 커밋을 적었다.
 
@@ -33,9 +33,9 @@
 | DB 2 | 검사를 통과한 아이별 초안만 복구 성공으로 세고, 사람에게 넘김·재시도 진입 실패를 따로 센다 | DB 2.6 'T58 복구 집계 기준' | `db/test_daily_note_recovery.py`의 현재 집계와 T58 기준 차이 기록, `daily_note_drafted` 저장 코드·0001/0003 DDL 확인 | 이 PR |
 | DB 3 | 시험 수치마다 커밋·날짜·alembic 판·범위·명령을 붙이고 권한·마이그레이션을 다시 확인한다 | API 2.2, DB 4.4·6.2·9.2 | `db/test_scope.py`, `db/test_scope_cases.py`, `db/test_migrations.py`, `db/test_feed_migration.py`, `db/test_request_risk_types.py` | 이 PR |
 
-이 문서는 0028 기준 유치온 DB의 표 41개, 뷰 2개, 트리거 2개를 설명한다(FK 96개·컬럼 400개). 1~6장은 강사님의 'DB 스키마 설계서 작성법'에 나온 여섯 가지 순서를 따른다. 7장부터는 이 서비스에만 있는 범위·원칙·상태 값·시험 결과를 덧붙였다. 피드·앨범·사진 표처럼 제목에 [제안]이 붙은 절은 아직 팀이 확인하지 않았다. 본문의 이전 판 시험 숫자는 당시 기록이며 현재 카탈로그와 구분한다.
+이 문서는 0031 기준 유치온 DB의 표 51개, 뷰 2개, 트리거 2개를 설명한다(FK 113개·컬럼 458개). 1~6장은 강사님의 'DB 스키마 설계서 작성법'에 나온 여섯 가지 순서를 따른다. 7장부터는 이 서비스에만 있는 범위·원칙·상태 값·시험 결과를 덧붙였다. 피드·앨범·사진 표처럼 제목에 [제안]이 붙은 절은 아직 팀이 확인하지 않았다. 본문의 이전 판 시험 숫자는 당시 기록이며 현재 카탈로그와 구분한다.
 
-**목차.** 1. ERD와 관계 명세 · 2. 엔터티 정의 · 3. pgvector 스키마 · 4. 권한 정책(RLS 대신 API 검사) · 5. 세션·캐시 설계 · 6. 인덱스와 쿼리 최적화 · 7. 범위와 설계 원칙 · 8. 상태 값과 세 흐름 대조 · 9. DB가 막는 것과 확인 결과 · 10. LangGraph 체크포인트 · 11. 나중에 더하는 표 · [제안] T54 피드·앨범 표 · [제안] T50 교사 사진과 원별 얼굴 모음 · 변경 이력 · 부록. 가이드 제출 전 체크리스트
+**목차.** 1. ERD와 관계 명세 · 2. 엔터티 정의 · 3. pgvector 스키마 · 4. 권한 정책(RLS 대신 API 검사) · 5. 세션·캐시 설계 · 6. 인덱스와 쿼리 최적화 · 7. 범위와 설계 원칙 · 8. 상태 값과 세 흐름 대조 · 9. DB가 막는 것과 확인 결과 · 10. LangGraph 체크포인트 · 11. 나중에 더하는 표 · [제안] T54 피드·앨범 표 · [제안] T50 교사 사진과 원별 얼굴 모음 · [제안] T60 동네 공개·성장 영상·반응 · [제안] T59 반 모임·놓친 얘기·통학버스 · 변경 이력 · 부록. 가이드 제출 전 체크리스트
 
 ## 1. ERD와 관계 명세
 
@@ -1180,7 +1180,7 @@ WHERE type = 'complaint' AND classroom_id = :classroom_id AND topic_key = :topic
 
 ### 7.1 범위
 
-이 문서는 MVP(12/08) 기능 FR-01~FR-13이 쓰는 표를 모두 정의한다. 최종(반드시) 기능 가운데 MVP 표를 그대로 쓰는 상담 지연 알림·부재 재배정·원장 현황·내 AI 기억은 어느 표를 쓰는지까지 적는다. 투약·귀가(T46)는 요청·이력을 쓰고, 피드·앨범(T54)은 맨 끝 절의 표 세 개를 쓴다. T56 화상 접속·가상 음성 기록은 2.4의 0023·0024에 정의한다. T60 동네 공개·성장 영상·반응 표는 맨 끝 절에 정의한다. T50 사진 정리·얼굴 확인은 0028에 정의하며 반 모임·통학버스는 후속 작업에서 설계한다.
+이 문서는 MVP(12/08) 기능 FR-01~FR-13이 쓰는 표를 모두 정의한다. 최종(반드시) 기능 가운데 MVP 표를 그대로 쓰는 상담 지연 알림·부재 재배정·원장 현황·내 AI 기억은 어느 표를 쓰는지까지 적는다. 투약·귀가(T46)는 요청·이력을 쓰고, 피드·앨범(T54)은 맨 끝 절의 표 세 개를 쓴다. T56 화상 접속·가상 음성 기록은 2.4의 0023·0024에 정의한다. T60 동네 공개·성장 영상·반응 표는 맨 끝 절에 정의한다. T50 사진 정리·얼굴 확인은 0028에, T59 반 모임·놓친 얘기·통학버스는 0029~0031의 맨 끝 절에 정의한다.
 
 ### 7.2 설계 원칙
 
@@ -1399,7 +1399,7 @@ WHERE type = 'complaint' AND classroom_id = :classroom_id AND topic_key = :topic
 | 같은 질문 묶기 | MVP 뒤(작업 미정) | MVP에서는 요청마다 카드 한 장. 더할 때 카드 한 장에 요청 여러 건을 잇는 표 `card_requests (card_id, request_id)`를 더하고, 승인하면 묶인 요청 모두에 회신. 일반 문의·같은 반만 묶고 민원과 아이 개인 정보가 든 질문은 뺌 |
 | 동네 공개·성장 영상 | T60 | 0025~0027에 구현. 아래 T60 절과 API 3.47~3.50 참고, 화면 연결은 후속 |
 | 사진 정리·얼굴 찾기 | T50 | 0028의 교사 사진·공유 얼굴·원별 얼굴 모음, 아래 절. 모의·DB 구현, 화면 연결·팀 확인은 남음 |
-| 나머지 최종(선택) 기능 | T59 | 착수를 정한 뒤 설계함 |
+| 반 모임·놓친 얘기·통학버스 | T59 | 0029~0031로 구현, 아래 T59 절. 화면 연결·팀 계약 확인은 남음 |
 
 ## [제안] T54 피드·앨범 표
 
@@ -1646,6 +1646,71 @@ MVP에서 이미 적용되는 삭제는 담임 기억의 내용 비우기·`dele
 3. 권한 있는 계정의 정상 호출과 함께, 지운 글은 목록·상세에서 빠지고 앨범에 사진이 없으며 `/photos/{id}/file`도 404인지 본다. 숨긴 글·다른 반 사진·퇴소 보호자도 목록·앨범·파일 전체에서 4.4와 API 3.29의 403/404를 받는지 본다. 파일 볼륨을 정적 URL로 공개하지 않는다. 지운 기억은 본인 목록에서 빠지고 내용이 비워져야 한다.
 4. 변경 기록을 못 가져오면 공개를 보류한다. 사진은 백업 시각 이후 것뿐 아니라 삭제·범위 변경 여부가 불명인 기존 사진도 우선 닫고, 보호자 연결·사진 범위·삭제·숨김·기억을 담임/관리자가 대조해 확인한 범위만 연다. 이후 복원에 쓸 삭제·공개 제한 기록을 외부에 보관하는 운영 방법은 T54 운영 확정 때 더한다. `SKIP_EXPORT=1`의 종료 코드나 파일이 없다는 사실을 공개 허가로 쓰지 않는다.
 
+## [제안] T59 반 모임·놓친 얘기·통학버스 (0029~0031)
+
+보호자가 모임을 열고 참석하거나 반 글을 읽으면 모임 후보·참석 답·읽음 시각을 저장해요. 동승 선생님이 가상 운행 중 위치를 보내면 도착 예정을 계산하고, 운행을 끝내는 순간 위치 행을 지워요. 남는 것은 운행 시작·끝·정류장 도착 시각과 중복 알림 방지 기록이에요. 화면의 입력·응답은 API 설계 문서 3.53~3.55를 따라요.
+
+### 표와 관계
+
+보호자가 모임을 열거나 선생님이 운행을 시작하면, 기관·반·아이를 연결한 행으로 저장해요. 모든 새 표는 기관(`org_id uuid NOT NULL`)을 함께 저장해요. 아래에서 기관 짝 FK는 `(대상_id,org_id)`가 부모 `(id,org_id)`를 참조한다는 뜻이에요. ID가 있는 표의 `id`는 별도 설명이 없으면 `uuid PK DEFAULT gen_random_uuid()`이고, nullable이라고 적은 칸 외에는 NOT NULL이에요.
+
+| 표·기존 칸 | 컬럼·제약·의미 |
+| --- | --- |
+| classrooms.dismissal_times (0029) | `time[] NOT NULL DEFAULT '{}'`. 반별 평일 하원 시각들이에요. 구조화된 설정이 없어서 가장 단순한 반 칸으로 뒀어요. 데모·QA 시드는 PL-HOURS의 교육과정·방과후·저녁 돌봄 종료 시각 14:00·18:00·19:00을 넣어요. 빈 배열이면 평일 후보를 제안하지 않아요 |
+| class_meetups (0029) | `id`, `org_id`, `classroom_id uuid`·`organizer_id uuid`(각각 classrooms·users 기관 짝 FK), `title text`(1~100자·공백만 불가), `place text`(1~300자·공백만 불가), `status text DEFAULT 'open'`(open·fixed·cancelled), `fixed_slot_id uuid NULL`, `created_at timestamptz DEFAULT now()`. UNIQUE(id,org_id). fixed면 fixed_slot_id 필수. `(fixed_slot_id,id,org_id)` → class_meetup_slots(id,meetup_id,org_id)라 다른 모임 후보를 확정할 수 없어요 |
+| class_meetup_slots (0029) | `id`, `org_id`, `meetup_id uuid`(class_meetups 기관 짝 FK), `start_at timestamptz`, `end_at timestamptz`. 끝-시작은 30~180분, UNIQUE(id,meetup_id,org_id). 시간대가 없는 행사 시각은 추측하지 않고 날짜 전체를 후보에서 제외해요 |
+| class_meetup_rsvps (0029) | `org_id`, `meetup_id uuid`, `guardian_id uuid`, `attendance text`(yes·no), `updated_at timestamptz DEFAULT now()`. PK(meetup_id,guardian_id), 모임·users 기관 짝 FK. 같은 보호자의 답은 덮어쓰고 시각을 갱신해요 |
+| class_missed_reads (0030) | `org_id`, `classroom_id uuid`, `guardian_id uuid`, `read_at timestamptz NULL`, `cache_key text DEFAULT ''`, `summary jsonb NULL`. PK(classroom_id,guardian_id), classrooms·users 기관 짝 FK. summary는 배열·길이 3 CHECK, 각 줄의 문자열·공백·줄바꿈은 코드에서 검사해요. 읽음은 별도 호출로 바꾸고 캐시를 비워요 |
+| bus_routes (0031) | `id`, `org_id uuid`(organizations FK), `name text`. UNIQUE(id,org_id). 가상 노선 이름을 저장해요 |
+| bus_stops (0031) | `id`, `org_id`, `route_id uuid`(bus_routes 기관 짝 FK), `stop_order integer`(>0), `name text`, `latitude double precision`(-90~90), `longitude double precision`(-180~180). UNIQUE(route_id,stop_order), UNIQUE(id,org_id). 가상 정류장의 순서·좌표예요 |
+| bus_stop_children (0031) | `org_id`, `child_id uuid`, `stop_id uuid`, `direction text`(inbound·outbound). PK(child_id,direction), children·bus_stops 기관 짝 FK. 아이마다 등원·하원 정류장을 하나씩 배정해요 |
+| bus_runs (0031) | `id`, `org_id`, `route_id uuid`, `direction text`(inbound·outbound), `status text DEFAULT 'running'`(running·ended), `started_at timestamptz DEFAULT now()`, `ended_at timestamptz NULL`, `teacher_id uuid`, `stop_arrivals jsonb DEFAULT '{}'`(object CHECK). bus_routes·users 기관 짝 FK, UNIQUE(id,org_id). running이면 ended_at NULL, ended면 종료 시각 필수·시작 이상. stop_arrivals는 정류장 UUID → 도착 시각이에요 |
+| bus_positions (0031) | `id bigint GENERATED ALWAYS AS IDENTITY PK`, `org_id`, `run_id uuid`(bus_runs 기관 짝 FK), `latitude double precision`(-90~90), `longitude double precision`(-180~180), `recorded_at timestamptz DEFAULT now()`. 운행 중에만 받고 운행 종료 트랜잭션에서 전부 지워요 |
+| bus_run_alerts (0031) | `org_id`, `run_id uuid`, `child_id uuid`. PK(run_id,child_id), bus_runs·children 기관 짝 FK. 5분 전 알림을 운행·아이마다 한 번만 만들어요 |
+
+```mermaid
+erDiagram
+    classrooms ||--o{ class_meetups : classroom_id
+    class_meetups ||--o{ class_meetup_slots : meetup_id
+    class_meetup_slots |o--o| class_meetups : fixed_slot_id
+    class_meetups ||--o{ class_meetup_rsvps : meetup_id
+    users ||--o{ class_meetup_rsvps : guardian_id
+    classrooms ||--o{ class_missed_reads : classroom_id
+    users ||--o{ class_missed_reads : guardian_id
+    bus_routes ||--o{ bus_stops : route_id
+    bus_routes ||--o{ bus_runs : route_id
+    children ||--o{ bus_stop_children : child_id
+    bus_stops ||--o{ bus_stop_children : stop_id
+    bus_runs ||--o{ bus_positions : run_id
+    bus_runs ||--o{ bus_run_alerts : run_id
+    children ||--o{ bus_run_alerts : child_id
+```
+
+이 그림은 새 기능의 연결을 보는 요약이에요. 모임을 연 보호자·운행 교직원(users)과 기관 짝 FK의 전체 정의는 위 표와 DDL을 따라요. 모임과 확정 후보는 서로 참조하므로 QA 원 초기화에서는 해당 원의 status를 open·fixed_slot_id를 NULL로 바꾼 뒤 읽음·참석·후보·모임 순서로 지워요. 변경·삭제·재시드는 같은 트랜잭션이라 재시드가 실패하면 확정 상태·후보 연결·참석·읽음도 함께 복원돼요. 다른 원은 바꾸지 않아요. 복사 순서에는 모임→후보→참석·읽음도 포함하며, 기본 시드에는 모임·참석·읽음 행이 없어요.
+
+### 권한·알림·계산과 보존
+
+보호자가 반 모임이나 우리 아이 버스 안내를 열면, 현재 연결된 아이를 기준으로 볼 수 있는 범위를 정해요.
+
+보호자는 현재 자기 아이가 속한 반의 모임·읽음만 볼 수 있고, 참석한 집 이름만 응답에 나와요. 불참·무응답의 이름과 수는 없어요. 교직원·다른 반 보호자·연결이 끝난 보호자는 403이에요. 버스는 같은 기관 교직원이 운행을 열고, 연 사람만 위치 전송·종료를 할 수 있어요. 보호자에게는 현재 연결된 아이의 운행 중 정류장 안내만 주며 좌표·과거 기록은 주지 않아요. 같은 기관 남의 아이는 403, 다른 기관은 404예요. API가 매번 관계를 검사하고, DB는 기관을 넘는 연결을 복합 FK로 막아요.
+
+모임 확정·취소는 기존 events.action·notifications.kind에 `class_meetup_fixed`·`class_meetup_cancelled`를 더해요. 생성·참석 이력은 `class_meetup_created`·`class_meetup_rsvped`예요(0029). 버스는 두 CHECK에 `bus_arriving`을 더해요(0031). 알림·이력에 보호자 원문이나 버스 좌표를 복사하지 않아요. 모임 ID는 detail.meetup_id, 운행 ID는 detail.run_id에 남겨요. 버스 알림은 운행·아이 PK와 보호자별 notifications.dedupe_key로 중복을 막아요.
+
+요약은 최신 미열람 글 최대 50개의 민감정보를 가린 뒤 한 번 호출해요. 보호자·반별 글 ID 목록을 키로 세 줄만 캐시하므로 글 삭제에도 다시 계산해요. 글이 없으면 모델을 부르지 않고, 실패하면 빈 요약·글 개수·겹치는 모임만 돌려줘요. 글 본문을 읽음 표에 복사하지 않아요.
+
+버스 도착 예정은 하버사인 거리·최근 최대 다섯 위치의 평균 속도·정류장당 30초로 계산해요. 속도가 없거나 너무 느리거나 시연 재생으로 너무 빠르면 18km/h를 써요. 외부 지도 API 없이 가상 시연의 코드 계산만 하므로 실제 도로·교통 도착 예정으로 쓰지 않아요. 운행 중 수신 위치는 저장하고 마지막 다섯 개를 계산에 쓰며, 종료 때 해당 운행의 위치 **전체**를 지워요. 운행 시작·끝·정류장 도착·알림 중복 기록과 기존 알림·이력은 남아요. 자동 운행 종료 작업은 없으므로 위치 수신이 멎어도 종료 호출 전까지는 운행 상태·위치가 남고 보호자 응답은 stale로 표시돼요.
+
+### 인덱스·시드·되돌리기
+
+보호자가 최신 모임과 도착 안내를 조회하면 필요한 행을 인덱스로 찾고, 같은 노선의 운행을 두 번 열면 유일 인덱스로 막아요.
+
+- `class_meetups_class_time_idx(org_id,classroom_id,created_at DESC,id DESC)`는 반별 최신 모임을 읽어요. 읽음·참석·알림 중복 표는 복합 PK로 조회·중복을 막아요.
+- `bus_runs_one_running_idx(route_id) WHERE status='running'`는 방향에 관계없이 노선 하나의 동시 운행을 막아요. `bus_positions_run_time_idx(run_id,id DESC)`는 최근 위치 다섯 개를 읽어요.
+- 데모 노선 `시연 버스(가상)` 하나·정류장 여섯 개·아이 두 명의 양방향 배정을 넣고 QA 원에도 복사해요. 가상 좌표만 쓰고 기존 설정을 재시드로 덮지 않아요. 모의 운행기는 위치 전송과 종료 API를 수동으로 부르며 상시 작업은 없어요(`tools/simulate_bus.py`).
+- 0031을 내리면 버스 알림·이력의 새 종류를 지우고 이전 CHECK로 복원한 뒤 버스 여섯 표를 자식부터 지워요. 0030은 읽음 표를 지워요. 0029는 모임 알림·이력의 새 종류를 지우고 CHECK 복원·확정 후보 FK 제거·참석→후보→모임 표·하원 시각 칸 순서로 지워요. 기존 아이·반은 남아요.
+- 최신 0031의 카탈로그는 표 **51**·뷰 **2**·트리거 **2**·FK **113**·컬럼 **458**이에요(확장·alembic 관리 표 제외). 기존 절의 과거 판 통과 숫자와 합치지 않아요. 마이그레이션 왕복·DDL 대조와 기능 시험은 `tests/integration/db/test_migrations.py`·`tests/integration/api/test_feed.py`, QA 초기화 회귀는 `tests/integration/api/test_qa_sandbox.py::test_qa_reset_clears_fixed_meetup_rsvps_and_missed_reads`로 확인해요.
+
+
 ## 변경 이력
 
 | 판 | 날짜 | 바뀐 것 | 작성 |
@@ -1683,13 +1748,14 @@ MVP에서 이미 적용되는 삭제는 담임 기억의 내용 비우기·`dele
 | v0.32 | 2026-11-30 | [제안] 0028 교사 사진·공유 검출 얼굴·원별 학습 자료 세 표의 모든 열·제약·FK 10개와 ERD를 더함. 피드 흐림/유사 칸·보호자 확인 알림·사람 확인 이력·퇴소 정리·되돌리기를 구현에 맞춤. 현재 표 41·뷰 2·트리거 2·FK 96·컬럼 401(0022의 intent 포함) | 태웅 |
 | v0.33 | 2026-11-30 | [제안] 교사 공개 사진·피드 파일의 얼굴 가리기를 없애고 원본 제공·열람 제한 설명을 현재 동작에 맞춤. 표·열·마이그레이션 변경 없음 | 태웅 |
 | v0.34 | 2026-11-30 | [제안] 0028에서 children.photo_scope를 삭제(컬럼 400). 동네 공개 예외와 같은 반 사진 권한·퇴소·복원·시드 설명을 맞춤. downgrade는 family 기본으로 복원하고 옛 photo_scope_changed 이력은 보존함 | 태웅 |
+| v0.35 | 2026-11-30 | [제안] T59 0029~0031의 모임·참석·읽음·버스 열 표와 하원 시각, 관계·권한·알림·인덱스·보존·되돌리기·QA 초기화 규칙을 더함. 최신 0031은 표 51·FK 113·컬럼 458 | 태웅 |
 
 ## 부록. 가이드 제출 전 체크리스트
 
 | 체크리스트(가이드 22쪽) | 이 문서 |
 | --- | --- |
-| ERD 그림과 관계 명세 표가 서로 일치한다 | 1.2·1.3은 T56까지 반영한 선·관계 표 70개이며, 피드·앨범·급식 사진·성장 영상·반응 FK 16개는 별도다. 0028 사진 영역은 아래 T50 절의 컬럼 표·ERD에서 새 FK 10개를 따로 대조함 |
-| 모든 컬럼에 타입·제약·의미가 적혀 있다 | 2장과 [제안] 피드·앨범·사진 절. 0028 head는 400컬럼이며 새 사진 표 33컬럼·피드 품질 2컬럼을 포함함 |
+| ERD 그림과 관계 명세 표가 서로 일치한다 | 1.2·1.3은 T56까지 반영한 선·관계 표 70개이며, 피드·앨범·급식 사진·성장 영상·반응 FK 16개는 별도다. 0028 사진 영역은 아래 T50 절의 컬럼 표·ERD에서 새 FK 10개, T59 절에서 새 FK 17개를 따로 대조함 |
+| 모든 컬럼에 타입·제약·의미가 적혀 있다 | 2장과 [제안] 피드·앨범·사진 절. 0031 head는 458컬럼이며 새 사진 표 33컬럼·피드 품질 2컬럼을 포함함 |
 | 모든 테이블에 기본키와 시각의 의미가 있다 | 2장·사진 표. 필수 동의 시각은 agreed_at이며, feed_photo_children에는 created_at이 없다. class_photo_faces는 decided_at을 쓰고 별도 created_at은 없다 |
 | API 설계 문서와 필드명·ID 형식이 같다 | 2.0 ID 형식 표. 필드와 DB 컬럼 대응표는 API 설계 문서 7장 |
 | 벡터 차원, 인덱스 연산자, 임베딩 모델이 적혀 있다 | 3장 |

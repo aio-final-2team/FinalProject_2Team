@@ -6,6 +6,7 @@ from app.api.routes import auth, requests, cards, resources, feed, consents, bus
 from app.api.routes import daily_records
 from app.api.routes import note_replies
 from app.api.routes import calendar, notification_settings, staff_ask
+from app.api.routes import meetups, bus
 from app.api.routes import teachers, qa_reset, qa_sandbox, photos, class_photos
 from app.api.routes import consultation_notes
 from app.api.routes import growth_videos
@@ -28,6 +29,8 @@ api_router.include_router(teachers.router)
 api_router.include_router(qa_reset.router)
 api_router.include_router(qa_sandbox.router)
 api_router.include_router(photos.router)
+api_router.include_router(meetups.router)
+api_router.include_router(bus.router)
 api_router.include_router(class_photos.router)
 api_router.include_router(consultation_notes.router)
 api_router.include_router(growth_videos.router)

@@ -156,6 +156,50 @@ def test_reset_restores_all_tables_and_keeps_other_org_rows_and_token(client, qa
     assert client.post(RESET, headers=parent).status_code == 200
 
 
+def test_qa_reset_clears_fixed_meetup_rsvps_and_missed_reads(client, qa_db, monkeypatch):
+    from app.modules.feed import missed
+    from app.modules.meetups import meetups
+
+    monkeypatch.setattr(backend, "meetups", meetups)
+    monkeypatch.setattr(backend, "missed", missed)
+    org = qa_id("sj", seed.ORG)
+    initial = snapshot(org)
+    for tag in ("sj", "ym"):
+        parent = login(client, tag, "parent01")
+        classroom = f"{BASE}/classrooms/{qa_id(tag, seed.CLASS_STAR)}"
+        response = client.post(classroom + "/meetups", headers=parent, json={
+            "title": "[TEST] 초기화할 확정 모임", "place": "[TEST] 가상 공원",
+            "date_from": "2027-01-09", "date_to": "2027-01-10",
+            "duration_minutes": 60, "preference": "weekend_day"})
+        assert response.status_code == 201, response.text
+        meetup = response.json()
+        root = f"{BASE}/class-meetups/{meetup['id']}"
+        assert client.put(root + "/rsvp", headers=parent, json={"attendance": "yes"}).status_code == 200
+        fixed = client.post(root + "/fix", headers=parent, json={"slot_id": meetup["slots"][0]["id"]})
+        assert fixed.status_code == 200 and fixed.json()["status"] == "fixed", fixed.text
+        read = client.post(classroom + "/missed/read", headers=parent)
+        assert read.status_code == 200 and read.json()["read_at"], read.text
+    before = snapshot(org)
+    others = {o: snapshot(o) for o in (seed.ORG, qa_id("ym", seed.ORG))}
+    headers = login(client)
+    with monkeypatch.context() as failed:
+        def fail(*args):
+            raise RuntimeError("[TEST] 확정 모임 초기화 실패")
+        failed.setattr(qa_orgs, "populate", fail)
+        assert client.post(RESET, headers=headers).status_code == 500
+        assert snapshot(org) == before
+    response = client.post(RESET, headers=headers)
+    assert response.status_code == 200, response.text
+    assert response.json()["deleted"] == {t: len(rows) for t, rows in before.items()}
+    after = snapshot(org)
+    for table in ("class_meetups", "class_meetup_slots", "class_meetup_rsvps", "class_missed_reads"):
+        assert before[table] and not after[table]
+    assert {t: len(rows) for t, rows in after.items()} == {
+        t: len(rows) + (t == "events") for t, rows in initial.items()}
+    assert {o: snapshot(o) for o in others} == others
+    assert client.get(f"{BASE}/classrooms/{qa_id('sj', seed.CLASS_STAR)}/children", headers=headers).status_code == 200
+
+
 def test_reset_failure_rolls_back_all_deletions(client, qa_db, monkeypatch):
     headers = login(client)
     before = snapshot(qa_id("sj", seed.ORG))
@@ -280,7 +324,7 @@ def test_info_is_public_allowlisted_and_reports_deployment(client, qa_db, monkey
     response = client.get(BASE + "/qa/info")
     assert response.status_code == 200
     info = response.json()
-    assert info["commit"] == "[TEST] abc123" and info["migration"] == "0028"
+    assert info["commit"] == "[TEST] abc123" and info["migration"] == "0031"
     assert info["deployed_at"] == "2026-11-27T12:00:00+09:00" and info["data_backend"] == "db"
     assert info["qa_orgs"] == list(QA_ORGS)
     assert not any(word in response.text.lower() for word in ("password", "secret", "key", "postgresql"))

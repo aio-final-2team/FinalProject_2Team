@@ -1004,3 +1004,472 @@ def test_feed_concurrent_reactions_count_each_person_and_comment_once(client, pa
     assert len({r["id"] for r in rows}) == 4
     actions = [e["action"] for e in audit(feed_backend) if e["detail"].get("post_id") == own["id"]]
     assert actions.count("feed_liked") == 1 and actions.count("feed_comment_created") == 4
+
+
+@pytest.fixture
+def meetup_backend(feed_backend, monkeypatch):
+    if feed_backend == "mock":
+        from app.mock import meetups, calendar, notifications
+    else:
+        from app.modules.meetups import meetups
+        from app.modules.documents import calendar
+        from app.modules.notifications import notifications
+    for name, module in (("meetups", meetups), ("calendar", calendar), ("notifications", notifications)):
+        monkeypatch.setattr(backend, name, module)
+    return feed_backend
+
+
+def meetup(client, parent, **changes):
+    data = {"title": "[TEST] 반 모임", "place": "[TEST] 가상 공원", "date_from": "2026-12-01",
+            "date_to": "2026-12-14", "duration_minutes": 60, "preference": "weekday_evening"} | changes
+    return client.post(CLASS + "/meetups", headers=parent, json=data)
+
+
+def meetup_url(row, action):
+    return f"{BASE}/class-meetups/{row['id']}/{action}"
+
+
+def test_meetup_candidates_avoid_calendar_and_dismissal_and_validate(client, parent, meetup_backend):
+    from datetime import datetime, timedelta
+    from tests.integration.api.test_calendar import add
+    add(meetup_backend, "- 원 행사: 2026-12-01 ~ 2026-12-02", targets=[seed.CLASS_STAR])
+    response = meetup(client, parent)
+    assert response.status_code == 201, response.text
+    row = response.json()
+    assert row["attendance_count"] == 0 and row["attendees"] == [] and len(row["slots"]) == 3
+    for slot in row["slots"]:
+        start, end = (datetime.fromisoformat(slot[k]) for k in ("start_at", "end_at"))
+        assert start.date().isoformat() >= "2026-12-03" and start.weekday() < 5
+        assert end - start == timedelta(minutes=60)
+        for t in seed.DISMISSAL_TIMES:
+            dismissal = start.replace(hour=t.hour, minute=t.minute)
+            assert end <= dismissal-timedelta(minutes=30) or start >= dismissal+timedelta(minutes=30)
+    if meetup_backend == "db":
+        with transaction() as connection:
+            assert tuple(connection.scalar(text("SELECT dismissal_times FROM classrooms WHERE id=:id"),
+                                           {"id": seed.CLASS_STAR})) == seed.DISMISSAL_TIMES
+    for changes in ({"date_to": "2026-12-15"}, {"date_to": "2026-11-30"}, {"title": " "},
+                    {"duration_minutes": 29}, {"duration_minutes": 181}, {"preference": "unknown"}):
+        err(meetup(client, parent, **changes), 422, "VALIDATION_FAILED")
+
+
+def test_meetup_empty_candidates_and_weekend_window(client, parent, meetup_backend):
+    from tests.integration.api.test_calendar import add
+    row = meetup(client, parent, date_from="2026-12-01", date_to="2026-12-01", preference="weekend_day").json()
+    assert row["slots"] == [] and "다른 날짜" in row["notice"]
+    add(meetup_backend, "- 원 행사: 2026-12-01 ~ 2026-12-14")
+    row = meetup(client, parent).json()
+    assert row["slots"] == [] and row["notice"]
+    err(client.post(meetup_url(row, "fix"), headers=parent, json={"slot_id": str(uuid4())}), 422, "VALIDATION_FAILED")
+    weekend = meetup(client, parent, date_from="2027-01-09", date_to="2027-01-10",
+                     preference="weekend_day", duration_minutes=180).json()
+    assert len(weekend["slots"]) == 3 and weekend["slots"][0]["start_at"] == "2027-01-09T10:00:00+09:00"
+
+
+def test_meetup_only_yes_names_and_no_or_unanswered_counts_are_private(client, parent, parent_other, meetup_backend):
+    row = meetup(client, parent).json()
+    url = meetup_url(row, "rsvp")
+    for answer in ("no", "yes", "yes", "no"):
+        result = client.put(url, headers=parent_other, json={"attendance": answer})
+        assert result.status_code == 200, result.text
+        result = result.json()
+        assert result["attendees"] == (["바다 보호자(노을)"] if answer == "yes" else [])
+        assert result["attendance_count"] == int(answer == "yes")
+        assert not any(key in result for key in ("rsvps", "no_count", "unanswered_count"))
+    assert client.get(CLASS + "/meetups", headers=parent).json()["items"][0] == result
+    if meetup_backend == "db":
+        with transaction() as connection:
+            assert connection.scalar(text("SELECT count(*) FROM class_meetup_rsvps WHERE meetup_id=:id AND updated_at IS NOT NULL"),
+                                     {"id": UUID(row["id"])}) == 1
+
+
+def test_meetup_class_permissions_all_endpoints_and_unknown_org(client, parent, parent_other, teacher, director, meetup_backend):
+    row = meetup(client, parent).json()
+    unlink(meetup_backend, seed.demo_id("503"), seed.PARENT_OTHER)
+    for actor in (parent_other, teacher, director):
+        err(client.get(CLASS + "/meetups", headers=actor), 403, "FORBIDDEN")
+        err(meetup(client, actor), 403, "FORBIDDEN")
+        err(client.put(meetup_url(row, "rsvp"), headers=actor, json={"attendance": "yes"}), 403, "FORBIDDEN")
+        err(client.post(meetup_url(row, "fix"), headers=actor, json={"slot_id": row["slots"][0]["id"]}), 403, "FORBIDDEN")
+        err(client.post(meetup_url(row, "cancel"), headers=actor), 403, "FORBIDDEN")
+    err(client.get(CLASS + "/meetups"), 401, "UNAUTHENTICATED")
+    err(client.post(f"{BASE}/class-meetups/{uuid4()}/cancel", headers=parent), 404, "NOT_FOUND")
+    err(client.get(f"{BASE}/classrooms/{seed.CLASS_SUN}/meetups", headers=parent), 403, "FORBIDDEN")
+
+
+def test_meetup_organizer_fix_cancel_and_notifications_once(client, parent, parent_other, meetup_backend):
+    row = meetup(client, parent).json()
+    choice = {"slot_id": row["slots"][0]["id"]}
+    err(client.post(meetup_url(row, "fix"), headers=parent_other, json=choice), 403, "FORBIDDEN")
+    err(client.post(meetup_url(row, "cancel"), headers=parent_other), 403, "FORBIDDEN")
+    err(client.post(meetup_url(row, "fix"), headers=parent, json={"slot_id": str(uuid4())}), 422, "VALIDATION_FAILED")
+    for _ in range(2):
+        fixed = client.post(meetup_url(row, "fix"), headers=parent, json=choice)
+        assert fixed.status_code == 200 and fixed.json()["status"] == "fixed"
+        assert fixed.json()["fixed_slot_id"] == choice["slot_id"]
+    err(client.post(meetup_url(row, "fix"), headers=parent, json={"slot_id": row["slots"][1]["id"]}), 409, "INVALID_TRANSITION")
+    for _ in range(2):
+        cancelled = client.post(meetup_url(row, "cancel"), headers=parent)
+        assert cancelled.status_code == 200 and cancelled.json()["status"] == "cancelled"
+    err(client.put(meetup_url(row, "rsvp"), headers=parent, json={"attendance": "yes"}), 409, "INVALID_TRANSITION")
+    err(client.post(meetup_url(row, "fix"), headers=parent, json=choice), 409, "INVALID_TRANSITION")
+    if meetup_backend == "mock":
+        notes = [n.__dict__ for n in store.state().notifications.values() if n.kind.startswith("class_meetup_")]
+    else:
+        with transaction() as connection:
+            notes = connection.execute(text("SELECT * FROM notifications WHERE kind LIKE 'class_meetup_%'")).mappings().all()
+    recipients = {uid for c in seed.CHILDREN if c["classroom_id"] == seed.CLASS_STAR for uid in c["guardian_ids"]}
+    assert len(notes) == 2 * len(recipients) and {n["recipient_id"] for n in notes} == recipients
+    assert len({n["dedupe_key"] for n in notes}) == len(notes)
+    for actor in (parent, parent_other):
+        assert client.get(BASE + "/notifications", headers=actor).status_code == 200
+
+
+@pytest.fixture
+def missed_backend(meetup_backend, monkeypatch):
+    from app.core import missed as rules
+    if meetup_backend == "mock":
+        from app.mock import missed
+    else:
+        from app.modules.feed import missed
+    monkeypatch.setattr(backend, "missed", missed)
+    calls = []
+
+    class SummaryModel:
+        result = {"summary": ["[TEST] 하늘이 준비물을 나눠요.", "[TEST] 모임 시간을 정해요.", "[TEST] 원문을 확인해요."]}
+
+        def __init__(self, role, **options):
+            assert role == "DOCUMENT" and options == {"retry_delays": ()}
+
+        def json(self, system, payload):
+            calls.append((system, json.loads(payload)))
+            if isinstance(self.result, Exception):
+                raise self.result
+            return self.result
+
+    monkeypatch.setattr(rules, "OpenAIModel", SummaryModel)
+    return meetup_backend, calls, SummaryModel
+
+
+def missed_post(mode, body="[TEST] 하늘이 준비물", **changes):
+    row = {"id": uuid4(), "org_id": seed.ORG, "lane": "class", "classroom_id": seed.CLASS_STAR,
+           "author_id": seed.PARENT, "body": body, "status": "published", "created_at": store.now(),
+           "deleted_at": None} | changes
+    if mode == "mock":
+        store.state().feed_posts[row["id"]] = row
+    else:
+        with transaction() as connection:
+            connection.execute(text("INSERT INTO feed_posts (" + ",".join(row) + ") VALUES (" +
+                                    ",".join(":" + k for k in row) + ")"), row)
+    return row
+
+
+def test_missed_empty_range_masking_cache_and_separate_guardian_read(client, parent, parent_other, missed_backend):
+    from datetime import datetime
+    mode, calls, _ = missed_backend
+    url = CLASS + "/missed"
+    old = meetup(client, parent).json()
+    marker = client.post(url + "/read", headers=parent).json()["read_at"]
+    client.post(url + "/read", headers=parent_other)
+    empty = client.get(url, headers=parent).json()
+    assert empty == {"read_at": marker, "post_count": 0, "summary": [], "status": "empty", "conflicts": []}
+    assert calls == []
+    missed_post(mode, created_at=datetime.fromisoformat(marker))  # 마지막으로 본 순간은 포함하지 않아요.
+    missed_post(mode, lane="org", classroom_id=None)
+    missed_post(mode, classroom_id=seed.CLASS_SUN)
+    missed_post(mode, deleted_at=store.now())
+    missed_post(mode, body="[TEST] 하늘이 010-1234-5678 test@example.com 900101-1234567 123-45-67890")
+    result = client.get(url, headers=parent).json()
+    assert result["post_count"] == 1 and result["status"] == "ok" and len(result["summary"]) == 3
+    assert len(calls) == 1 and "아이 이름은 그대로" in calls[0][0] and "다른 집 사정" in calls[0][0]
+    payload = calls[0][1]["posts"]
+    assert len(payload) == 1 and payload[0]["body"] == "[TEST] 하늘이 [전화번호] [이메일] [주민등록번호] [계좌번호]"
+    assert client.get(url, headers=parent).json() == result and len(calls) == 1
+    missed_post(mode)
+    assert client.get(url, headers=parent).json()["post_count"] == 2 and len(calls) == 2
+    assert client.get(url, headers=parent_other).json()["post_count"] == 2 and len(calls) == 3
+    assert client.post(url + "/read", headers=parent).status_code == 200
+    assert client.get(url, headers=parent).json()["status"] == "empty" and len(calls) == 3
+    assert client.get(url, headers=parent_other).json()["post_count"] == 2 and len(calls) == 3
+    assert old["id"] not in {c["meetup_id"] for c in result["conflicts"]}
+
+
+def test_missed_latest_fifty_and_deleted_post_invalidates_same_last_id(client, parent, missed_backend):
+    mode, calls, _ = missed_backend
+    url = CLASS + "/missed"
+    client.post(url + "/read", headers=parent)
+    rows = [missed_post(mode, body=f"[TEST] 글 {i}") for i in range(53)]
+    first = client.get(url, headers=parent).json()
+    assert first["post_count"] == 50 and len(calls) == 1
+    assert [p["id"] for p in calls[0][1]["posts"]] == [str(p["id"]) for p in rows[-50:]]
+    removed = rows[-2]["id"]
+    if mode == "mock":
+        store.state().feed_posts[removed]["deleted_at"] = store.now()
+    else:
+        with transaction() as connection:
+            connection.execute(text("UPDATE feed_posts SET deleted_at=clock_timestamp() WHERE id=:id"), {"id": removed})
+    assert client.get(url, headers=parent).json()["post_count"] == 50 and len(calls) == 2
+    assert calls[-1][1]["posts"][-1]["id"] == str(rows[-1]["id"])
+    assert str(removed) not in {p["id"] for p in calls[-1][1]["posts"]}
+
+
+def test_missed_summary_failure_and_calendar_conflicts_include_open_candidates(client, parent, missed_backend):
+    from tests.integration.api.test_calendar import add
+    mode, calls, model = missed_backend
+    url = CLASS + "/missed"
+    old = meetup(client, parent).json()
+    client.post(url + "/read", headers=parent)
+    opened, fixed, cancelled = [meetup(client, parent).json() for _ in range(3)]
+    client.post(meetup_url(fixed, "fix"), headers=parent, json={"slot_id": fixed["slots"][0]["id"]})
+    client.post(meetup_url(cancelled, "cancel"), headers=parent)
+    add(mode, "- 원 행사 변경: 2026-12-01 ~ 2026-12-02", targets=[seed.CLASS_STAR])
+    result = client.get(url, headers=parent).json()
+    assert result["status"] == "empty" and calls == []
+    conflicts = result["conflicts"]
+    assert len(conflicts) == 4 and {c["meetup_id"] for c in conflicts} == {opened["id"], fixed["id"]}
+    assert old["id"] not in {c["meetup_id"] for c in conflicts}
+    assert {c["slot_id"] for c in conflicts if c["meetup_id"] == fixed["id"]} == {fixed["slots"][0]["id"]}
+    assert all(c["events"][0]["title"] == "원 행사 변경" for c in conflicts)
+    missed_post(mode)
+    for bad in (RuntimeError("[TEST] 호출 실패"), {"summary": ["두", "줄"]}, {"summary": ["줄\n바꿈", "둘", "셋"]}):
+        model.result = bad
+        result = client.get(url, headers=parent).json()
+        assert result["status"] == "summary_failed" and result["summary"] == [] and result["post_count"] == 1
+        assert result["conflicts"] == conflicts
+    assert len(calls) == 3  # 실패는 캐시하지 않아 같은 글도 다시 요약할 수 있어요.
+    model.result = {"summary": ["[TEST] 하나", "[TEST] 둘", "[TEST] 셋"]}
+    assert client.get(url, headers=parent).json()["status"] == "ok" and len(calls) == 4
+    assert client.get(url, headers=parent).json()["status"] == "ok" and len(calls) == 4
+
+
+def test_missed_permissions_apply_before_model_and_after_guardian_unlink(client, parent, parent_other, teacher, director, missed_backend):
+    mode, calls, _ = missed_backend
+    url = CLASS + "/missed"
+    unlink(mode, seed.demo_id("503"), seed.PARENT_OTHER)
+    for actor in (teacher, director, parent_other):
+        err(client.get(url, headers=actor), 403, "FORBIDDEN")
+        err(client.post(url + "/read", headers=actor), 403, "FORBIDDEN")
+    err(client.get(url), 401, "UNAUTHENTICATED")
+    err(client.post(url + "/read"), 401, "UNAUTHENTICATED")
+    err(client.get(f"{BASE}/classrooms/{seed.CLASS_SUN}/missed", headers=parent), 403, "FORBIDDEN")
+    err(client.get(f"{BASE}/classrooms/{uuid4()}/missed", headers=parent), 404, "NOT_FOUND")
+    assert calls == []
+    assert client.get(url, headers=parent).status_code == 200 and len(calls) == 1
+    unlink(mode, seed.CHILD, seed.PARENT)
+    err(client.get(url, headers=parent), 403, "FORBIDDEN")
+    err(client.post(url + "/read", headers=parent), 403, "FORBIDDEN")
+    assert len(calls) == 1
+
+
+@pytest.fixture
+def bus_backend(feed_backend, monkeypatch):
+    from app.core import bus as rules
+    if feed_backend == "mock":
+        from app.mock import bus, notifications
+    else:
+        from app.modules.bus import bus
+        from app.modules.notifications import notifications
+    monkeypatch.setattr(backend, "bus", bus)
+    monkeypatch.setattr(backend, "notifications", notifications)
+    clock = [store.now()]
+    monkeypatch.setattr(rules, "now", lambda: clock[0])
+    return feed_backend, clock
+
+
+def bus_start(client, teacher, direction="inbound"):
+    response = client.post(f"{BASE}/bus/routes/{seed.BUS_ROUTE}/runs", headers=teacher, json={"direction": direction})
+    assert response.status_code == 201, response.text
+    return response.json()
+
+
+def bus_position(client, teacher, run, index):
+    point = {k: seed.BUS_STOPS[index][k] for k in ("latitude", "longitude")}
+    return client.post(f"{BASE}/bus/runs/{run['id']}/positions", headers=teacher, json=point)
+
+
+def bus_data(mode, table, run_id):
+    if mode == "mock":
+        state = store.state()
+        if table == "bus_positions":
+            return state.bus_positions.get(UUID(run_id), [])
+        return [n.__dict__ for n in state.notifications.values() if n.kind == "bus_arriving"]
+    with transaction() as c:
+        sql = "SELECT * FROM bus_positions WHERE run_id=:id" if table == "bus_positions" else "SELECT * FROM notifications WHERE kind='bus_arriving'"
+        return [dict(r) for r in c.execute(text(sql), {"id": UUID(run_id)}).mappings()]
+
+
+def test_bus_running_only_child_view_and_numeric_eta_speed_fallback(client, parent, teacher, bus_backend):
+    from datetime import timedelta
+    from app.core import bus as rules
+    url = f"{BASE}/children/{seed.CHILD}/bus"
+    assert client.get(url, headers=parent).json() == {"running": False}
+    run = bus_start(client, teacher)
+    empty = client.get(url, headers=parent).json()
+    assert empty["running"] and empty["status"] == "awaiting_position" and empty["estimated_arrival_at"] is None
+    assert bus_position(client, teacher, run, 0).status_code == 200
+    result = client.get(url, headers=parent).json()
+    assert set(result) == {"running", "remaining_stop_count", "estimated_arrival_at", "last_position_at", "status"}
+    assert result["remaining_stop_count"] == 3 and result["status"] == "running"
+    assert "latitude" not in json.dumps(result) and "longitude" not in json.dumps(result)
+    t = bus_backend[1][0]
+    path = [{"id": uuid4(), "stop_order": i + 1, "latitude": 0., "longitude": lon} for i, lon in enumerate((0.01, 0.02))]
+    fixed = {"status": "running", "direction": "inbound", "stop_arrivals": {}}
+    sample = {"latitude": 0., "longitude": 0., "recorded_at": t}
+    def seconds(samples):
+        return (rules.view(fixed, path, samples, path[-1]["id"])["estimated_arrival_at"] - samples[-1]["recorded_at"]).total_seconds()
+    assert rules.distance(sample, path[0]) == pytest.approx(1111.949266, abs=.001)
+    assert seconds([sample]) == pytest.approx(504.779707, abs=.001)  # 2223.8985m / 5m/s + 2회 정차
+    moving = sample | {"longitude": .005, "recorded_at": t + timedelta(seconds=55.597463)}  # 10m/s
+    assert seconds([sample, moving]) == pytest.approx(226.79239, abs=.001)
+    stopped = sample | {"recorded_at": t + timedelta(seconds=60)}
+    assert seconds([sample, stopped]) == pytest.approx(504.779707, abs=.001)
+    fixed["stop_arrivals"][str(path[0]["id"])] = t.isoformat()
+    assert rules.due(fixed, path, [sample], path[0]["id"])  # 첫 수신이 도착 순간이어도 한 번 알려요.
+
+
+def test_bus_five_minute_notice_once_per_child_and_all_current_guardians(client, parent, parent_other, teacher, bus_backend):
+    from datetime import timedelta
+    mode, clock = bus_backend
+    extra = seed.PARENT_OTHER
+    if mode == "mock":
+        store.state().children[seed.CHILD].guardian_ids.append(extra)
+    else:
+        with transaction() as c:
+            c.execute(text("INSERT INTO child_guardians(child_id,org_id,user_id,relation) VALUES (:child,:org,:uid,'other')"),
+                      {"child": seed.CHILD, "org": seed.ORG, "uid": extra})
+    run = bus_start(client, teacher)
+    # 첫 위치는 충분히 멀어 아직 알림이 없어요.
+    far = {"latitude": 37.45, "longitude": 127.0}
+    assert client.post(f"{BASE}/bus/runs/{run['id']}/positions", headers=teacher, json=far).status_code == 200
+    assert bus_data(mode, "notifications", run["id"]) == []
+    clock[0] += timedelta(seconds=1)
+    assert bus_position(client, teacher, run, 0).status_code == 200
+    clock[0] += timedelta(seconds=1)
+    assert bus_position(client, teacher, run, 1).status_code == 200
+    before = bus_data(mode, "notifications", run["id"])
+    assert {n["recipient_id"] for n in before} == {seed.PARENT, extra}
+    for _ in range(2):
+        assert bus_position(client, teacher, run, 1).status_code == 200
+    assert bus_data(mode, "notifications", run["id"]) == before
+    assert len({n["dedupe_key"] for n in before}) == len(before)
+    assert all(n["deliver_after"] == n["created_at"] for n in before)
+    for actor in (parent, parent_other):
+        assert client.get(BASE + "/notifications", headers=actor).status_code == 200
+
+
+def test_bus_scope_operator_validation_and_one_running_route(client, parent, parent_other, teacher, teacher_other, director, bus_backend):
+    from dataclasses import replace
+    run = bus_start(client, teacher)
+    root = f"{BASE}/bus/runs/{run['id']}"
+    child_url = f"{BASE}/children/{seed.CHILD}/bus"
+    assert client.get(f"{BASE}/children/{seed.demo_id('503')}/bus", headers=parent_other).json() == {"running": False}
+    for actor in (parent_other, teacher, director):
+        err(client.get(child_url, headers=actor), 403, "FORBIDDEN")
+    for actor in (parent, parent_other):
+        err(client.get(BASE + "/bus/routes", headers=actor), 403, "FORBIDDEN")
+        err(client.post(f"{BASE}/bus/routes/{seed.BUS_ROUTE}/runs", headers=actor, json={"direction": "inbound"}), 403, "FORBIDDEN")
+    for actor in (parent, teacher_other, director):
+        err(client.post(root + "/positions", headers=actor, json={"latitude": 0, "longitude": 0}), 403, "FORBIDDEN")
+        err(client.post(root + "/end", headers=actor), 403, "FORBIDDEN")
+    err(client.get(child_url), 401, "UNAUTHENTICATED")
+    err(client.get(f"{BASE}/children/{uuid4()}/bus", headers=parent), 404, "NOT_FOUND")
+    err(client.post(f"{BASE}/bus/runs/{uuid4()}/end", headers=teacher), 404, "NOT_FOUND")
+    err(client.post(f"{BASE}/bus/routes/{seed.BUS_ROUTE}/runs", headers=teacher, json={"direction": "outbound"}), 409, "INVALID_TRANSITION")
+    for body in ({"latitude": 91, "longitude": 0}, {"latitude": 0, "longitude": -181},
+                 {"latitude": 0, "longitude": 0, "recorded_at": "2099-01-01T00:00:00Z"}):
+        err(client.post(root + "/positions", headers=teacher, json=body), 422, "VALIDATION_FAILED")
+    actor = store.state().users[seed.PARENT]
+    foreign = replace(actor, org_id=uuid4())
+    headers = {"Authorization": "Bearer " + issue_token(foreign)}
+    # 검증된 사용자만 외부 기관 역할을 재현해요. 다른 기관 자료가 있는지도 숨겨요.
+    original = backend.users.get_user
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(backend.users, "get_user", lambda uid: foreign if uid == foreign.id else original(uid))
+        err(client.get(child_url, headers=headers), 404, "NOT_FOUND")
+    unlink(bus_backend[0], seed.CHILD, seed.PARENT)
+    err(client.get(child_url, headers=parent), 403, "FORBIDDEN")
+
+
+def test_bus_stale_boundary_arrival_and_stop_order_do_not_regress(client, parent, teacher, bus_backend):
+    from datetime import timedelta
+    run = bus_start(client, teacher)
+    url = f"{BASE}/children/{seed.CHILD}/bus"
+    clock = bus_backend[1]
+    assert bus_position(client, teacher, run, 0).status_code == 200
+    clock[0] += timedelta(minutes=3)
+    assert client.get(url, headers=parent).json()["status"] == "running"
+    clock[0] += timedelta(microseconds=1)
+    assert client.get(url, headers=parent).json()["status"] == "stale"
+    for index in (1, 2, 3, 0):
+        clock[0] += timedelta(minutes=1)
+        assert bus_position(client, teacher, run, index).status_code == 200
+    got = client.get(url, headers=parent).json()
+    assert got["remaining_stop_count"] == 0 and got["status"] == "arrived" and got["estimated_arrival_at"]
+    assert len(bus_position(client, teacher, run, 0).json()["stop_arrivals"]) == 4
+
+
+def test_bus_end_erases_positions_atomically_keeps_summary_and_allows_next_run(client, parent, teacher, bus_backend, monkeypatch):
+    from datetime import datetime
+    from app.core import bus as rules
+    mode, _ = bus_backend
+    run = bus_start(client, teacher)
+    assert bus_position(client, teacher, run, 0).status_code == 200
+    root = f"{BASE}/bus/runs/{run['id']}"
+    if mode == "db":
+        # 종료 UPDATE 뒤 DELETE가 실패하면 종료와 삭제 모두 롤백돼야 해요.
+        with transaction() as c:
+            c.execute(text("CREATE FUNCTION test_bus_no_delete() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION '[TEST] 지우기 실패'; END $$"))
+            c.execute(text("CREATE TRIGGER test_bus_no_delete BEFORE DELETE ON bus_positions FOR EACH ROW EXECUTE FUNCTION test_bus_no_delete()"))
+        try:
+            failed = client.post(root + "/end", headers=teacher)
+            err(failed, 500, "INTERNAL_ERROR")
+            assert "지우기 실패" not in failed.text
+            assert bus_data(mode, "bus_positions", run["id"])
+            assert client.get(f"{BASE}/children/{seed.CHILD}/bus", headers=parent).json()["running"]
+        finally:
+            with transaction() as c:
+                c.execute(text("DROP TRIGGER test_bus_no_delete ON bus_positions; DROP FUNCTION test_bus_no_delete()"))
+    ended = client.post(root + "/end", headers=teacher)
+    assert ended.status_code == 200, ended.text
+    summary = ended.json()
+    assert summary["status"] == "ended" and summary["ended_at"] and len(summary["stop_arrivals"]) == 1
+    assert "latitude" not in json.dumps(summary) and "longitude" not in json.dumps(summary)
+    assert not bus_data(mode, "bus_positions", run["id"])
+    assert client.get(f"{BASE}/children/{seed.CHILD}/bus", headers=parent).json() == {"running": False}
+    repeated = client.post(root + "/end", headers=teacher).json()
+    assert datetime.fromisoformat(repeated.pop("ended_at")) == datetime.fromisoformat(summary["ended_at"])
+    assert repeated == {k: v for k, v in summary.items() if k != "ended_at"}
+    err(bus_position(client, teacher, run, 1), 409, "INVALID_TRANSITION")
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(rules, "now", lambda: bus_backend[1][0])
+        assert bus_start(client, teacher)["id"] != run["id"]
+
+
+def test_bus_simulator_reverse_route_and_failure_cleanup(client, teacher, bus_backend, monkeypatch):
+    from datetime import timedelta
+    import httpx
+    from tools.simulate_bus import simulate
+    import tools.simulate_bus as simulator
+    def tick(_):
+        bus_backend[1][0] += timedelta(seconds=1)
+    monkeypatch.setattr(simulator, "sleep", tick)
+    class DemoClient:
+        def get(self, url):
+            return client.get(url, headers=teacher)
+        def post(self, url, **kwargs):
+            return client.post(url, headers=teacher, **kwargs)
+    ended = simulate(DemoClient(), "outbound", 0)
+    assert ended["status"] == "ended" and len(ended["stop_arrivals"]) == 6
+    assert min(ended["stop_arrivals"], key=ended["stop_arrivals"].get) == str(seed.BUS_STOPS[-1]["id"])
+    assert not bus_data(bus_backend[0], "bus_positions", ended["id"])
+    count = [0]
+    class BrokenClient(DemoClient):
+        def post(self, url, **kwargs):
+            if url.endswith("/positions"):
+                count[0] += 1
+                raise httpx.ConnectError("[TEST] 전송 실패")
+            return super().post(url, **kwargs)
+    with pytest.raises(httpx.ConnectError):
+        simulate(BrokenClient(), "inbound", 0)
+    assert count == [1]
+    assert bus_start(client, teacher)["status"] == "running"
