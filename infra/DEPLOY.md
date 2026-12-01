@@ -88,6 +88,7 @@
 | `CORS_ORIGINS` | 웹 origin | 외부 웹 origin, 여러 개면 쉼표로 구분 | 서버 `.env.server` |
 | `JWT_SECRET` | 로그인 토큰 서명 키 | 예시·mock 기본값과 다른 32바이트 이상 임의 값 | 서버 `.env.server` |
 | `SMS_PROVIDER` | 휴대폰 확인·초대 문자 | 기본 `mock`만 지원. 응답에 `dev_code`가 나오며 실제 문자는 보내지 않아요. 다른 값은 기동 오류예요 | 서버 `.env.server` |
+| `ALLOW_MOCK_SMS` | 배포 모드(APP_ENV=production)에서 mock 문자 허용 | 배포 모드에서 mock 문자는 인증번호가 응답에 나가서 남의 번호로 가입될 수 있어요. 그래서 이 값이 `true`가 아니면 서버가 뜨지 않아요. 가상 데이터만 쓰는 팀 서버만 `compose.server.yaml`에서 `true`로 둬요(실제 원을 받기 전에 지움) | `compose.server.yaml` |
 | `BUSINESS_VERIFIER` | 원장 사업자 확인 | 기본 `mock`은 가상 명단의 값만 통과, `nts`는 국세청 확인 | 서버 `.env.server` |
 | `NTS_API_KEY` | 국세청 사업자 진위확인 키 | `BUSINESS_VERIFIER=nts`일 때 필수, 비우면 기동 오류 | 서버 `.env.server` |
 | `KAKAO_PROVIDER` | 카카오 로그인 | 기본 `mock`, 개발자 앱을 준비한 뒤 `kakao`로 변경 | 서버 `.env.server` |

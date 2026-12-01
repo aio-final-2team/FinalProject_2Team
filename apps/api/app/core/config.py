@@ -48,6 +48,11 @@ def load_settings() -> Settings:
     kakao_provider = os.getenv("KAKAO_PROVIDER", "mock")
     if sms_provider != "mock":
         raise ValueError("SMS_PROVIDER: mock만 지원해요.")
+    # mock 문자는 인증번호를 응답(dev_code)으로 돌려줘서, 열린 주소에선 남의 번호로도 가입돼요.
+    # 배포 모드에선 막고, 가상 데이터만 쓰는 팀 서버만 ALLOW_MOCK_SMS=true로 허용해요(compose.server.yaml).
+    if (os.getenv("APP_ENV", "development").lower() in ("production", "prod") and sms_provider == "mock"
+            and os.getenv("ALLOW_MOCK_SMS", "") not in ("true", "1")):
+        raise ValueError("SMS_PROVIDER: 배포 모드에서 mock 문자는 쓸 수 없어요. 가상 데이터 서버만 ALLOW_MOCK_SMS=true로 허용해요.")
     if business_verifier not in ("mock", "nts"):
         raise ValueError("BUSINESS_VERIFIER: mock 또는 nts 필요")
     if kakao_provider not in ("mock", "kakao"):
