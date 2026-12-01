@@ -4,6 +4,7 @@ from copy import deepcopy
 import json
 from uuid import uuid4
 
+from agents.graphs.daily_note import care_lines
 from agents.guardrails.sensitive import mask_sensitive
 from app.core.errors import ApiError
 from app.core.constants import CARE_REQUEST_TYPES, MEDICATION_FIELDS
@@ -30,13 +31,35 @@ def note_result(line):
     return mask_sensitive(line) if line else None
 
 
-def missed_request_check(request_type, request_id):
+def missed_request_check(request_type, request_id, sentence=None):
     if request_type in CARE_REQUEST_TYPES:
         return {"id": str(uuid4()), "item_key": request_type, "kind": "sensitive",
-                "problem": "초안 뒤에 보호자 요청이 왔어요.", "action": "다시 만들기로 요청을 반영하거나 이 줄을 직접 써 주세요.",
-                "sentence": None, "request_id": str(request_id)}
+                "problem": "초안 뒤에 온 보호자 요청을 줄로 넣었어요.", "action": "넣은 줄이 요청과 맞는지 확인해 주세요.",
+                "sentence": sentence, "request_id": str(request_id)}
     return {"id": str(uuid4()), "item_key": request_type, "kind": "request_missed",
             "problem": "보호자 요청을 초안에 반영해 주세요", "sentence": None, "request_id": str(request_id)}
+
+
+def sync_request_note(content, checks, request, *, remove=False, existing_only=False):
+    """요청 ID로 줄·확인을 함께 교체한다. AI 원본은 호출 쪽에서도 바꾸지 않는다."""
+    rid = str(request["request_id"])
+    if request["type"] not in CARE_REQUEST_TYPES:
+        return content, [c for c in checks if str(c.get("request_id")) != rid] + [
+            missed_request_check(request["type"], rid)]
+    def belongs(line):
+        source = line.get("source") or {}
+        return source.get("type") == "request" and str(source.get("request_id")) == rid
+
+    if existing_only and not any(belongs(line) for line in content["items"]):
+        return content, checks
+    result = deepcopy(content)
+    result["items"] = [line for line in result["items"] if not belongs(line)]
+    checks = [c for c in checks if str(c.get("request_id")) != rid]
+    lines = [] if remove else care_lines([request])
+    if lines:
+        result["items"].extend(lines)
+        checks.append(missed_request_check(request["type"], rid, lines[0]["value"]))
+    return result, checks
 
 
 def unregistered_pickup_key(request_id, snapshot):

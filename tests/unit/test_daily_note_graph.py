@@ -562,3 +562,38 @@ def test_care_constants_match_app():
 
     assert daily_note.CARE_REQUEST_TYPES == constants.CARE_REQUEST_TYPES
     assert daily_note.MEDICATION_FIELDS == constants.MEDICATION_FIELDS
+
+
+def test_care_only_memo_finishes_without_return_but_other_memo_still_returns():
+    req = {"request_id": "[TEST] r1", "type": "medication", "text": "[TEST] 점심 후 약 먹음"}
+    writer, checker = Script({"child": None, "requests": []}), Script(OK)
+    [note] = draft_daily_notes(payload([kid("a", "가온", "[TEST] 점심 후 약 먹음", [req])]), writer, checker)
+    assert writer.calls == checker.calls == 1
+    assert not any(t["step"] == "return" for t in note["trace"])
+    assert not any(c["kind"] == "return_limit" for c in note["open_checks"])
+    writer = Script({"child": None, "requests": []})
+    [note] = draft_daily_notes(payload([kid("a", "가온", "[TEST] 블록 놀이")]), writer, Script(OK))
+    assert writer.calls == MAX_RETURNS + 1 and note["handoff_reason"] == "return_limit"
+    # 돌봄 줄이 있어도 검사 AI가 찾은 다른 메모 내용 누락은 재작성 경로를 유지한다.
+    checker = Script({"checks": [{"item_key": "child", "kind": "not_in_memo",
+        "problem": "[TEST] 블록 놀이 내용이 빠졌어요", "action": "[TEST] 메모를 반영해 주세요"}]})
+    writer = Script({"child": None, "requests": []})
+    [note] = draft_daily_notes(payload([kid("a", "가온", "[TEST] 약 먹음, 블록 놀이", [req])]), writer, checker)
+    assert writer.calls == MAX_RETURNS + 1 and note["handoff_reason"] == "return_limit"
+    assert "블록 놀이" in checker.users[0]["child_memo"]
+
+
+def test_request_note_sync_replaces_duplicate_lines_and_checks_by_id():
+    from app.core.care import sync_request_note
+
+    req = {"request_id": "[TEST] r1", "type": "medication", "text": "[TEST] 새 투약 내용"}
+    content, checks = sync_request_note({"items": []}, [], req)
+    content["items"] *= 2
+    checks *= 2
+    content, checks = sync_request_note(content, checks, req)
+    assert len(content["items"]) == len(checks) == 1
+    assert checks[0]["sentence"] == content["items"][0]["value"] == req["text"]
+    inquiry = {**req, "type": "inquiry"}
+    original = {"items": [{"key": "child", "value": "[TEST] 아이 메모"}]}
+    content, [check] = sync_request_note(original, [], inquiry)
+    assert content == original and check["kind"] == "request_missed" and check["sentence"] is None

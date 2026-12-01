@@ -7,7 +7,7 @@ from uuid import uuid4
 from app.core.photos import profile_view
 from app.core.errors import ApiError
 from app.core.consents import require_complete
-from app.core.care import missed_request_check, note_content
+from app.core.care import note_content, sync_request_note
 from app.core.constants import CARE_REQUEST_TYPES, LATE_NOTE_REQUEST_NOTICE, NOTE_REQUEST_TYPES
 from app.core.config import settings
 from app.core.schedule import KST, due_at
@@ -67,6 +67,25 @@ def batch_view(input_id, org_id):
         if c.org_id == entry.org_id and c.classroom_id == entry.classroom_id]}
 
 
+def _sync_request(note, req, change="received"):
+    content, checks = sync_request_note(note.content, note.open_checks,
+        {"request_id": str(req.id), "type": req.type, "text": req.body, "care": care.view(req)},
+        remove=change == "rejected", existing_only=change == "care_updated")
+    if (content, checks) == (note.content, note.open_checks):
+        return
+    previous = note.status
+    note.content, note.open_checks = content, checks
+    note.status, note.confirmed_by, note.confirmed_at = "needs_check", None, None
+    if previous == "ready" or change != "received":
+        record(note, "returned", from_status=previous, request_id=str(req.id), care_change=change)
+
+
+def care_changed(req, change):
+    for note in store.state().notes.values():
+        if note.org_id == req.org_id and note.child_id == req.child_id and note.status != "sent":
+            _sync_request(note, req, change)
+
+
 def request_received(req, event):
     if req.type not in NOTE_REQUEST_TYPES:
         return
@@ -77,11 +96,7 @@ def request_received(req, event):
     if note is None:
         return
     if note.status != "sent":
-        previous = note.status
-        note.open_checks.append(missed_request_check(req.type, req.id))
-        note.status, note.confirmed_by, note.confirmed_at = "needs_check", None, None
-        if previous == "ready":
-            record(note, "returned", from_status="ready", request_id=str(req.id))
+        _sync_request(note, req)
     card = next(c for c in store.state().cards.values() if c.subject_type == "daily_note_batch" and c.subject_id == entry.id)
     from dataclasses import replace
     from app.mock.notifications import create

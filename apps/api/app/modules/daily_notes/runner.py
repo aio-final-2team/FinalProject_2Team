@@ -19,7 +19,7 @@ from sqlalchemy import text
 from app.api.schemas.actions import NoteContent
 from app.api.schemas.views import OpenCheck
 from app.core.config import settings
-from app.core.care import missed_request_check
+from app.core.care import sync_request_note
 from app.core.constants import NOTE_REQUEST_TYPES
 from app.core.db import transaction
 from app.core.schedule import KST
@@ -290,16 +290,15 @@ def run_daily_note_drafts(input_id):
                 # c1 같은 writer 내부 ID는 저장 전에 바꾼다. 아이별 실패 확인에도 같은 규칙을 쓴다.
                 checks = [{**check, "id": str(uuid4()), "request_id": check.get("request_id")}
                           for check in row["open_checks"]]
-                # 모델이 입력을 읽은 뒤 접수된 요청은 새 초안에도 확인으로 남긴다.
-                known = {r["request_id"] for r in input_children[row["child_id"]]["requests"]}
-                previous_checks = {c.get("request_id"): c for c in previous["open_checks"]} if previous else {}
+                # 모델이 읽은 뒤 접수·수정·취소된 요청도 최신 줄과 확인으로 맞춘다. AI 원본은 보존한다.
+                original = json.dumps(row["content"], default=str)
+                known = {r["request_id"]: r for r in input_children[row["child_id"]]["requests"]}
                 for request in current_children.get(row["child_id"], {}).get("requests", []):
-                    if request["request_id"] not in known:
-                        checks.append(previous_checks.get(request["request_id"]) or
-                                      missed_request_check(request["type"], request["request_id"]))
+                    if request != known.get(request["request_id"]):
+                        row["content"], checks = sync_request_note(row["content"], checks, request)
                 saved = connection.execute(text("""
                     INSERT INTO daily_notes (org_id,input_id,child_id,note_date,status,content,open_checks,ai_original)
-                    VALUES (:org,:input,:child,:date,:status,CAST(:content AS jsonb),CAST(:checks AS jsonb),CAST(:content AS jsonb))
+                    VALUES (:org,:input,:child,:date,:status,CAST(:content AS jsonb),CAST(:checks AS jsonb),CAST(:original AS jsonb))
                     ON CONFLICT (child_id, note_date) DO UPDATE SET
                         content=EXCLUDED.content, ai_original=EXCLUDED.ai_original,
                         open_checks=EXCLUDED.open_checks, status=EXCLUDED.status
@@ -307,7 +306,7 @@ def run_daily_note_drafts(input_id):
                     RETURNING *
                 """), {"org": entry["org_id"], "input": input_id, "child": row["child_id"], "date": entry["note_date"],
                        "status": "needs_check" if checks else "draft",
-                       "content": json.dumps(row["content"], default=str),
+                       "content": json.dumps(row["content"], default=str), "original": original,
                        "checks": json.dumps(checks, default=str)}).mappings().one()
                 counts["saved"] += 1
                 counts["needs_check"] += int(saved["status"] == "needs_check")

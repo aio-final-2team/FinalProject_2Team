@@ -82,7 +82,109 @@ def test_request_received_during_writer_is_kept_as_missed_check_at_save(db_clien
     assert checks[0]["kind"] == "sensitive"
     if original_check:
         assert checks[0] == original_check
-    assert not any(line["source"]["request_id"] == request_id for line in note["content"]["items"])
+    [line] = [line for line in note["content"]["items"] if line["source"]["request_id"] == request_id]
+    assert checks[0]["sentence"] == line["value"] == "[TEST] 작성 중 새 투약 요청"
+
+
+@pytest.mark.parametrize("change", ["update", "cancel", "reject"])
+def test_care_change_during_writer_uses_latest_request(db_client, teacher, monkeypatch, change):
+    parent = {"Authorization": "Bearer " + issue_token(users.get_user(seed.PARENT))}
+    rid = db_client.post(BASE + "/requests", headers=parent, json={
+        "client_request_id": f"[TEST] writer-{change}", "child_id": str(seed.CHILD), "type": "medication",
+        "body": "[TEST] 작성 전 투약", "medication_name": "[TEST] 시럽", "medication_dose": "2mL",
+        "medication_time": "점심 뒤"}).json()["request"]["id"]
+    started, release = Event(), Event()
+
+    def writer(payload):
+        started.set()
+        assert release.wait(15)
+        return stub_writer.write(payload)
+
+    set_writer(monkeypatch, writer)
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        future = pool.submit(draft, db_client, teacher)
+        try:
+            assert started.wait(15)
+            if change == "update":
+                response = db_client.patch(f"{BASE}/requests/{rid}/care", headers=parent,
+                    json={"version": 1, "medication_dose": "[TEST] 3mL"})
+            elif change == "cancel":
+                response = db_client.post(f"{BASE}/requests/{rid}/cancel", headers=parent)
+            else:
+                response = db_client.post(f"{BASE}/requests/{rid}/care-decisions", headers=teacher,
+                    json={"version": 1, "decision": "reject", "reason_text": "[TEST] 반려"})
+            assert response.status_code == 200, response.text
+        finally:
+            release.set()
+        assert future.result(timeout=15).status_code == 202
+    note = next(n for n in notes(db_client, teacher) if n["child_id"] == str(seed.CHILD))
+    lines = [line for line in note["content"]["items"] if line["source"]["request_id"] == rid]
+    checks = [c for c in note["open_checks"] if c["request_id"] == rid]
+    if change == "update":
+        assert len(lines) == len(checks) == 1 and "3mL" in lines[0]["value"]
+        assert checks[0]["sentence"] == lines[0]["value"]
+    else:
+        assert lines == checks == []
+
+
+@pytest.mark.parametrize("change", ["update", "cancel", "reject"])
+def test_care_change_waits_for_input_lock_before_first_note_exists(db_client, teacher, monkeypatch, change):
+    from app.modules.daily_notes import notes as db_notes
+
+    parent = {"Authorization": "Bearer " + issue_token(users.get_user(seed.PARENT))}
+    rid = db_client.post(BASE + "/requests", headers=parent, json={
+        "client_request_id": f"[TEST] save-{change}", "child_id": str(seed.CHILD), "type": "medication",
+        "body": "[TEST] 저장 중 변경", "medication_name": "[TEST] 시럽", "medication_dose": "2mL",
+        "medication_time": "점심 뒤"}).json()["request"]["id"]
+    saving, changing, release = Event(), Event(), Event()
+    original_payload, original_change = runner._payload, db_notes.care_changed
+    calls = 0
+
+    def payload(connection, entry):
+        nonlocal calls
+        result = original_payload(connection, entry)
+        calls += 1
+        if calls == 2:  # 입력은 잠갔고 최신 요청도 읽었지만, 아이 알림장 INSERT 전이다.
+            saving.set()
+            assert release.wait(15)
+        return result
+
+    def care_changed(*args):
+        changing.set()
+        return original_change(*args)
+
+    def change_request():
+        if change == "update":
+            return db_client.patch(f"{BASE}/requests/{rid}/care", headers=parent,
+                json={"version": 1, "medication_dose": "[TEST] 3mL"})
+        if change == "cancel":
+            return db_client.post(f"{BASE}/requests/{rid}/cancel", headers=parent)
+        return db_client.post(f"{BASE}/requests/{rid}/care-decisions", headers=teacher,
+            json={"version": 1, "decision": "reject", "reason_text": "[TEST] 반려"})
+
+    monkeypatch.setattr(runner, "_payload", payload)
+    monkeypatch.setattr(db_notes, "care_changed", care_changed)
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        drafted = pool.submit(draft, db_client, teacher)
+        try:
+            assert saving.wait(15)
+            changed = pool.submit(change_request)
+            assert changing.wait(15)
+            with pytest.raises(TimeoutError):
+                changed.result(timeout=0.2)
+        finally:
+            release.set()
+        assert drafted.result(timeout=15).status_code == 202
+        assert changed.result(timeout=15).status_code == 200
+    note = next(n for n in notes(db_client, teacher) if n["child_id"] == str(seed.CHILD))
+    lines = [line for line in note["content"]["items"] if line["source"]["request_id"] == rid]
+    checks = [c for c in note["open_checks"] if c["request_id"] == rid]
+    assert note["status"] == "needs_check" and note["confirmed_at"] is None
+    if change == "update":
+        assert len(lines) == len(checks) == 1 and "3mL" in lines[0]["value"]
+        assert checks[0]["sentence"] == lines[0]["value"]
+    else:
+        assert lines == checks == []
 
 
 def test_startup_recovers_running_and_queued_without_replaying_finished(seeded_db, monkeypatch):

@@ -296,6 +296,9 @@ def memo_left_out(memo: str, own: list[dict], found: list[dict]) -> bool:
     """아이 메모 줄이 빠지고 메모 자체를 보류할 이유가 없으면 다시 쓴다."""
     if not memo or any(line["key"] == "child" for line in own):
         return False
+    # 돌봄 줄만 있는 메모는 허용한다. 다른 내용 누락은 검사 AI가 메모와 대조해 잡는다.
+    if any(line["key"] in CARE_REQUEST_TYPES and line.get("source", {}).get("type") == "request" for line in own):
+        return False
     if any(f["item_key"] == "child" and f["kind"] in LEFT_OUT_REASONS for f in found):
         return False
     return True
