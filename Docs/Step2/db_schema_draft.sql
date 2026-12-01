@@ -52,7 +52,7 @@ CREATE TABLE user_consents (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     org_id uuid NOT NULL REFERENCES organizations(id),
     user_id uuid NOT NULL,
-    item text NOT NULL CHECK (item IN ('terms','privacy','ai_processing','child_info','child_health','child_face')),
+    item text NOT NULL CHECK (item IN ('terms','privacy','ai_processing','child_info','child_health','child_face','neighborhood_share')),
     terms_version text NOT NULL,
     agreed_at timestamptz NOT NULL DEFAULT now(),
     FOREIGN KEY (user_id,org_id) REFERENCES users(id,org_id),

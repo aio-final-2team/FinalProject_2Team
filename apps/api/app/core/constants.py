@@ -2,7 +2,7 @@
 
 from app.core.schedule import KST
 
-CONSENT_VERSION = "2026-11-26"
+CONSENT_VERSION = "2026-12-01"
 
 NOTIFICATION_TITLES = {
     "bus_arriving": "우리 정류장에 버스가 5분 안에 도착해요",
