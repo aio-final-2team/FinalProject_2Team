@@ -1586,7 +1586,7 @@ API 69 `PATCH /saved-answers/{answer_id}`는 `{status:"off"|"active"}`를 받는
 
 아이의 몸·마음·친구·식사·낮잠을 묻는 문의는 같은 보호자 확인으로 질문이 가리키는 날(오늘·어제·그제, 날짜 말이 없으면 질문 받은 날)의 담임 관찰 기록(daily_records, 삭제 제외, 날마다 최근 3개)도 후보로 넣는다. 후보는 `{chunk_id:null,source:"daily_record",record_id,record_date,title:"M월 D일 관찰 기록",quote}`(민감정보 형식 가림)이고 카드 상세의 `card.draft.record_evidence[]`에 같은 방식으로 보인다. 관찰 기록은 보호자에게 바로 보이지 않는 메모라 담임 검토 초안에만 쓰고, 학부모 sources에는 넣지 않으며 saved_answers에도 저장하지 않는다.
 
-근거 후보는 `ANSWER_GATHER`로 모은다. 기본 `agent`이면 서버가 질문 문장으로 문서 4종을 고정 검색하는 대신, 자료 찾는 AI(`agents/graphs/gather.py`, 지침 `agents/prompts/gather.md`)가 범위가 정해진 도구를 골라 불러 모은다. 도구는 `documents(doc_type, query)`(위 문서 검색과 같은 원·반 범위, top_k 8, 민원은 notice·policy만)와, 아이를 정한 문의에만 여는 `child_records(date)`(그날 관찰 기록)·`daily_notes(date)`(그날 보낸 알림장)·`care(date)`(그날 접수한 투약·귀가 요청과 처리 상태) 4종이다. 날짜는 질문 받은 날 기준 14일 전~1일 뒤의 하루만 받고, 도구 인자에 기관·아이·보호자는 없다. 범위는 요청 행(기관·반·아이·요청한 보호자의 보호자 관계)에서만 온다. care 후보는 `{chunk_id:null,source:"care_request",request_id,request_date,title:"M월 D일 투약 요청|귀가 요청",quote}`(민감정보 형식·다른 아이 이름 가림, content에 처리 상태)이고 카드 상세의 `card.draft.care_evidence[]`에 관찰 기록과 같은 방식으로 보이며 학부모 sources·saved_answers에는 넣지 않는다. 한 차례에 도구 4개, 최대 3차례 부르고 후보는 12개까지다. 작성·검사·인용 대조·카드 저장은 그대로이고, 자료 찾는 AI가 실패하거나 후보가 하나도 없으면 고정 검색으로 돌아간다. 위 두 단락의 질문 낱말 조건(아이 하루·몸·마음 질문, 오늘·어제·그제)은 고정 검색(`fixed`) 경로에만 쓰인다. 받은함 기본 경로·협업 그래프 검색 노드·AI에게 묻기(documents 도구만)가 같은 방식이다.
+근거 후보는 `ANSWER_GATHER`로 모은다. 기본 `agent`이면 서버가 질문 문장으로 문서 4종을 고정 검색하는 대신, 자료 찾는 AI(`agents/graphs/gather.py`, 지침 `agents/prompts/gather.md`)가 범위가 정해진 도구를 골라 불러 모은다. 도구는 `documents(doc_type, query)`(위 문서 검색과 같은 원·반 범위, top_k 8, 민원은 notice·policy만)와, 아이를 정한 문의에만 여는 `child_records(date)`(그날 관찰 기록)·`daily_notes(date)`(그날 보낸 알림장)·`care(date)`(그날 접수한 투약·귀가 요청과 처리 상태) 4종이다. 날짜는 질문 받은 날 기준 14일 전~1일 뒤의 하루만 받고, 도구 인자에 기관·아이·보호자는 없다. 범위는 요청 행(기관·반·아이·요청한 보호자의 보호자 관계)에서만 온다. care 후보는 `{chunk_id:null,source:"care_request",request_id,request_date,title:"M월 D일 투약 요청|귀가 요청",quote}`(민감정보 형식·다른 아이 이름 가림, content에 처리 상태)이고 카드 상세의 `card.draft.care_evidence[]`에 관찰 기록과 같은 방식으로 보이며 학부모 sources·saved_answers에는 넣지 않는다. 한 차례에 도구 4개, 최대 3차례 부르고 후보는 12개까지다. 후보는 호출마다 1등부터 번갈아 채운다(검색어가 다른 점수끼리는 비교하지 않아, 넓게 찾은 호출이 뒤 차례에 좁혀 찾은 근거를 밀어내지 않음). 작성·검사·인용 대조·카드 저장은 그대로이고, 자료 찾는 AI가 실패하거나 후보가 하나도 없으면 고정 검색으로 돌아간다. 위 두 단락의 질문 낱말 조건(아이 하루·몸·마음 질문, 오늘·어제·그제)은 고정 검색(`fixed`) 경로에만 쓰인다. 받은함 기본 경로·협업 그래프 검색 노드·AI에게 묻기(documents 도구만)가 같은 방식이다.
 
 ### 3.26 알림장 다시 만들기 — `POST /api/v1/daily-notes/drafts/{input_id}/regenerate`
 
@@ -2096,7 +2096,7 @@ Content-Type: image/jpeg
 {"room_url":"/mock/consultations/<무작위 방 이름>","provider":"mock","opens_at":"2026-11-30T14:50:00+09:00","closes_at":"2026-11-30T16:00:00+09:00"}
 ```
 
-`VIDEO_PROVIDER=mock`(기본)은 모의 주소만 주며 실제 통화 화면은 없어요. `jitsi`는 `https://meet.jit.si/<video_room>`을 줘요. 공개 jitsi는 방 이름을 아는 사람은 들어올 수 있어요. 실서비스는 이 응답 인터페이스를 유지하면서 토큰 방식 제공자로 교체해야 해요.
+`VIDEO_PROVIDER=mock`(기본)은 모의 주소만 주며 실제 통화 화면은 없어요. `jitsi`는 `<JITSI_URL>/<video_room>`을 줘요(기본 `https://meet.jit.si`). `JITSI_APP_ID`·`JITSI_APP_SECRET`을 넣으면 주소 끝에 `?jwt=<입장권>`이 붙어요. 입장권(HS256)에는 방 이름·끝 시각(closes_at)·역할(담임은 방장)이 들어 있어서, 우리 서버 Jitsi(infra/jitsi)는 입장권 없이는 방을 열지도 들어가지도 못하게 해요. 이름은 "담임 선생님"·"보호자"만 넣어요. 비밀값이 비면 입장권 없는 공개 jitsi 주소예요(방 이름을 아는 사람은 들어올 수 있어요).
 
 ### 3.44 [제안] 가상 음성 분석 접수 — API 80
 
@@ -2824,7 +2824,9 @@ MVP 설정값은 서버 설정(`.env`)으로 관리한다. `.env.example`에는 
 | `IMMEDIATE_RISK_CATEGORIES` | `child_safety` | 근무 시간 밖에도 바로 보내는 긴급 위험 종류. child_safety·staff_attack·legal_external·privacy_leak 중에서 골라 쉼표로 나열 |
 | `MEDIA_DIR` | `var/media` | 사진·성장 영상·가상 음성 저장 폴더(3.29·3.44·3.48). 영상은 videos/, 상담 음성은 consultations/ 아래에 저장한다. mock은 mock/ 아래만 초기화하며 상담 음성은 확정 뒤 지움 |
 | `GROWTH_VIDEO_TEST_SECONDS` | (비움) | 시험 전용. 정확히 1이면 성장 영상 장당 1초, 나머지는 고정 2.5초. 전환은 항상 0.5초 |
-| `VIDEO_PROVIDER` | `mock` | mock 모의 주소 또는 jitsi 공개 방 주소(3.43) |
+| `VIDEO_PROVIDER` | `mock` | mock 모의 주소 또는 jitsi 방 주소(3.43) |
+| `JITSI_URL` | `https://meet.jit.si` | jitsi 방 주소 앞부분. https만(3.43) |
+| `JITSI_APP_ID`·`JITSI_APP_SECRET` | 빈 값 | 둘 다 넣으면 jitsi 주소에 입장권을 붙여요. 비밀값은 32바이트 이상(3.43) |
 | `CONSULTATION_ANALYZER` | `stub` | 고정 가상 음성 대역. openai를 명시하면 받아쓰기·요약 모델 호출 |
 | `LLM_MODEL_TRANSCRIBE` | `gpt-4o-mini-transcribe` | 한국어 받아쓰기 모델. 비우면 이 기본값, 요청 제한 30초·자동 재시도 없음. 역할별 공통 기본 모델과 별개 |
 | `MOCK_STREAM_DELAY_MS` | `300` | 모의 SSE 이벤트 사이의 간격(밀리초). 음수를 넣으면 0으로 처리 |
