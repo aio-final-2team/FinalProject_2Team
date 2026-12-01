@@ -8,10 +8,12 @@ class Script:
     def __init__(self, *answers):
         self.answers = list(answers)
         self.users = []
+        self.systems = []
 
     def json(self, system, user):
         import json
 
+        self.systems.append(system)
         self.users.append(json.loads(user))
         return self.answers.pop(0)
 
@@ -40,6 +42,20 @@ def test_review_receives_memo_and_draft_date_facts():
     assert any("메모 '내일' = 2026-11-20(금)" in fact for fact in review["date_facts"])
     assert any("초안 '내일' = 2026-11-20(금)" in fact for fact in review["date_facts"])
     assert any("2026-11-27(금)" in fact for fact in review["date_facts"])
+
+
+def test_writer_receives_memo_date_facts_and_general_instruction():
+    writer = Script({"child": "준비물을 챙겨 주세요.", "requests": []})
+    checker = Script({"checks": []})
+    draft_daily_notes(payload(), writer, checker, workers=1)
+    first = writer.users[0]
+    assert first["child_memo"] == "앞치마 내일"
+    assert any("메모 '내일' = 2026-11-20(금)" in fact for fact in first["date_facts"])
+    assert any("2026-11-27(금)" in fact for fact in first["date_facts"])
+    assert not any(fact.startswith("초안") for fact in first["date_facts"])
+    assert "준비물·챙길 것은 빠뜨리지 말고 child 줄에 쓴다" in writer.systems[0]
+    assert "날짜를 단정하지 말고 챙길 것만 쓴다" in writer.systems[0]
+    assert "날짜가 같거나 비교할 일정이 없으면" in writer.systems[0]
 
 
 def test_sensitive_on_missing_memo_still_returns_to_writer():

@@ -14,6 +14,16 @@ RUN if [ "$INSTALL_EMBEDDING" = "1" ]; then \
         pip install --no-cache-dir torch --index-url https://download.pytorch.org/whl/cpu && \
         pip install --no-cache-dir -r /tmp/requirements-embedding.txt; \
     fi
+# 얼굴 찾기는 기본으로 설치해요. 모델 파일도 빌드 때 받아 실행 중 내려받지 않아요.
+ARG INSTALL_PHOTO_AI=1
+ENV PHOTO_MODEL_DIR=/opt/insightface
+COPY apps/api/requirements-photo.txt /tmp/requirements-photo.txt
+RUN if [ "$INSTALL_PHOTO_AI" = "1" ]; then \
+        apt-get update && apt-get install -y --no-install-recommends g++ && \
+        pip install --no-cache-dir -r /tmp/requirements-photo.txt && \
+        python -c 'from hashlib import sha256; from io import BytesIO; from pathlib import Path; import sys; from urllib.request import urlopen; from zipfile import ZipFile; root=Path("/opt/insightface/models/buffalo_l"); root.mkdir(parents=True); archive=ZipFile(BytesIO(urlopen("https://github.com/deepinsight/insightface/releases/download/v0.7/buffalo_l.zip", timeout=300).read())); hashes={"det_10g.onnx":"5838f7fe053675b1c7a08b633df49e7af5495cee0493c7dcf6697200b85b5b91", "w600k_r50.onnx":"4c06341c33c2ca1f86781dab0e829f88ad5b64be9fba56e56bc9ebdefc619e43"}; models={name:archive.read(name) for name in hashes}; all(sha256(data).hexdigest() == hashes[name] for name,data in models.items()) or sys.exit("얼굴 모델 SHA-256이 달라요."); [(root / name).write_bytes(data) for name,data in models.items()]' && \
+        apt-get purge -y --auto-remove g++ && rm -rf /var/lib/apt/lists/*; \
+    fi
 COPY apps/api/app ./app
 COPY agents ./agents
 COPY tools/public_apis ./tools/public_apis
@@ -22,6 +32,10 @@ COPY apps/api/alembic.ini ./apps/api/alembic.ini
 COPY apps/api/migrations ./apps/api/migrations
 COPY db/seeds ./db/seeds
 COPY data/fixtures/kg-demo-01 ./data/fixtures/kg-demo-01
+COPY data/fixtures/virtual_photos/face_embeddings.json ./data/fixtures/virtual_photos/face_embeddings.json
+# 기동 시드(db.seeds.photos·mock)가 가상 원아 얼굴 기준(seed_gallery)을 만들 때 읽어요. 빠지면 API가 뜨지 않아요.
+COPY data/fixtures/virtual_photos/manifest.json ./data/fixtures/virtual_photos/manifest.json
+COPY data/fixtures/virtual_photos/faces ./data/fixtures/virtual_photos/faces
 COPY apps/api/entrypoint.sh ./apps/api/entrypoint.sh
 
 EXPOSE 8000

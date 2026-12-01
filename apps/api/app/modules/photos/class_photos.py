@@ -1,0 +1,180 @@
+"""교사의 정리·확인·승인을 같은 트랜잭션에서 기록하고, 허용된 사진은 원본으로 줘요."""
+
+import json
+import logging
+
+from sqlalchemy import text
+
+from agents.photos.org_model import forget
+from agents.photos.quality import BLUR_THRESHOLD
+from app.core import class_photos as rules, media, scope
+from app.core.constants import CONSENT_VERSION
+from app.core.db import transaction
+from app.core.errors import ApiError
+from app.modules.feed.feed import record
+
+
+def check_access(user, classroom_id):
+    if user.role not in ("teacher", "director"):
+        raise ApiError(403, "FORBIDDEN_ROLE")
+    scope.classroom_in_scope(user, classroom_id)
+
+
+def context(connection, org_id):
+    children = {r["id"]: dict(r) for r in connection.execute(text("""
+        SELECT c.*, ARRAY(SELECT g.user_id FROM child_guardians g
+          WHERE (g.child_id,g.org_id)=(c.id,c.org_id)) AS guardian_ids FROM children c WHERE c.org_id=:org
+    """), {"org": org_id}).mappings()}
+    agreed = set(connection.scalars(text("""SELECT user_id FROM user_consents
+        WHERE org_id=:org AND item='child_face' AND terms_version=:version"""),
+        {"org": org_id, "version": CONSENT_VERSION}))
+    return children, {c for c, row in children.items() if agreed.intersection(row["guardian_ids"])}
+
+
+def lock_org(connection, org_id):
+    connection.execute(text("SELECT pg_advisory_xact_lock(hashtextextended(:key,0))"), {"key": f"photos:{org_id}"})
+
+
+def checked(connection, user, photo_id, *, teacher=False):
+    row = connection.execute(text("SELECT * FROM class_photos WHERE id=:id AND org_id=:org AND status<>'removed'"),
+                             {"id": photo_id, "org": user.org_id}).mappings().one_or_none()
+    if row is None:
+        raise ApiError(404, "NOT_FOUND")
+    if teacher or user.role != "parent":
+        check_access(user, row["classroom_id"])
+    return dict(row)
+
+
+def faces_of(connection, org_id, ids):
+    return [dict(r) for r in connection.execute(text("""SELECT * FROM class_photo_faces
+        WHERE org_id=:org AND photo_id=ANY(:ids) ORDER BY id"""), {"org": org_id, "ids": ids}).mappings()]
+
+
+def create(user, classroom_id, taken_on, uploads):
+    check_access(user, classroom_id)
+    saved, photos = [], []
+    try:
+        with transaction() as connection:
+            for data, metadata, _ in uploads:
+                name = media.save(data, metadata)
+                saved.append(name)
+                photo = dict(connection.execute(text("""INSERT INTO class_photos
+                    (org_id,classroom_id,uploaded_by,taken_on,storage_path,media_type,size_bytes,sha256)
+                    VALUES (:org,:class,:user,:day,:path,:media_type,:size_bytes,:sha256) RETURNING *"""),
+                    {**metadata, "org": user.org_id, "class": classroom_id, "user": user.id,
+                     "day": taken_on, "path": name}).mappings().one())
+                photos.append(photo)
+            record(connection, user, "class_photo_uploaded", photo_ids=[str(p["id"]) for p in photos])
+    except Exception:
+        for name in saved:
+            media.remove(name)
+        raise
+    return [rules.photo_view(p) for p in photos]
+
+
+def run(photo_id):
+    try:
+        with transaction() as connection:
+            org = connection.scalar(text("SELECT org_id FROM class_photos WHERE id=:id"), {"id": photo_id})
+            if org is None:
+                return
+            lock_org(connection, org)
+            photo = connection.execute(text("SELECT * FROM class_photos WHERE id=:id FOR UPDATE"),
+                                       {"id": photo_id}).mappings().one()
+            if photo["status"] != "processing":
+                return
+            children, consented = context(connection, org)
+            gallery = connection.execute(text("SELECT * FROM face_gallery WHERE org_id=:org ORDER BY id"),
+                                         {"org": org}).mappings().all()
+            score, faces = rules.analyze(photo, media.path(photo["storage_path"]).read_bytes(), gallery, children, consented)
+            for face in faces:
+                connection.execute(text("""INSERT INTO class_photo_faces
+                    (id,org_id,photo_id,box,det,embedding,decision,candidates,child_id)
+                    VALUES (:id,:org_id,:photo_id,CAST(:box AS jsonb),:det,:embedding,:decision,CAST(:candidates AS jsonb),:child_id)
+                """), {**face, "box": json.dumps(face["box"]), "candidates": json.dumps(face["candidates"])})
+            connection.execute(text("UPDATE class_photos SET blur_score=:score,status=:status WHERE id=:id"),
+                               {"score": score, "status": "blurry" if score < BLUR_THRESHOLD else "ready", "id": photo_id})
+    except Exception as error:
+        # processing을 유지해 주기 점검이 다시 전달할 수 있어요. 실패한 정리는 공개하지 않아요.
+        logging.getLogger(__name__).error("사진 정리 실패 photo_id=%s error_type=%s", photo_id, type(error).__name__)
+
+
+def pending():
+    with transaction() as connection:
+        return list(connection.scalars(text("SELECT id FROM class_photos WHERE status='processing' ORDER BY created_at LIMIT 100")))
+
+
+def day(user, classroom_id, taken_on):
+    check_access(user, classroom_id)
+    with transaction() as connection:
+        rows = [dict(r) for r in connection.execute(text("""SELECT * FROM class_photos
+            WHERE org_id=:org AND classroom_id=:class AND taken_on=:day AND status<>'removed' ORDER BY created_at,id"""),
+            {"org": user.org_id, "class": classroom_id, "day": taken_on}).mappings()]
+        return rules.day_view(rows, faces_of(connection, user.org_id, [p["id"] for p in rows]))
+
+
+def assign(user, photo_id, face_id, child_id):
+    with transaction() as connection:
+        lock_org(connection, user.org_id)
+        photo = checked(connection, user, photo_id, teacher=True)
+        children, consented = context(connection, user.org_id)
+        rules.check_child(child_id, photo, children, consented)
+        rows = faces_of(connection, user.org_id, [photo_id])
+        face = next((f for f in rows if f["id"] == face_id), None)
+        if face is None:
+            raise ApiError(404, "NOT_FOUND")
+        if child_id is not None and face["embedding"] is None:
+            raise ApiError(409, "INVALID_TRANSITION", problem="얼굴 자료가 지워졌어요. 사진을 다시 올려 주세요.")
+        if child_id is not None and any(f["id"] != face_id and f["child_id"] == child_id for f in rows):
+            raise ApiError(409, "INVALID_TRANSITION", problem="이 사진에 이미 붙은 아이예요.")
+        connection.execute(text("DELETE FROM face_gallery WHERE org_id=:org AND source_face_id=:id"),
+                           {"org": user.org_id, "id": face_id})
+        connection.execute(text("""UPDATE class_photo_faces SET child_id=:child,decision=:decision,candidates='[]',
+            decided_by=:user,decided_at=now() WHERE id=:id AND org_id=:org"""),
+            {"child": child_id, "decision": "auto" if child_id else "unknown", "user": user.id, "id": face_id, "org": user.org_id})
+        if child_id is not None:
+            connection.execute(text("""INSERT INTO face_gallery(org_id,child_id,embedding,source,source_face_id)
+                VALUES (:org,:child,:embedding,'confirmed',:face)"""),
+                {"org": user.org_id, "child": child_id, "embedding": face["embedding"], "face": face_id})
+        record(connection, user, "class_photo_face_decided", photo_id=str(photo_id), face_id=str(face_id),
+               before=str(face["child_id"]) if face["child_id"] else None, child_id=str(child_id) if child_id else None)
+    forget(user.org_id)
+    return {"photo_id": photo_id, "face_id": face_id, "child_id": child_id}
+
+
+def publish(user, classroom_id, taken_on, photo_ids):
+    check_access(user, classroom_id)
+    with transaction() as connection:
+        lock_org(connection, user.org_id)
+        for photo_id in photo_ids:
+            photo = checked(connection, user, photo_id, teacher=True)
+            if photo["classroom_id"] != classroom_id or photo["taken_on"] != taken_on:
+                raise ApiError(404, "NOT_FOUND")
+            if photo["status"] == "processing":
+                raise ApiError(409, "INVALID_TRANSITION")
+        connection.execute(text("""UPDATE class_photos SET status='published',published_by=:user,published_at=now()
+            WHERE org_id=:org AND id=ANY(:ids) AND status<>'published'"""),
+            {"user": user.id, "org": user.org_id, "ids": photo_ids})
+        record(connection, user, "class_photo_published", photo_ids=[str(p) for p in photo_ids])
+    return {"photo_ids": photo_ids}
+
+
+def parent_list(user):
+    with transaction() as connection:
+        children, _ = context(connection, user.org_id)
+        rows = [dict(r) for r in connection.execute(text("""SELECT * FROM class_photos
+            WHERE org_id=:org AND status='published' ORDER BY taken_on DESC,created_at DESC,id"""),
+            {"org": user.org_id}).mappings()]
+        faces = faces_of(connection, user.org_id, [p["id"] for p in rows])
+        return {"items": [rules.photo_view(p, parent=True) for p in rows if rules.can_receive(
+            user, p, [f for f in faces if f["photo_id"] == p["id"]], children)]}
+
+
+def file(user, photo_id):
+    with transaction() as connection:
+        photo = checked(connection, user, photo_id)
+        rows = faces_of(connection, user.org_id, [photo_id])
+        children, _ = context(connection, user.org_id)
+        if user.role == "parent" and not rules.can_receive(user, photo, rows, children):
+            raise ApiError(404, "NOT_FOUND")
+        return photo

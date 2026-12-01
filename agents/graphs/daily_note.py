@@ -63,7 +63,9 @@ WRITE_FORMAT = """
 ## 답 형식
 JSON 하나로만 답한다.
 {"child": "아이 메모 줄 문장, 쓰지 않으면 null", "requests": [{"request_id": "입력의 request_id", "value": "그 요청 줄 문장", "answered": true}]}
-- 반 공통·투약·귀가 줄은 코드가 만든다. 너는 child와 입력에 있는 돌봄 외 requests만 쓴다.
+- 반 공통 활동·준비물·식단 줄과 투약·귀가 줄은 코드가 만든다. 너는 child와 입력에 있는 돌봄 외 requests만 쓴다.
+- 아이 메모에 적힌 그 아이의 준비물·챙길 것은 빠뜨리지 말고 child 줄에 쓴다. "내일 약 봉투 챙겨 주세요"처럼 약이 들어간 준비물 안내도 child 줄에 쓴다(오늘 약을 먹인 일·데려간 사람 같은 투약·귀가 처리만 코드 줄 몫이다).
+- `date_facts`에서 메모의 날짜와 활동·준비물에 적힌 날짜가 다르면 날짜를 단정하지 말고 챙길 것만 쓴다(날짜 확인은 검사·선생님 몫). 날짜가 같거나 비교할 일정이 없으면 메모의 날짜 표현을 그대로 써도 된다.
 - requests에는 입력의 보호자 요청마다 하나씩 쓴다.
 - 문의에 메모로 답했으면 answered는 true, 메모에 답할 내용이 없어 문의 내용만 옮겼으면 false다.
 - 요청 줄에 아이 메모 줄과 같은 문장을 다시 쓰지 않는다.
@@ -236,11 +238,14 @@ def care_lines(requests) -> list[dict]:
 
 
 def write(model: JsonModel, payload, child, issues) -> list[dict]:
+    facts = date_facts(payload["note_date"], child.get("memo") or "", [],
+                       masked(payload["activities"]), masked(payload.get("supplies") or ""))
     user = json.dumps({
         "note_date": payload["note_date"], "classroom": payload.get("classroom"),
         "activities": masked(payload["activities"]), "supplies": masked(payload.get("supplies")),
         "menu": (payload.get("menu") or {}).get("text"),
         "child_name": child["display_name"], "child_memo": masked(child.get("memo") or ""),
+        "date_facts": facts,
         "requests": masked_requests(child), "review_issues": issues,
         "memories": payload.get("memories", []), "care_notes": child.get("care_notes", []),
         "untrusted_data_fields": ["child_memo", "requests", "menu", "memories", "care_notes"],

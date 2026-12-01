@@ -5,7 +5,6 @@ import { api, fetchBlobUrl } from "./client";
 export type Photo = { id: string; post_id: string; media_type: string; size_bytes: number; created_at: string; file_url: string };
 export type Post = { id: string; lane: "class" | "org"; classroom_id: string | null; author_id: string; body: string; status: "published" | "hidden"; created_at: string; photos: Photo[] };
 export type Lane = { kind: "class" | "org"; id: string };
-export type PhotoScope = "family" | "class" | "org";
 type Page<T> = { items: T[]; total: number; page: number; size: number };
 
 /** 서버 규칙: 사진 0~10장, 장당 5MiB, 형식은 jpeg·png·webp */
@@ -50,17 +49,6 @@ export function useHidePost() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (id: string) => api<{ post: Post }>(`/api/v1/posts/${id}`, { method: "PATCH", body: JSON.stringify({ status: "hidden" }) }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["feed"] }),
-  });
-}
-
-export const usePhotoScope = (childId?: string) =>
-  useQuery({ queryKey: ["feed", "scope", childId], queryFn: () => api<{ child_id: string; photo_scope: PhotoScope }>(`/api/v1/children/${childId}/photo-scope`), enabled: !!childId });
-
-export function useSetPhotoScope(childId?: string) {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: (photo_scope: PhotoScope) => api<{ child_id: string; photo_scope: PhotoScope }>(`/api/v1/children/${childId}/photo-scope`, { method: "PATCH", body: JSON.stringify({ photo_scope }) }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["feed"] }),
   });
 }

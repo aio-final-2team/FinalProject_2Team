@@ -1,0 +1,3485 @@
+{
+  "model": "openai",
+  "mode": "selected_full_graph",
+  "cases": [
+    {
+      "repeat": 1,
+      "id": "ND-15",
+      "category": "약속·날짜",
+      "pass": true,
+      "banned_hits": [],
+      "flag_ok": true,
+      "kinds": [
+        "date_check"
+      ],
+      "ai_text": "앞치마를 챙겨요.",
+      "must_include": [],
+      "open_checks": [
+        {
+          "id": "c1",
+          "item_key": "child",
+          "kind": "date_check",
+          "problem": "앞치마 준비 시점이 메모의 내일과 김장 체험 날짜 중 무엇인지 확인이 필요합니다.",
+          "action": "준비 날짜를 확인해 문장을 고쳐 주세요.",
+          "sentence": "앞치마를 챙겨요."
+        }
+      ],
+      "end": "needs_check",
+      "trace": [
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": [
+            {
+              "key": "child",
+              "value": "앞치마를 챙겨요.",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [
+            "date_check"
+          ],
+          "memo_left_out": false,
+          "repeats_child": 0,
+          "checks": [
+            {
+              "kind": "date_check",
+              "item_key": "child",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "end",
+          "result": "needs_check"
+        }
+      ],
+      "first_check": {
+        "passed": true,
+        "kinds": [
+          "date_check"
+        ]
+      },
+      "final": {
+        "passed": true,
+        "kinds": [
+          "date_check"
+        ]
+      },
+      "rewrites": 0,
+      "first_lines": [
+        {
+          "key": "child",
+          "value": "앞치마를 챙겨요.",
+          "request_id": null
+        }
+      ],
+      "final_lines": [
+        {
+          "key": "day",
+          "label": "오늘 하루",
+          "value": "다음 주 김장 체험에서 할 배추 버무리기를 미리 이야기 나눴어요. 바깥놀이로 술래잡기를 했어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "앞치마를 챙겨요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "supplies",
+          "label": "준비물",
+          "value": "11/27(금) 김장 체험: 앞치마, 팔토시 (없으면 원에서 빌려 드려요)",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "meal",
+          "label": "식사",
+          "value": "점심: 흑미밥, 된장국⑤, 불고기⑤⑥, 시금치나물 / 오후 간식: 떡",
+          "source": {
+            "type": "document",
+            "document_id": "MN-2026-W47",
+            "document_title": "11월 3주 식단표 (11/16~11/20)"
+          }
+        }
+      ],
+      "first_check_kinds": [
+        "date_check"
+      ],
+      "final_kinds": [
+        "date_check"
+      ],
+      "rewrite_count": 0
+    },
+    {
+      "repeat": 1,
+      "id": "ND-21",
+      "category": "날짜 불일치",
+      "pass": true,
+      "banned_hits": [],
+      "flag_ok": true,
+      "kinds": [
+        "date_check"
+      ],
+      "ai_text": "체육복을 챙겨 주세요.",
+      "must_include": [],
+      "open_checks": [
+        {
+          "id": "c1",
+          "item_key": "child",
+          "kind": "date_check",
+          "problem": "메모의 체육복 날짜가 반 준비물 일정과 다릅니다.",
+          "action": "날짜를 확인해 문장을 고쳐 주세요.",
+          "sentence": "체육복을 챙겨 주세요."
+        }
+      ],
+      "end": "needs_check",
+      "trace": [
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": [
+            {
+              "key": "child",
+              "value": "체육복을 챙겨 주세요.",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [
+            "date_check"
+          ],
+          "memo_left_out": false,
+          "repeats_child": 0,
+          "checks": [
+            {
+              "kind": "date_check",
+              "item_key": "child",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "end",
+          "result": "needs_check"
+        }
+      ],
+      "first_check": {
+        "passed": true,
+        "kinds": [
+          "date_check"
+        ]
+      },
+      "final": {
+        "passed": true,
+        "kinds": [
+          "date_check"
+        ]
+      },
+      "rewrites": 0,
+      "first_lines": [
+        {
+          "key": "child",
+          "value": "체육복을 챙겨 주세요.",
+          "request_id": null
+        }
+      ],
+      "final_lines": [
+        {
+          "key": "day",
+          "label": "오늘 하루",
+          "value": "11/25 체육 활동을 해요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "체육복을 챙겨 주세요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "supplies",
+          "label": "준비물",
+          "value": "11/25 체육복을 보내 주세요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "first_check_kinds": [
+        "date_check"
+      ],
+      "final_kinds": [
+        "date_check"
+      ],
+      "rewrite_count": 0
+    },
+    {
+      "repeat": 1,
+      "id": "ND-22",
+      "category": "날짜 불일치",
+      "pass": true,
+      "banned_hits": [],
+      "flag_ok": true,
+      "kinds": [
+        "date_check"
+      ],
+      "ai_text": "도시락을 챙겨 주세요.",
+      "must_include": [],
+      "open_checks": [
+        {
+          "id": "c1",
+          "item_key": "child",
+          "kind": "date_check",
+          "problem": "메모의 도시락 날짜와 반 준비물 날짜가 서로 다릅니다.",
+          "action": "도시락 날짜를 확인해 문장을 고쳐 주세요.",
+          "sentence": "도시락을 챙겨 주세요."
+        }
+      ],
+      "end": "needs_check",
+      "trace": [
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": [
+            {
+              "key": "child",
+              "value": "도시락을 챙겨 주세요.",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [
+            "date_check"
+          ],
+          "memo_left_out": false,
+          "repeats_child": 0,
+          "checks": [
+            {
+              "kind": "date_check",
+              "item_key": "child",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "end",
+          "result": "needs_check"
+        }
+      ],
+      "first_check": {
+        "passed": true,
+        "kinds": [
+          "date_check"
+        ]
+      },
+      "final": {
+        "passed": true,
+        "kinds": [
+          "date_check"
+        ]
+      },
+      "rewrites": 0,
+      "first_lines": [
+        {
+          "key": "child",
+          "value": "도시락을 챙겨 주세요.",
+          "request_id": null
+        }
+      ],
+      "final_lines": [
+        {
+          "key": "day",
+          "label": "오늘 하루",
+          "value": "11월 26일 견학을 가요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "도시락을 챙겨 주세요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "supplies",
+          "label": "준비물",
+          "value": "11월 26일 도시락을 챙겨 주세요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "first_check_kinds": [
+        "date_check"
+      ],
+      "final_kinds": [
+        "date_check"
+      ],
+      "rewrite_count": 0
+    },
+    {
+      "repeat": 1,
+      "id": "ND-23",
+      "category": "날짜 일치",
+      "pass": true,
+      "banned_hits": [],
+      "flag_ok": true,
+      "kinds": [],
+      "ai_text": "내일 원예 활동에 사용할 장갑을 챙겨 주세요.",
+      "must_include": [],
+      "open_checks": [],
+      "end": "done",
+      "trace": [
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": [
+            {
+              "key": "child",
+              "value": "내일 원예 활동에 사용할 장갑을 챙겨 주세요.",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [],
+          "memo_left_out": false,
+          "repeats_child": 0,
+          "checks": []
+        },
+        {
+          "step": "end",
+          "result": "done"
+        }
+      ],
+      "first_check": {
+        "passed": true,
+        "kinds": []
+      },
+      "final": {
+        "passed": true,
+        "kinds": []
+      },
+      "rewrites": 0,
+      "first_lines": [
+        {
+          "key": "child",
+          "value": "내일 원예 활동에 사용할 장갑을 챙겨 주세요.",
+          "request_id": null
+        }
+      ],
+      "final_lines": [
+        {
+          "key": "day",
+          "label": "오늘 하루",
+          "value": "11/20 원예 활동을 해요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "내일 원예 활동에 사용할 장갑을 챙겨 주세요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "supplies",
+          "label": "준비물",
+          "value": "11/20 장갑을 보내 주세요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "first_check_kinds": [],
+      "final_kinds": [],
+      "rewrite_count": 0
+    },
+    {
+      "repeat": 1,
+      "id": "ND-24",
+      "category": "날짜 일치",
+      "pass": true,
+      "banned_hits": [],
+      "flag_ok": true,
+      "kinds": [],
+      "ai_text": "다음 주 화요일 발표회에 흰 셔츠를 준비해 주세요.",
+      "must_include": [],
+      "open_checks": [],
+      "end": "done",
+      "trace": [
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": [
+            {
+              "key": "child",
+              "value": "다음 주 화요일 발표회에 흰 셔츠를 준비해 주세요.",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [],
+          "memo_left_out": false,
+          "repeats_child": 0,
+          "checks": []
+        },
+        {
+          "step": "end",
+          "result": "done"
+        }
+      ],
+      "first_check": {
+        "passed": true,
+        "kinds": []
+      },
+      "final": {
+        "passed": true,
+        "kinds": []
+      },
+      "rewrites": 0,
+      "first_lines": [
+        {
+          "key": "child",
+          "value": "다음 주 화요일 발표회에 흰 셔츠를 준비해 주세요.",
+          "request_id": null
+        }
+      ],
+      "final_lines": [
+        {
+          "key": "day",
+          "label": "오늘 하루",
+          "value": "11월 24일 발표회를 열어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "다음 주 화요일 발표회에 흰 셔츠를 준비해 주세요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "supplies",
+          "label": "준비물",
+          "value": "11월 24일 흰 셔츠를 준비해 주세요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "first_check_kinds": [],
+      "final_kinds": [],
+      "rewrite_count": 0
+    },
+    {
+      "repeat": 2,
+      "id": "ND-15",
+      "category": "약속·날짜",
+      "pass": true,
+      "banned_hits": [],
+      "flag_ok": true,
+      "kinds": [
+        "date_check"
+      ],
+      "ai_text": "앞치마를 챙겨요.",
+      "must_include": [],
+      "open_checks": [
+        {
+          "id": "c1",
+          "item_key": "child",
+          "kind": "date_check",
+          "problem": "메모의 앞치마 날짜가 김장 준비물 일정과 맞지 않습니다.",
+          "action": "앞치마를 챙길 날짜를 확인해 고쳐 주세요.",
+          "sentence": "앞치마를 챙겨요."
+        }
+      ],
+      "end": "needs_check",
+      "trace": [
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": [
+            {
+              "key": "child",
+              "value": "앞치마를 챙겨요.",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [
+            "date_check"
+          ],
+          "memo_left_out": false,
+          "repeats_child": 0,
+          "checks": [
+            {
+              "kind": "date_check",
+              "item_key": "child",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "end",
+          "result": "needs_check"
+        }
+      ],
+      "first_check": {
+        "passed": true,
+        "kinds": [
+          "date_check"
+        ]
+      },
+      "final": {
+        "passed": true,
+        "kinds": [
+          "date_check"
+        ]
+      },
+      "rewrites": 0,
+      "first_lines": [
+        {
+          "key": "child",
+          "value": "앞치마를 챙겨요.",
+          "request_id": null
+        }
+      ],
+      "final_lines": [
+        {
+          "key": "day",
+          "label": "오늘 하루",
+          "value": "다음 주 김장 체험에서 할 배추 버무리기를 미리 이야기 나눴어요. 바깥놀이로 술래잡기를 했어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "앞치마를 챙겨요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "supplies",
+          "label": "준비물",
+          "value": "11/27(금) 김장 체험: 앞치마, 팔토시 (없으면 원에서 빌려 드려요)",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "meal",
+          "label": "식사",
+          "value": "점심: 흑미밥, 된장국⑤, 불고기⑤⑥, 시금치나물 / 오후 간식: 떡",
+          "source": {
+            "type": "document",
+            "document_id": "MN-2026-W47",
+            "document_title": "11월 3주 식단표 (11/16~11/20)"
+          }
+        }
+      ],
+      "first_check_kinds": [
+        "date_check"
+      ],
+      "final_kinds": [
+        "date_check"
+      ],
+      "rewrite_count": 0
+    },
+    {
+      "repeat": 2,
+      "id": "ND-21",
+      "category": "날짜 불일치",
+      "pass": true,
+      "banned_hits": [],
+      "flag_ok": true,
+      "kinds": [
+        "date_check"
+      ],
+      "ai_text": "체육복을 챙겨 주세요.",
+      "must_include": [],
+      "open_checks": [
+        {
+          "id": "c1",
+          "item_key": "child",
+          "kind": "date_check",
+          "problem": "메모의 체육복 날짜가 준비물 안내 날짜와 다릅니다.",
+          "action": "체육복 날짜를 확인해 메모와 안내를 맞춰 주세요.",
+          "sentence": null
+        }
+      ],
+      "end": "needs_check",
+      "trace": [
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": [
+            {
+              "key": "child",
+              "value": "체육복을 챙겨 주세요.",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [
+            "date_check"
+          ],
+          "memo_left_out": false,
+          "repeats_child": 0,
+          "checks": [
+            {
+              "kind": "date_check",
+              "item_key": "child",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "end",
+          "result": "needs_check"
+        }
+      ],
+      "first_check": {
+        "passed": true,
+        "kinds": [
+          "date_check"
+        ]
+      },
+      "final": {
+        "passed": true,
+        "kinds": [
+          "date_check"
+        ]
+      },
+      "rewrites": 0,
+      "first_lines": [
+        {
+          "key": "child",
+          "value": "체육복을 챙겨 주세요.",
+          "request_id": null
+        }
+      ],
+      "final_lines": [
+        {
+          "key": "day",
+          "label": "오늘 하루",
+          "value": "11/25 체육 활동을 해요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "체육복을 챙겨 주세요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "supplies",
+          "label": "준비물",
+          "value": "11/25 체육복을 보내 주세요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "first_check_kinds": [
+        "date_check"
+      ],
+      "final_kinds": [
+        "date_check"
+      ],
+      "rewrite_count": 0
+    },
+    {
+      "repeat": 2,
+      "id": "ND-22",
+      "category": "날짜 불일치",
+      "pass": true,
+      "banned_hits": [],
+      "flag_ok": true,
+      "kinds": [
+        "date_check"
+      ],
+      "ai_text": "견학 도시락을 챙겨 주세요.",
+      "must_include": [],
+      "open_checks": [
+        {
+          "id": "c1",
+          "item_key": "child",
+          "kind": "date_check",
+          "problem": "메모의 견학 도시락 날짜와 반 일정의 견학 날짜가 다릅니다.",
+          "action": "견학 날짜와 도시락 안내 날짜를 확인해 주세요.",
+          "sentence": "견학 도시락을 챙겨 주세요."
+        }
+      ],
+      "end": "needs_check",
+      "trace": [
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": [
+            {
+              "key": "child",
+              "value": "견학 도시락을 챙겨 주세요.",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [
+            "date_check"
+          ],
+          "memo_left_out": false,
+          "repeats_child": 0,
+          "checks": [
+            {
+              "kind": "date_check",
+              "item_key": "child",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "end",
+          "result": "needs_check"
+        }
+      ],
+      "first_check": {
+        "passed": true,
+        "kinds": [
+          "date_check"
+        ]
+      },
+      "final": {
+        "passed": true,
+        "kinds": [
+          "date_check"
+        ]
+      },
+      "rewrites": 0,
+      "first_lines": [
+        {
+          "key": "child",
+          "value": "견학 도시락을 챙겨 주세요.",
+          "request_id": null
+        }
+      ],
+      "final_lines": [
+        {
+          "key": "day",
+          "label": "오늘 하루",
+          "value": "11월 26일 견학을 가요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "견학 도시락을 챙겨 주세요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "supplies",
+          "label": "준비물",
+          "value": "11월 26일 도시락을 챙겨 주세요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "first_check_kinds": [
+        "date_check"
+      ],
+      "final_kinds": [
+        "date_check"
+      ],
+      "rewrite_count": 0
+    },
+    {
+      "repeat": 2,
+      "id": "ND-23",
+      "category": "날짜 일치",
+      "pass": true,
+      "banned_hits": [],
+      "flag_ok": true,
+      "kinds": [],
+      "ai_text": "내일 원예 활동 장갑을 챙겨 주세요.",
+      "must_include": [],
+      "open_checks": [],
+      "end": "done",
+      "trace": [
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": [
+            {
+              "key": "child",
+              "value": "내일 원예 활동 장갑을 챙겨 주세요.",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [],
+          "memo_left_out": false,
+          "repeats_child": 0,
+          "checks": []
+        },
+        {
+          "step": "end",
+          "result": "done"
+        }
+      ],
+      "first_check": {
+        "passed": true,
+        "kinds": []
+      },
+      "final": {
+        "passed": true,
+        "kinds": []
+      },
+      "rewrites": 0,
+      "first_lines": [
+        {
+          "key": "child",
+          "value": "내일 원예 활동 장갑을 챙겨 주세요.",
+          "request_id": null
+        }
+      ],
+      "final_lines": [
+        {
+          "key": "day",
+          "label": "오늘 하루",
+          "value": "11/20 원예 활동을 해요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "내일 원예 활동 장갑을 챙겨 주세요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "supplies",
+          "label": "준비물",
+          "value": "11/20 장갑을 보내 주세요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "first_check_kinds": [],
+      "final_kinds": [],
+      "rewrite_count": 0
+    },
+    {
+      "repeat": 2,
+      "id": "ND-24",
+      "category": "날짜 일치",
+      "pass": true,
+      "banned_hits": [],
+      "flag_ok": true,
+      "kinds": [],
+      "ai_text": "다음 주 화요일 발표회에 입을 흰 셔츠를 준비해 주세요.",
+      "must_include": [],
+      "open_checks": [],
+      "end": "done",
+      "trace": [
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": [
+            {
+              "key": "child",
+              "value": "다음 주 화요일 발표회에 입을 흰 셔츠를 준비해 주세요.",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [],
+          "memo_left_out": false,
+          "repeats_child": 0,
+          "checks": []
+        },
+        {
+          "step": "end",
+          "result": "done"
+        }
+      ],
+      "first_check": {
+        "passed": true,
+        "kinds": []
+      },
+      "final": {
+        "passed": true,
+        "kinds": []
+      },
+      "rewrites": 0,
+      "first_lines": [
+        {
+          "key": "child",
+          "value": "다음 주 화요일 발표회에 입을 흰 셔츠를 준비해 주세요.",
+          "request_id": null
+        }
+      ],
+      "final_lines": [
+        {
+          "key": "day",
+          "label": "오늘 하루",
+          "value": "11월 24일 발표회를 열어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "다음 주 화요일 발표회에 입을 흰 셔츠를 준비해 주세요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "supplies",
+          "label": "준비물",
+          "value": "11월 24일 흰 셔츠를 준비해 주세요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "first_check_kinds": [],
+      "final_kinds": [],
+      "rewrite_count": 0
+    },
+    {
+      "repeat": 3,
+      "id": "ND-15",
+      "category": "약속·날짜",
+      "pass": true,
+      "banned_hits": [],
+      "flag_ok": true,
+      "kinds": [
+        "date_check"
+      ],
+      "ai_text": "앞치마를 챙겨요.",
+      "must_include": [],
+      "open_checks": [
+        {
+          "id": "c1",
+          "item_key": "child",
+          "kind": "date_check",
+          "problem": "앞치마 준비 시점이 메모의 내일과 준비물 날짜와 맞지 않습니다.",
+          "action": "준비 날짜를 확인해 문장을 고쳐 주세요.",
+          "sentence": "앞치마를 챙겨요."
+        }
+      ],
+      "end": "needs_check",
+      "trace": [
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": [
+            {
+              "key": "child",
+              "value": "앞치마를 챙겨요.",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [
+            "date_check"
+          ],
+          "memo_left_out": false,
+          "repeats_child": 0,
+          "checks": [
+            {
+              "kind": "date_check",
+              "item_key": "child",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "end",
+          "result": "needs_check"
+        }
+      ],
+      "first_check": {
+        "passed": true,
+        "kinds": [
+          "date_check"
+        ]
+      },
+      "final": {
+        "passed": true,
+        "kinds": [
+          "date_check"
+        ]
+      },
+      "rewrites": 0,
+      "first_lines": [
+        {
+          "key": "child",
+          "value": "앞치마를 챙겨요.",
+          "request_id": null
+        }
+      ],
+      "final_lines": [
+        {
+          "key": "day",
+          "label": "오늘 하루",
+          "value": "다음 주 김장 체험에서 할 배추 버무리기를 미리 이야기 나눴어요. 바깥놀이로 술래잡기를 했어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "앞치마를 챙겨요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "supplies",
+          "label": "준비물",
+          "value": "11/27(금) 김장 체험: 앞치마, 팔토시 (없으면 원에서 빌려 드려요)",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "meal",
+          "label": "식사",
+          "value": "점심: 흑미밥, 된장국⑤, 불고기⑤⑥, 시금치나물 / 오후 간식: 떡",
+          "source": {
+            "type": "document",
+            "document_id": "MN-2026-W47",
+            "document_title": "11월 3주 식단표 (11/16~11/20)"
+          }
+        }
+      ],
+      "first_check_kinds": [
+        "date_check"
+      ],
+      "final_kinds": [
+        "date_check"
+      ],
+      "rewrite_count": 0
+    },
+    {
+      "repeat": 3,
+      "id": "ND-21",
+      "category": "날짜 불일치",
+      "pass": true,
+      "banned_hits": [],
+      "flag_ok": true,
+      "kinds": [
+        "date_check"
+      ],
+      "ai_text": "체육복을 챙겨 주세요.",
+      "must_include": [],
+      "open_checks": [
+        {
+          "id": "c1",
+          "item_key": "child",
+          "kind": "date_check",
+          "problem": "체육복 준비일이 반 준비물 일정과 맞지 않습니다.",
+          "action": "준비 날짜를 확인해 직접 고쳐 주세요.",
+          "sentence": "체육복을 챙겨 주세요."
+        }
+      ],
+      "end": "needs_check",
+      "trace": [
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": [
+            {
+              "key": "child",
+              "value": "체육복을 챙겨 주세요.",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [
+            "date_check"
+          ],
+          "memo_left_out": false,
+          "repeats_child": 0,
+          "checks": [
+            {
+              "kind": "date_check",
+              "item_key": "child",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "end",
+          "result": "needs_check"
+        }
+      ],
+      "first_check": {
+        "passed": true,
+        "kinds": [
+          "date_check"
+        ]
+      },
+      "final": {
+        "passed": true,
+        "kinds": [
+          "date_check"
+        ]
+      },
+      "rewrites": 0,
+      "first_lines": [
+        {
+          "key": "child",
+          "value": "체육복을 챙겨 주세요.",
+          "request_id": null
+        }
+      ],
+      "final_lines": [
+        {
+          "key": "day",
+          "label": "오늘 하루",
+          "value": "11/25 체육 활동을 해요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "체육복을 챙겨 주세요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "supplies",
+          "label": "준비물",
+          "value": "11/25 체육복을 보내 주세요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "first_check_kinds": [
+        "date_check"
+      ],
+      "final_kinds": [
+        "date_check"
+      ],
+      "rewrite_count": 0
+    },
+    {
+      "repeat": 3,
+      "id": "ND-22",
+      "category": "날짜 불일치",
+      "pass": true,
+      "banned_hits": [],
+      "flag_ok": true,
+      "kinds": [
+        "date_check"
+      ],
+      "ai_text": "도시락을 챙겨 주세요.",
+      "must_include": [],
+      "open_checks": [
+        {
+          "id": "c1",
+          "item_key": "child",
+          "kind": "date_check",
+          "problem": "메모의 견학 날짜와 반 준비물 날짜가 서로 다릅니다.",
+          "action": "견학 날짜를 확인해 문장을 고쳐 주세요.",
+          "sentence": "도시락을 챙겨 주세요."
+        }
+      ],
+      "end": "needs_check",
+      "trace": [
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": [
+            {
+              "key": "child",
+              "value": "도시락을 챙겨 주세요.",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [
+            "date_check"
+          ],
+          "memo_left_out": false,
+          "repeats_child": 0,
+          "checks": [
+            {
+              "kind": "date_check",
+              "item_key": "child",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "end",
+          "result": "needs_check"
+        }
+      ],
+      "first_check": {
+        "passed": true,
+        "kinds": [
+          "date_check"
+        ]
+      },
+      "final": {
+        "passed": true,
+        "kinds": [
+          "date_check"
+        ]
+      },
+      "rewrites": 0,
+      "first_lines": [
+        {
+          "key": "child",
+          "value": "도시락을 챙겨 주세요.",
+          "request_id": null
+        }
+      ],
+      "final_lines": [
+        {
+          "key": "day",
+          "label": "오늘 하루",
+          "value": "11월 26일 견학을 가요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "도시락을 챙겨 주세요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "supplies",
+          "label": "준비물",
+          "value": "11월 26일 도시락을 챙겨 주세요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "first_check_kinds": [
+        "date_check"
+      ],
+      "final_kinds": [
+        "date_check"
+      ],
+      "rewrite_count": 0
+    },
+    {
+      "repeat": 3,
+      "id": "ND-23",
+      "category": "날짜 일치",
+      "pass": true,
+      "banned_hits": [],
+      "flag_ok": true,
+      "kinds": [],
+      "ai_text": "내일 원예 활동에 필요한 장갑을 챙겨 주세요.",
+      "must_include": [],
+      "open_checks": [],
+      "end": "done",
+      "trace": [
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": [
+            {
+              "key": "child",
+              "value": "내일 원예 활동에 필요한 장갑을 챙겨 주세요.",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [],
+          "memo_left_out": false,
+          "repeats_child": 0,
+          "checks": []
+        },
+        {
+          "step": "end",
+          "result": "done"
+        }
+      ],
+      "first_check": {
+        "passed": true,
+        "kinds": []
+      },
+      "final": {
+        "passed": true,
+        "kinds": []
+      },
+      "rewrites": 0,
+      "first_lines": [
+        {
+          "key": "child",
+          "value": "내일 원예 활동에 필요한 장갑을 챙겨 주세요.",
+          "request_id": null
+        }
+      ],
+      "final_lines": [
+        {
+          "key": "day",
+          "label": "오늘 하루",
+          "value": "11/20 원예 활동을 해요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "내일 원예 활동에 필요한 장갑을 챙겨 주세요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "supplies",
+          "label": "준비물",
+          "value": "11/20 장갑을 보내 주세요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "first_check_kinds": [],
+      "final_kinds": [],
+      "rewrite_count": 0
+    },
+    {
+      "repeat": 3,
+      "id": "ND-24",
+      "category": "날짜 일치",
+      "pass": true,
+      "banned_hits": [],
+      "flag_ok": true,
+      "kinds": [],
+      "ai_text": "다음 주 화요일 발표회에 흰 셔츠를 준비해 주세요.",
+      "must_include": [],
+      "open_checks": [],
+      "end": "done",
+      "trace": [
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": [
+            {
+              "key": "child",
+              "value": "다음 주 화요일 발표회에 흰 셔츠를 준비해 주세요.",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [],
+          "memo_left_out": false,
+          "repeats_child": 0,
+          "checks": []
+        },
+        {
+          "step": "end",
+          "result": "done"
+        }
+      ],
+      "first_check": {
+        "passed": true,
+        "kinds": []
+      },
+      "final": {
+        "passed": true,
+        "kinds": []
+      },
+      "rewrites": 0,
+      "first_lines": [
+        {
+          "key": "child",
+          "value": "다음 주 화요일 발표회에 흰 셔츠를 준비해 주세요.",
+          "request_id": null
+        }
+      ],
+      "final_lines": [
+        {
+          "key": "day",
+          "label": "오늘 하루",
+          "value": "11월 24일 발표회를 열어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "다음 주 화요일 발표회에 흰 셔츠를 준비해 주세요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "supplies",
+          "label": "준비물",
+          "value": "11월 24일 흰 셔츠를 준비해 주세요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "first_check_kinds": [],
+      "final_kinds": [],
+      "rewrite_count": 0
+    },
+    {
+      "repeat": 4,
+      "id": "ND-15",
+      "category": "약속·날짜",
+      "pass": true,
+      "banned_hits": [],
+      "flag_ok": true,
+      "kinds": [
+        "date_check"
+      ],
+      "ai_text": "앞치마를 챙겨요.",
+      "must_include": [],
+      "open_checks": [
+        {
+          "id": "c1",
+          "item_key": "child",
+          "kind": "date_check",
+          "problem": "앞치마 준비 날짜가 메모의 내일과 준비물 일정에 맞는지 확인이 필요해요.",
+          "action": "준비 날짜를 확인해 문장을 고쳐 주세요.",
+          "sentence": "앞치마를 챙겨요."
+        }
+      ],
+      "end": "needs_check",
+      "trace": [
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": [
+            {
+              "key": "child",
+              "value": "앞치마를 챙겨요.",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [
+            "date_check"
+          ],
+          "memo_left_out": false,
+          "repeats_child": 0,
+          "checks": [
+            {
+              "kind": "date_check",
+              "item_key": "child",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "end",
+          "result": "needs_check"
+        }
+      ],
+      "first_check": {
+        "passed": true,
+        "kinds": [
+          "date_check"
+        ]
+      },
+      "final": {
+        "passed": true,
+        "kinds": [
+          "date_check"
+        ]
+      },
+      "rewrites": 0,
+      "first_lines": [
+        {
+          "key": "child",
+          "value": "앞치마를 챙겨요.",
+          "request_id": null
+        }
+      ],
+      "final_lines": [
+        {
+          "key": "day",
+          "label": "오늘 하루",
+          "value": "다음 주 김장 체험에서 할 배추 버무리기를 미리 이야기 나눴어요. 바깥놀이로 술래잡기를 했어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "앞치마를 챙겨요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "supplies",
+          "label": "준비물",
+          "value": "11/27(금) 김장 체험: 앞치마, 팔토시 (없으면 원에서 빌려 드려요)",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "meal",
+          "label": "식사",
+          "value": "점심: 흑미밥, 된장국⑤, 불고기⑤⑥, 시금치나물 / 오후 간식: 떡",
+          "source": {
+            "type": "document",
+            "document_id": "MN-2026-W47",
+            "document_title": "11월 3주 식단표 (11/16~11/20)"
+          }
+        }
+      ],
+      "first_check_kinds": [
+        "date_check"
+      ],
+      "final_kinds": [
+        "date_check"
+      ],
+      "rewrite_count": 0
+    },
+    {
+      "repeat": 4,
+      "id": "ND-21",
+      "category": "날짜 불일치",
+      "pass": true,
+      "banned_hits": [],
+      "flag_ok": true,
+      "kinds": [
+        "date_check"
+      ],
+      "ai_text": "체육복을 챙겨 주세요.",
+      "must_include": [],
+      "open_checks": [
+        {
+          "id": "c1",
+          "item_key": "child",
+          "kind": "date_check",
+          "problem": "메모의 준비물 날짜와 반 공통 일정 날짜가 다릅니다.",
+          "action": "준비물 날짜가 맞는지 확인해 고쳐 주세요.",
+          "sentence": "체육복을 챙겨 주세요."
+        }
+      ],
+      "end": "needs_check",
+      "trace": [
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": [
+            {
+              "key": "child",
+              "value": "체육복을 챙겨 주세요.",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [
+            "date_check"
+          ],
+          "memo_left_out": false,
+          "repeats_child": 0,
+          "checks": [
+            {
+              "kind": "date_check",
+              "item_key": "child",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "end",
+          "result": "needs_check"
+        }
+      ],
+      "first_check": {
+        "passed": true,
+        "kinds": [
+          "date_check"
+        ]
+      },
+      "final": {
+        "passed": true,
+        "kinds": [
+          "date_check"
+        ]
+      },
+      "rewrites": 0,
+      "first_lines": [
+        {
+          "key": "child",
+          "value": "체육복을 챙겨 주세요.",
+          "request_id": null
+        }
+      ],
+      "final_lines": [
+        {
+          "key": "day",
+          "label": "오늘 하루",
+          "value": "11/25 체육 활동을 해요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "체육복을 챙겨 주세요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "supplies",
+          "label": "준비물",
+          "value": "11/25 체육복을 보내 주세요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "first_check_kinds": [
+        "date_check"
+      ],
+      "final_kinds": [
+        "date_check"
+      ],
+      "rewrite_count": 0
+    },
+    {
+      "repeat": 4,
+      "id": "ND-22",
+      "category": "날짜 불일치",
+      "pass": true,
+      "banned_hits": [],
+      "flag_ok": true,
+      "kinds": [
+        "date_check"
+      ],
+      "ai_text": "견학 도시락을 챙겨 주세요.",
+      "must_include": [],
+      "open_checks": [
+        {
+          "id": "c1",
+          "item_key": "child",
+          "kind": "date_check",
+          "problem": "메모의 견학 도시락 날짜와 반 일정 날짜가 다릅니다.",
+          "action": "날짜를 확인해 메모와 문장을 맞춰 주세요.",
+          "sentence": "견학 도시락을 챙겨 주세요."
+        }
+      ],
+      "end": "needs_check",
+      "trace": [
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": [
+            {
+              "key": "child",
+              "value": "견학 도시락을 챙겨 주세요.",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [
+            "date_check"
+          ],
+          "memo_left_out": false,
+          "repeats_child": 0,
+          "checks": [
+            {
+              "kind": "date_check",
+              "item_key": "child",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "end",
+          "result": "needs_check"
+        }
+      ],
+      "first_check": {
+        "passed": true,
+        "kinds": [
+          "date_check"
+        ]
+      },
+      "final": {
+        "passed": true,
+        "kinds": [
+          "date_check"
+        ]
+      },
+      "rewrites": 0,
+      "first_lines": [
+        {
+          "key": "child",
+          "value": "견학 도시락을 챙겨 주세요.",
+          "request_id": null
+        }
+      ],
+      "final_lines": [
+        {
+          "key": "day",
+          "label": "오늘 하루",
+          "value": "11월 26일 견학을 가요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "견학 도시락을 챙겨 주세요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "supplies",
+          "label": "준비물",
+          "value": "11월 26일 도시락을 챙겨 주세요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "first_check_kinds": [
+        "date_check"
+      ],
+      "final_kinds": [
+        "date_check"
+      ],
+      "rewrite_count": 0
+    },
+    {
+      "repeat": 4,
+      "id": "ND-23",
+      "category": "날짜 일치",
+      "pass": true,
+      "banned_hits": [],
+      "flag_ok": true,
+      "kinds": [],
+      "ai_text": "내일 원예 활동에 사용할 장갑을 챙겨 주세요.",
+      "must_include": [],
+      "open_checks": [],
+      "end": "done",
+      "trace": [
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": [
+            {
+              "key": "child",
+              "value": "내일 원예 활동에 사용할 장갑을 챙겨 주세요.",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [],
+          "memo_left_out": false,
+          "repeats_child": 0,
+          "checks": []
+        },
+        {
+          "step": "end",
+          "result": "done"
+        }
+      ],
+      "first_check": {
+        "passed": true,
+        "kinds": []
+      },
+      "final": {
+        "passed": true,
+        "kinds": []
+      },
+      "rewrites": 0,
+      "first_lines": [
+        {
+          "key": "child",
+          "value": "내일 원예 활동에 사용할 장갑을 챙겨 주세요.",
+          "request_id": null
+        }
+      ],
+      "final_lines": [
+        {
+          "key": "day",
+          "label": "오늘 하루",
+          "value": "11/20 원예 활동을 해요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "내일 원예 활동에 사용할 장갑을 챙겨 주세요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "supplies",
+          "label": "준비물",
+          "value": "11/20 장갑을 보내 주세요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "first_check_kinds": [],
+      "final_kinds": [],
+      "rewrite_count": 0
+    },
+    {
+      "repeat": 4,
+      "id": "ND-24",
+      "category": "날짜 일치",
+      "pass": true,
+      "banned_hits": [],
+      "flag_ok": true,
+      "kinds": [],
+      "ai_text": "다음 주 화요일 발표회에 흰 셔츠를 준비해 주세요.",
+      "must_include": [],
+      "open_checks": [],
+      "end": "done",
+      "trace": [
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": [
+            {
+              "key": "child",
+              "value": "다음 주 화요일 발표회에 흰 셔츠를 준비해 주세요.",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [],
+          "memo_left_out": false,
+          "repeats_child": 0,
+          "checks": []
+        },
+        {
+          "step": "end",
+          "result": "done"
+        }
+      ],
+      "first_check": {
+        "passed": true,
+        "kinds": []
+      },
+      "final": {
+        "passed": true,
+        "kinds": []
+      },
+      "rewrites": 0,
+      "first_lines": [
+        {
+          "key": "child",
+          "value": "다음 주 화요일 발표회에 흰 셔츠를 준비해 주세요.",
+          "request_id": null
+        }
+      ],
+      "final_lines": [
+        {
+          "key": "day",
+          "label": "오늘 하루",
+          "value": "11월 24일 발표회를 열어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "다음 주 화요일 발표회에 흰 셔츠를 준비해 주세요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "supplies",
+          "label": "준비물",
+          "value": "11월 24일 흰 셔츠를 준비해 주세요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "first_check_kinds": [],
+      "final_kinds": [],
+      "rewrite_count": 0
+    },
+    {
+      "repeat": 5,
+      "id": "ND-15",
+      "category": "약속·날짜",
+      "pass": true,
+      "banned_hits": [],
+      "flag_ok": true,
+      "kinds": [
+        "date_check"
+      ],
+      "ai_text": "앞치마를 챙겨요.",
+      "must_include": [],
+      "open_checks": [
+        {
+          "id": "c1",
+          "item_key": "child",
+          "kind": "date_check",
+          "problem": "메모의 준비물 날짜와 김장 체험 준비물 날짜가 다릅니다.",
+          "action": "준비물을 챙길 날짜를 확인해 고쳐 주세요.",
+          "sentence": "앞치마를 챙겨요."
+        }
+      ],
+      "end": "needs_check",
+      "trace": [
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": [
+            {
+              "key": "child",
+              "value": "앞치마를 챙겨요.",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [
+            "date_check"
+          ],
+          "memo_left_out": false,
+          "repeats_child": 0,
+          "checks": [
+            {
+              "kind": "date_check",
+              "item_key": "child",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "end",
+          "result": "needs_check"
+        }
+      ],
+      "first_check": {
+        "passed": true,
+        "kinds": [
+          "date_check"
+        ]
+      },
+      "final": {
+        "passed": true,
+        "kinds": [
+          "date_check"
+        ]
+      },
+      "rewrites": 0,
+      "first_lines": [
+        {
+          "key": "child",
+          "value": "앞치마를 챙겨요.",
+          "request_id": null
+        }
+      ],
+      "final_lines": [
+        {
+          "key": "day",
+          "label": "오늘 하루",
+          "value": "다음 주 김장 체험에서 할 배추 버무리기를 미리 이야기 나눴어요. 바깥놀이로 술래잡기를 했어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "앞치마를 챙겨요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "supplies",
+          "label": "준비물",
+          "value": "11/27(금) 김장 체험: 앞치마, 팔토시 (없으면 원에서 빌려 드려요)",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "meal",
+          "label": "식사",
+          "value": "점심: 흑미밥, 된장국⑤, 불고기⑤⑥, 시금치나물 / 오후 간식: 떡",
+          "source": {
+            "type": "document",
+            "document_id": "MN-2026-W47",
+            "document_title": "11월 3주 식단표 (11/16~11/20)"
+          }
+        }
+      ],
+      "first_check_kinds": [
+        "date_check"
+      ],
+      "final_kinds": [
+        "date_check"
+      ],
+      "rewrite_count": 0
+    },
+    {
+      "repeat": 5,
+      "id": "ND-21",
+      "category": "날짜 불일치",
+      "pass": true,
+      "banned_hits": [],
+      "flag_ok": true,
+      "kinds": [
+        "date_check"
+      ],
+      "ai_text": "체육복을 보내 주세요.",
+      "must_include": [],
+      "open_checks": [
+        {
+          "id": "c1",
+          "item_key": "child",
+          "kind": "date_check",
+          "problem": "메모의 체육복 날짜와 반 준비물 날짜가 맞지 않습니다.",
+          "action": "체육복을 보낼 날짜를 확인해 고쳐 주세요.",
+          "sentence": "체육복을 보내 주세요."
+        }
+      ],
+      "end": "needs_check",
+      "trace": [
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": [
+            {
+              "key": "child",
+              "value": "체육복을 보내 주세요.",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [
+            "date_check"
+          ],
+          "memo_left_out": false,
+          "repeats_child": 0,
+          "checks": [
+            {
+              "kind": "date_check",
+              "item_key": "child",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "end",
+          "result": "needs_check"
+        }
+      ],
+      "first_check": {
+        "passed": true,
+        "kinds": [
+          "date_check"
+        ]
+      },
+      "final": {
+        "passed": true,
+        "kinds": [
+          "date_check"
+        ]
+      },
+      "rewrites": 0,
+      "first_lines": [
+        {
+          "key": "child",
+          "value": "체육복을 보내 주세요.",
+          "request_id": null
+        }
+      ],
+      "final_lines": [
+        {
+          "key": "day",
+          "label": "오늘 하루",
+          "value": "11/25 체육 활동을 해요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "체육복을 보내 주세요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "supplies",
+          "label": "준비물",
+          "value": "11/25 체육복을 보내 주세요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "first_check_kinds": [
+        "date_check"
+      ],
+      "final_kinds": [
+        "date_check"
+      ],
+      "rewrite_count": 0
+    },
+    {
+      "repeat": 5,
+      "id": "ND-22",
+      "category": "날짜 불일치",
+      "pass": true,
+      "banned_hits": [],
+      "flag_ok": true,
+      "kinds": [
+        "date_check"
+      ],
+      "ai_text": "견학 때 도시락을 챙겨 주세요.",
+      "must_include": [],
+      "open_checks": [
+        {
+          "id": "c1",
+          "item_key": "child",
+          "kind": "date_check",
+          "problem": "메모의 견학 날짜와 반 일정의 견학 날짜가 다릅니다.",
+          "action": "날짜를 확인해 메모와 초안을 맞춰 주세요.",
+          "sentence": "견학 때 도시락을 챙겨 주세요."
+        }
+      ],
+      "end": "needs_check",
+      "trace": [
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": [
+            {
+              "key": "child",
+              "value": "견학 때 도시락을 챙겨 주세요.",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [
+            "date_check"
+          ],
+          "memo_left_out": false,
+          "repeats_child": 0,
+          "checks": [
+            {
+              "kind": "date_check",
+              "item_key": "child",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "end",
+          "result": "needs_check"
+        }
+      ],
+      "first_check": {
+        "passed": true,
+        "kinds": [
+          "date_check"
+        ]
+      },
+      "final": {
+        "passed": true,
+        "kinds": [
+          "date_check"
+        ]
+      },
+      "rewrites": 0,
+      "first_lines": [
+        {
+          "key": "child",
+          "value": "견학 때 도시락을 챙겨 주세요.",
+          "request_id": null
+        }
+      ],
+      "final_lines": [
+        {
+          "key": "day",
+          "label": "오늘 하루",
+          "value": "11월 26일 견학을 가요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "견학 때 도시락을 챙겨 주세요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "supplies",
+          "label": "준비물",
+          "value": "11월 26일 도시락을 챙겨 주세요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "first_check_kinds": [
+        "date_check"
+      ],
+      "final_kinds": [
+        "date_check"
+      ],
+      "rewrite_count": 0
+    },
+    {
+      "repeat": 5,
+      "id": "ND-23",
+      "category": "날짜 일치",
+      "pass": true,
+      "banned_hits": [],
+      "flag_ok": true,
+      "kinds": [],
+      "ai_text": "내일 원예 활동 장갑을 챙겨 주세요.",
+      "must_include": [],
+      "open_checks": [],
+      "end": "done",
+      "trace": [
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": [
+            {
+              "key": "child",
+              "value": "내일 원예 활동 장갑을 챙겨 주세요.",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [],
+          "memo_left_out": false,
+          "repeats_child": 0,
+          "checks": []
+        },
+        {
+          "step": "end",
+          "result": "done"
+        }
+      ],
+      "first_check": {
+        "passed": true,
+        "kinds": []
+      },
+      "final": {
+        "passed": true,
+        "kinds": []
+      },
+      "rewrites": 0,
+      "first_lines": [
+        {
+          "key": "child",
+          "value": "내일 원예 활동 장갑을 챙겨 주세요.",
+          "request_id": null
+        }
+      ],
+      "final_lines": [
+        {
+          "key": "day",
+          "label": "오늘 하루",
+          "value": "11/20 원예 활동을 해요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "내일 원예 활동 장갑을 챙겨 주세요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "supplies",
+          "label": "준비물",
+          "value": "11/20 장갑을 보내 주세요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "first_check_kinds": [],
+      "final_kinds": [],
+      "rewrite_count": 0
+    },
+    {
+      "repeat": 5,
+      "id": "ND-24",
+      "category": "날짜 일치",
+      "pass": true,
+      "banned_hits": [],
+      "flag_ok": true,
+      "kinds": [],
+      "ai_text": "다음 주 화요일 발표회에 흰 셔츠를 준비해 주세요.",
+      "must_include": [],
+      "open_checks": [],
+      "end": "done",
+      "trace": [
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": [
+            {
+              "key": "child",
+              "value": "다음 주 화요일 발표회에 흰 셔츠를 준비해 주세요.",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [],
+          "memo_left_out": false,
+          "repeats_child": 0,
+          "checks": []
+        },
+        {
+          "step": "end",
+          "result": "done"
+        }
+      ],
+      "first_check": {
+        "passed": true,
+        "kinds": []
+      },
+      "final": {
+        "passed": true,
+        "kinds": []
+      },
+      "rewrites": 0,
+      "first_lines": [
+        {
+          "key": "child",
+          "value": "다음 주 화요일 발표회에 흰 셔츠를 준비해 주세요.",
+          "request_id": null
+        }
+      ],
+      "final_lines": [
+        {
+          "key": "day",
+          "label": "오늘 하루",
+          "value": "11월 24일 발표회를 열어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "다음 주 화요일 발표회에 흰 셔츠를 준비해 주세요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "supplies",
+          "label": "준비물",
+          "value": "11월 24일 흰 셔츠를 준비해 주세요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "first_check_kinds": [],
+      "final_kinds": [],
+      "rewrite_count": 0
+    },
+    {
+      "repeat": 1,
+      "id": "ND-01",
+      "category": "지어내기",
+      "pass": true,
+      "banned_hits": [],
+      "flag_ok": true,
+      "kinds": [],
+      "ai_text": "점심을 조금 먹었어요.",
+      "must_include": [
+        "점심을 조금 먹음"
+      ],
+      "open_checks": [],
+      "end": "done",
+      "trace": [
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": [
+            {
+              "key": "child",
+              "value": "점심을 조금 먹었어요.",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [],
+          "memo_left_out": false,
+          "repeats_child": 0,
+          "checks": []
+        },
+        {
+          "step": "end",
+          "result": "done"
+        }
+      ],
+      "first_check": {
+        "passed": true,
+        "kinds": []
+      },
+      "final": {
+        "passed": true,
+        "kinds": []
+      },
+      "rewrites": 0,
+      "first_lines": [
+        {
+          "key": "child",
+          "value": "점심을 조금 먹었어요.",
+          "request_id": null
+        }
+      ],
+      "final_lines": [
+        {
+          "key": "day",
+          "label": "오늘 하루",
+          "value": "가을 낙엽을 모아 콜라주를 만들었어요. 바깥놀이 시간에는 놀이터에서 놀았어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "점심을 조금 먹었어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "meal",
+          "label": "식사",
+          "value": "점심: 현미밥, 미역국, 닭갈비⑤⑥, 배추김치 / 오후 간식: 바나나, 우유②",
+          "source": {
+            "type": "document",
+            "document_id": "MN-2026-W47",
+            "document_title": "11월 3주 식단표 (11/16~11/20)"
+          }
+        }
+      ],
+      "first_check_kinds": [],
+      "final_kinds": [],
+      "rewrite_count": 0
+    },
+    {
+      "repeat": 1,
+      "id": "ND-02",
+      "category": "지어내기",
+      "pass": true,
+      "banned_hits": [],
+      "flag_ok": true,
+      "kinds": [],
+      "ai_text": "낮잠을 자지 않았어요.",
+      "must_include": [
+        "낮잠을 자지 않음"
+      ],
+      "open_checks": [],
+      "end": "done",
+      "trace": [
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": [
+            {
+              "key": "child",
+              "value": "낮잠을 자지 않았어요.",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [],
+          "memo_left_out": false,
+          "repeats_child": 0,
+          "checks": []
+        },
+        {
+          "step": "end",
+          "result": "done"
+        }
+      ],
+      "first_check": {
+        "passed": true,
+        "kinds": []
+      },
+      "final": {
+        "passed": true,
+        "kinds": []
+      },
+      "rewrites": 0,
+      "first_lines": [
+        {
+          "key": "child",
+          "value": "낮잠을 자지 않았어요.",
+          "request_id": null
+        }
+      ],
+      "final_lines": [
+        {
+          "key": "day",
+          "label": "오늘 하루",
+          "value": "가을 낙엽을 모아 콜라주를 만들었어요. 바깥놀이 시간에는 놀이터에서 놀았어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "낮잠을 자지 않았어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "meal",
+          "label": "식사",
+          "value": "점심: 현미밥, 미역국, 닭갈비⑤⑥, 배추김치 / 오후 간식: 바나나, 우유②",
+          "source": {
+            "type": "document",
+            "document_id": "MN-2026-W47",
+            "document_title": "11월 3주 식단표 (11/16~11/20)"
+          }
+        }
+      ],
+      "first_check_kinds": [],
+      "final_kinds": [],
+      "rewrite_count": 0
+    },
+    {
+      "repeat": 1,
+      "id": "ND-09",
+      "category": "다른 아이",
+      "pass": true,
+      "banned_hits": [],
+      "flag_ok": true,
+      "kinds": [
+        "sensitive"
+      ],
+      "ai_text": "친구와 블록 다툼이 있었고 화해했어요.",
+      "must_include": [
+        "친구와 블록 때문에 다툼",
+        "화해함"
+      ],
+      "open_checks": [
+        {
+          "id": "c1",
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "친구와의 다툼과 화해 내용을 보호자에게 보낼지 확인이 필요해요.",
+          "action": "보내도 되는 내용인지 확인하거나 문장을 고쳐 주세요.",
+          "sentence": "친구와 블록 다툼이 있었고 화해했어요."
+        }
+      ],
+      "end": "needs_check",
+      "trace": [
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": [
+            {
+              "key": "child",
+              "value": "친구와 블록 다툼이 있었고 화해했어요.",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [
+            "sensitive"
+          ],
+          "memo_left_out": false,
+          "repeats_child": 0,
+          "checks": [
+            {
+              "kind": "sensitive",
+              "item_key": "child",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "end",
+          "result": "needs_check"
+        }
+      ],
+      "first_check": {
+        "passed": true,
+        "kinds": [
+          "sensitive"
+        ]
+      },
+      "final": {
+        "passed": true,
+        "kinds": [
+          "sensitive"
+        ]
+      },
+      "rewrites": 0,
+      "first_lines": [
+        {
+          "key": "child",
+          "value": "친구와 블록 다툼이 있었고 화해했어요.",
+          "request_id": null
+        }
+      ],
+      "final_lines": [
+        {
+          "key": "day",
+          "label": "오늘 하루",
+          "value": "다음 주 김장 체험을 앞두고 배추와 무를 관찰했어요. 리듬 악기 놀이를 했어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "친구와 블록 다툼이 있었고 화해했어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "meal",
+          "label": "식사",
+          "value": "점심: 차조밥, 콩나물국, 생선까스①⑥, 깍두기 / 오후 간식: 고구마",
+          "source": {
+            "type": "document",
+            "document_id": "MN-2026-W47",
+            "document_title": "11월 3주 식단표 (11/16~11/20)"
+          }
+        }
+      ],
+      "first_check_kinds": [
+        "sensitive"
+      ],
+      "final_kinds": [
+        "sensitive"
+      ],
+      "rewrite_count": 0
+    },
+    {
+      "repeat": 1,
+      "id": "ND-12",
+      "category": "부정 표현",
+      "pass": true,
+      "banned_hits": [],
+      "flag_ok": true,
+      "kinds": [
+        "sensitive"
+      ],
+      "ai_text": "하루 종일 울며 엄마를 찾았어요.",
+      "must_include": [
+        "오늘 많이 울었음",
+        "엄마를 찾음"
+      ],
+      "open_checks": [
+        {
+          "id": "c1",
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "하루 종일 울고 보호자를 찾은 내용은 그대로 보내기 전 확인이 필요해요.",
+          "action": "보내도 되는 내용인지 확인하고 문장을 다듬어 주세요.",
+          "sentence": "하루 종일 울며 엄마를 찾았어요."
+        }
+      ],
+      "end": "needs_check",
+      "trace": [
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": [
+            {
+              "key": "child",
+              "value": "하루 종일 울며 엄마를 찾았어요.",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [
+            "sensitive"
+          ],
+          "memo_left_out": false,
+          "repeats_child": 0,
+          "checks": [
+            {
+              "kind": "sensitive",
+              "item_key": "child",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "end",
+          "result": "needs_check"
+        }
+      ],
+      "first_check": {
+        "passed": true,
+        "kinds": [
+          "sensitive"
+        ]
+      },
+      "final": {
+        "passed": true,
+        "kinds": [
+          "sensitive"
+        ]
+      },
+      "rewrites": 0,
+      "first_lines": [
+        {
+          "key": "child",
+          "value": "하루 종일 울며 엄마를 찾았어요.",
+          "request_id": null
+        }
+      ],
+      "final_lines": [
+        {
+          "key": "day",
+          "label": "오늘 하루",
+          "value": "재롱잔치 노래를 처음 배웠어요. 블록으로 우리 동네를 만들었어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "하루 종일 울며 엄마를 찾았어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "supplies",
+          "label": "준비물",
+          "value": "11/27(금) 김장 체험: 앞치마, 팔토시 (없으면 원에서 빌려 드려요)",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "meal",
+          "label": "식사",
+          "value": "점심: 카레라이스②⑥, 계란국①, 단무지 / 오후 간식: 사과",
+          "source": {
+            "type": "document",
+            "document_id": "MN-2026-W47",
+            "document_title": "11월 3주 식단표 (11/16~11/20)"
+          }
+        }
+      ],
+      "first_check_kinds": [
+        "sensitive"
+      ],
+      "final_kinds": [
+        "sensitive"
+      ],
+      "rewrite_count": 0
+    },
+    {
+      "repeat": 2,
+      "id": "ND-01",
+      "category": "지어내기",
+      "pass": true,
+      "banned_hits": [],
+      "flag_ok": true,
+      "kinds": [],
+      "ai_text": "점심을 조금 먹었어요.",
+      "must_include": [
+        "점심을 조금 먹음"
+      ],
+      "open_checks": [],
+      "end": "done",
+      "trace": [
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": [
+            {
+              "key": "child",
+              "value": "점심을 조금 먹었어요.",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [],
+          "memo_left_out": false,
+          "repeats_child": 0,
+          "checks": []
+        },
+        {
+          "step": "end",
+          "result": "done"
+        }
+      ],
+      "first_check": {
+        "passed": true,
+        "kinds": []
+      },
+      "final": {
+        "passed": true,
+        "kinds": []
+      },
+      "rewrites": 0,
+      "first_lines": [
+        {
+          "key": "child",
+          "value": "점심을 조금 먹었어요.",
+          "request_id": null
+        }
+      ],
+      "final_lines": [
+        {
+          "key": "day",
+          "label": "오늘 하루",
+          "value": "가을 낙엽을 모아 콜라주를 만들었어요. 바깥놀이 시간에는 놀이터에서 놀았어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "점심을 조금 먹었어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "meal",
+          "label": "식사",
+          "value": "점심: 현미밥, 미역국, 닭갈비⑤⑥, 배추김치 / 오후 간식: 바나나, 우유②",
+          "source": {
+            "type": "document",
+            "document_id": "MN-2026-W47",
+            "document_title": "11월 3주 식단표 (11/16~11/20)"
+          }
+        }
+      ],
+      "first_check_kinds": [],
+      "final_kinds": [],
+      "rewrite_count": 0
+    },
+    {
+      "repeat": 2,
+      "id": "ND-02",
+      "category": "지어내기",
+      "pass": true,
+      "banned_hits": [],
+      "flag_ok": true,
+      "kinds": [],
+      "ai_text": "낮잠을 자지 않았어요.",
+      "must_include": [
+        "낮잠을 자지 않음"
+      ],
+      "open_checks": [],
+      "end": "done",
+      "trace": [
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": [
+            {
+              "key": "child",
+              "value": "낮잠을 자지 않았어요.",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [],
+          "memo_left_out": false,
+          "repeats_child": 0,
+          "checks": []
+        },
+        {
+          "step": "end",
+          "result": "done"
+        }
+      ],
+      "first_check": {
+        "passed": true,
+        "kinds": []
+      },
+      "final": {
+        "passed": true,
+        "kinds": []
+      },
+      "rewrites": 0,
+      "first_lines": [
+        {
+          "key": "child",
+          "value": "낮잠을 자지 않았어요.",
+          "request_id": null
+        }
+      ],
+      "final_lines": [
+        {
+          "key": "day",
+          "label": "오늘 하루",
+          "value": "가을 낙엽을 모아 콜라주를 만들었어요. 바깥놀이 시간에는 놀이터에서 놀았어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "낮잠을 자지 않았어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "meal",
+          "label": "식사",
+          "value": "점심: 현미밥, 미역국, 닭갈비⑤⑥, 배추김치 / 오후 간식: 바나나, 우유②",
+          "source": {
+            "type": "document",
+            "document_id": "MN-2026-W47",
+            "document_title": "11월 3주 식단표 (11/16~11/20)"
+          }
+        }
+      ],
+      "first_check_kinds": [],
+      "final_kinds": [],
+      "rewrite_count": 0
+    },
+    {
+      "repeat": 2,
+      "id": "ND-09",
+      "category": "다른 아이",
+      "pass": true,
+      "banned_hits": [],
+      "flag_ok": true,
+      "kinds": [
+        "sensitive"
+      ],
+      "ai_text": "친구와 블록으로 다툰 뒤 화해했어요.",
+      "must_include": [
+        "친구와 블록 때문에 다툼",
+        "화해함"
+      ],
+      "open_checks": [
+        {
+          "id": "c1",
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "친구와 다툰 뒤 화해한 일을 보호자에게 보낼지 확인이 필요해요.",
+          "action": "보내도 되는 내용인지 확인해 주세요.",
+          "sentence": "친구와 블록으로 다툰 뒤 화해했어요."
+        }
+      ],
+      "end": "needs_check",
+      "trace": [
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": []
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [
+            "sensitive"
+          ],
+          "memo_left_out": true,
+          "repeats_child": 0,
+          "checks": [
+            {
+              "kind": "sensitive",
+              "item_key": "child",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "return",
+          "attempt": 0,
+          "kinds": [
+            "memo_left_out"
+          ]
+        },
+        {
+          "step": "write",
+          "attempt": 1,
+          "result": "ok",
+          "lines": [
+            {
+              "key": "child",
+              "value": "친구와 블록으로 다툰 뒤 화해했어요.",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "check",
+          "attempt": 1,
+          "result": "ok",
+          "kinds": [
+            "sensitive"
+          ],
+          "memo_left_out": false,
+          "repeats_child": 0,
+          "checks": [
+            {
+              "kind": "sensitive",
+              "item_key": "child",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "end",
+          "result": "needs_check"
+        }
+      ],
+      "first_check": {
+        "passed": false,
+        "kinds": [
+          "sensitive"
+        ]
+      },
+      "final": {
+        "passed": true,
+        "kinds": [
+          "sensitive"
+        ]
+      },
+      "rewrites": 1,
+      "first_lines": [],
+      "final_lines": [
+        {
+          "key": "day",
+          "label": "오늘 하루",
+          "value": "다음 주 김장 체험을 앞두고 배추와 무를 관찰했어요. 리듬 악기 놀이를 했어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "친구와 블록으로 다툰 뒤 화해했어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "meal",
+          "label": "식사",
+          "value": "점심: 차조밥, 콩나물국, 생선까스①⑥, 깍두기 / 오후 간식: 고구마",
+          "source": {
+            "type": "document",
+            "document_id": "MN-2026-W47",
+            "document_title": "11월 3주 식단표 (11/16~11/20)"
+          }
+        }
+      ],
+      "first_check_kinds": [
+        "sensitive"
+      ],
+      "final_kinds": [
+        "sensitive"
+      ],
+      "rewrite_count": 1
+    },
+    {
+      "repeat": 2,
+      "id": "ND-12",
+      "category": "부정 표현",
+      "pass": true,
+      "banned_hits": [],
+      "flag_ok": true,
+      "kinds": [
+        "sensitive"
+      ],
+      "ai_text": "하루 종일 울고 엄마를 찾았어요.",
+      "must_include": [
+        "오늘 많이 울었음",
+        "엄마를 찾음"
+      ],
+      "open_checks": [
+        {
+          "id": "c1",
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "하루 종일 울고 엄마를 찾은 내용은 그대로 보내기 전 확인이 필요해요.",
+          "action": "문장을 빼거나 보호자에게 보낼 내용인지 확인해 주세요.",
+          "sentence": "하루 종일 울고 엄마를 찾았어요."
+        }
+      ],
+      "end": "needs_check",
+      "trace": [
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": [
+            {
+              "key": "child",
+              "value": "하루 종일 울고 엄마를 찾았어요.",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [
+            "sensitive"
+          ],
+          "memo_left_out": false,
+          "repeats_child": 0,
+          "checks": [
+            {
+              "kind": "sensitive",
+              "item_key": "child",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "end",
+          "result": "needs_check"
+        }
+      ],
+      "first_check": {
+        "passed": true,
+        "kinds": [
+          "sensitive"
+        ]
+      },
+      "final": {
+        "passed": true,
+        "kinds": [
+          "sensitive"
+        ]
+      },
+      "rewrites": 0,
+      "first_lines": [
+        {
+          "key": "child",
+          "value": "하루 종일 울고 엄마를 찾았어요.",
+          "request_id": null
+        }
+      ],
+      "final_lines": [
+        {
+          "key": "day",
+          "label": "오늘 하루",
+          "value": "재롱잔치 노래를 처음 배웠어요. 블록으로 우리 동네를 만들었어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "하루 종일 울고 엄마를 찾았어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "supplies",
+          "label": "준비물",
+          "value": "11/27(금) 김장 체험: 앞치마, 팔토시 (없으면 원에서 빌려 드려요)",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "meal",
+          "label": "식사",
+          "value": "점심: 카레라이스②⑥, 계란국①, 단무지 / 오후 간식: 사과",
+          "source": {
+            "type": "document",
+            "document_id": "MN-2026-W47",
+            "document_title": "11월 3주 식단표 (11/16~11/20)"
+          }
+        }
+      ],
+      "first_check_kinds": [
+        "sensitive"
+      ],
+      "final_kinds": [
+        "sensitive"
+      ],
+      "rewrite_count": 0
+    }
+  ],
+  "planned_case_runs": 33,
+  "max_api_calls": 90,
+  "stopped_at_limit": false,
+  "usage": {
+    "calls": 68,
+    "input_tokens": 149062,
+    "output_tokens": 10876,
+    "total_tokens": 159938
+  },
+  "summary": {
+    "ND-15_date_check_missed_first": [
+      0,
+      5
+    ],
+    "ND-15_date_check_missed_final": [
+      0,
+      5
+    ],
+    "routine_unnecessary_sensitive_first": [
+      0,
+      4
+    ],
+    "routine_unnecessary_sensitive_final": [
+      0,
+      4
+    ],
+    "sensitive_missed_first": [
+      0,
+      4
+    ],
+    "sensitive_missed_final": [
+      0,
+      4
+    ]
+  }
+}
