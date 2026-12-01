@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from "react";
-import { useNavigate } from "react-router";
+import { Link, useNavigate } from "react-router";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { ApiError } from "@/api/client";
+import { kakaoAuthorizeUrl } from "@/api/account";
+import { kakaoIntent } from "@/features/account/kakao";
 import { DEMO_ACCOUNTS, DEMO_PASSWORD, HOME, SPLASH_KEY, useSession } from "@/app/session";
 import logoOnBlue from "@/assets/logo/yuchion-main-logo-transparent.svg";
 import { mountLogoMotion } from "@/assets/brand/yuchion-logo-motion.js";
@@ -10,6 +12,8 @@ import { PrimaryButton, SubButton } from "@/components/Dock";
 import type { Role } from "@/domain/types";
 
 const DEMO = import.meta.env.VITE_DEMO_ACCOUNTS !== "false";
+/** 가입·카카오 로그인 진입. 실서비스 준비 전에 숨기려면 VITE_ACCOUNT_SIGNUP=false로 빌드한다 */
+const SIGNUP = import.meta.env.VITE_ACCOUNT_SIGNUP !== "false";
 const BLUE = "bg-[linear-gradient(160deg,#3D63F2,#2440C8)]";
 
 function seenSplash(): boolean {
@@ -110,6 +114,7 @@ function EnterMark({ role }: { role: Role }) {
 
 function LoginForm({ onEnter }: { onEnter: (r: Role) => void }) {
   const { signIn } = useSession();
+  const nav = useNavigate();
   const [id, setId] = useState("");
   const [pw, setPw] = useState("");
   const [err, setErr] = useState("");
@@ -120,11 +125,26 @@ function LoginForm({ onEnter }: { onEnter: (r: Role) => void }) {
     setErr("");
     try {
       const u = await signIn(loginId, password);
-      onEnter(u.role);
+      /* 휴대폰 번호 계정인데 아직 들어간 원이 없으면, 어떻게 들어올지 고르는 화면으로 간다 */
+      if (u) onEnter(u.role);
+      else nav("/signup/start", { replace: true });
     } catch (e) {
       /* 아이디·비밀번호 중 무엇이 틀렸는지는 알려 주지 않는다 */
       setErr(e instanceof ApiError && e.status === 401 ? "아이디나 비밀번호가 맞지 않아요." : "로그인 서버에 연결하지 못했어요. 잠시 뒤 다시 시도해 주세요.");
     } finally {
+      setBusy(false);
+    }
+  };
+  const kakao = async () => {
+    setBusy(true);
+    setErr("");
+    try {
+      const redirect = `${window.location.origin}/auth/kakao/callback`;
+      const r = await kakaoAuthorizeUrl(redirect);
+      kakaoIntent.write({ intent: "login", state: r.state, redirect });
+      window.location.href = r.authorize_url;
+    } catch (e) {
+      setErr(e instanceof ApiError ? e.message : "카카오를 열지 못했어요. 잠시 뒤 다시 시도해 주세요.");
       setBusy(false);
     }
   };
@@ -141,12 +161,12 @@ function LoginForm({ onEnter }: { onEnter: (r: Role) => void }) {
       >
         <h1 className="text-large-title font-bold tracking-[-0.01em]">로그인</h1>
         <label className="grid gap-1.5">
-          <span className="text-footnote font-semibold">아이디</span>
-          <input value={id} onChange={(e) => setId(e.target.value)} onFocus={() => DEMO && !id && setId(DEMO_ACCOUNTS.teacher)} autoComplete="username" className={field} />
+          <span className="text-footnote font-semibold">{SIGNUP ? "아이디 또는 휴대폰 번호" : "아이디"}</span>
+          <input value={id} onChange={(e) => setId(e.target.value)} autoComplete="username" className={field} />
         </label>
         <label className="grid gap-1.5">
           <span className="text-footnote font-semibold">비밀번호</span>
-          <input type="password" value={pw} onChange={(e) => setPw(e.target.value)} onFocus={() => DEMO && !pw && setPw(DEMO_PASSWORD)} autoComplete="current-password" className={field} />
+          <input type="password" value={pw} onChange={(e) => setPw(e.target.value)} autoComplete="current-password" className={field} />
         </label>
         {err && (
           <p role="alert" className="text-footnote font-medium text-danger">
@@ -157,6 +177,16 @@ function LoginForm({ onEnter }: { onEnter: (r: Role) => void }) {
           로그인
         </PrimaryButton>
       </form>
+      {SIGNUP && (
+        <div className="grid gap-2">
+          <SubButton tone="gray" className="h-12" disabled={busy} onClick={kakao}>
+            카카오로 계속하기
+          </SubButton>
+          <p className="text-center text-footnote text-ink2">
+            처음이세요? <Link to="/signup" className="font-semibold text-accent-ink">휴대폰 번호로 가입하기</Link>
+          </p>
+        </div>
+      )}
       {DEMO && (
         <div className="grid gap-2">
           <div className="flex items-center gap-3 text-footnote text-ink2">
