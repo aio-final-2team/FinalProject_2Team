@@ -52,7 +52,7 @@ def change_mode(user, booking_id, mode, *, now=None):
 def join(user, booking_id, *, now=None):
     with transaction() as connection:
         booking = _booking(connection, user, booking_id, joining=True)
-        result = rules.check(booking, now or datetime.now(KST), joining=True)
+        result = rules.check(booking, now or datetime.now(KST), joining=True, user=user)
         record(connection, {"id": booking["request_id"], "org_id": user.org_id}, "consultation_joined",
                actor_type="user", actor_id=user.id, booking_id=str(booking_id))
         return result

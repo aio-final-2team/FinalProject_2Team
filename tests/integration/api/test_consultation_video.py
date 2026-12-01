@@ -192,3 +192,29 @@ def test_provider_switch_keeps_room_and_validates_configuration(video, client, t
     monkeypatch.setenv("VIDEO_PROVIDER", "unknown")
     with pytest.raises(ValueError, match="VIDEO_PROVIDER"):
         load_settings()
+
+
+def test_own_jitsi_gives_each_participant_a_room_bound_entry_token(video, client, teacher, parent, monkeypatch):
+    import jwt
+    bid, _ = booking(video, NOW+timedelta(minutes=5))
+    assert mode(client, teacher, bid).status_code == 200
+    room, secret = saved(video, bid)["video_room"], "[TEST] jitsi-secret-32-bytes-minimum!!"
+    for key, value in (("VIDEO_PROVIDER", "jitsi"), ("JITSI_URL", "https://meet.example.test/"),
+                       ("JITSI_APP_ID", "yuchion"), ("JITSI_APP_SECRET", secret)):
+        monkeypatch.setenv(key, value)
+    monkeypatch.setattr(rules, "settings", load_settings())
+    for auth, moderator, name in ((teacher, True, "담임 선생님"), (parent, False, "보호자")):
+        result = client.post(f"{BASE}/{bid}/join", headers=auth).json()
+        base, token = result["room_url"].split("?jwt=")
+        assert base == "https://meet.example.test/" + room
+        claims = jwt.decode(token, secret, algorithms=["HS256"], audience="jitsi", issuer="yuchion",
+                            options={"verify_exp": False, "verify_nbf": False})  # 시험은 고정 시각이라 서명·칸만 봐요
+        assert claims["room"] == room and claims["context"]["user"]["moderator"] is moderator
+        assert claims["context"]["user"]["name"] == name
+        assert claims["exp"] == int(datetime.fromisoformat(result["closes_at"]).timestamp())
+    for key, value, word in (("JITSI_APP_SECRET", "short", "JITSI_APP"), ("JITSI_APP_ID", "", "JITSI_APP"),
+                             ("JITSI_URL", "http://meet.example.test", "JITSI_URL")):
+        with monkeypatch.context() as patch:
+            patch.setenv(key, value)
+            with pytest.raises(ValueError, match=word):
+                load_settings()
