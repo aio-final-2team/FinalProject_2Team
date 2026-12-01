@@ -17,6 +17,7 @@ import { useToast } from "@/components/Toast";
 import { useAllCards } from "@/api/cards";
 import { COMMON_KEYS, NOTE_STATUS, checkTitle, dateLabel, itemLabel, nameI, noMd, todayKST, type DailyNote, type NoteItem } from "@/domain/notes";
 import { ConfirmedPhotos } from "./photos/ConfirmedPhotos";
+import { SHOW_OPTIONAL_FEATURES } from "@/config/features";
 import { RecordSheet } from "@/features/records/RecordSheet";
 import { useRecords } from "@/features/records/store";
 
@@ -185,7 +186,7 @@ function Compose({ onStarted }: { onStarted: (id: string) => void }) {
       {(activities || supplies) && <p className="mt-1.5 px-1 text-caption text-ink2">적은 내용은 이 기기에 임시 저장돼요</p>}
 
       {/* 3. 선택: 오늘 사진 (사진 AI 정리, 대표 사진 2장) */}
-      <Link to="/teacher/photos" className="mt-4 block rounded-lg bg-tint p-4 text-accent-ink"><b>오늘 사진 정리하기</b><span className="mt-1 block text-footnote">사진 올리기 · 아이 확인 · 가정에 공개 · 활동 글 가져오기</span></Link>
+      {SHOW_OPTIONAL_FEATURES && <Link to="/teacher/photos" className="mt-4 block rounded-lg bg-tint p-4 text-accent-ink"><b>오늘 사진 정리하기</b><span className="mt-1 block text-footnote">사진 올리기 · 아이 확인 · 가정에 공개 · 활동 글 가져오기</span></Link>}
 
       {/* 4. 이미 쌓인 것: 관찰 기록 (한 줄 요약) */}
       <Link to="/teacher/notes?tab=records" className="mt-5 flex items-center gap-3 rounded-lg bg-card p-3 shadow-card active:scale-[.99]">

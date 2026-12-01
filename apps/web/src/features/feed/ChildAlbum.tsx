@@ -2,6 +2,8 @@ import { ChildAvatar, type ProfilePhoto } from "@/components/ChildAvatar";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/api/client";
+import { useFamilyClassPhotos } from "@/api/classPhotos";
+import { SHOW_OPTIONAL_FEATURES } from "@/config/features";
 import { useAlbum, usePosts, type Lane, type Photo, type Post } from "@/api/feed";
 import { useSession } from "@/app/session";
 import { AuthPhoto } from "@/components/AuthPhoto";
@@ -34,7 +36,9 @@ export function ChildAlbum({ embedded = false }: { embedded?: boolean }) {
   const lane: Lane | undefined = kid ? { kind: "class", id: kid.classroom_id } : undefined;
   const album = useAlbum(lane, kid?.id);
   const posts = usePosts(lane);
+  const classPhotos = useFamilyClassPhotos(SHOW_OPTIONAL_FEATURES);
   const [viewer, setViewer] = useState<{ photos: Photo[]; index: number } | null>(null);
+  const sharedPhotos: Photo[] = (classPhotos.data ?? []).map(p => ({ ...p, post_id: "", created_at: `${p.taken_on}T00:00:00` }));
 
   const { groups, week, people } = useMemo(() => {
     const ids = new Set((album.data ?? []).map((p) => p.id));
@@ -67,6 +71,17 @@ export function ChildAlbum({ embedded = false }: { embedded?: boolean }) {
         <ScreenTop audience="parent" title="우리 아이" sub={`반 사진에서 모은 ${name} 기록`} right={actions} />
       </div>
       )}
+
+      {SHOW_OPTIONAL_FEATURES && <section aria-label="선생님이 공개한 사진" className={`mt-4 ${embedded ? "" : "px-4"}`}>
+        <h3 className="text-headline font-bold">선생님이 공개한 사진</h3>
+        <p className="mt-1 text-footnote text-ink2">알림장과 별도로 공개된 우리 아이 사진이에요.</p>
+        {classPhotos.isPending && <p role="status" className="mt-3 text-footnote text-ink2">사진을 불러오고 있어요</p>}
+        {classPhotos.isError && <div role="alert" className="mt-3 text-footnote text-danger">사진을 불러오지 못했어요. <button type="button" onClick={() => void classPhotos.refetch()} className="font-semibold underline">다시 시도</button></div>}
+        {classPhotos.isSuccess && sharedPhotos.length === 0 && <p className="mt-3 rounded-lg bg-fill p-4 text-footnote text-ink2">선생님이 공개한 사진이 아직 없어요.</p>}
+        {sharedPhotos.length > 0 && <ul className="mt-3 grid grid-cols-3 gap-1.5 overflow-hidden rounded-lg">
+          {sharedPhotos.map((p, i) => <li key={p.id}><button type="button" onClick={() => setViewer({ photos: sharedPhotos, index: i })} aria-label={`선생님이 공개한 사진 ${i + 1}장 크게 보기`} className="block w-full"><AuthPhoto photo={p} className="aspect-square w-full" /></button></li>)}
+        </ul>}
+      </section>}
 
       <QueryState queries={[me, album, posts]} skeleton={3} errorTitle="앨범을 불러오지 못했어요">
         <div className={embedded ? "" : "px-4"}>
@@ -137,10 +152,10 @@ export function ChildAlbum({ embedded = false }: { embedded?: boolean }) {
             </div>
           )}
 
-          <section aria-label="성장 앨범" className="mt-8 rounded-lg bg-tint p-4">
+          {SHOW_OPTIONAL_FEATURES && <section aria-label="성장 앨범" className="mt-8 rounded-lg bg-tint p-4">
             <p className="flex items-center gap-2 text-callout font-bold">{nameI(name)}의 1년<span className="rounded-full bg-card px-2 py-0.5 text-caption font-semibold text-ink2">준비 중</span></p>
             <p className="mt-1 text-footnote text-ink2">성장 영상과 앨범은 준비 중이에요.</p>
-          </section>
+          </section>}
         </div>
       </QueryState>
 

@@ -3,7 +3,13 @@ import { api } from "./client";
 
 export type PhotoFace = { id: string; box: number[]; decision: "auto" | "ambiguous" | "unknown"; child_id: string | null; candidates: { child_id: string; percent: number }[] };
 export type ClassPhoto = { id: string; status: "processing" | "blurry" | "ready" | "published" | "removed"; file_url: string; faces: PhotoFace[] };
+export type FamilyClassPhoto = { id: string; taken_on: string; file_url: string; media_type: string; size_bytes: number; status: "published" };
 type PhotoDay = { items: ClassPhoto[]; children: { child_id: string; photo_ids: string[] }[]; blurry: string[]; review: (PhotoFace & { photo_id: string })[]; unclassified: string[] };
+
+/** 담임이 별도로 공개한 반 사진. 서버가 보호자 권한으로 볼 수 있는 사진만 돌려준다. */
+export function useFamilyClassPhotos(enabled = true) {
+  return useQuery({ queryKey: ["family-class-photos"], queryFn: () => api<{ items: FamilyClassPhoto[] }>("/api/v1/class-photos").then(r => r.items), enabled, retry: false });
+}
 
 export function useClassPhotos(cid: string, date: string) {
   const qc = useQueryClient();
