@@ -5,7 +5,7 @@ from typing import Literal
 from uuid import UUID
 
 from fastapi import UploadFile
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, StrictBool
 
 from app.api.schemas.common import Page
 from app.core.constants import MAX_PHOTOS
@@ -28,7 +28,13 @@ class PhotoView(BaseModel):
     file_url: str
 
 
-class PostView(BaseModel):
+class Engagement(BaseModel):
+    like_count: int
+    liked_by_me: bool
+    comment_count: int
+
+
+class PostView(Engagement):
     id: UUID
     lane: Literal["class", "org"]
     classroom_id: UUID | None
@@ -37,6 +43,7 @@ class PostView(BaseModel):
     status: Literal["published", "hidden"]
     created_at: datetime
     photos: list[PhotoView]
+    share_neighborhood: bool
 
 
 class PostResponse(BaseModel):
@@ -56,6 +63,27 @@ class HidePost(BaseModel):
     status: Literal["hidden"]
 
 
+class NeighborhoodPatch(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    share_neighborhood: StrictBool
+
+
+class NeighborhoodShared(PostResponse):
+    notice: str | None
+
+
+class NeighborhoodPost(Engagement):
+    id: UUID
+    body: str
+    created_at: datetime
+    author_label: str
+    photos: list[PhotoView]
+
+
+class NeighborhoodList(Page):
+    items: list[NeighborhoodPost]
+
+
 class ScopePatch(BaseModel):
     model_config = ConfigDict(extra="forbid")
     photo_scope: PhotoScope
@@ -63,3 +91,25 @@ class ScopePatch(BaseModel):
 
 class ScopeResponse(ScopePatch):
     child_id: UUID
+
+
+class CommentBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    body: str = Field(min_length=1, max_length=1000, pattern=r"\S")
+
+
+class CommentView(BaseModel):
+    id: UUID
+    post_id: UUID
+    body: str
+    created_at: datetime
+    author_label: str
+    can_delete: bool
+
+
+class CommentResponse(BaseModel):
+    comment: CommentView
+
+
+class CommentList(Page):
+    items: list[CommentView]

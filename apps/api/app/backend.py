@@ -13,6 +13,7 @@ if settings.data_backend == "mock":
     from app.mock import consultation_notes
     from app.mock import feed, consents, busy_blocks, daily_records, calendar, notification_settings, staff_ask
     from app.mock import photos
+    from app.mock import growth_videos
     users = store
 else:
     from app.modules.daily_notes import reset as qa_reset
@@ -20,6 +21,7 @@ else:
     from app.modules.consultations import busy_blocks
     from app.modules.consents import consents
     from app.modules.feed import feed
+    from app.modules.feed import growth_videos
     from app.modules.photos import photos
     from app.modules.consultations import reminders as consultation_reminders
     from app.modules.consultations import video as consultation_video

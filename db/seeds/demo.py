@@ -129,6 +129,10 @@ def seed_demo(connection, *, refresh_note_requests=False, write_media=True):
 
     if has_feed:
         seed_feed(connection, withdrawn, write_media=write_media)
+    if connection.scalar(text("""SELECT EXISTS(SELECT 1 FROM information_schema.columns
+        WHERE table_schema='public' AND table_name='feed_posts' AND column_name='share_neighborhood')""")):
+        from db.seeds.neighborhood import seed_neighborhood
+        seed_neighborhood(connection)
     from db.seeds.photos import seed_photos
 
     seed_photos(connection, write_media=write_media)
@@ -138,12 +142,17 @@ def seed_feed(connection, withdrawn=frozenset(), *, write_media=True):
     from app.core import media
 
     first_posts = False
+    has_neighborhood = connection.scalar(text("""SELECT EXISTS(SELECT 1 FROM information_schema.columns
+        WHERE table_schema='public' AND table_name='feed_posts' AND column_name='share_neighborhood')"""))
     for post in seed.FEED_POSTS:
-        inserted = connection.scalar(text("""
-            INSERT INTO feed_posts(id,org_id,lane,classroom_id,author_id,body,created_at)
-            VALUES (:id,:org,:lane,:classroom_id,:author_id,:body,:now) ON CONFLICT DO NOTHING RETURNING id
-        """), {**post, "org": seed.ORG, "now": seed.FEED_CREATED_AT})
-        first_posts = first_posts or inserted is not None
+        if post.get("share_neighborhood") and not has_neighborhood:
+            continue
+        columns, values = (",share_neighborhood", ",:share_neighborhood") if has_neighborhood else ("", "")
+        inserted = connection.scalar(text(f"""
+            INSERT INTO feed_posts(id,org_id,lane,classroom_id,author_id,body,created_at{columns})
+            VALUES (:id,:org,:lane,:classroom_id,:author_id,:body,:now{values}) ON CONFLICT DO NOTHING RETURNING id
+        """), {"share_neighborhood": False, **post, "org": seed.ORG, "now": seed.FEED_CREATED_AT})
+        first_posts = first_posts or (inserted is not None and not post.get("share_neighborhood"))
     if first_posts:
         # 0009 시드→0010에서도 새 DB와 같게, 이후 가족이 바꾼 값은 보존해요.
         for child_id, scope in seed.PHOTO_SCOPES.items():

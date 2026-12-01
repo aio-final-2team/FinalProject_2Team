@@ -401,6 +401,11 @@ def test_request_notification_kinds_and_trace_audit(client, parent, teacher, dir
             result = client.post(f"{BASE}/requests/{care_id}/care-decisions", headers=teacher,
                                  json={"decision": "reject", "version": 1, "reason_text": "[TEST] 재확인 필요"})
         assert result.status_code == 200, result.text
+    posted = client.post(f"{BASE}/organizations/{seed.ORG}/posts", headers=parent, data={"body": "[TEST] 댓글 알림 글"})
+    assert posted.status_code == 201, posted.text
+    commented = client.post(f"{BASE}/posts/{posted.json()['post']['id']}/comments", headers=teacher,
+                            json={"body": "[TEST] 새 댓글"})
+    assert commented.status_code == 201, commented.text
     # 시간·지연 기록으로 만드는 두 종류는 test_consultation_reminders에서 양쪽 저장소로 검사해요.
     assert {n.kind for n in store.state().notifications.values()} == set(TITLES) - set(KINDS)
 
