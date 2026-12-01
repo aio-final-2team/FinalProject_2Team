@@ -6,6 +6,7 @@ from datetime import datetime, time, timedelta
 from sqlalchemy import text
 
 from app.core.schedule import KST
+from app.core.consultation_video import new_room
 from app.mock import seed
 from app.modules.consultations.bookings import lock_resources
 from app.modules.notifications.notifications import notify_event
@@ -67,9 +68,10 @@ def seed_consultations(connection, *, on=None):
             VALUES (:org,:card,:teacher,:room,tstzrange(:start,:end,'[)'),1,'confirmed',:chosen,:created) RETURNING id
         """), values)
         connection.execute(text("""
-            INSERT INTO consultation_bookings(id,org_id,request_id,slot_id,teacher_id,room_id,period,confirmed_by,created_at)
-            VALUES (:booking,:org,:request,:slot,:teacher,:room,tstzrange(:start,:end,'[)'),:teacher,:booked)
-        """), {**values, "slot": slot_id})
+            INSERT INTO consultation_bookings(id,org_id,request_id,slot_id,teacher_id,room_id,period,confirmed_by,created_at,mode,video_room)
+            VALUES (:booking,:org,:request,:slot,:teacher,:room,tstzrange(:start,:end,'[)'),:teacher,:booked,:mode,:video_room)
+        """), {**values, "slot": slot_id, "mode": "video" if key == "b1" else "in_person",
+               "video_room": new_room() if key == "b1" else None})
         connection.execute(text("""
             INSERT INTO approvals(org_id,card_id,card_version,decided_by,decision,created_at)
             VALUES (:org,:card,1,:teacher,'approve',:booked)

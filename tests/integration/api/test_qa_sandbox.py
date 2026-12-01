@@ -73,8 +73,12 @@ def test_five_orgs_match_seed_and_second_boot_preserves_edits(qa_db):
             WHERE c.table_schema='public' AND c.column_name='org_id' AND t.table_type='BASE TABLE'""")))
         assert set(qa_orgs.DELETE_ORDER) == actual
     demo = snapshot(seed.ORG)
+    rooms = {r["video_room"] for r in demo["consultation_bookings"] if r["mode"] == "video"}
     for org in QA_ORGS:
         current = snapshot(qa_id(org["tag"], seed.ORG))
+        current_rooms = {r["video_room"] for r in current["consultation_bookings"] if r["mode"] == "video"}
+        assert len(current_rooms) == 1 and rooms.isdisjoint(current_rooms)
+        rooms.update(current_rooms)
         assert {t: len(rows) for t, rows in current.items()} == {t: len(rows) for t, rows in demo.items()}
         assert {u["display_name"] for u in current["users"]} == {u["display_name"] for u in demo["users"]}
     with transaction() as connection:
@@ -251,7 +255,7 @@ def test_info_is_public_allowlisted_and_reports_deployment(client, qa_db, monkey
     response = client.get(BASE + "/qa/info")
     assert response.status_code == 200
     info = response.json()
-    assert info["commit"] == "[TEST] abc123" and info["migration"] == "0022"
+    assert info["commit"] == "[TEST] abc123" and info["migration"] == "0024"
     assert info["deployed_at"] == "2026-11-27T12:00:00+09:00" and info["data_backend"] == "db"
     assert info["qa_orgs"] == list(QA_ORGS)
     assert not any(word in response.text.lower() for word in ("password", "secret", "key", "postgresql"))
