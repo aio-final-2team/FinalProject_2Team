@@ -240,7 +240,7 @@ def test_signup_lifecycle_withdraw_during_verification_cannot_open_org(client, m
     verify = onboarding.verify_director
     def withdraw_after_check(row, body):
         verify(row, body)
-        backend.accounts.withdraw(account_id)
+        backend.accounts.withdraw(account_id, PASSWORD)
     monkeypatch.setattr(onboarding, "verify_director", withdraw_after_check)
     response = client.post(BASE + "/signup/director", headers=auth(person["account_token"]), json={
         "directory_id": str(free["id"]), "business_no": free["business_no"], "opened_on": free["opened_on"],

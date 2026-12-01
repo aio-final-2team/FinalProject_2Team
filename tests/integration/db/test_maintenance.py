@@ -49,7 +49,7 @@ def snapshot(engine):
 
 def test_signup_lifecycle_withdrawal_failure_rolls_back_all_membership_changes(seeded_db, monkeypatch):
     from app.modules.accounts import accounts
-    account = accounts.create_account("01033330000", "[가상] 되돌리기 가입자", "[TEST] hash", None)
+    account = accounts.create_account("01033330000", "[가상] 되돌리기 가입자", None, "[TEST] kakao-rollback")
     accounts.start_phone(account.phone)
     with seeded_db.begin() as connection:
         user = connection.scalar(text("""INSERT INTO users(org_id,role,display_name,account_id)
