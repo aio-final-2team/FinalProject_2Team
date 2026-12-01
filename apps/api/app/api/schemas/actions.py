@@ -174,6 +174,10 @@ class NotePatchIn(BaseModel):
     confirm: bool = False
 
 
+class NotePhotoIn(BaseModel):
+    photo_id: UUID | None
+
+
 class NoteCorrectIn(VersionIn):
     content: NoteContent
     reason_text: str = Field(min_length=1, max_length=500, pattern=r"\S")

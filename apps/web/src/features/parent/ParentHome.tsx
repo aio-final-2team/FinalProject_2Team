@@ -7,6 +7,8 @@ import { QueryState } from "@/components/QueryState";
 import { Icon } from "@/components/Icon";
 import { ChildAvatar, type ProfilePhoto } from "@/components/ChildAvatar";
 import { MealRepresentative } from "@/components/MealRepresentative";
+import { NotePhotos } from "@/features/notes/NotePhotos";
+import { SHOW_OPTIONAL_FEATURES } from "@/config/features";
 import { dateLabel, itemLabel, nameI, noMd, todayKST, type DailyNote } from "@/domain/notes";
 import { NoteReply } from "./NoteReply";
 import { term } from "@/domain/wording";
@@ -100,6 +102,7 @@ export function ParentHome() {
                   <h2 className="mt-1.5 text-headline font-bold leading-snug">{noMd(childLine ?? rest[0]?.value ?? "아이의 하루가 도착했어요")}</h2>
                 </div>
               </div>
+              {SHOW_OPTIONAL_FEATURES && <NotePhotos photos={note.photos} />}
               {story.length > 0 && <div className="mt-4 rounded-xl bg-g p-3.5">
                 <p className="mb-1 text-footnote font-semibold text-ink2">오늘의 이야기</p>
                 {story.map((i, k) => (

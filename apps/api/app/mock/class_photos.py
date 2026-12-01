@@ -141,7 +141,12 @@ def file(user, photo_id):
         children, _ = context(user.org_id)
         rows = faces_of(photo_id)
         if user.role == "parent" and not rules.can_receive(user, photo, rows, children):
-            raise ApiError(404, "NOT_FOUND")
+            note_access = any(n.org_id == user.org_id and n.status == "sent" and
+                              n.content.get("activity_photo_id") == str(photo_id) and
+                              n.child_id in children and user.id in children[n.child_id]["guardian_ids"]
+                              for n in store.state().notes.values())
+            if not note_access:
+                raise ApiError(404, "NOT_FOUND")
         return dict(photo)
 
 

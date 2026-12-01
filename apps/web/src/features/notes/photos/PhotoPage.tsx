@@ -14,15 +14,19 @@ export function PhotoPage() {
   const cid = user!.classroom_ids[0];
   const date = todayKST();
   const nav = useNavigate();
-  const { day, upload, assign, publish } = useClassPhotos(cid, date);
+  const { day, upload, assign, publish, suggest } = useClassPhotos(cid, date);
   const children = useChildren(cid).data ?? [];
   const [chosen, setChosen] = useState<string[]>([]);
   const [checked, setChecked] = useState<string[]>([]);
   const [activity, setActivity] = useState(() => loadCompose(cid, date).activities);
+  const [observation, setObservation] = useState("");
+  const [suggested, setSuggested] = useState(false);
   const [message, setMessage] = useState("");
   const [sizes, setSizes] = useState<Record<string, [number, number]>>({});
   const busy = useRef(false);
   const name = (id: string | null) => children.find(c => c.id === id)?.display_name ?? "모르는 얼굴";
+  const reviewedIds = (day.data?.items ?? []).filter(p => p.status === "published" ||
+    (p.status === "ready" && checked.includes(p.id))).map(p => p.id);
   const run = async (job: () => Promise<unknown>, success: string) => {
     if (busy.current) return;
     busy.current = true;
@@ -66,8 +70,17 @@ export function PhotoPage() {
     <div className="my-4"><Button disabled={!chosen.length || chosen.length > 20 || publish.isPending || assign.isPending} onClick={() => void run(async () => { await publish.mutateAsync(chosen); setChosen([]); setChecked([]); }, "선택한 사진을 가정에 공개했어요")}>선택한 사진 가정에 공개</Button></div>
     <section className="rounded-lg bg-card p-4 shadow-card">
       <h2 className="text-headline font-bold">알림장에 담을 오늘 활동</h2>
-      <p className="my-2 text-footnote text-ink2">사진에서 활동 글을 제안하는 기능은 연결 준비 중이에요. 지금은 사진을 보며 활동을 한 줄 적어 주세요.</p>
+      <p className="my-2 text-footnote text-ink2">확인한 사진과 선생님 기록을 바탕으로 활동 문장을 제안해요. 사진만 보고 활동을 추측하지 않아요.</p>
       <textarea aria-label="알림장에 담을 오늘 활동" value={activity} maxLength={2000} onChange={e => setActivity(e.target.value)} className="w-full rounded-md border border-line bg-card p-3" placeholder="예: 블록으로 길과 집을 만들었어요" />
+      <textarea aria-label="활동 관찰 기록" value={observation} maxLength={2000} onChange={e => setObservation(e.target.value)} className="mt-2 w-full rounded-md border border-line bg-card p-3" placeholder="선생님이 확인한 관찰 내용을 더 적어 주세요 (선택)" />
+      <div className="my-2"><Button variant="tinted" disabled={!activity.trim() || !reviewedIds.length || suggest.isPending}
+        onClick={() => void run(async () => {
+          const result = await suggest.mutateAsync({ photo_ids: reviewedIds, teacher_activity: activity.trim(), observation: observation.trim() });
+          setActivity(result.text);
+          setSuggested(true);
+        }, "AI 제안을 만들었어요. 내용을 확인하고 고쳐 주세요")}>활동 글 AI 제안받기</Button></div>
+      {!reviewedIds.length && <p className="text-caption text-ink2">사진에서 아이 표시를 확인한 뒤 제안받을 수 있어요.</p>}
+      {suggested && <p className="text-caption font-semibold text-accent-ink">AI 제안입니다. 선생님이 확인·수정한 뒤 알림장에 담아 주세요.</p>}
       <p className="my-2 text-caption text-ink2">사진 공개와 알림장 발송은 별개예요. 대표 사진을 알림장에 저장하는 기능은 아직 연결되지 않았어요.</p>
       <Button disabled={!activity.trim()} onClick={() => { saveCompose(cid, date, { ...loadCompose(cid, date), activities: activity.trim() }); nav("/teacher/notes"); }}>활동 글을 알림장에 담기</Button>
     </section>

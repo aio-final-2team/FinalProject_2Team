@@ -116,6 +116,70 @@ def test_class_photo_upload_runs_and_groups_before_teacher_publish(photo_env):
     assert photo_env[1].get(day["items"][0]["file_url"], headers=auth(seed.PARENT)).status_code == 404
 
 
+def test_activity_suggestion_uses_teacher_record_and_checked_photo_only(photo_env, monkeypatch):
+    from app.api.routes import class_photos as route
+
+    photo = created(photo_env)
+    inputs = []
+
+    class FakeModel:
+        def __init__(self, role):
+            assert role == "DOCUMENT"
+
+        def json(self, system, user):
+            inputs.append((system, user))
+            return {"text": "블록으로 길을 만들었어요."}
+
+    monkeypatch.setattr(route, "OpenAIModel", FakeModel)
+    path = ROOT + "/activity-suggestion"
+    body = {"taken_on": DAY, "photo_ids": [photo["id"]], "teacher_activity": "블록으로 길 만들기",
+            "observation": "아이들이 길을 연결했어요"}
+    response = photo_env[1].post(path, headers=auth(), json=body)
+    assert response.status_code == 200, response.text
+    assert response.json() == {"text": "블록으로 길을 만들었어요.", "photo_ids": [photo["id"]],
+                               "source": "teacher_record"}
+    assert len(inputs) == 1 and "사진에서 활동을 추측하지 마세요" in inputs[0][0]
+    assert "블록으로 길 만들기" in inputs[0][1] and "아이들이 길을 연결했어요" in inputs[0][1]
+    assert photo["file_url"] not in inputs[0][1]
+    assert photo_env[1].post(path, headers=auth(seed.PARENT), json=body).status_code == 403
+    assert photo_env[1].post(path, headers=auth(), json={**body, "photo_ids": [str(uuid4())]}).status_code == 422
+    assert len(inputs) == 1
+
+
+def test_note_photo_is_private_until_sent_and_does_not_publish_album(photo_env):
+    photo = created(photo_env)
+    draft = photo_env[1].post(BASE + "/daily-notes/drafts", headers=auth(), json={
+        "classroom_id": str(seed.CLASS_STAR), "note_date": DAY,
+        "activities": "블록 놀이", "supplies": "없음", "child_memos": []})
+    assert draft.status_code == 202, draft.text
+    params = {"classroom_id": str(seed.CLASS_STAR), "date": DAY, "size": 100}
+    notes = photo_env[1].get(BASE + "/daily-notes", params=params, headers=auth()).json()["items"]
+    target = next(n for n in notes if n["child_id"] == str(seed.CHILD))
+    wrong_child = next(n for n in notes if n["child_id"] == str(seed.CHILD_OTHER))
+    path = f"{BASE}/daily-notes/{target['id']}/activity-photo"
+    wrong = photo_env[1].put(f"{BASE}/daily-notes/{wrong_child['id']}/activity-photo",
+                             headers=auth(), json={"photo_id": photo["id"]})
+    assert wrong.status_code == 422
+    attached = photo_env[1].put(path, headers=auth(), json={"photo_id": photo["id"]})
+    assert attached.status_code == 200, attached.text
+    assert attached.json()["note"]["photos"][0]["id"] == photo["id"]
+    assert photo_env[1].get(photo["file_url"], headers=auth(seed.PARENT)).status_code == 404
+    assert photo_env[1].get(BASE + "/class-photos", headers=auth(seed.PARENT)).json() == {"items": []}
+    notes = photo_env[1].get(BASE + "/daily-notes", params=params, headers=auth()).json()["items"]
+    for note in notes:
+        checked = photo_env[1].patch(f"{BASE}/daily-notes/{note['id']}", headers=auth(), json={
+            "resolved_checks": [c["id"] for c in note["open_checks"]], "confirm": True})
+        assert checked.status_code == 200, checked.text
+    sent = photo_env[1].post(BASE + "/daily-notes/send", headers=auth(), json={
+        "classroom_id": str(seed.CLASS_STAR), "note_date": DAY})
+    assert sent.status_code == 200, sent.text
+    assert photo_env[1].get(photo["file_url"], headers=auth(seed.PARENT)).status_code == 200
+    assert photo_env[1].get(photo["file_url"], headers=auth(seed.PARENT_OTHER)).status_code == 404
+    assert photo_env[1].get(BASE + "/class-photos", headers=auth(seed.PARENT)).json() == {"items": []}
+    parent_notes = photo_env[1].get(BASE + "/daily-notes", params={"date": DAY}, headers=auth(seed.PARENT)).json()["items"]
+    assert any(n["id"] == target["id"] and n["photos"][0]["file_url"] == photo["file_url"] for n in parent_notes)
+
+
 def test_class_photo_review_confirm_retrains_next_photo(photo_env, monkeypatch):
     embedding = .35 * VECTORS[0] + .3 * VECTORS[1] + np.sqrt(1 - .35**2 - .3**2) * VECTORS[3]
     monkeypatch.setattr(rules.faces, "detect", lambda data: [Face([20, 20, 130, 150], .99, embedding)])

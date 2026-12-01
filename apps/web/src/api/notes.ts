@@ -54,6 +54,18 @@ export function usePatchNote(classroomId?: string, date?: string) {
   });
 }
 
+export function useSetActivityPhoto(classroomId?: string, date?: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, photo_id }: { id: string; photo_id: string | null }) =>
+      api<{ note: DailyNote }>(`/api/v1/daily-notes/${id}/activity-photo`, {
+        method: "PUT", body: JSON.stringify({ photo_id }),
+      }).then(r => r.note),
+    onSuccess: (note) => qc.setQueryData<DailyNote[]>(["notes", classroomId, date],
+      list => list?.map(item => item.id === note.id ? { ...item, ...note } : item)),
+  });
+}
+
 /** API 26: 반 알림장 한 번에 보내기. 확인 안 된 아이가 있으면 409 NOTE_BATCH_BLOCKED */
 export function useSendNotes(classroomId?: string, date?: string) {
   const qc = useQueryClient();

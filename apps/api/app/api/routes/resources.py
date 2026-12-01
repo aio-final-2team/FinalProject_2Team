@@ -6,7 +6,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, Path, Query, Response, UploadFile
 
-from app.api.schemas.actions import NoteDraftIn, NoteBatchIn, NotePatchIn, NoteCorrectIn, MemoryConfirmIn, SavedAnswerStatusIn
+from app.api.schemas.actions import NoteDraftIn, NoteBatchIn, NotePatchIn, NotePhotoIn, NoteCorrectIn, MemoryConfirmIn, SavedAnswerStatusIn
 from app.api.schemas.auth import ChildList
 from app.api.schemas.views import (NotificationList, NotificationResponse, DraftResponse, NoteList, NoteResponse,
                                   SendResponse, DocumentResponse, DocumentDetailResponse, DocumentList,
@@ -96,6 +96,12 @@ def note_list(date: Date, classroom_id: UUID | None = None, page: int = Query(1,
 @router.patch("/daily-notes/{note_id}", response_model=NoteResponse, responses=errors(401, 403, 404, 409, 422))
 def patch_note(note_id: UUID, body: NotePatchIn, user: CurrentUser = Depends(note_roles("teacher"))):
     return backend.notes.patch(user, note_id, body)
+
+
+@router.put("/daily-notes/{note_id}/activity-photo", response_model=NoteResponse,
+            responses=errors(401, 403, 404, 409, 422))
+def attach_note_photo(note_id: UUID, body: NotePhotoIn, user: CurrentUser = Depends(note_roles("teacher"))):
+    return backend.notes.set_activity_photo(user, note_id, body.photo_id)
 
 
 @router.post("/daily-notes/{note_id}/correct", response_model=NoteResponse,

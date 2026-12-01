@@ -263,6 +263,8 @@ def patch(user, note_id, body):
         if body.content is not None:
             _check_sources(user, body.content, note.child_id)
             note.content = body.content.model_dump(exclude_none=True)
+            if previous_content.get("activity_photo_id"):
+                note.content["activity_photo_id"] = previous_content["activity_photo_id"]
         note.open_checks = remaining
         note.status = "needs_check" if remaining else "draft"
         note.confirmed_at = note.confirmed_by = None
@@ -279,6 +281,35 @@ def patch(user, note_id, body):
         return {"note": view(note)}
 
 
+def set_activity_photo(user, note_id, photo_id):
+    from app import backend
+
+    with store._lock:
+        note = store.state().notes.get(note_id)
+        if note is None or note.org_id != user.org_id:
+            store.deny(user)
+        entry = input_in_scope(user, note.input_id)
+        if note.status == "sent":
+            raise ApiError(409, "INVALID_TRANSITION")
+        if photo_id is not None:
+            day = backend.class_photos.day(user, entry.classroom_id, note.note_date)
+            allowed = any(p["id"] == photo_id and p["status"] in ("ready", "published") and
+                          any(f["child_id"] == note.child_id for f in p["faces"]) for p in day["items"])
+            if not allowed:
+                raise ApiError(422, "VALIDATION_FAILED", field="photo_id")
+        before = note.content.get("activity_photo_id")
+        if photo_id is None:
+            note.content.pop("activity_photo_id", None)
+        else:
+            note.content["activity_photo_id"] = str(photo_id)
+        if before != note.content.get("activity_photo_id"):
+            previous_status = note.status
+            note.status = "needs_check" if note.open_checks else "draft"
+            note.confirmed_at = note.confirmed_by = None
+            record(note, "daily_note_edited", actor_id=user.id, from_status=previous_status)
+        return {"note": view(note)}
+
+
 def correct(user, note_id, body):
     with store._lock:
         note = store.state().notes.get(note_id)
@@ -290,7 +321,10 @@ def correct(user, note_id, body):
         if note.version != body.version:
             raise ApiError(409, "CARD_VERSION_CONFLICT", current_version=note.version)
         _check_sources(user, body.content, note.child_id)
+        photo_id = note.content.get("activity_photo_id")
         note.content = body.content.model_dump(exclude_none=True)
+        if photo_id:
+            note.content["activity_photo_id"] = photo_id
         note.corrected_at = store.now()
         note.version += 1
         record(note, "daily_note_corrected", actor_id=user.id, from_status="sent",
@@ -302,6 +336,8 @@ def view(note):
     result = {k: deepcopy(getattr(note, k)) for k in ("id", "child_id", "note_date", "status", "content", "open_checks", "confirmed_at", "sent_at", "version", "corrected_at")}
     result["content"] = note_content(note.content, {str(r.id): r.__dict__ for r in store.state().requests.values()
                                                   if r.org_id == note.org_id and r.child_id == note.child_id})
+    photo_id = note.content.get("activity_photo_id")
+    result["photos"] = [{"id": photo_id, "file_url": f"/api/v1/class-photos/{photo_id}/file"}] if photo_id else []
     result["supplies_checked_at"] = note.supplies_checked_at
     result["replies"] = [{"request_id": r.id, "body": r.body, "status": r.status, "created_at": r.created_at}
                          for r in sorted(store.state().requests.values(), key=lambda r: (r.created_at, r.id))

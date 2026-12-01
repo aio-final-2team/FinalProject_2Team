@@ -150,6 +150,8 @@ def view(note, *, connection=None, requests=None):
                 {"org": note["org_id"], "child": note["child_id"]}).mappings()}
     result["content"] = note_content(note["content"], {key: r for key, r in requests.items()
                                                     if r["child_id"] == note["child_id"]})
+    photo_id = note["content"].get("activity_photo_id")
+    result["photos"] = [{"id": photo_id, "file_url": f"/api/v1/class-photos/{photo_id}/file"}] if photo_id else []
     result["replies"] = [{"request_id": r["id"], **{k: r[k] for k in ("body", "status", "created_at")}}
                          for r in sorted(requests.values(), key=lambda r: (r["created_at"], r["id"]))
                          if r["source_note_id"] == note["id"] and r["child_id"] == note["child_id"]]
@@ -275,13 +277,15 @@ def patch(user, note_id, body):
         remaining = [c for c in note["open_checks"] if c["id"] not in body.resolved_checks]
         if body.confirm and remaining:
             raise ApiError(409, "INVALID_TRANSITION", open_checks=remaining)
+        new_content = body.content.model_dump(mode="json", exclude_none=True) if body.content is not None else note["content"]
+        if body.content is not None and note["content"].get("activity_photo_id"):
+            new_content["activity_photo_id"] = note["content"]["activity_photo_id"]
         updated = connection.execute(text("""
             UPDATE daily_notes SET content=CAST(:content AS jsonb), open_checks=CAST(:checks AS jsonb),
                 status=:status, confirmed_by=:actor, confirmed_at=:at
             WHERE id=:id AND org_id=:org RETURNING *
         """), {"id": note_id, "org": user.org_id, "checks": json.dumps(remaining),
-               "content": json.dumps(body.content.model_dump(mode="json", exclude_none=True)
-                                     if body.content is not None else note["content"]),
+               "content": json.dumps(new_content),
                "status": "ready" if body.confirm else ("needs_check" if remaining else "draft"),
                "actor": user.id if body.confirm else None, "at": datetime.now(KST) if body.confirm else None}).mappings().one()
         if updated["content"] != note["content"]:
@@ -292,6 +296,43 @@ def patch(user, note_id, body):
             record(connection, updated, "checked", actor_id=user.id, from_status="needs_check")
         if body.confirm:
             record(connection, updated, "daily_note_confirmed", actor_id=user.id, from_status=note["status"])
+        return {"note": view(updated, connection=connection)}
+
+
+def set_activity_photo(user, note_id, photo_id):
+    with transaction() as connection:
+        scoped = scope.note_in_scope(user, note_id, connection=connection)
+        row = connection.execute(text("""
+            SELECT n.*, i.classroom_id FROM daily_notes n JOIN daily_note_inputs i
+              ON (i.id,i.org_id)=(n.input_id,n.org_id)
+            WHERE n.id=:id AND n.org_id=:org FOR UPDATE OF n
+        """), {"id": note_id, "org": user.org_id}).mappings().one()
+        if row["status"] == "sent":
+            raise ApiError(409, "INVALID_TRANSITION")
+        if photo_id is not None:
+            allowed = connection.scalar(text("""
+                SELECT EXISTS (SELECT 1 FROM class_photos p JOIN class_photo_faces f
+                  ON (f.photo_id,f.org_id)=(p.id,p.org_id)
+                  WHERE p.id=:photo AND p.org_id=:org AND p.classroom_id=:class
+                    AND p.taken_on=:date AND p.status IN ('ready','published') AND f.child_id=:child)
+            """), {"photo": photo_id, "org": user.org_id, "class": row["classroom_id"],
+                   "date": row["note_date"], "child": scoped["child_id"]})
+            if not allowed:
+                raise ApiError(422, "VALIDATION_FAILED", field="photo_id")
+        content = dict(row["content"])
+        before = content.get("activity_photo_id")
+        if photo_id is None:
+            content.pop("activity_photo_id", None)
+        else:
+            content["activity_photo_id"] = str(photo_id)
+        if before == content.get("activity_photo_id"):
+            return {"note": view(row, connection=connection)}
+        updated = connection.execute(text("""
+            UPDATE daily_notes SET content=CAST(:content AS jsonb), status=:status,
+              confirmed_by=NULL, confirmed_at=NULL WHERE id=:id AND org_id=:org RETURNING *
+        """), {"content": json.dumps(content), "status": "needs_check" if row["open_checks"] else "draft",
+               "id": note_id, "org": user.org_id}).mappings().one()
+        record(connection, updated, "daily_note_edited", actor_id=user.id, from_status=row["status"])
         return {"note": view(updated, connection=connection)}
 
 
@@ -324,11 +365,14 @@ def correct(user, note_id, body):
             raise ApiError(409, "CARD_VERSION_CONFLICT", current_version=note["version"])
         _check_sources(user, body.content, note["child_id"], connection)
         now = datetime.now(KST)
+        content = body.content.model_dump(mode="json", exclude_none=True)
+        if note["content"].get("activity_photo_id"):
+            content["activity_photo_id"] = note["content"]["activity_photo_id"]
         updated = connection.execute(text("""
             UPDATE daily_notes SET content=CAST(:content AS jsonb), corrected_at=:now, version=version+1
             WHERE id=:id AND org_id=:org RETURNING *
         """), {"id": note_id, "org": user.org_id, "now": now,
-               "content": json.dumps(body.content.model_dump(mode="json", exclude_none=True))}).mappings().one()
+               "content": json.dumps(content)}).mappings().one()
         record(connection, updated, "daily_note_corrected", actor_id=user.id, from_status="sent",
                reason_text=body.reason_text, version=updated["version"])
         _notify_guardians(connection, updated, "note_corrected",

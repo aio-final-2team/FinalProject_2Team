@@ -27,5 +27,9 @@ export function useClassPhotos(cid: string, date: string) {
   const assign = useMutation({ mutationFn: (v: { photo: string; face: string; child: string | null }) =>
     api(`/api/v1/class-photos/${v.photo}/faces/${v.face}`, { method: "PATCH", body: JSON.stringify({ child_id: v.child }) }), onSuccess: refresh });
   const publish = useMutation({ mutationFn: (ids: string[]) => api(`${path}/publish?taken_on=${date}`, { method: "POST", body: JSON.stringify({ photo_ids: ids }) }), onSuccess: refresh });
-  return { day, upload, assign, publish };
+  const suggest = useMutation({ mutationFn: (body: { photo_ids: string[]; teacher_activity: string; observation: string }) =>
+    api<{ text: string; photo_ids: string[]; source: "teacher_record" }>(`${path}/activity-suggestion`, {
+      method: "POST", body: JSON.stringify({ ...body, taken_on: date }),
+    }) });
+  return { day, upload, assign, publish, suggest };
 }

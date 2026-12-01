@@ -1,6 +1,7 @@
 """78~83번 API: 교사 사진 정리·얼굴 확인·공개와 내 아이 사진이에요."""
 
 from datetime import date
+import json
 from uuid import UUID
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Request
@@ -11,13 +12,15 @@ from starlette.formparsers import MultiPartException
 
 from app import backend
 from app.api.routes.feed import OpenPhotoResponse, uploads
-from app.api.schemas.class_photos import AssignmentResult, FaceAssignment, PhotoDay, PhotoList, PublishPhotos
+from app.api.schemas.class_photos import (ActivitySuggestionIn, ActivitySuggestionOut, AssignmentResult,
+                                          FaceAssignment, PhotoDay, PhotoList, PublishPhotos)
 from app.api.schemas.common import errors
 from app.core import class_photos as rules, jobs, media
 from app.core.auth import CurrentUser, current_user, require_roles
 from app.core.consents import require_complete
 from app.core.constants import MAX_PHOTO_BYTES, MAX_CLASS_PHOTOS
 from app.core.errors import ApiError
+from agents.llm import ModelError, OpenAIModel
 
 router = APIRouter(tags=["교사 사진 정리"])
 MAX_BODY = MAX_CLASS_PHOTOS * MAX_PHOTO_BYTES + 1024 * 1024
@@ -83,6 +86,32 @@ def assign(photo_id: UUID, face_id: UUID, body: FaceAssignment,
 def publish(classroom_id: UUID, taken_on: date, body: PublishPhotos,
             user: CurrentUser = Depends(require_roles("teacher", "director"))):
     return backend.class_photos.publish(user, classroom_id, taken_on, body.photo_ids)
+
+
+@router.post("/classrooms/{classroom_id}/class-photos/activity-suggestion", response_model=ActivitySuggestionOut,
+             responses=errors(401, 403, 404, 422, 503))
+def activity_suggestion(classroom_id: UUID, body: ActivitySuggestionIn,
+                        user: CurrentUser = Depends(require_roles("teacher"))):
+    """사진은 교사가 확인한 참조로만 쓴다. 활동 사실은 교사의 글에서만 가져온다."""
+    require_complete(user)
+    items = backend.class_photos.day(user, classroom_id, body.taken_on)["items"]
+    allowed = {item["id"] for item in items if item["status"] in ("ready", "published")}
+    if len(set(body.photo_ids)) != len(body.photo_ids) or not set(body.photo_ids) <= allowed:
+        raise ApiError(422, "VALIDATION_FAILED", field="photo_ids")
+    system = ("당신은 유치원 교사의 활동 기록 문장을 다듬습니다. JSON {\"text\":\"...\"}만 답하세요. "
+              "교사가 쓴 활동·관찰 사실만 사용하고 새 활동, 감정, 발달 평가, 아이 이름을 만들지 마세요. "
+              "사진은 얼굴 분류만 확인됐으며 활동 내용은 판별되지 않았습니다. 사진에서 활동을 추측하지 마세요. "
+              "짧고 자연스러운 한국어 알림장 문장으로 쓰세요.")
+    prompt = json.dumps({"teacher_activity": body.teacher_activity, "observation": body.observation,
+                         "reviewed_photo_count": len(body.photo_ids)}, ensure_ascii=False)
+    try:
+        answer = OpenAIModel("DOCUMENT").json(system, prompt)
+    except ModelError as error:
+        raise ApiError(503, "UPSTREAM_UNAVAILABLE") from error
+    text = answer.get("text") if isinstance(answer, dict) else None
+    if not isinstance(text, str) or not 1 <= len(text.strip()) <= 2000:
+        raise ApiError(503, "UPSTREAM_UNAVAILABLE")
+    return {"text": text.strip(), "photo_ids": body.photo_ids, "source": "teacher_record"}
 
 
 @router.get("/class-photos", response_model=PhotoList, responses=errors(401, 403))

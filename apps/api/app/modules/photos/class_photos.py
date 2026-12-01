@@ -176,5 +176,12 @@ def file(user, photo_id):
         rows = faces_of(connection, user.org_id, [photo_id])
         children, _ = context(connection, user.org_id)
         if user.role == "parent" and not rules.can_receive(user, photo, rows, children):
-            raise ApiError(404, "NOT_FOUND")
+            note_access = connection.scalar(text("""
+                SELECT EXISTS (SELECT 1 FROM daily_notes n JOIN child_guardians g
+                  ON (g.child_id,g.org_id)=(n.child_id,n.org_id)
+                  WHERE n.org_id=:org AND n.status='sent' AND g.user_id=:user
+                    AND n.content->>'activity_photo_id'=:photo)
+            """), {"org": user.org_id, "user": user.id, "photo": str(photo_id)})
+            if not note_access:
+                raise ApiError(404, "NOT_FOUND")
         return photo

@@ -74,3 +74,17 @@ class AssignmentResult(FaceAssignment):
 class PublishPhotos(BaseModel):
     model_config = ConfigDict(extra="forbid")
     photo_ids: list[UUID] = Field(min_length=1, max_length=MAX_CLASS_PHOTOS)
+
+
+class ActivitySuggestionIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    taken_on: date
+    photo_ids: list[UUID] = Field(min_length=1, max_length=MAX_CLASS_PHOTOS)
+    teacher_activity: str = Field(min_length=1, max_length=2000)
+    observation: str = Field(default="", max_length=2000)
+
+
+class ActivitySuggestionOut(BaseModel):
+    text: str = Field(min_length=1, max_length=2000)
+    photo_ids: list[UUID]
+    source: Literal["teacher_record"] = "teacher_record"

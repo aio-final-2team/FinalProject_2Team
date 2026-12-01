@@ -343,6 +343,13 @@ class NoteContentOut(BaseModel):
     items: list[NoteLineOut]
 
 
+class NotePhotoOut(BaseModel):
+    id: UUID
+    file_url: str
+    role: Literal["activity"] = "activity"
+    review_status: Literal["confirmed"] = "confirmed"
+
+
 class NoteReplyAccepted(BaseModel):
     request_id: UUID
 
@@ -363,6 +370,7 @@ class NoteView(BaseModel):
     note_date: date
     status: Literal["draft", "needs_check", "ready", "sent"]
     content: NoteContentOut
+    photos: list[NotePhotoOut] = Field(default_factory=list)
     open_checks: list[OpenCheck]
     confirmed_at: datetime | None
     sent_at: datetime | None
