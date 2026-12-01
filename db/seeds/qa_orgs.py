@@ -11,6 +11,8 @@ from sqlalchemy import text
 from app.core import media
 from app.core.consultation_video import new_room
 from app.core.config import settings
+from app.core.consents import required_items
+from app.core.constants import CONSENT_VERSION
 from app.core.db import transaction
 from app.core.qa_orgs import QA_ORGS, qa_id
 from app.mock import seed
@@ -142,6 +144,15 @@ def photos(connection, org):
                       password=settings.qa_password)
 
 
+def consents(connection, org):
+    """약관 판이 바뀌어도 이미 만든 QA 원 계정이 새 판 동의를 갖게 해요. 없는 행만 더해요."""
+    for role in ("parent", "teacher", "director"):
+        for item in required_items(role):
+            connection.execute(text("""INSERT INTO user_consents(org_id,user_id,item,terms_version)
+                SELECT org_id,id,:item,:version FROM users WHERE org_id=:org AND role=:role ON CONFLICT DO NOTHING"""),
+                {"org": qa_id(org["tag"], seed.ORG), "role": role, "item": item, "version": CONSENT_VERSION})
+
+
 def seed_qa_orgs(connection):
     if not settings.qa_tools:
         return
@@ -154,6 +165,7 @@ def seed_qa_orgs(connection):
         if connection.scalar(text("SELECT EXISTS(SELECT 1 FROM organizations WHERE id=:id)"),
                              {"id": qa_id(org["tag"], seed.ORG)}):
             photos(connection, org)
+            consents(connection, org)
             continue
         if source is None:
             source = template(connection)

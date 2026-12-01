@@ -100,6 +100,23 @@ def test_five_orgs_match_seed_and_second_boot_preserves_edits(client, qa_db):
     assert snapshot(seed.ORG) == demo
 
 
+def test_existing_qa_org_gets_new_terms_consents_on_next_boot(client, qa_db):
+    # 약관 판이 바뀐 뒤 다시 켜도 이미 있는 QA 원 계정은 동의 화면 없이 들어가야 해요.
+    org = qa_id("sj", seed.ORG)
+    count = "SELECT count(*) FROM user_consents WHERE org_id=:org"
+    with transaction() as connection:
+        before = connection.scalar(text(count), {"org": org})
+        connection.execute(text("DELETE FROM user_consents WHERE org_id=:org"), {"org": org})
+    for role in ("parent01", "teacher01"):
+        headers = login(client, "sj", role)
+        assert client.get(BASE + "/consents", headers=headers).json()["complete"] is False
+    with transaction() as connection:
+        qa_orgs.seed_qa_orgs(connection)
+        assert connection.scalar(text(count), {"org": org}) == before
+    for role in ("parent01", "teacher01"):
+        assert client.get(BASE + "/consents", headers=login(client, "sj", role)).json()["complete"] is True
+
+
 def test_login_sees_own_children_and_rejects_other_orgs(client, qa_db):
     headers = login(client)
     own = client.get(f"{BASE}/classrooms/{qa_id('sj', seed.CLASS_STAR)}/children", headers=headers)
