@@ -1,11 +1,12 @@
 """고정 초안 검사 실험이 입력을 고정하고 호출 상한을 지키는지 확인한다."""
 
+import hashlib
 import json
 
 import pytest
 
 from agents.llm import OpenAIModel
-from tools.eval_checker_fixed import CappedChecker, CASES, MAX_CALLS, experiment_plan
+from tools.eval_checker_fixed import CappedChecker, CASES, MAX_CALLS, ROOT, experiment_plan
 
 
 def test_plan_uses_all_six_runs_and_stays_within_cap():
@@ -16,6 +17,20 @@ def test_plan_uses_all_six_runs_and_stays_within_cap():
     assert all(len(drafts[case]) == 8 for case in CASES)
     assert all(len({row["source"] for row in drafts[case]}) == 6 for case in CASES)
     assert sum(bool(row["lines"]) for row in drafts["ND-15"]) == 4
+
+
+@pytest.mark.parametrize(("version", "revision", "expected_sha"), [
+    ("v0.3", "c33530da550c754c61b97c71b21c074d9984bc8b",
+     "3b9421f756d9dc3de69135cb93095f7d2bd513dc08f792881d08717ff90a2365"),
+    ("v0.4", "aba850d1b13c6ecee33ffa3beff6999066e667ff",
+     "6b99790312f42d7bca29dbaaded51ebe439d678c7a6b3cdb795a48408b556005"),
+])
+def test_fixed_checker_versions_match_original_git_blobs(version, revision, expected_sha):
+    path = ROOT / "data/evaluation/daily_note/checker_versions" / f"checker_{version}.md"
+    raw = path.read_text(encoding="utf-8")
+    assert raw.splitlines()[0] == f"<!-- original commit: {revision} -->"
+    frozen = raw.partition("\n")[2]
+    assert hashlib.sha256(frozen.encode()).hexdigest() == expected_sha
 
 
 def test_condition_a_removes_only_date(monkeypatch):

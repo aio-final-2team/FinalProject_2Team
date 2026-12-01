@@ -3,7 +3,6 @@
 import argparse
 import hashlib
 import json
-import subprocess
 import sys
 from pathlib import Path
 from unittest.mock import patch
@@ -29,12 +28,14 @@ def checker_section(raw: str) -> str:
 
 
 def prompt_versions() -> dict[str, str]:
-    def at(ref):
-        return subprocess.check_output(
-            ["git", "show", f"{ref}:agents/prompts/checker.md"], cwd=ROOT, text=True)
+    def fixed_version(version: str) -> str:
+        path = ROOT / "data/evaluation/daily_note/checker_versions" / f"checker_{version}.md"
+        raw = path.read_text(encoding="utf-8")
+        # 첫 줄은 원본 커밋을 추적하기 위한 메타데이터다.
+        return raw.partition("\n")[2]
 
-    return {"A": checker_section(at("c33530d")),
-            "B": checker_section(at("aba850d")),
+    return {"A": checker_section(fixed_version("v0.3")),
+            "B": checker_section(fixed_version("v0.4")),
             "C": checker_section((ROOT / "agents/prompts/checker.md").read_text(encoding="utf-8"))}
 
 
