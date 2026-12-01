@@ -1,0 +1,348 @@
+"""[TEST] 교사 사진 정리의 같은 HTTP 계약을 mock·임시 DB에서 검사해요."""
+
+from dataclasses import replace
+from io import BytesIO
+from uuid import UUID, uuid4
+
+import numpy as np
+from fastapi.testclient import TestClient
+from PIL import Image
+import pytest
+from sqlalchemy import text
+
+from agents.photos.faces import Face
+from agents.photos import org_model
+from app import backend
+from app.core import class_photos as rules, jobs, media
+from app.core.auth import issue_token
+from app.core.constants import CONSENT_VERSION, MAX_PHOTO_BYTES
+from app.core.db import transaction
+from app.mock import seed, store
+
+BASE = "/api/v1"
+ROOT = f"{BASE}/classrooms/{seed.CLASS_STAR}/class-photos"
+DAY = "2026-11-30"
+OTHER = seed.demo_id("503")
+PHOTO = seed.profile_photo(seed.CHILD).read_bytes()
+VECTORS = np.eye(512)
+DETECT = rules.faces.detect
+
+
+def encoded_photo(kind):
+    output = BytesIO()
+    with Image.open(BytesIO(PHOTO)) as image:
+        image.save(output, kind)
+    return output.getvalue()
+
+
+@pytest.fixture(params=["mock", "db"])
+def photo_env(request, monkeypatch, tmp_path):
+    monkeypatch.setenv("PHOTO_AI_BACKEND", "fixture")
+    monkeypatch.setattr(media, "settings", replace(media.settings, media_dir=str(tmp_path)))
+    monkeypatch.setattr(jobs, "settings", replace(jobs.settings, run_in="api"))
+    if request.param == "db":
+        request.getfixturevalue("seeded_db")
+        from app.core import users
+        from app.modules.consents import consents
+        from app.modules.photos import class_photos
+    else:
+        store.reset()
+        users = store
+        from app.mock import consents, class_photos
+    for name, module in (("users", users), ("consents", consents), ("class_photos", class_photos)):
+        monkeypatch.setattr(backend, name, module)
+    monkeypatch.setattr(rules.faces, "detect", lambda data: [Face([20, 20, 130, 150], .99, VECTORS[0])])
+    for child, embedding in ((seed.CHILD, VECTORS[0]), (OTHER, VECTORS[1]), (seed.CHILD_OTHER, VECTORS[2])):
+        if request.param == "mock":
+            for g in store.state().face_gallery.values():
+                if g["child_id"] == child:
+                    g["embedding"] = rules.pack(embedding)
+        else:
+            with transaction() as connection:
+                connection.execute(text("UPDATE face_gallery SET embedding=:emb WHERE child_id=:child"),
+                                   {"emb": rules.pack(embedding), "child": child})
+    from app import main
+    monkeypatch.setattr(main, "settings", replace(main.settings, data_backend="mock"))
+    with TestClient(main.app) as client:
+        yield request.param, client
+    org_model.forget(seed.ORG)
+
+
+def auth(user=seed.TEACHER):
+    return {"Authorization": "Bearer " + issue_token(backend.users.get_user(user))}
+
+
+def upload(env, count=1, data=PHOTO, actor=seed.TEACHER):
+    return env[1].post(ROOT, params={"taken_on": DAY}, headers=auth(actor),
+                       files=[("files", ("[TEST].jpg", data, "image/jpeg")) for _ in range(count)])
+
+
+def listing(env):
+    response = env[1].get(ROOT, params={"taken_on": DAY}, headers=auth())
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+def created(env):
+    response = upload(env)
+    assert response.status_code == 201, response.text
+    return next(p for p in listing(env)["items"] if p["id"] == response.json()["items"][0]["id"])
+
+
+def assign(env, photo, child):
+    return env[1].patch(f"{BASE}/class-photos/{photo['id']}/faces/{photo['faces'][0]['id']}",
+                        json={"child_id": str(child) if child else None}, headers=auth())
+
+
+def publish(env, photos, day=DAY, actor=seed.TEACHER):
+    return env[1].post(ROOT + "/publish", params={"taken_on": day}, headers=auth(actor), json={"photo_ids": photos})
+
+
+def gallery(env, child=seed.CHILD):
+    if env[0] == "mock":
+        return [g for g in store.state().face_gallery.values() if g["child_id"] == child]
+    with transaction() as connection:
+        return [dict(g) for g in connection.execute(text("SELECT * FROM face_gallery WHERE child_id=:child"),
+                                                   {"child": child}).mappings()]
+
+
+def test_class_photo_upload_runs_and_groups_before_teacher_publish(photo_env):
+    response = upload(photo_env)
+    assert response.status_code == 201 and response.json()["items"][0]["status"] == "processing"
+    day = listing(photo_env)
+    assert day["items"][0]["faces"][0]["child_id"] == str(seed.CHILD)
+    assert day["children"] == [{"child_id": str(seed.CHILD), "photo_ids": [day["items"][0]["id"]]}]
+    assert photo_env[1].get(BASE + "/class-photos", headers=auth(seed.PARENT)).json() == {"items": []}
+    assert photo_env[1].get(day["items"][0]["file_url"], headers=auth(seed.PARENT)).status_code == 404
+
+
+def test_class_photo_review_confirm_retrains_next_photo(photo_env, monkeypatch):
+    embedding = .35 * VECTORS[0] + .3 * VECTORS[1] + np.sqrt(1 - .35**2 - .3**2) * VECTORS[3]
+    monkeypatch.setattr(rules.faces, "detect", lambda data: [Face([20, 20, 130, 150], .99, embedding)])
+    photo = created(photo_env)
+    review = listing(photo_env)["review"]
+    assert review and review[0]["candidates"][0]["child_id"] == str(seed.CHILD)
+    assert 0 <= review[0]["candidates"][0]["percent"] <= 100
+    assert photo["faces"][0]["child_id"] is None
+    before = len(gallery(photo_env))
+    assert assign(photo_env, photo, seed.CHILD).status_code == 200
+    assert len(gallery(photo_env)) == before + 1
+    next_photo = created(photo_env)
+    assert next_photo["faces"][0]["decision"] == "auto"
+    assert next_photo["faces"][0]["child_id"] == str(seed.CHILD)
+
+
+def test_class_photo_correction_removes_confirmed_training_and_family_access(photo_env):
+    photo = created(photo_env)
+    assert assign(photo_env, photo, seed.CHILD).status_code == 200
+    assert publish(photo_env, [photo["id"]]).status_code == 200
+    assert photo_env[1].get(photo["file_url"], headers=auth(seed.PARENT)).status_code == 200
+    assert assign(photo_env, photo, None).status_code == 200
+    assert not any(g["source"] == "confirmed" for g in gallery(photo_env))
+    assert photo_env[1].get(photo["file_url"], headers=auth(seed.PARENT)).status_code == 404
+    if photo_env[0] == "mock":
+        events = [e.detail for e in store.state().events if e.action == "class_photo_face_decided"]
+    else:
+        with transaction() as connection:
+            events = list(connection.scalars(text("SELECT detail FROM events WHERE action='class_photo_face_decided' ORDER BY id")))
+    assert events[-1]["before"] == str(seed.CHILD) and events[-1]["child_id"] is None
+
+
+@pytest.mark.parametrize("kind", ["JPEG", "PNG", "WEBP"])
+def test_class_photo_parent_gets_original_with_other_and_unknown_faces(photo_env, monkeypatch, kind):
+    data = encoded_photo(kind)
+    boxes = [[10, 10, 100, 100], [150, 10, 260, 100], [10, 170, 120, 280]]
+    monkeypatch.setattr(rules.faces, "detect", lambda data: [Face(box, .99, VECTORS[i]) for i, box in zip((0, 1, 3), boxes)])
+    response = upload(photo_env, data=data)
+    assert response.status_code == 201, response.text
+    photo = next(p for p in listing(photo_env)["items"] if p["id"] == response.json()["items"][0]["id"])
+    own_face = next(f for f in photo["faces"] if f["child_id"] == str(seed.CHILD))
+    assert assign(photo_env, {**photo, "faces": [own_face]}, OTHER).status_code == 409
+    assert publish(photo_env, [photo["id"]], actor=seed.DIRECTOR).status_code == 200
+    response = photo_env[1].get(photo["file_url"], headers=auth(seed.PARENT))
+    assert response.status_code == 200 and response.headers["cache-control"] == "private, no-store"
+    assert response.content == data
+    assert response.headers["content-type"] == f"image/{kind.lower()}"
+    assert int(response.headers["content-length"]) == len(data)
+    assert response.headers["x-content-type-options"] == "nosniff"
+    assert response.headers["content-disposition"] == "inline"
+    for actor in (seed.PARENT, seed.PARENT_OTHER, seed.TEACHER, seed.DIRECTOR):
+        response = photo_env[1].get(photo["file_url"], headers=auth(actor))
+        assert response.status_code == 200 and response.content == data
+    family = photo_env[1].get(BASE + "/class-photos", headers=auth(seed.PARENT)).json()["items"]
+    assert len(family) == 1 and "faces" not in family[0] and "storage_path" not in family[0]
+
+
+def test_class_photo_permissions_cover_every_read_and_write(photo_env):
+    photo = created(photo_env)
+    client = photo_env[1]
+    assert upload(photo_env, actor=seed.PARENT).status_code == 403
+    assert upload(photo_env, actor=seed.TEACHER_OTHER).status_code == 404
+    assert client.get(ROOT, params={"taken_on": DAY}, headers=auth(seed.PARENT)).status_code == 403
+    assert client.get(ROOT, params={"taken_on": DAY}, headers=auth(seed.TEACHER_OTHER)).status_code == 404
+    assert publish(photo_env, [photo["id"]], actor=seed.TEACHER_OTHER).status_code == 404
+    face_url = f"{BASE}/class-photos/{photo['id']}/faces/{photo['faces'][0]['id']}"
+    for actor, expected in ((seed.PARENT, 403), (seed.TEACHER_OTHER, 404)):
+        assert client.patch(face_url, headers=auth(actor), json={"child_id": None}).status_code == expected
+    assert client.get(photo["file_url"], headers=auth(seed.TEACHER_OTHER)).status_code == 404
+    assert client.get(photo["file_url"]).status_code == 401
+    foreign = seed.ORG
+    if photo_env[0] == "mock":
+        foreign = uuid4()
+        store.state().users[seed.DIRECTOR].org_id = foreign
+    else:
+        # 같은 원의 자료가 있어도 다른 원 토큰에는 404예요.
+        foreign = uuid4()
+        with transaction() as connection:
+            connection.execute(text("INSERT INTO organizations(id,name) VALUES (:id,'[TEST] 다른 원')"), {"id": foreign})
+            connection.execute(text("INSERT INTO users(id,org_id,role,login_id,display_name,password_hash) "
+                                    "VALUES (:id,:org,'director',:login,'[TEST] 원장','unused')"),
+                               {"id": foreign, "org": foreign, "login": str(foreign)})
+    assert client.get(photo["file_url"], headers=auth(seed.DIRECTOR if photo_env[0] == "mock" else foreign)).status_code == 404
+
+
+def test_class_photo_consent_and_classroom_exclude_faces_and_manual_tags(photo_env):
+    if photo_env[0] == "mock":
+        store.state().consents.pop((seed.ORG, seed.PARENT, "child_face", CONSENT_VERSION))
+    else:
+        with transaction() as connection:
+            connection.execute(text("DELETE FROM user_consents WHERE user_id=:id AND item='child_face'"), {"id": seed.PARENT})
+    photo = created(photo_env)
+    assert all(c["child_id"] != str(seed.CHILD) for f in photo["faces"] for c in f["candidates"])
+    assert photo["faces"][0]["child_id"] != str(seed.CHILD)
+    assert assign(photo_env, photo, seed.CHILD).status_code == 422
+    assert assign(photo_env, photo, seed.CHILD_OTHER).status_code == 422
+
+
+def test_class_photo_upload_checks_entire_batch_and_twenty_photo_limit(photo_env):
+    for count, data in ((21, PHOTO), (1, b"pretend.jpg"), (1, b"\xff\xd8\xffbroken"),
+                        (1, PHOTO + b"x" * MAX_PHOTO_BYTES)):
+        assert upload(photo_env, count=count, data=data).status_code == 422
+        assert listing(photo_env)["items"] == []
+    assert photo_env[1].post(ROOT, params={"taken_on": DAY}, headers=auth()).status_code == 422
+    assert len(upload(photo_env, count=20).json()["items"]) == 20
+
+
+def test_class_photo_publish_is_atomic_and_wrong_day_is_not_visible(photo_env):
+    photo = created(photo_env)
+    assert publish(photo_env, [photo["id"], str(uuid4())]).status_code == 404
+    assert listing(photo_env)["items"][0]["status"] != "published"
+    assert publish(photo_env, [photo["id"]], day="2026-11-29").status_code == 404
+    assert publish(photo_env, [photo["id"]]).status_code == 200
+
+
+def test_class_photo_queue_uses_ids_and_repeated_job_does_not_duplicate_faces(photo_env, monkeypatch):
+    photo = created(photo_env)
+    backend.class_photos.run(UUID(photo["id"]))
+    assert len(listing(photo_env)["items"][0]["faces"]) == 1
+    from fastapi import BackgroundTasks
+    tasks = BackgroundTasks()
+    monkeypatch.setattr(jobs, "settings", replace(jobs.settings, run_in="worker"))
+    jobs.dispatch("class_photo", UUID(photo["id"]), tasks)
+    assert len(tasks.tasks) == 1 and tasks.tasks[0].args == ("class_photo", UUID(photo["id"]))
+    from app import worker
+    queued = []
+    monkeypatch.setattr(worker.class_photo, "apply_async", lambda **kw: queued.append(kw))
+    jobs.publish("class_photo", UUID(photo["id"]))
+    assert queued == [{"args": [photo["id"]], "retry": False}]
+    monkeypatch.setattr(jobs, "settings", replace(jobs.settings, run_in="api"))
+    analyze = rules.analyze
+    def fail(*args):
+        raise RuntimeError("[TEST] 정리 실패")
+    monkeypatch.setattr(rules, "analyze", fail)
+    response = upload(photo_env)
+    assert response.status_code == 201
+    pending_id = response.json()["items"][0]["id"]
+    assert publish(photo_env, [pending_id]).status_code == 409
+    monkeypatch.setattr(rules, "analyze", analyze)
+    if photo_env[0] == "db":
+        assert UUID(pending_id) in backend.class_photos.pending()
+    backend.class_photos.run(UUID(pending_id))
+    assert next(p for p in listing(photo_env)["items"] if p["id"] == pending_id)["status"] != "processing"
+
+
+def test_class_photo_withdraw_erases_gallery_tags_candidates_and_cached_model(photo_env):
+    photo = created(photo_env)
+    assert assign(photo_env, photo, seed.CHILD).status_code == 200
+    assert publish(photo_env, [photo["id"]]).status_code == 200
+    created(photo_env)
+    assert seed.ORG in org_model._cache
+    if photo_env[0] == "mock":
+        backend.class_photos.withdraw(seed.CHILD)
+    else:
+        from app.maintenance.withdraw_child import withdraw
+        withdraw(seed.CHILD, apply=True)
+        from db.seeds.demo import seed_demo
+        with transaction() as connection:
+            seed_demo(connection)
+    assert not gallery(photo_env) and seed.ORG not in org_model._cache
+    assert all(f["child_id"] != str(seed.CHILD) for p in listing(photo_env)["items"] for f in p["faces"])
+    assert photo_env[1].get(photo["file_url"], headers=auth(seed.PARENT)).status_code == 404
+    assert assign(photo_env, photo, OTHER).status_code == 409
+
+
+def test_class_photo_off_backend_leaves_blur_and_unclassified_only(photo_env, monkeypatch):
+    monkeypatch.setenv("PHOTO_AI_BACKEND", "off")
+    monkeypatch.setattr(rules.faces, "detect", DETECT)
+    monkeypatch.setattr(rules.quality, "blur_score", lambda data: 80)
+    photo = created(photo_env)
+    assert photo["status"] == "blurry" and listing(photo_env)["blurry"] == [photo["id"]]
+    assert photo["faces"] == [] and listing(photo_env)["review"] == []
+    assert listing(photo_env)["unclassified"] == [photo["id"]]
+    assert publish(photo_env, [photo["id"]]).status_code == 200
+    assert photo_env[1].get(BASE + "/class-photos", headers=auth(seed.PARENT)).json() == {"items": []}
+
+
+def test_0028_class_photo_migration_roundtrip_constraints_and_seed_isolation(db_engine, alembic_config):
+    from alembic import command
+    from sqlalchemy.exc import IntegrityError
+    from db.seeds.demo import seed_demo
+    from db.seeds.photos import seed_photos
+    from tests.integration.db.test_migrations import schema_dump
+    command.upgrade(alembic_config, "head")
+    command.downgrade(alembic_config, "0027")
+    before = schema_dump()
+    with db_engine.begin() as connection:
+        seed_demo(connection, write_media=False)
+        connection.execute(text("UPDATE children SET photo_scope='org' WHERE id=:id"), {"id": seed.CHILD})
+        legacy = connection.scalar(text("INSERT INTO events(org_id,actor_type,action,detail) "
+            "VALUES (:org,'system','photo_scope_changed','{\"before\":\"family\",\"after\":\"org\"}') RETURNING id"),
+            {"org": seed.ORG})
+    command.upgrade(alembic_config, "0028")
+    with db_engine.begin() as connection:
+        assert not connection.scalar(text("SELECT EXISTS(SELECT 1 FROM information_schema.columns "
+                                          "WHERE table_name='children' AND column_name='photo_scope')"))
+        assert connection.scalar(text("SELECT count(*) FROM events WHERE id=:id"), {"id": legacy}) == 1
+        connection.execute(text("TRUNCATE organizations CASCADE"))
+        seed_demo(connection, write_media=False)
+        original = connection.scalar(text("SELECT count(*) FROM face_gallery"))
+        seed_photos(connection, write_media=False)
+        assert original == 42 == connection.scalar(text("SELECT count(*) FROM face_gallery"))
+        foreign = connection.scalar(text("INSERT INTO organizations(name) VALUES ('[TEST] 다른 원') RETURNING id"))
+        for statement, params in (
+            ("UPDATE face_gallery SET org_id=:value", {"value": foreign}),
+            ("UPDATE face_gallery SET embedding=:value", {"value": b"bad"}),
+            ("UPDATE face_gallery SET source=:value", {"value": "unapproved"}),
+        ):
+            with pytest.raises(IntegrityError), connection.begin_nested():
+                connection.execute(text(statement), params)
+        connection.execute(text("INSERT INTO events(org_id,actor_type,action) VALUES (:org,'system','class_photo_uploaded')"),
+                           {"org": seed.ORG})
+        preserved = ["consultation_mode_changed", "consultation_joined", "neighborhood_shared",
+                     "neighborhood_unshared", "feed_liked", "feed_unliked", "feed_comment_created", "feed_comment_deleted"]
+        for action in preserved:
+            connection.execute(text("INSERT INTO events(org_id,actor_type,action) VALUES (:org,'system',:action)"),
+                               {"org": seed.ORG, "action": action})
+        notice = connection.scalar(text("INSERT INTO notifications(org_id,recipient_id,kind,title,subject_type,subject_id,dedupe_key) "
+            "VALUES (:org,:user,'feed_comment','[TEST] 댓글','feed_post',:post,'[TEST] preserve-comment') RETURNING id"),
+            {"org": seed.ORG, "user": seed.PARENT, "post": seed.demo_id("e05")})
+    command.downgrade(alembic_config, "0027")
+    assert schema_dump() == before
+    with db_engine.begin() as connection:
+        assert set(connection.scalars(text("SELECT action FROM events WHERE action=ANY(:actions)"),
+                                      {"actions": preserved})) == set(preserved)
+        assert connection.scalar(text("SELECT subject_type FROM notifications WHERE id=:id"), {"id": notice}) == "feed_post"
+        assert set(connection.scalars(text("SELECT photo_scope FROM children"))) == {"family"}
+        with pytest.raises(IntegrityError), connection.begin_nested():
+            connection.execute(text("UPDATE children SET photo_scope='public'"))
+    command.upgrade(alembic_config, "head")

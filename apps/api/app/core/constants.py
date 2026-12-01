@@ -5,6 +5,7 @@ from app.core.schedule import KST
 CONSENT_VERSION = "2026-12-01"
 
 NOTIFICATION_TITLES = {
+    "photo_face_candidate": "혹시 우리 아이인가요?",
     "needs_info": "정보가 더 필요해요", "new_card": "새 카드가 왔어요",
     "urgent_complaint": "긴급 민원", "uncertain_complaint": "AI 판단 불확실 민원",
     "director_report": "원장 보고 카드", "on_hold": "확인이 늦어지고 있어요",
@@ -89,4 +90,5 @@ MAX_AUDIO_BYTES = 25 * 1024 * 1024
 MAX_DOCUMENT_BYTES = 2 * 1024 * 1024
 DOCUMENT_SIZE_MESSAGE = "자료 파일은 2MiB 이하여야 해요."
 MAX_PHOTOS = 10
+MAX_CLASS_PHOTOS = 20
 MAX_POST_BYTES = MAX_PHOTOS * MAX_PHOTO_BYTES + 1024 * 1024

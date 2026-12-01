@@ -10,8 +10,6 @@ from pydantic import BaseModel, ConfigDict, Field, StrictBool
 from app.api.schemas.common import Page
 from app.core.constants import MAX_PHOTOS
 
-PhotoScope = Literal["family", "class", "org"]
-
 
 class PostUpload(BaseModel):
     body: str = Field(min_length=1, max_length=2000)
@@ -26,6 +24,20 @@ class PhotoView(BaseModel):
     size_bytes: int
     created_at: datetime
     file_url: str
+    blurry: bool = False
+    similar_photo_ids: list[UUID] = []
+
+
+class FaceReview(BaseModel):
+    face_id: UUID
+    box: list[float]
+    child_id: UUID
+    percent: int
+
+
+class FaceConfirmation(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    confirmed: bool
 
 
 class Engagement(BaseModel):
@@ -82,15 +94,6 @@ class NeighborhoodPost(Engagement):
 
 class NeighborhoodList(Page):
     items: list[NeighborhoodPost]
-
-
-class ScopePatch(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    photo_scope: PhotoScope
-
-
-class ScopeResponse(ScopePatch):
-    child_id: UUID
 
 
 class CommentBody(BaseModel):

@@ -24,18 +24,13 @@ def test_feed_revision_backfill_constraints_and_previous_revision_roundtrip(db_e
     with db_engine.begin() as connection:
         assert dict(catalog(connection)) == HEAD_CATALOG
         assert dict(connection.execute(text("SELECT * FROM children WHERE id=:id"),
-                                       {"id": seed.CHILD}).mappings().one()) == {**original, "photo_scope": "family",
-                                                                                   "profile_photo_path": None}
-        for invalid in (None, "public", ""):
-            with pytest.raises(IntegrityError), connection.begin_nested():
-                connection.execute(text("UPDATE children SET photo_scope=:scope WHERE id=:id"),
-                                   {"id": seed.CHILD, "scope": invalid})
+                                       {"id": seed.CHILD}).mappings().one()) == {**original, "profile_photo_path": None}
+        assert not connection.scalar(text("SELECT EXISTS(SELECT 1 FROM information_schema.columns "
+                                          "WHERE table_name='children' AND column_name='photo_scope')"))
         seed_demo(connection)
-        # 재시드는 가족이 바꾼 공개 범위·삭제 상태를 되돌리지 않아요.
-        connection.execute(text("UPDATE children SET photo_scope='org' WHERE id=:id"), {"id": seed.CHILD})
+        # 재시드는 삭제 상태를 되돌리지 않아요.
         connection.execute(text("UPDATE feed_posts SET deleted_at=now() WHERE id=:id"), {"id": seed.demo_id("e01")})
         seed_demo(connection)
-        assert connection.scalar(text("SELECT photo_scope FROM children WHERE id=:id"), {"id": seed.CHILD}) == "org"
         assert connection.scalar(text("SELECT deleted_at FROM feed_posts WHERE id=:id"), {"id": seed.demo_id("e01")})
         other = connection.scalar(text("INSERT INTO organizations(name) VALUES ('[TEST] 다른 원') RETURNING id"))
         for statement, values in (
@@ -85,28 +80,24 @@ def test_seed_upgrade_matches_fresh_db_and_mock_and_restores_missing_files(db_en
 
     monkeypatch.setattr(media, "settings", replace(media.settings, media_dir=str(tmp_path)))
     store.reset()
-    mock_scopes = {c: store.state().children[c].photo_scope for c in seed.PHOTO_SCOPES}
     mock_total = mock_feed.album(store.get_user(seed.DIRECTOR), "org", seed.ORG, None, 1, 100, "-created_at")["total"]
 
     def snapshot():
-        with db_engine.connect() as connection:
-            scopes = dict(connection.execute(text("SELECT id,photo_scope FROM children WHERE id=ANY(:ids)"),
-                                             {"ids": list(seed.PHOTO_SCOPES)}).all())
         total = db_feed.album(users.get_user(seed.DIRECTOR), "org", seed.ORG, None, 1, 100, "-created_at")["total"]
-        return scopes, total
+        return total
 
     command.upgrade(alembic_config, "head")
     with db_engine.begin() as connection:
         connection.execute(text("TRUNCATE organizations CASCADE"))
         seed_demo(connection)
-    assert snapshot() == (mock_scopes, mock_total)
+    assert snapshot() == mock_total
     command.downgrade(alembic_config, "0009")
     with db_engine.begin() as connection:
         seed_demo(connection)
     command.upgrade(alembic_config, "head")
     with db_engine.begin() as connection:
         seed_demo(connection)
-    assert snapshot() == (mock_scopes, mock_total)
+    assert snapshot() == mock_total
     photo_path = media.path(f"{seed.FEED_PHOTOS[0][0]}.jpg")
     photo_path.unlink()
     with db_engine.begin() as connection:

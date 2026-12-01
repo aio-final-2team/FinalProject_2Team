@@ -14,7 +14,7 @@ from app.core import media
 from app.core.errors import ApiError
 
 PHOTO_SECONDS, TRANSITION_SECONDS, MAX_PHOTOS = 2.5, 0.5, 12
-EXPIRED = "사진 공개 상태가 바뀌었어요. 영상을 다시 만들어 주세요."
+EXPIRED = "사진이 지워졌거나 볼 수 없게 됐어요. 영상을 다시 만들어 주세요."
 FAILED = "영상을 만들지 못했어요. 다시 만들어 주세요."
 log = logging.getLogger(__name__)
 
@@ -22,7 +22,7 @@ log = logging.getLogger(__name__)
 def guardian(user, child):
     if child is None or child["org_id"] != user.org_id:
         raise ApiError(404, "NOT_FOUND")
-    backend.feed.photo_scope(user, child["id"])
+    backend.feed.guardian_check(user, child["id"])
 
 
 @contextmanager
@@ -36,7 +36,7 @@ def sources(row, viewer=None):
     author = backend.users.get_user(row["requester_id"])
     if author is None or not author.is_active or author.org_id != row["org_id"]:
         raise ApiError(404, "NOT_FOUND")
-    backend.feed.photo_scope(author, row["child_id"])
+    backend.feed.guardian_check(author, row["child_id"])
     paths = []
     for photo_id in row["photo_ids"]:
         photo = backend.feed.file(author, photo_id)

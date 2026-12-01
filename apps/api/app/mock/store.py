@@ -59,7 +59,6 @@ class Child:
     classroom_id: UUID
     display_name: str
     guardian_ids: list[UUID]
-    photo_scope: str = "family"
 
     @property
     def profile_photo(self):
@@ -199,6 +198,9 @@ class _State:
         self.daily_records = {}
         self.feed_posts = {}
         self.feed_photos = {}
+        self.class_photos = {}
+        self.class_photo_faces = {}
+        self.face_gallery = {}
         self.feed_likes = {}
         self.feed_comments = {}
         self.growth_videos = {}

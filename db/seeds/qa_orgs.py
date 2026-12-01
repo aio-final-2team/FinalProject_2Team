@@ -29,6 +29,7 @@ from db.seeds.photos import seed_photos
 DELETE_ORDER = tuple("saved_answer_sources saved_answers notifications events approvals card_evidence "
                      "consultation_notes consultation_bookings consultation_slots memories memory_rules cards request_messages requests "
                      "daily_notes daily_note_inputs daily_records growth_videos feed_likes feed_comments "
+                     "face_gallery class_photo_faces class_photos "
                      "feed_photo_children feed_photos feed_posts meal_photos "
                      "document_classrooms document_chunks documents staff_busy_blocks rooms child_guardians children "
                      "classroom_staff user_consents user_settings users classrooms".split())
@@ -36,7 +37,8 @@ INSERT_ORDER = tuple("organizations classrooms users user_consents user_settings
                      "child_guardians rooms staff_busy_blocks documents document_chunks document_classrooms requests "
                      "request_messages cards card_evidence approvals consultation_slots consultation_bookings consultation_notes memories "
                      "memory_rules saved_answers saved_answer_sources daily_note_inputs daily_notes daily_records "
-                     "events notifications feed_posts feed_photos feed_photo_children meal_photos".split())
+                     "events notifications feed_posts feed_photos feed_photo_children meal_photos growth_videos feed_likes feed_comments "
+                     "class_photos class_photo_faces face_gallery".split())
 UUID_PATTERN = re.compile(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}")
 
 
@@ -80,6 +82,8 @@ def populate(connection, org, source):
     integer_base = (next(i for i, row in enumerate(QA_ORGS) if row["tag"] == tag) + 1) * 10**12
 
     def convert(value, key=""):
+        if isinstance(value, bytes):
+            return "\\x" + value.hex()
         if isinstance(value, UUID):
             return str(qa_id(tag, value))
         if isinstance(value, dict):
@@ -113,6 +117,9 @@ def populate(connection, org, source):
                 row["storage_path"] = f"{row['id']}.{metadata['extension']}"
                 if not media.path(row["storage_path"]).is_file():
                     media.save(data, metadata, file_id=row["id"])
+            if table == "face_gallery" and original["source_face_id"] is None:
+                from uuid import uuid5, NAMESPACE_URL
+                row["id"] = str(uuid5(NAMESPACE_URL, f"{row['org_id']}:{row['child_id']}:{row['source']}"))
             rows.append({"row": json.dumps(row, default=str)})
         if rows:
             conflict = "ON CONFLICT (id) DO NOTHING" if table == "organizations" else ""
