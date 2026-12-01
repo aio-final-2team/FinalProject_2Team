@@ -54,6 +54,24 @@ def validate_covers(ids, photos, org_id, classroom_id, note_date):
                            problem="그 반·그 날짜의 삭제하지 않은 사진을 골라 주세요.")
 
 
+def note_photos(items, photos, org_id, classroom_id, note_date):
+    allowed = {str(p["id"]): p for p in photos if p["org_id"] == org_id and p["classroom_id"] == classroom_id
+               and p["taken_on"] == note_date and p["status"] != "removed"}
+    result, seen = [], set()
+    for item in items:
+        key = str(item.get("cover_photo_id"))
+        if key in allowed and key not in seen:
+            seen.add(key)
+            result.append({"photo_id": allowed[key]["id"], "file_url": f"/api/v1/class-photos/{key}/file",
+                           "caption": item["title"]})
+    return result
+
+
+def activity_evidence(items):
+    # 그래프에는 반 공통 근거만 넘겨요. 사진 ID·얼굴 태그는 넘기지 않아요.
+    return [{key: item[key] for key in ("title", "text", "sources", "confirmed")} for item in items]
+
+
 class ActivitySuggestIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     note_date: date

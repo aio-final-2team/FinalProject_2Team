@@ -212,6 +212,7 @@ def _generate(entry, children, *, regenerated_by=None):
     memos = {memo["child_id"]: memo["memo"] for memo in entry.child_memos}
     memos = daily_records.with_record_memos(entry, memos)
     payload = {"activities": entry.activities, "supplies": entry.supplies, "note_date": entry.note_date,
+               "activity_items": note_activities.activity_evidence(entry.activity_items),
                "memories": load_tones(entry.org_id, entry.author_id),
                "roster_names": [c.display_name for c in children], "children": [],
                "menu": {"document_id": menu.id, "title": menu.title, "text": meal}}
@@ -333,6 +334,9 @@ def view(note):
     result["content"] = note_content(note.content, {str(r.id): r.__dict__ for r in store.state().requests.values()
                                                   if r.org_id == note.org_id and r.child_id == note.child_id})
     result["supplies_checked_at"] = note.supplies_checked_at
+    entry = store.state().note_inputs[note.input_id]
+    result["photos"] = note_activities.note_photos(entry.activity_items, store.state().class_photos.values(),
+                                                 note.org_id, entry.classroom_id, note.note_date)
     result["replies"] = [{"request_id": r.id, "body": r.body, "status": r.status, "created_at": r.created_at}
                          for r in sorted(store.state().requests.values(), key=lambda r: (r.created_at, r.id))
                          if r.org_id == note.org_id and r.child_id == note.child_id and r.source_note_id == note.id]

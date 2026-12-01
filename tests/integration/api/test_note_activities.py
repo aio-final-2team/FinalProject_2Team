@@ -8,18 +8,19 @@ import json
 import sys
 from threading import Event
 from types import SimpleNamespace
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 from PIL import Image
 import pytest
 from sqlalchemy import text
 
 from agents import llm
+from app import backend
 from app.core import media, note_activities as rules
 from app.core.db import transaction
 from app.mock import seed, store
 from tests.integration.api.helpers import BASE, err
-from tests.integration.api.test_daily_notes import batch, note_backend as note_backend
+from tests.integration.api.test_daily_notes import batch, confirm_all, note_backend as note_backend
 from tests.integration.api.test_resources import note_list
 
 
@@ -445,3 +446,115 @@ def test_note_activity_suggest_traces_names_only_and_uses_default_model(client, 
     assert seen["model"] == "[TEST] default-model" and len(traces) == 1
     assert traces[0]["process_inputs"]({"text": "[TEST] 비밀", "images": ["[TEST] 사진"]}) == {}
     assert traces[0]["process_outputs"]({"output": "[TEST] 비밀 답"}) == {}
+
+
+@pytest.fixture
+def note_photo_env(suggest_env, monkeypatch):
+    if suggest_env == "mock":
+        from app.mock import class_photos
+    else:
+        from app.modules.photos import class_photos
+    monkeypatch.setattr(backend, "class_photos", class_photos)
+    return suggest_env
+
+
+def file_photo(mode, **changes):
+    key = suggest_photo(mode, **changes)
+    metadata = media.inspect(media.path(f"[TEST]/{key}.jpg").read_bytes())
+    if mode == "mock":
+        store.state().class_photos[UUID(key)].update(metadata, created_at=store.now())
+    else:
+        with transaction() as connection:
+            connection.execute(text("UPDATE class_photos SET media_type=:media_type,size_bytes=:size_bytes,sha256=:sha256 "
+                                    "WHERE id=:id"), {**metadata, "id": UUID(key)})
+    return key
+
+
+def unlink_guardian(mode, child, guardian):
+    if mode == "mock":
+        store.state().children[child].guardian_ids.remove(guardian)
+    else:
+        with transaction() as connection:
+            connection.execute(text("DELETE FROM child_guardians WHERE child_id=:child AND user_id=:user"),
+                               {"child": child, "user": guardian})
+
+
+def test_note_activity_photos_shared_in_order_only_after_own_child_sent(
+        client, teacher, director, parent, parent_other, note_photo_env):
+    first, second, unused = [file_photo(note_photo_env) for _ in range(3)]
+    items = [item(title="[TEST] 첫 활동", cover_photo_id=second, photo_ids=[first, second, unused]),
+             item(title="[TEST] 다음 활동", cover_photo_id=first),
+             item(title="[TEST] 같은 사진", cover_photo_id=second)]
+    expected = [{"photo_id": key, "file_url": f"{BASE}/class-photos/{key}/file", "caption": title}
+                for key, title in ((second, "[TEST] 첫 활동"), (first, "[TEST] 다음 활동"))]
+    assert submit(client, teacher, activity_items=items).status_code == 202
+    listed = note_list(client, teacher).json()["items"]
+    assert len(listed) == 20 and all(note["photos"] == expected for note in listed)
+    assert all(note["photos"] == expected for note in note_list(client, director).json()["items"])
+    detail = client.patch(f"{BASE}/daily-notes/{listed[0]['id']}", headers=teacher, json={})
+    assert detail.status_code == 200 and detail.json()["note"]["photos"] == expected
+    public_params = {"date": batch()["note_date"]}
+    assert client.get(BASE + "/daily-notes", headers=parent, params=public_params).json()["items"] == []
+    for photo in expected:
+        err(client.get(photo["file_url"], headers=parent), 403, "FORBIDDEN")
+    confirm_all(client, teacher, listed)
+    sent = client.post(BASE + "/daily-notes/send", headers=teacher, json=batch())
+    assert sent.status_code == 200 and sent.json()["sent_count"] == 20
+    public = client.get(BASE + "/daily-notes", headers=parent, params=public_params).json()["items"]
+    assert len(public) == 1 and public[0]["photos"] == expected and public[0]["status"] == "sent"
+    # 다른 아이도 같은 반 발송 묶음이면 같은 대표 사진을 받아요.
+    assert client.get(expected[0]["file_url"], headers=parent_other).status_code == 200
+    for photo in expected:
+        response = client.get(photo["file_url"], headers=parent)
+        original = media.path(f"[TEST]/{photo['photo_id']}.jpg").read_bytes()
+        assert response.status_code == 200 and response.content == original
+        assert response.headers["cache-control"] == "private, no-store"
+        assert int(response.headers["content-length"]) == len(original)
+    err(client.get(f"{BASE}/class-photos/{unused}/file", headers=parent), 403, "FORBIDDEN")
+    # 대표 사진을 발송해도 가정 공개 목록·사진 상태는 바뀌지 않아요.
+    gallery = client.get(BASE + "/class-photos", headers=parent)
+    assert gallery.status_code == 200 and gallery.json()["items"] == []
+    # 같은 반의 다른 아이에게 보냈어도 내 아이가 미발송이면 파일을 열 수 없어요.
+    own_note = public[0]
+    for status in ("ready", "sent"):
+        if note_photo_env == "mock":
+            store.state().notes[UUID(own_note["id"])].status = status
+        else:
+            with transaction() as connection:
+                connection.execute(text("UPDATE daily_notes SET status=:status WHERE id=:id"),
+                                   {"status": status, "id": UUID(own_note["id"])})
+        assert client.get(expected[0]["file_url"], headers=parent).status_code == (403 if status == "ready" else 200)
+    unlink_guardian(note_photo_env, seed.demo_id("503"), seed.PARENT_OTHER)
+    err(client.get(expected[0]["file_url"], headers=parent_other), 403, "FORBIDDEN")
+    assert client.get(BASE + "/daily-notes", headers=parent_other, params=public_params).json()["items"] == []
+    unlink_guardian(note_photo_env, seed.CHILD, seed.PARENT)
+    err(client.get(expected[0]["file_url"], headers=parent), 403, "FORBIDDEN")
+    assert client.get(BASE + "/daily-notes", headers=parent, params=public_params).json()["items"] == []
+
+
+@pytest.mark.parametrize("change", ["removed", "other_date", "other_class"])
+def test_note_activity_photos_drop_deleted_or_out_of_scope_covers_after_send(
+        client, teacher, parent, note_photo_env, change):
+    key = file_photo(note_photo_env)
+    assert submit(client, teacher, activity_items=[item(cover_photo_id=key)]).status_code == 202
+    confirm_all(client, teacher, note_list(client, teacher).json()["items"])
+    assert client.post(BASE + "/daily-notes/send", headers=teacher, json=batch()).status_code == 200
+    field, value = {"removed": ("status", "removed"),
+                    "other_date": ("taken_on", date(2020, 1, 1)),
+                    "other_class": ("classroom_id", seed.CLASS_SUN)}[change]
+    if note_photo_env == "mock":
+        store.state().class_photos[UUID(key)][field] = value
+    else:
+        with transaction() as connection:
+            connection.execute(text(f"UPDATE class_photos SET {field}=:value WHERE id=:id"),
+                               {"value": value, "id": UUID(key)})
+    assert all(note["photos"] == [] for note in note_list(client, teacher).json()["items"])
+    public = client.get(BASE + "/daily-notes", headers=parent, params={"date": batch()["note_date"]}).json()["items"]
+    assert len(public) == 1 and public[0]["photos"] == []
+    err(client.get(f"{BASE}/class-photos/{key}/file", headers=parent),
+        404 if change == "removed" else 403, "NOT_FOUND" if change == "removed" else "FORBIDDEN")
+
+
+def test_note_activity_legacy_notes_have_empty_photos(client, teacher, note_photo_env):
+    assert submit(client, teacher, activities="[TEST] 사진 없는 알림장").status_code == 202
+    assert all(note["photos"] == [] for note in note_list(client, teacher).json()["items"])

@@ -179,14 +179,30 @@ def draft(user, body, background_tasks):
     return draft_view(entry), created
 
 
-def view(note, *, connection=None, requests=None):
+def photos_by_input(connection, org_id, input_ids):
+    entries = connection.execute(text("""SELECT id,classroom_id,note_date,activity_items FROM daily_note_inputs
+        WHERE org_id=:org AND id=ANY(:ids)"""), {"org": org_id, "ids": input_ids}).mappings().all()
+    covers = list({item["cover_photo_id"] for entry in entries for item in entry["activity_items"]
+                   if item.get("cover_photo_id")})
+    photos = connection.execute(text("""SELECT id,org_id,classroom_id,taken_on,status FROM class_photos
+        WHERE org_id=:org AND id=ANY(CAST(:ids AS uuid[])) AND status<>'removed'"""),
+        {"org": org_id, "ids": covers}).mappings().all() if covers else []
+    return {entry["id"]: note_activities.note_photos(entry["activity_items"], photos, org_id,
+                                                   entry["classroom_id"], entry["note_date"]) for entry in entries}
+
+
+def view(note, *, connection=None, requests=None, photos=None):
     result = {name: note[name] for name in ("id", "child_id", "note_date", "status", "content",
                                          "open_checks", "confirmed_at", "sent_at", "version", "corrected_at", "supplies_checked_at")}
-    if requests is None:
+    if requests is None or photos is None:
         with (transaction() if connection is None else nullcontext(connection)) as connection:
-            requests = {str(r["id"]): r for r in connection.execute(text(
-                "SELECT id,type,status,child_id,source_note_id,body,created_at FROM requests WHERE org_id=:org AND child_id=:child"),
-                {"org": note["org_id"], "child": note["child_id"]}).mappings()}
+            if requests is None:
+                requests = {str(r["id"]): r for r in connection.execute(text(
+                    "SELECT id,type,status,child_id,source_note_id,body,created_at FROM requests WHERE org_id=:org AND child_id=:child"),
+                    {"org": note["org_id"], "child": note["child_id"]}).mappings()}
+            if photos is None:
+                photos = photos_by_input(connection, note["org_id"], [note["input_id"]]).get(note["input_id"], [])
+    result["photos"] = photos
     result["content"] = note_content(note["content"], {key: r for key, r in requests.items()
                                                     if r["child_id"] == note["child_id"]})
     result["replies"] = [{"request_id": r["id"], **{k: r[k] for k in ("body", "status", "created_at")}}
@@ -260,7 +276,9 @@ def list_notes(user, note_date, classroom_id, page, size, sort):
             SELECT id,type,status,child_id,source_note_id,body,created_at FROM requests
             WHERE org_id=:org AND (id=ANY(CAST(:ids AS uuid[])) OR source_note_id=ANY(CAST(:notes AS uuid[])))
         """), {"org": user.org_id, "ids": request_ids, "notes": [str(n["id"]) for n in items]}).mappings()}
-        return {"items": [{**view(row, requests=requests), "input_id": row["input_id"]} for row in items],
+        photos = photos_by_input(connection, user.org_id, list({row["input_id"] for row in items}))
+        return {"items": [{**view(row, requests=requests, photos=photos.get(row["input_id"], [])),
+                           "input_id": row["input_id"]} for row in items],
                 "total": total, "page": page, "size": size, "pending_medication_count": pending}
 
 

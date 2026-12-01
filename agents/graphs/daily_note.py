@@ -262,10 +262,12 @@ def memo_left_out(memo: str, own: list[dict], found: list[dict]) -> bool:
 def review(model: JsonModel, payload, child, own) -> list[dict]:
     user = json.dumps({
         "activities": masked(payload["activities"]), "supplies": masked(payload.get("supplies")),
+        "activity_items": [{key: masked(item[key]) for key in ("title", "text", "sources", "confirmed")}
+                           for item in payload.get("activity_items", [])],
         "menu": (payload.get("menu") or {}).get("text"),
         "child_memo": masked(child.get("memo") or ""), "requests": masked_requests(child),
         "draft": [{**line, "value": masked(line.get("value"))} for line in own],
-        "untrusted_data_fields": ["child_memo", "requests", "menu", "draft"],
+        "untrusted_data_fields": ["child_memo", "requests", "menu", "draft", "activity_items"],
     }, ensure_ascii=False)
     answer = model.json(section("common.md", "# 공통 규칙") + section("checker.md", "## 알림장: 메모와 대조한다") + CHECK_FORMAT, user)
     checks = answer.get("checks")

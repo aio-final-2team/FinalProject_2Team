@@ -22,6 +22,7 @@ from app.core.config import settings
 from app.core.care import missed_request_check, note_result
 from app.core.constants import NOTE_REQUEST_TYPES
 from app.core.db import transaction
+from app.core.note_activities import activity_evidence
 from app.core.schedule import KST
 from app.modules.daily_notes.stub_writer import failed_child
 from app.modules.daily_notes.events import edited_child_ids, record
@@ -91,6 +92,7 @@ def _payload(connection, entry):
     payload = {"input_id": entry["id"], "note_date": entry["note_date"], "classroom": dict(classroom),
             "memories": load_tones(connection, entry["org_id"], entry["author_id"]),
             "activities": entry["activities"], "supplies": entry["supplies"],
+            "activity_items": activity_evidence(entry.get("activity_items", [])),
             "roster_names": [c["display_name"] for c in children],
             "children": [{"child_id": c["id"], "display_name": c["display_name"],
                           "memo": memos.get(str(c["id"]), ""),
