@@ -6,8 +6,6 @@ import { useNotes } from "@/api/notes";
 import { useSession } from "@/app/session";
 import { AuthPhoto } from "@/components/AuthPhoto";
 import { NotePhotoImg } from "@/components/NotePhotoImg";
-import { useAiPhotoBatch } from "@/api/virtualPhotos";
-import { useNotePhotoSelection } from "@/features/notes/photos/selection";
 import { SubButton } from "@/components/Dock";
 import { Icon } from "@/components/Icon";
 import { noMd, todayKST } from "@/domain/notes";
@@ -63,11 +61,8 @@ export function SentNote({ state, allSent, sentCount }: { state: NoteState; allS
   const mealNotePhoto = confirmed.find((x) => x.role === "meal") ?? (!hasRole && confirmed.length >= 2 ? confirmed[0] : undefined);
   const notePhoto = confirmed.find((x) => x.role === "activity") ?? (!hasRole ? (confirmed.length >= 2 ? confirmed[1] : confirmed[0]) : undefined);
   /* 이 기기에서 선생님이 확정한 대표 사진(서버 사진 칸이 생기기 전까지) */
-  const [sel] = useNotePhotoSelection(user?.classroom_ids[0], date);
-  const picks = useAiPhotoBatch(date).data;
-  const localRep = sel.confirmed ? picks?.find((p) => p.id === sel.repId) : undefined;
-  const activityUrl = notePhoto?.file_url ?? localRep?.url ?? tempPhoto?.file_url;
-  const isTemp = !notePhoto && !localRep;
+  const activityUrl = notePhoto?.file_url ?? tempPhoto?.file_url;
+  const isTemp = !notePhoto;
 
   return (
     <article aria-label="오늘 알림장" className="overflow-hidden rounded-[24px] bg-card shadow-card">

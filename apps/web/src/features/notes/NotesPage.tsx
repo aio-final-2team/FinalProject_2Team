@@ -16,8 +16,6 @@ import { Sheet } from "@/components/Sheet";
 import { useToast } from "@/components/Toast";
 import { useAllCards } from "@/api/cards";
 import { COMMON_KEYS, NOTE_STATUS, checkTitle, dateLabel, itemLabel, nameI, noMd, todayKST, type DailyNote, type NoteItem } from "@/domain/notes";
-import { PhotoSuggestions } from "./PhotoSuggestions";
-import { PhotoOrganizer } from "./photos/PhotoOrganizer";
 import { ConfirmedPhotos } from "./photos/ConfirmedPhotos";
 import { RecordSheet } from "@/features/records/RecordSheet";
 import { useRecords } from "@/features/records/store";
@@ -179,7 +177,7 @@ function Compose({ onStarted }: { onStarted: (id: string) => void }) {
       ) : (
         <p className="mt-1.5 px-1 text-caption text-ink2">관찰 기록이 없는 아이는 이 한 줄이 알림장의 중심이 돼요</p>
       )}
-      <PhotoSuggestions inline />
+      <p className="mt-2 px-1 text-caption text-ink2">사진이 없는 날은 활동을 한 줄 적어 초안을 만들 수 있어요.</p>
 
       {/* 2. 선택: 가정에서 준비할 것 */}
       <Label right={<span className="rounded-full bg-fill px-2 py-0.5 text-caption font-bold text-ink2">선택</span>}>가정에서 준비할 것</Label>
@@ -187,7 +185,7 @@ function Compose({ onStarted }: { onStarted: (id: string) => void }) {
       {(activities || supplies) && <p className="mt-1.5 px-1 text-caption text-ink2">적은 내용은 이 기기에 임시 저장돼요</p>}
 
       {/* 3. 선택: 오늘 사진 (사진 AI 정리, 대표 사진 2장) */}
-      <PhotoOrganizer cid={cid} date={date} />
+      <Link to="/teacher/photos" className="mt-4 block rounded-lg bg-tint p-4 text-accent-ink"><b>오늘 사진 정리하기</b><span className="mt-1 block text-footnote">사진 올리기 · 아이 확인 · 가정에 공개 · 활동 글 가져오기</span></Link>
 
       {/* 4. 이미 쌓인 것: 관찰 기록 (한 줄 요약) */}
       <Link to="/teacher/notes?tab=records" className="mt-5 flex items-center gap-3 rounded-lg bg-card p-3 shadow-card active:scale-[.99]">
