@@ -17,6 +17,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import date
 from pathlib import Path
 
+from agents.dates import date_facts
 from agents.guardrails.sensitive import mask_sensitive
 from agents.llm import JsonModel, ModelError, OpenAIModel, feature, keep_trace
 
@@ -266,11 +267,14 @@ def memo_left_out(memo: str, own: list[dict], found: list[dict]) -> bool:
 def review(model: JsonModel, payload, child, own) -> list[dict]:
     note_date = payload["note_date"]
     weekday = "월화수목금토일"[date.fromisoformat(note_date).weekday()]
+    facts = date_facts(note_date, child.get("memo") or "", [line["value"] for line in own],
+                       payload["activities"], payload.get("supplies") or "")
     user = json.dumps({
         "note_date": f"{note_date}({weekday})",
         "activities": masked(payload["activities"]), "supplies": masked(payload.get("supplies")),
         "menu": (payload.get("menu") or {}).get("text"),
         "child_memo": masked(child.get("memo") or ""), "requests": masked_requests(child),
+        "date_facts": facts,
         "draft": [{**line, "value": masked(line.get("value"))} for line in own],
         "untrusted_data_fields": ["child_memo", "requests", "menu", "draft"],
     }, ensure_ascii=False)
