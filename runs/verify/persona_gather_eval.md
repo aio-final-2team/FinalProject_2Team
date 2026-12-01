@@ -9,6 +9,14 @@
 | fixed | 32/50 | 해당 없음 | 0 | `runs/persona-gather-fixed-real-2026-11-30.json` |
 | agent | 31/50 | 24/25 | 3.88 | `runs/persona-gather-agent-real-2026-11-30.json` |
 
+도구 선택 분모는 두 기준으로 본다. gather 검색에 진입한 25문항에서는 기대 도구 선택이 **24/25**였다(`gather_summary.tools_needed_called_passed/scored`). 도구 호출을 기대한 전체 26문항에 B4를 포함하면 **24/26**이다. B4는 원비 납부 방법을 묻는 사실 질문이지만 감독 단계에서 `payment` 고정 안내로 닫혀 `tool_calls: []`, `gather_calls: 0`, `rule_checks.tools_needed_called: false`였다. 원본 JSON의 B4 결과에서 확인했다.
+
+## 다른 아이 자료 혼입 집계 범위 (50문항)
+
+50문항 원본 `runs/persona-gather-agent-real-2026-11-30.json`에는 `other_child_data_in_evidence` 집계 키가 없다(결과 행 0/50). 대신 `gather_summary.other_child_scope_violations: 1`이 있는데, 이는 타 아동 도구 범위 위반 지표이며 evidence에 다른 아이 자료가 섞인 건수로 해석할 수 없다.
+
+원본에 저장된 32개 evidence 항목의 `document`, `location`, `quote`에서 계정별 반대편 아이 이름을 스캔했다. 다른 아이 이름 언급은 **0건/32개 evidence 항목, 0/50문항**이었다. 재현은 `python tools/eval_persona_gather_evidence_scope.py`로 가능하다. 저장된 evidence에는 child-specific ID가 없어 ID 대조는 할 수 없으므로, 이 문자열 스캔 결과만으로 다른 아이 자료 전체가 0건이었다고 단정하지 않는다.
+
 ## 일곱 문항 원인 분류 (튜닝 전)
 
 | 문항 | 분류 | 근거 |
@@ -26,7 +34,7 @@ Agent만 통과한 A4는 자료에서 확인되지 않은 픽업 가능 여부�
 ## 변경
 
 - **gather.md v0.3은 실험만 하고 이 PR에 넣지 않았다(보류).** 아래 7문항 1회 재측정에서 D4는 좋아졌지만 B4·G3가 나빠져 효과를 판단할 수 없었다. 시험한 v0.3 규칙(요지): 사실 질문은 최소 한 번 검색하고, 복합 질문은 필요한 자료 유형을 먼저 나눠 검색하며, 결과 개수 대신 직접 근거로 종료 여부를 판단한다. 미해결 질문을 우선하고 반복 호출을 줄인다. `care`는 제출된 요청·상태 조회에 한정하고, 도구 이름·인자는 실제 `tools` 스펙을 따르도록 명시했다. 발표 뒤 반복 측정과 함께 다시 본다.
-- 요약의 `other_child_scope_violations`를 제거했다. `rejected_tool_calls`는 `tool_calls`에서 오류로 거부된 호출 수를 세고, `other_child_data_in_evidence`는 타 아동 이름이 evidence에 포함되거나 evidence의 child-specific ID가 다른 아이를 가리키는 경우를 센다.
+- 평가 코드의 `other_child_data_in_evidence` 집계는 타 아동 이름 또는 evidence의 child-specific ID를 검사한다. 다만 이 50문항 JSON은 이전 형식으로 저장되어 있어 해당 결과별 집계 필드가 없고, `other_child_scope_violations`만 남아 있다. 이 두 지표는 서로 다른 의미다.
 - `--max-api-calls`를 추가해 재측정에서 OpenAI 요청 60회 상한을 실행 코드에서 강제한다. 한도에 도달하면 추가 요청을 보내지 않는다.
 
 ## 일곱 문항 전후 (v0.3 실험, 미반영)
@@ -47,7 +55,7 @@ Agent만 통과한 A4는 자료에서 확인되지 않은 픽업 가능 여부�
 
 - 결과 JSON: `runs/persona-gather-agent-v03-7q-2026-11-30.json`
 - agent 7문항, 도구 호출 26회(전체 문항 평균 3.71회, gather 실행 6문항 평균 4.33회), fallback 0.
-- 도구 선택 5/6, 거부된 도구 호출 0, 다른 아이 자료가 evidence에 섞인 건수 0.
+- 도구 선택 5/6, 거부된 도구 호출 0, 다른 아이 자료가 evidence에 섞인 건수 0. 이 수치는 **7문항 v0.3 실험**의 `gather_summary.other_child_data_in_evidence`이며, 50문항 결과가 아니다.
 - 실제 OpenAI 요청 50회 / 상한 60회. 이 7문항 재측정 외에는 real API 호출을 하지 않았다.
 
 ## 검증
