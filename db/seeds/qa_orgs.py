@@ -9,6 +9,7 @@ from argon2 import PasswordHasher
 from sqlalchemy import text
 
 from app.core import media
+from app.core.consultation_video import new_room
 from app.core.config import settings
 from app.core.db import transaction
 from app.core.qa_orgs import QA_ORGS, qa_id
@@ -24,13 +25,13 @@ from db.seeds.photos import seed_photos
 
 # FK 자식부터. 요청의 source_note_id 때문에 requests를 daily_notes보다 먼저 지워요.
 DELETE_ORDER = tuple("saved_answer_sources saved_answers notifications events approvals card_evidence "
-                     "consultation_bookings consultation_slots memories memory_rules cards request_messages requests "
+                     "consultation_notes consultation_bookings consultation_slots memories memory_rules cards request_messages requests "
                      "daily_notes daily_note_inputs daily_records feed_photo_children feed_photos feed_posts meal_photos "
                      "document_classrooms document_chunks documents staff_busy_blocks rooms child_guardians children "
                      "classroom_staff user_consents user_settings users classrooms".split())
 INSERT_ORDER = tuple("organizations classrooms users user_consents user_settings classroom_staff children "
                      "child_guardians rooms staff_busy_blocks documents document_chunks document_classrooms requests "
-                     "request_messages cards card_evidence approvals consultation_slots consultation_bookings memories "
+                     "request_messages cards card_evidence approvals consultation_slots consultation_bookings consultation_notes memories "
                      "memory_rules saved_answers saved_answer_sources daily_note_inputs daily_notes daily_records "
                      "events notifications feed_posts feed_photos feed_photo_children meal_photos".split())
 UUID_PATTERN = re.compile(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}")
@@ -96,6 +97,8 @@ def populate(connection, org, source):
                 row["name"] = org["name"]
             if table == "users":
                 row.update(login_id=tag + "." + original["login_id"], password_hash=password_hash)
+            if table == "consultation_bookings" and row["mode"] == "video":
+                row["video_room"] = new_room()
             for key in ("client_request_id", "dedupe_key"):
                 if row.get(key):
                     row[key] = tag + ":" + row[key]

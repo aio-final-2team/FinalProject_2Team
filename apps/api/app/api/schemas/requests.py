@@ -162,6 +162,22 @@ class BookingOut(BaseModel):
     id: UUID
     room: str
     period: Period
+    mode: Literal["in_person", "video"] = "in_person"
+
+
+class ConsultationModeIn(BaseModel):
+    mode: Literal["in_person", "video"]
+
+
+class ConsultationModeOut(ConsultationModeIn):
+    id: UUID
+
+
+class ConsultationJoinOut(BaseModel):
+    room_url: str
+    provider: Literal["mock", "jitsi"]
+    opens_at: datetime
+    closes_at: datetime
 
 
 class ConsultationOut(BaseModel):

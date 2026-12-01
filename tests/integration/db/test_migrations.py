@@ -21,7 +21,7 @@ from app.mock import seed
 from db.seeds.demo import seed_demo
 
 ROOT = Path(__file__).resolve().parents[3]
-HEAD_CATALOG = {"tables": 34, "views": 2, "triggers": 2, "foreign_keys": 74, "columns": 329}
+HEAD_CATALOG = {"tables": 35, "views": 2, "triggers": 2, "foreign_keys": 77, "columns": 344}
 
 
 def catalog(connection):
@@ -80,7 +80,7 @@ def test_upgrade_downgrade_upgrade(db_engine, alembic_config):
     command.upgrade(alembic_config, "head")
     with db_engine.connect() as connection:
         assert dict(catalog(connection)) == first_catalog
-        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0022"
+        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0024"
     assert schema_dump() == first_dump
 
     # 최신 설계를 직접 적용한 스키마도 마이그레이션 head와 같아야 한다.
@@ -141,7 +141,7 @@ def test_child_memos_backfill_constraints_and_revision_round_trip(db_engine, ale
     command.upgrade(alembic_config, "head")
     with db_engine.begin() as connection:
         assert dict(catalog(connection)) == HEAD_CATALOG
-        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0022"
+        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0024"
         assert dict(connection.execute(text("SELECT * FROM daily_note_inputs WHERE id=:id"),
                                        {"id": before["id"]}).mappings().one()) == {**before, "child_memos": []}
         connection.execute(text("DELETE FROM daily_note_inputs"))
@@ -610,3 +610,71 @@ def test_0022_intent_round_trip_keeps_requests_and_checks_values(seeded_db, alem
         # 다시 올려도 지운 분류는 복원하지 않아요(NULL = 분류 없음).
         assert connection.scalar(text("SELECT intent FROM requests WHERE id=:id"), {"id": seed.REQUEST_COUGH}) is None
         assert dict(catalog(connection)) == HEAD_CATALOG
+
+
+def test_0023_video_constraints_and_downgrade_preserve_booking(seeded_db, alembic_config):
+    from types import SimpleNamespace
+    from app.core.consultation_video import new_room
+    from tests.integration.api.test_consultation_reminders import booking
+
+    bid, rid = booking(SimpleNamespace(engine=seeded_db))
+    with seeded_db.begin() as connection:
+        for mode, room in (("telephone", None), ("video", None), ("video", "short"), ("in_person", new_room())):
+            with pytest.raises(IntegrityError), connection.begin_nested():
+                connection.execute(text("UPDATE consultation_bookings SET mode=:mode,video_room=:room WHERE id=:id"),
+                                   {"id": bid, "mode": mode, "room": room})
+        connection.execute(text("UPDATE consultation_bookings SET mode='video',video_room=:room WHERE id=:id"),
+                           {"id": bid, "room": new_room()})
+        before = dict(connection.execute(text("SELECT * FROM consultation_bookings WHERE id=:id"),
+                                         {"id": bid}).mappings().one())
+        for action in ("consultation_mode_changed", "consultation_joined", "created"):
+            connection.execute(text("INSERT INTO events(org_id,request_id,actor_type,action) VALUES (:org,:rid,'system',:action)"),
+                               {"org": seed.ORG, "rid": rid, "action": action})
+    command.downgrade(alembic_config, "0022")
+    seeded_db.dispose()
+    before.pop("mode")
+    before.pop("video_room")
+    with seeded_db.connect() as connection:
+        assert dict(connection.execute(text("SELECT * FROM consultation_bookings WHERE id=:id"),
+                                       {"id": bid}).mappings().one()) == before
+        assert connection.scalars(text("SELECT action FROM events WHERE request_id=:rid"), {"rid": rid}).all() == ["created"]
+    command.upgrade(alembic_config, "head")
+    seeded_db.dispose()
+    with seeded_db.connect() as connection:
+        assert connection.execute(text("SELECT mode,video_room FROM consultation_bookings WHERE id=:id"),
+                                  {"id": bid}).one() == ("in_person", None)
+        assert dict(catalog(connection)) == HEAD_CATALOG
+
+
+def test_0024_consultation_notes_constraints_and_round_trip(seeded_db, alembic_config, monkeypatch):
+    from types import SimpleNamespace
+    from app import backend
+    from agents.consultations import FIXTURES
+    from app.core import consultation_notes as service, media
+    from app.modules.consultations import notes
+    from tests.integration.api.test_consultation_reminders import booking, user
+    monkeypatch.setattr(backend, "consultation_notes", notes)
+    bid, _ = booking(SimpleNamespace(engine=seeded_db))
+    note = service.upload(user(), bid, (FIXTURES / "consult-01.mp3").read_bytes(), True)
+    with seeded_db.begin() as c:
+        before = dict(c.execute(text("SELECT * FROM consultation_bookings WHERE id=:id"), {"id": bid}).mappings().one())
+        for changes in ("status='confirmed'", "status='other'", "audio_path=NULL"):
+            with pytest.raises(IntegrityError), c.begin_nested():
+                c.execute(text(f"UPDATE consultation_notes SET {changes} WHERE booking_id=:id"), {"id": bid})
+        foreign = c.scalar(text("INSERT INTO organizations(name) VALUES ('[TEST] 다른 원') RETURNING id"))
+        with pytest.raises(IntegrityError), c.begin_nested():
+            c.execute(text("UPDATE consultation_notes SET org_id=:org WHERE booking_id=:id"), {"org": foreign, "id": bid})
+        audio = c.scalar(text("SELECT audio_path FROM consultation_notes WHERE id=:id"), {"id": note["id"]})
+    try:
+        command.downgrade(alembic_config, "0023")
+        seeded_db.dispose()
+        with seeded_db.connect() as c:
+            assert c.scalar(text("SELECT to_regclass('consultation_notes')")) is None
+            assert dict(c.execute(text("SELECT * FROM consultation_bookings WHERE id=:id"), {"id": bid}).mappings().one()) == before
+        command.upgrade(alembic_config, "head")
+        seeded_db.dispose()
+        with seeded_db.connect() as c:
+            assert c.scalar(text("SELECT count(*) FROM consultation_notes")) == 0
+            assert dict(catalog(c)) == HEAD_CATALOG
+    finally:
+        media.remove(audio)

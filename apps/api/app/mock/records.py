@@ -33,6 +33,8 @@ class Booking:
     confirmed_by: UUID
     status: str = "confirmed"
     expected_end_at: datetime | None = None
+    mode: str = "in_person"
+    video_room: str | None = None
 
 
 @dataclass
