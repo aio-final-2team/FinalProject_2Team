@@ -16,6 +16,8 @@ import { Sheet } from "@/components/Sheet";
 import { useToast } from "@/components/Toast";
 import { useAllCards } from "@/api/cards";
 import { COMMON_KEYS, NOTE_STATUS, checkTitle, dateLabel, itemLabel, nameI, noMd, todayKST, type DailyNote, type NoteItem } from "@/domain/notes";
+import { ConfirmedPhotos } from "./photos/ConfirmedPhotos";
+import { SHOW_OPTIONAL_FEATURES } from "@/config/features";
 import { RecordSheet } from "@/features/records/RecordSheet";
 import { useRecords } from "@/features/records/store";
 
@@ -158,38 +160,45 @@ function Compose({ onStarted }: { onStarted: (id: string) => void }) {
 
   return (
     <Frame title="오늘 알림장 만들기">
-      <Label>관찰 기록</Label>
-      <section className="rounded-lg bg-card p-3 shadow-card">
-        <div className="flex items-baseline gap-1.5">
-          <b className="text-[30px] font-bold leading-9 tracking-[-0.03em] tabular-nums">{recorded.length}</b>
-          <span className="text-callout font-semibold text-ink2">명 기록 반영</span>
-        </div>
-        <p className="text-footnote text-ink2">기록이 있는 아이의 개별 내용만 선택해서 반영돼요</p>
-        <Link to="/teacher/notes?tab=records" className="mt-2 inline-flex h-8 items-center rounded-md bg-fill px-2.5 text-footnote font-semibold">
-          관찰 기록 보기
-        </Link>
-      </section>
-
-      <Label>오늘 함께한 활동</Label>
+      {/* 1. 필수: 오늘 반 활동 (서버가 필수로 받는다. 관찰 기록이 없는 아이는 이 한 줄이 알림장의 중심이 된다) */}
+      <Label right={<span className="rounded-full bg-tint px-2 py-0.5 text-caption font-bold text-accent-ink">필수</span>}>오늘 반 활동</Label>
       <textarea
         id="note-activities"
-        rows={3}
+        rows={2}
         maxLength={2000}
         value={activities}
         onChange={(e) => setActivities(e.target.value)}
-       
         placeholder="예: 가을 낙엽으로 왕관 만들기, 놀이터에서 술래잡기"
         className={`${field} resize-none py-2.5 ${err && !activities.trim() ? "border-danger" : "border-line"}`}
       />
-      {err && (
+      {err ? (
         <p role="alert" className="mt-1.5 text-footnote font-medium text-danger">
           {err}
         </p>
+      ) : (
+        <p className="mt-1.5 px-1 text-caption text-ink2">관찰 기록이 없는 아이는 이 한 줄이 알림장의 중심이 돼요</p>
       )}
-      <Label>가정에서 준비할 것</Label>
+      <p className="mt-2 px-1 text-caption text-ink2">사진이 없는 날은 활동을 한 줄 적어 초안을 만들 수 있어요.</p>
+
+      {/* 2. 선택: 가정에서 준비할 것 */}
+      <Label right={<span className="rounded-full bg-fill px-2 py-0.5 text-caption font-bold text-ink2">선택</span>}>가정에서 준비할 것</Label>
       <input value={supplies} maxLength={2000} onChange={(e) => setSupplies(e.target.value)} placeholder="예: 11/27(금) 김장 체험: 앞치마, 팔토시" className={`${field} h-12 border-line`} />
       {(activities || supplies) && <p className="mt-1.5 px-1 text-caption text-ink2">적은 내용은 이 기기에 임시 저장돼요</p>}
 
+      {/* 3. 선택: 오늘 사진 (사진 AI 정리, 대표 사진 2장) */}
+      {SHOW_OPTIONAL_FEATURES && <Link to="/teacher/photos" className="mt-4 block rounded-lg bg-tint p-4 text-accent-ink"><b>오늘 사진 정리하기</b><span className="mt-1 block text-footnote">사진 올리기 · 아이 확인 · 가정에 공개 · 활동 글 가져오기</span></Link>}
+
+      {/* 4. 이미 쌓인 것: 관찰 기록 (한 줄 요약) */}
+      <Link to="/teacher/notes?tab=records" className="mt-5 flex items-center gap-3 rounded-lg bg-card p-3 shadow-card active:scale-[.99]">
+        <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-tint text-accent-ink"><Icon name="write" className="size-5" /></span>
+        <span className="min-w-0 flex-1">
+          <b className="block text-callout">관찰 기록 {recorded.length}명 반영</b>
+          <span className="block truncate text-footnote text-ink2">기록이 있는 아이의 개별 내용만 선택해서 반영돼요</span>
+        </span>
+        <Icon name="chevR" className="size-4 shrink-0 text-ink2" />
+      </Link>
+
+      {/* 5. 자동: 식단표, 투약·귀가 요청 */}
       <Label>
         <span className="inline-flex items-center gap-1">
           <Icon name="document" className="size-4" />
@@ -349,7 +358,10 @@ function Review({ notes }: { notes: DailyNote[] }) {
   const notReady = notes.filter((n) => n.status === "needs_check" || n.status === "draft").length;
 
   /* 한꺼번에 확인하는 API가 없어서 아이마다 PATCH를 차례로 부른다 */
+  const cleanLock = useRef(false); /* 한 번에 확인을 두 번 눌러도 알림장마다 확인은 한 번만 보낸다 */
   const confirmClean = async () => {
+    if (cleanLock.current) return;
+    cleanLock.current = true;
     setBusy(true);
     let ok = 0;
     for (const n of clean) {
@@ -361,14 +373,18 @@ function Review({ notes }: { notes: DailyNote[] }) {
       }
     }
     setBusy(false);
+    cleanLock.current = false;
     toast({ kind: "ok", title: `${ok}명 알림장을 확인했어요` });
   };
 
   /* 기록 없는 아이에게 한 줄을 쓰면 오늘 기록에도 남기고, 그 아이 알림장에 child 줄로 넣는다 */
+  const writing = useRef(new Set<string>()); /* 같은 아이에게 한 줄이 두 번 들어가 오늘 기록이 겹쳐 쌓이지 않게 */
   const writeLine = (n: DailyNote, text: string) => {
+    if (writing.current.has(n.id) || n.content.items.some((i) => i.key === "child")) return;
+    writing.current.add(n.id);
     add(n.child_id, text);
     const items: NoteItem[] = [...n.content.items, { key: "child", label: "아이 메모", value: text, source: { type: "teacher_input" } }];
-    patch.mutate({ id: n.id, body: { content: { items } } }, { onSuccess: () => toast({ kind: "ok", title: `${nameI(names[n.child_id] ?? "아이")} 한 줄을 넣었어요` }) });
+    patch.mutate({ id: n.id, body: { content: { items } } }, { onSettled: () => writing.current.delete(n.id), onSuccess: () => toast({ kind: "ok", title: `${nameI(names[n.child_id] ?? "아이")} 한 줄을 넣었어요` }) });
   };
 
   const sendLock = useRef(false); /* 같은 순간 두 번 눌려도 발송 요청은 한 번만 보낸다 */
@@ -575,6 +591,7 @@ function Review({ notes }: { notes: DailyNote[] }) {
       {/* A-07 일괄 발송 시트 */}
       <Sheet open={sheet} onClose={() => setSheet(false)} title={`${notes.length}명에게 한 번에 보내기`}>
         <p className="text-footnote text-ink2">반 전체 {notes.length}명에게 보내요. 아이별 내용은 그 아이의 보호자에게만 가요. 보낸 뒤에는 정정으로만 고칠 수 있어요</p>
+        <ConfirmedPhotos cid={cid} date={date} compact />
         {common.length > 0 && (
           <div className="grid gap-1 rounded-lg bg-g p-3 text-callout">
             <b className="text-headline">함께 보낼 공통 내용</b>

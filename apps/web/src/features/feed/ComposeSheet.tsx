@@ -89,7 +89,7 @@ export function ComposeSheet({ open, onClose, lane, kids, laneLabel }: { open: b
               );
             })}
           </div>
-          <p className="text-caption text-ink2">고른 아이의 공개 범위가 사진에 적용돼요. 고르지 않으면 {laneLabel}을 볼 수 있는 모두에게 보여요.</p>
+          <p className="text-caption text-ink2">아이 사진은 같은 반 보호자와 선생님에게만 보여요. 아이가 없는 사진은 {laneLabel}을 볼 수 있는 모두에게 보여요.</p>
         </div>
       )}
       {err && <p role="alert" className="text-footnote font-medium text-danger">{err}</p>}

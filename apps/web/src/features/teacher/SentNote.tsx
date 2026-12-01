@@ -5,6 +5,7 @@ import { useMealPhoto } from "@/api/mealPhotos";
 import { useNotes } from "@/api/notes";
 import { useSession } from "@/app/session";
 import { AuthPhoto } from "@/components/AuthPhoto";
+import { NotePhotoImg } from "@/components/NotePhotoImg";
 import { SubButton } from "@/components/Dock";
 import { Icon } from "@/components/Icon";
 import { noMd, todayKST } from "@/domain/notes";
@@ -56,7 +57,8 @@ export function SentNote({ state, allSent, sentCount }: { state: NoteState; allS
   const hasRole = confirmed.some((x) => x.role);
   const mealNotePhoto = confirmed.find((x) => x.role === "meal") ?? (!hasRole && confirmed.length >= 2 ? confirmed[0] : undefined);
   const notePhoto = confirmed.find((x) => x.role === "activity") ?? (!hasRole ? (confirmed.length >= 2 ? confirmed[1] : confirmed[0]) : undefined);
-  const activityPhoto = notePhoto;
+  /* 홈에는 실제로 보낸 알림장 사진만 보인다. 서버 사진 칸이 생기기 전까지 승인한 대표 사진은 이 기기에만 있어 여기에 올리지 않는다 */
+  const activityUrl = notePhoto?.file_url;
 
   return (
     <article aria-label="오늘 알림장" className="overflow-hidden rounded-[24px] bg-card shadow-card">
@@ -82,8 +84,8 @@ export function SentNote({ state, allSent, sentCount }: { state: NoteState; allS
         <div className={`mt-3 grid gap-2.5 ${meal ? "grid-cols-2" : "grid-cols-1"}`}>
           <section aria-label="오늘의 이야기" className="overflow-hidden rounded-xl bg-g">
             <div className="relative">
-              {activityPhoto ? (
-                <AuthPhoto photo={activityPhoto} alt={notePhoto?.alt || "오늘 활동 대표 사진"} className="aspect-[4/3] w-full overflow-hidden" />
+              {activityUrl ? (
+                <NotePhotoImg url={activityUrl} alt={notePhoto?.alt || "오늘 활동 대표 사진"} className="aspect-[4/3] w-full overflow-hidden" />
               ) : (
                 <div className="grid aspect-[4/3] w-full place-items-center bg-tint px-3 text-center">
                   <span className="grid justify-items-center gap-1 text-ink2"><Icon name="photo" className="size-6" /><span className="text-caption leading-snug">이 알림장에 담긴 활동 사진이 없어요</span></span>
