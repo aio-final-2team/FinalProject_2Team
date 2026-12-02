@@ -56,6 +56,12 @@ export function PhotoPage() {
     try {
       const result = await suggest.mutateAsync({ photo_ids: activityPhotos, teacher_text: activity.trim() || undefined });
       setSuggestions(result.activities);
+      if (result.activities.length === 0) {
+        setSelected(null);
+        setCover(null);
+        setError("사진에서 제안할 활동 글을 찾지 못했어요. 아래에 직접 적어 주세요");
+        return;
+      }
       chooseSuggestion(result.activities[0], 0);
     } catch (e) {
       const unavailable = e instanceof ApiError && (e.code === "AI_UNAVAILABLE" || e.status === 503);
