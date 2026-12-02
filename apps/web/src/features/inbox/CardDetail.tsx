@@ -74,8 +74,17 @@ export function CardDetail({ id, role, backTo }: { id: string; role: Exclude<Rol
   const busy = useRef(false); /* 같은 순간 두 번 눌려도 요청은 한 번만 보낸다 */
   const draftKey = `yuchion.cardDraft.${id}`;
 
+  const base = useRef<string | undefined>(undefined); /* 지금 입력칸이 시작한 서버 초안 */
+  const [newer, setNewer] = useState(false);
+  /* 카드를 열어 둔 채 새 AI 초안이 오면: 손대지 않았으면 바로 바꾸고, 고치던 중이면 바꿀지 묻는다 */
+  useEffect(() => {
+    if (!c || base.current === undefined || c.draft === base.current) return;
+    if (draft === base.current) { setDraft(c.draft ?? ""); base.current = c.draft; } else setNewer(true);
+  }, [c?.draft]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (c) {
+      base.current = c.draft;
+      setNewer(false);
       /* 고치다 나간 초안이 있으면(서버 초안이 그대로일 때만) 되살린다 */
       let saved = c.draft ?? "";
       try { const v = JSON.parse(localStorage.getItem(draftKey) ?? "null"); if (v && v.base === (c.draft ?? "") && typeof v.text === "string") saved = v.text; } catch { /* 저장이 막혀도 서버 초안으로 시작 */ }
@@ -83,7 +92,9 @@ export function CardDetail({ id, role, backTo }: { id: string; role: Exclude<Rol
       setSlot(c.slots?.find((s) => s.picked)?.id ?? "");
     }
   }, [c?.id]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => () => window.clearTimeout(sendTimer.current), []);
+  /* 되돌리기 시간(5초) 안에 화면을 나가도 예약한 보내기는 바로 보낸다(예전엔 타이머가 지워져 안 보내졌다) */
+  const flush = useRef<(() => void) | null>(null);
+  useEffect(() => () => { window.clearTimeout(sendTimer.current); flush.current?.(); }, []);
 
   if (isLoading) return <SkeletonRows n={4} />;
   if (isError || !c) return <StateView kind="error" audience="staff" title="카드를 불러오지 못했어요" action={{ label: "다시 시도", run: () => refetch() }} />;
@@ -130,17 +141,21 @@ export function CardDetail({ id, role, backTo }: { id: string; role: Exclude<Rol
     setPendingSend(true);
     const body: CardAction = { action: "approve_send", draft };
     const k = key.current;
-    sendTimer.current = window.setTimeout(() => {
-      act.mutate({ body, card: c, key: k }, { onSuccess: () => { try { localStorage.removeItem(draftKey); } catch { /* 무시 */ } }, onError: (e) => fail(e, () => send()), onSettled: () => setPendingSend(false) });
-    }, 5000);
+    const go = () => {
+      flush.current = null;
+      act.mutate({ body, card: c, key: k }, { onSuccess: () => { try { localStorage.removeItem(draftKey); } catch { /* 무시 */ } toast({ kind: "ok", title: "보냈어요", sub: `${c.guardianName}에게` }); }, onError: (e) => fail(e, () => send()), onSettled: () => setPendingSend(false) });
+    };
+    flush.current = go;
+    sendTimer.current = window.setTimeout(go, 5000);
     toast({
       kind: "undo",
-      title: "보냈어요",
+      title: "5초 뒤에 보내요",
       sub: `${c.guardianName}에게`,
       action: {
         label: "되돌리기",
         run: () => {
           window.clearTimeout(sendTimer.current);
+          flush.current = null;
           setPendingSend(false);
           toast({ kind: "ok", title: "되돌렸어요", sub: "보내기를 취소했어요" });
         },
@@ -308,6 +323,12 @@ export function CardDetail({ id, role, backTo }: { id: string; role: Exclude<Rol
               <Icon name="ai" className="size-3.5" />
               AI 초안
             </span>
+            {newer && isOpen && !director && (
+              <p className="flex items-center justify-between gap-2 rounded-lg bg-card px-2.5 py-1.5 text-footnote">
+                새 AI 초안이 도착했어요
+                <button type="button" onClick={() => { setDraft(c.draft ?? ""); base.current = c.draft; setNewer(false); }} className="font-semibold text-accent-ink">새 초안으로 바꾸기</button>
+              </p>
+            )}
             {isOpen && !director && c.status !== "sent_or_booked" ? (
               <textarea value={draft} onChange={(e) => editDraft(e.target.value)} rows={4} className="w-full resize-y bg-transparent text-[15px] leading-relaxed outline-none" aria-label="AI 초안 고치기" />
             ) : (

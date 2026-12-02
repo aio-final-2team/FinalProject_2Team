@@ -29,8 +29,10 @@ export function ParentHome() {
   const reqs = useMyRequests();
   /* 내가 답해야 멈춘 요청만 홈에 올린다 (상담 시간 고르기, 빠진 내용 채우기) */
   const todo = (reqs.data?.items ?? []).filter((r) => r.status === "needs_info");
-  const child = me.data?.children[0];
-  const note = notes.data?.find((n) => n.child_id === child?.id) ?? notes.data?.[0];
+  /* 다자녀: 오늘 알림장이 온 아이를 먼저 보여 주고, 알림장은 그 아이 것만 쓴다(다른 아이 알림장을 첫째 이름 아래에 띄우지 않는다) */
+  const kids = me.data?.children ?? [];
+  const child = kids.find((k) => notes.data?.some((n) => n.child_id === k.id)) ?? kids[0];
+  const note = notes.data?.find((n) => n.child_id === child?.id);
   const sentAt = note?.sent_at ? new Date(note.sent_at).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit", hour12: false }) : "";
   const childLine = note?.content.items.find((i) => i.key === "child")?.value;
   const facts = note?.content.items.filter((i) => i.key === "meal" || i.key === "supplies" || i.key === "medication" || i.key === "pickup") ?? [];

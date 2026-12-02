@@ -62,6 +62,12 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     window.addEventListener("yuchion:consent-required", h);
     return () => window.removeEventListener("yuchion:consent-required", h);
   }, []);
+  /* 로그인이 만료되면(401) 저장된 로그인을 지워 로그인 화면으로 돌아간다 */
+  useEffect(() => {
+    const h = () => signOut();
+    window.addEventListener("yuchion:session-expired", h);
+    return () => window.removeEventListener("yuchion:session-expired", h);
+  });
   const signOut = () => {
     qc.clear();
     setToken(null);
