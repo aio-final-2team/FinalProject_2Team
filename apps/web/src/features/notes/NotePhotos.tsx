@@ -30,11 +30,11 @@ export function NotePhotos({ photos = [], teacher = false }: { photos?: DailyNot
   return (
     <section className={teacher ? "mb-4" : "mt-4"} aria-label="알림장 사진">
       {teacher && <div className="mb-2 flex items-center justify-between px-1 text-footnote font-semibold text-ink2"><span>알림장 사진</span><span>{confirmed.length}장</span></div>}
-      <ul className={`grid gap-1 overflow-hidden rounded-xl ${confirmed.length === 1 ? "grid-cols-1" : "grid-cols-2"}`}>
+      <ul className={`grid gap-1 overflow-hidden rounded-xl ${teacher ? "w-full max-w-[360px] grid-cols-3" : confirmed.length === 1 ? "grid-cols-1" : "grid-cols-2"}`}>
         {confirmed.map((photo, index) => (
           <li key={photo.photo_id}>
             <button type="button" onClick={() => setOpen(photo)} className="relative block w-full overflow-hidden bg-fill active:opacity-90" aria-label={`알림장 사진 ${index + 1} 크게 보기`}>
-              <AuthPhoto photo={photo} alt={photo.caption || `알림장 사진 ${index + 1}`} className={confirmed.length === 1 ? "aspect-[4/3] w-full" : "aspect-square w-full"} />
+              <AuthPhoto photo={photo} alt={photo.caption || `알림장 사진 ${index + 1}`} className={!teacher && confirmed.length === 1 ? "aspect-[4/3] w-full" : "aspect-square w-full"} />
             </button>
           </li>
         ))}
