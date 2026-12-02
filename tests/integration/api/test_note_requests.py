@@ -1,4 +1,4 @@
-"""알림장에 그날 보호자 요청을 잇고 누락을 확인·해결해요."""
+"""알림장에 그날 돌봄 요청을 잇고 투약을 확인·해결해요."""
 
 from datetime import UTC, datetime, time, timedelta
 from uuid import UUID, uuid4
@@ -33,30 +33,16 @@ def test_seed_requests_are_readable_and_scoped(client, teacher, parent, parent_o
 
 
 
-def test_child_requests_input_and_demo_omission(client, teacher):
-    child = store.state().children[seed.CHILD]
-    requests = mock_notes.requests_for_child(child, store.now().date())
-    assert seed.REQUEST_COUGH not in {req["request_id"] for req in requests}  # 기침 문의는 받은함에서만 다뤄요
-    assert all(set(req) == {"request_id", "type", "text", "result_line"} for req in requests)
+def test_child_requests_input_and_care_lines_are_always_included(client, teacher):
     assert draft(client, teacher).status_code == 202
-    notes = note_list(client, teacher).json()["items"]
-    for note in notes:
+    for note in note_list(client, teacher).json()["items"]:
+        child = store.state().children[UUID(note["child_id"])]
+        requests = mock_notes.requests_for_child(child, store.now().date())
+        assert seed.REQUEST_COUGH not in {req["request_id"] for req in requests}
+        assert all(set(req) == {"request_id", "type", "text", "result_line", "care"} for req in requests)
         lines = [line for line in note["content"]["items"] if line["source"]["type"] == "request"]
-        missed = [check for check in note["open_checks"] if check["kind"] == "request_missed"]
-        if note["child_id"] == str(seed.CHILD):
-            assert {line["source"]["request_id"] for line in lines} == {str(req["request_id"]) for req in requests}
-            assert missed == []
-        elif note["child_id"] == str(seed.demo_id("503")):
-            assert lines == [] and note["status"] == "needs_check"
-            assert missed == [{"id": f"request-{seed.REQUEST_PICKUP}", "item_key": "pickup",
-                               "kind": "request_missed", "problem": "보호자 요청을 초안에 반영해 주세요", "action": None,
-                               "sentence": None, "request_id": str(seed.REQUEST_PICKUP)}]
-        else:
-            child_requests = mock_notes.requests_for_child(
-                store.state().children[UUID(note["child_id"])], store.now().date())
-            assert {line["source"]["request_id"] for line in lines} == {
-                str(req["request_id"]) for req in child_requests}
-            assert missed == []
+        assert {line["source"]["request_id"] for line in lines} == {str(req["request_id"]) for req in requests}
+        assert all(check["kind"] != "request_missed" for check in note["open_checks"])
 
 
 @pytest.mark.parametrize("request_type,key", [("medication", "medication"), ("pickup", "pickup")])
@@ -68,13 +54,14 @@ def test_non_demo_requests_are_included_verbatim(client, teacher, request_type, 
     note = next(n for n in note_list(client, teacher).json()["items"] if n["child_id"] == str(req.child_id))
     lines = [line for line in note["content"]["items"] if line["source"]["request_id"] == str(req.id)]
     assert len(lines) == 1 and (lines[0]["key"], lines[0]["value"]) == (key, req.body)
-    assert all(check["request_id"] != str(req.id) for check in note["open_checks"])
+    checks = [check for check in note["open_checks"] if check["request_id"] == str(req.id)]
+    assert [check["kind"] for check in checks] == (["sensitive"] if request_type == "medication" else [])
 
 
 @pytest.mark.parametrize("mismatch", ["org", "classroom", "child", "guardian", "date", "inquiry", "consultation", "complaint"])
 def test_outside_or_unrelated_requests_do_not_enter_notes(client, teacher, mismatch):
     """문의·상담·민원과 범위 밖 요청은 입력에도 없고 줄·'요청이 빠졌어요' 확인도 만들지 않아요."""
-    req = store.state().requests[seed.REQUEST_PICKUP]  # 그대로면 누락 확인으로 남는 귀가 요청
+    req = store.state().requests[seed.REQUEST_PICKUP]  # 그대로면 코드가 줄로 옮기는 귀가 요청
     if mismatch == "org":
         req.org_id = uuid4()
     elif mismatch == "classroom":
@@ -105,11 +92,15 @@ def test_request_date_uses_kst_boundaries(client, teacher, seconds, included):
     assert (str(req.id) in ids) is included
 
 
-def test_request_missed_blocks_until_teacher_resolves_then_sends(client, teacher, parent, parent_other):
+def test_medication_check_blocks_until_teacher_resolves_then_sends(client, teacher, parent, parent_other):
+    req = store.Request(uuid4(), seed.ORG, seed.CLASS_STAR, seed.demo_id("503"), seed.PARENT_OTHER,
+                        "[TEST] medication-check", "medication", "[TEST] 점심 뒤 시럽 요청")
+    store.state().requests[req.id] = req
     assert draft(client, teacher).status_code == 202
     notes = note_list(client, teacher).json()["items"]
     missed_note = next(n for n in notes if n["child_id"] == str(seed.demo_id("503")))
-    check = missed_note["open_checks"][0]
+    [check] = missed_note["open_checks"]
+    assert check["kind"] == "sensitive" and check["request_id"] == str(req.id)
     err(client.patch(f"{BASE}/daily-notes/{missed_note['id']}", headers=teacher, json={"confirm": True}),
         409, "INVALID_TRANSITION")
     for note in notes:
@@ -122,8 +113,6 @@ def test_request_missed_blocks_until_teacher_resolves_then_sends(client, teacher
     err(blocked, 409, "NOTE_BATCH_BLOCKED")
     assert [n["note_id"] for n in blocked.json()["error"]["details"]["blocked"]] == [missed_note["id"]]
     assert not any(n.status == "sent" for n in store.state().notes.values())
-    missed_note["content"]["items"].append({"key": "pickup", "label": "귀가", "value": "오늘 할머니가 데리러 가요",
-                                           "source": {"type": "request", "request_id": str(seed.REQUEST_PICKUP)}})
     resolved = client.patch(f"{BASE}/daily-notes/{missed_note['id']}", headers=teacher, json={
         "content": missed_note["content"], "resolved_checks": [check["id"]], "confirm": True})
     assert resolved.status_code == 200, resolved.text
