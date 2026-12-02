@@ -238,7 +238,18 @@ def care_lines(requests) -> list[dict]:
         else:
             name = care.get("pickup_name")
             relation = None if care.get("pickup_guardian_id") else care.get("pickup_relation")
-            value = f"{name}{f'({relation})' if relation else ''} 인계 요청이 있었어요" if name else req["text"]
+            pickup_time = care.get("pickup_time")
+            time_label = None
+            if isinstance(pickup_time, str) and re.fullmatch(r"(?:[01]\d|2[0-3]):[0-5]\d", pickup_time):
+                hour, minute = (int(part) for part in pickup_time.split(":"))
+                period = "오전" if hour < 12 else "오후"
+                display_hour = hour % 12 or 12
+                time_label = f"{period} {display_hour}시" + (f" {minute}분" if minute else "")
+            if name:
+                identity = f"{name}{f'({relation})' if relation else ''}"
+                value = f"{identity} {time_label} 인계 요청이 있었어요" if time_label else f"{identity} 인계 요청이 있었어요"
+            else:
+                value = f"{req['text']} (희망 시각 {time_label})" if time_label else req["text"]
         if care.get("completed_at") and care.get("result_line") and not care.get("missing_fields"):
             value += f" — {care['result_line']}"
         lines.append({"key": REQUEST_KEY[req["type"]], "label": "보호자 요청", "value": value,

@@ -2,7 +2,7 @@
 
 import json
 
-from agents.graphs.daily_note import MAX_RETURNS, draft_daily_notes
+from agents.graphs.daily_note import MAX_RETURNS, care_lines, draft_daily_notes
 from agents.llm import ModelError
 
 MENU = {"document_id": "doc-menu", "title": "11월 3주 식단표", "text": "점심: 카레라이스"}
@@ -609,6 +609,45 @@ def test_pickup_identity_and_completion_are_shared_with_stub():
             assert ("16시에 귀가했어요" in line["value"]) == bool(completed)
             assert line in stub_writer.write(data)[0]["content"]["items"]
             assert line["label"] == "보호자 요청" and line["source"] == {"type": "request", "request_id": "r1"}
+
+
+def test_pickup_time_is_formatted_and_inserted_only_when_valid():
+    expected_times = {
+        "16:00": "오후 4시", "16:30": "오후 4시 30분", "09:05": "오전 9시 5분",
+        "12:00": "오후 12시", "00:10": "오전 12시 10분",
+    }
+    for pickup_time, label in expected_times.items():
+        [line] = care_lines([{"request_id": "r1", "type": "pickup", "text": "귀가 부탁",
+                              "care": {"pickup_time": pickup_time, "pickup_name": "가상 할머니",
+                                       "pickup_relation": "할머니"}}])
+        assert line["value"] == f"가상 할머니(할머니) {label} 인계 요청이 있었어요"
+
+    [unnamed] = care_lines([{"request_id": "r2", "type": "pickup", "text": "귀가 부탁",
+                             "care": {"pickup_time": "16:00"}}])
+    assert unnamed["value"] == "귀가 부탁 (희망 시각 오후 4시)"
+
+    [untimed] = care_lines([{"request_id": "r3", "type": "pickup", "text": "귀가 부탁",
+                             "care": {"pickup_name": "가상 할머니", "pickup_relation": "할머니"}}])
+    assert untimed["value"] == "가상 할머니(할머니) 인계 요청이 있었어요"
+    [original] = care_lines([{"request_id": "r4", "type": "pickup", "text": "귀가 부탁", "care": {}}])
+    assert original["value"] == "귀가 부탁"
+
+    for invalid_time in ("4시", "24:00", "16:0", 1600):
+        [line] = care_lines([{"request_id": "r5", "type": "pickup", "text": "귀가 부탁",
+                              "care": {"pickup_time": invalid_time}}])
+        assert line["value"] == "귀가 부탁"
+
+
+def test_pickup_time_keeps_result_line_and_omits_cancelled_or_rejected_requests():
+    [line] = care_lines([{"request_id": "r1", "type": "pickup", "text": "귀가 부탁",
+                          "care": {"pickup_time": "16:00", "pickup_name": "가상 할머니",
+                                   "pickup_relation": "할머니", "completed_at": "2026-12-02T16:05:00+09:00",
+                                   "result_line": "16시 5분에 귀가했어요"}}])
+    assert line["value"] == "가상 할머니(할머니) 오후 4시 인계 요청이 있었어요 — 16시 5분에 귀가했어요"
+    assert care_lines([{"request_id": "r2", "type": "pickup", "text": "취소",
+                        "care": {"pickup_time": "16:00", "cancelled_by_parent": True}},
+                       {"request_id": "r3", "type": "pickup", "text": "반려",
+                        "care": {"pickup_time": "16:00", "rejection": {"reason_text": "반려"}}}]) == []
 
 
 def test_cancelled_rejected_care_is_omitted_and_active_care_survives_writer_failure():
