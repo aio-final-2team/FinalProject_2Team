@@ -59,6 +59,25 @@ def post(client, actor, **kwargs):
     return response.json()["post"]
 
 
+def test_upload_stores_metadata_free_jpeg_and_reports_clean_size(client, parent):
+    exif = Image.Exif()
+    exif.update({271: "[TEST] Make", 274: 6, 34853: {1: "N", 2: (37., 30., 0.)}})
+    output = BytesIO()
+    Image.new("RGB", (16, 12), "blue").save(output, "JPEG", exif=exif)
+    original = output.getvalue()
+    photo = post(client, parent, data=original)["photos"][0]
+    saved = backend.feed.file(backend.users.get_user(seed.PARENT), UUID(photo["id"]))
+    data = media.path(saved["storage_path"]).read_bytes()
+    assert dict(Image.open(BytesIO(data)).getexif()) == {274: 6}
+    assert data == media.strip_metadata(original) and len(data) < len(original)
+    assert photo["size_bytes"] == saved["size_bytes"] == len(data)
+    assert saved["sha256"] == media.inspect(data)["sha256"]
+    assert client.get(photo["file_url"], headers=parent).content == data
+    oversized = original + b"x" * (MAX_PHOTO_BYTES + 1 - len(original))
+    assert len(media.strip_metadata(oversized)) <= MAX_PHOTO_BYTES
+    err(create(client, parent, data=oversized), 422, "VALIDATION_FAILED")
+
+
 def audit(mode):
     if mode == "mock":
         return [e.__dict__ for e in store.state().events]
@@ -291,10 +310,12 @@ def test_format_uses_signature_even_with_misleading_filename_and_mime(client, pa
 
 def test_exact_five_mb_is_accepted_and_staff_can_view_org_child_photo(client, parent, teacher):
     data = seed.feed_png()
-    own = post(client, parent, root=ORG, data=data + b"x" * (MAX_PHOTO_BYTES-len(data)), tags=[[seed.CHILD]])
-    assert own["photos"][0]["size_bytes"] == MAX_PHOTO_BYTES
+    padded = data + b"x" * (MAX_PHOTO_BYTES-len(data))
+    own = post(client, parent, root=ORG, data=padded, tags=[[seed.CHILD]])
+    # 정확히 5MB는 받아요. 저장본은 끝에 붙은 군더더기까지 정리된 파일이에요(#438).
+    assert own["photos"][0]["size_bytes"] == len(media.clean(padded)) < MAX_PHOTO_BYTES
     for actor in (parent, teacher):
-        assert client.get(own["photos"][0]["file_url"], headers=actor).content == data + b"x" * (MAX_PHOTO_BYTES-len(data))
+        assert client.get(own["photos"][0]["file_url"], headers=actor).content == media.clean(padded)
     assert own["photos"][0]["id"] in {p["id"] for p in client.get(ORG + "/albums", headers=teacher).json()["items"]}
 
 
