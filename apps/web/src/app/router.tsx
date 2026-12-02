@@ -33,6 +33,7 @@ import { RequestsPage } from "@/features/parent/RequestsPage";
 import { ParentLayout } from "@/layouts/ParentLayout";
 import { StaffLayout } from "@/layouts/StaffLayout";
 import { StateView } from "@/components/StateView";
+import { ParentBusPage, ParentConsultationsPage } from "@/features/parent/ParentFeaturePages";
 
 /** 주소 목록: Docs/Step2/유치온_T12_화면지도.md 1.4 */
 export const router = createBrowserRouter([
@@ -122,6 +123,8 @@ export const router = createBrowserRouter([
       { path: "requests", element: <RequestsPage /> },
       { path: "requests/new", element: <NewRequestPage /> },
       { path: "requests/:requestId", element: <RequestDetailPage /> },
+      { path: "consultations", element: <ParentConsultationsPage /> },
+      { path: "bus", element: <ParentBusPage /> },
     ],
   },
   {
