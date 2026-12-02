@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router";
 import { api } from "@/api/client";
-import { TYPE_LABEL, useMyRequests } from "@/api/requests";
+import { TYPE_LABEL, type RequestSummary } from "@/api/requests";
 import { ChildAvatar, type ProfilePhoto } from "@/components/ChildAvatar";
 import { Icon } from "@/components/Icon";
 import { QueryState } from "@/components/QueryState";
@@ -12,6 +12,7 @@ import { term } from "@/domain/wording";
 
 type Child = { id: string; display_name: string; profile_photo?: ProfilePhoto };
 type Me = { children: Child[] };
+type RequestListResult = { items: RequestSummary[]; total: number; page: number; size: number };
 type BusState =
   | { running: false }
   | {
@@ -26,6 +27,19 @@ const timeLabel = (value: string | null) =>
   value
     ? new Date(value).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit", hour12: false })
     : null;
+
+const fetchAllMyRequests = async () => {
+  const size = 100;
+  const first = await api<RequestListResult>(`/api/v1/requests?page=1&size=${size}`);
+  const lastPage = Math.ceil(first.total / size);
+  if (lastPage <= 1) return first;
+  const rest = await Promise.all(
+    Array.from({ length: lastPage - 1 }, (_, index) =>
+      api<RequestListResult>(`/api/v1/requests?page=${index + 2}&size=${size}`),
+    ),
+  );
+  return { ...first, items: [first, ...rest].flatMap((page) => page.items) };
+};
 
 export function ParentBusPage() {
   const me = useQuery({ queryKey: ["me"], queryFn: () => api<Me>("/api/v1/me") });
@@ -66,7 +80,7 @@ export function ParentBusPage() {
                     <span className="text-footnote text-on-brand/80">{selected.display_name}</span>
                   </div>
                   <h2 className="mt-5 text-title font-bold">{arrived ? "버스가 정류장에 도착했어요" : awaitingPosition ? "버스 위치를 확인하고 있어요" : `도착까지 ${bus.data.remaining_stop_count}개 정류장이 남았어요`}</h2>
-                  <p className="mt-1 text-callout text-on-brand/85">{arrived ? "안전하게 인계해 주세요" : timeLabel(bus.data.estimated_arrival_at) ? `도착 예정 ${timeLabel(bus.data.estimated_arrival_at)}` : "도착 예정 시간을 확인하고 있어요"}</p>
+                  <p className="mt-1 text-callout text-on-brand/85">{arrived ? "아이를 맞이해 주세요" : timeLabel(bus.data.estimated_arrival_at) ? `도착 예정 ${timeLabel(bus.data.estimated_arrival_at)}` : "도착 예정 시간을 확인하고 있어요"}</p>
                 </div>
                 <dl className="grid grid-cols-2 gap-px bg-sep">
                   <div className="bg-card p-4"><dt className="text-footnote text-ink2">남은 정류장</dt><dd className="mt-1 text-title font-bold">{bus.data.remaining_stop_count}곳</dd></div>
@@ -83,7 +97,7 @@ export function ParentBusPage() {
 }
 
 export function ParentConsultationsPage() {
-  const requests = useMyRequests();
+  const requests = useQuery({ queryKey: ["my-requests", "all"], queryFn: fetchAllMyRequests });
   const consultations = (requests.data?.items ?? []).filter((request) => request.type === "consultation");
 
   return (
