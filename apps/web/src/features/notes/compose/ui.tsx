@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { FocusEvent, ReactNode } from "react";
 
 /** 알림장 만들기 안의 한 단계 카드 (시안 1-A: 한 화면에서 위로 내려가며) */
 export function StepCard({ id, title, tag, tone = "plain", sub, children }: { id: string; title: string; tag?: string; tone?: "plain" | "req" | "ok"; sub?: ReactNode; children: ReactNode }) {
@@ -59,5 +59,12 @@ export function Fold({ id, done, active, onActive, summary, children }: { id: st
         <span className="text-footnote font-semibold text-ink2">고치기 ›</span>
       </button>
     );
-  return <div onFocusCapture={onActive} onPointerDownCapture={onActive}>{children}</div>;
+  /* 누르는 순간(pointerdown)에 단계를 바꾸면 위쪽 단계가 접히면서 버튼이 손가락 밑에서 사라져 첫 탭이 빗나간다.
+     그래서 누름이 끝난 뒤(click)에 바꾼다. 포커스는 키보드로 옮겨 온 경우(focus-visible)만 따라가고, 마우스·터치로 버튼을 눌러 생긴 포커스는 click이 맡는다 */
+  const onFocus = (e: FocusEvent<HTMLElement>) => {
+    let keyboard = true;
+    try { keyboard = e.target.matches(":focus-visible"); } catch { /* 지원하지 않으면 예전처럼 포커스에도 따라간다 */ }
+    if (keyboard) onActive();
+  };
+  return <div onFocusCapture={onFocus} onClickCapture={onActive}>{children}</div>;
 }
