@@ -46,7 +46,7 @@ export function useCareDecision() {
   const qc = useQueryClient();
   return useMutation({
     /* reject는 사유(reason_text 1~1000자)가 필요하고, 사유는 보호자에게 전달된다 */
-    /* result_line은 완료 때만 보내는 선택 칸. 비우면 서버가 '13시에 약 먹였어요'처럼 처리 시각으로 만든다 */
+    /* result_line은 완료 때만 보내는 선택 칸. 비우면 서버가 시각 없는 종류별 기본 문장을 만든다 */
     mutationFn: async (v: { id: string; decision: "confirm" | "complete" | "reject"; version: number; reason_text?: string; result_line?: string; type?: CareType }) => {
       /* 등록된 인계자로 접수된 귀가 요청은 confirm·complete에 같은 pickup_guardian_id를 다시 보낸다(문서 3.27). 미등록이면 생략한다 */
       let guardian: string | undefined;
