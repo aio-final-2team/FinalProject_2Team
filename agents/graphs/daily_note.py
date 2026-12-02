@@ -11,8 +11,10 @@
 """
 
 import json
+import logging
 import os
 import re
+import traceback
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date
 from pathlib import Path
@@ -22,6 +24,7 @@ from agents.guardrails.sensitive import mask_nested
 from agents.llm import JsonModel, ModelError, OpenAIModel, feature, keep_trace
 
 PROMPTS = Path(__file__).resolve().parents[1] / "prompts"
+log = logging.getLogger(__name__)
 RETURN_KINDS = {"not_in_memo", "request_missed"}  # 자료 AI가 고칠 수 있는 문제
 MODEL_KINDS = {"not_in_memo", "sensitive", "other_child", "date_check", "absent"}  # 검사 AI가 고르는 행동 종류
 LEFT_OUT_REASONS = {"other_child", "absent"}  # 메모 자체를 보류할 이유. sensitive/date_check는 누락을 정당화하지 않는다
@@ -111,6 +114,10 @@ def draft_daily_notes(payload: dict, writer: JsonModel | None = None, checker: J
         try:
             return draft_child(payload, child, common, names, writer, checker)
         except Exception as error:  # noqa: BLE001 - 아이 하나의 예상 밖 오류가 반 전체를 막지 않게 한다
+            frames = " > ".join(f"{frame.filename}:{frame.lineno}:{frame.name}"
+                                for frame in traceback.extract_tb(error.__traceback__))
+            log.error("알림장 아이 초안 실패 child_id=%s error_type=%s frames=%s",
+                      child.get("child_id"), type(error).__name__, frames)
             trace = [{"step": "write", "result": "failed", "error": type(error).__name__}]
             return result(child, common, [], [new_check("child", "draft_failed")],
                           trace, "handoff", "draft_failed")

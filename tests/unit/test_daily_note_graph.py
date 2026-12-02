@@ -192,7 +192,7 @@ def test_malformed_writer_fields_retry_then_handoff(reply):
 
 
 @pytest.mark.parametrize("workers", [1, 2])
-def test_unexpected_child_error_does_not_stop_other_children_or_leak_details(workers):
+def test_unexpected_child_error_does_not_stop_other_children_or_leak_details(workers, caplog):
     class BrokenFirst:
         def json(self, system, user):
             if json.loads(user)["child_name"] == "가온":
@@ -206,6 +206,8 @@ def test_unexpected_child_error_does_not_stop_other_children_or_leak_details(wor
     assert "010-1234-5678" not in json.dumps(first, ensure_ascii=False)
     assert first["trace"][0]["error"] == "ValueError"
     assert second["end"] == "done" and "child" in keys(second)
+    assert "ValueError" in caplog.text and "child_id=a" in caplog.text
+    assert "010-1234-5678" not in caplog.text
 
 
 def test_writer_failure_handoff_reason():
