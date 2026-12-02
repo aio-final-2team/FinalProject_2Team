@@ -544,7 +544,7 @@ def test_note_activity_evidence_reaches_checker_masked_without_photo_or_face_ids
                                "cover_photo_id": "[TEST] cover", "photo_ids": ["[TEST] photo"],
                                "faces": [{"child_id": "[TEST] child"}]}]
     checker = Script(OK)
-    assert review(checker, data, data["children"][0], []) == []
+    assert review(checker, data, data["children"][0], []) == ([], True)
     seen = checker.users[0]
     assert seen["activity_items"] == [{"title": "[TEST] 연락 [전화번호]", "text": "[TEST] 블록 [이메일]",
                                         "sources": ["teacher_text", "photo", "teacher"], "confirmed": True}]
@@ -630,24 +630,72 @@ def test_care_constants_match_app():
     assert daily_note.MEDICATION_FIELDS == constants.MEDICATION_FIELDS
 
 
-def test_care_only_memo_finishes_without_return_but_other_memo_still_returns():
+def test_care_only_memo_finishes_without_rewrite_when_checker_says_no_other_content():
     req = {"request_id": "[TEST] r1", "type": "medication", "text": "[TEST] 점심 후 약 먹음"}
-    # 투약뿐인 메모: 작성 AI에게 한 번 더 묻고, 그래도 비우면 다시 쓰기 한도 없이 끝난다.
-    writer, checker = Script({"child": None, "requests": []}), Script(OK)
+    writer, checker = Script({"child": None, "requests": []}), Script({"checks": [], "memo_has_other": False})
     [note] = draft_daily_notes(payload([kid("a", "가온", "[TEST] 점심 후 약 먹음", [req])]), writer, checker)
-    assert writer.calls == 2
-    assert [i["kind"] for i in writer.users[1]["review_issues"]] == ["care_memo_left_out"]
+    assert writer.calls == 1
+    assert "child" not in keys(note)
+    assert next(line for line in note["content"]["items"] if line["key"] == "medication")["source"]["request_id"] == req["request_id"]
+    assert note["trace"][1]["memo_has_other"] is False
     assert not any(c["kind"] in ("return_limit", "care_memo_left_out") for c in note["open_checks"])
+    assert note["end"] == "needs_check"  # 투약은 사람 확인을 유지한다.
+
+
+def test_regular_memo_without_care_still_reaches_return_limit():
     writer = Script({"child": None, "requests": []})
     [note] = draft_daily_notes(payload([kid("a", "가온", "[TEST] 블록 놀이")]), writer, Script(OK))
     assert writer.calls == MAX_RETURNS + 1 and note["handoff_reason"] == "return_limit"
-    # 돌봄 줄이 있어도 검사 AI가 찾은 다른 메모 내용 누락은 재작성 경로를 유지한다.
-    checker = Script({"checks": [{"item_key": "child", "kind": "not_in_memo",
-        "problem": "[TEST] 블록 놀이 내용이 빠졌어요", "action": "[TEST] 메모를 반영해 주세요"}]})
+    assert note["open_checks"][-1]["problem"] == "선생님 메모 내용이 아이 줄에서 빠졌어요."
+    assert note["open_checks"][-1]["action"] == "메모를 보고 직접 넣어 주세요."
+
+
+def test_care_and_observation_recovers_on_first_rewrite():
+    req = {"request_id": "r1", "type": "medication", "text": "약 부탁"}
+    writer = Script({"child": None, "requests": []}, {"child": "블록 놀이를 했어요.", "requests": []})
+    checker = Script({"checks": [], "memo_has_other": True})
+    [note] = draft_daily_notes(payload([kid("a", "가온", "약 먹음, 블록 놀이", [req])]), writer, checker)
+    assert writer.calls == checker.calls == 2
+    assert [i["kind"] for i in writer.users[1]["review_issues"]] == ["care_memo_left_out"]
+    assert "child" in keys(note) and note["end"] == "needs_check"
+    assert not any(c["kind"] == "return_limit" for c in note["open_checks"])
+    assert all(step["memo_has_other"] is True for step in note["trace"] if step["step"] == "check")
+
+
+def test_care_and_observation_recovers_on_second_rewrite():
+    req = {"request_id": "r1", "type": "pickup", "text": "할머니 귀가"}
+    writer = Script({"child": None, "requests": []}, {"child": None, "requests": []},
+                    {"child": "점심을 먹었어요.", "requests": []})
+    [note] = draft_daily_notes(payload([kid("a", "가온", "할머니 귀가, 점심 먹음", [req])]), writer,
+                               Script({"checks": [], "memo_has_other": True}))
+    assert writer.calls == MAX_RETURNS + 1
+    assert [i["kind"] for i in writer.users[1]["review_issues"]] == ["care_memo_left_out"]
+    assert [i["kind"] for i in writer.users[2]["review_issues"]] == ["care_memo_left_out"]
+    assert note["end"] == "done" and "child" in keys(note)
+
+
+def test_care_and_observation_never_recovers_hands_off_with_return_limit():
+    req = {"request_id": "r1", "type": "medication", "text": "약 부탁"}
     writer = Script({"child": None, "requests": []})
-    [note] = draft_daily_notes(payload([kid("a", "가온", "[TEST] 약 먹음, 블록 놀이", [req])]), writer, checker)
+    [note] = draft_daily_notes(payload([kid("a", "가온", "약 먹음, 블록 놀이", [req])]), writer,
+                               Script({"checks": [], "memo_has_other": True}))
     assert writer.calls == MAX_RETURNS + 1 and note["handoff_reason"] == "return_limit"
-    assert "블록 놀이" in checker.users[0]["child_memo"]
+    assert note["end"] == "handoff"
+    assert {c["kind"] for c in note["open_checks"]} == {"sensitive", "return_limit"}
+    missing = next(c for c in note["open_checks"] if c["kind"] == "return_limit")
+    assert missing["problem"] == "선생님 메모 내용이 아이 줄에서 빠졌어요."
+    assert missing["action"] == "메모를 보고 직접 넣어 주세요."
+
+
+def test_missing_or_invalid_memo_has_other_defaults_to_rewrite_and_handoff():
+    req = {"request_id": "r1", "type": "pickup", "text": "귀가 부탁"}
+    for answer in ({"checks": []}, {"checks": [], "memo_has_other": "false"}):
+        writer = Script({"child": None, "requests": []})
+        checker = Script(answer)
+        [note] = draft_daily_notes(payload([kid("a", "가온", "귀가 뒤 놀이", [req])]), writer, checker)
+        assert writer.calls == checker.calls == MAX_RETURNS + 1
+        assert note["handoff_reason"] == "return_limit"
+        assert all(step["memo_has_other"] is True for step in note["trace"] if step["step"] == "check")
 
 
 def test_mixed_care_memo_without_punctuation_is_asked_again():
@@ -655,7 +703,8 @@ def test_mixed_care_memo_without_punctuation_is_asked_again():
     req = {"request_id": "[TEST] r1", "type": "medication", "text": "[TEST] 점심 후 약"}
     for memo in ("[TEST] 약 먹은 뒤 블록 놀이", "[TEST] 약 먹음 블록 놀이", "[TEST] 내일 약 봉투 챙겨 주세요"):
         writer = Script({"child": None, "requests": []}, {"child": "[TEST] 블록 놀이를 했어요", "requests": []})
-        [note] = draft_daily_notes(payload([kid("a", "가온", memo, [req])]), writer, Script(OK))
+        [note] = draft_daily_notes(payload([kid("a", "가온", memo, [req])]), writer,
+                                   Script({"checks": [], "memo_has_other": True}))
         assert writer.calls == 2, memo
         assert [i["kind"] for i in writer.users[1]["review_issues"]] == ["care_memo_left_out"], memo
         assert any(line["key"] == "child" for line in note["content"]["items"]), memo

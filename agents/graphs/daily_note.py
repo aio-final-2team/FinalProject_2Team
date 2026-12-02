@@ -40,6 +40,7 @@ PROBLEM = {
     "draft_failed": "이 아이 초안을 만들지 못했어요.",
     "check_failed": "메모와 대조하는 검사가 끝나지 않았어요.",
     "return_limit": "AI가 두 번 고쳐도 남은 문제가 있어요.",
+    "return_limit_memo": "선생님 메모 내용이 아이 줄에서 빠졌어요.",
     "request_missed": "보호자 요청이 초안에 없어요.",
     "other_child": "다른 아이 이름이 들어 있어요.",
     "other_child_memo": "메모에 다른 아이 이름이 있어요.",
@@ -54,6 +55,7 @@ ACTION = {
     "draft_failed": "다시 만들거나 직접 써 주세요.",
     "check_failed": "직접 읽고 확인해 주세요.",
     "return_limit": "직접 확인해 주세요.",
+    "return_limit_memo": "메모를 보고 직접 넣어 주세요.",
     "request_missed": "요청 내용을 넣어 주세요.",
     "other_child": "이 아이 알림장에서는 빼 주세요.",
     "other_child_memo": "누구 이야기인지 확인해 주세요.",
@@ -76,7 +78,8 @@ JSON 하나로만 답한다.
 CHECK_FORMAT = """
 ## 답 형식
 JSON 하나로만 답한다. 문제가 없으면 checks는 빈 목록이다.
-{"checks": [{"item_key": "child 또는 줄 key", "kind": "not_in_memo|sensitive|other_child|date_check|absent", "problem": "무엇이 문제인지 한 줄", "action": "선생님이 할 일 한 줄", "sentence": "걸린 초안 문장 또는 null"}]}
+{"memo_has_other": true, "checks": [{"item_key": "child 또는 줄 key", "kind": "not_in_memo|sensitive|other_child|date_check|absent", "problem": "무엇이 문제인지 한 줄", "action": "선생님이 할 일 한 줄", "sentence": "걸린 초안 문장 또는 null"}]}
+- memo_has_other는 아이 메모에 오늘 투약·귀가 처리 외 내용이 있으면 true, 그것뿐이거나 메모가 비면 false다. 애매하면 true다.
 - kind는 화면에 띄울 행동 버튼 종류다. 위 다섯 값 가운데 하나만 쓴다.
 - 돌봄 요청 줄은 검사 입력에서 빠져 있다. 돌봄 외 요청 누락과 투약 줄의 사람 확인은 코드가 따로 남긴다.
 """
@@ -152,7 +155,6 @@ def draft_child(payload, child, common, names, writer, checker) -> dict:
         return result(child, common, care, found, trace, "needs_check" if found else "done")
 
     issues: list[dict] = []
-    care_asked = False
     for attempt in range(MAX_RETURNS + 1):
         try:
             own = twice(lambda: write(writer, payload, child, issues)) + care
@@ -167,25 +169,25 @@ def draft_child(payload, child, common, names, writer, checker) -> dict:
                       "lines": [{"key": line["key"], "value": line["value"],
                                  "request_id": line["source"].get("request_id")} for line in own]})
         found = code_checks(own, child, names)
+        memo_has_other = True
         try:
-            found += twice(lambda: review(checker, payload, child, own))
+            reviewed, memo_has_other = twice(lambda: review(checker, payload, child, own))
+            found += reviewed
             review_result = "ok"
         except ModelError as error:
             found.append(new_check("child", "check_failed"))
             review_result = f"failed: {error}"
         missing_memo = memo_left_out(memo, own, found)
-        # 코드 돌봄 줄만 있고 아이 줄이 비면, 돌봄 말고 다른 내용이 있는지 작성 AI에게 한 번 더 묻는다(#417 영민 리뷰:
-        # 판단은 AI, 낱말로 자르지 않음). 그 뒤에도 비우면 투약·귀가뿐인 메모로 보고 넘어간다.
         care_memo = missing_memo and has_care_line(own)
-        if care_memo and care_asked:
+        if care_memo and not memo_has_other:
             missing_memo = False
         found = unique(found)
         issues = [f for f in found if f["kind"] in RETURN_KINDS] + repeated  # repeated는 자료 AI에만 간다
         if missing_memo:
             issues.append(new_check("child", "care_memo_left_out" if care_memo else "memo_left_out"))  # 자료 AI에만 전달
-            care_asked = care_asked or care_memo
         trace.append({"step": "check", "attempt": attempt, "result": review_result,
                       "kinds": [f["kind"] for f in found], "memo_left_out": missing_memo,
+                      "memo_has_other": memo_has_other,
                       "repeats_child": len(repeated),
                       "checks": [{"kind": f["kind"], "item_key": f["item_key"],
                                   "request_id": f.get("request_id")} for f in found]})
@@ -194,7 +196,7 @@ def draft_child(payload, child, common, names, writer, checker) -> dict:
         if not issues:
             return result(child, common, own, found, trace, "needs_check" if found else "done")
         if attempt == MAX_RETURNS:
-            found.append(new_check("child", "return_limit"))
+            found.append(new_check("child", "return_limit", why="return_limit_memo" if missing_memo else None))
             return result(child, common, own, found, trace, "handoff", "return_limit")
         trace.append({"step": "return", "attempt": attempt, "kinds": [f["kind"] for f in issues]})
     raise AssertionError("unreachable")
@@ -319,7 +321,7 @@ def memo_left_out(memo: str, own: list[dict], found: list[dict]) -> bool:
     return True
 
 
-def review(model: JsonModel, payload, child, own) -> list[dict]:
+def review(model: JsonModel, payload, child, own) -> tuple[list[dict], bool]:
     note_date = payload["note_date"]
     weekday = "월화수목금토일"[date.fromisoformat(note_date).weekday()]
     facts = date_facts(note_date, child.get("memo") or "", [line["value"] for line in own],
@@ -351,7 +353,8 @@ def review(model: JsonModel, payload, child, own) -> list[dict]:
             kind = GENERAL_KIND  # 모르는 행동 종류여도 AI가 짚은 문제는 살리고 일반 확인 버튼으로 띄운다
         found.append(new_check(check.get("item_key") or "child", kind, problem=problem,
                                sentence=clean(check.get("sentence")), action=clean(check.get("action"))))
-    return found
+    memo_has_other = answer.get("memo_has_other")
+    return found, memo_has_other if isinstance(memo_has_other, bool) else True
 
 
 def clean(value):

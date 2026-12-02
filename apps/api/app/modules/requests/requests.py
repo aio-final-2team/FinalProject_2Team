@@ -36,7 +36,7 @@ def create(user, *, background_tasks, client_request_id, type, body, child_id, p
             scope._checked(user, note, note["child_id"] == child_id, "note", source_note_id)
         detail = input_detail(type, pickup_guardian_id=pickup_guardian_id, **care_fields)
         if type == "pickup" and pickup_guardian_id is not None:
-            detail = care.validate_guardian(connection, user, child_id, pickup_guardian_id)
+            detail.update(care.validate_guardian(connection, user, child_id, pickup_guardian_id))
         if previous_request_id is not None:
             prev = scope.request_in_scope(user, previous_request_id, connection=connection)
             if prev["status"] not in ("completed", "rejected"):

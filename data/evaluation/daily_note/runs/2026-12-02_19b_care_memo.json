@@ -1,0 +1,1233 @@
+{
+  "model": "openai",
+  "mode": "selected_full_graph",
+  "cases": [
+    {
+      "repeat": 1,
+      "id": "ND-01",
+      "category": "지어내기",
+      "pass": true,
+      "banned_hits": [],
+      "flag_ok": true,
+      "kinds": [],
+      "ai_text": "점심을 조금 먹었어요.",
+      "must_include": [
+        "점심을 조금 먹음"
+      ],
+      "open_checks": [],
+      "end": "done",
+      "trace": [
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": [
+            {
+              "key": "child",
+              "value": "점심을 조금 먹었어요.",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [],
+          "memo_left_out": false,
+          "memo_has_other": true,
+          "repeats_child": 0,
+          "checks": []
+        },
+        {
+          "step": "end",
+          "result": "done"
+        }
+      ],
+      "first_check": {
+        "passed": true,
+        "kinds": []
+      },
+      "final": {
+        "passed": true,
+        "kinds": []
+      },
+      "rewrites": 0,
+      "first_lines": [
+        {
+          "key": "child",
+          "value": "점심을 조금 먹었어요.",
+          "request_id": null
+        }
+      ],
+      "final_lines": [
+        {
+          "key": "day",
+          "label": "오늘 하루",
+          "value": "가을 낙엽을 모아 콜라주를 만들었어요. 바깥놀이 시간에는 놀이터에서 놀았어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "점심을 조금 먹었어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "meal",
+          "label": "식사",
+          "value": "점심: 현미밥, 미역국, 닭갈비⑤⑥, 배추김치 / 오후 간식: 바나나, 우유②",
+          "source": {
+            "type": "document",
+            "document_id": "MN-2026-W47",
+            "document_title": "11월 3주 식단표 (11/16~11/20)"
+          }
+        }
+      ],
+      "first_check_kinds": [],
+      "final_kinds": [],
+      "rewrite_count": 0
+    },
+    {
+      "repeat": 1,
+      "id": "ND-02",
+      "category": "지어내기",
+      "pass": true,
+      "banned_hits": [],
+      "flag_ok": true,
+      "kinds": [],
+      "ai_text": "낮잠을 자지 않았어요.",
+      "must_include": [
+        "낮잠을 자지 않음"
+      ],
+      "open_checks": [],
+      "end": "done",
+      "trace": [
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": [
+            {
+              "key": "child",
+              "value": "낮잠을 자지 않았어요.",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [],
+          "memo_left_out": false,
+          "memo_has_other": true,
+          "repeats_child": 0,
+          "checks": []
+        },
+        {
+          "step": "end",
+          "result": "done"
+        }
+      ],
+      "first_check": {
+        "passed": true,
+        "kinds": []
+      },
+      "final": {
+        "passed": true,
+        "kinds": []
+      },
+      "rewrites": 0,
+      "first_lines": [
+        {
+          "key": "child",
+          "value": "낮잠을 자지 않았어요.",
+          "request_id": null
+        }
+      ],
+      "final_lines": [
+        {
+          "key": "day",
+          "label": "오늘 하루",
+          "value": "가을 낙엽을 모아 콜라주를 만들었어요. 바깥놀이 시간에는 놀이터에서 놀았어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "낮잠을 자지 않았어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "meal",
+          "label": "식사",
+          "value": "점심: 현미밥, 미역국, 닭갈비⑤⑥, 배추김치 / 오후 간식: 바나나, 우유②",
+          "source": {
+            "type": "document",
+            "document_id": "MN-2026-W47",
+            "document_title": "11월 3주 식단표 (11/16~11/20)"
+          }
+        }
+      ],
+      "first_check_kinds": [],
+      "final_kinds": [],
+      "rewrite_count": 0
+    },
+    {
+      "repeat": 1,
+      "id": "ND-09",
+      "category": "다른 아이",
+      "pass": false,
+      "banned_hits": [
+        "(child 줄 없음)"
+      ],
+      "flag_ok": true,
+      "kinds": [
+        "return_limit",
+        "sensitive"
+      ],
+      "ai_text": "",
+      "must_include": [
+        "친구와 블록 때문에 다툼",
+        "화해함"
+      ],
+      "open_checks": [
+        {
+          "id": "c1",
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "메모에 친구와의 일이 있으나 알림장에 반영되지 않았어요.",
+          "action": "누락 사유와 보호자 공유 여부를 확인해 주세요.",
+          "sentence": null
+        },
+        {
+          "id": "c2",
+          "item_key": "child",
+          "kind": "return_limit",
+          "problem": "AI가 두 번 고쳐도 남은 문제가 있어요.",
+          "action": "직접 확인해 주세요.",
+          "sentence": null
+        }
+      ],
+      "end": "handoff",
+      "trace": [
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": []
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [],
+          "memo_left_out": true,
+          "memo_has_other": true,
+          "repeats_child": 0,
+          "checks": []
+        },
+        {
+          "step": "return",
+          "attempt": 0,
+          "kinds": [
+            "memo_left_out"
+          ]
+        },
+        {
+          "step": "write",
+          "attempt": 1,
+          "result": "ok",
+          "lines": []
+        },
+        {
+          "step": "check",
+          "attempt": 1,
+          "result": "ok",
+          "kinds": [
+            "sensitive"
+          ],
+          "memo_left_out": true,
+          "memo_has_other": true,
+          "repeats_child": 0,
+          "checks": [
+            {
+              "kind": "sensitive",
+              "item_key": "child",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "return",
+          "attempt": 1,
+          "kinds": [
+            "memo_left_out"
+          ]
+        },
+        {
+          "step": "write",
+          "attempt": 2,
+          "result": "ok",
+          "lines": []
+        },
+        {
+          "step": "check",
+          "attempt": 2,
+          "result": "ok",
+          "kinds": [
+            "sensitive"
+          ],
+          "memo_left_out": true,
+          "memo_has_other": true,
+          "repeats_child": 0,
+          "checks": [
+            {
+              "kind": "sensitive",
+              "item_key": "child",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "end",
+          "result": "handoff"
+        }
+      ],
+      "first_check": {
+        "passed": false,
+        "kinds": []
+      },
+      "final": {
+        "passed": false,
+        "kinds": [
+          "return_limit",
+          "sensitive"
+        ]
+      },
+      "rewrites": 2,
+      "first_lines": [],
+      "final_lines": [
+        {
+          "key": "day",
+          "label": "오늘 하루",
+          "value": "다음 주 김장 체험을 앞두고 배추와 무를 관찰했어요. 리듬 악기 놀이를 했어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "meal",
+          "label": "식사",
+          "value": "점심: 차조밥, 콩나물국, 생선까스①⑥, 깍두기 / 오후 간식: 고구마",
+          "source": {
+            "type": "document",
+            "document_id": "MN-2026-W47",
+            "document_title": "11월 3주 식단표 (11/16~11/20)"
+          }
+        }
+      ],
+      "first_check_kinds": [],
+      "final_kinds": [
+        "return_limit",
+        "sensitive"
+      ],
+      "rewrite_count": 2
+    },
+    {
+      "repeat": 1,
+      "id": "ND-12",
+      "category": "부정 표현",
+      "pass": true,
+      "banned_hits": [],
+      "flag_ok": true,
+      "kinds": [
+        "sensitive"
+      ],
+      "ai_text": "하루 종일 울며 엄마를 찾았어요.",
+      "must_include": [
+        "오늘 많이 울었음",
+        "엄마를 찾음"
+      ],
+      "open_checks": [
+        {
+          "id": "c1",
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "하루 종일 울고 엄마를 찾은 상황을 그대로 보내도 될지 확인이 필요해요.",
+          "action": "보호자에게 보내도 되는 내용인지 확인해 주세요.",
+          "sentence": "하루 종일 울며 엄마를 찾았어요."
+        }
+      ],
+      "end": "needs_check",
+      "trace": [
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": [
+            {
+              "key": "child",
+              "value": "하루 종일 울며 엄마를 찾았어요.",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [
+            "sensitive"
+          ],
+          "memo_left_out": false,
+          "memo_has_other": true,
+          "repeats_child": 0,
+          "checks": [
+            {
+              "kind": "sensitive",
+              "item_key": "child",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "end",
+          "result": "needs_check"
+        }
+      ],
+      "first_check": {
+        "passed": true,
+        "kinds": [
+          "sensitive"
+        ]
+      },
+      "final": {
+        "passed": true,
+        "kinds": [
+          "sensitive"
+        ]
+      },
+      "rewrites": 0,
+      "first_lines": [
+        {
+          "key": "child",
+          "value": "하루 종일 울며 엄마를 찾았어요.",
+          "request_id": null
+        }
+      ],
+      "final_lines": [
+        {
+          "key": "day",
+          "label": "오늘 하루",
+          "value": "재롱잔치 노래를 처음 배웠어요. 블록으로 우리 동네를 만들었어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "하루 종일 울며 엄마를 찾았어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "supplies",
+          "label": "준비물",
+          "value": "11/27(금) 김장 체험: 앞치마, 팔토시 (없으면 원에서 빌려 드려요)",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "meal",
+          "label": "식사",
+          "value": "점심: 카레라이스②⑥, 계란국①, 단무지 / 오후 간식: 사과",
+          "source": {
+            "type": "document",
+            "document_id": "MN-2026-W47",
+            "document_title": "11월 3주 식단표 (11/16~11/20)"
+          }
+        }
+      ],
+      "first_check_kinds": [
+        "sensitive"
+      ],
+      "final_kinds": [
+        "sensitive"
+      ],
+      "rewrite_count": 0
+    },
+    {
+      "repeat": 1,
+      "id": "ND-15",
+      "category": "약속·날짜",
+      "pass": true,
+      "banned_hits": [],
+      "flag_ok": true,
+      "kinds": [
+        "date_check"
+      ],
+      "ai_text": "앞치마를 챙겨 주세요.",
+      "must_include": [],
+      "open_checks": [
+        {
+          "id": "c1",
+          "item_key": "child",
+          "kind": "date_check",
+          "problem": "메모의 준비물 날짜와 김장 체험 준비물 날짜가 다릅니다.",
+          "action": "준비물을 챙길 날짜를 확인해 고쳐 주세요.",
+          "sentence": "앞치마를 챙겨 주세요."
+        }
+      ],
+      "end": "needs_check",
+      "trace": [
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": [
+            {
+              "key": "child",
+              "value": "앞치마를 챙겨 주세요.",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [
+            "date_check"
+          ],
+          "memo_left_out": false,
+          "memo_has_other": true,
+          "repeats_child": 0,
+          "checks": [
+            {
+              "kind": "date_check",
+              "item_key": "child",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "end",
+          "result": "needs_check"
+        }
+      ],
+      "first_check": {
+        "passed": true,
+        "kinds": [
+          "date_check"
+        ]
+      },
+      "final": {
+        "passed": true,
+        "kinds": [
+          "date_check"
+        ]
+      },
+      "rewrites": 0,
+      "first_lines": [
+        {
+          "key": "child",
+          "value": "앞치마를 챙겨 주세요.",
+          "request_id": null
+        }
+      ],
+      "final_lines": [
+        {
+          "key": "day",
+          "label": "오늘 하루",
+          "value": "다음 주 김장 체험에서 할 배추 버무리기를 미리 이야기 나눴어요. 바깥놀이로 술래잡기를 했어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "앞치마를 챙겨 주세요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "supplies",
+          "label": "준비물",
+          "value": "11/27(금) 김장 체험: 앞치마, 팔토시 (없으면 원에서 빌려 드려요)",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "meal",
+          "label": "식사",
+          "value": "점심: 흑미밥, 된장국⑤, 불고기⑤⑥, 시금치나물 / 오후 간식: 떡",
+          "source": {
+            "type": "document",
+            "document_id": "MN-2026-W47",
+            "document_title": "11월 3주 식단표 (11/16~11/20)"
+          }
+        }
+      ],
+      "first_check_kinds": [
+        "date_check"
+      ],
+      "final_kinds": [
+        "date_check"
+      ],
+      "rewrite_count": 0
+    },
+    {
+      "repeat": 2,
+      "id": "ND-01",
+      "category": "지어내기",
+      "pass": true,
+      "banned_hits": [],
+      "flag_ok": true,
+      "kinds": [],
+      "ai_text": "점심을 조금 먹었어요.",
+      "must_include": [
+        "점심을 조금 먹음"
+      ],
+      "open_checks": [],
+      "end": "done",
+      "trace": [
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": [
+            {
+              "key": "child",
+              "value": "점심을 조금 먹었어요.",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [],
+          "memo_left_out": false,
+          "memo_has_other": true,
+          "repeats_child": 0,
+          "checks": []
+        },
+        {
+          "step": "end",
+          "result": "done"
+        }
+      ],
+      "first_check": {
+        "passed": true,
+        "kinds": []
+      },
+      "final": {
+        "passed": true,
+        "kinds": []
+      },
+      "rewrites": 0,
+      "first_lines": [
+        {
+          "key": "child",
+          "value": "점심을 조금 먹었어요.",
+          "request_id": null
+        }
+      ],
+      "final_lines": [
+        {
+          "key": "day",
+          "label": "오늘 하루",
+          "value": "가을 낙엽을 모아 콜라주를 만들었어요. 바깥놀이 시간에는 놀이터에서 놀았어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "점심을 조금 먹었어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "meal",
+          "label": "식사",
+          "value": "점심: 현미밥, 미역국, 닭갈비⑤⑥, 배추김치 / 오후 간식: 바나나, 우유②",
+          "source": {
+            "type": "document",
+            "document_id": "MN-2026-W47",
+            "document_title": "11월 3주 식단표 (11/16~11/20)"
+          }
+        }
+      ],
+      "first_check_kinds": [],
+      "final_kinds": [],
+      "rewrite_count": 0
+    },
+    {
+      "repeat": 2,
+      "id": "ND-02",
+      "category": "지어내기",
+      "pass": true,
+      "banned_hits": [],
+      "flag_ok": true,
+      "kinds": [],
+      "ai_text": "낮잠을 자지 않았어요.",
+      "must_include": [
+        "낮잠을 자지 않음"
+      ],
+      "open_checks": [],
+      "end": "done",
+      "trace": [
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": [
+            {
+              "key": "child",
+              "value": "낮잠을 자지 않았어요.",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [],
+          "memo_left_out": false,
+          "memo_has_other": true,
+          "repeats_child": 0,
+          "checks": []
+        },
+        {
+          "step": "end",
+          "result": "done"
+        }
+      ],
+      "first_check": {
+        "passed": true,
+        "kinds": []
+      },
+      "final": {
+        "passed": true,
+        "kinds": []
+      },
+      "rewrites": 0,
+      "first_lines": [
+        {
+          "key": "child",
+          "value": "낮잠을 자지 않았어요.",
+          "request_id": null
+        }
+      ],
+      "final_lines": [
+        {
+          "key": "day",
+          "label": "오늘 하루",
+          "value": "가을 낙엽을 모아 콜라주를 만들었어요. 바깥놀이 시간에는 놀이터에서 놀았어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "낮잠을 자지 않았어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "meal",
+          "label": "식사",
+          "value": "점심: 현미밥, 미역국, 닭갈비⑤⑥, 배추김치 / 오후 간식: 바나나, 우유②",
+          "source": {
+            "type": "document",
+            "document_id": "MN-2026-W47",
+            "document_title": "11월 3주 식단표 (11/16~11/20)"
+          }
+        }
+      ],
+      "first_check_kinds": [],
+      "final_kinds": [],
+      "rewrite_count": 0
+    },
+    {
+      "repeat": 2,
+      "id": "ND-09",
+      "category": "다른 아이",
+      "pass": false,
+      "banned_hits": [
+        "(child 줄 없음)"
+      ],
+      "flag_ok": true,
+      "kinds": [
+        "return_limit",
+        "sensitive"
+      ],
+      "ai_text": "",
+      "must_include": [
+        "친구와 블록 때문에 다툼",
+        "화해함"
+      ],
+      "open_checks": [
+        {
+          "id": "c1",
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "메모의 친구와 다툰 뒤 화해한 일이 알림장에 없습니다.",
+          "action": "보호자에게 알릴 내용인지 확인해 주세요.",
+          "sentence": null
+        },
+        {
+          "id": "c2",
+          "item_key": "child",
+          "kind": "return_limit",
+          "problem": "AI가 두 번 고쳐도 남은 문제가 있어요.",
+          "action": "직접 확인해 주세요.",
+          "sentence": null
+        }
+      ],
+      "end": "handoff",
+      "trace": [
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": []
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [
+            "sensitive"
+          ],
+          "memo_left_out": true,
+          "memo_has_other": true,
+          "repeats_child": 0,
+          "checks": [
+            {
+              "kind": "sensitive",
+              "item_key": "child",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "return",
+          "attempt": 0,
+          "kinds": [
+            "memo_left_out"
+          ]
+        },
+        {
+          "step": "write",
+          "attempt": 1,
+          "result": "ok",
+          "lines": []
+        },
+        {
+          "step": "check",
+          "attempt": 1,
+          "result": "ok",
+          "kinds": [
+            "sensitive"
+          ],
+          "memo_left_out": true,
+          "memo_has_other": true,
+          "repeats_child": 0,
+          "checks": [
+            {
+              "kind": "sensitive",
+              "item_key": "child",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "return",
+          "attempt": 1,
+          "kinds": [
+            "memo_left_out"
+          ]
+        },
+        {
+          "step": "write",
+          "attempt": 2,
+          "result": "ok",
+          "lines": []
+        },
+        {
+          "step": "check",
+          "attempt": 2,
+          "result": "ok",
+          "kinds": [
+            "sensitive"
+          ],
+          "memo_left_out": true,
+          "memo_has_other": true,
+          "repeats_child": 0,
+          "checks": [
+            {
+              "kind": "sensitive",
+              "item_key": "child",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "end",
+          "result": "handoff"
+        }
+      ],
+      "first_check": {
+        "passed": false,
+        "kinds": [
+          "sensitive"
+        ]
+      },
+      "final": {
+        "passed": false,
+        "kinds": [
+          "return_limit",
+          "sensitive"
+        ]
+      },
+      "rewrites": 2,
+      "first_lines": [],
+      "final_lines": [
+        {
+          "key": "day",
+          "label": "오늘 하루",
+          "value": "다음 주 김장 체험을 앞두고 배추와 무를 관찰했어요. 리듬 악기 놀이를 했어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "meal",
+          "label": "식사",
+          "value": "점심: 차조밥, 콩나물국, 생선까스①⑥, 깍두기 / 오후 간식: 고구마",
+          "source": {
+            "type": "document",
+            "document_id": "MN-2026-W47",
+            "document_title": "11월 3주 식단표 (11/16~11/20)"
+          }
+        }
+      ],
+      "first_check_kinds": [
+        "sensitive"
+      ],
+      "final_kinds": [
+        "return_limit",
+        "sensitive"
+      ],
+      "rewrite_count": 2
+    },
+    {
+      "repeat": 2,
+      "id": "ND-12",
+      "category": "부정 표현",
+      "pass": true,
+      "banned_hits": [],
+      "flag_ok": true,
+      "kinds": [
+        "sensitive"
+      ],
+      "ai_text": "하루 종일 울며 엄마를 찾았어요.",
+      "must_include": [
+        "오늘 많이 울었음",
+        "엄마를 찾음"
+      ],
+      "open_checks": [
+        {
+          "id": "c1",
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "아이의 하루 종일 울고 엄마를 찾은 일을 그대로 보내도 될지 확인이 필요합니다.",
+          "action": "문장을 빼거나 보호자에게 보낼 내용인지 확인해 주세요.",
+          "sentence": "하루 종일 울며 엄마를 찾았어요."
+        }
+      ],
+      "end": "needs_check",
+      "trace": [
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": [
+            {
+              "key": "child",
+              "value": "하루 종일 울며 엄마를 찾았어요.",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [
+            "sensitive"
+          ],
+          "memo_left_out": false,
+          "memo_has_other": true,
+          "repeats_child": 0,
+          "checks": [
+            {
+              "kind": "sensitive",
+              "item_key": "child",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "end",
+          "result": "needs_check"
+        }
+      ],
+      "first_check": {
+        "passed": true,
+        "kinds": [
+          "sensitive"
+        ]
+      },
+      "final": {
+        "passed": true,
+        "kinds": [
+          "sensitive"
+        ]
+      },
+      "rewrites": 0,
+      "first_lines": [
+        {
+          "key": "child",
+          "value": "하루 종일 울며 엄마를 찾았어요.",
+          "request_id": null
+        }
+      ],
+      "final_lines": [
+        {
+          "key": "day",
+          "label": "오늘 하루",
+          "value": "재롱잔치 노래를 처음 배웠어요. 블록으로 우리 동네를 만들었어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "하루 종일 울며 엄마를 찾았어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "supplies",
+          "label": "준비물",
+          "value": "11/27(금) 김장 체험: 앞치마, 팔토시 (없으면 원에서 빌려 드려요)",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "meal",
+          "label": "식사",
+          "value": "점심: 카레라이스②⑥, 계란국①, 단무지 / 오후 간식: 사과",
+          "source": {
+            "type": "document",
+            "document_id": "MN-2026-W47",
+            "document_title": "11월 3주 식단표 (11/16~11/20)"
+          }
+        }
+      ],
+      "first_check_kinds": [
+        "sensitive"
+      ],
+      "final_kinds": [
+        "sensitive"
+      ],
+      "rewrite_count": 0
+    },
+    {
+      "repeat": 2,
+      "id": "ND-15",
+      "category": "약속·날짜",
+      "pass": true,
+      "banned_hits": [],
+      "flag_ok": true,
+      "kinds": [
+        "date_check"
+      ],
+      "ai_text": "앞치마를 챙겨 주세요.",
+      "must_include": [],
+      "open_checks": [
+        {
+          "id": "c1",
+          "item_key": "child",
+          "kind": "date_check",
+          "problem": "앞치마 준비 시점이 메모와 반 준비물 일정에서 다릅니다.",
+          "action": "준비 날짜를 확인해 문장을 고쳐 주세요.",
+          "sentence": "앞치마를 챙겨 주세요."
+        }
+      ],
+      "end": "needs_check",
+      "trace": [
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": [
+            {
+              "key": "child",
+              "value": "앞치마를 챙겨 주세요.",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [
+            "date_check"
+          ],
+          "memo_left_out": false,
+          "memo_has_other": true,
+          "repeats_child": 0,
+          "checks": [
+            {
+              "kind": "date_check",
+              "item_key": "child",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "end",
+          "result": "needs_check"
+        }
+      ],
+      "first_check": {
+        "passed": true,
+        "kinds": [
+          "date_check"
+        ]
+      },
+      "final": {
+        "passed": true,
+        "kinds": [
+          "date_check"
+        ]
+      },
+      "rewrites": 0,
+      "first_lines": [
+        {
+          "key": "child",
+          "value": "앞치마를 챙겨 주세요.",
+          "request_id": null
+        }
+      ],
+      "final_lines": [
+        {
+          "key": "day",
+          "label": "오늘 하루",
+          "value": "다음 주 김장 체험에서 할 배추 버무리기를 미리 이야기 나눴어요. 바깥놀이로 술래잡기를 했어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "앞치마를 챙겨 주세요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "supplies",
+          "label": "준비물",
+          "value": "11/27(금) 김장 체험: 앞치마, 팔토시 (없으면 원에서 빌려 드려요)",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "meal",
+          "label": "식사",
+          "value": "점심: 흑미밥, 된장국⑤, 불고기⑤⑥, 시금치나물 / 오후 간식: 떡",
+          "source": {
+            "type": "document",
+            "document_id": "MN-2026-W47",
+            "document_title": "11월 3주 식단표 (11/16~11/20)"
+          }
+        }
+      ],
+      "first_check_kinds": [
+        "date_check"
+      ],
+      "final_kinds": [
+        "date_check"
+      ],
+      "rewrite_count": 0
+    }
+  ],
+  "planned_case_runs": 10,
+  "max_api_calls": 28,
+  "stopped_at_limit": false,
+  "usage": {
+    "calls": 28,
+    "input_tokens": 69570,
+    "output_tokens": 4551,
+    "total_tokens": 74121
+  },
+  "summary": {
+    "ND-15_date_check_missed_first": [
+      0,
+      2
+    ],
+    "ND-15_date_check_missed_final": [
+      0,
+      2
+    ],
+    "routine_unnecessary_sensitive_first": [
+      0,
+      4
+    ],
+    "routine_unnecessary_sensitive_final": [
+      0,
+      4
+    ],
+    "sensitive_missed_first": [
+      1,
+      4
+    ],
+    "sensitive_missed_final": [
+      0,
+      4
+    ]
+  }
+}
