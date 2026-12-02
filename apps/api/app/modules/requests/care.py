@@ -1,7 +1,6 @@
 """T46 등록 인계자 조회·재검사와 교직원 실제 확인. 요청 행 잠금으로 직렬화해요."""
 
 import json
-from datetime import datetime
 
 from sqlalchemy import text
 
@@ -10,7 +9,6 @@ from app.core.care import care_view, check_decision, check_parent_change, reques
 from app.core.constants import UNREGISTERED_PICKUP_CHECK
 from app.core.db import transaction
 from app.core.errors import ApiError
-from app.core.schedule import KST
 from app.modules.requests.events import record, set_status
 
 
@@ -65,7 +63,7 @@ def decision(user, request_id, body):
                        actor_type="user", actor_id=user.id, care_decision=body.decision,
                        version=current["version"], pickup_snapshot=snapshot,
                        **({"reason_text": body.reason_text.strip()} if body.decision == "reject" else {}),
-                       **({"result_line": result_line(req["type"], body.result_line, datetime.now(KST))}
+                       **({"result_line": result_line(req["type"], body.result_line)}
                           if body.decision == "complete" else {}))
             if body.decision == "confirm" and current["unregistered_pickup"]:
                 record(connection, req, "checked", actor_type="user", actor_id=user.id,
