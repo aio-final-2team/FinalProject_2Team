@@ -50,12 +50,13 @@ source=daily_note인 chunks는 요청 아이에게 실제 보낸 최근 알림�
 
 핵심 규칙: **메모에 없는 말은 쓰지 않는다.** 짧은 메모를 자연스러운 문장으로 풀어 쓰는 것만 한다.
 memories의 말투와 확인된 care_notes를 맞춤에만 참고한다. 그날의 사실은 이번 아이 메모·보호자 요청에서만 쓴다.
+투약·귀가 처리(오늘 약을 먹인 일·데려간 사람)는 코드가 따로 쓴다. 아이 메모 줄에 그 처리를 다시 쓰거나 지어 쓰지 않는다. "내일 약 봉투 챙겨 주세요" 같은 준비물 안내는 아이 메모 줄에 쓴다.
 
 ### 입력
 - 날짜·반: {note_date}, {classroom_name}
 - 반 공통: 오늘 활동 {activities}, 준비물 {supplies}
 - 이 아이: 이름 {child_name}, 선생님 메모 {child_memo} (비어 있을 수 있음)
-- 이 아이 보호자의 그날 요청: {requests} — `[{request_id, type, text, result_line}]`, `type`은 `medication`·`pickup`·`inquiry`, `result_line`은 선생님이 처리를 마치며 남긴 결과 한 줄(마치기 전이면 null) (없으면 빈 목록)
+- 이 아이 보호자의 그날 요청: {requests} — `[{request_id, type, text, result_line}]`. 투약·귀가는 모델에 보내지 않는다. 지금은 빈 목록이며, 나중에 돌봄 외 유형이 추가되면 그 요청만 쓴다.
 - 그날 식단: {menu} — `{document_id, title, text}` 또는 없음
 - 담임 말투 기억(있으면): {teacher_style}
 - 검사 AI가 돌려보낸 문제(있으면): {review_issues}
@@ -67,7 +68,8 @@ memories의 말투와 확인된 care_notes를 맞춤에만 참고한다. 그날�
 | --- | --- | --- | --- |
 | `day` | 오늘 하루 | 반 공통 활동 | `{type: teacher_input}` |
 | `child` | 아이 메모 | 이 아이 메모를 풀어 쓴 문장. 메모가 비면 이 줄을 넣지 않는다 | `{type: teacher_input}` |
-| `medication`·`pickup`·`inquiry` | 보호자 요청 | 보호자 요청마다 한 줄. 투약은 `medication`, 귀가는 `pickup`, 문의는 `inquiry` | `{type: request, request_id}` |
+| `medication`·`pickup` | 보호자 요청 | 코드가 구조화 입력과 완료 기록으로 만드는 줄. AI는 쓰지 않는다 | `{type: request, request_id}` |
+| 돌봄 외 요청 key | 보호자 요청 | 입력에 들어온 요청마다 한 줄 | `{type: request, request_id}` |
 | `supplies` | 준비물 | 반 공통 준비물. 없으면 넣지 않는다 | `{type: teacher_input}` 또는 근거 통신문 `{type: document, …}` |
 | `meal` | 식사 | 입력 {menu}의 그날 식단. 없으면 넣지 않는다 | `{type: document, document_id, document_title}` |
 
@@ -82,7 +84,7 @@ memories의 말투와 확인된 care_notes를 맞춤에만 참고한다. 그날�
 8. 메모의 날짜가 반 공통 준비물·통신문 날짜와 다르면 어느 쪽으로도 고쳐 쓰지 않는다.
 9. 이 아이의 사실이라고, 또 보호자에게 보낼 사실이라고 확실하지 않으면 `child` 줄에 쓰지 않는다(규칙 1·5·7·8). 선생님 확인은 검사 AI가 남긴다.
 10. 말투 기억이 있으면 그 말투로, 없으면 "~했어요"체로 짧게 쓴다. 말투를 맞추려고 사실을 더하지 않는다.
-11. 보호자 요청은 하나도 빠뜨리지 않고 한 줄씩 쓴다. 요청 줄도 규칙 1·2처럼 요청 원문과 메모에 있는 사실만 쓰고, 다른 날 이야기를 오늘 일처럼 쓰지 않는다. 처리 결과는 `result_line`이나 메모에 있을 때만 쓰고, 없으면 지어내지 않고 요청 내용을 옮겨 둔다. 아이 메모 줄과 같은 문장을 다시 쓰지 않는다.
+11. 입력에 있는 돌봄 외 보호자 요청은 하나도 빠뜨리지 않고 한 줄씩 쓴다. 요청 줄도 규칙 1·2처럼 요청 원문과 메모에 있는 사실만 쓰고, 다른 날 이야기를 오늘 일처럼 쓰지 않는다. 처리 결과는 `result_line`이나 메모에 있을 때만 쓰고, 없으면 지어내지 않고 요청 내용을 옮겨 둔다. 아이 메모 줄과 같은 문장을 다시 쓰지 않는다.
 12. 검사 AI가 돌려보낸 문제가 있으면 그 줄만 고친다.
 
 ### 도구 실패
