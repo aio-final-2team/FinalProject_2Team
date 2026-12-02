@@ -5,13 +5,32 @@ from app.core.errors import ApiError
 from app.mock import notifications, store
 
 
+def end(state, run, reason):
+    if run["status"] != "running":
+        return
+    run.update(status="ended", ended_at=rules.now())
+    state.bus_positions.pop(run["id"], None)
+    state.events.append(store.Event(state.next_int(), run["org_id"], "completed",
+                                    detail={"run_id": str(run["id"]), "reason": reason}))
+
+
+def auto_end(org_id):
+    with store._lock:
+        state = store.state()
+        for run in state.bus_runs.values():
+            if run["org_id"] == org_id and rules.idle(run, state.bus_positions.get(run["id"], [])):
+                end(state, run, "idle")
+
+
 def routes(user):
     rules.operator(user)
+    auto_end(user.org_id)
     return {"items": [dict(r) for r in store.state().bus_routes.values() if r["org_id"] == user.org_id]}
 
 
 def start(user, route_id, direction):
     rules.operator(user)
+    auto_end(user.org_id)
     with store._lock:
         state = store.state()
         route = state.bus_routes.get(route_id)
@@ -27,6 +46,7 @@ def start(user, route_id, direction):
 
 def update(user, run_id, body=None):
     rules.operator(user)
+    auto_end(user.org_id)
     with store._lock:
         state = store.state()
         run = state.bus_runs.get(run_id)
@@ -34,9 +54,7 @@ def update(user, run_id, body=None):
             raise ApiError(404, "NOT_FOUND")
         rules.operator(user, run)
         if body is None:
-            if run["status"] == "running":
-                run.update(status="ended", ended_at=rules.now())
-            state.bus_positions.pop(run_id, None)
+            end(state, run, "manual")
         else:
             if run["status"] != "running":
                 raise ApiError(409, "INVALID_TRANSITION")
@@ -44,6 +62,8 @@ def update(user, run_id, body=None):
             positions.append(body.model_dump() | {"recorded_at": rules.now()})
             stops = state.bus_routes[run["route_id"]]["stops"]
             rules.advance(run, stops, positions[-1])
+            if stops and all(str(s["id"]) in run["stop_arrivals"] for s in stops):
+                end(state, run, "last_stop")
             for (child_id, direction), stop_id in state.bus_stop_children.items():
                 if direction != run["direction"] or stop_id not in {s["id"] for s in stops}:
                     continue
@@ -61,6 +81,7 @@ def update(user, run_id, body=None):
 
 
 def child(user, child_id):
+    auto_end(user.org_id)
     with store._lock:
         state = store.state()
         c = state.children.get(child_id)
