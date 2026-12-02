@@ -184,8 +184,9 @@ class _State:
         self.guardian_relations = {}
         self.membership_used_at = {}
         org = seed.ORG
-        self.organizations = {org: {"name": "가상 햇살유치원", "region": seed.NEIGHBORHOOD_REGION},
-                              seed.NEIGHBORHOOD_ORG: {"name": seed.NEIGHBORHOOD_NAME, "region": seed.NEIGHBORHOOD_REGION}}
+        self.organizations = {org: {"name": "가상 햇살유치원", "region": seed.NEIGHBORHOOD_REGION, "is_virtual": True},
+                              seed.NEIGHBORHOOD_ORG: {"name": seed.NEIGHBORHOOD_NAME,
+                                                     "region": seed.NEIGHBORHOOD_REGION, "is_virtual": True}}
         from app.core.onboarding import virtual_directory
         rows = virtual_directory()
         self.org_directory = {r["id"]: r for r in rows}

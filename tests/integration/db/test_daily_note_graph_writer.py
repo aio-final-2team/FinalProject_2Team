@@ -83,6 +83,29 @@ def notes(db_client, teacher, response):
     return listed.json()["items"]
 
 
+def test_note_activity_runner_passes_only_common_evidence_to_graph_and_checker(
+        db_client, teacher, seeded_db, graph_models, monkeypatch):
+    models = graph_models(echo_writer, lambda _: {"checks": []})
+    seen = []
+    original = graph.draft_daily_notes
+
+    def capture(payload, **kwargs):
+        seen.append(payload)
+        return original(payload, **kwargs)
+
+    monkeypatch.setattr(graph, "draft_daily_notes", capture)
+    evidence = {"title": "[TEST] 블록 놀이", "text": "[TEST] 탑을 쌓았어요.",
+                "sources": ["teacher_text", "teacher"], "confirmed": True}
+    response = db_client.post(BASE + "/daily-notes/drafts", headers=teacher, json={
+        **batch(), "supplies": "[TEST] 수건", "activity_items": [{**evidence, "photo_ids": [str(seed.demo_id("a99"))]}],
+        "child_memos": [{"child_id": str(seed.CHILD), "memo": "[TEST] 탑을 쌓음"}]})
+    listed = notes(db_client, teacher, response)
+    assert listed and len(seen) == 1 and seen[0]["activity_items"] == [evidence]
+    assert seen[0]["activities"] == "[TEST] 블록 놀이: [TEST] 탑을 쌓았어요."
+    assert models["CHECKER"].inputs and all(v["activity_items"] == [evidence] for v in models["CHECKER"].inputs)
+    assert all("activity_items" not in v for v in models["DOCUMENT"].inputs)
+
+
 def test_graph_stores_unique_check_ids_then_resolves_and_sends(db_client, teacher, seeded_db, graph_models):
     def sensitive(value):
         return {"checks": [{"item_key": "child", "kind": "sensitive", "problem": "[TEST] 메모 확인",
@@ -99,11 +122,10 @@ def test_graph_stores_unique_check_ids_then_resolves_and_sends(db_client, teache
     assert all(UUID(c["id"]).version == 4 and c["request_id"] is None for c in checks)
     assert all(c["kind"] == "sensitive" and c["problem"] == "[TEST] 메모 확인" for c in checks)
     inputs = models["DOCUMENT"].inputs
-    expected_requests = todays_requests()
-    expected_children = {str(r["child_id"]) for r in expected_requests} | {str(seed.CHILD), str(seed.demo_id("503"))}
+    expected_children = {str(seed.CHILD), str(seed.demo_id("503"))}
     assert len(inputs) == len(models["CHECKER"].inputs) == len(expected_children)
     assert all(v["classroom"]["id"] == str(seed.CLASS_STAR) and v["note_date"] == batch()["note_date"] for v in inputs)
-    assert {r["request_id"] for v in inputs for r in v["requests"]} == {str(r["id"]) for r in expected_requests}
+    assert {r["request_id"] for v in inputs for r in v["requests"]} == set()
     with seeded_db.connect() as connection:
         stored = connection.execute(text("SELECT open_checks FROM daily_notes WHERE status='needs_check'"))
         assert {row[0][0]["id"] for row in stored} == {c["id"] for c in checks}
@@ -122,24 +144,21 @@ def test_graph_stores_unique_check_ids_then_resolves_and_sends(db_client, teache
         assert connection.scalar(text("SELECT count(*) FROM notifications WHERE kind='note_sent'")) == 18
 
 
-def test_graph_keeps_request_missed_reference_after_returns(db_client, teacher, graph_models):
+def test_graph_writes_care_requests_without_models(db_client, teacher, graph_models):
     models = graph_models(lambda value: {"child": None, "requests": []}, lambda value: {"checks": []})
     listed = notes(db_client, teacher, draft(db_client, teacher))
     checks = [c for n in listed for c in n["open_checks"]]
     expected_requests = todays_requests()
-    missed = [c for c in checks if c["kind"] == "request_missed"]
-    # 두 번 돌려보내도 요청이 빠져 있으면 아이마다 return_limit 확인이 하나씩 더 붙는다.
-    limit_children = [n["child_id"] for n in listed for c in n["open_checks"] if c["kind"] == "return_limit"]
-    assert len(missed) == len(expected_requests) and len(missed) + len(limit_children) == len(checks)
-    assert sorted(limit_children) == sorted({str(r["child_id"]) for r in expected_requests})
-    assert {c["request_id"] for c in missed} == {str(r["id"]) for r in expected_requests}
-    assert all(UUID(c["id"]).version == 4 and c["sentence"] is None for c in checks)
-    assert len(models["DOCUMENT"].inputs) == len(models["CHECKER"].inputs) == 3 * len({r["child_id"] for r in expected_requests})
+    assert all(c["kind"] == "sensitive" and c["item_key"] == "medication" for c in checks)
+    assert {line["source"]["request_id"] for n in listed for line in n["content"]["items"]
+            if line["source"]["type"] == "request"} == {str(r["id"]) for r in expected_requests}
+    assert all(UUID(c["id"]).version == 4 for c in checks)
+    assert models["DOCUMENT"].inputs == models["CHECKER"].inputs == []
     assert all(line["key"] != "child" for n in listed for line in n["content"]["items"])
     blocked = db_client.post(BASE + "/daily-notes/send", headers=teacher, json=batch())
     assert blocked.status_code == 409 and blocked.json()["error"]["code"] == "NOTE_BATCH_BLOCKED"
 
-    # 담임이 모든 남은 확인 항목(요청 누락·return_limit 포함)을 확인하면 반 발송이 가능하다.
+    # 담임이 투약 확인 항목을 확인하면 반 발송이 가능하다.
     for note in listed:
         resolved = db_client.patch(f"{BASE}/daily-notes/{note['id']}", headers=teacher, json={
             "confirm": True, "resolved_checks": [check["id"] for check in note["open_checks"]]})

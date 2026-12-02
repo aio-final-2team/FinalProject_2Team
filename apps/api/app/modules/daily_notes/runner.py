@@ -19,9 +19,10 @@ from sqlalchemy import text
 from app.api.schemas.actions import NoteContent
 from app.api.schemas.views import OpenCheck
 from app.core.config import settings
-from app.core.care import missed_request_check, note_result
+from app.core.care import sync_request_note
 from app.core.constants import NOTE_REQUEST_TYPES
 from app.core.db import transaction
+from app.core.note_activities import activity_evidence
 from app.core.schedule import KST
 from app.modules.daily_notes.stub_writer import failed_child
 from app.modules.daily_notes.events import edited_child_ids, record
@@ -49,6 +50,7 @@ class _CurrentRunModel:
 
 def _payload(connection, entry):
     from app.modules.memories.memories import load_tones, load_child_notes
+    from app.modules.requests.care import view as care_view
     values = {"org": entry["org_id"], "class": entry["classroom_id"], "date": entry["note_date"]}
     classroom = connection.execute(text("SELECT id, name FROM classrooms WHERE id=:class AND org_id=:org"),
                                    values).mappings().one()
@@ -57,12 +59,9 @@ def _payload(connection, entry):
         ORDER BY created_at, id
     """), values).mappings().all()
     start = datetime.combine(entry["note_date"], time.min, KST)
-    # 처리 결과는 교직원이 완료할 때 남긴 한 줄이에요(완료 이력의 result_line). 완료 전이면 null이에요.
+    # 구조화 입력은 requests.care_detail, 확인·완료·취소·거절은 요청 이력에서 읽어요.
     requests = connection.execute(text("""
-        SELECT r.id AS request_id, r.child_id, r.type, r.body AS text,
-               (SELECT e.detail->>'result_line' FROM events e
-                WHERE e.request_id=r.id AND e.org_id=r.org_id AND e.card_id IS NULL
-                  AND e.detail->>'care_decision'='complete' ORDER BY e.id DESC LIMIT 1) AS result_line
+        SELECT r.id AS request_id, r.id, r.org_id, r.child_id, r.type, r.body AS text, r.care_detail
         FROM requests r
         WHERE r.org_id=:org AND r.classroom_id=:class AND r.type=ANY(CAST(:types AS text[]))
           AND r.created_at>=:start AND r.created_at<:end
@@ -91,13 +90,15 @@ def _payload(connection, entry):
     payload = {"input_id": entry["id"], "note_date": entry["note_date"], "classroom": dict(classroom),
             "memories": load_tones(connection, entry["org_id"], entry["author_id"]),
             "activities": entry["activities"], "supplies": entry["supplies"],
+            "activity_items": activity_evidence(entry.get("activity_items", [])),
             "roster_names": [c["display_name"] for c in children],
             "children": [{"child_id": c["id"], "display_name": c["display_name"],
                           "memo": memos.get(str(c["id"]), ""),
                           "care_notes": load_child_notes(connection, entry["org_id"], c["id"], entry["author_id"]),
                           "requests": [{**{k: r[k] for k in ("request_id", "type", "text")},
-                                        "result_line": note_result(r["result_line"])}
-                                       for r in requests if r["child_id"] == c["id"]]} for c in children],
+                                        "result_line": care["result_line"], "care": care}
+                                       for r in requests if r["child_id"] == c["id"]
+                                       for care in (care_view(connection, r),)]} for c in children],
             "menu": dict(menu) if menu is not None else None}
     return json.loads(json.dumps(payload, default=str))
 
@@ -291,16 +292,15 @@ def run_daily_note_drafts(input_id):
                 # c1 같은 writer 내부 ID는 저장 전에 바꾼다. 아이별 실패 확인에도 같은 규칙을 쓴다.
                 checks = [{**check, "id": str(uuid4()), "request_id": check.get("request_id")}
                           for check in row["open_checks"]]
-                # 모델이 입력을 읽은 뒤 접수된 요청은 새 초안에도 확인으로 남긴다.
-                known = {r["request_id"] for r in input_children[row["child_id"]]["requests"]}
-                previous_checks = {c.get("request_id"): c for c in previous["open_checks"]} if previous else {}
+                # 모델이 읽은 뒤 접수·수정·취소된 요청도 최신 줄과 확인으로 맞춘다. AI 원본은 보존한다.
+                original = json.dumps(row["content"], default=str)
+                known = {r["request_id"]: r for r in input_children[row["child_id"]]["requests"]}
                 for request in current_children.get(row["child_id"], {}).get("requests", []):
-                    if request["request_id"] not in known:
-                        checks.append(previous_checks.get(request["request_id"]) or
-                                      missed_request_check(request["type"], request["request_id"]))
+                    if request != known.get(request["request_id"]):
+                        row["content"], checks = sync_request_note(row["content"], checks, request)
                 saved = connection.execute(text("""
                     INSERT INTO daily_notes (org_id,input_id,child_id,note_date,status,content,open_checks,ai_original)
-                    VALUES (:org,:input,:child,:date,:status,CAST(:content AS jsonb),CAST(:checks AS jsonb),CAST(:content AS jsonb))
+                    VALUES (:org,:input,:child,:date,:status,CAST(:content AS jsonb),CAST(:checks AS jsonb),CAST(:original AS jsonb))
                     ON CONFLICT (child_id, note_date) DO UPDATE SET
                         content=EXCLUDED.content, ai_original=EXCLUDED.ai_original,
                         open_checks=EXCLUDED.open_checks, status=EXCLUDED.status
@@ -308,7 +308,7 @@ def run_daily_note_drafts(input_id):
                     RETURNING *
                 """), {"org": entry["org_id"], "input": input_id, "child": row["child_id"], "date": entry["note_date"],
                        "status": "needs_check" if checks else "draft",
-                       "content": json.dumps(row["content"], default=str),
+                       "content": json.dumps(row["content"], default=str), "original": original,
                        "checks": json.dumps(checks, default=str)}).mappings().one()
                 counts["saved"] += 1
                 counts["needs_check"] += int(saved["status"] == "needs_check")
