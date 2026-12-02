@@ -646,6 +646,8 @@ def test_regular_memo_without_care_still_reaches_return_limit():
     writer = Script({"child": None, "requests": []})
     [note] = draft_daily_notes(payload([kid("a", "가온", "[TEST] 블록 놀이")]), writer, Script(OK))
     assert writer.calls == MAX_RETURNS + 1 and note["handoff_reason"] == "return_limit"
+    assert note["open_checks"][-1]["problem"] == "선생님 메모 내용이 아이 줄에서 빠졌어요."
+    assert note["open_checks"][-1]["action"] == "메모를 보고 직접 넣어 주세요."
 
 
 def test_care_and_observation_recovers_on_first_rewrite():
@@ -680,6 +682,9 @@ def test_care_and_observation_never_recovers_hands_off_with_return_limit():
     assert writer.calls == MAX_RETURNS + 1 and note["handoff_reason"] == "return_limit"
     assert note["end"] == "handoff"
     assert {c["kind"] for c in note["open_checks"]} == {"sensitive", "return_limit"}
+    missing = next(c for c in note["open_checks"] if c["kind"] == "return_limit")
+    assert missing["problem"] == "선생님 메모 내용이 아이 줄에서 빠졌어요."
+    assert missing["action"] == "메모를 보고 직접 넣어 주세요."
 
 
 def test_missing_or_invalid_memo_has_other_defaults_to_rewrite_and_handoff():

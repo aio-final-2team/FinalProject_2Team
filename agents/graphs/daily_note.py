@@ -40,6 +40,7 @@ PROBLEM = {
     "draft_failed": "이 아이 초안을 만들지 못했어요.",
     "check_failed": "메모와 대조하는 검사가 끝나지 않았어요.",
     "return_limit": "AI가 두 번 고쳐도 남은 문제가 있어요.",
+    "return_limit_memo": "선생님 메모 내용이 아이 줄에서 빠졌어요.",
     "request_missed": "보호자 요청이 초안에 없어요.",
     "other_child": "다른 아이 이름이 들어 있어요.",
     "other_child_memo": "메모에 다른 아이 이름이 있어요.",
@@ -54,6 +55,7 @@ ACTION = {
     "draft_failed": "다시 만들거나 직접 써 주세요.",
     "check_failed": "직접 읽고 확인해 주세요.",
     "return_limit": "직접 확인해 주세요.",
+    "return_limit_memo": "메모를 보고 직접 넣어 주세요.",
     "request_missed": "요청 내용을 넣어 주세요.",
     "other_child": "이 아이 알림장에서는 빼 주세요.",
     "other_child_memo": "누구 이야기인지 확인해 주세요.",
@@ -194,7 +196,7 @@ def draft_child(payload, child, common, names, writer, checker) -> dict:
         if not issues:
             return result(child, common, own, found, trace, "needs_check" if found else "done")
         if attempt == MAX_RETURNS:
-            found.append(new_check("child", "return_limit"))
+            found.append(new_check("child", "return_limit", why="return_limit_memo" if missing_memo else None))
             return result(child, common, own, found, trace, "handoff", "return_limit")
         trace.append({"step": "return", "attempt": attempt, "kinds": [f["kind"] for f in issues]})
     raise AssertionError("unreachable")
