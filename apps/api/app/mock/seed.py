@@ -10,7 +10,7 @@
 """
 
 import json
-from datetime import datetime, time, timedelta
+from datetime import date, datetime, time, timedelta
 from pathlib import Path
 from uuid import UUID
 
@@ -101,6 +101,10 @@ for number, name in enumerate(("가온", "나래", "다온", "라온", "마루",
                                "윤슬", "이든", "지아", "지안", "채온", "하람", "한결", "해든", "로아"), start=1):
     CHILDREN.append({"id": demo_id(f"54{number:02d}"), "classroom_id": CLASS_STAR,
                      "display_name": name, "guardian_ids": []})
+
+# 가상 생년월일은 두 저장소와 QA 복제에서 같은 값을 써요.
+for number, child in enumerate(CHILDREN):
+    child["birth_date"] = date(2021 if child["classroom_id"] == CLASS_SUN else 2022, number % 12 + 1, number % 28 + 1)
 
 DEMO_REQUESTS = [
     ("701", "consultation", "아이 친구 관계 상담", "needs_info"),

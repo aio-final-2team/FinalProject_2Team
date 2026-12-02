@@ -47,6 +47,27 @@ def snapshot(engine):
         )]
 
 
+def test_signup_lifecycle_withdrawal_failure_rolls_back_all_membership_changes(seeded_db, monkeypatch):
+    from app.modules.accounts import accounts
+    account = accounts.create_account("01033330000", "[가상] 되돌리기 가입자", None, "[TEST] kakao-rollback")
+    accounts.start_phone(account.phone)
+    with seeded_db.begin() as connection:
+        user = connection.scalar(text("""INSERT INTO users(org_id,role,display_name,account_id)
+            VALUES (:org,'parent','[가상] 보호자',:account) RETURNING id"""), {"org": seed.ORG, "account": account.id})
+        connection.execute(text("INSERT INTO child_guardians(child_id,org_id,user_id,relation) VALUES (:child,:org,:user,'mother')"),
+                           {"child": seed.CHILD, "org": seed.ORG, "user": user})
+    before = snapshot(seeded_db)
+    def fail(*args, **kwargs):
+        raise RuntimeError("[TEST] 탈퇴 이력 저장 실패")
+    monkeypatch.setattr(db_feed, "record", fail)
+    with pytest.raises(RuntimeError, match="탈퇴 이력 저장 실패"):
+        accounts.withdraw(account.id)
+    assert accounts.get_account(account.id) == account and users.get_user(user).is_active
+    assert snapshot(seeded_db) == before
+    with seeded_db.connect() as connection:
+        assert connection.scalar(text("SELECT count(*) FROM phone_verifications WHERE phone=:phone"), {"phone": account.phone}) == 1
+
+
 def test_sweep_lists_only_orphans_and_deletes_them_only_with_apply(media_root, seeded_db, tmp_path):
     with seeded_db.begin() as connection:
         connection.execute(text("UPDATE feed_posts SET deleted_at=now() WHERE id=:id"), {"id": seed.demo_id("e04")})
@@ -56,14 +77,20 @@ def test_sweep_lists_only_orphans_and_deletes_them_only_with_apply(media_root, s
     outside = old(tmp_path / "outside.png")
     (media_root / "link.png").symlink_to(outside)
     old(media_root / "mock" / "seed.png")
-    video = old(media_root / "videos" / "growth.mp4")   # 다른 기능의 하위 폴더는 사진 행이 없어도 고아가 아니다
+    # 영상 행이 있는 파일은 남기고, 탈퇴·만료로 행이 사라졌는데 삭제가 실패해 남은 영상은 고아로 찾는다.
+    video = old(media_root / "videos" / "growth.mp4")
+    left_video = old(media_root / "videos" / "left-after-withdrawal.mp4")
+    with seeded_db.begin() as connection:
+        connection.execute(text("""INSERT INTO growth_videos(org_id,child_id,requester_id,status,photo_ids,storage_path,size_bytes)
+            VALUES (:org,:child,:user,'done',ARRAY[gen_random_uuid(),gen_random_uuid(),gen_random_uuid()],'videos/growth.mp4',1)"""),
+            {"org": seed.ORG, "child": seed.CHILD, "user": seed.PARENT})
     (media_root / "fresh.png").write_bytes(b"uploading")
-    expected = [f"{seed.demo_id('f05')}.jpg", "stray.png"]   # 지운 글의 사진과 행이 없는 파일
+    expected = [f"{seed.demo_id('f05')}.jpg", "stray.png", "videos/left-after-withdrawal.mp4"]   # 지운 글의 사진과 행이 없는 파일
 
     assert media_sweep.sweep() == expected
     assert stray.exists() and (media_root / expected[0]).exists()
     assert media_sweep.sweep(apply=True) == expected
-    assert not stray.exists() and not (media_root / expected[0]).exists()
+    assert not stray.exists() and not (media_root / expected[0]).exists() and not left_video.exists()
     remaining = sorted(p.name for p in media_root.iterdir())
     # 프로필·급식 사진(0021)도 하위 폴더(profiles/·meals/)라 고아 점검 대상이 아니에요.
     assert remaining == sorted([f"{seed.demo_id(f'f0{n}')}.jpg" for n in range(1, 5)]

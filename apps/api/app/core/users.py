@@ -10,7 +10,6 @@ from argon2 import PasswordHasher
 from argon2.exceptions import InvalidHashError, VerificationError
 from sqlalchemy import text
 
-from app.core.db import transaction
 from app.core.photos import profile_view
 from app.core.schedule import KST
 
@@ -18,16 +17,35 @@ _passwords = PasswordHasher()
 _DUMMY_PASSWORD_HASH = _passwords.hash(token_urlsafe(32))
 
 
+def _transaction():
+    # 비밀번호 함수는 mock도 써요. DB 입구는 실제 조회할 때만 불러요.
+    from app.core.db import transaction
+    return transaction()
+
+
+def hash_password(password: str) -> str:
+    return _passwords.hash(password)
+
+
+def password_matches(password_hash: str | None, password: str) -> bool:
+    try:
+        _passwords.verify(password_hash or _DUMMY_PASSWORD_HASH, password)
+    except (VerificationError, InvalidHashError):
+        return False
+    return password_hash is not None
+
+
 @dataclass(frozen=True)
 class User:
     id: UUID
     org_id: UUID
     role: str
-    login_id: str
+    login_id: str | None
     display_name: str
-    password_hash: str
+    password_hash: str | None
     token_version: int
     is_active: bool
+    account_id: UUID | None = None
 
 
 def _user(row):
@@ -35,26 +53,23 @@ def _user(row):
 
 
 def get_user(user_id: UUID) -> User | None:
-    with transaction() as connection:
+    with _transaction() as connection:
         return _user(connection.execute(text("SELECT * FROM users WHERE id=:id"),
                                         {"id": user_id}).mappings().one_or_none())
 
 
 def authenticate(login_id: str, password: str) -> User | None:
-    with transaction() as connection:
+    with _transaction() as connection:
         user = _user(connection.execute(text("SELECT * FROM users WHERE login_id=:login_id"),
                                         {"login_id": login_id}).mappings().one_or_none())
-    active = user is not None and user.is_active
-    password_hash = user.password_hash if active else _DUMMY_PASSWORD_HASH
-    try:
-        _passwords.verify(password_hash, password)
-    except (VerificationError, InvalidHashError):
+    active = user is not None and user.is_active and user.password_hash is not None
+    if not password_matches(user.password_hash if active else None, password):
         return None
     return user if active else None
 
 
 def classroom_ids_of(teacher_id: UUID, on: date | None = None) -> list[UUID]:
-    with transaction() as connection:
+    with _transaction() as connection:
         return list(connection.scalars(text("""
             SELECT s.classroom_id FROM classroom_staff s
             JOIN users u ON (u.id, u.org_id)=(s.user_id, s.org_id)
@@ -67,7 +82,7 @@ def classroom_ids_of(teacher_id: UUID, on: date | None = None) -> list[UUID]:
 
 def teachers_of(org_id: UUID, on: date | None = None) -> list[dict]:
     """같은 기관의 활성 선생님과 오늘 맡은 반(70번 API). 연락처·로그인 ID는 넣지 않아요."""
-    with transaction() as connection:
+    with _transaction() as connection:
         rows = connection.execute(text("""
             SELECT u.id, u.display_name,
                    coalesce(json_agg(json_build_object('id', c.id, 'name', c.name) ORDER BY c.name COLLATE "C", c.id)
@@ -85,9 +100,9 @@ def teachers_of(org_id: UUID, on: date | None = None) -> list[dict]:
 
 
 def children_of(parent_id: UUID) -> list[SimpleNamespace]:
-    with transaction() as connection:
+    with _transaction() as connection:
         rows = connection.execute(text("""
-            SELECT c.id, c.display_name, c.classroom_id, c.profile_photo_path FROM children c
+            SELECT c.id, c.display_name, c.classroom_id, c.birth_date, c.profile_photo_path FROM children c
             JOIN child_guardians g ON (g.child_id, g.org_id)=(c.id, c.org_id)
             JOIN users u ON (u.id, u.org_id)=(g.user_id, g.org_id)
             WHERE u.id=:id AND u.role='parent' AND u.is_active ORDER BY c.id

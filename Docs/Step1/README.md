@@ -2,7 +2,7 @@
 
 프로젝트 범위와 일정의 기준 문서를 모아 둔 폴더입니다. 검토 시 Word·Excel 원본을 우선하고, 빠른 검색에는 UTF-8 Markdown을 이용하세요.
 
-## 최신 문서 (2026-11-26)
+## 최신 문서 (WBS·기획서 2026-12-01)
 
 | 확인할 내용 | Word·Excel 원본 | Markdown 열람용 |
 |---|---|---|
@@ -19,6 +19,34 @@
 | 시연 코드 기준 커밋 | [레포 README '2차 검토 문서'](../../README.md#2차-검토-문서)의 '시연 코드 기준 커밋' 한 줄을 봅니다. 팀 서버에 배포된 커밋이고, 값은 그 한 줄에만 둡니다 |
 
 ## 핵심 반영 내용
+
+### 2026-12-01 문서 통합 (선택 기능 앞당김·사진 규칙·화상 상담)
+
+- 결정 기록: D24(선택 기능 착수 시점)를 바꿨습니다. 11/28 멘토링 조언으로 12/9 판단 전에 앞당겨 만들고, 12/08 발표에 보일지는 QA 원 검증으로 정합니다([#418 댓글](https://github.com/aio-final-2team/FinalProject_2Team/pull/418#issuecomment-7271286178), FB-028-13). D11(얼굴 찾기)은 Rekognition 대신 우리 서버 얼굴 모델과 원별 분류기로 바꿨고([#422](https://github.com/aio-final-2team/FinalProject_2Team/pull/422)), D20과 D34(가입 동의 7항목, 동네 공개 추가 [#421](https://github.com/aio-final-2team/FinalProject_2Team/pull/421))를 맞췄습니다. D35 화상 상담 방식(우리 서버 Jitsi + 예약 참여자 입장권, [#419](https://github.com/aio-final-2team/FinalProject_2Team/pull/419))을 새로 더했습니다.
+- 사진 규칙(12/01 팀 결정): 가정별 공개 범위 설정을 없애고, 아이 사진은 그 아이 반 보호자와 교직원만 봅니다. 사진은 원본 그대로이고 얼굴을 가리지 않습니다. FR-15·FR-22·FR-23·FR-28, 2.3 첫 시연 표, 6장 사진 AI 행에 태웅 메모([사진 AI](../Feedback/taewoong/멘토링-1128-사진AI.md)·[동네 피드](../Feedback/taewoong/멘토링-1128-동네피드.md)·[FB-028-11](../Feedback/taewoong/FB-028-11.md))를 반영했습니다.
+- 기술 표: 7장 '사진·얼굴'을 우리 서버 모델로 바꾸고 '화상 상담' 행을 더했습니다([화상 상담 메모](../Feedback/taewoong/멘토링-1128-화상상담.md)). 통학버스는 지도 API 없이 코드로 계산하는 실제 방식으로 고쳤습니다([#424](https://github.com/aio-final-2team/FinalProject_2Team/pull/424)). 11장 추가 기술 표의 Rekognition 행은 T08 확인 기록이라 지우지 않고 '사진 얼굴 모델(우리 서버)'로 바꾸고 'Jitsi' 행을 더했습니다.
+- 위험: 얼굴 모델 라이선스(비상업), 사진 속 위치·기기 정보, 통학버스 선생님 위치, 가입 동의 필수·선택 재검토, 사진의 국외 전송을 더했습니다. '아이 얼굴'·'상담 녹음' 대응도 정해진 기준(FB-028-11·12)으로 고쳤습니다.
+- WBS: T50·T56·T59·T60을 진행(실제 시작 11/30)으로 바꿨습니다. T50 담당은 인혜에서 실제로 만든 태웅(서버)·성주(화면)로, T59 검토는 영민으로 바꾸고 T50 선행에서 T44를 뺐습니다(서버를 MCP 없이 만듦). 기획서 12장 FR-15·FR-23 담당도 실제 작업 기준으로 맞췄습니다.
+- md·Word·Excel을 함께 고쳤습니다. 원래부터 md와 Word·Excel이 달랐던 곳(Word 11장 요약 표의 D24~D28 행, '배포 서버' 행 일부, T05 작업명)은 이번에 손대지 않았습니다.
+
+### 2026-11-30 WBS 갱신 (12/01 바로잡음)
+
+기준은 `develop`의 `c33530d`와 [팀 Projects 보드](https://github.com/orgs/aio-final-2team/projects/1)입니다. 보드 76개 항목을 이슈와 대조하고, 11/26 이후 갱신된 PR 63건(병합 60건·열림 3건)을 검토했습니다. 보드가 완료로 표시돼도 작업의 완료 기준이 남아 있으면 진행으로 기록했습니다. 완료는 **42/79건(53.2%)**이며 T51은 집계에서 제외했습니다. 12/01에 지혜 확인으로 T05·T30 날짜, T18·T78 완료, T16·T55 완료일(이슈를 닫은 날 대신 실제로 끝난 날)을 바로잡았고, 담당 칸은 그대로 두되 실제로 일한 사람을 완료 기준 끝에 적었습니다(T18·T26·T30·T73).
+
+| 작업 | WBS 반영 | 근거 |
+|---|---|---|
+| T05 · T08 | 완료. 모델 평가·비용 비교와 추가 기술 사용 범위 확인 | [#244](https://github.com/aio-final-2team/FinalProject_2Team/pull/244), [T05 #162](https://github.com/aio-final-2team/FinalProject_2Team/issues/162), [T08 담당자 확인 #165](https://github.com/aio-final-2team/FinalProject_2Team/issues/165) |
+| T16 | 지혜 담당, 태웅 검토, 완료. 11/24 담당을 지혜로 바꿔 완료 처리(이슈 #173 코멘트). 가상 사진 사용 확인과 Rekognition 호출 증거를 구분하고, 조직 옵트아웃 제한은 유지 | [#173](https://github.com/aio-final-2team/FinalProject_2Team/issues/173), [#230](https://github.com/aio-final-2team/FinalProject_2Team/issues/230) |
+| T23 | 담당자 확인대로 실제 완료 11/27 반영 | [#180](https://github.com/aio-final-2team/FinalProject_2Team/issues/180) |
+| T26 · T30 · T73 | 완료. 알림 재시도·중복 방지, EC2 첫 배포와 자원 실측, AWS 준비 확인. 세 작업 모두 실제 수행은 태웅. T30은 실제 11/20~11/25(CPU 실측은 11/26, #381), T73은 11/17 | [#282](https://github.com/aio-final-2team/FinalProject_2Team/pull/282), [#286](https://github.com/aio-final-2team/FinalProject_2Team/pull/286), [#288](https://github.com/aio-final-2team/FinalProject_2Team/pull/288), [#381](https://github.com/aio-final-2team/FinalProject_2Team/pull/381), [#230](https://github.com/aio-final-2team/FinalProject_2Team/issues/230) |
+| T55 | 설계·가드레일 구현과 차단 테스트 근거로 완료. 실제 완료 11/26(#358·#360·#373 병합일). 실제 모델 미검증 항목은 설계서에 남김 | [#212](https://github.com/aio-final-2team/FinalProject_2Team/issues/212), [#358](https://github.com/aio-final-2team/FinalProject_2Team/pull/358), [#360](https://github.com/aio-final-2team/FinalProject_2Team/pull/360), [#373](https://github.com/aio-final-2team/FinalProject_2Team/pull/373) |
+| T12 · T21 · T28 · T37 · T45 · T49 · T53 · T57 · T62 | 진행. 화면·API 연결 증거는 있으나 각 이슈의 완료 기준 전체는 별도 확인 | [#318](https://github.com/aio-final-2team/FinalProject_2Team/pull/318), [#366](https://github.com/aio-final-2team/FinalProject_2Team/pull/366), [#382](https://github.com/aio-final-2team/FinalProject_2Team/pull/382), [#385](https://github.com/aio-final-2team/FinalProject_2Team/pull/385), [#398](https://github.com/aio-final-2team/FinalProject_2Team/pull/398) |
+| T18 · T78 | 완료. T18 개발환경(실제 수행 태웅, 11/20~11/21), T78 필수 동의 화면(11/25~11/26) | [#277](https://github.com/aio-final-2team/FinalProject_2Team/pull/277), [#366](https://github.com/aio-final-2team/FinalProject_2Team/pull/366) |
+| T22 · T38 | 진행. 멘토링 피드백, 알림장 검사 실측 증거를 각각 확인. 멘토링 산출물, 자기 성찰 결과서의 전체 기준은 별도 검증 | [#179](https://github.com/aio-final-2team/FinalProject_2Team/issues/179), [#389](https://github.com/aio-final-2team/FinalProject_2Team/pull/389), [#413](https://github.com/aio-final-2team/FinalProject_2Team/pull/413) |
+| T32 · T36 | 진행. 알림장 가상 반 발송 및 문의 DB 검증을 재사용. T36은 지혜 담당이며 민원·상담·문의·알림장 배포 환경의 통합 검증 결과가 남음 | [#193](https://github.com/aio-final-2team/FinalProject_2Team/issues/193), [#323](https://github.com/aio-final-2team/FinalProject_2Team/pull/323), [#390](https://github.com/aio-final-2team/FinalProject_2Team/pull/390), [#397](https://github.com/aio-final-2team/FinalProject_2Team/pull/397), [#406](https://github.com/aio-final-2team/FinalProject_2Team/pull/406) |
+| T70 | 진행. 준비 문서는 병합됐고 이슈는 닫혔으나 실제 비공개 트랙과 피드백 채널의 설정·결정은 확인 필요 | [#374](https://github.com/aio-final-2team/FinalProject_2Team/pull/374), [#386](https://github.com/aio-final-2team/FinalProject_2Team/pull/386), [Play 준비 문서](../Step5/play-beta/README.md) |
+
+새 구조는 [#410](https://github.com/aio-final-2team/FinalProject_2Team/pull/410)으로 병합됐습니다. 알림장 문서·평가 일치 [#411](https://github.com/aio-final-2team/FinalProject_2Team/pull/411), 휴원일 검색 보완 [#412](https://github.com/aio-final-2team/FinalProject_2Team/pull/412), 도구 선택 실측 [#413](https://github.com/aio-final-2team/FinalProject_2Team/pull/413)도 이후 병합됐습니다(#411·#412 11/30, #413 12/01). #413의 페르소나 50문항은 T41의 팀 자체 30문항 결과로 집계하지 않았습니다.
 
 ### 2026-11-16 기준 반영
 

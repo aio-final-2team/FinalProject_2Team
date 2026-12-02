@@ -20,9 +20,12 @@ def auth_backend(request, monkeypatch):
     if request.param == "db":
         request.getfixturevalue("seeded_db")
         from app.core import users
+        from app.modules.accounts import accounts
         monkeypatch.setattr(backend, "users", users)
     else:
+        from app.mock import accounts
         monkeypatch.setattr(backend, "users", store)
+    monkeypatch.setattr(backend, "accounts", accounts)
     return request.param
 
 
@@ -121,7 +124,10 @@ def test_login_and_me_keep_contract(client, login_id, role):
     response = client.post(BASE + "/auth/login", json={"login_id": login_id, "password": "demo1234"})
     assert response.status_code == 200
     body = response.json()
-    assert set(body) == {"access_token", "token_type", "user", "children"}
+    assert set(body) == {"access_token", "token_type", "user", "children", "account_token", "account", "memberships"}
+    assert body["account_token"] is None and body["account"] is None
+    assert body["memberships"] == [{"user_id": body["user"]["id"], "org_id": str(seed.ORG),
+                                    "org_name": "가상 햇살유치원", "role": role}]
     assert body["token_type"] == "bearer"
     assert body["user"]["role"] == role
     classrooms = [{"id": str(seed.CLASS_STAR), "name": "만 4세 별빛반"}] if role == "teacher" else []
@@ -134,7 +140,7 @@ def test_login_and_me_keep_contract(client, login_id, role):
     assert claims["org"] == str(seed.ORG) and claims["role"] == role and claims["ver"] == 0
     me = client.get(BASE + "/me", headers={"Authorization": "Bearer " + body["access_token"]})
     assert me.status_code == 200
-    assert me.json() == {"user": body["user"], "children": body["children"]}
+    assert me.json() == {key: body[key] for key in ("user", "children", "memberships")}
 
 
 @pytest.mark.parametrize("start,end,allowed", [(-2, -1, False), (0, 0, True), (1, 2, False)])

@@ -45,7 +45,7 @@ def current_user(request: Request, cred: HTTPAuthorizationCredentials | None = D
     try:
         claims = jwt.decode(cred.credentials, settings.jwt_secret, algorithms=["HS256"],
                             options={"require": ["sub", "org", "role", "ver", "iat", "exp"]})
-        if not isinstance(claims["sub"], str):
+        if "kind" in claims or not isinstance(claims["sub"], str):
             raise ValueError("sub: UUID 문자열 필요")
         user_id = UUID(claims["sub"])
     except (jwt.PyJWTError, KeyError, ValueError):
