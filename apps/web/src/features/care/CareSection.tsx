@@ -12,7 +12,7 @@ const TYPE = { pickup: { label: "귀가", icon: "handover" }, medication: { labe
 
 /**
  * 아이들이 보낸 귀가·투약 요청. 확인 → 완료 두 단계이고, 할 수 없는 요청은 사유를 적어 거절한다(보호자에게 전달).
- * 완료 때 적은 결과 한 줄(선택)은 그날 알림장 입력에 들어간다. 비우면 서버가 처리 시각으로 기본 문장을 만든다.
+ * 완료 때 적은 결과 한 줄(선택)은 그날 알림장 입력에 들어간다. 비우면 서버가 시각 없는 기본 문장을 만든다.
  * 12/02 시안: 종류 탭 안에서 확인할 요청 → 오늘 할 일 → 끝남(1B), 주의는 짧은 칩(2A), 확인은 보호자 원문 시트(3A),
  * 투약 완료는 원문을 다시 보는 시트(투약 5R), 귀가 완료는 카드 안에서(4B). 주의 요청이 있는 탭에는 분홍 점.
  * 보호자가 새 글을 쓰거나 입력을 고치면 판이 바뀌어 409가 난다 (문서 3.27). 학부모가 취소한 요청은 status_label이 '취소함'으로 온다.
@@ -146,7 +146,7 @@ export function CareSection({ classroomId, all }: { classroomId?: string; all?: 
           ) : (
             <div className="grid gap-2">
               {lineOpen === c.id ? (
-                <input autoFocus value={results[c.id] ?? ""} onChange={(e) => setResults((r) => ({ ...r, [c.id]: e.target.value }))} maxLength={200} aria-label="알림장에 남길 한 줄" placeholder="비우면 “16시에 귀가했어요”" className="h-10 rounded-lg border-[1.5px] border-line bg-card px-3 text-body outline-none focus:border-accent" />
+                <input autoFocus value={results[c.id] ?? ""} onChange={(e) => setResults((r) => ({ ...r, [c.id]: e.target.value }))} maxLength={200} aria-label="알림장에 남길 한 줄" placeholder="비우면 “귀가 요청을 완료 처리했어요”" className="h-10 rounded-lg border-[1.5px] border-line bg-card px-3 text-body outline-none focus:border-accent" />
               ) : (
                 <button type="button" onClick={() => setLineOpen(c.id)} className="h-8 w-fit text-footnote font-semibold text-accent-ink">+ 알림장에 한 줄 남기기</button>
               )}
@@ -236,7 +236,8 @@ function GiveSheet({ c, busy, line, setLine, onClose, onDone }: { c: CareItem; b
       <Original id={c.id} type="medication" />
       <label className="grid gap-1.5">
         <span className="text-footnote font-semibold">알림장에 남길 한 줄 (선택)</span>
-        <input value={line} onChange={(e) => setLine(e.target.value)} maxLength={200} placeholder={`비우면 “${c.medication_time ? `${Number(c.medication_time.slice(0, 2))}시에 ` : ""}약 먹였어요”`} className="h-11 rounded-lg border-[1.5px] border-line bg-card px-3 text-body outline-none focus:border-accent" />
+        <span className="text-caption text-ink2">실제 먹인 시각은 결과에 적어 주세요.</span>
+        <input value={line} onChange={(e) => setLine(e.target.value)} maxLength={200} placeholder="비우면 “투약 완료 처리했어요”" className="h-11 rounded-lg border-[1.5px] border-line bg-card px-3 text-body outline-none focus:border-accent" />
       </label>
       <Button loading={busy} onClick={onDone}>투약했어요</Button>
     </Sheet>
