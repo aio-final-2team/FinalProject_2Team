@@ -19,7 +19,7 @@ from app.core.schedule import KST
 from app.mock import seed
 
 
-def seed_demo(connection, *, refresh_note_requests=False, write_media=True):
+def seed_demo(connection, *, refresh_note_requests=False, write_media=True, signup_data=True):
     connection.execute(text("""
         INSERT INTO organizations (id, name, is_virtual)
         VALUES (:id, '가상 햇살유치원', true) ON CONFLICT DO NOTHING
@@ -70,6 +70,10 @@ def seed_demo(connection, *, refresh_note_requests=False, write_media=True):
                 VALUES (:child_id, :org_id, :user_id, :relation) ON CONFLICT DO NOTHING
             """), {"child_id": child["id"], "org_id": seed.ORG, "user_id": guardian,
                    "relation": seed.GUARDIAN_RELATIONS.get((child["id"], guardian), "other")})
+    from db.seeds.org_directory import seed_birth_dates, seed_org_directory
+    seed_birth_dates(connection)
+    if signup_data:
+        seed_org_directory(connection)
     if connection.scalar(text("SELECT to_regclass('public.bus_routes') IS NOT NULL")):
         connection.execute(text("INSERT INTO bus_routes(id,org_id,name) VALUES (:id,:org,'시연 버스(가상)') ON CONFLICT DO NOTHING"),
                            {"id": seed.BUS_ROUTE, "org": seed.ORG})

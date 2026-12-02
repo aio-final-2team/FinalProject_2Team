@@ -87,6 +87,14 @@
 | `VITE_API_BASE_URL` | 프론트가 호출할 API 주소 | 외부 API 기준 주소, `/api/v1/...` 앞까지 | 서버 `.env.server`, 앱 빌드 시 |
 | `CORS_ORIGINS` | 웹 origin | 외부 웹 origin, 여러 개면 쉼표로 구분 | 서버 `.env.server` |
 | `JWT_SECRET` | 로그인 토큰 서명 키 | 예시·mock 기본값과 다른 32바이트 이상 임의 값 | 서버 `.env.server` |
+| `SMS_PROVIDER` | 휴대폰 확인·초대 문자 | 기본 `mock`만 지원. 응답에 `dev_code`가 나오며 실제 문자는 보내지 않아요. 다른 값은 기동 오류예요 | 서버 `.env.server` |
+| `ALLOW_MOCK_SMS` | 배포 모드(APP_ENV=production)에서 mock 문자 허용 | 배포 모드에서 mock 문자는 인증번호가 응답에 나가서 남의 번호로 가입될 수 있어요. 그래서 이 값이 `true`가 아니면 서버가 뜨지 않아요. 가상 데이터만 쓰는 팀 서버만 `compose.server.yaml`에서 `true`로 둬요(실제 원을 받기 전에 지움) | `compose.server.yaml` |
+| `BUSINESS_VERIFIER` | 원장 사업자 확인 | 기본 `mock`은 가상 명단의 값만 통과, `nts`는 국세청 확인 | 서버 `.env.server` |
+| `NTS_API_KEY` | 국세청 사업자 진위확인 키 | `BUSINESS_VERIFIER=nts`일 때 필수, 비우면 기동 오류 | 서버 `.env.server` |
+| `KAKAO_PROVIDER` | 카카오 로그인 | 기본 `mock`, 개발자 앱을 준비한 뒤 `kakao`로 변경 | 서버 `.env.server` |
+| `KAKAO_REST_API_KEY` | 카카오 REST API 앱 키 | `KAKAO_PROVIDER=kakao`일 때 필수, 비우면 기동 오류 | 서버 `.env.server` |
+| `KAKAO_CLIENT_SECRET` | 카카오 토큰 교환 비밀값 | 개발자 앱에서 설정한 값. 기본 빈 값 | 서버 `.env.server` |
+| `KAKAO_REDIRECT_URIS` | 허용할 카카오 콜백 주소 목록 | 쉼표 구분, 주소가 정확히 같아야 해요. 기본 빈 목록은 모든 콜백을 거절해요 | 서버 `.env.server` |
 | `DAILY_NOTE_WRITER` | 알림장 초안 함수 | 기본 `app.modules.daily_notes.stub_writer:write`, 그래프는 `graph` | 서버 `.env.server` |
 | `DAILY_NOTE_WRITER_TIMEOUT` | 초안 함수 대기 제한 | 기본 300초 | 서버 `.env.server` |
 | `NOTE_DRAFT_CONCURRENCY` | 아이별 초안 동시 실행 수 | 기본 5, 지원하는 그래프에서 사용 | 서버 `.env.server` |
@@ -105,6 +113,24 @@
 
 예시 JWT 값으로는 DB 모드가 시작되지 않아요. 기본 대역 writer는 모델을 호출하지 않아요.
 DB 볼륨이 생긴 뒤 `POSTGRES_*`만 바꿔도 기존 DB 계정·비밀번호가 바뀌지 않아요.
+
+### 회원가입 시연과 실제 연동 준비
+
+회원가입은 사람 계정을 만든 뒤 원·역할별 소속을 붙이는 서버 기능이에요. 원장은 명단과 사업자 확인으로 원을 열고, 선생님은 원장 초대, 보호자는 아이 생년월일 확인과 담임 승인으로 들어와요. API·worker·Beat는 Compose의 같은 환경 묶음을 받아요. 값만 수정한 뒤에는 해당 서비스를 다시 만들어야 반영돼요.
+
+기본 시연은 세 제공자를 모두 `mock`으로 둬요. 번호 인증 응답의 `dev_code`로 가입하고, 원 명단에서 `[가상] 햇살유치원`을 골라 사업자번호 `0000000007`·개업일 `2026-01-01`·대표자 `[가상] 대표7`을 넣으면 원을 열 수 있어요. 미개설 원은 이 원과 `[가상] 달빛어린이집` 두 곳이에요. 카카오 시연은 `KAKAO_REDIRECT_URIS`에 화면 콜백 주소를 넣고, 발급받은 state와 `mock:<가상 ID>:<닉네임>` 코드를 API에 보내요. mock 인가 주소를 실제 카카오에서 열 필요는 없어요.
+
+실제 국세청·카카오는 각각 키와 개발자 앱 콜백 등록을 준비한 뒤 제공자를 바꿔요. 국세청은 사업자번호·개업일·대표자·명단의 원 이름을 보내며, 진위와 계속사업자 상태가 모두 맞을 때만 통과해요. 두 외부 HTTP 연결은 요청별 10초 제한이 있어요. **실제 문자 발송 제공자는 아직 없어서 환경값만으로 전체 실가입을 켤 수는 없어요.** 실제 배포 전 문자 제공자 구현·검증이 필요해요. 이 작업의 시험은 가짜 HTTP만 쓰고 실제 문자·국세청·카카오를 부르지 않았어요.
+
+공공 원 명단은 미리 받은 CSV로 넣어요. `--dry-run`은 DB에 연결하지 않고 형식만 확인해요. 실제 적재는 대상 DB의 `DATABASE_URL`을 별도로 설정한 뒤 실행해요. 출처·원 코드가 같은 행은 갱신하며 이미 개설한 원의 연결은 유지해요.
+
+```sh
+PYTHONPATH=apps/api .venv/bin/python tools/load_org_directory.py /path/to/orgs.csv --source kindergarten --dry-run
+# 형식 확인 뒤 같은 명령에서 --dry-run을 빼면 저장해요. 어린이집은 --source daycare예요.
+# CSV가 CP949면 --encoding cp949를 붙여요.
+```
+
+회원가입에는 마이그레이션 `0032`가 필요해요. 시연·QA 아이디 로그인은 유지하고, 기존 동의는 소속마다 받아요. 모든 API·장면·탈퇴 조건은 [회원가입 모듈 안내](../apps/api/app/modules/accounts/README.md)와 [API 설계 3.56~3.64](../Docs/Step2/API_설계_문서.md#356-제안-휴대폰-확인과-계정-만들기--api-113115)에 있어요.
 
 ## 5. 서버 배포 절차
 
@@ -415,3 +441,4 @@ npx cap sync ios
 | 2026-11-25 | 태웅 | 5-5의 LangSmith 설명을 기능별 묶음(요청 처리·알림장 초안·문의 답변 초안)으로 고침 |
 | 2026-11-26 | 태웅 | 1장 EC2 사양·주소·브랜치를 채우고, 5-2에 팀 서버 자동 반영, 5-5 협업 그래프 켬(#356 뒤), 6장에 CPU·메모리 실측(T30)을 더함 |
 | 2026-11-27 | 태웅 | 5-5 머리 문장의 '협업 그래프만 꺼 둬요'를 지금 상태(11/26부터 켬)로 고침 |
+| 2026-12-01 | 태웅 | 회원가입 제공자 7개 환경값·Compose 공통 전달, 가상 원 시연·CSV 적재·실제 국세청/카카오 준비와 실제 문자 미지원 범위를 적었어요. |

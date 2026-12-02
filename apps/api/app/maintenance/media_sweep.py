@@ -1,6 +1,6 @@
 """MEDIA_DIR에서 살아 있는 사진 행이 없는 파일(고아)을 찾는다. --apply일 때만 지운다.
 
-피드 사진(바로 아래)과 아이 프로필 사진(profiles/, 0021)을 본다.
+피드 사진(바로 아래), 아이 프로필 사진(profiles/, 0021), 성장 영상(videos/, 0026)을 본다.
 """
 
 import argparse
@@ -41,10 +41,14 @@ def live_profiles(connection):
     return set(connection.scalars(text("SELECT profile_photo_path FROM children WHERE profile_photo_path IS NOT NULL")))
 
 
+def live_videos(connection):
+    return set(connection.scalars(text("SELECT storage_path FROM growth_videos WHERE storage_path IS NOT NULL")))
+
+
 def orphans(connection, min_age=600):
-    """피드 사진은 MEDIA_DIR 바로 아래(media.save), 아이 프로필 사진은 profiles/에 저장된다. 그 밖의 하위 폴더는 보지 않는다.
-    모의 모드의 mock/, 원별 급식 참고 사진 meals/, 다른 기능이 쓰는 폴더(예: 성장 영상 videos/)가 여기에 든다.
-    링크와 막 올라오는 사진(min_age초 안)도 뺀다."""
+    """피드 사진은 MEDIA_DIR 바로 아래(media.save), 아이 프로필 사진은 profiles/, 성장 영상은 videos/에 저장된다.
+    그 밖의 하위 폴더(모의 모드의 mock/, 원별 급식 참고 사진 meals/)는 보지 않는다.
+    링크와 막 올라오는 파일(min_age초 안)도 뺀다. 만들고 있는 영상은 인코딩 제한(180초)이 min_age보다 짧아 걸리지 않는다."""
     base, live, found = root(), live_paths(connection), []
     newest = time.time() - min_age
     for entry in os.scandir(base):
@@ -54,11 +58,13 @@ def orphans(connection, min_age=600):
             continue
         found.append(entry.name)
     # 퇴소로 경로를 비웠는데 파일 삭제가 실패했거나, 복원 뒤 다시 적용으로 경로가 비워진 프로필 파일
-    profiles, live_profile = base / "profiles", live_profiles(connection)
-    if profiles.is_dir():
-        for entry in os.scandir(profiles):
-            name = f"profiles/{entry.name}"
-            if entry.is_file(follow_symlinks=False) and name not in live_profile \
+    # 탈퇴·만료로 영상 행을 지웠거나 경로를 비웠는데 파일 삭제가 실패한 성장 영상
+    for folder, live_sub in (("profiles", live_profiles(connection)), ("videos", live_videos(connection))):
+        if not (base / folder).is_dir():
+            continue
+        for entry in os.scandir(base / folder):
+            name = f"{folder}/{entry.name}"
+            if entry.is_file(follow_symlinks=False) and name not in live_sub \
                     and entry.stat(follow_symlinks=False).st_mtime <= newest:
                 found.append(name)
     return sorted(found)

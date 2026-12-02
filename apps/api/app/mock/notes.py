@@ -7,8 +7,8 @@ from uuid import uuid4
 from app.core.photos import profile_view
 from app.core.errors import ApiError
 from app.core.consents import require_complete
-from app.core.care import missed_request_check, note_content, note_result
-from app.core.constants import LATE_NOTE_REQUEST_NOTICE, NOTE_REQUEST_TYPES
+from app.core.care import note_content, sync_request_note
+from app.core.constants import CARE_REQUEST_TYPES, LATE_NOTE_REQUEST_NOTICE, NOTE_REQUEST_TYPES
 from app.core.config import settings
 from app.core.schedule import KST, due_at
 from app.mock import care, seed, store
@@ -67,6 +67,25 @@ def batch_view(input_id, org_id):
         if c.org_id == entry.org_id and c.classroom_id == entry.classroom_id]}
 
 
+def _sync_request(note, req, change="received"):
+    content, checks = sync_request_note(note.content, note.open_checks,
+        {"request_id": str(req.id), "type": req.type, "text": req.body, "care": care.view(req)},
+        remove=change == "rejected", existing_only=change == "care_updated")
+    if (content, checks) == (note.content, note.open_checks):
+        return
+    previous = note.status
+    note.content, note.open_checks = content, checks
+    note.status, note.confirmed_by, note.confirmed_at = "needs_check", None, None
+    if previous == "ready" or change != "received":
+        record(note, "returned", from_status=previous, request_id=str(req.id), care_change=change)
+
+
+def care_changed(req, change):
+    for note in store.state().notes.values():
+        if note.org_id == req.org_id and note.child_id == req.child_id and note.status != "sent":
+            _sync_request(note, req, change)
+
+
 def request_received(req, event):
     if req.type not in NOTE_REQUEST_TYPES:
         return
@@ -77,11 +96,7 @@ def request_received(req, event):
     if note is None:
         return
     if note.status != "sent":
-        previous = note.status
-        note.open_checks.append(missed_request_check(req.type, req.id))
-        note.status, note.confirmed_by, note.confirmed_at = "needs_check", None, None
-        if previous == "ready":
-            record(note, "returned", from_status="ready", request_id=str(req.id))
+        _sync_request(note, req)
     card = next(c for c in store.state().cards.values() if c.subject_type == "daily_note_batch" and c.subject_id == entry.id)
     from dataclasses import replace
     from app.mock.notifications import create
@@ -132,8 +147,9 @@ def _day_requests(org_id, classroom_id, note_date):
 def requests_for_child(child, note_date):
     """입구 함수의 children[].requests: 같은 원·반·아이의 그날 보호자 요청과 완료 때 남긴 처리 결과."""
     requests = [req for req in _day_requests(child.org_id, child.classroom_id, note_date) if req.child_id == child.id]
-    return [{"request_id": req.id, "type": req.type, "text": req.body, "result_line": note_result(care.view(req)["result_line"])}
-            for req in sorted(requests, key=lambda req: (req.created_at, str(req.id)))]
+    return [{"request_id": req.id, "type": req.type, "text": req.body,
+             "result_line": current["result_line"], "care": current}
+            for req in sorted(requests, key=lambda req: (req.created_at, str(req.id))) for current in (care.view(req),)]
 
 
 def pending_medications(user, note_date, classroom_id):
@@ -174,6 +190,7 @@ def draft(user, body, background_tasks=None):
 
 
 def _generate(entry, children, *, regenerated_by=None):
+    from agents.graphs.daily_note import care_lines, code_checks
     from app.mock.memories import load_tones
     from app.modules.daily_notes.stub_writer import common_content, other_child_checks
 
@@ -196,16 +213,14 @@ def _generate(entry, children, *, regenerated_by=None):
         if memo.strip():
             content["items"].append({"key": "child", "label": "아이 메모", "value": memo,
                                      "source": {"type": "teacher_input"}})
-        for req in requests_for_child(child, entry.note_date):
-            key = req["type"]
-            # 누락 확인 시연은 이 고정 요청 하나만 빼요. 실제 귀가 요청 전체를 빼지 않아요.
-            if req["request_id"] == seed.REQUEST_PICKUP:
-                checks.append({"id": f"request-{req['request_id']}", "item_key": key,
-                               "kind": "request_missed", "problem": "보호자 요청을 초안에 반영해 주세요",
-                               "sentence": None, "request_id": req["request_id"]})
-            else:
-                content["items"].append({"key": key, "label": "보호자 요청", "value": req["text"],
+        requests = requests_for_child(child, entry.note_date)
+        content["items"].extend(care_lines(requests))
+        for req in requests:
+            if req["type"] not in CARE_REQUEST_TYPES:
+                content["items"].append({"key": req["type"], "label": "보호자 요청", "value": req["text"],
                                          "source": {"type": "request", "request_id": req["request_id"]}})
+        checks.extend({"id": f"care-{i}", **check} for i, check in enumerate(code_checks(
+            content["items"], {"display_name": child.display_name, "requests": requests}, [])))
         checks.extend(other_child_checks(payload, {"display_name": child.display_name, "memo": memo}, content))
         note = Note(uuid4(), entry.org_id, entry.id, child.id, entry.note_date, content,
                     "needs_check" if checks else "draft", checks)
@@ -327,7 +342,7 @@ def classroom_children(user, classroom_id):
     with store._lock:
         children = store.classroom_children(user, classroom_id)
         return {"items": [{"id": c.id, "display_name": c.display_name, "classroom_id": c.classroom_id,
-                           "profile_photo": profile_view(c.id, seed.profile_photo(c.id))}
+                           "profile_photo": profile_view(c.id, seed.profile_photo(c.id)), "birth_date": c.birth_date}
                           for c in sorted(children, key=lambda c: c.display_name)]}
 
 

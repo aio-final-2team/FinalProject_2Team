@@ -290,14 +290,18 @@ def confirm(user, photo_id, face_id, confirmed):
         return review(user, photo_id)
 
 
+def soft_delete(user, post_id, **detail):
+    record(user, "feed_post_deleted", post_id=str(post_id), **detail)
+    store.state().feed_posts[post_id]["deleted_at"] = store.now()
+
+
 def delete(user, post_id):
     with store._lock:
         post, _ = checked(user, post_id, include_hidden=True, deleting=True)
         if post["author_id"] != user.id:
             deny(user, post_id)
         post_photos = photos(post_id)
-        record(user, "feed_post_deleted", post_id=str(post_id))
-        post["deleted_at"] = store.now()
+        soft_delete(user, post_id)
     for photo in post_photos:
         try:
             media.remove(photo["storage_path"])

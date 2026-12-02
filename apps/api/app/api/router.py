@@ -10,9 +10,12 @@ from app.api.routes import meetups, bus
 from app.api.routes import teachers, qa_reset, qa_sandbox, photos, class_photos
 from app.api.routes import consultation_notes
 from app.api.routes import growth_videos
+from app.api.routes import onboarding, invites
 
 api_router = APIRouter(prefix="/api/v1")
 api_router.include_router(auth.router)
+api_router.include_router(onboarding.router)
+api_router.include_router(invites.router)
 api_router.include_router(requests.router)
 
 api_router.include_router(cards.router)

@@ -4,6 +4,8 @@ services:
     restart: unless-stopped
     environment:
       APP_ENV: production
+      # 팀 서버는 가상 데이터 베타라 mock 문자(dev_code 응답)를 허용해요. 실제 원을 받기 전에 지워요.
+      ALLOW_MOCK_SMS: "true"
       DATA_BACKEND: ${DATA_BACKEND:-db}
       DATABASE_URL: ${DATABASE_URL:?DATABASE_URL을 설정해 주세요}
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET을 설정해 주세요}
@@ -20,11 +22,15 @@ services:
   worker:
     environment:
       APP_ENV: production
+      # 팀 서버는 가상 데이터 베타라 mock 문자(dev_code 응답)를 허용해요. 실제 원을 받기 전에 지워요.
+      ALLOW_MOCK_SMS: "true"
       DATA_BACKEND: ${DATA_BACKEND:-db}
 
   beat:
     environment:
       APP_ENV: production
+      # 팀 서버는 가상 데이터 베타라 mock 문자(dev_code 응답)를 허용해요. 실제 원을 받기 전에 지워요.
+      ALLOW_MOCK_SMS: "true"
       DATA_BACKEND: ${DATA_BACKEND:-db}
 
   web:

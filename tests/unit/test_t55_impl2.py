@@ -70,6 +70,7 @@ def test_only_suspicious_evidence_skips_models():
 
 def test_production_mock_rejects_default_secret(monkeypatch):
     monkeypatch.setenv("APP_ENV", "production")
+    monkeypatch.setenv("ALLOW_MOCK_SMS", "true")
     monkeypatch.setenv("DATA_BACKEND", "mock")
     monkeypatch.delenv("JWT_SECRET", raising=False)
     with pytest.raises(ValueError, match="JWT_SECRET"):
@@ -83,3 +84,19 @@ def test_local_mock_still_uses_default_secret(monkeypatch):
     monkeypatch.setenv("DATA_BACKEND", "mock")
     monkeypatch.delenv("JWT_SECRET", raising=False)
     assert load_settings().data_backend == "mock"
+
+
+def test_production_refuses_mock_sms_unless_allowed(monkeypatch):
+    # [TEST] 배포 모드에서 mock 문자는 인증번호가 응답에 나가니 팀 서버처럼 허용한 곳만 떠요.
+    monkeypatch.setenv("APP_ENV", "production")
+    monkeypatch.setenv("DATA_BACKEND", "mock")
+    monkeypatch.setenv("JWT_SECRET", "a-unique-production-test-secret-at-least-32")
+    monkeypatch.delenv("SMS_PROVIDER", raising=False)
+    monkeypatch.delenv("ALLOW_MOCK_SMS", raising=False)
+    with pytest.raises(ValueError, match="ALLOW_MOCK_SMS"):
+        load_settings()
+    monkeypatch.setenv("ALLOW_MOCK_SMS", "true")
+    assert load_settings().sms_provider == "mock"
+    monkeypatch.delenv("APP_ENV", raising=False)
+    monkeypatch.delenv("ALLOW_MOCK_SMS", raising=False)
+    assert load_settings().sms_provider == "mock"   # 로컬 개발은 그대로 mock
