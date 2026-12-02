@@ -39,7 +39,7 @@ def missed_request_check(request_type, request_id, sentence=None):
             "problem": "보호자 요청을 초안에 반영해 주세요", "sentence": None, "request_id": str(request_id)}
 
 
-def sync_request_note(content, checks, request, *, remove=False, existing_only=False):
+def sync_request_note(content, checks, request, *, remove=False, existing_only=False, change="received"):
     """요청 ID로 줄·확인을 함께 교체한다. AI 원본은 호출 쪽에서도 바꾸지 않는다."""
     rid = str(request["request_id"])
     if request["type"] not in CARE_REQUEST_TYPES:
@@ -51,13 +51,21 @@ def sync_request_note(content, checks, request, *, remove=False, existing_only=F
 
     if existing_only and not any(belongs(line) for line in content["items"]):
         return content, checks
+    lines = [] if remove else care_lines([request])
+    if change == "completed" and [line["value"] for line in lines] == [
+            line["value"] for line in content["items"] if belongs(line)]:
+        return content, checks
     result = deepcopy(content)
     result["items"] = [line for line in result["items"] if not belongs(line)]
     checks = [c for c in checks if str(c.get("request_id")) != rid]
-    lines = [] if remove else care_lines([request])
     if lines:
         result["items"].extend(lines)
         checks.append(missed_request_check(request["type"], rid, lines[0]["value"]))
+        if change == "care_message":
+            checks[-1].update(problem="보호자가 요청에 글을 더 남겼어요.",
+                              action="새 글을 읽고 이 줄이 맞는지 확인해 주세요.")
+        elif change == "completed":
+            checks[-1].update(problem="투약·귀가 완료가 줄에 반영됐어요.", action="줄을 확인해 주세요.")
     return result, checks
 
 

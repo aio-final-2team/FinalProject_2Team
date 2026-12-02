@@ -58,9 +58,9 @@ def decision(user, request_id, body):
                 store.add_event(req, "checked", actor_type="user", actor_id=user.id,
                                 unregistered_pickup=True, label=UNREGISTERED_PICKUP_CHECK, version=current["version"],
                                 pickup_snapshot=snapshot)
-            if body.decision == "reject":
+            if body.decision in ("reject", "complete"):
                 from app.mock.notes import care_changed
-                care_changed(req, "rejected")
+                care_changed(req, target)
         return {"request": {"id": req.id, "status": req.status}, "care": view(req)}
 
 

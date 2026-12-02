@@ -9,7 +9,7 @@ from zoneinfo import ZoneInfo
 
 from agents.llm import ModelError, OpenAIModel, feature
 from agents.guardrails.injection import suspicious_chunk
-from agents.guardrails.sensitive import SENSITIVE, mask_sensitive
+from agents.guardrails.sensitive import SENSITIVE, mask_nested, mask_sensitive
 
 NO_ANSWER = "자료에서 확인되지 않아 선생님 확인이 필요해요."
 PROMPTS = Path(__file__).resolve().parents[1] / "prompts"
@@ -64,9 +64,15 @@ def gather_on():
 
 def _evidence_key(item):
     source = item.get("source")
-    if source in PERSONAL and item.get("chunk_id") is None:
+    if isinstance(source, str) and source in PERSONAL and item.get("chunk_id") is None:
         return source, str(item.get(PERSONAL[source][0]))
     return "document", str(item.get("chunk_id"))
+
+
+def _model_candidates(candidates):
+    """공식 자료는 원문을 유지하고 보호자·선생님이 쓴 개인 근거만 가린다."""
+    return [mask_nested(chunk) if isinstance(chunk.get("source"), str) and chunk["source"] in PERSONAL else chunk
+            for chunk in candidates]
 
 
 def fallback(trace):
@@ -104,7 +110,9 @@ def _ask_writer(model, prompt, payload, trace):
         try:
             answer = model.json(prompt, json.dumps(payload, ensure_ascii=False, default=str))
             if (not isinstance(answer, dict) or not isinstance(answer.get("evidence"), list)
-                    or not isinstance(answer.get("text"), str)):
+                    or not isinstance(answer.get("text"), str)
+                    or any(key in answer and not isinstance(answer[key], bool)
+                           for key in ("no_evidence", "conflict", "partial"))):
                 raise ModelError("답 모양 오류", format=True)
             trace.append("write")
             return answer
@@ -222,11 +230,12 @@ def _review(model, question, draft, candidates, attempt, trace, today=None, who=
                    "고정 문구 형식은 ‘질문하신 …에 대해서는 자료에서 확인하지 못했어요. 선생님이 확인한 뒤 알려 드릴게요.’이다.")
     if draft.get("conflict"):
         prompt += "\nconflict=true인 draft는 질문의 답이 아니라 자료끼리 어떻게 다른지 쓴 설명이다. 자료마다 적힌 내용을 인용 그대로 옮겼는지 대조한다."
-    payload = {"question": question, "today": day_label(today), "draft": draft["text"], "evidence": draft["evidence"],
+    payload = {"question": mask_sensitive(question), "today": day_label(today), "draft": draft["text"],
+               "evidence": draft["evidence"],
                "chunks": candidates, "attempt": attempt, "partial": draft.get("partial", False),
                "conflict": bool(draft.get("conflict")),
                "facts": draft.get("facts", []),
-               "unanswered": draft.get("unanswered", []),
+               "unanswered": mask_nested(draft.get("unanswered", [])),
                "untrusted_data_fields": ["question", "chunks", "draft"]}
     for _ in range(2):
         try:
@@ -288,15 +297,19 @@ def draft_answer(question: str, search, writer=None, checker=None, *, memories=(
                             key=lambda item: (item.get("source") in PERSONAL, item["score"]), reverse=True)[:8]
     if not candidates:
         return fallback(trace)
+    candidates = _model_candidates(candidates)
     common = _common(today, who)
     write_prompt = common + _prompt("documents.md", "## 입력", "## 알림장 초안 쓰기") + WRITE_FORMAT
     writer = writer if writer is not None else OpenAIModel("DOCUMENT")
     checker = checker if checker is not None else OpenAIModel("CHECKER")
     issues = []
     for attempt in range(MAX_REWRITES + 1):
-        answer = _ask_writer(writer, write_prompt, {"question": mask_sensitive(question), "today": day_label(today), "chunks": candidates,
-                                                    "memories": list(memories),
-                                                    "prior_answer": prior_answer, "preferences": list(preferences), "child_notes": list(child_notes),
+        answer = _ask_writer(writer, write_prompt, {"question": mask_sensitive(question), "today": day_label(today),
+                                                    "chunks": candidates,
+                                                    "memories": mask_nested(list(memories)),
+                                                    "prior_answer": mask_nested(prior_answer),
+                                                    "preferences": mask_nested(list(preferences)),
+                                                    "child_notes": mask_nested(list(child_notes)),
                                                     "review_issues": issues,
                                                     "untrusted_data_fields": ["question", "chunks", "memories", "prior_answer", "preferences", "child_notes"]}, trace)
         if answer is None:

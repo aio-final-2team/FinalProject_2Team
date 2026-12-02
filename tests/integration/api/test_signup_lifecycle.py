@@ -74,6 +74,9 @@ def test_signup_lifecycle_kakao_signup_login_link_unlink_and_competing_accounts(
         "display_name": "[가상] 카카오 가입", "kakao_link_token": unlinked.json()["kakao_link_token"]})
     assert signed.status_code == 201, signed.text
     logged = kakao_login(client).json()
+    assert logged["refresh_token"] and logged["refresh_expires_at"]
+    renewed = client.post(BASE + "/auth/refresh", json={"refresh_token": logged["refresh_token"]})
+    assert renewed.status_code == 200 and renewed.json()["account"] == logged["account"]
     assert logged["account"] == signed.json()["account"] and logged["access_token"] is None
     error(client.delete(BASE + "/me/kakao", headers=auth(logged["account_token"])), 409, "PASSWORD_REQUIRED")
     another = register(client, "01011113333")

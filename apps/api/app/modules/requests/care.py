@@ -69,9 +69,9 @@ def decision(user, request_id, body):
                 record(connection, req, "checked", actor_type="user", actor_id=user.id,
                        unregistered_pickup=True, label=UNREGISTERED_PICKUP_CHECK, version=current["version"],
                        pickup_snapshot=snapshot)
-            if body.decision == "reject":
+            if body.decision in ("reject", "complete"):
                 from app.modules.daily_notes.notes import care_changed
-                care_changed(connection, req, "rejected")
+                care_changed(connection, req, target)
         return {"request": {"id": req["id"], "status": req["status"]}, "care": view(connection, req)}
 
 

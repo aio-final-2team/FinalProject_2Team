@@ -37,6 +37,7 @@ def suggest_activities(user, classroom_id, body):
               AND (valid_from IS NULL OR valid_from<=:today) AND (valid_to IS NULL OR valid_to>=:today))"""), values)
         virtual = connection.scalar(text("SELECT is_virtual FROM organizations WHERE id=:org"), values)
         note_activities.suggest_access(user.role, homeroom, virtual)
+        require_complete(user)
         rows = connection.execute(text("SELECT * FROM class_photos WHERE org_id=:org AND id=ANY(:ids)"),
                                   values).mappings()
         by_id = {row["id"]: dict(row) for row in rows}
@@ -97,7 +98,7 @@ def _sync_request(connection, note, req, change="received"):
 
     content, checks = sync_request_note(note["content"], note["open_checks"],
         {"request_id": str(req["id"]), "type": req["type"], "text": req["body"], "care": care_view(connection, req)},
-        remove=change == "rejected", existing_only=change == "care_updated")
+        remove=change == "rejected", existing_only=change in ("care_updated", "care_message", "completed"), change=change)
     if (content, checks) == (note["content"], note["open_checks"]):
         return
     connection.execute(text("""
