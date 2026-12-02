@@ -37,6 +37,8 @@ export function ParentBusPage() {
     enabled: !!selected,
     refetchInterval: (query) => query.state.data?.running ? 15_000 : false,
   });
+  const arrived = bus.data?.running && bus.data.status === "arrived";
+  const awaitingPosition = bus.data?.running && bus.data.status === "awaiting_position";
 
   return (
     <div className="mx-auto max-w-[680px] px-4 pb-28 lg:pb-10">
@@ -60,11 +62,11 @@ export function ParentBusPage() {
               <section className="overflow-hidden rounded-[24px] bg-card shadow-card">
                 <div className="bg-brand-fill p-5 text-on-brand">
                   <div className="flex items-center justify-between gap-3">
-                    <span className="inline-flex items-center gap-2 text-footnote font-bold"><i className="size-2 rounded-full bg-ok" />운행 중</span>
+                    <span className="inline-flex items-center gap-2 text-footnote font-bold"><i className="size-2 rounded-full bg-ok" />{arrived ? "도착" : "운행 중"}</span>
                     <span className="text-footnote text-on-brand/80">{selected.display_name}</span>
                   </div>
-                  <h2 className="mt-5 text-title font-bold">도착까지 {bus.data.remaining_stop_count}개 정류장이 남았어요</h2>
-                  <p className="mt-1 text-callout text-on-brand/85">{timeLabel(bus.data.estimated_arrival_at) ? `도착 예정 ${timeLabel(bus.data.estimated_arrival_at)}` : "도착 예정 시간을 확인하고 있어요"}</p>
+                  <h2 className="mt-5 text-title font-bold">{arrived ? "버스가 정류장에 도착했어요" : awaitingPosition ? "버스 위치를 확인하고 있어요" : `도착까지 ${bus.data.remaining_stop_count}개 정류장이 남았어요`}</h2>
+                  <p className="mt-1 text-callout text-on-brand/85">{arrived ? "안전하게 인계해 주세요" : timeLabel(bus.data.estimated_arrival_at) ? `도착 예정 ${timeLabel(bus.data.estimated_arrival_at)}` : "도착 예정 시간을 확인하고 있어요"}</p>
                 </div>
                 <dl className="grid grid-cols-2 gap-px bg-sep">
                   <div className="bg-card p-4"><dt className="text-footnote text-ink2">남은 정류장</dt><dd className="mt-1 text-title font-bold">{bus.data.remaining_stop_count}곳</dd></div>

@@ -124,7 +124,7 @@ export const router = createBrowserRouter([
       { path: "requests/new", element: <NewRequestPage /> },
       { path: "requests/:requestId", element: <RequestDetailPage /> },
       { path: "consultations", element: <ParentConsultationsPage /> },
-      { path: "bus", element: <ParentBusPage /> },
+      { path: "bus", element: SHOW_OPTIONAL_FEATURES ? <ParentBusPage /> : <Navigate to="/parent/home" replace /> },
     ],
   },
   {

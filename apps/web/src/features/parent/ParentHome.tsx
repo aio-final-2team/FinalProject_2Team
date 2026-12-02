@@ -11,6 +11,7 @@ import { dateLabel, itemLabel, nameI, noMd, todayKST, type DailyNote } from "@/d
 import { NoteReply } from "./NoteReply";
 import { NotePhotos } from "@/features/notes/NotePhotos";
 import { term } from "@/domain/wording";
+import { SHOW_OPTIONAL_FEATURES } from "@/config/features";
 
 type Me = { user: { display_name: string }; children: { id: string; display_name: string; classroom_id: string; profile_photo?: ProfilePhoto }[] };
 
@@ -133,14 +134,18 @@ export function ParentHome() {
         <section className="mt-6" aria-labelledby="parent-shortcuts-title">
           <div className="mb-2.5 px-1">
             <h2 id="parent-shortcuts-title" className="text-headline font-bold">자주 찾는 메뉴</h2>
-            <p className="mt-0.5 text-footnote text-ink2">사진과 상담, 통학버스 소식을 한곳에서 확인해요.</p>
+            <p className="mt-0.5 text-footnote text-ink2">
+              {SHOW_OPTIONAL_FEATURES
+                ? "사진과 상담, 통학버스 소식을 한곳에서 확인해요."
+                : "사진과 상담 소식을 한곳에서 확인해요."}
+            </p>
           </div>
           <div className="grid grid-cols-2 gap-2">
             {[
               ["/parent/feed?tab=mine", "photo", "우리 아이 사진", "선생님이 공개한 사진"],
               ["/parent/feed?tab=class", "class", "우리 반 이야기", "반 소식과 보호자 이야기"],
               ["/parent/consultations", "consult", "상담", "요청과 예약 상태"],
-              ["/parent/bus", "hourglass", "통학버스", "남은 정류장과 도착 예정"],
+              ...(SHOW_OPTIONAL_FEATURES ? [["/parent/bus", "hourglass", "통학버스", "남은 정류장과 도착 예정"]] : []),
             ].map(([to, icon, title, sub]) => (
               <Link key={to} to={to} className="min-h-[116px] rounded-2xl bg-card p-3.5 shadow-card transition-transform duration-150 active:scale-[.97]">
                 <span className="grid size-10 place-items-center rounded-xl bg-tint text-accent-ink"><Icon name={icon} className="size-5" /></span>
