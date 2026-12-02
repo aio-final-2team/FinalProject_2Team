@@ -2182,7 +2182,7 @@ Content-Type: image/jpeg
 | ④ 요청 본문 | `{"mode":"video"}` 또는 `{"mode":"in_person"}`. mode는 필수예요. |
 | ⑤ 검증·권한 | 예약 teacher_id와 같은 담임 본인만 가능해요. 같은 원 원장·다른 교사·보호자는 403과 permission_denied 이력, 다른 원·없는 예약은 404예요. |
 | ⑥ 정상 응답 | 200 `{"id":"00000000-0000-4000-8000-000000000901","mode":"video"}`. 방 이름·주소는 주지 않아요. |
-| ⑦ 오류 응답 | 401 UNAUTHENTICATED, 403 FORBIDDEN_ROLE, 404 NOT_FOUND, 확정 상태가 아니거나 시작 시각 이상이면 409 INVALID_TRANSITION, UUID·mode 형식 오류는 422 VALIDATION_FAILED예요. |
+| ⑦ 오류 응답 | 401 UNAUTHENTICATED, 403 FORBIDDEN_ROLE, 404 NOT_FOUND, 확정 상태가 아니거나 시작 시각 이상이면 409 INVALID_TRANSITION, UUID·mode 형식 오류는 422 VALIDATION_FAILED예요. 선택 기능 스위치(`OPTIONAL_FEATURES=false`)가 꺼져 있으면 `mode=video`는 예약을 보기 전에 422 VALIDATION_FAILED(details.field=mode)이고, `in_person`으로는 그대로 바꿀 수 있어요. |
 | ⑧ 실행 규칙 | 시작 전까지만 바꿔요. 실제 변경마다 consultation_mode_changed 이력과 신청 학부모의 consultation_booked 알림을 저장해요. 같은 방식 재요청은 이력·알림을 늘리지 않아요. 화상은 무작위 방 이름을 만들고, 대면 복귀 때 지워 다음 화상 전환에 새 이름을 써요. 기존 담임·상담실의 시간 충돌 제약은 유지해요. |
 
 알림 본문은 “상담 방식이 화상으로 바뀌었어요.” 또는 “상담 방식이 대면으로 바뀌었어요.”예요. 비밀 방 이름과 접속 주소는 알림·이력에 넣지 않아요. 데모 예약 하나는 화상으로 시작하고, QA 원을 복제할 때에는 방 이름을 새로 만들어요.
@@ -2736,7 +2736,7 @@ Content-Type: application/json
 | ④ 요청 본문 | `{note_date,photo_ids,teacher_text?}`. 사진은 중복 없는 1~10개 UUID, 날짜는 한국 날짜 오늘 또는 지난날, 선생님 메모는 최대 1,000자예요. 정의하지 않은 칸은 거절해요. |
 | ⑤ 검증·권한 | 오늘 유효한 classroom_staff의 is_homeroom 담임 또는 같은 원 원장만 가능해요. 다른 반 교사·학부모는 403, 다른 원/없는 반은 404예요. organizations.is_virtual=true인 원만 가능하며 실제 원은 사진 확인 전에 거절해요. 사진은 그 원·반·note_date(taken_on)의 ready·published만 허용해요. |
 | ⑥ 정상 응답 | 200 `{activities:[{title,text,photo_ids,cover_photo_id,sources,confirmed}],unused_photo_ids}`예요. 후보는 1~6개예요. mock은 3~6개를 만들어요. 모델에는 3~6개를 요청하지만 1~2개도 받고, 7개 이상이면 앞 6개만 써요. |
-| ⑦ 오류 응답 | 토큰 오류 401 UNAUTHENTICATED, 역할 밖 403 FORBIDDEN_ROLE, 실제 원 403 PHOTO_AI_VIRTUAL_ONLY("실제 원 사진은 아직 AI로 보내지 않아요."), 다른 원/없는 반 404 NOT_FOUND, 날짜·중복·장수·사진 범위/상태 오류 422 VALIDATION_FAILED, 제공자 실패 503 AI_UNAVAILABLE("지금은 활동 글을 제안하지 못해요. 직접 적어 주세요.")예요. 사진 조건 실패는 details.photo_id로 어떤 사진인지 알려요. |
+| ⑦ 오류 응답 | 토큰 오류 401 UNAUTHENTICATED, 역할 밖 403 FORBIDDEN_ROLE, 실제 원 403 PHOTO_AI_VIRTUAL_ONLY("실제 원 사진은 아직 AI로 보내지 않아요."), 다른 원/없는 반 404 NOT_FOUND, 선택 기능 스위치(`OPTIONAL_FEATURES=false`)가 꺼져 있어도 404 NOT_FOUND, 날짜·중복·장수·사진 범위/상태 오류 422 VALIDATION_FAILED, 제공자 실패 503 AI_UNAVAILABLE("지금은 활동 글을 제안하지 못해요. 직접 적어 주세요.")예요. 사진 조건 실패는 details.photo_id로 어떤 사진인지 알려요. |
 | ⑧ 실행 규칙 | 동기 호출이에요. 기본 mock은 사진 수·메모·그날 관찰 기록으로 결정적인 후보를 만들며 외부 호출이 없어요. openai는 메모리에서 긴 변 1024px 이하로 줄이고 EXIF·위치 등 메타데이터를 뺀 JPEG 사본과 가린 메모·관찰 본문을 보내요. 원본은 읽기만 하고 사본은 저장하지 않아요. 모델 키 없음·30초 초과·깨진 JSON/응답·후보 0개는 503이며 자동 재시도하지 않아요. 성공 때 note_activities_suggested 이력에 photo_count·activity_count·provider만 남겨요. |
 
 | 필드 | 위치 | 타입 | 필수 | 빈값 | 제약 | 설명 |
@@ -3367,7 +3367,7 @@ MVP 설정값은 서버 설정(`.env`)으로 관리한다. `.env.example`에는 
 | `INSTALL_PHOTO_AI` | `1` (이미지 빌드 인자) | 모델 패키지·해시를 확인한 가중치를 이미지에 넣음. 끄려면 PHOTO_AI_BACKEND=off도 함께 설정 |
 | `MOCK_STREAM_DELAY_MS` | `300` | 모의 SSE 이벤트 사이의 간격(밀리초). 음수를 넣으면 0으로 처리 |
 | `QA_TOOLS` | `false` | `true`·`1`만 참. 팀 QA 서버에서만 알림장 초기화·사람별 원 도구(3.39~3.40)를 켜고 운영에서는 금지 |
-| `OPTIONAL_FEATURES` | `true` | `true`·`false`만 허용, 그 밖에는 기동 시 ValueError. false면 반 사진 정리·얼굴·공개·가족 반 사진, 상담 기록·음성, POST `/consultations/{booking_id}/join`, 반 모임·놓친 얘기, 통학버스, GET `/feed/neighborhood`·PATCH `/posts/{post_id}/neighborhood`, 성장 영상 API가 404 NOT_FOUND. 이미 동네 공개한 글도 꺼진 것으로 봐서, 반 피드·사진 파일에서 다른 반 보호자에게 열리지 않고 다른 원 보호자의 사진 파일·좋아요·댓글은 404. compose 웹 빌드에도 같은 값이 `VITE_OPTIONAL_FEATURES`로 들어가 진입 버튼이 함께 숨는다(웹은 다시 빌드해야 반영). 필수 피드·피드 사진·얼굴 확인·상담 예약·취소는 유지 |
+| `OPTIONAL_FEATURES` | `true` | `true`·`false`만 허용, 그 밖에는 기동 시 ValueError. false면 반 사진 정리·얼굴·공개·가족 반 사진, 상담 기록·음성, POST `/consultations/{booking_id}/join`, 반 모임·놓친 얘기, 통학버스, GET `/feed/neighborhood`·PATCH `/posts/{post_id}/neighborhood`, 성장 영상 API와 136 사진 활동 글 제안이 404 NOT_FOUND, 78 상담 방식 변경의 `mode=video`는 422. 이미 동네 공개한 글도 꺼진 것으로 봐서, 반 피드·사진 파일에서 다른 반 보호자에게 열리지 않고 다른 원 보호자의 사진 파일·좋아요·댓글은 404. compose 웹 빌드에도 같은 값이 `VITE_OPTIONAL_FEATURES`로 들어가 진입 버튼이 함께 숨는다(웹은 다시 빌드해야 반영). 필수 피드·피드 사진·얼굴 확인·상담 예약·취소는 유지 |
 | `LLM_MODEL_DEFAULT` | `gpt-6-luna` | 역할별 모델 칸이 비어 있을 때 쓰는 모델 |
 | `LLM_MODEL_SUPERVISOR` | (비움) | 감독 AI 모델 |
 | `LLM_MODEL_DOCUMENT` | (비움) | 자료 AI·가상 상담 요약 모델 |
@@ -3470,4 +3470,4 @@ MVP 설정값은 서버 설정(`.env`)으로 관리한다. `.env.example`에는 
 | v0.20 | 2026-12-01 | [제안] 회원가입 0032의 API 113~135·3.56~3.64, 휴대폰 로그인·내 정보 소속 목록, 계정/소속 토큰, 초대·승인·카카오·전체 탈퇴·환경값을 현재 mock·DB 구현과 맞춤. 활성 API 133개(DB 연결 35·제안 98). 실제 문자는 mock만 지원 | 태웅 |
 | v0.20.1 | 2026-12-02 | [제안] 선택 기능 서버 스위치 `OPTIONAL_FEATURES`(기본 true)를 더함. false면 반 사진·화상 상담 접속·상담 기록·반 모임·통학버스·동네 공개·성장 영상 API 27개가 404이고, 이미 동네 공개한 글도 다른 반·다른 원에 열리지 않음. 74번 `/qa/info` 응답에 `optional_features`를 더함(#442) | 태웅 |
 | v0.20.2 | 2026-12-02 | [제안] 통학버스 운행을 해당 방향 마지막 정류장 도착 또는 마지막 위치(없으면 시작)부터 10분 무소식이면 자동으로 끝내고 위치 기록을 모두 지움(3.55). 수동·자동 종료 모두 종료 이유(manual·last_stop·idle)를 기록하고, DB 모드는 워커가 1분마다 확인함. 응답 모양은 그대로 | 태웅 |
-| v0.21 | 2026-12-02 | Y-183 사진 활동 제안 API 136·3.65, 초안 activity_items·대표 사진·검사 근거·재생성 유지, 가상 원 제한·503·사진 파일 404·설정값을 현재 mock·DB 코드와 맞춤. 활성 API 134개(DB 연결 36·제안 98) | 태웅 |
+| v0.21 | 2026-12-02 | Y-183 사진 활동 제안 API 136·3.65, 초안 activity_items·대표 사진·검사 근거·재생성 유지, 가상 원 제한·503·사진 파일 404·설정값을 현재 mock·DB 코드와 맞춤. 활성 API 134개(DB 연결 36·제안 98) 선택 기능 스위치를 끄면 136도 404이고 78의 `mode=video`는 422(#442 후속) | 태웅 |

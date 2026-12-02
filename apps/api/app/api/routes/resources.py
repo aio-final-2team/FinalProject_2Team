@@ -15,6 +15,7 @@ from app.api.schemas.common import errors
 from app.core.auth import CurrentUser, current_user as note_user, require_roles as note_roles
 from app.core.constants import DOCUMENT_SIZE_MESSAGE, MAX_DOCUMENT_BYTES
 from app.core.errors import ApiError
+from app.core.features import optional_feature
 from app.core.note_activities import ActivitySuggestIn, ActivitySuggestions
 from app import backend
 
@@ -42,7 +43,7 @@ def classroom_children(classroom_id: UUID, user: CurrentUser = Depends(note_role
 
 
 @router.post("/classrooms/{classroom_id}/note-activities/suggest", response_model=ActivitySuggestions,
-             responses=errors(401, 403, 404, 422, 503))
+             responses=errors(401, 403, 404, 422, 503), dependencies=[Depends(optional_feature)])
 def suggest_activities(classroom_id: UUID, body: ActivitySuggestIn,
                        user: CurrentUser = Depends(note_roles("teacher", "director"))):
     return backend.notes.suggest_activities(user, classroom_id, body)

@@ -8,7 +8,8 @@ from app.api.schemas.common import errors
 from app.api.schemas.requests import (RequestAccepted, RequestAcceptedOut,
                                       RequestCreateIn, RequestDetailOut, MemoryCandidateOut)
 from app.core.auth import CurrentUser, current_user, require_roles
-from app.core.errors import trace_id_of
+from app.core import config
+from app.core.errors import ApiError, trace_id_of
 from app.core.features import optional_feature
 from app.core.schedule import KST
 from app import backend
@@ -26,6 +27,8 @@ router = APIRouter(tags=["학부모 요청"])
 @router.patch("/consultations/{booking_id}/mode", response_model=ConsultationModeOut,
               responses=errors(401, 403, 404, 409, 422), summary="확정 상담 방식 변경 (FR-18)")
 def consultation_mode(booking_id: UUID, body: ConsultationModeIn, user: CurrentUser = Depends(current_user)):
+    if body.mode == "video" and not config.settings.optional_features:  # 화상 상담(선택 기능)이 꺼지면 대면으로만 바꿔요.
+        raise ApiError(422, "VALIDATION_FAILED", field="mode", problem="지금은 화상 상담을 쓸 수 없어요.")
     return backend.consultation_video.change_mode(user, booking_id, body.mode)
 
 
