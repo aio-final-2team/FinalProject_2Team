@@ -95,6 +95,9 @@ services:
     restart: unless-stopped
     profiles: [worker]
     environment: *api-environment
+    # 올린 사진·영상 파일은 API가 저장하고 일꾼이 읽어요. 같은 저장소를 붙여야 사진 정리가 돼요.
+    volumes:
+      - media_data:${MEDIA_DIR:-/media}
     # 마이그레이션·시드는 API 하나만 해요. threads는 DB 엔진의 fork 공유를 피해요.
     entrypoint: ["celery"]
     command: ["-A", "app.worker:celery_app", "worker", "-Q", "default,notes", "--pool=threads", "--concurrency=${WORKER_CONCURRENCY:-4}", "--loglevel=INFO"]
