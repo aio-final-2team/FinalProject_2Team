@@ -3,7 +3,7 @@
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from datetime import UTC, datetime, time, timedelta
-from uuid import UUID
+from uuid import UUID, uuid4
 import json
 from threading import Event
 
@@ -47,6 +47,26 @@ def set_writer(monkeypatch, writer):
     monkeypatch.setattr(stub_writer, "test_write", writer, raising=False)
     monkeypatch.setattr(runner, "settings", replace(runner.settings,
                                                   daily_note_writer="app.modules.daily_notes.stub_writer:test_write"))
+
+
+def test_payload_care_pickup_time_is_exact_or_null_for_legacy(db_client, seeded_db):
+    parent = {"Authorization": "Bearer " + issue_token(users.get_user(seed.PARENT))}
+    created = []
+    for value in ("16:30", None):
+        response = db_client.post(BASE + "/requests", headers=parent, json={
+            "client_request_id": str(uuid4()), "child_id": str(seed.CHILD), "type": "pickup",
+            "body": "[TEST] 원문에는 17:00이 있지만 추출하지 않아요", "pickup_time": value})
+        assert response.status_code == 202, response.text
+        created.append(response.json()["request"]["id"])
+    with seeded_db.begin() as connection:
+        connection.execute(text("UPDATE requests SET care_detail=care_detail-'pickup_time' WHERE id=:id"), {"id": created[1]})
+    with seeded_db.connect() as connection:
+        payload = runner._payload(connection, {
+            "id": uuid4(), "org_id": seed.ORG, "classroom_id": seed.CLASS_STAR, "author_id": seed.TEACHER,
+            "note_date": datetime.now(KST).date(), "activities": "[TEST] 놀이", "supplies": "수건", "child_memos": []})
+    requests = next(c["requests"] for c in payload["children"] if c["child_id"] == str(seed.CHILD))
+    by_id = {r["request_id"]: r for r in requests}
+    assert [by_id[rid]["care"]["pickup_time"] for rid in created] == ["16:30", None]
 
 
 @pytest.mark.parametrize("regenerating", [False, True])

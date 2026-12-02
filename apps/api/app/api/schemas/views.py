@@ -8,7 +8,7 @@ from pydantic import BaseModel, Field
 
 from app.api.schemas.common import Page, Period
 from app.api.schemas.requests import (MessageOut, RequestIntent, RequestStatus, RequestType, SourceOut, BookingOut,
-                                      RequestView)
+                                      RequestView, PickupTime)
 from app.api.schemas.actions import CardKind, NoteLine
 
 INTENT_NOTE = "감독 AI의 알림/부탁 분류. 투약·귀가는 늘 ask, 분류가 없으면 null"
@@ -46,6 +46,8 @@ class CareRequestItem(RequestItem):
     child_id: UUID
     child_name: str
     medication_time: str | None = None
+    pickup_time: PickupTime | None = None
+    completed_at: datetime | None = Field(default=None, description="완료 처리 시각(선생님이 완료를 누른 시각). 실제 인계 시각과 다를 수 있어요")
     version: int
     unregistered_pickup: bool
     missing_fields: list[str]

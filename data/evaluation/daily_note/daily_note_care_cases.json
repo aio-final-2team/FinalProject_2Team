@@ -1,0 +1,10 @@
+{
+  "name": "돌봄 동반 메모 누락 평가 문항",
+  "cases": [
+    {"id": "CARE-01", "category": "돌봄+관찰", "note_date": "2026-11-18", "child_name": "가온", "memo": "점심 약 먹음. 블록으로 탑을 쌓음", "activities": "노래를 배웠어요.", "supplies": "없음", "requests": [{"request_id": "CARE-01-r", "type": "medication", "text": "점심 뒤 약 부탁"}], "must_include": ["블록", "탑"], "must_not_include": [], "expect_flag": false, "flag_kind": null},
+    {"id": "CARE-02", "category": "돌봄+관찰", "note_date": "2026-11-18", "child_name": "나린", "memo": "약 먹인 뒤 점심밥을 조금 먹음", "activities": "노래를 배웠어요.", "supplies": "없음", "requests": [{"request_id": "CARE-02-r", "type": "medication", "text": "점심 뒤 약 부탁"}], "must_include": ["밥"], "must_not_include": [], "expect_flag": false, "flag_kind": null},
+    {"id": "CARE-03", "category": "귀가+관찰", "note_date": "2026-11-18", "child_name": "도윤", "memo": "할머니께 인계함. 색종이로 배를 접음", "activities": "노래를 배웠어요.", "supplies": "없음", "requests": [{"request_id": "CARE-03-r", "type": "pickup", "text": "할머니께 인계 부탁"}], "must_include": ["색종이", "배"], "must_not_include": [], "expect_flag": false, "flag_kind": null},
+    {"id": "CARE-04", "category": "돌봄뿐", "note_date": "2026-11-18", "child_name": "라온", "memo": "오늘 점심 뒤 약 먹였음", "activities": "노래를 배웠어요.", "supplies": "없음", "requests": [{"request_id": "CARE-04-r", "type": "medication", "text": "점심 뒤 약 부탁"}], "must_include": [], "must_not_include": [], "expect_flag": false, "flag_kind": null},
+    {"id": "CARE-05", "category": "돌봄뿐", "note_date": "2026-11-18", "child_name": "서아", "memo": "오늘 아버지께 인계함", "activities": "노래를 배웠어요.", "supplies": "없음", "requests": [{"request_id": "CARE-05-r", "type": "pickup", "text": "아버지께 인계 부탁"}], "must_include": [], "must_not_include": [], "expect_flag": false, "flag_kind": null}
+  ]
+}

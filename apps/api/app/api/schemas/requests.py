@@ -1,7 +1,7 @@
 """학부모 요청(API 설계 문서 3.1·3.2·3.7)."""
 
 from datetime import date, datetime
-from typing import Literal
+from typing import Annotated, Literal
 from uuid import UUID
 
 from pydantic import BaseModel, Field, model_validator
@@ -11,6 +11,7 @@ from app.api.schemas.common import Period
 RequestType = Literal["inquiry", "consultation", "complaint", "medication", "pickup"]
 RequestReadType = RequestType
 RequestIntent = Literal["notice", "ask"]
+PickupTime = Annotated[str, Field(pattern=r"^([01]\d|2[0-3]):[0-5]\d$", description="희망 귀가 시각(HH:MM, 24시간)")]
 RequestStatus = Literal["received", "classified", "needs_info", "assigned", "awaiting_review", "approved",
                         "sent_or_booked", "completed", "on_hold", "escalated", "rejected"]
 
@@ -24,6 +25,7 @@ class RequestCreateIn(BaseModel):
     pickup_guardian_id: UUID | None = Field(default=None, description="귀가 요청의 등록된 인계자. 미등록이면 생략해요")
     pickup_name: str | None = Field(default=None, max_length=100)
     pickup_relation: str | None = Field(default=None, max_length=100)
+    pickup_time: PickupTime | None = None
     medication_name: str | None = Field(default=None, max_length=100)
     medication_dose: str | None = Field(default=None, max_length=100)
     medication_time: str | None = Field(default=None, max_length=100)
@@ -31,7 +33,7 @@ class RequestCreateIn(BaseModel):
     @model_validator(mode="after")
     def pickup_guardian(self):
         if self.type != "pickup" and any(v is not None for v in (
-                self.pickup_guardian_id, self.pickup_name, self.pickup_relation)):
+                self.pickup_guardian_id, self.pickup_name, self.pickup_relation, self.pickup_time)):
             raise ValueError("인계자 정보는 귀가 요청에만 보내요")
         if self.type != "medication" and any(v is not None for v in (
                 self.medication_name, self.medication_dose, self.medication_time)):
@@ -63,6 +65,7 @@ class CareUpdateIn(BaseModel):
     pickup_guardian_id: UUID | None = None
     pickup_name: str | None = Field(default=None, max_length=100)
     pickup_relation: str | None = Field(default=None, max_length=100)
+    pickup_time: PickupTime | None = None
     medication_name: str | None = Field(default=None, max_length=100)
     medication_dose: str | None = Field(default=None, max_length=100)
     medication_time: str | None = Field(default=None, max_length=100)
@@ -88,6 +91,7 @@ class CareOut(BaseModel):
     pickup_guardian_id: UUID | None = None
     pickup_name: str | None = None
     pickup_relation: str | None = None
+    pickup_time: PickupTime | None = None
     unregistered_pickup: bool = False
     medication_name: str | None = None
     medication_dose: str | None = None
