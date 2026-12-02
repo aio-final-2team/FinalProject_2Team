@@ -1298,6 +1298,69 @@ def bus_data(mode, table, run_id):
         return [dict(r) for r in c.execute(text(sql), {"id": UUID(run_id)}).mappings()]
 
 
+def bus_ended(mode, run_id, reason):
+    if mode == "mock":
+        run = store.state().bus_runs[UUID(run_id)]
+    else:
+        with transaction() as c:
+            run = c.execute(text("SELECT * FROM bus_runs WHERE id=:id"), {"id": UUID(run_id)}).mappings().one()
+    assert run["status"] == "ended" and run["ended_at"] is not None
+    assert not bus_data(mode, "bus_positions", run_id)
+    assert [e["detail"] for e in audit(mode) if e["action"] == "completed" and
+            e["detail"].get("run_id") == run_id] == [{"run_id": run_id, "reason": reason}]
+
+
+@pytest.mark.parametrize("direction", ["inbound", "outbound"])
+def test_bus_last_stop_ends_and_erases_positions_in_both_directions(client, parent, teacher, bus_backend, direction):
+    run = bus_start(client, teacher, direction)
+    indices = list(range(len(seed.BUS_STOPS)))
+    if direction == "outbound":
+        indices.reverse()
+    for i, index in enumerate(indices):
+        response = bus_position(client, teacher, run, index)
+        assert response.status_code == 200, response.text
+        assert response.json()["status"] == ("ended" if i == len(indices) - 1 else "running")
+    ended = response.json()
+    assert set(ended) == set(run) and len(ended["stop_arrivals"]) == len(indices)
+    assert client.get(f"{BASE}/children/{seed.CHILD}/bus", headers=parent).json() == {"running": False}
+    err(bus_position(client, teacher, run, indices[-1]), 409, "INVALID_TRANSITION")
+    assert client.post(f"{BASE}/bus/runs/{run['id']}/end", headers=teacher).json() == ended
+    bus_ended(bus_backend[0], run["id"], "last_stop")
+
+
+@pytest.mark.parametrize("has_position", [False, True])
+def test_bus_parent_read_ends_at_ten_minutes_since_latest_position_or_start(client, parent, teacher, bus_backend, has_position):
+    from datetime import timedelta
+    mode, clock = bus_backend
+    run = bus_start(client, teacher)
+    if has_position:
+        clock[0] += timedelta(minutes=9)
+        assert bus_position(client, teacher, run, 0).status_code == 200
+    clock[0] += timedelta(minutes=10, microseconds=-1)
+    url = f"{BASE}/children/{seed.CHILD}/bus"
+    assert client.get(url, headers=parent).json()["running"]
+    clock[0] += timedelta(microseconds=1)
+    assert client.get(url, headers=parent).json() == {"running": False}
+    assert client.get(url, headers=parent).json() == {"running": False}
+    bus_ended(mode, run["id"], "idle")
+
+
+@pytest.mark.parametrize("surface", ["routes", "start", "position"])
+def test_bus_idle_cleanup_before_listing_start_and_late_position_persists(client, teacher, bus_backend, surface):
+    from datetime import timedelta
+    mode, clock = bus_backend
+    run = bus_start(client, teacher)
+    assert bus_position(client, teacher, run, 0).status_code == 200
+    clock[0] += timedelta(minutes=11)
+    if surface == "routes":
+        assert client.get(BASE + "/bus/routes", headers=teacher).status_code == 200
+    elif surface == "start":
+        assert bus_start(client, teacher)["id"] != run["id"]
+    else:
+        err(bus_position(client, teacher, run, 1), 409, "INVALID_TRANSITION")
+    bus_ended(mode, run["id"], "idle")
+
+
 def test_bus_running_only_child_view_and_numeric_eta_speed_fallback(client, parent, teacher, bus_backend):
     from datetime import timedelta
     from app.core import bus as rules
@@ -1440,6 +1503,7 @@ def test_bus_end_erases_positions_atomically_keeps_summary_and_allows_next_run(c
     assert datetime.fromisoformat(repeated.pop("ended_at")) == datetime.fromisoformat(summary["ended_at"])
     assert repeated == {k: v for k, v in summary.items() if k != "ended_at"}
     err(bus_position(client, teacher, run, 1), 409, "INVALID_TRANSITION")
+    bus_ended(mode, run["id"], "manual")
     with pytest.MonkeyPatch.context() as patch:
         patch.setattr(rules, "now", lambda: bus_backend[1][0])
         assert bus_start(client, teacher)["id"] != run["id"]
