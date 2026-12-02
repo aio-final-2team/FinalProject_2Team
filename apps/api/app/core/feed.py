@@ -1,5 +1,6 @@
 """[제안] T54: 칸 권한을 먼저 검사하고, 아이 사진은 같은 반 안에서 보여 줘요."""
 
+from app.core import config
 from app.core.errors import ApiError
 from agents.photos.quality import BLUR_THRESHOLD
 
@@ -30,7 +31,7 @@ def tags_in_scope(lane, target_id, tags, children):
 def visible(user, post, photo, children):
     if post["author_id"] == user.id:  # 올린 사람은 이미 원본을 가진 사람이라 자기 글 사진은 늘 봐요.
         return True
-    if post.get("share_neighborhood"):
+    if post.get("share_neighborhood") and config.settings.optional_features:  # 선택 기능을 끄면 동네 공개도 꺼진 것으로 봐요.
         return True
     if user.role in ("teacher", "director"):
         return post["lane"] == "org"

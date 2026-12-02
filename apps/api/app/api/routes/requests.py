@@ -9,6 +9,7 @@ from app.api.schemas.requests import (RequestAccepted, RequestAcceptedOut,
                                       RequestCreateIn, RequestDetailOut, MemoryCandidateOut)
 from app.core.auth import CurrentUser, current_user, require_roles
 from app.core.errors import trace_id_of
+from app.core.features import optional_feature
 from app.core.schedule import KST
 from app import backend
 from app.api.schemas.actions import MessageIn, SlotChoicesIn, ConsultationDelayIn
@@ -28,7 +29,7 @@ def consultation_mode(booking_id: UUID, body: ConsultationModeIn, user: CurrentU
     return backend.consultation_video.change_mode(user, booking_id, body.mode)
 
 
-@router.post("/consultations/{booking_id}/join", response_model=ConsultationJoinOut,
+@router.post("/consultations/{booking_id}/join", response_model=ConsultationJoinOut, dependencies=[Depends(optional_feature)],
              responses=errors(401, 403, 404, 409, 422), summary="화상 상담 접속 (FR-18)")
 def consultation_join(booking_id: UUID, user: CurrentUser = Depends(current_user)):
     return backend.consultation_video.join(user, booking_id)
