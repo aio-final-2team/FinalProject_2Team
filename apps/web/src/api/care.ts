@@ -28,6 +28,8 @@ export type CareItem = {
   child_name?: string;
   /** 투약 시간 HH:MM (#439). 귀가·시간 없는 투약은 null */
   medication_time?: string | null;
+  /** 희망 귀가 시각 HH:MM (#450). 보호자가 적은 값 그대로, 없으면 null */
+  pickup_time?: string | null;
 };
 
 export const MISSING_LABEL: Record<string, string> = { medication_name: "약 이름", medication_dose: "용량", medication_time: "먹일 시간" };

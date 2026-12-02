@@ -64,7 +64,7 @@ export function RecordsPage() {
           <span className="text-caption font-semibold text-ink2">{all.length}명 중</span>
         </div>
         <div className="mt-2 flex gap-[3px]" aria-hidden>
-          {all.map((k) => <i key={k.id} className={`h-1.5 flex-1 rounded-full ${records[k.id]?.length ? "bg-[var(--home-mint,#6fcfb0)]" : "bg-fill"}`} />)}
+          {all.map((k, i) => <i key={k.id} className={`h-1.5 flex-1 rounded-full ${i < recordedKids.length ? "bg-[var(--home-mint,#6fcfb0)]" : "bg-fill"}`} />)}
         </div>
         <p className="mt-2 text-caption text-ink2">필요한 아이만 기록해도 돼요. 보호자에게 바로 보이지 않아요.</p>
       </div>

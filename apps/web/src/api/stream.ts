@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { useQueryClient, type QueryKey } from "@tanstack/react-query";
-import { getToken } from "./client";
+import { getToken, refreshSession } from "./client";
 
 const BASE = import.meta.env.VITE_API_BASE_URL ?? "";
 
@@ -15,10 +15,12 @@ export function useLiveStream(path: string | undefined, queryKey: QueryKey) {
   useEffect(() => {
     if (!path) return;
     const ctl = new AbortController();
-    const token = getToken();
     (async () => {
       try {
-        const res = await fetch(`${BASE}${path}`, { headers: { Accept: "text/event-stream", ...(token ? { Authorization: `Bearer ${token}` } : {}) }, signal: ctl.signal });
+        const open = () => { const token = getToken(); return fetch(`${BASE}${path}`, { headers: { Accept: "text/event-stream", ...(token ? { Authorization: `Bearer ${token}` } : {}) }, signal: ctl.signal }); };
+        let res = await open();
+        /* 출입 토큰이 만료됐으면 재발급 뒤 스트림을 한 번 다시 연다(#444) */
+        if (res.status === 401 && (await refreshSession())) res = await open();
         if (!res.ok || !res.body) return;
         const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
         let buf = "";
