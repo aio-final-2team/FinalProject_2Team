@@ -378,7 +378,7 @@ def create_request(user, *, client_request_id: str, type: str, body: str, child_
         detail = input_detail(type, pickup_guardian_id=pickup_guardian_id, **care_fields)
         if type == "pickup" and pickup_guardian_id is not None:
             from app.mock.care import validate_guardian
-            detail = validate_guardian(user, child_id, pickup_guardian_id)
+            detail.update(validate_guardian(user, child_id, pickup_guardian_id))
         if previous_request_id is not None:
             prev = request_in_scope(user, previous_request_id)
             if prev.status not in ("completed", "rejected"):

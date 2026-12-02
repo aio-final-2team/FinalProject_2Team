@@ -68,11 +68,11 @@ def unregistered_pickup_key(request_id, snapshot):
     return f"unregistered_pickup:{request_id}:{identity}"
 
 
-def input_detail(req_type, *, pickup_guardian_id=None, pickup_name=None, pickup_relation=None,
+def input_detail(req_type, *, pickup_guardian_id=None, pickup_name=None, pickup_relation=None, pickup_time=None,
                  medication_name=None, medication_dose=None, medication_time=None):
     if req_type == "pickup":
         return {"pickup_guardian_id": str(pickup_guardian_id) if pickup_guardian_id else None,
-                "pickup_name": pickup_name, "pickup_relation": pickup_relation}
+                "pickup_name": pickup_name, "pickup_relation": pickup_relation, "pickup_time": pickup_time}
     if req_type == "medication":
         return dict(zip(MEDICATION_FIELDS, (medication_name, medication_dose, medication_time), strict=True))
     return {}
@@ -80,8 +80,8 @@ def input_detail(req_type, *, pickup_guardian_id=None, pickup_name=None, pickup_
 
 def care_view(events, req_type, care_detail):
     fields = input_detail(req_type, **{k: care_detail.get(k) for k in (
-        "pickup_guardian_id", "pickup_name", "pickup_relation", *MEDICATION_FIELDS)})
-    result = {**fields, "version": 1, "unregistered_pickup": req_type == "pickup" and not fields.get("pickup_guardian_id"),
+        "pickup_guardian_id", "pickup_name", "pickup_relation", "pickup_time", *MEDICATION_FIELDS)})
+    result = {"pickup_time": None, **fields, "version": 1, "unregistered_pickup": req_type == "pickup" and not fields.get("pickup_guardian_id"),
               "cancelled_by_parent": False, "rejection": None,
               "confirmed_at": None, "completed_at": None, "result_line": None,
               "missing_fields": [key for key in MEDICATION_FIELDS if not (fields.get(key) or "").strip()]
