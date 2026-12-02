@@ -124,7 +124,8 @@ def test_login_and_me_keep_contract(client, login_id, role):
     response = client.post(BASE + "/auth/login", json={"login_id": login_id, "password": "demo1234"})
     assert response.status_code == 200
     body = response.json()
-    assert set(body) == {"access_token", "token_type", "user", "children", "account_token", "account", "memberships"}
+    assert set(body) == {"access_token", "token_type", "user", "children", "account_token", "account", "memberships",
+                         "refresh_token", "refresh_expires_at"}
     assert body["account_token"] is None and body["account"] is None
     assert body["memberships"] == [{"user_id": body["user"]["id"], "org_id": str(seed.ORG),
                                     "org_name": "가상 햇살유치원", "role": role}]

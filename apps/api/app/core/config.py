@@ -15,6 +15,7 @@ class Settings:
     jwt_secret: str
     jwt_access_ttl_hours: int
     cors_origins: tuple[str, ...]
+    jwt_refresh_ttl_days: int = 30
     holidays: tuple[date, ...] = ()
     mock_stream_delay_ms: int = 300
     work_hours: tuple[time, time] = (time(9), time(18))
@@ -103,9 +104,13 @@ def load_settings() -> Settings:
     writer_timeout = float(os.getenv("DAILY_NOTE_WRITER_TIMEOUT", "300"))
     if not isfinite(writer_timeout) or writer_timeout <= 0:
         raise ValueError("DAILY_NOTE_WRITER_TIMEOUT: 0보다 큰 초 필요")
+    refresh_days = int(os.getenv("JWT_REFRESH_TTL_DAYS", "30"))
+    if refresh_days <= 0:
+        raise ValueError("JWT_REFRESH_TTL_DAYS: 0보다 큰 정수 필요")
     return Settings(
         jwt_secret=jwt_secret,
         jwt_access_ttl_hours=int(os.getenv("JWT_ACCESS_TTL_HOURS", "12")),
+        jwt_refresh_ttl_days=refresh_days,
         cors_origins=tuple(o.strip() for o in origins.split(",") if o.strip()),
         holidays=tuple(date.fromisoformat(d.strip()) for d in os.getenv("HOLIDAYS", "").split(",") if d.strip()),
         mock_stream_delay_ms=max(0, int(os.getenv("MOCK_STREAM_DELAY_MS", "300"))),

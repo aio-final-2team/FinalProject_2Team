@@ -1,7 +1,7 @@
 """번호 확인·가입·다중 소속 로그인을 모의·임시 DB에서 같은 장면으로 시험해요."""
 
 from concurrent.futures import ThreadPoolExecutor
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 from uuid import UUID, uuid4
 
 import jwt
@@ -9,7 +9,7 @@ import pytest
 from sqlalchemy import text
 
 from app import backend
-from app.core import signup
+from app.core import account_auth, signup
 from app.core.account_auth import issue_kakao_link_token, issue_phone_token
 from app.core.config import settings
 from app.core.users import password_matches
@@ -262,3 +262,117 @@ def test_signup_accounts_switch_requires_account_or_linked_membership(client, te
     for token in (None, teacher["Authorization"].removeprefix("Bearer "), issue_phone_token(PHONE),
                   issue_kakao_link_token("[TEST] id", "[가상] 이름")):
         error(post(client, "/auth/switch", {"user_id": str(seed.TEACHER)}, token), 401, "UNAUTHENTICATED")
+
+
+def test_refresh_legacy_login_renews_expiry_and_can_be_reused(client, monkeypatch):
+    earlier = datetime.now(timezone.utc) - timedelta(days=1)
+
+    class Earlier(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return earlier
+
+    with monkeypatch.context() as clock:
+        clock.setattr(account_auth, "datetime", Earlier)
+        first = login(client, "teacher01", "demo1234").json()
+    renewed = post(client, "/auth/refresh", {"refresh_token": first["refresh_token"]})
+    assert renewed.status_code == 200, renewed.text
+    body = renewed.json()
+    assert body["user"] == first["user"] and body["account_token"] is None
+    assert body["refresh_token"] != first["refresh_token"]
+    assert datetime.fromisoformat(body["refresh_expires_at"]) > datetime.fromisoformat(first["refresh_expires_at"])
+    claims = jwt.decode(body["refresh_token"], settings.jwt_secret, algorithms=["HS256"])
+    assert set(claims) == {"sub", "ver", "kind", "iat", "exp"}
+    assert claims["kind"] == "refresh" and claims["exp"] - claims["iat"] == settings.jwt_refresh_ttl_days * 86400
+    assert datetime.fromisoformat(body["refresh_expires_at"]).timestamp() == claims["exp"]
+    headers = {"Authorization": "Bearer " + body["access_token"]}
+    assert client.get(BASE + "/me", headers=headers).status_code == 200
+    assert post(client, "/auth/refresh", {"refresh_token": body["refresh_token"]}).status_code == 200
+    error(client.get(BASE + "/me", headers={"Authorization": "Bearer " + body["refresh_token"]}),
+          401, "UNAUTHENTICATED")
+
+
+def test_refresh_account_without_membership_and_after_switch(client, account_backend):
+    person = register(client)
+    first = login(client).json()
+    empty = post(client, "/auth/refresh", {"refresh_token": first["refresh_token"]}).json()
+    assert empty["account"] == person["account"] and empty["account_token"]
+    assert empty["access_token"] is None and empty["user"] is None and empty["memberships"] == []
+    one = member(account_backend, person["account"]["id"])
+    two = member(account_backend, person["account"]["id"], "parent", other_org=True)
+    first = login(client).json()
+    renewed = post(client, "/auth/refresh", {"refresh_token": first["refresh_token"]}).json()
+    assert renewed["user"] == first["user"] and renewed["account"] == first["account"]
+    assert renewed["account_token"] and renewed["access_token"]
+    other = two if first["user"]["id"] == one else one
+    switched = post(client, "/auth/switch", {"user_id": other}, renewed["account_token"]).json()
+    # 다른 기기에서 마지막 소속을 바꿔도 이 재발급 토큰은 고른 소속으로 돌아와요.
+    post(client, "/auth/switch", {"user_id": first["user"]["id"]}, renewed["account_token"])
+    restored = post(client, "/auth/refresh", {"refresh_token": switched["refresh_token"]}).json()
+    assert restored["user"]["id"] == other
+    assert restored["account"] == person["account"] and restored["account_token"]
+    claims = jwt.decode(restored["refresh_token"], settings.jwt_secret, algorithms=["HS256"])
+    assert claims["sub"] == other and claims["account_id"] == person["account"]["id"]
+    assert claims["ver"] == claims["account_ver"] == 0
+    assert post(client, "/auth/switch", {"user_id": one}, restored["account_token"]).status_code == 200
+
+
+def test_refresh_expired_token_is_401(client, monkeypatch):
+    class Expired(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return datetime.now(timezone.utc) - timedelta(days=settings.jwt_refresh_ttl_days + 1)
+
+    # 이미 만료된 재발급 토큰은 정상 서명이어도 거절해요.
+    with monkeypatch.context() as clock:
+        clock.setattr(account_auth, "datetime", Expired)
+        token = account_auth.issue_scoped_token("refresh", settings.jwt_refresh_ttl_days * 1440,
+                                              sub=str(seed.TEACHER), ver=0)
+    error(post(client, "/auth/refresh", {"refresh_token": token}), 401, "UNAUTHENTICATED")
+
+
+@pytest.mark.parametrize("target", ["legacy", "account", "membership"])
+def test_refresh_rejects_changed_version(client, account_backend, target):
+    if target == "legacy":
+        body = login(client, "teacher01", "demo1234").json()
+        table, row_id = "users", seed.TEACHER
+    else:
+        person = register(client)
+        member(account_backend, person["account"]["id"])
+        body = login(client).json()
+        table, row_id = (("accounts", UUID(body["account"]["id"])) if target == "account"
+                         else ("users", UUID(body["user"]["id"])))
+    change(account_backend, table, row_id, token_version=1)
+    error(post(client, "/auth/refresh", {"refresh_token": body["refresh_token"]}), 401, "UNAUTHENTICATED")
+
+
+def test_refresh_rejects_access_and_account_tokens(client, account_backend):
+    person = register(client)
+    member(account_backend, person["account"]["id"])
+    body = login(client).json()
+    for token in (body["access_token"], body["account_token"], "broken"):
+        error(post(client, "/auth/refresh", {"refresh_token": token}), 401, "UNAUTHENTICATED")
+
+
+@pytest.mark.parametrize("state", ["legacy_inactive", "user_inactive", "account_inactive", "user_missing",
+                                   "account_missing", "ownership"])
+def test_refresh_rejects_unavailable_identity(client, account_backend, state):
+    if state == "legacy_inactive":
+        body = login(client, "teacher01", "demo1234").json()
+        change(account_backend, "users", seed.TEACHER, is_active=False)
+    else:
+        person = register(client)
+        uid = member(account_backend, person["account"]["id"])
+        body = login(client).json()
+        if state.endswith("inactive"):
+            table, row_id = (("users", UUID(uid)) if state == "user_inactive"
+                             else ("accounts", UUID(person["account"]["id"])))
+            change(account_backend, table, row_id, is_active=False)
+        elif state.endswith("missing"):
+            claims = jwt.decode(body["refresh_token"], settings.jwt_secret, algorithms=["HS256"])
+            claims["sub" if state == "user_missing" else "account_id"] = str(uuid4())
+            body["refresh_token"] = jwt.encode(claims, settings.jwt_secret, algorithm="HS256")
+        else:
+            another = register(client, "01012345679")
+            change(account_backend, "users", UUID(uid), account_id=UUID(another["account"]["id"]))
+    error(post(client, "/auth/refresh", {"refresh_token": body["refresh_token"]}), 401, "UNAUTHENTICATED")

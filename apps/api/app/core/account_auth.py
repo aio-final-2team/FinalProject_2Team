@@ -43,6 +43,34 @@ def issue_account_token(account) -> str:
     return issue_scoped_token("account", 60, sub=str(account.id), ver=account.token_version)
 
 
+def issue_refresh_token(user=None, account=None) -> dict:
+    claims = {"sub": str(user.id), "ver": user.token_version} if user else {}
+    if account:
+        claims.update(account_id=str(account.id), account_ver=account.token_version)
+    token = issue_scoped_token("refresh", settings.jwt_refresh_ttl_days * 24 * 60, **claims)
+    expires = read_scoped_token(token, "refresh")["exp"]
+    return {"refresh_token": token, "refresh_expires_at": datetime.fromtimestamp(expires, timezone.utc)}
+
+
+def read_refresh_token(token: str):
+    claims = read_scoped_token(token, "refresh")
+    try:
+        account_id = UUID(claims["account_id"]) if "account_id" in claims else None
+        user_id = UUID(claims["sub"]) if "sub" in claims else None
+    except (ValueError, TypeError, AttributeError):
+        raise ApiError(401, "UNAUTHENTICATED") from None
+    account = backend.accounts.get_account(account_id) if account_id else None
+    user = backend.users.get_user(user_id) if user_id else None
+    if (not (account_id or user_id)
+            or (account_id and (account is None or not account.is_active or account.phone is None
+                or type(claims.get("account_ver")) is not int or claims["account_ver"] != account.token_version))
+            or (user_id and (user is None or not user.is_active
+                or type(claims.get("ver")) is not int or claims["ver"] != user.token_version))
+            or (account_id and user_id and user.account_id != account_id)):
+        raise ApiError(401, "UNAUTHENTICATED")
+    return account, user
+
+
 def issue_phone_token(phone: str) -> str:
     return issue_scoped_token("phone", 15, phone=normalize_phone(phone))
 

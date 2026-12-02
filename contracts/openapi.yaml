@@ -135,6 +135,37 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/auth/refresh:
+    post:
+      tags:
+      - 인증
+      summary: 로그인을 유지할 토큰을 다시 받아요
+      operationId: refresh_api_v1_auth_refresh_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RefreshIn'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginOut'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Unprocessable Entity
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v1/auth/switch:
     post:
       tags:
@@ -10127,6 +10158,17 @@ components:
           anyOf:
           - $ref: '#/components/schemas/AccountOut'
           - type: 'null'
+        refresh_token:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Refresh Token
+        refresh_expires_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Refresh Expires At
         memberships:
           items:
             $ref: '#/components/schemas/MembershipOut'
@@ -12118,6 +12160,17 @@ components:
       required:
       - request
       title: ReclassifyResponse
+    RefreshIn:
+      properties:
+        refresh_token:
+          type: string
+          maxLength: 4096
+          minLength: 1
+          title: Refresh Token
+      type: object
+      required:
+      - refresh_token
+      title: RefreshIn
     RegenerateResponse:
       properties:
         input_id:
