@@ -45,6 +45,7 @@ class StaffRequestList(Page):
 class CareRequestItem(RequestItem):
     child_id: UUID
     child_name: str
+    medication_time: str | None = None
     version: int
     unregistered_pickup: bool
     missing_fields: list[str]

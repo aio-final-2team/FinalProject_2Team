@@ -6,6 +6,7 @@ from uuid import UUID
 from pydantic import BaseModel, Field
 
 from app.api.schemas.photos import ProfilePhoto
+from app.api.schemas.teachers import TeacherClassroom
 
 
 class LoginIn(BaseModel):
@@ -20,6 +21,7 @@ class UserOut(BaseModel):
     org_id: UUID
     consents_complete: bool
     classroom_ids: list[UUID] = Field(default_factory=list, description="담임만. 대체 담임은 기간 안인 반만")
+    classrooms: list[TeacherClassroom] = Field(default_factory=list, description="classroom_ids와 같은 반의 ID·이름. 담임만")
 
 
 class ChildOut(BaseModel):
