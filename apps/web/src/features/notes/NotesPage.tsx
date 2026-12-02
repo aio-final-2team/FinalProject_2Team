@@ -15,8 +15,8 @@ import { Icon } from "@/components/Icon";
 import { Sheet } from "@/components/Sheet";
 import { useToast } from "@/components/Toast";
 import { useAllCards } from "@/api/cards";
-import { COMMON_KEYS, NOTE_STATUS, checkTitle, dateLabel, itemLabel, nameI, noMd, todayKST, type DailyNote, type NoteItem } from "@/domain/notes";
-import { ConfirmedPhotos } from "./photos/ConfirmedPhotos";
+import { COMMON_KEYS, NOTE_STATUS, checkTitle, dateLabel, itemLabel, nameI, noMd, todayKST, type ActivityItem, type DailyNote, type NoteItem } from "@/domain/notes";
+import { NotePhotos } from "./NotePhotos";
 import { SHOW_OPTIONAL_FEATURES } from "@/config/features";
 import { RecordSheet } from "@/features/records/RecordSheet";
 import { useRecords } from "@/features/records/store";
@@ -132,9 +132,10 @@ function Compose({ onStarted }: { onStarted: (id: string) => void }) {
   const create = useCreateDraft();
   const saved = useMemo(() => loadCompose(cid, date), [cid, date]);
   const [activities, setActivities] = useState(saved.activities);
+  const [activityItems, setActivityItems] = useState<ActivityItem[]>(saved.activityItems);
   const [supplies, setSupplies] = useState(saved.supplies);
   /* 적는 대로 이 기기에 임시 저장해서, 다른 화면에 다녀와도 내용이 남는다 */
-  useEffect(() => { saveCompose(cid, date, { activities, supplies }); }, [cid, date, activities, supplies]);
+  useEffect(() => { saveCompose(cid, date, { activities, supplies, activityItems }); }, [cid, date, activities, supplies, activityItems]);
   const [err, setErr] = useState("");
   const recorded = (kids.data ?? []).filter((k) => records[k.id]?.length);
 
@@ -149,7 +150,8 @@ function Compose({ onStarted }: { onStarted: (id: string) => void }) {
       {
         classroom_id: cid,
         note_date: date,
-        activities: activities.trim(),
+        activities: activityItems.length ? null : activities.trim(),
+        activity_items: activityItems,
         supplies: supplies.trim(),
         child_memos: recorded.map((k) => ({ child_id: k.id, memo: memoOf(k.id) })).filter((m) => m.memo),
       },
@@ -167,7 +169,11 @@ function Compose({ onStarted }: { onStarted: (id: string) => void }) {
         rows={2}
         maxLength={2000}
         value={activities}
-        onChange={(e) => setActivities(e.target.value)}
+        onChange={(e) => {
+          const text = e.target.value;
+          setActivities(text);
+          if (activityItems.length === 1) setActivityItems([{ ...activityItems[0], text, confirmed: true }]);
+        }}
         placeholder="예: 가을 낙엽으로 왕관 만들기, 놀이터에서 술래잡기"
         className={`${field} resize-none py-2.5 ${err && !activities.trim() ? "border-danger" : "border-line"}`}
       />
@@ -179,6 +185,7 @@ function Compose({ onStarted }: { onStarted: (id: string) => void }) {
         <p className="mt-1.5 px-1 text-caption text-ink2">관찰 기록이 없는 아이는 이 한 줄이 알림장의 중심이 돼요</p>
       )}
       <p className="mt-2 px-1 text-caption text-ink2">사진이 없는 날은 활동을 한 줄 적어 초안을 만들 수 있어요.</p>
+      {activityItems[0]?.cover_photo_id && <p className="mt-2 rounded-md bg-ok-tint px-3 py-2 text-footnote font-semibold text-ok">사진에서 고른 활동 글과 대표 사진 1장을 함께 보낼 예정이에요.</p>}
 
       {/* 2. 선택: 가정에서 준비할 것 */}
       <Label right={<span className="rounded-full bg-fill px-2 py-0.5 text-caption font-bold text-ink2">선택</span>}>가정에서 준비할 것</Label>
@@ -591,7 +598,7 @@ function Review({ notes }: { notes: DailyNote[] }) {
       {/* A-07 일괄 발송 시트 */}
       <Sheet open={sheet} onClose={() => setSheet(false)} title={`${notes.length}명에게 한 번에 보내기`}>
         <p className="text-footnote text-ink2">반 전체 {notes.length}명에게 보내요. 아이별 내용은 그 아이의 보호자에게만 가요. 보낸 뒤에는 정정으로만 고칠 수 있어요</p>
-        <ConfirmedPhotos cid={cid} date={date} compact />
+        <NotePhotos photos={preview?.photos} teacher />
         {common.length > 0 && (
           <div className="grid gap-1 rounded-lg bg-g p-3 text-callout">
             <b className="text-headline">함께 보낼 공통 내용</b>

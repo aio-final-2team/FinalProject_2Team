@@ -1,10 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./client";
+import type { ActivityItem, ActivitySource } from "@/domain/notes";
 
 export type PhotoFace = { id: string; box: number[]; decision: "auto" | "ambiguous" | "unknown"; child_id: string | null; candidates: { child_id: string; percent: number }[] };
 export type ClassPhoto = { id: string; status: "processing" | "blurry" | "ready" | "published" | "removed"; file_url: string; faces: PhotoFace[] };
 export type FamilyClassPhoto = { id: string; taken_on: string; file_url: string; media_type: string; size_bytes: number; status: "published" };
 type PhotoDay = { items: ClassPhoto[]; children: { child_id: string; photo_ids: string[] }[]; blurry: string[]; review: (PhotoFace & { photo_id: string })[]; unclassified: string[] };
+export type SuggestedActivity = Omit<ActivityItem, "sources"> & { sources: Exclude<ActivitySource, "teacher">[] };
+export type ActivitySuggestions = { activities: SuggestedActivity[]; unused_photo_ids: string[] };
 
 /** 담임이 별도로 공개한 반 사진. 서버가 보호자 권한으로 볼 수 있는 사진만 돌려준다. */
 export function useFamilyClassPhotos(enabled = true) {
@@ -27,5 +30,13 @@ export function useClassPhotos(cid: string, date: string) {
   const assign = useMutation({ mutationFn: (v: { photo: string; face: string; child: string | null }) =>
     api(`/api/v1/class-photos/${v.photo}/faces/${v.face}`, { method: "PATCH", body: JSON.stringify({ child_id: v.child }) }), onSuccess: refresh });
   const publish = useMutation({ mutationFn: (ids: string[]) => api(`${path}/publish?taken_on=${date}`, { method: "POST", body: JSON.stringify({ photo_ids: ids }) }), onSuccess: refresh });
-  return { day, upload, assign, publish };
+  const suggest = useMutation({
+    mutationFn: ({ photo_ids, teacher_text }: { photo_ids: string[]; teacher_text?: string }) =>
+      api<ActivitySuggestions>(`/api/v1/classrooms/${cid}/note-activities/suggest`, {
+        method: "POST",
+        body: JSON.stringify({ note_date: date, photo_ids, teacher_text: teacher_text || null }),
+        signal: AbortSignal.timeout(40_000),
+      }),
+  });
+  return { day, upload, assign, publish, suggest };
 }

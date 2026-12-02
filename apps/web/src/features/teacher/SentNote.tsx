@@ -4,7 +4,6 @@ import { useNextMeal } from "@/api/meals";
 import { useMealPhoto } from "@/api/mealPhotos";
 import { useNotes } from "@/api/notes";
 import { useSession } from "@/app/session";
-import { AuthPhoto } from "@/components/AuthPhoto";
 import { NotePhotoImg } from "@/components/NotePhotoImg";
 import { SubButton } from "@/components/Dock";
 import { Icon } from "@/components/Icon";
@@ -52,12 +51,8 @@ export function SentNote({ state, allSent, sentCount }: { state: NoteState; allS
   const meal = mealItem ? splitMeal(mealItem.value) : null;
   const sentAt = note.sent_at ? new Date(note.sent_at).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit", hour12: false }) : "";
 
-  /* 알림장에 담은 대표 사진: 확정된 것만, 식단 1장·활동 1장(role이 없으면 첫 장은 식단, 둘째 장은 활동) */
-  const confirmed = (note.photos ?? []).filter((x) => !x.review_status || x.review_status === "confirmed");
-  const hasRole = confirmed.some((x) => x.role);
-  const mealNotePhoto = confirmed.find((x) => x.role === "meal") ?? (!hasRole && confirmed.length >= 2 ? confirmed[0] : undefined);
-  const notePhoto = confirmed.find((x) => x.role === "activity") ?? (!hasRole ? (confirmed.length >= 2 ? confirmed[1] : confirmed[0]) : undefined);
-  /* 홈에는 실제로 보낸 알림장 사진만 보인다. 서버 사진 칸이 생기기 전까지 승인한 대표 사진은 이 기기에만 있어 여기에 올리지 않는다 */
+  /* 서버가 알림장 입력에 저장한 활동 대표 사진만 내려 준다. 식단 참고 사진은 별도 API를 쓴다. */
+  const notePhoto = note.photos?.[0];
   const activityUrl = notePhoto?.file_url;
 
   return (
@@ -85,7 +80,7 @@ export function SentNote({ state, allSent, sentCount }: { state: NoteState; allS
           <section aria-label="오늘의 이야기" className="overflow-hidden rounded-xl bg-g">
             <div className="relative">
               {activityUrl ? (
-                <NotePhotoImg url={activityUrl} alt={notePhoto?.alt || "오늘 활동 대표 사진"} className="aspect-[4/3] w-full overflow-hidden" />
+                <NotePhotoImg url={activityUrl} alt={notePhoto?.caption || "오늘 활동 대표 사진"} className="aspect-[4/3] w-full overflow-hidden" />
               ) : (
                 <div className="grid aspect-[4/3] w-full place-items-center bg-tint px-3 text-center">
                   <span className="grid justify-items-center gap-1 text-ink2"><Icon name="photo" className="size-6" /><span className="text-caption leading-snug">이 알림장에 담긴 활동 사진이 없어요</span></span>
@@ -102,14 +97,12 @@ export function SentNote({ state, allSent, sentCount }: { state: NoteState; allS
           {meal && (
             <section aria-label="식단" className="overflow-hidden rounded-xl bg-g">
               <div className="relative">
-                {mealNotePhoto ? (
-                  <AuthPhoto photo={mealNotePhoto} alt={mealNotePhoto.alt || "오늘 식단 사진"} className="aspect-[4/3] w-full overflow-hidden" />
-                ) : mealPhoto && mealSrc ? (
+                {mealPhoto && mealSrc ? (
                   <img src={mealSrc} alt={`${mealPhoto.main_dish} 식단 참고 사진`} className="aspect-[4/3] w-full object-cover" />
                 ) : (
                   <div className="grid aspect-[4/3] w-full place-items-center bg-ok-tint text-ok"><Icon name="class" className="size-7" /></div>
                 )}
-                <span className="absolute left-2 top-2 rounded-full bg-ink/75 px-2.5 py-1 text-caption font-bold text-card">{mealNotePhoto ? "식단 사진" : "식단 참고 사진"}</span>
+                <span className="absolute left-2 top-2 rounded-full bg-ink/75 px-2.5 py-1 text-caption font-bold text-card">식단 참고 사진</span>
               </div>
               <div className="px-3 py-2.5">
                 <p className="font-display text-footnote font-bold text-accent-ink">식단</p>

@@ -9,6 +9,7 @@ import { ChildAvatar, type ProfilePhoto } from "@/components/ChildAvatar";
 import { MealRepresentative } from "@/components/MealRepresentative";
 import { dateLabel, itemLabel, nameI, noMd, todayKST, type DailyNote } from "@/domain/notes";
 import { NoteReply } from "./NoteReply";
+import { NotePhotos } from "@/features/notes/NotePhotos";
 import { term } from "@/domain/wording";
 
 type Me = { user: { display_name: string }; children: { id: string; display_name: string; classroom_id: string; profile_photo?: ProfilePhoto }[] };
@@ -85,7 +86,7 @@ export function ParentHome() {
           </div>
         ) : (
           <article className="overflow-hidden rounded-[24px] bg-card shadow-card">
-            {/* 사진 칸은 B안(사진 확장)에서 붙는다. 사진 없는 날 규칙대로 글만 보여 준다 */}
+            {note.photos?.length ? <div className="px-5 pt-5"><NotePhotos photos={note.photos} /></div> : null}
             <div className="p-5">
               <div className="flex items-start gap-3">
                 <ChildAvatar name={child?.display_name ?? "아이"} photo={child?.profile_photo} size={48} tone="tint" />
