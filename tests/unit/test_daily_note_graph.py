@@ -84,22 +84,22 @@ def test_roster_names_catches_other_child_outside_draft_batch():
 
 
 def test_missing_request_is_returned_then_fixed():
-    req = {"request_id": "r1", "type": "pickup", "text": "오늘 할머니가 데리러 가요"}
+    req = {"request_id": "r1", "type": "inquiry", "text": "오늘 할머니가 데리러 가요"}
     writer = Script({"child": "블록 놀이를 했어요.", "requests": []},
                     {"child": "블록 놀이를 했어요.", "requests": [{"request_id": "r1", "value": "오늘은 할머니가 데리러 오세요."}]})
     [note] = draft_daily_notes(payload([kid("a", "노을", "블록놀이", [req])]), writer, Script(OK))
     assert writer.calls == 2
-    pickup = next(line for line in note["content"]["items"] if line["key"] == "pickup")
+    pickup = next(line for line in note["content"]["items"] if line["key"] == "inquiry")
     assert pickup["source"] == {"type": "request", "request_id": "r1"} and note["open_checks"] == []
 
 
 def test_returns_stop_after_two_and_leave_check():
-    req = {"request_id": "r1", "type": "medication", "text": "점심 후 약 먹여 주세요"}
+    req = {"request_id": "r1", "type": "inquiry", "text": "점심 후 약 먹여 주세요"}
     writer = Script({"child": "잘 지냈어요.", "requests": [{"request_id": "모르는-id", "value": "x"}]})
     [note] = draft_daily_notes(payload([kid("a", "아라", "블록놀이", [req])]), writer, Script(OK))
     assert writer.calls == MAX_RETURNS + 1
     check = note["open_checks"][0]
-    assert check["kind"] == "request_missed" and check["request_id"] == "r1" and check["item_key"] == "medication"
+    assert check["kind"] == "request_missed" and check["request_id"] == "r1" and check["item_key"] == "inquiry"
     assert check["sentence"] is None
     assert note["open_checks"][1]["kind"] == "return_limit"
 
@@ -174,14 +174,14 @@ def test_checker_failure_handoff_reason():
 
 def test_medication_code_check_survives_checker_failure():
     req = {"request_id": "r1", "type": "medication", "text": "점심 후 약 먹여 주세요"}
-    writer = Script({"child": None, "requests": [{"request_id": "r1", "value": "점심 후 약 요청이 있었어요."}]})
-    [note] = draft_daily_notes(payload([kid("a", "가온", "", [req])]), writer, Script(ModelError))
+    writer = Script({"child": "[TEST] 놀이", "requests": []})
+    [note] = draft_daily_notes(payload([kid("a", "가온", "[TEST] 놀이", [req])]), writer, Script(ModelError))
     assert [c["kind"] for c in note["open_checks"]] == ["sensitive", "check_failed"]
     assert note["end"] == "handoff" and note["handoff_reason"] == "check_failed"
 
 
 def test_return_limit_handoff_reason():
-    req = {"request_id": "r1", "type": "pickup", "text": "오늘 할머니가 데리러 가요"}
+    req = {"request_id": "r1", "type": "inquiry", "text": "오늘 할머니가 데리러 가요"}
     writer = Script({"child": "블록 놀이를 했어요.", "requests": []})
     [note] = draft_daily_notes(payload([kid("a", "가온", "블록", [req])]), writer, Script(OK))
     assert writer.calls == MAX_RETURNS + 1
@@ -189,7 +189,7 @@ def test_return_limit_handoff_reason():
 
 
 def test_return_limit_adds_explicit_open_check():
-    req = {"request_id": "r1", "type": "pickup", "text": "오늘 할머니가 데리러 가요"}
+    req = {"request_id": "r1", "type": "inquiry", "text": "오늘 할머니가 데리러 가요"}
     writer = Script({"child": "블록 놀이를 했어요.", "requests": []})
     [note] = draft_daily_notes(payload([kid("a", "가온", "블록", [req])]), writer, Script(OK))
     assert [c["kind"] for c in note["open_checks"]] == ["request_missed", "return_limit"]
@@ -289,7 +289,7 @@ def test_medication_request_line_always_gets_teacher_check():
     [check] = note["open_checks"]
     assert check["kind"] == "sensitive" and check["item_key"] == "medication" and check["request_id"] == "r1"
     # 화면 제목은 '민감한 정보'가 아니라 투약 문장, 할 일은 따로 한 줄
-    assert check["problem"] == "보호자 투약 요청이에요." and "확인" in check["action"]
+    assert check["problem"] == "아직 투약 완료 표시 전이에요." and "다시 만들기" in check["action"]
 
 
 def test_concurrent_run_keeps_child_order_and_same_result():
@@ -487,3 +487,125 @@ def test_stub_checks_protected_roster_name_during_partial_regenerate():
     [note] = stub_writer.write(data)
     checks = [c for c in note["open_checks"] if c["kind"] == "other_child"]
     assert len(checks) == 1 and checks[0]["id"] and "나래" in checks[0]["sentence"]
+
+
+def test_completed_medication_uses_stored_values_and_stays_out_of_models():
+    req = {"request_id": "r1", "type": "medication", "text": "[TEST] 원문 비밀",
+           "care": {"medication_name": "해열제 시럽", "medication_dose": "5ml", "medication_time": "점심 먹고",
+                    "missing_fields": [], "completed_at": "2026-11-18T13:00:00+09:00", "result_line": "13시에 약 먹였어요"}}
+    writer = Script({"child": "[TEST] 블록 놀이", "requests": [{"request_id": "r1", "value": "[TEST] 잘못 쓴 약"}]})
+    checker = Script({"checks": [{"item_key": "medication", "kind": "not_in_memo", "problem": "[TEST] 잘못된 검사"}]})
+    [note] = draft_daily_notes(payload([kid("a", "가온", "[TEST] 블록 놀이", [req])]), writer, checker)
+    assert next(item["value"] for item in note["content"]["items"] if item["key"] == "medication") == "해열제 시럽 5ml, 점심 먹고 — 13시에 약 먹였어요"
+    assert writer.calls == checker.calls == 1
+    assert writer.users[0]["requests"] == checker.users[0]["requests"] == []
+    assert all(item["key"] != "medication" for item in checker.users[0]["draft"])
+    assert "원문 비밀" not in json.dumps(writer.users + checker.users, ensure_ascii=False)
+    assert [c["kind"] for c in note["open_checks"]] == ["sensitive"]
+    assert note["open_checks"][0]["problem"] == "보호자 투약 요청이에요."
+
+
+def test_pending_medication_never_uses_result_and_needs_no_models():
+    req = {"request_id": "r1", "type": "medication", "text": "[TEST] 투약 부탁",
+           "care": {"medication_name": "시럽", "medication_dose": "2.5ml", "medication_time": "점심 뒤",
+                    "missing_fields": [], "completed_at": None, "result_line": "[TEST] 약 먹였어요"}}
+    writer, checker = Script(ModelError), Script(ModelError)
+    [note] = draft_daily_notes(payload([kid("a", "가온", requests=[req])]), writer, checker)
+    line = next(item for item in note["content"]["items"] if item["key"] == "medication")
+    assert "먹였" not in line["value"] and "투약 완료 표시 전" in line["value"]
+    [check] = note["open_checks"]
+    assert check["kind"] == "sensitive" and "투약 완료 표시 전" in check["problem"]
+    assert "요청에서 완료" in check["action"] and "다시 만들기" in check["action"]
+    assert writer.calls == checker.calls == 0
+
+
+def test_missing_medication_values_keep_unmasked_original_even_after_completion():
+    for completed in (None, "2026-11-18T13:00:00+09:00"):
+        req = {"request_id": "r1", "type": "medication", "text": "[TEST] 시럽 주세요\n010-1234-5678",
+               "care": {"missing_fields": ["medication_dose"], "completed_at": completed, "result_line": "[TEST] 약 먹였어요"}}
+        [note] = draft_daily_notes(payload([kid("a", "가온", requests=[req])]), Script(ModelError), Script(ModelError))
+        assert next(item["value"] for item in note["content"]["items"] if item["key"] == "medication") == req["text"]
+        assert [c["kind"] for c in note["open_checks"]] == ["sensitive"]
+
+
+def test_pickup_identity_and_completion_are_shared_with_stub():
+    from app.modules.daily_notes import stub_writer
+
+    for guardian in (None, "guardian-1"):
+        for completed in (None, "2026-11-18T16:00:00+09:00"):
+            req = {"request_id": "r1", "type": "pickup", "text": "[TEST] 귀가 부탁",
+                   "care": {"pickup_guardian_id": guardian, "pickup_name": "[TEST] 김영희", "pickup_relation": "할머니",
+                            "unregistered_pickup": guardian is None, "completed_at": completed, "result_line": "16시에 귀가했어요"}}
+            data = payload([kid("a", "가온", requests=[req])])
+            [note] = draft_daily_notes(data, Script(ModelError), Script(ModelError))
+            [line] = [item for item in note["content"]["items"] if item["key"] == "pickup"]
+            assert line["value"].startswith("[TEST] 김영희 인계" if guardian else "[TEST] 김영희(할머니) 인계")
+            assert ("16시에 귀가했어요" in line["value"]) == bool(completed)
+            assert line in stub_writer.write(data)[0]["content"]["items"]
+            assert line["label"] == "보호자 요청" and line["source"] == {"type": "request", "request_id": "r1"}
+
+
+def test_cancelled_rejected_care_is_omitted_and_active_care_survives_writer_failure():
+    requests = [{"request_id": str(i), "type": kind, "text": "[TEST] 원문", "care": state}
+                for i, (kind, state) in enumerate((
+                    ("medication", {"cancelled_by_parent": True}), ("pickup", {"rejection": {"reason_text": "[TEST] 반려"}}),
+                    ("medication", {"missing_fields": ["medication_name"]})))]
+    [note] = draft_daily_notes(payload([kid("a", "가온", "[TEST] 블록", requests)]), Script(ModelError), Script(OK))
+    assert [item["source"]["request_id"] for item in note["content"]["items"] if item["source"]["type"] == "request"] == ["2"]
+    assert [c["kind"] for c in note["open_checks"]] == ["sensitive", "draft_failed"]
+
+
+def test_care_constants_match_app():
+    """그래프가 따로 둔 돌봄 요청 상수가 앱 상수와 같아야 한다."""
+    from agents.graphs import daily_note
+    from app.core import constants
+
+    assert daily_note.CARE_REQUEST_TYPES == constants.CARE_REQUEST_TYPES
+    assert daily_note.MEDICATION_FIELDS == constants.MEDICATION_FIELDS
+
+
+def test_care_only_memo_finishes_without_return_but_other_memo_still_returns():
+    req = {"request_id": "[TEST] r1", "type": "medication", "text": "[TEST] 점심 후 약 먹음"}
+    # 투약뿐인 메모: 작성 AI에게 한 번 더 묻고, 그래도 비우면 다시 쓰기 한도 없이 끝난다.
+    writer, checker = Script({"child": None, "requests": []}), Script(OK)
+    [note] = draft_daily_notes(payload([kid("a", "가온", "[TEST] 점심 후 약 먹음", [req])]), writer, checker)
+    assert writer.calls == 2
+    assert [i["kind"] for i in writer.users[1]["review_issues"]] == ["care_memo_left_out"]
+    assert not any(c["kind"] in ("return_limit", "care_memo_left_out") for c in note["open_checks"])
+    writer = Script({"child": None, "requests": []})
+    [note] = draft_daily_notes(payload([kid("a", "가온", "[TEST] 블록 놀이")]), writer, Script(OK))
+    assert writer.calls == MAX_RETURNS + 1 and note["handoff_reason"] == "return_limit"
+    # 돌봄 줄이 있어도 검사 AI가 찾은 다른 메모 내용 누락은 재작성 경로를 유지한다.
+    checker = Script({"checks": [{"item_key": "child", "kind": "not_in_memo",
+        "problem": "[TEST] 블록 놀이 내용이 빠졌어요", "action": "[TEST] 메모를 반영해 주세요"}]})
+    writer = Script({"child": None, "requests": []})
+    [note] = draft_daily_notes(payload([kid("a", "가온", "[TEST] 약 먹음, 블록 놀이", [req])]), writer, checker)
+    assert writer.calls == MAX_RETURNS + 1 and note["handoff_reason"] == "return_limit"
+    assert "블록 놀이" in checker.users[0]["child_memo"]
+
+
+def test_mixed_care_memo_without_punctuation_is_asked_again():
+    # 구두점 없는 섞인 메모에서 작성·검사가 둘 다 아이 줄을 놓쳐도 코드는 넘기지 않고 한 번 더 묻는다(#417 영민 리뷰).
+    req = {"request_id": "[TEST] r1", "type": "medication", "text": "[TEST] 점심 후 약"}
+    for memo in ("[TEST] 약 먹은 뒤 블록 놀이", "[TEST] 약 먹음 블록 놀이", "[TEST] 내일 약 봉투 챙겨 주세요"):
+        writer = Script({"child": None, "requests": []}, {"child": "[TEST] 블록 놀이를 했어요", "requests": []})
+        [note] = draft_daily_notes(payload([kid("a", "가온", memo, [req])]), writer, Script(OK))
+        assert writer.calls == 2, memo
+        assert [i["kind"] for i in writer.users[1]["review_issues"]] == ["care_memo_left_out"], memo
+        assert any(line["key"] == "child" for line in note["content"]["items"]), memo
+
+
+def test_request_note_sync_replaces_duplicate_lines_and_checks_by_id():
+    from app.core.care import sync_request_note
+
+    req = {"request_id": "[TEST] r1", "type": "medication", "text": "[TEST] 새 투약 내용"}
+    content, checks = sync_request_note({"items": []}, [], req)
+    content["items"] *= 2
+    checks *= 2
+    content, checks = sync_request_note(content, checks, req)
+    assert len(content["items"]) == len(checks) == 1
+    assert checks[0]["sentence"] == content["items"][0]["value"] == req["text"]
+    inquiry = {**req, "type": "inquiry"}
+    original = {"items": [{"key": "child", "value": "[TEST] 아이 메모"}]}
+    content, [check] = sync_request_note(original, [], inquiry)
+    assert content == original and check["kind"] == "request_missed" and check["sentence"] is None
