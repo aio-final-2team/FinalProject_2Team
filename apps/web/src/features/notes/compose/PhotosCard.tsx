@@ -135,6 +135,7 @@ export function PhotosCard({ cid, date, picked, onPick }: { cid: string; date: s
           </>
         )}
       </Sheet>
+          <Link to="/teacher/photos" className="mt-2.5 inline-flex h-9 items-center text-footnote font-semibold text-accent-ink">아이별 사진 보내기는 사진 공개에서 ›</Link>
     </StepCard>
   );
 }

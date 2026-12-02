@@ -45,3 +45,19 @@ export function StepChips({ steps }: { steps: { id: string; label: string; state
     </nav>
   );
 }
+
+/**
+ * 끝난 단계 접기(12/02 시안 2B). 마지막으로 만진 단계와 아직 안 끝난 단계는 펼치고, 끝난 다른 단계는 한 줄 요약으로 접는다.
+ * 접힌 줄을 누르면 다시 펼친다. 접힌 줄이 단계 칩의 이동 대상(id)을 이어받는다.
+ */
+export function Fold({ id, done, active, onActive, summary, children }: { id: string; done: boolean; active: boolean; onActive: () => void; summary: string; children: ReactNode }) {
+  if (done && !active)
+    return (
+      <button id={id} type="button" onClick={onActive} className="mt-3 flex w-full scroll-mt-16 items-center gap-2 rounded-[22px] bg-card px-3.5 py-3 text-left shadow-card active:scale-[.99]">
+        <span className="grid size-5 shrink-0 place-items-center rounded-full bg-ok-tint text-[11px] font-bold text-ok">✓</span>
+        <b className="min-w-0 flex-1 truncate text-callout">{summary}</b>
+        <span className="text-footnote font-semibold text-ink2">고치기 ›</span>
+      </button>
+    );
+  return <div onFocusCapture={onActive} onPointerDownCapture={onActive}>{children}</div>;
+}

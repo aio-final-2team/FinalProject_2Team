@@ -20,7 +20,8 @@ import { NotePhotos } from "./NotePhotos";
 import { ActivityCard } from "./compose/ActivityCard";
 import { CoverCard } from "./compose/CoverCard";
 import { PhotosCard } from "./compose/PhotosCard";
-import { StepCard, StepChips } from "./compose/ui";
+import { Fold, StepCard, StepChips } from "./compose/ui";
+import { useCareRequests } from "@/api/care";
 import { SHOW_OPTIONAL_FEATURES } from "@/config/features";
 import { RecordSheet } from "@/features/records/RecordSheet";
 import { useRecords } from "@/features/records/store";
@@ -183,6 +184,13 @@ function Compose({ onStarted }: { onStarted: (id: string) => void }) {
   const stepDone = [hasPhotos, !noActivity, hasCover, !!supplies.trim()];
   const firstTodo = stepDone.findIndex((d) => !d);
   const stepState = (i: number): "done" | "on" | "todo" => (stepDone[i] ? "done" : i === firstTodo ? "on" : "todo");
+  /* 마지막으로 만진 단계. 처음엔 아직 안 끝난 첫 단계 */
+  const order = SHOW_OPTIONAL_FEATURES ? [0, 1, 2, 3] : [1, 3];
+  const [active, setActive] = useState(() => order.find((i) => !stepDone[i]) ?? order[order.length - 1]);
+  const manualCount = activities.trim() ? 1 : 0;
+  const care = useCareRequests(cid).data ?? [];
+  const careToday = care.filter((r) => r.status !== "rejected").length;
+  const [infoOpen, setInfoOpen] = useState(false);
   const steps = [
     ...(SHOW_OPTIONAL_FEATURES ? [{ id: "step-photos", label: "사진", state: stepState(0) }] : []),
     { id: "step-activity", label: "활동", state: stepState(1) },
@@ -193,39 +201,39 @@ function Compose({ onStarted }: { onStarted: (id: string) => void }) {
   return (
     <Frame title="오늘 알림장 만들기">
       {steps.length > 2 && <StepChips steps={steps} />}
-      {SHOW_OPTIONAL_FEATURES && <PhotosCard cid={cid} date={date} picked={photoIds} onPick={setPhotoIds} />}
-      <ActivityCard cid={cid} date={date} photoIds={photoIds} items={activityItems} setItems={setActivityItems} manual={activities} setManual={setActivities} error={err} />
-      {SHOW_OPTIONAL_FEATURES && <CoverCard cid={cid} date={date} items={activityItems} setItems={setActivityItems} />}
+      {SHOW_OPTIONAL_FEATURES && (
+        <Fold id="step-photos" done={hasPhotos} active={active === 0} onActive={() => setActive(0)} summary={`오늘 사진 ${photoIds.length}장`}>
+          <PhotosCard cid={cid} date={date} picked={photoIds} onPick={setPhotoIds} />
+        </Fold>
+      )}
+      <Fold id="step-activity" done={!noActivity} active={active === 1} onActive={() => setActive(1)} summary={`오늘 활동 ${activityItems.length + manualCount}개`}>
+        <ActivityCard cid={cid} date={date} photoIds={photoIds} items={activityItems} setItems={setActivityItems} manual={activities} setManual={setActivities} error={err} />
+      </Fold>
+      {SHOW_OPTIONAL_FEATURES && (
+        <Fold id="step-cover" done={hasCover} active={active === 2} onActive={() => setActive(2)} summary="대표 사진 1장">
+          <CoverCard cid={cid} date={date} items={activityItems} setItems={setActivityItems} />
+        </Fold>
+      )}
+      <Fold id="step-prep" done={!!supplies.trim()} active={active === 3} onActive={() => setActive(3)} summary={`준비물 · ${supplies.trim()}`}>
+        <StepCard id="step-prep" title="가정에서 준비할 것" tag="선택">
+          <input value={supplies} maxLength={2000} onChange={(e) => setSupplies(e.target.value)} placeholder="예: 11/27(금) 김장 체험: 앞치마, 팔토시" className={`${field} h-12 border-line`} />
+          {(activities || supplies || activityItems.length > 0) && <p className="mt-1.5 text-caption text-ink2">적은 내용은 이 기기에 임시 저장돼요</p>}
+        </StepCard>
+      </Fold>
 
-      <StepCard id="step-prep" title="가정에서 준비할 것" tag="선택">
-        <input value={supplies} maxLength={2000} onChange={(e) => setSupplies(e.target.value)} placeholder="예: 11/27(금) 김장 체험: 앞치마, 팔토시" className={`${field} h-12 border-line`} />
-        {(activities || supplies || activityItems.length > 0) && <p className="mt-1.5 text-caption text-ink2">적은 내용은 이 기기에 임시 저장돼요</p>}
-      </StepCard>
-
-      {/* 이미 쌓인 것: 관찰 기록 (한 줄 요약) */}
-      <Link to="/teacher/notes?tab=records" className="mt-3 flex items-center gap-3 rounded-[22px] bg-card p-3.5 shadow-card active:scale-[.99]">
-        <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-tint text-accent-ink"><Icon name="write" className="size-5" /></span>
-        <span className="min-w-0 flex-1">
-          <b className="block text-callout">관찰 기록 {recorded.length}명 반영</b>
-          <span className="block truncate text-footnote text-ink2">기록이 있는 아이의 개별 내용만 선택해서 반영돼요</span>
-        </span>
-        <Icon name="chevR" className="size-4 shrink-0 text-ink2" />
-      </Link>
-
-      {/* 자동: 식단표, 투약·귀가 요청 */}
-      <Label>
-        <span className="inline-flex items-center gap-1">
-          <Icon name="document" className="size-4" />
-          자동으로 들어가요
-        </span>
-      </Label>
-      <div className="flex flex-wrap gap-1.5">
-        <span className="rounded-sm bg-ok-tint px-2 py-1 text-caption font-semibold text-ok">오늘 식단표</span>
-        <span className="rounded-sm bg-lav-tint px-2 py-1 text-caption font-semibold text-lav">오늘 접수한 투약·귀가 요청</span>
-      </div>
-      <p className="mt-2 px-1 text-footnote text-ink2">식단표는 모든 가정의 식사 줄에 들어가요. 투약·귀가 요청은 그 아이 알림장의 투약·귀가 줄에 들어가고, 보내기 전에 선생님이 확인해요.</p>
+      {/* 함께 들어가는 것: 버튼 위 한 줄, 누르면 자세히 (12/02 시안 3A) */}
+      <Sheet open={infoOpen} onClose={() => setInfoOpen(false)} title="초안에 함께 들어가요">
+        <Link to="/teacher/notes?tab=records" className="flex items-center justify-between rounded-xl bg-g px-3 py-2.5 text-callout">
+          <span><b>관찰 기록 {recorded.length}명</b><span className="block text-footnote text-ink2">기록이 있는 아이의 개별 내용만 선택해서 반영돼요</span></span>
+          <Icon name="chevR" className="size-4 text-ink2" />
+        </Link>
+        <p className="text-footnote text-ink2">식단표는 모든 가정의 식사 줄에 들어가요. 투약·귀가 요청은 그 아이 알림장의 투약·귀가 줄에 들어가고, 보내기 전에 선생님이 확인해요.</p>
+      </Sheet>
 
       <Dock reason={noActivity ? "활동을 적어 주세요" : undefined}>
+        <button type="button" onClick={() => setInfoOpen(true)} className="mb-1.5 w-full text-center text-footnote font-semibold text-ink2">
+          관찰 기록 {recorded.length}명 · 식단표 · 투약·귀가 요청 {careToday}건이 함께 들어가요 ›
+        </button>
         <PrimaryButton onClick={submit} loading={create.isPending} disabled={noActivity}>
           아이별 초안 만들기
         </PrimaryButton>
