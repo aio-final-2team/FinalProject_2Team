@@ -7,7 +7,7 @@ from uuid import uuid4
 
 from sqlalchemy import text
 
-from app.core import scope
+from app.core import note_activities, scope
 from app.core.config import settings
 from app.core.db import transaction
 from app.core.photos import profile_view
@@ -16,12 +16,42 @@ from app.core.consents import require_complete
 from app.core.care import note_content, sync_request_note
 from app.core.constants import LATE_NOTE_REQUEST_NOTICE, NOTE_REQUEST_TYPES, notification_title
 from app.core.jobs import dispatch
+from app.core.note_activities import cover_photo_ids, validate_covers
 from app.core.schedule import KST, deliver_after, due_at
 from app.modules.daily_notes.events import edited_child_ids, record
 from app.modules.daily_notes.runner import requeued
 from app.modules.notifications.notifications import enqueue
 
 input_in_scope = scope.note_input_in_scope
+
+
+def suggest_activities(user, classroom_id, body):
+    values = {"org": user.org_id, "class": classroom_id, "user": user.id,
+              "today": datetime.now(KST).date(), "day": body.note_date, "ids": body.photo_ids}
+    with transaction() as connection:
+        classroom = connection.execute(text("SELECT * FROM classrooms WHERE id=:class AND org_id=:org"),
+                                       values).mappings().one_or_none()
+        scope._checked(user, classroom, classroom is not None, "classroom", classroom_id)
+        homeroom = connection.scalar(text("""SELECT EXISTS (SELECT 1 FROM classroom_staff
+            WHERE org_id=:org AND classroom_id=:class AND user_id=:user AND is_homeroom
+              AND (valid_from IS NULL OR valid_from<=:today) AND (valid_to IS NULL OR valid_to>=:today))"""), values)
+        virtual = connection.scalar(text("SELECT is_virtual FROM organizations WHERE id=:org"), values)
+        note_activities.suggest_access(user.role, homeroom, virtual)
+        rows = connection.execute(text("SELECT * FROM class_photos WHERE org_id=:org AND id=ANY(:ids)"),
+                                  values).mappings()
+        by_id = {row["id"]: dict(row) for row in rows}
+        photos = [by_id[key] for key in body.photo_ids if key in by_id]
+        note_activities.validate_suggest_photos(body, photos, user.org_id, classroom_id)
+        records = list(connection.scalars(text("""SELECT body FROM daily_records
+            WHERE org_id=:org AND classroom_id=:class AND note_date=:day AND deleted_at IS NULL
+            ORDER BY child_id,created_at,id"""), values))
+        names = list(connection.scalars(text("SELECT display_name FROM children WHERE org_id=:org"), values))
+    result, provider = note_activities.suggest(body, photos, records, names)
+    from app.modules.feed.feed import record as record_event
+    with transaction() as connection:
+        record_event(connection, user, "note_activities_suggested", photo_count=len(photos),
+                     activity_count=len(result.activities), provider=provider)
+    return result
 
 
 def reply(user, note_id, body, background_tasks, trace_id):
@@ -145,12 +175,20 @@ def draft(user, body, background_tasks):
         for memo in body.child_memos:
             if memo.child_id not in child_ids:
                 raise ApiError(422, "VALIDATION_FAILED", child_id=memo.child_id)
+        covers = cover_photo_ids(body.activity_items)
+        photos = connection.execute(text("""
+            SELECT id,org_id,classroom_id,taken_on,status FROM class_photos
+            WHERE org_id=:org AND id=ANY(:ids) FOR SHARE
+        """), {"org": user.org_id, "ids": covers}).mappings().all() if covers else []
+        validate_covers(covers, photos, user.org_id, body.classroom_id, body.note_date)
         values = {"org": user.org_id, "class": body.classroom_id, "date": body.note_date,
                   "activities": body.activities, "supplies": body.supplies, "author": user.id,
+                  "items": json.dumps([item.model_dump(mode="json") for item in body.activity_items]),
                   "memos": json.dumps([m.model_dump(mode="json") for m in body.child_memos])}
         entry = connection.execute(text("""
-            INSERT INTO daily_note_inputs (org_id, classroom_id, note_date, activities, supplies, author_id, child_memos)
-            VALUES (:org, :class, :date, :activities, :supplies, :author, CAST(:memos AS jsonb))
+            INSERT INTO daily_note_inputs
+                (org_id, classroom_id, note_date, activities, supplies, author_id, child_memos, activity_items)
+            VALUES (:org, :class, :date, :activities, :supplies, :author, CAST(:memos AS jsonb), CAST(:items AS jsonb))
             ON CONFLICT (classroom_id, note_date) DO NOTHING RETURNING *
         """), values).mappings().one_or_none()
         created = entry is not None
@@ -169,14 +207,30 @@ def draft(user, body, background_tasks):
     return draft_view(entry), created
 
 
-def view(note, *, connection=None, requests=None):
+def photos_by_input(connection, org_id, input_ids):
+    entries = connection.execute(text("""SELECT id,classroom_id,note_date,activity_items FROM daily_note_inputs
+        WHERE org_id=:org AND id=ANY(:ids)"""), {"org": org_id, "ids": input_ids}).mappings().all()
+    covers = list({item["cover_photo_id"] for entry in entries for item in entry["activity_items"]
+                   if item.get("cover_photo_id")})
+    photos = connection.execute(text("""SELECT id,org_id,classroom_id,taken_on,status FROM class_photos
+        WHERE org_id=:org AND id=ANY(CAST(:ids AS uuid[])) AND status<>'removed'"""),
+        {"org": org_id, "ids": covers}).mappings().all() if covers else []
+    return {entry["id"]: note_activities.note_photos(entry["activity_items"], photos, org_id,
+                                                   entry["classroom_id"], entry["note_date"]) for entry in entries}
+
+
+def view(note, *, connection=None, requests=None, photos=None):
     result = {name: note[name] for name in ("id", "child_id", "note_date", "status", "content",
                                          "open_checks", "confirmed_at", "sent_at", "version", "corrected_at", "supplies_checked_at")}
-    if requests is None:
+    if requests is None or photos is None:
         with (transaction() if connection is None else nullcontext(connection)) as connection:
-            requests = {str(r["id"]): r for r in connection.execute(text(
-                "SELECT id,type,status,child_id,source_note_id,body,created_at FROM requests WHERE org_id=:org AND child_id=:child"),
-                {"org": note["org_id"], "child": note["child_id"]}).mappings()}
+            if requests is None:
+                requests = {str(r["id"]): r for r in connection.execute(text(
+                    "SELECT id,type,status,child_id,source_note_id,body,created_at FROM requests WHERE org_id=:org AND child_id=:child"),
+                    {"org": note["org_id"], "child": note["child_id"]}).mappings()}
+            if photos is None:
+                photos = photos_by_input(connection, note["org_id"], [note["input_id"]]).get(note["input_id"], [])
+    result["photos"] = photos
     result["content"] = note_content(note["content"], {key: r for key, r in requests.items()
                                                     if r["child_id"] == note["child_id"]})
     result["replies"] = [{"request_id": r["id"], **{k: r[k] for k in ("body", "status", "created_at")}}
@@ -250,7 +304,9 @@ def list_notes(user, note_date, classroom_id, page, size, sort):
             SELECT id,type,status,child_id,source_note_id,body,created_at FROM requests
             WHERE org_id=:org AND (id=ANY(CAST(:ids AS uuid[])) OR source_note_id=ANY(CAST(:notes AS uuid[])))
         """), {"org": user.org_id, "ids": request_ids, "notes": [str(n["id"]) for n in items]}).mappings()}
-        return {"items": [{**view(row, requests=requests), "input_id": row["input_id"]} for row in items],
+        photos = photos_by_input(connection, user.org_id, list({row["input_id"] for row in items}))
+        return {"items": [{**view(row, requests=requests, photos=photos.get(row["input_id"], [])),
+                           "input_id": row["input_id"]} for row in items],
                 "total": total, "page": page, "size": size, "pending_medication_count": pending}
 
 

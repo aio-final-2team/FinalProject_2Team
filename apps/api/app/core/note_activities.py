@@ -1,0 +1,237 @@
+"""알림장 활동 묶음의 공통 형식과 대표 사진 규칙이에요."""
+
+import base64
+from concurrent.futures import Future
+from datetime import date, datetime
+from io import BytesIO
+import json
+import os
+from pathlib import Path
+from threading import Thread
+from typing import Literal
+from uuid import UUID
+
+from PIL import Image, ImageOps
+from pydantic import BaseModel, ConfigDict, Field, StrictBool, field_validator
+
+from agents import llm
+from agents.guardrails.sensitive import mask_sensitive
+from app.core.errors import ApiError
+from app.core.memory_rules import mask_child_names
+from app.core.schedule import KST
+
+ActivitySource = Literal["teacher_text", "daily_record", "photo", "teacher"]
+
+
+class ActivityItem(BaseModel):
+    title: str = Field(min_length=1, max_length=50, pattern=r"\S")
+    text: str = Field(min_length=1, max_length=500, pattern=r"\S")
+    sources: list[ActivitySource]
+    confirmed: bool
+    cover_photo_id: UUID | None = None
+    photo_ids: list[UUID] = Field(default_factory=list)
+
+
+def activities_text(items):
+    return "\n".join(f"{item.title}: {item.text}" for item in items)
+
+
+def cover_photo_ids(items):
+    if any(not item.confirmed for item in items):
+        raise ApiError(422, "ACTIVITY_UNCONFIRMED", "확인 안 한 활동이 있어요. 확인하거나 빼 주세요.")
+    ids = list(dict.fromkeys(item.cover_photo_id for item in items if item.cover_photo_id is not None))
+    if len(ids) > 3:
+        raise ApiError(422, "VALIDATION_FAILED", problem="대표 사진은 하루 최대 3장이에요.")
+    return ids
+
+
+def validate_covers(ids, photos, org_id, classroom_id, note_date):
+    allowed = {p["id"] for p in photos if p["org_id"] == org_id and p["classroom_id"] == classroom_id
+               and p["taken_on"] == note_date and p["status"] != "removed"}
+    for photo_id in ids:
+        if photo_id not in allowed:
+            raise ApiError(422, "VALIDATION_FAILED", photo_id=photo_id,
+                           problem="그 반·그 날짜의 삭제하지 않은 사진을 골라 주세요.")
+
+
+def note_photos(items, photos, org_id, classroom_id, note_date):
+    allowed = {str(p["id"]): p for p in photos if p["org_id"] == org_id and p["classroom_id"] == classroom_id
+               and p["taken_on"] == note_date and p["status"] != "removed"}
+    result, seen = [], set()
+    for item in items:
+        key = str(item.get("cover_photo_id"))
+        if key in allowed and key not in seen:
+            seen.add(key)
+            result.append({"photo_id": allowed[key]["id"], "file_url": f"/api/v1/class-photos/{key}/file",
+                           "caption": item["title"]})
+    return result
+
+
+def activity_evidence(items):
+    # 그래프에는 반 공통 근거만 넘겨요. 사진 ID·얼굴 태그는 넘기지 않아요.
+    return [{key: item[key] for key in ("title", "text", "sources", "confirmed")} for item in items]
+
+
+class ActivitySuggestIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    note_date: date
+    photo_ids: list[UUID] = Field(min_length=1, max_length=10)
+    teacher_text: str | None = Field(default=None, max_length=1000)
+
+    @field_validator("note_date")
+    @classmethod
+    def not_future(cls, value):
+        if value > datetime.now(KST).date():
+            raise ValueError("오늘 또는 지난 날짜를 골라 주세요.")
+        return value
+
+    @field_validator("photo_ids")
+    @classmethod
+    def unique_photos(cls, value):
+        if len(set(value)) != len(value):
+            raise ValueError("사진은 중복 없이 골라 주세요.")
+        return value
+
+
+class SuggestedActivity(BaseModel):
+    title: str = Field(min_length=1, max_length=50, pattern=r"\S")
+    text: str = Field(min_length=1, max_length=500, pattern=r"\S")
+    photo_ids: list[UUID]
+    cover_photo_id: UUID | None
+    sources: list[Literal["teacher_text", "daily_record", "photo"]]
+    confirmed: StrictBool
+
+
+class ActivitySuggestions(BaseModel):
+    activities: list[SuggestedActivity] = Field(min_length=1, max_length=6)
+    unused_photo_ids: list[UUID]
+
+
+def suggest_access(role, homeroom, is_virtual):
+    if role != "director" and (role != "teacher" or not homeroom):
+        raise ApiError(403, "FORBIDDEN_ROLE")
+    if not is_virtual:
+        raise ApiError(403, "PHOTO_AI_VIRTUAL_ONLY", "실제 원 사진은 아직 AI로 보내지 않아요.")
+
+
+def validate_suggest_photos(body, photos, org_id, classroom_id):
+    allowed = {p["id"] for p in photos if p["org_id"] == org_id and p["classroom_id"] == classroom_id
+               and p["taken_on"] == body.note_date and p["status"] in ("ready", "published")}
+    for photo_id in body.photo_ids:
+        if photo_id not in allowed:
+            raise ApiError(422, "VALIDATION_FAILED", photo_id=photo_id,
+                           problem="그 반·그 날짜의 정리가 끝난 사진을 골라 주세요.")
+
+
+def photo_jpeg(photo):
+    from app.core import media
+
+    # 새 이미지에 픽셀만 복사해 EXIF·GPS·ICC와 원본의 부가 정보를 모두 빼요.
+    with Image.open(media.path(photo["storage_path"])) as original:
+        image = ImageOps.exif_transpose(original).convert("RGB")
+        image.thumbnail((1024, 1024))
+        clean = Image.new("RGB", image.size)
+        clean.paste(image)
+        output = BytesIO()
+        clean.save(output, format="JPEG", quality=85)
+    return output.getvalue()
+
+
+@llm.feature("알림장 활동 글 제안")
+def openai_suggest(payload, photos):
+    """이름만 추적해요. 본문·이미지·답을 기록하는 llm.traced는 쓰지 않아요."""
+    try:
+        from openai import OpenAI
+
+        content = [{"type": "text", "text": json.dumps(payload, ensure_ascii=False)}]
+        for photo in photos:
+            content.extend([
+                {"type": "text", "text": f"photo_id: {photo['id']}"},
+                {"type": "image_url", "image_url": {
+                    "url": "data:image/jpeg;base64," + base64.b64encode(photo_jpeg(photo)).decode("ascii")}},
+            ])
+        client = OpenAI(timeout=llm.TIMEOUT_SECONDS, max_retries=0)
+        response = client.chat.completions.create(
+            model=llm.model_name("PHOTO"),
+            messages=[{"role": "system", "content": (
+                Path(llm.__file__).resolve().parent / "prompts/note_activities.md").read_text(encoding="utf-8")},
+                {"role": "user", "content": content}],
+            response_format={"type": "json_object"},
+        )
+        return json.loads(response.choices[0].message.content)
+    except Exception as error:  # noqa: BLE001 - 추적 오류에도 원문·이미지·모델 답을 남기지 않아요
+        raise llm.ModelError(type(error).__name__) from None
+
+
+def bounded_openai(payload, photos):
+    # SDK의 전송별 timeout 외에 사진 변환부터 응답까지 전체 대기를 30초로 제한해요.
+    future = Future()
+
+    def run():
+        try:
+            future.set_result(openai_suggest(payload, photos))
+        except Exception as error:  # noqa: BLE001 - 호출 실패는 요청 스레드에서 공통 503으로 바꿔요
+            future.set_exception(error)
+
+    Thread(target=llm.keep_trace(run), daemon=True).start()
+    return future.result(timeout=llm.TIMEOUT_SECONDS)
+
+
+def mock_suggest(payload):
+    ids = payload["photo_ids"]
+    evidence = []
+    if payload["teacher_text"]:
+        evidence.append(("선생님이 남긴 활동", payload["teacher_text"], "teacher_text"))
+    evidence.extend(("관찰 기록 속 활동", value, "daily_record") for value in payload["daily_records"])
+    activities = []
+    count = max(3, min(6, len(ids)))
+    for index in range(count):
+        group = ids[index::count] or [ids[index % len(ids)]]
+        title, text, source = evidence[index] if index < len(evidence) else (
+            ("오늘의 활동 장면", "함께한 활동 기록", "활동 돌아보기")[index % 3],
+            f"오늘 고른 사진 {len(group)}장에 담긴 장면이에요. 활동 내용을 확인해 주세요.", "photo")
+        activities.append({"title": title, "text": text[:500], "photo_ids": group,
+                           "cover_photo_id": group[0], "sources": [source], "confirmed": source != "photo"})
+    return {"activities": activities}
+
+
+def normalize_suggestions(answer, payload):
+    allowed = set(payload["photo_ids"])
+    activities = []
+    for raw in answer["activities"][:6]:
+        if not isinstance(raw["photo_ids"], list):
+            raise ValueError("사진 ID 목록이 아니에요.")
+        raw = {**raw, "photo_ids": [p for p in raw["photo_ids"] if str(p) in allowed],
+               "cover_photo_id": raw["cover_photo_id"] if str(raw["cover_photo_id"]) in allowed else None}
+        item = SuggestedActivity.model_validate(raw)
+        item.photo_ids = list(dict.fromkeys(item.photo_ids))
+        if item.cover_photo_id not in item.photo_ids:
+            item.cover_photo_id = None
+        item.sources = list(dict.fromkeys(s for s in item.sources if (
+            (s == "teacher_text" and payload["teacher_text"]) or (s == "daily_record" and payload["daily_records"])
+            or (s == "photo" and item.photo_ids))))
+        if not set(item.sources).intersection(("teacher_text", "daily_record")):
+            item.confirmed = False
+        activities.append(item)
+    used = {str(p) for item in activities for p in item.photo_ids}
+    return ActivitySuggestions(activities=activities, unused_photo_ids=[p for p in payload["photo_ids"] if p not in used])
+
+
+def suggest(body, photos, records, names):
+    def masked(value):
+        return mask_sensitive(mask_child_names(value, names))
+
+    payload = {"note_date": body.note_date.isoformat(), "photo_ids": [str(p) for p in body.photo_ids],
+               "teacher_text": masked(body.teacher_text or "").strip(),
+               "daily_records": [masked(value) for value in records if value.strip()]}
+    provider = os.getenv("PHOTO_ACTIVITY_PROVIDER", "mock")
+    try:
+        if provider == "mock":
+            answer = mock_suggest(payload)
+        elif provider == "openai":
+            answer = bounded_openai(payload, photos)
+        else:
+            raise ValueError("알 수 없는 활동 제안 공급자")
+        return normalize_suggestions(answer, payload), provider
+    except Exception:  # noqa: BLE001 - 실패 이유·모델 본문은 응답과 로그에 노출하지 않아요
+        raise ApiError(503, "AI_UNAVAILABLE", "지금은 활동 글을 제안하지 못해요. 직접 적어 주세요.") from None

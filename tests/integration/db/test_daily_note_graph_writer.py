@@ -83,6 +83,29 @@ def notes(db_client, teacher, response):
     return listed.json()["items"]
 
 
+def test_note_activity_runner_passes_only_common_evidence_to_graph_and_checker(
+        db_client, teacher, seeded_db, graph_models, monkeypatch):
+    models = graph_models(echo_writer, lambda _: {"checks": []})
+    seen = []
+    original = graph.draft_daily_notes
+
+    def capture(payload, **kwargs):
+        seen.append(payload)
+        return original(payload, **kwargs)
+
+    monkeypatch.setattr(graph, "draft_daily_notes", capture)
+    evidence = {"title": "[TEST] 블록 놀이", "text": "[TEST] 탑을 쌓았어요.",
+                "sources": ["teacher_text", "teacher"], "confirmed": True}
+    response = db_client.post(BASE + "/daily-notes/drafts", headers=teacher, json={
+        **batch(), "supplies": "[TEST] 수건", "activity_items": [{**evidence, "photo_ids": [str(seed.demo_id("a99"))]}],
+        "child_memos": [{"child_id": str(seed.CHILD), "memo": "[TEST] 탑을 쌓음"}]})
+    listed = notes(db_client, teacher, response)
+    assert listed and len(seen) == 1 and seen[0]["activity_items"] == [evidence]
+    assert seen[0]["activities"] == "[TEST] 블록 놀이: [TEST] 탑을 쌓았어요."
+    assert models["CHECKER"].inputs and all(v["activity_items"] == [evidence] for v in models["CHECKER"].inputs)
+    assert all("activity_items" not in v for v in models["DOCUMENT"].inputs)
+
+
 def test_graph_stores_unique_check_ids_then_resolves_and_sends(db_client, teacher, seeded_db, graph_models):
     def sensitive(value):
         return {"checks": [{"item_key": "child", "kind": "sensitive", "problem": "[TEST] 메모 확인",

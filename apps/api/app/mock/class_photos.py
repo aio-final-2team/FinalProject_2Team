@@ -5,7 +5,7 @@ import logging
 
 from agents.photos.org_model import forget
 from agents.photos.quality import BLUR_THRESHOLD
-from app.core import class_photos as rules, media
+from app.core import class_photos as rules, media, note_activities
 from app.core.constants import CONSENT_VERSION
 from app.core.errors import ApiError
 from app.mock import store
@@ -141,7 +141,18 @@ def file(user, photo_id):
         children, _ = context(user.org_id)
         rows = faces_of(photo_id)
         if user.role == "parent" and not rules.can_receive(user, photo, rows, children):
-            raise ApiError(404, "NOT_FOUND")
+            allowed = False
+            for note in store.state().notes.values():
+                child = children.get(note.child_id)
+                if note.org_id != user.org_id or note.status != "sent" or child is None or user.id not in child["guardian_ids"]:
+                    continue
+                entry = store.state().note_inputs[note.input_id]
+                if note_activities.note_photos(entry.activity_items, [photo], note.org_id,
+                                               entry.classroom_id, note.note_date):
+                    allowed = True
+                    break
+            if not allowed:
+                raise ApiError(404, "NOT_FOUND")
         return dict(photo)
 
 

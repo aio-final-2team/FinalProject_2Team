@@ -1,6 +1,6 @@
--- 유치온 DB 스키마 초안 (T09) · 문서 버전 v0.36 (화상 상담·상담 기록·동네 공개·성장 영상·좋아요와 댓글·사진 정리·얼굴 확인·반 모임·읽음·통학버스 회원가입 12/01 반영)
+-- 유치온 DB 스키마 초안 (T09) · 문서 버전 v0.37 (알림장 활동 묶음·사진 기반 활동 제안 이력 0033 반영)
 -- 설계서: Docs/Step2/DB_스키마_설계서.md
--- 이 파일은 최종 설계 모양이다. 실제 적용은 apps/api/migrations의 0001~0032을 차례로 적용한다.
+-- 이 파일은 최종 설계 모양이다. 실제 적용은 apps/api/migrations의 0001~0033을 차례로 적용한다.
 -- 대상: PostgreSQL 16 + pgvector 0.8 (compose.yaml의 pgvector/pgvector:pg16). Supabase는 쓰지 않는다(설계서 5.1)
 -- 기관 경계: 기관에 속한 표끼리는 (id, org_id) 짝으로 참조한다. 동네 글의 반응은 글 ID와 반응한 사람의 원을 따로 잇는다
 
@@ -471,7 +471,7 @@ CREATE TABLE events (
                                    'neighborhood_shared', 'neighborhood_unshared',
                                    'feed_liked', 'feed_unliked', 'feed_comment_created', 'feed_comment_deleted',
                                    'class_photo_uploaded', 'class_photo_face_decided', 'class_photo_published', 'feed_face_decided',
-                                    'class_meetup_created', 'class_meetup_rsvped', 'class_meetup_fixed', 'class_meetup_cancelled', 'bus_arriving','director_verified','invite_created','invite_revoked','invite_used','join_requested','join_approved','join_rejected','member_withdrawn','classroom_created','classroom_staff_assigned','child_registered','child_updated')),
+                                    'class_meetup_created', 'class_meetup_rsvped', 'class_meetup_fixed', 'class_meetup_cancelled', 'bus_arriving','director_verified','invite_created','invite_revoked','invite_used','join_requested','join_approved','join_rejected','member_withdrawn','classroom_created','classroom_staff_assigned','child_registered','child_updated','note_activities_suggested')),
     -- 시스템이 한 일(보류 예정일 자동 재개, 상담 시간 잡아 두기 풀림)은 actor_type = 'system', actor_id = NULL
     from_status  text,
     to_status    text,
@@ -718,6 +718,9 @@ CREATE TABLE daily_note_inputs (
     child_memos   jsonb NOT NULL DEFAULT '[]'::jsonb
                   CONSTRAINT daily_note_inputs_child_memos_array
                   CHECK (jsonb_typeof(child_memos) = 'array'),
+    activity_items jsonb NOT NULL DEFAULT '[]'::jsonb
+                  CONSTRAINT daily_note_inputs_activity_items_array
+                  CHECK (jsonb_typeof(activity_items) = 'array'),
     FOREIGN KEY (classroom_id, org_id) REFERENCES classrooms(id, org_id),
     FOREIGN KEY (author_id, org_id) REFERENCES users(id, org_id),
     UNIQUE (classroom_id, note_date),

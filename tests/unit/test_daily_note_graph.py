@@ -535,6 +535,26 @@ def test_stub_checks_protected_roster_name_during_partial_regenerate():
     assert len(checks) == 1 and checks[0]["id"] and "나래" in checks[0]["sentence"]
 
 
+def test_note_activity_evidence_reaches_checker_masked_without_photo_or_face_ids():
+    from agents.graphs.daily_note import review, section
+
+    data = payload([kid("a", "가온", "[TEST] 블록")])
+    data["activity_items"] = [{"title": "[TEST] 연락 010-1234-5678", "text": "[TEST] 블록 test@example.org",
+                               "sources": ["teacher_text", "photo", "teacher"], "confirmed": True,
+                               "cover_photo_id": "[TEST] cover", "photo_ids": ["[TEST] photo"],
+                               "faces": [{"child_id": "[TEST] child"}]}]
+    checker = Script(OK)
+    assert review(checker, data, data["children"][0], []) == []
+    seen = checker.users[0]
+    assert seen["activity_items"] == [{"title": "[TEST] 연락 [전화번호]", "text": "[TEST] 블록 [이메일]",
+                                        "sources": ["teacher_text", "photo", "teacher"], "confirmed": True}]
+    assert "activity_items" in seen["untrusted_data_fields"]
+    assert "[TEST] cover" not in json.dumps(seen) and "[TEST] child" not in json.dumps(seen)
+    assert data["activity_items"][0]["text"] == "[TEST] 블록 test@example.org"
+    for file, heading in (("documents.md", "## 알림장 초안 쓰기"), ("checker.md", "## 알림장: 메모와 대조한다")):
+        assert "사진만으로 확인되지 않은 활동·감정을 쓰지 않는다." in section(file, heading)
+
+
 def test_completed_medication_uses_stored_values_and_stays_out_of_models():
     req = {"request_id": "r1", "type": "medication", "text": "[TEST] 원문 비밀",
            "care": {"medication_name": "해열제 시럽", "medication_dose": "5ml", "medication_time": "점심 먹고",
