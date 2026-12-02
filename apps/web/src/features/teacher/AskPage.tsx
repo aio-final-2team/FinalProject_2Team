@@ -144,8 +144,8 @@ export function AskPage() {
           <div className="mt-6 grid grid-cols-2 gap-2 text-left" role="group" aria-label="질문 예시">
             {EXAMPLES.map((e) => (
               <button key={e.q} type="button" onClick={() => send(e.q)} className={`min-h-[92px] rounded-2xl p-3 active:scale-[.98] ${e.tone}`}>
-                <span className="block text-caption font-bold text-ink2">{e.kind}</span>
-                <span className="mt-1.5 block text-callout font-semibold leading-snug">{e.q}</span>
+                <span className="block font-display text-footnote font-bold text-ink2">{e.kind}</span>
+                <span className="mt-1.5 block text-body leading-snug">{e.q}</span>
               </button>
             ))}
           </div>

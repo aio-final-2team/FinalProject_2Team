@@ -34,7 +34,7 @@ export function TeacherNotifications({ role = "teacher" }: { role?: "teacher" | 
 
   return (
     <div className="mx-auto max-w-[680px] px-4 pb-10">
-      <ScreenTop back={{ to: back, label: role === "teacher" ? "홈" : "현황" }} title="알림" sub={list.data ? `${items.filter((n) => !n.read_at).length}개 안 읽음` : " "} right={role === "teacher" ? <Link to="/teacher/notify-settings" className="inline-flex h-9 items-center rounded-md px-2.5 text-footnote font-semibold text-accent-ink active:scale-[.97]">조용한 시간</Link> : undefined} />
+      <ScreenTop back={{ to: back, label: role === "teacher" ? "홈" : "현황" }} title="알림" sub={list.data ? `${items.filter((n) => !n.read_at).length}개 안 읽음` : " "} right={role === "teacher" ? <Link to="/teacher/notify-settings" className="inline-flex h-9 items-center rounded-md px-2.5 text-footnote font-semibold text-accent-ink active:scale-[.97]">알림 받는 시간</Link> : undefined} />
       <StaleBanner queries={[list]} />
       <div className="mb-4" />
       {list.isLoading || (list.isError && list.data === undefined) ? (
@@ -87,7 +87,7 @@ export function TeacherNotifications({ role = "teacher" }: { role?: "teacher" | 
   );
 }
 
-/** 알림이 실제로 도착한 날(KST). 조용한 시간에 미뤄진 알림은 미뤄진 시각 기준이다 */
+/** 알림이 실제로 도착한 날(KST). 알림 받는 시간 설정으로 미뤄진 알림은 미뤄진 시각 기준이다 */
 const dayOf = (n: Notification) => new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Seoul" }).format(new Date(n.deliver_after));
 const timeOf = (n: Notification) => {
   const hm = new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(n.deliver_after));
