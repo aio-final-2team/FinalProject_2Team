@@ -5,7 +5,7 @@ import type { ActivityItem, ActivitySource } from "@/domain/notes";
 export type PhotoFace = { id: string; box: number[]; decision: "auto" | "ambiguous" | "unknown"; child_id: string | null; candidates: { child_id: string; percent: number }[] };
 export type ClassPhoto = { id: string; status: "processing" | "blurry" | "ready" | "published" | "removed"; file_url: string; faces: PhotoFace[] };
 export type FamilyClassPhoto = { id: string; taken_on: string; file_url: string; media_type: string; size_bytes: number; status: "published" };
-type PhotoDay = { items: ClassPhoto[]; children: { child_id: string; photo_ids: string[] }[]; blurry: string[]; review: (PhotoFace & { photo_id: string })[]; unclassified: string[] };
+export type PhotoDay = { items: ClassPhoto[]; children: { child_id: string; photo_ids: string[] }[]; blurry: string[]; review: (PhotoFace & { photo_id: string })[]; unclassified: string[] };
 export type SuggestedActivity = Omit<ActivityItem, "sources"> & { sources: Exclude<ActivitySource, "teacher">[] };
 export type ActivitySuggestions = { activities: SuggestedActivity[]; unused_photo_ids: string[] };
 

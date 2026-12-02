@@ -15,8 +15,12 @@ import { Icon } from "@/components/Icon";
 import { Sheet } from "@/components/Sheet";
 import { useToast } from "@/components/Toast";
 import { useAllCards } from "@/api/cards";
-import { COMMON_KEYS, NOTE_STATUS, checkTitle, dateLabel, itemLabel, nameI, noMd, todayKST, type ActivityItem, type DailyNote, type NoteItem } from "@/domain/notes";
+import { COMMON_KEYS, NOTE_STATUS, checkTitle, dateLabel, itemLabel, nameI, noMd, todayKST, type DailyNote, type NoteItem } from "@/domain/notes";
 import { NotePhotos } from "./NotePhotos";
+import { ActivityCard } from "./compose/ActivityCard";
+import { CoverCard } from "./compose/CoverCard";
+import { PhotosCard } from "./compose/PhotosCard";
+import { StepCard, StepChips } from "./compose/ui";
 import { SHOW_OPTIONAL_FEATURES } from "@/config/features";
 import { RecordSheet } from "@/features/records/RecordSheet";
 import { useRecords } from "@/features/records/store";
@@ -132,17 +136,27 @@ function Compose({ onStarted }: { onStarted: (id: string) => void }) {
   const create = useCreateDraft();
   const saved = useMemo(() => loadCompose(cid, date), [cid, date]);
   const [activities, setActivities] = useState(saved.activities);
-  const [activityItems, setActivityItems] = useState<ActivityItem[]>(saved.activityItems);
+  const [activityItems, setActivityItems] = useState(saved.activityItems ?? []);
   const [supplies, setSupplies] = useState(saved.supplies);
+  const [photoIds, setPhotoIds] = useState<string[]>([]);
   /* 적는 대로 이 기기에 임시 저장해서, 다른 화면에 다녀와도 내용이 남는다 */
   useEffect(() => { saveCompose(cid, date, { activities, supplies, activityItems }); }, [cid, date, activities, supplies, activityItems]);
   const [err, setErr] = useState("");
   const recorded = (kids.data ?? []).filter((k) => records[k.id]?.length);
 
   const submit = () => {
-    if (!activities.trim()) {
+    const manual = activities.trim();
+    if (!manual && !activityItems.length) {
       setErr("오늘 반 활동을 한 줄 이상 적어 주세요. 모든 아이 초안의 첫 문장이 돼요.");
       document.getElementById("note-activities")?.focus();
+      return;
+    }
+    if (activityItems.some(item => !item.text.trim())) {
+      setErr("내용이 빈 활동이 있어요. 내용을 적거나 활동을 빼 주세요.");
+      return;
+    }
+    if (activityItems.length && manual && (activityItems.length >= 6 || Array.from(manual).length > 500)) {
+      setErr("직접 적은 글은 500자까지, 사진에서 고른 활동과 합쳐 6개까지 담을 수 있어요.");
       return;
     }
     setErr("");
@@ -150,8 +164,11 @@ function Compose({ onStarted }: { onStarted: (id: string) => void }) {
       {
         classroom_id: cid,
         note_date: date,
-        activities: activityItems.length ? null : activities.trim(),
-        activity_items: activityItems,
+        activities: activityItems.length ? null : manual,
+        ...(activityItems.length ? { activity_items: [
+          ...activityItems.map(item => ({ ...item, text: item.text.trim() })),
+          ...(manual ? [{ title: "직접 적은 반 활동", text: manual, sources: ["teacher" as const], confirmed: true }] : []),
+        ] } : {}),
         supplies: supplies.trim(),
         child_memos: recorded.map((k) => ({ child_id: k.id, memo: memoOf(k.id) })).filter((m) => m.memo),
       },
@@ -160,43 +177,33 @@ function Compose({ onStarted }: { onStarted: (id: string) => void }) {
   };
   const field = "w-full rounded-md border-[1.5px] bg-card px-3 text-body outline-none focus:border-accent focus:shadow-[0_0_0_3px_var(--tint)]";
 
+  const noActivity = !activities.trim() && activityItems.length === 0;
+  const hasPhotos = photoIds.length > 0;
+  const hasCover = activityItems.some((i) => i.cover_photo_id);
+  const stepDone = [hasPhotos, !noActivity, hasCover, !!supplies.trim()];
+  const firstTodo = stepDone.findIndex((d) => !d);
+  const stepState = (i: number): "done" | "on" | "todo" => (stepDone[i] ? "done" : i === firstTodo ? "on" : "todo");
+  const steps = [
+    ...(SHOW_OPTIONAL_FEATURES ? [{ id: "step-photos", label: "사진", state: stepState(0) }] : []),
+    { id: "step-activity", label: "활동", state: stepState(1) },
+    ...(SHOW_OPTIONAL_FEATURES ? [{ id: "step-cover", label: "대표 사진", state: stepState(2) }] : []),
+    { id: "step-prep", label: "준비물", state: stepState(3) },
+  ];
+
   return (
     <Frame title="오늘 알림장 만들기">
-      {/* 1. 필수: 오늘 반 활동 (서버가 필수로 받는다. 관찰 기록이 없는 아이는 이 한 줄이 알림장의 중심이 된다) */}
-      <Label right={<span className="rounded-full bg-tint px-2 py-0.5 text-caption font-bold text-accent-ink">필수</span>}>오늘 반 활동</Label>
-      <textarea
-        id="note-activities"
-        rows={2}
-        maxLength={2000}
-        value={activities}
-        onChange={(e) => {
-          const text = e.target.value;
-          setActivities(text);
-          if (activityItems.length === 1) setActivityItems([{ ...activityItems[0], text, confirmed: true }]);
-        }}
-        placeholder="예: 가을 낙엽으로 왕관 만들기, 놀이터에서 술래잡기"
-        className={`${field} resize-none py-2.5 ${err && !activities.trim() ? "border-danger" : "border-line"}`}
-      />
-      {err ? (
-        <p role="alert" className="mt-1.5 text-footnote font-medium text-danger">
-          {err}
-        </p>
-      ) : (
-        <p className="mt-1.5 px-1 text-caption text-ink2">관찰 기록이 없는 아이는 이 한 줄이 알림장의 중심이 돼요</p>
-      )}
-      <p className="mt-2 px-1 text-caption text-ink2">사진이 없는 날은 활동을 한 줄 적어 초안을 만들 수 있어요.</p>
-      {activityItems[0]?.cover_photo_id && <p className="mt-2 rounded-md bg-ok-tint px-3 py-2 text-footnote font-semibold text-ok">사진에서 고른 활동 글과 대표 사진 1장을 함께 보낼 예정이에요.</p>}
+      {steps.length > 2 && <StepChips steps={steps} />}
+      {SHOW_OPTIONAL_FEATURES && <PhotosCard cid={cid} date={date} picked={photoIds} onPick={setPhotoIds} />}
+      <ActivityCard cid={cid} date={date} photoIds={photoIds} items={activityItems} setItems={setActivityItems} manual={activities} setManual={setActivities} error={err} />
+      {SHOW_OPTIONAL_FEATURES && <CoverCard cid={cid} date={date} items={activityItems} setItems={setActivityItems} />}
 
-      {/* 2. 선택: 가정에서 준비할 것 */}
-      <Label right={<span className="rounded-full bg-fill px-2 py-0.5 text-caption font-bold text-ink2">선택</span>}>가정에서 준비할 것</Label>
-      <input value={supplies} maxLength={2000} onChange={(e) => setSupplies(e.target.value)} placeholder="예: 11/27(금) 김장 체험: 앞치마, 팔토시" className={`${field} h-12 border-line`} />
-      {(activities || supplies) && <p className="mt-1.5 px-1 text-caption text-ink2">적은 내용은 이 기기에 임시 저장돼요</p>}
+      <StepCard id="step-prep" title="가정에서 준비할 것" tag="선택">
+        <input value={supplies} maxLength={2000} onChange={(e) => setSupplies(e.target.value)} placeholder="예: 11/27(금) 김장 체험: 앞치마, 팔토시" className={`${field} h-12 border-line`} />
+        {(activities || supplies || activityItems.length > 0) && <p className="mt-1.5 text-caption text-ink2">적은 내용은 이 기기에 임시 저장돼요</p>}
+      </StepCard>
 
-      {/* 3. 선택: 오늘 사진 (사진 AI 정리, 대표 사진 2장) */}
-      {SHOW_OPTIONAL_FEATURES && <Link to="/teacher/photos" className="mt-4 block rounded-lg bg-tint p-4 text-accent-ink"><b>오늘 사진 정리하기</b><span className="mt-1 block text-footnote">사진 올리기 · 아이 확인 · 가정에 공개 · 활동 글 가져오기</span></Link>}
-
-      {/* 4. 이미 쌓인 것: 관찰 기록 (한 줄 요약) */}
-      <Link to="/teacher/notes?tab=records" className="mt-5 flex items-center gap-3 rounded-lg bg-card p-3 shadow-card active:scale-[.99]">
+      {/* 이미 쌓인 것: 관찰 기록 (한 줄 요약) */}
+      <Link to="/teacher/notes?tab=records" className="mt-3 flex items-center gap-3 rounded-[22px] bg-card p-3.5 shadow-card active:scale-[.99]">
         <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-tint text-accent-ink"><Icon name="write" className="size-5" /></span>
         <span className="min-w-0 flex-1">
           <b className="block text-callout">관찰 기록 {recorded.length}명 반영</b>
@@ -205,7 +212,7 @@ function Compose({ onStarted }: { onStarted: (id: string) => void }) {
         <Icon name="chevR" className="size-4 shrink-0 text-ink2" />
       </Link>
 
-      {/* 5. 자동: 식단표, 투약·귀가 요청 */}
+      {/* 자동: 식단표, 투약·귀가 요청 */}
       <Label>
         <span className="inline-flex items-center gap-1">
           <Icon name="document" className="size-4" />
@@ -218,8 +225,8 @@ function Compose({ onStarted }: { onStarted: (id: string) => void }) {
       </div>
       <p className="mt-2 px-1 text-footnote text-ink2">식단표는 모든 가정의 식사 줄에 들어가요. 투약·귀가 요청은 그 아이 알림장의 투약·귀가 줄에 들어가고, 보내기 전에 선생님이 확인해요.</p>
 
-      <Dock>
-        <PrimaryButton onClick={submit} loading={create.isPending}>
+      <Dock reason={noActivity ? "활동을 적어 주세요" : undefined}>
+        <PrimaryButton onClick={submit} loading={create.isPending} disabled={noActivity}>
           아이별 초안 만들기
         </PrimaryButton>
       </Dock>
@@ -598,7 +605,7 @@ function Review({ notes }: { notes: DailyNote[] }) {
       {/* A-07 일괄 발송 시트 */}
       <Sheet open={sheet} onClose={() => setSheet(false)} title={`${notes.length}명에게 한 번에 보내기`}>
         <p className="text-footnote text-ink2">반 전체 {notes.length}명에게 보내요. 아이별 내용은 그 아이의 보호자에게만 가요. 보낸 뒤에는 정정으로만 고칠 수 있어요</p>
-        <NotePhotos photos={preview?.photos} teacher />
+        <NotePhotos photos={notes.find(note => note.photos?.length)?.photos} teacher />
         {common.length > 0 && (
           <div className="grid gap-1 rounded-lg bg-g p-3 text-callout">
             <b className="text-headline">함께 보낼 공통 내용</b>
