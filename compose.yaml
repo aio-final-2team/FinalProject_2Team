@@ -29,6 +29,7 @@ services:
       DATABASE_URL: ${DATABASE_URL:-postgresql://yuchion:yuchion-local@db:5432/yuchion}
       JWT_SECRET: ${JWT_SECRET:-local-dev-only-change-me-32-bytes-min}
       JWT_ACCESS_TTL_HOURS: ${JWT_ACCESS_TTL_HOURS:-12}
+      JWT_REFRESH_TTL_DAYS: ${JWT_REFRESH_TTL_DAYS:-30}
       SMS_PROVIDER: ${SMS_PROVIDER:-mock}
       BUSINESS_VERIFIER: ${BUSINESS_VERIFIER:-mock}
       NTS_API_KEY: ${NTS_API_KEY:-}

@@ -5,13 +5,14 @@ from fastapi import APIRouter, Body, Depends, Query, Response
 from app.api.schemas.auth import (
     AccountOut, ChildOut, LoginIn, LoginOut, MeOut, PhoneStartIn, PhoneStartOut,
     PhoneVerifyIn, PhoneVerifyOut, SignupIn, SignupOut, SwitchIn, UserOut,
-    KakaoAuthorizeOut, KakaoIn, KakaoLinkIn, KakaoUnlinkedOut, WithdrawIn,
+    KakaoAuthorizeOut, KakaoIn, KakaoLinkIn, KakaoUnlinkedOut, WithdrawIn, RefreshIn,
 )
 from app.api.schemas.common import errors
 from app.core.auth import CurrentUser, current_user, issue_token
 from app.core.account_auth import (
     CurrentAccount, current_account, issue_account_token, issue_phone_token,
     read_kakao_link_token, read_phone_token, issue_kakao_link_token, withdrawal_account,
+    issue_refresh_token, read_refresh_token,
 )
 from app.core import kakao
 from app.core.config import settings
@@ -42,18 +43,23 @@ def _account_view(account):
     return AccountOut(id=account.id, phone=account.phone, display_name=account.display_name)
 
 
+def _user_login(user) -> LoginOut:
+    return LoginOut(access_token=issue_token(user), **_me(user).model_dump(), **issue_refresh_token(user))
+
+
 def account_login(account, user_id=None) -> LoginOut:
     memberships = backend.accounts.memberships(account.id)
     user_id = user_id or (memberships[0]["user_id"] if memberships else None)
     detail = {"user": None, "children": [], "memberships": memberships}
     access_token = None
+    member = None
     if user_id:
         backend.accounts.select_membership(account.id, user_id)
         member = backend.users.get_user(user_id)
         detail = _me(member).model_dump()
         access_token = issue_token(member)
     return LoginOut(access_token=access_token, account_token=issue_account_token(account),
-                    account=_account_view(account), **detail)
+                    account=_account_view(account), **detail, **issue_refresh_token(member, account))
 
 
 @router.post("/auth/phone/start", status_code=202, response_model=PhoneStartOut,
@@ -99,7 +105,14 @@ def login(body: LoginIn) -> LoginOut:
     user = backend.users.authenticate(body.login_id, body.password)
     if user is None:
         raise ApiError(401, "UNAUTHENTICATED", "아이디나 비밀번호가 맞지 않아요.")
-    return LoginOut(access_token=issue_token(user), **_me(user).model_dump())
+    return _user_login(user)
+
+
+@router.post("/auth/refresh", response_model=LoginOut, responses=errors(401, 422),
+             summary="로그인을 유지할 토큰을 다시 받아요")
+def refresh(body: RefreshIn) -> LoginOut:
+    account, user = read_refresh_token(body.refresh_token)
+    return account_login(account, user.id if user else None) if account else _user_login(user)
 
 
 @router.post("/auth/switch", response_model=LoginOut, responses=errors(401, 404, 422),
