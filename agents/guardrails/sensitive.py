@@ -17,6 +17,11 @@ def mask_sensitive(text: str) -> str:
     return SENSITIVE.sub(lambda match: f"[{LABELS[match.lastgroup]}]", text)
 
 
+def is_reference_key(key) -> bool:
+    """참조 ID 칸(`id`, `*_id`)은 UUID가 계좌번호 모양에 걸리지 않게 그대로 둔다. 목록에 없는 새 ID 칸도 같다."""
+    return isinstance(key, str) and (key in REFERENCE_IDS or key == "id" or key.endswith("_id"))
+
+
 def mask_nested(value):
     """모델에 보낼 중첩 자료의 글을 가린다. 참조 ID는 인용 대조에 필요하므로 유지한다."""
     if isinstance(value, str):
@@ -24,6 +29,6 @@ def mask_nested(value):
     if isinstance(value, list):
         return [mask_nested(item) for item in value]
     if isinstance(value, dict):
-        return {key: item if key in REFERENCE_IDS else mask_nested(item)
+        return {key: item if is_reference_key(key) else mask_nested(item)
                 for key, item in value.items()}
     return value
