@@ -133,6 +133,7 @@ services:
       args:
         VITE_API_BASE_URL: ${VITE_API_BASE_URL:-http://localhost:8000}
         VITE_OPTIONAL_FEATURES: ${OPTIONAL_FEATURES:-true}
+        VITE_DEMO_ACCOUNTS: ${VITE_DEMO_ACCOUNTS:-true}
     ports:
       - "5173:80"
     depends_on:
