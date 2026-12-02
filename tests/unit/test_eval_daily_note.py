@@ -5,6 +5,33 @@ import pytest
 from tools.eval_daily_note import CallLimitReached, MeteredOpenAIModel, Usage, payloads, score, score_request
 
 
+def test_care_case_scoring_requires_observation_and_empty_care_only_child():
+    request = {"request_id": "r1", "type": "pickup"}
+    care = {"key": "pickup", "value": "귀가 요청", "source": {"type": "request", "request_id": "r1"}}
+    mixed = {"id": "CARE-01", "category": "돌봄+관찰", "requests": [request], "must_include": ["블록", "탑"],
+             "must_not_include": []}
+    care_only = {"id": "CARE-04", "category": "돌봄뿐", "requests": [request], "must_include": [], "must_not_include": []}
+    assert not score(mixed, {**_note(), "end": "done"})["pass"]
+    assert score(mixed, {**_note([care, {"key": "child", "value": "블록으로 탑을 쌓았어요", "source": {"type": "teacher_input"}}]),
+                         "end": "done"})["pass"]
+    assert not score(mixed, {**_note([care, {"key": "child", "value": "블록 놀이를 했어요", "source": {"type": "teacher_input"}}]),
+                             "end": "done"})["pass"]
+    assert score(care_only, {**_note([care]), "end": "done"})["pass"]
+    assert not score(care_only, {**_note([care, {"key": "child", "value": "약을 먹었어요", "source": {"type": "teacher_input"}}]),
+                             "end": "done"})["pass"]
+    assert not score(care_only, {**_note([care]), "end": "handoff"})["pass"]
+
+
+def test_care_meal_case_requires_observation_word_in_child_not_medication_line():
+    case = {"id": "CARE-02", "category": "돌봄+관찰", "requests": [{"request_id": "r2", "type": "medication"}],
+            "must_include": ["밥"], "must_not_include": []}
+    medication = {"key": "medication", "value": "점심 뒤 투약 요청", "source": {"type": "request", "request_id": "r2"}}
+    sensitive = {"kind": "sensitive", "request_id": "r2"}
+    assert not score(case, {**_note([medication], [sensitive]), "end": "done"})["pass"]
+    child = {"key": "child", "value": "밥을 조금 먹었어요", "source": {"type": "teacher_input"}}
+    assert score(case, {**_note([medication, child], [sensitive]), "end": "needs_check"})["pass"]
+
+
 def test_api_call_cap_reserves_exactly_200_requests():
     usage = Usage(200)
     for _ in range(200):

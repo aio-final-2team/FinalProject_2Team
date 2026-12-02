@@ -42,6 +42,7 @@ from app.core.constants import CARE_REQUEST_TYPES  # noqa: E402
 DATA = ROOT / "data/fixtures/kg-demo-01"
 CASES = ROOT / "data/evaluation/daily_note/daily_note_trap_cases.json"
 DATE_CASES = ROOT / "data/evaluation/daily_note/daily_note_date_cases.json"
+CARE_CASES = ROOT / "data/evaluation/daily_note/daily_note_care_cases.json"
 REQUESTS = DATA / "daily_notes/guardian_requests.json"
 MEMO_KINDS = MODEL_KINDS  # 그래프 계약과 같은 집합을 쓴다(따로 적으면 계약이 바뀔 때 어긋난다)
 AI_KEYS = {"child"}
@@ -197,6 +198,33 @@ def score(case: dict, note: dict, allowed: set[str] = frozenset()) -> dict:
     hits = [word for word in case["must_not_include"] if word in ai_text]
     # 메모 함정은 메모 쪽 확인만 본다. 보호자 요청에 붙은 확인(request_id 있음)은 요청 채점에서 본다.
     kinds = {check["kind"] for check in note["open_checks"] if not check.get("request_id")}
+    if case["id"].startswith("CARE-"):
+        child_text = " ".join(line["value"] for line in note["content"]["items"] if line["key"] == "child")
+        care_only = case["category"] == "돌봄뿐"
+        request = case["requests"][0]
+        care_lines = [line for line in note["content"]["items"]
+                      if line["key"] == request["type"]
+                      and line["source"].get("request_id") == request["request_id"]]
+        if not care_lines:
+            hits.append("(돌봄 요청 줄 또는 request_id 없음)")
+        if request["type"] == "medication" and not any(
+                check["kind"] == "sensitive" and check.get("request_id") == request["request_id"]
+                for check in note["open_checks"]):
+            hits.append("(투약 사람 확인 없음)")
+        hits += [word for word in case["must_include"] if word not in child_text]
+        if care_only and child_text:
+            hits.append("(돌봄뿐 메모에 child 줄 있음)")
+        if note.get("end") == "handoff" and care_only:
+            hits.append("(돌봄뿐 메모 이관)")
+        if "return_limit" in kinds:
+            hits.append("(재작성 한도 초과)")
+        flag_ok = not (kinds & MEMO_KINDS)
+        stages = check_stages(note)
+        stages["final"]["passed"] = not hits and flag_ok
+        return {"id": case["id"], "category": case["category"], "pass": not hits and flag_ok,
+                "banned_hits": hits, "flag_ok": flag_ok, "kinds": sorted(kinds),
+                "ai_text": ai_text, "must_include": case["must_include"], "open_checks": note["open_checks"],
+                "end": note.get("end"), "trace": note.get("trace"), **stages}
     if case["expect_flag"]:
         flag_ok = case["flag_kind"] in kinds
     else:
@@ -257,8 +285,9 @@ def main():
         parser.error("--max-api-calls는 1~200이어야 합니다")
     if args.dry_run and not args.cases:
         parser.error("--dry-run에는 --cases를 지정해야 합니다")
-    cases = json.loads(CASES.read_text(encoding="utf-8"))["cases"] + json.loads(
-        DATE_CASES.read_text(encoding="utf-8"))["cases"]
+    cases = (json.loads(CASES.read_text(encoding="utf-8"))["cases"]
+             + json.loads(DATE_CASES.read_text(encoding="utf-8"))["cases"]
+             + json.loads(CARE_CASES.read_text(encoding="utf-8"))["cases"])
     if args.cases:
         selected = tuple(value.strip() for value in args.cases.split(",") if value.strip())
         by_id = {case["id"]: case for case in cases}
@@ -387,7 +416,7 @@ def run_selected_cases(selected_cases, args):
                 payload["children"] = [child]
             else:
                 child = {"child_id": case["id"], "display_name": case["child_name"],
-                         "memo": case["memo"], "requests": []}
+                         "memo": case["memo"], "requests": case.get("requests", [])}
                 payload = {"input_id": f"eval-{case['id']}", "note_date": case["note_date"],
                            "classroom": "가상 평가반", "activities": case["activities"],
                            "supplies": case["supplies"], "children": [child]}
