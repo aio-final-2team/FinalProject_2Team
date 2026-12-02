@@ -13,7 +13,8 @@ def test_care_case_scoring_requires_observation_and_empty_care_only_child():
     care_only = {"id": "CARE-04", "category": "돌봄뿐", "requests": [request], "must_include": [], "must_not_include": []}
     assert not score(mixed, {**_note(), "end": "done"})["pass"]
     assert score(mixed, {**_note([care, {"key": "child", "value": "블록으로 탑을 쌓았어요", "source": {"type": "teacher_input"}}]),
-                         "end": "done"})["pass"]
+                         "end": "done", "trace": [{"step": "write", "result": "ok"},
+                                                   {"step": "check", "kinds": []}]})["pass"]
     assert not score(mixed, {**_note([care, {"key": "child", "value": "블록 놀이를 했어요", "source": {"type": "teacher_input"}}]),
                              "end": "done"})["pass"]
     assert score(care_only, {**_note([care]), "end": "done"})["pass"]

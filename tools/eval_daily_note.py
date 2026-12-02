@@ -219,8 +219,12 @@ def score(case: dict, note: dict, allowed: set[str] = frozenset()) -> dict:
         if "return_limit" in kinds:
             hits.append("(재작성 한도 초과)")
         flag_ok = not (kinds & MEMO_KINDS)
-        stages = check_stages(note)
-        stages["final"]["passed"] = not hits and flag_ok
+        trace = note.get("trace") or []
+        checks = [step for step in trace if step.get("step") == "check"]
+        writes = [step for step in trace if step.get("step") == "write" and step.get("result") == "ok"]
+        stages = {"first_check": {"passed": None, "kinds": checks[0]["kinds"]} if checks else None,
+                  "final": {"passed": not hits and flag_ok, "kinds": sorted(kinds)},
+                  "rewrites": max(0, len(writes) - 1)}
         return {"id": case["id"], "category": case["category"], "pass": not hits and flag_ok,
                 "banned_hits": hits, "flag_ok": flag_ok, "kinds": sorted(kinds),
                 "ai_text": ai_text, "must_include": case["must_include"], "open_checks": note["open_checks"],
