@@ -120,19 +120,19 @@ def common_lines(payload: dict) -> dict:
         lines["supplies"] = {"key": "supplies", "label": "준비물", "value": payload["supplies"],
                              "source": {"type": "teacher_input"}}
     menu = payload.get("menu")
-    if menu and (value := meal_text(menu["text"], payload["note_date"])) is not None:
-        lines["meal"] = {"key": "meal", "label": "식사", "value": value,
+    if menu:
+        lines["meal"] = {"key": "meal", "label": "식사", "value": meal_text(menu["text"], payload["note_date"]),
                          "source": {"type": "document", "document_id": menu["document_id"], "document_title": menu["title"]}}
     return lines
 
 
-def meal_text(text: str, note_date: str) -> str | None:
-    """날짜 표는 그날 행만 쓰고 행이 없으면 생략한다. 날짜 표가 없는 본문은 그대로 쓴다."""
+def meal_text(text: str, note_date: str) -> str:
+    """주간 식단표 본문에서 그날 행만 '점심: … / 오후 간식: …'으로. 행을 못 찾으면 원문 그대로."""
     mmdd = str(note_date)[5:10]
     lines = [line.strip() for line in text.splitlines() if line.strip().startswith("|")]
     row = next((line for line in lines if re.match(rf"\|\s*{re.escape(mmdd)}\b", line)), None)
     if row is None:
-        return None if any(re.match(r"\|\s*\d{2}-\d{2}\b", line) for line in lines) else text
+        return text
     def cells(line):
         return [cell.strip() for cell in line.strip("|").split("|")]
 

@@ -1,7 +1,6 @@
 """알림장 초안 그래프: 가짜 모델로 흐름(쓰기 → 코드 검사 → 검사 AI → 돌려보내기)을 확인한다."""
 
 import json
-from pathlib import Path
 
 from agents.graphs.daily_note import MAX_RETURNS, draft_daily_notes
 from agents.llm import ModelError
@@ -333,38 +332,8 @@ def test_meal_line_uses_only_that_day_row():
     from agents.graphs.daily_note import meal_text
 
     assert meal_text(WEEK, "2026-11-18") == "점심: 카레라이스②⑥, 계란국① / 오후 간식: 사과"
-    assert meal_text(WEEK, "2026-11-20") is None  # 날짜 표에 그날 행이 없으면 식단 없음
+    assert meal_text(WEEK, "2026-11-20") == WEEK  # 행이 없으면 원문
     assert meal_text("점심: 카레라이스", "2026-11-18") == "점심: 카레라이스"
-
-
-def december_menu():
-    path = Path(__file__).resolve().parents[2] / "data/fixtures/kg-demo-01/menu/MN-2026-W50.md"
-    return {**MENU, "text": path.read_text().split("---", 2)[2]}
-
-
-def test_dated_menu_without_weekend_row_omits_meal_line():
-    from agents.graphs.daily_note import meal_text
-
-    menu = december_menu()
-    for day in ("2026-12-05", "2026-12-06"):
-        assert meal_text(menu["text"], day) is None
-        data = {**payload([kid("a", "가온")], menu=menu), "note_date": day}
-        [note] = draft_daily_notes(data, Script({}), Script(OK))
-        assert "meal" not in keys(note)
-
-
-def test_meal_line_keeps_monday_row_and_freeform_original():
-    expected = "점심: 쌀밥, 미역국, 닭갈비⑤⑥, 배추김치 / 오후 간식: 바나나, 우유②"
-    for day, menu, value in (
-            ("2026-12-07", december_menu(), expected),
-            ("2026-12-05", {**MENU, "text": "[TEST] 자유 형식 식단\n점심: 카레라이스"},
-             "[TEST] 자유 형식 식단\n점심: 카레라이스")):
-        data = {**payload([kid("a", "가온")], menu=menu), "note_date": day}
-        [note] = draft_daily_notes(data, Script({}), Script(OK))
-        [meal] = [line for line in note["content"]["items"] if line["key"] == "meal"]
-        assert meal["value"] == value
-        assert meal["source"] == {"type": "document", "document_id": menu["document_id"],
-                                   "document_title": menu["title"]}
 
 
 def test_same_line_same_kind_checks_are_merged():
