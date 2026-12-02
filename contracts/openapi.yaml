@@ -7899,6 +7899,13 @@ components:
           - type: string
           - type: 'null'
           title: Pickup Relation
+        pickup_time:
+          anyOf:
+          - type: string
+            pattern: ^([01]\d|2[0-3]):[0-5]\d$
+            description: 희망 귀가 시각(HH:MM, 24시간)
+          - type: 'null'
+          title: Pickup Time
         unregistered_pickup:
           type: boolean
           title: Unregistered Pickup
@@ -8010,6 +8017,20 @@ components:
           - type: string
           - type: 'null'
           title: Medication Time
+        pickup_time:
+          anyOf:
+          - type: string
+            pattern: ^([01]\d|2[0-3]):[0-5]\d$
+            description: 희망 귀가 시각(HH:MM, 24시간)
+          - type: 'null'
+          title: Pickup Time
+        completed_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Completed At
+          description: 완료 처리 시각(선생님이 완료를 누른 시각). 실제 인계 시각과 다를 수 있어요
         version:
           type: integer
           title: Version
@@ -8124,6 +8145,13 @@ components:
             maxLength: 100
           - type: 'null'
           title: Pickup Relation
+        pickup_time:
+          anyOf:
+          - type: string
+            pattern: ^([01]\d|2[0-3]):[0-5]\d$
+            description: 희망 귀가 시각(HH:MM, 24시간)
+          - type: 'null'
+          title: Pickup Time
         medication_name:
           anyOf:
           - type: string
@@ -12222,6 +12250,13 @@ components:
             maxLength: 100
           - type: 'null'
           title: Pickup Relation
+        pickup_time:
+          anyOf:
+          - type: string
+            pattern: ^([01]\d|2[0-3]):[0-5]\d$
+            description: 희망 귀가 시각(HH:MM, 24시간)
+          - type: 'null'
+          title: Pickup Time
         medication_name:
           anyOf:
           - type: string
