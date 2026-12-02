@@ -1,20 +1,43 @@
-import { Link, useNavigate } from "react-router";
+import { Link } from "react-router";
 import { useCards } from "@/api/cards";
 import { useCareRequests } from "@/api/care";
+import { useClassPhotos } from "@/api/classPhotos";
+import { useClassroomConsents } from "@/api/consents";
+import { usePosts } from "@/api/feed";
+import { useNextMeal } from "@/api/meals";
 import { useChildren, useNotes } from "@/api/notes";
+import { BUSY_LABEL, kstDay, kstHm, useBusyBlocks } from "@/api/staff";
 import { useSession } from "@/app/session";
+import { SHOW_OPTIONAL_FEATURES } from "@/config/features";
 import { useRecords } from "@/features/records/store";
-import { MainLogo, SymbolMark } from "@/components/Brand";
+import { loadCompose } from "@/features/notes/composeDraft";
+import { AuthPhoto } from "@/components/AuthPhoto";
+import { Buddy, MainLogo, type Expression } from "@/components/Brand";
+import "./teacherHome.css";
+/* 카드 안 평면 버디: 3D 버디 몸 색(가운데 톤 #7A99F1)에 맞춘 선생님 홈 전용 색. 학부모 화면 평면 버디는 그대로 */
+import buddyGuideSoft from "@/assets/brand/flat-soft/buddy-flat-guide.svg";
 import { BellLink } from "@/components/BellLink";
 import { Icon } from "@/components/Icon";
-import { dateLabel, todayKST } from "@/domain/notes";
 import { QueryState } from "@/components/QueryState";
-import { SentNote } from "./SentNote";
+import { dateLabel, todayKST } from "@/domain/notes";
 
-/** 홈은 입력 화면이 아니라 API 상태를 요약하고 다음 행동 하나를 안내한다. */
+const STEPS = ["사진", "활동", "초안", "확인", "보냄"] as const;
+/** 이름 뒤에 '선생님'을 한 번만 붙인다(시연 계정 이름은 이미 'OO반 선생님') */
+const teacherName = (n?: string) => (!n ? "선생님" : n.endsWith("선생님") ? n : `${n} 선생님`);
+/** 시간대 인사 (한국 시간 기준) */
+const greet = () => {
+  const h = (new Date().getUTCHours() + 9) % 24;
+  return h < 12 ? "좋은 아침이에요" : h < 18 ? "좋은 오후예요" : "오늘도 수고 많으셨어요";
+};
+
+/**
+ * 교사 홈 (12/02 정보 구조 시안).
+ * 원칙: 아래 탭에 있는 것(알림장·관찰 기록·받은함·AI에게 묻기)은 짧게, 홈에서만 열 수 있는 것은 크게.
+ * 순서: 오늘 → 투약·귀가(급하면 크게) → 오늘 알림장(관찰 기록 포함) → 우리 반 살림(사진·원 소식, 식단, 바쁜 시간, 동의 현황).
+ * 숫자는 서버 값으로만 그린다.
+ */
 export function TeacherHome() {
   const { user } = useSession();
-  const nav = useNavigate();
   const cid = user?.classroom_ids[0];
   const date = todayKST();
   const kids = useChildren(cid);
@@ -22,105 +45,278 @@ export function TeacherHome() {
   const inbox = useCards("review");
   const { records } = useRecords(cid, date);
   const care = useCareRequests(cid);
-  const careOpen = (care.data ?? []).filter((c) => c.status !== "completed").length;
 
+  /* 담임 반 이름(#439 user.classrooms). 서버가 주기 전에는 비워 둔다 */
+  const className = user?.classrooms?.find((c) => c.id === cid)?.name;
+  const total = kids.data?.length ?? 0;
   const recorded = (kids.data ?? []).filter((k) => records[k.id]?.length).length;
+
+  /* 투약·귀가(+긴급 문의): 선생님 확인이 필요한 것만 줄로 */
+  const open = (care.data ?? []).filter((c) => c.status !== "completed" && c.status !== "rejected");
+  const med = open.filter((c) => c.type === "medication" && c.next_action === "confirm");
+  const strange = open.filter((c) => c.type === "pickup" && c.unregistered_pickup);
+  const pickup = open.filter((c) => c.type === "pickup" && c.next_action === "confirm" && !c.unregistered_pickup);
   const urgent = (inbox.data?.items ?? []).filter((c) => c.risk === "urgent");
+  /* 투약: 먹일 시간이 빠른 순으로 '하늘 11:30' (#439 medication_time). 시간이 없으면 이름만 */
+  const medLine = (xs: { child_name?: string; medication_time?: string | null }[]) =>
+    [...xs].sort((a, b) => (a.medication_time ?? "99").localeCompare(b.medication_time ?? "99")).slice(0, 3).map((x) => [x.child_name, x.medication_time].filter(Boolean).join(" ")).filter(Boolean).join(" · ");
+  const names = (xs: { child_name?: string }[]) => [...new Set(xs.map((x) => x.child_name).filter(Boolean))].slice(0, 3).join(" · ");
+  const rows = [
+    med.length > 0 && { key: "med", label: `투약 확인 ${med.length}`, sub: medLine(med) || "약과 먹일 시간을 확인해요", to: "/teacher/care" },
+    strange.length > 0 && { key: "strange", label: `등록 안 된 보호자 귀가 ${strange.length}`, sub: names(strange) || "데리러 오는 분을 확인해요", to: "/teacher/care" },
+    pickup.length > 0 && { key: "pickup", label: `귀가 확인 ${pickup.length}`, sub: names(pickup) || "귀가 방법이 바뀌었어요", to: "/teacher/care" },
+    urgent.length > 0 && { key: "urgent", label: `긴급 문의 ${urgent.length}`, sub: [...new Set(urgent.map((c) => c.urgentReason).filter(Boolean))].join(" · ") || "받은함에서 답해 주세요", to: `/teacher/inbox/${urgent[0]?.id}` },
+  ].filter(Boolean) as { key: string; label: string; sub: string; to: string }[];
+  const careFirst = med.length + strange.length + pickup.length > 0;
+
+  /* 오늘 알림장 단계: 사진 → 활동 → 초안 → 확인 → 보냄 */
+  const photos = useClassPhotos(cid ?? "", date);
+  const photoItems = (photos.day.data?.items ?? []).filter((p) => p.status !== "removed");
   const list = notes.data ?? [];
   const c = { needs_check: 0, draft: 0, ready: 0, sent: 0 };
   list.forEach((n) => c[n.status]++);
   const allSent = list.length > 0 && c.sent === list.length;
   const allReady = list.length > 0 && c.ready === list.length;
-  // TODO(#368): 반·담임 표시 이름 API가 오면 실제 값으로 교체한다.
-  const homeTitle = "별빛반 손영민 선생님";
+  const draft = cid ? loadCompose(cid, date) : null;
+  const started = !!(draft?.activities.trim() || draft?.activityItems?.length);
+  const step = allSent ? 5 : list.length ? (allReady ? 4 : 3) : started ? 2 : photoItems.length ? 1 : 0;
+  const sentAt = list.find((n) => n.sent_at)?.sent_at;
+  const note = [
+    { title: "아직 시작 전", sub: "사진부터 올려도 되고, 활동을 바로 적어도 돼요", action: "알림장 만들기" },
+    { title: "만드는 중", sub: `사진 ${photoItems.length}장을 올렸어요. 다음은 활동 고르기`, action: "이어서 만들기" },
+    { title: "만드는 중", sub: "활동을 적었어요. 다음은 아이별 초안 만들기", action: "이어서 만들기" },
+    c.needs_check ? { title: "확인하는 중", sub: `먼저 확인할 알림장이 ${c.needs_check}개 있어요`, action: `${c.needs_check}명 확인하기` } : { title: "확인하는 중", sub: `확인 ${c.ready}/${list.length}명`, action: "초안 확인하기" },
+    { title: "보낼 준비 끝", sub: `${list.length}명에게 보낼 준비가 끝났어요`, action: "알림장 보내기" },
+    { title: "보냈어요", sub: `${c.sent}가정에 보냈어요${sentAt ? ` · ${new Date(sentAt).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit", hour12: false })}` : ""}`, action: "보낸 알림장 보기" },
+  ][step];
 
-  const noteState = !list.length
-    ? { title: "오늘 알림장을 아직 만들지 않았어요", sub: recorded ? `관찰 기록 ${recorded}명의 내용을 반영할 수 있어요` : "오늘 함께한 활동부터 적으면 돼요", action: "알림장 만들기" }
-    : allSent
-      ? { title: `${c.sent}가정에 알림장을 보냈어요`, sub: "보낸 내용은 알림장에서 다시 볼 수 있어요", action: "보낸 알림장 보기" }
-      : c.needs_check
-        ? { title: `먼저 확인할 알림장 ${c.needs_check}개`, sub: "표시된 내용만 확인하면 돼요", action: `${c.needs_check}명 확인하기` }
-        : c.draft
-          ? { title: `문제없이 작성된 알림장 ${c.draft}개`, sub: "한 번에 확인할 수 있어요", action: "초안 확인하기" }
-          : allReady
-            ? { title: `${list.length}명에게 보낼 준비가 끝났어요`, sub: "마지막으로 받는 사람을 확인해 주세요", action: "알림장 보내기" }
-            : { title: "알림장을 확인하고 있어요", sub: `확인 완료 ${c.ready}명`, action: "계속 확인하기" };
+  /* 버디 표정으로 지금 상황을 보여 준다(버디 = 함께 도와주는 친구). 같은 내용을 아래 한 줄로도 말해 그림만으로 판단하지 않게 한다 */
+  const failed = [kids, notes, inbox, care].some((q) => q.isError);
+  const mood: { face: Expression; line: string } = failed
+    ? { face: "sorry", line: "일부 정보를 불러오지 못했어요. 잠시 뒤 다시 확인해 주세요." }
+    : rows.length
+      ? { face: "guide", line: "먼저 확인할 요청이 있어요. 아래에서 바로 볼 수 있어요." }
+      : allSent
+        ? { face: "done", line: "오늘 알림장을 모두 보냈어요. 수고 많으셨어요." }
+        : step >= 3
+          ? { face: "check", line: "알림장은 확인만 남았어요." }
+          : step >= 1
+            ? { face: "processing", line: "알림장을 만들고 있어요. 이어서 하면 돼요." }
+            : { face: "hello", line: "오늘 우리 반의 하루를 확인해요." };
 
   return (
-    <div className="min-h-full pb-32 lg:pb-10">
-      {/* 파란 머리: 학부모 홈과 같은 구성. 교사·원장은 버디 대신 '온' 심볼 */}
-      <header className="relative overflow-hidden bg-brand-fill px-4 pb-6 pt-[max(12px,env(safe-area-inset-top))] text-on-brand">
-        <div className="mx-auto flex max-w-[680px] items-center justify-between">
-          <MainLogo onBlue className="h-9" />
-          <BellLink to="/teacher/notifications" onBlue />
-        </div>
-        <div className="relative mx-auto max-w-[680px] pr-24 lg:pr-32">
-          <h1 className="mt-4 text-large-title font-bold tracking-[-0.01em]">{homeTitle}</h1>
-          <p className="mt-0.5 text-footnote font-medium text-on-brand/80">{dateLabel(date)}</p>
-          <Link to="/teacher/calendar" className="mt-3 inline-flex h-9 items-center rounded-full bg-card/95 px-3.5 text-footnote font-bold text-accent-ink active:scale-[.97]">원 일정 보기</Link>
-          <SymbolMark motion="blink" className="pointer-events-none absolute -bottom-3 right-0 size-20 lg:size-24" />
+    <div className="teacher-home min-h-dvh bg-page pb-32 lg:pb-10">
+      <header className="bg-card px-4 pt-[max(10px,env(safe-area-inset-top))]">
+        <div className="mx-auto flex h-14 max-w-[680px] items-center justify-between">
+          <MainLogo className="h-8" />
+          <BellLink to="/teacher/notifications" />
         </div>
       </header>
 
-      <div className="mx-auto max-w-[680px] px-4 pt-4">
+      <div className="mx-auto max-w-[680px] px-4 pt-3">
+        {/* 메인 카드: 인사와 원 일정(가정통신문은 원 일정 안). 버디가 카드 위로 걸친다(EEO 레퍼런스) */}
+        <section className="relative mt-7 rounded-[30px] px-5 pb-5 pt-5 text-[var(--home-hero-fg)] [background:var(--home-hero-bg)]">
+          <Buddy face={mood.face} className="pointer-events-none absolute -top-11 right-2 size-[112px] drop-shadow-[0_10px_14px_rgba(20,40,110,.18)]" />
+          <p className="text-caption font-bold text-[var(--home-hero-sub)]">{dateLabel(date)}{className ? ` · ${className}` : ""}</p>
+          <h1 className="mt-1 max-w-[64%] font-display text-[24px] font-bold leading-snug">
+            {greet()}, {teacherName(user?.display_name)}
+          </h1>
+          <p className="mt-1 max-w-[64%] text-footnote text-[var(--home-hero-sub)]" aria-live="polite">{mood.line}</p>
+          <Link to="/teacher/calendar" className="mt-3.5 inline-flex h-9 items-center rounded-full bg-[var(--home-hero-pill)] px-3.5 text-footnote font-bold text-[var(--home-hero-pill-fg)] active:scale-[.97]">
+            원 일정 · 가정통신문
+          </Link>
+        </section>
+
         <QueryState queries={[kids, notes, inbox]} skeleton={3}>
-        {urgent.length > 0 && (
-          <section className="mb-4 rounded-[24px] bg-ink p-4 text-card">
-            <div className="flex items-center justify-between">
-              <span className="text-callout font-bold">먼저 확인해요</span>
-              <span className="rounded-full bg-card/15 px-2.5 py-0.5 text-caption font-bold">긴급 {urgent.length}건</span>
-            </div>
-            <h2 className="mt-2 text-headline font-bold">아이 안전과 관련된 요청이 있어요</h2>
-            <p className="mt-1 text-footnote opacity-90">{[...new Set(urgent.map((c) => c.urgentReason).filter(Boolean))].join(" · ") || "원장님께도 함께 보고됐어요"}</p>
-            <button type="button" onClick={() => nav(`/teacher/inbox/${urgent[0].id}`)} className="mt-3 flex h-[52px] w-full items-center justify-center rounded-md bg-card text-body font-semibold text-ink active:scale-[.98]">
-              긴급 요청 확인하기
-            </button>
+          {/* 투약·귀가: 홈이 유일한 입구. 확인할 게 있으면 크게, 없으면 한 줄 */}
+          {rows.length > 0 ? (
+            <>
+              <SectionHead title="먼저 확인해요" right={`아이 안전 ${rows.length}건`} />
+              <section aria-label="먼저 확인해요" className="rounded-[26px] border-[1.5px] border-[var(--home-safe-border)] bg-[var(--home-safe-bg)] p-5 text-[var(--home-safe-fg)]">
+                <span className="inline-flex h-6 items-center rounded-full bg-[var(--home-pink)] px-2.5 text-caption font-bold text-[var(--home-pink-ink)]">안전</span>
+                <h2 className="mt-2.5 font-display text-[19px] font-bold leading-snug">확인이 필요한 요청이 있어요</h2>
+                <ul className="mt-3 grid gap-1.5">
+                  {rows.map((r) => (
+                    <li key={r.key}>
+                      <Link to={r.to} className="flex items-center justify-between gap-2 rounded-2xl bg-[var(--home-safe-row)] px-3 py-2.5 active:scale-[.99]">
+                        <b className="shrink-0 text-callout">{r.label}</b>
+                        <span className="min-w-0 truncate text-footnote opacity-80">{r.sub}</span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+                <Link to={careFirst ? "/teacher/care" : `/teacher/inbox/${urgent[0]?.id}`} className="mt-3 flex h-12 items-center justify-center rounded-2xl bg-[var(--home-safe-btn)] text-body font-bold text-[var(--home-safe-btn-fg)] active:scale-[.98]">
+                  {careFirst ? "투약·귀가 확인하기" : "긴급 요청 확인하기"}
+                </Link>
+              </section>
+            </>
+          ) : (
+            <>
+              <SectionHead title="투약·귀가" right="확인하면 보호자께 알림이 가요" />
+              <Link to="/teacher/care" className="flex items-center gap-3 rounded-[22px] bg-[var(--home-mint-tint)] px-4 py-3.5 active:scale-[.99]">
+                <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-card/75"><Icon name="medication" className="size-5" /></span>
+                <span className="min-w-0 flex-1">
+                  <b className="block text-callout">{open.length ? `진행 중인 요청 ${open.length}건` : "오늘 요청은 모두 확인했어요"}</b>
+                  <span className="block truncate text-footnote text-ink2">{open.length ? "완료를 기록하면 보호자께 알림이 가요" : "새 요청이 오면 여기 맨 위에 보여요"}</span>
+                </span>
+                <span className="shrink-0 text-footnote font-bold text-[var(--home-mint-ink)]">목록 ›</span>
+              </Link>
+            </>
+          )}
+
+          {/* 오늘 알림장: 알림장 탭이 있으니 짧게. 관찰 기록은 알림장의 재료라 이 카드 안 한 줄 */}
+          <SectionHead title="오늘 알림장" right={allSent ? "보낸 내용은 알림장 탭에서" : "17:00까지"} />
+          <section aria-label="오늘 알림장" className="rounded-[26px] border-[1.5px] border-accent/45 bg-card p-4 shadow-card">
+            <span className="inline-flex h-6 items-center rounded-full bg-[var(--home-mint-tint)] px-2.5 text-caption font-bold text-[var(--home-mint-ink)]">{note.title}</span>
+            <h3 className="mt-2 font-display text-headline font-bold leading-snug">{note.sub}</h3>
+            <ol className="mt-3 grid grid-cols-5 gap-1" aria-label={`알림장 단계: ${STEPS[Math.min(step, 4)]}${allSent ? " 끝" : ""}`}>
+              {STEPS.map((s, i) => (
+                <li key={s} className="grid gap-1 text-center">
+                  <span className={`h-[7px] rounded-full ${i < step ? "bg-[var(--home-mint)]" : i === step ? "bg-accent" : "bg-g"}`} />
+                  <span className={`text-caption ${i === step ? "font-bold text-accent-ink" : "text-ink3"}`}>{s}</span>
+                </li>
+              ))}
+            </ol>
+            <Link to="/teacher/notes?tab=records" className="mt-3 flex items-center justify-between gap-2 rounded-2xl bg-g px-3 py-2.5 text-footnote">
+              <span>
+                <b className="font-semibold">관찰 기록</b>
+                <span className="text-ink2"> · 알림장에 들어가요</span>
+              </span>
+              <b className="shrink-0 text-accent-ink tabular-nums">{recorded}/{total}명 ›</b>
+            </Link>
+            <Link to="/teacher/notes?tab=notes" className="mt-2.5 flex h-12 items-center justify-center rounded-2xl bg-accent text-body font-bold text-on-accent active:scale-[.98]">
+              {note.action}
+            </Link>
           </section>
-        )}
 
-        <SentNote state={noteState} allSent={allSent} sentCount={c.sent} />
-
-        <Label>오늘 확인할 것</Label>
-        <NavList>
-          <NavRow to="/teacher/inbox" icon="inbox" title={`받은함 ${inbox.data?.counts.review ?? 0}건`} sub="보호자가 보낸 이야기를 살펴봐요" count={inbox.data?.counts.review ?? 0} />
-          <NavRow to="/teacher/care" icon="medication" title={careOpen ? `귀가·투약 ${careOpen}건` : "귀가·투약"} sub={careOpen ? "확인하면 보호자께 알림이 가요" : "확인할 요청이 없어요"} count={careOpen} />
-        </NavList>
-
-        <Label>더 보기</Label>
-        <NavList>
-          <NavRow to="/teacher/class" icon="class" title="식단표" sub="오늘과 이번 주 식단을 확인해요" />
-          <NavRow to="/teacher/feed" icon="class" title="원 소식과 앨범" sub="원에 올라온 이야기와 사진을 볼 수 있어요" />
-          <NavRow to="/teacher/busy" icon="hourglass" title="바쁜 시간" sub="상담을 받을 수 없는 시간을 정해요" />
-          <NavRow to="/teacher/class-consents" icon="document" title="보호자 동의 현황" sub="아이별로 필수 동의를 확인해요" />
-        </NavList>
+          {/* 우리 반 살림: 아래 탭에 없어서 홈에서만 열 수 있는 것 */}
+          <SectionHead title="우리 반 살림" right="홈에서만 열 수 있어요" pad={SHOW_OPTIONAL_FEATURES} />
+          <PhotoAndFeed cid={cid} date={date} orgId={user?.org_id} />
+          <div className="mt-2.5 grid grid-cols-2 gap-2.5">
+            <MealTile date={date} />
+            <BusyTile date={date} />
+            <ConsentRow cid={cid} />
+          </div>
         </QueryState>
       </div>
     </div>
   );
 }
 
-function Label({ children }: { children: React.ReactNode }) {
-  return <div className="mb-2.5 mt-6 px-1 text-callout font-bold text-ink">{children}</div>;
-}
-
-/** 이동 행 묶음. 행 전체가 눌리고 높이 60 이상이라 손가락으로 누르기 쉽다 */
-function NavList({ children }: { children: React.ReactNode }) {
-  return <ul className="overflow-hidden rounded-xl bg-card shadow-card">{children}</ul>;
-}
-
-function NavRow({ to, icon, title, sub, count = 0, soon = false }: { to: string; icon: string; title: string; sub: string; count?: number; soon?: boolean }) {
+function SectionHead({ title, right, pad = false }: { title: string; right?: string; pad?: boolean }) {
   return (
-    <li className="[&+&]:border-t [&+&]:border-sep">
-      <Link to={to} className="flex min-h-[68px] items-center gap-3 px-3.5 py-3 transition-[transform,background-color] duration-100 active:scale-[.99] active:bg-fill">
-        <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-tint text-accent-ink"><Icon name={icon} className="size-5" /></span>
-        <span className="min-w-0 flex-1">
-          <b className="block truncate text-callout">{title}</b>
-          <span className="block truncate text-footnote text-ink2">{sub}</span>
-        </span>
-        {count > 0 && <span className="grid h-6 min-w-6 place-items-center rounded-full bg-accent px-1.5 text-caption font-bold text-on-accent">{count}</span>}
-        {soon && <span className="text-caption font-semibold text-ink2">준비 중</span>}
-        <Icon name="chevR" className="size-4 shrink-0 text-ink2" />
-      </Link>
-    </li>
+    <div className={`mb-2.5 mt-6 flex items-end justify-between gap-3 px-1 ${pad ? "pr-[84px]" : ""}`}>
+      <h2 className="shrink-0 font-display text-[18px] font-bold">{title}</h2>
+      {right && <span className="truncate text-caption font-semibold text-ink2">{right}</span>}
+    </div>
+  );
+}
+
+/** 사진·원 소식: 오늘 사진 정리 상태(선택 기능 스위치를 따른다)와 원 소식 한 줄 */
+function PhotoAndFeed({ cid, date, orgId }: { cid?: string; date: string; orgId?: string }) {
+  const { day } = useClassPhotos(cid ?? "", date);
+  const posts = usePosts(orgId ? { kind: "org", id: orgId } : undefined);
+  const items = (day.data?.items ?? []).filter((p) => p.status !== "removed");
+  const unsent = items.filter((p) => p.status === "ready").length;
+  const faces = day.data?.review.length ?? 0;
+  const todayPosts = (posts.data ?? []).filter((p) => p.status === "published" && kstDay(p.created_at) === date).length;
+  const feedLine = (
+    <Link to="/teacher/feed" className={`flex items-center justify-between gap-2 text-footnote ${SHOW_OPTIONAL_FEATURES ? "mt-3 border-t border-sep pt-2.5" : ""}`}>
+      <span className="min-w-0 truncate">
+        <b className="font-semibold">원 소식·앨범</b>
+        <span className="text-ink2"> · {todayPosts ? `오늘 새 글 ${todayPosts}개` : "원에 올라온 이야기와 사진"}</span>
+      </span>
+      <b className="shrink-0 text-accent-ink">열기 ›</b>
+    </Link>
+  );
+  if (!SHOW_OPTIONAL_FEATURES) return <div className="rounded-[24px] bg-[var(--home-t-photo)] px-4 py-3.5">{feedLine}</div>;
+  return (
+    <section aria-label="사진·원 소식" className="relative mt-4 rounded-[26px] bg-[var(--home-t-photo)] p-4">
+      <img src={buddyGuideSoft} alt="" draggable={false} className="pointer-events-none absolute -top-9 right-3.5 size-[64px]" />
+      <h3 className="font-display text-headline font-bold">사진·원 소식</h3>
+      <p className="mt-0.5 text-footnote text-ink2">{items.length ? `오늘 사진 ${items.length}장${faces ? ` · 확인할 얼굴 ${faces}` : ""}` : "오늘 올린 사진이 없어요"}</p>
+      {items.length > 0 && (
+        <ul className="mt-2.5 grid grid-cols-4 gap-1.5" aria-label="오늘 올린 사진">
+          {items.slice(0, 4).map((p, i) => (
+            <li key={p.id} className="relative aspect-square overflow-hidden rounded-xl">
+              <AuthPhoto photo={p} alt="" className="size-full" />
+              {i === 3 && items.length > 4 && <span className="absolute inset-0 grid place-items-center bg-ink/45 text-callout font-bold text-card">+{items.length - 4}</span>}
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="mt-2.5 grid grid-cols-2 gap-2">
+        <Link to="/teacher/photos" className="flex items-center gap-2 rounded-2xl bg-[var(--home-chip)] p-2.5 text-footnote font-bold active:scale-[.98]">
+          <span className="grid size-8 shrink-0 place-items-center rounded-xl bg-card text-accent-ink"><Icon name="photo" className="size-[18px]" /></span>
+          {items.length ? "사진 정리" : "사진 올리기"}
+        </Link>
+        <Link to="/teacher/photos" className="flex items-center gap-2 rounded-2xl bg-[var(--home-chip)] p-2.5 text-footnote font-bold active:scale-[.98]">
+          <span className="grid size-8 shrink-0 place-items-center rounded-xl bg-card text-accent-ink"><Icon name="check" className="size-4" /></span>
+          가정에 보내기{unsent ? ` ${unsent}` : ""}
+        </Link>
+      </div>
+      {feedLine}
+    </section>
+  );
+}
+
+
+function MealTile({ date }: { date: string }) {
+  const meal = useNextMeal(date).data;
+  return (
+    <Link to="/teacher/class" className="flex min-h-[132px] flex-col rounded-[24px] bg-[var(--home-t-meal)] p-4 active:scale-[.98]">
+      <h3 className="font-display text-headline font-bold">{meal && !meal.today ? `${meal.label} 식단` : "오늘 식단"}</h3>
+      {meal ? (
+        <div className="mt-2 grid gap-1.5">
+          <MealLine label="점심" text={meal.lunch} />
+          {meal.snack && <MealLine label="간식" text={meal.snack} />}
+        </div>
+      ) : (
+        <p className="mt-1 text-footnote text-ink2">식단표를 열어 확인해요</p>
+      )}
+    </Link>
+  );
+}
+
+function MealLine({ label, text }: { label: string; text: string }) {
+  return (
+    <p className="flex gap-1.5 rounded-xl bg-[var(--home-chip)] px-2.5 py-2 text-footnote">
+      <b className="shrink-0">{label}</b>
+      <span className="min-w-0 truncate text-ink2">{text}</span>
+    </p>
+  );
+}
+
+function BusyTile({ date }: { date: string }) {
+  const q = useBusyBlocks(date, date);
+  const today = (q.data ?? []).filter((b) => kstDay(b.start_at) === date).sort((a, b) => a.start_at.localeCompare(b.start_at));
+  const first = today[0];
+  return (
+    <Link to="/teacher/busy" className="relative flex min-h-[132px] flex-col rounded-[24px] bg-[var(--home-t-busy)] p-4 active:scale-[.98]">
+      <h3 className="font-display text-headline font-bold">바쁜 시간</h3>
+      <p className="mt-0.5 text-footnote leading-snug text-ink2">{first ? "오늘 상담 받지 않는 시간" : "상담 받을 수 없는 시간을 정해요"}</p>
+      <p className="mt-auto pr-12 text-callout font-bold leading-snug">
+        {first ? `${kstHm(first.start_at)}–${kstHm(first.end_at)} ${BUSY_LABEL[first.kind]}` : "오늘 설정한 시간이 없어요"}
+        {today.length > 1 && <span className="block text-caption font-semibold text-ink2">외 {today.length - 1}개</span>}
+      </p>
+      <span aria-hidden className="absolute bottom-3 right-3 grid size-10 place-items-center rounded-xl bg-[var(--home-chip)] text-[var(--home-lav-ink)]">
+        <Icon name="hourglass" className="size-5" />
+      </span>
+    </Link>
+  );
+}
+
+function ConsentRow({ cid }: { cid?: string }) {
+  const q = useClassroomConsents(cid);
+  const all = q.data ?? [];
+  const done = all.filter((c) => c.complete).length;
+  return (
+    <Link to="/teacher/class-consents" className="col-span-2 flex items-center justify-between gap-3 rounded-[24px] bg-[var(--home-t-cons)] px-4 py-3.5 active:scale-[.99]">
+      <span className="min-w-0">
+        <h3 className="font-display text-headline font-bold">보호자 동의 현황</h3>
+        <span className="block text-footnote text-ink2">{all.length && done < all.length ? `아직 ${all.length - done}명이 남았어요` : "필수 동의를 마친 아이"}</span>
+      </span>
+      <b className="shrink-0 text-[24px] font-black tracking-[-0.03em] tabular-nums">{q.data ? `${done}/${all.length}명` : "–"}</b>
+    </Link>
   );
 }

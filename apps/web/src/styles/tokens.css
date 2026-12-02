@@ -40,6 +40,7 @@
   --mint: #34c79a; /* 원색: 라이트에서 글자 금지 */
   --lav: #5a4fd8; /* 답 왔음·일반 글자 */
   --lav-tint: rgba(168, 163, 244, 0.28);
+  --sun-tint: rgba(255, 196, 61, 0.24); /* 관찰 기록 카드 바탕 */
   --urg-bg: #0b1f3a; /* 긴급 채움 */
   --urg-fg: #ffffff;
   --danger: #c8323a; /* 입력 오류에만 */
@@ -102,6 +103,7 @@
     --ok-tint: rgba(52, 199, 154, 0.18);
     --lav: #bdb8ff;
     --lav-tint: rgba(168, 163, 244, 0.2);
+    --sun-tint: rgba(255, 196, 61, 0.14);
     --urg-bg: #eef2fa; /* 다크에서는 뒤집는다: 네이비 채움은 다크 카드 위에서 1.01:1 */
     --urg-fg: #0b1f3a;
     --danger: #ff8086;
@@ -132,6 +134,7 @@
   --ok-tint: rgba(52, 199, 154, 0.18);
   --lav: #bdb8ff;
   --lav-tint: rgba(168, 163, 244, 0.2);
+  --sun-tint: rgba(255, 196, 61, 0.14);
   --urg-bg: #eef2fa;
   --urg-fg: #0b1f3a;
   --danger: #ff8086;

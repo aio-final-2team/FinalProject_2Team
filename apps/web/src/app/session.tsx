@@ -4,7 +4,7 @@ import { api, setToken } from "@/api/client";
 import type { Role } from "@/domain/types";
 
 /** 로그인한 사람 (API 3.8 POST /auth/login, GET /me) */
-export type SessionUser = { id: string; role: Role; display_name: string; org_id: string; classroom_ids: string[]; consents_complete?: boolean };
+export type SessionUser = { id: string; role: Role; display_name: string; org_id: string; classroom_ids: string[]; consents_complete?: boolean; /** 담임 반 이름 (#439). 서버가 주기 전에는 없다 */ classrooms?: { id: string; name: string }[] };
 type LoginRes = { access_token: string; token_type: string; user: SessionUser; children: { id: string; display_name: string; classroom_id: string }[] };
 
 type Session = {
@@ -62,6 +62,12 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     window.addEventListener("yuchion:consent-required", h);
     return () => window.removeEventListener("yuchion:consent-required", h);
   }, []);
+  /* 로그인이 만료되면(401) 저장된 로그인을 지워 로그인 화면으로 돌아간다 */
+  useEffect(() => {
+    const h = () => signOut();
+    window.addEventListener("yuchion:session-expired", h);
+    return () => window.removeEventListener("yuchion:session-expired", h);
+  });
   const signOut = () => {
     qc.clear();
     setToken(null);

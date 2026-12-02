@@ -1,4 +1,6 @@
-import { NotificationGroups, NotificationRow, notificationTag } from "@/components/NotificationRow";
+import { notificationTag } from "@/components/NotificationRow";
+import { todayKST } from "@/domain/notes";
+import { term } from "@/domain/wording";
 import { ScreenTop } from "@/components/ScreenTop";
 import { Link, useNavigate } from "react-router";
 import { QueryState, StaleBanner } from "@/components/QueryState";
@@ -44,15 +46,52 @@ export function TeacherNotifications({ role = "teacher" }: { role?: "teacher" | 
           <p className="text-callout text-ink2">퇴근 뒤에는 아이 안전 알림만 바로 와요.</p>
         </div>
       ) : (
-        <NotificationGroups
-          items={items}
-          tagOf={(n) => notificationTag(n, cardOf(n) ? TYPE_LABEL[cardOf(n)!.type] : undefined)}
-          renderRow={(n) => {
-            const c = cardOf(n);
-            return <NotificationRow key={n.id} n={n} tag={notificationTag(n, c ? TYPE_LABEL[c.type] : undefined)} line={c ? `${TYPE_LABEL[c.type]} · ${c.childName ? `${c.childName} · ` : ""}${c.title}` : null} onOpen={() => open(n)} />;
-          }}
-        />
+        <>
+          {/* 12/02 시안: 오늘 / 지난 알림으로 나누고 안 읽은 것이 위로(1A). 한 줄은 무슨 일이 먼저: 종류는 작은 칩, 큰 글씨는 요청 제목(2A) */}
+          {[
+            { title: "오늘", rows: items.filter((n) => dayOf(n) === todayKST()) },
+            { title: "지난 알림", rows: items.filter((n) => dayOf(n) !== todayKST()) },
+          ].map((g) =>
+            g.rows.length ? (
+              <section key={g.title} className="mb-5" aria-label={g.title}>
+                <div className="mb-2 flex items-baseline justify-between px-1">
+                  <h2 className="text-headline font-bold">{g.title}</h2>
+                  <span className="text-caption font-semibold text-ink2">{g.rows.length}개</span>
+                </div>
+                <ul className="overflow-hidden rounded-2xl bg-card shadow-card">
+                  {[...g.rows].sort((a, b) => Number(!!a.read_at) - Number(!!b.read_at)).map((n) => {
+                    const c = cardOf(n);
+                    const tag = notificationTag(n, c ? TYPE_LABEL[c.type] : undefined);
+                    const urgent = n.kind === "urgent_complaint";
+                    return (
+                      <li key={n.id} className="[&+&]:border-t [&+&]:border-sep">
+                        <button type="button" onClick={() => open(n)} className="flex w-full items-start gap-2.5 px-3.5 py-3 text-left active:bg-fill">
+                          <span className={`mt-2 size-1.5 shrink-0 rounded-full ${n.read_at ? "bg-transparent" : "bg-accent"}`} aria-label={n.read_at ? undefined : "안 읽음"} />
+                          <span className="min-w-0 flex-1">
+                            {tag && <span className={`inline-flex h-5 items-center rounded-full px-2 text-caption font-bold ${urgent ? "bg-[color-mix(in_oklab,var(--danger)_14%,transparent)] text-danger" : "bg-fill text-ink2"}`}>{tag}</span>}
+                            <b className={`mt-1 block text-callout ${n.read_at ? "font-medium text-ink2" : "font-semibold"}`}>{c ? c.title : term(n.title)}</b>
+                            {(c || n.body) && <span className="block truncate text-footnote text-ink2">{c ? [TYPE_LABEL[c.type], c.childName].filter(Boolean).join(" · ") : term(n.body ?? "")}</span>}
+                          </span>
+                          <time className="shrink-0 text-caption tabular-nums text-ink2">{timeOf(n)}</time>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </section>
+            ) : null,
+          )}
+        </>
       )}
     </div>
   );
 }
+
+/** 알림이 실제로 도착한 날(KST). 조용한 시간에 미뤄진 알림은 미뤄진 시각 기준이다 */
+const dayOf = (n: Notification) => new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Seoul" }).format(new Date(n.deliver_after));
+const timeOf = (n: Notification) => {
+  const hm = new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(n.deliver_after));
+  if (dayOf(n) === todayKST()) return hm;
+  const d = dayOf(n);
+  return `${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))} ${hm}`;
+};

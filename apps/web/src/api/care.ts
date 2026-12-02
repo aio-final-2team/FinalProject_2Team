@@ -26,6 +26,8 @@ export type CareItem = {
   /** 태웅님이 11/24에 추가하기로 한 칸. 서버에 올라오기 전에는 없다 */
   child_id?: string;
   child_name?: string;
+  /** 투약 시간 HH:MM (#439). 귀가·시간 없는 투약은 null */
+  medication_time?: string | null;
 };
 
 export const MISSING_LABEL: Record<string, string> = { medication_name: "약 이름", medication_dose: "용량", medication_time: "먹일 시간" };
