@@ -26,7 +26,7 @@
   --home-t-photo: #deeaff;
   --home-t-meal: #fff4db;
   --home-t-busy: #eeeaff;
-  --home-t-cons: #e1f4ec;
+  --home-t-cons: #eceff4;
   --home-chip: rgba(255, 255, 255, 0.78);
 }
 @media (prefers-color-scheme: dark) {
@@ -61,7 +61,7 @@
     --home-t-photo: #26304a;
     --home-t-meal: #3a3322;
     --home-t-busy: #322e4a;
-    --home-t-cons: #23392f;
+    --home-t-cons: #303237;
     --home-chip: rgba(255, 255, 255, 0.07);
   }
 }
@@ -96,6 +96,6 @@
   --home-t-photo: #26304a;
   --home-t-meal: #3a3322;
   --home-t-busy: #322e4a;
-  --home-t-cons: #23392f;
+  --home-t-cons: #303237;
   --home-chip: rgba(255, 255, 255, 0.07);
 }

@@ -147,7 +147,7 @@ export function TeacherHome() {
 
           {/* 오늘 알림장: 알림장 탭이 있으니 짧게. 관찰 기록은 알림장의 재료라 이 카드 안 한 줄 */}
           <SectionHead title="오늘 알림장" right={allSent ? "보낸 내용은 알림장 탭에서" : "17:00까지"} />
-          <section aria-label="오늘 알림장" className="rounded-[26px] bg-card p-4 shadow-card">
+          <section aria-label="오늘 알림장" className="rounded-[26px] border-[1.5px] border-accent/45 bg-card p-4 shadow-card">
             <span className="inline-flex h-6 items-center rounded-full bg-[var(--home-mint-tint)] px-2.5 text-caption font-bold text-[var(--home-mint-ink)]">{note.title}</span>
             <h3 className="mt-2 font-display text-headline font-bold leading-snug">{note.sub}</h3>
             <ol className="mt-3 grid grid-cols-5 gap-1" aria-label={`알림장 단계: ${STEPS[Math.min(step, 4)]}${allSent ? " 끝" : ""}`}>
@@ -213,7 +213,7 @@ function PhotoAndFeed({ cid, date, orgId }: { cid?: string; date: string; orgId?
   if (!SHOW_OPTIONAL_FEATURES) return <div className="rounded-[24px] bg-[var(--home-t-photo)] px-4 py-3.5">{feedLine}</div>;
   return (
     <section aria-label="사진·원 소식" className="relative mt-4 rounded-[26px] bg-[var(--home-t-photo)] p-4">
-      <Buddy face="guide" className="pointer-events-none absolute -top-9 right-3.5 size-[70px]" />
+      <Buddy face="guide" small className="pointer-events-none absolute -top-9 right-3.5 size-[64px]" />
       <h3 className="font-display text-headline font-bold">사진·원 소식</h3>
       <p className="mt-0.5 text-footnote text-ink2">{items.length ? `오늘 사진 ${items.length}장${faces ? ` · 확인할 얼굴 ${faces}` : ""}` : "오늘 올린 사진이 없어요"}</p>
       {items.length > 0 && (
@@ -232,7 +232,7 @@ function PhotoAndFeed({ cid, date, orgId }: { cid?: string; date: string; orgId?
           {items.length ? "사진 정리" : "사진 올리기"}
         </Link>
         <Link to="/teacher/photos" className="flex items-center gap-2 rounded-2xl bg-[var(--home-chip)] p-2.5 text-footnote font-bold active:scale-[.98]">
-          <span className="grid size-8 shrink-0 place-items-center rounded-xl bg-card text-[var(--home-mint-ink)]"><Icon name="check" className="size-4" /></span>
+          <span className="grid size-8 shrink-0 place-items-center rounded-xl bg-card text-accent-ink"><Icon name="check" className="size-4" /></span>
           가정에 보내기{unsent ? ` ${unsent}` : ""}
         </Link>
       </div>
