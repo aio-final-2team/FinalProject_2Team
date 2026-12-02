@@ -1,6 +1,7 @@
 
 import { useMemo, useRef, useState } from "react";
-import { useNotes, useRegenerate } from "@/api/notes";
+import { useNavigate } from "react-router";
+import { useNotes } from "@/api/notes";
 import { useToast } from "@/components/Toast";
 import { useChildren } from "@/api/notes";
 import { useSession } from "@/app/session";
@@ -14,8 +15,8 @@ import { useRecords } from "./store";
 
 /**
  * 관찰 기록(12/02 시안 1A·2A·3A·4B). 반 전체를 아이 격자 + 상태(기록 N / 아직 없음)로 보고, 칩으로 아직 없는 아이만 모은다.
- * 기록은 알림장 초안을 만드는 순간에만 들어가서, 초안이 이미 있으면 저장할 때 알려 주고 다시 만들기를 권한다
- * (다시 만들어도 확인·고친 알림장은 그대로다).
+ * 기록은 알림장 초안을 만드는 순간에만 들어가서(다시 만들기에도 반영되지 않음), 초안이 이미 있으면 저장할 때 알려 주고
+ * 알림장에서 직접 추가하도록 안내한다.
  */
 export function RecordsPage() {
   const { user } = useSession();
@@ -24,7 +25,7 @@ export function RecordsPage() {
   const kids = useChildren(cid);
   const { records, addMany, edit, remove, query: recordsQ } = useRecords(cid, date);
   const notes = useNotes(cid, date);
-  const regen = useRegenerate();
+  const nav = useNavigate();
   const toast = useToast();
   const [onlyEmpty, setOnlyEmpty] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
@@ -35,7 +36,7 @@ export function RecordsPage() {
   const afterSave = (n: number, who: string) => {
     toast(
       inputId
-        ? { kind: "ok", title: `${who} 기록을 저장했어요`, sub: "오늘 알림장은 이미 만들어서 이 기록은 자동으로 들어가지 않아요. 다시 만들어도 확인하거나 고친 알림장은 그대로예요", action: { label: "알림장 다시 만들기", run: () => regen.mutate(inputId, { onSuccess: () => toast({ kind: "ok", title: "알림장을 다시 만들고 있어요" }), onError: () => toast({ kind: "error", title: "다시 만들지 못했어요", sub: "알림장 화면에서 다시 눌러 주세요" }) }) }, ms: 8000 }
+        ? { kind: "ok", title: `${who} 기록을 저장했어요`, sub: "오늘 알림장은 이미 만들어서 이 기록은 들어가지 않아요. 필요하면 알림장에서 직접 추가해 주세요", action: { label: "알림장으로", run: () => nav("/teacher/notes") }, ms: 8000 }
         : { kind: "ok", title: n > 1 ? `${n}명에게 기록을 남겼어요` : `${who} 기록을 저장했어요` },
     );
   };

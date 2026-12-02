@@ -319,18 +319,8 @@ function Review({ notes }: { notes: DailyNote[] }) {
   const toast = useToast();
   const [sheet, setSheet] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [showClean, setShowClean] = useState(false);
-  /* "문제 없음으로 옮기기" 표시는 새로고침해도 남도록 이 기기에 둔다 (확인 전 단계라 서버 데이터는 아님) */
-  const plainKey = `yuchion.plainOk.${cid}.${date}`;
-  const [plainOk, setPlainOkRaw] = useState<Record<string, boolean>>(() => {
-    try { return JSON.parse(localStorage.getItem(plainKey) ?? "{}"); } catch { return {}; }
-  });
-  const setPlainOk = (fn: (p: Record<string, boolean>) => Record<string, boolean>) =>
-    setPlainOkRaw((p) => {
-      const next = fn(p);
-      try { localStorage.setItem(plainKey, JSON.stringify(next)); } catch { /* 저장이 막혀도 이번 화면에서는 동작 */ }
-      return next;
-    });
+  const [scan, setScan] = useState(false);
+  const [menu, setMenu] = useState(false);
   const [writeFor, setWriteFor] = useState<DailyNote | null>(null);
   const lastWrite = useRef<DailyNote | null>(null);
   if (writeFor) lastWrite.current = writeFor;
@@ -368,8 +358,8 @@ function Review({ notes }: { notes: DailyNote[] }) {
   const allSent = c.sent === notes.length;
   const hasChild = (n: DailyNote) => n.content.items.some((i) => i.key === "child");
   const flagged = notes.filter((n) => n.status === "needs_check");
-  const noRecord = notes.filter((n) => n.status === "draft" && !hasChild(n) && !plainOk[n.id]);
-  const clean = notes.filter((n) => n.status === "draft" && (hasChild(n) || plainOk[n.id]));
+  /* AI 검사를 통과한 알림장(draft). 훑어보기 시트에서 본문을 보고 한 번에 확인한다(보지 않고 넘기는 버튼은 두지 않는다) */
+  const clean = notes.filter((n) => n.status === "draft");
   const notReady = notes.filter((n) => n.status === "needs_check" || n.status === "draft").length;
 
   /* 한꺼번에 확인하는 API가 없어서 아이마다 PATCH를 차례로 부른다 */
@@ -389,6 +379,7 @@ function Review({ notes }: { notes: DailyNote[] }) {
     }
     setBusy(false);
     cleanLock.current = false;
+    setScan(false);
     toast({ kind: "ok", title: `${ok}명 알림장을 확인했어요` });
   };
 
@@ -484,10 +475,14 @@ function Review({ notes }: { notes: DailyNote[] }) {
         </div>
       </section>}
 
-      {!allSent && <CoverSummary photos={notes.find((note) => note.photos?.length)?.photos} />}
+      {!allSent && (
+        <div className="mt-2 flex justify-end">
+          <button type="button" onClick={() => setMenu(true)} className="inline-flex h-8 items-center gap-1 rounded-full px-2.5 text-footnote font-semibold text-ink2 active:scale-[.97]">대표 사진 · 다시 만들기 <span aria-hidden>⋯</span></button>
+        </div>
+      )}
 
       {blocked && !allSent && (
-        <section role="alert" className="mt-4 rounded-lg bg-danger-tint p-3 text-callout">
+        <section role="alert" className="mt-3 rounded-2xl bg-danger-tint p-3 text-callout">
           <b className="text-danger">보내기가 막혔어요</b>
           {blocked.length ? (
             <ul className="mt-1.5 grid gap-1 text-footnote text-ink">
@@ -509,101 +504,116 @@ function Review({ notes }: { notes: DailyNote[] }) {
         </section>
       )}
 
-      {!allSent && inputId && (
-        <div className="mt-3 flex items-center justify-between gap-2 px-1 text-footnote text-ink2">
-          {c.sent > 0 ? (
-            <span>보낸 알림장이 있어서 다시 만들 수 없어요</span>
-          ) : (
-            <>
-              <span>초안이 마음에 안 들면 확인하지 않은 아이만 다시 만들 수 있어요</span>
-              <SubButton small tone="gray" className="shrink-0 whitespace-nowrap" onClick={() => setRegenSheet(true)}>다시 만들기</SubButton>
-            </>
-          )}
-        </div>
-      )}
-
       {!allSent && flagged.length > 0 && (
         <>
           <Label right={<span>{flagged.length}명</span>}>먼저 확인할 아이</Label>
-          <ul className="overflow-hidden rounded-lg bg-card shadow-card">{flagged.map((n) => row(n, n.open_checks.map(checkTitle).join(" · ")))}</ul>
+          <ul className="overflow-hidden rounded-2xl bg-card shadow-card">{flagged.map((n) => row(n, n.open_checks.map(checkTitle).join(" · ")))}</ul>
         </>
       )}
 
-      {!allSent && noRecord.length > 0 && (
+      {!allSent && clean.length > 0 && (
         <>
-          <Label
-            right={
-              <span className="flex items-center gap-2">
-                {noRecord.length}명
-                <SubButton small tone="gray" onClick={() => setPlainOk((p) => ({ ...p, ...Object.fromEntries(noRecord.map((n) => [n.id, true])) }))}>
-                  모두 문제 없음으로 옮기기
-                </SubButton>
+          <Label right={<span>{clean.length}명</span>}>AI 검사 통과</Label>
+          <section className="rounded-2xl bg-card p-3 shadow-card">
+            <div className="flex items-center gap-2.5">
+              <span className="flex">
+                {clean.slice(0, 5).map((n, i) => (
+                  <span key={n.id} className={`rounded-full ring-2 ring-card ${i ? "-ml-2" : ""}`}>
+                    <ChildAvatar name={names[n.child_id] ?? "?"} photo={photos[n.child_id]} size={28} textClass="text-caption" />
+                  </span>
+                ))}
               </span>
-            }
-          >
-            반 활동만 작성된 아이
-          </Label>
-          <ul className="overflow-hidden rounded-lg bg-card shadow-card">
-            {noRecord.map((n) =>
-              row(
-                n,
-                "반 활동만 들어갔어요",
-                <span className="flex shrink-0 gap-1">
-                  <SubButton small onClick={() => setWriteFor(n)}>
-                    내용 추가
-                  </SubButton>
-                  <SubButton small tone="gray" onClick={() => setPlainOk((p) => ({ ...p, [n.id]: true }))}>
-                    문제 없음으로
-                  </SubButton>
-                </span>,
-              ),
-            )}
-          </ul>
+              <span className="min-w-0 truncate text-footnote text-ink2">
+                {clean.slice(0, 3).map((n) => names[n.child_id] ?? "아이").join(", ")}
+                {clean.length > 3 ? ` 외 ${clean.length - 3}명` : ""}
+              </span>
+            </div>
+            <SubButton tone="tint" className="mt-2.5 h-11 w-full" onClick={() => setScan(true)}>{clean.length}명 훑어보고 확인하기</SubButton>
+          </section>
         </>
       )}
 
-      {!allSent && (
+      {!allSent && c.ready > 0 && (
         <>
-          <Label right={<span>{clean.length}명</span>}>확인할 문제 없음</Label>
-          <section className="overflow-hidden rounded-lg bg-card shadow-card">
-            {showClean && <ul>{clean.map((n) => row(n, n.content.items.find((i) => i.key === "child")?.value ?? "반 활동만 들어갔어요"))}</ul>}
-            <div className={`flex items-center justify-between gap-2 px-3 py-2.5 ${showClean && clean.length ? "border-t border-sep" : ""}`}>
-              <button className="inline-flex min-h-9 items-center gap-1 text-footnote font-semibold text-ink2" onClick={() => setShowClean((v) => !v)} aria-expanded={showClean}>
-                {showClean ? "접기" : "펼쳐 보기"}
-                <Icon name={showClean ? "chevL" : "chevR"} className="size-3.5 rotate-90" />
-              </button>
-              {clean.length ? (
-                <SubButton onClick={confirmClean} disabled={busy}>
-                  {busy ? "확인하는 중…" : `${clean.length}명 모두 확인`}
-                </SubButton>
-              ) : (
-                <span className="text-caption font-bold text-lav">확인할 아이가 없어요</span>
-              )}
-            </div>
-          </section>
-          {c.ready > 0 && (
-            <>
-              <Label right={<span>{c.ready}명</span>}>확인함</Label>
-              <ul className="overflow-hidden rounded-lg bg-card shadow-card">{notes.filter((n) => n.status === "ready").map((n) => row(n, n.content.items.find((i) => i.key === "child")?.value ?? "반 활동만 들어갔어요"))}</ul>
-            </>
-          )}
+          <Label right={<span>{c.ready}명</span>}>확인함</Label>
+          <ul className="overflow-hidden rounded-2xl bg-card shadow-card">{notes.filter((n) => n.status === "ready").map((n) => row(n, n.content.items.find((i) => i.key === "child")?.value ?? "반 활동만 들어갔어요"))}</ul>
         </>
       )}
 
       {allSent && (
         <>
           <Label right={<span>{c.sent}명</span>}>보냈어요</Label>
-          <ul className="overflow-hidden rounded-lg bg-card shadow-card">{notes.map((n) => row(n, n.content.items.find((i) => i.key === "child")?.value ?? "반 활동만 들어갔어요"))}</ul>
+          <ul className="overflow-hidden rounded-2xl bg-card shadow-card">{notes.map((n) => row(n, n.content.items.find((i) => i.key === "child")?.value ?? "반 활동만 들어갔어요"))}</ul>
         </>
       )}
 
+      {/* 보내기는 반 전체 한 번(서버 409 NOTE_BATCH_BLOCKED, 기획서 AC-04). 남은 아이를 버튼 바로 위에 보여 준다 (12/02 시안 4A) */}
       {!allSent && (
-        <Dock reason={notReady ? `아직 확인 안 한 알림장 ${notReady}개` : `${notes.length}명 모두 확인했어요`} reasonIcon={notReady ? "lock" : "check"}>
+        <Dock reason={notReady ? undefined : `${notes.length}명 모두 확인했어요`} reasonIcon="check">
+          {notReady > 0 && (
+            <div className="mb-2 rounded-2xl bg-card px-3 py-2 shadow-card">
+              <b className="text-footnote">{notReady}명만 남았어요</b>
+              <ul className="mt-1 grid gap-0.5">
+                {[...flagged, ...clean].slice(0, 3).map((n) => (
+                  <li key={n.id}>
+                    {n.status === "draft" ? (
+                      <button type="button" onClick={() => setScan(true)} className="flex w-full items-center gap-2 py-1 text-left text-footnote">
+                        <b>{names[n.child_id] ?? "아이"}</b>
+                        <span className="min-w-0 flex-1 truncate text-ink2">훑어보고 확인해 주세요</span>
+                        <Icon name="chevR" className="size-3.5 text-ink2" />
+                      </button>
+                    ) : (
+                      <Link to={`/teacher/notes/${n.id}`} className="flex items-center gap-2 py-1 text-footnote">
+                        <b>{names[n.child_id] ?? "아이"}</b>
+                        <span className="min-w-0 flex-1 truncate text-ink2">{n.open_checks.map(checkTitle).join(" · ")}</span>
+                        <Icon name="chevR" className="size-3.5 text-ink2" />
+                      </Link>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
           <PrimaryButton disabled={!!notReady} onClick={() => setSheet(true)}>
-            {notes.length}명에게 한 번에 보내기
+            {notes.length}명에게 보내기
           </PrimaryButton>
         </Dock>
       )}
+
+      {/* 통과한 아이 훑어보기 (12/02 시안 2A): 본문을 보고 한 번에 확인, 고칠 아이는 눌러서 들어간다 */}
+      <Sheet open={scan} onClose={() => setScan(false)} title={`AI 검사 통과 ${clean.length}명 훑어보기`}>
+        <p className="-mt-1 text-footnote text-ink2">아이마다 반 활동과 그 아이 내용이 들어갔어요. 고칠 아이는 눌러 주세요.</p>
+        <ul className="grid max-h-[52dvh] gap-2 overflow-auto">
+          {clean.map((n) => {
+            const own = n.content.items.find((i) => i.key === "child")?.value;
+            const day = n.content.items.find((i) => i.key === "day")?.value;
+            return (
+              <li key={n.id} className="rounded-xl border border-sep p-3">
+                <Link to={`/teacher/notes/${n.id}`} className="flex items-center gap-2">
+                  <ChildAvatar name={names[n.child_id] ?? "?"} photo={photos[n.child_id]} size={26} textClass="text-caption" />
+                  <b className="flex-1 text-callout">{names[n.child_id] ?? "아이"}</b>
+                  <span className="text-caption font-semibold text-accent-ink">고치기 ›</span>
+                </Link>
+                <p className="mt-1.5 line-clamp-2 text-footnote">{noMd(own ?? day ?? "")}</p>
+                {!own && (
+                  <button type="button" onClick={() => setWriteFor(n)} className="mt-1 text-caption font-semibold text-accent-ink">반 활동만 들어갔어요 · 내용 추가</button>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+        <PrimaryButton loading={busy} disabled={!clean.length} onClick={confirmClean}>{clean.length}명 확인했어요</PrimaryButton>
+      </Sheet>
+
+      {/* 대표 사진·다시 만들기는 할 일 사이에서 빼서 메뉴로 (12/02 시안 1A) */}
+      <Sheet open={menu} onClose={() => setMenu(false)} title="대표 사진 · 다시 만들기">
+        <CoverSummary photos={notes.find((note) => note.photos?.length)?.photos} />
+        {inputId && (c.sent > 0 ? (
+          <p className="text-footnote text-ink2">보낸 알림장이 있어서 다시 만들 수 없어요</p>
+        ) : (
+          <SubButton tone="gray" className="h-11 w-full" onClick={() => { setMenu(false); setRegenSheet(true); }}>확인하지 않은 아이만 다시 만들기</SubButton>
+        ))}
+      </Sheet>
 
       {/* A-07 일괄 발송 시트 */}
       <Sheet open={sheet} onClose={() => setSheet(false)} title={`${notes.length}명에게 한 번에 보내기`}>
