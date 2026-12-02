@@ -17,6 +17,17 @@
   --home-lav-tint: #ede9ff;
   --home-lav-ink: #5a4fd8;
   --home-blue-tint: #e4ecff;
+  /* 기능마다 한 가지 색 (라이트 A) */
+  --home-hero-bg: #e4ecff;
+  --home-hero-fg: var(--ink);
+  --home-hero-sub: var(--ink2);
+  --home-hero-pill: #ffffff;
+  --home-hero-pill-fg: #2440c8;
+  --home-t-photo: #deeaff;
+  --home-t-meal: #fff4db;
+  --home-t-busy: #eeeaff;
+  --home-t-cons: #e1f4ec;
+  --home-chip: rgba(255, 255, 255, 0.78);
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .teacher-home {
@@ -42,6 +53,16 @@
     --home-lav-tint: #322e4a;
     --home-lav-ink: #c6beff;
     --home-blue-tint: #26304a;
+    --home-hero-bg: linear-gradient(160deg, #3d63f2, #2440c8);
+    --home-hero-fg: #ffffff;
+    --home-hero-sub: rgba(255, 255, 255, 0.85);
+    --home-hero-pill: rgba(255, 255, 255, 0.95);
+    --home-hero-pill-fg: #2440c8;
+    --home-t-photo: #26304a;
+    --home-t-meal: #3a3322;
+    --home-t-busy: #322e4a;
+    --home-t-cons: #23392f;
+    --home-chip: rgba(255, 255, 255, 0.07);
   }
 }
 :root[data-theme="dark"] .teacher-home {
@@ -67,4 +88,14 @@
   --home-lav-tint: #322e4a;
   --home-lav-ink: #c6beff;
   --home-blue-tint: #26304a;
+  --home-hero-bg: linear-gradient(160deg, #3d63f2, #2440c8);
+  --home-hero-fg: #ffffff;
+  --home-hero-sub: rgba(255, 255, 255, 0.85);
+  --home-hero-pill: rgba(255, 255, 255, 0.95);
+  --home-hero-pill-fg: #2440c8;
+  --home-t-photo: #26304a;
+  --home-t-meal: #3a3322;
+  --home-t-busy: #322e4a;
+  --home-t-cons: #23392f;
+  --home-chip: rgba(255, 255, 255, 0.07);
 }

@@ -96,14 +96,14 @@ export function TeacherHome() {
 
       <div className="mx-auto max-w-[680px] px-4 pt-3">
         {/* 메인 카드: 인사와 원 일정(가정통신문은 원 일정 안). 버디가 카드 위로 걸친다(EEO 레퍼런스) */}
-        <section className="relative mt-7 rounded-[30px] bg-[var(--home-blue-tint)] px-5 pb-5 pt-5">
+        <section className="relative mt-7 rounded-[30px] px-5 pb-5 pt-5 text-[var(--home-hero-fg)] [background:var(--home-hero-bg)]">
           <Buddy face="hello" className="pointer-events-none absolute -top-11 right-2 size-[112px] drop-shadow-[0_10px_14px_rgba(20,40,110,.18)]" />
-          <p className="text-caption font-bold text-ink2">{dateLabel(date)} · {CLASS_NAME}</p>
+          <p className="text-caption font-bold text-[var(--home-hero-sub)]">{dateLabel(date)} · {CLASS_NAME}</p>
           <h1 className="mt-1 max-w-[64%] font-display text-[24px] font-bold leading-snug">
             {greet()}, {teacherName(user?.display_name)}
           </h1>
-          <p className="mt-1 max-w-[64%] text-footnote text-ink2">오늘 우리 반의 하루를 확인해요.</p>
-          <Link to="/teacher/calendar" className="mt-3.5 inline-flex h-9 items-center rounded-full bg-card px-3.5 text-footnote font-bold text-accent-ink active:scale-[.97]">
+          <p className="mt-1 max-w-[64%] text-footnote text-[var(--home-hero-sub)]">오늘 우리 반의 하루를 확인해요.</p>
+          <Link to="/teacher/calendar" className="mt-3.5 inline-flex h-9 items-center rounded-full bg-[var(--home-hero-pill)] px-3.5 text-footnote font-bold text-[var(--home-hero-pill-fg)] active:scale-[.97]">
             원 일정 · 가정통신문
           </Link>
         </section>
@@ -210,9 +210,9 @@ function PhotoAndFeed({ cid, date, orgId }: { cid?: string; date: string; orgId?
       <b className="shrink-0 text-accent-ink">열기 ›</b>
     </Link>
   );
-  if (!SHOW_OPTIONAL_FEATURES) return <div className="rounded-[24px] bg-card px-4 py-3.5 shadow-card">{feedLine}</div>;
+  if (!SHOW_OPTIONAL_FEATURES) return <div className="rounded-[24px] bg-[var(--home-t-photo)] px-4 py-3.5">{feedLine}</div>;
   return (
-    <section aria-label="사진·원 소식" className="relative mt-4 rounded-[26px] bg-card p-4 shadow-card">
+    <section aria-label="사진·원 소식" className="relative mt-4 rounded-[26px] bg-[var(--home-t-photo)] p-4">
       <Buddy face="guide" className="pointer-events-none absolute -top-9 right-3.5 size-[70px]" />
       <h3 className="font-display text-headline font-bold">사진·원 소식</h3>
       <p className="mt-0.5 text-footnote text-ink2">{items.length ? `오늘 사진 ${items.length}장${faces ? ` · 확인할 얼굴 ${faces}` : ""}` : "오늘 올린 사진이 없어요"}</p>
@@ -227,12 +227,12 @@ function PhotoAndFeed({ cid, date, orgId }: { cid?: string; date: string; orgId?
         </ul>
       )}
       <div className="mt-2.5 grid grid-cols-2 gap-2">
-        <Link to="/teacher/photos" className="flex items-center gap-2 rounded-2xl bg-g p-2.5 text-footnote font-bold active:scale-[.98]">
-          <span className="grid size-8 shrink-0 place-items-center rounded-xl bg-[var(--home-blue-tint)] text-accent-ink"><Icon name="photo" className="size-[18px]" /></span>
+        <Link to="/teacher/photos" className="flex items-center gap-2 rounded-2xl bg-[var(--home-chip)] p-2.5 text-footnote font-bold active:scale-[.98]">
+          <span className="grid size-8 shrink-0 place-items-center rounded-xl bg-card text-accent-ink"><Icon name="photo" className="size-[18px]" /></span>
           {items.length ? "사진 정리" : "사진 올리기"}
         </Link>
-        <Link to="/teacher/photos" className="flex items-center gap-2 rounded-2xl bg-g p-2.5 text-footnote font-bold active:scale-[.98]">
-          <span className="grid size-8 shrink-0 place-items-center rounded-xl bg-[var(--home-mint-tint)] text-[var(--home-mint-ink)]"><Icon name="check" className="size-4" /></span>
+        <Link to="/teacher/photos" className="flex items-center gap-2 rounded-2xl bg-[var(--home-chip)] p-2.5 text-footnote font-bold active:scale-[.98]">
+          <span className="grid size-8 shrink-0 place-items-center rounded-xl bg-card text-[var(--home-mint-ink)]"><Icon name="check" className="size-4" /></span>
           가정에 보내기{unsent ? ` ${unsent}` : ""}
         </Link>
       </div>
@@ -245,7 +245,7 @@ function PhotoAndFeed({ cid, date, orgId }: { cid?: string; date: string; orgId?
 function MealTile({ date }: { date: string }) {
   const meal = useNextMeal(date).data;
   return (
-    <Link to="/teacher/class" className="flex min-h-[132px] flex-col rounded-[24px] bg-card p-4 shadow-card active:scale-[.98]">
+    <Link to="/teacher/class" className="flex min-h-[132px] flex-col rounded-[24px] bg-[var(--home-t-meal)] p-4 active:scale-[.98]">
       <h3 className="font-display text-headline font-bold">{meal && !meal.today ? `${meal.label} 식단` : "오늘 식단"}</h3>
       {meal ? (
         <div className="mt-2 grid gap-1.5">
@@ -261,7 +261,7 @@ function MealTile({ date }: { date: string }) {
 
 function MealLine({ label, text }: { label: string; text: string }) {
   return (
-    <p className="flex gap-1.5 rounded-xl bg-g px-2.5 py-2 text-footnote">
+    <p className="flex gap-1.5 rounded-xl bg-[var(--home-chip)] px-2.5 py-2 text-footnote">
       <b className="shrink-0">{label}</b>
       <span className="min-w-0 truncate text-ink2">{text}</span>
     </p>
@@ -273,14 +273,14 @@ function BusyTile({ date }: { date: string }) {
   const today = (q.data ?? []).filter((b) => kstDay(b.start_at) === date).sort((a, b) => a.start_at.localeCompare(b.start_at));
   const first = today[0];
   return (
-    <Link to="/teacher/busy" className="relative flex min-h-[132px] flex-col rounded-[24px] bg-card p-4 shadow-card active:scale-[.98]">
+    <Link to="/teacher/busy" className="relative flex min-h-[132px] flex-col rounded-[24px] bg-[var(--home-t-busy)] p-4 active:scale-[.98]">
       <h3 className="font-display text-headline font-bold">바쁜 시간</h3>
       <p className="mt-0.5 text-footnote leading-snug text-ink2">{first ? "오늘 상담 받지 않는 시간" : "상담 받을 수 없는 시간을 정해요"}</p>
       <p className="mt-auto pr-12 text-callout font-bold leading-snug">
         {first ? `${kstHm(first.start_at)}–${kstHm(first.end_at)} ${BUSY_LABEL[first.kind]}` : "오늘 설정한 시간이 없어요"}
         {today.length > 1 && <span className="block text-caption font-semibold text-ink2">외 {today.length - 1}개</span>}
       </p>
-      <span aria-hidden className="absolute bottom-3 right-3 grid size-10 place-items-center rounded-xl bg-[var(--home-lav-tint)] text-[var(--home-lav-ink)]">
+      <span aria-hidden className="absolute bottom-3 right-3 grid size-10 place-items-center rounded-xl bg-[var(--home-chip)] text-[var(--home-lav-ink)]">
         <Icon name="hourglass" className="size-5" />
       </span>
     </Link>
@@ -292,7 +292,7 @@ function ConsentRow({ cid }: { cid?: string }) {
   const all = q.data ?? [];
   const done = all.filter((c) => c.complete).length;
   return (
-    <Link to="/teacher/class-consents" className="col-span-2 flex items-center justify-between gap-3 rounded-[24px] bg-card px-4 py-3.5 shadow-card active:scale-[.99]">
+    <Link to="/teacher/class-consents" className="col-span-2 flex items-center justify-between gap-3 rounded-[24px] bg-[var(--home-t-cons)] px-4 py-3.5 active:scale-[.99]">
       <span className="min-w-0">
         <h3 className="font-display text-headline font-bold">보호자 동의 현황</h3>
         <span className="block text-footnote text-ink2">{all.length && done < all.length ? `아직 ${all.length - done}명이 남았어요` : "필수 동의를 마친 아이"}</span>
