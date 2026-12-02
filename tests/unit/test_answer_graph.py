@@ -16,10 +16,12 @@ class Writer:
         self.answer = answer
         self.calls = 0
         self.system = ""
+        self.payloads = []
 
     def json(self, system, user):
         self.calls += 1
         self.system = system
+        self.payloads.append(json.loads(user))
         if isinstance(self.answer, Exception):
             raise self.answer
         return self.answer
@@ -297,6 +299,49 @@ def test_checker_bad_format_twice_goes_to_teacher():
     checker = Checker([{"passed": True}])
     result = draft_answer("겨울방학", search, Writer(answer()), checker)
     assert result["text"] == NO_ANSWER and result["no_evidence"] and checker.calls == 2
+
+
+def test_writer_wrong_safety_flag_type_retries_then_falls_back():
+    writer = Writer({"text": "확인했어요.", "evidence": [], "no_evidence": "false"})
+    result = draft_answer("겨울방학", search, writer, Checker())
+    assert writer.calls == 2 and result["text"] == NO_ANSWER
+
+
+def test_writer_unhashable_evidence_source_uses_existing_quote_retry():
+    writer = Writer({"text": "12월 24일부터예요.", "evidence": [{"source": [], "quote": "12월 24일부터"}]})
+    result = draft_answer("겨울방학", search, writer, Checker())
+    assert writer.calls == 3 and result["text"] == NO_ANSWER
+
+
+def test_answer_masks_user_context_but_keeps_official_document_phone():
+    phone = "010-1234-5678"
+    chunk = {**CHUNK, "content": f"문의 답 {phone}", "document_title": f"연락 {phone}"}
+    writer = Writer({"text": "확인했어요.", "evidence": [{"chunk_id": 1, "quote": f"문의 답 {phone}"}]})
+    checker = Checker()
+    result = draft_answer(f"연락 {phone}", lambda kind, query: [chunk] if kind == "notice" else [], writer, checker,
+                          memories=[{"content": f"지난 대화 {phone}"}], prior_answer={"text": f"안내 {phone}"},
+                          preferences=[{"note": phone}], child_notes=[{"text": phone}])
+    assert result["evidence"] and result["check_result"]["passed"]
+    for sent in (writer.payloads[0], checker.payloads[0]):
+        assert sent["chunks"][0]["content"] == chunk["content"]
+        assert sent["question"] == "연락 [전화번호]"
+    assert checker.payloads[0]["evidence"][0]["quote"] == f"문의 답 {phone}"
+    for field in ("memories", "prior_answer", "preferences", "child_notes"):
+        assert phone not in json.dumps(writer.payloads[0][field], ensure_ascii=False)
+
+
+def test_answer_masks_personal_care_request_chunk_before_models():
+    phone = "010-1234-5678"
+    chunk = {"chunk_id": None, "source": "care_request", "request_id": "r1", "request_date": "2026-11-27",
+             "title": "보호자 요청", "content": f"보호자 연락 {phone}", "score": 1.0}
+    writer = Writer({"text": "연락을 확인했어요.", "evidence": [
+        {"chunk_id": None, "source": "care_request", "request_id": "r1", "quote": "보호자 연락 [전화번호]"}]})
+    checker = Checker()
+    result = draft_answer("연락", lambda kind, query: [chunk] if kind == "notice" else [], writer, checker)
+    assert result["evidence"] and result["check_result"]["passed"]
+    for sent in (writer.payloads[0], checker.payloads[0]):
+        assert phone not in json.dumps(sent, ensure_ascii=False)
+        assert sent["chunks"][0]["content"] == "보호자 연락 [전화번호]"
 
 
 LINES = {"chunk_id": 2, "content": "1. 아침 체온이 37.5℃ 이상이면 등원하지 않습니다.\n2. 열이 내려도 하루는 쉽니다.\n"

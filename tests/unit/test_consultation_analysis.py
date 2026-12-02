@@ -2,6 +2,7 @@
 
 from dataclasses import replace
 from datetime import datetime
+import json
 from types import SimpleNamespace
 from uuid import uuid4
 
@@ -45,3 +46,19 @@ def test_consultation_transcription_and_masked_summary(monkeypatch, tmp_path):
     monkeypatch.setenv("LLM_MODEL_TRANSCRIBE", "[TEST] custom-transcriber")
     analysis.transcribe(path, stub=False)
     assert calls[-1]["model"] == "[TEST] custom-transcriber"
+
+
+def test_direct_consultation_summary_masks_transcript(monkeypatch):
+    sent = []
+
+    class Summary:
+        def __init__(self, role):
+            assert role == "DOCUMENT"
+
+        def json(self, system, user):
+            sent.append(json.loads(user))
+            return {"summary": "가상 요약"}
+
+    monkeypatch.setattr(analysis, "OpenAIModel", Summary)
+    analysis.summarize("보호자 010-1234-5678", stub=False, day=datetime.now(KST).date())
+    assert sent[0]["transcript"] == "보호자 [전화번호]"
