@@ -843,6 +843,7 @@ T12 화면 지도에 나온 화면들이 조회 응답에서 쓰는 칸을 여�
 | `user` | 응답 | object/null | 항상 | 로그인에서만 null 가능 | `id`·`role`·`display_name`·`org_id`·`classroom_ids[]` | 역할은 `parent`·`teacher`·`director` |
 | `user.consents_complete` | 응답 | boolean | 항상 | 불가 | 현재 약관 판의 전 항목 완료 여부 | [제안] 동의 화면 진입 판단, 로그인·내 정보 모두 포함 |
 | `user.classroom_ids[]`·`children[]` | 응답 | 목록 | 항상 | 빈 목록 가능 | 역할별 값·아이 객체 모양은 3.7 참고 | 담임은 반, 학부모는 아이; 나머지는 빈 목록 |
+| `user.classrooms[]` | 로그인·내 정보 응답 | object[] | 항상 | 빈 목록 가능 | `{id: UUID, name: string}`, `classroom_ids`와 같은 반들 | 담임만 현재 담당 반의 ID·이름. 대체 담임은 배정 기간 안인 반만, 학부모·원장은 빈 목록 |
 
 | `account_token`·`account` | 로그인 응답 | string/null·object/null | 항상 | 시연 아이디는 null | 계정은 `id,phone,display_name` | 소속 없는 사람도 계정 토큰을 받아요 |
 | `memberships[]` | 로그인·내 정보 응답 | 목록 | 항상 | 빈 목록 가능 | `user_id,org_id,org_name,role` | 활성 소속, 최근 사용 순 |
@@ -852,10 +853,10 @@ T12 화면 지도에 나온 화면들이 조회 응답에서 쓰는 칸을 여�
 POST /api/v1/auth/login
 {"login_id": "parent01", "password": "demo1234"}
 HTTP/1.1 200 OK
-{"user": {"id": "00000000-0000-4000-8000-000000000401", "role": "parent", "display_name": "하늘이 보호자", "org_id": "00000000-0000-4000-8000-000000000001", "classroom_ids": [], "consents_complete": true}, "children": [{"id": "00000000-0000-4000-8000-000000000501", "display_name": "하늘", "classroom_id": "00000000-0000-4000-8000-000000000101", "birth_date": "2022-01-01", "profile_photo": null}], "access_token": "…", "token_type": "bearer", "memberships": [{"user_id": "00000000-0000-4000-8000-000000000401", "org_id": "00000000-0000-4000-8000-000000000001", "org_name": "가상 햇살유치원", "role": "parent"}], "account_token": null, "account": null}
+{"user": {"id": "00000000-0000-4000-8000-000000000401", "role": "parent", "display_name": "하늘이 보호자", "org_id": "00000000-0000-4000-8000-000000000001", "classroom_ids": [], "classrooms": [], "consents_complete": true}, "children": [{"id": "00000000-0000-4000-8000-000000000501", "display_name": "하늘", "classroom_id": "00000000-0000-4000-8000-000000000101", "birth_date": "2022-01-01", "profile_photo": null}], "access_token": "…", "token_type": "bearer", "memberships": [{"user_id": "00000000-0000-4000-8000-000000000401", "org_id": "00000000-0000-4000-8000-000000000001", "org_name": "가상 햇살유치원", "role": "parent"}], "account_token": null, "account": null}
 GET /api/v1/me
 HTTP/1.1 200 OK
-{"user": {"id": "00000000-0000-4000-8000-000000000401", "role": "parent", "display_name": "하늘이 보호자", "org_id": "00000000-0000-4000-8000-000000000001", "classroom_ids": [], "consents_complete": true}, "children": [{"id": "00000000-0000-4000-8000-000000000501", "display_name": "하늘", "classroom_id": "00000000-0000-4000-8000-000000000101", "birth_date": "2022-01-01", "profile_photo": null}], "memberships": [{"user_id": "00000000-0000-4000-8000-000000000401", "org_id": "00000000-0000-4000-8000-000000000001", "org_name": "가상 햇살유치원", "role": "parent"}]}
+{"user": {"id": "00000000-0000-4000-8000-000000000401", "role": "parent", "display_name": "하늘이 보호자", "org_id": "00000000-0000-4000-8000-000000000001", "classroom_ids": [], "classrooms": [], "consents_complete": true}, "children": [{"id": "00000000-0000-4000-8000-000000000501", "display_name": "하늘", "classroom_id": "00000000-0000-4000-8000-000000000101", "birth_date": "2022-01-01", "profile_photo": null}], "memberships": [{"user_id": "00000000-0000-4000-8000-000000000401", "org_id": "00000000-0000-4000-8000-000000000001", "org_name": "가상 햇살유치원", "role": "parent"}]}
 ```
 
 | HTTP | `code` | 조건 |
@@ -1685,6 +1686,8 @@ DB 그래프 실행은 writer·checker를 부르기 직전마다 입력 행의 `
 | 36 `POST /requests/{request_id}/care-decisions` | `{decision:"confirm"|"complete"|"reject", version:1, pickup_guardian_id?:UUID, reason_text?:string, result_line?:string}` 형식이다. version은 필수이며 양의 정수다. result_line(200자 이하)은 complete에만 받는다. | 200 `{request:{id,status},care:CareOut}`. 배정 기간 안의 담임과 같은 기관 원장만 실제 확인을 기록할 수 있다. |
 | 50 `POST /requests/{request_id}/cancel` | 본문 없이 호출한다. | 200 `{request:{id,status},care:CareOut}`. 자기 투약·귀가 요청만 가능하며 completed·rejected면 409다. |
 | 51 `PATCH /requests/{request_id}/care` | version(양의 정수)과 고칠 투약/인계자 칸을 하나 이상 보낸다. 생략한 칸은 유지하고 null은 비운다. | 200 `{request:{id,status},care:CareOut}`. 자기 요청의 received·assigned에서만 가능하다. |
+
+`GET /care-requests`의 `items[].medication_time`은 상세 `CareOut.medication_time`과 같은 string 또는 null이며, 투약 시간이 없거나 귀가 요청이면 null이다.
 
 등록 인계자는 같은 기관·같은 아이의 child_guardians에 연결된 활성 학부모 계정이다. 요청에 UUID를 명시했으면 접수할 때와 새로 confirm할 때 검사하고, 틀린 UUID는 422 VALIDATION_FAILED다. 등록 인계자로 확인하면 확인 당시의 UUID·이름·관계를 이력에 보존하므로, 그 뒤 계정이 비활성되거나 아이 연결이 해제되어도 complete를 막지 않는다. 등록 인계자의 confirm·complete에는 같은 pickup_guardian_id를 다시 보내고, 미등록이면 생략한다. reject는 인계자 UUID를 다시 요구하지 않는다. 현장 신원 확인은 교직원이 맡는다.
 

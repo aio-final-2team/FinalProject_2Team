@@ -114,7 +114,7 @@ def listing(user, classroom_id, status, page, size, sort):
                            "status_label": staff_label(r.status, r.type,
                                                        cancelled_by_parent=current["cancelled_by_parent"]), "updated_at": r.updated_at,
                            **{k: v for k, v in current.items()
-                              if k in ("version", "unregistered_pickup", "missing_fields", "result_line")},
+                              if k in ("version", "unregistered_pickup", "missing_fields", "result_line", "medication_time")},
                            "intent": request_intent(r.type, r.intent),
                            "next_action": "confirm" if r.status == "received" else "complete" if r.status == "assigned" else None}
                           for r in rows[(page-1)*size:page*size] for current in (view(r),)],
