@@ -8,6 +8,7 @@ type Missed = {
   post_count: number;
   summary: string[];
   status: "ok" | "empty" | "summary_failed";
+  conflicts: { meetup_id: string; title: string; slot_id: string; start_at: string; end_at: string; events: { title: string }[] }[];
 };
 type Slot = { id: string; start_at: string; end_at: string };
 type Meetup = {
@@ -19,6 +20,7 @@ type Meetup = {
   fixed_slot_id: string | null;
   slots: Slot[];
   attendance_count: number;
+  attendees: string[];
   notice: string | null;
 };
 type Attendance = "yes" | "no";
@@ -111,6 +113,12 @@ export function ClassCommunity({ classroomId, viewerId }: { classroomId: string;
               <Button type="button" variant="tinted" className="mt-3" loading={markRead.isPending} disabled={missed.isFetching || missed.isError} onClick={() => markRead.mutate()}>다 봤어요</Button>
               {markRead.isError && <p role="alert" className="mt-2 text-danger">읽음으로 표시하지 못했어요. 다시 눌러 주세요.</p>}
             </> : <p className="text-ink2">아직 보지 않은 글이 없어요.</p>)}
+            {missed.data && missed.data.conflicts.length > 0 && <div className="mt-3 rounded-md bg-tint p-3">
+              <b>모임과 원 일정이 겹쳐요</b>
+              <ul className="mt-2 grid gap-2">{missed.data.conflicts.map((conflict) => <li key={`${conflict.meetup_id}-${conflict.slot_id}`}>
+                반 모임 ‘{conflict.title}’ {slotDate.format(new Date(conflict.start_at))}이 원 일정 ‘{conflict.events[0]?.title ?? "원 일정"}’과 겹쳐요.
+              </li>)}</ul>
+            </div>}
           </QueryState>
         </div>}
       </details>
@@ -214,6 +222,7 @@ function MeetupCard({ meetup, classroomId, viewerId }: { meetup: Meetup; classro
       </ul>}
       {meetup.status !== "cancelled" && <div className="mt-3 grid gap-2 border-t border-line pt-3">
         <p className="text-ink2">참석 {meetup.attendance_count}명</p>
+        {meetup.attendees.length > 0 && <p className="text-ink2">참석: {meetup.attendees.join(", ")}</p>}
         <div className="flex flex-wrap gap-2">
           <Button type="button" size="sm" disabled={rsvp.isPending || savedAttendance === "yes"} onClick={() => rsvp.mutate("yes")}>참석할게요</Button>
           <Button type="button" size="sm" variant="gray" disabled={rsvp.isPending || savedAttendance === "no"} onClick={() => rsvp.mutate("no")}>이번엔 어려워요</Button>
