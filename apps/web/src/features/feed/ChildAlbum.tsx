@@ -14,6 +14,7 @@ import { StateView } from "@/components/StateView";
 import { useToast } from "@/components/Toast";
 import { nameI } from "@/domain/notes";
 import { PhotoViewer } from "./parts";
+import { GrowthVideoCard } from "./GrowthVideoCard";
 
 type Me = { children: { id: string; display_name: string; classroom_id: string; profile_photo?: ProfilePhoto }[] };
 type Group = { post: Post; photos: Photo[] };
@@ -152,10 +153,7 @@ export function ChildAlbum({ embedded = false }: { embedded?: boolean }) {
             </div>
           )}
 
-          {SHOW_OPTIONAL_FEATURES && <section aria-label="성장 앨범" className="mt-8 rounded-lg bg-tint p-4">
-            <p className="flex items-center gap-2 text-callout font-bold">{nameI(name)}의 1년<span className="rounded-full bg-card px-2 py-0.5 text-caption font-semibold text-ink2">준비 중</span></p>
-            <p className="mt-1 text-footnote text-ink2">성장 영상과 앨범은 준비 중이에요.</p>
-          </section>}
+          {SHOW_OPTIONAL_FEATURES && kid && <GrowthVideoCard key={kid.id} childId={kid.id} viewerId={user?.id} childName={name} />}
         </div>
       </QueryState>
 
