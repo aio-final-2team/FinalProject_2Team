@@ -14,6 +14,8 @@ import { loadCompose } from "@/features/notes/composeDraft";
 import { AuthPhoto } from "@/components/AuthPhoto";
 import { Buddy, MainLogo } from "@/components/Brand";
 import "./teacherHome.css";
+/* 카드 안 평면 버디: 3D 버디 몸 색(가운데 톤 #7A99F1)에 맞춘 선생님 홈 전용 색. 학부모 화면 평면 버디는 그대로 */
+import buddyGuideSoft from "@/assets/brand/flat-soft/buddy-flat-guide.svg";
 import { BellLink } from "@/components/BellLink";
 import { Icon } from "@/components/Icon";
 import { QueryState } from "@/components/QueryState";
@@ -213,7 +215,7 @@ function PhotoAndFeed({ cid, date, orgId }: { cid?: string; date: string; orgId?
   if (!SHOW_OPTIONAL_FEATURES) return <div className="rounded-[24px] bg-[var(--home-t-photo)] px-4 py-3.5">{feedLine}</div>;
   return (
     <section aria-label="사진·원 소식" className="relative mt-4 rounded-[26px] bg-[var(--home-t-photo)] p-4">
-      <Buddy face="guide" small className="pointer-events-none absolute -top-9 right-3.5 size-[64px]" />
+      <img src={buddyGuideSoft} alt="" draggable={false} className="pointer-events-none absolute -top-9 right-3.5 size-[64px]" />
       <h3 className="font-display text-headline font-bold">사진·원 소식</h3>
       <p className="mt-0.5 text-footnote text-ink2">{items.length ? `오늘 사진 ${items.length}장${faces ? ` · 확인할 얼굴 ${faces}` : ""}` : "오늘 올린 사진이 없어요"}</p>
       {items.length > 0 && (
