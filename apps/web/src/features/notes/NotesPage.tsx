@@ -21,6 +21,7 @@ import { ActivityCard } from "./compose/ActivityCard";
 import { CoverCard } from "./compose/CoverCard";
 import { PhotosCard } from "./compose/PhotosCard";
 import { StepCard, StepChips } from "./compose/ui";
+import { CoverSummary } from "./compose/CoverSummary";
 import { SHOW_OPTIONAL_FEATURES } from "@/config/features";
 import { RecordSheet } from "@/features/records/RecordSheet";
 import { useRecords } from "@/features/records/store";
@@ -482,6 +483,8 @@ function Review({ notes }: { notes: DailyNote[] }) {
           )}
         </div>
       </section>}
+
+      {!allSent && <CoverSummary photos={notes.find((note) => note.photos?.length)?.photos} />}
 
       {blocked && !allSent && (
         <section role="alert" className="mt-4 rounded-lg bg-danger-tint p-3 text-callout">

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { ApiError } from "@/api/client";
 import { useClassPhotos } from "@/api/classPhotos";
 import type { NoteActivity } from "@/api/notes";
@@ -19,18 +19,19 @@ export function ActivityCard({ cid, date, photoIds, items, setItems, manual, set
   const suggest = useSuggestActivities(cid, date, manual);
   const { day } = useClassPhotos(cid, date);
   const [pick, setPick] = useState<number[]>([]);
-  const [sure, setSure] = useState<number[]>([]); /* 선생님이 '맞아요'로 확인한 후보 */
   const [note, setNote] = useState("");
+  const [folded, setFolded] = useState(false); /* 넣은 뒤에는 후보 목록을 접는다 */
+  const [added, setAdded] = useState(0);
+  const listRef = useRef<HTMLDivElement>(null);
   const cands = suggest.data?.activities ?? [];
   const chosen = pick.map((i) => cands[i]).filter(Boolean);
-  const unsure = pick.filter((i) => cands[i] && !cands[i].confirmed && !sure.includes(i));
   const photoOf = (id: string) => day.data?.items.find((p) => p.id === id);
   const failMsg = suggest.error instanceof ApiError && suggest.error.status === 403 ? suggest.error.message : "지금은 활동을 찾지 못했어요. 잠시 뒤 다시 해 보거나 직접 적어 주세요.";
 
   const find = () => {
     setPick([]);
-    setSure([]);
     setNote("");
+    setFolded(false);
     suggest.mutate(photoIds);
   };
   const insert = () => {
@@ -45,18 +46,23 @@ export function ActivityCard({ cid, date, photoIds, items, setItems, manual, set
     setNote("");
     setItems((cur) => [...cur, ...add]);
     setPick([]);
-    setSure([]);
+    setAdded(add.length);
+    setFolded(true);
+    requestAnimationFrame(() => listRef.current?.scrollIntoView({ behavior: "smooth", block: "center" }));
   };
 
   return (
     <StepCard id="step-activity" title="오늘 활동" tag="필수" tone="req" sub={SHOW_OPTIONAL_FEATURES && photoIds.length ? "사진에서 찾은 활동이에요. 쓸 것을 골라 주세요." : "오늘 반에서 한 활동을 적어 주세요. 모든 아이 초안의 첫 문장이 돼요."}>
       {SHOW_OPTIONAL_FEATURES && (
         <>
-          {!suggest.data && !suggest.isPending && !suggest.isError && (
-            <Button type="button" variant="tinted" className="w-full" disabled={!photoIds.length} onClick={find}>
-              {photoIds.length ? `사진 ${photoIds.length}장에서 활동 찾기` : "사진을 올리면 활동을 찾아 드려요"}
-            </Button>
-          )}
+          {!suggest.data && !suggest.isPending && !suggest.isError &&
+            (photoIds.length ? (
+              <Button type="button" variant="tinted" className="w-full" onClick={find}>
+                사진 {photoIds.length}장에서 활동 찾기
+              </Button>
+            ) : (
+              <p className="text-footnote text-ink2">사진을 올리면 사진 속 활동을 찾아 드려요.</p>
+            ))}
           {suggest.isPending && (
             <div aria-busy className="grid gap-2" role="status">
               <p className="text-footnote text-ink2">사진을 보고 활동을 찾고 있어요.</p>
@@ -79,9 +85,20 @@ export function ActivityCard({ cid, date, photoIds, items, setItems, manual, set
               사진만으로는 활동을 알기 어려웠어요. 직접 적어 주세요.
             </div>
           )}
-          {cands.length > 0 && (
+          {cands.length > 0 && folded && (
+            <button type="button" onClick={() => setFolded(false)} className="flex h-11 w-full items-center justify-between rounded-2xl bg-g px-3 text-footnote font-semibold text-accent-ink">
+              <span>{added > 0 ? `활동 ${added}개를 넣었어요` : "후보를 접었어요"}</span>
+              <span>후보 다시 보기 ({cands.length}개) ›</span>
+            </button>
+          )}
+          {cands.length > 0 && !folded && (
             <fieldset className="grid gap-2">
               <legend className="sr-only">사진에서 찾은 활동 후보</legend>
+              {cands.some((c) => !c.confirmed) && (
+                <p className="rounded-xl bg-lav-tint px-3 py-2 text-caption text-ink">
+                  <b className="text-lav">확인이 필요해요</b>는 메모에 없고 사진에서만 보인 활동이에요. 실제로 했을 때만 골라 주세요.
+                </p>
+              )}
               {cands.map((c, i) => {
                 const on = pick.includes(i);
                 const done = items.some((x) => x.title === c.title && x.text === c.text);
@@ -93,7 +110,7 @@ export function ActivityCard({ cid, date, photoIds, items, setItems, manual, set
                         <b className="block text-callout">
                           {c.title}
                           {done && <span className="ml-1.5 text-caption font-semibold text-ok">· 넣었어요</span>}
-                          {!c.confirmed && <span className="ml-1.5 rounded-full bg-urg-bg px-2 py-0.5 text-caption font-bold text-urg-fg">확인이 필요해요</span>}
+                          {!c.confirmed && <span className="ml-1.5 rounded-full bg-lav-tint px-2 py-0.5 text-caption font-bold text-lav">확인이 필요해요</span>}
                         </b>
                         <span className="mt-0.5 block text-footnote text-ink2">{c.text}</span>
                       </span>
@@ -107,26 +124,12 @@ export function ActivityCard({ cid, date, photoIds, items, setItems, manual, set
                         <small className="ml-1 text-caption text-ink3">근거 사진 {c.photo_ids.length}장</small>
                       </div>
                     )}
-                    {on && !c.confirmed && (
-                      <div className="mt-2 grid gap-2 pl-[30px]">
-                        <p className="text-caption text-ink2">메모에 없고 사진에서만 보여요. 실제로 한 활동일 때만 넣어 주세요.</p>
-                        <div className="flex gap-2">
-                          <Button type="button" size="sm" variant={sure.includes(i) ? "primary" : "tinted"} aria-pressed={sure.includes(i)} onClick={() => setSure((cur) => (cur.includes(i) ? cur.filter((x) => x !== i) : [...cur, i]))}>
-                            {sure.includes(i) ? "맞아요 ✓" : "맞아요"}
-                          </Button>
-                          <Button type="button" size="sm" variant="gray" onClick={() => setPick((cur) => cur.filter((x) => x !== i))}>
-                            빼기
-                          </Button>
-                        </div>
-                      </div>
-                    )}
                   </div>
                 );
               })}
-              <Button type="button" variant="tinted" disabled={!chosen.length || unsure.length > 0} onClick={insert}>
-                선택한 활동 넣기
+              <Button type="button" variant="tinted" disabled={!chosen.length} onClick={insert}>
+                {chosen.length ? `고른 활동 ${chosen.length}개 넣기` : "넣을 활동을 골라 주세요"}
               </Button>
-              {unsure.length > 0 && <p className="text-caption text-ink2">확인이 필요한 활동은 '맞아요'를 누르면 넣을 수 있어요.</p>}
               {note && (
                 <p role="alert" className="text-footnote font-medium text-danger">
                   {note}
@@ -137,6 +140,7 @@ export function ActivityCard({ cid, date, photoIds, items, setItems, manual, set
         </>
       )}
 
+      <div ref={listRef} className="scroll-mt-24">
       {items.map((item, index) => (
         <div key={`${item.title}-${index}`} className="mt-2.5 grid gap-1.5 rounded-2xl bg-g p-3">
           <label className="grid gap-1 text-footnote font-semibold">
@@ -150,6 +154,7 @@ export function ActivityCard({ cid, date, photoIds, items, setItems, manual, set
           </label>
         </div>
       ))}
+      </div>
       <textarea
         id="note-activities"
         aria-label={items.length ? "직접 적는 반 활동" : "오늘 반 활동"}
