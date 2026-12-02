@@ -123,11 +123,12 @@ def classroom_children(user, classroom_id, *, connection=None):
     with (transaction() if connection is None else nullcontext(connection)) as connection:
         scope.classroom_in_scope(user, classroom_id, connection=connection)
         items = connection.execute(text("""
-            SELECT id, display_name, classroom_id, profile_photo_path FROM children
+            SELECT id, display_name, classroom_id, birth_date, profile_photo_path FROM children
             WHERE org_id=:org AND classroom_id=:class ORDER BY display_name, id
         """), {"org": user.org_id, "class": classroom_id}).mappings().all()
     return {"items": [{"id": row["id"], "display_name": row["display_name"], "classroom_id": row["classroom_id"],
-                       "profile_photo": profile_view(row["id"], row["profile_photo_path"])} for row in items]}
+                       "profile_photo": profile_view(row["id"], row["profile_photo_path"]),
+                       "birth_date": row["birth_date"]} for row in items]}
 
 
 def draft_view(entry):

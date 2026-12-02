@@ -21,7 +21,8 @@ def populate():
         org_id=seed.NEIGHBORHOOD_ORG, password=seed.DEMO_PASSWORD, **seed.NEIGHBORHOOD_USER)
     state.classrooms[seed.NEIGHBORHOOD_CLASS] = store.Classroom(seed.NEIGHBORHOOD_CLASS, seed.NEIGHBORHOOD_ORG, "새싹반")
     state.children[seed.NEIGHBORHOOD_CHILD] = store.Child(
-        seed.NEIGHBORHOOD_CHILD, seed.NEIGHBORHOOD_ORG, seed.NEIGHBORHOOD_CLASS, "새싹", [seed.NEIGHBORHOOD_PARENT])
+        seed.NEIGHBORHOOD_CHILD, seed.NEIGHBORHOOD_ORG, seed.NEIGHBORHOOD_CLASS, "새싹", [seed.NEIGHBORHOOD_PARENT],
+        seed.CHILDREN[0]["birth_date"])
     state.staff_busy_blocks = [{"id": state.next_int(), **b} for b in seed.demo_busy_blocks(store.now().date())]
     from app.core.consents import required_items
     from app.core.constants import CONSENT_VERSION

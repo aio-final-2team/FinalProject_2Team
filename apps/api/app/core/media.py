@@ -1,6 +1,7 @@
 """가상 사진 파일. 공개 정적 경로 없이 UUID 이름으로만 저장해요."""
 
 from hashlib import sha256
+import logging
 from pathlib import Path
 import shutil
 from uuid import uuid4
@@ -41,6 +42,16 @@ def path(name):
 
 def remove(name):
     path(name).unlink(missing_ok=True)
+
+
+def remove_files(names):
+    """커밋 뒤 파일을 정리해요. 디스크 오류는 고아 파일 정리에 맡겨요."""
+    for name in names:
+        if name:
+            try:
+                remove(name)
+            except OSError:
+                logging.getLogger(__name__).warning("media_delete_failed path=%s", name)
 
 
 def reset_mock():
