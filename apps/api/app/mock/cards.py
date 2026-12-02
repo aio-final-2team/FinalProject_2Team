@@ -226,7 +226,7 @@ def reclassify(user, card_id, body):
         return {"request": staff_request(req)}
 
 
-def book(user, card_id, body):
+def book(user, card_id, body, background_tasks=None):
     with store._lock:
         card = in_scope(user, card_id)
         if user.role != "teacher" or card.assignee_id != user.id:

@@ -3,8 +3,12 @@
 from dataclasses import replace
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
+from threading import Event
+import time
 from uuid import uuid4
 
+import pytest
+from fastapi.testclient import TestClient
 from sqlalchemy import text
 
 from app.modules.requests import graph_agent, runner
@@ -70,6 +74,110 @@ def card_for(seeded_db, request_id, kind):
 
 def teacher_auth():
     return {"Authorization": "Bearer " + issue_token(users.get_user(seed.TEACHER))}
+
+
+def response_observer(sent):
+    from app.main import app
+
+    async def observed(scope, receive, send):
+        async def capture(message):
+            await send(message)
+            if message["type"] == "http.response.body" and message.get("body"):
+                sent.set()
+        await app(scope, receive, capture)
+    return observed
+
+
+@pytest.mark.parametrize("decision", ["reject", "approve", "edit_approve", "complete", "dismiss"])
+def test_card_decision_sends_response_before_slow_graph_resume(db_client, seeded_db, monkeypatch, decision):
+    kind = "consultation" if decision == "dismiss" else "complaint"
+    request_id, parent = graph_request(db_client, monkeypatch, kind)
+    card = card_for(seeded_db, request_id, "consult_slots" if kind == "consultation" else "reply_draft")
+    if decision == "dismiss":
+        slot_id = db_client.get(f"/api/v1/requests/{request_id}", headers=parent).json()["consultation"]["slots"][0]["id"]
+        assert db_client.post(f"/api/v1/requests/{request_id}/slot-choices", headers=parent,
+                              json={"slot_ids": [slot_id]}).status_code == 200
+    version = 1
+    if decision == "complete":
+        assert db_client.post(f"/api/v1/cards/{card['id']}/decisions", headers=teacher_auth(),
+                              json={"version": 1, "decision": "approve"}).status_code == 200
+        version = 2
+    sent, seen = Event(), []
+
+    def slow_resume(card_id):
+        after_response = sent.wait(timeout=1)
+        time.sleep(0.05)
+        with seeded_db.connect() as connection:
+            status = connection.scalar(text("SELECT status FROM cards WHERE id=:id"), {"id": card_id})
+        seen.append((after_response, status))
+
+    monkeypatch.setattr(graph_agent, "try_resume", slow_resume)
+    body = {"version": version, "decision": decision, "reason_code": "wrong_fact",
+            "reason_text": "[TEST] 결정 확인", "edited_content": {"text": "[TEST] 직접 쓴 답변"}}
+    # db_client가 이미 lifespan을 열었어요. 중복 기동 점검의 재개 호출은 섞지 않아요.
+    response = TestClient(response_observer(sent)).post(
+        f"/api/v1/cards/{card['id']}/decisions", headers=teacher_auth(), json=body)
+    assert response.status_code == 200, response.text
+    data = response.json()
+    status = "rejected" if decision in ("reject", "dismiss") else "done"
+    assert data["card"] == {"id": str(card["id"]), "status": status, "version": version + 1}
+    assert seen == [(True, status)]
+    expected = {"reject": "awaiting_review", "dismiss": "rejected", "complete": "completed"}
+    assert data["request"]["status"] == expected.get(decision, "sent_or_booked")
+    if decision == "reject":
+        next_card = card_for(seeded_db, request_id, "reply_draft")
+        assert data["next_card_id"] == str(next_card["id"]) != str(card["id"])
+        assert next_card["draft"]["text"] == "" and next_card["check_result"] is None
+    else:
+        assert data["next_card_id"] is None
+
+
+@pytest.mark.parametrize("background", [True, False])
+def test_card_booking_graph_resume_timing(db_client, seeded_db, monkeypatch, background):
+    from app.api.schemas.actions import BookingIn
+    from app.modules.cards import cards
+
+    request_id, parent = graph_request(db_client, monkeypatch, "consultation")
+    card = card_for(seeded_db, request_id, "consult_slots")
+    slot_id = db_client.get(f"/api/v1/requests/{request_id}", headers=parent).json()["consultation"]["slots"][0]["id"]
+    assert db_client.post(f"/api/v1/requests/{request_id}/slot-choices", headers=parent,
+                          json={"slot_ids": [slot_id]}).status_code == 200
+    sent, seen = Event(), []
+
+    def slow_resume(card_id):
+        after_response = sent.wait(timeout=1) if background else sent.is_set()
+        time.sleep(0.05)
+        with seeded_db.connect() as connection:
+            count = connection.scalar(text("SELECT count(*) FROM consultation_bookings WHERE request_id=:id"),
+                                      {"id": request_id})
+        seen.append((after_response, card_id, count))
+
+    monkeypatch.setattr(graph_agent, "try_resume", slow_resume)
+    body = {"version": 1, "slot_id": slot_id}
+    if background:
+        response = TestClient(response_observer(sent)).post(
+            f"/api/v1/cards/{card['id']}/bookings", headers=teacher_auth(), json=body)
+        assert response.status_code == 200, response.text
+        result = response.json()
+    else:
+        result = cards.book(users.get_user(seed.TEACHER), card["id"], BookingIn(**body))
+    assert result["booking"]["id"] and result["request"]["status"] == "sent_or_booked"
+    assert seen == [(background, card["id"], 1)]
+
+
+@pytest.mark.parametrize("decision", ["reject", "approve"])
+def test_card_decision_without_background_resumes_synchronously(db_client, seeded_db, monkeypatch, decision):
+    from app.api.schemas.actions import DecisionIn
+    from app.modules.cards import cards
+
+    request_id, _ = graph_request(db_client, monkeypatch)
+    card = card_for(seeded_db, request_id, "reply_draft")
+    seen = []
+    monkeypatch.setattr(graph_agent, "try_resume", seen.append)
+    result = cards.decide(users.get_user(seed.TEACHER), card["id"],
+                          DecisionIn(version=1, decision=decision, reason_code="wrong_fact"))
+    assert seen == [card["id"]]
+    assert result["card"]["status"] == ("rejected" if decision == "reject" else "done")
 
 
 def test_resume_failure_keeps_approval_and_sweeper_recovers(db_client, seeded_db, monkeypatch):
