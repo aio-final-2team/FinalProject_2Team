@@ -3066,7 +3066,7 @@ MVP 설정값은 서버 설정(`.env`)으로 관리한다. `.env.example`에는 
 | `INSTALL_PHOTO_AI` | `1` (이미지 빌드 인자) | 모델 패키지·해시를 확인한 가중치를 이미지에 넣음. 끄려면 PHOTO_AI_BACKEND=off도 함께 설정 |
 | `MOCK_STREAM_DELAY_MS` | `300` | 모의 SSE 이벤트 사이의 간격(밀리초). 음수를 넣으면 0으로 처리 |
 | `QA_TOOLS` | `false` | `true`·`1`만 참. 팀 QA 서버에서만 알림장 초기화·사람별 원 도구(3.39~3.40)를 켜고 운영에서는 금지 |
-| `OPTIONAL_FEATURES` | `true` | `true`·`false`만 허용, 그 밖에는 기동 시 ValueError. false면 반 사진 정리·얼굴·공개·가족 반 사진, 상담 기록·음성, POST `/consultations/{booking_id}/join`, 반 모임·놓친 얘기, 통학버스, GET `/feed/neighborhood`·PATCH `/posts/{post_id}/neighborhood`, 성장 영상 API가 404 NOT_FOUND. 이미 동네 공개한 글도 꺼진 것으로 봐서, 반 피드·사진 파일에서 다른 반 보호자에게 열리지 않고 다른 원 보호자의 사진 파일·좋아요·댓글은 404. 웹 빌드 `VITE_OPTIONAL_FEATURES=false`와 같이 끈다. 필수 피드·피드 사진·얼굴 확인·상담 예약·취소는 유지 |
+| `OPTIONAL_FEATURES` | `true` | `true`·`false`만 허용, 그 밖에는 기동 시 ValueError. false면 반 사진 정리·얼굴·공개·가족 반 사진, 상담 기록·음성, POST `/consultations/{booking_id}/join`, 반 모임·놓친 얘기, 통학버스, GET `/feed/neighborhood`·PATCH `/posts/{post_id}/neighborhood`, 성장 영상 API가 404 NOT_FOUND. 이미 동네 공개한 글도 꺼진 것으로 봐서, 반 피드·사진 파일에서 다른 반 보호자에게 열리지 않고 다른 원 보호자의 사진 파일·좋아요·댓글은 404. compose 웹 빌드에도 같은 값이 `VITE_OPTIONAL_FEATURES`로 들어가 진입 버튼이 함께 숨는다(웹은 다시 빌드해야 반영). 필수 피드·피드 사진·얼굴 확인·상담 예약·취소는 유지 |
 | `LLM_MODEL_DEFAULT` | `gpt-6-luna` | 역할별 모델 칸이 비어 있을 때 쓰는 모델 |
 | `LLM_MODEL_SUPERVISOR` | (비움) | 감독 AI 모델 |
 | `LLM_MODEL_DOCUMENT` | (비움) | 자료 AI·가상 상담 요약 모델 |

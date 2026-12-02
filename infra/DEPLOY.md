@@ -72,7 +72,7 @@
 `infra/team-server/.env.server.example`을 복사해 서버의 `infra/team-server/.env.server`를 만들어요. **실제 값은 문서·레포에 적지 않습니다.**
 배포 명령은 이 파일을 `--env-file`로 읽어요. 셸에 같은 이름의 변수가 있으면 셸 값이 우선해요.
 
-발표에서 선택 기능을 끄려면 서버 `.env.server`에 `OPTIONAL_FEATURES=false`를 넣고 `docker compose --env-file infra/team-server/.env.server -f compose.yaml -f infra/team-server/compose.server.yaml --profile worker up -d --no-build --no-deps api worker`로 api·worker만 다시 올려요. 웹은 `VITE_OPTIONAL_FEATURES=false`로 빌드해 함께 적용해요.
+발표에서 선택 기능을 끄려면 서버 `.env.server`의 `OPTIONAL_FEATURES`를 `false`로 바꾸고 `infra/team-server/deploy.sh`를 다시 실행해요. 같은 값이 API(선택 기능 404)와 웹 빌드(`VITE_OPTIONAL_FEATURES`, 진입 버튼 숨김)에 함께 들어가서 둘이 어긋나지 않아요. 웹은 빌드할 때 값이 박히므로 api만 다시 올리면 화면은 안 바뀌어요. 다시 켤 때는 `true`로 바꾸고 같은 명령을 실행해요.
 
 | 이름 | 설명 | 운영 값 기준 | 보관 위치 |
 |---|---|---|---|
