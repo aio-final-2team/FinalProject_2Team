@@ -177,3 +177,19 @@ def test_prompt_asks_for_risk_reason_without_tool_flow(monkeypatch):
     # 코드는 분류 JSON만 받으므로 감독 지침에 도구 흐름·채워지지 않는 자리표시를 두지 않아요.
     prompt = (PROMPTS / "supervisor.md").read_text(encoding="utf-8")
     assert not any(tool in prompt for tool in ("search_documents", "find_consult_slots", "create_card", "get_my_requests", "{"))
+
+
+def test_validate_proposal_ignores_non_text_fields_instead_of_crashing():
+    """감독 AI가 칸에 목록·객체를 넣어도 TypeError 없이 그 칸만 낱말 대역으로 채워요(#454 영민 보고)."""
+    from app.modules.requests.supervisor import classify, validate_proposal
+
+    body = "내일 소풍 준비물이 뭔가요?"
+    broken = {"topic_key": ["supplies"], "urgency": {"v": "urgent"}, "risk_level": ["urgent"],
+              "risk_category": ["child_safety"], "risk_reason": 3, "out_of_scope_kind": ["payment"], "intent": ["notice"]}
+    for request_type in ("inquiry", "complaint"):
+        fallback = classify(request_type, body)
+        fields = validate_proposal(request_type, body, broken)
+        assert fields["topic_key"] == fallback["topic_key"] and fields["urgency"] == fallback["urgency"]
+        assert fields["intent"] == "ask"
+        if "risk_level" in fields:
+            assert fields["risk_level"] == fallback["risk_level"]
