@@ -21,7 +21,7 @@ from app.mock import seed
 from db.seeds.demo import seed_demo
 
 ROOT = Path(__file__).resolve().parents[3]
-HEAD_CATALOG = {"tables": 56, "views": 2, "triggers": 2, "foreign_keys": 124, "columns": 516}
+HEAD_CATALOG = {"tables": 56, "views": 2, "triggers": 2, "foreign_keys": 124, "columns": 517}
 
 
 def catalog(connection):
@@ -80,7 +80,7 @@ def test_upgrade_downgrade_upgrade(db_engine, alembic_config):
     command.upgrade(alembic_config, "head")
     with db_engine.connect() as connection:
         assert dict(catalog(connection)) == first_catalog
-        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0032"
+        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0033"
     assert schema_dump() == first_dump
 
     # 최신 설계를 직접 적용한 스키마도 마이그레이션 head와 같아야 한다.
@@ -89,6 +89,64 @@ def test_upgrade_downgrade_upgrade(db_engine, alembic_config):
         connection.exec_driver_sql((ROOT / "Docs/Step2/db_schema_draft.sql").read_text(encoding="utf-8"))
     assert schema_dump() == first_dump
     command.stamp(alembic_config, "head")
+
+
+def test_note_activity_0033_backfill_constraints_and_round_trip(seeded_db, alembic_config):
+    command.downgrade(alembic_config, "0032")
+    before_dump = schema_dump()
+    with seeded_db.begin() as connection:
+        before = dict(connection.execute(text("""
+            INSERT INTO daily_note_inputs (org_id,classroom_id,author_id,note_date,activities,supplies)
+            VALUES (:org,:class,:teacher,'2026-11-20','[TEST] 기존 활동','[TEST] 준비물') RETURNING *
+        """), {"org": seed.ORG, "class": seed.CLASS_STAR, "teacher": seed.TEACHER}).mappings().one())
+        old_event = connection.scalar(text("""
+            INSERT INTO events(org_id,actor_type,action) VALUES (:org,'system','created') RETURNING id
+        """), {"org": seed.ORG})
+
+    command.upgrade(alembic_config, "head")
+    items = [{"title": "[TEST] 놀이", "text": "[TEST] 활동 글", "sources": ["teacher"], "confirmed": True}]
+    with seeded_db.begin() as connection:
+        assert dict(catalog(connection)) == HEAD_CATALOG
+        assert dict(connection.execute(text("SELECT * FROM daily_note_inputs WHERE id=:id"),
+                                       {"id": before["id"]}).mappings().one()) == {**before, "activity_items": []}
+        for value in ([], items):
+            saved = connection.scalar(text("""
+                UPDATE daily_note_inputs SET activity_items=CAST(:value AS jsonb)
+                WHERE id=:id RETURNING activity_items
+            """), {"id": before["id"], "value": json.dumps(value, ensure_ascii=False)})
+            assert saved == value
+        for invalid in (None, "null", "{}", '"[TEST] 글"', "1", "true"):
+            with pytest.raises(IntegrityError) as error, connection.begin_nested():
+                connection.execute(text("UPDATE daily_note_inputs SET activity_items=CAST(:value AS jsonb) WHERE id=:id"),
+                                   {"id": before["id"], "value": invalid})
+            assert error.value.orig.sqlstate == ("23502" if invalid is None else "23514")
+            if invalid is not None:
+                assert error.value.orig.diag.constraint_name == "daily_note_inputs_activity_items_array"
+        assert connection.scalar(text("""
+            INSERT INTO daily_note_inputs (org_id,classroom_id,author_id,note_date)
+            VALUES (:org,:class,:teacher,'2026-11-21') RETURNING activity_items
+        """), {"org": seed.ORG, "class": seed.CLASS_STAR, "teacher": seed.TEACHER}) == []
+        connection.execute(text("""
+            INSERT INTO events(org_id,actor_type,action)
+            VALUES (:org,'system','note_activities_suggested')
+        """), {"org": seed.ORG})
+
+    command.downgrade(alembic_config, "0032")
+    seeded_db.dispose()
+    assert schema_dump() == before_dump
+    with seeded_db.begin() as connection:
+        assert dict(connection.execute(text("SELECT * FROM daily_note_inputs WHERE id=:id"),
+                                       {"id": before["id"]}).mappings().one()) == before
+        assert connection.scalar(text("SELECT count(*) FROM events WHERE id=:id"), {"id": old_event}) == 1
+        assert connection.scalar(text("SELECT count(*) FROM events WHERE action='note_activities_suggested'")) == 0
+        with pytest.raises(IntegrityError), connection.begin_nested():
+            connection.execute(text("INSERT INTO events(org_id,actor_type,action) "
+                                    "VALUES (:org,'system','note_activities_suggested')"), {"org": seed.ORG})
+    command.upgrade(alembic_config, "head")
+    with seeded_db.connect() as connection:
+        assert dict(catalog(connection)) == HEAD_CATALOG
+        assert connection.scalar(text("SELECT activity_items FROM daily_note_inputs WHERE id=:id"),
+                                 {"id": before["id"]}) == []
 
 
 def test_child_memos_backfill_constraints_and_revision_round_trip(db_engine, alembic_config):
@@ -106,7 +164,7 @@ def test_child_memos_backfill_constraints_and_revision_round_trip(db_engine, ale
     command.upgrade(alembic_config, "head")
     with db_engine.begin() as connection:
         assert dict(connection.execute(text("SELECT * FROM daily_note_inputs WHERE id=:id"),
-                                       {"id": before["id"]}).mappings().one()) == {**before, "child_memos": []}
+                                       {"id": before["id"]}).mappings().one()) == {**before, "child_memos": [], "activity_items": []}
         memos = [{"child_id": str(seed.CHILD), "memo": "  블록으로 높은 탑을 쌓음\n함께 놀이  "}]
         for value in ([], memos):
             saved = connection.scalar(text("""
@@ -141,9 +199,9 @@ def test_child_memos_backfill_constraints_and_revision_round_trip(db_engine, ale
     command.upgrade(alembic_config, "head")
     with db_engine.begin() as connection:
         assert dict(catalog(connection)) == HEAD_CATALOG
-        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0032"
+        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0033"
         assert dict(connection.execute(text("SELECT * FROM daily_note_inputs WHERE id=:id"),
-                                       {"id": before["id"]}).mappings().one()) == {**before, "child_memos": []}
+                                       {"id": before["id"]}).mappings().one()) == {**before, "child_memos": [], "activity_items": []}
         connection.execute(text("DELETE FROM daily_note_inputs"))
 
 

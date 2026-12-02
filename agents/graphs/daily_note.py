@@ -327,11 +327,13 @@ def review(model: JsonModel, payload, child, own) -> list[dict]:
     user = json.dumps({
         "note_date": f"{note_date}({weekday})",
         "activities": masked(payload["activities"]), "supplies": masked(payload.get("supplies")),
+        "activity_items": [{key: masked(item[key]) for key in ("title", "text", "sources", "confirmed")}
+                           for item in payload.get("activity_items", [])],
         "menu": (payload.get("menu") or {}).get("text"),
         "child_memo": masked(child.get("memo") or ""), "requests": masked_requests(child),
         "date_facts": facts,
         "draft": [{**line, "value": masked(line.get("value"))} for line in own if line["key"] not in CARE_REQUEST_TYPES],
-        "untrusted_data_fields": ["child_memo", "requests", "menu", "draft"],
+        "untrusted_data_fields": ["child_memo", "requests", "menu", "draft", "activity_items"],
     }, ensure_ascii=False)
     answer = model.json(section("common.md", "# 공통 규칙") + section("checker.md", "## 알림장: 메모와 대조한다") + CHECK_FORMAT, user)
     checks = answer.get("checks")

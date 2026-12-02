@@ -10,10 +10,35 @@ from app.core.consents import require_complete
 from app.core.care import note_content, sync_request_note
 from app.core.constants import CARE_REQUEST_TYPES, LATE_NOTE_REQUEST_NOTICE, NOTE_REQUEST_TYPES
 from app.core.config import settings
+from app.core.note_activities import cover_photo_ids, validate_covers
+from app.core import note_activities
 from app.core.schedule import KST, due_at
 from app.mock import care, seed, store
 from app.mock.records import NoteInput, Note
 from app.mock import daily_records
+
+
+def suggest_activities(user, classroom_id, body):
+    with store._lock:
+        state = store.state()
+        classroom = state.classrooms.get(classroom_id)
+        if classroom is None or classroom.org_id != user.org_id:
+            store.deny(user)
+        today = store.now().date()
+        homeroom = any(s.user_id == user.id and s.classroom_id == classroom_id and s.is_homeroom
+                       and (s.valid_from is None or s.valid_from <= today)
+                       and (s.valid_to is None or s.valid_to >= today) for s in state.classroom_staff)
+        note_activities.suggest_access(user.role, homeroom, state.organizations[user.org_id].get("is_virtual", False))
+        photos = [dict(state.class_photos[key]) for key in body.photo_ids if key in state.class_photos]
+        note_activities.validate_suggest_photos(body, photos, user.org_id, classroom_id)
+        records = [row["body"] for row in daily_records._rows(user.org_id, classroom_id, body.note_date)]
+        names = [c.display_name for c in state.children.values() if c.org_id == user.org_id]
+    result, provider = note_activities.suggest(body, photos, records, names)
+    from app.mock.feed import record
+    with store._lock:
+        record(user, "note_activities_suggested", photo_count=len(photos), activity_count=len(result.activities),
+               provider=provider)
+    return result
 
 
 def note_in_scope(user, note_id):
@@ -167,6 +192,10 @@ def draft(user, body, background_tasks=None):
         for memo in body.child_memos:
             if memo.child_id not in child_ids:
                 raise ApiError(422, "VALIDATION_FAILED", child_id=memo.child_id)
+        covers = cover_photo_ids(body.activity_items)
+        validate_covers(covers, [store.state().class_photos[key] for key in covers
+                                if key in store.state().class_photos],
+                        user.org_id, body.classroom_id, body.note_date)
         existing = next((i for i in store.state().note_inputs.values() if i.classroom_id == body.classroom_id
                          and i.note_date == body.note_date), None)
         if existing:
@@ -174,7 +203,8 @@ def draft(user, body, background_tasks=None):
         failed = "[실패]" in body.activities
         entry = NoteInput(uuid4(), user.org_id, body.classroom_id, body.note_date, body.activities, body.supplies,
                           user.id, "failed" if failed else "succeeded",
-                          child_memos=[memo.model_dump() for memo in body.child_memos])
+                          child_memos=[memo.model_dump() for memo in body.child_memos],
+                          activity_items=[item.model_dump(mode="json") for item in body.activity_items])
         store.state().note_inputs[entry.id] = entry
         card = store.Card(uuid4(), user.org_id, None, "daily_note", assignee_id=user.id,
                           subject_type="daily_note_batch", subject_id=entry.id, draft={"summary": "반 알림장 확인"},
@@ -199,6 +229,7 @@ def _generate(entry, children, *, regenerated_by=None):
     memos = {memo["child_id"]: memo["memo"] for memo in entry.child_memos}
     memos = daily_records.with_record_memos(entry, memos)
     payload = {"activities": entry.activities, "supplies": entry.supplies, "note_date": entry.note_date,
+               "activity_items": note_activities.activity_evidence(entry.activity_items),
                "memories": load_tones(entry.org_id, entry.author_id),
                "roster_names": [c.display_name for c in children], "children": [],
                "menu": {"document_id": menu.id, "title": menu.title, "text": meal}}
@@ -318,6 +349,9 @@ def view(note):
     result["content"] = note_content(note.content, {str(r.id): r.__dict__ for r in store.state().requests.values()
                                                   if r.org_id == note.org_id and r.child_id == note.child_id})
     result["supplies_checked_at"] = note.supplies_checked_at
+    entry = store.state().note_inputs[note.input_id]
+    result["photos"] = note_activities.note_photos(entry.activity_items, store.state().class_photos.values(),
+                                                 note.org_id, entry.classroom_id, note.note_date)
     result["replies"] = [{"request_id": r.id, "body": r.body, "status": r.status, "created_at": r.created_at}
                          for r in sorted(store.state().requests.values(), key=lambda r: (r.created_at, r.id))
                          if r.org_id == note.org_id and r.child_id == note.child_id and r.source_note_id == note.id]

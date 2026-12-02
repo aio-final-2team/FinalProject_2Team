@@ -359,6 +359,12 @@ class SuppliesCheckOut(BaseModel):
     supplies_checked_at: datetime
 
 
+class NotePhoto(BaseModel):
+    photo_id: UUID
+    file_url: str
+    caption: str
+
+
 class NoteView(BaseModel):
     id: UUID
     child_id: UUID
@@ -372,6 +378,7 @@ class NoteView(BaseModel):
     corrected_at: datetime | None
     supplies_checked_at: datetime | None = None
     replies: list[NoteReply] = Field(default_factory=list)
+    photos: list[NotePhoto] = Field(default_factory=list)
 
 
 class NoteListItem(NoteView):

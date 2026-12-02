@@ -176,5 +176,15 @@ def file(user, photo_id):
         rows = faces_of(connection, user.org_id, [photo_id])
         children, _ = context(connection, user.org_id)
         if user.role == "parent" and not rules.can_receive(user, photo, rows, children):
-            raise ApiError(404, "NOT_FOUND")
+            allowed = connection.scalar(text("""SELECT EXISTS (
+                SELECT 1 FROM daily_notes n JOIN daily_note_inputs i
+                  ON (i.id,i.org_id,i.note_date)=(n.input_id,n.org_id,n.note_date)
+                JOIN child_guardians g ON (g.child_id,g.org_id)=(n.child_id,n.org_id)
+                WHERE n.org_id=:org AND n.status='sent' AND g.user_id=:user
+                  AND i.classroom_id=:class AND i.note_date=:day
+                  AND i.activity_items @> CAST(:cover AS jsonb))"""),
+                {"org": user.org_id, "user": user.id, "class": photo["classroom_id"], "day": photo["taken_on"],
+                 "cover": json.dumps([{"cover_photo_id": str(photo_id)}])})
+            if not allowed:
+                raise ApiError(404, "NOT_FOUND")
         return photo

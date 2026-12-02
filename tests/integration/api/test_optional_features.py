@@ -1,6 +1,7 @@
-"""[TEST] 선택 API 27개만 닫고 필수 피드·예약·내 정보는 유지해요."""
+"""[TEST] 선택 API 28개만 닫고 필수 피드·예약·내 정보는 유지해요."""
 
 from dataclasses import replace
+from uuid import uuid4
 
 import pytest
 
@@ -38,6 +39,7 @@ from tests.integration.api.helpers import BASE, err
     ("POST", "/children/{id}/growth-videos", "parent"),
     ("GET", "/growth-videos/{id}", "parent"),
     ("GET", "/growth-videos/{id}/file", "parent"),
+    ("POST", "/classrooms/{id}/note-activities/suggest", "teacher"),
 ])
 def test_disabled_optional_routes(client, request, monkeypatch, method, path, actor):
     headers = request.getfixturevalue(actor)
@@ -84,3 +86,13 @@ def test_settings_info_and_required_routes(client, parent, monkeypatch, tmp_path
         monkeypatch.setattr(config, "settings", replace(settings, optional_features=flag))
         response = client.get(BASE + "/feed/neighborhood", headers=parent)
         assert response.status_code == (200 if flag else 404), response.text
+
+
+def test_disabled_switch_blocks_video_mode_only(client, parent, monkeypatch):
+    # 꺼지면 상담 방식을 화상으로 못 바꿔요. 검사는 예약 조회보다 먼저라 없는 예약도 422예요(#442 영민 리뷰).
+    path = f"{BASE}/consultations/{uuid4()}/mode"
+    monkeypatch.setattr(config, "settings", replace(config.settings, optional_features=False))
+    err(client.patch(path, headers=parent, json={"mode": "video"}), 422, "VALIDATION_FAILED")
+    err(client.patch(path, headers=parent, json={"mode": "in_person"}), 404, "NOT_FOUND")
+    monkeypatch.setattr(config, "settings", replace(config.settings, optional_features=True))
+    err(client.patch(path, headers=parent, json={"mode": "video"}), 404, "NOT_FOUND")

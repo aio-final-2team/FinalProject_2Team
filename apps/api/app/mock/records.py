@@ -119,6 +119,7 @@ class NoteInput:
     draft_status: str = "succeeded"
     created_at: datetime = field(default_factory=lambda: datetime.now(KST))
     child_memos: list[dict] = field(default_factory=list)
+    activity_items: list[dict] = field(default_factory=list)
 
 
 @dataclass
