@@ -390,15 +390,19 @@ def confirm(user, photo_id, face_id, confirmed):
     return review(user, photo_id)
 
 
+def soft_delete(connection, user, post_id, **detail):
+    connection.execute(text("UPDATE feed_posts SET deleted_at=now() WHERE id=:id AND org_id=:org"),
+                       {"id": post_id, "org": user.org_id})
+    record(connection, user, "feed_post_deleted", post_id=str(post_id), **detail)
+
+
 def delete(user, post_id):
     with transaction() as connection:
         post, _ = checked(connection, user, post_id, lock=True, include_hidden=True, deleting=True)
         if post["author_id"] != user.id:
             deny(user, post_id)
         post_photos = photos(connection, user.org_id, [post_id])
-        connection.execute(text("UPDATE feed_posts SET deleted_at=now() WHERE id=:id AND org_id=:org"),
-                           {"id": post_id, "org": user.org_id})
-        record(connection, user, "feed_post_deleted", post_id=str(post_id))
+        soft_delete(connection, user, post_id)
     # DB 커밋 실패 때는 파일을 보존해요. 디스크 정리 실패는 고아 파일만 남겨요.
     for photo in post_photos:
         try:

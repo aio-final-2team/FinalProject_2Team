@@ -3,8 +3,15 @@
 from app.core.schedule import KST
 
 CONSENT_VERSION = "2026-12-01"
+SIGNUP_PHONE_WINDOW_SECONDS = 3600
+SIGNUP_PHONE_MAX_ATTEMPTS = 5
+SIGNUP_PHONE_MESSAGE = "유치온 인증번호는 {code}예요. 5분 안에 입력해 주세요."
+SIGNUP_INVITE_MESSAGE = "유치온 초대 코드는 {code}예요. 7일 안에 가입해 주세요."
+SIGNUP_JOIN_MAX_FAILURES = 10
+SIGNUP_JOIN_WINDOW_SECONDS = 3600
 
 NOTIFICATION_TITLES = {
+    "join_requested": "보호자 연결 요청이 왔어요",
     "bus_arriving": "우리 정류장에 버스가 5분 안에 도착해요",
     "class_meetup_fixed": "반 모임이 확정됐어요", "class_meetup_cancelled": "반 모임이 취소됐어요",
     "photo_face_candidate": "혹시 우리 아이인가요?",

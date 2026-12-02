@@ -145,7 +145,7 @@ def file(user, photo_id):
         return dict(photo)
 
 
-def withdraw(child_id):
+def clear_faces(child_id):
     with store._lock:
         state = store.state()
         child = state.children[child_id]
@@ -155,8 +155,15 @@ def withdraw(child_id):
                 if face.get("feed_photo_id") in state.feed_photos:
                     photo = state.feed_photos[face["feed_photo_id"]]
                     photo["child_ids"] = [c for c in photo["child_ids"] if c != child_id]
-                face.update(child_id=None, decision="unknown", embedding=None, decided_by=None, decided_at=store.now())
+                face.update(child_id=None, decision="unknown", candidates=[], embedding=None,
+                            decided_by=None, decided_at=store.now())
             face["candidates"] = [c for c in face["candidates"] if c["child_id"] != str(child_id)]
+        forget(child.org_id)
+
+
+def withdraw(child_id):
+    with store._lock:
+        clear_faces(child_id)
+        child = store.state().children[child_id]
         child.guardian_ids = []
         store.add_event(None, "photo_scope_changed", org_id=child.org_id, child_id=str(child_id), withdrawn=True)
-        forget(child.org_id)

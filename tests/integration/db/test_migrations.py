@@ -21,7 +21,7 @@ from app.mock import seed
 from db.seeds.demo import seed_demo
 
 ROOT = Path(__file__).resolve().parents[3]
-HEAD_CATALOG = {"tables": 51, "views": 2, "triggers": 2, "foreign_keys": 113, "columns": 458}
+HEAD_CATALOG = {"tables": 56, "views": 2, "triggers": 2, "foreign_keys": 124, "columns": 516}
 
 
 def catalog(connection):
@@ -80,7 +80,7 @@ def test_upgrade_downgrade_upgrade(db_engine, alembic_config):
     command.upgrade(alembic_config, "head")
     with db_engine.connect() as connection:
         assert dict(catalog(connection)) == first_catalog
-        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0031"
+        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0032"
     assert schema_dump() == first_dump
 
     # 최신 설계를 직접 적용한 스키마도 마이그레이션 head와 같아야 한다.
@@ -141,7 +141,7 @@ def test_child_memos_backfill_constraints_and_revision_round_trip(db_engine, ale
     command.upgrade(alembic_config, "head")
     with db_engine.begin() as connection:
         assert dict(catalog(connection)) == HEAD_CATALOG
-        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0031"
+        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0032"
         assert dict(connection.execute(text("SELECT * FROM daily_note_inputs WHERE id=:id"),
                                        {"id": before["id"]}).mappings().one()) == {**before, "child_memos": []}
         connection.execute(text("DELETE FROM daily_note_inputs"))
@@ -897,3 +897,129 @@ def test_0031_bus_migration_scope_constraints_and_downgrade_preserves_children(s
     with seeded_db.connect() as c:
         assert dict(catalog(c)) == HEAD_CATALOG
         assert c.scalar(text("SELECT count(*) FROM bus_routes")) == 0
+
+
+def test_0032_signup_constraints_tokens_and_round_trip(seeded_db, alembic_config, monkeypatch):
+    from app import backend
+    from app.core.account_auth import current_account, issue_account_token
+    from app.core.auth import issue_token
+    from app.core.errors import ApiError
+    from app.modules.accounts import accounts
+    from app.core import users
+    from fastapi import Request
+    from fastapi.security import HTTPAuthorizationCredentials
+
+    command.downgrade(alembic_config, "0031")
+    before_dump = schema_dump()
+    with seeded_db.connect() as c:
+        original_user = dict(c.execute(text("SELECT * FROM users WHERE id=:id"), {"id": seed.TEACHER}).mappings().one())
+        original_children = c.scalar(text("SELECT count(*) FROM children"))
+    command.upgrade(alembic_config, "head")
+    account_id, other_account, member_id, directory_id, invite_id = (uuid4() for _ in range(5))
+    other_org = uuid4()
+    with seeded_db.begin() as c:
+        assert dict(catalog(c)) == HEAD_CATALOG
+        c.execute(text("INSERT INTO accounts(id,phone,display_name,password_hash) "
+                       "VALUES (:id,'01000000001','[가상] 가입자',:hash)"),
+                  {"id": account_id, "hash": PasswordHasher().hash("[TEST] password")})
+        c.execute(text("INSERT INTO accounts(id,phone,display_name,kakao_id) "
+                       "VALUES (:id,'01000000002','[가상] 카카오 가입자','[TEST] kakao')"), {"id": other_account})
+        c.execute(text("INSERT INTO users(id,org_id,role,display_name,account_id) "
+                       "VALUES (:id,:org,'teacher','[가상] 계정 소속',:account)"),
+                  {"id": member_id, "org": seed.ORG, "account": account_id})
+        c.execute(text("INSERT INTO org_directory(id,source,source_code,name,kind) "
+                       "VALUES (:id,'virtual','[TEST] directory','[가상] 원','private_kindergarten')"), {"id": directory_id})
+        c.execute(text("UPDATE organizations SET directory_id=:directory,verified_method='mock' WHERE id=:org"),
+                  {"directory": directory_id, "org": seed.ORG})
+        c.execute(text("INSERT INTO organizations(id,name) VALUES (:id,'[가상] 다른 원')"), {"id": other_org})
+        c.execute(text("UPDATE children SET birth_date='2022-01-02' WHERE id=:id"), {"id": seed.CHILD})
+        c.execute(text("INSERT INTO phone_verifications(phone,purpose,code_hash,expires_at) "
+                       "VALUES ('01000000001','signup','[TEST] hash',now()+interval '5 minutes')"))
+        c.execute(text("INSERT INTO invites(id,org_id,kind,phone,child_id,relation,code_hash,expires_at,created_by) "
+                       "VALUES (:id,:org,'guardian','01000000001',:child,'mother','[TEST] guardian',now()+interval '7 days',:teacher)"),
+                  {"id": invite_id, "org": seed.ORG, "child": seed.CHILD, "teacher": seed.TEACHER})
+        c.execute(text("INSERT INTO join_requests(org_id,invite_id,account_id,child_id,relation) "
+                       "VALUES (:org,:invite,:account,:child,'mother')"),
+                  {"org": seed.ORG, "invite": invite_id, "account": account_id, "child": seed.CHILD})
+        params = {"account": account_id, "other": other_account, "member": member_id, "org": seed.ORG,
+                  "outside": other_org, "directory": directory_id, "invite": invite_id}
+        invalid = (
+            "UPDATE accounts SET phone='01100000001' WHERE id=:account",
+            "UPDATE accounts SET phone=NULL WHERE id=:account",
+            "UPDATE accounts SET password_hash=NULL WHERE id=:account",
+            "UPDATE accounts SET phone='01000000002' WHERE id=:account",
+            "UPDATE accounts SET kakao_id='[TEST] kakao' WHERE id=:account",
+            "UPDATE users SET account_id=NULL WHERE id=:member",
+            "UPDATE users SET login_id=NULL WHERE id='" + str(seed.TEACHER) + "'",
+            "INSERT INTO users(org_id,role,display_name,account_id) VALUES (:org,'teacher','[가상] 중복',:account)",
+            "UPDATE organizations SET directory_id=:directory WHERE id=:outside",
+            "UPDATE organizations SET verified_method='unknown' WHERE id=:org",
+            "UPDATE org_directory SET source='unknown' WHERE id=:directory",
+            "UPDATE org_directory SET kind='unknown' WHERE id=:directory",
+            "UPDATE invites SET org_id=:outside WHERE id=:invite",
+            "UPDATE invites SET kind='teacher' WHERE id=:invite",
+            "UPDATE invites SET relation=NULL WHERE id=:invite",
+            "UPDATE invites SET child_id=NULL WHERE id=:invite",
+            "UPDATE invites SET relation='unknown' WHERE id=:invite",
+            "UPDATE invites SET phone='wrong' WHERE id=:invite",
+            "UPDATE join_requests SET org_id=:outside WHERE invite_id=:invite",
+            "UPDATE join_requests SET decided_by='" + str(seed.NEIGHBORHOOD_PARENT) + "' WHERE invite_id=:invite",
+            "UPDATE join_requests SET status='unknown' WHERE invite_id=:invite",
+            "INSERT INTO join_requests(org_id,invite_id,account_id,child_id,relation) "
+                "SELECT org_id,invite_id,account_id,child_id,relation FROM join_requests WHERE invite_id=:invite",
+            "UPDATE phone_verifications SET attempts=6",
+            "UPDATE phone_verifications SET purpose='unknown'",
+        )
+        for sql in invalid:
+            with pytest.raises(IntegrityError), c.begin_nested():
+                c.execute(text(sql), params)
+        # 다른 역할은 허용하고, 비활성 계정은 탈퇴용 NULL 자격 정보를 허용해요.
+        c.execute(text("INSERT INTO users(org_id,role,display_name,account_id) "
+                       "VALUES (:org,'parent','[가상] 보호자 소속',:account)"), params)
+        c.execute(text("INSERT INTO accounts(display_name,is_active) VALUES ('탈퇴한 사용자',false)"))
+        c.execute(text("INSERT INTO invites(org_id,kind,phone,code_hash,expires_at,created_by) "
+                       "VALUES (:org,'teacher','01000000002','[TEST] teacher',now()+interval '7 days',:teacher)"),
+                  {"org": seed.ORG, "teacher": seed.TEACHER})
+        old_event = c.scalar(text("INSERT INTO events(org_id,actor_type,action) "
+                                 "VALUES (:org,'system','created') RETURNING id"), {"org": seed.ORG})
+        revision = __import__("importlib").import_module("apps.api.migrations.versions.0032_accounts_signup")
+        for action in revision.NEW_ACTIONS.replace("'", "").split(","):
+            c.execute(text("INSERT INTO events(org_id,actor_type,action) VALUES (:org,'system',:action)"),
+                      {"org": seed.ORG, "action": action.strip()})
+        for kind in ("join_requested", "new_card"):
+            c.execute(text("INSERT INTO notifications(org_id,recipient_id,kind,title,dedupe_key) "
+                           "VALUES (:org,:teacher,:kind,'[TEST]',:kind)"),
+                      {"org": seed.ORG, "teacher": seed.TEACHER, "kind": kind})
+
+    monkeypatch.setattr(backend, "accounts", accounts)
+    monkeypatch.setattr(backend, "users", users)
+    person = accounts.get_account(account_id)
+    assert person.phone == '01000000001' and person.password_hash.startswith('$argon2id$')
+    assert accounts.get_account(uuid4()) is None
+    member = users.get_user(member_id)
+    assert member.account_id == account_id and member.login_id is None and member.password_hash is None
+    for token in (issue_account_token(person), issue_token(member)):
+        cred = HTTPAuthorizationCredentials(scheme="Bearer", credentials=token)
+        assert current_account(Request({"type": "http"}), cred).id == account_id
+    with seeded_db.begin() as c:
+        c.execute(text("UPDATE accounts SET token_version=1 WHERE id=:id"), {"id": account_id})
+    with pytest.raises(ApiError) as error:
+        current_account(Request({"type": "http"}), HTTPAuthorizationCredentials(
+            scheme="Bearer", credentials=issue_account_token(person)))
+    assert error.value.status == 401
+
+    command.downgrade(alembic_config, "0031")
+    seeded_db.dispose()
+    assert schema_dump() == before_dump
+    with seeded_db.connect() as c:
+        assert dict(c.execute(text("SELECT * FROM users WHERE id=:id"), {"id": seed.TEACHER}).mappings().one()) == original_user
+        assert c.scalar(text("SELECT count(*) FROM children")) == original_children
+        assert c.scalar(text("SELECT count(*) FROM events WHERE id=:id"), {"id": old_event}) == 1
+        assert c.scalar(text("SELECT count(*) FROM events WHERE action IN (" + revision.NEW_ACTIONS + ")")) == 0
+        assert c.scalar(text("SELECT count(*) FROM notifications WHERE kind='join_requested'")) == 0
+        assert c.scalar(text("SELECT count(*) FROM notifications WHERE kind='new_card'")) == 1
+        assert c.scalar(text("SELECT is_active FROM users WHERE id=:id"), {"id": member_id}) is False
+    command.upgrade(alembic_config, "head")
+    with seeded_db.connect() as c:
+        assert dict(catalog(c)) == HEAD_CATALOG
+        assert c.scalar(text("SELECT count(*) FROM accounts")) == 0

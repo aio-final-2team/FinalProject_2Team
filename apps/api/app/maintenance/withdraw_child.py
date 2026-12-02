@@ -59,6 +59,26 @@ def pending(todo):
                 or todo["face_count"] or todo["growth_video_ids"])
 
 
+def clear_faces(connection, child_id, org_id):
+    """얼굴 모음·자동 이름표·후보·학습 캐시만 지워요. 사진과 보호자 연결은 유지해요."""
+    if not connection.scalar(text("SELECT to_regclass('face_gallery') IS NOT NULL")):
+        return
+    from app.modules.photos.class_photos import lock_org
+    lock_org(connection, org_id)
+    key = {"child": child_id, "org": org_id}
+    connection.execute(text("DELETE FROM face_gallery WHERE child_id=:child AND org_id=:org"), key)
+    connection.execute(text("""DELETE FROM feed_photo_children t USING class_photo_faces f
+        WHERE f.org_id=:org AND f.child_id=:child AND f.feed_photo_id=t.photo_id
+        AND t.org_id=:org AND t.child_id=:child"""), key)
+    connection.execute(text("""UPDATE class_photo_faces SET child_id=NULL,decision='unknown',candidates='[]',
+        embedding=NULL,decided_by=NULL,decided_at=now() WHERE child_id=:child AND org_id=:org"""), key)
+    connection.execute(text("""UPDATE class_photo_faces f SET candidates=coalesce((SELECT jsonb_agg(c)
+        FROM jsonb_array_elements(f.candidates) c WHERE c->>'child_id'<>CAST(:child AS text)), '[]')
+        WHERE org_id=:org AND candidates @> jsonb_build_array(jsonb_build_object('child_id',CAST(:child AS text)))"""), key)
+    from agents.photos.org_model import forget
+    forget(org_id)
+
+
 def run(connection, child_id, record=True):
     """DB만 바꾸고 지울 파일 이름을 돌려준다. 파일은 커밋 뒤에 지운다."""
     has_faces = connection.scalar(text("SELECT to_regclass('face_gallery') IS NOT NULL"))
@@ -70,19 +90,7 @@ def run(connection, child_id, record=True):
     if todo is None or not pending(todo):
         return todo, []
     key = {"child": child_id, "org": todo["org_id"]}
-    if has_faces:
-        connection.execute(text("DELETE FROM face_gallery WHERE child_id=:child AND org_id=:org"), key)
-        connection.execute(text("""DELETE FROM feed_photo_children t USING class_photo_faces f
-            WHERE f.org_id=:org AND f.child_id=:child AND f.feed_photo_id=t.photo_id
-            AND t.org_id=:org AND t.child_id=:child"""), key)
-        connection.execute(text("""UPDATE class_photo_faces SET child_id=NULL,decision='unknown',candidates='[]',
-            embedding=NULL,decided_by=NULL,decided_at=now() WHERE child_id=:child AND org_id=:org"""), key)
-        # 후보 목록에도 퇴소한 아이의 이름표를 남기지 않아요.
-        connection.execute(text("""UPDATE class_photo_faces f SET candidates=coalesce((SELECT jsonb_agg(c)
-            FROM jsonb_array_elements(f.candidates) c WHERE c->>'child_id'<>CAST(:child AS text)), '[]')
-            WHERE org_id=:org AND candidates @> jsonb_build_array(jsonb_build_object('child_id',CAST(:child AS text)))"""), key)
-        from agents.photos.org_model import forget
-        forget(todo["org_id"])
+    clear_faces(connection, child_id, todo["org_id"])
     video_files = [name for name in growth_videos.delete_child(connection, child_id) if name]
     connection.execute(text("DELETE FROM child_guardians WHERE child_id=:child AND org_id=:org"), key)
     connection.execute(text("UPDATE children SET profile_photo_path=NULL "

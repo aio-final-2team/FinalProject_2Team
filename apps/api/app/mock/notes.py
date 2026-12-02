@@ -342,7 +342,7 @@ def classroom_children(user, classroom_id):
     with store._lock:
         children = store.classroom_children(user, classroom_id)
         return {"items": [{"id": c.id, "display_name": c.display_name, "classroom_id": c.classroom_id,
-                           "profile_photo": profile_view(c.id, seed.profile_photo(c.id))}
+                           "profile_photo": profile_view(c.id, seed.profile_photo(c.id)), "birth_date": c.birth_date}
                           for c in sorted(children, key=lambda c: c.display_name)]}
 
 
