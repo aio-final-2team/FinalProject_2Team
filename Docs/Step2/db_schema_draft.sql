@@ -1,6 +1,6 @@
--- 유치온 DB 스키마 초안 (T09) · 문서 버전 v0.35 (화상 상담·상담 기록·동네 공개·성장 영상·좋아요와 댓글·사진 정리·얼굴 확인·반 모임·읽음·통학버스 11/30 반영)
+-- 유치온 DB 스키마 초안 (T09) · 문서 버전 v0.36 (화상 상담·상담 기록·동네 공개·성장 영상·좋아요와 댓글·사진 정리·얼굴 확인·반 모임·읽음·통학버스 회원가입 12/01 반영)
 -- 설계서: Docs/Step2/DB_스키마_설계서.md
--- 이 파일은 최종 설계 모양이다. 실제 적용은 apps/api/migrations의 0001~0031을 차례로 적용한다.
+-- 이 파일은 최종 설계 모양이다. 실제 적용은 apps/api/migrations의 0001~0032을 차례로 적용한다.
 -- 대상: PostgreSQL 16 + pgvector 0.8 (compose.yaml의 pgvector/pgvector:pg16). Supabase는 쓰지 않는다(설계서 5.1)
 -- 기관 경계: 기관에 속한 표끼리는 (id, org_id) 짝으로 참조한다. 동네 글의 반응은 글 ID와 반응한 사람의 원을 따로 잇는다
 
@@ -12,6 +12,35 @@ CREATE EXTENSION IF NOT EXISTS btree_gist;  -- 상담실·담임 시간 겹침 �
 -- 1. 기관·반·계정
 -- ─────────────────────────────────────────────
 
+CREATE TABLE accounts (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    phone text UNIQUE CHECK (phone ~ '^010[0-9]{8}$'),
+    phone_verified_at timestamptz,
+    display_name text NOT NULL,
+    password_hash text,
+    kakao_id text UNIQUE,
+    token_version integer NOT NULL DEFAULT 0,
+    is_active boolean NOT NULL DEFAULT true,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    deleted_at timestamptz,
+    join_failures timestamptz[] NOT NULL DEFAULT '{}',
+    CONSTRAINT accounts_credentials_check CHECK (
+        NOT is_active OR (phone IS NOT NULL AND (password_hash IS NOT NULL OR kakao_id IS NOT NULL)))
+);
+
+CREATE TABLE org_directory (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    source text NOT NULL CHECK (source IN ('kindergarten','daycare','virtual')),
+    source_code text NOT NULL,
+    name text NOT NULL,
+    kind text NOT NULL CHECK (kind IN ('private_kindergarten','public_kindergarten','daycare')),
+    address text,
+    region text,
+    phone text,
+    loaded_at timestamptz NOT NULL DEFAULT now(),
+    UNIQUE (source,source_code)
+);
+
 CREATE TABLE organizations (
     id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     name        text NOT NULL,
@@ -19,7 +48,11 @@ CREATE TABLE organizations (
                 CHECK (kind IN ('private_kindergarten', 'public_kindergarten', 'daycare')),
     region      text,
     is_virtual  boolean NOT NULL DEFAULT true,
-    created_at  timestamptz NOT NULL DEFAULT now()
+    created_at  timestamptz NOT NULL DEFAULT now(),
+    directory_id uuid UNIQUE REFERENCES org_directory(id),
+    business_no text,
+    verified_at timestamptz,
+    verified_method text CHECK (verified_method IN ('mock','nts'))
 );
 
 CREATE TABLE classrooms (
@@ -39,11 +72,15 @@ CREATE TABLE users (
     role           text NOT NULL CHECK (role IN ('parent', 'teacher', 'director')),
     title          text,                   -- 원장·원감 같은 직함 표시용
     display_name   text NOT NULL,
-    login_id       text NOT NULL UNIQUE,
-    password_hash  text NOT NULL,          -- argon2 또는 bcrypt 해시만 저장
+    login_id       text UNIQUE,
+    password_hash  text,          -- argon2 또는 bcrypt 해시만 저장
     token_version  integer NOT NULL DEFAULT 0,  -- 올리면 이전 JWT가 모두 무효
     is_active      boolean NOT NULL DEFAULT true,
     created_at     timestamptz NOT NULL DEFAULT now(),
+    account_id uuid REFERENCES accounts(id),
+    last_used_at timestamptz,       -- 로그인·소속 바꾸기에서 마지막 선택을 기억해요.
+    CONSTRAINT users_credentials_check CHECK (account_id IS NOT NULL OR (login_id IS NOT NULL AND password_hash IS NOT NULL)),
+    UNIQUE (account_id,org_id,role),
     UNIQUE (id, org_id)
 );
 
@@ -82,6 +119,7 @@ CREATE TABLE children (
     is_virtual    boolean NOT NULL DEFAULT true,
     created_at    timestamptz NOT NULL DEFAULT now(),
     profile_photo_path text,               -- 0021: MEDIA_DIR 안 profiles/<id>.jpg, 없으면 이름 글자
+    birth_date date,
     FOREIGN KEY (classroom_id, org_id) REFERENCES classrooms(id, org_id),
     UNIQUE (id, org_id)
 );
@@ -113,6 +151,55 @@ CREATE TABLE child_guardians (
     PRIMARY KEY (child_id, user_id),
     FOREIGN KEY (child_id, org_id) REFERENCES children(id, org_id),
     FOREIGN KEY (user_id, org_id) REFERENCES users(id, org_id)
+);
+
+-- 회원가입 번호 확인·초대·승인 요청(0032).
+CREATE TABLE phone_verifications (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    phone text NOT NULL CHECK (phone ~ '^010[0-9]{8}$'),
+    purpose text NOT NULL CHECK (purpose IN ('signup')),
+    code_hash text NOT NULL,
+    expires_at timestamptz NOT NULL,
+    attempts integer NOT NULL DEFAULT 0 CHECK (attempts BETWEEN 0 AND 5),
+    verified_at timestamptz,
+    created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX phone_verifications_phone_time_idx ON phone_verifications(phone,created_at DESC);
+CREATE TABLE invites (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    org_id uuid NOT NULL REFERENCES organizations(id),
+    kind text NOT NULL CHECK (kind IN ('teacher','guardian')),
+    phone text NOT NULL CHECK (phone ~ '^010[0-9]{8}$'),
+    child_id uuid,
+    relation text CHECK (relation IN ('mother','father','grandparent','other')),
+    code_hash text NOT NULL UNIQUE,
+    expires_at timestamptz NOT NULL,
+    created_by uuid NOT NULL,
+    used_by_account uuid REFERENCES accounts(id),
+    used_at timestamptz,
+    revoked_at timestamptz,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    FOREIGN KEY (child_id,org_id) REFERENCES children(id,org_id),
+    FOREIGN KEY (created_by,org_id) REFERENCES users(id,org_id),
+    CHECK ((kind='teacher' AND child_id IS NULL AND relation IS NULL)
+        OR (kind='guardian' AND child_id IS NOT NULL AND relation IS NOT NULL)),
+    UNIQUE (id,org_id)
+);
+CREATE INDEX invites_phone_time_idx ON invites(phone,created_at DESC);
+CREATE TABLE join_requests (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    org_id uuid NOT NULL REFERENCES organizations(id),
+    invite_id uuid NOT NULL UNIQUE,
+    account_id uuid NOT NULL REFERENCES accounts(id),
+    child_id uuid NOT NULL,
+    relation text NOT NULL CHECK (relation IN ('mother','father','grandparent','other')),
+    status text NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','approved','rejected')),
+    decided_by uuid,
+    decided_at timestamptz,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    FOREIGN KEY (invite_id,org_id) REFERENCES invites(id,org_id),
+    FOREIGN KEY (child_id,org_id) REFERENCES children(id,org_id),
+    FOREIGN KEY (decided_by,org_id) REFERENCES users(id,org_id)
 );
 
 -- ─────────────────────────────────────────────
@@ -384,7 +471,7 @@ CREATE TABLE events (
                                    'neighborhood_shared', 'neighborhood_unshared',
                                    'feed_liked', 'feed_unliked', 'feed_comment_created', 'feed_comment_deleted',
                                    'class_photo_uploaded', 'class_photo_face_decided', 'class_photo_published', 'feed_face_decided',
-                                    'class_meetup_created', 'class_meetup_rsvped', 'class_meetup_fixed', 'class_meetup_cancelled', 'bus_arriving')),
+                                    'class_meetup_created', 'class_meetup_rsvped', 'class_meetup_fixed', 'class_meetup_cancelled', 'bus_arriving','director_verified','invite_created','invite_revoked','invite_used','join_requested','join_approved','join_rejected','member_withdrawn','classroom_created','classroom_staff_assigned','child_registered','child_updated')),
     -- 시스템이 한 일(보류 예정일 자동 재개, 상담 시간 잡아 두기 풀림)은 actor_type = 'system', actor_id = NULL
     from_status  text,
     to_status    text,
@@ -694,7 +781,7 @@ CREATE TABLE notifications (
                                   'completed', 'rejected', 'note_sent',
                                   'slot_hold_expired', 'hold_resumed',
                                   'consultation_ending', 'consultation_delayed', 'care_requested', 'care_confirmed',
-                                  'parent_message', 'reassigned', 'consultation_booked', 'note_corrected', 'cancelled', 'care_rejected', 'memory_candidate', 'feed_comment', 'photo_face_candidate', 'class_meetup_fixed', 'class_meetup_cancelled', 'bus_arriving')),
+                                  'parent_message', 'reassigned', 'consultation_booked', 'note_corrected', 'cancelled', 'care_rejected', 'memory_candidate', 'feed_comment', 'photo_face_candidate', 'class_meetup_fixed', 'class_meetup_cancelled', 'bus_arriving','join_requested')),
     title         text NOT NULL,
     body          text,
     dedupe_key    text NOT NULL UNIQUE,    -- 요청 이력 또는 상담 예약·종류·수신자 키(설계서 2.6). 같은 알림 두 번 안 감

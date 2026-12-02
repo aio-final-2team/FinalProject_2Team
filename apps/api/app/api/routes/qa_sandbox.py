@@ -60,16 +60,18 @@ def reset(user: CurrentUser = Depends(current_user)):
     org = find_org(user.org_id)
     if settings.data_backend != "db" or org is None or not settings.qa_password:
         raise ApiError(404, "NOT_FOUND")
-    from db.seeds.qa_orgs import DELETE_ORDER, lock, populate, template
+    from db.seeds.qa_orgs import DELETE_ORDER, lock, populate, template, signup_accounts, remove_signup_orphans
 
     with transaction() as connection:
         lock(connection, org)
         source = template(connection)
+        account_ids = signup_accounts(connection, user.org_id)
         # 확정 후보와 모임은 서로 참조해요. 연결을 푼 뒤 후보부터 지우고, 실패하면 함께 되돌려요.
         connection.execute(text("UPDATE class_meetups SET status='open',fixed_slot_id=NULL WHERE org_id=:org"),
                            {"org": user.org_id})
         deleted = {table: connection.execute(text(f"DELETE FROM {table} WHERE org_id=:org"),
                    {"org": user.org_id}).rowcount for table in DELETE_ORDER}
+        remove_signup_orphans(connection, account_ids)
         # shortcut: 사진·문서 파일은 남겨요. 디스크 정리가 필요해지면 별도 보존 정책으로 처리해요.
         seeded = populate(connection, org, source)
         connection.execute(text("""INSERT INTO events(org_id,actor_type,actor_id,action,detail)

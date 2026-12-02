@@ -7,7 +7,7 @@
 | 작업 | T13 API 설계 문서(FastAPI·Function Calling 도구 계약)·모의 API (#170) |
 | 작성 · 검토 | 태웅 · 인혜 |
 | 계약을 쓰는 쪽 | 화면 T12·T32(성주), 알림장 그래프 T32(프롬프트 검토 영민), 요청 처리 에이전트·자료·근거 검색 T29·T20·T33(영민) |
-| 판 | v0.19.1 · 2026-12-01 (판마다 바뀐 내용은 맨 끝 변경 이력 참고. 계약을 바꾸면 예시·모의 응답·시험도 함께 고친다) |
+| 판 | v0.20 · 2026-12-01 (판마다 바뀐 내용은 맨 끝 변경 이력 참고. 계약을 바꾸면 예시·모의 응답·시험도 함께 고친다) |
 | 2차 검토 링크 | `develop` 브랜치의 [API 설계 문서](https://github.com/aio-final-2team/FinalProject_2Team/blob/develop/Docs/Step2/API_설계_문서.md). API별 상태(2장)는 develop `24258f2` 코드로 판정했다. 이 커밋은 2장 상태 칸의 기준이고, 시연에 쓰는 커밋은 다음 줄에 따로 적는다 |
 | 시연 코드 기준 커밋 | 레포 [README](../../README.md#2차-검토-문서)의 '시연 코드 기준 커밋' 한 줄을 본다(11/24 밤 기준 develop `641591f`, 흐름 고치기 #338까지 팀 서버에 배포). 팀 서버를 다시 배포하면 README 그 한 줄만 고친다 |
 | 함께 보는 문서 | 아래 기준 판 표의 문서들, T04 흐름·권한 명세 |
@@ -16,8 +16,8 @@
 | --- | --- |
 | [기획서](../Step1/기획서.md) | 11/23 develop 판(`8f45d51`, #319). 3장 기능 요구사항(FR)과 4장 비기능 요구사항(NFR)의 번호를 쓴다 |
 | [입출력 계약표](입출력_계약표_초안.md) | v0.22 · 2026-11-30, T56 추가 부분은 팀 확인 전 |
-| [DB 스키마 설계서](DB_스키마_설계서.md) | v0.35 · 2026-11-30, T56·T60·T50·T59의 0023~0031 반영 |
-| OpenAPI 생성물 `contracts/openapi.yaml` | T56 화상·기록 API 78~82, T60 동네 공개·성장 영상 API 83~87과 좋아요·댓글 API 88~92와 교사 사진·얼굴 확인 API 93~100까지 반영했고 API 48·49는 삭제했다. 앱이 내는 `/openapi.json`과 같은지는 `test_contract_matches_application`으로 확인한다 |
+| [DB 스키마 설계서](DB_스키마_설계서.md) | v0.36 · 2026-12-01, 회원가입 0032까지 반영 |
+| OpenAPI 생성물 `contracts/openapi.yaml` | T56 화상·기록 API 78~82, T60 동네 공개·성장 영상 API 83~87과 좋아요·댓글 API 88~92와 교사 사진·얼굴 확인 API 93~100까지 반영했고 API 48·49는 삭제했다. 회원가입 API 113~135와 로그인·내 정보 확장도 반영했다. 앱이 내는 `/openapi.json`과 같은지는 `test_contract_matches_application`으로 확인한다 |
 
 **1차 검토 뒤 보완.** 1차 검토 뒤에 바뀐 내용과 그 내용을 지키는 시험을 표 하나에 모았다. 시험은 모두 시연 코드 기준 커밋에서 다시 돌려 통과했다. DB 시험과 공유 HTTP 시험은 `tools/test_db.sh`로, 계약 시험은 `tests/integration/api/test_openapi.py`로 돌렸다. 표의 시험 파일은 모두 `tests/integration/`(DB는 `db/`, HTTP는 `api/`) 아래에 있고, `api/` 시험 가운데 `test_openapi.py`를 뺀 나머지는 모의·시험 PG 두 모드에서 모두 돈다. 반영 커밋 칸에는 develop에 합쳐진 커밋을 적었다.
 
@@ -28,7 +28,7 @@
 | **초안 실패 뒤 처리 — 알림장.** 작업 전체가 실패하면 `draft_status = failed`와 `error`로 알리고, 아이 한 명만 실패하면 그 아이에게만 확인 항목 `draft_failed`를 단다. 어느 쪽이든 반 발송은 막힌다. 다시 만들기까지의 복구 이력은 DB 설계서 2.6에 있다 | [3.19.1](#3191-접수부터-결과-조회까지-한-번에-따라가기), [3.26](#326-알림장-다시-만들기--post-apiv1daily-notesdraftsinput_idregenerate), DB 설계서 [2.6](DB_스키마_설계서.md#26-알림장알림평가) | `api/test_daily_notes.py::test_failed_writer_job_is_queryable_without_partial_notes`, `db/test_daily_notes_runner.py::test_one_child_failure_keeps_other_children_and_blocks_batch`, `db/test_daily_note_recovery.py::test_timeout_then_regenerate_is_one_recovered_incident_with_times`, `db/test_daily_note_recovery.py::test_failed_retry_is_handed_off_then_partial_template_is_fallback` | [`c80ee67`](https://github.com/aio-final-2team/FinalProject_2Team/commit/c80ee67), [`bf75f8f`](https://github.com/aio-final-2team/FinalProject_2Team/commit/bf75f8f) |
 | **초안 실패 뒤 처리 — 요청 처리 3분 마감.** 3분이 지나면 초안 없는 사람 카드로 넘기고(`ai_timeout`), 처리 중에 예외가 나면 `ai_failed`로 넘긴다. 코드 규칙으로 위험·주제를 다시 저장하고 유효한 담임에게 배정한다. 긴급·판단 필요면 원장 보고와 담임·원장 위험 알림도 남긴다. 모델 응답을 기다리는 동안에는 요청 행 잠금도 DB 연결도 잡지 않는다. 늦게 끝난 결과는 저장 직전에 다시 확인해서 버린다 | [6.1](#61-타임아웃), [6.3](#63-202로-접수하는-작업의-상태-조회) | `db/test_request_lock_timeout.py::test_answer_models_run_outside_request_row_lock`, `db/test_request_lock_timeout.py::test_ai_timeout_hands_off_empty_card_and_drops_late_draft`, `db/test_request_lock_timeout.py::test_timeout_error_raised_by_agent_is_ai_failed` | [`ab58b7c`](https://github.com/aio-final-2team/FinalProject_2Team/commit/ab58b7c) |
 | **초안 실패 뒤 처리 — 거절 뒤 재초안.** 담임이 회신 초안을 거절하면 새 회신 카드에는 초안 문장도 검사 결과도 없다. 그래서 그대로 승인하면 409가 나고, 담임이 직접 쓴 글(`edit_approve`)만 나간다 | [3.3](#33-카드-결정--post-apiv1cardscard_iddecisions) '결정마다 바뀌는 것' | `api/test_cards.py::test_reject_redraft_has_no_text_and_needs_teacher_text` | [`ab58b7c`](https://github.com/aio-final-2team/FinalProject_2Team/commit/ab58b7c) |
-| 첫 시연 순서, API 목록의 상태 칸(DB 연결·모의만·제안. 보완 당시 52개, 지금 110개) | [2](#2-api-목록), [2.1](#21-첫-시연-흐름의-연결표와-실제-연결-범위) | `api/test_openapi.py::test_all_documented_endpoints_exist`(목록 행이 앱 경로와 같은지) | [`c80ee67`](https://github.com/aio-final-2team/FinalProject_2Team/commit/c80ee67) |
+| 첫 시연 순서, API 목록의 상태 칸(DB 연결·모의만·제안. 보완 당시 52개, 지금 133개) | [2](#2-api-목록), [2.1](#21-첫-시연-흐름의-연결표와-실제-연결-범위) | `api/test_openapi.py::test_all_documented_endpoints_exist`(목록 행이 앱 경로와 같은지) | [`c80ee67`](https://github.com/aio-final-2team/FinalProject_2Team/commit/c80ee67) |
 | 요청은 접수됐지만 인계 카드 저장에 실패한 경우 | [5.5.3](#553-사람-인계-카드--create_card), [6.7](#67-대표-사례-대조--화면apidb가-같은-상태로-보이는지) | `db/test_requests.py::test_agent_failure_preserves_request_and_hands_off_without_private_error`, `db/test_requests.py::test_sweep_exact_age_states_card_exclusion_and_concurrent_idempotency` | [`c80ee67`](https://github.com/aio-final-2team/FinalProject_2Team/commit/c80ee67) |
 | 기획서·계약표·DB 설계서와 맞춘 기준 판, 생성물이 앱 계약과 같은지 | 위 기준 판 표 | `api/test_openapi.py::test_contract_matches_application` | [`c80ee67`](https://github.com/aio-final-2team/FinalProject_2Team/commit/c80ee67) |
 
@@ -43,7 +43,7 @@
 | DB 2 | 검사를 통과한 아이별 초안만 복구 성공으로 세고, 사람에게 넘김·재시도 진입 실패를 따로 센다 | DB 2.6 'T58 복구 집계 기준' | `db/test_daily_note_recovery.py`의 현재 집계와 T58 기준 차이 기록, `daily_note_drafted` 저장 코드·0001/0003 DDL 확인 | 이 PR |
 | DB 3 | 시험 수치마다 커밋·날짜·alembic 판·범위·명령을 붙이고 권한·마이그레이션을 다시 확인한다 | API 2.2, DB 4.4·6.2·9.2 | `db/test_scope.py`, `db/test_scope_cases.py`, `db/test_migrations.py`, `db/test_feed_migration.py`, `db/test_request_risk_types.py` | 이 PR |
 
-이 문서는 유치온 활성 API 110개(기존 49개는 v0.8 때 develop `24258f2` 코드로 확인, 투약·귀가 취소·수정·알림장 정정 3개와 필수 동의 3개, 기억 확인·승인한 답 고치기 2개, 바쁜 시간 3개·하루 중 기록 3개·알림장 답장과 준비물 확인 2개, 원 일정 1개·개인 알림 시간 2개·교직원 질문 1개·재배정할 선생님 목록 1개·QA 알림장 초기화 1개·사람별 QA 원 도구 3개·사진 3개·T56 화상/기록 5개·동네 공개 2개·성장 영상 3개·좋아요와 댓글 5개·교사 사진과 얼굴 확인 8개·반 모임 5개·놓친 얘기 2개·통학버스 5개 추가, 사진 공개 범위 2개 삭제)와 에이전트 도구 15개의 계약을 담는다. 1~6장은 강사님 'API 설계 문서 작성법'에 나온 '문서에 들어가는 여섯 가지'의 순서를 따르고, 7장에는 API 필드와 DB 컬럼의 대응을, 8장에는 설정값을 적었다. 필드·권한·오류는 입출력 계약표와 같아야 한다. 두 문서가 어긋나면 계약표를 먼저 고친 뒤 두 문서의 판을 함께 올린다. 구현(FastAPI의 `/docs`)과 달라졌을 때도 둘을 대조해 판을 올린다. 모의 API와 생성물 `contracts/openapi.yaml`도 이 문서와 함께 둔다. 모의 API를 쓰는 법과 데모 계정은 [모의 API 안내](../../contracts/mock_api/README.md)에 있다. 제목에 [제안]이 붙은 절은 팀이 아직 계약을 확인하지 않은 내용으로, 투약·귀가(3.27), 상담 지연 입력(3.28), 피드·앨범(3.29), 보낸 알림장 정정(3.30), 필수 동의(3.31), 바쁜 시간(3.32), 하루 중 기록(3.33), 알림장 답장·준비물 확인(3.34), 원 일정(3.35), 개인 알림 시간(3.36), 교직원 AI 질문(3.37), 재배정할 선생님 목록(3.38), 아이 프로필·급식 참고 사진(3.41), 화상 접속·가상 음성 기록(3.42~3.46), 동네 공개(3.47), 성장 영상(3.48), 좋아요·댓글(3.49·3.50), 교사 사진과 얼굴 확인(3.51·3.52), 반 모임·놓친 얘기·통학버스(3.53~3.55)이 여기에 해당한다. [QA 전용] 알림장 다시 시험하기(3.39)와 사람별 QA 원 도구(3.40)는 QA 서버에서만 켠다. API별로 지금 어디까지 동작하는지는 2장 표의 상태 칸에 적었다.
+이 문서는 유치온 활성 API 133개(기존 49개는 v0.8 때 develop `24258f2` 코드로 확인, 투약·귀가 취소·수정·알림장 정정 3개와 필수 동의 3개, 기억 확인·승인한 답 고치기 2개, 바쁜 시간 3개·하루 중 기록 3개·알림장 답장과 준비물 확인 2개, 원 일정 1개·개인 알림 시간 2개·교직원 질문 1개·재배정할 선생님 목록 1개·QA 알림장 초기화 1개·사람별 QA 원 도구 3개·사진 3개·T56 화상/기록 5개·동네 공개 2개·성장 영상 3개·좋아요와 댓글 5개·교사 사진과 얼굴 확인 8개·반 모임 5개·놓친 얘기 2개·통학버스 5개·회원가입 23개 추가, 사진 공개 범위 2개 삭제)와 에이전트 도구 15개의 계약을 담는다. 1~6장은 강사님 'API 설계 문서 작성법'에 나온 '문서에 들어가는 여섯 가지'의 순서를 따르고, 7장에는 API 필드와 DB 컬럼의 대응을, 8장에는 설정값을 적었다. 필드·권한·오류는 입출력 계약표와 같아야 한다. 두 문서가 어긋나면 계약표를 먼저 고친 뒤 두 문서의 판을 함께 올린다. 구현(FastAPI의 `/docs`)과 달라졌을 때도 둘을 대조해 판을 올린다. 모의 API와 생성물 `contracts/openapi.yaml`도 이 문서와 함께 둔다. 모의 API를 쓰는 법과 데모 계정은 [모의 API 안내](../../contracts/mock_api/README.md)에 있다. 제목에 [제안]이 붙은 절은 팀이 아직 계약을 확인하지 않은 내용으로, 투약·귀가(3.27), 상담 지연 입력(3.28), 피드·앨범(3.29), 보낸 알림장 정정(3.30), 필수 동의(3.31), 바쁜 시간(3.32), 하루 중 기록(3.33), 알림장 답장·준비물 확인(3.34), 원 일정(3.35), 개인 알림 시간(3.36), 교직원 AI 질문(3.37), 재배정할 선생님 목록(3.38), 아이 프로필·급식 참고 사진(3.41), 화상 접속·가상 음성 기록(3.42~3.46), 동네 공개(3.47), 성장 영상(3.48), 좋아요·댓글(3.49·3.50), 교사 사진과 얼굴 확인(3.51·3.52), 반 모임·놓친 얘기·통학버스(3.53~3.55), 회원가입·초대·카카오·탈퇴(3.56~3.64)가 여기에 해당한다. [QA 전용] 알림장 다시 시험하기(3.39)와 사람별 QA 원 도구(3.40)는 QA 서버에서만 켠다. API별로 지금 어디까지 동작하는지는 2장 표의 상태 칸에 적었다.
 
 **목차.** 1. 공통 정보와 인증 · 2. API 목록 · 3. 엔드포인트 상세 명세 · 4. 검증과 권한 규칙 · 5. Tool 정의와 호출 흐름 · 6. 실행 규칙 · 7. API 필드와 DB 컬럼 대응 · 8. 설정값 · 부록 A. 예시 ID · 부록 B. 강사 가이드 체크리스트 대조 · 변경 이력
 
@@ -57,24 +57,26 @@
 | 배포 서버 | `https://<배포 도메인>/api/v1` (AWS EC2) |
 | 자동 문서 | `http://localhost:8000/docs`, `http://localhost:8000/openapi.json`(버전 접두어 없이 앱 최상위 경로에 있음). 저장소에는 `/openapi.json`에서 뽑아낸 `contracts/openapi.yaml`을 생성물로 둔다 |
 | 상태 확인 | `GET /health` (인증 없음, 버전 접두어 없음) |
-| 모의 API | 활성 API 110개 경로를 제공한다. 원 전체 초기화(72)는 404이며, 모의 업무 데이터는 다시 켜면 초기화된다. 실행 방법·계정·흐름은 [모의 API 안내](../../contracts/mock_api/README.md) 참고 |
+| 모의 API | 활성 API 133개 경로를 제공한다. 원 전체 초기화(72)는 404이며, 모의 업무 데이터는 다시 켜면 초기화된다. 실행 방법·계정·흐름은 [모의 API 안내](../../contracts/mock_api/README.md) 참고 |
 
 ### 1.2 인증
 
 | 항목 | 내용 |
 | --- | --- |
-| 발급 | `POST /api/v1/auth/login`에 `login_id`·`password`를 보내면 서버가 JWT access token을 발급한다. 토큰 수명은 12시간이다. Supabase Auth는 쓰지 않는다(DB 설계서 5.1·5.2) |
+| 발급 | `POST /api/v1/auth/login`에 `login_id`·`password`를 보내면 소속 JWT(기본 12시간)를 발급한다. 휴대폰 로그인은 계정 토큰(1시간)도 주고 소속이 없으면 access_token=null이다. Supabase Auth는 쓰지 않는다(DB 설계서 5.1·5.2) |
 | 전달 | `Authorization: Bearer <access_token>` 헤더로 보낸다. Android 앱과 웹이 같은 API를 쓰기 때문에 쿠키는 쓰지 않는다 |
-| 검증 | 먼저 서명(`JWT_SECRET`), 만료, 토큰 판(`users.token_version`과 같은지), 계정 사용 여부(`users.is_active`)를 확인한다. 그다음 역할·기관·반을 기준으로 권한을 검사한다(4장) |
+| 검증 | 먼저 서명(`JWT_SECRET`), 만료, 토큰 판(`users.token_version`과 같은지), 소속 사용 여부(`users.is_active`)를 확인한다. 그다음 역할·기관·반을 기준으로 권한을 검사한다(4장) |
 | 오류 | 401 `UNAUTHENTICATED`: 토큰이 없거나 만료됐거나, 서명이 틀렸거나, 토큰 판이 낮음 / 403 `FORBIDDEN_ROLE`: 누구인지는 확인됐지만 역할상 할 수 없는 일 / 404 `NOT_FOUND`: 다른 기관·다른 반의 자료(자료가 있다는 사실도 알리지 않음) |
 
-토큰에는 `sub`(계정 ID), `org`(기관 ID), `role`(`parent`·`teacher`·`director`), `ver`(토큰 판), `iat`(발급 시각), `exp`(만료)만 넣는다. 반 소속과 아이 관계는 토큰에 넣지 않고, 요청이 올 때마다 DB에서 확인한다. 그래야 소속이 바뀌어도 토큰을 다시 받지 않아도 된다.
+소속 토큰에는 `sub`(소속 ID, users.id), `org`(기관 ID), `role`(`parent`·`teacher`·`director`), `ver`(토큰 판), `iat`(발급 시각), `exp`(만료)만 넣는다. 반 소속과 아이 관계는 토큰에 넣지 않고, 요청이 올 때마다 DB에서 확인한다. 그래야 소속이 바뀌어도 토큰을 다시 받지 않아도 된다.
+
+계정 토큰은 `{sub:accounts.id,kind:"account",ver,iat,exp}`이며 1시간이에요. 번호 확인·카카오 연결은 각각 `kind=phone`·`kind=kakao_link`의 15분 토큰이에요. 계정 토큰은 소속 업무 API에서 401이고, 소속 전환·원 찾기·카카오 관리·탈퇴에는 계정과 연결된 소속 토큰도 쓸 수 있어요. 원 개설·초대 사용은 계정 토큰만 받아요. 시연 계정 로그인은 account_token=null을 유지해요.
 
 ### 1.3 공통 헤더
 
 | 헤더 | 방향 | 내용 |
 | --- | --- | --- |
-| `Authorization` | 요청 | `Bearer <access_token>`. 로그인과 `/health`를 뺀 모든 요청에 필수 |
+| `Authorization` | 요청 | `Bearer <access_token>`. 공개 인증 경로(로그인·번호 확인·가입·카카오 인가/로그인)와 `/health`를 뺀 요청에 필수. 토큰 종류는 각 절을 따름 |
 | `X-Request-ID` | 요청·응답 | 화면이 요청마다 만들어 보내고, 없으면 서버가 만든다. 서버는 이 값을 응답 헤더로 그대로 돌려주고, 오류의 `trace_id`, 도구 호출, 이력(`events.detail.trace_id`)에도 같은 값으로 남긴다 |
 | `Content-Type` | 요청 | `application/json`. 자료와 피드 사진을 올릴 때는 `multipart/form-data` |
 
@@ -135,13 +137,13 @@ FastAPI가 기본으로 내는 422 응답은 예외 처리기에서 위 형식�
 
 첫 시연은 알림장 흐름으로 고정한다. 담임이 반 활동과 아이별 메모를 입력하면 AI가 초안을 만들고, 담임이 이를 확인·수정한 뒤 반 전체에 보낸다(기획서 2.3, 결정 D02). 이때 화면은 로그인·내 정보(3.8), 반 아이 목록(3.24), 초안 만들기·진행 상태(3.19), 알림장 보기(3.20), 고치기·확인(3.21), 반 알림장 보내기(3.6) 순서로 API를 부른다. 초안을 만들지 못했거나 다시 써야 하면 다시 만들기(3.26)를 부른다. 알림장을 보내면 학부모는 알림 목록(3.11)에서 `note_sent` 알림을 받고, 알림장 보기(3.20)에서 자기 아이 알림장을 연다.
 
-아래 표에 활성 API 110개(기존 49개는 v0.8 때 develop `24258f2` 코드로 확인, 투약·귀가 취소·수정·알림장 정정 3개와 필수 동의 3개, 기억 확인·승인한 답 고치기 2개, 바쁜 시간 3개·하루 중 기록 3개·알림장 답장과 준비물 확인 2개, 원 일정 1개·개인 알림 시간 2개·교직원 질문 1개·재배정할 선생님 목록 1개·QA 알림장 초기화 1개·사람별 QA 원 도구 3개·사진 3개·T56 화상/기록 5개·동네 공개 2개·성장 영상 3개·좋아요와 댓글 5개·교사 사진과 얼굴 확인 8개·반 모임 5개·놓친 얘기 2개·통학버스 5개 추가, 사진 공개 범위 2개 삭제)를 모았다. 인증·역할 열의 '자기 것'·'우리 반'은 4.2의 범위 규칙을 뜻한다. 상세 열에는 각 API를 자세히 설명한 3장의 절 번호를 적었다. 기존 49개 상태 칸은 develop 코드를 DB 모드(`DATA_BACKEND=db`)로 띄워 호출한 기록이며, 취소·수정 2개는 임시 DB 공용 HTTP 시험으로 확인한다.
+아래 표에 활성 API 133개(기존 49개는 v0.8 때 develop `24258f2` 코드로 확인, 투약·귀가 취소·수정·알림장 정정 3개와 필수 동의 3개, 기억 확인·승인한 답 고치기 2개, 바쁜 시간 3개·하루 중 기록 3개·알림장 답장과 준비물 확인 2개, 원 일정 1개·개인 알림 시간 2개·교직원 질문 1개·재배정할 선생님 목록 1개·QA 알림장 초기화 1개·사람별 QA 원 도구 3개·사진 3개·T56 화상/기록 5개·동네 공개 2개·성장 영상 3개·좋아요와 댓글 5개·교사 사진과 얼굴 확인 8개·반 모임 5개·놓친 얘기 2개·통학버스 5개·회원가입 23개 추가, 사진 공개 범위 2개 삭제)를 모았다. 인증·역할 열의 '자기 것'·'우리 반'은 4.2의 범위 규칙을 뜻한다. 상세 열에는 각 API를 자세히 설명한 3장의 절 번호를 적었다. 기존 49개 상태 칸은 develop 코드를 DB 모드(`DATA_BACKEND=db`)로 띄워 호출한 기록이며, 취소·수정 2개는 임시 DB 공용 HTTP 시험으로 확인한다.
 
 | 상태 | 뜻 | 개수 |
 | --- | --- | --- |
 | DB 연결 | DB 모드에서 실제 표를 읽고 쓴다. 모의 API에도 같은 경로가 있다 | 35 |
 | 모의만 | 모의 API에만 있고, DB 모드에서는 501 `NOT_IMPLEMENTED`를 돌려준다 | 0 |
-| 제안 | 모의·DB 구현 범위는 상세 절을 따르며, 계약을 팀이 확인하기 전이다(QA 전용 포함) | 75 |
+| 제안 | 모의·DB 구현 범위는 상세 절을 따르며, 계약을 팀이 확인하기 전이다(QA 전용 포함) | 98 |
 
 설계서를 실제 동작으로 잇는 단계는 네 가지다(A 화면 계약·B 저장·C 외부 연동·D 모델). 'DB 연결'은 이 가운데 B 저장까지 실제로 확인했다는 뜻이다. 화면과 모델까지 실제로 동작하는지는 첫 시연 흐름을 기준으로 2.1에 따로 적었다. 지금 '모의만' 상태인 API는 없다. 자료 올리기(27)와 자료 상세(29)도 DB에 연결돼 있다. 기존 '제안' 세 절은 모두 기획서의 최종(반드시) 범위에 들어 있지만, 12/08 MVP에는 들어 있지 않다. 아래 표에 기존 세 절과 필수 동의 절의 상태를 적었다.
 
@@ -163,6 +165,7 @@ FastAPI가 기본으로 내는 422 응답은 예외 처리기에서 위 형식�
 | 3.49~3.50 [제안] 좋아요·댓글(API 88~92) | FR-22·FR-28 피드 반응 | 화면 연결 후 확인 | API 계약은 팀 확인 전이다 | 모의·DB 모두 구현, 0027 필요 |
 | 3.51·3.52 [제안] 사진 정리·얼굴 확인(API 93~100) | FR-15·FR-22·FR-23·NFR-11 | 알림장 MVP와 별도 | API 계약·화면 연결 확인 전이다 | 모의·DB 모두 구현, 0028 필요. 교사 사진은 승인 뒤 공개 |
 | 3.53~3.55 [제안] 반 모임·놓친 얘기·통학버스(API 101~112) | FR-24·FR-25, 최종 선택 | MVP 밖, 성주 화면 연결 후 확인 | API 계약은 팀 확인 전이다 | 모의·DB 모두 구현, 0029~0031 필요 |
+| 3.56~3.64 [제안] 회원가입(API 113~135) | Y-179·FR-01 | 화면 연결 후 확인 | API·화면 연결 확인 전이다 | 모의·DB 구현, 0032 필요. 실제 문자는 후속 |
 
 | # | 메서드 | 경로 | 인증·역할 | 설명 | 성공 | 요구사항 | 상세 | 상태 | 알림장 MVP | 팀 확인 남음 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -276,6 +279,29 @@ FastAPI가 기본으로 내는 422 응답은 예외 처리기에서 위 형식�
 | 110 | POST | `/api/v1/bus/runs/{run_id}/positions` | 운행을 연 교직원 | [제안] 운행 중 위치 보내기 | 200 | FR-25 | 3.55 | 제안 | — | 성주: 화면 연결·팀 계약 확인 |
 | 111 | POST | `/api/v1/bus/runs/{run_id}/end` | 운행을 연 교직원 | [제안] 운행 종료·위치 기록 삭제 | 200 | FR-25 | 3.55 | 제안 | — | 성주: 화면 연결·팀 계약 확인 |
 | 112 | GET | `/api/v1/children/{child_id}/bus` | 그 아이 보호자 | [제안] 우리 정류장 도착 안내 | 200 | FR-25 | 3.55 | 제안 | — | 성주: 화면 연결·팀 계약 확인 |
+| 113 | POST | `/api/v1/auth/phone/start` | 없음 | [제안] 휴대폰 코드 발급 | 202 | Y-179·FR-01 | 3.56 | 제안 | — | 성주: 가입 화면 연결 |
+| 114 | POST | `/api/v1/auth/phone/verify` | 없음 | [제안] 휴대폰 번호 확인 | 200 | Y-179·FR-01 | 3.56 | 제안 | — | 성주: 가입 화면 연결 |
+| 115 | POST | `/api/v1/auth/signup` | 본문 번호 확인 토큰 | [제안] 사람 계정 만들기 | 201 | Y-179·FR-01 | 3.56 | 제안 | — | 성주: 가입 화면 연결 |
+| 116 | POST | `/api/v1/auth/switch` | 계정·연결된 소속 | [제안] 내 소속 바꾸기 | 200 | Y-179·FR-01 | 3.57 | 제안 | — | 성주: 가입 화면 연결 |
+| 117 | GET | `/api/v1/directory/orgs` | 계정·연결된 소속 | [제안] 원 명단 검색 | 200 | Y-179·FR-01 | 3.58 | 제안 | — | 성주: 가입 화면 연결 |
+| 118 | POST | `/api/v1/signup/director` | 계정 | [제안] 원장 확인·원 개설 | 201 | Y-179·FR-01 | 3.58 | 제안 | — | 성주: 가입 화면 연결 |
+| 119 | POST | `/api/v1/classrooms` | 원장 | [제안] 반 만들기 | 201 | Y-179·FR-01 | 3.59 | 제안 | — | 성주: 가입 화면 연결 |
+| 120 | PUT | `/api/v1/classrooms/{classroom_id}/staff/{user_id}` | 원장 | [제안] 선생님 반 배정 | 200 | Y-179·FR-01 | 3.59 | 제안 | — | 성주: 가입 화면 연결 |
+| 121 | DELETE | `/api/v1/classrooms/{classroom_id}/staff/{user_id}` | 원장 | [제안] 반 배정 해제 | 204 | Y-179·FR-01 | 3.59 | 제안 | — | 성주: 가입 화면 연결 |
+| 122 | POST | `/api/v1/children` | 원장·현재 담임 | [제안] 원아 등록 | 201 | Y-179·FR-01 | 3.59 | 제안 | — | 성주: 가입 화면 연결 |
+| 123 | PATCH | `/api/v1/children/{child_id}` | 원장·현재 담임 | [제안] 원아 명단 고치기 | 200 | Y-179·FR-01 | 3.59 | 제안 | — | 성주: 가입 화면 연결 |
+| 124 | POST | `/api/v1/invites` | 원장·현재 담임 | [제안] 선생님·보호자 초대 | 201 | Y-179·FR-01 | 3.60 | 제안 | — | 성주: 가입 화면 연결 |
+| 125 | GET | `/api/v1/invites` | 만든 교직원·원장 | [제안] 초대 목록 | 200 | Y-179·FR-01 | 3.60 | 제안 | — | 성주: 가입 화면 연결 |
+| 126 | DELETE | `/api/v1/invites/{invite_id}` | 만든 교직원·원장 | [제안] 초대 취소 | 204 | Y-179·FR-01 | 3.60 | 제안 | — | 성주: 가입 화면 연결 |
+| 127 | POST | `/api/v1/signup/join` | 계정 | [제안] 선생님 가입·보호자 요청 | 201·202 | Y-179·FR-01 | 3.61 | 제안 | — | 성주: 가입 화면 연결 |
+| 128 | GET | `/api/v1/join-requests` | 원장·현재 담임 | [제안] 대기 보호자 요청 목록 | 200 | Y-179·FR-01 | 3.62 | 제안 | — | 성주: 가입 화면 연결 |
+| 129 | POST | `/api/v1/join-requests/{request_id}/approve` | 원장·현재 담임 | [제안] 보호자 연결 승인 | 200 | Y-179·FR-01 | 3.62 | 제안 | — | 성주: 가입 화면 연결 |
+| 130 | POST | `/api/v1/join-requests/{request_id}/reject` | 원장·현재 담임 | [제안] 보호자 연결 거절 | 200 | Y-179·FR-01 | 3.62 | 제안 | — | 성주: 가입 화면 연결 |
+| 131 | GET | `/api/v1/auth/kakao/authorize-url` | 없음 | [제안] 카카오 인가 주소·state | 200 | Y-179·FR-01 | 3.63 | 제안 | — | 성주: 가입 화면 연결 |
+| 132 | POST | `/api/v1/auth/kakao` | 없음 | [제안] 카카오 로그인·연결 준비 | 200 | Y-179·FR-01 | 3.63 | 제안 | — | 성주: 가입 화면 연결 |
+| 133 | POST | `/api/v1/me/kakao` | 계정·연결된 소속 | [제안] 카카오 연결 | 204 | Y-179·FR-01 | 3.63 | 제안 | — | 성주: 가입 화면 연결 |
+| 134 | DELETE | `/api/v1/me/kakao` | 계정·연결된 소속 | [제안] 카카오 연결 해제 | 204 | Y-179·FR-01 | 3.63 | 제안 | — | 성주: 가입 화면 연결 |
+| 135 | DELETE | `/api/v1/me` | 계정·소속 | [제안] 모든 소속 탈퇴 | 204 | Y-179·FR-01 | 3.64 | 제안 | — | 성주: 가입 화면 연결 |
 
 알림장 MVP의 ○는 `origin/taewoong-fb020-rehearsal:tools/rehearse_daily_note.py`의 실제 호출이다. `/me`·알림 읽음·다시 만들기는 그 리허설이 부르지 않아 ○를 붙이지 않는다. 팀 확인 남음은 코드 기본값(`LLM_MODEL_SUPERVISOR` 비움, `ANSWER_WRITER=stub`, `DAILY_NOTE_WRITER=app.modules.daily_notes.stub_writer:write`)과 WBS T43(할일), 2.1의 화면 미확인 범위를 뜻한다. 권한 밖 문의의 고정 안내는 DB·모의 두 모드에서 학부모 대화에 바로 남긴다(3.1·5.7). 이 표시가 API 미구현이나 팀 서버의 현재 스위치 값을 뜻하지는 않는다.
 
@@ -321,7 +347,7 @@ SSE 두 개(6번·14번)는 실시간 진행 화면(NFR-10)에서 쓴다. 투약
 
 ### 2.2 2차 계약 대조와 시험 기준
 
-이번 검증은 2026-11-24, 이 PR 최종 HEAD(`taewoong-fb020-2nd`), alembic head `0011` 기준이다. 팀 서버의 배포 커밋은 README를 따르며, 이 로컬 검증과 섞지 않는다. 모의 시험에서 DB 사례가 건너뛰어지는 것은 전용 PG 주소가 없기 때문이다. 두 모드의 공유 HTTP 시험은 `tools/test_db.sh`에서 모두 실행한다. 아래 명령은 레포 루트에서 실행한다. 로컬 기록이며 CI 실행 URL은 없다.
+아래 표는 2026-11-24 당시 검증 기록이며, 회원가입 0032의 최종 검증은 2.3을 본다. 당시 기준은 이 PR 최종 HEAD(`taewoong-fb020-2nd`), alembic head `0011` 기준이다. 팀 서버의 배포 커밋은 README를 따르며, 이 로컬 검증과 섞지 않는다. 모의 시험에서 DB 사례가 건너뛰어지는 것은 전용 PG 주소가 없기 때문이다. 두 모드의 공유 HTTP 시험은 `tools/test_db.sh`에서 모두 실행한다. 아래 명령은 레포 루트에서 실행한다. 로컬 기록이며 CI 실행 URL은 없다.
 
 | 대조 대상·범위 | 명령·시험 | 결과 |
 | --- | --- | --- |
@@ -339,9 +365,25 @@ SSE 두 개(6번·14번)는 실시간 진행 화면(NFR-10)에서 쓴다. 투약
 
 자동 대조 범위는 OpenAPI와 API 목록, HTTP 응답 스키마다. 계약표는 2.1·2.2·4.1을 코드와 직접 대조했다. `sender_role`과 위험 등급 확대는 이미 현재 브랜치에 들어 있어 대표 응답을 다시 고칠 필요가 없고, 이번 표시 규칙만 v0.20에 더한다. 실제 모델·웹 화면·팀 서버 복원은 이 시험의 증명 범위에 들지 않는다.
 
+### 2.3 회원가입 최종 검증 (2026-12-01)
+
+기준은 `taewoong-signup`의 회원가입 6번 커밋(커밋 값은 `git rev-parse HEAD`), alembic head `0032`예요. 전체 DB 시험을 한 번 실행하고, 0032 생년월일 열을 빠뜨린 기존 시험 기대값 한 곳을 보완해 해당 시험을 다시 확인했어요. 실제 문자·국세청·카카오·모델·웹 화면·팀 서버 배포는 이 시험에 포함하지 않아요.
+
+| 범위 | 명령 | 결과 |
+| --- | --- | --- |
+| 전체 DB·마이그레이션 왕복·설계 SQL | `bash tools/test_db.sh` | 595개 통과·1개 실패. 0009에서 head로 올린 아이의 새 birth_date=NULL을 기존 기대값에 빠뜨린 시험 한 곳이에요 |
+| 보완한 시험·관련 DB | `bash tools/test_db.sh -k 'feed_revision_backfill or api'`의 DB 단계 | 7개 통과·589개 선택 제외. 최초 실패 시험의 이후 FK·CHECK·downgrade 검사도 끝까지 통과해요 |
+| 공유 HTTP 전체(mock·DB) | 같은 명령의 HTTP 단계. api 디렉터리의 모든 사례가 선택돼요 | 1,525개 통과·2개 건너뜀. DB 모델 대역 전용 1개·mock에 없는 비동기 대기 1개예요 |
+| 최초 mock 전체 | `bash tools/check.sh -rs` | 1,615개 통과·4개 실패·1,343개 건너뜀. birth_date·join_requested 기대값 두 곳과 mock 시작의 DB 모듈 로딩 경계 두 사례를 발견했어요 |
+| 보완한 mock 회귀 | `DATA_BACKEND=mock .venv/bin/python -m pytest -q tests/unit/test_backend.py tests/integration/api/test_flows.py tests/integration/api/test_note_v04.py tests/integration/api/test_signup_invites.py -rs` | 112개 통과·27개 DB 사례 건너뜀. 기존 백엔드 분리 검증을 유지하고 DB 입구를 실제 조회 때 불러요 |
+| DB 입구 지연 로딩 뒤 인증·조회 | `bash tools/test_db.sh -k 'users or auth or read_resources or staff_teachers or signup_accounts'` | DB 10개·HTTP 215개 통과. 소속·로그인·아이·선생님 조회와 계정 가입을 확인해요 |
+| 최종 mock 전체·정적 검사 | `bash tools/check.sh -rs` | 1,619개 통과·1,343개 건너뜀, ruff 통과. 전용 PG가 필요한 사례는 앞선 DB 실행에서 확인해요 |
+
+전체 DB의 최초 실행 결과와 보완 뒤 관련 재검증 결과를 나눠 기록했어요. 시험 DB는 `tools/test_db.sh`가 만든 일회용 PG이며 중앙 DB(5432)는 쓰지 않아요. 로그와 문서·환경 전달 대조 증거는 작업 보고서 `/root/tmp/codex_out/10282.md`에서 확인해요.
+
 ## 3. 엔드포인트 상세 명세
 
-활성 API 110개를 가이드의 여덟 칸으로 쓴다. 필드 표의 '빈값'은 그 필드가 `""`이나 `null`을 받아도 되는지를 뜻한다. 예시의 고정 ID는 부록 A의 데모 ID이고, 3.8 이후 예시는 주요 응답 필드와 목록 첫 항목만 남겨 줄여 보인다. 토큰과 새로 발급한 ID도 `…`로 줄인다. 경로의 `{card_id}`·`{input_id}`·`{note_id}`에는 앞선 응답에서 받은 값을 넣는다.
+활성 API 133개를 가이드의 여덟 칸으로 쓴다. 필드 표의 '빈값'은 그 필드가 `""`이나 `null`을 받아도 되는지를 뜻한다. 예시의 고정 ID는 부록 A의 데모 ID이고, 3.8 이후 예시는 주요 응답 필드와 목록 첫 항목만 남겨 줄여 보인다. 토큰과 새로 발급한 ID도 `…`로 줄인다. 경로의 `{card_id}`·`{input_id}`·`{note_id}`에는 앞선 응답에서 받은 값을 넣는다.
 
 ### 3.1 요청 만들기 — `POST /api/v1/requests`
 
@@ -784,32 +826,36 @@ T12 화면 지도에 나온 화면들이 조회 응답에서 쓰는 칸을 여�
 
 | 칸 | 내용 |
 | --- | --- |
-| ① 호출 목적 | 로그인으로 토큰을 받고, 내 정보에서 현재 계정·담당 반·아이를 확인한다(FR-01). |
+| ① 호출 목적 | 아이디·휴대폰 로그인으로 토큰을 받고, 내 정보에서 현재 소속·담당 반·아이·활성 소속 목록을 확인한다(FR-01). |
 | ② 요청 헤더 | 로그인은 `Content-Type: application/json`, 내 정보는 `Authorization`(필수), `X-Request-ID`(권장). |
 | ③ 경로·쿼리 | 없음. |
 | ④ 요청 본문 | 로그인만 `login_id`·`password`를 받고, 내 정보는 본문이 없다. |
-| ⑤ 검증·권한 | 로그인은 계정·비밀번호·사용 여부를, 내 정보는 JWT 서명·만료·토큰 판·기관·역할·사용 여부를 확인한다. |
-| ⑥ 정상 응답 | 200. 로그인은 `access_token`·`token_type`·`user`·`children`, 내 정보는 `user`·`children`. |
+| ⑤ 검증·권한 | 휴대폰 로그인은 accounts의 비밀번호·사용 여부를, 시연 아이디는 기존 users의 비밀번호·사용 여부를, 내 정보는 JWT 서명·만료·토큰 판·기관·역할·사용 여부를 확인한다. |
+| ⑥ 정상 응답 | 200. 로그인은 `access_token`·`token_type`·`user`·`children`·`account_token`·`account`·`memberships`, 내 정보는 `user`·`children`·`memberships`. |
 | ⑦ 오류 응답 | 아래 오류 표. |
-| ⑧ 실행 규칙 | JWT는 HS256을 쓰고 기본 수명은 12시간이며, `iat`도 넣는다. 반·아이 관계는 조회할 때 다시 구한다. |
+| ⑧ 실행 규칙 | JWT는 HS256을 쓰고 기본 수명은 12시간이며, `iat`도 넣는다. 반·아이 관계는 조회할 때 다시 구한다. 휴대폰 로그인은 활성 소속 중 마지막 사용(없으면 첫 소속)을 고른다. 소속이 없으면 access_token·user는 null, children·memberships는 빈 배열이다. 계정 토큰은 1시간이며, 시연 아이디는 account_token·account=null, memberships=[현재 소속]이다. |
 
 | 필드 | 위치 | 타입 | 필수 | 빈값 | 제약 | 설명 |
 | --- | --- | --- | --- | --- | --- | --- |
-| `login_id` | 로그인 본문 | string | 필수 | 불가 | 1~64자 | 데모 계정은 모의 API README 참고 |
+| `login_id` | 로그인 본문 | string | 필수 | 불가 | 1~64자 | 휴대폰 번호 또는 기존 시연·QA 아이디 |
 | `password` | 로그인 본문 | string | 필수 | 불가 | 1~128자 | 데모 전용 비밀번호는 `demo1234` |
-| `access_token`·`token_type` | 로그인 응답 | string | 항상 | 불가 | JWT·`bearer` | 다음 요청의 인증에 사용 |
-| `user` | 응답 | object | 항상 | 불가 | `id`·`role`·`display_name`·`org_id`·`classroom_ids[]` | 역할은 `parent`·`teacher`·`director` |
+| `access_token`·`token_type` | 로그인 응답 | string/null·string | 항상 | 토큰 null 가능 | JWT·`bearer` | 소속이 없으면 토큰 null |
+| `user` | 응답 | object/null | 항상 | 로그인에서만 null 가능 | `id`·`role`·`display_name`·`org_id`·`classroom_ids[]` | 역할은 `parent`·`teacher`·`director` |
 | `user.consents_complete` | 응답 | boolean | 항상 | 불가 | 현재 약관 판의 전 항목 완료 여부 | [제안] 동의 화면 진입 판단, 로그인·내 정보 모두 포함 |
 | `user.classroom_ids[]`·`children[]` | 응답 | 목록 | 항상 | 빈 목록 가능 | 역할별 값·아이 객체 모양은 3.7 참고 | 담임은 반, 학부모는 아이; 나머지는 빈 목록 |
+
+| `account_token`·`account` | 로그인 응답 | string/null·object/null | 항상 | 시연 아이디는 null | 계정은 `id,phone,display_name` | 소속 없는 사람도 계정 토큰을 받아요 |
+| `memberships[]` | 로그인·내 정보 응답 | 목록 | 항상 | 빈 목록 가능 | `user_id,org_id,org_name,role` | 활성 소속, 최근 사용 순 |
+| `children[].birth_date` | 로그인·내 정보 응답 | date/null | 항상 | 과거 명단은 null 가능 | YYYY-MM-DD | 원아의 가상 생년월일도 시드해요 |
 
 ```http
 POST /api/v1/auth/login
 {"login_id": "parent01", "password": "demo1234"}
 HTTP/1.1 200 OK
-{"user": {"id": "00000000-0000-4000-8000-000000000401", "role": "parent", "display_name": "하늘이 보호자", "org_id": "00000000-0000-4000-8000-000000000001", "classroom_ids": [], "consents_complete": true}, "children": [{"id": "00000000-0000-4000-8000-000000000501", "display_name": "하늘", "classroom_id": "00000000-0000-4000-8000-000000000101"}], "access_token": "…", "token_type": "bearer"}
+{"user": {"id": "00000000-0000-4000-8000-000000000401", "role": "parent", "display_name": "하늘이 보호자", "org_id": "00000000-0000-4000-8000-000000000001", "classroom_ids": [], "consents_complete": true}, "children": [{"id": "00000000-0000-4000-8000-000000000501", "display_name": "하늘", "classroom_id": "00000000-0000-4000-8000-000000000101", "birth_date": "2022-01-01", "profile_photo": null}], "access_token": "…", "token_type": "bearer", "memberships": [{"user_id": "00000000-0000-4000-8000-000000000401", "org_id": "00000000-0000-4000-8000-000000000001", "org_name": "가상 햇살유치원", "role": "parent"}], "account_token": null, "account": null}
 GET /api/v1/me
 HTTP/1.1 200 OK
-{"user": {"id": "00000000-0000-4000-8000-000000000401", "role": "parent", "display_name": "하늘이 보호자", "org_id": "00000000-0000-4000-8000-000000000001", "classroom_ids": [], "consents_complete": true}, "children": [{"id": "00000000-0000-4000-8000-000000000501", "display_name": "하늘", "classroom_id": "00000000-0000-4000-8000-000000000101"}]}
+{"user": {"id": "00000000-0000-4000-8000-000000000401", "role": "parent", "display_name": "하늘이 보호자", "org_id": "00000000-0000-4000-8000-000000000001", "classroom_ids": [], "consents_complete": true}, "children": [{"id": "00000000-0000-4000-8000-000000000501", "display_name": "하늘", "classroom_id": "00000000-0000-4000-8000-000000000101", "birth_date": "2022-01-01", "profile_photo": null}], "memberships": [{"user_id": "00000000-0000-4000-8000-000000000401", "org_id": "00000000-0000-4000-8000-000000000001", "org_name": "가상 햇살유치원", "role": "parent"}]}
 ```
 
 | HTTP | `code` | 조건 |
@@ -925,6 +971,8 @@ HTTP/1.1 201 Created
 | `items[].body`·`request_id`·`subject_type`·`subject_id` | 목록 응답 | string·UUID | 항상 | null 가능 | 알림장 알림은 subject_type=`daily_note`, 얼굴 확인 알림은 `feed_photo`·사진 UUID(3.52) | 내용과 연결 대상 |
 | `items[].read_at`·`deliver_after` | 목록 응답 | datetime | 항상 | read_at만 null 가능 | 한국 시간 포함 | 읽은 시각과 노출 시각; 읽음 응답의 notification도 같은 모양 |
 | `total`·`page`·`size` | 응답 | integer | 항상 | 불가 | 전체 건수·요청한 쪽·크기 | 목록 공통 칸 |
+
+보호자 연결 요청은 `join_requested`("보호자 연결 요청이 왔어요")이며 본문은 "아이 이름 보호자 연결 요청이 왔어요."예요. 현재 담임들(없으면 활성 원장들)이 3.62의 대기 목록을 확인해요.
 
 사진 얼굴 확인은 `photo_face_candidate`("혹시 우리 아이인가요?")로 현재 1등 후보 아이 보호자에게만 알린다. 3.52의 확인 목록·버튼으로 연결한다. 상담 확정은 `consultation_booked`("상담 예약 확정", 본문은 한국 날짜·시간), 재배정은 새 담당에게 `reassigned`("요청이 배정됐어요")로 알린다. 반려(`dismiss`)의 `rejected` 알림 본문은 6장 사유 코드의 표시 이름과 선택한 `reason_text`를 ` · `로 잇는다. 예를 들어 `policy`만 있으면 "원 방침과 다름", `other`와 이유 글이 있으면 "기타 · 이유 글"이다. 원문 사유 코드는 본문에 쓰지 않는다.
 
@@ -2496,6 +2544,145 @@ Content-Type: application/json
 도착 알림 제목은 `우리 정류장에 버스가 5분 안에 도착해요`예요. 알림 목록(3.11)에서 받고, 이력에는 `detail.run_id`를 남겨요. 별도 지도 길찾기 API를 부르지 않는 이유는 가상 시연에 필요한 코드 계산만 하기 위해서예요. 직선 거리·고정 정차 시간이므로 실제 도로·신호·교통을 반영하지 않아요. `tools/simulate_bus.py`는 로컬 API에 고정 경로 점을 보내고 종료하는 수동 도구이며 상시 작업은 없어요.
 
 
+### 3.56 [제안] 휴대폰 확인과 계정 만들기 — API 113~115
+
+휴대폰을 확인한 사람이 계정을 만들어요. 원·역할을 아직 고르지 않은 단계라 소속 토큰은 주지 않아요. 원장은 다음 절에서 원을 열고, 선생님·보호자는 초대 코드로 들어가요. 아래 새 경로는 모두 모의·DB 두 저장소에 구현돼 있어요.
+
+| 칸 | 내용 |
+| --- | --- |
+| ① 호출 목적 | `POST /auth/phone/start` → `/auth/phone/verify` → `/auth/signup`으로 번호 확인과 계정 생성을 이어가요. 경로 앞에는 `/api/v1`을 붙여요. |
+| ② 요청 헤더 | `Content-Type: application/json`, `X-Request-ID` 권장. Bearer 없이 호출하고, 가입은 본문의 번호 확인 토큰을 검사해요. |
+| ③ 경로·쿼리 | 없음. |
+| ④ 요청 본문 | start는 `{phone}`, verify는 `{phone,code}`, signup은 `{phone_token,display_name,password?,kakao_link_token?}`예요. 아래 제약을 따라요. |
+| ⑤ 검증·권한 | 010 번호만 받아 공백·괄호·하이픈을 없애요. 비밀번호가 없으면 유효한 카카오 연결 토큰이 필수예요. 번호·카카오가 활성 계정에 이미 있으면 거절해요. |
+| ⑥ 정상 응답 | start 202 `{dev_code}`(mock만), verify 200 `{phone_token}`, signup 201 `{account_token,account:{id,phone,display_name},memberships:[],pending_invites}`예요. pending_invites는 그 번호의 유효한 미사용·미취소 초대 개수예요. |
+| ⑦ 오류 응답 | 422 `VALIDATION_FAILED`·`CODE_INVALID`·`CODE_EXPIRED`, 429 `RATE_LIMITED`(발급)·`LOCKED`(오답 5회), 401 `UNAUTHENTICATED`(번호·연결 토큰), 409 `PHONE_TAKEN`·`KAKAO_TAKEN`이에요. |
+| ⑧ 실행 규칙 | 코드 6자리·5분, 번호별 시간당 발급 5회예요. 재발급은 이전 코드를 만료시켜요. 최근 미사용 번호 확인 건을 검사하고 오답 횟수도 저장해요. 코드 원문은 서버 키로 해시하고 비밀번호는 기존 argon2를 써요. 번호·카카오 연결 토큰은 15분, 계정 토큰은 1시간이에요. |
+
+| 필드 | 타입·필수 | 제약·설명 |
+| --- | --- | --- |
+| `phone` | string·필수 | 입력 start 1~40자, 정규화 뒤 `010`으로 시작하는 11자리 |
+| `code` | string·필수 | 번호 확인은 숫자 6자리 |
+| `phone_token` | string·필수 | 최대 4096자, `kind=phone` |
+| `display_name` | string·필수 | 앞뒤 공백을 뺀 1~100자, 공백만 불가 |
+| `password` | string·선택 | 있으면 8~128자, 카카오 연결 토큰이 없으면 필수 |
+| `kakao_link_token` | string·선택 | 최대 4096자, `kind=kakao_link`(3.63) |
+
+시연 번호는 가상 값 `01000000001`을 써요. start 응답의 dev_code를 verify에 보내고, 받은 phone_token으로 가입해요. 실제 문자 제공자는 아직 구현하지 않아 `SMS_PROVIDER=mock`만 지원해요.
+
+### 3.57 [제안] 내 소속 바꾸기 — API 116
+
+| 칸 | 내용 |
+| --- | --- |
+| ① 호출 목적 | `POST /auth/switch`로 같은 사람이 다른 원·역할로 들어가요. |
+| ② 요청 헤더 | JSON·Bearer 계정 토큰 또는 계정과 연결된 소속 토큰, 추적 ID 권장. |
+| ③ 경로·쿼리 | 없음. |
+| ④ 요청 본문 | `{user_id}`. 내 소속의 UUID이며 계정 ID가 아니에요. |
+| ⑤ 검증·권한 | 같은 계정의 활성 소속만 골라요. 시연 소속은 계정이 없어 이 경로를 쓸 수 없어요. |
+| ⑥ 정상 응답 | 200. 로그인과 같은 `LoginOut`(3.8): 선택한 `access_token,user,children`과 `account_token,account,memberships,token_type`이에요. |
+| ⑦ 오류 응답 | 401 `UNAUTHENTICATED`, 404 `NOT_FOUND`(남의·비활성 소속), 422 `VALIDATION_FAILED`예요. |
+| ⑧ 실행 규칙 | `users.last_used_at`을 저장해 다음 휴대폰·카카오 로그인에서 먼저 골라요. 목록은 최근 사용 내림차순·UUID 순이고, 사용 기록이 없으면 첫 소속이에요. 동의는 소속마다 기존 API(3.31)로 받아요. |
+
+### 3.58 [제안] 원 명단 찾기와 원장 확인 — API 117~118
+
+| 칸 | 내용 |
+| --- | --- |
+| ① 호출 목적 | `GET /directory/orgs`로 원을 고르고 `POST /signup/director`로 사업자를 확인해 원을 열어요. |
+| ② 요청 헤더 | 검색은 계정 또는 계정과 연결된 소속 Bearer, 개설은 계정 Bearer만 받아요. POST는 JSON이에요. |
+| ③ 경로·쿼리 | 검색 `q`·`region`은 각 최대 100자·기본 빈 문자열, `limit`은 1~20·기본 20이에요. 이름·지역 부분 일치로 검색해 이름·UUID 순 최대 20곳을 줘요. |
+| ④ 요청 본문 | 개설 `{directory_id:UUID,business_no:string,opened_on:date,representative_name:string}`. 번호는 숫자 10자리 또는 `000-00-00000`, 날짜는 YYYY-MM-DD, 대표자는 공백 제외 1~100자예요. |
+| ⑤ 검증·권한 | 명단의 미개설 원만 열어요. mock은 가상 명단의 사업자 값만 통과해요. nts는 명단 이름도 상호로 보내 진위 `valid=01`과 계속사업자 `b_stt_cd=01`을 모두 확인해요. |
+| ⑥ 정상 응답 | 검색 200 `{items:[{id,name,kind,address,region,claimed}]}`. kind는 private_kindergarten·public_kindergarten·daycare, address·region은 null 가능해요. 개설 201은 새 원장 소속을 고른 로그인 응답이에요. |
+| ⑦ 오류 응답 | 401 `UNAUTHENTICATED`, 404 `NOT_FOUND`, 409 `ORG_ALREADY_CLAIMED`, 422 `VALIDATION_FAILED`·`BUSINESS_NOT_VERIFIED`, 503 `VERIFIER_UNAVAILABLE`예요. |
+| ⑧ 실행 규칙 | 외부 확인은 잠금 밖에서 10초 제한으로 호출하고, 저장 직전 계정·명단을 잠가 활성 계정과 선점을 다시 확인해요. 명단의 이름·종류·지역을 원에 복사하고 virtual 출처만 가상 원으로 만들어요. 원·원장 소속(title=원장)·director_verified 이력을 함께 저장해요. |
+
+### 3.59 [제안] 반·담임·원아 명단 준비 — API 119~123
+
+| 칸 | 내용 |
+| --- | --- |
+| ① 호출 목적 | 원장이 반·담임을 준비하고, 원장·담임이 원아 이름·생년월일을 등록해 보호자 초대에 써요. |
+| ② 요청 헤더 | 소속 Bearer 필수, 쓰기 본문은 JSON이에요. 계정 토큰만으로는 업무 API를 쓸 수 없어요. |
+| ③ 경로·쿼리 | `POST /classrooms`, `PUT·DELETE /classrooms/{classroom_id}/staff/{user_id}`, `POST /children`, `PATCH /children/{child_id}`. 경로 ID는 UUID예요. |
+| ④ 요청 본문 | 반 `{name,age_group,school_year}`, 배정 `{is_homeroom:boolean}`, 원아 등록 `{classroom_id,display_name,birth_date}`. 해제는 본문 없고, 원아 수정은 등록의 세 칸 중 하나 이상이에요. |
+| ⑤ 검증·권한 | 반·배정은 원장만, 원아는 원장 전체·현재 담임 자기 반만 가능해요. 배정 대상은 같은 원의 활성 teacher예요. 반 옮기기는 원장만, 대상 반도 같은 원이어야 해요. |
+| ⑥ 정상 응답 | 반 201 `{classroom:{id,name,age_group,school_year}}`, 배정 200 `{staff:{classroom_id,user_id,is_homeroom}}`, 해제 204, 원아 등록 201·수정 200 `{child:{id,classroom_id,display_name,birth_date}}`예요. |
+| ⑦ 오류 응답 | 401 `UNAUTHENTICATED`, 403 `FORBIDDEN_ROLE`, 404 `NOT_FOUND`(원·반·사람 범위), 409 `CLASSROOM_EXISTS`, 422 `VALIDATION_FAILED`예요. |
+| ⑧ 실행 규칙 | 같은 원·학년도의 같은 반 이름은 중복 불가예요. 배정은 기존 행을 갱신하며 기간 제한을 비워 현재 배정으로 만들어요. 원아 수정은 행 잠금 아래 처리해요. classroom_created·classroom_staff_assigned·child_registered·child_updated 이력을 같은 트랜잭션에 남겨요. |
+
+| 필드 | 타입·필수 | 제약 |
+| --- | --- | --- |
+| 반 `name`·원아 `display_name` | string·등록 필수 | 공백 제거 뒤 1~100자 |
+| `age_group` | integer 또는 null·필수 | 3~5, 미지정이면 null을 보내요 |
+| `school_year` | integer·필수 | 1900~2200 |
+| `classroom_id` | UUID·등록 필수 | 같은 원의 권한 있는 반 |
+| `birth_date` | date·등록 필수 | YYYY-MM-DD, KST 오늘 이하. 과거 시드 응답은 null 가능 |
+| 원아 PATCH | object·필수 | 최소 한 칸, null·알 수 없는 칸 불가 |
+
+### 3.60 [제안] 초대 만들기·보기·취소 — API 124~126
+
+| 칸 | 내용 |
+| --- | --- |
+| ① 호출 목적 | `POST·GET /invites`, `DELETE /invites/{invite_id}`로 초대를 만들고 관리해요. |
+| ② 요청 헤더 | 교직원 소속 Bearer, POST는 JSON이에요. |
+| ③ 경로·쿼리 | 취소의 invite_id는 UUID, 쿼리는 없어요. |
+| ④ 요청 본문 | `{kind,phone,child_id?,relation?}`. kind=teacher이면 번호만, guardian이면 아이 UUID와 관계(mother·father·grandparent·other)를 함께 넣어요. phone은 최대 32자 입력을 010 11자리로 정규화해요. 알 수 없는 칸은 거절해요. |
+| ⑤ 검증·권한 | 선생님 초대는 원장만, 보호자 초대는 원장 또는 그 아이 반의 현재 담임이에요. 목록·취소는 만든 사람 또는 같은 원 원장이에요. |
+| ⑥ 정상 응답 | 생성 201 `{invite,dev_code}`(코드는 mock만), 목록 200 `{items:[invite]}`, 취소 204예요. invite는 `id,kind,phone,child_id,relation,created_by,expires_at,used_at,revoked_at,created_at`이고 아이·관계·사용/취소 시각은 null 가능해요. 해시와 코드 원문은 목록에 없어요. |
+| ⑦ 오류 응답 | 401 `UNAUTHENTICATED`, 403 `FORBIDDEN_ROLE`, 404 `NOT_FOUND`, 409 `INVITE_USED`(사용한 초대 취소), 422 `VALIDATION_FAILED`예요. |
+| ⑧ 실행 규칙 | 코드 문자는 `23456789ABCDEFGHJKLMNPQRSTUVWXYZ`, 길이 8·7일이에요. 같은 번호·kind·아이의 살아 있는 초대는 재발급 때 취소하고 이력을 남겨요. 목록은 생성 시각·UUID 내림차순이며 만료·사용·취소 건도 보여요. 이미 취소한 건의 재취소는 204예요. 원문 대신 서버 키 해시만 저장해요. |
+
+### 3.61 [제안] 초대로 원에 들어오기 — API 127
+
+| 칸 | 내용 |
+| --- | --- |
+| ① 호출 목적 | `POST /signup/join`으로 선생님은 바로 들어가고, 보호자는 아이 연결을 요청해요. |
+| ② 요청 헤더 | 계정 Bearer만, JSON이에요. 소속 토큰은 거절해요. |
+| ③ 경로·쿼리 | 없음. |
+| ④ 요청 본문 | `{code:string,child_birth_date?:date}`. 위 초대 문자 집합의 정확히 8자리, 보호자는 아이 생년월일(YYYY-MM-DD)이 필요해요. |
+| ⑤ 검증·권한 | 초대가 유효·미사용·미취소이며 계정 번호와 같아야 해요. 보호자는 저장된 아이 생년월일과 맞아야 해요. |
+| ⑥ 정상 응답 | 선생님 201은 새 소속을 고른 로그인 응답이에요. 보호자 202 `{join_request:{id,invite_id,child_id,child_name,classroom_id,display_name,relation,status,created_at,decided_by,decided_at}}`이고 status=pending·결정 두 칸=null이에요. display_name은 가입한 보호자 이름이에요. |
+| ⑦ 오류 응답 | 401 `UNAUTHENTICATED`, 403 `INVITE_PHONE_MISMATCH`, 409 `JOIN_ALREADY_REQUESTED`, 422 `VALIDATION_FAILED`·`INVITE_INVALID`·`BIRTH_DATE_MISMATCH`, 429 `RATE_LIMITED`예요. |
+| ⑧ 실행 규칙 | 계정당 1시간 내 확인 실패 10회면 제한해요. 10번째도 429이며 실패 시각을 영속화해요. 선생님 소속은 같은 계정·원·역할을 재사용하고 초대를 사용 처리해요. 보호자는 아직 소속·아이 관계를 만들지 않으며 현재 담임들에게, 없으면 활성 원장들에게 join_requested 알림을 남겨요. |
+
+### 3.62 [제안] 보호자 연결 승인·거절 — API 128~130
+
+| 칸 | 내용 |
+| --- | --- |
+| ① 호출 목적 | `GET /join-requests`, `POST /join-requests/{request_id}/approve`·`/reject`로 보호자를 아이와 연결해요. |
+| ② 요청 헤더 | 원장·담임 소속 Bearer예요. |
+| ③ 경로·쿼리 | request_id는 UUID, 쿼리는 없어요. |
+| ④ 요청 본문 | 없음. |
+| ⑤ 검증·권한 | 원장은 그 원 전체, 담임은 현재 자기 반 아이만 처리해요. 승인은 계정이 활성이고 번호가 초대와 같으며 초대가 계속 유효해야 해요. |
+| ⑥ 정상 응답 | 목록 200 `{items:[join_request]}`(pending만, 생성·UUID 오름차순), 결정 200 `{join_request}`. 객체는 3.61과 같고 status=approved 또는 rejected, decided_by·decided_at이 채워져요. 보호자 토큰을 대신 발급하지 않아요. |
+| ⑦ 오류 응답 | 401 `UNAUTHENTICATED`, 403 `FORBIDDEN_ROLE`, 404 `NOT_FOUND`, 409 `JOIN_ALREADY_DECIDED`·`INVITE_INVALID`·`ACCOUNT_INACTIVE`, 422 `VALIDATION_FAILED`예요. |
+| ⑧ 실행 규칙 | 계정·초대·아이·요청을 잠가 중복 결정을 막아요. 승인 때 parent 소속을 만들거나 재사용하고 child_guardians 관계·초대 사용·join_approved 이력을 함께 저장해요. 거절은 요청을 rejected로 닫고 join_rejected를 남겨요. 거절한 초대의 재신청은 409라 새 초대가 필요해요. |
+
+### 3.63 [제안] 카카오 로그인·연결·해제 — API 131~134
+
+| 칸 | 내용 |
+| --- | --- |
+| ① 호출 목적 | `GET /auth/kakao/authorize-url` → `POST /auth/kakao`로 로그인하고, `POST·DELETE /me/kakao`로 기존 계정의 연결을 관리해요. |
+| ② 요청 헤더 | 인가·로그인은 Bearer 없이, 연결·해제는 계정 또는 계정과 연결된 소속 Bearer예요. POST는 JSON이에요. |
+| ③ 경로·쿼리 | authorize-url의 redirect_uri는 필수·1~2048자예요. 설정 허용 목록과 정확히 같아야 해요. |
+| ④ 요청 본문 | 로그인 `{code,redirect_uri,state}`, 연결 `{kakao_link_token}`, 해제는 없음. code·state·연결 토큰은 1~4096자, redirect_uri는 1~2048자예요. |
+| ⑤ 검증·권한 | 서명한 state의 만료·종류·콜백 일치를 확인해요. 연결은 다른 계정에 같은 카카오가 없어야 하고, 해제는 계정 비밀번호가 있어야 해요. |
+| ⑥ 정상 응답 | 인가 주소 200 `{authorize_url,state}`. 로그인은 연결 계정이면 3.8의 200 LoginOut, 처음이면 200 `{linked:false,kakao_link_token,nickname}`예요. 연결·해제는 204예요. |
+| ⑦ 오류 응답 | 401 `UNAUTHENTICATED`·`KAKAO_AUTH_FAILED`, 409 `KAKAO_TAKEN`·`PASSWORD_REQUIRED`, 422 `VALIDATION_FAILED`(콜백 포함), 503 `KAKAO_UNAVAILABLE`예요. |
+| ⑧ 실행 규칙 | state는 콜백·임의값을 담아 10분 서명해요. kakao 제공자는 인가 코드 교환 뒤 회원번호·닉네임을 읽으며 각 HTTP 제한은 10초예요. mock은 `mock:<가상 ID>:<닉네임>`을 읽고 외부를 부르지 않아요. 처음 받은 연결 토큰은 15분이며 번호 확인 가입 또는 기존 계정 연결에만 써요. |
+
+### 3.64 [제안] 모든 소속에서 탈퇴 — API 135
+
+| 칸 | 내용 |
+| --- | --- |
+| ① 호출 목적 | `DELETE /me`로 계정을 닫고 모든 원·역할의 소속과 보호자 연결을 끊어요. |
+| ② 요청 헤더 | 계정 또는 계정과 연결된 소속 Bearer, 본문이 있으면 JSON이에요. |
+| ③ 경로·쿼리 | 없음. |
+| ④ 요청 본문 | `{password?:string}`. 비밀번호가 있는 계정은 꼭 보내야 하고(1~128자·계정 비밀번호와 같아야 함), 카카오로만 가입한 계정은 생략해요. |
+| ⑤ 검증·권한 | 어느 원에서든 이 계정이 유일한 활성 원장이면 전부 거절해요. 계정 없는 시연 소속도 거절해요. |
+| ⑥ 정상 응답 | 204, 본문 없음. 이전 계정·소속 토큰으로는 다시 접근할 수 없어요. |
+| ⑦ 오류 응답 | 401 `UNAUTHENTICATED`(토큰·틀린 비밀번호), 409 `LAST_DIRECTOR`·`DEMO_ACCOUNT`, 422 `PASSWORD_REQUIRED`(비밀번호 있는 계정이 안 보냄)·`VALIDATION_FAILED`예요. |
+| ⑧ 실행 규칙 | 계정·원·사진 잠금 아래 모든 소속 비활성·token_version 증가, 보호자 관계·소속 동의·대기 연결 요청·번호 확인 기록 삭제, 미사용 관련 초대 취소를 함께 저장해요. 모든 소속이 쓴 피드 글은 삭제 표시와 feed_post_deleted(reason=withdrawn) 이력을 남기고, 글 사진·그 사진의 얼굴/학습 자료·아이 표시·본인 댓글·좋아요·요청한 성장 영상을 지우며 파일은 커밋 뒤 삭제해요. 반 원본 사진(class_photos)·원아 명단·알림장·문의 기록은 원의 기록이라 유지해요. 현재 판 child_face 동의가 있는 활성 보호자가 더 없는 아이는 퇴소 작업의 얼굴 정리 함수로 얼굴·학습 자료를 지워요. 계정은 phone·password_hash·kakao_id·확인 시각을 비우고 이름을 '탈퇴한 사용자'로, is_active=false·deleted_at을 채우며 계정 판도 올려요. 소속별 member_withdrawn 이력을 남겨요. 실패 시 DB·mock 변경은 모두 되돌리고 파일은 보존해요. |
+
 ## 4. 검증과 권한 규칙
 
 ### 4.1 형식 검사(422)와 서버 검사(403·404·409)를 나눈다
@@ -3038,6 +3225,12 @@ Beat는 1분마다 시작이 하루 이내인 확정 예약을 읽고, 그중 �
 | 버스 노선·정류장 | `bus_routes`·`bus_stops`·`bus_stop_children` | 0025. 방향별 아이 정류장을 통해 현재 운행 조회 |
 | `Run`·`stop_arrivals` | `bus_runs` | 시작·끝·정류장 도착은 요약으로 보존 |
 | `BusActive` 도착 안내 | `bus_runs`·`bus_positions` | 최근 다섯 위치로 계산. 종료 때 위치 전체 삭제, 보호자 좌표·이력 응답 없음 |
+| 계정 `account.id,phone,display_name` | `accounts` | 휴대폰·카카오 로그인용 사람 계정, 소속과 별개 |
+| `account_token`·`phone_token`·`kakao_link_token`·`state` | 저장하지 않는 서명 JWT | 계정 판은 accounts.token_version, 나머지 범위 토큰은 만료·kind 검사 |
+| `memberships[].user_id,org_id,org_name,role` | `users` JOIN `organizations` | 활성 소속, users.last_used_at 순 |
+| 원 검색·개설 | `org_directory`·`organizations.directory_id,business_no,verified_at,verified_method` | 명단 선점 UNIQUE, 확인 이력 |
+| 번호 확인·초대·보호자 요청 | `phone_verifications`·`invites`·`join_requests` | 코드 해시·시각·오답/승인 상태, 계정별 실패는 accounts.join_failures |
+| 원아 `birth_date`·배정 | `children.birth_date`·`classroom_staff` | 가입 초대 확인·현재 담임 범위 |
 
 ## 8. 설정값
 
@@ -3048,7 +3241,14 @@ MVP 설정값은 서버 설정(`.env`)으로 관리한다. `.env.example`에는 
 | 이름 | 기본값 | 뜻 |
 | --- | --- | --- |
 | `JWT_SECRET` | 개발용 기본 문자열(배포 때 반드시 바꿈) | 토큰 서명 키. 32바이트 이상 |
-| `JWT_ACCESS_TTL_HOURS` | `12` | 토큰 수명 |
+| `JWT_ACCESS_TTL_HOURS` | `12` | 소속 토큰 수명(계정 1시간·번호/연결 15분은 별도 고정) |
+| `SMS_PROVIDER` | `mock` | mock만 지원, 실제 발송 없음·dev_code 응답, 다른 값은 기동 오류 |
+| `BUSINESS_VERIFIER` | `mock` | mock 가상 사업자 또는 nts 국세청 확인 |
+| `NTS_API_KEY` | 빈 값 | nts일 때 필수, 누락하면 기동 오류 |
+| `KAKAO_PROVIDER` | `mock` | mock 코드 또는 kakao 인가 코드 교환 |
+| `KAKAO_REST_API_KEY` | 빈 값 | kakao일 때 필수, 누락하면 기동 오류 |
+| `KAKAO_CLIENT_SECRET` | 빈 값 | 카카오 개발자 앱에서 설정한 토큰 교환 비밀값 |
+| `KAKAO_REDIRECT_URIS` | 빈 목록 | 콜백 정확 일치 허용 목록(쉼표), 비면 전부 거절 |
 | `CORS_ORIGINS` | `http://localhost:5173` | 허용할 화면 출처. 쉼표로 구분해 여러 주소를 넣음 |
 | `HOLIDAYS` | `""`(빈 문자열, 공휴일 목록 없음) | YYYY-MM-DD를 쉼표로 나열. 기한과 교직원 알림 시각에 적용 |
 | `WORK_HOURS` | `09:00-18:00` | 교직원 근무 시간. HH:MM-HH:MM 형식이고, 같은 날 안에서 시작 < 끝. 시작 시각은 포함하고 끝 시각은 제외 |
@@ -3115,9 +3315,9 @@ MVP 설정값은 서버 설정(`.env`)으로 관리한다. `.env.example`에는 
 
 | 체크리스트(가이드 33쪽) | 이 문서 |
 | --- | --- |
-| 구현할 API가 모두 목록 표에 있고 요구사항 ID와 연결된다 | 2장(110개, 요구사항 열·상태 칸) |
+| 구현할 API가 모두 목록 표에 있고 요구사항 ID와 연결된다 | 2장(133개, 요구사항 열·상태 칸) |
 | 서버 주소·인증·오류 형식·/docs·변경 이력이 있다 | 1장, 끝의 변경 이력 |
-| 구현할 API마다 상세 명세와 필드 명세 표가 있다 | 3장(110개 전부) |
+| 구현할 API마다 상세 명세와 필드 명세 표가 있다 | 3장(133개 전부) |
 | 형식 오류(422)와 권한·승인 오류(403)를 나눠 적었다 | 4.1 |
 | 202를 쓰는 API는 작업 상태·결과·실패 조회가 있다 | 3.19.1, 6.3 |
 | Tool마다 성공·실패 출력과 실패 후 처리가 있다 | 5.2, 5.4, 5.5, 5.7 |
@@ -3164,3 +3364,4 @@ MVP 설정값은 서버 설정(`.env`)으로 관리한다. `.env.example`에는 
 | v0.18 | 2026-11-30 | [제안] 사진 공개 범위 설정 API 48·49를 삭제하고 3.29를 같은 반 고정 규칙으로 맞춤. 자동·수동 태그 모두 같은 규칙을 쓰고 글쓴이와 동네 공개 글을 볼 수 있는 사람은 사진을 모두 보며 원 칸 교직원·미태그 사진 권한은 유지함. 활성 API 98개 | 태웅 |
 | v0.19 | 2026-11-30 | [제안] T59 반 모임·놓친 얘기·통학버스 API 101~112(3.53~3.55)의 목록·8칸 명세·입력·응답·권한·알림·실패·삭제 규칙을 더함. QA 초기화에 확정 모임·참석·읽음을 포함함. 활성 API 110개, DB 연결 35·제안 75 | 태웅 |
 | v0.19.1 | 2026-12-01 | 11/28 멘토링의 투약 오기 위험을 반영해 알림장 투약·귀가 줄을 구조화 입력·완료 기록으로 코드가 작성함. 돌봄 요청·줄은 쓰기·검사 AI 입력에서 제외하고, 메모가 없으면 모델 호출을 생략함. mock·DB의 고정 귀가 누락 시연을 없애고 초안 뒤 새 돌봄 요청도 코드가 바로 줄과 문장 포함 sensitive 확인으로 반영함(3.19·3.27·5.5). 취소·반려는 줄과 확인을 빼고 입력 수정은 문장을 갱신하며, 돌봄 줄이 있는 메모는 아이 줄 누락만으로 재작성하지 않음. | 태웅 |
+| v0.20 | 2026-12-01 | [제안] 회원가입 0032의 API 113~135·3.56~3.64, 휴대폰 로그인·내 정보 소속 목록, 계정/소속 토큰, 초대·승인·카카오·전체 탈퇴·환경값을 현재 mock·DB 구현과 맞춤. 활성 API 133개(DB 연결 35·제안 98). 실제 문자는 mock만 지원 | 태웅 |
