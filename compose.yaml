@@ -16,6 +16,7 @@ services:
       JITSI_APP_ID: ${JITSI_APP_ID:-}
       JITSI_APP_SECRET: ${JITSI_APP_SECRET:-}
       QA_TOOLS: ${QA_TOOLS:-false}
+      OPTIONAL_FEATURES: ${OPTIONAL_FEATURES:-true}
       QA_PASSWORD: ${QA_PASSWORD:-}
       GIT_SHA: ${GIT_SHA:-}
       DEPLOYED_AT: ${DEPLOYED_AT:-}

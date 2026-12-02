@@ -32,10 +32,14 @@ class Settings:
     run_in: str = "api"
     celery_broker_url: str = "redis://redis:6379/0"
     qa_tools: bool = False
+    optional_features: bool = True
     qa_password: str = field(default="", repr=False)
 
 
 def load_settings() -> Settings:
+    optional_features = os.getenv("OPTIONAL_FEATURES", "true")
+    if optional_features not in ("true", "false"):
+        raise ValueError("OPTIONAL_FEATURES: true 또는 false 필요")
     backend = os.getenv("DATA_BACKEND", "mock")
     if backend not in ("mock", "db"):
         raise ValueError("DATA_BACKEND: mock 또는 db 필요")
@@ -90,6 +94,7 @@ def load_settings() -> Settings:
         run_in=run_in,
         celery_broker_url=os.getenv("CELERY_BROKER_URL", "redis://redis:6379/0"),
         qa_tools=os.getenv("QA_TOOLS", "") in ("true", "1"),
+        optional_features=optional_features == "true",
         qa_password=os.getenv("QA_PASSWORD", ""),
     )
 

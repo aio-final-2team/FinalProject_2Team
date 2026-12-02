@@ -1,7 +1,7 @@
 """에이전트가 쓰는 모델 호출. 역할별 모델 이름은 .env의 LLM_MODEL_*를 읽는다(API 설계 문서 8장).
 
 재시도는 API 설계 문서 6.1·6.2와 같다: 1번 30초, 시간 초과·429·5xx·연결 오류만 최대 2번 다시(1초 → 2초).
-400·401·403·422처럼 요청이 틀린 오류와 JSON이 아닌 답은 바로 ModelError로 올린다.
+400·401·403·422처럼 요청이 틀린 오류와 JSON 객체가 아닌 답은 바로 ModelError로 올린다.
 
 LANGSMITH_TRACING=true이고 LANGSMITH_API_KEY가 있으면 모델 호출마다 보낸 글·받은 답·토큰 수를 LangSmith에 남긴다.
 추적 이름은 "역할:모델"(예: SUPERVISOR:gpt-6-luna)이다. 추적 준비가 실패해도 모델 호출은 그대로 한다.
@@ -126,6 +126,9 @@ class OpenAIModel:
                     continue
                 raise ModelError(type(error).__name__) from error
         try:
-            return json.loads(text)
+            answer = json.loads(text)
         except (TypeError, ValueError) as error:
             raise ModelError("JSON이 아닌 답", format=True) from error
+        if not isinstance(answer, dict):  # [], null처럼 문법은 맞아도 객체가 아니면 답 모양 실패로 다시 묻는다
+            raise ModelError("JSON 객체가 아닌 답", format=True)
+        return answer

@@ -13,7 +13,7 @@ import pytest
 from sqlalchemy import text
 
 from app import backend
-from app.core import media
+from app.core import config, media
 from app.core.constants import MAX_PHOTO_BYTES, MAX_POST_BYTES
 from app.core.auth import issue_token
 from app.core.db import transaction
@@ -588,6 +588,24 @@ def test_neighborhood_unshare_hide_and_delete_remove_shared_posts(client, parent
             assert client.delete(f"{BASE}/posts/{own['id']}", headers=parent).status_code == 204
         assert client.get(NEIGHBORHOOD, headers=peer).json()["total"] == initial
         err(client.get(own["photos"][0]["file_url"], headers=peer), 404, "NOT_FOUND")
+
+
+def test_optional_switch_off_closes_already_shared_neighborhood_posts(client, parent, parent_other, monkeypatch,
+                                                                     feed_backend):
+    # 선택 기능을 끄면 이미 동네 공개한 글도 다른 반·다른 원에 열리지 않아요(#442 영민 리뷰).
+    peer = neighbor(client)
+    own = post(client, parent_other, root=ORG, tags=[[seed.CHILD_OTHER], []])
+    assert share(client, parent_other, own["id"]).status_code == 200
+    photo_access(client, parent, ORG, own, {p["id"] for p in own["photos"]})
+    monkeypatch.setattr(config, "settings", replace(config.settings, optional_features=False))
+    photo_access(client, parent, ORG, own, {own["photos"][1]["id"]})
+    for photo in own["photos"]:
+        err(client.get(photo["file_url"], headers=peer), 404, "NOT_FOUND")
+    err(client.put(f"{BASE}/posts/{own['id']}/like", headers=peer), 404, "NOT_FOUND")
+    err(client.get(f"{BASE}/posts/{own['id']}/comments", headers=peer), 404, "NOT_FOUND")
+    err(client.post(f"{BASE}/posts/{own['id']}/comments", headers=peer, json={"body": "[TEST] 댓글"}), 404, "NOT_FOUND")
+    monkeypatch.setattr(config, "settings", replace(config.settings, optional_features=True))
+    assert client.put(f"{BASE}/posts/{own['id']}/like", headers=peer).status_code == 200
 
 
 def test_neighborhood_sharing_shows_other_class_photos_and_unsharing_hides_them(client, parent, parent_other):

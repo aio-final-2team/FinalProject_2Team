@@ -6,7 +6,7 @@ from uuid import uuid4
 
 from sqlalchemy import text
 
-from app.core import feed as rules, feed_ai, media
+from app.core import config, feed as rules, feed_ai, media
 from app.core.db import transaction
 from app.core.errors import ApiError
 from app.core.request_id import active_trace_id
@@ -111,7 +111,7 @@ def interaction_post(connection, user, post_id, lock=False):
         return checked(connection, user, post_id, lock=lock)[0]
     region = connection.scalar(text("SELECT region FROM organizations WHERE id=:org"), {"org": user.org_id})
     post = None
-    if user.role == "parent" and region and region.strip():
+    if config.settings.optional_features and user.role == "parent" and region and region.strip():
         post = connection.execute(text("SELECT p.* " + NEIGHBORHOOD_SOURCE + """
             AND p.id=:post AND EXISTS(SELECT 1 FROM child_guardians WHERE org_id=:org AND user_id=:user)
         """ + (" FOR UPDATE OF p" if lock else "")),
@@ -329,7 +329,7 @@ def file(user, photo_id):
             deny(user, photo_id, 404)
         if row["org_id"] != user.org_id:
             region = connection.scalar(text("SELECT region FROM organizations WHERE id=:org"), {"org": user.org_id})
-            if user.role != "parent" or not region or not region.strip():
+            if not config.settings.optional_features or user.role != "parent" or not region or not region.strip():
                 deny(user, photo_id, 404)
             allowed = connection.scalar(text("SELECT p.id " + NEIGHBORHOOD_SOURCE + """
                 AND p.id=:post AND EXISTS (SELECT 1 FROM child_guardians WHERE org_id=:org AND user_id=:user)

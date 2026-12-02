@@ -72,6 +72,8 @@
 `infra/team-server/.env.server.example`을 복사해 서버의 `infra/team-server/.env.server`를 만들어요. **실제 값은 문서·레포에 적지 않습니다.**
 배포 명령은 이 파일을 `--env-file`로 읽어요. 셸에 같은 이름의 변수가 있으면 셸 값이 우선해요.
 
+발표에서 선택 기능을 끄려면 서버 `.env.server`에 `OPTIONAL_FEATURES=false`를 넣고 `docker compose --env-file infra/team-server/.env.server -f compose.yaml -f infra/team-server/compose.server.yaml --profile worker up -d --no-build --no-deps api worker`로 api·worker만 다시 올려요. 웹은 `VITE_OPTIONAL_FEATURES=false`로 빌드해 함께 적용해요.
+
 | 이름 | 설명 | 운영 값 기준 | 보관 위치 |
 |---|---|---|---|
 | `COMPOSE_PROJECT_NAME` | Compose 프로젝트 이름 | 배포마다 같은 이름 사용 | 서버 `.env.server` |
