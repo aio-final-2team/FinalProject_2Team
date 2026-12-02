@@ -222,7 +222,9 @@ def test_care_scope_staff_queue_and_guardian_list(client, parent, parent_other, 
 
 
 @pytest.mark.parametrize("kind", ["medication", "pickup"])
-def test_note_lines_show_current_care_state_without_rewriting_draft(client, parent, teacher, care_backend, kind):
+def test_note_lines_show_current_care_state_and_sync_completion(client, parent, teacher, care_backend, kind):
+    from tests.integration.api.test_note_v05 import saved_content
+
     rid = create(client, parent, kind).json()["request"]["id"]
     day = store.now().date().isoformat()
     draft = client.post(BASE + "/daily-notes/drafts", headers=teacher, json={
@@ -241,23 +243,28 @@ def test_note_lines_show_current_care_state_without_rewriting_draft(client, pare
     before = line["value"]
     pickup = {"pickup_guardian_id": str(seed.PARENT)} if kind == "pickup" else {}
     for action, expected in (("confirm", "assigned"), ("complete", "completed")):
-        assert decide(client, teacher, rid, action, **pickup).status_code == 200
-        assert note_line()[1]["request_status"] == expected
-        assert note_line()[1]["value"] == before
+        response = decide(client, teacher, rid, action, **pickup)
+        assert response.status_code == 200, response.text
+        current, line = note_line()
+        assert line["request_status"] == expected
+        value = before + " — " + response.json()["care"]["result_line"] if kind == "pickup" and action == "complete" else before
+        assert line["value"] == value
     # 알림장 확인·발송은 요청의 실제 완료를 대신하지 않아요. 읽기용 상태를 저장하지 않아요.
     result = client.patch(f"{BASE}/daily-notes/{original['id']}", headers=teacher,
-                          json={"content": original["content"]})
+                          json={"content": current["content"]})
     assert result.status_code == 200, result.text
     if care_backend == "mock":
         note = store.state().notes[UUID(original["id"])]
         assert all("request_status" not in i for i in note.content["items"])
-        assert note.ai_original == note.content
+        assert saved_content(note.ai_original) == saved_content(original["content"])
+        assert saved_content(note.content) == saved_content(current["content"])
     else:
         with transaction() as connection:
             row = connection.execute(text("SELECT content,ai_original FROM daily_notes WHERE id=:id"),
                                      {"id": original["id"]}).mappings().one()
             assert all("request_status" not in i for i in row["content"]["items"])
-            assert row["content"] == row["ai_original"]
+            assert saved_content(row["ai_original"]) == saved_content(original["content"])
+            assert saved_content(row["content"]) == saved_content(current["content"])
 
 
 def test_non_care_rejected_but_seed_grandmother_pickup_can_be_confirmed(client, teacher):
@@ -768,7 +775,7 @@ def test_completion_result_line_reaches_care_views_and_note_input(
 
     rid = create(client, parent, kind).json()["request"]["id"]
     pickup = {"pickup_guardian_id": str(seed.PARENT)} if kind == "pickup" else {}
-    assert note_input(client, teacher, care_backend, monkeypatch)[rid]["result_line"] is None  # 완료 전에는 결과가 없어요
+    assert client.get(f"{BASE}/requests/{rid}", headers=parent).json()["care"]["result_line"] is None
     # 처리 결과는 완료할 때만 받아요.
     err(decide(client, teacher, rid, result_line="[TEST] 미리 쓴 결과", **pickup), 422, "VALIDATION_FAILED")
     assert decide(client, teacher, rid, **pickup).status_code == 200
@@ -781,7 +788,7 @@ def test_completion_result_line_reaches_care_views_and_note_input(
     assert (item["result_line"], item["intent"]) == (line, "ask")
     staff = next(r for r in client.get(BASE + "/requests?size=100", headers=teacher).json()["items"] if r["id"] == rid)
     assert staff["intent"] == "ask"  # 투약·귀가는 감독 AI를 거치지 않고 늘 부탁이에요
-    # 돌봄 줄은 모델에 보내지 않으므로 다시 만든 입력에도 결과 원문을 그대로 넣어요.
+    # 완료 뒤 처음 만든 초안 입력에도 결과 원문을 그대로 넣어요. 기존 초안의 완료 동기화는 별도로 검사해요.
     assert note_input(client, teacher, care_backend, monkeypatch)[rid]["result_line"] == (shown or line)
 
 

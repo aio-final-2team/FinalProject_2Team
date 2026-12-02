@@ -97,7 +97,7 @@ def _sync_request(connection, note, req, change="received"):
 
     content, checks = sync_request_note(note["content"], note["open_checks"],
         {"request_id": str(req["id"]), "type": req["type"], "text": req["body"], "care": care_view(connection, req)},
-        remove=change == "rejected", existing_only=change in ("care_updated", "care_message"), change=change)
+        remove=change == "rejected", existing_only=change in ("care_updated", "care_message", "completed"), change=change)
     if (content, checks) == (note["content"], note["open_checks"]):
         return
     connection.execute(text("""
