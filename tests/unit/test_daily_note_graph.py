@@ -614,7 +614,7 @@ def test_pickup_identity_and_completion_are_shared_with_stub():
 def test_pickup_time_is_formatted_and_inserted_only_when_valid():
     expected_times = {
         "16:00": "오후 4시", "16:30": "오후 4시 30분", "09:05": "오전 9시 5분",
-        "12:00": "오후 12시", "00:10": "오전 12시 10분",
+        "12:00": "낮 12시", "12:30": "낮 12시 30분", "00:10": "오전 12시 10분",
     }
     for pickup_time, label in expected_times.items():
         [line] = care_lines([{"request_id": "r1", "type": "pickup", "text": "귀가 부탁",

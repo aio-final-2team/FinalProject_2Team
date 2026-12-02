@@ -242,7 +242,7 @@ def care_lines(requests) -> list[dict]:
             time_label = None
             if isinstance(pickup_time, str) and re.fullmatch(r"(?:[01]\d|2[0-3]):[0-5]\d", pickup_time):
                 hour, minute = (int(part) for part in pickup_time.split(":"))
-                period = "오전" if hour < 12 else "오후"
+                period = "낮" if hour == 12 else "오전" if hour < 12 else "오후"
                 display_hour = hour % 12 or 12
                 time_label = f"{period} {display_hour}시" + (f" {minute}분" if minute else "")
             if name:
