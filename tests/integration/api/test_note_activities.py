@@ -231,6 +231,50 @@ def test_note_activity_suggest_mock_is_deterministic_and_audits_only_counts(clie
         "photo_count": count, "activity_count": len(rows), "provider": "mock"} for event in events)
 
 
+@pytest.fixture
+def consent_suggest_env(suggest_env, monkeypatch):
+    from app.mock import consents as mock_consents
+    from app.modules.consents import consents as db_consents
+
+    monkeypatch.setattr(backend, "consents", db_consents if suggest_env == "db" else mock_consents)
+    monkeypatch.setenv("PHOTO_ACTIVITY_PROVIDER", "openai")
+    calls = []
+    monkeypatch.setattr(rules, "bounded_openai", lambda payload, photos: calls.append(payload) or
+                        model_answer(payload["photo_ids"]))
+    return suggest_env, calls
+
+
+@pytest.mark.parametrize("actor,uid", [("teacher", seed.TEACHER), ("director", seed.DIRECTOR)])
+def test_note_activity_suggest_requires_current_consent_before_provider(
+        client, request, consent_suggest_env, monkeypatch, actor, uid):
+    from tests.integration.api.test_consents import expire
+
+    mode, calls = consent_suggest_env
+    headers = request.getfixturevalue(actor)
+    ids = [suggest_photo(mode)]
+    expire(mode, uid)
+    assert client.get(BASE + "/consents", headers=headers).json()["complete"] is False
+    reads = []
+    original = media.path
+    monkeypatch.setattr(media, "path", lambda *args: reads.append(args) or original(*args))
+    err(suggest(client, headers, ids), 403, "CONSENT_REQUIRED")
+    assert calls == reads == [] and suggestion_events(mode) == []
+    # 사진 유효성 확인보다도 동의가 먼저예요.
+    err(suggest(client, headers, [str(uuid4())]), 403, "CONSENT_REQUIRED")
+    assert calls == reads == []
+
+
+def test_note_activity_suggest_current_consent_keeps_provider_result(client, teacher, consent_suggest_env):
+    mode, calls = consent_suggest_env
+    ids = [suggest_photo(mode)]
+    assert client.get(BASE + "/consents", headers=teacher).json()["complete"] is True
+    response = suggest(client, teacher, ids)
+    assert response.status_code == 200, response.text
+    assert len(calls) == 1 and calls[0]["photo_ids"] == ids
+    assert response.json() == {**model_answer(ids), "unused_photo_ids": []}
+    assert len(suggestion_events(mode)) == 1
+
+
 @pytest.mark.parametrize("actor,status", [("teacher_other", 403), ("parent", 403), ("director", 200)])
 def test_note_activity_suggest_requires_own_homeroom_or_director(client, suggest_env, request, actor, status):
     headers = request.getfixturevalue(actor)

@@ -29,6 +29,7 @@ def suggest_activities(user, classroom_id, body):
                        and (s.valid_from is None or s.valid_from <= today)
                        and (s.valid_to is None or s.valid_to >= today) for s in state.classroom_staff)
         note_activities.suggest_access(user.role, homeroom, state.organizations[user.org_id].get("is_virtual", False))
+        require_complete(user)
         photos = [dict(state.class_photos[key]) for key in body.photo_ids if key in state.class_photos]
         note_activities.validate_suggest_photos(body, photos, user.org_id, classroom_id)
         records = [row["body"] for row in daily_records._rows(user.org_id, classroom_id, body.note_date)]

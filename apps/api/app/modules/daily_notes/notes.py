@@ -37,6 +37,7 @@ def suggest_activities(user, classroom_id, body):
               AND (valid_from IS NULL OR valid_from<=:today) AND (valid_to IS NULL OR valid_to>=:today))"""), values)
         virtual = connection.scalar(text("SELECT is_virtual FROM organizations WHERE id=:org"), values)
         note_activities.suggest_access(user.role, homeroom, virtual)
+        require_complete(user)
         rows = connection.execute(text("SELECT * FROM class_photos WHERE org_id=:org AND id=ANY(:ids)"),
                                   values).mappings()
         by_id = {row["id"]: dict(row) for row in rows}
