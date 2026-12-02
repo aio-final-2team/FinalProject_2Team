@@ -52,7 +52,7 @@ def decision(user, request_id, body):
                                      actor_type="user", actor_id=user.id, care_decision=body.decision,
                                      version=current["version"], pickup_snapshot=snapshot,
                                      **({"reason_text": body.reason_text.strip()} if body.decision == "reject" else {}),
-                                     **({"result_line": result_line(req.type, body.result_line, store.now())}
+                                     **({"result_line": result_line(req.type, body.result_line)}
                                         if body.decision == "complete" else {}))
             if body.decision == "confirm" and current["unregistered_pickup"]:
                 store.add_event(req, "checked", actor_type="user", actor_id=user.id,

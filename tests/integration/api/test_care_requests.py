@@ -889,7 +889,8 @@ def test_pickup_time_reaches_note_input_after_create_and_patch(client, parent, t
 
 
 @pytest.mark.parametrize("kind,written,shown,pattern", [
-    ("medication", None, None, r"^\d{1,2}시( \d{1,2}분)?에 약 먹였어요$"),
+    ("medication", None, None, r"^투약 완료 처리했어요$"),
+    ("pickup", None, None, r"^귀가 요청을 완료 처리했어요$"),
     ("pickup", "  [TEST] 이모(010-1234-5678)께 인계했어요 ", "[TEST] 이모(010-1234-5678)께 인계했어요", None),
 ])
 def test_completion_result_line_reaches_care_views_and_note_input(

@@ -47,7 +47,7 @@ class CareDecisionIn(BaseModel):
     pickup_guardian_id: UUID | None = None
     reason_text: str | None = Field(default=None, max_length=1000)
     result_line: str | None = Field(default=None, max_length=200,
-                                    description="완료 때 알림장에 남길 처리 결과 한 줄(선택). 비우면 처리 시각·종류로 만들어요")
+                                    description="완료 때 알림장에 남길 처리 결과 한 줄(선택). 비우면 시각 없는 기본 문장('투약 완료 처리했어요'·'귀가 요청을 완료 처리했어요')이 들어가요")
 
     @model_validator(mode="after")
     def rejection_reason(self):
