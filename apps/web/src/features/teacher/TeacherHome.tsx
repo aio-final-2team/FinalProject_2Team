@@ -21,8 +21,6 @@ import { Icon } from "@/components/Icon";
 import { QueryState } from "@/components/QueryState";
 import { dateLabel, todayKST } from "@/domain/notes";
 
-// TODO(#368): 반 이름 API가 오면 실제 값으로 교체한다(디코 12/02 요청).
-const CLASS_NAME = "별빛반";
 const STEPS = ["사진", "활동", "초안", "확인", "보냄"] as const;
 /** 이름 뒤에 '선생님'을 한 번만 붙인다(시연 계정 이름은 이미 'OO반 선생님') */
 const teacherName = (n?: string) => (!n ? "선생님" : n.endsWith("선생님") ? n : `${n} 선생님`);
@@ -48,6 +46,8 @@ export function TeacherHome() {
   const { records } = useRecords(cid, date);
   const care = useCareRequests(cid);
 
+  /* 담임 반 이름(#439 user.classrooms). 서버가 주기 전에는 비워 둔다 */
+  const className = user?.classrooms?.find((c) => c.id === cid)?.name;
   const total = kids.data?.length ?? 0;
   const recorded = (kids.data ?? []).filter((k) => records[k.id]?.length).length;
 
@@ -57,9 +57,12 @@ export function TeacherHome() {
   const strange = open.filter((c) => c.type === "pickup" && c.unregistered_pickup);
   const pickup = open.filter((c) => c.type === "pickup" && c.next_action === "confirm" && !c.unregistered_pickup);
   const urgent = (inbox.data?.items ?? []).filter((c) => c.risk === "urgent");
+  /* 투약: 먹일 시간이 빠른 순으로 '하늘 11:30' (#439 medication_time). 시간이 없으면 이름만 */
+  const medLine = (xs: { child_name?: string; medication_time?: string | null }[]) =>
+    [...xs].sort((a, b) => (a.medication_time ?? "99").localeCompare(b.medication_time ?? "99")).slice(0, 3).map((x) => [x.child_name, x.medication_time].filter(Boolean).join(" ")).filter(Boolean).join(" · ");
   const names = (xs: { child_name?: string }[]) => [...new Set(xs.map((x) => x.child_name).filter(Boolean))].slice(0, 3).join(" · ");
   const rows = [
-    med.length > 0 && { key: "med", label: `투약 확인 ${med.length}`, sub: names(med) || "약과 먹일 시간을 확인해요", to: "/teacher/care" },
+    med.length > 0 && { key: "med", label: `투약 확인 ${med.length}`, sub: medLine(med) || "약과 먹일 시간을 확인해요", to: "/teacher/care" },
     strange.length > 0 && { key: "strange", label: `등록 안 된 보호자 귀가 ${strange.length}`, sub: names(strange) || "데리러 오는 분을 확인해요", to: "/teacher/care" },
     pickup.length > 0 && { key: "pickup", label: `귀가 확인 ${pickup.length}`, sub: names(pickup) || "귀가 방법이 바뀌었어요", to: "/teacher/care" },
     urgent.length > 0 && { key: "urgent", label: `긴급 문의 ${urgent.length}`, sub: [...new Set(urgent.map((c) => c.urgentReason).filter(Boolean))].join(" · ") || "받은함에서 답해 주세요", to: `/teacher/inbox/${urgent[0]?.id}` },
@@ -114,7 +117,7 @@ export function TeacherHome() {
         {/* 메인 카드: 인사와 원 일정(가정통신문은 원 일정 안). 버디가 카드 위로 걸친다(EEO 레퍼런스) */}
         <section className="relative mt-7 rounded-[30px] px-5 pb-5 pt-5 text-[var(--home-hero-fg)] [background:var(--home-hero-bg)]">
           <Buddy face={mood.face} className="pointer-events-none absolute -top-11 right-2 size-[112px] drop-shadow-[0_10px_14px_rgba(20,40,110,.18)]" />
-          <p className="text-caption font-bold text-[var(--home-hero-sub)]">{dateLabel(date)} · {CLASS_NAME}</p>
+          <p className="text-caption font-bold text-[var(--home-hero-sub)]">{dateLabel(date)}{className ? ` · ${className}` : ""}</p>
           <h1 className="mt-1 max-w-[64%] font-display text-[24px] font-bold leading-snug">
             {greet()}, {teacherName(user?.display_name)}
           </h1>
