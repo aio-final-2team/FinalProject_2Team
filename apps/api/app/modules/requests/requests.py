@@ -397,6 +397,8 @@ def message(user, request_id, body, *, background_tasks):
             version = care.view(connection, req)["version"] + 1
             set_status(connection, req, "received", action="message_added", actor_type="user", actor_id=user.id,
                        care_message=True, message_id=msg["id"], version=version)
+            from app.modules.daily_notes.notes import care_changed
+            care_changed(connection, req, "care_message")
         else:
             record(connection, req, "message_added", actor_type="user", actor_id=user.id, message_id=msg["id"])
         if req["type"] in ("inquiry", "complaint") and req["status"] == "sent_or_booked":

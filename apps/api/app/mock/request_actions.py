@@ -69,6 +69,8 @@ def message(user, request_id, body, *, background_tasks=None):
         if req.type in CARE_REQUEST_TYPES:
             store.set_request_status(req, "received", action="message_added", actor_type="user", actor_id=user.id,
                                      care_message=True, message_id=msg.id, version=care.view(req)["version"] + 1)
+            from app.mock.notes import care_changed
+            care_changed(req, "care_message")
         else:
             store.add_event(req, "message_added", actor_type="user", actor_id=user.id, message_id=msg.id)
         req.updated_at = store.now()
