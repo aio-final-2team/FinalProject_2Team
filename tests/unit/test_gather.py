@@ -127,6 +127,37 @@ def test_model_error_or_bad_shape_returns_none(reply):
     assert trace == ["gather:failed"]
 
 
+@pytest.mark.parametrize("reply", [
+    {"calls": [{"tool": ["documents"], "args": {}}]},
+    {"calls": [{"tool": "documents", "args": []}]},
+    {"calls": [None]},
+    {"calls": [], "done": "yes"},
+])
+def test_malformed_gather_call_falls_back_without_tool_execution(reply):
+    box = Box(documents=[DOC])
+    trace = []
+    assert gather("[TEST]", box, Model(reply), trace=trace) is None
+    assert box.calls == [] and trace == ["gather:failed"]
+
+
+def test_gather_masks_returned_args_before_next_model_round():
+    phone = "010-1234-5678"
+    model = Model(calls(("documents", {"query": phone})), calls(done=True))
+    box = Box(documents=[DOC])
+    gather("[TEST]", box, model)
+    assert box.calls[0][1]["query"] == phone
+    assert model.payloads[1]["found"][0]["args"]["query"] == "[전화번호]"
+
+
+def test_gather_keeps_official_document_phone_in_found_summary():
+    phone = "010-1234-5678"
+    document = {**DOC, "document_title": f"대표 전화 {phone}", "content": f"문의는 {phone}"}
+    model = Model(calls(("documents", {})), calls(done=True))
+    gather("대표 전화", Box(documents=[document]), model)
+    item = model.payloads[1]["found"][0]["items"][0]
+    assert phone in item["title"] and phone in item["head"]
+
+
 def test_tool_failure_returns_none_and_empty_result_is_empty_list():
     box = Box(documents=RuntimeError("[TEST] DB 끊김"))
     assert gather("[TEST]", box, Model(calls(("documents", {"doc_type": "notice", "query": "김장"})))) is None

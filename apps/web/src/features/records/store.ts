@@ -46,6 +46,18 @@ export function useRecords(cid: string | undefined, date: string) {
   });
 
   const add = (childId: string, text: string) => addM.mutate({ childId, text });
+  /** 함께한 아이마다 같은 글을 따로 저장한다(기록 한 건은 아이 한 명). 다 끝나면 저장된 수를 돌려준다 */
+  const addMany = async (childIds: string[], text: string) => {
+    const r = await Promise.allSettled(childIds.map((childId) => addM.mutateAsync({ childId, text })));
+    return r.filter((x) => x.status === "fulfilled").length;
+  };
+  /** 고치기 API가 없어서 새 기록을 먼저 남기고 옛 기록을 지운다(저장이 실패해도 글이 사라지지 않게). 시각은 고친 시각이 된다 */
+  const edit = async (childId: string, index: number, text: string) => {
+    const row = records[childId]?.[index];
+    if (!row) return;
+    await addM.mutateAsync({ childId, text });
+    removeM.mutate(row.id);
+  };
   /** 기록 한 줄 삭제 */
   const remove = (childId: string, index: number) => {
     const row = records[childId]?.[index];
@@ -57,5 +69,5 @@ export function useRecords(cid: string | undefined, date: string) {
       .map((r) => r.text)
       .join(", ")
       .slice(0, 500);
-  return { records, add, remove, memoOf, query: q };
+  return { records, add, addMany, edit, remove, memoOf, query: q, saving: addM.isPending };
 }

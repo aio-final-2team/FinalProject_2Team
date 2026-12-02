@@ -74,8 +74,17 @@ export function CardDetail({ id, role, backTo }: { id: string; role: Exclude<Rol
   const busy = useRef(false); /* 같은 순간 두 번 눌려도 요청은 한 번만 보낸다 */
   const draftKey = `yuchion.cardDraft.${id}`;
 
+  const base = useRef<string | undefined>(undefined); /* 지금 입력칸이 시작한 서버 초안 */
+  const [newer, setNewer] = useState(false);
+  /* 카드를 열어 둔 채 새 AI 초안이 오면: 손대지 않았으면 바로 바꾸고, 고치던 중이면 바꿀지 묻는다 */
+  useEffect(() => {
+    if (!c || base.current === undefined || c.draft === base.current) return;
+    if (draft === base.current) { setDraft(c.draft ?? ""); base.current = c.draft; } else setNewer(true);
+  }, [c?.draft]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (c) {
+      base.current = c.draft;
+      setNewer(false);
       /* 고치다 나간 초안이 있으면(서버 초안이 그대로일 때만) 되살린다 */
       let saved = c.draft ?? "";
       try { const v = JSON.parse(localStorage.getItem(draftKey) ?? "null"); if (v && v.base === (c.draft ?? "") && typeof v.text === "string") saved = v.text; } catch { /* 저장이 막혀도 서버 초안으로 시작 */ }
@@ -83,7 +92,9 @@ export function CardDetail({ id, role, backTo }: { id: string; role: Exclude<Rol
       setSlot(c.slots?.find((s) => s.picked)?.id ?? "");
     }
   }, [c?.id]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => () => window.clearTimeout(sendTimer.current), []);
+  /* 되돌리기 시간(5초) 안에 화면을 나가도 예약한 보내기는 바로 보낸다(예전엔 타이머가 지워져 안 보내졌다) */
+  const flush = useRef<(() => void) | null>(null);
+  useEffect(() => () => { window.clearTimeout(sendTimer.current); flush.current?.(); }, []);
 
   if (isLoading) return <SkeletonRows n={4} />;
   if (isError || !c) return <StateView kind="error" audience="staff" title="카드를 불러오지 못했어요" action={{ label: "다시 시도", run: () => refetch() }} />;
@@ -130,17 +141,21 @@ export function CardDetail({ id, role, backTo }: { id: string; role: Exclude<Rol
     setPendingSend(true);
     const body: CardAction = { action: "approve_send", draft };
     const k = key.current;
-    sendTimer.current = window.setTimeout(() => {
-      act.mutate({ body, card: c, key: k }, { onSuccess: () => { try { localStorage.removeItem(draftKey); } catch { /* 무시 */ } }, onError: (e) => fail(e, () => send()), onSettled: () => setPendingSend(false) });
-    }, 5000);
+    const go = () => {
+      flush.current = null;
+      act.mutate({ body, card: c, key: k }, { onSuccess: () => { try { localStorage.removeItem(draftKey); } catch { /* 무시 */ } toast({ kind: "ok", title: "보냈어요", sub: `${c.guardianName}에게` }); }, onError: (e) => fail(e, () => send()), onSettled: () => setPendingSend(false) });
+    };
+    flush.current = go;
+    sendTimer.current = window.setTimeout(go, 5000);
     toast({
       kind: "undo",
-      title: "보냈어요",
+      title: "5초 뒤에 보내요",
       sub: `${c.guardianName}에게`,
       action: {
         label: "되돌리기",
         run: () => {
           window.clearTimeout(sendTimer.current);
+          flush.current = null;
           setPendingSend(false);
           toast({ kind: "ok", title: "되돌렸어요", sub: "보내기를 취소했어요" });
         },
@@ -301,13 +316,19 @@ export function CardDetail({ id, role, backTo }: { id: string; role: Exclude<Rol
         </Section>
       )}
 
-      {c.risk === "normal" && c.draft !== undefined && (
+      {c.risk === "normal" && !!c.draft && (
         <Section title={c.status === "awaiting_review" || c.status === "escalated" ? "AI 초안, 고칠 수 있어요" : "보낸 답"}>
           <div className="grid gap-1.5 rounded-2xl bg-tint px-4 py-3">
             <span className="inline-flex items-center gap-1 text-cap font-bold text-accent-ink">
               <Icon name="ai" className="size-3.5" />
               AI 초안
             </span>
+            {newer && isOpen && !director && (
+              <p className="flex items-center justify-between gap-2 rounded-lg bg-card px-2.5 py-1.5 text-footnote">
+                새 AI 초안이 도착했어요
+                <button type="button" onClick={() => { setDraft(c.draft ?? ""); base.current = c.draft; setNewer(false); }} className="font-semibold text-accent-ink">새 초안으로 바꾸기</button>
+              </p>
+            )}
             {isOpen && !director && c.status !== "sent_or_booked" ? (
               <textarea value={draft} onChange={(e) => editDraft(e.target.value)} rows={4} className="w-full resize-y bg-transparent text-[15px] leading-relaxed outline-none" aria-label="AI 초안 고치기" />
             ) : (
@@ -316,7 +337,8 @@ export function CardDetail({ id, role, backTo }: { id: string; role: Exclude<Rol
           </div>
         </Section>
       )}
-      {(c.risk === "urgent" || (c.noEvidence && !c.draft) || reopened) && isOpen && !director && (
+      {/* AI 초안이 없으면(긴급·근거 없음·검사 실패·다시 열림 모두) 직접 답 칸을 연다. 예전엔 '근거 없음' 표시가 없으면 답 칸이 안 보여 보내기가 잠긴 채 막혔다 */}
+      {(c.risk === "urgent" || !c.draft || reopened) && c.kind !== "rule_proposal" && !c.slots && isOpen && !director && (
         <Section title={reopened ? "새 답 쓰기" : "직접 답 쓰기"}>
           <textarea value={draft} onChange={(e) => editDraft(e.target.value)} rows={4} placeholder={reopened ? "보호자의 새 글에 대한 답을 써 주세요" : c.noEvidence ? "자료에서 근거를 찾지 못했어요. 확인한 내용을 직접 써 주세요" : "확인한 내용을 직접 써 주세요"} className="rounded-2xl border-[1.5px] border-transparent bg-card px-4 py-3 text-[15px] outline-none focus:border-accent focus:shadow-[0_0_0_4px_var(--tint)]" />
         </Section>

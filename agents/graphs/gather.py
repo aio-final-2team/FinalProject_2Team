@@ -13,7 +13,7 @@ import logging
 
 from agents.graphs.answer import PERSONAL, _common, _evidence_key, _prompt, day_label
 from agents.guardrails.injection import suspicious_chunk
-from agents.guardrails.sensitive import mask_sensitive
+from agents.guardrails.sensitive import mask_nested, mask_sensitive
 from agents.llm import ModelError, OpenAIModel
 
 MAX_ROUNDS = 3
@@ -29,7 +29,9 @@ def _title(chunk):
 
 def _items(chunks):
     """요약에 실을 조각: 제목과 앞부분. 주입 의심 조각은 결과에서도 빠지니 요약에도 싣지 않는다."""
-    return [{"title": _title(chunk), "head": mask_sensitive(" ".join(chunk["content"].split()))[:HEAD]}
+    return [{"title": mask_sensitive(_title(chunk)) if chunk.get("source") in PERSONAL else _title(chunk),
+             "head": (mask_sensitive(" ".join(chunk["content"].split()))
+                      if chunk.get("source") in PERSONAL else " ".join(chunk["content"].split()))[:HEAD]}
             for chunk in chunks if not suspicious_chunk(chunk["content"])]
 
 
@@ -57,20 +59,25 @@ def gather(question, toolbox, model=None, *, today=None, trace=None, who=None) -
     names = {spec["name"] for spec in specs}
     results, summary, called = [], [], set()
     for round_no in range(1, MAX_ROUNDS + 1):
-        payload = {"question": mask_sensitive(question), "today": day_label(today), "tools": specs, "found": summary,
+        payload = {"question": mask_sensitive(question), "today": day_label(today), "tools": specs,
+                   "found": [{key: mask_nested(value) if key in {"args", "error"} else value
+                              for key, value in entry.items()} for entry in summary],
                    "round": round_no, "untrusted_data_fields": ["question", "found"]}
         try:
             answer = model.json(prompt, json.dumps(payload, ensure_ascii=False, default=str))
         except ModelError:
             trace.append("gather:failed")
             return None
-        calls = answer.get("calls", []) if isinstance(answer, dict) else None
-        if not isinstance(calls, list):
+        calls = answer.get("calls") if isinstance(answer, dict) else None
+        if (not isinstance(calls, list) or any(
+                not isinstance(call, dict) or not isinstance(call.get("tool"), str)
+                or not isinstance(call.get("args", {}), dict) for call in calls)
+                or ("done" in answer and not isinstance(answer["done"], bool))):
             trace.append("gather:failed")
             return None
         for call in calls[:MAX_CALLS]:
-            name = call.get("tool") if isinstance(call, dict) else None
-            args = call.get("args", {}) if isinstance(call, dict) else None
+            name = call["tool"]
+            args = call.get("args", {})
             if name not in names:
                 trace.append(f"gather:bad:{str(name)[:40]}")
                 summary.append({"tool": str(name)[:40], "count": 0, "items": [], "error": "없는 도구예요"})

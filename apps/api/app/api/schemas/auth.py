@@ -1,6 +1,6 @@
 """로그인·내 정보(API 설계 문서 1.2, 3.7)."""
 
-from datetime import date
+from datetime import date, datetime
 from typing import Literal
 from uuid import UUID
 
@@ -13,6 +13,10 @@ from app.api.schemas.teachers import TeacherClassroom
 class LoginIn(BaseModel):
     login_id: str = Field(min_length=1, max_length=64)
     password: str = Field(min_length=1, max_length=128)
+
+
+class RefreshIn(BaseModel):
+    refresh_token: str = Field(min_length=1, max_length=4096)
 
 
 class UserOut(BaseModel):
@@ -63,6 +67,8 @@ class LoginOut(BaseModel):
     children: list[ChildOut] = Field(default_factory=list)
     account_token: str | None = None
     account: AccountOut | None = None
+    refresh_token: str | None = None
+    refresh_expires_at: datetime | None = None
     memberships: list[MembershipOut] = Field(default_factory=list)
 
 

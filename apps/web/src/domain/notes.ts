@@ -23,6 +23,16 @@ export type NoteItem = {
   source: { type: SourceType; document_id?: string | null; document_title?: string | null; request_id?: string | null };
 };
 
+export type ActivitySource = "teacher_text" | "daily_record" | "photo" | "teacher";
+export type ActivityItem = {
+  title: string;
+  text: string;
+  sources: ActivitySource[];
+  confirmed: boolean;
+  cover_photo_id: string | null;
+  photo_ids: string[];
+};
+
 export type OpenCheck = {
   id: string;
   item_key: ItemKey;
@@ -56,12 +66,9 @@ export type DailyNote = {
 };
 export type NoteReply = { request_id: string; body: string; status: string; created_at: string };
 export type DailyNotePhoto = {
-  id: string;
+  photo_id: string;
   file_url: string;
-  alt?: string | null;
-  /** 식단 사진인지 활동 대표 사진인지. 구분이 없으면 첫 장은 식단, 둘째 장은 활동으로 본다 */
-  role?: "meal" | "activity";
-  review_status?: "suggested" | "needs_check" | "confirmed";
+  caption: string;
 };
 
 export type Child = { id: string; display_name: string; classroom_id: string };

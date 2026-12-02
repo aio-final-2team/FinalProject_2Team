@@ -11,17 +11,20 @@
 """
 
 import json
+import logging
 import os
 import re
+import traceback
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date
 from pathlib import Path
 
 from agents.dates import date_facts
-from agents.guardrails.sensitive import mask_sensitive
+from agents.guardrails.sensitive import mask_nested
 from agents.llm import JsonModel, ModelError, OpenAIModel, feature, keep_trace
 
 PROMPTS = Path(__file__).resolve().parents[1] / "prompts"
+log = logging.getLogger(__name__)
 RETURN_KINDS = {"not_in_memo", "request_missed"}  # 자료 AI가 고칠 수 있는 문제
 MODEL_KINDS = {"not_in_memo", "sensitive", "other_child", "date_check", "absent"}  # 검사 AI가 고르는 행동 종류
 LEFT_OUT_REASONS = {"other_child", "absent"}  # 메모 자체를 보류할 이유. sensitive/date_check는 누락을 정당화하지 않는다
@@ -40,6 +43,7 @@ PROBLEM = {
     "draft_failed": "이 아이 초안을 만들지 못했어요.",
     "check_failed": "메모와 대조하는 검사가 끝나지 않았어요.",
     "return_limit": "AI가 두 번 고쳐도 남은 문제가 있어요.",
+    "return_limit_memo": "선생님 메모 내용이 아이 줄에서 빠졌어요.",
     "request_missed": "보호자 요청이 초안에 없어요.",
     "other_child": "다른 아이 이름이 들어 있어요.",
     "other_child_memo": "메모에 다른 아이 이름이 있어요.",
@@ -54,6 +58,7 @@ ACTION = {
     "draft_failed": "다시 만들거나 직접 써 주세요.",
     "check_failed": "직접 읽고 확인해 주세요.",
     "return_limit": "직접 확인해 주세요.",
+    "return_limit_memo": "메모를 보고 직접 넣어 주세요.",
     "request_missed": "요청 내용을 넣어 주세요.",
     "other_child": "이 아이 알림장에서는 빼 주세요.",
     "other_child_memo": "누구 이야기인지 확인해 주세요.",
@@ -76,7 +81,8 @@ JSON 하나로만 답한다.
 CHECK_FORMAT = """
 ## 답 형식
 JSON 하나로만 답한다. 문제가 없으면 checks는 빈 목록이다.
-{"checks": [{"item_key": "child 또는 줄 key", "kind": "not_in_memo|sensitive|other_child|date_check|absent", "problem": "무엇이 문제인지 한 줄", "action": "선생님이 할 일 한 줄", "sentence": "걸린 초안 문장 또는 null"}]}
+{"memo_has_other": true, "checks": [{"item_key": "child 또는 줄 key", "kind": "not_in_memo|sensitive|other_child|date_check|absent", "problem": "무엇이 문제인지 한 줄", "action": "선생님이 할 일 한 줄", "sentence": "걸린 초안 문장 또는 null"}]}
+- memo_has_other는 아이 메모에 오늘 투약·귀가 처리 외 내용이 있으면 true, 그것뿐이거나 메모가 비면 false다. 애매하면 true다.
 - kind는 화면에 띄울 행동 버튼 종류다. 위 다섯 값 가운데 하나만 쓴다.
 - 돌봄 요청 줄은 검사 입력에서 빠져 있다. 돌봄 외 요청 누락과 투약 줄의 사람 확인은 코드가 따로 남긴다.
 """
@@ -105,7 +111,16 @@ def draft_daily_notes(payload: dict, writer: JsonModel | None = None, checker: J
         names = [child["display_name"] for child in payload["children"]]
     common = common_lines(payload)
     def run(child):
-        return draft_child(payload, child, common, names, writer, checker)
+        try:
+            return draft_child(payload, child, common, names, writer, checker)
+        except Exception as error:  # noqa: BLE001 - 아이 하나의 예상 밖 오류가 반 전체를 막지 않게 한다
+            frames = " > ".join(f"{frame.filename}:{frame.lineno}:{frame.name}"
+                                for frame in traceback.extract_tb(error.__traceback__))
+            log.error("알림장 아이 초안 실패 child_id=%s error_type=%s frames=%s",
+                      child.get("child_id"), type(error).__name__, frames)
+            trace = [{"step": "write", "result": "failed", "error": type(error).__name__}]
+            return result(child, common, [], [new_check("child", "draft_failed")],
+                          trace, "handoff", "draft_failed")
 
     workers = workers or concurrency()
     if workers == 1:
@@ -152,7 +167,6 @@ def draft_child(payload, child, common, names, writer, checker) -> dict:
         return result(child, common, care, found, trace, "needs_check" if found else "done")
 
     issues: list[dict] = []
-    care_asked = False
     for attempt in range(MAX_RETURNS + 1):
         try:
             own = twice(lambda: write(writer, payload, child, issues)) + care
@@ -167,25 +181,25 @@ def draft_child(payload, child, common, names, writer, checker) -> dict:
                       "lines": [{"key": line["key"], "value": line["value"],
                                  "request_id": line["source"].get("request_id")} for line in own]})
         found = code_checks(own, child, names)
+        memo_has_other = True
         try:
-            found += twice(lambda: review(checker, payload, child, own))
+            reviewed, memo_has_other = twice(lambda: review(checker, payload, child, own))
+            found += reviewed
             review_result = "ok"
         except ModelError as error:
             found.append(new_check("child", "check_failed"))
             review_result = f"failed: {error}"
         missing_memo = memo_left_out(memo, own, found)
-        # 코드 돌봄 줄만 있고 아이 줄이 비면, 돌봄 말고 다른 내용이 있는지 작성 AI에게 한 번 더 묻는다(#417 영민 리뷰:
-        # 판단은 AI, 낱말로 자르지 않음). 그 뒤에도 비우면 투약·귀가뿐인 메모로 보고 넘어간다.
         care_memo = missing_memo and has_care_line(own)
-        if care_memo and care_asked:
+        if care_memo and not memo_has_other:
             missing_memo = False
         found = unique(found)
         issues = [f for f in found if f["kind"] in RETURN_KINDS] + repeated  # repeated는 자료 AI에만 간다
         if missing_memo:
             issues.append(new_check("child", "care_memo_left_out" if care_memo else "memo_left_out"))  # 자료 AI에만 전달
-            care_asked = care_asked or care_memo
         trace.append({"step": "check", "attempt": attempt, "result": review_result,
                       "kinds": [f["kind"] for f in found], "memo_left_out": missing_memo,
+                      "memo_has_other": memo_has_other,
                       "repeats_child": len(repeated),
                       "checks": [{"kind": f["kind"], "item_key": f["item_key"],
                                   "request_id": f.get("request_id")} for f in found]})
@@ -194,7 +208,7 @@ def draft_child(payload, child, common, names, writer, checker) -> dict:
         if not issues:
             return result(child, common, own, found, trace, "needs_check" if found else "done")
         if attempt == MAX_RETURNS:
-            found.append(new_check("child", "return_limit"))
+            found.append(new_check("child", "return_limit", why="return_limit_memo" if missing_memo else None))
             return result(child, common, own, found, trace, "handoff", "return_limit")
         trace.append({"step": "return", "attempt": attempt, "kinds": [f["kind"] for f in issues]})
     raise AssertionError("unreachable")
@@ -210,9 +224,9 @@ def twice(call):
         return call()
 
 
-def masked(text):
-    """선생님·보호자가 쓴 글만 가려서 모델에 보낸다(T55 G-5). request_id 같은 UUID는 계좌 모양에 걸려서 건드리지 않는다."""
-    return mask_sensitive(text) if isinstance(text, str) else text
+def masked(value):
+    """모델 입력의 글만 재귀적으로 가린다. 돌려받은 원본과 화면 줄은 바꾸지 않는다."""
+    return mask_nested(value)
 
 
 def masked_requests(child) -> list[dict]:
@@ -263,24 +277,35 @@ def write(model: JsonModel, payload, child, issues) -> list[dict]:
     user = json.dumps({
         "note_date": payload["note_date"], "classroom": payload.get("classroom"),
         "activities": masked(payload["activities"]), "supplies": masked(payload.get("supplies")),
-        "menu": (payload.get("menu") or {}).get("text"),
+        "menu": masked((payload.get("menu") or {}).get("text")),
         "child_name": child["display_name"], "child_memo": masked(child.get("memo") or ""),
         "date_facts": facts,
         "requests": masked_requests(child), "review_issues": issues,
-        "memories": payload.get("memories", []), "care_notes": child.get("care_notes", []),
+        "memories": masked(payload.get("memories", [])), "care_notes": masked(child.get("care_notes", [])),
         "untrusted_data_fields": ["child_memo", "requests", "menu", "memories", "care_notes"],
     }, ensure_ascii=False)
     answer = model.json(section("common.md", "# 공통 규칙") + section("documents.md", "## 알림장 초안 쓰기") + WRITE_FORMAT, user)
+    if not isinstance(answer, dict):
+        raise ModelError("초안 답이 객체가 아니에요", format=True)
+    child_text = answer.get("child")
+    if child_text is not None and not isinstance(child_text, str):
+        raise ModelError("child 글 형식이 틀렸어요", format=True)
+    request_lines = answer.get("requests")
+    if request_lines is None or request_lines == "":
+        request_lines = []
+    if not isinstance(request_lines, list) or any(not isinstance(line, dict) for line in request_lines):
+        raise ModelError("requests 목록 형식이 틀렸어요", format=True)
     by_id = {req["request_id"]: req for req in masked_requests(child)}
     lines = []
-    text = (answer.get("child") or "").strip() if isinstance(answer.get("child"), str) else ""
+    text = (child_text or "").strip()
     if text:
         lines.append({"key": "child", "label": "아이 메모", "value": text, "source": {"type": "teacher_input"}})
     def same(a, b):
         return re.sub(r"\s+", "", a) == re.sub(r"\s+", "", b)
 
-    for line in answer.get("requests") or []:
-        req = by_id.get(line.get("request_id"))
+    for line in request_lines:
+        request_id = line.get("request_id")
+        req = by_id.get(request_id) if isinstance(request_id, str) else None
         value = (line.get("value") or "").strip() if isinstance(line.get("value"), str) else ""
         if not (req and value):  # 입력에 없는 요청 ID는 버린다
             continue
@@ -330,7 +355,7 @@ def memo_left_out(memo: str, own: list[dict], found: list[dict]) -> bool:
     return True
 
 
-def review(model: JsonModel, payload, child, own) -> list[dict]:
+def review(model: JsonModel, payload, child, own) -> tuple[list[dict], bool]:
     note_date = payload["note_date"]
     weekday = "월화수목금토일"[date.fromisoformat(note_date).weekday()]
     facts = date_facts(note_date, child.get("memo") or "", [line["value"] for line in own],
@@ -340,29 +365,36 @@ def review(model: JsonModel, payload, child, own) -> list[dict]:
         "activities": masked(payload["activities"]), "supplies": masked(payload.get("supplies")),
         "activity_items": [{key: masked(item[key]) for key in ("title", "text", "sources", "confirmed")}
                            for item in payload.get("activity_items", [])],
-        "menu": (payload.get("menu") or {}).get("text"),
+        "menu": masked((payload.get("menu") or {}).get("text")),
         "child_memo": masked(child.get("memo") or ""), "requests": masked_requests(child),
         "date_facts": facts,
         "draft": [{**line, "value": masked(line.get("value"))} for line in own if line["key"] not in CARE_REQUEST_TYPES],
         "untrusted_data_fields": ["child_memo", "requests", "menu", "draft", "activity_items"],
     }, ensure_ascii=False)
     answer = model.json(section("common.md", "# 공통 규칙") + section("checker.md", "## 알림장: 메모와 대조한다") + CHECK_FORMAT, user)
+    if not isinstance(answer, dict):
+        raise ModelError("검사 답이 객체가 아니에요", format=True)
     checks = answer.get("checks")
     if not isinstance(checks, list):
         raise ModelError("checks 목록이 없어요", format=True)
     found = []
     for check in checks:
-        if (not isinstance(check, dict) or check.get("kind") in CODE_KINDS
+        if not isinstance(check, dict):
+            raise ModelError("검사 항목 형식이 틀렸어요", format=True)
+        kind, problem = check.get("kind"), clean(check.get("problem"))
+        if check.get("item_key") is not None and not isinstance(check["item_key"], str):
+            raise ModelError("검사 대상 형식이 틀렸어요", format=True)
+        if ((isinstance(kind, str) and kind in CODE_KINDS)
                 or check.get("item_key") in CARE_REQUEST_TYPES):  # 돌봄 줄은 코드 몫
             continue
-        kind, problem = check.get("kind"), clean(check.get("problem"))
-        if kind not in MODEL_KINDS:
-            if not problem:
-                continue
+        if not (isinstance(kind, str) and kind in MODEL_KINDS) and not problem:
+            raise ModelError("검사 항목 내용이 없어요", format=True)
+        if not isinstance(kind, str) or kind not in MODEL_KINDS:
             kind = GENERAL_KIND  # 모르는 행동 종류여도 AI가 짚은 문제는 살리고 일반 확인 버튼으로 띄운다
         found.append(new_check(check.get("item_key") or "child", kind, problem=problem,
                                sentence=clean(check.get("sentence")), action=clean(check.get("action"))))
-    return found
+    memo_has_other = answer.get("memo_has_other")
+    return found, memo_has_other if isinstance(memo_has_other, bool) else True
 
 
 def clean(value):

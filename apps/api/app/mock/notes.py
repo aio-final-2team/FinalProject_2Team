@@ -29,6 +29,7 @@ def suggest_activities(user, classroom_id, body):
                        and (s.valid_from is None or s.valid_from <= today)
                        and (s.valid_to is None or s.valid_to >= today) for s in state.classroom_staff)
         note_activities.suggest_access(user.role, homeroom, state.organizations[user.org_id].get("is_virtual", False))
+        require_complete(user)
         photos = [dict(state.class_photos[key]) for key in body.photo_ids if key in state.class_photos]
         note_activities.validate_suggest_photos(body, photos, user.org_id, classroom_id)
         records = [row["body"] for row in daily_records._rows(user.org_id, classroom_id, body.note_date)]
@@ -95,7 +96,7 @@ def batch_view(input_id, org_id):
 def _sync_request(note, req, change="received"):
     content, checks = sync_request_note(note.content, note.open_checks,
         {"request_id": str(req.id), "type": req.type, "text": req.body, "care": care.view(req)},
-        remove=change == "rejected", existing_only=change == "care_updated")
+        remove=change == "rejected", existing_only=change in ("care_updated", "care_message", "completed"), change=change)
     if (content, checks) == (note.content, note.open_checks):
         return
     previous = note.status

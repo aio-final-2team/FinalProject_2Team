@@ -7,8 +7,8 @@
 | 작업 | T13 API 설계 문서(FastAPI·Function Calling 도구 계약)·모의 API (#170) |
 | 작성 · 검토 | 태웅 · 인혜 |
 | 계약을 쓰는 쪽 | 화면 T12·T32(성주), 알림장 그래프 T32(프롬프트 검토 영민), 요청 처리 에이전트·자료·근거 검색 T29·T20·T33(영민) |
-| 판 | v0.21 · 2026-12-02 (판마다 바뀐 내용은 맨 끝 변경 이력 참고. 계약을 바꾸면 예시·모의 응답·시험도 함께 고친다) |
-| 2차 검토 링크 | `develop` 브랜치의 [API 설계 문서](https://github.com/aio-final-2team/FinalProject_2Team/blob/develop/Docs/Step2/API_설계_문서.md). 기존 API 상태(2장)는 develop `24258f2` 코드로 판정했고, 새 API 136은 알림장 사진 0033의 로컬 mock·DB 시험으로 확인했다. develop 커밋은 기존 상태 칸의 기준이고, 시연에 쓰는 커밋은 다음 줄에 따로 적는다 |
+| 판 | v0.22.2 · 2026-12-02 (판마다 바뀐 내용은 맨 끝 변경 이력 참고. 계약을 바꾸면 예시·모의 응답·시험도 함께 고친다) |
+| 2차 검토 링크 | `develop` 브랜치의 [API 설계 문서](https://github.com/aio-final-2team/FinalProject_2Team/blob/develop/Docs/Step2/API_설계_문서.md). 기존 API 상태(2장)는 develop `24258f2` 코드로 판정했고, 새 API 136은 알림장 사진 0033의 로컬 mock·DB 시험으로, 137은 로그인 유지 로컬 mock·DB 시험으로 확인했다. develop 커밋은 기존 상태 칸의 기준이고, 시연에 쓰는 커밋은 다음 줄에 따로 적는다 |
 | 시연 코드 기준 커밋 | 레포 [README](../../README.md#2차-검토-문서)의 '시연 코드 기준 커밋' 한 줄을 본다(11/24 밤 기준 develop `641591f`, 흐름 고치기 #338까지 팀 서버에 배포). 팀 서버를 다시 배포하면 README 그 한 줄만 고친다 |
 | 함께 보는 문서 | 아래 기준 판 표의 문서들, T04 흐름·권한 명세 |
 
@@ -43,7 +43,7 @@
 | DB 2 | 검사를 통과한 아이별 초안만 복구 성공으로 세고, 사람에게 넘김·재시도 진입 실패를 따로 센다 | DB 2.6 'T58 복구 집계 기준' | `db/test_daily_note_recovery.py`의 현재 집계와 T58 기준 차이 기록, `daily_note_drafted` 저장 코드·0001/0003 DDL 확인 | 이 PR |
 | DB 3 | 시험 수치마다 커밋·날짜·alembic 판·범위·명령을 붙이고 권한·마이그레이션을 다시 확인한다 | API 2.2, DB 4.4·6.2·9.2 | `db/test_scope.py`, `db/test_scope_cases.py`, `db/test_migrations.py`, `db/test_feed_migration.py`, `db/test_request_risk_types.py` | 이 PR |
 
-이 문서는 유치온 활성 API 134개(기존 49개는 v0.8 때 develop `24258f2` 코드로 확인, 투약·귀가 취소·수정·알림장 정정 3개와 필수 동의 3개, 기억 확인·승인한 답 고치기 2개, 바쁜 시간 3개·하루 중 기록 3개·알림장 답장과 준비물 확인 2개, 원 일정 1개·개인 알림 시간 2개·교직원 질문 1개·재배정할 선생님 목록 1개·QA 알림장 초기화 1개·사람별 QA 원 도구 3개·사진 3개·T56 화상/기록 5개·동네 공개 2개·성장 영상 3개·좋아요와 댓글 5개·교사 사진과 얼굴 확인 8개·반 모임 5개·놓친 얘기 2개·통학버스 5개·회원가입 23개·사진 활동 글 제안 1개 추가, 사진 공개 범위 2개 삭제)와 에이전트 도구 15개의 계약을 담는다. 1~6장은 강사님 'API 설계 문서 작성법'에 나온 '문서에 들어가는 여섯 가지'의 순서를 따르고, 7장에는 API 필드와 DB 컬럼의 대응을, 8장에는 설정값을 적었다. 필드·권한·오류는 입출력 계약표와 같아야 한다. 두 문서가 어긋나면 계약표를 먼저 고친 뒤 두 문서의 판을 함께 올린다. 구현(FastAPI의 `/docs`)과 달라졌을 때도 둘을 대조해 판을 올린다. 모의 API와 생성물 `contracts/openapi.yaml`도 이 문서와 함께 둔다. 모의 API를 쓰는 법과 데모 계정은 [모의 API 안내](../../contracts/mock_api/README.md)에 있다. 제목에 [제안]이 붙은 절은 팀이 아직 계약을 확인하지 않은 내용으로, 투약·귀가(3.27), 상담 지연 입력(3.28), 피드·앨범(3.29), 보낸 알림장 정정(3.30), 필수 동의(3.31), 바쁜 시간(3.32), 하루 중 기록(3.33), 알림장 답장·준비물 확인(3.34), 원 일정(3.35), 개인 알림 시간(3.36), 교직원 AI 질문(3.37), 재배정할 선생님 목록(3.38), 아이 프로필·급식 참고 사진(3.41), 화상 접속·가상 음성 기록(3.42~3.46), 동네 공개(3.47), 성장 영상(3.48), 좋아요·댓글(3.49·3.50), 교사 사진과 얼굴 확인(3.51·3.52), 반 모임·놓친 얘기·통학버스(3.53~3.55), 회원가입·초대·카카오·탈퇴(3.56~3.64)가 여기에 해당한다. [QA 전용] 알림장 다시 시험하기(3.39)와 사람별 QA 원 도구(3.40)는 QA 서버에서만 켠다. API별로 지금 어디까지 동작하는지는 2장 표의 상태 칸에 적었다.
+이 문서는 유치온 활성 API 135개(기존 49개는 v0.8 때 develop `24258f2` 코드로 확인, 투약·귀가 취소·수정·알림장 정정 3개와 필수 동의 3개, 기억 확인·승인한 답 고치기 2개, 바쁜 시간 3개·하루 중 기록 3개·알림장 답장과 준비물 확인 2개, 원 일정 1개·개인 알림 시간 2개·교직원 질문 1개·재배정할 선생님 목록 1개·QA 알림장 초기화 1개·사람별 QA 원 도구 3개·사진 3개·T56 화상/기록 5개·동네 공개 2개·성장 영상 3개·좋아요와 댓글 5개·교사 사진과 얼굴 확인 8개·반 모임 5개·놓친 얘기 2개·통학버스 5개·회원가입 23개·사진 활동 글 제안 1개·로그인 유지 1개 추가, 사진 공개 범위 2개 삭제)와 에이전트 도구 15개의 계약을 담는다. 1~6장은 강사님 'API 설계 문서 작성법'에 나온 '문서에 들어가는 여섯 가지'의 순서를 따르고, 7장에는 API 필드와 DB 컬럼의 대응을, 8장에는 설정값을 적었다. 필드·권한·오류는 입출력 계약표와 같아야 한다. 두 문서가 어긋나면 계약표를 먼저 고친 뒤 두 문서의 판을 함께 올린다. 구현(FastAPI의 `/docs`)과 달라졌을 때도 둘을 대조해 판을 올린다. 모의 API와 생성물 `contracts/openapi.yaml`도 이 문서와 함께 둔다. 모의 API를 쓰는 법과 데모 계정은 [모의 API 안내](../../contracts/mock_api/README.md)에 있다. 제목에 [제안]이 붙은 절은 팀이 아직 계약을 확인하지 않은 내용으로, 투약·귀가(3.27), 상담 지연 입력(3.28), 피드·앨범(3.29), 보낸 알림장 정정(3.30), 필수 동의(3.31), 바쁜 시간(3.32), 하루 중 기록(3.33), 알림장 답장·준비물 확인(3.34), 원 일정(3.35), 개인 알림 시간(3.36), 교직원 AI 질문(3.37), 재배정할 선생님 목록(3.38), 아이 프로필·급식 참고 사진(3.41), 화상 접속·가상 음성 기록(3.42~3.46), 동네 공개(3.47), 성장 영상(3.48), 좋아요·댓글(3.49·3.50), 교사 사진과 얼굴 확인(3.51·3.52), 반 모임·놓친 얘기·통학버스(3.53~3.55), 회원가입·초대·카카오·탈퇴(3.56~3.64)가 여기에 해당한다. [QA 전용] 알림장 다시 시험하기(3.39)와 사람별 QA 원 도구(3.40)는 QA 서버에서만 켠다. API별로 지금 어디까지 동작하는지는 2장 표의 상태 칸에 적었다.
 
 **목차.** 1. 공통 정보와 인증 · 2. API 목록 · 3. 엔드포인트 상세 명세 · 4. 검증과 권한 규칙 · 5. Tool 정의와 호출 흐름 · 6. 실행 규칙 · 7. API 필드와 DB 컬럼 대응 · 8. 설정값 · 부록 A. 예시 ID · 부록 B. 강사 가이드 체크리스트 대조 · 변경 이력
 
@@ -57,7 +57,7 @@
 | 배포 서버 | `https://<배포 도메인>/api/v1` (AWS EC2) |
 | 자동 문서 | `http://localhost:8000/docs`, `http://localhost:8000/openapi.json`(버전 접두어 없이 앱 최상위 경로에 있음). 저장소에는 `/openapi.json`에서 뽑아낸 `contracts/openapi.yaml`을 생성물로 둔다 |
 | 상태 확인 | `GET /health` (인증 없음, 버전 접두어 없음) |
-| 모의 API | 활성 API 134개 경로를 제공한다. 원 전체 초기화(72)는 404이며, 모의 업무 데이터는 다시 켜면 초기화된다. 실행 방법·계정·흐름은 [모의 API 안내](../../contracts/mock_api/README.md) 참고 |
+| 모의 API | 활성 API 135개 경로를 제공한다. 원 전체 초기화(72)는 404이며, 모의 업무 데이터는 다시 켜면 초기화된다. 실행 방법·계정·흐름은 [모의 API 안내](../../contracts/mock_api/README.md) 참고 |
 
 ### 1.2 인증
 
@@ -71,6 +71,11 @@
 소속 토큰에는 `sub`(소속 ID, users.id), `org`(기관 ID), `role`(`parent`·`teacher`·`director`), `ver`(토큰 판), `iat`(발급 시각), `exp`(만료)만 넣는다. 반 소속과 아이 관계는 토큰에 넣지 않고, 요청이 올 때마다 DB에서 확인한다. 그래야 소속이 바뀌어도 토큰을 다시 받지 않아도 된다.
 
 계정 토큰은 `{sub:accounts.id,kind:"account",ver,iat,exp}`이며 1시간이에요. 번호 확인·카카오 연결은 각각 `kind=phone`·`kind=kakao_link`의 15분 토큰이에요. 계정 토큰은 소속 업무 API에서 401이고, 소속 전환·원 찾기·카카오 관리·탈퇴에는 계정과 연결된 소속 토큰도 쓸 수 있어요. 원 개설·초대 사용은 계정 토큰만 받아요. 시연 계정 로그인은 account_token=null을 유지해요.
+
+로그인·소속 전환·연결된 카카오 로그인은 `refresh_token`·`refresh_expires_at`도 돌려줘요. 재발급 토큰은 기본 30일이며, `POST /api/v1/auth/refresh`로 새 출입·계정·재발급 토큰을 받으면 그때부터 다시 30일이에요.
+화면은 출입 토큰이 401이면 `/auth/refresh`를 한 번 부르고 원래 요청을 다시 시도해요. 재발급도 401이면 저장한 토큰을 지우고 로그인 화면으로 보내요.
+재발급 토큰은 앱을 껐다 켜도 남는 곳(웹 localStorage, 안드로이드 Preferences)에 둬요. 새 응답을 받을 때마다 교체하고, 앱을 다시 열 때도 이 토큰으로 세션을 복원해요.
+로그아웃은 기기에 저장한 토큰만 지워요. 서버에 토큰별 상태가 없어 이전 재발급 토큰은 만료 전까지 유효하며, 비밀번호 변경·탈퇴·관리자 비활성으로 토큰 판이 바뀌면 모든 기기의 재발급도 무효가 돼요.
 
 ### 1.3 공통 헤더
 
@@ -140,7 +145,7 @@ FastAPI가 기본으로 내는 422 응답은 예외 처리기에서 위 형식�
 
 첫 시연은 알림장 흐름으로 고정한다. 담임이 반 활동과 아이별 메모를 입력하면 AI가 초안을 만들고, 담임이 이를 확인·수정한 뒤 반 전체에 보낸다(기획서 2.3, 결정 D02). 이때 화면은 로그인·내 정보(3.8), 반 아이 목록(3.24), 초안 만들기·진행 상태(3.19), 알림장 보기(3.20), 고치기·확인(3.21), 반 알림장 보내기(3.6) 순서로 API를 부른다. 초안을 만들지 못했거나 다시 써야 하면 다시 만들기(3.26)를 부른다. 알림장을 보내면 학부모는 알림 목록(3.11)에서 `note_sent` 알림을 받고, 알림장 보기(3.20)에서 자기 아이 알림장을 연다.
 
-아래 표에 활성 API 134개(기존 49개는 v0.8 때 develop `24258f2` 코드로 확인, 투약·귀가 취소·수정·알림장 정정 3개와 필수 동의 3개, 기억 확인·승인한 답 고치기 2개, 바쁜 시간 3개·하루 중 기록 3개·알림장 답장과 준비물 확인 2개, 원 일정 1개·개인 알림 시간 2개·교직원 질문 1개·재배정할 선생님 목록 1개·QA 알림장 초기화 1개·사람별 QA 원 도구 3개·사진 3개·T56 화상/기록 5개·동네 공개 2개·성장 영상 3개·좋아요와 댓글 5개·교사 사진과 얼굴 확인 8개·반 모임 5개·놓친 얘기 2개·통학버스 5개·회원가입 23개·사진 활동 글 제안 1개 추가, 사진 공개 범위 2개 삭제)를 모았다. 인증·역할 열의 '자기 것'·'우리 반'은 4.2의 범위 규칙을 뜻한다. 상세 열에는 각 API를 자세히 설명한 3장의 절 번호를 적었다. 기존 49개 상태 칸은 develop 코드를 DB 모드(`DATA_BACKEND=db`)로 띄워 호출한 기록이며, 취소·수정 2개는 임시 DB 공용 HTTP 시험으로 확인한다.
+아래 표에 활성 API 135개(기존 49개는 v0.8 때 develop `24258f2` 코드로 확인, 투약·귀가 취소·수정·알림장 정정 3개와 필수 동의 3개, 기억 확인·승인한 답 고치기 2개, 바쁜 시간 3개·하루 중 기록 3개·알림장 답장과 준비물 확인 2개, 원 일정 1개·개인 알림 시간 2개·교직원 질문 1개·재배정할 선생님 목록 1개·QA 알림장 초기화 1개·사람별 QA 원 도구 3개·사진 3개·T56 화상/기록 5개·동네 공개 2개·성장 영상 3개·좋아요와 댓글 5개·교사 사진과 얼굴 확인 8개·반 모임 5개·놓친 얘기 2개·통학버스 5개·회원가입 23개·사진 활동 글 제안 1개·로그인 유지 1개 추가, 사진 공개 범위 2개 삭제)를 모았다. 인증·역할 열의 '자기 것'·'우리 반'은 4.2의 범위 규칙을 뜻한다. 상세 열에는 각 API를 자세히 설명한 3장의 절 번호를 적었다. 기존 49개 상태 칸은 develop 코드를 DB 모드(`DATA_BACKEND=db`)로 띄워 호출한 기록이며, 취소·수정 2개는 임시 DB 공용 HTTP 시험으로 확인한다.
 
 | 상태 | 뜻 | 개수 |
 | --- | --- | --- |
@@ -307,6 +312,7 @@ FastAPI가 기본으로 내는 422 응답은 예외 처리기에서 위 형식�
 | 134 | DELETE | `/api/v1/me/kakao` | 계정·연결된 소속 | [제안] 카카오 연결 해제 | 204 | Y-179·FR-01 | 3.63 | 제안 | — | 성주: 가입 화면 연결 |
 | 135 | DELETE | `/api/v1/me` | 계정·소속 | [제안] 모든 소속 탈퇴 | 204 | Y-179·FR-01 | 3.64 | 제안 | — | 성주: 가입 화면 연결 |
 | 136 | POST | `/api/v1/classrooms/{classroom_id}/note-activities/suggest` | 현재 담임·원장 | 사진으로 활동 글 제안(가상 원만) | 200 | Y-183·FR-10·FR-15 | 3.65 | DB 연결 | — | 성주: 사진 선택·후보 확인 화면 연결 |
+| 137 | POST | `/api/v1/auth/refresh` | 본문 재발급 토큰 | [제안] 로그인 유지·토큰 재발급 | 200 | Y-204·FR-01 | 3.66 | 제안 | — | 성주: 401 재시도·앱 재시작 복원 |
 
 알림장 MVP의 ○는 `origin/taewoong-fb020-rehearsal:tools/rehearse_daily_note.py`의 실제 호출이다. `/me`·알림 읽음·다시 만들기는 그 리허설이 부르지 않아 ○를 붙이지 않는다. 팀 확인 남음은 코드 기본값(`LLM_MODEL_SUPERVISOR` 비움, `ANSWER_WRITER=stub`, `DAILY_NOTE_WRITER=app.modules.daily_notes.stub_writer:write`)과 WBS T43(할일), 2.1의 화면 미확인 범위를 뜻한다. 권한 밖 문의의 고정 안내는 DB·모의 두 모드에서 학부모 대화에 바로 남긴다(3.1·5.7). 이 표시가 API 미구현이나 팀 서버의 현재 스위치 값을 뜻하지는 않는다.
 
@@ -402,7 +408,7 @@ SSE 두 개(6번·14번)는 실시간 진행 화면(NFR-10)에서 쓴다. 투약
 
 ## 3. 엔드포인트 상세 명세
 
-활성 API 134개를 가이드의 여덟 칸으로 쓴다. 필드 표의 '빈값'은 그 필드가 `""`이나 `null`을 받아도 되는지를 뜻한다. 예시의 고정 ID는 부록 A의 데모 ID이고, 3.8 이후 예시는 주요 응답 필드와 목록 첫 항목만 남겨 줄여 보인다. 토큰과 새로 발급한 ID도 `…`로 줄인다. 경로의 `{card_id}`·`{input_id}`·`{note_id}`에는 앞선 응답에서 받은 값을 넣는다.
+활성 API 135개를 가이드의 여덟 칸으로 쓴다. 필드 표의 '빈값'은 그 필드가 `""`이나 `null`을 받아도 되는지를 뜻한다. 예시의 고정 ID는 부록 A의 데모 ID이고, 3.8 이후 예시는 주요 응답 필드와 목록 첫 항목만 남겨 줄여 보인다. 토큰과 새로 발급한 ID도 `…`로 줄인다. 경로의 `{card_id}`·`{input_id}`·`{note_id}`에는 앞선 응답에서 받은 값을 넣는다.
 
 ### 3.1 요청 만들기 — `POST /api/v1/requests`
 
@@ -428,6 +434,7 @@ SSE 두 개(6번·14번)는 실시간 진행 화면(NFR-10)에서 쓴다. 투약
 | `previous_request_id` | 본문 | string(UUID) | 선택 | `null` 가능 | 내 요청, 끝난 상태 | 끝난 요청을 다시 열 때 넣는 이전 요청 |
 | `pickup_guardian_id` | 본문 | string(UUID) | 선택 | null 가능 | pickup만, 같은 아이의 등록된 활성 보호자 | 미등록 인계자일 때는 생략한다(3.27) |
 | `pickup_name`·`pickup_relation` | 본문 | string | 선택 | null·빈값 가능 | pickup만, 각 100자 이하 | 미등록 인계자의 이름·관계다. 추측해서 채우지 않는다. |
+| `pickup_time` | 본문 | string | 선택 | null·생략 가능 | pickup만, `HH:MM`(24시간, `00:00`~`23:59`), 두 자리씩 | 보호자가 선택한 희망 귀가 시각. 원문에서 추출하거나 추측하지 않는다. |
 | `medication_name`·`medication_dose`·`medication_time` | 본문 | string | 선택 | null·빈값 가능 | medication만, 각 100자 이하 | 약 이름·용량·시간이다. 빠진 항목은 missing_fields로 표시한다. |
 
 ```http
@@ -572,7 +579,7 @@ data: {"request_status": "needs_info"}
 | ⑤ 검증·권한 | 형식과 함께 와야 하는 칸은 Pydantic이 본다(422). 역할·범위·카드 종류(403·404)와 판·전이·학부모 확인(409)은 서버가 본다 |
 | ⑥ 정상 응답 | 200 + 바뀐 카드·요청 상태. 다음 카드가 생기면 `next_card_id` |
 | ⑦ 오류 응답 | 아래 오류 표 |
-| ⑧ 실행 규칙 | 카드 판 하나에는 결정이 하나만 저장된다(`approvals (card_id, card_version)` 유니크). 그래서 같은 판으로 다시 보내면 409 `ALREADY_DECIDED`가 나고, 두 번 처리되지 않는다. 응답이 끊겼다면 카드 상세로 상태를 확인한 뒤 다시 보낸다 |
+| ⑧ 실행 규칙 | 카드 판 하나에는 결정이 하나만 저장된다(`approvals (card_id, card_version)` 유니크). 그래서 같은 판으로 다시 보내면 409 `ALREADY_DECIDED`가 나고, 두 번 처리되지 않는다. 결정·다음 카드 생성은 커밋하고 바로 응답하며, 승인·거절·반려·완료 뒤 그래프 재개는 응답 후 백그라운드에서 실행한다. 재개 실패는 기존 주기 점검이 다시 전달한다. 응답이 끊겼다면 카드 상세로 상태를 확인한 뒤 다시 보낸다 |
 
 **요청 본문 필드**
 
@@ -652,7 +659,7 @@ X-Request-ID: 0e7d4a51-2c3b-4f6e-9a18-5b7c9d0e1f23
 긴급·판단 필요 상담에는 원장 보고 카드가 함께 생기지만 요청은 `escalated`가 되지 않는다(5.7). 원장은 별도 `acknowledge`로 보고만 확인할 수 있고(3.3), 지시는 `escalated`인 요청만 받는다. 담임이 예약을 확정하거나 상담을 반려(`dismiss`)할 때 같은 요청의 열린 원장 보고 카드도 함께 닫는다. 이때 알림을 더 보내지는 않는다. 판단 필요(`uncertain`)로 결정을 막는 규칙은 재분류로 풀 수 있는 문의·민원에만 쓰고, 상담은 판단 필요여도 담임이 그대로 확정·반려한다.
 `escalated`에서는 원장이 지시하기 전에 확정할 수 없다. 원장이 지시하면 보고 카드를 닫고 상담 후보 카드로 돌려보낸다.
 최종 확정은 담임 → 상담실 순서로 거는 자문 잠금과 DB 배제 제약으로 한 건만 받는다(DB 설계서 9.1 F1-7).
-확정하면 학부모에게 `consultation_booked` 알림을 한 번 남긴다. 제목은 "상담 예약 확정", 본문은 예약한 한국 날짜·시간(`YYYY-MM-DD HH:MM~HH:MM`)이다. 문의·민원 회신 알림은 기존 `sent_or_booked`("답변 도착")를 쓴다.
+확정하면 학부모에게 `consultation_booked` 알림을 한 번 남긴다. 제목은 "상담 예약 확정", 본문은 예약한 한국 날짜·시간(`YYYY-MM-DD HH:MM~HH:MM`)이다. 문의·민원 회신 알림은 기존 `sent_or_booked`("답변 도착")를 쓴다. 예약 확정도 커밋한 뒤 바로 응답하고 그래프 재개는 응답 후 백그라운드에서 실행한다.
 
 `none_fit`은 기존 후보를 버리고 희망 시간과 겹치는 빈 후보를 먼저, 겹침이 없으면 시간 거리가 가까운 순으로 최대 3개 다시 제안한다. `preferred_times`(첫 후보는 상담 요청 글)는 후보를 만들 때 작은 AI 호출(감독 모델)이 `{date_from, date_to, weekdays, part_of_day, after, before}` 구조값으로 옮기고, 코드는 값이 계약 안에 있는지만 본다. 감독 모델이 없거나 실패하면 명시 날짜·오늘/내일/모레·다음 주·요일·시각·범위·이후/이전·오전/오후 정규식 대역을 쓴다. 희망이 없으면 확인된 보호자 선호의 시각·요일을, 그것도 없으면 빠른 시간 순서를 쓰고, 원문은 이력에 보존한다. 담임(없으면 원장)에게 원문을 담은 `parent_message` 알림을 남긴다. 다음 재제안·재배정에도 마지막 희망 시간을 반영한다.
 담임 없는 반은 `unassigned` 상담 카드의 생성 때 원장에게 `new_card`를 보낸다. 후보가 있으면 학부모 체크를 허용하고, 후보가 없으면 원장 재배정으로 새 담당 기준 후보를 계산한다.
@@ -850,7 +857,7 @@ T12 화면 지도에 나온 화면들이 조회 응답에서 쓰는 칸을 여�
 | ③ 경로·쿼리 | 없음. |
 | ④ 요청 본문 | 로그인만 `login_id`·`password`를 받고, 내 정보는 본문이 없다. |
 | ⑤ 검증·권한 | 휴대폰 로그인은 accounts의 비밀번호·사용 여부를, 시연 아이디는 기존 users의 비밀번호·사용 여부를, 내 정보는 JWT 서명·만료·토큰 판·기관·역할·사용 여부를 확인한다. |
-| ⑥ 정상 응답 | 200. 로그인은 `access_token`·`token_type`·`user`·`children`·`account_token`·`account`·`memberships`, 내 정보는 `user`·`children`·`memberships`. |
+| ⑥ 정상 응답 | 200. 로그인은 `access_token`·`token_type`·`user`·`children`·`account_token`·`account`·`memberships`·`refresh_token`·`refresh_expires_at`, 내 정보는 `user`·`children`·`memberships`. |
 | ⑦ 오류 응답 | 아래 오류 표. |
 | ⑧ 실행 규칙 | JWT는 HS256을 쓰고 기본 수명은 12시간이며, `iat`도 넣는다. 반·아이 관계는 조회할 때 다시 구한다. 휴대폰 로그인은 활성 소속 중 마지막 사용(없으면 첫 소속)을 고른다. 소속이 없으면 access_token·user는 null, children·memberships는 빈 배열이다. 계정 토큰은 1시간이며, 시연 아이디는 account_token·account=null, memberships=[현재 소속]이다. |
 
@@ -859,6 +866,8 @@ T12 화면 지도에 나온 화면들이 조회 응답에서 쓰는 칸을 여�
 | `login_id` | 로그인 본문 | string | 필수 | 불가 | 1~64자 | 휴대폰 번호 또는 기존 시연·QA 아이디 |
 | `password` | 로그인 본문 | string | 필수 | 불가 | 1~128자 | 데모 전용 비밀번호는 `demo1234` |
 | `access_token`·`token_type` | 로그인 응답 | string/null·string | 항상 | 토큰 null 가능 | JWT·`bearer` | 소속이 없으면 토큰 null |
+| `refresh_token` | 로그인·소속 전환·카카오 로그인·재발급 응답 | string/null | 항상 | 정상 로그인은 값 있음 | kind=refresh JWT | 소속이 없어도 계정 기준 발급 |
+| `refresh_expires_at` | 로그인·소속 전환·카카오 로그인·재발급 응답 | datetime/null | 항상 | 정상 로그인은 값 있음 | ISO 8601 UTC | 기본 30일, 재발급 시 연장 |
 | `user` | 응답 | object/null | 항상 | 로그인에서만 null 가능 | `id`·`role`·`display_name`·`org_id`·`classroom_ids[]` | 역할은 `parent`·`teacher`·`director` |
 | `user.consents_complete` | 응답 | boolean | 항상 | 불가 | 현재 약관 판의 전 항목 완료 여부 | [제안] 동의 화면 진입 판단, 로그인·내 정보 모두 포함 |
 | `user.classroom_ids[]`·`children[]` | 응답 | 목록 | 항상 | 빈 목록 가능 | 역할별 값·아이 객체 모양은 3.7 참고 | 담임은 반, 학부모는 아이; 나머지는 빈 목록 |
@@ -872,7 +881,7 @@ T12 화면 지도에 나온 화면들이 조회 응답에서 쓰는 칸을 여�
 POST /api/v1/auth/login
 {"login_id": "parent01", "password": "demo1234"}
 HTTP/1.1 200 OK
-{"user": {"id": "00000000-0000-4000-8000-000000000401", "role": "parent", "display_name": "하늘이 보호자", "org_id": "00000000-0000-4000-8000-000000000001", "classroom_ids": [], "classrooms": [], "consents_complete": true}, "children": [{"id": "00000000-0000-4000-8000-000000000501", "display_name": "하늘", "classroom_id": "00000000-0000-4000-8000-000000000101", "birth_date": "2022-01-01", "profile_photo": null}], "access_token": "…", "token_type": "bearer", "memberships": [{"user_id": "00000000-0000-4000-8000-000000000401", "org_id": "00000000-0000-4000-8000-000000000001", "org_name": "가상 햇살유치원", "role": "parent"}], "account_token": null, "account": null}
+{"user": {"id": "00000000-0000-4000-8000-000000000401", "role": "parent", "display_name": "하늘이 보호자", "org_id": "00000000-0000-4000-8000-000000000001", "classroom_ids": [], "classrooms": [], "consents_complete": true}, "children": [{"id": "00000000-0000-4000-8000-000000000501", "display_name": "하늘", "classroom_id": "00000000-0000-4000-8000-000000000101", "birth_date": "2022-01-01", "profile_photo": null}], "access_token": "…", "refresh_token": "…", "refresh_expires_at": "2027-01-01T03:00:00Z", "token_type": "bearer", "memberships": [{"user_id": "00000000-0000-4000-8000-000000000401", "org_id": "00000000-0000-4000-8000-000000000001", "org_name": "가상 햇살유치원", "role": "parent"}], "account_token": null, "account": null}
 GET /api/v1/me
 HTTP/1.1 200 OK
 {"user": {"id": "00000000-0000-4000-8000-000000000401", "role": "parent", "display_name": "하늘이 보호자", "org_id": "00000000-0000-4000-8000-000000000001", "classroom_ids": [], "classrooms": [], "consents_complete": true}, "children": [{"id": "00000000-0000-4000-8000-000000000501", "display_name": "하늘", "classroom_id": "00000000-0000-4000-8000-000000000101", "birth_date": "2022-01-01", "profile_photo": null}], "memberships": [{"user_id": "00000000-0000-4000-8000-000000000401", "org_id": "00000000-0000-4000-8000-000000000001", "org_name": "가상 햇살유치원", "role": "parent"}]}
@@ -935,7 +944,7 @@ HTTP/1.1 200 OK
 | ⑤ 검증·권한 | 본인 요청에만 쓸 수 있고, `completed`·`rejected`인 요청은 409로 막는다. |
 | ⑥ 정상 응답 | 201 + `message`. 다음 상태는 요청 상세(3.2)에서 확인한다. |
 | ⑦ 오류 응답 | 아래 오류 표. |
-| ⑧ 실행 규칙 | 추가 글은 `message_added` 이력으로 남긴다. 문의·민원 회신 뒤(`sent_or_booked`)의 추가 글은 아래 규칙으로 회신 카드를 다시 열고 `awaiting_review`로 돌린다. 다른 상태에서는 AI를 다시 실행하지 않고 상태별 담당자 알림을 만든다. 투약·귀가는 기존처럼 입력 판을 올리고 확인을 풀어 `received`로 돌리며 `care_requested` 알림을 보낸다. |
+| ⑧ 실행 규칙 | 추가 글은 `message_added` 이력으로 남긴다. 문의·민원 회신 뒤(`sent_or_booked`)의 추가 글은 아래 규칙으로 회신 카드를 다시 열고 `awaiting_review`로 돌린다. 다른 상태에서는 AI를 다시 실행하지 않고 상태별 담당자 알림을 만든다. 투약·귀가는 입력 판을 올리고 확인을 풀어 `received`로 돌리며 `care_requested` 알림을 보낸다. 해당 요청 줄이 있는 미발송 알림장에는 `sensitive` 확인을 다시 만들고 `needs_check`로 돌린다. "보호자가 요청에 글을 더 남겼어요 / 새 글을 읽고 이 줄이 맞는지 확인해 주세요"로 안내하며, 새 글에서 수치·인계자를 추출하지 않고 기존 구조화 입력으로 줄을 만든다. 확인 항목을 풀기 전에는 일반 확인·발송이 409이고, 이미 보낸 알림장은 유지한다. |
 
 | 글을 더한 당시 상태 | 문의·민원·상담의 처리 |
 | --- | --- |
@@ -1313,7 +1322,7 @@ HTTP/1.1 200 OK
 
 0033의 activity_items는 JSON 배열로 저장한다. runner와 mock 작성기 입력에는 제목·글·sources·confirmed만 남기고 사진 ID·얼굴 태그는 넘기지 않는다. 작성 AI에는 activities 글을 쓰고, 검사 AI에는 activity_items도 함께 보내 알림장 문장이 근거에 이어지는지 대조한다. 작성·검사 프롬프트 모두 사진만으로 확인되지 않은 활동·감정을 쓰지 않도록 지시한다. 영민이 활동 글의 날짜를 추출하는 경로도 같은 activities를 쓴다.
 
-모의·DB 초안의 투약·귀가 줄은 코드가 `care_view()`의 구조화 입력과 완료 기록으로 만들고, `key`·`label: 보호자 요청`·`source: { type: request, request_id }`는 유지한다. 쓰기·검사 AI에는 돌봄 요청과 그 줄을 보내지 않는다(11/28 멘토링의 투약 오기 위험 반영). 투약 완료 기록이 없으면 요청임을 밝히며 완료 사실을 쓰지 않고, 완료했으면 저장된 결과 한 줄을 붙인다. 약 이름·양·시간이 빠졌으면 보호자 원문을 그대로 쓴다. 투약은 완료 여부와 관계없이 `sensitive` 확인이 남으며, 미완료이면 요청에서 완료 표시 후 다시 만들기(3.26)를 안내한다. 귀가는 인계자 이름·관계와 완료 결과를 옮기고, 미등록 인계자의 기존 확인 규칙은 유지한다. 취소·거절된 요청은 제외한다. 고정 귀가 요청을 일부러 빼던 누락 시연은 없앴다. 초안 뒤 새 돌봄 요청도 안 보낸 알림장에는 같은 코드 줄과 문장 포함 확인을 즉시 넣으며, 입력 수정·취소·반려는 해당 줄과 확인에 함께 반영한다(3.26·3.27).
+모의·DB 초안의 투약·귀가 줄은 코드가 `care_view()`의 구조화 입력과 완료 기록으로 만들고, `key`·`label: 보호자 요청`·`source: { type: request, request_id }`는 유지한다. 쓰기·검사 AI에는 돌봄 요청과 그 줄을 보내지 않는다(11/28 멘토링의 투약 오기 위험 반영). 투약 완료 기록이 없으면 요청임을 밝히며 완료 사실을 쓰지 않고, 완료했으면 저장된 결과 한 줄을 붙인다. 약 이름·양·시간이 빠졌으면 보호자 원문을 그대로 쓴다. 투약은 완료 여부와 관계없이 `sensitive` 확인이 남으며, 미완료이면 요청에서 완료 표시를 안내하고, 완료하면 미발송 알림장의 해당 줄에 결과를 동기화해 다시 확인하게 한다(3.27). 귀가는 인계자 이름·관계와 완료 결과를 옮기고, 미등록 인계자의 기존 확인 규칙은 유지한다. 취소·거절된 요청은 제외한다. 고정 귀가 요청을 일부러 빼던 누락 시연은 없앴다. 초안 뒤 새 돌봄 요청도 안 보낸 알림장에는 같은 코드 줄과 문장 포함 확인을 즉시 넣으며, 입력 수정·추가 글·완료·취소·반려는 해당 줄과 확인에 함께 반영한다(3.26·3.27).
 
 ```http
 POST /api/v1/daily-notes/drafts
@@ -1468,7 +1477,7 @@ HTTP/1.1 200 OK
 | 404 | `NOT_FOUND` | 없거나 기관·반·소유 범위 밖 |
 | 422 | `VALIDATION_FAILED` | date 누락·날짜/UUID/쪽 형식 오류·담임의 classroom_id 누락 |
 
-대표 사진은 입력 묶음에 속한 모든 아이 알림장에서 같다. 발송 전 학부모 목록에는 그 알림장 자체가 없고 파일도 알림장 대표 사진 권한으로 열 수 없다. 발송 뒤 현재 연결된 자기 아이의 대표 사진이면 원본을 볼 수 있다. 기존 가정 공개 사진 권한도 유지한다. 다른 아이 알림장에만 붙은 사진은 404이고, removed 사진은 photos·파일 모두에서 빠진다.
+대표 사진은 입력 묶음에 속한 모든 아이 알림장에서 같다. 발송 전 학부모 목록에는 그 알림장 자체가 없고 파일도 알림장 대표 사진 권한으로 열 수 없다. 발송 뒤 현재 연결된 자기 아이의 대표 사진이면 원본을 볼 수 있다. 기존 가정 공개 사진 권한도 유지한다. 다른 아이 알림장에만 붙은 사진은 404이고, removed 사진은 photos·파일 모두에서 빠진다. 선택 기능을 꺼도 보낸 알림장의 대표 사진 파일은 그 반 교직원·현재 연결된 해당 아이 보호자에게 같은 주소로 제공한다.
 
 ### 3.21 알림장 고치기·확인 — `PATCH /api/v1/daily-notes/{note_id}`
 
@@ -1712,14 +1721,18 @@ DB 그래프 실행은 writer·checker를 부르기 직전마다 입력 행의 `
 
 | API | 입력 | 응답·권한 |
 | --- | --- | --- |
-| 기존 3 `POST /requests` | type에 medication·pickup도 받는다. body·child_id·client_request_id는 기존과 같다. pickup이면 pickup_guardian_id 또는 pickup_name·pickup_relation을, medication이면 medication_name·medication_dose·medication_time을 선택으로 보낸다. 문자열은 각각 100자 이하다. | 202 received. 같은 키로 다시 보내면 기존 요청과 현재 상태를 200으로 돌려준다. 자기 아이의 보호자만 등록할 수 있다. |
+| 기존 3 `POST /requests` | type에 medication·pickup도 받는다. body·child_id·client_request_id는 기존과 같다. pickup이면 pickup_guardian_id 또는 pickup_name·pickup_relation과 희망 귀가 시각 pickup_time을, medication이면 medication_name·medication_dose·medication_time을 선택으로 보낸다. pickup_time은 HH:MM(24시간)이고, 나머지 문자열은 각각 100자 이하다. | 202 received. 같은 키로 다시 보내면 기존 요청과 현재 상태를 200으로 돌려준다. 자기 아이의 보호자만 등록할 수 있다. |
 | 34 `GET /children/{child_id}/pickup-guardians` | 아이 UUID | 200 `{items:[{id,display_name}]}`, 이름순이다. 자기 아이의 보호자, 배정 기간 안의 담임, 같은 기관 원장만 읽을 수 있다. 연락처·로그인 ID는 보내지 않는다. |
-| 35 `GET /care-requests` | classroom_id·status(received·assigned·completed·rejected)는 선택이다. page=1·size=20(최대 100)이고, sort는 -created_at(기본)·created_at·-updated_at·updated_at이다. | CareRequestList. 기존 RequestList 항목에 child_id(UUID)·child_name(string)·version·unregistered_pickup·missing_fields·result_line·intent를 더한다. 투약·귀가의 intent는 늘 ask다. child_name은 children.display_name의 현재 이름이며 두 아이를 구분할 때 쓴다. 담임은 현재 반, 원장은 기관 전체를 본다. next_action은 confirm·complete·null 중 하나다. |
+| 35 `GET /care-requests` | classroom_id·status(received·assigned·completed·rejected)는 선택이다. page=1·size=20(최대 100)이고, sort는 -created_at(기본)·created_at·-updated_at·updated_at이다. | CareRequestList. 기존 RequestList 항목에 child_id(UUID)·child_name(string)·version·unregistered_pickup·missing_fields·medication_time·pickup_time·completed_at·result_line·intent를 더한다. 투약·귀가의 intent는 늘 ask다. child_name은 children.display_name의 현재 이름이며 두 아이를 구분할 때 쓴다. 담임은 현재 반, 원장은 기관 전체를 본다. next_action은 confirm·complete·null 중 하나다. |
 | 36 `POST /requests/{request_id}/care-decisions` | `{decision:"confirm"|"complete"|"reject", version:1, pickup_guardian_id?:UUID, reason_text?:string, result_line?:string}` 형식이다. version은 필수이며 양의 정수다. result_line(200자 이하)은 complete에만 받는다. | 200 `{request:{id,status},care:CareOut}`. 배정 기간 안의 담임과 같은 기관 원장만 실제 확인을 기록할 수 있다. |
 | 50 `POST /requests/{request_id}/cancel` | 본문 없이 호출한다. | 200 `{request:{id,status},care:CareOut}`. 자기 투약·귀가 요청만 가능하며 completed·rejected면 409다. |
-| 51 `PATCH /requests/{request_id}/care` | version(양의 정수)과 고칠 투약/인계자 칸을 하나 이상 보낸다. 생략한 칸은 유지하고 null은 비운다. | 200 `{request:{id,status},care:CareOut}`. 자기 요청의 received·assigned에서만 가능하다. |
+| 51 `PATCH /requests/{request_id}/care` | version(양의 정수)과 고칠 투약/인계자/희망 귀가 시각(pickup_time) 칸을 하나 이상 보낸다. 생략한 칸은 유지하고 null은 비운다. | 200 `{request:{id,status},care:CareOut}`. 자기 요청의 received·assigned에서만 가능하다. |
 
 `GET /care-requests`의 `items[].medication_time`은 상세 `CareOut.medication_time`과 같은 string 또는 null이며, 투약 시간이 없거나 귀가 요청이면 null이다.
+
+`pickup_time`은 보호자가 선택한 희망 귀가 시각이다. `HH:MM` 문자열(24시간, `00:00`~`23:59`, 두 자리씩, 정규식 `^([01]\d|2[0-3]):[0-5]\d$`) 또는 null이며, 생략·null은 허용하고 빈 문자열·"4시"·"24:00"·"9:5"는 422다. 생성 시 귀가 이외의 유형에 값을 보내거나, 투약 요청 수정에 이 칸을 보내면 기존 인계자 칸과 같은 422다. `requests.care_detail`(jsonb)에 저장하며 마이그레이션은 없다. 기존 행에 칸이 없으면 null로 읽고, 보호자 본문에서 추출하지 않는다. `GET /requests/{request_id}`의 `care.pickup_time`과 결정·수정 응답 `CareOut.pickup_time`, 교사 목록 `items[].pickup_time`은 같은 값이고, 투약 요청에는 null이다. PATCH에서 생략하면 유지하고 null은 지운다. 시각만 바꿔도 version이 1 증가하고 confirmed_at이 비워져 교사가 다시 확인해야 한다.
+
+교사 목록의 `items[].completed_at`은 상세 `CareOut.completed_at`과 같은 datetime 또는 null이다. **완료 처리 시각(선생님이 완료를 누른 시각). 실제 인계 시각과 다를 수 있어요.** 완료 전에는 null이며, 희망 귀가 시각과 구분해서 보여 준다.
 
 등록 인계자는 같은 기관·같은 아이의 child_guardians에 연결된 활성 학부모 계정이다. 요청에 UUID를 명시했으면 접수할 때와 새로 confirm할 때 검사하고, 틀린 UUID는 422 VALIDATION_FAILED다. 등록 인계자로 확인하면 확인 당시의 UUID·이름·관계를 이력에 보존하므로, 그 뒤 계정이 비활성되거나 아이 연결이 해제되어도 complete를 막지 않는다. 등록 인계자의 confirm·complete에는 같은 pickup_guardian_id를 다시 보내고, 미등록이면 생략한다. reject는 인계자 UUID를 다시 요구하지 않는다. 현장 신원 확인은 교직원이 맡는다.
 
@@ -1738,13 +1751,13 @@ care.version은 입력 판이다. 처음은 1이고 **보호자 새 글이나 �
 
 학부모의 명시적 취소는 API 50으로 한다. rejected와 cancelled 이력(detail.cancelled_by_parent=true)을 같은 트랜잭션에 저장하고, 담당자(없으면 원장)에게 cancelled 알림을 보낸다. 학부모 목록·상세·타임라인의 표시는 "취소함"이며, 교직원 목록에서도 구분한다. 요청 원문·추가 대화·확인 당시 인계자·입력 판은 보존한다. 추가 글에 "취소"라고 쓴 것만으로 이 API를 대신하지 않는다.
 
-API 51은 requests.care_detail을 부분 수정하고 missing_fields를 다시 계산한다. 투약 요청에는 투약 세 칸만, 귀가 요청에는 인계자 세 칸만 허용한다. 등록 인계자는 현재 활성·아이 연결을 다시 검사하고 이름·관계를 갱신한다. UUID를 다른 사람으로 바꾸거나 null로 비우면 이전 사람의 이름·관계를 지우고 이번 입력이나 등록 정보로 채운다. 구조화 입력을 바꾸면 received로 돌아가고 confirmed_at을 지우며 입력 판을 1 올린다. care_updated 이력에는 fields·version만 남기고 값은 care_detail에 둔다. 담당자(없으면 원장)에게 care_requested("보호자가 입력을 수정했어요. 다시 확인해 주세요.")를 보낸다. 미등록 인계자로 바뀌면 checked 이력의 pickup_snapshot과 원장 경고를 바로 남긴다. 같은 이름·관계의 경고 중복 제거는 confirm과 공유한다. 원래 본문·대화는 바꾸지 않고 AI를 부르지 않는다. 수정·취소·반려도 확인·완료와 같은 요청 행 잠금으로 직렬화한다.
+API 51은 requests.care_detail을 부분 수정하고 missing_fields를 다시 계산한다. 투약 요청에는 투약 세 칸만, 귀가 요청에는 인계자 세 칸과 pickup_time만 허용한다. 등록 인계자는 현재 활성·아이 연결을 다시 검사하고 이름·관계를 갱신하며 희망 귀가 시각은 보존한다. UUID를 다른 사람으로 바꾸거나 null로 비우면 이전 사람의 이름·관계를 지우고 이번 입력이나 등록 정보로 채운다. 구조화 입력을 바꾸면 received로 돌아가고 confirmed_at을 지우며 입력 판을 1 올린다. care_updated 이력에는 fields·version만 남기고 값은 care_detail에 둔다. 담당자(없으면 원장)에게 care_requested("보호자가 입력을 수정했어요. 다시 확인해 주세요.")를 보낸다. 미등록 인계자로 바뀌면 checked 이력의 pickup_snapshot과 원장 경고를 바로 남긴다. 같은 이름·관계의 경고 중복 제거는 confirm과 공유한다. pickup_snapshot과 unregistered_pickup_key는 인계자 신원 전용이라 pickup_time을 섞지 않으며, 시각만 수정하면 새 신원 경고 없이 판 증가와 재확인으로 처리한다. 원래 본문·대화는 바꾸지 않고 AI를 부르지 않는다. 수정·취소·반려도 확인·완료와 같은 요청 행 잠금으로 직렬화한다.
 
-CareOut은 version·pickup_guardian_id·pickup_name·pickup_relation·unregistered_pickup, medication_name·medication_dose·medication_time·missing_fields·confirmed_at·completed_at·result_line으로 이뤄진다. result_line은 complete 때 교직원이 남긴 처리 결과 한 줄이고, 비우면 처리 시각(한국 시각)과 종류로 "13시에 약 먹였어요"·"16시 30분에 귀가했어요" 같은 기본 문장을 만든다. 완료 전에는 null이다. 다른 요청 유형이면 care는 null이다. 확인·완료 시각은 한국 시각으로 주고, 교직원 신원은 응답에 넣지 않는다. 학부모는 기존 목록·상세·대화·SSE에서도 자기 요청을 볼 수 있다. 이때 SSE는 AI 단계 없이 현재 상태를 담은 done 하나로 끝난다. 민원용 POST /confirm과 상담 시간 선택은 409 INVALID_TRANSITION이다.
+CareOut은 version·pickup_guardian_id·pickup_name·pickup_relation·pickup_time·unregistered_pickup, medication_name·medication_dose·medication_time·missing_fields·confirmed_at·completed_at·result_line으로 이뤄진다. result_line은 complete 때 교직원이 남긴 처리 결과 한 줄이고, 비우면 처리 시각(한국 시각)과 종류로 "13시에 약 먹였어요"·"16시 30분에 귀가했어요" 같은 기본 문장을 만든다. 완료 전에는 null이다. 다른 요청 유형이면 care는 null이다. 확인·완료 시각은 한국 시각으로 주고, 교직원 신원은 응답에 넣지 않는다. 학부모는 기존 목록·상세·대화·SSE에서도 자기 요청을 볼 수 있다. 이때 SSE는 AI 단계 없이 현재 상태를 담은 done 하나로 끝난다. 민원용 POST /confirm과 상담 시간 선택은 409 INVALID_TRANSITION이다.
 
 알림 종류는 접수·입력 수정 때 담당자에게 가는 care_requested, confirm하면 신청 학부모에게 가는 care_confirmed, 완료하면 학부모에게 가는 completed, 반려하면 학부모에게 가는 care_rejected, 학부모 취소 때 담당자에게 가는 cancelled다. 정정과 미등록 인계자 경고에는 기존 care_requested를 고정 본문과 함께 쓰며, 알림에 투약 지시나 추가 대화 원문은 싣지 않는다. 귀가 알림은 아이 안전 때문에 18시 뒤나 주말에도 즉시 보내고, 발송에 실패해 재시도할 때도 근무일로 미루지 않는다. 반면 투약의 교직원 알림은 기존 근무 시간 규칙을 유지한다. 같은 이벤트·같은 수신자 알림은 한 번만 만든다.
 
-알림장 초안은 같은 날 요청의 구조화 입력·완료 기록과 request 출처를 medication·pickup 줄로 연결한다. content.items[].request_status는 읽기 전용이며, 연결된 요청의 현재 상태(received·assigned·completed·rejected)를 보여 준다. 보호자가 정정한 뒤에는 received로 보인다. 이 조회 값은 PATCH에 담아 보내도 저장하지 않는다. 보호자 입력 수정(`care_updated`) 때 아직 안 보낸 알림장에 해당 요청 줄이 있으면 코드가 새 문장으로 교체하고 `sensitive`의 `sentence`도 갱신한다. 보호자 취소·담임 반려로 `rejected`가 되면 해당 요청 줄과 확인 항목을 뺀다. 둘 다 `needs_check`로 두고 확인자·시각을 비우며 `returned` 이력의 `detail.care_change`·`request_id`를 남긴다. `ai_original`과 이미 보낸 알림장 본문·확인·상태는 유지한다. 알림장을 확인하거나 발송해도 투약·인계가 완료되지는 않고, 거꾸로 투약·인계가 완료되지 않았어도 알림장 발송을 막지 않는다. 대신 API 24 목록의 pending_medication_count(교직원만, 학부모는 null)에 그날 그 반(반을 고르지 않은 원장은 기관 전체)의 received·assigned 투약 요청 수를 준다. 알림장 작성기 입력의 children[].requests[]에는 request_id·type·text와 함께 result_line(완료 때 남긴 처리 결과 원문, 완료 전 null)과 care(구조화 입력·missing_fields·확인/완료 시각·취소/거절 상태)가 들어간다. 이 돌봄 값은 코드에만 전달하며 모델에 보내지 않는다. 출처는 같은 아이·같은 유형의 request만 허용하며, 다른 출처는 422다. 목록은 한 연결에서 연결된 요청 상태를 한 번에 읽는다.
+알림장 초안은 같은 날 요청의 구조화 입력·완료 기록과 request 출처를 medication·pickup 줄로 연결한다. content.items[].request_status는 읽기 전용이며, 연결된 요청의 현재 상태(received·assigned·completed·rejected)를 보여 준다. 보호자가 정정한 뒤에는 received로 보인다. 이 조회 값은 PATCH에 담아 보내도 저장하지 않는다. 보호자 입력 수정(`care_updated`) 때 아직 안 보낸 알림장에 해당 요청 줄이 있으면 코드가 새 문장으로 교체하고 `sensitive`의 `sentence`도 갱신한다. 보호자 추가 글(`care_message`)도 해당 요청 줄이 있는 미발송 알림장에 새 글을 읽어 달라는 `sensitive` 확인을 다시 만들고 `needs_check`로 돌린다. 보호자 취소·담임 반려로 `rejected`가 되면 해당 요청 줄과 확인 항목을 뺀다. 교직원의 완료(`completed`)도 해당 요청 줄이 있는 미발송 알림장에 완료 결과를 동기화한다. 줄이 바뀌면 "투약·귀가 완료가 줄에 반영됐어요 / 줄을 확인해 주세요"라는 `sensitive` 확인을 만들고, 줄이 같으면 확인을 새로 만들지 않는다. 이런 변경은 `needs_check`로 두고 확인자·시각을 비우며 `returned` 이력의 `detail.care_change`·`request_id`를 남긴다. `ai_original`과 이미 보낸 알림장 본문·확인·상태는 유지한다. 알림장을 확인하거나 발송해도 투약·인계가 완료되지는 않고, 거꾸로 투약·인계가 완료되지 않았어도 알림장 발송을 막지 않는다. 대신 API 24 목록의 pending_medication_count(교직원만, 학부모는 null)에 그날 그 반(반을 고르지 않은 원장은 기관 전체)의 received·assigned 투약 요청 수를 준다. 알림장 작성기 입력의 children[].requests[]에는 request_id·type·text와 함께 result_line(완료 때 남긴 처리 결과 원문, 완료 전 null)과 care(구조화 입력·missing_fields·확인/완료 시각·취소/거절 상태)가 들어간다. 여기서 children[].requests[].care.pickup_time은 보호자가 선택한 희망 귀가 시각 그대로이며, 없으면 null이다. DB의 _payload와 mock 입력 모두 같다. care_lines()의 알림장 문장은 이번 변경에 포함하지 않는다(그래프 담당 영민 후속). 이 돌봄 값은 코드에만 전달하며 모델에 보내지 않는다. 출처는 같은 아이·같은 유형의 request만 허용하며, 다른 출처는 422다. 목록은 한 연결에서 연결된 요청 상태를 한 번에 읽는다.
 
 오류는 기존 공통 형식을 따른다. 인증이 없으면 401, 학부모가 교직원 기능을 부르면 403 FORBIDDEN_ROLE, 범위 밖이면 404 NOT_FOUND, 단계·유형이 맞지 않으면 409 INVALID_TRANSITION, 옛 입력 판으로 보내면 409 CARD_VERSION_CONFLICT다. 명시한 인계자 UUID가 맞지 않거나 형식이 틀리면 422 VALIDATION_FAILED이고, 이때 details.field는 pickup_guardian_id다. 다만 미등록 인계자와 투약 누락 자체는 422 사유가 아니다.
 
@@ -1871,7 +1884,7 @@ GET은 내 역할의 항목만 돌려준다. 현재 판에 기록이 없으면 a
 
 반 현황의 guardians_total은 아이에게 연결된 보호자 수이고, guardians_complete는 그중 현재 판의 보호자 필수 항목을 모두 동의한 수다. 한 명 이상 완료하면 아이의 complete=true다. 보호자가 없으면 두 수는 0, complete=false다. 반환 순서는 아이 이름·ID 순이다.
 
-**미동의 차단.** 기존 역할·기관·반·아이 권한 검사 뒤, 업무 처리 전 공용 require_complete로 현재 판을 확인한다. 미완료면 403 CONSENT_REQUIRED다. 아래 일곱 경로(쓰기 여섯과 교직원 AI 질문)와, 같은 요청 생성 함수를 쓰는 알림장 답장(3.34)에 적용하며 GET과 나머지 동작은 기존대로 제공한다. 피드 업로드는 권한·동의를 검사한 뒤 multipart 몸통을 읽는다.
+**미동의 차단.** 기존 역할·기관·반·아이 권한 검사 뒤, 업무 처리 전 공용 require_complete로 현재 판을 확인한다. 미완료면 403 CONSENT_REQUIRED다. 아래 여덟 경로(쓰기 여섯과 교직원 AI 질문·사진 활동 제안)와, 같은 요청 생성 함수를 쓰는 알림장 답장(3.34)에 적용하며 GET과 나머지 동작은 기존대로 제공한다. 피드 업로드는 권한·동의를 검사한 뒤 multipart 몸통을 읽는다.
 
 - POST `/api/v1/requests`
 - POST `/api/v1/requests/{request_id}/messages`
@@ -1880,6 +1893,7 @@ GET은 내 역할의 항목만 돌려준다. 현재 판에 기록이 없으면 a
 - POST `/api/v1/classrooms/{classroom_id}/posts`
 - POST `/api/v1/organizations/{org_id}/posts`
 - POST `/api/v1/staff/ask` (질문을 AI에 보내므로)
+- POST `/api/v1/classrooms/{classroom_id}/note-activities/suggest` (사진·메모를 AI에 보내므로)
 
 GET `/api/v1/me`와 로그인 응답의 user.consents_complete도 같은 판·역할 기준이다. 데모 시드는 mock·DB 모든 시드 계정을 현재 판으로 완료시켜 기존 시연을 유지한다. 0016은 동의 행을 넣지 않고 표·이력 허용 값만 만든다. 실제 동의 화면은 후속이며 호출 순서는 백엔드 구현 기록에 적었다.
 
@@ -2415,7 +2429,7 @@ ClassPhoto에는 id·classroom_id·taken_on·status·media_type·size_bytes·blu
 
 상태는 processing → blurry(점수 130 미만) 또는 ready → published다. removed는 목록·파일에서 제외되며 이번 계약에 삭제 API는 없다. 흐린 사진도 얼굴을 찾아 저장하며 교사가 선택해 공개할 수 있다. 96이 정리 중 사진 하나를 만나면 묶음 전체가 바뀌지 않는다. 95에서 null을 보내면 태그와 그 얼굴의 확인 학습 자료를 해제한다. 확인 자료 변경은 이후 사진부터 반영하고 기존 사진을 일괄 재분류하지 않는다.
 
-파일을 요청할 때 현재 보호자 관계와 공개 상태를 검사한다. 내 아이가 붙은 공개 사진은 다른 아이·애매·모름 얼굴이 함께 있어도 원본 그대로 준다. 발송된 내 아이 알림장의 대표 사진도 publish와 별개로 원본을 볼 수 있고 얼굴 태그를 요구하지 않는다. 이 권한은 97의 공개 사진 목록을 늘리지 않는다. removed 사진은 어느 권한으로도 받지 못한다. 다운로드할 때는 형식·바이트를 바꾸지 않으며 교직원도 같은 저장본을 받는다. 동의 변경은 다음 정리에 반영하고, 퇴소 작업은 그 아이의 얼굴 모음·태그·후보·연결 얼굴 특징값·모델 캐시를 지운다. 가상 데모 시드는 아이 21명의 프로필·옆모습 기준 얼굴 42개를 넣고 사람별 QA 원에서도 기관별로 나눈다.
+파일을 요청할 때 현재 보호자 관계와 공개 상태를 검사한다. 내 아이가 붙은 공개 사진은 다른 아이·애매·모름 얼굴이 함께 있어도 원본 그대로 준다. 발송된 내 아이 알림장의 대표 사진도 publish와 별개로 원본을 볼 수 있고 얼굴 태그를 요구하지 않는다. 이 권한은 97의 공개 사진 목록을 늘리지 않는다. `OPTIONAL_FEATURES=false`일 때도 파일 API 98은 유지하지만, 보낸 알림장의 대표 사진만 기존 반 교직원·해당 아이 보호자 범위에서 허용한다. 대표 사진이 아닌 반 사진은 가정 공개 상태여도 404이고, 업로드·목록·얼굴·공개 API는 계속 닫힌다. removed 사진은 어느 권한으로도 받지 못한다. 다운로드할 때는 형식·바이트를 바꾸지 않으며 교직원도 같은 저장본을 받는다. 동의 변경은 다음 정리에 반영하고, 퇴소 작업은 그 아이의 얼굴 모음·태그·후보·연결 얼굴 특징값·모델 캐시를 지운다. 가상 데모 시드는 아이 21명의 프로필·옆모습 기준 얼굴 42개를 넣고 사람별 QA 원에서도 기관별로 나눈다.
 
 ```http
 POST /api/v1/classrooms/<반 UUID>/class-photos?taken_on=2026-11-30
@@ -2622,7 +2636,7 @@ Content-Type: application/json
 | ③ 경로·쿼리 | 없음. |
 | ④ 요청 본문 | `{user_id}`. 내 소속의 UUID이며 계정 ID가 아니에요. |
 | ⑤ 검증·권한 | 같은 계정의 활성 소속만 골라요. 시연 소속은 계정이 없어 이 경로를 쓸 수 없어요. |
-| ⑥ 정상 응답 | 200. 로그인과 같은 `LoginOut`(3.8): 선택한 `access_token,user,children`과 `account_token,account,memberships,token_type`이에요. |
+| ⑥ 정상 응답 | 200. 로그인과 같은 `LoginOut`(3.8): 선택한 `access_token,user,children`과 `account_token,account,memberships,token_type,refresh_token,refresh_expires_at`이에요. |
 | ⑦ 오류 응답 | 401 `UNAUTHENTICATED`, 404 `NOT_FOUND`(남의·비활성 소속), 422 `VALIDATION_FAILED`예요. |
 | ⑧ 실행 규칙 | `users.last_used_at`을 저장해 다음 휴대폰·카카오 로그인에서 먼저 골라요. 목록은 최근 사용 내림차순·UUID 순이고, 사용 기록이 없으면 첫 소속이에요. 동의는 소속마다 기존 API(3.31)로 받아요. |
 
@@ -2734,9 +2748,9 @@ Content-Type: application/json
 | ② 요청 헤더 | `Authorization: Bearer <소속 토큰>` 필수, `X-Request-ID` 권장, `Content-Type: application/json`이에요. |
 | ③ 경로·쿼리 | classroom_id는 같은 원의 반 UUID예요. 쿼리는 없어요. |
 | ④ 요청 본문 | `{note_date,photo_ids,teacher_text?}`. 사진은 중복 없는 1~10개 UUID, 날짜는 한국 날짜 오늘 또는 지난날, 선생님 메모는 최대 1,000자예요. 정의하지 않은 칸은 거절해요. |
-| ⑤ 검증·권한 | 오늘 유효한 classroom_staff의 is_homeroom 담임 또는 같은 원 원장만 가능해요. 다른 반 교사·학부모는 403, 다른 원/없는 반은 404예요. organizations.is_virtual=true인 원만 가능하며 실제 원은 사진 확인 전에 거절해요. 사진은 그 원·반·note_date(taken_on)의 ready·published만 허용해요. |
+| ⑤ 검증·권한 | 오늘 유효한 classroom_staff의 is_homeroom 담임 또는 같은 원 원장만 가능해요. 다른 반 교사·학부모는 403, 다른 원/없는 반은 404예요. organizations.is_virtual=true인 원만 가능하며 실제 원은 사진 확인 전에 거절해요. 역할·기관·반 검사 뒤 사진 조회·파일 읽기·모델 호출 전에 현재 판의 필수 동의를 확인하며, 미완료면 403 CONSENT_REQUIRED예요(mock·DB 공통). 사진은 그 원·반·note_date(taken_on)의 ready·published만 허용해요. |
 | ⑥ 정상 응답 | 200 `{activities:[{title,text,photo_ids,cover_photo_id,sources,confirmed}],unused_photo_ids}`예요. 후보는 1~6개예요. mock은 3~6개를 만들어요. 모델에는 3~6개를 요청하지만 1~2개도 받고, 7개 이상이면 앞 6개만 써요. |
-| ⑦ 오류 응답 | 토큰 오류 401 UNAUTHENTICATED, 역할 밖 403 FORBIDDEN_ROLE, 실제 원 403 PHOTO_AI_VIRTUAL_ONLY("실제 원 사진은 아직 AI로 보내지 않아요."), 다른 원/없는 반 404 NOT_FOUND, 선택 기능 스위치(`OPTIONAL_FEATURES=false`)가 꺼져 있어도 404 NOT_FOUND, 날짜·중복·장수·사진 범위/상태 오류 422 VALIDATION_FAILED, 제공자 실패 503 AI_UNAVAILABLE("지금은 활동 글을 제안하지 못해요. 직접 적어 주세요.")예요. 사진 조건 실패는 details.photo_id로 어떤 사진인지 알려요. |
+| ⑦ 오류 응답 | 토큰 오류 401 UNAUTHENTICATED, 역할 밖 403 FORBIDDEN_ROLE, 필수 동의 미완료 403 CONSENT_REQUIRED, 실제 원 403 PHOTO_AI_VIRTUAL_ONLY("실제 원 사진은 아직 AI로 보내지 않아요."), 다른 원/없는 반 404 NOT_FOUND, 선택 기능 스위치(`OPTIONAL_FEATURES=false`)가 꺼져 있어도 404 NOT_FOUND, 날짜·중복·장수·사진 범위/상태 오류 422 VALIDATION_FAILED, 제공자 실패 503 AI_UNAVAILABLE("지금은 활동 글을 제안하지 못해요. 직접 적어 주세요.")예요. 사진 조건 실패는 details.photo_id로 어떤 사진인지 알려요. |
 | ⑧ 실행 규칙 | 동기 호출이에요. 기본 mock은 사진 수·메모·그날 관찰 기록으로 결정적인 후보를 만들며 외부 호출이 없어요. openai는 메모리에서 긴 변 1024px 이하로 줄이고 EXIF·위치 등 메타데이터를 뺀 JPEG 사본과 가린 메모·관찰 본문을 보내요. 원본은 읽기만 하고 사본은 저장하지 않아요. 모델 키 없음·30초 초과·깨진 JSON/응답·후보 0개는 503이며 자동 재시도하지 않아요. 성공 때 note_activities_suggested 이력에 photo_count·activity_count·provider만 남겨요. |
 
 | 필드 | 위치 | 타입 | 필수 | 빈값 | 제약 | 설명 |
@@ -2779,6 +2793,19 @@ Content-Type: application/json
 ```json
 {"classroom_id":"00000000-0000-4000-8000-000000000101","note_date":"2026-12-01","supplies":"","activity_items":[{"title":"[TEST] 블록 놀이","text":"블록으로 탑을 쌓았어요.","sources":["teacher_text","teacher"],"confirmed":true,"cover_photo_id":"00000000-0000-4000-8000-000000000f10","photo_ids":["00000000-0000-4000-8000-000000000f10"]}]}
 ```
+
+### 3.66 [제안] 로그인 유지 — API 137
+
+| 칸 | 내용 |
+| --- | --- |
+| ① 호출 목적 | `POST /api/v1/auth/refresh`로 로그인 상태를 유지해요(Y-204). |
+| ② 요청 헤더 | `Content-Type: application/json`. Authorization은 필요 없어요. |
+| ③ 경로·쿼리 | 없음. |
+| ④ 요청 본문 | `{refresh_token:string}`. 1~4096자예요. |
+| ⑤ 검증·권한 | 서명·만료·kind=refresh와 계정·소속의 존재·활성·토큰 판을 다시 확인하고, 선택한 소속이 그 계정 것인지도 확인해요. |
+| ⑥ 정상 응답 | 200. 3.8의 LoginOut과 같으며 출입·계정 토큰과 새 재발급 토큰·만료 시각을 돌려줘요. 시연 아이디는 계정 필드가 null이고, 소속 없는 계정은 access_token·user가 null이에요. |
+| ⑦ 오류 응답 | 만료·다른 토큰 종류·사라진 계정/소속·비활성·토큰 판/소유 불일치는 401 UNAUTHENTICATED, 본문 형식 오류는 422 VALIDATION_FAILED예요. |
+| ⑧ 실행 규칙 | 재발급할 때부터 JWT_REFRESH_TTL_DAYS(기본 30일)를 다시 세요. 휴대폰·카카오 계정은 account_id·account_ver, 선택 소속은 sub·ver를 담고, 시연 아이디는 sub·ver만 담아요. 공통으로 kind·iat·exp를 넣어요. 소속 전환 뒤 받은 토큰은 그 소속으로 복원해요. |
 
 ## 4. 검증과 권한 규칙
 
@@ -3342,6 +3369,7 @@ MVP 설정값은 서버 설정(`.env`)으로 관리한다. `.env.example`에는 
 | --- | --- | --- |
 | `JWT_SECRET` | 개발용 기본 문자열(배포 때 반드시 바꿈) | 토큰 서명 키. 32바이트 이상 |
 | `JWT_ACCESS_TTL_HOURS` | `12` | 소속 토큰 수명(계정 1시간·번호/연결 15분은 별도 고정) |
+| `JWT_REFRESH_TTL_DAYS` | `30` | 재발급 토큰 수명. 0보다 큰 정수, 재발급할 때부터 다시 세요 |
 | `SMS_PROVIDER` | `mock` | mock만 지원, 실제 발송 없음·dev_code 응답, 다른 값은 기동 오류 |
 | `BUSINESS_VERIFIER` | `mock` | mock 가상 사업자 또는 nts 국세청 확인 |
 | `NTS_API_KEY` | 빈 값 | nts일 때 필수, 누락하면 기동 오류 |
@@ -3367,7 +3395,7 @@ MVP 설정값은 서버 설정(`.env`)으로 관리한다. `.env.example`에는 
 | `INSTALL_PHOTO_AI` | `1` (이미지 빌드 인자) | 모델 패키지·해시를 확인한 가중치를 이미지에 넣음. 끄려면 PHOTO_AI_BACKEND=off도 함께 설정 |
 | `MOCK_STREAM_DELAY_MS` | `300` | 모의 SSE 이벤트 사이의 간격(밀리초). 음수를 넣으면 0으로 처리 |
 | `QA_TOOLS` | `false` | `true`·`1`만 참. 팀 QA 서버에서만 알림장 초기화·사람별 원 도구(3.39~3.40)를 켜고 운영에서는 금지 |
-| `OPTIONAL_FEATURES` | `true` | `true`·`false`만 허용, 그 밖에는 기동 시 ValueError. false면 반 사진 정리·얼굴·공개·가족 반 사진, 상담 기록·음성, POST `/consultations/{booking_id}/join`, 반 모임·놓친 얘기, 통학버스, GET `/feed/neighborhood`·PATCH `/posts/{post_id}/neighborhood`, 성장 영상 API와 136 사진 활동 글 제안이 404 NOT_FOUND, 78 상담 방식 변경의 `mode=video`는 422. 이미 동네 공개한 글도 꺼진 것으로 봐서, 반 피드·사진 파일에서 다른 반 보호자에게 열리지 않고 다른 원 보호자의 사진 파일·좋아요·댓글은 404. compose 웹 빌드에도 같은 값이 `VITE_OPTIONAL_FEATURES`로 들어가 진입 버튼이 함께 숨는다(웹은 다시 빌드해야 반영). 필수 피드·피드 사진·얼굴 확인·상담 예약·취소는 유지 |
+| `OPTIONAL_FEATURES` | `true` | `true`·`false`만 허용, 그 밖에는 기동 시 ValueError. false면 반 사진 정리·얼굴·공개·가족 반 사진, 상담 기록·음성, POST `/consultations/{booking_id}/join`, 반 모임·놓친 얘기, 통학버스, GET `/feed/neighborhood`·PATCH `/posts/{post_id}/neighborhood`, 성장 영상 API와 136 사진 활동 글 제안이 404 NOT_FOUND, 78 상담 방식 변경의 `mode=video`는 422. 보낸 알림장 대표 사진 파일(98)은 기존 교직원·해당 아이 보호자 범위에서 유지하고 그 밖의 반 사진 파일은 공개 상태여도 404다. 이미 동네 공개한 글도 꺼진 것으로 봐서, 반 피드·사진 파일에서 다른 반 보호자에게 열리지 않고 다른 원 보호자의 사진 파일·좋아요·댓글은 404. compose 웹 빌드에도 같은 값이 `VITE_OPTIONAL_FEATURES`로 들어가 진입 버튼이 함께 숨는다(웹은 다시 빌드해야 반영). 필수 피드·피드 사진·얼굴 확인·상담 예약·취소는 유지 |
 | `LLM_MODEL_DEFAULT` | `gpt-6-luna` | 역할별 모델 칸이 비어 있을 때 쓰는 모델 |
 | `LLM_MODEL_SUPERVISOR` | (비움) | 감독 AI 모델 |
 | `LLM_MODEL_DOCUMENT` | (비움) | 자료 AI·가상 상담 요약 모델 |
@@ -3431,6 +3459,7 @@ MVP 설정값은 서버 설정(`.env`)으로 관리한다. `.env.example`에는 
 
 | 판 | 날짜 | 내용 | 작성 |
 | --- | --- | --- | --- |
+| v0.22.1 | 2026-12-02 | T38-V2-02 희망 귀가 시각 pickup_time(HH:MM, 선택)을 생성·부분 수정·상세·결정 응답·알림장 입력에 연결하고 교사 목록에 pickup_time·completed_at을 추가. null·기존 행 호환, 수정 시 판 증가·재확인 유지. 활성 API 134개로 변화 없음, DB 마이그레이션 없음 | 태웅 |
 | v0.1 | 2026-11-18 | 초안. API 목록 29개와 핵심 6개 상세 명세, 화면용 조회 칸, 검증·권한 규칙, 도구 실패 처리, 실행 규칙, 필드와 DB 컬럼 대응, 설정값을 적음 | 태웅 |
 | v0.2 | 2026-11-18 | 나머지 API 상세 명세(3.8~3.23)를 모의 API·OpenAPI와 대조해 채움 | 태웅 |
 | v0.3 | 2026-11-20 | 업무 흐름 세 개(5.7), 공휴일·퇴근 뒤 알림 예시(6.6.1), 대표 사례 대조(6.7), 교직원 알림이 실패했을 때의 경고, 원에 남은 답 예외를 더함 | 태웅 |
@@ -3471,3 +3500,4 @@ MVP 설정값은 서버 설정(`.env`)으로 관리한다. `.env.example`에는 
 | v0.20.1 | 2026-12-02 | [제안] 선택 기능 서버 스위치 `OPTIONAL_FEATURES`(기본 true)를 더함. false면 반 사진·화상 상담 접속·상담 기록·반 모임·통학버스·동네 공개·성장 영상 API 27개가 404이고, 이미 동네 공개한 글도 다른 반·다른 원에 열리지 않음. 74번 `/qa/info` 응답에 `optional_features`를 더함(#442) | 태웅 |
 | v0.20.2 | 2026-12-02 | [제안] 통학버스 운행을 해당 방향 마지막 정류장 도착 또는 마지막 위치(없으면 시작)부터 10분 무소식이면 자동으로 끝내고 위치 기록을 모두 지움(3.55). 수동·자동 종료 모두 종료 이유(manual·last_stop·idle)를 기록하고, DB 모드는 워커가 1분마다 확인함. 응답 모양은 그대로 | 태웅 |
 | v0.21 | 2026-12-02 | Y-183 사진 활동 제안 API 136·3.65, 초안 activity_items·대표 사진·검사 근거·재생성 유지, 가상 원 제한·503·사진 파일 404·설정값을 현재 mock·DB 코드와 맞춤. 활성 API 134개(DB 연결 36·제안 98) 선택 기능 스위치를 끄면 136도 404이고 78의 `mode=video`는 422(#442 후속) | 태웅 |
+| v0.22.2 | 2026-12-02 | [제안] Y-204 로그인 유지 API 137·3.66와 재발급 토큰·만료 필드, 기본 30일 연장·판 검사·401 재시도·앱 재시작 복원·로그아웃 한계를 더함. 활성 API 135개(DB 연결 36·제안 99) | 태웅 |

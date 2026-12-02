@@ -67,6 +67,8 @@ export async function api<T>(path: string, init?: RequestInit): Promise<T> {
       /* 본문이 JSON이 아닐 때 */
     }
     if (res.status === 403 && code === "CONSENT_REQUIRED") window.dispatchEvent(new Event("yuchion:consent-required"));
+    /* 로그인이 만료된 탭(토큰 12시간)은 '다시 시도'만 되풀이하지 않고 로그인 화면으로 보낸다. 로그인 요청 자체의 401은 제외 */
+    if (res.status === 401 && token && !path.startsWith("/api/v1/auth/")) window.dispatchEvent(new Event("yuchion:session-expired"));
     throw new ApiError(res.status, message, code, details);
   }
   if (res.status === 204) return undefined as T;
@@ -77,6 +79,7 @@ export async function api<T>(path: string, init?: RequestInit): Promise<T> {
 export async function fetchBlobUrl(path: string): Promise<string> {
   const token = getToken();
   const res = await fetch(`${BASE}${path}`, { headers: token ? { Authorization: `Bearer ${token}` } : {}, signal: AbortSignal.timeout(30_000) });
+  if (res.status === 401 && token) window.dispatchEvent(new Event("yuchion:session-expired"));
   if (!res.ok) throw new ApiError(res.status, "사진을 불러오지 못했어요.");
   return URL.createObjectURL(await res.blob());
 }

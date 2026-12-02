@@ -62,7 +62,7 @@ def test_care_values_live_on_request_and_receipt_only_names_fields(client, paren
     rid = response.json()["request"]["id"]
     detail = client.get(f"{BASE}/requests/{rid}", headers=teacher).json()["care"]
     names = ("medication_name", "medication_dose", "medication_time") if kind == "medication" else (
-        "pickup_guardian_id", "pickup_name", "pickup_relation")
+        "pickup_guardian_id", "pickup_name", "pickup_relation", "pickup_time")
     expected = {name: detail[name] for name in names}
     assert all(detail[name] == value for name, value in fields.items())
     if kind == "pickup" and fields["pickup_guardian_id"]:
@@ -222,7 +222,9 @@ def test_care_scope_staff_queue_and_guardian_list(client, parent, parent_other, 
 
 
 @pytest.mark.parametrize("kind", ["medication", "pickup"])
-def test_note_lines_show_current_care_state_without_rewriting_draft(client, parent, teacher, care_backend, kind):
+def test_note_lines_show_current_care_state_and_sync_completion(client, parent, teacher, care_backend, kind):
+    from tests.integration.api.test_note_v05 import saved_content
+
     rid = create(client, parent, kind).json()["request"]["id"]
     day = store.now().date().isoformat()
     draft = client.post(BASE + "/daily-notes/drafts", headers=teacher, json={
@@ -241,23 +243,28 @@ def test_note_lines_show_current_care_state_without_rewriting_draft(client, pare
     before = line["value"]
     pickup = {"pickup_guardian_id": str(seed.PARENT)} if kind == "pickup" else {}
     for action, expected in (("confirm", "assigned"), ("complete", "completed")):
-        assert decide(client, teacher, rid, action, **pickup).status_code == 200
-        assert note_line()[1]["request_status"] == expected
-        assert note_line()[1]["value"] == before
+        response = decide(client, teacher, rid, action, **pickup)
+        assert response.status_code == 200, response.text
+        current, line = note_line()
+        assert line["request_status"] == expected
+        value = before + " — " + response.json()["care"]["result_line"] if kind == "pickup" and action == "complete" else before
+        assert line["value"] == value
     # 알림장 확인·발송은 요청의 실제 완료를 대신하지 않아요. 읽기용 상태를 저장하지 않아요.
     result = client.patch(f"{BASE}/daily-notes/{original['id']}", headers=teacher,
-                          json={"content": original["content"]})
+                          json={"content": current["content"]})
     assert result.status_code == 200, result.text
     if care_backend == "mock":
         note = store.state().notes[UUID(original["id"])]
         assert all("request_status" not in i for i in note.content["items"])
-        assert note.ai_original == note.content
+        assert saved_content(note.ai_original) == saved_content(original["content"])
+        assert saved_content(note.content) == saved_content(current["content"])
     else:
         with transaction() as connection:
             row = connection.execute(text("SELECT content,ai_original FROM daily_notes WHERE id=:id"),
                                      {"id": original["id"]}).mappings().one()
             assert all("request_status" not in i for i in row["content"]["items"])
-            assert row["content"] == row["ai_original"]
+            assert saved_content(row["ai_original"]) == saved_content(original["content"])
+            assert saved_content(row["content"]) == saved_content(current["content"])
 
 
 def test_non_care_rejected_but_seed_grandmother_pickup_can_be_confirmed(client, teacher):
@@ -758,6 +765,136 @@ def note_input(client, teacher, care_backend, monkeypatch):
     return {str(r["request_id"]): r for r in captured[str(seed.CHILD)]}
 
 
+@pytest.mark.parametrize("registered,pickup_time", [(True, "00:00"), (False, "23:59"), (True, None)])
+def test_pickup_time_create_stores_exact_value(client, parent, teacher, care_backend, registered, pickup_time):
+    result = create(client, parent, "pickup", pickup_guardian_id=str(seed.PARENT) if registered else None,
+                    pickup_time=pickup_time)
+    assert result.status_code == 202, result.text
+    rid = result.json()["request"]["id"]
+    for actor in (parent, teacher):
+        assert client.get(f"{BASE}/requests/{rid}", headers=actor).json()["care"]["pickup_time"] == pickup_time
+    if care_backend == "mock":
+        stored = store.state().requests[UUID(rid)].care_detail
+    else:
+        with transaction() as connection:
+            stored = connection.scalar(text("SELECT care_detail FROM requests WHERE id=:id"), {"id": rid})
+    assert stored["pickup_time"] == pickup_time
+    confirmed = decide(client, teacher, rid, **({"pickup_guardian_id": str(seed.PARENT)} if registered else {}))
+    assert confirmed.status_code == 200, confirmed.text
+    assert confirmed.json()["care"]["pickup_time"] == pickup_time
+
+
+@pytest.mark.parametrize("value", ["4시", "24:00", "9:5", "16:60", "", 1630])
+def test_pickup_time_invalid_create_and_patch_are_atomic(client, parent, teacher, value):
+    err(create(client, parent, "pickup", pickup_time=value), 422, "VALIDATION_FAILED")
+    rid = create(client, parent, "pickup", pickup_time="16:30").json()["request"]["id"]
+    before = client.get(f"{BASE}/requests/{rid}", headers=teacher).json()
+    err(client.patch(f"{BASE}/requests/{rid}/care", headers=parent,
+                     json={"version": 1, "pickup_time": value}), 422, "VALIDATION_FAILED")
+    assert client.get(f"{BASE}/requests/{rid}", headers=teacher).json() == before
+
+
+@pytest.mark.parametrize("kind", ["inquiry", "consultation", "complaint", "medication"])
+def test_pickup_time_rejects_other_request_types(client, parent, kind):
+    err(create(client, parent, kind, pickup_time="16:30"), 422, "VALIDATION_FAILED")
+    if kind == "medication":
+        rid = create(client, parent, kind).json()["request"]["id"]
+        for value in ("16:30", None):
+            err(client.patch(f"{BASE}/requests/{rid}/care", headers=parent,
+                             json={"version": 1, "pickup_time": value}), 422, "VALIDATION_FAILED")
+        assert client.get(f"{BASE}/requests/{rid}", headers=parent).json()["care"]["version"] == 1
+
+
+@pytest.mark.parametrize("registered", [True, False])
+def test_pickup_time_patch_add_change_clear_requires_reconfirmation(
+        client, parent, teacher, care_backend, registered):
+    rid = create(client, parent, "pickup", pickup_guardian_id=str(seed.PARENT) if registered else None,
+                 pickup_name="[TEST] 할머니", pickup_relation="할머니").json()["request"]["id"]
+    guardian = {"pickup_guardian_id": str(seed.PARENT)} if registered else {}
+    for version, value in enumerate(("16:30", "17:45", None), start=1):
+        confirmed = decide(client, teacher, rid, **guardian)
+        assert confirmed.status_code == 200, confirmed.text
+        assert confirmed.json()["care"]["confirmed_at"] is not None
+        warnings = len([e for e in events(care_backend, rid) if e["detail"].get("unregistered_pickup")])
+        result = client.patch(f"{BASE}/requests/{rid}/care", headers=parent,
+                              json={"version": version, "pickup_time": value})
+        assert result.status_code == 200, result.text
+        assert result.json()["request"]["status"] == "received"
+        care = result.json()["care"]
+        assert care["pickup_time"] == value and care["version"] == version + 1 and care["confirmed_at"] is None
+        assert client.get(f"{BASE}/requests/{rid}", headers=teacher).json()["care"] == care
+        err(decide(client, teacher, rid, "complete", version=version, **guardian), 409, "CARD_VERSION_CONFLICT")
+        audit = events(care_backend, rid)
+        assert len([e for e in audit if e["detail"].get("unregistered_pickup")]) == warnings
+        assert all("pickup_time" not in e["detail"].get("pickup_snapshot", {}) for e in audit)
+    if not registered:
+        assert len([n for n in notices(care_backend, rid) if str(n["recipient_id"]) == str(seed.DIRECTOR)]) == 1
+
+
+def test_pickup_time_survives_guardian_changes_and_omitted_patch(client, parent, teacher, care_backend):
+    rid = create(client, parent, "pickup", pickup_time="16:30").json()["request"]["id"]
+    for version, guardian in enumerate((None, str(seed.PARENT)), start=1):
+        result = client.patch(f"{BASE}/requests/{rid}/care", headers=parent,
+                              json={"version": version, "pickup_guardian_id": guardian})
+        assert result.status_code == 200, result.text
+        assert result.json()["care"]["pickup_time"] == "16:30"
+    assert all("pickup_time" not in e["detail"].get("pickup_snapshot", {}) for e in events(care_backend, rid))
+
+
+@pytest.mark.parametrize("kind", ["medication", "pickup"])
+def test_care_list_pickup_time_and_completed_at_match_decisions(client, parent, teacher, director, kind):
+    value = "16:30" if kind == "pickup" else None
+    result = create(client, parent, kind, pickup_time=value)
+    assert result.status_code == 202, result.text
+    rid = result.json()["request"]["id"]
+    guardian = {"pickup_guardian_id": str(seed.PARENT)} if kind == "pickup" else {}
+    for completed in (False, True):
+        if completed:
+            assert decide(client, teacher, rid, **guardian).status_code == 200
+            done = decide(client, teacher, rid, "complete", **guardian)
+            assert done.status_code == 200, done.text
+            assert done.json()["care"]["pickup_time"] == value
+        detail = client.get(f"{BASE}/requests/{rid}", headers=parent).json()["care"]
+        assert bool(detail["completed_at"]) == completed
+        for actor in (teacher, director):
+            listed = client.get(BASE + "/care-requests?size=100", headers=actor)
+            assert listed.status_code == 200, listed.text
+            item = next(r for r in listed.json()["items"] if r["id"] == rid)
+            assert item["pickup_time"] == detail["pickup_time"] == value
+            assert item["completed_at"] == detail["completed_at"]
+
+
+def test_legacy_pickup_time_is_null_without_extracting_body_or_changing_note(
+        client, parent, teacher, care_backend, monkeypatch):
+    from agents.graphs.daily_note import care_lines
+
+    body = "[TEST] 오늘 16:30에 할머니가 데리러 가요"
+    rid = create(client, parent, "pickup", pickup_guardian_id=None, body=body).json()["request"]["id"]
+    if care_backend == "mock":
+        store.state().requests[UUID(rid)].care_detail.pop("pickup_time")
+    else:
+        with transaction() as connection:
+            connection.execute(text("UPDATE requests SET care_detail=care_detail-'pickup_time' WHERE id=:id"), {"id": rid})
+    assert client.get(f"{BASE}/requests/{rid}", headers=parent).json()["care"]["pickup_time"] is None
+    request = note_input(client, teacher, care_backend, monkeypatch)[rid]
+    assert request["care"]["pickup_time"] is None
+    legacy = {**request, "care": {k: v for k, v in request["care"].items() if k != "pickup_time"}}
+    assert care_lines([request]) == care_lines([legacy])
+    assert care_lines([request])[0]["value"] == body
+
+
+@pytest.mark.parametrize("changed", [False, True])
+def test_pickup_time_reaches_note_input_after_create_and_patch(client, parent, teacher, care_backend, monkeypatch, changed):
+    rid = create(client, parent, "pickup", pickup_time="16:30").json()["request"]["id"]
+    medication = create(client, parent).json()["request"]["id"]
+    if changed:
+        result = client.patch(f"{BASE}/requests/{rid}/care", headers=parent, json={"version": 1, "pickup_time": "17:45"})
+        assert result.status_code == 200, result.text
+    captured = note_input(client, teacher, care_backend, monkeypatch)
+    assert captured[rid]["care"]["pickup_time"] == ("17:45" if changed else "16:30")
+    assert captured[medication]["care"]["pickup_time"] is None
+
+
 @pytest.mark.parametrize("kind,written,shown,pattern", [
     ("medication", None, None, r"^\d{1,2}시( \d{1,2}분)?에 약 먹였어요$"),
     ("pickup", "  [TEST] 이모(010-1234-5678)께 인계했어요 ", "[TEST] 이모(010-1234-5678)께 인계했어요", None),
@@ -768,7 +905,7 @@ def test_completion_result_line_reaches_care_views_and_note_input(
 
     rid = create(client, parent, kind).json()["request"]["id"]
     pickup = {"pickup_guardian_id": str(seed.PARENT)} if kind == "pickup" else {}
-    assert note_input(client, teacher, care_backend, monkeypatch)[rid]["result_line"] is None  # 완료 전에는 결과가 없어요
+    assert client.get(f"{BASE}/requests/{rid}", headers=parent).json()["care"]["result_line"] is None
     # 처리 결과는 완료할 때만 받아요.
     err(decide(client, teacher, rid, result_line="[TEST] 미리 쓴 결과", **pickup), 422, "VALIDATION_FAILED")
     assert decide(client, teacher, rid, **pickup).status_code == 200
@@ -781,7 +918,7 @@ def test_completion_result_line_reaches_care_views_and_note_input(
     assert (item["result_line"], item["intent"]) == (line, "ask")
     staff = next(r for r in client.get(BASE + "/requests?size=100", headers=teacher).json()["items"] if r["id"] == rid)
     assert staff["intent"] == "ask"  # 투약·귀가는 감독 AI를 거치지 않고 늘 부탁이에요
-    # 돌봄 줄은 모델에 보내지 않으므로 다시 만든 입력에도 결과 원문을 그대로 넣어요.
+    # 완료 뒤 처음 만든 초안 입력에도 결과 원문을 그대로 넣어요. 기존 초안의 완료 동기화는 별도로 검사해요.
     assert note_input(client, teacher, care_backend, monkeypatch)[rid]["result_line"] == (shown or line)
 
 
