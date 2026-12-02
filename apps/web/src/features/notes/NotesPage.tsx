@@ -467,8 +467,8 @@ function Review({ notes }: { notes: DailyNote[] }) {
             </span>
           ) : (
             <>
-              <span>확인 필요 <b className="text-ink tabular-nums">{c.needs_check}</b></span>
-              <span>문제 없음 <b className="text-ink tabular-nums">{c.draft}</b></span>
+              <span>먼저 확인 <b className="text-ink tabular-nums">{c.needs_check}</b></span>
+              <span>AI 검사 통과 <b className="text-ink tabular-nums">{c.draft}</b></span>
               <span>확인함 <b className="text-ink tabular-nums">{c.ready}</b></span>
             </>
           )}
