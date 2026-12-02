@@ -4,6 +4,8 @@ import { Sheet } from "@/components/Sheet";
 import type { RecordEntry } from "./store";
 
 const QUICK = ["점심 다 먹음", "점심 반 남김", "낮잠 짧음", "친구 도와줌", "블록놀이 집중", "컨디션 좋음"];
+/** 빠른 버튼 묶음. 화면이 오늘 식단·행사·시간대와 자주 쓴 기록으로 채워 준다. 없으면 기본 6개 */
+export type QuickGroup = { title: string; items: string[] };
 
 /** 저장하지 않고 닫은 글을 아이 이름별로 기억한다. 저장하면 지운다 */
 const unsaved = new Map<string, { picked: string[]; text: string }>();
@@ -11,7 +13,7 @@ const unsaved = new Map<string, { picked: string[]; text: string }>();
 /** A-02 한 줄 기록 시트: 빠른 버튼 + 한 줄 (디자인 시스템 7.13 시트) */
 export type Mate = { id: string; name: string };
 /** 12/02 시안 2A·4B: '함께한 아이'를 더하면 아이마다 같은 글을 남기고, 오늘 기록을 누르면 고친다 */
-export function RecordSheet({ name, entries, open, onClose, onSave, onRemove, onEdit, mates = [], selfId }: { name: string; entries: RecordEntry[]; open: boolean; onClose: () => void; onSave: (text: string, withIds: string[]) => void; onRemove?: (index: number) => void; onEdit?: (index: number, text: string) => void; mates?: Mate[]; selfId?: string }) {
+export function RecordSheet({ name, entries, open, onClose, onSave, onRemove, onEdit, mates = [], selfId, groups }: { groups?: QuickGroup[]; name: string; entries: RecordEntry[]; open: boolean; onClose: () => void; onSave: (text: string, withIds: string[]) => void; onRemove?: (index: number) => void; onEdit?: (index: number, text: string) => void; mates?: Mate[]; selfId?: string }) {
   const [withIds, setWithIds] = useState<string[]>([]);
   const [pick, setPick] = useState(false);
   const [editing, setEditing] = useState<number | null>(null);
@@ -56,22 +58,21 @@ export function RecordSheet({ name, entries, open, onClose, onSave, onRemove, on
       ) : (
         <p className="text-footnote text-ink2">오늘 아직 기록이 없어요</p>
       )}
-      <div className="flex flex-wrap gap-2" role="group" aria-label="빠른 기록">
-        {QUICK.map((q) => {
-          const on = picked.includes(q);
-          return (
-            <button
-              key={q}
-              type="button"
-              aria-pressed={on}
-              onClick={() => setPicked((p) => (on ? p.filter((x) => x !== q) : [...p, q]))}
-              className={`h-9 rounded-full border px-3 text-footnote font-semibold transition-colors ${on ? "border-accent bg-tint text-accent-ink" : "border-sep bg-card text-ink"}`}
-            >
-              {q}
-            </button>
-          );
-        })}
-      </div>
+      {(groups?.length ? groups : [{ title: "", items: QUICK }]).map((g) => (
+        <div key={g.title || "기본"} className="grid gap-1.5">
+          {g.title && <span className="text-caption font-bold text-ink2">{g.title}</span>}
+          <div className="flex flex-wrap gap-2" role="group" aria-label={g.title || "빠른 기록"}>
+            {g.items.map((q) => {
+              const on = picked.includes(q);
+              return (
+                <button key={q} type="button" aria-pressed={on} onClick={() => setPicked((p) => (on ? p.filter((x) => x !== q) : [...p, q]))} className={`h-9 rounded-full border px-3 text-footnote font-semibold transition-colors ${on ? "border-accent bg-tint text-accent-ink" : "border-sep bg-card text-ink"}`}>
+                  {q}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      ))}
       {editing === null && mates.length > 0 && (
         <div className="grid gap-1.5">
           <span className="text-footnote font-semibold">함께한 아이</span>

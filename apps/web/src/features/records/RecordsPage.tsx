@@ -2,6 +2,11 @@
 import { useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import { useNotes } from "@/api/notes";
+import { useQueries } from "@tanstack/react-query";
+import { api } from "@/api/client";
+import { useCalendar } from "@/api/staff";
+import { useNextMeal } from "@/api/meals";
+import type { QuickGroup } from "./RecordSheet";
 import { useToast } from "@/components/Toast";
 import { useChildren } from "@/api/notes";
 import { useSession } from "@/app/session";
@@ -26,6 +31,7 @@ export function RecordsPage() {
   const { records, addMany, edit, remove, query: recordsQ } = useRecords(cid, date);
   const notes = useNotes(cid, date);
   const nav = useNavigate();
+  const groups = useQuickGroups(cid, date);
   const toast = useToast();
   const [onlyEmpty, setOnlyEmpty] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
@@ -97,7 +103,46 @@ export function RecordsPage() {
       <p className="mt-6 px-1 text-footnote text-ink2">관찰 기록은 알림장 초안을 만들 때 아이별 내용으로 반영돼요.</p>
       {recordsQ.isError && <p role="alert" className="mt-1 px-1 text-caption text-danger">오늘 기록을 불러오지 못했어요. 새로고침해 주세요.</p>}
 
-      {shownKid && <RecordSheet key={shownKid.id} open={!!openKid} name={shownKid.display_name} entries={records[shownKid.id] ?? []} onClose={() => setOpen(null)} mates={all.map((k) => ({ id: k.id, name: k.display_name }))} selfId={shownKid.id} onSave={(t, withIds) => { const ids = [shownKid.id, ...withIds]; void addMany(ids, t).then((n) => n && afterSave(n, ids.length > 1 ? `${n}명` : shownKid.display_name)); }} onEdit={(i, t) => void edit(shownKid.id, i, t).then(() => toast({ kind: "ok", title: "기록을 고쳤어요" }))} onRemove={(i) => remove(shownKid.id, i)} />}
+      {shownKid && <RecordSheet key={shownKid.id} open={!!openKid} name={shownKid.display_name} entries={records[shownKid.id] ?? []} onClose={() => setOpen(null)} groups={groups} mates={all.map((k) => ({ id: k.id, name: k.display_name }))} selfId={shownKid.id} onSave={(t, withIds) => { const ids = [shownKid.id, ...withIds]; void addMany(ids, t).then((n) => n && afterSave(n, ids.length > 1 ? `${n}명` : shownKid.display_name)); }} onEdit={(i, t) => void edit(shownKid.id, i, t).then(() => toast({ kind: "ok", title: "기록을 고쳤어요" }))} onRemove={(i) => remove(shownKid.id, i)} />}
     </div>
   );
+}
+
+const PLAIN = /(밥|김치|국|우유|과일|물)$/;
+/** YYYY-MM-DD에서 n일 더하기(달력 날짜 기준) */
+const addDays = (d: string, n: number) => {
+  const t = new Date(`${d}T00:00:00Z`);
+  t.setUTCDate(t.getUTCDate() + n);
+  return t.toISOString().slice(0, 10);
+};
+/**
+ * 빠른 기록 버튼(12/02 흐름 다듬기 2C). 위에 '오늘'(원 일정 행사·식단·시간대), 아래에 '자주 쓴 기록'(최근 7일 내 기록에서 많이 쓴 것).
+ * 새 API 없이 원 일정 API·식단표 자료·기록 API(날짜별)를 읽는다. 지금 시간에 맞는 칩이 앞에 온다.
+ */
+function useQuickGroups(cid: string | undefined, date: string): QuickGroup[] {
+  const cal = useCalendar(date, date).data ?? [];
+  const meal = useNextMeal(date).data;
+  const days = Array.from({ length: 7 }, (_, i) => addDays(date, -(i + 1)));
+  const past = useQueries({
+    queries: days.map((d) => ({
+      queryKey: ["records-raw", cid, d],
+      enabled: !!cid,
+      staleTime: 10 * 60_000,
+      queryFn: () => api<{ items: { body: string }[] }>(`/api/v1/classrooms/${cid}/records?date=${d}`).then((r) => r.items),
+    })),
+  });
+  const hour = Number(new Intl.DateTimeFormat("en-GB", { hour: "2-digit", hour12: false, timeZone: "Asia/Seoul" }).format(new Date()));
+  const events = cal.filter((e) => e.date <= date && (e.end_date ?? e.date) >= date).slice(0, 2).map((e) => `${e.title} 잘 참여함`);
+  const lunch = meal?.today ? meal.lunch : undefined;
+  const dish = lunch?.split(/[,·]/).map((x) => x.trim()).find((x) => x && !PLAIN.test(x));
+  const food = lunch ? [...(dish ? [`${dish} 잘 먹음`] : []), "점심 다 먹음", "점심 반 남김"] : [];
+  const afternoon = ["낮잠 푹 잠", "낮잠 짧음", ...(meal?.today && meal.snack ? ["간식 잘 먹음"] : [])];
+  const today = hour < 11 ? [...events, ...food] : hour < 14 ? [...food, ...events] : [...afternoon, ...food, ...events];
+  const counts = new Map<string, number>();
+  past.forEach((q) => (q.data ?? []).forEach((r) => r.body.split(", ").forEach((t) => { const k = t.trim(); if (k && k.length <= 20) counts.set(k, (counts.get(k) ?? 0) + 1); })));
+  const often = [...counts.entries()].sort((a, b) => b[1] - a[1]).map(([k]) => k).filter((k) => !today.includes(k)).slice(0, 6);
+  const out: QuickGroup[] = [];
+  if (today.length) out.push({ title: "오늘", items: [...new Set(today)].slice(0, 5) });
+  if (often.length) out.push({ title: "자주 쓴 기록", items: often });
+  return out;
 }

@@ -21,7 +21,6 @@ import { ActivityCard } from "./compose/ActivityCard";
 import { CoverCard } from "./compose/CoverCard";
 import { PhotosCard } from "./compose/PhotosCard";
 import { StepCard, StepChips } from "./compose/ui";
-import { CoverSummary } from "./compose/CoverSummary";
 import { SHOW_OPTIONAL_FEATURES } from "@/config/features";
 import { RecordSheet } from "@/features/records/RecordSheet";
 import { useRecords } from "@/features/records/store";
@@ -320,7 +319,6 @@ function Review({ notes }: { notes: DailyNote[] }) {
   const [sheet, setSheet] = useState(false);
   const [busy, setBusy] = useState(false);
   const [scan, setScan] = useState(false);
-  const [menu, setMenu] = useState(false);
   const [writeFor, setWriteFor] = useState<DailyNote | null>(null);
   const lastWrite = useRef<DailyNote | null>(null);
   if (writeFor) lastWrite.current = writeFor;
@@ -475,12 +473,6 @@ function Review({ notes }: { notes: DailyNote[] }) {
         </div>
       </section>}
 
-      {!allSent && (
-        <div className="mt-2 flex justify-end">
-          <button type="button" onClick={() => setMenu(true)} className="inline-flex h-8 items-center gap-1 rounded-full px-2.5 text-footnote font-semibold text-ink2 active:scale-[.97]">대표 사진 · 다시 만들기 <span aria-hidden>⋯</span></button>
-        </div>
-      )}
-
       {blocked && !allSent && (
         <section role="alert" className="mt-3 rounded-2xl bg-danger-tint p-3 text-callout">
           <b className="text-danger">보내기가 막혔어요</b>
@@ -540,6 +532,11 @@ function Review({ notes }: { notes: DailyNote[] }) {
         </>
       )}
 
+      {/* 다시 만들기는 예외 기능이라 맨 아래 작은 글씨로만. 대표 사진은 보내기 시트에서 확인한다 */}
+      {!allSent && inputId && c.sent === 0 && (
+        <button type="button" onClick={() => setRegenSheet(true)} className="mx-auto mt-6 block text-footnote font-semibold text-ink2 underline underline-offset-2">초안이 이상하면 다시 만들기</button>
+      )}
+
       {allSent && (
         <>
           <Label right={<span>{c.sent}명</span>}>보냈어요</Label>
@@ -547,33 +544,9 @@ function Review({ notes }: { notes: DailyNote[] }) {
         </>
       )}
 
-      {/* 보내기는 반 전체 한 번(서버 409 NOTE_BATCH_BLOCKED, 기획서 AC-04). 남은 아이를 버튼 바로 위에 보여 준다 (12/02 시안 4A) */}
+      {/* 보내기는 반 전체 한 번(서버 409 NOTE_BATCH_BLOCKED, 기획서 AC-04). 버튼 위엔 남은 수 한 줄만(12/02 흐름 다듬기 1B, 위 목록과 겹치지 않게) */}
       {!allSent && (
-        <Dock reason={notReady ? undefined : `${notes.length}명 모두 확인했어요`} reasonIcon="check">
-          {notReady > 0 && (
-            <div className="mb-2 rounded-2xl bg-card px-3 py-2 shadow-card">
-              <b className="text-footnote">{notReady}명만 남았어요</b>
-              <ul className="mt-1 grid gap-0.5">
-                {[...flagged, ...clean].slice(0, 3).map((n) => (
-                  <li key={n.id}>
-                    {n.status === "draft" ? (
-                      <button type="button" onClick={() => setScan(true)} className="flex w-full items-center gap-2 py-1 text-left text-footnote">
-                        <b>{names[n.child_id] ?? "아이"}</b>
-                        <span className="min-w-0 flex-1 truncate text-ink2">훑어보고 확인해 주세요</span>
-                        <Icon name="chevR" className="size-3.5 text-ink2" />
-                      </button>
-                    ) : (
-                      <Link to={`/teacher/notes/${n.id}`} className="flex items-center gap-2 py-1 text-footnote">
-                        <b>{names[n.child_id] ?? "아이"}</b>
-                        <span className="min-w-0 flex-1 truncate text-ink2">{n.open_checks.map(checkTitle).join(" · ")}</span>
-                        <Icon name="chevR" className="size-3.5 text-ink2" />
-                      </Link>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
+        <Dock reason={notReady ? `남은 ${notReady}명을 확인하면 보낼 수 있어요` : `${notes.length}명 모두 확인했어요`} reasonIcon={notReady ? "lock" : "check"}>
           <PrimaryButton disabled={!!notReady} onClick={() => setSheet(true)}>
             {notes.length}명에게 보내기
           </PrimaryButton>
@@ -603,16 +576,6 @@ function Review({ notes }: { notes: DailyNote[] }) {
           })}
         </ul>
         <PrimaryButton loading={busy} disabled={!clean.length} onClick={confirmClean}>{clean.length}명 확인했어요</PrimaryButton>
-      </Sheet>
-
-      {/* 대표 사진·다시 만들기는 할 일 사이에서 빼서 메뉴로 (12/02 시안 1A) */}
-      <Sheet open={menu} onClose={() => setMenu(false)} title="대표 사진 · 다시 만들기">
-        <CoverSummary photos={notes.find((note) => note.photos?.length)?.photos} />
-        {inputId && (c.sent > 0 ? (
-          <p className="text-footnote text-ink2">보낸 알림장이 있어서 다시 만들 수 없어요</p>
-        ) : (
-          <SubButton tone="gray" className="h-11 w-full" onClick={() => { setMenu(false); setRegenSheet(true); }}>확인하지 않은 아이만 다시 만들기</SubButton>
-        ))}
       </Sheet>
 
       {/* A-07 일괄 발송 시트 */}
