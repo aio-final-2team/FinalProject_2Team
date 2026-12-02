@@ -212,7 +212,7 @@ function SectionHead({ title, right, pad = false }: { title: string; right?: str
   );
 }
 
-/** 사진·원 소식: 오늘 사진 정리 상태(선택 기능 스위치를 따른다)와 원 소식 한 줄 */
+/** 오늘 사진(선택 기능 스위치를 따른다) 카드, 얇은 선 아래 원 소식 한 줄. 사진 공개와 원 소식은 다른 일이라 이름을 나눈다(12/02 시안 1A) */
 function PhotoAndFeed({ cid, date, orgId }: { cid?: string; date: string; orgId?: string }) {
   const { day } = useClassPhotos(cid ?? "", date);
   const posts = usePosts(orgId ? { kind: "org", id: orgId } : undefined);
@@ -223,7 +223,7 @@ function PhotoAndFeed({ cid, date, orgId }: { cid?: string; date: string; orgId?
   const feedLine = (
     <Link to="/teacher/feed" className={`flex items-center justify-between gap-2 text-footnote ${SHOW_OPTIONAL_FEATURES ? "mt-3 border-t border-sep pt-2.5" : ""}`}>
       <span className="min-w-0 truncate">
-        <b className="font-semibold">원 소식·앨범</b>
+        <b className="font-semibold">원 소식</b>
         <span className="text-ink2"> · {todayPosts ? `오늘 새 글 ${todayPosts}개` : "원에 올라온 이야기와 사진"}</span>
       </span>
       <b className="shrink-0 text-accent-ink">열기 ›</b>
@@ -231,10 +231,10 @@ function PhotoAndFeed({ cid, date, orgId }: { cid?: string; date: string; orgId?
   );
   if (!SHOW_OPTIONAL_FEATURES) return <div className="rounded-[24px] bg-[var(--home-t-photo)] px-4 py-3.5">{feedLine}</div>;
   return (
-    <section aria-label="사진·원 소식" className="relative mt-4 rounded-[26px] bg-[var(--home-t-photo)] p-4">
+    <section aria-label="오늘 사진" className="relative mt-4 rounded-[26px] bg-[var(--home-t-photo)] p-4">
       <img src={buddyGuideSoft} alt="" draggable={false} className="pointer-events-none absolute -top-9 right-3.5 size-[64px]" />
-      <h3 className="font-display text-headline font-bold">사진·원 소식</h3>
-      <p className="mt-0.5 text-footnote text-ink2">{items.length ? `오늘 사진 ${items.length}장${faces ? ` · 확인할 얼굴 ${faces}` : ""}` : "오늘 올린 사진이 없어요"}</p>
+      <h3 className="font-display text-headline font-bold">오늘 사진</h3>
+      <p className="mt-0.5 text-footnote text-ink2">{items.length ? `${items.length}장${faces ? ` · 확인할 얼굴 ${faces}` : ""}${unsent ? ` · 가정에 보낼 사진 ${unsent}장` : ""}` : "오늘 올린 사진이 없어요"}</p>
       {items.length > 0 && (
         <ul className="mt-2.5 grid grid-cols-4 gap-1.5" aria-label="오늘 올린 사진">
           {items.slice(0, 4).map((p, i) => (

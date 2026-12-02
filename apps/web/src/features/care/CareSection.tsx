@@ -37,7 +37,7 @@ export function CareSection({ classroomId, all }: { classroomId?: string; all?: 
   const open = list.filter(isOpen);
   const closed = list.filter((c) => c.status === "completed" || c.status === "rejected");
   const toConfirm = open.filter((c) => c.next_action === "confirm");
-  const toDo = open.filter((c) => c.next_action === "complete").sort((a, b) => (a.medication_time ?? "99").localeCompare(b.medication_time ?? "99"));
+  const toDo = open.filter((c) => c.next_action === "complete").sort((a, b) => (a.medication_time ?? a.pickup_time ?? "99").localeCompare(b.medication_time ?? b.pickup_time ?? "99"));
   const warn = (c: CareItem) => (c.type === "pickup" && c.unregistered_pickup ? "등록 안 된 인계자" : c.type === "medication" && c.missing_fields.length ? `빠진 정보: ${c.missing_fields.map((f) => MISSING_LABEL[f] ?? f).join(", ")}` : null);
   const count = (t: "pickup" | "medication") => everything.filter((c) => c.type === t && isOpen(c)).length;
   const flagged = (t: "pickup" | "medication") => everything.some((c) => c.type === t && isOpen(c) && !!warn(c));
@@ -97,6 +97,7 @@ export function CareSection({ classroomId, all }: { classroomId?: string; all?: 
             <span className="flex items-baseline gap-2">
               {c.child_name && <b className="text-callout">{c.child_name}</b>}
               {c.medication_time && <span className="text-footnote font-semibold tabular-nums text-ink2">{c.medication_time}</span>}
+              {c.type === "pickup" && c.pickup_time && <span className="text-footnote font-semibold tabular-nums text-ink2">{c.pickup_time} 희망</span>}
             </span>
             <span className="mt-0.5 block text-footnote text-ink">{c.title}</span>
             {w && <span className="mt-1.5 inline-flex h-6 items-center rounded-full bg-[color-mix(in_oklab,var(--danger)_14%,transparent)] px-2 text-caption font-bold text-danger">{w}</span>}
@@ -140,7 +141,7 @@ export function CareSection({ classroomId, all }: { classroomId?: string; all?: 
             </div>
           )),
         )}
-        {group("오늘 할 일", toDo, tab === "medication" ? "시각 순" : "", (c) =>
+        {group("오늘 할 일", toDo, tab === "medication" ? "시각 순" : "희망 시각 순", (c) =>
           row(c, c.type === "medication" ? (
             <button type="button" disabled={busyId === c.id} onClick={() => setGiving(c)} className="h-10 rounded-lg bg-tint text-footnote font-semibold text-accent-ink active:scale-[.97] disabled:opacity-50">투약했어요</button>
           ) : (
