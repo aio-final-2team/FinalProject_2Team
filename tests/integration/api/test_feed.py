@@ -59,6 +59,25 @@ def post(client, actor, **kwargs):
     return response.json()["post"]
 
 
+def test_upload_stores_metadata_free_jpeg_and_reports_clean_size(client, parent):
+    exif = Image.Exif()
+    exif.update({271: "[TEST] Make", 274: 6, 34853: {1: "N", 2: (37., 30., 0.)}})
+    output = BytesIO()
+    Image.new("RGB", (16, 12), "blue").save(output, "JPEG", exif=exif)
+    original = output.getvalue()
+    photo = post(client, parent, data=original)["photos"][0]
+    saved = backend.feed.file(backend.users.get_user(seed.PARENT), UUID(photo["id"]))
+    data = media.path(saved["storage_path"]).read_bytes()
+    assert dict(Image.open(BytesIO(data)).getexif()) == {274: 6}
+    assert data == media.strip_metadata(original) and len(data) < len(original)
+    assert photo["size_bytes"] == saved["size_bytes"] == len(data)
+    assert saved["sha256"] == media.inspect(data)["sha256"]
+    assert client.get(photo["file_url"], headers=parent).content == data
+    oversized = original + b"x" * (MAX_PHOTO_BYTES + 1 - len(original))
+    assert len(media.strip_metadata(oversized)) <= MAX_PHOTO_BYTES
+    err(create(client, parent, data=oversized), 422, "VALIDATION_FAILED")
+
+
 def audit(mode):
     if mode == "mock":
         return [e.__dict__ for e in store.state().events]

@@ -4,10 +4,94 @@ from hashlib import sha256
 from pathlib import Path
 import shutil
 from uuid import uuid4
+from zlib import crc32
+
+from PIL import Image
 
 from app.core.config import settings
 from app.core.constants import MAX_PHOTO_BYTES
 from app.core.errors import ApiError
+
+
+def strip_metadata(data: bytes) -> bytes:
+    """압축된 픽셀은 그대로 두고 메타데이터만 지워요. 구조가 깨졌으면 원본을 돌려줘요."""
+    try:
+        if data.startswith(b"\xff\xd8"):
+            parts, pos, insert_at, orientation = [data[:2]], 2, 1, 1
+            while pos < len(data):
+                start = pos
+                if data[pos] != 0xFF:
+                    return data
+                while data[pos] == 0xFF:
+                    pos += 1
+                marker = data[pos]
+                pos += 1
+                if marker in (0x00, 0xD8, 0xD9):
+                    return data
+                if marker == 0x01 or 0xD0 <= marker <= 0xD7:
+                    parts.append(data[start:pos])
+                    continue
+                size = int.from_bytes(data[pos:pos + 2], "big")
+                end = pos + size
+                if size < 2 or end > len(data):
+                    return data
+                if marker == 0xDA:
+                    if b"\xff\xd9" not in data[end:]:
+                        return data
+                    if orientation != 1:
+                        exif = Image.Exif()
+                        exif[274] = orientation
+                        payload = exif.tobytes()
+                        parts.insert(insert_at, b"\xff\xe1" + (len(payload) + 2).to_bytes(2, "big") + payload)
+                    return b"".join(parts) + data[start:]
+                payload = data[pos + 2:end]
+                if marker == 0xE1 and payload.startswith(b"Exif\x00\x00"):
+                    exif = Image.Exif()
+                    exif.load(payload)
+                    orientation = exif.get(274, orientation)
+                if marker not in (0xE1, 0xED, 0xFE):
+                    parts.append(data[start:end])
+                    if marker == 0xE0:
+                        insert_at = len(parts)
+                pos = end
+        elif data.startswith(b"\x89PNG\r\n\x1a\n"):
+            parts, pos = [data[:8]], 8
+            if data[8:16] != b"\x00\x00\x00\rIHDR":
+                return data
+            while pos < len(data):
+                size = int.from_bytes(data[pos:pos + 4], "big")
+                kind, end = data[pos + 4:pos + 8], pos + size + 12
+                if end > len(data) or crc32(data[pos + 4:end - 4]) != int.from_bytes(data[end - 4:end], "big"):
+                    return data
+                if kind not in (b"eXIf", b"tEXt", b"zTXt", b"iTXt", b"tIME"):
+                    parts.append(data[pos:end])
+                pos = end
+                if kind == b"IEND":
+                    return b"".join(parts) if size == 0 and pos == len(data) else data
+        elif data.startswith(b"RIFF") and data[8:12] == b"WEBP":
+            if int.from_bytes(data[4:8], "little") + 8 != len(data):
+                return data
+            parts, pos = [data[:12]], 12
+            while pos < len(data):
+                kind = data[pos:pos + 4]
+                size = int.from_bytes(data[pos + 4:pos + 8], "little")
+                end = pos + 8 + size + size % 2
+                if pos + 8 > len(data) or end > len(data):
+                    return data
+                chunk = data[pos:end]
+                if kind == b"VP8X":
+                    if size != 10:
+                        return data
+                    chunk = chunk[:8] + bytes([chunk[8] & ~0x0C]) + chunk[9:]
+                if kind not in (b"EXIF", b"XMP "):
+                    parts.append(chunk)
+                pos = end
+            result = b"".join(parts)
+            return result[:4] + (len(result) - 8).to_bytes(4, "little") + result[8:]
+    except Exception:
+        # 외부 입력과 EXIF 파싱 실패는 기존 inspect/이미지 검증에 맡겨요.
+        return data
+    return data
 
 
 def inspect(data):

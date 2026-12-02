@@ -116,6 +116,24 @@ def test_class_photo_upload_runs_and_groups_before_teacher_publish(photo_env):
     assert photo_env[1].get(day["items"][0]["file_url"], headers=auth(seed.PARENT)).status_code == 404
 
 
+def test_class_photo_upload_stores_metadata_free_jpeg_and_reports_clean_size(photo_env):
+    exif = Image.Exif()
+    exif.update({271: "[TEST] Make", 274: 6, 34853: {1: "N", 2: (37., 30., 0.)}})
+    output = BytesIO()
+    Image.new("RGB", (16, 12), "blue").save(output, "JPEG", exif=exif)
+    original = output.getvalue()
+    response = upload(photo_env, data=original)
+    assert response.status_code == 201, response.text
+    photo = response.json()["items"][0]
+    saved = backend.class_photos.file(backend.users.get_user(seed.TEACHER), UUID(photo["id"]))
+    data = media.path(saved["storage_path"]).read_bytes()
+    assert dict(Image.open(BytesIO(data)).getexif()) == {274: 6}
+    assert data == media.strip_metadata(original) and len(data) < len(original)
+    assert photo["size_bytes"] == saved["size_bytes"] == len(data)
+    assert saved["sha256"] == media.inspect(data)["sha256"]
+    assert photo_env[1].get(photo["file_url"], headers=auth()).content == data
+
+
 def test_class_photo_review_confirm_retrains_next_photo(photo_env, monkeypatch):
     embedding = .35 * VECTORS[0] + .3 * VECTORS[1] + np.sqrt(1 - .35**2 - .3**2) * VECTORS[3]
     monkeypatch.setattr(rules.faces, "detect", lambda data: [Face([20, 20, 130, 150], .99, embedding)])
