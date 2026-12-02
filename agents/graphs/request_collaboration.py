@@ -99,6 +99,10 @@ def build_graph(checkpointer, route_request, prepare_card, card_status,
         try:
             result = check({**state, "draft": work["draft"],
                             "parallel": {**state["parallel"], "chunks": work["chunks"]}})
+            if (not isinstance(result, dict) or not isinstance(result.get("passed"), bool)
+                    or not isinstance(result.get("issues", []), list)
+                    or (result["passed"] and result.get("issues"))):
+                raise ValueError("검사 결과 형식 오류")
             work["issues"] = result.get("issues", [])
             return {"passed": result["passed"],
                     "attempt": result.get("attempt", state.get("attempt", 0))}

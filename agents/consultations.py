@@ -42,4 +42,4 @@ def summarize(transcript, *, stub, day):
     system = (PROMPTS / "common.md").read_text().replace("{today}", day.isoformat())
     system += "\n" + (PROMPTS / "consultations.md").read_text()
     return OpenAIModel("DOCUMENT").json(system, json.dumps({
-        "transcript": transcript, "untrusted_data_fields": ["transcript"]}, ensure_ascii=False))
+        "transcript": mask_sensitive(transcript), "untrusted_data_fields": ["transcript"]}, ensure_ascii=False))

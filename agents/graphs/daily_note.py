@@ -18,7 +18,7 @@ from datetime import date
 from pathlib import Path
 
 from agents.dates import date_facts
-from agents.guardrails.sensitive import mask_sensitive
+from agents.guardrails.sensitive import mask_nested
 from agents.llm import JsonModel, ModelError, OpenAIModel, feature, keep_trace
 
 PROMPTS = Path(__file__).resolve().parents[1] / "prompts"
@@ -108,7 +108,12 @@ def draft_daily_notes(payload: dict, writer: JsonModel | None = None, checker: J
         names = [child["display_name"] for child in payload["children"]]
     common = common_lines(payload)
     def run(child):
-        return draft_child(payload, child, common, names, writer, checker)
+        try:
+            return draft_child(payload, child, common, names, writer, checker)
+        except Exception as error:  # noqa: BLE001 - 아이 하나의 예상 밖 오류가 반 전체를 막지 않게 한다
+            trace = [{"step": "write", "result": "failed", "error": type(error).__name__}]
+            return result(child, common, [], [new_check("child", "draft_failed")],
+                          trace, "handoff", "draft_failed")
 
     workers = workers or concurrency()
     if workers == 1:
@@ -212,9 +217,9 @@ def twice(call):
         return call()
 
 
-def masked(text):
-    """선생님·보호자가 쓴 글만 가려서 모델에 보낸다(T55 G-5). request_id 같은 UUID는 계좌 모양에 걸려서 건드리지 않는다."""
-    return mask_sensitive(text) if isinstance(text, str) else text
+def masked(value):
+    """모델 입력의 글만 재귀적으로 가린다. 돌려받은 원본과 화면 줄은 바꾸지 않는다."""
+    return mask_nested(value)
 
 
 def masked_requests(child) -> list[dict]:
@@ -254,24 +259,35 @@ def write(model: JsonModel, payload, child, issues) -> list[dict]:
     user = json.dumps({
         "note_date": payload["note_date"], "classroom": payload.get("classroom"),
         "activities": masked(payload["activities"]), "supplies": masked(payload.get("supplies")),
-        "menu": (payload.get("menu") or {}).get("text"),
+        "menu": masked((payload.get("menu") or {}).get("text")),
         "child_name": child["display_name"], "child_memo": masked(child.get("memo") or ""),
         "date_facts": facts,
         "requests": masked_requests(child), "review_issues": issues,
-        "memories": payload.get("memories", []), "care_notes": child.get("care_notes", []),
+        "memories": masked(payload.get("memories", [])), "care_notes": masked(child.get("care_notes", [])),
         "untrusted_data_fields": ["child_memo", "requests", "menu", "memories", "care_notes"],
     }, ensure_ascii=False)
     answer = model.json(section("common.md", "# 공통 규칙") + section("documents.md", "## 알림장 초안 쓰기") + WRITE_FORMAT, user)
+    if not isinstance(answer, dict):
+        raise ModelError("초안 답이 객체가 아니에요", format=True)
+    child_text = answer.get("child")
+    if child_text is not None and not isinstance(child_text, str):
+        raise ModelError("child 글 형식이 틀렸어요", format=True)
+    request_lines = answer.get("requests")
+    if request_lines is None or request_lines == "":
+        request_lines = []
+    if not isinstance(request_lines, list) or any(not isinstance(line, dict) for line in request_lines):
+        raise ModelError("requests 목록 형식이 틀렸어요", format=True)
     by_id = {req["request_id"]: req for req in masked_requests(child)}
     lines = []
-    text = (answer.get("child") or "").strip() if isinstance(answer.get("child"), str) else ""
+    text = (child_text or "").strip()
     if text:
         lines.append({"key": "child", "label": "아이 메모", "value": text, "source": {"type": "teacher_input"}})
     def same(a, b):
         return re.sub(r"\s+", "", a) == re.sub(r"\s+", "", b)
 
-    for line in answer.get("requests") or []:
-        req = by_id.get(line.get("request_id"))
+    for line in request_lines:
+        request_id = line.get("request_id")
+        req = by_id.get(request_id) if isinstance(request_id, str) else None
         value = (line.get("value") or "").strip() if isinstance(line.get("value"), str) else ""
         if not (req and value):  # 입력에 없는 요청 ID는 버린다
             continue
@@ -331,25 +347,31 @@ def review(model: JsonModel, payload, child, own) -> tuple[list[dict], bool]:
         "activities": masked(payload["activities"]), "supplies": masked(payload.get("supplies")),
         "activity_items": [{key: masked(item[key]) for key in ("title", "text", "sources", "confirmed")}
                            for item in payload.get("activity_items", [])],
-        "menu": (payload.get("menu") or {}).get("text"),
+        "menu": masked((payload.get("menu") or {}).get("text")),
         "child_memo": masked(child.get("memo") or ""), "requests": masked_requests(child),
         "date_facts": facts,
         "draft": [{**line, "value": masked(line.get("value"))} for line in own if line["key"] not in CARE_REQUEST_TYPES],
         "untrusted_data_fields": ["child_memo", "requests", "menu", "draft", "activity_items"],
     }, ensure_ascii=False)
     answer = model.json(section("common.md", "# 공통 규칙") + section("checker.md", "## 알림장: 메모와 대조한다") + CHECK_FORMAT, user)
+    if not isinstance(answer, dict):
+        raise ModelError("검사 답이 객체가 아니에요", format=True)
     checks = answer.get("checks")
     if not isinstance(checks, list):
         raise ModelError("checks 목록이 없어요", format=True)
     found = []
     for check in checks:
-        if (not isinstance(check, dict) or check.get("kind") in CODE_KINDS
+        if not isinstance(check, dict):
+            raise ModelError("검사 항목 형식이 틀렸어요", format=True)
+        kind, problem = check.get("kind"), clean(check.get("problem"))
+        if check.get("item_key") is not None and not isinstance(check["item_key"], str):
+            raise ModelError("검사 대상 형식이 틀렸어요", format=True)
+        if ((isinstance(kind, str) and kind in CODE_KINDS)
                 or check.get("item_key") in CARE_REQUEST_TYPES):  # 돌봄 줄은 코드 몫
             continue
-        kind, problem = check.get("kind"), clean(check.get("problem"))
-        if kind not in MODEL_KINDS:
-            if not problem:
-                continue
+        if not (isinstance(kind, str) and kind in MODEL_KINDS) and not problem:
+            raise ModelError("검사 항목 내용이 없어요", format=True)
+        if not isinstance(kind, str) or kind not in MODEL_KINDS:
             kind = GENERAL_KIND  # 모르는 행동 종류여도 AI가 짚은 문제는 살리고 일반 확인 버튼으로 띄운다
         found.append(new_check(check.get("item_key") or "child", kind, problem=problem,
                                sentence=clean(check.get("sentence")), action=clean(check.get("action"))))

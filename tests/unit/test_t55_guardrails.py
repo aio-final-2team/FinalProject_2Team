@@ -102,6 +102,26 @@ def test_daily_note_model_input_masks_sensitive_but_keeps_request_id():
     assert child["memo"] == "엄마 010-1234-5678로 연락함"  # 원본은 그대로(코드 검사·화면용)
 
 
+def test_daily_note_masks_nested_memories_care_notes_and_menu_only_for_models():
+    phone = "010-1234-5678"
+    menu = {"document_id": "menu-1", "title": "식단", "text": f"점심 안내 {phone}"}
+    child = {"child_id": "a", "display_name": "민지", "memo": "블록 놀이", "requests": [],
+             "care_notes": [{"detail": {"text": f"보호자 {phone}"}}]}
+    payload = {"note_date": "2026-11-24", "activities": "놀이", "supplies": "없음", "menu": menu,
+               "memories": [{"content": [f"지난 연락 {phone}"]}], "children": [child]}
+    writer = Fake({"child": "블록 놀이를 했어요.", "requests": []})
+    checker = Fake({"checks": [], "memo_has_other": True})
+    from agents.graphs.daily_note import draft_daily_notes
+
+    [note] = draft_daily_notes(payload, writer, checker, workers=1)
+    for model in (writer, checker):
+        sent = json.dumps(model.calls[0][1], ensure_ascii=False)
+        assert phone not in sent
+        assert "[전화번호]" in sent
+    assert note["content"]["items"][-1]["value"] == menu["text"]
+    assert payload["memories"][0]["content"][0].endswith(phone)
+
+
 def test_request_graph_writer_and_checker_mask_guardian_body(monkeypatch):
     from agents.graphs import answer as answer_graph
     from app.modules.requests import graph_agent

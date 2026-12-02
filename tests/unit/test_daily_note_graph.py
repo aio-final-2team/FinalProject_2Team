@@ -2,6 +2,8 @@
 
 import json
 
+import pytest
+
 from agents.graphs.daily_note import MAX_RETURNS, draft_daily_notes
 from agents.llm import ModelError
 
@@ -120,7 +122,6 @@ def test_not_in_memo_from_checker_is_returned_but_sensitive_is_not():
 def test_unknown_kind_from_checker_keeps_problem_as_general_check():
     checker = Script({"checks": [
         {"item_key": "child", "kind": "made_up", "problem": "[TEST] 보호자가 오해할 수 있어요.", "action": "[TEST] 표현을 고쳐 주세요."},
-        {"item_key": "child", "kind": "made_up"},  # 문제 문장도 없으면 띄울 것이 없다
         {"kind": "request_missed", "problem": "[TEST] 요청 누락"}]})  # 요청 누락은 코드 몫이라 버린다
     [note] = draft_daily_notes(payload([kid("a", "가온", "블록")]), Script({"child": "블록 놀이를 했어요."}), checker)
     [check] = note["open_checks"]
@@ -159,6 +160,52 @@ def test_checker_fails_twice_gives_check_failed_and_keeps_draft():
     [note] = draft_daily_notes(payload([kid("a", "가온", "블록")]), Script({"child": "블록 놀이를 했어요."}), checker)
     assert checker.calls == 2 and "child" in keys(note)
     assert [c["kind"] for c in note["open_checks"]] == ["check_failed"]
+
+
+@pytest.mark.parametrize("checks", [[None], [{}], ["x"], [{"kind": "sensitive", "item_key": []}]])
+def test_malformed_checker_item_retries_then_hands_off(checks):
+    checker = Script({"checks": checks})
+    [note] = draft_daily_notes(payload([kid("a", "가온", "블록")]),
+                               Script({"child": "블록 놀이를 했어요."}), checker)
+    assert checker.calls == 2
+    assert note["handoff_reason"] == "check_failed"
+    assert [check["kind"] for check in note["open_checks"]] == ["check_failed"]
+
+
+def test_malformed_checker_item_recovers_on_format_retry():
+    checker = Script({"checks": [None]}, {"checks": [], "memo_has_other": True})
+    [note] = draft_daily_notes(payload([kid("a", "가온", "블록")]),
+                               Script({"child": "블록 놀이를 했어요."}), checker)
+    assert checker.calls == 2 and note["end"] == "done"
+
+
+@pytest.mark.parametrize("reply", [
+    {"child": None, "requests": "문자열"},
+    {"child": None, "requests": [1]},
+    {"child": None, "requests": [None]},
+    {"child": 123, "requests": []},
+])
+def test_malformed_writer_fields_retry_then_handoff(reply):
+    writer = Script(reply)
+    [note] = draft_daily_notes(payload([kid("a", "가온", "블록")]), writer, Script(OK))
+    assert writer.calls == 2 and note["handoff_reason"] == "draft_failed"
+
+
+@pytest.mark.parametrize("workers", [1, 2])
+def test_unexpected_child_error_does_not_stop_other_children_or_leak_details(workers):
+    class BrokenFirst:
+        def json(self, system, user):
+            if json.loads(user)["child_name"] == "가온":
+                raise ValueError("010-1234-5678 비밀 메모")
+            return {"child": "블록 놀이를 했어요.", "requests": []}
+
+    children = [kid("a", "가온", "비밀 메모"), kid("b", "나래", "블록")]
+    first, second = draft_daily_notes(payload(children), BrokenFirst(), Script(OK), workers=workers)
+    assert first["handoff_reason"] == "draft_failed"
+    assert first["open_checks"][0]["kind"] == "draft_failed"
+    assert "010-1234-5678" not in json.dumps(first, ensure_ascii=False)
+    assert first["trace"][0]["error"] == "ValueError"
+    assert second["end"] == "done" and "child" in keys(second)
 
 
 def test_writer_failure_handoff_reason():
