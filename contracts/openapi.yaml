@@ -7993,6 +7993,11 @@ components:
         child_name:
           type: string
           title: Child Name
+        medication_time:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Medication Time
         version:
           type: integer
           title: Version
@@ -13675,6 +13680,12 @@ components:
           type: array
           title: Classroom Ids
           description: 담임만. 대체 담임은 기간 안인 반만
+        classrooms:
+          items:
+            $ref: '#/components/schemas/TeacherClassroom'
+          type: array
+          title: Classrooms
+          description: classroom_ids와 같은 반의 ID·이름. 담임만
       type: object
       required:
       - id

@@ -429,6 +429,52 @@ def test_model_retries_only_retryable_errors_with_backoff():
         assert waits == []
 
 
+def test_model_json_rejects_non_object_as_format_error():
+    from agents.llm import ModelError, OpenAIModel
+
+    for text in ("[]", "null", "3", '"글"', '[{"child": "책"}]'):
+        model = OpenAIModel("DOCUMENT", sleep=lambda _: None)
+        model._call = lambda s, u, text=text: text
+        try:
+            model.json("s", "u")
+            raise AssertionError(f"ModelError가 나야 해요: {text}")
+        except ModelError as error:
+            assert error.format is True
+
+
+def offline_model(role, *texts):
+    from agents.llm import OpenAIModel
+
+    model, answers, asked = OpenAIModel(role, sleep=lambda _: None), iter(texts), []
+
+    def fake_call(system, user):
+        asked.append(user)
+        return next(answers)
+
+    model._call = fake_call
+    return model, asked
+
+
+def test_non_object_writer_answer_is_asked_again_then_handed_off():
+    writer, asked = offline_model("DOCUMENT", "[]", "null")
+    [note] = draft_daily_notes(payload([kid("a", "가온", "블록")]), writer, Script(OK))
+    assert len(asked) == 2 and [c["kind"] for c in note["open_checks"]] == ["draft_failed"]
+    assert note["end"] == "handoff" and note["handoff_reason"] == "draft_failed"
+
+
+def test_non_object_checker_answer_is_asked_again_then_handed_off():
+    checker, asked = offline_model("CHECKER", "[]", "null")
+    [note] = draft_daily_notes(payload([kid("a", "가온", "블록")]), Script({"child": "블록으로 탑을 쌓았어요.", "requests": []}), checker)
+    assert len(asked) == 2 and [c["kind"] for c in note["open_checks"]] == ["check_failed"]
+    assert note["end"] == "handoff" and note["handoff_reason"] == "check_failed"
+
+
+def test_non_object_answer_then_object_answer_continues_normally():
+    writer, asked = offline_model("DOCUMENT", "[]", '{"child": "블록으로 탑을 쌓았어요.", "requests": []}')
+    [note] = draft_daily_notes(payload([kid("a", "가온", "블록")]), writer, Script(OK))
+    assert len(asked) == 2 and note["end"] == "done" and note["open_checks"] == []
+
+
 def test_transport_failure_is_not_asked_again_in_graph():
     writer = Script("transport")
     [note] = draft_daily_notes(payload([kid("a", "가온", "블록")]), writer, Script(OK))
