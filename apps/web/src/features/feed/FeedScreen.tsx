@@ -5,6 +5,7 @@ import { api } from "@/api/client";
 import { useChildren } from "@/api/notes";
 import { useAlbum, useDeletePost, useHidePost, usePosts, type Lane, type Photo, type Post } from "@/api/feed";
 import { useSession } from "@/app/session";
+import { SHOW_OPTIONAL_FEATURES } from "@/config/features";
 import { AuthPhoto } from "@/components/AuthPhoto";
 import { ScreenTop } from "@/components/ScreenTop";
 import { Button } from "@/components/Button";
@@ -17,6 +18,7 @@ import type { Role } from "@/domain/types";
 import { ComposeSheet, type Kid } from "./ComposeSheet";
 import { PhotoViewer, PostCard } from "./parts";
 import { ChildAlbum } from "./ChildAlbum";
+import { ClassCommunity } from "./ClassCommunity";
 
 type TabKey = "class" | "org" | "album" | "mine";
 const TABS: Record<Role, { key: TabKey; label: string }[]> = {
@@ -126,6 +128,7 @@ export function FeedScreen({ role }: { role: Role }) {
             <span className="break-keep">우리 반 부모님끼리만 보는 칸이에요. 선생님·원장님은 이 칸을 볼 수 없어요. 원에 할 말은 요청으로 보내 주세요.</span>
           </p>
         )}
+        {SHOW_OPTIONAL_FEATURES && tab === "class" && classLane && <ClassCommunity key={classLane.id} classroomId={classLane.id} viewerId={user?.id} />}
         <QueryState queries={[...waiting, posts]} skeleton={3} errorTitle="소식을 불러오지 못했어요">
           {posts.data && posts.data.length > 0 ? (
             <div className="grid gap-3">
