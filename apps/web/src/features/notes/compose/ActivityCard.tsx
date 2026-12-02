@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import { ApiError } from "@/api/client";
 import { useClassPhotos } from "@/api/classPhotos";
-import type { NoteActivity } from "@/api/notes";
+import type { ActivityItem } from "@/domain/notes";
 import { AuthPhoto } from "@/components/AuthPhoto";
 import { Button } from "@/components/Button";
 import { SHOW_OPTIONAL_FEATURES } from "@/config/features";
@@ -15,7 +15,7 @@ const MAX_ITEMS = 6;
  * 2단계 오늘 활동 (필수). 사진에서 찾은 활동 후보를 고르고(시안 2-A 글 중심 카드) 입력칸에 넣은 뒤 선생님이 고친다.
  * 사진이 없거나 AI가 실패해도 아래 입력칸에 직접 적어서 초안을 만들 수 있다.
  */
-export function ActivityCard({ cid, date, photoIds, items, setItems, manual, setManual, error }: { cid: string; date: string; photoIds: string[]; items: NoteActivity[]; setItems: (f: (cur: NoteActivity[]) => NoteActivity[]) => void; manual: string; setManual: (v: string) => void; error: string }) {
+export function ActivityCard({ cid, date, photoIds, items, setItems, manual, setManual, error }: { cid: string; date: string; photoIds: string[]; items: ActivityItem[]; setItems: (f: (cur: ActivityItem[]) => ActivityItem[]) => void; manual: string; setManual: (v: string) => void; error: string }) {
   const suggest = useSuggestActivities(cid, date, manual);
   const { day } = useClassPhotos(cid, date);
   const [pick, setPick] = useState<number[]>([]);

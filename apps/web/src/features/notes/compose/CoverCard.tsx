@@ -1,11 +1,11 @@
 import { useClassPhotos } from "@/api/classPhotos";
-import type { NoteActivity } from "@/api/notes";
+import type { ActivityItem } from "@/domain/notes";
 import { AuthPhoto } from "@/components/AuthPhoto";
 import { Icon } from "@/components/Icon";
 import { Pill, StepCard } from "./ui";
 
 /** 3단계 대표 사진 1장 (시안 3-A). 고른 활동의 근거 사진 가운데, 흐린 사진과 확인할 얼굴이 남은 사진은 뺀다 */
-export function CoverCard({ cid, date, items, setItems }: { cid: string; date: string; items: NoteActivity[]; setItems: (f: (cur: NoteActivity[]) => NoteActivity[]) => void }) {
+export function CoverCard({ cid, date, items, setItems }: { cid: string; date: string; items: ActivityItem[]; setItems: (f: (cur: ActivityItem[]) => ActivityItem[]) => void }) {
   const { day } = useClassPhotos(cid, date);
   const cover = items.find((i) => i.cover_photo_id)?.cover_photo_id ?? null;
   const used = new Set(items.flatMap((i) => i.photo_ids ?? []));

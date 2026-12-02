@@ -15,7 +15,7 @@ import { Icon } from "@/components/Icon";
 import { Sheet } from "@/components/Sheet";
 import { useToast } from "@/components/Toast";
 import { useAllCards } from "@/api/cards";
-import { COMMON_KEYS, NOTE_STATUS, checkTitle, dateLabel, itemLabel, nameI, noMd, todayKST, type DailyNote, type NoteItem } from "@/domain/notes";
+import { COMMON_KEYS, NOTE_STATUS, checkTitle, dateLabel, itemLabel, nameI, noMd, todayKST, type ActivityItem, type DailyNote, type NoteItem } from "@/domain/notes";
 import { NotePhotos } from "./NotePhotos";
 import { ActivityCard } from "./compose/ActivityCard";
 import { CoverCard } from "./compose/CoverCard";
@@ -168,7 +168,7 @@ function Compose({ onStarted }: { onStarted: (id: string) => void }) {
         activities: activityItems.length ? null : manual,
         ...(activityItems.length ? { activity_items: [
           ...activityItems.map(item => ({ ...item, text: item.text.trim() })),
-          ...(manual ? [{ title: "직접 적은 반 활동", text: manual, sources: ["teacher" as const], confirmed: true }] : []),
+          ...(manual ? [{ title: "직접 적은 반 활동", text: manual, sources: ["teacher" as const], confirmed: true, cover_photo_id: null, photo_ids: [] } satisfies ActivityItem] : []),
         ] } : {}),
         supplies: supplies.trim(),
         child_memos: recorded.map((k) => ({ child_id: k.id, memo: memoOf(k.id) })).filter((m) => m.memo),
