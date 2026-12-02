@@ -5,7 +5,10 @@ from zlib import crc32
 
 from PIL import Image, PngImagePlugin
 
-from app.core.media import strip_metadata
+import pytest
+
+from app.core.errors import ApiError
+from app.core.media import clean, strip_metadata
 
 
 def encoded(kind, **kwargs):
@@ -96,7 +99,7 @@ def test_lossless_webp_removes_exif_xmp_updates_flags_and_preserves_pixels():
     assert strip_metadata(plain) == plain
 
 
-def test_broken_or_unknown_data_is_returned_unchanged():
+def test_broken_or_unknown_data_is_not_called_clean():
     exif = Image.Exif()
     exif[271] = "[TEST] Make"
     images = [encoded("JPEG", exif=exif), encoded("PNG", exif=exif), encoded("WEBP", exif=exif)]
@@ -108,4 +111,37 @@ def test_broken_or_unknown_data_is_returned_unchanged():
     cases.append(png[:-12] + b"\x00\x00\x00\x10tEXtcut")
     cases.append(png[:-1] + bytes([png[-1] ^ 1]))
     for data in cases:
-        assert strip_metadata(data) == data
+        assert strip_metadata(data) is None
+
+
+def gps_jpeg(**kwargs):
+    exif = Image.Exif()
+    exif.update({271: "[TEST] Make", 274: 6, 34853: {1: "N", 2: (37., 30., 0.)}})
+    return encoded("JPEG", exif=exif, xmp=b"[TEST] xmp location", **kwargs)
+
+
+def test_clean_uses_lossless_strip_when_parser_reads_the_file():
+    data = gps_jpeg()
+    assert clean(data) == strip_metadata(data)
+
+
+def test_clean_resaves_without_metadata_when_parser_fails_but_image_opens():
+    # 영민님 #438 리뷰 재현: 세그먼트 사이에 0x00 한 바이트 → Pillow는 열리지만 조각 파서는 못 읽어요.
+    data = gps_jpeg()
+    app0 = data.index(b"\xff\xe0")
+    cut = app0 + 2 + int.from_bytes(data[app0 + 2:app0 + 4], "big")
+    broken = data[:cut] + b"\x00" + data[cut:]
+    Image.open(BytesIO(broken)).load()
+    assert strip_metadata(broken) is None
+    result = clean(broken)
+    with Image.open(BytesIO(result)) as image:
+        assert not image.getexif() and "xmp" not in image.info
+        assert image.size == (12, 16)  # 방향 6을 픽셀에 반영해서 가로·세로가 바뀌어요.
+    assert all(value not in result for value in (b"Make", b"location", b"Exif"))
+
+
+def test_clean_rejects_files_that_neither_parser_nor_pillow_can_read():
+    for data in (b"\xff\xd8\xff", gps_jpeg()[:40], b"\x89PNG\r\n\x1a\nbroken"):
+        with pytest.raises(ApiError) as error:
+            clean(data)
+        assert error.value.status == 422

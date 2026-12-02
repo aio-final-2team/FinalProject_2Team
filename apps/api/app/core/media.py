@@ -1,43 +1,44 @@
 """가상 사진 파일. 공개 정적 경로 없이 UUID 이름으로만 저장해요."""
 
 from hashlib import sha256
+from io import BytesIO
 from pathlib import Path
 import shutil
 from uuid import uuid4
 from zlib import crc32
 
-from PIL import Image
+from PIL import Image, ImageOps
 
 from app.core.config import settings
 from app.core.constants import MAX_PHOTO_BYTES
 from app.core.errors import ApiError
 
 
-def strip_metadata(data: bytes) -> bytes:
-    """압축된 픽셀은 그대로 두고 메타데이터만 지워요. 구조가 깨졌으면 원본을 돌려줘요."""
+def strip_metadata(data: bytes) -> bytes | None:
+    """압축된 픽셀은 그대로 두고 메타데이터만 지워요. 구조를 끝까지 읽지 못하면 None이에요."""
     try:
         if data.startswith(b"\xff\xd8"):
             parts, pos, insert_at, orientation = [data[:2]], 2, 1, 1
             while pos < len(data):
                 start = pos
                 if data[pos] != 0xFF:
-                    return data
+                    return None
                 while data[pos] == 0xFF:
                     pos += 1
                 marker = data[pos]
                 pos += 1
                 if marker in (0x00, 0xD8, 0xD9):
-                    return data
+                    return None
                 if marker == 0x01 or 0xD0 <= marker <= 0xD7:
                     parts.append(data[start:pos])
                     continue
                 size = int.from_bytes(data[pos:pos + 2], "big")
                 end = pos + size
                 if size < 2 or end > len(data):
-                    return data
+                    return None
                 if marker == 0xDA:
                     if b"\xff\xd9" not in data[end:]:
-                        return data
+                        return None
                     if orientation != 1:
                         exif = Image.Exif()
                         exif[274] = orientation
@@ -57,31 +58,31 @@ def strip_metadata(data: bytes) -> bytes:
         elif data.startswith(b"\x89PNG\r\n\x1a\n"):
             parts, pos = [data[:8]], 8
             if data[8:16] != b"\x00\x00\x00\rIHDR":
-                return data
+                return None
             while pos < len(data):
                 size = int.from_bytes(data[pos:pos + 4], "big")
                 kind, end = data[pos + 4:pos + 8], pos + size + 12
                 if end > len(data) or crc32(data[pos + 4:end - 4]) != int.from_bytes(data[end - 4:end], "big"):
-                    return data
+                    return None
                 if kind not in (b"eXIf", b"tEXt", b"zTXt", b"iTXt", b"tIME"):
                     parts.append(data[pos:end])
                 pos = end
                 if kind == b"IEND":
-                    return b"".join(parts) if size == 0 and pos == len(data) else data
+                    return b"".join(parts) if size == 0 and pos == len(data) else None
         elif data.startswith(b"RIFF") and data[8:12] == b"WEBP":
             if int.from_bytes(data[4:8], "little") + 8 != len(data):
-                return data
+                return None
             parts, pos = [data[:12]], 12
             while pos < len(data):
                 kind = data[pos:pos + 4]
                 size = int.from_bytes(data[pos + 4:pos + 8], "little")
                 end = pos + 8 + size + size % 2
                 if pos + 8 > len(data) or end > len(data):
-                    return data
+                    return None
                 chunk = data[pos:end]
                 if kind == b"VP8X":
                     if size != 10:
-                        return data
+                        return None
                     chunk = chunk[:8] + bytes([chunk[8] & ~0x0C]) + chunk[9:]
                 if kind not in (b"EXIF", b"XMP "):
                     parts.append(chunk)
@@ -89,9 +90,27 @@ def strip_metadata(data: bytes) -> bytes:
             result = b"".join(parts)
             return result[:4] + (len(result) - 8).to_bytes(4, "little") + result[8:]
     except Exception:
-        # 외부 입력과 EXIF 파싱 실패는 기존 inspect/이미지 검증에 맡겨요.
-        return data
-    return data
+        return None
+    return None
+
+
+def clean(data: bytes) -> bytes:
+    """저장할 사진 바이트. 위치·기기 정보가 원본째 남지 않게, 조각을 못 읽으면 다시 저장하고 그것도 안 되면 거절해요."""
+    stripped = strip_metadata(data)
+    if stripped is not None:
+        return stripped
+    try:
+        with Image.open(BytesIO(data)) as image:
+            image.load()
+            kind, icc = image.format, image.info.get("icc_profile")
+            # 방향은 픽셀에 반영하고, 원본 info(EXIF·XMP·글 조각)는 비워서 새 파일에 안 따라가게 해요.
+            fresh = ImageOps.exif_transpose(image)
+            fresh.info.clear()
+            output = BytesIO()
+            fresh.save(output, kind, icc_profile=icc, **({"quality": 95} if kind in ("JPEG", "WEBP") else {}))
+            return output.getvalue()
+    except Exception:
+        raise ApiError(422, "VALIDATION_FAILED", field="files", problem="사진 파일을 읽을 수 없어요.") from None
 
 
 def inspect(data):

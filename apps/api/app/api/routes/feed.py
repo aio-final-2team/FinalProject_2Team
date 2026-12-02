@@ -81,7 +81,7 @@ def uploads(files, child_ids, max_photos=MAX_PHOTOS):
     for file, children in zip(files, tags, strict=True):
         data = file.file.read(MAX_PHOTO_BYTES + 1)
         media.inspect(data)
-        data = media.strip_metadata(data)
+        data = media.clean(data)
         result.append((data, media.inspect(data), children))
     return result
 

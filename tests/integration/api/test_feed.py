@@ -310,10 +310,12 @@ def test_format_uses_signature_even_with_misleading_filename_and_mime(client, pa
 
 def test_exact_five_mb_is_accepted_and_staff_can_view_org_child_photo(client, parent, teacher):
     data = seed.feed_png()
-    own = post(client, parent, root=ORG, data=data + b"x" * (MAX_PHOTO_BYTES-len(data)), tags=[[seed.CHILD]])
-    assert own["photos"][0]["size_bytes"] == MAX_PHOTO_BYTES
+    padded = data + b"x" * (MAX_PHOTO_BYTES-len(data))
+    own = post(client, parent, root=ORG, data=padded, tags=[[seed.CHILD]])
+    # 정확히 5MB는 받아요. 저장본은 끝에 붙은 군더더기까지 정리된 파일이에요(#438).
+    assert own["photos"][0]["size_bytes"] == len(media.clean(padded)) < MAX_PHOTO_BYTES
     for actor in (parent, teacher):
-        assert client.get(own["photos"][0]["file_url"], headers=actor).content == data + b"x" * (MAX_PHOTO_BYTES-len(data))
+        assert client.get(own["photos"][0]["file_url"], headers=actor).content == media.clean(padded)
     assert own["photos"][0]["id"] in {p["id"] for p in client.get(ORG + "/albums", headers=teacher).json()["items"]}
 
 
