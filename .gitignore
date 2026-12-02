@@ -40,6 +40,8 @@ postgres_data/
 .DS_Store
 
 /var/media/
+# 시험·mock 실행 때 API가 만드는 사진 사본이에요. 저장소에 올리지 않아요.
+apps/api/var/
 
 # 백업 결과(infra/backup/backup.sh). 저장소에 올리지 않아요.
 /backups/

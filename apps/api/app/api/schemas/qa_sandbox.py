@@ -64,6 +64,7 @@ class QAMe(BaseModel):
 
 
 class QAInfo(BaseModel):
+    optional_features: bool
     commit: str | None
     deployed_at: str | None
     migration: str | None

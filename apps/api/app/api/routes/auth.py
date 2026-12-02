@@ -27,11 +27,13 @@ router = APIRouter(tags=["인증"])
 
 def _me(user) -> MeOut:
     classroom_ids = backend.users.classroom_ids_of(user.id) if user.role == "teacher" else []
+    classrooms = (next((t["classrooms"] for t in backend.users.teachers_of(user.org_id) if t["id"] == user.id), [])
+                  if user.role == "teacher" else [])
     children = backend.users.children_of(user.id) if user.role == "parent" else []
     return MeOut(
         user=UserOut(id=user.id, role=user.role, display_name=user.display_name, org_id=user.org_id,
                      consents_complete=complete(user),
-                     classroom_ids=classroom_ids),
+                     classroom_ids=classroom_ids, classrooms=classrooms),
         children=[ChildOut(id=c.id, display_name=c.display_name, classroom_id=c.classroom_id,
                            birth_date=getattr(c, "birth_date", None),
                            profile_photo=getattr(c, "profile_photo", None)) for c in children],

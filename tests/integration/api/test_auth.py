@@ -131,6 +131,9 @@ def test_login_and_me_keep_contract(client, login_id, role):
                                     "org_name": "가상 햇살유치원", "role": role}]
     assert body["token_type"] == "bearer"
     assert body["user"]["role"] == role
+    classrooms = [{"id": str(seed.CLASS_STAR), "name": "만 4세 별빛반"}] if role == "teacher" else []
+    assert body["user"]["classrooms"] == classrooms
+    assert body["user"]["classroom_ids"] == [c["id"] for c in classrooms]
     assert "password" not in body["user"] and "password_hash" not in body["user"]
     claims = jwt.decode(body["access_token"], settings.jwt_secret, algorithms=["HS256"])
     assert set(claims) == {"sub", "org", "role", "ver", "iat", "exp"}
@@ -141,15 +144,22 @@ def test_login_and_me_keep_contract(client, login_id, role):
     assert me.json() == {key: body[key] for key in ("user", "children", "memberships")}
 
 
-def test_me_rechecks_assignment_period(client, teacher, auth_backend):
+@pytest.mark.parametrize("start,end,allowed", [(-2, -1, False), (0, 0, True), (1, 2, False)])
+def test_me_rechecks_assignment_period(client, teacher, auth_backend, start, end, allowed):
     from datetime import datetime
     from app.core.schedule import KST
     today = datetime.now(KST).date()
+    valid_from, valid_to = today + timedelta(days=start), today + timedelta(days=end)
     if auth_backend == "mock":
-        store.state().classroom_staff[0].valid_to = today - timedelta(days=1)
+        store.state().classroom_staff[0].valid_from = valid_from
+        store.state().classroom_staff[0].valid_to = valid_to
     else:
         from app.core.db import transaction
         with transaction() as connection:
-            connection.execute(text("UPDATE classroom_staff SET valid_to=:until WHERE user_id=:id"),
-                               {"until": today - timedelta(days=1), "id": seed.TEACHER})
-    assert client.get(BASE + "/me", headers=teacher).json()["user"]["classroom_ids"] == []
+            connection.execute(text("UPDATE classroom_staff SET valid_from=:start,valid_to=:end WHERE user_id=:id"),
+                               {"start": valid_from, "end": valid_to, "id": seed.TEACHER})
+    login = client.post(BASE + "/auth/login", json={"login_id": "teacher01", "password": "demo1234"})
+    assert login.status_code == 200
+    for user in (login.json()["user"], client.get(BASE + "/me", headers=teacher).json()["user"]):
+        assert user["classrooms"] == ([{"id": str(seed.CLASS_STAR), "name": "만 4세 별빛반"}] if allowed else [])
+        assert user["classroom_ids"] == [c["id"] for c in user["classrooms"]]

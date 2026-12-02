@@ -13,7 +13,7 @@ import pytest
 from sqlalchemy import text
 
 from app import backend
-from app.core import media
+from app.core import config, media
 from app.core.constants import MAX_PHOTO_BYTES, MAX_POST_BYTES
 from app.core.auth import issue_token
 from app.core.db import transaction
@@ -57,6 +57,25 @@ def post(client, actor, **kwargs):
     response = create(client, actor, **kwargs)
     assert response.status_code == 201, response.text
     return response.json()["post"]
+
+
+def test_upload_stores_metadata_free_jpeg_and_reports_clean_size(client, parent):
+    exif = Image.Exif()
+    exif.update({271: "[TEST] Make", 274: 6, 34853: {1: "N", 2: (37., 30., 0.)}})
+    output = BytesIO()
+    Image.new("RGB", (16, 12), "blue").save(output, "JPEG", exif=exif)
+    original = output.getvalue()
+    photo = post(client, parent, data=original)["photos"][0]
+    saved = backend.feed.file(backend.users.get_user(seed.PARENT), UUID(photo["id"]))
+    data = media.path(saved["storage_path"]).read_bytes()
+    assert dict(Image.open(BytesIO(data)).getexif()) == {274: 6}
+    assert data == media.strip_metadata(original) and len(data) < len(original)
+    assert photo["size_bytes"] == saved["size_bytes"] == len(data)
+    assert saved["sha256"] == media.inspect(data)["sha256"]
+    assert client.get(photo["file_url"], headers=parent).content == data
+    oversized = original + b"x" * (MAX_PHOTO_BYTES + 1 - len(original))
+    assert len(media.strip_metadata(oversized)) <= MAX_PHOTO_BYTES
+    err(create(client, parent, data=oversized), 422, "VALIDATION_FAILED")
 
 
 def audit(mode):
@@ -291,10 +310,12 @@ def test_format_uses_signature_even_with_misleading_filename_and_mime(client, pa
 
 def test_exact_five_mb_is_accepted_and_staff_can_view_org_child_photo(client, parent, teacher):
     data = seed.feed_png()
-    own = post(client, parent, root=ORG, data=data + b"x" * (MAX_PHOTO_BYTES-len(data)), tags=[[seed.CHILD]])
-    assert own["photos"][0]["size_bytes"] == MAX_PHOTO_BYTES
+    padded = data + b"x" * (MAX_PHOTO_BYTES-len(data))
+    own = post(client, parent, root=ORG, data=padded, tags=[[seed.CHILD]])
+    # 정확히 5MB는 받아요. 저장본은 끝에 붙은 군더더기까지 정리된 파일이에요(#438).
+    assert own["photos"][0]["size_bytes"] == len(media.clean(padded)) < MAX_PHOTO_BYTES
     for actor in (parent, teacher):
-        assert client.get(own["photos"][0]["file_url"], headers=actor).content == data + b"x" * (MAX_PHOTO_BYTES-len(data))
+        assert client.get(own["photos"][0]["file_url"], headers=actor).content == media.clean(padded)
     assert own["photos"][0]["id"] in {p["id"] for p in client.get(ORG + "/albums", headers=teacher).json()["items"]}
 
 
@@ -588,6 +609,24 @@ def test_neighborhood_unshare_hide_and_delete_remove_shared_posts(client, parent
             assert client.delete(f"{BASE}/posts/{own['id']}", headers=parent).status_code == 204
         assert client.get(NEIGHBORHOOD, headers=peer).json()["total"] == initial
         err(client.get(own["photos"][0]["file_url"], headers=peer), 404, "NOT_FOUND")
+
+
+def test_optional_switch_off_closes_already_shared_neighborhood_posts(client, parent, parent_other, monkeypatch,
+                                                                     feed_backend):
+    # 선택 기능을 끄면 이미 동네 공개한 글도 다른 반·다른 원에 열리지 않아요(#442 영민 리뷰).
+    peer = neighbor(client)
+    own = post(client, parent_other, root=ORG, tags=[[seed.CHILD_OTHER], []])
+    assert share(client, parent_other, own["id"]).status_code == 200
+    photo_access(client, parent, ORG, own, {p["id"] for p in own["photos"]})
+    monkeypatch.setattr(config, "settings", replace(config.settings, optional_features=False))
+    photo_access(client, parent, ORG, own, {own["photos"][1]["id"]})
+    for photo in own["photos"]:
+        err(client.get(photo["file_url"], headers=peer), 404, "NOT_FOUND")
+    err(client.put(f"{BASE}/posts/{own['id']}/like", headers=peer), 404, "NOT_FOUND")
+    err(client.get(f"{BASE}/posts/{own['id']}/comments", headers=peer), 404, "NOT_FOUND")
+    err(client.post(f"{BASE}/posts/{own['id']}/comments", headers=peer, json={"body": "[TEST] 댓글"}), 404, "NOT_FOUND")
+    monkeypatch.setattr(config, "settings", replace(config.settings, optional_features=True))
+    assert client.put(f"{BASE}/posts/{own['id']}/like", headers=peer).status_code == 200
 
 
 def test_neighborhood_sharing_shows_other_class_photos_and_unsharing_hides_them(client, parent, parent_other):
@@ -1298,6 +1337,69 @@ def bus_data(mode, table, run_id):
         return [dict(r) for r in c.execute(text(sql), {"id": UUID(run_id)}).mappings()]
 
 
+def bus_ended(mode, run_id, reason):
+    if mode == "mock":
+        run = store.state().bus_runs[UUID(run_id)]
+    else:
+        with transaction() as c:
+            run = c.execute(text("SELECT * FROM bus_runs WHERE id=:id"), {"id": UUID(run_id)}).mappings().one()
+    assert run["status"] == "ended" and run["ended_at"] is not None
+    assert not bus_data(mode, "bus_positions", run_id)
+    assert [e["detail"] for e in audit(mode) if e["action"] == "completed" and
+            e["detail"].get("run_id") == run_id] == [{"run_id": run_id, "reason": reason}]
+
+
+@pytest.mark.parametrize("direction", ["inbound", "outbound"])
+def test_bus_last_stop_ends_and_erases_positions_in_both_directions(client, parent, teacher, bus_backend, direction):
+    run = bus_start(client, teacher, direction)
+    indices = list(range(len(seed.BUS_STOPS)))
+    if direction == "outbound":
+        indices.reverse()
+    for i, index in enumerate(indices):
+        response = bus_position(client, teacher, run, index)
+        assert response.status_code == 200, response.text
+        assert response.json()["status"] == ("ended" if i == len(indices) - 1 else "running")
+    ended = response.json()
+    assert set(ended) == set(run) and len(ended["stop_arrivals"]) == len(indices)
+    assert client.get(f"{BASE}/children/{seed.CHILD}/bus", headers=parent).json() == {"running": False}
+    err(bus_position(client, teacher, run, indices[-1]), 409, "INVALID_TRANSITION")
+    assert client.post(f"{BASE}/bus/runs/{run['id']}/end", headers=teacher).json() == ended
+    bus_ended(bus_backend[0], run["id"], "last_stop")
+
+
+@pytest.mark.parametrize("has_position", [False, True])
+def test_bus_parent_read_ends_at_ten_minutes_since_latest_position_or_start(client, parent, teacher, bus_backend, has_position):
+    from datetime import timedelta
+    mode, clock = bus_backend
+    run = bus_start(client, teacher)
+    if has_position:
+        clock[0] += timedelta(minutes=9)
+        assert bus_position(client, teacher, run, 0).status_code == 200
+    clock[0] += timedelta(minutes=10, microseconds=-1)
+    url = f"{BASE}/children/{seed.CHILD}/bus"
+    assert client.get(url, headers=parent).json()["running"]
+    clock[0] += timedelta(microseconds=1)
+    assert client.get(url, headers=parent).json() == {"running": False}
+    assert client.get(url, headers=parent).json() == {"running": False}
+    bus_ended(mode, run["id"], "idle")
+
+
+@pytest.mark.parametrize("surface", ["routes", "start", "position"])
+def test_bus_idle_cleanup_before_listing_start_and_late_position_persists(client, teacher, bus_backend, surface):
+    from datetime import timedelta
+    mode, clock = bus_backend
+    run = bus_start(client, teacher)
+    assert bus_position(client, teacher, run, 0).status_code == 200
+    clock[0] += timedelta(minutes=11)
+    if surface == "routes":
+        assert client.get(BASE + "/bus/routes", headers=teacher).status_code == 200
+    elif surface == "start":
+        assert bus_start(client, teacher)["id"] != run["id"]
+    else:
+        err(bus_position(client, teacher, run, 1), 409, "INVALID_TRANSITION")
+    bus_ended(mode, run["id"], "idle")
+
+
 def test_bus_running_only_child_view_and_numeric_eta_speed_fallback(client, parent, teacher, bus_backend):
     from datetime import timedelta
     from app.core import bus as rules
@@ -1440,6 +1542,7 @@ def test_bus_end_erases_positions_atomically_keeps_summary_and_allows_next_run(c
     assert datetime.fromisoformat(repeated.pop("ended_at")) == datetime.fromisoformat(summary["ended_at"])
     assert repeated == {k: v for k, v in summary.items() if k != "ended_at"}
     err(bus_position(client, teacher, run, 1), 409, "INVALID_TRANSITION")
+    bus_ended(mode, run["id"], "manual")
     with pytest.MonkeyPatch.context() as patch:
         patch.setattr(rules, "now", lambda: bus_backend[1][0])
         assert bus_start(client, teacher)["id"] != run["id"]

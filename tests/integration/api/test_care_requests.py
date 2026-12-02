@@ -83,6 +83,26 @@ def test_care_values_live_on_request_and_receipt_only_names_fields(client, paren
     assert client.get(f"{BASE}/requests/{rid}", headers=parent).json()["care"] == detail
 
 
+@pytest.mark.parametrize("kind,medication_time", [("medication", "11:30"), ("medication", None), ("pickup", None)])
+def test_care_list_medication_time_matches_detail(client, parent, teacher, director, kind, medication_time):
+    created = create(client, parent, kind, medication_time=medication_time)
+    assert created.status_code == 202, created.text
+    rid = created.json()["request"]["id"]
+    values = [medication_time, "14:00", None] if kind == "medication" else [None]
+    for index, value in enumerate(values):
+        if index:
+            detail = client.get(f"{BASE}/requests/{rid}", headers=parent).json()["care"]
+            updated = client.patch(f"{BASE}/requests/{rid}/care", headers=parent,
+                                   json={"version": detail["version"], "medication_time": value})
+            assert updated.status_code == 200, updated.text
+        detail = client.get(f"{BASE}/requests/{rid}", headers=teacher).json()["care"]
+        for actor in (teacher, director):
+            response = client.get(BASE + "/care-requests?size=100", headers=actor)
+            assert response.status_code == 200, response.text
+            item = next(r for r in response.json()["items"] if r["id"] == rid)
+            assert item["medication_time"] == detail["medication_time"] == value
+
+
 def test_care_list_includes_current_child_identity(client, parent, teacher, director, care_backend):
     rid = create(client, parent).json()["request"]["id"]
     if care_backend == "mock":

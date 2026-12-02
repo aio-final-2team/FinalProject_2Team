@@ -41,6 +41,37 @@ def request(tasks):
                            previous_request_id=None, trace_id="worker-test")[0]["id"]
 
 
+def test_bus_auto_end_task_only_ends_idle_runs_and_is_repeatable(eager_worker, monkeypatch):
+    from app.core import bus as rules
+    from app.api.schemas.bus import PositionIn
+    from app.modules.bus import bus
+    clock = [datetime.now(KST)]
+    monkeypatch.setattr(rules, "now", lambda: clock[0])
+    teacher = users.get_user(seed.TEACHER)
+    old = bus.start(teacher, seed.BUS_ROUTE, "inbound")
+    bus.update(teacher, old["id"], PositionIn(latitude=0, longitude=0))
+    fresh_route = uuid4()
+    with eager_worker.begin() as c:
+        c.execute(text("INSERT INTO bus_routes(id,org_id,name) VALUES (:id,:org,'[TEST] 최근 운행')"),
+                  {"id": fresh_route, "org": seed.ORG})
+    clock[0] += timedelta(minutes=2)
+    fresh = bus.start(teacher, fresh_route, "outbound")
+    clock[0] += timedelta(minutes=9)
+    assert worker.bus_auto_end() == 1
+    assert worker.bus_auto_end() == 0
+    with eager_worker.connect() as c:
+        assert dict(c.execute(text("SELECT id,status FROM bus_runs")).all()) == {old["id"]: "ended", fresh["id"]: "running"}
+        assert c.scalar(text("SELECT count(*) FROM bus_positions WHERE run_id=:id"), {"id": old["id"]}) == 0
+        assert c.scalar(text("SELECT ended_at FROM bus_runs WHERE id=:id"), {"id": old["id"]}) == clock[0]
+        assert c.scalars(text("SELECT detail FROM events WHERE action='completed' AND detail ? 'run_id'")).all() == [
+            {"run_id": str(old["id"]), "reason": "idle"}]
+    monkeypatch.setattr(worker, "settings", replace(worker.settings, run_in="api"))
+    clock[0] += timedelta(minutes=2)
+    assert worker.bus_auto_end() == 0
+    with eager_worker.connect() as c:
+        assert c.scalar(text("SELECT status FROM bus_runs WHERE id=:id"), {"id": fresh["id"]}) == "running"
+
+
 def test_eager_note_request_and_regenerate_use_same_db_guards(eager_worker):
     tasks = BackgroundTasks()
     input_id, request_id = draft(tasks), request(tasks)
