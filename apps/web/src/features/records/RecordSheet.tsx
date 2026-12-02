@@ -9,7 +9,12 @@ const QUICK = ["점심 다 먹음", "점심 반 남김", "낮잠 짧음", "친�
 const unsaved = new Map<string, { picked: string[]; text: string }>();
 
 /** A-02 한 줄 기록 시트: 빠른 버튼 + 한 줄 (디자인 시스템 7.13 시트) */
-export function RecordSheet({ name, entries, open, onClose, onSave, onRemove }: { name: string; entries: RecordEntry[]; open: boolean; onClose: () => void; onSave: (text: string) => void; onRemove?: (index: number) => void }) {
+export type Mate = { id: string; name: string };
+/** 12/02 시안 2A·4B: '함께한 아이'를 더하면 아이마다 같은 글을 남기고, 오늘 기록을 누르면 고친다 */
+export function RecordSheet({ name, entries, open, onClose, onSave, onRemove, onEdit, mates = [], selfId }: { name: string; entries: RecordEntry[]; open: boolean; onClose: () => void; onSave: (text: string, withIds: string[]) => void; onRemove?: (index: number) => void; onEdit?: (index: number, text: string) => void; mates?: Mate[]; selfId?: string }) {
+  const [withIds, setWithIds] = useState<string[]>([]);
+  const [pick, setPick] = useState(false);
+  const [editing, setEditing] = useState<number | null>(null);
   const [picked, setPicked] = useState<string[]>(() => unsaved.get(name)?.picked ?? []);
   const [text, setText] = useState(() => unsaved.get(name)?.text ?? "");
   const close = () => {
@@ -23,20 +28,23 @@ export function RecordSheet({ name, entries, open, onClose, onSave, onRemove }: 
     const t = [...picked, text.trim()].filter(Boolean).join(", ");
     if (!t || saved.current) return;
     saved.current = true;
-    onSave(t);
+    if (editing !== null && onEdit) onEdit(editing, t);
+    else onSave(t, withIds);
+    setEditing(null);
+    setWithIds([]);
     unsaved.delete(name);
     setPicked([]);
     setText("");
     onClose();
   };
   return (
-    <Sheet open={open} onClose={close} title={`${name} 기록 남기기`}>
+    <Sheet open={open} onClose={close} title={editing !== null ? `${name} 기록 고치기` : `${name} 기록 남기기`}>
       {entries.length ? (
         <ul className="overflow-hidden rounded-md bg-g" aria-label="오늘 기록">
           {entries.map((e, i) => (
             <li key={`${e.at}-${i}`} className="flex items-center gap-2 border-b border-sep px-3 py-2 text-footnote last:border-0">
               <span className="shrink-0 tabular-nums text-ink2">{e.at}</span>
-              <span className="min-w-0 flex-1">{e.text}</span>
+              <button type="button" onClick={() => { setEditing(i); setPicked([]); setText(e.text); }} className={`min-w-0 flex-1 text-left ${editing === i ? "font-semibold text-accent-ink" : ""}`} aria-label={`${e.at} 기록 고치기`}>{e.text}</button>
               {onRemove && (
                 <button type="button" onClick={() => onRemove(i)} className="h-8 shrink-0 rounded-md px-2 font-semibold text-ink2 active:scale-[.97]" aria-label={`${e.at} 기록 삭제`}>
                   삭제
@@ -64,6 +72,28 @@ export function RecordSheet({ name, entries, open, onClose, onSave, onRemove }: 
           );
         })}
       </div>
+      {editing === null && mates.length > 0 && (
+        <div className="grid gap-1.5">
+          <span className="text-footnote font-semibold">함께한 아이</span>
+          <div className="flex flex-wrap gap-1.5">
+            <span className="inline-flex h-8 items-center rounded-full bg-tint px-3 text-footnote font-semibold text-accent-ink">{name}</span>
+            {withIds.map((id) => (
+              <button key={id} type="button" onClick={() => setWithIds((w) => w.filter((x) => x !== id))} className="inline-flex h-8 items-center rounded-full bg-tint px-3 text-footnote font-semibold text-accent-ink" aria-label={`${mates.find((m) => m.id === id)?.name} 빼기`}>
+                {mates.find((m) => m.id === id)?.name} ×
+              </button>
+            ))}
+            <button type="button" onClick={() => setPick((v) => !v)} className="inline-flex h-8 items-center rounded-full bg-fill px-3 text-footnote font-semibold">+ 더하기</button>
+          </div>
+          {pick && (
+            <div className="flex max-h-32 flex-wrap gap-1.5 overflow-auto rounded-md bg-g p-2">
+              {mates.filter((m) => m.id !== selfId && !withIds.includes(m.id)).map((m) => (
+                <button key={m.id} type="button" onClick={() => setWithIds((w) => [...w, m.id])} className="h-8 rounded-full bg-card px-3 text-footnote font-semibold shadow-card">{m.name}</button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+      {editing !== null && <p className="text-caption text-ink2">{entries[editing]?.at}에 쓴 기록을 고쳐요. 고치면 지금 시각으로 바뀌어요.</p>}
       <label className="grid gap-1.5">
         <span className="text-footnote font-semibold">한 줄 기록</span>
         <input
@@ -81,7 +111,7 @@ export function RecordSheet({ name, entries, open, onClose, onSave, onRemove }: 
           닫기
         </SubButton>
         <PrimaryButton onClick={save} disabled={!picked.length && !text.trim()}>
-          기록 남기기
+          {editing !== null ? "고친 내용 저장" : withIds.length ? `${withIds.length + 1}명에게 남기기` : "기록 남기기"}
         </PrimaryButton>
       </div>
     </Sheet>
