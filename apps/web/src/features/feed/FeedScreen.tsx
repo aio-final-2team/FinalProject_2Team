@@ -1,10 +1,11 @@
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "react-router";
 import { api } from "@/api/client";
 import { useChildren } from "@/api/notes";
 import { useAlbum, useDeletePost, useHidePost, usePosts, type Lane, type Photo, type Post } from "@/api/feed";
 import { useSession } from "@/app/session";
+import { SHOW_OPTIONAL_FEATURES } from "@/config/features";
 import { AuthPhoto } from "@/components/AuthPhoto";
 import { ScreenTop } from "@/components/ScreenTop";
 import { Button } from "@/components/Button";
@@ -14,13 +15,14 @@ import { Sheet } from "@/components/Sheet";
 import { StateView } from "@/components/StateView";
 import { useToast } from "@/components/Toast";
 import type { Role } from "@/domain/types";
+import { NeighborhoodFeed } from "./NeighborhoodFeed";
 import { ComposeSheet, type Kid } from "./ComposeSheet";
 import { PhotoViewer, PostCard } from "./parts";
 import { ChildAlbum } from "./ChildAlbum";
 
-type TabKey = "class" | "org" | "album" | "mine";
+type TabKey = "class" | "org" | "neighborhood" | "album" | "mine";
 const TABS: Record<Role, { key: TabKey; label: string }[]> = {
-  parent: [{ key: "class", label: "우리 반" }, { key: "org", label: "원 전체" }, { key: "mine", label: "우리 아이" }],
+  parent: [{ key: "class", label: "우리 반" }, { key: "org", label: "원 전체" }, ...(SHOW_OPTIONAL_FEATURES ? [{ key: "neighborhood" as const, label: "동네" }] : []), { key: "mine", label: "우리 아이" }],
   teacher: [{ key: "org", label: "원 소식" }, { key: "album", label: "앨범" }],
   director: [{ key: "org", label: "원 소식" }, { key: "album", label: "앨범" }],
 };
@@ -33,6 +35,7 @@ type Me = { children: { id: string; display_name: string; classroom_id: string }
 export function FeedScreen({ role }: { role: Role }) {
   const { user } = useSession();
   const toast = useToast();
+  const queryClient = useQueryClient();
   const [params, setParams] = useSearchParams();
   const tabs = TABS[role];
   const tab = (tabs.find((t) => t.key === params.get("tab"))?.key ?? tabs[0].key) as TabKey;
@@ -44,9 +47,9 @@ export function FeedScreen({ role }: { role: Role }) {
 
   const classLane: Lane | undefined = role === "parent" && myKids[0] ? { kind: "class", id: myKids[0].classroom_id } : undefined;
   const orgLane: Lane | undefined = user ? { kind: "org", id: user.org_id } : undefined;
-  const lane = tab === "class" ? classLane : orgLane;
+  const lane = tab === "class" ? classLane : tab === "org" || tab === "album" ? orgLane : undefined;
 
-  const posts = usePosts(tab === "album" ? undefined : lane);
+  const posts = usePosts(tab === "album" || tab === "neighborhood" ? undefined : lane);
   const album = useAlbum(tab === "album" ? lane : undefined);
   const del = useDeletePost();
   const hide = useHidePost();
@@ -54,6 +57,18 @@ export function FeedScreen({ role }: { role: Role }) {
   const [compose, setCompose] = useState(false);
   const [viewer, setViewer] = useState<{ photos: Photo[]; index: number } | null>(null);
   const [confirm, setConfirm] = useState<{ kind: "delete" | "hide"; post: Post } | null>(null);
+  const [shareTarget, setShareTarget] = useState<Post | null>(null);
+  const share = useMutation({
+    mutationFn: ({ id, shared }: { id: string; shared: boolean }) => api<{ post: Post; notice: string | null }>(`/api/v1/posts/${encodeURIComponent(id)}/neighborhood`, {
+      method: "PATCH", body: JSON.stringify({ share_neighborhood: shared }),
+    }),
+    onSuccess: (result) => {
+      queryClient.invalidateQueries({ queryKey: ["feed"] });
+      setShareTarget(null);
+      toast({ kind: "ok", title: result.post.share_neighborhood ? "동네에 공유했어요" : "동네 공유를 해제했어요" });
+    },
+    onError: () => toast({ kind: "error", title: "공유 상태를 바꾸지 못했어요", sub: "잠시 후 다시 시도해 주세요" }),
+  });
 
   const audience = role === "parent" ? "parent" : "staff";
   const laneLabel = tab === "class" ? "우리 반 소식" : "원 전체 소식";
@@ -82,7 +97,7 @@ export function FeedScreen({ role }: { role: Role }) {
         title={role === "parent" ? "사진" : "원 소식"}
         sub={role === "parent" ? "우리 반과 원의 소식, 우리 아이 사진을 볼 수 있어요" : "원 전체에 올라온 이야기와 사진이에요"}
         right={
-          tab === "mine" ? undefined : <button type="button" disabled={!lane} onClick={() => setCompose(true)} className="mr-1 inline-flex h-10 items-center gap-1.5 rounded-full bg-brand-fill px-4 text-callout font-semibold text-on-brand active:scale-95 disabled:opacity-50">
+          tab === "mine" || tab === "neighborhood" ? undefined : <button type="button" disabled={!lane} onClick={() => setCompose(true)} className="mr-1 inline-flex h-10 items-center gap-1.5 rounded-full bg-brand-fill px-4 text-callout font-semibold text-on-brand active:scale-95 disabled:opacity-50">
             <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M4 8a2 2 0 0 1 2-2h1.5l1.2-1.6A1 1 0 0 1 9.5 4h5a1 1 0 0 1 .8.4L16.5 6H18a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z" /><circle cx="12" cy="12.5" r="3.2" /></svg>
             올리기
           </button>
@@ -100,6 +115,8 @@ export function FeedScreen({ role }: { role: Role }) {
 
       {tab === "mine" ? (
         <ChildAlbum embedded />
+      ) : tab === "neighborhood" ? (
+        <NeighborhoodFeed onOpenPhoto={(photos, index) => setViewer({ photos, index })} />
       ) : tab === "album" ? (
         <>
           <QueryState queries={[...waiting, album]} skeleton={3} errorTitle="앨범을 불러오지 못했어요">
@@ -130,7 +147,13 @@ export function FeedScreen({ role }: { role: Role }) {
           {posts.data && posts.data.length > 0 ? (
             <div className="grid gap-3">
               {posts.data.map((p) => (
-                <PostCard key={p.id} post={p} mine={p.author_id === user?.id} action={actionOf(p)} onOpenPhoto={(i) => setViewer({ photos: p.photos, index: i })} />
+                <div key={p.id}>
+                  <PostCard post={p} mine={p.author_id === user?.id} action={actionOf(p)} onOpenPhoto={(i) => setViewer({ photos: p.photos, index: i })} />
+                  {role === "parent" && tab === "org" && p.author_id === user?.id && <Button type="button" size="sm" variant="plain" className="mt-1" loading={share.isPending && share.variables?.id === p.id}
+                    onClick={() => p.share_neighborhood ? share.mutate({ id: p.id, shared: false }) : setShareTarget(p)}>
+                    {p.share_neighborhood ? "동네 공유 해제" : "동네에도 공유"}
+                  </Button>}
+                </div>
               ))}
             </div>
           ) : (
@@ -146,6 +169,11 @@ export function FeedScreen({ role }: { role: Role }) {
         <p className="text-footnote text-ink2">{confirm?.kind === "hide" ? "숨기면 모두에게 보이지 않아요." : "올린 사진도 함께 지워지고 되돌릴 수 없어요."}</p>
         <Button variant="danger" loading={del.isPending || hide.isPending} onClick={doConfirm}>{confirm?.kind === "hide" ? "숨기기" : "지우기"}</Button>
         <Button variant="plain" size="sm" onClick={() => setConfirm(null)}>취소</Button>
+      </Sheet>
+      <Sheet open={!!shareTarget} onClose={() => setShareTarget(null)} title="동네에도 공유할까요?">
+        <p className="text-footnote text-ink2">같은 지역의 다른 원 학부모도 이 글과 사진을 볼 수 있어요.</p>
+        <Button type="button" loading={share.isPending} onClick={() => shareTarget && share.mutate({ id: shareTarget.id, shared: true })}>공유하기</Button>
+        <Button type="button" variant="plain" size="sm" onClick={() => setShareTarget(null)}>돌아가기</Button>
       </Sheet>
     </div>
   );
