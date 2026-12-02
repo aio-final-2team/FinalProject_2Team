@@ -83,6 +83,26 @@ def test_care_values_live_on_request_and_receipt_only_names_fields(client, paren
     assert client.get(f"{BASE}/requests/{rid}", headers=parent).json()["care"] == detail
 
 
+@pytest.mark.parametrize("kind,medication_time", [("medication", "11:30"), ("medication", None), ("pickup", None)])
+def test_care_list_medication_time_matches_detail(client, parent, teacher, director, kind, medication_time):
+    created = create(client, parent, kind, medication_time=medication_time)
+    assert created.status_code == 202, created.text
+    rid = created.json()["request"]["id"]
+    values = [medication_time, "14:00", None] if kind == "medication" else [None]
+    for index, value in enumerate(values):
+        if index:
+            detail = client.get(f"{BASE}/requests/{rid}", headers=parent).json()["care"]
+            updated = client.patch(f"{BASE}/requests/{rid}/care", headers=parent,
+                                   json={"version": detail["version"], "medication_time": value})
+            assert updated.status_code == 200, updated.text
+        detail = client.get(f"{BASE}/requests/{rid}", headers=teacher).json()["care"]
+        for actor in (teacher, director):
+            response = client.get(BASE + "/care-requests?size=100", headers=actor)
+            assert response.status_code == 200, response.text
+            item = next(r for r in response.json()["items"] if r["id"] == rid)
+            assert item["medication_time"] == detail["medication_time"] == value
+
+
 def test_care_list_includes_current_child_identity(client, parent, teacher, director, care_backend):
     rid = create(client, parent).json()["request"]["id"]
     if care_backend == "mock":
@@ -216,7 +236,8 @@ def test_note_lines_show_current_care_state_without_rewriting_draft(client, pare
         return note, next(line for line in note["content"]["items"] if line["source"]["request_id"] == rid)
     original, line = note_line()
     assert line["key"] == kind and line["request_status"] == "received"
-    assert line["value"] == "[TEST] 보호자가 적은 원문 2mL\n점심 뒤 1회"
+    expected = "[TEST] 보호자가 적은 원문 2mL\n점심 뒤 1회" if kind == "medication" else "하늘이 보호자 인계 요청이 있었어요"
+    assert line["value"] == expected
     before = line["value"]
     pickup = {"pickup_guardian_id": str(seed.PARENT)} if kind == "pickup" else {}
     for action, expected in (("confirm", "assigned"), ("complete", "completed")):
@@ -739,7 +760,7 @@ def note_input(client, teacher, care_backend, monkeypatch):
 
 @pytest.mark.parametrize("kind,written,shown,pattern", [
     ("medication", None, None, r"^\d{1,2}시( \d{1,2}분)?에 약 먹였어요$"),
-    ("pickup", "  [TEST] 이모(010-1234-5678)께 인계했어요 ", "[TEST] 이모([전화번호])께 인계했어요", None),
+    ("pickup", "  [TEST] 이모(010-1234-5678)께 인계했어요 ", "[TEST] 이모(010-1234-5678)께 인계했어요", None),
 ])
 def test_completion_result_line_reaches_care_views_and_note_input(
         client, parent, teacher, care_backend, monkeypatch, kind, written, shown, pattern):
@@ -760,8 +781,45 @@ def test_completion_result_line_reaches_care_views_and_note_input(
     assert (item["result_line"], item["intent"]) == (line, "ask")
     staff = next(r for r in client.get(BASE + "/requests?size=100", headers=teacher).json()["items"] if r["id"] == rid)
     assert staff["intent"] == "ask"  # 투약·귀가는 감독 AI를 거치지 않고 늘 부탁이에요
-    # 다시 만든 알림장 입력에는 (민감정보를 가린) 그 한 줄이 그 요청 자리에 들어가요. 저장 원문은 그대로예요.
+    # 돌봄 줄은 모델에 보내지 않으므로 다시 만든 입력에도 결과 원문을 그대로 넣어요.
     assert note_input(client, teacher, care_backend, monkeypatch)[rid]["result_line"] == (shown or line)
+
+
+@pytest.mark.parametrize("kind", ["medication", "pickup"])
+@pytest.mark.parametrize("state", ["pending", "completed", "cancelled", "rejected"])
+def test_note_care_input_and_generated_lines_match_in_both_backends(
+        client, parent, teacher, care_backend, monkeypatch, kind, state):
+    fields = {"medication_name": "[TEST] 시럽", "medication_dose": "5ml", "medication_time": "점심 뒤"} if kind == "medication" else {
+        "pickup_guardian_id": None, "pickup_name": "[TEST] 김영희", "pickup_relation": "할머니"}
+    rid = create(client, parent, kind, **fields).json()["request"]["id"]
+    if state == "completed":
+        assert decide(client, teacher, rid).status_code == 200
+        assert decide(client, teacher, rid, "complete", result_line="[TEST] 13시에 처리했어요").status_code == 200
+    elif state == "cancelled":
+        assert client.post(f"{BASE}/requests/{rid}/cancel", headers=parent).status_code == 200
+    elif state == "rejected":
+        assert decide(client, teacher, rid, "reject", reason_text="[TEST] 반려 사유").status_code == 200
+    request = note_input(client, teacher, care_backend, monkeypatch)[rid]
+    assert set(request) == {"request_id", "type", "text", "result_line", "care"}
+    assert all(request["care"][key] == value for key, value in fields.items())
+    assert bool(request["care"]["completed_at"]) == (state == "completed")
+    listed = client.get(BASE + "/daily-notes", headers=teacher, params={
+        "date": store.now().date().isoformat(), "classroom_id": str(seed.CLASS_STAR)}).json()["items"]
+    note = next(n for n in listed if n["child_id"] == str(seed.CHILD))
+    lines = [item for item in note["content"]["items"] if item["source"].get("request_id") == rid]
+    checks = [c for c in note["open_checks"] if c.get("request_id") == rid]
+    if state in ("cancelled", "rejected"):
+        assert lines == checks == []
+    else:
+        [line] = lines
+        assert line["key"] == kind and line["label"] == "보호자 요청"
+        expected = "[TEST] 시럽 5ml, 점심 뒤" if kind == "medication" else "[TEST] 김영희(할머니) 인계 요청이 있었어요"
+        if state == "completed":
+            expected += " — [TEST] 13시에 처리했어요"
+        elif kind == "medication":
+            expected += " 투약 요청이 있었어요(아직 투약 완료 표시 전이에요)"
+        assert line["value"] == expected
+        assert [c["kind"] for c in checks] == (["sensitive"] if kind == "medication" else [])
 
 
 def test_pending_medication_is_counted_for_staff_but_never_blocks_sending(client, parent, teacher, care_backend):

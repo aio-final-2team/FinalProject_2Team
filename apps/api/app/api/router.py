@@ -1,6 +1,9 @@
 """/api/v1 아래 라우터를 모은다. 목록은 API 설계 문서 2장 번호 순서."""
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
+
+from app.core.features import optional_feature
+from app.api.schemas.common import errors
 
 from app.api.routes import auth, requests, cards, resources, feed, consents, busy_blocks
 from app.api.routes import daily_records
@@ -10,9 +13,12 @@ from app.api.routes import meetups, bus
 from app.api.routes import teachers, qa_reset, qa_sandbox, photos, class_photos
 from app.api.routes import consultation_notes
 from app.api.routes import growth_videos
+from app.api.routes import onboarding, invites
 
 api_router = APIRouter(prefix="/api/v1")
 api_router.include_router(auth.router)
+api_router.include_router(onboarding.router)
+api_router.include_router(invites.router)
 api_router.include_router(requests.router)
 
 api_router.include_router(cards.router)
@@ -29,8 +35,8 @@ api_router.include_router(teachers.router)
 api_router.include_router(qa_reset.router)
 api_router.include_router(qa_sandbox.router)
 api_router.include_router(photos.router)
-api_router.include_router(meetups.router)
-api_router.include_router(bus.router)
-api_router.include_router(class_photos.router)
-api_router.include_router(consultation_notes.router)
-api_router.include_router(growth_videos.router)
+api_router.include_router(meetups.router, dependencies=[Depends(optional_feature)])
+api_router.include_router(bus.router, dependencies=[Depends(optional_feature)])
+api_router.include_router(class_photos.router, dependencies=[Depends(optional_feature)], responses=errors(404))
+api_router.include_router(consultation_notes.router, dependencies=[Depends(optional_feature)])
+api_router.include_router(growth_videos.router, dependencies=[Depends(optional_feature)])

@@ -16,6 +16,7 @@ services:
       JITSI_APP_ID: ${JITSI_APP_ID:-}
       JITSI_APP_SECRET: ${JITSI_APP_SECRET:-}
       QA_TOOLS: ${QA_TOOLS:-false}
+      OPTIONAL_FEATURES: ${OPTIONAL_FEATURES:-true}
       QA_PASSWORD: ${QA_PASSWORD:-}
       GIT_SHA: ${GIT_SHA:-}
       DEPLOYED_AT: ${DEPLOYED_AT:-}
@@ -29,6 +30,13 @@ services:
       DATABASE_URL: ${DATABASE_URL:-postgresql://yuchion:yuchion-local@db:5432/yuchion}
       JWT_SECRET: ${JWT_SECRET:-local-dev-only-change-me-32-bytes-min}
       JWT_ACCESS_TTL_HOURS: ${JWT_ACCESS_TTL_HOURS:-12}
+      SMS_PROVIDER: ${SMS_PROVIDER:-mock}
+      BUSINESS_VERIFIER: ${BUSINESS_VERIFIER:-mock}
+      NTS_API_KEY: ${NTS_API_KEY:-}
+      KAKAO_PROVIDER: ${KAKAO_PROVIDER:-mock}
+      KAKAO_REST_API_KEY: ${KAKAO_REST_API_KEY:-}
+      KAKAO_CLIENT_SECRET: ${KAKAO_CLIENT_SECRET:-}
+      KAKAO_REDIRECT_URIS: ${KAKAO_REDIRECT_URIS:-}
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173}
       HOLIDAYS: ${HOLIDAYS:-}
       WORK_HOURS: ${WORK_HOURS:-09:00-18:00}
@@ -119,6 +127,7 @@ services:
       context: apps/web
       args:
         VITE_API_BASE_URL: ${VITE_API_BASE_URL:-http://localhost:8000}
+        VITE_OPTIONAL_FEATURES: ${OPTIONAL_FEATURES:-true}
     ports:
       - "5173:80"
     depends_on:

@@ -58,6 +58,9 @@ def decision(user, request_id, body):
                 store.add_event(req, "checked", actor_type="user", actor_id=user.id,
                                 unregistered_pickup=True, label=UNREGISTERED_PICKUP_CHECK, version=current["version"],
                                 pickup_snapshot=snapshot)
+            if body.decision == "reject":
+                from app.mock.notes import care_changed
+                care_changed(req, "rejected")
         return {"request": {"id": req.id, "status": req.status}, "care": view(req)}
 
 
@@ -68,6 +71,8 @@ def cancel(user, request_id):
         check_parent_change(req.type, req.status, current)
         store.set_request_status(req, "rejected", action="cancelled", actor_type="user", actor_id=user.id,
                                  cancelled_by_parent=True, version=current["version"])
+        from app.mock.notes import care_changed
+        care_changed(req, "rejected")
         return {"request": {"id": req.id, "status": req.status}, "care": view(req)}
 
 
@@ -88,6 +93,8 @@ def update(user, request_id, body):
             store.add_event(req, "checked", actor_type="user", actor_id=user.id,
                             unregistered_pickup=True, label=UNREGISTERED_PICKUP_CHECK,
                             version=current["version"] + 1, pickup_snapshot=detail)
+        from app.mock.notes import care_changed
+        care_changed(req, "care_updated")
         return {"request": {"id": req.id, "status": req.status}, "care": view(req)}
 
 
@@ -107,7 +114,7 @@ def listing(user, classroom_id, status, page, size, sort):
                            "status_label": staff_label(r.status, r.type,
                                                        cancelled_by_parent=current["cancelled_by_parent"]), "updated_at": r.updated_at,
                            **{k: v for k, v in current.items()
-                              if k in ("version", "unregistered_pickup", "missing_fields", "result_line")},
+                              if k in ("version", "unregistered_pickup", "missing_fields", "result_line", "medication_time")},
                            "intent": request_intent(r.type, r.intent),
                            "next_action": "confirm" if r.status == "received" else "complete" if r.status == "assigned" else None}
                           for r in rows[(page-1)*size:page*size] for current in (view(r),)],

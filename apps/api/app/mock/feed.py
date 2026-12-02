@@ -3,7 +3,7 @@
 import logging
 from uuid import uuid4
 
-from app.core import feed as rules, feed_ai, media
+from app.core import config, feed as rules, feed_ai, media
 from app.core.errors import ApiError
 from app.core.request_id import active_trace_id
 from app.mock import store, notifications
@@ -58,7 +58,8 @@ def photos(post_id):
 def shared_with(user, post):
     state = store.state()
     region = state.organizations[user.org_id]["region"]
-    return (user.role == "parent" and region and region.strip() and post["org_id"] != user.org_id
+    return (config.settings.optional_features and user.role == "parent" and region and region.strip()
+            and post["org_id"] != user.org_id
             and state.organizations[post["org_id"]]["region"] == region and post.get("share_neighborhood")
             and post["lane"] == "org" and state.users[post["author_id"]].role == "parent"
             and post["status"] == "published" and not post["deleted_at"])
@@ -290,14 +291,18 @@ def confirm(user, photo_id, face_id, confirmed):
         return review(user, photo_id)
 
 
+def soft_delete(user, post_id, **detail):
+    record(user, "feed_post_deleted", post_id=str(post_id), **detail)
+    store.state().feed_posts[post_id]["deleted_at"] = store.now()
+
+
 def delete(user, post_id):
     with store._lock:
         post, _ = checked(user, post_id, include_hidden=True, deleting=True)
         if post["author_id"] != user.id:
             deny(user, post_id)
         post_photos = photos(post_id)
-        record(user, "feed_post_deleted", post_id=str(post_id))
-        post["deleted_at"] = store.now()
+        soft_delete(user, post_id)
     for photo in post_photos:
         try:
             media.remove(photo["storage_path"])

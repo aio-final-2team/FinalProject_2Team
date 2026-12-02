@@ -13,7 +13,7 @@ from app.core.db import transaction
 from app.core.photos import profile_view
 from app.core.errors import ApiError
 from app.core.consents import require_complete
-from app.core.care import missed_request_check, note_content
+from app.core.care import note_content, sync_request_note
 from app.core.constants import LATE_NOTE_REQUEST_NOTICE, NOTE_REQUEST_TYPES, notification_title
 from app.core.jobs import dispatch
 from app.core.schedule import KST, deliver_after, due_at
@@ -62,6 +62,40 @@ def batch_view(connection, input_id, org_id):
     return {"input_id": input_id, "draft_status": entry["draft_status"], "children": [dict(c) for c in children]}
 
 
+def _sync_request(connection, note, req, change="received"):
+    from app.modules.requests.care import view as care_view
+
+    content, checks = sync_request_note(note["content"], note["open_checks"],
+        {"request_id": str(req["id"]), "type": req["type"], "text": req["body"], "care": care_view(connection, req)},
+        remove=change == "rejected", existing_only=change == "care_updated")
+    if (content, checks) == (note["content"], note["open_checks"]):
+        return
+    connection.execute(text("""
+        UPDATE daily_notes SET content=CAST(:content AS jsonb),open_checks=CAST(:checks AS jsonb),
+            status='needs_check',confirmed_by=NULL,confirmed_at=NULL WHERE id=:id
+    """), {"id": note["id"], "content": json.dumps(content), "checks": json.dumps(checks)})
+    if note["status"] == "ready" or change != "received":
+        record(connection, {**note, "status": "needs_check"}, "returned", from_status=note["status"],
+               request_id=str(req["id"]), care_change=change)
+
+
+def care_changed(connection, req, change):
+    # 첫 초안 INSERT 전에도 입력을 잠가, 저장 직전 요청 조회와 보호자 변경을 직렬화한다.
+    entries = connection.scalars(text("""
+        SELECT i.id FROM daily_note_inputs i WHERE i.org_id=:org AND (
+            (i.classroom_id=:class AND i.note_date=:date) OR EXISTS (
+                SELECT 1 FROM daily_notes n WHERE n.input_id=i.id AND n.child_id=:child AND n.status<>'sent'))
+        ORDER BY i.id FOR UPDATE
+    """), {"org": req["org_id"], "child": req["child_id"], "class": req["classroom_id"],
+           "date": req["created_at"].astimezone(KST).date()}).all()
+    for entry_id in entries:
+        for note in connection.execute(text("""
+            SELECT * FROM daily_notes WHERE input_id=:input AND child_id=:child AND org_id=:org
+                AND status<>'sent' FOR UPDATE
+        """), {"input": entry_id, "child": req["child_id"], "org": req["org_id"]}).mappings():
+            _sync_request(connection, note, req, change)
+
+
 def request_received(connection, req, event):
     if req["type"] not in NOTE_REQUEST_TYPES:
         return
@@ -77,13 +111,7 @@ def request_received(connection, req, event):
     if note is None:
         return
     if note["status"] != "sent":
-        connection.execute(text("""
-            UPDATE daily_notes SET open_checks=open_checks || CAST(:check AS jsonb),
-                status='needs_check',confirmed_by=NULL,confirmed_at=NULL WHERE id=:id
-        """), {"id": note["id"], "check": json.dumps([missed_request_check(req["type"], req["id"])])})
-        if note["status"] == "ready":
-            record(connection, {**note, "status": "needs_check"}, "returned", from_status="ready",
-                   request_id=str(req["id"]))
+        _sync_request(connection, note, req)
     card = connection.execute(text("""
         SELECT * FROM cards WHERE org_id=:org AND subject_type='daily_note_batch' AND subject_id=:id
     """), {"org": req["org_id"], "id": entry["id"]}).mappings().one()
@@ -95,11 +123,12 @@ def classroom_children(user, classroom_id, *, connection=None):
     with (transaction() if connection is None else nullcontext(connection)) as connection:
         scope.classroom_in_scope(user, classroom_id, connection=connection)
         items = connection.execute(text("""
-            SELECT id, display_name, classroom_id, profile_photo_path FROM children
+            SELECT id, display_name, classroom_id, birth_date, profile_photo_path FROM children
             WHERE org_id=:org AND classroom_id=:class ORDER BY display_name, id
         """), {"org": user.org_id, "class": classroom_id}).mappings().all()
     return {"items": [{"id": row["id"], "display_name": row["display_name"], "classroom_id": row["classroom_id"],
-                       "profile_photo": profile_view(row["id"], row["profile_photo_path"])} for row in items]}
+                       "profile_photo": profile_view(row["id"], row["profile_photo_path"]),
+                       "birth_date": row["birth_date"]} for row in items]}
 
 
 def draft_view(entry):

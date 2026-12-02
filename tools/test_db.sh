@@ -52,7 +52,11 @@ fi
 echo "임시 DB: $container, 포트 $port"
 python -m pytest -q -rs tests/integration/db "$@"
 # 공유 HTTP 시험은 fixture로 mock·DB를 고른다. 별도 프로세스로 설정을 분리한다.
-DATA_BACKEND=mock python -m pytest -q -rs tests/integration/api/test_auth.py tests/integration/api/test_daily_notes.py \
+DATA_BACKEND=mock python -m pytest -q -rs tests/integration/api/test_auth.py tests/integration/api/test_signup_accounts.py \
+    tests/integration/api/test_signup_onboarding.py \
+    tests/integration/api/test_signup_invites.py \
+    tests/integration/api/test_signup_lifecycle.py \
+    tests/integration/api/test_daily_notes.py \
     tests/integration/api/test_read_resources.py tests/integration/api/test_note_v05.py tests/integration/api/test_requests.py \
     tests/integration/api/test_cards.py tests/integration/api/test_complaints.py \
     tests/integration/api/test_consultations.py tests/integration/api/test_consultation_video.py tests/integration/api/test_memories.py \
@@ -64,4 +68,4 @@ DATA_BACKEND=mock python -m pytest -q -rs tests/integration/api/test_auth.py tes
     tests/integration/api/test_calendar.py tests/integration/api/test_notification_settings.py \
     tests/integration/api/test_document_upload_formats.py tests/integration/api/test_staff_ask.py \
     tests/integration/api/test_staff_teachers.py tests/integration/api/test_qa_reset.py \
-    tests/integration/api/test_qa_sandbox.py "$@"
+    tests/integration/api/test_qa_sandbox.py tests/integration/api/test_optional_features.py "$@"

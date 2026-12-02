@@ -22,6 +22,7 @@ from app.core import media
 from app.core.constants import MAX_PHOTO_BYTES, MAX_PHOTOS, MAX_POST_BYTES
 from app.core.auth import CurrentUser, current_user
 from app.core.errors import ApiError
+from app.core.features import optional_feature
 from app.core.consents import require_complete
 
 router = APIRouter(tags=["[제안] 피드·앨범"])
@@ -80,6 +81,8 @@ def uploads(files, child_ids, max_photos=MAX_PHOTOS):
     result = []
     for file, children in zip(files, tags, strict=True):
         data = file.file.read(MAX_PHOTO_BYTES + 1)
+        media.inspect(data)
+        data = media.clean(data)
         result.append((data, media.inspect(data), children))
     return result
 
@@ -138,13 +141,15 @@ def hide(post_id: UUID, body: HidePost, user: CurrentUser = Depends(current_user
     return {"post": backend.feed.hide(user, post_id)}
 
 
-@router.get("/feed/neighborhood", response_model=NeighborhoodList, responses=errors(401, 403, 422))
+@router.get("/feed/neighborhood", response_model=NeighborhoodList, responses=errors(401, 403, 404, 422),
+            dependencies=[Depends(optional_feature)])
 def neighborhood(page: int = Query(1, ge=1), size: int = Query(20, ge=1, le=100),
                  sort: Sort = "-created_at", user: CurrentUser = Depends(current_user)):
     return backend.feed.neighborhood(user, page, size, sort)
 
 
-@router.patch("/posts/{post_id}/neighborhood", response_model=NeighborhoodShared, responses=errors(401, 403, 404, 422))
+@router.patch("/posts/{post_id}/neighborhood", response_model=NeighborhoodShared, responses=errors(401, 403, 404, 422),
+              dependencies=[Depends(optional_feature)])
 def share_neighborhood(post_id: UUID, body: NeighborhoodPatch, user: CurrentUser = Depends(current_user)):
     return {"post": backend.feed.share_neighborhood(user, post_id, body.share_neighborhood),
             "notice": "같은 동네 다른 원 학부모에게 이 글과 사진이 보여요." if body.share_neighborhood else None}

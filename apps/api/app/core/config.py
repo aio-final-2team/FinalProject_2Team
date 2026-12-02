@@ -32,10 +32,41 @@ class Settings:
     run_in: str = "api"
     celery_broker_url: str = "redis://redis:6379/0"
     qa_tools: bool = False
+    optional_features: bool = True
     qa_password: str = field(default="", repr=False)
+    sms_provider: str = "mock"
+    business_verifier: str = "mock"
+    nts_api_key: str = field(default="", repr=False)
+    kakao_provider: str = "mock"
+    kakao_rest_api_key: str = field(default="", repr=False)
+    kakao_client_secret: str = field(default="", repr=False)
+    kakao_redirect_uris: tuple[str, ...] = ()
 
 
 def load_settings() -> Settings:
+    optional_features = os.getenv("OPTIONAL_FEATURES", "true")
+    if optional_features not in ("true", "false"):
+        raise ValueError("OPTIONAL_FEATURES: true 또는 false 필요")
+    sms_provider = os.getenv("SMS_PROVIDER", "mock")
+    business_verifier = os.getenv("BUSINESS_VERIFIER", "mock")
+    kakao_provider = os.getenv("KAKAO_PROVIDER", "mock")
+    if sms_provider != "mock":
+        raise ValueError("SMS_PROVIDER: mock만 지원해요.")
+    # mock 문자는 인증번호를 응답(dev_code)으로 돌려줘서, 열린 주소에선 남의 번호로도 가입돼요.
+    # 배포 모드에선 막고, 가상 데이터만 쓰는 팀 서버만 ALLOW_MOCK_SMS=true로 허용해요(compose.server.yaml).
+    if (os.getenv("APP_ENV", "development").lower() in ("production", "prod") and sms_provider == "mock"
+            and os.getenv("ALLOW_MOCK_SMS", "") not in ("true", "1")):
+        raise ValueError("SMS_PROVIDER: 배포 모드에서 mock 문자는 쓸 수 없어요. 가상 데이터 서버만 ALLOW_MOCK_SMS=true로 허용해요.")
+    if business_verifier not in ("mock", "nts"):
+        raise ValueError("BUSINESS_VERIFIER: mock 또는 nts 필요")
+    if kakao_provider not in ("mock", "kakao"):
+        raise ValueError("KAKAO_PROVIDER: mock 또는 kakao 필요")
+    nts_api_key = os.getenv("NTS_API_KEY", "")
+    kakao_rest_api_key = os.getenv("KAKAO_REST_API_KEY", "")
+    if business_verifier == "nts" and not nts_api_key:
+        raise ValueError("NTS_API_KEY: 국세청 확인에 쓸 키가 필요해요.")
+    if kakao_provider == "kakao" and not kakao_rest_api_key:
+        raise ValueError("KAKAO_REST_API_KEY: 카카오 로그인에 쓸 키가 필요해요.")
     backend = os.getenv("DATA_BACKEND", "mock")
     if backend not in ("mock", "db"):
         raise ValueError("DATA_BACKEND: mock 또는 db 필요")
@@ -90,7 +121,13 @@ def load_settings() -> Settings:
         run_in=run_in,
         celery_broker_url=os.getenv("CELERY_BROKER_URL", "redis://redis:6379/0"),
         qa_tools=os.getenv("QA_TOOLS", "") in ("true", "1"),
+        optional_features=optional_features == "true",
         qa_password=os.getenv("QA_PASSWORD", ""),
+        sms_provider=sms_provider, business_verifier=business_verifier, nts_api_key=nts_api_key,
+        kakao_provider=kakao_provider, kakao_rest_api_key=kakao_rest_api_key,
+        kakao_client_secret=os.getenv("KAKAO_CLIENT_SECRET", ""),
+        kakao_redirect_uris=tuple(uri.strip() for uri in os.getenv("KAKAO_REDIRECT_URIS", "").split(",")
+                                  if uri.strip()),
     )
 
 
