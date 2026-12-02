@@ -12,7 +12,7 @@ import { SHOW_OPTIONAL_FEATURES } from "@/config/features";
 import { useRecords } from "@/features/records/store";
 import { loadCompose } from "@/features/notes/composeDraft";
 import { AuthPhoto } from "@/components/AuthPhoto";
-import { Buddy, MainLogo } from "@/components/Brand";
+import { Buddy, MainLogo, type Expression } from "@/components/Brand";
 import "./teacherHome.css";
 /* 카드 안 평면 버디: 3D 버디 몸 색(가운데 톤 #7A99F1)에 맞춘 선생님 홈 전용 색. 학부모 화면 평면 버디는 그대로 */
 import buddyGuideSoft from "@/assets/brand/flat-soft/buddy-flat-guide.svg";
@@ -87,6 +87,20 @@ export function TeacherHome() {
     { title: "보냈어요", sub: `${c.sent}가정에 보냈어요${sentAt ? ` · ${new Date(sentAt).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit", hour12: false })}` : ""}`, action: "보낸 알림장 보기" },
   ][step];
 
+  /* 버디 표정으로 지금 상황을 보여 준다(버디 = 함께 도와주는 친구). 같은 내용을 아래 한 줄로도 말해 그림만으로 판단하지 않게 한다 */
+  const failed = [kids, notes, inbox, care].some((q) => q.isError);
+  const mood: { face: Expression; line: string } = failed
+    ? { face: "sorry", line: "일부 정보를 불러오지 못했어요. 잠시 뒤 다시 확인해 주세요." }
+    : rows.length
+      ? { face: "guide", line: "먼저 확인할 요청이 있어요. 아래에서 바로 볼 수 있어요." }
+      : allSent
+        ? { face: "done", line: "오늘 알림장을 모두 보냈어요. 수고 많으셨어요." }
+        : step >= 3
+          ? { face: "check", line: "알림장은 확인만 남았어요." }
+          : step >= 1
+            ? { face: "processing", line: "알림장을 만들고 있어요. 이어서 하면 돼요." }
+            : { face: "hello", line: "오늘 우리 반의 하루를 확인해요." };
+
   return (
     <div className="teacher-home min-h-dvh bg-page pb-32 lg:pb-10">
       <header className="bg-card px-4 pt-[max(10px,env(safe-area-inset-top))]">
@@ -99,12 +113,12 @@ export function TeacherHome() {
       <div className="mx-auto max-w-[680px] px-4 pt-3">
         {/* 메인 카드: 인사와 원 일정(가정통신문은 원 일정 안). 버디가 카드 위로 걸친다(EEO 레퍼런스) */}
         <section className="relative mt-7 rounded-[30px] px-5 pb-5 pt-5 text-[var(--home-hero-fg)] [background:var(--home-hero-bg)]">
-          <Buddy face="hello" className="pointer-events-none absolute -top-11 right-2 size-[112px] drop-shadow-[0_10px_14px_rgba(20,40,110,.18)]" />
+          <Buddy face={mood.face} className="pointer-events-none absolute -top-11 right-2 size-[112px] drop-shadow-[0_10px_14px_rgba(20,40,110,.18)]" />
           <p className="text-caption font-bold text-[var(--home-hero-sub)]">{dateLabel(date)} · {CLASS_NAME}</p>
           <h1 className="mt-1 max-w-[64%] font-display text-[24px] font-bold leading-snug">
             {greet()}, {teacherName(user?.display_name)}
           </h1>
-          <p className="mt-1 max-w-[64%] text-footnote text-[var(--home-hero-sub)]">오늘 우리 반의 하루를 확인해요.</p>
+          <p className="mt-1 max-w-[64%] text-footnote text-[var(--home-hero-sub)]" aria-live="polite">{mood.line}</p>
           <Link to="/teacher/calendar" className="mt-3.5 inline-flex h-9 items-center rounded-full bg-[var(--home-hero-pill)] px-3.5 text-footnote font-bold text-[var(--home-hero-pill-fg)] active:scale-[.97]">
             원 일정 · 가정통신문
           </Link>
