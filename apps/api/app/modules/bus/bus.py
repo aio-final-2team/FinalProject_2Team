@@ -20,8 +20,31 @@ def positions(connection, run_id):
         "ORDER BY id DESC LIMIT 5) p ORDER BY id"), {"id": run_id}).mappings()]
 
 
+def end(c, run, reason):
+    if run["status"] != "running":
+        return
+    run.update(status="ended", ended_at=rules.now())
+    c.execute(text("UPDATE bus_runs SET status='ended',ended_at=:ended_at WHERE id=:id"), run)
+    c.execute(text("DELETE FROM bus_positions WHERE run_id=:id"), run)
+    c.execute(text("INSERT INTO events(org_id,actor_type,action,detail) VALUES (:org_id,'system','completed',"
+                   "CAST(:detail AS jsonb))"), run | {"detail": json.dumps({"run_id": str(run["id"]), "reason": reason})})
+
+
+def auto_end(org_id=None):
+    count = 0
+    with transaction() as c:
+        for row in c.execute(text("SELECT * FROM bus_runs WHERE status='running' "
+            "AND (CAST(:org AS uuid) IS NULL OR org_id=:org) ORDER BY id FOR UPDATE"), {"org": org_id}).mappings():
+            run = dict(row)
+            if rules.idle(run, positions(c, run["id"])):
+                end(c, run, "idle")
+                count += 1
+    return count
+
+
 def routes(user):
     rules.operator(user)
+    auto_end(user.org_id)
     with transaction() as c:
         return {"items": [dict(r) | {"stops": stops(c, r["id"])} for r in c.execute(text(
             "SELECT * FROM bus_routes WHERE org_id=:org ORDER BY id"), {"org": user.org_id}).mappings()]}
@@ -29,6 +52,7 @@ def routes(user):
 
 def start(user, route_id, direction):
     rules.operator(user)
+    auto_end(user.org_id)
     with transaction() as c:
         route = c.scalar(text("SELECT id FROM bus_routes WHERE id=:id AND org_id=:org FOR UPDATE"),
                          {"id": route_id, "org": user.org_id})
@@ -44,6 +68,7 @@ def start(user, route_id, direction):
 
 def update(user, run_id, body=None):
     rules.operator(user)
+    auto_end(user.org_id)
     with transaction() as c:
         row = c.execute(text("SELECT * FROM bus_runs WHERE id=:id AND org_id=:org FOR UPDATE"),
                         {"id": run_id, "org": user.org_id}).mappings().one_or_none()
@@ -52,10 +77,7 @@ def update(user, run_id, body=None):
         run = dict(row)
         rules.operator(user, run)
         if body is None:
-            if run["status"] == "running":
-                run.update(status="ended", ended_at=rules.now())
-                c.execute(text("UPDATE bus_runs SET status='ended',ended_at=:ended_at WHERE id=:id"), run)
-            c.execute(text("DELETE FROM bus_positions WHERE run_id=:id"), {"id": run_id})
+            end(c, run, "manual")
         else:
             if run["status"] != "running":
                 raise ApiError(409, "INVALID_TRANSITION")
@@ -66,6 +88,8 @@ def update(user, run_id, body=None):
             rules.advance(run, path, samples[-1])
             c.execute(text("UPDATE bus_runs SET stop_arrivals=CAST(:arrivals AS jsonb) WHERE id=:id"),
                       {"id": run_id, "arrivals": json.dumps(run["stop_arrivals"])})
+            if path and all(str(s["id"]) in run["stop_arrivals"] for s in path):
+                end(c, run, "last_stop")
             for assignment in c.execute(text("SELECT a.* FROM bus_stop_children a JOIN bus_stops s ON s.id=a.stop_id "
                 "WHERE s.route_id=:route AND a.direction=:direction"),
                 {"route": run["route_id"], "direction": run["direction"]}).mappings():
@@ -88,6 +112,7 @@ def update(user, run_id, body=None):
 
 
 def child(user, child_id):
+    auto_end(user.org_id)
     with transaction() as c:
         row = c.scalar(text("SELECT id FROM children WHERE id=:id AND org_id=:org"), {"id": child_id, "org": user.org_id})
         if row is None:

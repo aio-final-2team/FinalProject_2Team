@@ -111,7 +111,8 @@ def info(request: Request, cred: HTTPAuthorizationCredentials | None = Depends(_
         with transaction() as connection:
             migration = connection.scalar(text("SELECT version_num FROM alembic_version"))
     return {"commit": os.getenv("GIT_SHA") or None, "deployed_at": os.getenv("DEPLOYED_AT") or None,
-            "migration": migration, "data_backend": settings.data_backend, "qa_orgs": QA_ORGS,
+            "migration": migration, "data_backend": settings.data_backend, "optional_features": settings.optional_features,
+            "qa_orgs": QA_ORGS,
             "me": _me(request, cred),
             "switches": {"daily_note_writer": settings.daily_note_writer,
                          "answer_writer": os.getenv("ANSWER_WRITER", "stub"), "request_agent": settings.request_agent,

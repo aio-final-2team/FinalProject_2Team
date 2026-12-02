@@ -32,6 +32,7 @@ class Settings:
     run_in: str = "api"
     celery_broker_url: str = "redis://redis:6379/0"
     qa_tools: bool = False
+    optional_features: bool = True
     qa_password: str = field(default="", repr=False)
     sms_provider: str = "mock"
     business_verifier: str = "mock"
@@ -43,6 +44,9 @@ class Settings:
 
 
 def load_settings() -> Settings:
+    optional_features = os.getenv("OPTIONAL_FEATURES", "true")
+    if optional_features not in ("true", "false"):
+        raise ValueError("OPTIONAL_FEATURES: true 또는 false 필요")
     sms_provider = os.getenv("SMS_PROVIDER", "mock")
     business_verifier = os.getenv("BUSINESS_VERIFIER", "mock")
     kakao_provider = os.getenv("KAKAO_PROVIDER", "mock")
@@ -117,6 +121,7 @@ def load_settings() -> Settings:
         run_in=run_in,
         celery_broker_url=os.getenv("CELERY_BROKER_URL", "redis://redis:6379/0"),
         qa_tools=os.getenv("QA_TOOLS", "") in ("true", "1"),
+        optional_features=optional_features == "true",
         qa_password=os.getenv("QA_PASSWORD", ""),
         sms_provider=sms_provider, business_verifier=business_verifier, nts_api_key=nts_api_key,
         kakao_provider=kakao_provider, kakao_rest_api_key=kakao_rest_api_key,

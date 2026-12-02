@@ -27,6 +27,8 @@ celery_app.conf.update(
                                    "options": {"expires": 55}},
         "request-expiry": {"task": "yuchion.expire_requests", "schedule": 60.0,
                            "options": {"expires": 55}},
+        "bus-auto-end": {"task": "yuchion.bus_auto_end", "schedule": 60.0,
+                         "options": {"expires": 55}},
     },
 )
 
@@ -123,4 +125,12 @@ def expire_requests():
     if enabled():
         from app.modules.requests.requests import sweep_expired_requests
         return sweep_expired_requests()
+    return 0
+
+
+@celery_app.task(name="yuchion.bus_auto_end")
+def bus_auto_end():
+    if enabled():
+        from app.modules.bus.bus import auto_end
+        return auto_end()
     return 0

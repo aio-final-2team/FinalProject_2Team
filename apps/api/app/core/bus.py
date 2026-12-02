@@ -10,6 +10,7 @@ from app.core.schedule import KST
 DEFAULT_SPEED = 18 / 3.6
 STOP_SECONDS = 30
 ARRIVAL_METERS = 50
+BUS_IDLE_END_MINUTES = 10
 
 
 def now():
@@ -44,6 +45,11 @@ def advance(run, stops, position):
         if distance(position, stop) > ARRIVAL_METERS:
             break
         run["stop_arrivals"][str(stop["id"])] = position["recorded_at"].isoformat()
+
+
+def idle(run, positions):
+    latest = positions[-1]["recorded_at"] if positions else run["started_at"]
+    return run["status"] == "running" and now() - latest >= timedelta(minutes=BUS_IDLE_END_MINUTES)
 
 
 def view(run, stops, positions, stop_id):

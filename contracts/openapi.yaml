@@ -4203,6 +4203,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not Found
         '422':
           content:
             application/json:
@@ -6352,6 +6358,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/PhotoList'
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not Found
         '401':
           content:
             application/json:
@@ -6364,12 +6376,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: Forbidden
-        '404':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: Not Found
         '413':
           content:
             application/json:
@@ -6427,6 +6433,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/PhotoDay'
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not Found
         '401':
           content:
             application/json:
@@ -6439,12 +6451,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: Forbidden
-        '404':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: Not Found
         '422':
           content:
             application/json:
@@ -6487,6 +6493,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/AssignmentResult'
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not Found
         '401':
           content:
             application/json:
@@ -6499,12 +6511,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: Forbidden
-        '404':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: Not Found
         '409':
           content:
             application/json:
@@ -6553,6 +6559,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/PublishPhotos'
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not Found
         '401':
           content:
             application/json:
@@ -6565,12 +6577,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: Forbidden
-        '404':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: Not Found
         '409':
           content:
             application/json:
@@ -6596,6 +6602,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/PhotoList'
+        '404':
+          description: Not Found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '401':
           description: Unauthorized
           content:
@@ -6629,6 +6641,12 @@ paths:
       responses:
         '200':
           description: Successful Response
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not Found
         '401':
           content:
             application/json:
@@ -6641,12 +6659,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: Forbidden
-        '404':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: Not Found
         '422':
           content:
             application/json:
@@ -11888,6 +11900,9 @@ components:
       title: QAClassroom
     QAInfo:
       properties:
+        optional_features:
+          type: boolean
+          title: Optional Features
         commit:
           anyOf:
           - type: string
@@ -11919,6 +11934,7 @@ components:
           - type: 'null'
       type: object
       required:
+      - optional_features
       - commit
       - deployed_at
       - migration
