@@ -20,6 +20,7 @@ from app.core.constants import MAX_PHOTO_BYTES, MAX_CLASS_PHOTOS
 from app.core.errors import ApiError
 
 router = APIRouter(tags=["교사 사진 정리"])
+file_router = APIRouter(tags=["교사 사진 정리"])
 MAX_BODY = MAX_CLASS_PHOTOS * MAX_PHOTO_BYTES + 1024 * 1024
 
 
@@ -90,7 +91,7 @@ def parent_photos(user: CurrentUser = Depends(require_roles("parent"))):
     return backend.class_photos.parent_list(user)
 
 
-@router.get("/class-photos/{photo_id}/file", response_class=StreamingResponse, responses=errors(401, 403, 404, 422))
+@file_router.get("/class-photos/{photo_id}/file", response_class=StreamingResponse, responses=errors(401, 403, 404, 422))
 def file(photo_id: UUID, user: CurrentUser = Depends(current_user)):
     photo = backend.class_photos.file(user, photo_id)
     try:

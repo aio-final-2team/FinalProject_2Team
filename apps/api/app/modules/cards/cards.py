@@ -108,8 +108,11 @@ def result(card, req, next_card=None):
     }
 
 
-def _resume_graph_after_commit(card):
+def _resume_graph_after_commit(card, background_tasks=None):
     if not card.get("graph_thread_id") or card["status"] not in ("done", "rejected"):
+        return
+    if background_tasks is not None:
+        background_tasks.add_task(_resume_graph_after_commit, card)
         return
     try:
         from app.modules.requests.graph_agent import try_resume
@@ -295,7 +298,7 @@ def decide(user, card_id, body, background_tasks=None):
             background_tasks.add_task(after_approval, user, original_card, dict(req), choice, deepcopy(content))
         else:
             after_approval(user, original_card, dict(req), choice, content)
-    _resume_graph_after_commit(card)
+    _resume_graph_after_commit(card, background_tasks)
     return response
 
 
@@ -337,7 +340,7 @@ def rule_decision(user, rule_id, body):
         return {"rule": {"id": rule_id, "status": status}}
 
 
-def book(user, card_id, body):
+def book(user, card_id, body, background_tasks=None):
     conflict = None
     with locked(user, card_id) as (connection, card, req):
         if user.role != "teacher" or card["assignee_id"] != user.id:
@@ -374,7 +377,7 @@ def book(user, card_id, body):
             response = _finish_booking(connection, card, req, slot, booking_id, user)
     if conflict:
         raise conflict
-    _resume_graph_after_commit(card)
+    _resume_graph_after_commit(card, background_tasks)
     return response
 
 
