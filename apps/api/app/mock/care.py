@@ -114,7 +114,7 @@ def listing(user, classroom_id, status, page, size, sort):
         return {"items": [{"id": r.id, "type": r.type, "title": r.title, "status": r.status,
                            "child_id": r.child_id, "child_name": store.state().children[r.child_id].display_name,
                            "status_label": staff_label(r.status, r.type,
-                                                       cancelled_by_parent=current["cancelled_by_parent"]), "updated_at": r.updated_at,
+                                                       cancelled_by_parent=current["cancelled_by_parent"]), "created_at": r.created_at, "updated_at": r.updated_at,
                            **{k: v for k, v in current.items()
                               if k in ("version", "unregistered_pickup", "missing_fields", "result_line", "medication_time", "pickup_time", "completed_at")},
                            "intent": request_intent(r.type, r.intent),

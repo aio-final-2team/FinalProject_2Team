@@ -8044,6 +8044,11 @@ components:
         child_name:
           type: string
           title: Child Name
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+          description: 보호자가 요청을 접수한 시각. 알림장에는 이 날짜(KST)의 요청만 들어가요
         medication_time:
           anyOf:
           - type: string
@@ -8099,6 +8104,7 @@ components:
       - next_action
       - child_id
       - child_name
+      - created_at
       - version
       - unregistered_pickup
       - missing_fields
