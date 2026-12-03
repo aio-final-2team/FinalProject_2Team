@@ -113,7 +113,7 @@ export function AskPage() {
   const docs = sources ? groupEvidence(sources.evidence) : [];
 
   return (
-    <div className="mx-auto max-w-[680px] px-4 pb-56 lg:pb-6">
+    <div className="mx-auto max-w-[680px] px-4 pb-56 lg:pb-36">
       <ScreenTop
         back={{ to: "/teacher/home", label: "홈" }}
         title="AI에게 묻기"
@@ -209,7 +209,7 @@ export function AskPage() {
       )}
 
       {/* 입력 칸: 휴대폰에서는 아래 탭 바 바로 위에 붙는다. 캐릭터가 솟는 높이(--tab-lift)만큼 아래 여백을 둔다 */}
-      <div data-bottom-bar className="glass fixed inset-x-0 bottom-[calc(64px+env(safe-area-inset-bottom))] z-20 border-t border-sep bg-bar px-4 pb-[calc(10px+var(--tab-lift,0px))] pt-2 backdrop-blur-xl lg:sticky lg:bottom-0 lg:mt-6">
+      <div data-bottom-bar className="glass fixed inset-x-0 bottom-[calc(64px+env(safe-area-inset-bottom))] z-20 border-t border-sep bg-bar px-4 pb-[calc(10px+var(--tab-lift,0px))] pt-2 backdrop-blur-xl lg:bottom-0 lg:left-[232px]">
         <div className="mx-auto grid max-w-[680px] gap-1.5">
           <p className="text-center text-caption text-ink2">질문마다 따로 답해요 · 앞 대화는 기억하지 않아요</p>
           <form

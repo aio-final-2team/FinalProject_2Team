@@ -37,3 +37,8 @@
 .buddy-m { display: inline-block; animation: y-float 3s ease-in-out infinite }
 .buddy-m svg { display: block; width: 100%; height: 100% }
 .buddy-m .eyes { transform-box: fill-box; transform-origin: center; animation: y-blink 3.2s ease-in-out infinite }
+/* 보호자 답을 기다릴 때: 로고 링 버디의 민트 방울이 천천히 둥둥 떠다닌다(그림 단위가 커서 값이 크다) */
+@keyframes y-orbit { 0%,100% { transform: translate(0, 0) scale(1) } 25% { transform: translate(10px, -14px) scale(1.06) } 50% { transform: translate(2px, -24px) scale(.96) } 75% { transform: translate(-10px, -12px) scale(1.04) } }
+.buddy-wait { display: inline-block }
+.buddy-wait svg { display: block; width: 100%; height: 100%; overflow: visible }
+.buddy-wait .dot { transform-box: fill-box; transform-origin: center; animation: y-orbit 3.2s ease-in-out infinite }

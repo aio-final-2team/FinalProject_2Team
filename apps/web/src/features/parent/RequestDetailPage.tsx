@@ -1,14 +1,16 @@
 import { useState } from "react";
-import { useParams } from "react-router";
+import { Link, useParams } from "react-router";
 import { TYPE_LABEL, useCancelRequest, useConfirmRequest, usePatchCare, usePostMessage, useRequest, type CareInput } from "@/api/requests";
 import { ApiError } from "@/api/client";
 import { Button } from "@/components/Button";
 import { ConsultSlots } from "./ConsultSlots";
 import { Sheet } from "@/components/Sheet";
-import { Dock, PrimaryButton } from "@/components/Dock";
+import { PrimaryButton } from "@/components/Dock";
+import { Icon } from "@/components/Icon";
+import { BuddyLine, BuddyThinking } from "./chat";
+import { statusTone } from "./parts";
 import { ScreenTop } from "@/components/ScreenTop";
 import { QueryState } from "@/components/QueryState";
-import { fmtDateTime } from "@/domain/datetime";
 import { MemoryCandidates } from "./MemoryCandidates";
 import { useToast } from "@/components/Toast";
 import { term } from "@/domain/wording";
@@ -30,6 +32,14 @@ const hm = (iso: string) => new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/S
 /** P-04 요청 상세: 대화·추가 요청을 먼저 보여 주고 진행 기록은 맨 아래에 둔다. */
 export function RequestDetailPage() {
   const { requestId } = useParams();
+  return <RequestThread requestId={requestId} />;
+}
+
+/**
+ * 요청 하나의 대화(상태바 + 말풍선 + 이어서 말하기). 요청 탭 상세와 유치온 친구 대화가 같이 쓴다.
+ * embedded: 유치온 친구 안에서 보낸 직후 이어 붙일 때. 머리 제목 대신 작은 제목줄을 두고, 아래에 '새로 말하기'를 단다(12/03 성주: 탭을 옮기지 않고 대화 안에서 이어지게).
+ */
+export function RequestThread({ requestId, embedded, onNew }: { requestId?: string; embedded?: boolean; onNew?: () => void }) {
   const q = useRequest(requestId, true);
   const confirm = useConfirmRequest(requestId ?? "");
   const post = usePostMessage(requestId ?? "");
@@ -45,17 +55,21 @@ export function RequestDetailPage() {
   const closed = r?.status === "completed" || r?.status === "rejected";
   const isCare = r?.type === "medication" || r?.type === "pickup";
   const careEditable = isCare && !closed;
+  /* AI가 요청을 정리해 담임에게 넘기기 전(received·classified). 투약·귀가는 AI를 거치지 않으므로 해당 없음 */
+  const thinking = !!r && !isCare && (r.status === "received" || r.status === "classified");
   const canConfirm = r?.type === "complaint" && r.status === "sent_or_booked" && !r.parent_confirmed_at;
   const stepAt: (string | undefined)[] = [r?.created_at];
   for (const t of d?.timeline ?? []) { const k = LABEL_STEP[t.label]; if (k !== undefined && k > 0 && !stepAt[k]) stepAt[k] = t.at; }
 
   return (
-    <div className="mx-auto max-w-[680px] px-4 pb-48">
-      <ScreenTop audience="parent" back={{ to: "/parent/requests", label: "요청" }} title={r?.title ?? "요청"} sub={r ? <>{TYPE_LABEL[r.type] ?? r.type} · <span className="font-bold text-lav">{term(r.status_label)}</span></> : undefined} />
+    <div className={embedded ? "" : "mx-auto max-w-[680px] px-4 pb-[220px] lg:pb-36"}>
+      {embedded
+        ? r && <p className="mt-5 text-center text-caption font-semibold text-ink2">{TYPE_LABEL[r.type] ?? r.type} · {r.title ?? "요청"} · <span className={statusTone(r.status, r.type)}>{term(r.status_label)}</span></p>
+        : <ScreenTop audience="parent" back={{ to: "/parent/requests", label: "요청" }} title={r?.title ?? "요청"} sub={r ? <>{TYPE_LABEL[r.type] ?? r.type} · <span className={`font-bold ${statusTone(r.status, r.type)}`}>{term(r.status_label)}</span></> : undefined} />}
       <QueryState queries={[q]} skeleton={3} errorTitle="이 요청을 불러오지 못했어요">
       {r && (
         <>
-          <ol className="mt-4 grid grid-cols-4 gap-1 rounded-lg bg-card p-3 shadow-card" aria-label="진행 단계">
+          <ol className="sticky top-2 z-10 mt-4 grid grid-cols-4 gap-1 rounded-lg bg-card p-3 shadow-card" aria-label="진행 단계">
             {STEPS.map((name, i) => { const s = i === 2 ? (THIRD[r.type] ?? name) : name; return (
               <li key={s} className="grid justify-items-center gap-1 text-center">
                 <span className={`size-3.5 rounded-full border-2 ${i < step ? "border-accent bg-accent" : i === step ? "border-accent shadow-[0_0_0_3px_var(--tint)]" : "border-fill2"}`} />
@@ -67,17 +81,41 @@ export function RequestDetailPage() {
 
           {!!d!.memory_candidates?.length && <MemoryCandidates items={d!.memory_candidates} />}
 
-          <ul className="mt-4 grid gap-2">
-            {d!.messages.map((m) => (
-              <li key={m.id} className={`max-w-[88%] rounded-2xl px-3 py-2.5 text-callout ${(m.sender_role === undefined ? m.sender_type === "user" : m.sender_role === "parent") ? "ml-auto rounded-br-sm bg-brand-fill text-on-brand" : "rounded-bl-sm bg-card shadow-card"}`}>
-                {m.body}
-              </li>
-            ))}
-          </ul>
+          {/* 대화(12/03 대화 4A·5A): 내 말은 오른쪽 파랑, 선생님 답은 이름 줄, AI가 직접 보낸 안내는 'AI 안내' 표시, 버디는 정해진 안내 문구 */}
+          <div className="mt-4 grid gap-2.5" aria-live="polite">
+            {d!.messages.map((m, k) => {
+              const mine = m.sender_role === undefined ? m.sender_type === "user" : m.sender_role === "parent";
+              const firstMine = mine && d!.messages.findIndex((x) => (x.sender_role === undefined ? x.sender_type === "user" : x.sender_role === "parent")) === k;
+              if (m.sender_type === "system") return <p key={m.id} className="text-center text-caption text-ink2">{m.body}</p>;
+              return (
+                <div key={m.id} className="grid gap-2.5">
+                  {mine ? (
+                    <p className="ml-auto max-w-[80%] whitespace-pre-line rounded-2xl rounded-br-sm bg-brand-fill px-3.5 py-2.5 text-callout leading-relaxed text-on-brand">{m.body}</p>
+                  ) : (
+                    <div className="max-w-[86%]">
+                      <span className="mb-1 block px-1 text-caption font-bold text-ink2">{m.sender_type === "agent" ? "유치온 AI" : m.sender_role === "director" ? "원장님" : "선생님"}</span>
+                      <p className="whitespace-pre-line rounded-2xl rounded-tl-sm border-[1.5px] border-sep bg-card px-3.5 py-2.5 text-callout leading-relaxed">
+                        {m.sender_type === "agent" && <span className="mb-1 mr-1.5 inline-flex h-5 items-center rounded-sm bg-[#FFF4DB] px-1.5 align-[1px] text-caption font-bold text-[#8A5A00] dark:bg-[#3a3322] dark:text-[#f3d38c]">AI 안내</span>}
+                        {m.body}
+                      </p>
+                    </div>
+                  )}
+                  {firstMine && !thinking && <BuddyLine face="done">{isCare ? "선생님께 전했어요. 확인하면 알려 드릴게요." : "선생님께 전했어요. 답이 오면 알려 드릴게요."}</BuddyLine>}
+                </div>
+              );
+            })}
+            {/* 실제로 기다리는 동안만: 접수 직후 AI가 정리해 선생님께 넘기는 중(received·classified), 이어서 쓴 말을 보내는 중 */}
+            {thinking && <BuddyThinking label="선생님께 전하고 있어요" />}
+            {/* 보호자 차례일 때만 기다리는 버디(민트 방울 모션)가 무엇을 하면 되는지 한 줄로 알려 준다 */}
+            {!post.isPending && (canConfirm || r.status === "needs_info") && (
+              <BuddyLine waiting>{canConfirm ? "답을 보시고 아래 ‘확인했어요’를 눌러 주세요." : r.type === "consultation" && d!.consultation ? "아래에서 편한 상담 시간을 골라 주세요." : "선생님이 더 알고 싶은 게 있어요. 아래에 이어서 적어 주세요."}</BuddyLine>
+            )}
+            {post.isPending && <BuddyThinking label="보내고 있어요" />}
+          </div>
 
           {d!.sources && d!.sources.length > 0 && (
-            <div className="mt-3 rounded-lg bg-ok-tint p-3 text-footnote">
-              <b className="text-ok">답변 출처</b>
+            <div className="mt-2 rounded-lg bg-card p-3 text-footnote shadow-card">
+              <b className="text-ink2">답변에 참고한 원 자료</b>
               {d!.sources.map((s, i) => (
                 <p key={i} className="mt-0.5 text-ink">{s.document_title}{s.location ? ` · ${s.location}` : ""}</p>
               ))}
@@ -115,39 +153,28 @@ export function RequestDetailPage() {
 
           {r!.type === "consultation" && d!.consultation && <ConsultSlots requestId={requestId ?? ""} status={r!.status} consultation={d!.consultation} />}
 
-          {!closed && (
-            <label className="mt-5 grid gap-1.5">
-              <span className="px-1 text-callout font-bold text-ink">{r.type === "consultation" ? "상담 요청 내용" : "추가로 전할 내용"}</span>
-              <div className="flex items-end gap-2">
-                <textarea value={text} onChange={(e) => setText(e.target.value)} rows={3} maxLength={2000} placeholder={r.type === "consultation" ? "선생님과 상담하고 싶은 내용을 적어 주세요" : "선생님에게 추가로 알려 줄 내용을 적어 주세요"} className="min-h-24 min-w-0 flex-1 resize-none rounded-xl border-[1.5px] border-line bg-card px-3 py-2.5 text-body outline-none focus:border-accent focus:shadow-[0_0_0_3px_var(--tint)]" />
-                <button
-                  disabled={!text.trim() || post.isPending}
-                  onClick={() => post.mutate(text.trim(), { onSuccess: () => setText(""), onError: () => toast({ kind: "error", title: "답글을 보내지 못했어요", sub: "쓴 내용은 그대로 남아 있어요.\n잠시 뒤 다시 눌러 주세요" }) })}
-                  className="h-12 shrink-0 rounded-lg bg-tint px-4 text-callout font-semibold text-accent-ink transition-transform duration-100 active:scale-[.97] disabled:opacity-50"
-                >
-                  보내기
-                </button>
-              </div>
-            </label>
-          )}
-
-          {canConfirm && (
-            <Dock reason="답을 확인하면 선생님이 마무리해요" reasonIcon="check">
-              <PrimaryButton loading={confirm.isPending} onClick={() => confirm.mutate(undefined, { onSuccess: () => toast({ kind: "ok", title: "확인했다고 알려 드렸어요" }) })}>
-                확인했어요
-              </PrimaryButton>
-            </Dock>
-          )}
-
-          <div className="mb-2 mt-7 px-1 text-footnote font-semibold text-ink2">진행 기록</div>
-          <ol className="grid gap-1.5 rounded-xl bg-card p-3 shadow-card">
-            {d!.timeline.map((t, i) => (
-              <li key={i} className="flex items-center justify-between text-footnote">
-                <span className={i === d!.timeline.length - 1 ? "font-semibold" : "text-ink2"}>{t.label}</span>
-                <time className="text-ink2 tabular-nums">{fmtDateTime(t.at)}</time>
-              </li>
-            ))}
-          </ol>
+          {/* 아래 고정: 민원 확인 버튼 + 이어서 말하기. 끝난 요청은 새로 말하기로 잇는다(previous_request_id) */}
+          <div data-bottom-bar className="glass fixed inset-x-0 bottom-[calc(64px+env(safe-area-inset-bottom))] z-20 border-t border-sep bg-bar px-4 py-2.5 backdrop-blur-xl lg:bottom-0 lg:left-[232px]">
+            <div className="mx-auto grid max-w-[680px] gap-2">
+              {canConfirm && (
+                <>
+                  <p className="flex items-center justify-center gap-1.5 text-footnote font-semibold text-ink2"><Icon name="check" className="size-4" />답을 확인하면 선생님이 마무리해요</p>
+                  <PrimaryButton loading={confirm.isPending} onClick={() => confirm.mutate(undefined, { onSuccess: () => toast({ kind: "ok", title: "확인했다고 알려 드렸어요" }) })}>확인했어요</PrimaryButton>
+                </>
+              )}
+              {embedded && onNew && (
+                <button type="button" onClick={onNew} className="mx-auto flex h-8 items-center gap-1 rounded-full bg-fill px-3 text-footnote font-semibold text-ink active:scale-[.97]"><Icon name="plus" className="size-3.5" />다른 내용 새로 말하기</button>
+              )}
+              {closed ? (
+                <Link to={`/parent/requests/new?type=${r.type}&prev=${r.id}`} className="flex h-11 items-center justify-center gap-1 rounded-full bg-fill text-callout font-semibold text-ink active:scale-[.98]">끝난 요청이에요 · 이어서 새로 말하기<Icon name="chevR" className="size-4" /></Link>
+              ) : (
+                <form className="flex items-end gap-2" onSubmit={(e) => { e.preventDefault(); if (text.trim()) post.mutate(text.trim(), { onSuccess: () => setText(""), onError: () => toast({ kind: "error", title: "보내지 못했어요", sub: "쓴 내용은 그대로 남아 있어요.\n잠시 뒤 다시 눌러 주세요" }) }); }}>
+                  <textarea value={text} onChange={(e) => setText(e.target.value)} rows={1} maxLength={2000} aria-label="이어서 말하기" placeholder={r.type === "consultation" ? "상담하고 싶은 내용을 더 적어 주세요" : "이어서 말하기"} className="max-h-32 min-h-11 min-w-0 flex-1 resize-none rounded-[22px] border-[1.5px] border-line bg-card px-4 py-2.5 text-body outline-none focus:border-accent" />
+                  <button type="submit" aria-label="보내기" disabled={!text.trim() || post.isPending} className="grid size-11 shrink-0 place-items-center rounded-full bg-brand-fill text-on-brand active:scale-95 disabled:opacity-40"><Icon name="chevR" className="size-5 -rotate-90" /></button>
+                </form>
+              )}
+            </div>
+          </div>
         </>
       )}
       </QueryState>

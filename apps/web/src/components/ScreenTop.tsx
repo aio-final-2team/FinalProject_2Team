@@ -18,7 +18,8 @@ export function ScreenTop({ title, sub, back, right }: { title: ReactNode; sub?:
         </div>
       ) : (
         <div className="flex min-h-[52px] items-center justify-between pt-2">
-          <MainLogo className="h-9" />
+          {/* 웹은 옆 메뉴에 로고가 있어 머리에서는 숨긴다(12/03 캐릭터 정리) */}
+          <MainLogo className="h-9 lg:hidden" />
           <div className="flex items-center">
             {right}
           </div>
