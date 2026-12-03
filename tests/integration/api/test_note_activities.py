@@ -470,7 +470,7 @@ def test_note_activity_suggest_keeps_valid_items(client, teacher, suggest_env, m
         assert suggestion_events(suggest_env) == []
         return
     assert response.status_code == 200, response.text
-    assert response.json() == {"activities": [valid], "unused_photo_ids": ids[:1]}
+    assert response.json() == {"activities": [{**valid, "check_note": rules.CHECK_NOTE}], "unused_photo_ids": ids[:1]}
     assert suggestion_events(suggest_env)[0]["activity_count"] == 1
 
 
