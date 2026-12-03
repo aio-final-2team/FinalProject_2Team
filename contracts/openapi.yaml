@@ -7266,6 +7266,13 @@ components:
           type: array
           title: Classroom Ids[]
           default: []
+        classroom_ids:
+          items:
+            type: string
+            format: uuid
+          type: array
+          title: Classroom Ids
+          default: []
         replaces_document_id:
           anyOf:
           - type: string
