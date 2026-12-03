@@ -7,6 +7,7 @@ import guide from "@/assets/brand/buddy-guide.svg";
 import sorry from "@/assets/brand/buddy-sorry.svg";
 import waiting from "@/assets/brand/buddy-waiting.svg";
 import hello from "@/assets/brand/buddy-hello.svg";
+import helloMotion from "@/assets/brand/motion/buddy-motion-hello.svg?raw";
 
 const flat = import.meta.glob("../assets/brand/flat/*.svg", { eager: true, import: "default" }) as Record<string, string>;
 const flatOf = (face: string) => flat[`../assets/brand/flat/buddy-flat-${face}.svg`];
@@ -23,6 +24,16 @@ export type Expression = keyof typeof BUDDY;
 /** small: 32px 이하에서는 유리 광택이 뭉개지므로 평면(flat) 버전을 쓴다 */
 export function Buddy({ face, className = "size-24", small }: { face: Expression; className?: string; small?: boolean }) {
   return <img src={small ? flatOf(face) : BUDDY[face]} alt="" className={className} draggable={false} />;
+}
+
+/**
+ * 움직이는 버디(인사 표정). 학부모 화면에서 대화 입구 한 곳에만 쓴다(12/03 성주: 폰은 가운데 탭, 웹은 옆 메뉴 '유치온 친구').
+ * 같은 그림이 한 화면에 둘(숨은 탭 바 포함) 있어도 그라데이션이 안 깨지게 id에 고유 꼬리를 붙인다.
+ */
+export function BuddyMotion({ className = "size-14" }: { className?: string }) {
+  const uid = useId().replace(/[^a-zA-Z0-9]/g, "");
+  const html = helloMotion.replace(/id="([^"]+)"/g, `id="$1-${uid}"`).replace(/url\(#([^)]+)\)/g, `url(#$1-${uid})`);
+  return <span aria-hidden className={`buddy-m ${className}`} dangerouslySetInnerHTML={{ __html: html }} />;
 }
 
 /** '온' 심볼: 교사·원장 화면에서만 쓴다. 눈과 눈동자를 나눠 깜빡임·훑기 모션을 줄 수 있다. */

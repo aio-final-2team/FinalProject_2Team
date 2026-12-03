@@ -32,3 +32,8 @@
 .sym-closed .eye { transform: scaleY(.12); animation: y-close .6s ease-out both, y-breathe 3s ease-in-out .7s infinite }
 .m-dot { animation: y-dot 1.1s ease-in-out infinite }
 .skel { background: linear-gradient(90deg, var(--fill) 0%, var(--fill2) 50%, var(--fill) 100%); background-size: 200% 100%; animation: y-shimmer 1.4s ease-in-out infinite }
+
+/* 버디 모션(에셋 motion/*.svg: body·eyes·mouth 묶음). 몸은 떠오르고 눈은 깜빡인다. 움직임 줄이기 설정이면 index.css가 멈춘다 */
+.buddy-m { display: inline-block; animation: y-float 3s ease-in-out infinite }
+.buddy-m svg { display: block; width: 100%; height: 100% }
+.buddy-m .eyes { transform-box: fill-box; transform-origin: center; animation: y-blink 3.2s ease-in-out infinite }

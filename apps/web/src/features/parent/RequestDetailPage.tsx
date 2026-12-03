@@ -19,6 +19,14 @@ const THIRD: Record<string, string> = { consultation: "예약", medication: "처
 /** 요청 상태 → 진행 단계 (디자인 시스템 7.12 가로 점 단계). escalated면 2단계 이름이 '원장님 확인' */
 const STEP_OF: Record<string, number> = { received: 0, classified: 0, needs_info: 1, assigned: 1, awaiting_review: 1, escalated: 1, on_hold: 1, approved: 1, sent_or_booked: 2, completed: 3, rejected: 3 };
 
+/** 서버 진행 기록(timeline)의 학부모용 문구 → 단계. 단계마다 처음 닿은 시각을 상태바 아래에 쓴다 */
+const LABEL_STEP: Record<string, number> = {
+  "접수됨": 0, "정보가 더 필요해요": 1, "시간을 골라 주세요": 1, "선생님께 전달됨": 1, "선생님 확인 중": 1, "원장님 확인 중": 1, "담당 선생님 배정 중": 1,
+  "확인이 늦어지고 있어요": 1, "선생님 확인 대기": 0, "선생님 확인 완료": 1, "답변 도착": 2, "예약 확정": 2, "확인함 · 선생님이 마무리하고 있어요": 2,
+  "투약 완료": 3, "인계 완료": 3, "완료": 3, "처리할 수 없는 요청이에요": 3, "취소함": 3,
+};
+const hm = (iso: string) => new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(iso));
+
 /** P-04 요청 상세: 대화·추가 요청을 먼저 보여 주고 진행 기록은 맨 아래에 둔다. */
 export function RequestDetailPage() {
   const { requestId } = useParams();
@@ -38,6 +46,8 @@ export function RequestDetailPage() {
   const isCare = r?.type === "medication" || r?.type === "pickup";
   const careEditable = isCare && !closed;
   const canConfirm = r?.type === "complaint" && r.status === "sent_or_booked" && !r.parent_confirmed_at;
+  const stepAt: (string | undefined)[] = [r?.created_at];
+  for (const t of d?.timeline ?? []) { const k = LABEL_STEP[t.label]; if (k !== undefined && k > 0 && !stepAt[k]) stepAt[k] = t.at; }
 
   return (
     <div className="mx-auto max-w-[680px] px-4 pb-48">
@@ -50,6 +60,7 @@ export function RequestDetailPage() {
               <li key={s} className="grid justify-items-center gap-1 text-center">
                 <span className={`size-3.5 rounded-full border-2 ${i < step ? "border-accent bg-accent" : i === step ? "border-accent shadow-[0_0_0_3px_var(--tint)]" : "border-fill2"}`} />
                 <span className={`text-caption ${i === step ? "font-bold text-ink" : "text-ink2"}`}>{i === 1 && r.status === "escalated" ? "원장님 확인" : s}</span>
+                {i <= step && stepAt[i] && <time className="-mt-0.5 text-caption tabular-nums text-ink2">{hm(stepAt[i]!)}</time>}
               </li>
             ); })}
           </ol>
@@ -121,7 +132,7 @@ export function RequestDetailPage() {
           )}
 
           {canConfirm && (
-            <Dock>
+            <Dock reason="답을 확인하면 선생님이 마무리해요" reasonIcon="check">
               <PrimaryButton loading={confirm.isPending} onClick={() => confirm.mutate(undefined, { onSuccess: () => toast({ kind: "ok", title: "확인했다고 알려 드렸어요" }) })}>
                 확인했어요
               </PrimaryButton>
