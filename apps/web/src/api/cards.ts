@@ -64,7 +64,7 @@ const cardFromItem = (item: CardItem, filter: InboxFilter): Card => ({
   check: item.check ? { passed: item.check.passed, note: item.check.issue_count ? `확인 항목 ${item.check.issue_count}개` : undefined } : undefined,
   repeatCount: item.repeat_count ?? undefined, escalated: item.risk_level === "urgent" || item.kind === "director_report",
   assignee: item.assignee ? { id: item.assignee.id, name: item.assignee.display_name } : undefined,
-  assigned: !!item.assignee, slots: item.parent_choice_count ? [] : undefined, history: [],
+  assigned: !!item.assignee, slots: item.parent_choice_count ? [] : undefined, parentChoiceCount: item.parent_choice_count ?? undefined, history: [],
   intent: item.intent ?? undefined,
 });
 
