@@ -95,7 +95,7 @@ export function SignupFlow() {
 
   if (step === "code")
     return (
-      <AccountShell step="2 / 3" title="인증번호를 입력해 주세요" sub={`${showPhone(phone)}로 보낸 6자리예요.`} back={{ onClick: () => { setStep("phone"); setErr(""); }, label: "번호 바꾸기" }}>
+      <AccountShell step="2 / 3" title="인증번호를 입력해 주세요" sub={`${showPhone(phone)}로 보낸 6자리예요.`} back={{ onClick: () => { setStep("phone"); setErr(""); }, label: "이전" }}>
         <form className="grid gap-4" onSubmit={(e) => { e.preventDefault(); if (code.length === 6) check(); }}>
           {dev && <DevNote>시연 서버라 문자가 가지 않아요. 인증번호는 <b className="tabular-nums">{dev}</b>예요.</DevNote>}
           <Field label="인증번호">

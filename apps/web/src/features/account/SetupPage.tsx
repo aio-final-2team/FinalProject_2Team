@@ -4,7 +4,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { addChild, assignStaff, createClassroom } from "@/api/account";
 import { useTeachers } from "@/api/staff";
 import { useChildren } from "@/api/notes";
-import { PrimaryButton, SubButton } from "@/components/Dock";
+import { LinkButton, PrimaryButton, SubButton } from "@/components/Dock";
 import { ScreenTop } from "@/components/ScreenTop";
 import { useToast } from "@/components/Toast";
 import { useKnownClassrooms, type KnownClass } from "./classrooms";
@@ -21,7 +21,7 @@ export function SetupPage() {
   const [open, setOpen] = useState<string | null>(null);
   return (
     <div className="mx-auto max-w-[680px] px-4 pb-10">
-      <ScreenTop back={{ to: "/director/overview", label: "현황" }} title="원 준비" sub="반을 만들고 담임 선생님과 아이를 넣어요." />
+      <ScreenTop back={{ to: "/director/overview", label: "홈" }} title="원 준비" sub="반을 만들고 담임 선생님과 아이를 넣어요." />
       <NewClass onMade={(c) => { add(c); setOpen(c.id); }} />
       <h2 className="mb-2 mt-6 px-1 text-footnote font-semibold text-ink2">우리 원의 반</h2>
       {classes.length === 0 ? (
@@ -34,9 +34,7 @@ export function SetupPage() {
         </div>
       )}
       <div className="mt-6 grid gap-2">
-        <Link to="/director/invites" className="flex h-[52px] items-center justify-center rounded-md bg-tint text-body font-semibold text-accent-ink">
-          선생님·보호자 초대하기
-        </Link>
+        <LinkButton to="/director/invites" tone="tint">선생님·보호자 초대하기</LinkButton>
       </div>
     </div>
   );

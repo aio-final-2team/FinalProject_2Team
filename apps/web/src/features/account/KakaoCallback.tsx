@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { kakaoLink, kakaoLogin } from "@/api/account";
 import { HOME, useSession } from "@/app/session";
+import { LinkButton } from "@/components/Dock";
 import { useToast } from "@/components/Toast";
 import { AccountShell, FormError, errMsg } from "./ui";
 import { kakaoIntent } from "./kakao";
@@ -52,9 +53,7 @@ export function KakaoCallback() {
       {err ? (
         <>
           <FormError>{err}</FormError>
-          <Link to="/login" className="grid h-[52px] place-items-center rounded-md bg-brand-fill text-callout font-semibold text-on-brand">
-            로그인으로 돌아가기
-          </Link>
+          <LinkButton to="/login">로그인으로 돌아가기</LinkButton>
           <p className="text-center text-footnote text-ink2">
             처음이라면 · <Link to="/signup" className="font-semibold text-accent-ink">휴대폰 번호로 가입하기</Link>
           </p>
