@@ -309,3 +309,43 @@ def test_handoff_matches_original_answer_with_fake_model(question, reply, expect
     # 근거 없음·충돌 인계는 글을 비운다(검사만 못 넘은 초안과 다르다).
     assert answer["text"] == ("" if answer.get("handoff") else original["text"])
     assert "evidence" not in graph.get_state(config).values
+
+
+NO_EVIDENCE_DRAFT = {"text": "자료에서 확인되지 않아 선생님 확인이 필요해요.", "evidence": [], "no_evidence": True,
+                     "conflict": False, "partial": False,
+                     "teacher_note": "[TEST] '12월 행사 안내'를 찾아봤는데 소풍 준비물은 없었어요."}
+
+
+def test_no_evidence_handoff_carries_ai_reason_and_checked_honest_reply():
+    honest = "[TEST] 자료에서 확인하지 못했어요. 선생님이 확인한 뒤 알려 드릴게요."
+    state, answer = captured_answer(write=lambda _: {"draft": {**NO_EVIDENCE_DRAFT, "honest_text": honest}},
+                                    check=lambda _: pytest.fail("근거 없는 글은 작성 단계에서 이미 검사를 거쳐요"))
+    assert state["handoff_reason"] == "no_evidence" and answer["text"] == honest
+    assert answer["check_result"]["issues"] == [{"field": "출처", "problem": NO_EVIDENCE_DRAFT["teacher_note"]}]
+
+
+def broken(_):
+    raise RuntimeError("[TEST] 오류")
+
+
+@pytest.mark.parametrize("steps", [
+    {"write": lambda _: {"draft": dict(NO_EVIDENCE_DRAFT)}},                                    # 근거 없음(AI 사정)
+    {"write": lambda _: {"draft": {**NO_EVIDENCE_DRAFT, "teacher_note": ""}}},                  # 근거 없음(사정 없음)
+    {"write": lambda _: {"draft": {**NO_EVIDENCE_DRAFT, "no_evidence": False, "conflict": True}}},  # 자료 충돌
+    {"write": lambda _: {"draft": dict(MISQUOTED_DRAFT)}},                                      # 인용 불일치
+    {"write": broken},                                                                           # 작성 실패
+    {"search": broken, "write": lambda _: {"draft": dict(GOOD_DRAFT)}},                         # 검색 실패
+    {"write": lambda _: {"draft": dict(GOOD_DRAFT)}, "check": broken},                          # 검사 실패
+    {"write": lambda _: {"draft": dict(GOOD_DRAFT)},
+     "check": lambda _: {"passed": False, "issues": [{"field": "날짜", "problem": "[TEST] 날짜"}]}},  # 검사 한도
+])
+def test_no_handoff_card_is_left_without_both_text_and_reason(steps):
+    captured = []
+    graph = build_graph(InMemorySaver(), lambda _: "inquiry",
+                        lambda _id, _route, answer, _fields: captured.append(answer) or "card-1",
+                        lambda _: "done", **{"search": lambda _: [1], **steps})
+    graph.invoke({"request_id": "request-1"}, {"configurable": {"thread_id": "request-1"}})
+    answer = captured[0]
+    assert answer["handoff"] and answer["check_result"]["passed"] is False
+    problems = [item["problem"] for item in answer["check_result"]["issues"]]
+    assert problems and all(isinstance(problem, str) and problem.strip() for problem in problems)

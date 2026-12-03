@@ -41,11 +41,12 @@ def test_collaboration_matches_original_card_on_conflict_and_missing_evidence(
     monkeypatch.setattr(runner, "settings", replace(runner.settings,
         request_agent="app.modules.requests.graph_agent:run_request"))
     old_card, old_evidence, _ = create_card(db_client, body)
-    assert [role for role, _ in Writer.calls] == (["DOCUMENT"] if expected_problem else ["DOCUMENT", "CHECKER"])
+    roles = ["DOCUMENT"] if conflict else ["DOCUMENT", "CHECKER"]  # 근거 없이 쓴 답도 검사 AI를 한 번 거쳐요
+    assert [role for role, _ in Writer.calls] == roles
     enable_graph(monkeypatch)
     Writer.calls = []
     new_card, new_evidence, _ = create_card(db_client, body)
-    assert [role for role, _ in Writer.calls] == (["DOCUMENT"] if expected_problem else ["DOCUMENT", "CHECKER"])
+    assert [role for role, _ in Writer.calls] == roles
     assert len(old_evidence) == len(new_evidence) == len(citations)
     assert [(item["quote"], item["score"]) for item in old_evidence] == [
         (item["quote"], item["score"]) for item in new_evidence]
@@ -53,7 +54,7 @@ def test_collaboration_matches_original_card_on_conflict_and_missing_evidence(
     assert old_card["check_result"] == new_card["check_result"]
     assert old_card["draft"].get("conflict") is conflict
     if expected_problem:
-        assert old_card["draft"]["text"] == new_card["draft"]["text"] == ""
+        assert old_card["draft"]["text"] == new_card["draft"]["text"] == ("" if conflict else "[TEST] 모델 초안")
         assert old_card["check_result"]["issues"] == [{"field": "출처", "problem": expected_problem}]
 
 

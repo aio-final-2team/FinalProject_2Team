@@ -2,7 +2,7 @@
 
 requests.message가 카드를 빈 초안(앞 답은 previous_text)으로 되돌려 커밋한 뒤 처음 초안과 같은 일꾼(jobs.dispatch)으로 넘겨요.
 처음 초안(agent_stub.run_request)처럼 공공 API·모델은 트랜잭션 밖에서 부르고 저장만 짧은 트랜잭션에서 해요.
-다시 쓴 글이 없거나 실패했거나, 그새 카드가 바뀌었으면(담임이 손댐·새 글로 다시 열림) 빈 초안 그대로 둬요.
+다시 쓴 글이 없어도(근거 없음·충돌·실패) 왜 비었는지 사정(check_result)은 카드에 남겨요. 그새 카드가 바뀌었으면(담임이 손댐·새 글로 다시 열림) 그대로 둬요.
 승인 막기·사람 확인은 그대로예요. 카드는 pending으로 담임 확인을 기다려요.
 """
 
@@ -53,7 +53,7 @@ def redraft_request(request_id):
 
 
 def _redraft(request_id):
-    from agents.graphs.answer import gather_on
+    from agents.graphs.answer import card_text, gather_on
     from app.modules.documents.answer import answer_for_request, graph_enabled, save_evidence
     from app.modules.documents.public_sources import attach_law_evidence, prefetch_public, question_forecast
 
@@ -73,14 +73,18 @@ def _redraft(request_id):
                                  risk_category=req["risk_category"])
     forecast = question_forecast(req["org_id"], dialogue, today) if req["type"] == "inquiry" and not gather_on() else None
     answer = answer_for_request({**req, "body": dialogue, "created_at": last_at}, forecast=forecast)
-    if (answer["no_evidence"] and not answer.get("partial")) or answer["conflict"] or not answer["text"].strip():
-        return  # 근거 없음·충돌·실패는 처음 초안처럼 글 없는 카드예요. 빈 초안 그대로 둬요
+    reply = card_text(answer)  # 처음 초안과 같은 규칙이에요. 글이 없어도 사정(check_result)은 저장해요
     with transaction() as connection:
         row = connection.execute(text("SELECT * FROM cards WHERE id=:id FOR UPDATE"), {"id": card["id"]}).mappings().one()
         if row["version"] != card["version"] or not _reopened(row):
             return  # 그새 담임이 손댔거나 새 글로 다시 열렸어요. 나중 실행이 맡아요
+        if not reply:
+            # 실을 글이 없어요. 담임이 쓰고 있을 수 있으니 판(version)은 그대로 두고, 왜 비었는지만 남겨요.
+            connection.execute(text("UPDATE cards SET check_result=CAST(:check AS jsonb) WHERE id=:id"),
+                               {"id": row["id"], "check": json.dumps(answer.get("check_result"))})
+            return
         draft = {**{k: v for k, v in row["draft"].items() if k not in STALE_KEYS},
-                 "text": answer["text"], "no_evidence": answer["no_evidence"], "conflict": answer["conflict"]}
+                 "text": reply, "no_evidence": answer["no_evidence"], "conflict": answer["conflict"]}
         saved = dict(connection.execute(text("""
             UPDATE cards SET draft=CAST(:draft AS jsonb),check_result=CAST(:check AS jsonb),version=version+1,
                 updated_at=clock_timestamp() WHERE id=:id RETURNING *

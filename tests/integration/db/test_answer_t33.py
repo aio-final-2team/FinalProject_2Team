@@ -170,9 +170,10 @@ def teacher_headers():
     return {"Authorization": "Bearer " + issue_token(users.get_user(seed.TEACHER))}
 
 
-def assert_empty_draft_card(db_client, card):
-    """근거 없음·충돌 카드는 초안이 비어 있고, 일반 승인은 막히고, 직접 쓴 글만 발송된다."""
-    assert card["draft"]["text"] == ""
+def assert_empty_draft_card(db_client, card, draft_text=""):
+    """근거 없음·충돌 카드는 사정(출처 지적)이 같이 가고, 일반 승인은 막히고, 직접 쓴 글만 발송된다.
+    글은 충돌이면 비고, 근거 없음이면 검사 AI를 거친 솔직한 답(draft_text)만 실린다."""
+    assert card["draft"]["text"] == draft_text
     assert [issue["field"] for issue in card["check_result"]["issues"]] == ["출처"]
     url = f"/api/v1/cards/{card['id']}/decisions"
     blocked = db_client.post(url, headers=teacher_headers(), json={"version": card["version"], "decision": "approve"})
@@ -188,12 +189,20 @@ def assert_empty_draft_card(db_client, card):
     assert not any("자료에서 확인되지 않아" in body for body in bodies)
 
 
-def test_no_evidence_still_goes_to_teacher(db_client, seeded_db, monkeypatch):
-    setup_graph(seeded_db, monkeypatch, {"text": "추측", "evidence": [], "no_evidence": True, "conflict": False})
+@pytest.mark.parametrize("checked", [True, False])
+def test_no_evidence_still_goes_to_teacher(db_client, seeded_db, monkeypatch, checked):
+    """근거가 없어도 빈 카드만 가지 않아요. AI가 쓴 사정이 같이 가고, 솔직한 답은 검사 AI가 통과시킬 때만 실려요."""
+    honest = "[TEST] 자료에서 확인하지 못했어요. 선생님이 확인한 뒤 알려 드릴게요."
+    note = "[TEST] '겨울방학 안내'를 찾아봤는데 방과후 운영 여부는 없었어요."
+    setup_graph(seeded_db, monkeypatch, {"text": honest, "evidence": [], "no_evidence": True, "conflict": False,
+                                         "teacher_note": note})
+    monkeypatch.setattr(Writer, "checker_answer", None if checked else {
+        "passed": False, "issues": [{"field": "출처", "problem": "[TEST] 자료에 없는 말이 있어요."}]})
     card, evidence, messages = create_card(db_client, "겨울방학 방과후 운영하나요?")
     assert card["assignee_id"] == seed.TEACHER and card["draft"]["no_evidence"] and not evidence
     assert messages == 1
-    assert_empty_draft_card(db_client, card)
+    assert card["check_result"]["issues"] == [{"field": "출처", "problem": note}]
+    assert_empty_draft_card(db_client, card, honest if checked else "")
 
 
 def test_conflict_card_has_no_draft_text(db_client, seeded_db, monkeypatch):

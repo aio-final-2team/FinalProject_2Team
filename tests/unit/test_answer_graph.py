@@ -537,3 +537,80 @@ def test_record_evidence_stays_in_card_draft_and_is_never_saved_answer(monkeypat
     monkeypatch.setattr(saved_answers.embedding, "enabled", lambda: True)
     monkeypatch.setattr(saved_answers, "transaction", lambda: pytest.fail("저장하면 안 돼요"))
     saved_answers.remember_answer(None, card, {"type": "inquiry"}, {"text": "[TEST]"})
+
+
+# 빈 칸 초안 없애기: 답을 다 못 써도 AI가 쓴 사정(teacher_note)과, 검사를 거친 솔직한 답이 카드로 간다.
+NOTE = "[TEST] '11월 가정통신문'과 '12월 행사 안내'를 찾아봤는데 소풍 준비물은 어디에도 없었어요."
+HONEST = "[TEST] 소풍 준비물은 자료에서 확인하지 못했어요. 선생님이 확인한 뒤 알려 드릴게요."
+
+
+def no_evidence_reply(**extra):
+    return {"text": HONEST, "evidence": [], "no_evidence": True, "conflict": False, "teacher_note": NOTE, **extra}
+
+
+def test_no_evidence_card_gets_checked_honest_reply_and_ai_written_reason():
+    from agents.graphs.answer import card_text
+    checker = Checker()
+    result = draft_answer("소풍 준비물이 뭐예요?", search, Writer(no_evidence_reply()), checker, reply_card=True)
+    assert result["no_evidence"] and card_text(result) == HONEST
+    assert result["check_result"] == {"passed": False, "issues": [{"field": "출처", "problem": NOTE}], "attempt": 1}
+    # 검사 AI에게는 '솔직한 답'이라는 사정을 알리고 그 글을 보여 준다
+    assert checker.calls == 1 and checker.payloads[0]["draft"] == HONEST and checker.payloads[0]["no_evidence"] is True
+    assert "솔직하게" in checker.system
+
+
+def test_no_evidence_reply_that_checker_rejects_is_not_shown_but_reason_stays():
+    from agents.graphs.answer import card_text
+    made_up = no_evidence_reply(text="[TEST] 소풍 준비물은 도시락과 돗자리예요.")
+    result = draft_answer("소풍 준비물이 뭐예요?", search, Writer(made_up),
+                          Checker([{"passed": False, "issues": [issue("출처")]}]), reply_card=True)
+    assert card_text(result) == "" and "honest_text" not in result and "unchecked_reply" not in result
+    assert result["check_result"]["issues"] == [{"field": "출처", "problem": NOTE}]
+
+
+def test_conflict_card_stays_blank_with_ai_written_difference():
+    from agents.graphs.answer import card_text
+    note = "[TEST] '겨울방학 안내'는 12월 24일부터, '학사 일정'은 12월 26일부터라고 적혀 있어요."
+    reply = {"text": "자료마다 달라요.", "evidence": [{"chunk_id": 1, "quote": "12월 24일부터"}],
+             "no_evidence": False, "conflict": True, "teacher_note": note}
+    result = draft_answer("겨울방학 언제부터", search, Writer(reply), Checker(), reply_card=True)
+    assert result["conflict"] and card_text(result) == ""
+    assert result["check_result"]["issues"] == [{"field": "출처", "problem": note}]
+
+
+def test_reason_falls_back_to_plain_fact_and_is_masked_and_capped():
+    silent = draft_answer("소풍", search, Writer(no_evidence_reply(teacher_note="")), Checker())
+    assert silent["check_result"]["issues"][0]["problem"] == "자료에서 근거를 찾지 못했어요."
+    long = draft_answer("소풍", search, Writer(no_evidence_reply(teacher_note="담임 010-1234-5678 " + "가" * 400)),
+                        Checker())
+    problem = long["check_result"]["issues"][0]["problem"]
+    assert "010-1234-5678" not in problem and len(problem) <= 300
+
+
+def test_staff_question_does_not_spend_a_check_on_an_honest_reply():
+    checker = Checker()
+    result = draft_answer("소풍", search, Writer(no_evidence_reply()), checker)
+    assert checker.calls == 0 and "honest_text" not in result
+
+
+@pytest.mark.parametrize("search_fn,writer,fact", [
+    (lambda kind, _: [], Writer(no_evidence_reply()), "하나도 찾지 못했어요"),
+    (lambda kind, _: (_ for _ in ()).throw(RuntimeError("[TEST]")), Writer(no_evidence_reply()), "찾는 중에 오류"),
+    (search, Writer(ModelError("[TEST] 작성 오류")), "쓰는 중에 오류"),
+])
+def test_cards_without_an_ai_answer_say_what_happened(search_fn, writer, fact):
+    result = draft_answer("소풍 준비물", search_fn, writer, Checker(), reply_card=True)
+    assert fact in result["check_result"]["issues"][0]["problem"]
+
+
+@pytest.mark.parametrize("draft,expected", [
+    ({"text": "[TEST] 답", "no_evidence": False, "conflict": False}, "[TEST] 답"),
+    ({"text": NO_ANSWER, "no_evidence": True, "conflict": False}, ""),
+    ({"text": NO_ANSWER, "no_evidence": True, "conflict": False, "unchecked_reply": "[TEST] 검사 전"}, ""),
+    ({"text": NO_ANSWER, "no_evidence": True, "conflict": False, "honest_text": HONEST}, HONEST),
+    ({"text": NO_ANSWER, "no_evidence": False, "conflict": True, "honest_text": HONEST}, ""),
+    ({"text": "[TEST] 일부 답", "no_evidence": True, "partial": True, "conflict": False}, "[TEST] 일부 답"),
+])
+def test_card_text_is_the_one_rule_for_what_reaches_the_card(draft, expected):
+    from agents.graphs.answer import card_text
+    assert card_text(draft) == expected

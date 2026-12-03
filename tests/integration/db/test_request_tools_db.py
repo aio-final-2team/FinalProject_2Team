@@ -219,12 +219,14 @@ def test_follow_up_redraft_that_only_fails_check_is_saved_with_issues(db_client,
     assert after["check_result"] == {"passed": False, "issues": [issue], "attempt": 3}
 
 
-def test_follow_up_redraft_failure_leaves_empty_card(db_client, seeded_db, monkeypatch):
+def test_follow_up_redraft_failure_leaves_empty_card_with_the_reason(db_client, seeded_db, monkeypatch):
     card, _ = sent_inquiry(db_client, seeded_db, monkeypatch)
     Writer.answer = ModelError("[TEST] 작성 실패")
     after, _ = follow_up(db_client, card)
     assert after["draft"]["text"] == "" and after["draft"]["previous_text"] == "[TEST] 지난번 회신"
-    assert after["check_result"] is None and after["version"] == card["version"] + 1
+    # 글은 비어도 왜 비었는지는 남기고, 담임이 쓰는 중일 수 있어 판은 더 올리지 않아요
+    assert after["check_result"]["passed"] is False and after["check_result"]["issues"][0]["problem"].strip()
+    assert after["version"] == card["version"] + 1
 
 
 class DayWeather(FakeWeather):
