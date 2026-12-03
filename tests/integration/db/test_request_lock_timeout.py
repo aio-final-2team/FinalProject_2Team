@@ -118,7 +118,7 @@ def test_answer_models_run_outside_request_row_lock(db_client, seeded_db, monkey
     assert {trace for _, trace in traces} == {"[TEST]-y065-trace"}
 
 
-def test_ai_timeout_hands_off_empty_card_and_drops_late_draft(db_client, seeded_db, monkeypatch):
+def test_ai_timeout_hands_off_empty_card_then_fills_untouched_card_with_late_draft(db_client, seeded_db, monkeypatch):
     entered, release, finished = threading.Event(), threading.Event(), threading.Event()
 
     def hold(role):
@@ -145,11 +145,16 @@ def test_ai_timeout_hands_off_empty_card_and_drops_late_draft(db_client, seeded_
     assert handoff_reasons(seeded_db, request_id) == ["ai_timeout"]
 
     release.set()
-    assert finished.wait(10)  # 늦게 끝난 실행은 저장 전 재확인에서 버려진다
+    assert finished.wait(10)  # 아무도 손대지 않은 빈 카드라, 늦게 온 초안을 버리지 않고 채운다
     [late] = cards_of(seeded_db, request_id)
-    assert late["id"] == card["id"] and not late["draft"].get("text")
+    assert late["id"] == card["id"] and late["draft"]["text"] == "[TEST] 자료 확인 답"
+    assert late["check_result"]["passed"] is True and late["version"] == card["version"] + 1
     with seeded_db.connect() as connection:
         assert connection.scalar(text("SELECT status FROM requests WHERE id=:id"), {"id": request_id}) == "awaiting_review"
+        assert connection.scalar(text("SELECT count(*) FROM card_evidence WHERE card_id=:id"), {"id": card["id"]}) == 1
+        assert connection.scalar(text("""
+            SELECT count(*) FROM events WHERE request_id=:id AND action='drafted' AND detail->>'late'='true'
+        """), {"id": request_id}) == 1
 
 
 @pytest.mark.parametrize("decision", ["edit_approve", "reject"])

@@ -5,6 +5,7 @@ from typing import Annotated, TypedDict
 from langgraph.graph import END, START, StateGraph
 from langgraph.types import Send, interrupt
 
+from agents.graphs.answer import CHECK_FAILED, MISQUOTED, REQUOTE, kept_text
 from agents.graphs.request import ROUTES
 
 MAX_REWRITES = 2
@@ -28,6 +29,7 @@ class CollaborationState(TypedDict, total=False):
     draft_no_evidence: bool
     draft_conflict: bool
     draft_partial: bool
+    draft_misquoted: bool
     skip_draft: bool
 
 
@@ -71,15 +73,20 @@ def build_graph(checkpointer, route_request, prepare_card, card_status,
             return {"parallel": {"memory_failed": True}}
 
     def after_write(state):
-        return "handoff" if (state["parallel"].get("search_failed")
-                             or (state.get("draft_no_evidence") and not state.get("draft_partial"))
+        if state["parallel"].get("search_failed"):
+            return "handoff"
+        # 근거는 있다고 했는데 인용문이 글자 그대로가 아니면, 남은 횟수 안에서 다시 쓰게 한다(문의 답변 그래프와 같은 규칙).
+        if state.get("draft_misquoted") and state.get("attempt", 0) < MAX_REWRITES:
+            return "return_to_document"
+        return "handoff" if ((state.get("draft_no_evidence") and not state.get("draft_partial"))
                              or state.get("draft_conflict")) else "checker"
 
     def document_write(state):
         if state["parallel"].get("search_failed"):
             return {"draft_no_evidence": True}
         if write is None:
-            return {"draft_no_evidence": False, "draft_conflict": False, "draft_partial": False}
+            return {"draft_no_evidence": False, "draft_conflict": False, "draft_partial": False,
+                    "draft_misquoted": False}
         try:
             result = write({**state, "parallel": {**state["parallel"],
                                                     "chunks": work["chunks"],
@@ -87,11 +94,16 @@ def build_graph(checkpointer, route_request, prepare_card, card_status,
                                                     "memory_failed": state["parallel"].get("memory_failed", False)},
                             "issues": work["issues"]})
             work["draft"] = result.get("draft", {})
+            misquoted = bool(work["draft"].get("misquoted"))
+            if misquoted:
+                work["issues"] = [REQUOTE]
             return {"draft_no_evidence": bool(work["draft"].get("no_evidence")),
                     "draft_conflict": bool(work["draft"].get("conflict")),
-                    "draft_partial": bool(work["draft"].get("partial"))}
+                    "draft_partial": bool(work["draft"].get("partial")),
+                    "draft_misquoted": misquoted}
         except Exception:
-            return {"draft_no_evidence": True, "draft_partial": False, "handoff_reason": "write_failed"}
+            return {"draft_no_evidence": True, "draft_partial": False, "draft_misquoted": False,
+                    "handoff_reason": "write_failed"}
 
     def checker(state):
         if check is None:
@@ -107,7 +119,7 @@ def build_graph(checkpointer, route_request, prepare_card, card_status,
             return {"passed": result["passed"],
                     "attempt": result.get("attempt", state.get("attempt", 0))}
         except Exception:
-            work["issues"] = [{"field": "출처", "problem": "검사하지 못했어요."}]
+            work["issues"] = [{"field": "출처", "problem": CHECK_FAILED}]
             return {"passed": False, "attempt": MAX_REWRITES, "handoff_reason": "check_failed"}
 
     def after_check(state):
@@ -129,17 +141,6 @@ def build_graph(checkpointer, route_request, prepare_card, card_status,
     def handoff(state):
         draft = work["draft"]
         issues = work["issues"]
-        if draft and (state.get("draft_no_evidence") or state.get("draft_conflict")):
-            problem = "자료끼리 내용이 달라요." if state.get("draft_conflict") else "자료에서 근거를 찾지 못했어요."
-            issues = [{"field": "출처", "problem": problem}]
-        work["answer"] = {"text": "", "evidence": draft.get("evidence", []),
-                          "no_evidence": draft.get("no_evidence", True),
-                          "partial": draft.get("partial", False),
-                          "handoff": True, "conflict": draft.get("conflict", False),
-                          "check_result": {"passed": False, "issues": issues,
-                                           "attempt": state.get("attempt", 0) + 1,
-                                           **({"memory_unavailable": True}
-                                              if state.get("parallel", {}).get("memory_failed") else {})}}
         reason = state.get("handoff_reason")
         if not reason:
             if state.get("parallel", {}).get("search_failed"):
@@ -147,9 +148,23 @@ def build_graph(checkpointer, route_request, prepare_card, card_status,
             elif state.get("draft_conflict"):
                 reason = "conflict"
             elif state.get("draft_no_evidence"):
-                reason = "no_evidence"
+                reason = "misquoted" if state.get("draft_misquoted") else "no_evidence"
             else:
                 reason = "check_limit"
+        if draft and (state.get("draft_no_evidence") or state.get("draft_conflict")):
+            problem = ("자료끼리 내용이 달라요." if state.get("draft_conflict")
+                       else MISQUOTED if reason == "misquoted" else "자료에서 근거를 찾지 못했어요.")
+            issues = [{"field": "출처", "problem": problem}]
+        # 검사만 못 넘은 초안(검사 한도·검사 실패)은 지우지 않는다. 담임이 지적을 보고 고쳐서 보낸다.
+        text = kept_text(draft, issues) if reason in ("check_limit", "check_failed") else ""
+        work["answer"] = {"text": text, "evidence": draft.get("evidence", []),
+                          "no_evidence": draft.get("no_evidence", True),
+                          "partial": draft.get("partial", False),
+                          "handoff": True, "conflict": draft.get("conflict", False),
+                          "check_result": {"passed": False, "issues": issues,
+                                           "attempt": state.get("attempt", 0) + 1,
+                                           **({"memory_unavailable": True}
+                                              if state.get("parallel", {}).get("memory_failed") else {})}}
         return {"handoff": True, "handoff_reason": reason}
 
     def prepare(state):
@@ -178,7 +193,8 @@ def build_graph(checkpointer, route_request, prepare_card, card_status,
     builder.add_edge("docs_search", "document_write")
     builder.add_edge("memory_load", "document_write")
     builder.add_edge("memory_consultation", "prepare_card")
-    builder.add_conditional_edges("document_write", after_write, {"checker": "checker", "handoff": "handoff"})
+    builder.add_conditional_edges("document_write", after_write, {"checker": "checker", "handoff": "handoff",
+                                                                  "return_to_document": "return_to_document"})
     builder.add_conditional_edges("checker", after_check)
     builder.add_edge("return_to_document", "document_write")
     builder.add_edge("handoff", "prepare_card")

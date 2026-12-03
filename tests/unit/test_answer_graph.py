@@ -141,7 +141,7 @@ def test_partial_answer_requires_verbatim_citation_and_question_substring():
     assert unrelated["no_evidence"] and not unrelated["partial"] and unrelated["text"] == NO_ANSWER
 
 
-def test_checker_rejection_does_not_release_partial_facts():
+def test_checker_rejection_keeps_partial_draft_marked_failed():
     question = "재롱잔치 날짜와 하원 시간이 바뀌는지 알려주세요"
     chunks = [{"chunk_id": 21, "content": "재롱잔치는 12월 12일입니다.", "score": 0.9}]
     writer = Writer({"text": "재롱잔치는 12월 12일이에요. 근처 과학관에도 갑니다.",
@@ -154,7 +154,10 @@ def test_checker_rejection_does_not_release_partial_facts():
 
     result = draft_answer(question, lambda *_: chunks, writer, checker)
 
-    assert result["text"] == NO_ANSWER and result["no_evidence"] and not result.get("partial")
+    # 검사를 끝내 못 넘어도 글을 지우지 않는다. 불합격 표시와 지적이 같이 가고, 담임이 고쳐야 나간다.
+    assert result["partial"] and "근처 과학관에도 갑니다." in result["text"]
+    assert result["check_result"] == {"passed": False, "attempt": 3,
+                                      "issues": [{"field": "출처", "problem": "근거 없는 사실 문장이 있어요."}]}
     assert writer.calls == 3 and checker.calls == 3
 
 
@@ -256,20 +259,47 @@ def test_rewrites_at_most_twice(revisions):
     assert checker.calls == revisions + 1
 
 
-def test_repeated_checker_failure_goes_to_teacher():
+def test_repeated_checker_failure_keeps_last_draft_for_teacher():
     writer = SequenceWriter([answer()])
     checker = Checker([issue("날짜")])
     result = draft_answer("겨울방학", search, writer, checker)
-    assert result["text"] == NO_ANSWER and result["no_evidence"]
+    # 인용까지 확인된 마지막 초안은 남고, 검사 불합격과 지적이 같이 간다.
+    assert result["text"] == "12월 24일부터예요." and not result["no_evidence"] and result["evidence"]
+    assert result["check_result"]["passed"] is False and result["check_result"]["attempt"] == 3
+    assert result["check_result"]["issues"][0]["field"] == "날짜"
     assert len(writer.payloads) == 3 and checker.calls == 3
 
 
-def test_checker_model_error_goes_to_teacher():
+def test_checker_model_error_keeps_draft_marked_unchecked():
     writer = SequenceWriter([answer()])
     checker = Checker([ModelError("검사 실패")])
     result = draft_answer("겨울방학", search, writer, checker)
-    assert result["text"] == NO_ANSWER and result["no_evidence"]
+    assert result["text"] == "12월 24일부터예요." and not result["no_evidence"]
+    assert result["check_result"] == {"passed": False, "attempt": 1,
+                                      "issues": [{"field": "출처", "problem": "검사하지 못했어요."}]}
     assert len(writer.payloads) == 1 and checker.calls == 2
+
+
+def test_kimjang_draft_that_only_misses_a_date_note_reaches_teacher():
+    """QA Q01(12/03): 김장 체험을 물었는데 검사 AI가 세 번 다 '날짜가 지났다는 말이 없다'고 해서 빈 카드가 왔던 장면."""
+    chunk = {"chunk_id": 7, "content": "[TEST] 별빛반 내일 김장 체험 준비물: 앞치마, 팔토시", "score": 0.9,
+             "document_title": "11월 생일잔치 안내 — 김장 체험 뒤 11시", "location": "별빛반 내일 김장 체험 준비물"}
+    writer = Writer({"text": "김장 체험 준비물은 앞치마와 팔토시예요.", "no_evidence": False, "conflict": False,
+                     "evidence": [{"chunk_id": 7, "quote": "앞치마, 팔토시"}]})
+    problem = "근거는 11/27 김장 체험 안내, 오늘은 12/3 — 날짜가 지났다는 점이 초안에 없음"
+    checker = Checker([{"passed": False, "issues": [{"field": "날짜", "problem": problem}]}])
+    result = draft_answer("별빛반 내일 김장 체험 준비물이 뭐예요?", lambda kind, _: [chunk] if kind == "notice" else [],
+                          writer, checker)
+    assert result["text"] == "김장 체험 준비물은 앞치마와 팔토시예요."
+    assert result["check_result"]["passed"] is False and result["check_result"]["issues"][0]["problem"] == problem
+    assert [item["quote"] for item in result["evidence"]] == ["앞치마, 팔토시"]
+
+
+def test_sensitive_draft_is_still_blanked_when_check_fails():
+    writer = Writer({"text": "담임 연락처는 010-1234-5678이에요. 12월 24일부터예요.", "no_evidence": False,
+                     "conflict": False, "evidence": [{"chunk_id": 1, "quote": "12월 24일부터"}]})
+    result = draft_answer("겨울방학", search, writer, Checker([issue("날짜")]))
+    assert result["text"] == NO_ANSWER and result["no_evidence"] and result["check_result"]["passed"] is False
 
 
 def test_forged_quote_never_reaches_checker():
@@ -295,10 +325,12 @@ def test_checker_bad_format_recovers_on_second_call(bad):
     assert result["text"] == "12월 24일부터예요." and checker.calls == 2
 
 
-def test_checker_bad_format_twice_goes_to_teacher():
+def test_checker_bad_format_twice_keeps_draft_marked_unchecked():
     checker = Checker([{"passed": True}])
     result = draft_answer("겨울방학", search, Writer(answer()), checker)
-    assert result["text"] == NO_ANSWER and result["no_evidence"] and checker.calls == 2
+    assert result["text"] == "12월 24일부터예요." and checker.calls == 2
+    assert result["check_result"]["passed"] is False
+    assert result["check_result"]["issues"][0]["problem"] == "검사하지 못했어요."
 
 
 def test_writer_wrong_safety_flag_type_retries_then_falls_back():
@@ -396,6 +428,8 @@ def test_misquote_every_time_ends_as_no_evidence():
     result = draft_answer("열이 나면", lambda t, q: [LINES] if t == "policy" else [], writer, Checker())
     assert writer.calls == 3 and result["no_evidence"] and result["text"] == NO_ANSWER
     assert result["check_result"]["passed"] is False
+    # "근거를 찾지 못했어요"가 아니라 실제 사유를 알린다.
+    assert result["check_result"]["issues"][0]["problem"] == "인용문이 자료와 글자 그대로 맞지 않았어요."
 
 
 def test_model_saying_no_evidence_is_not_asked_again():

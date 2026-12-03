@@ -23,6 +23,9 @@ class MaskedModel:
             raise ApiError(503, "UPSTREAM_UNAVAILABLE") from error
 
 
+UNCHECKED_NOTE = "(검사 AI가 확인을 마치지 못한 답이에요. 아래 자료와 같이 봐 주세요.)"
+
+
 def respond(question, search, sources, writer=None, checker=None):
     def safe_search(kind, query):
         return [{k: mask_sensitive(v) if isinstance(v, str) else v for k, v in chunk.items()}
@@ -46,6 +49,9 @@ def respond(question, search, sources, writer=None, checker=None):
     if draft["no_evidence"] or not draft["check_result"]["passed"]:
         if writer.failed or checker.failed:
             raise ApiError(503, "UPSTREAM_UNAVAILABLE")
+        if not draft["no_evidence"] and evidence and draft["text"].strip():
+            # 자료를 찾아 답까지 썼는데 검사만 못 넘었어요. "못 찾았어요"라고 하지 않고 답과 근거를 표시와 함께 보여 줘요.
+            return {"answer": f"{draft['text']}\n\n{UNCHECKED_NOTE}", "evidence": evidence, "conflict": False}
         evidence = []
     return {"answer": draft["text"] if evidence else "자료에서 못 찾았어요",
             "evidence": evidence, "conflict": False}

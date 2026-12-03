@@ -59,6 +59,37 @@ def draft_outside_lock(initial, first, prefetched):
     return answer_for_request(initial, forecast=forecast)
 
 
+def fill_late_draft(connection, req, answer, prefetched):
+    """3분을 넘겨 실행기가 빈 카드로 넘긴 뒤에 도착한 초안이에요. 아직 아무도 손대지 않은 빈 카드일 때만 채워요.
+    담임이 열어 둔 화면에는 '새 AI 초안이 도착했어요'로 보여요(쓰던 글을 덮지 않아요)."""
+    if (not answer or not (answer.get("text") or "").strip() or answer["conflict"]
+            or (answer["no_evidence"] and not answer.get("partial")) or req["risk_level"] == "urgent"):
+        return
+    if not connection.scalar(text("""
+        SELECT EXISTS (SELECT 1 FROM events WHERE request_id=:id AND detail->>'handoff_reason'='ai_timeout')
+    """), {"id": req["id"]}):
+        return
+    cards = connection.execute(text("SELECT * FROM cards WHERE request_id=:id FOR UPDATE"),
+                               {"id": req["id"]}).mappings().all()
+    if len(cards) != 1:
+        return
+    card = cards[0]
+    if (card["kind"] != "reply_draft" or card["status"] not in ("pending", "unassigned") or card["version"] != 1
+            or card["draft"].get("text") or card["check_result"] is not None):
+        return
+    draft = {**card["draft"], "summary": req["body"][:60],
+             **{key: answer[key] for key in ("text", "no_evidence", "conflict")}}
+    saved = dict(connection.execute(text("""
+        UPDATE cards SET draft=CAST(:draft AS jsonb),check_result=CAST(:check AS jsonb),version=version+1,
+            updated_at=clock_timestamp() WHERE id=:id RETURNING *
+    """), {"id": card["id"], "draft": json.dumps(draft),
+           "check": json.dumps(answer.get("check_result"))}).mappings().one())
+    save_evidence(connection, saved, answer)
+    if req["type"] == "complaint":
+        attach_law_evidence(connection, saved, req, prefetched, answer)
+    record(connection, req, "drafted", card=saved, actor_type="agent", agent_name="document", late=True)
+
+
 def run_request(request_id, prepared_answer=None, prepared_fields=None):
     # LLM 호출은 요청 행 잠금 밖에서 한다. 요청 본문·유형은 접수 후 고정이다.
     with transaction() as connection:
@@ -87,6 +118,10 @@ def run_request(request_id, prepared_answer=None, prepared_fields=None):
     with transaction() as connection:
         row = connection.execute(text("SELECT * FROM requests WHERE id=:id FOR UPDATE"),
                                  {"id": request_id}).mappings().one_or_none()
+        if (row is not None and row["status"] == "awaiting_review" and row["body"] == initial["body"]
+                and row["type"] in ("inquiry", "complaint")):
+            fill_late_draft(connection, dict(row), drafted, prefetched)
+            return
         if row is None or row["status"] not in ("received", "classified", "assigned", "needs_info"):
             return
         req = dict(row)
@@ -150,7 +185,10 @@ def run_request(request_id, prepared_answer=None, prepared_fields=None):
                 answer = drafted if drafted and req["body"] == initial["body"] else None
                 if answer:
                     draft.update({key: answer[key] for key in ("no_evidence", "conflict")})
-                draft["text"] = ""
+                # 인계 카드도 검사만 못 넘은 초안 글은 그대로 와요(근거 없음·충돌은 그래프가 이미 비웠어요).
+                draft["text"] = answer.get("text", "") if answer else ""
+                if (draft["no_evidence"] and not (answer or {}).get("partial")) or draft.get("conflict"):
+                    draft["text"] = ""
                 check = answer.get("check_result") if answer else None
             elif (req["type"] == "inquiry" and graph_enabled()) or (
                     req["type"] == "complaint" and prepared_answer is not None):

@@ -198,6 +198,9 @@ def decide(user, card_id, body, background_tasks=None):
             not isinstance(content.get("text"), str) or not content["text"].strip()
         ):
             raise ApiError(409, "INVALID_TRANSITION")
+        # 검사 AI를 못 넘은 초안은 글이 남아 있어도 그대로는 못 보내요. 담임이 지적을 보고 고친 글(edit_approve)만 나가요.
+        if choice == "approve" and (card["check_result"] or {}).get("passed") is False:
+            raise ApiError(409, "INVALID_TRANSITION")
         approval(connection, card, user, choice, body.reason_code, body.reason_text, body.edited_content)
         rule_after_commit = None
         if choice in ("reject", "dismiss"):
