@@ -3,7 +3,8 @@
 API 3.x `POST /documents`(202)·`GET /documents/{id}`, DB `documents`·`document_chunks`·`document_classrooms`.
 - 조각 나누기·충돌 검사는 모델을 부르지 않는 가벼운 일이라 접수 요청 안에서 바로 끝낸다(모의 API와 같음).
   파일 원문 열이 DB에 없어서 뒤 작업(API·Celery 워커)으로 넘기지 않는다. 202 응답의 `ingest_status`는
-  `succeeded`·`failed`이고 화면은 지금처럼 `GET /documents/{id}`로 본다. 무거운 임베딩(T33)은 저장된 조각을 읽어 뒤에서 한다.
+  `succeeded`·`failed`다. 성공한 자료는 `GET /documents/{id}`로 보고, 새로 올린 자료가 실패하면 행을 남기지 않아
+  그 ID의 GET은 404다(실패 이유는 202 응답의 `error`와 이력 `tool_failed`). 무거운 임베딩(T33)은 저장된 조각을 읽어 뒤에서 한다.
 - 조각은 `## ` 제목 단위(`parsing.split_chunks`), 제목이 근거 위치(`location`).
 - 다른 사용 중 문서와 같은 항목의 날짜·숫자가 다르면 `status = conflict_pending`, 충돌 목록은 이력
   `events(action='checked', detail.conflicts)`에 남긴다(새 표 없이). 사람이 확인하기 전에는 옛 판을 바꾸지 않는다.
