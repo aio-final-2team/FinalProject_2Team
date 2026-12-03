@@ -138,7 +138,7 @@ def test_record_rejects_empty_or_nul_without_writing(client, teacher, body):
     assert client.get(URL, headers=teacher, params={"date": store.now().date().isoformat()}).json()["items"] == []
 
 
-def test_nul_is_422_across_request_child_and_nested_json_fields(client, teacher, parent):
+def test_nul_is_422_across_body_nested_json_and_query_fields(client, teacher, parent):
     cases = [("post", "/requests", parent, {"client_request_id": "[TEST] nul", "type": "inquiry",
                                            "child_id": str(seed.CHILD), "body": "[TEST] 글\x00"}),
              ("patch", f"/children/{seed.CHILD}", teacher, {"display_name": "[TEST] 이\x00름"}),
@@ -146,3 +146,9 @@ def test_nul_is_422_across_request_child_and_nested_json_fields(client, teacher,
               {"version": 1, "decision": "edit_approve", "edited_content": {"text": "[TEST] 답\x00"}})]
     for method, path, headers, body in cases:
         err(getattr(client, method)(BASE + path, headers=headers, json=body), 422, "VALIDATION_FAILED")
+    from tests.integration.api.test_signup_onboarding import register
+    account = register(client)
+    for path, params in [("/directory/orgs", {"q": "[TEST]\x00"}),
+                         ("/directory/orgs", {"region": "[TEST]\x00"}),
+                         ("/auth/kakao/authorize-url", {"redirect_uri": "https://example.test/\x00"})]:
+        err(client.get(BASE + path, headers=account, params=params), 422, "VALIDATION_FAILED")

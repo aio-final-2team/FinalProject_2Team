@@ -9,6 +9,7 @@ from app.api.schemas.actions import ChildMemoIn, MessageIn, NotePatchIn
 from app.api.schemas.onboarding import ChildPatch
 from app.api.schemas.meetups import MeetupIn
 from app.api.schemas.requests import RequestCreateIn
+from app.core.note_activities import ActivitySuggestIn
 from app.core import meetups
 from app.core.schedule import KST
 
@@ -19,6 +20,8 @@ def test_required_text_and_nested_strings_share_input_boundary():
                         (RequestCreateIn, {"client_request_id": "[TEST] key", "child_id": uuid4(),
                                            "type": "inquiry", "body": " \u3000"}),
                         (ChildPatch, {"display_name": "[TEST] 이\x00름"}),
+                        (ActivitySuggestIn, {"note_date": datetime.now(KST).date(), "photo_ids": [uuid4()],
+                                            "teacher_text": "[TEST] 활동\x00"}),
                         (NotePatchIn, {"content": {"items": [{"key": "day", "label": "[TEST] 줄", "value": "[TEST] 글",
                                                              "source": {"type": "document", "document_id": uuid4(),
                                                                         "document_title": "[TEST] 자료\x00"}}]}})]:

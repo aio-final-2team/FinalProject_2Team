@@ -14,6 +14,8 @@ from uuid import UUID
 from PIL import Image, ImageOps
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, field_validator
 
+from app.api.schemas.base import BaseModel as InputModel
+
 from agents import llm
 from agents.guardrails.sensitive import mask_sensitive
 from app.core.errors import ApiError
@@ -75,7 +77,7 @@ def activity_evidence(items):
     return [{key: item[key] for key in ("title", "text", "sources", "confirmed")} for item in items]
 
 
-class ActivitySuggestIn(BaseModel):
+class ActivitySuggestIn(InputModel):
     model_config = ConfigDict(extra="forbid")
     note_date: date
     photo_ids: list[UUID] = Field(min_length=1, max_length=10)

@@ -1,7 +1,7 @@
 """문자열의 저장 가능 여부와 필수 글의 빈 값을 한 규칙으로 검사해요."""
-from typing import ClassVar
+from typing import Annotated, ClassVar
 
-from pydantic import BaseModel as PydanticModel, field_validator, model_validator
+from pydantic import BaseModel as PydanticModel, BeforeValidator, field_validator, model_validator
 
 
 def reject_nul(value):
@@ -14,6 +14,10 @@ def reject_nul(value):
     elif isinstance(value, (list, tuple)):
         for item in value:
             reject_nul(item)
+    return value
+
+
+NulFreeString = Annotated[str, BeforeValidator(reject_nul)]
 
 
 class BaseModel(PydanticModel):
