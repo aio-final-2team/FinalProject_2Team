@@ -187,7 +187,10 @@ function Compose({ onStarted }: { onStarted: (id: string) => void }) {
   const [active, setActive] = useState(() => order.find((i) => !stepDone[i]) ?? order[order.length - 1]);
   const manualCount = activities.trim() ? 1 : 0;
   const care = useCareRequests(cid).data ?? [];
-  const careToday = care.filter((r) => r.status !== "rejected").length;
+  /* 알림장에는 그날 접수된 요청만 들어간다(서버). 11/18 시드처럼 오래된 요청은 세지 않는다.
+     목록에 접수 시각이 없어서 지금은 updated_at의 한국 날짜로 가린다 */
+  const kstDay = (iso: string) => new Date(new Date(iso).getTime() + 9 * 3_600_000).toISOString().slice(0, 10);
+  const careToday = care.filter((r) => r.status !== "rejected" && kstDay(r.created_at ?? r.updated_at) === date).length;
   const [infoOpen, setInfoOpen] = useState(false);
 
   return (
