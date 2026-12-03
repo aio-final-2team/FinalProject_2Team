@@ -7579,6 +7579,7 @@ components:
           anyOf:
           - $ref: '#/components/schemas/InstructionView'
           - type: 'null'
+          description: 같은 요청의 최신 원장 지시. 원장 보고 카드와 담임 카드 상세에 함께 제공해요.
         timeline:
           items:
             $ref: '#/components/schemas/EventView'
