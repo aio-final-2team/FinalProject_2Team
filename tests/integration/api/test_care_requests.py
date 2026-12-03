@@ -495,6 +495,10 @@ def test_care_list_sort_is_shared_with_other_lists(client, parent, teacher, sort
     result = client.get(BASE + "/care-requests?size=100", headers=teacher, params={"sort": sort})
     assert result.status_code == 200, result.text
     ordered = [r["id"] for r in result.json()["items"] if r["id"] in ids]
+    # 접수 시각은 메시지가 붙어도 그대로예요. 화면이 '그날 접수된 요청'을 셀 때 써요.
+    mine = {r["id"]: r for r in result.json()["items"] if r["id"] in ids}
+    assert all(r["created_at"] <= r["updated_at"] for r in mine.values())
+    assert mine[ids[0]]["created_at"] < mine[ids[0]]["updated_at"]
     expected = [ids[1], ids[2], ids[0]] if sort.lstrip("-") == "updated_at" else ids
     assert ordered == (list(reversed(expected)) if sort.startswith("-") else expected)
 

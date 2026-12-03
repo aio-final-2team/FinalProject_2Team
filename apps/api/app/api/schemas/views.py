@@ -45,6 +45,7 @@ class StaffRequestList(Page):
 class CareRequestItem(RequestItem):
     child_id: UUID
     child_name: str
+    created_at: datetime = Field(description="보호자가 요청을 접수한 시각. 알림장에는 이 날짜(KST)의 요청만 들어가요")
     medication_time: str | None = None
     pickup_time: PickupTime | None = None
     completed_at: datetime | None = Field(default=None, description="완료 처리 시각(선생님이 완료를 누른 시각). 실제 인계 시각과 다를 수 있어요")
