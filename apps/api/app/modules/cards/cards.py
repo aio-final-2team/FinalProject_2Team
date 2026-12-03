@@ -14,7 +14,7 @@ from app.core.errors import ApiError
 from app.core.constants import REASSIGN_AFTER_INSTRUCTION
 from app.core.request_rules import RECLASSIFY_TYPES
 from app.core.schedule import due_at
-from app.modules.requests.agent_stub import new_card
+from app.modules.requests.agent_stub import new_card, open_director_report
 from app.modules.consultations.slots import propose_slots
 from app.modules.consultations.bookings import book_slot
 from app.modules.requests.events import record, set_status
@@ -122,17 +122,7 @@ def _resume_graph_after_commit(card, background_tasks=None):
 
 
 def report(connection, req):
-    existing = (
-        connection.execute(
-            text("""
-        SELECT * FROM cards WHERE request_id=:id AND kind='director_report' AND status NOT IN ('done','rejected')
-        ORDER BY created_at,id LIMIT 1
-    """),
-            {"id": req["id"]},
-        )
-        .mappings()
-        .one_or_none()
-    )
+    existing = open_director_report(connection, req)
     if existing:
         return dict(existing)
     director = connection.scalar(

@@ -8,7 +8,7 @@ import pytest
 from app.core.request_rules import classify
 from app.mock import seed
 from app.modules.requests import redraft, supervisor
-from tests.integration.db.test_cards import BASE, auth
+from tests.integration.db.test_cards import BASE, auth, create
 from tests.integration.db.test_request_tools_db import sent_inquiry
 from tests.integration.db.test_requests import rows
 
@@ -82,3 +82,38 @@ def test_answered_complaint_followup_uses_the_same_safety_path(db_client, seeded
                           json={"body": "[TEST] 아이가 다쳤어요."}).status_code == 201
     assert rows(seeded_db, "requests", rid)[0]["risk_level"] == "urgent"
     assert len([c for c in rows(seeded_db, "cards", rid) if c["kind"] == "director_report"]) == 1
+
+
+def test_followup_after_director_instruction_creates_actionable_report(db_client, seeded_db):
+    rid, reply_id = create(db_client, "inquiry")
+    response = db_client.post(f"{BASE}/cards/{reply_id}/decisions", headers=auth(seed.TEACHER),
+                              json={"version": 1, "decision": "escalate"})
+    assert response.status_code == 200, response.text
+    old_report_id = response.json()["next_card_id"]
+    response = db_client.post(f"{BASE}/cards/{old_report_id}/instructions", headers=auth(seed.DIRECTOR),
+                              json={"version": 1, "instruction": "[TEST] 확인한 내용을 보호자에게 안내해 주세요."})
+    assert response.status_code == 200, response.text
+    old_report = rows(seeded_db, "cards", rid)
+    old_report = next(c for c in old_report if str(c["id"]) == old_report_id)
+    assert old_report["status"] == "done" and old_report["closed_at"] is not None
+    reply = next(c for c in rows(seeded_db, "cards", rid) if str(c["id"]) == reply_id)
+    response = db_client.post(f"{BASE}/cards/{reply_id}/decisions", headers=auth(seed.TEACHER), json={
+        "version": reply["version"], "decision": "edit_approve", "edited_content": {"text": "[TEST] 확인해서 안내했어요."}})
+    assert response.status_code == 200, response.text
+    assert rows(seeded_db, "requests", rid)[0]["status"] == "sent_or_booked"
+    response = db_client.post(f"{BASE}/requests/{rid}/messages", headers=auth(seed.PARENT),
+                              json={"body": "[TEST] 오늘 아이가 다쳤어요. 바로 확인해 주세요."})
+    assert response.status_code == 201, response.text
+    assert rows(seeded_db, "requests", rid)[0]["status"] == "escalated"
+    reports = [c for c in rows(seeded_db, "cards", rid) if c["kind"] == "director_report"]
+    assert len(reports) == 2
+    assert next(c for c in reports if c["id"] == old_report["id"]) == old_report
+    new_report = next(c for c in reports if c["id"] != old_report["id"])
+    assert new_report["status"] == "pending" and new_report["assignee_id"] == seed.DIRECTOR
+    response = db_client.get(f"{BASE}/cards?filter=needs_review&kind=director_report&size=100",
+                             headers=auth(seed.DIRECTOR))
+    assert response.status_code == 200, response.text
+    assert str(new_report["id"]) in [c["id"] for c in response.json()["items"]]
+    response = db_client.post(f"{BASE}/cards/{new_report['id']}/instructions", headers=auth(seed.DIRECTOR),
+                              json={"version": new_report["version"], "instruction": "[TEST] 새 상황을 확인해 주세요."})
+    assert response.status_code == 200, response.text

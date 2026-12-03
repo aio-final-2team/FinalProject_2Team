@@ -41,11 +41,16 @@ def new_card(connection, req, kind, assignee, draft=None):
     return card
 
 
+def open_director_report(connection, req):
+    return connection.execute(text("""
+        SELECT * FROM cards WHERE request_id=:id AND kind='director_report' AND status NOT IN ('done','rejected')
+        ORDER BY created_at,id LIMIT 1
+    """), {"id": req["id"]}).mappings().one_or_none()
+
+
 def escalate_request(connection, req, director, *, reason="risk", draft=None):
     """요청 행을 잠근 호출자가 처음 접수·새 글의 원장 보고와 알림을 한 번만 만든다."""
-    report = connection.execute(text("""
-        SELECT * FROM cards WHERE request_id=:id AND kind='director_report' ORDER BY created_at DESC,id DESC LIMIT 1
-    """), {"id": req["id"]}).mappings().one_or_none()
+    report = open_director_report(connection, req)
     if report is None:
         report = new_card(connection, req, "director_report", director, {"summary": req["body"][:60], **(draft or {})})
     set_status(connection, req, "escalated", action="escalated", card=report,
