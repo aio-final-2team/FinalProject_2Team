@@ -15,6 +15,13 @@ const MAX_ITEMS = 6;
  * 2단계 오늘 활동 (필수). 사진에서 찾은 활동 후보를 고르고(시안 2-A 글 중심 카드) 입력칸에 넣은 뒤 선생님이 고친다.
  * 사진이 없거나 AI가 실패해도 아래 입력칸에 직접 적어서 초안을 만들 수 있다.
  */
+/** 안내 끝의 "맞는지 확인해 주세요."는 라벨·배지가 이미 말해서 빼고 근거만 보여 준다. 그것뿐이면 그대로 둔다 */
+const coreNote = (note: string) => {
+  const t = note.trim();
+  const core = t.replace(/[\s,]*맞는지\s*(꼭\s*)?(확인|봐)\s*(해\s*)?주세요\.?$/, "").trim();
+  return core || t;
+};
+
 export function ActivityCard({ cid, date, photoIds, items, setItems, manual, setManual, error }: { cid: string; date: string; photoIds: string[]; items: ActivityItem[]; setItems: (f: (cur: ActivityItem[]) => ActivityItem[]) => void; manual: string; setManual: (v: string) => void; error: string }) {
   const suggest = useSuggestActivities(cid, date, manual);
   const { day } = useClassPhotos(cid, date);
@@ -94,11 +101,6 @@ export function ActivityCard({ cid, date, photoIds, items, setItems, manual, set
           {cands.length > 0 && !folded && (
             <fieldset className="grid gap-2">
               <legend className="sr-only">사진에서 찾은 활동 후보</legend>
-              {cands.some((c) => !c.confirmed) && (
-                <p className="rounded-xl bg-lav-tint px-3 py-2 text-caption text-ink">
-                  <b className="text-lav">확인이 필요해요</b>는 메모에 없고 사진에서만 보인 활동이에요. 실제로 했을 때만 골라 주세요.
-                </p>
-              )}
               {cands.map((c, i) => {
                 const on = pick.includes(i);
                 const done = items.some((x) => x.title === c.title && x.text === c.text);
@@ -110,11 +112,15 @@ export function ActivityCard({ cid, date, photoIds, items, setItems, manual, set
                         <b className="block text-callout">
                           {c.title}
                           {done && <span className="ml-1.5 text-caption font-semibold text-ok">· 넣었어요</span>}
-                          {!c.confirmed && <span className="ml-1.5 rounded-full bg-lav-tint px-2 py-0.5 text-caption font-bold text-lav">확인이 필요해요</span>}
                         </b>
-                        <span className="mt-0.5 block text-footnote text-ink2">{c.text}</span>
+                        <span className="mt-1 block text-body font-medium text-ink text-pretty">{c.text}</span>
                       </span>
                     </label>
+                    {!c.confirmed && c.check_note && (
+                      <p className="ml-[30px] mt-2 rounded-xl bg-sun-tint px-2.5 py-1.5 pl-2.5 text-pretty text-caption font-semibold text-ink">
+                        <b className="font-display font-bold">선생님만 봐요</b> {coreNote(c.check_note)}
+                      </p>
+                    )}
                     {!!c.photo_ids?.length && (
                       <div className="mt-2 flex items-center gap-1 pl-[30px]">
                         {c.photo_ids.slice(0, 4).map((id) => {
@@ -141,6 +147,7 @@ export function ActivityCard({ cid, date, photoIds, items, setItems, manual, set
       )}
 
       <div ref={listRef} className="scroll-mt-24">
+      {items.length > 0 && <p className="mt-2.5 text-footnote text-ink2">넣은 글은 학부모 알림장에 그대로 가요. 읽고 고쳐 주세요.</p>}
       {items.map((item, index) => (
         <div key={`${item.title}-${index}`} className="mt-2.5 grid gap-1.5 rounded-2xl bg-g p-3">
           <label className="grid gap-1 text-footnote font-semibold">
