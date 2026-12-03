@@ -1,7 +1,7 @@
 """원장→선생님→학부모 장면과 초대 경계를 mock·일회용 DB에서 똑같이 시험해요."""
 
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from datetime import timedelta
 from uuid import UUID
 
@@ -65,6 +65,28 @@ def invite(client, creator, phone=PHONE, **values):
     response = client.post(BASE + "/invites", headers=creator, json={"kind": "teacher", "phone": phone, **values})
     assert response.status_code == 201, response.text
     return response.json()
+
+
+@pytest.mark.parametrize("kind", ["teacher", "guardian"])
+def test_invite_creation_keeps_nullable_fields_and_matches_listing(client, director, teacher, monkeypatch, kind):
+    from app.api.routes import invites as route
+    from app.api.schemas.invites import InviteOut
+
+    creator = director if kind == "teacher" else teacher
+    target = {"child_id": str(seed.CHILD), "relation": "mother"} if kind == "guardian" else {}
+    for provider in ("mock", "disabled"):
+        monkeypatch.setattr(route, "settings", replace(route.settings, sms_provider=provider))
+        response = invite(client, creator, kind=kind, **target)
+        row = response["invite"]
+        assert {"used_at", "revoked_at"} <= row.keys()
+        assert row["used_at"] is None and row["revoked_at"] is None
+        assert all(key in row for key, field in InviteOut.model_fields.items() if field.is_required())
+        assert (response["dev_code"] is not None) == (provider == "mock")
+        listed = client.get(BASE + "/invites", headers=creator).json()["items"]
+        assert next(r for r in listed if r["id"] == row["id"]) == row
+        assert client.delete(BASE + f"/invites/{row['id']}", headers=creator).status_code == 204
+        revoked = client.get(BASE + "/invites", headers=creator).json()["items"]
+        assert next(r for r in revoked if r["id"] == row["id"])["revoked_at"] is not None
 
 
 def join(client, account, code, **values):
