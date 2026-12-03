@@ -64,7 +64,7 @@ def test_note_activity_items_build_text_take_precedence_and_survive_regenerate(c
     response = submit(client, teacher, activities="[TEST] 사용하지 않을 옛 글", activity_items=items)
     assert response.status_code == 202, response.text
     saved = inputs(note_backend)[0]
-    expected_text = "\n".join(f"{i['title']}: {i['text']}" for i in items)
+    expected_text = "\n".join(i["text"] for i in items)  # 제목은 학부모 글에 넣지 않아요
     assert saved["activities"] == expected_text
     expected_items = [items[0], {**items[1], "cover_photo_id": None, "photo_ids": []}]
     assert saved["activity_items"] == expected_items
@@ -93,7 +93,7 @@ def test_note_activity_items_without_legacy_text_accept_six_full_items(client, t
     items = [item(title="가" * 50, text="나" * 500) for _ in range(6)]
     response = submit(client, teacher, activity_items=items)
     assert response.status_code == 202, response.text
-    assert inputs(note_backend)[0]["activities"] == "\n".join(f"{i['title']}: {i['text']}" for i in items)
+    assert inputs(note_backend)[0]["activities"] == "\n".join(i["text"] for i in items)
 
 
 @pytest.mark.parametrize("body", [
@@ -223,6 +223,9 @@ def test_note_activity_suggest_mock_is_deterministic_and_audits_only_counts(clie
     assert 3 <= len(rows) <= 6 and rows[0]["text"] == "[TEST] 블록으로 탑을 쌓았어요."
     assert rows[0]["confirmed"] is True and rows[0]["sources"] == ["teacher_text"]
     assert all(not row["confirmed"] for row in rows[1:])
+    # 글은 학부모에게 그대로 가는 문장이라 선생님에게 하는 말은 확인 안내 칸으로 나눠요.
+    assert rows[0]["check_note"] is None and all(row["check_note"] == rules.CHECK_NOTE for row in rows[1:])
+    assert all("확인해 주세요" not in row["text"] for row in rows)
     assert {key for row in rows for key in row["photo_ids"]} == set(ids)
     assert first.json()["unused_photo_ids"] == []
     events = suggestion_events(suggest_env)
@@ -271,7 +274,8 @@ def test_note_activity_suggest_current_consent_keeps_provider_result(client, tea
     response = suggest(client, teacher, ids)
     assert response.status_code == 200, response.text
     assert len(calls) == 1 and calls[0]["photo_ids"] == ids
-    assert response.json() == {**model_answer(ids), "unused_photo_ids": []}
+    assert response.json() == {"activities": [{**row, "check_note": rules.CHECK_NOTE} for row in model_answer(ids)["activities"]],
+                               "unused_photo_ids": []}
     assert len(suggestion_events(mode)) == 1
 
 
@@ -431,7 +435,7 @@ def test_note_activity_suggest_accepts_short_answers_and_keeps_first_six(
     response = suggest(client, teacher, ids)
     assert response.status_code == 200, response.text
     result = response.json()
-    assert result["activities"] == answer["activities"][:6]
+    assert result["activities"] == [{**row, "check_note": rules.CHECK_NOTE} for row in answer["activities"][:6]]
     assert result["unused_photo_ids"] == ids[1:]
     assert seen["calls"] == 1
     event = suggestion_events(suggest_env)[0]
@@ -467,6 +471,38 @@ def test_note_activity_suggest_text_evidence_keeps_confirmation_without_inventin
     result = suggest(client, teacher, [key])
     assert result.status_code == 200, result.text
     assert all(row["confirmed"] is False and row["sources"] == ["photo"] for row in result.json()["activities"])
+
+
+@pytest.mark.parametrize("note,confirmed,expected", [
+    ("[TEST] 블록이 보여서 짐작했어요.", False, "[TEST] 블록이 보여서 짐작했어요."),
+    ("  ", False, None), (None, False, None), ("[TEST] 안내", True, "confirmed"),
+])
+def test_note_activity_suggest_check_note_only_on_unconfirmed(client, teacher, suggest_env, monkeypatch,
+                                                              note, confirmed, expected):
+    key = suggest_photo(suggest_env)
+    sources = ["teacher_text", "photo"] if confirmed else ["photo"]
+    fake_openai(monkeypatch, json.dumps(model_answer([key], check_note=note, sources=sources, confirmed=confirmed)))
+    result = suggest(client, teacher, [key], teacher_text="[TEST] 블록으로 탑을 쌓았어요." if confirmed else None)
+    assert result.status_code == 200, result.text
+    want = None if expected == "confirmed" else (expected or rules.CHECK_NOTE)
+    assert all(row["check_note"] == want and row["confirmed"] is confirmed for row in result.json()["activities"])
+
+
+def test_note_activity_suggest_rejects_long_check_note(client, teacher, suggest_env, monkeypatch):
+    key = suggest_photo(suggest_env)
+    fake_openai(monkeypatch, json.dumps(model_answer([key], check_note="가" * 201)))
+    err(suggest(client, teacher, [key]), 503, "AI_UNAVAILABLE")
+
+
+def test_note_draft_ignores_check_note_from_screen(client, teacher, note_backend):
+    """화면이 후보를 그대로 돌려보내도 확인 안내는 알림장 글에 안 들어가요."""
+    item = {"title": "[TEST] 그림", "text": "[TEST] 이젤에 그림을 그렸어요.", "sources": ["photo", "teacher"],
+            "confirmed": True, "check_note": "[TEST] 맞는지 확인해 주세요."}
+    from app.api.schemas.actions import NoteDraftIn
+    body = NoteDraftIn(classroom_id="00000000-0000-4000-8000-000000000101", note_date="2026-12-01",
+                            supplies="", activity_items=[item])
+    assert body.activities == "[TEST] 이젤에 그림을 그렸어요."
+    assert "check_note" not in body.activity_items[0].model_dump()
 
 
 def test_note_activity_suggest_deadline_stops_waiting_without_retry_or_late_event(client, teacher, suggest_env, monkeypatch):
