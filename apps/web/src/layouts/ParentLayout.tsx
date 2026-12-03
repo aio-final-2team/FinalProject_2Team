@@ -42,7 +42,7 @@ export function ParentLayout() {
         </nav>
         {/* 대화 입구는 메뉴 맨 아래에 하나. 웹에서 움직이는 캐릭터는 이 버디뿐이다(12/03) */}
         <Link to="/parent/requests/new" aria-current={pathname === "/parent/requests/new" ? "page" : undefined} className="mt-auto flex items-center gap-2.5 rounded-2xl bg-tint p-3 transition-transform duration-150 active:scale-[.98]">
-          <BuddyMotion className="size-12 shrink-0" />
+          <BuddyMotion face="ring" className="size-12 shrink-0" />
           <span className="min-w-0">
             <b className="block font-display text-callout text-ink">유치온 친구</b>
             <span className="block text-footnote text-ink2">궁금한 걸 말해 보세요</span>

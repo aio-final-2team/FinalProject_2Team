@@ -35,7 +35,7 @@ export function TabBar({ items, center, extra, className = "" }: { items: TabIte
         /* 대표 캐릭터('온' 심볼)가 탭 사이에 둥둥 떠 있다. 눈을 깜빡이고 눈동자를 좌우로 굴린다 */
         <Link to={center.to} aria-current={tabOn(pathname, { to: center.to }) ? "page" : undefined} className={`${cell} ${tabOn(pathname, { to: center.to }) ? "text-accent" : "text-ink2"}`}>
           {center.mascot === "buddy"
-            ? <BuddyMotion className="-mt-8 size-[58px] drop-shadow-[0_6px_10px_rgba(36,64,200,.28)]" />
+            ? <BuddyMotion face="ring" className="-mt-8 size-[56px] drop-shadow-[0_6px_10px_rgba(36,64,200,.28)]" />
             : <SymbolMark motion="curious" className="m-float -mt-7 size-[54px] drop-shadow-[0_6px_10px_rgba(36,64,200,.28)]" />}
           {center.label}
         </Link>

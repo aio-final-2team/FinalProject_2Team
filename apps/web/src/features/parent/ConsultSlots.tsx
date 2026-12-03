@@ -2,15 +2,13 @@ import { useState } from "react";
 import { ApiError } from "@/api/client";
 import { slotLabel, useChooseSlots, type RequestDetail } from "@/api/requests";
 import { PrimaryButton, SubButton } from "@/components/Dock";
-import { useToast } from "@/components/Toast";
 
 /**
  * 상담 시간 고르기 (API 8). 후보에서 가능한 시간을 1~3개 고르면 담임이 그중 하나로 확정한다.
  * 맞는 시간이 없으면 원하는 시간을 적어 후보를 다시 받는다. 확정되면 예약 시간을 보여 준다.
  */
-export function ConsultSlots({ requestId, status, consultation }: { requestId: string; status: string; consultation: NonNullable<RequestDetail["consultation"]> }) {
+export function ConsultSlots({ requestId, status, consultation, onSay }: { requestId: string; status: string; consultation: NonNullable<RequestDetail["consultation"]>; onSay: (text: string, error?: boolean) => void }) {
   const choose = useChooseSlots(requestId);
-  const toast = useToast();
   const [picked, setPicked] = useState<number[]>([]);
   const [noFit, setNoFit] = useState(false);
   const [wish, setWish] = useState("");
@@ -18,18 +16,15 @@ export function ConsultSlots({ requestId, status, consultation }: { requestId: s
   const booked = consultation.booking;
   const canPick = !booked && (status === "needs_info" || status === "awaiting_review") && live.some((s) => s.status === "proposed" || s.status === "chosen_by_parent");
 
+  /* 대화 화면이라 아래 토스트 대신 버디가 대화 안에서 알려 준다(12/03) */
   const fail = (e: unknown) => {
     const code = e instanceof ApiError ? e.code : undefined;
-    toast({
-      kind: "error",
-      title: code === "SLOT_TAKEN" ? "그 시간은 이미 찼어요" : code === "SLOT_PAST" ? "이미 시작한 시간이에요" : "시간을 보내지 못했어요",
-      sub: code === "SLOT_TAKEN" || code === "SLOT_PAST" ? "새 후보를 불러왔어요.\n다시 골라 주세요" : "연결을 확인하고 다시 눌러 주세요",
-    });
+    onSay(code === "SLOT_TAKEN" ? "그 시간은 방금 다른 분이 골랐어요. 새 후보를 불러왔으니 다시 골라 주세요." : code === "SLOT_PAST" ? "이미 시작한 시간이에요. 새 후보에서 다시 골라 주세요." : "시간을 보내지 못했어요. 연결을 확인하고 다시 눌러 주세요.", true);
     setPicked([]);
   };
   const submit = () =>
     choose.mutate(noFit ? { none_fit: true, preferred_times: wish.trim() } : { slot_ids: picked }, {
-      onSuccess: () => { toast({ kind: "ok", title: noFit ? "원하는 시간을 알렸어요" : "시간을 보냈어요", sub: noFit ? "새 후보를 불러왔어요. 다시 골라 주세요" : "선생님이 확인하고 확정해요" }); setPicked([]); setNoFit(false); setWish(""); },
+      onSuccess: () => { if (noFit) onSay(`‘${wish.trim()}’로 원하는 시간을 알렸어요. 새 후보가 오면 다시 골라 주세요.`); setPicked([]); setNoFit(false); setWish(""); },
       onError: fail,
     });
 

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, useParams } from "react-router";
-import { TYPE_LABEL, useCancelRequest, useConfirmRequest, usePatchCare, usePostMessage, useRequest, type CareInput } from "@/api/requests";
+import { slotLabel, TYPE_LABEL, useCancelRequest, useConfirmRequest, usePatchCare, usePostMessage, useRequest, type CareInput } from "@/api/requests";
 import { ApiError } from "@/api/client";
 import { Button } from "@/components/Button";
 import { ConsultSlots } from "./ConsultSlots";
@@ -12,7 +12,6 @@ import { statusTone } from "./parts";
 import { ScreenTop } from "@/components/ScreenTop";
 import { QueryState } from "@/components/QueryState";
 import { MemoryCandidates } from "./MemoryCandidates";
-import { useToast } from "@/components/Toast";
 import { term } from "@/domain/wording";
 
 const STEPS = ["접수", "선생님 확인", "답변", "완료"];
@@ -43,7 +42,9 @@ export function RequestThread({ requestId, embedded, onNew }: { requestId?: stri
   const q = useRequest(requestId, true);
   const confirm = useConfirmRequest(requestId ?? "");
   const post = usePostMessage(requestId ?? "");
-  const toast = useToast();
+  /* 대화 화면이라 토스트 대신 버디가 대화 안에서 알려 준다(12/03). 새로고침하면 사라지는 한때 안내만 여기에 둔다 */
+  const [said, setSaid] = useState<{ text: string; error?: boolean }[]>([]);
+  const say = (text: string, error?: boolean) => setSaid((x) => [...x, { text, error }]);
   const [text, setText] = useState("");
   const cancel = useCancelRequest(requestId ?? "");
   const patch = usePatchCare(requestId ?? "");
@@ -56,6 +57,8 @@ export function RequestThread({ requestId, embedded, onNew }: { requestId?: stri
   const isCare = r?.type === "medication" || r?.type === "pickup";
   const careEditable = isCare && !closed;
   /* AI가 요청을 정리해 담임에게 넘기기 전(received·classified). 투약·귀가는 AI를 거치지 않으므로 해당 없음 */
+  const chosen = d?.consultation?.slots.filter((x) => x.status === "chosen_by_parent") ?? [];
+  const booking = d?.consultation?.booking ?? null;
   const thinking = !!r && !isCare && (r.status === "received" || r.status === "classified");
   const canConfirm = r?.type === "complaint" && r.status === "sent_or_booked" && !r.parent_confirmed_at;
   const stepAt: (string | undefined)[] = [r?.created_at];
@@ -79,7 +82,7 @@ export function RequestThread({ requestId, embedded, onNew }: { requestId?: stri
             ); })}
           </ol>
 
-          {!!d!.memory_candidates?.length && <MemoryCandidates items={d!.memory_candidates} />}
+          {!!d!.memory_candidates?.length && <MemoryCandidates items={d!.memory_candidates} onSay={say} />}
 
           {/* 대화(12/03 대화 4A·5A): 내 말은 오른쪽 파랑, 선생님 답은 이름 줄, AI가 직접 보낸 안내는 'AI 안내' 표시, 버디는 정해진 안내 문구 */}
           <div className="mt-4 grid gap-2.5" aria-live="polite">
@@ -100,15 +103,15 @@ export function RequestThread({ requestId, embedded, onNew }: { requestId?: stri
                       </p>
                     </div>
                   )}
-                  {firstMine && !thinking && <BuddyLine face="done">{isCare ? "선생님께 전했어요. 확인하면 알려 드릴게요." : "선생님께 전했어요. 답이 오면 알려 드릴게요."}</BuddyLine>}
+                  {firstMine && !thinking && <BuddyLine>{isCare ? "선생님께 전했어요. 확인하면 알려 드릴게요." : "선생님께 전했어요. 답이 오면 알려 드릴게요."}</BuddyLine>}
                 </div>
               );
             })}
             {/* 실제로 기다리는 동안만: 접수 직후 AI가 정리해 선생님께 넘기는 중(received·classified), 이어서 쓴 말을 보내는 중 */}
             {thinking && <BuddyThinking label="선생님께 전하고 있어요" />}
-            {/* 보호자 차례일 때만 기다리는 버디(민트 방울 모션)가 무엇을 하면 되는지 한 줄로 알려 준다 */}
+            {/* 보호자 차례일 때만 떠다니는 버디가 무엇을 하면 되는지 한 줄로 알려 준다 */}
             {!post.isPending && (canConfirm || r.status === "needs_info") && (
-              <BuddyLine waiting>{canConfirm ? "답을 보시고 아래 ‘확인했어요’를 눌러 주세요." : r.type === "consultation" && d!.consultation ? "아래에서 편한 상담 시간을 골라 주세요." : "선생님이 더 알고 싶은 게 있어요. 아래에 이어서 적어 주세요."}</BuddyLine>
+              <BuddyLine live>{canConfirm ? "답을 보시고 아래 ‘확인했어요’를 눌러 주세요." : r.type === "consultation" && d!.consultation ? "아래에서 편한 상담 시간을 골라 주세요." : "선생님이 더 알고 싶은 게 있어요. 아래에 이어서 적어 주세요."}</BuddyLine>
             )}
             {post.isPending && <BuddyThinking label="보내고 있어요" />}
           </div>
@@ -151,7 +154,15 @@ export function RequestThread({ requestId, embedded, onNew }: { requestId?: stri
             </section>
           )}
 
-          {r!.type === "consultation" && d!.consultation && <ConsultSlots requestId={requestId ?? ""} status={r!.status} consultation={d!.consultation} />}
+          {r!.type === "consultation" && d!.consultation && <ConsultSlots requestId={requestId ?? ""} status={r!.status} consultation={d!.consultation} onSay={say} />}
+          <div className="mt-2.5 grid gap-2.5 empty:hidden" aria-live="polite">
+              {/* 서버는 이런 안내 말을 대화에 넣지 않는다(서버 말은 보호자·선생님 글과 AI 범위 밖 안내뿐). 지금 상태를 보고 버디가 정해진 문구로 알려 준다 */}
+              {chosen.length > 0 && !booking && <BuddyLine>{chosen.map((x) => slotLabel(x.period)).join(", ")}{chosen.length > 1 ? " 중에서" : ""} 상담하고 싶다고 선생님께 전했어요. 선생님이 확정하면 알림으로 알려 드리고, 요청 탭에서도 볼 수 있어요.</BuddyLine>}
+              {booking && <BuddyLine>{slotLabel(booking.period)}{booking.room ? ` · ${booking.room}` : ""}로 상담이 확정됐어요.</BuddyLine>}
+              {r.type === "complaint" && r.parent_confirmed_at && <BuddyLine>확인했다고 선생님께 알렸어요. 선생님이 마무리하면 이 요청이 끝나요.</BuddyLine>}
+              {isCare && r.status === "rejected" && term(r.status_label) === "취소함" && <BuddyLine>요청을 취소했다고 선생님께 알렸어요.</BuddyLine>}
+              {said.map((x, i) => <BuddyLine key={i} live={i === said.length - 1}><span className={x.error ? "text-danger" : undefined}>{x.text}</span></BuddyLine>)}
+          </div>
 
           {/* 아래 고정: 민원 확인 버튼 + 이어서 말하기. 끝난 요청은 새로 말하기로 잇는다(previous_request_id) */}
           <div data-bottom-bar className="glass fixed inset-x-0 bottom-[calc(64px+env(safe-area-inset-bottom))] z-20 border-t border-sep bg-bar px-4 py-2.5 backdrop-blur-xl lg:left-[232px] lg:bottom-0 lg:border-0 lg:bg-transparent lg:bg-gradient-to-t lg:from-page lg:from-55% lg:to-transparent lg:px-6 lg:pb-7 lg:pt-10 lg:shadow-none lg:backdrop-blur-none">
@@ -159,7 +170,7 @@ export function RequestThread({ requestId, embedded, onNew }: { requestId?: stri
               {canConfirm && (
                 <>
                   <p className="flex items-center justify-center gap-1.5 text-footnote font-semibold text-ink2"><Icon name="check" className="size-4" />답을 확인하면 선생님이 마무리해요</p>
-                  <PrimaryButton loading={confirm.isPending} onClick={() => confirm.mutate(undefined, { onSuccess: () => toast({ kind: "ok", title: "확인했다고 알려 드렸어요" }) })}>확인했어요</PrimaryButton>
+                  <PrimaryButton loading={confirm.isPending} onClick={() => confirm.mutate(undefined, { onError: () => say("확인을 보내지 못했어요. 잠시 뒤 다시 눌러 주세요.", true) })}>확인했어요</PrimaryButton>
                 </>
               )}
               {embedded && onNew && (
@@ -168,7 +179,7 @@ export function RequestThread({ requestId, embedded, onNew }: { requestId?: stri
               {closed ? (
                 <Link to={`/parent/requests/new?type=${r.type}&prev=${r.id}`} className="flex h-11 items-center justify-center gap-1 rounded-full bg-fill text-callout font-semibold text-ink active:scale-[.98]">끝난 요청이에요 · 이어서 새로 말하기<Icon name="chevR" className="size-4" /></Link>
               ) : (
-                <form className="flex items-end gap-2" onSubmit={(e) => { e.preventDefault(); if (text.trim()) post.mutate(text.trim(), { onSuccess: () => setText(""), onError: () => toast({ kind: "error", title: "보내지 못했어요", sub: "쓴 내용은 그대로 남아 있어요.\n잠시 뒤 다시 눌러 주세요" }) }); }}>
+                <form className="flex items-end gap-2" onSubmit={(e) => { e.preventDefault(); if (text.trim()) post.mutate(text.trim(), { onSuccess: () => setText(""), onError: () => say("보내지 못했어요. 쓴 내용은 그대로 남아 있으니 잠시 뒤 다시 보내 주세요.", true) }); }}>
                   <textarea value={text} onChange={(e) => setText(e.target.value)} rows={1} maxLength={2000} aria-label="이어서 말하기" placeholder={r.type === "consultation" ? "상담하고 싶은 내용을 더 적어 주세요" : "이어서 말하기"} className="max-h-32 min-h-11 min-w-0 flex-1 resize-none rounded-[22px] border-[1.5px] border-line bg-card px-4 py-2.5 text-body outline-none focus:border-accent lg:shadow-card" />
                   <button type="submit" aria-label="보내기" disabled={!text.trim() || post.isPending} className="grid size-11 shrink-0 place-items-center rounded-full bg-brand-fill text-on-brand active:scale-95 disabled:opacity-40"><Icon name="chevR" className="size-5 -rotate-90" /></button>
                 </form>
@@ -183,7 +194,7 @@ export function RequestThread({ requestId, embedded, onNew }: { requestId?: stri
         <Button
           variant="danger"
           loading={cancel.isPending}
-          onClick={() => cancel.mutate(undefined, { onSuccess: () => { setSheet(null); toast({ kind: "ok", title: "요청을 취소했어요" }); }, onError: (e) => { setSheet(null); toast({ kind: "error", title: e instanceof ApiError && e.status === 409 ? "이미 처리된 요청이라 취소할 수 없어요" : "취소하지 못했어요", sub: e instanceof ApiError && e.status === 409 ? undefined : "연결을 확인하고 다시 눌러 주세요" }); } })}
+          onClick={() => cancel.mutate(undefined, { onSuccess: () => setSheet(null), onError: (e) => { setSheet(null); say(e instanceof ApiError && e.status === 409 ? "이미 처리된 요청이라 취소할 수 없어요." : "취소하지 못했어요. 연결을 확인하고 다시 눌러 주세요.", true); } })}
         >
           요청 취소
         </Button>
@@ -205,8 +216,8 @@ export function RequestThread({ requestId, embedded, onNew }: { requestId?: stri
           onClick={() => {
             const keys = r?.type === "medication" ? (["medication_name", "medication_dose", "medication_time"] as const) : (["pickup_name", "pickup_relation"] as const);
             patch.mutate({ version: d!.care!.version, ...Object.fromEntries(keys.map((k) => [k, (edit[k] ?? "").trim() || null])) }, {
-              onSuccess: () => { setSheet(null); toast({ kind: "ok", title: "내용을 고쳤어요", sub: "선생님이 다시 확인해요" }); },
-              onError: (e) => { setSheet(null); toast({ kind: "error", title: e instanceof ApiError && e.status === 409 ? "방금 선생님이 상태를 바꿨어요" : "고치지 못했어요", sub: "최신 내용으로 다시 불러왔어요.\n확인하고 다시 눌러 주세요" }); },
+              onSuccess: () => { setSheet(null); say("내용을 고쳐서 선생님께 다시 전했어요. 선생님이 다시 확인해요."); },
+              onError: (e) => { setSheet(null); say(e instanceof ApiError && e.status === 409 ? "방금 선생님이 상태를 바꿨어요. 최신 내용을 보고 다시 고쳐 주세요." : "고치지 못했어요. 최신 내용으로 다시 불러왔으니 확인하고 다시 눌러 주세요.", true); },
             });
           }}
         >

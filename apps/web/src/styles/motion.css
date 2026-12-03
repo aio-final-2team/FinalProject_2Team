@@ -33,12 +33,7 @@
 .m-dot { animation: y-dot 1.1s ease-in-out infinite }
 .skel { background: linear-gradient(90deg, var(--fill) 0%, var(--fill2) 50%, var(--fill) 100%); background-size: 200% 100%; animation: y-shimmer 1.4s ease-in-out infinite }
 
-/* 버디 모션(에셋 motion/*.svg: body·eyes·mouth 묶음). 몸은 떠오르고 눈은 깜빡인다. 움직임 줄이기 설정이면 index.css가 멈춘다 */
+/* 버디 모션: 둥둥 떠다니기 하나로 통일(12/03). 움직임 줄이기 설정이면 index.css가 멈춘다 */
 .buddy-m { display: inline-block; animation: y-float 3s ease-in-out infinite }
+.buddy-m.buddy-still { animation: none }
 .buddy-m svg { display: block; width: 100%; height: 100% }
-.buddy-m .eyes { transform-box: fill-box; transform-origin: center; animation: y-blink 3.2s ease-in-out infinite }
-/* 보호자 답을 기다릴 때: 로고 링 버디의 민트 방울이 천천히 둥둥 떠다닌다(그림 단위가 커서 값이 크다) */
-@keyframes y-orbit { 0%,100% { transform: translate(0, 0) scale(1) } 25% { transform: translate(10px, -14px) scale(1.06) } 50% { transform: translate(2px, -24px) scale(.96) } 75% { transform: translate(-10px, -12px) scale(1.04) } }
-.buddy-wait { display: inline-block }
-.buddy-wait svg { display: block; width: 100%; height: 100%; overflow: visible }
-.buddy-wait .dot { transform-box: fill-box; transform-origin: center; animation: y-orbit 3.2s ease-in-out infinite }

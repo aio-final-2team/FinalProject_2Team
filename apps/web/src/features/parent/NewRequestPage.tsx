@@ -140,7 +140,7 @@ export function NewRequestPage() {
     <div className="mx-auto max-w-[680px] px-4 pb-[200px] lg:pb-44">
       <ScreenTop audience="parent" title="유치온 친구" sub="선생님께 전할 내용을 함께 정리해요" />
       <div className="mt-4 grid gap-2.5" aria-live="polite">
-        <BuddyLine waiting={!type && !thread}>
+        <BuddyLine live={!type && !thread}>
           {child ? `${child.display_name} 보호자님, ` : ""}무엇을 도와드릴까요?<br />종류를 고르면 선생님께 정리해서 전해 드려요.
         </BuddyLine>
         {!type && !thread && (
@@ -152,7 +152,7 @@ export function NewRequestPage() {
         {type && (
           <>
             <Mine>{TYPE_LABEL[type]}</Mine>
-            <BuddyLine face="guide" waiting={!ASKS[type] && !thread && !create.isPending}>{GUIDE[type]}</BuddyLine>
+            <BuddyLine live={!ASKS[type] && !thread && !create.isPending}>{GUIDE[type]}</BuddyLine>
             {/* 보낸 뒤에는 마지막 '남길 말'이 아래 대화의 첫 말풍선과 같으므로 한 번만 보인다 */}
             {(ASKS[type] ? asks : []).filter((a) => done.includes(a.key) && !(thread && a.key === "body")).map((a, i) => (
               <div key={a.key} className="grid gap-2.5">
@@ -160,7 +160,7 @@ export function NewRequestPage() {
                 <Mine>{shown(a.key)}</Mine>
               </div>
             ))}
-            {current && ASKS[type] && <BuddyLine waiting>{current.q}</BuddyLine>}
+            {current && ASKS[type] && <BuddyLine live>{current.q}</BuddyLine>}
             {current?.key === "who" && <Quick items={[...guardians.map((g) => [g.id, g.display_name] as [string, string]), ["", "다른 분이 와요"]]} onPick={(id) => { const g = guardians.find((x) => x.id === id); pickGuardian(g?.id, g?.display_name); }} />}
             {current?.quick && <Quick items={current.quick.map((q) => [q, q])} onPick={answer} />}
             {current?.key === "body" && ASKS[type] && suggestion && <Quick items={[[suggestion, suggestion]]} onPick={(v) => setText(v)} />}
