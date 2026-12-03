@@ -50,7 +50,7 @@ function Row({ c, active, to, role }: { c: Card; active: boolean; to: string; ro
   if (c.repeatCount && c.repeatCount >= 3) flags.push({ t: `반복 ${c.repeatCount}번째`, tone: "action" });
   if (c.escalated) flags.push({ t: "원장 보고", tone: "wait" });
   if (c.parentConfirmedAt && c.status === "sent_or_booked") flags.push({ t: "처리 완료 대기", tone: "answered" });
-  if (c.slots) flags.push({ t: `학부모가 ${c.slots.filter((s) => s.picked).length}개 고름`, tone: "wait" });
+  if (c.parentChoiceCount) flags.push({ t: `학부모가 ${c.parentChoiceCount}개 고름`, tone: "wait" });
   if (c.groupedCount) flags.push({ t: `같은 질문 ${c.groupedCount}건`, tone: "wait" });
   return (
     <Link
