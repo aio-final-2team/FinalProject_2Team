@@ -33,14 +33,27 @@ import { RequestsPage } from "@/features/parent/RequestsPage";
 import { ParentLayout } from "@/layouts/ParentLayout";
 import { StaffLayout } from "@/layouts/StaffLayout";
 import { StateView } from "@/components/StateView";
+import { AccountPage } from "@/features/account/AccountPage";
+import { DirectorSignup } from "@/features/account/DirectorSignup";
+import { InvitesPage } from "@/features/account/InvitesPage";
+import { JoinPage } from "@/features/account/JoinPage";
+import { JoinRequestsPage } from "@/features/account/JoinRequestsPage";
+import { KakaoCallback } from "@/features/account/KakaoCallback";
+import { SetupPage } from "@/features/account/SetupPage";
+import { SignupFlow } from "@/features/account/SignupFlow";
+import { StartPage } from "@/features/account/StartPage";
 import { ParentBusPage, ParentConsultationsPage } from "@/features/parent/ParentFeaturePages";
 
 /** 주소 목록: Docs/Step2/유치온_T12_화면지도.md 1.4 */
 export const router = createBrowserRouter([
   { path: "/", element: <Navigate to="/login" replace /> },
   { path: "/login", element: <LoginPage />, errorElement: <RouteError /> },
-  /* 가입하기는 계정을 만드는 서버 기능이 없어 숨겼다(지혜님 요청). 화면 코드(SignupPage)는 남겨 두었다 */
-  { path: "/signup", element: <Navigate to="/login" replace /> },
+  /* 가입: 휴대폰 인증 → 계정 → 원장은 원 열기, 선생님·보호자는 초대 코드. 시연 계정 로그인은 그대로 둔다 */
+  { path: "/signup", element: <SignupFlow />, errorElement: <RouteError /> },
+  { path: "/signup/start", element: <StartPage />, errorElement: <RouteError /> },
+  { path: "/signup/director", element: <DirectorSignup />, errorElement: <RouteError /> },
+  { path: "/signup/join", element: <JoinPage />, errorElement: <RouteError /> },
+  { path: "/auth/kakao/callback", element: <KakaoCallback />, errorElement: <RouteError /> },
   { path: "/consents/agree", element: <Guard allow={["teacher", "director", "parent"]} skipConsent><ConsentAgreePage /></Guard>, errorElement: <RouteError /> },
   {
     element: (
@@ -49,7 +62,10 @@ export const router = createBrowserRouter([
       </Guard>
     ),
     errorElement: <RouteError />,
-    children: [{ path: "/consents", element: <ConsentsPage /> }],
+    children: [
+      { path: "/consents", element: <ConsentsPage /> },
+      { path: "/account", element: <AccountPage /> },
+    ],
   },
   {
     path: "/teacher",
@@ -78,6 +94,8 @@ export const router = createBrowserRouter([
       { path: "ask", element: <AskPage /> },
       { path: "notify-settings", element: <NotifySettingsPage /> },
       { path: "class-consents", element: <ClassConsentsPage role="teacher" /> },
+      { path: "join-requests", element: <JoinRequestsPage /> },
+      { path: "invites", element: <InvitesPage /> },
       /* 문의·민원 받은함은 11/27 범위 밖(알림장과 따로). 주소만 남겨 둔다 */
       { path: "inbox", element: <InboxPage role="teacher" /> },
       { path: "inbox/ai/:requestId", element: <AiAnsweredPage role="teacher" /> },
@@ -100,6 +118,9 @@ export const router = createBrowserRouter([
       { path: "memory", element: <MemoryPage role="director" /> },
       { path: "feed", element: <FeedScreen role="director" /> },
       { path: "class-consents", element: <ClassConsentsPage role="director" /> },
+      { path: "join-requests", element: <JoinRequestsPage /> },
+      { path: "invites", element: <InvitesPage /> },
+      { path: "setup", element: <SetupPage /> },
       { path: "inbox", element: <InboxPage role="director" /> },
       { path: "inbox/ai/:requestId", element: <AiAnsweredPage role="director" /> },
       { path: "inbox/:cardId", element: <InboxPage role="director" /> },

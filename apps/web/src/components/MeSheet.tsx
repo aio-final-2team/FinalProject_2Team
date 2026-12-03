@@ -13,7 +13,15 @@ export function MeSheet({ open, onClose }: { open: boolean; onClose: () => void 
     <Sheet open={open} onClose={onClose} title="내 정보">
       <p className="text-callout"><b>{user?.display_name}</b> · {role === "teacher" && user?.classrooms?.[0]?.name ? `${user.classrooms[0].name} 담임` : role ? ROLE_LABEL[role] : ""}</p>
       {role && <SubButton tone="tint" className="h-[52px] w-full" onClick={() => { onClose(); nav(`/${role}/memory`); }}>내 AI 기억</SubButton>}
+      {(role === "teacher" || role === "director") && (
+        <>
+          <SubButton tone="tint" className="h-[52px] w-full" onClick={() => { onClose(); nav(`/${role}/join-requests`); }}>보호자 연결 요청</SubButton>
+          <SubButton tone="tint" className="h-[52px] w-full" onClick={() => { onClose(); nav(`/${role}/invites`); }}>초대 보내기</SubButton>
+        </>
+      )}
+      {role === "director" && <SubButton tone="tint" className="h-[52px] w-full" onClick={() => { onClose(); nav("/director/setup"); }}>원 준비</SubButton>}
       <SubButton tone="tint" className="h-[52px] w-full" onClick={() => { onClose(); nav("/consents"); }}>개인정보·동의 내역</SubButton>
+      <SubButton tone="tint" className="h-[52px] w-full" onClick={() => { onClose(); nav("/account"); }}>계정 관리</SubButton>
       <SubButton tone="gray" className="h-[52px] w-full" onClick={() => { signOut(); nav("/login"); }}>로그아웃</SubButton>
     </Sheet>
   );

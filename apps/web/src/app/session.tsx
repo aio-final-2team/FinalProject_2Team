@@ -1,22 +1,32 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { api, getRefresh, refreshSession, setRefresh, setToken, type Refreshed } from "@/api/client";
+import { switchMembership, type AccountInfo, type LoginOut, type Membership } from "@/api/account";
 import type { Role } from "@/domain/types";
 
 /** 로그인한 사람 (API 3.8 POST /auth/login, GET /me) */
 export type SessionUser = { id: string; role: Role; display_name: string; org_id: string; classroom_ids: string[]; consents_complete?: boolean; /** 담임 반 이름 (#439). 서버가 주기 전에는 없다 */ classrooms?: { id: string; name: string }[] };
-type LoginRes = { access_token: string; token_type: string; user: SessionUser; children: { id: string; display_name: string; classroom_id: string }[]; /** 로그인 유지(#444) */ refresh_token?: string; refresh_expires_at?: string };
+/** 휴대폰 번호로 만든 계정. 소속(원)이 아직 없어도 계정은 있다. 시연 아이디로 들어온 사람은 계정이 없다 */
+export type AccountSession = { token: string; info: AccountInfo; memberships: Membership[] };
 
 type Session = {
   role: Role | null;
   user: SessionUser | null;
-  signIn: (loginId: string, password: string) => Promise<SessionUser>;
+  account: AccountSession | null;
+  /** 로그인한다. 소속이 있으면 그 사람을, 계정만 있고 소속이 없으면 null을 돌려준다 */
+  signIn: (loginId: string, password: string) => Promise<SessionUser | null>;
+  /** 로그인·소속 바꾸기·원 열기·선생님 가입처럼 서버가 로그인 응답을 돌려주는 곳에서 세션을 바꾼다 */
+  acceptLogin: (r: LoginOut) => SessionUser | null;
+  /** 가입 직후 계정만 있는 세션을 시작한다 */
+  startAccount: (a: AccountSession) => void;
+  switchTo: (userId: string) => Promise<SessionUser | null>;
   signOut: () => void;
   /** 필수 동의를 마쳤는지 바꾼다 (동의 저장 후 true, 서버가 CONSENT_REQUIRED로 막으면 false) */
   setConsentsComplete: (done: boolean) => void;
 };
-const Ctx = createContext<Session>({ role: null, user: null, signIn: async () => Promise.reject(), signOut: () => {}, setConsentsComplete: () => {} });
+const Ctx = createContext<Session>({ role: null, user: null, account: null, signIn: async () => Promise.reject(), acceptLogin: () => null, startAccount: () => {}, switchTo: async () => Promise.reject(), signOut: () => {}, setConsentsComplete: () => {} });
 const KEY = "yuchion.user";
+const ACCOUNT_KEY = "yuchion.account";
 /** 로고 모션을 이미 봤는지(이번 방문). 로그아웃하면 지워서 로그인 화면이 모션부터 다시 시작한다 */
 export const SPLASH_KEY = "yuchion.splash";
 
@@ -29,41 +39,65 @@ function read(): SessionUser | null {
   }
 }
 
+function readAccount(): AccountSession | null {
+  try {
+    const v = sessionStorage.getItem(ACCOUNT_KEY);
+    return v ? (JSON.parse(v) as AccountSession) : null;
+  } catch {
+    return null;
+  }
+}
+
 export function SessionProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<SessionUser | null>(read);
+  const [account, setAccount] = useState<AccountSession | null>(readAccount);
   /* 탭·앱을 다시 열었는데 이번 탭 로그인이 없고 재발급 토큰이 있으면, 로그인 화면 대신 먼저 복원을 시도한다(#444) */
   const [restoring, setRestoring] = useState(() => !read() && !!getRefresh());
-  const keep = (u: SessionUser) => {
+  /* 계정이 바뀌면 화면 캐시(목록·사진)를 비운다. 같은 탭에서 다른 원으로 들어가도 앞 원 데이터가 보이지 않게 */
+  const qc = useQueryClient();
+  const keepAccount = (a: AccountSession | null) => {
     try {
-      sessionStorage.setItem(KEY, JSON.stringify(u));
+      if (a) sessionStorage.setItem(ACCOUNT_KEY, JSON.stringify(a));
+      else sessionStorage.removeItem(ACCOUNT_KEY);
     } catch {
       /* 저장이 막혀도 이번 화면에서는 동작한다 */
     }
+    setAccount(a);
+  };
+  const acceptLogin = (r: LoginOut, clearCache = true) => {
+    if (clearCache) qc.clear();
+    setToken(r.access_token);
+    if (r.refresh_token !== undefined) setRefresh(r.refresh_token, r.refresh_expires_at);
+    const u = (r.user as SessionUser | null) ?? null;
+    try {
+      if (u) sessionStorage.setItem(KEY, JSON.stringify(u));
+      else sessionStorage.removeItem(KEY);
+    } catch {
+      /* 무시 */
+    }
     setUser(u);
+    keepAccount(r.account_token && r.account ? { token: r.account_token, info: r.account, memberships: r.memberships ?? [] } : null);
+    return u;
+  };
+  const signIn = async (login_id: string, password: string) => acceptLogin(await api<LoginOut>("/api/v1/auth/login", { method: "POST", body: JSON.stringify({ login_id, password }) }));
+  const switchTo = async (userId: string) => {
+    const r = await switchMembership(userId);
+    /* 소속 토큰으로 바꿨을 때는 서버가 계정 토큰을 다시 주지 않을 수 있어 앞의 계정 정보를 이어 쓴다 */
+    return acceptLogin({ ...r, account_token: r.account_token ?? account?.token ?? null, account: r.account ?? account?.info ?? null, memberships: r.memberships?.length ? r.memberships : account?.memberships });
   };
   useEffect(() => {
     if (!restoring) return;
     void refreshSession().then((r) => {
-      if (r) keep(r.user as SessionUser);
+      if (r) acceptLogin(r as unknown as LoginOut, false);
       setRestoring(false);
     });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  /* 다른 요청이 재발급하면 최신 사용자 정보로 맞춘다 */
+  /* 다른 요청이 재발급하면 최신 사용자·계정 정보로 맞춘다 */
   useEffect(() => {
-    const h = (e: Event) => keep((e as CustomEvent<Refreshed>).detail.user as SessionUser);
+    const h = (e: Event) => acceptLogin((e as CustomEvent<Refreshed>).detail as unknown as LoginOut, false);
     window.addEventListener("yuchion:session-refreshed", h);
     return () => window.removeEventListener("yuchion:session-refreshed", h);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  /* 계정이 바뀌면 화면 캐시(목록·사진)를 비운다. 같은 탭에서 다른 원으로 들어가도 앞 원 데이터가 보이지 않게 */
-  const qc = useQueryClient();
-  const signIn = async (login_id: string, password: string) => {
-    const r = await api<LoginRes>("/api/v1/auth/login", { method: "POST", body: JSON.stringify({ login_id, password }) });
-    qc.clear();
-    setToken(r.access_token);
-    setRefresh(r.refresh_token, r.refresh_expires_at);
-    keep(r.user);
-    return r.user;
-  };
   const setConsentsComplete = (done: boolean) =>
     setUser((u) => {
       if (!u) return u;
@@ -93,15 +127,17 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     setRefresh(null);
     try {
       sessionStorage.removeItem(KEY);
+      sessionStorage.removeItem(ACCOUNT_KEY);
       sessionStorage.removeItem(SPLASH_KEY);
     } catch {
       /* 무시 */
     }
     setUser(null);
+    setAccount(null);
   };
   /* 복원하는 동안은 로그인 화면으로 튕기지 않게 잠깐 비워 둔다(재발급 한 번, 20초 안) */
   if (restoring) return null;
-  return <Ctx.Provider value={{ role: user?.role ?? null, user, signIn, signOut, setConsentsComplete }}>{children}</Ctx.Provider>;
+  return <Ctx.Provider value={{ role: user?.role ?? null, user, account, signIn, acceptLogin, startAccount: keepAccount, switchTo, signOut, setConsentsComplete }}>{children}</Ctx.Provider>;
 }
 
 export const useSession = () => useContext(Ctx);
