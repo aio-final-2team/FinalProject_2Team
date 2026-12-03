@@ -8,6 +8,8 @@ import { LoginPage } from "@/features/login/LoginPage";
 import { NoteDetail } from "@/features/notes/NoteDetail";
 import { TeacherHome } from "@/features/teacher/TeacherHome";
 import { SoonPage } from "@/features/teacher/SoonPage";
+import { PhotoPage } from "@/features/notes/photos/PhotoPage";
+import { SHOW_OPTIONAL_FEATURES } from "@/config/features";
 import { CarePage } from "@/features/care/CarePage";
 import { ClassPage } from "@/features/teacher/ClassPage";
 import { FeedScreen } from "@/features/feed/FeedScreen";
@@ -40,6 +42,7 @@ import { KakaoCallback } from "@/features/account/KakaoCallback";
 import { SetupPage } from "@/features/account/SetupPage";
 import { SignupFlow } from "@/features/account/SignupFlow";
 import { StartPage } from "@/features/account/StartPage";
+import { ParentBusPage, ParentConsultationsPage } from "@/features/parent/ParentFeaturePages";
 
 /** 주소 목록: Docs/Step2/유치온_T12_화면지도.md 1.4 */
 export const router = createBrowserRouter([
@@ -78,6 +81,7 @@ export const router = createBrowserRouter([
       { path: "records", element: <Navigate to="/teacher/notes?tab=records" replace /> },
       { path: "notifications", element: <TeacherNotifications /> },
       { path: "notes", element: <NotebookPage /> },
+      { path: "photos", element: SHOW_OPTIONAL_FEATURES ? <PhotoPage /> : <Navigate to="/teacher/notes" replace /> },
       { path: "notes/:noteId", element: <NoteDetail /> },
       { path: "soon/:key", element: <SoonPage /> },
       { path: "class", element: <ClassPage /> },
@@ -140,6 +144,8 @@ export const router = createBrowserRouter([
       { path: "requests", element: <RequestsPage /> },
       { path: "requests/new", element: <NewRequestPage /> },
       { path: "requests/:requestId", element: <RequestDetailPage /> },
+      { path: "consultations", element: <ParentConsultationsPage /> },
+      { path: "bus", element: SHOW_OPTIONAL_FEATURES ? <ParentBusPage /> : <Navigate to="/parent/home" replace /> },
     ],
   },
   {

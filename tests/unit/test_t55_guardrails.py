@@ -84,9 +84,9 @@ def test_request_graph_writer_marks_memories_and_prior_answer(monkeypatch):
 def test_daily_note_model_input_masks_sensitive_but_keeps_request_id():
     request_id = "00000000-0000-4000-8000-000000005411"  # UUID도 계좌 모양에 걸려서 글 칸만 가려야 해요
     child = {"display_name": "민지", "memo": "엄마 010-1234-5678로 연락함",
-             "requests": [{"request_id": request_id, "type": "pickup", "text": "이모(010 9876 5432)가 데려가요"}]}
+             "requests": [{"request_id": request_id, "type": "inquiry", "text": "이모(010 9876 5432)가 데려가요"}]}
     payload = {"note_date": "2026-11-24", "activities": "준비물 문의는 a@b.kr로", "supplies": ""}
-    own = [{"key": "pickup", "value": "보호자 요청: 이모(010 9876 5432)가 데려가요",
+    own = [{"key": "inquiry", "value": "보호자 요청: 이모(010 9876 5432)가 데려가요",
             "source": {"type": "request", "request_id": request_id}}]
     writer = Fake({"child": "", "requests": []})
     checker = Fake({"checks": []})
@@ -100,6 +100,26 @@ def test_daily_note_model_input_masks_sensitive_but_keeps_request_id():
         assert user["requests"][0]["request_id"] == request_id
     assert checker.calls[0][1]["draft"][0]["value"] == "보호자 요청: 이모([전화번호])가 데려가요"
     assert child["memo"] == "엄마 010-1234-5678로 연락함"  # 원본은 그대로(코드 검사·화면용)
+
+
+def test_daily_note_masks_nested_memories_care_notes_and_menu_only_for_models():
+    phone = "010-1234-5678"
+    menu = {"document_id": "menu-1", "title": "식단", "text": f"점심 안내 {phone}"}
+    child = {"child_id": "a", "display_name": "민지", "memo": "블록 놀이", "requests": [],
+             "care_notes": [{"detail": {"text": f"보호자 {phone}"}}]}
+    payload = {"note_date": "2026-11-24", "activities": "놀이", "supplies": "없음", "menu": menu,
+               "memories": [{"content": [f"지난 연락 {phone}"]}], "children": [child]}
+    writer = Fake({"child": "블록 놀이를 했어요.", "requests": []})
+    checker = Fake({"checks": [], "memo_has_other": True})
+    from agents.graphs.daily_note import draft_daily_notes
+
+    [note] = draft_daily_notes(payload, writer, checker, workers=1)
+    for model in (writer, checker):
+        sent = json.dumps(model.calls[0][1], ensure_ascii=False)
+        assert phone not in sent
+        assert "[전화번호]" in sent
+    assert note["content"]["items"][-1]["value"] == menu["text"]
+    assert payload["memories"][0]["content"][0].endswith(phone)
 
 
 def test_request_graph_writer_and_checker_mask_guardian_body(monkeypatch):
@@ -138,3 +158,14 @@ def test_code_sensitive_issue_even_when_model_passes():
     result = draft_answer("연락처", lambda kind, question: [chunk] if kind == "notice" else [], writer, checker)
     assert result["check_result"]["passed"] is False
     assert any(issue["field"] == "민감정보" for issue in result["check_result"]["issues"])
+
+
+def test_mask_nested_keeps_any_reference_id_key_but_masks_text():
+    from agents.guardrails.sensitive import mask_nested
+
+    uid = "00000000-0000-4000-8000-000000000401"
+    masked = mask_nested({"input_id": uid, "card_id": uid, "id": uid, "text": "연락처 010-1234-5678",
+                          "items": [{"memory_id": uid, "note": "010-1234-5678"}]})
+    assert masked["input_id"] == masked["card_id"] == masked["id"] == uid
+    assert masked["items"][0]["memory_id"] == uid
+    assert "010-1234-5678" not in masked["text"] and "010-1234-5678" not in masked["items"][0]["note"]

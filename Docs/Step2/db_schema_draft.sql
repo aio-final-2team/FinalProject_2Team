@@ -1,6 +1,6 @@
--- 유치온 DB 스키마 초안 (T09) · 문서 버전 v0.31 (화상 상담·상담 기록·동네 공개·성장 영상·좋아요와 댓글 11/30 반영)
+-- 유치온 DB 스키마 초안 (T09) · 문서 버전 v0.37 (알림장 활동 묶음·사진 기반 활동 제안 이력 0033 반영)
 -- 설계서: Docs/Step2/DB_스키마_설계서.md
--- 이 파일은 최종 설계 모양이다. 실제 적용은 apps/api/migrations의 0001~0027을 차례로 적용한다.
+-- 이 파일은 최종 설계 모양이다. 실제 적용은 apps/api/migrations의 0001~0033을 차례로 적용한다.
 -- 대상: PostgreSQL 16 + pgvector 0.8 (compose.yaml의 pgvector/pgvector:pg16). Supabase는 쓰지 않는다(설계서 5.1)
 -- 기관 경계: 기관에 속한 표끼리는 (id, org_id) 짝으로 참조한다. 동네 글의 반응은 글 ID와 반응한 사람의 원을 따로 잇는다
 
@@ -12,6 +12,35 @@ CREATE EXTENSION IF NOT EXISTS btree_gist;  -- 상담실·담임 시간 겹침 �
 -- 1. 기관·반·계정
 -- ─────────────────────────────────────────────
 
+CREATE TABLE accounts (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    phone text UNIQUE CHECK (phone ~ '^010[0-9]{8}$'),
+    phone_verified_at timestamptz,
+    display_name text NOT NULL,
+    password_hash text,
+    kakao_id text UNIQUE,
+    token_version integer NOT NULL DEFAULT 0,
+    is_active boolean NOT NULL DEFAULT true,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    deleted_at timestamptz,
+    join_failures timestamptz[] NOT NULL DEFAULT '{}',
+    CONSTRAINT accounts_credentials_check CHECK (
+        NOT is_active OR (phone IS NOT NULL AND (password_hash IS NOT NULL OR kakao_id IS NOT NULL)))
+);
+
+CREATE TABLE org_directory (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    source text NOT NULL CHECK (source IN ('kindergarten','daycare','virtual')),
+    source_code text NOT NULL,
+    name text NOT NULL,
+    kind text NOT NULL CHECK (kind IN ('private_kindergarten','public_kindergarten','daycare')),
+    address text,
+    region text,
+    phone text,
+    loaded_at timestamptz NOT NULL DEFAULT now(),
+    UNIQUE (source,source_code)
+);
+
 CREATE TABLE organizations (
     id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     name        text NOT NULL,
@@ -19,7 +48,11 @@ CREATE TABLE organizations (
                 CHECK (kind IN ('private_kindergarten', 'public_kindergarten', 'daycare')),
     region      text,
     is_virtual  boolean NOT NULL DEFAULT true,
-    created_at  timestamptz NOT NULL DEFAULT now()
+    created_at  timestamptz NOT NULL DEFAULT now(),
+    directory_id uuid UNIQUE REFERENCES org_directory(id),
+    business_no text,
+    verified_at timestamptz,
+    verified_method text CHECK (verified_method IN ('mock','nts'))
 );
 
 CREATE TABLE classrooms (
@@ -39,11 +72,15 @@ CREATE TABLE users (
     role           text NOT NULL CHECK (role IN ('parent', 'teacher', 'director')),
     title          text,                   -- 원장·원감 같은 직함 표시용
     display_name   text NOT NULL,
-    login_id       text NOT NULL UNIQUE,
-    password_hash  text NOT NULL,          -- argon2 또는 bcrypt 해시만 저장
+    login_id       text UNIQUE,
+    password_hash  text,          -- argon2 또는 bcrypt 해시만 저장
     token_version  integer NOT NULL DEFAULT 0,  -- 올리면 이전 JWT가 모두 무효
     is_active      boolean NOT NULL DEFAULT true,
     created_at     timestamptz NOT NULL DEFAULT now(),
+    account_id uuid REFERENCES accounts(id),
+    last_used_at timestamptz,       -- 로그인·소속 바꾸기에서 마지막 선택을 기억해요.
+    CONSTRAINT users_credentials_check CHECK (account_id IS NOT NULL OR (login_id IS NOT NULL AND password_hash IS NOT NULL)),
+    UNIQUE (account_id,org_id,role),
     UNIQUE (id, org_id)
 );
 
@@ -81,9 +118,8 @@ CREATE TABLE children (
     display_name  text NOT NULL,           -- 가상 이름만
     is_virtual    boolean NOT NULL DEFAULT true,
     created_at    timestamptz NOT NULL DEFAULT now(),
-    photo_scope   text NOT NULL DEFAULT 'family'
-                  CONSTRAINT children_photo_scope_check CHECK (photo_scope IN ('family', 'class', 'org')),
     profile_photo_path text,               -- 0021: MEDIA_DIR 안 profiles/<id>.jpg, 없으면 이름 글자
+    birth_date date,
     FOREIGN KEY (classroom_id, org_id) REFERENCES classrooms(id, org_id),
     UNIQUE (id, org_id)
 );
@@ -115,6 +151,55 @@ CREATE TABLE child_guardians (
     PRIMARY KEY (child_id, user_id),
     FOREIGN KEY (child_id, org_id) REFERENCES children(id, org_id),
     FOREIGN KEY (user_id, org_id) REFERENCES users(id, org_id)
+);
+
+-- 회원가입 번호 확인·초대·승인 요청(0032).
+CREATE TABLE phone_verifications (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    phone text NOT NULL CHECK (phone ~ '^010[0-9]{8}$'),
+    purpose text NOT NULL CHECK (purpose IN ('signup')),
+    code_hash text NOT NULL,
+    expires_at timestamptz NOT NULL,
+    attempts integer NOT NULL DEFAULT 0 CHECK (attempts BETWEEN 0 AND 5),
+    verified_at timestamptz,
+    created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX phone_verifications_phone_time_idx ON phone_verifications(phone,created_at DESC);
+CREATE TABLE invites (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    org_id uuid NOT NULL REFERENCES organizations(id),
+    kind text NOT NULL CHECK (kind IN ('teacher','guardian')),
+    phone text NOT NULL CHECK (phone ~ '^010[0-9]{8}$'),
+    child_id uuid,
+    relation text CHECK (relation IN ('mother','father','grandparent','other')),
+    code_hash text NOT NULL UNIQUE,
+    expires_at timestamptz NOT NULL,
+    created_by uuid NOT NULL,
+    used_by_account uuid REFERENCES accounts(id),
+    used_at timestamptz,
+    revoked_at timestamptz,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    FOREIGN KEY (child_id,org_id) REFERENCES children(id,org_id),
+    FOREIGN KEY (created_by,org_id) REFERENCES users(id,org_id),
+    CHECK ((kind='teacher' AND child_id IS NULL AND relation IS NULL)
+        OR (kind='guardian' AND child_id IS NOT NULL AND relation IS NOT NULL)),
+    UNIQUE (id,org_id)
+);
+CREATE INDEX invites_phone_time_idx ON invites(phone,created_at DESC);
+CREATE TABLE join_requests (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    org_id uuid NOT NULL REFERENCES organizations(id),
+    invite_id uuid NOT NULL UNIQUE,
+    account_id uuid NOT NULL REFERENCES accounts(id),
+    child_id uuid NOT NULL,
+    relation text NOT NULL CHECK (relation IN ('mother','father','grandparent','other')),
+    status text NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','approved','rejected')),
+    decided_by uuid,
+    decided_at timestamptz,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    FOREIGN KEY (invite_id,org_id) REFERENCES invites(id,org_id),
+    FOREIGN KEY (child_id,org_id) REFERENCES children(id,org_id),
+    FOREIGN KEY (decided_by,org_id) REFERENCES users(id,org_id)
 );
 
 -- ─────────────────────────────────────────────
@@ -384,7 +469,9 @@ CREATE TABLE events (
                                    'daily_note_corrected', 'slot_conflict_reproposed', 'report_acknowledged', 'consent_agreed',
                                    'consultation_mode_changed', 'consultation_joined',
                                    'neighborhood_shared', 'neighborhood_unshared',
-                                   'feed_liked', 'feed_unliked', 'feed_comment_created', 'feed_comment_deleted')),
+                                   'feed_liked', 'feed_unliked', 'feed_comment_created', 'feed_comment_deleted',
+                                   'class_photo_uploaded', 'class_photo_face_decided', 'class_photo_published', 'feed_face_decided',
+                                    'class_meetup_created', 'class_meetup_rsvped', 'class_meetup_fixed', 'class_meetup_cancelled', 'bus_arriving','director_verified','invite_created','invite_revoked','invite_used','join_requested','join_approved','join_rejected','member_withdrawn','classroom_created','classroom_staff_assigned','child_registered','child_updated','note_activities_suggested')),
     -- 시스템이 한 일(보류 예정일 자동 재개, 상담 시간 잡아 두기 풀림)은 actor_type = 'system', actor_id = NULL
     from_status  text,
     to_status    text,
@@ -631,6 +718,9 @@ CREATE TABLE daily_note_inputs (
     child_memos   jsonb NOT NULL DEFAULT '[]'::jsonb
                   CONSTRAINT daily_note_inputs_child_memos_array
                   CHECK (jsonb_typeof(child_memos) = 'array'),
+    activity_items jsonb NOT NULL DEFAULT '[]'::jsonb
+                  CONSTRAINT daily_note_inputs_activity_items_array
+                  CHECK (jsonb_typeof(activity_items) = 'array'),
     FOREIGN KEY (classroom_id, org_id) REFERENCES classrooms(id, org_id),
     FOREIGN KEY (author_id, org_id) REFERENCES users(id, org_id),
     UNIQUE (classroom_id, note_date),
@@ -683,7 +773,7 @@ CREATE TABLE notifications (
     recipient_id  uuid NOT NULL,
     request_id    uuid,
     card_id       uuid,
-    subject_type  text CHECK (subject_type IN ('daily_note', 'feed_post')),  -- 알림장·피드 글
+    subject_type  text CHECK (subject_type IN ('daily_note', 'feed_post', 'feed_photo')),  -- 알림장·피드 글·사진
     subject_id    uuid,
     -- T04 9장 알림 시점 11가지 + 계약표 6장 기본값 2가지(⑥ 상담 시간 잡아 두기 풀림, ⑨ 보류 자동 재개)
     -- T48 상담 예정 종료 10분 전·명시된 지연의 대체 시간 제안 2가지 추가(v0.13)
@@ -694,7 +784,7 @@ CREATE TABLE notifications (
                                   'completed', 'rejected', 'note_sent',
                                   'slot_hold_expired', 'hold_resumed',
                                   'consultation_ending', 'consultation_delayed', 'care_requested', 'care_confirmed',
-                                  'parent_message', 'reassigned', 'consultation_booked', 'note_corrected', 'cancelled', 'care_rejected', 'memory_candidate', 'feed_comment')),
+                                  'parent_message', 'reassigned', 'consultation_booked', 'note_corrected', 'cancelled', 'care_rejected', 'memory_candidate', 'feed_comment', 'photo_face_candidate', 'class_meetup_fixed', 'class_meetup_cancelled', 'bus_arriving','join_requested')),
     title         text NOT NULL,
     body          text,
     dedupe_key    text NOT NULL UNIQUE,    -- 요청 이력 또는 상담 예약·종류·수신자 키(설계서 2.6). 같은 알림 두 번 안 감
@@ -907,3 +997,182 @@ CREATE TABLE feed_comments (
     FOREIGN KEY (author_id,org_id) REFERENCES users(id,org_id) ON DELETE CASCADE
 );
 CREATE INDEX feed_comments_post_time_idx ON feed_comments(post_id,created_at,id) WHERE deleted_at IS NULL;
+
+-- 교사·피드 사진 정리와 원별 얼굴 모음
+
+ALTER TABLE feed_photos ADD COLUMN blur_score double precision, ADD COLUMN similar_photo_ids uuid[] NOT NULL DEFAULT '{}';
+CREATE TABLE class_photos (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    org_id uuid NOT NULL REFERENCES organizations(id),
+    classroom_id uuid NOT NULL,
+    uploaded_by uuid NOT NULL,
+    taken_on date NOT NULL,
+    storage_path text NOT NULL UNIQUE,
+    media_type text NOT NULL CHECK (media_type IN ('image/jpeg','image/png','image/webp')),
+    size_bytes integer NOT NULL CHECK (size_bytes BETWEEN 1 AND 5242880),
+    sha256 text NOT NULL CHECK (sha256 ~ '^[0-9a-f]{64}$'),
+    blur_score double precision,
+    status text NOT NULL DEFAULT 'processing' CHECK (status IN ('processing','blurry','ready','published','removed')),
+    published_by uuid,
+    published_at timestamptz,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    FOREIGN KEY (classroom_id,org_id) REFERENCES classrooms(id,org_id),
+    FOREIGN KEY (uploaded_by,org_id) REFERENCES users(id,org_id),
+    FOREIGN KEY (published_by,org_id) REFERENCES users(id,org_id),
+    UNIQUE (id,org_id)
+);
+CREATE INDEX class_photos_day_idx ON class_photos(org_id,classroom_id,taken_on);
+CREATE TABLE class_photo_faces (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    org_id uuid NOT NULL,
+    photo_id uuid,
+    feed_photo_id uuid,
+    box jsonb NOT NULL CHECK (jsonb_array_length(box)=4),
+    det double precision NOT NULL CHECK (det BETWEEN 0 AND 1),
+    embedding bytea CHECK (octet_length(embedding)=2048),
+    decision text NOT NULL CHECK (decision IN ('auto','ambiguous','unknown')),
+    candidates jsonb NOT NULL DEFAULT '[]' CHECK (jsonb_typeof(candidates)='array'),
+    child_id uuid,
+    decided_by uuid,
+    decided_at timestamptz,
+    FOREIGN KEY (photo_id,org_id) REFERENCES class_photos(id,org_id),
+    FOREIGN KEY (feed_photo_id,org_id) REFERENCES feed_photos(id,org_id) ON DELETE CASCADE,
+    FOREIGN KEY (child_id,org_id) REFERENCES children(id,org_id),
+    FOREIGN KEY (decided_by,org_id) REFERENCES users(id,org_id),
+    UNIQUE (id,org_id),
+    UNIQUE (photo_id,child_id),
+    UNIQUE (feed_photo_id,child_id),
+    CHECK (num_nonnulls(photo_id,feed_photo_id)=1)
+);
+CREATE TABLE face_gallery (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    org_id uuid NOT NULL,
+    child_id uuid NOT NULL,
+    embedding bytea NOT NULL CHECK (octet_length(embedding)=2048),
+    source text NOT NULL CHECK (source IN ('profile','side','confirmed')),
+    source_face_id uuid,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    FOREIGN KEY (child_id,org_id) REFERENCES children(id,org_id),
+    FOREIGN KEY (source_face_id,org_id) REFERENCES class_photo_faces(id,org_id) ON DELETE CASCADE,
+    UNIQUE (source_face_id)
+);
+CREATE INDEX face_gallery_org_child_idx ON face_gallery(org_id,child_id);
+
+-- 보호자가 반 모임을 열면 후보 시간과 참석 답변을 보관해요.
+ALTER TABLE classrooms ADD COLUMN dismissal_times time[] NOT NULL DEFAULT '{}';
+CREATE TABLE class_meetups (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    org_id uuid NOT NULL,
+    classroom_id uuid NOT NULL,
+    organizer_id uuid NOT NULL,
+    title text NOT NULL CHECK (char_length(title) BETWEEN 1 AND 100 AND btrim(title) <> ''),
+    place text NOT NULL CHECK (char_length(place) BETWEEN 1 AND 300 AND btrim(place) <> ''),
+    status text NOT NULL DEFAULT 'open' CHECK (status IN ('open','fixed','cancelled')),
+    fixed_slot_id uuid,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    CHECK (status <> 'fixed' OR fixed_slot_id IS NOT NULL),
+    FOREIGN KEY (classroom_id,org_id) REFERENCES classrooms(id,org_id),
+    FOREIGN KEY (organizer_id,org_id) REFERENCES users(id,org_id),
+    UNIQUE (id,org_id)
+);
+CREATE INDEX class_meetups_class_time_idx ON class_meetups(org_id,classroom_id,created_at DESC,id DESC);
+CREATE TABLE class_meetup_slots (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    org_id uuid NOT NULL,
+    meetup_id uuid NOT NULL,
+    start_at timestamptz NOT NULL,
+    end_at timestamptz NOT NULL,
+    CHECK (end_at-start_at BETWEEN interval '30 minutes' AND interval '180 minutes'),
+    FOREIGN KEY (meetup_id,org_id) REFERENCES class_meetups(id,org_id),
+    UNIQUE (id,meetup_id,org_id)
+);
+ALTER TABLE class_meetups ADD CONSTRAINT class_meetups_fixed_slot_fkey
+    FOREIGN KEY (fixed_slot_id,id,org_id) REFERENCES class_meetup_slots(id,meetup_id,org_id);
+CREATE TABLE class_meetup_rsvps (
+    org_id uuid NOT NULL,
+    meetup_id uuid NOT NULL,
+    guardian_id uuid NOT NULL,
+    attendance text NOT NULL CHECK (attendance IN ('yes','no')),
+    updated_at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (meetup_id,guardian_id),
+    FOREIGN KEY (meetup_id,org_id) REFERENCES class_meetups(id,org_id),
+    FOREIGN KEY (guardian_id,org_id) REFERENCES users(id,org_id)
+);
+
+-- 보호자가 놓친 글을 열면 마지막 읽음과 세 줄 요약을 보관해요.
+
+CREATE TABLE class_missed_reads (
+    org_id uuid NOT NULL,
+    classroom_id uuid NOT NULL,
+    guardian_id uuid NOT NULL,
+    read_at timestamptz,
+    cache_key text NOT NULL DEFAULT '',
+    summary jsonb CHECK (jsonb_typeof(summary) = 'array' AND jsonb_array_length(summary) = 3),
+    PRIMARY KEY (classroom_id,guardian_id),
+    FOREIGN KEY (classroom_id,org_id) REFERENCES classrooms(id,org_id),
+    FOREIGN KEY (guardian_id,org_id) REFERENCES users(id,org_id)
+);
+
+-- 통학버스 노선·운행과 종료 때 지우는 위치예요.
+
+CREATE TABLE bus_routes (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    org_id uuid NOT NULL REFERENCES organizations(id),
+    name text NOT NULL,
+    UNIQUE (id,org_id)
+);
+CREATE TABLE bus_stops (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    org_id uuid NOT NULL,
+    route_id uuid NOT NULL,
+    stop_order integer NOT NULL CHECK (stop_order > 0),
+    name text NOT NULL,
+    latitude double precision NOT NULL CHECK (latitude BETWEEN -90 AND 90),
+    longitude double precision NOT NULL CHECK (longitude BETWEEN -180 AND 180),
+    FOREIGN KEY (route_id,org_id) REFERENCES bus_routes(id,org_id),
+    UNIQUE (route_id,stop_order),
+    UNIQUE (id,org_id)
+);
+CREATE TABLE bus_stop_children (
+    org_id uuid NOT NULL,
+    child_id uuid NOT NULL,
+    stop_id uuid NOT NULL,
+    direction text NOT NULL CHECK (direction IN ('inbound','outbound')),
+    PRIMARY KEY (child_id,direction),
+    FOREIGN KEY (child_id,org_id) REFERENCES children(id,org_id),
+    FOREIGN KEY (stop_id,org_id) REFERENCES bus_stops(id,org_id)
+);
+CREATE TABLE bus_runs (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    org_id uuid NOT NULL,
+    route_id uuid NOT NULL,
+    direction text NOT NULL CHECK (direction IN ('inbound','outbound')),
+    status text NOT NULL DEFAULT 'running' CHECK (status IN ('running','ended')),
+    started_at timestamptz NOT NULL DEFAULT now(),
+    ended_at timestamptz,
+    teacher_id uuid NOT NULL,
+    stop_arrivals jsonb NOT NULL DEFAULT '{}' CHECK (jsonb_typeof(stop_arrivals)='object'),
+    CHECK ((status='running' AND ended_at IS NULL) OR (status='ended' AND ended_at IS NOT NULL AND ended_at>=started_at)),
+    FOREIGN KEY (route_id,org_id) REFERENCES bus_routes(id,org_id),
+    FOREIGN KEY (teacher_id,org_id) REFERENCES users(id,org_id),
+    UNIQUE (id,org_id)
+);
+CREATE UNIQUE INDEX bus_runs_one_running_idx ON bus_runs(route_id) WHERE status='running';
+CREATE TABLE bus_positions (
+    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    org_id uuid NOT NULL,
+    run_id uuid NOT NULL,
+    latitude double precision NOT NULL CHECK (latitude BETWEEN -90 AND 90),
+    longitude double precision NOT NULL CHECK (longitude BETWEEN -180 AND 180),
+    recorded_at timestamptz NOT NULL DEFAULT now(),
+    FOREIGN KEY (run_id,org_id) REFERENCES bus_runs(id,org_id)
+);
+CREATE INDEX bus_positions_run_time_idx ON bus_positions(run_id,id DESC);
+CREATE TABLE bus_run_alerts (
+    org_id uuid NOT NULL,
+    run_id uuid NOT NULL,
+    child_id uuid NOT NULL,
+    PRIMARY KEY (run_id,child_id),
+    FOREIGN KEY (run_id,org_id) REFERENCES bus_runs(id,org_id),
+    FOREIGN KEY (child_id,org_id) REFERENCES children(id,org_id)
+);

@@ -52,6 +52,8 @@ export type Card = {
   assigned: boolean;
   parentConfirmedAt?: string;
   slots?: Slot[];
+  /** 목록 줄용: 학부모가 고른 시간 수(서버 parent_choice_count). 상세의 slots는 상세를 열어야 채워진다 */
+  parentChoiceCount?: number;
   groupedCount?: number;
   directorNote?: string;
   history: HistoryItem[];

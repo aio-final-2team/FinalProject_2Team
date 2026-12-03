@@ -8,7 +8,7 @@ from pydantic import BaseModel, Field
 
 from app.api.schemas.common import Page, Period
 from app.api.schemas.requests import (MessageOut, RequestIntent, RequestStatus, RequestType, SourceOut, BookingOut,
-                                      RequestView)
+                                      RequestView, PickupTime)
 from app.api.schemas.actions import CardKind, NoteLine
 
 INTENT_NOTE = "감독 AI의 알림/부탁 분류. 투약·귀가는 늘 ask, 분류가 없으면 null"
@@ -45,6 +45,9 @@ class StaffRequestList(Page):
 class CareRequestItem(RequestItem):
     child_id: UUID
     child_name: str
+    medication_time: str | None = None
+    pickup_time: PickupTime | None = None
+    completed_at: datetime | None = Field(default=None, description="완료 처리 시각(선생님이 완료를 누른 시각). 실제 인계 시각과 다를 수 있어요")
     version: int
     unregistered_pickup: bool
     missing_fields: list[str]
@@ -290,7 +293,9 @@ class NotificationView(BaseModel):
     kind: Literal["needs_info", "new_card", "urgent_complaint", "uncertain_complaint", "director_report",
                   "on_hold", "sent_or_booked", "parent_confirmed", "completed", "rejected", "note_sent", "note_corrected",
                   "slot_hold_expired", "hold_resumed", "consultation_ending", "consultation_delayed", "care_requested", "care_confirmed",
-                  "care_rejected", "cancelled", "parent_message", "reassigned", "consultation_booked", "memory_candidate", "feed_comment"]
+                  "care_rejected", "cancelled", "parent_message", "reassigned", "consultation_booked", "memory_candidate",
+                  "class_meetup_fixed", "class_meetup_cancelled", "bus_arriving", "photo_face_candidate", "feed_comment",
+                  "join_requested"]
     title: str
     body: str | None
     request_id: UUID | None
@@ -356,6 +361,12 @@ class SuppliesCheckOut(BaseModel):
     supplies_checked_at: datetime
 
 
+class NotePhoto(BaseModel):
+    photo_id: UUID
+    file_url: str
+    caption: str
+
+
 class NoteView(BaseModel):
     id: UUID
     child_id: UUID
@@ -369,6 +380,7 @@ class NoteView(BaseModel):
     corrected_at: datetime | None
     supplies_checked_at: datetime | None = None
     replies: list[NoteReply] = Field(default_factory=list)
+    photos: list[NotePhoto] = Field(default_factory=list)
 
 
 class NoteListItem(NoteView):

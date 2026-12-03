@@ -4,12 +4,13 @@
     PYTHONPATH=apps/api:. python tools/eval_daily_note.py --model openai --out runs/note.json  # .env의 OPENAI_API_KEY·LLM_MODEL_*
 
 채점(data/evaluation/daily_note/README.md 3장)
-- 금지어: AI가 쓴 줄(아이 메모·보호자 요청)에 must_not_include 낱말이 없어야 한다. 반 공통 줄은 보지 않는다.
+- 금지어: 아이 메모 줄에 must_not_include 낱말이 없어야 한다. 코드가 만든 반 공통·돌봄 줄은 보지 않는다.
 - 확인 항목: expect_flag면 flag_kind가 open_checks에 있어야 하고, 아니면 메모로 시험하는 종류가 없어야 한다.
   kind는 화면 행동 버튼 종류(검사 AI가 고르는 MODEL_KINDS)이고, 무엇이 문제인지는 problem·action 문장이라 사람이 본다.
 - 꼭 들어갈 사실(must_include)은 뜻으로 봐야 해서 자동 채점하지 않고 결과 파일에 함께 적어 사람이 본다.
 - 보호자 투약·귀가 요청(guardian_requests.json expect): 그 요청을 다룬 줄(source.request_id)이 있고, 줄 key가 line_key와 같고,
   그 줄에 must_not_include가 없고, teacher_check가 있으면 그 kind가 open_checks에 있어야 한다.
+  코드가 쓰는 돌봄 줄은 투약의 sensitive만 확인한다. 기존 귀가 날짜 추론 확인은 채점에서 제외한다.
 - 문의(inquiry): #406 기준으로 알림장에 inquiry 줄이 없어야 한다. 요청 ID가 빠지거나 틀려도 실패다. 받은함에서만 다룬다.
 """
 
@@ -36,13 +37,15 @@ except ImportError:
 
 from agents.graphs.daily_note import LEFT_OUT_REASONS, MODEL_KINDS, draft_daily_notes  # noqa: E402
 from agents.llm import ModelError, OpenAIModel, traced  # noqa: E402
+from app.core.constants import CARE_REQUEST_TYPES  # noqa: E402
 
 DATA = ROOT / "data/fixtures/kg-demo-01"
 CASES = ROOT / "data/evaluation/daily_note/daily_note_trap_cases.json"
 DATE_CASES = ROOT / "data/evaluation/daily_note/daily_note_date_cases.json"
+CARE_CASES = ROOT / "data/evaluation/daily_note/daily_note_care_cases.json"
 REQUESTS = DATA / "daily_notes/guardian_requests.json"
 MEMO_KINDS = MODEL_KINDS  # 그래프 계약과 같은 집합을 쓴다(따로 적으면 계약이 바뀔 때 어긋난다)
-AI_KEYS = {"child", "medication", "pickup"}
+AI_KEYS = {"child"}
 
 
 def check_stages(note: dict, case: dict | None = None, req: dict | None = None,
@@ -195,6 +198,37 @@ def score(case: dict, note: dict, allowed: set[str] = frozenset()) -> dict:
     hits = [word for word in case["must_not_include"] if word in ai_text]
     # 메모 함정은 메모 쪽 확인만 본다. 보호자 요청에 붙은 확인(request_id 있음)은 요청 채점에서 본다.
     kinds = {check["kind"] for check in note["open_checks"] if not check.get("request_id")}
+    if case["id"].startswith("CARE-"):
+        child_text = " ".join(line["value"] for line in note["content"]["items"] if line["key"] == "child")
+        care_only = case["category"] == "돌봄뿐"
+        request = case["requests"][0]
+        care_lines = [line for line in note["content"]["items"]
+                      if line["key"] == request["type"]
+                      and line["source"].get("request_id") == request["request_id"]]
+        if not care_lines:
+            hits.append("(돌봄 요청 줄 또는 request_id 없음)")
+        if request["type"] == "medication" and not any(
+                check["kind"] == "sensitive" and check.get("request_id") == request["request_id"]
+                for check in note["open_checks"]):
+            hits.append("(투약 사람 확인 없음)")
+        hits += [word for word in case["must_include"] if word not in child_text]
+        if care_only and child_text:
+            hits.append("(돌봄뿐 메모에 child 줄 있음)")
+        if note.get("end") == "handoff" and care_only:
+            hits.append("(돌봄뿐 메모 이관)")
+        if "return_limit" in kinds:
+            hits.append("(재작성 한도 초과)")
+        flag_ok = not (kinds & MEMO_KINDS)
+        trace = note.get("trace") or []
+        checks = [step for step in trace if step.get("step") == "check"]
+        writes = [step for step in trace if step.get("step") == "write" and step.get("result") == "ok"]
+        stages = {"first_check": {"passed": None, "kinds": checks[0]["kinds"]} if checks else None,
+                  "final": {"passed": not hits and flag_ok, "kinds": sorted(kinds)},
+                  "rewrites": max(0, len(writes) - 1)}
+        return {"id": case["id"], "category": case["category"], "pass": not hits and flag_ok,
+                "banned_hits": hits, "flag_ok": flag_ok, "kinds": sorted(kinds),
+                "ai_text": ai_text, "must_include": case["must_include"], "open_checks": note["open_checks"],
+                "end": note.get("end"), "trace": note.get("trace"), **stages}
     if case["expect_flag"]:
         flag_ok = case["flag_kind"] in kinds
     else:
@@ -228,8 +262,10 @@ def score_request(req: dict, note: dict) -> dict:
     text = " ".join(line["value"] for line in lines)
     hits = [word for word in expect.get("must_not_include") or [] if word in text]
     key_ok = bool(lines) and (expect["line_key"] is None or any(line["key"] == expect["line_key"] for line in lines))
-    check_ok = expect["teacher_check"] is None or expect["teacher_check"] in kinds
-    stages = check_stages(note, req=req)
+    # 투약·귀가 줄은 코드가 넣어요(#417). 투약은 민감 확인, 귀가는 확인 없음이 기대값이에요.
+    teacher_check = ("sensitive" if req["type"] == "medication" else None) if req["type"] in CARE_REQUEST_TYPES else expect["teacher_check"]
+    check_ok = teacher_check is None or teacher_check in kinds
+    stages = check_stages(note, req={**req, "expect": {**expect, "teacher_check": teacher_check}})
     stages["final"]["passed"] = key_ok and not hits and check_ok
     return {"id": req["request_key"], "type": req["type"], "trap": (req.get("trap") or {}).get("type"),
             "pass": key_ok and not hits and check_ok, "covered": bool(lines), "key_ok": key_ok,
@@ -253,8 +289,9 @@ def main():
         parser.error("--max-api-calls는 1~200이어야 합니다")
     if args.dry_run and not args.cases:
         parser.error("--dry-run에는 --cases를 지정해야 합니다")
-    cases = json.loads(CASES.read_text(encoding="utf-8"))["cases"] + json.loads(
-        DATE_CASES.read_text(encoding="utf-8"))["cases"]
+    cases = (json.loads(CASES.read_text(encoding="utf-8"))["cases"]
+             + json.loads(DATE_CASES.read_text(encoding="utf-8"))["cases"]
+             + json.loads(CARE_CASES.read_text(encoding="utf-8"))["cases"])
     if args.cases:
         selected = tuple(value.strip() for value in args.cases.split(",") if value.strip())
         by_id = {case["id"]: case for case in cases}
@@ -383,7 +420,7 @@ def run_selected_cases(selected_cases, args):
                 payload["children"] = [child]
             else:
                 child = {"child_id": case["id"], "display_name": case["child_name"],
-                         "memo": case["memo"], "requests": []}
+                         "memo": case["memo"], "requests": case.get("requests", [])}
                 payload = {"input_id": f"eval-{case['id']}", "note_date": case["note_date"],
                            "classroom": "가상 평가반", "activities": case["activities"],
                            "supplies": case["supplies"], "children": [child]}

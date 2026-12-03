@@ -21,7 +21,7 @@ from app.mock import seed
 from db.seeds.demo import seed_demo
 
 ROOT = Path(__file__).resolve().parents[3]
-HEAD_CATALOG = {"tables": 38, "views": 2, "triggers": 2, "foreign_keys": 86, "columns": 366}
+HEAD_CATALOG = {"tables": 56, "views": 2, "triggers": 2, "foreign_keys": 124, "columns": 517}
 
 
 def catalog(connection):
@@ -80,7 +80,7 @@ def test_upgrade_downgrade_upgrade(db_engine, alembic_config):
     command.upgrade(alembic_config, "head")
     with db_engine.connect() as connection:
         assert dict(catalog(connection)) == first_catalog
-        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0027"
+        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0033"
     assert schema_dump() == first_dump
 
     # 최신 설계를 직접 적용한 스키마도 마이그레이션 head와 같아야 한다.
@@ -89,6 +89,64 @@ def test_upgrade_downgrade_upgrade(db_engine, alembic_config):
         connection.exec_driver_sql((ROOT / "Docs/Step2/db_schema_draft.sql").read_text(encoding="utf-8"))
     assert schema_dump() == first_dump
     command.stamp(alembic_config, "head")
+
+
+def test_note_activity_0033_backfill_constraints_and_round_trip(seeded_db, alembic_config):
+    command.downgrade(alembic_config, "0032")
+    before_dump = schema_dump()
+    with seeded_db.begin() as connection:
+        before = dict(connection.execute(text("""
+            INSERT INTO daily_note_inputs (org_id,classroom_id,author_id,note_date,activities,supplies)
+            VALUES (:org,:class,:teacher,'2026-11-20','[TEST] 기존 활동','[TEST] 준비물') RETURNING *
+        """), {"org": seed.ORG, "class": seed.CLASS_STAR, "teacher": seed.TEACHER}).mappings().one())
+        old_event = connection.scalar(text("""
+            INSERT INTO events(org_id,actor_type,action) VALUES (:org,'system','created') RETURNING id
+        """), {"org": seed.ORG})
+
+    command.upgrade(alembic_config, "head")
+    items = [{"title": "[TEST] 놀이", "text": "[TEST] 활동 글", "sources": ["teacher"], "confirmed": True}]
+    with seeded_db.begin() as connection:
+        assert dict(catalog(connection)) == HEAD_CATALOG
+        assert dict(connection.execute(text("SELECT * FROM daily_note_inputs WHERE id=:id"),
+                                       {"id": before["id"]}).mappings().one()) == {**before, "activity_items": []}
+        for value in ([], items):
+            saved = connection.scalar(text("""
+                UPDATE daily_note_inputs SET activity_items=CAST(:value AS jsonb)
+                WHERE id=:id RETURNING activity_items
+            """), {"id": before["id"], "value": json.dumps(value, ensure_ascii=False)})
+            assert saved == value
+        for invalid in (None, "null", "{}", '"[TEST] 글"', "1", "true"):
+            with pytest.raises(IntegrityError) as error, connection.begin_nested():
+                connection.execute(text("UPDATE daily_note_inputs SET activity_items=CAST(:value AS jsonb) WHERE id=:id"),
+                                   {"id": before["id"], "value": invalid})
+            assert error.value.orig.sqlstate == ("23502" if invalid is None else "23514")
+            if invalid is not None:
+                assert error.value.orig.diag.constraint_name == "daily_note_inputs_activity_items_array"
+        assert connection.scalar(text("""
+            INSERT INTO daily_note_inputs (org_id,classroom_id,author_id,note_date)
+            VALUES (:org,:class,:teacher,'2026-11-21') RETURNING activity_items
+        """), {"org": seed.ORG, "class": seed.CLASS_STAR, "teacher": seed.TEACHER}) == []
+        connection.execute(text("""
+            INSERT INTO events(org_id,actor_type,action)
+            VALUES (:org,'system','note_activities_suggested')
+        """), {"org": seed.ORG})
+
+    command.downgrade(alembic_config, "0032")
+    seeded_db.dispose()
+    assert schema_dump() == before_dump
+    with seeded_db.begin() as connection:
+        assert dict(connection.execute(text("SELECT * FROM daily_note_inputs WHERE id=:id"),
+                                       {"id": before["id"]}).mappings().one()) == before
+        assert connection.scalar(text("SELECT count(*) FROM events WHERE id=:id"), {"id": old_event}) == 1
+        assert connection.scalar(text("SELECT count(*) FROM events WHERE action='note_activities_suggested'")) == 0
+        with pytest.raises(IntegrityError), connection.begin_nested():
+            connection.execute(text("INSERT INTO events(org_id,actor_type,action) "
+                                    "VALUES (:org,'system','note_activities_suggested')"), {"org": seed.ORG})
+    command.upgrade(alembic_config, "head")
+    with seeded_db.connect() as connection:
+        assert dict(catalog(connection)) == HEAD_CATALOG
+        assert connection.scalar(text("SELECT activity_items FROM daily_note_inputs WHERE id=:id"),
+                                 {"id": before["id"]}) == []
 
 
 def test_child_memos_backfill_constraints_and_revision_round_trip(db_engine, alembic_config):
@@ -106,7 +164,7 @@ def test_child_memos_backfill_constraints_and_revision_round_trip(db_engine, ale
     command.upgrade(alembic_config, "head")
     with db_engine.begin() as connection:
         assert dict(connection.execute(text("SELECT * FROM daily_note_inputs WHERE id=:id"),
-                                       {"id": before["id"]}).mappings().one()) == {**before, "child_memos": []}
+                                       {"id": before["id"]}).mappings().one()) == {**before, "child_memos": [], "activity_items": []}
         memos = [{"child_id": str(seed.CHILD), "memo": "  블록으로 높은 탑을 쌓음\n함께 놀이  "}]
         for value in ([], memos):
             saved = connection.scalar(text("""
@@ -141,9 +199,9 @@ def test_child_memos_backfill_constraints_and_revision_round_trip(db_engine, ale
     command.upgrade(alembic_config, "head")
     with db_engine.begin() as connection:
         assert dict(catalog(connection)) == HEAD_CATALOG
-        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0027"
+        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0033"
         assert dict(connection.execute(text("SELECT * FROM daily_note_inputs WHERE id=:id"),
-                                       {"id": before["id"]}).mappings().one()) == {**before, "child_memos": []}
+                                       {"id": before["id"]}).mappings().one()) == {**before, "child_memos": [], "activity_items": []}
         connection.execute(text("DELETE FROM daily_note_inputs"))
 
 
@@ -789,3 +847,237 @@ def test_0027_feed_engagement_migration_constraints_cascades_and_roundtrip(seede
         assert connection.scalar(text("SELECT count(*) FROM notifications WHERE kind='feed_comment'")) == 0
         assert connection.scalar(text("SELECT count(*) FROM events WHERE action IN ('consultation_mode_changed','consultation_joined','neighborhood_shared','neighborhood_unshared')")) == 4
     command.upgrade(alembic_config, "head")
+
+
+def test_0029_meetup_migration_downgrade_preserves_existing_rows_and_reseeds_times(seeded_db, alembic_config):
+    from app.api.schemas.meetups import MeetupIn
+    from app.core import users
+    from app.modules.meetups import meetups
+
+    user = users.get_user(seed.PARENT)
+    row = meetups.create(user, seed.CLASS_STAR, MeetupIn(title="[TEST] 모임", place="[TEST] 가상 공원",
+                         date_from="2026-12-01", date_to="2026-12-14", duration_minutes=60, preference="weekday_evening"))
+    meetups.update(user, row["id"], "rsvp", "yes")
+    meetups.update(user, row["id"], "fix", row["slots"][0]["id"])
+    preserved = ("consultation_mode_changed", "consultation_joined", "neighborhood_shared", "neighborhood_unshared",
+                 "feed_liked", "feed_unliked", "feed_comment_created", "feed_comment_deleted", "class_photo_uploaded",
+                 "class_photo_face_decided", "class_photo_published", "feed_face_decided")
+    with seeded_db.begin() as connection:
+        event_ids = [connection.scalar(text("INSERT INTO events(org_id,actor_type,action) "
+                    "VALUES (:org,'system',:action) RETURNING id"), {"org": seed.ORG, "action": action}) for action in preserved]
+        for kind, subject in (("feed_comment", "feed_post"), ("photo_face_candidate", "feed_photo")):
+            connection.execute(text("INSERT INTO notifications(org_id,recipient_id,kind,title,dedupe_key,subject_type,subject_id) "
+                "VALUES (:org,:user,:kind,'[TEST] 보존',:kind,:subject,:id)"),
+                {"org": seed.ORG, "user": seed.PARENT, "kind": kind, "subject": subject, "id": uuid4()})
+        original = dict(connection.execute(text("SELECT * FROM requests WHERE id=:id"),
+                                           {"id": seed.REQUEST_COUGH}).mappings().one())
+        other = meetups.create(user, seed.CLASS_STAR, MeetupIn(title="[TEST] 다른 모임", place="[TEST] 가상 공원",
+                               date_from="2026-12-01", date_to="2026-12-14", duration_minutes=60, preference="weekday_evening"))
+        with pytest.raises(IntegrityError), connection.begin_nested():
+            connection.execute(text("UPDATE class_meetups SET fixed_slot_id=:slot WHERE id=:id"),
+                               {"id": row["id"], "slot": other["slots"][0]["id"]})
+    command.downgrade(alembic_config, "0028")
+    seeded_db.dispose()
+    with seeded_db.begin() as connection:
+        assert connection.scalar(text("SELECT to_regclass('public.class_meetups')")) is None
+        assert connection.scalar(text("SELECT count(*) FROM notifications WHERE kind LIKE 'class_meetup_%'")) == 0
+        assert tuple(connection.scalars(text("SELECT action FROM events WHERE id=ANY(:ids) ORDER BY id"),
+                                       {"ids": event_ids})) == preserved
+        assert connection.scalar(text("SELECT count(*) FROM notifications WHERE kind IN ('feed_comment','photo_face_candidate')")) == 2
+        assert dict(connection.execute(text("SELECT * FROM requests WHERE id=:id"),
+                                       {"id": seed.REQUEST_COUGH}).mappings().one()) == original
+    command.upgrade(alembic_config, "head")
+    seeded_db.dispose()
+    with seeded_db.begin() as connection:
+        seed_demo(connection)
+        assert tuple(connection.scalar(text("SELECT dismissal_times FROM classrooms WHERE id=:id"),
+                                       {"id": seed.CLASS_STAR})) == seed.DISMISSAL_TIMES
+        assert dict(catalog(connection)) == HEAD_CATALOG
+
+
+def test_0030_missed_migration_round_trip_preserves_feed_and_enforces_organization(seeded_db, alembic_config):
+    with seeded_db.begin() as connection:
+        original = [dict(p) for p in connection.execute(text("SELECT * FROM feed_posts ORDER BY id")).mappings()]
+        connection.execute(text("""
+            INSERT INTO class_missed_reads(org_id,classroom_id,guardian_id,read_at,cache_key,summary)
+            VALUES (:org,:class,:user,clock_timestamp(),'[TEST] last','["[TEST] 하나","[TEST] 둘","[TEST] 셋"]')
+        """), {"org": seed.ORG, "class": seed.CLASS_STAR, "user": seed.PARENT})
+        foreign = connection.scalar(text("INSERT INTO organizations(name) VALUES ('[TEST] 다른 원') RETURNING id"))
+        with pytest.raises(IntegrityError), connection.begin_nested():
+            connection.execute(text("UPDATE class_missed_reads SET org_id=:org"), {"org": foreign})
+        with pytest.raises(IntegrityError), connection.begin_nested():
+            connection.execute(text("UPDATE class_missed_reads SET summary='[" + '"[TEST] 한 줄"' + "]'"))
+    command.downgrade(alembic_config, "0029")
+    seeded_db.dispose()
+    with seeded_db.begin() as connection:
+        assert connection.scalar(text("SELECT to_regclass('public.class_missed_reads')")) is None
+        assert [dict(p) for p in connection.execute(text("SELECT * FROM feed_posts ORDER BY id")).mappings()] == original
+    command.upgrade(alembic_config, "head")
+    seeded_db.dispose()
+    with seeded_db.begin() as connection:
+        assert connection.scalar(text("SELECT count(*) FROM class_missed_reads")) == 0
+        assert dict(catalog(connection)) == HEAD_CATALOG
+
+
+def test_0031_bus_migration_scope_constraints_and_downgrade_preserves_children(seeded_db, alembic_config):
+    from db.seeds.demo import seed_demo
+    with seeded_db.begin() as c:
+        assert c.scalar(text("SELECT count(*) FROM bus_stops WHERE route_id=:route"), {"route": seed.BUS_ROUTE}) == 6
+        seed_demo(c, write_media=False)
+        assert c.scalar(text("SELECT count(*) FROM bus_stops WHERE route_id=:route"), {"route": seed.BUS_ROUTE}) == 6
+        assert c.scalar(text("SELECT count(*) FROM bus_stop_children")) == 4
+        org = uuid4()
+        c.execute(text("INSERT INTO organizations(id,name) VALUES (:id,'[TEST] 외부')"), {"id": org})
+        with pytest.raises(IntegrityError), c.begin_nested():
+            c.execute(text("INSERT INTO bus_stops(org_id,route_id,stop_order,name,latitude,longitude) "
+                "VALUES (:org,:route,7,'[TEST] 외부',0,0)"), {"org": org, "route": seed.BUS_ROUTE})
+        run = c.scalar(text("INSERT INTO bus_runs(org_id,route_id,direction,teacher_id) "
+            "VALUES (:org,:route,'inbound',:teacher) RETURNING id"),
+            {"org": seed.ORG, "route": seed.BUS_ROUTE, "teacher": seed.TEACHER})
+        for sql, values in (
+            ("INSERT INTO bus_runs(org_id,route_id,direction,teacher_id) VALUES (:org,:route,'outbound',:teacher)",
+             {"org": seed.ORG, "route": seed.BUS_ROUTE, "teacher": seed.TEACHER}),
+            ("INSERT INTO bus_positions(org_id,run_id,latitude,longitude) VALUES (:org,:run,0,0)", {"org": org, "run": run}),
+            ("INSERT INTO bus_positions(org_id,run_id,latitude,longitude) VALUES (:org,:run,91,0)", {"org": seed.ORG, "run": run}),
+            ("UPDATE bus_runs SET status='ended' WHERE id=:id", {"id": run}),
+        ):
+            with pytest.raises(IntegrityError), c.begin_nested():
+                c.execute(text(sql), values)
+        original = c.scalar(text("SELECT count(*) FROM children"))
+        event_id = c.scalar(text("INSERT INTO events(org_id,actor_type,action) "
+            "VALUES (:org,'system','class_meetup_created') RETURNING id"), {"org": seed.ORG})
+    command.downgrade(alembic_config, "0030")
+    with seeded_db.connect() as c:
+        assert c.scalar(text("SELECT to_regclass('public.bus_routes')")) is None
+        assert c.scalar(text("SELECT count(*) FROM children")) == original
+        assert c.scalar(text("SELECT action FROM events WHERE id=:id"), {"id": event_id}) == "class_meetup_created"
+    command.upgrade(alembic_config, "head")
+    with seeded_db.connect() as c:
+        assert dict(catalog(c)) == HEAD_CATALOG
+        assert c.scalar(text("SELECT count(*) FROM bus_routes")) == 0
+
+
+def test_0032_signup_constraints_tokens_and_round_trip(seeded_db, alembic_config, monkeypatch):
+    from app import backend
+    from app.core.account_auth import current_account, issue_account_token
+    from app.core.auth import issue_token
+    from app.core.errors import ApiError
+    from app.modules.accounts import accounts
+    from app.core import users
+    from fastapi import Request
+    from fastapi.security import HTTPAuthorizationCredentials
+
+    command.downgrade(alembic_config, "0031")
+    before_dump = schema_dump()
+    with seeded_db.connect() as c:
+        original_user = dict(c.execute(text("SELECT * FROM users WHERE id=:id"), {"id": seed.TEACHER}).mappings().one())
+        original_children = c.scalar(text("SELECT count(*) FROM children"))
+    command.upgrade(alembic_config, "head")
+    account_id, other_account, member_id, directory_id, invite_id = (uuid4() for _ in range(5))
+    other_org = uuid4()
+    with seeded_db.begin() as c:
+        assert dict(catalog(c)) == HEAD_CATALOG
+        c.execute(text("INSERT INTO accounts(id,phone,display_name,password_hash) "
+                       "VALUES (:id,'01000000001','[가상] 가입자',:hash)"),
+                  {"id": account_id, "hash": PasswordHasher().hash("[TEST] password")})
+        c.execute(text("INSERT INTO accounts(id,phone,display_name,kakao_id) "
+                       "VALUES (:id,'01000000002','[가상] 카카오 가입자','[TEST] kakao')"), {"id": other_account})
+        c.execute(text("INSERT INTO users(id,org_id,role,display_name,account_id) "
+                       "VALUES (:id,:org,'teacher','[가상] 계정 소속',:account)"),
+                  {"id": member_id, "org": seed.ORG, "account": account_id})
+        c.execute(text("INSERT INTO org_directory(id,source,source_code,name,kind) "
+                       "VALUES (:id,'virtual','[TEST] directory','[가상] 원','private_kindergarten')"), {"id": directory_id})
+        c.execute(text("UPDATE organizations SET directory_id=:directory,verified_method='mock' WHERE id=:org"),
+                  {"directory": directory_id, "org": seed.ORG})
+        c.execute(text("INSERT INTO organizations(id,name) VALUES (:id,'[가상] 다른 원')"), {"id": other_org})
+        c.execute(text("UPDATE children SET birth_date='2022-01-02' WHERE id=:id"), {"id": seed.CHILD})
+        c.execute(text("INSERT INTO phone_verifications(phone,purpose,code_hash,expires_at) "
+                       "VALUES ('01000000001','signup','[TEST] hash',now()+interval '5 minutes')"))
+        c.execute(text("INSERT INTO invites(id,org_id,kind,phone,child_id,relation,code_hash,expires_at,created_by) "
+                       "VALUES (:id,:org,'guardian','01000000001',:child,'mother','[TEST] guardian',now()+interval '7 days',:teacher)"),
+                  {"id": invite_id, "org": seed.ORG, "child": seed.CHILD, "teacher": seed.TEACHER})
+        c.execute(text("INSERT INTO join_requests(org_id,invite_id,account_id,child_id,relation) "
+                       "VALUES (:org,:invite,:account,:child,'mother')"),
+                  {"org": seed.ORG, "invite": invite_id, "account": account_id, "child": seed.CHILD})
+        params = {"account": account_id, "other": other_account, "member": member_id, "org": seed.ORG,
+                  "outside": other_org, "directory": directory_id, "invite": invite_id}
+        invalid = (
+            "UPDATE accounts SET phone='01100000001' WHERE id=:account",
+            "UPDATE accounts SET phone=NULL WHERE id=:account",
+            "UPDATE accounts SET password_hash=NULL WHERE id=:account",
+            "UPDATE accounts SET phone='01000000002' WHERE id=:account",
+            "UPDATE accounts SET kakao_id='[TEST] kakao' WHERE id=:account",
+            "UPDATE users SET account_id=NULL WHERE id=:member",
+            "UPDATE users SET login_id=NULL WHERE id='" + str(seed.TEACHER) + "'",
+            "INSERT INTO users(org_id,role,display_name,account_id) VALUES (:org,'teacher','[가상] 중복',:account)",
+            "UPDATE organizations SET directory_id=:directory WHERE id=:outside",
+            "UPDATE organizations SET verified_method='unknown' WHERE id=:org",
+            "UPDATE org_directory SET source='unknown' WHERE id=:directory",
+            "UPDATE org_directory SET kind='unknown' WHERE id=:directory",
+            "UPDATE invites SET org_id=:outside WHERE id=:invite",
+            "UPDATE invites SET kind='teacher' WHERE id=:invite",
+            "UPDATE invites SET relation=NULL WHERE id=:invite",
+            "UPDATE invites SET child_id=NULL WHERE id=:invite",
+            "UPDATE invites SET relation='unknown' WHERE id=:invite",
+            "UPDATE invites SET phone='wrong' WHERE id=:invite",
+            "UPDATE join_requests SET org_id=:outside WHERE invite_id=:invite",
+            "UPDATE join_requests SET decided_by='" + str(seed.NEIGHBORHOOD_PARENT) + "' WHERE invite_id=:invite",
+            "UPDATE join_requests SET status='unknown' WHERE invite_id=:invite",
+            "INSERT INTO join_requests(org_id,invite_id,account_id,child_id,relation) "
+                "SELECT org_id,invite_id,account_id,child_id,relation FROM join_requests WHERE invite_id=:invite",
+            "UPDATE phone_verifications SET attempts=6",
+            "UPDATE phone_verifications SET purpose='unknown'",
+        )
+        for sql in invalid:
+            with pytest.raises(IntegrityError), c.begin_nested():
+                c.execute(text(sql), params)
+        # 다른 역할은 허용하고, 비활성 계정은 탈퇴용 NULL 자격 정보를 허용해요.
+        c.execute(text("INSERT INTO users(org_id,role,display_name,account_id) "
+                       "VALUES (:org,'parent','[가상] 보호자 소속',:account)"), params)
+        c.execute(text("INSERT INTO accounts(display_name,is_active) VALUES ('탈퇴한 사용자',false)"))
+        c.execute(text("INSERT INTO invites(org_id,kind,phone,code_hash,expires_at,created_by) "
+                       "VALUES (:org,'teacher','01000000002','[TEST] teacher',now()+interval '7 days',:teacher)"),
+                  {"org": seed.ORG, "teacher": seed.TEACHER})
+        old_event = c.scalar(text("INSERT INTO events(org_id,actor_type,action) "
+                                 "VALUES (:org,'system','created') RETURNING id"), {"org": seed.ORG})
+        revision = __import__("importlib").import_module("apps.api.migrations.versions.0032_accounts_signup")
+        for action in revision.NEW_ACTIONS.replace("'", "").split(","):
+            c.execute(text("INSERT INTO events(org_id,actor_type,action) VALUES (:org,'system',:action)"),
+                      {"org": seed.ORG, "action": action.strip()})
+        for kind in ("join_requested", "new_card"):
+            c.execute(text("INSERT INTO notifications(org_id,recipient_id,kind,title,dedupe_key) "
+                           "VALUES (:org,:teacher,:kind,'[TEST]',:kind)"),
+                      {"org": seed.ORG, "teacher": seed.TEACHER, "kind": kind})
+
+    monkeypatch.setattr(backend, "accounts", accounts)
+    monkeypatch.setattr(backend, "users", users)
+    person = accounts.get_account(account_id)
+    assert person.phone == '01000000001' and person.password_hash.startswith('$argon2id$')
+    assert accounts.get_account(uuid4()) is None
+    member = users.get_user(member_id)
+    assert member.account_id == account_id and member.login_id is None and member.password_hash is None
+    for token in (issue_account_token(person), issue_token(member)):
+        cred = HTTPAuthorizationCredentials(scheme="Bearer", credentials=token)
+        assert current_account(Request({"type": "http"}), cred).id == account_id
+    with seeded_db.begin() as c:
+        c.execute(text("UPDATE accounts SET token_version=1 WHERE id=:id"), {"id": account_id})
+    with pytest.raises(ApiError) as error:
+        current_account(Request({"type": "http"}), HTTPAuthorizationCredentials(
+            scheme="Bearer", credentials=issue_account_token(person)))
+    assert error.value.status == 401
+
+    command.downgrade(alembic_config, "0031")
+    seeded_db.dispose()
+    assert schema_dump() == before_dump
+    with seeded_db.connect() as c:
+        assert dict(c.execute(text("SELECT * FROM users WHERE id=:id"), {"id": seed.TEACHER}).mappings().one()) == original_user
+        assert c.scalar(text("SELECT count(*) FROM children")) == original_children
+        assert c.scalar(text("SELECT count(*) FROM events WHERE id=:id"), {"id": old_event}) == 1
+        assert c.scalar(text("SELECT count(*) FROM events WHERE action IN (" + revision.NEW_ACTIONS + ")")) == 0
+        assert c.scalar(text("SELECT count(*) FROM notifications WHERE kind='join_requested'")) == 0
+        assert c.scalar(text("SELECT count(*) FROM notifications WHERE kind='new_card'")) == 1
+        assert c.scalar(text("SELECT is_active FROM users WHERE id=:id"), {"id": member_id}) is False
+    command.upgrade(alembic_config, "head")
+    with seeded_db.connect() as c:
+        assert dict(catalog(c)) == HEAD_CATALOG
+        assert c.scalar(text("SELECT count(*) FROM accounts")) == 0

@@ -30,6 +30,16 @@ function seenSplash(): boolean {
  * - 끝나면 로고가 위로 올라가고 아래에서 로그인 시트가 올라온다. PC는 왼쪽 반 브랜드, 오른쪽 반 로그인 카드.
  * - 로그인 직후에는 글자 없이 역할 마크만 잠깐: 교사·원장 '온' 심볼 깜빡임, 학부모 말풍선 친구 hello.
  */
+/**
+ * 시연 계정이 켜진 빌드에서는 빈 칸을 누르면 시연 값을 채워 준다. 채운 글자를 선택해 두어서,
+ * 다른 계정(QA 원 등)을 직접 치면 뒤에 붙지 않고 덮어써진다.
+ */
+function fillDemo(input: HTMLInputElement, fill: boolean, set: () => void) {
+  if (!fill) return;
+  set();
+  requestAnimationFrame(() => input.select());
+}
+
 export function LoginPage() {
   const reduce = useReducedMotion();
   const [phase, setPhase] = useState<"splash" | "login" | "enter">(seenSplash() ? "login" : "splash");
@@ -162,11 +172,11 @@ function LoginForm({ onEnter }: { onEnter: (r: Role) => void }) {
         <h1 className="text-large-title font-bold tracking-[-0.01em]">로그인</h1>
         <label className="grid gap-1.5">
           <span className="text-footnote font-semibold">{SIGNUP ? "아이디 또는 휴대폰 번호" : "아이디"}</span>
-          <input value={id} onChange={(e) => setId(e.target.value)} autoComplete="username" className={field} />
+          <input value={id} onChange={(e) => setId(e.target.value)} onFocus={(e) => fillDemo(e.currentTarget, !id && DEMO, () => setId(DEMO_ACCOUNTS.teacher))} autoComplete="username" className={field} />
         </label>
         <label className="grid gap-1.5">
           <span className="text-footnote font-semibold">비밀번호</span>
-          <input type="password" value={pw} onChange={(e) => setPw(e.target.value)} autoComplete="current-password" className={field} />
+          <input type="password" value={pw} onChange={(e) => setPw(e.target.value)} onFocus={(e) => fillDemo(e.currentTarget, !pw && DEMO, () => setPw(DEMO_PASSWORD))} autoComplete="current-password" className={field} />
         </label>
         {err && (
           <p role="alert" className="text-footnote font-medium text-danger">

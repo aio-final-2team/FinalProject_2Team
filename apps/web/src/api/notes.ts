@@ -1,6 +1,6 @@
 import type { ProfilePhoto } from "@/components/ChildAvatar";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { Child, DailyNote, DraftJob, NoteItem } from "@/domain/notes";
+import type { ActivityItem, Child, DailyNote, DraftJob, NoteItem } from "@/domain/notes";
 import { api } from "./client";
 
 type Page<T> = { items: T[]; total: number; page: number; size: number };
@@ -28,7 +28,7 @@ export const useNotes = (classroomId?: string, date?: string) =>
 /** API 22: 초안 만들기(202). child_memos는 v0.4에서 더해진 선택 칸 */
 export function useCreateDraft() {
   return useMutation({
-    mutationFn: (body: { classroom_id: string; note_date: string; activities: string; supplies: string; child_memos?: { child_id: string; memo: string }[] }) =>
+    mutationFn: (body: { classroom_id: string; note_date: string; activities?: string | null; activity_items?: ActivityItem[]; supplies: string; child_memos?: { child_id: string; memo: string }[] }) =>
       api<DraftJob>("/api/v1/daily-notes/drafts", { method: "POST", body: JSON.stringify(body) }),
   });
 }

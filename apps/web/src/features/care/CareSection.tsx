@@ -1,27 +1,29 @@
 import { useState } from "react";
 import { ApiError } from "@/api/client";
 import { MISSING_LABEL, useCareDecision, useCareRequests, type CareItem } from "@/api/care";
+import { useRequest } from "@/api/requests";
 import { Button } from "@/components/Button";
 import { Icon } from "@/components/Icon";
 import { QueryState } from "@/components/QueryState";
 import { Sheet } from "@/components/Sheet";
-import { IntentTag } from "@/components/Tags";
 import { useToast } from "@/components/Toast";
-import { term } from "@/domain/wording";
 
 const TYPE = { pickup: { label: "귀가", icon: "handover" }, medication: { label: "투약", icon: "medication" } } as const;
-const FOLD = 4;
 
 /**
  * 아이들이 보낸 귀가·투약 요청. 확인 → 완료 두 단계이고, 할 수 없는 요청은 사유를 적어 거절한다(보호자에게 전달).
- * 완료 때 적은 결과 한 줄(선택)은 그날 알림장 입력에 들어간다. 비우면 서버가 처리 시각으로 기본 문장을 만든다.
+ * 완료 때 적은 결과 한 줄(선택)은 그날 알림장 입력에 들어간다. 비우면 서버가 시각 없는 기본 문장을 만든다.
+ * 12/02 시안: 종류 탭 안에서 확인할 요청 → 오늘 할 일 → 끝남(1B), 주의는 짧은 칩(2A), 확인은 보호자 원문 시트(3A),
+ * 투약 완료는 원문을 다시 보는 시트(투약 5R), 귀가 완료는 카드 안에서(4B). 주의 요청이 있는 탭에는 분홍 점.
  * 보호자가 새 글을 쓰거나 입력을 고치면 판이 바뀌어 409가 난다 (문서 3.27). 학부모가 취소한 요청은 status_label이 '취소함'으로 온다.
  */
 export function CareSection({ classroomId, all }: { classroomId?: string; all?: boolean }) {
   const q = useCareRequests(classroomId, all);
   const decide = useCareDecision();
   const toast = useToast();
-  const [more, setMore] = useState(false);
+  const [confirming, setConfirming] = useState<CareItem | null>(null);
+  const [giving, setGiving] = useState<CareItem | null>(null);
+  const [lineOpen, setLineOpen] = useState<string | null>(null);
   const [done, setDone] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [rejecting, setRejecting] = useState<CareItem | null>(null);
@@ -34,11 +36,14 @@ export function CareSection({ classroomId, all }: { classroomId?: string; all?: 
   const list = everything.filter((c) => c.type === tab);
   const open = list.filter(isOpen);
   const closed = list.filter((c) => c.status === "completed" || c.status === "rejected");
-  const shown = more ? open : open.slice(0, FOLD);
+  const toConfirm = open.filter((c) => c.next_action === "confirm");
+  const toDo = open.filter((c) => c.next_action === "complete").sort((a, b) => (a.medication_time ?? a.pickup_time ?? "99").localeCompare(b.medication_time ?? b.pickup_time ?? "99"));
+  const warn = (c: CareItem) => (c.type === "pickup" && c.unregistered_pickup ? "등록 안 된 인계자" : c.type === "medication" && c.missing_fields.length ? `빠진 정보: ${c.missing_fields.map((f) => MISSING_LABEL[f] ?? f).join(", ")}` : null);
   const count = (t: "pickup" | "medication") => everything.filter((c) => c.type === t && isOpen(c)).length;
+  const flagged = (t: "pickup" | "medication") => everything.some((c) => c.type === t && isOpen(c) && !!warn(c));
   const TABS = [
-    { k: "pickup", label: "귀가", n: count("pickup") },
-    { k: "medication", label: "투약", n: count("medication") },
+    { k: "pickup", label: "귀가", n: count("pickup"), dot: flagged("pickup") },
+    { k: "medication", label: "투약", n: count("medication"), dot: flagged("medication") },
   ] as const;
 
   const fail = (e: unknown, c: CareItem, what: string, retry: () => void) => {
@@ -52,7 +57,7 @@ export function CareSection({ classroomId, all }: { classroomId?: string; all?: 
     void c;
   };
 
-  const run = (c: CareItem) => {
+  const run = (c: CareItem, after?: () => void) => {
     if (!c.next_action) return;
     const what = c.next_action === "confirm" ? "확인" : "완료";
     setBusyId(c.id);
@@ -60,8 +65,9 @@ export function CareSection({ classroomId, all }: { classroomId?: string; all?: 
       { id: c.id, decision: c.next_action, version: c.version, type: c.type, result_line: results[c.id] },
       {
         onSuccess: () => {
+          after?.();
           if (c.next_action === "complete") setResults((r) => { const next = { ...r }; delete next[c.id]; return next; });
-          toast({ kind: "ok", title: c.next_action === "confirm" ? "요청을 확인했어요" : "완료로 기록했어요", sub: c.next_action === "confirm" ? "보호자에게 확인했다는 알림이 가요" : "보호자에게 완료 알림이 가고, 결과 한 줄은 오늘 알림장을 만들 때 들어가요" });
+          toast({ kind: "ok", title: c.next_action === "confirm" ? "요청을 확인했어요" : c.type === "medication" ? "투약을 기록했어요" : "인계를 기록했어요", sub: c.next_action === "confirm" ? "보호자에게 확인했다는 알림이 가요" : "보호자에게 완료 알림이 가고, 결과 한 줄은 오늘 알림장을 만들 때 들어가요" });
         },
         onError: (e) => fail(e, c, what, () => run(c)),
         onSettled: () => setBusyId(null),
@@ -69,115 +75,189 @@ export function CareSection({ classroomId, all }: { classroomId?: string; all?: 
     );
   };
 
+  /* 확인한 뒤(오늘 할 일)에 못 하게 되면 '거절' 대신 상황에 맞는 말로 묻는다. 서버는 모두 사유를 남기는 반려(FR-16) */
+  const mode = !rejecting ? "reject" : rejecting.next_action !== "complete" ? "reject" : rejecting.type === "medication" ? "missed" : "differ";
+  const COPY = {
+    reject: { title: "이 요청을 거절할까요?", hint: "예: 투약 의뢰서가 없어서 약을 먹일 수 없어요", chips: [] as string[], button: "거절하기", done: "요청을 거절했어요" },
+    missed: { title: "투약을 못 했나요?", hint: "예: 아이가 약을 뱉어서 먹이지 못했어요", chips: ["약을 받지 못했어요", "아이가 먹지 않았어요"], button: "못했다고 알리기", done: "보호자에게 알렸어요" },
+    differ: { title: "요청 내용과 다른가요?", hint: "예: 할머니 대신 아버지가 오셨어요", chips: ["다른 분이 데리러 왔어요", "시간이 달라요"], button: "다르다고 알리기", done: "보호자에게 알렸어요" },
+  }[mode];
   const reject = () => {
     if (!rejecting) return;
     const c = rejecting;
     decide.mutate(
       { id: c.id, decision: "reject", version: c.version, reason_text: reason.trim() },
       {
-        onSuccess: () => { setRejecting(null); setReason(""); toast({ kind: "ok", title: "요청을 거절했어요", sub: "적은 사유가 보호자에게 전달돼요" }); },
+        onSuccess: () => { setRejecting(null); setReason(""); toast({ kind: "ok", title: COPY.done, sub: "적은 사유가 보호자에게 전달돼요" }); },
         onError: (e) => { setRejecting(null); fail(e, c, "거절", () => setRejecting(c)); },
       },
     );
   };
 
+  const row = (c: CareItem, action?: React.ReactNode) => {
+    const w = warn(c);
+    return (
+      <li key={c.id} className="grid gap-2 px-3 py-3 [&+&]:border-t [&+&]:border-sep">
+        <div className="flex items-start gap-3">
+          <span className={`grid size-8 shrink-0 place-items-center rounded-lg text-caption font-bold ${c.type === "medication" ? "bg-lav-tint text-lav" : "bg-tint text-accent-ink"}`}>{TYPE[c.type].label}</span>
+          <span className="min-w-0 flex-1">
+            <span className="flex items-baseline gap-2">
+              {c.child_name && <b className="text-callout">{c.child_name}</b>}
+              {c.medication_time && <span className="text-footnote font-semibold tabular-nums text-ink2">{c.medication_time}</span>}
+              {c.type === "pickup" && c.pickup_time && <span className="text-footnote font-semibold tabular-nums text-ink2">{c.pickup_time} 희망</span>}
+            </span>
+            <span className="mt-0.5 block text-footnote text-ink">{c.title}</span>
+            {w && <span className="mt-1.5 inline-flex h-6 items-center rounded-full bg-[color-mix(in_oklab,var(--danger)_14%,transparent)] px-2 text-caption font-bold text-danger">{w}</span>}
+            {c.result_line && <span className="mt-1 block text-footnote font-semibold text-ok">{c.result_line}</span>}
+          </span>
+        </div>
+        {action}
+      </li>
+    );
+  };
+  const group = (title: string, items: CareItem[], sub: string, render: (c: CareItem) => React.ReactNode) =>
+    items.length > 0 && (
+      <div className="mt-4">
+        <div className="mb-2 flex items-baseline justify-between px-1">
+          <h3 className="text-headline font-bold">{title}</h3>
+          <span className="text-caption font-semibold text-ink2">{sub}</span>
+        </div>
+        <ul className="overflow-hidden rounded-2xl bg-card shadow-card">{items.map(render)}</ul>
+      </div>
+    );
+
   return (
     <section className="mt-5" aria-label="귀가·투약 요청">
-      <div className="mb-2 flex items-baseline justify-between px-1">
-        <h2 className="text-footnote font-semibold text-ink2">오늘 들어온 귀가·투약 요청</h2>
-        <span className="text-caption font-semibold text-ink2">{q.data ? `확인 필요 ${open.length}건` : ""}</span>
-      </div>
-      <div className="mb-3 flex gap-2" role="tablist" aria-label="요청 종류">
+      <div className="mb-1 flex gap-2" role="tablist" aria-label="요청 종류">
         {TABS.map((t) => (
-          <button key={t.k} type="button" role="tab" aria-selected={tab === t.k} onClick={() => { setTab(t.k); setMore(false); }} className={`h-9 rounded-full px-3.5 text-footnote font-semibold ${tab === t.k ? "bg-ink text-card" : "bg-card text-ink shadow-card"}`}>
+          <button key={t.k} type="button" role="tab" aria-selected={tab === t.k} onClick={() => setTab(t.k)} className={`inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-footnote font-semibold ${tab === t.k ? "bg-ink text-card" : "bg-card text-ink shadow-card"}`}>
             {t.label} <span className="tabular-nums">{t.n}</span>
+            {t.dot && <span className="size-1.5 rounded-full bg-[var(--home-pink,#ff7589)]" aria-label="확인이 필요한 요청 있음" />}
           </button>
         ))}
       </div>
       <QueryState queries={[q]} skeleton={2} errorTitle="귀가·투약 요청을 불러오지 못했어요">
-        {open.length === 0 ? (
-          <p className="rounded-lg bg-card p-4 text-center text-callout text-ink2 shadow-card">{closed.length ? `${TYPE[tab].label} 요청 ${closed.length}건을 모두 처리했어요` : `들어온 ${TYPE[tab].label} 요청이 없어요`}</p>
-        ) : (
-          <ul className="overflow-hidden rounded-lg bg-card shadow-card">
-            {shown.map((c) => {
-              const t = TYPE[c.type];
-              const missing = c.missing_fields.map((f) => MISSING_LABEL[f] ?? f);
-              return (
-                <li key={c.id} className="grid gap-2 px-3 py-3 [&+&]:border-t [&+&]:border-sep">
-                  <div className="flex items-start gap-3">
-                    <span className="grid size-9 shrink-0 place-items-center rounded-md bg-tint text-accent-ink"><Icon name={t.icon} className="size-5" /></span>
-                    <span className="min-w-0 flex-1">
-                      <span className="flex items-center gap-2">
-                        {c.child_name && <b className="text-callout">{c.child_name}</b>}
-                        <b className="text-caption font-bold text-accent-ink">{t.label}</b>
-                        <IntentTag intent={c.intent} />
-                        <span className="text-caption font-semibold text-ink2">{term(c.status_label)}</span>
-                      </span>
-                      <span className="mt-0.5 block text-callout font-semibold">{c.title}</span>
-                      {c.type === "pickup" && c.unregistered_pickup && <span className="mt-1 block text-footnote font-semibold text-danger">등록되지 않은 인계자예요. 누가 데려가는지 꼭 확인해 주세요</span>}
-                      {c.type === "medication" && missing.length > 0 && <span className="mt-1 block text-footnote font-semibold text-danger">빠진 정보: {missing.join(" · ")}. 보호자에게 확인해 주세요</span>}
-                    </span>
-                  </div>
-                  {c.next_action === "complete" && (
-                    <label className="grid gap-1">
-                      <span className="text-caption font-semibold text-ink2">알림장에 남길 결과 한 줄 (선택)</span>
-                      <input value={results[c.id] ?? ""} onChange={(e) => setResults((r) => ({ ...r, [c.id]: e.target.value }))} maxLength={200} disabled={busyId === c.id}
-                        placeholder={`비우면 "${c.type === "medication" ? "13시에 약 먹였어요" : "16시에 귀가했어요"}"`}
-                        className="h-10 rounded-md border-[1.5px] border-line bg-card px-3 text-body outline-none focus:border-accent focus:shadow-[0_0_0_3px_var(--tint)]" />
-                    </label>
-                  )}
-                  {c.next_action && (
-                    <div className="grid grid-cols-[1fr_2fr] gap-2">
-                      <button type="button" disabled={busyId === c.id} onClick={() => { setReason(""); setRejecting(c); }} className="h-10 rounded-md bg-fill text-footnote font-semibold text-ink active:scale-[.97] disabled:opacity-50">거절</button>
-                      <button type="button" disabled={busyId === c.id} onClick={() => run(c)} className="h-10 rounded-md bg-tint text-footnote font-semibold text-accent-ink active:scale-[.97] disabled:opacity-50">
-                        {c.next_action === "confirm" ? "확인했어요" : "완료했어요"}
-                      </button>
-                    </div>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
+        {open.length === 0 && (
+          <p className="mt-4 rounded-2xl bg-card p-4 text-center text-callout text-ink2 shadow-card">{closed.length ? `${TYPE[tab].label} 요청 ${closed.length}건을 모두 처리했어요` : `들어온 ${TYPE[tab].label} 요청이 없어요`}</p>
         )}
-        {open.length > FOLD && (
-          <button type="button" onClick={() => setMore((v) => !v)} className="mt-2 h-10 w-full rounded-md bg-fill text-footnote font-semibold">
-            {more ? "접기" : `${open.length - FOLD}건 더 보기`}
-          </button>
+        {group("확인할 요청", toConfirm, `${toConfirm.length}건`, (c) =>
+          row(c, (
+            <div className="grid grid-cols-[1fr_2fr] gap-2">
+              <button type="button" disabled={busyId === c.id} onClick={() => { setReason(""); setRejecting(c); }} className="h-10 rounded-lg bg-fill text-footnote font-semibold text-ink active:scale-[.97] disabled:opacity-50">거절</button>
+              <button type="button" disabled={busyId === c.id} onClick={() => setConfirming(c)} className="h-10 rounded-lg bg-tint text-footnote font-semibold text-accent-ink active:scale-[.97] disabled:opacity-50">확인했어요</button>
+            </div>
+          )),
+        )}
+        {group("오늘 할 일", toDo, tab === "medication" ? "시각 순" : "희망 시각 순", (c) =>
+          row(c, c.type === "medication" ? (
+            <button type="button" disabled={busyId === c.id} onClick={() => setGiving(c)} className="h-10 rounded-lg bg-tint text-footnote font-semibold text-accent-ink active:scale-[.97] disabled:opacity-50">투약했어요</button>
+          ) : (
+            <div className="grid gap-2">
+              {lineOpen === c.id ? (
+                <input autoFocus value={results[c.id] ?? ""} onChange={(e) => setResults((r) => ({ ...r, [c.id]: e.target.value }))} maxLength={200} aria-label="알림장에 남길 한 줄" placeholder="비우면 “귀가 요청을 완료 처리했어요”" className="h-10 rounded-lg border-[1.5px] border-line bg-card px-3 text-body outline-none focus:border-accent" />
+              ) : (
+                <button type="button" onClick={() => setLineOpen(c.id)} className="h-8 w-fit text-footnote font-semibold text-accent-ink">+ 알림장에 한 줄 남기기</button>
+              )}
+              <div className="grid grid-cols-[1fr_2fr] gap-2">
+                <button type="button" disabled={busyId === c.id} onClick={() => { setReason(""); setRejecting(c); }} className="h-10 rounded-lg bg-fill text-footnote font-semibold text-ink active:scale-[.97] disabled:opacity-50">내용과 달라요</button>
+                <button type="button" disabled={busyId === c.id} onClick={() => run(c, () => setLineOpen(null))} className="h-10 rounded-lg bg-tint text-footnote font-semibold text-accent-ink active:scale-[.97] disabled:opacity-50">인계했어요</button>
+              </div>
+            </div>
+          )),
         )}
 
         {closed.length > 0 && (
           <div className="mt-5">
-            <button type="button" aria-expanded={done} onClick={() => setDone((v) => !v)} className="flex w-full items-center justify-between px-1 text-footnote font-semibold text-ink2">
-              <span>처리한 요청 {closed.length}건</span>
-              <Icon name="chevR" className={`size-4 transition-transform ${done ? "rotate-90" : ""}`} />
+            <button type="button" aria-expanded={done} onClick={() => setDone((v) => !v)} className="flex w-full items-center justify-between px-1 text-headline font-bold">
+              <span>끝남 <span className="text-footnote font-semibold text-ink2">{closed.length}건</span></span>
+              <Icon name="chevR" className={`size-4 text-ink2 transition-transform ${done ? "rotate-90" : ""}`} />
             </button>
-            {done && (
-              <ul className="mt-2 overflow-hidden rounded-lg bg-card shadow-card [&>li+li]:border-t [&>li+li]:border-sep">
-                {closed.map((c) => (
-                  <li key={c.id} className="flex items-center gap-3 px-3 py-2.5">
-                    <span className="grid size-8 shrink-0 place-items-center rounded-md bg-fill"><Icon name={TYPE[c.type].icon} className="size-4" /></span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-callout font-semibold">{c.child_name ? `${c.child_name} · ` : ""}{c.title}</span>
-                      <span className="block truncate text-caption text-ink2">{TYPE[c.type].label}{c.result_line ? ` · ${c.result_line}` : ""}</span>
-                    </span>
-                    <span className={`shrink-0 text-caption font-semibold ${c.status === "completed" ? "text-ok" : "text-ink2"}`}>{c.status === "completed" ? "완료" : term(c.status_label)}</span>
-                  </li>
-                ))}
-              </ul>
-            )}
+            {done && <ul className="mt-2 overflow-hidden rounded-2xl bg-card shadow-card">{closed.map((c) => row(c))}</ul>}
           </div>
         )}
       </QueryState>
 
-      <Sheet open={!!rejecting} onClose={() => setRejecting(null)} title="이 요청을 거절할까요?">
+      {confirming && <ConfirmSheet c={confirming} busy={busyId === confirming.id} onClose={() => setConfirming(null)} onReject={() => { const c = confirming; setConfirming(null); setReason(""); setRejecting(c); }} onConfirm={() => run(confirming, () => setConfirming(null))} />}
+      {giving && <GiveSheet onMissed={() => { const c = giving; setGiving(null); setReason(""); setRejecting(c); }} c={giving} busy={busyId === giving.id} line={results[giving.id] ?? ""} setLine={(v) => setResults((r) => ({ ...r, [giving.id]: v }))} onClose={() => setGiving(null)} onDone={() => run(giving, () => setGiving(null))} />}
+
+      <Sheet open={!!rejecting} onClose={() => setRejecting(null)} title={COPY.title}>
         <p className="text-footnote text-ink2">{rejecting?.child_name ? `${rejecting.child_name}의 ` : ""}{rejecting ? TYPE[rejecting.type].label : ""} 요청이에요. 적은 사유가 보호자에게 전달돼요.</p>
         <label className="grid gap-1.5">
           <span className="text-footnote font-semibold">사유</span>
-          <textarea value={reason} onChange={(e) => setReason(e.target.value)} maxLength={1000} rows={4} placeholder="예: 투약 의뢰서가 없어서 약을 먹일 수 없어요" className="rounded-md border-[1.5px] border-line bg-card px-3 py-2.5 text-body outline-none focus:border-accent focus:shadow-[0_0_0_3px_var(--tint)]" />
+          {COPY.chips.length > 0 && (
+            <span className="flex flex-wrap gap-1.5">
+              {COPY.chips.map((t) => (
+                <button key={t} type="button" onClick={() => setReason(t)} className={`h-8 rounded-full px-3 text-footnote font-semibold ${reason === t ? "bg-tint text-accent-ink" : "bg-fill text-ink"}`}>{t}</button>
+              ))}
+            </span>
+          )}
+          <textarea value={reason} onChange={(e) => setReason(e.target.value)} maxLength={1000} rows={4} placeholder={COPY.hint} className="rounded-md border-[1.5px] border-line bg-card px-3 py-2.5 text-body outline-none focus:border-accent focus:shadow-[0_0_0_3px_var(--tint)]" />
         </label>
-        <Button variant="danger" loading={decide.isPending} lockedReason={reason.trim() ? undefined : "사유를 적어 주세요"} onClick={reject}>거절하기</Button>
+        <Button variant="danger" loading={decide.isPending} lockedReason={reason.trim() ? undefined : "사유를 적어 주세요"} onClick={reject}>{COPY.button}</Button>
         <Button variant="plain" size="sm" onClick={() => setRejecting(null)}>취소</Button>
       </Sheet>
     </section>
+  );
+}
+
+/** 보호자가 적은 원문(상세 API). AI가 고치지 않은 값 그대로 보여 준다(NFR-03) */
+function Original({ id, type }: { id: string; type: CareItem["type"] }) {
+  const d = useRequest(id).data?.care;
+  const rows = type === "medication"
+    ? [["약", d?.medication_name], ["양", d?.medication_dose], ["시각", d?.medication_time]]
+    : [["데리러 오는 분", d?.pickup_name], ["관계", d?.pickup_relation]];
+  return (
+    <div className="rounded-xl bg-g px-3 py-2.5 text-footnote">
+      <span className="text-caption font-semibold text-ink2">보호자가 적은 내용 그대로예요</span>
+      <dl className="mt-1 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5">
+        {rows.map(([k, v]) => (
+          <div key={k} className="contents">
+            <dt className="text-ink2">{k}</dt>
+            <dd className="font-semibold">{d ? v || "적지 않았어요" : "불러오는 중"}</dd>
+          </div>
+        ))}
+      </dl>
+    </div>
+  );
+}
+
+function ConfirmSheet({ c, busy, onClose, onConfirm, onReject }: { c: CareItem; busy: boolean; onClose: () => void; onConfirm: () => void; onReject: () => void }) {
+  const [checked, setChecked] = useState(false);
+  const unregistered = c.type === "pickup" && c.unregistered_pickup;
+  return (
+    <Sheet open onClose={onClose} title={`${c.child_name ?? ""} ${TYPE[c.type].label} 요청 확인`.trim()}>
+      <Original id={c.id} type={c.type} />
+      {unregistered && (
+        <>
+          <label className="flex items-center gap-2.5 text-callout font-semibold">
+            <input type="checkbox" checked={checked} onChange={(e) => setChecked(e.target.checked)} className="size-5 accent-[var(--accent)]" />
+            보호자와 직접 확인했어요
+          </label>
+          <p className="-mt-1 text-caption text-ink2">등록 안 된 인계자예요. 확인하면 오늘 알림장에 “미등록 인계자 확인”이 함께 남아요.</p>
+        </>
+      )}
+      <div className="grid grid-cols-[1fr_2fr] gap-2">
+        <Button variant="plain" onClick={onReject}>거절</Button>
+        <Button loading={busy} lockedReason={unregistered && !checked ? "보호자와 직접 확인해 주세요" : undefined} onClick={onConfirm}>확인했어요</Button>
+      </div>
+    </Sheet>
+  );
+}
+
+function GiveSheet({ c, busy, line, setLine, onClose, onDone, onMissed }: { onMissed: () => void; c: CareItem; busy: boolean; line: string; setLine: (v: string) => void; onClose: () => void; onDone: () => void }) {
+  return (
+    <Sheet open onClose={onClose} title={`${c.child_name ?? ""} 투약`.trim()}>
+      <p className="-mt-1 text-footnote text-ink2">투약 전에 보호자 원문을 한 번 더 봐 주세요</p>
+      <Original id={c.id} type="medication" />
+      <label className="grid gap-1.5">
+        <span className="text-footnote font-semibold">알림장에 남길 한 줄 (선택)</span>
+        <span className="text-caption text-ink2">실제 먹인 시각은 결과에 적어 주세요.</span>
+        <input value={line} onChange={(e) => setLine(e.target.value)} maxLength={200} placeholder="비우면 “투약 완료 처리했어요”" className="h-11 rounded-lg border-[1.5px] border-line bg-card px-3 text-body outline-none focus:border-accent" />
+      </label>
+      <div className="grid grid-cols-[1fr_2fr] gap-2">
+        <Button variant="plain" onClick={onMissed}>못했어요</Button>
+        <Button loading={busy} onClick={onDone}>투약했어요</Button>
+      </div>
+    </Sheet>
   );
 }

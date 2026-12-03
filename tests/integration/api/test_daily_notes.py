@@ -210,6 +210,8 @@ def test_note_correction_concurrent_same_version_accepts_only_one(client, teache
 @pytest.mark.parametrize("status", ["draft", "needs_check", "ready", "sent"])
 def test_late_request_reopens_unsent_note_and_notifies_batch_owner_once(
         client, teacher, parent, note_flow_backend, request_type, status):
+    from tests.integration.api.test_note_v05 import stored
+
     assert draft(client, teacher, activities="[TEST] 늦은 요청 전 활동").status_code == 202
     listed = note_list(client, teacher).json()["items"]
     target = next(n for n in listed if n["child_id"] == str(seed.CHILD))
@@ -221,6 +223,7 @@ def test_late_request_reopens_unsent_note_and_notifies_batch_owner_once(
         confirm_all(client, teacher, note_list(client, teacher).json()["items"])
         assert client.post(BASE + "/daily-notes/send", headers=teacher, json=batch()).json()["sent_count"] == 20
     before = {n["id"]: n for n in note_list(client, teacher).json()["items"]}
+    original = stored(note_flow_backend, target["id"])["ai_original"]
     card = batch_card(client, teacher, done=status == "sent")
     payload = {"client_request_id": str(uuid4()), "type": request_type,
                "child_id": str(seed.CHILD), "body": "[TEST] 초안 뒤에 접수한 보호자 요청"}
@@ -230,14 +233,18 @@ def test_late_request_reopens_unsent_note_and_notifies_batch_owner_once(
     after = {n["id"]: n for n in note_list(client, teacher).json()["items"]}
     assert all(after[nid] == row for nid, row in before.items() if nid != target["id"])
     current = after[target["id"]]
-    assert current["content"] == before[target["id"]]["content"]
+    assert stored(note_flow_backend, target["id"])["ai_original"] == original
     missed = [c for c in current["open_checks"] if c["request_id"] == rid]
     if status == "sent":
         assert current == before[target["id"]] and missed == []
     else:
         assert current["status"] == "needs_check" and current["confirmed_at"] is None
-        assert len(missed) == 1 and missed[0]["kind"] == "request_missed"
-        assert missed[0]["item_key"] == request_type and missed[0]["sentence"] is None
+        assert len(missed) == 1 and missed[0]["kind"] == "sensitive"
+        [line] = [line for line in current["content"]["items"] if line["source"]["request_id"] == rid]
+        assert line["key"] == request_type and line["value"] == payload["body"]
+        assert missed[0]["item_key"] == request_type and missed[0]["sentence"] == line["value"]
+        assert missed[0]["problem"] == "초안 뒤에 온 보호자 요청을 줄로 넣었어요."
+        assert missed[0]["action"] == "넣은 줄이 요청과 맞는지 확인해 주세요."
         assert current["open_checks"][:-1] == before[target["id"]]["open_checks"]
         err(client.patch(f"{BASE}/daily-notes/{target['id']}", headers=teacher, json={"confirm": True}),
             409, "INVALID_TRANSITION")
@@ -263,6 +270,211 @@ def test_late_request_reopens_unsent_note_and_notifies_batch_owner_once(
                                          {"id": notices[0]["id"]})) == card["id"]
     if status == "sent":
         assert batch_card(client, teacher, done=True)["status"] == "done"
+
+
+@pytest.mark.parametrize("kind", ["medication", "pickup"])
+@pytest.mark.parametrize("change", ["cancel", "reject", "update"])
+@pytest.mark.parametrize("sent", [False, True])
+def test_care_change_syncs_unsent_note_and_preserves_original(
+        client, teacher, parent, note_flow_backend, kind, change, sent):
+    from tests.integration.api.test_care_requests import create, decide
+    from tests.integration.api.test_note_v05 import events, stored
+
+    assert draft(client, teacher, activities="[TEST] 돌봄 변경 전 활동").status_code == 202
+    rid = create(client, parent, kind, **({"medication_name": "[TEST] 시럽", "medication_dose": "2mL",
+                                         "medication_time": "점심 뒤"} if kind == "medication" else {})).json()["request"]["id"]
+    current = next(n for n in note_list(client, teacher).json()["items"] if n["child_id"] == str(seed.CHILD))
+    nid = current["id"]
+    [old_line] = [line for line in current["content"]["items"] if line["source"]["request_id"] == rid]
+    confirm_all(client, teacher, note_list(client, teacher).json()["items"])
+    if sent:
+        assert client.post(BASE + "/daily-notes/send", headers=teacher, json=batch()).json()["sent_count"] == 20
+    original = stored(note_flow_backend, nid)["ai_original"]
+    before = {n["id"]: n for n in note_list(client, teacher).json()["items"]}
+    if change == "cancel":
+        response = client.post(f"{BASE}/requests/{rid}/cancel", headers=parent)
+    elif change == "reject":
+        response = decide(client, teacher, rid, "reject", reason_text="[TEST] 잘못 접수했어요")
+    else:
+        fields = {"medication_dose": "[TEST] 3mL"} if kind == "medication" else {
+            "pickup_guardian_id": None, "pickup_name": "[TEST] 새 인계자", "pickup_relation": "할머니"}
+        response = client.patch(f"{BASE}/requests/{rid}/care", headers=parent, json={"version": 1, **fields})
+    assert response.status_code == 200, response.text
+    after = {n["id"]: n for n in note_list(client, teacher).json()["items"]}
+    assert all(after[key] == value for key, value in before.items() if key != nid)
+    assert stored(note_flow_backend, nid)["ai_original"] == original
+    if sent:
+        # 조회의 request_status만 현재 요청 상태를 따라간다. 저장된 발송 내용·확인은 그대로다.
+        from tests.integration.api.test_note_v05 import saved_content
+        assert saved_content(after[nid]["content"]) == saved_content(before[nid]["content"])
+        assert after[nid]["status"] == "sent" and after[nid]["open_checks"] == before[nid]["open_checks"]
+        assert after[nid]["confirmed_at"] == before[nid]["confirmed_at"]
+        return
+    current = after[nid]
+    assert current["status"] == "needs_check" and current["confirmed_at"] is None
+    lines = [line for line in current["content"]["items"] if line["source"]["request_id"] == rid]
+    checks = [c for c in current["open_checks"] if c["request_id"] == rid]
+    if change == "update":
+        assert len(lines) == len(checks) == 1 and lines[0]["value"] != old_line["value"]
+        assert checks[0]["sentence"] == lines[0]["value"]
+        assert ("3mL" if kind == "medication" else "새 인계자") in lines[0]["value"]
+    else:
+        assert lines == checks == []
+    [event] = [e for e in events(note_flow_backend, nid) if e["detail"].get("care_change") == (
+        "care_updated" if change == "update" else "rejected")]
+    assert event["action"] == "returned" and event["to_status"] == "needs_check"
+    assert event["detail"]["request_id"] == rid
+    # 다시 만들기도 취소 줄을 부활시키거나 최신 문장·확인을 지우면 안 된다.
+    input_id = current["input_id"]
+    assert client.post(f"{BASE}/daily-notes/drafts/{input_id}/regenerate", headers=teacher).status_code == 202
+    regenerated = next(n for n in note_list(client, teacher).json()["items"] if n["id"] == nid)
+    assert [line for line in regenerated["content"]["items"] if line["source"]["request_id"] == rid] == lines
+    assert [c for c in regenerated["open_checks"] if c["request_id"] == rid] == checks
+
+
+def ready_care_note(client, teacher, parent, kind):
+    from tests.integration.api.test_care_requests import create
+
+    fields = {"medication_name": "[TEST] 시럽", "medication_dose": "5mL", "medication_time": "점심 뒤"}
+    rid = create(client, parent, kind, **(fields if kind == "medication" else {})).json()["request"]["id"]
+    assert draft(client, teacher, activities="[TEST] 돌봄 재확인").status_code == 202
+    confirm_all(client, teacher, note_list(client, teacher).json()["items"])
+    note = next(n for n in note_list(client, teacher).json()["items"] if n["child_id"] == str(seed.CHILD))
+    return rid, note
+
+
+@pytest.mark.parametrize("kind", ["medication", "pickup"])
+@pytest.mark.parametrize("sent", [False, True])
+def test_care_message_reopens_only_unsent_note_and_blocks_until_resolved(
+        client, teacher, parent, note_flow_backend, kind, sent):
+    from tests.integration.api.test_note_v05 import stored
+
+    rid, before = ready_care_note(client, teacher, parent, kind)
+    if sent:
+        assert client.post(BASE + "/daily-notes/send", headers=teacher, json=batch()).status_code == 200
+        before = next(n for n in note_list(client, teacher).json()["items"] if n["id"] == before["id"])
+    original = stored(note_flow_backend, before["id"])
+    response = client.post(f"{BASE}/requests/{rid}/messages", headers=parent,
+                           json={"body": "[TEST] 5mL 취소, 2mL만 주세요. 귀가 인계자도 다시 봐 주세요."})
+    assert response.status_code == 201, response.text
+    current = next(n for n in note_list(client, teacher).json()["items"] if n["id"] == before["id"])
+    assert stored(note_flow_backend, before["id"]) == original  # 새 글에서 수치·이름을 뽑지 않아요.
+    if sent:
+        assert current["status"] == "sent" and current["open_checks"] == before["open_checks"]
+        assert current["confirmed_at"] == before["confirmed_at"]
+        return
+    assert current["status"] == "needs_check" and current["confirmed_at"] is None
+    [check] = [c for c in current["open_checks"] if c.get("request_id") == rid]
+    [line] = [i for i in current["content"]["items"] if i["source"].get("request_id") == rid]
+    assert check["kind"] == "sensitive" and check["item_key"] == kind and check["sentence"] == line["value"]
+    assert check["problem"] == "보호자가 요청에 글을 더 남겼어요."
+    assert check["action"] == "새 글을 읽고 이 줄이 맞는지 확인해 주세요."
+    err(client.patch(f"{BASE}/daily-notes/{current['id']}", headers=teacher, json={"confirm": True}),
+        409, "INVALID_TRANSITION")
+    err(client.post(BASE + "/daily-notes/send", headers=teacher, json=batch()), 409, "NOTE_BATCH_BLOCKED")
+    confirm_all(client, teacher, [current])
+    assert client.post(BASE + "/daily-notes/send", headers=teacher, json=batch()).status_code == 200
+
+
+@pytest.mark.parametrize("kind", ["inquiry", "complaint", "consultation"])
+def test_noncare_message_keeps_notes_unchanged(client, teacher, parent, note_flow_backend, kind):
+    from tests.integration.api.test_care_requests import create
+
+    rid = create(client, parent, kind).json()["request"]["id"]
+    assert draft(client, teacher, activities="[TEST] 일반 대화").status_code == 202
+    confirm_all(client, teacher, note_list(client, teacher).json()["items"])
+    before = note_list(client, teacher).json()
+    assert client.post(f"{BASE}/requests/{rid}/messages", headers=parent,
+                       json={"body": "[TEST] 설명을 더 남겨요."}).status_code == 201
+    assert note_list(client, teacher).json() == before
+
+
+def test_care_message_does_not_insert_an_unreferenced_request(client, teacher, parent, note_flow_backend):
+    rid, note = ready_care_note(client, teacher, parent, "medication")
+    content = deepcopy(note["content"])
+    content["items"] = [i for i in content["items"] if i["source"].get("request_id") != rid]
+    assert client.patch(f"{BASE}/daily-notes/{note['id']}", headers=teacher,
+                        json={"content": content, "confirm": True}).status_code == 200
+    before = note_list(client, teacher).json()
+    assert client.post(f"{BASE}/requests/{rid}/messages", headers=parent,
+                       json={"body": "[TEST] 추가 글"}).status_code == 201
+    assert note_list(client, teacher).json() == before
+
+
+@pytest.mark.parametrize("kind", ["medication", "pickup"])
+@pytest.mark.parametrize("sent", [False, True])
+def test_care_completion_syncs_only_changed_unsent_note(client, teacher, parent, note_flow_backend, kind, sent):
+    from tests.integration.api.test_care_requests import decide
+    from tests.integration.api.test_note_v05 import stored
+
+    rid, before = ready_care_note(client, teacher, parent, kind)
+    if sent:
+        assert client.post(BASE + "/daily-notes/send", headers=teacher, json=batch()).status_code == 200
+        before = next(n for n in note_list(client, teacher).json()["items"] if n["id"] == before["id"])
+    original = stored(note_flow_backend, before["id"])
+    pickup = {"pickup_guardian_id": str(seed.PARENT)} if kind == "pickup" else {}
+    assert decide(client, teacher, rid, **pickup).status_code == 200
+    result = "[TEST] 13시에 약 먹였어요" if kind == "medication" else "[TEST] 13시에 인계했어요"
+    done = decide(client, teacher, rid, "complete", result_line=result, **pickup)
+    assert done.status_code == 200, done.text
+    current = next(n for n in note_list(client, teacher).json()["items"] if n["id"] == before["id"])
+    assert stored(note_flow_backend, before["id"])["ai_original"] == original["ai_original"]
+    if sent:
+        assert stored(note_flow_backend, before["id"]) == original
+        assert current["status"] == "sent" and current["open_checks"] == before["open_checks"]
+        assert current["confirmed_at"] == before["confirmed_at"]
+        return
+    [line] = [i for i in current["content"]["items"] if i["source"].get("request_id") == rid]
+    assert line["value"].endswith(" — " + result) and "아직 투약 완료 표시 전" not in line["value"]
+    assert line["request_status"] == "completed" and current["status"] == "needs_check"
+    assert current["confirmed_at"] is None
+    [check] = [c for c in current["open_checks"] if c.get("request_id") == rid]
+    assert check["kind"] == "sensitive" and check["sentence"] == line["value"]
+    assert check["problem"] == "투약·귀가 완료가 줄에 반영됐어요."
+    assert check["action"] == "줄을 확인해 주세요."
+    err(client.patch(f"{BASE}/daily-notes/{current['id']}", headers=teacher, json={"confirm": True}),
+        409, "INVALID_TRANSITION")
+    err(client.post(BASE + "/daily-notes/send", headers=teacher, json=batch()), 409, "NOTE_BATCH_BLOCKED")
+    confirm_all(client, teacher, [current])
+    stable = note_list(client, teacher).json()
+    assert decide(client, teacher, rid, "complete", result_line=result, **pickup).status_code == 200
+    assert note_list(client, teacher).json() == stable
+    assert client.post(BASE + "/daily-notes/send", headers=teacher, json=batch()).status_code == 200
+
+
+@pytest.mark.parametrize("kind", ["medication", "pickup"])
+def test_care_completion_before_draft_keeps_result_in_first_draft(client, teacher, parent, note_flow_backend, kind):
+    from tests.integration.api.test_care_requests import create, decide
+
+    fields = {"medication_name": "[TEST] 시럽", "medication_dose": "5mL", "medication_time": "점심 뒤"}
+    rid = create(client, parent, kind, **(fields if kind == "medication" else {})).json()["request"]["id"]
+    pickup = {"pickup_guardian_id": str(seed.PARENT)} if kind == "pickup" else {}
+    assert decide(client, teacher, rid, **pickup).status_code == 200
+    assert decide(client, teacher, rid, "complete", result_line="[TEST] 13시에 완료했어요", **pickup).status_code == 200
+    assert draft(client, teacher, activities="[TEST] 완료 뒤 초안").status_code == 202
+    note = next(n for n in note_list(client, teacher).json()["items"] if n["child_id"] == str(seed.CHILD))
+    [line] = [i for i in note["content"]["items"] if i["source"].get("request_id") == rid]
+    assert line["value"].endswith(" — [TEST] 13시에 완료했어요")
+    assert "아직 투약 완료 표시 전" not in line["value"]
+
+
+def test_care_completion_with_unchanged_line_keeps_confirmation(client, teacher, parent, note_flow_backend):
+    from tests.integration.api.test_care_requests import decide
+    from tests.integration.api.test_note_v05 import stored
+
+    rid, note = ready_care_note(client, teacher, parent, "medication")
+    content = deepcopy(note["content"])
+    line = next(i for i in content["items"] if i["source"].get("request_id") == rid)
+    line["value"] = "[TEST] 시럽 5mL, 점심 뒤 — [TEST] 13시에 약 먹였어요"
+    assert client.patch(f"{BASE}/daily-notes/{note['id']}", headers=teacher,
+                        json={"content": content, "confirm": True}).status_code == 200
+    assert decide(client, teacher, rid).status_code == 200
+    before = next(n for n in note_list(client, teacher).json()["items"] if n["id"] == note["id"])
+    original = stored(note_flow_backend, note["id"])
+    assert decide(client, teacher, rid, "complete", result_line="[TEST] 13시에 약 먹였어요").status_code == 200
+    current = next(n for n in note_list(client, teacher).json()["items"] if n["id"] == note["id"])
+    assert current["status"] == "ready" and current["open_checks"] == before["open_checks"] == []
+    assert current["confirmed_at"] == before["confirmed_at"] and stored(note_flow_backend, note["id"]) == original
 
 
 @pytest.mark.parametrize("excluded", ["past_date", "other_class", "inquiry", "consultation", "complaint"])
@@ -463,14 +675,11 @@ def test_draft_preserves_inputs_requests_sources_and_duplicate(client, teacher, 
             assert child_lines == []
         # 투약·귀가만 줄이 돼요. 하늘의 '기침해요' 같은 문의는 빠져요.
         expected = {str(r["id"]) for r in seed.DEMO_NOTE_REQUESTS
-                    if str(r["child_id"]) == note["child_id"] and r["id"] != seed.REQUEST_PICKUP
+                    if str(r["child_id"]) == note["child_id"]
                     and r["type"] in ("medication", "pickup")
                     and r.get("created_at", store.now()).date() == store.now().date()}
         assert {line["source"]["request_id"] for line in request_lines} == expected
-        if note["child_id"] == str(seed.demo_id("503")):
-            assert len(missed) == 1 and missed[0]["request_id"] == str(seed.REQUEST_PICKUP)
-        else:
-            assert missed == []
+        assert missed == []
 
 
 def test_batch_atomic_patch_and_parent_visibility(client, teacher, parent, parent_other, director, note_backend):
@@ -752,7 +961,9 @@ def test_guardian_fixture_requests_reach_only_their_day_and_child(
             req = expected[rid]
             assert (requests[rid]["type"], requests[rid]["text"]) == (req["type"], req["body"])
             assert (lines[rid]["key"], lines[rid]["value"]) == (req["type"], req["body"])
-        assert all(str(c.get("request_id")) not in fixture_ids for c in note["open_checks"])
+        checks = [c for c in note["open_checks"] if str(c.get("request_id")) in fixture_ids]
+        assert {c["request_id"] for c in checks} == {rid for rid in child_ids if expected[rid]["type"] == "medication"}
+        assert all(c["kind"] == "sensitive" for c in checks)
         observed.update(lines)
     assert observed == expected_ids
 

@@ -156,6 +156,50 @@ def test_reset_restores_all_tables_and_keeps_other_org_rows_and_token(client, qa
     assert client.post(RESET, headers=parent).status_code == 200
 
 
+def test_qa_reset_clears_fixed_meetup_rsvps_and_missed_reads(client, qa_db, monkeypatch):
+    from app.modules.feed import missed
+    from app.modules.meetups import meetups
+
+    monkeypatch.setattr(backend, "meetups", meetups)
+    monkeypatch.setattr(backend, "missed", missed)
+    org = qa_id("sj", seed.ORG)
+    initial = snapshot(org)
+    for tag in ("sj", "ym"):
+        parent = login(client, tag, "parent01")
+        classroom = f"{BASE}/classrooms/{qa_id(tag, seed.CLASS_STAR)}"
+        response = client.post(classroom + "/meetups", headers=parent, json={
+            "title": "[TEST] 초기화할 확정 모임", "place": "[TEST] 가상 공원",
+            "date_from": "2027-01-09", "date_to": "2027-01-10",
+            "duration_minutes": 60, "preference": "weekend_day"})
+        assert response.status_code == 201, response.text
+        meetup = response.json()
+        root = f"{BASE}/class-meetups/{meetup['id']}"
+        assert client.put(root + "/rsvp", headers=parent, json={"attendance": "yes"}).status_code == 200
+        fixed = client.post(root + "/fix", headers=parent, json={"slot_id": meetup["slots"][0]["id"]})
+        assert fixed.status_code == 200 and fixed.json()["status"] == "fixed", fixed.text
+        read = client.post(classroom + "/missed/read", headers=parent)
+        assert read.status_code == 200 and read.json()["read_at"], read.text
+    before = snapshot(org)
+    others = {o: snapshot(o) for o in (seed.ORG, qa_id("ym", seed.ORG))}
+    headers = login(client)
+    with monkeypatch.context() as failed:
+        def fail(*args):
+            raise RuntimeError("[TEST] 확정 모임 초기화 실패")
+        failed.setattr(qa_orgs, "populate", fail)
+        assert client.post(RESET, headers=headers).status_code == 500
+        assert snapshot(org) == before
+    response = client.post(RESET, headers=headers)
+    assert response.status_code == 200, response.text
+    assert response.json()["deleted"] == {t: len(rows) for t, rows in before.items()}
+    after = snapshot(org)
+    for table in ("class_meetups", "class_meetup_slots", "class_meetup_rsvps", "class_missed_reads"):
+        assert before[table] and not after[table]
+    assert {t: len(rows) for t, rows in after.items()} == {
+        t: len(rows) + (t == "events") for t, rows in initial.items()}
+    assert {o: snapshot(o) for o in others} == others
+    assert client.get(f"{BASE}/classrooms/{qa_id('sj', seed.CLASS_STAR)}/children", headers=headers).status_code == 200
+
+
 def test_reset_failure_rolls_back_all_deletions(client, qa_db, monkeypatch):
     headers = login(client)
     before = snapshot(qa_id("sj", seed.ORG))
@@ -280,7 +324,7 @@ def test_info_is_public_allowlisted_and_reports_deployment(client, qa_db, monkey
     response = client.get(BASE + "/qa/info")
     assert response.status_code == 200
     info = response.json()
-    assert info["commit"] == "[TEST] abc123" and info["migration"] == "0027"
+    assert info["commit"] == "[TEST] abc123" and info["migration"] == "0033"
     assert info["deployed_at"] == "2026-11-27T12:00:00+09:00" and info["data_backend"] == "db"
     assert info["qa_orgs"] == list(QA_ORGS)
     assert not any(word in response.text.lower() for word in ("password", "secret", "key", "postgresql"))
@@ -340,3 +384,51 @@ def test_feed_reactions_qa_reset_cleans_cross_org_references_and_keeps_other_pai
         rows = snapshot(org)
         assert rows["feed_likes"] == rows["feed_comments"] == []
     assert {org: snapshot(org) for org in others} == others
+
+
+def test_qa_reset_signup_rows_orphan_accounts_and_shared_account_isolation(client, qa_db, monkeypatch):
+    from app.modules.accounts import accounts
+
+    org, other = qa_id("sj", seed.ORG), qa_id("ym", seed.ORG)
+    only, pending, shared, unrelated = [accounts.create_account(f"0102222000{i}", "[가상] QA 가입자", "[TEST] hash", None)
+                                       for i in range(4)]
+    for account in (only, pending, shared, unrelated):
+        accounts.start_phone(account.phone)
+    with transaction() as connection:
+        for account, org_id in ((only, org), (shared, org), (shared, other)):
+            connection.execute(text("""INSERT INTO users(org_id,role,display_name,account_id)
+                VALUES (:org,'teacher','[가상] QA 가입 선생님',:account)"""), {"org": org_id, "account": account.id})
+        connection.execute(text("UPDATE accounts SET join_failures=ARRAY[now()] WHERE id=ANY(:ids)"),
+                           {"ids": [only.id, pending.id, shared.id]})
+        for account, tag, kind in ((only, "sj", "teacher"), (pending, "sj", "guardian"), (shared, "ym", "guardian")):
+            invite_id = connection.scalar(text("""INSERT INTO invites(org_id,kind,phone,child_id,relation,code_hash,
+                expires_at,created_by,used_by_account,used_at) VALUES (:org,:kind,:phone,:child,:relation,:hash,
+                now()+interval '7 days',:creator,:used_by,:used_at) RETURNING id"""),
+                {"org": qa_id(tag, seed.ORG), "kind": kind, "phone": account.phone,
+                 "child": qa_id(tag, seed.CHILD) if kind == "guardian" else None,
+                 "relation": "mother" if kind == "guardian" else None, "hash": str(uuid4()),
+                 "creator": qa_id(tag, seed.TEACHER), "used_by": only.id if kind == "teacher" else None,
+                 "used_at": store.now() if kind == "teacher" else None})
+            if kind == "guardian":
+                connection.execute(text("""INSERT INTO join_requests(org_id,invite_id,account_id,child_id,relation)
+                    VALUES (:org,:invite,:account,:child,'mother')"""), {"org": qa_id(tag, seed.ORG),
+                    "invite": invite_id, "account": account.id, "child": qa_id(tag, seed.CHILD)})
+    before, other_before = snapshot(org), snapshot(other)
+    shared_before = accounts.get_account(shared.id)
+    with monkeypatch.context() as failed:
+        def fail(*args):
+            raise RuntimeError("[TEST] 가입 자료 초기화 뒤 재시드 실패")
+        failed.setattr(qa_orgs, "populate", fail)
+        assert client.post(RESET, headers=login(client)).status_code == 500
+    assert snapshot(org) == before and accounts.get_account(only.id) is not None
+    response = client.post(RESET, headers=login(client))
+    assert response.status_code == 200, response.text
+    assert response.json()["deleted"]["invites"] == 2 and response.json()["deleted"]["join_requests"] == 1
+    assert accounts.get_account(only.id) is None and accounts.get_account(pending.id) is None
+    assert accounts.get_account(shared.id) == shared_before
+    assert accounts.get_account(unrelated.id) == unrelated
+    assert snapshot(other) == other_before
+    with transaction() as connection:
+        phones = set(connection.scalars(text("SELECT phone FROM phone_verifications")))
+        assert only.phone not in phones and pending.phone not in phones
+        assert {shared.phone, unrelated.phone} <= phones

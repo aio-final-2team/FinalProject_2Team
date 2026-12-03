@@ -3,8 +3,18 @@
 from app.core.schedule import KST
 
 CONSENT_VERSION = "2026-12-01"
+SIGNUP_PHONE_WINDOW_SECONDS = 3600
+SIGNUP_PHONE_MAX_ATTEMPTS = 5
+SIGNUP_PHONE_MESSAGE = "유치온 인증번호는 {code}예요. 5분 안에 입력해 주세요."
+SIGNUP_INVITE_MESSAGE = "유치온 초대 코드는 {code}예요. 7일 안에 가입해 주세요."
+SIGNUP_JOIN_MAX_FAILURES = 10
+SIGNUP_JOIN_WINDOW_SECONDS = 3600
 
 NOTIFICATION_TITLES = {
+    "join_requested": "보호자 연결 요청이 왔어요",
+    "bus_arriving": "우리 정류장에 버스가 5분 안에 도착해요",
+    "class_meetup_fixed": "반 모임이 확정됐어요", "class_meetup_cancelled": "반 모임이 취소됐어요",
+    "photo_face_candidate": "혹시 우리 아이인가요?",
     "needs_info": "정보가 더 필요해요", "new_card": "새 카드가 왔어요",
     "urgent_complaint": "긴급 민원", "uncertain_complaint": "AI 판단 불확실 민원",
     "director_report": "원장 보고 카드", "on_hold": "확인이 늦어지고 있어요",
@@ -89,4 +99,5 @@ MAX_AUDIO_BYTES = 25 * 1024 * 1024
 MAX_DOCUMENT_BYTES = 2 * 1024 * 1024
 DOCUMENT_SIZE_MESSAGE = "자료 파일은 2MiB 이하여야 해요."
 MAX_PHOTOS = 10
+MAX_CLASS_PHOTOS = 20
 MAX_POST_BYTES = MAX_PHOTOS * MAX_PHOTO_BYTES + 1024 * 1024

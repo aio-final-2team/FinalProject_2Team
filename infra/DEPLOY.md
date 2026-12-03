@@ -72,6 +72,10 @@
 `infra/team-server/.env.server.example`을 복사해 서버의 `infra/team-server/.env.server`를 만들어요. **실제 값은 문서·레포에 적지 않습니다.**
 배포 명령은 이 파일을 `--env-file`로 읽어요. 셸에 같은 이름의 변수가 있으면 셸 값이 우선해요.
 
+발표에서 선택 기능을 끄려면 서버 `.env.server`의 `OPTIONAL_FEATURES`를 `false`로 바꾸고 `infra/team-server/deploy.sh`를 다시 실행해요. 같은 값이 API(선택 기능 404)와 웹 빌드(`VITE_OPTIONAL_FEATURES`, 진입 버튼 숨김)에 함께 들어가서 둘이 어긋나지 않아요. 웹은 빌드할 때 값이 박히므로 api만 다시 올리면 화면은 안 바뀌어요. 다시 켤 때는 `true`로 바꾸고 같은 명령을 실행해요.
+
+시연 계정·QA 버튼은 기본으로 켜져 있어요(`VITE_DEMO_ACCOUNTS=true`). 최종 제출·실제 원에서는 `.env.server`에 `VITE_DEMO_ACCOUNTS=false`를 넣고 배포 스크립트로 웹을 다시 빌드해요.
+
 | 이름 | 설명 | 운영 값 기준 | 보관 위치 |
 |---|---|---|---|
 | `COMPOSE_PROJECT_NAME` | Compose 프로젝트 이름 | 배포마다 같은 이름 사용 | 서버 `.env.server` |
@@ -87,24 +91,52 @@
 | `VITE_API_BASE_URL` | 프론트가 호출할 API 주소 | 외부 API 기준 주소, `/api/v1/...` 앞까지 | 서버 `.env.server`, 앱 빌드 시 |
 | `CORS_ORIGINS` | 웹 origin | 외부 웹 origin, 여러 개면 쉼표로 구분 | 서버 `.env.server` |
 | `JWT_SECRET` | 로그인 토큰 서명 키 | 예시·mock 기본값과 다른 32바이트 이상 임의 값 | 서버 `.env.server` |
+| `SMS_PROVIDER` | 휴대폰 확인·초대 문자 | 기본 `mock`만 지원. 응답에 `dev_code`가 나오며 실제 문자는 보내지 않아요. 다른 값은 기동 오류예요 | 서버 `.env.server` |
+| `ALLOW_MOCK_SMS` | 배포 모드(APP_ENV=production)에서 mock 문자 허용 | 배포 모드에서 mock 문자는 인증번호가 응답에 나가서 남의 번호로 가입될 수 있어요. 그래서 이 값이 `true`가 아니면 서버가 뜨지 않아요. 가상 데이터만 쓰는 팀 서버만 `compose.server.yaml`에서 `true`로 둬요(실제 원을 받기 전에 지움) | `compose.server.yaml` |
+| `BUSINESS_VERIFIER` | 원장 사업자 확인 | 기본 `mock`은 가상 명단의 값만 통과, `nts`는 국세청 확인 | 서버 `.env.server` |
+| `NTS_API_KEY` | 국세청 사업자 진위확인 키 | `BUSINESS_VERIFIER=nts`일 때 필수, 비우면 기동 오류 | 서버 `.env.server` |
+| `KAKAO_PROVIDER` | 카카오 로그인 | 기본 `mock`, 개발자 앱을 준비한 뒤 `kakao`로 변경 | 서버 `.env.server` |
+| `KAKAO_REST_API_KEY` | 카카오 REST API 앱 키 | `KAKAO_PROVIDER=kakao`일 때 필수, 비우면 기동 오류 | 서버 `.env.server` |
+| `KAKAO_CLIENT_SECRET` | 카카오 토큰 교환 비밀값 | 개발자 앱에서 설정한 값. 기본 빈 값 | 서버 `.env.server` |
+| `KAKAO_REDIRECT_URIS` | 허용할 카카오 콜백 주소 목록 | 쉼표 구분, 주소가 정확히 같아야 해요. 기본 빈 목록은 모든 콜백을 거절해요 | 서버 `.env.server` |
 | `DAILY_NOTE_WRITER` | 알림장 초안 함수 | 기본 `app.modules.daily_notes.stub_writer:write`, 그래프는 `graph` | 서버 `.env.server` |
 | `DAILY_NOTE_WRITER_TIMEOUT` | 초안 함수 대기 제한 | 기본 300초 | 서버 `.env.server` |
 | `NOTE_DRAFT_CONCURRENCY` | 아이별 초안 동시 실행 수 | 기본 5, 지원하는 그래프에서 사용 | 서버 `.env.server` |
+| `PHOTO_ACTIVITY_PROVIDER` | 사진 기반 활동 글 제안 | 기본 `mock`은 사진 수·메모로 결정적인 후보를 만들며 외부 호출 없음. `openai`도 가상 원만 허용. 5-7 | 서버 `.env.server` |
+| `LLM_MODEL_PHOTO` | 사진 장면을 읽는 모델 | 기본 빈 값이면 `LLM_MODEL_DEFAULT`, `PHOTO_ACTIVITY_PROVIDER=openai`일 때만 사용 | 서버 `.env.server` |
 | `ANSWER_WRITER` | 문의 답변 초안(요청 처리 AI) | 기본 `stub`(대역 문장), 모델을 쓰면 `graph`. 켜고 끄는 법은 5-4 | 서버 `.env.server` |
 | `ANSWER_GATHER` | 답변 근거 모으기 | 기본 `agent`(자료 찾는 AI가 범위가 정해진 도구로 모으고, 실패하면 고정 검색). `fixed`면 질문 문장으로 문서 4종 고정 검색. 모델은 `LLM_MODEL_DEFAULT` | 서버 `.env.server` |
-| `OPENAI_API_KEY` | OpenAI 호출 | `graph`를 선택할 때 팀 키 | 서버 `.env.server` |
+| `OPENAI_API_KEY` | OpenAI 호출 | 그래프·음성 분석·사진 활동 제안을 실제 모델로 쓸 때 팀 키 | 서버 `.env.server` |
 | `LLM_MODEL_DEFAULT`·`LLM_MODEL_*` | 그래프 모델 선택 | 팀에서 정한 모델, 역할별 값은 예시 파일 참고 | 서버 `.env.server` |
 | `REQUEST_AGENT` | 요청 처리 입구 | 기본은 대역(`agent_stub`). 그래프·체크포인트·승인 대기는 `app.modules.requests.graph_agent:run_request`. 5-5 | 서버 `.env.server` |
 | `REQUEST_COLLAB_GRAPH` | 협업 그래프 | `1`이면 `REQUEST_AGENT`가 그래프일 때 협업 그래프를 써요. 5-5 | 서버 `.env.server` |
 | `LLM_MODEL_SUPERVISOR` | 감독 AI 모델 | **비우면 감독 모델을 부르지 않고 낱말 규칙만 봐요.** 켜려면 모델 이름을 적어요. 5-5 | 서버 `.env.server` |
 | `EMBEDDING_MODEL`·`INSTALL_EMBEDDING` | 자료 검색 임베딩 | `BAAI/bge-m3`와 빌드 인자 `INSTALL_EMBEDDING=1`. 5-5 | 서버 `.env.server` |
 | `LAW_GO_KR_OC` | 법령 조문 조회 | 법제처 OPEN API 신청 ID. 비우면 법령 근거를 붙이지 않아요 | 서버 `.env.server` |
-| `LANGSMITH_API_KEY`·`LANGSMITH_TRACING` | LangSmith 추적 | 키와 `true`를 둘 다 넣으면 그래프 단계와 모델 호출(보낸 글·받은 답·토큰 수)이 LangSmith에 남아요. 5-5 | 서버 `.env.server` |
+| `LANGSMITH_API_KEY`·`LANGSMITH_TRACING` | LangSmith 추적 | 키와 `true`를 둘 다 넣으면 그래프 단계와 모델 호출이 남아요(5-5). 사진 활동 제안은 기능 이름만 남기고 이미지·본문·응답을 남기지 않아요(5-7) | 서버 `.env.server` |
 
 > ⚠️ `VITE_API_BASE_URL`은 **빌드할 때 결과물에 박힙니다.** 값을 바꾸면 컨테이너 재시작이 아니라 `web` 이미지를 다시 빌드해야 하고, 앱(APK/IPA)도 다시 빌드해야 합니다. 기본값 `http://localhost:8000`으로 빌드하면 브라우저·폰에서 API 호출이 실패합니다.
 
 예시 JWT 값으로는 DB 모드가 시작되지 않아요. 기본 대역 writer는 모델을 호출하지 않아요.
 DB 볼륨이 생긴 뒤 `POSTGRES_*`만 바꿔도 기존 DB 계정·비밀번호가 바뀌지 않아요.
+
+### 회원가입 시연과 실제 연동 준비
+
+회원가입은 사람 계정을 만든 뒤 원·역할별 소속을 붙이는 서버 기능이에요. 원장은 명단과 사업자 확인으로 원을 열고, 선생님은 원장 초대, 보호자는 아이 생년월일 확인과 담임 승인으로 들어와요. API·worker·Beat는 Compose의 같은 환경 묶음을 받아요. 값만 수정한 뒤에는 해당 서비스를 다시 만들어야 반영돼요.
+
+기본 시연은 세 제공자를 모두 `mock`으로 둬요. 번호 인증 응답의 `dev_code`로 가입하고, 원 명단에서 `[가상] 햇살유치원`을 골라 사업자번호 `0000000007`·개업일 `2026-01-01`·대표자 `[가상] 대표7`을 넣으면 원을 열 수 있어요. 미개설 원은 이 원과 `[가상] 달빛어린이집` 두 곳이에요. 카카오 시연은 `KAKAO_REDIRECT_URIS`에 화면 콜백 주소를 넣고, 발급받은 state와 `mock:<가상 ID>:<닉네임>` 코드를 API에 보내요. mock 인가 주소를 실제 카카오에서 열 필요는 없어요.
+
+실제 국세청·카카오는 각각 키와 개발자 앱 콜백 등록을 준비한 뒤 제공자를 바꿔요. 국세청은 사업자번호·개업일·대표자·명단의 원 이름을 보내며, 진위와 계속사업자 상태가 모두 맞을 때만 통과해요. 두 외부 HTTP 연결은 요청별 10초 제한이 있어요. **실제 문자 발송 제공자는 아직 없어서 환경값만으로 전체 실가입을 켤 수는 없어요.** 실제 배포 전 문자 제공자 구현·검증이 필요해요. 이 작업의 시험은 가짜 HTTP만 쓰고 실제 문자·국세청·카카오를 부르지 않았어요.
+
+공공 원 명단은 미리 받은 CSV로 넣어요. `--dry-run`은 DB에 연결하지 않고 형식만 확인해요. 실제 적재는 대상 DB의 `DATABASE_URL`을 별도로 설정한 뒤 실행해요. 출처·원 코드가 같은 행은 갱신하며 이미 개설한 원의 연결은 유지해요.
+
+```sh
+PYTHONPATH=apps/api .venv/bin/python tools/load_org_directory.py /path/to/orgs.csv --source kindergarten --dry-run
+# 형식 확인 뒤 같은 명령에서 --dry-run을 빼면 저장해요. 어린이집은 --source daycare예요.
+# CSV가 CP949면 --encoding cp949를 붙여요.
+```
+
+회원가입에는 마이그레이션 `0032`가 필요해요. 시연·QA 아이디 로그인은 유지하고, 기존 동의는 소속마다 받아요. 모든 API·장면·탈퇴 조건은 [회원가입 모듈 안내](../apps/api/app/modules/accounts/README.md)와 [API 설계 3.56~3.64](../Docs/Step2/API_설계_문서.md#356-제안-휴대폰-확인과-계정-만들기--api-113115)에 있어요.
 
 ## 5. 서버 배포 절차
 
@@ -243,7 +275,7 @@ curl -s -o /dev/null -w '%{http_code} %{time_total}s\n' -H "Authorization: Beare
 
 값을 바꾼 뒤에는 5-4처럼 api·worker만 다시 만들고 `printenv`로 들어갔는지 봐요. 그다음 학부모 계정으로 문의·권한 밖 요청·위험 민원·상담을 한 건씩 넣어 카드와 원장 보고가 생기는지 확인하고, 확인용 요청은 지워요.
 
-LangSmith에는 모델에 보낸 글이 그대로 남아요. 문의·민원 글은 모델에 보내기 전에 민감한 내용을 가리므로 추적에도 가린 글이 남고, 알림장은 선생님 메모가 그대로 남아요. 요청 그래프 단계에는 요청·카드 ID만 남아요. 추적은 기능별로 한 묶음이에요: `요청 처리`(요청 하나의 분류·답변·검사·승인 대기), `알림장 초안`(반 하나의 아이 전체 작성·검사), `문의 답변 초안`. 묶음 안의 모델 호출은 `역할:모델`(예: `SUPERVISOR:gpt-6-luna`) 이름으로 보여요.
+일반 그래프의 LangSmith 추적에는 모델에 보낸 글이 그대로 남아요. 문의·민원 글은 모델에 보내기 전에 민감한 내용을 가리므로 추적에도 가린 글이 남고, 알림장은 선생님 메모가 그대로 남아요. 요청 그래프 단계에는 요청·카드 ID만 남아요. 추적은 기능별로 한 묶음이에요: `요청 처리`(요청 하나의 분류·답변·검사·승인 대기), `알림장 초안`(반 하나의 아이 전체 작성·검사), `문의 답변 초안`. 묶음 안의 모델 호출은 `역할:모델`(예: `SUPERVISOR:gpt-6-luna`) 이름으로 보여요. 사진 활동 제안은 별도 규칙으로 기능 이름만 남겨요(5-7).
 
 임베딩은 이미지에 패키지가 있어야 해요. `.env.server`에 `INSTALL_EMBEDDING=1`과 `EMBEDDING_MODEL=BAAI/bge-m3`를 넣고 api 이미지를 다시 빌드한 뒤, 빈 조각의 벡터를 채워요. 모델은 api와 worker가 각각 한 번씩 메모리에 읽어요(프로세스마다 약 2GB).
 
@@ -251,6 +283,31 @@ LangSmith에는 모델에 보낸 글이 그대로 남아요. 문의·민원 글�
 "${compose[@]}" build api && "${compose[@]}" up -d --no-deps api worker beat
 "${compose[@]}" exec -T api python -m db.seeds.embed
 ```
+
+### 5-6. 서버 안에서 얼굴 찾기
+
+사진 엔진이 사진을 받으면 서버 안의 모델로 얼굴을 찾아요. 배포 설정에서는 기본으로 켜져 있어요.
+`INSTALL_PHOTO_AI=1`·`PHOTO_AI_BACKEND=insightface`가 기본이며, api·worker는 같은 이미지와 환경을 써요.
+끄려면 `.env.server`에 `INSTALL_PHOTO_AI=0`과 `PHOTO_AI_BACKEND=off`를 같이 넣고 api 이미지를 다시 빌드해요.
+빌드할 때 공식 buffalo_l 묶음에서 `det_10g.onnx`·`w600k_r50.onnx`만 남기며, 두 파일을 쓰기 전에 SHA-256을 확인해요. 다르면 빌드가 실패해요.
+`PHOTO_MODEL_DIR` 아래 `models/buffalo_l/`이 모델 폴더예요. 실행 중 내려받거나 외부로 사진을 보내지 않아요.
+모델은 처음 얼굴을 찾을 때 그 프로세스에만 올라가요. 11/30 실측에서 두 모델을 띄운 프로세스의 최대 메모리는 약 670MB, CPU로 사진 한 장은 약 1초였어요.
+이미지에 사진 AI 패키지 없이 `PHOTO_AI_BACKEND=insightface`를 고르면 첫 사진에서 오류가 나요.
+`PHOTO_AI_BACKEND=off`면 흐림만 보고 얼굴은 찾지 않아요.
+공개 가중치는 비상업 연구용이에요. **실서비스 전 상용 라이선스 또는 다른 모델로 교체(인터페이스 그대로)**해야 해요.
+교사 사진 정리·공개와 피드 자동 태그도 이 엔진을 써요. 화면 연결과 확인 흐름은 [사진 안내](../agents/photos/README.md)와 [API 설계서 3.51·3.52](../Docs/Step2/API_설계_문서.md#351-제안-교사-사진-정리와-내-아이-사진--api-9398)을 봐 주세요.
+
+### 5-7. 알림장 사진으로 활동 글 제안하기 (Y-183)
+
+이 기능에는 마이그레이션 `0033`이 필요해요. `daily_note_inputs.activity_items`와 `note_activities_suggested` 이력을 더해요. 기본 `PHOTO_ACTIVITY_PROVIDER=mock`은 모델·네트워크 없이 사진 수·메모·관찰 기록으로 같은 후보를 만들어요. 얼굴 찾기(`PHOTO_AI_BACKEND`)와 알림장 작성기(`DAILY_NOTE_WRITER`)는 각각 따로 설정해요.
+
+실제 장면 읽기는 `.env.server`에 `PHOTO_ACTIVITY_PROVIDER=openai`, `OPENAI_API_KEY`, 이미지 입력을 지원하는 `LLM_MODEL_PHOTO`를 넣어요. `LLM_MODEL_PHOTO`를 비우면 `LLM_MODEL_DEFAULT`를 써요. Compose의 공통 환경 묶음으로 api·worker·beat에 전달하며, 값 변경은 서비스를 다시 만들 때 반영돼요. 제안 API 자체는 API 프로세스의 동기 호출이고 큐 작업이 아니에요.
+
+제안은 `organizations.is_virtual=true`인 원의 현재 담임·원장만 받아요. 실제 원은 제공자와 관계없이 403 `PHOTO_AI_VIRTUAL_ONLY`로 거절해요. 같은 반·날짜의 ready·published 사진 1~10장만 받고, 원본 저장소를 읽어 긴 변 1024px 이하·메타데이터 없는 JPEG 사본을 메모리에서 만들어요. 선생님 메모·관찰 기록의 아이 이름과 민감한 내용은 기존 가림 함수를 거쳐요. 사진 사본은 새로 저장하지 않아요. 모델은 장면만 읽고 사람 식별·이름·나이·감정 단정을 하지 않도록 지시해요. 얼굴 찾기는 기존 서버 모델이 담당해요.
+
+응답은 1~6개 후보예요(모델에 3~6개를 요청하되 1~2개도 받고, 7개 이상이면 앞 6개). 사진만 근거인 후보는 `confirmed=false`예요. 선생님이 확인하면 `confirmed=true`와 sources의 `teacher`를 초안 요청에 보내요. 대표 사진은 입력 하나에 서로 다른 최대 3장이며, 발송된 자기 아이 알림장에 붙은 대표 사진은 가정 공개와 독립적으로 원본을 볼 수 있어요. 파일 권한이 없으면 404예요.
+
+모델 키 없음·30초 초과·잘못된 JSON/응답은 503 `AI_UNAVAILABLE`로 돌려주며 자동 재시도는 없어요. 30초가 지나면 API 대기는 끝나지만 이미 시작한 SDK 호출까지 강제 종료하지는 않아요. LangSmith에는 `알림장 활동 글 제안` 이름만 남기고 이미지·선생님 메모·관찰 본문·응답을 남기지 않아요. 성공 이력도 사진 수·후보 수·제공자만 담아요. 계약·예시는 [API 설계 3.65](../Docs/Step2/API_설계_문서.md#365-알림장-활동-글-제안--api-136)를 봐요. 검증은 mock·가짜 OpenAI 클라이언트로 하고 실제 외부 호출은 하지 않아요.
 
 ## 6. 배포 확인
 
@@ -331,6 +388,23 @@ docker compose --env-file infra/team-server/.env.server \
 tools/smoke.sh "$API_BASE_URL"
 ```
 
+**새 판이 DB를 먼저 올려놓고 꺼졌을 때.** API는 켜질 때 마이그레이션 → 시드 → 서버 순서로 가요. 그래서 마이그레이션은 끝났는데 시드나 서버에서 꺼지면, DB는 이미 새 판이라 옛 이미지(`:prev`)가 그 판을 몰라서 못 떠요. 위의 `:prev` 되돌리기와 자동 배포의 '직전 이미지로 되돌리기'가 둘 다 안 통하는 경우예요(12/01 #433: DB가 0031까지 올라간 뒤 시드에서 꺼짐). 알아보는 법은 자동 배포 알림이 '복구 실패'이고 api 로그에 `Can't locate revision`이 보이는 거예요. 이때는 아래 순서로 해요.
+
+1. **고쳐서 앞으로 가요(기본).** 원인을 고친 PR을 머지하면 자동 배포가 새 이미지를 올려요. DB는 이미 올라가 있어서 그대로 뜨고 데이터도 그대로예요. #433을 이렇게 풀었어요. 고치는 동안 서버는 내려가 있으니 #일반에 먼저 알려요.
+2. **바로 못 고치면 DB를 한 판 내리고 `:prev`로 가요.** 먼저 `infra/backup/backup.sh`로 지금 상태를 받아 둬요. 그다음 새 이미지로 DB를 직전 판까지 내리고, 7-1의 `:prev` 명령으로 기동해요. 내릴 때 새 판이 만든 열·표와 그 안의 데이터는 지워져요. 이 길은 팀 서버에서 아직 해 본 적이 없어서, 발표 직전처럼 급할 때만 써요.
+3. **2가 실패하면 배포 전 백업으로 복원해요.** `:prev` 태그를 먼저 원래 이름으로 돌린 뒤 `restore.sh`를 돌려요. 복원 4단계가 그때의 api 이미지로 마이그레이션을 올리기 때문에, 순서가 바뀌면 DB가 다시 새 판으로 올라가요. 백업 뒤에 쌓인 데이터는 사라져요.
+
+```bash
+# 2. 직전 판 번호 확인 → 새 이미지로 내리기 → :prev로 기동
+docker run --rm --entrypoint python yuchion-api:prev -m alembic -c apps/api/alembic.ini heads
+docker compose --env-file infra/team-server/.env.server \
+  -f compose.yaml -f infra/team-server/compose.server.yaml \
+  run --rm --no-deps -T --entrypoint python api -m alembic -c apps/api/alembic.ini downgrade <직전 판>
+# 이어서 위 '바로 직전 판으로 되돌리기' 명령 네 줄
+```
+
+자동 배포는 올리기 전에 백업을 받지 않아요. 그래서 마이그레이션이 들어간 PR은 머지하기 전에 배포 담당자가 `infra/backup/backup.sh`를 먼저 돌려요. PR에서는 CI가 빌드한 이미지로 DB를 붙여 서버를 켜 보므로(`Build api image`의 Boot 단계), 시드가 꺼지는 문제는 머지 전에 걸려요.
+
 ### 7-2. DB·사진 백업 · 복원
 배포하기 전에 먼저 `infra/backup/backup.sh`로 백업을 받아요. DB 덤프와 사진 볼륨, 그리고 만든 시각과 커밋, alembic 판이 `backups/<UTC 시각>/` 폴더 하나에 함께 들어가요.
 보관 개수(`BACKUP_KEEP`, 기본 7)를 넘는 옛 폴더는 지워져요. 환경 파일과 Compose 옵션은 배포 스크립트와 같은 기본값을 써요.
@@ -402,3 +476,6 @@ npx cap sync ios
 | 2026-11-25 | 태웅 | 5-5의 LangSmith 설명을 기능별 묶음(요청 처리·알림장 초안·문의 답변 초안)으로 고침 |
 | 2026-11-26 | 태웅 | 1장 EC2 사양·주소·브랜치를 채우고, 5-2에 팀 서버 자동 반영, 5-5 협업 그래프 켬(#356 뒤), 6장에 CPU·메모리 실측(T30)을 더함 |
 | 2026-11-27 | 태웅 | 5-5 머리 문장의 '협업 그래프만 꺼 둬요'를 지금 상태(11/26부터 켬)로 고침 |
+| 2026-12-01 | 태웅 | 회원가입 제공자 7개 환경값·Compose 공통 전달, 가상 원 시연·CSV 적재·실제 국세청/카카오 준비와 실제 문자 미지원 범위를 적었어요. |
+| 2026-12-01 | 태웅 | 알림장 사진 0033·활동 글 제안 제공자와 모델 설정, 가상 원 제한·이름만 추적·대표 사진 파일 권한·30초 실패 처리를 적었어요. |
+| 2026-12-03 | 태웅 | 7-1에 새 판이 DB를 먼저 올려놓고 꺼졌을 때의 순서(앞으로 가기 / DB 내리고 `:prev` / 백업 복원)를 더했어요(#433). CI가 빌드한 이미지로 서버를 켜 보는 검사도 같이 넣었어요. |

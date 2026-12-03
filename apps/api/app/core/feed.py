@@ -1,6 +1,8 @@
-"""[제안] T54: 칸 권한을 먼저 검사하고, 사진마다 현재 공개 범위를 계산해요."""
+"""[제안] T54: 칸 권한을 먼저 검사하고, 아이 사진은 같은 반 안에서 보여 줘요."""
 
+from app.core import config
 from app.core.errors import ApiError
+from agents.photos.quality import BLUR_THRESHOLD
 
 
 def lane_access(user, lane, target_id, classrooms, children, deny):
@@ -27,25 +29,31 @@ def tags_in_scope(lane, target_id, tags, children):
 
 
 def visible(user, post, photo, children):
-    if post["author_id"] == user.id:
+    if post["author_id"] == user.id:  # 올린 사람은 이미 원본을 가진 사람이라 자기 글 사진은 늘 봐요.
         return True
-    return all(child_id in children and (
-        user.id in children[child_id]["guardian_ids"]
-        or children[child_id]["photo_scope"] == "org"
-        or (children[child_id]["photo_scope"] == "class" and post["lane"] == "class")
-    ) for child_id in photo["child_ids"])
+    if post.get("share_neighborhood") and config.settings.optional_features:  # 선택 기능을 끄면 동네 공개도 꺼진 것으로 봐요.
+        return True
+    if user.role in ("teacher", "director"):
+        return post["lane"] == "org"
+    classrooms = {c["classroom_id"] for c in children.values() if user.id in c["guardian_ids"]}
+    return all(child_id in children and children[child_id]["classroom_id"] in classrooms
+               for child_id in photo["child_ids"])
 
 
 def photo_view(photo):
     # 내부 저장 경로·숨은 사진의 태그/건수는 응답에 넣지 않아요.
     return {key: photo[key] for key in ("id", "post_id", "media_type", "size_bytes", "created_at")} | {
-        "file_url": f"/api/v1/photos/{photo['id']}/file"}
+        "file_url": f"/api/v1/photos/{photo['id']}/file",
+        "blurry": photo.get("blur_score") is not None and photo["blur_score"] < BLUR_THRESHOLD,
+        "similar_photo_ids": photo.get("similar_photo_ids", [])}
 
 
 def post_view(user, post, photos, children):
+    allowed = {p["id"] for p in photos if visible(user, post, p, children)}
     return {key: post[key] for key in ("id", "lane", "classroom_id", "author_id", "body", "status", "created_at")} | {
         "share_neighborhood": post.get("share_neighborhood", False),
-        "photos": [photo_view(p) for p in photos if visible(user, post, p, children)]}
+        "photos": [photo_view({**p, "similar_photo_ids": [i for i in p.get("similar_photo_ids", []) if i in allowed]})
+                   for p in photos if p["id"] in allowed]}
 
 
 def neighborhood_view(post, org_name, photos):

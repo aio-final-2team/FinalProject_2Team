@@ -26,9 +26,12 @@ from db.seeds.daily_records import seed_daily_records
 from db.seeds.photos import seed_photos
 
 # FK 자식부터. 요청의 source_note_id 때문에 requests를 daily_notes보다 먼저 지워요.
-DELETE_ORDER = tuple("saved_answer_sources saved_answers notifications events approvals card_evidence "
+DELETE_ORDER = tuple("join_requests invites bus_run_alerts bus_positions bus_runs bus_stop_children bus_stops bus_routes "
+                     "class_missed_reads class_meetup_rsvps class_meetup_slots class_meetups "
+                     "saved_answer_sources saved_answers notifications events approvals card_evidence "
                      "consultation_notes consultation_bookings consultation_slots memories memory_rules cards request_messages requests "
                      "daily_notes daily_note_inputs daily_records growth_videos feed_likes feed_comments "
+                     "face_gallery class_photo_faces class_photos "
                      "feed_photo_children feed_photos feed_posts meal_photos "
                      "document_classrooms document_chunks documents staff_busy_blocks rooms child_guardians children "
                      "classroom_staff user_consents user_settings users classrooms".split())
@@ -36,8 +39,30 @@ INSERT_ORDER = tuple("organizations classrooms users user_consents user_settings
                      "child_guardians rooms staff_busy_blocks documents document_chunks document_classrooms requests "
                      "request_messages cards card_evidence approvals consultation_slots consultation_bookings consultation_notes memories "
                      "memory_rules saved_answers saved_answer_sources daily_note_inputs daily_notes daily_records "
-                     "events notifications feed_posts feed_photos feed_photo_children meal_photos".split())
+                     "events notifications feed_posts feed_photos feed_photo_children meal_photos growth_videos feed_likes feed_comments "
+                     "class_photos class_photo_faces face_gallery "
+                     "bus_routes bus_stops bus_stop_children bus_runs bus_positions bus_run_alerts "
+                     "class_meetups class_meetup_slots class_meetup_rsvps class_missed_reads invites join_requests".split())
+
 UUID_PATTERN = re.compile(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}")
+
+
+def signup_accounts(connection, org_id):
+    """이 원에서 실제 가입한 계정만 잠가요. 초대만 받은 번호의 계정은 건드리지 않아요."""
+    return list(connection.scalars(text("""SELECT a.id FROM accounts a WHERE a.id IN (
+        SELECT account_id FROM users WHERE org_id=:org UNION
+        SELECT account_id FROM join_requests WHERE org_id=:org UNION
+        SELECT used_by_account FROM invites WHERE org_id=:org) ORDER BY a.id FOR UPDATE"""), {"org": org_id}))
+
+
+def remove_signup_orphans(connection, account_ids):
+    for account_id in account_ids:
+        phone = connection.scalar(text("""DELETE FROM accounts a WHERE id=:id
+            AND NOT EXISTS(SELECT 1 FROM users WHERE account_id=a.id)
+            AND NOT EXISTS(SELECT 1 FROM join_requests WHERE account_id=a.id)
+            AND NOT EXISTS(SELECT 1 FROM invites WHERE used_by_account=a.id) RETURNING phone"""), {"id": account_id})
+        if phone:
+            connection.execute(text("DELETE FROM phone_verifications WHERE phone=:phone"), {"phone": phone})
 
 
 def template(connection):
@@ -54,7 +79,8 @@ def template(connection):
                 connection.execute(text(f"ALTER TABLE pg_temp.{table} ALTER id SET DEFAULT "
                                         f"md5('qa-source:{table}:' || nextval('pg_temp.qa_{table}_ids'))::uuid"))
         connection.execute(text("SET LOCAL search_path=pg_temp,public"))
-        seed_demo(connection, write_media=False)
+        # 명단은 공용이라 임시 원 견본에 복제하지 않아요. 실제 QA 원을 채운 뒤 각각 연결해요.
+        seed_demo(connection, write_media=False, signup_data=False)
         for seeder in (seed_documents, seed_memories, seed_care_notes, seed_consultations, seed_daily_records):
             seeder(connection)
         connection.execute(text("""UPDATE pg_temp.document_chunks q SET embedding=d.embedding,
@@ -80,6 +106,8 @@ def populate(connection, org, source):
     integer_base = (next(i for i, row in enumerate(QA_ORGS) if row["tag"] == tag) + 1) * 10**12
 
     def convert(value, key=""):
+        if isinstance(value, bytes):
+            return "\\x" + value.hex()
         if isinstance(value, UUID):
             return str(qa_id(tag, value))
         if isinstance(value, dict):
@@ -113,6 +141,9 @@ def populate(connection, org, source):
                 row["storage_path"] = f"{row['id']}.{metadata['extension']}"
                 if not media.path(row["storage_path"]).is_file():
                     media.save(data, metadata, file_id=row["id"])
+            if table == "face_gallery" and original["source_face_id"] is None:
+                from uuid import uuid5, NAMESPACE_URL
+                row["id"] = str(uuid5(NAMESPACE_URL, f"{row['org_id']}:{row['child_id']}:{row['source']}"))
             rows.append({"row": json.dumps(row, default=str)})
         if rows:
             conflict = "ON CONFLICT (id) DO NOTHING" if table == "organizations" else ""
@@ -130,14 +161,18 @@ def photos(connection, org):
     seed_neighborhood(connection, qa_id(org["tag"], seed.ORG), lambda value: qa_id(org["tag"], value),
                       region=f"가상동네:{org['tag']}", name=org["name"] + " 이웃원", prefix=org["tag"] + ".",
                       password=settings.qa_password)
+    from db.seeds.org_directory import seed_org_directory
+    seed_org_directory(connection)
 
 
 def consents(connection, org):
-    """약관 판이 바뀌어도 이미 만든 QA 원 계정이 새 판 동의를 갖게 해요. 없는 행만 더해요."""
+    """약관 판이 바뀌어도 이미 만든 QA 원 시드 계정이 새 판 동의를 갖게 해요. 없는 행만 더하고,
+    가입 흐름으로 들어온 계정(account_id 있음)은 스스로 동의하게 둬요."""
     for role in ("parent", "teacher", "director"):
         for item in required_items(role):
             connection.execute(text("""INSERT INTO user_consents(org_id,user_id,item,terms_version)
-                SELECT org_id,id,:item,:version FROM users WHERE org_id=:org AND role=:role ON CONFLICT DO NOTHING"""),
+                SELECT org_id,id,:item,:version FROM users WHERE org_id=:org AND role=:role AND account_id IS NULL
+                ON CONFLICT DO NOTHING"""),
                 {"org": qa_id(org["tag"], seed.ORG), "role": role, "item": item, "version": CONSENT_VERSION})
 
 

@@ -91,6 +91,22 @@ def test_meal_photos_list_and_file_are_org_scoped(media_root, db_client, seeded_
         assert connection.scalar(text("SELECT count(*) FROM meal_photos WHERE org_id=:org"), {"org": seed.ORG}) == 38
 
 
+def test_reseed_replaces_meal_photo_when_menu_photo_changed(media_root, seeded_db):
+    # 식단표를 고쳐 사진을 다시 만들면, 이미 사진이 있는 서버도 다음 기동 때 새 사진으로 바뀌어야 해요.
+    from db.seeds.photos import seed_photos
+
+    meal = next(m for m in seed.meal_photos() if m["date"] == "2026-12-08")
+    stored = media_root / f"meals/{seed.ORG}/2026-12-08.webp"
+    stored.write_bytes(b"[TEST] old photo")
+    with seeded_db.begin() as connection:
+        connection.execute(text("UPDATE meal_photos SET main_dish='[TEST] 옛 메뉴' WHERE org_id=:org AND meal_date='2026-12-08'"),
+                           {"org": seed.ORG})
+        seed_photos(connection)
+        assert connection.scalar(text("SELECT main_dish FROM meal_photos WHERE org_id=:org AND meal_date='2026-12-08'"),
+                                 {"org": seed.ORG}) == meal["main_dish"]
+    assert stored.read_bytes() == meal["path"].read_bytes()
+
+
 def test_sweep_finds_profile_files_left_without_a_child_path(media_root, seeded_db):
     stray = media_root / "profiles" / "left-after-failed-delete.jpg"
     stray.write_bytes(b"x")

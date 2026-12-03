@@ -56,6 +56,13 @@ def test_checker_limit_hands_off_to_person():
     assert result["__interrupt__"] and len(calls) == 1
 
 
+@pytest.mark.parametrize("reply", ["ok", {"passed": "true", "issues": []},
+                                          {"passed": True, "issues": ["문제"]}])
+def test_malformed_checker_callback_hands_off_instead_of_passing(reply):
+    _, _, result, _ = run_graph(check=lambda _: reply)
+    assert result["handoff"] and result["handoff_reason"] == "check_failed"
+
+
 def test_search_failure_hands_off_and_memory_failure_continues():
     def fail(_):
         raise RuntimeError("도구 실패")

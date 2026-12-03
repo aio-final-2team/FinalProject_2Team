@@ -54,10 +54,12 @@ export async function joinWithCode(code: string, childBirthDate: string | null, 
 /** 로그인·소속 바꾸기·원 열기·선생님 가입이 모두 돌려주는 모양. 소속이 없으면 access_token·user가 null이에요 */
 export type LoginOut = {
   access_token: string | null;
-  user: { id: string; role: Role; display_name: string; org_id: string; classroom_ids: string[]; consents_complete?: boolean } | null;
+  user: { id: string; role: Role; display_name: string; org_id: string; classroom_ids: string[]; consents_complete?: boolean; classrooms?: { id: string; name: string }[] } | null;
   children: { id: string; display_name: string; classroom_id: string }[];
   account_token?: string | null;
   account?: AccountInfo | null;
+  refresh_token?: string | null;
+  refresh_expires_at?: string | null;
   memberships?: Membership[];
 };
 export const switchMembership = (userId: string) => post<LoginOut>("/auth/switch", { user_id: userId });

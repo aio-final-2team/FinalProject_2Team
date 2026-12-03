@@ -1,11 +1,11 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { api, setToken } from "@/api/client";
+import { api, getRefresh, refreshSession, setRefresh, setToken, type Refreshed } from "@/api/client";
 import { switchMembership, type AccountInfo, type LoginOut, type Membership } from "@/api/account";
 import type { Role } from "@/domain/types";
 
 /** 로그인한 사람 (API 3.8 POST /auth/login, GET /me) */
-export type SessionUser = { id: string; role: Role; display_name: string; org_id: string; classroom_ids: string[]; consents_complete?: boolean };
+export type SessionUser = { id: string; role: Role; display_name: string; org_id: string; classroom_ids: string[]; consents_complete?: boolean; /** 담임 반 이름 (#439). 서버가 주기 전에는 없다 */ classrooms?: { id: string; name: string }[] };
 /** 휴대폰 번호로 만든 계정. 소속(원)이 아직 없어도 계정은 있다. 시연 아이디로 들어온 사람은 계정이 없다 */
 export type AccountSession = { token: string; info: AccountInfo; memberships: Membership[] };
 
@@ -51,6 +51,8 @@ function readAccount(): AccountSession | null {
 export function SessionProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<SessionUser | null>(read);
   const [account, setAccount] = useState<AccountSession | null>(readAccount);
+  /* 탭·앱을 다시 열었는데 이번 탭 로그인이 없고 재발급 토큰이 있으면, 로그인 화면 대신 먼저 복원을 시도한다(#444) */
+  const [restoring, setRestoring] = useState(() => !read() && !!getRefresh());
   /* 계정이 바뀌면 화면 캐시(목록·사진)를 비운다. 같은 탭에서 다른 원으로 들어가도 앞 원 데이터가 보이지 않게 */
   const qc = useQueryClient();
   const keepAccount = (a: AccountSession | null) => {
@@ -62,9 +64,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     }
     setAccount(a);
   };
-  const acceptLogin = (r: LoginOut) => {
-    qc.clear();
+  const acceptLogin = (r: LoginOut, clearCache = true) => {
+    if (clearCache) qc.clear();
     setToken(r.access_token);
+    if (r.refresh_token !== undefined) setRefresh(r.refresh_token, r.refresh_expires_at);
     const u = (r.user as SessionUser | null) ?? null;
     try {
       if (u) sessionStorage.setItem(KEY, JSON.stringify(u));
@@ -82,6 +85,19 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     /* 소속 토큰으로 바꿨을 때는 서버가 계정 토큰을 다시 주지 않을 수 있어 앞의 계정 정보를 이어 쓴다 */
     return acceptLogin({ ...r, account_token: r.account_token ?? account?.token ?? null, account: r.account ?? account?.info ?? null, memberships: r.memberships?.length ? r.memberships : account?.memberships });
   };
+  useEffect(() => {
+    if (!restoring) return;
+    void refreshSession().then((r) => {
+      if (r) acceptLogin(r as unknown as LoginOut, false);
+      setRestoring(false);
+    });
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  /* 다른 요청이 재발급하면 최신 사용자·계정 정보로 맞춘다 */
+  useEffect(() => {
+    const h = (e: Event) => acceptLogin((e as CustomEvent<Refreshed>).detail as unknown as LoginOut, false);
+    window.addEventListener("yuchion:session-refreshed", h);
+    return () => window.removeEventListener("yuchion:session-refreshed", h);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const setConsentsComplete = (done: boolean) =>
     setUser((u) => {
       if (!u) return u;
@@ -99,9 +115,16 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     window.addEventListener("yuchion:consent-required", h);
     return () => window.removeEventListener("yuchion:consent-required", h);
   }, []);
+  /* 로그인이 만료되면(401) 저장된 로그인을 지워 로그인 화면으로 돌아간다 */
+  useEffect(() => {
+    const h = () => signOut();
+    window.addEventListener("yuchion:session-expired", h);
+    return () => window.removeEventListener("yuchion:session-expired", h);
+  });
   const signOut = () => {
     qc.clear();
     setToken(null);
+    setRefresh(null);
     try {
       sessionStorage.removeItem(KEY);
       sessionStorage.removeItem(ACCOUNT_KEY);
@@ -112,6 +135,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     setUser(null);
     setAccount(null);
   };
+  /* 복원하는 동안은 로그인 화면으로 튕기지 않게 잠깐 비워 둔다(재발급 한 번, 20초 안) */
+  if (restoring) return null;
   return <Ctx.Provider value={{ role: user?.role ?? null, user, account, signIn, acceptLogin, startAccount: keepAccount, switchTo, signOut, setConsentsComplete }}>{children}</Ctx.Provider>;
 }
 

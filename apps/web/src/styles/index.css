@@ -57,6 +57,7 @@
   --color-ok-tint: var(--ok-tint);
   --color-lav: var(--lav);
   --color-lav-tint: var(--lav-tint);
+  --color-sun-tint: var(--sun-tint);
   --color-danger: var(--danger);
   --color-danger-tint: var(--danger-tint);
   --color-bar: var(--bar);

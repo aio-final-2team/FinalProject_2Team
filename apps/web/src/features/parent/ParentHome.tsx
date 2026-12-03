@@ -9,7 +9,9 @@ import { ChildAvatar, type ProfilePhoto } from "@/components/ChildAvatar";
 import { MealRepresentative } from "@/components/MealRepresentative";
 import { dateLabel, itemLabel, nameI, noMd, todayKST, type DailyNote } from "@/domain/notes";
 import { NoteReply } from "./NoteReply";
+import { NotePhotos } from "@/features/notes/NotePhotos";
 import { term } from "@/domain/wording";
+import { SHOW_OPTIONAL_FEATURES } from "@/config/features";
 
 type Me = { user: { display_name: string }; children: { id: string; display_name: string; classroom_id: string; profile_photo?: ProfilePhoto }[] };
 
@@ -28,8 +30,10 @@ export function ParentHome() {
   const reqs = useMyRequests();
   /* 내가 답해야 멈춘 요청만 홈에 올린다 (상담 시간 고르기, 빠진 내용 채우기) */
   const todo = (reqs.data?.items ?? []).filter((r) => r.status === "needs_info");
-  const child = me.data?.children[0];
-  const note = notes.data?.find((n) => n.child_id === child?.id) ?? notes.data?.[0];
+  /* 다자녀: 오늘 알림장이 온 아이를 먼저 보여 주고, 알림장은 그 아이 것만 쓴다(다른 아이 알림장을 첫째 이름 아래에 띄우지 않는다) */
+  const kids = me.data?.children ?? [];
+  const child = kids.find((k) => notes.data?.some((n) => n.child_id === k.id)) ?? kids[0];
+  const note = notes.data?.find((n) => n.child_id === child?.id);
   const sentAt = note?.sent_at ? new Date(note.sent_at).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit", hour12: false }) : "";
   const childLine = note?.content.items.find((i) => i.key === "child")?.value;
   const facts = note?.content.items.filter((i) => i.key === "meal" || i.key === "supplies" || i.key === "medication" || i.key === "pickup") ?? [];
@@ -85,7 +89,7 @@ export function ParentHome() {
           </div>
         ) : (
           <article className="overflow-hidden rounded-[24px] bg-card shadow-card">
-            {/* 사진 칸은 B안(사진 확장)에서 붙는다. 사진 없는 날 규칙대로 글만 보여 준다 */}
+            {note.photos?.length ? <div className="px-5 pt-5"><NotePhotos photos={note.photos} /></div> : null}
             <div className="p-5">
               <div className="flex items-start gap-3">
                 <ChildAvatar name={child?.display_name ?? "아이"} photo={child?.profile_photo} size={48} tone="tint" />
@@ -126,6 +130,31 @@ export function ParentHome() {
           </article>
         )}
         </QueryState>
+
+        <section className="mt-6" aria-labelledby="parent-shortcuts-title">
+          <div className="mb-2.5 px-1">
+            <h2 id="parent-shortcuts-title" className="text-headline font-bold">자주 찾는 메뉴</h2>
+            <p className="mt-0.5 text-footnote text-ink2">
+              {SHOW_OPTIONAL_FEATURES
+                ? "사진과 상담, 통학버스 소식을 한곳에서 확인해요."
+                : "사진과 상담 소식을 한곳에서 확인해요."}
+            </p>
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            {[
+              ["/parent/feed?tab=mine", "photo", "우리 아이 사진", "선생님이 공개한 사진"],
+              ["/parent/feed?tab=class", "class", "우리 반 이야기", "반 소식과 보호자 이야기"],
+              ["/parent/consultations", "consult", "상담", "요청과 예약 상태"],
+              ...(SHOW_OPTIONAL_FEATURES ? [["/parent/bus", "hourglass", "통학버스", "남은 정류장과 도착 예정"]] : []),
+            ].map(([to, icon, title, sub]) => (
+              <Link key={to} to={to} className="min-h-[116px] rounded-2xl bg-card p-3.5 shadow-card transition-transform duration-150 active:scale-[.97]">
+                <span className="grid size-10 place-items-center rounded-xl bg-tint text-accent-ink"><Icon name={icon} className="size-5" /></span>
+                <b className="mt-3 block text-callout">{title}</b>
+                <span className="mt-0.5 block text-footnote leading-snug text-ink2">{sub}</span>
+              </Link>
+            ))}
+          </div>
+        </section>
       </div>
 
     </div>

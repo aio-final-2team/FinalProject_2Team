@@ -6,6 +6,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
+from app.core.note_activities import ActivityItem, activities_text
 from app.core.schedule import KST
 from datetime import datetime
 
@@ -122,9 +123,18 @@ class ChildMemoIn(BaseModel):
 
 
 class NoteDraftIn(NoteBatchIn):
-    activities: str = Field(min_length=1, max_length=2000)
+    activities: str | None = Field(default=None, min_length=1, max_length=2000)
+    activity_items: list[ActivityItem] = Field(default_factory=list, max_length=6)
     supplies: str = Field(max_length=2000)
     child_memos: list[ChildMemoIn] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def activity_content(self):
+        if self.activity_items:
+            self.activities = activities_text(self.activity_items)
+        elif not self.activities or not self.activities.strip():
+            raise ValueError("활동 글 또는 활동 묶음을 보내 주세요")
+        return self
 
     @field_validator("child_memos")
     @classmethod

@@ -6,7 +6,7 @@ from uuid import uuid4
 
 from sqlalchemy import text
 
-from app.core import feed as rules, media
+from app.core import config, feed as rules, feed_ai, media
 from app.core.db import transaction
 from app.core.errors import ApiError
 from app.core.request_id import active_trace_id
@@ -22,11 +22,12 @@ NEIGHBORHOOD_SOURCE = """FROM feed_posts p JOIN organizations o ON o.id=p.org_id
 
 
 def record(connection, user, action, **detail):
-    connection.execute(text("""
+    event = connection.execute(text("""
         INSERT INTO events(org_id,actor_type,actor_id,action,detail)
-        VALUES (:org,'user',:actor,:action,CAST(:detail AS jsonb))
+        VALUES (:org,'user',:actor,:action,CAST(:detail AS jsonb)) RETURNING *
     """), {"org": user.org_id, "actor": user.id, "action": action,
-           "detail": json.dumps({**detail, "trace_id": active_trace_id.get()})})
+           "detail": json.dumps({**detail, "trace_id": active_trace_id.get()})}).mappings().one()
+    return event
 
 
 def deny(user, resource_id, status=403):
@@ -47,6 +48,19 @@ def context(connection, user, lane, target_id):
     return children
 
 
+def guardian_check(user, child_id):
+    with transaction() as connection:
+        child = connection.scalar(text("SELECT id FROM children WHERE id=:child AND org_id=:org"),
+                                  {"child": child_id, "org": user.org_id})
+        if child is None:
+            deny(user, child_id, 404)
+        linked = connection.scalar(text("SELECT EXISTS(SELECT 1 FROM child_guardians "
+            "WHERE child_id=:child AND org_id=:org AND user_id=:user)"),
+            {"child": child_id, "org": user.org_id, "user": user.id})
+        if user.role != "parent" or not linked:
+            deny(user, child_id)
+
+
 def checked(connection, user, post_id, *, lock=False, include_hidden=False, deleting=False):
     row = connection.execute(text("SELECT * FROM feed_posts WHERE id=:id AND org_id=:org" +
                                   (" FOR UPDATE" if lock else "")), {"id": post_id, "org": user.org_id}).mappings().one_or_none()
@@ -61,11 +75,16 @@ def checked(connection, user, post_id, *, lock=False, include_hidden=False, dele
 
 
 def photos(connection, org_id, post_ids):
-    return [dict(p) for p in connection.execute(text("""
+    items = [dict(p) for p in connection.execute(text("""
         SELECT p.*, ARRAY(SELECT t.child_id FROM feed_photo_children t
                          WHERE t.photo_id=p.id AND t.org_id=p.org_id ORDER BY t.child_id) AS child_ids
         FROM feed_photos p WHERE p.org_id=:org AND p.post_id = ANY(:ids) ORDER BY p.created_at,p.id
     """), {"org": org_id, "ids": post_ids}).mappings()]
+    faces = [dict(f) for f in connection.execute(text("SELECT * FROM class_photo_faces WHERE org_id=:org "
+             "AND feed_photo_id=ANY(:ids) ORDER BY id"), {"org": org_id, "ids": [p["id"] for p in items]}).mappings()]
+    for photo in items:
+        photo["faces"] = [f for f in faces if f["feed_photo_id"] == photo["id"]]
+    return items
 
 
 def neighborhood_photos(connection, post_ids):
@@ -92,7 +111,7 @@ def interaction_post(connection, user, post_id, lock=False):
         return checked(connection, user, post_id, lock=lock)[0]
     region = connection.scalar(text("SELECT region FROM organizations WHERE id=:org"), {"org": user.org_id})
     post = None
-    if user.role == "parent" and region and region.strip():
+    if config.settings.optional_features and user.role == "parent" and region and region.strip():
         post = connection.execute(text("SELECT p.* " + NEIGHBORHOOD_SOURCE + """
             AND p.id=:post AND EXISTS(SELECT 1 FROM child_guardians WHERE org_id=:org AND user_id=:user)
         """ + (" FOR UPDATE OF p" if lock else "")),
@@ -225,17 +244,24 @@ def share_neighborhood(user, post_id, value):
 
 
 def create(user, lane, target_id, body, uploads):
+    from app.modules.photos import class_photos as engine
     saved = []
     try:
         with transaction() as connection:
             children = context(connection, user, lane, target_id)
             for _, _, tags in uploads:
                 rules.tags_in_scope(lane, target_id, tags, children)
+            grouped = feed_ai.groups(uploads)
+            engine.lock_org(connection, user.org_id)
+            _, consented = engine.context(connection, user.org_id)
+            gallery = connection.execute(text("SELECT * FROM face_gallery WHERE org_id=:org ORDER BY id"),
+                                         {"org": user.org_id}).mappings().all()
             post = dict(connection.execute(text("""
                 INSERT INTO feed_posts(org_id,lane,classroom_id,author_id,body)
                 VALUES (:org,:lane,:class,:author,:body) RETURNING *
             """), {"org": user.org_id, "lane": lane, "class": target_id if lane == "class" else None,
                    "author": user.id, "body": body}).mappings().one())
+            added = []
             for data, metadata, tags in uploads:
                 name = media.save(data, metadata)
                 saved.append(name)
@@ -244,11 +270,29 @@ def create(user, lane, target_id, body, uploads):
                     INSERT INTO feed_photos(id,org_id,post_id,storage_path,media_type,size_bytes,sha256,created_at)
                     VALUES (:id,:org,:post,:path,:media_type,:size_bytes,:sha256,clock_timestamp())
                 """), {**metadata, "id": photo_id, "org": user.org_id, "post": post["id"], "path": name})
+                photo = feed_ai.analyze(user, post, {"id": photo_id, "org_id": user.org_id}, data, tags,
+                                       gallery, children, consented)
+                added.append(photo)
+                connection.execute(text("UPDATE feed_photos SET blur_score=:score WHERE id=:id"),
+                                   {"score": photo["blur_score"], "id": photo_id})
+                for face in photo["faces"]:
+                    connection.execute(text("""INSERT INTO class_photo_faces
+                        (id,org_id,feed_photo_id,box,det,embedding,decision,candidates,child_id)
+                        VALUES (:id,:org_id,:photo_id,CAST(:box AS jsonb),:det,:embedding,:decision,CAST(:candidates AS jsonb),:child_id)
+                    """), {**face, "box": json.dumps(face["box"]), "candidates": json.dumps(face["candidates"])})
+                tags = photo["child_ids"]
                 for child_id in tags:
                     connection.execute(text("""
                         INSERT INTO feed_photo_children(photo_id,org_id,child_id) VALUES (:photo,:org,:child)
                     """), {"photo": photo_id, "org": user.org_id, "child": child_id})
-            record(connection, user, "feed_post_created", post_id=str(post["id"]))
+            event = record(connection, user, "feed_post_created", post_id=str(post["id"]))
+            for group in grouped:
+                for i in group:
+                    connection.execute(text("UPDATE feed_photos SET similar_photo_ids=:ids WHERE id=:id"),
+                        {"ids": [added[j]["id"] for j in group if j != i], "id": added[i]["id"]})
+            for photo in added:
+                for face in photo["faces"]:
+                    notify_face(connection, event, photo["id"], face, children, consented)
             result = view(connection, user, post, photos(connection, user.org_id, [post["id"]]), children)
         return result
     except Exception:
@@ -271,8 +315,9 @@ def album(user, lane, target_id, child_id, page, size, sort):
             deny(user, child_id)
         items = []
         for post in posts(connection, user, lane, target_id):
-            items.extend(rules.photo_view(p) for p in photos(connection, user.org_id, [post["id"]])
-                         if (child_id is None or child_id in p["child_ids"]) and rules.visible(user, post, p, children))
+            rows = photos(connection, user.org_id, [post["id"]])
+            selected = {p["id"] for p in rows if child_id is None or child_id in p["child_ids"]}
+            items.extend(p for p in rules.post_view(user, post, rows, children)["photos"] if p["id"] in selected)
         return rules.page(items, page, size, sort)
 
 
@@ -284,7 +329,7 @@ def file(user, photo_id):
             deny(user, photo_id, 404)
         if row["org_id"] != user.org_id:
             region = connection.scalar(text("SELECT region FROM organizations WHERE id=:org"), {"org": user.org_id})
-            if user.role != "parent" or not region or not region.strip():
+            if not config.settings.optional_features or user.role != "parent" or not region or not region.strip():
                 deny(user, photo_id, 404)
             allowed = connection.scalar(text("SELECT p.id " + NEIGHBORHOOD_SOURCE + """
                 AND p.id=:post AND EXISTS (SELECT 1 FROM child_guardians WHERE org_id=:org AND user_id=:user)
@@ -299,15 +344,65 @@ def file(user, photo_id):
         return photo
 
 
+def notify_face(connection, event, photo_id, face, children, consented):
+    from app.modules.notifications.notifications import enqueue
+    if child := feed_ai.candidate(face, children, consented):
+        for guardian in children[child]["guardian_ids"]:
+            enqueue(connection, event, None, guardian, "photo_face_candidate", subject_id=photo_id,
+                    subject_type="feed_photo", dedupe_key=f"feed-face:{face['id']}:{child}:{guardian}")
+
+
+def review(user, photo_id):
+    photo = file(user, photo_id)
+    from app.modules.photos.class_photos import context
+    with transaction() as connection:
+        children, consented = context(connection, user.org_id)
+        return feed_ai.review(user, photo, children, consented)
+
+
+def confirm(user, photo_id, face_id, confirmed):
+    from app.modules.photos import class_photos as engine
+    from agents.photos.org_model import forget
+    with transaction() as connection:
+        engine.lock_org(connection, user.org_id)
+        row = connection.execute(text("SELECT post_id FROM feed_photos WHERE id=:id AND org_id=:org"),
+                                 {"id": photo_id, "org": user.org_id}).mappings().one_or_none()
+        if row is None:
+            deny(user, photo_id, 404)
+        post, children = checked(connection, user, row["post_id"])
+        photo = next(p for p in photos(connection, user.org_id, [row["post_id"]]) if p["id"] == photo_id)
+        if not rules.visible(user, post, photo, children):
+            raise ApiError(404, "NOT_FOUND")
+        children, consented = engine.context(connection, user.org_id)
+        face = feed_ai.confirm(user, photo, face_id, confirmed, children, consented)
+        connection.execute(text("""UPDATE class_photo_faces SET child_id=:child_id,decision=:decision,
+            candidates=CAST(:candidates AS jsonb),decided_by=:user,decided_at=now() WHERE id=:id AND org_id=:org"""),
+            {**face, "candidates": json.dumps(face["candidates"]), "user": user.id, "org": user.org_id})
+        if confirmed:
+            connection.execute(text("INSERT INTO feed_photo_children(photo_id,org_id,child_id) VALUES (:photo,:org,:child)"),
+                               {"photo": photo_id, "org": user.org_id, "child": face["child_id"]})
+            connection.execute(text("""INSERT INTO face_gallery(org_id,child_id,embedding,source,source_face_id)
+                VALUES (:org,:child,:embedding,'confirmed',:face)"""),
+                {"org": user.org_id, "child": face["child_id"], "embedding": face["embedding"], "face": face_id})
+        event = record(connection, user, "feed_face_decided", photo_id=str(photo_id), face_id=str(face_id), confirmed=confirmed)
+        notify_face(connection, event, photo_id, face, children, consented)
+    forget(user.org_id)
+    return review(user, photo_id)
+
+
+def soft_delete(connection, user, post_id, **detail):
+    connection.execute(text("UPDATE feed_posts SET deleted_at=now() WHERE id=:id AND org_id=:org"),
+                       {"id": post_id, "org": user.org_id})
+    record(connection, user, "feed_post_deleted", post_id=str(post_id), **detail)
+
+
 def delete(user, post_id):
     with transaction() as connection:
         post, _ = checked(connection, user, post_id, lock=True, include_hidden=True, deleting=True)
         if post["author_id"] != user.id:
             deny(user, post_id)
         post_photos = photos(connection, user.org_id, [post_id])
-        connection.execute(text("UPDATE feed_posts SET deleted_at=now() WHERE id=:id AND org_id=:org"),
-                           {"id": post_id, "org": user.org_id})
-        record(connection, user, "feed_post_deleted", post_id=str(post_id))
+        soft_delete(connection, user, post_id)
     # DB 커밋 실패 때는 파일을 보존해요. 디스크 정리 실패는 고아 파일만 남겨요.
     for photo in post_photos:
         try:
@@ -327,24 +422,3 @@ def hide(user, post_id):
             post["status"] = "hidden"
             record(connection, user, "feed_post_hidden", post_id=str(post_id))
         return view(connection, user, post, photos(connection, user.org_id, [post_id]), children)
-
-
-def photo_scope(user, child_id, value=None):
-    with transaction() as connection:
-        child = connection.execute(text("SELECT * FROM children WHERE id=:id AND org_id=:org" +
-                                        (" FOR NO KEY UPDATE" if value is not None else "")),
-                                   {"id": child_id, "org": user.org_id}).mappings().one_or_none()
-        if child is None:
-            deny(user, child_id, 404)
-        guardian = connection.scalar(text("""
-            SELECT EXISTS(SELECT 1 FROM child_guardians WHERE child_id=:child AND org_id=:org AND user_id=:user)
-        """), {"child": child_id, "org": user.org_id, "user": user.id})
-        if user.role != "parent" or not guardian:
-            deny(user, child_id)
-        scope = child["photo_scope"]
-        if value is not None and value != scope:
-            connection.execute(text("UPDATE children SET photo_scope=:scope WHERE id=:id AND org_id=:org"),
-                               {"scope": value, "id": child_id, "org": user.org_id})
-            record(connection, user, "photo_scope_changed", child_id=str(child_id), before=scope, after=value)
-            scope = value
-        return {"child_id": child_id, "photo_scope": scope}

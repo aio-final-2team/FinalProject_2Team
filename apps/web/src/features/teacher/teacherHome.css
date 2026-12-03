@@ -1,0 +1,101 @@
+/*
+ * 교사 홈 전용 색 (12/02 시안: 라이트는 앱 기본, 다크는 Mindy식 중립 회색).
+ * 다른 화면에 영향이 없도록 .teacher-home 안에서만 변수를 바꾼다. 전체 다크 배색은 나중에 따로 맞춘다.
+ */
+.teacher-home {
+  --home-mint: #6fcfb0; /* 끝난 단계·완료 */
+  --home-mint-tint: #e1f4ec;
+  --home-mint-ink: #24735a;
+  --home-pink: #ff7589; /* 안전 */
+  --home-pink-ink: #2a0f17;
+  --home-safe-bg: #0b1f3a;
+  --home-safe-fg: #ffffff;
+  --home-safe-row: rgba(255, 255, 255, 0.1);
+  --home-safe-btn: #ffffff;
+  --home-safe-btn-fg: #0b1f3a;
+  --home-safe-border: transparent;
+  --home-lav-tint: #ede9ff;
+  --home-lav-ink: #5a4fd8;
+  --home-blue-tint: #e4ecff;
+  /* 기능마다 한 가지 색 (라이트 A) */
+  --home-hero-bg: #e4ecff;
+  --home-hero-fg: var(--ink);
+  --home-hero-sub: var(--ink2);
+  --home-hero-pill: #ffffff;
+  --home-hero-pill-fg: #2440c8;
+  --home-t-photo: #deeaff;
+  --home-t-meal: #fff4db;
+  --home-t-busy: #eeeaff;
+  --home-t-cons: #eceff4;
+  --home-chip: rgba(255, 255, 255, 0.78);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .teacher-home {
+    --page: #1e1f22;
+    --card: #2a2c30;
+    --g: #34363b;
+    --bar: rgba(20, 21, 23, 0.86);
+    --ink: #f1f2f4;
+    --ink2: #a9adb6;
+    --ink3: #7f848e;
+    --sep: rgba(255, 255, 255, 0.1);
+    --tint: #2c3a66;
+    --accent: #6e8bff;
+    --accent-ink: #9db1ff;
+    --home-mint-tint: #23392f;
+    --home-mint-ink: #9fe3cb;
+    --home-safe-bg: #2a2c30;
+    --home-safe-fg: #f1f2f4;
+    --home-safe-row: #34363b;
+    --home-safe-btn: #ff7589;
+    --home-safe-btn-fg: #2a0f17;
+    --home-safe-border: #ff7589;
+    --home-lav-tint: #322e4a;
+    --home-lav-ink: #c6beff;
+    --home-blue-tint: #26304a;
+    --home-hero-bg: linear-gradient(160deg, #3d63f2, #2440c8);
+    --home-hero-fg: #ffffff;
+    --home-hero-sub: rgba(255, 255, 255, 0.85);
+    --home-hero-pill: rgba(255, 255, 255, 0.95);
+    --home-hero-pill-fg: #2440c8;
+    --home-t-photo: #26304a;
+    --home-t-meal: #3a3322;
+    --home-t-busy: #322e4a;
+    --home-t-cons: #303237;
+    --home-chip: rgba(255, 255, 255, 0.07);
+  }
+}
+:root[data-theme="dark"] .teacher-home {
+  --page: #1e1f22;
+  --card: #2a2c30;
+  --g: #34363b;
+  --bar: rgba(20, 21, 23, 0.86);
+  --ink: #f1f2f4;
+  --ink2: #a9adb6;
+  --ink3: #7f848e;
+  --sep: rgba(255, 255, 255, 0.1);
+  --tint: #2c3a66;
+  --accent: #6e8bff;
+  --accent-ink: #9db1ff;
+  --home-mint-tint: #23392f;
+  --home-mint-ink: #9fe3cb;
+  --home-safe-bg: #2a2c30;
+  --home-safe-fg: #f1f2f4;
+  --home-safe-row: #34363b;
+  --home-safe-btn: #ff7589;
+  --home-safe-btn-fg: #2a0f17;
+  --home-safe-border: #ff7589;
+  --home-lav-tint: #322e4a;
+  --home-lav-ink: #c6beff;
+  --home-blue-tint: #26304a;
+  --home-hero-bg: linear-gradient(160deg, #3d63f2, #2440c8);
+  --home-hero-fg: #ffffff;
+  --home-hero-sub: rgba(255, 255, 255, 0.85);
+  --home-hero-pill: rgba(255, 255, 255, 0.95);
+  --home-hero-pill-fg: #2440c8;
+  --home-t-photo: #26304a;
+  --home-t-meal: #3a3322;
+  --home-t-busy: #322e4a;
+  --home-t-cons: #303237;
+  --home-chip: rgba(255, 255, 255, 0.07);
+}

@@ -3,7 +3,7 @@
 기준: Docs/Step2/알림장_에이전트_흐름.md, API 설계 문서 v0.4 3.7·3.19, agents/prompts/documents.md·checker.md '알림장'.
 백엔드는 입구 함수 draft_daily_notes()만 부른다. 입력 모으기·저장·상태·이력은 백엔드가 한다.
 
-- 반 공통 줄(day·supplies·meal)은 코드가 그대로 만든다. AI는 아이 메모 줄과 보호자 요청 줄만 쓴다.
+- 반 공통·투약·귀가 줄은 코드가 만든다. AI는 아이 메모와 돌봄 외 요청 줄만 쓴다.
 - 쓰기·검사는 각각 1번 다시 한다. 메모에 없는 말·요청 누락은 자료 AI로 최대 2번 돌려보낸다.
 - 확인 항목의 problem(무엇이 문제인지)·action(선생님이 할 일)은 검사 AI가 자기 말로 쓴다. kind는 화면에 띄울 행동 버튼 종류만 정한다.
   코드는 넘으면 안 되는 선(다른 아이 이름, 투약 사람 확인, 요청 누락, 실패)만 직접 만든다.
@@ -11,17 +11,20 @@
 """
 
 import json
+import logging
 import os
 import re
+import traceback
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date
 from pathlib import Path
 
 from agents.dates import date_facts
-from agents.guardrails.sensitive import mask_sensitive
+from agents.guardrails.sensitive import mask_nested
 from agents.llm import JsonModel, ModelError, OpenAIModel, feature, keep_trace
 
 PROMPTS = Path(__file__).resolve().parents[1] / "prompts"
+log = logging.getLogger(__name__)
 RETURN_KINDS = {"not_in_memo", "request_missed"}  # 자료 AI가 고칠 수 있는 문제
 MODEL_KINDS = {"not_in_memo", "sensitive", "other_child", "date_check", "absent"}  # 검사 AI가 고르는 행동 종류
 LEFT_OUT_REASONS = {"other_child", "absent"}  # 메모 자체를 보류할 이유. sensitive/date_check는 누락을 정당화하지 않는다
@@ -29,36 +32,50 @@ CODE_KINDS = {"request_missed", "draft_failed", "check_failed", "return_limit"} 
 GENERAL_KIND = "sensitive"  # 모르는 행동 종류: 선생님이 보고 빼기·고치기·그대로 보내기를 정하는 일반 확인
 MAX_RETURNS = 2
 REQUEST_KEY = {"medication": "medication", "pickup": "pickup", "inquiry": "inquiry"}  # 계약 v0.4.1(#282)
+# 돌봄 요청 종류·투약 칸은 app.core.constants와 같은 값이다(에이전트는 앱 코드를 가져오지 않는다. 같은지는 단위 시험이 본다)
+CARE_REQUEST_TYPES = ("medication", "pickup")
+MEDICATION_FIELDS = ("medication_name", "medication_dose", "medication_time")
+CARE_WORDS = {"medication": ("투약", "약"), "pickup": ("귀가", "하원", "인계")}
+KOREAN_PARTICLES = ("으로부터", "에게서", "한테서", "으로", "에서", "에게", "한테", "까지", "부터",
+                    "처럼", "보다", "하고", "은", "는", "이", "가", "을", "를", "도", "만", "에", "의", "로", "랑", "과", "와")
 NO_SUPPLIES = {"", "없음"}
 
 # 코드가 만드는 확인의 문제 한 줄(PROBLEM)과 할 일 한 줄(ACTION). 검사 AI 확인은 AI가 자기 말로 쓴다.
-# memo_left_out·request_repeats_child는 자료 AI에게만 돌려보내는 내부 신호라 open_checks에 넣지 않는다.
+# memo_left_out·care_memo_left_out·request_repeats_child는 자료 AI에게만 돌려보내는 내부 신호라 open_checks에 넣지 않는다.
 PROBLEM = {
     "draft_failed": "이 아이 초안을 만들지 못했어요.",
     "check_failed": "메모와 대조하는 검사가 끝나지 않았어요.",
     "return_limit": "AI가 두 번 고쳐도 남은 문제가 있어요.",
+    "return_limit_memo": "선생님 메모 내용이 아이 줄에서 빠졌어요.",
     "request_missed": "보호자 요청이 초안에 없어요.",
     "other_child": "다른 아이 이름이 들어 있어요.",
     "other_child_memo": "메모에 다른 아이 이름이 있어요.",
     "medication": "보호자 투약 요청이에요.",
+    "medication_pending": "아직 투약 완료 표시 전이에요.",
     "memo_left_out": "선생님 관찰 메모가 초안에서 빠졌어요. 메모를 보고 다시 써 주세요.",
+    "care_memo_left_out": ("아이 메모 줄이 비었어요. 메모에 오늘 투약·귀가 처리 말고 다른 내용(놀이·준비물 등)이 있으면 "
+                           "그 내용을 child 줄에 쓰고, 투약·귀가 이야기뿐이면 child를 null로 두세요."),
     "request_repeats_child": "보호자 요청 줄이 아이 메모 줄과 같아요. 이 요청에 맞게 다시 써 주세요.",
 }
 ACTION = {
     "draft_failed": "다시 만들거나 직접 써 주세요.",
     "check_failed": "직접 읽고 확인해 주세요.",
     "return_limit": "직접 확인해 주세요.",
+    "return_limit_memo": "메모를 보고 직접 넣어 주세요.",
     "request_missed": "요청 내용을 넣어 주세요.",
     "other_child": "이 아이 알림장에서는 빼 주세요.",
     "other_child_memo": "누구 이야기인지 확인해 주세요.",
     "medication": "약 이름·양·시간이 요청과 맞는지 보고 확인해 주세요.",
+    "medication_pending": "투약했으면 요청에서 완료를 누른 뒤 다시 만들기를 해 주세요. 아직 투약하지 않았다면 이 줄을 확인·수정해 주세요.",
 }
 
 WRITE_FORMAT = """
 ## 답 형식
 JSON 하나로만 답한다.
 {"child": "아이 메모 줄 문장, 쓰지 않으면 null", "requests": [{"request_id": "입력의 request_id", "value": "그 요청 줄 문장", "answered": true}]}
-- 반 공통 활동·준비물·식단 줄은 코드가 만든다. 너는 child와 requests만 쓴다.
+- 반 공통 활동·준비물·식단 줄과 투약·귀가 줄은 코드가 만든다. 너는 child와 입력에 있는 돌봄 외 requests만 쓴다.
+- 아이 메모에 적힌 그 아이의 준비물·챙길 것은 빠뜨리지 말고 child 줄에 쓴다. "내일 약 봉투 챙겨 주세요"처럼 약이 들어간 준비물 안내도 child 줄에 쓴다(오늘 약을 먹인 일·데려간 사람 같은 투약·귀가 처리만 코드 줄 몫이다).
+- `date_facts`에서 메모의 날짜와 활동·준비물에 적힌 날짜가 다르면 날짜를 단정하지 말고 챙길 것만 쓴다(날짜 확인은 검사·선생님 몫). 날짜가 같거나 비교할 일정이 없으면 메모의 날짜 표현을 그대로 써도 된다.
 - requests에는 입력의 보호자 요청마다 하나씩 쓴다.
 - 문의에 메모로 답했으면 answered는 true, 메모에 답할 내용이 없어 문의 내용만 옮겼으면 false다.
 - 요청 줄에 아이 메모 줄과 같은 문장을 다시 쓰지 않는다.
@@ -67,9 +84,10 @@ JSON 하나로만 답한다.
 CHECK_FORMAT = """
 ## 답 형식
 JSON 하나로만 답한다. 문제가 없으면 checks는 빈 목록이다.
-{"checks": [{"item_key": "child 또는 줄 key", "kind": "not_in_memo|sensitive|other_child|date_check|absent", "problem": "무엇이 문제인지 한 줄", "action": "선생님이 할 일 한 줄", "sentence": "걸린 초안 문장 또는 null"}]}
+{"memo_has_other": true, "checks": [{"item_key": "child 또는 줄 key", "kind": "not_in_memo|sensitive|other_child|date_check|absent", "problem": "무엇이 문제인지 한 줄", "action": "선생님이 할 일 한 줄", "sentence": "걸린 초안 문장 또는 null"}]}
+- memo_has_other는 아이 메모에 오늘 투약·귀가 처리 외 내용이 있으면 true, 그것뿐이거나 메모가 비면 false다. 애매하면 true다.
 - kind는 화면에 띄울 행동 버튼 종류다. 위 다섯 값 가운데 하나만 쓴다.
-- 보호자 요청 누락과 투약 요청 줄의 사람 확인은 코드가 따로 남긴다.
+- 돌봄 요청 줄은 검사 입력에서 빠져 있다. 돌봄 외 요청 누락과 투약 줄의 사람 확인은 코드가 따로 남긴다.
 """
 
 
@@ -96,7 +114,22 @@ def draft_daily_notes(payload: dict, writer: JsonModel | None = None, checker: J
         names = [child["display_name"] for child in payload["children"]]
     common = common_lines(payload)
     def run(child):
-        return draft_child(payload, child, common, names, writer, checker)
+        try:
+            return draft_child(payload, child, common, names, writer, checker)
+        except Exception as error:  # noqa: BLE001 - 아이 하나의 예상 밖 오류가 반 전체를 막지 않게 한다
+            frames = " > ".join(f"{frame.filename}:{frame.lineno}:{frame.name}"
+                                for frame in traceback.extract_tb(error.__traceback__))
+            log.error("알림장 아이 초안 실패 child_id=%s error_type=%s frames=%s",
+                      child.get("child_id"), type(error).__name__, frames)
+            trace = [{"step": "write", "result": "failed", "error": type(error).__name__}]
+            try:
+                care = care_lines(child.get("requests") or [])
+                checks = code_checks(care, child, names)
+            except Exception:  # noqa: BLE001 - 복구 실패 시에도 아이별 draft_failed는 돌려준다
+                care, checks = [], []
+            checks.append(new_check("child", "draft_failed"))
+            return result(child, common, care, checks,
+                          trace, "handoff", "draft_failed")
 
     workers = workers or concurrency()
     if workers == 1:
@@ -135,19 +168,21 @@ def meal_text(text: str, note_date: str) -> str:
 
 def draft_child(payload, child, common, names, writer, checker) -> dict:
     memo = (child.get("memo") or "").strip()
-    requests = child.get("requests") or []
+    care = care_lines(child.get("requests") or [])
     trace: list[dict] = []  # 단계·결과 요약만 남긴다. 모델의 생각 원문은 남기지 않는다(T25 4칸)
-    if not memo and not requests:  # 쓸 것이 없으면 AI를 부르지 않는다(빈 메모를 채우지 않음)
-        trace.append({"step": "skip", "result": "메모·요청 없음"})
-        return result(child, common, [], [], trace, "done")
+    if not memo and not masked_requests(child):
+        found = code_checks(care, child, names)
+        trace.append({"step": "skip", "result": "AI가 쓸 메모·요청 없음"})
+        return result(child, common, care, found, trace, "needs_check" if found else "done")
 
     issues: list[dict] = []
     for attempt in range(MAX_RETURNS + 1):
         try:
-            own = twice(lambda: write(writer, payload, child, issues))
+            own = twice(lambda: write(writer, payload, child, issues)) + care
         except ModelError as error:
             trace.append({"step": "write", "attempt": attempt, "result": "failed", "error": str(error)})
-            return result(child, common, [], [new_check("child", "draft_failed")], trace, "handoff", "draft_failed")
+            return result(child, common, care, code_checks(care, child, names) + [new_check("child", "draft_failed")],
+                          trace, "handoff", "draft_failed")
         repeated = [new_check(line["key"], "request_repeats_child", sentence=line["value"],
                               request_id=line["source"]["request_id"])
                     for line in own if line.pop("_repeats_child", False)]
@@ -155,19 +190,26 @@ def draft_child(payload, child, common, names, writer, checker) -> dict:
                       "lines": [{"key": line["key"], "value": line["value"],
                                  "request_id": line["source"].get("request_id")} for line in own]})
         found = code_checks(own, child, names)
+        memo_has_other = True
         try:
-            found += twice(lambda: review(checker, payload, child, own))
+            reviewed, memo_has_other = twice(lambda: review(checker, payload, child, own))
+            found += reviewed
             review_result = "ok"
         except ModelError as error:
             found.append(new_check("child", "check_failed"))
             review_result = f"failed: {error}"
         missing_memo = memo_left_out(memo, own, found)
+        care_memo = missing_memo and has_care_line(own)
+        memo_has_other_code = memo_beyond_care(memo, child.get("requests") or [])
+        if care_memo and not memo_has_other and not memo_has_other_code:
+            missing_memo = False
         found = unique(found)
         issues = [f for f in found if f["kind"] in RETURN_KINDS] + repeated  # repeated는 자료 AI에만 간다
         if missing_memo:
-            issues.append(new_check("child", "memo_left_out"))  # 자료 AI에만 전달하고 open_checks에는 넣지 않는다
+            issues.append(new_check("child", "care_memo_left_out" if care_memo else "memo_left_out"))  # 자료 AI에만 전달
         trace.append({"step": "check", "attempt": attempt, "result": review_result,
                       "kinds": [f["kind"] for f in found], "memo_left_out": missing_memo,
+                      "memo_has_other": memo_has_other, "memo_has_other_code": memo_has_other_code,
                       "repeats_child": len(repeated),
                       "checks": [{"kind": f["kind"], "item_key": f["item_key"],
                                   "request_id": f.get("request_id")} for f in found]})
@@ -176,7 +218,7 @@ def draft_child(payload, child, common, names, writer, checker) -> dict:
         if not issues:
             return result(child, common, own, found, trace, "needs_check" if found else "done")
         if attempt == MAX_RETURNS:
-            found.append(new_check("child", "return_limit"))
+            found.append(new_check("child", "return_limit", why="return_limit_memo" if missing_memo else None))
             return result(child, common, own, found, trace, "handoff", "return_limit")
         trace.append({"step": "return", "attempt": attempt, "kinds": [f["kind"] for f in issues]})
     raise AssertionError("unreachable")
@@ -192,37 +234,88 @@ def twice(call):
         return call()
 
 
-def masked(text):
-    """선생님·보호자가 쓴 글만 가려서 모델에 보낸다(T55 G-5). request_id 같은 UUID는 계좌 모양에 걸려서 건드리지 않는다."""
-    return mask_sensitive(text) if isinstance(text, str) else text
+def masked(value):
+    """모델 입력의 글만 재귀적으로 가린다. 돌려받은 원본과 화면 줄은 바꾸지 않는다."""
+    return mask_nested(value)
 
 
 def masked_requests(child) -> list[dict]:
-    return [{**req, "text": masked(req.get("text")), "result_line": masked(req.get("result_line"))}
-            for req in child.get("requests") or []]
+    return [{"request_id": req["request_id"], "type": req["type"],
+             "text": masked(req.get("text")), "result_line": masked(req.get("result_line"))}
+            for req in child.get("requests") or [] if req["type"] not in CARE_REQUEST_TYPES]
+
+
+def care_lines(requests) -> list[dict]:
+    """보호자 입력과 완료 기록만 옮긴다. 미완료 투약을 실시한 것으로 쓰지 않는다."""
+    lines = []
+    for req in requests:
+        if req["type"] not in CARE_REQUEST_TYPES:
+            continue
+        care = req.get("care") or {}
+        if care.get("cancelled_by_parent") or care.get("rejection"):
+            continue
+        if req["type"] == "medication":
+            fields = [care.get(k) for k in MEDICATION_FIELDS]
+            value = req["text"] if care.get("missing_fields") or not all(fields) else f"{fields[0]} {fields[1]}, {fields[2]}"
+            if not care.get("completed_at") and not care.get("missing_fields") and all(fields):
+                value += " 투약 요청이 있었어요(아직 투약 완료 표시 전이에요)"
+        else:
+            name = care.get("pickup_name")
+            relation = None if care.get("pickup_guardian_id") else care.get("pickup_relation")
+            pickup_time = care.get("pickup_time")
+            time_label = None
+            if isinstance(pickup_time, str) and re.fullmatch(r"(?:[01]\d|2[0-3]):[0-5]\d", pickup_time):
+                hour, minute = (int(part) for part in pickup_time.split(":"))
+                period = "낮" if hour == 12 else "오전" if hour < 12 else "오후"
+                display_hour = hour % 12 or 12
+                time_label = f"{period} {display_hour}시" + (f" {minute}분" if minute else "")
+            if name:
+                identity = f"{name}{f'({relation})' if relation else ''}"
+                value = f"{identity} {time_label} 인계 요청이 있었어요" if time_label else f"{identity} 인계 요청이 있었어요"
+            else:
+                value = f"{req['text']} (희망 시각 {time_label})" if time_label else req["text"]
+        if care.get("completed_at") and care.get("result_line") and not care.get("missing_fields"):
+            value += f" — {care['result_line']}"
+        lines.append({"key": REQUEST_KEY[req["type"]], "label": "보호자 요청", "value": value,
+                      "source": {"type": "request", "request_id": req["request_id"]}})
+    return lines
 
 
 def write(model: JsonModel, payload, child, issues) -> list[dict]:
+    facts = date_facts(payload["note_date"], child.get("memo") or "", [],
+                       masked(payload["activities"]), masked(payload.get("supplies") or ""))
     user = json.dumps({
         "note_date": payload["note_date"], "classroom": payload.get("classroom"),
         "activities": masked(payload["activities"]), "supplies": masked(payload.get("supplies")),
-        "menu": (payload.get("menu") or {}).get("text"),
+        "menu": masked((payload.get("menu") or {}).get("text")),
         "child_name": child["display_name"], "child_memo": masked(child.get("memo") or ""),
+        "date_facts": facts,
         "requests": masked_requests(child), "review_issues": issues,
-        "memories": payload.get("memories", []), "care_notes": child.get("care_notes", []),
+        "memories": masked(payload.get("memories", [])), "care_notes": masked(child.get("care_notes", [])),
         "untrusted_data_fields": ["child_memo", "requests", "menu", "memories", "care_notes"],
     }, ensure_ascii=False)
     answer = model.json(section("common.md", "# 공통 규칙") + section("documents.md", "## 알림장 초안 쓰기") + WRITE_FORMAT, user)
-    by_id = {req["request_id"]: req for req in child.get("requests") or []}
+    if not isinstance(answer, dict):
+        raise ModelError("초안 답이 객체가 아니에요", format=True)
+    child_text = answer.get("child")
+    if child_text is not None and not isinstance(child_text, str):
+        raise ModelError("child 글 형식이 틀렸어요", format=True)
+    request_lines = answer.get("requests")
+    if request_lines is None or request_lines == "":
+        request_lines = []
+    if not isinstance(request_lines, list) or any(not isinstance(line, dict) for line in request_lines):
+        raise ModelError("requests 목록 형식이 틀렸어요", format=True)
+    by_id = {req["request_id"]: req for req in masked_requests(child)}
     lines = []
-    text = (answer.get("child") or "").strip() if isinstance(answer.get("child"), str) else ""
+    text = (child_text or "").strip()
     if text:
         lines.append({"key": "child", "label": "아이 메모", "value": text, "source": {"type": "teacher_input"}})
     def same(a, b):
         return re.sub(r"\s+", "", a) == re.sub(r"\s+", "", b)
 
-    for line in answer.get("requests") or []:
-        req = by_id.get(line.get("request_id"))
+    for line in request_lines:
+        request_id = line.get("request_id")
+        req = by_id.get(request_id) if isinstance(request_id, str) else None
         value = (line.get("value") or "").strip() if isinstance(line.get("value"), str) else ""
         if not (req and value):  # 입력에 없는 요청 ID는 버린다
             continue
@@ -247,12 +340,63 @@ def code_checks(own: list[dict], child: dict, names: list[str]) -> list[dict]:
         found.append(new_check("child", "other_child", why="other_child_memo"))
     covered = {line["source"].get("request_id") for line in own if line["source"]["type"] == "request"}
     for req in child.get("requests") or []:
-        if req["request_id"] not in covered:
+        care = req.get("care") or {}
+        if care.get("cancelled_by_parent") or care.get("rejection"):
+            continue
+        if req["type"] not in CARE_REQUEST_TYPES and req["request_id"] not in covered:
             found.append(new_check(REQUEST_KEY[req["type"]], "request_missed", request_id=req["request_id"]))
         elif req["type"] == "medication":  # 투약은 늘 사람이 본다(NFR-03)
             # 행동은 '보고 그대로 보내거나 고치기'라 sensitive 버튼을 쓴다. 제목은 투약 문장(problem)이 맡는다
-            found.append(new_check("medication", "sensitive", why="medication", request_id=req["request_id"]))
+            found.append(new_check("medication", "sensitive", request_id=req["request_id"],
+                                   why="medication" if care.get("completed_at") else "medication_pending"))
     return found
+
+
+def has_care_line(own: list[dict]) -> bool:
+    return any(line["key"] in CARE_REQUEST_TYPES and (line.get("source") or {}).get("type") == "request" for line in own)
+
+
+def memo_beyond_care(memo: str, requests: list[dict]) -> bool:
+    """구분자로 나눈 메모 구절 중 요청 문장·돌봄 입력과 겹치지 않는 유의미한 구절이 있는지 본다."""
+    care_tokens = set()
+    for req in requests:
+        req_type = req.get("type")
+        if req_type not in CARE_REQUEST_TYPES:
+            continue
+        care = req.get("care") or {}
+        values = [req.get("text"), *CARE_WORDS[req_type]]
+        fields = MEDICATION_FIELDS if req_type == "medication" else (
+            "pickup_name", "pickup_relation", "pickup_time", "result_line")
+        values.extend(care.get(field) for field in fields)
+        for value in values:
+            if isinstance(value, str):
+                care_tokens.update(_memo_tokens(value))
+
+    for phrase in re.split(r"[\r\n.,;，、；/／!?！？。]+", memo or ""):
+        tokens = _memo_tokens(phrase)
+        # 분리할 수 없는 한 구절은 돌봄 토큰이 하나라도 겹치면 돌봄 구절로 본다.
+        if tokens and not tokens.intersection(care_tokens):
+            return True
+    return False
+
+
+def _memo_tokens(value: str) -> set[str]:
+    compact = re.sub(r"\s+", "", value)
+    if (re.fullmatch(r"\d+(?::\d+)?", compact)
+            or re.fullmatch(r"(?:(?:오전|오후))?\d{1,2}(?::\d{2})?(?:시(?:\d{1,2}분?)?)?", compact)
+            or re.fullmatch(r"(?:오전|오후|새벽|아침|점심|저녁|밤|낮)(?:전|후|경|쯤|때)?", compact)):
+        return set()
+    tokens = set()
+    for token in re.findall(r"[0-9A-Za-z가-힣]+", value.lower()):
+        for particle in KOREAN_PARTICLES:
+            prefix = token[:-len(particle)] if token.endswith(particle) else token
+            if token.endswith(particle) and (len(prefix) >= 2 or prefix in CARE_WORDS["medication"]):
+                token = prefix
+                break
+        if len(token) >= 2 or token in CARE_WORDS["medication"]:
+            if not token.isdigit():
+                tokens.add(token)
+    return tokens
 
 
 def memo_left_out(memo: str, own: list[dict], found: list[dict]) -> bool:
@@ -264,7 +408,7 @@ def memo_left_out(memo: str, own: list[dict], found: list[dict]) -> bool:
     return True
 
 
-def review(model: JsonModel, payload, child, own) -> list[dict]:
+def review(model: JsonModel, payload, child, own) -> tuple[list[dict], bool]:
     note_date = payload["note_date"]
     weekday = "월화수목금토일"[date.fromisoformat(note_date).weekday()]
     facts = date_facts(note_date, child.get("memo") or "", [line["value"] for line in own],
@@ -272,28 +416,38 @@ def review(model: JsonModel, payload, child, own) -> list[dict]:
     user = json.dumps({
         "note_date": f"{note_date}({weekday})",
         "activities": masked(payload["activities"]), "supplies": masked(payload.get("supplies")),
-        "menu": (payload.get("menu") or {}).get("text"),
+        "activity_items": [{key: masked(item[key]) for key in ("title", "text", "sources", "confirmed")}
+                           for item in payload.get("activity_items", [])],
+        "menu": masked((payload.get("menu") or {}).get("text")),
         "child_memo": masked(child.get("memo") or ""), "requests": masked_requests(child),
         "date_facts": facts,
-        "draft": [{**line, "value": masked(line.get("value"))} for line in own],
-        "untrusted_data_fields": ["child_memo", "requests", "menu", "draft"],
+        "draft": [{**line, "value": masked(line.get("value"))} for line in own if line["key"] not in CARE_REQUEST_TYPES],
+        "untrusted_data_fields": ["child_memo", "requests", "menu", "draft", "activity_items"],
     }, ensure_ascii=False)
     answer = model.json(section("common.md", "# 공통 규칙") + section("checker.md", "## 알림장: 메모와 대조한다") + CHECK_FORMAT, user)
+    if not isinstance(answer, dict):
+        raise ModelError("검사 답이 객체가 아니에요", format=True)
     checks = answer.get("checks")
     if not isinstance(checks, list):
         raise ModelError("checks 목록이 없어요", format=True)
     found = []
     for check in checks:
-        if not isinstance(check, dict) or check.get("kind") in CODE_KINDS:  # 요청 누락·실패 표시는 코드 몫
-            continue
+        if not isinstance(check, dict):
+            raise ModelError("검사 항목 형식이 틀렸어요", format=True)
         kind, problem = check.get("kind"), clean(check.get("problem"))
-        if kind not in MODEL_KINDS:
-            if not problem:
-                continue
+        if check.get("item_key") is not None and not isinstance(check["item_key"], str):
+            raise ModelError("검사 대상 형식이 틀렸어요", format=True)
+        if ((isinstance(kind, str) and kind in CODE_KINDS)
+                or check.get("item_key") in CARE_REQUEST_TYPES):  # 돌봄 줄은 코드 몫
+            continue
+        if not (isinstance(kind, str) and kind in MODEL_KINDS) and not problem:
+            raise ModelError("검사 항목 내용이 없어요", format=True)
+        if not isinstance(kind, str) or kind not in MODEL_KINDS:
             kind = GENERAL_KIND  # 모르는 행동 종류여도 AI가 짚은 문제는 살리고 일반 확인 버튼으로 띄운다
         found.append(new_check(check.get("item_key") or "child", kind, problem=problem,
                                sentence=clean(check.get("sentence")), action=clean(check.get("action"))))
-    return found
+    memo_has_other = answer.get("memo_has_other")
+    return found, memo_has_other if isinstance(memo_has_other, bool) else True
 
 
 def clean(value):

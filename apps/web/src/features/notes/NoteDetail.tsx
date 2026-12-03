@@ -1,5 +1,5 @@
 import { ScreenTop } from "@/components/ScreenTop";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { QueryState } from "@/components/QueryState";
 import { Link, useNavigate, useParams } from "react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -13,6 +13,7 @@ import { useToast } from "@/components/Toast";
 import { useRecords } from "@/features/records/store";
 import { fmtDateTime } from "@/domain/datetime";
 import { COMMON_KEYS, NOTE_STATUS, SOURCE_LABEL, checkActions, checkTitle, dateLabel, itemLabel, nameI, noMd, todayKST, type DailyNote, type NoteItem, type OpenCheck } from "@/domain/notes";
+import { NotePhotos } from "./NotePhotos";
 
 /**
  * 아이별 알림장 (API 25 PATCH). 줄마다 출처, 검사 AI가 짚은 곳(제목=problem, 할 일=action, 버튼=kind),
@@ -71,6 +72,7 @@ function Detail({ note, notes, name, names }: { note: DailyNote; notes: DailyNot
     patch.mutate(
       { id: note.id, body },
       {
+        onSettled: () => { lock.current = false; },
         onSuccess: () => {
           setErr("");
           if (done) toast({ kind: "ok", title: done });
@@ -129,25 +131,74 @@ function Detail({ note, notes, name, names }: { note: DailyNote; notes: DailyNot
     setAdded(false);
     save({ content: { items: nextItems }, resolved_checks: open.filter((c) => c.item_key === items[i].key).map((c) => c.id) }, "고친 내용을 저장했어요");
   };
+  /* 확인·확인 취소·되돌리기가 같은 순간 두 번 눌려도 요청은 한 번만 보낸다(알림장 이력이 불어나지 않게) */
+  const lock = useRef(false);
+  const once = (run: () => void) => {
+    if (lock.current) return;
+    lock.current = true;
+    run();
+  };
   const confirm = () =>
-    patch.mutate(
+    once(() => patch.mutate(
       { id: note.id, body: { confirm: true } },
       {
+        onSettled: () => { lock.current = false; },
         onSuccess: () => {
           toast({
             kind: "undo",
             title: `${nameI(name)} 알림장을 확인했어요`,
             sub: "보내기 전까지 다시 고칠 수 있어요",
-            action: { label: "되돌리기", run: () => patch.mutate({ id: note.id, body: { confirm: false } }) },
+            action: { label: "되돌리기", run: () => once(() => patch.mutate({ id: note.id, body: { confirm: false } }, { onSettled: () => { lock.current = false; } })) },
           });
           if (next) nav(`/teacher/notes/${next.id}`);
           else nav("/teacher/notes?tab=notes");
         },
         onError: (e) => setErr(e instanceof ApiError ? e.message : "확인하지 못했어요. 다시 눌러 주세요."),
       },
-    );
+    ));
 
   const st = NOTE_STATUS[note.status];
+  /* 12/02 시안 3A: 짚은 문장이 본문에 있으면 그 줄 안에 밑줄 + 바로 아래 설명·버튼. 문장이 없으면(보호자 요청 누락 등) 위 카드로 */
+  const inline = (c: OpenCheck) => !!c.sentence && items.some((it) => it.key === c.item_key && it.value.includes(c.sentence!));
+  const topChecks = open.filter((c) => !inline(c));
+  const checkBody = (c: OpenCheck) => {
+    const k = checkActions(c);
+    const named = c.kind === "other_child" ? Object.values(names).find((n) => c.sentence?.includes(n)) : undefined;
+    return (
+      <>
+        <b className="text-callout">
+          {checkTitle(c)}
+          {named ? ` (${named})` : ""}
+        </b>
+                {(c.action || !locked) && (
+          <div className="flex flex-wrap items-center gap-2">
+            {/* 할 일 한 줄(action)은 버튼 옆에. 버튼은 kind로만 고른다 */}
+            {c.action && <p className="mr-auto text-footnote font-semibold text-accent-ink">{c.action}</p>}
+            {!locked && c.kind === "request_missed" && (
+              <SubButton small onClick={() => addRequest(c)} disabled={patch.isPending || !req.data || added}>
+                {req.isLoading ? "요청을 불러오는 중…" : `요청 내용 넣기${req.data ? ` · “${req.data.request.title}”` : ""}`}
+              </SubButton>
+            )}
+            {!locked && k.remove && c.sentence && (
+              <SubButton small onClick={() => removeSentence(c)} disabled={patch.isPending || added}>
+                {k.remove}
+              </SubButton>
+            )}
+            {!locked && k.edit && canEdit(c) && (
+              <SubButton small onClick={() => editLine(c)} disabled={patch.isPending || editing !== null}>
+                {k.edit}
+              </SubButton>
+            )}
+            {!locked && k.keep && (
+              <SubButton small tone="gray" onClick={() => keep(c)} disabled={patch.isPending}>
+                {k.keep}
+              </SubButton>
+            )}
+          </div>
+        )}
+      </>
+    );
+  };
   return (
     <div className="mx-auto max-w-[680px] px-4 pb-48 lg:pb-10 lg:pt-6">
       <ScreenTop back={{ to: "/teacher/notes?tab=notes", label: "오늘 알림장" }} title={`${nameI(name)} 알림장`} sub={<>{user?.display_name} · {dateLabel(note.note_date)} · <span className={`font-bold ${st.cls}`}>{st.label}</span></>} />
@@ -175,61 +226,24 @@ function Detail({ note, notes, name, names }: { note: DailyNote; notes: DailyNot
         <section className="mb-4 grid gap-2">
           <div className="flex justify-between px-1 text-footnote font-semibold text-ink2">
             <span>검사 AI가 짚은 곳</span>
-            <span>{open.length}개 남음</span>
+            <span>{open.length}개 남음{open.length > topChecks.length ? ` · 본문에 ${open.length - topChecks.length}개 표시` : ""}</span>
           </div>
-          {open.map((c) => {
-            const k = checkActions(c);
-            const named = c.kind === "other_child" ? Object.values(names).find((n) => c.sentence?.includes(n)) : undefined;
-            return (
-              <div key={c.id} className="grid gap-2 rounded-lg bg-card p-3 shadow-card">
-                <div className="flex gap-2">
-                  <Icon name="ai" className="mt-0.5 size-5 shrink-0 text-accent" />
-                  <div>
-                    {/* 제목은 무엇이 문제인지 한 줄(problem). 종류별 고정 제목은 problem이 없을 때만 */}
-                    <b className="text-callout">
-                      {checkTitle(c)}
-                      {named ? ` (${named})` : ""}
-                    </b>
-                    {c.sentence && <p className="mt-1 rounded-sm bg-tint px-2 py-1 text-footnote">“{c.sentence}”</p>}
-                  </div>
-                </div>
-                {(c.action || !locked) && (
-                  <div className="flex flex-wrap items-center gap-2">
-                    {/* 할 일 한 줄(action)은 버튼 옆에. 버튼은 kind로만 고른다 */}
-                    {c.action && <p className="mr-auto text-footnote font-semibold text-accent-ink">{c.action}</p>}
-                    {!locked && c.kind === "request_missed" && (
-                      <SubButton small onClick={() => addRequest(c)} disabled={patch.isPending || !req.data || added}>
-                        {req.isLoading ? "요청을 불러오는 중…" : `요청 내용 넣기${req.data ? ` · “${req.data.request.title}”` : ""}`}
-                      </SubButton>
-                    )}
-                    {!locked && k.remove && c.sentence && (
-                      <SubButton small onClick={() => removeSentence(c)} disabled={patch.isPending || added}>
-                        {k.remove}
-                      </SubButton>
-                    )}
-                    {!locked && k.edit && canEdit(c) && (
-                      <SubButton small onClick={() => editLine(c)} disabled={patch.isPending || editing !== null}>
-                        {k.edit}
-                      </SubButton>
-                    )}
-                    {!locked && k.keep && (
-                      <SubButton small tone="gray" onClick={() => keep(c)} disabled={patch.isPending}>
-                        {k.keep}
-                      </SubButton>
-                    )}
-                  </div>
-                )}
+          {topChecks.map((c) => (
+            <div key={c.id} className="grid gap-2 rounded-lg bg-card p-3 shadow-card">
+              <div className="flex gap-2">
+                <Icon name="ai" className="mt-0.5 size-5 shrink-0 text-accent" />
+                <div className="grid min-w-0 flex-1 gap-2">{checkBody(c)}</div>
               </div>
-            );
-          })}
+            </div>
+          ))}
         </section>
       )}
 
       <div className="mb-2 px-1 text-footnote font-semibold text-ink2">보호자에게 보낼 내용</div>
+      <NotePhotos photos={note.photos} teacher />
       <section className="rounded-lg rounded-tr-xs border-[1.5px] border-accent bg-card p-3">
         <span className="text-caption font-bold text-accent-ink">AI 초안, 고칠 수 있어요</span>
         {items.map((it, i) => {
-          const bad = open.some((c) => c.item_key === it.key && c.sentence && it.value.includes(c.sentence));
           const src = it.source.type === "document" ? it.source.document_title ?? "원 자료" : SOURCE_LABEL[it.source.type];
           return (
             <div key={i} className={`py-2.5 ${i ? "border-t border-sep" : ""}`}>
@@ -267,7 +281,14 @@ function Detail({ note, notes, name, names }: { note: DailyNote; notes: DailyNot
                   </div>
                 </div>
               ) : (
-                <p className={`mt-0.5 text-body ${bad ? "rounded-xs bg-tint" : ""}`}>{noMd(it.value)}</p>
+                <>
+                  <p className="mt-0.5 text-body">{marked(noMd(it.value), open.filter((c) => c.item_key === it.key && c.sentence && it.value.includes(c.sentence)).map((c) => noMd(c.sentence!)))}</p>
+                  {open.filter((c) => c.item_key === it.key && inline(c)).map((c) => (
+                    <div key={c.id} className="relative mt-2 grid gap-2 rounded-xl bg-lav-tint p-3 before:absolute before:-top-1.5 before:left-5 before:size-3 before:rotate-45 before:bg-lav-tint">
+                      {checkBody(c)}
+                    </div>
+                  ))}
+                </>
               )}
               <div className="mt-1 flex flex-wrap gap-1.5">
                 {/* 모든 가정에 같은 내용이 가는 줄(오늘 하루·식사·준비물)은 '선생님 입력' 대신 '반 공통'으로 알아보게 한다 */}
@@ -297,7 +318,7 @@ function Detail({ note, notes, name, names }: { note: DailyNote; notes: DailyNot
       {!locked && (
         <Dock reason={open.length ? `확인할 곳 ${open.length}개를 먼저 정리해 주세요` : note.status === "ready" ? "확인했어요. 반 전체를 보낼 때 함께 나가요" : undefined} reasonIcon={open.length ? "lock" : "check"}>
           {note.status === "ready" ? (
-            <SubButton tone="gray" className="h-[52px] w-full" onClick={() => save({ confirm: false }, "확인을 취소했어요")}>
+            <SubButton tone="gray" className="h-[52px] w-full" disabled={patch.isPending} onClick={() => once(() => save({ confirm: false }, "확인을 취소했어요"))}>
               확인 취소하기
             </SubButton>
           ) : (
@@ -308,5 +329,19 @@ function Detail({ note, notes, name, names }: { note: DailyNote; notes: DailyNot
         </Dock>
       )}
     </div>
+  );
+}
+
+/** 짚은 문장에 보라 밑줄을 그린다 */
+function marked(text: string, sentences: string[]): React.ReactNode {
+  const hit = sentences.find((x) => x && text.includes(x));
+  if (!hit) return text;
+  const i = text.indexOf(hit);
+  return (
+    <>
+      {text.slice(0, i)}
+      <mark className="rounded-xs bg-[linear-gradient(transparent_55%,color-mix(in_oklab,var(--lav)_30%,transparent)_55%)] px-0.5 text-inherit">{hit}</mark>
+      {marked(text.slice(i + hit.length), sentences)}
+    </>
   );
 }

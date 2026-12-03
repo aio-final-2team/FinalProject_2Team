@@ -1,7 +1,6 @@
 """T46 등록 인계자 조회·재검사와 교직원 실제 확인. 요청 행 잠금으로 직렬화해요."""
 
 import json
-from datetime import datetime
 
 from sqlalchemy import text
 
@@ -10,7 +9,6 @@ from app.core.care import care_view, check_decision, check_parent_change, reques
 from app.core.constants import UNREGISTERED_PICKUP_CHECK
 from app.core.db import transaction
 from app.core.errors import ApiError
-from app.core.schedule import KST
 from app.modules.requests.events import record, set_status
 
 
@@ -65,12 +63,15 @@ def decision(user, request_id, body):
                        actor_type="user", actor_id=user.id, care_decision=body.decision,
                        version=current["version"], pickup_snapshot=snapshot,
                        **({"reason_text": body.reason_text.strip()} if body.decision == "reject" else {}),
-                       **({"result_line": result_line(req["type"], body.result_line, datetime.now(KST))}
+                       **({"result_line": result_line(req["type"], body.result_line)}
                           if body.decision == "complete" else {}))
             if body.decision == "confirm" and current["unregistered_pickup"]:
                 record(connection, req, "checked", actor_type="user", actor_id=user.id,
                        unregistered_pickup=True, label=UNREGISTERED_PICKUP_CHECK, version=current["version"],
                        pickup_snapshot=snapshot)
+            if body.decision in ("reject", "complete"):
+                from app.modules.daily_notes.notes import care_changed
+                care_changed(connection, req, target)
         return {"request": {"id": req["id"], "status": req["status"]}, "care": view(connection, req)}
 
 
@@ -83,6 +84,8 @@ def cancel(user, request_id):
         check_parent_change(req["type"], req["status"], current)
         set_status(connection, req, "rejected", action="cancelled", actor_type="user", actor_id=user.id,
                    cancelled_by_parent=True, version=current["version"])
+        from app.modules.daily_notes.notes import care_changed
+        care_changed(connection, req, "rejected")
         return {"request": {"id": req["id"], "status": req["status"]}, "care": view(connection, req)}
 
 
@@ -95,8 +98,10 @@ def update(user, request_id, body):
         check_parent_change(req["type"], req["status"], current, body.version)
         detail, fields = updated_detail(req["type"], req["care_detail"], body)
         if req["type"] == "pickup" and detail.get("pickup_guardian_id"):
-            detail = validate_guardian(connection, user, req["child_id"], detail["pickup_guardian_id"])
-        changed_pickup = req["type"] == "pickup" and detail != req["care_detail"] and not detail.get("pickup_guardian_id")
+            detail.update(validate_guardian(connection, user, req["child_id"], detail["pickup_guardian_id"]))
+        identity = {k: v for k, v in detail.items() if k != "pickup_time"}
+        changed_pickup = req["type"] == "pickup" and not detail.get("pickup_guardian_id") and any(
+            v != req["care_detail"].get(k) for k, v in identity.items())
         missing = care_view([], req["type"], detail)["missing_fields"]
         connection.execute(text("UPDATE requests SET care_detail=CAST(:care AS jsonb),missing_fields=CAST(:missing AS jsonb) WHERE id=:id"),
                            {"id": request_id, "care": json.dumps(detail), "missing": json.dumps(missing)})
@@ -105,7 +110,9 @@ def update(user, request_id, body):
         if changed_pickup:
             record(connection, req, "checked", actor_type="user", actor_id=user.id,
                    unregistered_pickup=True, label=UNREGISTERED_PICKUP_CHECK,
-                   version=current["version"] + 1, pickup_snapshot=detail)
+                   version=current["version"] + 1, pickup_snapshot=identity)
+        from app.modules.daily_notes.notes import care_changed
+        care_changed(connection, req, "care_updated")
         return {"request": {"id": req["id"], "status": req["status"]}, "care": view(connection, req)}
 
 
@@ -133,7 +140,7 @@ def listing(user, classroom_id, status, page, size, sort):
                            "status_label": staff_label(r["status"], r["type"],
                                                        cancelled_by_parent=current["cancelled_by_parent"]),
                            **{k: v for k, v in current.items()
-                              if k in ("version", "unregistered_pickup", "missing_fields", "result_line")},
+                              if k in ("version", "unregistered_pickup", "missing_fields", "result_line", "medication_time", "pickup_time", "completed_at")},
                            "intent": request_intent(r["type"], r["intent"]),
                            "next_action": "confirm" if r["status"] == "received" else "complete" if r["status"] == "assigned" else None}
                           for r in rows[(page-1)*size:page*size] for current in (view(connection, r),)],

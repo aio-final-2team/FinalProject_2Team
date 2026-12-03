@@ -4,6 +4,8 @@ services:
     restart: unless-stopped
     environment:
       APP_ENV: production
+      # 팀 서버는 가상 데이터 베타라 mock 문자(dev_code 응답)를 허용해요. 실제 원을 받기 전에 지워요.
+      ALLOW_MOCK_SMS: "true"
       DATA_BACKEND: ${DATA_BACKEND:-db}
       DATABASE_URL: ${DATABASE_URL:?DATABASE_URL을 설정해 주세요}
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET을 설정해 주세요}
@@ -17,14 +19,23 @@ services:
       retries: 12
       start_period: 15s
 
+  redis:
+    restart: unless-stopped
+
   worker:
+    restart: unless-stopped
     environment:
       APP_ENV: production
+      # 팀 서버는 가상 데이터 베타라 mock 문자(dev_code 응답)를 허용해요. 실제 원을 받기 전에 지워요.
+      ALLOW_MOCK_SMS: "true"
       DATA_BACKEND: ${DATA_BACKEND:-db}
 
   beat:
+    restart: unless-stopped
     environment:
       APP_ENV: production
+      # 팀 서버는 가상 데이터 베타라 mock 문자(dev_code 응답)를 허용해요. 실제 원을 받기 전에 지워요.
+      ALLOW_MOCK_SMS: "true"
       DATA_BACKEND: ${DATA_BACKEND:-db}
 
   web:
@@ -32,6 +43,8 @@ services:
     build:
       args:
         VITE_API_BASE_URL: ${VITE_API_BASE_URL:?VITE_API_BASE_URL을 설정해 주세요}
+        VITE_OPTIONAL_FEATURES: ${OPTIONAL_FEATURES:-true}
+        VITE_DEMO_ACCOUNTS: ${VITE_DEMO_ACCOUNTS:-true}
     ports: !override
       - "127.0.0.1:${SERVER_WEB_PORT:-15173}:80"
     depends_on:

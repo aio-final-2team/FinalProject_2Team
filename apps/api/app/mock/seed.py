@@ -10,7 +10,7 @@
 """
 
 import json
-from datetime import datetime, time, timedelta
+from datetime import date, datetime, time, timedelta
 from pathlib import Path
 from uuid import UUID
 
@@ -20,6 +20,7 @@ def demo_id(suffix: str) -> UUID:
 
 
 DEMO_PASSWORD = "demo1234"
+DISMISSAL_TIMES = (time(14), time(18), time(19))  # PL-HOURS: 교육과정·방과후·저녁 돌봄
 
 ORG = demo_id("1")                       # KG-DEMO-01 가상 햇살유치원
 CLASS_STAR = demo_id("101")              # CL-DEMO-01 만 4세 별빛반
@@ -100,6 +101,10 @@ for number, name in enumerate(("가온", "나래", "다온", "라온", "마루",
                                "윤슬", "이든", "지아", "지안", "채온", "하람", "한결", "해든", "로아"), start=1):
     CHILDREN.append({"id": demo_id(f"54{number:02d}"), "classroom_id": CLASS_STAR,
                      "display_name": name, "guardian_ids": []})
+
+# 가상 생년월일은 두 저장소와 QA 복제에서 같은 값을 써요.
+for number, child in enumerate(CHILDREN):
+    child["birth_date"] = date(2021 if child["classroom_id"] == CLASS_SUN else 2022, number % 12 + 1, number % 28 + 1)
 
 DEMO_REQUESTS = [
     ("701", "consultation", "아이 친구 관계 상담", "needs_info"),
@@ -187,7 +192,6 @@ DEMO_DOCUMENTS = [
 ]
 
 # [제안] T54 가상 사진. 반·원 글 두 개씩, 가상 아이 JPEG 다섯 장이에요.
-PHOTO_SCOPES = {CHILD: "family", demo_id("503"): "class", demo_id("5401"): "org"}
 FEED_POSTS = [
     {"id": demo_id("e01"), "lane": "class", "classroom_id": CLASS_STAR, "author_id": PARENT,
      "body": "함께 블록 놀이를 했어요."},
@@ -248,3 +252,11 @@ def feed_png():
 
     return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", 2, 2, 8, 2, 0, 0, 0))
             + chunk(b"IDAT", zlib.compress((b"\x00" + b"\x70\xb0\x90" * 2) * 2)) + chunk(b"IEND", b""))
+
+# PL-BUS와 별개인 시연 전용 노선이에요. 실제 장소·좌표가 아니에요.
+BUS_ROUTE = demo_id("e01")
+BUS_STOPS = [{"id": demo_id(f"e1{i}"), "stop_order": i + 1, "name": name + "(가상)",
+              "latitude": 37.5 + i * 0.004, "longitude": 127.0 + i * 0.002}
+             for i, name in enumerate(("가상 정문", "가상 공원", "가상 회관", "가상 놀이터", "가상 광장", "가상 원"))]
+BUS_ASSIGNMENTS = {(CHILD, direction): BUS_STOPS[3]["id"] for direction in ("inbound", "outbound")}
+BUS_ASSIGNMENTS.update({(CHILD_OTHER, d): BUS_STOPS[4]["id"] for d in ("inbound", "outbound")})

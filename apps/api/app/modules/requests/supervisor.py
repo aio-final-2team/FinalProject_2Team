@@ -43,7 +43,9 @@ def validate_proposal(request_type, body, proposal):
 
     선은 둘이다: 아이 몸에 해가 간 명백한 표현은 긴급으로 올리고, AI가 올린 위험은 코드가 내리지 않는다.
     """
-    ai = proposal if isinstance(proposal, dict) else {}
+    # 계약 칸은 모두 글이거나 null이에요. 목록·객체가 오면 그 칸은 없는 것으로 보고 낱말 대역으로 채워요.
+    ai = {key: value for key, value in (proposal if isinstance(proposal, dict) else {}).items()
+          if value is None or isinstance(value, str)}
     fallback = classify(request_type, body)
     result = {"topic_key": ai["topic_key"] if ai.get("topic_key") in TOPICS else fallback["topic_key"],
               "urgency": ai["urgency"] if ai.get("urgency") in ("normal", "urgent") else fallback["urgency"]}

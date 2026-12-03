@@ -163,7 +163,7 @@ def main():
                 if checker.calls >= cap:
                     raise RuntimeError("OpenAI 호출 상한에 도달")
                 with patch.object(daily_note, "section", section):
-                    found = daily_note.review(checker, payload, child, draft["lines"])
+                    found, _memo_has_other = daily_note.review(checker, payload, child, draft["lines"])
                 report["results"].append({"condition": condition, "case": case, "slot": slot,
                                           "source": draft["source"], "draft": draft["lines"],
                                           "kinds": [check["kind"] for check in found],
