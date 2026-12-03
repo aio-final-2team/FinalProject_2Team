@@ -159,3 +159,15 @@ jobs:
             -e DATABASE_URL=postgresql+psycopg://image_test:image_test@127.0.0.1:1/image_test \
             -e JWT_SECRET='[TEST]-image-import-key-at-least-32-bytes' \
             "yuchion/api:${{ github.sha }}" -c "import app.main" 2>&1 | sed 's/^/[TEST] /'
+      - name: Boot API from built image with a real DB
+        if: matrix.name == 'api'
+        run: |
+          # 이미지로 서버를 실제로 켜 봐요: 설정 검사 → 마이그레이션 → 데모·QA 시드 → /health.
+          # import만으로는 시드가 읽는 파일이 이미지에서 빠진 것(#433)을 못 잡아요.
+          export API_IMAGE="yuchion/api:${{ github.sha }}" DATA_BACKEND=db QA_TOOLS=true
+          export JWT_SECRET='[TEST]-image-boot-key-at-least-32-bytes'
+          if ! docker compose up -d --no-build --wait --wait-timeout 300 db api; then
+            docker compose logs --no-color --tail 80 api 2>&1 | sed 's/^/[TEST] /'
+            exit 1
+          fi
+          curl -fsS http://127.0.0.1:8000/health | sed 's/^/[TEST] /'
