@@ -75,6 +75,15 @@ def test_daily_records_auth_roles_and_validation(client, teacher, parent, direct
     assert client.get(URL, headers=teacher, params={"date": row["note_date"]}).json()["items"] == [row]
 
 
+@pytest.mark.parametrize("body", ["가"*501, "[TEST] 친구와 함께 다른 놀이를 관찰했어요. "*100])
+def test_long_record_is_rejected_with_body_field_without_saving(client, teacher, body):
+    kept = create(client, teacher, body="[TEST] 관찰😀".ljust(500, "나"))
+    response = client.post(URL, headers=teacher, json={"child_id": str(seed.CHILD), "body": body})
+    err(response, 422, "VALIDATION_FAILED")
+    assert [field["field"] for field in response.json()["error"]["details"]["fields"]] == ["body"]
+    assert client.get(URL, headers=teacher, params={"date": kept["note_date"]}).json()["items"] == [kept]
+
+
 def test_daily_records_scope_denials_and_current_teacher_delete(client, teacher, teacher_other, director,
                                                                 daily_records_backend):
     row = create(client, teacher)
