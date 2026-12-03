@@ -145,7 +145,7 @@ export function AskPage() {
             {EXAMPLES.map((e) => (
               <button key={e.q} type="button" onClick={() => send(e.q)} className={`min-h-[92px] rounded-2xl p-3 active:scale-[.98] ${e.tone}`}>
                 <span className="block font-display text-footnote font-bold text-ink2">{e.kind}</span>
-                <span className="mt-1.5 block text-body leading-snug">{e.q}</span>
+                <span className="mt-1.5 block font-sans text-body leading-snug">{e.q}</span>
               </button>
             ))}
           </div>
@@ -209,7 +209,7 @@ export function AskPage() {
       )}
 
       {/* 입력 칸: 휴대폰에서는 아래 탭 바 바로 위에 붙는다. 캐릭터가 솟는 높이(--tab-lift)만큼 아래 여백을 둔다 */}
-      <div data-bottom-bar className="glass fixed inset-x-0 bottom-[calc(64px+env(safe-area-inset-bottom))] z-20 border-t border-sep bg-bar px-4 pb-[calc(10px+var(--tab-lift,0px))] pt-2 backdrop-blur-xl lg:sticky lg:bottom-0 lg:mt-6">
+      <div data-bottom-bar className="glass fixed inset-x-0 bottom-[calc(64px+env(safe-area-inset-bottom))] z-20 border-t border-sep bg-bar px-4 pb-[calc(10px+var(--tab-lift,0px))] pt-2 backdrop-blur-xl lg:sticky lg:bottom-0 lg:mt-6 lg:border-t-0 lg:bg-page lg:backdrop-blur-none">
         <div className="mx-auto grid max-w-[680px] gap-1.5">
           <p className="text-center text-caption text-ink2">질문마다 따로 답해요 · 앞 대화는 기억하지 않아요</p>
           <form
