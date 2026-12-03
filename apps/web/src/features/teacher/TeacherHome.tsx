@@ -225,12 +225,12 @@ function PhotoAndFeed({ cid, date, orgId }: { cid?: string; date: string; orgId?
   const faces = day.data?.review.length ?? 0;
   const todayPosts = (posts.data ?? []).filter((p) => p.status === "published" && kstDay(p.created_at) === date).length;
   const feedLine = (
-    <Link to="/teacher/feed" className={`flex items-center justify-between gap-2 text-footnote ${SHOW_OPTIONAL_FEATURES ? "mt-3 border-t border-sep pt-2.5" : ""}`}>
+    <Link to="/teacher/feed" className={`flex min-h-12 items-center justify-between gap-2 rounded-2xl bg-[var(--home-chip)] px-3.5 py-3 text-footnote active:scale-[.98] ${SHOW_OPTIONAL_FEATURES ? "mt-3" : ""}`}>
       <span className="min-w-0 truncate">
-        <b className="font-semibold">원 소식</b>
+        <b className="font-semibold">원 소식 보기</b>
         <span className="text-ink2"> · {todayPosts ? `오늘 새 글 ${todayPosts}개` : "원에 올라온 이야기와 사진"}</span>
       </span>
-      <b className="shrink-0 text-accent-ink">열기 ›</b>
+      <b className="shrink-0 text-accent-ink">›</b>
     </Link>
   );
   if (!SHOW_OPTIONAL_FEATURES) return <div className="rounded-[24px] bg-[var(--home-t-photo)] px-4 py-3.5">{feedLine}</div>;
@@ -249,14 +249,11 @@ function PhotoAndFeed({ cid, date, orgId }: { cid?: string; date: string; orgId?
           ))}
         </ul>
       )}
-      <div className="mt-2.5 grid grid-cols-2 gap-2">
-        <Link to="/teacher/photos" className="flex items-center gap-2 rounded-2xl bg-[var(--home-chip)] p-2.5 text-footnote font-bold active:scale-[.98]">
+      <div className="mt-2.5">
+        <Link to="/teacher/photos" className="flex min-h-12 items-center gap-2 rounded-2xl bg-[var(--home-chip)] p-2.5 text-footnote font-bold active:scale-[.98]">
           <span className="grid size-8 shrink-0 place-items-center rounded-xl bg-card text-accent-ink"><Icon name="photo" className="size-[18px]" /></span>
-          {items.length ? "사진 정리" : "사진 올리기"}
-        </Link>
-        <Link to="/teacher/photos" className="flex items-center gap-2 rounded-2xl bg-[var(--home-chip)] p-2.5 text-footnote font-bold active:scale-[.98]">
-          <span className="grid size-8 shrink-0 place-items-center rounded-xl bg-card text-accent-ink"><Icon name="check" className="size-4" /></span>
-          가정에 보내기{unsent ? ` ${unsent}` : ""}
+          <span className="flex-1">{items.length ? "사진 확인·가정에 보내기" : "사진 올리기"}</span>
+          <span className="text-accent-ink">›</span>
         </Link>
       </div>
       {feedLine}
