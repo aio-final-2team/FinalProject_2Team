@@ -24,7 +24,7 @@ export function AccountShell({ title, sub, step, back, children }: { title: Reac
   const nav = useNavigate();
   return (
     <div className={`min-h-dvh ${BLUE}`}>
-      <div className="mx-auto flex h-14 max-w-[440px] items-center justify-between px-3">
+      <div className="mx-auto flex h-14 max-w-[440px] items-center justify-between px-3 lg:max-w-[480px]">
         {back ? (
           <button type="button" onClick={() => ("to" in back ? nav(back.to) : back.onClick())} className="relative -ml-1 flex h-10 items-center gap-0.5 rounded-md pr-3 text-callout font-semibold text-white/90 active:scale-[.97]">
             <Icon name="chevL" className="size-5" />
@@ -35,7 +35,7 @@ export function AccountShell({ title, sub, step, back, children }: { title: Reac
         )}
         <MainLogo className="h-7" onBlue />
       </div>
-      <main className="mx-auto min-h-[calc(100dvh-56px)] max-w-[440px] rounded-t-xl bg-page px-5 pb-[max(32px,env(safe-area-inset-bottom))] pt-6">
+      <main className="mx-auto min-h-[calc(100dvh-56px)] max-w-[440px] rounded-t-xl bg-page px-5 pb-[max(32px,env(safe-area-inset-bottom))] pt-6 lg:mb-10 lg:min-h-0 lg:max-w-[480px] lg:rounded-xl lg:px-8 lg:pb-8 lg:pt-8 lg:shadow-float">
         {step && <p className="text-caption font-semibold text-accent-ink">{step}</p>}
         <h1 className="text-large-title font-bold tracking-[-0.01em]">{title}</h1>
         {sub && <p className="mt-1 text-footnote font-medium text-ink2">{sub}</p>}

@@ -76,6 +76,11 @@ export function SignupFlow() {
     return (
       <AccountShell step="1 / 3" title="휴대폰 번호로 가입해요" sub="번호로 인증번호를 보내 드려요." back={{ to: "/login", label: "로그인" }}>
         <form className="grid gap-4" onSubmit={(e) => { e.preventDefault(); if (phoneOk) sendCode(); }}>
+          {kakao && (
+            <p className="rounded-xl bg-tint px-3.5 py-3 text-footnote leading-relaxed text-ink">
+              <b className="font-semibold">카카오 계정({kakao.nickname})</b>으로 가입해요. 처음에는 휴대폰 번호 확인이 필요해요. 한 번 하면 다음부터는 카카오로 바로 들어와요.
+            </p>
+          )}
           <Field label="휴대폰 번호">
             <input value={phone} onChange={(e) => setPhone(e.target.value)} onBlur={() => phoneOk && setPhone(showPhone(phone))} inputMode="tel" autoComplete="tel" placeholder="010-0000-0000" maxLength={13} className={FIELD} />
           </Field>
