@@ -31,6 +31,8 @@ export type ActivityItem = {
   confirmed: boolean;
   cover_photo_id: string | null;
   photo_ids: string[];
+  /** 선생님만 보는 확인 안내(서버 #466). 알림장에는 들어가지 않고 초안 요청에도 보내지 않는다 */
+  check_note?: string | null;
 };
 
 export type OpenCheck = {

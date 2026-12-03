@@ -115,6 +115,12 @@ export function ActivityCard({ cid, date, photoIds, items, setItems, manual, set
                         <span className="mt-0.5 block text-footnote text-ink2">{c.text}</span>
                       </span>
                     </label>
+                    {!c.confirmed && c.check_note && (
+                      <p className="mt-2 flex gap-1.5 rounded-xl bg-lav-tint px-2.5 py-1.5 pl-[30px] text-caption font-semibold text-lav">
+                        <span className="shrink-0 font-bold">확인</span>
+                        <span>{c.check_note}</span>
+                      </p>
+                    )}
                     {!!c.photo_ids?.length && (
                       <div className="mt-2 flex items-center gap-1 pl-[30px]">
                         {c.photo_ids.slice(0, 4).map((id) => {
@@ -141,6 +147,7 @@ export function ActivityCard({ cid, date, photoIds, items, setItems, manual, set
       )}
 
       <div ref={listRef} className="scroll-mt-24">
+      {items.length > 0 && <p className="mt-2.5 text-footnote text-ink2">넣은 글은 학부모 알림장에 그대로 가요. 읽고 고쳐 주세요.</p>}
       {items.map((item, index) => (
         <div key={`${item.title}-${index}`} className="mt-2.5 grid gap-1.5 rounded-2xl bg-g p-3">
           <label className="grid gap-1 text-footnote font-semibold">

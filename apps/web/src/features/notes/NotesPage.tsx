@@ -167,7 +167,7 @@ function Compose({ onStarted }: { onStarted: (id: string) => void }) {
         note_date: date,
         activities: activityItems.length ? null : manual,
         ...(activityItems.length ? { activity_items: [
-          ...activityItems.map(item => ({ ...item, text: item.text.trim() })),
+          ...activityItems.map(({ check_note: _checkNote, ...item }) => ({ ...item, text: item.text.trim() })),
           ...(manual ? [{ title: "직접 적은 반 활동", text: manual, sources: ["teacher" as const], confirmed: true, cover_photo_id: null, photo_ids: [] } satisfies ActivityItem] : []),
         ] } : {}),
         supplies: supplies.trim(),
