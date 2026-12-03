@@ -7,7 +7,7 @@
 | 작업 | T13 API 설계 문서(FastAPI·Function Calling 도구 계약)·모의 API (#170) |
 | 작성 · 검토 | 태웅 · 인혜 |
 | 계약을 쓰는 쪽 | 화면 T12·T32(성주), 알림장 그래프 T32(프롬프트 검토 영민), 요청 처리 에이전트·자료·근거 검색 T29·T20·T33(영민) |
-| 판 | v0.22.2 · 2026-12-02 (판마다 바뀐 내용은 맨 끝 변경 이력 참고. 계약을 바꾸면 예시·모의 응답·시험도 함께 고친다) |
+| 판 | v0.22.3 · 2026-12-03 (판마다 바뀐 내용은 맨 끝 변경 이력 참고. 계약을 바꾸면 예시·모의 응답·시험도 함께 고친다) |
 | 2차 검토 링크 | `develop` 브랜치의 [API 설계 문서](https://github.com/aio-final-2team/FinalProject_2Team/blob/develop/Docs/Step2/API_설계_문서.md). 기존 API 상태(2장)는 develop `24258f2` 코드로 판정했고, 새 API 136은 알림장 사진 0033의 로컬 mock·DB 시험으로, 137은 로그인 유지 로컬 mock·DB 시험으로 확인했다. develop 커밋은 기존 상태 칸의 기준이고, 시연에 쓰는 커밋은 다음 줄에 따로 적는다 |
 | 시연 코드 기준 커밋 | 레포 [README](../../README.md#2차-검토-문서)의 '시연 코드 기준 커밋' 한 줄을 본다(11/24 밤 기준 develop `641591f`, 흐름 고치기 #338까지 팀 서버에 배포). 팀 서버를 다시 배포하면 README 그 한 줄만 고친다 |
 | 함께 보는 문서 | 아래 기준 판 표의 문서들, T04 흐름·권한 명세 |
@@ -2749,7 +2749,7 @@ Content-Type: application/json
 | ③ 경로·쿼리 | classroom_id는 같은 원의 반 UUID예요. 쿼리는 없어요. |
 | ④ 요청 본문 | `{note_date,photo_ids,teacher_text?}`. 사진은 중복 없는 1~10개 UUID, 날짜는 한국 날짜 오늘 또는 지난날, 선생님 메모는 최대 1,000자예요. 정의하지 않은 칸은 거절해요. |
 | ⑤ 검증·권한 | 오늘 유효한 classroom_staff의 is_homeroom 담임 또는 같은 원 원장만 가능해요. 다른 반 교사·학부모는 403, 다른 원/없는 반은 404예요. organizations.is_virtual=true인 원만 가능하며 실제 원은 사진 확인 전에 거절해요. 역할·기관·반 검사 뒤 사진 조회·파일 읽기·모델 호출 전에 현재 판의 필수 동의를 확인하며, 미완료면 403 CONSENT_REQUIRED예요(mock·DB 공통). 사진은 그 원·반·note_date(taken_on)의 ready·published만 허용해요. |
-| ⑥ 정상 응답 | 200 `{activities:[{title,text,photo_ids,cover_photo_id,sources,confirmed}],unused_photo_ids}`예요. 후보는 1~6개예요. mock은 3~6개를 만들어요. 모델에는 3~6개를 요청하지만 1~2개도 받고, 7개 이상이면 앞 6개만 써요. |
+| ⑥ 정상 응답 | 200 `{activities:[{title,text,photo_ids,cover_photo_id,sources,confirmed,check_note}],unused_photo_ids}`예요. 후보는 1~6개예요. mock은 3~6개를 만들어요. 모델에는 3~6개를 요청하지만 1~2개도 받고, 7개 이상이면 앞 6개만 써요. |
 | ⑦ 오류 응답 | 토큰 오류 401 UNAUTHENTICATED, 역할 밖 403 FORBIDDEN_ROLE, 필수 동의 미완료 403 CONSENT_REQUIRED, 실제 원 403 PHOTO_AI_VIRTUAL_ONLY("실제 원 사진은 아직 AI로 보내지 않아요."), 다른 원/없는 반 404 NOT_FOUND, 선택 기능 스위치(`OPTIONAL_FEATURES=false`)가 꺼져 있어도 404 NOT_FOUND, 날짜·중복·장수·사진 범위/상태 오류 422 VALIDATION_FAILED, 제공자 실패 503 AI_UNAVAILABLE("지금은 활동 글을 제안하지 못해요. 직접 적어 주세요.")예요. 사진 조건 실패는 details.photo_id로 어떤 사진인지 알려요. |
 | ⑧ 실행 규칙 | 동기 호출이에요. 기본 mock은 사진 수·메모·그날 관찰 기록으로 결정적인 후보를 만들며 외부 호출이 없어요. openai는 메모리에서 긴 변 1024px 이하로 줄이고 EXIF·위치 등 메타데이터를 뺀 JPEG 사본과 가린 메모·관찰 본문을 보내요. 원본은 읽기만 하고 사본은 저장하지 않아요. 모델 키 없음·30초 초과·깨진 JSON/응답·후보 0개는 503이며 자동 재시도하지 않아요. 성공 때 note_activities_suggested 이력에 photo_count·activity_count·provider만 남겨요. |
 
@@ -2764,6 +2764,7 @@ Content-Type: application/json
 | `activities[].cover_photo_id` | 응답 | UUID 또는 null | 항상 | null 가능 | 해당 후보 photo_ids 안의 ID만 | 범위 밖이면 null |
 | `activities[].sources` | 응답 | string[] | 항상 | 빈 목록 가능 | teacher_text·daily_record·photo | 실제 입력 근거가 없는 출처는 제외 |
 | `activities[].confirmed` | 응답 | boolean | 항상 | 불가 | 사진만 근거면 항상 false | 선생님이 확인한 뒤 초안에 true·sources의 teacher를 보냄 |
+| `activities[].check_note` | 응답 | string 또는 null | 항상 | null 가능 | 1~200자. confirmed=false면 항상 글이 있고 true면 null | 선생님만 보는 확인 안내. `text`는 학부모 알림장에 그대로 가는 문장이라 선생님에게 하는 말은 이 칸에 둠. 모델이 비우면 기본 안내를 채움. 초안(3.19)에는 보내지 않아도 되고 보내도 저장하지 않음 |
 | `unused_photo_ids` | 응답 | UUID[] | 항상 | 빈 목록 가능 | 요청 사진 중 채택된 후보 어디에도 없는 사진 | 7번째 이후 후보만 쓰던 사진도 미사용으로 계산 |
 
 관찰 기록은 그날 그 반의 삭제하지 않은 daily_records 본문만 모아요. 기존 아이 이름·민감정보 가림을 재사용해요. 프롬프트는 사람을 알아보거나 이름·나이·감정을 단정하지 말고 사진·메모·기록에 근거해 활동별로 묶도록 지시해요. 메모·관찰 기록에 없는 활동은 confirmed=false로 제안하고 선생님이 확인해야 초안을 만들 수 있어요. 얼굴 찾기는 기존 서버 엔진이 맡아요.
@@ -2782,9 +2783,9 @@ Content-Type: application/json
 
 ```json
 {"activities":[
-  {"title":"선생님이 남긴 활동","text":"[TEST] 블록으로 탑을 쌓았어요.","photo_ids":["00000000-0000-4000-8000-000000000f10"],"cover_photo_id":"00000000-0000-4000-8000-000000000f10","sources":["teacher_text"],"confirmed":true},
-  {"title":"함께한 활동 기록","text":"오늘 고른 사진 1장에 담긴 장면이에요. 활동 내용을 확인해 주세요.","photo_ids":["00000000-0000-4000-8000-000000000f10"],"cover_photo_id":"00000000-0000-4000-8000-000000000f10","sources":["photo"],"confirmed":false},
-  {"title":"활동 돌아보기","text":"오늘 고른 사진 1장에 담긴 장면이에요. 활동 내용을 확인해 주세요.","photo_ids":["00000000-0000-4000-8000-000000000f10"],"cover_photo_id":"00000000-0000-4000-8000-000000000f10","sources":["photo"],"confirmed":false}
+  {"title":"선생님이 남긴 활동","text":"[TEST] 블록으로 탑을 쌓았어요.","photo_ids":["00000000-0000-4000-8000-000000000f10"],"cover_photo_id":"00000000-0000-4000-8000-000000000f10","sources":["teacher_text"],"confirmed":true,"check_note":null},
+  {"title":"함께한 활동 기록","text":"오늘 사진 1장에 담긴 활동을 했어요.","photo_ids":["00000000-0000-4000-8000-000000000f10"],"cover_photo_id":"00000000-0000-4000-8000-000000000f10","sources":["photo"],"confirmed":false,"check_note":"사진에서 짐작한 활동이에요. 맞는지 확인해 주세요."},
+  {"title":"활동 돌아보기","text":"오늘 사진 1장에 담긴 활동을 했어요.","photo_ids":["00000000-0000-4000-8000-000000000f10"],"cover_photo_id":"00000000-0000-4000-8000-000000000f10","sources":["photo"],"confirmed":false,"check_note":"사진에서 짐작한 활동이에요. 맞는지 확인해 주세요."}
 ],"unused_photo_ids":[]}
 ```
 
@@ -3501,3 +3502,4 @@ MVP 설정값은 서버 설정(`.env`)으로 관리한다. `.env.example`에는 
 | v0.20.2 | 2026-12-02 | [제안] 통학버스 운행을 해당 방향 마지막 정류장 도착 또는 마지막 위치(없으면 시작)부터 10분 무소식이면 자동으로 끝내고 위치 기록을 모두 지움(3.55). 수동·자동 종료 모두 종료 이유(manual·last_stop·idle)를 기록하고, DB 모드는 워커가 1분마다 확인함. 응답 모양은 그대로 | 태웅 |
 | v0.21 | 2026-12-02 | Y-183 사진 활동 제안 API 136·3.65, 초안 activity_items·대표 사진·검사 근거·재생성 유지, 가상 원 제한·503·사진 파일 404·설정값을 현재 mock·DB 코드와 맞춤. 활성 API 134개(DB 연결 36·제안 98) 선택 기능 스위치를 끄면 136도 404이고 78의 `mode=video`는 422(#442 후속) | 태웅 |
 | v0.22.2 | 2026-12-02 | [제안] Y-204 로그인 유지 API 137·3.66와 재발급 토큰·만료 필드, 기본 30일 연장·판 검사·401 재시도·앱 재시작 복원·로그아웃 한계를 더함. 활성 API 135개(DB 연결 36·제안 99) | 태웅 |
+| v0.22.3 | 2026-12-03 | [제안] 3.65 활동 글 제안 응답에 `activities[].check_note`(선생님만 보는 확인 안내, 1~200자 또는 null)를 더했어요. `text`는 학부모 알림장에 그대로 가는 문장만 담고, 확인 안 된 후보에는 안내가 항상 있어요(모델이 비우면 서버 기본 안내). 요청·초안 저장·DB는 그대로예요. |

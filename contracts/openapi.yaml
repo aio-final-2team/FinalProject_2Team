@@ -13485,6 +13485,12 @@ components:
         confirmed:
           type: boolean
           title: Confirmed
+        check_note:
+          anyOf:
+          - type: string
+            maxLength: 200
+          - type: 'null'
+          title: Check Note
       type: object
       required:
       - title

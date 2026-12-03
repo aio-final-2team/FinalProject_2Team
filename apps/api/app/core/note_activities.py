@@ -21,6 +21,8 @@ from app.core.memory_rules import mask_child_names
 from app.core.schedule import KST
 
 ActivitySource = Literal["teacher_text", "daily_record", "photo", "teacher"]
+# 확인 안 된 후보에 모델이 안내를 안 붙였을 때 쓰는 기본 안내예요. 선생님에게만 보이고 알림장에는 안 들어가요.
+CHECK_NOTE = "사진에서 짐작한 활동이에요. 맞는지 확인해 주세요."
 
 
 class ActivityItem(BaseModel):
@@ -100,6 +102,8 @@ class SuggestedActivity(BaseModel):
     cover_photo_id: UUID | None
     sources: list[Literal["teacher_text", "daily_record", "photo"]]
     confirmed: StrictBool
+    # 선생님만 보는 확인 안내예요. text는 학부모에게 그대로 갈 문장이라 선생님에게 하는 말은 여기로 나눠요.
+    check_note: str | None = Field(default=None, max_length=200)
 
 
 class ActivitySuggestions(BaseModel):
@@ -189,7 +193,7 @@ def mock_suggest(payload):
         group = ids[index::count] or [ids[index % len(ids)]]
         title, text, source = evidence[index] if index < len(evidence) else (
             ("오늘의 활동 장면", "함께한 활동 기록", "활동 돌아보기")[index % 3],
-            f"오늘 고른 사진 {len(group)}장에 담긴 장면이에요. 활동 내용을 확인해 주세요.", "photo")
+            f"오늘 사진 {len(group)}장에 담긴 활동을 했어요.", "photo")
         activities.append({"title": title, "text": text[:500], "photo_ids": group,
                            "cover_photo_id": group[0], "sources": [source], "confirmed": source != "photo"})
     return {"activities": activities}
@@ -212,6 +216,8 @@ def normalize_suggestions(answer, payload):
             or (s == "photo" and item.photo_ids))))
         if not set(item.sources).intersection(("teacher_text", "daily_record")):
             item.confirmed = False
+        # 확인된 후보에는 안내를 붙이지 않고, 확인 안 된 후보에는 안내가 꼭 있게 해요.
+        item.check_note = None if item.confirmed else ((item.check_note or "").strip() or CHECK_NOTE)
         activities.append(item)
     used = {str(p) for item in activities for p in item.photo_ids}
     return ActivitySuggestions(activities=activities, unused_photo_ids=[p for p in payload["photo_ids"] if p not in used])
