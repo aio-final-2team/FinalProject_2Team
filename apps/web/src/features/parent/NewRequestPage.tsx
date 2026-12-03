@@ -74,6 +74,8 @@ export function NewRequestPage() {
   const [done, setDone] = useState<string[]>(saved?.done ?? []);
   const [text, setText] = useState(saved?.body ?? "");
   const [err, setErr] = useState("");
+  /* 보내는 동안(서버가 AI로 분류하느라 10초 넘게 걸릴 수 있다) 내 말은 바로 말풍선으로 올리고 입력창은 비운다. 실패하면 되돌린다 */
+  const [pending, setPending] = useState("");
   const sent = useRef(false);
   const end = useRef<HTMLDivElement>(null);
   const child = me.data?.children[0]; /* 아이가 여럿이면 고르는 칸을 더한다. 시연 계정은 한 명 */
@@ -102,7 +104,7 @@ export function NewRequestPage() {
     if (current.key === "body") {
       if (!v) return setErr("한 줄 이상 적어 주세요.");
       setErr("");
-      if (!ASKS[type!]) return send(v);
+      if (!ASKS[type!]) { setPending(v); setText(""); return send(v); }
       setText(v);
     } else if (current.key !== "who") setCare((c) => ({ ...c, [current.key]: v || undefined }));
     setDone((d) => [...d, current.key]);
@@ -128,8 +130,8 @@ export function NewRequestPage() {
     create.mutate(
       { type, body, child_id: child.id, previous_request_id: prev, ...fields },
       {
-        onSuccess: (r) => { sent.current = true; try { localStorage.removeItem(DRAFT_KEY); } catch { /* 무시 */ } setParams({ r: r.request.id }, { replace: true }); },
-        onError: (e) => setErr(e instanceof ApiError ? e.message : "보내지 못했어요. 잠시 뒤 다시 눌러 주세요."),
+        onSuccess: (r) => { sent.current = true; try { localStorage.removeItem(DRAFT_KEY); } catch { /* 무시 */ } setPending(""); setParams({ r: r.request.id }, { replace: true }); },
+        onError: (e) => { if (pending || !ASKS[type]) { setText(body); setPending(""); } setErr(e instanceof ApiError ? e.message : "보내지 못했어요. 잠시 뒤 다시 눌러 주세요."); },
       },
     );
   };
@@ -184,6 +186,7 @@ export function NewRequestPage() {
             {!create.isPending && !thread && <button type="button" onClick={restart} className="ml-[60px] w-fit text-footnote font-semibold text-ink2 underline-offset-2 hover:underline">종류 다시 고르기</button>}
           </>
         )}
+        {create.isPending && pending && <Mine>{pending}</Mine>}
         {create.isPending && <BuddyThinking label="선생님께 보내고 있어요" />}
         {thread && <RequestThread requestId={thread} embedded onNew={restart} />}
         {err && <p role="alert" className="ml-[60px] text-footnote font-medium text-danger">{err}</p>}

@@ -14,7 +14,8 @@ function Avatar({ live }: { live?: boolean }) {
  * 버디가 연달아 말하면 마지막 말풍선에만 캐릭터를 둔다(메신저처럼). 대화 항목은 한 목록에 나란히 두고(감싸는 div 없이),
  * 바로 다음 형제도 버디 줄([data-buddy])이면 이 줄의 캐릭터 자리는 비워 둔다. 손으로 줄마다 숨기지 않는다(12/03).
  */
-const GROUP = "[&:has(+[data-buddy])_[data-avatar]]:invisible";
+/* 뒤에 버디 줄이 더 있으면 이 줄은 떠다니지 않는다 → 한 화면에서 움직이는 캐릭터는 마지막 하나뿐 */
+const GROUP = "[&:has(+[data-buddy])_[data-avatar]]:invisible [&:has(~[data-buddy])_.buddy-m]:animate-none";
 
 /** 버디 말풍선 */
 export function BuddyLine({ children, live }: { children: ReactNode; live?: boolean }) {

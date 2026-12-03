@@ -26,6 +26,8 @@ const LABEL_STEP: Record<string, number> = {
   "확인이 늦어지고 있어요": 1, "선생님 확인 대기": 0, "선생님 확인 완료": 1, "답변 도착": 2, "예약 확정": 2, "확인함 · 선생님이 마무리하고 있어요": 2,
   "투약 완료": 3, "인계 완료": 3, "완료": 3, "처리할 수 없는 요청이에요": 3, "취소함": 3,
 };
+/* 등록 보호자를 고르면 서버가 관계를 코드로 준다(mother·father·grandparent·other). 직접 적은 관계는 그대로 */
+const RELATION: Record<string, string> = { mother: "엄마", father: "아빠", grandparent: "조부모", other: "보호자" };
 const hm = (iso: string) => new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(iso));
 
 /** P-04 요청 상세: 대화·추가 요청을 먼저 보여 주고 진행 기록은 맨 아래에 둔다. */
@@ -110,7 +112,10 @@ export function RequestThread({ requestId, embedded, onNew }: { requestId?: stri
                       </span>
                       <span className="mt-1 flex justify-between text-caption text-ink2">{STEPS.map((name, i) => <span key={name} className={i === step ? "font-bold text-ink" : ""}>{i === 2 ? (THIRD[r.type] ?? name) : name}</span>)}</span>
                       <span className="mt-2 block">
-                        {closed ? "끝난 요청이에요." : step >= 2 ? (isCare ? "선생님이 처리했어요." : "선생님 답이 왔어요. 아래에서 확인해 주세요.") : r.status === "needs_info" || canConfirm ? "" : isCare ? "선생님이 확인하면 알림으로 알려 드릴게요." : <>선생님이 확인하고 있어요. 답이 오면 알림으로 알려 드리고, <RequestsTabLink />에서도 볼 수 있어요.</>}
+                        {closed ? "끝난 요청이에요." : step >= 2 ? (isCare ? "선생님이 처리했어요." : "선생님 답이 왔어요. 아래에서 확인해 주세요.") : r.status === "needs_info" || canConfirm ? ""
+                          : isCare ? (r.status === "assigned" ? `선생님이 확인했어요. ${r.type === "medication" ? "투약" : "인계"}하면 알려 드릴게요.` : "선생님이 확인하면 알림으로 알려 드릴게요.")
+                          : chosen.length ? "선생님이 확인하고 있어요."
+                          : <>선생님이 확인하고 있어요. 답이 오면 알림으로 알려 드리고, <RequestsTabLink />에서도 볼 수 있어요.</>}
                       </span>
                     </BuddyLine>
                   ) : <BuddyLine>{isCare ? "선생님께 전했어요. 확인하면 알려 드릴게요." : "선생님께 전했어요. 답이 오면 알려 드릴게요."}</BuddyLine>)}
@@ -155,7 +160,7 @@ export function RequestThread({ requestId, embedded, onNew }: { requestId?: stri
               <dl className="mt-1.5 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
                 {(r!.type === "medication"
                   ? [["약 이름", d!.care.medication_name], ["먹일 양", d!.care.medication_dose], ["먹일 시간", d!.care.medication_time]]
-                  : [["데리러 오는 분", d!.care.pickup_name], ["관계", d!.care.pickup_relation]]
+                  : [["데리러 오는 분", d!.care.pickup_name], ["관계", RELATION[d!.care.pickup_relation ?? ""] ?? d!.care.pickup_relation], ["오는 시간", d!.care.pickup_time?.slice(0, 5)]]
                 ).map(([k, v]) => (
                   <div key={k} className="contents">
                     <dt className="text-ink2">{k}</dt>
