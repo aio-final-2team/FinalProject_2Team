@@ -137,7 +137,7 @@ export function NewRequestPage() {
   const shown = (k: string) => (k === "who" ? (care.pickup_guardian_id ? care.pickup_name : "다른 분이 와요") : k === "body" ? text : (care as Record<string, string | undefined>)[k]) || "건너뛸게요";
 
   return (
-    <div className="mx-auto max-w-[680px] px-4 pb-[200px] lg:pb-36">
+    <div className="mx-auto max-w-[680px] px-4 pb-[200px] lg:pb-44">
       <ScreenTop audience="parent" title="유치온 친구" sub="선생님께 전할 내용을 함께 정리해요" />
       <div className="mt-4 grid gap-2.5" aria-live="polite">
         <BuddyLine waiting={!type && !thread}>
@@ -194,7 +194,7 @@ export function NewRequestPage() {
       {!thread && <form
         data-bottom-bar
         onSubmit={(e) => { e.preventDefault(); answer(text); }}
-        className="glass fixed inset-x-0 bottom-[calc(64px+env(safe-area-inset-bottom))] z-20 border-t border-sep bg-bar px-4 py-2.5 backdrop-blur-xl lg:bottom-0 lg:left-[232px]"
+        className="glass fixed inset-x-0 bottom-[calc(64px+env(safe-area-inset-bottom))] z-20 border-t border-sep bg-bar px-4 py-2.5 backdrop-blur-xl lg:left-[232px] lg:bottom-0 lg:border-0 lg:bg-transparent lg:bg-gradient-to-t lg:from-page lg:from-55% lg:to-transparent lg:px-6 lg:pb-7 lg:pt-10 lg:shadow-none lg:backdrop-blur-none"
       >
         <div className="mx-auto flex max-w-[680px] items-end gap-2">
           <textarea
@@ -206,7 +206,7 @@ export function NewRequestPage() {
             maxLength={current?.key === "body" ? 2000 : 100}
             placeholder={!type ? "종류를 먼저 골라 주세요" : current?.key === "who" ? "위에서 골라 주세요" : ready ? "위 카드에서 보내 주세요" : current?.placeholder}
             aria-label="유치온 친구에게 말하기"
-            className="max-h-32 min-h-11 min-w-0 flex-1 resize-none rounded-[22px] border-[1.5px] border-line bg-card px-4 py-2.5 text-body outline-none focus:border-accent disabled:opacity-60"
+            className="max-h-32 min-h-11 min-w-0 flex-1 resize-none rounded-[22px] border-[1.5px] border-line bg-card px-4 py-2.5 text-body outline-none focus:border-accent lg:shadow-card disabled:opacity-60"
           />
           {current?.skip && !text.trim() ? (
             <button type="button" onClick={() => answer("")} className="h-11 shrink-0 rounded-full bg-fill px-4 text-callout font-semibold text-ink active:scale-[.97]">건너뛰기</button>

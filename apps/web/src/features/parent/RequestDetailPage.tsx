@@ -62,7 +62,7 @@ export function RequestThread({ requestId, embedded, onNew }: { requestId?: stri
   for (const t of d?.timeline ?? []) { const k = LABEL_STEP[t.label]; if (k !== undefined && k > 0 && !stepAt[k]) stepAt[k] = t.at; }
 
   return (
-    <div className={embedded ? "" : "mx-auto max-w-[680px] px-4 pb-[220px] lg:pb-36"}>
+    <div className={embedded ? "" : "mx-auto max-w-[680px] px-4 pb-[220px] lg:pb-44"}>
       {embedded
         ? r && <p className="mt-5 text-center text-caption font-semibold text-ink2">{TYPE_LABEL[r.type] ?? r.type} · {r.title ?? "요청"} · <span className={statusTone(r.status, r.type)}>{term(r.status_label)}</span></p>
         : <ScreenTop audience="parent" back={{ to: "/parent/requests", label: "요청" }} title={r?.title ?? "요청"} sub={r ? <>{TYPE_LABEL[r.type] ?? r.type} · <span className={`font-bold ${statusTone(r.status, r.type)}`}>{term(r.status_label)}</span></> : undefined} />}
@@ -154,7 +154,7 @@ export function RequestThread({ requestId, embedded, onNew }: { requestId?: stri
           {r!.type === "consultation" && d!.consultation && <ConsultSlots requestId={requestId ?? ""} status={r!.status} consultation={d!.consultation} />}
 
           {/* 아래 고정: 민원 확인 버튼 + 이어서 말하기. 끝난 요청은 새로 말하기로 잇는다(previous_request_id) */}
-          <div data-bottom-bar className="glass fixed inset-x-0 bottom-[calc(64px+env(safe-area-inset-bottom))] z-20 border-t border-sep bg-bar px-4 py-2.5 backdrop-blur-xl lg:bottom-0 lg:left-[232px]">
+          <div data-bottom-bar className="glass fixed inset-x-0 bottom-[calc(64px+env(safe-area-inset-bottom))] z-20 border-t border-sep bg-bar px-4 py-2.5 backdrop-blur-xl lg:left-[232px] lg:bottom-0 lg:border-0 lg:bg-transparent lg:bg-gradient-to-t lg:from-page lg:from-55% lg:to-transparent lg:px-6 lg:pb-7 lg:pt-10 lg:shadow-none lg:backdrop-blur-none">
             <div className="mx-auto grid max-w-[680px] gap-2">
               {canConfirm && (
                 <>
@@ -169,7 +169,7 @@ export function RequestThread({ requestId, embedded, onNew }: { requestId?: stri
                 <Link to={`/parent/requests/new?type=${r.type}&prev=${r.id}`} className="flex h-11 items-center justify-center gap-1 rounded-full bg-fill text-callout font-semibold text-ink active:scale-[.98]">끝난 요청이에요 · 이어서 새로 말하기<Icon name="chevR" className="size-4" /></Link>
               ) : (
                 <form className="flex items-end gap-2" onSubmit={(e) => { e.preventDefault(); if (text.trim()) post.mutate(text.trim(), { onSuccess: () => setText(""), onError: () => toast({ kind: "error", title: "보내지 못했어요", sub: "쓴 내용은 그대로 남아 있어요.\n잠시 뒤 다시 눌러 주세요" }) }); }}>
-                  <textarea value={text} onChange={(e) => setText(e.target.value)} rows={1} maxLength={2000} aria-label="이어서 말하기" placeholder={r.type === "consultation" ? "상담하고 싶은 내용을 더 적어 주세요" : "이어서 말하기"} className="max-h-32 min-h-11 min-w-0 flex-1 resize-none rounded-[22px] border-[1.5px] border-line bg-card px-4 py-2.5 text-body outline-none focus:border-accent" />
+                  <textarea value={text} onChange={(e) => setText(e.target.value)} rows={1} maxLength={2000} aria-label="이어서 말하기" placeholder={r.type === "consultation" ? "상담하고 싶은 내용을 더 적어 주세요" : "이어서 말하기"} className="max-h-32 min-h-11 min-w-0 flex-1 resize-none rounded-[22px] border-[1.5px] border-line bg-card px-4 py-2.5 text-body outline-none focus:border-accent lg:shadow-card" />
                   <button type="submit" aria-label="보내기" disabled={!text.trim() || post.isPending} className="grid size-11 shrink-0 place-items-center rounded-full bg-brand-fill text-on-brand active:scale-95 disabled:opacity-40"><Icon name="chevR" className="size-5 -rotate-90" /></button>
                 </form>
               )}
