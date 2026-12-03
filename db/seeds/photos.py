@@ -11,9 +11,9 @@ from app.core import media
 from app.mock import seed
 
 
-def _write(name, data):
+def _write(name, data, *, replace=False):
     target = media.path(name)
-    if target.is_file():
+    if target.is_file() and not (replace and target.read_bytes() != data):
         return
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_bytes(data)
@@ -58,8 +58,10 @@ def seed_photos(connection, org_id=seed.ORG, child_id_of=lambda child_id: child_
             INSERT INTO meal_photos(org_id, meal_date, main_dish, storage_path, media_type, size_bytes)
             SELECT :org, CAST(:date AS date), :dish, :path, :media_type, :size
             WHERE EXISTS (SELECT 1 FROM organizations WHERE id=:org)
-            ON CONFLICT (org_id, meal_date) DO NOTHING
+            ON CONFLICT (org_id, meal_date) DO UPDATE SET main_dish=EXCLUDED.main_dish,
+                storage_path=EXCLUDED.storage_path, media_type=EXCLUDED.media_type, size_bytes=EXCLUDED.size_bytes
         """), {"org": org_id, "date": meal["date"], "dish": meal["main_dish"], "path": name,
                "media_type": metadata["media_type"], "size": metadata["size_bytes"]})
         if write_media:
-            _write(name, data)
+            # 급식 참고 사진은 시드만 넣어요. 식단표를 고쳐 사진을 다시 만들면 배포 때 새 사진으로 바꿔요.
+            _write(name, data, replace=True)
