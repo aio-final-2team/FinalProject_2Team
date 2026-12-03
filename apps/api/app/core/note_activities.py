@@ -194,7 +194,7 @@ def mock_suggest(payload):
         group = ids[index::count] or [ids[index % len(ids)]]
         title, text, source = evidence[index] if index < len(evidence) else (
             ("오늘의 활동 장면", "함께한 활동 기록", "활동 돌아보기")[index % 3],
-            f"오늘 사진 {len(group)}장에 담긴 활동을 했어요.", "photo")
+            "오늘 반에서 함께 활동했어요.", "photo")
         activities.append({"title": title, "text": text[:500], "photo_ids": group,
                            "cover_photo_id": group[0], "sources": [source], "confirmed": source != "photo"})
     return {"activities": activities}

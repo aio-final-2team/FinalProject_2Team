@@ -2784,8 +2784,8 @@ Content-Type: application/json
 ```json
 {"activities":[
   {"title":"선생님이 남긴 활동","text":"[TEST] 블록으로 탑을 쌓았어요.","photo_ids":["00000000-0000-4000-8000-000000000f10"],"cover_photo_id":"00000000-0000-4000-8000-000000000f10","sources":["teacher_text"],"confirmed":true,"check_note":null},
-  {"title":"함께한 활동 기록","text":"오늘 사진 1장에 담긴 활동을 했어요.","photo_ids":["00000000-0000-4000-8000-000000000f10"],"cover_photo_id":"00000000-0000-4000-8000-000000000f10","sources":["photo"],"confirmed":false,"check_note":"사진에서 짐작한 활동이에요. 맞는지 확인해 주세요."},
-  {"title":"활동 돌아보기","text":"오늘 사진 1장에 담긴 활동을 했어요.","photo_ids":["00000000-0000-4000-8000-000000000f10"],"cover_photo_id":"00000000-0000-4000-8000-000000000f10","sources":["photo"],"confirmed":false,"check_note":"사진에서 짐작한 활동이에요. 맞는지 확인해 주세요."}
+  {"title":"함께한 활동 기록","text":"오늘 반에서 함께 활동했어요.","photo_ids":["00000000-0000-4000-8000-000000000f10"],"cover_photo_id":"00000000-0000-4000-8000-000000000f10","sources":["photo"],"confirmed":false,"check_note":"사진에서 짐작한 활동이에요. 맞는지 확인해 주세요."},
+  {"title":"활동 돌아보기","text":"오늘 반에서 함께 활동했어요.","photo_ids":["00000000-0000-4000-8000-000000000f10"],"cover_photo_id":"00000000-0000-4000-8000-000000000f10","sources":["photo"],"confirmed":false,"check_note":"사진에서 짐작한 활동이에요. 맞는지 확인해 주세요."}
 ],"unused_photo_ids":[]}
 ```
 
