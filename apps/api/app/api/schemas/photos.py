@@ -2,7 +2,9 @@
 
 from datetime import date
 
-from pydantic import BaseModel, Field
+from pydantic import Field
+
+from app.api.schemas.base import BaseModel
 
 
 class ProfilePhoto(BaseModel):

@@ -129,3 +129,20 @@ def test_daily_records_draft_fallback_explicit_priority_and_regeneration(client,
     create(client, teacher, body="[TEST] 추가 관찰")
     assert client.post(BASE+f"/daily-notes/drafts/{response.json()['input_id']}/regenerate", headers=teacher).status_code == 202
     assert memos()[str(seed.CHILD)] == ["[TEST] 먼저 관찰\n[TEST] 나중 관찰\n[TEST] 추가 관찰"]
+
+
+@pytest.mark.parametrize("body", [" \n\t\u3000", "[TEST] 보이지 않는\x00글"])
+def test_record_rejects_empty_or_nul_without_writing(client, teacher, body):
+    err(client.post(URL, headers=teacher, json={"child_id": str(seed.CHILD), "body": body}),
+        422, "VALIDATION_FAILED")
+    assert client.get(URL, headers=teacher, params={"date": store.now().date().isoformat()}).json()["items"] == []
+
+
+def test_nul_is_422_across_request_child_and_nested_json_fields(client, teacher, parent):
+    cases = [("post", "/requests", parent, {"client_request_id": "[TEST] nul", "type": "inquiry",
+                                           "child_id": str(seed.CHILD), "body": "[TEST] 글\x00"}),
+             ("patch", f"/children/{seed.CHILD}", teacher, {"display_name": "[TEST] 이\x00름"}),
+             ("post", f"/cards/{uuid4()}/decisions", teacher,
+              {"version": 1, "decision": "edit_approve", "edited_content": {"text": "[TEST] 답\x00"}})]
+    for method, path, headers, body in cases:
+        err(getattr(client, method)(BASE + path, headers=headers, json=body), 422, "VALIDATION_FAILED")
