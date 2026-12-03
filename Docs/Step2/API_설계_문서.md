@@ -7,7 +7,7 @@
 | 작업 | T13 API 설계 문서(FastAPI·Function Calling 도구 계약)·모의 API (#170) |
 | 작성 · 검토 | 태웅 · 인혜 |
 | 계약을 쓰는 쪽 | 화면 T12·T32(성주), 알림장 그래프 T32(프롬프트 검토 영민), 요청 처리 에이전트·자료·근거 검색 T29·T20·T33(영민) |
-| 판 | v0.22.4 · 2026-12-03 (판마다 바뀐 내용은 맨 끝 변경 이력 참고. 계약을 바꾸면 예시·모의 응답·시험도 함께 고친다) |
+| 판 | v0.22.7 · 2026-12-03 (판마다 바뀐 내용은 맨 끝 변경 이력 참고. 계약을 바꾸면 예시·모의 응답·시험도 함께 고친다) |
 | 2차 검토 링크 | `develop` 브랜치의 [API 설계 문서](https://github.com/aio-final-2team/FinalProject_2Team/blob/develop/Docs/Step2/API_설계_문서.md). 기존 API 상태(2장)는 develop `24258f2` 코드로 판정했고, 새 API 136은 알림장 사진 0033의 로컬 mock·DB 시험으로, 137은 로그인 유지 로컬 mock·DB 시험으로 확인했다. develop 커밋은 기존 상태 칸의 기준이고, 시연에 쓰는 커밋은 다음 줄에 따로 적는다 |
 | 시연 코드 기준 커밋 | 레포 [README](../../README.md#2차-검토-문서)의 '시연 코드 기준 커밋' 한 줄을 본다(11/24 밤 기준 develop `641591f`, 흐름 고치기 #338까지 팀 서버에 배포). 팀 서버를 다시 배포하면 README 그 한 줄만 고친다 |
 | 함께 보는 문서 | 아래 기준 판 표의 문서들, T04 흐름·권한 명세 |
@@ -1530,7 +1530,7 @@ HTTP/1.1 200 OK
 | ⑤ 검증·권한 | teacher·director만 호출할 수 있다. 대상 반과 이전 문서가 범위 안에 있는지 검사하고, 새 판으로 올릴 때 이전 문서는 active여야 한다. |
 | ⑥ 정상 응답 | 새 자료면 202 + document, 같은 기관에 바이트까지 같은 자료가 이미 있으면 200 + 기존 document를 돌려준다. 다만 DB 모드에서 그 기존 자료가 적재에 실패한 상태라면, 같은 ID로 다시 적재하고 202를 돌려준다. |
 | ⑦ 오류 응답 | 아래 오류 표. |
-| ⑧ 실행 규칙 | 적재가 성공했는지 실패했는지는 접수한 뒤 GET /documents/{document_id}(3.23)로 확인한다. 두 모드 모두 접수 요청 안에서 적재를 끝내므로, 202 응답의 ingest_status는 succeeded나 failed다. 이전 자료는 새 판이 적재에 성공했을 때만 superseded로 바꾼다. 새 판의 적재가 실패하면 옛 판을 그대로 쓰고 supersedes_id도 비운다. 두 모드가 같은 함수로 파일의 글을 추출한다. 모의 적재는 추출한 글을 500자씩 나눈다(빈 UTF-8 글 파일도 1조각). 파일명에 [실패]가 들어 있으면 ingest_status=failed·chunk_count=0으로 끝난다. DB 모드는 추출 뒤 기존 파싱·충돌 검사·임베딩 흐름을 따른다. 그 결과는 아래 'DB 모드 적재 결과' 표에 있다. |
+| ⑧ 실행 규칙 | 두 모드 모두 접수 요청 안에서 적재를 끝내므로, 202 응답의 ingest_status는 succeeded나 failed다. failed이면 오류는 이 응답의 error로 알리고 자료 행·대상 반 연결·조각은 남기지 않는다. 실패 이력(tool_failed)은 보존하지만 자료 목록에는 없고 해당 ID의 GET /documents/{document_id}(3.23)는 404다. 같은 파일을 다시 올리면 새 자료로 접수한다. 이전 자료는 새 판이 적재에 성공했을 때만 superseded로 바꾼다. 새 판의 적재가 실패하면 옛 판을 그대로 쓰고 supersedes_id도 비운다. 두 모드가 같은 함수로 파일의 글을 추출한다. 모의 적재는 추출한 글을 500자씩 나눈다(빈 UTF-8 글 파일도 1조각). 파일명에 [실패]가 들어 있으면 ingest_status=failed·chunk_count=0으로 끝난다. DB 모드는 추출 뒤 기존 파싱·충돌 검사·임베딩 흐름을 따른다. 그 결과는 아래 'DB 모드 적재 결과' 표에 있다. |
 
 | 필드 | 위치 | 타입 | 필수 | 빈값 | 제약 | 설명 |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1571,13 +1571,13 @@ HTTP/1.1 200 OK
 | 지원하지 않는 다른 확장자 | 202 · failed · chunk_count 0 | "지금은 .md·.txt·.pdf·.docx·.hwpx 글 파일만 읽을 수 있어요" | `test_document_upload_formats_failure_events` |
 | 깨진 PDF·DOCX·HWPX | 202 · failed · chunk_count 0 | "자료를 읽지 못했어요." | `test_document_upload_formats_failure_events` |
 | DOCX·HWPX의 모든 ZIP 항목 압축 해제 크기 합계가 2MiB 초과 | 202 · failed · chunk_count 0 | "자료 파일은 2MiB 이하여야 해요." 글을 읽기 전에 거절하며 모의 모드도 같다 | `test_document_upload_formats_archive_total_limit` |
-| UTF-8로 읽히지 않는 글 | 202 · failed | "UTF-8 글 파일이 아니에요" | 직접 호출로만 확인 |
+| UTF-8로 읽히지 않는 글 | 202 · failed, 행 제거 | "UTF-8 글 파일이 아니에요". 목록 제외·상세 404, 옛 판 유지·정상 재업로드 가능 | `test_unreadable_upload_leaves_no_rows_and_retry_can_succeed`(mock·DB 공유) |
 | 빈 파일, 공백·빈 줄만 있는 파일 | 202 · failed | "읽을 내용이 없어요". 모의 모드에서는 1조각으로 succeeded가 된다 | 직접 호출로만 확인 |
 | 맨 앞이 `---`로 시작함 | 머리말로 읽어 본문과 떼어 낸다 | 필수 키 6개(title·doc_type·kindergarten_id·effective_from·visibility·source)가 빠지거나 값이 허용 범위 밖이면 failed가 된다("머리말에 필수 값이 없습니다: …", "머리말이 닫히지 않았습니다" 등). 통과해도 자료 이름·유형·공개 범위·적용일은 폼 값을 쓴다 | `test_upload_conflicting_notice_is_pending_with_conflicts`, `test_bad_front_matter_is_rejected`(단위 시험) |
 | 사용 중인 다른 자료와 같은 항목의 날짜·숫자가 다름 | 202 · succeeded · conflict_pending | conflicts[]에 충돌 항목을 담는다. 새 판으로 올렸어도 옛 판은 active로 두고 supersedes_id를 비운다. 사람이 확인하기 전에는 근거 검색에 나오지 않는다 | `test_upload_conflicting_notice_is_pending_with_conflicts` |
 | 충돌 없는 새 판(replaces_document_id) | 202 · succeeded · active | supersedes_id에 옛 판 ID가 들어가고, 옛 판은 superseded가 된다 | `test_upload_plain_text_new_version_supersedes_old` |
 | 같은 기관에 바이트가 같은 자료가 있음 | 200 · 기존 자료 | 접근 범위 확인 뒤 이전 판 상태 검사보다 먼저 돌려준다. 새 행·조각·메타데이터를 만들거나 바꾸지 않으며 기존 자료나 지정 이전 판이 superseded·conflict_pending이어도 같다 | `test_upload_conflicting_notice_is_pending_with_conflicts`, `test_document_duplicate_precedes_replacement_state_check` |
-| 적재에 실패했던 자료와 바이트가 같음 | 202 · 같은 ID로 다시 적재 | title을 새 파일명으로 바꾼다. 두 요청이 겹치면 한쪽만 적재하고, 늦은 쪽은 200을 받는다 | `test_upload_unreadable_file_fails_with_message`, `test_failed_reupload_runs_once_when_two_requests_race` |
+| 예전부터 남아 있던 실패 자료와 바이트가 같음 | 202 · 같은 ID로 다시 적재 | 새 업로드 실패는 행을 지우므로 다시 올리면 새 ID다. 예전 failed 행만 title을 새 파일명으로 바꾼다. 두 요청이 겹치면 한쪽만 적재하고, 늦은 쪽은 200을 받는다 | `test_upload_unreadable_file_fails_with_message`, `test_failed_reupload_runs_once_when_two_requests_race` |
 | 2MiB를 넘음 | 413 · `VALIDATION_FAILED` | "자료 파일은 2MiB 이하여야 해요." 자료 행을 만들지 않는다 | `test_upload_duplicate_class_and_size_limit` |
 
 충돌은 모델을 부르지 않고 규칙으로 찾는다. 목록 줄과 표 줄에 적힌 날짜, 그리고 목록 줄에서 ℃·원·분·명이 붙은 숫자를 항목 이름별로 모은다. 비교 대상은 같은 기관에서 사용 중(active)이고 적재가 끝난 다른 자료다. 새 판이 대신할 옛 판은 여기서 뺀다. 항목 이름이 같고 대상 반이 겹치는데 값이 다르면 충돌로 본다. 다만 식단표·상담 시간표(menu·consult_timetable)는 날짜를 비교하지 않는다. 충돌 항목 하나는 아래와 같은 모양이다(DB 모드, 시드 '겨울방학 안내'와 날짜가 다른 글을 올림).
@@ -1596,9 +1596,9 @@ HTTP/1.1 200 OK
 | ③ 경로·쿼리 | 목록은 page·size·sort, 상세는 document_id(UUID). |
 | ④ 요청 본문 | 없음. |
 | ⑤ 검증·권한 | teacher·director만 볼 수 있다. 같은 기관 안에서 원 전체 자료와 현재 담당 반이 대상인 자료를 보며, 원장은 반 제한 없이 본다. visibility 값은 교직원 조회를 막지 않는다. |
-| ⑥ 정상 응답 | 목록은 200 + items[]·total·page·size, 상세는 200 + document. 적재에 실패한 자료도 조회는 200이다. |
+| ⑥ 정상 응답 | 목록은 200 + items[]·total·page·size, 상세는 200 + document. 이번 업로드에서 실패한 자료는 행을 지우므로 목록에 없고 상세는 404다. 예전부터 남아 있던 실패 자료는 조회할 수 있다. |
 | ⑦ 오류 응답 | 아래 오류 표. |
-| ⑧ 실행 규칙 | 목록은 생성 시각으로 정렬한 뒤 쪽을 나눈다. 두 모드 모두 superseded 자료도 목록에 남긴다. status와 ingest_status는 서로 따로 바뀌므로, 적재에 실패한 파일도 status=active일 수 있다. 모의 구현에서 conflicts는 늘 []다. DB 모드는 충돌 항목(3.22)을 상세에만 담고, 목록 items[]의 conflicts는 []로 둔다. 두 모드 모두 목록·상세의 error는 현재 ingest_status가 failed일 때만 가장 최근 실패의 {code, message}를 주고 queued·running·succeeded일 때는 null이다. 실패 뒤 다시 적재해 성공하면 과거 실패 이력은 보존하되 현재 error는 null이다. |
+| ⑧ 실행 규칙 | 목록은 생성 시각으로 정렬한 뒤 쪽을 나눈다. 두 모드 모두 superseded 자료도 목록에 남긴다. 예전 실패 자료의 status와 ingest_status는 서로 따로 바뀌므로 status=active일 수 있다. 새 실패 자료는 행을 제거한다. 모의 구현에서 conflicts는 늘 []다. DB 모드는 충돌 항목(3.22)을 상세에만 담고, 목록 items[]의 conflicts는 []로 둔다. 두 모드 모두 목록·상세의 error는 현재 ingest_status가 failed일 때만 가장 최근 실패의 {code, message}를 주고 queued·running·succeeded일 때는 null이다. 실패 뒤 다시 적재해 성공하면 과거 실패 이력은 보존하되 현재 error는 null이다. |
 
 | 필드 | 위치 | 타입 | 필수 | 빈값 | 제약 | 설명 |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -3149,7 +3149,7 @@ def decide(card_id: UUID, body: CardDecision, user: User = Depends(current_staff
 | --- | --- | --- | --- | --- |
 | 요청 만들기 | `GET /requests/{id}` + 스트림 | `received`·`classified`·`assigned` | `needs_info`(학부모 차례) 또는 `awaiting_review`(카드 생김) | 재시도 뒤에도 실패하면 코드 위험·분류와 유효한 담임 배정을 저장하고 초안 없는 카드로 사람에게 넘김. 일반은 `awaiting_review`·담임 `new_card`, 긴급·판단 필요는 `escalated`·원장 보고·담임과 원장 위험 알림. 유효한 담임이 없을 때만 미배정. 넘긴 이유(`ai_failed`)는 이력 `events.detail.handoff_reason`에 남기고, 교직원 스트림에는 `error` 이벤트를 보냄. 요청은 버리지 않음 |
 | 알림장 초안 | `GET /daily-notes/drafts/{input_id}` | `draft_status = queued·running` | `succeeded`. 아이별 초안은 `GET /daily-notes?classroom_id=&date=`로 받음 | `failed` + `error { code, message }`(자세한 이유는 `events`의 `tool_failed`) |
-| 자료 올리기 | `GET /documents/{document_id}` | `ingest_status = queued·running` | `succeeded` + `chunk_count`(조각 수). 충돌이 있으면 `status = conflict_pending` + `conflicts[]` | `failed` + `error { code, message }` |
+| 자료 올리기 | `POST /documents` 응답, 성공 자료는 `GET /documents/{document_id}` | 요청 안에서 적재 완료 | `succeeded` + `chunk_count`(조각 수). 충돌이 있으면 `status = conflict_pending` + `conflicts[]` | POST 응답에 `failed` + `error { code, message }`. 실패 자료 행은 지우므로 목록에 없고 상세 GET은 404 |
 | 성장 영상 | `GET /growth-videos/{video_id}` | `status = queued·running` | `done` + `file_url` | `failed` + 안내 문자열. 원본 접근 불가·파일 누락은 `expired` + 다시 만들기 안내(3.48) |
 
 **보류·상담 체크 주기 점검.** DB 워커 Beat는 1분마다 보류 예정일과 상담 체크 24시간 만료를 점검한다. 조회와 같은 _expire 경로를 쓰며 advisory lock·요청 잠금으로 이력과 알림을 한 번만 남긴다. 잠긴 요청은 다음 점검에서 처리한다. 미래 보류와 보류·원장 보고 중인 상담 체크는 보존하고, 상담 director_report 자동 재개는 보고 카드만 pending으로 바꾼다.
@@ -3504,3 +3504,4 @@ MVP 설정값은 서버 설정(`.env`)으로 관리한다. `.env.example`에는 
 | v0.22.2 | 2026-12-02 | [제안] Y-204 로그인 유지 API 137·3.66와 재발급 토큰·만료 필드, 기본 30일 연장·판 검사·401 재시도·앱 재시작 복원·로그아웃 한계를 더함. 활성 API 135개(DB 연결 36·제안 99) | 태웅 |
 | v0.22.3 | 2026-12-03 | [제안] 3.65 활동 글 제안 응답에 `activities[].check_note`(선생님만 보는 확인 안내, 1~200자 또는 null)를 더했어요. `text`는 학부모 알림장에 그대로 가는 문장만 담고, 확인 안 된 후보에는 안내가 항상 있어요(모델이 비우면 서버 기본 안내). 초안에 저장하는 반 활동 글(`activities`)은 activity_items의 `text`만 줄바꿈으로 잇고 앞의 "제목: "은 넣지 않아요(학부모 '오늘 하루'에 글만). 요청 모양·DB는 그대로예요. |
 | v0.22.4 | 2026-12-03 | [제안] 35번 `GET /care-requests` 항목에 접수 시각 `created_at`을 더함. 알림장 만들기 화면이 '그날 접수된 투약·귀가 요청'을 서버와 같은 기준으로 세는 데 씀. 기존 칸은 그대로 | 태웅 |
+| v0.22.7 | 2026-12-03 | 화면 QA 서버 정리: 읽기 실패 자료는 접수 응답의 오류·실패 이력만 남기고 자료 행을 제거한다. 관찰 기록 500자 초과는 기존 422·body 필드 계약을 시험으로 고정한다. | 태웅 |
