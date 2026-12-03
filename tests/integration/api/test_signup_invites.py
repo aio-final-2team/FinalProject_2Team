@@ -2,7 +2,7 @@
 
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, replace
-from datetime import timedelta
+from datetime import datetime, timedelta
 from uuid import UUID
 
 import pytest
@@ -83,7 +83,10 @@ def test_invite_creation_keeps_nullable_fields_and_matches_listing(client, direc
         assert all(key in row for key, field in InviteOut.model_fields.items() if field.is_required())
         assert (response["dev_code"] is not None) == (provider == "mock")
         listed = client.get(BASE + "/invites", headers=creator).json()["items"]
-        assert next(r for r in listed if r["id"] == row["id"]) == row
+        same = next(r for r in listed if r["id"] == row["id"])
+        times = ("created_at", "expires_at")  # DB는 목록과 만들기 응답의 시간대 표기가 달라 시각으로 비교
+        assert {k: v for k, v in same.items() if k not in times} == {k: v for k, v in row.items() if k not in times}
+        assert all(datetime.fromisoformat(same[k]) == datetime.fromisoformat(row[k]) for k in times)
         assert client.delete(BASE + f"/invites/{row['id']}", headers=creator).status_code == 204
         revoked = client.get(BASE + "/invites", headers=creator).json()["items"]
         assert next(r for r in revoked if r["id"] == row["id"])["revoked_at"] is not None
