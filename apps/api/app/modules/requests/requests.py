@@ -78,6 +78,10 @@ def create(user, *, background_tasks, client_request_id, type, body, child_id, p
         request_received(connection, req, event)
     if type not in CARE_REQUEST_TYPES:
         dispatch("request", req["id"], background_tasks)
+    else:
+        from app.modules.requests import care_read
+        if care_read.empty_fields(type, detail):  # 글로만 적은 요청은 AI가 읽어 빈 칸을 채워요(응답은 기다리지 않아요)
+            background_tasks.add_task(care_read.read_care, req["id"])
     return req, True
 
 
