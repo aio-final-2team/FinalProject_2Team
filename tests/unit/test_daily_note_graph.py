@@ -447,7 +447,7 @@ def test_medication_request_line_always_gets_teacher_check():
     [check] = note["open_checks"]
     assert check["kind"] == "sensitive" and check["item_key"] == "medication" and check["request_id"] == "r1"
     # 화면 제목은 '민감한 정보'가 아니라 투약 문장, 할 일은 따로 한 줄
-    assert check["problem"] == "아직 투약 완료 표시 전이에요." and "다시 만들기" in check["action"]
+    assert check["problem"] == "아직 투약 완료 표시 전이에요." and "알림장에 반영된 줄을 확인" in check["action"]
 
 
 def test_concurrent_run_keeps_child_order_and_same_result():
@@ -739,7 +739,8 @@ def test_pending_medication_never_uses_result_and_needs_no_models():
     assert "먹였" not in line["value"] and "투약 완료 표시 전" in line["value"]
     [check] = note["open_checks"]
     assert check["kind"] == "sensitive" and "투약 완료 표시 전" in check["problem"]
-    assert "요청에서 완료" in check["action"] and "다시 만들기" in check["action"]
+    assert "투약·귀가 화면에서 완료" in check["action"] and "알림장에 반영된 줄을 확인" in check["action"]
+    assert "다시 만들기" not in check["action"]
     assert writer.calls == checker.calls == 0
 
 
