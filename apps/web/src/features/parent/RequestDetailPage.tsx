@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { Link, useParams } from "react-router";
 import { slotLabel, TYPE_LABEL, useCancelRequest, useConfirmRequest, usePatchCare, usePostMessage, useRequest, type CareInput } from "@/api/requests";
 import { ApiError } from "@/api/client";
@@ -7,7 +7,7 @@ import { ConsultSlots } from "./ConsultSlots";
 import { Sheet } from "@/components/Sheet";
 import { PrimaryButton } from "@/components/Dock";
 import { Icon } from "@/components/Icon";
-import { BuddyLine, BuddyThinking } from "./chat";
+import { BuddyLine, BuddyThinking, RequestsTabLink } from "./chat";
 import { statusTone } from "./parts";
 import { ScreenTop } from "@/components/ScreenTop";
 import { QueryState } from "@/components/QueryState";
@@ -89,7 +89,7 @@ export function RequestThread({ requestId, embedded, onNew }: { requestId?: stri
               const firstMine = mine && d!.messages.findIndex((x) => (x.sender_role === undefined ? x.sender_type === "user" : x.sender_role === "parent")) === k;
               if (m.sender_type === "system") return <p key={m.id} className="text-center text-caption text-ink2">{m.body}</p>;
               return (
-                <div key={m.id} className="grid gap-2.5">
+                <Fragment key={m.id}>
                   {mine ? (
                     <p className="ml-auto max-w-[80%] whitespace-pre-line rounded-2xl rounded-br-sm bg-brand-fill px-3.5 py-2.5 text-callout leading-relaxed text-on-brand">{m.body}</p>
                   ) : (
@@ -103,18 +103,18 @@ export function RequestThread({ requestId, embedded, onNew }: { requestId?: stri
                   )}
                   {firstMine && !thinking && (embedded ? (
                     /* 유치온 친구 대화 안: 상태 바 대신 버디 말풍선이 지금 어디까지 왔는지 알려 준다(12/03 성주). 상태가 바뀌면 이 말풍선이 바뀐다 */
-                    <BuddyLine live={!closed && step < 2 && r.status !== "needs_info" && !canConfirm} avatar={r.status !== "needs_info" && !canConfirm}>
+                    <BuddyLine live={!closed && step < 2 && r.status !== "needs_info" && !canConfirm}>
                       <b className="font-semibold">{TYPE_LABEL[r.type]}{r.type === "consultation" || r.type === "complaint" || r.type === "medication" ? "으" : ""}로 선생님께 전했어요.</b>
                       <span aria-label={`진행 단계 ${step + 1}/4`} className="mt-2 flex items-center gap-1">
                         {STEPS.map((_, i) => <span key={i} className={`h-1.5 flex-1 rounded-full ${i <= step ? "bg-accent" : "bg-fill2"}`} />)}
                       </span>
                       <span className="mt-1 flex justify-between text-caption text-ink2">{STEPS.map((name, i) => <span key={name} className={i === step ? "font-bold text-ink" : ""}>{i === 2 ? (THIRD[r.type] ?? name) : name}</span>)}</span>
                       <span className="mt-2 block">
-                        {closed ? "끝난 요청이에요." : step >= 2 ? (isCare ? "선생님이 처리했어요." : "선생님 답이 왔어요. 아래에서 확인해 주세요.") : r.status === "needs_info" || canConfirm ? "" : isCare ? "선생님이 확인하면 알림으로 알려 드릴게요." : "선생님이 확인하고 있어요. 답이 오면 알림으로 알려 드리고, 요청 탭에서도 볼 수 있어요."}
+                        {closed ? "끝난 요청이에요." : step >= 2 ? (isCare ? "선생님이 처리했어요." : "선생님 답이 왔어요. 아래에서 확인해 주세요.") : r.status === "needs_info" || canConfirm ? "" : isCare ? "선생님이 확인하면 알림으로 알려 드릴게요." : <>선생님이 확인하고 있어요. 답이 오면 알림으로 알려 드리고, <RequestsTabLink />에서도 볼 수 있어요.</>}
                       </span>
                     </BuddyLine>
                   ) : <BuddyLine>{isCare ? "선생님께 전했어요. 확인하면 알려 드릴게요." : "선생님께 전했어요. 답이 오면 알려 드릴게요."}</BuddyLine>)}
-                </div>
+                </Fragment>
               );
             })}
             {/* 실제로 기다리는 동안만: 접수 직후 AI가 정리해 선생님께 넘기는 중(received·classified), 이어서 쓴 말을 보내는 중 */}
@@ -126,7 +126,7 @@ export function RequestThread({ requestId, embedded, onNew }: { requestId?: stri
               <BuddyLine live>{canConfirm ? "답을 보시고 아래 ‘확인했어요’를 눌러 주세요." : "선생님이 더 알고 싶은 게 있어요. 아래에 이어서 적어 주세요."}</BuddyLine>
             )}
             {/* 서버는 이런 안내 말을 대화에 넣지 않는다(서버 말은 보호자·선생님 글과 AI 범위 밖 안내뿐). 지금 상태를 보고 버디가 정해진 문구로 알려 준다 */}
-            {chosen.length > 0 && !booking && <BuddyLine>고른 시간을 선생님께 전했어요. 선생님이 하나로 확정하면 알림으로 알려 드리고, 요청 탭에서도 볼 수 있어요.</BuddyLine>}
+            {chosen.length > 0 && !booking && <BuddyLine>고른 시간을 선생님께 전했어요. 선생님이 하나로 확정하면 알림으로 알려 드리고, <RequestsTabLink />에서도 볼 수 있어요.</BuddyLine>}
             {booking && <BuddyLine>{slotLabel(booking.period)}{booking.room ? ` · ${booking.room}` : ""}로 상담이 확정됐어요.</BuddyLine>}
             {r.type === "complaint" && r.parent_confirmed_at && <BuddyLine>확인했다고 선생님께 알렸어요. 선생님이 마무리하면 이 요청이 끝나요.</BuddyLine>}
             {isCare && r.status === "rejected" && term(r.status_label) === "취소함" && <BuddyLine>요청을 취소했다고 선생님께 알렸어요.</BuddyLine>}

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { api, ApiError } from "@/api/client";
@@ -146,7 +146,7 @@ export function NewRequestPage() {
         {!type && !thread && (
           <>
             <Quick items={TYPES.map((t) => [t, TYPE_LABEL[t]])} onPick={(t) => setType(t as RequestType)} />
-            {openCount > 0 && <Link to="/parent/requests" className="ml-[60px] text-footnote text-ink2">진행 중 {openCount}건은 <b className="text-accent-ink">요청 탭</b>에서 볼 수 있어요 ›</Link>}
+            {openCount > 0 && <Link to="/parent/requests" className="ml-[60px] text-footnote text-ink2">진행 중 {openCount}건은 <b className="text-accent-ink underline underline-offset-2">요청 탭</b>에서 볼 수 있어요 ›</Link>}
           </>
         )}
         {type && (
@@ -154,11 +154,11 @@ export function NewRequestPage() {
             <Mine>{TYPE_LABEL[type]}</Mine>
             <BuddyLine live={!ASKS[type] && !thread && !create.isPending}>{GUIDE[type]}</BuddyLine>
             {/* 보낸 뒤에는 마지막 '남길 말'이 아래 대화의 첫 말풍선과 같으므로 한 번만 보인다 */}
-            {(ASKS[type] ? asks : []).filter((a) => done.includes(a.key) && !(thread && a.key === "body")).map((a, i) => (
-              <div key={a.key} className="grid gap-2.5">
-                <BuddyLine avatar={i > 0}>{a.q}</BuddyLine>
+            {(ASKS[type] ? asks : []).filter((a) => done.includes(a.key) && !(thread && a.key === "body")).map((a) => (
+              <Fragment key={a.key}>
+                <BuddyLine>{a.q}</BuddyLine>
                 <Mine>{shown(a.key)}</Mine>
-              </div>
+              </Fragment>
             ))}
             {current && ASKS[type] && <BuddyLine live>{current.q}</BuddyLine>}
             {current?.key === "who" && <Quick items={[...guardians.map((g) => [g.id, g.display_name] as [string, string]), ["", "다른 분이 와요"]]} onPick={(id) => { const g = guardians.find((x) => x.id === id); pickGuardian(g?.id, g?.display_name); }} />}

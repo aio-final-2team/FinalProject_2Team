@@ -47,9 +47,9 @@ export function ConsultSlots({ requestId, status, consultation, onSay }: { reque
     ) : null;
   }
   return (
-    <div className="grid gap-2.5" aria-label="상담 시간 고르기">
+    <>
       <BuddyLine live>선생님이 상담 가능한 시간을 보냈어요. 편한 시간을 1~3개 골라 주세요. 선생님이 그중 하나로 확정해요.</BuddyLine>
-      <div className="ml-[60px] grid gap-2">
+      <div className="ml-[60px] grid gap-2" aria-label="상담 시간 고르기">
         {!noFit && (
           <div className="flex flex-wrap gap-1.5" role="group" aria-label="후보 시간">
             {live.map((s) => {
@@ -76,6 +76,6 @@ export function ConsultSlots({ requestId, status, consultation, onSay }: { reque
           )}
         </div>
       </div>
-    </div>
+    </>
   );
 }
