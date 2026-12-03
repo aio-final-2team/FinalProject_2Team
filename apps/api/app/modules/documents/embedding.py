@@ -2,18 +2,25 @@
 
 import os
 from functools import lru_cache
+from threading import Lock
 
 from sqlalchemy import text
 
 VERSION = "bge-m3@1"
 MODEL = "BAAI/bge-m3"
+_MODEL_LOCK = Lock()
 
 
 @lru_cache(maxsize=1)
-def _model():
+def _load_model():
     from sentence_transformers import SentenceTransformer
 
     return SentenceTransformer(MODEL)
+
+
+def _model():
+    with _MODEL_LOCK:
+        return _load_model()
 
 
 def enabled() -> bool:
