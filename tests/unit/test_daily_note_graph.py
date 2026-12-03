@@ -148,6 +148,24 @@ def test_writer_fails_twice_gives_draft_failed():
     assert [c["kind"] for c in note["open_checks"]] == ["draft_failed"]
 
 
+@pytest.mark.parametrize("attempt", [1, 2])
+@pytest.mark.parametrize("failure", [ModelError, "transport"])
+def test_rewrite_failure_keeps_previous_lines_and_checks(attempt, failure):
+    drafts = [{"child": f"[TEST] {i}차 아이 줄", "requests": [
+        {"request_id": "r1", "value": "[TEST] 문의 답변", "answered": True}]} for i in range(attempt)]
+    writer = Script(*drafts, failure)
+    checker = Script({"checks": [{"item_key": "child", "kind": "not_in_memo",
+                                  "problem": "[TEST] 메모와 달라요.", "action": "[TEST] 고쳐 주세요."}]})
+    req = {"request_id": "r1", "type": "inquiry", "text": "[TEST] 놀이 문의"}
+    [note] = draft_daily_notes(payload([kid("a", "가온", "[TEST] 블록 놀이", [req])]), writer, checker)
+    assert [line["value"] for line in note["content"]["items"] if line["key"] == "child"] == [
+        f"[TEST] {attempt - 1}차 아이 줄"]
+    assert next(line for line in note["content"]["items"] if line["key"] == "inquiry")["value"] == "[TEST] 문의 답변"
+    assert [check["kind"] for check in note["open_checks"]] == ["not_in_memo", "return_limit"]
+    assert note["open_checks"][0]["problem"] == "[TEST] 메모와 달라요."
+    assert note["handoff_reason"] == "return_limit" and checker.calls == attempt
+
+
 def test_writer_retry_once_then_succeeds():
     writer = Script(ModelError, {"child": "블록 놀이를 했어요."})
     [note] = draft_daily_notes(payload([kid("a", "가온", "블록")]), writer, Script(OK))

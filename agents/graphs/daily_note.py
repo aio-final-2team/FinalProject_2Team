@@ -181,6 +181,10 @@ def draft_child(payload, child, common, names, writer, checker) -> dict:
             own = twice(lambda: write(writer, payload, child, issues)) + care
         except ModelError as error:
             trace.append({"step": "write", "attempt": attempt, "result": "failed", "error": str(error)})
+            if attempt:
+                found.append(new_check("child", "return_limit", problem="다시 쓰기를 마치지 못해 앞서 만든 초안을 남겼어요.",
+                                       action="남은 확인 항목을 보고 직접 고쳐 주세요."))
+                return result(child, common, own, found, trace, "handoff", "return_limit")
             return result(child, common, care, code_checks(care, child, names) + [new_check("child", "draft_failed")],
                           trace, "handoff", "draft_failed")
         repeated = [new_check(line["key"], "request_repeats_child", sentence=line["value"],
