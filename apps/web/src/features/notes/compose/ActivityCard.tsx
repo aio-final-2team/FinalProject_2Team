@@ -5,6 +5,7 @@ import type { ActivityItem } from "@/domain/notes";
 import { AuthPhoto } from "@/components/AuthPhoto";
 import { Button } from "@/components/Button";
 import { SHOW_OPTIONAL_FEATURES } from "@/config/features";
+import "./checkNote.css";
 import { StepCard } from "./ui";
 import { useSuggestActivities } from "./useSuggest";
 
@@ -15,6 +16,13 @@ const MAX_ITEMS = 6;
  * 2단계 오늘 활동 (필수). 사진에서 찾은 활동 후보를 고르고(시안 2-A 글 중심 카드) 입력칸에 넣은 뒤 선생님이 고친다.
  * 사진이 없거나 AI가 실패해도 아래 입력칸에 직접 적어서 초안을 만들 수 있다.
  */
+/** 안내 끝의 "맞는지 확인해 주세요."는 라벨·배지가 이미 말해서 빼고 근거만 보여 준다. 그것뿐이면 그대로 둔다 */
+const coreNote = (note: string) => {
+  const t = note.trim();
+  const core = t.replace(/[\s,]*맞는지\s*(꼭\s*)?(확인|봐)\s*(해\s*)?주세요\.?$/, "").trim();
+  return core || t;
+};
+
 export function ActivityCard({ cid, date, photoIds, items, setItems, manual, setManual, error }: { cid: string; date: string; photoIds: string[]; items: ActivityItem[]; setItems: (f: (cur: ActivityItem[]) => ActivityItem[]) => void; manual: string; setManual: (v: string) => void; error: string }) {
   const suggest = useSuggestActivities(cid, date, manual);
   const { day } = useClassPhotos(cid, date);
@@ -112,13 +120,12 @@ export function ActivityCard({ cid, date, photoIds, items, setItems, manual, set
                           {done && <span className="ml-1.5 text-caption font-semibold text-ok">· 넣었어요</span>}
                           {!c.confirmed && <span className="ml-1.5 rounded-full bg-lav-tint px-2 py-0.5 text-caption font-bold text-lav">확인이 필요해요</span>}
                         </b>
-                        <span className="mt-0.5 block text-footnote text-ink2">{c.text}</span>
+                        <span className="mt-1 block text-body font-medium text-ink text-pretty">{c.text}</span>
                       </span>
                     </label>
                     {!c.confirmed && c.check_note && (
-                      <p className="mt-2 flex gap-1.5 rounded-xl bg-lav-tint px-2.5 py-1.5 pl-[30px] text-caption font-semibold text-lav">
-                        <span className="shrink-0 font-bold">확인</span>
-                        <span>{c.check_note}</span>
+                      <p className="check-note mt-2 rounded-xl px-2.5 py-1.5 pl-2.5 text-caption font-semibold text-pretty ml-[30px]">
+                        <b className="font-display font-bold">선생님만 봐요</b> {coreNote(c.check_note)}
                       </p>
                     )}
                     {!!c.photo_ids?.length && (
