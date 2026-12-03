@@ -8,9 +8,8 @@ from agents.graphs.daily_note import care_lines
 from agents.guardrails.sensitive import mask_sensitive
 from app.core.errors import ApiError
 from app.core.constants import CARE_REQUEST_TYPES, MEDICATION_FIELDS
-from app.core.schedule import KST
 
-RESULT_DONE = {"medication": "약 먹였어요", "pickup": "귀가했어요"}
+RESULT_DONE = {"medication": "투약 완료 처리했어요", "pickup": "귀가 요청을 완료 처리했어요"}
 
 
 def request_intent(req_type, intent):
@@ -18,12 +17,12 @@ def request_intent(req_type, intent):
     return "ask" if req_type in CARE_REQUEST_TYPES else intent
 
 
-def result_line(req_type, text, at):
-    """완료 때 남기는 처리 결과 한 줄. 비우면 처리 시각·종류로 '13시에 약 먹였어요' 같은 기본 문장을 만들어요."""
-    if (text or "").strip():
-        return text.strip()
-    at = at.astimezone(KST)
-    return f"{at.hour}시{f' {at.minute}분' if at.minute else ''}에 {RESULT_DONE[req_type]}"
+def result_line(req_type, text):
+    """완료 때 남기는 처리 결과 한 줄. 비우면 시각 없는 기본 문장을 만들어요.
+
+    완료 시각은 선생님이 버튼을 누른 때라 실제 인계·투약 시각이 아니에요. 보호자가 실제 시각으로 읽지 않게 넣지 않아요(지혜님 결정 12/02).
+    """
+    return (text or "").strip() or RESULT_DONE[req_type]
 
 
 def note_result(line):

@@ -35,6 +35,9 @@ REQUEST_KEY = {"medication": "medication", "pickup": "pickup", "inquiry": "inqui
 # 돌봄 요청 종류·투약 칸은 app.core.constants와 같은 값이다(에이전트는 앱 코드를 가져오지 않는다. 같은지는 단위 시험이 본다)
 CARE_REQUEST_TYPES = ("medication", "pickup")
 MEDICATION_FIELDS = ("medication_name", "medication_dose", "medication_time")
+CARE_WORDS = {"medication": ("투약", "약"), "pickup": ("귀가", "하원", "인계")}
+KOREAN_PARTICLES = ("으로부터", "에게서", "한테서", "으로", "에서", "에게", "한테", "까지", "부터",
+                    "처럼", "보다", "하고", "은", "는", "이", "가", "을", "를", "도", "만", "에", "의", "로", "랑", "과", "와")
 NO_SUPPLIES = {"", "없음"}
 
 # 코드가 만드는 확인의 문제 한 줄(PROBLEM)과 할 일 한 줄(ACTION). 검사 AI 확인은 AI가 자기 말로 쓴다.
@@ -119,7 +122,13 @@ def draft_daily_notes(payload: dict, writer: JsonModel | None = None, checker: J
             log.error("알림장 아이 초안 실패 child_id=%s error_type=%s frames=%s",
                       child.get("child_id"), type(error).__name__, frames)
             trace = [{"step": "write", "result": "failed", "error": type(error).__name__}]
-            return result(child, common, [], [new_check("child", "draft_failed")],
+            try:
+                care = care_lines(child.get("requests") or [])
+                checks = code_checks(care, child, names)
+            except Exception:  # noqa: BLE001 - 복구 실패 시에도 아이별 draft_failed는 돌려준다
+                care, checks = [], []
+            checks.append(new_check("child", "draft_failed"))
+            return result(child, common, care, checks,
                           trace, "handoff", "draft_failed")
 
     workers = workers or concurrency()
@@ -191,7 +200,8 @@ def draft_child(payload, child, common, names, writer, checker) -> dict:
             review_result = f"failed: {error}"
         missing_memo = memo_left_out(memo, own, found)
         care_memo = missing_memo and has_care_line(own)
-        if care_memo and not memo_has_other:
+        memo_has_other_code = memo_beyond_care(memo, child.get("requests") or [])
+        if care_memo and not memo_has_other and not memo_has_other_code:
             missing_memo = False
         found = unique(found)
         issues = [f for f in found if f["kind"] in RETURN_KINDS] + repeated  # repeated는 자료 AI에만 간다
@@ -199,7 +209,7 @@ def draft_child(payload, child, common, names, writer, checker) -> dict:
             issues.append(new_check("child", "care_memo_left_out" if care_memo else "memo_left_out"))  # 자료 AI에만 전달
         trace.append({"step": "check", "attempt": attempt, "result": review_result,
                       "kinds": [f["kind"] for f in found], "memo_left_out": missing_memo,
-                      "memo_has_other": memo_has_other,
+                      "memo_has_other": memo_has_other, "memo_has_other_code": memo_has_other_code,
                       "repeats_child": len(repeated),
                       "checks": [{"kind": f["kind"], "item_key": f["item_key"],
                                   "request_id": f.get("request_id")} for f in found]})
@@ -344,6 +354,49 @@ def code_checks(own: list[dict], child: dict, names: list[str]) -> list[dict]:
 
 def has_care_line(own: list[dict]) -> bool:
     return any(line["key"] in CARE_REQUEST_TYPES and (line.get("source") or {}).get("type") == "request" for line in own)
+
+
+def memo_beyond_care(memo: str, requests: list[dict]) -> bool:
+    """구분자로 나눈 메모 구절 중 요청 문장·돌봄 입력과 겹치지 않는 유의미한 구절이 있는지 본다."""
+    care_tokens = set()
+    for req in requests:
+        req_type = req.get("type")
+        if req_type not in CARE_REQUEST_TYPES:
+            continue
+        care = req.get("care") or {}
+        values = [req.get("text"), *CARE_WORDS[req_type]]
+        fields = MEDICATION_FIELDS if req_type == "medication" else (
+            "pickup_name", "pickup_relation", "pickup_time", "result_line")
+        values.extend(care.get(field) for field in fields)
+        for value in values:
+            if isinstance(value, str):
+                care_tokens.update(_memo_tokens(value))
+
+    for phrase in re.split(r"[\r\n.,;，、；/／!?！？。]+", memo or ""):
+        tokens = _memo_tokens(phrase)
+        # 분리할 수 없는 한 구절은 돌봄 토큰이 하나라도 겹치면 돌봄 구절로 본다.
+        if tokens and not tokens.intersection(care_tokens):
+            return True
+    return False
+
+
+def _memo_tokens(value: str) -> set[str]:
+    compact = re.sub(r"\s+", "", value)
+    if (re.fullmatch(r"\d+(?::\d+)?", compact)
+            or re.fullmatch(r"(?:(?:오전|오후))?\d{1,2}(?::\d{2})?(?:시(?:\d{1,2}분?)?)?", compact)
+            or re.fullmatch(r"(?:오전|오후|새벽|아침|점심|저녁|밤|낮)(?:전|후|경|쯤|때)?", compact)):
+        return set()
+    tokens = set()
+    for token in re.findall(r"[0-9A-Za-z가-힣]+", value.lower()):
+        for particle in KOREAN_PARTICLES:
+            prefix = token[:-len(particle)] if token.endswith(particle) else token
+            if token.endswith(particle) and (len(prefix) >= 2 or prefix in CARE_WORDS["medication"]):
+                token = prefix
+                break
+        if len(token) >= 2 or token in CARE_WORDS["medication"]:
+            if not token.isdigit():
+                tokens.add(token)
+    return tokens
 
 
 def memo_left_out(memo: str, own: list[dict], found: list[dict]) -> bool:

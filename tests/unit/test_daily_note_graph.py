@@ -209,6 +209,98 @@ def test_unexpected_child_error_does_not_stop_other_children_or_leak_details(wor
     assert "010-1234-5678" not in caplog.text
 
 
+@pytest.mark.parametrize("workers", [1, 2])
+def test_unexpected_child_error_preserves_care_lines_and_checks(workers, caplog):
+    requests = [
+        {"request_id": "med-1", "type": "medication", "text": "약 부탁",
+         "care": {"medication_name": "시럽", "medication_dose": "5ml", "medication_time": "점심 후",
+                  "missing_fields": []}},
+        {"request_id": "pickup-1", "type": "pickup", "text": "귀가 부탁",
+         "care": {"pickup_guardian_id": "guardian-1", "pickup_name": "보호자", "pickup_relation": "엄마"}},
+    ]
+
+    class BrokenFirst:
+        def json(self, system, user):
+            if json.loads(user)["child_name"] == "가온":
+                raise RuntimeError("비밀메모 원문")
+            return {"child": "블록 놀이를 했어요.", "requests": []}
+
+    children = [kid("a", "가온", "비밀메모 원문", requests), kid("b", "나래", "블록")]
+    first, second = draft_daily_notes(payload(children), BrokenFirst(), Script(OK), workers=workers)
+    care_lines_out = [item for item in first["content"]["items"] if item["source"].get("type") == "request"]
+    assert {item["source"]["request_id"] for item in care_lines_out} == {"med-1", "pickup-1"}
+    assert {item["key"] for item in care_lines_out} == {"medication", "pickup"}
+    assert {check["kind"] for check in first["open_checks"]} == {"sensitive", "draft_failed"}
+    assert next(check for check in first["open_checks"] if check["kind"] == "sensitive")["request_id"] == "med-1"
+    assert first["end"] == "handoff" and first["handoff_reason"] == "draft_failed"
+    assert second["end"] == "done" and "child" in keys(second)
+    assert "비밀메모 원문" not in json.dumps(first, ensure_ascii=False)
+    assert "비밀메모 원문" not in caplog.text
+
+
+def test_unexpected_child_error_falls_back_when_care_recovery_fails(monkeypatch):
+    from agents.graphs import daily_note
+
+    def broken_care_lines(requests):
+        raise RuntimeError("복구 실패")
+
+    monkeypatch.setattr(daily_note, "care_lines", broken_care_lines)
+
+    class BrokenWriter:
+        def json(self, system, user):
+            raise RuntimeError("writer failed")
+
+    req = {"request_id": "med-1", "type": "medication", "text": "약 부탁"}
+    [note] = draft_daily_notes(payload([kid("a", "가온", "비밀 메모", [req])]), BrokenWriter(), Script(OK))
+    assert not any(item["source"].get("type") == "request" for item in note["content"]["items"])
+    assert [check["kind"] for check in note["open_checks"]] == ["draft_failed"]
+    assert note["end"] == "handoff" and note["handoff_reason"] == "draft_failed"
+
+
+def test_checker_false_is_overridden_when_separate_noncare_phrase_exists():
+    req = {"request_id": "r1", "type": "medication", "text": "약 부탁"}
+    writer = Script({"child": None, "requests": []})
+    checker = Script({"checks": [], "memo_has_other": False})
+    [note] = draft_daily_notes(payload([kid("a", "가온", "약 먹음, 블록 놀이", [req])]), writer, checker)
+    assert writer.calls == checker.calls == MAX_RETURNS + 1
+    assert all(step["memo_has_other"] is False and step["memo_has_other_code"] is True
+               for step in note["trace"] if step["step"] == "check")
+    assert [issue["kind"] for issue in writer.users[-1]["review_issues"]] == ["care_memo_left_out"]
+    assert note["end"] == "handoff" and note["handoff_reason"] == "return_limit"
+    assert {check["kind"] for check in note["open_checks"]} == {"sensitive", "return_limit"}
+
+
+def test_checker_false_allows_rewrite_to_recover_noncare_phrase():
+    req = {"request_id": "r1", "type": "medication", "text": "약 부탁"}
+    writer = Script({"child": None, "requests": []}, {"child": "블록 놀이를 했어요.", "requests": []})
+    checker = Script({"checks": [], "memo_has_other": False})
+    [note] = draft_daily_notes(payload([kid("a", "가온", "약 먹음, 블록 놀이", [req])]), writer, checker)
+    assert writer.calls == checker.calls == 2
+    assert [issue["kind"] for issue in writer.users[1]["review_issues"]] == ["care_memo_left_out"]
+    assert note["end"] == "needs_check" and note.get("handoff_reason") is None
+    assert "child" in keys(note)
+    assert note["trace"][1]["memo_has_other_code"] is True
+
+
+def test_care_only_memo_with_different_request_wording_needs_no_rewrite():
+    req = {"request_id": "r1", "type": "medication", "text": "약 부탁",
+           "care": {"medication_name": "해열제", "medication_dose": "5ml", "medication_time": "점심 후",
+                    "missing_fields": []}}
+    writer, checker = Script({"child": None, "requests": []}), Script({"checks": [], "memo_has_other": False})
+    [note] = draft_daily_notes(payload([kid("a", "가온", "점심 먹고 해열제 5ml", [req])]), writer, checker)
+    assert writer.calls == checker.calls == 1
+    [check_trace] = [step for step in note["trace"] if step["step"] == "check"]
+    assert check_trace["memo_has_other_code"] is False
+    assert note["end"] == "needs_check" and not any(check["kind"] == "return_limit" for check in note["open_checks"])
+
+
+def test_memo_beyond_care_ignores_time_and_number_only_phrases_and_keeps_unsplit_phrases_together():
+    from agents.graphs.daily_note import memo_beyond_care
+
+    req = {"request_id": "r1", "type": "medication", "text": "약 부탁"}
+    assert not memo_beyond_care("16:00, 5, 오후 4시, 약 먹음 블록 놀이", [req])
+
+
 def test_writer_failure_handoff_reason():
     [note] = draft_daily_notes(payload([kid("a", "가온", "블록")]), Script(ModelError), Script(OK))
     assert note["end"] == "handoff" and note["handoff_reason"] == "draft_failed"

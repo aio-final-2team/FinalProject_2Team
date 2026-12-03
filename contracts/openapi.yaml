@@ -5699,6 +5699,49 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: Unprocessable Entity
+  /api/v1/class-photos/{photo_id}/file:
+    get:
+      tags:
+      - 교사 사진 정리
+      summary: File
+      operationId: file_api_v1_class_photos__photo_id__file_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: photo_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Photo Id
+      responses:
+        '200':
+          description: Successful Response
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not Found
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unprocessable Entity
   /api/v1/classrooms/{classroom_id}/missed:
     get:
       tags:
@@ -6653,49 +6696,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
       security:
       - HTTPBearer: []
-  /api/v1/class-photos/{photo_id}/file:
-    get:
-      tags:
-      - 교사 사진 정리
-      summary: File
-      operationId: file_api_v1_class_photos__photo_id__file_get
-      security:
-      - HTTPBearer: []
-      parameters:
-      - name: photo_id
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
-          title: Photo Id
-      responses:
-        '200':
-          description: Successful Response
-        '404':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: Not Found
-        '401':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: Unauthorized
-        '403':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: Forbidden
-        '422':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: Unprocessable Entity
   /api/v1/consultations/{booking_id}/recordings:
     post:
       tags:
@@ -7891,7 +7891,8 @@ components:
             maxLength: 200
           - type: 'null'
           title: Result Line
-          description: 완료 때 알림장에 남길 처리 결과 한 줄(선택). 비우면 처리 시각·종류로 만들어요
+          description: 완료 때 알림장에 남길 처리 결과 한 줄(선택). 비우면 시각 없는 기본 문장('투약 완료 처리했어요'·'귀가
+            요청을 완료 처리했어요')이 들어가요
       type: object
       required:
       - decision

@@ -1,5 +1,7 @@
 const BASE = import.meta.env.VITE_API_BASE_URL ?? "";
 const TOKEN_KEY = "yuchion.token";
+/** 로그인 유지(#444): 30일 재발급 토큰. 탭·앱을 닫아도 남도록 localStorage에 둔다 */
+const REFRESH_KEY = "yuchion.refresh";
 
 /** crypto.randomUUID는 https·localhost에서만 있다. 같은 와이파이 주소(http://192.168...)로 열어도 되게 대신할 값을 만든다 */
 export function uuid(): string {
@@ -40,7 +42,58 @@ export function setToken(t: string | null) {
   }
 }
 
-export async function api<T>(path: string, init?: RequestInit): Promise<T> {
+export function getRefresh(): string | null {
+  try {
+    const v = JSON.parse(localStorage.getItem(REFRESH_KEY) ?? "null") as { token: string; expires_at?: string } | null;
+    if (!v?.token || (v.expires_at && new Date(v.expires_at).getTime() < Date.now())) return null;
+    return v.token;
+  } catch {
+    return null;
+  }
+}
+
+export function setRefresh(token: string | null | undefined, expires_at?: string | null) {
+  try {
+    if (token) localStorage.setItem(REFRESH_KEY, JSON.stringify({ token, expires_at }));
+    else localStorage.removeItem(REFRESH_KEY);
+  } catch {
+    /* 저장이 막히면 로그인 유지 없이 이번 탭에서만 동작한다 */
+  }
+}
+
+/** 재발급 응답은 로그인 응답과 같다(POST /auth/refresh → LoginOut). 화면(session)이 user를 받아 갱신한다 */
+export type Refreshed = { access_token: string; refresh_token?: string; refresh_expires_at?: string; user: unknown };
+let refreshing: Promise<Refreshed | null> | null = null;
+/**
+ * 재발급 토큰으로 출입 토큰을 새로 받는다. 동시에 난 401은 한 번의 재발급을 같이 기다린다.
+ * 성공하면 새 토큰을 저장하고 'yuchion:session-refreshed'로 알린다. 실패하면 재발급 토큰을 지우고 null.
+ */
+export function refreshSession(): Promise<Refreshed | null> {
+  if (refreshing) return refreshing;
+  const token = getRefresh();
+  if (!token) return Promise.resolve(null);
+  refreshing = (async () => {
+    try {
+      const res = await fetch(`${BASE}/api/v1/auth/refresh`, { method: "POST", headers: { "Content-Type": "application/json", "X-Request-ID": uuid() }, body: JSON.stringify({ refresh_token: token }), signal: AbortSignal.timeout(20_000) });
+      if (!res.ok) {
+        if (res.status === 401 || res.status === 403) setRefresh(null);
+        return null;
+      }
+      const r = (await res.json()) as Refreshed;
+      setToken(r.access_token);
+      setRefresh(r.refresh_token ?? token, r.refresh_expires_at);
+      window.dispatchEvent(new CustomEvent("yuchion:session-refreshed", { detail: r }));
+      return r;
+    } catch {
+      return null;
+    } finally {
+      refreshing = null;
+    }
+  })();
+  return refreshing;
+}
+
+export async function api<T>(path: string, init?: RequestInit, retried = false): Promise<T> {
   const token = getToken();
   const res = await fetch(`${BASE}${path}`, {
     ...init,
@@ -67,8 +120,12 @@ export async function api<T>(path: string, init?: RequestInit): Promise<T> {
       /* 본문이 JSON이 아닐 때 */
     }
     if (res.status === 403 && code === "CONSENT_REQUIRED") window.dispatchEvent(new Event("yuchion:consent-required"));
-    /* 로그인이 만료된 탭(토큰 12시간)은 '다시 시도'만 되풀이하지 않고 로그인 화면으로 보낸다. 로그인 요청 자체의 401은 제외 */
-    if (res.status === 401 && token && !path.startsWith("/api/v1/auth/")) window.dispatchEvent(new Event("yuchion:session-expired"));
+    /* 출입 토큰이 만료되면(401) 재발급 토큰으로 한 번 새로 받아 원래 요청을 한 번 다시 한다(#444).
+       재발급도 안 되면 '다시 시도'만 되풀이하지 않고 로그인 화면으로 보낸다. 로그인·재발급 요청 자체의 401은 제외 */
+    if (res.status === 401 && token && !path.startsWith("/api/v1/auth/")) {
+      if (!retried && (await refreshSession())) return api<T>(path, init, true);
+      window.dispatchEvent(new Event("yuchion:session-expired"));
+    }
     throw new ApiError(res.status, message, code, details);
   }
   if (res.status === 204) return undefined as T;
@@ -76,10 +133,13 @@ export async function api<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 /** 사진 파일은 로그인 토큰이 있어야 받을 수 있어 <img src>에 주소만 넣으면 안 보인다. 토큰을 붙여 받은 뒤 임시 주소로 바꾼다 */
-export async function fetchBlobUrl(path: string): Promise<string> {
+export async function fetchBlobUrl(path: string, retried = false): Promise<string> {
   const token = getToken();
   const res = await fetch(`${BASE}${path}`, { headers: token ? { Authorization: `Bearer ${token}` } : {}, signal: AbortSignal.timeout(30_000) });
-  if (res.status === 401 && token) window.dispatchEvent(new Event("yuchion:session-expired"));
+  if (res.status === 401 && token) {
+    if (!retried && (await refreshSession())) return fetchBlobUrl(path, true);
+    window.dispatchEvent(new Event("yuchion:session-expired"));
+  }
   if (!res.ok) throw new ApiError(res.status, "사진을 불러오지 못했어요.");
   return URL.createObjectURL(await res.blob());
 }
