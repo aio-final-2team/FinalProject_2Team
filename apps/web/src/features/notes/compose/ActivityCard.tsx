@@ -102,11 +102,6 @@ export function ActivityCard({ cid, date, photoIds, items, setItems, manual, set
           {cands.length > 0 && !folded && (
             <fieldset className="grid gap-2">
               <legend className="sr-only">사진에서 찾은 활동 후보</legend>
-              {cands.some((c) => !c.confirmed) && (
-                <p className="rounded-xl bg-lav-tint px-3 py-2 text-caption text-ink">
-                  <b className="text-lav">확인이 필요해요</b>는 메모에 없고 사진에서만 보인 활동이에요. 실제로 했을 때만 골라 주세요.
-                </p>
-              )}
               {cands.map((c, i) => {
                 const on = pick.includes(i);
                 const done = items.some((x) => x.title === c.title && x.text === c.text);
@@ -118,7 +113,6 @@ export function ActivityCard({ cid, date, photoIds, items, setItems, manual, set
                         <b className="block text-callout">
                           {c.title}
                           {done && <span className="ml-1.5 text-caption font-semibold text-ok">· 넣었어요</span>}
-                          {!c.confirmed && <span className="ml-1.5 rounded-full bg-lav-tint px-2 py-0.5 text-caption font-bold text-lav">확인이 필요해요</span>}
                         </b>
                         <span className="mt-1 block text-body font-medium text-ink text-pretty">{c.text}</span>
                       </span>
