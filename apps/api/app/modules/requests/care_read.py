@@ -1,7 +1,7 @@
 """글로만 온 투약·귀가 요청을 AI가 읽어 빈 칸을 채워요. 글을 읽는 건 AI, 코드는 '글자 그대로'인지만 봐요.
 
 화면 양식 없이 글로 들어온 요청(옛 화면·시드)은 칸이 비어 '빠진 정보' 경고가 글과 반대로 떴어요.
-AI가 옮긴 값은 보호자 글에 글자 그대로 있을 때만 저장해요(없는 약·사람을 지어 넣지 않는 선). 한 요청은 한 번만 읽어요.
+AI가 옮긴 값은 보호자 글에 글자 그대로 있을 때만 저장해요(없는 약·사람을 지어 넣지 않는 선). 한 요청은 한 번만 읽어요. 읽었다는 표시와 AI가 채운 칸 이름은 care_detail.ai_read_fields에 남겨요(이력 제약·DB 판을 바꾸지 않아요).
 """
 
 import json
@@ -18,19 +18,23 @@ from agents.llm import ModelError, OpenAIModel
 from app.core.care import care_view
 from app.core.constants import CARE_REQUEST_TYPES, MEDICATION_FIELDS
 from app.core.db import transaction
-from app.modules.requests.events import record
 
 log = logging.getLogger(__name__)
 PROMPT = Path(agents.llm.__file__).resolve().parent / "prompts" / "care_read.md"
 READABLE = {"medication": MEDICATION_FIELDS, "pickup": ("pickup_name", "pickup_relation")}
+READ_MARK = "ai_read_fields"  # 읽은 요청 표시이자 AI가 채운 칸 이름. 응답(CareOut)에는 나가지 않아요
 VALUE_MAX = 100  # 입력 칸 길이 한도(API 스키마)와 같아요
 
 
 def empty_fields(req_type, detail):
     """AI가 읽어 볼 빈 칸. 등록 인계자를 고른 귀가 요청은 신원이 이미 정해져 있어 읽지 않아요."""
-    if req_type not in READABLE or (req_type == "pickup" and detail.get("pickup_guardian_id")):
+    if req_type not in READABLE or READ_MARK in detail or (req_type == "pickup" and detail.get("pickup_guardian_id")):
         return []
     return [key for key in READABLE[req_type] if not (detail.get(key) or "").strip()]
+
+
+def _plain(char):
+    return char.isascii() and char.isalnum()
 
 
 def _squeeze(value):
@@ -38,12 +42,15 @@ def _squeeze(value):
 
 
 def _quoted(value, source):
-    """값이 글에 글자 그대로 있는지. 숫자 한가운데를 자른 인용("2.5ml"에서 "5ml")은 다른 값이라 받지 않아요."""
+    """값이 글에 글자 그대로 있는지. 숫자나 단위를 잘라 온 인용은 다른 값이라 받지 않아요.
+    "2.5ml"에서 "5ml"(앞을 자름)·"2.5"(단위를 뗌)·"2.5m"(단위 중간)은 모두 버려요. 투약 용량은 단위까지 원문 그대로여야 해요."""
     value, start = _squeeze(value), 0
     while (at := source.find(value, start)) >= 0:
         before, after = source[:at], source[at + len(value):]
-        cut_front = value[0].isdigit() and re.search(r"\d[.,]?$", before)
-        cut_back = value[-1].isdigit() and re.match(r"[.,]?\d", after)
+        cut_front = _plain(value[0]) and re.search(r"[0-9A-Za-z][.,]?$", before)
+        # 숫자로 끝난 값 바로 뒤에 글자가 붙어 있으면(ml·포·시) 단위나 낱말을 뗀 거예요
+        cut_back = (value[-1].isdigit() and after[:1].isalnum()) or (
+            _plain(value[-1]) and re.match(r"[.,]?[0-9A-Za-z]", after))
         if not cut_front and not cut_back:
             return True
         start = at + 1
@@ -89,23 +96,15 @@ def read_care(request_id, model=None):
         row = connection.execute(text("SELECT * FROM requests WHERE id=:id FOR NO KEY UPDATE"),
                                  {"id": request_id}).mappings().one()
         # 그새 보호자가 고쳤거나 처리가 끝났으면 건드리지 않아요. 사람이 넣은 값이 먼저예요.
-        if row["care_detail"] != req["care_detail"] or row["status"] not in ("received", "assigned") or _already_read(
-                connection, request_id):
+        if row["care_detail"] != req["care_detail"] or row["status"] not in ("received", "assigned"):
             return False
-        detail = {**row["care_detail"], **values}
-        if values:
-            connection.execute(text("""
-                UPDATE requests SET care_detail=CAST(:care AS jsonb),missing_fields=CAST(:missing AS jsonb) WHERE id=:id
-            """), {"id": request_id, "care": json.dumps(detail),
-                   "missing": json.dumps(care_view([], row["type"], detail)["missing_fields"])})
-        # 못 채웠어도 읽었다는 이력은 남겨요. 같은 글을 되풀이해 읽지 않아요.
-        record(connection, dict(row), "care_read", actor_type="agent", agent_name="supervisor", fields=sorted(values))
+        # 못 채웠어도 읽었다는 표시(ai_read_fields)는 남겨요. 같은 글을 되풀이해 읽지 않아요.
+        detail = {**row["care_detail"], **values, READ_MARK: sorted(values)}
+        connection.execute(text("""
+            UPDATE requests SET care_detail=CAST(:care AS jsonb),missing_fields=CAST(:missing AS jsonb) WHERE id=:id
+        """), {"id": request_id, "care": json.dumps(detail),
+               "missing": json.dumps(care_view([], row["type"], detail)["missing_fields"])})
     return bool(values)
-
-
-def _already_read(connection, request_id):
-    return connection.scalar(text("SELECT EXISTS (SELECT 1 FROM events WHERE request_id=:id AND action='care_read')"),
-                             {"id": request_id})
 
 
 def sweep_unread_care(limit=5):
@@ -114,7 +113,7 @@ def sweep_unread_care(limit=5):
         rows = connection.execute(text("""
             SELECT r.id,r.type,r.care_detail FROM requests r
             WHERE r.type IN ('medication','pickup') AND r.status IN ('received','assigned')
-              AND NOT EXISTS (SELECT 1 FROM events e WHERE e.request_id=r.id AND e.action='care_read')
+              AND NOT (r.care_detail ? 'ai_read_fields')
             ORDER BY r.created_at DESC LIMIT 50
         """)).mappings().all()
     pending = [row["id"] for row in rows if empty_fields(row["type"], row["care_detail"])][:limit]

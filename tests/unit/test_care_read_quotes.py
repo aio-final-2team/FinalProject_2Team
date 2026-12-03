@@ -16,7 +16,9 @@ def test_values_copied_from_the_text_are_kept():
 @pytest.mark.parametrize("proposal,kept", [
     ({"medication_name": "해열제", "medication_dose": "2.5ml"}, {"medication_dose": "2.5ml"}),      # 글에 없는 약 이름
     ({"medication_dose": "5ml"}, {}),                                                               # 글과 다른 용량
-    ({"medication_dose": "2.5"}, {"medication_dose": "2.5"}),                                       # 숫자를 자르지 않은 인용
+    ({"medication_dose": "2.5"}, {}),                                                               # 단위를 뗀 용량
+    ({"medication_dose": "2.5m"}, {}),                                                              # 단위 중간에서 자름
+    ({"medication_dose": "2.5 ml 먹여"}, {"medication_dose": "2.5 ml 먹여"}),                       # 단위까지 그대로면 받음
     ({"medication_dose": "2"}, {}),                                                                 # 숫자 앞부분만 자름
     ({"medication_time": "12:30"}, {}),                                                             # 계산해 넣은 시각
     ({"medication_dose": "2.5 ml"}, {"medication_dose": "2.5 ml"}),                                 # 띄어쓰기만 다름

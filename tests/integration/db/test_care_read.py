@@ -45,6 +45,10 @@ def test_text_only_medication_request_stops_warning_about_what_the_parent_wrote(
     reader = Reader({"medication_name": "콧물 시럽", "medication_dose": "2.5ml", "medication_time": "점심 먹고"})
     assert care_read.read_care(rid, reader) is True
     assert listed(db_client, rid)["missing_fields"] == [] and listed(db_client, rid)["version"] == 1
+    with seeded_db.connect() as connection:  # 어느 칸을 AI가 채웠는지 남아요. 이력(events)은 늘지 않아요
+        assert connection.scalar(text("SELECT care_detail->'ai_read_fields' FROM requests WHERE id=:id"), {"id": rid}) == [
+            "medication_dose", "medication_name", "medication_time"]
+        assert connection.scalar(text("SELECT count(*) FROM events WHERE request_id=:id"), {"id": rid}) == 1
     care = db_client.get(f"{BASE}/requests/{rid}", headers=login(db_client, "teacher01")).json()["care"]
     assert (care["medication_name"], care["medication_dose"], care["medication_time"]) == ("콧물 시럽", "2.5ml", "점심 먹고")
     assert care_read.read_care(rid, reader) is False and reader.calls == 1  # 채울 칸이 없으면 모델을 다시 부르지 않아요
@@ -86,8 +90,7 @@ def test_model_failure_leaves_the_request_for_the_next_sweep(db_client, seeded_d
     rid = submit(db_client, "medication", "[TEST] 점심 먹고 콧물 시럽 2.5ml 먹여 주세요.")
     assert care_read.read_care(rid, Reader(ModelError("[TEST] 모델 오류"))) is False
     with seeded_db.connect() as connection:
-        assert connection.scalar(text("SELECT count(*) FROM events WHERE request_id=:id AND action='care_read'"),
-                                 {"id": rid}) == 0
+        assert "ai_read_fields" not in connection.scalar(text("SELECT care_detail FROM requests WHERE id=:id"), {"id": rid})
     reader = Reader({"medication_name": "콧물 시럽", "medication_dose": "2.5ml", "medication_time": "점심 먹고"})
     monkeypatch.setenv("LLM_MODEL_SUPERVISOR", "[TEST]")
     monkeypatch.setattr(care_read, "OpenAIModel", lambda role: reader)
