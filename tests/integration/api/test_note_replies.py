@@ -1,5 +1,6 @@
 """알림장 답장·준비물 확인을 같은 HTTP로 mock·시험 PG에 대조해요."""
 
+import json
 from concurrent.futures import ThreadPoolExecutor
 from uuid import UUID, uuid4
 
@@ -180,6 +181,16 @@ def test_supplies_check_rejects_missing_or_empty_line(client, teacher, parent, r
         items.append({"key": "supplies", "label": "준비물", "value": value, "source": {"type": "teacher_input"}})
     response = client.post(f"{BASE}/daily-notes/{note['id']}/correct", headers=teacher,
                            json={"version": note["version"], "content": {"items": items}, "reason_text": "[TEST] 준비물 없음"})
-    assert response.status_code == 200, response.text
+    if value is None:
+        assert response.status_code == 200, response.text
+    else:
+        err(response, 422, "VALIDATION_FAILED")
+        # 새 저장은 막고, 이전 판에 저장된 빈 준비물 줄도 확인할 수 없어요.
+        if replies_backend == "mock":
+            store.state().notes[UUID(note["id"])].content = {"items": items}
+        else:
+            with transaction() as connection:
+                connection.execute(text("UPDATE daily_notes SET content=CAST(:content AS jsonb) WHERE id=:id"),
+                                   {"id": note["id"], "content": json.dumps({"items": items})})
     err(post(client, parent, note, "supplies-check"), 409, "INVALID_TRANSITION")
     assert next(n for n in note_list(client, teacher).json()["items"] if n["id"] == note["id"])["supplies_checked_at"] is None

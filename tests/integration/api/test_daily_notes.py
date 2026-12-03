@@ -648,8 +648,7 @@ def test_inquiry_requires_request_source_and_id(client, teacher, source):
 
 def test_draft_preserves_inputs_requests_sources_and_duplicate(client, teacher, note_backend):
     memo = "  ブロックで遊んだ\n함께 놀이  "
-    response = draft(client, teacher, child_memos=[{"child_id": str(seed.CHILD), "memo": memo},
-                                                  {"child_id": str(seed.demo_id('503')), "memo": " \t "}])
+    response = draft(client, teacher, child_memos=[{"child_id": str(seed.CHILD), "memo": memo}])
     assert response.status_code == 202, response.text
     assert response.json()["draft_status"] == ("queued" if note_backend == "db" else "succeeded")
     input_id = response.json()["input_id"]

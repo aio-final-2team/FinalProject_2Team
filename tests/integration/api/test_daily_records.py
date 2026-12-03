@@ -112,11 +112,10 @@ def test_daily_records_draft_fallback_explicit_priority_and_regeneration(client,
     removed = create(client, teacher, body="[TEST] 삭제한 기록")
     assert client.delete(BASE+f"/records/{removed['id']}", headers=teacher).status_code == 204
     create(client, teacher, child_id=str(seed.demo_id("503")), body="[TEST] 서버 글")
-    create(client, teacher, child_id=str(seed.demo_id("5401")), body="[TEST] 빈 메모보다 후순위")
+    create(client, teacher, child_id=str(seed.demo_id("5401")), body="[TEST] 생략한 메모의 관찰")
     response = client.post(BASE+"/daily-notes/drafts", headers=teacher, json={
         "classroom_id": str(seed.CLASS_STAR), "note_date": first["note_date"], "activities": "[TEST] 산책",
-        "supplies": "", "child_memos": [{"child_id": str(seed.demo_id("503")), "memo": "[TEST] 직접 쓴 글"},
-                                       {"child_id": str(seed.demo_id("5401")), "memo": " "}]})
+        "supplies": "", "child_memos": [{"child_id": str(seed.demo_id("503")), "memo": "[TEST] 직접 쓴 글"}]})
     assert response.status_code == 202 and set(response.json()) == {"input_id", "draft_status", "error"}
     def memos():
         notes = client.get(BASE+"/daily-notes", headers=teacher,
@@ -125,7 +124,8 @@ def test_daily_records_draft_fallback_explicit_priority_and_regeneration(client,
     result = memos()
     assert result[str(seed.CHILD)] == ["[TEST] 먼저 관찰\n[TEST] 나중 관찰"]
     assert result[str(seed.demo_id("503"))] == ["[TEST] 직접 쓴 글"]
-    assert result[str(seed.demo_id("5401"))] == [] and result[str(seed.demo_id("5402"))] == []
+    assert result[str(seed.demo_id("5401"))] == ["[TEST] 생략한 메모의 관찰"]
+    assert result[str(seed.demo_id("5402"))] == []
     create(client, teacher, body="[TEST] 추가 관찰")
     assert client.post(BASE+f"/daily-notes/drafts/{response.json()['input_id']}/regenerate", headers=teacher).status_code == 202
     assert memos()[str(seed.CHILD)] == ["[TEST] 먼저 관찰\n[TEST] 나중 관찰\n[TEST] 추가 관찰"]
