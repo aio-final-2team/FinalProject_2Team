@@ -1,12 +1,15 @@
+import { useState } from "react";
 import { useClassPhotos } from "@/api/classPhotos";
 import type { ActivityItem } from "@/domain/notes";
 import { AuthPhoto } from "@/components/AuthPhoto";
 import { Icon } from "@/components/Icon";
+import { FaceSheet } from "./FaceSheet";
 import { Pill, StepCard } from "./ui";
 
 /** 3단계 대표 사진 1장 (시안 3-A). 고른 활동의 근거 사진 가운데, 흐린 사진과 확인할 얼굴이 남은 사진은 뺀다 */
 export function CoverCard({ cid, date, items, setItems }: { cid: string; date: string; items: ActivityItem[]; setItems: (f: (cur: ActivityItem[]) => ActivityItem[]) => void }) {
   const { day } = useClassPhotos(cid, date);
+  const [sheet, setSheet] = useState(false);
   const cover = items.find((i) => i.cover_photo_id)?.cover_photo_id ?? null;
   const used = new Set(items.flatMap((i) => i.photo_ids ?? []));
   if (!used.size) return null;
@@ -14,6 +17,8 @@ export function CoverCard({ cid, date, items, setItems }: { cid: string; date: s
   const all = (day.data?.items ?? []).filter((p) => used.has(p.id));
   const options = all.filter((p) => (p.status === "ready" || p.status === "published") && !review.has(p.id));
   const left = all.length - options.length;
+  /* 빠진 사진 중 얼굴 확인이 남은 것은 여기서 바로 확인하러 갈 수 있다(빼는 규칙은 그대로) */
+  const faces = (day.data?.review ?? []).filter((r) => used.has(r.photo_id)).length;
 
   /* 대표 사진은 그 사진을 근거로 한 첫 활동에 붙는다 (서버는 활동마다 cover_photo_id 하나를 받는다) */
   const choose = (id: string | null) =>
@@ -47,7 +52,9 @@ export function CoverCard({ cid, date, items, setItems }: { cid: string; date: s
       <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
         {cover ? <Pill tone="ok">대표 사진을 골랐어요</Pill> : <Pill>대표 사진 없이 보내요</Pill>}
         {left > 0 && <Pill>빠진 사진 {left}장</Pill>}
+        {faces > 0 && <Pill tone="warn" onClick={() => setSheet(true)}>확인할 얼굴 {faces} ›</Pill>}
       </div>
+      <FaceSheet cid={cid} date={date} open={sheet} onClose={() => setSheet(false)} />
     </StepCard>
   );
 }
