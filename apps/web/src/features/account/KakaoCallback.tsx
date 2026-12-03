@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { useNavigate, useSearchParams } from "react-router";
+import { Link, useNavigate, useSearchParams } from "react-router";
 import { kakaoLink, kakaoLogin } from "@/api/account";
 import { HOME, useSession } from "@/app/session";
 import { useToast } from "@/components/Toast";
@@ -49,7 +49,19 @@ export function KakaoCallback() {
 
   return (
     <AccountShell title={err ? "카카오로 들어가지 못했어요" : "카카오로 들어가는 중"} back={{ to: "/login", label: "로그인" }}>
-      {err ? <FormError>{err}</FormError> : <p className="text-callout text-ink2" aria-live="polite">잠시만 기다려 주세요.</p>}
+      {err ? (
+        <>
+          <FormError>{err}</FormError>
+          <Link to="/login" className="grid h-[52px] place-items-center rounded-md bg-brand-fill text-callout font-semibold text-on-brand">
+            로그인으로 돌아가기
+          </Link>
+          <p className="text-center text-footnote text-ink2">
+            처음이라면 · <Link to="/signup" className="font-semibold text-accent-ink">휴대폰 번호로 가입하기</Link>
+          </p>
+        </>
+      ) : (
+        <p className="text-callout text-ink2" aria-live="polite">잠시만 기다려 주세요.</p>
+      )}
     </AccountShell>
   );
 }

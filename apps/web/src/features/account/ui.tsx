@@ -33,7 +33,9 @@ export function AccountShell({ title, sub, step, back, children }: { title: Reac
         ) : (
           <span />
         )}
-        <MainLogo className="h-7" onBlue />
+        <Link to="/" aria-label="유치온 처음 화면" className="rounded-md active:scale-[.97]">
+          <MainLogo className="h-7" onBlue />
+        </Link>
       </div>
       <main className="mx-auto min-h-[calc(100dvh-56px)] max-w-[440px] rounded-t-xl bg-page px-5 pb-[max(32px,env(safe-area-inset-bottom))] pt-6 lg:mb-10 lg:min-h-0 lg:max-w-[480px] lg:rounded-xl lg:px-8 lg:pb-8 lg:pt-8 lg:shadow-float">
         {step && <p className="text-caption font-semibold text-accent-ink">{step}</p>}
@@ -103,4 +105,13 @@ export function RequireAccount({ children }: { children: (account: NonNullable<R
   const { account } = useSession();
   if (!account) return <Navigate to="/signup" replace />;
   return <>{children(account)}</>;
+}
+
+/** 가입 중간 단계에서도 이미 계정이 있는 사람이 로그인으로 갈 수 있게 보여 준다 */
+export function HaveAccount() {
+  return (
+    <p className="text-center text-footnote text-ink2">
+      이미 계정이 있어요 · <Link to="/login" className="font-semibold text-accent-ink">로그인</Link>
+    </p>
+  );
 }

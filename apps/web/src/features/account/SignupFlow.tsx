@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
-import { Link, Navigate, useLocation, useNavigate } from "react-router";
+import { Navigate, useLocation, useNavigate } from "react-router";
 import { digits, phoneStart, phoneVerify, showPhone, signup } from "@/api/account";
 import { useSession } from "@/app/session";
 import { PrimaryButton } from "@/components/Dock";
-import { AccountShell, DevNote, FIELD, Field, FormError, errMsg } from "./ui";
+import { AccountShell, DevNote, FIELD, Field, FormError, HaveAccount, errMsg } from "./ui";
 
 type Step = "phone" | "code" | "profile";
 
@@ -88,9 +88,7 @@ export function SignupFlow() {
           <PrimaryButton type="submit" loading={busy} disabled={!phoneOk}>
             인증번호 받기
           </PrimaryButton>
-          <p className="text-center text-footnote text-ink2">
-            이미 계정이 있어요 · <Link to="/login" className="font-semibold text-accent-ink">로그인</Link>
-          </p>
+          <HaveAccount />
         </form>
       </AccountShell>
     );
@@ -110,6 +108,7 @@ export function SignupFlow() {
           <button type="button" onClick={sendCode} disabled={busy || wait > 0} className="text-footnote font-semibold text-accent-ink disabled:text-ink2">
             {wait > 0 ? `인증번호 다시 받기 (${wait}초)` : "인증번호 다시 받기"}
           </button>
+          <HaveAccount />
         </form>
       </AccountShell>
     );
@@ -130,6 +129,7 @@ export function SignupFlow() {
         <PrimaryButton type="submit" loading={busy} disabled={!name.trim() || (needPw && (pw.length < 8 || pw !== pw2))}>
           가입하기
         </PrimaryButton>
+        <HaveAccount />
       </form>
     </AccountShell>
   );
