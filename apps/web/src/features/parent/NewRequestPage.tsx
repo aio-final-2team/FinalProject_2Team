@@ -146,7 +146,7 @@ export function NewRequestPage() {
         {!type && !thread && (
           <>
             <Quick items={TYPES.map((t) => [t, TYPE_LABEL[t]])} onPick={(t) => setType(t as RequestType)} />
-            {openCount > 0 && <Link to="/parent/requests" className="ml-[52px] text-footnote text-ink2">진행 중 {openCount}건은 <b className="text-accent-ink">요청 탭</b>에서 볼 수 있어요 ›</Link>}
+            {openCount > 0 && <Link to="/parent/requests" className="ml-[60px] text-footnote text-ink2">진행 중 {openCount}건은 <b className="text-accent-ink">요청 탭</b>에서 볼 수 있어요 ›</Link>}
           </>
         )}
         {type && (
@@ -165,7 +165,7 @@ export function NewRequestPage() {
             {current?.quick && <Quick items={current.quick.map((q) => [q, q])} onPick={answer} />}
             {current?.key === "body" && ASKS[type] && suggestion && <Quick items={[[suggestion, suggestion]]} onPick={(v) => setText(v)} />}
             {ready && !thread && (
-              <div className="ml-[52px] rounded-2xl bg-card p-3.5 shadow-card">
+              <div className="ml-[60px] rounded-2xl bg-card p-3.5 shadow-card">
                 <b className="font-display text-callout">이대로 보낼까요?</b>
                 <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 text-footnote">
                   {asks.filter((a) => a.key !== "who").map((a) => (
@@ -181,12 +181,12 @@ export function NewRequestPage() {
                 </div>
               </div>
             )}
-            {!create.isPending && !thread && <button type="button" onClick={restart} className="ml-[52px] w-fit text-footnote font-semibold text-ink2 underline-offset-2 hover:underline">종류 다시 고르기</button>}
+            {!create.isPending && !thread && <button type="button" onClick={restart} className="ml-[60px] w-fit text-footnote font-semibold text-ink2 underline-offset-2 hover:underline">종류 다시 고르기</button>}
           </>
         )}
         {create.isPending && <BuddyThinking label="선생님께 보내고 있어요" />}
         {thread && <RequestThread requestId={thread} embedded onNew={restart} />}
-        {err && <p role="alert" className="ml-[52px] text-footnote font-medium text-danger">{err}</p>}
+        {err && <p role="alert" className="ml-[60px] text-footnote font-medium text-danger">{err}</p>}
         <div ref={end} />
       </div>
 
@@ -227,7 +227,7 @@ function Mine({ children }: { children: ReactNode }) {
 
 function Quick({ items, onPick }: { items: [string, string][]; onPick: (value: string) => void }) {
   return (
-    <div className="ml-[52px] flex flex-wrap gap-1.5">
+    <div className="ml-[60px] flex flex-wrap gap-1.5">
       {items.map(([v, label]) => (
         <button key={v || label} type="button" onClick={() => onPick(v)} className="h-10 rounded-full border-[1.5px] border-sep bg-card px-3.5 text-footnote font-bold text-ink active:scale-[.97]">{label}</button>
       ))}

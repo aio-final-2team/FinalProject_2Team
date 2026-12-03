@@ -6,15 +6,15 @@ import { BuddyMotion } from "@/components/Brand";
  * live: 지금 보호자 차례이거나 기다리는 중인 줄만 떠다니고, 지난 줄은 멈춰 있다.
  */
 function Avatar({ live }: { live?: boolean }) {
-  return <BuddyMotion face="ring" still={!live} className="size-11 shrink-0" />;
+  return <BuddyMotion face="ring" still={!live} className="size-[52px] shrink-0" />;
 }
 
 /** 버디 말풍선. avatar=false면 바로 위 버디 줄에 이어 붙인다 */
 export function BuddyLine({ children, avatar = true, live }: { children: ReactNode; avatar?: boolean; live?: boolean }) {
   return (
     <div className="flex items-end gap-2">
-      {avatar || live ? <Avatar live={live} /> : <span aria-hidden className="w-11 shrink-0" />}
-      <p className="max-w-[78%] rounded-2xl rounded-bl-sm bg-card px-3.5 py-2.5 text-callout leading-relaxed shadow-card">{children}</p>
+      {avatar || live ? <Avatar live={live} /> : <span aria-hidden className="w-[52px] shrink-0" />}
+      <div className="max-w-[78%] rounded-2xl rounded-bl-sm bg-card px-3.5 py-2.5 text-callout leading-relaxed shadow-card">{children}</div>
     </div>
   );
 }

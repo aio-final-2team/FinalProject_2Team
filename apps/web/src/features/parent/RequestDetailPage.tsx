@@ -66,13 +66,11 @@ export function RequestThread({ requestId, embedded, onNew }: { requestId?: stri
 
   return (
     <div className={embedded ? "" : "mx-auto max-w-[680px] px-4 pb-[220px] lg:pb-44"}>
-      {embedded
-        ? r && <p className="mt-5 text-center text-caption font-semibold text-ink2">{TYPE_LABEL[r.type] ?? r.type} · {r.title ?? "요청"} · <span className={statusTone(r.status, r.type)}>{term(r.status_label)}</span></p>
-        : <ScreenTop audience="parent" back={{ to: "/parent/requests", label: "요청" }} title={r?.title ?? "요청"} sub={r ? <>{TYPE_LABEL[r.type] ?? r.type} · <span className={`font-bold ${statusTone(r.status, r.type)}`}>{term(r.status_label)}</span></> : undefined} />}
+      {!embedded && <ScreenTop audience="parent" back={{ to: "/parent/requests", label: "요청" }} title={r?.title ?? "요청"} sub={r ? <>{TYPE_LABEL[r.type] ?? r.type} · <span className={`font-bold ${statusTone(r.status, r.type)}`}>{term(r.status_label)}</span></> : undefined} />}
       <QueryState queries={[q]} skeleton={3} errorTitle="이 요청을 불러오지 못했어요">
       {r && (
         <>
-          <ol className="sticky top-2 z-10 mt-4 grid grid-cols-4 gap-1 rounded-lg bg-card p-3 shadow-card" aria-label="진행 단계">
+          {!embedded && <ol className="sticky top-2 z-10 mt-4 grid grid-cols-4 gap-1 rounded-lg bg-card p-3 shadow-card" aria-label="진행 단계">
             {STEPS.map((name, i) => { const s = i === 2 ? (THIRD[r.type] ?? name) : name; return (
               <li key={s} className="grid justify-items-center gap-1 text-center">
                 <span className={`size-3.5 rounded-full border-2 ${i < step ? "border-accent bg-accent" : i === step ? "border-accent shadow-[0_0_0_3px_var(--tint)]" : "border-fill2"}`} />
@@ -80,12 +78,12 @@ export function RequestThread({ requestId, embedded, onNew }: { requestId?: stri
                 {i <= step && stepAt[i] && <time className="-mt-0.5 text-caption tabular-nums text-ink2">{hm(stepAt[i]!)}</time>}
               </li>
             ); })}
-          </ol>
+          </ol>}
 
           {!!d!.memory_candidates?.length && <MemoryCandidates items={d!.memory_candidates} onSay={say} />}
 
           {/* 대화(12/03 대화 4A·5A): 내 말은 오른쪽 파랑, 선생님 답은 이름 줄, AI가 직접 보낸 안내는 'AI 안내' 표시, 버디는 정해진 안내 문구 */}
-          <div className="mt-4 grid gap-2.5" aria-live="polite">
+          <div className={`${embedded ? "mt-2.5" : "mt-4"} grid gap-2.5`} aria-live="polite">
             {d!.messages.map((m, k) => {
               const mine = m.sender_role === undefined ? m.sender_type === "user" : m.sender_role === "parent";
               const firstMine = mine && d!.messages.findIndex((x) => (x.sender_role === undefined ? x.sender_type === "user" : x.sender_role === "parent")) === k;
@@ -103,7 +101,19 @@ export function RequestThread({ requestId, embedded, onNew }: { requestId?: stri
                       </p>
                     </div>
                   )}
-                  {firstMine && !thinking && <BuddyLine>{isCare ? "선생님께 전했어요. 확인하면 알려 드릴게요." : "선생님께 전했어요. 답이 오면 알려 드릴게요."}</BuddyLine>}
+                  {firstMine && !thinking && (embedded ? (
+                    /* 유치온 친구 대화 안: 상태 바 대신 버디 말풍선이 지금 어디까지 왔는지 알려 준다(12/03 성주). 상태가 바뀌면 이 말풍선이 바뀐다 */
+                    <BuddyLine live={!closed && step < 2 && r.status !== "needs_info" && !canConfirm}>
+                      <b className="font-semibold">{TYPE_LABEL[r.type]}{r.type === "consultation" || r.type === "complaint" || r.type === "medication" ? "으" : ""}로 선생님께 전했어요.</b>
+                      <span aria-label={`진행 단계 ${step + 1}/4`} className="mt-2 flex items-center gap-1">
+                        {STEPS.map((_, i) => <span key={i} className={`h-1.5 flex-1 rounded-full ${i <= step ? "bg-accent" : "bg-fill2"}`} />)}
+                      </span>
+                      <span className="mt-1 flex justify-between text-caption text-ink2">{STEPS.map((name, i) => <span key={name} className={i === step ? "font-bold text-ink" : ""}>{i === 2 ? (THIRD[r.type] ?? name) : name}</span>)}</span>
+                      <span className="mt-2 block">
+                        {closed ? "끝난 요청이에요." : step >= 2 ? (isCare ? "선생님이 처리했어요." : "선생님 답이 왔어요. 아래에서 확인해 주세요.") : r.status === "needs_info" ? "보호자님 차례예요. 아래 안내를 봐 주세요." : isCare ? "선생님이 확인하면 알림으로 알려 드릴게요." : "선생님이 확인하고 있어요. 답이 오면 알림으로 알려 드리고, 요청 탭에서도 볼 수 있어요."}
+                      </span>
+                    </BuddyLine>
+                  ) : <BuddyLine>{isCare ? "선생님께 전했어요. 확인하면 알려 드릴게요." : "선생님께 전했어요. 답이 오면 알려 드릴게요."}</BuddyLine>)}
                 </div>
               );
             })}
