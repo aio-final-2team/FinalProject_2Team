@@ -30,6 +30,7 @@ from db.seeds.daily_records import seed_daily_records
 from db.seeds.history import seed_history
 
 BASE = "/api/v1"
+SIGNUP_ROWS = {"invites": 10, "join_requests": 4, "users": 3, "child_guardians": 1, "events": 15, "notifications": 2}
 RESET = BASE + "/qa/sandbox/reset"
 
 
@@ -90,8 +91,9 @@ def test_five_orgs_match_seed_and_second_boot_preserves_edits(client, qa_db):
         current_rooms = {r["video_room"] for r in current["consultation_bookings"] if r["mode"] == "video"}
         assert len(current_rooms) == 1 and rooms.isdisjoint(current_rooms)
         rooms.update(current_rooms)
-        assert {t: len(rows) for t, rows in current.items()} == {t: len(rows) for t, rows in demo.items()}
-        assert {u["display_name"] for u in current["users"]} == {u["display_name"] for u in demo["users"]}
+        # QA 원에는 가입 중간 상태(초대 10·연결 요청 4·가입 계정 소속 3)가 더 있어요.
+        assert {t: len(rows) for t, rows in current.items()} == {t: len(rows) + SIGNUP_ROWS.get(t, 0) for t, rows in demo.items()}
+        assert {u["display_name"] for u in current["users"] if u["account_id"] is None} == {u["display_name"] for u in demo["users"]}
     with transaction() as connection:
         connection.execute(text("UPDATE children SET display_name='[TEST] 유지' WHERE id=:id"),
                            {"id": qa_id("sj", seed.CHILD)})
@@ -150,7 +152,9 @@ def test_reset_restores_all_tables_and_keeps_other_org_rows_and_token(client, qa
     after = snapshot(org)
     assert {t: len(r) for t, r in after.items()} == {t: len(r) + (t == "events") for t, r in initial.items()}
     for table in initial:
-        assert {r["id"] for r in initial[table] if "id" in r} <= {r["id"] for r in after[table] if "id" in r}
+        # 가입 중간 상태의 이력·알림은 실제 가입 길로 새로 써서 번호가 새로 매겨져요. 견본에서 복사한 행만 견줘요.
+        copied = lambda rows: {r["id"] for r in rows if "id" in r and not (type(r["id"]) is int and r["id"] < 10**12)}  # noqa: E731
+        assert copied(initial[table]) <= copied(after[table])
     audits = [e for e in after["events"] if e["detail"].get("tool") == "qa_sandbox_reset"]
     assert len(audits) == 1 and audits[0]["detail"]["deleted"] == body["deleted"]
     assert audits[0]["actor_id"] == qa_id("sj", seed.TEACHER)
@@ -433,7 +437,8 @@ def test_qa_reset_signup_rows_orphan_accounts_and_shared_account_isolation(clien
     assert snapshot(org) == before and accounts.get_account(only.id) is not None
     response = client.post(RESET, headers=login(client))
     assert response.status_code == 200, response.text
-    assert response.json()["deleted"]["invites"] == 2 and response.json()["deleted"]["join_requests"] == 1
+    deleted = response.json()["deleted"]
+    assert deleted["invites"] == 2 + SIGNUP_ROWS["invites"] and deleted["join_requests"] == 1 + SIGNUP_ROWS["join_requests"]
     assert accounts.get_account(only.id) is None and accounts.get_account(pending.id) is None
     assert accounts.get_account(shared.id) == shared_before
     assert accounts.get_account(unrelated.id) == unrelated
@@ -483,3 +488,48 @@ def test_reset_gives_lived_in_org_and_todays_note_flow_still_runs(client, qa_db,
     assert sent.status_code == 200 and sent.json() == {"sent_count": 20}, sent.text
     mine = client.get(BASE + "/daily-notes", headers=parent, params={"date": today.isoformat()}).json()
     assert mine["total"] == 1
+
+
+def test_reset_restores_signup_states_and_fixed_codes_work(client, qa_db):
+    from datetime import date
+    from types import SimpleNamespace
+    from app.core.errors import ApiError
+    from app.modules.accounts import accounts, invites
+    from db.seeds import signup_states
+
+    org, teacher = qa_id("sj", seed.ORG), SimpleNamespace(id=qa_id("sj", seed.TEACHER), org_id=qa_id("sj", seed.ORG), role="teacher")
+
+    def states():
+        with transaction() as connection:
+            rows = connection.execute(text("""SELECT i.kind,i.used_at IS NOT NULL,i.revoked_at IS NOT NULL,i.expires_at>now(),j.status
+                FROM invites i LEFT JOIN join_requests j ON j.invite_id=i.id WHERE i.org_id=:org"""), {"org": org}).all()
+            return sorted(map(tuple, rows), key=str)
+
+    first = states()
+    # 안 쓴 초대 4(선생님 1·보호자 2·기한 지남 1), 취소 1, 요청 대기 2·거절 1·승인 1, 선생님으로 들어온 1
+    assert len(first) == 10 and [r[4] for r in first].count("pending") == 2
+    assert ("guardian", False, False, False, None) in first and ("teacher", False, True, True, None) in first
+    assert {r["child_name"] for r in invites.requests(teacher)} == {"라온", "마루"}
+    with transaction() as connection:
+        assert connection.scalar(text("""SELECT count(*) FROM notifications WHERE org_id=:org AND kind='join_requested'
+            AND recipient_id=:teacher"""), {"org": org, "teacher": teacher.id}) == 2
+        assert connection.scalar(text("SELECT count(*) FROM accounts WHERE kakao_id=:kakao AND password_hash IS NULL"),
+                                 {"kakao": signup_states.kakao_id("sj")}) == 1
+    # 안내 표의 번호·코드·생년월일로 실제 가입 길을 탈 수 있어요. 비밀번호는 QA 비밀번호예요.
+    father = accounts.by_phone(signup_states.phone("sj", 3))
+    assert users.password_matches(father.password_hash, qa_sandbox.settings.qa_password)
+    for label in ("LATE", "CNCL"):
+        with pytest.raises(ApiError) as error:
+            invites.join(father, SimpleNamespace(code=signup_states.code("sj", label), child_birth_date=date(2022, 6, 6)))
+        assert error.value.code == "INVITE_INVALID"
+    _, request = invites.join(father, SimpleNamespace(code=signup_states.code("sj", "PAPA"), child_birth_date=date(2022, 5, 5)))
+    assert request["child_name"] == "나래" and request["status"] == "pending"
+    assert invites.decide(teacher, request["id"], True)["status"] == "approved"
+    both = accounts.memberships(accounts.by_phone(signup_states.phone("sj", 10)).id)
+    assert {(m["org_name"], m["role"]) for m in both} == {("QA 성주 원", "teacher"), ("QA 성주 원 이웃원", "parent")}
+    assert accounts.by_phone(signup_states.phone("sj", 12)) is None
+    # 다른 원은 번호·코드가 달라 서로 건드리지 않고, 되돌리면 쓴 초대가 처음 상태로 돌아와요.
+    assert signup_states.code("ym", "PAPA") != signup_states.code("sj", "PAPA")
+    assert states() != first
+    assert client.post(RESET, headers=login(client)).status_code == 200
+    assert states() == first and accounts.memberships(father.id) == []
