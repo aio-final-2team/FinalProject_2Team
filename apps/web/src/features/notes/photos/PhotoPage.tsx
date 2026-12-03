@@ -44,6 +44,7 @@ export function PhotoPage() {
   const ready = items.filter((p) => p.status === "ready");
   const sent = items.filter((p) => p.status === "published");
   const pending = items.filter((p) => p.status !== "published");
+  const photoStep = items.length === 0 ? 0 : chosen.length > 0 || sent.length === items.length ? 2 : 1;
   const name = (id: string | null) => kids.find((k) => k.id === id)?.display_name;
   const namesOf = (p: ClassPhoto) => [...new Set(p.faces.map((f) => name(f.child_id)).filter(Boolean))] as string[];
   const viewing = items.find((p) => p.id === view);
@@ -112,6 +113,14 @@ export function PhotoPage() {
   return (
     <div className="mx-auto max-w-[680px] px-4 pb-40 lg:pb-10">
       <ScreenTop title="사진 공개" back={{ to: "/teacher/home", label: "홈" }} sub="사진 속 아이를 확인하고 그 아이 가정에 보내요" />
+
+      <ol className="mt-4 grid grid-cols-3 gap-1.5" aria-label="사진 공개 순서">
+        {["사진 올리기", "아이 확인", "가정에 보내기"].map((label, index) => (
+          <li key={label} aria-current={index === photoStep ? "step" : undefined} className={`rounded-xl px-1.5 py-2.5 text-center text-[12px] font-bold sm:text-footnote ${index === photoStep ? "bg-tint text-accent-ink" : "bg-card text-ink2"}`}>
+            <span className="mr-1 tabular-nums">{index + 1}</span>{label}
+          </li>
+        ))}
+      </ol>
 
       <div className="mt-3 flex flex-wrap items-center gap-1.5">
         <Chip>오늘 사진 {items.length}장</Chip>

@@ -24,6 +24,7 @@
   --home-hero-pill: #ffffff;
   --home-hero-pill-fg: #2440c8;
   --home-t-photo: #deeaff;
+  --home-t-feed: #e8e2ff;
   --home-t-meal: #fff4db;
   --home-t-busy: #eeeaff;
   --home-t-cons: #ddd9ff;
@@ -59,6 +60,7 @@
     --home-hero-pill: rgba(255, 255, 255, 0.95);
     --home-hero-pill-fg: #2440c8;
     --home-t-photo: #26304a;
+    --home-t-feed: #322e4a;
     --home-t-meal: #3a3322;
     --home-t-busy: #322e4a;
     --home-t-cons: #303237;
@@ -94,6 +96,7 @@
   --home-hero-pill: rgba(255, 255, 255, 0.95);
   --home-hero-pill-fg: #2440c8;
   --home-t-photo: #26304a;
+  --home-t-feed: #322e4a;
   --home-t-meal: #3a3322;
   --home-t-busy: #322e4a;
   --home-t-cons: #303237;
