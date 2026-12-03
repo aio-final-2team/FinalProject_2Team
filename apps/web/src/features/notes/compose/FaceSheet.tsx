@@ -9,6 +9,12 @@ import { Sheet } from "@/components/Sheet";
 const FIELD = "h-11 w-full rounded-md border-[1.5px] border-line bg-card px-3 text-callout outline-none focus:border-accent";
 
 /** 누구인지 애매한 얼굴을 하나씩 확인하는 시트 (시안 4-A). 알림장 화면 위에서 처리하고 바로 돌아온다 */
+/** 서버가 409로 이유를 알려 줄 때(예: 이 사진에 이미 붙은 아이) details.problem의 구체적인 문구를 쓴다 */
+const problemOf = (e: ApiError) => {
+  const p = (e.details as { problem?: unknown } | undefined)?.problem;
+  return typeof p === "string" && p.trim() ? p : undefined;
+};
+
 export function FaceSheet({ cid, date, open, onClose }: { cid: string; date: string; open: boolean; onClose: () => void }) {
   const { day, assign } = useClassPhotos(cid, date);
   const kids = useChildren(cid).data ?? [];
@@ -29,7 +35,7 @@ export function FaceSheet({ cid, date, open, onClose }: { cid: string; date: str
   const decide = (child: string | null) => {
     if (!face || assign.isPending) return;
     setErr("");
-    assign.mutate({ photo: face.photo_id, face: face.id, child }, { onError: (e) => setErr(e instanceof ApiError ? e.message : "아이를 정하지 못했어요. 다시 눌러 주세요.") });
+    assign.mutate({ photo: face.photo_id, face: face.id, child }, { onError: (e) => setErr(e instanceof ApiError ? problemOf(e) ?? e.message : "아이를 정하지 못했어요. 다시 눌러 주세요.") });
   };
 
   return (
