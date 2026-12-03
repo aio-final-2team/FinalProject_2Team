@@ -48,7 +48,8 @@ mask_sensitive로 가린 글을 DOCUMENT 역할 모델로 한 번 요약해요.
 
 content는 summary·parent_concerns[]·agreed_actions[{what,who,when}]·
 sensitive_mentions[{kind:health/family/other,sentence}]·follow_up_date|null이에요.
-분석 요약은 3~5줄이고, 담임은 전체 content를 보내 수정해요. ai_original의 가린 받아쓰기·첫 요약은 보존해요.
+AI에는 3~5줄 요약을 요청하지만, 구조에 맞는 요약은 줄 수가 달라도 비공개 초안으로 보존해요.
+담임은 전체 content를 보내 수정해요. ai_original의 가린 받아쓰기·첫 요약도 보존해요.
 health 표시는 화면에서 눈에 띄게 보여 줘야 해요. 학부모·원장에게 기록을 공개하는 경로는 없어요.
 
 원본은 MEDIA_DIR 아래 consultations/에, mock은 mock/consultations/에 저장해요.
