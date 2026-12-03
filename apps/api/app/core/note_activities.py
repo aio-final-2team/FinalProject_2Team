@@ -204,11 +204,14 @@ def normalize_suggestions(answer, payload):
     allowed = set(payload["photo_ids"])
     activities = []
     for raw in answer["activities"][:6]:
-        if not isinstance(raw["photo_ids"], list):
-            raise ValueError("사진 ID 목록이 아니에요.")
-        raw = {**raw, "photo_ids": [p for p in raw["photo_ids"] if str(p) in allowed],
-               "cover_photo_id": raw["cover_photo_id"] if str(raw["cover_photo_id"]) in allowed else None}
-        item = SuggestedActivity.model_validate(raw)
+        try:
+            if not isinstance(raw["photo_ids"], list):
+                raise ValueError("사진 ID 목록이 아니에요.")
+            raw = {**raw, "photo_ids": [p for p in raw["photo_ids"] if str(p) in allowed],
+                   "cover_photo_id": raw["cover_photo_id"] if str(raw["cover_photo_id"]) in allowed else None}
+            item = SuggestedActivity.model_validate(raw)
+        except (ValueError, KeyError, TypeError):
+            continue
         item.photo_ids = list(dict.fromkeys(item.photo_ids))
         if item.cover_photo_id not in item.photo_ids:
             item.cover_photo_id = None
