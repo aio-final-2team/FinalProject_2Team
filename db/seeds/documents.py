@@ -75,6 +75,13 @@ def seed_documents(connection) -> dict[str, list[str]]:
           AND d.content_sha256 = ANY(CAST(:shas AS text[]))
           AND NOT EXISTS (SELECT 1 FROM documents n WHERE n.org_id=d.org_id AND n.supersedes_id=d.id)
     """), {"org": seed.ORG, "demo_ids": [seed.MENU, seed.NOTICE, seed.OLD_NOTICE], "shas": current_shas})
+    # demo 시드의 날짜 없는 대역 자료는 실제 가상 원 자료가 들어오면 지난 판으로 내려요.
+    # 같이 사용 중이면 "오늘 점심 메뉴"에 식단표가 둘 검색돼 '자료마다 내용이 달라요'가 나와요.
+    if current_shas:
+        connection.execute(text("""
+            UPDATE documents SET status='superseded'
+            WHERE org_id=:org AND status='active' AND id = ANY(CAST(:standins AS uuid[]))
+        """), {"org": seed.ORG, "standins": [seed.MENU, seed.NOTICE]})
     return {"added": added, "skipped": skipped}
 
 

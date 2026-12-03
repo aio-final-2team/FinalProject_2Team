@@ -205,8 +205,8 @@ def test_reseed_supersedes_old_virtual_timetable_only(seeded_db):
         """), {"org": seed.ORG, "sha": parse_document(current).content_sha256})
         assert seed_documents(connection)["added"] == []
         assert connection.scalar(text("SELECT status FROM documents WHERE id=:id"), {"id": old_id}) == "superseded"
-    assert dict(statuses) == {old_id: "superseded", human_id: "active", seed.MENU: "active",
-                              seed.NOTICE: "active", seed.OLD_NOTICE: "superseded"}
+    assert dict(statuses) == {old_id: "superseded", human_id: "active", seed.MENU: "superseded",
+                              seed.NOTICE: "superseded", seed.OLD_NOTICE: "superseded"}
     assert new_id != old_id
     found = search_documents(parent(), str(seed.ORG), "consult_timetable", "상담 시간표 11-20",
                              classroom_id=seed.CLASS_STAR, on_date=date(2026, 11, 20))["chunks"]
@@ -380,3 +380,15 @@ def test_search_skips_expired_documents(docs, seeded_db):
                            {"day": date(2026, 11, 19)})
     found = search_documents(staff(), str(seed.ORG), "notice", "겨울방학", on_date=date(2026, 11, 20))["chunks"]
     assert all(c["document_title"] != "겨울방학 안내" for c in found)  # 기간이 끝난 문서는 계속 뺌
+
+
+def test_seed_retires_undated_standin_documents(seeded_db, docs):
+    # 날짜 없는 대역 식단표가 12월 식단표와 같이 사용 중이면 "오늘 점심 메뉴"에 자료가 둘 잡혀요.
+    with seeded_db.begin() as connection:
+        seed_documents(connection)  # 다시 돌려도 되살아나지 않아요
+        status = dict(connection.execute(text("SELECT id,status FROM documents WHERE id = ANY(:ids)"),
+                                         {"ids": [seed.MENU, seed.NOTICE]}).all())
+        menus = connection.scalar(text("SELECT count(*) FROM documents WHERE org_id=:org AND status='active' "
+                                       "AND title='가상 식단표'"), {"org": seed.ORG})
+    assert status == {seed.MENU: "superseded", seed.NOTICE: "superseded"}
+    assert menus == 0
