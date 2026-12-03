@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useNavigate } from "react-router";
+import { useNavigate, useSearchParams } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { api, ApiError } from "@/api/client";
 import { useCreateRequest, usePickupGuardians, type CareInput, type RequestType } from "@/api/requests";
@@ -14,6 +14,7 @@ const TYPES: [RequestType, string, string][] = [
   ["medication", "투약", "약을 먹여 달라고 부탁해요"],
   ["pickup", "귀가", "오늘 누가 데리러 가는지 알려요"],
 ];
+const isRequestType = (value: string | null): value is RequestType => TYPES.some(([type]) => type === value);
 
 /** 투약·귀가는 칸을 나눠 받는다. 비워도 보낼 수 있고, 빠진 칸은 선생님이 다시 물어봐요 */
 const CARE_FIELDS: Partial<Record<RequestType, { key: keyof CareInput; label: string; placeholder: string }[]>> = {
@@ -43,10 +44,13 @@ const loadDraft = (): Draft | null => {
 /** P-03 새 요청 쓰기. 문의·상담·민원·투약·귀가 */
 export function NewRequestPage() {
   const nav = useNavigate();
+  const [searchParams] = useSearchParams();
   const me = useQuery({ queryKey: ["me"], queryFn: () => api<{ children: { id: string; display_name: string }[] }>("/api/v1/me") });
   const create = useCreateRequest();
   const saved = useMemo(loadDraft, []);
-  const [type, setType] = useState<RequestType>(saved?.type ?? "inquiry");
+  const requestedType = searchParams.get("type");
+  const initialType = isRequestType(requestedType) ? requestedType : saved?.type ?? "inquiry";
+  const [type, setType] = useState<RequestType>(initialType);
   const [body, setBody] = useState(saved?.body ?? "");
   const [care, setCare] = useState<CareInput>(saved?.care ?? {});
   const sent = useRef(false);
