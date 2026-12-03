@@ -1,9 +1,0 @@
-/*
- * 후보 카드의 확인 안내(check_note) 색. 선생님 홈의 버터(#fff4db)와 같은 계열이고, 이 칸에서만 쓴다.
- * 라이트는 연한 버터 바탕에 진한 갈색 글, 다크는 어두운 버터 바탕에 밝은 글.
- */
-.check-note { background: #fff4db; color: #7a5200; }
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .check-note { background: #3a3322; color: #f0d9a0; }
-}
-:root[data-theme="dark"] .check-note { background: #3a3322; color: #f0d9a0; }

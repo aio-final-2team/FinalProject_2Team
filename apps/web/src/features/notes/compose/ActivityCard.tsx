@@ -5,7 +5,6 @@ import type { ActivityItem } from "@/domain/notes";
 import { AuthPhoto } from "@/components/AuthPhoto";
 import { Button } from "@/components/Button";
 import { SHOW_OPTIONAL_FEATURES } from "@/config/features";
-import "./checkNote.css";
 import { StepCard } from "./ui";
 import { useSuggestActivities } from "./useSuggest";
 
@@ -118,7 +117,7 @@ export function ActivityCard({ cid, date, photoIds, items, setItems, manual, set
                       </span>
                     </label>
                     {!c.confirmed && c.check_note && (
-                      <p className="check-note mt-2 rounded-xl px-2.5 py-1.5 pl-2.5 text-caption font-semibold text-pretty ml-[30px]">
+                      <p className="ml-[30px] mt-2 rounded-xl bg-sun-tint px-2.5 py-1.5 pl-2.5 text-pretty text-caption font-semibold text-ink">
                         <b className="font-display font-bold">선생님만 봐요</b> {coreNote(c.check_note)}
                       </p>
                     )}
