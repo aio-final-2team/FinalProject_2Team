@@ -131,6 +131,11 @@ def test_document_upload_duplicate_replacement_and_scope(client, teacher, teache
     assert failed.status_code == 202 and failed.json()["document"]["supersedes_id"] is None
     assert client.get(f"{BASE}/documents/{keep['id']}", headers=teacher).json()["document"]["status"] == "active"
     err(upload(client, teacher, **{"classroom_ids[]": str(seed.CLASS_SUN)}), 404, "NOT_FOUND")
+    # [TEST] 괄호 없는 이름(classroom_ids)으로 보내도 우리 반 자료로 저장되고 다른 반 담임은 못 읽는다
+    plain = upload(client, teacher, content="[TEST] 우리 반만 보는 안내".encode(), classroom_ids=str(seed.CLASS_STAR))
+    assert plain.status_code == 202 and plain.json()["document"]["classroom_ids"] == [str(seed.CLASS_STAR)], plain.text
+    err(client.get(f"{BASE}/documents/{plain.json()['document']['id']}", headers=teacher_other), 404, "NOT_FOUND")
+    err(upload(client, teacher, classroom_ids=str(seed.CLASS_SUN)), 404, "NOT_FOUND")
     err(upload(client, parent), 403, "FORBIDDEN_ROLE")
     err(upload(client, teacher, doc_type="invalid"), 422, "VALIDATION_FAILED")
     err(upload(client, teacher, effective_from="bad-date"), 422, "VALIDATION_FAILED")
