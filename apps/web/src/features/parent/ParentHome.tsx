@@ -149,21 +149,18 @@ function BusCard({ childId }: { childId: string }) {
         <b className="font-display text-callout">하원 버스</b>
         <span className={`ml-auto text-footnote font-bold ${state.c}`}>{state.t}</span>
       </div>
-      {b.running ? (
-        <>
-          <div aria-hidden className="mt-3 flex items-center">
-            <span className={`size-2.5 shrink-0 rounded-full bg-accent ${b.status === "arrived" ? "" : "shadow-[0_0_0_4px_var(--tint)]"}`} />
-            {Array.from({ length: left }).flatMap((_, i) => [<span key={`l${i}`} className="h-[3px] flex-1 bg-fill2" />, i < left - 1 ? <span key={`d${i}`} className="size-2 shrink-0 rounded-full bg-fill2" /> : null])}
-            {left > 0 && <span className="size-3 shrink-0 rounded-full border-2 border-accent bg-card" />}
-          </div>
-          <p className="mt-2 flex justify-between text-footnote text-ink2">
-            <span>{b.status === "arrived" ? "우리 정류장에 도착했어요" : b.status === "awaiting_position" ? "버스 위치를 확인하고 있어요" : `우리 정류장까지 ${b.remaining_stop_count}곳`}</span>
-            {b.status !== "arrived" && hm(b.estimated_arrival_at) && <span><b className="text-ink">우리 정류장</b> · {hm(b.estimated_arrival_at)}쯤</span>}
-          </p>
-        </>
-      ) : (
-        <p className="mt-1.5 text-footnote text-ink2">운행이 시작되면 남은 정류장과 도착 시간을 보여 드려요.</p>
-      )}
+      {/* 운행 전에도 같은 바를 회색으로 둔다. 서버가 운행 전엔 정류장 정보를 주지 않으므로 가운데 점은 운행 중에만 그린다 */}
+      <div aria-hidden className="mt-3 flex items-center">
+        <span className={`size-2.5 shrink-0 rounded-full ${b.running ? `bg-accent ${b.status === "arrived" ? "" : "shadow-[0_0_0_4px_var(--tint)]"}` : "bg-fill2"}`} />
+        {b.running && left > 0
+          ? Array.from({ length: left }).flatMap((_, i) => [<span key={`l${i}`} className="h-[3px] flex-1 bg-fill2" />, i < left - 1 ? <span key={`d${i}`} className="size-2 shrink-0 rounded-full bg-fill2" /> : null])
+          : <span className={`h-[3px] flex-1 ${b.running ? "bg-accent" : "bg-fill2"}`} />}
+        <span className={`size-3 shrink-0 rounded-full border-2 bg-card ${b.running ? "border-accent" : "border-fill2"}`} />
+      </div>
+      <p className="mt-2 flex justify-between gap-3 text-footnote text-ink2">
+        <span>{!b.running ? "운행이 시작되면 위치를 보여 드려요" : b.status === "arrived" ? "우리 정류장에 도착했어요" : b.status === "awaiting_position" ? "버스 위치를 확인하고 있어요" : `우리 정류장까지 ${b.remaining_stop_count}곳`}</span>
+        <span className="shrink-0"><b className="text-ink">우리 정류장</b>{b.running && b.status !== "arrived" && hm(b.estimated_arrival_at) ? ` · ${hm(b.estimated_arrival_at)}쯤` : ""}</span>
+      </p>
     </Link>
   );
 }
