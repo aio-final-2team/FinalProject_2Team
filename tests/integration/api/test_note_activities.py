@@ -64,7 +64,7 @@ def test_note_activity_items_build_text_take_precedence_and_survive_regenerate(c
     response = submit(client, teacher, activities="[TEST] 사용하지 않을 옛 글", activity_items=items)
     assert response.status_code == 202, response.text
     saved = inputs(note_backend)[0]
-    expected_text = "\n".join(f"{i['title']}: {i['text']}" for i in items)
+    expected_text = "\n".join(i["text"] for i in items)  # 제목은 학부모 글에 넣지 않아요
     assert saved["activities"] == expected_text
     expected_items = [items[0], {**items[1], "cover_photo_id": None, "photo_ids": []}]
     assert saved["activity_items"] == expected_items
@@ -93,7 +93,7 @@ def test_note_activity_items_without_legacy_text_accept_six_full_items(client, t
     items = [item(title="가" * 50, text="나" * 500) for _ in range(6)]
     response = submit(client, teacher, activity_items=items)
     assert response.status_code == 202, response.text
-    assert inputs(note_backend)[0]["activities"] == "\n".join(f"{i['title']}: {i['text']}" for i in items)
+    assert inputs(note_backend)[0]["activities"] == "\n".join(i["text"] for i in items)
 
 
 @pytest.mark.parametrize("body", [
@@ -501,7 +501,7 @@ def test_note_draft_ignores_check_note_from_screen(client, teacher, note_backend
     from app.api.schemas.actions import NoteDraftIn
     body = NoteDraftIn(classroom_id="00000000-0000-4000-8000-000000000101", note_date="2026-12-01",
                             supplies="", activity_items=[item])
-    assert body.activities == "[TEST] 그림: [TEST] 이젤에 그림을 그렸어요."
+    assert body.activities == "[TEST] 이젤에 그림을 그렸어요."
     assert "check_note" not in body.activity_items[0].model_dump()
 
 

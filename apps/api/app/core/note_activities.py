@@ -35,7 +35,8 @@ class ActivityItem(BaseModel):
 
 
 def activities_text(items):
-    return "\n".join(f"{item.title}: {item.text}" for item in items)
+    # 학부모 "오늘 하루"에는 글만 들어가요. 제목은 선생님 후보 카드와 대표 사진 설명에만 써요(지혜님 결정 12/03).
+    return "\n".join(item.text for item in items)
 
 
 def cover_photo_ids(items):

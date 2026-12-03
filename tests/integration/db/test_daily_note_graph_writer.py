@@ -101,7 +101,7 @@ def test_note_activity_runner_passes_only_common_evidence_to_graph_and_checker(
         "child_memos": [{"child_id": str(seed.CHILD), "memo": "[TEST] 탑을 쌓음"}]})
     listed = notes(db_client, teacher, response)
     assert listed and len(seen) == 1 and seen[0]["activity_items"] == [evidence]
-    assert seen[0]["activities"] == "[TEST] 블록 놀이: [TEST] 탑을 쌓았어요."
+    assert seen[0]["activities"] == "[TEST] 탑을 쌓았어요."
     assert models["CHECKER"].inputs and all(v["activity_items"] == [evidence] for v in models["CHECKER"].inputs)
     assert all("activity_items" not in v for v in models["DOCUMENT"].inputs)
 

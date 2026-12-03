@@ -1294,7 +1294,7 @@ HTTP/1.1 200 OK
 | ① 호출 목적 | 담임이 반 전체 알림장 초안을 만들고 작업 상태를 확인한다(FR-10). |
 | ② 요청 헤더 | `Authorization`(필수), `X-Request-ID`(권장), `Content-Type: application/json`; 상태 조회는 본문 없음. |
 | ③ 경로·쿼리 | 상태 조회에만 input_id(UUID, 필수). |
-| ④ 요청 본문 | 생성할 때 classroom_id·note_date·supplies를 보내고, activities 또는 activity_items[] 중 하나 이상을 보낸다. child_memos[]는 선택이다. 둘 다 보내면 activity_items의 "제목: 글"을 줄바꿈으로 이은 글을 activities에 저장한다. |
+| ④ 요청 본문 | 생성할 때 classroom_id·note_date·supplies를 보내고, activities 또는 activity_items[] 중 하나 이상을 보낸다. child_memos[]는 선택이다. 둘 다 보내면 activity_items의 글(`text`)만 줄바꿈으로 이은 글을 activities에 저장한다. |
 | ⑤ 검증·권한 | teacher만, 현재 담당 반에 대해서만 호출할 수 있다. note_date는 오늘이나 지난날이어야 한다. 같은 반·날짜의 작업이 이미 있으면 입력 내용이 달라도 기존 작업을 돌려준다. |
 | ⑥ 정상 응답 | 생성은 202, 중복은 200, 상태 조회는 200이고, 셋 다 input_id·draft_status·error를 담는다. |
 | ⑦ 오류 응답 | 아래 오류 표. |
@@ -1307,7 +1307,7 @@ HTTP/1.1 200 OK
 | `note_date` | 생성 본문 | date | 필수 | 불가 | YYYY-MM-DD, 오늘 또는 지난날 | 알림 날짜 |
 | `activities` | 생성 본문 | string 또는 null | activity_items가 비면 필수 | 생략·null 가능, 단독 사용 때 공백뿐인 글 불가 | 직접 보낸 글은 1~2,000자 | activity_items가 있으면 그 묶음으로 만든 글을 우선 저장 |
 | `activity_items[]` | 생성 본문 | object[] | 선택 | 빈 목록 가능 | 최대 6개, 생략하면 [] | 확인한 활동 묶음. activities와 이 목록이 모두 비면 422 |
-| `activity_items[].title`·`text` | 생성 본문 | string | 항목마다 필수 | 공백뿐인 글 불가 | 제목 1~50자, 글 1~500자 | 저장 글은 항목 순서대로 "제목: 글"을 줄바꿈으로 이음 |
+| `activity_items[].title`·`text` | 생성 본문 | string | 항목마다 필수 | 공백뿐인 글 불가 | 제목 1~50자, 글 1~500자 | 저장 글은 항목 순서대로 글(`text`)만 줄바꿈으로 이음(제목은 넣지 않음, v0.22.3) |
 | `activity_items[].sources` | 생성 본문 | string[] | 항목마다 필수 | 빈 목록 가능 | teacher_text·daily_record·photo·teacher만 허용 | 선생님이 후보를 직접 확인하면 화면이 teacher를 더함 |
 | `activity_items[].confirmed` | 생성 본문 | boolean | 항목마다 필수 | 불가 | 전부 true여야 함 | false가 하나라도 있으면 422 ACTIVITY_UNCONFIRMED |
 | `activity_items[].cover_photo_id` | 생성 본문 | UUID 또는 null | 선택 | 생략·null 가능 | 같은 원·반·날짜의 removed 아닌 class_photos, 서로 다른 대표 사진 최대 3장 | 입력의 모든 아이 알림장에 공통으로 붙음. 같은 사진을 재사용하면 첫 활동 제목이 caption |
@@ -3325,7 +3325,7 @@ Beat는 1분마다 시작이 하루 이내인 확정 예약을 읽고, 그중 �
 | `room_url` · `provider` · `opens_at` · `closes_at` | `consultation_bookings.video_room` · `period`, 서버 VIDEO_PROVIDER | 참여자 접속 요청에서만 계산. video_room 원문은 일반 조회에 주지 않음 |
 | 상담 기록 `id` · `status` · `ai_original` · `content` · `failure_reason` · 작성/확인자·시각 | `consultation_notes`의 같은 칸 | booking_id별 한 건. 음성 audio_path는 내부 전용이고 확정 뒤 원본 삭제 후 비움 |
 | `draft_status` · `input_id` | `daily_note_inputs.draft_status` · `id` | 같음 |
-| `activity_items[]`·`activities` | `daily_note_inputs.activity_items`·`activities` | 0033. JSON 배열·확인한 묶음의 "제목: 글"을 줄바꿈으로 이은 글. 다시 만들기에도 보존 |
+| `activity_items[]`·`activities` | `daily_note_inputs.activity_items`·`activities` | 0033. JSON 배열·확인한 묶음의 글(`text`)만 줄바꿈으로 이은 글. 다시 만들기에도 보존 |
 | 알림장 `photos[]` | 입력의 `activity_items[].cover_photo_id` → `class_photos` | 중복 제거·활동 순서 유지·removed 제외. caption은 첫 활동 제목, file_url은 인증 파일 경로 |
 | 활동 글 제안 `activities[]`·`unused_photo_ids` | 저장하지 않음 | 성공 이력 `events.action=note_activities_suggested`에 사진 수·후보 수·provider만 저장 |
 | 마지막 AI 초안(내부 저장) | `daily_notes.ai_original` | 0003. 교사가 고쳐도 원본은 바뀌지 않고, 교사가 고치지 않은 미확인 초안을 다시 만들 때 갱신함. 기존 행은 적용 시점의 content로 채움 |
@@ -3502,4 +3502,4 @@ MVP 설정값은 서버 설정(`.env`)으로 관리한다. `.env.example`에는 
 | v0.20.2 | 2026-12-02 | [제안] 통학버스 운행을 해당 방향 마지막 정류장 도착 또는 마지막 위치(없으면 시작)부터 10분 무소식이면 자동으로 끝내고 위치 기록을 모두 지움(3.55). 수동·자동 종료 모두 종료 이유(manual·last_stop·idle)를 기록하고, DB 모드는 워커가 1분마다 확인함. 응답 모양은 그대로 | 태웅 |
 | v0.21 | 2026-12-02 | Y-183 사진 활동 제안 API 136·3.65, 초안 activity_items·대표 사진·검사 근거·재생성 유지, 가상 원 제한·503·사진 파일 404·설정값을 현재 mock·DB 코드와 맞춤. 활성 API 134개(DB 연결 36·제안 98) 선택 기능 스위치를 끄면 136도 404이고 78의 `mode=video`는 422(#442 후속) | 태웅 |
 | v0.22.2 | 2026-12-02 | [제안] Y-204 로그인 유지 API 137·3.66와 재발급 토큰·만료 필드, 기본 30일 연장·판 검사·401 재시도·앱 재시작 복원·로그아웃 한계를 더함. 활성 API 135개(DB 연결 36·제안 99) | 태웅 |
-| v0.22.3 | 2026-12-03 | [제안] 3.65 활동 글 제안 응답에 `activities[].check_note`(선생님만 보는 확인 안내, 1~200자 또는 null)를 더했어요. `text`는 학부모 알림장에 그대로 가는 문장만 담고, 확인 안 된 후보에는 안내가 항상 있어요(모델이 비우면 서버 기본 안내). 요청·초안 저장·DB는 그대로예요. |
+| v0.22.3 | 2026-12-03 | [제안] 3.65 활동 글 제안 응답에 `activities[].check_note`(선생님만 보는 확인 안내, 1~200자 또는 null)를 더했어요. `text`는 학부모 알림장에 그대로 가는 문장만 담고, 확인 안 된 후보에는 안내가 항상 있어요(모델이 비우면 서버 기본 안내). 초안에 저장하는 반 활동 글(`activities`)은 activity_items의 `text`만 줄바꿈으로 잇고 앞의 "제목: "은 넣지 않아요(학부모 '오늘 하루'에 글만). 요청 모양·DB는 그대로예요. |
