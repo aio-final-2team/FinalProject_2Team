@@ -97,7 +97,7 @@ def test_concurrent_note_send_once(client, teacher):
     assert sorted(r.json()["sent_count"] for r in responses) == [0, 20]
 
 
-def test_failed_note_and_document_jobs_are_queryable(client, teacher):
+def test_failed_note_is_queryable_but_failed_document_is_discarded(client, teacher):
     note = draft(client, teacher, "[실패] 화면 확인")
     assert note.status_code == 202 and note.json()["draft_status"] == "failed"
     query = client.get(f"{BASE}/daily-notes/drafts/{note.json()['input_id']}", headers=teacher)
@@ -107,8 +107,9 @@ def test_failed_note_and_document_jobs_are_queryable(client, teacher):
     assert doc.status_code == 202, doc.text
     assert doc.json()["document"]["ingest_status"] == "failed"
     query = client.get(f"{BASE}/documents/{doc.json()['document']['id']}", headers=teacher)
-    assert query.status_code == 200 and query.json()["document"]["error"]["code"] == "UPSTREAM_UNAVAILABLE"
-    assert query.json()["document"]["chunk_count"] == 0
+    err(query, 404, "NOT_FOUND")
+    assert doc.json()["document"]["error"]["code"] == "UPSTREAM_UNAVAILABLE"
+    assert doc.json()["document"]["chunk_count"] == 0
     assert len([e for e in store.state().events if e.action == "tool_failed"]) == 2
 
 

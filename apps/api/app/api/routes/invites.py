@@ -20,7 +20,7 @@ staff = require_roles("director", "teacher")
 
 
 @router.post("/invites", status_code=201, response_model=InviteResponse,
-             response_model_exclude_none=True, responses=errors(401, 403, 404, 422))
+             responses=errors(401, 403, 404, 422))
 def create(body: InviteIn, user: CurrentUser = Depends(staff)):
     row, code = backend.invites.create(user, body)
     return {"invite": row, "dev_code": code if settings.sms_provider == "mock" else None}
