@@ -106,7 +106,7 @@ export function TeacherHome() {
 
   return (
     <div className="teacher-home min-h-dvh bg-page pb-32 lg:pb-10">
-      <header className="bg-card px-4 pt-[max(10px,env(safe-area-inset-top))]">
+      <header className="bg-page px-4 pt-[max(10px,env(safe-area-inset-top))]">
         <div className="mx-auto flex h-14 max-w-[680px] items-center justify-between">
           <span className="lg:hidden">
             <MainLogo className="h-8" />
@@ -216,7 +216,7 @@ function SectionHead({ title, right, pad = false }: { title: string; right?: str
   );
 }
 
-/** 오늘 사진(선택 기능 스위치를 따른다) 카드, 얇은 선 아래 원 소식 한 줄. 사진 공개와 원 소식은 다른 일이라 이름을 나눈다(12/02 시안 1A) */
+/** 사진 공개와 원 소식은 다른 일이므로 가로로 나란히 두고 각각 한 번만 진입한다. */
 function PhotoAndFeed({ cid, date, orgId }: { cid?: string; date: string; orgId?: string }) {
   const { day } = useClassPhotos(cid ?? "", date);
   const posts = usePosts(orgId ? { kind: "org", id: orgId } : undefined);
@@ -224,43 +224,43 @@ function PhotoAndFeed({ cid, date, orgId }: { cid?: string; date: string; orgId?
   const unsent = items.filter((p) => p.status === "ready").length;
   const faces = day.data?.review.length ?? 0;
   const todayPosts = (posts.data ?? []).filter((p) => p.status === "published" && kstDay(p.created_at) === date).length;
-  const feedLine = (
-    <Link to="/teacher/feed" className={`flex items-center justify-between gap-2 text-footnote ${SHOW_OPTIONAL_FEATURES ? "mt-3 border-t border-sep pt-2.5" : ""}`}>
-      <span className="min-w-0 truncate">
-        <b className="font-semibold">원 소식</b>
-        <span className="text-ink2"> · {todayPosts ? `오늘 새 글 ${todayPosts}개` : "원에 올라온 이야기와 사진"}</span>
-      </span>
-      <b className="shrink-0 text-accent-ink">열기 ›</b>
+  const feedText = todayPosts ? `오늘 새 글 ${todayPosts}개` : "원에 올라온 이야기와 사진";
+  if (!SHOW_OPTIONAL_FEATURES) return (
+    <Link to="/teacher/feed" className="flex min-h-16 items-center justify-between rounded-[24px] bg-[var(--home-t-feed)] px-4 py-3.5 active:scale-[.99]">
+      <span><b className="block font-display text-headline">원 소식</b><span className="text-footnote text-ink2">{feedText}</span></span>
+      <b className="text-accent-ink">보기 ›</b>
     </Link>
   );
-  if (!SHOW_OPTIONAL_FEATURES) return <div className="rounded-[24px] bg-[var(--home-t-photo)] px-4 py-3.5">{feedLine}</div>;
   return (
-    <section aria-label="오늘 사진" className="relative mt-4 rounded-[26px] bg-[var(--home-t-photo)] p-4">
-      <img src={buddyGuideSoft} alt="" draggable={false} className="pointer-events-none absolute -top-9 right-3.5 size-[64px]" />
-      <h3 className="font-display text-headline font-bold">오늘 사진</h3>
-      <p className="mt-0.5 text-footnote text-ink2">{items.length ? `${items.length}장${faces ? ` · 확인할 얼굴 ${faces}` : ""}${unsent ? ` · 가정에 보낼 사진 ${unsent}장` : ""}` : "오늘 올린 사진이 없어요"}</p>
-      {items.length > 0 && (
-        <ul className="mt-2.5 grid grid-cols-4 gap-1.5" aria-label="오늘 올린 사진">
-          {items.slice(0, 4).map((p, i) => (
-            <li key={p.id} className="relative aspect-square overflow-hidden rounded-xl">
-              <AuthPhoto photo={p} alt="" className="size-full" />
-              {i === 3 && items.length > 4 && <span className="absolute inset-0 grid place-items-center bg-ink/45 text-callout font-bold text-card">+{items.length - 4}</span>}
-            </li>
-          ))}
-        </ul>
-      )}
-      <div className="mt-2.5 grid grid-cols-2 gap-2">
-        <Link to="/teacher/photos" className="flex items-center gap-2 rounded-2xl bg-[var(--home-chip)] p-2.5 text-footnote font-bold active:scale-[.98]">
-          <span className="grid size-8 shrink-0 place-items-center rounded-xl bg-card text-accent-ink"><Icon name="photo" className="size-[18px]" /></span>
-          {items.length ? "사진 정리" : "사진 올리기"}
+    <div className="mt-4 grid grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] gap-2.5" aria-label="오늘 사진과 원 소식">
+      <section aria-label="오늘 사진" className="relative flex min-h-[214px] min-w-0 flex-col rounded-[26px] bg-[var(--home-t-photo)] p-3.5 sm:p-4">
+        <img src={buddyGuideSoft} alt="" draggable={false} className="pointer-events-none absolute -top-8 right-2 size-12 sm:size-[58px]" />
+        <h3 className="font-display text-[17px] font-bold sm:text-headline">오늘 사진</h3>
+        <p className="mt-0.5 pr-1 text-[12px] leading-snug text-ink2 sm:text-footnote">{items.length ? `${items.length}장${faces ? ` · 확인할 얼굴 ${faces}` : ""}${unsent ? ` · 보낼 사진 ${unsent}장` : ""}` : "오늘 올린 사진이 없어요"}</p>
+        {items.length > 0 && (
+          <ul className="mt-2.5 flex gap-1.5" aria-label="오늘 올린 사진">
+            {items.slice(0, 3).map((p, i) => (
+              <li key={p.id} className="relative size-10 shrink-0 overflow-hidden rounded-xl sm:size-12">
+                <AuthPhoto photo={p} alt="" className="size-full" />
+                {i === 2 && items.length > 3 && <span className="absolute inset-0 grid place-items-center bg-ink/45 text-caption font-bold text-card">+{items.length - 3}</span>}
+              </li>
+            ))}
+          </ul>
+        )}
+        <Link to="/teacher/photos" className="mt-auto flex min-h-12 items-center gap-1.5 rounded-2xl bg-[var(--home-chip)] px-2.5 py-2 text-[13px] font-bold active:scale-[.98] sm:gap-2 sm:text-footnote">
+          <span className="grid size-7 shrink-0 place-items-center rounded-xl bg-card text-accent-ink"><Icon name="photo" className="size-4" /></span>
+          <span className="min-w-0 flex-1 leading-tight">{items.length ? "사진 확인·보내기" : "사진 올리기"}</span>
+          <span className="text-accent-ink">›</span>
         </Link>
-        <Link to="/teacher/photos" className="flex items-center gap-2 rounded-2xl bg-[var(--home-chip)] p-2.5 text-footnote font-bold active:scale-[.98]">
-          <span className="grid size-8 shrink-0 place-items-center rounded-xl bg-card text-accent-ink"><Icon name="check" className="size-4" /></span>
-          가정에 보내기{unsent ? ` ${unsent}` : ""}
+      </section>
+      <section aria-label="원 소식" className="flex min-h-[214px] min-w-0 flex-col rounded-[26px] bg-[var(--home-t-feed)] p-3.5 sm:p-4">
+        <h3 className="font-display text-[17px] font-bold sm:text-headline">원 소식</h3>
+        <p className="mt-0.5 text-[12px] leading-snug text-ink2 sm:text-footnote">{feedText}</p>
+        <Link to="/teacher/feed" className="mt-auto flex min-h-12 items-center justify-between gap-1 rounded-2xl bg-[var(--home-chip)] px-2.5 py-2 text-[13px] font-bold active:scale-[.98] sm:text-footnote">
+          <span>원 소식 보기</span><span className="text-accent-ink">›</span>
         </Link>
-      </div>
-      {feedLine}
-    </section>
+      </section>
+    </div>
   );
 }
 
