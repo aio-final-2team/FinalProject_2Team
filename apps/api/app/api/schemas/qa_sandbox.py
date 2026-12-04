@@ -3,7 +3,8 @@
 from datetime import datetime
 from uuid import UUID
 
-from pydantic import BaseModel
+
+from app.api.schemas.base import BaseModel
 
 
 class SandboxResetOut(BaseModel):

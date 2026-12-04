@@ -12,6 +12,7 @@ from app.core.config import settings
 from app.core.db import transaction
 from app.core.photos import profile_view
 from app.core.errors import ApiError
+from app.core.note_content import validate_content
 from app.core.consents import require_complete
 from app.core.care import note_content, sync_request_note
 from app.core.constants import LATE_NOTE_REQUEST_NOTICE, NOTE_REQUEST_TYPES, notification_title
@@ -357,6 +358,9 @@ def patch(user, note_id, body):
                                   {"id": note_id, "org": user.org_id}).mappings().one()
         if note["status"] == "sent":
             raise ApiError(409, "INVALID_TRANSITION")
+        if body.version is not None and body.version != note["version"]:
+            raise ApiError(409, "CARD_VERSION_CONFLICT", current_version=note["version"])
+        validate_content(body.content.model_dump(mode="json") if body.content is not None else note["content"])
         if not set(body.resolved_checks).issubset({c["id"] for c in note["open_checks"]}):
             raise ApiError(409, "INVALID_TRANSITION", open_checks=note["open_checks"])
         remaining = [c for c in note["open_checks"] if c["id"] not in body.resolved_checks]
@@ -364,9 +368,9 @@ def patch(user, note_id, body):
             raise ApiError(409, "INVALID_TRANSITION", open_checks=remaining)
         updated = connection.execute(text("""
             UPDATE daily_notes SET content=CAST(:content AS jsonb), open_checks=CAST(:checks AS jsonb),
-                status=:status, confirmed_by=:actor, confirmed_at=:at
+                status=:status, confirmed_by=:actor, confirmed_at=:at, version=version+:increment
             WHERE id=:id AND org_id=:org RETURNING *
-        """), {"id": note_id, "org": user.org_id, "checks": json.dumps(remaining),
+        """), {"id": note_id, "org": user.org_id, "checks": json.dumps(remaining), "increment": int(body.content is not None),
                "content": json.dumps(body.content.model_dump(mode="json", exclude_none=True)
                                      if body.content is not None else note["content"]),
                "status": "ready" if body.confirm else ("needs_check" if remaining else "draft"),
@@ -444,6 +448,8 @@ def send(user, body):
                        for c in batch_view(connection, entry["id"], user.org_id)["children"] if c["status"] == "missing")
         if blocked:
             raise ApiError(409, "NOTE_BATCH_BLOCKED", blocked=blocked)
+        for note in selected:
+            validate_content(note["content"])
         now = datetime.now(KST)
         for note in selected:
             connection.execute(text("UPDATE daily_notes SET status='sent', sent_at=:now WHERE id=:id AND org_id=:org"),

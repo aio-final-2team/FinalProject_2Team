@@ -6,6 +6,7 @@ from uuid import uuid4
 
 from app.core.photos import profile_view
 from app.core.errors import ApiError
+from app.core.note_content import validate_content
 from app.core.consents import require_complete
 from app.core.care import note_content, sync_request_note
 from app.core.constants import CARE_REQUEST_TYPES, LATE_NOTE_REQUEST_NOTICE, NOTE_REQUEST_TYPES
@@ -299,6 +300,9 @@ def patch(user, note_id, body):
         input_in_scope(user, note.input_id)
         if note.status == "sent":
             raise ApiError(409, "INVALID_TRANSITION")
+        if body.version is not None and body.version != note.version:
+            raise ApiError(409, "CARD_VERSION_CONFLICT", current_version=note.version)
+        validate_content(body.content.model_dump(mode="json") if body.content is not None else note.content)
         if not set(body.resolved_checks).issubset({c["id"] for c in note.open_checks}):
             # 저장된 확인 항목과 대조해야 아는 조건이라 형식 오류(422)가 아니라 서버 검사(409)다(API 설계 4.1)
             raise ApiError(409, "INVALID_TRANSITION", open_checks=note.open_checks)
@@ -310,6 +314,7 @@ def patch(user, note_id, body):
         if body.content is not None:
             _check_sources(user, body.content, note.child_id)
             note.content = body.content.model_dump(exclude_none=True)
+            note.version += 1
         note.open_checks = remaining
         note.status = "needs_check" if remaining else "draft"
         note.confirmed_at = note.confirmed_by = None
@@ -405,6 +410,8 @@ def send(user, body):
                            for c in batch_view(entry.id, user.org_id)["children"] if c["status"] == "missing")
         if blocked:
             raise ApiError(409, "NOTE_BATCH_BLOCKED", blocked=blocked)
+        for note in selected:
+            validate_content(note.content)
         for note in selected:
             note.status, note.sent_at = "sent", store.now()
             record(note, "daily_note_sent", actor_id=user.id, from_status="ready")

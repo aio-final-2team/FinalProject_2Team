@@ -1,10 +1,12 @@
 """원장이 원을 열고 반·선생님·원아 명단을 준비해요."""
 
+from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query, Response
 
 from app import backend
+from app.api.schemas.base import NulFreeString
 from app.api.routes.auth import account_login
 from app.api.schemas.auth import LoginOut
 from app.api.schemas.common import errors
@@ -19,7 +21,8 @@ router = APIRouter(tags=["가입·원 명단"])
 
 
 @router.get("/directory/orgs", response_model=DirectoryList, responses=errors(401, 422))
-def directory(q: str = Query("", max_length=100), region: str = Query("", max_length=100),
+def directory(q: Annotated[NulFreeString, Query(max_length=100)] = "",
+              region: Annotated[NulFreeString, Query(max_length=100)] = "",
               limit: int = Query(20, ge=1, le=20), account: CurrentAccount = Depends(current_account)):
     return {"items": backend.onboarding.directory(q.strip(), region.strip(), limit)}
 

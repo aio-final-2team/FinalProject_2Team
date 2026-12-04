@@ -4,7 +4,9 @@ from datetime import date, datetime
 from typing import Literal
 from uuid import UUID
 
-from pydantic import BaseModel, Field
+from pydantic import Field
+
+from app.api.schemas.base import BaseModel
 
 from app.api.schemas.common import Page, Period
 from app.api.schemas.requests import (MessageOut, RequestIntent, RequestStatus, RequestType, SourceOut, BookingOut,
@@ -343,6 +345,9 @@ class OpenCheck(BaseModel):
 
 
 class NoteLineOut(NoteLine):
+    # 지난 판의 빈 줄도 읽어서 고칠 수 있어요. 쓰기는 NoteLine이 검사해요.
+    validate_nonblank = False
+    value: str
     request_status: RequestStatus | None = Field(default=None, description="투약·귀가 출처 요청의 현재 상태(읽기 전용)")
 
 
@@ -379,7 +384,7 @@ class NoteView(BaseModel):
     open_checks: list[OpenCheck]
     confirmed_at: datetime | None
     sent_at: datetime | None
-    version: int = Field(ge=1, description="정정용 판. 정정 성공마다 1 증가해요")
+    version: int = Field(ge=1, description="내용 저장·정정 성공마다 1 증가해요")
     corrected_at: datetime | None
     supplies_checked_at: datetime | None = None
     replies: list[NoteReply] = Field(default_factory=list)

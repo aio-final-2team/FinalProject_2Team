@@ -3,7 +3,9 @@
 from datetime import date
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, StringConstraints
+from pydantic import ConfigDict, StringConstraints
+
+from app.api.schemas.base import BaseModel
 from typing import Annotated
 
 

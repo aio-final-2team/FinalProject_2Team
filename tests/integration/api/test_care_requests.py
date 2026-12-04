@@ -989,3 +989,14 @@ def test_pending_medication_is_counted_for_staff_but_never_blocks_sending(client
     for action in ("confirm", "complete"):
         assert decide(client, teacher, rid, action).status_code == 200
     assert pending() == before
+
+
+@pytest.mark.parametrize("kind,field", [("pickup", "pickup_name"), ("medication", "medication_name")])
+def test_parent_stale_care_copy_describes_request_without_guessing_actor(client, parent, kind, field):
+    rid = create(client, parent, kind).json()["request"]["id"]
+    path = f"{BASE}/requests/{rid}/care"
+    body = {"version": 1, field: "[TEST] 보호자가 고침"}
+    assert client.patch(path, headers=parent, json=body).status_code == 200
+    response = client.patch(path, headers=parent, json=body)
+    err(response, 409, "CARD_VERSION_CONFLICT")
+    assert response.json()["error"]["message"] == "요청 내용이 바뀌었어요. 최신 내용을 확인하고 다시 고쳐 주세요."

@@ -10882,6 +10882,7 @@ components:
           items:
             $ref: '#/components/schemas/NoteLine'
           type: array
+          minItems: 1
           title: Items
       type: object
       required:
@@ -10975,6 +10976,7 @@ components:
           title: Label
         value:
           type: string
+          minLength: 1
           title: Value
         source:
           $ref: '#/components/schemas/NoteSource'
@@ -11107,7 +11109,7 @@ components:
           type: integer
           minimum: 1.0
           title: Version
-          description: 정정용 판. 정정 성공마다 1 증가해요
+          description: 내용 저장·정정 성공마다 1 증가해요
         corrected_at:
           anyOf:
           - type: string
@@ -11150,6 +11152,13 @@ components:
       title: NoteListItem
     NotePatchIn:
       properties:
+        version:
+          anyOf:
+          - type: integer
+            minimum: 1.0
+          - type: 'null'
+          title: Version
+          description: 조회한 note.version. 보내면 현재 판과 비교해요
         content:
           anyOf:
           - $ref: '#/components/schemas/NoteContent'
@@ -11348,7 +11357,7 @@ components:
           type: integer
           minimum: 1.0
           title: Version
-          description: 정정용 판. 정정 성공마다 1 증가해요
+          description: 내용 저장·정정 성공마다 1 증가해요
         corrected_at:
           anyOf:
           - type: string

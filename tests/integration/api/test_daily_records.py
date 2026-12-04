@@ -121,11 +121,10 @@ def test_daily_records_draft_fallback_explicit_priority_and_regeneration(client,
     removed = create(client, teacher, body="[TEST] 삭제한 기록")
     assert client.delete(BASE+f"/records/{removed['id']}", headers=teacher).status_code == 204
     create(client, teacher, child_id=str(seed.demo_id("503")), body="[TEST] 서버 글")
-    create(client, teacher, child_id=str(seed.demo_id("5401")), body="[TEST] 빈 메모보다 후순위")
+    create(client, teacher, child_id=str(seed.demo_id("5401")), body="[TEST] 생략한 메모의 관찰")
     response = client.post(BASE+"/daily-notes/drafts", headers=teacher, json={
         "classroom_id": str(seed.CLASS_STAR), "note_date": first["note_date"], "activities": "[TEST] 산책",
-        "supplies": "", "child_memos": [{"child_id": str(seed.demo_id("503")), "memo": "[TEST] 직접 쓴 글"},
-                                       {"child_id": str(seed.demo_id("5401")), "memo": " "}]})
+        "supplies": "", "child_memos": [{"child_id": str(seed.demo_id("503")), "memo": "[TEST] 직접 쓴 글"}]})
     assert response.status_code == 202 and set(response.json()) == {"input_id", "draft_status", "error"}
     def memos():
         notes = client.get(BASE+"/daily-notes", headers=teacher,
@@ -134,7 +133,31 @@ def test_daily_records_draft_fallback_explicit_priority_and_regeneration(client,
     result = memos()
     assert result[str(seed.CHILD)] == ["[TEST] 먼저 관찰\n[TEST] 나중 관찰"]
     assert result[str(seed.demo_id("503"))] == ["[TEST] 직접 쓴 글"]
-    assert result[str(seed.demo_id("5401"))] == [] and result[str(seed.demo_id("5402"))] == []
+    assert result[str(seed.demo_id("5401"))] == ["[TEST] 생략한 메모의 관찰"]
+    assert result[str(seed.demo_id("5402"))] == []
     create(client, teacher, body="[TEST] 추가 관찰")
     assert client.post(BASE+f"/daily-notes/drafts/{response.json()['input_id']}/regenerate", headers=teacher).status_code == 202
     assert memos()[str(seed.CHILD)] == ["[TEST] 먼저 관찰\n[TEST] 나중 관찰\n[TEST] 추가 관찰"]
+
+
+@pytest.mark.parametrize("body", [" \n\t\u3000", "[TEST] 보이지 않는\x00글"])
+def test_record_rejects_empty_or_nul_without_writing(client, teacher, body):
+    err(client.post(URL, headers=teacher, json={"child_id": str(seed.CHILD), "body": body}),
+        422, "VALIDATION_FAILED")
+    assert client.get(URL, headers=teacher, params={"date": store.now().date().isoformat()}).json()["items"] == []
+
+
+def test_nul_is_422_across_body_nested_json_and_query_fields(client, teacher, parent):
+    cases = [("post", "/requests", parent, {"client_request_id": "[TEST] nul", "type": "inquiry",
+                                           "child_id": str(seed.CHILD), "body": "[TEST] 글\x00"}),
+             ("patch", f"/children/{seed.CHILD}", teacher, {"display_name": "[TEST] 이\x00름"}),
+             ("post", f"/cards/{uuid4()}/decisions", teacher,
+              {"version": 1, "decision": "edit_approve", "edited_content": {"text": "[TEST] 답\x00"}})]
+    for method, path, headers, body in cases:
+        err(getattr(client, method)(BASE + path, headers=headers, json=body), 422, "VALIDATION_FAILED")
+    from tests.integration.api.test_signup_onboarding import register
+    account = register(client)
+    for path, params in [("/directory/orgs", {"q": "[TEST]\x00"}),
+                         ("/directory/orgs", {"region": "[TEST]\x00"}),
+                         ("/auth/kakao/authorize-url", {"redirect_uri": "https://example.test/\x00"})]:
+        err(client.get(BASE + path, headers=account, params=params), 422, "VALIDATION_FAILED")
