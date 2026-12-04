@@ -41,6 +41,22 @@ def new_card(connection, req, kind, assignee, draft=None):
     return card
 
 
+def open_director_report(connection, req):
+    return connection.execute(text("""
+        SELECT * FROM cards WHERE request_id=:id AND kind='director_report' AND status NOT IN ('done','rejected')
+        ORDER BY created_at,id LIMIT 1
+    """), {"id": req["id"]}).mappings().one_or_none()
+
+
+def escalate_request(connection, req, director, *, reason="risk", draft=None):
+    """요청 행을 잠근 호출자가 처음 접수·새 글의 원장 보고와 알림을 한 번만 만든다."""
+    report = open_director_report(connection, req)
+    if report is None:
+        report = new_card(connection, req, "director_report", director, {"summary": req["body"][:60], **(draft or {})})
+    set_status(connection, req, "escalated", action="escalated", card=report,
+               actor_type="agent", agent_name="supervisor", reason=reason)
+
+
 def draft_outside_lock(initial, first, prefetched):
     """자료·검사 AI(최악 수십 분)를 요청 행 잠금 밖에서 부른다. 저장은 run_request의 짧은 잠금 트랜잭션에서만 한다.
 
@@ -178,9 +194,7 @@ def run_request(request_id, prepared_answer=None, prepared_fields=None):
         record(connection, req, "drafted", card=card, actor_type="agent", agent_name="document")
         repeated = (repeat_count(connection, req) or 0) >= REPEAT_REPORT_AT
         if (high_risk or repeated) and director:
-            report = new_card(connection, req, "director_report", director, {"summary": req["body"][:60], **reason})
-            set_status(connection, req, "escalated", action="escalated", card=report,
-                       actor_type="agent", agent_name="supervisor", reason="risk" if high_risk else "repeat")
+            escalate_request(connection, req, director, reason="risk" if high_risk else "repeat", draft=reason)
         else:
             set_status(connection, req, "awaiting_review", action="checked", card=card,
                        actor_type="agent", agent_name="checker")
