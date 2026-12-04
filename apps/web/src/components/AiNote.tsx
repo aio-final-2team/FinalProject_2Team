@@ -60,7 +60,7 @@ export function EvidenceChip({ children }: { children: ReactNode }) {
 /** 작은 '온' + AI 이름(칩 대신) */
 export function AiName({ children, motion = "curious" }: { children: ReactNode; motion?: Motion }) {
   return (
-    <span className="inline-flex items-center gap-1 text-caption font-bold text-ink2">
+    <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-caption font-bold text-ink2">
       <SymbolMark motion={motion} className="size-4 shrink-0" />
       {children}
     </span>

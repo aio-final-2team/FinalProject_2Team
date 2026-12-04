@@ -17,14 +17,16 @@ import { useToast } from "@/components/Toast";
 import { useAllCards } from "@/api/cards";
 import { NOTE_STATUS, checkTitle, dateLabel, itemLabel, nameI, noMd, todayKST, type ActivityItem, type DailyNote, type NoteItem } from "@/domain/notes";
 import { NotePhotos } from "./NotePhotos";
-import { ActivityCard } from "./compose/ActivityCard";
-import { CoverCard } from "./compose/CoverCard";
+import { PickCard } from "./compose/PickCard";
+import { useSuggestActivities } from "./compose/useSuggest";
+import { useClassPhotos } from "@/api/classPhotos";
+import { AuthPhoto } from "@/components/AuthPhoto";
 import { PhotosCard } from "./compose/PhotosCard";
-import { Fold, StepCard } from "./compose/ui";
+import { StepCard } from "./compose/ui";
 import { useCareRequests } from "@/api/care";
 import { SHOW_OPTIONAL_FEATURES } from "@/config/features";
 import { RecordSheet } from "@/features/records/RecordSheet";
-import { AiLine, AiName, AiStatus } from "@/components/AiNote";
+import { AiLine, AiName, AiStatus, EvidenceChip } from "@/components/AiNote";
 import { useMemories } from "@/api/memory";
 import { useRecords } from "@/features/records/store";
 
@@ -130,28 +132,38 @@ function Compose({ onStarted }: { onStarted: (id: string) => void }) {
   const { records, memoOf } = useRecords(cid, date);
   const create = useCreateDraft();
   const saved = useMemo(() => loadCompose(cid, date), [cid, date]);
-  const [activities, setActivities] = useState(saved.activities);
-  const [activityItems, setActivityItems] = useState(saved.activityItems ?? []);
+  const [manual, setManual] = useState(saved.activities);
+  const [items, setItems] = useState<ActivityItem[]>(saved.activityItems ?? []);
   const [supplies, setSupplies] = useState(saved.supplies);
+  const [prepOpen, setPrepOpen] = useState(!!saved.supplies);
   const [photoIds, setPhotoIds] = useState<string[]>([]);
+  /* 12/04 시안 흐름: 1 오늘 모인 자료 → 2 사진 AI 후보·대표 사진 → 3 확정·나눠 쓰기 */
+  const [stage, setStage] = useState<"gather" | "pick" | "confirm">(saved.activityItems?.length ? "confirm" : "gather");
   /* 적는 대로 이 기기에 임시 저장해서, 다른 화면에 다녀와도 내용이 남는다 */
-  useEffect(() => { saveCompose(cid, date, { activities, supplies, activityItems }); }, [cid, date, activities, supplies, activityItems]);
+  useEffect(() => { saveCompose(cid, date, { activities: manual, supplies, activityItems: items }); }, [cid, date, manual, supplies, items]);
   const [err, setErr] = useState("");
+  const { day } = useClassPhotos(cid, date);
+  const suggest = useSuggestActivities(cid, date, manual);
+  const cands = suggest.data?.activities ?? [];
+  const families = kids.data?.length ?? 0;
   const recorded = (kids.data ?? []).filter((k) => records[k.id]?.length);
+  const care = useCareRequests(cid).data ?? [];
+  /* 알림장에는 그날 접수된 요청만 들어간다(서버). 목록에 접수 시각이 없어서 지금은 updated_at의 한국 날짜로 가린다 */
+  const kstDay = (iso: string) => new Date(new Date(iso).getTime() + 9 * 3_600_000).toISOString().slice(0, 10);
+  const careToday = care.filter((r) => r.status !== "rejected" && kstDay(r.created_at ?? r.updated_at) === date);
+  /* 기억 AI가 저장하고 선생님이 확정한 말투. 서버가 알림장 자료 AI에 함께 넘긴다(runner load_tones, 최근 8개). 반영 여부는 서버 기록이 없어 말하지 않는다 */
+  const tones = Math.min(8, (useMemories().data ?? []).filter((m) => m.kind === "tone" && m.confirm_status === "confirmed").length);
+  const cover = items.find((i) => i.cover_photo_id)?.cover_photo_id;
+  const coverPhoto = day.data?.items.find((p) => p.id === cover);
+  const usable = SHOW_OPTIONAL_FEATURES ? photoIds : [];
+  const field = "w-full rounded-md border-[1.5px] border-line bg-card px-3 text-body outline-none focus:border-accent focus:shadow-[0_0_0_3px_var(--tint)]";
 
+  const find = () => { setErr(""); suggest.mutate(usable, { onSuccess: (r) => { if (r.activities.length) setStage("pick"); } }); };
   const submit = () => {
-    const manual = activities.trim();
-    if (!manual && !activityItems.length) {
+    const text = manual.trim();
+    if (!items.length && !text) {
       setErr("오늘 반 활동을 한 줄 이상 적어 주세요. 모든 아이 초안의 첫 문장이 돼요.");
-      document.getElementById("note-activities")?.focus();
-      return;
-    }
-    if (activityItems.some(item => !item.text.trim())) {
-      setErr("내용이 빈 활동이 있어요. 내용을 적거나 활동을 빼 주세요.");
-      return;
-    }
-    if (activityItems.length && manual && (activityItems.length >= 6 || Array.from(manual).length > 500)) {
-      setErr("직접 적은 글은 500자까지, 사진에서 고른 활동과 합쳐 6개까지 담을 수 있어요.");
+      setStage("gather");
       return;
     }
     setErr("");
@@ -159,79 +171,102 @@ function Compose({ onStarted }: { onStarted: (id: string) => void }) {
       {
         classroom_id: cid,
         note_date: date,
-        activities: activityItems.length ? null : manual,
-        ...(activityItems.length ? { activity_items: [
-          ...activityItems.map(({ check_note: _checkNote, ...item }) => ({ ...item, text: item.text.trim() })),
-          ...(manual ? [{ title: "직접 적은 반 활동", text: manual, sources: ["teacher" as const], confirmed: true, cover_photo_id: null, photo_ids: [] } satisfies ActivityItem] : []),
-        ] } : {}),
+        /* 사진 AI 후보를 확정했으면 그 활동들로, 아니면 선생님이 적은 한 줄로 쓴다. 한 줄은 후보를 찾을 때 사진 AI에게 이미 넘겼다 */
+        activities: items.length ? null : text,
+        ...(items.length ? { activity_items: items.map(({ check_note: _checkNote, ...item }) => ({ ...item, text: item.text.trim() })) } : {}),
         supplies: supplies.trim(),
         child_memos: recorded.map((k) => ({ child_id: k.id, memo: memoOf(k.id) })).filter((m) => m.memo),
       },
       { onSuccess: (job) => { saveInputId(cid, date, job.input_id); clearCompose(cid, date); onStarted(job.input_id); }, onError: (e) => setErr(e instanceof ApiError ? e.message : "초안 만들기를 시작하지 못했어요. 잠시 뒤 다시 눌러 주세요.") },
     );
   };
-  const field = "w-full rounded-md border-[1.5px] bg-card px-3 text-body outline-none focus:border-accent focus:shadow-[0_0_0_3px_var(--tint)]";
 
-  const noActivity = !activities.trim() && activityItems.length === 0;
-  const hasPhotos = photoIds.length > 0;
-  const hasCover = activityItems.some((i) => i.cover_photo_id);
-  const stepDone = [hasPhotos, !noActivity, hasCover, !!supplies.trim()];
-  /* 마지막으로 만진 단계. 처음엔 아직 안 끝난 첫 단계 */
-  const order = SHOW_OPTIONAL_FEATURES ? [0, 1, 3] : [1, 3];
-  const [active, setActive] = useState(() => order.find((i) => !stepDone[i]) ?? order[order.length - 1]);
-  const manualCount = activities.trim() ? 1 : 0;
-  const care = useCareRequests(cid).data ?? [];
-  /* 알림장에는 그날 접수된 요청만 들어간다(서버). 11/18 시드처럼 오래된 요청은 세지 않는다.
-     목록에 접수 시각이 없어서 지금은 updated_at의 한국 날짜로 가린다 */
-  const kstDay = (iso: string) => new Date(new Date(iso).getTime() + 9 * 3_600_000).toISOString().slice(0, 10);
-  const careToday = care.filter((r) => r.status !== "rejected" && kstDay(r.created_at ?? r.updated_at) === date).length;
-  const [infoOpen, setInfoOpen] = useState(false);
-  const [prepOpen, setPrepOpen] = useState(false);
-  /* 기억 AI가 저장하고 선생님이 확정한 말투. 서버가 알림장 자료 AI에 함께 넘긴다(runner load_tones). 반영 여부는 서버 기록이 없어 말하지 않는다 */
-  const tones = Math.min(8, (useMemories().data ?? []).filter((m) => m.kind === "tone" && m.confirm_status === "confirmed").length); /* 서버는 최근 8개까지 넘긴다(TONE_READ_LIMIT) */
+  if (stage === "pick" && cands.length)
+    return (
+      <Frame title="오늘 알림장 만들기">
+        <PickCard cid={cid} date={date} cands={cands} families={families} initial={items} onBack={() => setStage("gather")} onConfirm={(v) => { setItems(v); setStage("confirm"); }} />
+      </Frame>
+    );
 
+  if (stage === "confirm")
+    return (
+      <Frame title="오늘 알림장 만들기">
+        <button type="button" onClick={() => setStage(cands.length ? "pick" : "gather")} className="mt-3 inline-flex h-8 items-center text-footnote font-semibold text-accent-ink">{cands.length ? "‹ 활동 다시 고르기" : "‹ 오늘 모인 자료"}</button>
+        <StepCard id="step-confirmed" title="확정한 활동" tag={`${items.length || 1}`} tone="ok">
+          <ul>
+            {(items.length ? items : [{ title: "반 활동", text: manual }]).map((it, i) => (
+              <li key={i} className="flex gap-2 border-t border-sep py-2.5 text-callout first:border-t-0">
+                <span className="w-20 shrink-0 text-footnote text-ink2">{it.title}</span>
+                <span className="min-w-0 flex-1 text-pretty">{it.text}</span>
+              </li>
+            ))}
+            {coverPhoto && (
+              <li className="flex items-center gap-2 border-t border-sep py-2.5 text-callout">
+                <span className="w-20 shrink-0 text-footnote text-ink2">대표 사진</span>
+                <AuthPhoto photo={coverPhoto} alt="" className="size-10 rounded-md" />
+                <span className="text-footnote text-ink2">{families}가정 공통</span>
+              </li>
+            )}
+          </ul>
+        </StepCard>
+        <StepCard id="step-split" title="이렇게 나눠 써요">
+          <ul>
+            <li className="flex gap-2.5 py-2.5"><AiName>자료 AI</AiName><span className="text-callout text-pretty">확정한 활동 글 {items.length || 1}개와 아이별 메모 {recorded.length}명으로 아이마다 문장을 써요.</span></li>
+            {tones > 0 && <li className="flex gap-2.5 border-t border-sep py-2.5"><AiName>기억 AI</AiName><span className="text-callout text-pretty">선생님이 선호하는 표현 방식을 추출하고 저장해요. 저장된 말투 {tones}개를 자료 AI가 함께 받아요.</span></li>}
+            <li className="flex gap-2.5 border-t border-sep py-2.5"><EvidenceChip>그대로</EvidenceChip><span className="text-callout text-pretty">식단 줄은 식단표, 투약·귀가 줄은 보호자 요청 {careToday.length}건 그대로 넣어요. AI가 쓰지 않아요.</span></li>
+            {coverPhoto && <li className="flex gap-2.5 border-t border-sep py-2.5"><EvidenceChip>대표 사진</EvidenceChip><span className="text-callout text-pretty">알림장에 붙기만 해요. 자료 AI에는 가지 않아요.</span></li>}
+          </ul>
+        </StepCard>
+        {/* 준비물은 선택 입력이라 '+ 준비물 추가'로 접는다(v2 결정) */}
+        {prepOpen ? (
+          <StepCard id="step-prep" title="가정에서 준비할 것" tag="선택">
+            <input autoFocus value={supplies} maxLength={2000} onChange={(e) => setSupplies(e.target.value)} placeholder="예: 11/27(금) 김장 체험: 앞치마, 팔토시" className={`${field} h-12`} />
+          </StepCard>
+        ) : (
+          <button type="button" onClick={() => setPrepOpen(true)} className="mt-3 flex w-full items-center rounded-[22px] bg-card px-3.5 py-3 text-left text-callout font-semibold text-accent-ink shadow-card active:scale-[.99]">+ 준비물 추가</button>
+        )}
+        {err && <p role="alert" className="mt-2 text-footnote font-medium text-danger">{err}</p>}
+        <Dock>
+          <p className="text-center text-footnote font-semibold text-ink2">관찰 기록 {recorded.length}명 · 식단표 · 투약·귀가 요청 {careToday.length}건이 함께 들어가요</p>
+          <PrimaryButton onClick={submit} loading={create.isPending}>아이별 초안 만들기</PrimaryButton>
+        </Dock>
+      </Frame>
+    );
+
+  const noPhotos = usable.length === 0;
+  const row = "flex min-h-11 items-center gap-2 border-t border-sep py-2.5 text-callout first:border-t-0";
   return (
     <Frame title="오늘 알림장 만들기">
-      {SHOW_OPTIONAL_FEATURES && (
-        <Fold id="step-photos" done={hasPhotos} active={active === 0} onActive={() => setActive(0)} summary={`오늘 사진 ${photoIds.length}장`}>
-          <PhotosCard cid={cid} date={date} picked={photoIds} onPick={setPhotoIds} />
-        </Fold>
-      )}
-      <Fold id="step-activity" done={!noActivity} active={active === 1} onActive={() => setActive(1)} summary={`오늘 활동 ${activityItems.length + manualCount}개`}>
-        <ActivityCard cid={cid} date={date} photoIds={photoIds} items={activityItems} setItems={setActivityItems} manual={activities} setManual={setActivities} error={err} />
-        {/* 대표 사진은 별도 단계가 아니라 확정한 활동 바로 옆(03 기준·v2 결정). 활동에 사진이 있을 때만 */}
-        {SHOW_OPTIONAL_FEATURES && activityItems.some((i) => i.photo_ids?.length) && <CoverCard cid={cid} date={date} items={activityItems} setItems={setActivityItems} families={kids.data?.length ?? 0} />}
-      </Fold>
-      {/* 준비물은 선택 입력이라 '+ 준비물 추가'로 접는다(v2 결정) */}
-      {!prepOpen && !supplies.trim() ? (
-        <button type="button" onClick={() => { setPrepOpen(true); setActive(3); }} className="mt-3 flex w-full items-center gap-2 rounded-[22px] bg-card px-3.5 py-3 text-left text-callout font-semibold text-accent-ink shadow-card active:scale-[.99]">+ 준비물 추가</button>
-      ) : (
-      <Fold id="step-prep" done={!!supplies.trim()} active={active === 3} onActive={() => setActive(3)} summary={`준비물 · ${supplies.trim()}`}>
-        <StepCard id="step-prep" title="가정에서 준비할 것" tag="선택">
-          <input value={supplies} maxLength={2000} onChange={(e) => setSupplies(e.target.value)} placeholder="예: 11/27(금) 김장 체험: 앞치마, 팔토시" className={`${field} h-12 border-line`} />
-          {(activities || supplies || activityItems.length > 0) && <p className="mt-1.5 text-caption text-ink2">적은 내용은 이 기기에 임시 저장돼요</p>}
-        </StepCard>
-      </Fold>
-      )}
-
-      {/* 함께 들어가는 것: 버튼 위 한 줄, 누르면 자세히 (12/02 시안 3A) */}
-      <Sheet open={infoOpen} onClose={() => setInfoOpen(false)} title="초안에 함께 들어가요">
-        <AiLine who="자료 AI" to="검사 AI">선생님이 확인한 활동 글과 아이별 메모로 아이마다 문장을 써요.</AiLine>
-        {tones > 0 && <AiLine who="기억 AI" to="자료 AI">선생님이 선호하는 표현 방식을 추출하고 저장해요. 저장된 말투 {tones}개가 함께 전달돼요.</AiLine>}
-        <Link to="/teacher/records" className="flex items-center justify-between rounded-xl bg-g px-3 py-2.5 text-callout">
-          <span><b>관찰 기록 {recorded.length}명</b><span className="block text-footnote text-ink2">기록이 있는 아이의 개별 내용만 선택해서 반영돼요</span></span>
-          <Icon name="chevR" className="size-4 text-ink2" />
+      {SHOW_OPTIONAL_FEATURES && <PhotosCard cid={cid} date={date} picked={photoIds} onPick={setPhotoIds} />}
+      <StepCard id="step-gathered" title="오늘 모인 기록" sub="하루 동안 남긴 기록을 그대로 가져와요. 다시 입력하지 않아도 돼요.">
+        <Link to="/teacher/records" className={row}>
+          <span className="w-20 shrink-0 text-footnote text-ink2">관찰 기록</span>
+          <b className="tabular-nums">{recorded.length}명</b>
+          <span className="min-w-0 flex-1 truncate text-footnote text-ink2">{families > recorded.length ? `${families - recorded.length}명은 아직 없어요` : ""}</span>
+          <Icon name="chevR" className="size-4 shrink-0 text-ink2" />
         </Link>
-        <p className="text-footnote text-ink2">식사 줄은 식단표, 투약·귀가 줄은 보호자 요청 그대로 들어가요. AI가 쓰지 않아요. 투약·귀가는 보내기 전에 선생님이 확인해요.</p>
-      </Sheet>
-
-      <Dock reason={noActivity ? "활동을 적어 주세요" : undefined}>
-        <button type="button" onClick={() => setInfoOpen(true)} className="mb-1.5 w-full text-center text-footnote font-semibold text-ink2">
-          관찰 기록 {recorded.length}명 · 식단표 · 투약·귀가 요청 {careToday}건이 함께 들어가요 ›
-        </button>
-        <PrimaryButton onClick={submit} loading={create.isPending} disabled={noActivity}>
-          아이별 초안 만들기
-        </PrimaryButton>
+        <div className={row}><span className="w-20 shrink-0 text-footnote text-ink2">보호자 요청</span><b>{[careToday.filter((r) => r.type === "medication").length && `투약 ${careToday.filter((r) => r.type === "medication").length}`, careToday.filter((r) => r.type === "pickup").length && `귀가 ${careToday.filter((r) => r.type === "pickup").length}`].filter(Boolean).join(" · ") || "없어요"}</b></div>
+        <div className={row}><span className="w-20 shrink-0 text-footnote text-ink2">식단</span><b>식단표</b></div>
+      </StepCard>
+      <StepCard id="step-line" title={noPhotos ? "오늘 반 활동" : "반 활동 한 줄"} tag={noPhotos ? "필수" : "선택"} tone={noPhotos ? "req" : "plain"} sub={noPhotos ? "오늘 반에서 한 활동을 적어 주세요. 모든 아이 초안의 첫 문장이 돼요." : "사진에 없는 활동이 있으면 적어 주세요. 사진 AI가 함께 참고해요."}>
+        <textarea id="note-activities" aria-label="오늘 반 활동" rows={2} maxLength={2000} value={manual} onChange={(e) => setManual(e.target.value)} placeholder="예: 낙엽을 살펴보고 왕관을 만들었어요" className={`${field} resize-none py-2.5 ${err && !manual.trim() ? "border-danger" : ""}`} />
+      </StepCard>
+      {suggest.isPending && <section className="mt-3 rounded-[22px] bg-card p-3.5 shadow-card"><AiStatus state="running">사진 AI가 사진과 관찰 기록을 보고 활동 글을 찾고 있어요.</AiStatus></section>}
+      {(suggest.isError || (suggest.data && !cands.length)) && (
+        <section role="alert" className="mt-3 rounded-[22px] bg-card p-3.5 shadow-card">
+          <AiStatus state="failed">{suggest.isError ? (suggest.error instanceof ApiError && suggest.error.status === 403 ? suggest.error.message : "지금은 활동을 찾지 못했어요.") : "사진만으로는 활동을 알기 어려웠어요."} 위에 직접 적고 다음으로 가도 돼요.</AiStatus>
+        </section>
+      )}
+      {err && <p role="alert" className="mt-2 text-footnote font-medium text-danger">{err}</p>}
+      <Dock reason={noPhotos && !manual.trim() ? "활동을 적어 주세요" : undefined}>
+        {noPhotos ? (
+          <PrimaryButton disabled={!manual.trim()} onClick={() => setStage("confirm")}>다음</PrimaryButton>
+        ) : (
+          <>
+            <p className="text-center text-footnote font-semibold text-ink2">사진 AI에게 사진 {usable.length}장과 관찰 기록을 넘겨요</p>
+            <PrimaryButton onClick={cands.length ? () => setStage("pick") : find} loading={suggest.isPending}>{cands.length ? `사진 AI 후보 ${cands.length}개 보기` : "사진 속 활동 찾기"}</PrimaryButton>
+          </>
+        )}
       </Dock>
     </Frame>
   );

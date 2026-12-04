@@ -94,15 +94,13 @@ export function PhotosCard({ cid, date, picked, onPick }: { cid: string; date: s
             {upload.isPending && <li aria-busy className="skel aspect-square rounded-xl" />}
           </ul>
           {sorted > 0 && (
-            <AiLine who="사진 정리" to="선생님" className="mt-2.5">사진 속 아이 {sorted}명을 분류했어요.{review.length ? " 선생님이 확인해 주세요." : ""}</AiLine>
+            <AiLine who="사진 정리" to="선생님" className="mt-2.5">사진 속 아이 {sorted}명을 분류했어요. 선생님이 확인해 주세요.</AiLine>
           )}
           <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-            {usable.length > 0 && <Pill tone="ok">정리 끝 · {usable.length}장</Pill>}
             {processing > 0 && <Pill>정리 중 {processing}장</Pill>}
             {blurry > 0 && <Pill>흐린 사진 {blurry}장</Pill>}
             {review.length > 0 && <Pill tone="warn" onClick={() => setSheet(true)}>확인할 얼굴 {review.length} ›</Pill>}
           </div>
-          {usable.length > 0 && <p className="mt-2 text-caption text-ink2">정리된 사진 {picked.length}장으로 활동을 찾아요.{usable.length > MAX_SUGGEST ? " 한 번에 10장까지 써요." : ""} 사진을 누르면 크게 보여요.</p>}
           <div className="mt-1 flex items-center justify-between">
             <label className="inline-flex h-9 cursor-pointer items-center text-footnote font-semibold text-accent-ink">
               사진 더 올리기
