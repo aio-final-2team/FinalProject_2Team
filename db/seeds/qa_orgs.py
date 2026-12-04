@@ -161,7 +161,11 @@ def populate(connection, org, source):
         if table == "class_meetup_slots" and fixed:
             connection.execute(text("UPDATE public.class_meetups SET status='fixed',fixed_slot_id=:slot WHERE id=:id"), fixed)
     photos(connection, org)
-    return {table: len(source[table]) for table in ("users", "children", "documents")}
+    # 가입·초대 중간 상태는 계정이 원 밖 표라 견본 복사 대신 원마다 직접 넣어요.
+    from db.seeds.signup_states import seed_signup_states
+    seed_signup_states(connection, org, password_hash)
+    return {table: connection.scalar(text(f"SELECT count(*) FROM public.{table} WHERE org_id=:org"),
+            {"org": qa_id(tag, seed.ORG)}) for table in ("users", "children", "documents")}
 
 
 def photos(connection, org):
