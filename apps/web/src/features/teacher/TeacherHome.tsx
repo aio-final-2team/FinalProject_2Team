@@ -165,11 +165,11 @@ export function TeacherHome() {
           )}
 
           {/* 활동 중 남기기(12/04 홈 v4·03 기준): 관찰 기록·활동 사진은 필요한 순간에 바로 들어가는 입구. 카드 모양은 기존 사진 카드 그대로 */}
-          <SectionHead title="활동 중 남기기" right="필요한 순간에 짧게 남겨요" />
+          <SectionHead title="활동 중 남기기" right="필요할 때 바로 남겨요" />
           <div className={`grid gap-2.5 ${SHOW_OPTIONAL_FEATURES ? "grid-cols-2" : ""}`}>
             <section aria-label="관찰 기록" className="flex min-h-[214px] min-w-0 flex-col rounded-[26px] bg-[var(--home-t-meal)] p-3.5 sm:p-4">
               <h3 className="font-display text-[17px] font-bold sm:text-headline">관찰 기록</h3>
-              <p className="mt-0.5 text-[12px] leading-snug text-ink2 sm:text-footnote">아이에게 있었던 일을 짧게 남겨요. 보호자에게 바로 보이지 않아요.</p>
+              <p className="mt-0.5 text-[12px] leading-snug text-ink2 sm:text-footnote">아이에게 있었던 일을 짧게 남겨요. 보호자에게는 알림장으로만 가요.</p>
               <b className="mt-2 text-callout tabular-nums">오늘 {recorded}<span className="font-semibold text-ink2">/{total}명</span></b>
               <Link to="/teacher/records" className="mt-auto flex min-h-12 items-center gap-1.5 rounded-2xl bg-[var(--home-chip)] px-2.5 py-2 text-[13px] font-bold active:scale-[.98] sm:text-footnote">
                 <span className="grid size-7 shrink-0 place-items-center rounded-xl bg-card text-accent-ink"><Icon name="write" className="size-4" /></span>
@@ -230,7 +230,9 @@ function PhotoCard({ cid, date }: { cid?: string; date: string }) {
   return (
     <section aria-label="활동 사진" className="relative flex min-h-[214px] min-w-0 flex-col rounded-[26px] bg-[var(--home-t-photo)] p-3.5 sm:p-4">
       <h3 className="font-display text-[17px] font-bold sm:text-headline">활동 사진</h3>
-      <p className="mt-0.5 text-[12px] leading-snug text-ink2 sm:text-footnote">{items.length ? `오늘 ${items.length}장${faces ? ` · 확인 필요 ${faces}` : ""}` : "사진을 등록해 두고, 정리는 나중에 해요"}</p>
+      <p className="mt-0.5 text-[12px] leading-snug text-ink2 sm:text-footnote">활동 사진을 올려 모아 둬요. 알림장에 쓰고 가정에도 보내요.</p>
+      <b className="mt-2 text-callout tabular-nums">오늘 {items.length}장</b>
+      {faces > 0 && <span className="text-caption font-semibold text-lav">확인할 얼굴 {faces}</span>}
       {items.length > 0 && (
         <ul className="mt-2 flex gap-1.5" aria-label="오늘 등록한 사진">
           {items.slice(0, 3).map((p, i) => (
