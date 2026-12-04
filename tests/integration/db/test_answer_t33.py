@@ -277,6 +277,11 @@ def test_check_limit_card_keeps_draft_and_only_edited_text_goes_out(db_client, s
     url = f"/api/v1/cards/{card['id']}/decisions"
     blocked = db_client.post(url, headers=teacher_headers(), json={"version": card["version"], "decision": "approve"})
     assert blocked.status_code == 409 and blocked.json()["error"]["code"] == "INVALID_TRANSITION", blocked.text
+    # 화면은 글이 있으면 늘 edit_approve로 보낸다. 글을 안 고쳤으면(앞뒤 공백만 달라도) 그대로 승인과 같이 막힌다.
+    unchanged = db_client.post(url, headers=teacher_headers(), json={
+        "version": card["version"], "decision": "edit_approve",
+        "edited_content": {"text": " [TEST] 겨울방학은 12월 24일부터예요. "}})
+    assert unchanged.status_code == 409 and unchanged.json()["error"]["code"] == "INVALID_TRANSITION", unchanged.text
     sent = db_client.post(url, headers=teacher_headers(), json={
         "version": card["version"], "decision": "edit_approve",
         "edited_content": {"text": "[TEST] 겨울방학은 12월 24일부터 1월 2일까지예요."}})

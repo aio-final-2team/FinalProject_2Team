@@ -346,6 +346,10 @@ def draft_answer(question: str, search, writer=None, checker=None, *, memories=(
         if misquoted and attempt < MAX_REWRITES:
             issues = [REQUOTE]
             continue
+        if misquoted and not draft["conflict"]:
+            # 마지막 시도까지 인용이 안 맞으면(부분 답변의 fact 인용 포함) 검사로 보내지 않고 초안 없는 카드로 넘긴다.
+            draft = {**draft, "text": NO_ANSWER, "evidence": [], "no_evidence": True, "partial": False,
+                     "facts": [], "unanswered": []}
         if (draft["no_evidence"] and not draft["partial"]) or draft["conflict"]:
             problem = ("자료끼리 내용이 달라요." if draft["conflict"]
                        else MISQUOTED if misquoted else "자료에서 근거를 찾지 못했어요.")

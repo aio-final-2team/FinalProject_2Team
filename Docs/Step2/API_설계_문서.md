@@ -617,7 +617,7 @@ X-Request-ID: 0e7d4a51-2c3b-4f6e-9a18-5b7c9d0e1f23
 | `decision` | 카드 | 요청 | 이력(`events.action`) | 알림 |
 | --- | --- | --- | --- | --- |
 | `approve`·`edit_approve` | `approved` → 발송 뒤 `done` | `approved` → `sent_or_booked` | `approved`, `sent` | 학부모 `sent_or_booked` |
-| `reject` | `rejected`, 같은 요청에 새 초안 카드가 생김. 회신 카드(`reply_draft`)를 거절했다면 새 카드에는 초안 문장도 검사 결과도 없다. 그래서 그대로 `approve`하면 409 `INVALID_TRANSITION`이 나고, 담임이 직접 쓴 글을 `edit_approve`로 보내야 한다. 검사 AI를 못 넘은 초안(`check_result.passed=false`)도 글이 남아 있지만 그대로 `approve`하면 같은 409이고, 담임이 지적을 보고 고친 글만 `edit_approve`로 나간다 | `awaiting_review` → `assigned`, 새 초안이 나오면 다시 `awaiting_review` | `rejected` | 없음(이유는 기억 AI의 재료로 씀) |
+| `reject` | `rejected`, 같은 요청에 새 초안 카드가 생김. 회신 카드(`reply_draft`)를 거절했다면 새 카드에는 초안 문장도 검사 결과도 없다. 그래서 그대로 `approve`하면 409 `INVALID_TRANSITION`이 나고, 담임이 직접 쓴 글을 `edit_approve`로 보내야 한다. 검사 AI를 못 넘은 초안(`check_result.passed=false`)도 글이 남아 있지만 그대로 `approve`하면 같은 409이고, 담임이 지적을 보고 고친 글만 `edit_approve`로 나간다. 글을 고치지 않은 `edit_approve`(`edited_content.text`가 초안 글과 같음, 앞뒤 공백 무시)도 같은 409다 | `awaiting_review` → `assigned`, 새 초안이 나오면 다시 `awaiting_review` | `rejected` | 없음(이유는 기억 AI의 재료로 씀) |
 | `hold` | `on_hold` + `hold_until` | `on_hold`(상담 원장 보고는 그대로) | `held` | 학부모 `on_hold`(예정일만; 상담 원장 보고는 없음) |
 | `resume` | `pending` | `on_hold` → `awaiting_review`(상담 원장 보고는 그대로) | `resumed` | 없음 |
 | `dismiss` | `rejected`, 상담이면 체크한 후보도 `discarded` | `rejected` | `dismissed` | 학부모 `rejected` |
@@ -3504,4 +3504,4 @@ MVP 설정값은 서버 설정(`.env`)으로 관리한다. `.env.example`에는 
 | v0.22.2 | 2026-12-02 | [제안] Y-204 로그인 유지 API 137·3.66와 재발급 토큰·만료 필드, 기본 30일 연장·판 검사·401 재시도·앱 재시작 복원·로그아웃 한계를 더함. 활성 API 135개(DB 연결 36·제안 99) | 태웅 |
 | v0.22.3 | 2026-12-03 | [제안] 3.65 활동 글 제안 응답에 `activities[].check_note`(선생님만 보는 확인 안내, 1~200자 또는 null)를 더했어요. `text`는 학부모 알림장에 그대로 가는 문장만 담고, 확인 안 된 후보에는 안내가 항상 있어요(모델이 비우면 서버 기본 안내). 초안에 저장하는 반 활동 글(`activities`)은 activity_items의 `text`만 줄바꿈으로 잇고 앞의 "제목: "은 넣지 않아요(학부모 '오늘 하루'에 글만). 요청 모양·DB는 그대로예요. |
 | v0.22.4 | 2026-12-03 | [제안] 35번 `GET /care-requests` 항목에 접수 시각 `created_at`을 더함. 알림장 만들기 화면이 '그날 접수된 투약·귀가 요청'을 서버와 같은 기준으로 세는 데 씀. 기존 칸은 그대로 | 태웅 |
-| v0.22.5 | 2026-12-03 | [제안] 검사만 못 넘은 문의·민원 답변 초안을 지우지 않음(5.7): 검사 한도·검사 실패 인계 카드와 새 글 재초안에 `draft.text` + `check_result.passed=false`·지적이 같이 감. 그런 카드는 그대로 `approve`하면 409 `INVALID_TRANSITION`, 고친 글 `edit_approve`만 발송(3.3). 인용 불일치는 협업 그래프에서도 다시 쓰게 하고 끝까지 안 맞으면 지적 문구를 사실대로. 3분을 넘겨 온 초안은 손대지 않은 빈 카드일 때만 채움(6.1). 교직원 질문은 검사만 못 넘은 답에 안내 한 줄을 붙여 줌. 응답 모양·OpenAPI는 그대로 | 태웅 |
+| v0.22.5 | 2026-12-03 | [제안] 검사만 못 넘은 문의·민원 답변 초안을 지우지 않음(5.7): 검사 한도·검사 실패 인계 카드와 새 글 재초안에 `draft.text` + `check_result.passed=false`·지적이 같이 감. 그런 카드는 그대로 `approve`하거나 글을 안 고친 채 `edit_approve`하면 409 `INVALID_TRANSITION`, 고친 글만 발송(3.3). 인용 불일치는 협업 그래프에서도 다시 쓰게 하고, 마지막 시도까지 안 맞으면(부분 답변의 근거 인용 포함) 검사로 보내지 않고 초안 없는 카드로 넘기며 지적 문구를 사실대로. 3분을 넘겨 온 초안은 손대지 않은 빈 카드일 때만 채움(6.1). 교직원 질문은 검사만 못 넘은 답에 안내 한 줄을 붙여 줌. 응답 모양·OpenAPI는 그대로 | 태웅 |

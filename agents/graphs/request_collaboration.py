@@ -78,6 +78,8 @@ def build_graph(checkpointer, route_request, prepare_card, card_status,
         # 근거는 있다고 했는데 인용문이 글자 그대로가 아니면, 남은 횟수 안에서 다시 쓰게 한다(문의 답변 그래프와 같은 규칙).
         if state.get("draft_misquoted") and state.get("attempt", 0) < MAX_REWRITES:
             return "return_to_document"
+        if state.get("draft_misquoted"):  # 마지막 시도까지 인용이 안 맞으면 검사로 보내지 않는다
+            return "handoff"
         return "handoff" if ((state.get("draft_no_evidence") and not state.get("draft_partial"))
                              or state.get("draft_conflict")) else "checker"
 
@@ -147,19 +149,22 @@ def build_graph(checkpointer, route_request, prepare_card, card_status,
                 reason = "search_failed"
             elif state.get("draft_conflict"):
                 reason = "conflict"
+            elif state.get("draft_misquoted"):
+                reason = "misquoted"
             elif state.get("draft_no_evidence"):
-                reason = "misquoted" if state.get("draft_misquoted") else "no_evidence"
+                reason = "no_evidence"
             else:
                 reason = "check_limit"
-        if draft and (state.get("draft_no_evidence") or state.get("draft_conflict")):
+        if draft and (state.get("draft_no_evidence") or state.get("draft_conflict") or reason == "misquoted"):
             problem = ("자료끼리 내용이 달라요." if state.get("draft_conflict")
                        else MISQUOTED if reason == "misquoted" else "자료에서 근거를 찾지 못했어요.")
             issues = [{"field": "출처", "problem": problem}]
         # 검사만 못 넘은 초안(검사 한도·검사 실패)은 지우지 않는다. 담임이 지적을 보고 고쳐서 보낸다.
         text = kept_text(draft, issues) if reason in ("check_limit", "check_failed") else ""
-        work["answer"] = {"text": text, "evidence": draft.get("evidence", []),
-                          "no_evidence": draft.get("no_evidence", True),
-                          "partial": draft.get("partial", False),
+        misquoted = reason == "misquoted"  # 인용이 끝까지 안 맞은 글은 근거로 쓰지 않는다(초안 없는 카드)
+        work["answer"] = {"text": text, "evidence": [] if misquoted else draft.get("evidence", []),
+                          "no_evidence": True if misquoted else draft.get("no_evidence", True),
+                          "partial": False if misquoted else draft.get("partial", False),
                           "handoff": True, "conflict": draft.get("conflict", False),
                           "check_result": {"passed": False, "issues": issues,
                                            "attempt": state.get("attempt", 0) + 1,

@@ -432,6 +432,20 @@ def test_misquote_every_time_ends_as_no_evidence():
     assert result["check_result"]["issues"][0]["problem"] == "인용문이 자료와 글자 그대로 맞지 않았어요."
 
 
+def test_partial_fact_misquote_every_time_is_not_sent_to_the_checker():
+    # 영민 리뷰(12/03): 전체 인용은 맞고 부분 답변의 fact 인용만 틀리면, 마지막 시도에서 검사로 넘어가 통과할 수 있었다.
+    answer = {"text": "37.5℃ 이상이면 쉬어요.\n[TEST] 현금 5만원을 가져와요.",
+              "evidence": [{"chunk_id": 2, "quote": "아침 체온이 37.5℃ 이상이면 등원하지 않습니다."}],
+              "facts": [{"text": "37.5℃ 이상이면 쉬어요.", "evidence": [{"chunk_id": 2, "quote": "[TEST] 없는 인용"}]}],
+              "no_evidence": False, "conflict": False, "partial": True, "unanswered": ["준비물"]}
+    writer, checker = Writers(answer), Checker()
+    result = draft_answer("열이 나면", lambda t, q: [LINES] if t == "policy" else [], writer, checker)
+    assert writer.calls == 3 and checker.calls == 0
+    assert result["no_evidence"] and result["text"] == NO_ANSWER and result["evidence"] == []
+    assert result["check_result"]["passed"] is False
+    assert result["check_result"]["issues"][0]["problem"] == "인용문이 자료와 글자 그대로 맞지 않았어요."
+
+
 def test_model_saying_no_evidence_is_not_asked_again():
     writer = Writers({"text": "", "evidence": [], "no_evidence": True, "conflict": False})
     result = draft_answer("열이 나면", lambda t, q: [LINES] if t == "policy" else [], writer, Checker())

@@ -121,6 +121,18 @@ def test_misquote_every_time_hands_off_with_the_real_reason():
         {"field": "출처", "problem": "인용문이 자료와 글자 그대로 맞지 않았어요."}]
 
 
+def test_partial_fact_misquote_every_time_hands_off_without_draft():
+    # 전체 evidence 인용은 맞아 no_evidence=False인데 부분 fact 인용이 틀린 글(영민 리뷰 12/03 재현)
+    draft = {**GOOD_DRAFT, "text": "[TEST] 준비물은 앞치마와 현금 5만원이에요.", "misquoted": True}
+    calls = []
+    state, answer = captured_answer(write=lambda _: calls.append(1) or {"draft": dict(draft)},
+                                    check=lambda _: pytest.fail("인용이 안 맞는 글은 검사로 가지 않아요"))
+    assert len(calls) == 3 and state["handoff_reason"] == "misquoted"
+    assert answer["text"] == "" and answer["no_evidence"] and answer["evidence"] == []
+    assert answer["check_result"]["issues"] == [
+        {"field": "출처", "problem": "인용문이 자료와 글자 그대로 맞지 않았어요."}]
+
+
 @pytest.mark.parametrize("reply", ["ok", {"passed": "true", "issues": []},
                                           {"passed": True, "issues": ["문제"]}])
 def test_malformed_checker_callback_hands_off_instead_of_passing(reply):
