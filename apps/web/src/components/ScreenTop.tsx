@@ -18,8 +18,10 @@ export function ScreenTop({ title, sub, back, right }: { title: ReactNode; sub?:
         </div>
       ) : (
         <div className="flex min-h-[52px] items-center justify-between pt-2">
-          <MainLogo className="h-9" />
-          <div className="flex items-center">
+          <span className="lg:hidden">
+            <MainLogo className="h-9" />
+          </span>
+          <div className="ml-auto flex items-center">
             {right}
           </div>
         </div>

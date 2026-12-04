@@ -95,7 +95,9 @@ def test_checker_returns_twice_then_hands_off(db_client, seeded_db, monkeypatch)
     setup(seeded_db, monkeypatch, checker_results=[issue, issue, issue])
     cards, status, _ = submit(db_client, seeded_db)
     assert status == "awaiting_review"
-    assert cards[0]["draft"]["text"] == "" and cards[0]["check_result"]["attempt"] == 3
+    # 검사만 못 넘은 초안은 지우지 않고 불합격 표시와 함께 남겨요.
+    assert cards[0]["draft"]["text"] == "[TEST] 행정실 안내를 확인해 주세요."
+    assert cards[0]["check_result"]["passed"] is False and cards[0]["check_result"]["attempt"] == 3
     assert FakeModel.calls == ["DOCUMENT", "CHECKER"] * 3
 
 

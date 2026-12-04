@@ -66,7 +66,7 @@ def test_insightface_is_lazy_cpu_and_filters_detection_score(tmp_path, monkeypat
                               "allowed_modules": ["detection", "recognition"],
                               "providers": ["CPUExecutionProvider"]},
                      "prepare": {"ctx_id": -1, "det_size": (640, 640)}}
-    faces._model.cache_clear()
+    faces._load_model.cache_clear()
     monkeypatch.setenv("PHOTO_AI_BACKEND", "invalid")
     with pytest.raises(ValueError, match="PHOTO_AI_BACKEND"):
         faces.detect(data)

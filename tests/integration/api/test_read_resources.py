@@ -261,6 +261,8 @@ def test_document_duplicate_precedes_replacement_state_check(client, teacher, re
     assert client.get(BASE + "/documents", headers=teacher).json() == before
     err(upload("[TEST] 기존 안내", replaces_document_id=str(uuid4())), 404, "NOT_FOUND")
     err(upload("[TEST] 기존 안내", **{"classroom_ids[]": str(seed.CLASS_SUN)}), 404, "NOT_FOUND")
+    # [TEST] 괄호 없는 이름으로 보낸 반 범위도 같은 검사를 받는다(무시되면 원 전체 자료로 저장된다)
+    err(upload("[TEST] 기존 안내", classroom_ids=str(seed.CLASS_SUN)), 404, "NOT_FOUND")
 
 
 def test_document_detail_chunks_mark_suspicious_content_and_keep_staff_scope(

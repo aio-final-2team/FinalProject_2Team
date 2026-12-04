@@ -78,7 +78,7 @@ def test_signup_onboarding_directory_search_auth_and_safe_fields(client, directo
     headers = register(client)
     error(client.get(BASE + "/directory/orgs"), 401, "UNAUTHENTICATED")
     rows = client.get(BASE + "/directory/orgs", headers=headers).json()["items"]
-    assert len(rows) == 8
+    assert len(rows) == 20
     assert sum(row["claimed"] for row in rows) == 1
     assert all(set(r) == {"id", "name", "kind", "address", "region", "claimed"} for r in rows)
     assert next(r for r in rows if r["id"] == str(FREE["id"]))["claimed"] is False

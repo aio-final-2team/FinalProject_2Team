@@ -66,7 +66,7 @@ ACTION = {
     "other_child": "이 아이 알림장에서는 빼 주세요.",
     "other_child_memo": "누구 이야기인지 확인해 주세요.",
     "medication": "약 이름·양·시간이 요청과 맞는지 보고 확인해 주세요.",
-    "medication_pending": "투약했으면 요청에서 완료를 누른 뒤 다시 만들기를 해 주세요. 아직 투약하지 않았다면 이 줄을 확인·수정해 주세요.",
+    "medication_pending": "투약했으면 투약·귀가 화면에서 완료를 기록한 뒤 알림장에 반영된 줄을 확인해 주세요. 아직 투약하지 않았다면 이 줄을 확인·수정해 주세요.",
 }
 
 WRITE_FORMAT = """
@@ -181,6 +181,10 @@ def draft_child(payload, child, common, names, writer, checker) -> dict:
             own = twice(lambda: write(writer, payload, child, issues)) + care
         except ModelError as error:
             trace.append({"step": "write", "attempt": attempt, "result": "failed", "error": str(error)})
+            if attempt:
+                found.append(new_check("child", "return_limit", problem="다시 쓰기를 마치지 못해 앞서 만든 초안을 남겼어요.",
+                                       action="남은 확인 항목을 보고 직접 고쳐 주세요."))
+                return result(child, common, own, found, trace, "handoff", "return_limit")
             return result(child, common, care, code_checks(care, child, names) + [new_check("child", "draft_failed")],
                           trace, "handoff", "draft_failed")
         repeated = [new_check(line["key"], "request_repeats_child", sentence=line["value"],

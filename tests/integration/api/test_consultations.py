@@ -862,6 +862,23 @@ def test_consultation_recording_permissions_all_operations(audio_context, client
     assert client.get(f"{BASE}/consultations/{uuid4()}/note", headers=teacher).status_code == 404
 
 
+@pytest.mark.parametrize("line_count", [2, 6])
+def test_consultation_recording_keeps_summary_outside_three_to_five_lines(
+        audio_context, client, teacher, monkeypatch, line_count):
+    from agents import consultations as analysis
+
+    original = analysis.summarize
+    summary = "\n".join(f"[TEST] 요약 {i}" for i in range(line_count))
+    def summarize(*args, **kwargs):
+        return {**original(*args, **kwargs), "summary": summary}
+    monkeypatch.setattr(analysis, "summarize", summarize)
+    assert audio_upload(client, teacher, audio_context).status_code == 202
+    note = client.get(audio_context.url+"/note", headers=teacher).json()
+    assert note["status"] == "draft" and note["failure_reason"] is None
+    assert note["content"]["summary"] == note["ai_original"]["content"]["summary"] == summary
+    assert note["ai_original"]["transcript"]
+
+
 def test_consultation_recording_failures_reupload_and_queue_failure(audio_context, client, teacher, monkeypatch):
     from dataclasses import replace
     from agents import consultations as analysis

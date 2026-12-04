@@ -111,6 +111,8 @@ def decide(user, card_id, body, background_tasks=None):
             content = {**content, "note_evidence": card.draft["note_evidence"]}
         if decision in ("approve", "edit_approve") and not content.get("text", "").strip():
             raise ApiError(409, "INVALID_TRANSITION")
+        if decision == "approve" and (card.check_result or {}).get("passed") is False:
+            raise ApiError(409, "INVALID_TRANSITION")  # 검사 불합격 초안은 고친 글(edit_approve)만 나가요
         record(card, user, decision, body.reason_code, body.reason_text, body.edited_content)
         if decision in ("reject", "dismiss"):
             from app.mock.memories import remember_rejection
