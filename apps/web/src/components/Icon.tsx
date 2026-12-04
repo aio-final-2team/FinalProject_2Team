@@ -8,7 +8,6 @@ for (const [path, svg] of Object.entries(raw)) {
 /* 에셋 폴더에 없는 아이콘은 같은 선 굵기로 직접 그린다 */
 const S = 'xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"';
 Object.assign(ICONS, {
-  bus: `<svg ${S}><rect x="4" y="3" width="16" height="14" rx="3"/><path d="M4 11h16M8 21v-2M16 21v-2M8 14h.01M16 14h.01"/></svg>`,
   bell: `<svg ${S}><path d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15z"/><path d="M10 21h4"/></svg>`,
   chevL: `<svg ${S} stroke-width="2.4"><path d="M15 5l-7 7 7 7"/></svg>`,
   chevR: `<svg ${S} stroke-width="2.2"><path d="M9 6l6 6-6 6"/></svg>`,

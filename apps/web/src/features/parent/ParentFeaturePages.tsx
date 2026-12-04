@@ -13,7 +13,7 @@ import { term } from "@/domain/wording";
 type Child = { id: string; display_name: string; profile_photo?: ProfilePhoto };
 type Me = { children: Child[] };
 type RequestListResult = { items: RequestSummary[]; total: number; page: number; size: number };
-export type BusState =
+type BusState =
   | { running: false }
   | {
       running: true;
