@@ -443,18 +443,40 @@ def test_note_activity_suggest_accepts_short_answers_and_keeps_first_six(
         "photo_count": 2, "activity_count": min(count, 6), "provider": "openai"}
 
 
-@pytest.mark.parametrize("kind", ["empty", "long_title", "long_text", "bad_source", "bad_confirmed", "bad_photo_ids"])
-def test_note_activity_suggest_rejects_invalid_model_contract(client, teacher, suggest_env, monkeypatch, kind):
-    key = suggest_photo(suggest_env)
-    answer = model_answer([key])
+@pytest.mark.parametrize("kind", ["empty", "long_title", "long_text", "bad_source", "bad_confirmed", "bad_photo_ids",
+                                 "missing_field", "not_object"])
+def test_note_activity_suggest_keeps_valid_items(client, teacher, suggest_env, monkeypatch, kind):
+    ids = [suggest_photo(suggest_env) for _ in range(2)]
+    answer = model_answer(ids[:1])
+    answer["activities"] = answer["activities"][:1]
     if kind == "empty":
         answer["activities"] = []
+    elif kind == "missing_field":
+        del answer["activities"][0]["title"]
+    elif kind == "not_object":
+        answer["activities"][0] = None
     else:
-        changes = {"long_title": {"title": "가" * 51}, "long_text": {"text": "가" * 501},
+        changes = {"long_title": {"title": "[TEST] " + "가" * 51}, "long_text": {"text": "[TEST] " + "가" * 501},
                    "bad_source": {"sources": ["teacher"]}, "bad_confirmed": {"confirmed": "true"},
-                   "bad_photo_ids": {"photo_ids": key}}[kind]
+                   "bad_photo_ids": {"photo_ids": ids[0]}}[kind]
         answer["activities"][0].update(changes)
+    valid = model_answer(ids[1:])["activities"][0]
+    if kind != "empty":
+        answer["activities"].append(valid)
     fake_openai(monkeypatch, json.dumps(answer))
+    response = suggest(client, teacher, ids)
+    if kind == "empty":
+        err(response, 503, "AI_UNAVAILABLE")
+        assert suggestion_events(suggest_env) == []
+        return
+    assert response.status_code == 200, response.text
+    assert response.json() == {"activities": [{**valid, "check_note": rules.CHECK_NOTE}], "unused_photo_ids": ids[:1]}
+    assert suggestion_events(suggest_env)[0]["activity_count"] == 1
+
+
+def test_note_activity_suggest_all_invalid_items_are_503(client, teacher, suggest_env, monkeypatch):
+    key = suggest_photo(suggest_env)
+    fake_openai(monkeypatch, json.dumps({"activities": [None, {"title": "[TEST] 잘못된 활동"}]}))
     err(suggest(client, teacher, [key]), 503, "AI_UNAVAILABLE")
     assert suggestion_events(suggest_env) == []
 

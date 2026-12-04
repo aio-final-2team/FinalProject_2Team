@@ -405,7 +405,11 @@ def message(user, request_id, body, *, background_tasks):
             care_changed(connection, req, "care_message")
         else:
             record(connection, req, "message_added", actor_type="user", actor_id=user.id, message_id=msg["id"])
-        if req["type"] in ("inquiry", "complaint") and req["status"] == "sent_or_booked":
+        if req["type"] in ("inquiry", "complaint") and (req["status"] == "sent_or_booked" or (
+                req["status"] in ("awaiting_review", "escalated") and connection.scalar(text("""
+                    SELECT EXISTS (SELECT 1 FROM cards WHERE request_id=:id AND kind='reply_draft'
+                                   AND draft ? 'previous_text')
+                """), {"id": request_id}))):
             row = connection.execute(text("""
                 SELECT * FROM cards WHERE request_id=:id AND kind='reply_draft' ORDER BY created_at DESC,id DESC LIMIT 1 FOR UPDATE
             """), {"id": request_id}).mappings().one_or_none()
@@ -414,18 +418,19 @@ def message(user, request_id, body, *, background_tasks):
                 req["assignee_id"] = homeroom_teacher(connection, req)
                 connection.execute(text("UPDATE requests SET assignee_id=:teacher WHERE id=:id"),
                                    {"id": request_id, "teacher": req["assignee_id"]})
-                card = new_card(connection, req, "reply_draft", req["assignee_id"])
+                card = new_card(connection, req, "reply_draft", req["assignee_id"], {"previous_text": "", "text": ""})
             else:
-                draft = {**row["draft"], "previous_text": row["draft"].get("text", ""), "text": ""}
+                draft = {**row["draft"], "previous_text": row["draft"].get("text") or row["draft"].get("previous_text", ""), "text": ""}
                 card = dict(connection.execute(text("""
                     UPDATE cards SET status=CASE WHEN assignee_id IS NULL THEN 'unassigned' ELSE 'pending' END,
                         closed_at=NULL,hold_until=NULL,version=version+1,updated_at=clock_timestamp(),
                         draft=CAST(:draft AS jsonb),check_result=NULL WHERE id=:id RETURNING *
                 """), {"id": row["id"], "draft": json.dumps(draft)}).mappings().one())
-                reopened = True
+            reopened = True
             req["parent_confirmed_at"] = None
             connection.execute(text("UPDATE requests SET parent_confirmed_at=NULL WHERE id=:id"), {"id": request_id})
-            set_status(connection, req, "awaiting_review", action="returned", card=card, actor_type="user", actor_id=user.id)
+            set_status(connection, req, "escalated" if req["risk_level"] == "urgent" else "awaiting_review",
+                       action="returned", card=card, actor_type="user", actor_id=user.id)
     if reopened:  # 커밋한 뒤 처음 초안과 같은 일꾼이 새 글까지 넣은 대화로 다시 써요. 실패하면 빈 초안 그대로예요
         dispatch("redraft", request_id, background_tasks)
     return {"message": msg}

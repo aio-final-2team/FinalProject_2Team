@@ -27,8 +27,10 @@ from db.seeds.memories import seed_memories
 from db.seeds.care_notes import seed_care_notes
 from db.seeds.consultations import seed_consultations
 from db.seeds.daily_records import seed_daily_records
+from db.seeds.history import seed_history
 
 BASE = "/api/v1"
+SIGNUP_ROWS = {"invites": 10, "join_requests": 4, "users": 3, "child_guardians": 1, "events": 15, "notifications": 2}
 RESET = BASE + "/qa/sandbox/reset"
 
 
@@ -43,6 +45,8 @@ def qa_db(seeded_db, monkeypatch, tmp_path):
     with transaction() as connection:
         for seeder in (seed_documents, seed_memories, seed_care_notes, seed_consultations, seed_daily_records):
             seeder(connection)
+        # QA 원 견본과 같은 조건(요청 날짜를 오늘 기준으로)이라야 데모 원과 행 수를 견줄 수 있어요.
+        seed_history(connection, relative_requests=True)
         qa_orgs.seed_qa_orgs(connection)
     return settings
 
@@ -87,8 +91,9 @@ def test_five_orgs_match_seed_and_second_boot_preserves_edits(client, qa_db):
         current_rooms = {r["video_room"] for r in current["consultation_bookings"] if r["mode"] == "video"}
         assert len(current_rooms) == 1 and rooms.isdisjoint(current_rooms)
         rooms.update(current_rooms)
-        assert {t: len(rows) for t, rows in current.items()} == {t: len(rows) for t, rows in demo.items()}
-        assert {u["display_name"] for u in current["users"]} == {u["display_name"] for u in demo["users"]}
+        # QA 원에는 가입 중간 상태(초대 10·연결 요청 4·가입 계정 소속 3)가 더 있어요.
+        assert {t: len(rows) for t, rows in current.items()} == {t: len(rows) + SIGNUP_ROWS.get(t, 0) for t, rows in demo.items()}
+        assert {u["display_name"] for u in current["users"] if u["account_id"] is None} == {u["display_name"] for u in demo["users"]}
     with transaction() as connection:
         connection.execute(text("UPDATE children SET display_name='[TEST] 유지' WHERE id=:id"),
                            {"id": qa_id("sj", seed.CHILD)})
@@ -147,7 +152,9 @@ def test_reset_restores_all_tables_and_keeps_other_org_rows_and_token(client, qa
     after = snapshot(org)
     assert {t: len(r) for t, r in after.items()} == {t: len(r) + (t == "events") for t, r in initial.items()}
     for table in initial:
-        assert {r["id"] for r in initial[table] if "id" in r} <= {r["id"] for r in after[table] if "id" in r}
+        # 가입 중간 상태의 이력·알림은 실제 가입 길로 새로 써서 번호가 새로 매겨져요. 견본에서 복사한 행만 견줘요.
+        copied = lambda rows: {r["id"] for r in rows if "id" in r and not (type(r["id"]) is int and r["id"] < 10**12)}  # noqa: E731
+        assert copied(initial[table]) <= copied(after[table])
     audits = [e for e in after["events"] if e["detail"].get("tool") == "qa_sandbox_reset"]
     assert len(audits) == 1 and audits[0]["detail"]["deleted"] == body["deleted"]
     assert audits[0]["actor_id"] == qa_id("sj", seed.TEACHER)
@@ -192,8 +199,11 @@ def test_qa_reset_clears_fixed_meetup_rsvps_and_missed_reads(client, qa_db, monk
     assert response.status_code == 200, response.text
     assert response.json()["deleted"] == {t: len(rows) for t, rows in before.items()}
     after = snapshot(org)
+    # 시드 모임만 남고, QA 중에 만든 모임·참석·읽음은 사라져요.
     for table in ("class_meetups", "class_meetup_slots", "class_meetup_rsvps", "class_missed_reads"):
-        assert before[table] and not after[table]
+        assert len(before[table]) > len(initial[table])
+        assert [row.get("id") for row in after[table]] == [row.get("id") for row in initial[table]]
+    assert [m["status"] for m in after["class_meetups"]].count("fixed") == 1
     assert {t: len(rows) for t, rows in after.items()} == {
         t: len(rows) + (t == "events") for t, rows in initial.items()}
     assert {o: snapshot(o) for o in others} == others
@@ -243,6 +253,8 @@ def test_document_vectors_are_copied_and_photos_have_separate_real_files(qa_db):
     # reset 경로도 같은 template 벡터를 쓰고, 기존 사진 파일은 원별로 남겨요.
     with transaction() as connection:
         org = QA_ORGS[0]
+        connection.execute(text("UPDATE class_meetups SET status='open',fixed_slot_id=NULL WHERE org_id=:org"),
+                           {"org": qa_id("sj", seed.ORG)})
         for table in qa_orgs.DELETE_ORDER:
             connection.execute(text(f"DELETE FROM {table} WHERE org_id=:org"), {"org": qa_id("sj", seed.ORG)})
         qa_orgs.populate(connection, org, source)
@@ -250,7 +262,7 @@ def test_document_vectors_are_copied_and_photos_have_separate_real_files(qa_db):
                                  {"org": qa_id("sj", seed.ORG), "v": vector})
     photos = snapshot(qa_id("sj", seed.ORG))["feed_photos"]
     demo_paths = {p["storage_path"] for p in snapshot(seed.ORG)["feed_photos"]}
-    assert len(photos) == 5
+    assert len(photos) == len(snapshot(seed.ORG)["feed_photos"]) > 60
     for photo in photos:
         assert photo["storage_path"] not in demo_paths and media.path(photo["storage_path"]).is_file()
         assert photo["storage_path"].startswith(str(photo["id"]))
@@ -367,6 +379,7 @@ def test_empty_password_or_disabled_seed_leaves_demo_intact(seeded_db, monkeypat
 
 
 def test_feed_reactions_qa_reset_cleans_cross_org_references_and_keeps_other_pairs(client, qa_db):
+    seeded = snapshot(qa_id("sj", seed.ORG))  # 시드가 넣은 댓글·좋아요는 되돌린 뒤에도 그대로 있어야 해요.
     with transaction() as connection:
         for tag in ("sj", "ym"):
             args = {"org": qa_id(tag, seed.NEIGHBORHOOD_ORG), "post": qa_id(tag, seed.demo_id("e05")),
@@ -379,10 +392,11 @@ def test_feed_reactions_qa_reset_cleans_cross_org_references_and_keeps_other_pai
     others = {org: snapshot(org) for org in (qa_id("ym", seed.ORG), qa_id("ym", seed.NEIGHBORHOOD_ORG))}
     response = client.post(RESET, headers=login(client, role="parent01"))
     assert response.status_code == 200, response.text
-    assert response.json()["deleted"]["feed_likes"] == response.json()["deleted"]["feed_comments"] == 1
-    for org in (qa_id("sj", seed.ORG), qa_id("sj", seed.NEIGHBORHOOD_ORG)):
-        rows = snapshot(org)
-        assert rows["feed_likes"] == rows["feed_comments"] == []
+    for table in ("feed_likes", "feed_comments"):
+        assert response.json()["deleted"][table] == len(seeded[table]) + 1
+        assert len(snapshot(qa_id("sj", seed.ORG))[table]) == len(seeded[table])
+        assert snapshot(qa_id("sj", seed.NEIGHBORHOOD_ORG))[table] == []
+    assert not any("[TEST]" in row["body"] for row in snapshot(qa_id("sj", seed.ORG))["feed_comments"])
     assert {org: snapshot(org) for org in others} == others
 
 
@@ -423,7 +437,8 @@ def test_qa_reset_signup_rows_orphan_accounts_and_shared_account_isolation(clien
     assert snapshot(org) == before and accounts.get_account(only.id) is not None
     response = client.post(RESET, headers=login(client))
     assert response.status_code == 200, response.text
-    assert response.json()["deleted"]["invites"] == 2 and response.json()["deleted"]["join_requests"] == 1
+    deleted = response.json()["deleted"]
+    assert deleted["invites"] == 2 + SIGNUP_ROWS["invites"] and deleted["join_requests"] == 1 + SIGNUP_ROWS["join_requests"]
     assert accounts.get_account(only.id) is None and accounts.get_account(pending.id) is None
     assert accounts.get_account(shared.id) == shared_before
     assert accounts.get_account(unrelated.id) == unrelated
@@ -432,3 +447,89 @@ def test_qa_reset_signup_rows_orphan_accounts_and_shared_account_isolation(clien
         phones = set(connection.scalars(text("SELECT phone FROM phone_verifications")))
         assert only.phone not in phones and pending.phone not in phones
         assert {shared.phone, unrelated.phone} <= phones
+
+
+def test_reset_gives_lived_in_org_and_todays_note_flow_still_runs(client, qa_db, monkeypatch):
+    from app.modules.feed import feed
+
+    monkeypatch.setattr(backend, "feed", feed)
+    teacher, parent = login(client, "tw"), login(client, "tw", "parent01")
+    assert client.post(RESET, headers=teacher).status_code == 200
+    org, today = qa_id("tw", seed.ORG), store.now().date()
+    state = snapshot(org)
+    # 지난 알림장은 차 있고 오늘 것은 비어 있어요.
+    assert len(state["daily_notes"]) == 210 and all(n["note_date"] < today for n in state["daily_notes"])
+    # 사진 파일은 원마다 따로 있고, 버스 도착 기록의 정류장 ID도 이 원 것으로 바뀌어 있어요.
+    demo_paths = {p["storage_path"] for p in snapshot(seed.ORG)["class_photos"]}
+    assert len(state["class_photos"]) >= 24
+    assert all(p["storage_path"] not in demo_paths and media.path(p["storage_path"]).is_file()
+               for p in state["class_photos"])
+    stops = {str(s["id"]) for s in state["bus_stops"]}
+    assert state["bus_runs"] and all(set(run["stop_arrivals"]) == stops for run in state["bus_runs"])
+    # 성장 영상이 세는 사진: 원 글과 반 글에서 우리 아이가 태그된 사진을 합쳐 3장 이상.
+    child = {"child_id": str(qa_id("tw", seed.CHILD))}
+    albums = [client.get(f"{BASE}/{path}/albums", headers=parent, params=child) for path in (
+        f"organizations/{org}", f"classrooms/{qa_id('tw', seed.CLASS_STAR)}")]
+    assert all(a.status_code == 200 for a in albums) and sum(a.json()["total"] for a in albums) >= 3
+    # 오늘 알림장 대표 흐름: 입력 → 초안(대역) → 확인 → 발송.
+    classroom = str(qa_id("tw", seed.CLASS_STAR))
+    draft = client.post(BASE + "/daily-notes/drafts", headers=teacher, json={
+        "classroom_id": classroom, "note_date": today.isoformat(), "activities": "[TEST] 산책했어요.", "supplies": "없음"})
+    assert draft.status_code == 202, draft.text
+    notes = client.get(BASE + "/daily-notes", headers=teacher,
+                       params={"date": today.isoformat(), "classroom_id": classroom, "size": 50}).json()
+    assert notes["total"] == 20
+    for note in notes["items"]:
+        confirmed = client.patch(f"{BASE}/daily-notes/{note['id']}", headers=teacher, json={
+            "resolved_checks": [check["id"] for check in note["open_checks"]], "confirm": True})
+        assert confirmed.status_code == 200, confirmed.text
+    sent = client.post(BASE + "/daily-notes/send", headers=teacher,
+                       json={"classroom_id": classroom, "note_date": today.isoformat()})
+    assert sent.status_code == 200 and sent.json() == {"sent_count": 20}, sent.text
+    mine = client.get(BASE + "/daily-notes", headers=parent, params={"date": today.isoformat()}).json()
+    assert mine["total"] == 1
+
+
+def test_reset_restores_signup_states_and_fixed_codes_work(client, qa_db):
+    from datetime import date
+    from types import SimpleNamespace
+    from app.core.errors import ApiError
+    from app.modules.accounts import accounts, invites
+    from db.seeds import signup_states
+
+    org, teacher = qa_id("sj", seed.ORG), SimpleNamespace(id=qa_id("sj", seed.TEACHER), org_id=qa_id("sj", seed.ORG), role="teacher")
+
+    def states():
+        with transaction() as connection:
+            rows = connection.execute(text("""SELECT i.kind,i.used_at IS NOT NULL,i.revoked_at IS NOT NULL,i.expires_at>now(),j.status
+                FROM invites i LEFT JOIN join_requests j ON j.invite_id=i.id WHERE i.org_id=:org"""), {"org": org}).all()
+            return sorted(map(tuple, rows), key=str)
+
+    first = states()
+    # 안 쓴 초대 4(선생님 1·보호자 2·기한 지남 1), 취소 1, 요청 대기 2·거절 1·승인 1, 선생님으로 들어온 1
+    assert len(first) == 10 and [r[4] for r in first].count("pending") == 2
+    assert ("guardian", False, False, False, None) in first and ("teacher", False, True, True, None) in first
+    assert {r["child_name"] for r in invites.requests(teacher)} == {"라온", "마루"}
+    with transaction() as connection:
+        assert connection.scalar(text("""SELECT count(*) FROM notifications WHERE org_id=:org AND kind='join_requested'
+            AND recipient_id=:teacher"""), {"org": org, "teacher": teacher.id}) == 2
+        assert connection.scalar(text("SELECT count(*) FROM accounts WHERE kakao_id=:kakao AND password_hash IS NULL"),
+                                 {"kakao": signup_states.kakao_id("sj")}) == 1
+    # 안내 표의 번호·코드·생년월일로 실제 가입 길을 탈 수 있어요. 비밀번호는 QA 비밀번호예요.
+    father = accounts.by_phone(signup_states.phone("sj", 3))
+    assert users.password_matches(father.password_hash, qa_sandbox.settings.qa_password)
+    for label in ("LATE", "CNCL"):
+        with pytest.raises(ApiError) as error:
+            invites.join(father, SimpleNamespace(code=signup_states.code("sj", label), child_birth_date=date(2022, 6, 6)))
+        assert error.value.code == "INVITE_INVALID"
+    _, request = invites.join(father, SimpleNamespace(code=signup_states.code("sj", "PAPA"), child_birth_date=date(2022, 5, 5)))
+    assert request["child_name"] == "나래" and request["status"] == "pending"
+    assert invites.decide(teacher, request["id"], True)["status"] == "approved"
+    both = accounts.memberships(accounts.by_phone(signup_states.phone("sj", 10)).id)
+    assert {(m["org_name"], m["role"]) for m in both} == {("QA 성주 원", "teacher"), ("QA 성주 원 이웃원", "parent")}
+    assert accounts.by_phone(signup_states.phone("sj", 12)) is None
+    # 다른 원은 번호·코드가 달라 서로 건드리지 않고, 되돌리면 쓴 초대가 처음 상태로 돌아와요.
+    assert signup_states.code("ym", "PAPA") != signup_states.code("sj", "PAPA")
+    assert states() != first
+    assert client.post(RESET, headers=login(client)).status_code == 200
+    assert states() == first and accounts.memberships(father.id) == []

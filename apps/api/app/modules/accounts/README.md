@@ -14,12 +14,7 @@
 
 ## 시연과 설정
 
-`SMS_PROVIDER=mock`, `BUSINESS_VERIFIER=mock`, `KAKAO_PROVIDER=mock`이 기본이에요. 문자 응답의 `dev_code`로 시연하며 실제 발송은 지원하지 않아요. 가상 명단은 [virtual.json](../../../../../data/fixtures/org_directory/virtual.json)의 8곳(시연 1·QA 5·미개설 2)이에요.
-
-| 미개설 원 | 사업자번호 | 개업일 | 대표자 |
-| --- | --- | --- | --- |
-| [가상] 햇살유치원 | `0000000007` | `2026-01-01` | [가상] 대표7 |
-| [가상] 달빛어린이집 | `0000000008` | `2026-01-01` | [가상] 대표8 |
+`SMS_PROVIDER=mock`, `BUSINESS_VERIFIER=mock`, `KAKAO_PROVIDER=mock`이 기본이에요. 문자 응답의 `dev_code`로 시연하며 실제 발송은 지원하지 않아요. 가상 명단은 [virtual.json](../../../../../data/fixtures/org_directory/virtual.json)의 20곳(시연 1·QA 5·미개설 14)이에요. 미개설 원의 사업자번호·개업일·대표자와 QA 원마다 들어 있는 초대·연결 요청·가입 계정 값은 [가입 QA 값 목록](../../../../../data/fixtures/org_directory/README.md)에 표로 있어요.
 
 카카오는 허용한 콜백(`KAKAO_REDIRECT_URIS`)으로 인가 주소와 10분 state를 받은 뒤 `POST /auth/kakao`에 코드를 보내요. mock 코드는 `mock:<가상 ID>:<닉네임>`이에요. 연결된 계정이면 로그인 응답, 처음이면 `linked:false`·15분 연결 토큰을 줘요. 번호 확인 뒤 이 토큰으로 비밀번호 없이 가입하거나, 기존 계정에 `POST /me/kakao`로 연결해요. 비밀번호가 있어야 카카오를 해제할 수 있어요.
 
