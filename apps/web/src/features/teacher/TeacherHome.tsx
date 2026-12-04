@@ -12,7 +12,7 @@ import { SHOW_OPTIONAL_FEATURES } from "@/config/features";
 import { useRecords } from "@/features/records/store";
 import { loadCompose } from "@/features/notes/composeDraft";
 import { AuthPhoto } from "@/components/AuthPhoto";
-import { Buddy, MainLogo, SymbolMark, type Expression } from "@/components/Brand";
+import { Buddy, MainLogo } from "@/components/Brand";
 import "./teacherHome.css";
 import { BellLink } from "@/components/BellLink";
 import { Icon } from "@/components/Icon";
@@ -90,7 +90,7 @@ export function TeacherHome() {
 
   /* 버디 표정으로 지금 상황을 보여 준다(버디 = 함께 도와주는 친구). 같은 내용을 아래 한 줄로도 말해 그림만으로 판단하지 않게 한다 */
   const failed = [kids, notes, inbox, care].some((q) => q.isError);
-  const mood: { face: Expression; line: string } = failed
+  const mood: { face: string; line: string } = failed
     ? { face: "sorry", line: "일부 정보를 불러오지 못했어요. 잠시 뒤 다시 확인해 주세요." }
     : rows.length
       ? { face: "guide", line: "먼저 확인할 요청이 있어요. 아래에서 바로 볼 수 있어요." }
@@ -114,7 +114,8 @@ export function TeacherHome() {
       <div className="mx-auto max-w-[680px] px-4 pt-3">
         {/* 메인 카드: 인사와 원 일정(가정통신문은 원 일정 안). 버디가 카드 위로 걸친다(EEO 레퍼런스) */}
         <section className="relative mt-7 rounded-[30px] px-5 pb-5 pt-5 text-[var(--home-hero-fg)] [background:var(--home-hero-bg)]">
-          <Buddy face={mood.face} className="pointer-events-none absolute -top-11 right-2 size-[112px] drop-shadow-[0_10px_14px_rgba(20,40,110,.18)]" />
+          {/* 인사 카드는 기본 버디 하나로 고정(12/04 성주). 상황은 아래 한 줄 문구로 말한다 */}
+          <Buddy face="basic" className="pointer-events-none absolute -top-11 right-2 size-[112px] drop-shadow-[0_10px_14px_rgba(20,40,110,.18)]" />
           <p className="text-caption font-bold text-[var(--home-hero-sub)]">{dateLabel(date)}{className ? ` · ${className}` : ""}</p>
           <h1 className="mt-1 max-w-[64%] font-display text-[24px] font-bold leading-snug">
             {greet()}, {teacherName(user?.display_name)}
@@ -228,9 +229,8 @@ function PhotoCard({ cid, date }: { cid?: string; date: string }) {
   if (!SHOW_OPTIONAL_FEATURES) return null;
   return (
     <section aria-label="활동 사진" className="relative flex min-h-[214px] min-w-0 flex-col rounded-[26px] bg-[var(--home-t-photo)] p-3.5 sm:p-4">
-      <SymbolMark motion="curious" className="pointer-events-none absolute right-3 top-3 size-8" />
       <h3 className="font-display text-[17px] font-bold sm:text-headline">활동 사진</h3>
-      <p className="mt-0.5 pr-9 text-[12px] leading-snug text-ink2 sm:text-footnote">{items.length ? `오늘 ${items.length}장${faces ? ` · 확인 필요 ${faces}` : ""}` : "사진을 등록해 두고, 정리는 나중에 해요"}</p>
+      <p className="mt-0.5 text-[12px] leading-snug text-ink2 sm:text-footnote">{items.length ? `오늘 ${items.length}장${faces ? ` · 확인 필요 ${faces}` : ""}` : "사진을 등록해 두고, 정리는 나중에 해요"}</p>
       {items.length > 0 && (
         <ul className="mt-2 flex gap-1.5" aria-label="오늘 등록한 사진">
           {items.slice(0, 3).map((p, i) => (
