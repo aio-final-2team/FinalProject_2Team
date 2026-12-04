@@ -8,12 +8,41 @@ import { useChildren, useNotes, usePatchNote } from "@/api/notes";
 import { CorrectSheet } from "./CorrectSheet";
 import { useSession } from "@/app/session";
 import { Dock, PrimaryButton, SubButton } from "@/components/Dock";
-import { Icon } from "@/components/Icon";
 import { useToast } from "@/components/Toast";
 import { useRecords } from "@/features/records/store";
 import { fmtDateTime } from "@/domain/datetime";
-import { COMMON_KEYS, NOTE_STATUS, SOURCE_LABEL, checkActions, checkTitle, dateLabel, itemLabel, nameI, noMd, todayKST, type DailyNote, type NoteItem, type OpenCheck } from "@/domain/notes";
+import { COMMON_KEYS, NOTE_STATUS, checkActions, checkTitle, dateLabel, itemLabel, nameI, noMd, todayKST, type DailyNote, type NoteItem, type OpenCheck } from "@/domain/notes";
 import { NotePhotos } from "./NotePhotos";
+import { SymbolMark } from "@/components/Brand";
+import { AiName, SourceChips } from "@/components/AiNote";
+
+/** 투약·귀가 줄은 AI가 쓰지 않고 시스템이 보호자 요청으로 만든다. 그 줄의 확인 항목도 코드가 만든 것이라 '검사 AI'로 부르지 않는다 */
+const isCare = (c: OpenCheck) => c.item_key === "medication" || c.item_key === "pickup";
+
+/** 줄 끝 칩(기초규칙 7.18 ③): 출처 + 그 줄을 쓴 AI. 아이 이야기 줄만 자료 AI가 쓴다 */
+function lineSource(it: NoteItem): { source?: string; ai?: string } {
+  if (it.source.type === "document") return { source: it.source.document_title ?? "원 자료" };
+  if (it.source.type === "request") return { source: "보호자 요청" };
+  if (it.key === "child") return { source: "관찰 기록", ai: "자료 AI" };
+  if (COMMON_KEYS.includes(it.key)) return { source: "반 공통" };
+  return { source: "선생님 입력" };
+}
+
+/** 투약·귀가 확인 옆에 보호자 원문을 나란히 둔다(요청 상세 API). 불러오지 못하면 아무것도 그리지 않는다 */
+function CareOriginal({ requestId, label }: { requestId: string; label: string }) {
+  const q = useQuery({
+    queryKey: ["request", requestId],
+    queryFn: () => api<{ request: { type: string; title: string }; messages: { body: string; sender_type: string }[] }>(`/api/v1/requests/${requestId}`),
+  });
+  const body = q.data?.messages.find((m) => m.sender_type === "user")?.body ?? q.data?.request.title;
+  if (!body) return null;
+  return (
+    <div className="rounded-md bg-sun-tint px-3 py-2 text-callout">
+      <b className="block text-caption text-ink2">보호자 원문 · {label} 요청</b>
+      {body}
+    </div>
+  );
+}
 
 /**
  * 아이별 알림장 (API 25 PATCH). 줄마다 출처, 검사 AI가 짚은 곳(제목=problem, 할 일=action, 버튼=kind),
@@ -159,7 +188,7 @@ function Detail({ note, notes, name, names }: { note: DailyNote; notes: DailyNot
 
   const st = NOTE_STATUS[note.status];
   /* 12/02 시안 3A: 짚은 문장이 본문에 있으면 그 줄 안에 밑줄 + 바로 아래 설명·버튼. 문장이 없으면(보호자 요청 누락 등) 위 카드로 */
-  const inline = (c: OpenCheck) => !!c.sentence && items.some((it) => it.key === c.item_key && it.value.includes(c.sentence!));
+  const inline = (c: OpenCheck) => !isCare(c) && !!c.sentence && items.some((it) => it.key === c.item_key && it.value.includes(c.sentence!));
   const topChecks = open.filter((c) => !inline(c));
   const checkBody = (c: OpenCheck) => {
     const k = checkActions(c);
@@ -170,6 +199,7 @@ function Detail({ note, notes, name, names }: { note: DailyNote; notes: DailyNot
           {checkTitle(c)}
           {named ? ` (${named})` : ""}
         </b>
+        {isCare(c) && c.request_id && <CareOriginal requestId={c.request_id} label={c.item_key === "pickup" ? "귀가" : "투약"} />}
                 {(c.action || !locked) && (
           <div className="flex flex-wrap items-center gap-2">
             {/* 할 일 한 줄(action)은 버튼 옆에. 버튼은 kind로만 고른다 */}
@@ -225,13 +255,13 @@ function Detail({ note, notes, name, names }: { note: DailyNote; notes: DailyNot
       {open.length > 0 && (
         <section className="mb-4 grid gap-2">
           <div className="flex justify-between px-1 text-footnote font-semibold text-ink2">
-            <span>검사 AI가 짚은 곳</span>
+            <span>{open.every(isCare) ? "선생님 확인" : "검사 AI가 짚은 곳"}</span>
             <span>{open.length}개 남음{open.length > topChecks.length ? ` · 본문에 ${open.length - topChecks.length}개 표시` : ""}</span>
           </div>
           {topChecks.map((c) => (
             <div key={c.id} className="grid gap-2 rounded-lg bg-card p-3 shadow-card">
               <div className="flex gap-2">
-                <Icon name="ai" className="mt-0.5 size-5 shrink-0 text-accent" />
+                {isCare(c) ? <span className="mt-0.5 h-fit shrink-0 rounded-sm bg-fill px-1.5 py-0.5 text-caption font-semibold text-ink2">{c.item_key === "pickup" ? "귀가" : "투약"}</span> : <SymbolMark motion="blink2" className="mt-0.5 size-6 shrink-0" />}
                 <div className="grid min-w-0 flex-1 gap-2">{checkBody(c)}</div>
               </div>
             </div>
@@ -244,11 +274,12 @@ function Detail({ note, notes, name, names }: { note: DailyNote; notes: DailyNot
       <section className="rounded-lg rounded-tr-xs border-[1.5px] border-accent bg-card p-3">
         <span className="text-caption font-bold text-accent-ink">AI 초안, 고칠 수 있어요</span>
         {items.map((it, i) => {
-          const src = it.source.type === "document" ? it.source.document_title ?? "원 자료" : SOURCE_LABEL[it.source.type];
           return (
             <div key={i} className={`py-2.5 ${i ? "border-t border-sep" : ""}`}>
               <div className="flex items-center justify-between gap-2">
                 <span className="text-footnote font-semibold text-ink2">{it.key === "child" ? `${nameI(name)}의 오늘` : itemLabel(it)}</span>
+                <span className="ml-auto" />
+                <SourceChips {...lineSource(it)} />
                 {!locked && editing !== i && !added && (
                   <button
                     className="text-footnote font-semibold text-accent"
@@ -285,19 +316,12 @@ function Detail({ note, notes, name, names }: { note: DailyNote; notes: DailyNot
                   <p className="mt-0.5 text-body">{marked(noMd(it.value), open.filter((c) => c.item_key === it.key && c.sentence && it.value.includes(c.sentence)).map((c) => noMd(c.sentence!)))}</p>
                   {open.filter((c) => c.item_key === it.key && inline(c)).map((c) => (
                     <div key={c.id} className="relative mt-2 grid gap-2 rounded-xl bg-lav-tint p-3 before:absolute before:-top-1.5 before:left-5 before:size-3 before:rotate-45 before:bg-lav-tint">
+                      {!isCare(c) && <AiName motion="blink2">검사 AI</AiName>}
                       {checkBody(c)}
                     </div>
                   ))}
                 </>
               )}
-              <div className="mt-1 flex flex-wrap gap-1.5">
-                {/* 모든 가정에 같은 내용이 가는 줄(오늘 하루·식사·준비물)은 '선생님 입력' 대신 '반 공통'으로 알아보게 한다 */}
-                {COMMON_KEYS.includes(it.key) && <span className="inline-block rounded-sm bg-tint px-2 py-0.5 text-caption font-semibold text-accent-ink">반 공통</span>}
-                {/* 줄 이름과 출처가 같은 말이면(보호자 요청 / 보호자 요청) 배지는 숨긴다 */}
-                {src !== (it.key === "child" ? "" : itemLabel(it)) && !(COMMON_KEYS.includes(it.key) && it.source.type === "teacher_input") && (
-                  <span className={`inline-block rounded-sm px-2 py-0.5 text-caption font-semibold ${it.source.type === "document" ? "bg-ok-tint text-ok" : it.source.type === "request" ? "bg-lav-tint text-lav" : "bg-g text-ink2"}`}>{src}</span>
-                )}
-              </div>
             </div>
           );
         })}

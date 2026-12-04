@@ -12,10 +12,8 @@ import { SHOW_OPTIONAL_FEATURES } from "@/config/features";
 import { useRecords } from "@/features/records/store";
 import { loadCompose } from "@/features/notes/composeDraft";
 import { AuthPhoto } from "@/components/AuthPhoto";
-import { Buddy, MainLogo, type Expression } from "@/components/Brand";
+import { Buddy, MainLogo, SymbolMark, type Expression } from "@/components/Brand";
 import "./teacherHome.css";
-/* 카드 안 평면 버디: 3D 버디 몸 색(가운데 톤 #7A99F1)에 맞춘 선생님 홈 전용 색. 학부모 화면 평면 버디는 그대로 */
-import buddyGuideSoft from "@/assets/brand/flat-soft/buddy-flat-guide.svg";
 import { BellLink } from "@/components/BellLink";
 import { Icon } from "@/components/Icon";
 import { QueryState } from "@/components/QueryState";
@@ -164,8 +162,21 @@ export function TeacherHome() {
             </>
           )}
 
-          {/* 오늘 알림장: 알림장 탭이 있으니 짧게. 관찰 기록은 알림장의 재료라 이 카드 안 한 줄 */}
-          <SectionHead title="오늘 알림장" right={allSent ? "보낸 내용은 알림장 탭에서" : "17:00까지"} />
+          {/* 활동 중 남기기(12/04 홈 v4·03 기준): 관찰 기록·활동 사진은 필요한 순간에 바로 들어가는 입구. 카드 모양은 기존 사진 카드 그대로 */}
+          <SectionHead title="활동 중 남기기" right="필요한 순간에 짧게 남겨요" pad={SHOW_OPTIONAL_FEATURES} />
+          <section aria-label="관찰 기록" className="relative mt-4 rounded-[26px] bg-[var(--home-t-meal)] p-4">
+            <h3 className="font-display text-headline font-bold">관찰 기록</h3>
+            <p className="mt-0.5 text-footnote text-ink2">아이에게 있었던 일을 짧게 남겨요. 보호자에게 바로 보이지 않아요.</p>
+            <Link to="/teacher/records" className="mt-2.5 flex items-center gap-2 rounded-2xl bg-[var(--home-chip)] p-2.5 text-footnote font-bold active:scale-[.98]">
+              <span className="grid size-8 shrink-0 place-items-center rounded-xl bg-card text-accent-ink"><Icon name="write" className="size-4" /></span>
+              <span className="min-w-0 flex-1">기록하기</span>
+              <span className="shrink-0 tabular-nums text-accent-ink">오늘 {recorded}/{total}명 ›</span>
+            </Link>
+          </section>
+          <PhotoCard cid={cid} date={date} />
+
+          {/* 오늘 마무리: 사진과 기록으로 알림장. 다음 행동 하나만 크게(03 기준) */}
+          <SectionHead title="오늘 마무리" right={allSent ? "보낸 내용은 알림장에서" : "17:00까지"} />
           <section aria-label="오늘 알림장" className="rounded-[26px] border-[1.5px] border-accent/45 bg-card p-4 shadow-card">
             <span className="inline-flex h-6 items-center rounded-full bg-[var(--home-mint-tint)] px-2.5 text-caption font-bold text-[var(--home-mint-ink)]">{note.title}</span>
             <h3 className="mt-2 font-display text-headline font-bold leading-snug">{note.sub}</h3>
@@ -177,21 +188,14 @@ export function TeacherHome() {
                 </li>
               ))}
             </ol>
-            <Link to="/teacher/notes?tab=records" className="mt-3 flex items-center justify-between gap-2 rounded-2xl bg-g px-3 py-2.5 text-footnote">
-              <span>
-                <b className="font-semibold">관찰 기록</b>
-                <span className="text-ink2"> · 알림장에 들어가요</span>
-              </span>
-              <b className="shrink-0 text-accent-ink tabular-nums">{recorded}/{total}명 ›</b>
-            </Link>
-            <Link to="/teacher/notes?tab=notes" className="mt-2.5 flex h-12 items-center justify-center rounded-2xl bg-accent text-body font-bold text-on-accent active:scale-[.98]">
+            <Link to="/teacher/notes" className="mt-3 flex h-12 items-center justify-center rounded-2xl bg-accent text-body font-bold text-on-accent active:scale-[.98]">
               {note.action}
             </Link>
           </section>
 
-          {/* 우리 반 살림: 아래 탭에 없어서 홈에서만 열 수 있는 것 */}
-          <SectionHead title="우리 반 살림" right="홈에서만 열 수 있어요" pad={SHOW_OPTIONAL_FEATURES} />
-          <PhotoAndFeed cid={cid} date={date} orgId={user?.org_id} />
+          {/* 우리 반 운영: 아래 탭에 없어서 홈에서만 열 수 있는 것 */}
+          <SectionHead title="우리 반 운영" right="홈에서 계속 확인" />
+          <FeedLine date={date} orgId={user?.org_id} />
           <div className="mt-2.5 grid grid-cols-2 gap-2.5">
             <MealTile date={date} />
             <BusyTile date={date} />
@@ -212,29 +216,18 @@ function SectionHead({ title, right, pad = false }: { title: string; right?: str
   );
 }
 
-/** 오늘 사진(선택 기능 스위치를 따른다) 카드, 얇은 선 아래 원 소식 한 줄. 사진 공개와 원 소식은 다른 일이라 이름을 나눈다(12/02 시안 1A) */
-function PhotoAndFeed({ cid, date, orgId }: { cid?: string; date: string; orgId?: string }) {
+/** 활동 사진 카드(선택 기능 스위치를 따른다). 원 소식은 '우리 반 운영'의 FeedLine으로 옮겼다(12/04) */
+function PhotoCard({ cid, date }: { cid?: string; date: string }) {
   const { day } = useClassPhotos(cid ?? "", date);
-  const posts = usePosts(orgId ? { kind: "org", id: orgId } : undefined);
   const items = (day.data?.items ?? []).filter((p) => p.status !== "removed");
   const unsent = items.filter((p) => p.status === "ready").length;
   const faces = day.data?.review.length ?? 0;
-  const todayPosts = (posts.data ?? []).filter((p) => p.status === "published" && kstDay(p.created_at) === date).length;
-  const feedLine = (
-    <Link to="/teacher/feed" className={`flex items-center justify-between gap-2 text-footnote ${SHOW_OPTIONAL_FEATURES ? "mt-3 border-t border-sep pt-2.5" : ""}`}>
-      <span className="min-w-0 truncate">
-        <b className="font-semibold">원 소식</b>
-        <span className="text-ink2"> · {todayPosts ? `오늘 새 글 ${todayPosts}개` : "원에 올라온 이야기와 사진"}</span>
-      </span>
-      <b className="shrink-0 text-accent-ink">열기 ›</b>
-    </Link>
-  );
-  if (!SHOW_OPTIONAL_FEATURES) return <div className="rounded-[24px] bg-[var(--home-t-photo)] px-4 py-3.5">{feedLine}</div>;
+  if (!SHOW_OPTIONAL_FEATURES) return null;
   return (
-    <section aria-label="오늘 사진" className="relative mt-4 rounded-[26px] bg-[var(--home-t-photo)] p-4">
-      <img src={buddyGuideSoft} alt="" draggable={false} className="pointer-events-none absolute -top-9 right-3.5 size-[64px]" />
-      <h3 className="font-display text-headline font-bold">오늘 사진</h3>
-      <p className="mt-0.5 text-footnote text-ink2">{items.length ? `${items.length}장${faces ? ` · 확인할 얼굴 ${faces}` : ""}${unsent ? ` · 가정에 보낼 사진 ${unsent}장` : ""}` : "오늘 올린 사진이 없어요"}</p>
+    <section aria-label="활동 사진" className="relative mt-2.5 rounded-[26px] bg-[var(--home-t-photo)] p-4">
+      <SymbolMark motion="curious" className="pointer-events-none absolute right-4 top-4 size-10" />
+      <h3 className="font-display text-headline font-bold">활동 사진</h3>
+      <p className="mt-0.5 text-footnote text-ink2">{items.length ? `${items.length}장${faces ? ` · 확인할 얼굴 ${faces}` : ""}${unsent ? ` · 가정에 보낼 사진 ${unsent}장` : ""}` : "사진을 등록해 두고, 정리는 나중에 이어서 해요"}</p>
       {items.length > 0 && (
         <ul className="mt-2.5 grid grid-cols-4 gap-1.5" aria-label="오늘 올린 사진">
           {items.slice(0, 4).map((p, i) => (
@@ -255,8 +248,24 @@ function PhotoAndFeed({ cid, date, orgId }: { cid?: string; date: string; orgId?
           가정에 보내기{unsent ? ` ${unsent}` : ""}
         </Link>
       </div>
-      {feedLine}
     </section>
+  );
+}
+
+/** 원 소식: 필요할 때 원 전체에 게시하는 보조 영역(03 기준). 기존 원 소식 줄 모양 그대로 */
+function FeedLine({ date, orgId }: { date: string; orgId?: string }) {
+  const posts = usePosts(orgId ? { kind: "org", id: orgId } : undefined);
+  const todayPosts = (posts.data ?? []).filter((p) => p.status === "published" && kstDay(p.created_at) === date).length;
+  return (
+    <div className="rounded-[24px] bg-[var(--home-t-feed)] px-4 py-3.5">
+      <Link to="/teacher/feed" className="flex items-center justify-between gap-2 text-footnote">
+        <span className="min-w-0 truncate">
+          <b className="font-semibold">원 소식</b>
+          <span className="text-ink2"> · {todayPosts ? `오늘 새 글 ${todayPosts}개` : "원에 올라온 이야기와 사진"}</span>
+        </span>
+        <b className="shrink-0 text-accent-ink">열기 ›</b>
+      </Link>
+    </div>
   );
 }
 

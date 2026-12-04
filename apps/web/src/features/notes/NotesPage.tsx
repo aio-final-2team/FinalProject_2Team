@@ -3,7 +3,7 @@ import { useNotebook } from "./notebookCtx";
 import { ChildAvatar } from "@/components/ChildAvatar";
 import { clearCompose, loadCompose, saveCompose } from "./composeDraft";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Link, useNavigate } from "react-router";
+import { Link } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { ApiError } from "@/api/client";
 import { QueryState } from "@/components/QueryState";
@@ -15,7 +15,7 @@ import { Icon } from "@/components/Icon";
 import { Sheet } from "@/components/Sheet";
 import { useToast } from "@/components/Toast";
 import { useAllCards } from "@/api/cards";
-import { COMMON_KEYS, NOTE_STATUS, checkTitle, dateLabel, itemLabel, nameI, noMd, todayKST, type ActivityItem, type DailyNote, type NoteItem } from "@/domain/notes";
+import { NOTE_STATUS, checkTitle, dateLabel, itemLabel, nameI, noMd, todayKST, type ActivityItem, type DailyNote, type NoteItem } from "@/domain/notes";
 import { NotePhotos } from "./NotePhotos";
 import { ActivityCard } from "./compose/ActivityCard";
 import { CoverCard } from "./compose/CoverCard";
@@ -24,6 +24,8 @@ import { Fold, StepCard } from "./compose/ui";
 import { useCareRequests } from "@/api/care";
 import { SHOW_OPTIONAL_FEATURES } from "@/config/features";
 import { RecordSheet } from "@/features/records/RecordSheet";
+import { AiLine, AiName, AiStatus } from "@/components/AiNote";
+import { useMemories } from "@/api/memory";
 import { useRecords } from "@/features/records/store";
 
 /**
@@ -119,14 +121,6 @@ function Label({ children, right }: { children: React.ReactNode; right?: React.R
   );
 }
 
-function Meter({ parts, total }: { parts: [number, string][]; total: number }) {
-  return (
-    <div className="my-2 flex h-2 gap-0.5 overflow-hidden rounded-full bg-fill2" aria-hidden>
-      {parts.map(([n, cls], i) => (n ? <i key={i} className={cls} style={{ width: `${(n / Math.max(total, 1)) * 100}%` }} /> : null))}
-    </div>
-  );
-}
-
 /* ── A-03 오늘 알림장(초안 전): 오늘 기록 현황 + 반 활동·준비물 + 자동으로 들어가는 식단 ── */
 function Compose({ onStarted }: { onStarted: (id: string) => void }) {
   const { user } = useSession();
@@ -183,7 +177,7 @@ function Compose({ onStarted }: { onStarted: (id: string) => void }) {
   const hasCover = activityItems.some((i) => i.cover_photo_id);
   const stepDone = [hasPhotos, !noActivity, hasCover, !!supplies.trim()];
   /* 마지막으로 만진 단계. 처음엔 아직 안 끝난 첫 단계 */
-  const order = SHOW_OPTIONAL_FEATURES ? [0, 1, 2, 3] : [1, 3];
+  const order = SHOW_OPTIONAL_FEATURES ? [0, 1, 3] : [1, 3];
   const [active, setActive] = useState(() => order.find((i) => !stepDone[i]) ?? order[order.length - 1]);
   const manualCount = activities.trim() ? 1 : 0;
   const care = useCareRequests(cid).data ?? [];
@@ -192,6 +186,9 @@ function Compose({ onStarted }: { onStarted: (id: string) => void }) {
   const kstDay = (iso: string) => new Date(new Date(iso).getTime() + 9 * 3_600_000).toISOString().slice(0, 10);
   const careToday = care.filter((r) => r.status !== "rejected" && kstDay(r.created_at ?? r.updated_at) === date).length;
   const [infoOpen, setInfoOpen] = useState(false);
+  const [prepOpen, setPrepOpen] = useState(false);
+  /* 기억 AI가 저장하고 선생님이 확정한 말투. 서버가 알림장 자료 AI에 함께 넘긴다(runner load_tones). 반영 여부는 서버 기록이 없어 말하지 않는다 */
+  const tones = Math.min(8, (useMemories().data ?? []).filter((m) => m.kind === "tone" && m.confirm_status === "confirmed").length); /* 서버는 최근 8개까지 넘긴다(TONE_READ_LIMIT) */
 
   return (
     <Frame title="오늘 알림장 만들기">
@@ -202,26 +199,30 @@ function Compose({ onStarted }: { onStarted: (id: string) => void }) {
       )}
       <Fold id="step-activity" done={!noActivity} active={active === 1} onActive={() => setActive(1)} summary={`오늘 활동 ${activityItems.length + manualCount}개`}>
         <ActivityCard cid={cid} date={date} photoIds={photoIds} items={activityItems} setItems={setActivityItems} manual={activities} setManual={setActivities} error={err} />
+        {/* 대표 사진은 별도 단계가 아니라 확정한 활동 바로 옆(03 기준·v2 결정). 활동에 사진이 있을 때만 */}
+        {SHOW_OPTIONAL_FEATURES && activityItems.some((i) => i.photo_ids?.length) && <CoverCard cid={cid} date={date} items={activityItems} setItems={setActivityItems} families={kids.data?.length ?? 0} />}
       </Fold>
-      {SHOW_OPTIONAL_FEATURES && (
-        <Fold id="step-cover" done={hasCover} active={active === 2} onActive={() => setActive(2)} summary="대표 사진 1장">
-          <CoverCard cid={cid} date={date} items={activityItems} setItems={setActivityItems} />
-        </Fold>
-      )}
+      {/* 준비물은 선택 입력이라 '+ 준비물 추가'로 접는다(v2 결정) */}
+      {!prepOpen && !supplies.trim() ? (
+        <button type="button" onClick={() => { setPrepOpen(true); setActive(3); }} className="mt-3 flex w-full items-center gap-2 rounded-[22px] bg-card px-3.5 py-3 text-left text-callout font-semibold text-accent-ink shadow-card active:scale-[.99]">+ 준비물 추가</button>
+      ) : (
       <Fold id="step-prep" done={!!supplies.trim()} active={active === 3} onActive={() => setActive(3)} summary={`준비물 · ${supplies.trim()}`}>
         <StepCard id="step-prep" title="가정에서 준비할 것" tag="선택">
           <input value={supplies} maxLength={2000} onChange={(e) => setSupplies(e.target.value)} placeholder="예: 11/27(금) 김장 체험: 앞치마, 팔토시" className={`${field} h-12 border-line`} />
           {(activities || supplies || activityItems.length > 0) && <p className="mt-1.5 text-caption text-ink2">적은 내용은 이 기기에 임시 저장돼요</p>}
         </StepCard>
       </Fold>
+      )}
 
       {/* 함께 들어가는 것: 버튼 위 한 줄, 누르면 자세히 (12/02 시안 3A) */}
       <Sheet open={infoOpen} onClose={() => setInfoOpen(false)} title="초안에 함께 들어가요">
-        <Link to="/teacher/notes?tab=records" className="flex items-center justify-between rounded-xl bg-g px-3 py-2.5 text-callout">
+        <AiLine who="자료 AI" to="검사 AI">선생님이 확인한 활동 글과 아이별 메모로 아이마다 문장을 써요.</AiLine>
+        {tones > 0 && <AiLine who="기억 AI" to="자료 AI">선생님이 선호하는 표현 방식을 추출하고 저장해요. 저장된 말투 {tones}개가 함께 전달돼요.</AiLine>}
+        <Link to="/teacher/records" className="flex items-center justify-between rounded-xl bg-g px-3 py-2.5 text-callout">
           <span><b>관찰 기록 {recorded.length}명</b><span className="block text-footnote text-ink2">기록이 있는 아이의 개별 내용만 선택해서 반영돼요</span></span>
           <Icon name="chevR" className="size-4 text-ink2" />
         </Link>
-        <p className="text-footnote text-ink2">식단표는 모든 가정의 식사 줄에 들어가요. 투약·귀가 요청은 그 아이 알림장의 투약·귀가 줄에 들어가고, 보내기 전에 선생님이 확인해요.</p>
+        <p className="text-footnote text-ink2">식사 줄은 식단표, 투약·귀가 줄은 보호자 요청 그대로 들어가요. AI가 쓰지 않아요. 투약·귀가는 보내기 전에 선생님이 확인해요.</p>
       </Sheet>
 
       <Dock reason={noActivity ? "활동을 적어 주세요" : undefined}>
@@ -236,71 +237,71 @@ function Compose({ onStarted }: { onStarted: (id: string) => void }) {
   );
 }
 
-/* ── A-04 초안 만드는 중: 에이전트 단계 (서버 상태 + 화면에서 단계를 차례로 보여 줌) ── */
+/* ── A-04 초안 만드는 중: 서버 상태(대기·작성 중·실패)만 한 줄로 (기초규칙 7.18 ②). 가짜 단계·타이머는 쓰지 않는다 ── */
 function Progress({ jobId, onDone }: { jobId: string; onDone: () => void }) {
   const { user } = useSession();
+  const cid = user!.classroom_ids[0];
+  const date = todayKST();
   const qc = useQueryClient();
   const job = useDraftJob(jobId);
   const regen = useRegenerate();
+  const kids = useChildren(cid);
+  const { records } = useRecords(cid, date);
   const st = job.data?.draft_status ?? "queued";
-  const [shown, setShown] = useState(0);
-  useEffect(() => {
-    const t = setInterval(() => setShown((s) => Math.min(s + 1, 3)), 700);
-    return () => clearInterval(t);
-  }, []);
+  /* 자료 AI는 관찰 기록(메모)이 있는 아이만 쓴다. 기록이 없는 아이는 반 활동만 들어간다 */
+  const written = (kids.data ?? []).filter((k) => records[k.id]?.length).length;
   /* queued·running이 시작한 지 300초(DAILY_NOTE_WRITER_TIMEOUT)를 넘기면 서버가 다시 접수할 수 있다 (3.26) */
   const [late, setLate] = useState(false);
   useEffect(() => {
     const t = setTimeout(() => setLate(true), 300_000);
     return () => clearTimeout(t);
   }, []);
-  const step = st === "succeeded" ? shown : Math.min(shown, st === "running" ? 2 : 1);
   useEffect(() => {
-    if (st === "succeeded" && step >= 3) qc.invalidateQueries({ queryKey: ["notes", user?.classroom_ids[0], todayKST()] }).then(onDone);
-  }, [st, step, qc, user, onDone]);
-  const rows: [string, string, string][] = [
-    ["", "오늘 자료 모으기", "반 활동 · 관찰 기록 · 식단표"],
-    ["", "아이별 문장 만들기", "아이마다 필요한 내용만 정리해요"],
-    ["", "기록과 내용 확인하기", "다른 아이 내용과 빠진 요청을 확인해요"],
-    ["", "다 됐어요", "이제 확인할 내용만 보여 드릴게요"],
-  ];
+    if (st === "succeeded") qc.invalidateQueries({ queryKey: ["notes", cid, date] }).then(onDone);
+  }, [st, qc, cid, date, onDone]);
   return (
     <Frame title="알림장 만들기">
-      {st === "failed" ? (
-        <section className="mt-4 grid gap-3 rounded-lg bg-card p-4 shadow-card">
-          <b className="text-headline">초안을 만들지 못했어요</b>
-          <p className="text-callout text-ink2">{job.data?.error?.message ?? "잠시 뒤 다시 만들어 주세요."} 관찰 기록은 그대로 있어요.</p>
-          <SubButton onClick={() => regen.mutate(jobId)} disabled={regen.isPending}>{regen.isPending ? "다시 접수하는 중…" : "다시 만들기"}</SubButton>
-        </section>
-      ) : (
-        <section className="mt-4 rounded-lg bg-card p-4 shadow-card">
-          <b className="text-callout">초안을 만들고 있어요</b>
-          <ol className="mt-3 grid gap-3">
-            {rows.map(([who, t, d], i) => (
-              <li key={t} className="grid grid-cols-[16px_1fr] gap-3">
-                <span className={`mt-1 size-3.5 rounded-full border-2 ${i < step ? "border-accent bg-accent" : i === step ? "border-accent shadow-[0_0_0_3px_var(--tint)]" : "border-fill2"}`} />
-                <span>
-                  {who && <span className="block text-caption font-bold text-lav">{who}</span>}
-                  <span className="block text-callout font-semibold">{t}</span>
-                  <span className="block text-caption text-ink2">{d}</span>
-                </span>
-              </li>
-            ))}
-          </ol>
-          <p className="mt-3 text-footnote text-ink2">다른 화면으로 가도 계속 만들어요. 다 되면 알려 드려요.</p>
-          {late && st !== "succeeded" && (
-            <div className="mt-3 flex items-center justify-between gap-2 rounded-md bg-g p-3 text-footnote">
-              <span>오래 걸리고 있어요. 멈춘 것 같으면 다시 접수할 수 있어요.</span>
-              <SubButton small onClick={() => regen.mutate(jobId)} disabled={regen.isPending}>다시 만들기</SubButton>
-            </div>
-          )}
-        </section>
+      <section className="mt-4 grid gap-3 rounded-lg bg-card p-4 shadow-card">
+        {st === "failed" ? (
+          <>
+            <AiStatus state="failed">초안을 만들지 못했어요. 관찰 기록은 그대로 있어요.</AiStatus>
+            {job.data?.error?.message && <p className="text-footnote text-ink2">{job.data.error.message}</p>}
+            <SubButton onClick={() => regen.mutate(jobId)} disabled={regen.isPending}>{regen.isPending ? "다시 접수하는 중…" : "다시 만들기"}</SubButton>
+          </>
+        ) : st === "queued" ? (
+          <AiStatus state="queued">접수했어요. 곧 자료 AI가 초안을 만들어요.</AiStatus>
+        ) : (
+          <AiStatus state={st === "succeeded" ? "succeeded" : "running"}>
+            자료 AI가 선생님이 확인한 활동 글과 아이별 메모를 바탕으로 {written ? `${written}명의 ` : ""}알림장 초안을 만들고 있어요.
+          </AiStatus>
+        )}
+        {st !== "failed" && (
+          <>
+            <p className="text-footnote text-ink2">
+              {written && kids.data && kids.data.length > written ? `기록이 없는 ${kids.data.length - written}명은 반 활동과 식단만 들어가요. ` : ""}다른 화면으로 가도 계속 만들어요.
+            </p>
+            {/* 역할 순서 설명. 서버가 단계별 진행을 주지 않아서 차례로 켜지 않는다 */}
+            <ol className="border-t border-sep pt-1">
+              <li className="flex gap-2.5 py-2"><AiName motion="scan2">자료 AI</AiName><span className="min-w-0 text-footnote text-ink2 text-pretty">아이별 초안을 써서 검사 AI에게 넘겨요.</span></li>
+              <li className="flex gap-2.5 border-t border-sep py-2"><AiName motion="blink2">검사 AI</AiName><span className="min-w-0 text-footnote text-ink2 text-pretty">다른 아이 정보나 빠진 내용이 없는지 확인해요. 고칠 수 있으면 자료 AI에게 돌려보내요(최대 2번).</span></li>
+              <li className="flex gap-2.5 border-t border-sep py-2"><b className="shrink-0 text-caption text-ink2">선생님</b><span className="min-w-0 text-footnote text-ink2 text-pretty">해결되지 않은 것과 투약·귀가 줄만 넘어와요.</span></li>
+            </ol>
+          </>
+        )}
+        {late && st !== "succeeded" && st !== "failed" && (
+          <div className="flex items-center justify-between gap-2 rounded-md bg-g p-3 text-footnote">
+            <span>오래 걸리고 있어요. 멈춘 것 같으면 다시 접수할 수 있어요.</span>
+            <SubButton small onClick={() => regen.mutate(jobId)} disabled={regen.isPending}>다시 만들기</SubButton>
+          </div>
+        )}
+      </section>
+      {st !== "failed" && (
+        <Dock>
+          <PrimaryButton disabled loading>
+            만드는 중
+          </PrimaryButton>
+        </Dock>
       )}
-      <Dock>
-        <PrimaryButton disabled loading={st !== "failed"}>
-          만드는 중
-        </PrimaryButton>
-      </Dock>
     </Frame>
   );
 }
@@ -310,7 +311,6 @@ function Review({ notes }: { notes: DailyNote[] }) {
   const { user } = useSession();
   const cid = user!.classroom_ids[0];
   const date = todayKST();
-  const nav = useNavigate();
   const kids = useChildren(cid);
   const names = useMemo(() => Object.fromEntries((kids.data ?? []).map((k) => [k.id, k.display_name])), [kids.data]);
   const photos = useMemo(() => Object.fromEntries((kids.data ?? []).map((k) => [k.id, k.profile_photo])), [kids.data]);
@@ -319,6 +319,8 @@ function Review({ notes }: { notes: DailyNote[] }) {
   const send = useSendNotes(cid, date);
   const toast = useToast();
   const [sheet, setSheet] = useState(false);
+  const [sentCount, setSentCount] = useState<number | null>(null);
+  const [peek, setPeek] = useState(0); /* 보내기 시트에서 넘겨 보는 아이 */
   const [busy, setBusy] = useState(false);
   const [scan, setScan] = useState(false);
   const [writeFor, setWriteFor] = useState<DailyNote | null>(null);
@@ -361,6 +363,9 @@ function Review({ notes }: { notes: DailyNote[] }) {
   /* AI 검사를 통과한 알림장(draft). 훑어보기 시트에서 본문을 보고 한 번에 확인한다(보지 않고 넘기는 버튼은 두지 않는다) */
   const clean = notes.filter((n) => n.status === "draft");
   const notReady = notes.filter((n) => n.status === "needs_check" || n.status === "draft").length;
+  /* 검사 마침 = 자료 AI가 쓰고 검사를 통과한 아이, 기록 없음 = 기록이 없어 반 활동만 들어간 아이(AI가 쓰지 않음) */
+  const checked = clean.filter(hasChild).length;
+  const noRecord = clean.length - checked;
 
   /* 한꺼번에 확인하는 API가 없어서 아이마다 PATCH를 차례로 부른다 */
   const cleanLock = useRef(false); /* 한 번에 확인을 두 번 눌러도 알림장마다 확인은 한 번만 보낸다 */
@@ -401,9 +406,8 @@ function Review({ notes }: { notes: DailyNote[] }) {
       onSettled: () => { sendLock.current = false; },
       onSuccess: (r) => {
         setSheet(false);
-        toast({ kind: "ok", title: `${r.sent_count}가정에 알림장을 보냈어요`, sub: "보호자 홈 '오늘 알림장'에 올라갔어요" });
-        /* 시트가 닫히며 쌓아 둔 뒤로가기 기록을 먼저 정리한 다음 홈으로 간다 */
-        window.setTimeout(() => nav("/teacher/home"), 150);
+        /* 토스트·홈 이동 대신 이 화면 맨 위 완료 카드로 결과를 보여 준다(12/04). 서버가 보낸 수를 그대로 쓴다 */
+        setSentCount(r.sent_count);
       },
       onError: (e) => {
         setSheet(false);
@@ -453,27 +457,23 @@ function Review({ notes }: { notes: DailyNote[] }) {
     );
   };
 
-  const preview = notes.find((n) => hasChild(n)) ?? notes[0];
-  /* 보내기 전 확인에는 아이 이름 없이 반 활동·식단·준비물 같은 공통 내용만 보여 준다 */
-  const common = (preview?.content.items ?? []).filter((it) => it.source.type !== "request" && COMMON_KEYS.includes(it.key) && it.value.trim());
+  const lastSent = notes.map((n) => n.sent_at).filter(Boolean).sort().pop();
+  const sentAt = lastSent ? new Date(lastSent).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit", hour12: false }) : "";
+  const peekNote = notes[Math.min(peek, notes.length - 1)];
   return (
     <Frame title="알림장 확인" sub={`${user?.display_name} · ${notes.length}명${allSent ? "" : " · 17:00까지"}`}>
-      {!allSent && <section className="mt-4 rounded-lg bg-card p-3 shadow-card">
-        <Meter parts={[[c.sent, "bg-ok"], [c.ready, "bg-lav"], [c.needs_check, "bg-accent"], [c.draft, "bg-ink3"]]} total={notes.length} />
-        <div className="flex flex-wrap gap-x-3 text-footnote text-ink2">
-          {allSent ? (
-            <span>
-              보냄 <b className="text-ink tabular-nums">{c.sent}</b>
-            </span>
-          ) : (
-            <>
-              <span>먼저 확인 <b className="text-ink tabular-nums">{c.needs_check}</b></span>
-              <span>AI 검사 통과 <b className="text-ink tabular-nums">{c.draft}</b></span>
-              <span>확인함 <b className="text-ink tabular-nums">{c.ready}</b></span>
-            </>
-          )}
-        </div>
-      </section>}
+      {/* AI → 선생님 넘김 (기초규칙 7.18 ④, 4B): 검사 AI가 넘긴 결과를 숫자 세 칸으로. 상태 수는 서버 값 그대로 */}
+      {!allSent && (
+        <section className="mt-4 rounded-lg bg-card p-3 shadow-card">
+          <AiLine who="검사 AI" to="선생님" motion="blink">{c.needs_check ? "검사를 마쳤어요. 확인이 필요한 아이를 먼저 봐 주세요." : "검사를 마쳤어요."}</AiLine>
+          <div className="mt-2.5 grid grid-cols-3 gap-1.5 text-footnote">
+            <div className="rounded-md bg-g px-2.5 py-2 text-ink2"><b className="block text-title2 tabular-nums text-ink">{checked}</b>검사 마침</div>
+            <div className={`rounded-md px-2.5 py-2 ${c.needs_check ? "bg-tint text-accent-ink" : "bg-g text-ink2"}`}><b className={`block text-title2 tabular-nums ${c.needs_check ? "text-accent-ink" : "text-ink"}`}>{c.needs_check}</b>확인 필요</div>
+            <div className="rounded-md bg-g px-2.5 py-2 text-ink2"><b className="block text-title2 tabular-nums text-ink">{noRecord}</b>기록 없음</div>
+          </div>
+          {c.ready > 0 && <p className="mt-2 text-footnote text-ink2">확인함 <b className="tabular-nums text-ink">{c.ready}</b>명 · 남은 <b className="tabular-nums text-ink">{notReady}</b>명</p>}
+        </section>
+      )}
 
       {blocked && !allSent && (
         <section role="alert" className="mt-3 rounded-2xl bg-danger-tint p-3 text-callout">
@@ -507,7 +507,7 @@ function Review({ notes }: { notes: DailyNote[] }) {
 
       {!allSent && clean.length > 0 && (
         <>
-          <Label right={<span>{clean.length}명</span>}>AI 검사 통과</Label>
+          <Label right={<span>{clean.length}명</span>}>확인 전 · 검사 마침 {checked} · 기록 없음 {noRecord}</Label>
           <section className="rounded-2xl bg-card p-3 shadow-card">
             <div className="flex items-center gap-2.5">
               <span className="flex">
@@ -540,6 +540,24 @@ function Review({ notes }: { notes: DailyNote[] }) {
       )}
 
       {allSent && (
+        <section className="mt-4 flex gap-3 rounded-lg bg-card p-3.5 shadow-card">
+          <span className="grid size-9 shrink-0 place-items-center rounded-full bg-ok-tint text-ok"><Icon name="check" className="size-5" /></span>
+          <div className="min-w-0">
+            <b className="block text-headline">{sentCount ?? c.sent}가정에 보냈어요</b>
+            <p className="mt-0.5 text-footnote text-ink2">{sentAt ? `${sentAt} · ` : ""}보호자 홈 '오늘 알림장'에 올라갔어요. 고칠 곳이 있으면 아이를 눌러 정정해요.</p>
+          </div>
+        </section>
+      )}
+      {allSent && SHOW_OPTIONAL_FEATURES && (
+        <Link to="/teacher/photos" className="mt-2 flex items-center justify-between rounded-lg bg-card px-3.5 py-3 shadow-card">
+          <span>
+            <b className="block text-callout text-accent-ink">아이별 사진 보내기</b>
+            <span className="text-footnote text-ink2">오늘 정리한 사진은 사진 화면에서 아이마다 따로 보내요</span>
+          </span>
+          <Icon name="chevR" className="size-4 text-ink2" />
+        </Link>
+      )}
+      {allSent && (
         <>
           <Label right={<span>{c.sent}명</span>}>보냈어요</Label>
           <ul className="overflow-hidden rounded-2xl bg-card shadow-card">{notes.map((n) => row(n, n.content.items.find((i) => i.key === "child")?.value ?? "반 활동만 들어갔어요"))}</ul>
@@ -556,7 +574,7 @@ function Review({ notes }: { notes: DailyNote[] }) {
       )}
 
       {/* 통과한 아이 훑어보기 (12/02 시안 2A): 본문을 보고 한 번에 확인, 고칠 아이는 눌러서 들어간다 */}
-      <Sheet open={scan} onClose={() => setScan(false)} title={`AI 검사 통과 ${clean.length}명 훑어보기`}>
+      <Sheet open={scan} onClose={() => setScan(false)} title={`확인 전 ${clean.length}명 훑어보기`}>
         <p className="-mt-1 text-footnote text-ink2">아이마다 반 활동과 그 아이 내용이 들어갔어요. 고칠 아이는 눌러 주세요.</p>
         <ul className="grid max-h-[52dvh] gap-2 overflow-auto">
           {clean.map((n) => {
@@ -582,19 +600,31 @@ function Review({ notes }: { notes: DailyNote[] }) {
 
       {/* A-07 일괄 발송 시트 */}
       <Sheet open={sheet} onClose={() => setSheet(false)} title={`${notes.length}명에게 한 번에 보내기`}>
-        <p className="text-footnote text-ink2">반 전체 {notes.length}명에게 보내요. 아이별 내용은 그 아이의 보호자에게만 가요. 보낸 뒤에는 정정으로만 고칠 수 있어요</p>
-        <NotePhotos photos={notes.find(note => note.photos?.length)?.photos} teacher />
-        {common.length > 0 && (
-          <div className="grid gap-1 rounded-lg bg-g p-3 text-callout">
-            <b className="text-headline">함께 보낼 공통 내용</b>
-            {common.map((it, i) => (
-              <span key={i}>
-                <b className="mr-1.5 text-footnote text-ink2">{itemLabel(it)}</b>
-                {noMd(it.value)}
+        <p className="-mt-1 text-footnote text-ink2">보호자가 받는 모습이에요. 보낸 뒤에는 정정으로만 고칠 수 있어요.</p>
+        {peekNote && (
+          <div className="grid gap-2">
+            <div className="flex items-center justify-between text-callout font-semibold">
+              <span>{nameI(names[peekNote.child_id] ?? "아이")} 보호자가 받는 알림장</span>
+              <span className="flex items-center gap-1 text-footnote text-ink2">
+                <button type="button" aria-label="앞 아이" disabled={peek === 0} onClick={() => setPeek((v) => Math.max(0, v - 1))} className="grid size-8 place-items-center rounded-md bg-fill font-bold text-ink disabled:opacity-40">‹</button>
+                <span className="tabular-nums">{peek + 1} / {notes.length}</span>
+                <button type="button" aria-label="다음 아이" disabled={peek >= notes.length - 1} onClick={() => setPeek((v) => Math.min(notes.length - 1, v + 1))} className="grid size-8 place-items-center rounded-md bg-fill font-bold text-ink disabled:opacity-40">›</button>
               </span>
-            ))}
+            </div>
+            <div className="max-h-[38dvh] overflow-auto rounded-lg border border-sep bg-card p-3">
+              <NotePhotos photos={peekNote.photos} />
+              <ul className="mt-2 grid gap-2">
+                {peekNote.content.items.filter((it) => it.value.trim()).map((it, i) => (
+                  <li key={i} className="text-callout">
+                    <b className="block text-footnote text-ink2">{it.key === "child" ? `${nameI(names[peekNote.child_id] ?? "아이")}는` : itemLabel(it)}</b>
+                    {noMd(it.value)}
+                  </li>
+                ))}
+              </ul>
+            </div>
           </div>
         )}
+        <p className="rounded-md bg-tint px-3 py-2 text-footnote text-accent-ink">대표 사진·반 활동·식단은 <b>{notes.length}가정 모두 같아요.</b> 아이 이야기와 투약·귀가 줄은 그 아이 보호자에게만 가요.</p>
         <div className="grid grid-cols-[1fr_2fr] gap-2">
           <SubButton tone="gray" className="h-[52px]" onClick={() => setSheet(false)}>
             취소

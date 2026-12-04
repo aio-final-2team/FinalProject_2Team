@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router";
 import { useClassPhotos } from "@/api/classPhotos";
 import { AuthPhoto } from "@/components/AuthPhoto";
 import { Icon } from "@/components/Icon";
@@ -8,6 +7,7 @@ import { SubButton } from "@/components/Dock";
 import { QueryErrorInline } from "./QueryErrorInline";
 import { FaceSheet } from "./FaceSheet";
 import { Pill, StepCard } from "./ui";
+import { AiLine } from "@/components/AiNote";
 
 const MAX_FILES = 20;
 const MAX_SUGGEST = 10;
@@ -26,6 +26,8 @@ export function PhotosCard({ cid, date, picked, onPick }: { cid: string; date: s
   const blurry = items.filter((p) => p.status === "blurry").length;
   const review = day.data?.review ?? [];
   const reviewPhotos = new Set(review.map((r) => r.photo_id));
+  /* 사진 정리가 아이별로 나눈 결과(서버 children). 분류된 아이 수만 말한다 */
+  const sorted = (day.data?.children ?? []).filter((c) => c.photo_ids.length).length;
 
   /* 활동 찾기는 정리가 끝난 사진으로 자동으로 한다(최대 10장). 선생님은 뺄 사진만 크게 보기에서 고른다 */
   const auto = usable.filter((p) => !excluded.includes(p.id)).slice(0, MAX_SUGGEST).map((p) => p.id);
@@ -59,7 +61,7 @@ export function PhotosCard({ cid, date, picked, onPick }: { cid: string; date: s
   );
 
   return (
-    <StepCard id="step-photos" title="오늘 사진" tag="권장" sub="사진을 올리면 AI가 아이별로 정리해요.">
+    <StepCard id="step-photos" title={items.length ? "오늘 모인 사진" : "오늘 사진"} tag="권장" sub={items.length ? "하루 동안 올린 사진이에요. 다시 올리지 않아도 돼요." : "오늘 올린 사진이 없어요. 여기서 올리거나, 사진 없이 활동을 적어도 돼요."}>
       {day.isError ? (
         <QueryErrorInline onRetry={() => void day.refetch()} text="사진을 불러오지 못했어요. 사진 없이 직접 적어도 돼요." />
       ) : items.length === 0 && !day.isLoading ? (
@@ -91,6 +93,9 @@ export function PhotosCard({ cid, date, picked, onPick }: { cid: string; date: s
             })}
             {upload.isPending && <li aria-busy className="skel aspect-square rounded-xl" />}
           </ul>
+          {sorted > 0 && (
+            <AiLine who="사진 정리" to="선생님" className="mt-2.5">사진 속 아이 {sorted}명을 분류했어요.{review.length ? " 선생님이 확인해 주세요." : ""}</AiLine>
+          )}
           <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
             {usable.length > 0 && <Pill tone="ok">정리 끝 · {usable.length}장</Pill>}
             {processing > 0 && <Pill>정리 중 {processing}장</Pill>}
@@ -103,9 +108,6 @@ export function PhotosCard({ cid, date, picked, onPick }: { cid: string; date: s
               사진 더 올리기
               {input}
             </label>
-            <Link to="/teacher/photos" className="inline-flex h-9 items-center text-footnote font-semibold text-accent-ink">
-              가정에 공개하기 ›
-            </Link>
           </div>
         </>
       )}
@@ -135,7 +137,6 @@ export function PhotosCard({ cid, date, picked, onPick }: { cid: string; date: s
           </>
         )}
       </Sheet>
-          <Link to="/teacher/photos" className="mt-2.5 inline-flex h-9 items-center text-footnote font-semibold text-accent-ink">아이별 사진 보내기는 사진 공개에서 ›</Link>
     </StepCard>
   );
 }

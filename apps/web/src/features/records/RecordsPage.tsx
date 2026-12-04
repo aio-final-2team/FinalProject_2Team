@@ -55,7 +55,7 @@ export function RecordsPage() {
 
   return (
     <div className="mx-auto max-w-[680px] px-4 pb-32 lg:pb-10">
-      <ScreenTop title={nb?.title ?? "아이 관찰 기록"} sub={`${dateLabel(date)} · 수업 중 기억해 둘 내용을 짧게 남겨 주세요`} />
+      <ScreenTop back={nb ? undefined : { to: "/teacher/home", label: "홈" }} title={nb?.title ?? "관찰 기록"} sub={`${dateLabel(date)} · 수업 중 기억해 둘 내용을 짧게 남겨 주세요`} />
       {nb?.top}
 
       <div className="mt-4 rounded-2xl bg-card p-4 shadow-card">

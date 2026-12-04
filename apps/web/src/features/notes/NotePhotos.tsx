@@ -37,6 +37,8 @@ export function NotePhotos({ photos = [], teacher = false }: { photos?: DailyNot
             <button type="button" onClick={() => setOpen(photo)} className={`relative block overflow-hidden bg-fill active:opacity-90 ${teacher ? "size-16 rounded-xl" : "w-full"}`} aria-label={`알림장 사진 ${index + 1} 크게 보기`}>
               <AuthPhoto photo={photo} alt={photo.caption || `알림장 사진 ${index + 1}`} className={teacher ? "size-16" : confirmed.length === 1 ? "aspect-[4/3] w-full" : "aspect-square w-full"} />
             </button>
+            {/* 학부모 쪽: 사진 아래에 활동 제목(서버 caption = 그 활동의 제목) */}
+            {!teacher && photo.caption && <p className="mt-1 px-0.5 text-footnote font-semibold text-ink2">{photo.caption}</p>}
           </li>
         ))}
       </ul>
