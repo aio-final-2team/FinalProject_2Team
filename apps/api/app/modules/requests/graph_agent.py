@@ -164,9 +164,12 @@ def _write_request(state):
         payload["preferences"], payload["child_notes"] = [], []
     payload["untrusted_data_fields"] = ["question", "chunks", "memories", "prior_answer", "preferences", "child_notes"]
     reply = answer_graph._ask_writer(answer_graph.OpenAIModel("DOCUMENT"), prompt, payload, [])
-    if reply is None:
-        return {"draft": {"text": "", "evidence": [], "no_evidence": True, "conflict": False}}
+    if reply is None:  # 협업 그래프가 작성 실패(write_failed)로 받아 "AI가 답을 쓰지 못했어요"를 카드에 적어요
+        raise answer_graph.ModelError("작성 AI가 답하지 못했어요")
     draft = answer_graph._verify(reply, chunks, [], req["body"])
+    # 근거 없이 쓴 솔직한 답은 검사 AI가 지어낸 말이 없다고 볼 때만 카드에 실어요(문의 답변 그래프와 같은 함수).
+    draft = answer_graph.honest(draft, answer_graph.OpenAIModel("CHECKER"), mask_sensitive(req["body"]), chunks,
+                                state.get("attempt", 0) + 1, [], asked_on(req), request_who(req))
     if isinstance(chunks, Gathered):  # 카드에서 법령을 낱말로 다시 붙이지 않고 AI가 인용한 조문만 근거로 둬요
         draft.update(gathered=True, **({"law_unchecked": True} if chunks.law_unchecked else {}))
     return {"draft": draft}
@@ -182,9 +185,8 @@ def _check_request(state):
     issues = answer_graph._review(answer_graph.OpenAIModel("CHECKER"), mask_sensitive(req["body"]), state["draft"],
                                   state["parallel"]["chunks"], state.get("attempt", 0) + 1, [], asked_on(req),
                                   request_who(req))
-    if issues is None:
-        return {"passed": False, "issues": [{"field": "출처", "problem": "검사하지 못했어요."}],
-                "attempt": 2}
+    if issues is None:  # 협업 그래프가 검사 실패(check_failed)로 받아 초안을 남기고 "검사하지 못했어요."를 붙여요
+        raise answer_graph.ModelError("검사 AI가 답하지 못했어요")
     return {"passed": not issues, "issues": issues}
 
 

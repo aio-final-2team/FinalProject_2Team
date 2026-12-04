@@ -113,7 +113,7 @@ def test_duplicate_citation_saves_one_evidence_row(db_client, seeded_db, monkeyp
 
 
 @pytest.mark.parametrize("request_type", ["inquiry", "complaint"])
-@pytest.mark.parametrize("result_kind", ["passed", "failed", "handoff", "partial"])
+@pytest.mark.parametrize("result_kind", ["passed", "failed", "handoff", "kept", "partial"])
 def test_graph_card_adapter_preserves_check_and_merges_duplicate_chunks(
         db_client, seeded_db, monkeypatch, request_type, result_kind):
     from app.core.request_rules import classify
@@ -137,6 +137,8 @@ def test_graph_card_adapter_preserves_check_and_merges_duplicate_chunks(
                            {"chunk_id": chunks[1], "score": 0.7, "quote": "[TEST] 둘째 근거"}]}
     if result_kind == "handoff":
         answer.update(handoff=True, text="", evidence=[], no_evidence=True)
+    elif result_kind == "kept":  # 검사만 못 넘은 인계: 협업 그래프가 글과 근거를 남겨 보내요
+        answer.update(handoff=True)
     elif result_kind == "partial":
         answer.update(partial=True, no_evidence=True)
     card_id = _prepare_card(str(request_id), request_type, answer,
@@ -168,9 +170,10 @@ def teacher_headers():
     return {"Authorization": "Bearer " + issue_token(users.get_user(seed.TEACHER))}
 
 
-def assert_empty_draft_card(db_client, card):
-    """근거 없음·충돌 카드는 초안이 비어 있고, 일반 승인은 막히고, 직접 쓴 글만 발송된다."""
-    assert card["draft"]["text"] == ""
+def assert_empty_draft_card(db_client, card, draft_text=""):
+    """근거 없음·충돌 카드는 사정(출처 지적)이 같이 가고, 일반 승인은 막히고, 직접 쓴 글만 발송된다.
+    글은 충돌이면 비고, 근거 없음이면 검사 AI를 거친 솔직한 답(draft_text)만 실린다."""
+    assert card["draft"]["text"] == draft_text
     assert [issue["field"] for issue in card["check_result"]["issues"]] == ["출처"]
     url = f"/api/v1/cards/{card['id']}/decisions"
     blocked = db_client.post(url, headers=teacher_headers(), json={"version": card["version"], "decision": "approve"})
@@ -186,12 +189,20 @@ def assert_empty_draft_card(db_client, card):
     assert not any("자료에서 확인되지 않아" in body for body in bodies)
 
 
-def test_no_evidence_still_goes_to_teacher(db_client, seeded_db, monkeypatch):
-    setup_graph(seeded_db, monkeypatch, {"text": "추측", "evidence": [], "no_evidence": True, "conflict": False})
+@pytest.mark.parametrize("checked", [True, False])
+def test_no_evidence_still_goes_to_teacher(db_client, seeded_db, monkeypatch, checked):
+    """근거가 없어도 빈 카드만 가지 않아요. AI가 쓴 사정이 같이 가고, 솔직한 답은 검사 AI가 통과시킬 때만 실려요."""
+    honest = "[TEST] 자료에서 확인하지 못했어요. 선생님이 확인한 뒤 알려 드릴게요."
+    note = "[TEST] '겨울방학 안내'를 찾아봤는데 방과후 운영 여부는 없었어요."
+    setup_graph(seeded_db, monkeypatch, {"text": honest, "evidence": [], "no_evidence": True, "conflict": False,
+                                         "teacher_note": note})
+    monkeypatch.setattr(Writer, "checker_answer", None if checked else {
+        "passed": False, "issues": [{"field": "출처", "problem": "[TEST] 자료에 없는 말이 있어요."}]})
     card, evidence, messages = create_card(db_client, "겨울방학 방과후 운영하나요?")
     assert card["assignee_id"] == seed.TEACHER and card["draft"]["no_evidence"] and not evidence
     assert messages == 1
-    assert_empty_draft_card(db_client, card)
+    assert card["check_result"]["issues"] == [{"field": "출처", "problem": note}]
+    assert_empty_draft_card(db_client, card, honest if checked else "")
 
 
 def test_conflict_card_has_no_draft_text(db_client, seeded_db, monkeypatch):
@@ -254,3 +265,33 @@ def test_next_day_processing_reads_today_as_the_day_asked(seeded_db, monkeypatch
     payloads = [json.loads(user) for role, user in Writer.calls if role != "CHECKER"]
     assert payloads and all(p.get("today") == day_label(asked.date()) for p in payloads if "today" in p)
     assert any("today" in p for p in payloads)
+
+
+def test_check_limit_card_keeps_draft_and_only_edited_text_goes_out(db_client, seeded_db, monkeypatch):
+    """검사 AI가 세 번 다 돌려보내도 담임 카드에 초안이 남고, 그대로 승인은 막히고 고친 글만 나가요."""
+    with seeded_db.begin() as connection:
+        seed_documents(connection)
+        chunk = connection.scalar(text("""
+            SELECT ch.id FROM document_chunks ch JOIN documents d ON d.id=ch.document_id
+            WHERE d.title='겨울방학 안내' AND ch.location='1쪽 겨울방학 기간'
+        """))
+    setup_graph(seeded_db, monkeypatch, {"text": "[TEST] 겨울방학은 12월 24일부터예요.", "no_evidence": False,
+                                         "conflict": False, "evidence": [{"chunk_id": chunk, "quote": "12월 24일"}]})
+    issue = {"field": "날짜", "problem": "[TEST] 끝나는 날이 빠졌어요."}
+    Writer.checker_answer = {"passed": False, "issues": [issue]}
+    card, evidence, _ = create_card(db_client, "겨울방학 언제부터인가요?")
+    assert card["draft"]["text"] == "[TEST] 겨울방학은 12월 24일부터예요." and card["draft"]["no_evidence"] is False
+    assert card["check_result"] == {"passed": False, "issues": [issue], "attempt": 3}
+    assert [e["quote"] for e in evidence] == ["12월 24일"]
+    url = f"/api/v1/cards/{card['id']}/decisions"
+    blocked = db_client.post(url, headers=teacher_headers(), json={"version": card["version"], "decision": "approve"})
+    assert blocked.status_code == 409 and blocked.json()["error"]["code"] == "INVALID_TRANSITION", blocked.text
+    # 화면은 글이 있으면 늘 edit_approve로 보낸다. 글을 안 고쳤으면(앞뒤 공백만 달라도) 그대로 승인과 같이 막힌다.
+    unchanged = db_client.post(url, headers=teacher_headers(), json={
+        "version": card["version"], "decision": "edit_approve",
+        "edited_content": {"text": " [TEST] 겨울방학은 12월 24일부터예요. "}})
+    assert unchanged.status_code == 409 and unchanged.json()["error"]["code"] == "INVALID_TRANSITION", unchanged.text
+    sent = db_client.post(url, headers=teacher_headers(), json={
+        "version": card["version"], "decision": "edit_approve",
+        "edited_content": {"text": "[TEST] 겨울방학은 12월 24일부터 1월 2일까지예요."}})
+    assert sent.status_code == 200, sent.text

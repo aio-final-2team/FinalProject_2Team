@@ -207,12 +207,26 @@ def test_follow_up_message_redrafts_with_whole_conversation(db_client, seeded_db
     assert response.status_code == 200, response.text
 
 
-def test_follow_up_redraft_failure_leaves_empty_card(db_client, seeded_db, monkeypatch):
+def test_follow_up_redraft_that_only_fails_check_is_saved_with_issues(db_client, seeded_db, monkeypatch):
+    card, chunk = sent_inquiry(db_client, seeded_db, monkeypatch)
+    Writer.answer = {"text": "[TEST] 다시 쓴 답이에요.", "no_evidence": False, "conflict": False,
+                     "evidence": [{"chunk_id": chunk, "quote": "12월 24일"}]}
+    issue = {"field": "누락", "problem": "[TEST] 전날 등원 답이 빠졌어요."}
+    Writer.checker_answer = {"passed": False, "issues": [issue]}
+    after, _ = follow_up(db_client, card)
+    # 예전에는 다시 쓴 글과 검사 지적이 저장 없이 사라져 담임은 AI가 시도했는지도 몰랐어요.
+    assert after["draft"]["text"] == "[TEST] 다시 쓴 답이에요." and after["draft"]["previous_text"] == "[TEST] 지난번 회신"
+    assert after["check_result"] == {"passed": False, "issues": [issue], "attempt": 3}
+
+
+def test_follow_up_redraft_failure_leaves_empty_card_with_the_reason(db_client, seeded_db, monkeypatch):
     card, _ = sent_inquiry(db_client, seeded_db, monkeypatch)
     Writer.answer = ModelError("[TEST] 작성 실패")
     after, _ = follow_up(db_client, card)
     assert after["draft"]["text"] == "" and after["draft"]["previous_text"] == "[TEST] 지난번 회신"
-    assert after["check_result"] is None and after["version"] == card["version"] + 1
+    # 글은 비어도 왜 비었는지는 남기고, 담임이 쓰는 중일 수 있어 판은 더 올리지 않아요
+    assert after["check_result"]["passed"] is False and after["check_result"]["issues"][0]["problem"].strip()
+    assert after["version"] == card["version"] + 1
 
 
 class DayWeather(FakeWeather):
