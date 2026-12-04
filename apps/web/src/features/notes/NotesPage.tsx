@@ -27,6 +27,7 @@ import { useCareRequests } from "@/api/care";
 import { SHOW_OPTIONAL_FEATURES } from "@/config/features";
 import { RecordSheet } from "@/features/records/RecordSheet";
 import { AiLine, AiName, AiStatus, EvidenceChip } from "@/components/AiNote";
+import { SymbolMark } from "@/components/Brand";
 import { useMemories } from "@/api/memory";
 import { useRecords } from "@/features/records/store";
 
@@ -177,7 +178,7 @@ function Compose({ onStarted }: { onStarted: (id: string) => void }) {
         supplies: supplies.trim(),
         child_memos: recorded.map((k) => ({ child_id: k.id, memo: memoOf(k.id) })).filter((m) => m.memo),
       },
-      { onSuccess: (job) => { saveInputId(cid, date, job.input_id); clearCompose(cid, date); onStarted(job.input_id); }, onError: (e) => setErr(e instanceof ApiError ? e.message : "초안 만들기를 시작하지 못했어요. 잠시 뒤 다시 눌러 주세요.") },
+      { onSuccess: (job) => { try { sessionStorage.setItem("yuchion.lastActivityCount", String(items.length || 1)); } catch { /* 무시 */ } saveInputId(cid, date, job.input_id); clearCompose(cid, date); onStarted(job.input_id); }, onError: (e) => setErr(e instanceof ApiError ? e.message : "초안 만들기를 시작하지 못했어요. 잠시 뒤 다시 눌러 주세요.") },
     );
   };
 
@@ -283,6 +284,7 @@ function Progress({ jobId, onDone }: { jobId: string; onDone: () => void }) {
   const kids = useChildren(cid);
   const { records } = useRecords(cid, date);
   const st = job.data?.draft_status ?? "queued";
+  const [activityCount] = useState(() => { try { return Number(sessionStorage.getItem("yuchion.lastActivityCount") ?? 0); } catch { return 0; } });
   /* 자료 AI는 관찰 기록(메모)이 있는 아이만 쓴다. 기록이 없는 아이는 반 활동만 들어간다 */
   const written = (kids.data ?? []).filter((k) => records[k.id]?.length).length;
   /* queued·running이 시작한 지 300초(DAILY_NOTE_WRITER_TIMEOUT)를 넘기면 서버가 다시 접수할 수 있다 (3.26) */
@@ -296,40 +298,51 @@ function Progress({ jobId, onDone }: { jobId: string; onDone: () => void }) {
   }, [st, qc, cid, date, onDone]);
   return (
     <Frame title="알림장 만들기">
-      <section className="mt-4 grid gap-3 rounded-lg bg-card p-4 shadow-card">
-        {st === "failed" ? (
-          <>
-            <AiStatus state="failed">초안을 만들지 못했어요. 관찰 기록은 그대로 있어요.</AiStatus>
-            {job.data?.error?.message && <p className="text-footnote text-ink2">{job.data.error.message}</p>}
-            <SubButton onClick={() => regen.mutate(jobId)} disabled={regen.isPending}>{regen.isPending ? "다시 접수하는 중…" : "다시 만들기"}</SubButton>
-          </>
-        ) : st === "queued" ? (
-          <AiStatus state="queued">접수했어요. 곧 자료 AI가 초안을 만들어요.</AiStatus>
-        ) : (
-          <AiStatus state={st === "succeeded" ? "succeeded" : "running"}>
-            자료 AI가 선생님이 확인한 활동 글과 아이별 메모를 바탕으로 {written ? `${written}명의 ` : ""}알림장 초안을 만들고 있어요.
-          </AiStatus>
-        )}
-        {st !== "failed" && (
-          <>
-            <p className="text-footnote text-ink2">
-              {written && kids.data && kids.data.length > written ? `기록이 없는 ${kids.data.length - written}명은 반 활동과 식단만 들어가요. ` : ""}다른 화면으로 가도 계속 만들어요.
-            </p>
-            {/* 역할 순서 설명. 서버가 단계별 진행을 주지 않아서 차례로 켜지 않는다 */}
-            <ol className="border-t border-sep pt-1">
-              <li className="flex gap-2.5 py-2"><AiName motion="scan2">자료 AI</AiName><span className="min-w-0 text-footnote text-ink2 text-pretty">아이별 초안을 써서 검사 AI에게 넘겨요.</span></li>
-              <li className="flex gap-2.5 border-t border-sep py-2"><AiName motion="blink2">검사 AI</AiName><span className="min-w-0 text-footnote text-ink2 text-pretty">다른 아이 정보나 빠진 내용이 없는지 확인해요. 고칠 수 있으면 자료 AI에게 돌려보내요(최대 2번).</span></li>
-              <li className="flex gap-2.5 border-t border-sep py-2"><b className="shrink-0 text-caption text-ink2">선생님</b><span className="min-w-0 text-footnote text-ink2 text-pretty">해결되지 않은 것과 투약·귀가 줄만 넘어와요.</span></li>
-            </ol>
-          </>
-        )}
-        {late && st !== "succeeded" && st !== "failed" && (
-          <div className="flex items-center justify-between gap-2 rounded-md bg-g p-3 text-footnote">
-            <span>오래 걸리고 있어요. 멈춘 것 같으면 다시 접수할 수 있어요.</span>
-            <SubButton small onClick={() => regen.mutate(jobId)} disabled={regen.isPending}>다시 만들기</SubButton>
+      {st === "failed" ? (
+        <section className="mt-4 grid gap-3 rounded-lg bg-card p-4 shadow-card">
+          <AiStatus state="failed">초안을 만들지 못했어요. 관찰 기록은 그대로 있어요.</AiStatus>
+          {job.data?.error?.message && <p className="text-footnote text-ink2">{job.data.error.message}</p>}
+          <SubButton onClick={() => regen.mutate(jobId)} disabled={regen.isPending}>{regen.isPending ? "다시 접수하는 중…" : "다시 만들기"}</SubButton>
+        </section>
+      ) : (
+        /* 12/04 시안 4: AI가 일하는 동안 '온'(서버 상태로 눈 동작) + 자료 AI → 검사 AI → 선생님 역할 순서. 단계는 서버가 주지 않아 차례로 켜지 않는다 */
+        <section className="mt-4 rounded-[22px] bg-card p-4 shadow-card">
+          <h2 className="font-display text-headline font-bold">AI가 아이별 초안을 쓰고 있어요</h2>
+          <div role="status" aria-live="polite" className="mt-3 flex items-center gap-3 rounded-2xl bg-lav-tint px-3.5 py-3">
+            <SymbolMark motion={st === "queued" ? undefined : st === "succeeded" ? "blink" : "scan2"} className={`size-11 shrink-0 ${st === "queued" ? "[&_.eye]:hidden" : ""}`} />
+            <div className="min-w-0">
+              <b className="flex items-center gap-1 text-callout">
+                {st === "queued" ? "접수했어요" : "작성·검사 중"}
+                {st !== "queued" && <span aria-hidden className="ml-0.5 inline-flex gap-0.5">{[0, 1, 2].map((i) => <i key={i} className="size-1.5 rounded-full bg-lav [animation:y-dot_1.2s_ease-in-out_infinite]" style={{ animationDelay: `${i * 0.15}s` }} />)}</span>}
+              </b>
+              <span className="block text-footnote text-ink2">{written ? `${written}명` : "아이별"} · 다른 화면으로 가도 계속 만들어요</span>
+            </div>
           </div>
-        )}
-      </section>
+          <ol className="mt-2">
+            {([
+              ["자료", "자료 AI가 써요", `확정한 활동${activityCount ? ` ${activityCount}개` : ""} + 아이별 관찰 기록으로 아이마다 문장을 써요. 식단·투약·귀가 줄은 받은 그대로 붙여요.`, "ai"],
+              ["검사", "검사 AI가 대조해요", "메모에 없는 말, 다른 아이 이름, 빠진 요청을 찾아요. 고칠 수 있으면 자료 AI에게 다시 쓰게 해요.", "ai"],
+              ["나", "남은 것만 선생님께", "AI가 해결하지 못한 것과 투약은 선생님이 확인해요.", "me"],
+            ] as const).map(([tag, title, text, who], i) => (
+              <li key={tag} className="relative grid grid-cols-[40px_1fr] gap-3 py-3">
+                {i < 2 && <span aria-hidden className="absolute bottom-[-6px] left-[19px] top-[52px] w-0.5 bg-sep" />}
+                <span className={`grid size-10 place-items-center rounded-xl text-footnote font-bold ${who === "ai" ? "bg-lav-tint text-lav" : "bg-tint text-accent-ink"}`}>{tag}</span>
+                <span className="min-w-0">
+                  <b className="block text-callout">{title}</b>
+                  <span className="mt-0.5 block text-footnote text-ink2 text-pretty">{text}</span>
+                </span>
+              </li>
+            ))}
+          </ol>
+          {written > 0 && kids.data && kids.data.length > written && <p className="mt-1 text-footnote text-ink2">기록이 없는 {kids.data.length - written}명은 반 활동과 식단만 들어가요.</p>}
+          {late && st !== "succeeded" && (
+            <div className="mt-3 flex items-center justify-between gap-2 rounded-md bg-g p-3 text-footnote">
+              <span>오래 걸리고 있어요. 멈춘 것 같으면 다시 접수할 수 있어요.</span>
+              <SubButton small onClick={() => regen.mutate(jobId)} disabled={regen.isPending}>다시 만들기</SubButton>
+            </div>
+          )}
+        </section>
+      )}
       {st !== "failed" && (
         <Dock>
           <PrimaryButton disabled loading>
