@@ -4,6 +4,7 @@ import { useSession } from "@/app/session";
 import { useClassPhotos, type ClassPhoto } from "@/api/classPhotos";
 import { useChildren } from "@/api/notes";
 import { ScreenTop } from "@/components/ScreenTop";
+import { AiLine } from "@/components/AiNote";
 import { AuthPhoto } from "@/components/AuthPhoto";
 import { Dock, PrimaryButton, SubButton } from "@/components/Dock";
 import { Icon } from "@/components/Icon";
@@ -17,7 +18,7 @@ const TYPES = ["image/jpeg", "image/png", "image/webp"];
 const FIELD = "h-11 w-full rounded-md border-[1.5px] border-line bg-card px-3 text-callout outline-none focus:border-accent";
 
 /**
- * 사진 공개: 오늘 올린 사진 속 아이를 확인하고 그 아이 가정에 보낸다(서버 #422).
+ * 활동 사진(12/04): 오늘 올린 사진을 모아 두는 곳. 알림장에 쓰고, 사진 속 아이 가정에 따로 보낸다(서버 #422). 보낸 사진도 그대로 남는다.
  * 사진을 누르면 크게 보고 아이를 바꾸고, 모서리 동그라미로 보낼 사진을 고른다.
  * 보내기 전에 어느 가정에 몇 장 가는지 시트로 한 번 더 보여 준다(보낸 뒤에는 되돌릴 수 없다).
  * 알림장 대표 사진과는 다른 일이다(대표 사진은 알림장 만들기에서 고른다).
@@ -43,7 +44,8 @@ export function PhotoPage() {
   const reviewPhotos = new Set(review.map((r) => r.photo_id));
   const ready = items.filter((p) => p.status === "ready");
   const sent = items.filter((p) => p.status === "published");
-  const pending = items.filter((p) => p.status !== "published");
+  /* 사진 정리가 아이별로 나눈 결과(서버 children). 분류된 아이 수만 말한다 */
+  const sorted = (day.data?.children ?? []).filter((c) => c.photo_ids.length).length;
   const name = (id: string | null) => kids.find((k) => k.id === id)?.display_name;
   const namesOf = (p: ClassPhoto) => [...new Set(p.faces.map((f) => name(f.child_id)).filter(Boolean))] as string[];
   const viewing = items.find((p) => p.id === view);
@@ -96,7 +98,7 @@ export function PhotoPage() {
           {p.status === "processing" && <span className="absolute inset-0 grid place-items-center bg-ink/45 text-caption font-bold text-card">정리 중</span>}
           {(who.length > 0 || p.status === "blurry" || !selectable) && (
             <span className="absolute bottom-1 left-1 max-w-[calc(100%-8px)] truncate rounded-full bg-ink/75 px-1.5 py-0.5 text-caption font-bold text-card">
-              {!selectable ? "보냄" : p.status === "blurry" ? "흐림" : who.length > 2 ? `${who.slice(0, 2).join("·")} 외 ${who.length - 2}` : who.join("·")}
+              {!selectable ? "가정에 보냄" : p.status === "blurry" ? "흐림" : who.length > 2 ? `${who.slice(0, 2).join("·")} 외 ${who.length - 2}` : who.join("·")}
             </span>
           )}
         </button>
@@ -111,10 +113,9 @@ export function PhotoPage() {
 
   return (
     <div className="mx-auto max-w-[680px] px-4 pb-40 lg:pb-10">
-      <ScreenTop title="사진 공개" back={{ to: "/teacher/home", label: "홈" }} sub="사진 속 아이를 확인하고 그 아이 가정에 보내요" />
+      <ScreenTop title="활동 사진" back={{ to: "/teacher/home", label: "홈" }} sub="활동 중 찍은 사진을 올려 모아 두는 곳이에요. 알림장에 쓰고, 필요하면 사진에 나온 아이 가정에도 보내요." />
 
       <div className="mt-3 flex flex-wrap items-center gap-1.5">
-        <Chip>오늘 사진 {items.length}장</Chip>
         {sent.length > 0 && <Chip tone="ok">가정에 보낸 사진 {sent.length}장</Chip>}
         {review.length > 0 && <Chip tone="lav" onClick={() => setFaces(true)}>확인할 얼굴 {review.length} ›</Chip>}
       </div>
@@ -134,7 +135,7 @@ export function PhotoPage() {
       ) : (
         <>
           <div className="mb-2.5 mt-5 flex items-end justify-between gap-2 px-1">
-            <h2 className="text-headline font-bold">아직 안 보낸 사진 <span className="text-ink2">{pending.length}</span></h2>
+            <h2 className="text-headline font-bold">오늘 올린 사진 <span className="text-ink2">{items.length}</span></h2>
             <div className="flex items-center gap-1">
               {ready.length > 0 && (
                 <button type="button" onClick={() => setChosen(chosen.length === ready.length ? [] : ready.map((p) => p.id))} className="h-9 rounded-md px-2 text-footnote font-semibold text-accent-ink">
@@ -147,15 +148,10 @@ export function PhotoPage() {
               </label>
             </div>
           </div>
-          {pending.length ? <ul className="grid grid-cols-3 gap-1.5">{pending.map((p) => tile(p, true))}{upload.isPending && <li aria-busy className="skel aspect-square rounded-xl" />}</ul> : <p className="rounded-2xl bg-card px-4 py-6 text-center text-footnote text-ink2 shadow-card">오늘 사진을 모두 보냈어요.</p>}
-          <p className="mt-2 px-1 text-caption text-ink2">사진을 누르면 크게 보고 아이를 바꿀 수 있어요. 확인할 얼굴이 남은 사진은 보라 테두리예요.</p>
+          <ul className="grid grid-cols-3 gap-1.5">{items.map((p) => tile(p, p.status !== "published"))}{upload.isPending && <li aria-busy className="skel aspect-square rounded-xl" />}</ul>
+          {sorted > 0 && <AiLine who="사진 정리" to="선생님" className="mt-3">사진 속 아이 {sorted}명을 분류했어요. 선생님이 확인해 주세요.</AiLine>}
+          <p className="mt-2 px-1 text-caption text-ink2">사진을 누르면 크게 보고 아이를 바꿀 수 있어요. 가정에 보낸 사진도 여기에 그대로 남아요.</p>
 
-          {sent.length > 0 && (
-            <>
-              <h2 className="mb-2.5 mt-6 px-1 text-headline font-bold">가정에 보낸 사진 <span className="text-ink2">{sent.length}</span></h2>
-              <ul className="grid grid-cols-3 gap-1.5">{sent.map((p) => tile(p, false))}</ul>
-            </>
-          )}
         </>
       )}
       {msg && <p role="alert" className="mt-3 text-footnote font-medium text-danger">{msg}</p>}
