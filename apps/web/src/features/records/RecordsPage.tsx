@@ -19,7 +19,7 @@ import { useNotebook } from "@/features/notes/notebookCtx";
 import { useRecords } from "./store";
 
 /**
- * 관찰 기록(12/02 시안 1A·2A·3A·4B). 반 전체를 아이 격자 + 상태(기록 N / 아직 없음)로 보고, 칩으로 아직 없는 아이만 모은다.
+ * 관찰 기록(12/02 시안 1A·2A·3A·4B). 반 전체를 아이 격자 + 상태(기록 N / 아직 없음)로 보고, (아직 없는 아이 칩은 12/04에 뺐다)
  * 기록은 알림장 초안을 만드는 순간에만 들어가서(다시 만들기에도 반영되지 않음), 초안이 이미 있으면 저장할 때 알려 주고
  * 알림장에서 직접 추가하도록 안내한다.
  */
@@ -33,11 +33,10 @@ export function RecordsPage() {
   const nav = useNavigate();
   const groups = useQuickGroups(cid, date);
   const toast = useToast();
-  const [onlyEmpty, setOnlyEmpty] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
   const recordedKids = useMemo(() => (kids.data ?? []).filter((k) => records[k.id]?.length), [kids.data, records]);
   const all = kids.data ?? [];
-  const list = onlyEmpty ? all.filter((k) => !records[k.id]?.length) : all;
+  const list = all; /* '아직 없는 아이' 칩은 12/04 성주 지시로 뺐다 */
   const inputId = notes.data?.[0]?.input_id;
   const afterSave = (n: number, who: string) => {
     toast(
@@ -69,11 +68,6 @@ export function RecordsPage() {
         <p className="mt-2 text-caption text-ink2">필요한 아이만 기록해도 돼요. 보호자에게 바로 보이지 않아요.</p>
       </div>
 
-      <div className="mt-3 flex gap-1.5" role="group" aria-label="아이 고르기">
-        {[{ on: !onlyEmpty, label: `전체 ${all.length}`, v: false }, { on: onlyEmpty, label: `아직 없는 아이 ${all.length - recordedKids.length}`, v: true }].map((c) => (
-          <button key={c.label} type="button" aria-pressed={c.on} onClick={() => setOnlyEmpty(c.v)} className={`h-8 rounded-full px-3 text-footnote font-semibold ${c.on ? "bg-ink text-card" : "bg-card text-ink2 shadow-card"}`}>{c.label}</button>
-        ))}
-      </div>
 
       {(kids.isLoading || (kids.isError && kids.data === undefined)) && <QueryState queries={[kids]} skeleton={2} errorTitle="아이 목록을 불러오지 못했어요">{null}</QueryState>}
       {kids.data && (
