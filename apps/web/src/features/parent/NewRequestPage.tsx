@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { api, ApiError } from "@/api/client";
@@ -7,7 +7,7 @@ import { Icon } from "@/components/Icon";
 import { ScreenTop } from "@/components/ScreenTop";
 import { isClosed } from "./parts";
 import { RequestThread } from "./RequestDetailPage";
-import { BuddyLine, BuddyThinking } from "./chat";
+import { BuddyLine, BuddyThinking, Mine, Quick } from "./chat";
 
 const TYPES: RequestType[] = ["inquiry", "consultation", "complaint", "medication", "pickup"];
 const isRequestType = (value: string | null): value is RequestType => TYPES.some((type) => type === value);
@@ -166,22 +166,22 @@ export function NewRequestPage() {
             {current?.key === "who" && <Quick items={[...guardians.map((g) => [g.id, g.display_name] as [string, string]), ["", "다른 분이 와요"]]} onPick={(id) => { const g = guardians.find((x) => x.id === id); pickGuardian(g?.id, g?.display_name); }} />}
             {current?.quick && <Quick items={current.quick.map((q) => [q, q])} onPick={answer} />}
             {current?.key === "body" && ASKS[type] && suggestion && <Quick items={[[suggestion, suggestion]]} onPick={(v) => setText(v)} />}
-            {ready && !thread && (
-              <div className="ml-[60px] rounded-2xl bg-card p-3.5 shadow-card">
-                <b className="font-display text-callout">이대로 보낼까요?</b>
-                <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 text-footnote">
-                  {asks.filter((a) => a.key !== "who").map((a) => (
-                    <div key={a.key} className="contents">
-                      <dt className="text-ink2">{({ medication_name: "약 이름", medication_time: "먹일 때", medication_dose: "먹일 양", pickup_name: "오는 분", pickup_relation: "관계", pickup_time: "오는 시간", body: "남길 말" } as Record<string, string>)[a.key]}</dt>
-                      <dd className="min-w-0 font-semibold">{a.key === "body" ? text : (care as Record<string, string | undefined>)[a.key] || <span className="font-normal text-ink2">비워 둠 · 선생님이 다시 물어봐요</span>}</dd>
-                    </div>
-                  ))}
-                </dl>
-                <div className="mt-3 grid grid-cols-[1fr_auto] gap-2">
-                  <button type="button" disabled={create.isPending} onClick={() => send(text)} className="h-11 rounded-md bg-brand-fill font-semibold text-on-brand active:scale-[.97] disabled:opacity-60">{create.isPending ? "보내는 중" : "이대로 보내기"}</button>
-                  <button type="button" onClick={() => { setDone([]); }} className="h-11 rounded-md bg-fill px-4 font-semibold text-ink active:scale-[.97]">다시 쓰기</button>
-                </div>
-              </div>
+            {/* 보내기 직전 확인도 대화로(12/03 2A): 버디가 "이렇게 전할게요"로 요약하고 칩으로 답한다 */}
+            {ready && !thread && !create.isPending && (
+              <>
+                <BuddyLine live>
+                  이렇게 전할게요.
+                  <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-footnote">
+                    {asks.filter((a) => a.key !== "who" && a.key !== "body").map((a) => (
+                      <div key={a.key} className="contents">
+                        <dt className="text-ink2">{({ medication_name: "약", medication_time: "먹일 때", medication_dose: "먹일 양", pickup_name: "오는 분", pickup_relation: "관계", pickup_time: "오는 시간" } as Record<string, string>)[a.key]}</dt>
+                        <dd className="min-w-0 font-semibold">{(care as Record<string, string | undefined>)[a.key] || <span className="font-normal text-ink2">비워 둠 · 선생님이 다시 물어봐요</span>}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                </BuddyLine>
+                <Quick items={[["send", "이대로 보내기"], ["again", "다시 쓰기"]]} onPick={(v) => (v === "send" ? send(text) : setDone([]))} />
+              </>
             )}
             {!create.isPending && !thread && <button type="button" onClick={restart} className="ml-[60px] w-fit text-footnote font-semibold text-ink2 underline-offset-2 hover:underline">종류 다시 고르기</button>}
           </>
@@ -207,7 +207,7 @@ export function NewRequestPage() {
             disabled={!current || current.key === "who" || create.isPending}
             rows={1}
             maxLength={current?.key === "body" ? 2000 : 100}
-            placeholder={!type ? "종류를 먼저 골라 주세요" : current?.key === "who" ? "위에서 골라 주세요" : ready ? "위 카드에서 보내 주세요" : current?.placeholder}
+            placeholder={!type ? "종류를 먼저 골라 주세요" : current?.key === "who" ? "위에서 골라 주세요" : ready ? "위에서 골라 주세요" : current?.placeholder}
             aria-label="유치온 친구에게 말하기"
             className="max-h-32 min-h-11 min-w-0 flex-1 resize-none rounded-[22px] border-[1.5px] border-line bg-card px-4 py-2.5 text-body outline-none focus:border-accent lg:shadow-card disabled:opacity-60"
           />
@@ -223,18 +223,3 @@ export function NewRequestPage() {
     </div>
   );
 }
-
-function Mine({ children }: { children: ReactNode }) {
-  return <p className="ml-auto max-w-[78%] whitespace-pre-line rounded-2xl rounded-br-sm bg-brand-fill px-3.5 py-2.5 text-callout leading-relaxed text-on-brand">{children}</p>;
-}
-
-function Quick({ items, onPick }: { items: [string, string][]; onPick: (value: string) => void }) {
-  return (
-    <div className="ml-[60px] flex flex-wrap gap-1.5">
-      {items.map(([v, label]) => (
-        <button key={v || label} type="button" onClick={() => onPick(v)} className="h-10 rounded-full border-[1.5px] border-sep bg-card px-3.5 text-footnote font-bold text-ink active:scale-[.97]">{label}</button>
-      ))}
-    </div>
-  );
-}
-

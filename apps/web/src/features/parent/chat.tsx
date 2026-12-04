@@ -49,3 +49,19 @@ export function BuddyThinking({ label }: { label: string }) {
     </div>
   );
 }
+
+/** 내 말풍선 */
+export function Mine({ children }: { children: ReactNode }) {
+  return <p className="ml-auto max-w-[78%] whitespace-pre-line rounded-2xl rounded-br-sm bg-brand-fill px-3.5 py-2.5 text-callout leading-relaxed text-on-brand">{children}</p>;
+}
+
+/** 빠른 답 칩(버디 말풍선 아래). value가 비면 label로 구분 */
+export function Quick({ items, onPick }: { items: [string, string][]; onPick: (value: string) => void }) {
+  return (
+    <div className="ml-[60px] flex flex-wrap gap-1.5">
+      {items.map(([v, label]) => (
+        <button key={v || label} type="button" onClick={() => onPick(v)} className="h-10 rounded-full border-[1.5px] border-sep bg-card px-3.5 text-footnote font-bold text-ink active:scale-[.97]">{label}</button>
+      ))}
+    </div>
+  );
+}
