@@ -94,7 +94,7 @@ export function PhotosCard({ cid, date, picked, onPick }: { cid: string; date: s
             {upload.isPending && <li aria-busy className="skel aspect-square rounded-xl" />}
           </ul>
           {sorted > 0 && (
-            <AiLine who="사진 정리" to="선생님" className="mt-2.5">사진 속 아이 {sorted}명을 분류했어요. 선생님이 확인해 주세요.</AiLine>
+            <AiLine who="사진 정리 AI" className="mt-2.5">사진 속 아이 {sorted}명을 분류했어요. 선생님이 확인해 주세요.</AiLine>
           )}
           <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
             {processing > 0 && <Pill>정리 중 {processing}장</Pill>}

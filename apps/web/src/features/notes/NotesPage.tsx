@@ -513,7 +513,7 @@ function Review({ notes }: { notes: DailyNote[] }) {
       {/* AI → 선생님 넘김 (기초규칙 7.18 ④, 4B): 검사 AI가 넘긴 결과를 숫자 세 칸으로. 상태 수는 서버 값 그대로 */}
       {!allSent && (
         <section className="mt-4 rounded-lg bg-card p-3 shadow-card">
-          <AiLine who="검사 AI" to="선생님" motion="blink">{c.needs_check ? "검사를 마쳤어요. 확인이 필요한 아이를 먼저 봐 주세요." : "검사를 마쳤어요."}</AiLine>
+          <AiLine who="검사 AI" motion="blink">{c.needs_check ? "검사를 마쳤어요. 확인이 필요한 아이를 먼저 봐 주세요." : "검사를 마쳤어요."}</AiLine>
           <div className="mt-2.5 grid grid-cols-3 gap-1.5 text-footnote">
             <div className="rounded-md bg-g px-2.5 py-2 text-ink2"><b className="block text-title2 tabular-nums text-ink">{checked}</b>검사 마침</div>
             <div className={`rounded-md px-2.5 py-2 ${c.needs_check ? "bg-tint text-accent-ink" : "bg-g text-ink2"}`}><b className={`block text-title2 tabular-nums ${c.needs_check ? "text-accent-ink" : "text-ink"}`}>{c.needs_check}</b>확인 필요</div>

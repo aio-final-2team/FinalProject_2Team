@@ -4,7 +4,7 @@ import { useSession } from "@/app/session";
 import { useClassPhotos, type ClassPhoto } from "@/api/classPhotos";
 import { useChildren } from "@/api/notes";
 import { ScreenTop } from "@/components/ScreenTop";
-import { AiLine } from "@/components/AiNote";
+import { AiLine, OnSays } from "@/components/AiNote";
 import { AuthPhoto } from "@/components/AuthPhoto";
 import { Dock, PrimaryButton, SubButton } from "@/components/Dock";
 import { Icon } from "@/components/Icon";
@@ -113,12 +113,9 @@ export function PhotoPage() {
 
   return (
     <div className="mx-auto max-w-[680px] px-4 pb-40 lg:pb-10">
-      <ScreenTop title="활동 사진" back={{ to: "/teacher/home", label: "홈" }} sub="활동 중 찍은 사진을 올려 모아 두는 곳이에요. 알림장에 쓰고, 필요하면 사진에 나온 아이 가정에도 보내요." />
+      <ScreenTop title="활동 사진" back={{ to: "/teacher/home", label: "홈" }} />
+      <OnSays tone="page" className="mt-3">활동 중 찍은 사진을 올려 모아 두는 곳이에요. 알림장에 쓰고, 필요하면 사진에 나온 아이 가정에도 보내요.</OnSays>
 
-      <div className="mt-3 flex flex-wrap items-center gap-1.5">
-        {sent.length > 0 && <Chip tone="ok">가정에 보낸 사진 {sent.length}장</Chip>}
-        {review.length > 0 && <Chip tone="lav" onClick={() => setFaces(true)}>확인할 얼굴 {review.length} ›</Chip>}
-      </div>
 
       {day.isError ? (
         <div role="alert" className="mt-4 grid gap-2 rounded-2xl border-[1.5px] border-dashed border-line bg-card p-4 text-footnote text-ink2">
@@ -149,7 +146,11 @@ export function PhotoPage() {
             </div>
           </div>
           <ul className="grid grid-cols-3 gap-1.5">{items.map((p) => tile(p, p.status !== "published"))}{upload.isPending && <li aria-busy className="skel aspect-square rounded-xl" />}</ul>
-          {sorted > 0 && <AiLine who="사진 정리" to="선생님" className="mt-3">사진 속 아이 {sorted}명을 분류했어요. 선생님이 확인해 주세요.</AiLine>}
+          {sorted > 0 && <AiLine who="사진 정리 AI" tone="page" className="mt-3">사진 속 아이 {sorted}명을 분류했어요. 선생님이 확인해 주세요.</AiLine>}
+          <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+            {sent.length > 0 && <Chip tone="ok">가정에 보낸 사진 {sent.length}장</Chip>}
+            {review.length > 0 && <Chip tone="lav" onClick={() => setFaces(true)}>확인할 얼굴 {review.length} ›</Chip>}
+          </div>
           <p className="mt-2 px-1 text-caption text-ink2">사진을 누르면 크게 보고 아이를 바꿀 수 있어요. 가정에 보낸 사진도 여기에 그대로 남아요.</p>
 
         </>

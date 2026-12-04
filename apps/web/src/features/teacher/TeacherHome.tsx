@@ -198,7 +198,7 @@ export function TeacherHome() {
           </section>
 
           {/* 우리 반 운영: 아래 탭에 없어서 홈에서만 열 수 있는 것 */}
-          <SectionHead title="우리 반 운영" right="홈에서 계속 확인" />
+          <SectionHead title="우리 반 운영" />
           {/* 우리 반 운영: 짧은 목록(12/04 성주) */}
           <ul className="overflow-hidden rounded-[24px] bg-card shadow-card">
             <MealRow date={date} />

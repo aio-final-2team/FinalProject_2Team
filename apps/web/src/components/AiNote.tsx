@@ -8,19 +8,28 @@ import { SymbolMark } from "./Brand";
 
 /** ① AI가 한 일 (1A): '온' + AI 이름 → 넘긴 대상 + 한 문장. AI마다 색을 나누지 않는다 */
 type Motion = "curious" | "scan" | "scan2" | "blink" | "blink2";
-/** '온'은 눈을 움직이며 AI가 일한 자리를 알려 준다(12/04 성주: 눈 돌아가는 '온' 활용). 기본은 둘러보기(curious) */
-export function AiLine({ who, to, children, className = "", motion = "curious" }: { who: string; to?: string; children: ReactNode; className?: string; motion?: Motion }) {
+/**
+ * '온'(네모 마크)이 말해 주는 한 줄(12/04 성주: 말풍선 없이, 기초규칙 7.18 1A). 눈을 움직이며 AI가 일한 자리를 알려 준다.
+ * AI 이름 뒤에 '→ 선생님'은 붙이지 않는다(12/04 성주)
+ */
+export function OnSays({ children, label, motion = "curious", className = "" }: { children: ReactNode; label?: ReactNode; motion?: Motion; tone?: "card" | "page"; className?: string }) {
   return (
-    <div className={`flex items-start gap-2 ${className}`}>
-      <SymbolMark motion={motion} className="mt-0.5 size-[26px] shrink-0" />
+    <div className={`flex items-start gap-2.5 ${className}`}>
+      <SymbolMark motion={motion} className="mt-0.5 size-8 shrink-0" />
       <div className="min-w-0">
-        <p className="text-footnote font-bold text-ink">
-          {who}
-          {to && <span className="font-semibold text-ink2"> → {to}</span>}
-        </p>
+        {label && <p className="text-footnote font-bold text-ink">{label}</p>}
         <p className="text-callout text-ink text-pretty">{children}</p>
       </div>
     </div>
+  );
+}
+
+/** ① AI가 한 일: '온' + AI 이름 + 한 문장. 다른 AI에게 넘길 때만 '→ 대상'을 쓴다 */
+export function AiLine({ who, to, children, className = "", motion = "curious" }: { who: string; to?: string; children: ReactNode; className?: string; motion?: Motion; tone?: "card" | "page" }) {
+  return (
+    <OnSays motion={motion} className={className} label={<>{who}{to && to !== "선생님" && <span className="font-semibold text-ink2"> → {to}</span>}</>}>
+      {children}
+    </OnSays>
   );
 }
 

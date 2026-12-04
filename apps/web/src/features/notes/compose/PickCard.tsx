@@ -46,7 +46,7 @@ export function PickCard({ cid, date, cands, families, initial, onConfirm, onBac
     <>
       <button type="button" onClick={onBack} className="mt-3 inline-flex h-8 items-center text-footnote font-semibold text-accent-ink">‹ 오늘 모인 자료</button>
       <StepCard id="step-pick" title="사진 속 활동" tag={`후보 ${cands.length}`}>
-        <AiLine who="사진 AI" to="선생님" className="mb-1">사진과 관찰 기록을 바탕으로 활동 글 후보 {cands.length}개를 만들었어요.</AiLine>
+        <AiLine who="사진 AI" className="mb-1">사진과 관찰 기록을 바탕으로 활동 글 후보 {cands.length}개를 만들었어요.</AiLine>
         <p className="mb-2.5 text-footnote text-ink2">실제로 한 활동을 고르고, 그 사진 중 대표 사진 1장을 눌러 주세요.</p>
         <div className="grid gap-2">
           {cands.map((c, i) => {
