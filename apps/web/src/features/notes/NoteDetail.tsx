@@ -14,7 +14,7 @@ import { fmtDateTime } from "@/domain/datetime";
 import { COMMON_KEYS, NOTE_STATUS, checkActions, checkTitle, dateLabel, itemLabel, nameI, noMd, todayKST, type DailyNote, type NoteItem, type OpenCheck } from "@/domain/notes";
 import { NotePhotos } from "./NotePhotos";
 import { SymbolMark } from "@/components/Brand";
-import { AiName, SourceChips } from "@/components/AiNote";
+import { AiName, EvidenceChip, SourceChips } from "@/components/AiNote";
 
 /** 투약·귀가 줄은 AI가 쓰지 않고 시스템이 보호자 요청으로 만든다. 그 줄의 확인 항목도 코드가 만든 것이라 '검사 AI'로 부르지 않는다 */
 const isCare = (c: OpenCheck) => c.item_key === "medication" || c.item_key === "pickup";
@@ -261,7 +261,7 @@ function Detail({ note, notes, name, names }: { note: DailyNote; notes: DailyNot
           {topChecks.map((c) => (
             <div key={c.id} className="grid gap-2 rounded-lg bg-card p-3 shadow-card">
               <div className="flex gap-2">
-                {isCare(c) ? <span className="mt-0.5 h-fit shrink-0 rounded-sm bg-fill px-1.5 py-0.5 text-caption font-semibold text-ink2">{c.item_key === "pickup" ? "귀가" : "투약"}</span> : <SymbolMark motion="blink2" className="mt-0.5 size-6 shrink-0" />}
+                {isCare(c) ? <span className="mt-0.5 h-fit shrink-0"><EvidenceChip>{c.item_key === "pickup" ? "귀가 요청" : "투약 요청"}</EvidenceChip></span> : <SymbolMark motion="blink2" className="mt-0.5 size-6 shrink-0" />}
                 <div className="grid min-w-0 flex-1 gap-2">{checkBody(c)}</div>
               </div>
             </div>
