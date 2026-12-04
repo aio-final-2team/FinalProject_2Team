@@ -138,6 +138,8 @@ function Compose({ onStarted }: { onStarted: (id: string) => void }) {
   const [supplies, setSupplies] = useState(saved.supplies);
   const [prepOpen, setPrepOpen] = useState(!!saved.supplies);
   const [photoIds, setPhotoIds] = useState<string[]>([]);
+  /* 대표 사진은 맨 처음 오늘 모인 사진에서 1장 고른다(12/04 성주). 서버는 같은 반·같은 날 사진이면 받는다(validate_covers) */
+  const [cover, setCover] = useState<string | null>(() => saved.activityItems?.find((i) => i.cover_photo_id)?.cover_photo_id ?? null);
   /* 12/04 시안 흐름: 1 오늘 모인 자료 → 2 사진 AI 후보·대표 사진 → 3 확정·나눠 쓰기 */
   const [stage, setStage] = useState<"gather" | "pick" | "confirm">(saved.activityItems?.length ? "confirm" : "gather");
   /* 적는 대로 이 기기에 임시 저장해서, 다른 화면에 다녀와도 내용이 남는다 */
@@ -154,7 +156,6 @@ function Compose({ onStarted }: { onStarted: (id: string) => void }) {
   const careToday = care.filter((r) => r.status !== "rejected" && kstDay(r.created_at ?? r.updated_at) === date);
   /* 기억 AI가 저장하고 선생님이 확정한 말투. 서버가 알림장 자료 AI에 함께 넘긴다(runner load_tones, 최근 8개). 반영 여부는 서버 기록이 없어 말하지 않는다 */
   const tones = Math.min(8, (useMemories().data ?? []).filter((m) => m.kind === "tone" && m.confirm_status === "confirmed").length);
-  const cover = items.find((i) => i.cover_photo_id)?.cover_photo_id;
   const coverPhoto = day.data?.items.find((p) => p.id === cover);
   const usable = SHOW_OPTIONAL_FEATURES ? photoIds : [];
   const field = "w-full rounded-md border-[1.5px] border-line bg-card px-3 text-body outline-none focus:border-accent focus:shadow-[0_0_0_3px_var(--tint)]";
@@ -173,8 +174,10 @@ function Compose({ onStarted }: { onStarted: (id: string) => void }) {
         classroom_id: cid,
         note_date: date,
         /* 사진 AI 후보를 확정했으면 그 활동들로, 아니면 선생님이 적은 한 줄로 쓴다. 한 줄은 후보를 찾을 때 사진 AI에게 이미 넘겼다 */
-        activities: items.length ? null : text,
-        ...(items.length ? { activity_items: items.map(({ check_note: _checkNote, ...item }) => ({ ...item, text: item.text.trim() })) } : {}),
+        /* 대표 사진은 활동 항목에 붙여 보낸다. 사진 AI 후보 없이 한 줄만 적었으면 그 한 줄을 활동 항목 하나로 만든다 */
+        activities: items.length || cover ? null : text,
+        ...(items.length || cover ? { activity_items: (items.length ? items : [{ title: "반 활동", text, sources: ["teacher" as const], confirmed: true, cover_photo_id: null, photo_ids: [] } satisfies ActivityItem])
+          .map(({ check_note: _checkNote, ...item }, i) => ({ ...item, text: item.text.trim(), cover_photo_id: i === 0 ? cover : null })) } : {}),
         supplies: supplies.trim(),
         child_memos: recorded.map((k) => ({ child_id: k.id, memo: memoOf(k.id) })).filter((m) => m.memo),
       },
@@ -185,7 +188,7 @@ function Compose({ onStarted }: { onStarted: (id: string) => void }) {
   if (stage === "pick" && cands.length)
     return (
       <Frame title="오늘 알림장 만들기">
-        <PickCard cid={cid} date={date} cands={cands} families={families} initial={items} onBack={() => setStage("gather")} onConfirm={(v) => { setItems(v); setStage("confirm"); }} />
+        <PickCard cid={cid} date={date} cands={cands} cover={cover} initial={items} onBack={() => setStage("gather")} onConfirm={(v) => { setItems(v); setStage("confirm"); }} />
       </Frame>
     );
 
@@ -238,7 +241,7 @@ function Compose({ onStarted }: { onStarted: (id: string) => void }) {
   const row = "flex min-h-11 items-center gap-2 border-t border-sep py-2.5 text-callout first:border-t-0";
   return (
     <Frame title="오늘 알림장 만들기">
-      {SHOW_OPTIONAL_FEATURES && <PhotosCard cid={cid} date={date} picked={photoIds} onPick={setPhotoIds} />}
+      {SHOW_OPTIONAL_FEATURES && <PhotosCard cid={cid} date={date} picked={photoIds} onPick={setPhotoIds} cover={cover} onCover={setCover} families={families} />}
       <StepCard id="step-gathered" title="오늘 모인 기록" sub="하루 동안 남긴 기록을 그대로 가져와요. 다시 입력하지 않아도 돼요.">
         <Link to="/teacher/records" className={row}>
           <span className="w-20 shrink-0 text-footnote text-ink2">관찰 기록</span>
@@ -259,13 +262,13 @@ function Compose({ onStarted }: { onStarted: (id: string) => void }) {
         </section>
       )}
       {err && <p role="alert" className="mt-2 text-footnote font-medium text-danger">{err}</p>}
-      <Dock reason={noPhotos && !manual.trim() ? "활동을 적어 주세요" : undefined}>
+      <Dock reason={noPhotos && !manual.trim() ? "활동을 적어 주세요" : !noPhotos && !cover ? "대표 사진 1장을 골라 주세요" : undefined}>
         {noPhotos ? (
           <PrimaryButton disabled={!manual.trim()} onClick={() => setStage("confirm")}>다음</PrimaryButton>
         ) : (
           <>
             <p className="text-center text-footnote font-semibold text-ink2">사진 AI에게 사진 {usable.length}장과 관찰 기록을 넘겨요</p>
-            <PrimaryButton onClick={cands.length ? () => setStage("pick") : find} loading={suggest.isPending}>{cands.length ? `사진 AI 후보 ${cands.length}개 보기` : "사진 속 활동 찾기"}</PrimaryButton>
+            <PrimaryButton disabled={!cover} onClick={cands.length ? () => setStage("pick") : find} loading={suggest.isPending}>{cands.length ? `사진 AI 후보 ${cands.length}개 보기` : "사진 속 활동 찾기"}</PrimaryButton>
           </>
         )}
       </Dock>

@@ -14,7 +14,7 @@ const MAX_SUGGEST = 10;
 const TYPES = ["image/jpeg", "image/png", "image/webp"];
 
 /** 1단계 오늘 사진: 올리기 → 정리 상태 → 활동 찾기에 쓸 사진 고르기 → 확인할 얼굴(시트) */
-export function PhotosCard({ cid, date, picked, onPick }: { cid: string; date: string; picked: string[]; onPick: (ids: string[]) => void }) {
+export function PhotosCard({ cid, date, picked, onPick, cover, onCover, families }: { cid: string; date: string; picked: string[]; onPick: (ids: string[]) => void; cover?: string | null; onCover?: (id: string | null) => void; families?: number }) {
   const { day, upload } = useClassPhotos(cid, date);
   const [msg, setMsg] = useState("");
   const [sheet, setSheet] = useState(false);
@@ -61,7 +61,7 @@ export function PhotosCard({ cid, date, picked, onPick }: { cid: string; date: s
   );
 
   return (
-    <StepCard id="step-photos" title={items.length ? "오늘 모인 사진" : "오늘 사진"} tag="권장" sub={items.length ? "하루 동안 올린 사진이에요. 다시 올리지 않아도 돼요." : "오늘 올린 사진이 없어요. 여기서 올리거나, 사진 없이 활동을 적어도 돼요."}>
+    <StepCard id="step-photos" title={items.length ? "오늘 모인 사진" : "오늘 사진"} sub={items.length ? (onCover ? `대표 사진 1장을 눌러 골라요. ${families ? `${families}가정 ` : "모든 가정 "}알림장 맨 위에 같이 가요.` : "하루 동안 올린 사진이에요. 다시 올리지 않아도 돼요.") : "오늘 올린 사진이 없어요. 여기서 올리거나, 사진 없이 활동을 적어도 돼요."}>
       {day.isError ? (
         <QueryErrorInline onRetry={() => void day.refetch()} text="사진을 불러오지 못했어요. 사진 없이 직접 적어도 돼요." />
       ) : items.length === 0 && !day.isLoading ? (
@@ -76,15 +76,20 @@ export function PhotosCard({ cid, date, picked, onPick }: { cid: string; date: s
           <ul className="grid grid-cols-3 gap-1.5" aria-label="오늘 올린 사진">
             {items.map((p) => {
               const out = excluded.includes(p.id);
+              /* 대표 사진은 정리가 끝났고 확인할 얼굴이 없는 사진만(12/04 성주: 오늘 모인 사진에서 맨 처음 고른다) */
+              const coverOk = (p.status === "ready" || p.status === "published") && !reviewPhotos.has(p.id) && !out;
+              const isCover = cover === p.id;
               return (
                 <li key={p.id}>
                   <button
                     type="button"
-                    onClick={() => setView(p.id)}
-                    aria-label={`${p.status === "processing" ? "정리 중인 사진" : p.status === "blurry" ? "흐린 사진" : out ? "활동 찾기에서 뺀 사진" : "사진"} 크게 보기`}
-                    className={`relative block aspect-square w-full overflow-hidden rounded-xl active:opacity-90 ${reviewPhotos.has(p.id) ? "outline outline-2 -outline-offset-2 outline-lav" : ""}`}
+                    onClick={() => (onCover && coverOk ? onCover(isCover ? null : p.id) : setView(p.id))}
+                    aria-pressed={onCover && coverOk ? isCover : undefined}
+                    aria-label={onCover && coverOk ? (isCover ? "대표 사진, 누르면 뺍니다" : "대표 사진으로 고르기") : `${p.status === "processing" ? "정리 중인 사진" : p.status === "blurry" ? "흐린 사진" : out ? "활동 찾기에서 뺀 사진" : "확인할 얼굴이 있는 사진"} 크게 보기`}
+                    className={`relative block aspect-square w-full overflow-hidden rounded-xl active:opacity-90 ${isCover ? "ring-[3px] ring-inset ring-accent" : reviewPhotos.has(p.id) ? "outline outline-2 -outline-offset-2 outline-lav" : ""}`}
                   >
                     <AuthPhoto photo={p} alt="" className={`size-full ${p.status === "blurry" || out ? "grayscale" : ""} ${out ? "opacity-50" : ""}`} />
+                    {isCover && <span className="absolute left-1 top-1 rounded-full bg-accent px-1.5 text-caption font-bold text-on-accent">대표</span>}
                     {p.status === "processing" && <span className="absolute inset-0 grid place-items-center bg-ink/45 text-caption font-bold text-card">정리 중</span>}
                     {(p.status === "blurry" || out) && <span className="absolute bottom-1 left-1 rounded-full bg-ink/75 px-1.5 py-0.5 text-caption font-bold text-card">{out ? "뺐어요" : "흐림"}</span>}
                   </button>
