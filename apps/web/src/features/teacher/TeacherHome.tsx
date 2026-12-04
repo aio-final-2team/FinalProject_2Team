@@ -12,7 +12,7 @@ import { SHOW_OPTIONAL_FEATURES } from "@/config/features";
 import { useRecords } from "@/features/records/store";
 import { loadCompose } from "@/features/notes/composeDraft";
 import { AuthPhoto } from "@/components/AuthPhoto";
-import { Buddy, MainLogo } from "@/components/Brand";
+import { Buddy } from "@/components/Brand";
 import "./teacherHome.css";
 import { BellLink } from "@/components/BellLink";
 import { Icon } from "@/components/Icon";
@@ -105,8 +105,8 @@ export function TeacherHome() {
   return (
     <div className="teacher-home min-h-dvh bg-page pb-32 lg:pb-10">
       <header className="bg-page px-4 pt-[max(10px,env(safe-area-inset-top))]">
-        <div className="mx-auto flex h-14 max-w-[680px] items-center justify-between">
-          <MainLogo className="h-8" />
+        {/* 홈 왼쪽 위 로고는 지금은 빼고 알림 종만 둔다(12/04 성주) */}
+        <div className="mx-auto flex h-14 max-w-[680px] items-center justify-end">
           <BellLink to="/teacher/notifications" />
         </div>
       </header>
@@ -169,8 +169,8 @@ export function TeacherHome() {
           <div className={`grid gap-2.5 ${SHOW_OPTIONAL_FEATURES ? "grid-cols-2" : ""}`}>
             <section aria-label="관찰 기록" className="flex min-h-[214px] min-w-0 flex-col rounded-[26px] bg-[var(--home-t-meal)] p-3.5 sm:p-4">
               <h3 className="font-display text-[17px] font-bold sm:text-headline">관찰 기록</h3>
-              <p className="mt-0.5 text-[12px] leading-snug text-ink2 sm:text-footnote">아이에게 있었던 일을 짧게 남겨요. 보호자에게는 알림장으로만 가요.</p>
-              <b className="mt-2 text-callout tabular-nums">오늘 {recorded}<span className="font-semibold text-ink2">/{total}명</span></b>
+              <p className="mt-0.5 text-footnote leading-snug text-ink2">아이에게 있었던 일을 짧게 기록해둬요</p>
+              <b className="mt-2 text-callout tabular-nums">오늘 {recorded}/{total}명</b>
               <Link to="/teacher/records" className="mt-auto flex min-h-12 items-center gap-1.5 rounded-2xl bg-[var(--home-chip)] px-2.5 py-2 text-[13px] font-bold active:scale-[.98] sm:text-footnote">
                 <span className="grid size-7 shrink-0 place-items-center rounded-xl bg-card text-accent-ink"><Icon name="write" className="size-4" /></span>
                 <span className="min-w-0 flex-1">기록하기</span><span className="text-accent-ink">›</span>
@@ -225,14 +225,12 @@ function SectionHead({ title, right, pad = false }: { title: string; right?: str
 function PhotoCard({ cid, date }: { cid?: string; date: string }) {
   const { day } = useClassPhotos(cid ?? "", date);
   const items = (day.data?.items ?? []).filter((p) => p.status !== "removed");
-  const faces = day.data?.review.length ?? 0;
   if (!SHOW_OPTIONAL_FEATURES) return null;
   return (
     <section aria-label="활동 사진" className="relative flex min-h-[214px] min-w-0 flex-col rounded-[26px] bg-[var(--home-t-photo)] p-3.5 sm:p-4">
       <h3 className="font-display text-[17px] font-bold sm:text-headline">활동 사진</h3>
-      <p className="mt-0.5 text-[12px] leading-snug text-ink2 sm:text-footnote">활동 사진을 올려 모아 둬요. 알림장에 쓰고 가정에도 보내요.</p>
+      <p className="mt-0.5 text-footnote leading-snug text-ink2">활동 사진을 올려 모아 둬요. 알림장에 쓰고 가정에도 보내요.</p>
       <b className="mt-2 text-callout tabular-nums">오늘 {items.length}장</b>
-      {faces > 0 && <span className="text-caption font-semibold text-lav">확인할 얼굴 {faces}</span>}
       {items.length > 0 && (
         <ul className="mt-2 flex gap-1.5" aria-label="오늘 등록한 사진">
           {items.slice(0, 3).map((p, i) => (
