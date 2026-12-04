@@ -262,6 +262,15 @@ def test_escalated_reply_waits_in_progress_until_director_instruction(client, pa
     response = client.post(f"{BASE}/cards/{report['id']}/instructions", headers=director,
                            json={"version": 1, "instruction": "[TEST] 확인 후 안내해요"})
     assert response.status_code == 200, response.text
+    teacher_view = detail(client, teacher, cid)
+    director_view = detail(client, director, report["id"])
+    assert director_view["director_instruction"] == teacher_view["director_instruction"]
+    assert director_view["director_instruction"]["text"] == "[TEST] 확인 후 안내해요"
+    assert director_view["director_instruction"]["by"]["id"] == str(seed.DIRECTOR)
+    assert director_view["director_instruction"]["at"]
+    assert director_view["card"]["status"] == "done"
+    done = client.get(BASE + "/cards?filter=done&size=100", headers=director).json()["items"]
+    assert report["id"] in {c["id"] for c in done}
     reply_bucket = "uncertain" if report["risk_level"] == "uncertain" else "needs_review"
     rows = client.get(f"{BASE}/cards?filter={reply_bucket}&size=100", headers=teacher).json()["items"]
     assert next(c for c in rows if c["id"] == cid)["status_label"] == "확인 필요"

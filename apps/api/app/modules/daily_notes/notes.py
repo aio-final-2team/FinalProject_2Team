@@ -102,12 +102,13 @@ def _sync_request(connection, note, req, change="received"):
         remove=change == "rejected", existing_only=change in ("care_updated", "care_message", "completed"), change=change)
     if (content, checks) == (note["content"], note["open_checks"]):
         return
+    status = "needs_check" if checks else "draft"
     connection.execute(text("""
         UPDATE daily_notes SET content=CAST(:content AS jsonb),open_checks=CAST(:checks AS jsonb),
-            status='needs_check',confirmed_by=NULL,confirmed_at=NULL WHERE id=:id
-    """), {"id": note["id"], "content": json.dumps(content), "checks": json.dumps(checks)})
+            status=:status,confirmed_by=NULL,confirmed_at=NULL WHERE id=:id
+    """), {"id": note["id"], "status": status, "content": json.dumps(content), "checks": json.dumps(checks)})
     if note["status"] == "ready" or change != "received":
-        record(connection, {**note, "status": "needs_check"}, "returned", from_status=note["status"],
+        record(connection, {**note, "status": status}, "returned", from_status=note["status"],
                request_id=str(req["id"]), care_change=change)
 
 

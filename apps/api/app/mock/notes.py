@@ -102,7 +102,7 @@ def _sync_request(note, req, change="received"):
         return
     previous = note.status
     note.content, note.open_checks = content, checks
-    note.status, note.confirmed_by, note.confirmed_at = "needs_check", None, None
+    note.status, note.confirmed_by, note.confirmed_at = "needs_check" if checks else "draft", None, None
     if previous == "ready" or change != "received":
         record(note, "returned", from_status=previous, request_id=str(req.id), care_change=change)
 

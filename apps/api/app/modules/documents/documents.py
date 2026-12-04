@@ -8,6 +8,12 @@ from app.core.db import transaction
 from app.core.schedule import KST
 
 
+def discard_failed(user, document_id):
+    with transaction() as connection:
+        connection.execute(text("DELETE FROM documents WHERE id=:id AND org_id=:org AND ingest_status='failed'"),
+                           {"id": document_id, "org": user.org_id})
+
+
 def list_documents(user, page, size, sort):
     conditions = """ FROM documents d WHERE d.org_id=:org AND (
         :director OR NOT EXISTS (

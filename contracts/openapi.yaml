@@ -3401,6 +3401,7 @@ paths:
       tags:
       - 알림장·자료
       summary: Upload Document
+      description: 적재 실패는 202 응답의 error로 알리고 자료 행은 지워요. 실패한 ID의 상세 조회는 404예요.
       operationId: upload_document_api_v1_documents_post
       security:
       - HTTPBearer: []
@@ -7266,6 +7267,13 @@ components:
           type: array
           title: Classroom Ids[]
           default: []
+        classroom_ids:
+          items:
+            type: string
+            format: uuid
+          type: array
+          title: Classroom Ids
+          default: []
         replaces_document_id:
           anyOf:
           - type: string
@@ -7578,6 +7586,7 @@ components:
           anyOf:
           - $ref: '#/components/schemas/InstructionView'
           - type: 'null'
+          description: 같은 요청의 최신 원장 지시. 원장 보고 카드와 담임 카드 상세에 함께 제공해요.
         timeline:
           items:
             $ref: '#/components/schemas/EventView'

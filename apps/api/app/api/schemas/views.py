@@ -238,7 +238,9 @@ class CardDetail(BaseModel):
     warnings: list[str]
     parent_choices: list[ParentChoice]
     rule: RuleView | None
-    director_instruction: InstructionView | None
+    director_instruction: InstructionView | None = Field(
+        description="같은 요청의 최신 원장 지시. 원장 보고 카드와 담임 카드 상세에 함께 제공해요.",
+    )
     timeline: list[EventView]
 
 

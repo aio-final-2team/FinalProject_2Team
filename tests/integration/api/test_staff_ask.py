@@ -299,3 +299,24 @@ def test_staff_ask_gathers_with_documents_tool_and_masks(client, teacher, staff_
     assert len(seen) == 2 and seen[1]["found"][0]["count"] == 1
     assert all("010-0000-0000" not in json.dumps(p, ensure_ascii=False) for p in seen)
     assert "010-0000-0000" not in Model.calls[0] and "[전화번호]" in Model.calls[0]
+
+
+def test_staff_ask_shows_answer_that_only_failed_the_check(client, teacher, staff_ask_backend, monkeypatch):
+    """자료를 찾아 답까지 썼는데 검사만 못 넘으면 "못 찾았어요"가 아니라 답·근거와 안내 한 줄을 보여 줘요."""
+    doc = add_doc(staff_ask_backend, "준비물은 수건입니다.")
+
+    class RejectedModel(Model):
+        def json(self, system, user):
+            self.calls.append(user)
+            if self.role == "CHECKER":
+                return {"passed": False, "issues": [{"field": "누락", "problem": "[TEST] 빠진 내용이 있어요."}]}
+            chunk = json.loads(user)["chunks"][0]
+            return {"text": "[TEST] 준비물은 수건이에요.", "no_evidence": False, "conflict": False,
+                    "evidence": [{"chunk_id": chunk["chunk_id"], "quote": "준비물은 수건입니다."}]}
+
+    monkeypatch.setattr("agents.graphs.answer.OpenAIModel", RejectedModel)
+    response = client.post(BASE + "/staff/ask", headers=teacher, json={"question": "준비물"})
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["answer"].startswith("[TEST] 준비물은 수건이에요.") and "검사 AI가 확인을 마치지 못한 답" in body["answer"]
+    assert [e["document_id"] for e in body["evidence"]] == [doc] and body["conflict"] is False

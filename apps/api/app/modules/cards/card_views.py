@@ -238,7 +238,7 @@ def detail(user, card_id):
             )
             .mappings()
             .one_or_none()
-            if req and card["kind"] != "director_report"
+            if req
             else None
         )
         rule = (

@@ -311,7 +311,8 @@ def test_care_change_syncs_unsent_note_and_preserves_original(
         assert after[nid]["confirmed_at"] == before[nid]["confirmed_at"]
         return
     current = after[nid]
-    assert current["status"] == "needs_check" and current["confirmed_at"] is None
+    expected_status = "needs_check" if current["open_checks"] else "draft"
+    assert current["status"] == expected_status and current["confirmed_at"] is None
     lines = [line for line in current["content"]["items"] if line["source"]["request_id"] == rid]
     checks = [c for c in current["open_checks"] if c["request_id"] == rid]
     if change == "update":
@@ -322,7 +323,7 @@ def test_care_change_syncs_unsent_note_and_preserves_original(
         assert lines == checks == []
     [event] = [e for e in events(note_flow_backend, nid) if e["detail"].get("care_change") == (
         "care_updated" if change == "update" else "rejected")]
-    assert event["action"] == "returned" and event["to_status"] == "needs_check"
+    assert event["action"] == "returned" and event["to_status"] == expected_status
     assert event["detail"]["request_id"] == rid
     # 다시 만들기도 취소 줄을 부활시키거나 최신 문장·확인을 지우면 안 된다.
     input_id = current["input_id"]

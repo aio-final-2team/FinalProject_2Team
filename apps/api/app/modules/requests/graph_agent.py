@@ -74,12 +74,13 @@ def _request_context(request_id):
         """), {"id": request_id, "today": datetime.now(KST).date()}).mappings().one()
 
 
-def _high_risk_request(request_id):
+def _high_risk_request(request_id, *, body=None):
     from app.modules.requests.supervisor import classify_request, validate_proposal
 
     req = _request_context(request_id)
-    proposal = classify_request(req["type"], req["body"])
-    return validate_proposal(req["type"], req["body"], proposal)
+    body = req["body"] if body is None else body
+    proposal = classify_request(req["type"], body)
+    return validate_proposal(req["type"], body, proposal)
 
 
 def _search_request(request_id):
@@ -182,9 +183,8 @@ def _check_request(state):
     issues = answer_graph._review(answer_graph.OpenAIModel("CHECKER"), mask_sensitive(req["body"]), state["draft"],
                                   state["parallel"]["chunks"], state.get("attempt", 0) + 1, [], asked_on(req),
                                   request_who(req))
-    if issues is None:
-        return {"passed": False, "issues": [{"field": "출처", "problem": "검사하지 못했어요."}],
-                "attempt": 2}
+    if issues is None:  # 협업 그래프가 검사 실패(check_failed)로 받아 초안을 남기고 "검사하지 못했어요."를 붙여요
+        raise answer_graph.ModelError("검사 AI가 답하지 못했어요")
     return {"passed": not issues, "issues": issues}
 
 

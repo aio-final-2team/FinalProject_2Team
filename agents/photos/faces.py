@@ -8,12 +8,14 @@ from io import BytesIO
 import json
 import os
 from pathlib import Path
+from threading import Lock
 
 import numpy as np
 from PIL import Image
 
 FIXTURE_DIR = Path(__file__).resolve().parents[2] / "data" / "fixtures" / "virtual_photos"
 DET_SCORE = 0.6
+_MODEL_LOCK = Lock()
 
 
 @dataclass
@@ -35,7 +37,7 @@ def fixture_faces(image_bytes):
 
 
 @lru_cache(maxsize=1)
-def _model(model_dir):
+def _load_model(model_dir):
     # 빠진 가중치를 실행 중에 내려받지 않아요. 빌드할 때 두 파일을 준비해요.
     folder = Path(model_dir).expanduser() / "models" / "buffalo_l"
     if not all((folder / name).is_file() for name in ("det_10g.onnx", "w600k_r50.onnx")):
@@ -46,6 +48,11 @@ def _model(model_dir):
                          providers=["CPUExecutionProvider"])
     model.prepare(ctx_id=-1, det_size=(640, 640))
     return model
+
+
+def _model(model_dir):
+    with _MODEL_LOCK:
+        return _load_model(model_dir)
 
 
 def detect(image_bytes):

@@ -97,7 +97,7 @@ def test_concurrent_note_send_once(client, teacher):
     assert sorted(r.json()["sent_count"] for r in responses) == [0, 20]
 
 
-def test_failed_note_and_document_jobs_are_queryable(client, teacher):
+def test_failed_note_is_queryable_but_failed_document_is_discarded(client, teacher):
     note = draft(client, teacher, "[실패] 화면 확인")
     assert note.status_code == 202 and note.json()["draft_status"] == "failed"
     query = client.get(f"{BASE}/daily-notes/drafts/{note.json()['input_id']}", headers=teacher)
@@ -107,8 +107,9 @@ def test_failed_note_and_document_jobs_are_queryable(client, teacher):
     assert doc.status_code == 202, doc.text
     assert doc.json()["document"]["ingest_status"] == "failed"
     query = client.get(f"{BASE}/documents/{doc.json()['document']['id']}", headers=teacher)
-    assert query.status_code == 200 and query.json()["document"]["error"]["code"] == "UPSTREAM_UNAVAILABLE"
-    assert query.json()["document"]["chunk_count"] == 0
+    err(query, 404, "NOT_FOUND")
+    assert doc.json()["document"]["error"]["code"] == "UPSTREAM_UNAVAILABLE"
+    assert doc.json()["document"]["chunk_count"] == 0
     assert len([e for e in store.state().events if e.action == "tool_failed"]) == 2
 
 
@@ -131,6 +132,11 @@ def test_document_upload_duplicate_replacement_and_scope(client, teacher, teache
     assert failed.status_code == 202 and failed.json()["document"]["supersedes_id"] is None
     assert client.get(f"{BASE}/documents/{keep['id']}", headers=teacher).json()["document"]["status"] == "active"
     err(upload(client, teacher, **{"classroom_ids[]": str(seed.CLASS_SUN)}), 404, "NOT_FOUND")
+    # [TEST] 괄호 없는 이름(classroom_ids)으로 보내도 우리 반 자료로 저장되고 다른 반 담임은 못 읽는다
+    plain = upload(client, teacher, content="[TEST] 우리 반만 보는 안내".encode(), classroom_ids=str(seed.CLASS_STAR))
+    assert plain.status_code == 202 and plain.json()["document"]["classroom_ids"] == [str(seed.CLASS_STAR)], plain.text
+    err(client.get(f"{BASE}/documents/{plain.json()['document']['id']}", headers=teacher_other), 404, "NOT_FOUND")
+    err(upload(client, teacher, classroom_ids=str(seed.CLASS_SUN)), 404, "NOT_FOUND")
     err(upload(client, parent), 403, "FORBIDDEN_ROLE")
     err(upload(client, teacher, doc_type="invalid"), 422, "VALIDATION_FAILED")
     err(upload(client, teacher, effective_from="bad-date"), 422, "VALIDATION_FAILED")

@@ -118,7 +118,7 @@ def detail(user, card_id):
             warnings.append("notify_failed")
         instructions = [a for a in store.state().approvals if a.decision == "instruct"
                         and store.state().cards[a.card_id].request_id == card.request_id] if req else []
-        instruction = instructions[-1] if instructions and card.kind != "director_report" else None
+        instruction = instructions[-1] if instructions else None
         rule = store.state().rules.get(card.subject_id) if card.kind == "rule_proposal" else None
         note_batch = notes.batch_view(card.subject_id, card.org_id) if card.subject_type == "daily_note_batch" else None
         return {"card": {k: getattr(card, k) for k in ("id", "kind", "status", "version", "draft", "check_result", "check_attempts")}
