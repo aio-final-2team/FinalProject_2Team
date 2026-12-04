@@ -104,7 +104,7 @@ export function TeacherHome() {
 
   return (
     <div className="teacher-home min-h-dvh bg-page pb-32 lg:pb-10">
-      <header className="bg-card px-4 pt-[max(10px,env(safe-area-inset-top))]">
+      <header className="bg-page px-4 pt-[max(10px,env(safe-area-inset-top))]">
         <div className="mx-auto flex h-14 max-w-[680px] items-center justify-between">
           <MainLogo className="h-8" />
           <BellLink to="/teacher/notifications" />
