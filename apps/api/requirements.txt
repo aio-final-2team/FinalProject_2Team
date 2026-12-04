@@ -1,4 +1,4 @@
-fastapi
+fastapi==0.165.0  # 0.165.1부터 업로드 항목에 format: binary를 안 찍어 계약 시험(test_openapi)이 깨진다(12/04)
 uvicorn[standard]
 pyjwt
 httpx
