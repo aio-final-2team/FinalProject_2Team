@@ -3,11 +3,12 @@ import { AuthPhoto } from "@/components/AuthPhoto";
 import { Icon } from "@/components/Icon";
 import type { DailyNotePhoto } from "@/domain/notes";
 
-/** 알림장 입력에 저장되어 최종 응답으로 내려온 대표 사진. 보호자는 발송된 자기 아이 알림장의 사진만 받는다.
- * 선생님 화면은 글 확인이 중심이라 64px 작은 칸으로 보여 주고, 누르면 크게 본다(12/02 시안 3A). 학부모 화면은 그대로 */
-export function NotePhotos({ photos = [], teacher = false }: { photos?: DailyNotePhoto[]; teacher?: boolean }) {
+/** 알림장 응답으로 내려온 사진. 보호자는 발송된 자기 아이 알림장의 사진만 받는다.
+ * 선생님 목록은 작은 칸, 아이 상세 미리보기와 학부모 화면은 큰 사진으로 보여 준다. */
+export function NotePhotos({ photos = [], teacher = false, preview = false }: { photos?: DailyNotePhoto[]; teacher?: boolean; preview?: boolean }) {
   const [open, setOpen] = useState<DailyNotePhoto | null>(null);
   const confirmed = photos;
+  const large = !teacher || preview;
 
   if (confirmed.length === 0) {
     if (!teacher) return null;
@@ -31,14 +32,14 @@ export function NotePhotos({ photos = [], teacher = false }: { photos?: DailyNot
   return (
     <section className={teacher ? "mb-4" : "mt-4"} aria-label="알림장 사진">
       {teacher && <div className="mb-2 flex items-center justify-between px-1 text-footnote font-semibold text-ink2"><span>알림장 사진</span><span>{confirmed.length}장</span></div>}
-      <ul className={teacher ? "flex flex-wrap gap-1.5" : `grid gap-1 overflow-hidden rounded-xl ${confirmed.length === 1 ? "grid-cols-1" : "grid-cols-2"}`}>
+      <ul className={large ? `grid gap-1 overflow-hidden rounded-xl ${confirmed.length === 1 ? "grid-cols-1" : "grid-cols-2"}` : "flex flex-wrap gap-1.5"}>
         {confirmed.map((photo, index) => (
           <li key={photo.photo_id}>
-            <button type="button" onClick={() => setOpen(photo)} className={`relative block overflow-hidden bg-fill active:opacity-90 ${teacher ? "size-16 rounded-xl" : "w-full"}`} aria-label={`알림장 사진 ${index + 1} 크게 보기`}>
-              <AuthPhoto photo={photo} alt={photo.caption || `알림장 사진 ${index + 1}`} className={teacher ? "size-16" : confirmed.length === 1 ? "aspect-[4/3] w-full" : "aspect-square w-full"} />
+            <button type="button" onClick={() => setOpen(photo)} className={`relative block overflow-hidden bg-fill active:opacity-90 ${large ? "w-full" : "size-16 rounded-xl"}`} aria-label={`알림장 사진 ${index + 1} 크게 보기`}>
+              <AuthPhoto photo={photo} alt={photo.caption || `알림장 사진 ${index + 1}`} className={large ? confirmed.length === 1 ? "aspect-[4/3] w-full" : "aspect-square w-full" : "size-16"} />
             </button>
-            {/* 학부모 쪽: 사진 아래에 활동 제목(서버 caption = 그 활동의 제목) */}
-            {!teacher && photo.caption && <p className="mt-1 px-0.5 text-footnote font-semibold text-ink2">{photo.caption}</p>}
+            {/* 큰 미리보기는 학부모 화면과 같은 사진·활동 제목을 보여 준다. */}
+            {large && photo.caption && <p className="mt-1 px-0.5 text-footnote font-semibold text-ink2">{photo.caption}</p>}
           </li>
         ))}
       </ul>

@@ -95,7 +95,6 @@ function Detail({ note, notes, name, names }: { note: DailyNote; notes: DailyNot
   const next = notes.find((n) => n.status === "needs_check" && n.id !== note.id);
   const { records } = useRecords(cid, date);
   const entries = records[note.child_id] ?? [];
-  const memoLine = note.content.items.find((i) => i.key === "child")?.value;
 
   const save = (body: Parameters<typeof patch.mutate>[0]["body"], done?: string) =>
     patch.mutate(
@@ -112,6 +111,7 @@ function Detail({ note, notes, name, names }: { note: DailyNote; notes: DailyNot
 
   /* 걸린 문장을 그 줄에서 빼고, 확인 항목을 해결로 보낸다 */
   const removeSentence = (c: OpenCheck) => {
+    if (isCare(c)) return;
     const nextItems = items.map((it) => (it.key === c.item_key && c.sentence ? { ...it, value: it.value.replace(c.sentence, "").replace(/\s{2,}/g, " ").trim() } : it));
     setItems(nextItems);
     save({ content: { items: nextItems }, resolved_checks: [c.id] }, "문장을 뺐어요");
@@ -209,7 +209,7 @@ function Detail({ note, notes, name, names }: { note: DailyNote; notes: DailyNot
                 {req.isLoading ? "요청을 불러오는 중…" : `요청 내용 넣기${req.data ? ` · “${req.data.request.title}”` : ""}`}
               </SubButton>
             )}
-            {!locked && k.remove && c.sentence && (
+            {!locked && !isCare(c) && k.remove && c.sentence && (
               <SubButton small onClick={() => removeSentence(c)} disabled={patch.isPending || added}>
                 {k.remove}
               </SubButton>
@@ -234,24 +234,6 @@ function Detail({ note, notes, name, names }: { note: DailyNote; notes: DailyNot
       <ScreenTop back={{ to: "/teacher/notes?tab=notes", label: "오늘 알림장" }} title={`${nameI(name)} 알림장`} sub={<>{user?.display_name} · {dateLabel(note.note_date)} · <span className={`font-bold ${st.cls}`}>{st.label}</span></>} />
       <div className="mb-4" />
 
-      <div className="mb-2 px-1 text-footnote font-semibold text-ink2">오늘 기록</div>
-      <div className="mb-4 rounded-lg bg-g px-3 py-2.5 text-callout">
-        {entries.length ? (
-          <ul className="grid gap-1">
-            {entries.map((e, i) => (
-              <li key={i} className="flex gap-2">
-                <time className="text-footnote text-ink2 tabular-nums">{e.at}</time>
-                <span>{e.text}</span>
-              </li>
-            ))}
-          </ul>
-        ) : memoLine ? (
-          <span>{memoLine}</span>
-        ) : (
-          <span className="text-ink2">기록이 없어서 반 활동만 들어갔어요</span>
-        )}
-      </div>
-
       {open.length > 0 && (
         <section className="mb-4 grid gap-2">
           <div className="flex justify-between px-1 text-footnote font-semibold text-ink2">
@@ -269,10 +251,14 @@ function Detail({ note, notes, name, names }: { note: DailyNote; notes: DailyNot
         </section>
       )}
 
-      <div className="mb-2 px-1 text-footnote font-semibold text-ink2">보호자에게 보낼 내용</div>
-      <NotePhotos photos={note.photos} teacher />
+      <div className="mb-2 px-1 text-footnote font-semibold text-ink2">보호자에게 이렇게 보여요</div>
       <section className="rounded-lg rounded-tr-xs border-[1.5px] border-accent bg-card p-3">
-        <span className="text-caption font-bold text-accent-ink">AI 초안, 고칠 수 있어요</span>
+        <div className="flex flex-wrap items-center gap-2 text-footnote text-ink2">
+          <AiName>자료 AI</AiName>
+          <span>아이별 글 초안을 준비했어요</span>
+        </div>
+        <NotePhotos photos={note.photos} teacher preview />
+        {!!note.photos?.length && <p className="mb-2 text-caption text-ink2">이 아이의 알림장에 함께 들어갈 사진이에요.</p>}
         {items.map((it, i) => {
           return (
             <div key={i} className={`py-2.5 ${i ? "border-t border-sep" : ""}`}>
@@ -326,6 +312,23 @@ function Detail({ note, notes, name, names }: { note: DailyNote; notes: DailyNot
           );
         })}
       </section>
+      <details className="mt-4 rounded-lg bg-g px-3 py-2.5 text-callout">
+        <summary className="cursor-pointer font-semibold">선생님 기록 <span className="font-normal text-ink2">· 보호자에게 바로 보이지 않아요</span></summary>
+        <div className="mt-2 border-t border-sep pt-2">
+          {entries.length ? (
+            <ul className="grid gap-1">
+              {entries.map((e, i) => (
+                <li key={i} className="flex gap-2">
+                  <time className="text-footnote text-ink2 tabular-nums">{e.at}</time>
+                  <span>{e.text}</span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <span className="text-ink2">남긴 기록이 없어요</span>
+          )}
+        </div>
+      </details>
       {err && (
         <p role="alert" className="mt-2 text-footnote font-medium text-danger">
           {err}
@@ -364,7 +367,7 @@ function marked(text: string, sentences: string[]): React.ReactNode {
   return (
     <>
       {text.slice(0, i)}
-      <mark className="rounded-xs bg-[linear-gradient(transparent_55%,color-mix(in_oklab,var(--lav)_30%,transparent)_55%)] px-0.5 text-inherit">{hit}</mark>
+      <mark className="rounded-xs px-0.5 text-inherit" style={{ backgroundColor: "transparent", textDecorationLine: "underline", textDecorationColor: "var(--lav)", textDecorationThickness: "3px", textUnderlineOffset: "3px" }}>{hit}</mark>
       {marked(text.slice(i + hit.length), sentences)}
     </>
   );
