@@ -14,6 +14,8 @@ from uuid import UUID
 from PIL import Image, ImageOps
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, field_validator
 
+from app.api.schemas.base import BaseModel as InputModel
+
 from agents import llm
 from agents.guardrails.sensitive import mask_sensitive
 from app.core.errors import ApiError
@@ -75,7 +77,7 @@ def activity_evidence(items):
     return [{key: item[key] for key in ("title", "text", "sources", "confirmed")} for item in items]
 
 
-class ActivitySuggestIn(BaseModel):
+class ActivitySuggestIn(InputModel):
     model_config = ConfigDict(extra="forbid")
     note_date: date
     photo_ids: list[UUID] = Field(min_length=1, max_length=10)
@@ -204,11 +206,14 @@ def normalize_suggestions(answer, payload):
     allowed = set(payload["photo_ids"])
     activities = []
     for raw in answer["activities"][:6]:
-        if not isinstance(raw["photo_ids"], list):
-            raise ValueError("사진 ID 목록이 아니에요.")
-        raw = {**raw, "photo_ids": [p for p in raw["photo_ids"] if str(p) in allowed],
-               "cover_photo_id": raw["cover_photo_id"] if str(raw["cover_photo_id"]) in allowed else None}
-        item = SuggestedActivity.model_validate(raw)
+        try:
+            if not isinstance(raw["photo_ids"], list):
+                raise ValueError("사진 ID 목록이 아니에요.")
+            raw = {**raw, "photo_ids": [p for p in raw["photo_ids"] if str(p) in allowed],
+                   "cover_photo_id": raw["cover_photo_id"] if str(raw["cover_photo_id"]) in allowed else None}
+            item = SuggestedActivity.model_validate(raw)
+        except (ValueError, KeyError, TypeError):
+            continue
         item.photo_ids = list(dict.fromkeys(item.photo_ids))
         if item.cover_photo_id not in item.photo_ids:
             item.cover_photo_id = None

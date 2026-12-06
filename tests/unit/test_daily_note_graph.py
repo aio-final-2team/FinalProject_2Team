@@ -148,6 +148,24 @@ def test_writer_fails_twice_gives_draft_failed():
     assert [c["kind"] for c in note["open_checks"]] == ["draft_failed"]
 
 
+@pytest.mark.parametrize("attempt", [1, 2])
+@pytest.mark.parametrize("failure", [ModelError, "transport"])
+def test_rewrite_failure_keeps_previous_lines_and_checks(attempt, failure):
+    drafts = [{"child": f"[TEST] {i}차 아이 줄", "requests": [
+        {"request_id": "r1", "value": "[TEST] 문의 답변", "answered": True}]} for i in range(attempt)]
+    writer = Script(*drafts, failure)
+    checker = Script({"checks": [{"item_key": "child", "kind": "not_in_memo",
+                                  "problem": "[TEST] 메모와 달라요.", "action": "[TEST] 고쳐 주세요."}]})
+    req = {"request_id": "r1", "type": "inquiry", "text": "[TEST] 놀이 문의"}
+    [note] = draft_daily_notes(payload([kid("a", "가온", "[TEST] 블록 놀이", [req])]), writer, checker)
+    assert [line["value"] for line in note["content"]["items"] if line["key"] == "child"] == [
+        f"[TEST] {attempt - 1}차 아이 줄"]
+    assert next(line for line in note["content"]["items"] if line["key"] == "inquiry")["value"] == "[TEST] 문의 답변"
+    assert [check["kind"] for check in note["open_checks"]] == ["not_in_memo", "return_limit"]
+    assert note["open_checks"][0]["problem"] == "[TEST] 메모와 달라요."
+    assert note["handoff_reason"] == "return_limit" and checker.calls == attempt
+
+
 def test_writer_retry_once_then_succeeds():
     writer = Script(ModelError, {"child": "블록 놀이를 했어요."})
     [note] = draft_daily_notes(payload([kid("a", "가온", "블록")]), writer, Script(OK))
@@ -429,7 +447,7 @@ def test_medication_request_line_always_gets_teacher_check():
     [check] = note["open_checks"]
     assert check["kind"] == "sensitive" and check["item_key"] == "medication" and check["request_id"] == "r1"
     # 화면 제목은 '민감한 정보'가 아니라 투약 문장, 할 일은 따로 한 줄
-    assert check["problem"] == "아직 투약 완료 표시 전이에요." and "다시 만들기" in check["action"]
+    assert check["problem"] == "아직 투약 완료 표시 전이에요." and "알림장에 반영된 줄을 확인" in check["action"]
 
 
 def test_concurrent_run_keeps_child_order_and_same_result():
@@ -721,7 +739,8 @@ def test_pending_medication_never_uses_result_and_needs_no_models():
     assert "먹였" not in line["value"] and "투약 완료 표시 전" in line["value"]
     [check] = note["open_checks"]
     assert check["kind"] == "sensitive" and "투약 완료 표시 전" in check["problem"]
-    assert "요청에서 완료" in check["action"] and "다시 만들기" in check["action"]
+    assert "투약·귀가 화면에서 완료" in check["action"] and "알림장에 반영된 줄을 확인" in check["action"]
+    assert "다시 만들기" not in check["action"]
     assert writer.calls == checker.calls == 0
 
 

@@ -95,6 +95,8 @@ def sweep():
         from app.modules.daily_notes.runner import requeue_daily_note_drafts
         from app.modules.requests.runner import sweep_missing_cards
         count = sweep_missing_cards(datetime.now(KST))
+        from app.modules.requests.care_read import sweep_unread_care
+        sweep_unread_care()
         for input_id in requeue_daily_note_drafts(stale_only=True):
             publish("daily_note", input_id)
         from app.modules.photos.class_photos import pending

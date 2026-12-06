@@ -1,5 +1,7 @@
 """1·2번 API: 로그인, 내 정보."""
 
+from typing import Annotated
+
 from fastapi import APIRouter, Body, Depends, Query, Response
 
 from app.api.schemas.auth import (
@@ -21,6 +23,7 @@ from app.core.consents import complete
 from app.core.signup import normalize_phone
 from app.core.users import hash_password, password_matches
 from app import backend
+from app.api.schemas.base import NulFreeString
 
 router = APIRouter(tags=["인증"])
 
@@ -130,7 +133,7 @@ def me(user: CurrentUser = Depends(current_user)) -> MeOut:
 
 @router.get("/auth/kakao/authorize-url", response_model=KakaoAuthorizeOut, responses=errors(422),
             summary="카카오 로그인 주소를 받아요")
-def kakao_authorize(redirect_uri: str = Query(min_length=1, max_length=2048)):
+def kakao_authorize(redirect_uri: Annotated[NulFreeString, Query(min_length=1, max_length=2048)]):
     return kakao.authorize_url(redirect_uri)
 
 

@@ -8,7 +8,7 @@
 | 파일 | 하는 일 |
 | --- | --- |
 | `documents.py` | 교직원 자료 목록(태웅). 아래 `ingest`의 올리기·상세를 함께 내보냄 |
-| `ingest.py` | **자료 올리기(DB)**: 같은 내용이면 기존 문서(200), 아니면 문서 행을 만들고 조각 나누기·충돌 검사까지 끝낸 뒤 202. 충돌이면 `status = conflict_pending`이고 옛 판은 그대로 둠. 충돌 목록은 이력 `events(action='checked', detail.conflicts)`, 실패는 `events(tool_failed)`. 상세 조회 범위는 원장 전체·담임은 원 전체 + 지금 담당 반 |
+| `ingest.py` | **자료 올리기(DB)**: 같은 내용이면 기존 문서(200), 아니면 문서 행을 만들고 조각 나누기·충돌 검사까지 끝낸 뒤 202. 충돌이면 `status = conflict_pending`이고 옛 판은 그대로 둠. 충돌 목록은 이력 `events(action='checked', detail.conflicts)`, 실패는 `events(tool_failed)`. 업로드 API는 실패 응답을 만든 뒤 실패한 자료 행을 지워 목록·상세에 남기지 않음(상세 404). 상세 조회 범위는 원장 전체·담임은 원 전체 + 지금 담당 반 |
 | `search.py` | **`search_documents` 도구(DB)**: 낱말 검색. 사용 중·적재 완료·적용이 끝나지 않은 문서만(적용 전 자료도 찾되, 같은 점수면 지금 적용 중인 자료가 먼저), 학부모는 공개 범위 `parents`·`all`과 원 전체 + 아이 반 자료만. 결과 `chunks[] {chunk_id, document_title, location, effective_from, content, score}` |
 | `parsing.py` | Markdown 원 자료를 읽어 머리말을 `documents` 열로 바꾸고, `## ` 제목 단위로 조각을 나눔. 제목이 근거 위치(`document_chunks.location`). 제목이 없으면 조각 하나, 위치 '본문' |
 | `conflicts.py` | 새 문서와 사용 중인 문서를 비교해 같은 항목의 날짜·숫자가 다르면 충돌 목록을 냄. 규칙 기반이라 모델을 부르지 않음. 대상 반이 겹치는 문서끼리만 비교 |
@@ -19,7 +19,7 @@
 - 학부모 검색은 함수 안에서 아이의 반을 확인하며, 반을 생략하면 원 전체와 아이 반 자료만 찾아요.
 - 같은 내용의 기존 문서도 담당 범위 밖이면 404로 거절해요.
 - 중복 반은 한 번만 저장하고, 동시 올리기의 내용 중복은 기존 문서를 돌려줘요.
-- 적재 실패 문서는 같은 내용으로 다시 올리면 새 파일 이름으로 다시 읽어요.
+- 새 업로드의 적재 실패는 POST 응답의 `error`로 확인해요. 실패 자료 행은 지우므로 목록에 없고 상세는 404예요. 다시 올리면 새 ID로 접수해요. 예전부터 남아 있던 failed 행의 재적재 경로는 유지해요.
 - 자료 파일은 2MiB까지만 받고 초과하면 413으로 거절해요. DOCX·HWPX는 ZIP 전체 항목의 압축을 푼 크기 합계도 2MiB까지이며, 넘으면 적재를 failed로 끝내요.
 - **검색은 낱말 검색부터**: 질문을 낱말로 나눠(조사 떼기) 찾은 비율(0~1)로 점수를 매기고, 같으면 제목·위치에 낱말이 있는 조각을 앞에 둬요. `document_chunks.embedding`은 비워 두고, bge-m3 벡터 검색은 T33에서 같은 함수 뒤에 붙여요. 알림장 시연에는 검색이 필요 없어요.
 - **적재는 요청 안에서 바로**: 모델을 부르지 않는 가벼운 일이고, 파일 원문 열이 DB에 없어서 API·Celery 워커 어느 쪽에서도 같은 결과가 나오게 접수 요청 안에서 끝내요(모의 API와 같음). 무거운 임베딩은 저장된 조각을 읽어 뒤에서 할 거예요.
@@ -38,7 +38,7 @@ T11 가상 원 자료 다섯 폴더의 Markdown 30개 중 29개를 넣어요. �
 
 - DB 없이: `tests/unit/test_documents_parsing.py`·`test_documents_conflicts.py`·`test_documents_search_terms.py`
 - 형식 확장: `tests/integration/api/test_document_upload_formats.py`·`tests/integration/db/test_document_upload_formats.py` — 실제 가상 PDF·DOCX·HWPX 추출, 빈 글·깨진 파일·HWP·미지원 형식, 압축 해제 총량, 중복·권한 거부·DB 저장·충돌 검사. DB 실행은 `tools/test_db.sh -k document_upload_formats`로 골라요.
-- DB: `tools/test_db.sh tests/integration/db/test_documents_t20.py` — 적재 29개·위치·대상 반, 겨울방학 검색(위치·시행일), 학부모 반 범위·다른 기관·시행 전 자료, 충돌 올리기(`conflict_pending`+`conflicts[]`), 같은 내용 다시 올리기(200), 새 판(`superseded`), 읽을 수 없는 파일(`failed`), 다른 반 대상 올리기·상세(404)
+- DB: `tools/test_db.sh tests/integration/db/test_documents_t20.py` — 적재 29개·위치·대상 반, 겨울방학 검색(위치·시행일), 학부모 반 범위·다른 기관·시행 전 자료, 충돌 올리기(`conflict_pending`+`conflicts[]`), 같은 내용 다시 올리기(200), 새 판(`superseded`), 읽을 수 없는 파일(응답 `failed`, 행 제거·상세 404), 다른 반 대상 올리기·상세(404)
 
 ## 임베딩·답변 초안 (T33)
 

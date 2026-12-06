@@ -8,6 +8,7 @@ from app.core.schedule import KST
 
 
 def candidates(body, dismissal_times, events):
+    now = datetime.now(KST)
     slots, day = [], body.date_from
     while day <= body.date_to and len(slots) < 3:
         weekend = day.weekday() >= 5
@@ -18,9 +19,9 @@ def candidates(body, dismissal_times, events):
             limit = datetime.combine(day, time(17 if weekend else 21), KST)
             while start + timedelta(minutes=body.duration_minutes) <= limit and len(slots) < 3:
                 end = start + timedelta(minutes=body.duration_minutes)
-                if weekend or all(end <= datetime.combine(day, t, KST) - timedelta(minutes=30)
+                if start > now and (weekend or all(end <= datetime.combine(day, t, KST) - timedelta(minutes=30)
                                   or start >= datetime.combine(day, t, KST) + timedelta(minutes=30)
-                                  for t in dismissal_times):
+                                  for t in dismissal_times)):
                     slots.append({"id": uuid4(), "start_at": start, "end_at": end})
                 start += timedelta(minutes=30)
         day += timedelta(days=1)

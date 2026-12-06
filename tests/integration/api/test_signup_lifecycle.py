@@ -258,7 +258,7 @@ def test_signup_lifecycle_withdraw_during_verification_cannot_open_org(client, m
         "representative_name": free["representative_name"]})
     error(response, 401, "UNAUTHENTICATED")
     assert backend.accounts.memberships(account_id) == []
-    assert not next(r for r in backend.onboarding.directory("", "", 20) if r["id"] == free["id"])["claimed"]
+    assert not next(r for r in backend.onboarding.directory(free["name"], "", 20) if r["id"] == free["id"])["claimed"]
 
 
 @pytest.mark.parametrize("failure", [None, "feed_post_deleted", "member_withdrawn"])

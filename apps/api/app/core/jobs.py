@@ -25,6 +25,8 @@ def run_api_maintenance():
                 return
             sweep_expired_requests()
             sweep_missing_cards(datetime.now(KST))
+            from app.modules.requests.care_read import sweep_unread_care
+            sweep_unread_care()
             from app.modules.photos.class_photos import pending, run
             for photo_id in pending():
                 run(photo_id)
