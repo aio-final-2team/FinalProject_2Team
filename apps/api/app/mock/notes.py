@@ -138,7 +138,7 @@ def record(note, action, *, actor_id=None, from_status=None, **detail):
 
 
 def _edited(note):
-    return note.content != note.ai_original or any(
+    return any(
         e.daily_note_id == note.id and e.action == "daily_note_edited" for e in store.state().events)
 
 
