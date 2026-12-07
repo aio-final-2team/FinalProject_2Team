@@ -91,7 +91,11 @@ class FixtureToolbox:
         if args.get("date", self.date) != self.date:
             raise ValueError("요청 날짜가 도구함 범위를 벗어났어요")
         if name == "child_photos":
-            return [{"title": "블록으로 마을 만들기", "content": "블록으로 마을 만들기", "photo_id": "fixture-photo-1",
-                     "tag": "confirmed", "source": {"type": "photo", "photo_id": "fixture-photo-1"}}]
+            return [
+                {"title": "블록으로 마을 만들기", "content": "블록으로 마을 만들기", "photo_id": "fixture-photo-1",
+                 "tag": "confirmed", "source": {"type": "photo", "photo_id": "fixture-photo-1"}},
+                {"title": "텃밭에 물 주기", "content": "텃밭에 물 주기", "photo_id": "fixture-photo-2",
+                 "tag": "auto", "source": {"type": "photo", "photo_id": "fixture-photo-2"}},
+            ]
         return [{"title": "승인된 아이 메모", "content": f"{self.child_name}가 블록 놀이에 참여함",
                  "source": {"type": "child_note", "id": "fixture-note-1"}}]

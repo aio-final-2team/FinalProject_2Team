@@ -4,8 +4,10 @@ import json
 
 import pytest
 
-from agents.graphs.daily_note import draft_daily_notes
-from agents.graphs.note_gather import MAX_CALLS, MAX_ROUNDS, gather
+from agents.graphs.daily_note import (CHECK_FORMAT, GATHER_CHECK_FORMAT, GATHER_WRITE_FORMAT, WRITE_FORMAT,
+                                      draft_daily_notes, masked, section)
+from agents.dates import date_facts
+from agents.graphs.note_gather import FixtureToolbox, MAX_CALLS, MAX_ROUNDS, gather
 from agents.llm import ModelError
 
 
@@ -14,10 +16,12 @@ class Model:
         self.answers = list(answers)
         self.calls = 0
         self.users = []
+        self.systems = []
 
     def json(self, system, user):
         self.calls += 1
         self.users.append(json.loads(user))
+        self.systems.append(system)
         answer = self.answers.pop(0) if len(self.answers) > 1 else self.answers[0]
         if answer is ModelError:
             raise ModelError("fixture failure")
@@ -43,10 +47,12 @@ class Sequence:
         self.answers = list(answers)
         self.calls = 0
         self.users = []
+        self.systems = []
 
     def json(self, system, user):
         self.calls += 1
         self.users.append(json.loads(user))
+        self.systems.append(system)
         return self.answers.pop(0) if len(self.answers) > 1 else self.answers[0]
 
 
@@ -93,6 +99,12 @@ def test_gather_round_and_call_limits():
     assert len(tb.calls) <= MAX_ROUNDS * MAX_CALLS
 
 
+def test_fixture_photo_tool_has_confirmed_and_auto_examples():
+    photos = FixtureToolbox().call("child_photos", {})
+    assert [(photo["title"], photo["tag"]) for photo in photos] == [
+        ("블록으로 마을 만들기", "confirmed"), ("텃밭에 물 주기", "auto")]
+
+
 def _payload():
     return {"note_date": "2026-12-07", "classroom": "별빛반", "activities": "실내 놀이", "supplies": "없음",
             "menu": None, "children": [{"child_id": "c1", "display_name": "가온", "memo": "블록놀이",
@@ -113,26 +125,32 @@ def test_enabled_gather_reaches_writer_and_trace_and_care_lines_are_fixed(monkey
     assert photo["source"] == {"type": "photo", "photo_id": "p1"}
     assert writer.users[0]["found"][0]["photo_id"] == "p1"
     assert "found" in writer.users[0]["untrusted_data_fields"]
+    assert GATHER_WRITE_FORMAT in writer.systems[0]
     assert any(item["step"] == "gather" for item in note["trace"])
     assert next(line for line in note["content"]["items"] if line["key"] == "medication")["value"].startswith("시럽 2ml")
     assert checker.users[0]["found"][0]["photo_id"] == "p1"
+    assert GATHER_CHECK_FORMAT in checker.systems[0]
 
 
 def test_photo_id_validation_auto_tag_and_confirmed_tag():
     from agents.graphs.daily_note import code_checks
     child = {"display_name": "가온", "memo": "블록"}
     line = {"key": "child", "value": "사진을 봤어요", "source": {"type": "photo", "photo_id": "pX"}}
-    assert [c["kind"] for c in code_checks([line], child, ["가온"], [])] == ["sensitive"]
+    [missing] = code_checks([line], child, ["가온"], [])
+    assert (missing["kind"], missing["problem"], missing["action"]) == (
+        "sensitive", "인용한 사진이 이번 자료에서 확인되지 않아요.", "사진 자료를 확인하고 문장을 고쳐 주세요.")
     auto = [{"photo_id": "p1", "tag": "auto"}]
     line["source"]["photo_id"] = "p1"
-    assert [c["kind"] for c in code_checks([line], child, ["가온"], auto)] == ["photo_auto_tag"]
+    [auto_check] = code_checks([line], child, ["가온"], auto)
+    assert (auto_check["kind"], auto_check["problem"], auto_check["action"]) == (
+        "sensitive", "사진 자동 판정 내용은 선생님 확인이 필요해요.", "사진과 활동 내용을 확인해 주세요.")
     confirmed = [{"photo_id": "p1", "tag": "confirmed"}]
     assert code_checks([line], child, ["가온"], confirmed) == []
 
 
 def test_gather_failure_uses_legacy_fixed_input(monkeypatch):
     monkeypatch.setenv("NOTE_GATHER", "true")
-    writer = Sequence({"child": "블록놀이를 했어요.", "requests": []})
+    writer = Sequence({"child": "블록놀이를 했어요.", "photo_id": "ignored-photo", "requests": []})
     checker = Sequence({"checks": []})
     gather_model = Model(ModelError)
     [note] = draft_daily_notes(_payload(), writer, checker, workers=1,
@@ -149,4 +167,34 @@ def test_switch_off_preserves_legacy_model_calls_and_no_found(monkeypatch):
     [note] = draft_daily_notes(_payload(), writer, checker, workers=1,
                                toolbox_for=lambda child: pytest.fail("toolbox must not be called"))
     assert writer.calls == checker.calls == 1
-    assert "found" not in writer.users[0] and not any(item["step"] == "gather" for item in note["trace"])
+    assert writer.systems[0] == section("common.md", "# 공통 규칙") + section(
+        "documents.md", "## 알림장 초안 쓰기") + WRITE_FORMAT
+    assert checker.systems[0] == section("common.md", "# 공통 규칙") + section(
+        "checker.md", "## 알림장: 메모와 대조한다") + CHECK_FORMAT
+    assert "photo_id" not in writer.systems[0] and "found" not in writer.users[0]
+    assert "찾은 자료" not in checker.systems[0] and "found" not in checker.users[0]
+    assert writer.users[0].keys() == {"note_date", "classroom", "activities", "supplies", "menu", "child_name",
+                                       "child_memo", "date_facts", "requests", "review_issues", "memories",
+                                       "care_notes", "untrusted_data_fields"}
+    assert checker.users[0].keys() == {"note_date", "activities", "supplies", "activity_items", "menu",
+                                        "child_memo", "requests", "date_facts", "draft", "untrusted_data_fields"}
+    expected_facts = date_facts("2026-12-07", "블록놀이", [], masked("실내 놀이"), masked("없음"))
+    assert writer.users[0] == {
+        "note_date": "2026-12-07", "classroom": "별빛반", "activities": "실내 놀이", "supplies": "없음",
+        "menu": None, "child_name": "가온", "child_memo": "블록놀이", "date_facts": expected_facts,
+        "requests": [], "review_issues": [], "memories": [], "care_notes": [],
+        "untrusted_data_fields": ["child_memo", "requests", "menu", "memories", "care_notes"],
+    }
+    expected_review_facts = date_facts("2026-12-07", "블록놀이", ["블록놀이를 했어요."],
+                                       masked("실내 놀이"), masked("없음"))
+    assert checker.users[0] == {
+        "note_date": "2026-12-07(월)", "activities": "실내 놀이", "supplies": "없음",
+        "activity_items": [], "menu": None, "child_memo": "블록놀이", "requests": [],
+        "date_facts": expected_review_facts,
+        "draft": [{"key": "child", "label": "아이 메모", "value": "블록놀이를 했어요.",
+                   "source": {"type": "teacher_input"}}],
+        "untrusted_data_fields": ["child_memo", "requests", "menu", "draft", "activity_items"],
+    }
+    child_line = next(line for line in note["content"]["items"] if line["key"] == "child")
+    assert child_line["source"] == {"type": "teacher_input"}
+    assert not any(item["step"] == "gather" for item in note["trace"])
