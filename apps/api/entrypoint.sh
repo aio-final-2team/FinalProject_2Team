@@ -10,6 +10,8 @@ if [[ "${DATA_BACKEND:-mock}" == "db" ]]; then
         # 자료 창고 가상 원 자료 66개(T20). 같은 내용은 건너뛰어서 다시 켜도 안전해요.
         python -m db.seeds.documents
         python -m db.seeds.memories
+        # 지난 2주 알림장·사진·소식·요청·상담·모임·버스(가상). 있는 행은 두고 없는 것만 넣어요.
+        python -m db.seeds.history
     fi
     if [[ "${QA_TOOLS:-false}" == "true" || "${QA_TOOLS:-false}" == "1" ]]; then
         python -m db.seeds.qa_orgs

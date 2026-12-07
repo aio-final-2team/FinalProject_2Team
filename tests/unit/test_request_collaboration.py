@@ -56,6 +56,83 @@ def test_checker_limit_hands_off_to_person():
     assert result["__interrupt__"] and len(calls) == 1
 
 
+GOOD_DRAFT = {"text": "[TEST] 앞치마와 팔토시를 챙겨 주세요.", "no_evidence": False, "conflict": False,
+              "evidence": [{"chunk_id": 1, "quote": "앞치마", "score": 0.9}]}
+
+
+def captured_answer(**steps):
+    captured = []
+    graph = build_graph(InMemorySaver(), lambda _: "inquiry",
+                        lambda _id, _route, answer, _fields: captured.append(answer) or "card-1",
+                        lambda _: "done", search=lambda _: [1], **steps)
+    state = graph.invoke({"request_id": "request-1"}, {"configurable": {"thread_id": "request-1"}})
+    return state, captured[0]
+
+
+def test_checker_limit_keeps_last_draft_with_failed_check():
+    issue = {"field": "날짜", "problem": "[TEST] 날짜가 지났다는 말이 없어요."}
+    state, answer = captured_answer(write=lambda _: {"draft": dict(GOOD_DRAFT)},
+                                    check=lambda _: {"passed": False, "issues": [issue]})
+    assert state["handoff_reason"] == "check_limit" and answer["handoff"]
+    assert answer["text"] == GOOD_DRAFT["text"] and answer["evidence"] == GOOD_DRAFT["evidence"]
+    assert answer["check_result"] == {"passed": False, "issues": [issue], "attempt": 3}
+
+
+def test_checker_failure_keeps_draft_and_says_it_was_not_checked():
+    def broken(_):
+        raise RuntimeError("[TEST] 검사 모델 오류")
+
+    state, answer = captured_answer(write=lambda _: {"draft": dict(GOOD_DRAFT)}, check=broken)
+    assert state["handoff_reason"] == "check_failed" and answer["text"] == GOOD_DRAFT["text"]
+    assert answer["check_result"]["issues"] == [{"field": "출처", "problem": "검사하지 못했어요."}]
+
+
+def test_sensitive_issue_still_blanks_draft_at_check_limit():
+    issue = {"field": "민감정보", "problem": "[TEST] 전화번호가 있어요."}
+    _, answer = captured_answer(write=lambda _: {"draft": dict(GOOD_DRAFT)},
+                                check=lambda _: {"passed": False, "issues": [issue]})
+    assert answer["text"] == "" and answer["check_result"]["issues"] == [issue]
+
+
+MISQUOTED_DRAFT = {"text": "자료에서 확인되지 않아 선생님 확인이 필요해요.", "evidence": [], "no_evidence": True,
+                   "conflict": False, "partial": False, "misquoted": True}
+
+
+def test_misquote_is_rewritten_with_the_reason_then_passes():
+    seen = []
+
+    def write(state):
+        seen.append(state["issues"])
+        return {"draft": dict(GOOD_DRAFT) if state["attempt"] else dict(MISQUOTED_DRAFT)}
+
+    state, answer = captured_answer(write=write, check=lambda _: {"passed": True, "issues": []})
+    assert not state.get("handoff") and answer["text"] == GOOD_DRAFT["text"]
+    assert seen[0] == [] and "글자 그대로" in seen[1][0]["problem"]
+    assert answer["check_result"] == {"passed": True, "issues": [], "attempt": 2}
+
+
+def test_misquote_every_time_hands_off_with_the_real_reason():
+    calls = []
+    state, answer = captured_answer(write=lambda _: calls.append(1) or {"draft": dict(MISQUOTED_DRAFT)},
+                                    check=lambda _: pytest.fail("인용이 안 맞는 글은 검사로 가지 않아요"))
+    assert len(calls) == 3 and state["handoff_reason"] == "misquoted"
+    assert answer["text"] == "" and answer["no_evidence"]
+    assert answer["check_result"]["issues"] == [
+        {"field": "출처", "problem": "인용문이 자료와 글자 그대로 맞지 않았어요."}]
+
+
+def test_partial_fact_misquote_every_time_hands_off_without_draft():
+    # 전체 evidence 인용은 맞아 no_evidence=False인데 부분 fact 인용이 틀린 글(영민 리뷰 12/03 재현)
+    draft = {**GOOD_DRAFT, "text": "[TEST] 준비물은 앞치마와 현금 5만원이에요.", "misquoted": True}
+    calls = []
+    state, answer = captured_answer(write=lambda _: calls.append(1) or {"draft": dict(draft)},
+                                    check=lambda _: pytest.fail("인용이 안 맞는 글은 검사로 가지 않아요"))
+    assert len(calls) == 3 and state["handoff_reason"] == "misquoted"
+    assert answer["text"] == "" and answer["no_evidence"] and answer["evidence"] == []
+    assert answer["check_result"]["issues"] == [
+        {"field": "출처", "problem": "인용문이 자료와 글자 그대로 맞지 않았어요."}]
+
+
 @pytest.mark.parametrize("reply", ["ok", {"passed": "true", "issues": []},
                                           {"passed": True, "issues": ["문제"]}])
 def test_malformed_checker_callback_hands_off_instead_of_passing(reply):
@@ -229,5 +306,6 @@ def test_handoff_matches_original_answer_with_fake_model(question, reply, expect
     assert answer["no_evidence"] == original["no_evidence"]
     assert answer["conflict"] == original["conflict"]
     assert answer["check_result"] == original["check_result"]
+    # 근거 없음·충돌 인계는 글을 비운다(검사만 못 넘은 초안과 다르다).
     assert answer["text"] == ("" if answer.get("handoff") else original["text"])
     assert "evidence" not in graph.get_state(config).values

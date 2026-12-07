@@ -20,7 +20,7 @@ import { NotePhotos } from "./NotePhotos";
 import { ActivityCard } from "./compose/ActivityCard";
 import { CoverCard } from "./compose/CoverCard";
 import { PhotosCard } from "./compose/PhotosCard";
-import { Fold, StepCard, StepChips } from "./compose/ui";
+import { Fold, StepCard } from "./compose/ui";
 import { useCareRequests } from "@/api/care";
 import { SHOW_OPTIONAL_FEATURES } from "@/config/features";
 import { RecordSheet } from "@/features/records/RecordSheet";
@@ -167,7 +167,7 @@ function Compose({ onStarted }: { onStarted: (id: string) => void }) {
         note_date: date,
         activities: activityItems.length ? null : manual,
         ...(activityItems.length ? { activity_items: [
-          ...activityItems.map(item => ({ ...item, text: item.text.trim() })),
+          ...activityItems.map(({ check_note: _checkNote, ...item }) => ({ ...item, text: item.text.trim() })),
           ...(manual ? [{ title: "직접 적은 반 활동", text: manual, sources: ["teacher" as const], confirmed: true, cover_photo_id: null, photo_ids: [] } satisfies ActivityItem] : []),
         ] } : {}),
         supplies: supplies.trim(),
@@ -182,25 +182,19 @@ function Compose({ onStarted }: { onStarted: (id: string) => void }) {
   const hasPhotos = photoIds.length > 0;
   const hasCover = activityItems.some((i) => i.cover_photo_id);
   const stepDone = [hasPhotos, !noActivity, hasCover, !!supplies.trim()];
-  const firstTodo = stepDone.findIndex((d) => !d);
-  const stepState = (i: number): "done" | "on" | "todo" => (stepDone[i] ? "done" : i === firstTodo ? "on" : "todo");
   /* 마지막으로 만진 단계. 처음엔 아직 안 끝난 첫 단계 */
   const order = SHOW_OPTIONAL_FEATURES ? [0, 1, 2, 3] : [1, 3];
   const [active, setActive] = useState(() => order.find((i) => !stepDone[i]) ?? order[order.length - 1]);
   const manualCount = activities.trim() ? 1 : 0;
   const care = useCareRequests(cid).data ?? [];
-  const careToday = care.filter((r) => r.status !== "rejected").length;
+  /* 알림장에는 그날 접수된 요청만 들어간다(서버). 11/18 시드처럼 오래된 요청은 세지 않는다.
+     목록에 접수 시각이 없어서 지금은 updated_at의 한국 날짜로 가린다 */
+  const kstDay = (iso: string) => new Date(new Date(iso).getTime() + 9 * 3_600_000).toISOString().slice(0, 10);
+  const careToday = care.filter((r) => r.status !== "rejected" && kstDay(r.created_at ?? r.updated_at) === date).length;
   const [infoOpen, setInfoOpen] = useState(false);
-  const steps = [
-    ...(SHOW_OPTIONAL_FEATURES ? [{ id: "step-photos", label: "사진", state: stepState(0) }] : []),
-    { id: "step-activity", label: "활동", state: stepState(1) },
-    ...(SHOW_OPTIONAL_FEATURES ? [{ id: "step-cover", label: "대표 사진", state: stepState(2) }] : []),
-    { id: "step-prep", label: "준비물", state: stepState(3) },
-  ];
 
   return (
     <Frame title="오늘 알림장 만들기">
-      {steps.length > 2 && <StepChips steps={steps} />}
       {SHOW_OPTIONAL_FEATURES && (
         <Fold id="step-photos" done={hasPhotos} active={active === 0} onActive={() => setActive(0)} summary={`오늘 사진 ${photoIds.length}장`}>
           <PhotosCard cid={cid} date={date} picked={photoIds} onPick={setPhotoIds} />

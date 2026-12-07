@@ -3401,6 +3401,7 @@ paths:
       tags:
       - 알림장·자료
       summary: Upload Document
+      description: 적재 실패는 202 응답의 error로 알리고 자료 행은 지워요. 실패한 ID의 상세 조회는 404예요.
       operationId: upload_document_api_v1_documents_post
       security:
       - HTTPBearer: []
@@ -7266,6 +7267,13 @@ components:
           type: array
           title: Classroom Ids[]
           default: []
+        classroom_ids:
+          items:
+            type: string
+            format: uuid
+          type: array
+          title: Classroom Ids
+          default: []
         replaces_document_id:
           anyOf:
           - type: string
@@ -7578,6 +7586,7 @@ components:
           anyOf:
           - $ref: '#/components/schemas/InstructionView'
           - type: 'null'
+          description: 같은 요청의 최신 원장 지시. 원장 보고 카드와 담임 카드 상세에 함께 제공해요.
         timeline:
           items:
             $ref: '#/components/schemas/EventView'
@@ -8044,6 +8053,11 @@ components:
         child_name:
           type: string
           title: Child Name
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+          description: 보호자가 요청을 접수한 시각. 알림장에는 이 날짜(KST)의 요청만 들어가요
         medication_time:
           anyOf:
           - type: string
@@ -8099,6 +8113,7 @@ components:
       - next_action
       - child_id
       - child_name
+      - created_at
       - version
       - unregistered_pickup
       - missing_fields
@@ -10867,6 +10882,7 @@ components:
           items:
             $ref: '#/components/schemas/NoteLine'
           type: array
+          minItems: 1
           title: Items
       type: object
       required:
@@ -10960,6 +10976,7 @@ components:
           title: Label
         value:
           type: string
+          minLength: 1
           title: Value
         source:
           $ref: '#/components/schemas/NoteSource'
@@ -11092,7 +11109,7 @@ components:
           type: integer
           minimum: 1.0
           title: Version
-          description: 정정용 판. 정정 성공마다 1 증가해요
+          description: 내용 저장·정정 성공마다 1 증가해요
         corrected_at:
           anyOf:
           - type: string
@@ -11135,6 +11152,13 @@ components:
       title: NoteListItem
     NotePatchIn:
       properties:
+        version:
+          anyOf:
+          - type: integer
+            minimum: 1.0
+          - type: 'null'
+          title: Version
+          description: 조회한 note.version. 보내면 현재 판과 비교해요
         content:
           anyOf:
           - $ref: '#/components/schemas/NoteContent'
@@ -11333,7 +11357,7 @@ components:
           type: integer
           minimum: 1.0
           title: Version
-          description: 정정용 판. 정정 성공마다 1 증가해요
+          description: 내용 저장·정정 성공마다 1 증가해요
         corrected_at:
           anyOf:
           - type: string
@@ -13485,6 +13509,12 @@ components:
         confirmed:
           type: boolean
           title: Confirmed
+        check_note:
+          anyOf:
+          - type: string
+            maxLength: 200
+          - type: 'null'
+          title: Check Note
       type: object
       required:
       - title

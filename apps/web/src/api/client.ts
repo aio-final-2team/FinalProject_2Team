@@ -62,7 +62,15 @@ export function setRefresh(token: string | null | undefined, expires_at?: string
 }
 
 /** 재발급 응답은 로그인 응답과 같다(POST /auth/refresh → LoginOut). 화면(session)이 user를 받아 갱신한다 */
-export type Refreshed = { access_token: string; refresh_token?: string; refresh_expires_at?: string; user: unknown };
+export type Refreshed = {
+  access_token: string | null;
+  refresh_token?: string | null;
+  refresh_expires_at?: string | null;
+  user: unknown;
+  account_token?: string | null;
+  account?: unknown;
+  memberships?: unknown[];
+};
 let refreshing: Promise<Refreshed | null> | null = null;
 /**
  * 재발급 토큰으로 출입 토큰을 새로 받는다. 동시에 난 401은 한 번의 재발급을 같이 기다린다.

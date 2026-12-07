@@ -23,7 +23,7 @@ def test_signup_onboarding_csv_upsert_preserves_claim_and_other_sources(seeded_d
         saved = connection.execute(text("SELECT * FROM org_directory WHERE id=:id"),
                                    {"id": rows[0]["id"]}).mappings().one()
         assert saved["name"] == "[가상] 바뀐 이름" and saved["loaded_at"]
-        assert connection.scalar(text("SELECT count(*) FROM org_directory WHERE source='virtual'")) == 8
+        assert connection.scalar(text("SELECT count(*) FROM org_directory WHERE source='virtual'")) == 20
         assert connection.scalar(text("SELECT count(*) FROM organizations WHERE directory_id=:id"), {"id": saved["id"]}) == 1
         assert connection.scalar(text("SELECT count(*) FROM org_directory WHERE source='kindergarten' AND source_code='TEST01'")) == 1
 

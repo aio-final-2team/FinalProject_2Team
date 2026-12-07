@@ -23,6 +23,8 @@ export type CareItem = {
   result_line?: string | null;
   /** 투약·귀가는 늘 ask(부탁) */
   intent?: RequestIntent | null;
+  /** 접수 시각. 목록 응답에는 아직 없어서 없으면 updated_at 날짜로 대신 센다 */
+  created_at?: string;
   /** 태웅님이 11/24에 추가하기로 한 칸. 서버에 올라오기 전에는 없다 */
   child_id?: string;
   child_name?: string;

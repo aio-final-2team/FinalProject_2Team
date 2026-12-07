@@ -14,6 +14,8 @@ from uuid import UUID
 from PIL import Image, ImageOps
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, field_validator
 
+from app.api.schemas.base import BaseModel as InputModel
+
 from agents import llm
 from agents.guardrails.sensitive import mask_sensitive
 from app.core.errors import ApiError
@@ -21,6 +23,8 @@ from app.core.memory_rules import mask_child_names
 from app.core.schedule import KST
 
 ActivitySource = Literal["teacher_text", "daily_record", "photo", "teacher"]
+# 확인 안 된 후보에 모델이 안내를 안 붙였을 때 쓰는 기본 안내예요. 선생님에게만 보이고 알림장에는 안 들어가요.
+CHECK_NOTE = "사진에서 짐작한 활동이에요. 맞는지 확인해 주세요."
 
 
 class ActivityItem(BaseModel):
@@ -33,7 +37,8 @@ class ActivityItem(BaseModel):
 
 
 def activities_text(items):
-    return "\n".join(f"{item.title}: {item.text}" for item in items)
+    # 학부모 "오늘 하루"에는 글만 들어가요. 제목은 선생님 후보 카드와 대표 사진 설명에만 써요(지혜님 결정 12/03).
+    return "\n".join(item.text for item in items)
 
 
 def cover_photo_ids(items):
@@ -72,7 +77,7 @@ def activity_evidence(items):
     return [{key: item[key] for key in ("title", "text", "sources", "confirmed")} for item in items]
 
 
-class ActivitySuggestIn(BaseModel):
+class ActivitySuggestIn(InputModel):
     model_config = ConfigDict(extra="forbid")
     note_date: date
     photo_ids: list[UUID] = Field(min_length=1, max_length=10)
@@ -100,6 +105,8 @@ class SuggestedActivity(BaseModel):
     cover_photo_id: UUID | None
     sources: list[Literal["teacher_text", "daily_record", "photo"]]
     confirmed: StrictBool
+    # 선생님만 보는 확인 안내예요. text는 학부모에게 그대로 갈 문장이라 선생님에게 하는 말은 여기로 나눠요.
+    check_note: str | None = Field(default=None, max_length=200)
 
 
 class ActivitySuggestions(BaseModel):
@@ -189,7 +196,7 @@ def mock_suggest(payload):
         group = ids[index::count] or [ids[index % len(ids)]]
         title, text, source = evidence[index] if index < len(evidence) else (
             ("오늘의 활동 장면", "함께한 활동 기록", "활동 돌아보기")[index % 3],
-            f"오늘 고른 사진 {len(group)}장에 담긴 장면이에요. 활동 내용을 확인해 주세요.", "photo")
+            "오늘 반에서 함께 활동했어요.", "photo")
         activities.append({"title": title, "text": text[:500], "photo_ids": group,
                            "cover_photo_id": group[0], "sources": [source], "confirmed": source != "photo"})
     return {"activities": activities}
@@ -199,11 +206,14 @@ def normalize_suggestions(answer, payload):
     allowed = set(payload["photo_ids"])
     activities = []
     for raw in answer["activities"][:6]:
-        if not isinstance(raw["photo_ids"], list):
-            raise ValueError("사진 ID 목록이 아니에요.")
-        raw = {**raw, "photo_ids": [p for p in raw["photo_ids"] if str(p) in allowed],
-               "cover_photo_id": raw["cover_photo_id"] if str(raw["cover_photo_id"]) in allowed else None}
-        item = SuggestedActivity.model_validate(raw)
+        try:
+            if not isinstance(raw["photo_ids"], list):
+                raise ValueError("사진 ID 목록이 아니에요.")
+            raw = {**raw, "photo_ids": [p for p in raw["photo_ids"] if str(p) in allowed],
+                   "cover_photo_id": raw["cover_photo_id"] if str(raw["cover_photo_id"]) in allowed else None}
+            item = SuggestedActivity.model_validate(raw)
+        except (ValueError, KeyError, TypeError):
+            continue
         item.photo_ids = list(dict.fromkeys(item.photo_ids))
         if item.cover_photo_id not in item.photo_ids:
             item.cover_photo_id = None
@@ -212,6 +222,8 @@ def normalize_suggestions(answer, payload):
             or (s == "photo" and item.photo_ids))))
         if not set(item.sources).intersection(("teacher_text", "daily_record")):
             item.confirmed = False
+        # 확인된 후보에는 안내를 붙이지 않고, 확인 안 된 후보에는 안내가 꼭 있게 해요.
+        item.check_note = None if item.confirmed else ((item.check_note or "").strip() or CHECK_NOTE)
         activities.append(item)
     used = {str(p) for item in activities for p in item.photo_ids}
     return ActivitySuggestions(activities=activities, unused_photo_ids=[p for p in payload["photo_ids"] if p not in used])

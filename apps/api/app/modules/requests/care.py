@@ -136,7 +136,7 @@ def listing(user, classroom_id, status, page, size, sort):
         """), {"org": user.org_id, "class": classroom_id, "status": status,
                "user": user.id, "director": user.role == "director"}).mappings().all()
         rows = sorted(rows, key=lambda r: (r[sort.lstrip("-")], str(r["id"])), reverse=sort.startswith("-"))
-        return {"items": [{**{k: r[k] for k in ("id", "type", "title", "status", "updated_at", "child_id", "child_name")},
+        return {"items": [{**{k: r[k] for k in ("id", "type", "title", "status", "created_at", "updated_at", "child_id", "child_name")},
                            "status_label": staff_label(r["status"], r["type"],
                                                        cancelled_by_parent=current["cancelled_by_parent"]),
                            **{k: v for k, v in current.items()

@@ -137,6 +137,9 @@ def saved_draft(db_client, seeded_db, monkeypatch):
                                    {"id": seed.NOTICE}).mappings().one()
     setup_graph(seeded_db, monkeypatch, {"text": "[TEST] 행사는 함께 참여해요.", "no_evidence": False, "conflict": False,
                                        "evidence": [{"chunk_id": chunk["id"], "quote": chunk["content"]}]})
+    # 원 자료 시드가 대역 '가상 행사 안내'를 지난 판으로 내려요. 이 시험은 그 조각을 근거로 쓰니 다시 켜요.
+    with transaction() as connection:
+        connection.execute(text("UPDATE documents SET status='active' WHERE id=:id"), {"id": seed.NOTICE})
     card, _, _ = create_card(db_client, "행사 안내 알려 주세요")
     approve(db_client, card, "approve")
     return card, Writer

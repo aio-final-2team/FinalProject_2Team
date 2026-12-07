@@ -14,7 +14,7 @@ ENTRYPOINT = ROOT / "apps/api/entrypoint.sh"
 @pytest.mark.parametrize("backend,fail_step,seed_demo", [
     (None, None, None), ("mock", None, None), ("db", None, None),
     ("db", "settings", None), ("db", "migrate", None), ("db", "seed", None),
-    ("db", "documents", None), ("db", "memories", None),
+    ("db", "documents", None), ("db", "memories", None), ("db", "history", None),
     ("db", None, "true"), ("db", None, "false"), ("db", "migrate", "false"),
 ])
 def test_startup_sequence_and_failure(tmp_path, backend, fail_step, seed_demo):
@@ -27,6 +27,7 @@ case "$*" in
     *db.seeds.demo*) step=seed ;;
     *db.seeds.documents*) step=documents ;;
     *db.seeds.memories*) step=memories ;;
+    *db.seeds.history*) step=history ;;
     *) exit 99 ;;
 esac
 echo "$step" >> "$CALL_LOG"
@@ -51,7 +52,7 @@ printf '%s\n' "$@" >> "$CALL_LOG"
     if backend == "db":
         expected += ["migrate"]
         if seed_demo != "false":
-            expected += ["seed", "documents", "memories"]
+            expected += ["seed", "documents", "memories", "history"]
     if fail_step:
         expected = expected[:expected.index(fail_step) + 1]
     else:

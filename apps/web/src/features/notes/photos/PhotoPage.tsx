@@ -33,6 +33,7 @@ export function PhotoPage() {
   const [view, setView] = useState<string | null>(null);
   const [faces, setFaces] = useState(false);
   const [confirm, setConfirm] = useState(false);
+  const [publishChecked, setPublishChecked] = useState(false);
   const [msg, setMsg] = useState("");
   const [size, setSize] = useState<[number, number] | null>(null);
   const busy = useRef(false);
@@ -43,6 +44,9 @@ export function PhotoPage() {
   const ready = items.filter((p) => p.status === "ready");
   const sent = items.filter((p) => p.status === "published");
   const pending = items.filter((p) => p.status !== "published");
+  const allSent = items.length > 0 && pending.length === 0;
+  const processing = pending.some((p) => p.status === "processing");
+  const photoStep = allSent ? null : items.length === 0 ? 0 : review.length > 0 || processing ? 1 : 2;
   const name = (id: string | null) => kids.find((k) => k.id === id)?.display_name;
   const namesOf = (p: ClassPhoto) => [...new Set(p.faces.map((f) => name(f.child_id)).filter(Boolean))] as string[];
   const viewing = items.find((p) => p.id === view);
@@ -55,6 +59,10 @@ export function PhotoPage() {
   const unsure = picked.filter((p) => reviewPhotos.has(p.id)).length;
 
   const toggle = (id: string) => setChosen((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]));
+  const closeConfirm = () => {
+    setConfirm(false);
+    setPublishChecked(false);
+  };
   const choose = (files: File[]) => {
     if (!files.length) return;
     if (files.length > MAX_FILES || files.some((f) => f.size > 5 * 1024 * 1024 || !TYPES.includes(f.type))) {
@@ -65,13 +73,13 @@ export function PhotoPage() {
     upload.mutate(files, { onError: (e) => setMsg(e instanceof ApiError ? e.message : "사진을 올리지 못했어요. 다시 시도해 주세요.") });
   };
   const send = () => {
-    if (busy.current || !chosen.length) return;
+    if (busy.current || !chosen.length || !publishChecked) return;
     busy.current = true;
     publish.mutate(chosen, {
       onSuccess: () => {
         toast({ kind: "ok", title: `${chosen.length}장을 가정에 보냈어요`, sub: "사진에 나온 아이의 가정에서 볼 수 있어요" });
         setChosen([]);
-        setConfirm(false);
+        closeConfirm();
       },
       onError: (e) => toast({ kind: "error", title: "보내지 못했어요", sub: e instanceof ApiError ? e.message : "잠시 뒤 다시 눌러 주세요" }),
       onSettled: () => { busy.current = false; },
@@ -107,6 +115,23 @@ export function PhotoPage() {
   return (
     <div className="mx-auto max-w-[680px] px-4 pb-40 lg:pb-10">
       <ScreenTop title="사진 공개" back={{ to: "/teacher/home", label: "홈" }} sub="사진 속 아이를 확인하고 그 아이 가정에 보내요" />
+
+      <ol className="mt-4 grid grid-cols-3 gap-1.5" aria-label="사진 공개 순서">
+        {["사진 올리기", "아이 확인", "가정에 보내기"].map((label, index) => (
+          <li key={label} aria-current={index === photoStep ? "step" : undefined} className={`rounded-xl px-1.5 py-2.5 text-center text-[12px] font-bold sm:text-footnote ${allSent ? "bg-ok-tint text-ok" : index === photoStep ? "bg-tint text-accent-ink" : "bg-card text-ink2"}`}>
+            <span className="mr-1 tabular-nums">{index + 1}</span>{label}
+          </li>
+        ))}
+      </ol>
+      {items.length > 0 && (
+        <div role="status" className="mt-2 flex min-h-11 items-center justify-between gap-2 rounded-xl bg-card px-3 py-2 text-footnote">
+          <b className="font-semibold">
+            {allSent ? "오늘 사진을 모두 보냈어요" : review.length > 0 ? `확인할 얼굴 ${review.length}개가 남았어요` : processing ? "AI가 사진 속 아이를 정리하고 있어요" : "보낼 사진을 고른 뒤 가정을 확인해요"}
+          </b>
+          {review.length > 0 && !allSent && <button type="button" onClick={() => setFaces(true)} className="shrink-0 font-bold text-accent-ink">얼굴 확인 ›</button>}
+          {allSent && <span className="shrink-0 font-bold text-ok">완료</span>}
+        </div>
+      )}
 
       <div className="mt-3 flex flex-wrap items-center gap-1.5">
         <Chip>오늘 사진 {items.length}장</Chip>
@@ -157,7 +182,7 @@ export function PhotoPage() {
 
       {items.length > 0 && (
         <Dock reason={chosen.length ? undefined : "가정에 보낼 사진을 골라 주세요"}>
-          <PrimaryButton disabled={!chosen.length || publish.isPending} onClick={() => setConfirm(true)}>
+          <PrimaryButton disabled={!chosen.length || publish.isPending} onClick={() => { setPublishChecked(false); setConfirm(true); }}>
             {chosen.length ? `${chosen.length}장 가정에 보내기` : "가정에 보내기"}
           </PrimaryButton>
         </Dock>
@@ -203,7 +228,7 @@ export function PhotoPage() {
       </Sheet>
 
       {/* 보내기 확인: 어느 가정에 몇 장 가는지 */}
-      <Sheet open={confirm} onClose={() => setConfirm(false)} title={`${chosen.length}장을 가정에 보낼까요?`}>
+      <Sheet open={confirm} onClose={closeConfirm} title={`${chosen.length}장을 가정에 보낼까요?`}>
         <p className="text-footnote text-ink2">사진은 사진에 나온 아이의 가정에서만 볼 수 있어요. 보낸 뒤에는 되돌릴 수 없어요.</p>
         {perChild.size > 0 && (
           <ul className="flex max-h-40 flex-wrap gap-1.5 overflow-auto" aria-label="받는 가정">
@@ -218,9 +243,13 @@ export function PhotoPage() {
             {unsure > 0 && <>확인할 얼굴이 남은 사진 {unsure}장은 확인된 아이의 가정에만 가요.</>}
           </p>
         )}
+        <label className="flex items-start gap-2 rounded-xl bg-fill px-3 py-2.5 text-footnote font-semibold text-ink">
+          <input type="checkbox" checked={publishChecked} onChange={(e) => setPublishChecked(e.target.checked)} className="mt-0.5 size-5 shrink-0 accent-[var(--accent)]" />
+          <span>사진 속 아이와 받는 가정을 확인했어요.</span>
+        </label>
         <div className="grid grid-cols-[1fr_2fr] gap-2">
-          <SubButton tone="gray" className="h-[52px]" onClick={() => setConfirm(false)}>닫기</SubButton>
-          <PrimaryButton loading={publish.isPending} onClick={send}>{chosen.length}장 보내기</PrimaryButton>
+          <SubButton tone="gray" className="h-[52px]" onClick={closeConfirm}>닫기</SubButton>
+          <PrimaryButton disabled={!publishChecked || publish.isPending} loading={publish.isPending} onClick={send}>{chosen.length}장 보내기</PrimaryButton>
         </div>
       </Sheet>
 

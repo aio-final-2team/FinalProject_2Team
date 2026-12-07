@@ -495,6 +495,10 @@ def test_care_list_sort_is_shared_with_other_lists(client, parent, teacher, sort
     result = client.get(BASE + "/care-requests?size=100", headers=teacher, params={"sort": sort})
     assert result.status_code == 200, result.text
     ordered = [r["id"] for r in result.json()["items"] if r["id"] in ids]
+    # 접수 시각은 메시지가 붙어도 그대로예요. 화면이 '그날 접수된 요청'을 셀 때 써요.
+    mine = {r["id"]: r for r in result.json()["items"] if r["id"] in ids}
+    assert all(r["created_at"] <= r["updated_at"] for r in mine.values())
+    assert mine[ids[0]]["created_at"] < mine[ids[0]]["updated_at"]
     expected = [ids[1], ids[2], ids[0]] if sort.lstrip("-") == "updated_at" else ids
     assert ordered == (list(reversed(expected)) if sort.startswith("-") else expected)
 
@@ -985,3 +989,14 @@ def test_pending_medication_is_counted_for_staff_but_never_blocks_sending(client
     for action in ("confirm", "complete"):
         assert decide(client, teacher, rid, action).status_code == 200
     assert pending() == before
+
+
+@pytest.mark.parametrize("kind,field", [("pickup", "pickup_name"), ("medication", "medication_name")])
+def test_parent_stale_care_copy_describes_request_without_guessing_actor(client, parent, kind, field):
+    rid = create(client, parent, kind).json()["request"]["id"]
+    path = f"{BASE}/requests/{rid}/care"
+    body = {"version": 1, field: "[TEST] 보호자가 고침"}
+    assert client.patch(path, headers=parent, json=body).status_code == 200
+    response = client.patch(path, headers=parent, json=body)
+    err(response, 409, "CARD_VERSION_CONFLICT")
+    assert response.json()["error"]["message"] == "요청 내용이 바뀌었어요. 최신 내용을 확인하고 다시 고쳐 주세요."

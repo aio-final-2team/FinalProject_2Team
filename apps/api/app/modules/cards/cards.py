@@ -14,7 +14,7 @@ from app.core.errors import ApiError
 from app.core.constants import REASSIGN_AFTER_INSTRUCTION
 from app.core.request_rules import RECLASSIFY_TYPES
 from app.core.schedule import due_at
-from app.modules.requests.agent_stub import new_card
+from app.modules.requests.agent_stub import new_card, open_director_report
 from app.modules.consultations.slots import propose_slots
 from app.modules.consultations.bookings import book_slot
 from app.modules.requests.events import record, set_status
@@ -122,17 +122,7 @@ def _resume_graph_after_commit(card, background_tasks=None):
 
 
 def report(connection, req):
-    existing = (
-        connection.execute(
-            text("""
-        SELECT * FROM cards WHERE request_id=:id AND kind='director_report' AND status NOT IN ('done','rejected')
-        ORDER BY created_at,id LIMIT 1
-    """),
-            {"id": req["id"]},
-        )
-        .mappings()
-        .one_or_none()
-    )
+    existing = open_director_report(connection, req)
     if existing:
         return dict(existing)
     director = connection.scalar(
@@ -197,6 +187,13 @@ def decide(user, card_id, body, background_tasks=None):
         if choice in ("approve", "edit_approve") and (
             not isinstance(content.get("text"), str) or not content["text"].strip()
         ):
+            raise ApiError(409, "INVALID_TRANSITION")
+        # 검사 AI를 못 넘은 초안은 글이 남아 있어도 그대로는 못 보내요. 담임이 지적을 보고 고친 글(edit_approve)만 나가요.
+        if (card["check_result"] or {}).get("passed") is False and (
+            choice == "approve"
+            or (choice == "edit_approve"
+                and content["text"].strip() == str((card["draft"] or {}).get("text") or "").strip())
+        ):  # 화면은 글이 있으면 늘 edit_approve로 보내서, 안 고친 글도 여기서 막아야 한다(영민 리뷰 12/04)
             raise ApiError(409, "INVALID_TRANSITION")
         approval(connection, card, user, choice, body.reason_code, body.reason_text, body.edited_content)
         rule_after_commit = None

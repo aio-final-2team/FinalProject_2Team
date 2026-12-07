@@ -82,6 +82,33 @@ def fallback(trace):
                              "attempt": 0}, "trace": [*trace, "end"]}
 
 
+MISQUOTED = "인용문이 자료와 글자 그대로 맞지 않았어요."
+# 인용이 글자 그대로가 아닐 때 작성 AI에게 돌려보내는 지적(문의 답변·협업 그래프 공통)
+REQUOTE = {"field": "출처", "problem": "인용문이 자료 조각과 글자 그대로 일치하지 않아요. "
+           "조각의 한 줄(또는 이어진 구절)을 고치지 말고 그대로 복사해 quote에 넣어 주세요."}
+CHECK_FAILED = "검사하지 못했어요."
+
+
+def kept_text(draft, issues=()):
+    """검사만 못 넘은 초안에서 담임에게 남길 글. 인용이 확인된 글만 남긴다.
+    근거 없음·자료 충돌·민감정보는 선이라 비운다(빈 글이면 담임이 직접 쓴다)."""
+    text = draft.get("text") or ""
+    if not draft.get("evidence") or draft.get("conflict") or (draft.get("no_evidence") and not draft.get("partial")):
+        return ""
+    if SENSITIVE.search(text) or any(isinstance(issue, dict) and issue.get("field") == "민감정보" for issue in issues):
+        return ""
+    return text.strip()
+
+
+def _unchecked(draft, issues, attempt, trace):
+    """검사 한도·검사 실패. 글을 지우지 않고 불합격 표시와 지적을 붙여 돌려준다. 남길 글이 없으면 예전처럼 고정 문구."""
+    check = _check_result(False, issues, attempt)
+    text = kept_text(draft, issues)
+    if not text:
+        return {**fallback(trace), "check_result": check}
+    return {**draft, "text": text, "check_result": check, "trace": [*trace, "end"]}
+
+
 def _prompt(file, start, end=None):
     source = (PROMPTS / file).read_text(encoding="utf-8")
     return source[source.index(start):source.index(end) if end else None]
@@ -317,12 +344,15 @@ def draft_answer(question: str, search, writer=None, checker=None, *, memories=(
         draft = _verify(answer, candidates, trace, question)
         misquoted = draft.pop("misquoted")
         if misquoted and attempt < MAX_REWRITES:
-            issues = [{"field": "출처", "problem": "인용문이 자료 조각과 글자 그대로 일치하지 않아요. "
-                       "조각의 한 줄(또는 이어진 구절)을 고치지 말고 그대로 복사해 quote에 넣어 주세요."}]
-            last_check = _check_result(False, issues, attempt + 1)
+            issues = [REQUOTE]
             continue
+        if misquoted and not draft["conflict"]:
+            # 마지막 시도까지 인용이 안 맞으면(부분 답변의 fact 인용 포함) 검사로 보내지 않고 초안 없는 카드로 넘긴다.
+            draft = {**draft, "text": NO_ANSWER, "evidence": [], "no_evidence": True, "partial": False,
+                     "facts": [], "unanswered": []}
         if (draft["no_evidence"] and not draft["partial"]) or draft["conflict"]:
-            problem = "자료끼리 내용이 달라요." if draft["conflict"] else "자료에서 근거를 찾지 못했어요."
+            problem = ("자료끼리 내용이 달라요." if draft["conflict"]
+                       else MISQUOTED if misquoted else "자료에서 근거를 찾지 못했어요.")
             if explain_conflict and draft.get("conflict_text"):
                 # 차이 설명도 검사 AI를 한 번 거친다. 못 거치면 설명 없이 고정 안내(부른 쪽)로 간다.
                 explained = {**draft, "text": draft["conflict_text"]}
@@ -331,10 +361,9 @@ def draft_answer(question: str, search, writer=None, checker=None, *, memories=(
             return done({**draft, "check_result": _check_result(False, [{"field": "출처", "problem": problem}], attempt + 1),
                          "trace": [*trace, "end"]})
         issues = _review(checker, mask_sensitive(question), draft, candidates, attempt + 1, trace, today, who)
-        if issues is None:
-            return done(fallback(trace))
+        if issues is None:  # 검사 AI가 답하지 못했다. 인용까지 확인된 글은 남긴다
+            return done(_unchecked(draft, [{"field": "출처", "problem": CHECK_FAILED}], attempt + 1, trace))
         if not issues:
             return done({**draft, "check_result": _check_result(True, [], attempt + 1),
                          "trace": [*trace, "end"]})
-        last_check = _check_result(False, issues, attempt + 1)
-    return done({**fallback(trace), "check_result": last_check})
+    return done(_unchecked(draft, issues, MAX_REWRITES + 1, trace))

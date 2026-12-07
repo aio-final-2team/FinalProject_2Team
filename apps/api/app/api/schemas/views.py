@@ -4,7 +4,9 @@ from datetime import date, datetime
 from typing import Literal
 from uuid import UUID
 
-from pydantic import BaseModel, Field
+from pydantic import Field
+
+from app.api.schemas.base import BaseModel
 
 from app.api.schemas.common import Page, Period
 from app.api.schemas.requests import (MessageOut, RequestIntent, RequestStatus, RequestType, SourceOut, BookingOut,
@@ -45,6 +47,7 @@ class StaffRequestList(Page):
 class CareRequestItem(RequestItem):
     child_id: UUID
     child_name: str
+    created_at: datetime = Field(description="보호자가 요청을 접수한 시각. 알림장에는 이 날짜(KST)의 요청만 들어가요")
     medication_time: str | None = None
     pickup_time: PickupTime | None = None
     completed_at: datetime | None = Field(default=None, description="완료 처리 시각(선생님이 완료를 누른 시각). 실제 인계 시각과 다를 수 있어요")
@@ -235,7 +238,9 @@ class CardDetail(BaseModel):
     warnings: list[str]
     parent_choices: list[ParentChoice]
     rule: RuleView | None
-    director_instruction: InstructionView | None
+    director_instruction: InstructionView | None = Field(
+        description="같은 요청의 최신 원장 지시. 원장 보고 카드와 담임 카드 상세에 함께 제공해요.",
+    )
     timeline: list[EventView]
 
 
@@ -340,6 +345,9 @@ class OpenCheck(BaseModel):
 
 
 class NoteLineOut(NoteLine):
+    # 지난 판의 빈 줄도 읽어서 고칠 수 있어요. 쓰기는 NoteLine이 검사해요.
+    validate_nonblank = False
+    value: str
     request_status: RequestStatus | None = Field(default=None, description="투약·귀가 출처 요청의 현재 상태(읽기 전용)")
 
 
@@ -376,7 +384,7 @@ class NoteView(BaseModel):
     open_checks: list[OpenCheck]
     confirmed_at: datetime | None
     sent_at: datetime | None
-    version: int = Field(ge=1, description="정정용 판. 정정 성공마다 1 증가해요")
+    version: int = Field(ge=1, description="내용 저장·정정 성공마다 1 증가해요")
     corrected_at: datetime | None
     supplies_checked_at: datetime | None = None
     replies: list[NoteReply] = Field(default_factory=list)

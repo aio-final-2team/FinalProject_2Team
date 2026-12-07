@@ -47,6 +47,14 @@ def list_documents(user, page, size, sort):
                 "total": len(items), "page": page, "size": size}
 
 
+def discard_failed(user, document_id):
+    with store._lock:
+        doc = store.state().documents.get(document_id)
+        if doc and doc.org_id == user.org_id and doc.ingest_status == "failed":
+            del store.state().documents[document_id]
+            store.state().document_classrooms.pop(document_id, None)
+
+
 def chunks(doc):
     return [c for c in store.state().chunks.values() if c.document_id == doc.id]
 

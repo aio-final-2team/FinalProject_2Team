@@ -140,7 +140,8 @@ def check_parent_change(req_type, status, care, version=None):
     if req_type not in CARE_REQUEST_TYPES or status not in ("received", "assigned"):
         raise ApiError(409, "INVALID_TRANSITION")
     if version is not None and version != care["version"]:
-        raise ApiError(409, "CARD_VERSION_CONFLICT", current_version=care["version"])
+        raise ApiError(409, "CARD_VERSION_CONFLICT", "요청 내용이 바뀌었어요. 최신 내용을 확인하고 다시 고쳐 주세요.",
+                       current_version=care["version"])
 
 
 def updated_detail(req_type, previous, body):
