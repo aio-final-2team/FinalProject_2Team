@@ -50,3 +50,17 @@ export function SubButton({ tone = "tint", small, loading, children, ...rest }: 
     </button>
   );
 }
+
+/**
+ * 흐름 안에서 이전 단계로 가는 공통 줄(12/08 성주: 사용자가 헷갈리지 않게 꼭 공통으로).
+ * 아래 고정 칸 왼쪽 회색 [이전] + 오른쪽 다음 행동(1:2). 첫 단계와 AI가 일을 시작한 뒤(초안·확인·보냄)에는 두지 않는다.
+ * 화면을 떠나는 뒤로 가기는 맨 위 왼쪽 '‹ 상위 화면'이 맡는다.
+ */
+export function BackRow({ onBack, children }: { onBack: () => void; children: ReactNode }) {
+  return (
+    <div className="grid grid-cols-[1fr_2fr] gap-2">
+      <SubButton tone="gray" className="h-[52px]" onClick={onBack}>이전</SubButton>
+      {children}
+    </div>
+  );
+}

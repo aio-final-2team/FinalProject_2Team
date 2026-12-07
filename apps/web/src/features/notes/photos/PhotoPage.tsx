@@ -8,7 +8,7 @@ import { ScreenTop } from "@/components/ScreenTop";
 import { AiLine } from "@/components/AiNote";
 import { AddPhotoTile, InlineAction } from "../compose/ui";
 import { AuthPhoto } from "@/components/AuthPhoto";
-import { Dock, PrimaryButton, SubButton } from "@/components/Dock";
+import { Dock, PrimaryButton, SubButton, BackRow } from "@/components/Dock";
 import { Icon } from "@/components/Icon";
 import { Sheet } from "@/components/Sheet";
 import { useToast } from "@/components/Toast";
@@ -17,7 +17,6 @@ import { FaceSheet } from "../compose/FaceSheet";
 
 const MAX_FILES = 20;
 const TYPES = ["image/jpeg", "image/png", "image/webp"];
-const FIELD = "h-11 w-full rounded-md border-[1.5px] border-line bg-card px-3 text-callout outline-none focus:border-accent";
 
 /**
  * 활동 사진(12/04): 오늘 올린 사진을 모아 두는 곳. 알림장에 쓰고, 사진 속 아이 가정에 따로 보낸다(서버 #422). 보낸 사진도 그대로 남는다.
@@ -54,8 +53,11 @@ export function PhotoPage() {
   const review = day.data?.review ?? [];
   const reviewPhotos = new Set(review.map((r) => r.photo_id));
   /* 보낼 수 있는 사진: 정리 끝 + 확인할 얼굴 없음. 흐린 사진·확인 안 된 얼굴은 서버가 막지 않아 화면에서 뺀다(12/07 B안 보완 3) */
-  const eligible = (p: ClassPhoto) => p.status === "ready" && !reviewPhotos.has(p.id);
+  /* 보낼 수 있는 사진: 정리 끝 · 확인할 얼굴 없음 · 받는 아이가 한 명 이상(아무 가정에도 안 가는 사진은 막는다, 12/08) */
+  const eligible = (p: ClassPhoto) => p.status === "ready" && !reviewPhotos.has(p.id) && (p.faces.some((f) => f.child_id) || (day.data?.children ?? []).some((c) => c.photo_ids.includes(p.id)));
   const ready = items.filter(eligible);
+  const excluded = items.filter((p) => !eligible(p));
+  const whyOut = (p: ClassPhoto) => p.status === "published" ? "보냄" : p.status === "processing" ? "정리 중" : p.status === "blurry" ? "흐림" : reviewPhotos.has(p.id) ? "확인 필요" : "받는 아이 없음";
   /* 오늘 알림장을 모두 보냈는지: 보낸 뒤에는 아래 버튼이 [아이 사진 따로 보내기](B안 보완 4) */
   const todayNotes = useNotes(cid, date).data ?? [];
   const notesSent = todayNotes.length > 0 && todayNotes.every((n) => n.status === "sent");
@@ -65,6 +67,8 @@ export function PhotoPage() {
   const processing = items.filter((p) => p.status === "processing").length;
   const blurryCount = items.filter((p) => p.status === "blurry").length;
   const name = (id: string | null) => kids.find((k) => k.id === id)?.display_name;
+  const reviewIds = new Set(review.map((r) => r.id));
+  const [changing, setChanging] = useState<string | null>(null);
   const namesOf = (p: ClassPhoto) => [...new Set(p.faces.map((f) => name(f.child_id)).filter(Boolean))] as string[];
   const viewing = items.find((p) => p.id === view);
 
@@ -136,13 +140,11 @@ export function PhotoPage() {
       {/* 활동 사진과 알림장·아이 사진 보내기의 관계(12/07 성주: 사용자가 이해하도록 정확히) */}
       {notesSent ? (
         /* 알림장을 보낸 뒤: 지금 상태와 할 일(12/07 성주 문구) */
-        <p role="status" className="mt-2 flex items-center gap-1.5 rounded-md bg-tint px-3 py-2 text-footnote font-semibold text-accent-ink"><Icon name="check" className="size-4 shrink-0" />알림장 발송이 완료되었어요. 가정에 보낼 사진을 선택해 주세요.</p>
+        <p role="status" className="mt-1.5 text-callout font-semibold text-ink text-pretty">알림장을 보냈어요. 이제 아이 사진을 그 아이 가정에 보낼 수 있어요.</p>
       ) : (
         /* 12/07 성주: 발표 인트로 '02 · 사진 올리기'와 같은 말 + 알림장·아이 사진 보내기와의 관계 */
-        <div className="mt-1.5 grid gap-0.5">
-          <p className="text-callout font-semibold text-ink text-pretty">사진을 올려 주세요. 흐린 사진과 확인할 아이를 함께 살펴봐요.</p>
-          <p className="text-footnote text-ink2 text-pretty">올린 사진은 알림장을 만들 때 가져와요. 아이 확인은 나중에 아이 사진을 그 아이 가정에 보낼 때 쓰여요.</p>
-        </div>
+        /* 12/08 성주: 위에는 알림장·아이 사진 보내기와의 관계만 굵게. '사진을 올려 주세요…'는 사진 올리기 탭의 사진 정리 AI 줄로 */
+        <p className="mt-1.5 text-callout font-semibold text-ink text-pretty">올린 사진은 알림장을 만들 때 가져와요. 아이 확인은 나중에 아이 사진을 그 아이 가정에 보낼 때 쓰여요.</p>
       )}
 
 
@@ -177,11 +179,14 @@ export function PhotoPage() {
             ))}
           </div>
           {/* 12/08 성주 4-가: 사진 정리 AI는 탭 바로 아래 한 줄. 올리기·아이 확인 탭에서 같은 줄, 단계마다 문장이 바뀐다 */}
-          {!selecting && (processing > 0 || sorted > 0 || review.length > 0) && (
+          {/* 12/08 성주: 사진 정리 AI 줄은 단계마다 분명하게. 올리기 탭 = 올려 달라는 안내, 정리 중 = 살펴보는 중, 아이 확인 탭 = 분류 결과와 확인할 얼굴 / 모두 확인 */}
+          {!selecting && (
             <AiLine who="사진 정리 AI" tone="page" motion={processing ? "scan2" : "blink"} className="mt-3"
-              action={!processing && review.length > 0 ? <InlineAction onClick={() => setFaces(true)}>확인 ›</InlineAction> : undefined}>
-              {processing ? `사진 ${processing}장을 정리하고 있어요.`
-                : review.length > 0 ? `사진 속 아이 ${sorted}명을 나눴어요. 확인할 얼굴 ${review.length}개만 봐 주세요.`
+              action={!processing && tab === "faces" && review.length > 0 ? <InlineAction onClick={() => setFaces(true)}>확인 ›</InlineAction> : undefined}>
+              {processing ? "흐린 사진과 확인할 아이를 함께 살펴보고 있어요."
+                : items.length > 0 && blurryCount === items.length ? "올린 사진이 모두 흐려요. 다시 올려 주세요."
+                : tab === "upload" ? "사진을 올려 주세요. 흐린 사진과 확인할 아이를 함께 살펴봐요."
+                : review.length > 0 ? `사진 속 아이 ${sorted}명을 분류했어요. 누구인지 확인이 필요한 얼굴 ${review.length}개만 골라 주세요.`
                 : `모두 확인했어요.${blurryCount ? ` 흐린 사진 ${blurryCount}장은 알림장에서 빼요.` : ""}`}
             </AiLine>
           )}
@@ -202,11 +207,26 @@ export function PhotoPage() {
           )}
           <ul className="grid grid-cols-3 gap-1.5">
             {day.isLoading && !items.length && Array.from({ length: 6 }, (_, i) => <li key={i} aria-hidden className="skel aspect-square rounded-xl" />)}
-            {(tab === "faces" && !selecting ? items.filter((p) => reviewPhotos.has(p.id)) : items).map((p) => tile(p, p.status !== "published"))}
+            {(selecting ? ready : tab === "faces" ? items.filter((p) => reviewPhotos.has(p.id)) : items).map((p) => tile(p, p.status !== "published"))}
             {upload.isPending && <li aria-busy className="skel aspect-square rounded-xl" />}
             {/* 12/08 성주 2-나: 아이 확인 탭에서도 격자 끝 '+' 칸으로 더 올리기 */}
             {!selecting && <AddPhotoTile input={fileInput} busy={upload.isPending} />}
           </ul>
+          {/* 12/08: 가정에 보내기에는 보낼 수 있는 사진만. 나머지는 이유와 함께 따로 묶는다 */}
+          {selecting && ready.length === 0 && <p className="mt-2 px-1 text-footnote text-ink2">지금 보낼 수 있는 사진이 없어요.</p>}
+          {selecting && excluded.length > 0 && (
+            <details className="mt-4 rounded-lg bg-card shadow-card">
+              <summary className="flex min-h-12 cursor-pointer items-center justify-between px-3.5 text-callout font-semibold">제외된 사진 {excluded.length}장 보기<Icon name="chevR" className="size-4 text-ink2" /></summary>
+              <ul className="grid grid-cols-3 gap-1.5 border-t border-sep p-3">
+                {excluded.map((p) => (
+                  <li key={p.id} className="relative aspect-square overflow-hidden rounded-xl">
+                    <AuthPhoto photo={p} alt="" className="size-full opacity-60" />
+                    <span className="absolute bottom-1 left-1 rounded-full bg-ink/80 px-1.5 py-0.5 text-caption font-bold text-card">{whyOut(p)}</span>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
         </>
       )}
       {msg && <p role="alert" className="mt-3 text-footnote font-medium text-danger">{msg}</p>}
@@ -218,35 +238,24 @@ export function PhotoPage() {
           </Dock>
         ) : selecting ? (
           <Dock reason={chosen.length ? undefined : "가정에 보낼 사진을 골라 주세요"}>
-            <div className="grid grid-cols-[1fr_2fr] gap-2">
-              <SubButton tone="gray" className="h-[52px]" onClick={stopSelecting}>취소</SubButton>
+            <BackRow onBack={() => { stopSelecting(); setTab("faces"); }}>
               <PrimaryButton disabled={!chosen.length || publish.isPending} onClick={() => { setPublishChecked(false); setConfirm(true); }}>
                 {chosen.length ? `${chosen.length}장 가정에 보내기` : "가정에 보내기"}
               </PrimaryButton>
-            </div>
+            </BackRow>
           </Dock>
         ) : (
-          <Dock>
-            {/* 알림장 보낸 뒤에는 아이 사진 따로 보내기(12/07 B안). 보내기 전에는 지금 단계의 다음 행동(12/08 성주 3-가) */}
-            {notesSent ? (
-              <PrimaryButton disabled={!ready.length} onClick={() => setSelecting(true)}>아이 사진 따로 보내기</PrimaryButton>
-            ) : (
-              <>
-                <p className="text-center text-footnote font-semibold text-ink2">올린 사진은 알림장을 만들 때 자동으로 가져와요</p>
-                {processing > 0 ? (
-                  <PrimaryButton disabled loading>사진 정리 중</PrimaryButton>
-                ) : review.length > 0 ? (
-                  tab === "faces" ? (
-                    <PrimaryButton onClick={() => setFaces(true)}>확인할 얼굴 {review.length}개 보기</PrimaryButton>
-                  ) : (
-                    <PrimaryButton onClick={() => setTab("faces")}>아이 확인하기 {review.length}</PrimaryButton>
-                  )
-                ) : (
-                  <SubButton tone="gray" className="h-[52px] w-full" onClick={() => navigate("/teacher/home")}>확인 끝 · 홈으로</SubButton>
-                )}
-              </>
-            )}
-          </Dock>
+          (() => {
+            /* 12/08 성주: 활동 사진 아래 버튼은 이 자리에서 할 일만. 정리 중이면 상태, 확인할 얼굴이 있을 때만 사진 확인,
+               알림장을 보낸 뒤 보낼 사진이 있을 때만 가정에 보내기. 할 일이 없으면 버튼을 두지 않는다(알림장 작성은 막지 않음) */
+            const reviewCount = reviewPhotos.size;
+            const next = processing > 0 ? <PrimaryButton disabled loading>사진 정리 중</PrimaryButton>
+              : reviewCount > 0 ? <PrimaryButton onClick={() => setFaces(true)}>사진 {reviewCount}장 확인하기</PrimaryButton>
+              : notesSent && ready.length > 0 ? <PrimaryButton onClick={() => setSelecting(true)}>가정에 보낼 사진 고르기</PrimaryButton>
+              : null;
+            if (!next) return null;
+            return <Dock>{tab === "faces" ? <BackRow onBack={() => setTab("upload")}>{next}</BackRow> : next}</Dock>;
+          })()
         )
       )}
 
@@ -257,28 +266,57 @@ export function PhotoPage() {
             <div className="relative overflow-hidden rounded-2xl bg-g">
               <AuthPhoto photo={viewing} alt="오늘 올린 사진" fit="contain" className="max-h-[62dvh] w-full" onSize={(w, h) => setSize([w, h])} />
               {size && viewing.faces.map((f, i) => (
-                <span key={f.id} aria-hidden className={`pointer-events-none absolute border-[3px] ${f.decision === "ambiguous" ? "border-lav" : "border-accent"}`} style={{ left: `${(f.box[0] / size[0]) * 100}%`, top: `${(f.box[1] / size[1]) * 100}%`, width: `${((f.box[2] - f.box[0]) / size[0]) * 100}%`, height: `${((f.box[3] - f.box[1]) / size[1]) * 100}%` }}>
-                  <b className="absolute -left-[3px] -top-6 rounded-md bg-accent px-1.5 text-caption text-on-accent">{i + 1}</b>
+                <span key={f.id} aria-hidden className={`pointer-events-none absolute border-[3px] ${reviewIds.has(f.id) ? "border-lav" : "border-accent"}`} style={{ left: `${(f.box[0] / size[0]) * 100}%`, top: `${(f.box[1] / size[1]) * 100}%`, width: `${((f.box[2] - f.box[0]) / size[0]) * 100}%`, height: `${((f.box[3] - f.box[1]) / size[1]) * 100}%` }}>
+                  <b className={`absolute -left-[3px] -top-6 rounded-md px-1.5 text-caption text-on-accent ${reviewIds.has(f.id) ? "bg-lav" : "bg-accent"}`}>{i + 1}</b>
                 </span>
               ))}
             </div>
             {viewing.faces.length === 0 ? (
               <p className="text-footnote text-ink2">{viewing.status === "processing" ? "아이별로 정리하고 있어요." : "사진 속 아이를 찾지 못했어요. 아이가 정해지지 않은 사진은 어느 가정에도 보내지 않아요."}</p>
             ) : (
-              <ul className="grid gap-2" aria-label="사진 속 아이">
-                {viewing.faces.map((f, i) => (
-                  <li key={f.id} className="grid grid-cols-[auto_1fr] items-center gap-2">
-                    <span className="grid size-7 place-items-center rounded-md bg-tint text-caption font-bold text-accent-ink">{i + 1}</span>
-                    <select aria-label={`얼굴 ${i + 1} 아이`} value={f.child_id ?? ""} disabled={assign.isPending} className={FIELD} onChange={(e) => assign.mutate({ photo: viewing.id, face: f.id, child: e.target.value || null }, { onError: (err) => toast({ kind: "error", title: "아이를 바꾸지 못했어요", sub: err instanceof ApiError ? err.message : "다시 시도해 주세요" }) })}>
-                      <option value="">{f.decision === "ambiguous" ? "누구인지 확인해 주세요" : "모르는 얼굴"}</option>
-                      {kids.map((k) => {
-                        const pc = f.candidates.find((c) => c.child_id === k.id)?.percent;
-                        return <option key={k.id} value={k.id}>{k.display_name}{pc ? ` · ${pc}%` : ""}</option>;
-                      })}
-                    </select>
-                  </li>
-                ))}
-              </ul>
+              <>
+                {/* 12/08 성주 1-가: 확인할 얼굴만 보라 + 후보 버튼(누르면 바로 저장), 정해진 얼굴은 이름 + [바꾸기]. 확인 시트와 같은 방식 */}
+                <ul className="grid" aria-label="사진 속 아이">
+                  {viewing.faces.map((f, i) => {
+                    const check = reviewIds.has(f.id);
+                    const open = check || changing === f.id || !f.child_id;
+                    const pick = (child: string | null) => { setChanging(null); assign.mutate({ photo: viewing.id, face: f.id, child }, { onError: (er) => setMsg(er instanceof ApiError ? er.message : "아이를 정하지 못했어요. 다시 골라 주세요.") }); };
+                    return (
+                      <li key={f.id} className="grid gap-2 border-t border-sep py-3 first:border-t-0 first:pt-1">
+                        <div className="flex items-center gap-2 text-callout font-semibold">
+                          <span className={`grid size-6 shrink-0 place-items-center rounded-md text-caption font-bold text-on-accent ${check ? "bg-lav" : "bg-accent"}`}>{i + 1}</span>
+                          {check ? (
+                            <>누구인지 골라 주세요<span className="rounded-md bg-lav-tint px-1.5 text-caption font-bold text-lav">확인 필요</span></>
+                          ) : f.child_id ? (
+                            <>{name(f.child_id)}{f.decision === "auto" && <span className="text-footnote font-medium text-ink2">· AI가 정했어요</span>}</>
+                          ) : (
+                            <span className="text-ink2">모르는 얼굴</span>
+                          )}
+                          {!check && f.child_id && (
+                            <button type="button" onClick={() => setChanging(changing === f.id ? null : f.id)} className="-my-2 ml-auto inline-flex min-h-11 items-center px-1 text-footnote font-semibold text-accent-ink">{changing === f.id ? "그대로 두기" : "바꾸기"}</button>
+                          )}
+                        </div>
+                        {open && (
+                          <div className="flex flex-wrap gap-1.5">
+                            {[...f.candidates].sort((a, b) => b.percent - a.percent).slice(0, 3).filter((c) => c.child_id !== f.child_id).map((c, k) => (
+                              <button key={c.child_id} type="button" disabled={assign.isPending} onClick={() => pick(c.child_id)}
+                                className={`inline-flex h-10 items-center gap-1 rounded-[10px] border-[1.5px] px-3 text-callout font-semibold active:scale-[.97] ${k === 0 && check ? "border-accent bg-tint text-accent-ink" : "border-line bg-card"}`}>
+                                {name(c.child_id) ?? "아이"}<span className="text-footnote font-medium text-ink2">{c.percent}%</span>
+                              </button>
+                            ))}
+                            <select aria-label={`얼굴 ${i + 1} 다른 아이로 정하기`} value="" disabled={assign.isPending} onChange={(e) => e.target.value && pick(e.target.value)}
+                              className="h-10 rounded-[10px] border-[1.5px] border-line bg-card px-2 text-callout font-semibold">
+                              <option value="">다른 아이</option>
+                              {kids.map((k) => <option key={k.id} value={k.id}>{k.display_name}</option>)}
+                            </select>
+                          </div>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
+                <p className="text-footnote text-ink2">고르면 바로 저장돼요.</p>
+              </>
             )}
             {selecting && eligible(viewing) && (
               <SubButton tone={chosen.includes(viewing.id) ? "gray" : "tint"} className="h-11 w-full" onClick={() => toggle(viewing.id)}>

@@ -9,7 +9,7 @@ import { QueryState } from "@/components/QueryState";
 import { loadInputId, saveInputId, useChildren, useCreateDraft, useDraftJob, useNotes, usePatchNote, useRegenerate, useResetNotes, useSendNotes } from "@/api/notes";
 import { useSession } from "@/app/session";
 import { Button } from "@/components/Button";
-import { Dock, PrimaryButton, SubButton } from "@/components/Dock";
+import { Dock, PrimaryButton, SubButton, BackRow } from "@/components/Dock";
 import { Icon } from "@/components/Icon";
 import { Sheet } from "@/components/Sheet";
 import { useToast } from "@/components/Toast";
@@ -18,6 +18,7 @@ import { NOTE_STATUS, checkTitle, dateLabel, itemLabel, nameI, noMd, todayKST, t
 import { NotePhotos } from "./NotePhotos";
 import { PickCard } from "./compose/PickCard";
 import { useSuggestActivities } from "./compose/useSuggest";
+import { useNextMeal } from "@/api/meals";
 import { useClassPhotos } from "@/api/classPhotos";
 import { AuthPhoto } from "@/components/AuthPhoto";
 import { PhotosCard } from "./compose/PhotosCard";
@@ -186,6 +187,8 @@ function Compose({ onStarted }: { onStarted: (id: string) => void }) {
   const care = useCareRequests(cid).data ?? [];
   /* 알림장에는 그날 접수된 요청만 들어간다(서버). 목록에 접수 시각이 없어서 지금은 updated_at의 한국 날짜로 가린다 */
   const kstDay = (iso: string) => new Date(new Date(iso).getTime() + 9 * 3_600_000).toISOString().slice(0, 10);
+  const meal = useNextMeal(date);
+  const kidName = (id?: string) => (kids.data ?? []).find((k) => k.id === id)?.display_name;
   const careToday = care.filter((r) => r.status !== "rejected" && kstDay(r.created_at ?? r.updated_at) === date);
   /* 기억 AI가 저장하고 선생님이 확정한 말투. 서버가 알림장 자료 AI에 함께 넘긴다(runner load_tones, 최근 8개). 반영 여부는 서버 기록이 없어 말하지 않는다 */
   const tones = Math.min(8, (useMemories().data ?? []).filter((m) => m.kind === "tone" && m.confirm_status === "confirmed").length);
@@ -193,7 +196,11 @@ function Compose({ onStarted }: { onStarted: (id: string) => void }) {
   const usable = SHOW_OPTIONAL_FEATURES ? photoIds : [];
   const field = "w-full rounded-md border-[1.5px] border-line bg-card px-3 text-body outline-none focus:border-accent focus:shadow-[0_0_0_3px_var(--tint)]";
 
-  const find = () => { setErr(""); suggest.mutate(usable, { onSuccess: (r) => { if (r.activities.length) setStage("pick"); } }); };
+  /* 후보를 본 뒤 돌아가 사진·반 활동 한 줄을 바꾸면 예전 후보 대신 바뀐 내용으로 다시 찾는다(12/08) */
+  const inputKey = `${usable.join(",")}|${manual.trim()}`;
+  const [foundFor, setFoundFor] = useState<string | null>(null);
+  const fresh = cands.length > 0 && foundFor === inputKey;
+  const find = () => { setErr(""); const key = inputKey; suggest.mutate(usable, { onSuccess: (r) => { setFoundFor(key); if (r.activities.length) setStage("pick"); } }); };
   const submit = () => {
     const text = manual.trim();
     if (!items.length && !text) {
@@ -227,7 +234,7 @@ function Compose({ onStarted }: { onStarted: (id: string) => void }) {
 
   if (stage === "confirm")
     return (
-      <Frame title="알림장 만들기" step={1} stage="confirm" back={back} head={{ back: () => setStage(cands.length ? "pick" : "gather"), text: <>활동 <Hl>{items.length || 1}개</Hl>로{"\n"}아이별 초안을 만들어요</> }}>
+      <Frame title="알림장 만들기" step={1} stage="confirm" back={back} head={{ back: () => setStage(fresh ? "pick" : "gather"), text: <>활동 <Hl>{items.length || 1}개</Hl>로{"\n"}아이별 초안을 만들어요</> }}>
         <StepCard id="step-confirmed" title="확정한 활동" tag={`${items.length || 1}개`}>
           <ul>
             {(items.length ? items : [{ title: "반 활동", text: manual }]).map((it, i) => (
@@ -263,11 +270,9 @@ function Compose({ onStarted }: { onStarted: (id: string) => void }) {
         )}
         {err && <p role="alert" className="mt-2 text-footnote font-medium text-danger">{err}</p>}
         <Dock>
-          
-          <div className="grid grid-cols-[1fr_2fr] gap-2">
-            <SubButton tone="gray" className="h-[52px]" onClick={() => setStage(cands.length ? "pick" : "gather")}>이전</SubButton>
+          <BackRow onBack={() => setStage(fresh ? "pick" : "gather")}>
             <PrimaryButton onClick={submit} loading={create.isPending}>아이별 초안 만들기</PrimaryButton>
-          </div>
+          </BackRow>
         </Dock>
       </Frame>
     );
@@ -293,8 +298,20 @@ function Compose({ onStarted }: { onStarted: (id: string) => void }) {
           <span className="min-w-0 flex-1 truncate text-footnote text-ink2">{families > recorded.length ? `${families - recorded.length}명은 아직 없어요` : ""}</span>
           <Icon name="chevR" className="size-4 shrink-0 text-ink2" />
         </Link>
-        <div className={row}><span className="w-20 shrink-0 text-footnote text-ink2">보호자 요청</span><b>{[careToday.filter((r) => r.type === "medication").length && `투약 ${careToday.filter((r) => r.type === "medication").length}`, careToday.filter((r) => r.type === "pickup").length && `귀가 ${careToday.filter((r) => r.type === "pickup").length}`].filter(Boolean).join(" · ") || "없어요"}</b></div>
-        <div className={row}><span className="w-20 shrink-0 text-footnote text-ink2">식단</span><b>식단표</b></div>
+        {/* 12/08: 보호자 요청은 누구의 무엇인지까지, 누르면 투약·귀가 목록. 식단은 식단표의 오늘 메뉴(홈 '오늘 식단'과 같은 데이터) */}
+        {careToday.length ? (
+          <Link to="/teacher/care" className={row}>
+            <span className="w-20 shrink-0 text-footnote text-ink2">보호자 요청</span>
+            <b className="min-w-0 flex-1 truncate">{careToday.slice(0, 2).map((r) => `${r.child_name ?? kidName(r.child_id) ?? ""} ${r.type === "medication" ? "투약" : "귀가"}`.trim()).join(" · ")}{careToday.length > 2 ? ` 외 ${careToday.length - 2}` : ""}</b>
+            <Icon name="chevR" className="size-4 shrink-0 text-ink2" />
+          </Link>
+        ) : (
+          <div className={row}><span className="w-20 shrink-0 text-footnote text-ink2">보호자 요청</span><b>없어요</b></div>
+        )}
+        <div className={row}>
+          <span className="w-20 shrink-0 text-footnote text-ink2">식단</span>
+          {meal.data?.today ? <b className="min-w-0 flex-1 truncate">{[meal.data.lunch, meal.data.snack].filter(Boolean).join(" · ")}</b> : <span className="text-footnote text-ink2">{meal.isLoading ? "불러오는 중" : "식단표에 오늘 식단이 없어요"}</span>}
+        </div>
       </StepCard>
       <StepCard id="step-line" title={noPhotos ? "오늘 반 활동" : "반 활동 한 줄"} tag={noPhotos || suggestFailed ? "필수" : "선택"} tone={noPhotos || suggestFailed ? "req" : "plain"}>
         <textarea id="note-activities" aria-label="오늘 반 활동" rows={2} maxLength={2000} value={manual} onChange={(e) => setManual(e.target.value)} placeholder="예: 낙엽을 살펴보고 왕관을 만들었어요" className={`${field} resize-none py-2.5 ${err && !manual.trim() ? "border-danger" : ""}`} />
@@ -328,7 +345,7 @@ function Compose({ onStarted }: { onStarted: (id: string) => void }) {
         ) : (
           <>
             {/* 버튼 위 안내는 한 줄만: 잠겼으면 잠긴 이유(Dock reason), 풀렸으면 넘김 문장(12/07 통일) */}
-            <PrimaryButton disabled={!cover} onClick={cands.length ? () => setStage("pick") : find} loading={suggest.isPending}>{cands.length ? `사진 AI 후보 ${cands.length}개 보기` : "사진 속 활동 찾기"}</PrimaryButton>
+            <PrimaryButton disabled={!cover} onClick={fresh ? () => setStage("pick") : find} loading={suggest.isPending}>{fresh ? `사진 AI 후보 ${cands.length}개 보기` : cands.length ? "바뀐 내용으로 다시 찾기" : "사진 속 활동 찾기"}</PrimaryButton>
           </>
         )}
       </Dock>
@@ -722,30 +739,19 @@ function Review({ notes }: { notes: DailyNote[] }) {
             </span>
             <b className="font-display text-title2">알림장을 가정에 보냈어요</b>
             <p className="max-w-[300px] text-footnote text-ink2 text-pretty">홈의 오늘의 알림장에서 언제든 다시 볼 수 있어요.{photosPublished ? "" : " 아이별 사진 앨범은 아직 공개하지 않았어요."}</p>
-          </section>
-          {peekNote && (
-            <>
-              <Label right={
-                <span className="flex items-center gap-1">
-                  <button type="button" aria-label="앞 아이" disabled={peek === 0} onClick={() => setPeek((v) => Math.max(0, v - 1))} className="grid size-9 place-items-center rounded-md text-ink disabled:opacity-30 active:bg-fill"><Icon name="chevL" className="size-4" /></button>
-                  <span className="tabular-nums">{peek + 1} / {notes.length}</span>
-                  <button type="button" aria-label="다음 아이" disabled={peek >= notes.length - 1} onClick={() => setPeek((v) => Math.min(notes.length - 1, v + 1))} className="grid size-9 place-items-center rounded-md text-ink disabled:opacity-30 active:bg-fill"><Icon name="chevR" className="size-4" /></button>
+            {/* 12/08 성주: 3o3식으로 알림이 뜬 것처럼. 보호자 미리보기는 보내기 시트에서 이미 봤으니 반복하지 않는다.
+                문구는 서버 알림 그대로(note_sent → 제목 '오늘 알림장', 종류 '알림장') */}
+            <div className="mt-4 w-full max-w-[320px]">
+              <p className="mb-1.5 text-caption font-semibold text-ink2">보호자 앱에 이 알림이 가요</p>
+              <div className="m-drop flex items-center gap-3 rounded-[18px] bg-g/80 p-3 text-left shadow-float backdrop-blur">
+                <span className="grid size-10 shrink-0 place-items-center rounded-[10px] bg-brand-fill"><SymbolMark className="size-7" /></span>
+                <span className="min-w-0 flex-1">
+                  <span className="flex items-center justify-between text-caption text-ink2"><b className="font-semibold text-ink">유치온 · 알림장</b>지금</span>
+                  <b className="block truncate text-callout">오늘 알림장</b>
                 </span>
-              }>보호자가 받은 모습</Label>
-              <Link key={peekNote.id} to={`/teacher/notes/${peekNote.id}`} className="m-fade block rounded-lg bg-card p-3 shadow-card">
-                <p className="mb-2 text-footnote font-semibold text-ink2">{nameI(names[peekNote.child_id] ?? "아이")} 보호자</p>
-                <NotePhotos photos={peekNote.photos} />
-                <ul className="mt-2 grid gap-2">
-                  {peekNote.content.items.filter((it) => it.value.trim()).slice(0, 4).map((it, k) => (
-                    <li key={k} className="text-callout">
-                      <b className="block text-footnote text-ink2">{it.key === "child" ? `${nameI(names[peekNote.child_id] ?? "아이")}는` : itemLabel(it)}</b>
-                      <span className="line-clamp-2">{noMd(it.value)}</span>
-                    </li>
-                  ))}
-                </ul>
-              </Link>
-            </>
-          )}
+              </div>
+            </div>
+          </section>
           {/* 3o3식 완료: 다음 할 일 두 버튼(아이 사진 따로 보내기 · 홈으로) */}
           <Dock>
             <div className={`grid gap-2 ${SHOW_OPTIONAL_FEATURES ? "grid-cols-2" : ""}`}>

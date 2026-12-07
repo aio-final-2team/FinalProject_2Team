@@ -3,7 +3,7 @@ import { useClassPhotos } from "@/api/classPhotos";
 import type { ActivityItem } from "@/domain/notes";
 import { AuthPhoto } from "@/components/AuthPhoto";
 import { EvidenceChip } from "@/components/AiNote";
-import { Dock, PrimaryButton, SubButton } from "@/components/Dock";
+import { Dock, PrimaryButton, BackRow } from "@/components/Dock";
 import { StepCard } from "./ui";
 import { Icon } from "@/components/Icon";
 
@@ -91,10 +91,9 @@ export function PickCard({ cid, date, cands, cover, initial, onConfirm, onBack, 
         </ul>
       </StepCard>
       <Dock reason={!on.length ? "오늘 한 활동을 1개 이상 골라 주세요" : empty ? "내용이 빈 활동이 있어요" : undefined}>
-        <div className="grid grid-cols-[1fr_2fr] gap-2">
-          <SubButton tone="gray" className="h-[52px]" onClick={onBack}>이전</SubButton>
+        <BackRow onBack={onBack}>
           <PrimaryButton disabled={!on.length || empty} onClick={confirm}>{on.length ? `${on.length}개 활동 확정` : "활동 확정"}</PrimaryButton>
-        </div>
+        </BackRow>
       </Dock>
     </>
   );

@@ -20,6 +20,8 @@ export function RecordSheet({ name, entries, open, onClose, onSave, onRemove, on
   const [picked, setPicked] = useState<string[]>(() => unsaved.get(name)?.picked ?? []);
   const [text, setText] = useState(() => unsaved.get(name)?.text ?? "");
   const close = () => {
+    /* 고치던 중에 닫으면 고치기만 그만둔다(새 기록 임시 저장에 섞지 않음) */
+    if (editing !== null) { setEditing(null); setText(""); onClose(); return; }
     if (picked.length || text.trim()) unsaved.set(name, { picked, text });
     else unsaved.delete(name);
     onClose();
@@ -41,7 +43,10 @@ export function RecordSheet({ name, entries, open, onClose, onSave, onRemove, on
   };
   return (
     <Sheet open={open} onClose={close} title={editing !== null ? `${name} 기록 고치기` : `${name} 기록 남기기`}>
-      {entries.length ? (
+      {/* 고치기(12/02 시안 B): 누른 기록만 입력칸으로 올라오고 [지우기][고친 내용 저장] */}
+      {editing !== null ? (
+        <p className="-mt-1 text-footnote text-ink2">{entries[editing]?.at}에 쓴 기록이에요. 고치면 지금 시각으로 바뀌어요.</p>
+      ) : entries.length ? (
         <ul className="overflow-hidden rounded-md bg-g" aria-label="오늘 기록">
           {entries.map((e, i) => (
             <li key={`${e.at}-${i}`} className="flex items-center gap-2 border-b border-sep px-3 py-2 text-footnote last:border-0">
@@ -58,7 +63,7 @@ export function RecordSheet({ name, entries, open, onClose, onSave, onRemove, on
       ) : (
         <p className="text-footnote text-ink2">오늘 아직 기록이 없어요</p>
       )}
-      {(groups?.length ? groups : [{ title: "", items: QUICK }]).map((g) => (
+      {editing === null && (groups?.length ? groups : [{ title: "", items: QUICK }]).map((g) => (
         <div key={g.title || "기본"} className="grid gap-1.5">
           {g.title && (
             <span className="flex flex-wrap items-center gap-1.5">
@@ -98,9 +103,8 @@ export function RecordSheet({ name, entries, open, onClose, onSave, onRemove, on
           )}
         </div>
       )}
-      {editing !== null && <p className="text-caption text-ink2">{entries[editing]?.at}에 쓴 기록을 고쳐요. 고치면 지금 시각으로 바뀌어요.</p>}
       <label className="grid gap-1.5">
-        <span className="text-footnote font-semibold">한 줄 기록</span>
+        {editing === null && <span className="text-footnote font-semibold">한 줄 기록</span>}
         <input
           value={text}
           onChange={(e) => setText(e.target.value)}
@@ -112,9 +116,15 @@ export function RecordSheet({ name, entries, open, onClose, onSave, onRemove, on
         />
       </label>
       <div className="grid grid-cols-[1fr_2fr] gap-2">
-        <SubButton tone="gray" className="h-[52px]" onClick={close}>
-          닫기
-        </SubButton>
+        {editing !== null && onRemove ? (
+          <SubButton tone="gray" className="h-[52px]" onClick={() => { const i = editing; setEditing(null); setText(""); onRemove(i); }}>
+            지우기
+          </SubButton>
+        ) : (
+          <SubButton tone="gray" className="h-[52px]" onClick={close}>
+            닫기
+          </SubButton>
+        )}
         <PrimaryButton onClick={save} disabled={!picked.length && !text.trim()}>
           {editing !== null ? "고친 내용 저장" : withIds.length ? `${withIds.length + 1}명에게 남기기` : "기록 남기기"}
         </PrimaryButton>

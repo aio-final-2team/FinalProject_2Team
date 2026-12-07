@@ -79,10 +79,10 @@ export function RecordsPage() {
                 return (
                   <li key={k.id}>
                     <button type="button" onClick={() => setOpen(k.id)} className="relative grid w-full justify-items-center gap-1 rounded-2xl bg-card px-1 pb-2 pt-2.5 shadow-card transition-transform duration-100 active:scale-[.97]">
-                      {r.length > 0 && <span className="absolute right-2 top-2 size-2 rounded-full bg-[var(--home-mint,#6fcfb0)]" aria-hidden />}
+                      {/* 12/08 성주: 아이별 기록은 숫자 배지로만 */}
+                      {r.length > 0 && <span aria-label={`기록 ${r.length}개`} className="absolute right-1.5 top-1.5 grid h-5 min-w-5 place-items-center rounded-full bg-[var(--home-mint,#6fcfb0)] px-1.5 text-caption font-bold text-ink tabular-nums">{r.length}</span>}
                       <ChildAvatar name={k.display_name} photo={k.profile_photo} size={44} tone={r.length ? "tint" : "fill"} />
                       <b className="max-w-full truncate text-footnote">{k.display_name}</b>
-                      <span className={`text-caption font-semibold ${r.length ? "text-ok" : "text-ink2/70"}`}>{r.length ? `기록 ${r.length}` : "아직 없음"}</span>
                     </button>
                   </li>
                 );
