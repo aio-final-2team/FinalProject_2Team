@@ -4,7 +4,8 @@ import { useSession } from "@/app/session";
 import { useClassPhotos, type ClassPhoto } from "@/api/classPhotos";
 import { useChildren } from "@/api/notes";
 import { ScreenTop } from "@/components/ScreenTop";
-import { AiLine, OnSays } from "@/components/AiNote";
+import { AiLine } from "@/components/AiNote";
+import { AddPhotoTile, InlineAction } from "../compose/ui";
 import { AuthPhoto } from "@/components/AuthPhoto";
 import { Dock, PrimaryButton, SubButton } from "@/components/Dock";
 import { Icon } from "@/components/Icon";
@@ -31,6 +32,9 @@ export function PhotoPage() {
   const { day, upload, assign, publish } = useClassPhotos(cid, date);
   const kids = useChildren(cid).data ?? [];
   const [chosen, setChosen] = useState<string[]>([]);
+  /* 가정에 보내기는 고르기 모드에서만(12/07 성주): 평소엔 모아 둔 사진만, [가정에 보내기]를 누르면 동그라미·모두 고르기가 나온다 */
+  const [selecting, setSelecting] = useState(false);
+  const stopSelecting = () => { setSelecting(false); setChosen([]); };
   const [view, setView] = useState<string | null>(null);
   const [faces, setFaces] = useState(false);
   const [confirm, setConfirm] = useState(false);
@@ -77,7 +81,7 @@ export function PhotoPage() {
     publish.mutate(chosen, {
       onSuccess: () => {
         toast({ kind: "ok", title: `${chosen.length}장을 가정에 보냈어요`, sub: "사진에 나온 아이의 가정에서 볼 수 있어요" });
-        setChosen([]);
+        stopSelecting();
         closeConfirm();
       },
       onError: (e) => toast({ kind: "error", title: "보내지 못했어요", sub: e instanceof ApiError ? e.message : "잠시 뒤 다시 눌러 주세요" }),
@@ -93,7 +97,7 @@ export function PhotoPage() {
     const who = namesOf(p);
     return (
       <li key={p.id} className="relative">
-        <button type="button" onClick={() => { setView(p.id); setSize(null); }} aria-label={`사진 크게 보기${who.length ? `, ${who.join(", ")}` : ""}`} className={`relative block aspect-square w-full overflow-hidden rounded-xl active:opacity-90 ${on ? "ring-[3px] ring-accent ring-inset" : ""} ${reviewPhotos.has(p.id) ? "outline outline-2 -outline-offset-2 outline-lav" : ""}`}>
+        <button type="button" onClick={() => { if (selecting && selectable && (p.status === "ready" || p.status === "blurry")) toggle(p.id); else { setView(p.id); setSize(null); } }} aria-label={`사진 크게 보기${who.length ? `, ${who.join(", ")}` : ""}`} className={`relative block aspect-square w-full overflow-hidden rounded-xl active:opacity-90 ${on ? "ring-[3px] ring-accent ring-inset" : ""} ${reviewPhotos.has(p.id) ? "outline outline-2 -outline-offset-2 outline-lav" : ""}`}>
           <AuthPhoto photo={p} alt="" className={`size-full ${p.status === "blurry" ? "grayscale" : ""} ${!selectable ? "opacity-70" : ""}`} />
           {p.status === "processing" && <span className="absolute inset-0 grid place-items-center bg-ink/45 text-caption font-bold text-card">정리 중</span>}
           {(who.length > 0 || p.status === "blurry" || !selectable) && (
@@ -102,7 +106,7 @@ export function PhotoPage() {
             </span>
           )}
         </button>
-        {selectable && (p.status === "ready" || p.status === "blurry") && (
+        {selecting && selectable && (p.status === "ready" || p.status === "blurry") && (
           <button type="button" onClick={() => toggle(p.id)} aria-pressed={on} aria-label={on ? "보낼 사진에서 빼기" : "보낼 사진으로 고르기"} className="absolute right-0 top-0 grid size-11 place-items-center">
             <span className={`grid size-6 place-items-center rounded-full border-2 ${on ? "border-accent bg-accent text-on-accent" : "border-card bg-ink/25"}`}>{on && <Icon name="check" className="size-3.5" />}</span>
           </button>
@@ -114,7 +118,6 @@ export function PhotoPage() {
   return (
     <div className="mx-auto max-w-[680px] px-4 pb-40 lg:pb-10">
       <ScreenTop title="활동 사진" back={{ to: "/teacher/home", label: "홈" }} />
-      <OnSays tone="page" className="mt-3">활동 중 찍은 사진을 올려 모아 두는 곳이에요. 알림장에 쓰고, 필요하면 사진에 나온 아이 가정에도 보내요.</OnSays>
 
 
       {day.isError ? (
@@ -132,37 +135,46 @@ export function PhotoPage() {
       ) : (
         <>
           <div className="mb-2.5 mt-5 flex items-end justify-between gap-2 px-1">
-            <h2 className="text-headline font-bold">오늘 올린 사진 <span className="text-ink2">{items.length}</span></h2>
-            <div className="flex items-center gap-1">
-              {ready.length > 0 && (
-                <button type="button" onClick={() => setChosen(chosen.length === ready.length ? [] : ready.map((p) => p.id))} className="h-9 rounded-md px-2 text-footnote font-semibold text-accent-ink">
-                  {chosen.length === ready.length ? "모두 풀기" : "모두 고르기"}
-                </button>
-              )}
-              <label className="inline-flex h-9 cursor-pointer items-center rounded-md px-2 text-footnote font-semibold text-accent-ink">
-                사진 더 올리기
-                {fileInput}
-              </label>
-            </div>
+            {selecting ? (
+              <h2 className="font-display text-[18px] font-bold">보낼 사진 고르기</h2>
+            ) : (
+              <h2 className="font-display text-[18px] font-bold">오늘 올린 사진 <span className="tabular-nums text-ink2">{items.length}</span></h2>
+            )}
+            {selecting && ready.length > 0 && (
+              <button type="button" onClick={() => setChosen(chosen.length === ready.length ? [] : ready.map((p) => p.id))} className="-my-1 inline-flex min-h-11 items-center px-1 text-footnote font-semibold text-accent-ink active:opacity-70">
+                {chosen.length === ready.length ? "모두 풀기" : "모두 고르기"}
+              </button>
+            )}
           </div>
-          <ul className="grid grid-cols-3 gap-1.5">{items.map((p) => tile(p, p.status !== "published"))}{upload.isPending && <li aria-busy className="skel aspect-square rounded-xl" />}</ul>
-          {sorted > 0 && <AiLine who="사진 정리 AI" tone="page" className="mt-3">사진 속 아이 {sorted}명을 분류했어요. 선생님이 확인해 주세요.</AiLine>}
-          <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+          <ul className="grid grid-cols-3 gap-1.5">{day.isLoading && !items.length && Array.from({ length: 6 }, (_, i) => <li key={i} aria-hidden className="skel aspect-square rounded-xl" />)}{items.map((p) => tile(p, p.status !== "published"))}{upload.isPending && <li aria-busy className="skel aspect-square rounded-xl" />}{!selecting && <AddPhotoTile input={fileInput} busy={upload.isPending} />}</ul>
+          {/* 사진 정리 AI 줄 + 확인할 곳을 문장 바로 뒤에(12/07 성주) */}
+          {sorted > 0 && <AiLine who="사진 정리 AI" tone="page" className="mt-3" action={review.length > 0 ? <InlineAction onClick={() => setFaces(true)}>확인할 얼굴 {review.length} ›</InlineAction> : undefined}>사진 속 아이 {sorted}명을 분류했어요. 선생님이 확인해 주세요.</AiLine>}
+          <div className="mt-1 flex flex-wrap items-center gap-x-4">
             {sent.length > 0 && <Chip tone="ok">가정에 보낸 사진 {sent.length}장</Chip>}
-            {review.length > 0 && <Chip tone="lav" onClick={() => setFaces(true)}>확인할 얼굴 {review.length} ›</Chip>}
+            {review.length > 0 && sorted === 0 && <Chip tone="lav" onClick={() => setFaces(true)}>확인할 얼굴 {review.length} ›</Chip>}
           </div>
-          <p className="mt-2 px-1 text-caption text-ink2">사진을 누르면 크게 보고 아이를 바꿀 수 있어요. 가정에 보낸 사진도 여기에 그대로 남아요.</p>
+          {/* 고르기 모드에서는 사진을 누르면 고르기가 되므로 이 안내를 숨긴다(12/07 성주) */}
+          {!selecting && <p className="mt-2 px-1 text-caption text-ink2">사진을 누르면 크게 보고 아이를 바꿀 수 있어요. 가정에 보낸 사진도 여기에 그대로 남아요.</p>}
 
         </>
       )}
       {msg && <p role="alert" className="mt-3 text-footnote font-medium text-danger">{msg}</p>}
 
       {items.length > 0 && (
-        <Dock reason={chosen.length ? undefined : "가정에 보낼 사진을 골라 주세요"}>
-          <PrimaryButton disabled={!chosen.length || publish.isPending} onClick={() => { setPublishChecked(false); setConfirm(true); }}>
-            {chosen.length ? `${chosen.length}장 가정에 보내기` : "가정에 보내기"}
-          </PrimaryButton>
-        </Dock>
+        selecting ? (
+          <Dock reason={chosen.length ? undefined : "가정에 보낼 사진을 골라 주세요"}>
+            <div className="grid grid-cols-[1fr_2fr] gap-2">
+              <SubButton tone="gray" className="h-[52px]" onClick={stopSelecting}>취소</SubButton>
+              <PrimaryButton disabled={!chosen.length || publish.isPending} onClick={() => { setPublishChecked(false); setConfirm(true); }}>
+                {chosen.length ? `${chosen.length}장 가정에 보내기` : "가정에 보내기"}
+              </PrimaryButton>
+            </div>
+          </Dock>
+        ) : (
+          <Dock>
+            <PrimaryButton disabled={!ready.length} onClick={() => setSelecting(true)}>가정에 보내기</PrimaryButton>
+          </Dock>
+        )
       )}
 
       {/* 크게 보기: 누가 나왔는지 보고 바꾼다 */}
@@ -235,8 +247,9 @@ export function PhotoPage() {
   );
 }
 
+/** 상태 한 마디: 알약 없이 색 글자만(7.2), 누를 수 있으면 파란 글자 버튼(높이 44) (12/07 통일) */
 function Chip({ children, tone = "gray", onClick }: { children: React.ReactNode; tone?: "gray" | "ok" | "lav"; onClick?: () => void }) {
-  const cls = tone === "ok" ? "bg-ok-tint text-ok" : tone === "lav" ? "bg-lav-tint text-lav" : "bg-card text-ink2 shadow-card";
-  const base = `inline-flex h-8 items-center rounded-full px-3 text-footnote font-semibold ${cls}`;
+  const cls = onClick ? "text-accent-ink" : tone === "ok" ? "text-ok" : "text-ink2";
+  const base = `inline-flex min-h-11 items-center text-footnote font-semibold ${cls}`;
   return onClick ? <button type="button" onClick={onClick} className={`${base} active:scale-[.97]`}>{children}</button> : <span className={base}>{children}</span>;
 }

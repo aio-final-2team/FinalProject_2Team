@@ -13,7 +13,7 @@ import { useSession } from "@/app/session";
 import { ScreenTop } from "@/components/ScreenTop";
 import { dateLabel, todayKST } from "@/domain/notes";
 import { QueryState } from "@/components/QueryState";
-import { ChildAvatar } from "@/components/ChildAvatar";
+import { TeacherAvatar } from "@/components/ChildAvatar";
 import { RecordSheet } from "./RecordSheet";
 import { useNotebook } from "@/features/notes/notebookCtx";
 import { useRecords } from "./store";
@@ -80,7 +80,7 @@ export function RecordsPage() {
                   <li key={k.id}>
                     <button type="button" onClick={() => setOpen(k.id)} className="relative grid w-full justify-items-center gap-1 rounded-2xl bg-card px-1 pb-2 pt-2.5 shadow-card transition-transform duration-100 active:scale-[.97]">
                       {r.length > 0 && <span className="absolute right-2 top-2 size-2 rounded-full bg-[var(--home-mint,#6fcfb0)]" aria-hidden />}
-                      <ChildAvatar name={k.display_name} photo={k.profile_photo} size={44} tone={r.length ? "tint" : "fill"} />
+                      <TeacherAvatar name={k.display_name} photo={k.profile_photo} size={44} tone={r.length ? "tint" : "fill"} />
                       <b className="max-w-full truncate text-footnote">{k.display_name}</b>
                       <span className={`text-caption font-semibold ${r.length ? "text-ok" : "text-ink2/70"}`}>{r.length ? `기록 ${r.length}` : "아직 없음"}</span>
                     </button>

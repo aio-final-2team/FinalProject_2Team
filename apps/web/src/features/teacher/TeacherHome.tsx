@@ -18,8 +18,8 @@ import { BellLink } from "@/components/BellLink";
 import { Icon } from "@/components/Icon";
 import { QueryState } from "@/components/QueryState";
 import { dateLabel, todayKST } from "@/domain/notes";
+import { NoteSteps } from "@/features/notes/NoteSteps";
 
-const STEPS = ["사진", "활동", "초안", "확인", "보냄"] as const;
 /** 이름 뒤에 '선생님'을 한 번만 붙인다(시연 계정 이름은 이미 'OO반 선생님') */
 const teacherName = (n?: string) => (!n ? "선생님" : n.endsWith("선생님") ? n : `${n} 선생님`);
 /** 시간대 인사 (한국 시간 기준) */
@@ -182,16 +182,10 @@ export function TeacherHome() {
           {/* 오늘 마무리: 사진과 기록으로 알림장. 다음 행동 하나만 크게(03 기준) */}
           <SectionHead title="오늘 마무리" right={allSent ? "보낸 내용은 알림장에서" : "17:00까지"} />
           <section aria-label="오늘 알림장" className="rounded-[26px] border-[1.5px] border-accent/45 bg-card p-4 shadow-card">
-            <span className="inline-flex h-6 items-center rounded-full bg-[var(--home-mint-tint)] px-2.5 text-caption font-bold text-[var(--home-mint-ink)]">{note.title}</span>
-            <h3 className="mt-2 font-display text-headline font-bold leading-snug">{note.sub}</h3>
-            <ol className="mt-3 grid grid-cols-5 gap-1" aria-label={`알림장 단계: ${STEPS[Math.min(step, 4)]}${allSent ? " 끝" : ""}`}>
-              {STEPS.map((s, i) => (
-                <li key={s} className="grid gap-1 text-center">
-                  <span className={`h-[7px] rounded-full ${i < step ? "bg-[var(--home-mint)]" : i === step ? "bg-accent" : "bg-g"}`} />
-                  <span className={`text-caption ${i === step ? "font-bold text-accent-ink" : "text-ink3"}`}>{s}</span>
-                </li>
-              ))}
-            </ol>
+            {/* 상태는 알약 없이 색 글자만(기초규칙 7.2, 12/07 결정 B) */}
+            <span className={`text-footnote font-bold ${step >= 5 ? "text-ok" : "text-accent-ink"}`}>{note.title}</span>
+            <h3 className="mt-1 font-display text-headline font-bold leading-snug">{note.sub}</h3>
+            <NoteSteps step={step} className="mt-3" />
             <Link to="/teacher/notes" className="mt-3 flex h-12 items-center justify-center rounded-2xl bg-accent text-body font-bold text-on-accent active:scale-[.98]">
               {note.action}
             </Link>

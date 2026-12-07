@@ -21,7 +21,7 @@ export function Dock({ children, reason, reasonIcon = "lock" }: { children: Reac
   );
 }
 
-/** 주 버튼: 높이 52, 모서리 8, 브랜드 블루 채움 (7.1). 잠기면 회색 */
+/** 주 버튼: 높이 52, 모서리 8, 브랜드 블루 채움 (7.1). 잠기면 회색, 처리 중에는 도는 표시(12/07 성주: 도는 표시와 스켈레톤 둘 다 씀) */
 export function PrimaryButton({ children, loading, ...rest }: React.ButtonHTMLAttributes<HTMLButtonElement> & { loading?: boolean }) {
   return (
     <button
@@ -37,12 +37,15 @@ export function PrimaryButton({ children, loading, ...rest }: React.ButtonHTMLAt
 }
 
 /** 보조 버튼: 연한 블루 또는 회색, 높이 44 (작은 것 32) */
-export function SubButton({ tone = "tint", small, children, ...rest }: React.ButtonHTMLAttributes<HTMLButtonElement> & { tone?: "tint" | "gray"; small?: boolean }) {
+export function SubButton({ tone = "tint", small, loading, children, ...rest }: React.ButtonHTMLAttributes<HTMLButtonElement> & { tone?: "tint" | "gray"; small?: boolean; loading?: boolean }) {
   return (
     <button
       {...rest}
+      disabled={rest.disabled || loading}
+      aria-busy={loading || undefined}
       className={`inline-flex items-center justify-center gap-1.5 rounded-md font-semibold transition-transform duration-100 active:scale-[.97] disabled:opacity-50 ${small ? "relative h-8 px-2.5 text-footnote after:absolute after:inset-x-0 after:-inset-y-1.5 after:content-['']" : "h-11 px-4 text-callout"} ${tone === "tint" ? "bg-tint text-accent-ink" : "bg-fill text-ink"} ${rest.className ?? ""}`}
     >
+      {loading && <span className="m-spin size-4 rounded-full border-2 border-current border-r-transparent" />}
       {children}
     </button>
   );

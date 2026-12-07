@@ -6,7 +6,7 @@ import { Sheet } from "@/components/Sheet";
 import { SubButton } from "@/components/Dock";
 import { QueryErrorInline } from "./QueryErrorInline";
 import { FaceSheet } from "./FaceSheet";
-import { Pill, StepCard } from "./ui";
+import { AddPhotoTile, InlineAction, Pill, StepCard } from "./ui";
 import { AiLine } from "@/components/AiNote";
 
 const MAX_FILES = 20;
@@ -86,10 +86,11 @@ export function PhotosCard({ cid, date, picked, onPick, cover, onCover, families
                     onClick={() => (onCover && coverOk ? onCover(isCover ? null : p.id) : setView(p.id))}
                     aria-pressed={onCover && coverOk ? isCover : undefined}
                     aria-label={onCover && coverOk ? (isCover ? "대표 사진, 누르면 뺍니다" : "대표 사진으로 고르기") : `${p.status === "processing" ? "정리 중인 사진" : p.status === "blurry" ? "흐린 사진" : out ? "활동 찾기에서 뺀 사진" : "확인할 얼굴이 있는 사진"} 크게 보기`}
-                    className={`relative block aspect-square w-full overflow-hidden rounded-xl active:opacity-90 ${isCover ? "ring-[3px] ring-inset ring-accent" : reviewPhotos.has(p.id) ? "outline outline-2 -outline-offset-2 outline-lav" : ""}`}
+                    className={`relative block aspect-square w-full overflow-hidden rounded-xl transition-[transform,box-shadow] duration-200 active:scale-[.97] ${isCover ? "ring-[3px] ring-inset ring-accent" : reviewPhotos.has(p.id) ? "outline outline-2 -outline-offset-2 outline-lav" : ""}`}
                   >
                     <AuthPhoto photo={p} alt="" className={`size-full ${p.status === "blurry" || out ? "grayscale" : ""} ${out ? "opacity-50" : ""}`} />
-                    {isCover && <span className="absolute left-1 top-1 rounded-full bg-accent px-1.5 text-caption font-bold text-on-accent">대표</span>}
+                    {/* 대표로 고르는 순간 '대표' 표시가 튀어 오른다(나타날 때만, 기초규칙 5장) */}
+                    {isCover && <span className="m-pop-now absolute left-1 top-1 rounded-[6px] bg-accent px-1.5 text-caption font-bold text-on-accent">대표</span>}
                     {p.status === "processing" && <span className="absolute inset-0 grid place-items-center bg-ink/45 text-caption font-bold text-card">정리 중</span>}
                     {(p.status === "blurry" || out) && <span className="absolute bottom-1 left-1 rounded-full bg-ink/75 px-1.5 py-0.5 text-caption font-bold text-card">{out ? "뺐어요" : "흐림"}</span>}
                   </button>
@@ -97,21 +98,18 @@ export function PhotosCard({ cid, date, picked, onPick, cover, onCover, families
               );
             })}
             {upload.isPending && <li aria-busy className="skel aspect-square rounded-xl" />}
+            <AddPhotoTile input={input} busy={upload.isPending} />
           </ul>
+          {/* 사진 정리 AI 줄 + 확인할 곳을 문장 바로 뒤에(12/07 성주) */}
           {sorted > 0 && (
-            <AiLine who="사진 정리 AI" className="mt-2.5">사진 속 아이 {sorted}명을 분류했어요. 선생님이 확인해 주세요.</AiLine>
+            <AiLine who="사진 정리 AI" className="mt-2.5" action={review.length > 0 ? <InlineAction onClick={() => setSheet(true)}>확인할 얼굴 {review.length} ›</InlineAction> : undefined}>사진 속 아이 {sorted}명을 분류했어요. 선생님이 확인해 주세요.</AiLine>
           )}
-          <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+          {/* 상태는 색 글자만, 할 수 있는 일은 파란 글자 버튼(높이 44)으로 한 줄에(12/07 통일) */}
+          {(processing > 0 || blurry > 0 || (review.length > 0 && sorted === 0)) && <div className="mt-1.5 flex flex-wrap items-center gap-x-4">
             {processing > 0 && <Pill>정리 중 {processing}장</Pill>}
             {blurry > 0 && <Pill>흐린 사진 {blurry}장</Pill>}
-            {review.length > 0 && <Pill tone="warn" onClick={() => setSheet(true)}>확인할 얼굴 {review.length} ›</Pill>}
-          </div>
-          <div className="mt-1 flex items-center justify-between">
-            <label className="inline-flex h-9 cursor-pointer items-center text-footnote font-semibold text-accent-ink">
-              사진 더 올리기
-              {input}
-            </label>
-          </div>
+            {review.length > 0 && sorted === 0 && <Pill onClick={() => setSheet(true)}>확인할 얼굴 {review.length} ›</Pill>}
+          </div>}
         </>
       )}
       {msg && (

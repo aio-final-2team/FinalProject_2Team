@@ -1,7 +1,7 @@
 import { ScreenTop } from "@/components/ScreenTop";
 import { useMemo, useRef, useState } from "react";
 import { QueryState } from "@/components/QueryState";
-import { Link, useNavigate, useParams } from "react-router";
+import { Link, useLocation, useNavigate, useParams } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { ApiError, api } from "@/api/client";
 import { useChildren, useNotes, usePatchNote } from "@/api/notes";
@@ -14,6 +14,7 @@ import { fmtDateTime } from "@/domain/datetime";
 import { COMMON_KEYS, NOTE_STATUS, checkActions, checkTitle, dateLabel, itemLabel, nameI, noMd, todayKST, type DailyNote, type NoteItem, type OpenCheck } from "@/domain/notes";
 import { NotePhotos } from "./NotePhotos";
 import { SymbolMark } from "@/components/Brand";
+import { Icon } from "@/components/Icon";
 import { AiName, EvidenceChip, SourceChips } from "@/components/AiNote";
 
 /** 투약·귀가 줄은 AI가 쓰지 않고 시스템이 보호자 요청으로 만든다. 그 줄의 확인 항목도 코드가 만든 것이라 '검사 AI'로 부르지 않는다 */
@@ -93,6 +94,11 @@ function Detail({ note, notes, name, names }: { note: DailyNote; notes: DailyNot
   const locked = note.status === "sent";
   const [correcting, setCorrecting] = useState(false);
   const next = notes.find((n) => n.status === "needs_check" && n.id !== note.id);
+  /* 시안처럼 차례로 넘겨 본다(12/07 결정 C): 확인이 필요한 아이면 그 아이들 안에서, 아니면 반 전체 안에서 '1 / 3 ‹ ›' */
+  const group = note.status === "needs_check" ? notes.filter((n) => n.status === "needs_check") : notes;
+  const at = group.findIndex((n) => n.id === note.id);
+  const prevNote = at > 0 ? group[at - 1] : undefined;
+  const nextNote = at >= 0 && at < group.length - 1 ? group[at + 1] : undefined;
   const { records } = useRecords(cid, date);
   const entries = records[note.child_id] ?? [];
 
@@ -173,19 +179,30 @@ function Detail({ note, notes, name, names }: { note: DailyNote; notes: DailyNot
       {
         onSettled: () => { lock.current = false; },
         onSuccess: () => {
+          /* 다음 아이로 넘어가면 알림 대신 그 화면 맨 위 한 줄로 되돌리기를 둔다(12/07 성주: 넘어가는 움직임과 겹치지 않게) */
+          if (next) {
+            nav(`/teacher/notes/${next.id}`, { state: { undo: { id: note.id, name } } });
+            return;
+          }
           toast({
             kind: "undo",
             title: `${nameI(name)} 알림장을 확인했어요`,
             sub: "보내기 전까지 다시 고칠 수 있어요",
             action: { label: "되돌리기", run: () => once(() => patch.mutate({ id: note.id, body: { confirm: false } }, { onSettled: () => { lock.current = false; } })) },
           });
-          if (next) nav(`/teacher/notes/${next.id}`);
-          else nav("/teacher/notes?tab=notes");
+          nav("/teacher/notes?tab=notes");
         },
         onError: (e) => setErr(e instanceof ApiError ? e.message : "확인하지 못했어요. 다시 눌러 주세요."),
       },
     ));
 
+  /* 앞 아이를 확인하고 넘어왔으면 맨 위 한 줄로 되돌리기 */
+  const loc = useLocation();
+  const [undo, setUndo] = useState<{ id: string; name: string } | null>(() => (loc.state as { undo?: { id: string; name: string } } | null)?.undo ?? null);
+  const runUndo = () => {
+    if (!undo) return;
+    once(() => patch.mutate({ id: undo.id, body: { confirm: false } }, { onSettled: () => { lock.current = false; }, onSuccess: () => setUndo(null) }));
+  };
   const st = NOTE_STATUS[note.status];
   /* 12/02 시안 3A: 짚은 문장이 본문에 있으면 그 줄 안에 밑줄 + 바로 아래 설명·버튼. 문장이 없으면(보호자 요청 누락 등) 위 카드로 */
   const inline = (c: OpenCheck) => !isCare(c) && !!c.sentence && items.some((it) => it.key === c.item_key && it.value.includes(c.sentence!));
@@ -215,13 +232,13 @@ function Detail({ note, notes, name, names }: { note: DailyNote; notes: DailyNot
               </SubButton>
             )}
             {!locked && k.edit && canEdit(c) && (
-              <SubButton small onClick={() => editLine(c)} disabled={patch.isPending || editing !== null}>
+              <SubButton small tone="gray" onClick={() => editLine(c)} disabled={patch.isPending || editing !== null}>
                 {k.edit}
               </SubButton>
             )}
             {!locked && k.keep && (
-              <SubButton small tone="gray" onClick={() => keep(c)} disabled={patch.isPending}>
-                {k.keep}
+              <SubButton small onClick={() => keep(c)} disabled={patch.isPending}>
+                {isCare(c) ? "원문과 같아요" : k.keep}
               </SubButton>
             )}
           </div>
@@ -230,15 +247,30 @@ function Detail({ note, notes, name, names }: { note: DailyNote; notes: DailyNot
     );
   };
   return (
-    <div className="mx-auto max-w-[680px] px-4 pb-48 lg:pb-10 lg:pt-6">
-      <ScreenTop back={{ to: "/teacher/notes?tab=notes", label: "오늘 알림장" }} title={`${nameI(name)} 알림장`} sub={<>{user?.display_name} · {dateLabel(note.note_date)} · <span className={`font-bold ${st.cls}`}>{st.label}</span></>} />
+    <div className="m-stage mx-auto max-w-[680px] px-4 pb-48 lg:pb-10 lg:pt-6">
+      <ScreenTop
+        back={{ to: "/teacher/notes?tab=notes", label: "오늘 알림장" }}
+        right={group.length > 1 && at >= 0 ? (
+          <span className="flex items-center gap-1 text-footnote font-semibold text-ink2">
+            <span className="tabular-nums">{at + 1} / {group.length}</span>
+            <Link aria-label="앞 아이" aria-disabled={!prevNote} to={prevNote ? `/teacher/notes/${prevNote.id}` : "#"} onClick={(e) => { if (!prevNote) e.preventDefault(); }} className={`grid size-11 place-items-center rounded-md text-ink ${prevNote ? "active:bg-fill" : "opacity-30"}`}><Icon name="chevL" className="size-5" /></Link>
+            <Link aria-label="다음 아이" aria-disabled={!nextNote} to={nextNote ? `/teacher/notes/${nextNote.id}` : "#"} onClick={(e) => { if (!nextNote) e.preventDefault(); }} className={`grid size-11 place-items-center rounded-md text-ink ${nextNote ? "active:bg-fill" : "opacity-30"}`}><Icon name="chevR" className="size-5" /></Link>
+          </span>
+        ) : undefined}
+        title={`${name} 알림장`} sub={<>{user?.display_name} · {dateLabel(note.note_date)} · <span className={`font-bold ${st.cls}`}>{st.label}</span></>} />
       <div className="mb-4" />
+      {undo && (
+        <div role="status" className="m-fade mb-4 flex items-center justify-between gap-2 rounded-md bg-tint px-3 py-2 text-footnote text-accent-ink">
+          <span className="min-w-0 truncate">{nameI(undo.name)} 알림장을 확인했어요</span>
+          <button type="button" onClick={runUndo} disabled={patch.isPending} className="-my-2 inline-flex min-h-11 shrink-0 items-center font-semibold underline underline-offset-2 active:opacity-70">되돌리기</button>
+        </div>
+      )}
 
       {open.length > 0 && (
         <section className="mb-4 grid gap-2">
-          <div className="flex justify-between px-1 text-footnote font-semibold text-ink2">
-            <span>{open.every(isCare) ? "선생님 확인" : "검사 AI가 짚은 곳"}</span>
-            <span>{open.length}개 남음{open.length > topChecks.length ? ` · 본문에 ${open.length - topChecks.length}개 표시` : ""}</span>
+          <div className="flex items-end justify-between gap-3 px-1">
+            <h2 className="shrink-0 font-display text-[18px] font-bold">{open.every(isCare) ? "선생님 확인" : "검사 AI가 짚은 곳"}</h2>
+            <span className="truncate text-footnote font-semibold text-ink2">{open.length}개 남음{open.length > topChecks.length ? ` · 본문에 ${open.length - topChecks.length}개 표시` : ""}</span>
           </div>
           {topChecks.map((c) => (
             <div key={c.id} className="grid gap-2 rounded-lg bg-card p-3 shadow-card">
@@ -251,24 +283,25 @@ function Detail({ note, notes, name, names }: { note: DailyNote; notes: DailyNot
         </section>
       )}
 
-      <div className="mb-2 px-1 text-footnote font-semibold text-ink2">보호자에게 이렇게 보여요</div>
+      <h2 className="mb-2.5 px-1 font-display text-[18px] font-bold">보호자에게 이렇게 보여요</h2>
       <section className="rounded-lg rounded-tr-xs border-[1.5px] border-accent bg-card p-3">
         <div className="flex flex-wrap items-center gap-2 text-footnote text-ink2">
           <AiName>자료 AI</AiName>
           <span>아이별 글 초안을 준비했어요</span>
         </div>
         <NotePhotos photos={note.photos} teacher preview />
-        {!!note.photos?.length && <p className="mb-2 text-caption text-ink2">이 아이의 알림장에 함께 들어갈 사진이에요.</p>}
+        {!!note.photos?.length && <p className="mb-2 text-caption text-ink2">{notes.length}가정 알림장에 같이 들어가는 대표 사진이에요.</p>}
         {items.map((it, i) => {
           return (
             <div key={i} className={`py-2.5 ${i ? "border-t border-sep" : ""}`}>
               <div className="flex items-center justify-between gap-2">
-                <span className="text-footnote font-semibold text-ink2">{it.key === "child" ? `${nameI(name)}의 오늘` : itemLabel(it)}</span>
+                <span className="text-footnote font-semibold text-ink2">{it.key === "child" ? `${name} 이야기` : itemLabel(it)}</span>
                 <span className="ml-auto" />
                 <SourceChips {...lineSource(it)} />
                 {!locked && editing !== i && !added && (
                   <button
-                    className="text-footnote font-semibold text-accent"
+                    type="button"
+                    className="-my-2.5 inline-flex min-h-11 items-center text-footnote font-semibold text-accent active:opacity-70"
                     onClick={() => {
                       setEditing(i);
                       setDraftText(it.value);
@@ -350,7 +383,7 @@ function Detail({ note, notes, name, names }: { note: DailyNote; notes: DailyNot
             </SubButton>
           ) : (
             <PrimaryButton disabled={open.length > 0} loading={patch.isPending} onClick={confirm}>
-              확인하기
+              {next ? "확인하고 다음 아이" : "확인하기"}
             </PrimaryButton>
           )}
         </Dock>

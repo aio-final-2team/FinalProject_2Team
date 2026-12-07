@@ -1,6 +1,5 @@
 import { ScreenTop } from "@/components/ScreenTop";
 import { useNotebook } from "./notebookCtx";
-import { ChildAvatar } from "@/components/ChildAvatar";
 import { clearCompose, loadCompose, saveCompose } from "./composeDraft";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router";
@@ -22,9 +21,12 @@ import { useSuggestActivities } from "./compose/useSuggest";
 import { useClassPhotos } from "@/api/classPhotos";
 import { AuthPhoto } from "@/components/AuthPhoto";
 import { PhotosCard } from "./compose/PhotosCard";
-import { StepCard } from "./compose/ui";
+import { StepBack, StepCard } from "./compose/ui";
+import { NoteSteps } from "./NoteSteps";
+import { BellLink } from "@/components/BellLink";
+import { TeacherAvatar } from "@/components/ChildAvatar";
 import { useCareRequests } from "@/api/care";
-import { SHOW_OPTIONAL_FEATURES } from "@/config/features";
+import { RECORDING, SHOW_OPTIONAL_FEATURES } from "@/config/features";
 import { RecordSheet } from "@/features/records/RecordSheet";
 import { AiLine, AiName, AiStatus, EvidenceChip } from "@/components/AiNote";
 import { SymbolMark } from "@/components/Brand";
@@ -65,16 +67,20 @@ export function NotesPage() {
   return <Review notes={notes.data} />;
 }
 
-/* 공통 틀: ‹ 홈, 큰 제목, 보조 줄 */
-function Frame({ title = "오늘 알림장", sub, children }: { title?: string; sub?: React.ReactNode; children: React.ReactNode }) {
+/* 공통 틀: 탭 화면이라 로고 없이 오른쪽 알림 종(12/07 결정 A), 큰 제목, 보조 줄 한 문장, 알림장 다섯 단계 막대(홈과 같은 막대).
+   stage가 바뀌면 내용이 앞으로는 오른쪽에서, 뒤로는 왼쪽에서 들어온다 */
+function Frame({ title = "알림장", sub, step, stage, back = false, children }: { title?: string; sub?: React.ReactNode; step?: number; stage?: string; back?: boolean; children: React.ReactNode }) {
   const { user } = useSession();
   const nb = useNotebook();
   return (
     <div className="mx-auto max-w-[680px] px-4 pb-48 lg:pb-10">
-      <ScreenTop title={nb?.title ?? title} sub={sub ?? `${user?.display_name} · ${dateLabel(todayKST())} · 17:00까지`} />
+      <ScreenTop brand={false} right={<BellLink to="/teacher/notifications" />} title={nb?.title ?? title} sub={sub ?? `${user?.display_name} · ${dateLabel(todayKST())} · 17:00까지`} />
       {nb?.top}
-      {children}
-      {QA_TOOLS && <QaReset />}
+      {step !== undefined && <NoteSteps step={step} className="mt-3" />}
+      <div key={stage} className={stage ? (back ? "m-stage-back" : "m-stage") : undefined}>
+        {children}
+      </div>
+      {QA_TOOLS && !RECORDING && <QaReset />}
     </div>
   );
 }
@@ -115,14 +121,17 @@ function QaReset() {
   );
 }
 
+/* 카드 밖 구역 제목: 홈과 같은 굵은 제목 + 오른쪽 회색 설명·숫자(12/07 통일) */
 function Label({ children, right }: { children: React.ReactNode; right?: React.ReactNode }) {
   return (
-    <div className="mb-2 mt-5 flex items-baseline justify-between px-1 text-footnote font-semibold text-ink2">
-      <span>{children}</span>
-      {right}
+    <div className="mb-2.5 mt-6 flex items-end justify-between gap-3 px-1">
+      <h2 className="shrink-0 font-display text-[18px] font-bold">{children}</h2>
+      {right && <span className="truncate text-footnote font-semibold tabular-nums text-ink2">{right}</span>}
     </div>
   );
 }
+
+const SPLIT = "flex gap-2.5 border-t border-sep py-2.5 first:border-t-0";
 
 /* ── A-03 오늘 알림장(초안 전): 오늘 기록 현황 + 반 활동·준비물 + 자동으로 들어가는 식단 ── */
 function Compose({ onStarted }: { onStarted: (id: string) => void }) {
@@ -141,7 +150,11 @@ function Compose({ onStarted }: { onStarted: (id: string) => void }) {
   /* 대표 사진은 맨 처음 오늘 모인 사진에서 1장 고른다(12/04 성주). 서버는 같은 반·같은 날 사진이면 받는다(validate_covers) */
   const [cover, setCover] = useState<string | null>(() => saved.activityItems?.find((i) => i.cover_photo_id)?.cover_photo_id ?? null);
   /* 12/04 시안 흐름: 1 오늘 모인 자료 → 2 사진 AI 후보·대표 사진 → 3 확정·나눠 쓰기 */
-  const [stage, setStage] = useState<"gather" | "pick" | "confirm">(saved.activityItems?.length ? "confirm" : "gather");
+  const [stage, setStageRaw] = useState<"gather" | "pick" | "confirm">(saved.activityItems?.length ? "confirm" : "gather");
+  /* 앞으로 가면 오른쪽에서, 뒤로 가면 왼쪽에서 들어온다 */
+  const ORDER = { gather: 0, pick: 1, confirm: 2 } as const;
+  const [back, setBack] = useState(false);
+  const setStage = (next: "gather" | "pick" | "confirm") => { setBack(ORDER[next] < ORDER[stage]); setStageRaw(next); window.scrollTo({ top: 0 }); };
   /* 적는 대로 이 기기에 임시 저장해서, 다른 화면에 다녀와도 내용이 남는다 */
   useEffect(() => { saveCompose(cid, date, { activities: manual, supplies, activityItems: items }); }, [cid, date, manual, supplies, items]);
   const [err, setErr] = useState("");
@@ -187,16 +200,16 @@ function Compose({ onStarted }: { onStarted: (id: string) => void }) {
 
   if (stage === "pick" && cands.length)
     return (
-      <Frame title="오늘 알림장 만들기">
+      <Frame title="알림장 만들기" step={1} stage="pick" back={back}>
         <PickCard cid={cid} date={date} cands={cands} cover={cover} initial={items} onBack={() => setStage("gather")} onConfirm={(v) => { setItems(v); setStage("confirm"); }} />
       </Frame>
     );
 
   if (stage === "confirm")
     return (
-      <Frame title="오늘 알림장 만들기">
-        <button type="button" onClick={() => setStage(cands.length ? "pick" : "gather")} className="mt-3 inline-flex h-8 items-center text-footnote font-semibold text-accent-ink">{cands.length ? "‹ 활동 다시 고르기" : "‹ 오늘 모인 자료"}</button>
-        <StepCard id="step-confirmed" title="확정한 활동" tag={`${items.length || 1}`} tone="ok">
+      <Frame title="알림장 만들기" step={1} stage="confirm" back={back}>
+        <StepBack onClick={() => setStage(cands.length ? "pick" : "gather")}>{cands.length ? "활동 다시 고르기" : "오늘 모인 자료"}</StepBack>
+        <StepCard id="step-confirmed" title="확정한 활동" tag={`${items.length || 1}개`}>
           <ul>
             {(items.length ? items : [{ title: "반 활동", text: manual }]).map((it, i) => (
               <li key={i} className="flex gap-2 border-t border-sep py-2.5 text-callout first:border-t-0">
@@ -215,10 +228,10 @@ function Compose({ onStarted }: { onStarted: (id: string) => void }) {
         </StepCard>
         <StepCard id="step-split" title="이렇게 나눠 써요">
           <ul>
-            <li className="flex gap-2.5 py-2.5"><AiName>자료 AI</AiName><span className="text-callout text-pretty">확정한 활동 글 {items.length || 1}개와 아이별 메모 {recorded.length}명으로 아이마다 문장을 써요.</span></li>
-            {tones > 0 && <li className="flex gap-2.5 border-t border-sep py-2.5"><AiName>기억 AI</AiName><span className="text-callout text-pretty">선생님이 선호하는 표현 방식을 추출하고 저장해요. 저장된 말투 {tones}개를 자료 AI가 함께 받아요.</span></li>}
-            <li className="flex gap-2.5 border-t border-sep py-2.5"><EvidenceChip>그대로</EvidenceChip><span className="text-callout text-pretty">식단 줄은 식단표, 투약·귀가 줄은 보호자 요청 {careToday.length}건 그대로 넣어요. AI가 쓰지 않아요.</span></li>
-            {coverPhoto && <li className="flex gap-2.5 border-t border-sep py-2.5"><EvidenceChip>대표 사진</EvidenceChip><span className="text-callout text-pretty">알림장에 붙기만 해요. 자료 AI에는 가지 않아요.</span></li>}
+            <li className={SPLIT}><span className="w-[76px] shrink-0 pt-px"><AiName>자료 AI</AiName></span><span className="text-callout text-pretty">확정한 활동 글 {items.length || 1}개와 아이별 메모 {recorded.length}명으로 아이마다 문장을 써요.</span></li>
+            {tones > 0 && <li className={SPLIT}><span className="w-[76px] shrink-0 pt-px"><AiName>기억 AI</AiName></span><span className="text-callout text-pretty">선생님이 선호하는 표현 방식을 추출하고 저장해요. 저장된 말투 {tones}개를 자료 AI가 함께 받아요.</span></li>}
+            <li className={SPLIT}><span className="w-[76px] shrink-0 pt-px"><EvidenceChip>그대로</EvidenceChip></span><span className="text-callout text-pretty">{careToday.length ? `식단 줄은 식단표, 투약·귀가 줄은 보호자 요청 ${careToday.length}건 그대로 넣어요. AI가 쓰지 않아요.` : "식단 줄은 식단표 그대로 넣어요. AI가 쓰지 않아요."}</span></li>
+            {coverPhoto && <li className={SPLIT}><span className="w-[76px] shrink-0 pt-px"><EvidenceChip>대표 사진</EvidenceChip></span><span className="text-callout text-pretty">알림장에 붙기만 해요. 자료 AI에는 가지 않아요.</span></li>}
           </ul>
         </StepCard>
         {/* 준비물은 선택 입력이라 '+ 준비물 추가'로 접는다(v2 결정) */}
@@ -227,20 +240,22 @@ function Compose({ onStarted }: { onStarted: (id: string) => void }) {
             <input autoFocus value={supplies} maxLength={2000} onChange={(e) => setSupplies(e.target.value)} placeholder="예: 11/27(금) 김장 체험: 앞치마, 팔토시" className={`${field} h-12`} />
           </StepCard>
         ) : (
-          <button type="button" onClick={() => setPrepOpen(true)} className="mt-3 flex w-full items-center rounded-[22px] bg-card px-3.5 py-3 text-left text-callout font-semibold text-accent-ink shadow-card active:scale-[.99]">+ 준비물 추가</button>
+          <button type="button" onClick={() => setPrepOpen(true)} className="mt-3 flex min-h-12 w-full items-center gap-1.5 rounded-[22px] bg-card px-3.5 py-3 text-left text-callout font-semibold text-accent-ink shadow-card transition-transform duration-100 active:scale-[.99]"><Icon name="plus" className="size-4" />준비물 추가</button>
         )}
         {err && <p role="alert" className="mt-2 text-footnote font-medium text-danger">{err}</p>}
         <Dock>
-          <p className="text-center text-footnote font-semibold text-ink2">관찰 기록 {recorded.length}명 · 식단표 · 투약·귀가 요청 {careToday.length}건이 함께 들어가요</p>
+          <p className="text-center text-footnote font-semibold text-ink2">{careToday.length ? `관찰 기록 ${recorded.length}명 · 식단표 · 투약·귀가 요청 ${careToday.length}건이 함께 들어가요` : `관찰 기록 ${recorded.length}명과 식단표가 함께 들어가요`}</p>
           <PrimaryButton onClick={submit} loading={create.isPending}>아이별 초안 만들기</PrimaryButton>
         </Dock>
       </Frame>
     );
 
   const noPhotos = usable.length === 0;
+  /* 사진 AI가 실패했거나 후보가 없으면 선생님이 적은 한 줄로 이어 간다(12/04 결정 4: AI 제안이 실패해도 직접 써서 진행) */
+  const suggestFailed = suggest.isError || (!!suggest.data && !cands.length);
   const row = "flex min-h-11 items-center gap-2 border-t border-sep py-2.5 text-callout first:border-t-0";
   return (
-    <Frame title="오늘 알림장 만들기">
+    <Frame title="알림장 만들기" step={0} stage="gather" back={back}>
       {SHOW_OPTIONAL_FEATURES && <PhotosCard cid={cid} date={date} picked={photoIds} onPick={setPhotoIds} cover={cover} onCover={setCover} families={families} />}
       <StepCard id="step-gathered" title="오늘 모인 기록" sub="하루 동안 남긴 기록을 그대로 가져와요. 다시 입력하지 않아도 돼요.">
         <Link to="/teacher/records" className={row}>
@@ -252,22 +267,38 @@ function Compose({ onStarted }: { onStarted: (id: string) => void }) {
         <div className={row}><span className="w-20 shrink-0 text-footnote text-ink2">보호자 요청</span><b>{[careToday.filter((r) => r.type === "medication").length && `투약 ${careToday.filter((r) => r.type === "medication").length}`, careToday.filter((r) => r.type === "pickup").length && `귀가 ${careToday.filter((r) => r.type === "pickup").length}`].filter(Boolean).join(" · ") || "없어요"}</b></div>
         <div className={row}><span className="w-20 shrink-0 text-footnote text-ink2">식단</span><b>식단표</b></div>
       </StepCard>
-      <StepCard id="step-line" title={noPhotos ? "오늘 반 활동" : "반 활동 한 줄"} tag={noPhotos ? "필수" : "선택"} tone={noPhotos ? "req" : "plain"} sub={noPhotos ? "오늘 반에서 한 활동을 적어 주세요. 모든 아이 초안의 첫 문장이 돼요." : "사진에 없는 활동이 있으면 적어 주세요. 사진 AI가 함께 참고해요."}>
+      <StepCard id="step-line" title={noPhotos ? "오늘 반 활동" : "반 활동 한 줄"} tag={noPhotos || suggestFailed ? "필수" : "선택"} tone={noPhotos || suggestFailed ? "req" : "plain"} sub={noPhotos ? "오늘 반에서 한 활동을 적어 주세요. 모든 아이 초안의 첫 문장이 돼요." : "사진에 없는 활동이 있으면 적어 주세요. 사진 AI가 함께 참고해요."}>
         <textarea id="note-activities" aria-label="오늘 반 활동" rows={2} maxLength={2000} value={manual} onChange={(e) => setManual(e.target.value)} placeholder="예: 낙엽을 살펴보고 왕관을 만들었어요" className={`${field} resize-none py-2.5 ${err && !manual.trim() ? "border-danger" : ""}`} />
       </StepCard>
-      {suggest.isPending && <section className="mt-3 rounded-[22px] bg-card p-3.5 shadow-card"><AiStatus state="running">사진 AI가 사진과 관찰 기록을 보고 활동 글을 찾고 있어요.</AiStatus></section>}
+      {/* 사진 AI가 찾는 동안: '온' 한 줄 + 나올 후보 카드 모양 스켈레톤(12/07 스켈레톤 통일) */}
+      {suggest.isPending && (
+        <section aria-busy className="mt-3 rounded-[22px] bg-card p-3.5 shadow-card m-fade">
+          <AiStatus state="running">사진 AI가 사진과 관찰 기록을 보고 활동 글을 찾고 있어요.</AiStatus>
+          <div className="mt-3 grid gap-2" aria-hidden>
+            {[0, 1, 2].map((i) => (
+              <div key={i} className="rounded-2xl border-[1.5px] border-sep p-3">
+                <span className="skel block h-4 w-1/3 rounded-md" />
+                <span className="skel mt-2 block h-3.5 w-11/12 rounded-md" />
+                <span className="skel mt-1.5 block h-3.5 w-2/3 rounded-md" />
+                <span className="mt-2.5 flex gap-1.5"><span className="skel size-14 rounded-lg" /><span className="skel size-14 rounded-lg" /></span>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
       {(suggest.isError || (suggest.data && !cands.length)) && (
         <section role="alert" className="mt-3 rounded-[22px] bg-card p-3.5 shadow-card">
-          <AiStatus state="failed">{suggest.isError ? (suggest.error instanceof ApiError && suggest.error.status === 403 ? suggest.error.message : "지금은 활동을 찾지 못했어요.") : "사진만으로는 활동을 알기 어려웠어요."} 위에 직접 적고 다음으로 가도 돼요.</AiStatus>
+          <AiStatus state="failed" action={<SubButton small tone="gray" onClick={find}>다시 찾기</SubButton>}>{suggest.isError ? (suggest.error instanceof ApiError && suggest.error.status === 403 ? suggest.error.message : "지금은 활동을 찾지 못했어요.") : "사진만으로는 활동을 알기 어려웠어요."} 위에 직접 적고 다음으로 가도 돼요.</AiStatus>
         </section>
       )}
       {err && <p role="alert" className="mt-2 text-footnote font-medium text-danger">{err}</p>}
-      <Dock reason={noPhotos && !manual.trim() ? "활동을 적어 주세요" : !noPhotos && !cover ? "대표 사진 1장을 골라 주세요" : undefined}>
-        {noPhotos ? (
-          <PrimaryButton disabled={!manual.trim()} onClick={() => setStage("confirm")}>다음</PrimaryButton>
+      <Dock reason={(noPhotos || suggestFailed) && !manual.trim() ? "활동을 적어 주세요" : !noPhotos && !cover ? "대표 사진 1장을 골라 주세요" : undefined}>
+        {noPhotos || suggestFailed ? (
+          <PrimaryButton disabled={!manual.trim() || (!noPhotos && !cover)} onClick={() => setStage("confirm")}>다음</PrimaryButton>
         ) : (
           <>
-            <p className="text-center text-footnote font-semibold text-ink2">사진 AI에게 사진 {usable.length}장과 관찰 기록을 넘겨요</p>
+            {/* 버튼 위 안내는 한 줄만: 잠겼으면 잠긴 이유(Dock reason), 풀렸으면 넘김 문장(12/07 통일) */}
+            {cover && <p className="text-center text-footnote font-semibold text-ink2">사진 AI에게 사진 {usable.length}장과 관찰 기록을 넘겨요</p>}
             <PrimaryButton disabled={!cover} onClick={cands.length ? () => setStage("pick") : find} loading={suggest.isPending}>{cands.length ? `사진 AI 후보 ${cands.length}개 보기` : "사진 속 활동 찾기"}</PrimaryButton>
           </>
         )}
@@ -300,7 +331,7 @@ function Progress({ jobId, onDone }: { jobId: string; onDone: () => void }) {
     if (st === "succeeded") qc.invalidateQueries({ queryKey: ["notes", cid, date] }).then(onDone);
   }, [st, qc, cid, date, onDone]);
   return (
-    <Frame title="알림장 만들기">
+    <Frame title="알림장 만들기" step={2} stage="progress">
       {st === "failed" ? (
         <section className="mt-4 grid gap-3 rounded-lg bg-card p-4 shadow-card">
           <AiStatus state="failed">초안을 만들지 못했어요. 관찰 기록은 그대로 있어요.</AiStatus>
@@ -329,7 +360,8 @@ function Progress({ jobId, onDone }: { jobId: string; onDone: () => void }) {
             ] as const).map(([tag, title, text, who], i) => (
               <li key={tag} className="relative grid grid-cols-[40px_1fr] gap-3 py-3">
                 {i < 2 && <span aria-hidden className="absolute bottom-[-6px] left-[19px] top-[52px] w-0.5 bg-sep" />}
-                <span className={`grid size-10 place-items-center rounded-xl text-footnote font-bold ${who === "ai" ? "bg-lav-tint text-lav" : "bg-tint text-accent-ink"}`}>{tag}</span>
+                {/* AI 역할은 '온'(7.18), 선생님은 회색 '나'(12/07 통일) */}
+                {who === "ai" ? <span className="grid size-10 place-items-center"><SymbolMark motion="blink" className="size-8" /></span> : <span className="grid size-10 place-items-center rounded-xl bg-fill text-footnote font-bold text-ink">{tag}</span>}
                 <span className="min-w-0">
                   <b className="block text-callout">{title}</b>
                   <span className="mt-0.5 block text-footnote text-ink2 text-pretty">{text}</span>
@@ -338,6 +370,23 @@ function Progress({ jobId, onDone }: { jobId: string; onDone: () => void }) {
             ))}
           </ol>
           {written > 0 && kids.data && kids.data.length > written && <p className="mt-1 text-footnote text-ink2">기록이 없는 {kids.data.length - written}명은 반 활동과 식단만 들어가요.</p>}
+          {/* 아이별 초안이 들어올 자리(스켈레톤). 끝나면 이 자리가 확인 화면 목록으로 바뀐다(12/07 스켈레톤 통일) */}
+          {kids.data && kids.data.length > 0 && (
+            <div aria-hidden className="mt-4 border-t border-sep pt-3">
+              <p className="mb-2 text-footnote font-semibold text-ink2">아이별 초안 {kids.data.length}명</p>
+              <ul className="overflow-hidden rounded-2xl border border-sep">
+                {kids.data.slice(0, 4).map((k) => (
+                  <li key={k.id} className="flex items-center gap-3 px-3 py-2.5 [&+&]:border-t [&+&]:border-sep">
+                    <TeacherAvatar name={k.display_name} photo={k.profile_photo} />
+                    <span className="min-w-0 flex-1">
+                      <span className="skel block h-3.5 w-1/4 rounded-md" />
+                      <span className="skel mt-1.5 block h-3 w-4/5 rounded-md" />
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
           {late && st !== "succeeded" && (
             <div className="mt-3 flex items-center justify-between gap-2 rounded-md bg-g p-3 text-footnote">
               <span>오래 걸리고 있어요. 멈춘 것 같으면 다시 접수할 수 있어요.</span>
@@ -415,8 +464,11 @@ function Review({ notes }: { notes: DailyNote[] }) {
   const clean = notes.filter((n) => n.status === "draft");
   const notReady = notes.filter((n) => n.status === "needs_check" || n.status === "draft").length;
   /* 검사 마침 = 자료 AI가 쓰고 검사를 통과한 아이, 기록 없음 = 기록이 없어 반 활동만 들어간 아이(AI가 쓰지 않음) */
-  const checked = clean.filter(hasChild).length;
-  const noRecord = clean.length - checked;
+  /* 확인을 눌러도 숫자가 0으로 바뀌지 않게, 검사에 걸리지 않은 모든 알림장(확인 전·확인함)으로 센다 */
+  const passed = notes.filter((n) => n.status === "draft" || n.status === "ready");
+  const checked = passed.filter(hasChild).length;
+  const noRecord = passed.length - checked;
+  const cleanChecked = clean.filter(hasChild).length;
 
   /* 한꺼번에 확인하는 API가 없어서 아이마다 PATCH를 차례로 부른다 */
   const cleanLock = useRef(false); /* 한 번에 확인을 두 번 눌러도 알림장마다 확인은 한 번만 보낸다 */
@@ -481,24 +533,25 @@ function Review({ notes }: { notes: DailyNote[] }) {
     return card ? `/teacher/inbox/${card.id}` : "/teacher/inbox";
   };
 
-  const row = (n: DailyNote, sub: string, right?: React.ReactNode) => {
+  /* 목록 줄(7.5): 네모 이름표 + 이름 + 상태 색 글자 + 이유 한 줄 + ›. 처음 그릴 때 줄마다 차례로 들어온다(최대 8줄까지만 늦춤) */
+  const row = (n: DailyNote, sub: string, right?: React.ReactNode, i = 0) => {
     const st = NOTE_STATUS[n.status];
     return (
-      <li key={n.id} className="flex min-h-14 items-center gap-3 px-3 py-2 [&+&]:border-t [&+&]:border-sep">
-        <ChildAvatar name={names[n.child_id] ?? "?"} photo={photos[n.child_id]} size={32} textClass="text-footnote" rounded="rounded-sm" />
+      <li key={n.id} style={{ "--i": Math.min(i, 8) } as React.CSSProperties} className="m-enter flex min-h-16 items-center gap-3 px-3 py-2.5 [&+&]:border-t [&+&]:border-sep">
+        <TeacherAvatar name={names[n.child_id] ?? "?"} photo={photos[n.child_id]} />
         <div className="min-w-0 flex-1">
         <Link to={`/teacher/notes/${n.id}`} className="block">
           <span className="flex items-baseline gap-2">
             <b className="text-headline font-semibold">{names[n.child_id] ?? "아이"}</b>
             {!(allSent && n.status === "sent") && <span className={`text-caption font-bold ${st.cls}`}>{st.label}</span>}
-            {n.supplies_checked_at && <span className="shrink-0 rounded-full bg-ok-tint px-2 py-0.5 text-caption font-bold text-ok">준비물 챙김</span>}
+            {n.supplies_checked_at && <span className="shrink-0 text-caption font-bold text-ok">준비물 챙김</span>}
           </span>
           <span className="block truncate text-footnote text-ink2">{sub}</span>
         </Link>
           {!!n.replies?.length && (
             /* 학부모 답장은 새 문의로 접수되어 받은함 카드로 온다. 누르면 그 카드로 간다 */
             <Link to={replyCard(n.replies[n.replies.length - 1].request_id)} className="mt-0.5 flex items-center gap-1.5 text-footnote">
-              <span className="shrink-0 rounded-full bg-tint px-2 py-0.5 text-caption font-bold text-accent-ink">답장 {n.replies.length}</span>
+              <span className="shrink-0 text-caption font-bold text-accent-ink">답장 {n.replies.length}</span>
               <span className="min-w-0 truncate font-semibold text-accent-ink">{n.replies[n.replies.length - 1].body}</span>
             </Link>
           )}
@@ -512,7 +565,7 @@ function Review({ notes }: { notes: DailyNote[] }) {
   const sentAt = lastSent ? new Date(lastSent).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit", hour12: false }) : "";
   const peekNote = notes[Math.min(peek, notes.length - 1)];
   return (
-    <Frame title="알림장 확인" sub={`${user?.display_name} · ${notes.length}명${allSent ? "" : " · 17:00까지"}`}>
+    <Frame title="알림장 확인" step={allSent ? 5 : notReady ? 3 : 4} stage={allSent ? "sent" : "review"}>
       {/* AI → 선생님 넘김 (기초규칙 7.18 ④, 4B): 검사 AI가 넘긴 결과를 숫자 세 칸으로. 상태 수는 서버 값 그대로 */}
       {!allSent && (
         <section className="mt-4 rounded-lg bg-card p-3 shadow-card">
@@ -551,27 +604,23 @@ function Review({ notes }: { notes: DailyNote[] }) {
 
       {!allSent && flagged.length > 0 && (
         <>
-          <Label right={<span>{flagged.length}명</span>}>먼저 확인할 아이</Label>
-          <ul className="overflow-hidden rounded-2xl bg-card shadow-card">{flagged.map((n) => row(n, n.open_checks.map(checkTitle).join(" · ")))}</ul>
+          <Label right={`${flagged.length}명`}>먼저 확인할 아이</Label>
+          <ul className="overflow-hidden rounded-2xl bg-card shadow-card">{flagged.map((n, i) => row(n, n.open_checks.map(checkTitle).join(" · "), undefined, i))}</ul>
         </>
       )}
 
       {!allSent && clean.length > 0 && (
         <>
-          <Label right={<span>{clean.length}명</span>}>확인 전 · 검사 마침 {checked} · 기록 없음 {noRecord}</Label>
+          <Label right={`검사 마침 ${cleanChecked} · 기록 없음 ${clean.length - cleanChecked}`}>확인 전 {clean.length}명</Label>
           <section className="rounded-2xl bg-card p-3 shadow-card">
             <div className="flex items-center gap-2.5">
-              <span className="flex">
-                {clean.slice(0, 5).map((n, i) => (
-                  <span key={n.id} className={`rounded-full ring-2 ring-card ${i ? "-ml-2" : ""}`}>
-                    <ChildAvatar name={names[n.child_id] ?? "?"} photo={photos[n.child_id]} size={28} textClass="text-caption" />
-                  </span>
+              {/* 이름표가 두 글자라 겹치면 읽히지 않아서 나란히 둔다(12/07) */}
+              <span className="flex shrink-0 gap-1">
+                {clean.slice(0, 4).map((n) => (
+                  <TeacherAvatar key={n.id} name={names[n.child_id] ?? "?"} photo={photos[n.child_id]} size={32} />
                 ))}
               </span>
-              <span className="min-w-0 truncate text-footnote text-ink2">
-                {clean.slice(0, 3).map((n) => names[n.child_id] ?? "아이").join(", ")}
-                {clean.length > 3 ? ` 외 ${clean.length - 3}명` : ""}
-              </span>
+              {clean.length > 4 && <span className="min-w-0 truncate text-footnote text-ink2">외 {clean.length - 4}명</span>}
             </div>
             <SubButton tone="tint" className="mt-2.5 h-11 w-full" onClick={() => setScan(true)}>{clean.length}명 훑어보고 확인하기</SubButton>
           </section>
@@ -580,8 +629,8 @@ function Review({ notes }: { notes: DailyNote[] }) {
 
       {!allSent && c.ready > 0 && (
         <>
-          <Label right={<span>{c.ready}명</span>}>확인함</Label>
-          <ul className="overflow-hidden rounded-2xl bg-card shadow-card">{notes.filter((n) => n.status === "ready").map((n) => row(n, n.content.items.find((i) => i.key === "child")?.value ?? "반 활동만 들어갔어요"))}</ul>
+          <Label right={`${c.ready}명`}>확인함</Label>
+          <ul className="overflow-hidden rounded-2xl bg-card shadow-card">{notes.filter((n) => n.status === "ready").map((n, i) => row(n, n.content.items.find((x) => x.key === "child")?.value ?? "반 활동만 들어갔어요", undefined, i))}</ul>
         </>
       )}
 
@@ -592,7 +641,7 @@ function Review({ notes }: { notes: DailyNote[] }) {
 
       {allSent && (
         <section className="mt-4 flex gap-3 rounded-lg bg-card p-3.5 shadow-card">
-          <span className="grid size-9 shrink-0 place-items-center rounded-full bg-ok-tint text-ok"><Icon name="check" className="size-5" /></span>
+          <span className="m-pop-now grid size-9 shrink-0 place-items-center rounded-full bg-ok-tint text-ok"><Icon name="check" className="size-5" /></span>
           <div className="min-w-0">
             <b className="block text-headline">{sentCount ?? c.sent}가정에 보냈어요</b>
             <p className="mt-0.5 text-footnote text-ink2">{sentAt ? `${sentAt} · ` : ""}보호자 홈 '오늘 알림장'에 올라갔어요. 고칠 곳이 있으면 아이를 눌러 정정해요.</p>
@@ -610,8 +659,8 @@ function Review({ notes }: { notes: DailyNote[] }) {
       )}
       {allSent && (
         <>
-          <Label right={<span>{c.sent}명</span>}>보냈어요</Label>
-          <ul className="overflow-hidden rounded-2xl bg-card shadow-card">{notes.map((n) => row(n, n.content.items.find((i) => i.key === "child")?.value ?? "반 활동만 들어갔어요"))}</ul>
+          <Label right={`${c.sent}명`}>보냈어요</Label>
+          <ul className="overflow-hidden rounded-2xl bg-card shadow-card">{notes.map((n, i) => row(n, n.content.items.find((x) => x.key === "child")?.value ?? "반 활동만 들어갔어요", undefined, i))}</ul>
         </>
       )}
 
@@ -634,7 +683,7 @@ function Review({ notes }: { notes: DailyNote[] }) {
             return (
               <li key={n.id} className="rounded-xl border border-sep p-3">
                 <Link to={`/teacher/notes/${n.id}`} className="flex items-center gap-2">
-                  <ChildAvatar name={names[n.child_id] ?? "?"} photo={photos[n.child_id]} size={26} textClass="text-caption" />
+                  <TeacherAvatar name={names[n.child_id] ?? "?"} photo={photos[n.child_id]} size={32} />
                   <b className="flex-1 text-callout">{names[n.child_id] ?? "아이"}</b>
                   <span className="text-caption font-semibold text-accent-ink">고치기 ›</span>
                 </Link>
@@ -662,7 +711,7 @@ function Review({ notes }: { notes: DailyNote[] }) {
                 <button type="button" aria-label="다음 아이" disabled={peek >= notes.length - 1} onClick={() => setPeek((v) => Math.min(notes.length - 1, v + 1))} className="grid size-8 place-items-center rounded-md bg-fill font-bold text-ink disabled:opacity-40">›</button>
               </span>
             </div>
-            <div className="max-h-[38dvh] overflow-auto rounded-lg border border-sep bg-card p-3">
+            <div key={peekNote.id} className="m-fade max-h-[38dvh] overflow-auto rounded-lg border border-sep bg-card p-3">
               <NotePhotos photos={peekNote.photos} />
               <ul className="mt-2 grid gap-2">
                 {peekNote.content.items.filter((it) => it.value.trim()).map((it, i) => (
