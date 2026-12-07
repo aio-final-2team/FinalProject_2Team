@@ -183,7 +183,7 @@ export function TeacherHome() {
           <SectionHead title="오늘 마무리" right={allSent ? "보낸 내용은 알림장에서" : "17:00까지"} />
           <section aria-label="오늘 알림장" className="rounded-[26px] border-[1.5px] border-accent/45 bg-card p-4 shadow-card">
             {/* 상태는 알약 없이 색 글자만(기초규칙 7.2, 12/07 결정 B) */}
-            <span className={`text-footnote font-bold ${step >= 5 ? "text-ok" : "text-accent-ink"}`}>{note.title}</span>
+            <span className={`text-footnote font-bold ${step >= 5 ? "text-accent" : "text-accent-ink"}`}>{note.title}</span>
             <h3 className="mt-1 font-display text-headline font-bold leading-snug">{note.sub}</h3>
             <NoteSteps step={step} className="mt-3" />
             <Link to="/teacher/notes" className="mt-3 flex h-12 items-center justify-center rounded-2xl bg-accent text-body font-bold text-on-accent active:scale-[.98]">

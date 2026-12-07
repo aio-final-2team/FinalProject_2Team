@@ -12,16 +12,16 @@ export function StepBack({ children, onClick }: { children: ReactNode; onClick: 
 }
 
 /** 알림장 만들기 안의 한 단계 카드 (시안 1-A: 한 화면에서 위로 내려가며) */
-export function StepCard({ id, title, tag, tone = "plain", sub, children }: { id: string; title: string; tag?: string; tone?: "plain" | "req" | "ok"; sub?: ReactNode; children: ReactNode }) {
+export function StepCard({ id, title, tag, tone = "plain", sub, children, hideHead = false }: { id: string; title: string; tag?: string; tone?: "plain" | "req" | "ok"; sub?: ReactNode; children: ReactNode; /** 단계 머리(큰 제목)가 같은 말을 하면 카드 제목·설명을 숨긴다(읽기 프로그램용 이름은 남김) */ hideHead?: boolean }) {
   /* 상태·개수는 알약 없이 색 글자만(기초규칙 7.2, 12/07 통일): 필수 = 블루, 개수·선택 = 회색 */
   const tagCls = tone === "req" ? "text-accent-ink" : "text-ink2";
   return (
     <section id={id} aria-label={title} className="mt-3 scroll-mt-16 rounded-[22px] bg-card p-3.5 shadow-card">
-      <h2 className="flex items-baseline justify-between gap-2 text-headline font-bold">
+      <h2 className={hideHead ? "sr-only" : "flex items-baseline justify-between gap-2 text-headline font-bold"}>
         {title}
         {tag && <span className={`shrink-0 text-footnote font-bold tabular-nums ${tagCls}`}>{tag}</span>}
       </h2>
-      {sub && <p className="mb-2.5 mt-0.5 text-footnote text-ink2">{sub}</p>}
+      {sub && !hideHead && <p className="mb-2.5 mt-0.5 text-footnote text-ink2">{sub}</p>}
       {children}
     </section>
   );
@@ -51,7 +51,7 @@ export function InlineAction({ children, onClick }: { children: ReactNode; onCli
 
 /** 상태 한 마디. 알약 없이 색 글자만(7.2). 누를 수 있으면 파란 글자 링크(누르는 영역 44) */
 export function Pill({ children, tone = "gray", onClick }: { children: ReactNode; tone?: "gray" | "ok" | "warn"; onClick?: () => void }) {
-  const cls = onClick ? "text-accent-ink" : tone === "ok" ? "text-ok" : "text-ink2";
+  const cls = onClick ? "text-accent-ink" : tone === "ok" ? "text-accent" : "text-ink2";
   const base = `inline-flex min-h-11 items-center text-footnote font-semibold ${cls}`;
   return onClick ? (
     <button type="button" onClick={onClick} className={`${base} active:scale-[.97]`}>
@@ -72,7 +72,7 @@ export function StepChips({ steps }: { steps: { id: string; label: string; state
           type="button"
           onClick={() => document.getElementById(s.id)?.scrollIntoView({ behavior: "smooth", block: "start" })}
           aria-current={s.state === "on" ? "step" : undefined}
-          className={`h-7 shrink-0 rounded-full border px-2.5 text-caption font-semibold ${s.state === "done" ? "border-transparent bg-ok-tint text-ok" : s.state === "on" ? "border-accent bg-accent text-on-accent" : "border-line bg-card text-ink2"}`}
+          className={`h-7 shrink-0 rounded-full border px-2.5 text-caption font-semibold ${s.state === "done" ? "border-transparent bg-tint text-accent" : s.state === "on" ? "border-accent bg-accent text-on-accent" : "border-line bg-card text-ink2"}`}
         >
           {i + 1} {s.label}
         </button>
@@ -89,7 +89,7 @@ export function Fold({ id, done, active, onActive, summary, children }: { id: st
   if (done && !active)
     return (
       <button id={id} type="button" onClick={onActive} className="mt-3 flex w-full scroll-mt-16 items-center gap-2 rounded-[22px] bg-card px-3.5 py-3 text-left shadow-card active:scale-[.99]">
-        <span className="grid size-5 shrink-0 place-items-center rounded-full bg-ok-tint text-[11px] font-bold text-ok">✓</span>
+        <span className="grid size-5 shrink-0 place-items-center rounded-full bg-tint text-[11px] font-bold text-accent">✓</span>
         <b className="min-w-0 flex-1 truncate text-callout">{summary}</b>
         <span className="text-footnote font-semibold text-ink2">고치기 ›</span>
       </button>

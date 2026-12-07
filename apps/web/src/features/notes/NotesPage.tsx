@@ -2,7 +2,7 @@ import { ScreenTop } from "@/components/ScreenTop";
 import { useNotebook } from "./notebookCtx";
 import { clearCompose, loadCompose, saveCompose } from "./composeDraft";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Link } from "react-router";
+import { Link, useNavigate } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { ApiError } from "@/api/client";
 import { QueryState } from "@/components/QueryState";
@@ -21,7 +21,7 @@ import { useSuggestActivities } from "./compose/useSuggest";
 import { useClassPhotos } from "@/api/classPhotos";
 import { AuthPhoto } from "@/components/AuthPhoto";
 import { PhotosCard } from "./compose/PhotosCard";
-import { StepBack, StepCard } from "./compose/ui";
+import { StepCard } from "./compose/ui";
 import { NoteSteps } from "./NoteSteps";
 import { BellLink } from "@/components/BellLink";
 import { TeacherAvatar } from "@/components/ChildAvatar";
@@ -69,14 +69,32 @@ export function NotesPage() {
 
 /* 공통 틀: 탭 화면이라 로고 없이 오른쪽 알림 종(12/07 결정 A), 큰 제목, 보조 줄 한 문장, 알림장 다섯 단계 막대(홈과 같은 막대).
    stage가 바뀌면 내용이 앞으로는 오른쪽에서, 뒤로는 왼쪽에서 들어온다 */
-function Frame({ title = "알림장", sub, step, stage, back = false, children }: { title?: string; sub?: React.ReactNode; step?: number; stage?: string; back?: boolean; children: React.ReactNode }) {
+/** 3o3식 단계 머리(12/07 성주): 왼쪽 위 ‹, 단계 막대, 크고 굵은 한 문장 제목(+ AI가 말하면 '온' 크게) */
+type Head = { back?: () => void; label?: string; text?: React.ReactNode; sub?: React.ReactNode; on?: "scan2" | "blink" | "curious" | "closed" | null };
+/** 제목 속 숫자를 블루로 강조 */
+const Hl = ({ children }: { children: React.ReactNode }) => <em className="not-italic text-accent">{children}</em>;
+
+function Frame({ title = "알림장", sub, step, stage, back = false, head, children }: { title?: string; sub?: React.ReactNode; step?: number; stage?: string; back?: boolean; head?: Head; children: React.ReactNode }) {
   const { user } = useSession();
   const nb = useNotebook();
   return (
     <div className="mx-auto max-w-[680px] px-4 pb-48 lg:pb-10">
+      {/* 12/07 1-가: 모든 알림장 화면은 같은 머리(알림장 · 선생님 · 날짜 · 단계 막대). 그 아래 요청을 크게 한 문장, AI 단계는 '온' + AI 이름을 한 덩어리로 */}
       <ScreenTop brand={false} right={<BellLink to="/teacher/notifications" />} title={nb?.title ?? title} sub={sub ?? `${user?.display_name} · ${dateLabel(todayKST())} · 17:00까지`} />
       {nb?.top}
       {step !== undefined && <NoteSteps step={step} className="mt-3" />}
+      {head?.text && (
+        <div key={`head-${stage}`} className="m-fade mt-5">
+          {head.label && (
+            <p className="mb-1.5 flex items-center gap-1.5 text-footnote font-bold text-ink">
+              <SymbolMark motion={head.on ?? undefined} className="size-[22px] shrink-0" />
+              {head.label}
+            </p>
+          )}
+          <h2 className="whitespace-pre-line font-display text-[22px] font-bold leading-[1.36] tracking-[-0.01em]">{head.text}</h2>
+          {head.sub && <p className="mt-1.5 text-callout text-ink2 text-pretty">{head.sub}</p>}
+        </div>
+      )}
       <div key={stage} className={stage ? (back ? "m-stage-back" : "m-stage") : undefined}>
         {children}
       </div>
@@ -158,7 +176,9 @@ function Compose({ onStarted }: { onStarted: (id: string) => void }) {
   /* 적는 대로 이 기기에 임시 저장해서, 다른 화면에 다녀와도 내용이 남는다 */
   useEffect(() => { saveCompose(cid, date, { activities: manual, supplies, activityItems: items, coverPhotoId: cover }); }, [cid, date, manual, supplies, items, cover]);
   const [err, setErr] = useState("");
+  const navigate = useNavigate();
   const { day } = useClassPhotos(cid, date);
+  const dayCount = (day.data?.items ?? []).filter((p) => p.status !== "removed").length;
   const suggest = useSuggestActivities(cid, date, manual);
   const cands = suggest.data?.activities ?? [];
   const families = kids.data?.length ?? 0;
@@ -200,15 +220,14 @@ function Compose({ onStarted }: { onStarted: (id: string) => void }) {
 
   if (stage === "pick" && cands.length)
     return (
-      <Frame title="알림장 만들기" step={1} stage="pick" back={back}>
-        <PickCard cid={cid} date={date} cands={cands} cover={cover} initial={items} onBack={() => setStage("gather")} onConfirm={(v) => { setItems(v); setStage("confirm"); }} />
+      <Frame title="알림장 만들기" step={1} stage="pick" back={back} head={{ back: () => setStage("gather"), label: "사진 AI", text: <>활동 <Hl>{cands.length}개</Hl>를 찾았어요</>, sub: "활동 글 후보를 고르고 선생님 말로 고쳐 주세요.", on: "blink" }}>
+        <PickCard cid={cid} date={date} cands={cands} cover={cover} initial={items} inputs={{ photos: usable.length, memo: !!manual.trim(), records: recorded.length }} onBack={() => setStage("gather")} onConfirm={(v) => { setItems(v); setStage("confirm"); }} />
       </Frame>
     );
 
   if (stage === "confirm")
     return (
-      <Frame title="알림장 만들기" step={1} stage="confirm" back={back}>
-        <StepBack onClick={() => setStage(cands.length ? "pick" : "gather")}>{cands.length ? "활동 다시 고르기" : "오늘 모인 자료"}</StepBack>
+      <Frame title="알림장 만들기" step={1} stage="confirm" back={back} head={{ back: () => setStage(cands.length ? "pick" : "gather"), text: <>활동 <Hl>{items.length || 1}개</Hl>로{"\n"}아이별 초안을 만들어요</> }}>
         <StepCard id="step-confirmed" title="확정한 활동" tag={`${items.length || 1}개`}>
           <ul>
             {(items.length ? items : [{ title: "반 활동", text: manual }]).map((it, i) => (
@@ -244,8 +263,11 @@ function Compose({ onStarted }: { onStarted: (id: string) => void }) {
         )}
         {err && <p role="alert" className="mt-2 text-footnote font-medium text-danger">{err}</p>}
         <Dock>
-          <p className="text-center text-footnote font-semibold text-ink2">{careToday.length ? `관찰 기록 ${recorded.length}명 · 식단표 · 투약·귀가 요청 ${careToday.length}건이 함께 들어가요` : `관찰 기록 ${recorded.length}명과 식단표가 함께 들어가요`}</p>
-          <PrimaryButton onClick={submit} loading={create.isPending}>아이별 초안 만들기</PrimaryButton>
+          
+          <div className="grid grid-cols-[1fr_2fr] gap-2">
+            <SubButton tone="gray" className="h-[52px]" onClick={() => setStage(cands.length ? "pick" : "gather")}>이전</SubButton>
+            <PrimaryButton onClick={submit} loading={create.isPending}>아이별 초안 만들기</PrimaryButton>
+          </div>
         </Dock>
       </Frame>
     );
@@ -256,9 +278,15 @@ function Compose({ onStarted }: { onStarted: (id: string) => void }) {
   const virtualOnlyError = suggest.error instanceof ApiError && suggest.error.code === "PHOTO_AI_VIRTUAL_ONLY" ? suggest.error : null;
   const row = "flex min-h-11 items-center gap-2 border-t border-sep py-2.5 text-callout first:border-t-0";
   return (
-    <Frame title="알림장 만들기" step={0} stage="gather" back={back}>
-      {SHOW_OPTIONAL_FEATURES && <PhotosCard cid={cid} date={date} picked={photoIds} onPick={setPhotoIds} cover={cover} onCover={setCover} families={families} />}
-      <StepCard id="step-gathered" title="오늘 모인 기록" sub="하루 동안 남긴 기록을 그대로 가져와요. 다시 입력하지 않아도 돼요.">
+    <Frame title="알림장 만들기" step={0} stage={suggest.isPending ? "finding" : suggestFailed ? "failed" : "gather"} back={back} head={
+      suggest.isPending ? { back: () => navigate("/teacher/home"), label: "사진 AI", text: "사진 속 활동을\n찾고 있어요", on: "scan2" }
+      : suggestFailed ? { back: () => navigate("/teacher/home"), label: "사진 AI", text: "활동을 찾지 못했어요", sub: virtualOnlyError ? `${virtualOnlyError.message} 활동 글을 직접 적어 주세요.` : "직접 활동 글을 쓰거나 활동 사진에 사진을 더 등록해 다시 찾아보세요.", on: null }
+      : noPhotos ? { back: () => navigate("/teacher/home"), text: "오늘 반에서 한 활동을\n적어 주세요", sub: "모든 아이 초안의 첫 문장이 돼요." }
+      : { back: () => navigate("/teacher/home"), text: <>오늘 모인 사진 <Hl>{dayCount}장</Hl> 중{"\n"}대표 사진을 골라 주세요</> }
+    }>
+      {suggest.isPending ? null : <>
+      {SHOW_OPTIONAL_FEATURES && !suggestFailed && <PhotosCard cid={cid} date={date} picked={photoIds} onPick={setPhotoIds} cover={cover} onCover={setCover} families={families} hideHead />}
+      <StepCard id="step-gathered" title="오늘 모인 기록">
         <Link to="/teacher/records" className={row}>
           <span className="w-20 shrink-0 text-footnote text-ink2">관찰 기록</span>
           <b className="tabular-nums">{recorded.length}명</b>
@@ -268,14 +296,14 @@ function Compose({ onStarted }: { onStarted: (id: string) => void }) {
         <div className={row}><span className="w-20 shrink-0 text-footnote text-ink2">보호자 요청</span><b>{[careToday.filter((r) => r.type === "medication").length && `투약 ${careToday.filter((r) => r.type === "medication").length}`, careToday.filter((r) => r.type === "pickup").length && `귀가 ${careToday.filter((r) => r.type === "pickup").length}`].filter(Boolean).join(" · ") || "없어요"}</b></div>
         <div className={row}><span className="w-20 shrink-0 text-footnote text-ink2">식단</span><b>식단표</b></div>
       </StepCard>
-      <StepCard id="step-line" title={noPhotos ? "오늘 반 활동" : "반 활동 한 줄"} tag={noPhotos || suggestFailed ? "필수" : "선택"} tone={noPhotos || suggestFailed ? "req" : "plain"} sub={noPhotos ? "오늘 반에서 한 활동을 적어 주세요. 모든 아이 초안의 첫 문장이 돼요." : "사진에 없는 활동이 있으면 적어 주세요. 사진 AI가 함께 참고해요."}>
+      <StepCard id="step-line" title={noPhotos ? "오늘 반 활동" : "반 활동 한 줄"} tag={noPhotos || suggestFailed ? "필수" : "선택"} tone={noPhotos || suggestFailed ? "req" : "plain"}>
         <textarea id="note-activities" aria-label="오늘 반 활동" rows={2} maxLength={2000} value={manual} onChange={(e) => setManual(e.target.value)} placeholder="예: 낙엽을 살펴보고 왕관을 만들었어요" className={`${field} resize-none py-2.5 ${err && !manual.trim() ? "border-danger" : ""}`} />
       </StepCard>
-      {/* 사진 AI가 찾는 동안: '온' 한 줄 + 나올 후보 카드 모양 스켈레톤(12/07 스켈레톤 통일) */}
+      </>}
+      {/* 사진 AI가 찾는 동안: 단계 머리의 '온'이 말하고, 아래는 나올 후보 카드 모양 스켈레톤 */}
       {suggest.isPending && (
-        <section aria-busy className="mt-3 rounded-[22px] bg-card p-3.5 shadow-card m-fade">
-          <AiStatus state="running">사진 AI가 사진과 관찰 기록을 보고 활동 글을 찾고 있어요.</AiStatus>
-          <div className="mt-3 grid gap-2" aria-hidden>
+        <section aria-busy className="mt-5 m-fade">
+          <div className="grid gap-2" aria-hidden>
             {[0, 1, 2].map((i) => (
               <div key={i} className="rounded-2xl border-[1.5px] border-sep p-3">
                 <span className="skel block h-4 w-1/3 rounded-md" />
@@ -285,12 +313,6 @@ function Compose({ onStarted }: { onStarted: (id: string) => void }) {
               </div>
             ))}
           </div>
-        </section>
-      )}
-      {(suggest.isError || (suggest.data && !cands.length)) && (
-        <section role="alert" className="mt-3 rounded-[22px] bg-card p-3.5 shadow-card">
-          {/* 12/07 와이어플로우 02.03: 다시 찾기 · 활동 글 직접 적고 계속 · 활동 사진에 사진 더 넣기 */}
-          <AiStatus state="failed">{virtualOnlyError ? `${virtualOnlyError.message} 활동 글을 직접 적어 주세요.` : "사진 AI가 활동을 찾지 못했어요. 직접 활동 글을 쓰거나 활동 사진에 사진을 더 등록해 다시 찾아보세요."}</AiStatus>
         </section>
       )}
       {err && <p role="alert" className="mt-2 text-footnote font-medium text-danger">{err}</p>}
@@ -306,7 +328,6 @@ function Compose({ onStarted }: { onStarted: (id: string) => void }) {
         ) : (
           <>
             {/* 버튼 위 안내는 한 줄만: 잠겼으면 잠긴 이유(Dock reason), 풀렸으면 넘김 문장(12/07 통일) */}
-            {cover && <p className="text-center text-footnote font-semibold text-ink2">사진 AI에게 사진 {usable.length}장과 관찰 기록을 넘겨요</p>}
             <PrimaryButton disabled={!cover} onClick={cands.length ? () => setStage("pick") : find} loading={suggest.isPending}>{cands.length ? `사진 AI 후보 ${cands.length}개 보기` : "사진 속 활동 찾기"}</PrimaryButton>
           </>
         )}
@@ -339,7 +360,7 @@ function Progress({ jobId, onDone }: { jobId: string; onDone: () => void }) {
     if (st === "succeeded") qc.invalidateQueries({ queryKey: ["notes", cid, date] }).then(onDone);
   }, [st, qc, cid, date, onDone]);
   return (
-    <Frame title="알림장 만들기" step={2} stage="progress">
+    <Frame title="알림장 만들기" step={2} stage="progress" >
       {st === "failed" ? (
         <section className="mt-4 grid gap-3 rounded-lg bg-card p-4 shadow-card">
           <AiStatus state="failed">초안을 만들지 못했어요. 관찰 기록은 그대로 있어요.</AiStatus>
@@ -350,8 +371,9 @@ function Progress({ jobId, onDone }: { jobId: string; onDone: () => void }) {
         /* 12/04 시안 4: AI가 일하는 동안 '온'(서버 상태로 눈 동작) + 자료 AI → 검사 AI → 선생님 역할 순서. 단계는 서버가 주지 않아 차례로 켜지 않는다 */
         <section className="mt-4 rounded-[22px] bg-card p-4 shadow-card">
           <h2 className="font-display text-headline font-bold">AI가 아이별 초안을 쓰고 있어요</h2>
-          <div role="status" aria-live="polite" className="mt-3 flex items-center gap-3 rounded-2xl bg-lav-tint px-3.5 py-3">
-            <SymbolMark motion={st === "queued" ? undefined : st === "succeeded" ? "blink" : "scan2"} className={`size-11 shrink-0 ${st === "queued" ? "[&_.eye]:hidden" : ""}`} />
+          {/* 12/07: '온'은 대기·작성 모두 둘러보기 눈 동작만, 보라 칸은 숨 쉬듯 빛남 */}
+          <div role="status" aria-live="polite" className="m-breathe mt-3 flex items-center gap-3 rounded-2xl bg-lav-tint px-3.5 py-3">
+            <SymbolMark motion="scan2" className="size-11 shrink-0" />
             <div className="min-w-0">
               <b className="flex items-center gap-1 text-callout">
                 {st === "queued" ? "접수했어요" : "작성·검사 중"}
@@ -362,9 +384,9 @@ function Progress({ jobId, onDone }: { jobId: string; onDone: () => void }) {
           </div>
           <ol className="mt-2">
             {([
-              ["자료", "자료 AI가 써요", `확정한 활동${activityCount ? ` ${activityCount}개` : ""} + 아이별 관찰 기록으로 아이마다 문장을 써요. 식단·투약·귀가 줄은 받은 그대로 붙여요.`, "ai"],
-              ["검사", "검사 AI가 대조해요", "메모에 없는 말, 다른 아이 이름, 빠진 요청을 찾아요. 고칠 수 있으면 자료 AI에게 다시 쓰게 해요.", "ai"],
-              ["나", "남은 것만 선생님께", "AI가 해결하지 못한 것과 투약은 선생님이 확인해요.", "me"],
+              ["자료", "자료 AI가 써요", (activityCount ? `확정한 활동 ${activityCount}개와 관찰 기록으로 아이마다 써요.` : "확정한 활동과 관찰 기록으로 아이마다 써요."), "ai"],
+              ["검사", "검사 AI가 대조해요", "메모에 없는 말 · 다른 아이 이름 · 빠진 요청을 찾아요.", "ai"],
+              ["나", "남은 것만 선생님께", "AI가 못 푼 것과 투약만 확인해요.", "me"],
             ] as const).map(([tag, title, text, who], i) => (
               <li key={tag} className="relative grid grid-cols-[40px_1fr] gap-3 py-3">
                 {i < 2 && <span aria-hidden className="absolute bottom-[-6px] left-[19px] top-[52px] w-0.5 bg-sep" />}
@@ -383,8 +405,8 @@ function Progress({ jobId, onDone }: { jobId: string; onDone: () => void }) {
             <div aria-hidden className="mt-4 border-t border-sep pt-3">
               <p className="mb-2 text-footnote font-semibold text-ink2">아이별 초안 {kids.data.length}명</p>
               <ul className="overflow-hidden rounded-2xl border border-sep">
-                {kids.data.slice(0, 4).map((k) => (
-                  <li key={k.id} className="flex items-center gap-3 px-3 py-2.5 [&+&]:border-t [&+&]:border-sep">
+                {kids.data.slice(0, 4).map((k, i) => (
+                  <li key={k.id} style={{ "--i": i * 3 } as React.CSSProperties} className="m-enter flex items-center gap-3 px-3 py-2.5 [&+&]:border-t [&+&]:border-sep">
                     <TeacherAvatar name={k.display_name} photo={k.profile_photo} />
                     <span className="min-w-0 flex-1">
                       <span className="skel block h-3.5 w-1/4 rounded-md" />
@@ -426,6 +448,7 @@ function Review({ notes }: { notes: DailyNote[] }) {
   const patch = usePatchNote(cid, date);
   const send = useSendNotes(cid, date);
   const toast = useToast();
+  const navigate = useNavigate();
   const [sheet, setSheet] = useState(false);
   const [, setSentCount] = useState<number | null>(null);
   const [peek, setPeek] = useState(0); /* 보내기 시트에서 넘겨 보는 아이 */
@@ -476,7 +499,9 @@ function Review({ notes }: { notes: DailyNote[] }) {
   const passed = notes.filter((n) => n.status === "draft" || n.status === "ready");
   const checked = passed.filter(hasChild).length;
   const noRecord = passed.length - checked;
-  const cleanChecked = clean.filter(hasChild).length;
+  /* AI가 한 일(실제 상태 수로만): 자료 AI가 쓴 초안 = 아이 줄이 있는 알림장, 검사 AI가 다시 쓰게 한 뒤에도 남은 문제 = return_limit */
+  const aiWritten = notes.filter(hasChild).length;
+  const returnLeft = notes.filter((n) => n.open_checks.some((k) => k.kind === "return_limit")).length;
 
   /* 한꺼번에 확인하는 API가 없어서 아이마다 PATCH를 차례로 부른다 */
   const cleanLock = useRef(false); /* 한 번에 확인을 두 번 눌러도 알림장마다 확인은 한 번만 보낸다 */
@@ -552,7 +577,7 @@ function Review({ notes }: { notes: DailyNote[] }) {
           <span className="flex items-baseline gap-2">
             <b className="text-headline font-semibold">{names[n.child_id] ?? "아이"}</b>
             {!(allSent && n.status === "sent") && <span className={`text-caption font-bold ${st.cls}`}>{st.label}</span>}
-            {n.supplies_checked_at && <span className="shrink-0 text-caption font-bold text-ok">준비물 챙김</span>}
+            {n.supplies_checked_at && <span className="shrink-0 text-caption font-bold text-accent">준비물 챙김</span>}
           </span>
           <span className="block truncate text-footnote text-ink2">{sub}</span>
         </Link>
@@ -569,21 +594,61 @@ function Review({ notes }: { notes: DailyNote[] }) {
     );
   };
 
+  /* 먼저 확인할 아이 줄: 무엇이 문제인지(problem) 크게, 할 일(action)은 아래, 누가 짚었는지(검사 AI 또는 보호자 요청) 칩으로 */
+  const flaggedRow = (n: DailyNote, i: number) => {
+    const first = n.open_checks[0];
+    const care = first && (first.item_key === "medication" || first.item_key === "pickup");
+    return (
+      <li key={n.id} style={{ "--i": Math.min(i, 8) } as React.CSSProperties} className="m-enter [&+&]:border-t [&+&]:border-sep">
+        <Link to={`/teacher/notes/${n.id}`} className="flex items-start gap-3 px-3 py-3 active:bg-g">
+          <TeacherAvatar name={names[n.child_id] ?? "?"} photo={photos[n.child_id]} />
+          <span className="min-w-0 flex-1">
+            <span className="flex flex-wrap items-center gap-1.5">
+              <b className="text-callout">{names[n.child_id] ?? "아이"}</b>
+              {/* 5-가: '누가 짚었나' 배지는 한 모양(회색 + 아이콘) */}
+              <span className="inline-flex h-5 shrink-0 items-center gap-1 rounded-[6px] bg-g pl-1 pr-1.5 text-caption font-bold text-ink2">
+                {care ? <Icon name={first.item_key === "pickup" ? "handover" : "medication"} className="size-3.5" /> : <SymbolMark motion="blink2" className="size-3.5" />}
+                {care ? (first.item_key === "pickup" ? "귀가 요청" : "투약 요청") : "검사 AI"}
+              </span>
+              {n.open_checks.length > 1 && <span className="text-caption font-bold text-ink2">외 {n.open_checks.length - 1}건</span>}
+            </span>
+            <span className="mt-0.5 block truncate text-callout font-semibold text-ink">{first ? checkTitle(first) : "확인이 필요해요"}</span>
+          </span>
+          <span className="mt-1 inline-flex shrink-0 items-center gap-0.5 text-footnote font-semibold text-accent">확인<Icon name="chevR" className="size-4" /></span>
+        </Link>
+      </li>
+    );
+  };
+
   /* 발송 완료 문구의 앨범 문장은 오늘 가정에 보낸 사진이 없을 때만(이미 보냈으면 틀린 말) */
   const photosPublished = (useClassPhotos(cid, date).day.data?.items ?? []).some((p) => p.status === "published");
   const peekNote = notes[Math.min(peek, notes.length - 1)];
   return (
-    <Frame title="알림장 확인" step={allSent ? 5 : notReady ? 3 : 4} stage={allSent ? "sent" : "review"}>
-      {/* AI → 선생님 넘김 (기초규칙 7.18 ④, 4B): 검사 AI가 넘긴 결과를 숫자 세 칸으로. 상태 수는 서버 값 그대로 */}
+    <Frame title="알림장 확인" step={allSent ? 5 : notReady ? 3 : 4} stage={allSent ? "sent" : "review"} head={allSent ? { back: () => navigate("/teacher/home") } : {
+      back: () => navigate("/teacher/home"),
+      /* 보내려면 확인 전 모두(짚은 아이 + 훑어볼 아이)를 확인해야 한다(서버 NOTE_BATCH_BLOCKED). 제목과 아래 고정 칸이 같은 수를 말하게 */
+      /* 12/07 성주: '확인해야 할 아이가 N명 있어요'처럼 직관적으로. 나머지 훑어볼 아이 수는 설명 줄에 */
+      text: c.needs_check ? <>확인해야 할 아이가{"\n"}<Hl>{c.needs_check}명</Hl> 있어요</> : notReady ? <><Hl>{notReady}명</Hl>을 훑어보고{"\n"}확인해 주세요</> : <>모두 확인했어요{"\n"}이제 보낼 수 있어요</>,
+      on: "blink",
+    }}>
+      {/* 12/07 제안: AI가 한 일을 자료 AI → 검사 AI 순서로 실제 수와 함께, 21명을 한 막대로(검사 통과 · 반 활동만 · 확인 필요, 합이 전체) */}
       {!allSent && (
-        <section className="mt-4 rounded-lg bg-card p-3 shadow-card">
-          <AiLine who="검사 AI" motion="blink">{c.needs_check ? "검사를 마쳤어요. 확인이 필요한 아이를 먼저 봐 주세요." : "검사를 마쳤어요."}</AiLine>
-          <div className="mt-2.5 grid grid-cols-3 gap-1.5 text-footnote">
-            <div className="rounded-md bg-g px-2.5 py-2 text-ink2"><b className="block text-title2 tabular-nums text-ink">{checked}</b>검사 마침</div>
-            <div className={`rounded-md px-2.5 py-2 ${c.needs_check ? "bg-tint text-accent-ink" : "bg-g text-ink2"}`}><b className={`block text-title2 tabular-nums ${c.needs_check ? "text-accent-ink" : "text-ink"}`}>{c.needs_check}</b>확인 필요</div>
-            <div className="rounded-md bg-g px-2.5 py-2 text-ink2"><b className="block text-title2 tabular-nums text-ink">{noRecord}</b>기록 없음</div>
+        <section className="mt-4 rounded-lg bg-card p-3.5 shadow-card">
+          <div className="grid gap-2.5">
+            <AiLine who="자료 AI" motion="blink">{aiWritten}명의 초안을 썼어요.</AiLine>
+            <AiLine who="검사 AI" motion="blink">{checked}건 통과, {c.needs_check}건은 확인이 필요해요.{returnLeft ? ` (${returnLeft}건은 다시 써도 남음)` : ""}</AiLine>
           </div>
-          {c.ready > 0 && <p className="mt-2 text-footnote text-ink2">확인함 <b className="tabular-nums text-ink">{c.ready}</b>명 · 남은 <b className="tabular-nums text-ink">{notReady}</b>명</p>}
+          <div className="mt-3 flex h-2.5 overflow-hidden rounded-full bg-g" aria-hidden>
+            <span className="h-full bg-accent/35" style={{ width: `${(checked / notes.length) * 100}%` }} />
+            <span className="h-full bg-line" style={{ width: `${(noRecord / notes.length) * 100}%` }} />
+            <span className="h-full bg-accent" style={{ width: `${(c.needs_check / notes.length) * 100}%` }} />
+          </div>
+          <p className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-footnote text-ink2">
+            <span className="inline-flex items-center gap-1"><i className="size-2 rounded-full bg-accent/35" />검사 통과 <b className="tabular-nums text-ink">{checked}</b></span>
+            <span className="inline-flex items-center gap-1"><i className="size-2 rounded-full bg-line" />반 활동만 <b className="tabular-nums text-ink">{noRecord}</b></span>
+            <span className="inline-flex items-center gap-1"><i className="size-2 rounded-full bg-accent" />확인 필요 <b className="tabular-nums text-ink">{c.needs_check}</b></span>
+          </p>
+          {c.ready > 0 && <p className="mt-1 text-footnote text-ink2">확인함 <b className="tabular-nums text-ink">{c.ready}</b>명 · 남은 <b className="tabular-nums text-ink">{notReady}</b>명</p>}
         </section>
       )}
 
@@ -613,13 +678,13 @@ function Review({ notes }: { notes: DailyNote[] }) {
       {!allSent && flagged.length > 0 && (
         <>
           <Label right={`${flagged.length}명`}>먼저 확인할 아이</Label>
-          <ul className="overflow-hidden rounded-2xl bg-card shadow-card">{flagged.map((n, i) => row(n, n.open_checks.map(checkTitle).join(" · "), undefined, i))}</ul>
+          <ul className="overflow-hidden rounded-2xl bg-card shadow-card">{flagged.map((n, i) => flaggedRow(n, i))}</ul>
         </>
       )}
 
       {!allSent && clean.length > 0 && (
         <>
-          <Label right={`검사 마침 ${cleanChecked} · 기록 없음 ${clean.length - cleanChecked}`}>확인 전 {clean.length}명</Label>
+          <Label>훑어보고 확인</Label>
           <section className="rounded-2xl bg-card p-3 shadow-card">
             <div className="flex items-center gap-2.5">
               {/* 이름표가 두 글자라 겹치면 읽히지 않아서 나란히 둔다(12/07) */}
@@ -647,29 +712,51 @@ function Review({ notes }: { notes: DailyNote[] }) {
         <button type="button" onClick={() => setRegenSheet(true)} className="mx-auto mt-6 block text-footnote font-semibold text-ink2 underline underline-offset-2">초안이 이상하면 다시 만들기</button>
       )}
 
-      {allSent && (
-        <section className="mt-4 flex gap-3 rounded-lg bg-card p-3.5 shadow-card">
-          <span className="m-pop-now grid size-9 shrink-0 place-items-center rounded-full bg-ok-tint text-ok"><Icon name="check" className="size-5" /></span>
-          <div className="min-w-0">
-            {/* 12/07 성주 문구. 앨범 문장은 오늘 가정에 보낸 사진이 없을 때만(이미 보냈으면 틀린 말이라서) */}
-            <b className="block text-headline">알림장을 가정에 보냈어요</b>
-            <p className="mt-0.5 text-footnote text-ink2">홈의 오늘의 알림장에서 언제든 다시 볼 수 있어요.{photosPublished ? "" : " 아이별 사진 앨범은 아직 공개하지 않았어요."}</p>
-          </div>
-        </section>
-      )}
-      {allSent && SHOW_OPTIONAL_FEATURES && (
-        <Link to="/teacher/photos?send=1" className="mt-2 flex items-center justify-between rounded-lg bg-card px-3.5 py-3 shadow-card">
-          <span>
-            <b className="block text-callout text-accent-ink">아이 사진 따로 보내기</b>
-            <span className="text-footnote text-ink2">오늘 정리한 사진은 사진 화면에서 아이마다 따로 보내요</span>
-          </span>
-          <Icon name="chevR" className="size-4 text-ink2" />
-        </Link>
-      )}
+      {/* 12/07 제안: 완료를 크게 · 보호자가 받은 모습 바로 · 다음 할 일 버튼 · 보낸 목록은 접기 */}
       {allSent && (
         <>
-          <Label right={`${c.sent}명`}>보냈어요</Label>
-          <ul className="overflow-hidden rounded-2xl bg-card shadow-card">{notes.map((n, i) => row(n, n.content.items.find((x) => x.key === "child")?.value ?? "반 활동만 들어갔어요", undefined, i))}</ul>
+          <section className="mt-4 grid justify-items-center gap-1.5 rounded-lg bg-card px-5 py-6 text-center shadow-card">
+            <span className="relative mb-2">
+              <SymbolMark motion="blink" className="size-20" />
+              <span className="m-pop-now absolute -bottom-1 -right-1.5 grid size-8 place-items-center rounded-full bg-accent text-white ring-[3px] ring-card"><Icon name="check" className="size-5" /></span>
+            </span>
+            <b className="font-display text-title2">알림장을 가정에 보냈어요</b>
+            <p className="max-w-[300px] text-footnote text-ink2 text-pretty">홈의 오늘의 알림장에서 언제든 다시 볼 수 있어요.{photosPublished ? "" : " 아이별 사진 앨범은 아직 공개하지 않았어요."}</p>
+          </section>
+          {peekNote && (
+            <>
+              <Label right={
+                <span className="flex items-center gap-1">
+                  <button type="button" aria-label="앞 아이" disabled={peek === 0} onClick={() => setPeek((v) => Math.max(0, v - 1))} className="grid size-9 place-items-center rounded-md text-ink disabled:opacity-30 active:bg-fill"><Icon name="chevL" className="size-4" /></button>
+                  <span className="tabular-nums">{peek + 1} / {notes.length}</span>
+                  <button type="button" aria-label="다음 아이" disabled={peek >= notes.length - 1} onClick={() => setPeek((v) => Math.min(notes.length - 1, v + 1))} className="grid size-9 place-items-center rounded-md text-ink disabled:opacity-30 active:bg-fill"><Icon name="chevR" className="size-4" /></button>
+                </span>
+              }>보호자가 받은 모습</Label>
+              <Link key={peekNote.id} to={`/teacher/notes/${peekNote.id}`} className="m-fade block rounded-lg bg-card p-3 shadow-card">
+                <p className="mb-2 text-footnote font-semibold text-ink2">{nameI(names[peekNote.child_id] ?? "아이")} 보호자</p>
+                <NotePhotos photos={peekNote.photos} />
+                <ul className="mt-2 grid gap-2">
+                  {peekNote.content.items.filter((it) => it.value.trim()).slice(0, 4).map((it, k) => (
+                    <li key={k} className="text-callout">
+                      <b className="block text-footnote text-ink2">{it.key === "child" ? `${nameI(names[peekNote.child_id] ?? "아이")}는` : itemLabel(it)}</b>
+                      <span className="line-clamp-2">{noMd(it.value)}</span>
+                    </li>
+                  ))}
+                </ul>
+              </Link>
+            </>
+          )}
+          {/* 3o3식 완료: 다음 할 일 두 버튼(아이 사진 따로 보내기 · 홈으로) */}
+          <Dock>
+            <div className={`grid gap-2 ${SHOW_OPTIONAL_FEATURES ? "grid-cols-2" : ""}`}>
+              {SHOW_OPTIONAL_FEATURES && <SubButton tone="tint" className="h-[52px]" onClick={() => navigate("/teacher/photos?send=1")}>아이 사진 따로 보내기</SubButton>}
+              <PrimaryButton onClick={() => navigate("/teacher/home")}>홈으로</PrimaryButton>
+            </div>
+          </Dock>
+          <details className="mt-4 rounded-lg bg-card shadow-card">
+            <summary className="flex min-h-12 cursor-pointer items-center justify-between px-3.5 text-callout font-semibold">보낸 알림장 {c.sent}명 보기<Icon name="chevR" className="size-4 text-ink2" /></summary>
+            <ul className="border-t border-sep">{notes.map((n, i) => row(n, n.content.items.find((x) => x.key === "child")?.value ?? "반 활동만 들어갔어요", undefined, i))}</ul>
+          </details>
         </>
       )}
 

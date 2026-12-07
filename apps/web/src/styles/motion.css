@@ -51,3 +51,7 @@
 .m-pop-now { animation: y-pop .42s var(--ease-move) both }
 /* 단계 막대가 채워지는 순간 */
 .m-fill { transform-origin: left center; animation: y-fill .6s var(--ease-out) .12s both }
+
+/* 만드는 중 보라 칸: 숨 쉬듯 천천히 빛남(12/07). 서버 상태와 관계없는 단계 연출은 하지 않는다 */
+@keyframes y-breathe-glow { 0%,100% { box-shadow: 0 0 0 0 rgba(90,79,216,0) } 50% { box-shadow: 0 0 0 6px rgba(90,79,216,.14) } }
+.m-breathe { animation: y-breathe-glow 2.6s ease-in-out infinite }

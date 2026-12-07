@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from "react";
 import { PrimaryButton, SubButton } from "@/components/Dock";
 import { Sheet } from "@/components/Sheet";
 import type { RecordEntry } from "./store";
-import { EvidenceChip } from "@/components/AiNote";
 
 const QUICK = ["점심 다 먹음", "점심 반 남김", "낮잠 짧음", "친구 도와줌", "블록놀이 집중", "컨디션 좋음"];
 /** 빠른 버튼 묶음. 화면이 오늘 식단·행사·시간대와 자주 쓴 기록으로 채워 준다. 없으면 기본 6개 */
@@ -64,7 +63,6 @@ export function RecordSheet({ name, entries, open, onClose, onSave, onRemove, on
           {g.title && (
             <span className="flex flex-wrap items-center gap-1.5">
               <span className="text-caption font-bold text-ink2">{g.title}</span>
-              {g.sources?.map((s) => <EvidenceChip key={s}>{s}</EvidenceChip>)}
             </span>
           )}
           <div className="flex flex-wrap gap-2" role="group" aria-label={g.title || "빠른 기록"}>

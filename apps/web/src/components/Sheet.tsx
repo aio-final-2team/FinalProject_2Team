@@ -10,7 +10,7 @@ const SPRING = { type: "spring", bounce: 0, duration: 0.45 } as const;
  * 시트가 열려 있는 동안 브라우저 뒤로가기(안드로이드 뒤로 버튼)는 화면을 나가지 않고 시트만 닫는다.
  */
 /** full: 사진 크게 보기처럼 자세히 봐야 하는 내용은 화면 전체로 연다(12/07 성주). 위쪽에 제목과 [닫기] */
-export function Sheet({ open, onClose, title, children, full = false }: { open: boolean; onClose: () => void; title: string; children: ReactNode; full?: boolean }) {
+export function Sheet({ open, onClose, title, children, full = false, left, right }: { open: boolean; onClose: () => void; title: string; children: ReactNode; full?: boolean; /** full 머리의 왼쪽·오른쪽 버튼(예: 취소 · 저장). 없으면 오른쪽 [닫기] */ left?: ReactNode; right?: ReactNode }) {
   const reduce = useReducedMotion();
   const titleId = useId();
   const closeRef = useRef(onClose);
@@ -65,10 +65,18 @@ export function Sheet({ open, onClose, title, children, full = false }: { open: 
             }}
           >
             {full ? (
-              <div className="flex min-h-11 shrink-0 items-center justify-between gap-2">
-                <h2 id={titleId} className="text-head font-bold tracking-tight">{title}</h2>
-                <button type="button" onClick={onClose} className="-mr-2 inline-flex min-h-11 items-center px-2 text-body font-medium text-accent active:opacity-70">닫기</button>
-              </div>
+              left || right ? (
+                <div className="grid min-h-11 shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-2">
+                  <span className="justify-self-start">{left}</span>
+                  <h2 id={titleId} className="text-headline font-bold tracking-tight">{title}</h2>
+                  <span className="justify-self-end">{right}</span>
+                </div>
+              ) : (
+                <div className="flex min-h-11 shrink-0 items-center justify-between gap-2">
+                  <h2 id={titleId} className="text-head font-bold tracking-tight">{title}</h2>
+                  <button type="button" onClick={onClose} className="-mr-2 inline-flex min-h-11 items-center px-2 text-body font-medium text-accent active:opacity-70">닫기</button>
+                </div>
+              )
             ) : (
               <>
                 <div className="mx-auto mb-1 h-[5px] w-9 cursor-grab rounded-full bg-fill2" />

@@ -12,7 +12,7 @@ const MAX_SUGGEST = 10;
 const TYPES = ["image/jpeg", "image/png", "image/webp"];
 
 /** 오늘 모인 사진: 정리된 사진은 활동 찾기에 자동 사용하고 교사는 대표 1장만 고른다. */
-export function PhotosCard({ cid, date, picked, onPick, cover, onCover, families }: { cid: string; date: string; picked: string[]; onPick: (ids: string[]) => void; cover?: string | null; onCover?: (id: string | null) => void; families?: number }) {
+export function PhotosCard({ cid, date, picked, onPick, cover, onCover, families, hideHead = false }: { cid: string; date: string; picked: string[]; onPick: (ids: string[]) => void; cover?: string | null; onCover?: (id: string | null) => void; families?: number; hideHead?: boolean }) {
   const { day, upload } = useClassPhotos(cid, date);
   const [msg, setMsg] = useState("");
   const [view, setView] = useState<string | null>(null);
@@ -20,8 +20,6 @@ export function PhotosCard({ cid, date, picked, onPick, cover, onCover, families
   const usable = items.filter((p) => p.status === "ready" || p.status === "published");
   const processing = items.filter((p) => p.status === "processing").length;
   const blurry = items.filter((p) => p.status === "blurry").length;
-  /* 사진 정리가 아이별로 나눈 결과(서버 children). 분류된 아이 수만 말한다 */
-  const sorted = (day.data?.children ?? []).filter((c) => c.photo_ids.length).length;
 
   /* 활동 찾기는 정리가 끝난 사진 최대 10장을 자동으로 쓴다. */
   const auto = usable.slice(0, MAX_SUGGEST).map((p) => p.id);
@@ -55,7 +53,7 @@ export function PhotosCard({ cid, date, picked, onPick, cover, onCover, families
   );
 
   return (
-    <StepCard id="step-photos" title={items.length ? "오늘 모인 사진" : "오늘 사진"} sub={items.length ? (onCover ? `대표 사진 1장을 눌러 골라요. 정리된 사진은 활동 찾기에 자동으로 써요. 대표 사진은 ${families ? `${families}가정 ` : "모든 가정 "}알림장 맨 위에 같이 가요.` : "하루 동안 올린 사진이에요. 다시 올리지 않아도 돼요.") : "오늘 올린 사진이 없어요. 여기서 올리거나, 사진 없이 활동을 적어도 돼요."}>
+    <StepCard id="step-photos" hideHead={hideHead && items.length > 0} title={items.length ? "오늘 모인 사진" : "오늘 사진"} sub={items.length ? (onCover ? `대표 사진 1장을 눌러 골라요. 정리된 사진은 활동 찾기에 자동으로 써요. 대표 사진은 ${families ? `${families}가정 ` : "모든 가정 "}알림장 맨 위에 같이 가요.` : "하루 동안 올린 사진이에요. 다시 올리지 않아도 돼요.") : "오늘 올린 사진이 없어요. 여기서 올리거나, 사진 없이 활동을 적어도 돼요."}>
       {day.isError ? (
         <QueryErrorInline onRetry={() => void day.refetch()} text="사진을 불러오지 못했어요. 사진 없이 직접 적어도 돼요." />
       ) : items.length === 0 && !day.isLoading ? (
@@ -95,8 +93,9 @@ export function PhotosCard({ cid, date, picked, onPick, cover, onCover, families
             <AddPhotoTile input={input} busy={upload.isPending} />
           </ul>
           {/* 사진 정리 AI 줄 + 확인할 곳을 문장 바로 뒤에(12/07 성주) */}
-          {sorted > 0 && (
-            <AiLine who="사진 정리 AI" className="mt-2.5">사진 속 아이 {sorted}명을 분류했어요.</AiLine>
+          {/* 12/07 성주 2-가: 활동 사진에서 이미 걸러 준 결과를 알림장에 맞게(흐린 사진 수·정리된 사진 수는 서버 사진 상태 그대로) */}
+          {usable.length > 0 && (
+            <AiLine who="사진 정리 AI" className="mt-2.5">{blurry > 0 ? `흐린 사진 ${blurry}장은 빼고 ${usable.length}장을 쓸게요.` : `사진 ${usable.length}장을 쓸게요.`}</AiLine>
           )}
           {/* 상태는 색 글자만, 할 수 있는 일은 파란 글자 버튼(높이 44)으로 한 줄에(12/07 통일) */}
           {(processing > 0 || blurry > 0) && <div className="mt-1.5 flex flex-wrap items-center gap-x-4">
