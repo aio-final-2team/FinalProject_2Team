@@ -2,10 +2,11 @@ import { useEffect, useRef, useState } from "react";
 import { PrimaryButton, SubButton } from "@/components/Dock";
 import { Sheet } from "@/components/Sheet";
 import type { RecordEntry } from "./store";
+import { EvidenceChip } from "@/components/AiNote";
 
 const QUICK = ["점심 다 먹음", "점심 반 남김", "낮잠 짧음", "친구 도와줌", "블록놀이 집중", "컨디션 좋음"];
 /** 빠른 버튼 묶음. 화면이 오늘 식단·행사·시간대와 자주 쓴 기록으로 채워 준다. 없으면 기본 6개 */
-export type QuickGroup = { title: string; items: string[] };
+export type QuickGroup = { title: string; items: string[]; /** 이 묶음을 고른 근거(버터 칩). 화면 코드가 고른 것이라 AI라고 부르지 않는다(12/07 성주) */ sources?: string[] };
 
 /** 저장하지 않고 닫은 글을 아이 이름별로 기억한다. 저장하면 지운다 */
 const unsaved = new Map<string, { picked: string[]; text: string }>();
@@ -60,7 +61,12 @@ export function RecordSheet({ name, entries, open, onClose, onSave, onRemove, on
       )}
       {(groups?.length ? groups : [{ title: "", items: QUICK }]).map((g) => (
         <div key={g.title || "기본"} className="grid gap-1.5">
-          {g.title && <span className="text-caption font-bold text-ink2">{g.title}</span>}
+          {g.title && (
+            <span className="flex flex-wrap items-center gap-1.5">
+              <span className="text-caption font-bold text-ink2">{g.title}</span>
+              {g.sources?.map((s) => <EvidenceChip key={s}>{s}</EvidenceChip>)}
+            </span>
+          )}
           <div className="flex flex-wrap gap-2" role="group" aria-label={g.title || "빠른 기록"}>
             {g.items.map((q) => {
               const on = picked.includes(q);

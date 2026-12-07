@@ -31,7 +31,7 @@ export function RecordsPage() {
   const { records, addMany, edit, remove, query: recordsQ } = useRecords(cid, date);
   const notes = useNotes(cid, date);
   const nav = useNavigate();
-  const groups = useQuickGroups(cid, date);
+  const groups = useQuickGroups(cid, date, (kids.data ?? []).map((k) => k.display_name));
   const toast = useToast();
   const [open, setOpen] = useState<string | null>(null);
   const recordedKids = useMemo(() => (kids.data ?? []).filter((k) => records[k.id]?.length), [kids.data, records]);
@@ -65,7 +65,7 @@ export function RecordsPage() {
         <div className="mt-2 flex gap-[3px]" aria-hidden>
           {all.map((k, i) => <i key={k.id} className={`h-1.5 flex-1 rounded-full ${i < recordedKids.length ? "bg-[var(--home-mint,#6fcfb0)]" : "bg-fill"}`} />)}
         </div>
-        <p className="mt-2 text-caption text-ink2">필요한 아이만 기록해도 돼요. 보호자에게 바로 보이지 않아요.</p>
+        <p className="mt-2 text-caption text-ink2">관찰 기록은 알림장 초안을 만들 때 아이별 내용으로 반영돼요. 보호자에게 바로 보이지 않아요.</p>
       </div>
 
 
@@ -94,7 +94,6 @@ export function RecordsPage() {
         </section>
       )}
 
-      <p className="mt-6 px-1 text-footnote text-ink2">관찰 기록은 알림장 초안을 만들 때 아이별 내용으로 반영돼요.</p>
       {recordsQ.isError && <p role="alert" className="mt-1 px-1 text-caption text-danger">오늘 기록을 불러오지 못했어요. 새로고침해 주세요.</p>}
 
       {shownKid && <RecordSheet key={shownKid.id} open={!!openKid} name={shownKid.display_name} entries={records[shownKid.id] ?? []} onClose={() => setOpen(null)} groups={groups} mates={all.map((k) => ({ id: k.id, name: k.display_name }))} selfId={shownKid.id} onSave={(t, withIds) => { const ids = [shownKid.id, ...withIds]; void addMany(ids, t).then((n) => n && afterSave(n, ids.length > 1 ? `${n}명` : shownKid.display_name)); }} onEdit={(i, t) => void edit(shownKid.id, i, t).then(() => toast({ kind: "ok", title: "기록을 고쳤어요" }))} onRemove={(i) => remove(shownKid.id, i)} />}
@@ -113,7 +112,7 @@ const addDays = (d: string, n: number) => {
  * 빠른 기록 버튼(12/02 흐름 다듬기 2C). 위에 '오늘'(원 일정 행사·식단·시간대), 아래에 '자주 쓴 기록'(최근 7일 내 기록에서 많이 쓴 것).
  * 새 API 없이 원 일정 API·식단표 자료·기록 API(날짜별)를 읽는다. 지금 시간에 맞는 칩이 앞에 온다.
  */
-function useQuickGroups(cid: string | undefined, date: string): QuickGroup[] {
+function useQuickGroups(cid: string | undefined, date: string, names: string[] = []): QuickGroup[] {
   const cal = useCalendar(date, date).data ?? [];
   const meal = useNextMeal(date).data;
   const days = Array.from({ length: 7 }, (_, i) => addDays(date, -(i + 1)));
@@ -134,9 +133,16 @@ function useQuickGroups(cid: string | undefined, date: string): QuickGroup[] {
   const today = hour < 11 ? [...events, ...food] : hour < 14 ? [...food, ...events] : [...afternoon, ...food, ...events];
   const counts = new Map<string, number>();
   past.forEach((q) => (q.data ?? []).forEach((r) => r.body.split(", ").forEach((t) => { const k = t.trim(); if (k && k.length <= 20) counts.set(k, (counts.get(k) ?? 0) + 1); })));
-  const often = [...counts.entries()].sort((a, b) => b[1] - a[1]).map(([k]) => k).filter((k) => !today.includes(k)).slice(0, 6);
+  /* 반 전체 기록에서 오므로, 우리 반 아이 이름이 들어간 말은 다른 아이 시트에 추천하지 않는다(12/07 성주) */
+  const often = [...counts.entries()].sort((a, b) => b[1] - a[1]).map(([k]) => k).filter((k) => !today.includes(k) && !names.some((n) => n && k.includes(n))).slice(0, 6);
   const out: QuickGroup[] = [];
-  if (today.length) out.push({ title: "오늘", items: [...new Set(today)].slice(0, 5) });
-  if (often.length) out.push({ title: "자주 쓴 기록", items: often });
+  /* 근거 칩: 실제로 쓰인 것만 */
+  const todayItems = [...new Set(today)].slice(0, 5);
+  const usedAfternoon = hour >= 14 && todayItems.some((x) => afternoon.includes(x) && x !== "간식 잘 먹음");
+  const usedMeal = todayItems.some((x) => food.includes(x) || x === "간식 잘 먹음");
+  const usedEvent = todayItems.some((x) => events.includes(x));
+  const todaySources = [usedEvent && "원 일정", usedMeal && "식단표", usedAfternoon && "지금 시간"].filter(Boolean) as string[];
+  if (todayItems.length) out.push({ title: "오늘", items: todayItems, sources: todaySources });
+  if (often.length) out.push({ title: "자주 쓴 기록", items: often, sources: ["최근 7일 반 기록"] });
   return out;
 }

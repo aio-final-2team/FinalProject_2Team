@@ -3,10 +3,8 @@ import { useClassPhotos } from "@/api/classPhotos";
 import { AuthPhoto } from "@/components/AuthPhoto";
 import { Icon } from "@/components/Icon";
 import { Sheet } from "@/components/Sheet";
-import { SubButton } from "@/components/Dock";
 import { QueryErrorInline } from "./QueryErrorInline";
-import { FaceSheet } from "./FaceSheet";
-import { AddPhotoTile, InlineAction, Pill, StepCard } from "./ui";
+import { AddPhotoTile, Pill, StepCard } from "./ui";
 import { AiLine } from "@/components/AiNote";
 
 const MAX_FILES = 20;
@@ -17,14 +15,11 @@ const TYPES = ["image/jpeg", "image/png", "image/webp"];
 export function PhotosCard({ cid, date, picked, onPick, cover, onCover, families }: { cid: string; date: string; picked: string[]; onPick: (ids: string[]) => void; cover?: string | null; onCover?: (id: string | null) => void; families?: number }) {
   const { day, upload } = useClassPhotos(cid, date);
   const [msg, setMsg] = useState("");
-  const [sheet, setSheet] = useState(false);
   const [view, setView] = useState<string | null>(null);
   const items = (day.data?.items ?? []).filter((p) => p.status !== "removed");
   const usable = items.filter((p) => p.status === "ready" || p.status === "published");
   const processing = items.filter((p) => p.status === "processing").length;
   const blurry = items.filter((p) => p.status === "blurry").length;
-  const review = day.data?.review ?? [];
-  const reviewPhotos = new Set(review.map((r) => r.photo_id));
   /* 사진 정리가 아이별로 나눈 결과(서버 children). 분류된 아이 수만 말한다 */
   const sorted = (day.data?.children ?? []).filter((c) => c.photo_ids.length).length;
 
@@ -75,7 +70,8 @@ export function PhotosCard({ cid, date, picked, onPick, cover, onCover, families
           <ul className="grid grid-cols-3 gap-1.5" aria-label="오늘 올린 사진">
             {items.map((p) => {
               /* 대표 사진은 정리가 끝났고 확인할 얼굴이 없는 사진만(12/04 성주: 오늘 모인 사진에서 맨 처음 고른다) */
-              const coverOk = (p.status === "ready" || p.status === "published") && !reviewPhotos.has(p.id);
+              /* 알림장은 얼굴을 쓰지 않는다(팀 계약). 대표는 정리가 끝난 사진이면 고를 수 있고, 흐린 사진만 뺀다(12/07 성주) */
+              const coverOk = p.status === "ready" || p.status === "published";
               const isCover = cover === p.id;
               return (
                 <li key={p.id} className="relative">
@@ -83,8 +79,8 @@ export function PhotosCard({ cid, date, picked, onPick, cover, onCover, families
                     type="button"
                     onClick={() => (onCover && coverOk ? onCover(isCover ? null : p.id) : setView(p.id))}
                     aria-pressed={onCover && coverOk ? isCover : undefined}
-                    aria-label={onCover && coverOk ? (isCover ? "대표 사진, 누르면 뺍니다" : "대표 사진으로 고르기") : `${p.status === "processing" ? "정리 중인 사진" : p.status === "blurry" ? "흐린 사진" : "확인할 얼굴이 있는 사진"} 크게 보기`}
-                    className={`relative block aspect-square w-full overflow-hidden rounded-xl transition-[transform,box-shadow] duration-200 active:scale-[.97] ${isCover ? "ring-[3px] ring-inset ring-accent" : reviewPhotos.has(p.id) ? "outline outline-2 -outline-offset-2 outline-lav" : ""}`}
+                    aria-label={onCover && coverOk ? (isCover ? "대표 사진, 누르면 뺍니다" : "대표 사진으로 고르기") : `${p.status === "processing" ? "정리 중인 사진" : p.status === "blurry" ? "흐린 사진" : "사진"} 크게 보기`}
+                    className={`relative block aspect-square w-full overflow-hidden rounded-xl transition-[transform,box-shadow] duration-200 active:scale-[.97] ${isCover ? "ring-[3px] ring-inset ring-accent" : ""}`}
                   >
                     <AuthPhoto photo={p} alt="" className={`size-full ${p.status === "blurry" ? "grayscale" : ""}`} />
                     {/* 대표로 고르는 순간 '대표' 표시가 튀어 오른다(나타날 때만, 기초규칙 5장) */}
@@ -100,13 +96,12 @@ export function PhotosCard({ cid, date, picked, onPick, cover, onCover, families
           </ul>
           {/* 사진 정리 AI 줄 + 확인할 곳을 문장 바로 뒤에(12/07 성주) */}
           {sorted > 0 && (
-            <AiLine who="사진 정리 AI" className="mt-2.5" action={review.length > 0 ? <InlineAction onClick={() => setSheet(true)}>확인할 얼굴 {review.length} ›</InlineAction> : undefined}>사진 속 아이 {sorted}명을 분류했어요. 선생님이 확인해 주세요.</AiLine>
+            <AiLine who="사진 정리 AI" className="mt-2.5">사진 속 아이 {sorted}명을 분류했어요.</AiLine>
           )}
           {/* 상태는 색 글자만, 할 수 있는 일은 파란 글자 버튼(높이 44)으로 한 줄에(12/07 통일) */}
-          {(processing > 0 || blurry > 0 || (review.length > 0 && sorted === 0)) && <div className="mt-1.5 flex flex-wrap items-center gap-x-4">
+          {(processing > 0 || blurry > 0) && <div className="mt-1.5 flex flex-wrap items-center gap-x-4">
             {processing > 0 && <Pill>정리 중 {processing}장</Pill>}
             {blurry > 0 && <Pill>흐린 사진 {blurry}장</Pill>}
-            {review.length > 0 && sorted === 0 && <Pill onClick={() => setSheet(true)}>확인할 얼굴 {review.length} ›</Pill>}
           </div>}
         </>
       )}
@@ -115,19 +110,13 @@ export function PhotosCard({ cid, date, picked, onPick, cover, onCover, families
           {msg}
         </p>
       )}
-      <FaceSheet cid={cid} date={date} open={sheet} onClose={() => setSheet(false)} />
       <Sheet open={!!viewing} onClose={() => setView(null)} title="사진 크게 보기">
         {viewing && (
           <>
             <AuthPhoto photo={viewing} alt="오늘 올린 사진" fit="contain" className="max-h-[52dvh] w-full rounded-2xl bg-g" />
             <p className="text-footnote text-ink2">
-              {viewing.status === "processing" ? "아이별로 정리하고 있어요." : viewing.status === "blurry" ? "흐린 사진이라 활동 찾기와 대표 사진에서 뺐어요." : reviewPhotos.has(viewing.id) ? "누구인지 확인할 얼굴이 있어요." : "정리된 사진이라 활동 찾기에 자동으로 써요."}
+              {viewing.status === "processing" ? "아이별로 정리하고 있어요." : viewing.status === "blurry" ? "흐린 사진이라 활동 찾기와 대표 사진에서 뺐어요." : "정리된 사진이라 활동 찾기에 자동으로 써요."}
             </p>
-            {reviewPhotos.has(viewing.id) && (
-              <SubButton tone="tint" className="h-11 w-full" onClick={() => { setView(null); setSheet(true); }}>
-                얼굴 확인하기
-              </SubButton>
-            )}
           </>
         )}
       </Sheet>

@@ -569,6 +569,8 @@ function Review({ notes }: { notes: DailyNote[] }) {
     );
   };
 
+  /* 발송 완료 문구의 앨범 문장은 오늘 가정에 보낸 사진이 없을 때만(이미 보냈으면 틀린 말) */
+  const photosPublished = (useClassPhotos(cid, date).day.data?.items ?? []).some((p) => p.status === "published");
   const peekNote = notes[Math.min(peek, notes.length - 1)];
   return (
     <Frame title="알림장 확인" step={allSent ? 5 : notReady ? 3 : 4} stage={allSent ? "sent" : "review"}>
@@ -651,12 +653,12 @@ function Review({ notes }: { notes: DailyNote[] }) {
           <div className="min-w-0">
             {/* 12/07 성주 문구. 앨범 문장은 오늘 가정에 보낸 사진이 없을 때만(이미 보냈으면 틀린 말이라서) */}
             <b className="block text-headline">알림장을 가정에 보냈어요</b>
-            <p className="mt-0.5 text-footnote text-ink2">보호자 홈의 ‘오늘 알림장’에서 언제든 다시 볼 수 있어요.</p>
+            <p className="mt-0.5 text-footnote text-ink2">홈의 오늘의 알림장에서 언제든 다시 볼 수 있어요.{photosPublished ? "" : " 아이별 사진 앨범은 아직 공개하지 않았어요."}</p>
           </div>
         </section>
       )}
       {allSent && SHOW_OPTIONAL_FEATURES && (
-        <Link to="/teacher/photos" className="mt-2 flex items-center justify-between rounded-lg bg-card px-3.5 py-3 shadow-card">
+        <Link to="/teacher/photos?send=1" className="mt-2 flex items-center justify-between rounded-lg bg-card px-3.5 py-3 shadow-card">
           <span>
             <b className="block text-callout text-accent-ink">아이 사진 따로 보내기</b>
             <span className="text-footnote text-ink2">오늘 정리한 사진은 사진 화면에서 아이마다 따로 보내요</span>
