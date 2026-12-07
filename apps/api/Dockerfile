@@ -37,6 +37,9 @@ COPY data/fixtures/virtual_photos/face_embeddings.json ./data/fixtures/virtual_p
 # 기동 시드(db.seeds.photos·mock)가 가상 원아 얼굴 기준(seed_gallery)을 만들 때 읽어요. 빠지면 API가 뜨지 않아요.
 COPY data/fixtures/virtual_photos/manifest.json ./data/fixtures/virtual_photos/manifest.json
 COPY data/fixtures/virtual_photos/faces ./data/fixtures/virtual_photos/faces
+# 지난 2주 가상 자료 시드(db.seeds.history)가 반 사진·소식 사진으로 써요. 모두 AI로 만든 가상 사진이에요.
+COPY data/fixtures/virtual_photos/scenes ./data/fixtures/virtual_photos/scenes
+COPY data/fixtures/virtual_photos/blurry ./data/fixtures/virtual_photos/blurry
 COPY apps/api/entrypoint.sh ./apps/api/entrypoint.sh
 
 EXPOSE 8000

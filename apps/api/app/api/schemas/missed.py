@@ -4,7 +4,8 @@ from datetime import datetime
 from typing import Literal
 from uuid import UUID
 
-from pydantic import BaseModel
+
+from app.api.schemas.base import BaseModel
 
 from app.api.schemas.calendar import CalendarItem
 

@@ -3,7 +3,9 @@
 from typing import Literal
 from uuid import UUID
 
-from pydantic import AwareDatetime, BaseModel, ConfigDict, model_validator
+from pydantic import AwareDatetime, ConfigDict, model_validator
+
+from app.api.schemas.base import BaseModel
 
 
 class BusyBlockIn(BaseModel):

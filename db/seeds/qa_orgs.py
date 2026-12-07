@@ -23,6 +23,7 @@ from db.seeds.memories import seed_memories
 from db.seeds.care_notes import seed_care_notes
 from db.seeds.consultations import seed_consultations
 from db.seeds.daily_records import seed_daily_records
+from db.seeds.history import photo_bytes, seed_history
 from db.seeds.photos import seed_photos
 
 # FK 자식부터. 요청의 source_note_id 때문에 requests를 daily_notes보다 먼저 지워요.
@@ -83,6 +84,8 @@ def template(connection):
         seed_demo(connection, write_media=False, signup_data=False)
         for seeder in (seed_documents, seed_memories, seed_care_notes, seed_consultations, seed_daily_records):
             seeder(connection)
+        # 지난 2주 자료는 되돌린 날 기준으로 새로 만들어요. 보호자 요청 날짜도 오늘에 맞춰요.
+        seed_history(connection, write_media=False, relative_requests=True)
         connection.execute(text("""UPDATE pg_temp.document_chunks q SET embedding=d.embedding,
             embedding_model=d.embedding_model, embedding_version=d.embedding_version
             FROM public.document_chunks d WHERE d.org_id=:demo AND d.content=q.content AND d.embedding IS NOT NULL
@@ -111,7 +114,8 @@ def populate(connection, org, source):
         if isinstance(value, UUID):
             return str(qa_id(tag, value))
         if isinstance(value, dict):
-            return {k: convert(v, k) for k, v in value.items()}
+            # 버스 도착 기록처럼 ID가 키인 값도 같이 바꿔요.
+            return {convert(k) if isinstance(k, str) else k: convert(v, k) for k, v in value.items()}
         if isinstance(value, list):
             return [convert(v) for v in value]
         if type(value) is int and (key == "id" or key.endswith("_id")):
@@ -120,7 +124,7 @@ def populate(connection, org, source):
             return UUID_PATTERN.sub(lambda match: str(qa_id(tag, match[0])), value)
         return value
 
-    password_hash = PasswordHasher().hash(settings.qa_password)
+    password_hash, fixed = PasswordHasher().hash(settings.qa_password), []
     for table in INSERT_ORDER:
         rows = []
         for original in source[table]:
@@ -135,12 +139,16 @@ def populate(connection, org, source):
             for key in ("client_request_id", "dedupe_key"):
                 if row.get(key):
                     row[key] = tag + ":" + row[key]
-            if table == "feed_photos":
-                data = seed.feed_photo(original["id"])
+            if table in ("feed_photos", "class_photos"):
+                data = photo_bytes(original["id"]) or seed.feed_photo(original["id"])
                 metadata = media.inspect(data)
                 row["storage_path"] = f"{row['id']}.{metadata['extension']}"
                 if not media.path(row["storage_path"]).is_file():
                     media.save(data, metadata, file_id=row["id"])
+            if table == "class_meetups" and row["fixed_slot_id"]:
+                # 모임과 확정 후보는 서로 참조해요. 열린 모임으로 넣고 후보를 넣은 뒤 확정해요.
+                fixed.append({"id": row["id"], "slot": row["fixed_slot_id"]})
+                row.update(status="open", fixed_slot_id=None)
             if table == "face_gallery" and original["source_face_id"] is None:
                 from uuid import uuid5, NAMESPACE_URL
                 row["id"] = str(uuid5(NAMESPACE_URL, f"{row['org_id']}:{row['child_id']}:{row['source']}"))
@@ -150,8 +158,14 @@ def populate(connection, org, source):
             connection.execute(text(f"INSERT INTO public.{table} OVERRIDING SYSTEM VALUE "
                 f"SELECT * FROM jsonb_populate_record(NULL::public.{table},CAST(:row AS jsonb)) "
                 f"{conflict}"), rows)
+        if table == "class_meetup_slots" and fixed:
+            connection.execute(text("UPDATE public.class_meetups SET status='fixed',fixed_slot_id=:slot WHERE id=:id"), fixed)
     photos(connection, org)
-    return {table: len(source[table]) for table in ("users", "children", "documents")}
+    # 가입·초대 중간 상태는 계정이 원 밖 표라 견본 복사 대신 원마다 직접 넣어요.
+    from db.seeds.signup_states import seed_signup_states
+    seed_signup_states(connection, org, password_hash)
+    return {table: connection.scalar(text(f"SELECT count(*) FROM public.{table} WHERE org_id=:org"),
+            {"org": qa_id(tag, seed.ORG)}) for table in ("users", "children", "documents")}
 
 
 def photos(connection, org):

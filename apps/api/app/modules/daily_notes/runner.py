@@ -133,8 +133,6 @@ def _validated(result, payload):
                 raise ValueError("확인 ID 중복")
             request_ids = {str(r["request_id"]) for r in child["requests"]}
             for line in content.items:
-                if line.key == "child" and not child["memo"].strip():
-                    raise ValueError("메모 없는 아이의 child 줄")
                 if line.source.type == "request" and str(line.source.request_id) not in request_ids:
                     raise ValueError("다른 아이의 요청 출처")
                 if line.source.type == "document" and (payload["menu"] is None or
@@ -142,6 +140,9 @@ def _validated(result, payload):
                     raise ValueError("입력에 없는 문서 출처")
             if any(c["request_id"] is not None and c["request_id"] not in request_ids for c in checks):
                 raise ValueError("다른 아이의 요청 확인")
+            # 출처·형식 검사를 모두 통과한 뒤 메모 없는 아이에게 덧붙인 줄만 뺀다.
+            if not child["memo"].strip():
+                content.items = [line for line in content.items if line.key != "child"]
             rows.append({"child_id": child["child_id"], "content": content.model_dump(mode="json", exclude_none=True),
                          "open_checks": checks})
         except (ValueError, KeyError, TypeError):

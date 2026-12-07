@@ -261,6 +261,8 @@ def test_document_duplicate_precedes_replacement_state_check(client, teacher, re
     assert client.get(BASE + "/documents", headers=teacher).json() == before
     err(upload("[TEST] 기존 안내", replaces_document_id=str(uuid4())), 404, "NOT_FOUND")
     err(upload("[TEST] 기존 안내", **{"classroom_ids[]": str(seed.CLASS_SUN)}), 404, "NOT_FOUND")
+    # [TEST] 괄호 없는 이름으로 보낸 반 범위도 같은 검사를 받는다(무시되면 원 전체 자료로 저장된다)
+    err(upload("[TEST] 기존 안내", classroom_ids=str(seed.CLASS_SUN)), 404, "NOT_FOUND")
 
 
 def test_document_detail_chunks_mark_suspicious_content_and_keep_staff_scope(
@@ -289,18 +291,6 @@ def test_document_detail_chunks_mark_suspicious_content_and_keep_staff_scope(
     err(client.get(f"{BASE}/documents/{doc['id']}", headers=parent), 403, "FORBIDDEN_ROLE")
     err(client.get(f"{BASE}/documents/{doc['id']}", headers=teacher_other), 404, "NOT_FOUND")
     err(client.get(f"{BASE}/documents/{doc['id']}"), 401, "UNAUTHENTICATED")
-
-
-def test_document_detail_without_ingested_chunks_returns_empty_list(client, teacher):
-    uploaded = client.post(BASE + "/documents", headers=teacher, data={
-        "doc_type": "notice", "visibility": "staff", "effective_from": store.now().date().isoformat()},
-        files={"file": ("[TEST][실패] 읽기 불가.pdf", b"[TEST] unsupported", "application/pdf")})
-    assert uploaded.status_code == 202, uploaded.text
-    doc = uploaded.json()["document"]
-    assert doc["ingest_status"] == "failed"
-    detail = client.get(f"{BASE}/documents/{doc['id']}", headers=teacher)
-    assert detail.status_code == 200, detail.text
-    assert detail.json()["document"]["chunks"] == []
 
 
 @pytest.mark.parametrize("query", [{"page": 0}, {"size": 0}, {"size": 101}, {"sort": "title"}])

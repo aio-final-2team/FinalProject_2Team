@@ -311,7 +311,8 @@ def test_care_change_syncs_unsent_note_and_preserves_original(
         assert after[nid]["confirmed_at"] == before[nid]["confirmed_at"]
         return
     current = after[nid]
-    assert current["status"] == "needs_check" and current["confirmed_at"] is None
+    expected_status = "needs_check" if current["open_checks"] else "draft"
+    assert current["status"] == expected_status and current["confirmed_at"] is None
     lines = [line for line in current["content"]["items"] if line["source"]["request_id"] == rid]
     checks = [c for c in current["open_checks"] if c["request_id"] == rid]
     if change == "update":
@@ -322,7 +323,7 @@ def test_care_change_syncs_unsent_note_and_preserves_original(
         assert lines == checks == []
     [event] = [e for e in events(note_flow_backend, nid) if e["detail"].get("care_change") == (
         "care_updated" if change == "update" else "rejected")]
-    assert event["action"] == "returned" and event["to_status"] == "needs_check"
+    assert event["action"] == "returned" and event["to_status"] == expected_status
     assert event["detail"]["request_id"] == rid
     # 다시 만들기도 취소 줄을 부활시키거나 최신 문장·확인을 지우면 안 된다.
     input_id = current["input_id"]
@@ -648,8 +649,7 @@ def test_inquiry_requires_request_source_and_id(client, teacher, source):
 
 def test_draft_preserves_inputs_requests_sources_and_duplicate(client, teacher, note_backend):
     memo = "  ブロックで遊んだ\n함께 놀이  "
-    response = draft(client, teacher, child_memos=[{"child_id": str(seed.CHILD), "memo": memo},
-                                                  {"child_id": str(seed.demo_id('503')), "memo": " \t "}])
+    response = draft(client, teacher, child_memos=[{"child_id": str(seed.CHILD), "memo": memo}])
     assert response.status_code == 202, response.text
     assert response.json()["draft_status"] == ("queued" if note_backend == "db" else "succeeded")
     input_id = response.json()["input_id"]
@@ -1035,3 +1035,46 @@ def test_common_note_lines_match_graph_order_and_omissions(client, teacher, note
         if supplies and supplies != "없음":
             expected.append(("supplies", "준비물"))
         assert common == [*expected, ("meal", "식사")]
+
+
+@pytest.mark.parametrize("content", [{"items": []}, {"items": [{
+    "key": "day", "label": "[TEST] 하루", "value": " \t\n\u3000", "source": {"type": "teacher_input"}}]}])
+def test_note_empty_content_cannot_save_confirm_or_send(client, teacher, note_backend, content):
+    draft(client, teacher)
+    notes = note_list(client, teacher).json()["items"]
+    target = notes[0]
+    path = f"{BASE}/daily-notes/{target['id']}"
+    err(client.patch(path, headers=teacher, json={"content": content}), 422, "VALIDATION_FAILED")
+    confirm_all(client, teacher, notes)
+    # 이전 판에서 저장된 빈 본문도 확인과 발송에서 같은 규칙으로 막아요.
+    if note_backend == "mock":
+        store.state().notes[UUID(target["id"])].content = content
+    else:
+        import json
+        from app.core.db import transaction
+        with transaction() as connection:
+            connection.execute(text("UPDATE daily_notes SET content=CAST(:content AS jsonb) WHERE id=:id"),
+                               {"id": target["id"], "content": json.dumps(content)})
+    err(client.patch(path, headers=teacher, json={"confirm": True}), 422, "VALIDATION_FAILED")
+    err(client.post(BASE + "/daily-notes/send", headers=teacher, json=batch()), 422, "VALIDATION_FAILED")
+    assert all(n["status"] != "sent" for n in note_list(client, teacher).json()["items"])
+
+
+def test_note_optional_version_serializes_two_tabs_and_keeps_legacy_save(client, teacher, note_backend):
+    draft(client, teacher)
+    note = note_list(client, teacher).json()["items"][0]
+    path = f"{BASE}/daily-notes/{note['id']}"
+    def save(index):
+        content = deepcopy(note["content"])
+        content["items"][0]["value"] = f"[TEST] 두 탭 저장 {index}"
+        return client.patch(path, headers=teacher, json={"content": content, "version": note["version"]})
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        responses = list(pool.map(save, range(2)))
+    assert sorted(r.status_code for r in responses) == [200, 409]
+    winner = next(r.json()["note"] for r in responses if r.status_code == 200)
+    stale = next(r for r in responses if r.status_code == 409)
+    err(stale, 409, "CARD_VERSION_CONFLICT")
+    assert stale.json()["error"]["details"]["current_version"] == winner["version"] == note["version"] + 1
+    assert next(n for n in note_list(client, teacher).json()["items"] if n["id"] == note["id"])["content"] == winner["content"]
+    assert client.patch(path, headers=teacher, json={"content": note["content"]}).status_code == 200
+    err(client.patch(path, headers=teacher, json={"version": 0}), 422, "VALIDATION_FAILED")

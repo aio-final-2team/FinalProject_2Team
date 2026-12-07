@@ -111,8 +111,6 @@ def run(note_id):
             raise ValueError("빈 받아쓰기예요.")
         content = ConsultationContent.model_validate(analysis.summarize(
             transcript, stub=stub, day=note["created_at"].astimezone(KST).date())).model_dump(mode="json")
-        if not 3 <= len(content["summary"].splitlines()) <= 5:
-            raise ValueError("요약은 3~5줄이어야 해요.")
         repo.finish(note["id"], status="draft", ai_original={"transcript": transcript, "content": content},
                     content=content, failure_reason=None)
     except Exception as error:

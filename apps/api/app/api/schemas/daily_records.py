@@ -3,7 +3,9 @@
 from datetime import date, datetime
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import ConfigDict, Field
+
+from app.api.schemas.base import BaseModel
 
 from app.core.schedule import KST
 
@@ -16,6 +18,7 @@ class DailyRecordIn(BaseModel):
 
 
 class DailyRecordOut(DailyRecordIn):
+    validate_nonblank = False  # 지난 판의 공백 기록도 읽고 삭제할 수 있어요.
     model_config = ConfigDict(extra="ignore")
     id: UUID
     classroom_id: UUID

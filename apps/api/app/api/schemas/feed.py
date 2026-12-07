@@ -5,7 +5,9 @@ from typing import Literal
 from uuid import UUID
 
 from fastapi import UploadFile
-from pydantic import BaseModel, ConfigDict, Field, StrictBool
+from pydantic import ConfigDict, Field, StrictBool
+
+from app.api.schemas.base import BaseModel
 
 from app.api.schemas.common import Page
 from app.core.constants import MAX_PHOTOS
