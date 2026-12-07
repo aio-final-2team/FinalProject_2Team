@@ -148,7 +148,7 @@ function Compose({ onStarted }: { onStarted: (id: string) => void }) {
   const [prepOpen, setPrepOpen] = useState(!!saved.supplies);
   const [photoIds, setPhotoIds] = useState<string[]>([]);
   /* 대표 사진은 맨 처음 오늘 모인 사진에서 1장 고른다(12/04 성주). 서버는 같은 반·같은 날 사진이면 받는다(validate_covers) */
-  const [cover, setCover] = useState<string | null>(() => saved.activityItems?.find((i) => i.cover_photo_id)?.cover_photo_id ?? null);
+  const [cover, setCover] = useState<string | null>(() => saved.coverPhotoId ?? saved.activityItems?.find((i) => i.cover_photo_id)?.cover_photo_id ?? null);
   /* 12/04 시안 흐름: 1 오늘 모인 자료 → 2 사진 AI 후보·대표 사진 → 3 확정·나눠 쓰기 */
   const [stage, setStageRaw] = useState<"gather" | "pick" | "confirm">(saved.activityItems?.length ? "confirm" : "gather");
   /* 앞으로 가면 오른쪽에서, 뒤로 가면 왼쪽에서 들어온다 */
@@ -156,7 +156,7 @@ function Compose({ onStarted }: { onStarted: (id: string) => void }) {
   const [back, setBack] = useState(false);
   const setStage = (next: "gather" | "pick" | "confirm") => { setBack(ORDER[next] < ORDER[stage]); setStageRaw(next); window.scrollTo({ top: 0 }); };
   /* 적는 대로 이 기기에 임시 저장해서, 다른 화면에 다녀와도 내용이 남는다 */
-  useEffect(() => { saveCompose(cid, date, { activities: manual, supplies, activityItems: items }); }, [cid, date, manual, supplies, items]);
+  useEffect(() => { saveCompose(cid, date, { activities: manual, supplies, activityItems: items, coverPhotoId: cover }); }, [cid, date, manual, supplies, items, cover]);
   const [err, setErr] = useState("");
   const { day } = useClassPhotos(cid, date);
   const suggest = useSuggestActivities(cid, date, manual);
@@ -253,6 +253,7 @@ function Compose({ onStarted }: { onStarted: (id: string) => void }) {
   const noPhotos = usable.length === 0;
   /* 사진 AI가 실패했거나 후보가 없으면 선생님이 적은 한 줄로 이어 간다(12/04 결정 4: AI 제안이 실패해도 직접 써서 진행) */
   const suggestFailed = suggest.isError || (!!suggest.data && !cands.length);
+  const virtualOnlyError = suggest.error instanceof ApiError && suggest.error.code === "PHOTO_AI_VIRTUAL_ONLY" ? suggest.error : null;
   const row = "flex min-h-11 items-center gap-2 border-t border-sep py-2.5 text-callout first:border-t-0";
   return (
     <Frame title="알림장 만들기" step={0} stage="gather" back={back}>
@@ -288,13 +289,20 @@ function Compose({ onStarted }: { onStarted: (id: string) => void }) {
       )}
       {(suggest.isError || (suggest.data && !cands.length)) && (
         <section role="alert" className="mt-3 rounded-[22px] bg-card p-3.5 shadow-card">
-          <AiStatus state="failed" action={<SubButton small tone="gray" onClick={find}>다시 찾기</SubButton>}>{suggest.isError ? (suggest.error instanceof ApiError && suggest.error.status === 403 ? suggest.error.message : "지금은 활동을 찾지 못했어요.") : "사진만으로는 활동을 알기 어려웠어요."} 위에 직접 적고 다음으로 가도 돼요.</AiStatus>
+          {/* 12/07 와이어플로우 02.03: 다시 찾기 · 활동 글 직접 적고 계속 · 활동 사진에 사진 더 넣기 */}
+          <AiStatus state="failed">{virtualOnlyError ? `${virtualOnlyError.message} 활동 글을 직접 적어 주세요.` : "사진 AI가 활동을 찾지 못했어요. 직접 활동 글을 쓰거나 활동 사진에 사진을 더 등록해 다시 찾아보세요."}</AiStatus>
         </section>
       )}
       {err && <p role="alert" className="mt-2 text-footnote font-medium text-danger">{err}</p>}
-      <Dock reason={(noPhotos || suggestFailed) && !manual.trim() ? "활동을 적어 주세요" : !noPhotos && !cover ? "대표 사진 1장을 골라 주세요" : undefined}>
-        {noPhotos || suggestFailed ? (
-          <PrimaryButton disabled={!manual.trim() || (!noPhotos && !cover)} onClick={() => setStage("confirm")}>다음</PrimaryButton>
+      <Dock reason={noPhotos && !manual.trim() ? "활동을 적어 주세요" : !noPhotos && !cover ? "대표 사진 1장을 골라 주세요" : undefined}>
+        {noPhotos ? (
+          <PrimaryButton disabled={!manual.trim()} onClick={() => setStage("confirm")}>다음</PrimaryButton>
+        ) : suggestFailed ? (
+          <>
+            {!virtualOnlyError && <PrimaryButton disabled={!cover} onClick={find} loading={suggest.isPending}>다시 찾기</PrimaryButton>}
+            <SubButton tone="gray" className="h-12 w-full" disabled={!cover} onClick={() => { if (manual.trim()) setStage("confirm"); else { setErr("오늘 반 활동을 한 줄 이상 적어 주세요. 모든 아이 초안의 첫 문장이 돼요."); document.getElementById("note-activities")?.focus(); } }}>활동 글 직접 적고 계속</SubButton>
+            {!virtualOnlyError && <Link to="/teacher/photos?return=notes" className="mx-auto inline-flex min-h-11 items-center text-footnote font-semibold text-accent-ink active:opacity-70">활동 사진에 사진 더 넣기</Link>}
+          </>
         ) : (
           <>
             {/* 버튼 위 안내는 한 줄만: 잠겼으면 잠긴 이유(Dock reason), 풀렸으면 넘김 문장(12/07 통일) */}
@@ -419,7 +427,7 @@ function Review({ notes }: { notes: DailyNote[] }) {
   const send = useSendNotes(cid, date);
   const toast = useToast();
   const [sheet, setSheet] = useState(false);
-  const [sentCount, setSentCount] = useState<number | null>(null);
+  const [, setSentCount] = useState<number | null>(null);
   const [peek, setPeek] = useState(0); /* 보내기 시트에서 넘겨 보는 아이 */
   const [busy, setBusy] = useState(false);
   const [scan, setScan] = useState(false);
@@ -561,8 +569,6 @@ function Review({ notes }: { notes: DailyNote[] }) {
     );
   };
 
-  const lastSent = notes.map((n) => n.sent_at).filter(Boolean).sort().pop();
-  const sentAt = lastSent ? new Date(lastSent).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit", hour12: false }) : "";
   const peekNote = notes[Math.min(peek, notes.length - 1)];
   return (
     <Frame title="알림장 확인" step={allSent ? 5 : notReady ? 3 : 4} stage={allSent ? "sent" : "review"}>
@@ -643,15 +649,16 @@ function Review({ notes }: { notes: DailyNote[] }) {
         <section className="mt-4 flex gap-3 rounded-lg bg-card p-3.5 shadow-card">
           <span className="m-pop-now grid size-9 shrink-0 place-items-center rounded-full bg-ok-tint text-ok"><Icon name="check" className="size-5" /></span>
           <div className="min-w-0">
-            <b className="block text-headline">{sentCount ?? c.sent}가정에 보냈어요</b>
-            <p className="mt-0.5 text-footnote text-ink2">{sentAt ? `${sentAt} · ` : ""}보호자 홈 '오늘 알림장'에 올라갔어요. 고칠 곳이 있으면 아이를 눌러 정정해요.</p>
+            {/* 12/07 성주 문구. 앨범 문장은 오늘 가정에 보낸 사진이 없을 때만(이미 보냈으면 틀린 말이라서) */}
+            <b className="block text-headline">알림장을 가정에 보냈어요</b>
+            <p className="mt-0.5 text-footnote text-ink2">보호자 홈의 ‘오늘 알림장’에서 언제든 다시 볼 수 있어요.</p>
           </div>
         </section>
       )}
       {allSent && SHOW_OPTIONAL_FEATURES && (
         <Link to="/teacher/photos" className="mt-2 flex items-center justify-between rounded-lg bg-card px-3.5 py-3 shadow-card">
           <span>
-            <b className="block text-callout text-accent-ink">아이별 사진 보내기</b>
+            <b className="block text-callout text-accent-ink">아이 사진 따로 보내기</b>
             <span className="text-footnote text-ink2">오늘 정리한 사진은 사진 화면에서 아이마다 따로 보내요</span>
           </span>
           <Icon name="chevR" className="size-4 text-ink2" />

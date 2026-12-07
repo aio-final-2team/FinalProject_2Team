@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { useNavigate, useSearchParams } from "react-router";
 import { ApiError } from "@/api/client";
 import { useSession } from "@/app/session";
 import { useClassPhotos, type ClassPhoto } from "@/api/classPhotos";
@@ -25,6 +26,9 @@ const FIELD = "h-11 w-full rounded-md border-[1.5px] border-line bg-card px-3 te
  * 알림장 대표 사진과는 다른 일이다(대표 사진은 알림장 만들기에서 고른다).
  */
 export function PhotoPage() {
+  const [params] = useSearchParams();
+  const navigate = useNavigate();
+  const fromNotes = params.get("return") === "notes";
   const { user } = useSession();
   const cid = user!.classroom_ids[0];
   const date = todayKST();
@@ -117,7 +121,7 @@ export function PhotoPage() {
 
   return (
     <div className="mx-auto max-w-[680px] px-4 pb-40 lg:pb-10">
-      <ScreenTop title="활동 사진" back={{ to: "/teacher/home", label: "홈" }} />
+      <ScreenTop title="활동 사진" back={{ to: fromNotes ? "/teacher/notes" : "/teacher/home", label: fromNotes ? "알림장으로" : "홈" }} />
 
 
       {day.isError ? (
@@ -161,7 +165,11 @@ export function PhotoPage() {
       {msg && <p role="alert" className="mt-3 text-footnote font-medium text-danger">{msg}</p>}
 
       {items.length > 0 && (
-        selecting ? (
+        fromNotes ? (
+          <Dock>
+            <PrimaryButton onClick={() => navigate("/teacher/notes")}>알림장으로 돌아가기</PrimaryButton>
+          </Dock>
+        ) : selecting ? (
           <Dock reason={chosen.length ? undefined : "가정에 보낼 사진을 골라 주세요"}>
             <div className="grid grid-cols-[1fr_2fr] gap-2">
               <SubButton tone="gray" className="h-[52px]" onClick={stopSelecting}>취소</SubButton>
