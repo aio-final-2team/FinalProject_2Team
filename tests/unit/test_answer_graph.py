@@ -51,7 +51,8 @@ def search(doc_type, query):
 def test_valid_quote():
     result = draft_answer("겨울방학 언제부터", search, Writer({
         "text": "12월 24일부터예요.", "evidence": [{"chunk_id": 1, "quote": "12월 24일부터"}],
-        "no_evidence": False, "conflict": False}), Checker())
+        "no_evidence": False, "conflict": False, "teacher_note": "[TEST] 담임 확인 메모"}), Checker())
+    assert result["teacher_note"] == "[TEST] 담임 확인 메모"
     assert result["text"] == "12월 24일부터예요."
     assert result["evidence"][0]["chunk_id"] == 1
     assert result["trace"] == ["search", "write", "verify", "check", "end"]
@@ -260,24 +261,26 @@ def test_rewrites_at_most_twice(revisions):
 
 
 def test_repeated_checker_failure_keeps_last_draft_for_teacher():
-    writer = SequenceWriter([answer()])
+    writer = SequenceWriter([{**answer(), "teacher_note": "[TEST] 날짜 확인 메모"}])
     checker = Checker([issue("날짜")])
     result = draft_answer("겨울방학", search, writer, checker)
     # 인용까지 확인된 마지막 초안은 남고, 검사 불합격과 지적이 같이 간다.
     assert result["text"] == "12월 24일부터예요." and not result["no_evidence"] and result["evidence"]
     assert result["check_result"]["passed"] is False and result["check_result"]["attempt"] == 3
     assert result["check_result"]["issues"][0]["field"] == "날짜"
+    assert result["teacher_note"] == "[TEST] 날짜 확인 메모"
     assert len(writer.payloads) == 3 and checker.calls == 3
 
 
 def test_checker_model_error_keeps_draft_marked_unchecked():
-    writer = SequenceWriter([answer()])
+    writer = SequenceWriter([{**answer(), "teacher_note": "[TEST] 검사 전 메모"}])
     checker = Checker([ModelError("검사 실패")])
     result = draft_answer("겨울방학", search, writer, checker)
     assert result["text"] == "12월 24일부터예요." and not result["no_evidence"]
     assert result["check_result"] == {"passed": False, "attempt": 1,
                                       "issues": [{"field": "출처", "problem": "검사하지 못했어요."}]}
     assert len(writer.payloads) == 1 and checker.calls == 2
+    assert result["teacher_note"] == "[TEST] 검사 전 메모"
 
 
 def test_kimjang_draft_that_only_misses_a_date_note_reaches_teacher():
@@ -297,9 +300,11 @@ def test_kimjang_draft_that_only_misses_a_date_note_reaches_teacher():
 
 def test_sensitive_draft_is_still_blanked_when_check_fails():
     writer = Writer({"text": "담임 연락처는 010-1234-5678이에요. 12월 24일부터예요.", "no_evidence": False,
-                     "conflict": False, "evidence": [{"chunk_id": 1, "quote": "12월 24일부터"}]})
+                     "conflict": False, "evidence": [{"chunk_id": 1, "quote": "12월 24일부터"}],
+                     "teacher_note": "[TEST] 담임 확인 메모"})
     result = draft_answer("겨울방학", search, writer, Checker([issue("날짜")]))
     assert result["text"] == NO_ANSWER and result["no_evidence"] and result["check_result"]["passed"] is False
+    assert result["teacher_note"] == "[TEST] 담임 확인 메모"
 
 
 def test_forged_quote_never_reaches_checker():
@@ -553,7 +558,8 @@ def test_no_evidence_card_gets_checked_honest_reply_and_ai_written_reason():
     checker = Checker()
     result = draft_answer("소풍 준비물이 뭐예요?", search, Writer(no_evidence_reply()), checker, reply_card=True)
     assert result["no_evidence"] and card_text(result) == HONEST
-    assert result["check_result"] == {"passed": False, "issues": [{"field": "출처", "problem": NOTE}], "attempt": 1}
+    assert result["check_result"] == {"passed": False, "issues": [{"field": "출처", "problem": "자료에서 근거를 찾지 못했어요."}], "attempt": 1}
+    assert result["teacher_note"] == NOTE
     # 검사 AI에게는 '솔직한 답'이라는 사정을 알리고 그 글을 보여 준다
     assert checker.calls == 1 and checker.payloads[0]["draft"] == HONEST and checker.payloads[0]["no_evidence"] is True
     assert "솔직하게" in checker.system
@@ -565,7 +571,8 @@ def test_no_evidence_reply_that_checker_rejects_is_not_shown_but_reason_stays():
     result = draft_answer("소풍 준비물이 뭐예요?", search, Writer(made_up),
                           Checker([{"passed": False, "issues": [issue("출처")]}]), reply_card=True)
     assert card_text(result) == "" and "honest_text" not in result and "unchecked_reply" not in result
-    assert result["check_result"]["issues"] == [{"field": "출처", "problem": NOTE}]
+    assert result["check_result"]["issues"] == [{"field": "출처", "problem": "자료에서 근거를 찾지 못했어요."}]
+    assert result["teacher_note"] == NOTE
 
 
 def test_conflict_card_stays_blank_with_ai_written_difference():
@@ -575,7 +582,8 @@ def test_conflict_card_stays_blank_with_ai_written_difference():
              "no_evidence": False, "conflict": True, "teacher_note": note}
     result = draft_answer("겨울방학 언제부터", search, Writer(reply), Checker(), reply_card=True)
     assert result["conflict"] and card_text(result) == ""
-    assert result["check_result"]["issues"] == [{"field": "출처", "problem": note}]
+    assert result["check_result"]["issues"] == [{"field": "출처", "problem": "자료끼리 내용이 달라요."}]
+    assert result["teacher_note"] == note
 
 
 def test_reason_falls_back_to_plain_fact_and_is_masked_and_capped():
@@ -583,8 +591,20 @@ def test_reason_falls_back_to_plain_fact_and_is_masked_and_capped():
     assert silent["check_result"]["issues"][0]["problem"] == "자료에서 근거를 찾지 못했어요."
     long = draft_answer("소풍", search, Writer(no_evidence_reply(teacher_note="담임 010-1234-5678 " + "가" * 400)),
                         Checker())
-    problem = long["check_result"]["issues"][0]["problem"]
-    assert "010-1234-5678" not in problem and len(problem) <= 300
+    assert long["check_result"]["issues"][0]["problem"] == "자료에서 근거를 찾지 못했어요."
+    assert "010-1234-5678" not in long["teacher_note"] and "[전화번호]" in long["teacher_note"]
+    assert len(long["teacher_note"]) == 300
+
+
+def test_unverified_document_name_stays_only_in_teacher_note():
+    title = "3월 원비 안내"
+    note = f"[TEST] '{title}'를 찾아봤는데 소풍 준비물은 없었어요."
+    assert title not in json.dumps(search("notice", "소풍"), ensure_ascii=False)
+    result = draft_answer("소풍 준비물이 뭐예요?", search, Writer(no_evidence_reply(teacher_note=note)),
+                          Checker(), reply_card=True)
+    assert title not in json.dumps(result["check_result"], ensure_ascii=False)
+    assert result["check_result"]["issues"] == [{"field": "출처", "problem": "자료에서 근거를 찾지 못했어요."}]
+    assert result["teacher_note"] == note
 
 
 def test_staff_question_does_not_spend_a_check_on_an_honest_reply():

@@ -219,10 +219,18 @@ def test_follow_up_redraft_that_only_fails_check_is_saved_with_issues(db_client,
     assert after["check_result"] == {"passed": False, "issues": [issue], "attempt": 3}
 
 
-def test_follow_up_redraft_failure_leaves_empty_card_with_the_reason(db_client, seeded_db, monkeypatch):
+@pytest.mark.parametrize("note", ["[TEST] 새 자료에서 전날 등원 여부는 찾지 못했어요.", None])
+def test_follow_up_redraft_failure_leaves_empty_card_with_the_reason(db_client, seeded_db, monkeypatch, note):
     card, _ = sent_inquiry(db_client, seeded_db, monkeypatch)
-    Writer.answer = ModelError("[TEST] 작성 실패")
+    with seeded_db.begin() as connection:
+        connection.execute(text("UPDATE cards SET draft=draft || CAST(:note AS jsonb) WHERE id=:id"),
+                           {"id": card["id"], "note": json.dumps({"teacher_note": "[TEST] 이전 메모"})})
+    Writer.answer = ({"text": "", "evidence": [], "no_evidence": True, "conflict": False, "teacher_note": note}
+                     if note else ModelError("[TEST] 작성 실패"))
     after, _ = follow_up(db_client, card)
+    assert after["draft"] == {**{k: v for k, v in card["draft"].items() if k != "teacher_note"},
+                              "text": "", "previous_text": "[TEST] 지난번 회신",
+                              **({"teacher_note": note} if note else {})}
     assert after["draft"]["text"] == "" and after["draft"]["previous_text"] == "[TEST] 지난번 회신"
     # 글은 비어도 왜 비었는지는 남기고, 담임이 쓰는 중일 수 있어 판은 더 올리지 않아요
     assert after["check_result"]["passed"] is False and after["check_result"]["issues"][0]["problem"].strip()

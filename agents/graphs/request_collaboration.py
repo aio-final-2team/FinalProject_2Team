@@ -170,6 +170,7 @@ def build_graph(checkpointer, route_request, prepare_card, card_status,
                           "no_evidence": draft.get("no_evidence", True),
                           "partial": draft.get("partial", False),
                           "handoff": True, "conflict": draft.get("conflict", False),
+                          **({"teacher_note": draft["teacher_note"]} if draft.get("teacher_note") else {}),
                           "check_result": {"passed": False, "issues": issues,
                                            "attempt": state.get("attempt", 0) + 1,
                                            **({"memory_unavailable": True}

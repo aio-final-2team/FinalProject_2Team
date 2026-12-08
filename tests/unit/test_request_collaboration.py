@@ -1,5 +1,7 @@
 """협업 그래프의 인계·합치기·돌려보내기 시험."""
 
+import json
+
 import pytest
 
 from langgraph.checkpoint.memory import InMemorySaver
@@ -57,6 +59,7 @@ def test_checker_limit_hands_off_to_person():
 
 
 GOOD_DRAFT = {"text": "[TEST] 앞치마와 팔토시를 챙겨 주세요.", "no_evidence": False, "conflict": False,
+              "teacher_note": "[TEST] 담임 확인 메모",
               "evidence": [{"chunk_id": 1, "quote": "앞치마", "score": 0.9}]}
 
 
@@ -76,6 +79,7 @@ def test_checker_limit_keeps_last_draft_with_failed_check():
     assert state["handoff_reason"] == "check_limit" and answer["handoff"]
     assert answer["text"] == GOOD_DRAFT["text"] and answer["evidence"] == GOOD_DRAFT["evidence"]
     assert answer["check_result"] == {"passed": False, "issues": [issue], "attempt": 3}
+    assert answer["teacher_note"] == GOOD_DRAFT["teacher_note"]
 
 
 def test_checker_failure_keeps_draft_and_says_it_was_not_checked():
@@ -85,6 +89,7 @@ def test_checker_failure_keeps_draft_and_says_it_was_not_checked():
     state, answer = captured_answer(write=lambda _: {"draft": dict(GOOD_DRAFT)}, check=broken)
     assert state["handoff_reason"] == "check_failed" and answer["text"] == GOOD_DRAFT["text"]
     assert answer["check_result"]["issues"] == [{"field": "출처", "problem": "검사하지 못했어요."}]
+    assert answer["teacher_note"] == GOOD_DRAFT["teacher_note"]
 
 
 def test_sensitive_issue_still_blanks_draft_at_check_limit():
@@ -92,6 +97,7 @@ def test_sensitive_issue_still_blanks_draft_at_check_limit():
     _, answer = captured_answer(write=lambda _: {"draft": dict(GOOD_DRAFT)},
                                 check=lambda _: {"passed": False, "issues": [issue]})
     assert answer["text"] == "" and answer["check_result"]["issues"] == [issue]
+    assert answer["teacher_note"] == GOOD_DRAFT["teacher_note"]
 
 
 MISQUOTED_DRAFT = {"text": "자료에서 확인되지 않아 선생님 확인이 필요해요.", "evidence": [], "no_evidence": True,
@@ -107,6 +113,7 @@ def test_misquote_is_rewritten_with_the_reason_then_passes():
 
     state, answer = captured_answer(write=write, check=lambda _: {"passed": True, "issues": []})
     assert not state.get("handoff") and answer["text"] == GOOD_DRAFT["text"]
+    assert answer["teacher_note"] == GOOD_DRAFT["teacher_note"]
     assert seen[0] == [] and "글자 그대로" in seen[1][0]["problem"]
     assert answer["check_result"] == {"passed": True, "issues": [], "attempt": 2}
 
@@ -321,7 +328,21 @@ def test_no_evidence_handoff_carries_ai_reason_and_checked_honest_reply():
     state, answer = captured_answer(write=lambda _: {"draft": {**NO_EVIDENCE_DRAFT, "honest_text": honest}},
                                     check=lambda _: pytest.fail("근거 없는 글은 작성 단계에서 이미 검사를 거쳐요"))
     assert state["handoff_reason"] == "no_evidence" and answer["text"] == honest
-    assert answer["check_result"]["issues"] == [{"field": "출처", "problem": NO_EVIDENCE_DRAFT["teacher_note"]}]
+    assert answer["check_result"]["issues"] == [{"field": "출처", "problem": "자료에서 근거를 찾지 못했어요."}]
+    assert answer["teacher_note"] == NO_EVIDENCE_DRAFT["teacher_note"]
+
+
+def test_unverified_document_name_stays_only_in_teacher_note():
+    title = "3월 원비 안내"
+    note = f"[TEST] '{title}'를 찾아봤는데 소풍 준비물은 없었어요."
+    def write(state):
+        assert title not in json.dumps(state["parallel"]["chunks"], ensure_ascii=False)
+        return {"draft": {**NO_EVIDENCE_DRAFT, "teacher_note": note}}
+
+    _, answer = captured_answer(write=write)
+    assert title not in json.dumps(answer["check_result"], ensure_ascii=False)
+    assert answer["check_result"]["issues"] == [{"field": "출처", "problem": "자료에서 근거를 찾지 못했어요."}]
+    assert answer["teacher_note"] == note
 
 
 def broken(_):

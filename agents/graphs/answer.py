@@ -99,11 +99,10 @@ def card_text(draft):
 
 
 def handoff_note(draft, misquoted=False):
-    """답을 다 못 쓴 사정. 작성 AI가 담임에게 쓴 설명(teacher_note)을 그대로 나르고, 없을 때만 코드가 아는 사실을 쓴다."""
+    """검사 지적에는 작성 AI 메모 대신 코드가 확인한 사실만 남긴다."""
     if misquoted:
         return MISQUOTED
-    return draft.get("teacher_note") or ("자료끼리 내용이 달라요." if draft.get("conflict")
-                                         else "자료에서 근거를 찾지 못했어요.")
+    return "자료끼리 내용이 달라요." if draft.get("conflict") else "자료에서 근거를 찾지 못했어요."
 
 
 MISQUOTED = "인용문이 자료와 글자 그대로 맞지 않았어요."
@@ -129,7 +128,8 @@ def _unchecked(draft, issues, attempt, trace):
     check = _check_result(False, issues, attempt)
     text = kept_text(draft, issues)
     if not text:
-        return {**fallback(trace), "check_result": check}
+        return {**fallback(trace), "check_result": check,
+                **({"teacher_note": draft["teacher_note"]} if draft.get("teacher_note") else {})}
     return {**draft, "text": text, "check_result": check, "trace": [*trace, "end"]}
 
 

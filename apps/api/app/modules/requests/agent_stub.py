@@ -76,6 +76,11 @@ def draft_outside_lock(initial, first, prefetched):
     return answer_for_request(initial, forecast=forecast)
 
 
+def _answer_fields(answer):
+    return {**{key: answer[key] for key in ("no_evidence", "conflict")},
+            **({"teacher_note": answer["teacher_note"]} if answer.get("teacher_note") else {})}
+
+
 def fill_late_draft(connection, req, answer, prefetched):
     """3분을 넘겨 실행기가 빈 카드로 넘긴 뒤에 도착한 초안이에요. 아직 아무도 손대지 않은 빈 카드일 때만 채워요.
     담임이 열어 둔 화면에는 '새 AI 초안이 도착했어요'로 보여요(쓰던 글을 덮지 않아요)."""
@@ -95,7 +100,7 @@ def fill_late_draft(connection, req, answer, prefetched):
             or card["draft"].get("text")):
         return
     draft = {**card["draft"], "summary": req["body"][:60], "text": late,
-             **{key: answer[key] for key in ("no_evidence", "conflict")}}
+             **_answer_fields(answer)}
     saved = dict(connection.execute(text("""
         UPDATE cards SET draft=CAST(:draft AS jsonb),check_result=CAST(:check AS jsonb),version=version+1,
             updated_at=clock_timestamp() WHERE id=:id RETURNING *
@@ -201,7 +206,7 @@ def run_request(request_id, prepared_answer=None, prepared_fields=None):
             if prepared_answer and prepared_answer.get("handoff"):
                 answer = drafted if drafted and req["body"] == initial["body"] else None
                 if answer:
-                    draft.update({key: answer[key] for key in ("no_evidence", "conflict")})
+                    draft.update(_answer_fields(answer))
                 # 인계 카드의 글은 협업 그래프가 이미 정했어요(검사만 못 넘은 초안·검사를 거친 솔직한 답은 남고, 충돌은 비어요).
                 draft["text"] = answer.get("text", "") if answer else ""
                 check = answer.get("check_result") if answer else None
@@ -212,7 +217,7 @@ def run_request(request_id, prepared_answer=None, prepared_fields=None):
                 # 카드에 실을 글은 공통 규칙(card_text)이 정해요. 충돌은 비고, 근거 없음은 검사를 거친 솔직한 답만 실려요.
                 draft["text"] = card_text(answer) if answer else ""
                 if answer:
-                    draft.update({key: answer[key] for key in ("no_evidence", "conflict")})
+                    draft.update(_answer_fields(answer))
                     check = answer.get("check_result")
             else:
                 draft["text"] = "(모의 초안) 말씀해 주셔서 감사합니다. 확인해서 다시 안내드릴게요."
