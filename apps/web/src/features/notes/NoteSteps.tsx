@@ -6,7 +6,7 @@ import { Icon } from "@/components/Icon";
 
 /**
  * step = 지금 단계 번호(0~4), 5 = 모두 끝. 12/08 성주: 활동 사진 탭과 같은 밑줄 탭 모양.
- * 지난 단계는 ✓ + 회색 글자, 지금 단계는 블루 글자 + 아래 파란 막대(m-fill로 왼쪽부터 채워짐), 다음 단계는 흐린 글자. 초록은 쓰지 않는다(톤온톤).
+ * 지난 단계는 ✓ + 회색 글자, 지금 단계는 블루 글자 + 아래 파란 막대(로 왼쪽부터 채워짐), 다음 단계는 흐린 글자. 초록은 쓰지 않는다(톤온톤).
  */
 export function NoteSteps({ step, className = "" }: { step: number; className?: string }) {
   return (
@@ -16,7 +16,7 @@ export function NoteSteps({ step, className = "" }: { step: number; className?: 
           className={`relative inline-flex min-h-9 items-center justify-center gap-0.5 text-footnote ${i === step ? "font-bold text-accent-ink" : i < step ? "font-semibold text-ink2" : "text-ink3"}`}>
           {i < step && <Icon name="check" className="size-3.5 text-ink2" />}
           {s}
-          {i === step && <span key={step} aria-hidden className="m-fill absolute inset-x-[12%] -bottom-px h-[3px] rounded-full bg-accent" />}
+          {i === step && <span key={step} aria-hidden className="absolute inset-x-[12%] -bottom-px h-[3px] rounded-full bg-accent" />}
         </li>
       ))}
     </ol>

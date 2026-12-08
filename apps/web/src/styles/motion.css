@@ -55,8 +55,3 @@
 /* 만드는 중 보라 칸: 숨 쉬듯 천천히 빛남(12/07). 서버 상태와 관계없는 단계 연출은 하지 않는다 */
 @keyframes y-breathe-glow { 0%,100% { box-shadow: 0 0 0 0 rgba(90,79,216,0) } 50% { box-shadow: 0 0 0 6px rgba(90,79,216,.14) } }
 .m-breathe { animation: y-breathe-glow 2.6s ease-in-out infinite }
-
-/* 알림이 위에서 내려와 살짝 튕기며 멈춘다(발송 완료, 12/08) */
-@keyframes y-drop { from { opacity: 0; transform: translateY(-18px) scale(.97); } to { opacity: 1; transform: none; } }
-.m-drop { animation: y-drop .55s cubic-bezier(.2,.9,.25,1.12) .45s backwards; }
-@media (prefers-reduced-motion: reduce) { .m-drop { animation: none; } }

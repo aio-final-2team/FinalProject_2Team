@@ -199,7 +199,7 @@ export function PhotoPage() {
                 </button>
               )}
             </div>
-          ) : (
+          ) : tab === "faces" && reviewPhotos.size === 0 ? null : (
             <h2 className="mb-2.5 mt-4 px-1 font-display text-[18px] font-bold">
               {tab === "faces" ? "확인할 사진" : "오늘 올린 사진"} <span className="tabular-nums text-ink2">{tab === "faces" ? new Set(review.map((r) => r.photo_id)).size : items.length}</span>
               {tab === "upload" && sent.length > 0 && <span className="ml-2 text-footnote font-semibold text-accent">가정에 보냄 {sent.length}</span>}
@@ -209,13 +209,13 @@ export function PhotoPage() {
             {day.isLoading && !items.length && Array.from({ length: 6 }, (_, i) => <li key={i} aria-hidden className="skel aspect-square rounded-xl" />)}
             {(selecting ? ready : tab === "faces" ? items.filter((p) => reviewPhotos.has(p.id)) : items).map((p) => tile(p, p.status !== "published"))}
             {upload.isPending && <li aria-busy className="skel aspect-square rounded-xl" />}
-            {/* 12/08 성주 2-나: 아이 확인 탭에서도 격자 끝 '+' 칸으로 더 올리기 */}
-            {!selecting && <AddPhotoTile input={fileInput} busy={upload.isPending} />}
+            {/* 12/08 성주: '사진 더 올리기' 칸은 사진 올리기 탭에만(아이 확인 탭에서는 뺌) */}
+            {!selecting && tab === "upload" && <AddPhotoTile input={fileInput} busy={upload.isPending} />}
           </ul>
           {/* 12/08: 가정에 보내기에는 보낼 수 있는 사진만. 나머지는 이유와 함께 따로 묶는다 */}
           {selecting && ready.length === 0 && <p className="mt-2 px-1 text-footnote text-ink2">지금 보낼 수 있는 사진이 없어요.</p>}
           {selecting && excluded.length > 0 && (
-            <details className="mt-4 rounded-lg bg-card shadow-card">
+            <details className="mt-4 rounded-[22px] bg-card shadow-card">
               <summary className="flex min-h-12 cursor-pointer items-center justify-between px-3.5 text-callout font-semibold">제외된 사진 {excluded.length}장 보기<Icon name="chevR" className="size-4 text-ink2" /></summary>
               <ul className="grid grid-cols-3 gap-1.5 border-t border-sep p-3">
                 {excluded.map((p) => (
@@ -348,7 +348,7 @@ export function PhotoPage() {
           <span>사진 속 아이와 받는 가정을 확인했어요.</span>
         </label>
         <div className="grid grid-cols-[1fr_2fr] gap-2">
-          <SubButton tone="gray" className="h-[52px]" onClick={closeConfirm}>닫기</SubButton>
+          <SubButton tone="tint" className="h-[52px]" onClick={closeConfirm}>닫기</SubButton>
           <PrimaryButton disabled={!publishChecked || publish.isPending} loading={publish.isPending} onClick={send}>{chosen.length}장 보내기</PrimaryButton>
         </div>
       </Sheet>

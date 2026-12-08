@@ -6,7 +6,6 @@ import { Icon } from "@/components/Icon";
 import { Sheet } from "@/components/Sheet";
 import { QueryErrorInline } from "./QueryErrorInline";
 import { Pill, StepCard } from "./ui";
-import { AiLine } from "@/components/AiNote";
 
 const MAX_SUGGEST = 10;
 
@@ -17,7 +16,6 @@ export function PhotosCard({ cid, date, picked, onPick, cover, onCover, families
   const items = (day.data?.items ?? []).filter((p) => p.status !== "removed");
   const usable = items.filter((p) => p.status === "ready" || p.status === "published");
   const processing = items.filter((p) => p.status === "processing").length;
-  const blurry = items.filter((p) => p.status === "blurry").length;
 
   /* 활동 찾기는 정리가 끝난 사진 최대 10장을 자동으로 쓴다. */
   const auto = usable.slice(0, MAX_SUGGEST).map((p) => p.id);
@@ -62,7 +60,7 @@ export function PhotosCard({ cid, date, picked, onPick, cover, onCover, families
                   >
                     <AuthPhoto photo={p} alt="" className={`size-full ${p.status === "blurry" ? "grayscale" : ""}`} />
                     {/* 대표로 고르는 순간 '대표' 표시가 튀어 오른다(나타날 때만, 기초규칙 5장) */}
-                    {isCover && <span className="m-pop-now absolute left-1 top-1 rounded-[6px] bg-accent px-1.5 text-caption font-bold text-on-accent">대표</span>}
+                    {isCover && <span className="absolute left-1 top-1 rounded-[6px] bg-accent px-1.5 text-caption font-bold text-on-accent">대표</span>}
                     {p.status === "processing" && <span className="absolute inset-0 grid place-items-center bg-ink/45 text-caption font-bold text-card">정리 중</span>}
                     {p.status === "blurry" && <span className="absolute bottom-1 left-1 rounded-full bg-ink/75 px-1.5 py-0.5 text-caption font-bold text-card">흐림</span>}
                   </button>
@@ -70,11 +68,6 @@ export function PhotosCard({ cid, date, picked, onPick, cover, onCover, families
               );
             })}
           </ul>
-          {/* 사진 정리 AI 줄 + 확인할 곳을 문장 바로 뒤에(12/07 성주) */}
-          {/* 12/07 성주 2-가: 활동 사진에서 이미 걸러 준 결과를 알림장에 맞게(흐린 사진 수·정리된 사진 수는 서버 사진 상태 그대로) */}
-          {usable.length > 0 && (
-            <AiLine who="사진 정리 AI" className="mt-2.5">{blurry > 0 ? `흐린 사진 ${blurry}장은 빼고 ${usable.length}장을 쓸게요.` : `사진 ${usable.length}장을 쓸게요.`}</AiLine>
-          )}
           {/* 상태는 색 글자만, 할 수 있는 일은 파란 글자 버튼(높이 44)으로 한 줄에(12/07 통일) */}
           <div className="mt-1.5 flex flex-wrap items-center gap-x-4">
             {processing > 0 && <Pill>정리 중 {processing}장</Pill>}

@@ -51,12 +51,11 @@ export function RecordSheet({ name, entries, open, onClose, onSave, onRemove, on
           {entries.map((e, i) => (
             <li key={`${e.at}-${i}`} className="flex items-center gap-2 border-b border-sep px-3 py-2 text-footnote last:border-0">
               <span className="shrink-0 tabular-nums text-ink2">{e.at}</span>
-              <button type="button" onClick={() => { setEditing(i); setPicked([]); setText(e.text); }} className={`min-w-0 flex-1 text-left ${editing === i ? "font-semibold text-accent-ink" : ""}`} aria-label={`${e.at} 기록 고치기`}>{e.text}</button>
-              {onRemove && (
-                <button type="button" onClick={() => onRemove(i)} className="h-8 shrink-0 rounded-md px-2 font-semibold text-ink2 active:scale-[.97]" aria-label={`${e.at} 기록 삭제`}>
-                  삭제
-                </button>
-              )}
+              <button type="button" onClick={() => { setEditing(i); setPicked([]); setText(e.text); }} className={`min-w-0 flex-1 text-left ${editing === i ? "font-semibold text-accent-ink" : ""}`} >{e.text}</button>
+              {/* 12/08 성주: 줄 끝은 '고치기'. 지우기는 고치기 화면 안에서 */}
+              <button type="button" onClick={() => { setEditing(i); setPicked([]); setText(e.text); }} className="h-8 shrink-0 rounded-md px-2 font-semibold text-accent-ink active:scale-[.97]" aria-label={`${e.at} 기록 고치기`}>
+                고치기
+              </button>
             </li>
           ))}
         </ul>
@@ -121,7 +120,7 @@ export function RecordSheet({ name, entries, open, onClose, onSave, onRemove, on
             지우기
           </SubButton>
         ) : (
-          <SubButton tone="gray" className="h-[52px]" onClick={close}>
+          <SubButton tone="tint" className="h-[52px]" onClick={close}>
             닫기
           </SubButton>
         )}

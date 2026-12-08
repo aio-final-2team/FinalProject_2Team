@@ -57,7 +57,7 @@ export function RecordsPage() {
       <ScreenTop back={nb ? undefined : { to: "/teacher/home", label: "홈" }} title={nb?.title ?? "관찰 기록"} sub={`${dateLabel(date)} · 수업 중 기억해 둘 내용을 짧게 남겨 주세요`} />
       {nb?.top}
 
-      <div className="mt-4 rounded-2xl bg-card p-4 shadow-card">
+      <div className="mt-4 rounded-[22px] bg-card p-4 shadow-card">
         <div className="flex items-baseline justify-between">
           <b className="text-headline">오늘 기록 {recordedKids.length}명</b>
           <span className="text-caption font-semibold text-ink2">{all.length}명 중</span>
@@ -89,7 +89,7 @@ export function RecordsPage() {
               })}
             </ul>
           ) : (
-            <p className="rounded-lg bg-card p-4 text-center text-callout text-ink2 shadow-card">모든 아이를 기록했어요</p>
+            <p className="rounded-[22px] bg-card p-4 text-center text-callout text-ink2 shadow-card">모든 아이를 기록했어요</p>
           )}
         </section>
       )}
