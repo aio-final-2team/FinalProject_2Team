@@ -26,6 +26,7 @@ from app.core.note_activities import activity_evidence
 from app.core.schedule import KST
 from app.modules.daily_notes.stub_writer import failed_child
 from app.modules.daily_notes.events import edited_child_ids, record
+from app.modules.daily_notes.note_toolbox import NoteToolbox
 from app.modules.daily_records.records import with_record_memos
 
 log = logging.getLogger(__name__)
@@ -223,7 +224,7 @@ def requeue_daily_note_drafts(*, stale_only=False):
         """)).all()
 
 
-def _write(payload, run_token):
+def _write(payload, run_token, *, toolbox_for):
     # 시간 초과 뒤 도착한 결과는 버린다. writer에는 DB 저장 책임이 없다.
     future = Future()
 
@@ -238,7 +239,8 @@ def _write(payload, run_token):
 
                 future.set_result(write(payload,
                                         writer=_CurrentRunModel(OpenAIModel("DOCUMENT"), payload["input_id"], run_token),
-                                        checker=_CurrentRunModel(OpenAIModel("CHECKER"), payload["input_id"], run_token)))
+                                        checker=_CurrentRunModel(OpenAIModel("CHECKER"), payload["input_id"], run_token),
+                                        toolbox_for=toolbox_for))
             else:
                 future.set_result(write(payload))
         except BaseException as error:
@@ -274,7 +276,13 @@ def run_daily_note_drafts(input_id):
             """), {"id": input_id}))
             protected = confirmed | edited_child_ids(connection, input_id)
             payload["children"] = [c for c in payload["children"] if c["child_id"] not in protected]
-        rows = _validated(_write(payload, entry["run_token"]), payload) if payload["children"] else []
+        def toolbox_for(child):
+            if not child["memo"].strip():
+                return None
+            return NoteToolbox(entry["org_id"], entry["classroom_id"], child["child_id"], entry["note_date"],
+                               activity_items=entry["activity_items"])
+
+        rows = _validated(_write(payload, entry["run_token"], toolbox_for=toolbox_for), payload) if payload["children"] else []
         with transaction() as connection:
             current = connection.execute(text("SELECT xmin::text FROM daily_note_inputs WHERE id=:id FOR UPDATE"),
                                          {"id": input_id}).scalar_one_or_none()
