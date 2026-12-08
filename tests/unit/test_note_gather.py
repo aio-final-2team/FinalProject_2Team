@@ -92,6 +92,54 @@ def test_gather_tool_exception_returns_none():
                   Model({"calls": [{"tool": "child_photos"}]})) is None
 
 
+def test_gather_specs_exception_uses_legacy_fixed_input(monkeypatch):
+    monkeypatch.setenv("NOTE_GATHER", "1")
+
+    class BrokenSpecs(Toolbox):
+        def specs(self):
+            raise RuntimeError("tool listing unavailable")
+
+    writer = Sequence({"child": "블록놀이를 했어요.", "requests": []})
+    checker = Sequence({"checks": []})
+    gather_model = Model({"calls": []})
+    [note] = draft_daily_notes(_payload(), writer, checker, workers=1,
+                               toolbox_for=lambda child: BrokenSpecs(), gather_model=gather_model)
+    assert writer.calls == checker.calls == 1 and gather_model.calls == 0
+    assert "found" not in writer.users[0]
+    assert note["trace"][0] == {"step": "gather", "tools": [], "count": 0, "result": "failed"}
+    assert any(line["key"] == "child" for line in note["content"]["items"])
+
+
+def test_toolbox_creation_exception_uses_legacy_fixed_input(monkeypatch):
+    monkeypatch.setenv("NOTE_GATHER", "1")
+
+    def broken_toolbox(child):
+        raise RuntimeError("toolbox unavailable")
+
+    writer = Sequence({"child": "블록놀이를 했어요.", "requests": []})
+    checker = Sequence({"checks": []})
+    [note] = draft_daily_notes(_payload(), writer, checker, workers=1, toolbox_for=broken_toolbox)
+    assert writer.calls == checker.calls == 1
+    assert "found" not in writer.users[0]
+    assert any(line["key"] == "child" for line in note["content"]["items"])
+    assert not any(item["kind"] == "draft_failed" for item in note["open_checks"])
+
+
+@pytest.mark.parametrize("invalid_photo_id", [["p1"], {"id": "p1"}])
+def test_invalid_photo_id_retries_writer_once(monkeypatch, invalid_photo_id):
+    monkeypatch.setenv("NOTE_GATHER", "1")
+    tb = Toolbox([{"content": "블록 놀이", "photo_id": "p1", "tag": "confirmed"}])
+    writer = Sequence({"child": "블록놀이를 했어요.", "photo_id": invalid_photo_id, "requests": []},
+                      {"child": "블록놀이를 했어요.", "photo_id": "p1", "requests": []})
+    checker = Sequence({"checks": []})
+    [note] = draft_daily_notes(_payload(), writer, checker, workers=1,
+                               toolbox_for=lambda child: tb,
+                               gather_model=Model({"calls": [{"tool": "child_photos"}], "done": True}))
+    assert writer.calls == 2 and checker.calls == 1
+    assert any(line["source"] == {"type": "photo", "photo_id": "p1"} for line in note["content"]["items"])
+    assert not any(item["kind"] == "draft_failed" for item in note["open_checks"])
+
+
 def test_gather_round_and_call_limits():
     tb = Toolbox()
     answers = [{"calls": [{"tool": "child_photos", "args": {"n": i}} for i in range(5)]} for _ in range(MAX_ROUNDS)]

@@ -18,7 +18,12 @@ def gather(child_name, note_date, teacher_memo, toolbox, model=None, *, trace=No
     """아이 한 명의 날짜 범위 자료를 모은다. 실패하면 None, 성공하면 신뢰하지 않은 조각 목록."""
     trace = trace if trace is not None else []
     model = model if model is not None else OpenAIModel("GATHER")
-    specs = toolbox.specs()
+    try:
+        specs = toolbox.specs()
+    except Exception as error:  # noqa: BLE001 - 도구 목록 오류도 고정 입력으로 돌아간다
+        log.warning("알림장 자료 도구 목록 실패 error_type=%s", type(error).__name__)
+        trace.append({"step": "gather", "tools": [], "count": 0, "result": "failed"})
+        return None
     allowed = {spec["name"] for spec in specs}
     seen, found, summary, tools_used = set(), [], [], []
     system = PROMPT.read_text(encoding="utf-8")

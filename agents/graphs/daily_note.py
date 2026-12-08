@@ -132,7 +132,13 @@ def draft_daily_notes(payload: dict, writer: JsonModel | None = None, checker: J
     common = common_lines(payload)
     def run(child):
         try:
-            toolbox = toolbox_for(child) if os.getenv("NOTE_GATHER", "").lower() in {"1", "true", "yes", "on"} and toolbox_for else None
+            toolbox = None
+            if os.getenv("NOTE_GATHER", "").lower() in {"1", "true", "yes", "on"} and toolbox_for:
+                try:
+                    toolbox = toolbox_for(child)
+                except Exception as error:  # noqa: BLE001 - 자료 연결 실패 시 고정 입력으로 초안을 쓴다
+                    log.warning("알림장 자료 도구함 준비 실패 child_id=%s error_type=%s",
+                                child.get("child_id"), type(error).__name__)
             return draft_child(payload, child, common, names, writer, checker, toolbox=toolbox,
                                gather_model=gather_model)
         except Exception as error:  # noqa: BLE001 - 아이 하나의 예상 밖 오류가 반 전체를 막지 않게 한다
@@ -340,10 +346,12 @@ def write(model: JsonModel, payload, child, issues, found_data=None) -> list[dic
     by_id = {req["request_id"]: req for req in masked_requests(child)}
     lines = []
     text = (child_text or "").strip()
+    photo_id = answer.get("photo_id")
+    if found_data is not None and photo_id is not None and not isinstance(photo_id, str):
+        raise ModelError("photo_id 형식이 틀렸어요", format=True)
     if text:
-        photo_id = answer.get("photo_id")
         source = ({"type": "photo", "photo_id": photo_id}
-                  if found_data is not None and answer.get("photo_id") is not None
+                  if found_data is not None and photo_id is not None
                   else {"type": "teacher_input"})
         lines.append({"key": "child", "label": "아이 메모", "value": text, "source": source})
     def same(a, b):
