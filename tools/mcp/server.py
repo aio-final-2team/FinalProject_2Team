@@ -100,12 +100,12 @@ class Session:
             body = self.failure("SAVE_FAILED" if writing else "UPSTREAM_UNAVAILABLE", trace_id)
         try:
             if user is not None:
-                # 허용하지 않은 추가 인자도 원문 summary를 이력에 남기지 않아요.
-                safe_args = {k: v for k, v in args.items() if k in SCHEMAS.get(name, {}).get("properties", {}) and k != "summary"}
-                if isinstance(safe_args.get("query"), str):
-                    safe_args["query"] = safe_args["query"][:MAX_QUERY]
-                if name == "create_card" and "summary" in args:
-                    safe_args["summary_len"] = len(args["summary"]) if isinstance(args["summary"], str) else 0
+                # 문의 글이 그대로 들어올 수 있는 summary·query는 원문 대신 글자 수만 남겨요.
+                safe_args = {k: v for k, v in args.items()
+                             if k in SCHEMAS.get(name, {}).get("properties", {}) and k not in ("summary", "query")}
+                for key in ("summary", "query"):
+                    if key in args:
+                        safe_args[f"{key}_len"] = len(args[key]) if isinstance(args[key], str) else 0
                 detail = {"tool": name, "via": "mcp", "trace_id": trace_id, "ok": body["ok"],
                           "duration_ms": int((monotonic() - start) * 1000), "args": safe_args}
                 if not body["ok"]:

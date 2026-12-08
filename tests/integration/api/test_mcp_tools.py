@@ -146,6 +146,14 @@ def test_event_success_failure_one_each_and_summary_redacted():
     assert events[0].card_id and req.status == "awaiting_review" and req.urgency == "urgent"
 
 
+def test_search_history_keeps_query_length_only():
+    secret = "[TEST] 김하늘 010-0000-0000 알레르기 준비물"
+    call(session(), "search_documents", SEARCH | {"query": secret})
+    event = [e for e in store.state().events if e.agent_name == "mcp"][-1]
+    assert "query" not in event.detail["args"] and event.detail["args"]["query_len"] == len(secret)
+    assert secret not in json.dumps(event.detail, ensure_ascii=False)
+
+
 def test_create_needs_scope_and_foreign_request_hidden():
     call(session(), "create_card", CARD, "FORBIDDEN_SCOPE")
     req = request()

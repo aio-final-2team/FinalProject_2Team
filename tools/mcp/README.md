@@ -31,7 +31,7 @@ claude mcp add --transport stdio yuchion -- env DATA_BACKEND=mock python -m tool
 
 도구를 부를 때마다 토큰을 다시 확인해요. 로그아웃·비밀번호 변경·만료로 토큰이 무효가 되면 다시 로그인한 토큰으로 세션을 시작해요. 성공은 `ok/data/trace_id`, 실패는 `ok/error` JSON 텍스트와 MCP `isError=true`로 받아요. `SAVE_FAILED`·`UPSTREAM_UNAVAILABLE`만 다시 시도할 수 있어요.
 
-호출 이력은 아래 SQL로 봐요. `detail`에는 도구·인자·걸린 시간·`trace_id`가 있고, 카드의 요약 글은 길이(`summary_len`)만 남겨요.
+호출 이력은 아래 SQL로 봐요. `detail`에는 도구·인자·걸린 시간·`trace_id`가 있고, 카드의 요약 글과 검색어는 원문 대신 길이(`summary_len`·`query_len`)만 남겨요.
 
 ```sql
 SELECT created_at,actor_id,request_id,card_id,action,detail FROM events WHERE agent_name='mcp' ORDER BY created_at DESC LIMIT 20;
