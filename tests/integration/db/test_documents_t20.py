@@ -272,14 +272,16 @@ def test_upload_unreadable_file_fails_with_message(db_client, teacher, docs):
     assert response.status_code == 202 and doc["ingest_status"] == "failed" and doc["chunk_count"] == 0
     assert doc["error"] == {"code": "UPSTREAM_UNAVAILABLE", "message": "한글에서 hwpx나 PDF로 저장해 올려 주세요"}
     listed = db_client.get("/api/v1/documents", headers=teacher).json()["items"]
-    assert next(d for d in listed if d["id"] == doc["id"])["error"] == doc["error"]
+    assert all(d["id"] != doc["id"] for d in listed)
+    assert db_client.get(f"/api/v1/documents/{doc['id']}", headers=teacher).status_code == 404
     retried = upload(db_client, teacher, "식단표.txt", "binary")
     assert retried.status_code == 202
-    assert retried.json()["document"]["id"] == doc["id"]
+    retried_id = retried.json()["document"]["id"]
+    assert retried_id != doc["id"]
     assert retried.json()["document"]["ingest_status"] == "succeeded"
     assert retried.json()["document"]["error"] is None
     listed = db_client.get("/api/v1/documents", headers=teacher).json()["items"]
-    assert next(d for d in listed if d["id"] == doc["id"])["error"] is None
+    assert next(d for d in listed if d["id"] == retried_id)["error"] is None
 
 
 def test_failed_reupload_runs_once_when_two_requests_race(db_client, teacher, seeded_db, docs, monkeypatch):
@@ -294,7 +296,8 @@ def test_failed_reupload_runs_once_when_two_requests_race(db_client, teacher, se
     late = upload(db_client, teacher, "일정표.md", "## 일정\n- 12월 24일 종업식\n")
     assert late.status_code == 200, late.text
     doc = late.json()["document"]
-    assert doc["id"] == failed["id"] and doc["ingest_status"] == "succeeded"
+    assert doc["id"] == winner.json()["document"]["id"] != failed["id"]
+    assert doc["ingest_status"] == "succeeded"
     assert doc["chunk_count"] == winner.json()["document"]["chunk_count"]
     with seeded_db.begin() as connection:
         failures = connection.scalar(text("""

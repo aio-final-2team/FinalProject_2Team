@@ -1261,7 +1261,8 @@ def test_missed_summary_failure_and_calendar_conflicts_include_open_candidates(c
     opened, fixed, cancelled = [meetup(client, parent).json() for _ in range(3)]
     client.post(meetup_url(fixed, "fix"), headers=parent, json={"slot_id": fixed["slots"][0]["id"]})
     client.post(meetup_url(cancelled, "cancel"), headers=parent)
-    add(mode, "- 원 행사 변경: 2026-12-01 ~ 2026-12-02", targets=[seed.CLASS_STAR])
+    days = [slot["start_at"][:10] for slot in opened["slots"]]
+    add(mode, f"- 원 행사 변경: {min(days)} ~ {max(days)}", targets=[seed.CLASS_STAR])
     result = client.get(url, headers=parent).json()
     assert result["status"] == "empty" and calls == []
     conflicts = result["conflicts"]

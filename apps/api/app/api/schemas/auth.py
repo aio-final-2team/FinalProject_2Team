@@ -4,7 +4,9 @@ from datetime import date, datetime
 from typing import Literal
 from uuid import UUID
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import Field, field_validator
+
+from app.api.schemas.base import BaseModel
 
 from app.api.schemas.photos import ProfilePhoto
 from app.api.schemas.teachers import TeacherClassroom

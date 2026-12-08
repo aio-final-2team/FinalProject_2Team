@@ -7,7 +7,7 @@
 | 작업 | T13 API 설계 문서(FastAPI·Function Calling 도구 계약)·모의 API (#170) |
 | 작성 · 검토 | 태웅 · 인혜 |
 | 계약을 쓰는 쪽 | 화면 T12·T32(성주), 알림장 그래프 T32(프롬프트 검토 영민), 요청 처리 에이전트·자료·근거 검색 T29·T20·T33(영민) |
-| 판 | v0.22.6 · 2026-12-03 (판마다 바뀐 내용은 맨 끝 변경 이력 참고. 계약을 바꾸면 예시·모의 응답·시험도 함께 고친다) |
+| 판 | v0.22.11 · 2026-12-09 (판마다 바뀐 내용은 맨 끝 변경 이력 참고. 계약을 바꾸면 예시·모의 응답·시험도 함께 고친다) |
 | 2차 검토 링크 | `develop` 브랜치의 [API 설계 문서](https://github.com/aio-final-2team/FinalProject_2Team/blob/develop/Docs/Step2/API_설계_문서.md). 기존 API 상태(2장)는 develop `24258f2` 코드로 판정했고, 새 API 136은 알림장 사진 0033의 로컬 mock·DB 시험으로, 137은 로그인 유지 로컬 mock·DB 시험으로 확인했다. develop 커밋은 기존 상태 칸의 기준이고, 시연에 쓰는 커밋은 다음 줄에 따로 적는다 |
 | 시연 코드 기준 커밋 | 레포 [README](../../README.md#2차-검토-문서)의 '시연 코드 기준 커밋' 한 줄을 본다(11/24 밤 기준 develop `641591f`, 흐름 고치기 #338까지 팀 서버에 배포). 팀 서버를 다시 배포하면 README 그 한 줄만 고친다 |
 | 함께 보는 문서 | 아래 기준 판 표의 문서들, T04 흐름·권한 명세 |
@@ -806,7 +806,7 @@ T12 화면 지도에 나온 화면들이 조회 응답에서 쓰는 칸을 여�
 | `warnings[]` | string[] | 항상(없으면 빈 목록) | 화면 경고. `stale_evidence`(옛 판 근거가 있음) · `no_evidence`(근거 없음) · `law_unchecked`(법령 확인 못 함) · `check_unavailable`(검사 못 함) · `notify_failed`(교직원 알림을 못 만듦) | `evidence[].is_current`, 자료 AI 결과(`cards.draft`), `cards.check_result` |
 | `parent_choices[] { slot_id, period, room, chosen_at, hold_expires_at }` | 목록 | 상담 후보 카드 | 학부모가 체크한 시간. `hold_expires_at` = `chosen_at` + 24시간 | `consultation_slots`(`chosen_by_parent`) |
 | `rule { id, reason_code, rule_text, status }` | 객체 | `kind = rule_proposal` | 개인 규칙 제안 내용. 켜기·거절은 20번 API | `cards.subject_id` → `memory_rules` |
-| `director_instruction { text, by, at }` | 객체 | 원장 지시가 있는 담임 카드 | 원장 지시 메모 | 같은 요청에 딸린 원장 보고 카드에 남은 `approvals`(`decision = instruct`)의 `reason_text`·`decided_by`·`created_at` |
+| `director_instruction { text, by, at }` | 객체 | 원장 지시가 있는 원장 보고·담임 카드 상세 | 원장 지시 메모 | 같은 요청에 딸린 원장 보고 카드에 남은 `approvals`(`decision = instruct`)의 `reason_text`·`decided_by`·`created_at` |
 
 **요청 상세(학부모)** (`GET /api/v1/requests/{request_id}`, 3.2 응답의 칸)
 
@@ -958,7 +958,7 @@ HTTP/1.1 200 OK
 | 필드 | 위치 | 타입 | 필수 | 빈값 | 제약 | 설명 |
 | --- | --- | --- | --- | --- | --- | --- |
 | `request_id` | 경로 | string(UUID) | 필수 | 불가 | 본인 요청 | 대화를 이을 요청 |
-| `body` | 본문 | string | 필수 | 불가 | 1~2,000자 | 추가 설명; 모의 구현은 공백만 있는 글도 길이로만 검사 |
+| `body` | 본문 | string | 필수 | 불가 | 1~2,000자 | 추가 설명; 공백만 있는 글은 422로 거절해요 |
 | `message.id` | 응답 | integer | 항상 | 불가 | 서버 발급 | 메시지 ID |
 | `message.sender_type`·`body`·`created_at` | 응답 | string·datetime | 항상 | 불가 | sender_type은 `user` | 저장한 글과 시각 |
 | `message.sender_role` | 응답 | string | 항상 | 불가 | `parent` | 메시지를 쓴 사람의 역할. 이 API는 학부모만 부르므로 항상 `parent`다 |
@@ -1155,7 +1155,7 @@ HTTP/1.1 200 OK
 | ⑤ 검증·권한 | 역할은 director만. 카드는 같은 기관의 director_report이면서 pending·in_review 상태여야 하고, 요청은 escalated여야 한다. 판과 함께, 같은 판에 이미 내린 결정이 있는지도 확인한다. |
 | ⑥ 정상 응답 | 200 + done 카드(판 +1)·awaiting_review 요청·next_card_id=null. 회신 담당이 없으면 next_action="reassign"과 재배정 안내 message, 담당이 있으면 두 칸은 null. |
 | ⑦ 오류 응답 | 아래 오류 표. |
-| ⑧ 실행 규칙 | 결정은 instruct로, 지시 내용은 reason_text로 기록한다. 기존 회신 카드 상세의 director_instruction에는 최신 지시가 붙는다. pending·in_review뿐 아니라 unassigned 회신 카드에도 지시를 붙인다. 회신 카드는 미배정 상태·담당 없음 그대로 두고, 응답의 next_action="reassign"과 message="지시를 남겼어요. 회신 카드를 담당 선생님에게 재배정해 주세요."로 다음 행동을 안내한다. 회신 카드의 판과 초안은 바꾸지 않고, 승인·발송은 따로 한다. |
+| ⑧ 실행 규칙 | 결정은 instruct로, 지시 내용은 reason_text로 기록한다. 같은 요청의 원장 보고 카드와 회신 카드 상세 director_instruction에 최신 지시의 본문·작성자·시각을 함께 제공한다. 목록은 기존 요약 계약을 유지하고 지시 본문은 상세에서 조회한다. pending·in_review뿐 아니라 unassigned 회신 카드에도 지시를 붙인다. 회신 카드는 미배정 상태·담당 없음 그대로 두고, 응답의 next_action="reassign"과 message="지시를 남겼어요. 회신 카드를 담당 선생님에게 재배정해 주세요."로 다음 행동을 안내한다. 회신 카드의 판과 초안은 바꾸지 않고, 승인·발송은 따로 한다. |
 
 | 필드 | 위치 | 타입 | 필수 | 빈값 | 제약 | 설명 |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1486,22 +1486,23 @@ HTTP/1.1 200 OK
 | ① 호출 목적 | 담임이 아이별 알림장을 고치고 확인 항목을 해결한 뒤 발송 준비를 마친다(FR-10). |
 | ② 요청 헤더 | `Authorization`(필수), `X-Request-ID`(권장), `Content-Type: application/json`. |
 | ③ 경로·쿼리 | note_id(UUID, 필수). |
-| ④ 요청 본문 | content·resolved_checks·confirm, 모두 선택. |
+| ④ 요청 본문 | content·resolved_checks·confirm·version, 모두 선택. |
 | ⑤ 검증·권한 | teacher만, 현재 담당 반 알림장만 고칠 수 있다. 출처인 문서와 요청도 범위를 검사해서, 요청의 child_id가 알림장의 아이와 다르거나 문서 visibility가 parents·all이 아니면 422 VALIDATION_FAILED다. sent 알림장은 이 PATCH로 수정할 수 없다. 보낸 뒤에는 이유와 판을 받는 정정 API(3.30)를 쓴다. 없는 확인 ID를 보내거나 미해결 항목을 남긴 채 confirm하는 경우는 저장된 확인 항목과 대조해야 알 수 있으므로 서버가 409로 막는다(4.1). |
 | ⑥ 정상 응답 | 200 + note. confirm=true이고 미해결 항목이 0개면 ready로 바꾸고 confirmed_at을 남긴다. |
 | ⑦ 오류 응답 | 아래 오류 표. |
-| ⑧ 실행 규칙 | content를 보내면 내용 전체를 새로 바꾼다. confirm=false(기본)이면 기존 확인을 지우고, 미해결 항목 유무에 따라 needs_check나 draft로 되돌린다. 빈 본문을 보내도 기존 확인은 풀린다. 오류가 나면 아무것도 수정하지 않는다. |
+| ⑧ 실행 규칙 | content를 보내면 내용 전체를 새로 바꾸고 note.version을 1 올려요. 판 비교와 저장은 같은 행 잠금 안에서 해요. 내용 없는 PATCH·확인·발송·재생성은 판을 올리지 않아요. 저장·확인·반 발송 모두 빈 items와 공백뿐인 줄은 422 VALIDATION_FAILED로 막아요. confirm=false(기본)이면 기존 확인을 지우고, 미해결 항목 유무에 따라 needs_check나 draft로 되돌린다. 빈 본문을 보내도 기존 확인은 풀린다. 오류가 나면 아무것도 수정하지 않는다. |
 
 | 필드 | 위치 | 타입 | 필수 | 빈값 | 제약 | 설명 |
 | --- | --- | --- | --- | --- | --- | --- |
 | `note_id` | 경로 | string(UUID) | 필수 | 불가 | 현재 담당 반 알림장 | 3.20 응답에서 받은 ID |
-| `content` | 본문 | object | 선택 | null 가능 | items[]의 key·label·value·source는 3.7; 빈 items도 허용 | 생략·null이면 내용 유지 |
+| `content` | 본문 | object | 선택 | null 가능 | items[]의 key·label·value·source는 3.7; 한 줄 이상 필요 | 생략·null이면 내용 유지 |
 | `content.items[].key` | 본문 | string | 줄마다 필수 | 불가 | day·meal·medication·pickup·supplies·child·inquiry | 줄 종류. child의 출처는 teacher_input, inquiry는 request만 허용(#406 전에 저장한 알림장용. 새 초안에는 없음) |
-| `content.items[].label`·`value` | 본문 | string | 줄마다 필수 | value만 빈 문자열 가능 | label은 1자 이상, value 길이 제한 없음 | 줄 이름과 내용 |
+| `content.items[].label`·`value` | 본문 | string | 줄마다 필수 | 공백만 불가 | label·value는 1자 이상, value 최대 길이 제한 없음 | 줄 이름과 내용 |
 | `content.items[].source` | 본문 | object | 줄마다 필수 | 불가 | document면 document_id·document_title, request면 request_id 필수 | 출처 종류는 teacher_input·document·request |
 | `note.open_checks[].kind` | 응답 | string | 항목마다 | 불가 | not_in_memo·sensitive·other_child·date_check·absent·draft_failed·check_failed·request_missed·return_limit | `return_limit`도 남아 있으면 `confirm=true`는 409 |
 | `resolved_checks[]` | 본문 | string[] | 선택 | 빈 목록 가능 | 기본 [], 현재 open_checks의 id만 | 해결한 확인 항목 |
 | `confirm` | 본문 | boolean | 선택 | 불가 | 기본 false | 미해결 항목이 없어야 true 가능 |
+| `version` | 본문 | integer | 선택 | null 가능 | 1 이상, 조회한 note.version | 생략·null이면 기존처럼 저장해요. 보내면 현재 판과 다를 때 409 CARD_VERSION_CONFLICT와 details.current_version을 줘요 |
 | `note` | 응답 | object | 항상 | 불가 | 3.20 items[]와 같은 모양 | status·open_checks·confirmed_at 포함 |
 
 ```http
@@ -1517,7 +1518,8 @@ HTTP/1.1 200 OK
 | 403 | `FORBIDDEN_ROLE` | 허용하지 않은 역할 |
 | 404 | `NOT_FOUND` | 없거나 기관·반·소유 범위 밖 |
 | 409 | `INVALID_TRANSITION` | sent 수정, 없는 resolved_checks ID, confirm인데 미해결 항목 있음(details.open_checks) |
-| 422 | `VALIDATION_FAILED` | 형식·출처 필수 칸, 다른 아이·아이 없는 요청 출처, visibility가 staff인 문서 출처 |
+| 409 | `CARD_VERSION_CONFLICT` | 선택 version을 보냈고 현재 판과 달라요(details.current_version) |
+| 422 | `VALIDATION_FAILED` | 빈 items·빈 줄·공백뿐인 줄, 문자열의 NUL, 형식·출처 필수 칸, 다른 아이·아이 없는 요청 출처, visibility가 staff인 문서 출처 |
 
 ### 3.22 자료 올리기 — `POST /api/v1/documents`
 
@@ -1528,9 +1530,9 @@ HTTP/1.1 200 OK
 | ③ 경로·쿼리 | 없음. |
 | ④ 요청 본문 | 아래 multipart/form-data 필드 표. classroom_ids[]는 같은 이름으로 여러 번 보낸다. |
 | ⑤ 검증·권한 | teacher·director만 호출할 수 있다. 대상 반과 이전 문서가 범위 안에 있는지 검사하고, 새 판으로 올릴 때 이전 문서는 active여야 한다. |
-| ⑥ 정상 응답 | 새 자료면 202 + document, 같은 기관에 바이트까지 같은 자료가 이미 있으면 200 + 기존 document를 돌려준다. 다만 DB 모드에서 그 기존 자료가 적재에 실패한 상태라면, 같은 ID로 다시 적재하고 202를 돌려준다. |
+| ⑥ 정상 응답 | 새 자료면 202 + document, 같은 기관에 바이트까지 같은 자료가 이미 있으면 200 + 기존 document를 돌려준다. 다만 DB 모드에서 그 기존 자료가 이번 변경 전부터 남아 있던 적재 실패 행이라면, 같은 ID로 다시 적재하고 202를 돌려준다(새 업로드가 실패하면 행을 남기지 않으므로 이 경우는 예전 실패 행에만 생긴다). |
 | ⑦ 오류 응답 | 아래 오류 표. |
-| ⑧ 실행 규칙 | 적재가 성공했는지 실패했는지는 접수한 뒤 GET /documents/{document_id}(3.23)로 확인한다. 두 모드 모두 접수 요청 안에서 적재를 끝내므로, 202 응답의 ingest_status는 succeeded나 failed다. 이전 자료는 새 판이 적재에 성공했을 때만 superseded로 바꾼다. 새 판의 적재가 실패하면 옛 판을 그대로 쓰고 supersedes_id도 비운다. 두 모드가 같은 함수로 파일의 글을 추출한다. 모의 적재는 추출한 글을 500자씩 나눈다(빈 UTF-8 글 파일도 1조각). 파일명에 [실패]가 들어 있으면 ingest_status=failed·chunk_count=0으로 끝난다. DB 모드는 추출 뒤 기존 파싱·충돌 검사·임베딩 흐름을 따른다. 그 결과는 아래 'DB 모드 적재 결과' 표에 있다. |
+| ⑧ 실행 규칙 | 두 모드 모두 접수 요청 안에서 적재를 끝내므로, 202 응답의 ingest_status는 succeeded나 failed다. failed이면 오류는 이 응답의 error로 알리고 자료 행·대상 반 연결·조각은 남기지 않는다. 실패 이력(tool_failed)은 보존하지만 자료 목록에는 없고 해당 ID의 GET /documents/{document_id}(3.23)는 404다. 같은 파일을 다시 올리면 새 자료로 접수한다. 이전 자료는 새 판이 적재에 성공했을 때만 superseded로 바꾼다. 새 판의 적재가 실패하면 옛 판을 그대로 쓰고 supersedes_id도 비운다. 두 모드가 같은 함수로 파일의 글을 추출한다. 모의 적재는 추출한 글을 500자씩 나눈다(빈 UTF-8 글 파일도 1조각). 파일명에 [실패]가 들어 있으면 ingest_status=failed·chunk_count=0으로 끝난다. DB 모드는 추출 뒤 기존 파싱·충돌 검사·임베딩 흐름을 따른다. 그 결과는 아래 'DB 모드 적재 결과' 표에 있다. |
 
 | 필드 | 위치 | 타입 | 필수 | 빈값 | 제약 | 설명 |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1571,13 +1573,13 @@ HTTP/1.1 200 OK
 | 지원하지 않는 다른 확장자 | 202 · failed · chunk_count 0 | "지금은 .md·.txt·.pdf·.docx·.hwpx 글 파일만 읽을 수 있어요" | `test_document_upload_formats_failure_events` |
 | 깨진 PDF·DOCX·HWPX | 202 · failed · chunk_count 0 | "자료를 읽지 못했어요." | `test_document_upload_formats_failure_events` |
 | DOCX·HWPX의 모든 ZIP 항목 압축 해제 크기 합계가 2MiB 초과 | 202 · failed · chunk_count 0 | "자료 파일은 2MiB 이하여야 해요." 글을 읽기 전에 거절하며 모의 모드도 같다 | `test_document_upload_formats_archive_total_limit` |
-| UTF-8로 읽히지 않는 글 | 202 · failed | "UTF-8 글 파일이 아니에요" | 직접 호출로만 확인 |
+| UTF-8로 읽히지 않는 글 | 202 · failed, 행 제거 | "UTF-8 글 파일이 아니에요". 목록 제외·상세 404, 옛 판 유지·정상 재업로드 가능 | `test_unreadable_upload_leaves_no_rows_and_retry_can_succeed`(mock·DB 공유) |
 | 빈 파일, 공백·빈 줄만 있는 파일 | 202 · failed | "읽을 내용이 없어요". 모의 모드에서는 1조각으로 succeeded가 된다 | 직접 호출로만 확인 |
 | 맨 앞이 `---`로 시작함 | 머리말로 읽어 본문과 떼어 낸다 | 필수 키 6개(title·doc_type·kindergarten_id·effective_from·visibility·source)가 빠지거나 값이 허용 범위 밖이면 failed가 된다("머리말에 필수 값이 없습니다: …", "머리말이 닫히지 않았습니다" 등). 통과해도 자료 이름·유형·공개 범위·적용일은 폼 값을 쓴다 | `test_upload_conflicting_notice_is_pending_with_conflicts`, `test_bad_front_matter_is_rejected`(단위 시험) |
 | 사용 중인 다른 자료와 같은 항목의 날짜·숫자가 다름 | 202 · succeeded · conflict_pending | conflicts[]에 충돌 항목을 담는다. 새 판으로 올렸어도 옛 판은 active로 두고 supersedes_id를 비운다. 사람이 확인하기 전에는 근거 검색에 나오지 않는다 | `test_upload_conflicting_notice_is_pending_with_conflicts` |
 | 충돌 없는 새 판(replaces_document_id) | 202 · succeeded · active | supersedes_id에 옛 판 ID가 들어가고, 옛 판은 superseded가 된다 | `test_upload_plain_text_new_version_supersedes_old` |
 | 같은 기관에 바이트가 같은 자료가 있음 | 200 · 기존 자료 | 접근 범위 확인 뒤 이전 판 상태 검사보다 먼저 돌려준다. 새 행·조각·메타데이터를 만들거나 바꾸지 않으며 기존 자료나 지정 이전 판이 superseded·conflict_pending이어도 같다 | `test_upload_conflicting_notice_is_pending_with_conflicts`, `test_document_duplicate_precedes_replacement_state_check` |
-| 적재에 실패했던 자료와 바이트가 같음 | 202 · 같은 ID로 다시 적재 | title을 새 파일명으로 바꾼다. 두 요청이 겹치면 한쪽만 적재하고, 늦은 쪽은 200을 받는다 | `test_upload_unreadable_file_fails_with_message`, `test_failed_reupload_runs_once_when_two_requests_race` |
+| 예전부터 남아 있던 실패 자료와 바이트가 같음 | 202 · 같은 ID로 다시 적재 | 새 업로드 실패는 행을 지우므로 다시 올리면 새 ID다. 예전 failed 행만 title을 새 파일명으로 바꾼다. 두 요청이 겹치면 한쪽만 적재하고, 늦은 쪽은 200을 받는다 | `test_upload_unreadable_file_fails_with_message`, `test_failed_reupload_runs_once_when_two_requests_race` |
 | 2MiB를 넘음 | 413 · `VALIDATION_FAILED` | "자료 파일은 2MiB 이하여야 해요." 자료 행을 만들지 않는다 | `test_upload_duplicate_class_and_size_limit` |
 
 충돌은 모델을 부르지 않고 규칙으로 찾는다. 목록 줄과 표 줄에 적힌 날짜, 그리고 목록 줄에서 ℃·원·분·명이 붙은 숫자를 항목 이름별로 모은다. 비교 대상은 같은 기관에서 사용 중(active)이고 적재가 끝난 다른 자료다. 새 판이 대신할 옛 판은 여기서 뺀다. 항목 이름이 같고 대상 반이 겹치는데 값이 다르면 충돌로 본다. 다만 식단표·상담 시간표(menu·consult_timetable)는 날짜를 비교하지 않는다. 충돌 항목 하나는 아래와 같은 모양이다(DB 모드, 시드 '겨울방학 안내'와 날짜가 다른 글을 올림).
@@ -1596,9 +1598,9 @@ HTTP/1.1 200 OK
 | ③ 경로·쿼리 | 목록은 page·size·sort, 상세는 document_id(UUID). |
 | ④ 요청 본문 | 없음. |
 | ⑤ 검증·권한 | teacher·director만 볼 수 있다. 같은 기관 안에서 원 전체 자료와 현재 담당 반이 대상인 자료를 보며, 원장은 반 제한 없이 본다. visibility 값은 교직원 조회를 막지 않는다. |
-| ⑥ 정상 응답 | 목록은 200 + items[]·total·page·size, 상세는 200 + document. 적재에 실패한 자료도 조회는 200이다. |
+| ⑥ 정상 응답 | 목록은 200 + items[]·total·page·size, 상세는 200 + document. 이번 업로드에서 실패한 자료는 행을 지우므로 목록에 없고 상세는 404다. 예전부터 남아 있던 실패 자료는 조회할 수 있다. |
 | ⑦ 오류 응답 | 아래 오류 표. |
-| ⑧ 실행 규칙 | 목록은 생성 시각으로 정렬한 뒤 쪽을 나눈다. 두 모드 모두 superseded 자료도 목록에 남긴다. status와 ingest_status는 서로 따로 바뀌므로, 적재에 실패한 파일도 status=active일 수 있다. 모의 구현에서 conflicts는 늘 []다. DB 모드는 충돌 항목(3.22)을 상세에만 담고, 목록 items[]의 conflicts는 []로 둔다. 두 모드 모두 목록·상세의 error는 현재 ingest_status가 failed일 때만 가장 최근 실패의 {code, message}를 주고 queued·running·succeeded일 때는 null이다. 실패 뒤 다시 적재해 성공하면 과거 실패 이력은 보존하되 현재 error는 null이다. |
+| ⑧ 실행 규칙 | 목록은 생성 시각으로 정렬한 뒤 쪽을 나눈다. 두 모드 모두 superseded 자료도 목록에 남긴다. 예전 실패 자료의 status와 ingest_status는 서로 따로 바뀌므로 status=active일 수 있다. 새 실패 자료는 행을 제거한다. 모의 구현에서 conflicts는 늘 []다. DB 모드는 충돌 항목(3.22)을 상세에만 담고, 목록 items[]의 conflicts는 []로 둔다. 두 모드 모두 목록·상세의 error는 현재 ingest_status가 failed일 때만 가장 최근 실패의 {code, message}를 주고 queued·running·succeeded일 때는 null이다. 실패 뒤 다시 적재해 성공하면 과거 실패 이력은 보존하되 현재 error는 null이다. |
 
 | 필드 | 위치 | 타입 | 필수 | 빈값 | 제약 | 설명 |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1707,7 +1709,7 @@ API 69 `PATCH /saved-answers/{answer_id}`는 `{status:"off"|"active"}`를 받는
 | ③ 경로·본문 | input_id는 UUID이고 본문은 없다. activities·activity_items·supplies·child_memos는 저장된 입력을 그대로 쓰고, 보호자 요청과 식단은 실행할 때 다시 모은다. |
 | ④ 정상 응답 | 202 + RegenerateResponse `{input_id, draft_status, error, kept_edited}`. kept_edited는 접수할 때 교사가 고쳐서 보존한 미확인 알림장 수(0 이상 정수)다. DB는 queued를 거쳐 running→succeeded 또는 failed로 가고, 모의는 결과를 바로 만든다. 진행과 결과는 API 23·24와 똑같이 조회하며, 기존 DraftResponse에는 kept_edited를 더하지 않는다. |
 | ⑤ 차단 | 입력에 sent 알림장이 하나라도 있으면 409 INVALID_TRANSITION이다. 잠금은 발송과 같은 입력 잠금을 쓴다. |
-| ⑥ 보존 | ready 알림장은 내용·확인자·시각·검사 항목을 그대로 둔다. draft·needs_check 알림장도 content ≠ ai_original이거나 daily_note_edited 이력이 있으면 모두 보존한다. 나머지는 새 초안, 새 확인 ID, 새 ai_original로 갱신하되 기존 알림장 ID는 유지한다. 실행하는 동안 생긴 수정·확인은 저장 직전에 다시 검사하고, 초안이 아직 없는 아이는 새로 저장한다. 전입 아이는 카드 목록·상세의 `note_batch.children[].status = missing`으로 먼저 보이며, 기존 아이가 모두 ready라면 보존 규칙에 따라 전입 아이만 새로 생성한다. |
+| ⑥ 보존 | ready 알림장은 내용·확인자·시각·검사 항목을 그대로 둔다. draft·needs_check 알림장은 담임이 고친 이력(daily_note_edited)이 있으면 보존한다. 보호자 요청 줄이 코드로 붙어 content가 달라진 것만으로는 보존하지 않는다. 나머지는 새 초안, 새 확인 ID, 새 ai_original로 갱신하되 기존 알림장 ID는 유지한다. 실행하는 동안 생긴 수정·확인은 저장 직전에 다시 검사하고, 초안이 아직 없는 아이는 새로 저장한다. 전입 아이는 카드 목록·상세의 `note_batch.children[].status = missing`으로 먼저 보이며, 기존 아이가 모두 ready라면 보존 규칙에 따라 전입 아이만 새로 생성한다. |
 | ⑦ 복구·동시성 | failed면 다시 접수한다. queued·running은 시작한 지 DAILY_NOTE_WRITER_TIMEOUT(기본 300초)이 지나지 않았으면 현재 상태만 돌려주고 작성기를 다시 부르지 않는다. 시작 시점은 반 묶음 카드의 draft.draft_started_at으로 판단하며, 대기 중이면 접수 시각, 실행 중이면 실행 시각이 담긴다. 이 기록이 없는 옛 입력은 created_at을 쓴다. 제한을 넘겼으면 다시 접수하고, 이전 실행이 늦게 낸 성공·실패는 버린다. 재생성 도중에 생긴 교사 수정·확인도 보존한다. |
 | ⑧ 이력 | 이력은 아이별 events.daily_note_id에 연결한다. 처음 저장과 재생성 저장은 daily_note_drafted, 내용이 실제로 바뀐 PATCH만 daily_note_edited, 확인은 daily_note_confirmed, 보내기는 daily_note_sent다. 빈 PATCH나 확인 항목 해소만으로는 edited 이력을 남기지 않는다. 확인을 취소하면 기존 returned로 ready→draft를 남기고, 검사가 해소되어 needs_check→draft가 되면 기존 checked로 상태 변화를 남긴다. 재생성을 요청한 사람은 반 묶음 카드의 draft.regenerated_by와 새 drafted 이력의 detail.regenerated_by에 저장하며, 이 저장은 상태 변경과 같은 트랜잭션에서 한다. |
 
@@ -1738,7 +1740,7 @@ DB 그래프 실행은 writer·checker를 부르기 직전마다 입력 행의 `
 
 UUID 없이 이름·관계만 적은 요청도 접수·확인·완료할 수 있고, 기존 '오늘 할머니가 데리러 가요' 시드도 마찬가지다. 이때 상세 care와 교직원 목록의 unregistered_pickup은 true다. 이름·관계마저 없으면 null로 두고 원문을 보여 준다. 교직원이 confirm하는 것 자체가 명시 확인이다. 그래서 confirm하면 별도 checked 이력에 '미등록 인계자 확인'·실제 actor·version을 남기고, 원장에게 알림 1건을 만든다. 원장 경고는 같은 요청에서 인계자 이름·관계가 같으면 정정 후 다시 확인해도 한 번만 만들고, 이름이나 관계가 달라진 인계자는 새 경고 대상으로 본다.
 
-투약 요청에 약 이름·용량·시간이 없거나 공백이어도 요청을 막지 않는다. 대신 medication_name·medication_dose·medication_time 중 빠진 칸을 missing_fields에 넣어 상세 request·care와 교직원 목록에 표시한다. 보호자 본문에서 수치를 뽑아 채우지는 않는다. 요청은 received와 확인 할 일을 그대로 유지하고, 교직원이 대화 전체와 누락을 확인한 뒤 결정한다. 원문만 있는 기존 시드는 투약 세 칸을 모두 누락으로 표시한다. 다른 유형에 투약·인계자 칸을 보내면 422다.
+투약 요청에 약 이름·용량·시간이 없거나 공백이어도 요청을 막지 않는다. 대신 medication_name·medication_dose·medication_time 중 빠진 칸을 missing_fields에 넣어 상세 request·care와 교직원 목록에 표시한다. 보호자 본문에서 수치를 뽑아 채우지는 않는다. 요청은 received와 확인 할 일을 그대로 유지하고, 교직원이 대화 전체와 누락을 확인한 뒤 결정한다. 원문만 있는 기존 시드는 투약 세 칸을 모두 누락으로 표시한다. 다른 유형에 투약·인계자 칸을 보내면 422다. **글로만 적은 요청은 AI가 읽어 빈 칸을 채운다(v0.22.6).** 화면 양식 없이 본문에만 "점심 먹고 시럽 2.5ml"처럼 적은 투약·귀가 요청은 접수 직후(놓치면 주기 점검에서) 감독 AI가 본문을 읽어 비어 있는 칸(투약 세 칸, 귀가는 pickup_name·pickup_relation)에 옮기고 missing_fields를 다시 계산한다. AI가 옮긴 값은 본문에 글자 그대로 있을 때만 저장하고(숫자 한가운데를 자른 인용·민감정보 형식·100자 초과는 버림), 본문에 없는 칸은 빈 채로 둬 missing_fields에 남는다. 사람이 넣은 값은 덮지 않고, 그새 보호자가 수정했으면 저장하지 않는다. 숫자에 붙은 단위를 뗀 값(원문 `2.5ml`에 `2.5`)도 버린다. 한 요청은 한 번만 읽으며 `requests.care_detail.ai_read_fields`(AI가 채운 칸 이름 목록, 응답에는 나가지 않음)에 표시한다. 이력(events)과 DB 판은 바뀌지 않는다. 입력 판(version)·알림·등록 안 된 인계자 확인은 바뀌지 않는다. pickup_time과 등록 인계자 연결은 읽지 않는다. mock과 모델 설정이 없는 환경은 읽지 않는다.
 
 상태는 **received → assigned → completed**로 바뀐다. confirm은 내용을 확인하고 수행을 준비했다는 기록이고, complete는 실제로 투약·인계를 마쳤다는 기록이다. 확인하기 전에 complete를 보내면 409 INVALID_TRANSITION이다. 같은 입력 판에서 같은 단계를 다시 보내면 기존 결과만 돌려주고, 완료한 뒤의 confirm이나 대화 추가는 409다. 이 흐름은 AI 카드 승인이 아니므로 cards·approvals를 만들지 않으며, 실제 주체는 events.actor_type=user·actor_id다.
 
@@ -1841,7 +1843,7 @@ Post는 id·lane(class/org)·classroom_id(org 칸은 null)·author_id·body·sta
 | --- | --- | --- | --- | --- | --- | --- |
 | note_id | 경로 | UUID | 필수 | 불가 | 담당 반 또는 같은 기관의 sent 알림장 | 정정 대상 |
 | version | 본문 | integer | 필수 | 불가 | 1 이상, 조회한 현재 판 | 판 충돌은 409 |
-| content | 본문 | object | 필수 | null 불가 | items[]의 key·label·value·source는 3.21과 같음. 빈 items 허용 | 내용 전체 교체 |
+| content | 본문 | object | 필수 | null 불가 | items[]의 key·label·value·source는 3.21과 같음. 빈 items·공백뿐인 줄 불가 | 내용 전체 교체 |
 | reason_text | 본문 | string | 필수 | 공백만 불가 | 1~500자 | 정정 사유. 교직원 이력에만 저장 |
 | note.version | 응답 | integer | 항상 | 불가 | 정정 전 판 +1 | 다음 정정에 사용 |
 | note.corrected_at | 응답 | datetime | 항상 | 정정 뒤 값 있음 | 마지막 정정 시각 | 학부모 응답에도 포함 |
@@ -1853,7 +1855,7 @@ HTTP/1.1 200 OK
 {"note":{"id":"알림장 UUID","status":"sent","version":2,"corrected_at":"2026-11-24T14:00:00+09:00","content":{"items":[{"key":"day","label":"오늘 하루","value":"산책 대신 실내 놀이를 했어요.","source":{"type":"teacher_input"}}]}}}
 ```
 
-위 응답은 정정 관련 칸을 발췌했다. 전체는 3.20 NoteView다. version은 정정용 판이며 기존·새 알림장 모두 1로 시작한다. 발송 전 PATCH·확인·재생성·발송은 이 판을 바꾸지 않는다. 정정 이력은 daily_note_id·행위자·sent→sent·detail.reason_text·detail.version·trace_id로 남기고 본문·AI 원본을 이력에 복사하지 않는다. 활성 parent 계정인 현재 보호자마다 알림 한 건을 만들며, 제목은 "알림장이 고쳐졌어요", kind=note_corrected, subject_type=daily_note·subject_id=알림장 ID다. 알림 body에는 정정 이유나 본문을 넣지 않는다. 중복 키는 알림장·정정 판·수신자이며, 새 판으로 다시 정정하면 새 알림을 만든다. 노출·발송 시각은 기존 학부모 deliver_after 규칙을 따른다.
+위 응답은 정정 관련 칸을 발췌했다. 전체는 3.20 NoteView다. version은 내용 판이며 기존·새 알림장 모두 1로 시작해요. 발송 전 content 저장과 발송 후 정정마다 1 올라요. 본문을 보내지 않은 PATCH·확인·재생성·발송은 판을 바꾸지 않아요. 정정 이력은 daily_note_id·행위자·sent→sent·detail.reason_text·detail.version·trace_id로 남기고 본문·AI 원본을 이력에 복사하지 않는다. 활성 parent 계정인 현재 보호자마다 알림 한 건을 만들며, 제목은 "알림장이 고쳐졌어요", kind=note_corrected, subject_type=daily_note·subject_id=알림장 ID다. 알림 body에는 정정 이유나 본문을 넣지 않는다. 중복 키는 알림장·정정 판·수신자이며, 새 판으로 다시 정정하면 새 알림을 만든다. 노출·발송 시각은 기존 학부모 deliver_after 규칙을 따른다.
 
 0015_daily_note_correction(down_revision=0014)는 daily_notes.version·corrected_at만 추가한다. daily_note_corrected와 note_corrected는 0012에서 허용한 값을 재사용한다. 두 모드가 같은 계약을 제공한다. 웹 정정 입력·정정 시각 표시는 웹 담당 범위다.
 
@@ -1923,7 +1925,7 @@ GET `/api/v1/me`와 로그인 응답의 user.consents_complete도 같은 판·�
 | ⑤ 검증·권한 | 읽기·등록은 현재 그 반 담임, 같은 기관 원장은 읽기만 한다. 삭제는 같은 기관 작성 교사 또는 현재 그 반 담임만 한다. 보호자는 403, 원장의 쓰기도 403이다. 다른 기관·반·아이, 없는 대상은 404로 거부하고 permission_denied를 남긴다. 아이는 지정 반에 속해야 한다. |
 | ⑥ 정상 응답 | GET 200 `{items:[{id,classroom_id,child_id,note_date,body,author_id,created_at}]}`, child_id·created_at·id 오름차순이다. POST 201은 같은 기록 객체, DELETE 204는 본문이 없다. |
 | ⑦ 오류 응답 | 401 UNAUTHENTICATED, 403 FORBIDDEN_ROLE, 404 NOT_FOUND, UUID·날짜·글 길이·허용되지 않은 본문 키는 422 VALIDATION_FAILED. |
-| ⑧ 실행 규칙 | 삭제는 deleted_at만 채우며 다시 삭제하면 404다. 조회와 초안 입력에서 삭제 기록을 뺀다. 초안 만들기·다시 만들기는 같은 원·반·날짜의 기록을 아이별 시간순으로 줄바꿈해 합친다. child_memos에 명시한 아이는 그 메모가 우선이며 공백 메모도 서버 기록으로 대체하지 않는다. API 22의 요청·응답 칸은 그대로다. |
+| ⑧ 실행 규칙 | 삭제는 deleted_at만 채우며 다시 삭제하면 404다. 조회와 초안 입력에서 삭제 기록을 뺀다. 초안 만들기·다시 만들기는 같은 원·반·날짜의 기록을 아이별 시간순으로 줄바꿈해 합친다. child_memos에 명시한 아이는 그 메모가 우선해요. 공백뿐인 메모는 빈 글로 보고 422로 거절해요. 메모를 생략한 아이는 서버의 관찰 기록을 사용해요. API 22의 요청·응답 칸은 그대로다. |
 
 0018 표·활성 기록 부분 인덱스를 사용한다. 데모 적재 시 별빛반 아이마다 최초 적재일의 오늘·어제 가상 관찰 두 줄을 넣고 재실행 때 날짜·삭제 표시를 보존한다.
 
@@ -2684,7 +2686,7 @@ Content-Type: application/json
 | ③ 경로·쿼리 | 취소의 invite_id는 UUID, 쿼리는 없어요. |
 | ④ 요청 본문 | `{kind,phone,child_id?,relation?}`. kind=teacher이면 번호만, guardian이면 아이 UUID와 관계(mother·father·grandparent·other)를 함께 넣어요. phone은 최대 32자 입력을 010 11자리로 정규화해요. 알 수 없는 칸은 거절해요. |
 | ⑤ 검증·권한 | 선생님 초대는 원장만, 보호자 초대는 원장 또는 그 아이 반의 현재 담임이에요. 목록·취소는 만든 사람 또는 같은 원 원장이에요. |
-| ⑥ 정상 응답 | 생성 201 `{invite,dev_code}`(코드는 mock만), 목록 200 `{items:[invite]}`, 취소 204예요. invite는 `id,kind,phone,child_id,relation,created_by,expires_at,used_at,revoked_at,created_at`이고 아이·관계·사용/취소 시각은 null 가능해요. 해시와 코드 원문은 목록에 없어요. |
+| ⑥ 정상 응답 | 생성 201 `{invite,dev_code}`(코드는 mock만), 목록 200 `{items:[invite]}`, 취소 204예요. invite는 `id,kind,phone,child_id,relation,created_by,expires_at,used_at,revoked_at,created_at`이고 아이·관계·사용/취소 시각은 null 가능해요. 생성·목록 모두 이 키를 생략하지 않고 값이 없으면 null로 내려요. dev_code는 mock일 때만 코드가 있고 그 외에는 null이에요. 해시와 코드 원문은 목록에 없어요. |
 | ⑦ 오류 응답 | 401 `UNAUTHENTICATED`, 403 `FORBIDDEN_ROLE`, 404 `NOT_FOUND`, 409 `INVITE_USED`(사용한 초대 취소), 422 `VALIDATION_FAILED`예요. |
 | ⑧ 실행 규칙 | 코드 문자는 `23456789ABCDEFGHJKLMNPQRSTUVWXYZ`, 길이 8·7일이에요. 같은 번호·kind·아이의 살아 있는 초대는 재발급 때 취소하고 이력을 남겨요. 목록은 생성 시각·UUID 내림차순이며 만료·사용·취소 건도 보여요. 이미 취소한 건의 재취소는 204예요. 원문 대신 서버 키 해시만 저장해요. |
 
@@ -3149,7 +3151,7 @@ def decide(card_id: UUID, body: CardDecision, user: User = Depends(current_staff
 | --- | --- | --- | --- | --- |
 | 요청 만들기 | `GET /requests/{id}` + 스트림 | `received`·`classified`·`assigned` | `needs_info`(학부모 차례) 또는 `awaiting_review`(카드 생김) | 재시도 뒤에도 실패하면 코드 위험·분류와 유효한 담임 배정을 저장하고 초안 없는 카드로 사람에게 넘김. 일반은 `awaiting_review`·담임 `new_card`, 긴급·판단 필요는 `escalated`·원장 보고·담임과 원장 위험 알림. 유효한 담임이 없을 때만 미배정. 넘긴 이유(`ai_failed`)는 이력 `events.detail.handoff_reason`에 남기고, 교직원 스트림에는 `error` 이벤트를 보냄. 요청은 버리지 않음 |
 | 알림장 초안 | `GET /daily-notes/drafts/{input_id}` | `draft_status = queued·running` | `succeeded`. 아이별 초안은 `GET /daily-notes?classroom_id=&date=`로 받음 | `failed` + `error { code, message }`(자세한 이유는 `events`의 `tool_failed`) |
-| 자료 올리기 | `GET /documents/{document_id}` | `ingest_status = queued·running` | `succeeded` + `chunk_count`(조각 수). 충돌이 있으면 `status = conflict_pending` + `conflicts[]` | `failed` + `error { code, message }` |
+| 자료 올리기 | `POST /documents` 응답, 성공 자료는 `GET /documents/{document_id}` | 요청 안에서 적재 완료 | `succeeded` + `chunk_count`(조각 수). 충돌이 있으면 `status = conflict_pending` + `conflicts[]` | POST 응답에 `failed` + `error { code, message }`. 실패 자료 행은 지우므로 목록에 없고 상세 GET은 404 |
 | 성장 영상 | `GET /growth-videos/{video_id}` | `status = queued·running` | `done` + `file_url` | `failed` + 안내 문자열. 원본 접근 불가·파일 누락은 `expired` + 다시 만들기 안내(3.48) |
 
 **보류·상담 체크 주기 점검.** DB 워커 Beat는 1분마다 보류 예정일과 상담 체크 24시간 만료를 점검한다. 조회와 같은 _expire 경로를 쓰며 advisory lock·요청 잠금으로 이력과 알림을 한 번만 남긴다. 잠긴 요청은 다음 점검에서 처리한다. 미래 보류와 보류·원장 보고 중인 상담 체크는 보존하고, 상담 director_report 자동 재개는 보고 카드만 pending으로 바꾼다.
@@ -3505,4 +3507,8 @@ MVP 설정값은 서버 설정(`.env`)으로 관리한다. `.env.example`에는 
 | v0.22.3 | 2026-12-03 | [제안] 3.65 활동 글 제안 응답에 `activities[].check_note`(선생님만 보는 확인 안내, 1~200자 또는 null)를 더했어요. `text`는 학부모 알림장에 그대로 가는 문장만 담고, 확인 안 된 후보에는 안내가 항상 있어요(모델이 비우면 서버 기본 안내). 초안에 저장하는 반 활동 글(`activities`)은 activity_items의 `text`만 줄바꿈으로 잇고 앞의 "제목: "은 넣지 않아요(학부모 '오늘 하루'에 글만). 요청 모양·DB는 그대로예요. |
 | v0.22.4 | 2026-12-03 | [제안] 35번 `GET /care-requests` 항목에 접수 시각 `created_at`을 더함. 알림장 만들기 화면이 '그날 접수된 투약·귀가 요청'을 서버와 같은 기준으로 세는 데 씀. 기존 칸은 그대로 | 태웅 |
 | v0.22.5 | 2026-12-03 | [제안] 검사만 못 넘은 문의·민원 답변 초안을 지우지 않음(5.7): 검사 한도·검사 실패 인계 카드와 새 글 재초안에 `draft.text` + `check_result.passed=false`·지적이 같이 감. 그런 카드는 그대로 `approve`하거나 글을 안 고친 채 `edit_approve`하면 409 `INVALID_TRANSITION`, 고친 글만 발송(3.3). 인용 불일치는 협업 그래프에서도 다시 쓰게 하고, 마지막 시도까지 안 맞으면(부분 답변의 근거 인용 포함) 검사로 보내지 않고 초안 없는 카드로 넘기며 지적 문구를 사실대로. 3분을 넘겨 온 초안은 손대지 않은 빈 카드일 때만 채움(6.1). 교직원 질문은 검사만 못 넘은 답에 안내 한 줄을 붙여 줌. 응답 모양·OpenAPI는 그대로 | 태웅 |
-| v0.22.6 | 2026-12-03 | [제안] 글이 빈 답장 카드에도 사정이 항상 같이 감(5.7): 근거 없음·충돌이면 작성 AI가 담임에게 쓴 설명이 `check_result.issues[].problem`에, AI가 답을 내지 못한 카드(검색·작성 오류, 3분 초과·실행 오류·카드 누락)는 코드가 아는 사실 한 줄이 들어감. 근거가 없을 때 AI의 솔직한 답은 검사 AI를 통과한 경우에만 `draft.text`에 실림(`passed=false` 유지). 새 글 재초안이 글 없이 끝나면 판은 그대로 두고 `check_result`만 남김. 응답 모양·OpenAPI·DB는 그대로 | 태웅 |
+| v0.22.6 | 2026-12-04 | [제안] 글로만 적은 투약·귀가 요청을 감독 AI가 읽어 빈 칸(약 이름·용량·시간, 데리러 오는 분·관계)을 채우고 missing_fields를 다시 계산(3.27). 본문에 글자 그대로 있는 값만 저장, 없는 칸은 그대로 빠진 정보. 읽은 표시는 `care_detail.ai_read_fields`. 요청·응답 모양·이력 종류·DB 판은 그대로(v0.22.5·v0.22.6은 열린 PR #480·#485가 씀) | 태웅 |
+| v0.22.7 | 2026-12-04 | 화면 QA 서버 정리: 읽기 실패 자료는 접수 응답의 오류·실패 이력만 남기고 자료 행을 제거한다. 같은 요청의 원장 보고·담임 카드 상세에 최신 원장 지시를 제공하고 초대 생성의 nullable 필수 칸을 null로 유지한다. 관찰 기록 500자 초과는 기존 422·body 필드 계약을 시험으로 고정한다. | 태웅 |
+| v0.22.8 | 2026-12-04 | [제안] QA A3·A4·A9·A12·A13·A15: 알림장 PATCH에 선택 version을 더하고 내용 저장 때 판을 올려요(기존 화면은 생략 가능). 공통 스키마에서 필수 글의 공백을 거절하고, 본문·쿼리는 같은 검사로 문자열 NUL을 거절해요. 저장된 빈 알림장도 확인·발송 전에 같은 본문 검사로 막아요. 옛 공백 자료는 조회 가능해요. 모임 후보는 만들 때 한 번 읽은 현재 시각 이후만 남기고, 학부모 돌봄 수정 충돌은 요청 내용이 바뀌었다고 안내해요. | 태웅 |
+| v0.22.9 | 2026-12-04 | 다시 만들기는 draft·needs_check 알림장을 담임 수정 이력(daily_note_edited)이 있을 때만 보존하며, 코드가 붙인 보호자 요청 줄로 인한 content 차이만으로는 보존하지 않는다. | 태웅 |
+| v0.22.11 | 2026-12-09 | [제안] 글이 빈 답장 카드에도 사정이 항상 같이 감(5.7): 근거 없음·충돌이면 작성 AI가 담임에게 쓴 설명이 `check_result.issues[].problem`에, AI가 답을 내지 못한 카드(검색·작성 오류, 3분 초과·실행 오류·카드 누락)는 코드가 아는 사실 한 줄이 들어감. 근거가 없을 때 AI의 솔직한 답은 검사 AI를 통과한 경우에만 `draft.text`에 실림(`passed=false` 유지). 새 글 재초안이 글 없이 끝나면 판은 그대로 두고 `check_result`만 남김. 응답 모양·OpenAPI·DB는 그대로 | 태웅 |

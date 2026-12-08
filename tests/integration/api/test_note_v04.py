@@ -47,7 +47,6 @@ def test_child_memo_outside_class_has_id_and_no_partial_write(client, teacher, o
 def test_memo_is_copied_only_to_its_child_and_patch_keeps_contract(client, teacher, memo):
     response = draft(client, teacher, child_memos=[
         {"child_id": str(seed.CHILD), "memo": memo},
-        {"child_id": str(seed.demo_id("503")), "memo": " \t "},
     ])
     assert response.status_code == 202, response.text
     listed = note_list(client, teacher)

@@ -56,18 +56,41 @@ def _redraft(request_id):
     from agents.graphs.answer import card_text, gather_on
     from app.modules.documents.answer import answer_for_request, graph_enabled, save_evidence
     from app.modules.documents.public_sources import attach_law_evidence, prefetch_public, question_forecast
+    from app.modules.requests.agent_stub import escalate_request
+    from app.modules.requests.graph_agent import _high_risk_request
 
-    if not graph_enabled():  # 답변 AI가 꺼진 설정(모의 작성기)은 지금처럼 빈 초안이에요
-        return
     with transaction() as connection:
         req = connection.execute(text("SELECT * FROM requests WHERE id=:id"), {"id": request_id}).mappings().one_or_none()
         card = _latest_card(connection, request_id)
         # 긴급은 처음 초안처럼 AI 초안을 건너뛰는 선이에요.
-        if (req is None or req["type"] not in ("inquiry", "complaint") or req["status"] != "awaiting_review"
+        if (req is None or req["type"] not in ("inquiry", "complaint")
+                or req["status"] not in ("awaiting_review", "escalated")
                 or req["risk_level"] == "urgent" or not _reopened(card)):
             return
         req = dict(req)
         dialogue, last_at = conversation(connection, req)
+    fields = _high_risk_request(request_id, body=dialogue)
+    with transaction() as connection:
+        current = connection.execute(text("SELECT * FROM requests WHERE id=:id FOR UPDATE"),
+                                     {"id": request_id}).mappings().one()
+        row = connection.execute(text("SELECT * FROM cards WHERE id=:id FOR UPDATE"),
+                                 {"id": card["id"]}).mappings().one()
+        if row["version"] != card["version"] or not _reopened(row) or current["risk_level"] == "urgent":
+            return
+        req = dict(current)
+        req.update(fields)
+        connection.execute(text("""
+            UPDATE requests SET topic_key=:topic_key,urgency=:urgency,risk_level=:risk_level,
+                risk_category=:risk_category,intent=:intent WHERE id=:id
+        """), {**fields, "id": request_id})
+        if req["risk_level"] in ("urgent", "uncertain"):
+            director = connection.scalar(text("SELECT id FROM users WHERE org_id=:org AND role='director' AND is_active ORDER BY id LIMIT 1"),
+                                         {"org": req["org_id"]})
+            if director:
+                escalate_request(connection, {**req, "body": dialogue}, director,
+                                 draft={"risk_reason": fields["risk_reason"]} if fields.get("risk_reason") else None)
+    if req["risk_level"] == "urgent" or not graph_enabled():
+        return
     today = last_at.astimezone(KST).date()
     prefetched = prefetch_public(req["type"], dialogue, req["topic_key"], today, with_forecast=False,
                                  risk_category=req["risk_category"])

@@ -121,20 +121,27 @@ def send_notes(body: NoteBatchIn, user: CurrentUser = Depends(note_roles("teache
 
 
 @router.post("/documents", status_code=202, response_model=DocumentResponse,
-             responses={200: {"model": DocumentResponse}, **errors(401, 403, 404, 409, 413, 422)})
+             responses={200: {"model": DocumentResponse}, **errors(401, 403, 404, 409, 413, 422)},
+             description="적재 실패는 202 응답의 error로 알리고 자료 행은 지워요. 실패한 ID의 상세 조회는 404예요.")
 def upload_document(response: Response, file: UploadFile = File(...),
                     doc_type: Literal["notice", "schedule", "menu", "policy", "consult_timetable", "law", "public_data"] = Form(...),
                     visibility: Literal["staff", "parents", "all"] = Form(...), effective_from: Date = Form(...),
-                    classroom_ids: list[UUID] = Form([], alias="classroom_ids[]"), replaces_document_id: UUID | None = Form(None),
+                    classroom_ids: list[UUID] = Form([], alias="classroom_ids[]"),
+                    classroom_ids_plain: list[UUID] = Form([], alias="classroom_ids"),
+                    replaces_document_id: UUID | None = Form(None),
                     user: CurrentUser = Depends(require_roles("teacher", "director"))):
     data = file.file.read(MAX_DOCUMENT_BYTES + 1)
     if len(data) > MAX_DOCUMENT_BYTES:
         raise ApiError(413, "VALIDATION_FAILED", message=DOCUMENT_SIZE_MESSAGE)
+    # 반 범위는 classroom_ids[]·classroom_ids 어느 이름으로 와도 받는다. 이름이 달라 빈 목록(=원 전체)으로 저장되던 것을 막는다
     doc, created = backend.documents.upload(user, file.filename or "자료", data, doc_type, visibility,
-                                    classroom_ids, effective_from, replaces_document_id)
+                                    [*classroom_ids, *classroom_ids_plain], effective_from, replaces_document_id)
     if not created:
         response.status_code = 200
-    return {"document": backend.documents.view(doc)}
+    document = backend.documents.view(doc)
+    if document["ingest_status"] == "failed":
+        backend.documents.discard_failed(user, document["id"])
+    return {"document": document}
 
 
 @router.get("/documents", response_model=DocumentList, responses=errors(401, 403, 422))

@@ -3,7 +3,8 @@
 from datetime import date as Date
 from uuid import UUID
 
-from pydantic import BaseModel
+
+from app.api.schemas.base import BaseModel
 
 
 class CalendarSource(BaseModel):

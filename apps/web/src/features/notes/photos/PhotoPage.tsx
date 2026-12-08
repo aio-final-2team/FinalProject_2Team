@@ -44,6 +44,9 @@ export function PhotoPage() {
   const ready = items.filter((p) => p.status === "ready");
   const sent = items.filter((p) => p.status === "published");
   const pending = items.filter((p) => p.status !== "published");
+  const allSent = items.length > 0 && pending.length === 0;
+  const processing = pending.some((p) => p.status === "processing");
+  const photoStep = allSent ? null : items.length === 0 ? 0 : review.length > 0 || processing ? 1 : 2;
   const name = (id: string | null) => kids.find((k) => k.id === id)?.display_name;
   const namesOf = (p: ClassPhoto) => [...new Set(p.faces.map((f) => name(f.child_id)).filter(Boolean))] as string[];
   const viewing = items.find((p) => p.id === view);
@@ -112,6 +115,23 @@ export function PhotoPage() {
   return (
     <div className="mx-auto max-w-[680px] px-4 pb-40 lg:pb-10">
       <ScreenTop title="사진 공개" back={{ to: "/teacher/home", label: "홈" }} sub="사진 속 아이를 확인하고 그 아이 가정에 보내요" />
+
+      <ol className="mt-4 grid grid-cols-3 gap-1.5" aria-label="사진 공개 순서">
+        {["사진 올리기", "아이 확인", "가정에 보내기"].map((label, index) => (
+          <li key={label} aria-current={index === photoStep ? "step" : undefined} className={`rounded-xl px-1.5 py-2.5 text-center text-[12px] font-bold sm:text-footnote ${allSent ? "bg-ok-tint text-ok" : index === photoStep ? "bg-tint text-accent-ink" : "bg-card text-ink2"}`}>
+            <span className="mr-1 tabular-nums">{index + 1}</span>{label}
+          </li>
+        ))}
+      </ol>
+      {items.length > 0 && (
+        <div role="status" className="mt-2 flex min-h-11 items-center justify-between gap-2 rounded-xl bg-card px-3 py-2 text-footnote">
+          <b className="font-semibold">
+            {allSent ? "오늘 사진을 모두 보냈어요" : review.length > 0 ? `확인할 얼굴 ${review.length}개가 남았어요` : processing ? "AI가 사진 속 아이를 정리하고 있어요" : "보낼 사진을 고른 뒤 가정을 확인해요"}
+          </b>
+          {review.length > 0 && !allSent && <button type="button" onClick={() => setFaces(true)} className="shrink-0 font-bold text-accent-ink">얼굴 확인 ›</button>}
+          {allSent && <span className="shrink-0 font-bold text-ok">완료</span>}
+        </div>
+      )}
 
       <div className="mt-3 flex flex-wrap items-center gap-1.5">
         <Chip>오늘 사진 {items.length}장</Chip>

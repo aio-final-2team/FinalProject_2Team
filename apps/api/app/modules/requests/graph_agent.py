@@ -74,12 +74,13 @@ def _request_context(request_id):
         """), {"id": request_id, "today": datetime.now(KST).date()}).mappings().one()
 
 
-def _high_risk_request(request_id):
+def _high_risk_request(request_id, *, body=None):
     from app.modules.requests.supervisor import classify_request, validate_proposal
 
     req = _request_context(request_id)
-    proposal = classify_request(req["type"], req["body"])
-    return validate_proposal(req["type"], req["body"], proposal)
+    body = req["body"] if body is None else body
+    proposal = classify_request(req["type"], body)
+    return validate_proposal(req["type"], body, proposal)
 
 
 def _search_request(request_id):

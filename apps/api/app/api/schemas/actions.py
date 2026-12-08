@@ -4,7 +4,9 @@ from datetime import date
 from typing import Literal
 from uuid import UUID
 
-from pydantic import BaseModel, Field, field_validator, model_validator
+from pydantic import Field, field_validator, model_validator
+
+from app.api.schemas.base import BaseModel
 
 from app.core.note_activities import ActivityItem, activities_text
 from app.core.schedule import KST
@@ -162,7 +164,7 @@ class NoteSource(BaseModel):
 class NoteLine(BaseModel):
     key: Literal["day", "meal", "medication", "pickup", "supplies", "child", "inquiry"]
     label: str = Field(min_length=1)
-    value: str
+    value: str = Field(min_length=1)
     source: NoteSource
 
     @model_validator(mode="after")
@@ -175,10 +177,11 @@ class NoteLine(BaseModel):
 
 
 class NoteContent(BaseModel):
-    items: list[NoteLine]
+    items: list[NoteLine] = Field(min_length=1)
 
 
 class NotePatchIn(BaseModel):
+    version: int | None = Field(default=None, ge=1, description="조회한 note.version. 보내면 현재 판과 비교해요")
     content: NoteContent | None = None
     resolved_checks: list[str] = Field(default_factory=list)
     confirm: bool = False

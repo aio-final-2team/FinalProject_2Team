@@ -12,7 +12,9 @@ from app.mock import seed, store
 from app.mock.records import Memory
 from app.api.schemas.actions import NoteContent
 from tests.integration.api.helpers import BASE, err
-from tests.integration.api.test_daily_notes import batch, confirm_all, note_backend as note_backend
+from tests.integration.api.test_daily_notes import (
+    batch, confirm_all, note_backend as note_backend, note_flow_backend as note_flow_backend,
+)
 from tests.integration.api.test_resources import draft, note_list
 
 
@@ -153,25 +155,41 @@ def test_regenerate_updates_last_ai_original_then_teacher_edit_keeps_it(client, 
 
 
 @pytest.mark.parametrize("restored", [False, True])
-def test_regenerate_protects_legacy_content_difference_or_restored_edit_history(client, teacher, note_backend, restored):
+def test_regenerate_refreshes_request_only_changes_but_keeps_restored_edit_history(
+        client, teacher, parent, note_flow_backend, restored):
     input_id = draft(client, teacher).json()["input_id"]
-    target = note_list(client, teacher).json()["items"][0]
-    changed = deepcopy(target["content"])
-    changed["items"][0]["value"] = "[TEST] 과거 수정"
+    target = next(n for n in note_list(client, teacher).json()["items"] if n["child_id"] == str(seed.CHILD))
+    request_id = None
     if restored:
+        changed = deepcopy(target["content"])
+        changed["items"][0]["value"] = "[TEST] 과거 수정"
         for content in (changed, target["content"]):
             assert client.patch(f"{BASE}/daily-notes/{target['id']}", headers=teacher, json={"content": content}).status_code == 200
-    elif note_backend == "mock":
-        store.state().notes[UUID(target["id"])].content["items"][0]["value"] = "[TEST] 과거 수정"
+    else:
+        response = client.post(BASE + "/requests", headers=parent, json={
+            "client_request_id": str(uuid4()), "child_id": str(seed.CHILD), "type": "pickup",
+            "body": "[TEST] 오늘 엄마가 데리러 가요", "pickup_guardian_id": str(seed.PARENT)})
+        assert response.status_code == 202, response.text
+        request_id = response.json()["request"]["id"]
+    before = stored(note_flow_backend, target["id"])
+    assert (before["content"] == before["ai_original"]) is restored
+    assert any(e["action"] == "daily_note_edited" for e in events(note_flow_backend, target["id"])) is restored
+    if note_flow_backend == "mock":
+        store.state().note_inputs[UUID(input_id)].activities = "[TEST] 요청 뒤 새 활동"
     else:
         from app.core.db import transaction
         with transaction() as connection:
-            connection.execute(text("UPDATE daily_notes SET content=CAST(:content AS jsonb) WHERE id=:id"),
-                               {"content": json.dumps(changed), "id": target["id"]})
-    before = next(n for n in note_list(client, teacher).json()["items"] if n["id"] == target["id"])
-    assert regenerate(client, teacher, input_id).json()["kept_edited"] == 1
-    assert next(n for n in note_list(client, teacher).json()["items"] if n["id"] == target["id"]) == before
-    assert sum(e["action"] == "daily_note_drafted" for e in events(note_backend, target["id"])) == 1
+            connection.execute(text("UPDATE daily_note_inputs SET activities='[TEST] 요청 뒤 새 활동' WHERE id=:id"),
+                               {"id": input_id})
+    assert regenerate(client, teacher, input_id).json()["kept_edited"] == int(restored)
+    after = stored(note_flow_backend, target["id"])
+    if restored:
+        assert after == before
+    else:
+        assert after["content"] != before["content"] and after["content"] == after["ai_original"]
+        assert any(line["value"] == "[TEST] 요청 뒤 새 활동" for line in after["content"]["items"])
+        assert any(line["source"].get("request_id") == request_id for line in after["content"]["items"])
+    assert sum(e["action"] == "daily_note_drafted" for e in events(note_flow_backend, target["id"])) == (1 if restored else 2)
 
 
 @pytest.mark.parametrize("status", ["queued", "running"])

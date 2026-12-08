@@ -101,7 +101,8 @@ def test_request_received_during_writer_is_kept_as_missed_check_at_save(db_clien
     assert note["status"] == "needs_check" and len(checks) == 1
     assert checks[0]["kind"] == "sensitive"
     if original_check:
-        assert checks[0] == original_check
+        assert checks[0]["id"] != original_check["id"]
+        assert {**checks[0], "id": original_check["id"]} == original_check
     [line] = [line for line in note["content"]["items"] if line["source"]["request_id"] == request_id]
     assert checks[0]["sentence"] == line["value"] == "[TEST] 작성 중 새 투약 요청"
 
@@ -401,6 +402,25 @@ def test_one_child_failure_keeps_other_children_and_blocks_batch(db_client, teac
     success = next(n for n in listed if n["child_id"] == str(seed.demo_id("5401")))
     assert any(l["key"] == "child" and l["value"] == "성공 메모" for l in success["content"]["items"])
     assert db_client.post(BASE + "/daily-notes/send", headers=teacher, json=batch()).status_code == 409
+
+
+@pytest.mark.parametrize("foreign_source", [False, True])
+def test_no_memo_drops_only_extra_child_line_after_source_validation(foreign_source):
+    rid, child_id = str(uuid4()), str(uuid4())
+    payload = {"activities": "[TEST] 반 활동", "supplies": "없음", "menu": None, "children": [
+        {"child_id": child_id, "display_name": "[TEST] 아이", "memo": "", "requests": [
+            {"request_id": rid, "type": "inquiry", "text": "[TEST] 문의 답변"}]}]}
+    rows = stub_writer.write(payload)
+    rows[0]["content"]["items"].append({"key": "child", "label": "[TEST] 아이 줄", "value": "[TEST] 덧붙인 줄",
+        "source": {"type": "request", "request_id": str(uuid4())} if foreign_source else {"type": "teacher_input"}})
+    [row] = runner._validated(rows, payload)
+    if foreign_source:
+        assert [check["kind"] for check in row["open_checks"]] == ["draft_failed"]
+        assert all(line["key"] != "inquiry" for line in row["content"]["items"])
+    else:
+        assert [check["kind"] for check in row["open_checks"]] == ["date_check"]
+        assert [line["key"] for line in row["content"]["items"]] == ["day", "inquiry"]
+        assert row["content"]["items"][-1]["value"] == "[TEST] 문의 답변"
 
 
 @pytest.mark.parametrize("path", ["missing.writer:write", "app.modules.daily_notes.stub_writer:missing", "bad-path"])

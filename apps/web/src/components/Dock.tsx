@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { Link } from "react-router";
 import { Icon } from "./Icon";
 
 /**
@@ -7,7 +8,7 @@ import { Icon } from "./Icon";
  */
 export function Dock({ children, reason, reasonIcon = "lock" }: { children: ReactNode; reason?: string; reasonIcon?: "lock" | "check" }) {
   return (
-    <div data-bottom-bar className="glass fixed inset-x-0 bottom-[calc(64px+env(safe-area-inset-bottom))] z-20 border-t border-sep bg-bar px-4 pb-[calc(10px+var(--tab-lift,0px))] pt-2.5 backdrop-blur-xl lg:sticky lg:bottom-0 lg:mt-6">
+    <div data-bottom-bar className="glass fixed inset-x-0 bottom-[calc(64px+env(safe-area-inset-bottom))] z-20 border-t border-sep bg-bar px-4 pb-[calc(10px+var(--tab-lift,0px))] pt-2.5 backdrop-blur-xl lg:sticky lg:bottom-0 lg:mt-6 lg:border-t-0 lg:bg-page lg:backdrop-blur-none">
       <div className="mx-auto grid max-w-[680px] gap-1.5">
         {reason && (
           <p className="flex items-center justify-center gap-1.5 text-footnote font-semibold text-ink2">
@@ -45,5 +46,17 @@ export function SubButton({ tone = "tint", small, children, ...rest }: React.But
     >
       {children}
     </button>
+  );
+}
+
+/** 링크 버튼: PrimaryButton(블루 채움)·연한 블루와 같은 모양으로, 눌러서 다른 화면으로 가는 곳에 쓴다 */
+export function LinkButton({ to, tone = "primary", children }: { to: string; tone?: "primary" | "tint"; children: ReactNode }) {
+  return (
+    <Link
+      to={to}
+      className={`flex h-[52px] w-full items-center justify-center gap-2 rounded-md text-body font-semibold transition-[transform,filter] duration-100 ease-out active:scale-[.97] active:brightness-95 ${tone === "primary" ? "bg-brand-fill text-on-brand" : "bg-tint text-accent-ink"}`}
+    >
+      {children}
+    </Link>
   );
 }
