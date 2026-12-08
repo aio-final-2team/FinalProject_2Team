@@ -154,3 +154,17 @@ def evidence(card, parent=False):
                        "is_current": doc.status == "active"
                                      and (doc.effective_to is None or doc.effective_to >= store.now().date())})
     return result
+
+
+def search_chunks(docs, chunks, kind, query, *, top_k=8):
+    from app.modules.documents.search import score, terms
+    from agents.guardrails.injection import suspicious_chunk
+
+    found = []
+    for c in chunks:
+        doc = docs[c.document_id]
+        value = score(terms(query), doc.title, c.location or "", c.content)
+        if doc.doc_type == kind and value > 0 and not suspicious_chunk(c.content):
+            found.append({"chunk_id": c.id, "document_title": doc.title, "location": c.location or "본문",
+                          "effective_from": doc.effective_from, "content": c.content, "score": value})
+    return sorted(found, key=lambda c: (-c["score"], c["chunk_id"]))[:top_k]

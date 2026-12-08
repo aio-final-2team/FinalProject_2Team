@@ -29,6 +29,14 @@ def homeroom_teacher(connection, req):
     """), {"org": req["org_id"], "class": req["classroom_id"], "today": datetime.now(KST).date()})
 
 
+def save_fields(connection, req, fields, teacher):
+    connection.execute(text("""
+        UPDATE requests SET topic_key=:topic_key,urgency=:urgency,risk_level=:risk_level,
+            risk_category=:risk_category,assignee_id=:teacher WHERE id=:id
+    """), {"id": req["id"], "teacher": teacher, **fields})
+    req.update(fields, assignee_id=teacher)
+
+
 def new_card(connection, req, kind, assignee, draft=None):
     card = dict(connection.execute(text("""
         INSERT INTO cards (org_id,request_id,kind,status,assignee_id,due_at,draft)

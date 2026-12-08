@@ -13,7 +13,7 @@ from app.core.config import settings
 from app.core.db import transaction
 from app.core.request_rules import classify
 from app.modules.consultations.slots import propose_slots
-from app.modules.requests.agent_stub import homeroom_teacher, new_card
+from app.modules.requests.agent_stub import homeroom_teacher, new_card, save_fields
 from app.modules.requests.events import record, set_status
 
 log = logging.getLogger(__name__)
@@ -25,11 +25,7 @@ def _handoff(connection, req, reason):
     # 현재 유효한 담임 배정도 건너뛰지 않아요.
     fields = classify(req["type"], req["body"])
     teacher = homeroom_teacher(connection, req)
-    connection.execute(text("""
-        UPDATE requests SET topic_key=:topic_key,urgency=:urgency,risk_level=:risk_level,
-            risk_category=:risk_category,assignee_id=:teacher WHERE id=:id
-    """), {"id": req["id"], "teacher": teacher, **fields})
-    req.update(fields, assignee_id=teacher)
+    save_fields(connection, req, fields, teacher)
     director = connection.scalar(text("""
         SELECT id FROM users WHERE org_id=:org AND role='director' AND is_active ORDER BY id LIMIT 1
     """), {"org": req["org_id"]})
