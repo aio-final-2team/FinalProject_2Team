@@ -77,6 +77,17 @@ def test_director_report_follows_teacher_card_and_escalates(seeded_db):
     assert next(e for e in events if e["action"] == "escalated")["detail"]["reason"] == "create_card"
 
 
+def test_no_director_skips_report_like_handoff(seeded_db):
+    s, req = make()
+    with seeded_db.begin() as c:
+        c.execute(text("UPDATE users SET is_active=false WHERE org_id=:org AND role='director'"), {"org": seed.ORG})
+    result = call(s, CARD | {"escalate_to_director": True})["data"]
+    cards = rows(seeded_db, "cards", req["id"])
+    assert [(c["kind"], c["status"]) for c in cards] == [("reply_draft", "pending")]
+    assert result["card_id"] == str(cards[0]["id"])
+    assert rows(seeded_db, "requests", req["id"])[0]["status"] == "awaiting_review"
+
+
 @pytest.mark.parametrize("concurrent", [False, True])
 @pytest.mark.parametrize("director", [False, True])
 def test_repeated_create_reuses_one_card_with_deduped_event(seeded_db, concurrent, director):

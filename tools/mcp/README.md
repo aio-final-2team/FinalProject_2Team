@@ -27,7 +27,7 @@ claude mcp add --transport stdio yuchion -- env DATA_BACKEND=mock python -m tool
 
 서버를 실행하는 환경에 `YUCHION_MCP_REQUEST_ID`도 넣으면 학부모 요청 하나에 묶인 세션이 돼요. 그 요청을 볼 수 있는 학부모 본인이나 담당 교직원만 시작할 수 있어요. 검색은 그 요청의 반으로 좁혀지고, `create_card`는 이 세션에서만 실행돼요. 범위를 지정하지 않고 부르면 `FORBIDDEN_SCOPE`가 나와요.
 
-담임 카드는 `pending`(담임이 없으면 `unassigned`), 요청은 `awaiting_review`가 돼요. `escalate_to_director=true`면 담임 카드 다음에 원장 보고 카드도 만들고 요청을 `escalated`로 바꿔요. 열린 카드가 있으면 기존 ID를 돌려줘요. 학부모에게 보내는 일은 담임의 카드 결정 API에서 해요.
+담임 카드는 `pending`(담임이 없으면 `unassigned`), 요청은 `awaiting_review`가 돼요. `escalate_to_director=true`면 담임 카드 다음에 원장 보고 카드도 만들고 요청을 `escalated`로 바꿔요. 원에 원장이 없으면 앱 안의 인계 흐름처럼 담임 카드만 만들어요. 열린 카드가 있으면 기존 ID를 돌려줘요. 학부모에게 보내는 일은 담임의 카드 결정 API에서 해요.
 
 도구를 부를 때마다 토큰을 다시 확인해요. 로그아웃·비밀번호 변경·만료로 토큰이 무효가 되면 다시 로그인한 토큰으로 세션을 시작해요. 성공은 `ok/data/trace_id`, 실패는 `ok/error` JSON 텍스트와 MCP `isError=true`로 받아요. `SAVE_FAILED`·`UPSTREAM_UNAVAILABLE`만 다시 시도할 수 있어요.
 

@@ -177,3 +177,11 @@ def test_mock_director_and_dedup_keep_two_cards():
     cards = store.cards_of(req.id)
     assert {c.kind for c in cards} == {"reply_draft", "director_report"}
     assert first["data"]["card_id"] == second["data"]["card_id"]
+
+
+def test_mock_no_director_skips_report(monkeypatch):
+    req = request()
+    monkeypatch.setattr(store, "director_of", lambda org_id: None)
+    result = call(session(req.id), "create_card", CARD | {"escalate_to_director": True})
+    assert [c.kind for c in store.cards_of(req.id)] == ["reply_draft"] and req.status == "awaiting_review"
+    assert result["data"]["card_id"] == str(store.cards_of(req.id)[0].id)

@@ -76,7 +76,8 @@ def create(user, request_id, args):
             row.topic_key, row.urgency = args["topic_key"], args["urgency"]
             row.assignee_id = store.homeroom_teacher(row.classroom_id)
             card = store._new_card(row, "reply_draft", row.assignee_id, draft)
-            if args["escalate_to_director"]:
+            # 기존 인계 경로처럼 원장이 없는 원은 원장 보고를 건너뛰고 담임 카드로만 넘겨요.
+            if args["escalate_to_director"] and store.director_of(row.org_id):
                 card = backend.cards.report(row)
                 store.set_request_status(row, "escalated", action="escalated", card=card, reason="create_card")
             else:
@@ -90,10 +91,11 @@ def create(user, request_id, args):
         fields.update(topic_key=args["topic_key"], urgency=args["urgency"])
         save_fields(connection, req, fields, teacher)
         card = new_card(connection, req, "reply_draft", teacher, draft)
-        if args["escalate_to_director"]:
-            director = connection.scalar(text("""
-                SELECT id FROM users WHERE org_id=:org AND role='director' AND is_active ORDER BY id LIMIT 1
-            """), {"org": user.org_id})
+        director = connection.scalar(text("""
+            SELECT id FROM users WHERE org_id=:org AND role='director' AND is_active ORDER BY id LIMIT 1
+        """), {"org": user.org_id}) if args["escalate_to_director"] else None
+        # 기존 인계 경로(_handoff·run_request)처럼 원장이 없는 원은 원장 보고를 건너뛰어요.
+        if director:
             escalate_request(connection, req, director, reason="create_card", draft=draft)
             card = open_director_report(connection, req)
         else:
