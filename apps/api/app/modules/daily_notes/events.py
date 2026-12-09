@@ -11,8 +11,8 @@ def edited_child_ids(connection, input_id):
     return set(connection.scalars(text("""
         SELECT n.child_id::text FROM daily_notes n
         WHERE n.input_id=:input AND n.status IN ('draft','needs_check')
-          AND (n.content<>n.ai_original OR EXISTS (
-              SELECT 1 FROM events e WHERE e.daily_note_id=n.id AND e.action='daily_note_edited'))
+          AND EXISTS (
+              SELECT 1 FROM events e WHERE e.daily_note_id=n.id AND e.action='daily_note_edited')
     """), {"input": input_id}))
 
 
