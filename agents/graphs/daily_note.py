@@ -294,7 +294,7 @@ def care_lines(requests) -> list[dict]:
             continue
         if req["type"] == "medication":
             fields = [care.get(k) for k in MEDICATION_FIELDS]
-            value = req["text"] if care.get("missing_fields") or not all(fields) else f"{fields[0]} {fields[1]}, {fields[2]}"
+            value = PROBLEM["medication"] if care.get("missing_fields") or not all(fields) else f"{fields[0]} {fields[1]}, {fields[2]}"
             if not care.get("completed_at") and not care.get("missing_fields") and all(fields):
                 value += " 투약 요청이 있었어요(아직 투약 완료 표시 전이에요)"
         else:

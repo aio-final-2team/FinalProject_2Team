@@ -785,12 +785,13 @@ def test_pending_medication_never_uses_result_and_needs_no_models():
     assert writer.calls == checker.calls == 0
 
 
-def test_missing_medication_values_keep_unmasked_original_even_after_completion():
+def test_missing_medication_values_use_code_line_and_exclude_parent_original():
     for completed in (None, "2026-11-18T13:00:00+09:00"):
         req = {"request_id": "r1", "type": "medication", "text": "[TEST] 시럽 주세요\n010-1234-5678",
                "care": {"missing_fields": ["medication_dose"], "completed_at": completed, "result_line": "[TEST] 약 먹였어요"}}
         [note] = draft_daily_notes(payload([kid("a", "가온", requests=[req])]), Script(ModelError), Script(ModelError))
-        assert next(item["value"] for item in note["content"]["items"] if item["key"] == "medication") == req["text"]
+        assert next(item["value"] for item in note["content"]["items"] if item["key"] == "medication") == "보호자 투약 요청이에요."
+        assert req["text"] not in json.dumps(note, ensure_ascii=False)
         assert [c["kind"] for c in note["open_checks"]] == ["sensitive"]
 
 
@@ -958,7 +959,7 @@ def test_request_note_sync_replaces_duplicate_lines_and_checks_by_id():
     checks *= 2
     content, checks = sync_request_note(content, checks, req)
     assert len(content["items"]) == len(checks) == 1
-    assert checks[0]["sentence"] == content["items"][0]["value"] == req["text"]
+    assert checks[0]["sentence"] == content["items"][0]["value"] == "보호자 투약 요청이에요."
     inquiry = {**req, "type": "inquiry"}
     original = {"items": [{"key": "child", "value": "[TEST] 아이 메모"}]}
     content, [check] = sync_request_note(original, [], inquiry)
