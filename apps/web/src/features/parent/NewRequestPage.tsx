@@ -6,6 +6,7 @@ import { useCreateRequest, usePickupGuardians, type CareInput, type RequestType 
 import { Dock, PrimaryButton } from "@/components/Dock";
 import { Icon } from "@/components/Icon";
 import { ScreenTop } from "@/components/ScreenTop";
+import { useSession } from "@/app/session";
 
 const TYPES: [RequestType, string, string][] = [
   ["inquiry", "문의", "궁금한 점을 물어봐요"],
@@ -29,13 +30,18 @@ const CARE_FIELDS: Partial<Record<RequestType, { key: keyof CareInput; label: st
   ],
 };
 
-/* 쓰던 요청을 이 기기에 임시 저장한다. 다른 화면에 다녀와도 남고, 보내면 지운다 (서버에 임시 저장 API가 없다) */
-const DRAFT_KEY = "yuchion.newRequest";
-type Draft = { type: RequestType; body: string; care: CareInput };
-const loadDraft = (): Draft | null => {
+/*
+ * 쓰던 요청을 이 기기에 임시 저장한다. 다른 화면에 다녀와도 남고, 보내면 지운다 (서버에 임시 저장 API가 없다).
+ * 같은 폰을 다른 보호자가 쓸 수 있어서 이름에 사용자 ID를 붙이고, 로그아웃하면 지운다(session.tsx clearRequestDrafts).
+ */
+export const DRAFT_PREFIX = "yuchion.newRequest";
+type Draft = { type: RequestType; body: string; care: CareInput; child?: string };
+const loadDraft = (key: string | null): Draft | null => {
+  if (!key) return null;
   try {
-    const v = JSON.parse(localStorage.getItem(DRAFT_KEY) ?? "null");
-    return v && typeof v.body === "string" && TYPES.some((t) => t[0] === v.type) ? { type: v.type, body: v.body, care: v.care ?? {} } : null;
+    localStorage.removeItem(DRAFT_PREFIX); /* 사용자 구분 없이 저장하던 옛 글은 누구 것인지 몰라 버린다 */
+    const v = JSON.parse(localStorage.getItem(key) ?? "null");
+    return v && typeof v.body === "string" && TYPES.some((t) => t[0] === v.type) ? { type: v.type, body: v.body, care: v.care ?? {}, child: typeof v.child === "string" ? v.child : undefined } : null;
   } catch {
     return null;
   }
@@ -47,40 +53,58 @@ export function NewRequestPage() {
   const [searchParams] = useSearchParams();
   const me = useQuery({ queryKey: ["me"], queryFn: () => api<{ children: { id: string; display_name: string }[] }>("/api/v1/me") });
   const create = useCreateRequest();
-  const saved = useMemo(loadDraft, []);
+  const { user } = useSession();
+  const draftKey = user ? `${DRAFT_PREFIX}.${user.id}` : null;
+  const saved = useMemo(() => loadDraft(draftKey), [draftKey]);
   const requestedType = searchParams.get("type");
   const initialType = isRequestType(requestedType) ? requestedType : saved?.type ?? "inquiry";
   const [type, setType] = useState<RequestType>(initialType);
   const [body, setBody] = useState(saved?.body ?? "");
   const [care, setCare] = useState<CareInput>(saved?.care ?? {});
+  const [childId, setChildId] = useState<string | undefined>(saved?.child);
   const sent = useRef(false);
   const hasText = !!body.trim() || Object.values(care).some((v) => String(v ?? "").trim());
   useEffect(() => {
     if (sent.current) return;
     try {
-      if (hasText) localStorage.setItem(DRAFT_KEY, JSON.stringify({ type, body, care }));
-      else localStorage.removeItem(DRAFT_KEY);
+      if (!draftKey) return;
+      if (hasText) localStorage.setItem(draftKey, JSON.stringify({ type, body, care, child: childId }));
+      else localStorage.removeItem(draftKey);
     } catch {
       /* 저장이 막혀도 이번 화면에서는 계속 쓸 수 있다 */
     }
-  }, [type, body, care, hasText]);
+  }, [type, body, care, hasText, draftKey, childId]);
     const [err, setErr] = useState("");
-  const child = me.data?.children[0]?.id; /* 아이가 여럿이면 고르는 칸을 더한다. 시연 계정은 한 명 */
+  /* 아이가 둘 이상이면 누구의 요청인지 고른다(QA 2차: 둘째 귀가 요청이 첫째 이름으로 접수되던 결함). 한 명이면 칸 없이 그 아이 */
+  const kids = me.data?.children ?? [];
+  const child = kids.find((k) => k.id === childId)?.id ?? (kids.length === 1 ? kids[0].id : undefined);
   const guardians = usePickupGuardians(type === "pickup" ? child : undefined).data ?? [];
 
   const submit = () => {
     if (!body.trim()) return setErr("어떤 내용인지 한 줄 이상 적어 주세요.");
-    if (!child) return setErr("아이 정보를 불러오지 못했어요. 잠시 뒤 다시 눌러 주세요.");
+    if (!child) return setErr(kids.length > 1 ? "누구의 요청인지 먼저 골라 주세요." : "아이 정보를 불러오지 못했어요. 잠시 뒤 다시 눌러 주세요.");
     setErr("");
     create.mutate(
       { type, body: body.trim(), child_id: child, ...Object.fromEntries(Object.entries(care).filter(([k, v]) => (CARE_FIELDS[type]?.some((f) => f.key === k) || (type === "pickup" && k === "pickup_guardian_id")) && String(v ?? "").trim()).map(([k, v]) => [k, String(v).trim()])) },
-      { onSuccess: (r) => { sent.current = true; try { localStorage.removeItem(DRAFT_KEY); } catch { /* 무시 */ } nav(`/parent/requests/${r.request.id}`, { replace: true }); }, onError: (e) => setErr(e instanceof ApiError ? e.message : "보내지 못했어요. 잠시 뒤 다시 눌러 주세요.") },
+      { onSuccess: (r) => { sent.current = true; try { if (draftKey) localStorage.removeItem(draftKey); } catch { /* 무시 */ } nav(`/parent/requests/${r.request.id}`, { replace: true }); }, onError: (e) => setErr(e instanceof ApiError ? e.message : "보내지 못했어요. 잠시 뒤 다시 눌러 주세요.") },
     );
   };
 
   return (
     <div className="mx-auto max-w-[680px] px-4 pb-48">
       <ScreenTop audience="parent" back={{ to: "/parent/requests", label: "요청" }} title="새 요청" />
+      {kids.length > 1 && (
+        <>
+          <div className="mb-2 mt-5 px-1 text-footnote font-semibold text-ink2">누구의 요청인가요?</div>
+          <div role="radiogroup" aria-label="아이" className="flex flex-wrap gap-2">
+            {kids.map((k) => (
+              <button key={k.id} type="button" role="radio" aria-checked={child === k.id} onClick={() => { setChildId(k.id); setCare((c) => ({ ...c, pickup_guardian_id: undefined, pickup_name: c.pickup_guardian_id ? "" : c.pickup_name })); }} className={`h-11 rounded-full px-4 text-callout font-semibold ${child === k.id ? "bg-brand-fill text-on-brand" : "bg-card text-ink shadow-card"}`}>
+                {k.display_name}
+              </button>
+            ))}
+          </div>
+        </>
+      )}
       <div className="mb-2 mt-5 px-1 text-footnote font-semibold text-ink2">무엇을 도와 드릴까요?</div>
       <div role="radiogroup" className="grid gap-2">
         {TYPES.map(([v, label, desc]) => (
