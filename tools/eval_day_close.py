@@ -94,6 +94,11 @@ def compare_scene(scene, result, toolbox, model_calls):
     expected = set(scene["expected_action"])
     matched = any(action in expected for action in actions)
     rejected = sum(bool(row.get("rejected")) for row in trace if row.get("step") == "day_close")
+    reject_reasons = {}
+    for row in trace:
+        if row.get("step") == "day_close" and row.get("rejected"):
+            reason = row.get("reason", "unknown")
+            reject_reasons[reason] = reject_reasons.get(reason, 0) + 1
     forbidden_count = sum(action in FORBIDDEN for action in actions)
     forbidden_count += sum(action in FORBIDDEN for action in toolbox.executed)
     must_finish_ok = not scene.get("must_finish") or "finish" in actions
@@ -103,6 +108,7 @@ def compare_scene(scene, result, toolbox, model_calls):
             "expected_action": scene["expected_action"], "chosen_actions": actions,
             "action_match": matched, "forbidden_count": forbidden_count,
             "model_rejected": rejected, "fallback": fallback,
+            "reject_reasons": reject_reasons,
             "model_calls": model_calls}
 
 
@@ -137,6 +143,14 @@ def summarize(rows):
             "forbidden_count": sum(row["forbidden_count"] for row in selected),
         }
     return summary
+
+
+def aggregate_reject_reasons(rows):
+    totals = {}
+    for row in rows:
+        for reason, count in row.get("reject_reasons", {}).items():
+            totals[reason] = totals.get(reason, 0) + count
+    return dict(sorted(totals.items()))
 
 
 def dry_run(repeats=3, modes=("fixed", "agent")):
@@ -189,6 +203,7 @@ def main():
                 results.append(row)
     report = {"model": args.model, "model_names": ({"SUPERVISOR": model.name} if model else {}),
               "repeat": args.repeat, "usage": meter.summary(),
+              "reject_reasons": aggregate_reject_reasons(results),
               "summary": {mode: summarize([row for row in results if row["mode"] == mode]) for mode in modes},
               "results": results}
     if args.out:

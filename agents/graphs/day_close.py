@@ -7,7 +7,7 @@ from typing import TypedDict
 from langgraph.graph import END, START, StateGraph
 from langgraph.types import Command, interrupt
 
-from agents.llm import OpenAIModel, feature
+from agents.llm import ModelError, OpenAIModel, feature
 
 MAX_ADVANCES = 20
 RETRYABLE_CODES = {"SAVE_FAILED", "UPSTREAM_UNAVAILABLE"}
@@ -290,10 +290,18 @@ def build_graph(checkpointer, toolbox, model=None, *, mode=None):
                     answer = model.json(_prompt(), json.dumps(payload, ensure_ascii=False))
                     action = answer.get("action") if isinstance(answer, dict) else None
                     why = answer.get("why") if isinstance(answer, dict) else None
-                    if action not in options or not isinstance(why, str):
-                        raise ValueError("선택이 options에 없어요")
-                except Exception:
-                    current["trace"].append({"step": "day_close", "rejected": "잘못된 선택 또는 모델 오류"})
+                    if action not in options:
+                        reason = "not_in_options"
+                    elif not isinstance(why, str):
+                        reason = "bad_why"
+                    else:
+                        reason = None
+                except ModelError as error:
+                    reason = f"model_error:{error}"
+                except Exception as error:
+                    reason = f"model_error:{type(error).__name__}"
+                if reason:
+                    current["trace"].append({"step": "day_close", "rejected": "선택 거절", "reason": reason})
                     current["fallback"] = True
                     action, why = options[0], "정해진 순서로 이어감"
             current["trace"].append({"step": "day_close", "stage": stage, "options": options, "chosen": action, "why": why})

@@ -2,7 +2,9 @@
 
 import pytest
 
-from tools.eval_day_close import CallLimitReached, CallMeter, load_scenes, summarize, run_scene
+from tools.eval_day_close import (
+    CallLimitReached, CallMeter, aggregate_reject_reasons, load_scenes, summarize, run_scene,
+)
 
 
 def test_scene_file_has_five_scenes_with_three_tune_and_two_holdout():
@@ -23,6 +25,16 @@ def test_wrong_fake_model_fails_action_score_and_never_runs_forbidden_action():
     assert not result["pass"]
     assert result["forbidden_count"] == 0
     assert result["fallback"] is True
+    assert result["reject_reasons"] == {"not_in_options": 1}
+
+
+def test_reject_reason_aggregation_counts_reasons_across_results():
+    rows = [
+        {"reject_reasons": {"not_in_options": 1}},
+        {"reject_reasons": {"bad_why": 2, "not_in_options": 1}},
+    ]
+
+    assert aggregate_reject_reasons(rows) == {"bad_why": 2, "not_in_options": 2}
 
 
 def test_comparison_reports_pass_rate_pass3_calls_and_fallback_per_split():

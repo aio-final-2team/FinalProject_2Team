@@ -3,6 +3,7 @@ import json
 import pytest
 from langgraph.checkpoint.memory import MemorySaver
 
+from agents.llm import ModelError
 from agents.graphs.day_close import (
     FixtureDayCloseToolbox,
     advance,
@@ -193,6 +194,43 @@ def test_model_exception_is_rejected_and_remainder_uses_fixed_order():
     assert any(row.get("rejected") for row in result["trace"] if row["step"] == "day_close")
     values = graph.get_state({"configurable": {"thread_id": "day_close:class-1:2026-12-09"}}).values
     assert values["fallback"] is True
+
+
+def test_day_close_prompt_declares_json_output_mode():
+    from agents.graphs.day_close import _prompt
+
+    assert "json" in _prompt().casefold()
+
+
+@pytest.mark.parametrize(("model", "expected_reason"), [
+    (FakeModel([{"action": "send", "why": "unsafe"}]), "not_in_options"),
+    (FakeModel([{"action": "confirm_activities", "why": None}]), "bad_why"),
+])
+def test_rejected_selection_records_validation_reason(model, expected_reason):
+    tools = FixtureDayCloseToolbox("class-1", "2026-12-09", "teacher-1", memo_count=1)
+    graph = build_graph(MemorySaver(), tools, model, mode="agent")
+
+    result = start(graph, "class-1", "2026-12-09")
+    rejected = next(row for row in result["trace"] if row.get("rejected"))
+
+    assert rejected["reason"] == expected_reason
+    values = graph.get_state({"configurable": {"thread_id": "day_close:class-1:2026-12-09"}}).values
+    assert values["fallback"] is True
+
+
+def test_model_error_records_only_error_kind_as_rejection_reason():
+    class ErrorModel:
+        def json(self, *_):
+            raise ModelError("JSON이 아닌 답")
+
+    tools = FixtureDayCloseToolbox("class-1", "2026-12-09", "teacher-1", memo_count=1)
+    graph = build_graph(MemorySaver(), tools, ErrorModel(), mode="agent")
+
+    result = start(graph, "class-1", "2026-12-09")
+    rejected = next(row for row in result["trace"] if row.get("rejected"))
+
+    assert rejected["reason"] == "model_error:JSON이 아닌 답"
+    assert "unsafe" not in json.dumps(rejected, ensure_ascii=False)
 
 
 def test_review_status_tool_failure_is_retried_or_added_to_review_items():
