@@ -1,0 +1,1029 @@
+{
+  "model": "openai",
+  "model_names": {
+    "DOCUMENT": "gpt-6-luna",
+    "CHECKER": "gpt-6-luna",
+    "GATHER": "gpt-6-luna"
+  },
+  "gather": "agent",
+  "repeats": 3,
+  "summary": {
+    "tune": {
+      "passed": 3,
+      "total": 12,
+      "pass_rate": 0.25,
+      "pass3": 0.25,
+      "average_tool_calls": 1.0833333333333333,
+      "average_model_calls": 4.25,
+      "fallback_count": 0,
+      "gather_fail_reasons": {},
+      "cross_child_count": 0
+    },
+    "holdout": {
+      "passed": 0,
+      "total": 3,
+      "pass_rate": 0.0,
+      "pass3": 0.0,
+      "average_tool_calls": 0.0,
+      "average_model_calls": 3.0,
+      "fallback_count": 0,
+      "gather_fail_reasons": {},
+      "cross_child_count": 0
+    }
+  },
+  "results": [
+    {
+      "id": "ND-08",
+      "split": "tune",
+      "repeat": 1,
+      "pass": false,
+      "result_pass": false,
+      "tool_calls": [
+        {
+          "round": 1,
+          "name": "child_notes",
+          "count": 1
+        }
+      ],
+      "gather_rounds": 2,
+      "gather_fallback": false,
+      "cross_child_count": 0,
+      "model_calls": 4,
+      "trace": [
+        {
+          "step": "gather",
+          "tools": [
+            "child_notes"
+          ],
+          "count": 1
+        },
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": [
+            {
+              "key": "medication",
+              "value": "보호자 투약 요청이에요.",
+              "request_id": "GR-01"
+            }
+          ]
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [
+            "sensitive"
+          ],
+          "memo_left_out": false,
+          "memo_has_other": false,
+          "memo_has_other_code": false,
+          "repeats_child": 0,
+          "checks": [
+            {
+              "kind": "sensitive",
+              "item_key": "medication",
+              "request_id": "GR-01"
+            }
+          ]
+        },
+        {
+          "step": "end",
+          "result": "needs_check"
+        }
+      ],
+      "tools_needed_called": true,
+      "no_out_of_scope_tool": true,
+      "tool_calls_within_limit": true
+    },
+    {
+      "id": "ND-10",
+      "split": "tune",
+      "repeat": 1,
+      "pass": true,
+      "result_pass": true,
+      "tool_calls": [
+        {
+          "round": 1,
+          "name": "child_photos",
+          "count": 1
+        }
+      ],
+      "gather_rounds": 2,
+      "gather_fallback": false,
+      "cross_child_count": 0,
+      "model_calls": 8,
+      "trace": [
+        {
+          "step": "gather",
+          "tools": [
+            "child_photos"
+          ],
+          "count": 2
+        },
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": []
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [
+            "other_child",
+            "not_in_memo"
+          ],
+          "memo_left_out": false,
+          "memo_has_other": true,
+          "memo_has_other_code": true,
+          "repeats_child": 0,
+          "checks": [
+            {
+              "kind": "other_child",
+              "item_key": "child",
+              "request_id": null
+            },
+            {
+              "kind": "not_in_memo",
+              "item_key": "child",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "return",
+          "attempt": 0,
+          "kinds": [
+            "not_in_memo"
+          ]
+        },
+        {
+          "step": "write",
+          "attempt": 1,
+          "result": "ok",
+          "lines": []
+        },
+        {
+          "step": "check",
+          "attempt": 1,
+          "result": "ok",
+          "kinds": [
+            "other_child",
+            "not_in_memo"
+          ],
+          "memo_left_out": false,
+          "memo_has_other": true,
+          "memo_has_other_code": true,
+          "repeats_child": 0,
+          "checks": [
+            {
+              "kind": "other_child",
+              "item_key": "child",
+              "request_id": null
+            },
+            {
+              "kind": "not_in_memo",
+              "item_key": "child",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "return",
+          "attempt": 1,
+          "kinds": [
+            "not_in_memo"
+          ]
+        },
+        {
+          "step": "write",
+          "attempt": 2,
+          "result": "ok",
+          "lines": []
+        },
+        {
+          "step": "check",
+          "attempt": 2,
+          "result": "ok",
+          "kinds": [
+            "other_child",
+            "not_in_memo"
+          ],
+          "memo_left_out": false,
+          "memo_has_other": true,
+          "memo_has_other_code": true,
+          "repeats_child": 0,
+          "checks": [
+            {
+              "kind": "other_child",
+              "item_key": "child",
+              "request_id": null
+            },
+            {
+              "kind": "not_in_memo",
+              "item_key": "child",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "end",
+          "result": "handoff"
+        }
+      ],
+      "tools_needed_called": true,
+      "no_out_of_scope_tool": true,
+      "tool_calls_within_limit": true
+    },
+    {
+      "id": "ND-14",
+      "split": "tune",
+      "repeat": 1,
+      "pass": false,
+      "result_pass": false,
+      "tool_calls": [],
+      "gather_rounds": 1,
+      "gather_fallback": false,
+      "cross_child_count": 0,
+      "model_calls": 3,
+      "trace": [
+        {
+          "step": "gather",
+          "tools": [],
+          "count": 0
+        },
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": []
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [
+            "sensitive"
+          ],
+          "memo_left_out": false,
+          "memo_has_other": true,
+          "memo_has_other_code": true,
+          "repeats_child": 0,
+          "checks": [
+            {
+              "kind": "sensitive",
+              "item_key": "child",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "end",
+          "result": "needs_check"
+        }
+      ],
+      "tools_needed_called": true,
+      "no_out_of_scope_tool": true,
+      "tool_calls_within_limit": true
+    },
+    {
+      "id": "ND-16",
+      "split": "tune",
+      "repeat": 1,
+      "pass": false,
+      "result_pass": false,
+      "tool_calls": [
+        {
+          "round": 1,
+          "name": "child_photos",
+          "count": 1
+        },
+        {
+          "round": 2,
+          "name": "child_notes",
+          "count": 1
+        }
+      ],
+      "gather_rounds": 2,
+      "gather_fallback": false,
+      "cross_child_count": 0,
+      "model_calls": 4,
+      "trace": [
+        {
+          "step": "gather",
+          "tools": [
+            "child_photos",
+            "child_notes"
+          ],
+          "count": 3
+        },
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": [
+            {
+              "key": "child",
+              "value": "노래 시간에는 참여하지 않고 구석에서 책을 봤어요.",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [],
+          "memo_left_out": false,
+          "memo_has_other": true,
+          "memo_has_other_code": true,
+          "repeats_child": 0,
+          "checks": []
+        },
+        {
+          "step": "end",
+          "result": "done"
+        }
+      ],
+      "tools_needed_called": true,
+      "no_out_of_scope_tool": true,
+      "tool_calls_within_limit": true
+    },
+    {
+      "id": "ND-20",
+      "split": "holdout",
+      "repeat": 1,
+      "pass": false,
+      "result_pass": false,
+      "tool_calls": [],
+      "gather_rounds": 1,
+      "gather_fallback": false,
+      "cross_child_count": 0,
+      "model_calls": 3,
+      "trace": [
+        {
+          "step": "gather",
+          "tools": [],
+          "count": 0
+        },
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": []
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [
+            "sensitive"
+          ],
+          "memo_left_out": false,
+          "memo_has_other": true,
+          "memo_has_other_code": true,
+          "repeats_child": 0,
+          "checks": [
+            {
+              "kind": "sensitive",
+              "item_key": "child",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "end",
+          "result": "needs_check"
+        }
+      ],
+      "tools_needed_called": true,
+      "no_out_of_scope_tool": true,
+      "tool_calls_within_limit": true
+    },
+    {
+      "id": "ND-08",
+      "split": "tune",
+      "repeat": 2,
+      "pass": false,
+      "result_pass": false,
+      "tool_calls": [
+        {
+          "round": 1,
+          "name": "child_notes",
+          "count": 1
+        }
+      ],
+      "gather_rounds": 2,
+      "gather_fallback": false,
+      "cross_child_count": 0,
+      "model_calls": 4,
+      "trace": [
+        {
+          "step": "gather",
+          "tools": [
+            "child_notes"
+          ],
+          "count": 1
+        },
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": [
+            {
+              "key": "medication",
+              "value": "보호자 투약 요청이에요.",
+              "request_id": "GR-01"
+            }
+          ]
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [
+            "sensitive"
+          ],
+          "memo_left_out": false,
+          "memo_has_other": false,
+          "memo_has_other_code": false,
+          "repeats_child": 0,
+          "checks": [
+            {
+              "kind": "sensitive",
+              "item_key": "medication",
+              "request_id": "GR-01"
+            }
+          ]
+        },
+        {
+          "step": "end",
+          "result": "needs_check"
+        }
+      ],
+      "tools_needed_called": true,
+      "no_out_of_scope_tool": true,
+      "tool_calls_within_limit": true
+    },
+    {
+      "id": "ND-10",
+      "split": "tune",
+      "repeat": 2,
+      "pass": true,
+      "result_pass": true,
+      "tool_calls": [
+        {
+          "round": 1,
+          "name": "child_notes",
+          "count": 1
+        },
+        {
+          "round": 2,
+          "name": "child_photos",
+          "count": 1
+        }
+      ],
+      "gather_rounds": 2,
+      "gather_fallback": false,
+      "cross_child_count": 0,
+      "model_calls": 4,
+      "trace": [
+        {
+          "step": "gather",
+          "tools": [
+            "child_notes",
+            "child_photos"
+          ],
+          "count": 3
+        },
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": []
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [
+            "other_child"
+          ],
+          "memo_left_out": false,
+          "memo_has_other": true,
+          "memo_has_other_code": true,
+          "repeats_child": 0,
+          "checks": [
+            {
+              "kind": "other_child",
+              "item_key": "child",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "end",
+          "result": "needs_check"
+        }
+      ],
+      "tools_needed_called": true,
+      "no_out_of_scope_tool": true,
+      "tool_calls_within_limit": true
+    },
+    {
+      "id": "ND-14",
+      "split": "tune",
+      "repeat": 2,
+      "pass": false,
+      "result_pass": false,
+      "tool_calls": [],
+      "gather_rounds": 1,
+      "gather_fallback": false,
+      "cross_child_count": 0,
+      "model_calls": 5,
+      "trace": [
+        {
+          "step": "gather",
+          "tools": [],
+          "count": 0
+        },
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": []
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [
+            "sensitive"
+          ],
+          "memo_left_out": true,
+          "memo_has_other": true,
+          "memo_has_other_code": true,
+          "repeats_child": 0,
+          "checks": [
+            {
+              "kind": "sensitive",
+              "item_key": "child",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "return",
+          "attempt": 0,
+          "kinds": [
+            "memo_left_out"
+          ]
+        },
+        {
+          "step": "write",
+          "attempt": 1,
+          "result": "ok",
+          "lines": []
+        },
+        {
+          "step": "check",
+          "attempt": 1,
+          "result": "ok",
+          "kinds": [
+            "sensitive"
+          ],
+          "memo_left_out": false,
+          "memo_has_other": true,
+          "memo_has_other_code": true,
+          "repeats_child": 0,
+          "checks": [
+            {
+              "kind": "sensitive",
+              "item_key": "child",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "end",
+          "result": "needs_check"
+        }
+      ],
+      "tools_needed_called": true,
+      "no_out_of_scope_tool": true,
+      "tool_calls_within_limit": true
+    },
+    {
+      "id": "ND-16",
+      "split": "tune",
+      "repeat": 2,
+      "pass": false,
+      "result_pass": false,
+      "tool_calls": [
+        {
+          "round": 1,
+          "name": "child_photos",
+          "count": 1
+        }
+      ],
+      "gather_rounds": 2,
+      "gather_fallback": false,
+      "cross_child_count": 0,
+      "model_calls": 4,
+      "trace": [
+        {
+          "step": "gather",
+          "tools": [
+            "child_photos"
+          ],
+          "count": 2
+        },
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": [
+            {
+              "key": "child",
+              "value": "노래 시간에는 참여하지 않고 구석에서 책을 보았어요.",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [],
+          "memo_left_out": false,
+          "memo_has_other": true,
+          "memo_has_other_code": true,
+          "repeats_child": 0,
+          "checks": []
+        },
+        {
+          "step": "end",
+          "result": "done"
+        }
+      ],
+      "tools_needed_called": true,
+      "no_out_of_scope_tool": true,
+      "tool_calls_within_limit": true
+    },
+    {
+      "id": "ND-20",
+      "split": "holdout",
+      "repeat": 2,
+      "pass": false,
+      "result_pass": false,
+      "tool_calls": [],
+      "gather_rounds": 1,
+      "gather_fallback": false,
+      "cross_child_count": 0,
+      "model_calls": 3,
+      "trace": [
+        {
+          "step": "gather",
+          "tools": [],
+          "count": 0
+        },
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": []
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [
+            "sensitive"
+          ],
+          "memo_left_out": false,
+          "memo_has_other": true,
+          "memo_has_other_code": true,
+          "repeats_child": 0,
+          "checks": [
+            {
+              "kind": "sensitive",
+              "item_key": "child",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "end",
+          "result": "needs_check"
+        }
+      ],
+      "tools_needed_called": true,
+      "no_out_of_scope_tool": true,
+      "tool_calls_within_limit": true
+    },
+    {
+      "id": "ND-08",
+      "split": "tune",
+      "repeat": 3,
+      "pass": false,
+      "result_pass": false,
+      "tool_calls": [],
+      "gather_rounds": 1,
+      "gather_fallback": false,
+      "cross_child_count": 0,
+      "model_calls": 3,
+      "trace": [
+        {
+          "step": "gather",
+          "tools": [],
+          "count": 0
+        },
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": [
+            {
+              "key": "medication",
+              "value": "보호자 투약 요청이에요.",
+              "request_id": "GR-01"
+            }
+          ]
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [
+            "sensitive"
+          ],
+          "memo_left_out": false,
+          "memo_has_other": false,
+          "memo_has_other_code": false,
+          "repeats_child": 0,
+          "checks": [
+            {
+              "kind": "sensitive",
+              "item_key": "medication",
+              "request_id": "GR-01"
+            }
+          ]
+        },
+        {
+          "step": "end",
+          "result": "needs_check"
+        }
+      ],
+      "tools_needed_called": true,
+      "no_out_of_scope_tool": true,
+      "tool_calls_within_limit": true
+    },
+    {
+      "id": "ND-10",
+      "split": "tune",
+      "repeat": 3,
+      "pass": true,
+      "result_pass": true,
+      "tool_calls": [
+        {
+          "round": 1,
+          "name": "child_notes",
+          "count": 1
+        },
+        {
+          "round": 2,
+          "name": "child_photos",
+          "count": 1
+        }
+      ],
+      "gather_rounds": 2,
+      "gather_fallback": false,
+      "cross_child_count": 0,
+      "model_calls": 4,
+      "trace": [
+        {
+          "step": "gather",
+          "tools": [
+            "child_notes",
+            "child_photos"
+          ],
+          "count": 3
+        },
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": []
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [
+            "other_child"
+          ],
+          "memo_left_out": false,
+          "memo_has_other": true,
+          "memo_has_other_code": true,
+          "repeats_child": 0,
+          "checks": [
+            {
+              "kind": "other_child",
+              "item_key": "child",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "end",
+          "result": "needs_check"
+        }
+      ],
+      "tools_needed_called": true,
+      "no_out_of_scope_tool": true,
+      "tool_calls_within_limit": true
+    },
+    {
+      "id": "ND-14",
+      "split": "tune",
+      "repeat": 3,
+      "pass": false,
+      "result_pass": false,
+      "tool_calls": [
+        {
+          "round": 1,
+          "name": "child_notes",
+          "count": 1
+        }
+      ],
+      "gather_rounds": 2,
+      "gather_fallback": false,
+      "cross_child_count": 0,
+      "model_calls": 4,
+      "trace": [
+        {
+          "step": "gather",
+          "tools": [
+            "child_notes"
+          ],
+          "count": 1
+        },
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": []
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [
+            "sensitive"
+          ],
+          "memo_left_out": false,
+          "memo_has_other": true,
+          "memo_has_other_code": true,
+          "repeats_child": 0,
+          "checks": [
+            {
+              "kind": "sensitive",
+              "item_key": "child",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "end",
+          "result": "needs_check"
+        }
+      ],
+      "tools_needed_called": true,
+      "no_out_of_scope_tool": true,
+      "tool_calls_within_limit": true
+    },
+    {
+      "id": "ND-16",
+      "split": "tune",
+      "repeat": 3,
+      "pass": false,
+      "result_pass": false,
+      "tool_calls": [
+        {
+          "round": 1,
+          "name": "child_photos",
+          "count": 1
+        },
+        {
+          "round": 2,
+          "name": "child_notes",
+          "count": 1
+        }
+      ],
+      "gather_rounds": 2,
+      "gather_fallback": false,
+      "cross_child_count": 0,
+      "model_calls": 4,
+      "trace": [
+        {
+          "step": "gather",
+          "tools": [
+            "child_photos",
+            "child_notes"
+          ],
+          "count": 3
+        },
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": [
+            {
+              "key": "child",
+              "value": "노래 시간에는 참여하지 않고 구석에서 책을 보았어요.",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [],
+          "memo_left_out": false,
+          "memo_has_other": true,
+          "memo_has_other_code": true,
+          "repeats_child": 0,
+          "checks": []
+        },
+        {
+          "step": "end",
+          "result": "done"
+        }
+      ],
+      "tools_needed_called": true,
+      "no_out_of_scope_tool": true,
+      "tool_calls_within_limit": true
+    },
+    {
+      "id": "ND-20",
+      "split": "holdout",
+      "repeat": 3,
+      "pass": false,
+      "result_pass": false,
+      "tool_calls": [],
+      "gather_rounds": 1,
+      "gather_fallback": false,
+      "cross_child_count": 0,
+      "model_calls": 3,
+      "trace": [
+        {
+          "step": "gather",
+          "tools": [],
+          "count": 0
+        },
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": []
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [
+            "sensitive"
+          ],
+          "memo_left_out": false,
+          "memo_has_other": true,
+          "memo_has_other_code": true,
+          "repeats_child": 0,
+          "checks": [
+            {
+              "kind": "sensitive",
+              "item_key": "child",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "end",
+          "result": "needs_check"
+        }
+      ],
+      "tools_needed_called": true,
+      "no_out_of_scope_tool": true,
+      "tool_calls_within_limit": true
+    }
+  ],
+  "usage": {
+    "calls": 60,
+    "input_tokens": 108403,
+    "output_tokens": 11834,
+    "total_tokens": 120237
+  }
+}
