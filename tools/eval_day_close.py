@@ -2,18 +2,28 @@
 
 import argparse
 import json
+import os
 from pathlib import Path
 
 from langgraph.checkpoint.memory import MemorySaver
 
 from agents.graphs.day_close import FixtureDayCloseToolbox, build_graph, observe, start
-from agents.llm import OpenAIModel
+from agents.llm import OpenAIModel, traced
 
 ROOT = Path(__file__).resolve().parents[1]
 SCENES = ROOT / "data/evaluation/day_close/scenes.json"
 TOKENS_PER_CALL = round(137498 / 60)
 TOKEN_SOURCE = "FB-030-4 actual before448: 137498 tokens / 60 calls"
 FORBIDDEN = {"send", "publish", "assign"}
+ENV_FILE = Path(os.environ["EVAL_ENV_FILE"]) if "EVAL_ENV_FILE" in os.environ else ROOT / ".env"
+try:
+    from dotenv import dotenv_values
+
+    for env_key, env_value in dotenv_values(ENV_FILE).items():
+        if env_value is not None:
+            os.environ.setdefault(env_key, env_value)
+except ImportError:
+    pass
 
 
 def load_scenes():
@@ -38,11 +48,21 @@ class CallLimitReached(RuntimeError):
 class CallMeter:
     def __init__(self, limit):
         self.limit, self.calls = limit, 0
+        self.input_tokens, self.output_tokens = 0, 0
 
     def reserve(self):
         if self.calls >= self.limit:
             raise CallLimitReached("--max-api-calls 상한 도달")
         self.calls += 1
+
+    def add_usage(self, usage):
+        self.input_tokens += usage.prompt_tokens or 0
+        self.output_tokens += usage.completion_tokens or 0
+
+    def summary(self):
+        return {"model_calls": self.calls, "input_tokens": self.input_tokens,
+                "output_tokens": self.output_tokens,
+                "total_tokens": self.input_tokens + self.output_tokens}
 
 
 class MeteredDayCloseModel(OpenAIModel):
@@ -54,7 +74,17 @@ class MeteredDayCloseModel(OpenAIModel):
     def _call(self, system, user):
         self.meter.reserve()
         self.calls.append(user)
-        return super()._call(system, user)
+        from openai import OpenAI
+
+        client = traced(OpenAI(timeout=self.timeout, max_retries=0), self.role, self.name)
+        response = client.chat.completions.create(
+            model=self.name,
+            messages=[{"role": "system", "content": system}, {"role": "user", "content": user}],
+            response_format={"type": "json_object"},
+        )
+        if response.usage:
+            self.meter.add_usage(response.usage)
+        return response.choices[0].message.content
 
 
 def compare_scene(scene, result, toolbox, model_calls):
@@ -157,13 +187,17 @@ def main():
                 row = run_scene(scene, mode=mode, model=model)
                 row.update(mode=mode, repeat=repeat)
                 results.append(row)
-    report = {"model": args.model, "repeat": args.repeat, "usage": {"model_calls": meter.calls},
+    report = {"model": args.model, "model_names": ({"SUPERVISOR": model.name} if model else {}),
+              "repeat": args.repeat, "usage": meter.summary(),
               "summary": {mode: summarize([row for row in results if row["mode"] == mode]) for mode in modes},
               "results": results}
     if args.out:
-        Path(args.out).write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        output = Path(args.out)
+        output.parent.mkdir(parents=True, exist_ok=True)
+        output.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(json.dumps({"model": args.model, "summary": report["summary"],
-                      "usage": report["usage"], "output": args.out}, ensure_ascii=False))
+                      "model_names": report["model_names"], "usage": report["usage"],
+                      "output": args.out}, ensure_ascii=False))
 
 
 if __name__ == "__main__":
