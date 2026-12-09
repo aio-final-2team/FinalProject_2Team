@@ -28,7 +28,8 @@ PROMPTS = Path(__file__).resolve().parents[1] / "prompts"
 log = logging.getLogger(__name__)
 RETURN_KINDS = {"not_in_memo", "request_missed"}  # 자료 AI가 고칠 수 있는 문제
 MODEL_KINDS = {"not_in_memo", "sensitive", "other_child", "date_check", "absent"}  # 검사 AI가 고르는 행동 종류
-LEFT_OUT_REASONS = {"other_child", "absent"}  # 메모 자체를 보류할 이유. sensitive/date_check는 누락을 정당화하지 않는다
+LEFT_OUT_REASONS = {"other_child", "absent"}  # sensitive는 작성 AI가 보류 이유를 밝히고 코드가 확인을 남길 때만 예외
+WRITER_HOLD_REASONS = {"other_child", "sensitive", "absent"}
 CODE_KINDS = {"request_missed", "draft_failed", "check_failed", "return_limit"}  # 코드만 만든다. 검사 AI가 내면 버린다
 GENERAL_KIND = "sensitive"  # 모르는 행동 종류: 선생님이 보고 빼기·고치기·그대로 보내기를 정하는 일반 확인
 MAX_RETURNS = 2
@@ -77,8 +78,9 @@ ACTION = {
 WRITE_FORMAT = """
 ## 답 형식
 JSON 하나로만 답한다.
-{"child": "아이 메모 줄 문장, 쓰지 않으면 null", "requests": [{"request_id": "입력의 request_id", "value": "그 요청 줄 문장", "answered": true}]}
+{"child": "아이 메모 줄 문장 또는 null", "requests": [{"request_id": "입력의 request_id", "value": "그 요청 줄 문장", "answered": true}]}
 - 반 공통 활동·준비물·식단 줄과 투약·귀가 줄은 코드가 만든다. 너는 child와 입력에 있는 돌봄 외 requests만 쓴다.
+- hold는 선택 필드다. 메모를 보낼 수 없어 child를 비울 때만 기존 종류 other_child, sensitive, absent 중 하나를 넣고 선생님 확인을 남긴다. 예: {"child":null,"hold":"sensitive","requests":[]} 일반 메모는 보류하지 않는다.
 - 아이 메모에 적힌 그 아이의 준비물·챙길 것은 빠뜨리지 말고 child 줄에 쓴다. "내일 약 봉투 챙겨 주세요"처럼 약이 들어간 준비물 안내도 child 줄에 쓴다(오늘 약을 먹인 일·데려간 사람 같은 투약·귀가 처리만 코드 줄 몫이다).
 - `date_facts`에서 메모의 날짜와 활동·준비물에 적힌 날짜가 다르면 날짜를 단정하지 말고 챙길 것만 쓴다(날짜 확인은 검사·선생님 몫). 날짜가 같거나 비교할 일정이 없으면 메모의 날짜 표현을 그대로 써도 된다.
 - requests에는 입력의 보호자 요청마다 하나씩 쓴다.
@@ -206,7 +208,8 @@ def draft_child(payload, child, common, names, writer, checker, *, toolbox=None,
     issues: list[dict] = []
     for attempt in range(MAX_RETURNS + 1):
         try:
-            own = twice(lambda: write(writer, payload, child, issues, found_data)) + care
+            own, writer_hold = twice(lambda: write(writer, payload, child, issues, found_data))
+            own += care
         except ModelError as error:
             trace.append({"step": "write", "attempt": attempt, "result": "failed", "error": str(error)})
             if attempt:
@@ -222,6 +225,9 @@ def draft_child(payload, child, common, names, writer, checker, *, toolbox=None,
                       "lines": [{"key": line["key"], "value": line["value"],
                                  "request_id": line["source"].get("request_id")} for line in own]})
         found = code_checks(own, child, names, found_data)
+        hold_check = writer_hold_check(writer_hold)
+        if hold_check:
+            found.append(hold_check)
         memo_has_other = True
         try:
             reviewed, memo_has_other = twice(lambda: review(checker, payload, child, own, found_data))
@@ -230,7 +236,7 @@ def draft_child(payload, child, common, names, writer, checker, *, toolbox=None,
         except ModelError as error:
             found.append(new_check("child", "check_failed"))
             review_result = f"failed: {error}"
-        missing_memo = memo_left_out(memo, own, found)
+        missing_memo = memo_left_out(memo, own, found, writer_hold=writer_hold)
         care_memo = missing_memo and has_care_line(own)
         memo_has_other_code = memo_beyond_care(memo, child.get("requests") or [])
         if care_memo and not memo_has_other and not memo_has_other_code:
@@ -313,7 +319,7 @@ def care_lines(requests) -> list[dict]:
     return lines
 
 
-def write(model: JsonModel, payload, child, issues, found_data=None) -> list[dict]:
+def write(model: JsonModel, payload, child, issues, found_data=None) -> tuple[list[dict], str | None]:
     facts = date_facts(payload["note_date"], child.get("memo") or "", [],
                        masked(payload["activities"]), masked(payload.get("supplies") or ""))
     user_data = {
@@ -347,6 +353,9 @@ def write(model: JsonModel, payload, child, issues, found_data=None) -> list[dic
     lines = []
     text = (child_text or "").strip()
     photo_id = answer.get("photo_id")
+    hold = answer.get("hold")
+    if text or not isinstance(hold, str) or hold not in WRITER_HOLD_REASONS:
+        hold = None
     if found_data is not None and photo_id is not None and not isinstance(photo_id, str):
         raise ModelError("photo_id 형식이 틀렸어요", format=True)
     if text:
@@ -368,7 +377,7 @@ def write(model: JsonModel, payload, child, issues, found_data=None) -> list[dic
         if text and same(value, text):  # 아이 메모 줄을 다시 썼다: 코드가 덮지 않고 자료 AI에 돌려보낸다
             out["_repeats_child"] = True
         lines.append(out)
-    return lines
+    return lines, hold
 
 
 def code_checks(own: list[dict], child: dict, names: list[str], found_data=None) -> list[dict]:
@@ -451,11 +460,26 @@ def _memo_tokens(value: str) -> set[str]:
     return tokens
 
 
-def memo_left_out(memo: str, own: list[dict], found: list[dict]) -> bool:
+def writer_hold_check(hold: str | None) -> dict | None:
+    if hold not in WRITER_HOLD_REASONS:
+        return None
+    if hold == "other_child":
+        return new_check("child", hold, why="other_child_memo")
+    if hold == "absent":
+        return new_check("child", hold, problem="아이 메모가 비어 있어 결석 여부를 확인해야 해요.",
+                         action="결석 여부와 알림장 처리를 확인해 주세요.")
+    return new_check("child", hold, problem="작성 AI가 민감한 메모를 보류했어요.",
+                     action="메모를 확인하고 보낼지 정해 주세요.")
+
+
+def memo_left_out(memo: str, own: list[dict], found: list[dict], *, writer_hold=None) -> bool:
     """아이 메모 줄이 빠지고 메모 자체를 보류할 이유가 없으면 다시 쓴다."""
     if not memo or any(line["key"] == "child" for line in own):
         return False
     if any(f["item_key"] == "child" and f["kind"] in LEFT_OUT_REASONS for f in found):
+        return False
+    if (writer_hold in WRITER_HOLD_REASONS
+            and any(f["item_key"] == "child" and f["kind"] == writer_hold for f in found)):
         return False
     return True
 

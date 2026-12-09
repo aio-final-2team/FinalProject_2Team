@@ -401,6 +401,47 @@ def test_memo_left_out_without_check_returns_then_hands_off():
     assert note["trace"][-2]["memo_left_out"] is True
 
 
+@pytest.mark.parametrize(("hold", "kind"), [
+    ("other_child", "other_child"), ("sensitive", "sensitive"), ("absent", "absent")
+])
+def test_explicit_writer_hold_skips_return_only_with_open_teacher_check(hold, kind):
+    writer = Script({"child": None, "hold": hold, "requests": []})
+    checker = Script({"checks": [], "memo_has_other": True})
+
+    [note] = draft_daily_notes(payload([kid("a", "가온", "상담 때 나눌 내용")]), writer, checker)
+
+    assert writer.calls == checker.calls == 1
+    assert note["end"] == "needs_check"
+    assert [check["kind"] for check in note["open_checks"]] == [kind]
+    assert note["trace"][1]["memo_left_out"] is False
+
+
+def test_unsupported_writer_hold_still_returns_missing_memo():
+    writer = Script({"child": None, "hold": "date_check", "requests": []})
+
+    [note] = draft_daily_notes(payload([kid("a", "가온", "블록을 친구와 나누어 쌓음")]), writer, Script(OK))
+
+    assert writer.calls == MAX_RETURNS + 1
+    assert note["handoff_reason"] == "return_limit"
+    assert note["trace"][-2]["memo_left_out"] is True
+
+
+def test_reviewer_still_returns_normal_memo_omitted_under_writer_hold():
+    writer = Script({"child": None, "hold": "sensitive", "requests": []},
+                    {"child": "블록을 친구와 나누어 쌓았어요.", "requests": []})
+    checker = Script(
+        {"checks": [{"item_key": "child", "kind": "not_in_memo", "problem": "메모에 있는 내용이 빠졌어요."}],
+         "memo_has_other": True},
+        OK,
+    )
+
+    [note] = draft_daily_notes(payload([kid("a", "가온", "블록을 친구와 나누어 쌓음")]), writer, checker)
+
+    assert writer.calls == checker.calls == 2
+    assert [issue["kind"] for issue in writer.users[1]["review_issues"]] == ["not_in_memo"]
+    assert note["end"] == "done" and note["open_checks"] == []
+
+
 def test_memo_left_out_is_returned_then_fixed():
     writer = Script({"child": None}, {"child": "친구와 블록을 나누어 쌓았어요."})
     [note] = draft_daily_notes(payload([kid("a", "다온", "블록을 친구와 나누어 쌓음")]), writer, Script(OK))
