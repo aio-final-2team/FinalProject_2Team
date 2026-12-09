@@ -1,7 +1,7 @@
 import { Link } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/api/client";
-import { TYPE_LABEL, useMyRequests } from "@/api/requests";
+import { useMyRequests, useRequest, type RequestSummary } from "@/api/requests";
 import { Buddy, MainLogo } from "@/components/Brand";
 import { QueryState } from "@/components/QueryState";
 import { Icon } from "@/components/Icon";
@@ -12,6 +12,9 @@ import { NoteReply } from "./NoteReply";
 import { NotePhotos } from "@/features/notes/NotePhotos";
 import { term } from "@/domain/wording";
 import { SHOW_OPTIONAL_FEATURES } from "@/config/features";
+import { kstDate, kstDay, useCalendar } from "@/api/staff";
+import type { BusState } from "./ParentFeaturePages";
+import { statusTone } from "./parts";
 
 type Me = { user: { display_name: string }; children: { id: string; display_name: string; classroom_id: string; profile_photo?: ProfilePhoto }[] };
 
@@ -28,8 +31,12 @@ export function ParentHome() {
     queryFn: () => api<{ items: DailyNote[] }>(`/api/v1/daily-notes?date=${date}&size=20`).then((r) => r.items),
   });
   const reqs = useMyRequests();
-  /* 내가 답해야 멈춘 요청만 홈에 올린다 (상담 시간 고르기, 빠진 내용 채우기) */
-  const todo = (reqs.data?.items ?? []).filter((r) => r.status === "needs_info");
+  /* 오늘 하원·투약: 진행 중인 요청(없으면 오늘 끝난 것). 문의·상담·민원은 홈에 올리지 않고 요청 탭에서 본다(12/03) */
+  const today = kstDate(0);
+  const careOf = (type: "pickup" | "medication"): RequestSummary | undefined => {
+    const all = (reqs.data?.items ?? []).filter((r) => r.type === type);
+    return all.find((r) => r.status !== "completed" && r.status !== "rejected") ?? all.find((r) => r.status === "completed" && kstDay(r.updated_at) === today);
+  };
   /* 다자녀: 오늘 알림장이 온 아이를 먼저 보여 주고, 알림장은 그 아이 것만 쓴다(다른 아이 알림장을 첫째 이름 아래에 띄우지 않는다) */
   const kids = me.data?.children ?? [];
   const child = kids.find((k) => notes.data?.some((n) => n.child_id === k.id)) ?? kids[0];
@@ -45,47 +52,36 @@ export function ParentHome() {
       {/* 블루 머리: 학부모 홈에만 브랜드 블루를 넓게 쓴다 */}
       <header className="relative overflow-hidden bg-brand-fill px-4 pb-6 pt-[max(12px,env(safe-area-inset-top))] text-on-brand">
         <div className="mx-auto flex max-w-[680px] items-center justify-between">
-          <MainLogo onBlue className="h-9" />
+          {/* 웹은 옆 메뉴에 로고가 있어 머리에서는 뺀다(12/03 캐릭터 정리) */}
+          <MainLogo onBlue className="h-9 lg:invisible" />
           <div className="flex items-center">
             <Link to="/parent/notifications" className="grid size-11 place-items-center rounded-md" aria-label="알림">
               <Icon name="bell" className="size-6" />
             </Link>
           </div>
         </div>
-        <div className="relative mx-auto max-w-[680px] pr-24 lg:pr-32">
+        <div className="relative mx-auto max-w-[680px]">
           <h1 className="mt-4 text-large-title font-bold tracking-[-0.01em]">{child ? `${nameI(child.display_name)}의 오늘` : "오늘"}</h1>
           <p className="mt-0.5 text-footnote font-medium text-on-brand/80">{dateLabel(date)}</p>
           <p className="mt-2 text-callout font-medium text-on-brand/90">오늘도 아이의 하루를 함께 볼까요?</p>
-          <Buddy face="basic" className="absolute -bottom-5 right-0 size-24 lg:-bottom-6 lg:size-28" />
         </div>
       </header>
 
       <div className="mx-auto max-w-[680px] px-4 pt-4">
-        {todo.length > 0 && (
-          <section aria-label="함께 확인해요" className="mb-4 overflow-hidden rounded-xl bg-card shadow-card">
-            <h2 className="px-4 pt-4 text-callout font-bold text-ink">함께 확인해요 <span className="ml-1 text-footnote text-accent-ink">{todo.length}건</span></h2>
-            <ul>
-              {todo.slice(0, 3).map((r) => (
-                <li key={r.id} className="[&+&]:border-t [&+&]:border-sep">
-                  <Link to={`/parent/requests/${r.id}`} className="flex min-h-14 items-center gap-3 px-4 py-3 transition-colors active:bg-fill">
-                    <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-lg bg-tint font-display text-caption font-bold text-accent-ink">{(TYPE_LABEL[r.type] ?? r.type).slice(0, 2)}</span>
-                    <span className="min-w-0 flex-1">
-                      <b className="block truncate text-headline font-semibold">{r.title ?? "제목 없음"}</b>
-                      <span className="text-footnote font-bold text-lav">{term(r.status_label)}</span>
-                    </span>
-                    <Icon name="chevR" className="size-4 text-ink2" />
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
+        {SHOW_OPTIONAL_FEATURES && child && <BusCard childId={child.id} />}
+        <section aria-label="오늘 하원·투약" className="mb-4 grid grid-cols-2 gap-2">
+          <CareTile type="pickup" request={careOf("pickup")} />
+          <CareTile type="medication" request={careOf("medication")} />
+        </section>
         <QueryState queries={[me, notes]} skeleton={3} errorTitle="오늘 알림장을 불러오지 못했어요">
         {!note ? (
-          <div className="grid justify-items-center gap-2 py-12 text-center">
-            <Buddy face="waiting" className="size-20" />
-            <b className="text-headline">아직 오늘 알림장이 오지 않았어요</b>
-            <p className="text-callout text-ink2">선생님이 보내면 여기에 바로 보여요.</p>
+          /* 기다리는 표정 버디는 알림장이 오기 전에만 옆에 있다(움직이지 않음, 12/03) */
+          <div className="flex items-center gap-3 rounded-2xl bg-card p-4 shadow-card">
+            <Buddy face="waiting" className="size-16 shrink-0" />
+            <div className="min-w-0">
+              <b className="block font-display text-headline">아직 오늘 알림장이 오지 않았어요</b>
+              <p className="mt-0.5 text-callout text-ink2">선생님이 보내면 여기에 바로 보여요.</p>
+            </div>
           </div>
         ) : (
           <article className="overflow-hidden rounded-[24px] bg-card shadow-card">
@@ -131,32 +127,91 @@ export function ParentHome() {
         )}
         </QueryState>
 
-        <section className="mt-6" aria-labelledby="parent-shortcuts-title">
-          <div className="mb-2.5 px-1">
-            <h2 id="parent-shortcuts-title" className="text-headline font-bold">자주 찾는 메뉴</h2>
-            <p className="mt-0.5 text-footnote text-ink2">
-              {SHOW_OPTIONAL_FEATURES
-                ? "사진과 상담, 통학버스 소식을 한곳에서 확인해요."
-                : "사진과 상담 소식을 한곳에서 확인해요."}
-            </p>
-          </div>
-          <div className="grid grid-cols-2 gap-2">
-            {[
-              ["/parent/feed?tab=mine", "photo", "우리 아이 사진", "선생님이 공개한 사진"],
-              ["/parent/feed?tab=class", "class", "우리 반 이야기", "반 소식과 보호자 이야기"],
-              ["/parent/consultations", "consult", "상담", "요청과 예약 상태"],
-              ...(SHOW_OPTIONAL_FEATURES ? [["/parent/bus", "hourglass", "통학버스", "남은 정류장과 도착 예정"]] : []),
-            ].map(([to, icon, title, sub]) => (
-              <Link key={to} to={to} className="min-h-[116px] rounded-2xl bg-card p-3.5 shadow-card transition-transform duration-150 active:scale-[.97]">
-                <span className="grid size-10 place-items-center rounded-xl bg-tint text-accent-ink"><Icon name={icon} className="size-5" /></span>
-                <b className="mt-3 block text-callout">{title}</b>
-                <span className="mt-0.5 block text-footnote leading-snug text-ink2">{sub}</span>
-              </Link>
-            ))}
-          </div>
-        </section>
+        <Upcoming from={today} />
       </div>
 
     </div>
+  );
+}
+
+/** 하원 버스 카드: 운행 전에도 자리를 지킨다(12/03 버스 B). 남은 정류장 수만 오므로 점은 '지금 위치 → 우리 정류장'까지만 그린다 */
+function BusCard({ childId }: { childId: string }) {
+  const bus = useQuery({ queryKey: ["parent-bus", childId], queryFn: () => api<BusState>(`/api/v1/children/${childId}/bus`), refetchInterval: 30_000, retry: false });
+  if (bus.isError || !bus.data) return null;
+  const b = bus.data;
+  const hm = (v: string | null) => (v ? new Date(v).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit", hour12: false }) : null);
+  const state = !b.running ? { t: "운행 전", c: "text-ink2" } : b.status === "arrived" ? { t: "도착", c: "text-ok" } : b.status === "stale" ? { t: "위치 확인 중", c: "text-ink2" } : { t: "운행 중", c: "text-lav" };
+  const left = b.running ? Math.min(b.remaining_stop_count, 5) : 0;
+  return (
+    <Link to="/parent/bus" aria-label={`하원 버스 ${state.t}`} className="mb-3 block rounded-2xl bg-card px-4 py-3.5 shadow-card active:scale-[.99]">
+      <div className="flex items-center gap-2.5">
+        <span aria-hidden className="grid size-8 shrink-0 place-items-center rounded-md bg-fill text-ink"><Icon name="bus" className="size-[18px]" /></span>
+        <b className="font-display text-callout">하원 버스</b>
+        <span className={`ml-auto text-footnote font-bold ${state.c}`}>{state.t}</span>
+      </div>
+      {/* 운행 전에도 같은 바를 회색으로 둔다. 서버가 운행 전엔 정류장 정보를 주지 않으므로 가운데 점은 운행 중에만 그린다 */}
+      <div aria-hidden className="mt-3 flex items-center">
+        <span className={`size-2.5 shrink-0 rounded-full ${b.running ? `bg-accent ${b.status === "arrived" ? "" : "shadow-[0_0_0_4px_var(--tint)]"}` : "bg-fill2"}`} />
+        {b.running && left > 0
+          ? Array.from({ length: left }).flatMap((_, i) => [<span key={`l${i}`} className="h-[3px] flex-1 bg-fill2" />, i < left - 1 ? <span key={`d${i}`} className="size-2 shrink-0 rounded-full bg-fill2" /> : null])
+          : <span className={`h-[3px] flex-1 ${b.running ? "bg-accent" : "bg-fill2"}`} />}
+        <span className={`size-3 shrink-0 rounded-full border-2 bg-card ${b.running ? "border-accent" : "border-fill2"}`} />
+      </div>
+      <p className="mt-2 flex justify-between gap-3 text-footnote text-ink2">
+        <span>{!b.running ? "운행이 시작되면 위치를 보여 드려요" : b.status === "arrived" ? "우리 정류장에 도착했어요" : b.status === "awaiting_position" ? "버스 위치를 확인하고 있어요" : `우리 정류장까지 ${b.remaining_stop_count}곳`}</span>
+        <span className="shrink-0"><b className="text-ink">우리 정류장</b>{b.running && b.status !== "arrived" && hm(b.estimated_arrival_at) ? ` · ${hm(b.estimated_arrival_at)}쯤` : ""}</span>
+      </p>
+    </Link>
+  );
+}
+
+/** 오늘 하원·투약 한 칸: 보낸 내용 + 선생님 상태(서버 문구). 진행 막대는 두지 않는다(12/03). 고치기·취소는 요청 상세에서 */
+function CareTile({ type, request }: { type: "pickup" | "medication"; request?: RequestSummary }) {
+  const detail = useRequest(request?.id);
+  const care = detail.data?.care;
+  /* 시간은 보호자가 쓴 그대로 보여 준다("점심 먹고" 같은 글도 있다). 시:분:초로 오면 시:분까지만 */
+  const hm = (v?: string | null) => (v ? (/^\d{2}:\d{2}/.test(v) ? v.slice(0, 5) : v) : null);
+  const main = type === "pickup" ? care?.pickup_name || care?.pickup_relation : care?.medication_name;
+  const sub = [type === "pickup" ? hm(care?.pickup_time) : hm(care?.medication_time), type === "pickup" && care?.pickup_name ? care?.pickup_relation : null].filter(Boolean).join(" · ");
+  const label = type === "pickup" ? "하원" : "투약";
+  const body = (
+    <>
+      <span className="flex items-center gap-2">
+        <span aria-hidden className="grid size-7 shrink-0 place-items-center rounded-md bg-fill text-ink"><Icon name={type === "pickup" ? "handover" : "medication"} className="size-4" /></span>
+        <b className="font-display text-callout">{label}</b>
+      </span>
+      {request ? (
+        <>
+          <b className="mt-2.5 block truncate text-callout">{main || request.title || `${label} 요청`}</b>
+          {sub && <span className="block truncate text-footnote text-ink2">{sub}</span>}
+          <span className={`mt-2 block text-footnote font-bold ${statusTone(request.status, request.type)}`}>{term(request.status_label)}</span>
+        </>
+      ) : (
+        <span className="mt-2.5 block text-callout font-semibold text-ink2">오늘 요청 없음</span>
+      )}
+    </>
+  );
+  return request
+    ? <Link to={`/parent/requests/${request.id}`} className="min-w-0 rounded-2xl bg-card p-3.5 shadow-card active:scale-[.98]">{body}</Link>
+    : <div className="min-w-0 rounded-2xl bg-card p-3.5 shadow-card">{body}</div>;
+}
+
+/** 다가오는 원 일정 두 개(원 일정 = 가정통신문에서 나온 날짜). 없으면 칸을 숨긴다 */
+function Upcoming({ from }: { from: string }) {
+  const cal = useCalendar(from, kstDate(30));
+  const events = (cal.data ?? []).slice(0, 2);
+  if (!events.length) return null;
+  return (
+    <section aria-label="다가오는 일정" className="mt-4 rounded-2xl bg-card px-4 py-3.5 shadow-card">
+      <h2 className="font-display text-callout font-bold">다가오는 일정</h2>
+      <ul>
+        {events.map((e) => (
+          <li key={`${e.date}-${e.title}`} className="flex gap-3 border-t border-sep py-2.5 text-callout first:border-0">
+            <b className="w-12 shrink-0 font-display text-accent-ink">{Number(e.date.slice(5, 7))}/{Number(e.date.slice(8, 10))}</b>
+            <span className="min-w-0 truncate">{e.title}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }

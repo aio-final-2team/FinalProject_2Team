@@ -1,156 +1,256 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { useNavigate, useSearchParams } from "react-router";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { Link, useSearchParams } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { api, ApiError } from "@/api/client";
-import { useCreateRequest, usePickupGuardians, type CareInput, type RequestType } from "@/api/requests";
-import { Dock, PrimaryButton } from "@/components/Dock";
+import { TYPE_LABEL, useCreateRequest, useMyRequests, usePickupGuardians, type CareInput, type RequestType } from "@/api/requests";
 import { Icon } from "@/components/Icon";
 import { ScreenTop } from "@/components/ScreenTop";
 import { useSession } from "@/app/session";
+import { isClosed } from "./parts";
+import { RequestThread } from "./RequestDetailPage";
+import { BuddyLine, BuddyThinking, Mine, Quick } from "./chat";
 
-const TYPES: [RequestType, string, string][] = [
-  ["inquiry", "문의", "궁금한 점을 물어봐요"],
-  ["consultation", "상담", "선생님과 상담 시간을 잡아요"],
-  ["complaint", "민원", "불편하거나 걱정되는 점을 알려요"],
-  ["medication", "투약", "약을 먹여 달라고 부탁해요"],
-  ["pickup", "귀가", "오늘 누가 데리러 가는지 알려요"],
-];
-const isRequestType = (value: string | null): value is RequestType => TYPES.some(([type]) => type === value);
+const TYPES: RequestType[] = ["inquiry", "consultation", "complaint", "medication", "pickup"];
+const isRequestType = (value: string | null): value is RequestType => TYPES.some((type) => type === value);
 
-/** 투약·귀가는 칸을 나눠 받는다. 비워도 보낼 수 있고, 빠진 칸은 선생님이 다시 물어봐요 */
-const CARE_FIELDS: Partial<Record<RequestType, { key: keyof CareInput; label: string; placeholder: string }[]>> = {
+/** 종류를 고른 뒤 버디가 하는 안내(정해진 문구, AI 대화 아님) */
+const GUIDE: Record<RequestType, string> = {
+  inquiry: "궁금한 점을 편하게 적어 주세요. 선생님이 확인하고 답해 드려요.",
+  consultation: "상담하고 싶은 내용과 편한 때를 적어 주세요. 선생님이 시간을 골라 보내 드려요.",
+  complaint: "불편했던 점을 적어 주세요. 선생님이 확인하고 답해 드려요.",
+  medication: "투약 내용을 하나씩 여쭤볼게요. 모르는 칸은 건너뛰어도 선생님이 다시 물어봐요.",
+  pickup: "오늘 누가 데리러 오는지 하나씩 여쭤볼게요.",
+};
+
+/**
+ * 투약·귀가는 버디가 한 칸씩 묻는다(12/03 대화 3A). 양·시간은 보호자가 쓴 그대로 보내고 AI가 짐작하지 않는다(NFR-03).
+ * key "who"는 등록 보호자 고르기, "body"는 선생님께 남길 말(서버 필수)이다.
+ */
+type Ask = { key: keyof CareInput | "who" | "body"; q: string; placeholder: string; quick?: string[]; skip?: boolean };
+const ASKS: Partial<Record<RequestType, Ask[]>> = {
   medication: [
-    { key: "medication_name", label: "약 이름", placeholder: "예: 해열 시럽" },
-    { key: "medication_dose", label: "먹일 양", placeholder: "예: 2.5ml" },
-    { key: "medication_time", label: "먹일 시간", placeholder: "예: 점심 식사 후" },
+    { key: "medication_name", q: "어떤 약을 먹여야 하나요?", placeholder: "예: 해열 시럽" },
+    { key: "medication_time", q: "언제 먹이면 될까요?", placeholder: "예: 점심 먹고, 12:30", quick: ["점심 먹고", "간식 먹고"], skip: true },
+    { key: "medication_dose", q: "얼마나 먹이면 될까요? 약 봉투에 적힌 대로 적어 주세요.", placeholder: "예: 2.5ml", skip: true },
+    { key: "body", q: "선생님께 남길 말을 적어 주세요.", placeholder: "예: 점심 먹고 시럽 먹여 주세요" },
   ],
   pickup: [
-    { key: "pickup_name", label: "데리러 오는 분 이름", placeholder: "예: 김미영" },
-    { key: "pickup_relation", label: "아이와의 관계", placeholder: "예: 이모" },
+    { key: "who", q: "누가 데리러 오나요?", placeholder: "" },
+    { key: "pickup_name", q: "데리러 오는 분 이름을 알려 주세요. 등록되지 않은 분이면 선생님이 한 번 더 확인해요.", placeholder: "예: 김미영" },
+    { key: "pickup_relation", q: "아이와 어떤 관계인가요?", placeholder: "예: 이모", quick: ["할머니", "할아버지", "이모", "삼촌"] },
+    { key: "pickup_time", q: "몇 시쯤 오시나요?", placeholder: "예: 16:30", skip: true },
+    { key: "body", q: "선생님께 남길 말을 적어 주세요.", placeholder: "예: 오늘은 이모가 데리러 가요" },
   ],
 };
 
-/*
- * 쓰던 요청을 이 기기에 임시 저장한다. 다른 화면에 다녀와도 남고, 보내면 지운다 (서버에 임시 저장 API가 없다).
- * 같은 폰을 다른 보호자가 쓸 수 있어서 이름에 사용자 ID를 붙이고, 로그아웃하면 지운다(session.tsx clearRequestDrafts).
- */
+/* 같은 기기를 여러 보호자가 쓸 수 있어 사용자별로 쓰던 대화를 나눠 저장한다. */
 export const DRAFT_PREFIX = "yuchion.newRequest";
-type Draft = { type: RequestType; body: string; care: CareInput; child?: string };
+type Draft = { type: RequestType; care: CareInput; done: string[]; body: string; child?: string };
 const loadDraft = (key: string | null): Draft | null => {
   if (!key) return null;
   try {
-    localStorage.removeItem(DRAFT_PREFIX); /* 사용자 구분 없이 저장하던 옛 글은 누구 것인지 몰라 버린다 */
+    localStorage.removeItem(DRAFT_PREFIX);
     const v = JSON.parse(localStorage.getItem(key) ?? "null");
-    return v && typeof v.body === "string" && TYPES.some((t) => t[0] === v.type) ? { type: v.type, body: v.body, care: v.care ?? {}, child: typeof v.child === "string" ? v.child : undefined } : null;
+    return v && isRequestType(v.type) ? { type: v.type, care: v.care ?? {}, done: Array.isArray(v.done) ? v.done : [], body: typeof v.body === "string" ? v.body : "", child: typeof v.child === "string" ? v.child : undefined } : null;
   } catch {
     return null;
   }
 };
 
-/** P-03 새 요청 쓰기. 문의·상담·민원·투약·귀가 */
+/**
+ * P-03 유치온 친구(가운데 탭): 새 요청 하나를 대화로 보낸다(12/03 대화 1A·2A·3A).
+ * 버디가 먼저 종류를 묻고(서버는 종류가 꼭 있어야 한다) → 문의·상담·민원은 한 번에 적어 보내고, 투약·귀가는 한 칸씩 묻는다.
+ * 보내면 그 요청의 대화(요청 상세)로 넘어간다. 지난 대화는 요청 탭에서 연다.
+ */
 export function NewRequestPage() {
-  const nav = useNavigate();
-  const [searchParams] = useSearchParams();
+  const [params, setParams] = useSearchParams();
+  /* 보낸 요청(?r=ID): 탭을 옮기지 않고 이 대화 아래에 그 요청의 상태·답·이어서 말하기를 붙인다 */
+  const thread = params.get("r");
+  const prev = params.get("prev");
   const me = useQuery({ queryKey: ["me"], queryFn: () => api<{ children: { id: string; display_name: string }[] }>("/api/v1/me") });
+  const reqs = useMyRequests();
   const create = useCreateRequest();
   const { user } = useSession();
   const draftKey = user ? `${DRAFT_PREFIX}.${user.id}` : null;
-  const saved = useMemo(() => loadDraft(draftKey), [draftKey]);
-  const requestedType = searchParams.get("type");
-  const initialType = isRequestType(requestedType) ? requestedType : saved?.type ?? "inquiry";
-  const [type, setType] = useState<RequestType>(initialType);
-  const [body, setBody] = useState(saved?.body ?? "");
+  const saved = useMemo(() => (prev ? null : loadDraft(draftKey)), [prev, draftKey]);
+  const asked = params.get("type");
+  const [type, setType] = useState<RequestType | null>(isRequestType(asked) ? asked : saved?.type ?? null);
   const [care, setCare] = useState<CareInput>(saved?.care ?? {});
+  const [done, setDone] = useState<string[]>(saved?.done ?? []);
+  const [text, setText] = useState(saved?.body ?? "");
   const [childId, setChildId] = useState<string | undefined>(saved?.child);
+  const [err, setErr] = useState("");
+  /* 보내는 동안(서버가 AI로 분류하느라 10초 넘게 걸릴 수 있다) 내 말은 바로 말풍선으로 올리고 입력창은 비운다. 실패하면 되돌린다 */
+  const [pending, setPending] = useState("");
   const sent = useRef(false);
-  const hasText = !!body.trim() || Object.values(care).some((v) => String(v ?? "").trim());
+  const end = useRef<HTMLDivElement>(null);
+  const kids = me.data?.children ?? [];
+  const child = kids.find((kid) => kid.id === childId) ?? (kids.length === 1 ? kids[0] : undefined);
+  const guardians = usePickupGuardians(type === "pickup" ? child?.id : undefined).data ?? [];
+  const openCount = (reqs.data?.items ?? []).filter((r) => (r.type === "inquiry" || r.type === "consultation" || r.type === "complaint") && !isClosed(r.status)).length;
+
+  /* 귀가에서 등록 보호자를 고르면 이름·관계 칸은 묻지 않는다 */
+  const asks = (ASKS[type ?? "inquiry"] ?? []).filter((a) => !(care.pickup_guardian_id && (a.key === "pickup_name" || a.key === "pickup_relation")));
+  const current = type ? (ASKS[type] ? asks.find((a) => !done.includes(a.key)) : ({ key: "body", q: "", placeholder: type === "consultation" ? "예: 다음 주 오후에 상담하고 싶어요" : type === "complaint" ? "예: 오늘 아침 버스가 늦게 왔어요" : "예: 내일 준비물이 있나요?" } as Ask)) : undefined;
+  const ready = !!type && !!ASKS[type] && !current;
+
   useEffect(() => {
     if (sent.current) return;
     try {
       if (!draftKey) return;
-      if (hasText) localStorage.setItem(draftKey, JSON.stringify({ type, body, care, child: childId }));
+      if (type) localStorage.setItem(draftKey, JSON.stringify({ type, care, done, body: text, child: child?.id }));
       else localStorage.removeItem(draftKey);
     } catch {
       /* 저장이 막혀도 이번 화면에서는 계속 쓸 수 있다 */
     }
-  }, [type, body, care, hasText, draftKey, childId]);
-    const [err, setErr] = useState("");
-  /* 아이가 둘 이상이면 누구의 요청인지 고른다(QA 2차: 둘째 귀가 요청이 첫째 이름으로 접수되던 결함). 한 명이면 칸 없이 그 아이 */
-  const kids = me.data?.children ?? [];
-  const child = kids.find((k) => k.id === childId)?.id ?? (kids.length === 1 ? kids[0].id : undefined);
-  const guardians = usePickupGuardians(type === "pickup" ? child : undefined).data ?? [];
+  }, [type, care, done, text, child?.id, draftKey]);
+  useEffect(() => { setTimeout(() => end.current?.scrollIntoView({ block: "end", behavior: "smooth" }), 60); }, [type, done.length, ready]);
 
-  const submit = () => {
-    if (!body.trim()) return setErr("어떤 내용인지 한 줄 이상 적어 주세요.");
+  const answer = (value: string) => {
+    if (!current) return;
+    const v = value.trim();
+    if (current.key === "body") {
+      if (!v) return setErr("한 줄 이상 적어 주세요.");
+      setErr("");
+      if (!ASKS[type!]) { setPending(v); setText(""); return send(v); }
+      setText(v);
+    } else if (current.key !== "who") setCare((c) => ({ ...c, [current.key]: v || undefined }));
+    setDone((d) => [...d, current.key]);
+    if (current.key !== "body") setText("");
+  };
+  const pickGuardian = (id?: string, name?: string) => {
+    setCare((c) => ({ ...c, pickup_guardian_id: id, pickup_name: name }));
+    setDone((d) => [...d, "who"]);
+  };
+  const restart = () => { sent.current = false; setType(null); setCare({}); setDone([]); setText(""); setErr(""); if (thread || prev) setParams({}, { replace: true }); };
+  /* 투약·귀가 마지막 말에 쓸 수 있는 한 줄(칸에 적은 것을 그대로 이어 붙임, 보호자가 눌러야 쓴다) */
+  const suggestion = type === "medication"
+    ? [care.medication_name, care.medication_time, care.medication_dose].filter(Boolean).join(", ") + (care.medication_name ? " 먹여 주세요" : "")
+    : type === "pickup" && (care.pickup_name || care.pickup_relation)
+      ? `${care.pickup_time ? `${care.pickup_time}에 ` : "오늘은 "}${care.pickup_relation || care.pickup_name}${care.pickup_relation && care.pickup_name ? `(${care.pickup_name})` : ""}가 데리러 가요`
+      : "";
+
+  const send = (body: string) => {
+    if (!type) return;
     if (!child) return setErr(kids.length > 1 ? "누구의 요청인지 먼저 골라 주세요." : "아이 정보를 불러오지 못했어요. 잠시 뒤 다시 눌러 주세요.");
     setErr("");
+    const fields = Object.fromEntries(Object.entries(care).filter(([, v]) => String(v ?? "").trim()).map(([k, v]) => [k, String(v).trim()]));
     create.mutate(
-      { type, body: body.trim(), child_id: child, ...Object.fromEntries(Object.entries(care).filter(([k, v]) => (CARE_FIELDS[type]?.some((f) => f.key === k) || (type === "pickup" && k === "pickup_guardian_id")) && String(v ?? "").trim()).map(([k, v]) => [k, String(v).trim()])) },
-      { onSuccess: (r) => { sent.current = true; try { if (draftKey) localStorage.removeItem(draftKey); } catch { /* 무시 */ } nav(`/parent/requests/${r.request.id}`, { replace: true }); }, onError: (e) => setErr(e instanceof ApiError ? e.message : "보내지 못했어요. 잠시 뒤 다시 눌러 주세요.") },
+      { type, body, child_id: child.id, previous_request_id: prev, ...fields },
+      {
+        onSuccess: (r) => { sent.current = true; try { if (draftKey) localStorage.removeItem(draftKey); } catch { /* 무시 */ } setPending(""); setParams({ r: r.request.id }, { replace: true }); },
+        onError: (e) => { if (pending || !ASKS[type]) { setText(body); setPending(""); } setErr(e instanceof ApiError ? e.message : "보내지 못했어요. 잠시 뒤 다시 눌러 주세요."); },
+      },
     );
   };
 
+  const shown = (k: string) => (k === "who" ? (care.pickup_guardian_id ? care.pickup_name : "다른 분이 와요") : k === "body" ? text : (care as Record<string, string | undefined>)[k]) || "건너뛸게요";
+
   return (
-    <div className="mx-auto max-w-[680px] px-4 pb-48">
-      <ScreenTop audience="parent" back={{ to: "/parent/requests", label: "요청" }} title="새 요청" />
-      {kids.length > 1 && (
-        <>
-          <div className="mb-2 mt-5 px-1 text-footnote font-semibold text-ink2">누구의 요청인가요?</div>
+    <div className="mx-auto max-w-[680px] px-4 pb-[200px] lg:pb-44">
+      <ScreenTop audience="parent" title="유치온 친구" sub="선생님께 전할 내용을 함께 정리해요" />
+      {kids.length > 1 && !thread && (
+        <div className="mt-4">
+          <p className="mb-2 px-1 text-footnote font-semibold text-ink2">누구의 요청인가요?</p>
           <div role="radiogroup" aria-label="아이" className="flex flex-wrap gap-2">
-            {kids.map((k) => (
-              <button key={k.id} type="button" role="radio" aria-checked={child === k.id} onClick={() => { setChildId(k.id); setCare((c) => ({ ...c, pickup_guardian_id: undefined, pickup_name: c.pickup_guardian_id ? "" : c.pickup_name })); }} className={`h-11 rounded-full px-4 text-callout font-semibold ${child === k.id ? "bg-brand-fill text-on-brand" : "bg-card text-ink shadow-card"}`}>
-                {k.display_name}
+            {kids.map((kid) => (
+              <button
+                key={kid.id}
+                type="button"
+                role="radio"
+                aria-checked={child?.id === kid.id}
+                onClick={() => {
+                  setChildId(kid.id);
+                  setCare((currentCare) => ({ ...currentCare, pickup_guardian_id: undefined, pickup_name: currentCare.pickup_guardian_id ? "" : currentCare.pickup_name }));
+                  setDone((currentDone) => currentDone.filter((key) => key !== "who"));
+                }}
+                className={`h-11 rounded-full px-4 text-callout font-semibold ${child?.id === kid.id ? "bg-brand-fill text-on-brand" : "bg-card text-ink shadow-card"}`}
+              >
+                {kid.display_name}
               </button>
             ))}
           </div>
-        </>
+        </div>
       )}
-      <div className="mb-2 mt-5 px-1 text-footnote font-semibold text-ink2">무엇을 도와 드릴까요?</div>
-      <div role="radiogroup" className="grid gap-2">
-        {TYPES.map(([v, label, desc]) => (
-          <button key={v} role="radio" aria-checked={type === v} onClick={() => setType(v)} className={`flex min-h-14 items-center justify-between gap-3 rounded-lg bg-card px-3 py-2.5 text-left shadow-card ${type === v ? "outline outline-2 -outline-offset-2 outline-accent" : ""}`}>
-            <span>
-              <b className="block text-headline font-semibold">{label}</b>
-              <span className="text-footnote text-ink2">{desc}</span>
-            </span>
-            {type === v && <Icon name="check" className="size-5 text-accent" />}
-          </button>
-        ))}
+      <div className="mt-4 grid gap-2.5" aria-live="polite">
+        <BuddyLine live={!type && !thread}>
+          {child ? `${child.display_name} 보호자님, ` : ""}무엇을 도와드릴까요?<br />종류를 고르면 선생님께 정리해서 전해 드려요.
+        </BuddyLine>
+        {!type && !thread && (
+          <>
+            <Quick items={TYPES.map((t) => [t, TYPE_LABEL[t]])} onPick={(t) => setType(t as RequestType)} />
+            {openCount > 0 && <Link to="/parent/requests" className="ml-[60px] text-footnote text-ink2">진행 중 {openCount}건은 <b className="text-accent-ink underline underline-offset-2">요청 탭</b>에서 볼 수 있어요 ›</Link>}
+          </>
+        )}
+        {type && (
+          <>
+            <Mine>{TYPE_LABEL[type]}</Mine>
+            <BuddyLine live={!ASKS[type] && !thread && !create.isPending}>{GUIDE[type]}</BuddyLine>
+            {/* 보낸 뒤에는 마지막 '남길 말'이 아래 대화의 첫 말풍선과 같으므로 한 번만 보인다 */}
+            {(ASKS[type] ? asks : []).filter((a) => done.includes(a.key) && !(thread && a.key === "body")).map((a) => (
+              <Fragment key={a.key}>
+                <BuddyLine>{a.q}</BuddyLine>
+                <Mine>{shown(a.key)}</Mine>
+              </Fragment>
+            ))}
+            {current && ASKS[type] && <BuddyLine live>{current.q}</BuddyLine>}
+            {current?.key === "who" && <Quick items={[...guardians.map((g) => [g.id, g.display_name] as [string, string]), ["", "다른 분이 와요"]]} onPick={(id) => { const g = guardians.find((x) => x.id === id); pickGuardian(g?.id, g?.display_name); }} />}
+            {current?.quick && <Quick items={current.quick.map((q) => [q, q])} onPick={answer} />}
+            {current?.key === "body" && ASKS[type] && suggestion && <Quick items={[[suggestion, suggestion]]} onPick={(v) => setText(v)} />}
+            {/* 보내기 직전 확인도 대화로(12/03 2A): 버디가 "이렇게 전할게요"로 요약하고 칩으로 답한다 */}
+            {ready && !thread && !create.isPending && (
+              <>
+                <BuddyLine live>
+                  이렇게 전할게요.
+                  <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-footnote">
+                    {asks.filter((a) => a.key !== "who" && a.key !== "body").map((a) => (
+                      <div key={a.key} className="contents">
+                        <dt className="text-ink2">{({ medication_name: "약", medication_time: "먹일 때", medication_dose: "먹일 양", pickup_name: "오는 분", pickup_relation: "관계", pickup_time: "오는 시간" } as Record<string, string>)[a.key]}</dt>
+                        <dd className="min-w-0 font-semibold">{(care as Record<string, string | undefined>)[a.key] || <span className="font-normal text-ink2">비워 둠 · 선생님이 다시 물어봐요</span>}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                </BuddyLine>
+                <Quick items={[["send", "이대로 보내기"], ["again", "다시 쓰기"]]} onPick={(v) => (v === "send" ? send(text) : setDone([]))} />
+              </>
+            )}
+            {!create.isPending && !thread && <button type="button" onClick={restart} className="ml-[60px] w-fit text-footnote font-semibold text-ink2 underline-offset-2 hover:underline">종류 다시 고르기</button>}
+          </>
+        )}
+        {create.isPending && pending && <Mine>{pending}</Mine>}
+        {create.isPending && <BuddyThinking label="선생님께 보내고 있어요" />}
+        {thread && <RequestThread requestId={thread} embedded onNew={restart} />}
+        {err && <p role="alert" className="ml-[60px] text-footnote font-medium text-danger">{err}</p>}
+        <div ref={end} />
       </div>
-      {type === "pickup" && guardians.length > 0 && (
-        <div className="mt-5 grid gap-2">
-          <div className="px-1 text-footnote font-semibold text-ink2">등록된 인계자 <span className="font-normal">(등록되지 않은 분이 오시면 선생님이 한 번 더 확인해요)</span></div>
-          <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="등록된 인계자">
-            {guardians.map((g) => (
-              <button key={g.id} type="button" role="radio" aria-checked={care.pickup_guardian_id === g.id} onClick={() => setCare((c) => ({ ...c, pickup_guardian_id: g.id, pickup_name: g.display_name }))} className={`h-11 rounded-full px-4 text-callout font-semibold ${care.pickup_guardian_id === g.id ? "bg-brand-fill text-on-brand" : "bg-card text-ink shadow-card"}`}>
-                {g.display_name}
-              </button>
-            ))}
-            <button type="button" role="radio" aria-checked={!care.pickup_guardian_id} onClick={() => setCare((c) => ({ ...c, pickup_guardian_id: undefined, pickup_name: c.pickup_guardian_id ? "" : c.pickup_name }))} className={`h-11 rounded-full px-4 text-callout font-semibold ${!care.pickup_guardian_id ? "bg-brand-fill text-on-brand" : "bg-card text-ink shadow-card"}`}>
-              다른 분이 와요
+
+      {/* 아래 고정 입력창. 고를 차례(종류·보호자)나 확인 카드일 때는 잠근다. 보낸 뒤에는 그 요청의 입력창(RequestThread)이 대신한다 */}
+      {!thread && <form
+        data-bottom-bar
+        onSubmit={(e) => { e.preventDefault(); answer(text); }}
+        className="glass fixed inset-x-0 bottom-[calc(64px+env(safe-area-inset-bottom))] z-20 border-t border-sep bg-bar px-4 py-2.5 backdrop-blur-xl lg:left-[232px] lg:bottom-0 lg:border-0 lg:bg-transparent lg:bg-gradient-to-t lg:from-page lg:from-55% lg:to-transparent lg:px-6 lg:pb-7 lg:pt-10 lg:shadow-none lg:backdrop-blur-none"
+      >
+        <div className="mx-auto flex max-w-[680px] items-end gap-2">
+          <textarea
+            value={ready ? "" : text}
+            onChange={(e) => setText(e.target.value)}
+            onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); answer(text); } }}
+            disabled={!current || current.key === "who" || create.isPending}
+            rows={1}
+            maxLength={current?.key === "body" ? 2000 : 100}
+            placeholder={!type ? "종류를 먼저 골라 주세요" : current?.key === "who" ? "위에서 골라 주세요" : ready ? "위에서 골라 주세요" : current?.placeholder}
+            aria-label="유치온 친구에게 말하기"
+            className="max-h-32 min-h-11 min-w-0 flex-1 resize-none rounded-[22px] border-[1.5px] border-line bg-card px-4 py-2.5 text-body outline-none focus:border-accent lg:shadow-card disabled:opacity-60"
+          />
+          {current?.skip && !text.trim() ? (
+            <button type="button" onClick={() => answer("")} className="h-11 shrink-0 rounded-full bg-fill px-4 text-callout font-semibold text-ink active:scale-[.97]">건너뛰기</button>
+          ) : (
+            <button type="submit" aria-label="보내기" disabled={!text.trim() || !current || current.key === "who" || create.isPending} className="grid size-11 shrink-0 place-items-center rounded-full bg-brand-fill text-on-brand active:scale-95 disabled:opacity-40">
+              <Icon name="chevR" className="size-5 -rotate-90" />
             </button>
-          </div>
+          )}
         </div>
-      )}
-      {CARE_FIELDS[type] && (
-        <div className="mt-5 grid gap-3">
-          <div className="px-1 text-footnote font-semibold text-ink2">자세한 내용 <span className="font-normal">(비워도 보낼 수 있어요. 빠진 건 선생님이 다시 물어봐요)</span></div>
-          {CARE_FIELDS[type]!.map((f) => (
-            <label key={f.key} className="grid gap-1.5">
-              <span className="px-1 text-footnote font-semibold">{f.label}</span>
-              <input value={care[f.key] ?? ""} readOnly={f.key === "pickup_name" && !!care.pickup_guardian_id} onChange={(e) => setCare((c) => ({ ...c, [f.key]: e.target.value }))} maxLength={100} placeholder={f.placeholder} className="h-12 rounded-md border-[1.5px] border-line bg-card px-3 text-body outline-none focus:border-accent focus:shadow-[0_0_0_3px_var(--tint)]" />
-            </label>
-          ))}
-        </div>
-      )}
-      <div className="mb-2 mt-5 px-1 text-footnote font-semibold text-ink2">내용</div>
-      <textarea value={body} onChange={(e) => setBody(e.target.value)} rows={5} maxLength={2000} placeholder={type === "medication" ? "예: 점심 먹고 시럽 2.5ml 먹여 주세요" : type === "pickup" ? "예: 오늘은 이모가 데리러 가요" : "예: 다음 주 김장 체험에 앞치마가 꼭 있어야 하나요?"} className="w-full resize-none rounded-md border-[1.5px] border-line bg-card px-3 py-2.5 text-body outline-none focus:border-accent focus:shadow-[0_0_0_3px_var(--tint)]" />
-      {err && <p role="alert" className="mt-1.5 text-footnote font-medium text-danger">{err}</p>}
-      {hasText && <p className="mt-1.5 px-1 text-caption text-ink2">적은 내용은 이 기기에 임시 저장돼요</p>}
-      <p className="mt-2 px-1 text-footnote text-ink2">선생님이 확인하기 전에는 답이 나가지 않아요.</p>
-      <Dock>
-        <PrimaryButton onClick={submit} loading={create.isPending}>보내기</PrimaryButton>
-      </Dock>
+      </form>}
     </div>
   );
 }
