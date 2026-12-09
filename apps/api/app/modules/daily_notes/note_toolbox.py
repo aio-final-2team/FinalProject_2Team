@@ -18,7 +18,9 @@ class NoteToolbox:
                     self.activities.setdefault(str(photo_id), (item["title"], item["text"]))
 
     def specs(self):
-        return [{"name": "child_photos", "description": "그날 이 아이 사진 메타데이터", "args": "없음 또는 date"}]
+        # 평가한 FixtureToolbox(note_gather.py)와 글자까지 같아야 해요. 시험이 둘을 비교해요.
+        return [{"name": "child_photos", "description": "그날 이 아이 사진 메타데이터",
+                 "args": {"date": "YYYY-MM-DD"}}]
 
     def call(self, name, args):
         if name != "child_photos":
