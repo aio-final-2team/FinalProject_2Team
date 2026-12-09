@@ -75,11 +75,14 @@ def test_deliberately_wrong_fake_gather_choice_fails_process_score():
 def test_comparison_summary_reports_pass3_and_tool_metrics_per_split():
     rows = [
         {"id": "c1", "split": "tune", "repeat": 1, "pass": True, "tool_calls": [],
-         "gather_fallback": False, "cross_child_count": 0},
+         "gather_fallback": False, "cross_child_count": 0, "trace": []},
         {"id": "c1", "split": "tune", "repeat": 2, "pass": True, "tool_calls": [],
-         "gather_fallback": False, "cross_child_count": 0},
+         "gather_fallback": False, "cross_child_count": 0,
+         "trace": [{"step": "gather", "result": "failed", "reason": "bad_args_type"}]},
         {"id": "c1", "split": "tune", "repeat": 3, "pass": True, "tool_calls": [],
-         "gather_fallback": True, "cross_child_count": 0},
+         "gather_fallback": True, "cross_child_count": 0,
+         "trace": [{"step": "gather", "result": "failed", "reason": "bad_args_type"},
+                   {"step": "gather", "result": "failed", "reason": "tool_error:RuntimeError"}]},
     ]
 
     result = summarize_comparison(rows)["tune"]
@@ -88,4 +91,5 @@ def test_comparison_summary_reports_pass3_and_tool_metrics_per_split():
     assert result["pass3"] == 1
     assert result["average_tool_calls"] == 0
     assert result["fallback_count"] == 1
+    assert result["gather_fail_reasons"] == {"bad_args_type": 2, "tool_error:RuntimeError": 1}
 

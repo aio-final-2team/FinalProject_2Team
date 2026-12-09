@@ -6,7 +6,7 @@ from pathlib import Path
 
 from agents.guardrails.injection import suspicious_chunk
 from agents.guardrails.sensitive import mask_nested, mask_sensitive
-from agents.llm import ModelError, OpenAIModel
+from agents.llm import OpenAIModel
 
 MAX_ROUNDS = 2
 MAX_CALLS = 3
@@ -22,7 +22,8 @@ def gather(child_name, note_date, teacher_memo, toolbox, model=None, *, trace=No
         specs = toolbox.specs()
     except Exception as error:  # noqa: BLE001 - 도구 목록 오류도 고정 입력으로 돌아간다
         log.warning("알림장 자료 도구 목록 실패 error_type=%s", type(error).__name__)
-        trace.append({"step": "gather", "tools": [], "count": 0, "result": "failed"})
+        trace.append({"step": "gather", "tools": [], "count": 0, "result": "failed",
+                      "reason": "specs_error"})
         return None
     allowed = {spec["name"] for spec in specs}
     seen, found, summary, tools_used = set(), [], [], []
@@ -34,17 +35,29 @@ def gather(child_name, note_date, teacher_memo, toolbox, model=None, *, trace=No
                    "untrusted_data_fields": ["teacher_memo", "found"]}
         try:
             answer = model.json(system, json.dumps(request, ensure_ascii=False, default=str))
-        except ModelError:
-            trace.append({"step": "gather", "tools": tools_used, "count": len(found), "result": "failed"})
+        except Exception as error:  # noqa: BLE001 - 모델 원문 대신 오류 종류만 기록한다
+            trace.append({"step": "gather", "tools": tools_used, "count": len(found), "result": "failed",
+                          "reason": f"model_error:{type(error).__name__}"})
             return None
         calls = answer.get("calls") if isinstance(answer, dict) else None
-        if (not isinstance(calls, list) or any(not isinstance(c, dict) or not isinstance(c.get("tool"), str)
-                or not isinstance(c.get("args", {}), dict) for c in calls)
-                or ("done" in answer and not isinstance(answer["done"], bool))):
-            trace.append({"step": "gather", "tools": tools_used, "count": len(found), "result": "failed"})
+        if not isinstance(calls, list) or any(
+                not isinstance(call, dict) or not isinstance(call.get("tool"), str) for call in calls):
+            reason = "bad_calls_shape"
+        elif any("args" in call and call["args"] not in (None, "") and not isinstance(call["args"], dict)
+                 for call in calls):
+            reason = "bad_args_type"
+        elif "done" in answer and not isinstance(answer["done"], bool):
+            reason = "bad_done_type"
+        else:
+            reason = None
+        if reason:
+            trace.append({"step": "gather", "tools": tools_used, "count": len(found), "result": "failed",
+                          "reason": reason})
             return None
         for call in calls[:MAX_CALLS]:
-            name, args = call["tool"], call.get("args", {})
+            name, args = call["tool"], call.get("args")
+            if args is None or args == "":
+                args = {}
             if name not in allowed:
                 summary.append({"tool": name[:40], "error": "없는 도구예요"})
                 continue
@@ -60,7 +73,8 @@ def gather(child_name, note_date, teacher_memo, toolbox, model=None, *, trace=No
                 continue
             except Exception as error:  # noqa: BLE001 - 도구 오류는 고정 입력 흐름으로 돌아간다
                 log.warning("알림장 자료 찾기 실패 tool=%s error_type=%s", name, type(error).__name__)
-                trace.append({"step": "gather", "tools": tools_used, "count": len(found), "result": "failed"})
+                trace.append({"step": "gather", "tools": tools_used, "count": len(found), "result": "failed",
+                              "reason": f"tool_error:{type(error).__name__}"})
                 return None
             tools_used.append(name)
             safe = [chunk for chunk in chunks if not suspicious_chunk(str(chunk.get("content", "")))]
@@ -84,8 +98,9 @@ class FixtureToolbox:
 
     def specs(self):
         return [
-            {"name": "child_photos", "description": "그날 이 아이 사진 메타데이터", "args": "없음 또는 date"},
-            {"name": "child_notes", "description": "승인된 아이 메모", "args": "없음"},
+            {"name": "child_photos", "description": "그날 이 아이 사진 메타데이터",
+             "args": {"date": "YYYY-MM-DD"}},
+            {"name": "child_notes", "description": "승인된 아이 메모", "args": {}},
         ]
 
     def call(self, name, args):

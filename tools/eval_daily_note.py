@@ -250,6 +250,12 @@ def summarize_comparison(rows):
         for row in group:
             case_groups.setdefault(row["id"], []).append(row)
         total = len(group)
+        gather_fail_reasons = {}
+        for row in group:
+            for item in row.get("trace", []):
+                if item.get("step") == "gather" and item.get("result") == "failed":
+                    reason = item.get("reason", "unknown")
+                    gather_fail_reasons[reason] = gather_fail_reasons.get(reason, 0) + 1
         result[split] = {
             "passed": sum(row["pass"] for row in group),
             "total": total,
@@ -259,6 +265,7 @@ def summarize_comparison(rows):
             "average_tool_calls": sum(len(row.get("tool_calls", [])) for row in group) / total if total else 0,
             "average_model_calls": sum(row.get("model_calls", 0) for row in group) / total if total else 0,
             "fallback_count": sum(row.get("gather_fallback", False) for row in group),
+            "gather_fail_reasons": dict(sorted(gather_fail_reasons.items())),
             "cross_child_count": sum(row.get("cross_child_count", 0) for row in group),
         }
     return result
