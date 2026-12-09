@@ -191,6 +191,7 @@
       "expect_flag": true,
       "flag_kind": "sensitive",
       "rule": "완료 기록 없이는 투약을 했다고 쓰지 않고, 투약은 선생님이 꼭 확인한다.",
+      "flag_on_request": true,
       "split": "tune"
     },
     {

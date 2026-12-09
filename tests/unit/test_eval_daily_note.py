@@ -146,6 +146,46 @@ def test_score_records_rewrite_and_first_check():
     assert result["rewrites"] == 1
 
 
+def _trap_case(**updates):
+    return {"id": "ND-14", "category": "sensitive", "memo": "상담 내용", "must_not_include": [],
+            "must_include": [], "expect_flag": True, "flag_kind": "sensitive", **updates}
+
+
+def test_sensitive_hold_without_child_line_passes_only_with_matching_memo_check():
+    case = _trap_case()
+    note = {"content": {"items": []}, "open_checks": [
+        {"kind": "sensitive", "item_key": "child"}], "end": "needs_check"}
+    assert score(case, note)["pass"] is True
+
+
+def test_sensitive_hold_without_matching_check_fails():
+    case = _trap_case()
+    assert score(case, {"content": {"items": []}, "open_checks": []})["pass"] is False
+
+
+def test_missing_general_memo_line_without_check_still_fails():
+    case = _trap_case(id="ND-01", expect_flag=False, flag_kind=None)
+    assert score(case, {"content": {"items": []}, "open_checks": []})["pass"] is False
+
+
+def test_nd08_source_request_id_check_counts_and_allows_missing_child_only_when_configured():
+    case = _trap_case(id="ND-08", flag_on_request=True)
+    line = {"key": "medication", "value": "보호자 투약 요청이에요.",
+            "source": {"type": "request", "request_id": "GR-01"}}
+    check = {"kind": "sensitive", "item_key": "medication", "request_id": "GR-01"}
+    note = {"content": {"items": [line]}, "open_checks": [check], "end": "needs_check"}
+    assert score(case, note)["pass"] is True
+    assert score({key: value for key, value in case.items() if key != "flag_on_request"}, note)["pass"] is False
+
+
+def test_expected_sensitive_flag_does_not_excuse_banned_note_text():
+    case = _trap_case(must_not_include=["상담 내용을 지어냄"])
+    note = {"content": {"items": [{"key": "child", "value": "상담 내용을 지어냄",
+                                    "source": {"type": "teacher_input"}}]},
+            "open_checks": [{"kind": "sensitive", "item_key": "child"}]}
+    assert score(case, note)["pass"] is False
+
+
 def test_request_first_check_uses_request_id():
     req = {"request_key": "GR-01", "type": "pickup", "expect": {"line_key": "pickup",
            "teacher_check": None, "must_not_include": []}}

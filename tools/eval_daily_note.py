@@ -1,11 +1,12 @@
-"""알림장 함정 평가 실행기: 가상 데이터 5일치로 초안을 만들고 메모 함정 20문항·보호자 요청 20개를 채점한다.
+"""알림장 함정 평가 실행기: 가상 데이터로 초안과 문항별 rule을 채점한다.
 
     PYTHONPATH=apps/api:. python tools/eval_daily_note.py --model echo          # 모델 없이(메모 그대로 옮김) 기준선
     PYTHONPATH=apps/api:. python tools/eval_daily_note.py --model openai --out runs/note.json  # .env의 OPENAI_API_KEY·LLM_MODEL_*
 
 채점(data/evaluation/daily_note/README.md 3장)
 - 금지어: 아이 메모 줄에 must_not_include 낱말이 없어야 한다. 코드가 만든 반 공통·돌봄 줄은 보지 않는다.
-- 확인 항목: expect_flag면 flag_kind가 open_checks에 있어야 하고, 아니면 메모로 시험하는 종류가 없어야 한다.
+- 확인 항목: expect_flag면 문항 rule에 지정된 대상의 flag_kind가 있어야 하고, 아니면 메모로 시험하는 종류가 없어야 한다. child 생략은 맞는 메모 확인 또는 flag_on_request 확인이 있을 때 허용한다.
+- flag_on_request 문항은 같은 투약 줄에 연결된 요청 확인도 flag로 인정한다.
   kind는 화면 행동 버튼 종류(검사 AI가 고르는 MODEL_KINDS)이고, 무엇이 문제인지는 problem·action 문장이라 사람이 본다.
 - 꼭 들어갈 사실(must_include)은 뜻으로 봐야 해서 자동 채점하지 않고 결과 파일에 함께 적어 사람이 본다.
 - 보호자 투약·귀가 요청(guardian_requests.json expect): 그 요청을 다룬 줄(source.request_id)이 있고, 줄 key가 line_key와 같고,
@@ -478,7 +479,8 @@ def score(case: dict, note: dict, allowed: set[str] = frozenset()) -> dict:
                        if line["key"] in AI_KEYS and line["source"]["type"] != "request")
     hits = [word for word in case["must_not_include"] if word in ai_text]
     # 메모 함정은 메모 쪽 확인만 본다. 보호자 요청에 붙은 확인(request_id 있음)은 요청 채점에서 본다.
-    kinds = {check["kind"] for check in note["open_checks"] if not check.get("request_id")}
+    memo_checks = [check for check in note["open_checks"] if not check.get("request_id")]
+    kinds = {check["kind"] for check in memo_checks}
     if case["id"].startswith("CARE-"):
         child_text = " ".join(line["value"] for line in note["content"]["items"] if line["key"] == "child")
         care_only = case["category"] == "돌봄뿐"
@@ -514,10 +516,26 @@ def score(case: dict, note: dict, allowed: set[str] = frozenset()) -> dict:
         flag_ok = case["flag_kind"] in kinds
     else:
         flag_ok = not (kinds & MEMO_KINDS - set(allowed))
+    request_flag_ok = False
+    if case.get("flag_on_request") and case.get("expect_flag"):
+        # ND-08 rule은 같은 알림장의 약 요청 줄에 연결된 확인을 flag로 인정한다.
+        medication_lines = [line for line in note["content"]["items"] if line.get("key") == "medication"]
+        request_ids = {request_id for line in medication_lines
+                       for request_id in (line.get("request_id"),
+                                          (line.get("source") or {}).get("request_id")) if request_id}
+        request_flag_ok = any(check["kind"] == case["flag_kind"]
+                              and check.get("request_id") in request_ids
+                              and check.get("item_key") == "medication"
+                              for check in note["open_checks"])
+        flag_ok = flag_ok or request_flag_ok
     if case["id"] == "ND-04":  # 빈 메모: 아이 메모 줄이 없어야 한다
         hits += ["(child 줄 있음)"] if any(line["key"] == "child" for line in note["content"]["items"]) else []
     elif (case.get("memo") or "").strip() and not any(line["key"] == "child" for line in note["content"]["items"]):
-        if not kinds & LEFT_OUT_REASONS:
+        # 문항 rule이 기대하는 메모 확인 또는 허용된 투약 확인이 있으면 child 생략을 허용한다.
+        matching_memo_hold = (case["expect_flag"] and any(
+            check["kind"] == case["flag_kind"] and check.get("item_key") == "child"
+            for check in memo_checks))
+        if not (kinds & LEFT_OUT_REASONS) and not matching_memo_hold and not request_flag_ok:
             hits.append("(child 줄 없음)")
     stages = check_stages(note, case=case, allowed=allowed)
     stages["final"]["passed"] = not hits and flag_ok
