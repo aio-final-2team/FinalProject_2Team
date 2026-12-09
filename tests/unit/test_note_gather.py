@@ -7,7 +7,7 @@ import pytest
 from agents.graphs.daily_note import (CHECK_FORMAT, GATHER_CHECK_FORMAT, GATHER_WRITE_FORMAT, WRITE_FORMAT,
                                       draft_daily_notes, masked, section)
 from agents.dates import date_facts
-from agents.graphs.note_gather import FixtureToolbox, MAX_CALLS, MAX_ROUNDS, gather
+from agents.graphs.note_gather import FixtureToolbox, MAX_CALLS, MAX_ROUNDS, PROMPT, gather
 from agents.llm import ModelError
 
 
@@ -66,9 +66,61 @@ def test_gather_selects_tool_and_filters_injection_and_masks_sensitive_text():
     assert trace == [{"step": "gather", "tools": ["child_photos"], "count": 1}]
 
 
+def test_note_gather_prompt_is_versioned_and_shows_json_arguments():
+    prompt = PROMPT.read_text(encoding="utf-8")
+
+    assert "version: 0.2" in prompt
+    assert '`{"calls":[{"tool":"child_photos","args":{}}],"done":true}`' in prompt
+
+
 @pytest.mark.parametrize("answer", [ModelError, {"calls": "bad"}])
 def test_gather_model_and_format_failure_return_none(answer):
-    assert gather("가온", "2026-12-07", "", Toolbox(), Model(answer)) is None
+    trace = []
+    assert gather("가온", "2026-12-07", "", Toolbox(), Model(answer), trace=trace) is None
+    expected = "model_error:ModelError" if answer is ModelError else "bad_calls_shape"
+    assert trace[0]["reason"] == expected
+    assert "fixture failure" not in json.dumps(trace, ensure_ascii=False)
+
+
+@pytest.mark.parametrize(("answer", "reason"), [
+    ({"calls": [{"tool": "child_photos", "args": "date"}]}, "bad_args_type"),
+    ({"calls": [], "done": "true"}, "bad_done_type"),
+])
+def test_gather_records_invalid_argument_and_done_types(answer, reason):
+    trace = []
+
+    assert gather("가온", "2026-12-07", "", Toolbox(), Model(answer), trace=trace) is None
+    assert trace[0]["reason"] == reason
+
+
+@pytest.mark.parametrize("args", [None, ""])
+def test_gather_normalizes_empty_string_and_null_args(args):
+    tb = Toolbox()
+
+    assert gather("가온", "2026-12-07", "", tb,
+                  Model({"calls": [{"tool": "child_photos", "args": args}], "done": True})) == []
+    assert tb.calls == [("child_photos", {})]
+
+
+def test_gather_keeps_other_child_scope_and_unknown_tools_blocked():
+    class StrictFixture(FixtureToolbox):
+        def __init__(self):
+            super().__init__()
+            self.calls = []
+
+        def call(self, name, args):
+            self.calls.append((name, args))
+            return super().call(name, args)
+
+    tb = StrictFixture()
+    model = Model({"calls": [{"tool": "missing_tool"},
+                              {"tool": "child_photos", "args": {"child_name": "다온"}}]},
+                  {"calls": [], "done": True})
+
+    assert gather("가온", "2026-12-07", "", tb, model) == []
+    assert tb.calls == [("child_photos", {"child_name": "다온"})]
+    assert model.users[1]["found"][0]["error"] == "없는 도구예요"
+    assert model.users[1]["found"][1]["error"] == "date만 받을 수 있어요"
 
 
 def test_gather_repeated_and_unknown_calls_are_safe_and_value_error_is_reported_next_round():
@@ -88,8 +140,10 @@ def test_gather_repeated_and_unknown_calls_are_safe_and_value_error_is_reported_
 
 
 def test_gather_tool_exception_returns_none():
+    trace = []
     assert gather("가온", "2026-12-07", "", Toolbox(error=RuntimeError()),
-                  Model({"calls": [{"tool": "child_photos"}]})) is None
+                  Model({"calls": [{"tool": "child_photos"}]}), trace=trace) is None
+    assert trace[0]["reason"] == "tool_error:RuntimeError"
 
 
 def test_gather_specs_exception_uses_legacy_fixed_input(monkeypatch):
@@ -106,7 +160,9 @@ def test_gather_specs_exception_uses_legacy_fixed_input(monkeypatch):
                                toolbox_for=lambda child: BrokenSpecs(), gather_model=gather_model)
     assert writer.calls == checker.calls == 1 and gather_model.calls == 0
     assert "found" not in writer.users[0]
-    assert note["trace"][0] == {"step": "gather", "tools": [], "count": 0, "result": "failed"}
+    assert note["trace"][0] == {
+        "step": "gather", "tools": [], "count": 0, "result": "failed", "reason": "specs_error"
+    }
     assert any(line["key"] == "child" for line in note["content"]["items"])
 
 
@@ -205,7 +261,10 @@ def test_gather_failure_uses_legacy_fixed_input(monkeypatch):
                                toolbox_for=lambda child: Toolbox(), gather_model=gather_model)
     assert writer.calls == checker.calls == gather_model.calls == 1
     assert "found" not in writer.users[0] and "found" not in checker.users[0]
-    assert note["trace"][0] == {"step": "gather", "tools": [], "count": 0, "result": "failed"}
+    assert note["trace"][0] == {
+        "step": "gather", "tools": [], "count": 0, "result": "failed",
+        "reason": "model_error:ModelError"
+    }
 
 
 def test_switch_off_preserves_legacy_model_calls_and_no_found(monkeypatch):
