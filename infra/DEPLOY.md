@@ -114,6 +114,7 @@
 | `EMBEDDING_MODEL`·`INSTALL_EMBEDDING` | 자료 검색 임베딩 | `BAAI/bge-m3`와 빌드 인자 `INSTALL_EMBEDDING=1`. 5-5 | 서버 `.env.server` |
 | `LAW_GO_KR_OC` | 법령 조문 조회 | 법제처 OPEN API 신청 ID. 비우면 법령 근거를 붙이지 않아요 | 서버 `.env.server` |
 | `LANGSMITH_API_KEY`·`LANGSMITH_TRACING` | LangSmith 추적 | 키와 `true`를 둘 다 넣으면 그래프 단계와 모델 호출이 남아요(5-5). 사진 활동 제안은 기능 이름만 남기고 이미지·본문·응답을 남기지 않아요(5-7) | 서버 `.env.server` |
+| `LANGSMITH_RUNS_ENDPOINTS` | 같은 추적을 여러 계정에 | 무료 플랜은 팀원 초대가 안 돼서, 같은 추적을 계정마다 복제해 쌓아요. `[{"api_url":…,"api_key":…}, …]` JSON 배열을 작은따옴표로 감싸고 **원래 키도 배열에 넣어요**. 비우면 `LANGSMITH_API_KEY` 한 계정에만 쌓여요. `LANGSMITH_ENDPOINT`와 같이 두면 오류예요 | 서버 `.env.server` |
 
 > ⚠️ `VITE_API_BASE_URL`은 **빌드할 때 결과물에 박힙니다.** 값을 바꾸면 컨테이너 재시작이 아니라 `web` 이미지를 다시 빌드해야 하고, 앱(APK/IPA)도 다시 빌드해야 합니다. 기본값 `http://localhost:8000`으로 빌드하면 브라우저·폰에서 API 호출이 실패합니다.
 
@@ -272,6 +273,7 @@ curl -s -o /dev/null -w '%{http_code} %{time_total}s\n' -H "Authorization: Beare
 | `JITSI_URL`·`JITSI_APP_ID`·`JITSI_APP_SECRET` | 우리 서버 Jitsi 주소·앱 ID·비밀값(팀 금고) — [infra/jitsi](jitsi/README.md) | 입장권 없는 공개 Jitsi로 가요. 방 이름을 아는 사람이 들어올 수 있고, 담임이 구글 로그인을 해야 방이 열려요 |
 | `CONSULTATION_ANALYZER` | `openai`(받아쓰기 `LLM_MODEL_TRANSCRIBE` 기본 `gpt-4o-mini-transcribe`) | 상담 음성 분석이 고정 가상 음성 두 개에만 정해진 대본·요약을 돌려줘요 |
 | `LANGSMITH_TRACING`·`LANGSMITH_API_KEY` | `true`와 키(11/25부터) | 추적 없음. 기능은 그대로 돌아요 |
+| `LANGSMITH_RUNS_ENDPOINTS` | 태웅·영민 계정 키 2개(12/09부터) | 태웅 계정에만 쌓여요 |
 
 값을 바꾼 뒤에는 5-4처럼 api·worker만 다시 만들고 `printenv`로 들어갔는지 봐요. 그다음 학부모 계정으로 문의·권한 밖 요청·위험 민원·상담을 한 건씩 넣어 카드와 원장 보고가 생기는지 확인하고, 확인용 요청은 지워요.
 
@@ -479,3 +481,4 @@ npx cap sync ios
 | 2026-12-01 | 태웅 | 회원가입 제공자 7개 환경값·Compose 공통 전달, 가상 원 시연·CSV 적재·실제 국세청/카카오 준비와 실제 문자 미지원 범위를 적었어요. |
 | 2026-12-01 | 태웅 | 알림장 사진 0033·활동 글 제안 제공자와 모델 설정, 가상 원 제한·이름만 추적·대표 사진 파일 권한·30초 실패 처리를 적었어요. |
 | 2026-12-03 | 태웅 | 7-1에 새 판이 DB를 먼저 올려놓고 꺼졌을 때의 순서(앞으로 가기 / DB 내리고 `:prev` / 백업 복원)를 더했어요(#433). CI가 빌드한 이미지로 서버를 켜 보는 검사도 같이 넣었어요. |
+| 2026-12-09 | 태웅 | LangSmith 추적을 계정 여러 곳에 함께 쌓는 `LANGSMITH_RUNS_ENDPOINTS`를 Compose 공통 전달·환경값 표·5-5에 더했어요. |
