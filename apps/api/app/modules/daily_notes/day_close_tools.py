@@ -89,7 +89,7 @@ class DayCloseToolbox:
                 counts[row["status"]] = counts.get(row["status"], 0) + 1
                 failed_count += sum(check.get("kind") == "draft_failed" for check in row["open_checks"])
             entry = connection.execute(text("""
-                SELECT id,draft_status,child_memos,activity_items FROM daily_note_inputs
+                SELECT id,draft_status,child_memos,activity_items,activities FROM daily_note_inputs
                 WHERE org_id=:org AND classroom_id=:class AND note_date=:day
             """), {"org": self.user.org_id, "class": self.classroom_id, "day": self.date}).mappings().one_or_none()
             children = connection.scalar(text("""

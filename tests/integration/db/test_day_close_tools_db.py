@@ -48,6 +48,23 @@ def test_manual_draft_is_reused_without_creating_a_second_input(seeded_db, monke
                                   {"org": seed.ORG, "class": seed.CLASS_STAR, "day": note_date}) == 1
 
 
+def test_text_only_activity_input_keeps_status_tools_available(seeded_db, monkeypatch):
+    from app.api.schemas.actions import NoteDraftIn
+
+    teacher = users.get_user(seed.TEACHER)
+    note_date = datetime.now(KST).date()
+    monkeypatch.setattr(notes, "dispatch", lambda *args: None)
+    notes.draft(teacher, NoteDraftIn(classroom_id=seed.CLASS_STAR, note_date=note_date,
+                                    activities="[TEST] 오늘 소풍", activity_items=[],
+                                    supplies="", child_memos=[]), BackgroundTasks())
+
+    toolbox = tool(teacher, note_date)
+    assert toolbox.snapshot()["has_activity_input"] is True
+    for name in ("photo_status", "draft_status", "open_requests"):
+        result = toolbox.call(name)
+        assert result["ok"] is True, (name, result)
+
+
 def test_regenerate_preserves_ready_and_teacher_edited_notes_and_rejects_sent(seeded_db, monkeypatch):
     teacher = users.get_user(seed.TEACHER)
     note_date = datetime.now(KST).date()
