@@ -20,7 +20,8 @@ const BADGE: Record<Kind, { cls: string; icon: string }> = {
 
 /**
  * 토스트는 한 번에 하나. 탭바·아래 버튼 칸 바로 위에 아래에서 튀어 오르고, 아래로 밀면 닫힌다 (디자인 시스템 7.7). 손을 대고 있는 동안은 사라지지 않는다.
- * 아래 막대는 남은 시간. 실패는 직접 닫거나 다시 시도할 때까지 남는다.
+ * 성공 알림은 잠시 뒤 자동으로 닫히고, 되돌리기는 버튼에 남은 초를 표시한다.
+ * 실패는 직접 닫거나 다시 시도할 때까지 남는다.
  * 왼쪽 마크: 학부모 = 말풍선 친구, 교사·원장 = '온' 심볼 + 상태 배지.
  */
 export function ToastProvider({ role, children }: { role: Role; children: ReactNode }) {
@@ -105,11 +106,6 @@ function ToastView({ t, role, onDone }: { t: ToastState; role: Role; onDone: () 
           <path d="M6 6l12 12M18 6L6 18" />
         </svg>
       </button>
-      {ms > 0 && (
-        <span className="absolute inset-x-3.5 bottom-1.5 h-[3px] overflow-hidden rounded-full bg-fill2">
-          <motion.span className="block h-full origin-left bg-accent" style={{ scaleX: progress }} />
-        </span>
-      )}
     </motion.div>
   );
 }
