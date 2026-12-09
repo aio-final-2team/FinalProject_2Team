@@ -29,7 +29,7 @@ export function ToastProvider({ role, children }: { role: Role; children: ReactN
   return (
     <Ctx.Provider value={show}>
       {children}
-      <div className="pointer-events-none fixed inset-x-0 bottom-[calc(156px+env(safe-area-inset-bottom))] z-[60] flex justify-center px-3 lg:bottom-8" role="status" aria-live="polite">
+      <div className="pointer-events-none fixed inset-x-0 top-[calc(12px+env(safe-area-inset-top))] z-[60] flex justify-center px-3 lg:top-6" /* 12/08 성주: 알림·토스트는 아래 버튼과 겹치지 않게 모두 위에서 */ role="status" aria-live="polite">
         <AnimatePresence mode="wait">{t && <ToastView key={t.id} t={t} role={role} onDone={() => setT(null)} />}</AnimatePresence>
       </div>
     </Ctx.Provider>
@@ -57,16 +57,16 @@ function ToastView({ t, role, onDone }: { t: ToastState; role: Role; onDone: () 
   return (
     <motion.div
       className="pointer-events-auto relative flex w-full max-w-[420px] cursor-grab touch-none select-none items-center gap-3 overflow-hidden rounded-[18px] bg-raise px-3.5 pb-3.5 pt-3 shadow-float ring-[.5px] ring-edge"
-      initial={reduce ? { opacity: 0 } : { y: 120 }}
+      initial={reduce ? { opacity: 0 } : { y: -120 }}
       animate={reduce ? { opacity: 1 } : { y: 0 }}
-      exit={reduce ? { opacity: 0 } : { y: 140, transition: { duration: 0.28, ease: [0.4, 0, 1, 1] } }}
+      exit={reduce ? { opacity: 0 } : { y: -140, transition: { duration: 0.28, ease: [0.4, 0, 1, 1] } }}
       transition={{ type: "spring", bounce: 0.15, duration: 0.5 }}
       drag="y"
       dragConstraints={{ top: 0, bottom: 0 }}
-      dragElastic={{ top: 0.15, bottom: 1 }}
+      dragElastic={{ top: 1, bottom: 0.15 }}
       onDragStart={() => ctrl.current?.pause()}
       onDragEnd={(_, i) => {
-        if (i.offset.y > 28 || i.velocity.y > 350) onDone();
+        if (i.offset.y < -28 || i.velocity.y < -350) onDone();
         else ctrl.current?.play();
       }}
     >
