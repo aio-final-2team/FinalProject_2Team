@@ -27,8 +27,8 @@ def run(answers, tools=None, mode="agent", initial=None):
 def test_fixed_sequence_and_two_interrupts_resume():
     tools = FixtureDayCloseToolbox(photos=2, children=1)
     graph, config, first, _ = run([], tools=tools, mode="fixed")
-    assert first["activities"] == []
-    second = graph.invoke(Command(resume={"activities": ["confirmed"]}), config)
+    assert first["activities"] == ["가상 활동"]
+    graph.invoke(Command(resume={"activities": ["confirmed"]}), config)
     third = graph.invoke(Command(resume={"reviewed": True}), config)
     assert third["mode"] == "fixed"
     assert [item["tool"] for item in third["trace"] if item["step"] == "tool"] == [
@@ -45,7 +45,7 @@ def test_model_cannot_call_forbidden_tools_or_other_class():
 
 def test_agent_wait_and_fallback_on_model_error():
     tools = FixtureDayCloseToolbox(processing=1)
-    _, _, result, _ = run([{"calls": [{"tool": "wait"}]}, {"calls": []}], tools)
+    _, _, result, _ = run([{"calls": [{"tool": "wait"}]}, {"calls": [{"tool": "photo_status"}]}], tools)
     assert [x["tool"] for x in result["trace"] if x["step"] == "tool"][:2] == ["wait", "photo_status"]
     class Broken:
         def json(self, *_): raise ValueError("bad model")

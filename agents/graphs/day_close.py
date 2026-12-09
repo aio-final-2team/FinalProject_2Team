@@ -7,7 +7,7 @@ from typing import TypedDict
 from langgraph.graph import END, START, StateGraph
 from langgraph.types import interrupt
 
-from agents.llm import ModelError, OpenAIModel, feature
+from agents.llm import OpenAIModel, feature
 
 MAX_ROUNDS = 8
 MAX_WAITS = 3
@@ -34,6 +34,15 @@ class DayCloseState(TypedDict, total=False):
     trace: list
     review_items: list
     rounds: int
+    _tool: str
+    _args: dict
+    _why: str
+    _fallback: bool
+    _retry_child: str
+    _finished: bool
+    confirmed: bool
+    retried: list
+    errors: dict
 
 
 def day_close_mode(environ=None):
@@ -62,21 +71,31 @@ class FixtureDayCloseToolbox:
         if args.get("classroom_id", "class-1") != "class-1":
             raise ValueError("반 범위 밖")
         self.executed.append(name)
-        if name == "photo_status": return {"count": self.data["photos"], "processing": self.data["processing"]}
-        if name == "unresolved_faces": return {"count": self.data["faces"], "photo_ids": [f"photo-{i}" for i in range(self.data["faces"])]}
+        if name == "photo_status":
+            return {"count": self.data["photos"], "processing": self.data["processing"]}
+        if name == "unresolved_faces":
+            return {"count": self.data["faces"], "photo_ids": [f"photo-{i}" for i in range(self.data["faces"])]}
         if name == "suggest_activities":
-            if self.data["photos"] and not self.data["activities"]: self.data["activities"] = ["가상 활동"]
+            if self.data["photos"] and not self.data["activities"]:
+                self.data["activities"] = ["가상 활동"]
             return {"activities": self.data["activities"]}
-        if name == "start_drafts": return {"started": self.data["children"]}
-        if name == "draft_status": return {"drafts": self.data["drafts"], "failed": list(self.fail_children)}
+        if name == "start_drafts":
+            return {"started": self.data["children"]}
+        if name == "draft_status":
+            return {"drafts": self.data["drafts"], "failed": list(self.fail_children)}
         if name == "retry_child":
             child = args.get("child_id")
-            if child not in self.fail_children or child in self.retried: raise ValueError("재시도 범위 초과")
-            self.retried.add(child); return {"child_id": child, "retried": True}
-        if name == "open_requests": return {"count": self.data["requests"]}
+            if child not in self.fail_children or child in self.retried:
+                raise ValueError("재시도 범위 초과")
+            self.retried.add(child)
+            return {"child_id": child, "retried": True}
+        if name == "open_requests":
+            return {"count": self.data["requests"]}
         if name == "wait":
-            if self.waits >= MAX_WAITS: raise ValueError("기다림 한도")
-            self.waits += 1; return {"waited": True}
+            if self.waits >= MAX_WAITS:
+                raise ValueError("기다림 한도")
+            self.waits += 1
+            return {"waited": True}
         return {"finished": True}
 
 
@@ -138,20 +157,29 @@ def build_graph(checkpointer, toolbox, model=None, *, mode="agent"):
             count = result.get("count", result.get("started", len(result.get("activities", [])) if isinstance(result.get("activities"), list) else 0))
             trace.append({"step": "tool", "tool": tool, "ok": True, "count": count})
             updates = {"trace": trace}
-            if tool == "suggest_activities": updates["activities"] = result.get("activities", [])
-            if tool == "unresolved_faces" and result.get("count"): updates["review_items"] = ["애매한 얼굴 확인"] + list(state.get("review_items", []))
-            if tool == "open_requests" and result.get("count"): updates["review_items"] = list(state.get("review_items", [])) + ["오늘 요청이 알림장에 반영됐는지 확인"]
+            if tool == "suggest_activities":
+                updates["activities"] = result.get("activities", [])
+            if tool == "unresolved_faces" and result.get("count"):
+                updates["review_items"] = ["애매한 얼굴 확인"] + list(state.get("review_items", []))
+            if tool == "open_requests" and result.get("count"):
+                updates["review_items"] = list(state.get("review_items", [])) + ["오늘 요청이 알림장에 반영됐는지 확인"]
             if tool == "draft_status":
                 for child in result.get("failed", []):
-                    if child not in state.get("retried", []): updates["_retry_child"] = child; break
+                    if child not in state.get("retried", []):
+                        updates["_retry_child"] = child
+                        break
                     updates["review_items"] = list(state.get("review_items", [])) + [f"아이 {child} 초안 실패"]
-            if tool == "wait" and toolbox.data.get("processing", 0): toolbox.data["processing"] = max(0, toolbox.data["processing"] - 1)
-            if tool == "finish": updates["_finished"] = True
+            if tool == "wait" and toolbox.data.get("processing", 0):
+                toolbox.data["processing"] = max(0, toolbox.data["processing"] - 1)
+            if tool == "finish":
+                updates["_finished"] = True
             return updates
-        except Exception as error:
-            errors = dict(state.get("errors", {})); errors[tool] = errors.get(tool, 0) + 1
+        except Exception:
+            errors = dict(state.get("errors", {}))
+            errors[tool] = errors.get(tool, 0) + 1
             items = list(state.get("review_items", []))
-            if errors[tool] >= 2: items.append(f"{tool} 도구가 두 번 실패함")
+            if errors[tool] >= 2:
+                items.append(f"{tool} 도구가 두 번 실패함")
             trace.append({"step": "tool", "tool": tool, "ok": False, "count": 0})
             return {"trace": trace, "errors": errors, "review_items": items}
 
@@ -164,31 +192,46 @@ def build_graph(checkpointer, toolbox, model=None, *, mode="agent"):
         return {}
 
     def route_after_tool(state):
-        if state.get("_finished") or state.get("rounds", 0) > MAX_ROUNDS: return "confirm_or_finish"
+        if state.get("_finished") or state.get("rounds", 0) > MAX_ROUNDS:
+            return "confirm_or_finish"
         if state.get("_retry_child"):
             return "retry"
-        if state.get("_tool") == "suggest_activities": return "confirm"
-        if state.get("_tool") == "finish": return "confirm_or_finish"
+        if state.get("_tool") == "suggest_activities":
+            return "confirm"
+        if state.get("_tool") == "finish":
+            return "confirm_or_finish"
         return "supervisor"
 
     def retry(state):
         child = state.get("_retry_child")
         done = set(state.get("retried", []))
-        if child in done: return {"review_items": list(state.get("review_items", [])) + [f"아이 {child} 초안 실패"], "_retry_child": None}
+        if child in done:
+            return {"review_items": list(state.get("review_items", [])) + [f"아이 {child} 초안 실패"], "_retry_child": None}
         try:
             toolbox.call("retry_child", {"child_id": child})
-        except Exception: pass
+        except Exception:
+            pass
         return {"retried": list(done | {child}), "_retry_child": None}
 
     def confirm_or_finish(state):
         # suggestion already interrupts; finish always leads to review interrupt
         return {}
 
-    builder.add_node("init", init); builder.add_node("supervisor", supervisor); builder.add_node("toolbox", toolbox_node)
-    builder.add_node("confirm", confirm); builder.add_node("review", review); builder.add_node("retry", retry); builder.add_node("confirm_or_finish", confirm_or_finish)
-    builder.add_edge(START, "init"); builder.add_edge("init", "supervisor"); builder.add_edge("supervisor", "toolbox")
+    builder.add_node("init", init)
+    builder.add_node("supervisor", supervisor)
+    builder.add_node("toolbox", toolbox_node)
+    builder.add_node("confirm", confirm)
+    builder.add_node("review", review)
+    builder.add_node("retry", retry)
+    builder.add_node("confirm_or_finish", confirm_or_finish)
+    builder.add_edge(START, "init")
+    builder.add_edge("init", "supervisor")
+    builder.add_edge("supervisor", "toolbox")
     builder.add_conditional_edges("toolbox", route_after_tool, {"supervisor": "supervisor", "confirm": "confirm", "retry": "retry", "confirm_or_finish": "confirm_or_finish"})
-    builder.add_edge("confirm", "supervisor"); builder.add_edge("retry", "supervisor"); builder.add_edge("confirm_or_finish", "review"); builder.add_edge("review", END)
+    builder.add_edge("confirm", "supervisor")
+    builder.add_edge("retry", "supervisor")
+    builder.add_edge("confirm_or_finish", "review")
+    builder.add_edge("review", END)
     return builder.compile(checkpointer=checkpointer)
 
 
