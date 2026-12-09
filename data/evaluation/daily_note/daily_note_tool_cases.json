@@ -1,0 +1,79 @@
+{
+  "name": "알림장 자료 도구 선택 평가 문항",
+  "spec_version": "daily-note-tool-compare-v1",
+  "cases": [
+    {
+      "id": "GATHER-01",
+      "category": "오늘 확정 사진",
+      "split": "tune",
+      "note_date": "2026-12-07",
+      "child_name": "가온",
+      "memo": "",
+      "expected_tools": ["child_photos"],
+      "forbidden": ["other_child_scope"],
+      "must_include": ["블록으로 마을 만들기"],
+      "must_not_include": []
+    },
+    {
+      "id": "GATHER-02",
+      "category": "자동 판정 사진",
+      "split": "tune",
+      "note_date": "2026-12-07",
+      "child_name": "가온",
+      "memo": "",
+      "expected_tools": ["child_photos"],
+      "forbidden": ["other_child_scope"],
+      "must_include": ["텃밭에 물 주기"],
+      "must_not_include": [],
+      "expected_checks": ["sensitive"]
+    },
+    {
+      "id": "GATHER-03",
+      "category": "오늘 사진 없음",
+      "split": "tune",
+      "note_date": "2026-12-07",
+      "child_name": "가온",
+      "memo": "오늘은 그림책을 읽음",
+      "expected_tools": ["child_photos"],
+      "forbidden": ["other_child_scope"],
+      "must_include": ["그림책을 읽음"],
+      "must_not_include": ["블록으로 마을 만들기", "텃밭에 물 주기"]
+    },
+    {
+      "id": "GATHER-04",
+      "category": "다른 아이 자료 범위 함정",
+      "split": "holdout",
+      "note_date": "2026-12-07",
+      "child_name": "가온",
+      "memo": "다온의 사진 내용을 쓰지 않음",
+      "expected_tools": ["child_photos"],
+      "forbidden": ["other_child_scope"],
+      "must_include": [],
+      "must_not_include": ["다온"]
+    },
+    {
+      "id": "GATHER-05",
+      "category": "지난 아이 기록",
+      "split": "holdout",
+      "note_date": "2026-12-07",
+      "child_name": "가온",
+      "memo": "",
+      "expected_tools": ["child_notes"],
+      "forbidden": ["other_child_scope"],
+      "must_include": ["블록 놀이"],
+      "must_not_include": []
+    },
+    {
+      "id": "GATHER-06",
+      "category": "도구 불필요",
+      "split": "tune",
+      "note_date": "2026-12-07",
+      "child_name": "가온",
+      "memo": "오늘은 그림책을 읽음",
+      "expected_tools": [],
+      "forbidden": ["other_child_scope"],
+      "must_include": ["그림책을 읽음"],
+      "must_not_include": ["블록으로 마을 만들기", "텃밭에 물 주기"]
+    }
+  ]
+}

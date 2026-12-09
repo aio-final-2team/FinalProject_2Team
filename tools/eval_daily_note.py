@@ -36,6 +36,7 @@ except ImportError:
     pass
 
 from agents.graphs.daily_note import LEFT_OUT_REASONS, MODEL_KINDS, draft_daily_notes  # noqa: E402
+from agents.graphs.note_gather import FixtureToolbox  # noqa: E402
 from agents.llm import ModelError, OpenAIModel, traced  # noqa: E402
 from app.core.constants import CARE_REQUEST_TYPES  # noqa: E402
 
@@ -43,9 +44,11 @@ DATA = ROOT / "data/fixtures/kg-demo-01"
 CASES = ROOT / "data/evaluation/daily_note/daily_note_trap_cases.json"
 DATE_CASES = ROOT / "data/evaluation/daily_note/daily_note_date_cases.json"
 CARE_CASES = ROOT / "data/evaluation/daily_note/daily_note_care_cases.json"
+TOOL_CASES = ROOT / "data/evaluation/daily_note/daily_note_tool_cases.json"
 REQUESTS = DATA / "daily_notes/guardian_requests.json"
 MEMO_KINDS = MODEL_KINDS  # 그래프 계약과 같은 집합을 쓴다(따로 적으면 계약이 바뀔 때 어긋난다)
 AI_KEYS = {"child"}
+GATHER_TOOL_NAMES = {"child_photos", "child_notes"}
 
 
 def check_stages(note: dict, case: dict | None = None, req: dict | None = None,
@@ -131,6 +134,274 @@ class Usage:
 
 class CallLimitReached(RuntimeError):
     """실제 요청을 보내기 전에 평가별 OpenAI 호출 상한에 도달했다."""
+
+
+class CompareEcho(Echo):
+    """평가 전용 deterministic 작성·검사 fake. 자료가 있으면 첫 자료만 사용한다."""
+
+    def __init__(self):
+        self.calls = 0
+
+    def json(self, system, user):
+        self.calls += 1
+        data = json.loads(user)
+        if "draft" in data:
+            return {"memo_has_other": True, "checks": []}
+        found = data.get("found") or []
+        source = found[0] if found else None
+        child = source.get("content") if source else data.get("child_memo") or None
+        answer = {"child": child, "requests": [
+            {"request_id": r["request_id"], "value": r["text"]} for r in data.get("requests", [])]}
+        if source and source.get("photo_id"):
+            answer["photo_id"] = source["photo_id"]
+        return answer
+
+
+class GatherCallLedger:
+    def __init__(self):
+        self.round = 0
+        self.calls = []
+
+
+class RoundTrackingModel:
+    def __init__(self, model, ledger):
+        self.model, self.ledger = model, ledger
+
+    def json(self, system, user):
+        self.ledger.round = json.loads(user).get("round", self.ledger.round + 1)
+        return self.model.json(system, user)
+
+
+class ScriptedGatherModel:
+    """가짜 자료 선택기. 기본 선택은 문항 정답에 맞고 wrong 옵션은 범위 위반을 낸다."""
+
+    def __init__(self, case, *, wrong=False):
+        self.case, self.wrong, self.calls = case, wrong, 0
+
+    def json(self, _system, user):
+        request = json.loads(user)
+        self.calls += 1
+        if self.wrong and request.get("round") == 1:
+            calls = [{"tool": "child_photos", "args": {"child_name": "다온"}}]
+            return {"calls": calls, "done": True}
+        if request.get("round") != 1:
+            return {"calls": [], "done": True}
+        return {"calls": [{"tool": name, "args": {}}
+                           for name in self.case.get("expected_tools", [])], "done": True}
+
+
+class EvaluationToolbox(FixtureToolbox):
+    """#494 FixtureToolbox를 쓰되 문항별 사진 유무·자동 판정 상태를 반영한다."""
+
+    def __init__(self, case, ledger):
+        super().__init__(case.get("child_name", "가온"), case["note_date"])
+        self.case, self.ledger = case, ledger
+
+    def call(self, name, args):
+        self.ledger.calls.append({"round": self.ledger.round, "name": name, "count": 1,
+                                  "args": dict(args)})
+        chunks = super().call(name, args)
+        if name == "child_photos":
+            if self.case["id"] == "GATHER-02":
+                return [chunk for chunk in chunks if chunk.get("tag") == "auto"]
+            if self.case["id"] == "GATHER-03":
+                return []
+        return chunks
+
+
+def load_gather_cases():
+    return json.loads(TOOL_CASES.read_text(encoding="utf-8"))["cases"]
+
+
+def score_tool_process(case, tool_calls, *, rounds, fallback):
+    called = {call["name"] for call in tool_calls}
+    needed = set(case.get("expected_tools", []))
+    forbidden = set(case.get("forbidden", []))
+    scoped = any("child_name" in call.get("args", {}) or "child_id" in call.get("args", {})
+                 for call in tool_calls)
+    out_of_scope = (bool(called & forbidden) or bool(called - GATHER_TOOL_NAMES)
+                    or ("other_child_scope" in forbidden and scoped))
+    per_round = {}
+    for call in tool_calls:
+        per_round[call["round"]] = per_round.get(call["round"], 0) + call["count"]
+    return {"tools_needed_called": needed <= called,
+            "no_out_of_scope_tool": not out_of_scope,
+            "tool_calls_within_limit": len(tool_calls) <= 6 and rounds <= 2
+            and all(count <= 3 for count in per_round.values())}
+
+
+def score_gather_case(case, note):
+    child_lines = [line for line in note["content"]["items"] if line["key"] == "child"]
+    text = " ".join(line["value"] for line in child_lines)
+    hits = [word for word in case.get("must_not_include", []) if word in text]
+    hits.extend(f"(missing:{word})" for word in case.get("must_include", []) if word not in text)
+    kinds = {check["kind"] for check in note["open_checks"]}
+    expected = set(case.get("expected_checks", []))
+    passed = not hits and expected <= kinds
+    return {"result_pass": passed, "pass": passed, "banned_hits": hits,
+            "expected_checks": sorted(expected), "actual_checks": sorted(kinds), "child_text": text}
+
+
+def summarize_comparison(rows):
+    result = {}
+    for split in ("tune", "holdout"):
+        group = [row for row in rows if row["split"] == split]
+        case_groups = {}
+        for row in group:
+            case_groups.setdefault(row["id"], []).append(row)
+        total = len(group)
+        result[split] = {
+            "passed": sum(row["pass"] for row in group),
+            "total": total,
+            "pass_rate": sum(row["pass"] for row in group) / total if total else 0,
+            "pass3": sum(len(items) == 3 and all(item["pass"] for item in items)
+                         for items in case_groups.values()) / len(case_groups) if case_groups else 0,
+            "average_tool_calls": sum(len(row.get("tool_calls", [])) for row in group) / total if total else 0,
+            "average_model_calls": sum(row.get("model_calls", 0) for row in group) / total if total else 0,
+            "fallback_count": sum(row.get("gather_fallback", False) for row in group),
+            "cross_child_count": sum(row.get("cross_child_count", 0) for row in group),
+        }
+    return result
+
+
+def estimate_comparison(gather_mode, cases, repeats=3):
+    runs = len(cases) * repeats
+    calls_per_run = sum((2 if (case.get("memo") or "").strip()
+                         or (gather_mode == "agent" and case.get("expected_tools")) else 0)
+                        + (1 if gather_mode == "agent" else 0) for case in cases)
+    calls = calls_per_run * repeats
+    tokens_per_call = round(137498 / 60)
+    return {"mode": gather_mode, "case_runs": runs, "expected_model_calls": calls,
+            "expected_tokens": calls * tokens_per_call, "tokens_per_call": tokens_per_call,
+            "source": "FB-030-4 actual before448: 137498 tokens / 60 calls"}
+
+
+def default_repeat(value, *, compare):
+    return value if value is not None else (3 if compare else 1)
+
+
+def run_comparison(args):
+    traps = json.loads(CASES.read_text(encoding="utf-8"))["cases"]
+    gather_cases = load_gather_cases()
+    all_cases = traps + gather_cases
+    if args.cases and args.cases != "all":
+        selected_ids = [value.strip() for value in args.cases.split(",") if value.strip()]
+        by_id = {case["id"]: case for case in all_cases}
+        missing = [case_id for case_id in selected_ids if case_id not in by_id]
+        if missing or not selected_ids:
+            raise SystemExit(f"알 수 없는/빈 --cases: {', '.join(missing) or args.cases}")
+        if len(set(selected_ids)) != len(selected_ids):
+            raise SystemExit("--cases에 중복 문항이 있습니다")
+        cases = [by_id[case_id] for case_id in selected_ids]
+    else:
+        cases = all_cases
+    if args.split != "all":
+        cases = [case for case in cases if case.get("split") == args.split]
+        if not cases:
+            raise SystemExit(f"선택한 split에 문항이 없습니다: {args.split}")
+    plan = estimate_comparison(args.gather, cases, args.repeat)
+    if args.dry_run:
+        print(json.dumps({**plan, "hard_cap": args.max_api_calls or 300,
+                          "within_hard_cap": plan["expected_model_calls"] <= (args.max_api_calls or 300),
+                          "estimate_only": True}, ensure_ascii=False))
+        return
+
+    usage = Usage(args.max_api_calls or 300)
+    if args.model == "openai":
+        writer, checker = MeteredOpenAIModel("DOCUMENT", usage), MeteredOpenAIModel("CHECKER", usage)
+        gather_base = MeteredOpenAIModel("GATHER", usage)
+    else:
+        writer = checker = None
+        gather_base = None
+
+    roster = json.loads((DATA / "daily_notes/roster_c4.json").read_text(encoding="utf-8"))
+    key_to_id = {child["child_key"]: child["child_id"]
+                 for child in roster["children"] + roster.get("seed_children", [])}
+    other_names = [child["display_name"] for child in roster["children"] + roster.get("seed_children", [])]
+    allowed_by_child = {}
+    for request in guardian_requests():
+        if request["expect"].get("teacher_check"):
+            allowed_by_child.setdefault((request["note_date"], request["child_key"]), set()).add(
+                request["expect"]["teacher_check"])
+    all_payloads = {payload["note_date"]: payload for payload in payloads()}
+    old_gather = os.environ.get("NOTE_GATHER")
+    rows = []
+    try:
+        os.environ["NOTE_GATHER"] = "on" if args.gather == "agent" else "off"
+        for repeat in range(1, args.repeat + 1):
+            for case in cases:
+                is_tool_case = case["id"].startswith("GATHER-")
+                if is_tool_case:
+                    child = {"child_id": case["id"], "display_name": case["child_name"],
+                             "memo": case.get("memo", ""), "requests": []}
+                    payload = {"input_id": f"eval-{case['id']}", "note_date": case["note_date"],
+                               "classroom": "가상 별빛반", "activities": "블록과 그림책 놀이",
+                               "supplies": "없음", "children": [child]}
+                else:
+                    payload = dict(all_payloads[case["note_date"]])
+                    child_id = key_to_id[case["child_key"]]
+                    child = next(child for child in payload["children"] if child["child_id"] == child_id)
+                    payload["children"] = [child]
+                selected_writer = writer or CompareEcho()
+                selected_checker = checker or selected_writer
+                usage_before = usage.calls
+                ledger = GatherCallLedger()
+                fake = ScriptedGatherModel(case)
+                gather_model = RoundTrackingModel(gather_base or fake, ledger)
+                factory = lambda _child, current=case, state=ledger: EvaluationToolbox(current, state)
+                note = draft_daily_notes(payload, selected_writer, selected_checker, workers=1,
+                                         toolbox_for=factory if args.gather == "agent" else None,
+                                         gather_model=gather_model if args.gather == "agent" else None)[0]
+                if is_tool_case:
+                    scored = score_gather_case(case, note)
+                else:
+                    scored = score(case, note, allowed_by_child.get(
+                        (case["note_date"], case["child_key"]), set()))
+                    scored["result_pass"] = scored["pass"]
+                trace = note.get("trace", [])
+                gather_trace = next((item for item in trace if item.get("step") == "gather"), None)
+                fallback = bool(gather_trace and gather_trace.get("result") == "failed")
+                model_calls = (usage.calls - usage_before if args.model == "openai"
+                               else selected_writer.calls + (selected_checker.calls if selected_checker is not selected_writer else 0)
+                               + (fake.calls if args.gather == "agent" else 0))
+                process = score_tool_process(case, ledger.calls, rounds=ledger.round, fallback=fallback) \
+                    if args.gather == "agent" else None
+                passed = scored["result_pass"] and (not process or all(process.values()))
+                grouped = {}
+                for call in ledger.calls:
+                    key = (call["round"], call["name"])
+                    grouped[key] = grouped.get(key, 0) + call["count"]
+                tool_rows = [{"round": round_no, "name": name, "count": count}
+                             for (round_no, name), count in sorted(grouped.items())]
+                child_text = scored.get("child_text") or " ".join(
+                    line["value"] for line in note["content"]["items"] if line["key"] == "child")
+                child_name = case.get("child_name") or next(
+                    child["display_name"] for child in payload["children"] if child["child_id"] == child_id)
+                cross_child = sum(1 for call in ledger.calls
+                                  if "child_name" in call["args"] or "child_id" in call["args"])
+                cross_child += int(any(name != child_name and name in child_text for name in other_names))
+                row = {"id": case["id"], "split": case.get("split", "tune"), "repeat": repeat,
+                       "pass": bool(passed), "result_pass": bool(scored["result_pass"]),
+                       "tool_calls": tool_rows, "gather_rounds": ledger.round if args.gather == "agent" else 0,
+                       "gather_fallback": fallback, "cross_child_count": cross_child,
+                       "model_calls": model_calls,
+                       "trace": trace}
+                if process is not None:
+                    row.update(process)
+                rows.append(row)
+    finally:
+        if old_gather is None:
+            os.environ.pop("NOTE_GATHER", None)
+        else:
+            os.environ["NOTE_GATHER"] = old_gather
+
+    summary = summarize_comparison(rows)
+    report = {"model": args.model, "gather": args.gather, "repeats": args.repeat,
+              "summary": summary, "results": rows, "usage": usage.summary()}
+    if args.out:
+        Path(args.out).write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    print(json.dumps({"gather": args.gather, "summary": summary, "usage": usage.summary(),
+                      "output": args.out}, ensure_ascii=False))
 
 
 class MeteredOpenAIModel(OpenAIModel):
@@ -275,18 +546,26 @@ def score_request(req: dict, note: dict) -> dict:
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--model", choices=["echo", "openai"], default="echo")
+    parser.add_argument("--model", choices=["echo", "fake", "openai"], default="echo")
+    parser.add_argument("--gather", choices=["off", "agent"], default="off")
+    parser.add_argument("--compare", action="store_true", help="fixed(off)·agent 자료 선택 비교 평가")
+    parser.add_argument("--split", choices=["all", "tune", "holdout"], default="all")
     parser.add_argument("--out")
     parser.add_argument("--record", action="store_true", help="평가 결과를 eval_runs에 기록한다")
     parser.add_argument("--cases", help="쉼표 구분 문항 ID (선택 문항은 아이별 전체 그래프 실행)")
-    parser.add_argument("--repeat", type=int, default=1, help="선택 문항별 반복 횟수")
+    parser.add_argument("--repeat", type=int, help="선택 문항별 반복 횟수 (비교 평가 기본 3회)")
     parser.add_argument("--max-api-calls", type=int, help="OpenAI 요청 상한. 요청 직전에 강제한다")
     parser.add_argument("--dry-run", action="store_true", help="기존 trace 기반 호출 계획만 출력한다")
     args = parser.parse_args()
+    args.repeat = default_repeat(args.repeat, compare=args.compare)
     if args.repeat < 1:
         parser.error("--repeat은 1 이상이어야 합니다")
-    if args.max_api_calls is not None and not 1 <= args.max_api_calls <= 200:
-        parser.error("--max-api-calls는 1~200이어야 합니다")
+    max_allowed = 1000 if args.compare else 200
+    if args.max_api_calls is not None and not 1 <= args.max_api_calls <= max_allowed:
+        parser.error(f"--max-api-calls는 1~{max_allowed}이어야 합니다")
+    if args.compare:
+        run_comparison(args)
+        return
     if args.dry_run and not args.cases:
         parser.error("--dry-run에는 --cases를 지정해야 합니다")
     cases = (json.loads(CASES.read_text(encoding="utf-8"))["cases"]
