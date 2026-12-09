@@ -192,6 +192,9 @@ def test_delayed_beat_respects_work_hours_without_changing_list_visibility(seede
         connection.execute(text("UPDATE notifications SET deliver_after=now()-interval '1 minute' WHERE id=:id"), {"id": nid})
     result = notifications.listing(users.get_user(seed.TEACHER), 1, 20, "-created_at")
     assert nid in [n["id"] for n in result["items"]]
+    # 발송은 고정 시각으로 보니 deliver_after도 고정 시각으로 되돌려요(실제 현재가 12/07 09:00을 지나도 같은 결과).
+    with seeded_db.begin() as connection:
+        connection.execute(text("UPDATE notifications SET deliver_after=:after WHERE id=:id"), {"id": nid, "after": friday})
     assert delivery.deliver_pending(datetime(2026, 12, 7, 9, tzinfo=KST)) == 1
 
 
