@@ -10,6 +10,7 @@ from fastapi import BackgroundTasks
 from sqlalchemy import text
 
 from app.core import users
+from app.core.auth import issue_token
 from app.mock import seed
 from app.modules.daily_notes import notes as db_notes, stub_writer, runner
 from tests.integration.db.test_daily_notes_runner import (
@@ -182,6 +183,34 @@ def test_failed_child_regeneration_replaces_failure_original(db_client, teacher,
     with seeded_db.connect() as connection:
         row = connection.execute(text("SELECT content,ai_original FROM daily_notes WHERE id=:id"), {"id": failed["id"]}).one()
         assert row.content == row.ai_original
+
+
+def test_regenerate_refreshes_child_with_only_late_pickup_request(db_client, teacher, seeded_db):
+    input_id = draft(db_client, teacher).json()["input_id"]
+    target = next(n for n in notes(db_client, teacher) if n["child_id"] == str(seed.CHILD))
+    parent = {"Authorization": "Bearer " + issue_token(users.get_user(seed.PARENT))}
+    response = db_client.post(BASE + "/requests", headers=parent, json={
+        "client_request_id": "[TEST] regenerate-late-pickup", "child_id": str(seed.CHILD), "type": "pickup",
+        "body": "[TEST] 오늘 엄마가 데리러 가요", "pickup_guardian_id": str(seed.PARENT)})
+    assert response.status_code == 202, response.text
+    request_id = response.json()["request"]["id"]
+    before = next(n for n in notes(db_client, teacher) if n["id"] == target["id"])
+    with seeded_db.begin() as connection:
+        assert connection.scalar(text("SELECT content<>ai_original FROM daily_notes WHERE id=:id"), {"id": target["id"]})
+        assert connection.scalar(text("SELECT count(*) FROM events WHERE daily_note_id=:id AND action='daily_note_edited'"),
+                                 {"id": target["id"]}) == 0
+        connection.execute(text("UPDATE daily_note_inputs SET activities='[TEST] 요청 뒤 새 활동' WHERE id=:id"),
+                           {"id": input_id})
+    response = db_client.post(f"{BASE}/daily-notes/drafts/{input_id}/regenerate", headers=teacher)
+    assert response.status_code == 202 and response.json()["kept_edited"] == 0
+    after = next(n for n in notes(db_client, teacher) if n["id"] == target["id"])
+    assert after["content"] != before["content"]
+    assert any(line["value"] == "[TEST] 요청 뒤 새 활동" for line in after["content"]["items"])
+    assert any(line["source"].get("request_id") == request_id for line in after["content"]["items"])
+    with seeded_db.connect() as connection:
+        assert connection.scalar(text("SELECT content=ai_original FROM daily_notes WHERE id=:id"), {"id": target["id"]})
+        assert connection.scalar(text("SELECT count(*) FROM events WHERE daily_note_id=:id AND action='daily_note_drafted'"),
+                                 {"id": target["id"]}) == 2
 
 
 def test_two_regenerates_dispatch_one_writer_and_keep_edit_during_run(db_client, teacher, seeded_db, monkeypatch):
