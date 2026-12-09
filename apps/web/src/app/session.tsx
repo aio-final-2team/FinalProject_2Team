@@ -129,6 +129,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       sessionStorage.removeItem(KEY);
       sessionStorage.removeItem(ACCOUNT_KEY);
       sessionStorage.removeItem(SPLASH_KEY);
+      /* 쓰다 만 학부모 요청 글은 같은 폰의 다음 사용자에게 보이면 안 된다(QA 2차) */
+      for (const k of Object.keys(localStorage)) if (k.startsWith("yuchion.newRequest")) localStorage.removeItem(k);
     } catch {
       /* 무시 */
     }
