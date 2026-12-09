@@ -396,7 +396,10 @@ def run_comparison(args):
             os.environ["NOTE_GATHER"] = old_gather
 
     summary = summarize_comparison(rows)
-    report = {"model": args.model, "gather": args.gather, "repeats": args.repeat,
+    model_names = ({"DOCUMENT": writer.name, "CHECKER": checker.name,
+                    "GATHER": gather_base.name} if args.model == "openai" else {})
+    report = {"model": args.model, "model_names": model_names,
+              "gather": args.gather, "repeats": args.repeat,
               "summary": summary, "results": rows, "usage": usage.summary()}
     if args.out:
         Path(args.out).write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
