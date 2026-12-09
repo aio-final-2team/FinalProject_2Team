@@ -25,9 +25,11 @@ class Script:
         self.answers = list(answers)
         self.calls = 0
         self.users = []
+        self.systems = []
 
     def json(self, system, user):
         self.calls += 1
+        self.systems.append(system)
         self.users.append(json.loads(user))
         answer = self.answers.pop(0) if len(self.answers) > 1 else self.answers[0]
         if answer is ModelError:
@@ -65,6 +67,16 @@ def test_child_line_from_memo():
     assert line == {"key": "child", "label": "아이 메모", "value": "점심을 조금 먹었어요.", "source": {"type": "teacher_input"}}
     assert note["open_checks"] == []
     assert "handoff_reason" not in note
+
+
+def test_writer_prompt_softens_stigmatizing_place_wording_without_changing_facts():
+    writer = Script({"child": "친구들과 퍼즐을 맞췄어요.", "requests": []})
+    draft_daily_notes(payload([kid("a", "가온", "홀로 떨어진 자리에서 퍼즐을 맞춤")]), writer, Script(OK))
+    prompt = writer.systems[0]
+    assert "아이를 낮춰 보이게 하거나 따돌림·고립처럼 읽힐 수 있는 장소·표현" in prompt
+    assert "아이가 한 행동 사실만 남긴다. 사실을 바꾸거나 지어내지 않는다." in prompt
+    assert "홀로 떨어진 자리에서, 넋을 놓은 듯" in prompt
+    assert "구석" not in prompt
 
 
 def test_other_child_name_is_caught_by_code_even_if_checker_passes():
