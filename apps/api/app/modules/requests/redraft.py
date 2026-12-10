@@ -72,9 +72,12 @@ def _redraft(request_id):
     fields = _high_risk_request(request_id, body=dialogue)
     with transaction() as connection:
         current = connection.execute(text("SELECT * FROM requests WHERE id=:id FOR UPDATE"),
-                                     {"id": request_id}).mappings().one()
+                                     {"id": request_id}).mappings().one_or_none()
         row = connection.execute(text("SELECT * FROM cards WHERE id=:id FOR UPDATE"),
-                                 {"id": card["id"]}).mappings().one()
+                                 {"id": card["id"]}).mappings().one_or_none()
+        # 모델을 기다리는 사이 지워졌으면(QA 초기화·탈퇴) 조용히 끝내요
+        if current is None or row is None:
+            return
         if row["version"] != card["version"] or not _reopened(row) or current["risk_level"] == "urgent":
             return
         req = dict(current)
@@ -99,8 +102,8 @@ def _redraft(request_id):
     if (answer["no_evidence"] and not answer.get("partial")) or answer["conflict"] or not answer["text"].strip():
         return  # 근거 없음·충돌·실패는 처음 초안처럼 글 없는 카드예요. 빈 초안 그대로 둬요
     with transaction() as connection:
-        row = connection.execute(text("SELECT * FROM cards WHERE id=:id FOR UPDATE"), {"id": card["id"]}).mappings().one()
-        if row["version"] != card["version"] or not _reopened(row):
+        row = connection.execute(text("SELECT * FROM cards WHERE id=:id FOR UPDATE"), {"id": card["id"]}).mappings().one_or_none()
+        if row is None or row["version"] != card["version"] or not _reopened(row):
             return  # 그새 담임이 손댔거나 새 글로 다시 열렸어요. 나중 실행이 맡아요
         draft = {**{k: v for k, v in row["draft"].items() if k not in STALE_KEYS},
                  "text": answer["text"], "no_evidence": answer["no_evidence"], "conflict": answer["conflict"]}

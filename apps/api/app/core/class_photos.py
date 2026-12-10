@@ -43,13 +43,17 @@ def validate_image(data):
         raise ApiError(422, "VALIDATION_FAILED", field="files", problem="읽을 수 있는 사진을 올려 주세요.") from None
 
 
-def analyze(photo, data, gallery_rows, children, consented):
+def detect(data):
+    """흐림 점수와 얼굴 찾기. 가장 무거운 일이라 원 잠금 밖에서 먼저 불러요."""
+    return quality.blur_score(data), faces.detect(data)
+
+
+def analyze(photo, data, gallery_rows, children, consented, detected=None):
     gallery = {}
     for row in gallery_rows:
         if row["child_id"] in consented:
             gallery.setdefault(row["child_id"], []).append(unpack(row["embedding"]))
-    score = quality.blur_score(data)
-    found = faces.detect(data)
+    score, found = detected if detected is not None else detect(data)
     rows = decide(found, photo["org_id"], gallery,
                   [c for c, row in children.items() if photo["classroom_id"] is None
                    or row["classroom_id"] == photo["classroom_id"]], consented)

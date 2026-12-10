@@ -75,18 +75,24 @@ def create(user, classroom_id, taken_on, uploads):
 def run(photo_id):
     try:
         with transaction() as connection:
-            org = connection.scalar(text("SELECT org_id FROM class_photos WHERE id=:id"), {"id": photo_id})
-            if org is None:
-                return
+            photo = connection.execute(text("SELECT * FROM class_photos WHERE id=:id"),
+                                       {"id": photo_id}).mappings().one_or_none()
+        if photo is None or photo["status"] != "processing":
+            return
+        # 얼굴 찾기(가장 무거운 일)는 원 잠금 밖에서 해요. 20장을 정리하는 동안에도 같은 원의 아이 지정·사진 보내기가 기다리지 않아요.
+        detected = rules.detect(media.path(photo["storage_path"]).read_bytes())
+        with transaction() as connection:
+            org = photo["org_id"]
             lock_org(connection, org)
+            # 그새 지워졌거나(QA 초기화) 다른 실행이 먼저 끝냈으면 그대로 둬요
             photo = connection.execute(text("SELECT * FROM class_photos WHERE id=:id FOR UPDATE"),
-                                       {"id": photo_id}).mappings().one()
-            if photo["status"] != "processing":
+                                       {"id": photo_id}).mappings().one_or_none()
+            if photo is None or photo["status"] != "processing":
                 return
             children, consented = context(connection, org)
             gallery = connection.execute(text("SELECT * FROM face_gallery WHERE org_id=:org ORDER BY id"),
                                          {"org": org}).mappings().all()
-            score, faces = rules.analyze(photo, media.path(photo["storage_path"]).read_bytes(), gallery, children, consented)
+            score, faces = rules.analyze(photo, None, gallery, children, consented, detected=detected)
             for face in faces:
                 connection.execute(text("""INSERT INTO class_photo_faces
                     (id,org_id,photo_id,box,det,embedding,decision,candidates,child_id)
@@ -100,8 +106,11 @@ def run(photo_id):
 
 
 def pending():
+    """주기 점검이 다시 보낼 사진. 방금 올린 사진은 첫 전달이 맡고(5분), 하루 넘게 실패한 사진은 더 보내지 않아요."""
     with transaction() as connection:
-        return list(connection.scalars(text("SELECT id FROM class_photos WHERE status='processing' ORDER BY created_at LIMIT 100")))
+        return list(connection.scalars(text("""SELECT id FROM class_photos WHERE status='processing'
+            AND created_at < now() - interval '5 minutes' AND created_at > now() - interval '1 day'
+            ORDER BY created_at LIMIT 100""")))
 
 
 def day(user, classroom_id, taken_on):
