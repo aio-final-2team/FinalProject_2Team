@@ -1,16 +1,14 @@
 import { useConfirmMemory } from "@/api/memory";
 import type { RequestDetail } from "@/api/requests";
-import { useToast } from "@/components/Toast";
 
 /** 요청 상세의 돌봄 메모 확인(서버 #377 memory_candidates). 보호자가 확인하기 전에는 AI가 어디에도 쓰지 않는다 */
-export function MemoryCandidates({ items }: { items: NonNullable<RequestDetail["memory_candidates"]> }) {
+export function MemoryCandidates({ items, onSay }: { items: NonNullable<RequestDetail["memory_candidates"]>; onSay: (text: string, error?: boolean) => void }) {
   const confirm = useConfirmMemory();
-  const toast = useToast();
   if (!items.length) return null;
   const decide = (id: number, decision: "remember" | "discard") =>
     confirm.mutate({ id, decision }, {
-      onSuccess: () => toast({ kind: "ok", title: decision === "remember" ? "기억했어요" : "기억하지 않았어요" }),
-      onError: () => toast({ kind: "error", title: "처리하지 못했어요", sub: "연결을 확인하고 다시 눌러 주세요" }),
+      onSuccess: () => onSay(decision === "remember" ? "기억해 둘게요. 다음 답변과 알림장에 참고해요." : "기억하지 않고 지웠어요."),
+      onError: () => onSay("처리하지 못했어요. 연결을 확인하고 다시 눌러 주세요.", true),
     });
   return (
     <section className="mt-4 rounded-lg bg-lav-tint p-4" aria-label="기억해 둘까요?">
