@@ -72,6 +72,41 @@ def test_insightface_is_lazy_cpu_and_filters_detection_score(tmp_path, monkeypat
         faces.detect(data)
 
 
+def test_insightface_sees_phone_photo_upright(tmp_path, monkeypatch):
+    # 폰 사진은 픽셀은 누운 채 Orientation=6만 달고 와요. 화면이 보는 방향(세로)으로 세워서 찾아야 상자 좌표가 화면과 같아요
+    monkeypatch.setenv("PHOTO_AI_BACKEND", "insightface")
+    monkeypatch.setenv("PHOTO_MODEL_DIR", str(tmp_path))
+    folder = tmp_path / "models/buffalo_l"
+    folder.mkdir(parents=True)
+    for name in ("det_10g.onnx", "w600k_r50.onnx"):
+        (folder / name).touch()
+    seen = {}
+
+    class FakeAnalysis:
+        def __init__(self, **kwargs):
+            pass
+
+        def prepare(self, **kwargs):
+            pass
+
+        def get(self, image):
+            seen["shape"] = image.shape
+            return []
+
+    module = ModuleType("insightface.app")
+    module.FaceAnalysis = FakeAnalysis
+    monkeypatch.setitem(sys.modules, "insightface.app", module)
+    exif = Image.Exif()
+    exif[274] = 6
+    output = BytesIO()
+    Image.new("RGB", (60, 40)).save(output, "JPEG", exif=exif.tobytes())
+    try:
+        assert faces.detect(output.getvalue()) == []
+    finally:
+        faces._load_model.cache_clear()
+    assert seen["shape"][:2] == (60, 40)
+
+
 def test_org_cache_is_separate_and_relearns_after_gallery_changes():
     a, b = np.eye(2, 512)
     gallery = {"a": [a], "b": [b]}

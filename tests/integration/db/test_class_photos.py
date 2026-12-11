@@ -275,7 +275,13 @@ def test_class_photo_queue_uses_ids_and_repeated_job_does_not_duplicate_faces(ph
     assert publish(photo_env, [pending_id]).status_code == 409
     monkeypatch.setattr(rules, "analyze", analyze)
     if photo_env[0] == "db":
-        assert UUID(pending_id) in backend.class_photos.pending()
+        # 방금 올린 사진은 첫 전달이 맡아요. 5분이 지나야 주기 점검이 다시 보내고, 하루 넘게 실패한 사진은 더 안 보내요
+        assert UUID(pending_id) not in backend.class_photos.pending()
+        for age, listed in (("6 minutes", True), ("25 hours", False), ("6 minutes", True)):
+            with transaction() as connection:
+                connection.execute(text("UPDATE class_photos SET created_at=now()-CAST(:age AS interval) WHERE id=:id"),
+                                   {"age": age, "id": pending_id})
+            assert (UUID(pending_id) in backend.class_photos.pending()) is listed
     backend.class_photos.run(UUID(pending_id))
     assert next(p for p in listing(photo_env)["items"] if p["id"] == pending_id)["status"] != "processing"
 
@@ -365,3 +371,49 @@ def test_0028_class_photo_migration_roundtrip_constraints_and_seed_isolation(db_
         with pytest.raises(IntegrityError), connection.begin_nested():
             connection.execute(text("UPDATE children SET photo_scope='public'"))
     command.upgrade(alembic_config, "head")
+
+
+def test_face_search_runs_outside_the_org_photo_lock(photo_env, monkeypatch):
+    # 12/10 점검: 얼굴 찾기 동안 원 잠금을 쥐고 있으면 20장을 정리하는 내내 같은 원의 아이 지정·사진 보내기가 멈춰요
+    if photo_env[0] != "db":
+        pytest.skip("원 잠금은 DB에만 있어요")
+    from app.modules.photos import class_photos
+    held = []
+
+    def detect(data):
+        with transaction() as other:
+            held.append(not other.scalar(text("SELECT pg_try_advisory_xact_lock(hashtextextended(:key,0))"),
+                                         {"key": f"photos:{seed.ORG}"}))
+        return [Face([20, 20, 130, 150], .99, VECTORS[0])]
+
+    monkeypatch.setattr(rules.faces, "detect", lambda data: [])
+    photo = created(photo_env)
+    with transaction() as connection:
+        connection.execute(text("DELETE FROM class_photo_faces WHERE photo_id=:id"), {"id": photo["id"]})
+        connection.execute(text("UPDATE class_photos SET status='processing' WHERE id=:id"), {"id": photo["id"]})
+    monkeypatch.setattr(rules.faces, "detect", detect)
+    class_photos.run(UUID(photo["id"]))
+    assert held == [False]
+    assert len(next(p for p in listing(photo_env)["items"] if p["id"] == photo["id"])["faces"]) == 1
+
+
+def test_photo_deleted_while_faces_were_searched_is_left_alone(photo_env, monkeypatch, caplog):
+    if photo_env[0] != "db":
+        pytest.skip("DB 실행 순서만 시험해요")
+    from app.modules.photos import class_photos
+    monkeypatch.setattr(rules.faces, "detect", lambda data: [])
+    photo = created(photo_env)
+    with transaction() as connection:
+        connection.execute(text("UPDATE class_photos SET status='processing' WHERE id=:id"), {"id": photo["id"]})
+
+    def vanish(data):
+        with transaction() as connection:
+            connection.execute(text("DELETE FROM class_photo_faces WHERE photo_id=:id"), {"id": photo["id"]})
+            connection.execute(text("DELETE FROM class_photos WHERE id=:id"), {"id": photo["id"]})
+        return [Face([20, 20, 130, 150], .99, VECTORS[0])]
+
+    monkeypatch.setattr(rules.faces, "detect", vanish)
+    class_photos.run(UUID(photo["id"]))
+    with transaction() as connection:
+        assert connection.scalar(text("SELECT count(*) FROM class_photo_faces WHERE photo_id=:id"), {"id": photo["id"]}) == 0
+    assert "사진 정리 실패" not in caplog.text
