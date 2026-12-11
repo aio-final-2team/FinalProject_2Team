@@ -75,6 +75,7 @@ UNREGISTERED_PICKUP_CHECK = "미등록 인계자 확인"
 CARE_MESSAGE_NOTICE = "보호자가 내용을 추가했어요. 다시 확인해 주세요."
 CARE_UPDATED_NOTICE = "보호자가 입력을 수정했어요. 다시 확인해 주세요."
 REJECTION_RULE_THRESHOLD = 3
+REJECTION_RULE_WINDOW_DAYS = 90  # 최근 90일 안의 같은 이유 거절만 규칙 제안 셈에 넣어요(오래된 거절은 흐려짐)
 TONE_LIMIT = 12
 TONE_READ_LIMIT = 8
 TONE_MAX_LENGTH = 80

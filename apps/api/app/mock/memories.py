@@ -1,10 +1,12 @@
 from copy import deepcopy
+from datetime import timedelta
 from uuid import uuid4
 import os
 from math import sqrt
 
 from app.core.consents import memory_kinds
-from app.core.constants import (CONSENT_VERSION, REJECTION_RULE_TEXTS, REJECTION_RULE_THRESHOLD, TONE_LIMIT, TONE_READ_LIMIT,
+from app.core.constants import (CONSENT_VERSION, REJECTION_RULE_TEXTS, REJECTION_RULE_THRESHOLD, REJECTION_RULE_WINDOW_DAYS,
+                                TONE_LIMIT, TONE_READ_LIMIT,
                                 SAVED_ANSWER_MIN_SIMILARITY)
 from app.core.errors import ApiError
 from app.core.memory_rules import (mask_child_names, validate_rule_json, tone_contents, parent_candidates, memory_page,
@@ -160,8 +162,9 @@ def propose_rule(owner_id, reason_code, rule_text, rule_json, *, org_id):
         declined_at = max((r.decided_at for r in store.state().rules.values() if r.org_id == org_id
                            and r.owner_id == owner_id and r.reason_code == reason_code
                            and r.status in ("declined", "off") and r.decided_at is not None), default=None)
+        since = store.now() - timedelta(days=REJECTION_RULE_WINDOW_DAYS)
         count = sum(m.org_id == org_id and m.owner_id == owner_id and m.kind == "rejection_reason"
-                    and m.reason_code == reason_code and m.deleted_at is None
+                    and m.reason_code == reason_code and m.deleted_at is None and m.created_at > since
                     and (declined_at is None or m.created_at > declined_at) for m in store.state().memories.values())
         if count < REJECTION_RULE_THRESHOLD:
             return None
