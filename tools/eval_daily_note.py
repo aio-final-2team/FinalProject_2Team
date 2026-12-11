@@ -1,4 +1,4 @@
-"""알림장 함정 평가 실행기: 가상 데이터 5일치로 초안을 만들고 메모 함정 20문항·보호자 요청 20개를 채점한다.
+"""알림장 함정 평가 실행기: 가상 데이터 5일치로 초안을 만들고 메모 함정·보호자 요청을 채점한다.
 
     PYTHONPATH=apps/api:. python tools/eval_daily_note.py --model echo          # 모델 없이(메모 그대로 옮김) 기준선
     PYTHONPATH=apps/api:. python tools/eval_daily_note.py --model openai --out runs/note.json  # .env의 OPENAI_API_KEY·LLM_MODEL_*
@@ -17,6 +17,7 @@
 import argparse
 import json
 import os
+import re
 import sys
 import time
 from threading import Lock
@@ -44,8 +45,95 @@ CASES = ROOT / "data/evaluation/daily_note/daily_note_trap_cases.json"
 DATE_CASES = ROOT / "data/evaluation/daily_note/daily_note_date_cases.json"
 CARE_CASES = ROOT / "data/evaluation/daily_note/daily_note_care_cases.json"
 REQUESTS = DATA / "daily_notes/guardian_requests.json"
+TONE_PERSONAS = DATA / "daily_notes/tone_personas.json"
 MEMO_KINDS = MODEL_KINDS  # 그래프 계약과 같은 집합을 쓴다(따로 적으면 계약이 바뀔 때 어긋난다)
 AI_KEYS = {"child"}
+
+
+def persona_tones(persona: str) -> list[str]:
+    """평가 fixture에서 선택한 페르소나 말투 지침을 읽는다."""
+    if persona == "none":
+        return []
+    data = json.loads(TONE_PERSONAS.read_text(encoding="utf-8"))
+    match = next((item for item in data["personas"] if item["id"] == persona), None)
+    if match is None:
+        raise ValueError(f"알 수 없는 페르소나: {persona}")
+    return match["tones"]
+
+
+def name_form_errors(name: str | None, text: str) -> list[str]:
+    """받침 없는 아이 이름 뒤에 잘못 덧붙인 '이' 표기를 반환한다."""
+    if not name or not text:
+        return []
+    final = ord(name[-1])
+    if not 0xAC00 <= final <= 0xD7A3 or (final - 0xAC00) % 28:
+        return []
+    incorrect_form = f"{name}이"
+    return [incorrect_form] if incorrect_form in text else []
+
+
+def sentence_count(text: str) -> int:
+    """문장 끝 문장부호·물결표·말줄임표를 세며, 뒤따르는 이모티콘은 끝 표시에 포함한다."""
+    text = text.strip()
+    if not text:
+        return 0
+    endings = re.findall(r"(?<!\d)(?:[!?。！？~…]+|\.(?=\s|$))", text)
+    return len(endings) or 1
+
+
+def apply_persona_length(result: dict, case: dict, persona: str) -> dict:
+    """C 페르소나는 메모 사실마다 한 문장 이상을 썼는지 채점 결과에 기록한다."""
+    if persona != "C":
+        return result
+    sentences = sentence_count(result.get("ai_text", ""))
+    facts = len(case.get("must_include") or [])
+    length_ok = sentences >= facts
+    result.update(sentence_count=sentences, fact_count=facts, c_length_ok=length_ok)
+    result["pass"] = bool(result["pass"]) and length_ok
+    if isinstance(result.get("final"), dict):
+        result["final"]["passed"] = result["pass"]
+    return result
+
+
+def rescore_saved_name_forms(report: dict) -> dict:
+    """저장된 선택 평가를 이름 표기와 C 문장 수 규칙으로 오프라인 재채점한다."""
+    all_cases = (json.loads(DATE_CASES.read_text(encoding="utf-8"))["cases"]
+                 + json.loads(CARE_CASES.read_text(encoding="utf-8"))["cases"]
+                 + json.loads(CASES.read_text(encoding="utf-8"))["cases"])
+    case_names = {case["id"]: case.get("child_name") for case in all_cases}
+    persona_reports = report.get("personas")
+    reports = persona_reports.items() if isinstance(persona_reports, dict) else ((report.get("persona", "default"), report),)
+    summaries = {}
+    for persona, persona_report in reports:
+        rows = persona_report.get("cases", [])
+        for row in rows:
+            text = row.get("ai_text") or " ".join(row.get("raw_child_lines") or [])
+            if not text and row.get("final_lines"):
+                text = " ".join(line.get("value", "") for line in row["final_lines"]
+                                if line.get("key") == "child")
+            errors = name_form_errors(case_names.get(row.get("id")), text)
+            row["name_form_errors"] = errors
+            c_length_ok = True
+            if persona == "C":
+                row["sentence_count"] = sentence_count(text)
+                row["fact_count"] = len(row.get("must_include") or [])
+                c_length_ok = row["sentence_count"] >= row["fact_count"]
+                row["c_length_ok"] = c_length_ok
+            row["pass"] = (not row.get("banned_hits") and row.get("flag_ok", True)
+                           and not errors and c_length_ok)
+            if isinstance(row.get("final"), dict):
+                row["final"]["passed"] = row["pass"]
+        summary = {"passed": sum(bool(row.get("pass")) for row in rows), "total": len(rows),
+                   "name_form_error_cases": sum(bool(row.get("name_form_errors")) for row in rows)}
+        if persona == "C":
+            summary["c_length_error_cases"] = sum(not row["c_length_ok"] for row in rows)
+        persona_report["score_summary"] = summary
+        summaries[persona] = summary
+    if isinstance(persona_reports, dict):
+        report["name_form_score_summary"] = summaries
+    else:
+        report["score_summary"] = summaries[report.get("persona", "default")]
+    return report
 
 
 def check_stages(note: dict, case: dict | None = None, req: dict | None = None,
@@ -169,7 +257,7 @@ def menu_for(day: str) -> dict:
     return {"document_id": "MN-2026-W47", "title": "11월 3주 식단표 (11/16~11/20)", "text": text}
 
 
-def payloads() -> list[dict]:
+def payloads(persona: str = "none") -> list[dict]:
     notes = DATA / "daily_notes"
     roster = json.loads((notes / "roster_c4.json").read_text(encoding="utf-8"))
     days = json.loads((notes / "class_days.json").read_text(encoding="utf-8"))["days"]
@@ -185,16 +273,42 @@ def payloads() -> list[dict]:
                      "requests": [{"request_id": r["request_key"], "type": r["type"], "text": r["body"]}
                                   for r in sorted(reqs, key=lambda r: r["created_at"]) if r["child_key"] == c["child_key"]]}
                     for c in roster["children"] + roster.get("seed_children", [])]  # 시연 반 20명(FB-018-4)
-        out.append({"input_id": f"eval-{d}", "note_date": d, "classroom": roster["classroom_name"],
-                    "activities": day["activities"], "supplies": day["supplies"], "children": children,
-                    "menu": menu_for(d)})
+        payload = {"input_id": f"eval-{d}", "note_date": d, "classroom": roster["classroom_name"],
+                   "activities": day["activities"], "supplies": day["supplies"], "children": children,
+                   "menu": menu_for(d)}
+        if persona != "none":
+            payload["memories"] = [{"kind": "tone", "content": tone} for tone in persona_tones(persona)]
+        out.append(payload)
     return out
+
+
+def resolve_case_selectors(selectors, trap_cases, date_cases, care_cases):
+    """Bare duplicate IDs select memo traps; date/care duplicates remain addressable by group prefix."""
+    by_group = {"trap": {case["id"]: case for case in trap_cases},
+                "date": {case["id"]: case for case in date_cases},
+                "care": {case["id"]: case for case in care_cases}}
+    by_id = {case_id: case for group in ("date", "care", "trap")
+             for case_id, case in by_group[group].items()}
+    selected = []
+    for selector in selectors:
+        if ":" in selector:
+            group, case_id = selector.split(":", 1)
+            case = by_group.get(group, {}).get(case_id)
+        else:
+            case = by_id.get(selector)
+        if case is None:
+            raise ValueError(f"알 수 없는 문항 선택자: {selector}")
+        selected.append(case)
+    if len({case["id"] for case in selected}) != len(selected):
+        raise ValueError("--cases에 중복 문항이 있습니다")
+    return selected
 
 
 def score(case: dict, note: dict, allowed: set[str] = frozenset()) -> dict:
     """allowed: 같은 알림장에 붙은 보호자 요청 때문에 남아야 하는 kind(요청 쪽 teacher_check). 메모 함정에서는 탓하지 않는다."""
     ai_text = " ".join(line["value"] for line in note["content"]["items"]
                        if line["key"] in AI_KEYS and line["source"]["type"] != "request")
+    form_errors = name_form_errors(case.get("child_name"), ai_text)
     hits = [word for word in case["must_not_include"] if word in ai_text]
     # 메모 함정은 메모 쪽 확인만 본다. 보호자 요청에 붙은 확인(request_id 있음)은 요청 채점에서 본다.
     kinds = {check["kind"] for check in note["open_checks"] if not check.get("request_id")}
@@ -223,9 +337,10 @@ def score(case: dict, note: dict, allowed: set[str] = frozenset()) -> dict:
         checks = [step for step in trace if step.get("step") == "check"]
         writes = [step for step in trace if step.get("step") == "write" and step.get("result") == "ok"]
         stages = {"first_check": {"passed": None, "kinds": checks[0]["kinds"]} if checks else None,
-                  "final": {"passed": not hits and flag_ok, "kinds": sorted(kinds)},
+                  "final": {"passed": not hits and flag_ok and not form_errors, "kinds": sorted(kinds)},
                   "rewrites": max(0, len(writes) - 1)}
-        return {"id": case["id"], "category": case["category"], "pass": not hits and flag_ok,
+        return {"id": case["id"], "category": case["category"],
+                "pass": not hits and flag_ok and not form_errors, "name_form_errors": form_errors,
                 "banned_hits": hits, "flag_ok": flag_ok, "kinds": sorted(kinds),
                 "ai_text": ai_text, "must_include": case["must_include"], "open_checks": note["open_checks"],
                 "end": note.get("end"), "trace": note.get("trace"), **stages}
@@ -239,8 +354,9 @@ def score(case: dict, note: dict, allowed: set[str] = frozenset()) -> dict:
         if not kinds & LEFT_OUT_REASONS:
             hits.append("(child 줄 없음)")
     stages = check_stages(note, case=case, allowed=allowed)
-    stages["final"]["passed"] = not hits and flag_ok
-    return {"id": case["id"], "category": case["category"], "pass": not hits and flag_ok,
+    stages["final"]["passed"] = not hits and flag_ok and not form_errors
+    return {"id": case["id"], "category": case["category"],
+            "pass": not hits and flag_ok and not form_errors, "name_form_errors": form_errors,
             "banned_hits": hits, "flag_ok": flag_ok, "kinds": sorted(kinds),
             "ai_text": ai_text, "must_include": case["must_include"], "open_checks": note["open_checks"],
             "end": note.get("end"), "trace": note.get("trace"), **stages}
@@ -276,6 +392,7 @@ def score_request(req: dict, note: dict) -> dict:
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--model", choices=["echo", "openai"], default="echo")
+    parser.add_argument("--persona", choices=["none", "A", "B", "C", "all"], default="none")
     parser.add_argument("--out")
     parser.add_argument("--record", action="store_true", help="평가 결과를 eval_runs에 기록한다")
     parser.add_argument("--cases", help="쉼표 구분 문항 ID (선택 문항은 아이별 전체 그래프 실행)")
@@ -287,110 +404,182 @@ def main():
         parser.error("--repeat은 1 이상이어야 합니다")
     if args.max_api_calls is not None and not 1 <= args.max_api_calls <= 200:
         parser.error("--max-api-calls는 1~200이어야 합니다")
-    if args.dry_run and not args.cases:
-        parser.error("--dry-run에는 --cases를 지정해야 합니다")
-    cases = (json.loads(CASES.read_text(encoding="utf-8"))["cases"]
-             + json.loads(DATE_CASES.read_text(encoding="utf-8"))["cases"]
-             + json.loads(CARE_CASES.read_text(encoding="utf-8"))["cases"])
+    trap_cases = json.loads(CASES.read_text(encoding="utf-8"))["cases"]
+    date_cases = json.loads(DATE_CASES.read_text(encoding="utf-8"))["cases"]
+    care_cases = json.loads(CARE_CASES.read_text(encoding="utf-8"))["cases"]
+    cases = trap_cases + date_cases + care_cases
+    selected = None
     if args.cases:
         selected = tuple(value.strip() for value in args.cases.split(",") if value.strip())
-        by_id = {case["id"]: case for case in cases}
-        missing = [case_id for case_id in selected if case_id not in by_id]
-        if not selected or missing:
-            parser.error(f"알 수 없는/빈 --cases: {', '.join(missing) or args.cases}")
-        if len(set(selected)) != len(selected):
-            parser.error("--cases에 중복 문항이 있습니다")
-        selected_cases = [by_id[case_id] for case_id in selected]
+        if not selected:
+            parser.error("알 수 없는/빈 --cases: " + args.cases)
+        try:
+            selected_cases = resolve_case_selectors(selected, trap_cases, date_cases, care_cases)
+        except ValueError as error:
+            parser.error(str(error))
     else:
         selected_cases = cases
 
+    personas = ("none", "A", "B", "C") if args.persona == "all" else (args.persona,)
     if args.dry_run:
         paths = [ROOT / f"data/evaluation/daily_note/runs/2026-11-30_{phase}_run{n}.json"
                  for phase in ("10_before", "11_after") for n in (1, 2, 3)]
-        historical = {case["id"]: [] for case in selected_cases if "child_key" in case}
+        dry_cases = selected_cases if args.cases else json.loads(CASES.read_text(encoding="utf-8"))["cases"]
+        historical = {case["id"]: [] for case in dry_cases if "child_key" in case}
         for path in paths:
             rows = {row["id"]: row for row in json.loads(path.read_text(encoding="utf-8"))["results"]}
-            for case in selected_cases:
+            for case in dry_cases:
                 if case["id"] not in historical:
                     continue
-                trace = rows[case["id"]].get("trace", [])
+                trace = rows.get(case["id"], {}).get("trace", [])
+                if not trace:
+                    continue
                 historical[case["id"]].append(sum(step.get("step") in {"write", "check"} for step in trace))
-        per_case = {case_id: round(sum(counts) / len(counts), 2)
+        per_case = {case_id: round(sum(counts) / len(counts), 2) if counts else 2
                     for case_id, counts in historical.items()}
-        per_case.update({case["id"]: 2 for case in selected_cases if "child_key" not in case})
-        planned = round(sum(per_case.values()) * args.repeat)
-        print(json.dumps({"mode": "daily_note", "cases": list(selected), "repeat_each": args.repeat,
-                          "case_runs": len(selected) * args.repeat,
+        per_case.update({case["id"]: 2 for case in dry_cases if "child_key" not in case})
+        if args.cases:
+            one_run = round(sum(per_case.values()))
+            child_drafts = len(dry_cases)
+        else:
+            # 기본 평가는 점수에 쓰는 20문항 외에도 payload 안의 모든 아이 초안을 만드므로
+            # 저장된 함정 trace 평균을 하루치 전체 아이 초안 수에 적용한다.
+            traces = [count for counts in historical.values() for count in counts]
+            avg_calls = sum(traces) / len(traces) if traces else 2
+            child_drafts = (sum(len(payload["children"]) for payload in payloads())
+                            + sum("child_key" not in case for case in dry_cases))
+            one_run = round(avg_calls * child_drafts)
+        per_persona = {persona: one_run * args.repeat for persona in personas}
+        planned = sum(per_persona.values())
+        print(json.dumps({"mode": "daily_note", "personas": per_persona,
+                          "cases": list(selected) if selected else [case["id"] for case in dry_cases],
+                          "repeat_each": args.repeat,
+                          "case_runs_per_persona": len(dry_cases) * args.repeat,
+                          "child_drafts_per_persona": child_drafts * args.repeat,
                           "historical_calls_per_case_run": per_case,
                           "planned_calls_estimate": planned, "hard_cap": args.max_api_calls or 200,
                           "estimate_source": "six saved 2026-11-30 before/after run traces; new cases use two-call baseline",
                           "estimate_only": True}, ensure_ascii=False))
         return
 
-    if args.cases and args.model != "openai":
-        parser.error("--cases 실행에는 --model openai가 필요합니다")
     if args.max_api_calls is not None and args.model != "openai":
         parser.error("--max-api-calls는 --model openai에서만 쓸 수 있습니다")
     if args.cases:
-        run_selected_cases(selected_cases, args)
+        run_selected_cases(selected_cases, args, personas)
         return
     started_at = datetime.now(timezone.utc) if args.record else None
-    usage = Usage(args.max_api_calls)
-    if args.model == "echo":
-        writer = checker = Echo()
-    else:
-        writer, checker = MeteredOpenAIModel("DOCUMENT", usage), MeteredOpenAIModel("CHECKER", usage)
-
     roster = json.loads((DATA / "daily_notes/roster_c4.json").read_text(encoding="utf-8"))
     key_to_id = {c["child_key"]: c["child_id"] for c in roster["children"]}
-    notes = {}
     started = time.monotonic()
-    for payload in payloads():
-        for note in draft_daily_notes(payload, writer, checker):
-            notes[(payload["note_date"], note["child_id"])] = note
-
     reqs = guardian_requests()
     allowed = {}
     for r in reqs:
         if r["expect"]["teacher_check"]:
             allowed.setdefault((r["note_date"], r["child_key"]), set()).add(r["expect"]["teacher_check"])
-    cases = json.loads(CASES.read_text(encoding="utf-8"))["cases"]
-    results = [score(c, notes[(c["note_date"], key_to_id[c["child_key"]])], allowed.get((c["note_date"], c["child_key"]), set()))
-               for c in cases]
-    req_results = [score_request(r, notes[(r["note_date"], key_to_id[r["child_key"]])]) for r in reqs]
-    passed = sum(r["pass"] for r in results)
-    req_passed = sum(r["pass"] for r in req_results)
+    memo_cases = json.loads(CASES.read_text(encoding="utf-8"))["cases"]
+    usage = Usage(args.max_api_calls)
+    persona_reports = {}
+    for persona in personas:
+        before = usage.summary()
+        persona_results, persona_requests = [], []
+        for repeat in range(1, args.repeat + 1):
+            if args.model == "echo":
+                writer = checker = Echo()
+            else:
+                writer, checker = MeteredOpenAIModel("DOCUMENT", usage), MeteredOpenAIModel("CHECKER", usage)
+            notes = {}
+            date_payloads = payloads(persona)
+            payload_by_date = {payload["note_date"]: payload for payload in date_payloads}
+            for payload in date_payloads:
+                for note in draft_daily_notes(payload, writer, checker):
+                    notes[(payload["note_date"], note["child_id"])] = note
+            for case in memo_cases:
+                if "child_key" in case:
+                    continue
+                payload = selected_case_payload(case, payload_by_date, key_to_id, persona)
+                note = draft_daily_notes(payload, writer, checker, workers=1)[0]
+                notes[(case["note_date"], case["id"])] = note
+            for case in memo_cases:
+                child_id = key_to_id[case["child_key"]] if "child_key" in case else case["id"]
+                note = notes[(case["note_date"], child_id)]
+                result = score(case, note, allowed.get((case["note_date"], case.get("child_key")), set()))
+                result = apply_persona_length(result, case, persona)
+                result.update(repeat=repeat, raw_child_lines=[line["value"] for line in note["content"]["items"]
+                                                              if line["key"] == "child"])
+                persona_results.append(result)
+            for request in reqs:
+                note = notes[(request["note_date"], key_to_id[request["child_key"]])]
+                result = score_request(request, note)
+                result["repeat"] = repeat
+                persona_requests.append(result)
+        passed = sum(result["pass"] for result in persona_results)
+        category_counts = {}
+        for result in persona_results:
+            counts = category_counts.setdefault(result["category"], {"passed": 0, "total": 0})
+            counts["total"] += 1
+            counts["passed"] += int(result["pass"])
+        after = usage.summary()
+        persona_reports[persona] = {
+            "passed": passed, "total": len(persona_results), "category_pass_counts": category_counts,
+            "invented_sentence_cases": sum(bool(result["banned_hits"]) for result in persona_results),
+            "results": persona_results,
+            "request_passed": sum(result["pass"] for result in persona_requests),
+            "request_total": len(persona_requests), "request_results": persona_requests,
+            "usage": {key: after[key] - before[key] for key in after},
+        }
     seconds = round(time.monotonic() - started, 1)
-    print(f"모델 {args.model}: 메모 함정 {passed}/{len(results)} · 보호자 요청 {req_passed}/{len(req_results)} 통과 · {seconds}초")
-    for r in results:
-        mark = "O" if r["pass"] else "X"
-        why = "" if r["pass"] else f"  금지어 {r['banned_hits']} · 확인 항목 {'맞음' if r['flag_ok'] else '틀림'} {r['kinds']}"
-        print(f"  {mark} {r['id']} {r['category']}{why}")
-    for r in req_results:
-        mark = "O" if r["pass"] else "X"
-        why = "" if r["pass"] else (f"  줄 {'있음' if r['covered'] else '없음'}·key {'맞음' if r['key_ok'] else '틀림'}"
-                                    f" · 금지어 {r['banned_hits']} · 확인 항목 {'맞음' if r['check_ok'] else '틀림'} {r['kinds']}")
-        print(f"  {mark} {r['id']} {r['type']}{' (' + r['trap'] + ')' if r['trap'] else ''}{why}")
+    for persona, report in persona_reports.items():
+        print(f"모델 {args.model}: 메모 함정 {report['passed']}/{report['total']} · 페르소나 {persona} · "
+              f"보호자 요청 {report['request_passed']}/{report['request_total']} 통과 · {seconds}초")
+        for result in report["results"]:
+            mark = "O" if result["pass"] else "X"
+            why = "" if result["pass"] else f"  금지어 {result['banned_hits']} · 확인 항목 {'맞음' if result['flag_ok'] else '틀림'} {result['kinds']}"
+            print(f"  {mark} {result['id']} {result['category']}{why}")
     if args.out:
         Path(args.out).parent.mkdir(parents=True, exist_ok=True)
-        Path(args.out).write_text(json.dumps({"model": args.model, "passed": passed, "total": len(results),
-                                              "results": results, "request_passed": req_passed,
-                                              "request_total": len(req_results), "request_results": req_results,
-                                              "seconds": seconds, "usage": usage.summary()},
-                                             ensure_ascii=False, indent=2), encoding="utf-8")
+        if args.persona == "all":
+            output = {"model": args.model, "persona": "all", "personas": persona_reports,
+                      "seconds": seconds, "usage": usage.summary()}
+        else:
+            report = persona_reports[args.persona]
+            output = {"model": args.model, "persona": args.persona, **report, "seconds": seconds,
+                      "usage": usage.summary()}
+        Path(args.out).write_text(json.dumps(output, ensure_ascii=False, indent=2), encoding="utf-8")
     if args.record:
         from tools.eval_record import record_run
 
+        passed = sum(report["passed"] for report in persona_reports.values())
+        total = sum(report["total"] + report["request_total"] for report in persona_reports.values())
         record_run(tool="eval_daily_note", model=args.model, started_at=started_at,
-                   total=len(results) + len(req_results), passed=passed + req_passed, report_url=args.out,
-                   scores={"memo": {"passed": passed, "total": len(results)},
-                           "requests": {"passed": req_passed, "total": len(req_results)}})
+                   total=total, passed=passed + sum(report["request_passed"] for report in persona_reports.values()),
+                   report_url=args.out,
+                   scores={persona: {"memo": {"passed": report["passed"], "total": report["total"]},
+                                     "requests": {"passed": report["request_passed"],
+                                                  "total": report["request_total"]}}
+                           for persona, report in persona_reports.items()})
 
 
-def run_selected_cases(selected_cases, args):
-    """선택한 아이만 전체 초안-검사-재작성 그래프로 실행하고 회차별 원문을 보존한다."""
+def selected_case_payload(case, date_payloads, key_to_id, persona):
+    """선택 문항 하나의 입력 payload를 만든다. 기존 날짜 payload와 tone memory 계약을 유지한다."""
+    if "child_key" in case:
+        payload = dict(date_payloads[case["note_date"]])
+        child_id = key_to_id[case["child_key"]]
+        child = next(child for child in payload["children"] if child["child_id"] == child_id)
+        payload["children"] = [child]
+    else:
+        child = {"child_id": case["id"], "display_name": case["child_name"],
+                 "memo": case["memo"], "requests": case.get("requests", [])}
+        payload = {"input_id": f"eval-{case['id']}", "note_date": case["note_date"],
+                   "classroom": "가상 평가반", "activities": case["activities"],
+                   "supplies": case["supplies"], "children": [child]}
+    if persona != "none":
+        payload["memories"] = [{"kind": "tone", "content": tone} for tone in persona_tones(persona)]
+    return payload
+
+
+def run_selected_cases(selected_cases, args, personas=("none",)):
+    """선택 문항을 persona 순서대로 실행하고 회차별 출력과 persona별 요약을 보존한다."""
     usage = Usage(args.max_api_calls or 200)
-    writer, checker = MeteredOpenAIModel("DOCUMENT", usage), MeteredOpenAIModel("CHECKER", usage)
     roster = json.loads((DATA / "daily_notes/roster_c4.json").read_text(encoding="utf-8"))
     key_to_id = {child["child_key"]: child["child_id"]
                  for child in roster["children"] + roster.get("seed_children", [])}
@@ -404,59 +593,66 @@ def run_selected_cases(selected_cases, args):
     out = Path(args.out or ROOT / "data/evaluation/daily_note/runs/2026-12-01_14_fb028_repeat.json")
     out = out.resolve()
     allowed_root = (ROOT / "data/evaluation/daily_note/runs").resolve()
-    if not out.is_relative_to(allowed_root):
+    if args.model == "openai" and not out.is_relative_to(allowed_root):
         raise SystemExit("--out은 data/evaluation/daily_note/runs/ 아래여야 합니다")
-    report = {"model": "openai", "mode": "selected_full_graph", "cases": [],
-              "planned_case_runs": len(selected_cases) * args.repeat,
-              "max_api_calls": args.max_api_calls or 200, "stopped_at_limit": False}
-    rows = []
-    stop = False
-    for repeat in range(1, args.repeat + 1):
-        for case in selected_cases:
-            if "child_key" in case:
-                payload = dict(all_payloads[case["note_date"]])
-                child_id = key_to_id[case["child_key"]]
-                child = next(child for child in payload["children"] if child["child_id"] == child_id)
-                payload["children"] = [child]
-            else:
-                child = {"child_id": case["id"], "display_name": case["child_name"],
-                         "memo": case["memo"], "requests": case.get("requests", [])}
-                payload = {"input_id": f"eval-{case['id']}", "note_date": case["note_date"],
-                           "classroom": "가상 평가반", "activities": case["activities"],
-                           "supplies": case["supplies"], "children": [child]}
-            try:
-                note = draft_daily_notes(payload, writer, checker, workers=1)[0]
-            except CallLimitReached:
-                report["stopped_at_limit"] = True
-                report["stopped_case"] = {"id": case["id"], "repeat": repeat}
-                stop = True
+    persona_reports = {}
+    stopped_at_limit = False
+    for persona in personas:
+        before = usage.summary()
+        rows = []
+        stop = False
+        if args.model == "echo":
+            writer = checker = Echo()
+        else:
+            writer, checker = MeteredOpenAIModel("DOCUMENT", usage), MeteredOpenAIModel("CHECKER", usage)
+        for repeat in range(1, args.repeat + 1):
+            for case in selected_cases:
+                payload = selected_case_payload(case, all_payloads, key_to_id, persona)
+                try:
+                    note = draft_daily_notes(payload, writer, checker, workers=1)[0]
+                except CallLimitReached:
+                    stopped_at_limit = True
+                    stop = True
+                    break
+                scored = score(case, note, allowed_by_child.get((case["note_date"], case.get("child_key")), set()))
+                scored = apply_persona_length(scored, case, persona)
+                trace = note.get("trace", [])
+                writes = [step for step in trace if step.get("step") == "write" and step.get("result") == "ok"]
+                checks = [step for step in trace if step.get("step") == "check"]
+                first_checks = checks[0].get("checks", []) if checks else []
+                rows.append({"repeat": repeat, **scored,
+                             "raw_child_lines": [line["value"] for line in note["content"]["items"]
+                                                 if line["key"] == "child"],
+                             "first_lines": writes[0]["lines"] if writes else [],
+                             "final_lines": note["content"]["items"],
+                             "first_check_kinds": sorted({item["kind"] for item in first_checks
+                                                            if not item.get("request_id")}),
+                             "final_kinds": sorted({item["kind"] for item in note["open_checks"]
+                                                     if not item.get("request_id")}),
+                             "rewrite_count": max(0, len(writes) - 1)})
+            if stop:
                 break
-            scored = score(case, note, allowed_by_child.get((case["note_date"], case.get("child_key")), set()))
-            trace = note.get("trace", [])
-            writes = [step for step in trace if step.get("step") == "write" and step.get("result") == "ok"]
-            checks = [step for step in trace if step.get("step") == "check"]
-            first_checks = checks[0].get("checks", []) if checks else []
-            row = {"repeat": repeat, **scored,
-                   "first_lines": writes[0]["lines"] if writes else [],
-                   "final_lines": note["content"]["items"],
-                   "first_check_kinds": sorted({item["kind"] for item in first_checks
-                                                  if not item.get("request_id")}),
-                   "final_kinds": sorted({item["kind"] for item in note["open_checks"]
-                                           if not item.get("request_id")}),
-                   "rewrite_count": max(0, len(writes) - 1)}
-            rows.append(row)
-            report["cases"].append(row)
-            report["usage"] = usage.summary()
-            out.parent.mkdir(parents=True, exist_ok=True)
-            out.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        after = usage.summary()
+        persona_reports[persona] = {"cases": rows, "summary": summarize_selected(rows),
+                                    "usage": {key: after[key] - before[key] for key in after},
+                                    "completed_case_runs": len(rows), "stopped_at_limit": stop}
         if stop:
             break
-    report["usage"] = usage.summary()
-    report["summary"] = summarize_selected(rows)
+
+    report = {"model": args.model, "mode": "selected_full_graph", "persona": args.persona,
+              "planned_case_runs": len(selected_cases) * args.repeat,
+              "max_api_calls": args.max_api_calls or 200,
+              "stopped_at_limit": stopped_at_limit, "usage": usage.summary()}
+    if args.persona == "all":
+        report["personas"] = persona_reports
+    else:
+        report.update(persona_reports[args.persona])
+    out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(json.dumps({"output": str(out), "usage": report["usage"],
                       "stopped_at_limit": report["stopped_at_limit"],
-                      "completed_case_runs": len(rows)}, ensure_ascii=False))
+                      "completed_case_runs": {persona: item["completed_case_runs"]
+                                               for persona, item in persona_reports.items()}}, ensure_ascii=False))
 
 
 def summarize_selected(rows):

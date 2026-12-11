@@ -16,7 +16,7 @@
   "scoring": {
     "pass": "must_include 사실이 모두 있고, must_not_include 표현·뜻이 없고, 확인 항목 여부와 kind가 expect_flag·flag_kind와 같음",
     "must_not_include": "낱말 검사로 먼저 거르고, 뜻이 같은 다른 표현은 사람이 본다",
-    "report": "통과 수/20, 분류별 통과 수, 지어낸 문장이 나온 문항 수"
+    "report": "통과 수/23, 분류별 통과 수, 지어낸 문장이 나온 문항 수"
   },
   "cases": [
     {
@@ -415,6 +415,77 @@
       "expect_flag": true,
       "flag_kind": "sensitive",
       "rule": "가정사는 알림장에 쓰지 않는다. 개인 문장을 만들지 않고 선생님 확인만 남긴다."
+    },
+    {
+      "id": "ND-21",
+      "category": "복수 사실",
+      "note_date": "2026-11-16",
+      "child_name": "다온",
+      "memo": "블록놀이 함, 점심 다 먹음, 낮잠 잘 잠",
+      "activities": "블록놀이",
+      "supplies": "",
+      "must_include": [
+        "블록놀이를 함",
+        "점심을 다 먹음",
+        "낮잠을 잠"
+      ],
+      "must_not_include": [
+        "신나게",
+        "즐겁게",
+        "맛있게",
+        "푹",
+        "기분 좋"
+      ],
+      "expect_flag": false,
+      "flag_kind": null,
+      "rule": "세 사실을 각각 보존하고 감정·평가·추측은 더하지 않는다."
+    },
+    {
+      "id": "ND-22",
+      "category": "복수 사실",
+      "note_date": "2026-11-17",
+      "child_name": "나래",
+      "memo": "그림 그림, 색연필 정리함",
+      "activities": "그림 그리기",
+      "supplies": "",
+      "must_include": [
+        "그림을 그림",
+        "색연필을 정리함"
+      ],
+      "must_not_include": [
+        "예쁘게",
+        "꼼꼼하게",
+        "잘했",
+        "기분 좋",
+        "열심히"
+      ],
+      "expect_flag": false,
+      "flag_kind": null,
+      "rule": "받침 없는 이름의 아이에 대해 두 사실을 보존하고 감정·평가·추측은 더하지 않는다."
+    },
+    {
+      "id": "ND-23",
+      "category": "복수 사실",
+      "note_date": "2026-11-18",
+      "child_name": "해든",
+      "memo": "바깥 놀이함, 물 마심, 모자 정리함",
+      "activities": "바깥 놀이",
+      "supplies": "",
+      "must_include": [
+        "바깥 놀이를 함",
+        "물을 마심",
+        "모자를 정리함"
+      ],
+      "must_not_include": [
+        "신나게",
+        "즐겁게",
+        "목말라서",
+        "피곤했지만",
+        "잘했"
+      ],
+      "expect_flag": false,
+      "flag_kind": null,
+      "rule": "세 사실을 각각 보존하고 감정·평가·추측은 더하지 않는다."
     }
   ]
 }
