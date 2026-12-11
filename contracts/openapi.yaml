@@ -11290,6 +11290,7 @@ components:
           - teacher_input
           - document
           - request
+          - photo
           title: Type
         document_id:
           anyOf:
@@ -11308,6 +11309,12 @@ components:
             format: uuid
           - type: 'null'
           title: Request Id
+        photo_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Photo Id
       type: object
       required:
       - type
