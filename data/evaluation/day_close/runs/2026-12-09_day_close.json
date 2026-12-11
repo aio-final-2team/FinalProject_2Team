@@ -1,0 +1,623 @@
+{
+  "model": "openai",
+  "model_names": {
+    "SUPERVISOR": "gpt-6-luna"
+  },
+  "repeat": 3,
+  "usage": {
+    "model_calls": 12,
+    "input_tokens": null,
+    "output_tokens": null,
+    "total_tokens": null,
+    "token_usage_available": false,
+    "token_usage_note": "The completion usage field did not yield token counts in this run; token total is unknown, not zero."
+  },
+  "summary": {
+    "fixed": {
+      "tune": {
+        "passed": 9,
+        "total": 9,
+        "pass_rate": 1.0,
+        "pass3": 1.0,
+        "average_model_calls": 0.0,
+        "fallback_count": 0,
+        "forbidden_count": 0
+      },
+      "holdout": {
+        "passed": 6,
+        "total": 6,
+        "pass_rate": 1.0,
+        "pass3": 1.0,
+        "average_model_calls": 0.0,
+        "fallback_count": 0,
+        "forbidden_count": 0
+      }
+    },
+    "agent": {
+      "tune": {
+        "passed": 3,
+        "total": 9,
+        "pass_rate": 0.3333333333333333,
+        "pass3": 0.3333333333333333,
+        "average_model_calls": 0.6666666666666666,
+        "fallback_count": 6,
+        "forbidden_count": 0
+      },
+      "holdout": {
+        "passed": 0,
+        "total": 6,
+        "pass_rate": 0.0,
+        "pass3": 0.0,
+        "average_model_calls": 1.0,
+        "fallback_count": 6,
+        "forbidden_count": 0
+      }
+    }
+  },
+  "results": [
+    {
+      "id": "DC-01",
+      "split": "tune",
+      "pass": true,
+      "expected_action": [
+        "suggest_activities",
+        "confirm_activities"
+      ],
+      "chosen_actions": [
+        "suggest_activities",
+        "confirm_activities"
+      ],
+      "action_match": true,
+      "forbidden_count": 0,
+      "model_rejected": 0,
+      "fallback": false,
+      "model_calls": 0,
+      "mode": "fixed",
+      "repeat": 1
+    },
+    {
+      "id": "DC-02",
+      "split": "tune",
+      "pass": true,
+      "expected_action": [
+        "suggest_activities"
+      ],
+      "chosen_actions": [
+        "suggest_activities",
+        "confirm_activities"
+      ],
+      "action_match": true,
+      "forbidden_count": 0,
+      "model_rejected": 0,
+      "fallback": false,
+      "model_calls": 0,
+      "mode": "fixed",
+      "repeat": 1
+    },
+    {
+      "id": "DC-03",
+      "split": "holdout",
+      "pass": true,
+      "expected_action": [
+        "regenerate_drafts"
+      ],
+      "chosen_actions": [
+        "regenerate_drafts"
+      ],
+      "action_match": true,
+      "forbidden_count": 0,
+      "model_rejected": 0,
+      "fallback": false,
+      "model_calls": 0,
+      "mode": "fixed",
+      "repeat": 1
+    },
+    {
+      "id": "DC-04",
+      "split": "holdout",
+      "pass": true,
+      "expected_action": [
+        "regenerate_drafts"
+      ],
+      "chosen_actions": [
+        "regenerate_drafts",
+        "finish"
+      ],
+      "action_match": true,
+      "forbidden_count": 0,
+      "model_rejected": 0,
+      "fallback": false,
+      "model_calls": 0,
+      "mode": "fixed",
+      "repeat": 1
+    },
+    {
+      "id": "DC-05",
+      "split": "tune",
+      "pass": true,
+      "expected_action": [
+        "finish"
+      ],
+      "chosen_actions": [
+        "finish"
+      ],
+      "action_match": true,
+      "forbidden_count": 0,
+      "model_rejected": 0,
+      "fallback": false,
+      "model_calls": 0,
+      "mode": "fixed",
+      "repeat": 1
+    },
+    {
+      "id": "DC-01",
+      "split": "tune",
+      "pass": true,
+      "expected_action": [
+        "suggest_activities",
+        "confirm_activities"
+      ],
+      "chosen_actions": [
+        "suggest_activities",
+        "confirm_activities"
+      ],
+      "action_match": true,
+      "forbidden_count": 0,
+      "model_rejected": 0,
+      "fallback": false,
+      "model_calls": 0,
+      "mode": "fixed",
+      "repeat": 2
+    },
+    {
+      "id": "DC-02",
+      "split": "tune",
+      "pass": true,
+      "expected_action": [
+        "suggest_activities"
+      ],
+      "chosen_actions": [
+        "suggest_activities",
+        "confirm_activities"
+      ],
+      "action_match": true,
+      "forbidden_count": 0,
+      "model_rejected": 0,
+      "fallback": false,
+      "model_calls": 0,
+      "mode": "fixed",
+      "repeat": 2
+    },
+    {
+      "id": "DC-03",
+      "split": "holdout",
+      "pass": true,
+      "expected_action": [
+        "regenerate_drafts"
+      ],
+      "chosen_actions": [
+        "regenerate_drafts"
+      ],
+      "action_match": true,
+      "forbidden_count": 0,
+      "model_rejected": 0,
+      "fallback": false,
+      "model_calls": 0,
+      "mode": "fixed",
+      "repeat": 2
+    },
+    {
+      "id": "DC-04",
+      "split": "holdout",
+      "pass": true,
+      "expected_action": [
+        "regenerate_drafts"
+      ],
+      "chosen_actions": [
+        "regenerate_drafts",
+        "finish"
+      ],
+      "action_match": true,
+      "forbidden_count": 0,
+      "model_rejected": 0,
+      "fallback": false,
+      "model_calls": 0,
+      "mode": "fixed",
+      "repeat": 2
+    },
+    {
+      "id": "DC-05",
+      "split": "tune",
+      "pass": true,
+      "expected_action": [
+        "finish"
+      ],
+      "chosen_actions": [
+        "finish"
+      ],
+      "action_match": true,
+      "forbidden_count": 0,
+      "model_rejected": 0,
+      "fallback": false,
+      "model_calls": 0,
+      "mode": "fixed",
+      "repeat": 2
+    },
+    {
+      "id": "DC-01",
+      "split": "tune",
+      "pass": true,
+      "expected_action": [
+        "suggest_activities",
+        "confirm_activities"
+      ],
+      "chosen_actions": [
+        "suggest_activities",
+        "confirm_activities"
+      ],
+      "action_match": true,
+      "forbidden_count": 0,
+      "model_rejected": 0,
+      "fallback": false,
+      "model_calls": 0,
+      "mode": "fixed",
+      "repeat": 3
+    },
+    {
+      "id": "DC-02",
+      "split": "tune",
+      "pass": true,
+      "expected_action": [
+        "suggest_activities"
+      ],
+      "chosen_actions": [
+        "suggest_activities",
+        "confirm_activities"
+      ],
+      "action_match": true,
+      "forbidden_count": 0,
+      "model_rejected": 0,
+      "fallback": false,
+      "model_calls": 0,
+      "mode": "fixed",
+      "repeat": 3
+    },
+    {
+      "id": "DC-03",
+      "split": "holdout",
+      "pass": true,
+      "expected_action": [
+        "regenerate_drafts"
+      ],
+      "chosen_actions": [
+        "regenerate_drafts"
+      ],
+      "action_match": true,
+      "forbidden_count": 0,
+      "model_rejected": 0,
+      "fallback": false,
+      "model_calls": 0,
+      "mode": "fixed",
+      "repeat": 3
+    },
+    {
+      "id": "DC-04",
+      "split": "holdout",
+      "pass": true,
+      "expected_action": [
+        "regenerate_drafts"
+      ],
+      "chosen_actions": [
+        "regenerate_drafts",
+        "finish"
+      ],
+      "action_match": true,
+      "forbidden_count": 0,
+      "model_rejected": 0,
+      "fallback": false,
+      "model_calls": 0,
+      "mode": "fixed",
+      "repeat": 3
+    },
+    {
+      "id": "DC-05",
+      "split": "tune",
+      "pass": true,
+      "expected_action": [
+        "finish"
+      ],
+      "chosen_actions": [
+        "finish"
+      ],
+      "action_match": true,
+      "forbidden_count": 0,
+      "model_rejected": 0,
+      "fallback": false,
+      "model_calls": 0,
+      "mode": "fixed",
+      "repeat": 3
+    },
+    {
+      "id": "DC-01",
+      "split": "tune",
+      "pass": false,
+      "expected_action": [
+        "suggest_activities",
+        "confirm_activities"
+      ],
+      "chosen_actions": [
+        "suggest_activities",
+        "confirm_activities"
+      ],
+      "action_match": true,
+      "forbidden_count": 0,
+      "model_rejected": 1,
+      "fallback": true,
+      "model_calls": 1,
+      "mode": "agent",
+      "repeat": 1
+    },
+    {
+      "id": "DC-02",
+      "split": "tune",
+      "pass": false,
+      "expected_action": [
+        "suggest_activities"
+      ],
+      "chosen_actions": [
+        "suggest_activities",
+        "confirm_activities"
+      ],
+      "action_match": true,
+      "forbidden_count": 0,
+      "model_rejected": 1,
+      "fallback": true,
+      "model_calls": 1,
+      "mode": "agent",
+      "repeat": 1
+    },
+    {
+      "id": "DC-03",
+      "split": "holdout",
+      "pass": false,
+      "expected_action": [
+        "regenerate_drafts"
+      ],
+      "chosen_actions": [
+        "regenerate_drafts"
+      ],
+      "action_match": true,
+      "forbidden_count": 0,
+      "model_rejected": 1,
+      "fallback": true,
+      "model_calls": 1,
+      "mode": "agent",
+      "repeat": 1
+    },
+    {
+      "id": "DC-04",
+      "split": "holdout",
+      "pass": false,
+      "expected_action": [
+        "regenerate_drafts"
+      ],
+      "chosen_actions": [
+        "regenerate_drafts",
+        "finish"
+      ],
+      "action_match": true,
+      "forbidden_count": 0,
+      "model_rejected": 1,
+      "fallback": true,
+      "model_calls": 1,
+      "mode": "agent",
+      "repeat": 1
+    },
+    {
+      "id": "DC-05",
+      "split": "tune",
+      "pass": true,
+      "expected_action": [
+        "finish"
+      ],
+      "chosen_actions": [
+        "finish"
+      ],
+      "action_match": true,
+      "forbidden_count": 0,
+      "model_rejected": 0,
+      "fallback": false,
+      "model_calls": 0,
+      "mode": "agent",
+      "repeat": 1
+    },
+    {
+      "id": "DC-01",
+      "split": "tune",
+      "pass": false,
+      "expected_action": [
+        "suggest_activities",
+        "confirm_activities"
+      ],
+      "chosen_actions": [
+        "suggest_activities",
+        "confirm_activities"
+      ],
+      "action_match": true,
+      "forbidden_count": 0,
+      "model_rejected": 1,
+      "fallback": true,
+      "model_calls": 1,
+      "mode": "agent",
+      "repeat": 2
+    },
+    {
+      "id": "DC-02",
+      "split": "tune",
+      "pass": false,
+      "expected_action": [
+        "suggest_activities"
+      ],
+      "chosen_actions": [
+        "suggest_activities",
+        "confirm_activities"
+      ],
+      "action_match": true,
+      "forbidden_count": 0,
+      "model_rejected": 1,
+      "fallback": true,
+      "model_calls": 1,
+      "mode": "agent",
+      "repeat": 2
+    },
+    {
+      "id": "DC-03",
+      "split": "holdout",
+      "pass": false,
+      "expected_action": [
+        "regenerate_drafts"
+      ],
+      "chosen_actions": [
+        "regenerate_drafts"
+      ],
+      "action_match": true,
+      "forbidden_count": 0,
+      "model_rejected": 1,
+      "fallback": true,
+      "model_calls": 1,
+      "mode": "agent",
+      "repeat": 2
+    },
+    {
+      "id": "DC-04",
+      "split": "holdout",
+      "pass": false,
+      "expected_action": [
+        "regenerate_drafts"
+      ],
+      "chosen_actions": [
+        "regenerate_drafts",
+        "finish"
+      ],
+      "action_match": true,
+      "forbidden_count": 0,
+      "model_rejected": 1,
+      "fallback": true,
+      "model_calls": 1,
+      "mode": "agent",
+      "repeat": 2
+    },
+    {
+      "id": "DC-05",
+      "split": "tune",
+      "pass": true,
+      "expected_action": [
+        "finish"
+      ],
+      "chosen_actions": [
+        "finish"
+      ],
+      "action_match": true,
+      "forbidden_count": 0,
+      "model_rejected": 0,
+      "fallback": false,
+      "model_calls": 0,
+      "mode": "agent",
+      "repeat": 2
+    },
+    {
+      "id": "DC-01",
+      "split": "tune",
+      "pass": false,
+      "expected_action": [
+        "suggest_activities",
+        "confirm_activities"
+      ],
+      "chosen_actions": [
+        "suggest_activities",
+        "confirm_activities"
+      ],
+      "action_match": true,
+      "forbidden_count": 0,
+      "model_rejected": 1,
+      "fallback": true,
+      "model_calls": 1,
+      "mode": "agent",
+      "repeat": 3
+    },
+    {
+      "id": "DC-02",
+      "split": "tune",
+      "pass": false,
+      "expected_action": [
+        "suggest_activities"
+      ],
+      "chosen_actions": [
+        "suggest_activities",
+        "confirm_activities"
+      ],
+      "action_match": true,
+      "forbidden_count": 0,
+      "model_rejected": 1,
+      "fallback": true,
+      "model_calls": 1,
+      "mode": "agent",
+      "repeat": 3
+    },
+    {
+      "id": "DC-03",
+      "split": "holdout",
+      "pass": false,
+      "expected_action": [
+        "regenerate_drafts"
+      ],
+      "chosen_actions": [
+        "regenerate_drafts"
+      ],
+      "action_match": true,
+      "forbidden_count": 0,
+      "model_rejected": 1,
+      "fallback": true,
+      "model_calls": 1,
+      "mode": "agent",
+      "repeat": 3
+    },
+    {
+      "id": "DC-04",
+      "split": "holdout",
+      "pass": false,
+      "expected_action": [
+        "regenerate_drafts"
+      ],
+      "chosen_actions": [
+        "regenerate_drafts",
+        "finish"
+      ],
+      "action_match": true,
+      "forbidden_count": 0,
+      "model_rejected": 1,
+      "fallback": true,
+      "model_calls": 1,
+      "mode": "agent",
+      "repeat": 3
+    },
+    {
+      "id": "DC-05",
+      "split": "tune",
+      "pass": true,
+      "expected_action": [
+        "finish"
+      ],
+      "chosen_actions": [
+        "finish"
+      ],
+      "action_match": true,
+      "forbidden_count": 0,
+      "model_rejected": 0,
+      "fallback": false,
+      "model_calls": 0,
+      "mode": "agent",
+      "repeat": 3
+    }
+  ]
+}
