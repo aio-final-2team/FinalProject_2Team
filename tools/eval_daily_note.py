@@ -95,6 +95,20 @@ def apply_persona_length(result: dict, case: dict, persona: str) -> dict:
     return result
 
 
+def eval_record_scores(persona_reports: dict, persona: str) -> dict:
+    """eval_runs.note는 단일 페르소나에서 레거시 점수 키를 유지한다."""
+    def score_pair(report):
+        return {"memo": {"passed": report["passed"], "total": report["total"]},
+                "requests": {"passed": report["request_passed"], "total": report["request_total"]}}
+
+    if persona == "all":
+        return {"personas": {name: score_pair(report) for name, report in persona_reports.items()}}
+    scores = score_pair(persona_reports[persona])
+    if persona != "none":
+        scores["persona"] = persona
+    return scores
+
+
 def rescore_saved_name_forms(report: dict) -> dict:
     """저장된 선택 평가를 이름 표기와 C 문장 수 규칙으로 오프라인 재채점한다."""
     all_cases = (json.loads(DATE_CASES.read_text(encoding="utf-8"))["cases"]
@@ -404,6 +418,8 @@ def main():
         parser.error("--repeat은 1 이상이어야 합니다")
     if args.max_api_calls is not None and not 1 <= args.max_api_calls <= 200:
         parser.error("--max-api-calls는 1~200이어야 합니다")
+    if args.cases and not args.out:
+        parser.error("--cases 실행에는 --out이 필요합니다")
     trap_cases = json.loads(CASES.read_text(encoding="utf-8"))["cases"]
     date_cases = json.loads(DATE_CASES.read_text(encoding="utf-8"))["cases"]
     care_cases = json.loads(CARE_CASES.read_text(encoding="utf-8"))["cases"]
@@ -553,10 +569,7 @@ def main():
         record_run(tool="eval_daily_note", model=args.model, started_at=started_at,
                    total=total, passed=passed + sum(report["request_passed"] for report in persona_reports.values()),
                    report_url=args.out,
-                   scores={persona: {"memo": {"passed": report["passed"], "total": report["total"]},
-                                     "requests": {"passed": report["request_passed"],
-                                                  "total": report["request_total"]}}
-                           for persona, report in persona_reports.items()})
+                   scores=eval_record_scores(persona_reports, args.persona))
 
 
 def selected_case_payload(case, date_payloads, key_to_id, persona):

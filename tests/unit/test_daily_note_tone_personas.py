@@ -51,7 +51,7 @@ def test_prompt_rule_ten_limits_persona_to_style_and_blocks_added_facts():
     prompt = (ROOT / "agents/prompts/documents.md").read_text(encoding="utf-8")
     rule = next(line for line in prompt.splitlines() if line.startswith("10."))
     assert all(term in rule for term in ("어미", "호칭", "이모티콘", "문장 길이", "문장 나누기"))
-    assert all(term in rule for term in ("또래보다", "왠일인지", "지켜볼게요", "가정에서도", "신나게"))
+    assert all(term in rule for term in ("또래보다", "웬일인지", "지켜볼게요", "가정에서도", "신나게"))
     assert "규칙 1~9" in rule
 
 
