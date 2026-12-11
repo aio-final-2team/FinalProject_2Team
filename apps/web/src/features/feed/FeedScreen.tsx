@@ -23,7 +23,7 @@ import { ClassCommunity } from "./ClassCommunity";
 
 type TabKey = "class" | "org" | "neighborhood" | "album" | "mine";
 const TABS: Record<Role, { key: TabKey; label: string }[]> = {
-  parent: [{ key: "class", label: "우리 반" }, { key: "org", label: "원 전체" }, ...(SHOW_OPTIONAL_FEATURES ? [{ key: "neighborhood" as const, label: "동네" }] : []), { key: "mine", label: "우리 아이" }],
+  parent: [{ key: "class", label: "우리 반" }, { key: "org", label: "원 소식" }, ...(SHOW_OPTIONAL_FEATURES ? [{ key: "neighborhood" as const, label: "동네" }] : []), { key: "mine", label: "아이 사진" }],
   teacher: [{ key: "org", label: "원 소식" }, { key: "album", label: "앨범" }],
   director: [{ key: "org", label: "원 소식" }, { key: "album", label: "앨범" }],
 };
@@ -95,8 +95,8 @@ export function FeedScreen({ role }: { role: Role }) {
       <ScreenTop
         audience={role === "parent" ? "parent" : "staff"}
         back={role === "teacher" ? { to: "/teacher/home", label: "홈" } : undefined}
-        title={role === "parent" ? "사진" : "원 소식"}
-        sub={role === "parent" ? "우리 반과 원의 소식, 우리 아이 사진을 볼 수 있어요" : "원 전체에 올라온 이야기와 사진이에요"}
+        title={role === "parent" ? "소식과 사진" : "원 소식"}
+        sub={role === "parent" ? "우리 반 이야기, 원 소식, 아이 사진을 모았어요" : "원 전체에 올라온 이야기와 사진이에요"}
         right={
           tab === "mine" || tab === "neighborhood" ? undefined : <button type="button" disabled={!lane} onClick={() => setCompose(true)} className="mr-1 inline-flex h-10 items-center gap-1.5 rounded-full bg-brand-fill px-4 text-callout font-semibold text-on-brand active:scale-95 disabled:opacity-50">
             <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M4 8a2 2 0 0 1 2-2h1.5l1.2-1.6A1 1 0 0 1 9.5 4h5a1 1 0 0 1 .8.4L16.5 6H18a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z" /><circle cx="12" cy="12.5" r="3.2" /></svg>
@@ -159,7 +159,7 @@ export function FeedScreen({ role }: { role: Role }) {
               ))}
             </div>
           ) : (
-            <StateView kind="empty" audience={audience} title="아직 올라온 소식이 없어요" sub="첫 글을 올려 보세요" />
+            <StateView kind="empty" audience={audience} title={role === "parent" ? (tab === "org" ? "아직 원 소식이 없어요" : "아직 우리 반 이야기가 없어요") : "아직 올라온 소식이 없어요"} sub={role === "parent" ? "새 글이 올라오면 여기에 보여요" : "첫 글을 올려 보세요"} />
           )}
         </QueryState>
         </>

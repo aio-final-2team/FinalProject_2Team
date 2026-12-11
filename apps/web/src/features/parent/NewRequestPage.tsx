@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { api, ApiError } from "@/api/client";
@@ -104,7 +104,14 @@ export function NewRequestPage() {
       /* 저장이 막혀도 이번 화면에서는 계속 쓸 수 있다 */
     }
   }, [type, care, done, text, child?.id, draftKey]);
-  useEffect(() => { setTimeout(() => end.current?.scrollIntoView({ block: "end", behavior: "smooth" }), 60); }, [type, done.length, ready]);
+  useEffect(() => {
+    if (!type || (done.length === 0 && !thread)) return;
+    const timer = window.setTimeout(() => {
+      const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      end.current?.scrollIntoView({ block: "end", behavior: reducedMotion ? "instant" : "smooth" });
+    }, 60);
+    return () => window.clearTimeout(timer);
+  }, [type, done.length, thread]);
 
   const answer = (value: string) => {
     if (!current) return;
@@ -186,13 +193,19 @@ export function NewRequestPage() {
           <>
             <Mine>{TYPE_LABEL[type]}</Mine>
             <BuddyLine live={!ASKS[type] && !thread && !create.isPending}>{GUIDE[type]}</BuddyLine>
-            {/* 보낸 뒤에는 마지막 '남길 말'이 아래 대화의 첫 말풍선과 같으므로 한 번만 보인다 */}
-            {(ASKS[type] ? asks : []).filter((a) => done.includes(a.key) && !(thread && a.key === "body")).map((a) => (
-              <Fragment key={a.key}>
-                <BuddyLine>{a.q}</BuddyLine>
-                <Mine>{shown(a.key)}</Mine>
-              </Fragment>
-            ))}
+            {/* 앞선 질문은 접어서 현재 할 일과 보내기 확인이 한 화면에 들어오게 한다. */}
+            {ASKS[type] && done.length > 0 && !thread && (
+              <details className="ml-[60px] rounded-2xl border border-sep bg-card px-3.5 py-2.5 text-footnote">
+                <summary className="cursor-pointer font-semibold text-ink2">지금까지 적은 내용 {done.length}개 보기</summary>
+                <dl className="mt-3 grid gap-2 border-t border-sep pt-3">
+                  {asks.filter((a) => done.includes(a.key)).map((a) => (
+                    <div key={a.key} className="grid grid-cols-[92px_1fr] gap-2">
+                      <dt className="text-ink2">{a.q}</dt><dd className="font-semibold">{shown(a.key)}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </details>
+            )}
             {current && ASKS[type] && <BuddyLine live>{current.q}</BuddyLine>}
             {current?.key === "who" && <Quick items={[...guardians.map((g) => [g.id, g.display_name] as [string, string]), ["", "다른 분이 와요"]]} onPick={(id) => { const g = guardians.find((x) => x.id === id); pickGuardian(g?.id, g?.display_name); }} />}
             {current?.quick && <Quick items={current.quick.map((q) => [q, q])} onPick={answer} />}
@@ -210,6 +223,7 @@ export function NewRequestPage() {
                       </div>
                     ))}
                   </dl>
+                  <p className="mt-3 border-t border-sep pt-2 text-footnote">{text}</p>
                 </BuddyLine>
                 <Quick items={[["send", "이대로 보내기"], ["again", "다시 쓰기"]]} onPick={(v) => (v === "send" ? send(text) : setDone([]))} />
               </>
@@ -221,7 +235,7 @@ export function NewRequestPage() {
         {create.isPending && <BuddyThinking label="선생님께 보내고 있어요" />}
         {thread && <RequestThread requestId={thread} embedded onNew={restart} />}
         {err && <p role="alert" className="ml-[60px] text-footnote font-medium text-danger">{err}</p>}
-        <div ref={end} />
+        <div ref={end} className="scroll-mb-[calc(150px+env(safe-area-inset-bottom))] lg:scroll-mb-28" />
       </div>
 
       {/* 아래 고정 입력창. 고를 차례(종류·보호자)나 확인 카드일 때는 잠근다. 보낸 뒤에는 그 요청의 입력창(RequestThread)이 대신한다 */}

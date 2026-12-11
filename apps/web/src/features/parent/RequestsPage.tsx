@@ -9,56 +9,39 @@ import { term } from "@/domain/wording";
 import { fmtDate } from "@/domain/datetime";
 import { isClosed, statusTone } from "./parts";
 
-/** 요청 탭에 모으는 종류. 투약·귀가는 홈의 오늘 하원·투약 칸에서 본다(12/03 성주 3.B) */
+/** 문의·상담·민원은 요청 탭, 투약·귀가는 홈의 오늘 확인할 일에서 본다. */
 const KINDS = [["inquiry", "문의", "inquiry"], ["consultation", "상담", "consult"], ["complaint", "민원", "complaint"]] as const;
 const ICON: Record<string, string> = Object.fromEntries(KINDS.map(([t, , i]) => [t, i]));
 const DONE_OPEN = "yuchion.parent.requests.doneOpen";
 const readOpen = () => { try { return localStorage.getItem(DONE_OPEN) === "1"; } catch { return false; } };
 
 /**
- * P-02 요청 탭: 가이드 + 지금 어디까지 왔는지(12/03 시안 X).
- * 유치온 친구 안내 → 이렇게 진행돼요(3단계) → 진행 중 → 끝난 요청(접기). 실제 대화·보내기는 유치온 친구에서 한다.
+ * P-02 요청 탭: 진행 상황을 먼저 보여 주고, 새 요청은 유치온 친구로 연다.
  */
 export function RequestsPage() {
   const q = useMyRequests();
   const items = (q.data?.items ?? []).filter((r) => r.type in ICON);
-  const open = items.filter((r) => !isClosed(r.status));
-  const done = items.filter((r) => isClosed(r.status));
+  const [filter, setFilter] = useState<string>("all");
+  const visible = filter === "all" ? items : items.filter((r) => r.type === filter);
+  const open = visible.filter((r) => !isClosed(r.status));
+  const done = visible.filter((r) => isClosed(r.status));
   const [doneOpen, setDoneOpen] = useState(readOpen);
   const toggle = () => setDoneOpen((v) => { try { localStorage.setItem(DONE_OPEN, v ? "0" : "1"); } catch { /* 저장 안 돼도 화면은 그대로 */ } return !v; });
 
   return (
     <div className="mx-auto max-w-[680px] px-4 pb-8">
-      <ScreenTop audience="parent" title="요청" sub={q.data ? `진행 중 ${open.length} · 끝난 요청 ${done.length}` : " "} />
-      <div className="mb-4" />
-
-      <section aria-label="유치온 친구 안내" className="flex items-center gap-3 rounded-2xl bg-card p-4 shadow-card">
-        <Buddy face="guide" className="size-14 shrink-0" />
-        <div className="min-w-0">
-          <b className="block font-display text-headline">유치온 친구에게 말하면 돼요</b>
-          <p className="mt-0.5 text-footnote text-ink2">종류를 고르거나 그냥 말해도 선생님께 전해 드려요.</p>
-          <div className="mt-2.5 flex flex-wrap gap-1.5">
-            {KINDS.map(([t, label]) => (
-              <Link key={t} to={`/parent/requests/new?type=${t}`} className="inline-flex h-9 items-center rounded-md bg-fill px-3 text-footnote font-bold text-ink active:scale-[.97]">{label}</Link>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      <section aria-label="이렇게 진행돼요" className="mt-3 rounded-2xl bg-card px-4 pb-1 pt-3.5 shadow-card">
-        <h2 className="font-display text-callout font-bold">이렇게 진행돼요</h2>
-        <ol>
-          {[["유치온 친구에게 말해요", "문의·상담·민원 모두 대화로 보내요"], ["선생님이 확인해요", "선생님이 보고 답을 준비해요"], ["답을 받아요", "민원은 답을 보고 ‘확인했어요’를 눌러 주세요"]].map(([t, s], i) => (
-            <li key={t} className="flex items-start gap-3 border-t border-sep py-2.5 first:border-0">
-              <span aria-hidden className="grid size-7 shrink-0 place-items-center rounded-md bg-fill font-display text-footnote font-bold">{i + 1}</span>
-              <span className="min-w-0"><b className="block text-callout">{t}</b><span className="block text-footnote text-ink2">{s}</span></span>
-            </li>
-          ))}
-        </ol>
-      </section>
+      <ScreenTop audience="parent" title="요청" sub="선생님께 전한 내용과 답변을 확인해요" />
+      <Link to="/parent/requests/new" className="mt-4 flex min-h-16 items-center gap-3 rounded-2xl bg-tint px-4 py-3 active:scale-[.99]">
+        <Buddy face="guide" className="size-11 shrink-0" />
+        <span className="min-w-0 flex-1"><b className="block font-display text-callout">새로 이야기하기</b><span className="block text-footnote text-ink2">문의·상담·민원을 선생님께 전해요</span></span>
+        <Icon name="chevR" className="size-4 shrink-0 text-accent-ink" />
+      </Link>
+      <div className="mt-4 flex gap-2 overflow-x-auto pb-1" role="group" aria-label="요청 종류">
+        {[["all", "전체"], ...KINDS.map(([type, label]) => [type, label])].map(([type, label]) => <button key={type} type="button" aria-pressed={filter === type} onClick={() => setFilter(type)} className={`min-h-9 shrink-0 rounded-full px-3.5 text-footnote font-semibold ${filter === type ? "bg-brand-fill text-on-brand" : "bg-card text-ink2 shadow-card"}`}>{label}</button>)}
+      </div>
 
       <QueryState queries={[q]} skeleton={3} errorTitle="요청을 불러오지 못했어요">
-        <div className="mb-2 mt-6 flex items-baseline justify-between px-1">
+        <div className="mb-2 mt-5 flex items-baseline justify-between px-1">
           <h2 className="text-headline font-bold">진행 중</h2>
           <span className="text-caption font-semibold text-ink2">{open.length}</span>
         </div>
