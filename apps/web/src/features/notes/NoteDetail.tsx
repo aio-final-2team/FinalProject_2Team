@@ -1,7 +1,7 @@
 import { ScreenTop } from "@/components/ScreenTop";
 import { useMemo, useRef, useState } from "react";
 import { QueryState } from "@/components/QueryState";
-import { Link, useLocation, useNavigate, useParams } from "react-router";
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { ApiError, api } from "@/api/client";
 import { useChildren, useNotes, usePatchNote } from "@/api/notes";
@@ -53,9 +53,11 @@ function CareOriginal({ requestId, label }: { requestId: string; label: string }
  */
 export function NoteDetail() {
   const { noteId } = useParams();
+  const [params] = useSearchParams();
+  const sourceDate = params.get("date");
   const { user } = useSession();
   const cid = user?.classroom_ids[0];
-  const date = todayKST();
+  const date = sourceDate && /^\d{4}-\d{2}-\d{2}$/.test(sourceDate) ? sourceDate : todayKST();
   const notes = useNotes(cid, date);
   const kids = useChildren(cid);
   const names = useMemo(() => Object.fromEntries((kids.data ?? []).map((k) => [k.id, k.display_name])), [kids.data]);
@@ -82,7 +84,8 @@ export function NoteDetail() {
 function Detail({ note, notes, name, names }: { note: DailyNote; notes: DailyNote[]; name: string; names: Record<string, string> }) {
   const { user } = useSession();
   const cid = user?.classroom_ids[0];
-  const date = todayKST();
+  const date = note.note_date;
+  const notePath = (id: string) => "/teacher/notes/" + encodeURIComponent(id) + "?" + new URLSearchParams({ date });
   const patch = usePatchNote(cid, date);
   const toast = useToast();
   const nav = useNavigate();
@@ -187,7 +190,7 @@ function Detail({ note, notes, name, names }: { note: DailyNote; notes: DailyNot
         onSuccess: () => {
           /* 다음 아이로 넘어가면 알림 대신 그 화면 맨 위 한 줄로 되돌리기를 둔다(12/07 성주: 넘어가는 움직임과 겹치지 않게) */
           if (next) {
-            nav(`/teacher/notes/${next.id}`, { state: { undo: { id: note.id, name } } });
+            nav(notePath(next.id), { state: { undo: { id: note.id, name } } });
             return;
           }
           toast({
@@ -272,8 +275,8 @@ function Detail({ note, notes, name, names }: { note: DailyNote; notes: DailyNot
         back={{ to: "/teacher/notes?tab=notes", label: "오늘 알림장" }}
         right={group.length > 1 && at >= 0 ? (
           <span className="flex items-center gap-1 text-footnote font-semibold text-ink2">
-            <Link aria-label="앞 아이" aria-disabled={!prevNote} to={prevNote ? `/teacher/notes/${prevNote.id}` : "#"} onClick={(e) => { if (!prevNote) e.preventDefault(); }} className={`grid size-11 place-items-center rounded-md text-ink ${prevNote ? "active:bg-fill" : "opacity-30"}`}><Icon name="chevL" className="size-5" /></Link>
-            <Link aria-label="다음 아이" aria-disabled={!nextNote} to={nextNote ? `/teacher/notes/${nextNote.id}` : "#"} onClick={(e) => { if (!nextNote) e.preventDefault(); }} className={`grid size-11 place-items-center rounded-md text-ink ${nextNote ? "active:bg-fill" : "opacity-30"}`}><Icon name="chevR" className="size-5" /></Link>
+            <Link aria-label="앞 아이" aria-disabled={!prevNote} to={prevNote ? notePath(prevNote.id) : "#"} onClick={(e) => { if (!prevNote) e.preventDefault(); }} className={`grid size-11 place-items-center rounded-md text-ink ${prevNote ? "active:bg-fill" : "opacity-30"}`}><Icon name="chevL" className="size-5" /></Link>
+            <Link aria-label="다음 아이" aria-disabled={!nextNote} to={nextNote ? notePath(nextNote.id) : "#"} onClick={(e) => { if (!nextNote) e.preventDefault(); }} className={`grid size-11 place-items-center rounded-md text-ink ${nextNote ? "active:bg-fill" : "opacity-30"}`}><Icon name="chevR" className="size-5" /></Link>
           </span>
         ) : undefined}
         title={`${name} 알림장`} sub={<>{user?.display_name} · {dateLabel(note.note_date)} · <span className={`font-bold ${st.cls}`}>{st.label}</span></>} />

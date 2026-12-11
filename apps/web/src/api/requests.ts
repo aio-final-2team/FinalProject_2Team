@@ -25,7 +25,13 @@ export type RequestSummary = {
 /** 상담 후보 시간. status: proposed(제안) · chosen_by_parent(학부모가 고름) · booked(확정) · discarded(충돌로 버림) */
 export type Slot = { id: number; period: { start: string; end: string }; room: string; status: string };
 export type RequestDetail = {
-  request: RequestSummary & { body?: string; missing_fields: string[]; parent_confirmed_at: string | null; created_at: string };
+  request: RequestSummary & {
+    body?: string;
+    missing_fields: string[];
+    parent_confirmed_at: string | null;
+    created_at: string;
+    source_note?: { note_id: string; note_date: string } | null;
+  };
   messages: { id: number; sender_type: "user" | "agent" | "system"; sender_role?: "parent" | "teacher" | "director" | null; body: string; created_at: string }[];
   timeline: { label: string; at: string }[];
   /** 돌봄 메모 확인 대기(서버 #377). 서버가 아직 안 주면 없다 */

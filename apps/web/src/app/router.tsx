@@ -1,4 +1,7 @@
-import { createBrowserRouter, Navigate } from "react-router";
+import { createBrowserRouter, Navigate, useParams, useSearchParams } from "react-router";
+import type { ReactNode } from "react";
+import { useRequest } from "@/api/requests";
+import { dateLabel } from "@/domain/notes";
 import { Guard } from "@/features/common/Guard";
 import { RoleLayout } from "@/layouts/RoleLayout";
 import { ClassConsentsPage } from "@/features/consent/ClassConsentsPage";
@@ -44,6 +47,27 @@ import { SetupPage } from "@/features/account/SetupPage";
 import { SignupFlow } from "@/features/account/SignupFlow";
 import { StartPage } from "@/features/account/StartPage";
 import { ParentBusPage, ParentConsultationsPage } from "@/features/parent/ParentFeaturePages";
+
+/** 같은 요청을 독립 상세나 유치온 친구 대화에서 열어도 원본 날짜를 보여 준다. */
+function ParentRequestOrigin({ children }: { children: ReactNode }) {
+  const { requestId } = useParams();
+  const [params] = useSearchParams();
+  const threadId = requestId ?? params.get("r") ?? undefined;
+  const { data } = useRequest(threadId);
+  const source = data?.request.source_note;
+  return (
+    <>
+      {source && (
+        <div className="mx-auto max-w-[680px] px-4 pt-4">
+          <p className="rounded-xl bg-tint px-4 py-3 text-callout font-semibold text-accent-ink">
+            {dateLabel(source.note_date)} 알림장에 남긴 질문이에요.
+          </p>
+        </div>
+      )}
+      {children}
+    </>
+  );
+}
 
 /** 주소 목록: Docs/Step2/유치온_T12_화면지도.md 1.4 */
 export const router = createBrowserRouter([
@@ -143,8 +167,8 @@ export const router = createBrowserRouter([
       { path: "feed", element: <FeedScreen role="parent" /> },
       { path: "album", element: <Navigate to="/parent/feed?tab=mine" replace /> },
       { path: "requests", element: <RequestsPage /> },
-      { path: "requests/new", element: <NewRequestPage /> },
-      { path: "requests/:requestId", element: <RequestDetailPage /> },
+      { path: "requests/new", element: <ParentRequestOrigin><NewRequestPage /></ParentRequestOrigin> },
+      { path: "requests/:requestId", element: <ParentRequestOrigin><RequestDetailPage /></ParentRequestOrigin> },
       { path: "consultations", element: <ParentConsultationsPage /> },
       { path: "bus", element: SHOW_OPTIONAL_FEATURES ? <ParentBusPage /> : <Navigate to="/parent/home" replace /> },
     ],
