@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useTheme } from "@/app/theme";
+import { RECORDING } from "@/config/features";
 
 /** 아래에 붙은 막대(탭 바, 아래 고정 버튼 칸) 가운데 가장 높은 막대의 위쪽 가장자리까지 높이(px). 없으면 0 */
 const barLift = () => {
@@ -13,7 +14,12 @@ const barLift = () => {
 };
 
 /** 모든 화면 오른쪽 아래에 떠 있는 라이트·다크 전환 버튼. 아래 막대가 있으면 그 바로 위로 올라간다 */
+/** 녹화용(?rec=1)에서는 그리지 않는다 */
 export function ThemeToggle() {
+  return RECORDING ? null : <ThemeToggleButton />;
+}
+
+function ThemeToggleButton() {
   const { theme, toggle } = useTheme();
   const [lift, setLift] = useState(0);
   useEffect(() => {

@@ -8,6 +8,7 @@ from datetime import datetime
 
 from sqlalchemy import text
 
+from agents.graphs.answer import WRITE_FAILED, card_text
 from app.core.constants import OUT_OF_SCOPE_MESSAGES
 from app.core.db import transaction
 from app.core.request_rules import direct_notice_kind
@@ -75,11 +76,16 @@ def draft_outside_lock(initial, first, prefetched):
     return answer_for_request(initial, forecast=forecast)
 
 
+def _answer_fields(answer):
+    return {**{key: answer[key] for key in ("no_evidence", "conflict")},
+            **({"teacher_note": answer["teacher_note"]} if answer.get("teacher_note") else {})}
+
+
 def fill_late_draft(connection, req, answer, prefetched):
     """3분을 넘겨 실행기가 빈 카드로 넘긴 뒤에 도착한 초안이에요. 아직 아무도 손대지 않은 빈 카드일 때만 채워요.
     담임이 열어 둔 화면에는 '새 AI 초안이 도착했어요'로 보여요(쓰던 글을 덮지 않아요)."""
-    if (not answer or not (answer.get("text") or "").strip() or answer["conflict"]
-            or (answer["no_evidence"] and not answer.get("partial")) or req["risk_level"] == "urgent"):
+    late = card_text(answer) if answer else ""
+    if not late or req["risk_level"] == "urgent":
         return
     if not connection.scalar(text("""
         SELECT EXISTS (SELECT 1 FROM events WHERE request_id=:id AND detail->>'handoff_reason'='ai_timeout')
@@ -91,10 +97,10 @@ def fill_late_draft(connection, req, answer, prefetched):
         return
     card = cards[0]
     if (card["kind"] != "reply_draft" or card["status"] not in ("pending", "unassigned") or card["version"] != 1
-            or card["draft"].get("text") or card["check_result"] is not None):
+            or card["draft"].get("text")):
         return
-    draft = {**card["draft"], "summary": req["body"][:60],
-             **{key: answer[key] for key in ("text", "no_evidence", "conflict")}}
+    draft = {**card["draft"], "summary": req["body"][:60], "text": late,
+             **_answer_fields(answer)}
     saved = dict(connection.execute(text("""
         UPDATE cards SET draft=CAST(:draft AS jsonb),check_result=CAST(:check AS jsonb),version=version+1,
             updated_at=clock_timestamp() WHERE id=:id RETURNING *
@@ -200,25 +206,25 @@ def run_request(request_id, prepared_answer=None, prepared_fields=None):
             if prepared_answer and prepared_answer.get("handoff"):
                 answer = drafted if drafted and req["body"] == initial["body"] else None
                 if answer:
-                    draft.update({key: answer[key] for key in ("no_evidence", "conflict")})
-                # 인계 카드도 검사만 못 넘은 초안 글은 그대로 와요(근거 없음·충돌은 그래프가 이미 비웠어요).
+                    draft.update(_answer_fields(answer))
+                # 인계 카드의 글은 협업 그래프가 이미 정했어요(검사만 못 넘은 초안·검사를 거친 솔직한 답은 남고, 충돌은 비어요).
                 draft["text"] = answer.get("text", "") if answer else ""
-                if (draft["no_evidence"] and not (answer or {}).get("partial")) or draft.get("conflict"):
-                    draft["text"] = ""
                 check = answer.get("check_result") if answer else None
             elif (req["type"] == "inquiry" and graph_enabled()) or (
                     req["type"] == "complaint" and prepared_answer is not None):
                 # 잠금 밖에서 만든 초안은 같은 본문일 때만 쓴다. 없으면 모델을 잠금 안에서 다시 부르지 않고 초안 없는 카드로 둔다.
                 answer = drafted if drafted and req["body"] == initial["body"] else None
+                # 카드에 실을 글은 공통 규칙(card_text)이 정해요. 충돌은 비고, 근거 없음은 검사를 거친 솔직한 답만 실려요.
+                draft["text"] = card_text(answer) if answer else ""
                 if answer:
-                    draft.update({key: answer[key] for key in ("text", "no_evidence", "conflict")})
+                    draft.update(_answer_fields(answer))
                     check = answer.get("check_result")
-                if answer is None or (answer["no_evidence"] and not answer.get("partial")) or answer["conflict"]:
-                    # 전체 근거 없음·충돌은 초안 없는 카드예요. 부분 초안은 인용·경고를 유지해 담임이 확인해요.
-                    draft["text"] = ""
             else:
                 draft["text"] = "(모의 초안) 말씀해 주셔서 감사합니다. 확인해서 다시 안내드릴게요."
                 check = {"passed": True, "issues": [], "attempt": 1}
+        if req["risk_level"] != "urgent" and check is None and not draft.get("text"):
+            # 초안도 검사 결과도 없이 넘어가는 카드예요. 빈 칸만 가지 않게 코드가 아는 사실을 적어요(긴급은 화면이 위험 종류를 보여 줘요).
+            check = {"passed": False, "issues": [{"field": "출처", "problem": WRITE_FAILED}], "attempt": 0}
         card = new_card(connection, req, "reply_draft", teacher, draft)
         if answer:
             save_evidence(connection, card, answer)
