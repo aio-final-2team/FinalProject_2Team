@@ -42,8 +42,14 @@ def issue_token(user) -> str:
 def current_user(request: Request, cred: HTTPAuthorizationCredentials | None = Depends(_bearer)) -> CurrentUser:
     if cred is None:
         raise ApiError(401, "UNAUTHENTICATED")
+    user = user_from_token(cred.credentials)
+    request.state.qa_org_id = user.org_id
+    return user
+
+
+def user_from_token(token: str) -> CurrentUser:
     try:
-        claims = jwt.decode(cred.credentials, settings.jwt_secret, algorithms=["HS256"],
+        claims = jwt.decode(token, settings.jwt_secret, algorithms=["HS256"],
                             options={"require": ["sub", "org", "role", "ver", "iat", "exp"]})
         if "kind" in claims or not isinstance(claims["sub"], str):
             raise ValueError("sub: UUID 문자열 필요")
@@ -54,7 +60,6 @@ def current_user(request: Request, cred: HTTPAuthorizationCredentials | None = D
     if (user is None or not user.is_active or claims.get("ver") != user.token_version
             or claims.get("org") != str(user.org_id) or claims.get("role") != user.role):
         raise ApiError(401, "UNAUTHENTICATED")
-    request.state.qa_org_id = user.org_id
     return CurrentUser(id=user.id, org_id=user.org_id, role=user.role)
 
 
