@@ -24,3 +24,39 @@ def test_eval_without_record_never_connects_to_database(tool, monkeypatch, capsy
     output = capsys.readouterr()
     assert output.err == ""
     assert ("20/20 통과" if tool is eval_request else "모델 echo: 메모 함정") in output.out
+
+
+def test_eval_daily_note_record_scores_keep_legacy_shape_for_single_persona():
+    report = {"passed": 7, "total": 23, "request_passed": 18, "request_total": 20}
+    reports = {"none": report, "A": {**report, "passed": 8}}
+
+    assert eval_daily_note.eval_record_scores(reports, "none") == {
+        "memo": {"passed": 7, "total": 23},
+        "requests": {"passed": 18, "total": 20},
+    }
+    assert eval_daily_note.eval_record_scores(reports, "A") == {
+        "memo": {"passed": 8, "total": 23},
+        "requests": {"passed": 18, "total": 20},
+        "persona": "A",
+    }
+
+
+def test_eval_daily_note_record_scores_nest_only_persona_all():
+    reports = {
+        "none": {"passed": 7, "total": 23, "request_passed": 18, "request_total": 20},
+        "A": {"passed": 8, "total": 23, "request_passed": 17, "request_total": 20},
+    }
+
+    assert eval_daily_note.eval_record_scores(reports, "all") == {"personas": {
+        "none": {"memo": {"passed": 7, "total": 23}, "requests": {"passed": 18, "total": 20}},
+        "A": {"memo": {"passed": 8, "total": 23}, "requests": {"passed": 17, "total": 20}},
+    }}
+
+
+def test_eval_daily_note_selected_cases_require_output_path(monkeypatch, capsys):
+    monkeypatch.setattr(sys, "argv", [eval_daily_note.__file__, "--model", "echo", "--cases", "ND-01"])
+
+    with pytest.raises(SystemExit) as error:
+        eval_daily_note.main()
+    assert error.value.code == 2
+    assert "--cases 실행에는 --out이 필요합니다" in capsys.readouterr().err
