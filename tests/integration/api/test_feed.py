@@ -1058,9 +1058,18 @@ def meetup_backend(feed_backend, monkeypatch):
     return feed_backend
 
 
+def meetup_day(offset=0):
+    """모임 시험이 쓰는 날짜예요. 후보는 지금보다 뒤 시각만 나와서, 날짜를 박아 두면 그날이 지난 뒤 시험이 깨져요.
+    그래서 늘 한 주 넘게 남은 화요일을 0번째 날로 잡아요. 0~13번째 날이 기본 범위이고, 18·19번째 날은 그 밖의 토·일이에요."""
+    from datetime import datetime, timedelta
+    from app.core.schedule import KST
+    today = datetime.now(KST).date()
+    return (today + timedelta(days=(1 - today.weekday()) % 7 + 7 + offset)).isoformat()
+
+
 def meetup(client, parent, **changes):
-    data = {"title": "[TEST] 반 모임", "place": "[TEST] 가상 공원", "date_from": "2026-12-01",
-            "date_to": "2026-12-14", "duration_minutes": 60, "preference": "weekday_evening"} | changes
+    data = {"title": "[TEST] 반 모임", "place": "[TEST] 가상 공원", "date_from": meetup_day(),
+            "date_to": meetup_day(13), "duration_minutes": 60, "preference": "weekday_evening"} | changes
     return client.post(CLASS + "/meetups", headers=parent, json=data)
 
 
@@ -1071,14 +1080,14 @@ def meetup_url(row, action):
 def test_meetup_candidates_avoid_calendar_and_dismissal_and_validate(client, parent, meetup_backend):
     from datetime import datetime, timedelta
     from tests.integration.api.test_calendar import add
-    add(meetup_backend, "- 원 행사: 2026-12-01 ~ 2026-12-02", targets=[seed.CLASS_STAR])
+    add(meetup_backend, f"- 원 행사: {meetup_day()} ~ {meetup_day(1)}", targets=[seed.CLASS_STAR])
     response = meetup(client, parent)
     assert response.status_code == 201, response.text
     row = response.json()
     assert row["attendance_count"] == 0 and row["attendees"] == [] and len(row["slots"]) == 3
     for slot in row["slots"]:
         start, end = (datetime.fromisoformat(slot[k]) for k in ("start_at", "end_at"))
-        assert start.date().isoformat() >= "2026-12-03" and start.weekday() < 5
+        assert start.date().isoformat() >= meetup_day(2) and start.weekday() < 5
         assert end - start == timedelta(minutes=60)
         for t in seed.DISMISSAL_TIMES:
             dismissal = start.replace(hour=t.hour, minute=t.minute)
@@ -1087,22 +1096,22 @@ def test_meetup_candidates_avoid_calendar_and_dismissal_and_validate(client, par
         with transaction() as connection:
             assert tuple(connection.scalar(text("SELECT dismissal_times FROM classrooms WHERE id=:id"),
                                            {"id": seed.CLASS_STAR})) == seed.DISMISSAL_TIMES
-    for changes in ({"date_to": "2026-12-15"}, {"date_to": "2026-11-30"}, {"title": " "},
+    for changes in ({"date_to": meetup_day(14)}, {"date_to": meetup_day(-1)}, {"title": " "},
                     {"duration_minutes": 29}, {"duration_minutes": 181}, {"preference": "unknown"}):
         err(meetup(client, parent, **changes), 422, "VALIDATION_FAILED")
 
 
 def test_meetup_empty_candidates_and_weekend_window(client, parent, meetup_backend):
     from tests.integration.api.test_calendar import add
-    row = meetup(client, parent, date_from="2026-12-01", date_to="2026-12-01", preference="weekend_day").json()
+    row = meetup(client, parent, date_from=meetup_day(), date_to=meetup_day(), preference="weekend_day").json()
     assert row["slots"] == [] and "다른 날짜" in row["notice"]
-    add(meetup_backend, "- 원 행사: 2026-12-01 ~ 2026-12-14")
+    add(meetup_backend, f"- 원 행사: {meetup_day()} ~ {meetup_day(13)}")
     row = meetup(client, parent).json()
     assert row["slots"] == [] and row["notice"]
     err(client.post(meetup_url(row, "fix"), headers=parent, json={"slot_id": str(uuid4())}), 422, "VALIDATION_FAILED")
-    weekend = meetup(client, parent, date_from="2027-01-09", date_to="2027-01-10",
+    weekend = meetup(client, parent, date_from=meetup_day(18), date_to=meetup_day(19),
                      preference="weekend_day", duration_minutes=180).json()
-    assert len(weekend["slots"]) == 3 and weekend["slots"][0]["start_at"] == "2027-01-09T10:00:00+09:00"
+    assert len(weekend["slots"]) == 3 and weekend["slots"][0]["start_at"] == f"{meetup_day(18)}T10:00:00+09:00"
 
 
 def test_meetup_only_yes_names_and_no_or_unanswered_counts_are_private(client, parent, parent_other, meetup_backend):
