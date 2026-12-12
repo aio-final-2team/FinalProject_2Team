@@ -7,6 +7,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from pathlib import Path
 from threading import Barrier
+from types import SimpleNamespace
 from uuid import UUID, uuid4
 
 import pytest
@@ -14,7 +15,7 @@ from sqlalchemy import text
 
 from app import backend
 from app.core import config, media
-from app.core.constants import MAX_PHOTO_BYTES, MAX_POST_BYTES
+from app.core.constants import CONSENT_VERSION, MAX_PHOTO_BYTES, MAX_POST_BYTES
 from app.core.auth import issue_token
 from app.core.db import transaction
 from app.mock import feed, seed, store
@@ -646,16 +647,66 @@ def test_neighborhood_sharing_shows_other_class_photos_and_unsharing_hides_them(
         err(client.get(photo["file_url"], headers=peer), 404, "NOT_FOUND")
 
 
-def test_neighborhood_photos_do_not_filter_by_authors_guardian_links(client, parent, feed_backend):
+def neighborhood_consent(mode, user_id, on):
+    """[TEST] 동네 공개 동의를 켜거나 꺼요(시드 보호자는 켜진 채로 시작해요)."""
+    if mode == "db":
+        from app.modules.consents import consents
+    else:
+        from app.mock import consents
+    user = backend.users.get_user(user_id)
+    if on:
+        return consents.agree(user, ["neighborhood_share"], CONSENT_VERSION)
+    return consents.withdraw(user, "neighborhood_share")
+
+
+def test_neighborhood_photos_need_consent_of_tagged_childs_guardian(client, parent, parent_other, feed_backend):
     peer = neighbor(client)
-    own = post(client, parent, root=ORG, tags=[[seed.CHILD], []])
+    # 남의 아이·내 아이·아무도 표시 안 한 사진을 한 글에 올리고 동네 공개를 켜요.
+    own = post(client, parent, root=ORG, tags=[[seed.CHILD_OTHER], [seed.CHILD], []])
+    other, mine, untagged = (p["id"] for p in own["photos"])
     assert share(client, parent, own["id"]).status_code == 200
-    assert client.get(own["photos"][0]["file_url"], headers=peer).status_code == 200
-    unlink(feed_backend, seed.CHILD, seed.PARENT)
-    visible = next(p for p in client.get(NEIGHBORHOOD, headers=peer).json()["items"] if p["id"] == own["id"])
-    assert visible["photos"] == own["photos"]
-    for photo in own["photos"]:
+
+    def shown():
+        item = next(p for p in client.get(NEIGHBORHOOD, headers=peer).json()["items"] if p["id"] == own["id"])
+        return [p["id"] for p in item["photos"]]
+
+    assert shown() == [other, mine, untagged]
+    # 그 아이 보호자가 동네 공개 동의를 끄면 그 아이가 표시된 사진만 바로 빠져요.
+    neighborhood_consent(feed_backend, seed.PARENT_OTHER, False)
+    assert shown() == [mine, untagged]
+    err(client.get(own["photos"][0]["file_url"], headers=peer), 404, "NOT_FOUND")
+    for photo in own["photos"][1:]:
         assert client.get(photo["file_url"], headers=peer).status_code == 200
+    # 글쓴이가 자기 동의를 꺼도 자기 아이 사진은 스스로 공개한 것이라 그대로 나가요.
+    neighborhood_consent(feed_backend, seed.PARENT, False)
+    assert shown() == [mine, untagged]
+    # 다시 켜면 바로 돌아와요.
+    neighborhood_consent(feed_backend, seed.PARENT_OTHER, True)
+    assert shown() == [other, mine, untagged]
+    # 글쓴이가 그 아이의 보호자가 아니게 되면, 남은 보호자의 동의가 없는 사진은 빠져요.
+    unlink(feed_backend, seed.CHILD, seed.PARENT)
+    assert shown() == [other, untagged]
+    err(client.get(own["photos"][1]["file_url"], headers=peer), 404, "NOT_FOUND")
+
+
+def test_shared_post_opens_other_class_photos_only_with_consent():
+    from app.core import feed as rules
+    viewer = SimpleNamespace(id=uuid4(), role="parent")
+    author, guardian = uuid4(), uuid4()
+    child, classroom = uuid4(), uuid4()
+    post_row = {"author_id": author, "share_neighborhood": True, "lane": "org"}
+    photo = {"child_ids": [child]}
+
+    def children(ok, guardians):
+        return {child: {"classroom_id": classroom, "guardian_ids": guardians, "neighborhood_ok": ok}}
+
+    # 다른 반 보호자에게는 그 아이 보호자가 동의했거나 글쓴이 자녀일 때만 열려요.
+    assert rules.visible(viewer, post_row, photo, children(True, [guardian])) is True
+    assert rules.visible(viewer, post_row, photo, children(False, [guardian])) is False
+    assert rules.visible(viewer, post_row, photo, children(False, [author])) is True
+    assert rules.visible(viewer, post_row, {"child_ids": []}, children(False, [guardian])) is True
+    # 동의 여부를 모르는 목록(값 없음)은 닫힌 쪽으로 봐요.
+    assert rules.visible(viewer, post_row, photo, {child: {"classroom_id": classroom, "guardian_ids": [guardian]}}) is False
 
 
 def test_neighborhood_photo_file_requires_same_region_linked_parent(client, parent, teacher, director, feed_backend):

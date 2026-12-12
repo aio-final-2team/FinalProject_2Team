@@ -11,7 +11,7 @@ from sqlalchemy import text
 from app.core import media
 from app.core.consultation_video import new_room
 from app.core.config import settings
-from app.core.consents import required_items
+from app.core.consents import items_for
 from app.core.constants import CONSENT_VERSION
 from app.core.db import transaction
 from app.core.qa_orgs import QA_ORGS, qa_id
@@ -183,7 +183,7 @@ def consents(connection, org):
     """약관 판이 바뀌어도 이미 만든 QA 원 시드 계정이 새 판 동의를 갖게 해요. 없는 행만 더하고,
     가입 흐름으로 들어온 계정(account_id 있음)은 스스로 동의하게 둬요."""
     for role in ("parent", "teacher", "director"):
-        for item in required_items(role):
+        for item in items_for(role):
             connection.execute(text("""INSERT INTO user_consents(org_id,user_id,item,terms_version)
                 SELECT org_id,id,:item,:version FROM users WHERE org_id=:org AND role=:role AND account_id IS NULL
                 ON CONFLICT DO NOTHING"""),

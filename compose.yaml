@@ -61,6 +61,9 @@ services:
       LLM_MODEL_CODE: ${LLM_MODEL_CODE:-}
       LANGSMITH_API_KEY: ${LANGSMITH_API_KEY:-}
       LANGSMITH_TRACING: ${LANGSMITH_TRACING:-}
+      # 글 내용은 LangSmith로 보내지 않아요. 가상 자료만 있는 서버에서만 false로 켜요.
+      LANGSMITH_HIDE_INPUTS: ${LANGSMITH_HIDE_INPUTS:-true}
+      LANGSMITH_HIDE_OUTPUTS: ${LANGSMITH_HIDE_OUTPUTS:-true}
       EMBEDDING_MODEL: ${EMBEDDING_MODEL:-}
       PHOTO_AI_BACKEND: ${PHOTO_AI_BACKEND:-insightface}
       PHOTO_MODEL_DIR: ${PHOTO_MODEL_DIR:-/opt/insightface}

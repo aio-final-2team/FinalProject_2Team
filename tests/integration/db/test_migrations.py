@@ -80,7 +80,7 @@ def test_upgrade_downgrade_upgrade(db_engine, alembic_config):
     command.upgrade(alembic_config, "head")
     with db_engine.connect() as connection:
         assert dict(catalog(connection)) == first_catalog
-        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0034"
+        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0035"
     assert schema_dump() == first_dump
 
     # 최신 설계를 직접 적용한 스키마도 마이그레이션 head와 같아야 한다.
@@ -149,6 +149,32 @@ def test_note_activity_0033_backfill_constraints_and_round_trip(seeded_db, alemb
                                  {"id": before["id"]}) == []
 
 
+def test_0035_consent_withdrawn_action_round_trip(seeded_db, alembic_config):
+    added = []
+
+    def add(action):
+        with seeded_db.begin() as connection:
+            added.append(connection.scalar(text(
+                "INSERT INTO events(org_id,actor_type,action) VALUES (:org,'system',:action) RETURNING id"),
+                {"org": seed.ORG, "action": action}))
+
+    add("consent_withdrawn")
+    add("consent_agreed")
+    command.downgrade(alembic_config, "0034")
+    seeded_db.dispose()
+    with seeded_db.begin() as connection:
+        # 내리면 새 이력만 지우고, 그전 이력은 그대로 둬요.
+        assert connection.scalar(text("SELECT count(*) FROM events WHERE action='consent_withdrawn'")) == 0
+        assert connection.scalar(text("SELECT count(*) FROM events WHERE action='consent_agreed'")) == 1
+    with pytest.raises(IntegrityError):
+        add("consent_withdrawn")
+    command.upgrade(alembic_config, "head")
+    seeded_db.dispose()
+    add("consent_withdrawn")
+    with seeded_db.begin() as connection:  # 뒤 시험이 처음 판까지 내려갈 수 있게 넣은 이력은 치워요.
+        connection.execute(text("DELETE FROM events WHERE id=ANY(:ids)"), {"ids": added})
+
+
 def test_child_memos_backfill_constraints_and_revision_round_trip(db_engine, alembic_config):
     command.downgrade(alembic_config, "base")
     command.upgrade(alembic_config, "0001")
@@ -199,7 +225,7 @@ def test_child_memos_backfill_constraints_and_revision_round_trip(db_engine, ale
     command.upgrade(alembic_config, "head")
     with db_engine.begin() as connection:
         assert dict(catalog(connection)) == HEAD_CATALOG
-        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0034"
+        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0035"
         assert dict(connection.execute(text("SELECT * FROM daily_note_inputs WHERE id=:id"),
                                        {"id": before["id"]}).mappings().one()) == {**before, "child_memos": [], "activity_items": []}
         connection.execute(text("DELETE FROM daily_note_inputs"))

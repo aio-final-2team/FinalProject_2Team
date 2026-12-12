@@ -1,19 +1,22 @@
-"""[제안] 동의와 이력을 같은 트랜잭션에서 저장해요."""
+"""[제안] 동의와 이력을 같은 트랜잭션에서 저장해요. 선택 동의는 언제든 끌 수 있어요."""
 
 from sqlalchemy import text
 
-from app.core import consents as rules
-from app.core.constants import CONSENT_VERSION
+from app.core import consents as rules, sms
+from app.core.constants import CONSENT_CONFIRM_MESSAGE, CONSENT_VERSION
 from app.core.db import transaction
 from app.modules.feed.feed import record
 
 
-def _get(connection, user):
-    agreed = dict(connection.execute(text("""
+def _agreed(connection, user):
+    return dict(connection.execute(text("""
         SELECT item, agreed_at FROM user_consents
         WHERE org_id=:org AND user_id=:user AND terms_version=:version
     """), {"org": user.org_id, "user": user.id, "version": CONSENT_VERSION}).all())
-    return rules.view(user.role, agreed)
+
+
+def _get(connection, user):
+    return rules.view(user.role, _agreed(connection, user))
 
 
 def get(user):
@@ -21,18 +24,36 @@ def get(user):
         return _get(connection, user)
 
 
+def _notify_guardian(connection, user):
+    """법정대리인이 동의를 표시한 것을 확인했다고 문자로 알려요(시행령 제17조의2①1호). 번호가 없는 시연 계정은 건너뛰어요."""
+    phone = connection.scalar(text("""SELECT a.phone FROM users u JOIN accounts a ON a.id=u.account_id
+        WHERE u.id=:user AND u.org_id=:org"""), {"user": user.id, "org": user.org_id})
+    if phone:
+        sms.send(phone, CONSENT_CONFIRM_MESSAGE)
+    return bool(phone)
+
+
 def agree(user, items, terms_version):
-    required = rules.validate(user, items, terms_version)
     with transaction() as connection:
-        changed = False
-        for item in required:
-            inserted = connection.scalar(text("""
-                INSERT INTO user_consents(org_id,user_id,item,terms_version)
-                VALUES (:org,:user,:item,:version) ON CONFLICT DO NOTHING RETURNING id
-            """), {"org": user.org_id, "user": user.id, "item": item, "version": terms_version})
-            changed = changed or inserted is not None
-        if changed:
-            record(connection, user, "consent_agreed", items=required, terms_version=terms_version)
+        chosen = rules.validate(user, items, terms_version, _agreed(connection, user))
+        new = [item for item in chosen if connection.scalar(text("""
+            INSERT INTO user_consents(org_id,user_id,item,terms_version)
+            VALUES (:org,:user,:item,:version) ON CONFLICT DO NOTHING RETURNING id
+        """), {"org": user.org_id, "user": user.id, "item": item, "version": terms_version}) is not None]
+        if new:
+            notice = {"guardian_notice": "sms"} if "child_info" in new and _notify_guardian(connection, user) else {}
+            record(connection, user, "consent_agreed", items=chosen, terms_version=terms_version, **notice)
+        return _get(connection, user)
+
+
+def withdraw(user, item):
+    rules.check_withdraw(user, item)
+    with transaction() as connection:
+        removed = connection.scalar(text("""DELETE FROM user_consents
+            WHERE org_id=:org AND user_id=:user AND item=:item AND terms_version=:version RETURNING id"""),
+            {"org": user.org_id, "user": user.id, "item": item, "version": CONSENT_VERSION})
+        if removed is not None:
+            record(connection, user, "consent_withdrawn", item=item, terms_version=CONSENT_VERSION)
         return _get(connection, user)
 
 

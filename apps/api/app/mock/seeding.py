@@ -24,11 +24,11 @@ def populate():
         seed.NEIGHBORHOOD_CHILD, seed.NEIGHBORHOOD_ORG, seed.NEIGHBORHOOD_CLASS, "새싹", [seed.NEIGHBORHOOD_PARENT],
         seed.CHILDREN[0]["birth_date"])
     state.staff_busy_blocks = [{"id": state.next_int(), **b} for b in seed.demo_busy_blocks(store.now().date())]
-    from app.core.consents import required_items
+    from app.core.consents import items_for
     from app.core.constants import CONSENT_VERSION
     agreed_at = store.now()
     for user in state.users.values():
-        for item in required_items(user.role):
+        for item in items_for(user.role):
             state.consents.setdefault((user.org_id, user.id, item, CONSENT_VERSION), agreed_at)
     for doc_id, title, doc_type, status, content in seed.DEMO_DOCUMENTS:
         doc = Document(doc_id, seed.ORG, title, doc_type, "all", sha256(content.encode()).hexdigest(),

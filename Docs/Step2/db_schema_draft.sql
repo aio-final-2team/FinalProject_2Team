@@ -471,7 +471,7 @@ CREATE TABLE events (
                                    'neighborhood_shared', 'neighborhood_unshared',
                                    'feed_liked', 'feed_unliked', 'feed_comment_created', 'feed_comment_deleted',
                                    'class_photo_uploaded', 'class_photo_face_decided', 'class_photo_published', 'feed_face_decided',
-                                    'class_meetup_created', 'class_meetup_rsvped', 'class_meetup_fixed', 'class_meetup_cancelled', 'bus_arriving','director_verified','invite_created','invite_revoked','invite_used','join_requested','join_approved','join_rejected','member_withdrawn','classroom_created','classroom_staff_assigned','child_registered','child_updated','note_activities_suggested')),
+                                    'class_meetup_created', 'class_meetup_rsvped', 'class_meetup_fixed', 'class_meetup_cancelled', 'bus_arriving','director_verified','invite_created','invite_revoked','invite_used','join_requested','join_approved','join_rejected','member_withdrawn','classroom_created','classroom_staff_assigned','child_registered','child_updated','note_activities_suggested','consent_withdrawn')),
     -- 시스템이 한 일(보류 예정일 자동 재개, 상담 시간 잡아 두기 풀림)은 actor_type = 'system', actor_id = NULL
     from_status  text,
     to_status    text,

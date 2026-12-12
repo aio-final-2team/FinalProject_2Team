@@ -114,6 +114,7 @@
 | `EMBEDDING_MODEL`·`INSTALL_EMBEDDING` | 자료 검색 임베딩 | `BAAI/bge-m3`와 빌드 인자 `INSTALL_EMBEDDING=1`. 5-5 | 서버 `.env.server` |
 | `LAW_GO_KR_OC` | 법령 조문 조회 | 법제처 OPEN API 신청 ID. 비우면 법령 근거를 붙이지 않아요 | 서버 `.env.server` |
 | `LANGSMITH_API_KEY`·`LANGSMITH_TRACING` | LangSmith 추적 | 키와 `true`를 둘 다 넣으면 그래프 단계와 모델 호출이 남아요(5-5). 사진 활동 제안은 기능 이름만 남기고 이미지·본문·응답을 남기지 않아요(5-7) | 서버 `.env.server` |
+| `LANGSMITH_HIDE_INPUTS`·`LANGSMITH_HIDE_OUTPUTS` | LangSmith에 보낸 글·받은 답을 남길지 | 기본 `true`(글 내용은 안 보내고 언제 불렀는지만 남김). 가상 자료만 있는 팀 QA 서버에서 초안 글까지 볼 때만 둘 다 `false`. 실제 원을 받는 서버는 기본값 그대로 | 서버 `.env.server` |
 
 > ⚠️ `VITE_API_BASE_URL`은 **빌드할 때 결과물에 박힙니다.** 값을 바꾸면 컨테이너 재시작이 아니라 `web` 이미지를 다시 빌드해야 하고, 앱(APK/IPA)도 다시 빌드해야 합니다. 기본값 `http://localhost:8000`으로 빌드하면 브라우저·폰에서 API 호출이 실패합니다.
 

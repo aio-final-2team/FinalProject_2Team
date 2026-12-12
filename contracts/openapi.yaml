@@ -4731,7 +4731,7 @@ paths:
   /api/v1/consents:
     get:
       tags:
-      - '[제안] 필수 동의'
+      - '[제안] 확인·동의'
       summary: Get Consents
       operationId: get_consents_api_v1_consents_get
       responses:
@@ -4751,7 +4751,7 @@ paths:
       - HTTPBearer: []
     post:
       tags:
-      - '[제안] 필수 동의'
+      - '[제안] 확인·동의'
       summary: Agree Consents
       operationId: agree_consents_api_v1_consents_post
       requestBody:
@@ -4787,10 +4787,51 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
       security:
       - HTTPBearer: []
+  /api/v1/consents/{item}:
+    delete:
+      tags:
+      - '[제안] 확인·동의'
+      summary: Withdraw Consent
+      description: 선택 동의(동네 공개)를 꺼요. 필수 항목은 탈퇴로만 거둘 수 있어요.
+      operationId: withdraw_consent_api_v1_consents__item__delete
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: item
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Item
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConsentOut'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not Found
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unprocessable Entity
   /api/v1/classrooms/{classroom_id}/consents:
     get:
       tags:
-      - '[제안] 필수 동의'
+      - '[제안] 확인·동의'
       summary: Classroom Consents
       operationId: classroom_consents_api_v1_classrooms__classroom_id__consents_get
       security:
@@ -8648,7 +8689,6 @@ components:
           title: Label
         required:
           type: boolean
-          const: true
           title: Required
         agreed_at:
           anyOf:

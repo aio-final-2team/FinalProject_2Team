@@ -31,10 +31,18 @@ def tags_in_scope(lane, target_id, tags, children):
             raise ApiError(422, "VALIDATION_FAILED", child_id=str(child_id))
 
 
+def shareable(post, photo, children):
+    """동네 공개로 더 넓게 보여도 되는 사진인지 봐요. 표시된 아이마다 글쓴이의 자녀이거나 보호자가 동네 공개에 동의했어야 해요."""
+    return all(child_id in children and (post["author_id"] in children[child_id]["guardian_ids"]
+                                         or children[child_id].get("neighborhood_ok"))
+               for child_id in photo["child_ids"])
+
+
 def visible(user, post, photo, children):
     if post["author_id"] == user.id:  # 올린 사람은 이미 원본을 가진 사람이라 자기 글 사진은 늘 봐요.
         return True
-    if post.get("share_neighborhood") and config.settings.optional_features:  # 선택 기능을 끄면 동네 공개도 꺼진 것으로 봐요.
+    # 선택 기능을 끄면 동네 공개도 꺼진 것으로 봐요. 동의가 없는 아이가 표시된 사진은 평소 범위로만 보여요.
+    if post.get("share_neighborhood") and config.settings.optional_features and shareable(post, photo, children):
         return True
     if user.role in ("teacher", "director"):
         return post["lane"] == "org"
