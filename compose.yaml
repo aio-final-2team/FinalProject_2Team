@@ -66,6 +66,8 @@ services:
       PHOTO_MODEL_DIR: ${PHOTO_MODEL_DIR:-/opt/insightface}
     volumes:
       - media_data:${MEDIA_DIR:-/media}
+      # 자료 검색 모델(bge-m3, 약 4GB)은 처음 쓸 때 받아요. api·worker가 이 칸을 같이 써서 배포마다 다시 받지 않아요.
+      - hf_cache:/root/.cache/huggingface
     depends_on:
       db:
         condition: service_healthy
@@ -99,6 +101,7 @@ services:
     # 올린 사진·영상 파일은 API가 저장하고 일꾼이 읽어요. 같은 저장소를 붙여야 사진 정리가 돼요.
     volumes:
       - media_data:${MEDIA_DIR:-/media}
+      - hf_cache:/root/.cache/huggingface
     # 마이그레이션·시드는 API 하나만 해요. threads는 DB 엔진의 fork 공유를 피해요.
     entrypoint: ["celery"]
     command: ["-A", "app.worker:celery_app", "worker", "-Q", "default,notes", "--pool=threads", "--concurrency=${WORKER_CONCURRENCY:-4}", "--loglevel=INFO"]
@@ -166,3 +169,4 @@ volumes:
   postgres_data:
   redis_data:
   media_data:
+  hf_cache:

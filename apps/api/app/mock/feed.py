@@ -135,7 +135,7 @@ def delete_comment(user, comment_id):
         post = interaction_post(user, row["post_id"])
         if not rules.can_delete_comment(user, post, row):
             deny(user, comment_id)
-        row["deleted_at"] = store.now()
+        row.update(deleted_at=store.now(), body=rules.ERASED)
         record(user, "feed_comment_deleted", post_id=str(post["id"]), comment_id=str(comment_id))
 
 
@@ -291,18 +291,39 @@ def confirm(user, photo_id, face_id, confirmed):
         return review(user, photo_id)
 
 
+def erase(post_id):
+    """DB 저장소의 erase와 같아요. 글 내용·댓글·좋아요·사진 행과 거기서 찾은 얼굴 자료를 지우고 파일 이름을 돌려줘요."""
+    state = store.state()
+    post = state.feed_posts[post_id]
+    post.update(deleted_at=post["deleted_at"] or store.now(), body=rules.ERASED)
+    for comment in state.feed_comments.values():
+        if comment["post_id"] == post_id:
+            comment.update(deleted_at=comment["deleted_at"] or store.now(), body=rules.ERASED)
+    for key in [key for key in state.feed_likes if key[0] == post_id]:
+        del state.feed_likes[key]
+    gone = [state.feed_photos.pop(photo["id"]) for photo in photos(post_id)]
+    faces = {face["id"] for photo in gone for face in photo.get("faces", [])}
+    for face_id in faces:
+        state.class_photo_faces.pop(face_id, None)
+    state.face_gallery = {key: g for key, g in state.face_gallery.items() if g["source_face_id"] not in faces}
+    return [photo["storage_path"] for photo in gone]
+
+
 def soft_delete(user, post_id, **detail):
     record(user, "feed_post_deleted", post_id=str(post_id), **detail)
-    store.state().feed_posts[post_id]["deleted_at"] = store.now()
+    return erase(post_id)
 
 
 def delete(user, post_id):
+    from agents.photos.org_model import forget
     with store._lock:
         post, _ = checked(user, post_id, include_hidden=True, deleting=True)
         if post["author_id"] != user.id:
             deny(user, post_id)
         post_photos = photos(post_id)
         soft_delete(user, post_id)
+        if post_photos:
+            forget(user.org_id)
     for photo in post_photos:
         try:
             media.remove(photo["storage_path"])

@@ -198,3 +198,41 @@ def test_feed_photo_withdraw_removes_confirmed_gallery_tag_and_face_data(feed_en
             assert connection.scalar(text("SELECT embedding IS NULL FROM class_photo_faces WHERE id=:id"), {"id": UUID(face)})
     assert not gallery(feed_env)
     assert review(feed_env, photo, seed.PARENT_OTHER).json() == []
+
+
+def face_rows(env, photo_id):
+    if env[0] == "mock":
+        return [f for f in store.state().class_photo_faces.values() if f.get("feed_photo_id") == UUID(photo_id)]
+    with transaction() as connection:
+        return [dict(f) for f in connection.execute(text("SELECT * FROM class_photo_faces WHERE feed_photo_id=:id"),
+                                                    {"id": UUID(photo_id)}).mappings()]
+
+
+def test_feed_photo_unknown_face_keeps_no_embedding(feed_env, monkeypatch):
+    monkeypatch.setattr(rules.faces, "detect", lambda data: [Face([20, 20, 130, 150], .99, VECTORS[9])])
+    rows = face_rows(feed_env, upload(feed_env)[0]["id"])
+    assert len(rows) == 1 and rows[0]["child_id"] is None and rows[0]["embedding"] is None
+
+
+def test_feed_post_delete_erases_body_photo_rows_and_face_data(feed_env, monkeypatch):
+    ambiguous(monkeypatch)
+    photo = upload(feed_env)[0]
+    face = review(feed_env, photo).json()[0]["face_id"]
+    assert decide(feed_env, photo, face).status_code == 200  # 보호자가 확인한 얼굴은 학습 자료에도 들어간다
+
+    def learned():
+        return [g for g in gallery(feed_env) if g["source_face_id"] == UUID(face)]
+
+    assert learned() and face_rows(feed_env, photo["id"])
+    post_id = UUID(photo["post_id"])
+    assert feed_env[1].delete(f"{BASE}/posts/{post_id}", headers=auth(seed.PARENT)).status_code == 204
+    # 지운 글은 누가 언제 지웠는지만 남고, 글 내용·사진 행·거기서 찾은 얼굴과 학습 자료는 없어진다.
+    assert face_rows(feed_env, photo["id"]) == [] and not learned()
+    if feed_env[0] == "mock":
+        state = store.state()
+        assert state.feed_posts[post_id]["body"] == "(지운 글)" and UUID(photo["id"]) not in state.feed_photos
+    else:
+        with transaction() as connection:
+            assert connection.scalar(text("SELECT body FROM feed_posts WHERE id=:id"), {"id": post_id}) == "(지운 글)"
+            assert connection.scalar(text("SELECT count(*) FROM feed_photos WHERE post_id=:id"), {"id": post_id}) == 0
+    assert feed_env[1].get(photo["file_url"], headers=auth(seed.PARENT)).status_code == 404

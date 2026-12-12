@@ -263,8 +263,9 @@ export function PhotoPage() {
       <Sheet full open={!!viewing} onClose={() => setView(null)} title="사진 크게 보기">
         {viewing && (
           <>
-            <div className="relative overflow-hidden rounded-2xl bg-g">
-              <AuthPhoto photo={viewing} alt="오늘 올린 사진" fit="contain" className="max-h-[62dvh] w-full" onSize={(w, h) => setSize([w, h])} />
+            {/* 얼굴 상자는 이 칸 기준 %라서 칸을 사진이 그려진 크기에 딱 맞춘다(옆 여백·아래 잘림 없이). 아래 아이 목록이 길어도 칸이 눌리지 않게 shrink-0 */}
+            <div className="relative mx-auto w-fit max-w-full shrink-0 overflow-hidden rounded-2xl bg-g">
+              <AuthPhoto photo={viewing} alt="오늘 올린 사진" fit="contain" className="block h-auto max-h-[62dvh] w-auto max-w-full" onSize={(w, h) => setSize([w, h])} />
               {size && viewing.faces.map((f, i) => (
                 <span key={f.id} aria-hidden className={`pointer-events-none absolute border-[3px] ${reviewIds.has(f.id) ? "border-lav" : "border-accent"}`} style={{ left: `${(f.box[0] / size[0]) * 100}%`, top: `${(f.box[1] / size[1]) * 100}%`, width: `${((f.box[2] - f.box[0]) / size[0]) * 100}%`, height: `${((f.box[3] - f.box[1]) / size[1]) * 100}%` }}>
                   <b className={`absolute -left-[3px] -top-6 rounded-md px-1.5 text-caption text-on-accent ${reviewIds.has(f.id) ? "bg-lav" : "bg-accent"}`}>{i + 1}</b>
