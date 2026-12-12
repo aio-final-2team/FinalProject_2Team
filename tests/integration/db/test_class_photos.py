@@ -1,6 +1,7 @@
 """[TEST] 교사 사진 정리의 같은 HTTP 계약을 mock·임시 DB에서 검사해요."""
 
 from dataclasses import replace
+import json
 from io import BytesIO
 from uuid import UUID, uuid4
 
@@ -457,15 +458,13 @@ def test_0034_clears_embeddings_of_unknown_faces_only(db_engine, alembic_config)
         connection.execute(text("TRUNCATE organizations CASCADE"))
         seed_demo(connection, write_media=False)
         seed_photos(connection, write_media=False)
-        unknown, named, candidate = connection.scalars(text("SELECT id FROM class_photo_faces ORDER BY id LIMIT 3")).all()
+        unknown, named, candidate = uuid4(), uuid4(), uuid4()
         value = rules.pack(VECTORS[0])
-        connection.execute(text("UPDATE class_photo_faces SET child_id=NULL,candidates='[]',embedding=:e WHERE id=:id"),
-                           {"id": unknown, "e": value})
-        connection.execute(text("UPDATE class_photo_faces SET child_id=:child,candidates='[]',embedding=:e WHERE id=:id"),
-                           {"id": named, "e": value, "child": seed.CHILD})
-        connection.execute(text("""UPDATE class_photo_faces SET child_id=NULL,embedding=:e,
-            candidates=jsonb_build_array(jsonb_build_object('child_id',CAST(:child AS text),'score',0.4)) WHERE id=:id"""),
-            {"id": candidate, "e": value, "child": seed.CHILD})
+        hint = json.dumps([{"child_id": str(seed.CHILD), "score": 0.4}])
+        for face, child, candidates in ((unknown, None, "[]"), (named, seed.CHILD, "[]"), (candidate, None, hint)):
+            connection.execute(text("""INSERT INTO class_photo_faces(id,org_id,feed_photo_id,box,det,embedding,decision,candidates,child_id)
+                VALUES (:id,:org,:photo,'[0,0,1,1]',1,:e,'auto',CAST(:candidates AS jsonb),:child)"""),
+                {"id": face, "org": seed.ORG, "photo": seed.demo_id("f02"), "e": value, "candidates": candidates, "child": child})
     command.upgrade(alembic_config, "0034")
     with db_engine.begin() as connection:
         kept = dict(connection.execute(text("SELECT id, embedding IS NOT NULL FROM class_photo_faces WHERE id=ANY(:ids)"),
