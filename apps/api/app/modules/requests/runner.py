@@ -5,6 +5,7 @@ from contextvars import copy_context
 from importlib import import_module
 from datetime import timedelta
 from threading import Thread
+import json
 import logging
 
 from sqlalchemy import text
@@ -18,6 +19,20 @@ from app.modules.requests.events import record, set_status
 
 log = logging.getLogger(__name__)
 AI_TIMEOUT_SECONDS = 180  # API 6.1·T14 6.1 ⑤: 요청 하나의 AI 처리 전체 3분
+
+
+# AI 없이 넘기는 카드에 적는 사정. 코드가 아는 사실 그대로예요(담임 카드의 '확인해 주세요'에 보여요).
+HANDOFF_FACTS = {"ai_timeout": "AI가 3분 안에 초안을 끝내지 못했어요.",
+                 "ai_failed": "AI가 초안을 만드는 중에 오류가 나서 끝내지 못했어요.",
+                 "card_missing": "AI 처리가 시작되지 않아 초안 없이 넘겼어요."}
+
+
+def _empty_reply_card(connection, req, teacher, reason):
+    card = new_card(connection, req, "reply_draft", teacher)
+    check = {"passed": False, "issues": [{"field": "출처", "problem": HANDOFF_FACTS[reason]}], "attempt": 0}
+    connection.execute(text("UPDATE cards SET check_result=CAST(:check AS jsonb) WHERE id=:id"),
+                       {"id": card["id"], "check": json.dumps(check)})
+    return {**card, "check_result": check}
 
 
 def _handoff(connection, req, reason):
@@ -41,7 +56,7 @@ def _handoff(connection, req, reason):
                 card = new_card(connection, req, "consult_slots", teacher)
                 propose_slots(connection, req, card, teacher)
         except Exception:  # noqa: BLE001 - 후보 계산까지 실패하면 글로 답하는 카드로 넘겨요
-            card = new_card(connection, req, "reply_draft", teacher)
+            card = _empty_reply_card(connection, req, teacher, reason)
             set_status(connection, req, "awaiting_review", action="checked", card=card, handoff_reason=reason)
         else:
             set_status(connection, req, "needs_info", action="info_requested", card=card, handoff_reason=reason)
@@ -50,7 +65,7 @@ def _handoff(connection, req, reason):
             report = new_card(connection, req, "director_report", director, {"summary": req["body"][:60]})
             record(connection, req, "escalated", card=report, handoff_reason=reason, reason="risk")
         return
-    card = new_card(connection, req, "reply_draft", teacher)
+    card = _empty_reply_card(connection, req, teacher, reason)
     if high_risk:
         report = new_card(connection, req, "director_report", director, {"summary": req["body"][:60]})
         set_status(connection, req, "escalated", action="escalated", card=report, handoff_reason=reason, reason="risk")

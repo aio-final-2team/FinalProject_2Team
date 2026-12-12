@@ -141,7 +141,9 @@ def test_ai_timeout_hands_off_empty_card_then_fills_untouched_card_with_late_dra
     assert entered.wait(5)  # 늦은 실행은 첫 확인을 지나 모델까지 갔다. 버려지는 곳은 저장 직전 재확인이다
     [card] = cards_of(seeded_db, request_id)
     assert card["kind"] == "reply_draft" and card["assignee_id"] == seed.TEACHER and card["status"] == "pending"
-    assert not card["draft"].get("text") and card["check_result"] is None
+    # 빈 카드에도 왜 비었는지는 적혀 있어요
+    assert not card["draft"].get("text") and card["check_result"] == {
+        "passed": False, "issues": [{"field": "출처", "problem": "AI가 3분 안에 초안을 끝내지 못했어요."}], "attempt": 0}
     assert handoff_reasons(seeded_db, request_id) == ["ai_timeout"]
 
     release.set()

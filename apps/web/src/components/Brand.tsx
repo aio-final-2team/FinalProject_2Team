@@ -7,6 +7,9 @@ import guide from "@/assets/brand/buddy-guide.svg";
 import sorry from "@/assets/brand/buddy-sorry.svg";
 import waiting from "@/assets/brand/buddy-waiting.svg";
 import hello from "@/assets/brand/buddy-hello.svg";
+import ringBuddy from "@/assets/brand/motion/buddy-ring.svg?raw";
+/* ring: 로고 링 안의 버디 — 유치온 친구 캐릭터는 이것 하나로 고정(12/03: 가운데 탭·웹 메뉴·대화창) */
+const MOTION = { ring: ringBuddy } as const;
 
 const flat = import.meta.glob("../assets/brand/flat/*.svg", { eager: true, import: "default" }) as Record<string, string>;
 const flatOf = (face: string) => flat[`../assets/brand/flat/buddy-flat-${face}.svg`];
@@ -23,6 +26,17 @@ export type Expression = keyof typeof BUDDY;
 /** small: 32px 이하에서는 유리 광택이 뭉개지므로 평면(flat) 버전을 쓴다 */
 export function Buddy({ face, className = "size-24", small }: { face: Expression; className?: string; small?: boolean }) {
   return <img src={small ? flatOf(face) : BUDDY[face]} alt="" className={className} draggable={false} />;
+}
+
+/**
+ * 버디 그림을 그대로 넣는다. 모션은 둥둥 떠다니기 하나로 통일(12/03 성주). still이면 움직이지 않는다.
+ * 유치온 친구(폰 가운데 탭, 웹 옆 메뉴, 대화창)는 링 버디 하나만 쓴다.
+ * 같은 그림이 한 화면에 둘(숨은 탭 바 포함) 있어도 그라데이션이 안 깨지게 id에 고유 꼬리를 붙인다.
+ */
+export function BuddyMotion({ face = "ring", className = "size-14", still }: { face?: keyof typeof MOTION; className?: string; still?: boolean }) {
+  const uid = useId().replace(/[^a-zA-Z0-9]/g, "");
+  const html = MOTION[face].replace(/id="([^"]+)"/g, `id="$1-${uid}"`).replace(/url\(#([^)]+)\)/g, `url(#$1-${uid})`);
+  return <span aria-hidden className={`buddy-m ${still ? "buddy-still" : ""} ${className}`} dangerouslySetInnerHTML={{ __html: html }} />;
 }
 
 /** '온' 심볼: 교사·원장 화면에서만 쓴다. 눈과 눈동자를 나눠 깜빡임·훑기 모션을 줄 수 있다. */
