@@ -1,6 +1,7 @@
 """[TEST] 교사 사진 정리의 같은 HTTP 계약을 mock·임시 DB에서 검사해요."""
 
 from dataclasses import replace
+import json
 from io import BytesIO
 from uuid import UUID, uuid4
 
@@ -275,7 +276,13 @@ def test_class_photo_queue_uses_ids_and_repeated_job_does_not_duplicate_faces(ph
     assert publish(photo_env, [pending_id]).status_code == 409
     monkeypatch.setattr(rules, "analyze", analyze)
     if photo_env[0] == "db":
-        assert UUID(pending_id) in backend.class_photos.pending()
+        # 방금 올린 사진은 첫 전달이 맡아요. 5분이 지나야 주기 점검이 다시 보내고, 하루 넘게 실패한 사진은 더 안 보내요
+        assert UUID(pending_id) not in backend.class_photos.pending()
+        for age, listed in (("6 minutes", True), ("25 hours", False), ("6 minutes", True)):
+            with transaction() as connection:
+                connection.execute(text("UPDATE class_photos SET created_at=now()-CAST(:age AS interval) WHERE id=:id"),
+                                   {"age": age, "id": pending_id})
+            assert (UUID(pending_id) in backend.class_photos.pending()) is listed
     backend.class_photos.run(UUID(pending_id))
     assert next(p for p in listing(photo_env)["items"] if p["id"] == pending_id)["status"] != "processing"
 
@@ -298,6 +305,34 @@ def test_class_photo_withdraw_erases_gallery_tags_candidates_and_cached_model(ph
     assert all(f["child_id"] != str(seed.CHILD) for p in listing(photo_env)["items"] for f in p["faces"])
     err(photo_env[1].get(photo["file_url"], headers=auth(seed.PARENT)), 404, "NOT_FOUND")
     assert assign(photo_env, photo, OTHER).status_code == 409
+
+
+def stored_embedding(env, face_id):
+    if env[0] == "mock":
+        value = next(f for f in store.state().class_photo_faces.values() if f["id"] == UUID(face_id))["embedding"]
+    else:
+        with transaction() as connection:
+            value = connection.scalar(text("SELECT embedding FROM class_photo_faces WHERE id=:id"), {"id": UUID(face_id)})
+    return None if value is None else bytes(value)
+
+
+def test_class_photo_unknown_face_keeps_no_embedding_until_teacher_names_the_child(photo_env, monkeypatch):
+    # 동의한 아이 누구와도 닮지 않은 얼굴(동의하지 않은 아이·어른일 수 있다)은 견줘 보기만 하고 특징값을 남기지 않는다.
+    monkeypatch.setattr(rules.faces, "detect", lambda data: [Face([20, 20, 130, 150], .99, VECTORS[9])])
+    photo = created(photo_env)
+    face = photo["faces"][0]
+    assert face["child_id"] is None and stored_embedding(photo_env, face["id"]) is None
+    # 선생님이 아이로 정하면 그 사진에서 그 얼굴만 다시 읽어 남긴다.
+    assert assign(photo_env, photo, OTHER).status_code == 200
+    assert stored_embedding(photo_env, face["id"]) == rules.pack(VECTORS[9])
+    assert [g for g in gallery(photo_env, OTHER) if g["source_face_id"] == UUID(face["id"])]
+    # 정한 것을 풀면 다시 지운다.
+    assert assign(photo_env, photo, None).status_code == 200
+    assert stored_embedding(photo_env, face["id"]) is None
+    assert not [g for g in gallery(photo_env, OTHER) if g["source_face_id"] == UUID(face["id"])]
+    # 사진에서 그 얼굴을 다시 못 찾으면 정하지 않는다.
+    monkeypatch.setattr(rules.faces, "detect", lambda data: [Face([300, 300, 380, 380], .99, VECTORS[8])])
+    assert assign(photo_env, photo, OTHER).status_code == 409 and stored_embedding(photo_env, face["id"]) is None
 
 
 def test_class_photo_off_backend_leaves_blur_and_unclassified_only(photo_env, monkeypatch):
@@ -364,4 +399,76 @@ def test_0028_class_photo_migration_roundtrip_constraints_and_seed_isolation(db_
         assert set(connection.scalars(text("SELECT photo_scope FROM children"))) == {"family"}
         with pytest.raises(IntegrityError), connection.begin_nested():
             connection.execute(text("UPDATE children SET photo_scope='public'"))
+    command.upgrade(alembic_config, "head")
+
+
+def test_face_search_runs_outside_the_org_photo_lock(photo_env, monkeypatch):
+    # 12/10 점검: 얼굴 찾기 동안 원 잠금을 쥐고 있으면 20장을 정리하는 내내 같은 원의 아이 지정·사진 보내기가 멈춰요
+    if photo_env[0] != "db":
+        pytest.skip("원 잠금은 DB에만 있어요")
+    from app.modules.photos import class_photos
+    held = []
+
+    def detect(data):
+        with transaction() as other:
+            held.append(not other.scalar(text("SELECT pg_try_advisory_xact_lock(hashtextextended(:key,0))"),
+                                         {"key": f"photos:{seed.ORG}"}))
+        return [Face([20, 20, 130, 150], .99, VECTORS[0])]
+
+    monkeypatch.setattr(rules.faces, "detect", lambda data: [])
+    photo = created(photo_env)
+    with transaction() as connection:
+        connection.execute(text("DELETE FROM class_photo_faces WHERE photo_id=:id"), {"id": photo["id"]})
+        connection.execute(text("UPDATE class_photos SET status='processing' WHERE id=:id"), {"id": photo["id"]})
+    monkeypatch.setattr(rules.faces, "detect", detect)
+    class_photos.run(UUID(photo["id"]))
+    assert held == [False]
+    assert len(next(p for p in listing(photo_env)["items"] if p["id"] == photo["id"])["faces"]) == 1
+
+
+def test_photo_deleted_while_faces_were_searched_is_left_alone(photo_env, monkeypatch, caplog):
+    if photo_env[0] != "db":
+        pytest.skip("DB 실행 순서만 시험해요")
+    from app.modules.photos import class_photos
+    monkeypatch.setattr(rules.faces, "detect", lambda data: [])
+    photo = created(photo_env)
+    with transaction() as connection:
+        connection.execute(text("UPDATE class_photos SET status='processing' WHERE id=:id"), {"id": photo["id"]})
+
+    def vanish(data):
+        with transaction() as connection:
+            connection.execute(text("DELETE FROM class_photo_faces WHERE photo_id=:id"), {"id": photo["id"]})
+            connection.execute(text("DELETE FROM class_photos WHERE id=:id"), {"id": photo["id"]})
+        return [Face([20, 20, 130, 150], .99, VECTORS[0])]
+
+    monkeypatch.setattr(rules.faces, "detect", vanish)
+    class_photos.run(UUID(photo["id"]))
+    with transaction() as connection:
+        assert connection.scalar(text("SELECT count(*) FROM class_photo_faces WHERE photo_id=:id"), {"id": photo["id"]}) == 0
+    assert "사진 정리 실패" not in caplog.text
+
+
+def test_0034_clears_embeddings_of_unknown_faces_only(db_engine, alembic_config):
+    from alembic import command
+    from db.seeds.demo import seed_demo
+    from db.seeds.photos import seed_photos
+    command.upgrade(alembic_config, "head")
+    command.downgrade(alembic_config, "0033")
+    with db_engine.begin() as connection:
+        connection.execute(text("TRUNCATE organizations CASCADE"))
+        seed_demo(connection, write_media=False)
+        seed_photos(connection, write_media=False)
+        unknown, named, candidate = uuid4(), uuid4(), uuid4()
+        value = rules.pack(VECTORS[0])
+        hint = json.dumps([{"child_id": str(seed.CHILD), "score": 0.4}])
+        for face, child, candidates in ((unknown, None, "[]"), (named, seed.CHILD, "[]"), (candidate, None, hint)):
+            connection.execute(text("""INSERT INTO class_photo_faces(id,org_id,feed_photo_id,box,det,embedding,decision,candidates,child_id)
+                VALUES (:id,:org,:photo,'[0,0,1,1]',1,:e,'auto',CAST(:candidates AS jsonb),:child)"""),
+                {"id": face, "org": seed.ORG, "photo": seed.demo_id("f02"), "e": value, "candidates": candidates, "child": child})
+    command.upgrade(alembic_config, "0034")
+    with db_engine.begin() as connection:
+        kept = dict(connection.execute(text("SELECT id, embedding IS NOT NULL FROM class_photo_faces WHERE id=ANY(:ids)"),
+                                       {"ids": [unknown, named, candidate]}).all())
+        # 아이도 후보도 없는 얼굴의 특징값만 지운다.
+        assert kept == {unknown: False, named: True, candidate: True}
     command.upgrade(alembic_config, "head")

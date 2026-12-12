@@ -6,7 +6,8 @@ from uuid import uuid4
 
 from sqlalchemy import text
 
-from app.core import config, feed as rules, feed_ai, media
+from app.core import class_photos as class_photo_rules, config, feed as rules, feed_ai, media
+from app.core.constants import CONSENT_VERSION
 from app.core.db import transaction
 from app.core.errors import ApiError
 from app.core.request_id import active_trace_id
@@ -39,10 +40,13 @@ def deny(user, resource_id, status=403):
 
 def context(connection, user, lane, target_id):
     children = {r["id"]: dict(r) for r in connection.execute(text("""
-        SELECT c.*, coalesce(array_agg(g.user_id) FILTER (WHERE g.user_id IS NOT NULL), '{}') AS guardian_ids
+        SELECT c.*, coalesce(array_agg(g.user_id) FILTER (WHERE g.user_id IS NOT NULL), '{}') AS guardian_ids,
+          EXISTS(SELECT 1 FROM child_guardians o JOIN user_consents s ON (s.user_id,s.org_id)=(o.user_id,o.org_id)
+                 WHERE (o.child_id,o.org_id)=(c.id,c.org_id) AND s.item='neighborhood_share'
+                   AND s.terms_version=:version) AS neighborhood_ok
         FROM children c LEFT JOIN child_guardians g ON (g.child_id,g.org_id)=(c.id,c.org_id)
         WHERE c.org_id=:org GROUP BY c.id
-    """), {"org": user.org_id}).mappings()}
+    """), {"org": user.org_id, "version": CONSENT_VERSION}).mappings()}
     classrooms = set(connection.scalars(text("SELECT id FROM classrooms WHERE org_id=:org"), {"org": user.org_id}))
     rules.lane_access(user, lane, target_id, classrooms, children, lambda status: deny(user, target_id, status))
     return children
@@ -88,9 +92,17 @@ def photos(connection, org_id, post_ids):
 
 
 def neighborhood_photos(connection, post_ids):
+    """다른 원 학부모에게 보일 사진만 골라요. 표시된 아이마다 글쓴이의 자녀이거나 보호자가 동네 공개에 동의했어야 해요."""
     return [dict(p) for p in connection.execute(text("""
-        SELECT * FROM feed_photos WHERE post_id=ANY(:ids) ORDER BY created_at,id
-    """), {"ids": post_ids}).mappings()]
+        SELECT f.* FROM feed_photos f JOIN feed_posts p ON (p.id,p.org_id)=(f.post_id,f.org_id)
+        WHERE f.post_id=ANY(:ids) AND NOT EXISTS(
+            SELECT 1 FROM feed_photo_children t WHERE (t.photo_id,t.org_id)=(f.id,f.org_id) AND NOT EXISTS(
+                SELECT 1 FROM child_guardians g WHERE (g.child_id,g.org_id)=(t.child_id,t.org_id)
+                  AND (g.user_id=p.author_id OR EXISTS(
+                      SELECT 1 FROM user_consents s WHERE (s.user_id,s.org_id)=(g.user_id,g.org_id)
+                        AND s.item='neighborhood_share' AND s.terms_version=:version))))
+        ORDER BY f.created_at,f.id
+    """), {"ids": post_ids, "version": CONSENT_VERSION}).mappings()]
 
 
 def engagement(connection, user, post_id):
@@ -173,8 +185,8 @@ def delete_comment(user, comment_id):
         post = interaction_post(connection, user, row["post_id"], lock=True)
         if not rules.can_delete_comment(user, post, row):
             deny(user, comment_id)
-        if connection.execute(text("UPDATE feed_comments SET deleted_at=now() WHERE id=:id AND deleted_at IS NULL"),
-                              {"id": comment_id}).rowcount:
+        if connection.execute(text("UPDATE feed_comments SET deleted_at=now(),body=:gone WHERE id=:id AND deleted_at IS NULL"),
+                              {"id": comment_id, "gone": rules.ERASED}).rowcount:
             record(connection, user, "feed_comment_deleted", post_id=str(post["id"]), comment_id=str(comment_id))
 
 
@@ -252,6 +264,8 @@ def create(user, lane, target_id, body, uploads):
             for _, _, tags in uploads:
                 rules.tags_in_scope(lane, target_id, tags, children)
             grouped = feed_ai.groups(uploads)
+            # 얼굴 찾기(가장 무거운 일)는 원 잠금 전에 끝내요. 그동안 같은 원의 사진 정리·아이 지정이 기다리지 않아요.
+            detected = [class_photo_rules.detect(data) for data, _, _ in uploads]
             engine.lock_org(connection, user.org_id)
             _, consented = engine.context(connection, user.org_id)
             gallery = connection.execute(text("SELECT * FROM face_gallery WHERE org_id=:org ORDER BY id"),
@@ -262,7 +276,7 @@ def create(user, lane, target_id, body, uploads):
             """), {"org": user.org_id, "lane": lane, "class": target_id if lane == "class" else None,
                    "author": user.id, "body": body}).mappings().one())
             added = []
-            for data, metadata, tags in uploads:
+            for (data, metadata, tags), found in zip(uploads, detected):
                 name = media.save(data, metadata)
                 saved.append(name)
                 photo_id = uuid4()
@@ -271,7 +285,7 @@ def create(user, lane, target_id, body, uploads):
                     VALUES (:id,:org,:post,:path,:media_type,:size_bytes,:sha256,clock_timestamp())
                 """), {**metadata, "id": photo_id, "org": user.org_id, "post": post["id"], "path": name})
                 photo = feed_ai.analyze(user, post, {"id": photo_id, "org_id": user.org_id}, data, tags,
-                                       gallery, children, consented)
+                                       gallery, children, consented, detected=found)
                 added.append(photo)
                 connection.execute(text("UPDATE feed_photos SET blur_score=:score WHERE id=:id"),
                                    {"score": photo["blur_score"], "id": photo_id})
@@ -336,10 +350,13 @@ def file(user, photo_id):
             """), {"org": user.org_id, "region": region, "post": row["post_id"], "user": user.id})
             if not allowed:
                 deny(user, photo_id, 404)
-            return next(p for p in neighborhood_photos(connection, [row["post_id"]]) if p["id"] == photo_id)
+            shared = next((p for p in neighborhood_photos(connection, [row["post_id"]]) if p["id"] == photo_id), None)
+            if shared is None:  # 확인하는 사이 글이 지워져 사진 행이 없어졌어요.
+                raise ApiError(404, "NOT_FOUND")
+            return shared
         post, children = checked(connection, user, row["post_id"])
-        photo = next(p for p in photos(connection, user.org_id, [post["id"]]) if p["id"] == photo_id)
-        if not rules.visible(user, post, photo, children):
+        photo = next((p for p in photos(connection, user.org_id, [post["id"]]) if p["id"] == photo_id), None)
+        if photo is None or not rules.visible(user, post, photo, children):  # 사이에 글이 지워졌으면 사진 행도 없어요.
             raise ApiError(404, "NOT_FOUND")
         return photo
 
@@ -375,7 +392,7 @@ def confirm(user, photo_id, face_id, confirmed):
             raise ApiError(404, "NOT_FOUND")
         children, consented = engine.context(connection, user.org_id)
         face = feed_ai.confirm(user, photo, face_id, confirmed, children, consented)
-        connection.execute(text("""UPDATE class_photo_faces SET child_id=:child_id,decision=:decision,
+        connection.execute(text("""UPDATE class_photo_faces SET child_id=:child_id,decision=:decision,embedding=:embedding,
             candidates=CAST(:candidates AS jsonb),decided_by=:user,decided_at=now() WHERE id=:id AND org_id=:org"""),
             {**face, "candidates": json.dumps(face["candidates"]), "user": user.id, "org": user.org_id})
         if confirmed:
@@ -390,19 +407,39 @@ def confirm(user, photo_id, face_id, confirmed):
     return review(user, photo_id)
 
 
+def erase(connection, org_id, post_id, deleted_at=None):
+    """지운 글은 글 내용·댓글·좋아요·사진 행을 지워요. 사진 행이 지워지면 거기서 찾은 얼굴 자료도 같이 지워져요(FK).
+    누가 언제 지웠는지만 남고, 지울 사진 파일 이름을 돌려줘요."""
+    key = {"id": post_id, "org": org_id, "gone": rules.ERASED, "at": deleted_at}
+    connection.execute(text("""UPDATE feed_posts SET deleted_at=coalesce(deleted_at,CAST(:at AS timestamptz),now()),body=:gone
+        WHERE id=:id AND org_id=:org"""), key)
+    connection.execute(text("""UPDATE feed_comments SET deleted_at=coalesce(deleted_at,now()),body=:gone
+        WHERE post_id=:id AND org_id=:org"""), key)
+    connection.execute(text("DELETE FROM feed_likes WHERE post_id=:id AND org_id=:org"), key)
+    connection.execute(text("""DELETE FROM feed_photo_children WHERE org_id=:org
+        AND photo_id IN (SELECT id FROM feed_photos WHERE post_id=:id AND org_id=:org)"""), key)
+    return list(connection.scalars(text(
+        "DELETE FROM feed_photos WHERE post_id=:id AND org_id=:org RETURNING storage_path"), key))
+
+
 def soft_delete(connection, user, post_id, **detail):
-    connection.execute(text("UPDATE feed_posts SET deleted_at=now() WHERE id=:id AND org_id=:org"),
-                       {"id": post_id, "org": user.org_id})
     record(connection, user, "feed_post_deleted", post_id=str(post_id), **detail)
+    return erase(connection, user.org_id, post_id)
 
 
 def delete(user, post_id):
+    from agents.photos.org_model import forget
+    from app.modules.photos.class_photos import lock_org
     with transaction() as connection:
+        # 사진 행과 함께 얼굴 자료가 지워지니, 사진 정리·탈퇴와 같은 순서(원 잠금 → 글)로 잠가요.
+        lock_org(connection, user.org_id)
         post, _ = checked(connection, user, post_id, lock=True, include_hidden=True, deleting=True)
         if post["author_id"] != user.id:
             deny(user, post_id)
         post_photos = photos(connection, user.org_id, [post_id])
         soft_delete(connection, user, post_id)
+    if post_photos:
+        forget(user.org_id)
     # DB 커밋 실패 때는 파일을 보존해요. 디스크 정리 실패는 고아 파일만 남겨요.
     for photo in post_photos:
         try:

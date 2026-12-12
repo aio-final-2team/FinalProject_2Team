@@ -2,7 +2,9 @@
 
 from app.core.schedule import KST
 
-CONSENT_VERSION = "2026-12-01"
+CONSENT_VERSION = "2026-12-12"
+# 만 14세 미만 아이의 보호자 동의는 확인까지 해야 해서, 동의 표시를 확인했다고 문자로 알려요(시행령 제17조의2①1호).
+CONSENT_CONFIRM_MESSAGE = "[유치온] 자녀 개인정보 처리에 동의하신 것을 확인했어요. 동의 내용은 앱의 동의 화면에서 볼 수 있어요."
 SIGNUP_PHONE_WINDOW_SECONDS = 3600
 SIGNUP_PHONE_MAX_ATTEMPTS = 5
 SIGNUP_PHONE_MESSAGE = "유치온 인증번호는 {code}예요. 5분 안에 입력해 주세요."
@@ -96,6 +98,7 @@ REJECTION_RULE_TEXTS = {
 # [제안] T54 사진 업로드 제한이에요.
 MAX_PHOTO_BYTES = 5 * 1024 * 1024
 MAX_AUDIO_BYTES = 25 * 1024 * 1024
+CONSULTATION_DRAFT_KEEP_DAYS = 7  # 확정하지 않은 상담 음성·받아쓴 글·초안은 올린 지 7일 뒤 지워요
 MAX_DOCUMENT_BYTES = 2 * 1024 * 1024
 DOCUMENT_SIZE_MESSAGE = "자료 파일은 2MiB 이하여야 해요."
 MAX_PHOTOS = 10

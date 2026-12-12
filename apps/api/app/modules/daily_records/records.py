@@ -35,7 +35,8 @@ def delete(user, record_id):
         scope._checked(user, row, row is not None, "daily_record", record_id)
         if row["author_id"] != user.id:
             scope.classroom_in_scope(user, row["classroom_id"], connection=connection)
-        connection.execute(text("UPDATE daily_records SET deleted_at=now() WHERE id=:id AND org_id=:org"),
+        # 지운 기록은 내용도 같이 지워요. 누가 언제 지웠는지만 남아요.
+        connection.execute(text("UPDATE daily_records SET deleted_at=now(),body='' WHERE id=:id AND org_id=:org"),
                            {"id": record_id, "org": user.org_id})
 
 

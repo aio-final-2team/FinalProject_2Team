@@ -63,14 +63,16 @@ def _delete_content(connection, member):
     from app.modules.feed.feed import soft_delete
     user, key = SimpleNamespace(**member), {"user": member["id"]}
     posts = list(connection.scalars(text("SELECT id FROM feed_posts WHERE author_id=:user AND deleted_at IS NULL FOR UPDATE"), key))
+    names = []
     for post_id in posts:
-        soft_delete(connection, user, post_id, reason="withdrawn")
+        # 글을 지우면 사진 행도 지워져요. FK CASCADE로 얼굴 행과 그 얼굴에서 만든 학습 자료도 같이 지워져요.
+        names.extend(soft_delete(connection, user, post_id, reason="withdrawn"))
+    # 예전에 지운 글에 사진 행이 남아 있으면 같이 지워요.
     photo_ids = list(connection.scalars(text("""SELECT p.id FROM feed_photos p
         JOIN feed_posts f ON f.id=p.post_id WHERE f.author_id=:user"""), key))
     connection.execute(text("DELETE FROM feed_photo_children WHERE photo_id=ANY(:ids)"), {"ids": photo_ids})
-    # 사진 삭제의 FK CASCADE로 얼굴 행과 그 얼굴에서 만든 학습 자료도 지워요.
-    names = list(connection.scalars(text("DELETE FROM feed_photos WHERE id=ANY(:ids) RETURNING storage_path"), {"ids": photo_ids}))
-    if photo_ids:
+    names.extend(connection.scalars(text("DELETE FROM feed_photos WHERE id=ANY(:ids) RETURNING storage_path"), {"ids": photo_ids}))
+    if names:
         forget(user.org_id)
     connection.execute(text("DELETE FROM feed_comments WHERE author_id=:user"), key)
     connection.execute(text("DELETE FROM feed_likes WHERE user_id=:user"), key)
@@ -78,53 +80,67 @@ def _delete_content(connection, member):
 
 
 def withdraw(account_id, password=None):
+    with transaction() as connection:
+        names = withdraw_in(connection, account_id, password)
+    media.remove_files(names)
+
+
+def withdraw_in(connection, account_id, password=None, *, check=True):
+    """탈퇴 한 건을 받은 연결 안에서 처리하고 지울 파일 이름을 돌려줘요. check=False는 백업 복원 뒤 다시 적용할 때만 써요."""
     from app.maintenance.withdraw_child import clear_faces
     from app.modules.feed.feed import record
     from app.modules.photos.class_photos import lock_org
     names = []
-    with transaction() as connection:
-        account = _locked_account(connection, account_id)
-        key = {"account": account_id}
-        members = list(connection.execute(text("SELECT * FROM users WHERE account_id=:account ORDER BY org_id,id"),
-                                          key).mappings())
-        # 같은 원 원장들의 동시 탈퇴와 사진 작업을 원 순서대로 잠가요.
-        for org in sorted({m["org_id"] for m in members}):
-            connection.execute(text("SELECT id FROM organizations WHERE id=:org FOR UPDATE"), {"org": org})
-            lock_org(connection, org)
-        last = any(m["is_active"] and m["role"] == "director" and not connection.scalar(text("""
-            SELECT EXISTS(SELECT 1 FROM users WHERE org_id=:org AND role='director' AND is_active
-                          AND account_id IS DISTINCT FROM CAST(:account AS uuid))
-        """), {**key, "org": m["org_id"]}) for m in members)
+    account = _locked_account(connection, account_id)
+    key = {"account": account_id}
+    members = list(connection.execute(text("SELECT * FROM users WHERE account_id=:account ORDER BY org_id,id"),
+                                      key).mappings())
+    # 같은 원 원장들의 동시 탈퇴와 사진 작업을 원 순서대로 잠가요.
+    for org in sorted({m["org_id"] for m in members}):
+        connection.execute(text("SELECT id FROM organizations WHERE id=:org FOR UPDATE"), {"org": org})
+        lock_org(connection, org)
+    last = any(m["is_active"] and m["role"] == "director" and not connection.scalar(text("""
+        SELECT EXISTS(SELECT 1 FROM users WHERE org_id=:org AND role='director' AND is_active
+                      AND account_id IS DISTINCT FROM CAST(:account AS uuid))
+    """), {**key, "org": m["org_id"]}) for m in members)
+    if check:
         signup.check_withdrawal(account, password, last)
-        for member in members:
-            names.extend(_delete_content(connection, member))
-        children = list(connection.execute(text("""
-            SELECT DISTINCT c.id,c.org_id FROM children c JOIN child_guardians g
-            ON (g.child_id,g.org_id)=(c.id,c.org_id) JOIN users u ON (u.id,u.org_id)=(g.user_id,g.org_id)
-            WHERE u.account_id=:account ORDER BY c.org_id,c.id
-        """), key).mappings())
-        connection.execute(text("DELETE FROM child_guardians WHERE user_id IN (SELECT id FROM users WHERE account_id=:account)"), key)
-        connection.execute(text("DELETE FROM user_consents WHERE user_id IN (SELECT id FROM users WHERE account_id=:account)"), key)
-        connection.execute(text("UPDATE users SET is_active=false,token_version=token_version+1,last_used_at=NULL WHERE account_id=:account"), key)
-        connection.execute(text("DELETE FROM join_requests WHERE account_id=:account"), key)
-        connection.execute(text("""UPDATE invites SET revoked_at=coalesce(revoked_at,now()) WHERE used_at IS NULL AND
-            (phone=:phone OR created_by IN (SELECT id FROM users WHERE account_id=:account))"""), {**key, "phone": account.phone})
-        for child in children:
-            agreed = connection.scalar(text("""SELECT EXISTS(SELECT 1 FROM child_guardians g
-                JOIN users u ON (u.id,u.org_id)=(g.user_id,g.org_id)
-                JOIN user_consents s ON (s.user_id,s.org_id)=(u.id,u.org_id)
-                WHERE g.child_id=:child AND g.org_id=:org AND u.is_active AND u.role='parent'
-                AND s.item='child_face' AND s.terms_version=:version)"""),
-                {"child": child["id"], "org": child["org_id"], "version": CONSENT_VERSION})
-            if not agreed:
-                clear_faces(connection, child["id"], child["org_id"])
-        connection.execute(text("DELETE FROM phone_verifications WHERE phone=:phone"), {"phone": account.phone})
-        connection.execute(text("""UPDATE accounts SET phone=NULL,password_hash=NULL,kakao_id=NULL,phone_verified_at=NULL,
-            display_name='탈퇴한 사용자',is_active=false,deleted_at=now(),token_version=token_version+1,join_failures='{}'
-            WHERE id=:account"""), key)
-        for member in members:
-            record(connection, SimpleNamespace(**member), "member_withdrawn")
-    media.remove_files(names)
+    for member in members:
+        names.extend(_delete_content(connection, member))
+    # 기억해 둔 정보(말투·돌봄 메모·거절 이유)와 내 응대 규칙도 탈퇴와 함께 지워요. 규칙 제안 카드에 적힌 규칙 글도 비워요.
+    mine = "(SELECT id FROM users WHERE account_id=:account)"
+    connection.execute(text(f"""UPDATE memories SET deleted_at=now(),content='',structured='{{}}'::jsonb
+        WHERE owner_id IN {mine} AND deleted_at IS NULL"""), key)
+    connection.execute(text(f"""UPDATE cards SET draft=jsonb_build_object('summary','')
+        WHERE kind='rule_proposal' AND assignee_id IN {mine}"""), key)
+    connection.execute(text(f"DELETE FROM memory_rules WHERE owner_id IN {mine}"), key)
+    children = list(connection.execute(text("""
+        SELECT DISTINCT c.id,c.org_id FROM children c JOIN child_guardians g
+        ON (g.child_id,g.org_id)=(c.id,c.org_id) JOIN users u ON (u.id,u.org_id)=(g.user_id,g.org_id)
+        WHERE u.account_id=:account ORDER BY c.org_id,c.id
+    """), key).mappings())
+    connection.execute(text("DELETE FROM child_guardians WHERE user_id IN (SELECT id FROM users WHERE account_id=:account)"), key)
+    connection.execute(text("DELETE FROM user_consents WHERE user_id IN (SELECT id FROM users WHERE account_id=:account)"), key)
+    connection.execute(text("UPDATE users SET is_active=false,token_version=token_version+1,last_used_at=NULL WHERE account_id=:account"), key)
+    connection.execute(text("DELETE FROM join_requests WHERE account_id=:account"), key)
+    connection.execute(text("""UPDATE invites SET revoked_at=coalesce(revoked_at,now()) WHERE used_at IS NULL AND
+        (phone=:phone OR created_by IN (SELECT id FROM users WHERE account_id=:account))"""), {**key, "phone": account.phone})
+    for child in children:
+        agreed = connection.scalar(text("""SELECT EXISTS(SELECT 1 FROM child_guardians g
+            JOIN users u ON (u.id,u.org_id)=(g.user_id,g.org_id)
+            JOIN user_consents s ON (s.user_id,s.org_id)=(u.id,u.org_id)
+            WHERE g.child_id=:child AND g.org_id=:org AND u.is_active AND u.role='parent'
+            AND s.item='child_face' AND s.terms_version=:version)"""),
+            {"child": child["id"], "org": child["org_id"], "version": CONSENT_VERSION})
+        if not agreed:
+            clear_faces(connection, child["id"], child["org_id"])
+    connection.execute(text("DELETE FROM phone_verifications WHERE phone=:phone"), {"phone": account.phone})
+    connection.execute(text("""UPDATE accounts SET phone=NULL,password_hash=NULL,kakao_id=NULL,phone_verified_at=NULL,
+        display_name='탈퇴한 사용자',is_active=false,deleted_at=now(),token_version=token_version+1,join_failures='{}'
+        WHERE id=:account"""), key)
+    for member in members:
+        record(connection, SimpleNamespace(**member), "member_withdrawn")
+    return names
 
 
 def _phone_lock(connection, phone):

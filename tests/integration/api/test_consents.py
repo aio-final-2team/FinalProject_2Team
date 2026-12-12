@@ -8,7 +8,7 @@ from sqlalchemy import text
 
 from app import backend
 from app.core.constants import CONSENT_VERSION
-from app.core.consents import required_items
+from app.core.consents import OPTIONAL, items_for, required_items
 from app.core.db import transaction
 from app.mock import seed, store
 from tests.integration.api.conftest import _login
@@ -54,11 +54,12 @@ def records(mode, user_id):
         """), {"id": user_id})}
 
 
-def events(mode):
+def events(mode, action="consent_agreed"):
     if mode == "mock":
-        return [e.__dict__ for e in store.state().events if e.action == "consent_agreed"]
+        return [e.__dict__ for e in store.state().events if e.action == action]
     with transaction() as connection:
-        return list(connection.execute(text("SELECT * FROM events WHERE action='consent_agreed'")).mappings())
+        return list(connection.execute(text("SELECT * FROM events WHERE action=:action ORDER BY id"),
+                                       {"action": action}).mappings())
 
 
 def write_counts(mode):
@@ -72,7 +73,7 @@ def write_counts(mode):
 
 def agree(client, headers, role="parent", **changes):
     return client.post(BASE + "/consents", headers=headers,
-                       json={"items": required_items(role), "terms_version": CONSENT_VERSION, **changes})
+                       json={"items": items_for(role), "terms_version": CONSENT_VERSION, **changes})
 
 
 @pytest.mark.parametrize("role,login,count", [("parent", "parent01", 7), ("teacher", "teacher01", 3),
@@ -81,9 +82,12 @@ def test_role_items_and_seed_accounts_start_complete(client, role, login, count)
     headers = _login(client, login)
     result = client.get(BASE + "/consents", headers=headers).json()
     assert result["terms_version"] == CONSENT_VERSION and result["complete"] is True
-    assert [i["item"] for i in result["items"]] == required_items(role)
+    assert [i["item"] for i in result["items"]] == items_for(role)
     assert len(result["items"]) == count
-    assert all(i["label"] and i["required"] is True and i["agreed_at"] for i in result["items"])
+    assert all(i["label"] and i["agreed_at"] for i in result["items"])
+    # 선택은 동네 공개 하나뿐이에요. 얼굴 특징정보는 서비스에 꼭 필요한 민감정보라 필수예요.
+    assert [i["item"] for i in result["items"] if not i["required"]] == [i for i in items_for(role) if i in OPTIONAL]
+    assert OPTIONAL == ("neighborhood_share",) and "child_face" in required_items("parent")
     assert client.get(BASE + "/me", headers=headers).json()["user"]["consents_complete"] is True
     assert all(backend.consents.get(backend.users.get_user(u["id"]))["complete"] for u in seed.USERS)
 
@@ -103,14 +107,14 @@ def test_agree_is_atomic_idempotent_preserves_old_version_and_me(client, consent
     assert all(r.status_code == 200 for r in responses), [r.text for r in responses]
     first = responses[0].json()
     assert first["complete"] is True and first == responses[1].json()
-    assert agree(client, headers, role, items=list(reversed(required_items(role)))).json() == first
+    assert agree(client, headers, role, items=list(reversed(items_for(role)))).json() == first
     assert client.get(BASE + "/consents", headers=headers).json() == first
     assert client.get(BASE + "/me", headers=headers).json()["user"]["consents_complete"] is True
     rows = records(consent_backend, uid)
     assert len(rows) == len(old) * 2 and all(rows[key] == at for key, at in old.items())
     audit = events(consent_backend)
     assert len(audit) == 1 and audit[0]["actor_id"] == uid and audit[0]["actor_type"] == "user"
-    assert audit[0]["detail"] == {"items": required_items(role), "terms_version": CONSENT_VERSION,
+    assert audit[0]["detail"] == {"items": items_for(role), "terms_version": CONSENT_VERSION,
                                    "trace_id": "[TEST]-consent"}
 
 
@@ -202,6 +206,37 @@ def test_classroom_permissions_and_guardian_counts(client, parent, teacher, teac
     assert (rows[str(seed.demo_id("503"))]["guardians_total"], rows[str(seed.demo_id("503"))]["complete"]) == (0, False)
 
 
+def test_parent_joins_without_optional_consent_and_turns_it_on_and_off(client, parent, teacher, consent_backend):
+    expire(consent_backend, seed.PARENT)
+    # 얼굴 특징정보는 필수라 빠지면 아무것도 저장하지 않아요.
+    response = agree(client, parent, items=[i for i in required_items("parent") if i != "child_face"])
+    err(response, 422, "CONSENT_INCOMPLETE")
+    assert response.json()["error"]["details"]["missing_items"] == ["child_face"]
+    assert not [k for k in records(consent_backend, seed.PARENT) if k[3] == CONSENT_VERSION]
+    # 선택(동네 공개)은 빼도 가입돼요.
+    joined = agree(client, parent, items=required_items("parent")).json()
+    assert joined["complete"] is True
+    assert {i["item"]: i["agreed_at"] is not None for i in joined["items"] if not i["required"]} == {"neighborhood_share": False}
+    assert client.get(BASE + "/me", headers=parent).json()["user"]["consents_complete"] is True
+    # 가입한 뒤에는 선택 항목만 보내서 켜요.
+    on = agree(client, parent, items=["neighborhood_share"]).json()
+    assert on["complete"] is True and all(i["agreed_at"] for i in on["items"])
+    off = client.delete(BASE + "/consents/neighborhood_share", headers={**parent, "X-Request-ID": "[TEST]-off"})
+    assert off.status_code == 200 and off.json() == joined
+    assert client.delete(BASE + "/consents/neighborhood_share", headers=parent).json() == joined
+    audit = events(consent_backend, "consent_withdrawn")
+    assert len(audit) == 1 and audit[0]["actor_id"] == seed.PARENT
+    assert audit[0]["detail"] == {"item": "neighborhood_share", "terms_version": CONSENT_VERSION, "trace_id": "[TEST]-off"}
+    # 필수 항목은 끌 수 없고, 내 역할에 없는 항목은 없는 것으로 봐요.
+    for item in required_items("parent"):
+        err(client.delete(BASE + f"/consents/{item}", headers=parent), 422, "VALIDATION_FAILED")
+    for item in ("neighborhood_share", "child_face", "unknown"):
+        err(client.delete(BASE + f"/consents/{item}", headers=teacher), 404, "NOT_FOUND")
+    assert client.get(BASE + "/consents", headers=parent).json() == joined
+    assert len(events(consent_backend, "consent_withdrawn")) == 1
+
+
 def test_consent_apis_require_login(client):
     err(client.get(BASE + "/consents"), 401, "UNAUTHENTICATED")
     err(agree(client, {}), 401, "UNAUTHENTICATED")
+    err(client.delete(BASE + "/consents/neighborhood_share"), 401, "UNAUTHENTICATED")

@@ -67,6 +67,23 @@ def withdraw(client, token, **body):
     return client.request("DELETE", BASE + "/me", headers=auth(token), **({"json": body} if body else {}))
 
 
+def remember(mode, org_id, owner_id):
+    """[TEST] 탈퇴할 사람의 기억 한 건과 응대 규칙 한 건을 심어요."""
+    if mode == "mock":
+        from app.mock.records import Memory, Rule
+        state = store.state()
+        memory = Memory(state.next_int(), org_id, owner_id, "tone", "[TEST] 탈퇴하면 지울 말투")
+        rule = Rule(uuid4(), org_id, owner_id, "slot_unavailable", "[TEST] 탈퇴하면 지울 규칙", {"after": "14:00"})
+        state.memories[memory.id], state.rules[rule.id] = memory, rule
+        return
+    with transaction() as connection:
+        key = {"org": org_id, "owner": owner_id}
+        connection.execute(text("""INSERT INTO memories(org_id,owner_id,kind,content)
+            VALUES (:org,:owner,'tone','[TEST] 탈퇴하면 지울 말투')"""), key)
+        connection.execute(text("""INSERT INTO memory_rules(org_id,owner_id,reason_code,rule_text,rule_json)
+            VALUES (:org,:owner,'slot_unavailable','[TEST] 탈퇴하면 지울 규칙','{"after":"14:00"}')"""), key)
+
+
 def test_signup_lifecycle_kakao_signup_login_link_unlink_and_competing_accounts(client, lifecycle_backend):
     unlinked = kakao_login(client)
     assert unlinked.status_code == 200 and unlinked.json()["linked"] is False
@@ -148,7 +165,14 @@ def test_signup_lifecycle_two_orgs_switch_then_withdraw_every_membership(client,
     error(withdraw(client, parent["access_token"]), 422, "PASSWORD_REQUIRED")
     error(withdraw(client, parent["access_token"], password="[TEST] wrong"), 401, "UNAUTHENTICATED")
     assert len(backend.accounts.memberships(aid)) == 2
+    teacher_id = UUID(teacher["user"]["id"])
+    remember(lifecycle_backend, UUID(teacher["user"]["org_id"]), teacher_id)
     assert withdraw(client, parent["access_token"], password=PASSWORD).status_code == 204
+    # 기억해 둔 정보와 내 응대 규칙은 탈퇴와 함께 지운다. 기억은 지운 표시만 남고 내용은 비운다.
+    mine = [m for m in rows(lifecycle_backend, "memories") if m["owner_id"] == teacher_id]
+    assert len(mine) == 1 and mine[0]["deleted_at"] and (mine[0]["content"], mine[0]["structured"]) == ("", {})
+    rule_table = "rules" if lifecycle_backend == "mock" else "memory_rules"
+    assert not [r for r in rows(lifecycle_backend, rule_table) if r["owner_id"] == teacher_id]
     account = backend.accounts.get_account(aid)
     assert not account.is_active and account.deleted_at and account.token_version == 1
     assert (account.phone, account.password_hash, account.kakao_id, account.phone_verified_at) == (None,) * 4
@@ -179,6 +203,34 @@ def test_signup_lifecycle_demo_last_director_and_simultaneous_director_withdrawa
         responses = list(pool.map(lambda p: withdraw(client, p["account_token"], password=PASSWORD), (first, second)))
     assert sorted(r.status_code for r in responses) == [204, 409]
     assert sum(backend.users.get_user(UUID(uid)).is_active for uid in (first_id, second_id)) == 1
+
+
+def test_guardian_consent_is_confirmed_by_one_text_message(client, lifecycle_backend, monkeypatch):
+    """만 14세 미만 아이의 법정대리인 동의는 확인했다고 문자로 알려요(시행령 제17조의2①1호)."""
+    from app.core import sms
+    from app.core.constants import CONSENT_CONFIRM_MESSAGE
+    person = register(client)
+    sent = []
+    monkeypatch.setattr(sms, "send", lambda phone, text: sent.append((phone, text)))
+    parent = backend.users.get_user(UUID(member(lifecycle_backend, person["account"]["id"], "parent")))
+    backend.consents.agree(parent, consents.required_items("parent"), CONSENT_VERSION)
+    assert sent == [(PHONE, CONSENT_CONFIRM_MESSAGE)]
+    # 선택 항목만 나중에 켜면 다시 보내지 않아요.
+    backend.consents.agree(parent, consents.items_for("parent"), CONSENT_VERSION)
+    assert len(sent) == 1
+    notices = [e["detail"].get("guardian_notice") for e in sorted(rows(lifecycle_backend, "events"), key=lambda e: e["id"])
+               if e["action"] == "consent_agreed" and e["actor_id"] == parent.id]
+    assert notices == ["sms", None]
+    # 번호가 없는 시연 계정과 교직원에게는 보내지 않아요.
+    for uid in (seed.PARENT, seed.TEACHER):
+        user = backend.users.get_user(uid)
+        if lifecycle_backend == "mock":
+            store.state().consents = {k: at for k, at in store.state().consents.items() if k[1] != uid}
+        else:
+            with transaction() as connection:
+                connection.execute(text("DELETE FROM user_consents WHERE user_id=:u"), {"u": uid})
+        backend.consents.agree(user, consents.items_for(user.role), CONSENT_VERSION)
+    assert len(sent) == 1
 
 
 @pytest.mark.parametrize("remaining", ["agreed", "unagreed", "inactive", "old_version"])
@@ -216,7 +268,7 @@ def test_signup_lifecycle_last_consent_clears_only_faces(client, lifecycle_backe
                     VALUES (:id,:o,:p,'[0,0,1,1]',1,:embedding,'auto',CAST(:candidates AS jsonb),:child)"""),
                     {"id": fid, "o": seed.ORG, "p": photo_id, "embedding": b"x" * 2048,
                      "candidates": json.dumps(candidates), "child": child_id})
-    backend.consents.agree(backend.users.get_user(user_id), consents.required_items("parent"), CONSENT_VERSION)
+    backend.consents.agree(backend.users.get_user(user_id), consents.items_for("parent"), CONSENT_VERSION)
     def photo_metadata():
         return [{k: v for k, v in photo.items() if k != "child_ids"} for photo in rows(lifecycle_backend, "feed_photos")]
     before_photos = photo_metadata()

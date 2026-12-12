@@ -14,7 +14,7 @@ from sqlalchemy import text
 
 from app.core.db import transaction
 from app.core.constants import CONSENT_VERSION
-from app.core.consents import required_items
+from app.core.consents import items_for
 from app.core.schedule import KST
 from app.mock import seed
 
@@ -43,7 +43,7 @@ def seed_demo(connection, *, refresh_note_requests=False, write_media=True, sign
         """), {**user, "org_id": seed.ORG, "password_hash": password_hash})
     if connection.scalar(text("SELECT to_regclass('public.user_consents') IS NOT NULL")):
         for user in seed.USERS:
-            for item in required_items(user["role"]):
+            for item in items_for(user["role"]):
                 connection.execute(text("""
                     INSERT INTO user_consents(org_id,user_id,item,terms_version)
                     VALUES (:org,:user,:item,:version) ON CONFLICT DO NOTHING

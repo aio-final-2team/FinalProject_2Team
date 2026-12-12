@@ -803,6 +803,34 @@ def test_consultation_recording_draft_edit_confirm_and_delete(audio_context, cli
     assert analysis.transcribe(analysis.FIXTURES/"consult-02.mp3", stub=True).startswith("teacher: 아버님")
 
 
+def test_unconfirmed_consultation_recording_expires_after_seven_days(audio_context, client, teacher):
+    from datetime import timedelta
+    from types import SimpleNamespace
+    from app.core import consultation_notes as notes, media
+    ctx = audio_context
+    actor = SimpleNamespace(id=seed.TEACHER, org_id=seed.ORG, role="teacher")
+
+    def age(days):
+        with backend.consultation_notes.edit(actor, ctx.bid) as box:
+            box["note"]["created_at"] -= timedelta(days=days)
+
+    assert audio_upload(client, teacher, ctx).status_code < 300
+    path = media.path(audio_saved(ctx)["audio_path"])
+    assert path.exists() and notes.expire_unconfirmed() == 0 and path.exists()
+    # 확정하지 않고 7일이 지나면 음성·받아쓴 글·초안을 통째로 지우고, 선생님은 다시 올릴 수 있다.
+    age(8)
+    assert notes.expire_unconfirmed() == 1 and not path.exists()
+    assert client.get(ctx.url+"/note", headers=teacher).status_code == 404
+    assert audio_upload(client, teacher, ctx).status_code < 300
+    # 확정한 상담 기록은 원의 기록이라 지우지 않는다.
+    note = client.get(ctx.url+"/note", headers=teacher).json()
+    assert client.patch(ctx.url+"/note", headers=teacher,
+                        json={"content": note["content"], "confirm": True}).status_code == 200
+    age(8)
+    assert notes.expire_unconfirmed() == 0
+    assert client.get(ctx.url+"/note", headers=teacher).json()["status"] == "confirmed"
+
+
 def test_consultation_recording_validation(audio_context, client, teacher, monkeypatch):
     from dataclasses import replace
     from agents import consultations as analysis

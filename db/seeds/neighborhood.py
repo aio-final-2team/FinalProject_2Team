@@ -4,7 +4,7 @@ from argon2 import PasswordHasher
 from sqlalchemy import text
 
 from app.core.constants import CONSENT_VERSION
-from app.core.consents import required_items
+from app.core.consents import items_for
 from app.mock import seed
 
 
@@ -33,7 +33,7 @@ def seed_neighborhood(connection, org=seed.ORG, convert=lambda value: value, *, 
             WHERE table_schema='public' AND table_name='children' AND column_name='birth_date')""")):
         connection.execute(text("UPDATE children SET birth_date=:birth WHERE id=:child AND birth_date IS NULL"),
                            {"child": child, "birth": seed.CHILDREN[0]["birth_date"]})
-    for item in required_items("parent"):
+    for item in items_for("parent"):
         connection.execute(text("""INSERT INTO user_consents(org_id,user_id,item,terms_version)
             VALUES (:org,:parent,:item,:version) ON CONFLICT DO NOTHING"""),
             {**args, "item": item, "version": CONSENT_VERSION})
