@@ -173,8 +173,8 @@ def delete_comment(user, comment_id):
         post = interaction_post(connection, user, row["post_id"], lock=True)
         if not rules.can_delete_comment(user, post, row):
             deny(user, comment_id)
-        if connection.execute(text("UPDATE feed_comments SET deleted_at=now() WHERE id=:id AND deleted_at IS NULL"),
-                              {"id": comment_id}).rowcount:
+        if connection.execute(text("UPDATE feed_comments SET deleted_at=now(),body=:gone WHERE id=:id AND deleted_at IS NULL"),
+                              {"id": comment_id, "gone": rules.ERASED}).rowcount:
             record(connection, user, "feed_comment_deleted", post_id=str(post["id"]), comment_id=str(comment_id))
 
 
@@ -338,10 +338,13 @@ def file(user, photo_id):
             """), {"org": user.org_id, "region": region, "post": row["post_id"], "user": user.id})
             if not allowed:
                 deny(user, photo_id, 404)
-            return next(p for p in neighborhood_photos(connection, [row["post_id"]]) if p["id"] == photo_id)
+            shared = next((p for p in neighborhood_photos(connection, [row["post_id"]]) if p["id"] == photo_id), None)
+            if shared is None:  # 확인하는 사이 글이 지워져 사진 행이 없어졌어요.
+                raise ApiError(404, "NOT_FOUND")
+            return shared
         post, children = checked(connection, user, row["post_id"])
-        photo = next(p for p in photos(connection, user.org_id, [post["id"]]) if p["id"] == photo_id)
-        if not rules.visible(user, post, photo, children):
+        photo = next((p for p in photos(connection, user.org_id, [post["id"]]) if p["id"] == photo_id), None)
+        if photo is None or not rules.visible(user, post, photo, children):  # 사이에 글이 지워졌으면 사진 행도 없어요.
             raise ApiError(404, "NOT_FOUND")
         return photo
 
@@ -377,7 +380,7 @@ def confirm(user, photo_id, face_id, confirmed):
             raise ApiError(404, "NOT_FOUND")
         children, consented = engine.context(connection, user.org_id)
         face = feed_ai.confirm(user, photo, face_id, confirmed, children, consented)
-        connection.execute(text("""UPDATE class_photo_faces SET child_id=:child_id,decision=:decision,
+        connection.execute(text("""UPDATE class_photo_faces SET child_id=:child_id,decision=:decision,embedding=:embedding,
             candidates=CAST(:candidates AS jsonb),decided_by=:user,decided_at=now() WHERE id=:id AND org_id=:org"""),
             {**face, "candidates": json.dumps(face["candidates"]), "user": user.id, "org": user.org_id})
         if confirmed:
@@ -392,19 +395,39 @@ def confirm(user, photo_id, face_id, confirmed):
     return review(user, photo_id)
 
 
+def erase(connection, org_id, post_id, deleted_at=None):
+    """지운 글은 글 내용·댓글·좋아요·사진 행을 지워요. 사진 행이 지워지면 거기서 찾은 얼굴 자료도 같이 지워져요(FK).
+    누가 언제 지웠는지만 남고, 지울 사진 파일 이름을 돌려줘요."""
+    key = {"id": post_id, "org": org_id, "gone": rules.ERASED, "at": deleted_at}
+    connection.execute(text("""UPDATE feed_posts SET deleted_at=coalesce(deleted_at,CAST(:at AS timestamptz),now()),body=:gone
+        WHERE id=:id AND org_id=:org"""), key)
+    connection.execute(text("""UPDATE feed_comments SET deleted_at=coalesce(deleted_at,now()),body=:gone
+        WHERE post_id=:id AND org_id=:org"""), key)
+    connection.execute(text("DELETE FROM feed_likes WHERE post_id=:id AND org_id=:org"), key)
+    connection.execute(text("""DELETE FROM feed_photo_children WHERE org_id=:org
+        AND photo_id IN (SELECT id FROM feed_photos WHERE post_id=:id AND org_id=:org)"""), key)
+    return list(connection.scalars(text(
+        "DELETE FROM feed_photos WHERE post_id=:id AND org_id=:org RETURNING storage_path"), key))
+
+
 def soft_delete(connection, user, post_id, **detail):
-    connection.execute(text("UPDATE feed_posts SET deleted_at=now() WHERE id=:id AND org_id=:org"),
-                       {"id": post_id, "org": user.org_id})
     record(connection, user, "feed_post_deleted", post_id=str(post_id), **detail)
+    return erase(connection, user.org_id, post_id)
 
 
 def delete(user, post_id):
+    from agents.photos.org_model import forget
+    from app.modules.photos.class_photos import lock_org
     with transaction() as connection:
+        # 사진 행과 함께 얼굴 자료가 지워지니, 사진 정리·탈퇴와 같은 순서(원 잠금 → 글)로 잠가요.
+        lock_org(connection, user.org_id)
         post, _ = checked(connection, user, post_id, lock=True, include_hidden=True, deleting=True)
         if post["author_id"] != user.id:
             deny(user, post_id)
         post_photos = photos(connection, user.org_id, [post_id])
         soft_delete(connection, user, post_id)
+    if post_photos:
+        forget(user.org_id)
     # DB 커밋 실패 때는 파일을 보존해요. 디스크 정리 실패는 고아 파일만 남겨요.
     for photo in post_photos:
         try:

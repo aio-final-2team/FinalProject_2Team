@@ -122,7 +122,21 @@ def day(user, classroom_id, taken_on):
         return rules.day_view(rows, faces_of(connection, user.org_id, [p["id"] for p in rows]))
 
 
+def reread(user, photo_id, face_id):
+    """특징값을 남기지 않은 얼굴이면 사진에서 그 얼굴만 다시 읽어요. 무거운 일이라 원 잠금 밖에서 해요."""
+    with transaction() as connection:
+        photo = checked(connection, user, photo_id, teacher=True)
+        face = next((f for f in faces_of(connection, user.org_id, [photo_id]) if f["id"] == face_id), None)
+    if face is None or face["embedding"] is not None or rules.erased(face):
+        return None
+    try:
+        return rules.face_embedding(media.path(photo["storage_path"]).read_bytes(), face["box"])
+    except OSError:
+        return None
+
+
 def assign(user, photo_id, face_id, child_id):
+    fresh = reread(user, photo_id, face_id) if child_id is not None else None
     with transaction() as connection:
         lock_org(connection, user.org_id)
         photo = checked(connection, user, photo_id, teacher=True)
@@ -132,19 +146,22 @@ def assign(user, photo_id, face_id, child_id):
         face = next((f for f in rows if f["id"] == face_id), None)
         if face is None:
             raise ApiError(404, "NOT_FOUND")
-        if child_id is not None and face["embedding"] is None:
+        # 아이를 정하면 그 얼굴의 특징값을 남기고, 정한 것을 풀면 지워요.
+        embedding = (face["embedding"] or fresh) if child_id is not None else None
+        if child_id is not None and embedding is None:
             raise ApiError(409, "INVALID_TRANSITION", problem="얼굴 자료가 지워졌어요. 사진을 다시 올려 주세요.")
         if child_id is not None and any(f["id"] != face_id and f["child_id"] == child_id for f in rows):
             raise ApiError(409, "INVALID_TRANSITION", problem="이 사진에 이미 붙은 아이예요.")
         connection.execute(text("DELETE FROM face_gallery WHERE org_id=:org AND source_face_id=:id"),
                            {"org": user.org_id, "id": face_id})
         connection.execute(text("""UPDATE class_photo_faces SET child_id=:child,decision=:decision,candidates='[]',
-            decided_by=:user,decided_at=now() WHERE id=:id AND org_id=:org"""),
-            {"child": child_id, "decision": "auto" if child_id else "unknown", "user": user.id, "id": face_id, "org": user.org_id})
+            embedding=:embedding,decided_by=:user,decided_at=now() WHERE id=:id AND org_id=:org"""),
+            {"child": child_id, "decision": "auto" if child_id else "unknown", "embedding": embedding,
+             "user": user.id, "id": face_id, "org": user.org_id})
         if child_id is not None:
             connection.execute(text("""INSERT INTO face_gallery(org_id,child_id,embedding,source,source_face_id)
                 VALUES (:org,:child,:embedding,'confirmed',:face)"""),
-                {"org": user.org_id, "child": child_id, "embedding": face["embedding"], "face": face_id})
+                {"org": user.org_id, "child": child_id, "embedding": embedding, "face": face_id})
         record(connection, user, "class_photo_face_decided", photo_id=str(photo_id), face_id=str(face_id),
                before=str(face["child_id"]) if face["child_id"] else None, child_id=str(child_id) if child_id else None)
     forget(user.org_id)

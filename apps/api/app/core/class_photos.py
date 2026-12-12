@@ -57,11 +57,37 @@ def analyze(photo, data, gallery_rows, children, consented, detected=None):
     rows = decide(found, photo["org_id"], gallery,
                   [c for c, row in children.items() if photo["classroom_id"] is None
                    or row["classroom_id"] == photo["classroom_id"]], consented)
-    return score, [{"id": uuid4(), "photo_id": photo["id"], "org_id": photo["org_id"],
-                    "box": row["face"].box, "det": row["face"].det, "embedding": pack(row["face"].emb),
-                    "decision": row["decision"], "child_id": row["child_id"],
-                    "candidates": [{**c, "child_id": str(c["child_id"])} for c in row["candidates"]],
-                    "decided_by": None, "decided_at": None} for row in rows]
+    return score, [kept({"id": uuid4(), "photo_id": photo["id"], "org_id": photo["org_id"],
+                         "box": row["face"].box, "det": row["face"].det, "embedding": pack(row["face"].emb),
+                         "decision": row["decision"], "child_id": row["child_id"],
+                         "candidates": [{**c, "child_id": str(c["child_id"])} for c in row["candidates"]],
+                         "decided_by": None, "decided_at": None}) for row in rows]
+
+
+def kept(face):
+    """얼굴 특징값은 동의한 아이로 정했거나 그 아이들이 후보로 남은 얼굴에만 남겨요.
+    누구인지 모르는 얼굴(동의하지 않은 아이·어른일 수 있어요)은 견줘 보기만 하고 저장하지 않아요."""
+    if not (face["child_id"] or face["candidates"]):
+        face["embedding"] = None
+    return face
+
+
+def overlap(a, b):
+    width, height = min(a[2], b[2]) - max(a[0], b[0]), min(a[3], b[3]) - max(a[1], b[1])
+    if width <= 0 or height <= 0:
+        return 0.0
+    return width * height / ((a[2] - a[0]) * (a[3] - a[1]) + (b[2] - b[0]) * (b[3] - b[1]) - width * height)
+
+
+def erased(face):
+    """퇴소·탈퇴·동의 철회로 지운 얼굴이에요(정한 사람 없이 정한 시각만 있어요). 다시 읽지 않아요."""
+    return face["embedding"] is None and face["decided_at"] is not None and face["decided_by"] is None
+
+
+def face_embedding(data, box):
+    """특징값을 남기지 않은 얼굴을 선생님이 아이로 정할 때, 사진에서 그 자리의 얼굴만 다시 읽어요."""
+    found = max(faces.detect(data), key=lambda face: overlap(face.box, box), default=None)
+    return pack(found.emb) if found is not None and overlap(found.box, box) >= 0.5 else None
 
 
 def photo_view(photo, face_rows=(), *, parent=False):

@@ -26,6 +26,7 @@ def analyze(user, post, photo, data, tags, gallery, children, consented, detecte
     for face in faces:
         if face["decision"] == "ambiguous":
             face["candidates"] = [c for c in face["candidates"] if UUID(c["child_id"]) not in tagged]
+        class_photos.kept(face)
     return {**photo, "blur_score": score, "faces": faces, "child_ids": tagged}
 
 
@@ -61,4 +62,4 @@ def confirm(user, photo, face_id, confirmed, children, consented):
     else:
         face["candidates"] = face["candidates"][1:]
         face["decision"] = "ambiguous" if face["candidates"] else "unknown"
-    return face
+    return class_photos.kept(face)

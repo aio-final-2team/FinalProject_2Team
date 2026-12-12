@@ -1,4 +1,4 @@
-"""백업 뒤에 지우거나 좁힌 것을 복원한 DB에 다시 적용한다.
+"""백업 뒤에 지우거나 좁힌 것(지운 글·댓글·기억·관찰 기록, 퇴소, 탈퇴)을 복원한 DB에 다시 적용한다.
 
 export: 복원하기 전, 지금 DB에서 백업 시각 뒤의 변경을 JSON으로 뽑는다.
 apply: 복원한 DB에 그 JSON을 적용한다. 두 번 돌려도 결과가 같다. 파일은 지우지 않으니 다음에 media_sweep을 돌린다.
@@ -12,9 +12,10 @@ from datetime import datetime, timedelta, timezone
 from sqlalchemy import text
 
 from app.core.db import transaction
+from app.core.feed import ERASED
 from app.maintenance import withdraw_child
 
-FEED_ACTIONS = ("feed_post_deleted", "feed_post_hidden", "photo_scope_changed")
+FEED_ACTIONS = ("feed_post_deleted", "feed_post_hidden", "photo_scope_changed", "feed_comment_deleted")
 # 이력 시각은 트랜잭션 시작 시각이다. 백업 직전에 시작해 덤프 뒤에 커밋된 변경도 잡도록 앞을 넉넉히 본다.
 MARGIN = timedelta(minutes=10)
 
@@ -37,6 +38,12 @@ def export(connection, since):
                          for e in events if e["action"] == "feed_post_hidden"],
         "memories_deleted": rows(connection, "SELECT id,org_id,deleted_at FROM memories WHERE deleted_at > :start "
                                              "ORDER BY id", start=start),
+        "comments_deleted": rows(connection, "SELECT id,org_id,deleted_at FROM feed_comments WHERE deleted_at > :start "
+                                             "ORDER BY id", start=start),
+        "records_deleted": rows(connection, "SELECT id,org_id,deleted_at FROM daily_records WHERE deleted_at > :start "
+                                            "ORDER BY id", start=start),
+        "accounts_withdrawn": rows(connection, "SELECT id,deleted_at FROM accounts WHERE deleted_at > :start "
+                                               "ORDER BY deleted_at,id", start=start),
         "withdrawn_children": [{"child_id": e["detail"]["child_id"], "org_id": e["org_id"]}
                                for e in events if e["detail"].get("withdrawn")],
         "events": [{k: v for k, v in e.items() if k != "id"} for e in events],
@@ -44,13 +51,20 @@ def export(connection, since):
 
 
 def apply(connection, data):
+    from app.modules.accounts.accounts import withdraw_in
+    from app.modules.feed.feed import erase
     count = {}
 
     def run(name, sql, items):
         count[name] = sum(connection.execute(text(sql), item).rowcount for item in items)
 
-    run("posts_deleted", "UPDATE feed_posts SET deleted_at=:deleted_at WHERE id=:id AND org_id=:org_id "
-                         "AND deleted_at IS NULL", data["posts_deleted"])
+    # 지운 글은 지운 시각만 되돌리지 않고 글 내용·댓글·사진 행·얼굴 자료까지 다시 지워요.
+    count["posts_deleted"] = 0
+    for item in data["posts_deleted"]:
+        alive = connection.scalar(text("SELECT deleted_at IS NULL FROM feed_posts WHERE id=:id AND org_id=:org_id"), item)
+        if alive is not None:
+            erase(connection, item["org_id"], item["id"], item["deleted_at"])
+            count["posts_deleted"] += alive
     run("posts_hidden", "UPDATE feed_posts SET status='hidden' WHERE id=:id AND org_id=:org_id AND status<>'hidden'",
         data["posts_hidden"])
     # 퇴소는 같은 작업을 이력 없이 다시 돌린다. 이력은 아래에서 원래 행을 그대로 넣는다.
@@ -60,6 +74,18 @@ def apply(connection, data):
         count["withdrawn_children"] += todo is not None and withdraw_child.pending(todo)
     run("memories_deleted", "UPDATE memories SET deleted_at=:deleted_at,content='',structured='{}'::jsonb "
                             "WHERE id=:id AND org_id=:org_id AND deleted_at IS NULL", data["memories_deleted"])
+    # 아래 셋은 예전에 뽑은 JSON에는 없어요.
+    run("comments_deleted", "UPDATE feed_comments SET deleted_at=:deleted_at,body=:gone "
+                            "WHERE id=:id AND org_id=:org_id AND deleted_at IS NULL",
+        [{**item, "gone": ERASED} for item in data.get("comments_deleted", [])])
+    run("records_deleted", "UPDATE daily_records SET deleted_at=:deleted_at,body='' "
+                           "WHERE id=:id AND org_id=:org_id AND deleted_at IS NULL", data.get("records_deleted", []))
+    # 탈퇴는 같은 작업을 본인 확인 없이 다시 돌려요. 남은 파일은 media_sweep이 정리해요.
+    count["accounts_withdrawn"] = 0
+    for item in data.get("accounts_withdrawn", []):
+        if connection.scalar(text("SELECT deleted_at IS NULL FROM accounts WHERE id=:id"), item):
+            withdraw_in(connection, item["id"], check=False)
+            count["accounts_withdrawn"] += 1
     # 같은 시각·내용의 이력이 있으면 넣지 않는다. 복원한 DB에 없는 사용자의 이력은 FK 때문에 건너뛴다.
     run("events", """
         INSERT INTO events(org_id,actor_type,actor_id,agent_name,action,detail,created_at)

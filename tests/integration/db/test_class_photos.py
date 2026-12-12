@@ -306,6 +306,34 @@ def test_class_photo_withdraw_erases_gallery_tags_candidates_and_cached_model(ph
     assert assign(photo_env, photo, OTHER).status_code == 409
 
 
+def stored_embedding(env, face_id):
+    if env[0] == "mock":
+        value = next(f for f in store.state().class_photo_faces.values() if f["id"] == UUID(face_id))["embedding"]
+    else:
+        with transaction() as connection:
+            value = connection.scalar(text("SELECT embedding FROM class_photo_faces WHERE id=:id"), {"id": UUID(face_id)})
+    return None if value is None else bytes(value)
+
+
+def test_class_photo_unknown_face_keeps_no_embedding_until_teacher_names_the_child(photo_env, monkeypatch):
+    # 동의한 아이 누구와도 닮지 않은 얼굴(동의하지 않은 아이·어른일 수 있다)은 견줘 보기만 하고 특징값을 남기지 않는다.
+    monkeypatch.setattr(rules.faces, "detect", lambda data: [Face([20, 20, 130, 150], .99, VECTORS[9])])
+    photo = created(photo_env)
+    face = photo["faces"][0]
+    assert face["child_id"] is None and stored_embedding(photo_env, face["id"]) is None
+    # 선생님이 아이로 정하면 그 사진에서 그 얼굴만 다시 읽어 남긴다.
+    assert assign(photo_env, photo, OTHER).status_code == 200
+    assert stored_embedding(photo_env, face["id"]) == rules.pack(VECTORS[9])
+    assert [g for g in gallery(photo_env, OTHER) if g["source_face_id"] == UUID(face["id"])]
+    # 정한 것을 풀면 다시 지운다.
+    assert assign(photo_env, photo, None).status_code == 200
+    assert stored_embedding(photo_env, face["id"]) is None
+    assert not [g for g in gallery(photo_env, OTHER) if g["source_face_id"] == UUID(face["id"])]
+    # 사진에서 그 얼굴을 다시 못 찾으면 정하지 않는다.
+    monkeypatch.setattr(rules.faces, "detect", lambda data: [Face([300, 300, 380, 380], .99, VECTORS[8])])
+    assert assign(photo_env, photo, OTHER).status_code == 409 and stored_embedding(photo_env, face["id"]) is None
+
+
 def test_class_photo_off_backend_leaves_blur_and_unclassified_only(photo_env, monkeypatch):
     monkeypatch.setenv("PHOTO_AI_BACKEND", "off")
     monkeypatch.setattr(rules.faces, "detect", DETECT)
@@ -417,3 +445,31 @@ def test_photo_deleted_while_faces_were_searched_is_left_alone(photo_env, monkey
     with transaction() as connection:
         assert connection.scalar(text("SELECT count(*) FROM class_photo_faces WHERE photo_id=:id"), {"id": photo["id"]}) == 0
     assert "사진 정리 실패" not in caplog.text
+
+
+def test_0034_clears_embeddings_of_unknown_faces_only(db_engine, alembic_config):
+    from alembic import command
+    from db.seeds.demo import seed_demo
+    from db.seeds.photos import seed_photos
+    command.upgrade(alembic_config, "head")
+    command.downgrade(alembic_config, "0033")
+    with db_engine.begin() as connection:
+        connection.execute(text("TRUNCATE organizations CASCADE"))
+        seed_demo(connection, write_media=False)
+        seed_photos(connection, write_media=False)
+        unknown, named, candidate = connection.scalars(text("SELECT id FROM class_photo_faces ORDER BY id LIMIT 3")).all()
+        value = rules.pack(VECTORS[0])
+        connection.execute(text("UPDATE class_photo_faces SET child_id=NULL,candidates='[]',embedding=:e WHERE id=:id"),
+                           {"id": unknown, "e": value})
+        connection.execute(text("UPDATE class_photo_faces SET child_id=:child,candidates='[]',embedding=:e WHERE id=:id"),
+                           {"id": named, "e": value, "child": seed.CHILD})
+        connection.execute(text("""UPDATE class_photo_faces SET child_id=NULL,embedding=:e,
+            candidates=jsonb_build_array(jsonb_build_object('child_id',CAST(:child AS text),'score',0.4)) WHERE id=:id"""),
+            {"id": candidate, "e": value, "child": seed.CHILD})
+    command.upgrade(alembic_config, "0034")
+    with db_engine.begin() as connection:
+        kept = dict(connection.execute(text("SELECT id, embedding IS NOT NULL FROM class_photo_faces WHERE id=ANY(:ids)"),
+                                       {"ids": [unknown, named, candidate]}).all())
+        # 아이도 후보도 없는 얼굴의 특징값만 지운다.
+        assert kept == {unknown: False, named: True, candidate: True}
+    command.upgrade(alembic_config, "head")

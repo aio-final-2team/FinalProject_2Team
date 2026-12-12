@@ -55,7 +55,8 @@ def test_daily_records_crud_child_time_order_and_soft_delete(client, teacher, di
                                      {"id": first["id"]}).mappings().one()
     else:
         row = store.state().daily_records[UUID(first["id"])]
-    assert row["deleted_at"] and row["body"] == first["body"] and row["author_id"] == seed.TEACHER
+    # 지운 기록은 누가 언제 지웠는지만 남고 내용은 비워요.
+    assert row["deleted_at"] and row["body"] == "" and row["author_id"] == seed.TEACHER
 
 
 def test_daily_records_auth_roles_and_validation(client, teacher, parent, director):

@@ -4,6 +4,9 @@ from app.core import config
 from app.core.errors import ApiError
 from agents.photos.quality import BLUR_THRESHOLD
 
+# 지운 글·댓글 자리에 남기는 글이에요. 내용은 지우고 누가 언제 지웠는지만 남겨요.
+ERASED = "(지운 글)"
+
 
 def lane_access(user, lane, target_id, classrooms, children, deny):
     if lane == "org":

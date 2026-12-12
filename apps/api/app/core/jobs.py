@@ -33,6 +33,7 @@ def run_api_maintenance():
             )):
                 return
             # 이 연결은 잠금만 쥐어요. 단계마다 자기 트랜잭션을 따로 열어서, 한 단계 실패가 다른 단계에 번지지 않아요.
+            from app.core.consultation_notes import expire_unconfirmed
             from app.modules.photos.class_photos import pending, run
             from app.modules.requests.care_read import sweep_unread_care
             isolated_step("expired_requests", sweep_expired_requests)
@@ -40,6 +41,7 @@ def run_api_maintenance():
             isolated_step("unread_care", sweep_unread_care)
             for photo_id in isolated_step("class_photos", pending) or []:
                 run(photo_id)
+            isolated_step("consultation_drafts", expire_unconfirmed)
     except Exception as error:
         log.error("API 주기 점검 실패 error_type=%s", type(error).__name__)
 

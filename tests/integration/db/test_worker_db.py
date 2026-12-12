@@ -376,6 +376,9 @@ def test_api_maintenance_step_failure_still_runs_photo_step(eager_worker, monkey
     monkeypatch.setattr(care_read, "sweep_unread_care", fail)
     monkeypatch.setattr(class_photos, "pending", lambda: [photo_id])
     monkeypatch.setattr(class_photos, "run", ran.append)
+    from app.core import consultation_notes
+    expired = []
+    monkeypatch.setattr(consultation_notes, "expire_unconfirmed", lambda: expired.append(True))
     jobs.run_api_maintenance()
-    assert ran == [photo_id]
+    assert ran == [photo_id] and expired == [True]
     assert "unread_care" in caplog.text and "RuntimeError" in caplog.text and "private memo" not in caplog.text
