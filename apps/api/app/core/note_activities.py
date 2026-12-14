@@ -18,6 +18,7 @@ from app.api.schemas.base import BaseModel as InputModel
 
 from agents import llm
 from agents.guardrails.sensitive import mask_sensitive
+from app.core.class_photos import can_send_to_ai
 from app.core.errors import ApiError
 from app.core.memory_rules import mask_child_names
 from app.core.schedule import KST
@@ -119,13 +120,17 @@ def suggest_access(role, homeroom):
         raise ApiError(403, "FORBIDDEN_ROLE")
 
 
-def validate_suggest_photos(body, photos, org_id, classroom_id):
+def validate_suggest_photos(body, photos, org_id, classroom_id, faces, ai_children):
     allowed = {p["id"] for p in photos if p["org_id"] == org_id and p["classroom_id"] == classroom_id
                and p["taken_on"] == body.note_date and p["status"] in ("ready", "published")}
     for photo_id in body.photo_ids:
         if photo_id not in allowed:
             raise ApiError(422, "VALIDATION_FAILED", photo_id=photo_id,
                            problem="그 반·그 날짜의 정리가 끝난 사진을 골라 주세요.")
+    for photo_id in body.photo_ids:
+        if not can_send_to_ai((f for f in faces if f["photo_id"] == photo_id), ai_children):
+            raise ApiError(422, "VALIDATION_FAILED", photo_id=photo_id,
+                           problem="아이로 정해지지 않은 얼굴이나 보호자 동의가 없는 아이가 나온 사진이에요. 사진 확인에서 아이를 정하거나 다른 사진을 골라 주세요.")
 
 
 def photo_jpeg(photo):

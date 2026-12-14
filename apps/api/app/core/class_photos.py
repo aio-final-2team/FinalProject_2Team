@@ -113,6 +113,11 @@ def day_view(photos, face_rows):
             "unclassified": unclassified}
 
 
+def can_send_to_ai(faces, consented_children):
+    """얼굴이 없으면 허용하고, 정해지지 않은 얼굴이 하나라도 있으면 막아요."""
+    return all(f["child_id"] is not None and f["child_id"] in consented_children for f in faces)
+
+
 def can_receive(user, photo, face_rows, children):
     return photo["status"] == "published" and any(
         f["child_id"] in children and user.id in children[f["child_id"]]["guardian_ids"] for f in face_rows)

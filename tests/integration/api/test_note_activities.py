@@ -17,6 +17,7 @@ from sqlalchemy import text
 from agents import llm
 from app import backend
 from app.core import media, note_activities as rules
+from app.core.constants import CONSENT_VERSION
 from app.core.db import transaction
 from app.mock import seed, store
 from tests.integration.api.helpers import BASE, err
@@ -272,6 +273,36 @@ def test_note_activity_suggest_requires_current_consent_before_provider(
     # 사진 유효성 확인보다도 동의가 먼저예요.
     err(suggest(client, headers, [str(uuid4())]), 403, "CONSENT_REQUIRED")
     assert calls == reads == []
+
+
+@pytest.mark.parametrize("missing", ["ai_processing", "child_info", "unknown", None])
+def test_suggest_checks_every_face_before_openai(client, teacher, consent_suggest_env, missing):
+    mode, calls = consent_suggest_env
+    ids = [suggest_photo(mode), suggest_photo(mode)]
+    child = None if missing == "unknown" else seed.CHILD
+    face = {"id": uuid4(), "photo_id": UUID(ids[1]), "child_id": child, "org_id": seed.ORG,
+            "decision": "auto" if child else "unknown"}
+    if mode == "mock":
+        state = store.state()
+        state.class_photo_faces[face["id"]] = face
+        if child and missing:
+            state.consents.pop((seed.ORG, seed.PARENT, missing, CONSENT_VERSION))
+    else:
+        with transaction() as connection:
+            connection.execute(text("""INSERT INTO class_photo_faces(id,org_id,photo_id,child_id,box,det,decision)
+                VALUES (:id,:org_id,:photo_id,:child_id,'[0,0,10,10]',0.99,:decision)"""), face)
+            if child and missing:
+                assert connection.execute(text("""DELETE FROM user_consents
+                    WHERE org_id=:org AND user_id=:user AND item=:item AND terms_version=:version"""),
+                    {"org": seed.ORG, "user": seed.PARENT, "item": missing, "version": CONSENT_VERSION}).rowcount == 1
+    response = suggest(client, teacher, ids)
+    if missing is None:
+        assert response.status_code == 200 and len(calls) == 1 and calls[0]["photo_ids"] == ids
+        return
+    err(response, 422, "VALIDATION_FAILED")
+    assert response.json()["error"]["details"] == {
+        "photo_id": ids[1], "problem": "아이로 정해지지 않은 얼굴이나 보호자 동의가 없는 아이가 나온 사진이에요. 사진 확인에서 아이를 정하거나 다른 사진을 골라 주세요."}
+    assert calls == [] and suggestion_events(mode) == []
 
 
 def test_note_activity_suggest_current_consent_keeps_provider_result(client, teacher, consent_suggest_env):
