@@ -213,7 +213,7 @@ def test_runner_finishes_quietly_after_reset_during_writer(client, teacher, rese
     for old_failure in (False, True):
         started, release = Event(), Event()
 
-        def writer(payload, token):
+        def writer(payload, token, **kwargs):
             started.set()
             assert release.wait(20)
             if old_failure:
