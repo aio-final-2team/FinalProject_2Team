@@ -180,7 +180,8 @@ def test_agent_failure_preserves_request_and_hands_off_without_private_error(
     assert (req["topic_key"], req["urgency"], req["risk_level"], req["risk_category"]) == ("meal", "normal", "normal", None)
     card = rows(seeded_db, "cards", rid)[0]
     assert card["status"] == ("pending" if teacher else "unassigned")
-    assert card["assignee_id"] == teacher and card["draft"] == {} and card["check_result"] is None
+    assert card["assignee_id"] == teacher and card["draft"] == {}
+    assert card["check_result"]["issues"] == [{"field": "출처", "problem": runner.HANDOFF_FACTS["ai_failed"]}]
     history = rows(seeded_db, "events", rid)
     assert any(e["detail"].get("handoff_reason") == "ai_failed" for e in history)
     assert "missing_private_module" not in str(history)
@@ -298,7 +299,9 @@ def test_handoff_keeps_code_risk_assignment_and_notifications(
     assert set(cards) == ({"reply_draft", "director_report"} if high_risk else {"reply_draft"})
     reply = cards["reply_draft"]
     assert reply["assignee_id"] == teacher and reply["status"] == ("pending" if teacher else "unassigned")
-    assert reply["draft"] == {} and reply["check_result"] is None
+    # 글은 비어도 왜 비었는지(사실)는 카드에 있어요
+    assert reply["draft"] == {} and reply["check_result"] == {
+        "passed": False, "issues": [{"field": "출처", "problem": runner.HANDOFF_FACTS[reason]}], "attempt": 0}
     if high_risk:
         report = cards["director_report"]
         assert report["assignee_id"] == seed.DIRECTOR and report["status"] == "pending"

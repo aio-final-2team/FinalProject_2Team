@@ -2,12 +2,9 @@
 
 from app.core.staff_ask import respond
 from app.mock import documents, store
-from agents.guardrails.injection import suspicious_chunk
 
 
 def ask(user, question, writer=None, checker=None):
-    from app.modules.documents.search import score, terms
-
     with store._lock:
         docs = {d.id: d for d in documents.visible(user) if d.status == "active" and d.ingest_status == "succeeded"
                 and (d.effective_to is None or d.effective_to >= store.now().date())}
@@ -17,14 +14,7 @@ def ask(user, question, writer=None, checker=None):
                    for c in chunks}
 
         def search(kind, query):
-            found = []
-            for c in chunks:
-                doc = docs[c.document_id]
-                value = score(terms(query), doc.title, c.location or "", c.content)
-                if doc.doc_type == kind and value > 0 and not suspicious_chunk(c.content):
-                    found.append({"chunk_id": c.id, "document_title": doc.title, "location": c.location or "본문",
-                                  "effective_from": doc.effective_from, "content": c.content, "score": value})
-            return sorted(found, key=lambda c: (-c["score"], c["chunk_id"]))[:8]
+            return documents.search_chunks(docs, chunks, kind, query)
 
         result = None
         try:

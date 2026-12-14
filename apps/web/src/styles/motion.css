@@ -31,6 +31,9 @@
 .sym-curious .pupil { animation: y-look 3.6s ease-in-out infinite }
 .sym-closed .eye { transform: scaleY(.12); animation: y-close .6s ease-out both, y-breathe 3s ease-in-out .7s infinite }
 .m-dot { animation: y-dot 1.1s ease-in-out infinite }
+.buddy-m { display: inline-block; animation: y-float 3s ease-in-out infinite }
+.buddy-m.buddy-still { animation: none }
+.buddy-m svg { display: block; width: 100%; height: 100% }
 .skel { background: linear-gradient(90deg, var(--fill) 0%, var(--fill2) 50%, var(--fill) 100%); background-size: 200% 100%; animation: y-shimmer 1.4s ease-in-out infinite }
 
 /* ── 12/07 선생님 화면 움직임 (기초규칙 5장: 나타날 때만 살짝, 사라짐·전환은 ease-out). 움직임 줄이기에서는 index.css 규칙으로 멈춘다 ── */

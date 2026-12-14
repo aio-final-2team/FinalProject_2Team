@@ -147,10 +147,11 @@ class NoteDraftIn(NoteBatchIn):
 
 
 class NoteSource(BaseModel):
-    type: Literal["teacher_input", "document", "request"]
+    type: Literal["teacher_input", "document", "request", "photo"]
     document_id: UUID | None = None
     document_title: str | None = None
     request_id: UUID | None = None
+    photo_id: UUID | None = None
 
     @model_validator(mode="after")
     def source_fields(self):
@@ -158,6 +159,8 @@ class NoteSource(BaseModel):
             raise ValueError("문서 출처가 필요해요")
         if self.type == "request" and self.request_id is None:
             raise ValueError("request_id가 필요해요")
+        if self.type == "photo" and self.photo_id is None:
+            raise ValueError("photo_id가 필요해요")
         return self
 
 
@@ -169,8 +172,8 @@ class NoteLine(BaseModel):
 
     @model_validator(mode="after")
     def child_source(self):
-        if self.key == "child" and self.source.type != "teacher_input":
-            raise ValueError("아이 메모의 출처는 teacher_input이에요")
+        if self.key == "child" and self.source.type not in ("teacher_input", "photo"):
+            raise ValueError("아이 메모의 출처는 teacher_input 또는 photo예요")
         if self.key in ("inquiry", "medication", "pickup") and self.source.type != "request":
             raise ValueError("보호자 요청 줄의 출처는 request예요")
         return self

@@ -11,11 +11,13 @@ from pathlib import Path
 from threading import Lock
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageOps
 
 FIXTURE_DIR = Path(__file__).resolve().parents[2] / "data" / "fixtures" / "virtual_photos"
 DET_SCORE = 0.6
 _MODEL_LOCK = Lock()
+# 워커 스레드 4개가 한 모델을 동시에 돌리면 CPU 2개를 서로 뺏어 다 같이 느려져요. 얼굴 찾기는 한 번에 하나씩 해요.
+_INFER_LOCK = Lock()
 
 
 @dataclass
@@ -63,7 +65,11 @@ def detect(image_bytes):
         return fixture_faces(image_bytes)
     if backend != "insightface":
         raise ValueError("PHOTO_AI_BACKEND는 fixture·insightface·off 중 하나여야 해요.")
-    image = np.asarray(Image.open(BytesIO(image_bytes)).convert("RGB"))[:, :, ::-1].copy()
+    # 폰 사진은 픽셀은 누운 채 '세워서 보여 줘' 표시만 달고 와요. 화면(브라우저)이 보는 방향 그대로 세워서 찾아야
+    # 누운 얼굴을 놓치지 않고, 상자 좌표도 화면 좌표와 같아져요.
+    image = np.asarray(ImageOps.exif_transpose(Image.open(BytesIO(image_bytes))).convert("RGB"))[:, :, ::-1].copy()
+    model = _model(os.getenv("PHOTO_MODEL_DIR", "/opt/insightface"))
+    with _INFER_LOCK:
+        found = model.get(image)
     return [Face(face.bbox.tolist(), float(face.det_score), face.normed_embedding.astype(float))
-            for face in _model(os.getenv("PHOTO_MODEL_DIR", "/opt/insightface")).get(image)
-            if face.det_score >= DET_SCORE]
+            for face in found if face.det_score >= DET_SCORE]

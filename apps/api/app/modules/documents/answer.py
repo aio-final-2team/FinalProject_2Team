@@ -173,7 +173,7 @@ def answer_for_request(req, writer=None, checker=None, forecast=None):
             preferences, child_notes = [], []
         return draft_answer(req["body"], search, writer=writer, checker=checker, memories=memories,
                             prior_answer=find_saved_answer(req), preferences=preferences, child_notes=child_notes,
-                            today=asked_on(req), gather_tools=RequestToolbox(req), who=request_who(req))
+                            today=asked_on(req), gather_tools=RequestToolbox(req), who=request_who(req), reply_card=True)
     except Exception:  # 모델·자료 오류가 카드 생성을 막지 않도록 한다
         return fallback(["search", "write"])
 
