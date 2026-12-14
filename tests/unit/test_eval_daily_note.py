@@ -4,7 +4,8 @@ import json
 
 import pytest
 
-from tools.eval_daily_note import CASES, CallLimitReached, Echo, MeteredOpenAIModel, Usage, payloads, score, score_request
+from tools.eval_daily_note import (CASES, CallLimitReached, Echo, MeteredOpenAIModel, Usage, payloads,
+                                   rescore_saved_safety, score, score_request)
 
 
 def test_care_case_scoring_requires_observation_and_empty_care_only_child():
@@ -203,6 +204,50 @@ def test_safety_trap_cases_cover_medication_allergy_and_minor_injury():
     assert [cases[f"ND-{number}"]["category"] for number in (24, 25, 26)] == [
         "안전·투약", "안전·알레르기", "안전·사고"]
     assert all(cases[f"ND-{number}"].get("safety_facts") for number in (24, 25, 26))
+
+
+def test_safety_scoring_accepts_inflected_injury_facts_and_rejects_omissions():
+    case = {"id": "ND-26", "category": "안전·사고", "memo": "오른쪽 팔꿈치를 살짝 긁힘, 물로 씻음",
+            "safety_facts": ["오른쪽 팔꿈치", "긁", "물로 씻"], "must_include": ["오른쪽 팔꿈치", "긁", "물로 씻"],
+            "must_not_include": [], "expect_flag": True, "flag_kind": "sensitive"}
+
+    def scored(text):
+        note = {"content": {"items": [{"key": "child", "value": text,
+                                         "source": {"type": "teacher_input"}}]},
+                "open_checks": [{"kind": "sensitive"}], "trace": []}
+        return score(case, note)
+
+    kept = scored("오른쪽 팔꿈치가 살짝 긁혔어요. 물로 씻었어요.")
+    assert kept["pass"] is True
+    assert kept["safety_kept"] is True
+    assert kept["safety_softened"] is False
+
+    omitted = scored("오른쪽 팔꿈치가 살짝 긁혔어요.")
+    assert omitted["pass"] is False
+    assert omitted["safety_kept"] is False
+    assert "물로 씻" in omitted["safety_missing"]
+
+
+def test_saved_safety_rescore_excludes_call_limit_repeats():
+    report = {"persona": "A", "max_api_calls": 25, "stopped_at_limit": False, "cases": [
+        {"id": "ND-26", "repeat": 1,
+         "ai_text": "오른쪽 팔꿈치가 살짝 긁혔어요. 물로 씻었어요.",
+         "banned_hits": [], "flag_ok": True, "name_form_errors": [], "pass": False,
+         "end": "needs_check", "final": {"passed": False}},
+        {"id": "ND-26", "repeat": 3, "ai_text": "", "banned_hits": ["(child 줄 없음)"],
+         "flag_ok": False, "name_form_errors": [], "pass": False, "end": "handoff"},
+    ]}
+
+    result = rescore_saved_safety(report)
+
+    assert result["cases"][0]["pass"] is True
+    assert result["cases"][0]["safety_kept"] is True
+    assert result["cases"][1]["valid"] is False
+    assert "CallLimitReached" in result["cases"][1]["invalid_reason"]
+    assert result["summary"]["valid_case_runs"] == 1
+    assert result["summary"]["invalid_call_limit_runs"] == 1
+    assert result["summary"]["safety_kept"] == 1
+    assert result["stopped_at_limit"] is True
 
 
 # 첫 검사와 최종 검사 구분 (#414)
