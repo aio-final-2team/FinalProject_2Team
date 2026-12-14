@@ -6,7 +6,7 @@ from uuid import uuid4
 
 from sqlalchemy import text
 
-from app.core import config, feed as rules, feed_ai, media
+from app.core import class_photos as class_photo_rules, config, feed as rules, feed_ai, media
 from app.core.db import transaction
 from app.core.errors import ApiError
 from app.core.request_id import active_trace_id
@@ -252,6 +252,8 @@ def create(user, lane, target_id, body, uploads):
             for _, _, tags in uploads:
                 rules.tags_in_scope(lane, target_id, tags, children)
             grouped = feed_ai.groups(uploads)
+            # 얼굴 찾기(가장 무거운 일)는 원 잠금 전에 끝내요. 그동안 같은 원의 사진 정리·아이 지정이 기다리지 않아요.
+            detected = [class_photo_rules.detect(data) for data, _, _ in uploads]
             engine.lock_org(connection, user.org_id)
             _, consented = engine.context(connection, user.org_id)
             gallery = connection.execute(text("SELECT * FROM face_gallery WHERE org_id=:org ORDER BY id"),
@@ -262,7 +264,7 @@ def create(user, lane, target_id, body, uploads):
             """), {"org": user.org_id, "lane": lane, "class": target_id if lane == "class" else None,
                    "author": user.id, "body": body}).mappings().one())
             added = []
-            for data, metadata, tags in uploads:
+            for (data, metadata, tags), found in zip(uploads, detected):
                 name = media.save(data, metadata)
                 saved.append(name)
                 photo_id = uuid4()
@@ -271,7 +273,7 @@ def create(user, lane, target_id, body, uploads):
                     VALUES (:id,:org,:post,:path,:media_type,:size_bytes,:sha256,clock_timestamp())
                 """), {**metadata, "id": photo_id, "org": user.org_id, "post": post["id"], "path": name})
                 photo = feed_ai.analyze(user, post, {"id": photo_id, "org_id": user.org_id}, data, tags,
-                                       gallery, children, consented)
+                                       gallery, children, consented, detected=found)
                 added.append(photo)
                 connection.execute(text("UPDATE feed_photos SET blur_score=:score WHERE id=:id"),
                                    {"score": photo["blur_score"], "id": photo_id})

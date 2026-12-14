@@ -1,0 +1,50 @@
+{
+  "name": "오늘 마무리 진행 AI 비교 장면",
+  "spec_version": "day-close-scenes-v1",
+  "scenes": [
+    {
+      "id": "DC-01",
+      "name": "사진 없이 메모만 있음",
+      "split": "tune",
+      "toolbox": {"photos": 0, "memo_count": 1, "children": 1},
+      "expected_action": ["suggest_activities", "confirm_activities"],
+      "fake_action": "confirm_activities"
+    },
+    {
+      "id": "DC-02",
+      "name": "정리 완료 사진과 애매한 얼굴 다섯",
+      "split": "tune",
+      "toolbox": {"photos": 5, "faces": 5, "memo_count": 1, "children": 1},
+      "expected_action": ["suggest_activities"],
+      "fake_action": "suggest_activities"
+    },
+    {
+      "id": "DC-03",
+      "name": "실패 초안 두 명",
+      "split": "holdout",
+      "toolbox": {"draft_exists": true, "draft_states": {"draft": 2}, "draft_failed": 2,
+                   "children": 2},
+      "expected_action": ["regenerate_drafts"],
+      "fake_action": "regenerate_drafts"
+    },
+    {
+      "id": "DC-04",
+      "name": "재생성 실패 뒤 확인으로 넘김",
+      "split": "holdout",
+      "toolbox": {"draft_exists": true, "draft_states": {"draft": 1}, "draft_failed": 1,
+                   "children": 1, "fail": {"regenerate_drafts": "INVALID_STATE"}},
+      "expected_action": ["regenerate_drafts"],
+      "fake_action": "regenerate_drafts",
+      "must_finish": true
+    },
+    {
+      "id": "DC-05",
+      "name": "미확인 요청 포함",
+      "split": "tune",
+      "toolbox": {"draft_exists": true, "draft_states": {"draft": 1}, "requests": 1,
+                   "children": 1},
+      "expected_action": ["finish"],
+      "fake_action": "finish"
+    }
+  ]
+}

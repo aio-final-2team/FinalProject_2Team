@@ -8,6 +8,15 @@ log = logging.getLogger(__name__)
 API_MAINTENANCE_INTERVAL = 300
 
 
+def isolated_step(name, run):
+    """주기 점검 한 단계. 실패해도 다음 단계(알림장 재시도·사진 정리)는 돌아요. 오류 내용은 남기지 않고 종류만 남겨요."""
+    try:
+        return run()
+    except Exception as error:
+        log.error("주기 점검 단계 실패 step=%s error_type=%s", name, type(error).__name__)
+        return None
+
+
 def run_api_maintenance():
     """API 단독 실행의 점검. 여러 API 프로세스가 동시에 AI 재전달을 하지 않아요."""
     from datetime import datetime
@@ -23,12 +32,13 @@ def run_api_maintenance():
                 "SELECT pg_try_advisory_xact_lock(hashtextextended('api:maintenance',0))"
             )):
                 return
-            sweep_expired_requests()
-            sweep_missing_cards(datetime.now(KST))
-            from app.modules.requests.care_read import sweep_unread_care
-            sweep_unread_care()
+            # 이 연결은 잠금만 쥐어요. 단계마다 자기 트랜잭션을 따로 열어서, 한 단계 실패가 다른 단계에 번지지 않아요.
             from app.modules.photos.class_photos import pending, run
-            for photo_id in pending():
+            from app.modules.requests.care_read import sweep_unread_care
+            isolated_step("expired_requests", sweep_expired_requests)
+            isolated_step("missing_cards", lambda: sweep_missing_cards(datetime.now(KST)))
+            isolated_step("unread_care", sweep_unread_care)
+            for photo_id in isolated_step("class_photos", pending) or []:
                 run(photo_id)
     except Exception as error:
         log.error("API 주기 점검 실패 error_type=%s", type(error).__name__)

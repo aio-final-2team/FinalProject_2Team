@@ -5,7 +5,8 @@ from typing import Annotated, TypedDict
 from langgraph.graph import END, START, StateGraph
 from langgraph.types import Send, interrupt
 
-from agents.graphs.answer import CHECK_FAILED, MISQUOTED, REQUOTE, kept_text
+from agents.graphs.answer import (CHECK_FAILED, SEARCH_FAILED, WRITE_FAILED, REQUOTE, card_text, handoff_note,
+                                  kept_text)
 from agents.graphs.request import ROUTES
 
 MAX_REWRITES = 2
@@ -155,17 +156,21 @@ def build_graph(checkpointer, route_request, prepare_card, card_status,
                 reason = "no_evidence"
             else:
                 reason = "check_limit"
-        if draft and (state.get("draft_no_evidence") or state.get("draft_conflict") or reason == "misquoted"):
-            problem = ("자료끼리 내용이 달라요." if state.get("draft_conflict")
-                       else MISQUOTED if reason == "misquoted" else "자료에서 근거를 찾지 못했어요.")
-            issues = [{"field": "출처", "problem": problem}]
-        # 검사만 못 넘은 초안(검사 한도·검사 실패)은 지우지 않는다. 담임이 지적을 보고 고쳐서 보낸다.
-        text = kept_text(draft, issues) if reason in ("check_limit", "check_failed") else ""
-        misquoted = reason == "misquoted"  # 인용이 끝까지 안 맞은 글은 근거로 쓰지 않는다(초안 없는 카드)
-        work["answer"] = {"text": text, "evidence": [] if misquoted else draft.get("evidence", []),
-                          "no_evidence": True if misquoted else draft.get("no_evidence", True),
-                          "partial": False if misquoted else draft.get("partial", False),
+        if reason in ("search_failed", "write_failed"):
+            # AI가 답을 내지 못한 인계. 카드가 사정 없이 비지 않게 코드가 아는 사실을 적는다
+            draft = {}
+            issues = [{"field": "출처", "problem": SEARCH_FAILED if reason == "search_failed" else WRITE_FAILED}]
+        elif draft and (state.get("draft_no_evidence") or state.get("draft_conflict") or reason == "misquoted"):
+            issues = [{"field": "출처", "problem": handoff_note(draft, reason == "misquoted")}]
+        if draft and reason == "misquoted":  # 인용이 끝까지 안 맞은 글은 근거로 쓰지 않는다(초안 없는 카드)
+            draft = {**draft, "evidence": [], "no_evidence": True, "partial": False}
+        # 검사만 못 넘은 초안(검사 한도·검사 실패)은 지우지 않는다. 그 밖에는 카드 글 공통 규칙(card_text)을 따른다.
+        text = kept_text(draft, issues) if reason in ("check_limit", "check_failed") else card_text(draft)
+        work["answer"] = {"text": text, "evidence": draft.get("evidence", []),
+                          "no_evidence": draft.get("no_evidence", True),
+                          "partial": draft.get("partial", False),
                           "handoff": True, "conflict": draft.get("conflict", False),
+                          **({"teacher_note": draft["teacher_note"]} if draft.get("teacher_note") else {}),
                           "check_result": {"passed": False, "issues": issues,
                                            "attempt": state.get("attempt", 0) + 1,
                                            **({"memory_unavailable": True}

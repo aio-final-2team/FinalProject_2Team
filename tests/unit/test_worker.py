@@ -133,3 +133,24 @@ def test_worker_compose_shares_api_configuration_and_initializes_database_once()
     assert command[command.index("-Q")+1] == "default,notes"
     assert "--concurrency=" + os.getenv("WORKER_CONCURRENCY", "4") in command
     assert "inspect ping" in services["worker"]["healthcheck"]["test"][1]
+
+
+def test_sweep_step_failure_does_not_skip_later_recovery(monkeypatch, caplog):
+    # 12/10 팀 서버: 투약 글 읽기 단계가 한 번 터지자 같은 회차의 알림장 재시도·사진 재전달까지 빠졌어요
+    from app.core import jobs as job_module
+    from app.modules.daily_notes import runner as note_runner
+    from app.modules.photos import class_photos
+    from app.modules.requests import care_read, runner as request_runner
+    monkeypatch.setattr(worker, "settings", replace(worker.settings, data_backend="db", run_in="worker"))
+    note_id, photo_id = uuid4(), uuid4()
+    monkeypatch.setattr(request_runner, "sweep_missing_cards", lambda now: 2)
+    def fail():
+        raise RuntimeError("[TEST] private memo")
+    monkeypatch.setattr(care_read, "sweep_unread_care", fail)
+    monkeypatch.setattr(note_runner, "requeue_daily_note_drafts", lambda stale_only: [note_id])
+    monkeypatch.setattr(class_photos, "pending", lambda: [photo_id])
+    published = []
+    monkeypatch.setattr(job_module, "publish", lambda kind, object_id: published.append((kind, object_id)))
+    assert worker.sweep.apply().get() == 2
+    assert published == [("daily_note", note_id), ("class_photo", photo_id)]
+    assert "unread_care" in caplog.text and "RuntimeError" in caplog.text and "private memo" not in caplog.text
