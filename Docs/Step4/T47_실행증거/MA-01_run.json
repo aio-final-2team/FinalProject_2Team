@@ -1,7 +1,0 @@
-{
-  "ma": "MA-01·MA-07",
-  "status": "skipped",
-  "reason": "eval_request.py exposes only --real for the fixed 20-case suite; no case selector, dry-run, or call cap, so the approved one-case ≤6-call run cannot be enforced.",
-  "actual_openai_calls": 0,
-  "langsmith_run_id": null
-}

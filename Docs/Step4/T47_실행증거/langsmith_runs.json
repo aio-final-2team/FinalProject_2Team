@@ -2,5 +2,11 @@
   "project": "yuchion-t47-ma-evidence-20261214",
   "status": "unavailable",
   "runs": [],
-  "reason": ".env has no LANGSMITH_API_KEY in the process environment; LangSmith Client read request returned 401, so no run IDs or child traces can be reported. Trace sharing links were not created."
+  "reason": ".env has no LANGSMITH_API_KEY in the process environment; LangSmith Client read request returned 401, so no run IDs or child traces can be reported. Trace sharing links were not created.",
+  "followup": {
+    "run_list_query": "not attempted; local LANGSMITH_API_KEY is absent",
+    "ma05_ingest": "tracing was enabled for the first follow-up run; ingestion was rejected with 401 and no remote runs were stored",
+    "ma06_ingest": "disabled",
+    "links_created": false
+  }
 }

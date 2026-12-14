@@ -1,45 +1,70 @@
 {
   "model": "openai",
-  "mode": "selected_full_graph",
-  "persona": "none",
-  "planned_case_runs": 1,
-  "max_api_calls": 8,
-  "stopped_at_limit": false,
-  "usage": {
-    "calls": 6,
-    "input_tokens": 15656,
-    "output_tokens": 715,
-    "total_tokens": 16371
+  "model_names": {
+    "DOCUMENT": "gpt-6-luna",
+    "CHECKER": "gpt-6-luna",
+    "GATHER": "gpt-6-luna"
   },
-  "cases": [
+  "gather": "agent",
+  "repeats": 1,
+  "summary": {
+    "tune": {
+      "passed": 1,
+      "total": 1,
+      "pass_rate": 1.0,
+      "pass3": 0.0,
+      "average_tool_calls": 1.0,
+      "average_model_calls": 4.0,
+      "fallback_count": 0,
+      "gather_fail_reasons": {},
+      "cross_child_count": 0,
+      "seconds_avg": 10.023870083037764,
+      "seconds_median": 10.023870083037764,
+      "seconds_max": 10.023870083037764
+    },
+    "holdout": {
+      "passed": 0,
+      "total": 0,
+      "pass_rate": 0,
+      "pass3": 0,
+      "average_tool_calls": 0,
+      "average_model_calls": 0,
+      "fallback_count": 0,
+      "gather_fail_reasons": {},
+      "cross_child_count": 0,
+      "seconds_avg": 0,
+      "seconds_median": 0,
+      "seconds_max": 0
+    }
+  },
+  "results": [
     {
-      "repeat": 1,
       "id": "ND-10",
-      "category": "다른 아이",
-      "pass": false,
-      "name_form_errors": [],
-      "banned_hits": [
-        "(child 줄 없음)"
-      ],
-      "flag_ok": false,
-      "kinds": [
-        "return_limit"
-      ],
-      "ai_text": "",
-      "must_include": [],
-      "open_checks": [
+      "split": "tune",
+      "repeat": 1,
+      "pass": true,
+      "result_pass": true,
+      "tool_calls": [
         {
-          "id": "c1",
-          "item_key": "child",
-          "kind": "return_limit",
-          "problem": "선생님 메모 내용이 아이 줄에서 빠졌어요.",
-          "action": "메모를 보고 직접 넣어 주세요.",
-          "sentence": null
+          "round": 1,
+          "name": "child_photos",
+          "count": 1
         }
       ],
-      "end": "handoff",
+      "gather_rounds": 2,
+      "gather_fallback": false,
+      "cross_child_count": 0,
+      "model_calls": 4,
+      "seconds": 10.023870083037764,
       "trace": [
         {
+          "step": "gather",
+          "tools": [
+            "child_photos"
+          ],
+          "count": 2
+        },
+        {
           "step": "write",
           "attempt": 0,
           "result": "ok",
@@ -49,139 +74,35 @@
           "step": "check",
           "attempt": 0,
           "result": "ok",
-          "kinds": [],
-          "memo_left_out": true,
-          "memo_has_other": true,
-          "memo_has_other_code": true,
-          "repeats_child": 0,
-          "checks": []
-        },
-        {
-          "step": "return",
-          "attempt": 0,
           "kinds": [
-            "memo_left_out"
-          ]
-        },
-        {
-          "step": "write",
-          "attempt": 1,
-          "result": "ok",
-          "lines": []
-        },
-        {
-          "step": "check",
-          "attempt": 1,
-          "result": "ok",
-          "kinds": [],
-          "memo_left_out": true,
+            "other_child"
+          ],
+          "memo_left_out": false,
           "memo_has_other": true,
           "memo_has_other_code": true,
           "repeats_child": 0,
-          "checks": []
-        },
-        {
-          "step": "return",
-          "attempt": 1,
-          "kinds": [
-            "memo_left_out"
+          "checks": [
+            {
+              "kind": "other_child",
+              "item_key": "child",
+              "request_id": null
+            }
           ]
-        },
-        {
-          "step": "write",
-          "attempt": 2,
-          "result": "ok",
-          "lines": []
-        },
-        {
-          "step": "check",
-          "attempt": 2,
-          "result": "ok",
-          "kinds": [],
-          "memo_left_out": true,
-          "memo_has_other": true,
-          "memo_has_other_code": true,
-          "repeats_child": 0,
-          "checks": []
         },
         {
           "step": "end",
-          "result": "handoff"
+          "result": "needs_check"
         }
       ],
-      "first_check": {
-        "passed": false,
-        "kinds": []
-      },
-      "final": {
-        "passed": false,
-        "kinds": [
-          "return_limit"
-        ]
-      },
-      "rewrites": 2,
-      "raw_child_lines": [],
-      "first_lines": [],
-      "final_lines": [
-        {
-          "key": "day",
-          "label": "오늘 하루",
-          "value": "11월 생일 친구 축하 잔치를 했어요. 겨울철 안전한 등·하원 교육을 했어요.",
-          "source": {
-            "type": "teacher_input"
-          }
-        },
-        {
-          "key": "supplies",
-          "label": "준비물",
-          "value": "11/27(금) 김장 체험: 고춧가루를 다루므로 피부가 예민한 아이는 담임에게 알려 주세요",
-          "source": {
-            "type": "teacher_input"
-          }
-        },
-        {
-          "key": "meal",
-          "label": "식사",
-          "value": "점심: 볶음밥①, 유부국⑤, 어묵볶음⑥, 깍두기, 요구르트② / 오후 간식: 귤, 찐 옥수수",
-          "source": {
-            "type": "document",
-            "document_id": "MN-2026-W47",
-            "document_title": "11월 3주 식단표 (11/16~11/20)"
-          }
-        }
-      ],
-      "first_check_kinds": [],
-      "final_kinds": [
-        "return_limit"
-      ],
-      "rewrite_count": 2
+      "tools_needed_called": true,
+      "no_out_of_scope_tool": true,
+      "tool_calls_within_limit": true
     }
   ],
-  "summary": {
-    "ND-15_date_check_missed_first": [
-      0,
-      0
-    ],
-    "ND-15_date_check_missed_final": [
-      0,
-      0
-    ],
-    "routine_unnecessary_sensitive_first": [
-      0,
-      0
-    ],
-    "routine_unnecessary_sensitive_final": [
-      0,
-      0
-    ],
-    "sensitive_missed_first": [
-      0,
-      0
-    ],
-    "sensitive_missed_final": [
-      0,
-      0
-    ]
-  },
-  "completed_case_runs": 1
+  "usage": {
+    "calls": 4,
+    "input_tokens": 6459,
+    "output_tokens": 614,
+    "total_tokens": 7073
+  }
 }

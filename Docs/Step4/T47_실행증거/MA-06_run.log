@@ -1,6 +1,6 @@
 실행 날짜: 2026-12-14
-커밋: 68cc1b65
-명령: (source .env; LANGSMITH_TRACING=true; LANGSMITH_PROJECT=yuchion-t47-ma-evidence-20261214; NOTE_GATHER=1) PYTHONPATH=apps/api:. python tools/eval_daily_note.py --model openai --cases ND-10 --repeat 1 --max-api-calls 8 --out <repo>/data/evaluation/daily_note/runs/MA-06_evidence_tmp.json
+평가 코드 기준: 49d2fd8e + 기존 시간 기록 변경
+명령: (source <env file>; unset LANGSMITH_TRACING) PYTHONPATH=apps/api:. <venv>/bin/python tools/eval_daily_note.py --model openai --gather agent --compare --cases ND-10 --repeat 1 --max-api-calls 6 --out ../wt-t47deck/Docs/Step4/T47_실행증거/MA-06_run.json
+dry-run 예상: 3회·6,876토큰 (상한 6)
 
-{"output": "<repo>/data/evaluation/daily_note/runs/MA-06_evidence_tmp.json", "usage": {"calls": 6, "input_tokens": 15656, "output_tokens": 715, "total_tokens": 16371}, "stopped_at_limit": false, "completed_case_runs": {"none": 1}}
-검토: tools/eval_daily_note.py 선택 문항 경로는 draft_daily_notes(payload, writer, checker, workers=1)만 호출하고 toolbox_for를 전달하지 않음. NOTE_GATHER=1이어도 자료 찾기 노드가 실행되지 않아 MA-06 실행 증거로는 불인정. 기록된 6회 호출은 알림장 작성·검사 흐름이며 MA-06 도구 선택을 증명하지 않음.
+{"gather": "agent", "summary": {"tune": {"passed": 1, "total": 1, "pass_rate": 1.0, "pass3": 0.0, "average_tool_calls": 1.0, "average_model_calls": 4.0, "fallback_count": 0, "gather_fail_reasons": {}, "cross_child_count": 0, "seconds_avg": 10.023870083037764, "seconds_median": 10.023870083037764, "seconds_max": 10.023870083037764}, "holdout": {"passed": 0, "total": 0, "pass_rate": 0, "pass3": 0, "average_tool_calls": 0, "average_model_calls": 0, "fallback_count": 0, "gather_fail_reasons": {}, "cross_child_count": 0, "seconds_avg": 0, "seconds_median": 0, "seconds_max": 0}}, "usage": {"calls": 4, "input_tokens": 6459, "output_tokens": 614, "total_tokens": 7073}, "output": "../wt-t47deck/Docs/Step4/T47_실행증거/MA-06_run.json"}

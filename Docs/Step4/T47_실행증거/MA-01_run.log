@@ -1,4 +1,0 @@
-실행 날짜: 2026-12-14
-커밋: 68cc1b65
-도구: PYTHONPATH=apps/api:. <venv>/bin/python tools/eval_request.py --help
-결과: --real만 제공; 단일 문항 선택·dry-run·--max-api-calls 없음. 전체 20문항 실제 실행은 호출 상한을 보장할 수 없어 MA-01·07 건너뜀. 실제 호출 0회.
