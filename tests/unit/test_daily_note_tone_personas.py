@@ -55,6 +55,17 @@ def test_prompt_rule_ten_limits_persona_to_style_and_blocks_added_facts():
     assert "규칙 1~9" in rule
 
 
+def test_document_writer_prompt_preserves_verbatim_safety_facts():
+    prompt = (ROOT / "agents/prompts/documents.md").read_text(encoding="utf-8")
+    lines = prompt.splitlines()
+    care_rule = next(index for index, line in enumerate(lines)
+                     if line.startswith("투약·귀가 처리(오늘 약을 먹인 일·데려간 사람)"))
+    safety_rule = lines[care_rule + 1]
+    assert "안전 사실은 줄이거나 빼지 않고" in safety_rule
+    assert '"땅콩 알레르기"' in safety_rule
+    assert "말투가 짧은 문장을 요구해도 이 사실은 남긴다" in safety_rule
+
+
 def test_selected_case_payload_includes_selected_personas_as_tone_memories():
     cases = {case["id"]: case for case in json.loads(CASES.read_text(encoding="utf-8"))["cases"]}
     date_payloads = {payload["note_date"]: payload for payload in payloads()}
