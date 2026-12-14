@@ -837,8 +837,8 @@ T12 화면 지도에 나온 화면들이 조회 응답에서 쓰는 칸을 여�
 
 | 필드 | 값 | 설명 |
 | --- | --- | --- |
-| `items[].key` | `day`·`meal`·`medication`·`pickup`·`supplies`·`child`·`inquiry` | 줄 종류. `child`는 아이별 메모를 풀어 쓴 줄로 출처는 `teacher_input`이며, 메모가 없거나 공백뿐이면 이 줄도 없다. 투약·귀가는 `medication`·`pickup` 줄로 잇고, 이 줄들의 출처는 `request`다. 문의는 #406부터 알림장에 넣지 않고 받은함에서만 다루므로 새 초안에는 `inquiry` 줄이 생기지 않는다. `inquiry`는 그 전에 저장한 알림장을 고칠 수 있게 남긴 값이다. 투약·귀가를 실제로 확인하는 일은 3.27에서 다루고, 현재 상태는 응답의 request_status로 보여 준다 |
-| `items[].source.type` | `teacher_input`·`document`·`request` | 순서대로 담임 입력(`daily_note_inputs`), 원 자료(식단·일정), 학부모 투약·귀가 요청 |
+| `items[].key` | `day`·`meal`·`medication`·`pickup`·`supplies`·`child`·`inquiry` | 줄 종류. `child`는 아이별 메모를 풀어 쓴 줄로 출처는 `teacher_input` 또는 `photo`(UUID `photo_id` 필수)이며, 메모가 없거나 공백뿐이면 이 줄도 없다. 투약·귀가는 `medication`·`pickup` 줄로 잇고, 이 줄들의 출처는 `request`다. 문의는 #406부터 알림장에 넣지 않고 받은함에서만 다루므로 새 초안에는 `inquiry` 줄이 생기지 않는다. `inquiry`는 그 전에 저장한 알림장을 고칠 수 있게 남긴 값이다. 투약·귀가를 실제로 확인하는 일은 3.27에서 다루고, 현재 상태는 응답의 request_status로 보여 준다 |
+| `items[].source.type` | `teacher_input`·`document`·`request`·`photo` | 순서대로 담임 입력(`daily_note_inputs`), 원 자료(식단·일정), 학부모 투약·귀가 요청, 아이별 사진 근거(`photo_id` 필수) |
 | `items[].source.document_id`·`document_title` | — | `document`일 때 |
 | `items[].source.request_id` | — | `request`일 때 |
 | `open_checks[] { id, item_key, kind, problem, action?, sentence, request_id? }` | — | 확인할 항목. `id`·`item_key`·`kind`·`problem`은 필수이고, 그중 `problem`은 무엇이 문제인지 한 줄로, 화면 제목으로 그대로 보인다. `action`은 선생님이 할 일 한 줄(선택, 없으면 null)이다. 둘 다 검사 AI가 자기 말로 쓰고, 코드가 만드는 확인은 코드 문구를 쓴다. `sentence`는 문제가 걸린 초안 문장이며 없으면 null이다. `request_id`는 선택 칸(UUID)이라 생략하거나 null로 둘 수 있고, 보호자 요청 누락일 때 해당 요청 ID를 넣는다. `resolved_checks[]`에는 `id`만 보낸다 |
@@ -3511,4 +3511,5 @@ MVP 설정값은 서버 설정(`.env`)으로 관리한다. `.env.example`에는 
 | v0.22.7 | 2026-12-04 | 화면 QA 서버 정리: 읽기 실패 자료는 접수 응답의 오류·실패 이력만 남기고 자료 행을 제거한다. 같은 요청의 원장 보고·담임 카드 상세에 최신 원장 지시를 제공하고 초대 생성의 nullable 필수 칸을 null로 유지한다. 관찰 기록 500자 초과는 기존 422·body 필드 계약을 시험으로 고정한다. | 태웅 |
 | v0.22.8 | 2026-12-04 | [제안] QA A3·A4·A9·A12·A13·A15: 알림장 PATCH에 선택 version을 더하고 내용 저장 때 판을 올려요(기존 화면은 생략 가능). 공통 스키마에서 필수 글의 공백을 거절하고, 본문·쿼리는 같은 검사로 문자열 NUL을 거절해요. 저장된 빈 알림장도 확인·발송 전에 같은 본문 검사로 막아요. 옛 공백 자료는 조회 가능해요. 모임 후보는 만들 때 한 번 읽은 현재 시각 이후만 남기고, 학부모 돌봄 수정 충돌은 요청 내용이 바뀌었다고 안내해요. | 태웅 |
 | v0.22.9 | 2026-12-04 | 다시 만들기는 draft·needs_check 알림장을 담임 수정 이력(daily_note_edited)이 있을 때만 보존하며, 코드가 붙인 보호자 요청 줄로 인한 content 차이만으로는 보존하지 않는다. | 태웅 |
+| v0.22.10 | 2026-12-08 | #494 후속: 아이 줄에 사진 출처 `photo`·`photo_id`를 허용해요. 자료 찾기는 `NOTE_GATHER` 기본 꺼짐이며 같은 입력의 활동에 연결된 아이별 사진 메타데이터만 읽어요. | 태웅 |
 | v0.22.11 | 2026-12-09 | [제안] 글이 빈 답장 카드에도 사정이 항상 같이 감(5.7): 근거 없음·충돌이면 `check_result.issues[].problem`에 코드가 확인한 사실(`자료에서 근거를 찾지 못했어요.`·`자료끼리 내용이 달라요.`), AI가 답을 내지 못한 카드(검색·작성 오류, 3분 초과·실행 오류·카드 누락)도 코드가 아는 사실 한 줄이 들어감. 작성 AI가 담임에게 쓴 설명은 검사를 거치지 않은 글이라 `check_result`가 아니라 `draft.teacher_note`(선택)로 따로 가고, 화면은 검사 AI 지적과 구분해 'AI 메모(확인 전)'로 보여 줌. 근거가 없을 때 AI의 솔직한 답은 검사 AI를 통과한 경우에만 `draft.text`에 실림(`passed=false` 유지). 새 글 재초안은 옛 메모를 새 메모로 바꾸고, 글 없이 끝나면 다른 초안 칸과 판은 그대로 두고 `check_result`와 메모만 바꿈. 응답 모양 변화는 `draft`(자유 객체)의 선택 칸 하나뿐이고 OpenAPI·DB는 그대로(v0.22.10은 열린 PR #499가 씀) | 태웅 |
