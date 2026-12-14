@@ -39,7 +39,8 @@
   <ol>
     <li>폰을 아이 얼굴 앞에 들어요. 앞 카메라로 아이가 화면을 봐요.</li>
     <li>처음엔 화면을 똑바로 봐요.</li>
-    <li>별이 나타난 쪽으로 고개를 돌려요. 안쪽 링은 조금, 바깥 링은 크게 돌려야 차요.</li>
+    <li>흰 점이 지금 고개가 가리키는 곳이에요. 고개를 돌려 흰 점을 별에 대고 잠깐 멈추면 찍혀요.</li>
+    <li>안쪽 링은 조금, 바깥 링은 크게 돌려야 차요.</li>
     <li>정면 6장 + 12방향 × 2단계 = 30장이 다 차면 끝나요.</li>
   </ol>
 </div>
@@ -72,10 +73,12 @@ import { FaceLandmarker, FilesetResolver } from "./vendor/vision_bundle.mjs";
 const qs = new URLSearchParams(location.search);
 const BINS = Number(qs.get("bins") || 12);           // 방향 칸 수(정면 빼고)
 const MIN = Number(qs.get("min") || 0.12);           // 작게 돌림의 시작
-const MID = Number(qs.get("mid") || 0.28);           // 이 이상이면 크게 돌림
+const MID = Number(qs.get("mid") || 0.25);           // 이 이상이면 크게 돌림
 const MAX = Number(qs.get("max") || 0.7);            // 이보다 크면 랜드마크가 흔들려 무시
-const PS = Number(qs.get("ps") || 1.6);              // 위아래는 좌우보다 덜 움직여서 키워 줌
-const HOLD = Number(qs.get("hold") || 4);            // 같은 칸에서 멈춘 프레임 수
+const PS = Number(qs.get("ps") || 2.0);              // 위아래는 좌우보다 덜 움직여서 키워 줌
+const HOLD_MS = Number(qs.get("hold") || 120);       // 같은 칸에 머문 시간(ms). 프레임 수로 세면 느린 폰에서 안 참
+const SPEED = Number(qs.get("speed") || 1.5);        // 초당 이보다 빨리 움직이면 흔들린 사진으로 봄
+const LOG = qs.has("log");                           // ?log일 때만 고개 각도 숫자를 ./log로 보냄(사진은 안 보냄, 값 맞추기용)
 const CENTER = Number(qs.get("center") || 6);        // 정면 장수
 const LEVELS = 2;                                    // 0 = 작게, 1 = 크게
 const TOTAL = CENTER + BINS * LEVELS;
@@ -87,8 +90,18 @@ let landmarker, stream, facing = "user", raf = 0;
 let st;  // 한 번의 등록 상태
 const reset = () => {
   st = { base: null, baseFrames: [], centers: [], shots: Array.from({ length: BINS }, () => Array(LEVELS).fill(null)),
-         hold: { key: "", n: 0, last: null }, lastShot: 0, t0: performance.now(), frames: 0, done: false, flash: [] };
+         hold: { key: "", ms: 0, last: null, t: 0, speed: 0 }, lastShot: 0, t0: performance.now(), frames: 0, done: false, flash: [],
+         sid: Math.random().toString(36).slice(2, 10), log: [], lastSend: performance.now() };
 };
+function sendLog(final = false) {
+  if (!LOG || !st || (!st.log.length && !final)) return;
+  const secs = (performance.now() - st.t0) / 1000;
+  const body = { sid: st.sid, at: new Date().toISOString(), final, ua: navigator.userAgent, filled: filledCount(), total: TOTAL,
+    fps: +(st.frames / Math.max(secs, 0.1)).toFixed(1), params: { BINS, MIN, MID, MAX, PS, HOLD_MS, SPEED, CENTER },
+    filledSlots: st.shots.flatMap((lv, i) => lv.map((s, level) => s ? `${i}:${level}` : null)).filter(Boolean),
+    frames: st.log.splice(0) };  // [ms, dx, dy, 칸, 머문ms, 속도, 단계]
+  try { navigator.sendBeacon("./log", new Blob([JSON.stringify(body)], { type: "application/json" })); } catch (e) { /* 기록 실패는 무시 */ }
+}
 const say = (t) => { $("say").textContent = t; };
 const eul = (w) => { const c = w.charCodeAt(w.length - 1) - 0xac00; return w + (c >= 0 && c <= 11171 && c % 28 ? "을" : "를"); };
 const ro = (w) => { const c = w.charCodeAt(w.length - 1) - 0xac00; return w + (c >= 0 && c <= 11171 && c % 28 && c % 28 !== 8 ? "으로" : "로"); };
@@ -166,14 +179,21 @@ function target(dx, dy) {
   return empty.sort((p, q) => gap(p.bin) - gap(q.bin) || p.level - q.level)[0];
 }
 
-function draw(p, now, tgt = null, cur = null) {
+function draw(p, now, tgt = null, cur = null, me = null) {
   const dpr = devicePixelRatio;
   const w = overlay.width = overlay.clientWidth * dpr, h = overlay.height = overlay.clientHeight * dpr;
   ctx.clearRect(0, 0, w, h);
   if (!p) return;
   const cx = (sx(p.box.x0) + sx(p.box.x1)) / 2 * w, cy = (p.box.y0 + p.box.y1) / 2 * h;
   const r = Math.max((p.box.x1 - p.box.x0) * w, (p.box.y1 - p.box.y0) * h) * 0.72;
-  const step = 2 * Math.PI / BINS, gapA = 0.05, ringGap = 16 * dpr;
+  const step = 2 * Math.PI / BINS, gapA = 0.05, ringGap = 30 * dpr;
+  // 고개 크기 → 화면 거리. 작게 구간은 안쪽 링~바깥 링 사이, 크게 구간은 바깥 링 밖
+  const R0 = r, R1 = r + ringGap;
+  const far = (mag) => mag < MIN ? (R0 - 8 * dpr) * mag / MIN
+    : mag < MID ? (R0 - 8 * dpr) + (mag - MIN) / (MID - MIN) * ringGap
+    : (R1 - 8 * dpr) + Math.min((mag - MID) / (MAX - MID), 1) * 90 * dpr;
+  const m = 22 * dpr, clampX = (x) => Math.min(Math.max(x, m), w - m), clampY = (y) => Math.min(Math.max(y, m), h - m);
+  const at = (deg, mag) => { const a = -deg * Math.PI / 180, d = far(mag); return [clampX(cx + Math.cos(a) * d), clampY(cy + Math.sin(a) * d)]; };
   ctx.lineCap = "round";
   for (let level = 0; level < LEVELS; level++) {
     const rr = r + level * ringGap;
@@ -190,11 +210,20 @@ function draw(p, now, tgt = null, cur = null) {
   const cr = r * 0.88, frac = st.centers.length / CENTER;
   ctx.beginPath(); ctx.arc(cx, cy, cr, 0, 2 * Math.PI); ctx.strokeStyle = "rgba(255,255,255,.12)"; ctx.lineWidth = 3 * dpr; ctx.stroke();
   if (frac > 0) { ctx.beginPath(); ctx.arc(cx, cy, cr, -Math.PI / 2, -Math.PI / 2 + frac * 2 * Math.PI); ctx.strokeStyle = "rgba(79,195,176,.8)"; ctx.stroke(); }
-  // 별: 비어 있는 칸 바깥에서 통통 튐. 크게 칸이면 더 멀리
+  // 별: 그 칸 한가운데. 흰 점(지금 고개 방향)을 별에 대면 찍혀요
   if (tgt) {
-    const a = -tgt.bin * step, bob = Math.sin(now / 180) * 6 * dpr;
-    const R = r + (tgt.level ? 70 : 40) * dpr + bob, m = 22 * dpr;
-    star(Math.min(Math.max(cx + Math.cos(a) * R, m), w - m), Math.min(Math.max(cy + Math.sin(a) * R, m), h - m), (tgt.level ? 18 : 15) * dpr);
+    const bob = 1 + Math.sin(now / 180) * 0.12;
+    const [x, y] = at(tgt.bin * 360 / BINS, tgt.level ? Math.min(MID + 0.1, MAX) : (MIN + MID) / 2);
+    star(x, y, (tgt.level ? 18 : 15) * dpr * bob);
+  }
+  if (me) {
+    const [x, y] = at(angleOf(me.dx, me.dy), Math.hypot(me.dx, me.dy));
+    ctx.beginPath(); ctx.arc(x, y, 8 * dpr, 0, 2 * Math.PI);
+    ctx.fillStyle = "#fff"; ctx.fill(); ctx.lineWidth = 2 * dpr; ctx.strokeStyle = "rgba(0,0,0,.5)"; ctx.stroke();
+    if (me.fill > 0) {  // 머무는 동안 점 둘레 게이지가 참
+      ctx.beginPath(); ctx.arc(x, y, 13 * dpr, -Math.PI / 2, -Math.PI / 2 + me.fill * 2 * Math.PI);
+      ctx.strokeStyle = "#9be37a"; ctx.lineWidth = 4 * dpr; ctx.stroke();
+    }
   }
 }
 function star(x, y, s) {
@@ -224,8 +253,11 @@ function step() {
   if (st.centers.length < CENTER) {
     // 처음: 정면 기준 잡고 정면 여러 장(좌우가 가운데에 가까울 때만)
     say("화면을 똑바로 봐요");
-    const frontal = Math.abs(p.yaw) < 0.06 && (!st.base || Math.abs((p.pitch - st.base.pitch) * PS) < MIN * 0.5);
+    // 기준을 잡은 뒤에는 기준에서 떨어진 정도로만 봄. 위아래만 따로 0.03으로 묶었더니 폰 기울기·끄덕임에 계속 끊김(12/14 형 폰: 정면 25초에 3장)
+    const off = st.base ? Math.hypot(p.yaw - st.base.yaw, (p.pitch - st.base.pitch) * PS) : Math.abs(p.yaw);
+    const frontal = off < (st.base ? MIN * 0.6 : 0.06);
     if (frontal) st.baseFrames.push(p); else st.baseFrames = [];
+    if (LOG) st.log.push([Math.round(now - st.t0), +p.yaw.toFixed(3), +p.pitch.toFixed(3), frontal ? "front" : "", st.centers.length, 0, "center"]);
     if (!st.base && st.baseFrames.length >= 10) {
       const n = st.baseFrames.length;
       st.base = { yaw: st.baseFrames.reduce((s, q) => s + q.yaw, 0) / n, pitch: st.baseFrames.reduce((s, q) => s + q.pitch, 0) / n };
@@ -240,11 +272,14 @@ function step() {
   let dx = p.yaw - st.base.yaw, dy = (p.pitch - st.base.pitch) * PS;
   if (window.__poseOverride) ({ dx, dy } = window.__poseOverride);  // 헤드리스 시험용
   const slot = slotOf(dx, dy), key = slot ? `${slot.bin}:${slot.level}` : "";
-  const h = st.hold;
-  const moved = h.last ? Math.hypot(dx - h.last.dx, dy - h.last.dy) : 0;
-  if (slot && key === h.key && moved < 0.03) h.n++; else { h.key = key; h.n = slot ? 1 : 0; }
-  h.last = { dx, dy };
-  if (slot && !st.shots[slot.bin][slot.level] && h.n >= HOLD) {
+  const h = st.hold, dt = (now - h.t) / 1000;
+  const fresh = h.last && dt > 0 && dt < 1;  // 얼굴을 놓쳤다 다시 잡으면 이어 세지 않음
+  h.speed = fresh ? Math.hypot(dx - h.last.dx, dy - h.last.dy) / dt : 0;
+  if (slot && fresh && key === h.key && h.speed < SPEED) h.ms += dt * 1000; else { h.key = key; h.ms = 0; }
+  h.last = { dx, dy }; h.t = now;
+  if (LOG) st.log.push([Math.round(now - st.t0), +dx.toFixed(3), +dy.toFixed(3), key, Math.round(h.ms), +h.speed.toFixed(2), "dir"]);
+  if (now - st.lastSend > 2000) { st.lastSend = now; sendLog(); }
+  if (slot && !st.shots[slot.bin][slot.level] && h.ms >= HOLD_MS) {
     st.shots[slot.bin][slot.level] = { url: capture(p.box), yaw: dx, pitch: dy };
     st.flash.push({ ...slot, t: now });
     if (navigator.vibrate) navigator.vibrate(30);
@@ -254,13 +289,14 @@ function step() {
   if (!tgt) { finish(); return; }
   const name = binName(tgt.bin);
   say(tgt.level && st.shots[tgt.bin][0] ? `${ro(name)} 더 크게 돌려요` : `별을 따라 ${eul(name)} 봐요`);
-  draw(p, now, tgt, slot);
+  draw(p, now, tgt, slot, { dx, dy, fill: slot && !st.shots[slot.bin][slot.level] ? Math.min(h.ms / HOLD_MS, 1) : 0 });
   if (qs.has("debug")) $("debug").textContent =
-    `좌우 ${dx.toFixed(3)}  위아래 ${dy.toFixed(3)}  크기 ${Math.hypot(dx, dy).toFixed(3)}\n칸 ${key || "-"}  멈춤 ${h.n}  얼굴 폭 ${faceW.toFixed(0)}px  ${(st.frames / ((now - st.t0) / 1000)).toFixed(1)}fps`;
+    `좌우 ${dx.toFixed(3)}  위아래 ${dy.toFixed(3)}  크기 ${Math.hypot(dx, dy).toFixed(3)}\n칸 ${key || "-"}  머문 ${Math.round(h.ms)}ms  속도 ${h.speed.toFixed(2)}/s  얼굴 폭 ${faceW.toFixed(0)}px  ${(st.frames / ((now - st.t0) / 1000)).toFixed(1)}fps`;
 }
 
 function finish() {
   st.done = true;
+  sendLog(true);
   cancelAnimationFrame(raf);
   const secs = ((performance.now() - st.t0) / 1000).toFixed(1);
   say(`다 찼어요! ${secs}초 걸렸어요`);
@@ -286,7 +322,8 @@ async function begin() {
 
 $("start").onclick = begin;
 $("again").onclick = begin;
-$("restart").onclick = () => { cancelAnimationFrame(raf); reset(); step(); };
+$("restart").onclick = () => { cancelAnimationFrame(raf); sendLog(true); reset(); step(); };
+addEventListener("pagehide", () => sendLog(true));
 $("flip").onclick = async () => { facing = facing === "user" ? "environment" : "user"; cancelAnimationFrame(raf); await openCamera(); reset(); step(); };
 $("save").onclick = async () => {
   const files = await Promise.all([...document.querySelectorAll("#grid img")].map(async (img, i) =>
