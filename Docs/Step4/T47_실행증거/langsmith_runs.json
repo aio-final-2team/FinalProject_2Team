@@ -1,0 +1,6 @@
+{
+  "project": "yuchion-t47-ma-evidence-20261214",
+  "status": "unavailable",
+  "runs": [],
+  "reason": ".env has no LANGSMITH_API_KEY in the process environment; LangSmith Client read request returned 401, so no run IDs or child traces can be reported. Trace sharing links were not created."
+}

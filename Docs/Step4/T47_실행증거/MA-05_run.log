@@ -1,0 +1,5 @@
+실행 날짜: 2026-12-14
+커밋: 68cc1b65
+명령: PYTHONPATH=apps/api:. <venv>/bin/python tools/eval_day_close.py --model openai --mode agent --repeat 1 --max-api-calls 4 --dry-run
+출력: {"agent":{"case_runs":5,"expected_model_calls":4,"expected_tokens":9168,"tokens_per_call":2292,"estimate_source":"FB-030-4 actual before448: 137498 tokens / 60 calls","hard_cap":4,"within_hard_cap":true}}
+결과: 전체 5장면 계획이며 scene 선택 옵션이 없어 요청된 단일 장면만 실행할 수 없음. 실제 OpenAI 호출 0회.

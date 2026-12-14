@@ -1,0 +1,17 @@
+{
+  "ma": "MA-05",
+  "status": "skipped_after_dry_run",
+  "dry_run": {
+    "agent": {
+      "case_runs": 5,
+      "expected_model_calls": 4,
+      "expected_tokens": 9168,
+      "tokens_per_call": 2292,
+      "hard_cap": 4,
+      "within_hard_cap": true
+    }
+  },
+  "reason": "eval_day_close.py has no scene selector; a run would cover all five scenes, not the required single scene. No OpenAI calls made.",
+  "actual_openai_calls": 0,
+  "langsmith_run_id": null
+}
