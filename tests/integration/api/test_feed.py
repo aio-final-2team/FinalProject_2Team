@@ -964,10 +964,13 @@ def test_feed_comment_delete_is_author_or_posts_director_only(client, parent, pa
         assert client.get(f"{BASE}/posts/{own['id']}/comments", headers=parent).json()["total"] == 0
         err(client.delete(path, headers=deleter), 404, "NOT_FOUND")
         if feed_backend == "mock":
-            assert store.state().feed_comments[UUID(c["id"])]["deleted_at"]
+            gone = store.state().feed_comments[UUID(c["id"])]
+            assert gone["deleted_at"] and gone["body"] == "(지운 글)"  # 지운 댓글은 내용을 남기지 않는다
         else:
             with transaction() as connection:
-                assert connection.scalar(text("SELECT deleted_at FROM feed_comments WHERE id=:id"), {"id": c["id"]})
+                gone = connection.execute(text("SELECT deleted_at,body FROM feed_comments WHERE id=:id"),
+                                          {"id": c["id"]}).one()
+                assert gone.deleted_at and gone.body == "(지운 글)"
     foreign = post(client, peer, root=f"{BASE}/organizations/{seed.NEIGHBORHOOD_ORG}")
     share(client, peer, foreign["id"])
     c = add_comment(client, parent, foreign["id"])

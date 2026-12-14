@@ -48,3 +48,13 @@ def finish(note_id, *, pending=False, **changes):
             WHERE id=:id AND status=:previous
         """), {"id": note_id, "previous": "pending" if pending else "processing",
                **{k: json.dumps(v, ensure_ascii=False) if k in JSON_FIELDS and v is not None else v for k, v in changes.items()}})
+
+
+def expire(before):
+    """before보다 먼저 올리고 아직 확정하지 않은 상담 기록 행을 지우고, 지울 음성 파일 이름을 돌려줘요."""
+    with transaction() as connection:
+        return [name for name in connection.scalars(text("""
+            DELETE FROM consultation_notes WHERE id IN (
+                SELECT id FROM consultation_notes WHERE status<>'confirmed' AND created_at < :before
+                ORDER BY created_at LIMIT 200 FOR UPDATE SKIP LOCKED)
+            RETURNING audio_path"""), {"before": before}) if name]

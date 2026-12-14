@@ -58,20 +58,22 @@ def _delete_content(member):
     from app.mock.feed import soft_delete
     state = store.state()
     posts = {p["id"] for p in state.feed_posts.values() if p["author_id"] == member.id}
+    names = []
     for post_id in posts:
         if not state.feed_posts[post_id]["deleted_at"]:
-            soft_delete(member, post_id, reason="withdrawn")
+            names.extend(soft_delete(member, post_id, reason="withdrawn"))
+    # 예전에 지운 글에 사진이 남아 있으면 같이 지워요.
     photos = [state.feed_photos.pop(key) for key, p in list(state.feed_photos.items()) if p["post_id"] in posts]
     photo_ids = {p["id"] for p in photos}
     faces = {key for key, f in state.class_photo_faces.items() if f.get("feed_photo_id") in photo_ids}
     state.class_photo_faces = {key: f for key, f in state.class_photo_faces.items() if key not in faces}
     state.face_gallery = {key: g for key, g in state.face_gallery.items() if g["source_face_id"] not in faces}
-    if photos:
+    if photos or names:
         forget(member.org_id)
     state.feed_comments = {key: c for key, c in state.feed_comments.items() if c["author_id"] != member.id}
     state.feed_likes = {key: v for key, v in state.feed_likes.items() if v["user_id"] != member.id}
     videos = [state.growth_videos.pop(key) for key, v in list(state.growth_videos.items()) if v["requester_id"] == member.id]
-    return [p["storage_path"] for p in photos + videos]
+    return names + [p["storage_path"] for p in photos + videos]
 
 
 def withdraw(account_id, password=None):
@@ -87,6 +89,14 @@ def withdraw(account_id, password=None):
         for member in members:
             names.extend(_delete_content(member))
         ids = {u.id for u in members}
+        # 기억해 둔 정보(말투·돌봄 메모·거절 이유)와 내 응대 규칙도 탈퇴와 함께 지워요. 규칙 제안 카드에 적힌 규칙 글도 비워요.
+        for memory in state.memories.values():
+            if memory.owner_id in ids and memory.deleted_at is None:
+                memory.deleted_at, memory.content, memory.structured = signup.now(), "", {}
+        for card in state.cards.values():
+            if card.kind == "rule_proposal" and card.assignee_id in ids:
+                card.draft = {"summary": ""}
+        state.rules = {key: rule for key, rule in state.rules.items() if rule.owner_id not in ids}
         affected = [c for c in state.children.values() if ids.intersection(c.guardian_ids)]
         state.consents = {k: at for k, at in state.consents.items() if k[1] not in ids}
         state.guardian_relations = {k: v for k, v in state.guardian_relations.items() if k[1] not in ids}
