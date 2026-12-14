@@ -1,0 +1,39 @@
+[
+  {
+    "id": "STEP06-7-COMPLETION-WORDING",
+    "status": "FAIL",
+    "scope": "PM policy",
+    "evidence": [
+      "cases/COMPLETION-pickup.json",
+      "cases/COMPLETION-medication.json",
+      "independent.xml"
+    ],
+    "observed": "완료 처리 시각을 실제 수행 시각처럼 출력. 귀가와 투약 자동 문구가 승인 정책과 다름."
+  },
+  {
+    "id": "CARE-R09",
+    "status": "REVIEW_REQUIRED",
+    "evidence": [
+      "cases/CARE-R09.json"
+    ],
+    "observed": "잘못된 bool false 주입 시 관찰 누락, done, 빈 확인. 발생률 미측정."
+  },
+  {
+    "id": "CARE-R16",
+    "status": "REVIEW_REQUIRED",
+    "evidence": [
+      "cases/CARE-DB-resolve_only.json",
+      "care-db-50.xml"
+    ],
+    "observed": "내용 수정 없이 명시적 해결 후 발송 가능. 일반 확인/발송 차단 자체는 PASS."
+  },
+  {
+    "id": "STRUCT-W06",
+    "status": "REVIEW_REQUIRED",
+    "evidence": [
+      "cases/STRUCT-W06-1.json",
+      "cases/STRUCT-W06-2.json"
+    ],
+    "observed": "형식 밖 예외 격리 및 draft_failed는 PASS. 실패 아동의 돌봄 코드 줄, 요청 ID 및 투약 확인 유실."
+  }
+]
