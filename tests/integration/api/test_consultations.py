@@ -742,6 +742,9 @@ def audio_context(consultation_backend, tmp_path, monkeypatch):
     monkeypatch.setattr(media, "settings", replace(media.settings, media_dir=str(tmp_path)))
     monkeypatch.setattr(notes, "settings", replace(notes.settings, consultation_analyzer="stub"))
     monkeypatch.setattr(jobs, "settings", replace(jobs.settings, run_in="api"))
+    from app.mock import consents as mock_consents
+    from app.modules.consents import consents as db_consents
+    monkeypatch.setattr(backend, "consents", db_consents if consultation_backend == "db" else mock_consents)
     ctx = SimpleNamespace(engine=get_engine() if consultation_backend == "db" else None)
     ctx.bid, ctx.rid = booking(ctx)
     ctx.audio = analysis.FIXTURES / "consult-01.mp3"
@@ -750,8 +753,8 @@ def audio_context(consultation_backend, tmp_path, monkeypatch):
     return ctx
 
 
-def audio_upload(client, teacher, ctx, data=None, virtual="true", **kwargs):
-    return client.post(ctx.url+"/recordings", headers=teacher, data={"virtual": virtual},
+def audio_upload(client, teacher, ctx, data=None, **kwargs):
+    return client.post(ctx.url+"/recordings", headers=teacher,
                        files={"file": ("../private.mp3", ctx.audio.read_bytes() if data is None else data)}, **kwargs)
 
 
@@ -803,33 +806,68 @@ def test_consultation_recording_draft_edit_confirm_and_delete(audio_context, cli
     assert analysis.transcribe(analysis.FIXTURES/"consult-02.mp3", stub=True).startswith("teacher: 아버님")
 
 
+def test_unconfirmed_consultation_recording_expires_after_seven_days(audio_context, client, teacher):
+    from datetime import timedelta
+    from types import SimpleNamespace
+    from app.core import consultation_notes as notes, media
+    ctx = audio_context
+    actor = SimpleNamespace(id=seed.TEACHER, org_id=seed.ORG, role="teacher")
+
+    def age(days):
+        with backend.consultation_notes.edit(actor, ctx.bid) as box:
+            box["note"]["created_at"] -= timedelta(days=days)
+
+    assert audio_upload(client, teacher, ctx).status_code < 300
+    path = media.path(audio_saved(ctx)["audio_path"])
+    assert path.exists() and notes.expire_unconfirmed() == 0 and path.exists()
+    # 확정하지 않고 7일이 지나면 음성·받아쓴 글·초안을 통째로 지우고, 선생님은 다시 올릴 수 있다.
+    age(8)
+    assert notes.expire_unconfirmed() == 1 and not path.exists()
+    assert client.get(ctx.url+"/note", headers=teacher).status_code == 404
+    assert audio_upload(client, teacher, ctx).status_code < 300
+    # 확정한 상담 기록은 원의 기록이라 지우지 않는다.
+    note = client.get(ctx.url+"/note", headers=teacher).json()
+    assert client.patch(ctx.url+"/note", headers=teacher,
+                        json={"content": note["content"], "confirm": True}).status_code == 200
+    age(8)
+    assert notes.expire_unconfirmed() == 0
+    assert client.get(ctx.url+"/note", headers=teacher).json()["status"] == "confirmed"
+
+
 def test_consultation_recording_validation(audio_context, client, teacher, monkeypatch):
-    from dataclasses import replace
-    from agents import consultations as analysis
     from app.core import consultation_notes as notes
     ctx = audio_context
-    for data, virtual in ((b"", "true"), (b"[TEST] not audio", "true"), (b"ID3[TEST]", "false")):
-        assert audio_upload(client, teacher, ctx, data, virtual).status_code == 422
-    assert audio_upload(client, teacher, ctx, b"ID3"+b"0"*notes.MAX_AUDIO_BYTES).status_code == 422
+    for data in (b"", b"[TEST] not audio", b"ID3"+b"0"*notes.MAX_AUDIO_BYTES):
+        assert audio_upload(client, teacher, ctx, data).status_code == 422
+    assert client.post(ctx.url+"/recordings", headers=teacher).status_code == 422
     assert client.post(ctx.url+"/recordings", headers=teacher,
-                       files={"file": ("test.mp3", b"ID3[TEST]")}).status_code == 422
-    assert client.post(ctx.url+"/recordings", headers=teacher, data={"virtual": "true"},
                        files=[("file", ("a.mp3", b"ID3")), ("file", ("b.mp3", b"ID3"))]).status_code == 422
     for data, extension in ((b"ID3[TEST]", "mp3"), (b"\xff\xfb[TEST]", "mp3"),
                             (b"RIFF0000WAVE[TEST]", "wav"), (b"0000ftypM4A [TEST]", "m4a")):
         assert notes.inspect(data)["extension"] == extension
-    # 실제 분석 모드에서도 등록 안 된 음성은 저장·받아쓰기 전에 막혀요.
-    monkeypatch.setattr(notes, "settings", replace(notes.settings, consultation_analyzer="openai"))
-    sent = []
-    monkeypatch.setattr(analysis, "transcribe", lambda *args, **kwargs: sent.append(args))
-    for data in (b"ID3[TEST] unregistered", ctx.audio.read_bytes() + b"[TEST]"):
-        refused = audio_upload(client, teacher, ctx, data)
-        assert refused.status_code == 422 and "등록된 가상 상담 음성" in refused.text
-    assert not sent and not list(ctx.root.rglob("*.*"))
+    assert not list(ctx.root.rglob("*.*"))
     from app.core.config import load_settings
     monkeypatch.setenv("CONSULTATION_ANALYZER", "typo")
     with pytest.raises(ValueError, match="CONSULTATION_ANALYZER"):
         load_settings()
+
+
+def test_unregistered_mp3_accepted_then_stub_fails(audio_context, client, teacher):
+    ctx = audio_context
+    accepted = audio_upload(client, teacher, ctx, ctx.audio.read_bytes() + b"[TEST]")
+    assert accepted.status_code == 202 and accepted.json()["status"] == "pending"
+    note = client.get(ctx.url+"/note", headers=teacher).json()
+    assert note["status"] == "failed" and "시험용 분석(stub)" in note["failure_reason"]
+    retry = client.post(ctx.url+"/recordings", headers=teacher, data={"virtual": "false"},
+                        files={"file": ("test.mp3", ctx.audio.read_bytes())})
+    assert retry.status_code == 202 and audio_saved(ctx)["status"] == "draft"
+
+
+def test_recording_requires_current_consent(audio_context, client, teacher, consultation_backend):
+    from tests.integration.api.test_consents import expire
+    expire(consultation_backend, seed.TEACHER)
+    err(audio_upload(client, teacher, audio_context), 403, "CONSENT_REQUIRED")
+    assert not list(audio_context.root.rglob("*.*"))
 
 
 def test_consultation_recording_permissions_all_operations(audio_context, client, teacher, parent, director,

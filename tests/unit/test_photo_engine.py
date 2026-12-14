@@ -13,6 +13,16 @@ from agents.photos import decide, faces, org_model, quality
 from agents.photos.eval_faces import evaluate, evaluate_unknown_faces
 
 
+def test_can_send_to_ai_requires_all_faces_to_be_identified_and_consented():
+    from app.core.class_photos import can_send_to_ai
+
+    faces = [{"child_id": 1}, {"child_id": 2}]
+    assert can_send_to_ai([], set())
+    assert can_send_to_ai(faces, {1, 2})
+    assert not can_send_to_ai(faces, {1})
+    assert not can_send_to_ai([*faces, {"child_id": None}], {1, 2})
+
+
 def image_bytes(image):
     output = BytesIO()
     image.save(output, "PNG")

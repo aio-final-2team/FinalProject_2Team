@@ -1,4 +1,4 @@
-"""가상 음성 초안도 예약 담임만 다루고, 중복 작업은 한 번만 시작해요."""
+"""상담 음성 초안은 예약 담임만 다루고, 중복 작업은 한 번만 시작해요."""
 
 from contextlib import contextmanager
 from copy import deepcopy
@@ -36,3 +36,10 @@ def finish(note_id, *, pending=False, **changes):
         note = next((n for n in store.state().consultation_notes.values() if n["id"] == note_id), None)
         if note and note["status"] == ("pending" if pending else "processing"):
             note.update(deepcopy(changes), updated_at=datetime.now(KST))
+
+
+def expire(before):
+    with store._lock:
+        notes = store.state().consultation_notes
+        old = [key for key, note in notes.items() if note["status"] != "confirmed" and note["created_at"] < before]
+        return [name for name in (notes.pop(key)["audio_path"] for key in old) if name]

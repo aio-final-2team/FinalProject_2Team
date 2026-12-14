@@ -91,13 +91,22 @@ def assign(user, photo_id, face_id, child_id):
         face = next((f for f in rows if f["id"] == face_id), None)
         if face is None:
             raise ApiError(404, "NOT_FOUND")
-        if child_id is not None and face["embedding"] is None:
-            raise ApiError(409, "INVALID_TRANSITION", problem="얼굴 자료가 지워졌어요. 사진을 다시 올려 주세요.")
+        # 아이를 정하면 그 얼굴의 특징값을 남기고(없으면 사진에서 다시 읽어요), 정한 것을 풀면 지워요.
+        embedding = None
+        if child_id is not None:
+            embedding = face["embedding"]
+            if embedding is None and not rules.erased(face):
+                try:
+                    embedding = rules.face_embedding(media.path(photo["storage_path"]).read_bytes(), face["box"])
+                except OSError:
+                    embedding = None
+            if embedding is None:
+                raise ApiError(409, "INVALID_TRANSITION", problem="얼굴 자료가 지워졌어요. 사진을 다시 올려 주세요.")
         if child_id is not None and any(f["id"] != face_id and f["child_id"] == child_id for f in rows):
             raise ApiError(409, "INVALID_TRANSITION", problem="이 사진에 이미 붙은 아이예요.")
         before = face["child_id"]
         face.update(child_id=child_id, decision="auto" if child_id else "unknown", candidates=[],
-                    decided_by=user.id, decided_at=store.now())
+                    embedding=embedding, decided_by=user.id, decided_at=store.now())
         state = store.state()
         state.face_gallery = {key: g for key, g in state.face_gallery.items() if g["source_face_id"] != face_id}
         if child_id is not None:

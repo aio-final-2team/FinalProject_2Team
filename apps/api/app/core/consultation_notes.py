@@ -8,7 +8,8 @@ from agents.guardrails.sensitive import mask_sensitive
 from app.api.schemas.consultation_notes import ConsultationContent, ConsultationNoteOut
 from app.core import media
 from app.core.config import settings
-from app.core.constants import MAX_AUDIO_BYTES
+from app.core.consents import require_complete
+from app.core.constants import CONSULTATION_DRAFT_KEEP_DAYS, MAX_AUDIO_BYTES
 from app.core.errors import ApiError
 from app.core.schedule import KST
 
@@ -25,7 +26,7 @@ def inspect(data):
     elif data.startswith(b"RIFF") and data[8:12] == b"WAVE":
         extension = "wav"
     else:
-        raise ApiError(422, "VALIDATION_FAILED", field="file", problem="mp3·m4a·wav 가상 음성만 올려 주세요.")
+        raise ApiError(422, "VALIDATION_FAILED", field="file", problem="mp3·m4a·wav 음성만 올려 주세요.")
     return {"extension": extension}
 
 
@@ -34,21 +35,17 @@ def _repo():
     return backend.consultation_notes
 
 
-def upload(user, booking_id, data, virtual):
+def upload(user, booking_id, data):
     saved, previous = None, None
     try:
         with _repo().edit(user, booking_id) as box:
-            if virtual is not True:
-                raise ApiError(422, "VALIDATION_FAILED", field="virtual", problem="가상 음성임을 확인해 주세요. 실제 녹음은 올릴 수 없어요.")
+            require_complete(user)
             old = box["note"]
             if old and old["status"] != "failed" and not (
                 old["status"] in ("pending", "processing") and old["updated_at"] < datetime.now(KST)-JOB_TIMEOUT
             ):
                 raise ApiError(409, "INVALID_TRANSITION")
             metadata = inspect(data)
-            if analysis.registered(data) is None:
-                raise ApiError(422, "VALIDATION_FAILED", field="file",
-                               problem="등록된 가상 상담 음성만 올릴 수 있어요. 실제 녹음은 받지 않아요.")
             saved = media.save(data, metadata, file_id=f"consultations/{uuid4()}", mock=_repo().is_mock)
             now = datetime.now(KST)
             box["note"] = {"id": uuid4(), "org_id": user.org_id, "booking_id": booking_id,
@@ -115,10 +112,19 @@ def run(note_id):
                     content=content, failure_reason=None)
     except Exception as error:
         # 모델·파일 오류 본문에는 대화나 키가 들어갈 수 있어 종류만 남겨요.
-        repo.finish(note["id"], status="failed", ai_original=None, content=None,
-                    failure_reason=f"음성 분석 실패: {type(error).__name__}. 가상 음성을 다시 올려 주세요.")
+        reason = f"음성 분석 실패: {type(error).__name__}. 음성을 다시 올려 주세요."
+        if stub and isinstance(error, ValueError) and error.args == (analysis.STUB_AUDIO_ERROR,):
+            reason = analysis.STUB_AUDIO_ERROR
+        repo.finish(note["id"], status="failed", ai_original=None, content=None, failure_reason=reason)
+
+
+def expire_unconfirmed():
+    """확정하지 않은 상담은 올린 지 7일 뒤 음성·받아쓴 글·초안을 지워요. 담임은 음성을 다시 올릴 수 있어요."""
+    names = _repo().expire(datetime.now(KST) - timedelta(days=CONSULTATION_DRAFT_KEEP_DAYS))
+    media.remove_files(names)
+    return len(names)
 
 
 def queue_failed(note_id):
     _repo().finish(UUID(str(note_id)), status="failed", ai_original=None, content=None,
-                   failure_reason="분석 작업을 전달하지 못했어요. 가상 음성을 다시 올려 주세요.", pending=True)
+                   failure_reason="분석 작업을 전달하지 못했어요. 음성을 다시 올려 주세요.", pending=True)

@@ -317,7 +317,14 @@ def test_error_trace_is_safe_and_bounded_and_scoped(client, monkeypatch, request
         request_id.qa_errors.clear()
 
 
-def test_mock_reset_empty_trace_validation_and_info(client, teacher, parent, monkeypatch):
+def test_mock_reset_empty_trace_validation_and_info(client, monkeypatch):
+    from app.mock import accounts, consents as mock_consents, request_actions
+
+    monkeypatch.setattr(backend, "accounts", accounts)
+    monkeypatch.setattr(backend, "users", store)
+    monkeypatch.setattr(backend, "consents", mock_consents)
+    monkeypatch.setattr(backend, "request_actions", request_actions)
+    teacher, parent = login(client, ""), login(client, "", "parent01")
     for module in (qa_reset, qa_sandbox):
         monkeypatch.setattr(module, "settings", replace(config.settings, qa_tools=True, data_backend="mock"))
     assert client.post(RESET, headers=teacher).status_code == 404
@@ -336,7 +343,7 @@ def test_info_is_public_allowlisted_and_reports_deployment(client, qa_db, monkey
     response = client.get(BASE + "/qa/info")
     assert response.status_code == 200
     info = response.json()
-    assert info["commit"] == "[TEST] abc123" and info["migration"] == "0033"
+    assert info["commit"] == "[TEST] abc123" and info["migration"] == "0034"
     assert info["deployed_at"] == "2026-11-27T12:00:00+09:00" and info["data_backend"] == "db"
     assert info["qa_orgs"] == list(QA_ORGS)
     assert not any(word in response.text.lower() for word in ("password", "secret", "key", "postgresql"))
@@ -357,11 +364,42 @@ def test_console_page_only_on_qa_server(client, qa_db, monkeypatch):
     page = client.get(BASE + "/qa/console")
     assert page.status_code == 200 and page.headers["content-type"].startswith("text/html")
     assert "유치온 QA 도구" in page.text and "/qa/sandbox/reset" in page.text
+    assert "5. 가상 상담 녹음 올리기" in page.text
+    url = BASE + "/qa/fixtures/consult-audio/"
+    for name in ("consult-01.mp3", "consult-02.mp3"):
+        audio = client.get(url + name)
+        assert name in page.text and audio.status_code == 200 and audio.headers["content-type"] == "audio/mpeg"
+        assert audio.content == (qa_sandbox.FIXTURES / name).read_bytes()
+    for name in ("missing.mp3", "scripts.json", "../scripts.json", "%2e%2e%2fconsult-01.mp3"):
+        assert client.get(url + name).status_code == 404
     assert "/qa/console" not in client.get("/openapi.json").json()["paths"]
     off = replace(qa_db, qa_tools=False)
     for module in (qa_sandbox, qa_reset):
         monkeypatch.setattr(module, "settings", off)
     assert client.get(BASE + "/qa/console").status_code == 404
+    assert client.get(url + "consult-01.mp3").status_code == 404
+
+
+def test_console_uses_teacher_booking_and_recording_api(client, qa_db, monkeypatch):
+    from app.core import consultation_notes, jobs
+    from app.modules.cards import card_views
+    from app.modules.consultations import notes as recordings
+    monkeypatch.setattr(backend, "card_views", card_views)
+    monkeypatch.setattr(backend, "consultation_notes", recordings)
+    monkeypatch.setattr(consultation_notes, "settings", replace(qa_db, consultation_analyzer="stub"))
+    monkeypatch.setattr(jobs, "settings", replace(qa_db, run_in="api"))
+    headers = login(client)
+    cards = client.get(BASE + "/cards?filter=done&kind=consult_slots&assignee=me&request_type=consultation&size=100&page=1",
+                       headers=headers).json()["items"]
+    rid = str(qa_id("sj", seed.demo_id("7b1")))
+    assert rid in {card["request_id"] for card in cards}
+    booking = client.get(BASE + "/requests/" + rid, headers=headers).json()["consultation"]["booking"]
+    url = BASE + "/consultations/" + booking["id"]
+    audio = client.get(BASE + "/qa/fixtures/consult-audio/consult-01.mp3").content
+    accepted = client.post(url + "/recordings", headers=headers, files={"file": ("consult-01.mp3", audio, "audio/mpeg")})
+    assert accepted.status_code == 202, accepted.text
+    assert client.get(url + "/note", headers=headers).json()["status"] == "draft"
+
 
 def test_empty_password_or_disabled_seed_leaves_demo_intact(seeded_db, monkeypatch):
     before = snapshot(seed.ORG)

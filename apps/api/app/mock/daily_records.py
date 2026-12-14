@@ -35,7 +35,7 @@ def delete(user, record_id):
             store.deny(user)
         if row["author_id"] != user.id:
             store.classroom_in_scope(user, row["classroom_id"])
-        row["deleted_at"] = store.now()
+        row.update(deleted_at=store.now(), body="")
 
 
 def with_record_memos(entry, memos):

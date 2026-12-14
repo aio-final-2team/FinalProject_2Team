@@ -4731,7 +4731,7 @@ paths:
   /api/v1/consents:
     get:
       tags:
-      - '[제안] 필수 동의'
+      - '[제안] 확인·동의'
       summary: Get Consents
       operationId: get_consents_api_v1_consents_get
       responses:
@@ -4751,7 +4751,7 @@ paths:
       - HTTPBearer: []
     post:
       tags:
-      - '[제안] 필수 동의'
+      - '[제안] 확인·동의'
       summary: Agree Consents
       operationId: agree_consents_api_v1_consents_post
       requestBody:
@@ -4790,7 +4790,7 @@ paths:
   /api/v1/classrooms/{classroom_id}/consents:
     get:
       tags:
-      - '[제안] 필수 동의'
+      - '[제안] 확인·동의'
       summary: Classroom Consents
       operationId: classroom_consents_api_v1_classrooms__classroom_id__consents_get
       security:
@@ -6701,8 +6701,8 @@ paths:
     post:
       tags:
       - 상담 기록
-      summary: 가상 상담 음성 분석 접수 (FR-18)
-      description: 실제 녹음은 올릴 수 없어요. 가상 고정 음성 1개와 virtual=true 확인이 필요해요.
+      summary: 상담 음성 분석 접수 (FR-18)
+      description: mp3·m4a·wav 음성 1개
       operationId: recording_api_v1_consultations__booking_id__recordings_post
       security:
       - HTTPBearer: []
@@ -7224,13 +7224,9 @@ components:
           maxItems: 1
           minItems: 1
           title: File
-        virtual:
-          type: boolean
-          title: Virtual
       type: object
       required:
       - file
-      - virtual
       title: Body_recording_api_v1_consultations__booking_id__recordings_post
     Body_upload_document_api_v1_documents_post:
       properties:

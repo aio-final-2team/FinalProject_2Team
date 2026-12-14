@@ -80,7 +80,7 @@ def test_upgrade_downgrade_upgrade(db_engine, alembic_config):
     command.upgrade(alembic_config, "head")
     with db_engine.connect() as connection:
         assert dict(catalog(connection)) == first_catalog
-        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0033"
+        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0034"
     assert schema_dump() == first_dump
 
     # 최신 설계를 직접 적용한 스키마도 마이그레이션 head와 같아야 한다.
@@ -199,7 +199,7 @@ def test_child_memos_backfill_constraints_and_revision_round_trip(db_engine, ale
     command.upgrade(alembic_config, "head")
     with db_engine.begin() as connection:
         assert dict(catalog(connection)) == HEAD_CATALOG
-        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0033"
+        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0034"
         assert dict(connection.execute(text("SELECT * FROM daily_note_inputs WHERE id=:id"),
                                        {"id": before["id"]}).mappings().one()) == {**before, "child_memos": [], "activity_items": []}
         connection.execute(text("DELETE FROM daily_note_inputs"))
@@ -712,9 +712,11 @@ def test_0024_consultation_notes_constraints_and_round_trip(seeded_db, alembic_c
     from app.core import consultation_notes as service, media
     from app.modules.consultations import notes
     from tests.integration.api.test_consultation_reminders import booking, user
+    from app.modules.consents import consents
+    monkeypatch.setattr(backend, "consents", consents)
     monkeypatch.setattr(backend, "consultation_notes", notes)
     bid, _ = booking(SimpleNamespace(engine=seeded_db))
-    note = service.upload(user(), bid, (FIXTURES / "consult-01.mp3").read_bytes(), True)
+    note = service.upload(user(), bid, (FIXTURES / "consult-01.mp3").read_bytes())
     with seeded_db.begin() as c:
         before = dict(c.execute(text("SELECT * FROM consultation_bookings WHERE id=:id"), {"id": bid}).mappings().one())
         for changes in ("status='confirmed'", "status='other'", "audio_path=NULL"):
@@ -1087,3 +1089,37 @@ def test_0032_signup_constraints_tokens_and_round_trip(seeded_db, alembic_config
     with seeded_db.connect() as c:
         assert dict(catalog(c)) == HEAD_CATALOG
         assert c.scalar(text("SELECT count(*) FROM accounts")) == 0
+
+
+def test_0034_erases_previously_deleted_content_and_photo_training(seeded_db, alembic_config):
+    command.downgrade(alembic_config, "0033")
+    ids = {"org": seed.ORG, "post": seed.demo_id("e02"), "photo": seed.demo_id("f02"), "live": seed.demo_id("e01"),
+           "parent": seed.PARENT, "teacher": seed.TEACHER, "class": seed.CLASS_STAR, "child": seed.CHILD,
+           "record": uuid4(), "face": uuid4(), "comment": uuid4(), "removed": uuid4(), "kept": uuid4()}
+    with seeded_db.begin() as c:
+        c.execute(text("UPDATE feed_posts SET deleted_at=now() WHERE id=:post"), ids)
+        c.execute(text("""INSERT INTO feed_comments(id,org_id,post_id,author_id,body,deleted_at) VALUES
+            (:comment,:org,:post,:parent,'[TEST] 글과 함께 삭제',NULL),
+            (:removed,:org,:live,:parent,'[TEST] 댓글만 삭제','2026-12-01 00:00:00+00'),
+            (:kept,:org,:live,:parent,'[TEST] 유지',NULL)"""), ids)
+        c.execute(text("INSERT INTO feed_likes(org_id,post_id,user_id) VALUES (:org,:post,:parent)"), ids)
+        c.execute(text("""INSERT INTO daily_records(id,org_id,classroom_id,child_id,note_date,author_id,body,deleted_at)
+            VALUES (:record,:org,:class,:child,current_date,:teacher,'[TEST] 기록',now())"""), ids)
+        c.execute(text("""INSERT INTO class_photo_faces(id,org_id,feed_photo_id,child_id,box,det,embedding,decision)
+            VALUES (:face,:org,:photo,:child,'[0,0,1,1]',1,:e,'auto')"""), {**ids, "e": bytes(2048)})
+        c.execute(text("""INSERT INTO face_gallery(org_id,child_id,embedding,source,source_face_id)
+            VALUES (:org,:child,:e,'confirmed',:face)"""), {**ids, "e": bytes(2048)})
+        assert c.scalar(text("SELECT count(*) FROM feed_photo_children WHERE photo_id=:photo"), ids)
+    command.upgrade(alembic_config, "0034")
+    with seeded_db.connect() as c:
+        assert c.scalar(text("SELECT body FROM feed_posts WHERE id=:post AND deleted_at IS NOT NULL"), ids) == "(지운 글)"
+        assert c.scalar(text("SELECT body FROM daily_records WHERE id=:record AND deleted_at IS NOT NULL"), ids) == ""
+        assert c.scalar(text("""SELECT count(*) FROM feed_comments WHERE id IN (:comment,:removed)
+            AND body='(지운 글)' AND deleted_at IS NOT NULL"""), ids) == 2
+        assert c.scalar(text("SELECT deleted_at='2026-12-01 00:00:00+00' FROM feed_comments WHERE id=:removed"), ids)
+        assert c.scalar(text("SELECT body FROM feed_comments WHERE id=:kept AND deleted_at IS NULL"), ids) == "[TEST] 유지"
+        assert c.scalar(text("SELECT body FROM feed_posts WHERE id=:live AND deleted_at IS NULL"), ids) != "(지운 글)"
+        for table, condition in (("feed_likes", "post_id=:post"), ("feed_photo_children", "photo_id=:photo"),
+                                 ("feed_photos", "id=:photo"), ("class_photo_faces", "id=:face"),
+                                 ("face_gallery", "source_face_id=:face")):
+            assert c.scalar(text(f"SELECT count(*) FROM {table} WHERE {condition}"), ids) == 0
