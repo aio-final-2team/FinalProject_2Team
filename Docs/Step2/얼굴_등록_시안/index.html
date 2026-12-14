@@ -107,7 +107,7 @@ async function loadModel() {
     try {
       return await FaceLandmarker.createFromOptions(files, {
         baseOptions: { modelAssetPath: "./models/face_landmarker.task", delegate },
-        runningMode: "VIDEO", numFaces: 1,
+        runningMode: "VIDEO", numFaces: 2,  // 두 명이 보이면 찍지 않으려고 2명까지 찾음
       });
     } catch (e) { console.warn("delegate", delegate, e); }
   }
@@ -214,6 +214,7 @@ function step() {
   st.frames++;
   const lm = res.faceLandmarks?.[0];
   if (!lm) { say("얼굴이 안 보여요"); draw(null, now); return; }
+  if (res.faceLandmarks.length > 1) { say("한 사람만 화면에 나오게 해요"); draw(null, now); return; }
   const p = pose(lm);
   const faceW = (p.box.x1 - p.box.x0) * video.videoWidth;
   if (faceW < 140) { say("조금 더 가까이 와요"); draw(p, now); return; }
