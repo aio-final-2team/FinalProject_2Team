@@ -1,0 +1,58 @@
+[TEST] [
+[TEST]   {
+[TEST]     "confirmed_per_child": 0,
+[TEST]     "test_photos": 133,
+[TEST]     "scene_hit": 159,
+[TEST]     "scene_total": 221,
+[TEST]     "blur_hit": 8,
+[TEST]     "blur_total": 53,
+[TEST]     "wrong": 1,
+[TEST]     "tags": 168,
+[TEST]     "unknown_tags": 0,
+[TEST]     "scene_recall": 0.7194570135746606,
+[TEST]     "blur_recall": 0.1509433962264151,
+[TEST]     "wrong_rate": 0.005952380952380952
+[TEST]   },
+[TEST]   {
+[TEST]     "confirmed_per_child": 1,
+[TEST]     "test_photos": 133,
+[TEST]     "scene_hit": 165,
+[TEST]     "scene_total": 221,
+[TEST]     "blur_hit": 11,
+[TEST]     "blur_total": 53,
+[TEST]     "wrong": 4,
+[TEST]     "tags": 180,
+[TEST]     "unknown_tags": 0,
+[TEST]     "scene_recall": 0.746606334841629,
+[TEST]     "blur_recall": 0.20754716981132076,
+[TEST]     "wrong_rate": 0.022222222222222223
+[TEST]   },
+[TEST]   {
+[TEST]     "confirmed_per_child": 2,
+[TEST]     "test_photos": 133,
+[TEST]     "scene_hit": 171,
+[TEST]     "scene_total": 221,
+[TEST]     "blur_hit": 12,
+[TEST]     "blur_total": 53,
+[TEST]     "wrong": 1,
+[TEST]     "tags": 184,
+[TEST]     "unknown_tags": 0,
+[TEST]     "scene_recall": 0.7737556561085973,
+[TEST]     "blur_recall": 0.22641509433962265,
+[TEST]     "wrong_rate": 0.005434782608695652
+[TEST]   },
+[TEST]   {
+[TEST]     "confirmed_per_child": 4,
+[TEST]     "test_photos": 133,
+[TEST]     "scene_hit": 189,
+[TEST]     "scene_total": 221,
+[TEST]     "blur_hit": 12,
+[TEST]     "blur_total": 53,
+[TEST]     "wrong": 1,
+[TEST]     "tags": 202,
+[TEST]     "unknown_tags": 0,
+[TEST]     "scene_recall": 0.8552036199095022,
+[TEST]     "blur_recall": 0.22641509433962265,
+[TEST]     "wrong_rate": 0.0049504950495049506
+[TEST]   }
+[TEST] ]
