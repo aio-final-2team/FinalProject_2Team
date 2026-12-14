@@ -95,3 +95,22 @@ def test_model_failure_leaves_the_request_for_the_next_sweep(db_client, seeded_d
     monkeypatch.setenv("LLM_MODEL_SUPERVISOR", "[TEST]")
     monkeypatch.setattr(care_read, "OpenAIModel", lambda role: reader)
     assert care_read.sweep_unread_care() == 1 and listed(db_client, rid)["missing_fields"] == []
+
+
+def test_request_deleted_while_the_model_was_reading_is_skipped(db_client, seeded_db):
+    # QA 초기화·탈퇴로 그새 요청이 지워져도 주기 점검이 통째로 멈추지 않아요(12/10 서버 sweep NoResultFound)
+    rid = submit(db_client, "medication", "[TEST] 점심 먹고 콧물 시럽 2.5ml 먹여 주세요.")
+
+    class VanishingReader(Reader):
+        def json(self, system, user):
+            with seeded_db.begin() as connection:  # QA 초기화처럼 딸린 행부터 지워요
+                refs = connection.execute(text("""
+                    SELECT c.relname, a.attname FROM pg_constraint k JOIN pg_class c ON c.oid=k.conrelid
+                    JOIN pg_attribute a ON a.attrelid=k.conrelid AND a.attnum=k.conkey[1]
+                    WHERE k.confrelid='requests'::regclass AND k.contype='f'""")).all()
+                for table, column in refs:
+                    connection.execute(text(f"DELETE FROM {table} WHERE {column}=:id"), {"id": rid})
+                connection.execute(text("DELETE FROM requests WHERE id=:id"), {"id": rid})
+            return super().json(system, user)
+
+    assert care_read.read_care(rid, VanishingReader({"medication_name": "콧물 시럽"})) is False
