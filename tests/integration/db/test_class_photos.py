@@ -421,7 +421,7 @@ def test_photo_deleted_while_faces_were_searched_is_left_alone(photo_env, monkey
 
 @pytest.mark.parametrize("photo_env", ["db"], indirect=True)
 @pytest.mark.parametrize("virtual", [True, False])
-def test_jev_only_for_virtual_class_photos(photo_env, monkeypatch, virtual):
+def test_jev_outside_lock_for_all_class_photos(photo_env, monkeypatch, virtual):
     from agents.photos import jev
 
     with transaction() as connection:
@@ -438,6 +438,6 @@ def test_jev_only_for_virtual_class_photos(photo_env, monkeypatch, virtual):
     monkeypatch.setattr(jev, "blur_probability", probability)
     monkeypatch.setattr(rules.quality, "blur_score", lambda data: 150)
     photo = created(photo_env)
-    assert photo["status"] == ("blurry" if virtual else "ready")
+    assert photo["status"] == "blurry"
     assert photo["blur_score"] == 150
-    assert unlocked == ([True] if virtual else [])
+    assert unlocked == [True]

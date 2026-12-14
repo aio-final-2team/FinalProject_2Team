@@ -1,4 +1,4 @@
-"""[TEST] 가상 원 반 사진의 Jev 요청과 실패 시 판정."""
+"""[TEST] 반 사진의 Jev 요청과 실패 시 판정."""
 
 from io import BytesIO
 import json
@@ -32,7 +32,7 @@ def post(monkeypatch):
 def test_jev_request(photo, post, value, status):
     post.return_value = httpx.Response(200, request=httpx.Request("POST", "https://test.invalid"),
                                        json={"answers": {"answer": {"type": "noul", "noul": value}}})
-    assert jev.photo_status(photo, 130, is_virtual=True) == status
+    assert jev.photo_status(photo, 130) == status
     post.assert_awaited_once()
     assert post.await_args.args == ("https://api.typesafe.ai/v1/systemone",)
     assert post.await_args.kwargs["headers"]["TypeSafe-Danger-Zone-Images"] == "true"
@@ -57,14 +57,14 @@ def test_jev_failure_keeps_laplacian(photo, post, failure, caplog):
         post.return_value = httpx.Response(500 if failure == "500" else 200, content=body,
                                            request=httpx.Request("POST", "https://test.invalid"))
     assert jev.blur_probability(photo) is None
-    assert jev.photo_status(photo, 150, is_virtual=True) == "ready"
+    assert jev.photo_status(photo, 150) == "ready"
     assert post.await_count == 2
     assert len(caplog.records) == 2 and "[TEST]" not in caplog.text
 
 
 def test_jev_disabled_or_already_blurry(monkeypatch, photo, post):
-    assert jev.photo_status(photo, 129, is_virtual=True) == "blurry"
+    assert jev.photo_status(photo, 129) == "blurry"
     monkeypatch.delenv("TYPESAFE_API_KEY")
     assert jev.blur_probability(photo) is None
-    assert jev.photo_status(photo, 130, is_virtual=True) == "ready"
+    assert jev.photo_status(photo, 130) == "ready"
     post.assert_not_called()

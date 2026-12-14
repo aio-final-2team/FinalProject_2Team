@@ -75,14 +75,14 @@ def create(user, classroom_id, taken_on, uploads):
 def run(photo_id):
     try:
         with transaction() as connection:
-            photo = connection.execute(text("""SELECT p.*, o.is_virtual FROM class_photos p
-                JOIN organizations o ON o.id=p.org_id WHERE p.id=:id"""), {"id": photo_id}).mappings().one_or_none()
+            photo = connection.execute(text("SELECT * FROM class_photos WHERE id=:id"),
+                                       {"id": photo_id}).mappings().one_or_none()
         if photo is None or photo["status"] != "processing":
             return
         # 얼굴 찾기(가장 무거운 일)는 원 잠금 밖에서 해요. 20장을 정리하는 동안에도 같은 원의 아이 지정·사진 보내기가 기다리지 않아요.
         data = media.path(photo["storage_path"]).read_bytes()
         detected = rules.detect(data)
-        status = photo_status(data, detected[0], is_virtual=photo["is_virtual"])
+        status = photo_status(data, detected[0])
         with transaction() as connection:
             org = photo["org_id"]
             lock_org(connection, org)

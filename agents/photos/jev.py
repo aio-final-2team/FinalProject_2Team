@@ -56,8 +56,8 @@ def blur_probability(data):
         return None
 
 
-def photo_status(data, score, *, is_virtual):
+def photo_status(data, score):
     if score < BLUR_THRESHOLD:
         return "blurry"
-    probability = blur_probability(data) if is_virtual else None
+    probability = blur_probability(data)
     return "blurry" if probability is not None and probability >= 0.5 else "ready"
