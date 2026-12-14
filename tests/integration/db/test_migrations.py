@@ -849,6 +849,12 @@ def test_0027_feed_engagement_migration_constraints_cascades_and_roundtrip(seede
     command.upgrade(alembic_config, "head")
 
 
+def meetup_day(offset=0):
+    """test_feed.py의 meetup_day와 같아요. 날짜를 박아 두면 그날이 지난 뒤 모임 후보가 없어 시험이 깨져요."""
+    today = datetime.now(KST).date()
+    return (today + timedelta(days=(1 - today.weekday()) % 7 + 7 + offset)).isoformat()
+
+
 def test_0029_meetup_migration_downgrade_preserves_existing_rows_and_reseeds_times(seeded_db, alembic_config):
     from app.api.schemas.meetups import MeetupIn
     from app.core import users
@@ -856,7 +862,7 @@ def test_0029_meetup_migration_downgrade_preserves_existing_rows_and_reseeds_tim
 
     user = users.get_user(seed.PARENT)
     row = meetups.create(user, seed.CLASS_STAR, MeetupIn(title="[TEST] 모임", place="[TEST] 가상 공원",
-                         date_from="2026-12-01", date_to="2026-12-14", duration_minutes=60, preference="weekday_evening"))
+                         date_from=meetup_day(), date_to=meetup_day(13), duration_minutes=60, preference="weekday_evening"))
     meetups.update(user, row["id"], "rsvp", "yes")
     meetups.update(user, row["id"], "fix", row["slots"][0]["id"])
     preserved = ("consultation_mode_changed", "consultation_joined", "neighborhood_shared", "neighborhood_unshared",
@@ -872,7 +878,7 @@ def test_0029_meetup_migration_downgrade_preserves_existing_rows_and_reseeds_tim
         original = dict(connection.execute(text("SELECT * FROM requests WHERE id=:id"),
                                            {"id": seed.REQUEST_COUGH}).mappings().one())
         other = meetups.create(user, seed.CLASS_STAR, MeetupIn(title="[TEST] 다른 모임", place="[TEST] 가상 공원",
-                               date_from="2026-12-01", date_to="2026-12-14", duration_minutes=60, preference="weekday_evening"))
+                               date_from=meetup_day(), date_to=meetup_day(13), duration_minutes=60, preference="weekday_evening"))
         with pytest.raises(IntegrityError), connection.begin_nested():
             connection.execute(text("UPDATE class_meetups SET fixed_slot_id=:slot WHERE id=:id"),
                                {"id": row["id"], "slot": other["slots"][0]["id"]})
