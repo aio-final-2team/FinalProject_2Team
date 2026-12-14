@@ -65,9 +65,8 @@ def analyze(photo, data, gallery_rows, children, consented, detected=None):
 
 
 def kept(face):
-    """얼굴 특징값은 동의한 아이로 정했거나 그 아이들이 후보로 남은 얼굴에만 남겨요.
-    누구인지 모르는 얼굴(동의하지 않은 아이·어른일 수 있어요)은 견줘 보기만 하고 저장하지 않아요."""
-    if not (face["child_id"] or face["candidates"]):
+    """동의한 아이로 정해진 얼굴에만 특징값을 남겨요. 후보만 있거나 모르는 얼굴은 저장하지 않아요."""
+    if face["child_id"] is None:
         face["embedding"] = None
     return face
 
@@ -85,7 +84,7 @@ def erased(face):
 
 
 def face_embedding(data, box):
-    """특징값을 남기지 않은 얼굴을 선생님이 아이로 정할 때, 사진에서 그 자리의 얼굴만 다시 읽어요."""
+    """특징값을 남기지 않은 얼굴을 선생님이나 보호자가 아이로 정할 때, 사진에서 그 자리의 얼굴만 다시 읽어요."""
     found = max(faces.detect(data), key=lambda face: overlap(face.box, box), default=None)
     return pack(found.emb) if found is not None and overlap(found.box, box) >= 0.5 else None
 

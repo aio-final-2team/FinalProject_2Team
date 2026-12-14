@@ -1,8 +1,4 @@
-"""누구인지 정하지 못한 얼굴에 남아 있던 특징값을 지워요.
-
-얼굴 특징값은 동의한 아이로 정했거나 그 아이들이 후보로 남은 얼굴에만 둬요. 이 판부터 새 사진은 그렇게 저장하고,
-여기서는 그전에 쌓인 것(아이도 후보도 없는 얼굴)을 비워요. 선생님이 나중에 아이를 정하면 사진에서 다시 읽어요.
-"""
+"""아이로 정하지 않은 얼굴의 특징값과 배포 전에 삭제 표시한 자료의 내용을 지워요."""
 
 from alembic import op
 
@@ -12,10 +8,22 @@ branch_labels = depends_on = None
 
 
 def upgrade():
-    op.execute("UPDATE class_photo_faces SET embedding=NULL "
-               "WHERE embedding IS NOT NULL AND child_id IS NULL AND candidates='[]'::jsonb")
+    op.execute("UPDATE feed_posts SET body='(지운 글)' WHERE deleted_at IS NOT NULL")
+    op.execute("""UPDATE feed_comments SET body='(지운 글)', deleted_at=coalesce(deleted_at,now())
+        WHERE deleted_at IS NOT NULL OR (post_id,org_id) IN
+            (SELECT id,org_id FROM feed_posts WHERE deleted_at IS NOT NULL)""")
+    op.execute("UPDATE daily_records SET body='' WHERE deleted_at IS NOT NULL")
+    op.execute("""DELETE FROM feed_likes l USING feed_posts p
+        WHERE (l.post_id,l.org_id)=(p.id,p.org_id) AND p.deleted_at IS NOT NULL""")
+    op.execute("""DELETE FROM feed_photo_children t USING feed_photos f, feed_posts p
+        WHERE (t.photo_id,t.org_id)=(f.id,f.org_id) AND (f.post_id,f.org_id)=(p.id,p.org_id)
+        AND p.deleted_at IS NOT NULL""")
+    # 얼굴과 학습 자료는 FK CASCADE로 지워져요. 고아 파일은 media_sweep이 정리해요.
+    op.execute("""DELETE FROM feed_photos f USING feed_posts p
+        WHERE (f.post_id,f.org_id)=(p.id,p.org_id) AND p.deleted_at IS NOT NULL""")
+    op.execute("UPDATE class_photo_faces SET embedding=NULL WHERE embedding IS NOT NULL AND child_id IS NULL")
 
 
 def downgrade():
-    # 지운 특징값은 되살리지 않아요. 필요하면 사진에서 다시 읽어요.
+    # 지운 특징값·본문·사진 행과 관련 자료는 되살리지 않아요.
     pass
