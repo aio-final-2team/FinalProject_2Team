@@ -43,6 +43,21 @@ def targets(connection, child_id, lock=False):
     ):
         key[table] = list(connection.scalars(text(
             f"SELECT id FROM {table} WHERE org_id=:org AND ({condition})" + (" FOR UPDATE" if lock else "")), key))
+    photos = list(connection.scalars(text("""
+        SELECT id FROM class_photos WHERE org_id=:org AND id IN (
+            SELECT CAST(jsonb_array_elements_text(detail->'solo_class_photo_ids') AS uuid)
+            FROM events WHERE org_id=:org AND action='photo_scope_changed'
+              AND detail->>'withdrawn'='true' AND detail->>'child_id'=CAST(:child AS text))
+    """ + (" FOR UPDATE" if lock else "")), key))
+    # 알림장 저장이 사진을 FOR SHARE로 잠가요. 위 잠금을 얻은 뒤 새로 참조를 확인해요.
+    key["class_photos"] = list(connection.scalars(text("""
+        SELECT p.id FROM class_photos p WHERE p.org_id=:org AND p.id=ANY(:photos)
+          AND NOT EXISTS (SELECT 1 FROM class_photo_faces f LEFT JOIN face_gallery g
+                          ON g.org_id=f.org_id AND g.source_face_id=f.id
+                          WHERE f.org_id=:org AND f.photo_id=p.id AND (f.child_id IS NOT NULL OR g.id IS NOT NULL))
+          AND NOT EXISTS (SELECT 1 FROM daily_note_inputs i, jsonb_array_elements(i.activity_items) a
+                          WHERE i.org_id=:org AND (a->>'cover_photo_id'=p.id::text OR (a->'photo_ids') ? p.id::text))
+    """), {**key, "photos": photos}))
     return key
 
 
@@ -63,9 +78,12 @@ ROWS = {
     "daily_notes": "id=ANY(:daily_notes)",
     **dict.fromkeys(("daily_records", "feed_photo_children", "face_gallery", "growth_videos",
                      "bus_stop_children", "bus_run_alerts", "join_requests", "invites", "child_guardians"), "child_id=:child"),
+    "class_photo_faces": "photo_id=ANY(:class_photos)",
+    "class_photos": "id=ANY(:class_photos)",
     "children": "id=:child",
 }
-FILES = {"consultation_notes": "audio_path", "growth_videos": "storage_path", "children": "profile_photo_path"}
+FILES = {"consultation_notes": "audio_path", "class_photos": "storage_path",
+         "growth_videos": "storage_path", "children": "profile_photo_path"}
 
 
 def plan(connection, child_id):

@@ -41,6 +41,12 @@ CREATE TABLE org_directory (
     UNIQUE (source,source_code)
 );
 
+CREATE TABLE purged_orgs (
+    org_id uuid PRIMARY KEY,
+    purged_at timestamptz NOT NULL DEFAULT now(),
+    counts jsonb
+);
+
 CREATE TABLE organizations (
     id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     name        text NOT NULL,

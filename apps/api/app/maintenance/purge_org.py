@@ -17,6 +17,16 @@ from db.seeds.qa_orgs import DELETE_ORDER, remove_signup_orphans, signup_account
 log = logging.getLogger(__name__)
 
 
+def delete_in(connection, org_id, accounts):
+    key = {"org": org_id}
+    connection.execute(text("UPDATE class_meetups SET status='open',fixed_slot_id=NULL WHERE org_id=:org"), key)
+    counts = {table: connection.execute(text(f"DELETE FROM {table} WHERE org_id=:org"), key).rowcount
+              for table in DELETE_ORDER}
+    remove_signup_orphans(connection, accounts)
+    connection.execute(text("DELETE FROM organizations WHERE id=:org"), key)
+    return counts
+
+
 def purge(org_id, apply=False):
     key = {"org": org_id}
     with transaction() as connection:
@@ -50,15 +60,14 @@ def purge(org_id, apply=False):
                    (SELECT count(*) FROM phone_verifications WHERE phone IN (SELECT phone FROM orphan_accounts))
         """), {**key, "accounts": accounts}).one()
         if apply:
-            connection.execute(text("UPDATE class_meetups SET status='open',fixed_slot_id=NULL WHERE org_id=:org"), key)
-            counts = {table: connection.execute(text(f"DELETE FROM {table} WHERE org_id=:org"), key).rowcount
-                      for table in DELETE_ORDER}
-            remove_signup_orphans(connection, accounts)
-            connection.execute(text("DELETE FROM organizations WHERE id=:org"), key)
+            counts = delete_in(connection, org_id, accounts)
         else:
             counts = {table: connection.scalar(text(f"SELECT count(*) FROM {table} WHERE org_id=:org"), key)
                       for table in DELETE_ORDER}
         counts.update(organizations=1, accounts=exclusive[0], phone_verifications=exclusive[1])
+        if apply:
+            connection.execute(text("INSERT INTO purged_orgs(org_id,counts) VALUES (:org,CAST(:counts AS jsonb))"),
+                               {**key, "counts": json.dumps(counts)})
     result = {"org_id": str(org_id), "counts": counts, "files": len(names)}
     if apply:
         forget(org_id)

@@ -1,4 +1,4 @@
-"""백업 뒤에 지우거나 좁힌 것(지운 글·댓글·기억·관찰 기록, 퇴소, 탈퇴)을 복원한 DB에 다시 적용한다.
+"""백업 뒤에 지우거나 좁힌 것(지운 글·댓글·기억·관찰 기록, 퇴소, 탈퇴, 원 삭제)을 복원한 DB에 다시 적용한다.
 
 export: 복원하기 전, 지금 DB에서 백업 시각 뒤의 변경을 JSON으로 뽑는다.
 apply: 복원한 DB에 그 JSON을 적용한다. 두 번 돌려도 결과가 같다. 파일은 지우지 않으니 다음에 media_sweep을 돌린다.
@@ -44,6 +44,8 @@ def export(connection, since):
                                             "ORDER BY id", start=start),
         "accounts_withdrawn": rows(connection, "SELECT id,deleted_at FROM accounts WHERE deleted_at > :start "
                                                "ORDER BY deleted_at,id", start=start),
+        "orgs_purged": rows(connection, "SELECT org_id,purged_at,counts FROM purged_orgs "
+                                        "WHERE purged_at > :start ORDER BY org_id", start=start),
         "withdrawn_children": [{"child_id": e["detail"]["child_id"], "org_id": e["org_id"], "at": e["created_at"]}
                                for e in events if e["action"] == "photo_scope_changed" and e["detail"].get("withdrawn")],
         "events": [{k: v for k, v in e.items() if k != "id"} for e in events],
@@ -51,8 +53,11 @@ def export(connection, since):
 
 
 def apply(connection, data):
+    from app.maintenance.purge_org import delete_in
     from app.modules.accounts.accounts import withdraw_in
     from app.modules.feed.feed import erase
+    from app.modules.photos.class_photos import lock_org
+    from db.seeds.qa_orgs import signup_accounts
     count = {}
 
     def run(name, sql, items):
@@ -101,6 +106,17 @@ def apply(connection, data):
                           AND created_at=:created_at AND detail=CAST(:detail AS jsonb))
           AND (CAST(:actor_id AS uuid) IS NULL OR EXISTS (SELECT 1 FROM users WHERE id=:actor_id AND org_id=:org_id))
     """, [{**e, "detail": json.dumps(e["detail"])} for e in data["events"]])
+    count["orgs_purged"] = 0
+    for item in data.get("orgs_purged", []):
+        org = item["org_id"]
+        lock_org(connection, org)
+        if connection.scalar(text("SELECT id FROM organizations WHERE id=:org_id FOR UPDATE"), item):
+            delete_in(connection, org, signup_accounts(connection, org))
+            count["orgs_purged"] += 1
+        # 복원한 시점에 원이 없어도 다음 복원에 쓸 최초 삭제 이력은 남겨요.
+        connection.execute(text("""INSERT INTO purged_orgs(org_id,purged_at,counts)
+            VALUES (:org_id,:purged_at,CAST(:counts AS jsonb)) ON CONFLICT (org_id) DO NOTHING"""),
+            {**item, "counts": json.dumps(item["counts"])})
     return count
 
 

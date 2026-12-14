@@ -9,7 +9,7 @@ from alembic import command
 from sqlalchemy import text
 
 from app.core import media
-from app.maintenance import purge_org, purge_withdrawn
+from app.maintenance import after_restore, purge_org, purge_withdrawn, withdraw_child
 from app.mock import seed
 from db.seeds.qa_orgs import DELETE_ORDER
 
@@ -146,7 +146,7 @@ def test_purge_one_of_two_children(files, seeded_db, capsys, alembic_config):
         assert purge_withdrawn.due(c, c.scalar(text("SELECT now()"))) == [old["child"]]
         plan = purge_withdrawn.plan(c, old["child"])
         assert plan["requests"] == plan["memories"] == 2 and plan["notifications"] == 3
-        assert all(n > 0 for n in plan.values())
+        assert {t for t, n in plan.items() if not n} == {"class_photo_faces", "class_photos"}
 
     for child in (keep["child"], seed.CHILD):
         with pytest.raises(SystemExit) as error:
@@ -290,3 +290,84 @@ def test_periodic_step_purges_even_without_related_rows(files, seeded_db, mode, 
     with seeded_db.connect() as c:
         assert not c.scalar(text("SELECT count(*) FROM children WHERE id=:id"), {"id": child})
         assert c.scalar(text("SELECT count(*) FROM events WHERE action='child_records_purged'")) == 1
+
+
+def test_restore_reapplies_org_purge(seeded_db):
+    key = {"org": uuid4()}
+    with seeded_db.begin() as c:
+        since = c.scalar(text("SELECT now()"))
+        neighbor = snapshot(c, seed.ORG)
+        c.execute(text("INSERT INTO organizations(id,name) VALUES (:org,'[TEST] 종료')"), key)
+    assert purge_org.purge(key["org"])["counts"]["organizations"] == 1
+    with seeded_db.connect() as c:
+        assert not after_restore.export(c, since)["orgs_purged"]
+    result = purge_org.purge(key["org"], apply=True)
+    with seeded_db.begin() as c:
+        data = json.loads(json.dumps(after_restore.export(c, since), default=str))
+        assert data["orgs_purged"][0]["counts"] == result["counts"]
+        c.execute(text("DELETE FROM purged_orgs WHERE org_id=:org"), key)
+        c.execute(text("INSERT INTO organizations(id,name) VALUES (:org,'[TEST] 복원')"), key)
+        c.execute(text("INSERT INTO classrooms(org_id,name,school_year) VALUES (:org,'[TEST] 별',2026)"), key)
+        assert after_restore.apply(c, {k: v for k, v in data.items() if k != "orgs_purged"})["orgs_purged"] == 0
+        assert after_restore.apply(c, data)["orgs_purged"] == 1
+        assert not c.scalar(text("SELECT id FROM organizations WHERE id=:org"), key)
+        assert not c.scalar(text("SELECT id FROM classrooms WHERE org_id=:org"), key)
+        assert after_restore.apply(c, data)["orgs_purged"] == 0
+        assert json.loads(json.dumps(after_restore.export(c, since), default=str))["orgs_purged"] == data["orgs_purged"]
+        assert snapshot(c, seed.ORG) == neighbor
+
+
+@pytest.mark.parametrize("legacy", [False, True])
+def test_withdrawn_class_photos(files, seeded_db, legacy):
+    with seeded_db.begin() as c:
+        old, keep = records(c, files)
+        photos = {}
+        for name in ("solo.jpg", "group.jpg", "cover.jpg", "activity.jpg", "retag.jpg"):
+            (files / name).write_bytes(b"[TEST]")
+            photo = photos[name] = c.scalar(text("""INSERT INTO class_photos(org_id,classroom_id,uploaded_by,
+                taken_on,storage_path,media_type,size_bytes,sha256)
+                VALUES (:org,:classroom,:teacher,current_date,:name,'image/jpeg',1,repeat('a',64)) RETURNING id"""),
+                dict(old, name=name))
+            for child in ([old, keep] if name == "group.jpg" else [old]):
+                c.execute(text("""INSERT INTO class_photo_faces(org_id,photo_id,box,det,decision,child_id,embedding)
+                    VALUES (:org,:id,'[0,0,1,1]',1,'auto',:child,decode(repeat('00',2048),'hex'))"""), dict(child, id=photo))
+        since = c.scalar(text("SELECT now()"))
+        point = c.begin_nested()
+        withdraw_child.run(c, old["child"])
+        data = json.loads(json.dumps(after_restore.export(c, since), default=str))
+        point.rollback()
+        event = next(e for e in data["events"] if e["detail"].get("withdrawn"))
+        assert set(event["detail"]["solo_class_photo_ids"]) == {str(v) for k, v in photos.items() if k != "group.jpg"}
+        if legacy:
+            del event["detail"]["solo_class_photo_ids"]
+        assert after_restore.apply(c, data)["withdrawn_children"] == 1
+        assert not c.scalar(text("SELECT id FROM class_photo_faces WHERE child_id=:child"), old)
+        items = [{"cover_photo_id": str(photos["cover.jpg"]), "photo_ids": [str(photos["activity.jpg"])]}]
+        c.execute(text("UPDATE daily_note_inputs SET activity_items=CAST(:items AS jsonb) WHERE id=:input"),
+                  dict(old, items=json.dumps(items)))
+        c.execute(text("UPDATE class_photo_faces SET child_id=:child WHERE photo_id=:id"), dict(keep, id=photos["retag.jpg"]))
+        c.execute(text("UPDATE children SET withdrawn_at=now()-interval '364 days' WHERE id=:child"), old)
+    assert purge_withdrawn.purge_due() == 0
+    key = {"ids": list(photos.values())}
+    with seeded_db.begin() as c:
+        assert c.scalar(text("SELECT count(*) FROM class_photos WHERE id=ANY(:ids)"), key) == len(photos)
+        assert all((files / name).exists() for name in photos)
+        c.execute(text("UPDATE children SET withdrawn_at=now()-interval '366 days' WHERE id=:child"), old)
+        plan = purge_withdrawn.plan(c, old["child"])
+        assert plan["class_photos"] == plan["class_photo_faces"] == int(not legacy)
+        point = c.begin_nested()
+        names = purge_withdrawn.run(c, old["child"])
+        assert ("solo.jpg" in names) == (not legacy) and (files / "solo.jpg").exists()
+        point.rollback()
+    assert purge_withdrawn.purge_due() == 1
+    with seeded_db.connect() as c:
+        kept = set(photos) if legacy else set(photos) - {"solo.jpg"}
+        assert set(c.scalars(text("SELECT storage_path FROM class_photos WHERE id=ANY(:ids)"), key)) == kept
+        assert {name for name in photos if (files / name).exists()} == kept
+        assert set(c.scalars(text("SELECT child_id FROM class_photo_faces WHERE photo_id=:id"),
+                             {"id": photos["group.jpg"]})) == {None, keep["child"]}
+        assert not c.scalar(text("SELECT id FROM children WHERE id=:child"), old)
+        # 두 번째 아이도 퇴소해도 함께 찍은 사진은 단독 사진이 되지 않아요.
+        withdraw_child.run(c, keep["child"])
+        last = c.scalar(text("SELECT detail FROM events WHERE action='photo_scope_changed' ORDER BY id DESC LIMIT 1"))
+        assert str(photos["group.jpg"]) not in last["solo_class_photo_ids"]

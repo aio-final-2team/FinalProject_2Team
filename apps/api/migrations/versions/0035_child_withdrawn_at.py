@@ -13,6 +13,9 @@ NEW_ACTION = "child_records_purged"
 
 
 def upgrade():
+    op.execute("""CREATE TABLE purged_orgs (
+        org_id uuid PRIMARY KEY, purged_at timestamptz NOT NULL DEFAULT now(), counts jsonb
+    )""")
     op.execute("ALTER TABLE children ADD COLUMN withdrawn_at timestamptz")
     op.execute("""
         UPDATE children c SET withdrawn_at=w.first_at FROM (
@@ -28,6 +31,7 @@ def upgrade():
 
 
 def downgrade():
+    op.drop_table("purged_orgs")
     # 출처를 이미 지운 답은 보존하고, 그때만 이후 쓰기에 0034의 규칙을 적용해요.
     op.execute("""
         DO $$ BEGIN

@@ -100,6 +100,14 @@ def run(connection, child_id, record=True, at=None):
     if todo is None or not pending(todo):
         return todo, []
     key = {"child": child_id, "org": todo["org_id"]}
+    # 먼저 퇴소한 아이의 이름표를 뗀 단체 사진도 제외해요.
+    solo_class = list(connection.scalars(text("""
+        SELECT f.photo_id::text FROM class_photo_faces f
+        WHERE f.org_id=:org AND f.child_id=:child AND f.photo_id IS NOT NULL
+          AND NOT EXISTS (SELECT 1 FROM class_photo_faces o WHERE o.org_id=:org AND o.photo_id=f.photo_id
+              AND (o.child_id<>:child OR (o.child_id IS NULL AND o.decided_by IS NULL AND o.decided_at IS NOT NULL)))
+        ORDER BY f.photo_id
+    """), key)) if record and has_faces else []
     clear_faces(connection, child_id, todo["org_id"])
     video_files = [name for name in growth_videos.delete_child(connection, child_id) if name]
     connection.execute(text("DELETE FROM child_guardians WHERE child_id=:child AND org_id=:org"), key)
@@ -118,6 +126,7 @@ def run(connection, child_id, record=True, at=None):
         detail = {"child_id": str(child_id),
                   "withdrawn": True, "photo_ids": [str(i) for i in solo],
                   "profile_photo_removed": bool(todo["profile_photo"])}
+        detail["solo_class_photo_ids"] = solo_class
         detail["face_gallery_removed"] = todo["face_count"]
         connection.execute(text("""
             INSERT INTO events(org_id,actor_type,action,detail)
