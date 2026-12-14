@@ -1,7 +1,6 @@
 """교사가 하루 사진을 올리면 아이별 사진과 확인할 얼굴을 나눠요. 가정에는 승인한 사진만 줘요."""
 
 from functools import lru_cache
-import json
 from uuid import UUID, uuid4
 
 import numpy as np
@@ -24,10 +23,12 @@ def unpack(embedding):
 @lru_cache(maxsize=1)
 def seed_gallery():
     rows = []
-    manifest = json.loads((faces.FIXTURE_DIR / "manifest.json").read_text())
+    manifest = faces.fixture_manifest()
+    sides = {row["children"][0]["child_id"]: faces.FIXTURE_DIR / row["file"]
+             for row in manifest["photos"] if row["kind"] == "face_side"}
     for child in manifest["children"]:
         profile = faces.FIXTURE_DIR.parent / "kg-demo-01" / "profile_photos" / f"{child['child_id']}.jpg"
-        for source, path in (("profile", profile), ("side", faces.FIXTURE_DIR / "faces" / f"{child['key']}_side.jpg")):
+        for source, path in (("profile", profile), ("side", sides[child["child_id"]])):
             found = faces.fixture_faces(path.read_bytes()) if path.is_file() else []
             if found:
                 face = max(found, key=lambda f: (f.box[2] - f.box[0]) * (f.box[3] - f.box[1]))

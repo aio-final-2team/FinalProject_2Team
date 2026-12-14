@@ -52,9 +52,17 @@ def test_rerun_adds_nothing_and_screens_are_filled(lived):
         history.seed_history(connection, on=ON, relative_requests=True)
     assert snapshot() == before
     counts = {table: len(found) for table, found in before.items()}
-    assert counts["daily_note_inputs"] == 20 and counts["daily_notes"] == 210
+    assert counts["daily_note_inputs"] == 20 and counts["daily_notes"] == 400
     assert counts["feed_posts"] >= 20 and counts["feed_comments"] >= 20 and counts["feed_likes"] >= 60
-    assert counts["consultation_notes"] == 3 and counts["class_meetups"] == 3 and counts["bus_runs"] == 10
+    assert counts["consultation_notes"] == 4 and counts["class_meetups"] == 4 and counts["bus_runs"] == 10
+
+
+def test_sun_has_a_different_note_for_each_child_every_day():
+    assert len(history.NOTES) == 10
+    for day in history.NOTES:
+        lines = day["sun"]["lines"]
+        assert len(lines) == len(set(lines)) == 20
+        assert all(line.strip() and not any(name in line for name in history.CHILDREN) for line in lines)
 
 
 def test_notes_are_sent_on_past_school_days_and_today_stays_empty(lived):
@@ -67,10 +75,10 @@ def test_notes_are_sent_on_past_school_days_and_today_stays_empty(lived):
     for day in days:
         lines = [next(line["value"] for line in note["content"]["items"] if line["key"] == "child")
                  for note in notes if note["note_date"] == day]
-        assert len(lines) == 21 == len(set(lines))  # 아이마다 다른 글
+        assert len(lines) == 40 == len(set(lines))  # 아이마다 다른 글
         meal = [line for note in notes if note["note_date"] == day for line in note["content"]["items"]
                 if line["key"] == "meal"]
-        assert len(meal) == 21 and all("점심" in line["value"] for line in meal)
+        assert len(meal) == 40 and all("점심" in line["value"] for line in meal)
     # 햇님반도 대표 사진이 붙은 보낸 알림장이 있고, 그 사진은 같은 반·같은 날 사진이에요.
     covered = [note for note in notes if note["classroom_id"] == seed.CLASS_SUN and note["activity_items"]]
     assert covered
@@ -97,14 +105,14 @@ def test_every_child_has_three_feed_photos_so_growth_video_can_start(lived):
         assert len(seen) >= 3
     sun_posts = rows("SELECT * FROM feed_posts WHERE org_id=:org AND lane='class' AND classroom_id=:class",
                      **{"class": seed.CLASS_SUN})
-    assert len(sun_posts) >= 2  # 다른 반 글이 섞이는지 볼 햇님반 글
+    assert len(sun_posts) == 5  # 다른 반 글이 섞이는지 볼 햇님반 글
 
 
 def test_class_photos_have_real_files_faces_and_mixed_states(lived):
     photos = rows("SELECT * FROM class_photos WHERE org_id=:org")
     for classroom in (seed.CLASS_STAR, seed.CLASS_SUN):
         own = [photo for photo in photos if photo["classroom_id"] == classroom]
-        assert len(own) >= 12 and {"ready", "published", "blurry"} <= {photo["status"] for photo in own}
+        assert len(own) == 18 and {"ready", "published", "blurry"} <= {photo["status"] for photo in own}
     for photo in photos:
         data = (lived / photo["storage_path"]).read_bytes()
         assert sha256(data).hexdigest() == photo["sha256"] and history.photo_bytes(photo["id"]) == data
@@ -161,13 +169,14 @@ def test_consultations_meetups_and_bus_runs(lived):
         FROM consultation_bookings b LEFT JOIN consultation_notes n ON n.booking_id=b.id WHERE b.org_id=:org""")
     past = [b for b in bookings if b["start"].astimezone(KST).date() < ON]
     ahead = [b for b in bookings if b["start"].astimezone(KST).date() >= ON]
-    assert len(past) == 6 and {b["status"] for b in past} == {"done"}
-    assert [b["note_status"] for b in past].count("confirmed") == 3 and not any(b["audio_path"] for b in past)
-    assert len(ahead) == 4 and [b["mode"] for b in ahead].count("video") == 1
+    assert len(past) == 7 and {b["status"] for b in past} == {"done"}
+    assert [b["note_status"] for b in past].count("confirmed") == 4 and not any(b["audio_path"] for b in past)
+    assert len(ahead) == 5 and [b["mode"] for b in ahead].count("video") == 1
     meetups = rows("""SELECT m.*,ARRAY(SELECT start_at FROM class_meetup_slots s WHERE s.meetup_id=m.id) AS starts,
         (SELECT count(*) FROM class_meetup_rsvps r WHERE r.meetup_id=m.id AND r.attendance='yes') AS yes
         FROM class_meetups m WHERE m.org_id=:org""")
-    assert sorted(m["status"] for m in meetups) == ["fixed", "open", "open"] and all(m["yes"] for m in meetups)
+    assert sorted(m["status"] for m in meetups) == ["fixed", "open", "open", "open"] and all(m["yes"] for m in meetups)
+    assert [m["title"] for m in meetups if m["classroom_id"] == seed.CLASS_SUN] == ["햇님반 주말 그림책 모임"]
     event = history.event_day(ON)
     assert event == date(2026, 12, 11)  # 원 일정표의 재롱잔치 총연습
     assert any(m["status"] == "open" and [s.astimezone(KST).date() for s in m["starts"]] == [event] for m in meetups)
