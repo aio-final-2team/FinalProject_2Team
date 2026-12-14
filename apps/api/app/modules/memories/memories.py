@@ -10,7 +10,8 @@ from sqlalchemy import text
 
 from app.core import scope
 from app.core.consents import memory_kinds
-from app.core.constants import CONSENT_VERSION, REJECTION_RULE_TEXTS, REJECTION_RULE_THRESHOLD, TONE_LIMIT, TONE_READ_LIMIT
+from app.core.constants import (CONSENT_VERSION, REJECTION_RULE_TEXTS, REJECTION_RULE_THRESHOLD, REJECTION_RULE_WINDOW_DAYS,
+                                TONE_LIMIT, TONE_READ_LIMIT)
 from app.core.db import transaction
 from app.core.schedule import KST
 from app.core.errors import ApiError
@@ -194,15 +195,16 @@ def after_request(request_id):
 
 
 def rejections_since_decision(connection, org_id, owner_id, reason_code):
-    """마지막 거절·끄기 결정 뒤 쌓인 같은 이유 기억 글이에요. 최근 것부터예요."""
+    """최근 90일 안에, 마지막 거절·끄기 결정 뒤 쌓인 같은 이유 기억 글이에요. 최근 것부터예요."""
     return list(connection.scalars(text("""
         SELECT content FROM memories WHERE org_id=:org AND owner_id=:owner
           AND kind='rejection_reason' AND reason_code=:code AND deleted_at IS NULL
+          AND created_at>now()-make_interval(days => :days)
           AND created_at>coalesce((
             SELECT max(decided_at) FROM memory_rules WHERE org_id=:org AND owner_id=:owner
               AND reason_code=:code AND status IN ('declined','off')), '-infinity'::timestamptz)
         ORDER BY created_at DESC,id DESC
-    """), {"org": org_id, "owner": owner_id, "code": reason_code}))
+    """), {"org": org_id, "owner": owner_id, "code": reason_code, "days": REJECTION_RULE_WINDOW_DAYS}))
 
 
 def open_rule(connection, org_id, owner_id, reason_code):

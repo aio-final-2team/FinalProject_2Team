@@ -361,3 +361,21 @@ def test_api_maintenance_advisory_lock_skips_competing_process(eager_worker, exp
                                  {"id": expired_requests["held"]}) == "on_hold"
     jobs.run_api_maintenance()
     assert_expiry(eager_worker, expired_requests)
+
+
+def test_api_maintenance_step_failure_still_runs_photo_step(eager_worker, monkeypatch, caplog):
+    # RUN_IN=api 점검도 워커처럼 한 단계가 실패해도 사진 정리는 돌아요(PR #508 영민님 리뷰)
+    from uuid import uuid4 as new_id
+    from app.modules.photos import class_photos
+    from app.modules.requests import care_read
+
+    def fail():
+        raise RuntimeError("[TEST] private memo")
+
+    photo_id, ran = new_id(), []
+    monkeypatch.setattr(care_read, "sweep_unread_care", fail)
+    monkeypatch.setattr(class_photos, "pending", lambda: [photo_id])
+    monkeypatch.setattr(class_photos, "run", ran.append)
+    jobs.run_api_maintenance()
+    assert ran == [photo_id]
+    assert "unread_care" in caplog.text and "RuntimeError" in caplog.text and "private memo" not in caplog.text

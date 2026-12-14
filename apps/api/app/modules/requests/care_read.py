@@ -94,9 +94,9 @@ def read_care(request_id, model=None):
     values = quoted_values(req["body"], proposal, fields)
     with transaction() as connection:
         row = connection.execute(text("SELECT * FROM requests WHERE id=:id FOR NO KEY UPDATE"),
-                                 {"id": request_id}).mappings().one()
-        # 그새 보호자가 고쳤거나 처리가 끝났으면 건드리지 않아요. 사람이 넣은 값이 먼저예요.
-        if row["care_detail"] != req["care_detail"] or row["status"] not in ("received", "assigned"):
+                                 {"id": request_id}).mappings().one_or_none()
+        # 그새 지워졌거나(QA 초기화·탈퇴) 보호자가 고쳤거나 처리가 끝났으면 건드리지 않아요. 사람이 넣은 값이 먼저예요.
+        if row is None or row["care_detail"] != req["care_detail"] or row["status"] not in ("received", "assigned"):
             return False
         # 못 채웠어도 읽었다는 표시(ai_read_fields)는 남겨요. 같은 글을 되풀이해 읽지 않아요.
         detail = {**row["care_detail"], **values, READ_MARK: sorted(values)}

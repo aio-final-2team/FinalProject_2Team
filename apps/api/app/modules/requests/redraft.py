@@ -72,9 +72,12 @@ def _redraft(request_id):
     fields = _high_risk_request(request_id, body=dialogue)
     with transaction() as connection:
         current = connection.execute(text("SELECT * FROM requests WHERE id=:id FOR UPDATE"),
-                                     {"id": request_id}).mappings().one()
+                                     {"id": request_id}).mappings().one_or_none()
         row = connection.execute(text("SELECT * FROM cards WHERE id=:id FOR UPDATE"),
-                                 {"id": card["id"]}).mappings().one()
+                                 {"id": card["id"]}).mappings().one_or_none()
+        # 모델을 기다리는 사이 지워졌으면(QA 초기화·탈퇴) 조용히 끝내요
+        if current is None or row is None:
+            return
         if row["version"] != card["version"] or not _reopened(row) or current["risk_level"] == "urgent":
             return
         req = dict(current)
@@ -98,8 +101,8 @@ def _redraft(request_id):
     answer = answer_for_request({**req, "body": dialogue, "created_at": last_at}, forecast=forecast)
     reply = card_text(answer)  # 처음 초안과 같은 규칙이에요. 글이 없어도 사정(check_result)은 저장해요
     with transaction() as connection:
-        row = connection.execute(text("SELECT * FROM cards WHERE id=:id FOR UPDATE"), {"id": card["id"]}).mappings().one()
-        if row["version"] != card["version"] or not _reopened(row):
+        row = connection.execute(text("SELECT * FROM cards WHERE id=:id FOR UPDATE"), {"id": card["id"]}).mappings().one_or_none()
+        if row is None or row["version"] != card["version"] or not _reopened(row):
             return  # 그새 담임이 손댔거나 새 글로 다시 열렸어요. 나중 실행이 맡아요
         note = {"teacher_note": answer["teacher_note"]} if answer.get("teacher_note") else {}
         if not reply:

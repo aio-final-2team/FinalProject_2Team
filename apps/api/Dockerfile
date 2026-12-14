@@ -27,6 +27,7 @@ RUN if [ "$INSTALL_PHOTO_AI" = "1" ]; then \
 COPY apps/api/app ./app
 COPY agents ./agents
 COPY tools/public_apis ./tools/public_apis
+COPY tools/mcp ./tools/mcp
 COPY data/external ./data/external
 COPY apps/api/alembic.ini ./apps/api/alembic.ini
 COPY apps/api/migrations ./apps/api/migrations

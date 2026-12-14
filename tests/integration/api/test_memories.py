@@ -198,6 +198,25 @@ def test_rule_input_validation_and_authentication(client, teacher):
     err(decide_rule(client, teacher, "bad-uuid", "activate"), 422, "VALIDATION_FAILED")
 
 
+def test_rejections_older_than_window_do_not_count_toward_rule(client, parent, teacher, memory_backend):
+    from app.core.constants import REJECTION_RULE_WINDOW_DAYS
+
+    reject(client, parent, teacher)
+    old_id = memories(client, teacher)[0]["id"]
+    if memory_backend == "mock":
+        store.state().memories[old_id].created_at = store.now() - timedelta(days=REJECTION_RULE_WINDOW_DAYS + 1)
+    else:
+        with transaction() as connection:
+            connection.execute(text("UPDATE memories SET created_at=now()-make_interval(days => :days) WHERE id=:id"),
+                               {"id": old_id, "days": REJECTION_RULE_WINDOW_DAYS + 1})
+    reject(client, parent, teacher)
+    reject(client, parent, teacher)
+    assert proposals(client, teacher) == []  # 기억은 3건이지만 최근 90일 안은 2건
+    assert len(memories(client, teacher)) == 3
+    reject(client, parent, teacher)
+    assert len(proposals(client, teacher)) == 1
+
+
 def test_declined_rule_requires_three_new_rejections_after_latest_decision(client, parent, teacher):
     for _ in range(6):
         reject(client, parent, teacher)
