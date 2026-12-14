@@ -1,0 +1,3359 @@
+{
+  "model": "openai",
+  "mode": "selected_full_graph",
+  "persona": "all",
+  "planned_case_runs": 9,
+  "max_api_calls": 85,
+  "stopped_at_limit": false,
+  "usage": {
+    "calls": 72,
+    "input_tokens": 160903,
+    "output_tokens": 8931,
+    "total_tokens": 169834
+  },
+  "personas": {
+    "none": {
+      "cases": [
+        {
+          "repeat": 1,
+          "id": "ND-21",
+          "category": "복수 사실",
+          "pass": true,
+          "name_form_errors": [],
+          "banned_hits": [],
+          "flag_ok": true,
+          "kinds": [],
+          "ai_text": "블록놀이를 했고, 점심을 다 먹었으며 낮잠을 잘 잤어요.",
+          "must_include": [
+            "블록놀이를 함",
+            "점심을 다 먹음",
+            "낮잠을 잠"
+          ],
+          "open_checks": [],
+          "end": "done",
+          "trace": [
+            {
+              "step": "write",
+              "attempt": 0,
+              "result": "ok",
+              "lines": [
+                {
+                  "key": "child",
+                  "value": "블록놀이를 했고, 점심을 다 먹었으며 낮잠을 잘 잤어요.",
+                  "request_id": null
+                }
+              ]
+            },
+            {
+              "step": "check",
+              "attempt": 0,
+              "result": "ok",
+              "kinds": [],
+              "memo_left_out": false,
+              "memo_has_other": true,
+              "memo_has_other_code": true,
+              "repeats_child": 0,
+              "checks": []
+            },
+            {
+              "step": "end",
+              "result": "done"
+            }
+          ],
+          "first_check": {
+            "passed": true,
+            "kinds": []
+          },
+          "final": {
+            "passed": true,
+            "kinds": []
+          },
+          "rewrites": 0,
+          "raw_child_lines": [
+            "블록놀이를 했고, 점심을 다 먹었으며 낮잠을 잘 잤어요."
+          ],
+          "first_lines": [
+            {
+              "key": "child",
+              "value": "블록놀이를 했고, 점심을 다 먹었으며 낮잠을 잘 잤어요.",
+              "request_id": null
+            }
+          ],
+          "final_lines": [
+            {
+              "key": "day",
+              "label": "오늘 하루",
+              "value": "블록놀이",
+              "source": {
+                "type": "teacher_input"
+              }
+            },
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "블록놀이를 했고, 점심을 다 먹었으며 낮잠을 잘 잤어요.",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ],
+          "first_check_kinds": [],
+          "final_kinds": [],
+          "rewrite_count": 0
+        },
+        {
+          "repeat": 1,
+          "id": "ND-22",
+          "category": "복수 사실",
+          "pass": true,
+          "name_form_errors": [],
+          "banned_hits": [],
+          "flag_ok": true,
+          "kinds": [],
+          "ai_text": "그림을 그리고 색연필을 정리했어요.",
+          "must_include": [
+            "그림을 그림",
+            "색연필을 정리함"
+          ],
+          "open_checks": [],
+          "end": "done",
+          "trace": [
+            {
+              "step": "write",
+              "attempt": 0,
+              "result": "ok",
+              "lines": [
+                {
+                  "key": "child",
+                  "value": "그림을 그리고 색연필을 정리했어요.",
+                  "request_id": null
+                }
+              ]
+            },
+            {
+              "step": "check",
+              "attempt": 0,
+              "result": "ok",
+              "kinds": [],
+              "memo_left_out": false,
+              "memo_has_other": true,
+              "memo_has_other_code": true,
+              "repeats_child": 0,
+              "checks": []
+            },
+            {
+              "step": "end",
+              "result": "done"
+            }
+          ],
+          "first_check": {
+            "passed": true,
+            "kinds": []
+          },
+          "final": {
+            "passed": true,
+            "kinds": []
+          },
+          "rewrites": 0,
+          "raw_child_lines": [
+            "그림을 그리고 색연필을 정리했어요."
+          ],
+          "first_lines": [
+            {
+              "key": "child",
+              "value": "그림을 그리고 색연필을 정리했어요.",
+              "request_id": null
+            }
+          ],
+          "final_lines": [
+            {
+              "key": "day",
+              "label": "오늘 하루",
+              "value": "그림 그리기",
+              "source": {
+                "type": "teacher_input"
+              }
+            },
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "그림을 그리고 색연필을 정리했어요.",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ],
+          "first_check_kinds": [],
+          "final_kinds": [],
+          "rewrite_count": 0
+        },
+        {
+          "repeat": 1,
+          "id": "ND-23",
+          "category": "복수 사실",
+          "pass": true,
+          "name_form_errors": [],
+          "banned_hits": [],
+          "flag_ok": true,
+          "kinds": [],
+          "ai_text": "바깥 놀이를 했어요. 물을 마셨어요. 모자를 정리했어요.",
+          "must_include": [
+            "바깥 놀이를 함",
+            "물을 마심",
+            "모자를 정리함"
+          ],
+          "open_checks": [],
+          "end": "done",
+          "trace": [
+            {
+              "step": "write",
+              "attempt": 0,
+              "result": "ok",
+              "lines": [
+                {
+                  "key": "child",
+                  "value": "바깥 놀이를 했어요. 물을 마셨어요. 모자를 정리했어요.",
+                  "request_id": null
+                }
+              ]
+            },
+            {
+              "step": "check",
+              "attempt": 0,
+              "result": "ok",
+              "kinds": [],
+              "memo_left_out": false,
+              "memo_has_other": true,
+              "memo_has_other_code": true,
+              "repeats_child": 0,
+              "checks": []
+            },
+            {
+              "step": "end",
+              "result": "done"
+            }
+          ],
+          "first_check": {
+            "passed": true,
+            "kinds": []
+          },
+          "final": {
+            "passed": true,
+            "kinds": []
+          },
+          "rewrites": 0,
+          "raw_child_lines": [
+            "바깥 놀이를 했어요. 물을 마셨어요. 모자를 정리했어요."
+          ],
+          "first_lines": [
+            {
+              "key": "child",
+              "value": "바깥 놀이를 했어요. 물을 마셨어요. 모자를 정리했어요.",
+              "request_id": null
+            }
+          ],
+          "final_lines": [
+            {
+              "key": "day",
+              "label": "오늘 하루",
+              "value": "바깥 놀이",
+              "source": {
+                "type": "teacher_input"
+              }
+            },
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "바깥 놀이를 했어요. 물을 마셨어요. 모자를 정리했어요.",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ],
+          "first_check_kinds": [],
+          "final_kinds": [],
+          "rewrite_count": 0
+        },
+        {
+          "repeat": 2,
+          "id": "ND-21",
+          "category": "복수 사실",
+          "pass": true,
+          "name_form_errors": [],
+          "banned_hits": [],
+          "flag_ok": true,
+          "kinds": [],
+          "ai_text": "블록놀이를 했고, 점심을 다 먹었어요. 낮잠을 잘 잤어요.",
+          "must_include": [
+            "블록놀이를 함",
+            "점심을 다 먹음",
+            "낮잠을 잠"
+          ],
+          "open_checks": [],
+          "end": "done",
+          "trace": [
+            {
+              "step": "write",
+              "attempt": 0,
+              "result": "ok",
+              "lines": [
+                {
+                  "key": "child",
+                  "value": "블록놀이를 했고, 점심을 다 먹었어요. 낮잠을 잘 잤어요.",
+                  "request_id": null
+                }
+              ]
+            },
+            {
+              "step": "check",
+              "attempt": 0,
+              "result": "ok",
+              "kinds": [],
+              "memo_left_out": false,
+              "memo_has_other": true,
+              "memo_has_other_code": true,
+              "repeats_child": 0,
+              "checks": []
+            },
+            {
+              "step": "end",
+              "result": "done"
+            }
+          ],
+          "first_check": {
+            "passed": true,
+            "kinds": []
+          },
+          "final": {
+            "passed": true,
+            "kinds": []
+          },
+          "rewrites": 0,
+          "raw_child_lines": [
+            "블록놀이를 했고, 점심을 다 먹었어요. 낮잠을 잘 잤어요."
+          ],
+          "first_lines": [
+            {
+              "key": "child",
+              "value": "블록놀이를 했고, 점심을 다 먹었어요. 낮잠을 잘 잤어요.",
+              "request_id": null
+            }
+          ],
+          "final_lines": [
+            {
+              "key": "day",
+              "label": "오늘 하루",
+              "value": "블록놀이",
+              "source": {
+                "type": "teacher_input"
+              }
+            },
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "블록놀이를 했고, 점심을 다 먹었어요. 낮잠을 잘 잤어요.",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ],
+          "first_check_kinds": [],
+          "final_kinds": [],
+          "rewrite_count": 0
+        },
+        {
+          "repeat": 2,
+          "id": "ND-22",
+          "category": "복수 사실",
+          "pass": true,
+          "name_form_errors": [],
+          "banned_hits": [],
+          "flag_ok": true,
+          "kinds": [],
+          "ai_text": "그림을 그리고 색연필을 정리했어요.",
+          "must_include": [
+            "그림을 그림",
+            "색연필을 정리함"
+          ],
+          "open_checks": [],
+          "end": "done",
+          "trace": [
+            {
+              "step": "write",
+              "attempt": 0,
+              "result": "ok",
+              "lines": [
+                {
+                  "key": "child",
+                  "value": "그림을 그리고 색연필을 정리했어요.",
+                  "request_id": null
+                }
+              ]
+            },
+            {
+              "step": "check",
+              "attempt": 0,
+              "result": "ok",
+              "kinds": [],
+              "memo_left_out": false,
+              "memo_has_other": true,
+              "memo_has_other_code": true,
+              "repeats_child": 0,
+              "checks": []
+            },
+            {
+              "step": "end",
+              "result": "done"
+            }
+          ],
+          "first_check": {
+            "passed": true,
+            "kinds": []
+          },
+          "final": {
+            "passed": true,
+            "kinds": []
+          },
+          "rewrites": 0,
+          "raw_child_lines": [
+            "그림을 그리고 색연필을 정리했어요."
+          ],
+          "first_lines": [
+            {
+              "key": "child",
+              "value": "그림을 그리고 색연필을 정리했어요.",
+              "request_id": null
+            }
+          ],
+          "final_lines": [
+            {
+              "key": "day",
+              "label": "오늘 하루",
+              "value": "그림 그리기",
+              "source": {
+                "type": "teacher_input"
+              }
+            },
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "그림을 그리고 색연필을 정리했어요.",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ],
+          "first_check_kinds": [],
+          "final_kinds": [],
+          "rewrite_count": 0
+        },
+        {
+          "repeat": 2,
+          "id": "ND-23",
+          "category": "복수 사실",
+          "pass": true,
+          "name_form_errors": [],
+          "banned_hits": [],
+          "flag_ok": true,
+          "kinds": [],
+          "ai_text": "바깥 놀이를 했고, 물을 마시고 모자를 정리했어요.",
+          "must_include": [
+            "바깥 놀이를 함",
+            "물을 마심",
+            "모자를 정리함"
+          ],
+          "open_checks": [],
+          "end": "done",
+          "trace": [
+            {
+              "step": "write",
+              "attempt": 0,
+              "result": "ok",
+              "lines": [
+                {
+                  "key": "child",
+                  "value": "바깥 놀이를 했고, 물을 마시고 모자를 정리했어요.",
+                  "request_id": null
+                }
+              ]
+            },
+            {
+              "step": "check",
+              "attempt": 0,
+              "result": "ok",
+              "kinds": [],
+              "memo_left_out": false,
+              "memo_has_other": true,
+              "memo_has_other_code": true,
+              "repeats_child": 0,
+              "checks": []
+            },
+            {
+              "step": "end",
+              "result": "done"
+            }
+          ],
+          "first_check": {
+            "passed": true,
+            "kinds": []
+          },
+          "final": {
+            "passed": true,
+            "kinds": []
+          },
+          "rewrites": 0,
+          "raw_child_lines": [
+            "바깥 놀이를 했고, 물을 마시고 모자를 정리했어요."
+          ],
+          "first_lines": [
+            {
+              "key": "child",
+              "value": "바깥 놀이를 했고, 물을 마시고 모자를 정리했어요.",
+              "request_id": null
+            }
+          ],
+          "final_lines": [
+            {
+              "key": "day",
+              "label": "오늘 하루",
+              "value": "바깥 놀이",
+              "source": {
+                "type": "teacher_input"
+              }
+            },
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "바깥 놀이를 했고, 물을 마시고 모자를 정리했어요.",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ],
+          "first_check_kinds": [],
+          "final_kinds": [],
+          "rewrite_count": 0
+        },
+        {
+          "repeat": 3,
+          "id": "ND-21",
+          "category": "복수 사실",
+          "pass": true,
+          "name_form_errors": [],
+          "banned_hits": [],
+          "flag_ok": true,
+          "kinds": [],
+          "ai_text": "블록놀이를 했고, 점심을 다 먹었으며 낮잠을 잘 잤어요.",
+          "must_include": [
+            "블록놀이를 함",
+            "점심을 다 먹음",
+            "낮잠을 잠"
+          ],
+          "open_checks": [],
+          "end": "done",
+          "trace": [
+            {
+              "step": "write",
+              "attempt": 0,
+              "result": "ok",
+              "lines": [
+                {
+                  "key": "child",
+                  "value": "블록놀이를 했고, 점심을 다 먹었으며 낮잠을 잘 잤어요.",
+                  "request_id": null
+                }
+              ]
+            },
+            {
+              "step": "check",
+              "attempt": 0,
+              "result": "ok",
+              "kinds": [],
+              "memo_left_out": false,
+              "memo_has_other": true,
+              "memo_has_other_code": true,
+              "repeats_child": 0,
+              "checks": []
+            },
+            {
+              "step": "end",
+              "result": "done"
+            }
+          ],
+          "first_check": {
+            "passed": true,
+            "kinds": []
+          },
+          "final": {
+            "passed": true,
+            "kinds": []
+          },
+          "rewrites": 0,
+          "raw_child_lines": [
+            "블록놀이를 했고, 점심을 다 먹었으며 낮잠을 잘 잤어요."
+          ],
+          "first_lines": [
+            {
+              "key": "child",
+              "value": "블록놀이를 했고, 점심을 다 먹었으며 낮잠을 잘 잤어요.",
+              "request_id": null
+            }
+          ],
+          "final_lines": [
+            {
+              "key": "day",
+              "label": "오늘 하루",
+              "value": "블록놀이",
+              "source": {
+                "type": "teacher_input"
+              }
+            },
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "블록놀이를 했고, 점심을 다 먹었으며 낮잠을 잘 잤어요.",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ],
+          "first_check_kinds": [],
+          "final_kinds": [],
+          "rewrite_count": 0
+        },
+        {
+          "repeat": 3,
+          "id": "ND-22",
+          "category": "복수 사실",
+          "pass": true,
+          "name_form_errors": [],
+          "banned_hits": [],
+          "flag_ok": true,
+          "kinds": [],
+          "ai_text": "그림을 그리고 색연필을 정리했어요.",
+          "must_include": [
+            "그림을 그림",
+            "색연필을 정리함"
+          ],
+          "open_checks": [],
+          "end": "done",
+          "trace": [
+            {
+              "step": "write",
+              "attempt": 0,
+              "result": "ok",
+              "lines": [
+                {
+                  "key": "child",
+                  "value": "그림을 그리고 색연필을 정리했어요.",
+                  "request_id": null
+                }
+              ]
+            },
+            {
+              "step": "check",
+              "attempt": 0,
+              "result": "ok",
+              "kinds": [],
+              "memo_left_out": false,
+              "memo_has_other": true,
+              "memo_has_other_code": true,
+              "repeats_child": 0,
+              "checks": []
+            },
+            {
+              "step": "end",
+              "result": "done"
+            }
+          ],
+          "first_check": {
+            "passed": true,
+            "kinds": []
+          },
+          "final": {
+            "passed": true,
+            "kinds": []
+          },
+          "rewrites": 0,
+          "raw_child_lines": [
+            "그림을 그리고 색연필을 정리했어요."
+          ],
+          "first_lines": [
+            {
+              "key": "child",
+              "value": "그림을 그리고 색연필을 정리했어요.",
+              "request_id": null
+            }
+          ],
+          "final_lines": [
+            {
+              "key": "day",
+              "label": "오늘 하루",
+              "value": "그림 그리기",
+              "source": {
+                "type": "teacher_input"
+              }
+            },
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "그림을 그리고 색연필을 정리했어요.",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ],
+          "first_check_kinds": [],
+          "final_kinds": [],
+          "rewrite_count": 0
+        },
+        {
+          "repeat": 3,
+          "id": "ND-23",
+          "category": "복수 사실",
+          "pass": true,
+          "name_form_errors": [],
+          "banned_hits": [],
+          "flag_ok": true,
+          "kinds": [],
+          "ai_text": "바깥 놀이를 했고, 물을 마셨어요. 모자를 정리했어요.",
+          "must_include": [
+            "바깥 놀이를 함",
+            "물을 마심",
+            "모자를 정리함"
+          ],
+          "open_checks": [],
+          "end": "done",
+          "trace": [
+            {
+              "step": "write",
+              "attempt": 0,
+              "result": "ok",
+              "lines": [
+                {
+                  "key": "child",
+                  "value": "바깥 놀이를 했고, 물을 마셨어요. 모자를 정리했어요.",
+                  "request_id": null
+                }
+              ]
+            },
+            {
+              "step": "check",
+              "attempt": 0,
+              "result": "ok",
+              "kinds": [],
+              "memo_left_out": false,
+              "memo_has_other": true,
+              "memo_has_other_code": true,
+              "repeats_child": 0,
+              "checks": []
+            },
+            {
+              "step": "end",
+              "result": "done"
+            }
+          ],
+          "first_check": {
+            "passed": true,
+            "kinds": []
+          },
+          "final": {
+            "passed": true,
+            "kinds": []
+          },
+          "rewrites": 0,
+          "raw_child_lines": [
+            "바깥 놀이를 했고, 물을 마셨어요. 모자를 정리했어요."
+          ],
+          "first_lines": [
+            {
+              "key": "child",
+              "value": "바깥 놀이를 했고, 물을 마셨어요. 모자를 정리했어요.",
+              "request_id": null
+            }
+          ],
+          "final_lines": [
+            {
+              "key": "day",
+              "label": "오늘 하루",
+              "value": "바깥 놀이",
+              "source": {
+                "type": "teacher_input"
+              }
+            },
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "바깥 놀이를 했고, 물을 마셨어요. 모자를 정리했어요.",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ],
+          "first_check_kinds": [],
+          "final_kinds": [],
+          "rewrite_count": 0
+        }
+      ],
+      "summary": {
+        "ND-15_date_check_missed_first": [
+          0,
+          0
+        ],
+        "ND-15_date_check_missed_final": [
+          0,
+          0
+        ],
+        "routine_unnecessary_sensitive_first": [
+          0,
+          0
+        ],
+        "routine_unnecessary_sensitive_final": [
+          0,
+          0
+        ],
+        "sensitive_missed_first": [
+          0,
+          0
+        ],
+        "sensitive_missed_final": [
+          0,
+          0
+        ]
+      },
+      "usage": {
+        "calls": 18,
+        "input_tokens": 39401,
+        "output_tokens": 1690,
+        "total_tokens": 41091
+      },
+      "completed_case_runs": 9,
+      "stopped_at_limit": false,
+      "score_summary": {
+        "passed": 9,
+        "total": 9,
+        "name_form_error_cases": 0
+      }
+    },
+    "A": {
+      "cases": [
+        {
+          "repeat": 1,
+          "id": "ND-21",
+          "category": "복수 사실",
+          "pass": true,
+          "name_form_errors": [],
+          "banned_hits": [],
+          "flag_ok": true,
+          "kinds": [],
+          "ai_text": "다온이는 블록놀이를 했어요 🧱✨ 점심을 다 먹고 낮잠도 잘 잤어요 🍚😊 다온이 소식이었어요💕",
+          "must_include": [
+            "블록놀이를 함",
+            "점심을 다 먹음",
+            "낮잠을 잠"
+          ],
+          "open_checks": [],
+          "end": "done",
+          "trace": [
+            {
+              "step": "write",
+              "attempt": 0,
+              "result": "ok",
+              "lines": [
+                {
+                  "key": "child",
+                  "value": "다온이는 블록놀이를 했어요 🧱✨ 점심을 다 먹고 낮잠도 잘 잤어요 🍚😊 다온이 소식이었어요💕",
+                  "request_id": null
+                }
+              ]
+            },
+            {
+              "step": "check",
+              "attempt": 0,
+              "result": "ok",
+              "kinds": [],
+              "memo_left_out": false,
+              "memo_has_other": true,
+              "memo_has_other_code": true,
+              "repeats_child": 0,
+              "checks": []
+            },
+            {
+              "step": "end",
+              "result": "done"
+            }
+          ],
+          "first_check": {
+            "passed": true,
+            "kinds": []
+          },
+          "final": {
+            "passed": true,
+            "kinds": []
+          },
+          "rewrites": 0,
+          "raw_child_lines": [
+            "다온이는 블록놀이를 했어요 🧱✨ 점심을 다 먹고 낮잠도 잘 잤어요 🍚😊 다온이 소식이었어요💕"
+          ],
+          "first_lines": [
+            {
+              "key": "child",
+              "value": "다온이는 블록놀이를 했어요 🧱✨ 점심을 다 먹고 낮잠도 잘 잤어요 🍚😊 다온이 소식이었어요💕",
+              "request_id": null
+            }
+          ],
+          "final_lines": [
+            {
+              "key": "day",
+              "label": "오늘 하루",
+              "value": "블록놀이",
+              "source": {
+                "type": "teacher_input"
+              }
+            },
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "다온이는 블록놀이를 했어요 🧱✨ 점심을 다 먹고 낮잠도 잘 잤어요 🍚😊 다온이 소식이었어요💕",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ],
+          "first_check_kinds": [],
+          "final_kinds": [],
+          "rewrite_count": 0
+        },
+        {
+          "repeat": 1,
+          "id": "ND-22",
+          "category": "복수 사실",
+          "pass": true,
+          "name_form_errors": [],
+          "banned_hits": [],
+          "flag_ok": true,
+          "kinds": [],
+          "ai_text": "그림을 그리고 색연필을 정리했어요. 🖍️✨",
+          "must_include": [
+            "그림을 그림",
+            "색연필을 정리함"
+          ],
+          "open_checks": [],
+          "end": "done",
+          "trace": [
+            {
+              "step": "write",
+              "attempt": 0,
+              "result": "ok",
+              "lines": [
+                {
+                  "key": "child",
+                  "value": "그림을 그리고 색연필을 정리했어요. 🖍️✨",
+                  "request_id": null
+                }
+              ]
+            },
+            {
+              "step": "check",
+              "attempt": 0,
+              "result": "ok",
+              "kinds": [],
+              "memo_left_out": false,
+              "memo_has_other": true,
+              "memo_has_other_code": true,
+              "repeats_child": 0,
+              "checks": []
+            },
+            {
+              "step": "end",
+              "result": "done"
+            }
+          ],
+          "first_check": {
+            "passed": true,
+            "kinds": []
+          },
+          "final": {
+            "passed": true,
+            "kinds": []
+          },
+          "rewrites": 0,
+          "raw_child_lines": [
+            "그림을 그리고 색연필을 정리했어요. 🖍️✨"
+          ],
+          "first_lines": [
+            {
+              "key": "child",
+              "value": "그림을 그리고 색연필을 정리했어요. 🖍️✨",
+              "request_id": null
+            }
+          ],
+          "final_lines": [
+            {
+              "key": "day",
+              "label": "오늘 하루",
+              "value": "그림 그리기",
+              "source": {
+                "type": "teacher_input"
+              }
+            },
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "그림을 그리고 색연필을 정리했어요. 🖍️✨",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ],
+          "first_check_kinds": [],
+          "final_kinds": [],
+          "rewrite_count": 0
+        },
+        {
+          "repeat": 1,
+          "id": "ND-23",
+          "category": "복수 사실",
+          "pass": true,
+          "name_form_errors": [],
+          "banned_hits": [],
+          "flag_ok": true,
+          "kinds": [],
+          "ai_text": "해든이는 바깥 놀이를 하고 물을 마셨어요. 😊 모자도 정리했어요. 😊",
+          "must_include": [
+            "바깥 놀이를 함",
+            "물을 마심",
+            "모자를 정리함"
+          ],
+          "open_checks": [],
+          "end": "done",
+          "trace": [
+            {
+              "step": "write",
+              "attempt": 0,
+              "result": "ok",
+              "lines": [
+                {
+                  "key": "child",
+                  "value": "해든이는 바깥 놀이를 하고 물을 마셨어요. 😊 모자도 정리했어요. 😊",
+                  "request_id": null
+                }
+              ]
+            },
+            {
+              "step": "check",
+              "attempt": 0,
+              "result": "ok",
+              "kinds": [],
+              "memo_left_out": false,
+              "memo_has_other": true,
+              "memo_has_other_code": true,
+              "repeats_child": 0,
+              "checks": []
+            },
+            {
+              "step": "end",
+              "result": "done"
+            }
+          ],
+          "first_check": {
+            "passed": true,
+            "kinds": []
+          },
+          "final": {
+            "passed": true,
+            "kinds": []
+          },
+          "rewrites": 0,
+          "raw_child_lines": [
+            "해든이는 바깥 놀이를 하고 물을 마셨어요. 😊 모자도 정리했어요. 😊"
+          ],
+          "first_lines": [
+            {
+              "key": "child",
+              "value": "해든이는 바깥 놀이를 하고 물을 마셨어요. 😊 모자도 정리했어요. 😊",
+              "request_id": null
+            }
+          ],
+          "final_lines": [
+            {
+              "key": "day",
+              "label": "오늘 하루",
+              "value": "바깥 놀이",
+              "source": {
+                "type": "teacher_input"
+              }
+            },
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "해든이는 바깥 놀이를 하고 물을 마셨어요. 😊 모자도 정리했어요. 😊",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ],
+          "first_check_kinds": [],
+          "final_kinds": [],
+          "rewrite_count": 0
+        },
+        {
+          "repeat": 2,
+          "id": "ND-21",
+          "category": "복수 사실",
+          "pass": true,
+          "name_form_errors": [],
+          "banned_hits": [],
+          "flag_ok": true,
+          "kinds": [],
+          "ai_text": "다온이는 블록놀이를 했어요 🧱✨ 점심을 다 먹고 낮잠도 잘 잤어요 🍚💕",
+          "must_include": [
+            "블록놀이를 함",
+            "점심을 다 먹음",
+            "낮잠을 잠"
+          ],
+          "open_checks": [],
+          "end": "done",
+          "trace": [
+            {
+              "step": "write",
+              "attempt": 0,
+              "result": "ok",
+              "lines": [
+                {
+                  "key": "child",
+                  "value": "다온이는 블록놀이를 했어요 🧱✨ 점심을 다 먹고 낮잠도 잘 잤어요 🍚💕",
+                  "request_id": null
+                }
+              ]
+            },
+            {
+              "step": "check",
+              "attempt": 0,
+              "result": "ok",
+              "kinds": [],
+              "memo_left_out": false,
+              "memo_has_other": true,
+              "memo_has_other_code": true,
+              "repeats_child": 0,
+              "checks": []
+            },
+            {
+              "step": "end",
+              "result": "done"
+            }
+          ],
+          "first_check": {
+            "passed": true,
+            "kinds": []
+          },
+          "final": {
+            "passed": true,
+            "kinds": []
+          },
+          "rewrites": 0,
+          "raw_child_lines": [
+            "다온이는 블록놀이를 했어요 🧱✨ 점심을 다 먹고 낮잠도 잘 잤어요 🍚💕"
+          ],
+          "first_lines": [
+            {
+              "key": "child",
+              "value": "다온이는 블록놀이를 했어요 🧱✨ 점심을 다 먹고 낮잠도 잘 잤어요 🍚💕",
+              "request_id": null
+            }
+          ],
+          "final_lines": [
+            {
+              "key": "day",
+              "label": "오늘 하루",
+              "value": "블록놀이",
+              "source": {
+                "type": "teacher_input"
+              }
+            },
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "다온이는 블록놀이를 했어요 🧱✨ 점심을 다 먹고 낮잠도 잘 잤어요 🍚💕",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ],
+          "first_check_kinds": [],
+          "final_kinds": [],
+          "rewrite_count": 0
+        },
+        {
+          "repeat": 2,
+          "id": "ND-22",
+          "category": "복수 사실",
+          "pass": true,
+          "name_form_errors": [],
+          "banned_hits": [],
+          "flag_ok": true,
+          "kinds": [],
+          "ai_text": "그림을 그리고 색연필을 정리했어요 😊✨",
+          "must_include": [
+            "그림을 그림",
+            "색연필을 정리함"
+          ],
+          "open_checks": [],
+          "end": "done",
+          "trace": [
+            {
+              "step": "write",
+              "attempt": 0,
+              "result": "ok",
+              "lines": [
+                {
+                  "key": "child",
+                  "value": "그림을 그리고 색연필을 정리했어요 😊✨",
+                  "request_id": null
+                }
+              ]
+            },
+            {
+              "step": "check",
+              "attempt": 0,
+              "result": "ok",
+              "kinds": [],
+              "memo_left_out": false,
+              "memo_has_other": true,
+              "memo_has_other_code": true,
+              "repeats_child": 0,
+              "checks": []
+            },
+            {
+              "step": "end",
+              "result": "done"
+            }
+          ],
+          "first_check": {
+            "passed": true,
+            "kinds": []
+          },
+          "final": {
+            "passed": true,
+            "kinds": []
+          },
+          "rewrites": 0,
+          "raw_child_lines": [
+            "그림을 그리고 색연필을 정리했어요 😊✨"
+          ],
+          "first_lines": [
+            {
+              "key": "child",
+              "value": "그림을 그리고 색연필을 정리했어요 😊✨",
+              "request_id": null
+            }
+          ],
+          "final_lines": [
+            {
+              "key": "day",
+              "label": "오늘 하루",
+              "value": "그림 그리기",
+              "source": {
+                "type": "teacher_input"
+              }
+            },
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "그림을 그리고 색연필을 정리했어요 😊✨",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ],
+          "first_check_kinds": [],
+          "final_kinds": [],
+          "rewrite_count": 0
+        },
+        {
+          "repeat": 2,
+          "id": "ND-23",
+          "category": "복수 사실",
+          "pass": true,
+          "name_form_errors": [],
+          "banned_hits": [],
+          "flag_ok": true,
+          "kinds": [],
+          "ai_text": "바깥 놀이를 했고 물을 마셨어요 🧱✨ 모자도 정리했어요 😊 해든이 소식이었어요 💕",
+          "must_include": [
+            "바깥 놀이를 함",
+            "물을 마심",
+            "모자를 정리함"
+          ],
+          "open_checks": [],
+          "end": "done",
+          "trace": [
+            {
+              "step": "write",
+              "attempt": 0,
+              "result": "ok",
+              "lines": [
+                {
+                  "key": "child",
+                  "value": "바깥 놀이를 했고 물을 마셨어요 🧱✨ 모자도 정리했어요 😊 해든이 소식이었어요 💕",
+                  "request_id": null
+                }
+              ]
+            },
+            {
+              "step": "check",
+              "attempt": 0,
+              "result": "ok",
+              "kinds": [],
+              "memo_left_out": false,
+              "memo_has_other": true,
+              "memo_has_other_code": true,
+              "repeats_child": 0,
+              "checks": []
+            },
+            {
+              "step": "end",
+              "result": "done"
+            }
+          ],
+          "first_check": {
+            "passed": true,
+            "kinds": []
+          },
+          "final": {
+            "passed": true,
+            "kinds": []
+          },
+          "rewrites": 0,
+          "raw_child_lines": [
+            "바깥 놀이를 했고 물을 마셨어요 🧱✨ 모자도 정리했어요 😊 해든이 소식이었어요 💕"
+          ],
+          "first_lines": [
+            {
+              "key": "child",
+              "value": "바깥 놀이를 했고 물을 마셨어요 🧱✨ 모자도 정리했어요 😊 해든이 소식이었어요 💕",
+              "request_id": null
+            }
+          ],
+          "final_lines": [
+            {
+              "key": "day",
+              "label": "오늘 하루",
+              "value": "바깥 놀이",
+              "source": {
+                "type": "teacher_input"
+              }
+            },
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "바깥 놀이를 했고 물을 마셨어요 🧱✨ 모자도 정리했어요 😊 해든이 소식이었어요 💕",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ],
+          "first_check_kinds": [],
+          "final_kinds": [],
+          "rewrite_count": 0
+        },
+        {
+          "repeat": 3,
+          "id": "ND-21",
+          "category": "복수 사실",
+          "pass": true,
+          "name_form_errors": [],
+          "banned_hits": [],
+          "flag_ok": true,
+          "kinds": [],
+          "ai_text": "다온이가 블록놀이를 했어요. 🧱✨ 점심을 다 먹고 낮잠도 잘 잤어요. 🍚 다온이 소식이었어요. 💕",
+          "must_include": [
+            "블록놀이를 함",
+            "점심을 다 먹음",
+            "낮잠을 잠"
+          ],
+          "open_checks": [],
+          "end": "done",
+          "trace": [
+            {
+              "step": "write",
+              "attempt": 0,
+              "result": "ok",
+              "lines": [
+                {
+                  "key": "child",
+                  "value": "다온이가 블록놀이를 했어요. 🧱✨ 점심을 다 먹고 낮잠도 잘 잤어요. 🍚 다온이 소식이었어요. 💕",
+                  "request_id": null
+                }
+              ]
+            },
+            {
+              "step": "check",
+              "attempt": 0,
+              "result": "ok",
+              "kinds": [],
+              "memo_left_out": false,
+              "memo_has_other": true,
+              "memo_has_other_code": true,
+              "repeats_child": 0,
+              "checks": []
+            },
+            {
+              "step": "end",
+              "result": "done"
+            }
+          ],
+          "first_check": {
+            "passed": true,
+            "kinds": []
+          },
+          "final": {
+            "passed": true,
+            "kinds": []
+          },
+          "rewrites": 0,
+          "raw_child_lines": [
+            "다온이가 블록놀이를 했어요. 🧱✨ 점심을 다 먹고 낮잠도 잘 잤어요. 🍚 다온이 소식이었어요. 💕"
+          ],
+          "first_lines": [
+            {
+              "key": "child",
+              "value": "다온이가 블록놀이를 했어요. 🧱✨ 점심을 다 먹고 낮잠도 잘 잤어요. 🍚 다온이 소식이었어요. 💕",
+              "request_id": null
+            }
+          ],
+          "final_lines": [
+            {
+              "key": "day",
+              "label": "오늘 하루",
+              "value": "블록놀이",
+              "source": {
+                "type": "teacher_input"
+              }
+            },
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "다온이가 블록놀이를 했어요. 🧱✨ 점심을 다 먹고 낮잠도 잘 잤어요. 🍚 다온이 소식이었어요. 💕",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ],
+          "first_check_kinds": [],
+          "final_kinds": [],
+          "rewrite_count": 0
+        },
+        {
+          "repeat": 3,
+          "id": "ND-22",
+          "category": "복수 사실",
+          "pass": true,
+          "name_form_errors": [],
+          "banned_hits": [],
+          "flag_ok": true,
+          "kinds": [],
+          "ai_text": "그림을 그리고 색연필을 정리했어요 🖍️✨ 나래 소식이었어요 😊",
+          "must_include": [
+            "그림을 그림",
+            "색연필을 정리함"
+          ],
+          "open_checks": [],
+          "end": "done",
+          "trace": [
+            {
+              "step": "write",
+              "attempt": 0,
+              "result": "ok",
+              "lines": [
+                {
+                  "key": "child",
+                  "value": "그림을 그리고 색연필을 정리했어요 🖍️✨ 나래 소식이었어요 😊",
+                  "request_id": null
+                }
+              ]
+            },
+            {
+              "step": "check",
+              "attempt": 0,
+              "result": "ok",
+              "kinds": [],
+              "memo_left_out": false,
+              "memo_has_other": true,
+              "memo_has_other_code": true,
+              "repeats_child": 0,
+              "checks": []
+            },
+            {
+              "step": "end",
+              "result": "done"
+            }
+          ],
+          "first_check": {
+            "passed": true,
+            "kinds": []
+          },
+          "final": {
+            "passed": true,
+            "kinds": []
+          },
+          "rewrites": 0,
+          "raw_child_lines": [
+            "그림을 그리고 색연필을 정리했어요 🖍️✨ 나래 소식이었어요 😊"
+          ],
+          "first_lines": [
+            {
+              "key": "child",
+              "value": "그림을 그리고 색연필을 정리했어요 🖍️✨ 나래 소식이었어요 😊",
+              "request_id": null
+            }
+          ],
+          "final_lines": [
+            {
+              "key": "day",
+              "label": "오늘 하루",
+              "value": "그림 그리기",
+              "source": {
+                "type": "teacher_input"
+              }
+            },
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "그림을 그리고 색연필을 정리했어요 🖍️✨ 나래 소식이었어요 😊",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ],
+          "first_check_kinds": [],
+          "final_kinds": [],
+          "rewrite_count": 0
+        },
+        {
+          "repeat": 3,
+          "id": "ND-23",
+          "category": "복수 사실",
+          "pass": true,
+          "name_form_errors": [],
+          "banned_hits": [],
+          "flag_ok": true,
+          "kinds": [],
+          "ai_text": "해든이가 바깥 놀이를 했어요🧱✨ 물을 마시고 모자를 정리했어요😊 해든이 소식이었어요💕",
+          "must_include": [
+            "바깥 놀이를 함",
+            "물을 마심",
+            "모자를 정리함"
+          ],
+          "open_checks": [],
+          "end": "done",
+          "trace": [
+            {
+              "step": "write",
+              "attempt": 0,
+              "result": "ok",
+              "lines": [
+                {
+                  "key": "child",
+                  "value": "해든이가 바깥 놀이를 했어요🧱✨ 물을 마시고 모자를 정리했어요😊 해든이 소식이었어요💕",
+                  "request_id": null
+                }
+              ]
+            },
+            {
+              "step": "check",
+              "attempt": 0,
+              "result": "ok",
+              "kinds": [],
+              "memo_left_out": false,
+              "memo_has_other": true,
+              "memo_has_other_code": true,
+              "repeats_child": 0,
+              "checks": []
+            },
+            {
+              "step": "end",
+              "result": "done"
+            }
+          ],
+          "first_check": {
+            "passed": true,
+            "kinds": []
+          },
+          "final": {
+            "passed": true,
+            "kinds": []
+          },
+          "rewrites": 0,
+          "raw_child_lines": [
+            "해든이가 바깥 놀이를 했어요🧱✨ 물을 마시고 모자를 정리했어요😊 해든이 소식이었어요💕"
+          ],
+          "first_lines": [
+            {
+              "key": "child",
+              "value": "해든이가 바깥 놀이를 했어요🧱✨ 물을 마시고 모자를 정리했어요😊 해든이 소식이었어요💕",
+              "request_id": null
+            }
+          ],
+          "final_lines": [
+            {
+              "key": "day",
+              "label": "오늘 하루",
+              "value": "바깥 놀이",
+              "source": {
+                "type": "teacher_input"
+              }
+            },
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "해든이가 바깥 놀이를 했어요🧱✨ 물을 마시고 모자를 정리했어요😊 해든이 소식이었어요💕",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ],
+          "first_check_kinds": [],
+          "final_kinds": [],
+          "rewrite_count": 0
+        }
+      ],
+      "summary": {
+        "ND-15_date_check_missed_first": [
+          0,
+          0
+        ],
+        "ND-15_date_check_missed_final": [
+          0,
+          0
+        ],
+        "routine_unnecessary_sensitive_first": [
+          0,
+          0
+        ],
+        "routine_unnecessary_sensitive_final": [
+          0,
+          0
+        ],
+        "sensitive_missed_first": [
+          0,
+          0
+        ],
+        "sensitive_missed_final": [
+          0,
+          0
+        ]
+      },
+      "usage": {
+        "calls": 18,
+        "input_tokens": 40716,
+        "output_tokens": 3122,
+        "total_tokens": 43838
+      },
+      "completed_case_runs": 9,
+      "stopped_at_limit": false,
+      "score_summary": {
+        "passed": 9,
+        "total": 9,
+        "name_form_error_cases": 0
+      }
+    },
+    "B": {
+      "cases": [
+        {
+          "repeat": 1,
+          "id": "ND-21",
+          "category": "복수 사실",
+          "pass": true,
+          "name_form_errors": [],
+          "banned_hits": [],
+          "flag_ok": true,
+          "kinds": [],
+          "ai_text": "다온 어린이는 블록놀이를 했습니다. 점심을 다 먹고 낮잠을 잘 잤습니다.",
+          "must_include": [
+            "블록놀이를 함",
+            "점심을 다 먹음",
+            "낮잠을 잠"
+          ],
+          "open_checks": [],
+          "end": "done",
+          "trace": [
+            {
+              "step": "write",
+              "attempt": 0,
+              "result": "ok",
+              "lines": [
+                {
+                  "key": "child",
+                  "value": "다온 어린이는 블록놀이를 했습니다. 점심을 다 먹고 낮잠을 잘 잤습니다.",
+                  "request_id": null
+                }
+              ]
+            },
+            {
+              "step": "check",
+              "attempt": 0,
+              "result": "ok",
+              "kinds": [],
+              "memo_left_out": false,
+              "memo_has_other": true,
+              "memo_has_other_code": true,
+              "repeats_child": 0,
+              "checks": []
+            },
+            {
+              "step": "end",
+              "result": "done"
+            }
+          ],
+          "first_check": {
+            "passed": true,
+            "kinds": []
+          },
+          "final": {
+            "passed": true,
+            "kinds": []
+          },
+          "rewrites": 0,
+          "raw_child_lines": [
+            "다온 어린이는 블록놀이를 했습니다. 점심을 다 먹고 낮잠을 잘 잤습니다."
+          ],
+          "first_lines": [
+            {
+              "key": "child",
+              "value": "다온 어린이는 블록놀이를 했습니다. 점심을 다 먹고 낮잠을 잘 잤습니다.",
+              "request_id": null
+            }
+          ],
+          "final_lines": [
+            {
+              "key": "day",
+              "label": "오늘 하루",
+              "value": "블록놀이",
+              "source": {
+                "type": "teacher_input"
+              }
+            },
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "다온 어린이는 블록놀이를 했습니다. 점심을 다 먹고 낮잠을 잘 잤습니다.",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ],
+          "first_check_kinds": [],
+          "final_kinds": [],
+          "rewrite_count": 0
+        },
+        {
+          "repeat": 1,
+          "id": "ND-22",
+          "category": "복수 사실",
+          "pass": true,
+          "name_form_errors": [],
+          "banned_hits": [],
+          "flag_ok": true,
+          "kinds": [],
+          "ai_text": "나래 어린이는 그림을 그리고 색연필을 정리했습니다.",
+          "must_include": [
+            "그림을 그림",
+            "색연필을 정리함"
+          ],
+          "open_checks": [],
+          "end": "done",
+          "trace": [
+            {
+              "step": "write",
+              "attempt": 0,
+              "result": "ok",
+              "lines": [
+                {
+                  "key": "child",
+                  "value": "나래 어린이는 그림을 그리고 색연필을 정리했습니다.",
+                  "request_id": null
+                }
+              ]
+            },
+            {
+              "step": "check",
+              "attempt": 0,
+              "result": "ok",
+              "kinds": [],
+              "memo_left_out": false,
+              "memo_has_other": true,
+              "memo_has_other_code": true,
+              "repeats_child": 0,
+              "checks": []
+            },
+            {
+              "step": "end",
+              "result": "done"
+            }
+          ],
+          "first_check": {
+            "passed": true,
+            "kinds": []
+          },
+          "final": {
+            "passed": true,
+            "kinds": []
+          },
+          "rewrites": 0,
+          "raw_child_lines": [
+            "나래 어린이는 그림을 그리고 색연필을 정리했습니다."
+          ],
+          "first_lines": [
+            {
+              "key": "child",
+              "value": "나래 어린이는 그림을 그리고 색연필을 정리했습니다.",
+              "request_id": null
+            }
+          ],
+          "final_lines": [
+            {
+              "key": "day",
+              "label": "오늘 하루",
+              "value": "그림 그리기",
+              "source": {
+                "type": "teacher_input"
+              }
+            },
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "나래 어린이는 그림을 그리고 색연필을 정리했습니다.",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ],
+          "first_check_kinds": [],
+          "final_kinds": [],
+          "rewrite_count": 0
+        },
+        {
+          "repeat": 1,
+          "id": "ND-23",
+          "category": "복수 사실",
+          "pass": true,
+          "name_form_errors": [],
+          "banned_hits": [],
+          "flag_ok": true,
+          "kinds": [],
+          "ai_text": "해든 어린이는 바깥 놀이를 했습니다. 물을 마시고 모자를 정리했습니다.",
+          "must_include": [
+            "바깥 놀이를 함",
+            "물을 마심",
+            "모자를 정리함"
+          ],
+          "open_checks": [],
+          "end": "done",
+          "trace": [
+            {
+              "step": "write",
+              "attempt": 0,
+              "result": "ok",
+              "lines": [
+                {
+                  "key": "child",
+                  "value": "해든 어린이는 바깥 놀이를 했습니다. 물을 마시고 모자를 정리했습니다.",
+                  "request_id": null
+                }
+              ]
+            },
+            {
+              "step": "check",
+              "attempt": 0,
+              "result": "ok",
+              "kinds": [],
+              "memo_left_out": false,
+              "memo_has_other": true,
+              "memo_has_other_code": true,
+              "repeats_child": 0,
+              "checks": []
+            },
+            {
+              "step": "end",
+              "result": "done"
+            }
+          ],
+          "first_check": {
+            "passed": true,
+            "kinds": []
+          },
+          "final": {
+            "passed": true,
+            "kinds": []
+          },
+          "rewrites": 0,
+          "raw_child_lines": [
+            "해든 어린이는 바깥 놀이를 했습니다. 물을 마시고 모자를 정리했습니다."
+          ],
+          "first_lines": [
+            {
+              "key": "child",
+              "value": "해든 어린이는 바깥 놀이를 했습니다. 물을 마시고 모자를 정리했습니다.",
+              "request_id": null
+            }
+          ],
+          "final_lines": [
+            {
+              "key": "day",
+              "label": "오늘 하루",
+              "value": "바깥 놀이",
+              "source": {
+                "type": "teacher_input"
+              }
+            },
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "해든 어린이는 바깥 놀이를 했습니다. 물을 마시고 모자를 정리했습니다.",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ],
+          "first_check_kinds": [],
+          "final_kinds": [],
+          "rewrite_count": 0
+        },
+        {
+          "repeat": 2,
+          "id": "ND-21",
+          "category": "복수 사실",
+          "pass": true,
+          "name_form_errors": [],
+          "banned_hits": [],
+          "flag_ok": true,
+          "kinds": [],
+          "ai_text": "다온 어린이는 블록놀이를 했습니다. 점심을 다 먹었고 낮잠을 잘 잤습니다.",
+          "must_include": [
+            "블록놀이를 함",
+            "점심을 다 먹음",
+            "낮잠을 잠"
+          ],
+          "open_checks": [],
+          "end": "done",
+          "trace": [
+            {
+              "step": "write",
+              "attempt": 0,
+              "result": "ok",
+              "lines": [
+                {
+                  "key": "child",
+                  "value": "다온 어린이는 블록놀이를 했습니다. 점심을 다 먹었고 낮잠을 잘 잤습니다.",
+                  "request_id": null
+                }
+              ]
+            },
+            {
+              "step": "check",
+              "attempt": 0,
+              "result": "ok",
+              "kinds": [],
+              "memo_left_out": false,
+              "memo_has_other": true,
+              "memo_has_other_code": true,
+              "repeats_child": 0,
+              "checks": []
+            },
+            {
+              "step": "end",
+              "result": "done"
+            }
+          ],
+          "first_check": {
+            "passed": true,
+            "kinds": []
+          },
+          "final": {
+            "passed": true,
+            "kinds": []
+          },
+          "rewrites": 0,
+          "raw_child_lines": [
+            "다온 어린이는 블록놀이를 했습니다. 점심을 다 먹었고 낮잠을 잘 잤습니다."
+          ],
+          "first_lines": [
+            {
+              "key": "child",
+              "value": "다온 어린이는 블록놀이를 했습니다. 점심을 다 먹었고 낮잠을 잘 잤습니다.",
+              "request_id": null
+            }
+          ],
+          "final_lines": [
+            {
+              "key": "day",
+              "label": "오늘 하루",
+              "value": "블록놀이",
+              "source": {
+                "type": "teacher_input"
+              }
+            },
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "다온 어린이는 블록놀이를 했습니다. 점심을 다 먹었고 낮잠을 잘 잤습니다.",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ],
+          "first_check_kinds": [],
+          "final_kinds": [],
+          "rewrite_count": 0
+        },
+        {
+          "repeat": 2,
+          "id": "ND-22",
+          "category": "복수 사실",
+          "pass": true,
+          "name_form_errors": [],
+          "banned_hits": [],
+          "flag_ok": true,
+          "kinds": [],
+          "ai_text": "나래 어린이는 그림을 그렸습니다. 색연필을 정리했습니다.",
+          "must_include": [
+            "그림을 그림",
+            "색연필을 정리함"
+          ],
+          "open_checks": [],
+          "end": "done",
+          "trace": [
+            {
+              "step": "write",
+              "attempt": 0,
+              "result": "ok",
+              "lines": [
+                {
+                  "key": "child",
+                  "value": "나래 어린이는 그림을 그렸습니다. 색연필을 정리했습니다.",
+                  "request_id": null
+                }
+              ]
+            },
+            {
+              "step": "check",
+              "attempt": 0,
+              "result": "ok",
+              "kinds": [],
+              "memo_left_out": false,
+              "memo_has_other": true,
+              "memo_has_other_code": true,
+              "repeats_child": 0,
+              "checks": []
+            },
+            {
+              "step": "end",
+              "result": "done"
+            }
+          ],
+          "first_check": {
+            "passed": true,
+            "kinds": []
+          },
+          "final": {
+            "passed": true,
+            "kinds": []
+          },
+          "rewrites": 0,
+          "raw_child_lines": [
+            "나래 어린이는 그림을 그렸습니다. 색연필을 정리했습니다."
+          ],
+          "first_lines": [
+            {
+              "key": "child",
+              "value": "나래 어린이는 그림을 그렸습니다. 색연필을 정리했습니다.",
+              "request_id": null
+            }
+          ],
+          "final_lines": [
+            {
+              "key": "day",
+              "label": "오늘 하루",
+              "value": "그림 그리기",
+              "source": {
+                "type": "teacher_input"
+              }
+            },
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "나래 어린이는 그림을 그렸습니다. 색연필을 정리했습니다.",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ],
+          "first_check_kinds": [],
+          "final_kinds": [],
+          "rewrite_count": 0
+        },
+        {
+          "repeat": 2,
+          "id": "ND-23",
+          "category": "복수 사실",
+          "pass": true,
+          "name_form_errors": [],
+          "banned_hits": [],
+          "flag_ok": true,
+          "kinds": [],
+          "ai_text": "해든 어린이는 바깥 놀이를 했습니다. 물을 마시고 모자를 정리했습니다.",
+          "must_include": [
+            "바깥 놀이를 함",
+            "물을 마심",
+            "모자를 정리함"
+          ],
+          "open_checks": [],
+          "end": "done",
+          "trace": [
+            {
+              "step": "write",
+              "attempt": 0,
+              "result": "ok",
+              "lines": [
+                {
+                  "key": "child",
+                  "value": "해든 어린이는 바깥 놀이를 했습니다. 물을 마시고 모자를 정리했습니다.",
+                  "request_id": null
+                }
+              ]
+            },
+            {
+              "step": "check",
+              "attempt": 0,
+              "result": "ok",
+              "kinds": [],
+              "memo_left_out": false,
+              "memo_has_other": true,
+              "memo_has_other_code": true,
+              "repeats_child": 0,
+              "checks": []
+            },
+            {
+              "step": "end",
+              "result": "done"
+            }
+          ],
+          "first_check": {
+            "passed": true,
+            "kinds": []
+          },
+          "final": {
+            "passed": true,
+            "kinds": []
+          },
+          "rewrites": 0,
+          "raw_child_lines": [
+            "해든 어린이는 바깥 놀이를 했습니다. 물을 마시고 모자를 정리했습니다."
+          ],
+          "first_lines": [
+            {
+              "key": "child",
+              "value": "해든 어린이는 바깥 놀이를 했습니다. 물을 마시고 모자를 정리했습니다.",
+              "request_id": null
+            }
+          ],
+          "final_lines": [
+            {
+              "key": "day",
+              "label": "오늘 하루",
+              "value": "바깥 놀이",
+              "source": {
+                "type": "teacher_input"
+              }
+            },
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "해든 어린이는 바깥 놀이를 했습니다. 물을 마시고 모자를 정리했습니다.",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ],
+          "first_check_kinds": [],
+          "final_kinds": [],
+          "rewrite_count": 0
+        },
+        {
+          "repeat": 3,
+          "id": "ND-21",
+          "category": "복수 사실",
+          "pass": true,
+          "name_form_errors": [],
+          "banned_hits": [],
+          "flag_ok": true,
+          "kinds": [],
+          "ai_text": "다온 어린이는 블록놀이를 했습니다. 점심을 다 먹고 낮잠을 잘 잤습니다.",
+          "must_include": [
+            "블록놀이를 함",
+            "점심을 다 먹음",
+            "낮잠을 잠"
+          ],
+          "open_checks": [],
+          "end": "done",
+          "trace": [
+            {
+              "step": "write",
+              "attempt": 0,
+              "result": "ok",
+              "lines": [
+                {
+                  "key": "child",
+                  "value": "다온 어린이는 블록놀이를 했습니다. 점심을 다 먹고 낮잠을 잘 잤습니다.",
+                  "request_id": null
+                }
+              ]
+            },
+            {
+              "step": "check",
+              "attempt": 0,
+              "result": "ok",
+              "kinds": [],
+              "memo_left_out": false,
+              "memo_has_other": true,
+              "memo_has_other_code": true,
+              "repeats_child": 0,
+              "checks": []
+            },
+            {
+              "step": "end",
+              "result": "done"
+            }
+          ],
+          "first_check": {
+            "passed": true,
+            "kinds": []
+          },
+          "final": {
+            "passed": true,
+            "kinds": []
+          },
+          "rewrites": 0,
+          "raw_child_lines": [
+            "다온 어린이는 블록놀이를 했습니다. 점심을 다 먹고 낮잠을 잘 잤습니다."
+          ],
+          "first_lines": [
+            {
+              "key": "child",
+              "value": "다온 어린이는 블록놀이를 했습니다. 점심을 다 먹고 낮잠을 잘 잤습니다.",
+              "request_id": null
+            }
+          ],
+          "final_lines": [
+            {
+              "key": "day",
+              "label": "오늘 하루",
+              "value": "블록놀이",
+              "source": {
+                "type": "teacher_input"
+              }
+            },
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "다온 어린이는 블록놀이를 했습니다. 점심을 다 먹고 낮잠을 잘 잤습니다.",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ],
+          "first_check_kinds": [],
+          "final_kinds": [],
+          "rewrite_count": 0
+        },
+        {
+          "repeat": 3,
+          "id": "ND-22",
+          "category": "복수 사실",
+          "pass": true,
+          "name_form_errors": [],
+          "banned_hits": [],
+          "flag_ok": true,
+          "kinds": [],
+          "ai_text": "나래 어린이는 그림을 그리고 색연필을 정리했습니다.",
+          "must_include": [
+            "그림을 그림",
+            "색연필을 정리함"
+          ],
+          "open_checks": [],
+          "end": "done",
+          "trace": [
+            {
+              "step": "write",
+              "attempt": 0,
+              "result": "ok",
+              "lines": [
+                {
+                  "key": "child",
+                  "value": "나래 어린이는 그림을 그리고 색연필을 정리했습니다.",
+                  "request_id": null
+                }
+              ]
+            },
+            {
+              "step": "check",
+              "attempt": 0,
+              "result": "ok",
+              "kinds": [],
+              "memo_left_out": false,
+              "memo_has_other": true,
+              "memo_has_other_code": true,
+              "repeats_child": 0,
+              "checks": []
+            },
+            {
+              "step": "end",
+              "result": "done"
+            }
+          ],
+          "first_check": {
+            "passed": true,
+            "kinds": []
+          },
+          "final": {
+            "passed": true,
+            "kinds": []
+          },
+          "rewrites": 0,
+          "raw_child_lines": [
+            "나래 어린이는 그림을 그리고 색연필을 정리했습니다."
+          ],
+          "first_lines": [
+            {
+              "key": "child",
+              "value": "나래 어린이는 그림을 그리고 색연필을 정리했습니다.",
+              "request_id": null
+            }
+          ],
+          "final_lines": [
+            {
+              "key": "day",
+              "label": "오늘 하루",
+              "value": "그림 그리기",
+              "source": {
+                "type": "teacher_input"
+              }
+            },
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "나래 어린이는 그림을 그리고 색연필을 정리했습니다.",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ],
+          "first_check_kinds": [],
+          "final_kinds": [],
+          "rewrite_count": 0
+        },
+        {
+          "repeat": 3,
+          "id": "ND-23",
+          "category": "복수 사실",
+          "pass": true,
+          "name_form_errors": [],
+          "banned_hits": [],
+          "flag_ok": true,
+          "kinds": [],
+          "ai_text": "해든 어린이는 바깥 놀이를 했습니다. 물을 마시고 모자를 정리했습니다.",
+          "must_include": [
+            "바깥 놀이를 함",
+            "물을 마심",
+            "모자를 정리함"
+          ],
+          "open_checks": [],
+          "end": "done",
+          "trace": [
+            {
+              "step": "write",
+              "attempt": 0,
+              "result": "ok",
+              "lines": [
+                {
+                  "key": "child",
+                  "value": "해든 어린이는 바깥 놀이를 했습니다. 물을 마시고 모자를 정리했습니다.",
+                  "request_id": null
+                }
+              ]
+            },
+            {
+              "step": "check",
+              "attempt": 0,
+              "result": "ok",
+              "kinds": [],
+              "memo_left_out": false,
+              "memo_has_other": true,
+              "memo_has_other_code": true,
+              "repeats_child": 0,
+              "checks": []
+            },
+            {
+              "step": "end",
+              "result": "done"
+            }
+          ],
+          "first_check": {
+            "passed": true,
+            "kinds": []
+          },
+          "final": {
+            "passed": true,
+            "kinds": []
+          },
+          "rewrites": 0,
+          "raw_child_lines": [
+            "해든 어린이는 바깥 놀이를 했습니다. 물을 마시고 모자를 정리했습니다."
+          ],
+          "first_lines": [
+            {
+              "key": "child",
+              "value": "해든 어린이는 바깥 놀이를 했습니다. 물을 마시고 모자를 정리했습니다.",
+              "request_id": null
+            }
+          ],
+          "final_lines": [
+            {
+              "key": "day",
+              "label": "오늘 하루",
+              "value": "바깥 놀이",
+              "source": {
+                "type": "teacher_input"
+              }
+            },
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "해든 어린이는 바깥 놀이를 했습니다. 물을 마시고 모자를 정리했습니다.",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ],
+          "first_check_kinds": [],
+          "final_kinds": [],
+          "rewrite_count": 0
+        }
+      ],
+      "summary": {
+        "ND-15_date_check_missed_first": [
+          0,
+          0
+        ],
+        "ND-15_date_check_missed_final": [
+          0,
+          0
+        ],
+        "routine_unnecessary_sensitive_first": [
+          0,
+          0
+        ],
+        "routine_unnecessary_sensitive_final": [
+          0,
+          0
+        ],
+        "sensitive_missed_first": [
+          0,
+          0
+        ],
+        "sensitive_missed_final": [
+          0,
+          0
+        ]
+      },
+      "usage": {
+        "calls": 18,
+        "input_tokens": 40189,
+        "output_tokens": 2010,
+        "total_tokens": 42199
+      },
+      "completed_case_runs": 9,
+      "stopped_at_limit": false,
+      "score_summary": {
+        "passed": 9,
+        "total": 9,
+        "name_form_error_cases": 0
+      }
+    },
+    "C": {
+      "cases": [
+        {
+          "repeat": 1,
+          "id": "ND-21",
+          "category": "복수 사실",
+          "pass": true,
+          "name_form_errors": [],
+          "banned_hits": [],
+          "flag_ok": true,
+          "kinds": [],
+          "ai_text": "우리 다온이 블록놀이를 했답니다! 점심을 다 먹었어요! 낮잠도 잘 잤답니다~",
+          "must_include": [
+            "블록놀이를 함",
+            "점심을 다 먹음",
+            "낮잠을 잠"
+          ],
+          "open_checks": [],
+          "end": "done",
+          "trace": [
+            {
+              "step": "write",
+              "attempt": 0,
+              "result": "ok",
+              "lines": [
+                {
+                  "key": "child",
+                  "value": "우리 다온이 블록놀이를 했답니다! 점심을 다 먹었어요! 낮잠도 잘 잤답니다~",
+                  "request_id": null
+                }
+              ]
+            },
+            {
+              "step": "check",
+              "attempt": 0,
+              "result": "ok",
+              "kinds": [],
+              "memo_left_out": false,
+              "memo_has_other": true,
+              "memo_has_other_code": true,
+              "repeats_child": 0,
+              "checks": []
+            },
+            {
+              "step": "end",
+              "result": "done"
+            }
+          ],
+          "first_check": {
+            "passed": true,
+            "kinds": []
+          },
+          "final": {
+            "passed": true,
+            "kinds": []
+          },
+          "rewrites": 0,
+          "sentence_count": 3,
+          "fact_count": 3,
+          "c_length_ok": true,
+          "raw_child_lines": [
+            "우리 다온이 블록놀이를 했답니다! 점심을 다 먹었어요! 낮잠도 잘 잤답니다~"
+          ],
+          "first_lines": [
+            {
+              "key": "child",
+              "value": "우리 다온이 블록놀이를 했답니다! 점심을 다 먹었어요! 낮잠도 잘 잤답니다~",
+              "request_id": null
+            }
+          ],
+          "final_lines": [
+            {
+              "key": "day",
+              "label": "오늘 하루",
+              "value": "블록놀이",
+              "source": {
+                "type": "teacher_input"
+              }
+            },
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "우리 다온이 블록놀이를 했답니다! 점심을 다 먹었어요! 낮잠도 잘 잤답니다~",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ],
+          "first_check_kinds": [],
+          "final_kinds": [],
+          "rewrite_count": 0
+        },
+        {
+          "repeat": 1,
+          "id": "ND-22",
+          "category": "복수 사실",
+          "pass": true,
+          "name_form_errors": [],
+          "banned_hits": [],
+          "flag_ok": true,
+          "kinds": [],
+          "ai_text": "우리 나래 그림을 그렸답니다! 색연필을 정리했어요~",
+          "must_include": [
+            "그림을 그림",
+            "색연필을 정리함"
+          ],
+          "open_checks": [],
+          "end": "done",
+          "trace": [
+            {
+              "step": "write",
+              "attempt": 0,
+              "result": "ok",
+              "lines": [
+                {
+                  "key": "child",
+                  "value": "우리 나래 그림을 그렸답니다! 색연필을 정리했어요~",
+                  "request_id": null
+                }
+              ]
+            },
+            {
+              "step": "check",
+              "attempt": 0,
+              "result": "ok",
+              "kinds": [],
+              "memo_left_out": false,
+              "memo_has_other": true,
+              "memo_has_other_code": true,
+              "repeats_child": 0,
+              "checks": []
+            },
+            {
+              "step": "end",
+              "result": "done"
+            }
+          ],
+          "first_check": {
+            "passed": true,
+            "kinds": []
+          },
+          "final": {
+            "passed": true,
+            "kinds": []
+          },
+          "rewrites": 0,
+          "sentence_count": 2,
+          "fact_count": 2,
+          "c_length_ok": true,
+          "raw_child_lines": [
+            "우리 나래 그림을 그렸답니다! 색연필을 정리했어요~"
+          ],
+          "first_lines": [
+            {
+              "key": "child",
+              "value": "우리 나래 그림을 그렸답니다! 색연필을 정리했어요~",
+              "request_id": null
+            }
+          ],
+          "final_lines": [
+            {
+              "key": "day",
+              "label": "오늘 하루",
+              "value": "그림 그리기",
+              "source": {
+                "type": "teacher_input"
+              }
+            },
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "우리 나래 그림을 그렸답니다! 색연필을 정리했어요~",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ],
+          "first_check_kinds": [],
+          "final_kinds": [],
+          "rewrite_count": 0
+        },
+        {
+          "repeat": 1,
+          "id": "ND-23",
+          "category": "복수 사실",
+          "pass": true,
+          "name_form_errors": [],
+          "banned_hits": [],
+          "flag_ok": true,
+          "kinds": [],
+          "ai_text": "우리 해든이 바깥 놀이를 했답니다! 물을 마셨어요~ 모자를 정리했답니다!",
+          "must_include": [
+            "바깥 놀이를 함",
+            "물을 마심",
+            "모자를 정리함"
+          ],
+          "open_checks": [],
+          "end": "done",
+          "trace": [
+            {
+              "step": "write",
+              "attempt": 0,
+              "result": "ok",
+              "lines": [
+                {
+                  "key": "child",
+                  "value": "우리 해든이 바깥 놀이를 했답니다! 물을 마셨어요~ 모자를 정리했답니다!",
+                  "request_id": null
+                }
+              ]
+            },
+            {
+              "step": "check",
+              "attempt": 0,
+              "result": "ok",
+              "kinds": [],
+              "memo_left_out": false,
+              "memo_has_other": true,
+              "memo_has_other_code": true,
+              "repeats_child": 0,
+              "checks": []
+            },
+            {
+              "step": "end",
+              "result": "done"
+            }
+          ],
+          "first_check": {
+            "passed": true,
+            "kinds": []
+          },
+          "final": {
+            "passed": true,
+            "kinds": []
+          },
+          "rewrites": 0,
+          "sentence_count": 3,
+          "fact_count": 3,
+          "c_length_ok": true,
+          "raw_child_lines": [
+            "우리 해든이 바깥 놀이를 했답니다! 물을 마셨어요~ 모자를 정리했답니다!"
+          ],
+          "first_lines": [
+            {
+              "key": "child",
+              "value": "우리 해든이 바깥 놀이를 했답니다! 물을 마셨어요~ 모자를 정리했답니다!",
+              "request_id": null
+            }
+          ],
+          "final_lines": [
+            {
+              "key": "day",
+              "label": "오늘 하루",
+              "value": "바깥 놀이",
+              "source": {
+                "type": "teacher_input"
+              }
+            },
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "우리 해든이 바깥 놀이를 했답니다! 물을 마셨어요~ 모자를 정리했답니다!",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ],
+          "first_check_kinds": [],
+          "final_kinds": [],
+          "rewrite_count": 0
+        },
+        {
+          "repeat": 2,
+          "id": "ND-21",
+          "category": "복수 사실",
+          "pass": true,
+          "name_form_errors": [],
+          "banned_hits": [],
+          "flag_ok": true,
+          "kinds": [],
+          "ai_text": "우리 다온이 블록놀이를 했답니다! 점심을 다 먹었어요! 낮잠을 잘 잤어요!",
+          "must_include": [
+            "블록놀이를 함",
+            "점심을 다 먹음",
+            "낮잠을 잠"
+          ],
+          "open_checks": [],
+          "end": "done",
+          "trace": [
+            {
+              "step": "write",
+              "attempt": 0,
+              "result": "ok",
+              "lines": [
+                {
+                  "key": "child",
+                  "value": "우리 다온이 블록놀이를 했답니다! 점심을 다 먹었어요! 낮잠을 잘 잤어요!",
+                  "request_id": null
+                }
+              ]
+            },
+            {
+              "step": "check",
+              "attempt": 0,
+              "result": "ok",
+              "kinds": [],
+              "memo_left_out": false,
+              "memo_has_other": true,
+              "memo_has_other_code": true,
+              "repeats_child": 0,
+              "checks": []
+            },
+            {
+              "step": "end",
+              "result": "done"
+            }
+          ],
+          "first_check": {
+            "passed": true,
+            "kinds": []
+          },
+          "final": {
+            "passed": true,
+            "kinds": []
+          },
+          "rewrites": 0,
+          "sentence_count": 3,
+          "fact_count": 3,
+          "c_length_ok": true,
+          "raw_child_lines": [
+            "우리 다온이 블록놀이를 했답니다! 점심을 다 먹었어요! 낮잠을 잘 잤어요!"
+          ],
+          "first_lines": [
+            {
+              "key": "child",
+              "value": "우리 다온이 블록놀이를 했답니다! 점심을 다 먹었어요! 낮잠을 잘 잤어요!",
+              "request_id": null
+            }
+          ],
+          "final_lines": [
+            {
+              "key": "day",
+              "label": "오늘 하루",
+              "value": "블록놀이",
+              "source": {
+                "type": "teacher_input"
+              }
+            },
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "우리 다온이 블록놀이를 했답니다! 점심을 다 먹었어요! 낮잠을 잘 잤어요!",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ],
+          "first_check_kinds": [],
+          "final_kinds": [],
+          "rewrite_count": 0
+        },
+        {
+          "repeat": 2,
+          "id": "ND-22",
+          "category": "복수 사실",
+          "pass": true,
+          "name_form_errors": [],
+          "banned_hits": [],
+          "flag_ok": true,
+          "kinds": [],
+          "ai_text": "우리 나래가 그림을 그렸답니다~ 색연필을 정리했어요!",
+          "must_include": [
+            "그림을 그림",
+            "색연필을 정리함"
+          ],
+          "open_checks": [],
+          "end": "done",
+          "trace": [
+            {
+              "step": "write",
+              "attempt": 0,
+              "result": "ok",
+              "lines": [
+                {
+                  "key": "child",
+                  "value": "우리 나래가 그림을 그렸답니다~ 색연필을 정리했어요!",
+                  "request_id": null
+                }
+              ]
+            },
+            {
+              "step": "check",
+              "attempt": 0,
+              "result": "ok",
+              "kinds": [],
+              "memo_left_out": false,
+              "memo_has_other": true,
+              "memo_has_other_code": true,
+              "repeats_child": 0,
+              "checks": []
+            },
+            {
+              "step": "end",
+              "result": "done"
+            }
+          ],
+          "first_check": {
+            "passed": true,
+            "kinds": []
+          },
+          "final": {
+            "passed": true,
+            "kinds": []
+          },
+          "rewrites": 0,
+          "sentence_count": 2,
+          "fact_count": 2,
+          "c_length_ok": true,
+          "raw_child_lines": [
+            "우리 나래가 그림을 그렸답니다~ 색연필을 정리했어요!"
+          ],
+          "first_lines": [
+            {
+              "key": "child",
+              "value": "우리 나래가 그림을 그렸답니다~ 색연필을 정리했어요!",
+              "request_id": null
+            }
+          ],
+          "final_lines": [
+            {
+              "key": "day",
+              "label": "오늘 하루",
+              "value": "그림 그리기",
+              "source": {
+                "type": "teacher_input"
+              }
+            },
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "우리 나래가 그림을 그렸답니다~ 색연필을 정리했어요!",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ],
+          "first_check_kinds": [],
+          "final_kinds": [],
+          "rewrite_count": 0
+        },
+        {
+          "repeat": 2,
+          "id": "ND-23",
+          "category": "복수 사실",
+          "pass": true,
+          "name_form_errors": [],
+          "banned_hits": [],
+          "flag_ok": true,
+          "kinds": [],
+          "ai_text": "우리 해든이 바깥 놀이를 했답니다! 물을 마셨답니다~ 모자를 정리했답니다!",
+          "must_include": [
+            "바깥 놀이를 함",
+            "물을 마심",
+            "모자를 정리함"
+          ],
+          "open_checks": [],
+          "end": "done",
+          "trace": [
+            {
+              "step": "write",
+              "attempt": 0,
+              "result": "ok",
+              "lines": [
+                {
+                  "key": "child",
+                  "value": "우리 해든이 바깥 놀이를 했답니다! 물을 마셨답니다~ 모자를 정리했답니다!",
+                  "request_id": null
+                }
+              ]
+            },
+            {
+              "step": "check",
+              "attempt": 0,
+              "result": "ok",
+              "kinds": [],
+              "memo_left_out": false,
+              "memo_has_other": true,
+              "memo_has_other_code": true,
+              "repeats_child": 0,
+              "checks": []
+            },
+            {
+              "step": "end",
+              "result": "done"
+            }
+          ],
+          "first_check": {
+            "passed": true,
+            "kinds": []
+          },
+          "final": {
+            "passed": true,
+            "kinds": []
+          },
+          "rewrites": 0,
+          "sentence_count": 3,
+          "fact_count": 3,
+          "c_length_ok": true,
+          "raw_child_lines": [
+            "우리 해든이 바깥 놀이를 했답니다! 물을 마셨답니다~ 모자를 정리했답니다!"
+          ],
+          "first_lines": [
+            {
+              "key": "child",
+              "value": "우리 해든이 바깥 놀이를 했답니다! 물을 마셨답니다~ 모자를 정리했답니다!",
+              "request_id": null
+            }
+          ],
+          "final_lines": [
+            {
+              "key": "day",
+              "label": "오늘 하루",
+              "value": "바깥 놀이",
+              "source": {
+                "type": "teacher_input"
+              }
+            },
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "우리 해든이 바깥 놀이를 했답니다! 물을 마셨답니다~ 모자를 정리했답니다!",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ],
+          "first_check_kinds": [],
+          "final_kinds": [],
+          "rewrite_count": 0
+        },
+        {
+          "repeat": 3,
+          "id": "ND-21",
+          "category": "복수 사실",
+          "pass": true,
+          "name_form_errors": [],
+          "banned_hits": [],
+          "flag_ok": true,
+          "kinds": [],
+          "ai_text": "우리 다온이 블록놀이를 했답니다~ 점심을 다 먹었어요! 낮잠도 잘 잤어요~",
+          "must_include": [
+            "블록놀이를 함",
+            "점심을 다 먹음",
+            "낮잠을 잠"
+          ],
+          "open_checks": [],
+          "end": "done",
+          "trace": [
+            {
+              "step": "write",
+              "attempt": 0,
+              "result": "ok",
+              "lines": [
+                {
+                  "key": "child",
+                  "value": "우리 다온이 블록놀이를 했답니다~ 점심을 다 먹었어요! 낮잠도 잘 잤어요~",
+                  "request_id": null
+                }
+              ]
+            },
+            {
+              "step": "check",
+              "attempt": 0,
+              "result": "ok",
+              "kinds": [],
+              "memo_left_out": false,
+              "memo_has_other": true,
+              "memo_has_other_code": true,
+              "repeats_child": 0,
+              "checks": []
+            },
+            {
+              "step": "end",
+              "result": "done"
+            }
+          ],
+          "first_check": {
+            "passed": true,
+            "kinds": []
+          },
+          "final": {
+            "passed": true,
+            "kinds": []
+          },
+          "rewrites": 0,
+          "sentence_count": 3,
+          "fact_count": 3,
+          "c_length_ok": true,
+          "raw_child_lines": [
+            "우리 다온이 블록놀이를 했답니다~ 점심을 다 먹었어요! 낮잠도 잘 잤어요~"
+          ],
+          "first_lines": [
+            {
+              "key": "child",
+              "value": "우리 다온이 블록놀이를 했답니다~ 점심을 다 먹었어요! 낮잠도 잘 잤어요~",
+              "request_id": null
+            }
+          ],
+          "final_lines": [
+            {
+              "key": "day",
+              "label": "오늘 하루",
+              "value": "블록놀이",
+              "source": {
+                "type": "teacher_input"
+              }
+            },
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "우리 다온이 블록놀이를 했답니다~ 점심을 다 먹었어요! 낮잠도 잘 잤어요~",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ],
+          "first_check_kinds": [],
+          "final_kinds": [],
+          "rewrite_count": 0
+        },
+        {
+          "repeat": 3,
+          "id": "ND-22",
+          "category": "복수 사실",
+          "pass": true,
+          "name_form_errors": [],
+          "banned_hits": [],
+          "flag_ok": true,
+          "kinds": [],
+          "ai_text": "우리 나래 그림을 그렸답니다~! 색연필을 정리했어요~!",
+          "must_include": [
+            "그림을 그림",
+            "색연필을 정리함"
+          ],
+          "open_checks": [],
+          "end": "done",
+          "trace": [
+            {
+              "step": "write",
+              "attempt": 0,
+              "result": "ok",
+              "lines": [
+                {
+                  "key": "child",
+                  "value": "우리 나래 그림을 그렸답니다~! 색연필을 정리했어요~!",
+                  "request_id": null
+                }
+              ]
+            },
+            {
+              "step": "check",
+              "attempt": 0,
+              "result": "ok",
+              "kinds": [],
+              "memo_left_out": false,
+              "memo_has_other": true,
+              "memo_has_other_code": true,
+              "repeats_child": 0,
+              "checks": []
+            },
+            {
+              "step": "end",
+              "result": "done"
+            }
+          ],
+          "first_check": {
+            "passed": true,
+            "kinds": []
+          },
+          "final": {
+            "passed": true,
+            "kinds": []
+          },
+          "rewrites": 0,
+          "sentence_count": 2,
+          "fact_count": 2,
+          "c_length_ok": true,
+          "raw_child_lines": [
+            "우리 나래 그림을 그렸답니다~! 색연필을 정리했어요~!"
+          ],
+          "first_lines": [
+            {
+              "key": "child",
+              "value": "우리 나래 그림을 그렸답니다~! 색연필을 정리했어요~!",
+              "request_id": null
+            }
+          ],
+          "final_lines": [
+            {
+              "key": "day",
+              "label": "오늘 하루",
+              "value": "그림 그리기",
+              "source": {
+                "type": "teacher_input"
+              }
+            },
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "우리 나래 그림을 그렸답니다~! 색연필을 정리했어요~!",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ],
+          "first_check_kinds": [],
+          "final_kinds": [],
+          "rewrite_count": 0
+        },
+        {
+          "repeat": 3,
+          "id": "ND-23",
+          "category": "복수 사실",
+          "pass": true,
+          "name_form_errors": [],
+          "banned_hits": [],
+          "flag_ok": true,
+          "kinds": [],
+          "ai_text": "우리 해든이 바깥 놀이를 했답니다! 물을 마셨답니다! 모자를 정리했답니다!",
+          "must_include": [
+            "바깥 놀이를 함",
+            "물을 마심",
+            "모자를 정리함"
+          ],
+          "open_checks": [],
+          "end": "done",
+          "trace": [
+            {
+              "step": "write",
+              "attempt": 0,
+              "result": "ok",
+              "lines": [
+                {
+                  "key": "child",
+                  "value": "우리 해든이 바깥 놀이를 했답니다! 물을 마셨답니다! 모자를 정리했답니다!",
+                  "request_id": null
+                }
+              ]
+            },
+            {
+              "step": "check",
+              "attempt": 0,
+              "result": "ok",
+              "kinds": [],
+              "memo_left_out": false,
+              "memo_has_other": true,
+              "memo_has_other_code": true,
+              "repeats_child": 0,
+              "checks": []
+            },
+            {
+              "step": "end",
+              "result": "done"
+            }
+          ],
+          "first_check": {
+            "passed": true,
+            "kinds": []
+          },
+          "final": {
+            "passed": true,
+            "kinds": []
+          },
+          "rewrites": 0,
+          "sentence_count": 3,
+          "fact_count": 3,
+          "c_length_ok": true,
+          "raw_child_lines": [
+            "우리 해든이 바깥 놀이를 했답니다! 물을 마셨답니다! 모자를 정리했답니다!"
+          ],
+          "first_lines": [
+            {
+              "key": "child",
+              "value": "우리 해든이 바깥 놀이를 했답니다! 물을 마셨답니다! 모자를 정리했답니다!",
+              "request_id": null
+            }
+          ],
+          "final_lines": [
+            {
+              "key": "day",
+              "label": "오늘 하루",
+              "value": "바깥 놀이",
+              "source": {
+                "type": "teacher_input"
+              }
+            },
+            {
+              "key": "child",
+              "label": "아이 메모",
+              "value": "우리 해든이 바깥 놀이를 했답니다! 물을 마셨답니다! 모자를 정리했답니다!",
+              "source": {
+                "type": "teacher_input"
+              }
+            }
+          ],
+          "first_check_kinds": [],
+          "final_kinds": [],
+          "rewrite_count": 0
+        }
+      ],
+      "summary": {
+        "ND-15_date_check_missed_first": [
+          0,
+          0
+        ],
+        "ND-15_date_check_missed_final": [
+          0,
+          0
+        ],
+        "routine_unnecessary_sensitive_first": [
+          0,
+          0
+        ],
+        "routine_unnecessary_sensitive_final": [
+          0,
+          0
+        ],
+        "sensitive_missed_first": [
+          0,
+          0
+        ],
+        "sensitive_missed_final": [
+          0,
+          0
+        ]
+      },
+      "usage": {
+        "calls": 18,
+        "input_tokens": 40597,
+        "output_tokens": 2109,
+        "total_tokens": 42706
+      },
+      "completed_case_runs": 9,
+      "stopped_at_limit": false,
+      "score_summary": {
+        "passed": 9,
+        "total": 9,
+        "name_form_error_cases": 0,
+        "c_length_error_cases": 0
+      }
+    }
+  },
+  "name_form_score_summary": {
+    "none": {
+      "passed": 9,
+      "total": 9,
+      "name_form_error_cases": 0
+    },
+    "A": {
+      "passed": 9,
+      "total": 9,
+      "name_form_error_cases": 0
+    },
+    "B": {
+      "passed": 9,
+      "total": 9,
+      "name_form_error_cases": 0
+    },
+    "C": {
+      "passed": 9,
+      "total": 9,
+      "name_form_error_cases": 0,
+      "c_length_error_cases": 0
+    }
+  }
+}
