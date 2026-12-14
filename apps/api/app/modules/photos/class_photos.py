@@ -73,23 +73,23 @@ def create(user, classroom_id, taken_on, uploads):
     return [rules.photo_view(p) for p in photos]
 
 
-# 정리하다 실패한 사진은 30분 동안 순번에서 빼요. 같은 사진이 계속 실패하면 반 순번 맨 앞을 붙잡아
-# 그 원의 다른 사진까지 멈추기 때문이에요. 30분 뒤에는 주기 점검이 다시 보내면 한 번 더 시도해요.
+# 정리하다 실패한 사진은 30분 동안 다른 사진의 차례에서 빼요. 같은 사진이 계속 실패하면 반 순번 맨 앞을 붙잡아
+# 그 원의 다른 사진까지 멈추기 때문이에요. 그 사진 자신의 전달(주기 점검이 5분마다 다시 보냄)에서는 바로 다시 시도해요.
 FAILED_SKIP_SECONDS = 30 * 60
 _failed = {}
 
 
-def _recent_failures():
+def _recent_failures(own):
     now = time.monotonic()
     for key, at in list(_failed.items()):
         if now - at > FAILED_SKIP_SECONDS:
             del _failed[key]
-    return list(_failed)
+    return [key for key in _failed if key != str(own)]
 
 
 def _next_photo(connection, photo_id):
     # 끝난 사진도 순번에 넣어요. 대기 중인 사진만 세면 먼저 올린 반이 매번 1번이 돼요.
-    skipped = _recent_failures()
+    skipped = _recent_failures(photo_id)
     while True:
         with connection.begin_nested() as pick:
             photo = connection.execute(text("""
@@ -146,7 +146,7 @@ def run(photo_id):
                                {"score": score, "status": "blurry" if score < BLUR_THRESHOLD else "ready", "id": photo_id})
     except Exception as error:
         # processing을 유지해 주기 점검이 다시 전달할 수 있어요. 실패한 정리는 공개하지 않아요.
-        _failed[photo_id] = time.monotonic()
+        _failed[str(photo_id)] = time.monotonic()
         logging.getLogger(__name__).error("사진 정리 실패 photo_id=%s error_type=%s", photo_id, type(error).__name__)
 
 

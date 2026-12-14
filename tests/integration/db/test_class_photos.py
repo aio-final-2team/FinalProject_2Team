@@ -498,7 +498,7 @@ def test_failing_photo_does_not_block_its_org(queued_photos, monkeypatch):
     assert queued_photos == [3]
     with transaction() as conn:
         assert conn.scalar(text("SELECT status FROM class_photos WHERE id=:id"), {"id": UUID(int=1)}) == "processing"
-    monkeypatch.setattr(class_photos, "FAILED_SKIP_SECONDS", -1)
+    # 그 사진 자신의 다시 전달에서는 건너뛰지 않고 바로 다시 정리해요.
     monkeypatch.setattr(rules, "detect", detect)
     class_photos.run(UUID(int=1))
     assert queued_photos == [3, 1]
