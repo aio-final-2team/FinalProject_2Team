@@ -24,7 +24,7 @@
 | 바뀐 내용 | 고친 절 | 지키는 시험(파일::함수) | 반영 커밋 |
 | --- | --- | --- | --- |
 | **접근 차단.** 지금 연결된 아이가 없는 보호자(퇴소 등)는 원 칸 피드에서도 목록·상세·앨범·사진 파일·글 올리기에 모두 403을 받는다. 다른 기관 사용자는 404를, 다른 반 보호자는 반 칸에서 403을 받는다 | [3.29](#329-제안-피드앨범) ⑤, DB 설계서 [4.4](DB_스키마_설계서.md#44-차단-시험) | `api/test_feed.py::test_org_lane_closes_for_guardian_without_linked_child`, `db/test_scope_cases.py::test_unlinked_guardian_loses_child_notes_requests_and_all_feed_photos`, `db/test_scope_cases.py::test_other_class_guardian_is_blocked_on_read_update_and_file`, `db/test_scope_cases.py::test_other_org_user_gets_404_for_document_and_feed_files_with_denial` | [`bf75f8f`](https://github.com/aio-final-2team/FinalProject_2Team/commit/bf75f8f)(코드), [`c80ee67`](https://github.com/aio-final-2team/FinalProject_2Team/commit/c80ee67)(문서) |
-| **사진 정리.** 퇴소한 아이의 사진·태그·기억 정리, 파일 삭제가 실패해 남은 파일 정리, 백업 복원 뒤 지운 자료를 다시 닫는 일은 관리 작업으로 한다. API 계약은 바뀌지 않았다 | DB 설계서 [사진·기억의 보존과 삭제](DB_스키마_설계서.md#사진기억의-보존과-삭제) | `api/test_feed.py::test_disk_delete_failure_leaves_only_orphan_file_after_commit`, `db/test_maintenance.py::test_withdraw_dry_run_changes_nothing_then_apply_follows_four_steps`, `db/test_maintenance.py::test_sweep_lists_only_orphans_and_deletes_them_only_with_apply`, `db/test_backup_restore.py::test_dump_restore_revives_later_deletions_until_after_restore_applies_them` | [`bf75f8f`](https://github.com/aio-final-2team/FinalProject_2Team/commit/bf75f8f), [`1d2c228`](https://github.com/aio-final-2team/FinalProject_2Team/commit/1d2c228) |
+| **사진 정리.** 퇴소한 아이의 사진·태그·기억 정리, 파일 삭제가 실패해 남은 파일 정리, 백업 복원 뒤 지운 자료(글·댓글·기억·관찰 기록·퇴소·탈퇴)를 다시 지우는 일은 관리 작업으로 한다. API 계약은 바뀌지 않았다 | DB 설계서 [사진·기억의 보존과 삭제](DB_스키마_설계서.md#사진기억의-보존과-삭제) | `api/test_feed.py::test_disk_delete_failure_leaves_only_orphan_file_after_commit`, `db/test_maintenance.py::test_withdraw_dry_run_changes_nothing_then_apply_follows_four_steps`, `db/test_maintenance.py::test_sweep_lists_only_orphans_and_deletes_them_only_with_apply`, `db/test_backup_restore.py::test_dump_restore_revives_later_deletions_until_after_restore_applies_them` | [`bf75f8f`](https://github.com/aio-final-2team/FinalProject_2Team/commit/bf75f8f), [`1d2c228`](https://github.com/aio-final-2team/FinalProject_2Team/commit/1d2c228) |
 | **초안 실패 뒤 처리 — 알림장.** 작업 전체가 실패하면 `draft_status = failed`와 `error`로 알리고, 아이 한 명만 실패하면 그 아이에게만 확인 항목 `draft_failed`를 단다. 어느 쪽이든 반 발송은 막힌다. 다시 만들기까지의 복구 이력은 DB 설계서 2.6에 있다 | [3.19.1](#3191-접수부터-결과-조회까지-한-번에-따라가기), [3.26](#326-알림장-다시-만들기--post-apiv1daily-notesdraftsinput_idregenerate), DB 설계서 [2.6](DB_스키마_설계서.md#26-알림장알림평가) | `api/test_daily_notes.py::test_failed_writer_job_is_queryable_without_partial_notes`, `db/test_daily_notes_runner.py::test_one_child_failure_keeps_other_children_and_blocks_batch`, `db/test_daily_note_recovery.py::test_timeout_then_regenerate_is_one_recovered_incident_with_times`, `db/test_daily_note_recovery.py::test_failed_retry_is_handed_off_then_partial_template_is_fallback` | [`c80ee67`](https://github.com/aio-final-2team/FinalProject_2Team/commit/c80ee67), [`bf75f8f`](https://github.com/aio-final-2team/FinalProject_2Team/commit/bf75f8f) |
 | **초안 실패 뒤 처리 — 요청 처리 3분 마감.** 3분이 지나면 초안 없는 사람 카드로 넘기고(`ai_timeout`), 처리 중에 예외가 나면 `ai_failed`로 넘긴다. 코드 규칙으로 위험·주제를 다시 저장하고 유효한 담임에게 배정한다. 긴급·판단 필요면 원장 보고와 담임·원장 위험 알림도 남긴다. 모델 응답을 기다리는 동안에는 요청 행 잠금도 DB 연결도 잡지 않는다. 늦게 끝난 결과는 저장 직전에 다시 확인해서, 아무도 손대지 않은 빈 카드일 때만 채우고 그 밖에는 버린다 | [6.1](#61-타임아웃), [6.3](#63-202로-접수하는-작업의-상태-조회) | `db/test_request_lock_timeout.py::test_answer_models_run_outside_request_row_lock`, `db/test_request_lock_timeout.py::test_ai_timeout_hands_off_empty_card_then_fills_untouched_card_with_late_draft`, `db/test_request_lock_timeout.py::test_timeout_error_raised_by_agent_is_ai_failed` | [`ab58b7c`](https://github.com/aio-final-2team/FinalProject_2Team/commit/ab58b7c) |
 | **초안 실패 뒤 처리 — 거절 뒤 재초안.** 담임이 회신 초안을 거절하면 새 회신 카드에는 초안 문장도 검사 결과도 없다. 그래서 그대로 승인하면 409가 나고, 담임이 직접 쓴 글(`edit_approve`)만 나간다 | [3.3](#33-카드-결정--post-apiv1cardscard_iddecisions) '결정마다 바뀌는 것' | `api/test_cards.py::test_reject_redraft_has_no_text_and_needs_teacher_text` | [`ab58b7c`](https://github.com/aio-final-2team/FinalProject_2Team/commit/ab58b7c) |
@@ -1824,7 +1824,7 @@ Post는 id·lane(class/org)·classroom_id(org 칸은 null)·author_id·body·sta
 
 사진은 가상 자료만 쓴다. 형식은 확장자나 전송 MIME이 아니라 첫 바이트로 jpeg·png·webp인지 검사하고, 장당 5MiB(5,242,880바이트)까지 받는다. 칸 권한은 몸통을 읽기 전에 검사한다. Content-Length와 읽는 동안 쌓인 크기는 10장×5MiB + 1MiB(51MiB)까지 허용하고, 파일이 10개를 넘거나 일반 필드가 2개를 넘으면 422다. 파일은 MEDIA_DIR에 UUID 이름으로 저장하고, DB에는 경로·형식·크기·sha256만 둔다. 생성에 실패하면 이미 저장한 파일도 정리한다. mock은 MEDIA_DIR/mock 아래를 쓰며, 초기화할 때 그 폴더만 비우고 DB 파일은 그대로 둔다.
 
-원장은 원 칸 글만 hidden으로 숨길 수 있다. 숨긴 글·사진은 모든 일반 조회와 파일에서 404이고 목록에서도 빠진다. 같은 기관 작성자는 반 이동이나 퇴소로 칸 권한을 잃어도 숨긴 글까지 삭제할 수 있다. 삭제할 때는 deleted_at과 이력을 먼저 커밋한 뒤 사진 파일을 디스크에서 지운다. 커밋에 실패하면 글·사진·파일을 보존한다. 데모 본원은 두 모드가 같은 UUID로 반 글 2개, 원 글 3개, 가상 아이 JPEG 5장을 쓴다. 원 글 중 1개는 동네 공개이며, 같은 동네 가상 이웃 원에는 공개 글 2개가 있다(3.47).
+원장은 원 칸 글만 hidden으로 숨길 수 있다. 숨긴 글·사진은 모든 일반 조회와 파일에서 404이고 목록에서도 빠진다. 같은 기관 작성자는 반 이동이나 퇴소로 칸 권한을 잃어도 숨긴 글까지 삭제할 수 있다. 삭제할 때는 deleted_at과 이력을 먼저 커밋한 뒤 사진 파일을 디스크에서 지운다. 같은 커밋에서 글 본문을 '(지운 글)'로 바꾸고 그 글의 댓글 본문·좋아요·아이 표시·사진 행을 지운다. 사진 행이 지워지면 그 사진에서 찾은 얼굴 행과 그 얼굴로 만든 학습 자료도 함께 지워진다(누가 언제 지웠는지만 남는다). 커밋에 실패하면 글·사진·파일을 보존한다. 데모 본원은 두 모드가 같은 UUID로 반 글 2개, 원 글 3개, 가상 아이 JPEG 5장을 쓴다. 원 글 중 1개는 동네 공개이며, 같은 동네 가상 이웃 원에는 공개 글 2개가 있다(3.47).
 
 ### 3.30 [제안] 보낸 알림장 정정 — `POST /api/v1/daily-notes/{note_id}/correct`
 
@@ -1925,7 +1925,7 @@ GET `/api/v1/me`와 로그인 응답의 user.consents_complete도 같은 판·�
 | ⑤ 검증·권한 | 읽기·등록은 현재 그 반 담임, 같은 기관 원장은 읽기만 한다. 삭제는 같은 기관 작성 교사 또는 현재 그 반 담임만 한다. 보호자는 403, 원장의 쓰기도 403이다. 다른 기관·반·아이, 없는 대상은 404로 거부하고 permission_denied를 남긴다. 아이는 지정 반에 속해야 한다. |
 | ⑥ 정상 응답 | GET 200 `{items:[{id,classroom_id,child_id,note_date,body,author_id,created_at}]}`, child_id·created_at·id 오름차순이다. POST 201은 같은 기록 객체, DELETE 204는 본문이 없다. |
 | ⑦ 오류 응답 | 401 UNAUTHENTICATED, 403 FORBIDDEN_ROLE, 404 NOT_FOUND, UUID·날짜·글 길이·허용되지 않은 본문 키는 422 VALIDATION_FAILED. |
-| ⑧ 실행 규칙 | 삭제는 deleted_at만 채우며 다시 삭제하면 404다. 조회와 초안 입력에서 삭제 기록을 뺀다. 초안 만들기·다시 만들기는 같은 원·반·날짜의 기록을 아이별 시간순으로 줄바꿈해 합친다. child_memos에 명시한 아이는 그 메모가 우선해요. 공백뿐인 메모는 빈 글로 보고 422로 거절해요. 메모를 생략한 아이는 서버의 관찰 기록을 사용해요. API 22의 요청·응답 칸은 그대로다. |
+| ⑧ 실행 규칙 | 삭제는 deleted_at을 채우고 본문(body)을 비우며 다시 삭제하면 404다. 조회와 초안 입력에서 삭제 기록을 뺀다. 초안 만들기·다시 만들기는 같은 원·반·날짜의 기록을 아이별 시간순으로 줄바꿈해 합친다. child_memos에 명시한 아이는 그 메모가 우선해요. 공백뿐인 메모는 빈 글로 보고 422로 거절해요. 메모를 생략한 아이는 서버의 관찰 기록을 사용해요. API 22의 요청·응답 칸은 그대로다. |
 
 0018 표·활성 기록 부분 인덱스를 사용한다. 데모 적재 시 별빛반 아이마다 최초 적재일의 오늘·어제 가상 관찰 두 줄을 넣고 재실행 때 날짜·삭제 표시를 보존한다.
 
@@ -2285,7 +2285,7 @@ content의 다섯 칸은 모두 필수이며, 정해진 칸 밖의 값은 받지
 | ⑤ 검증·권한 | 예약 담임 본인만 가능해요. 보호자·원장·다른 교사는 같은 원이어도 403과 거부 이력을 받아요. draft만 편집할 수 있어요. |
 | ⑥ 정상 응답 | 200 + 3.44의 상담 기록 응답. 편집은 draft를 유지하고 확정하면 confirmed와 confirmed_by·confirmed_at을 남겨요. |
 | ⑦ 오류 응답 | 401 UNAUTHENTICATED, 403 FORBIDDEN_ROLE, 다른 원·예약/기록 없음은 404 NOT_FOUND, draft 이외 편집은 409 INVALID_TRANSITION, UUID·본문 형식 오류는 422 VALIDATION_FAILED예요. 확정 뒤 음성 삭제 실패는 500 INTERNAL_ERROR예요. |
-| ⑧ 실행 규칙 | ai_original은 보존하고 content만 바꿔요. 확정을 먼저 커밋한 뒤 원본 음성을 지우고 내부 audio_path를 비워요. 삭제 실패 시 확정 기록과 경로를 보존해요. 같은 content·confirm=true로 재요청하면 삭제를 다시 시도하고 최초 확인자·시각을 유지해요. 확정 내용을 바꾸거나 업로드로 덮는 것은 안 돼요. |
+| ⑧ 실행 규칙 | ai_original은 보존하고 content만 바꿔요. 확정을 먼저 커밋한 뒤 원본 음성을 지우고 내부 audio_path를 비워요. 삭제 실패 시 확정 기록과 경로를 보존해요. 확정하지 않은 상담 기록(pending·processing·draft·failed)은 올린 지 7일이 지나면 주기 점검이 음성 파일·받아쓴 글·초안을 행째 지워요. 그 뒤 81은 404이고 80으로 다시 올릴 수 있어요. 같은 content·confirm=true로 재요청하면 삭제를 다시 시도하고 최초 확인자·시각을 유지해요. 확정 내용을 바꾸거나 업로드로 덮는 것은 안 돼요. |
 
 화면 안내 제안: “실제 녹음은 올릴 수 없어요. 가상 고정 음성만 올려 주세요.”를 업로드 확인 칸 옆에 보여 줘요. 건강 언급은 sensitive_mentions.kind=health로 눈에 띄게 표시하고, 확정 전에 담임이 본문·합의 사항·후속 날짜를 확인하게 해요. 확정 뒤에도 보호자에게 공개하는 경로는 없어요.
 
@@ -2392,7 +2392,7 @@ Authorization: Bearer <그 아이 보호자 토큰>
 | ⑤ 검증·권한 | 읽기·쓰기·삭제 모두 3.49와 같은 현재 글 권한을 먼저 검사한다. 삭제는 댓글 작성자 본인 또는 글이 속한 원의 원장만 허용한다. 다른 사람은 403이며 다른 원 원장은 404다. |
 | ⑥ 정상 응답 | POST 201 `{comment}`, GET 200 `{items,total,page,size}`, DELETE 204. Comment는 id·post_id·body·created_at·author_label·can_delete다. 읽는 사람과 댓글 작성자가 같은 원이면 display_name, 다른 원이면 원 이름 학부모를 준다. 작성자 ID는 응답에 넣지 않는다. |
 | ⑦ 오류 응답 | 401 UNAUTHENTICATED, 칸·삭제 권한 거부는 403 FORBIDDEN, 없는/지운 댓글·숨김/삭제 글·다른 원 접근 거부는 404 NOT_FOUND, 본문·UUID·목록 인자 오류는 422 VALIDATION_FAILED. |
-| ⑧ 저장·이력 | 0027의 feed_comments에 댓글 쓴 사람의 원·글·작성자·본문·시각을 저장하고 deleted_at으로 소프트 삭제한다. 목록·comment_count는 지운 댓글을 뺀다. feed_comment_created·feed_comment_deleted 이력은 글·댓글 ID와 trace_id만 담는다. 글쓴이에게 기존 notifications 저장 방식으로 kind=feed_comment·subject_type=feed_post·subject_id=글 ID 알림을 한 번 저장하며 자기 댓글은 제외한다. 알림에는 댓글 본문·이름을 넣지 않고 기존 알림 시간 설정을 따른다. |
+| ⑧ 저장·이력 | 0027의 feed_comments에 댓글 쓴 사람의 원·글·작성자·본문·시각을 저장하고, 삭제하면 deleted_at을 채우고 본문을 '(지운 글)'로 바꾼다. 목록·comment_count는 지운 댓글을 뺀다. feed_comment_created·feed_comment_deleted 이력은 글·댓글 ID와 trace_id만 담는다. 글쓴이에게 기존 notifications 저장 방식으로 kind=feed_comment·subject_type=feed_post·subject_id=글 ID 알림을 한 번 저장하며 자기 댓글은 제외한다. 알림에는 댓글 본문·이름을 넣지 않고 기존 알림 시간 설정을 따른다. |
 
 QA 원 초기화는 새 두 표를 글·사용자보다 먼저 지운다. 글을 실제 삭제할 때 다른 원 사람의 반응도 FK로 함께 지운다. 퇴소는 기존처럼 보호자 연결을 끝내며, 다른 아이 연결이 없으면 다음 요청부터 반응도 닫힌다. 좋아요·댓글 기록은 유지하고 계정을 비활성화하지 않는 기존 퇴소 방식을 따른다.
 
@@ -2425,7 +2425,7 @@ QA 원 초기화는 새 두 표를 글·사용자보다 먼저 지운다. 글을
 | 확인이 필요한 얼굴 | review[] | photo_id와 Face. decision=ambiguous인 얼굴만이며 후보 최대 3명의 child_id·percent를 준다 |
 | 아이가 표시되지 않은 사진 | unclassified: UUID[] | 붙은 아이도 애매한 얼굴도 없는 사진. 얼굴 없음·모름·off가 여기에 들어간다 |
 
-ClassPhoto에는 id·classroom_id·taken_on·status·media_type·size_bytes·blur_score·file_url이 있다. 얼굴 Face는 id·box([x1,y1,x2,y2], 원본 픽셀)·det·decision(auto/ambiguous/unknown)·child_id·candidates·decided_by·decided_at이다. blur_score와 결정자·결정 시각은 null일 수 있다. 자동과 사람이 확인한 얼굴은 decision=auto가 같고, decided_by·decided_at으로 사람 확인을 구분한다. 93·97 응답에는 얼굴·후보·특징값·저장 경로를 싣지 않는다. 파일 메타데이터와 실제 응답 Content-Type·Content-Length는 메타데이터를 지운 저장본의 형식·크기와 같다.
+ClassPhoto에는 id·classroom_id·taken_on·status·media_type·size_bytes·blur_score·file_url이 있다. 얼굴 Face는 id·box([x1,y1,x2,y2], 원본 픽셀)·det·decision(auto/ambiguous/unknown)·child_id·candidates·decided_by·decided_at이다. blur_score와 결정자·결정 시각은 null일 수 있다. 자동과 사람이 확인한 얼굴은 decision=auto가 같고, decided_by·decided_at으로 사람 확인을 구분한다. 93·97 응답에는 얼굴·후보·특징값·저장 경로를 싣지 않는다. 얼굴 특징값은 현재 판 child_face 동의가 있는 아이로 정해진 얼굴에만 저장한다. 후보만 있는 얼굴(ambiguous)과 모르는 얼굴(unknown)은 견줘 보기만 하고 특징값을 저장하지 않는다. 교사가 그런 얼굴을 아이로 정하면(96) 서버가 사진에서 그 자리의 얼굴만 다시 읽어 저장하고, 정한 것을 풀면 지운다. 퇴소·탈퇴·동의 철회로 지운 얼굴은 다시 읽지 않고 409 INVALID_TRANSITION이다. 파일 메타데이터와 실제 응답 Content-Type·Content-Length는 메타데이터를 지운 저장본의 형식·크기와 같다.
 
 자동 판정은 확률 0.4 이상 **그리고** 1등 아이 자신의 얼굴 모음과 최대 코사인 0.5 이상이다. 확률은 넘는데 코사인이 모자라면 애매로, 그 외에는 원 얼굴 모음 최대 코사인 0.25 이상일 때 애매로 보낸다. 나머지는 모름이다. 확률이 높은 얼굴부터 한 사진의 아이를 한 번만 붙인다. 후보는 반·동의로 제한하되 확률을 다시 정규화하지 않으며, %는 반올림한 분류 확률이다. 실제 정답 확률을 보장하지 않는다. [평가 기록](../../data/evaluation/photos/2026-11-30_원별_얼굴_찾기.md)의 확인 1장 조건은 오부착 4개가 있는 알려진 값이라 공개할 때 자동 표시도 확인한다.
 
@@ -2469,8 +2469,8 @@ Content-Type: application/json
 | ④ 요청 본문 | 99는 없다. 100은 {confirmed:true} 또는 {confirmed:false}이며 필수다 |
 | ⑤ 검증·권한 | 피드 칸·사진 권한을 먼저 통과해야 한다. 99는 현재 동의가 있고 본인 아이가 현재 1등 후보인 얼굴만 준다. 그 밖의 가정·허용된 원 피드 교직원에게는 []다. 100은 현재 1등 후보 아이의 보호자만 가능하며 동의·보호자 연결을 다시 검사한다 |
 | ⑥ 정상 응답 | 둘 다 200 배열 [{face_id,box,child_id,percent},...]이다. 100은 처리 후 본인에게 남은 확인 목록을 돌려준다. 다른 후보 아이 목록·특징값은 보내지 않는다 |
-| ⑦ 오류 응답 | 401 UNAUTHENTICATED, 교직원 확인 403 FORBIDDEN_ROLE, 다른 가정·후보 아님·이미 처리함·동의 없음은 403 FORBIDDEN. 칸 접근 불가도 403이다. 다른 원·없는 사진/얼굴·숨김·삭제·사진 범위 밖은 404 NOT_FOUND. true인데 이미 사진에 붙은 아이·지운 특징값은 409 INVALID_TRANSITION. UUID·본문 오류는 422 VALIDATION_FAILED |
-| ⑧ 실행 규칙 | true는 feed_photo_children 태그와 face_gallery의 confirmed 자료를 함께 넣고 원 캐시를 비운다. false는 현재 후보만 지우며 다음 후보에게 알린다. 둘 다 feed_face_decided 이력을 남긴다. 같은 얼굴을 다시 확인해 중복 태그·학습 자료를 만들 수 없다 |
+| ⑦ 오류 응답 | 401 UNAUTHENTICATED, 교직원 확인 403 FORBIDDEN_ROLE, 다른 가정·후보 아님·이미 처리함·동의 없음은 403 FORBIDDEN. 칸 접근 불가도 403이다. 다른 원·없는 사진/얼굴·숨김·삭제·사진 범위 밖은 404 NOT_FOUND. true인데 이미 사진에 붙은 아이이거나 얼굴 특징값을 다시 읽을 수 없으면 409 INVALID_TRANSITION. UUID·본문 오류는 422 VALIDATION_FAILED |
+| ⑧ 실행 규칙 | true는 사진에서 해당 얼굴의 특징값을 다시 읽어 feed_photo_children 태그와 face_gallery의 confirmed 자료를 함께 넣고 원 캐시를 비운다. false는 현재 후보만 지우며 다음 후보에게 알린다. 둘 다 feed_face_decided 이력을 남긴다. 같은 얼굴을 다시 확인해 중복 태그·학습 자료를 만들 수 없다 |
 
 알림은 기존 목록 API 10에서 kind=photo_face_candidate, title="혹시 우리 아이인가요?", subject_type=feed_photo, subject_id=사진 UUID로 온다. 현재 1등 후보 아이의 보호자들에게만 저장하며 기존 알림 노출 시각·읽음 규칙을 따른다. 알림을 열면 99로 현재 목록을 다시 받고 47의 인증 파일 위에 box 위치를 표시한다. 확인 뒤 피드·내 아이 앨범을 다시 조회한다. 자동 태그·원본 파일 제공은 3.29를 따른다.
 
@@ -2740,7 +2740,7 @@ Content-Type: application/json
 | ⑤ 검증·권한 | 어느 원에서든 이 계정이 유일한 활성 원장이면 전부 거절해요. 계정 없는 시연 소속도 거절해요. |
 | ⑥ 정상 응답 | 204, 본문 없음. 이전 계정·소속 토큰으로는 다시 접근할 수 없어요. |
 | ⑦ 오류 응답 | 401 `UNAUTHENTICATED`(토큰·틀린 비밀번호), 409 `LAST_DIRECTOR`·`DEMO_ACCOUNT`, 422 `PASSWORD_REQUIRED`(비밀번호 있는 계정이 안 보냄)·`VALIDATION_FAILED`예요. |
-| ⑧ 실행 규칙 | 계정·원·사진 잠금 아래 모든 소속 비활성·token_version 증가, 보호자 관계·소속 동의·대기 연결 요청·번호 확인 기록 삭제, 미사용 관련 초대 취소를 함께 저장해요. 모든 소속이 쓴 피드 글은 삭제 표시와 feed_post_deleted(reason=withdrawn) 이력을 남기고, 글 사진·그 사진의 얼굴/학습 자료·아이 표시·본인 댓글·좋아요·요청한 성장 영상을 지우며 파일은 커밋 뒤 삭제해요. 반 원본 사진(class_photos)·원아 명단·알림장·문의 기록은 원의 기록이라 유지해요. 현재 판 child_face 동의가 있는 활성 보호자가 더 없는 아이는 퇴소 작업의 얼굴 정리 함수로 얼굴·학습 자료를 지워요. 계정은 phone·password_hash·kakao_id·확인 시각을 비우고 이름을 '탈퇴한 사용자'로, is_active=false·deleted_at을 채우며 계정 판도 올려요. 소속별 member_withdrawn 이력을 남겨요. 실패 시 DB·mock 변경은 모두 되돌리고 파일은 보존해요. |
+| ⑧ 실행 규칙 | 계정·원·사진 잠금 아래 모든 소속 비활성·token_version 증가, 보호자 관계·소속 동의·대기 연결 요청·번호 확인 기록 삭제, 미사용 관련 초대 취소를 함께 저장해요. 모든 소속이 쓴 피드 글은 삭제 표시와 feed_post_deleted(reason=withdrawn) 이력을 남기고, 글 사진·그 사진의 얼굴/학습 자료·아이 표시·본인 댓글·좋아요·요청한 성장 영상을 지우며 파일은 커밋 뒤 삭제해요. 모든 소속의 기억(memories)은 내용을 비워 삭제 표시하고, 내 응대 규칙(memory_rules)은 지우며, 규칙 제안 카드에 적힌 규칙 글도 비워요. 반 원본 사진(class_photos)·원아 명단·알림장·문의 기록은 원의 기록이라 유지해요. 현재 판 child_face 동의가 있는 활성 보호자가 더 없는 아이는 퇴소 작업의 얼굴 정리 함수로 얼굴·학습 자료를 지워요. 계정은 phone·password_hash·kakao_id·확인 시각을 비우고 이름을 '탈퇴한 사용자'로, is_active=false·deleted_at을 채우며 계정 판도 올려요. 소속별 member_withdrawn 이력을 남겨요. 실패 시 DB·mock 변경은 모두 되돌리고 파일은 보존해요. |
 
 ### 3.65 알림장 활동 글 제안 — API 136
 
@@ -3514,4 +3514,5 @@ MVP 설정값은 서버 설정(`.env`)으로 관리한다. `.env.example`에는 
 | v0.22.10 | 2026-12-08 | #494 후속: 아이 줄에 사진 출처 `photo`·`photo_id`를 허용해요. 자료 찾기는 `NOTE_GATHER` 기본 꺼짐이며 같은 입력의 활동에 연결된 아이별 사진 메타데이터만 읽어요. | 태웅 |
 | v0.22.11 | 2026-12-09 | [제안] 글이 빈 답장 카드에도 사정이 항상 같이 감(5.7): 근거 없음·충돌이면 `check_result.issues[].problem`에 코드가 확인한 사실(`자료에서 근거를 찾지 못했어요.`·`자료끼리 내용이 달라요.`), AI가 답을 내지 못한 카드(검색·작성 오류, 3분 초과·실행 오류·카드 누락)도 코드가 아는 사실 한 줄이 들어감. 작성 AI가 담임에게 쓴 설명은 검사를 거치지 않은 글이라 `check_result`가 아니라 `draft.teacher_note`(선택)로 따로 가고, 화면은 검사 AI 지적과 구분해 'AI 메모(확인 전)'로 보여 줌. 근거가 없을 때 AI의 솔직한 답은 검사 AI를 통과한 경우에만 `draft.text`에 실림(`passed=false` 유지). 새 글 재초안은 옛 메모를 새 메모로 바꾸고, 글 없이 끝나면 다른 초안 칸과 판은 그대로 두고 `check_result`와 메모만 바꿈. 응답 모양 변화는 `draft`(자유 객체)의 선택 칸 하나뿐이고 OpenAPI·DB는 그대로(v0.22.10은 열린 PR #499가 씀) | 태웅 |
 | v0.22.12 | 2026-12-11 | 거절 이유로 규칙을 제안할 때 최근 90일 안의 거절만 센다(`REJECTION_RULE_WINDOW_DAYS`). 90일이 지난 거절 기억은 목록에 남지만 셈에서 빠진다. 영민 메모리 조사 7장 4번 결정. | 태웅 |
+| v0.22.13 | 2026-12-14 | 지운 것이 남지 않게 함(개인정보 보호법 제21조·제23조·제37조 대조, [법령 대조](../Step5/개인정보_법령_대조.md)). 응답 모양은 그대로. 피드 글 삭제는 본문·댓글 본문·좋아요·사진 행과 그 사진의 얼굴·학습 자료까지 지움(3.29). 댓글·관찰 기록 삭제는 본문도 비움(3.50·3.33의 실행 규칙). 얼굴 특징값은 동의한 아이로 정해진 얼굴에만 저장하고, 교사나 보호자가 확인하면 사진에서 다시 읽음(3.51). 탈퇴는 기억과 내 응대 규칙도 지움(3.64). 확정하지 않은 상담 기록은 7일 뒤 음성·받아쓴 글·초안을 지움(3.44·3.46). 후보만 붙은 얼굴도 특징값을 저장하지 않음, 0034가 배포 전 삭제 표시된 글·댓글·관찰 기록 본문도 비움 | 태웅 |
 | v0.22.15 | 2026-12-14 | 3.51의 반 사진을 같은 원에서 반·촬영일별로 한 장씩 돌아가며 처리한다. 요청과 응답 형식은 그대로다. | 태웅 |
