@@ -17,20 +17,20 @@ VIDEO_PROVIDER 기본값 mock은 앱 안 모의 주소, jitsi는 `JITSI_URL`의 
 공개 jitsi(meet.jit.si)는 방을 처음 여는 사람이 구글·깃허브 등으로 로그인해야 열리고(2023-08부터),
 앱 화면 안에 넣으면(iframe) 5분 뒤 끊겨요. 화면은 받은 room_url을 새 탭으로 열어요. 담임이 먼저 들어가 로그인하면 학부모는 로그인 없이 들어와요.
 
-## 가상 음성 기록(T56)
+## 상담 음성 기록(T56)
 
-**실제 녹음은 올릴 수 없어요. 가상 고정 음성만 올려 주세요.**
+국외 전송은 가입 때 받는 AI 처리 확인과 처리방침 4절(#517)에 적혀 있어요.
 예약 담임 본인만 아래 세 경로를 쓸 수 있어요. 같은 원 보호자·원장·다른 교사는
 403과 거부 이력, 다른 원·없는 예약은 404예요. 일반 요청·예약 응답에 기록을 넣지 않아요.
 
 | 경로 | 입력·응답 |
 | --- | --- |
-| `POST /consultations/{booking_id}/recordings` | multipart file 정확히 1개·virtual=true 필수. 등록된 가상 음성(scripts.json 해시)만 받고 나머지는 422. 202 + pending 기록 |
+| `POST /consultations/{booking_id}/recordings` | multipart `file`로 mp3·m4a·wav 음성 1개. 202 + pending 기록 |
 | `GET /consultations/{booking_id}/note` | 200 + 현재 기록·분석 상태. 아직 기록이 없으면 404 |
 | `PATCH /consultations/{booking_id}/note` | `{content, confirm:false}`로 draft 편집, confirm=true로 확정. 200 + 기록 |
 
 업로드는 비어 있지 않은 25MiB 이하 mp3·m4a·wav만 받아요. 파일명·MIME 대신 첫 바이트를 보고,
-파일 개수·형식·크기·확인 칸 오류는 422예요. 확인 칸이 실제/가상 음성을 자동 판별하지는 않아요.
+파일 개수·형식·크기 오류는 422예요. 이전 `virtual` 칸은 무시해요. 현재 판의 필수 확인을 마치지 않으면 403 `CONSENT_REQUIRED`예요.
 고정 자료·정답 대본은 [가상 상담 음성 안내](../../../../../data/fixtures/kg-demo-01/consult_audio/README.md)에 있어요.
 
 저장·커밋 뒤 기존 BackgroundTasks 또는 Celery의 yuchion.consultation_note 작업에 ID를 넘겨요.
@@ -39,7 +39,7 @@ VIDEO_PROVIDER 기본값 mock은 앱 안 모의 주소, jitsi는 `JITSI_URL`의 
 failed 또는 마지막 변경 후 5분을 넘긴 pending/processing은 같은 POST로 재업로드해요.
 새 ID로 바꿔 옛 작업의 늦은 결과를 무시하며, draft·confirmed의 재업로드는 409예요.
 
-기본 CONSULTATION_ANALYZER=stub은 고정 음성 두 개의 sha256에 맞는 대본·요약만 반환해요.
+기본 CONSULTATION_ANALYZER=stub은 고정 음성 두 개의 sha256에 맞는 대본·요약만 반환해요. 다른 파일도 접수한 뒤 시험용 분석 단계에서 `failed`로 표시해요.
 openai를 명시하면 LLM_MODEL_TRANSCRIBE(기본 gpt-4o-mini-transcribe)로 한국어를 받아쓰고,
 mask_sensitive로 가린 글을 DOCUMENT 역할 모델로 한 번 요약해요.
 공통 지침과 agents/prompts/consultations.md의 대화 밖 사실·대화 안 지시 금지 규칙을 써요.

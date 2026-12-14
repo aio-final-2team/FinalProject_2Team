@@ -234,12 +234,19 @@ def test_note_activity_suggest_mock_is_deterministic_and_audits_only_counts(clie
         "photo_count": count, "activity_count": len(rows), "provider": "mock"} for event in events)
 
 
+@pytest.fixture(autouse=True)
+def activity_login_backend(note_backend, monkeypatch):
+    if note_backend == "db":
+        from app.modules.accounts import accounts
+        from app.modules.consents import consents
+    else:
+        from app.mock import accounts, consents
+    monkeypatch.setattr(backend, "accounts", accounts)
+    monkeypatch.setattr(backend, "consents", consents)
+
+
 @pytest.fixture
 def consent_suggest_env(suggest_env, monkeypatch):
-    from app.mock import consents as mock_consents
-    from app.modules.consents import consents as db_consents
-
-    monkeypatch.setattr(backend, "consents", db_consents if suggest_env == "db" else mock_consents)
     monkeypatch.setenv("PHOTO_ACTIVITY_PROVIDER", "openai")
     calls = []
     monkeypatch.setattr(rules, "bounded_openai", lambda payload, photos: calls.append(payload) or
@@ -311,17 +318,15 @@ def test_note_activity_suggest_other_org_and_missing_class_return_404(client, di
         err(suggest(client, director, [str(uuid4())], classroom_id=classroom), 404, "NOT_FOUND")
 
 
-def test_note_activity_suggest_real_org_rejected_before_provider_or_file_read(client, teacher, suggest_env, monkeypatch):
+def test_note_activity_suggest_real_org(client, teacher, suggest_env):
     if suggest_env == "mock":
         store.state().organizations[seed.ORG]["is_virtual"] = False
     else:
         with transaction() as connection:
             connection.execute(text("UPDATE organizations SET is_virtual=false WHERE id=:id"), {"id": seed.ORG})
-    monkeypatch.setattr(rules, "suggest", lambda *args: pytest.fail("[TEST] 실제 원에서 공급자를 부르면 안 돼요"))
-    response = suggest(client, teacher, [str(uuid4())])
-    err(response, 403, "PHOTO_AI_VIRTUAL_ONLY")
-    assert response.json()["error"]["message"] == "실제 원 사진은 아직 AI로 보내지 않아요."
-    assert suggestion_events(suggest_env) == []
+    response = suggest(client, teacher, [suggest_photo(suggest_env)])
+    assert response.status_code == 200, response.text
+    assert response.json()["activities"] and len(suggestion_events(suggest_env)) == 1
 
 
 @pytest.mark.parametrize("kind", ["other_class", "other_date", "other_org", "blurry", "processing", "removed", "missing"])

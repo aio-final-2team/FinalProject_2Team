@@ -114,11 +114,9 @@ class ActivitySuggestions(BaseModel):
     unused_photo_ids: list[UUID]
 
 
-def suggest_access(role, homeroom, is_virtual):
+def suggest_access(role, homeroom):
     if role != "director" and (role != "teacher" or not homeroom):
         raise ApiError(403, "FORBIDDEN_ROLE")
-    if not is_virtual:
-        raise ApiError(403, "PHOTO_AI_VIRTUAL_ONLY", "실제 원 사진은 아직 AI로 보내지 않아요.")
 
 
 def validate_suggest_photos(body, photos, org_id, classroom_id):

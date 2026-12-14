@@ -1,4 +1,4 @@
-"""가상 음성 초안도 예약 담임만 다루고, 중복 작업은 한 번만 시작해요."""
+"""상담 음성 초안은 예약 담임만 다루고, 중복 작업은 한 번만 시작해요."""
 
 from contextlib import contextmanager
 from copy import deepcopy
