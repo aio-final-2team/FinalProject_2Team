@@ -4,7 +4,7 @@
 | --- | --- |
 | 작업 | T09 데이터베이스 스키마 설계서 (#166) |
 | 작성 · 검토 | 태웅 · 영민 |
-| 판 | v0.38 · 2026-12-12 (판마다 바뀐 내용은 맨 끝 변경 이력에 있다) |
+| 판 | v0.39 · 2026-12-14 (판마다 바뀐 내용은 맨 끝 변경 이력에 있다) |
 | 2차 검토 링크 | `develop` 브랜치의 [DB 스키마 설계서](https://github.com/aio-final-2team/FinalProject_2Team/blob/develop/Docs/Step2/DB_스키마_설계서.md) |
 | 시연 코드 기준 커밋 | 레포 [README](../../README.md#2차-검토-문서)의 '시연 코드 기준 커밋' 한 줄을 본다(11/24 밤 기준 develop `641591f`, 흐름 고치기 #338까지 팀 서버에 배포). 팀 서버를 다시 배포하면 README 그 한 줄만 고친다 |
 | 대상 DB | PostgreSQL 16 + pgvector 0.8 (`compose.yaml`의 `pgvector/pgvector:pg16`). Supabase를 쓰지 않는 이유는 5.1에 있다 |
@@ -1604,7 +1604,7 @@ QA 초기화의 DELETE_ORDER는 feed_likes·feed_comments를 feed_posts·users�
 
 **기억.** `memories`는 개인의 거절 이유·선호·말투와 아이 돌봄 메모를 담는다. 돌봄 메모는 보호자 확인 뒤에만 작성에 쓴다. 담임이 지우면(API 3.25) 내용(`content`)과 구조화 값(`structured`)을 그 자리에서 비우고 지운 시각만 남긴다. 그 반 아이 이름은 저장할 때부터 가린다. 돌봄 메모는 `child_id`로, 담임 기억은 `source_card_id`의 요청 아이로 연결한다. 퇴소 관리 작업도 위 4번에서 같은 방식으로 비운다. 내용은 비우고 `deleted_at`은 채운다.
 
-**지우면 무엇이 남나(0034, 2026-12-12).** 지운 것은 '누가 언제 지웠는지'만 남기고 내용은 남기지 않는다(개인정보 보호법 제21조: 다시 살릴 수 없게 파기).
+**지우면 무엇이 남나(0034, 2026-12-14).** 지운 것은 '누가 언제 지웠는지'만 남기고 내용은 남기지 않는다(개인정보 보호법 제21조: 다시 살릴 수 없게 파기).
 
 | 지우는 일 | 남는 것 | 지워지는 것 |
 | --- | --- | --- |
@@ -1614,9 +1614,9 @@ QA 초기화의 DELETE_ORDER는 feed_likes·feed_comments를 feed_posts·users�
 | 탈퇴 | 원의 기록(알림장·요청·반 사진), 비운 계정 행 | 위 피드 자료에 더해 기억(`memories`는 내용 비움)·내 응대 규칙(`memory_rules` 행 삭제)·규칙 제안 카드의 규칙 글 |
 | 상담 기록을 확정하지 않고 7일 | 없음 | `consultation_notes` 행(받아쓴 글·초안)과 음성 파일. 주기 점검의 `consultation_drafts` 단계가 한 번에 200건까지 지운다 |
 
-얼굴 특징값(`class_photo_faces.embedding`)은 현재 판 `child_face` 동의가 있는 아이로 정했거나 그 아이들이 후보로 남은 얼굴에만 둔다. 누구인지 모르는 얼굴(아이도 후보도 없음)은 견줘 보기만 하고 NULL로 저장한다. 교사가 그 얼굴을 아이로 정하면 사진 파일에서 그 자리의 얼굴만 다시 읽어 채우고, 정한 것을 풀면 다시 NULL로 돌린다. 퇴소·탈퇴·동의 철회로 비운 얼굴(`decided_by`는 NULL이고 `decided_at`만 있음)은 다시 읽지 않는다. 0034는 그전에 쌓인 '아이도 후보도 없는 얼굴'의 특징값을 한 번 비운다.
+얼굴 특징값(`class_photo_faces.embedding`)은 현재 판 `child_face` 동의가 있는 아이로 정해진 얼굴에만 둔다. 후보만 있는 얼굴과 모르는 얼굴은 견줘 보기만 하고 특징값은 NULL로 저장한다. 교사나 보호자가 그 얼굴을 아이로 정하면 사진 파일에서 그 자리의 얼굴만 다시 읽어 채우고, 정한 것을 풀면 다시 NULL로 돌린다. 퇴소·탈퇴·동의 철회로 비운 얼굴(`decided_by`는 NULL이고 `decided_at`만 있음)은 다시 읽지 않는다. 0034는 `child_id IS NULL`인 얼굴의 특징값을 비우고, 배포 전에 삭제 표시된 글·댓글·관찰 기록도 위 표와 같이 정리한다. DB만 변경하며 남은 사진 파일은 고아 파일 점검으로 지운다. 되돌려도 삭제한 자료는 복구되지 않는다.
 
-**파일 삭제가 실패할 때.** 글을 지우면 먼저 `feed_posts.deleted_at`과 `feed_post_deleted` 이력을 한 트랜잭션으로 커밋한다. 커밋되는 순간부터 API는 그 글과 사진을 어디에서도 돌려주지 않고, 파일은 그다음에 지운다. 파일 삭제가 실패해도 응답은 204다. 파일은 그대로 남고 `feed_photo_delete_failed photo_id=…` 경고 로그만 찍힌다(`test_feed.py::test_disk_delete_failure_leaves_only_orphan_file_after_commit`). 남은 파일은 `python -m app.maintenance.media_sweep`으로 정리한다. 고아 파일은 `MEDIA_DIR` 바로 아래에 있지만, 지우지 않은 글(`deleted_at IS NULL`)의 `feed_photos.storage_path` 어디에도 나오지 않는 파일이다. 하위 폴더는 `profiles/`(아이 프로필, `children.profile_photo_path`와 대조)와 `videos/`(성장 영상, `growth_videos.storage_path`와 대조)만 본다. 탈퇴·만료로 영상 행을 지웠거나 경로를 비웠는데 파일 삭제가 실패한 영상도 여기서 찾는다. 모의 모드의 `mock/`, 급식 사진 `meals/`는 보지 않고, 링크도 건너뛴다(`test_maintenance.py::test_sweep_lists_only_orphans_and_deletes_them_only_with_apply`). 10분 안의 파일은 아직 올리는 중일 수 있어서 함께 건너뛴다. 그냥 돌리면 목록만 출력하고, `--apply`를 붙여야 지운다. 지울 경로가 `MEDIA_DIR` 밖을 가리키면 지우지 않고 거부한다(`test_maintenance.py::test_sweep_lists_only_orphans_and_deletes_them_only_with_apply`, `test_paths_outside_media_dir_are_refused`). 지운 글의 `feed_photos`·`feed_photo_children` 행은 DB에 남지만 API가 읽지 않는다.
+**파일 삭제가 실패할 때.** 글을 지우면 먼저 `feed_posts.deleted_at`과 `feed_post_deleted` 이력을 한 트랜잭션으로 커밋한다. 커밋되는 순간부터 API는 그 글과 사진을 어디에서도 돌려주지 않고, 파일은 그다음에 지운다. 파일 삭제가 실패해도 응답은 204다. 파일은 그대로 남고 `feed_photo_delete_failed photo_id=…` 경고 로그만 찍힌다(`test_feed.py::test_disk_delete_failure_leaves_only_orphan_file_after_commit`). 남은 파일은 `python -m app.maintenance.media_sweep`으로 정리한다. 고아 파일은 `MEDIA_DIR` 바로 아래에 있지만, 지우지 않은 글(`deleted_at IS NULL`)의 `feed_photos.storage_path` 어디에도 나오지 않는 파일이다. 하위 폴더는 `profiles/`(아이 프로필, `children.profile_photo_path`와 대조)와 `videos/`(성장 영상, `growth_videos.storage_path`와 대조)만 본다. 탈퇴·만료로 영상 행을 지웠거나 경로를 비웠는데 파일 삭제가 실패한 영상도 여기서 찾는다. 모의 모드의 `mock/`, 급식 사진 `meals/`는 보지 않고, 링크도 건너뛴다(`test_maintenance.py::test_sweep_lists_only_orphans_and_deletes_them_only_with_apply`). 10분 안의 파일은 아직 올리는 중일 수 있어서 함께 건너뛴다. 그냥 돌리면 목록만 출력하고, `--apply`를 붙여야 지운다. 지울 경로가 `MEDIA_DIR` 밖을 가리키면 지우지 않고 거부한다(`test_maintenance.py::test_sweep_lists_only_orphans_and_deletes_them_only_with_apply`, `test_paths_outside_media_dir_are_refused`).
 
 **백업에서 복원할 때.** 백업은 `infra/backup/backup.sh`로 받고, 결과는 `backups/<UTC 시각>/` 폴더 하나에 모인다. 그 안에는 DB 덤프(`db.sql.gz`)와 사진 볼륨 `media_data`를 묶은 파일(`media.tar.gz`), 그리고 만든 시각과 git 커밋, alembic 판을 적은 `meta.json`이 들어 있다. 덤프에는 백업 시각까지의 상태만 담긴다. 그래서 백업 뒤에 지운 글과 숨긴 글, 지운 기억, 퇴소 처리는 복원하면 되살아난다. 이렇게 되살아난 것은 `python -m app.maintenance.after_restore`로 다시 닫는다. 복원하기 전에 지금 DB에서 `export --since <백업 시각>`으로 백업 뒤의 변경을 뽑아 두었다가, 복원한 DB에 `apply`로 다시 적용하는 방식이다. 변경을 찾으려고 새 이력 종류를 만들지는 않았고, 지금 있는 이력과 행의 삭제 시각을 본다.
 
@@ -1909,6 +1909,7 @@ events.action CHECK에 `note_activities_suggested`를 더해요. 성공 이력 d
 | v0.36 | 2026-12-01 | [제안] 회원가입 0032의 계정·원 명단·번호 확인·초대·보호자 연결 요청과 기존 소속·사업자·생년월일 열, 잠금·토큰·탈퇴·QA 정리·되돌리기를 설명함. 최신 표 56·뷰 2·트리거 2·FK 124·컬럼 516 | 태웅 |
 | v0.37 | 2026-12-01 | Y-183 알림장 사진 0033의 activity_items·배열 CHECK·제안 이력, 활동 글 생성·재생성·검사 근거·발송된 대표 사진 권한·되돌리기를 설명함. 최신 표 56·뷰 2·트리거 2·FK 124·컬럼 517 | 태웅 |
 | v0.38 | 2026-12-12 | 0034: 누구인지 모르는 얼굴의 특징값을 비움(표는 그대로). '사진·기억의 보존과 삭제'에 지우면 남는 것 표를 더하고, 복원 뒤 다시 적용 목록에 지운 댓글·관찰 기록·탈퇴를 넣음. 근거는 [법령 대조](../Step5/개인정보_법령_대조.md) | 태웅 |
+| v0.39 | 2026-12-14 | 0034가 후보만 붙은 얼굴의 특징값과 배포 전 삭제 표시된 글·댓글·관찰 기록 본문을 비우고, 지운 글의 좋아요·사진 태그·사진 행·얼굴·학습 자료도 지움 | 태웅 |
 
 ## 부록. 가이드 제출 전 체크리스트
 

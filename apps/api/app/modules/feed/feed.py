@@ -368,6 +368,13 @@ def review(user, photo_id):
 def confirm(user, photo_id, face_id, confirmed):
     from app.modules.photos import class_photos as engine
     from agents.photos.org_model import forget
+    # 사진은 원 잠금 밖에서 다시 읽고, 잠근 뒤 권한·동의·현재 후보를 다시 확인해요.
+    prepared = None
+    if confirmed:
+        photo = file(user, photo_id)
+        with transaction() as connection:
+            children, consented = engine.context(connection, user.org_id)
+        prepared = feed_ai.confirm(user, photo, face_id, True, children, consented)
     with transaction() as connection:
         engine.lock_org(connection, user.org_id)
         row = connection.execute(text("SELECT post_id FROM feed_photos WHERE id=:id AND org_id=:org"),
@@ -379,7 +386,7 @@ def confirm(user, photo_id, face_id, confirmed):
         if not rules.visible(user, post, photo, children):
             raise ApiError(404, "NOT_FOUND")
         children, consented = engine.context(connection, user.org_id)
-        face = feed_ai.confirm(user, photo, face_id, confirmed, children, consented)
+        face = feed_ai.confirm(user, photo, face_id, confirmed, children, consented, prepared)
         connection.execute(text("""UPDATE class_photo_faces SET child_id=:child_id,decision=:decision,embedding=:embedding,
             candidates=CAST(:candidates AS jsonb),decided_by=:user,decided_at=now() WHERE id=:id AND org_id=:org"""),
             {**face, "candidates": json.dumps(face["candidates"]), "user": user.id, "org": user.org_id})
