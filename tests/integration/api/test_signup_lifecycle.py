@@ -215,12 +215,12 @@ def test_guardian_consent_is_confirmed_by_one_text_message(client, lifecycle_bac
     parent = backend.users.get_user(UUID(member(lifecycle_backend, person["account"]["id"], "parent")))
     backend.consents.agree(parent, consents.required_items("parent"), CONSENT_VERSION)
     assert sent == [(PHONE, CONSENT_CONFIRM_MESSAGE)]
-    # 선택 항목만 나중에 켜면 다시 보내지 않아요.
-    backend.consents.agree(parent, consents.items_for("parent"), CONSENT_VERSION)
+    # 같은 동의를 다시 보내면 새로 저장한 게 없어서 다시 보내지 않아요.
+    backend.consents.agree(parent, consents.required_items("parent"), CONSENT_VERSION)
     assert len(sent) == 1
     notices = [e["detail"].get("guardian_notice") for e in sorted(rows(lifecycle_backend, "events"), key=lambda e: e["id"])
                if e["action"] == "consent_agreed" and e["actor_id"] == parent.id]
-    assert notices == ["sms", None]
+    assert notices == ["sms"]
     # 번호가 없는 시연 계정과 교직원에게는 보내지 않아요.
     for uid in (seed.PARENT, seed.TEACHER):
         user = backend.users.get_user(uid)
@@ -229,7 +229,7 @@ def test_guardian_consent_is_confirmed_by_one_text_message(client, lifecycle_bac
         else:
             with transaction() as connection:
                 connection.execute(text("DELETE FROM user_consents WHERE user_id=:u"), {"u": uid})
-        backend.consents.agree(user, consents.items_for(user.role), CONSENT_VERSION)
+        backend.consents.agree(user, consents.required_items(user.role), CONSENT_VERSION)
     assert len(sent) == 1
 
 
@@ -268,7 +268,7 @@ def test_signup_lifecycle_last_consent_clears_only_faces(client, lifecycle_backe
                     VALUES (:id,:o,:p,'[0,0,1,1]',1,:embedding,'auto',CAST(:candidates AS jsonb),:child)"""),
                     {"id": fid, "o": seed.ORG, "p": photo_id, "embedding": b"x" * 2048,
                      "candidates": json.dumps(candidates), "child": child_id})
-    backend.consents.agree(backend.users.get_user(user_id), consents.items_for("parent"), CONSENT_VERSION)
+    backend.consents.agree(backend.users.get_user(user_id), consents.required_items("parent"), CONSENT_VERSION)
     def photo_metadata():
         return [{k: v for k, v in photo.items() if k != "child_ids"} for photo in rows(lifecycle_backend, "feed_photos")]
     before_photos = photo_metadata()

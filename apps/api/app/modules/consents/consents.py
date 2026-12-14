@@ -1,4 +1,4 @@
-"""[제안] 동의와 이력을 같은 트랜잭션에서 저장해요. 선택 동의는 언제든 끌 수 있어요."""
+"""[제안] 동의와 이력을 같은 트랜잭션에서 저장해요."""
 
 from sqlalchemy import text
 
@@ -34,8 +34,8 @@ def _notify_guardian(connection, user):
 
 
 def agree(user, items, terms_version):
+    chosen = rules.validate(user, items, terms_version)
     with transaction() as connection:
-        chosen = rules.validate(user, items, terms_version, _agreed(connection, user))
         new = [item for item in chosen if connection.scalar(text("""
             INSERT INTO user_consents(org_id,user_id,item,terms_version)
             VALUES (:org,:user,:item,:version) ON CONFLICT DO NOTHING RETURNING id
@@ -43,17 +43,6 @@ def agree(user, items, terms_version):
         if new:
             notice = {"guardian_notice": "sms"} if "child_info" in new and _notify_guardian(connection, user) else {}
             record(connection, user, "consent_agreed", items=chosen, terms_version=terms_version, **notice)
-        return _get(connection, user)
-
-
-def withdraw(user, item):
-    rules.check_withdraw(user, item)
-    with transaction() as connection:
-        removed = connection.scalar(text("""DELETE FROM user_consents
-            WHERE org_id=:org AND user_id=:user AND item=:item AND terms_version=:version RETURNING id"""),
-            {"org": user.org_id, "user": user.id, "item": item, "version": CONSENT_VERSION})
-        if removed is not None:
-            record(connection, user, "consent_withdrawn", item=item, terms_version=CONSENT_VERSION)
         return _get(connection, user)
 
 

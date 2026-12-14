@@ -1,6 +1,7 @@
-"""[제안] 확인·동의 저장·조회·선택 동의 끄기와 반 현황이에요."""
+"""[제안] 확인·동의 저장·조회와 반 현황이에요."""
 
 from datetime import datetime
+from typing import Literal
 from uuid import UUID
 
 from pydantic import ConfigDict
@@ -17,7 +18,7 @@ class ConsentIn(BaseModel):
 class ConsentItem(BaseModel):
     item: str
     label: str
-    required: bool  # false는 선택 동의(동의하지 않아도 가입돼요)
+    required: Literal[True]
     agreed_at: datetime | None
 
 

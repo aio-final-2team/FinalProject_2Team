@@ -648,15 +648,24 @@ def test_neighborhood_sharing_shows_other_class_photos_and_unsharing_hides_them(
 
 
 def neighborhood_consent(mode, user_id, on):
-    """[TEST] 동네 공개 동의를 켜거나 꺼요(시드 보호자는 켜진 채로 시작해요)."""
-    if mode == "db":
-        from app.modules.consents import consents
-    else:
-        from app.mock import consents
-    user = backend.users.get_user(user_id)
-    if on:
-        return consents.agree(user, ["neighborhood_share"], CONSENT_VERSION)
-    return consents.withdraw(user, "neighborhood_share")
+    """[TEST] 지금 약관 판의 동네 공개 동의를 넣거나 빼요(시드 보호자는 넣은 채로 시작해요). 빼면 새 약관에 아직 동의하지 않은 보호자와 같아요."""
+    org = backend.users.get_user(user_id).org_id
+    if mode == "mock":
+        key = (org, user_id, "neighborhood_share", CONSENT_VERSION)
+        if on:
+            store.state().consents.setdefault(key, store.now())
+        else:
+            store.state().consents.pop(key, None)
+        return
+    with transaction() as connection:
+        if on:
+            connection.execute(text("""INSERT INTO user_consents(org_id,user_id,item,terms_version)
+                VALUES (:org,:user,'neighborhood_share',:version) ON CONFLICT DO NOTHING"""),
+                {"org": org, "user": user_id, "version": CONSENT_VERSION})
+        else:
+            connection.execute(text("""DELETE FROM user_consents
+                WHERE user_id=:user AND item='neighborhood_share' AND terms_version=:version"""),
+                {"user": user_id, "version": CONSENT_VERSION})
 
 
 def test_neighborhood_photos_need_consent_of_tagged_childs_guardian(client, parent, parent_other, feed_backend):
@@ -671,16 +680,16 @@ def test_neighborhood_photos_need_consent_of_tagged_childs_guardian(client, pare
         return [p["id"] for p in item["photos"]]
 
     assert shown() == [other, mine, untagged]
-    # 그 아이 보호자가 동네 공개 동의를 끄면 그 아이가 표시된 사진만 바로 빠져요.
+    # 그 아이 보호자의 지금 판 동네 공개 동의가 없으면 그 아이가 표시된 사진만 바로 빠져요.
     neighborhood_consent(feed_backend, seed.PARENT_OTHER, False)
     assert shown() == [mine, untagged]
     err(client.get(own["photos"][0]["file_url"], headers=peer), 404, "NOT_FOUND")
     for photo in own["photos"][1:]:
         assert client.get(photo["file_url"], headers=peer).status_code == 200
-    # 글쓴이가 자기 동의를 꺼도 자기 아이 사진은 스스로 공개한 것이라 그대로 나가요.
+    # 글쓴이의 동의가 없어도 자기 아이 사진은 스스로 공개한 것이라 그대로 나가요.
     neighborhood_consent(feed_backend, seed.PARENT, False)
     assert shown() == [mine, untagged]
-    # 다시 켜면 바로 돌아와요.
+    # 동의가 다시 생기면 바로 돌아와요.
     neighborhood_consent(feed_backend, seed.PARENT_OTHER, True)
     assert shown() == [other, mine, untagged]
     # 글쓴이가 그 아이의 보호자가 아니게 되면, 남은 보호자의 동의가 없는 사진은 빠져요.

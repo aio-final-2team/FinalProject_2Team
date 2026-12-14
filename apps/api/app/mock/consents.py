@@ -1,4 +1,4 @@
-"""[제안] 동의 기록은 최초 시각을 유지하고 약관 판별로 보관해요. 선택 동의는 언제든 끌 수 있어요."""
+"""[제안] 동의 기록은 최초 시각을 유지하고 약관 판별로 보관해요."""
 
 from app.core import consents as rules, sms
 from app.core.constants import CONSENT_CONFIRM_MESSAGE, CONSENT_VERSION
@@ -27,8 +27,8 @@ def _notify_guardian(user):
 
 
 def agree(user, items, terms_version):
+    chosen = rules.validate(user, items, terms_version)
     with store._lock:
-        chosen = rules.validate(user, items, terms_version, _agreed(user))
         agreed_at = store.now()
         new = [item for item in chosen if (user.org_id, user.id, item, terms_version) not in store.state().consents]
         for item in new:
@@ -36,14 +36,6 @@ def agree(user, items, terms_version):
         if new:
             notice = {"guardian_notice": "sms"} if "child_info" in new and _notify_guardian(user) else {}
             record(user, "consent_agreed", items=chosen, terms_version=terms_version, **notice)
-        return get(user)
-
-
-def withdraw(user, item):
-    rules.check_withdraw(user, item)
-    with store._lock:
-        if store.state().consents.pop((user.org_id, user.id, item, CONSENT_VERSION), None) is not None:
-            record(user, "consent_withdrawn", item=item, terms_version=CONSENT_VERSION)
         return get(user)
 
 
