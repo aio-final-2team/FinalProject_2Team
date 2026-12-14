@@ -68,3 +68,9 @@ def test_jev_disabled_or_already_blurry(monkeypatch, photo, post):
     assert jev.blur_probability(photo) is None
     assert jev.photo_status(photo, 130) == "ready"
     post.assert_not_called()
+
+
+def test_no_consent_keeps_laplacian_without_jev(photo, post):
+    assert jev.photo_status(photo, 129, allow_jev=False) == "blurry"
+    assert jev.photo_status(photo, 150, allow_jev=False) == "ready"
+    post.assert_not_called()

@@ -92,9 +92,19 @@ def run(photo_id):
         # 얼굴 찾기(가장 무거운 일)는 원 잠금 밖에서 해요. 20장을 정리하는 동안에도 같은 원의 아이 지정·사진 보내기가 기다리지 않아요.
         data = media.path(photo["storage_path"]).read_bytes()
         detected = rules.detect(data)
-        status = photo_status(data, detected[0])
+        org = photo["org_id"]
+        # 전송 여부만 먼저 판단해요. 원 잠금 안에서는 그동안 바뀐 동의와 갤러리로 다시 판정해요.
         with transaction() as connection:
-            org = photo["org_id"]
+            if not connection.scalar(text("SELECT 1 FROM class_photos WHERE id=:id AND status='processing'"),
+                                     {"id": photo_id}):
+                return
+            children, consented = context(connection, org)
+            gallery = connection.execute(text("SELECT * FROM face_gallery WHERE org_id=:org ORDER BY id"),
+                                         {"org": org}).mappings().all()
+            ai_children = ai_consented_children(connection, org)
+        _, preview = rules.analyze(photo, None, gallery, children, consented, detected=detected)
+        status = photo_status(data, detected[0], allow_jev=rules.can_send_to_ai(preview, ai_children))
+        with transaction() as connection:
             lock_org(connection, org)
             # 그새 지워졌거나(QA 초기화) 다른 실행이 먼저 끝냈으면 그대로 둬요
             photo = connection.execute(text("SELECT * FROM class_photos WHERE id=:id FOR UPDATE"),

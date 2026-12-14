@@ -56,8 +56,8 @@ def blur_probability(data):
         return None
 
 
-def photo_status(data, score):
+def photo_status(data, score, *, allow_jev=True):
     if score < BLUR_THRESHOLD:
         return "blurry"
-    probability = blur_probability(data)
+    probability = blur_probability(data) if allow_jev else None
     return "blurry" if probability is not None and probability >= 0.5 else "ready"

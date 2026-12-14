@@ -501,3 +501,24 @@ def test_jev_outside_lock_for_all_class_photos(photo_env, monkeypatch, virtual):
     assert photo["status"] == "blurry"
     assert photo["blur_score"] == 150
     assert unlocked == [True]
+
+
+@pytest.mark.parametrize("photo_env", ["db"], indirect=True)
+@pytest.mark.parametrize("reason", ["unknown", "no_consent"])
+def test_jev_skips_photos_with_an_unverified_face(photo_env, monkeypatch, reason):
+    from agents.photos import jev
+
+    calls = []
+    monkeypatch.setattr(jev, "blur_probability", lambda data: calls.append(True) or 0.9)
+    monkeypatch.setattr(rules.quality, "blur_score", lambda data: 150)
+    if reason == "unknown":
+        monkeypatch.setattr(rules.faces, "detect", lambda data: [Face([20, 20, 130, 150], .99, VECTORS[9])])
+    else:
+        with transaction() as connection:
+            connection.execute(text("""DELETE FROM user_consents
+                WHERE org_id=:org AND user_id=:user AND item='ai_processing' AND terms_version=:version"""),
+                {"org": seed.ORG, "user": seed.PARENT, "version": CONSENT_VERSION})
+    photo = created(photo_env)
+    assert photo["faces"][0]["child_id"] == (None if reason == "unknown" else str(seed.CHILD))
+    assert photo["status"] == "ready" and photo["blur_score"] == 150
+    assert calls == []
