@@ -213,7 +213,7 @@ def main():
     parser.add_argument("mode", choices=["prepare", "local", "server", "activity"])
     parser.add_argument("folder", type=Path)
     parser.add_argument("--model", choices=["buffalo_l", "buffalo_s"], default="buffalo_l")
-    parser.add_argument("--root", type=Path, default=Path.home() / "tmp/yc_photocost")
+    parser.add_argument("--root", type=Path, default=Path(".local/insightface"))
     args = parser.parse_args()
     if args.mode == "activity":
         return activity(args.folder)
