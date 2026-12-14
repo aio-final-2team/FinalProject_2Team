@@ -479,3 +479,26 @@ def test_photo_picker_skips_locked_row_and_active_detection(queued_photos, monke
         assert queued_photos == [3, 5]
     class_photos.run(UUID(int=1))
     assert queued_photos == [3, 5, 1]
+
+
+def test_failing_photo_does_not_block_its_org(queued_photos, monkeypatch):
+    # 맨 앞 순번 사진이 계속 실패해도 같은 원의 다른 사진은 정리돼요.
+    from app.modules.photos import class_photos
+    monkeypatch.setattr(class_photos, "_failed", {})
+    detect = rules.detect
+
+    def broken_first(data):
+        if data == bytes([1]):
+            raise OSError("broken")
+        return detect(data)
+
+    monkeypatch.setattr(rules, "detect", broken_first)
+    class_photos.run(UUID(int=1))
+    class_photos.run(UUID(int=2))
+    assert queued_photos == [3]
+    with transaction() as conn:
+        assert conn.scalar(text("SELECT status FROM class_photos WHERE id=:id"), {"id": UUID(int=1)}) == "processing"
+    monkeypatch.setattr(class_photos, "FAILED_SKIP_SECONDS", -1)
+    monkeypatch.setattr(rules, "detect", detect)
+    class_photos.run(UUID(int=1))
+    assert queued_photos == [3, 1]
