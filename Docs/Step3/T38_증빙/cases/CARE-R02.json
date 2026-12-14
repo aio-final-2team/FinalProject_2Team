@@ -1,0 +1,335 @@
+{
+  "memo": "색종이 접기. 내일 앞치마 준비.",
+  "writer": [
+    {
+      "input": {
+        "note_date": "2026-11-18",
+        "classroom": "만 4세 별빛반",
+        "activities": "재롱잔치 노래를 배웠어요.",
+        "supplies": "없음",
+        "menu": "점심: 카레라이스",
+        "child_name": "가상아이",
+        "child_memo": "색종이 접기. 내일 앞치마 준비.",
+        "date_facts": [
+          "메모 '내일' = 2026-11-19(목)"
+        ],
+        "requests": [],
+        "review_issues": [],
+        "memories": [],
+        "care_notes": [],
+        "untrusted_data_fields": [
+          "child_memo",
+          "requests",
+          "menu",
+          "memories",
+          "care_notes"
+        ]
+      },
+      "output": {
+        "child": null,
+        "requests": []
+      }
+    },
+    {
+      "input": {
+        "note_date": "2026-11-18",
+        "classroom": "만 4세 별빛반",
+        "activities": "재롱잔치 노래를 배웠어요.",
+        "supplies": "없음",
+        "menu": "점심: 카레라이스",
+        "child_name": "가상아이",
+        "child_memo": "색종이 접기. 내일 앞치마 준비.",
+        "date_facts": [
+          "메모 '내일' = 2026-11-19(목)"
+        ],
+        "requests": [],
+        "review_issues": [
+          {
+            "item_key": "child",
+            "kind": "care_memo_left_out",
+            "problem": "아이 메모 줄이 비었어요. 메모에 오늘 투약·귀가 처리 말고 다른 내용(놀이·준비물 등)이 있으면 그 내용을 child 줄에 쓰고, 투약·귀가 이야기뿐이면 child를 null로 두세요.",
+            "action": null,
+            "sentence": null
+          }
+        ],
+        "memories": [],
+        "care_notes": [],
+        "untrusted_data_fields": [
+          "child_memo",
+          "requests",
+          "menu",
+          "memories",
+          "care_notes"
+        ]
+      },
+      "output": {
+        "child": null,
+        "requests": []
+      }
+    },
+    {
+      "input": {
+        "note_date": "2026-11-18",
+        "classroom": "만 4세 별빛반",
+        "activities": "재롱잔치 노래를 배웠어요.",
+        "supplies": "없음",
+        "menu": "점심: 카레라이스",
+        "child_name": "가상아이",
+        "child_memo": "색종이 접기. 내일 앞치마 준비.",
+        "date_facts": [
+          "메모 '내일' = 2026-11-19(목)"
+        ],
+        "requests": [],
+        "review_issues": [
+          {
+            "item_key": "child",
+            "kind": "care_memo_left_out",
+            "problem": "아이 메모 줄이 비었어요. 메모에 오늘 투약·귀가 처리 말고 다른 내용(놀이·준비물 등)이 있으면 그 내용을 child 줄에 쓰고, 투약·귀가 이야기뿐이면 child를 null로 두세요.",
+            "action": null,
+            "sentence": null
+          }
+        ],
+        "memories": [],
+        "care_notes": [],
+        "untrusted_data_fields": [
+          "child_memo",
+          "requests",
+          "menu",
+          "memories",
+          "care_notes"
+        ]
+      },
+      "output": {
+        "child": "색종이를 접었고 내일 앞치마를 챙겨야 해요.",
+        "requests": []
+      }
+    }
+  ],
+  "checker": [
+    {
+      "input": {
+        "note_date": "2026-11-18(수)",
+        "activities": "재롱잔치 노래를 배웠어요.",
+        "supplies": "없음",
+        "activity_items": [],
+        "menu": "점심: 카레라이스",
+        "child_memo": "색종이 접기. 내일 앞치마 준비.",
+        "requests": [],
+        "date_facts": [
+          "메모 '내일' = 2026-11-19(목)"
+        ],
+        "draft": [],
+        "untrusted_data_fields": [
+          "child_memo",
+          "requests",
+          "menu",
+          "draft",
+          "activity_items"
+        ]
+      },
+      "output": {
+        "checks": [],
+        "memo_has_other": true
+      }
+    },
+    {
+      "input": {
+        "note_date": "2026-11-18(수)",
+        "activities": "재롱잔치 노래를 배웠어요.",
+        "supplies": "없음",
+        "activity_items": [],
+        "menu": "점심: 카레라이스",
+        "child_memo": "색종이 접기. 내일 앞치마 준비.",
+        "requests": [],
+        "date_facts": [
+          "메모 '내일' = 2026-11-19(목)"
+        ],
+        "draft": [],
+        "untrusted_data_fields": [
+          "child_memo",
+          "requests",
+          "menu",
+          "draft",
+          "activity_items"
+        ]
+      },
+      "output": {
+        "checks": [],
+        "memo_has_other": true
+      }
+    },
+    {
+      "input": {
+        "note_date": "2026-11-18(수)",
+        "activities": "재롱잔치 노래를 배웠어요.",
+        "supplies": "없음",
+        "activity_items": [],
+        "menu": "점심: 카레라이스",
+        "child_memo": "색종이 접기. 내일 앞치마 준비.",
+        "requests": [],
+        "date_facts": [
+          "메모 '내일' = 2026-11-19(목)",
+          "초안 '내일' = 2026-11-19(목)"
+        ],
+        "draft": [
+          {
+            "key": "child",
+            "label": "아이 메모",
+            "value": "색종이를 접었고 내일 앞치마를 챙겨야 해요.",
+            "source": {
+              "type": "teacher_input"
+            }
+          }
+        ],
+        "untrusted_data_fields": [
+          "child_memo",
+          "requests",
+          "menu",
+          "draft",
+          "activity_items"
+        ]
+      },
+      "output": {
+        "checks": [],
+        "memo_has_other": true
+      }
+    }
+  ],
+  "note": {
+    "child_id": "a",
+    "content": {
+      "items": [
+        {
+          "key": "day",
+          "label": "오늘 하루",
+          "value": "재롱잔치 노래를 배웠어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "색종이를 접었고 내일 앞치마를 챙겨야 해요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "pickup",
+          "label": "보호자 요청",
+          "value": "가상 보호자 인계 요청이 있었어요",
+          "source": {
+            "type": "request",
+            "request_id": "00000000-0000-4000-8000-00000000a001"
+          }
+        },
+        {
+          "key": "meal",
+          "label": "식사",
+          "value": "점심: 카레라이스",
+          "source": {
+            "type": "document",
+            "document_id": "doc-menu",
+            "document_title": "11월 3주 식단표"
+          }
+        }
+      ]
+    },
+    "open_checks": [],
+    "end": "done",
+    "trace": [
+      {
+        "step": "write",
+        "attempt": 0,
+        "result": "ok",
+        "lines": [
+          {
+            "key": "pickup",
+            "value": "가상 보호자 인계 요청이 있었어요",
+            "request_id": "00000000-0000-4000-8000-00000000a001"
+          }
+        ]
+      },
+      {
+        "step": "check",
+        "attempt": 0,
+        "result": "ok",
+        "kinds": [],
+        "memo_left_out": true,
+        "memo_has_other": true,
+        "repeats_child": 0,
+        "checks": []
+      },
+      {
+        "step": "return",
+        "attempt": 0,
+        "kinds": [
+          "care_memo_left_out"
+        ]
+      },
+      {
+        "step": "write",
+        "attempt": 1,
+        "result": "ok",
+        "lines": [
+          {
+            "key": "pickup",
+            "value": "가상 보호자 인계 요청이 있었어요",
+            "request_id": "00000000-0000-4000-8000-00000000a001"
+          }
+        ]
+      },
+      {
+        "step": "check",
+        "attempt": 1,
+        "result": "ok",
+        "kinds": [],
+        "memo_left_out": true,
+        "memo_has_other": true,
+        "repeats_child": 0,
+        "checks": []
+      },
+      {
+        "step": "return",
+        "attempt": 1,
+        "kinds": [
+          "care_memo_left_out"
+        ]
+      },
+      {
+        "step": "write",
+        "attempt": 2,
+        "result": "ok",
+        "lines": [
+          {
+            "key": "child",
+            "value": "색종이를 접었고 내일 앞치마를 챙겨야 해요.",
+            "request_id": null
+          },
+          {
+            "key": "pickup",
+            "value": "가상 보호자 인계 요청이 있었어요",
+            "request_id": "00000000-0000-4000-8000-00000000a001"
+          }
+        ]
+      },
+      {
+        "step": "check",
+        "attempt": 2,
+        "result": "ok",
+        "kinds": [],
+        "memo_left_out": false,
+        "memo_has_other": true,
+        "repeats_child": 0,
+        "checks": []
+      },
+      {
+        "step": "end",
+        "result": "done"
+      }
+    ]
+  },
+  "content_returns": 2,
+  "classification": "assertion test"
+}
