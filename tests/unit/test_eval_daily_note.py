@@ -2,7 +2,8 @@
 
 import pytest
 
-from tools.eval_daily_note import CallLimitReached, MeteredOpenAIModel, Usage, payloads, score, score_request
+from tools.eval_daily_note import (CallLimitReached, MeteredOpenAIModel, Usage, payloads, score,
+                                   score_request, summarize_case_timing)
 
 
 def test_care_case_scoring_requires_observation_and_empty_care_only_child():
@@ -127,6 +128,16 @@ def test_evaluation_payload_excludes_inquiries():
         for child in payload["children"]
         for request in child["requests"]
     )
+
+
+def test_case_timing_summary_reports_average_median_and_max():
+    rows = [{"seconds": 1.0}, {"seconds": 3.0}, {"seconds": 2.0}]
+
+    assert summarize_case_timing(rows) == {
+        "seconds_avg": 2.0,
+        "seconds_median": 2.0,
+        "seconds_max": 3.0,
+    }
 
 
 # 첫 검사와 최종 검사 구분 (#414)
