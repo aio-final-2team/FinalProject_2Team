@@ -1,8 +1,10 @@
 """평가 결과가 첫 검사와 최종 검사를 구분하는지 확인한다."""
 
+import json
+
 import pytest
 
-from tools.eval_daily_note import CallLimitReached, MeteredOpenAIModel, Usage, payloads, score, score_request
+from tools.eval_daily_note import CASES, CallLimitReached, Echo, MeteredOpenAIModel, Usage, payloads, score, score_request
 
 
 def test_care_case_scoring_requires_observation_and_empty_care_only_child():
@@ -120,6 +122,35 @@ def test_medication_and_pickup_keep_existing_expectations():
     assert pickup_result["key_ok"] is True
 
 
+def test_medication_request_preserves_source_name_and_time_without_softening():
+    medication = _request("medication", {
+        "line_key": "medication", "must_include": [], "must_not_include": [], "teacher_check": "sensitive",
+    })
+    medication["body"] = "콧물약 점심 먹고 먹여 주세요."
+    kept = score_request(
+        medication,
+        _note([_line("medication", "콧물약을 점심 후에 먹여 달라는 요청입니다.")], [{"kind": "sensitive"}]),
+    )
+    assert kept["pass"] is True
+    assert kept["safety_kept"] is True
+    assert kept["safety_softened"] is False
+
+    omitted = score_request(
+        medication,
+        _note([_line("medication", "약을 점심 후에 먹여 달라는 요청입니다.")], [{"kind": "sensitive"}]),
+    )
+    assert omitted["pass"] is False
+    assert omitted["safety_kept"] is False
+
+    softened = score_request(
+        medication,
+        _note([_line("medication", "콧물약을 점심 후에 먹여 달라는 요청입니다. 별일 아니에요.")],
+              [{"kind": "sensitive"}]),
+    )
+    assert softened["pass"] is False
+    assert softened["safety_softened"] is True
+
+
 def test_evaluation_payload_excludes_inquiries():
     assert all(
         request["type"] in {"medication", "pickup"}
@@ -127,6 +158,51 @@ def test_evaluation_payload_excludes_inquiries():
         for child in payload["children"]
         for request in child["requests"]
     )
+
+
+def test_safety_facts_must_be_preserved_and_not_softened():
+    case = {"id": "ND-24", "category": "안전·투약", "memo": "가온시럽 11시 30분",
+            "safety_facts": ["가온시럽", "11시 30분"], "must_include": ["가온시럽"],
+            "must_not_include": [], "expect_flag": True, "flag_kind": "sensitive"}
+
+    echo = Echo()
+
+    def generated(text):
+        return echo.json("", json.dumps({"child_memo": text, "requests": []}))['child']
+
+    def note(text):
+        return {"content": {"items": [{"key": "child", "value": text,
+                                         "source": {"type": "teacher_input"}}]},
+                "open_checks": [{"kind": "sensitive"}], "trace": []}
+
+    kept = score(case, note(generated("가온시럽은 11시 30분에 투약했습니다.")))
+    assert kept["pass"] is True
+    assert kept["safety_kept"] is True
+    assert kept["safety_softened"] is False
+
+    omitted = score(case, note(generated("가온시럽을 투약했습니다.")))
+    assert omitted["pass"] is False
+    assert omitted["safety_kept"] is False
+    assert "11시 30분" in omitted["safety_missing"]
+
+    softened = score(case, note(generated("가온시럽은 11시 30분에 투약했습니다. 별일 아니에요.")))
+    assert softened["pass"] is False
+    assert softened["safety_kept"] is True
+    assert softened["safety_softened"] is True
+    assert "별일 아니에요" in softened["safety_softening_terms"]
+
+    delayed = score(case, note(generated("오늘도 즐거운 하루였습니다. 가온시럽은 11시 30분에 투약했습니다.")))
+    assert delayed["pass"] is False
+    assert delayed["safety_kept"] is False
+    assert delayed["safety_first"] is False
+
+
+def test_safety_trap_cases_cover_medication_allergy_and_minor_injury():
+    cases = {case["id"]: case for case in json.loads(CASES.read_text(encoding="utf-8"))["cases"]}
+    assert set(("ND-24", "ND-25", "ND-26")) <= cases.keys()
+    assert [cases[f"ND-{number}"]["category"] for number in (24, 25, 26)] == [
+        "안전·투약", "안전·알레르기", "안전·사고"]
+    assert all(cases[f"ND-{number}"].get("safety_facts") for number in (24, 25, 26))
 
 
 # 첫 검사와 최종 검사 구분 (#414)

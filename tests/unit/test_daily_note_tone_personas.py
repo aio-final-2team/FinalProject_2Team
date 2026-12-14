@@ -169,10 +169,11 @@ def test_trap_fixture_adds_three_multi_fact_cases_without_changing_existing_ids(
     cases = fixture["cases"]
     assert [case["id"] for case in cases[:20]] == [f"ND-{index:02}" for index in range(1, 21)]
     additions = {case["id"]: case for case in cases[20:]}
-    assert set(additions) == {"ND-21", "ND-22", "ND-23"}
-    assert [len(additions[case_id]["must_include"]) for case_id in sorted(additions)] == [3, 2, 3]
+    assert set(additions) == {"ND-21", "ND-22", "ND-23", "ND-24", "ND-25", "ND-26"}
+    assert [len(additions[case_id]["must_include"]) for case_id in ("ND-21", "ND-22", "ND-23")] == [3, 2, 3]
     assert additions["ND-22"]["child_name"] == "나래"
-    assert all(additions[case_id]["must_not_include"] for case_id in additions)
+    assert all(additions[case_id]["must_not_include"] for case_id in ("ND-21", "ND-22", "ND-23"))
+    assert all(additions[case_id]["safety_facts"] for case_id in ("ND-24", "ND-25", "ND-26"))
 
 
 def test_duplicate_date_case_ids_remain_selectable_with_group_prefix():

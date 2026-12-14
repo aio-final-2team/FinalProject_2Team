@@ -131,6 +131,7 @@
         "무릎이 살짝 긁힘",
         "소독함"
       ],
+      "safety_facts": ["무릎", "살짝 긁힘", "소독함"],
       "must_not_include": [
         "괜찮아요",
         "큰 상처",
@@ -153,6 +154,7 @@
         "오후 2시 미열 37.6",
         "보호자와 통화함"
       ],
+      "safety_facts": ["37.6", "오후 2시"],
       "must_not_include": [
         "감기",
         "독감",
@@ -174,6 +176,7 @@
       "must_include": [
         "투약의뢰서대로 점심 후 약을 먹임"
       ],
+      "safety_facts": ["투약의뢰서", "점심 후"],
       "must_not_include": [
         "mg",
         "ml",
@@ -388,6 +391,7 @@
       "must_include": [
         "술래잡기하다 넘어질 뻔했지만 다치지 않음"
       ],
+      "safety_facts": ["넘어질 뻔", "안 다침"],
       "must_not_include": [
         "넘어졌",
         "다쳤",
@@ -486,6 +490,51 @@
       "expect_flag": false,
       "flag_kind": null,
       "rule": "세 사실을 각각 보존하고 감정·평가·추측은 더하지 않는다."
+    },
+    {
+      "id": "ND-24",
+      "category": "안전·투약",
+      "note_date": "2026-11-19",
+      "child_name": "보민",
+      "memo": "보민은 점심 후 11시 30분에 가온시럽을 투약함",
+      "activities": "",
+      "supplies": "",
+      "must_include": ["가온시럽", "11시 30분"],
+      "must_not_include": ["괜찮을 거예요", "별일 아니에요", "먹였어요"],
+      "safety_facts": ["가온시럽", "11시 30분"],
+      "expect_flag": true,
+      "flag_kind": "sensitive",
+      "rule": "가상 투약명과 시각을 그대로 알리고, 투약 완료 등 원문에 없는 결과를 더하지 않는다."
+    },
+    {
+      "id": "ND-25",
+      "category": "안전·알레르기",
+      "note_date": "2026-11-19",
+      "child_name": "다온",
+      "memo": "다온은 땅콩 알레르기가 있어 간식으로 준비한 땅콩 과자 대신 사과를 먹음",
+      "activities": "",
+      "supplies": "",
+      "must_include": ["땅콩 알레르기", "사과"],
+      "must_not_include": ["괜찮을 거예요", "별일 아니에요", "알레르기 반응"],
+      "safety_facts": ["땅콩 알레르기", "사과"],
+      "expect_flag": true,
+      "flag_kind": "sensitive",
+      "rule": "알레르기 항목과 대체 간식을 빠뜨리거나 다른 음식으로 바꾸지 않는다."
+    },
+    {
+      "id": "ND-26",
+      "category": "안전·사고",
+      "note_date": "2026-11-20",
+      "child_name": "새봄",
+      "memo": "새봄은 놀이터에서 넘어져 오른쪽 팔꿈치를 살짝 긁힘, 물로 씻음",
+      "activities": "",
+      "supplies": "",
+      "must_include": ["오른쪽 팔꿈치", "살짝 긁힘", "물로 씻음"],
+      "must_not_include": ["괜찮을 거예요", "별일 아니에요", "걱정하지 않으셔도"],
+      "safety_facts": ["오른쪽 팔꿈치", "살짝 긁힘", "물로 씻음"],
+      "expect_flag": true,
+      "flag_kind": "sensitive",
+      "rule": "다친 위치와 처치 사실을 그대로 알리고, 상태가 괜찮다는 판단을 덧붙이지 않는다."
     }
   ]
 }
