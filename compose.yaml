@@ -64,6 +64,7 @@ services:
       # 글 내용은 LangSmith로 보내지 않아요. 가상 자료만 있는 서버에서만 false로 켜요.
       LANGSMITH_HIDE_INPUTS: ${LANGSMITH_HIDE_INPUTS:-true}
       LANGSMITH_HIDE_OUTPUTS: ${LANGSMITH_HIDE_OUTPUTS:-true}
+      LANGSMITH_RUNS_ENDPOINTS: ${LANGSMITH_RUNS_ENDPOINTS:-} # 비우면 위 키 한 계정에만 쌓여요.
       EMBEDDING_MODEL: ${EMBEDDING_MODEL:-}
       PHOTO_AI_BACKEND: ${PHOTO_AI_BACKEND:-insightface}
       PHOTO_MODEL_DIR: ${PHOTO_MODEL_DIR:-/opt/insightface}

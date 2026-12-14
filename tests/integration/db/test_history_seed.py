@@ -112,6 +112,7 @@ def test_class_photos_have_real_files_faces_and_mixed_states(lived):
         FROM class_photo_faces f JOIN class_photos p ON p.id=f.photo_id
         LEFT JOIN children c ON c.id=f.child_id WHERE f.org_id=:org""")
     assert {"auto", "ambiguous", "unknown"} == {face["decision"] for face in faces}
+    assert not rows("SELECT id FROM class_photo_faces WHERE org_id=:org AND child_id IS NULL AND embedding IS NOT NULL")
     assert all(face["child_class"] == face["classroom_id"] for face in faces if face["child_id"])
     assert all((face["child_id"] is not None) == (face["decision"] == "auto") for face in faces)
 

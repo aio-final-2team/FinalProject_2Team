@@ -76,6 +76,7 @@ def test_feed_photo_ambiguous_notice_confirmation_learns_once(feed_env, monkeypa
     photo = upload(feed_env)[0]
     pending = review(feed_env, photo).json()
     assert len(pending) == 1 and pending[0]["child_id"] == str(seed.CHILD)
+    assert face_rows(feed_env, photo["id"])[0]["embedding"] is None
     assert review(feed_env, photo, seed.PARENT_OTHER).json() == []
     notices = feed_env[1].get(BASE + "/notifications", headers=auth(seed.PARENT)).json()["items"]
     notice = next(n for n in notices if n["kind"] == "photo_face_candidate")
@@ -86,10 +87,22 @@ def test_feed_photo_ambiguous_notice_confirmation_learns_once(feed_env, monkeypa
     before = len(gallery(feed_env))
     assert decide(feed_env, photo, pending[0]["face_id"]).status_code == 200
     assert len(gallery(feed_env)) == before + 1
+    assert face_rows(feed_env, photo["id"])[0]["embedding"] is not None
     assert review(feed_env, upload(feed_env)[0]).json() == []
     assert decide(feed_env, photo, pending[0]["face_id"]).status_code == 403
     assert len(gallery(feed_env)) == before + 1
     assert feed_env[1].get(photo["file_url"], headers=auth(seed.PARENT)).content == PHOTO
+
+
+def test_feed_photo_missing_face_cannot_be_learned_but_can_be_rejected(feed_env, monkeypatch):
+    ambiguous(monkeypatch)
+    photo = upload(feed_env)[0]
+    face = review(feed_env, photo).json()[0]["face_id"]
+    monkeypatch.setattr(rules.faces, "detect", lambda data: [])
+    assert decide(feed_env, photo, face).status_code == 409
+    assert not any(g["source_face_id"] == UUID(face) for g in gallery(feed_env))
+    assert decide(feed_env, photo, face, False).status_code == 200
+    assert face_rows(feed_env, photo["id"])[0]["embedding"] is None
 
 
 def test_feed_photo_rejection_excludes_candidate_and_notifies_next_family(feed_env, monkeypatch):

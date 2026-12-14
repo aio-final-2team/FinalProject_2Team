@@ -143,9 +143,14 @@ def test_class_photo_review_confirm_retrains_next_photo(photo_env, monkeypatch):
     review = listing(photo_env)["review"]
     assert review and review[0]["candidates"][0]["child_id"] == str(seed.CHILD)
     assert 0 <= review[0]["candidates"][0]["percent"] <= 100
-    assert photo["faces"][0]["child_id"] is None
+    face = photo["faces"][0]
+    assert face["decision"] == "ambiguous" and face["child_id"] is None
+    assert stored_embedding(photo_env, face["id"]) is None
     before = len(gallery(photo_env))
     assert assign(photo_env, photo, seed.CHILD).status_code == 200
+    assert stored_embedding(photo_env, face["id"]) == rules.pack(embedding)
+    learned = [g for g in gallery(photo_env) if g["source_face_id"] == UUID(face["id"])]
+    assert [bytes(g["embedding"]) for g in learned] == [rules.pack(embedding)]
     assert len(gallery(photo_env)) == before + 1
     next_photo = created(photo_env)
     assert next_photo["faces"][0]["decision"] == "auto"
@@ -448,7 +453,7 @@ def test_photo_deleted_while_faces_were_searched_is_left_alone(photo_env, monkey
     assert "사진 정리 실패" not in caplog.text
 
 
-def test_0034_clears_embeddings_of_unknown_faces_only(db_engine, alembic_config):
+def test_0034_keeps_embeddings_only_for_named_faces(db_engine, alembic_config):
     from alembic import command
     from db.seeds.demo import seed_demo
     from db.seeds.photos import seed_photos
@@ -463,12 +468,12 @@ def test_0034_clears_embeddings_of_unknown_faces_only(db_engine, alembic_config)
         hint = json.dumps([{"child_id": str(seed.CHILD), "score": 0.4}])
         for face, child, candidates in ((unknown, None, "[]"), (named, seed.CHILD, "[]"), (candidate, None, hint)):
             connection.execute(text("""INSERT INTO class_photo_faces(id,org_id,feed_photo_id,box,det,embedding,decision,candidates,child_id)
-                VALUES (:id,:org,:photo,'[0,0,1,1]',1,:e,'auto',CAST(:candidates AS jsonb),:child)"""),
-                {"id": face, "org": seed.ORG, "photo": seed.demo_id("f02"), "e": value, "candidates": candidates, "child": child})
+                VALUES (:id,:org,:photo,'[0,0,1,1]',1,:e,:decision,CAST(:candidates AS jsonb),:child)"""),
+                {"decision": "auto" if child else "ambiguous" if candidates == hint else "unknown",
+                 "id": face, "org": seed.ORG, "photo": seed.demo_id("f02"), "e": value, "candidates": candidates, "child": child})
     command.upgrade(alembic_config, "0034")
     with db_engine.begin() as connection:
         kept = dict(connection.execute(text("SELECT id, embedding IS NOT NULL FROM class_photo_faces WHERE id=ANY(:ids)"),
                                        {"ids": [unknown, named, candidate]}).all())
-        # 아이도 후보도 없는 얼굴의 특징값만 지운다.
-        assert kept == {unknown: False, named: True, candidate: True}
+        assert kept == {unknown: False, named: True, candidate: False}
     command.upgrade(alembic_config, "head")

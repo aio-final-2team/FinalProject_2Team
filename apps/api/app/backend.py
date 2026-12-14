@@ -17,6 +17,7 @@ if settings.data_backend == "mock":
     from app.mock import photos, class_photos
     from app.mock import growth_videos
     users = store
+    document_search = documents
 else:
     from app.modules.accounts import accounts, onboarding, invites
     from app.modules.daily_notes import reset as qa_reset
@@ -35,7 +36,7 @@ else:
     from app.modules.consultations import notes as consultation_notes
     from app.core import users
     from app.modules.daily_notes import notes
-    from app.modules.documents import documents
+    from app.modules.documents import documents, search as document_search
     from app.modules.documents import calendar
     from app.modules.documents import staff_ask
     from app.modules.memories import memories
