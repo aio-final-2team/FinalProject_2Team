@@ -115,7 +115,7 @@ def _next_photo(connection, photo_id):
             if connection.scalar(text("SELECT 1 FROM class_photos WHERE id=:id AND status='processing'"),
                                  {"id": photo["id"]}):
                 return photo
-        skipped.append(photo["id"])
+        skipped.append(str(photo["id"]))  # 실패 목록(문자열)과 섞이면 psycopg가 배열을 못 만들어요
 
 
 def run(photo_id):

@@ -432,6 +432,9 @@ def queued_photos(seeded_db, monkeypatch, tmp_path):
                      day=DAY if i < 4 else "2026-12-01", path=str(i+1), sha="0"*64))
             (tmp_path / str(i+1)).write_bytes(bytes([i+1]))
     monkeypatch.setattr(media, "settings", replace(media.settings, media_dir=str(tmp_path)))
+    # 앞 시험에서 실패한 사진 기록이 남지 않게 비워요
+    from app.modules.photos import class_photos
+    monkeypatch.setattr(class_photos, "_failed", {})
     seen = []
 
     def detect(data):
@@ -484,7 +487,6 @@ def test_photo_picker_skips_locked_row_and_active_detection(queued_photos, monke
 def test_failing_photo_does_not_block_its_org(queued_photos, monkeypatch):
     # 맨 앞 순번 사진이 계속 실패해도 같은 원의 다른 사진은 정리돼요.
     from app.modules.photos import class_photos
-    monkeypatch.setattr(class_photos, "_failed", {})
     detect = rules.detect
 
     def broken_first(data):
