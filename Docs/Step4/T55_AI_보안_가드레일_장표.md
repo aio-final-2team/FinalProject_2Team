@@ -64,11 +64,11 @@ STEP 4 ② · T55 · 장표 원본
 | 모델 호출 시간 | ✅ 기본 30초, SDK 재시도 0회. 앱 재시도는 별도 | `agents/llm.py:18-19,100-119`; `agents/consultations.py:29` |
 | 반복 상한 | ✅ 자료 찾기 최대 3라운드, 답변 재작성 최대 2회 | `agents/graphs/gather.py:19,61`; `agents/graphs/answer.py:22,333-346` |
 | 외부 프로그램 | 🟡 영상 생성 ffmpeg는 서버 코드가 호출하고 180초 제한 | `apps/api/app/core/growth_videos.py:107-122` |
-| 컨테이너 CPU·메모리 | 【태웅 확인 중】 | `compose.yaml:40-77` |
-| 읽기 전용 파일시스템·권한 축소 | ❌ 현재 compose에 명시적 설정 없음; 📐 추가 설계 필요 | `compose.yaml:40-77` |
-| 외부 네트워크 제한 | ❌ 현재 compose에 명시적 egress 제한 없음; 📐 추가 설계 필요 | `compose.yaml:40-77` |
+| 컨테이너 CPU·메모리 | ❌ 지금 제한 없음. 측정 최고치(worker 1,044MB·사진 889MB) 기준으로 api·worker에 `cpus`·`mem_limit` 추가 예정 【태웅 자료 대기 — 12/17】 | `compose.yaml:2-133`; `infra/team-server/compose.server.yaml` |
+| 읽기 전용 파일시스템·권한 축소 | ❌ 현재 compose에 명시적 설정 없음; 📐 추가 설계 필요 | `compose.yaml:2-133`; `infra/team-server/compose.server.yaml` |
+| 외부 네트워크 제한 | ❌ 현재 compose에 명시적 egress 제한 없음; 📐 추가 설계 필요 | `compose.yaml:2-133`; `infra/team-server/compose.server.yaml` |
 
-- #504 진행 AI 도구함과 #498 MCP 서버의 실행 경계는 이 develop 기준에 포함되지 않아 확인 대상이다. `Docs/Step3/T55_AI_보안_가드레일_설계서.md:68`.
+- 진행 AI(#504, develop 반영)는 도구 이름만 고르고 실행은 도구함이 한다. 한 번 실행에서 최대 20단계까지만 전진한다(`agents/graphs/day_close.py:12,223`, `apps/api/app/modules/daily_notes/day_close_tools.py`). 아직 열려 있는 #498 MCP 서버의 실행 경계만 확인 대상이다.
 
 ---
 
