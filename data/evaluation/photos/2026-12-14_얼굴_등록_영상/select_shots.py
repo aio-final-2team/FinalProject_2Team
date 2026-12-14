@@ -6,9 +6,12 @@
 고른 장면은 등록 페이지처럼 얼굴 상자 1.6배 정사각형 480px JPEG로 잘라 저장하고, 자른 사진에서 다시 얼굴을 찾아
 특징값을 낸다(서버가 올라온 사진에서 하는 일과 같음). 얼굴이 없거나 둘 이상이면 뺀다.
 """
-import json, math, sys
+import json
+import math
+import sys
 from pathlib import Path
-import cv2, numpy as np
+import cv2
+import numpy as np
 from insightface.app import FaceAnalysis
 
 # 프레임 훑기는 얼굴 찾기만 작게(얼굴이 화면 대부분이라 320으로 충분), 특징값은 고른 장면을 자른 사진에서만 뽑는다.
@@ -33,20 +36,27 @@ def crop(frame, box):
     h, w = frame.shape[:2]
     cx, cy = (box[0] + box[2]) / 2, (box[1] + box[3]) / 2
     side = min(max(box[2] - box[0], box[3] - box[1]) * 1.6, w, h)
-    x = int(min(max(cx - side / 2, 0), w - side)); y = int(min(max(cy - side / 2, 0), h - side))
+    x = int(min(max(cx - side / 2, 0), w - side))
+    y = int(min(max(cy - side / 2, 0), h - side))
     return cv2.resize(frame[y:y + int(side), x:x + int(side)], (480, 480), interpolation=cv2.INTER_AREA)
 
 
 kid, video, out = sys.argv[1], sys.argv[2], Path(sys.argv[3])
 out.mkdir(parents=True, exist_ok=True)
-cap = cv2.VideoCapture(video); vfps = cap.get(cv2.CAP_PROP_FPS); step = max(1, round(vfps / 15)); i = 0; frames = []
+cap = cv2.VideoCapture(video)
+vfps = cap.get(cv2.CAP_PROP_FPS)
+step = max(1, round(vfps / 15))
+i = 0
+frames = []
 while True:
     ok, frame = cap.read()
-    if not ok: break
+    if not ok:
+        break
     if i % step == 0:
         faces = scan.get(frame)
         if len(faces) == 1:
-            f = faces[0]; yaw, pitch = pose(f)
+            f = faces[0]
+            yaw, pitch = pose(f)
             frames.append(dict(i=i, t=i / vfps, frame=frame, box=f.bbox.tolist(), yaw=float(yaw), pitch=float(pitch)))
     i += 1
 base = frames[:10]
@@ -58,13 +68,15 @@ for f in frames:
 chosen = []
 # 정면 6장: 덜 돌린 순서로, 이미 고른 장면과 0.4초 이상 떨어진 것만
 for f in sorted(frames, key=lambda f: f["mag"]):
-    if len([c for c in chosen if c[0] == "center"]) == 6: break
+    if len([c for c in chosen if c[0] == "center"]) == 6:
+        break
     if all(abs(f["t"] - c[1]["t"]) >= 0.4 for c in chosen):
         chosen.append(("center", f))
 centers_mag = max(c[1]["mag"] for c in chosen)
 for b in range(BINS):
     pool = [f for f in frames if f["bin"] == b and f["mag"] > max(centers_mag, 0.06)]
-    if not pool: continue
+    if not pool:
+        continue
     big = max(pool, key=lambda f: f["mag"])
     chosen.append((f"{b}:1", big))
     small_pool = [f for f in pool if f is not big and f["mag"] < big["mag"] * 0.8]
