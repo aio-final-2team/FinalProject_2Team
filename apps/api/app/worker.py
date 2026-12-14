@@ -2,6 +2,7 @@
 
 from datetime import datetime
 import logging
+import os
 
 from celery import Celery
 from celery.signals import worker_init, beat_init
@@ -13,7 +14,11 @@ celery_app = Celery("yuchion", broker=settings.celery_broker_url)
 celery_app.conf.update(
     task_serializer="json", accept_content=["json"], result_serializer="json",
     task_ignore_result=True, task_default_queue="default",
-    task_routes={"yuchion.daily_note_drafts": {"queue": "notes"}},
+    task_routes={
+        "yuchion.daily_note_drafts": {"queue": "notes"},
+        "yuchion.class_photo": {"queue": "media"},
+        "yuchion.growth_video": {"queue": "media"},
+    },
     worker_prefetch_multiplier=1, task_acks_late=True, task_reject_on_worker_lost=True,
     broker_connection_retry_on_startup=True,
     broker_transport_options={"socket_connect_timeout": 2, "socket_timeout": 2},
@@ -43,6 +48,20 @@ def warn_disabled_worker(**kwargs):
     if not enabled():
         logging.getLogger(__name__).warning(
             "워커 작업 비활성: DATA_BACKEND=db·RUN_IN=worker와 worker 프로필을 함께 설정해 주세요.")
+
+
+@worker_init.connect
+def warm_media_worker(sender, **kwargs):
+    if not enabled() or os.getenv("PHOTO_AI_BACKEND") != "insightface":
+        return
+    if getattr(sender, "app", None) is not celery_app or "media" not in sender.app.amqp.queues.consume_from:
+        return
+    try:
+        from agents.photos import faces
+        faces._model(os.getenv("PHOTO_MODEL_DIR", "/opt/insightface"))
+    except Exception as error:
+        logging.getLogger(__name__).warning("얼굴 모델 준비 실패, 첫 사진에서 다시 시도해요. error_type=%s",
+                                            type(error).__name__)
 
 
 @celery_app.task(name="yuchion.daily_note_drafts")

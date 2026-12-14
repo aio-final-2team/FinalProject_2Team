@@ -417,3 +417,65 @@ def test_photo_deleted_while_faces_were_searched_is_left_alone(photo_env, monkey
     with transaction() as connection:
         assert connection.scalar(text("SELECT count(*) FROM class_photo_faces WHERE photo_id=:id"), {"id": photo["id"]}) == 0
     assert "사진 정리 실패" not in caplog.text
+
+
+@pytest.fixture
+def queued_photos(seeded_db, monkeypatch, tmp_path):
+    # 같은 접수 시각이라 ID가 순서를 결정해요. 별빛반 이틀과 햇님반 하루를 각 두 장씩 넣어요.
+    rooms = [seed.CLASS_STAR, seed.CLASS_SUN, seed.CLASS_STAR]
+    with seeded_db.begin() as conn:
+        for i in range(6):
+            conn.execute(text("""INSERT INTO class_photos
+                (id,org_id,classroom_id,uploaded_by,taken_on,storage_path,media_type,size_bytes,sha256)
+                VALUES (:id,:org,:room,:user,CAST(:day AS date),:path,'image/jpeg',1,:sha)"""),
+                dict(id=UUID(int=i+1), org=seed.ORG, room=rooms[i//2], user=seed.DIRECTOR,
+                     day=DAY if i < 4 else "2026-12-01", path=str(i+1), sha="0"*64))
+            (tmp_path / str(i+1)).write_bytes(bytes([i+1]))
+    monkeypatch.setattr(media, "settings", replace(media.settings, media_dir=str(tmp_path)))
+    seen = []
+
+    def detect(data):
+        seen.append(data[0])
+        return 200, []
+
+    monkeypatch.setattr(rules, "detect", detect)
+    return seen
+
+
+def test_photo_turns_by_room_and_day_and_no_repeat(queued_photos):
+    from app.modules.photos import class_photos
+    with transaction() as conn:
+        other = conn.scalar(text("""INSERT INTO class_photos
+            (org_id,classroom_id,uploaded_by,taken_on,storage_path,media_type,size_bytes,sha256,created_at)
+            VALUES (:org,:room,:user,'2026-11-30','other','image/jpeg',1,:sha,now()-interval '1 hour')
+            RETURNING id"""), dict(org=seed.NEIGHBORHOOD_ORG, room=seed.NEIGHBORHOOD_CLASS,
+                                   user=seed.NEIGHBORHOOD_PARENT, sha="0"*64))
+    class_photos.run(uuid4())
+    assert queued_photos == []
+    for i in range(1, 7):
+        class_photos.run(str(UUID(int=i)))
+    class_photos.run(UUID(int=1))
+    assert queued_photos == [1, 3, 5, 2, 4, 6]
+    with transaction() as conn:
+        assert conn.scalar(text("SELECT count(*) FROM class_photos WHERE status='ready'")) == 6
+        assert conn.scalar(text("SELECT status FROM class_photos WHERE id=:id"), {"id": other}) == "processing"
+
+
+def test_photo_picker_skips_locked_row_and_active_detection(queued_photos, monkeypatch):
+    from app.modules.photos import class_photos
+    detect = rules.detect
+
+    def during_detection(data):
+        result = detect(data)
+        if data == bytes([3]):
+            # 첫 실행이 행 잠금을 놓고 검출하는 동안 같은 ID를 다른 연결로 또 받아요.
+            class_photos.run(UUID(int=1))
+        return result
+
+    monkeypatch.setattr(rules, "detect", during_detection)
+    with transaction() as other:
+        other.execute(text("SELECT id FROM class_photos WHERE id=:id FOR UPDATE"), {"id": UUID(int=1)})
+        class_photos.run(UUID(int=1))
+        assert queued_photos == [3, 5]
+    class_photos.run(UUID(int=1))
+    assert queued_photos == [3, 5, 1]

@@ -72,17 +72,46 @@ def create(user, classroom_id, taken_on, uploads):
     return [rules.photo_view(p) for p in photos]
 
 
+def _next_photo(connection, photo_id):
+    # 끝난 사진도 순번에 넣어요. 대기 중인 사진만 세면 먼저 올린 반이 매번 1번이 돼요.
+    skipped = []
+    while True:
+        with connection.begin_nested() as pick:
+            photo = connection.execute(text("""
+                WITH ranked AS (
+                    SELECT id, row_number() OVER (
+                        PARTITION BY classroom_id, taken_on ORDER BY created_at, id
+                    ) AS turn
+                    FROM class_photos
+                    WHERE org_id=(SELECT org_id FROM class_photos WHERE id=:id)
+                )
+                SELECT p.* FROM class_photos p JOIN ranked USING (id)
+                WHERE p.status='processing' AND p.id <> ALL(CAST(:skipped AS uuid[]))
+                ORDER BY ranked.turn, p.created_at, p.id
+                LIMIT 1 FOR UPDATE OF p SKIP LOCKED
+            """), {"id": photo_id, "skipped": skipped}).mappings().one_or_none()
+            # QA 초기화가 검출 도중에도 사진을 지울 수 있게 행 잠금만 먼저 풀어요.
+            pick.rollback()
+        if photo is None:
+            return None
+        # 사진별 잠금은 저장까지 유지해요. 행 잠금을 푼 사이 다른 실행이 끝냈을 수도 있어요.
+        if connection.scalar(text("SELECT pg_try_advisory_xact_lock(hashtextextended(:key,0))"),
+                             {"key": f"photo:{photo['id']}"}):
+            if connection.scalar(text("SELECT 1 FROM class_photos WHERE id=:id AND status='processing'"),
+                                 {"id": photo["id"]}):
+                return photo
+        skipped.append(photo["id"])
+
+
 def run(photo_id):
     try:
         with transaction() as connection:
-            photo = connection.execute(text("SELECT * FROM class_photos WHERE id=:id"),
-                                       {"id": photo_id}).mappings().one_or_none()
-        if photo is None or photo["status"] != "processing":
-            return
-        # 얼굴 찾기(가장 무거운 일)는 원 잠금 밖에서 해요. 20장을 정리하는 동안에도 같은 원의 아이 지정·사진 보내기가 기다리지 않아요.
-        detected = rules.detect(media.path(photo["storage_path"]).read_bytes())
-        with transaction() as connection:
-            org = photo["org_id"]
+            photo = _next_photo(connection, photo_id)
+            if photo is None:
+                return
+            photo_id, org = photo["id"], photo["org_id"]
+            # 검출은 원 잠금 밖에서 하고, 동의·갤러리 조회부터 판정·저장까지는 원 잠금을 쥐어요.
+            detected = rules.detect(media.path(photo["storage_path"]).read_bytes())
             lock_org(connection, org)
             # 그새 지워졌거나(QA 초기화) 다른 실행이 먼저 끝냈으면 그대로 둬요
             photo = connection.execute(text("SELECT * FROM class_photos WHERE id=:id FOR UPDATE"),
