@@ -6,7 +6,7 @@ import logging
 from sqlalchemy import text
 
 from agents.photos.org_model import forget
-from agents.photos.quality import BLUR_THRESHOLD
+from agents.photos.jev import photo_status
 from app.core import class_photos as rules, config, media, scope
 from app.core.constants import CONSENT_VERSION
 from app.core.db import transaction
@@ -75,12 +75,14 @@ def create(user, classroom_id, taken_on, uploads):
 def run(photo_id):
     try:
         with transaction() as connection:
-            photo = connection.execute(text("SELECT * FROM class_photos WHERE id=:id"),
-                                       {"id": photo_id}).mappings().one_or_none()
+            photo = connection.execute(text("""SELECT p.*, o.is_virtual FROM class_photos p
+                JOIN organizations o ON o.id=p.org_id WHERE p.id=:id"""), {"id": photo_id}).mappings().one_or_none()
         if photo is None or photo["status"] != "processing":
             return
         # 얼굴 찾기(가장 무거운 일)는 원 잠금 밖에서 해요. 20장을 정리하는 동안에도 같은 원의 아이 지정·사진 보내기가 기다리지 않아요.
-        detected = rules.detect(media.path(photo["storage_path"]).read_bytes())
+        data = media.path(photo["storage_path"]).read_bytes()
+        detected = rules.detect(data)
+        status = photo_status(data, detected[0], is_virtual=photo["is_virtual"])
         with transaction() as connection:
             org = photo["org_id"]
             lock_org(connection, org)
@@ -99,7 +101,7 @@ def run(photo_id):
                     VALUES (:id,:org_id,:photo_id,CAST(:box AS jsonb),:det,:embedding,:decision,CAST(:candidates AS jsonb),:child_id)
                 """), {**face, "box": json.dumps(face["box"]), "candidates": json.dumps(face["candidates"])})
             connection.execute(text("UPDATE class_photos SET blur_score=:score,status=:status WHERE id=:id"),
-                               {"score": score, "status": "blurry" if score < BLUR_THRESHOLD else "ready", "id": photo_id})
+                               {"score": score, "status": status, "id": photo_id})
     except Exception as error:
         # processing을 유지해 주기 점검이 다시 전달할 수 있어요. 실패한 정리는 공개하지 않아요.
         logging.getLogger(__name__).error("사진 정리 실패 photo_id=%s error_type=%s", photo_id, type(error).__name__)

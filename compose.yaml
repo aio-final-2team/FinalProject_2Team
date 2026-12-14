@@ -46,6 +46,7 @@ services:
       DAILY_NOTE_WRITER: ${DAILY_NOTE_WRITER:-app.modules.daily_notes.stub_writer:write}
       DAILY_NOTE_WRITER_TIMEOUT: ${DAILY_NOTE_WRITER_TIMEOUT:-300}
       PHOTO_ACTIVITY_PROVIDER: ${PHOTO_ACTIVITY_PROVIDER:-mock}
+      TYPESAFE_API_KEY: ${TYPESAFE_API_KEY:-}
       CONSULTATION_ANALYZER: ${CONSULTATION_ANALYZER:-stub}
       LLM_MODEL_TRANSCRIBE: ${LLM_MODEL_TRANSCRIBE:-gpt-4o-mini-transcribe}
       NOTE_DRAFT_CONCURRENCY: ${NOTE_DRAFT_CONCURRENCY:-5}
@@ -122,7 +123,9 @@ services:
     pull_policy: never
     restart: unless-stopped
     profiles: [worker]
-    environment: *api-environment
+    environment:
+      <<: *api-environment
+      TYPESAFE_API_KEY: ""
     entrypoint: ["celery"]
     command: ["-A", "app.worker:celery_app", "beat", "--schedule=/tmp/yuchion-celerybeat", "--loglevel=INFO"]
     depends_on:

@@ -417,3 +417,27 @@ def test_photo_deleted_while_faces_were_searched_is_left_alone(photo_env, monkey
     with transaction() as connection:
         assert connection.scalar(text("SELECT count(*) FROM class_photo_faces WHERE photo_id=:id"), {"id": photo["id"]}) == 0
     assert "사진 정리 실패" not in caplog.text
+
+
+@pytest.mark.parametrize("photo_env", ["db"], indirect=True)
+@pytest.mark.parametrize("virtual", [True, False])
+def test_jev_only_for_virtual_class_photos(photo_env, monkeypatch, virtual):
+    from agents.photos import jev
+
+    with transaction() as connection:
+        connection.execute(text("UPDATE organizations SET is_virtual=:virtual WHERE id=:id"),
+                           {"virtual": virtual, "id": seed.ORG})
+    unlocked = []
+
+    def probability(data):
+        with transaction() as other:
+            unlocked.append(other.scalar(text("SELECT pg_try_advisory_xact_lock(hashtextextended(:key,0))"),
+                                         {"key": f"photos:{seed.ORG}"}))
+        return 0.6
+
+    monkeypatch.setattr(jev, "blur_probability", probability)
+    monkeypatch.setattr(rules.quality, "blur_score", lambda data: 150)
+    photo = created(photo_env)
+    assert photo["status"] == ("blurry" if virtual else "ready")
+    assert photo["blur_score"] == 150
+    assert unlocked == ([True] if virtual else [])
