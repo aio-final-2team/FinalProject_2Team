@@ -3,6 +3,8 @@
 import argparse
 import json
 import os
+import time
+import statistics
 from pathlib import Path
 
 from langgraph.checkpoint.memory import MemorySaver
@@ -113,15 +115,25 @@ def compare_scene(scene, result, toolbox, model_calls):
 
 
 def run_scene(scene, *, mode="agent", wrong=False, model=None):
+    started = time.monotonic()
     toolbox = FixtureDayCloseToolbox("eval-classroom", "2026-12-09", "eval-teacher",
                                      **scene.get("toolbox", {}))
     selected_model = model or FakeDayCloseModel(scene, wrong=wrong)
     before = selected_model.meter.calls if hasattr(selected_model, "meter") else 0
+    input_before = selected_model.meter.input_tokens if hasattr(selected_model, "meter") else 0
+    output_before = selected_model.meter.output_tokens if hasattr(selected_model, "meter") else 0
     graph = build_graph(MemorySaver(), toolbox, selected_model, mode=mode)
     result = start(graph, "eval-classroom", "2026-12-09")
+    seconds = time.monotonic() - started
     calls = (selected_model.meter.calls - before if hasattr(selected_model, "meter")
              else len(getattr(selected_model, "calls", [])))
-    return compare_scene(scene, result, toolbox, calls)
+    row = compare_scene(scene, result, toolbox, calls)
+    row.update(seconds=seconds,
+               input_tokens=(selected_model.meter.input_tokens - input_before
+                             if hasattr(selected_model, "meter") else 0),
+               output_tokens=(selected_model.meter.output_tokens - output_before
+                              if hasattr(selected_model, "meter") else 0))
+    return row
 
 
 def summarize(rows):
@@ -141,6 +153,11 @@ def summarize(rows):
             if selected else 0,
             "fallback_count": sum(row["fallback"] for row in selected),
             "forbidden_count": sum(row["forbidden_count"] for row in selected),
+            "seconds_avg": sum(row.get("seconds", 0) for row in selected) / len(selected)
+            if selected else 0,
+            "seconds_median": statistics.median(row.get("seconds", 0) for row in selected)
+            if selected else 0,
+            "seconds_max": max((row.get("seconds", 0) for row in selected), default=0),
         }
     return summary
 
