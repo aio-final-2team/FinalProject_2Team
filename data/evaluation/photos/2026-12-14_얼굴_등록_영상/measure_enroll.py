@@ -29,7 +29,10 @@ for key in keys:
 held = {f for rows in train.values() for f in rows}
 test = [f for f, p in photos.items() if p["kind"] in ("solo", "small_group", "group", "blurry", "unknown_kids", "no_face")
         and f not in held and p.get("from") not in held]
-area = lambda x: (x.box[2] - x.box[0]) * (x.box[3] - x.box[1])
+def area(x):
+    return (x.box[2] - x.box[0]) * (x.box[3] - x.box[1])
+
+
 refs = {k: [max(faces[f], key=area).emb for f in (f"faces/{k}_front.jpg", f"faces/{k}_side.jpg") if faces[f]] for k in keys}
 confirmed = {k: [faces[f][0].emb for f in train[k]] for k in keys}
 
@@ -72,7 +75,10 @@ def run(name, gallery):
     print("[TEST]", json.dumps(row, ensure_ascii=False), flush=True)
 
 
-E = lambda k, *parts: [e for p in parts for e in enroll[k][p]]
+def E(k, *parts):
+    return [e for p in parts for e in enroll[k][p]]
+
+
 print("[TEST]", json.dumps({"test_photos": len(test), "outlier_cos": OUTLIER, "kept": kept}, ensure_ascii=False))
 run("A 기준 2장", {k: refs[k] for k in keys})
 run("B 기준 2장 + 선생님 확인 4장", {k: refs[k] + confirmed[k] for k in keys})
