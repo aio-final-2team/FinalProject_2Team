@@ -1,0 +1,84 @@
+"""서비스를 그만둔 원 하나를 정리해요. --apply 없이 실행하면 지울 줄 수와 파일 수만 보여 줘요."""
+
+import argparse
+import json
+import logging
+from datetime import datetime, timezone
+from uuid import UUID
+
+from sqlalchemy import text
+
+from agents.photos.org_model import forget
+from app.core.db import transaction
+from app.maintenance.withdraw_child import remove_files
+from app.modules.photos.class_photos import lock_org
+from db.seeds.qa_orgs import DELETE_ORDER, remove_signup_orphans, signup_accounts
+
+log = logging.getLogger(__name__)
+
+
+def purge(org_id, apply=False):
+    key = {"org": org_id}
+    with transaction() as connection:
+        if apply:
+            lock_org(connection, org_id)
+        if not connection.scalar(text("SELECT id FROM organizations WHERE id=:org" +
+                                      (" FOR UPDATE" if apply else "")), key):
+            return None
+        accounts = signup_accounts(connection, org_id)
+        # 다른 원에서 쓰는 경로는 남겨요. 업로드한 문서는 원본 파일 없이 조각만 DB에 있어요.
+        names = list(connection.scalars(text("""
+            WITH files AS (
+                SELECT org_id,storage_path AS path FROM feed_photos
+                UNION ALL SELECT org_id,storage_path FROM class_photos
+                UNION ALL SELECT org_id,storage_path FROM meal_photos
+                UNION ALL SELECT org_id,profile_photo_path FROM children
+                UNION ALL SELECT org_id,storage_path FROM growth_videos
+                UNION ALL SELECT org_id,audio_path FROM consultation_notes
+            )
+            SELECT path FROM files WHERE org_id=:org AND path IS NOT NULL
+            EXCEPT SELECT path FROM files WHERE org_id<>:org
+        """), key))
+        # 공용 계정과 인증 기록은 미리보기에서도 빼요.
+        exclusive = connection.execute(text("""
+            WITH orphan_accounts AS (SELECT a.phone
+            FROM accounts a WHERE a.id=ANY(:accounts)
+            AND NOT EXISTS(SELECT 1 FROM users WHERE account_id=a.id AND org_id<>:org)
+            AND NOT EXISTS(SELECT 1 FROM join_requests WHERE account_id=a.id AND org_id<>:org)
+            AND NOT EXISTS(SELECT 1 FROM invites WHERE used_by_account=a.id AND org_id<>:org))
+            SELECT (SELECT count(*) FROM orphan_accounts),
+                   (SELECT count(*) FROM phone_verifications WHERE phone IN (SELECT phone FROM orphan_accounts))
+        """), {**key, "accounts": accounts}).one()
+        if apply:
+            connection.execute(text("UPDATE class_meetups SET status='open',fixed_slot_id=NULL WHERE org_id=:org"), key)
+            counts = {table: connection.execute(text(f"DELETE FROM {table} WHERE org_id=:org"), key).rowcount
+                      for table in DELETE_ORDER}
+            remove_signup_orphans(connection, accounts)
+            connection.execute(text("DELETE FROM organizations WHERE id=:org"), key)
+        else:
+            counts = {table: connection.scalar(text(f"SELECT count(*) FROM {table} WHERE org_id=:org"), key)
+                      for table in DELETE_ORDER}
+        counts.update(organizations=1, accounts=exclusive[0], phone_verifications=exclusive[1])
+    result = {"org_id": str(org_id), "counts": counts, "files": len(names)}
+    if apply:
+        forget(org_id)
+        remove_files(names)
+        result["at"] = datetime.now(timezone.utc).isoformat()
+        log.info("원 삭제 %s", json.dumps(result))
+    return result
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("org_id", type=UUID)
+    parser.add_argument("--apply", action="store_true")
+    args = parser.parse_args(argv)
+    result = purge(args.org_id, args.apply)
+    if result is None:
+        parser.error("해당 원이 없어요.")
+    print(json.dumps(result))
+
+
+if __name__ == "__main__":
+    logging.basicConfig(level=logging.INFO)
+    main()

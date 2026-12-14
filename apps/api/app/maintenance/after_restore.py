@@ -44,8 +44,8 @@ def export(connection, since):
                                             "ORDER BY id", start=start),
         "accounts_withdrawn": rows(connection, "SELECT id,deleted_at FROM accounts WHERE deleted_at > :start "
                                                "ORDER BY deleted_at,id", start=start),
-        "withdrawn_children": [{"child_id": e["detail"]["child_id"], "org_id": e["org_id"]}
-                               for e in events if e["detail"].get("withdrawn")],
+        "withdrawn_children": [{"child_id": e["detail"]["child_id"], "org_id": e["org_id"], "at": e["created_at"]}
+                               for e in events if e["action"] == "photo_scope_changed" and e["detail"].get("withdrawn")],
         "events": [{k: v for k, v in e.items() if k != "id"} for e in events],
     }
 
@@ -69,8 +69,15 @@ def apply(connection, data):
         data["posts_hidden"])
     # 퇴소는 같은 작업을 이력 없이 다시 돌린다. 이력은 아래에서 원래 행을 그대로 넣는다.
     count["withdrawn_children"] = 0
+    # 예전에 내보낸 JSON도 원래 이력 시각으로 복원해요.
+    times = {}
+    for event in data["events"]:
+        if event["action"] == "photo_scope_changed" and event["detail"].get("withdrawn"):
+            child = event["detail"]["child_id"]
+            times[child] = min(times.get(child, event["created_at"]), event["created_at"])
     for item in data["withdrawn_children"]:
-        todo, _ = withdraw_child.run(connection, item["child_id"], record=False)
+        at = times.get(item["child_id"], item.get("at"))
+        todo, _ = withdraw_child.run(connection, item["child_id"], record=False, at=at)
         count["withdrawn_children"] += todo is not None and withdraw_child.pending(todo)
     run("memories_deleted", "UPDATE memories SET deleted_at=:deleted_at,content='',structured='{}'::jsonb "
                             "WHERE id=:id AND org_id=:org_id AND deleted_at IS NULL", data["memories_deleted"])

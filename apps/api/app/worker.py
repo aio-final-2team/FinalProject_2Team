@@ -92,6 +92,7 @@ def growth_video(video_id):
 def sweep():
     if enabled():
         from app.core.consultation_notes import expire_unconfirmed
+        from app.maintenance.purge_withdrawn import purge_due
         from app.core.jobs import isolated_step, publish
         from app.modules.daily_notes.runner import requeue_daily_note_drafts
         from app.modules.photos.class_photos import pending
@@ -104,6 +105,7 @@ def sweep():
         for photo_id in isolated_step("class_photos", pending) or []:
             publish("class_photo", photo_id)
         isolated_step("consultation_drafts", expire_unconfirmed)
+        isolated_step("withdrawn_children", purge_due)
         return count or 0
     return 0
 
