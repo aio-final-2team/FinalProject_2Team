@@ -1,0 +1,204 @@
+{
+  "python": "3.12.7 (tags/v3.12.7:0b05ead, Oct  1 2024, 03:06:41) [MSC v.1941 64 bit (AMD64)]",
+  "pip_check": "NOT_RUN: venv was made without pip and uses copied packages",
+  "direct_runtime_and_dev": {
+    "fastapi": {
+      "requested": "fastapi",
+      "installed": "0.165.0",
+      "satisfies": true
+    },
+    "uvicorn": {
+      "requested": "uvicorn[standard]",
+      "installed": "0.55.0",
+      "satisfies": true
+    },
+    "pyjwt": {
+      "requested": "pyjwt",
+      "installed": "2.15.1",
+      "satisfies": true
+    },
+    "httpx": {
+      "requested": "httpx",
+      "installed": "0.29.0",
+      "satisfies": true
+    },
+    "python-multipart": {
+      "requested": "python-multipart",
+      "installed": "0.0.34",
+      "satisfies": true
+    },
+    "sqlalchemy": {
+      "requested": "sqlalchemy<2.1,>=2.0",
+      "installed": "2.0.58",
+      "satisfies": true
+    },
+    "psycopg": {
+      "requested": "psycopg[binary]<4,>=3",
+      "installed": "3.3.9",
+      "satisfies": true
+    },
+    "alembic": {
+      "requested": "alembic<2,>=1",
+      "installed": "1.20.1",
+      "satisfies": true
+    },
+    "argon2-cffi": {
+      "requested": "argon2-cffi",
+      "installed": "25.1.0",
+      "satisfies": true
+    },
+    "openai": {
+      "requested": "openai",
+      "installed": "3.62.0",
+      "satisfies": true
+    },
+    "celery": {
+      "requested": "celery[redis]<6,>=5.6",
+      "installed": "5.7.0",
+      "satisfies": true
+    },
+    "langgraph": {
+      "requested": "langgraph==1.2.24",
+      "installed": "1.2.24",
+      "satisfies": true
+    },
+    "langgraph-checkpoint-postgres": {
+      "requested": "langgraph-checkpoint-postgres==3.2.1",
+      "installed": "3.2.1",
+      "satisfies": true
+    },
+    "pypdf": {
+      "requested": "pypdf==7.1.1",
+      "installed": "7.1.1",
+      "satisfies": true
+    },
+    "python-docx": {
+      "requested": "python-docx==1.2.0",
+      "installed": "1.2.0",
+      "satisfies": true
+    },
+    "numpy": {
+      "requested": "numpy<3,>=2",
+      "installed": "2.5.5",
+      "satisfies": true
+    },
+    "pillow": {
+      "requested": "pillow<13,>=11",
+      "installed": "12.3.0",
+      "satisfies": true
+    },
+    "imageio-ffmpeg": {
+      "requested": "imageio-ffmpeg==0.8.2",
+      "installed": "0.8.2",
+      "satisfies": true
+    },
+    "pytest": {
+      "requested": "pytest",
+      "installed": "9.2.0",
+      "satisfies": true
+    },
+    "pyyaml": {
+      "requested": "pyyaml",
+      "installed": "6.0.4",
+      "satisfies": true
+    },
+    "ruff": {
+      "requested": "ruff",
+      "installed": "0.17.6",
+      "satisfies": true
+    }
+  },
+  "packages": {
+    "alembic": "1.20.1",
+    "amqp": "5.4.2",
+    "annotated-doc": "0.0.7",
+    "annotated-types": "0.8.0",
+    "anyio": "4.16.0",
+    "argon2-cffi": "25.1.0",
+    "argon2-cffi-bindings": "26.2.0",
+    "billiard": "4.3.2",
+    "celery": "5.7.0",
+    "certifi": "2026.11.20",
+    "cffi": "2.1.1",
+    "charset-normalizer": "3.5.3",
+    "click": "8.5.1",
+    "click-didyoumean": "0.3.1",
+    "click-plugins": "1.1.1.2",
+    "click-repl": "0.4.1",
+    "colorama": "0.4.6",
+    "distro": "1.9.0",
+    "fastapi": "0.165.0",
+    "greenlet": "3.5.6",
+    "h11": "0.16.0",
+    "httpcore": "1.0.9",
+    "httpcore2": "2.17.0",
+    "httptools": "0.9.0",
+    "httpx": "0.29.0",
+    "httpx2": "2.17.0",
+    "idna": "3.20",
+    "imageio-ffmpeg": "0.8.2",
+    "iniconfig": "2.3.1",
+    "jiter": "0.19.0",
+    "jsonpatch": "1.48",
+    "jsonpointer": "3.12",
+    "kombu": "5.7.0",
+    "langchain-core": "1.8.5",
+    "langchain-protocol": "0.0.22",
+    "langgraph": "1.2.24",
+    "langgraph-checkpoint": "4.3.2",
+    "langgraph-checkpoint-postgres": "3.2.1",
+    "langgraph-prebuilt": "1.1.3",
+    "langgraph-sdk": "0.4.14",
+    "langsmith": "0.16.4",
+    "lxml": "6.2.1",
+    "Mako": "1.4.3",
+    "MarkupSafe": "3.0.4",
+    "numpy": "2.5.5",
+    "openai": "3.62.0",
+    "opentelemetry-api": "1.45.3",
+    "orjson": "3.13.0",
+    "ormsgpack": "1.13.1",
+    "packaging": "26.3",
+    "pillow": "12.3.0",
+    "pluggy": "1.7.0",
+    "prompt_toolkit": "3.0.53",
+    "psycopg": "3.3.9",
+    "psycopg-binary": "3.3.9",
+    "psycopg-pool": "3.3.3",
+    "pycparser": "3.12",
+    "pydantic": "2.14.4",
+    "pydantic_core": "2.50.5",
+    "Pygments": "2.21.0",
+    "PyJWT": "2.15.1",
+    "pypdf": "7.1.1",
+    "pytest": "9.2.0",
+    "python-dateutil": "2.9.0.post0",
+    "python-docx": "1.2.0",
+    "python-dotenv": "1.2.4",
+    "python-multipart": "0.0.34",
+    "PyYAML": "6.0.4",
+    "redis": "8.2.0",
+    "requests": "2.34.2",
+    "requests-toolbelt": "1.0.0",
+    "ruff": "0.17.6",
+    "six": "1.17.0",
+    "sniffio": "1.3.1",
+    "SQLAlchemy": "2.0.58",
+    "starlette": "1.10.0",
+    "tenacity": "9.2.1",
+    "truststore": "0.10.5",
+    "typing_extensions": "4.16.0",
+    "typing-inspection": "0.4.5",
+    "tzdata": "2026.6",
+    "tzlocal": "5.4.5",
+    "urllib3": "2.8.0",
+    "uuid_utils": "0.20.0",
+    "uvicorn": "0.55.0",
+    "vine": "5.1.0",
+    "watchfiles": "1.3.0",
+    "wcwidth": "0.9.5",
+    "websockets": "17.4",
+    "xxhash": "4.1.0",
+    "zstandard": "0.25.0"
+  }
+}
