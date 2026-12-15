@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="1" skipped="0" tests="43" time="9.364" timestamp="2026-12-02T19:18:03.255636+09:00" hostname="DESKTOP-AV6JD3E"><testcase classname="" name="test_adapter_counts_each_simulated_transport_and_preserves_real_boundary_metadata" time="0.003" /><testcase classname="" name="test_adapter_hard_cap_stops_before_retry_send" time="0.003" /><testcase classname="" name="test_http_dns_and_tcp_blocked_before_network" time="0.002" /><testcase classname="" name="test_autograde_keeps_semantics_for_human_and_detects_structure_failure" time="0.001" /><testcase classname="" name="test_baseline_v1_detects_commit_hash_and_dirty_tree" time="0.752"><failure message="ValueError: assembled prompt hash mismatch">tmp_path = WindowsPath('<LOCAL_TEMP>/pytest-of-unknown/pytest-22/test_baseline_v1_detects_commi0')
+
+    def test_baseline_v1_detects_commit_hash_and_dirty_tree(tmp_path):
+        m=json.loads((ROOT/'manifests/baseline-v1.json').read_text())
+        # Use actual baseline worktree supplied by env, never alter it.
+        repo=pathlib.Path(os.environ['T38_BASELINE_REPO'])
+&gt;       assert verify_baseline(repo,m)['status']=='PASS'
+               ^^^^^^^^^^^^^^^^^^^^^^^
+
+..\tests\test_t38_quality.py:15: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+repo = WindowsPath('<LOCAL_WORKDIR>/Yuchion-T38-anchor')
+manifest = {'id': 'baseline-v1', 'status': 'APPROVED', 'commit': '4854140dbcc19601595025f9db02773d00bc908b', 'tree': '7d6886336719279c194018f5eefbe2d196c39e0c', ...}
+
+    def verify_baseline(repo: Path, manifest: dict[str, Any]) -&gt; dict[str, Any]:
+        if manifest.get('status') != 'APPROVED': raise ValueError('baseline is not approved')
+        import subprocess
+        commit=subprocess.check_output(['git','-C',str(repo),'rev-parse','HEAD'],text=True).strip()
+        if commit != manifest.get('commit'): raise ValueError('HEAD does not match approved baseline')
+        if manifest.get('id') == 'baseline-v2':
+            tree = subprocess.check_output(['git','-C',str(repo),'rev-parse','HEAD^{tree}'],text=True).strip()
+            if tree != manifest.get('tree') or not manifest.get('approval_record') or not manifest.get('hashes'):
+                raise ValueError('v2 tree, source digests or approval record mismatch')
+        tracked=subprocess.check_output(['git','-C',str(repo),'status','--porcelain','--untracked-files=all'],text=True)
+        if tracked.strip(): raise ValueError('working tree is not clean')
+        actual={}
+        for rel,want in manifest['hashes'].items():
+            p=(repo/rel).resolve()
+            if not p.is_relative_to(repo.resolve()) or not p.is_file(): raise ValueError(f'invalid/missing path: {rel}')
+            actual[rel]=sha256(p)
+            if actual[rel] != want: raise ValueError(f'hash mismatch: {rel}')
+        import sys
+        sys.path.insert(0,str(repo))
+        import ast
+        source=(repo/'agents/graphs/daily_note.py').read_text(encoding='utf-8')
+        tree=ast.parse(source)
+        headings={}
+        for node in ast.walk(tree):
+            if isinstance(node,ast.Call) and isinstance(node.func,ast.Name) and node.func.id=='section' and len(node.args)&gt;=2 and all(isinstance(a,ast.Constant) and isinstance(a.value,str) for a in node.args[:2]):
+                headings.setdefault(node.args[0].value,node.args[1].value)
+        from agents.graphs.daily_note import section, WRITE_FORMAT, CHECK_FORMAT
+        assembled={
+          'DOCUMENT':hashlib.sha256((section('common.md',headings['common.md'])+section('documents.md',headings['documents.md'])+WRITE_FORMAT).encode()).hexdigest(),
+          'CHECKER':hashlib.sha256((section('common.md',headings['common.md'])+section('checker.md',headings['checker.md'])+CHECK_FORMAT).encode()).hexdigest(),
+        }
+&gt;       if assembled != manifest.get('assembled_prompts'): raise ValueError('assembled prompt hash mismatch')
+                                                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       ValueError: assembled prompt hash mismatch
+
+..\tools\t38_quality.py:44: ValueError</failure></testcase><testcase classname="" name="test_durable_budget_reserves_across_resume_and_stops_at_150" time="2.183" /><testcase classname="" name="test_execution_success_does_not_imply_content_pass_and_no_population_mix" time="0.001" /><testcase classname="" name="test_human_review_starts_not_run_and_final_20_gate_stays_closed" time="0.001" /><testcase classname="" name="test_kpis_by_error_type_and_no_rewrite_is_na" time="0.001" /><testcase classname="" name="test_langsmith_default_off_and_mock_trace_metadata" time="0.001" /><testcase classname="" name="test_mock_trace_adapter_links_case_role_and_correction_attempt" time="0.001" /><testcase classname="" name="test_output_is_create_only" time="0.010" /><testcase classname="" name="test_pending_ids_and_resume_signature" time="0.001" /><testcase classname="" name="test_v2_template_is_unapproved_and_rejected" time="0.012" /><testcase classname="" name="test_r01_completed_skipped_interrupted_case_kept_for_new_attempt" time="0.024" /><testcase classname="" name="test_r02_reserved_http_attempt_survives_immediate_process_exit" time="0.235" /><testcase classname="" name="test_r03_two_run_folders_share_100_plus_50_reservations_and_block_151" time="2.298" /><testcase classname="" name="test_r04_every_resume_configuration_mismatch_is_rejected" time="0.001" /><testcase classname="" name="test_r05_alternate_ledger_and_parallel_live_run_are_blocked" time="0.221" /><testcase classname="" name="test_r05_review_disagreement_never_passes_without_documented_adjudication" time="0.001" /><testcase classname="" name="test_sc11_checker_nonobject_then_object_keeps_draft" time="0.004" /><testcase classname="" name="test_sc11_format_is_parse_only[&quot;sentence&quot;]" time="0.001" /><testcase classname="" name="test_sc11_format_is_parse_only[42]" time="0.001" /><testcase classname="" name="test_sc11_format_is_parse_only[[]]" time="0.001" /><testcase classname="" name="test_sc11_format_is_parse_only[false]" time="0.001" /><testcase classname="" name="test_sc11_format_is_parse_only[null]" time="0.001" /><testcase classname="" name="test_sc11_format_is_parse_only[true]" time="0.001" /><testcase classname="" name="test_sc11_format_is_parse_only[{oops]" time="0.001" /><testcase classname="" name="test_sc11_object_is_returned" time="0.001" /><testcase classname="" name="test_answer_writer_actual_parser_recovers" time="0.001" /><testcase classname="" name="test_gather_actual_parser_uses_failure_path" time="0.010" /><testcase classname="" name="test_missed_actual_parser_preserves_summary_failure" time="0.001" /><testcase classname="" name="test_outer_boundary_receives_format_error[consultation]" time="0.013" /><testcase classname="" name="test_outer_boundary_receives_format_error[memory]" time="0.012" /><testcase classname="" name="test_slots_actual_parser_uses_time_fallback" time="0.001" /><testcase classname="" name="test_supervisor_actual_parser_uses_empty_proposal" time="0.012" /><testcase classname="" name="test_sc05_clean_draft_finishes_without_return" time="0.003" /><testcase classname="" name="test_sc07_second_content_rewrite_succeeds" time="0.009" /><testcase classname="" name="test_sc11_invalid_checks_repeated_twice_hands_off_with_draft" time="0.003" /><testcase classname="" name="test_sc11_invalid_json_is_reasked_once_with_same_question" time="0.002" /><testcase classname="" name="test_sc11_nonobject_json_is_a_format_failure_and_hands_off[checker]" time="0.003" /><testcase classname="" name="test_sc11_nonobject_json_is_a_format_failure_and_hands_off[writer]" time="0.002" /><testcase classname="" name="test_sc16_absence_with_blank_child_line_is_not_rewritten" time="0.002" /></testsuite></testsuites>
