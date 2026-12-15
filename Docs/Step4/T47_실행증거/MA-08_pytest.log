@@ -1,0 +1,20 @@
+실행 날짜: 2026-12-14
+커밋: 68cc1b65
+명령: PYTHONPATH=apps/api:. <venv>/bin/python -m pytest -v -rA tests/unit/test_note_gather.py::test_gather_failure_uses_legacy_fixed_input tests/unit/test_daily_note_graph.py::test_checker_fails_twice_gives_check_failed_and_keeps_draft
+
+============================= test session starts ==============================
+platform darwin -- Python 3.12.7, pytest-9.2.0, pluggy-1.7.0 -- <venv>/bin/python
+cachedir: .pytest_cache
+rootdir: <repo>
+configfile: pyproject.toml
+plugins: langsmith-0.16.12, anyio-4.16.0
+collecting ... collected 2 items
+
+tests/unit/test_note_gather.py::test_gather_failure_uses_legacy_fixed_input PASSED [ 50%]
+tests/unit/test_daily_note_graph.py::test_checker_fails_twice_gives_check_failed_and_keeps_draft PASSED [100%]
+
+==================================== PASSES ====================================
+=========================== short test summary info ============================
+PASSED tests/unit/test_note_gather.py::test_gather_failure_uses_legacy_fixed_input
+PASSED tests/unit/test_daily_note_graph.py::test_checker_fails_twice_gives_check_failed_and_keeps_draft
+============================== 2 passed in 0.03s ===============================
