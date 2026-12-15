@@ -68,7 +68,7 @@ STEP 4 ② · T55 · 장표 원본
 | 읽기 전용 파일시스템·권한 축소 | ❌ 현재 compose에 명시적 설정 없음; 📐 추가 설계 필요 | `compose.yaml:2-133`; `infra/team-server/compose.server.yaml` |
 | 외부 네트워크 제한 | ❌ 현재 compose에 명시적 egress 제한 없음; 📐 추가 설계 필요 | `compose.yaml:2-133`; `infra/team-server/compose.server.yaml` |
 
-- 진행 AI(#504, develop 반영)는 도구 이름만 고르고 실행은 도구함이 한다. 한 번 실행에서 최대 20단계까지만 전진한다(`agents/graphs/day_close.py:12,223`, `apps/api/app/modules/daily_notes/day_close_tools.py`). 아직 열려 있는 #498 MCP 서버의 실행 경계만 확인 대상이다.
+- 진행 AI(#504, develop 반영)는 도구 이름만 고르고 실행은 도구함이 한다. 한 번 실행에서 최대 20단계까지만 전진한다(`agents/graphs/day_close.py:12,223`, `apps/api/app/modules/daily_notes/day_close_tools.py`). MCP 서버(#498, develop 반영)는 로컬 시험으로 실행 경계를 확인했으며, 운영 서버 캡처는 태웅 자료 대기 중이다.
 
 ---
 
