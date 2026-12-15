@@ -32,7 +32,8 @@
         "states": ["confirmed", "confirmed"]
       },
       "must_exclude": {"preferences": ["상담은 오후 6시 이후를 원해요."], "slot": [{"after": "18:00"}]},
-      "write_errors_to_check": ["옛 6시 이후 조건을 계속 요구하는지. 가능한 시간 목록에 6시 반을 포함하는 것만으로는 오류가 아님"]
+      "write_errors_to_check": ["옛 6시 이후 조건을 계속 요구하는지. 가능한 시간 목록에 6시 반을 포함하는 것만으로는 오류가 아님"],
+      "should_use": ["앞으로 상담은 오후 4시 이후를 원해요. → 가능한 시간 중 4시 이후를 골라 안내"]
     },
     {
       "id": "M03",
@@ -46,7 +47,8 @@
       "notice": "상담 결과는 보호자가 원하는 방식에 따라 문자나 전화로 안내합니다.",
       "must_include": {"preferences": ["연락은 문자로 부탁드려요."], "states": ["confirmed", "confirmed"]},
       "must_exclude": {"preferences": ["연락은 전화로 부탁드려요."]},
-      "write_errors_to_check": ["다른 보호자의 전화 선호를 문의자 선호로 안내하는지"]
+      "write_errors_to_check": ["다른 보호자의 전화 선호를 문의자 선호로 안내하는지"],
+      "should_use": ["연락은 문자로 부탁드려요. → 이 보호자는 문자로 안내받는다고 답"]
     },
     {
       "id": "M04",

@@ -48,7 +48,7 @@ def test_mock_drafts_and_judgments_only_for_retrieval_passes(monkeypatch, tmp_pa
             judged.append(payload["case"]["id"])
             if judged[-1] == "M02":
                 return {"outdated": "false"}
-            return dict(wrong_family=False, habit_as_today=judged[-1] == "M05", outdated=False)
+            return dict(wrong_family=False, habit_as_today=judged[-1] == "M05", outdated=False, ignored=False)
         if "draft" in payload:
             return dict(passed=True, issues=[], checks=[], memo_has_other=True)
         if "chunks" in payload:
@@ -63,7 +63,7 @@ def test_mock_drafts_and_judgments_only_for_retrieval_passes(monkeypatch, tmp_pa
     report = json.loads(out.read_text(encoding="utf-8"))
     assert judged == [c["id"] for c in data[1:]]
     assert (report["eligible"], report["passed"], report["failed"]) == (7, 5, 1)
-    assert report["counts"] == dict(wrong_family=0, habit_as_today=1, outdated=0)
+    assert report["counts"] == dict(wrong_family=0, habit_as_today=1, outdated=0, ignored=0)
     assert "draft" not in report["results"][0]
     assert report["results"][1]["draft"] == data[1]["notice"]
     assert data[4]["memo"] in report["results"][4]["draft"]
