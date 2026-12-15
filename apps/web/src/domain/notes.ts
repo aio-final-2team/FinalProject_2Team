@@ -21,7 +21,21 @@ export type NoteItem = {
   label: string;
   value: string;
   source: { type: SourceType; document_id?: string | null; document_title?: string | null; request_id?: string | null };
+  /** 투약·귀가 줄의 출처 요청 현재 상태(읽기 전용, 계약 NoteLineOut.request_status) */
+  request_status?: import("./status").Status | null;
 };
+
+/** 투약·귀가 줄 처리 상태 한 마디(교직원 화면). 상태가 없으면 null */
+export function careStatusText(it: { key: string; request_status?: string | null }): string | null {
+  const s = it.request_status;
+  if (!s || (it.key !== "medication" && it.key !== "pickup")) return null;
+  const what = it.key === "pickup" ? "귀가" : "투약";
+  if (s === "completed") return `${what} 완료`;
+  if (s === "rejected") return "반려";
+  if (s === "on_hold") return "보류";
+  if (s === "assigned" || s === "approved" || s === "awaiting_review" || s === "sent_or_booked") return "확인함";
+  return "접수";
+}
 
 export type ActivitySource = "teacher_text" | "daily_record" | "photo" | "teacher";
 export type ActivityItem = {

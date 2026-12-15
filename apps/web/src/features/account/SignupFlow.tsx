@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
-import { Link, Navigate, useLocation, useNavigate } from "react-router";
+import { Navigate, useLocation, useNavigate } from "react-router";
 import { digits, phoneStart, phoneVerify, showPhone, signup } from "@/api/account";
 import { useSession } from "@/app/session";
 import { PrimaryButton } from "@/components/Dock";
-import { AccountShell, DevNote, FIELD, Field, FormError, errMsg } from "./ui";
+import { AccountShell, DevNote, FIELD, Field, FormError, HaveAccount, errMsg } from "./ui";
 
 type Step = "phone" | "code" | "profile";
 
@@ -76,6 +76,11 @@ export function SignupFlow() {
     return (
       <AccountShell step="1 / 3" title="휴대폰 번호로 가입해요" sub="번호로 인증번호를 보내 드려요." back={{ to: "/login", label: "로그인" }}>
         <form className="grid gap-4" onSubmit={(e) => { e.preventDefault(); if (phoneOk) sendCode(); }}>
+          {kakao && (
+            <p className="rounded-xl bg-tint px-3.5 py-3 text-footnote leading-relaxed text-ink">
+              <b className="font-semibold">카카오 계정({kakao.nickname})</b>으로 가입해요. 처음에는 휴대폰 번호 확인이 필요해요. 한 번 하면 다음부터는 카카오로 바로 들어와요.
+            </p>
+          )}
           <Field label="휴대폰 번호">
             <input value={phone} onChange={(e) => setPhone(e.target.value)} onBlur={() => phoneOk && setPhone(showPhone(phone))} inputMode="tel" autoComplete="tel" placeholder="010-0000-0000" maxLength={13} className={FIELD} />
           </Field>
@@ -83,16 +88,14 @@ export function SignupFlow() {
           <PrimaryButton type="submit" loading={busy} disabled={!phoneOk}>
             인증번호 받기
           </PrimaryButton>
-          <p className="text-center text-footnote text-ink2">
-            이미 계정이 있어요 · <Link to="/login" className="font-semibold text-accent-ink">로그인</Link>
-          </p>
+          <HaveAccount />
         </form>
       </AccountShell>
     );
 
   if (step === "code")
     return (
-      <AccountShell step="2 / 3" title="인증번호를 입력해 주세요" sub={`${showPhone(phone)}로 보낸 6자리예요.`} back={{ onClick: () => { setStep("phone"); setErr(""); }, label: "번호 바꾸기" }}>
+      <AccountShell step="2 / 3" title="인증번호를 입력해 주세요" sub={`${showPhone(phone)}로 보낸 6자리예요.`} back={{ onClick: () => { setStep("phone"); setErr(""); }, label: "이전" }}>
         <form className="grid gap-4" onSubmit={(e) => { e.preventDefault(); if (code.length === 6) check(); }}>
           {dev && <DevNote>시연 서버라 문자가 가지 않아요. 인증번호는 <b className="tabular-nums">{dev}</b>예요.</DevNote>}
           <Field label="인증번호">
@@ -105,6 +108,7 @@ export function SignupFlow() {
           <button type="button" onClick={sendCode} disabled={busy || wait > 0} className="text-footnote font-semibold text-accent-ink disabled:text-ink2">
             {wait > 0 ? `인증번호 다시 받기 (${wait}초)` : "인증번호 다시 받기"}
           </button>
+          <HaveAccount />
         </form>
       </AccountShell>
     );
@@ -125,6 +129,7 @@ export function SignupFlow() {
         <PrimaryButton type="submit" loading={busy} disabled={!name.trim() || (needPw && (pw.length < 8 || pw !== pw2))}>
           가입하기
         </PrimaryButton>
+        <HaveAccount />
       </form>
     </AccountShell>
   );

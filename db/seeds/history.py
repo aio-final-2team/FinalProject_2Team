@@ -161,7 +161,7 @@ def seed_class_photos(connection, days, write_media):
                         INSERT INTO class_photo_faces(id,org_id,photo_id,box,det,embedding,decision,candidates,child_id)
                         VALUES (:id,:org,:photo,CAST(:box AS jsonb),:det,:embedding,:decision,CAST(:candidates AS jsonb),:child)
                     """), {"id": hid("face", photo_id, index), "org": seed.ORG, "photo": photo_id,
-                           "box": json.dumps(face.box), "det": face.det, "embedding": pack(face.emb),
+                           "box": json.dumps(face.box), "det": face.det, "embedding": pack(face.emb) if child and not ask else None,
                            "decision": "ambiguous" if ask else "auto" if child else "unknown",
                            "candidates": json.dumps([{"child_id": str(child), "percent": 46}] if ask else []),
                            "child": None if ask else child})

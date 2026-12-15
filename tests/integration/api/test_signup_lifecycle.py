@@ -67,6 +67,23 @@ def withdraw(client, token, **body):
     return client.request("DELETE", BASE + "/me", headers=auth(token), **({"json": body} if body else {}))
 
 
+def remember(mode, org_id, owner_id):
+    """[TEST] 탈퇴할 사람의 기억 한 건과 응대 규칙 한 건을 심어요."""
+    if mode == "mock":
+        from app.mock.records import Memory, Rule
+        state = store.state()
+        memory = Memory(state.next_int(), org_id, owner_id, "tone", "[TEST] 탈퇴하면 지울 말투")
+        rule = Rule(uuid4(), org_id, owner_id, "slot_unavailable", "[TEST] 탈퇴하면 지울 규칙", {"after": "14:00"})
+        state.memories[memory.id], state.rules[rule.id] = memory, rule
+        return
+    with transaction() as connection:
+        key = {"org": org_id, "owner": owner_id}
+        connection.execute(text("""INSERT INTO memories(org_id,owner_id,kind,content)
+            VALUES (:org,:owner,'tone','[TEST] 탈퇴하면 지울 말투')"""), key)
+        connection.execute(text("""INSERT INTO memory_rules(org_id,owner_id,reason_code,rule_text,rule_json)
+            VALUES (:org,:owner,'slot_unavailable','[TEST] 탈퇴하면 지울 규칙','{"after":"14:00"}')"""), key)
+
+
 def test_signup_lifecycle_kakao_signup_login_link_unlink_and_competing_accounts(client, lifecycle_backend):
     unlinked = kakao_login(client)
     assert unlinked.status_code == 200 and unlinked.json()["linked"] is False
@@ -148,7 +165,14 @@ def test_signup_lifecycle_two_orgs_switch_then_withdraw_every_membership(client,
     error(withdraw(client, parent["access_token"]), 422, "PASSWORD_REQUIRED")
     error(withdraw(client, parent["access_token"], password="[TEST] wrong"), 401, "UNAUTHENTICATED")
     assert len(backend.accounts.memberships(aid)) == 2
+    teacher_id = UUID(teacher["user"]["id"])
+    remember(lifecycle_backend, UUID(teacher["user"]["org_id"]), teacher_id)
     assert withdraw(client, parent["access_token"], password=PASSWORD).status_code == 204
+    # 기억해 둔 정보와 내 응대 규칙은 탈퇴와 함께 지운다. 기억은 지운 표시만 남고 내용은 비운다.
+    mine = [m for m in rows(lifecycle_backend, "memories") if m["owner_id"] == teacher_id]
+    assert len(mine) == 1 and mine[0]["deleted_at"] and (mine[0]["content"], mine[0]["structured"]) == ("", {})
+    rule_table = "rules" if lifecycle_backend == "mock" else "memory_rules"
+    assert not [r for r in rows(lifecycle_backend, rule_table) if r["owner_id"] == teacher_id]
     account = backend.accounts.get_account(aid)
     assert not account.is_active and account.deleted_at and account.token_version == 1
     assert (account.phone, account.password_hash, account.kakao_id, account.phone_verified_at) == (None,) * 4

@@ -330,7 +330,10 @@ def test_care_change_syncs_unsent_note_and_preserves_original(
     assert client.post(f"{BASE}/daily-notes/drafts/{input_id}/regenerate", headers=teacher).status_code == 202
     regenerated = next(n for n in note_list(client, teacher).json()["items"] if n["id"] == nid)
     assert [line for line in regenerated["content"]["items"] if line["source"]["request_id"] == rid] == lines
-    assert [c for c in regenerated["open_checks"] if c["request_id"] == rid] == checks
+    regenerated_checks = [c for c in regenerated["open_checks"] if c["request_id"] == rid]
+    assert [(c["item_key"], c["kind"]) for c in regenerated_checks] == (
+        [("medication", "sensitive")] if change == "update" and kind == "medication" else [])
+    assert not ({c["id"] for c in regenerated_checks} & {c["id"] for c in checks})
 
 
 def ready_care_note(client, teacher, parent, kind):

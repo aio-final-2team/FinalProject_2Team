@@ -52,7 +52,7 @@ function Join({ token }: { token: string }) {
 
   if (sent)
     return (
-      <AccountShell title="요청을 보냈어요" sub={`${sent} 보호자 연결을 담임 선생님께 보냈어요.`} back={{ to: "/signup/start", label: "처음으로" }}>
+      <AccountShell title="요청을 보냈어요" sub={`${sent} 보호자 연결을 담임 선생님께 보냈어요.`} back={{ to: "/signup/start", label: "이전" }}>
         <p className="rounded-lg bg-card p-4 text-callout leading-relaxed shadow-card">선생님이 확인하면 다시 로그인해서 들어올 수 있어요. 승인되기 전에는 아이 정보를 볼 수 없어요.</p>
         <PrimaryButton onClick={() => nav("/signup/start", { replace: true })}>확인</PrimaryButton>
       </AccountShell>

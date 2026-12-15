@@ -75,6 +75,7 @@ UNREGISTERED_PICKUP_CHECK = "미등록 인계자 확인"
 CARE_MESSAGE_NOTICE = "보호자가 내용을 추가했어요. 다시 확인해 주세요."
 CARE_UPDATED_NOTICE = "보호자가 입력을 수정했어요. 다시 확인해 주세요."
 REJECTION_RULE_THRESHOLD = 3
+REJECTION_RULE_WINDOW_DAYS = 90  # 최근 90일 안의 같은 이유 거절만 규칙 제안 셈에 넣어요(오래된 거절은 흐려짐)
 TONE_LIMIT = 12
 TONE_READ_LIMIT = 8
 TONE_MAX_LENGTH = 80
@@ -96,6 +97,7 @@ REJECTION_RULE_TEXTS = {
 # [제안] T54 사진 업로드 제한이에요.
 MAX_PHOTO_BYTES = 5 * 1024 * 1024
 MAX_AUDIO_BYTES = 25 * 1024 * 1024
+CONSULTATION_DRAFT_KEEP_DAYS = 7  # 확정하지 않은 상담 음성·받아쓴 글·초안은 올린 지 7일 뒤 지워요
 MAX_DOCUMENT_BYTES = 2 * 1024 * 1024
 DOCUMENT_SIZE_MESSAGE = "자료 파일은 2MiB 이하여야 해요."
 MAX_PHOTOS = 10

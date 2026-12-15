@@ -25,6 +25,7 @@ import { AskPage } from "@/features/teacher/AskPage";
 import { NotifySettingsPage } from "@/features/teacher/NotifySettingsPage";
 import { TeacherNotifications } from "@/features/common/NotificationList";
 import { NotebookPage } from "@/features/notes/notebook";
+import { RecordsPage } from "@/features/records/RecordsPage";
 import { ParentHome } from "@/features/parent/ParentHome";
 import { NewRequestPage } from "@/features/parent/NewRequestPage";
 import { NotificationsPage } from "@/features/parent/NotificationsPage";
@@ -78,7 +79,7 @@ export const router = createBrowserRouter([
     children: [
       { index: true, element: <Navigate to="home" replace /> },
       { path: "home", element: <TeacherHome /> },
-      { path: "records", element: <Navigate to="/teacher/notes?tab=records" replace /> },
+      { path: "records", element: <RecordsPage /> },
       { path: "notifications", element: <TeacherNotifications /> },
       { path: "notes", element: <NotebookPage /> },
       { path: "photos", element: SHOW_OPTIONAL_FEATURES ? <PhotoPage /> : <Navigate to="/teacher/notes" replace /> },

@@ -19,7 +19,7 @@ import { useNotebook } from "@/features/notes/notebookCtx";
 import { useRecords } from "./store";
 
 /**
- * 관찰 기록(12/02 시안 1A·2A·3A·4B). 반 전체를 아이 격자 + 상태(기록 N / 아직 없음)로 보고, 칩으로 아직 없는 아이만 모은다.
+ * 관찰 기록(12/02 시안 1A·2A·3A·4B). 반 전체를 아이 격자 + 상태(기록 N / 아직 없음)로 보고, (아직 없는 아이 칩은 12/04에 뺐다)
  * 기록은 알림장 초안을 만드는 순간에만 들어가서(다시 만들기에도 반영되지 않음), 초안이 이미 있으면 저장할 때 알려 주고
  * 알림장에서 직접 추가하도록 안내한다.
  */
@@ -31,13 +31,12 @@ export function RecordsPage() {
   const { records, addMany, edit, remove, query: recordsQ } = useRecords(cid, date);
   const notes = useNotes(cid, date);
   const nav = useNavigate();
-  const groups = useQuickGroups(cid, date);
+  const groups = useQuickGroups(cid, date, (kids.data ?? []).map((k) => k.display_name));
   const toast = useToast();
-  const [onlyEmpty, setOnlyEmpty] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
   const recordedKids = useMemo(() => (kids.data ?? []).filter((k) => records[k.id]?.length), [kids.data, records]);
   const all = kids.data ?? [];
-  const list = onlyEmpty ? all.filter((k) => !records[k.id]?.length) : all;
+  const list = all; /* '아직 없는 아이' 칩은 12/04 성주 지시로 뺐다 */
   const inputId = notes.data?.[0]?.input_id;
   const afterSave = (n: number, who: string) => {
     toast(
@@ -55,10 +54,10 @@ export function RecordsPage() {
 
   return (
     <div className="mx-auto max-w-[680px] px-4 pb-32 lg:pb-10">
-      <ScreenTop title={nb?.title ?? "아이 관찰 기록"} sub={`${dateLabel(date)} · 수업 중 기억해 둘 내용을 짧게 남겨 주세요`} />
+      <ScreenTop back={nb ? undefined : { to: "/teacher/home", label: "홈" }} title={nb?.title ?? "관찰 기록"} sub={`${dateLabel(date)} · 수업 중 기억해 둘 내용을 짧게 남겨 주세요`} />
       {nb?.top}
 
-      <div className="mt-4 rounded-2xl bg-card p-4 shadow-card">
+      <div className="mt-4 rounded-[22px] bg-card p-4 shadow-card">
         <div className="flex items-baseline justify-between">
           <b className="text-headline">오늘 기록 {recordedKids.length}명</b>
           <span className="text-caption font-semibold text-ink2">{all.length}명 중</span>
@@ -66,14 +65,9 @@ export function RecordsPage() {
         <div className="mt-2 flex gap-[3px]" aria-hidden>
           {all.map((k, i) => <i key={k.id} className={`h-1.5 flex-1 rounded-full ${i < recordedKids.length ? "bg-[var(--home-mint,#6fcfb0)]" : "bg-fill"}`} />)}
         </div>
-        <p className="mt-2 text-caption text-ink2">필요한 아이만 기록해도 돼요. 보호자에게 바로 보이지 않아요.</p>
+        <p className="mt-2 text-caption text-ink2">관찰 기록은 알림장 초안을 만들 때 아이별 내용으로 반영돼요. 보호자에게 바로 보이지 않아요.</p>
       </div>
 
-      <div className="mt-3 flex gap-1.5" role="group" aria-label="아이 고르기">
-        {[{ on: !onlyEmpty, label: `전체 ${all.length}`, v: false }, { on: onlyEmpty, label: `아직 없는 아이 ${all.length - recordedKids.length}`, v: true }].map((c) => (
-          <button key={c.label} type="button" aria-pressed={c.on} onClick={() => setOnlyEmpty(c.v)} className={`h-8 rounded-full px-3 text-footnote font-semibold ${c.on ? "bg-ink text-card" : "bg-card text-ink2 shadow-card"}`}>{c.label}</button>
-        ))}
-      </div>
 
       {(kids.isLoading || (kids.isError && kids.data === undefined)) && <QueryState queries={[kids]} skeleton={2} errorTitle="아이 목록을 불러오지 못했어요">{null}</QueryState>}
       {kids.data && (
@@ -85,22 +79,21 @@ export function RecordsPage() {
                 return (
                   <li key={k.id}>
                     <button type="button" onClick={() => setOpen(k.id)} className="relative grid w-full justify-items-center gap-1 rounded-2xl bg-card px-1 pb-2 pt-2.5 shadow-card transition-transform duration-100 active:scale-[.97]">
-                      {r.length > 0 && <span className="absolute right-2 top-2 size-2 rounded-full bg-[var(--home-mint,#6fcfb0)]" aria-hidden />}
+                      {/* 12/08 성주: 아이별 기록은 숫자 배지로만 */}
+                      {r.length > 0 && <span aria-label={`기록 ${r.length}개`} className="absolute right-1.5 top-1.5 grid h-5 min-w-5 place-items-center rounded-full bg-[var(--home-mint,#6fcfb0)] px-1.5 text-caption font-bold text-ink tabular-nums">{r.length}</span>}
                       <ChildAvatar name={k.display_name} photo={k.profile_photo} size={44} tone={r.length ? "tint" : "fill"} />
                       <b className="max-w-full truncate text-footnote">{k.display_name}</b>
-                      <span className={`text-caption font-semibold ${r.length ? "text-ok" : "text-ink2/70"}`}>{r.length ? `기록 ${r.length}` : "아직 없음"}</span>
                     </button>
                   </li>
                 );
               })}
             </ul>
           ) : (
-            <p className="rounded-lg bg-card p-4 text-center text-callout text-ink2 shadow-card">모든 아이를 기록했어요</p>
+            <p className="rounded-[22px] bg-card p-4 text-center text-callout text-ink2 shadow-card">모든 아이를 기록했어요</p>
           )}
         </section>
       )}
 
-      <p className="mt-6 px-1 text-footnote text-ink2">관찰 기록은 알림장 초안을 만들 때 아이별 내용으로 반영돼요.</p>
       {recordsQ.isError && <p role="alert" className="mt-1 px-1 text-caption text-danger">오늘 기록을 불러오지 못했어요. 새로고침해 주세요.</p>}
 
       {shownKid && <RecordSheet key={shownKid.id} open={!!openKid} name={shownKid.display_name} entries={records[shownKid.id] ?? []} onClose={() => setOpen(null)} groups={groups} mates={all.map((k) => ({ id: k.id, name: k.display_name }))} selfId={shownKid.id} onSave={(t, withIds) => { const ids = [shownKid.id, ...withIds]; void addMany(ids, t).then((n) => n && afterSave(n, ids.length > 1 ? `${n}명` : shownKid.display_name)); }} onEdit={(i, t) => void edit(shownKid.id, i, t).then(() => toast({ kind: "ok", title: "기록을 고쳤어요" }))} onRemove={(i) => remove(shownKid.id, i)} />}
@@ -119,7 +112,7 @@ const addDays = (d: string, n: number) => {
  * 빠른 기록 버튼(12/02 흐름 다듬기 2C). 위에 '오늘'(원 일정 행사·식단·시간대), 아래에 '자주 쓴 기록'(최근 7일 내 기록에서 많이 쓴 것).
  * 새 API 없이 원 일정 API·식단표 자료·기록 API(날짜별)를 읽는다. 지금 시간에 맞는 칩이 앞에 온다.
  */
-function useQuickGroups(cid: string | undefined, date: string): QuickGroup[] {
+function useQuickGroups(cid: string | undefined, date: string, names: string[] = []): QuickGroup[] {
   const cal = useCalendar(date, date).data ?? [];
   const meal = useNextMeal(date).data;
   const days = Array.from({ length: 7 }, (_, i) => addDays(date, -(i + 1)));
@@ -140,9 +133,16 @@ function useQuickGroups(cid: string | undefined, date: string): QuickGroup[] {
   const today = hour < 11 ? [...events, ...food] : hour < 14 ? [...food, ...events] : [...afternoon, ...food, ...events];
   const counts = new Map<string, number>();
   past.forEach((q) => (q.data ?? []).forEach((r) => r.body.split(", ").forEach((t) => { const k = t.trim(); if (k && k.length <= 20) counts.set(k, (counts.get(k) ?? 0) + 1); })));
-  const often = [...counts.entries()].sort((a, b) => b[1] - a[1]).map(([k]) => k).filter((k) => !today.includes(k)).slice(0, 6);
+  /* 반 전체 기록에서 오므로, 우리 반 아이 이름이 들어간 말은 다른 아이 시트에 추천하지 않는다(12/07 성주) */
+  const often = [...counts.entries()].sort((a, b) => b[1] - a[1]).map(([k]) => k).filter((k) => !today.includes(k) && !names.some((n) => n && k.includes(n))).slice(0, 6);
   const out: QuickGroup[] = [];
-  if (today.length) out.push({ title: "오늘", items: [...new Set(today)].slice(0, 5) });
-  if (often.length) out.push({ title: "자주 쓴 기록", items: often });
+  /* 근거 칩: 실제로 쓰인 것만 */
+  const todayItems = [...new Set(today)].slice(0, 5);
+  const usedAfternoon = hour >= 14 && todayItems.some((x) => afternoon.includes(x) && x !== "간식 잘 먹음");
+  const usedMeal = todayItems.some((x) => food.includes(x) || x === "간식 잘 먹음");
+  const usedEvent = todayItems.some((x) => events.includes(x));
+  const todaySources = [usedEvent && "원 일정", usedMeal && "식단표", usedAfternoon && "지금 시간"].filter(Boolean) as string[];
+  if (todayItems.length) out.push({ title: "오늘", items: todayItems, sources: todaySources });
+  if (often.length) out.push({ title: "자주 쓴 기록", items: often, sources: ["최근 7일 반 기록"] });
   return out;
 }

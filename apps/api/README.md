@@ -279,7 +279,7 @@ PYTHONPATH=apps/api python -m db.seeds.demo --refresh-note-requests
 `pending`으로 저장하고 `deliver_after`를 계산해요. 워커가 보낼 시각 이후 sent로 바꿔요.
 
 `POST /daily-notes/drafts/{input_id}/regenerate`는 저장 입력으로 draft·needs_check만 다시 만들어요.
-ready와 교사 수정본(content ≠ ai_original 또는 daily_note_edited 이력)은 그대로 두고, sent가 하나라도 있으면 409예요.
+ready와 교사 수정 이력(daily_note_edited)이 있는 알림장은 그대로 두고, kept_edited는 수정 이력 기준으로 세며 sent가 하나라도 있으면 409예요.
 응답은 RegenerateResponse로 kept_edited(접수 시 보존한 미확인 수정본 수)를 더해요. 다른 초안 API 응답은 그대로예요.
 failed와 시간 제한을 넘긴 queued·running은 재접수해요. 제한 안의 queued·running은 현재 상태를 돌려주며 작성기를 다시 부르지 않아요.
 worker의 멈춘 실행 복구는 작성기 제한 시간에 60초를 더해 판단해요.

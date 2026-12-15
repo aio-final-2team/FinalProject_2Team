@@ -1,5 +1,6 @@
 """자료 AI 문의 카드와 벡터 검색을 실제 DB에서 확인한다."""
 
+import json
 from uuid import uuid4
 
 import pytest
@@ -132,6 +133,7 @@ def test_graph_card_adapter_preserves_check_and_merges_duplicate_chunks(
     check = {"passed": result_kind in ("passed", "partial"), "attempt": 3, "memory_unavailable": True,
              "issues": [] if result_kind == "passed" else [{"field": "출처", "problem": "[TEST] 출처 확인 필요"}]}
     answer = {"text": "[TEST] 그래프 초안", "no_evidence": False, "conflict": False, "check_result": check,
+              "teacher_note": "[TEST] 담임 확인 메모",
               "evidence": [{"chunk_id": chunks[0], "score": 0.8, "quote": "[TEST] 첫 근거"},
                            {"chunk_id": str(chunks[0]), "score": 0.9, "quote": "[TEST] 중복 근거"},
                            {"chunk_id": chunks[1], "score": 0.7, "quote": "[TEST] 둘째 근거"}]}
@@ -153,6 +155,7 @@ def test_graph_card_adapter_preserves_check_and_merges_duplicate_chunks(
     assert card["graph_thread_id"] == f"request:{request_id}"
     assert card["check_result"] == check
     assert card["draft"]["text"] == answer["text"]
+    assert card["draft"]["teacher_note"] == answer["teacher_note"]
     if result_kind == "partial":
         assert card["draft"]["no_evidence"] is True
         assert "partial" not in card["draft"]
@@ -170,9 +173,10 @@ def teacher_headers():
     return {"Authorization": "Bearer " + issue_token(users.get_user(seed.TEACHER))}
 
 
-def assert_empty_draft_card(db_client, card):
-    """근거 없음·충돌 카드는 초안이 비어 있고, 일반 승인은 막히고, 직접 쓴 글만 발송된다."""
-    assert card["draft"]["text"] == ""
+def assert_empty_draft_card(db_client, card, draft_text=""):
+    """근거 없음·충돌 카드는 사정(출처 지적)이 같이 가고, 일반 승인은 막히고, 직접 쓴 글만 발송된다.
+    글은 충돌이면 비고, 근거 없음이면 검사 AI를 거친 솔직한 답(draft_text)만 실린다."""
+    assert card["draft"]["text"] == draft_text
     assert [issue["field"] for issue in card["check_result"]["issues"]] == ["출처"]
     url = f"/api/v1/cards/{card['id']}/decisions"
     blocked = db_client.post(url, headers=teacher_headers(), json={"version": card["version"], "decision": "approve"})
@@ -188,12 +192,34 @@ def assert_empty_draft_card(db_client, card):
     assert not any("자료에서 확인되지 않아" in body for body in bodies)
 
 
-def test_no_evidence_still_goes_to_teacher(db_client, seeded_db, monkeypatch):
-    setup_graph(seeded_db, monkeypatch, {"text": "추측", "evidence": [], "no_evidence": True, "conflict": False})
+@pytest.mark.parametrize("checked", [True, False])
+def test_no_evidence_still_goes_to_teacher(db_client, seeded_db, monkeypatch, checked):
+    """근거가 없어도 빈 카드만 가지 않아요. AI가 쓴 사정이 같이 가고, 솔직한 답은 검사 AI가 통과시킬 때만 실려요."""
+    honest = "[TEST] 자료에서 확인하지 못했어요. 선생님이 확인한 뒤 알려 드릴게요."
+    note = "[TEST] '겨울방학 안내'를 찾아봤는데 방과후 운영 여부는 없었어요."
+    setup_graph(seeded_db, monkeypatch, {"text": honest, "evidence": [], "no_evidence": True, "conflict": False,
+                                         "teacher_note": note})
+    monkeypatch.setattr(Writer, "checker_answer", None if checked else {
+        "passed": False, "issues": [{"field": "출처", "problem": "[TEST] 자료에 없는 말이 있어요."}]})
     card, evidence, messages = create_card(db_client, "겨울방학 방과후 운영하나요?")
     assert card["assignee_id"] == seed.TEACHER and card["draft"]["no_evidence"] and not evidence
     assert messages == 1
-    assert_empty_draft_card(db_client, card)
+    assert card["check_result"]["issues"] == [{"field": "출처", "problem": "자료에서 근거를 찾지 못했어요."}]
+    assert card["draft"]["teacher_note"] == note
+    assert_empty_draft_card(db_client, card, honest if checked else "")
+
+
+def test_unverified_document_name_is_saved_only_in_draft_teacher_note(db_client, seeded_db, monkeypatch):
+    title = "3월 원비 안내"
+    note = f"[TEST] '{title}'를 찾아봤는데 소풍 준비물은 없었어요."
+    setup_graph(seeded_db, monkeypatch, {"text": "[TEST] 선생님이 확인한 뒤 알려 드릴게요.",
+        "evidence": [], "no_evidence": True, "conflict": False, "teacher_note": note})
+    with seeded_db.connect() as connection:
+        assert connection.scalar(text("SELECT count(*) FROM documents WHERE title=:title"), {"title": title}) == 0
+    card, _, _ = create_card(db_client, "겨울방학 소풍 준비물이 뭐예요?")
+    assert title not in json.dumps(card["check_result"], ensure_ascii=False)
+    assert card["check_result"]["issues"] == [{"field": "출처", "problem": "자료에서 근거를 찾지 못했어요."}]
+    assert card["draft"]["teacher_note"] == note
 
 
 def test_conflict_card_has_no_draft_text(db_client, seeded_db, monkeypatch):

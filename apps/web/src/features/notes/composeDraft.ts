@@ -4,7 +4,7 @@
  */
 import type { ActivityItem } from "@/domain/notes";
 
-export type ComposeDraft = { activities: string; supplies: string; activityItems: ActivityItem[] };
+export type ComposeDraft = { activities: string; supplies: string; activityItems: ActivityItem[]; coverPhotoId: string | null };
 const key = (cid: string, date: string) => `yuchion.compose.${cid}.${date}`;
 
 export function loadCompose(cid: string, date: string): ComposeDraft {
@@ -14,19 +14,20 @@ export function loadCompose(cid: string, date: string): ComposeDraft {
       activities: typeof v.activities === "string" ? v.activities : "",
       supplies: typeof v.supplies === "string" ? v.supplies : "",
       activityItems: Array.isArray(v.activityItems) ? v.activityItems : [],
+      coverPhotoId: typeof v.coverPhotoId === "string" ? v.coverPhotoId : null,
     };
   } catch {
-    return { activities: "", supplies: "", activityItems: [] };
+    return { activities: "", supplies: "", activityItems: [], coverPhotoId: null };
   }
 }
 
 export function saveCompose(cid: string, date: string, d: ComposeDraft) {
   try {
-    if (!d.activities && !d.supplies) localStorage.removeItem(key(cid, date));
+    if (!d.activities && !d.supplies && !d.activityItems.length && !d.coverPhotoId) localStorage.removeItem(key(cid, date));
     else localStorage.setItem(key(cid, date), JSON.stringify(d));
   } catch {
     /* 저장이 막힌 브라우저면 이번 화면에서만 유지한다 */
   }
 }
 
-export const clearCompose = (cid: string, date: string) => saveCompose(cid, date, { activities: "", supplies: "", activityItems: [] });
+export const clearCompose = (cid: string, date: string) => saveCompose(cid, date, { activities: "", supplies: "", activityItems: [], coverPhotoId: null });

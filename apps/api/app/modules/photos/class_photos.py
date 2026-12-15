@@ -75,18 +75,24 @@ def create(user, classroom_id, taken_on, uploads):
 def run(photo_id):
     try:
         with transaction() as connection:
-            org = connection.scalar(text("SELECT org_id FROM class_photos WHERE id=:id"), {"id": photo_id})
-            if org is None:
-                return
+            photo = connection.execute(text("SELECT * FROM class_photos WHERE id=:id"),
+                                       {"id": photo_id}).mappings().one_or_none()
+        if photo is None or photo["status"] != "processing":
+            return
+        # 얼굴 찾기(가장 무거운 일)는 원 잠금 밖에서 해요. 20장을 정리하는 동안에도 같은 원의 아이 지정·사진 보내기가 기다리지 않아요.
+        detected = rules.detect(media.path(photo["storage_path"]).read_bytes())
+        with transaction() as connection:
+            org = photo["org_id"]
             lock_org(connection, org)
+            # 그새 지워졌거나(QA 초기화) 다른 실행이 먼저 끝냈으면 그대로 둬요
             photo = connection.execute(text("SELECT * FROM class_photos WHERE id=:id FOR UPDATE"),
-                                       {"id": photo_id}).mappings().one()
-            if photo["status"] != "processing":
+                                       {"id": photo_id}).mappings().one_or_none()
+            if photo is None or photo["status"] != "processing":
                 return
             children, consented = context(connection, org)
             gallery = connection.execute(text("SELECT * FROM face_gallery WHERE org_id=:org ORDER BY id"),
                                          {"org": org}).mappings().all()
-            score, faces = rules.analyze(photo, media.path(photo["storage_path"]).read_bytes(), gallery, children, consented)
+            score, faces = rules.analyze(photo, None, gallery, children, consented, detected=detected)
             for face in faces:
                 connection.execute(text("""INSERT INTO class_photo_faces
                     (id,org_id,photo_id,box,det,embedding,decision,candidates,child_id)
@@ -100,8 +106,11 @@ def run(photo_id):
 
 
 def pending():
+    """주기 점검이 다시 보낼 사진. 방금 올린 사진은 첫 전달이 맡고(5분), 하루 넘게 실패한 사진은 더 보내지 않아요."""
     with transaction() as connection:
-        return list(connection.scalars(text("SELECT id FROM class_photos WHERE status='processing' ORDER BY created_at LIMIT 100")))
+        return list(connection.scalars(text("""SELECT id FROM class_photos WHERE status='processing'
+            AND created_at < now() - interval '5 minutes' AND created_at > now() - interval '1 day'
+            ORDER BY created_at LIMIT 100""")))
 
 
 def day(user, classroom_id, taken_on):
@@ -113,7 +122,21 @@ def day(user, classroom_id, taken_on):
         return rules.day_view(rows, faces_of(connection, user.org_id, [p["id"] for p in rows]))
 
 
+def reread(user, photo_id, face_id):
+    """특징값을 남기지 않은 얼굴이면 사진에서 그 얼굴만 다시 읽어요. 무거운 일이라 원 잠금 밖에서 해요."""
+    with transaction() as connection:
+        photo = checked(connection, user, photo_id, teacher=True)
+        face = next((f for f in faces_of(connection, user.org_id, [photo_id]) if f["id"] == face_id), None)
+    if face is None or face["embedding"] is not None or rules.erased(face):
+        return None
+    try:
+        return rules.face_embedding(media.path(photo["storage_path"]).read_bytes(), face["box"])
+    except OSError:
+        return None
+
+
 def assign(user, photo_id, face_id, child_id):
+    fresh = reread(user, photo_id, face_id) if child_id is not None else None
     with transaction() as connection:
         lock_org(connection, user.org_id)
         photo = checked(connection, user, photo_id, teacher=True)
@@ -123,19 +146,22 @@ def assign(user, photo_id, face_id, child_id):
         face = next((f for f in rows if f["id"] == face_id), None)
         if face is None:
             raise ApiError(404, "NOT_FOUND")
-        if child_id is not None and face["embedding"] is None:
+        # 아이를 정하면 그 얼굴의 특징값을 남기고, 정한 것을 풀면 지워요.
+        embedding = (face["embedding"] or fresh) if child_id is not None else None
+        if child_id is not None and embedding is None:
             raise ApiError(409, "INVALID_TRANSITION", problem="얼굴 자료가 지워졌어요. 사진을 다시 올려 주세요.")
         if child_id is not None and any(f["id"] != face_id and f["child_id"] == child_id for f in rows):
             raise ApiError(409, "INVALID_TRANSITION", problem="이 사진에 이미 붙은 아이예요.")
         connection.execute(text("DELETE FROM face_gallery WHERE org_id=:org AND source_face_id=:id"),
                            {"org": user.org_id, "id": face_id})
         connection.execute(text("""UPDATE class_photo_faces SET child_id=:child,decision=:decision,candidates='[]',
-            decided_by=:user,decided_at=now() WHERE id=:id AND org_id=:org"""),
-            {"child": child_id, "decision": "auto" if child_id else "unknown", "user": user.id, "id": face_id, "org": user.org_id})
+            embedding=:embedding,decided_by=:user,decided_at=now() WHERE id=:id AND org_id=:org"""),
+            {"child": child_id, "decision": "auto" if child_id else "unknown", "embedding": embedding,
+             "user": user.id, "id": face_id, "org": user.org_id})
         if child_id is not None:
             connection.execute(text("""INSERT INTO face_gallery(org_id,child_id,embedding,source,source_face_id)
                 VALUES (:org,:child,:embedding,'confirmed',:face)"""),
-                {"org": user.org_id, "child": child_id, "embedding": face["embedding"], "face": face_id})
+                {"org": user.org_id, "child": child_id, "embedding": embedding, "face": face_id})
         record(connection, user, "class_photo_face_decided", photo_id=str(photo_id), face_id=str(face_id),
                before=str(face["child_id"]) if face["child_id"] else None, child_id=str(child_id) if child_id else None)
     forget(user.org_id)

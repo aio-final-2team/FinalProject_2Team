@@ -43,8 +43,9 @@ export function FaceSheet({ cid, date, open, onClose }: { cid: string; date: str
       {face && photo && (
         <>
           <p className="-mt-1 text-footnote text-ink2">남은 얼굴 {review.length}개 · 후보는 우리 반 아이만 나와요.</p>
-          <div className="relative overflow-hidden rounded-2xl">
-            <AuthPhoto photo={photo} alt="확인할 얼굴이 있는 사진" fit="contain" className="max-h-[280px] w-full bg-g" onSize={(w, h) => setSize([w, h])} />
+          {/* 얼굴 상자는 이 칸 기준 %라서 칸을 사진이 그려진 크기에 딱 맞춘다(세로 사진 옆 여백에 상자가 밀리지 않게) */}
+          <div className="relative mx-auto w-fit max-w-full overflow-hidden rounded-2xl">
+            <AuthPhoto photo={photo} alt="확인할 얼굴이 있는 사진" fit="contain" className="block h-auto max-h-[280px] w-auto max-w-full" onSize={(w, h) => setSize([w, h])} />
             {size && (
               <span
                 aria-hidden

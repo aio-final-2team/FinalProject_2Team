@@ -33,7 +33,7 @@ export function ClassConsentsPage({ role }: { role: Exclude<Role, "parent"> }) {
   const items = q.data ?? [];
   const waiting = items.filter((i) => !i.complete);
   const rows = (only ? waiting : items).slice().sort((a, b) => Number(a.complete) - Number(b.complete));
-  const back = role === "teacher" ? { to: "/teacher/home", label: "홈" } : { to: "/director/overview", label: "현황" };
+  const back = role === "teacher" ? { to: "/teacher/home", label: "홈" } : { to: "/director/overview", label: "홈" };
 
   return (
     <div className="mx-auto max-w-[680px] px-4 pb-10">

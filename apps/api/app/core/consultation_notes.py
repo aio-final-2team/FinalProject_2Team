@@ -8,7 +8,7 @@ from agents.guardrails.sensitive import mask_sensitive
 from app.api.schemas.consultation_notes import ConsultationContent, ConsultationNoteOut
 from app.core import media
 from app.core.config import settings
-from app.core.constants import MAX_AUDIO_BYTES
+from app.core.constants import CONSULTATION_DRAFT_KEEP_DAYS, MAX_AUDIO_BYTES
 from app.core.errors import ApiError
 from app.core.schedule import KST
 
@@ -117,6 +117,13 @@ def run(note_id):
         # 모델·파일 오류 본문에는 대화나 키가 들어갈 수 있어 종류만 남겨요.
         repo.finish(note["id"], status="failed", ai_original=None, content=None,
                     failure_reason=f"음성 분석 실패: {type(error).__name__}. 가상 음성을 다시 올려 주세요.")
+
+
+def expire_unconfirmed():
+    """확정하지 않은 상담은 올린 지 7일 뒤 음성·받아쓴 글·초안을 지워요. 담임은 음성을 다시 올릴 수 있어요."""
+    names = _repo().expire(datetime.now(KST) - timedelta(days=CONSULTATION_DRAFT_KEEP_DAYS))
+    media.remove_files(names)
+    return len(names)
 
 
 def queue_failed(note_id):

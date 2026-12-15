@@ -1,4 +1,4 @@
-"""백업 뒤에 지운 글·지운 기억·퇴소가 덤프 복원으로 되살아나고, after_restore로 다시 닫히는지 본다."""
+"""백업 뒤에 지운 글·댓글·기억·관찰 기록, 퇴소, 탈퇴가 덤프 복원으로 되살아나고, after_restore로 다시 닫히는지 본다."""
 
 import json
 import os
@@ -13,6 +13,7 @@ from app import backend
 from app.core import media, users
 from app.core.auth import issue_token
 from app.maintenance import after_restore, withdraw_child
+from app.modules.accounts import accounts as db_accounts
 from app.mock import seed
 from app.modules.feed import feed as db_feed
 
@@ -25,9 +26,22 @@ def psql(container, *args, **kwargs):
                           check=True, **kwargs).stdout
 
 
-def state(engine, post_id, memory_id):
+def state(engine, post_id, memory_id, extra=None):
     with engine.connect() as connection:
-        return {
+        def one(sql, **values):
+            return connection.scalar(text(sql), values)
+
+        more = {} if extra is None else {
+            # 지운 글은 글 내용·사진 행·얼굴 행까지 없어져야 한다.
+            "post_body": one("SELECT body FROM feed_posts WHERE id=:id", id=post_id),
+            "post_photos": one("SELECT count(*) FROM feed_photos WHERE post_id=:id", id=post_id),
+            "comment": one("SELECT body FROM feed_comments WHERE id=:id", id=extra["comment"]),
+            "record": one("SELECT body FROM daily_records WHERE id=:id", id=extra["record"]),
+            "account_phone": one("SELECT phone FROM accounts WHERE id=:id", id=extra["account"]),
+            "account_memory": one("SELECT content FROM memories WHERE id=:id", id=extra["account_memory"]),
+            "account_rules": one("SELECT count(*) FROM memory_rules WHERE owner_id=:id", id=seed.TEACHER_AIDE),
+        }
+        return more | {
             "post_deleted": connection.scalar(text("SELECT deleted_at IS NOT NULL FROM feed_posts WHERE id=:id"),
                                               {"id": post_id}),
             "memory": connection.scalar(text("SELECT content FROM memories WHERE id=:id"), {"id": memory_id}),
@@ -56,6 +70,22 @@ def test_dump_restore_revives_later_deletions_until_after_restore_applies_them(d
         memory = connection.scalar(text("""
             INSERT INTO memories(org_id,owner_id,kind,content) VALUES (:org,:owner,'tone','[TEST] 지울 기억') RETURNING id
         """), {"org": seed.ORG, "owner": seed.TEACHER})
+        # 백업 뒤에 지울 것들: 남는 글의 댓글, 관찰 기록, 탈퇴할 계정과 그 사람의 기억.
+        kept_post = connection.scalar(text("""INSERT INTO feed_posts(org_id,lane,author_id,body,status)
+            VALUES (:org,'org',:author,'[TEST] 남는 글','published') RETURNING id"""), {"org": seed.ORG, "author": seed.PARENT})
+        extra = {"comment": connection.scalar(text("""INSERT INTO feed_comments(org_id,post_id,author_id,body)
+            VALUES (:org,:post,:author,'[TEST] 지울 댓글') RETURNING id"""),
+            {"org": seed.ORG, "post": kept_post, "author": seed.PARENT})}
+        extra["record"] = connection.scalar(text("""INSERT INTO daily_records(org_id,classroom_id,child_id,note_date,body,author_id)
+            VALUES (:org,:class,:child,current_date,'[TEST] 지울 관찰 기록',:author) RETURNING id"""),
+            {"org": seed.ORG, "class": seed.CLASS_STAR, "child": seed.CHILD, "author": seed.TEACHER})
+        extra["account"] = connection.scalar(text("""INSERT INTO accounts(phone,phone_verified_at,display_name,kakao_id)
+            VALUES ('01099990001',now(),'[TEST] 탈퇴할 사람','[TEST] restore') RETURNING id"""))
+        connection.execute(text("UPDATE users SET account_id=:account WHERE id=:user"),
+                           {"account": extra["account"], "user": seed.TEACHER_AIDE})
+        extra["account_memory"] = connection.scalar(text("""
+            INSERT INTO memories(org_id,owner_id,kind,content) VALUES (:org,:owner,'tone','[TEST] 탈퇴하면 지울 기억') RETURNING id
+        """), {"org": seed.ORG, "owner": seed.TEACHER_AIDE})
         since = connection.scalar(text("SELECT now()"))
     dump = psql(container, "pg_dump", "-U", "yuchion", "-d", "yuchion_test")
     # DB와 함께 사진도 백업한다. 복원 뒤 파일이 실제로 있어도 API가 다시 막아야 한다.
@@ -64,20 +94,28 @@ def test_dump_restore_revives_later_deletions_until_after_restore_applies_them(d
         backup.add(media_dir, arcname=".")
     meta = tmp_path / "meta.json"
     meta.write_text(json.dumps({"created_at": since.isoformat()}))
-    backed_up = state(seeded_db, post["id"], memory)
+    backed_up = state(seeded_db, post["id"], memory, extra)
 
     # 백업 뒤에 글과 기억을 지우고, 노을이를 퇴소 처리한다.
     assert db_client.delete(f"{BASE}/posts/{post['id']}", headers=parent).status_code == 204
     assert db_client.delete(f"{BASE}/memories/{memory}", headers=teacher).status_code == 204
     withdraw_child.withdraw(NOEUL, apply=True)
-    closed = state(seeded_db, post["id"], memory)
+    assert db_client.delete(f"{BASE}/comments/{extra['comment']}", headers=parent).status_code == 204
+    assert db_client.delete(f"{BASE}/records/{extra['record']}", headers=teacher).status_code == 204
+    db_accounts.withdraw(extra["account"])
+    closed = state(seeded_db, post["id"], memory, extra)
+    assert (closed["post_body"], closed["post_photos"], closed["comment"]) == ("(지운 글)", 0, "(지운 글)")
+    assert (closed["record"], closed["account_phone"], closed["account_memory"]) == ("", None, "")
     with seeded_db.connect() as connection:
         # 실제 절차처럼 JSON 파일을 거친 값으로 적용한다.
         since = after_restore.parse_since(json.loads(meta.read_text())["created_at"])
         exported = json.loads(json.dumps(after_restore.export(connection, since), default=str))
     assert [p["id"] for p in exported["posts_deleted"]] == [post["id"]]
-    assert [m["id"] for m in exported["memories_deleted"]] == [memory]
+    assert sorted(m["id"] for m in exported["memories_deleted"]) == sorted([memory, extra["account_memory"]])
     assert [c["child_id"] for c in exported["withdrawn_children"]] == [str(NOEUL)]
+    assert [c["id"] for c in exported["comments_deleted"]] == [str(extra["comment"])]
+    assert [r["id"] for r in exported["records_deleted"]] == [str(extra["record"])]
+    assert [a["id"] for a in exported["accounts_withdrawn"]] == [str(extra["account"])]
 
     seeded_db.dispose()
     psql(container, "psql", "-v", "ON_ERROR_STOP=1", "-U", "yuchion", "-d", "yuchion_test",
@@ -87,16 +125,17 @@ def test_dump_restore_revives_later_deletions_until_after_restore_applies_them(d
     with tarfile.open(archive) as backup:
         backup.extractall(media_dir, filter="data")
     # 복원하면 글·사진 파일·기억·보호자 연결이 다시 살아난다.
-    assert state(seeded_db, post["id"], memory) == backed_up
+    assert state(seeded_db, post["id"], memory, extra) == backed_up
     assert db_client.get(f"{BASE}/posts/{post['id']}", headers=parent).json()["post"]["body"] == "[TEST] 지울 글"
     assert db_client.get(post["photos"][0]["file_url"], headers=parent).status_code == 200
 
     with seeded_db.begin() as connection:
         first = after_restore.apply(connection, exported)
-    assert first == {"posts_deleted": 1, "posts_hidden": 0, "withdrawn_children": 1,
-                     "memories_deleted": 1, "events": 2}
-    # 글 삭제·퇴소 이력을 되돌려 넣어 복원 전과 같아진다.
-    assert state(seeded_db, post["id"], memory) == closed
+    # 탈퇴한 사람의 기억은 탈퇴를 다시 돌릴 때 지워지니, 기억 건수는 직접 지운 1건만이다.
+    assert first == {"posts_deleted": 1, "posts_hidden": 0, "withdrawn_children": 1, "memories_deleted": 2,
+                     "comments_deleted": 1, "records_deleted": 1, "accounts_withdrawn": 1, "events": 3}
+    # 글 삭제·퇴소 이력을 되돌려 넣고 댓글·관찰 기록·탈퇴까지 다시 지워 복원 전과 같아진다.
+    assert state(seeded_db, post["id"], memory, extra) == closed
     assert db_client.get(f"{BASE}/posts/{post['id']}", headers=parent).status_code == 404
     assert post["id"] not in {p["id"] for p in db_client.get(
         f"{BASE}/classrooms/{seed.CLASS_STAR}/posts", headers=parent).json()["items"]}
@@ -104,6 +143,8 @@ def test_dump_restore_revives_later_deletions_until_after_restore_applies_them(d
         f"{BASE}/classrooms/{seed.CLASS_STAR}/albums", headers=parent).json()["items"]}
     assert db_client.get(post["photos"][0]["file_url"], headers=parent).status_code == 404
     assert memory not in {m["id"] for m in db_client.get(f"{BASE}/memories", headers=teacher).json()["items"]}
+    # 지워진 사진을 열어 본 기록(없는 사진 조회)이 위에서 한 줄 늘었으니, 두 번째 적용은 직전 상태와 견준다.
+    before_again = state(seeded_db, post["id"], memory, extra)
     with seeded_db.begin() as connection:
         again = after_restore.apply(connection, exported)
-    assert set(again.values()) == {0} and state(seeded_db, post["id"], memory) == closed
+    assert set(again.values()) == {0} and state(seeded_db, post["id"], memory, extra) == before_again

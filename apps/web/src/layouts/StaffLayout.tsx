@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useLayoutEffect, useState } from "react";
 import { Link, Outlet, useLocation, useNavigate } from "react-router";
 import { MeSheet } from "@/components/MeSheet";
 import { TabBar, tabOn } from "@/components/TabBar";
@@ -37,6 +37,10 @@ export function StaffLayout({ role }: { role: Exclude<Role, "parent"> }) {
         ];
   const [me, setMe] = useState(false);
   const { pathname } = useLocation();
+
+  useLayoutEffect(() => {
+    window.scrollTo(0, 0);
+  }, [pathname]);
 
   return (
     <div className={`min-h-full lg:grid lg:grid-cols-[232px_1fr] ${role === "teacher" ? "[--tab-lift:20px] lg:[--tab-lift:0px]" : ""}`}>

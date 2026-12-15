@@ -73,7 +73,7 @@ function Open({ token }: { token: string }) {
     );
 
   return (
-    <AccountShell step="2 / 2" title="원장님 확인" sub={`${org.name}을 여는 분인지 사업자 정보로 확인해요.`} back={{ onClick: () => { setOrg(null); setErr(""); }, label: "원 다시 찾기" }}>
+    <AccountShell step="2 / 2" title="원장님 확인" sub={`${org.name}을 여는 분인지 사업자 정보로 확인해요.`} back={{ onClick: () => { setOrg(null); setErr(""); }, label: "이전" }}>
       <form className="grid gap-4" onSubmit={(e) => { e.preventDefault(); if (bizOk && opened && rep.trim()) open(); }}>
         <Field label="사업자등록번호" hint="숫자 10자리예요.">
           <input value={biz} onChange={(e) => setBiz(e.target.value)} inputMode="numeric" maxLength={12} placeholder="000-00-00000" className={`${FIELD} tabular-nums`} autoFocus />
