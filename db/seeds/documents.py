@@ -75,7 +75,7 @@ def seed_documents(connection) -> dict[str, list[str]]:
           AND d.content_sha256 = ANY(CAST(:shas AS text[]))
           AND NOT EXISTS (SELECT 1 FROM documents n WHERE n.org_id=d.org_id AND n.supersedes_id=d.id)
     """), {"org": seed.ORG, "demo_ids": [seed.MENU, seed.NOTICE, seed.OLD_NOTICE], "shas": current_shas})
-    # demo 시드의 날짜 없는 대역 자료는 실제 가상 원 자료가 들어오면 지난 판으로 내려요.
+    # demo 시드의 대역 자료는 실제 가상 원 자료가 들어오면 지난 판으로 내려요.
     # 같이 사용 중이면 "오늘 점심 메뉴"에 식단표가 둘 검색돼 '자료마다 내용이 달라요'가 나와요.
     if current_shas:
         connection.execute(text("""
@@ -85,9 +85,32 @@ def seed_documents(connection) -> dict[str, list[str]]:
     return {"added": added, "skipped": skipped}
 
 
+def seed_vectors(connection, org_id=seed.ORG):
+    """전역 fill_missing은 업로드까지 처리하므로 가상 원 시드 조각으로 한정해요."""
+    from app.modules.documents import embedding
+
+    rows = connection.execute(text("""
+        SELECT c.id,c.content FROM document_chunks c JOIN documents d ON (d.id,d.org_id)=(c.document_id,c.org_id)
+        WHERE d.org_id=:org AND d.source='virtual' AND d.is_virtual AND d.uploaded_by IS NULL
+          AND c.embedding IS NULL ORDER BY c.id
+    """), {"org": org_id}).all()
+    if not rows:
+        return
+    vectors = embedding.embed([row.content for row in rows])
+    if len(vectors) != len(rows) or any(len(v) != 1024 for v in vectors):
+        print(f"가상 문서 조각 {len(rows)}개 벡터 보류. EMBEDDING_MODEL과 모델 설치를 확인해 주세요.")
+        return
+    connection.execute(text("""
+        UPDATE document_chunks SET embedding=CAST(:vector AS vector),embedding_model=:model,embedding_version=:version
+        WHERE id=:id AND org_id=:org AND embedding IS NULL AND content=:content
+    """), [{"id": row.id, "org": org_id, "content": row.content, "vector": str(vector),
+            "model": embedding.MODEL, "version": embedding.VERSION} for row, vector in zip(rows, vectors, strict=True)])
+
+
 if __name__ == "__main__":
     from app.core.db import transaction
 
     with transaction() as connection:
         result = seed_documents(connection)
+        seed_vectors(connection)
     print(f"원 자료 적재: {len(result['added'])}개 넣음, 건너뜀 {result['skipped']}")

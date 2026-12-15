@@ -89,15 +89,7 @@ def seed_demo(connection, *, refresh_note_requests=False, write_media=True, sign
         connection.execute(text("""
             INSERT INTO rooms (id, org_id, name) VALUES (:id, :org_id, :name) ON CONFLICT DO NOTHING
         """), {**room, "org_id": seed.ORG})
-    for block in seed.demo_busy_blocks():
-        connection.execute(text("""
-            INSERT INTO staff_busy_blocks(org_id,user_id,period,kind)
-            SELECT :org_id,:user_id,tstzrange(:start,:end,'[)'),:kind
-            WHERE NOT EXISTS (SELECT 1 FROM staff_busy_blocks WHERE org_id=:org_id AND user_id=:user_id
-              AND period=tstzrange(:start,:end,'[)') AND kind=:kind)
-              AND NOT EXISTS (SELECT 1 FROM consultation_bookings WHERE org_id=:org_id AND teacher_id=:user_id
-                AND status='confirmed' AND period && tstzrange(:start,:end,'[)'))
-        """), {**block, **block["period"]})
+    seed_busy_blocks(connection)
     for document_id, title, kind, status, content in seed.DEMO_DOCUMENTS:
         connection.execute(text("""
             INSERT INTO documents (id,org_id,title,doc_type,source,status,ingest_status,content_sha256)
@@ -108,6 +100,7 @@ def seed_demo(connection, *, refresh_note_requests=False, write_media=True, sign
             INSERT INTO document_chunks (document_id,org_id,chunk_index,content)
             VALUES (:id,:org,0,:content) ON CONFLICT DO NOTHING
         """), {"id": document_id, "org": seed.ORG, "content": content})
+    seed_document_dates(connection)
     for request in seed.DEMO_NOTE_REQUESTS:
         connection.execute(text("""
             INSERT INTO requests (id,org_id,classroom_id,child_id,requester_id,client_request_id,type,title,body,created_at)
@@ -153,6 +146,28 @@ def seed_demo(connection, *, refresh_note_requests=False, write_media=True, sign
     from db.seeds.photos import seed_photos
 
     seed_photos(connection, write_media=write_media)
+
+
+def seed_document_dates(connection, convert=lambda value: value):
+    # 자료 목록 API의 기본값과 같은 최초 생성일. QA는 ID와 demo: 뒤의 UUID가 함께 바뀌어요.
+    connection.execute(text("""
+        UPDATE documents SET effective_from=(created_at AT TIME ZONE 'Asia/Seoul')::date
+        WHERE org_id=:org AND id=ANY(:ids) AND content_sha256='demo:'||id::text
+          AND source='virtual' AND is_virtual AND effective_from IS NULL
+    """), {"org": convert(seed.ORG), "ids": [convert(row[0]) for row in seed.DEMO_DOCUMENTS]})
+
+
+def seed_busy_blocks(connection, convert=lambda value: value):
+    for block in seed.demo_busy_blocks():
+        connection.execute(text("""
+            INSERT INTO staff_busy_blocks(org_id,user_id,period,kind)
+            SELECT :org_id,:user_id,tstzrange(:start,:end,'[)'),:kind
+            WHERE EXISTS (SELECT 1 FROM users WHERE org_id=:org_id AND id=:user_id AND is_active)
+              AND NOT EXISTS (SELECT 1 FROM staff_busy_blocks WHERE org_id=:org_id AND user_id=:user_id
+              AND period && tstzrange(:start,:end,'[)'))
+              AND NOT EXISTS (SELECT 1 FROM consultation_bookings WHERE org_id=:org_id AND teacher_id=:user_id
+                AND status='confirmed' AND period && tstzrange(:start,:end,'[)'))
+        """), {**block, **block["period"], "org_id": convert(seed.ORG), "user_id": convert(block["user_id"])})
 
 
 def seed_feed(connection, withdrawn=frozenset(), *, write_media=True):
