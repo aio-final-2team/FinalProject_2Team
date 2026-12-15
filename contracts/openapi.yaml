@@ -4731,7 +4731,7 @@ paths:
   /api/v1/consents:
     get:
       tags:
-      - '[제안] 필수 동의'
+      - '[제안] 확인·동의'
       summary: Get Consents
       operationId: get_consents_api_v1_consents_get
       responses:
@@ -4751,7 +4751,7 @@ paths:
       - HTTPBearer: []
     post:
       tags:
-      - '[제안] 필수 동의'
+      - '[제안] 확인·동의'
       summary: Agree Consents
       operationId: agree_consents_api_v1_consents_post
       requestBody:
@@ -4790,7 +4790,7 @@ paths:
   /api/v1/classrooms/{classroom_id}/consents:
     get:
       tags:
-      - '[제안] 필수 동의'
+      - '[제안] 확인·동의'
       summary: Classroom Consents
       operationId: classroom_consents_api_v1_classrooms__classroom_id__consents_get
       security:

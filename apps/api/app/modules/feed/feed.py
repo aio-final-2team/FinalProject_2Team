@@ -7,6 +7,7 @@ from uuid import uuid4
 from sqlalchemy import text
 
 from app.core import class_photos as class_photo_rules, config, feed as rules, feed_ai, media
+from app.core.constants import CONSENT_VERSION
 from app.core.db import transaction
 from app.core.errors import ApiError
 from app.core.request_id import active_trace_id
@@ -39,10 +40,13 @@ def deny(user, resource_id, status=403):
 
 def context(connection, user, lane, target_id):
     children = {r["id"]: dict(r) for r in connection.execute(text("""
-        SELECT c.*, coalesce(array_agg(g.user_id) FILTER (WHERE g.user_id IS NOT NULL), '{}') AS guardian_ids
+        SELECT c.*, coalesce(array_agg(g.user_id) FILTER (WHERE g.user_id IS NOT NULL), '{}') AS guardian_ids,
+          EXISTS(SELECT 1 FROM child_guardians o JOIN user_consents s ON (s.user_id,s.org_id)=(o.user_id,o.org_id)
+                 WHERE (o.child_id,o.org_id)=(c.id,c.org_id) AND s.item='neighborhood_share'
+                   AND s.terms_version=:version) AS neighborhood_ok
         FROM children c LEFT JOIN child_guardians g ON (g.child_id,g.org_id)=(c.id,c.org_id)
         WHERE c.org_id=:org GROUP BY c.id
-    """), {"org": user.org_id}).mappings()}
+    """), {"org": user.org_id, "version": CONSENT_VERSION}).mappings()}
     classrooms = set(connection.scalars(text("SELECT id FROM classrooms WHERE org_id=:org"), {"org": user.org_id}))
     rules.lane_access(user, lane, target_id, classrooms, children, lambda status: deny(user, target_id, status))
     return children
@@ -88,9 +92,17 @@ def photos(connection, org_id, post_ids):
 
 
 def neighborhood_photos(connection, post_ids):
+    """다른 원 학부모에게 보일 사진만 골라요. 표시된 아이마다 글쓴이의 자녀이거나 보호자가 동네 공개에 동의했어야 해요."""
     return [dict(p) for p in connection.execute(text("""
-        SELECT * FROM feed_photos WHERE post_id=ANY(:ids) ORDER BY created_at,id
-    """), {"ids": post_ids}).mappings()]
+        SELECT f.* FROM feed_photos f JOIN feed_posts p ON (p.id,p.org_id)=(f.post_id,f.org_id)
+        WHERE f.post_id=ANY(:ids) AND NOT EXISTS(
+            SELECT 1 FROM feed_photo_children t WHERE (t.photo_id,t.org_id)=(f.id,f.org_id) AND NOT EXISTS(
+                SELECT 1 FROM child_guardians g WHERE (g.child_id,g.org_id)=(t.child_id,t.org_id)
+                  AND (g.user_id=p.author_id OR EXISTS(
+                      SELECT 1 FROM user_consents s WHERE (s.user_id,s.org_id)=(g.user_id,g.org_id)
+                        AND s.item='neighborhood_share' AND s.terms_version=:version))))
+        ORDER BY f.created_at,f.id
+    """), {"ids": post_ids, "version": CONSENT_VERSION}).mappings()]
 
 
 def engagement(connection, user, post_id):

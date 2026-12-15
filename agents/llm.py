@@ -3,7 +3,9 @@
 재시도는 API 설계 문서 6.1·6.2와 같다: 1번 30초, 시간 초과·429·5xx·연결 오류만 최대 2번 다시(1초 → 2초).
 400·401·403·422처럼 요청이 틀린 오류와 JSON 객체가 아닌 답은 바로 ModelError로 올린다.
 
-LANGSMITH_TRACING=true이고 LANGSMITH_API_KEY가 있으면 모델 호출마다 보낸 글·받은 답·토큰 수를 LangSmith에 남긴다.
+LANGSMITH_TRACING=true이고 LANGSMITH_API_KEY가 있으면 모델 호출마다 언제 불렀고 얼마나 걸렸는지를 LangSmith에 남긴다.
+보낸 글·받은 답은 남기지 않는다. 가상 자료만 있는 서버에서 내용까지 보려면 LANGSMITH_HIDE_INPUTS=false,
+LANGSMITH_HIDE_OUTPUTS=false를 따로 준다(Docs/Step5/개인정보_법령_대조.md 판정표 2번).
 추적 이름은 "역할:모델"(예: SUPERVISOR:gpt-6-luna)이다. 추적 준비가 실패해도 모델 호출은 그대로 한다.
 feature("알림장 초안")을 붙인 함수 안의 모델 호출은 LangSmith에서 그 기능 이름 아래 한 묶음으로 보인다.
 """
@@ -17,6 +19,11 @@ from typing import Protocol
 
 TIMEOUT_SECONDS = 30.0
 RETRY_DELAYS = (1.0, 2.0)
+
+# LangSmith는 이 값을 처음 추적할 때 한 번 읽고 계속 쓴다(그래프 추적도 같은 값을 쓴다).
+# 그래서 불러올 때 기본값을 넣어 둔다. 환경에 false가 이미 있으면 건드리지 않는다.
+for _name in ("LANGSMITH_HIDE_INPUTS", "LANGSMITH_HIDE_OUTPUTS"):
+    os.environ.setdefault(_name, "true")
 
 
 class ModelError(Exception):
