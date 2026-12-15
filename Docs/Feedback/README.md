@@ -74,7 +74,7 @@ FB-001-2 [문서] 기획서·WBS 2차 보완 수정본 마무리하기
 | `Docs/Feedback/taewoong` | 문태웅 |
 | `Docs/Feedback/youngmin` | 손영민 |
 | `Docs/Feedback/sungju` | 차성주 |
-| `Docs/Feedback/inhye` | 김인혜 |
+| `Docs/Feedback/inhye` | 김인혜(11/26까지. 남은 몫은 12/11 4인 체제로 나눔) |
 
 ### 메모 양식
 
