@@ -6,6 +6,7 @@ import json
 
 from sqlalchemy import text
 
+from app.core.constants import CONSENT_VERSION
 from app.core.db import transaction
 from app.modules.consultations.video import _booking
 
@@ -14,13 +15,23 @@ JSON_FIELDS = ("ai_original", "content")
 
 
 @contextmanager
-def edit(user, booking_id):
+def edit(user, booking_id, *, for_upload=False):
     with transaction() as connection:
-        _booking(connection, user, booking_id)
+        booking = _booking(connection, user, booking_id)
         row = connection.execute(text("SELECT * FROM consultation_notes WHERE booking_id=:id FOR UPDATE"),
                                  {"id": booking_id}).mappings().one_or_none()
         original = dict(row) if row else None
         box = {"note": deepcopy(original)}
+        if for_upload:
+            box["guardian_ai_consent"] = connection.scalar(text("""
+                SELECT EXISTS (
+                    SELECT 1 FROM requests r
+                    JOIN child_guardians g ON (g.org_id,g.child_id,g.user_id)=(r.org_id,r.child_id,r.requester_id)
+                    JOIN users p ON (p.org_id,p.id)=(g.org_id,g.user_id)
+                    JOIN user_consents c ON (c.org_id,c.user_id)=(p.org_id,p.id)
+                    WHERE r.id=:request AND r.org_id=:org AND p.role='parent'
+                      AND c.item='ai_processing' AND c.terms_version=:version)
+            """), {"request": booking["request_id"], "org": user.org_id, "version": CONSENT_VERSION})
         yield box
         if box["note"] != original:
             note = box["note"]

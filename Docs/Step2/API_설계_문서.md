@@ -2240,6 +2240,7 @@ Content-Type: image/jpeg
 | ⑤ 검증·권한 | 예약 담임 본인만 가능해요. 같은 원 보호자·원장·다른 교사는 403과 permission_denied 이력, 다른 원·없는 예약은 404예요. 현재 판의 필수 확인을 마치지 않으면 403 CONSENT_REQUIRED예요. 파일명·MIME 대신 첫 바이트로 형식을 검사해요. 업로드 자체에 화상 방식·접속 시간 창 조건은 없어요. |
 | ⑥ 정상 응답 | 202 + 아래 상담 기록 응답. 접수 시 status=pending, ai_original·content·failure_reason·confirmed_by·confirmed_at은 null이에요. |
 | ⑦ 오류 응답 | 401 UNAUTHENTICATED, 403 FORBIDDEN_ROLE·CONSENT_REQUIRED, 404 NOT_FOUND, 교체할 수 없는 기존 초안은 409 INVALID_TRANSITION, 파일 개수·형식·크기·UUID 오류는 422 VALIDATION_FAILED예요. |
+| ⑦-1 보호자 동의 오류 | 예약한 보호자를 확인할 수 없거나 현재 판의 `ai_processing` 동의가 없으면 파일 저장 전에 422 VALIDATION_FAILED로 거절해요. `details.problem`은 “보호자가 AI 처리에 동의해야 상담 녹음을 올릴 수 있어요.”예요. |
 | ⑧ 실행 규칙 | 저장·커밋 뒤 작업 ID만 BackgroundTasks 또는 기존 Celery 워커에 전달해요. pending → processing → draft 또는 failed이고, 모델 호출 중에는 DB 트랜잭션·mock 잠금을 잡지 않아요. failed이거나 마지막 변경 뒤 5분을 넘긴 pending/processing은 같은 경로로 재업로드해요. 새 작업 ID로 교체하고 옛 음성을 지우며, 늦게 끝난 옛 결과는 저장하지 않아요. draft·confirmed는 업로드로 덮지 못해요. |
 
 상담 기록 응답은 80~82번에서 같아요. 일반 요청·예약 응답과 학부모 화면에는 넣지 않아요.

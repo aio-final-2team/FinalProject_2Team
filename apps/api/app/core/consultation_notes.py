@@ -38,8 +38,11 @@ def _repo():
 def upload(user, booking_id, data):
     saved, previous = None, None
     try:
-        with _repo().edit(user, booking_id) as box:
+        with _repo().edit(user, booking_id, for_upload=True) as box:
             require_complete(user)
+            if not box["guardian_ai_consent"]:
+                raise ApiError(422, "VALIDATION_FAILED", field="booking_id",
+                               problem="보호자가 AI 처리에 동의해야 상담 녹음을 올릴 수 있어요.")
             old = box["note"]
             if old and old["status"] != "failed" and not (
                 old["status"] in ("pending", "processing") and old["updated_at"] < datetime.now(KST)-JOB_TIMEOUT
