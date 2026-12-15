@@ -1,0 +1,26 @@
+{
+  "command": [
+    "<LOCAL_WORKDIR>\\Yuchion-T38-STEP06-7\\.venv\\Scripts\\python.exe",
+    "-B",
+    "-c",
+    "import sys,runpy,sitecustomize; assert sitecustomize.GUARD_ACTIVE and sitecustomize.PORT==0; sys.argv=sys.argv[1:]; runpy.run_path(sys.argv[0],run_name=\"__main__\")",
+    "<LOCAL_WORKDIR>\\Yuchion-T38-STEP06-7\\tools\\run_t38_reflection.py",
+    "--repo",
+    "<LOCAL_WORKDIR>\\Yuchion-T38-STEP06-7\\worktree",
+    "--manifest",
+    "<LOCAL_WORKDIR>\\Yuchion-T38-STEP06-7\\manifests\\cases-B-step67-offline.json",
+    "--baseline-manifest",
+    "<LOCAL_WORKDIR>\\Yuchion-T38-STEP06-7\\manifests\\baseline-step67.json",
+    "--out",
+    "<LOCAL_WORKDIR>\\Yuchion-T38-STEP06-7\\evidence\\resume-partial",
+    "--mode",
+    "fake",
+    "--resume-from",
+    "<LOCAL_WORKDIR>\\Yuchion-T38-STEP06-7\\evidence\\fixture-partial"
+  ],
+  "started_utc": "2026-12-02T10:19:43.682448+00:00",
+  "seconds": 0.7390918999444693,
+  "exit_code": 0,
+  "expected_exit": 0,
+  "status": "PASS"
+}

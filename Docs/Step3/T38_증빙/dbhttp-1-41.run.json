@@ -1,0 +1,21 @@
+{
+  "command": [
+    "<LOCAL_WORKDIR>\\Yuchion-T38-STEP06-7\\.venv\\Scripts\\python.exe",
+    "-c",
+    "import json,sys,sitecustomize; assert sitecustomize.GUARD_ACTIVE; import pytest; raise SystemExit(pytest.main(sys.argv[2:]+json.load(open(sys.argv[1],encoding='utf8'))))",
+    "<LOCAL_WORKDIR>\\Yuchion-T38-STEP06-7\\evidence\\dbhttp-1-41.selection.json",
+    "-v",
+    "-rs",
+    "--color=no",
+    "-p",
+    "no:cacheprovider",
+    "-c",
+    "<LOCAL_WORKDIR>\\Yuchion-T38-STEP06-7\\worktree\\pyproject.toml",
+    "--junitxml=<LOCAL_WORKDIR>\\Yuchion-T38-STEP06-7\\evidence\\dbhttp-1-41.xml"
+  ],
+  "cwd": "<LOCAL_WORKDIR>\\Yuchion-T38-STEP06-7\\worktree",
+  "started_at_utc": "2026-12-02T10:18:08.785211+00:00",
+  "finished_at_utc": "2026-12-02T10:18:19.111550+00:00",
+  "seconds": 10.3269,
+  "exit_code": 4
+}

@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="2" skipped="0" tests="27" time="1.947" timestamp="2026-12-02T19:18:46.476626+09:00" hostname="DESKTOP-AV6JD3E"><testcase classname="" name="test_care_content_flow[CARE-R01]" time="0.008" /><testcase classname="" name="test_care_content_flow[CARE-R02]" time="0.010" /><testcase classname="" name="test_care_content_flow[CARE-R03]" time="0.010" /><testcase classname="" name="test_care_content_flow[CARE-R04]" time="0.010" /><testcase classname="" name="test_care_content_flow[CARE-R06]" time="0.005" /><testcase classname="" name="test_care_content_flow[CARE-R07]" time="0.009" /><testcase classname="" name="test_care_content_flow[CARE-R08]" time="0.010" /><testcase classname="" name="test_care_content_flow[CARE-R09]" time="0.007" /><testcase classname="" name="test_care_content_flow[CARE-R10]" time="0.006" /><testcase classname="" name="test_care_content_flow[CARE-R11]" time="0.009" /><testcase classname="" name="test_care_content_flow[CARE-R12]" time="0.010" /><testcase classname="" name="test_internal_shape[STRUCT-C01-bad0-checker-False]" time="0.007" /><testcase classname="" name="test_internal_shape[STRUCT-C02-bad1-checker-False]" time="0.007" /><testcase classname="" name="test_internal_shape[STRUCT-C03-bad2-checker-False]" time="0.007" /><testcase classname="" name="test_internal_shape[STRUCT-C04-bad3-checker-False]" time="0.009" /><testcase classname="" name="test_internal_shape[STRUCT-C05-bad4-checker-True]" time="0.006" /><testcase classname="" name="test_internal_shape[STRUCT-C06-bad5-checker-False]" time="0.010" /><testcase classname="" name="test_internal_shape[STRUCT-W01-bad6-writer-False]" time="0.006" /><testcase classname="" name="test_internal_shape[STRUCT-W02-bad7-writer-False]" time="0.006" /><testcase classname="" name="test_internal_shape[STRUCT-W03-bad8-writer-False]" time="0.006" /><testcase classname="" name="test_internal_shape[STRUCT-W04-bad9-writer-True]" time="0.009" /><testcase classname="" name="test_internal_shape[STRUCT-W05-bad10-writer-False]" time="0.006" /><testcase classname="" name="test_struct_w06_isolation_retains_care_boundary[1]" time="0.014" /><testcase classname="" name="test_struct_w06_isolation_retains_care_boundary[2]" time="0.009" /><testcase classname="" name="test_graph_photo_evidence_boundary_and_rewrite_preservation" time="0.007" /><testcase classname="" name="test_approved_completion_wording[pickup-\uadc0\uac00 \uc694\uccad\uc744 \uc644\ub8cc \ucc98\ub9ac\ud588\uc5b4\uc694]" time="0.005"><failure message="AssertionError: assert '13시 42분에 귀가했어요' == '귀가 요청을 완료 처리했어요'&#10;  &#10;  - 귀가 요청을 완료 처리했어요&#10;  + 13시 42분에 귀가했어요">kind = 'pickup', expected = '귀가 요청을 완료 처리했어요'
+
+    @pytest.mark.parametrize('kind,expected',[('pickup','귀가 요청을 완료 처리했어요'),('medication','투약 완료 처리했어요')])
+    def test_approved_completion_wording(kind,expected):
+     at=datetime(2026,12,2,13,42,tzinfo=KST)
+     observed=result_line(kind,'',at)
+     assert result_line(kind,'직접 작성한 실제 확인 문구',at)=='직접 작성한 실제 확인 문구'
+     save('COMPLETION-'+kind,{'expected':expected,'observed':observed,'completed_at':at.isoformat()})
+&gt;    assert observed==expected
+E    AssertionError: assert '13시 42분에 귀가했어요' == '귀가 요청을 완료 처리했어요'
+E      
+E      - 귀가 요청을 완료 처리했어요
+E      + 13시 42분에 귀가했어요
+
+..\tests\test_step67_graph.py:123: AssertionError</failure></testcase><testcase classname="" name="test_approved_completion_wording[medication-\ud22c\uc57d \uc644\ub8cc \ucc98\ub9ac\ud588\uc5b4\uc694]" time="0.005"><failure message="AssertionError: assert '13시 42분에 약 먹였어요' == '투약 완료 처리했어요'&#10;  &#10;  - 투약 완료 처리했어요&#10;  + 13시 42분에 약 먹였어요">kind = 'medication', expected = '투약 완료 처리했어요'
+
+    @pytest.mark.parametrize('kind,expected',[('pickup','귀가 요청을 완료 처리했어요'),('medication','투약 완료 처리했어요')])
+    def test_approved_completion_wording(kind,expected):
+     at=datetime(2026,12,2,13,42,tzinfo=KST)
+     observed=result_line(kind,'',at)
+     assert result_line(kind,'직접 작성한 실제 확인 문구',at)=='직접 작성한 실제 확인 문구'
+     save('COMPLETION-'+kind,{'expected':expected,'observed':observed,'completed_at':at.isoformat()})
+&gt;    assert observed==expected
+E    AssertionError: assert '13시 42분에 약 먹였어요' == '투약 완료 처리했어요'
+E      
+E      - 투약 완료 처리했어요
+E      + 13시 42분에 약 먹였어요
+
+..\tests\test_step67_graph.py:123: AssertionError</failure></testcase></testsuite></testsuites>
