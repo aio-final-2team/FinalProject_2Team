@@ -70,6 +70,32 @@ def test_memory_parent_lines_block_diagnosis_sensitive_paraphrase_and_care_as_pr
         assert not store.state().memories
 
 
+def test_confirmed_care_category_precedes_five_recent_notes(client, parent, memory_backend):
+    import json
+    from unittest.mock import Mock
+    from agents.graphs import daily_note
+
+    req = save(memory_backend, [dict(CARE, structured={"category": "알레르기"})])
+    pickup = dict(kind="care_note", content="[TEST] 귀가 때마다 보호자에게 연락해 주세요.")
+    save(memory_backend, [dict(pickup, structured={"category": "귀가"})], pickup["content"])
+    recent = [dict(kind="care_note", content=f"[TEST] 책 {i}권을 읽어 주세요.") for i in range(1, 7)]
+    for item in recent:
+        save(memory_backend, [item], item["content"])
+    rows = client.get("/api/v1/memories?kind=care_note", headers=parent).json()["items"]
+    assert next(m for m in rows if m["content"] == CARE["content"])["structured"]["category"] == "알레르기"
+    assert load(memory_backend, req["child_id"], seed.TEACHER) == []
+    for row in rows:
+        path = f"/api/v1/memories/{row['id']}/confirm"
+        assert client.post(path, headers=parent, json={"decision": "remember"}).status_code == 200
+
+    child = {"display_name": "[TEST]", "care_notes": load(memory_backend, req["child_id"], seed.TEACHER)}
+    model = Mock()
+    model.json.return_value = {"child": ""}
+    daily_note.write(model, {"note_date": "2026-12-16", "activities": "[TEST] 독서"}, child, [])
+    assert json.loads(model.json.call_args.args[1])["care_notes"] == [
+        dict(pickup, category="귀가"), dict(CARE, category="알레르기"), *reversed(recent[-5:])]
+
+
 def test_memory_child_reader_scope_and_deleted(memory_backend):
     from sqlalchemy import text
     req = save(memory_backend, [CARE])

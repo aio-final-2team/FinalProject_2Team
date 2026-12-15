@@ -3,7 +3,7 @@
 import re
 
 from app.core.errors import ApiError
-from app.core.constants import RULE_TEXT_MAX_LENGTH, TONE_MAX_LENGTH
+from app.core.constants import CARE_NOTE_CATEGORIES, RULE_TEXT_MAX_LENGTH, TONE_MAX_LENGTH
 from agents.guardrails.sensitive import SENSITIVE
 
 HHMM = r"(?:[01][0-9]|2[0-3]):[0-5][0-9]"
@@ -80,7 +80,9 @@ def parent_candidates(candidates, body, names):
                 or mask_child_names(content, names) != content):
             continue
         data = item.get("structured", {})
-        if not isinstance(data, dict) or set(data) - {"after", "before", "weekday"}:
+        if not isinstance(data, dict) or set(data) - {"after", "before", "weekday", "category"}:
+            continue
+        if "category" in data and (item["kind"] != "care_note" or data["category"] not in CARE_NOTE_CATEGORIES):
             continue
         try:
             validate_rule_json(data)
@@ -97,6 +99,17 @@ def parent_candidates(candidates, body, names):
         if item["kind"] == "preference" and re.search(CARE_WORDS, content):
             continue  # 모델이 돌봄을 선호로 잘못 분류해도 보호자 확인을 우회하지 못해요.
         yield {"kind": item["kind"], "content": content.strip(), "structured": data}
+
+
+def prioritized_child_notes(rows):
+    """최신순으로 받은 확인 메모 중 분류된 건 모두 먼저, 나머지는 최근 5건만 보내요."""
+    categorized, recent = [], []
+    for kind, content, category in rows:
+        if category in CARE_NOTE_CATEGORIES:
+            categorized.append({"kind": kind, "content": content, "category": category})
+        elif len(recent) < 5:
+            recent.append({"kind": kind, "content": content})
+    return categorized + recent
 
 
 def fallback_parent_candidates(body):
