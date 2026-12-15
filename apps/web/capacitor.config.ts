@@ -2,7 +2,7 @@ import type { CapacitorConfig } from "@capacitor/cli";
 
 /**
  * 안드로이드 앱(WBS T69). 같은 React 앱(dist)을 앱 껍데기에 넣는다.
- * - 서버 주소·키·비밀값은 여기에 쓰지 않는다. 서버 주소는 빌드 때 VITE_API_BASE_URL로 넣는다(ANDROID.md).
+ * - 서버 주소·키·비밀값은 여기에 쓰지 않는다. 서버 주소는 빌드 때 VITE_API_BASE_URL로 넣는다(infra/DEPLOY.md 8장).
  * - server.url(개발용 라이브 주소)은 커밋하지 않는다.
  */
 const config: CapacitorConfig = {
