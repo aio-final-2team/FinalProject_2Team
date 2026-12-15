@@ -11,7 +11,7 @@ from app.core.db import transaction
 from app.core.qa_orgs import QA_ORGS, qa_id
 from app.mock import seed
 from db.seeds.care_notes import seed_care_notes
-from db.seeds.demo import seed_busy_blocks, seed_document_dates
+from db.seeds.demo import seed_busy_blocks
 from db.seeds.documents import seed_vectors
 from db.seeds.org_directory import seed_birth_dates
 
@@ -46,7 +46,6 @@ def fill_existing(connection, org=None, *, qa_password=None):
     org_id = convert(seed.ORG)
     if not connection.scalar(text("SELECT is_virtual FROM organizations WHERE id=:org FOR UPDATE"), {"org": org_id}):
         return
-    seed_document_dates(connection, convert)
     seed_birth_dates(connection, convert)
     seed_busy_blocks(connection, convert)
     if org is None:

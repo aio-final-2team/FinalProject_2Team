@@ -19,20 +19,14 @@ from tests import conftest
 alembic_config, db_engine, seeded_db = conftest.alembic_config, conftest.db_engine, conftest.seeded_db
 
 
-def test_standin_dates_and_vectors_skip_uploads_and_edits(seeded_db, monkeypatch):
+def test_vectors_skip_uploads_and_edits(seeded_db, monkeypatch):
     monkeypatch.setattr(embedding, "embed", lambda rows: [[1.] + [0.] * 1023 for _ in rows])
     with seeded_db.begin() as c:
-        assert c.scalar(text("SELECT count(*) FROM documents WHERE effective_from IS NOT NULL")) == 3
         seed_documents(c)
-        c.execute(text("UPDATE documents SET effective_from=NULL WHERE status='superseded'"))
-        c.execute(text("UPDATE documents SET effective_from='2025-01-01' WHERE id=:id"), {"id": seed.NOTICE})
         c.execute(text("UPDATE documents SET source='uploaded' WHERE id=:id"), {"id": seed.MENU})
         fill_existing(c)
         monkeypatch.setattr(embedding, "embed", lambda rows: pytest.fail("이미 채운 벡터 재계산"))
         fill_existing(c)
-        assert c.scalar(text("SELECT effective_from=(created_at AT TIME ZONE 'Asia/Seoul')::date "
-                             "FROM documents WHERE id=:id AND status='superseded'"), {"id": seed.OLD_NOTICE})
-        assert c.scalar(text("SELECT effective_from='2025-01-01' FROM documents WHERE id=:id"), {"id": seed.NOTICE})
         assert c.execute(text("SELECT d.id,effective_from FROM documents d JOIN document_chunks c "
                               "ON d.id=c.document_id WHERE embedding IS NULL")).all() == [(seed.MENU, None)]
 
@@ -85,7 +79,6 @@ def test_existing_qa_org_fills_only_missing_values(seeded_db, monkeypatch, tmp_p
         legacy.update(daily_note_inputs=[keep], daily_notes=[], events=[], notifications=[],
                       cards=[r for r in source["cards"] if r["subject_type"] != "daily_note_batch"])
         qa_orgs.populate(c, org, legacy)
-        c.execute(text("UPDATE documents SET effective_from=NULL WHERE org_id=:org AND status='superseded'"), args)
         c.execute(text("UPDATE children SET birth_date=NULL WHERE org_id=:org"), args)
         c.execute(text("UPDATE children SET birth_date='2022-12-25' WHERE id=:child"), args)
         c.execute(text("UPDATE memories SET structured=(structured-'category') || '{\"keep\": true}'::jsonb "
@@ -99,7 +92,6 @@ def test_existing_qa_org_fills_only_missing_values(seeded_db, monkeypatch, tmp_p
         assert c.scalar(text("SELECT count(*) FROM feed_photos WHERE org_id=:org"), args) == len(source["feed_photos"])
         assert c.scalar(text("SELECT count(*) FROM class_photos WHERE org_id=:org"), args) == len(source["class_photos"])
         assert c.scalar(text("SELECT count(*) FROM staff_busy_blocks WHERE org_id=:org"), args) == 40
-        assert c.scalar(text("SELECT count(*) FROM documents WHERE org_id=:org AND effective_from IS NULL"), args) == 0
         assert c.scalar(text("SELECT count(*) FROM children WHERE org_id=:org AND birth_date IS NULL"), args) == 0
         assert c.scalar(text("SELECT birth_date='2022-12-25' FROM children WHERE id=:child"), args)
         assert c.scalar(text("SELECT count(*) FROM memories WHERE org_id=:org AND structured ? 'keep' "
