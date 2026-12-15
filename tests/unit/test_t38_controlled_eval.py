@@ -1,5 +1,9 @@
 """T38 통제 평가 도구가 대역 모델로 두 조건(재작성 0회·최대 2회)을 끝까지 도는지 본다. 네트워크·API 비용 없음."""
 
+import json
+from types import SimpleNamespace
+
+import openai
 import pytest
 
 from agents.graphs import daily_note
@@ -59,32 +63,29 @@ def test_ledger_stops_at_cap(tmp_path):
         ledger.reserve(case="c")
 
 
+class FakeClient:
+    """OpenAI 대신 쓰는 가짜 클라이언트. 작성은 메모 그대로 한 줄, 검사는 문제 없음으로 답한다."""
+
+    def __init__(self, **kwargs):
+        self.chat = SimpleNamespace(completions=SimpleNamespace(create=self.create))
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+    def create(self, model, messages, response_format):
+        draft = "draft" in json.loads(messages[1]["content"])
+        text = (json.dumps({"checks": [], "memo_has_other": True}) if draft
+                else json.dumps({"child": "블록 놀이를 했어요.", "requests": []}, ensure_ascii=False))
+        return SimpleNamespace(model=model + "-fixed", choices=[SimpleNamespace(message=SimpleNamespace(content=text))],
+                               usage=SimpleNamespace(prompt_tokens=10, completion_tokens=2, total_tokens=12))
+
+
 def test_live_path_counts_calls_and_usage_with_fake_client(manifest, tmp_path, monkeypatch):
     """실제 호출 경로를 가짜 OpenAI 클라이언트로 돌려 호출 기록·토큰·상한이 남는지 본다(네트워크 없음)."""
-    import json
-    from types import SimpleNamespace
-
-    import openai
-
     case = next(c for c in manifest["cases"] if c["id"] == "N-01")
-
-    class FakeClient:
-        def __init__(self, **kwargs):
-            self.chat = SimpleNamespace(completions=SimpleNamespace(create=self.create))
-
-        def __enter__(self):
-            return self
-
-        def __exit__(self, *exc):
-            return False
-
-        def create(self, model, messages, response_format):
-            draft = "draft" in json.loads(messages[1]["content"])
-            text = (json.dumps({"checks": [], "memo_has_other": True}) if draft
-                    else json.dumps({"child": "블록 놀이를 했어요.", "requests": []}, ensure_ascii=False))
-            return SimpleNamespace(model=model + "-fixed", choices=[SimpleNamespace(message=SimpleNamespace(content=text))],
-                                   usage=SimpleNamespace(prompt_tokens=10, completion_tokens=2, total_tokens=12))
-
     monkeypatch.setattr(openai, "OpenAI", FakeClient)
     ledger = tool.Ledger(tmp_path / "calls.jsonl", 5)
     row = tool.run_case(case, 2, ledger=ledger)
@@ -95,3 +96,17 @@ def test_live_path_counts_calls_and_usage_with_fake_client(manifest, tmp_path, m
 
     capped = tool.run_case(case, 2, ledger=tool.Ledger(tmp_path / "small.jsonl", 1))
     assert capped["status"] == "LIMIT_REACHED"
+
+
+def test_cli_partial_run_is_marked_incomplete_and_exits_1(tmp_path, monkeypatch, capsys):
+    """상한에 닿아 중간에 멈추면 summary가 complete=false이고 종료 코드가 1이다(부분 결과를 전체로 착각하지 않게)."""
+    monkeypatch.setattr(openai, "OpenAI", FakeClient)
+    monkeypatch.setenv("OPENAI_API_KEY", "test-only")
+    real_git = tool.git
+    monkeypatch.setattr(tool, "git", lambda *a: "" if a[0] == "status" else real_git(*a))
+    code = tool.main(["--live", "--max-returns", "0", "--out", str(tmp_path), "--max-api-calls", "3"])
+    assert code == 1
+    summary = json.loads(next(tmp_path.glob("returns-0-live-*/summary.json")).read_text(encoding="utf-8"))
+    assert summary["planned_cases"] == 20 and summary["cases"] < 20
+    assert summary["complete"] is False and summary["status"].get("LIMIT_REACHED") == 1
+    assert "부분 결과" in capsys.readouterr().err

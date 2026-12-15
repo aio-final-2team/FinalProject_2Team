@@ -8,6 +8,9 @@
 - --offline: 실제 모델 대신 대역으로 흐름만 확인한다. 네트워크를 막고 API 비용은 0원이다.
 - --live: 실제 OpenAI 호출. OPENAI_API_KEY 환경변수와 깨끗한 작업 트리가 필요하다.
   호출 상한(--max-api-calls, 기본 160)은 같은 --out 폴더의 calls.jsonl로 두 조건을 합쳐 센다.
+  그래서 두 조건은 반드시 같은 --out으로 돌린다(다른 폴더면 상한을 따로 센다).
+- 상한에 닿거나 오류로 20건을 다 못 끝내면 summary.json의 complete가 false이고 종료 코드 1이다.
+  이때 결과는 부분 결과라 결과서에 옮기지 않는다.
 - --estimate: 예상 호출 수만 보여 준다(호출 없음).
 - 결과: --out 폴더(저장소 밖) 아래 조건별 폴더에 run.json·사례별 JSON·summary.json.
   커밋·모델·프롬프트 해시·알림장 날짜를 실행 때 기록한다.
@@ -309,14 +312,18 @@ def run_case(case: dict, max_returns: int, writer=None, checker=None, ledger: Le
     }
 
 
-def summarize(rows: list[dict], price_in: float | None = None, price_out: float | None = None) -> dict:
+def summarize(rows: list[dict], price_in: float | None = None, price_out: float | None = None,
+              planned: int | None = None) -> dict:
     n = len(rows)
+    planned = n if planned is None else planned
     rewritten = [r for r in rows if r["return_count"] > 0]
     tokens = {k: sum(r["usage"][k] for r in rows) for k in ("prompt_tokens", "completion_tokens", "total_tokens")}
     cost = (round(tokens["prompt_tokens"] / 1e6 * price_in + tokens["completion_tokens"] / 1e6 * price_out, 4)
             if price_in is not None and price_out is not None else None)
     return {
-        "cases": n, "status": dict(Counter(r["status"] for r in rows)),
+        "cases": n, "planned_cases": planned,
+        "complete": n == planned and all(r["status"] == "COMPLETE" for r in rows),
+        "status": dict(Counter(r["status"] for r in rows)),
         "first_content_pass": f"{sum(r['first_grade']['pass'] for r in rows)}/{n}",
         "final_content_pass": f"{sum(r['content_pass'] for r in rows)}/{n}",
         "rewritten_cases": len(rewritten),
@@ -425,6 +432,9 @@ def main(argv=None) -> int:
     ledger = Ledger(out_root / "calls.jsonl", args.max_api_calls) if args.live else None
     meta = run_meta(args.cases.resolve(), args.max_returns, mode, args.max_api_calls if args.live else 0)
     meta["calls_before"] = ledger.used() if ledger else 0
+    if ledger:
+        print(f"호출 기록: {ledger.path} (지금까지 {meta['calls_before']}회, 두 조건 합 상한 {args.max_api_calls}회)."
+              " 두 조건은 같은 --out으로 돌린다")
     rows = []
     for case in manifest["cases"]:
         row = run_case(case, args.max_returns, ledger=ledger)
@@ -437,14 +447,17 @@ def main(argv=None) -> int:
             break
     meta["finished_at_utc"] = now()
     meta["calls_after"] = ledger.used() if ledger else 0
-    summary = summarize(rows, args.price_in, args.price_out)
+    summary = summarize(rows, args.price_in, args.price_out, planned=len(manifest["cases"]))
     if args.offline:
         expected = {c["id"]: c["offline_expected_end"][str(args.max_returns)] for c in manifest["cases"]}
         summary["offline_end_mismatch"] = [r["id"] for r in rows if r["end"] != expected[r["id"]]]
     (run_dir / "run.json").write_text(json.dumps(meta, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     (run_dir / "summary.json").write_text(json.dumps(summary, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(json.dumps(summary, ensure_ascii=False, indent=2))
-    failed = summary["status"].get("ERROR", 0) or (args.offline and summary["offline_end_mismatch"])
+    if not summary["complete"]:
+        print(f"부분 결과: {summary['planned_cases']}건 중 {summary['cases']}건만 돌았고 상태는 {summary['status']}."
+              " 결과서에 옮기지 않는다", file=sys.stderr)
+    failed = not summary["complete"] or (args.offline and summary["offline_end_mismatch"])
     return 1 if failed else 0
 
 
