@@ -61,7 +61,7 @@ def clock_times(content):
     return times
 
 
-def parent_candidates(candidates, body, names):
+def parent_candidates(candidates, body, names, existing=()):
     """기억 AI가 고른 후보에서 선만 지켜요. 반복인지·어떤 종류인지는 AI 판단을 따라요.
 
     선: 보호자 원문 그대로 한 문장, 아이 이름·민감정보·진단·질환·가정사 차단, 시각 구조값은 원문과 일치.
@@ -98,7 +98,11 @@ def parent_candidates(candidates, body, names):
             continue
         if item["kind"] == "preference" and re.search(CARE_WORDS, content):
             continue  # 모델이 돌봄을 선호로 잘못 분류해도 보호자 확인을 우회하지 못해요.
-        yield {"kind": item["kind"], "content": content.strip(), "structured": data}
+        candidate = {"kind": item["kind"], "content": content.strip(), "structured": data}
+        old = item.get("replaces")
+        if type(old) is int and any(m["id"] == old and m["kind"] == item["kind"] for m in existing):
+            candidate["replaces"] = old
+        yield candidate
 
 
 def prioritized_child_notes(rows):

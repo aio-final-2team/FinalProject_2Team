@@ -69,6 +69,7 @@ OUT_OF_SCOPE_MESSAGES = {
 
 
 CARE_REQUEST_TYPES = ("medication", "pickup")
+CARE_CANDIDATE_KEEP_DAYS = 14  # 보호자가 확인하지 않은 돌봄 후보만 이 기간 뒤에 버려요.
 CARE_NOTE_CATEGORIES = ("투약", "알레르기", "귀가", "건강")
 # 알림장 초안 재료는 투약·귀가만이에요. 문의·상담·민원은 답이 있어야 끝나서 받은함에서만 다뤄요.
 NOTE_REQUEST_TYPES = CARE_REQUEST_TYPES
