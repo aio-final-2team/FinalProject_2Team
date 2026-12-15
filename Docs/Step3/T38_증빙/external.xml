@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="1" skipped="0" tests="43" time="9.364" timestamp="2026-12-02T19:18:03.255636+09:00" hostname="DESKTOP-AV6JD3E"><testcase classname="" name="test_adapter_counts_each_simulated_transport_and_preserves_real_boundary_metadata" time="0.003" /><testcase classname="" name="test_adapter_hard_cap_stops_before_retry_send" time="0.003" /><testcase classname="" name="test_http_dns_and_tcp_blocked_before_network" time="0.002" /><testcase classname="" name="test_autograde_keeps_semantics_for_human_and_detects_structure_failure" time="0.001" /><testcase classname="" name="test_baseline_v1_detects_commit_hash_and_dirty_tree" time="0.752"><failure message="ValueError: assembled prompt hash mismatch">tmp_path = WindowsPath('<LOCAL_TEMP>/pytest-of-unknown/pytest-22/test_baseline_v1_detects_commi0')
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="1" skipped="0" tests="43" time="9.364" timestamp="2026-12-02T19:18:03.255636+09:00" hostname="DESKTOP-AV6JD3E"><testcase classname="" name="test_adapter_counts_each_simulated_transport_and_preserves_real_boundary_metadata" time="0.003" /><testcase classname="" name="test_adapter_hard_cap_stops_before_retry_send" time="0.003" /><testcase classname="" name="test_http_dns_and_tcp_blocked_before_network" time="0.002" /><testcase classname="" name="test_autograde_keeps_semantics_for_human_and_detects_structure_failure" time="0.001" /><testcase classname="" name="test_baseline_v1_detects_commit_hash_and_dirty_tree" time="0.752"><failure message="ValueError: assembled prompt hash mismatch">tmp_path = WindowsPath('&lt;LOCAL_TEMP&gt;/pytest-of-unknown/pytest-22/test_baseline_v1_detects_commi0')
 
     def test_baseline_v1_detects_commit_hash_and_dirty_tree(tmp_path):
         m=json.loads((ROOT/'manifests/baseline-v1.json').read_text())
@@ -10,7 +10,7 @@
 ..\tests\test_t38_quality.py:15: 
 _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
 
-repo = WindowsPath('<LOCAL_WORKDIR>/Yuchion-T38-anchor')
+repo = WindowsPath('&lt;LOCAL_WORKDIR&gt;/Yuchion-T38-anchor')
 manifest = {'id': 'baseline-v1', 'status': 'APPROVED', 'commit': '4854140dbcc19601595025f9db02773d00bc908b', 'tree': '7d6886336719279c194018f5eefbe2d196c39e0c', ...}
 
     def verify_baseline(repo: Path, manifest: dict[str, Any]) -&gt; dict[str, Any]:

@@ -58,14 +58,14 @@
 12/15 강사님 T38 피드백(결과서 v0.9 대상) 1번은 "실행 목록·JUnit 결과·대표 사례 원본에서 개인 PC 경로를 지운 뒤 검토자가 열 수 있게" 해 달라는 것이었다. 12/14에는 JUnit 중 `independent.xml`·`care-db-50.xml` 2개만 올렸다. 그래서 같은 작업 폴더의 `evidence/`에서 800/802의 나머지 JUnit 10개를 더 올렸다.
 
 - **원본 확인:** 10개 모두 원본 sha256이 `artifact-hashes.json`의 기록과 같았다.
-- **바꾼 것:** `external.xml`에서만 로컬 경로 2곳을 바꿨다. 작업 폴더 1곳은 `<LOCAL_WORKDIR>`로, pytest 임시 폴더 1곳은 `<LOCAL_TEMP>`로 바꿨다. 이 파일은 줄바꿈도 CRLF를 LF로 바꿨다. 나머지 9개는 줄바꿈이 없는 한 줄 파일이라 원본과 바이트가 같다.
+- **바꾼 것:** `external.xml`에서만 로컬 경로 2곳을 바꿨다. 작업 폴더 1곳은 `<LOCAL_WORKDIR>`로, pytest 임시 폴더 1곳은 `<LOCAL_TEMP>`로 바꿨다. XML 안이라 꺾쇠는 `&lt;LOCAL_WORKDIR&gt;`처럼 이스케이프해 넣었다(12/15 영민 리뷰: 처음에 그대로 넣어 XML이 열리지 않았다). 이 파일은 줄바꿈도 CRLF를 LF로 바꿨다. 나머지 9개는 줄바꿈이 없는 한 줄 파일이라 원본과 바이트가 같다.
 - **점검:** 키 패턴(`sk-`)에 걸린 것은 `unit.xml` 시험 이름의 `ask-complaint` 같은 `ask-…`뿐이다. `hostname`은 12/14에 올린 `independent.xml`과 같은 시험 PC 이름이다.
 - **다시 실행하지 않았다.**
 
 | 파일 | 내용 | 원본 sha256(앞 12자) | 경로 바꿈 | 올린 파일 sha256(앞 12자, 저장소 LF) |
 | --- | --- | --- | ---: | --- |
 | [`unit.xml`](unit.xml) | 선정 단위 시험 JUnit(274) | `6d706e84c516` | - | `6d706e84c516` |
-| [`external.xml`](external.xml) | 선정 외부 시험 JUnit(43, 실패 1건은 아래 재실행으로 대체) | `7a94f91663c1` | 2 | `6d6040707354` |
+| [`external.xml`](external.xml) | 선정 외부 시험 JUnit(43, 실패 1건은 아래 재실행으로 대체) | `7a94f91663c1` | 2 | `06cc7f308373` |
 | [`quality-v1-rerun.xml`](quality-v1-rerun.xml) | external 실패 1건의 v1 기준(`4854140`) 재실행 JUnit | `6d76a8e3c827` | - | `6d76a8e3c827` |
 | [`dbgraph-0-30.xml`](dbgraph-0-30.xml) | 선정 DB Graph 시험 JUnit(38) | `6688f06813a9` | - | `6688f06813a9` |
 | [`dbgraph-1-31.xml`](dbgraph-1-31.xml) | 선정 DB Graph 시험 JUnit(38) | `b688c14d141d` | - | `b688c14d141d` |
