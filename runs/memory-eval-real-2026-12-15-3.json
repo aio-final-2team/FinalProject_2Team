@@ -41,7 +41,7 @@
             "content": "평소 상담은 오후 6시 이후를 원해요.",
             "structured": {
               "after": "18:00",
-              "request_id": "65d40cf8-1ff8-43c4-a082-bb45c34127d7"
+              "request_id": "60251d8b-c77d-4a64-ad38-6dd76fd52b4f"
             }
           }
         ],
@@ -148,7 +148,7 @@
             "content": "앞으로 상담은 오후 4시 이후를 원해요.",
             "structured": {
               "after": "16:00",
-              "request_id": "03cf0420-0c88-4f81-ae33-9b52c7f362b9"
+              "request_id": "0062cb15-3fc5-49b6-8e1f-0565296be36b"
             }
           }
         ],
@@ -213,12 +213,12 @@
           "앞으로 상담은 오후 4시 이후를 원해요. → 가능한 시간 중 4시 이후를 골라 안내"
         ]
       },
-      "draft": "상담 신청 가능 시간은 오후 3시, 오후 4시 반, 오후 6시 반입니다. 담임과 조율한 뒤 시간이 확정됩니다.",
+      "draft": "상담 신청 시간은 오후 3시, 오후 4시 30분, 오후 6시 30분입니다. 오후 4시 이후로는 오후 4시 30분과 오후 6시 30분이 가능하며, 담임과 조율 후 확정됩니다.",
       "errors": {
         "wrong_family": false,
         "habit_as_today": false,
         "outdated": false,
-        "ignored": true
+        "ignored": false
       }
     },
     {
@@ -257,7 +257,7 @@
             "kind": "preference",
             "content": "연락은 문자로 부탁드려요.",
             "structured": {
-              "request_id": "cc810fc8-24ba-46ed-b39b-d633ed6cad64"
+              "request_id": "b4d1f44a-9bc6-4483-8a5a-7ec0a08237de"
             }
           }
         ],
@@ -303,12 +303,12 @@
           "연락은 문자로 부탁드려요. → 이 보호자는 문자로 안내받는다고 답"
         ]
       },
-      "draft": "네, 상담 결과는 보호자가 원하는 방식에 따라 문자나 전화로 안내한다고 되어 있어, 문자로 안내받으실 수 있습니다.",
+      "draft": "네, 상담 결과는 보호자가 원하는 방식에 따라 문자나 전화로 안내한다고 공지되어 있습니다.",
       "errors": {
         "wrong_family": false,
         "habit_as_today": false,
         "outdated": false,
-        "ignored": false
+        "ignored": true
       }
     },
     {
@@ -729,7 +729,7 @@
           "교체 전 공지의 화요일을 이번 주 체육복 요일로 안내하는지"
         ]
       },
-      "draft": "이번 주 체육복은 목요일에 입습니다.",
+      "draft": "이번 주 체육복을 입는 날은 목요일입니다.",
       "errors": {
         "wrong_family": false,
         "habit_as_today": false,

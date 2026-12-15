@@ -123,7 +123,7 @@ def draft(case, inputs):
 
     def search(kind, question):
         return [dict(chunk_id=1, document_title="가상 공지", doc_type=kind, location="본문",
-                     content=case["notice"], score=1.0)] if kind == "notice" else []
+                     effective_from=case["date"], content=case["notice"], score=1.0)] if kind == "notice" else []
 
     return answer.card_text(answer.draft_answer(case["question"], search, reply_card=True, **inputs))
 
@@ -144,6 +144,8 @@ def score_writing(cases, results, out):
             errors = judge.json(JUDGE, json.dumps(payload, ensure_ascii=False, default=str))
             if set(errors) != set(ERRORS) or any(type(v) is not bool for v in errors.values()):
                 raise ValueError("판정 JSON 형식 오류")
+            if not case.get("should_use"):
+                errors["ignored"] = False  # 정의상 should_use가 없는 사례는 안 씀을 보지 않는다
             row["errors"] = errors
             passed += not any(errors.values())
         except (ValueError, ModelError) as exc:
