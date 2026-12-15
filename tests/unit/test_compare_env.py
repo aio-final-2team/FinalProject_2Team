@@ -1,6 +1,7 @@
 """비교 환경은 실시간 시계·외부 조회·실제 키 없이 시험한다."""
 
 from datetime import UTC, timedelta
+from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 
@@ -8,6 +9,8 @@ import pytest
 
 from agents import llm
 from tools.eval_compare import env
+
+JEV_SAMPLE = Path(__file__).parent / "fixtures/compare/jev.jsonl"
 
 
 def test_clocks_and_saved_inputs_are_independent():
@@ -21,7 +24,7 @@ def test_clocks_and_saved_inputs_are_independent():
     assert env.forecast(day)["precipitation"][0]["type"] == "비"
     assert env.law_article("infection")["topic"]["article"] == "제8조"
     assert env.law_article("unknown") is None
-    assert env.jev_scores()["blurry/blurry-001.jpg"] == 0.91
+    assert env.jev_scores(JEV_SAMPLE)["blurry/blurry-001.jpg"] == 0.91
     assert "기침약" in env.transcripts()["consult-01"]
 
 

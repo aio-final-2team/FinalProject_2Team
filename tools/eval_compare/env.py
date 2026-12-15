@@ -85,9 +85,12 @@ def law_article(key):
                                         "source_url": "https://www.law.go.kr/test", "fetched_at": START.isoformat()}}
 
 
+# 실측 때 쓴 흐림 판정 저장값이에요. 시험은 작은 고정 파일을 넘겨요.
+JEV = ROOT / "data/evaluation/photos/2026-12-14_흐림_Jev/jev.jsonl"
+
+
 @cache
-def jev_scores():
-    path = ROOT / "data/evaluation/photos/2026-12-14_흐림_Jev/jev.jsonl"
+def jev_scores(path=JEV):
     return {row["id"].removeprefix("data/fixtures/virtual_photos/"): row["signal"]
             for row in map(json.loads, path.read_text().splitlines())}
 
