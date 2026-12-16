@@ -463,13 +463,14 @@ def sweep(now, mode):
             last = conn.scalar(text("""
                 SELECT max((detail->>'requeued_at')::timestamptz) FROM events
                 WHERE org_id=:org AND action='agent_requeued' AND detail->>'dispatch_id'=:key
-            """), dict(org=org, key=str(key)))
+                  AND coalesce(detail->>'attempt','0')=:attempt
+            """), dict(org=org, key=str(key), attempt=str(row["attempt"])))
             if last and last > args["before"]:
                 continue
             if not last:
                 rid = row["source_id"] if row["source_kind"] == "request" else None
                 record(conn, {"org_id": org, "id": rid}, "agent_requeued", dispatch_id=str(key),
-                       trace_id=row["trace_id"], requeued_at=now.isoformat())
+                       trace_id=row["trace_id"], attempt=row["attempt"], requeued_at=now.isoformat())
             pending.append((key, bool(last)))
     for key, exhausted in pending:
         if mode == "worker" and not exhausted:
