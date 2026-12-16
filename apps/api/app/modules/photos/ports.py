@@ -11,7 +11,7 @@ from sqlalchemy import text
 from sqlalchemy.engine import Connection
 
 from agents.photos.quality import BLUR_THRESHOLD
-from app.core import class_photos as rules, consents
+from app.core import class_photos as rules, config, consents
 from app.core.constants import CONSENT_VERSION
 from app.core.errors import ApiError
 from app.modules.orchestration import store
@@ -185,9 +185,13 @@ def day_status(conn: Connection, org_id: UUID, scope: Scope, day: date) -> dict:
     rows = _results(conn, org_id, scope, day=day)
     processing = [p["created_at"] for p in rows if p["status"] == "processing"]
     ready = [p["id"] for p in rows if p["status"] == "ready" and p["ai_allowed"] and not p["consent_missing"]]
+    if config.settings.agent_design == "legacy":
+        blurry = sum(p["status"] == "blurry" for p in rows)
+    else:
+        blurry = sum(p["blurry"] for p in rows)
     return dict(photo_count=len(rows), ready_count=len(ready), ready_photo_ids=ready,
                 processing_count=len(processing), oldest_processing=min(processing, default=None),
-                blurry_count=sum(p["blurry"] for p in rows), publishable_count=sum(p["publishable"] for p in rows),
+                blurry_count=blurry, publishable_count=sum(p["publishable"] for p in rows),
                 unknown_face_count=sum(p["unknown_face_count"] for p in rows),
                 ambiguous_face_count=sum(p["ambiguous_face_count"] for p in rows))
 

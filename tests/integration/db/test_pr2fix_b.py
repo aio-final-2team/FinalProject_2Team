@@ -12,7 +12,7 @@ from app.core.constants import CONSENT_VERSION
 from app.core.db import transaction
 from app.core.errors import ApiError
 from app.api.schemas.actions import NoteDraftIn
-from app.modules.daily_notes import notes
+from app.modules.daily_notes import day_close_tools, notes
 from app.mock import seed
 from app.modules.photos import class_photos
 
@@ -138,3 +138,15 @@ def test_group_photo_after_class_transfer(teacher, monkeypatch, path):
         assert not items
         with pytest.raises(ApiError, match="NOT_FOUND"):
             class_photos.file(parent, pid)
+
+
+@pytest.mark.parametrize(("path", "count"), [("legacy", 0), ("a", 1)])
+def test_published_blur_in_day_close(teacher, monkeypatch, path, count):
+    design(monkeypatch, path)
+    pid = upload(teacher)
+    with transaction() as conn:
+        conn.execute(text("UPDATE class_photos SET status='blurry',blur_score=1 WHERE id=:pid"), dict(pid=pid))
+    toolbox = day_close_tools.DayCloseToolbox(teacher, seed.CLASS_STAR, DAY, None)
+    assert toolbox.snapshot()["blurry_count"] == 1
+    class_photos.publish(teacher, seed.CLASS_STAR, DAY, [pid])
+    assert toolbox.snapshot()["blurry_count"] == count
