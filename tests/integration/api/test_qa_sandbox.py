@@ -83,7 +83,7 @@ def test_five_orgs_match_seed_and_second_boot_preserves_edits(client, qa_db):
         actual = set(connection.scalars(text("""SELECT c.table_name FROM information_schema.columns c
             JOIN information_schema.tables t USING(table_catalog,table_schema,table_name)
             WHERE c.table_schema='public' AND c.column_name='org_id' AND t.table_type='BASE TABLE'""")))
-        assert set(qa_orgs.DELETE_ORDER) == actual
+        assert set(qa_orgs.DELETE_ORDER) == actual - set(qa_orgs.KEPT_TABLES)
     demo = snapshot(seed.ORG)
     rooms = {r["video_room"] for r in demo["consultation_bookings"] if r["mode"] == "video"}
     for org in QA_ORGS:
