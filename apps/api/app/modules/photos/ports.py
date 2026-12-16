@@ -147,19 +147,21 @@ def face_metadata(conn, org_id, ids):
     return grouped
 
 
-def cover_photos(conn, org_id, photo_ids, *, lock=False):
-    """알림장 입력에 연결된 표지 후보. 호출자는 validate_covers 또는 note_photos로 반·날짜를 대조한다."""
+def cover_photos(conn, org_id, photo_ids, *, lock=False, processing=True):
+    """알림장 입력에 연결된 표지 후보. 호출자는 validate_covers 또는 note_photos로 반·날짜를 대조한다.
+    처리 중 사진은 동의를 아직 못 봐서 processing=False(A)면 뺀다. legacy는 예전처럼 넣는다."""
     if not photo_ids:
         return []
     sql = """SELECT id,org_id,classroom_id,taken_on,status,uploaded_by FROM class_photos
-             WHERE org_id=:org AND id=ANY(CAST(:ids AS uuid[])) AND status NOT IN ('removed','processing')
+             WHERE org_id=:org AND id=ANY(CAST(:ids AS uuid[])) AND status<>'removed'
              ORDER BY id"""
     photos = conn.execute(text(sql + (" FOR SHARE" if lock else "")),
                           dict(org=org_id, ids=list(photo_ids))).mappings().all()
     faces = face_metadata(conn, org_id, [p["id"] for p in photos])
     _, _, check = consent(conn, org_id)
     return [{k: p[k] for k in ("id", "org_id", "classroom_id", "taken_on", "status")}
-            for p in photos if not check(p, faces[p["id"]]).consent_missing]
+            for p in photos if (processing if p["status"] == "processing"
+                                else not check(p, faces[p["id"]]).consent_missing)]
 
 
 def photo_results(conn: Connection, org_id: UUID, scope: Scope, photo_ids: tuple[UUID, ...]) -> list[dict]:

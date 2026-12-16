@@ -223,3 +223,12 @@ def test_staff_assignment_and_recovery(p):
                                dict(tool="draft_answer")]
     result, = run(p, None, supervisor=model, workers={"reply": worker})
     assert result.cards and not result.holds and p.reply.documents.call_count == 2
+
+
+def test_broken_first_model_reply_moves_to_next_step(p):
+    worker = Mock()
+    worker.json.side_effect = [["not a dict"], dict(tool="draft_answer")]
+    result, = run(p, None, triggers=("inquiry",), workers={"reply": worker})
+    assert result.cards and worker.json.call_count == 2
+    first, = json.loads(worker.json.call_args_list[1].args[1])["history"]
+    assert first["tool"] == "model" and first["args"] == {} and first["result"] == {"error": "ValueError"}

@@ -28,7 +28,7 @@ def run_worker(ports, incident, assignments, inputs, model):
         job, history = item.work_type, []
         tools = {name: _ARGUMENTS.get(name, ()) for name in ROLE_TOOLS[ROUTES[job]]}
         for step in steps:
-            name = "model"
+            name, args = "model", {}
             try:
                 if model is None:
                     name = ACTIONS[job][len(history)]
