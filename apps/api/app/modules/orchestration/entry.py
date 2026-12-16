@@ -88,7 +88,7 @@ def _request(conn, event, *, lock=False):
     latest = max(m["id"] for m in messages if m["sender_role"] == "parent")
     if latest != event.input_version or req["status"] in ("completed", "rejected"):
         return None, ""
-    return req, "\n".join(m["body"] for m in messages if m["id"] <= latest)
+    return req, supervisor.Dialogue([m for m in messages if m["id"] <= latest])
 
 
 def _incident(conn, row):
