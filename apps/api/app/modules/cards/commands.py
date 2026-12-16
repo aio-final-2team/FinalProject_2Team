@@ -179,7 +179,19 @@ def _replace(conn, org_id, card_id, expected, changes, *, scope=None):
         UPDATE agent_reviews SET payload=CAST(:payload AS jsonb),version=version+1,updated_at=clock_timestamp()
         WHERE org_id=:org AND card_id=:id AND status IN ('pending','unassigned')
     """), dict(args, payload=json.dumps(review_payload(card["kind"], draft))))
-    record(conn, req, "drafted", card=card, actor_type="agent", agent_name="supervisor", card_version=updated)
+    from app.modules.orchestration import store
+    if req is None or store.started_design(conn, "request", req["id"]) == "a":
+        record(conn, req, "drafted", card=card, actor_type="agent", agent_name="supervisor", card_version=updated)
+
+
+def link_legacy_thread(conn, request_id, route, thread):
+    kind = "consult_slots" if route == "consultation" else "reply_draft"
+    card_id = conn.scalar(text("""SELECT id FROM cards WHERE request_id=:id AND kind=:kind
+        ORDER BY created_at DESC,id DESC LIMIT 1"""), dict(id=request_id, kind=kind))
+    if card_id and conn.execute(text("""UPDATE cards SET graph_thread_id=:thread WHERE id=:card
+        AND (graph_thread_id IS NULL OR graph_thread_id=:thread)"""), dict(card=card_id, thread=thread)).rowcount != 1:
+        raise ValueError("카드의 그래프 연결이 달라요")
+    return str(card_id) if card_id else None
 
 
 def save_legacy_redraft(conn, req, card, result):
