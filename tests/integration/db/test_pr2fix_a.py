@@ -77,3 +77,23 @@ def test_legacy_reminder_uses_booking_request(seeded_db, monkeypatch):
     assert reminders.sweep_consultation_notifications(NOW) == 1
     with seeded_db.connect() as conn:
         assert conn.scalar(text("SELECT request_id FROM notifications WHERE kind='consultation_ending'")) == rid
+
+
+def test_legacy_inactive_teacher_cannot_decide_after_lock(db_client, seeded_db, monkeypatch):
+    from app.modules.cards import cards
+    from tests.integration.db.test_cards import create
+
+    _, cid = create(db_client, "inquiry")
+    original = cards._lock
+
+    def deactivate(conn, rid):
+        with seeded_db.begin() as other:
+            other.execute(text("UPDATE users SET is_active=false WHERE id=:teacher"), dict(teacher=seed.TEACHER))
+        return original(conn, rid)
+
+    monkeypatch.setattr(cards, "_lock", deactivate)
+    result = db_client.post(f"{BASE}/cards/{cid}/decisions", headers=auth(seed.TEACHER),
+                            json=dict(version=1, decision="edit_approve", edited_content={"text": "[TEST] 답"}))
+    assert result.status_code == 403, result.text
+    with seeded_db.connect() as conn:
+        assert not conn.scalar(text("SELECT count(*) FROM approvals WHERE card_id=:cid"), dict(cid=cid))
