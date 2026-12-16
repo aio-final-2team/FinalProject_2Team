@@ -244,9 +244,11 @@ def _refill(conn, req, card, count=3, *, replacement=False):
 
 def _replacement(conn, req, card, draft, check):
     if not card["links"]:
+        from app.modules.documents.answer import save_legacy_metadata
+
         replacement = new_card(conn, req, card["kind"], card["assignee_id"], draft)
-        conn.execute(text("UPDATE cards SET check_result=CAST(:check AS jsonb) WHERE id=:id"),
-                     dict(id=replacement["id"], check=json.dumps(check) if check is not None else None))
+        replacement.update(draft=draft, check_result=check)
+        save_legacy_metadata(conn, replacement)
         return replacement
     org = req["org_id"]
     cid = None
