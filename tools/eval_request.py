@@ -6,6 +6,7 @@ PYTHONPATH=apps/api:. python tools/eval_request.py --real  # 실제 모델 호�
 
 import argparse
 import json
+import os
 import sys
 from datetime import date, datetime, timezone
 from pathlib import Path
@@ -15,6 +16,8 @@ from langgraph.checkpoint.memory import InMemorySaver
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "apps/api"))
+if __name__ == "__main__":  # 기존 평가 CLI만 고정하고 import한 앱의 설정은 그대로 둔다.
+    os.environ["AGENT_DESIGN"] = "legacy"
 
 from agents.graphs import answer  # noqa: E402
 from agents.graphs.request import build_graph as build_old  # noqa: E402

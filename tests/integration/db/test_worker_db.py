@@ -382,3 +382,30 @@ def test_api_maintenance_step_failure_still_runs_photo_step(eager_worker, monkey
     jobs.run_api_maintenance()
     assert ran == [photo_id] and expired == [True]
     assert "unread_care" in caplog.text and "RuntimeError" in caplog.text and "private memo" not in caplog.text
+
+
+def test_a_rollback_during_claim_redelivered_once(eager_worker, monkeypatch):
+    from unittest.mock import Mock
+    from app.modules.orchestration import entry, store
+    from tests.integration.db.test_a_end_to_end import check, final_actions, switch
+
+    switch(monkeypatch, "a")
+    before = final_actions(eager_worker)
+    rid = request(BackgroundTasks())
+    now = datetime.now(KST)
+    with pytest.raises(SystemExit), eager_worker.begin() as conn:
+        key = conn.scalar(text("SELECT id FROM agent_dispatch WHERE source_id=:rid"), dict(rid=str(rid)))
+        assert store.claim(conn, seed.ORG, key, now + entry.INTERVAL)
+        raise SystemExit("[TEST] 선점 중 종료")
+    with eager_worker.connect() as conn:
+        root = store.get_dispatch(conn, seed.ORG, key)
+        assert not root["lease_until"] and not root["attempt"]
+    check(eager_worker, rid, "a", False)
+    publish = Mock(wraps=jobs.publish)
+    monkeypatch.setattr(jobs, "publish", publish)
+    assert entry.sweep(now + entry.INTERVAL, "worker") == 1
+    assert entry.sweep(now + 2 * entry.INTERVAL, "worker") == 0
+    publish.assert_called_once_with("agent_dispatch", key)
+    worker.agent_dispatch.delay(str(key)).get()
+    check(eager_worker, rid, "a", True)
+    assert final_actions(eager_worker) == before
