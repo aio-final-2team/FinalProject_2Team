@@ -39,44 +39,6 @@ def conversation(connection, req, *, input_version=None):
     return "\n".join(lines), rows[-1]["created_at"] if rows else req["created_at"]
 
 
-def dispatch_request(incident, ports, claim, *, lease_until, **options):
-    """20에서 첫 글과 추가 글에 공통으로 사용한다. 옛 판은 분류 저장 전에 닫는다."""
-    from agents.graphs.dispatch import dispatch
-    from app.modules.documents import reply_service
-
-    class Superseded(Exception):
-        pass
-
-    class VersionedRequests:
-        def __getattr__(self, name):
-            return getattr(ports.requests, name)
-
-        def save_classification(self, conn, org, rid, fields):
-            req = ports.requests.get_request(conn, org, rid, lock=True)
-            if not reply_service.current_input(conn, req, incident.input_version):
-                raise Superseded
-            ports.requests.save_classification(conn, org, rid, fields)
-
-    org = incident.org_id
-    with ports.transaction() as conn:
-        root = ports.store.get_dispatch(conn, org, claim.dispatch_id)
-        if (root["incident_id"], root["input_version"], root["seq"], root["classroom_id"], root["child_id"],
-                root["teacher_id"]) != (incident.incident_id, incident.input_version, None, incident.scope.classroom_id,
-                                       incident.scope.child_id, incident.scope.teacher_id):
-            raise PermissionError("분류 배정과 입력 판이 달라요")
-        req = reply_service.request_input(conn, incident)
-        if not reply_service.current_input(conn, req, incident.input_version):
-            ports.store.register_items(conn, org, claim, ())
-            return ()
-    try:
-        return dispatch(incident, replace(ports, requests=VersionedRequests()), claim, lease_until=lease_until,
-                        body=req["body"], **options)
-    except Superseded:
-        with ports.transaction() as conn:
-            ports.store.register_items(conn, org, claim, ())
-        return ()
-
-
 def redraft_request(request_id):
     try:
         _redraft(request_id)
