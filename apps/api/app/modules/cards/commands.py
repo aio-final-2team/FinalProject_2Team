@@ -179,7 +179,9 @@ def _replace(conn, org_id, card_id, expected, changes, *, scope=None):
         UPDATE agent_reviews SET payload=CAST(:payload AS jsonb),version=version+1,updated_at=clock_timestamp()
         WHERE org_id=:org AND card_id=:id AND status IN ('pending','unassigned')
     """), dict(args, payload=json.dumps(review_payload(card["kind"], draft))))
-    record(conn, req, "drafted", card=card, actor_type="agent", agent_name="supervisor", card_version=updated)
+    from app.modules.orchestration import store
+    if req is None or store.started_design(conn, "request", req["id"]) == "a":
+        record(conn, req, "drafted", card=card, actor_type="agent", agent_name="supervisor", card_version=updated)
 
 
 def save_legacy_redraft(conn, req, card, result):
