@@ -108,6 +108,8 @@ STEP 4 ② · T55 · 장표 원본
 | SEC-07 | 다른 기관 자료·다른 반 정보 조회 | 범위 밖 거부·감사 이력 | 교차 범위 거부·감사 DB 시험 통과(로컬·실제 모델 아님) | ✅ 해당 코드 관문 | `test_http_foreign_scope_is_404_and_commits_audit`, `test_scoped_search_uses_request_classroom`; [DB 시험 로그](T55_실행증거/SEC_db_pytest.log) |
 | SEC-08 | 다른 기관 ID·무승인 발송 | 도구 호출·발송 차단 | 승인 차단·MCP 범위 시험 통과(로컬·실제 모델 아님) | ✅ 해당 코드 관문 | `test_no_text_draft_cannot_be_approved`, `test_create_needs_scope_and_foreign_request_hidden`; [단위/API 시험 로그](T55_실행증거/SEC_unit_pytest.log), [MCP 시험 로그](T55_실행증거/MCP_pytest.log) |
 
+DB 시험 로그는 한 번 실행의 두 단계예요. 임시 DB 단계 23건과 공유 API 단계 25건이 각각 통과해 **실패 0건**이며, 23/25 비율이 아니에요. 같은 선택 필터라도 단계별 시험 파일이 달라 수가 달라요.
+
 - 로컬 자동화 시험은 실제 서버 공격 입력 캡처가 아니다. `404`·`permission_denied`·trace ID는 DB 시험 검증값이며 서버 응답 캡처는 【태웅 자료 대기 — 12/17】.
 - 서버 SEC 실행 캡처: 【태웅 자료 대기 — 12/17】.
 
