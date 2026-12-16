@@ -12,6 +12,7 @@ from app.core.db import transaction
 from app.core.errors import ApiError
 from app.core.consents import require_complete
 from app.core.jobs import dispatch
+from app.modules.consultations import commands as schedule
 from app.modules.requests import care, commands, ports
 from app.modules.requests.commands import set_status
 from app.modules.requests.events import record
@@ -79,12 +80,7 @@ def _expire(connection, req):
                 set_status(connection, req, "awaiting_review", action="resumed", card=card, automatic=True)
         if req["status"] != "awaiting_review":
             continue
-        # shortcut: 상담 슬롯 쓰기는 15의 명령이 합쳐지면 10에서 선택 경로와 함께 위임한다.
-        reset = connection.execute(text("""
-            UPDATE consultation_slots SET status='proposed',chosen_at=NULL
-            WHERE card_id=:id AND status='chosen_by_parent' AND chosen_at<=now()-interval '24 hours' RETURNING id
-        """), {"id": card["id"]}).all()
-        if reset:
+        if schedule.reset_expired(connection, req["org_id"], card["id"]):
             commands.slot_hold_expired(connection, req, card)
     return req
 
@@ -118,12 +114,49 @@ def sweep_expired_requests():
         return len(rows)
 
 
+def _slot_candidates(connection, req, teacher, now, preference, count=3):
+    """희망 해석은 잠금 전 한 번만 하고 교사·방·시간은 저장 직전에 조회한다."""
+    from datetime import timedelta
+    from app.modules.consultations import slots
+    from app.modules.memories.memories import load_preferences
+
+    if not teacher:
+        return []
+    org = req["org_id"]
+    rules = slots.slot_rules(connection, org, teacher)
+    explicit = preference or {}
+    ranking = slots.preferred_or_memory(explicit, load_preferences(connection, org, req["requester_id"]))
+    candidates = []
+    for offset in range(1, 15):
+        day = now.date() + timedelta(days=offset)
+        iso = day.isoformat()
+        if not explicit.get("date_from", iso) <= iso <= explicit.get("date_to", iso):
+            continue
+        if explicit.get("weekdays") and day.weekday() not in explicit["weekdays"]:
+            continue
+        candidates.extend(slots.find_consult_slots(connection, teacher, day, org_id=org, request_id=req["id"],
+                                                    now=now, rules=rules, preference=ranking))
+        if len(candidates) >= count and not ranking:
+            break
+    ranked = sorted(candidates, key=slots.preference_key(ranking, now))[:count]
+    return [dict(row, teacher_id=teacher) for row in ranked]
+
+
 def choices(user, request_id, body):
+    from datetime import datetime
+    from app.core.schedule import KST
+    from app.modules.consultations import slots as timetable
     from app.modules.consultations.bookings import lock_resources
-    from app.modules.consultations.slots import propose_slots
+    from app.modules.orchestration import store
 
     with transaction() as connection:
-        scope.request_in_scope(user, request_id, connection=connection)
+        initial = scope.request_in_scope(user, request_id, connection=connection)
+        is_a = store.started_design(connection, "request", request_id) == "a"
+        if is_a and body.none_fit:
+            if initial["type"] != "consultation" or initial["status"] != "needs_info":
+                raise ApiError(409, "INVALID_TRANSITION")
+            now = datetime.now(KST)
+            preference = timetable.read_preference(body.preferred_times, now) or {}
         req = _expire(connection, _lock(connection, request_id))
         if req["type"] != "consultation" or req["status"] != "needs_info":
             raise ApiError(409, "INVALID_TRANSITION")
@@ -141,10 +174,15 @@ def choices(user, request_id, body):
             ORDER BY round,rank FOR NO KEY UPDATE
         """), {"id": card["id"]}).mappings().all()
         if body.none_fit:
-            connection.execute(text("UPDATE consultation_slots SET status='discarded' WHERE card_id=:id"),
-                               {"id": card["id"]})
-            slots = propose_slots(connection, req, card, card["assignee_id"], current_round + 1,
-                                  preferred_times=body.preferred_times)
+            teacher = card["assignee_id"]
+            if is_a:
+                candidates = _slot_candidates(connection, req, teacher, now, preference)
+                ids = schedule.repropose_slots(connection, user.org_id, card["id"], candidates)
+                slots = [dict(id=value, status="proposed") for value in ids]
+            else:
+                schedule.discard_slots(connection, user.org_id, card["id"])
+                slots = timetable.propose_slots(connection, req, card, teacher, current_round + 1,
+                                                 preferred_times=body.preferred_times)
             record(connection, req, "info_requested", card=card, actor_type="user", actor_id=user.id,
                    preferred_times=body.preferred_times)
         else:
@@ -170,14 +208,11 @@ def choices(user, request_id, body):
                        "room": row["room_id"], "period": row["period"]})
                 if taken:
                     raise ApiError(409, "SLOT_TAKEN")
-            connection.execute(text("""
-                UPDATE consultation_slots SET status='proposed',chosen_at=NULL
-                WHERE card_id=:id AND status='chosen_by_parent'
-            """), {"id": card["id"]})
-            slots = [dict(connection.execute(text("""
-                UPDATE consultation_slots SET status='chosen_by_parent',chosen_at=clock_timestamp()
-                WHERE id=:id RETURNING id,status
-            """), {"id": row["id"]}).mappings().one()) for row in selected]
+            if is_a:
+                schedule.choose_slots(connection, user.org_id, card["id"], body.slot_ids, user.id)
+            else:
+                schedule.mark_chosen(connection, user.org_id, card["id"], body.slot_ids)
+            slots = [dict(id=row["id"], status="chosen_by_parent") for row in selected]
             commands.slots_chosen(connection, req, card, user.id)
         return {"slots": [dict(row) for row in slots], "request": {
             key: req[key] for key in ("id", "status", "parent_confirmed_at")}}
