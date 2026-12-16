@@ -34,6 +34,9 @@ def _assign(model, instruction, allowed):
 def _save(ports, event, claim, result, inputs):
     org, key, item = event.org_id, claim.dispatch_id, result.item
     with ports.transaction() as conn:
+        if event.source_kind == "request":
+            # 카드 재전달과 마찬가지로 접수를 배정보다 먼저 잠근다.
+            ports.requests.get_request(conn, org, event.source_id, lock=True)
         args = conn, org, key
         ports.store.complete(conn, org, claim, result)
         review_holds = [h for h in result.holds if h.code != "H6"]

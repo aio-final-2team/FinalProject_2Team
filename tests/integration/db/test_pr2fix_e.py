@@ -1,28 +1,31 @@
 """[TEST] A 상담·회신과 행사 점검의 실제 저장 경로를 확인한다."""
 
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from datetime import datetime, time, timedelta
+from time import monotonic, sleep
 from types import SimpleNamespace
+from uuid import uuid4
 
 import pytest
 from sqlalchemy import text
 
-from app.core import consultation_notes as core
-from app.core import config, users
+from agents.graphs.dispatch import _save
+from app.core import config, consultation_notes as core, users
 from app.core.errors import ApiError
 from app.mock import seed
-from app.modules.consultations import preparation
-from app.modules.consultations import event_checks as checks
+from app.modules.cards import commands as cards
+from app.modules.consultations import commands as schedule, event_checks as checks, ports, preparation
 from app.modules.documents import ingest
-from app.modules.orchestration import store
-from app.modules.orchestration import scope
-from app.modules.orchestration.interfaces import Incident, Scope, WorkItem
+from app.modules.orchestration import scope, store
+from app.modules.orchestration.interfaces import CardDraft, Incident, RoleResult, Scope, WorkItem
+from app.modules.requests import commands as intake
 from tests.integration.db.test_a_decisions import decide, prepare
-from tests.integration.db.test_a_dispatch_store import deadline
-from tests.integration.db.test_a_schedule import document
-from tests.integration.db.test_a_schedule import booked as booked, recorded as recorded
+from tests.integration.db.test_a_dispatch_store import assign, deadline
+from tests.integration.db.test_a_schedule import booked as booked, document, recorded as recorded
 from tests.integration.db.test_a_sources import EVENT, ORG, TODAY, upload
 from tests.integration.db.test_cards import BASE, auth
+from tests.integration.db.test_consultations import future_day
 
 
 def test_booking_enqueues_preparation_once(db_client, seeded_db):
@@ -132,3 +135,45 @@ def test_summary_crosses_midnight(recorded, booked, monkeypatch):
     monkeypatch.setattr(core, "analyze", after_midnight)
     preparation.summarize_consultation(recorded, WorkItem(1, "consult_summary"))
     assert core.detail(booked[1], booked[0])["status"] == "draft"
+
+
+def test_proposal_redelivery_during_dispatch_save(seeded_db):
+    with seeded_db.begin() as conn:
+        req, _ = intake.intake(conn, users.get_user(seed.PARENT), design="a", type="consultation",
+                               child_id=seed.CHILD, body="[TEST] 상담", client_request_id=str(uuid4()), trace_id="[TEST]")
+        rid = req["id"]
+        target = Scope(ORG, seed.CLASS_STAR, seed.PARENT, TODAY, seed.TEACHER, seed.CHILD, seed.PARENT)
+        version = intake.messages(conn, ORG, rid)[0]["id"]
+        event = Incident(ORG, rid, "request", rid, version, "consultation", target, "[TEST]")
+        item = WorkItem(1, "consultation")
+        key, = assign(conn, event, item)
+        claim = store.claim(conn, ORG, key, deadline(conn))
+        slots = ports.available(conn, ORG, req, seed.TEACHER, future_day(), "")
+        draft = CardDraft("consult_slots", "consultation", {"slots": slots})
+    with seeded_db.connect() as other, ThreadPoolExecutor(1) as pool:
+        pid = other.scalar(text("SELECT pg_backend_pid()"))
+        other.commit()
+
+        def redeliver():
+            with other.begin():
+                other.execute(text("SET LOCAL lock_timeout='10s'"))
+                return schedule.save_proposal(other, ORG, key, draft)
+
+        def complete(conn, *args):
+            nonlocal delivery
+            store.complete(conn, *args)
+            delivery = pool.submit(redeliver)
+            # 재전달이 실제 잠금을 기다릴 때 감독 저장을 이어간다.
+            until = monotonic() + 5
+            while not conn.scalar(text("SELECT pg_backend_pid() = ANY(pg_blocking_pids(:pid))"), dict(pid=pid)):
+                assert monotonic() < until and not delivery.done()
+                sleep(0.01)
+
+        delivery = None
+        owners = SimpleNamespace(transaction=seeded_db.begin, requests=intake, store=SimpleNamespace(complete=complete),
+                                 cards=SimpleNamespace(save_card=schedule.save_proposal, save_review=cards.save_review))
+        _save(owners, event, claim, RoleResult(item, (draft,)), {})
+        cid = delivery.result()
+    with seeded_db.connect() as conn:
+        assert conn.scalars(text("SELECT id FROM cards WHERE request_id=:id"), dict(id=rid)).all() == [cid]
+        assert conn.scalar(text("SELECT count(*) FROM consultation_slots WHERE card_id=:id"), dict(id=cid)) == len(slots)
