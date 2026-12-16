@@ -166,7 +166,9 @@ def test_mask_nested_keeps_any_reference_id_key_but_masks_text():
 
     uid = "00000000-0000-4000-8000-000000000401"
     masked = mask_nested({"input_id": uid, "card_id": uid, "id": uid, "text": "연락처 010-1234-5678",
-                          "items": [{"memory_id": uid, "note": "010-1234-5678"}]})
+                          "items": [{"memory_id": uid, "note": "010-1234-5678"}],
+                          "evidence_ids": [uid], "ids": [uid], "photo_ids": [uid, uid]})
     assert masked["input_id"] == masked["card_id"] == masked["id"] == uid
     assert masked["items"][0]["memory_id"] == uid
+    assert masked["evidence_ids"] == masked["ids"] == [uid] and masked["photo_ids"] == [uid, uid]
     assert "010-1234-5678" not in masked["text"] and "010-1234-5678" not in masked["items"][0]["note"]
