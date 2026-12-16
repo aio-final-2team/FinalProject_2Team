@@ -3,7 +3,7 @@
 from sqlalchemy import text
 
 from app.mock import seed
-from tests.integration.db.test_a_decisions import prepare
+from tests.integration.db.test_a_decisions import decide, prepare
 from tests.integration.db.test_cards import BASE, auth
 
 
@@ -22,3 +22,17 @@ def test_booking_enqueues_preparation_once(db_client, seeded_db):
         assert conn.scalar(text("""
             SELECT count(*) FROM agent_dispatch WHERE org_id=:org AND source_id=:id AND source_kind='consult_prep'
         """), dict(org=seed.ORG, id=response.json()["booking"]["id"])) == 1
+
+
+def test_dismiss_keeps_other_reply_actionable(db_client, seeded_db):
+    rid, (first, second), _ = prepare(seeded_db, count=2)
+    dismissed = decide(db_client, first, "dismiss", reason_code="wrong_fact")
+    assert dismissed.status_code == 200, dismissed.text
+    approved = decide(db_client, second)
+    assert approved.status_code == 200, approved.text
+    assert dismissed.json()["request"]["status"] == "awaiting_review"
+    assert approved.json()["request"]["status"] == "sent_or_booked"
+    with seeded_db.connect() as conn:
+        assert conn.scalar(text("SELECT closed_at FROM requests WHERE id=:id"), dict(id=rid)) is None
+        assert conn.scalars(text("SELECT body FROM request_messages WHERE request_id=:id ORDER BY id"),
+                            dict(id=rid)).all() == ["[TEST] 문의", "[TEST] 답 1"]

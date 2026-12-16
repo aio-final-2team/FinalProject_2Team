@@ -263,6 +263,17 @@ def _replacement(conn, req, card, draft, check):
     return replacement
 
 
+def _other_reply(connection, card):
+    """같은 입력에서 아직 결정하지 않은 다른 회신을 찾는다."""
+    return connection.execute(text("""
+        SELECT c.* FROM cards c JOIN agent_reviews r ON (r.org_id,r.card_id)=(c.org_id,c.id)
+        WHERE c.request_id=:request AND c.id<>:id AND c.kind='reply_draft'
+          AND c.status IN ('pending','in_review','unassigned')
+          AND r.input_version IN (SELECT input_version FROM agent_reviews WHERE org_id=:org AND card_id=:id)
+        ORDER BY c.id LIMIT 1
+    """), dict(request=card["request_id"], org=card["org_id"], id=card["id"])).mappings().first()
+
+
 def decide(user, card_id, body, background_tasks=None):
     with locked(user, card_id, decision=body.decision) as (connection, card, req):
         version(connection, card, body.version)
@@ -338,13 +349,7 @@ def decide(user, card_id, body, background_tasks=None):
             set_status(connection, req, "needs_info" if question else "sent_or_booked", action="sent", **actor)
             touch(connection, card, "done")
             if card["links"] and not question:
-                # 같은 입력의 다른 회신은 자신의 승인 전까지 받은함에 남긴다.
-                other = connection.execute(text("""
-                    SELECT c.* FROM cards c JOIN agent_reviews r ON (r.org_id,r.card_id)=(c.org_id,c.id)
-                    WHERE c.request_id=:request AND c.kind='reply_draft' AND c.status IN ('pending','in_review','unassigned')
-                      AND r.input_version IN (SELECT input_version FROM agent_reviews WHERE org_id=:org AND card_id=:id)
-                    ORDER BY c.id LIMIT 1
-                """), dict(request=req["id"], org=user.org_id, id=card_id)).mappings().first()
+                other = _other_reply(connection, card)
                 if other:
                     set_status(connection, req, "awaiting_review", action="returned", card=other)
         elif choice == "complete":
@@ -365,7 +370,7 @@ def decide(user, card_id, body, background_tasks=None):
             set_status(
                 connection,
                 req,
-                "rejected",
+                "awaiting_review" if card["links"] and _other_reply(connection, card) else "rejected",
                 action="dismissed",
                 reason_code=body.reason_code,
                 reason_text=body.reason_text,
