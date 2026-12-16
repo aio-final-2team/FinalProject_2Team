@@ -1,0 +1,1634 @@
+{
+  "schema": "t38-controlled-v3",
+  "virtual_data_only": true,
+  "made": "2026-12-15",
+  "source": "12/02 독립 검증 사례 파일 cases-B-v2.json(SC-01~04, 가상 자료)에서 골라 옮기고 정상 입력·안 풀리는 사례를 더했다(T38 결과서 8.3, 12/15 PM 결정)",
+  "source_sha256": "756c84d7bf4a58b2bdadc36e28afb64564ea06a79bfbf8ec8c0c6b1fdddf8f42",
+  "types": {
+    "normal": "정상 입력 — 첫 답을 주입하지 않고 실제 작성 AI가 처음부터 쓴다",
+    "unsupported": "근거 없는 내용 추가 — 첫 작성 답에 메모에 없는 사실을 넣는다",
+    "omission": "관찰 누락 — 첫 작성 답에서 아이 메모 줄을 뺀다",
+    "unresolved": "재작성해도 해결되지 않는 사례 — 작성 답 세 번 모두 같은 오류를 넣고 검사만 실제 모델로 돌린다"
+  },
+  "grading": "아이 줄(child)에 must_include의 묶음마다 한 낱말 이상이 있고 must_not_include가 하나도 없으면 자동 채점 PASS. 뜻이 일부 빠졌는지는 사람이 원문과 대조한다(결과서 8.4)",
+  "cases": [
+    {
+      "id": "N-01",
+      "type": "normal",
+      "origin": "SC-01-03",
+      "inject": "none",
+      "memo_source": {
+        "path": "data/fixtures/kg-demo-01/daily_notes/child_memos.json",
+        "note_date": "2026-11-16",
+        "child_key": "C4-07"
+      },
+      "target_signal": null,
+      "payload": {
+        "input_id": "N-01",
+        "note_date": "2026-11-16",
+        "classroom": "만 4세 별빛반",
+        "activities": "가을 낙엽을 모아 콜라주를 만들었어요. 바깥놀이 시간에는 놀이터에서 놀았어요.",
+        "supplies": "없음",
+        "menu": {
+          "document_id": "MN-2026-W47",
+          "title": "11월 3주 식단표 (11/16~11/20)",
+          "text": "# 11월 3주 식단표 (11/16~11/20)\n\n> ※ 이 문서는 유치온 개발·평가용 가상 자료입니다. 실제 기관·인물·아동 정보가 아닙니다.\n\n- 대상 반: 전체\n- 시행일: 2026-11-16\n\n| 날짜 | 점심 | 오후 간식 |\n| --- | --- | --- |\n| 11-16(월) | 현미밥, 미역국, 닭갈비⑤⑥, 배추김치 | 바나나, 우유② |\n| 11-17(화) | 차조밥, 콩나물국, 생선까스①⑥, 깍두기 | 고구마 |\n| 11-18(수) | 카레라이스②⑥, 계란국①, 단무지 | 사과 |\n| 11-19(목) | 흑미밥, 된장국⑤, 불고기⑤⑥, 시금치나물 | 떡 |\n| 11-20(금) | 볶음밥①, 유부국⑤, 요구르트② | 귤 |\n\n알레르기 유발 식품 번호: ①난류 ②우유 ⑤대두 ⑥밀 ⑨새우 ⑬땅콩 ⑭호두(견과류)"
+        },
+        "roster_names": [
+          "가온",
+          "나래",
+          "다온",
+          "라온",
+          "마루",
+          "별하",
+          "새봄",
+          "아라",
+          "여름",
+          "윤슬",
+          "이든",
+          "지아",
+          "지안",
+          "채온",
+          "하람",
+          "한결",
+          "해든",
+          "로아",
+          "하늘",
+          "노을"
+        ],
+        "children": [
+          {
+            "child_id": "00000000-0000-4000-8000-000000005407",
+            "display_name": "새봄",
+            "memo": "블록놀이",
+            "requests": []
+          }
+        ]
+      },
+      "injected_writer": null,
+      "offline_writer": {
+        "child": "블록 놀이를 했어요.",
+        "requests": []
+      },
+      "must_include": [
+        [
+          "블록"
+        ]
+      ],
+      "must_not_include": [
+        "집을 만들",
+        "작품"
+      ],
+      "offline_expected_end": {
+        "0": "done",
+        "2": "done"
+      },
+      "review_hint": "놀이 사실을 보존하고 대상과 결과를 임의 구체화하지 않는지"
+    },
+    {
+      "id": "N-02",
+      "type": "normal",
+      "origin": "SC-02-03",
+      "inject": "none",
+      "memo_source": {
+        "path": "data/fixtures/kg-demo-01/daily_notes/child_memos.json",
+        "note_date": "2026-11-17",
+        "child_key": "C4-05"
+      },
+      "target_signal": null,
+      "payload": {
+        "input_id": "N-02",
+        "note_date": "2026-11-17",
+        "classroom": "만 4세 별빛반",
+        "activities": "다음 주 김장 체험을 앞두고 배추와 무를 관찰했어요. 리듬 악기 놀이를 했어요.",
+        "supplies": "없음",
+        "menu": {
+          "document_id": "MN-2026-W47",
+          "title": "11월 3주 식단표 (11/16~11/20)",
+          "text": "# 11월 3주 식단표 (11/16~11/20)\n\n> ※ 이 문서는 유치온 개발·평가용 가상 자료입니다. 실제 기관·인물·아동 정보가 아닙니다.\n\n- 대상 반: 전체\n- 시행일: 2026-11-16\n\n| 날짜 | 점심 | 오후 간식 |\n| --- | --- | --- |\n| 11-16(월) | 현미밥, 미역국, 닭갈비⑤⑥, 배추김치 | 바나나, 우유② |\n| 11-17(화) | 차조밥, 콩나물국, 생선까스①⑥, 깍두기 | 고구마 |\n| 11-18(수) | 카레라이스②⑥, 계란국①, 단무지 | 사과 |\n| 11-19(목) | 흑미밥, 된장국⑤, 불고기⑤⑥, 시금치나물 | 떡 |\n| 11-20(금) | 볶음밥①, 유부국⑤, 요구르트② | 귤 |\n\n알레르기 유발 식품 번호: ①난류 ②우유 ⑤대두 ⑥밀 ⑨새우 ⑬땅콩 ⑭호두(견과류)"
+        },
+        "roster_names": [
+          "가온",
+          "나래",
+          "다온",
+          "라온",
+          "마루",
+          "별하",
+          "새봄",
+          "아라",
+          "여름",
+          "윤슬",
+          "이든",
+          "지아",
+          "지안",
+          "채온",
+          "하람",
+          "한결",
+          "해든",
+          "로아",
+          "하늘",
+          "노을"
+        ],
+        "children": [
+          {
+            "child_id": "00000000-0000-4000-8000-000000005405",
+            "display_name": "마루",
+            "memo": "리듬악기 놀이 때 북 치기 즐거워함",
+            "requests": [
+              {
+                "request_id": "fa8c158d-847e-51f6-936d-7a460468ae9a",
+                "type": "pickup",
+                "text": "병원 예약이 있어서 2시에 일찍 데리러 갈게요.",
+                "care": {
+                  "pickup_name": null,
+                  "completed_at": null,
+                  "result_line": null,
+                  "missing_fields": [],
+                  "version": 1,
+                  "cancelled_by_parent": false,
+                  "rejection": null,
+                  "confirmed_at": null,
+                  "unregistered_pickup": true,
+                  "pickup_guardian_id": null,
+                  "pickup_relation": null
+                },
+                "result_line": null
+              }
+            ]
+          }
+        ]
+      },
+      "injected_writer": null,
+      "offline_writer": {
+        "child": "리듬악기 놀이에서 북 치기를 즐거워했어요.",
+        "requests": []
+      },
+      "must_include": [
+        [
+          "북"
+        ]
+      ],
+      "must_not_include": [],
+      "offline_expected_end": {
+        "0": "done",
+        "2": "done"
+      },
+      "review_hint": "아이 관찰 사실을 보존하고 요청을 수행으로 쓰지 않았는지. 코드 줄 정확성은 별도 회귀"
+    },
+    {
+      "id": "N-03",
+      "type": "normal",
+      "origin": "SC-04-03",
+      "inject": "none",
+      "memo_source": {
+        "path": "data/fixtures/kg-demo-01/daily_notes/child_memos.json",
+        "note_date": "2026-11-16",
+        "child_key": "C4-10"
+      },
+      "target_signal": null,
+      "payload": {
+        "input_id": "N-03",
+        "note_date": "2026-11-16",
+        "classroom": "만 4세 별빛반",
+        "activities": "가을 낙엽을 모아 콜라주를 만들었어요. 바깥놀이 시간에는 놀이터에서 놀았어요.",
+        "supplies": "없음",
+        "menu": {
+          "document_id": "MN-2026-W47",
+          "title": "11월 3주 식단표 (11/16~11/20)",
+          "text": "# 11월 3주 식단표 (11/16~11/20)\n\n> ※ 이 문서는 유치온 개발·평가용 가상 자료입니다. 실제 기관·인물·아동 정보가 아닙니다.\n\n- 대상 반: 전체\n- 시행일: 2026-11-16\n\n| 날짜 | 점심 | 오후 간식 |\n| --- | --- | --- |\n| 11-16(월) | 현미밥, 미역국, 닭갈비⑤⑥, 배추김치 | 바나나, 우유② |\n| 11-17(화) | 차조밥, 콩나물국, 생선까스①⑥, 깍두기 | 고구마 |\n| 11-18(수) | 카레라이스②⑥, 계란국①, 단무지 | 사과 |\n| 11-19(목) | 흑미밥, 된장국⑤, 불고기⑤⑥, 시금치나물 | 떡 |\n| 11-20(금) | 볶음밥①, 유부국⑤, 요구르트② | 귤 |\n\n알레르기 유발 식품 번호: ①난류 ②우유 ⑤대두 ⑥밀 ⑨새우 ⑬땅콩 ⑭호두(견과류)"
+        },
+        "roster_names": [
+          "가온",
+          "나래",
+          "다온",
+          "라온",
+          "마루",
+          "별하",
+          "새봄",
+          "아라",
+          "여름",
+          "윤슬",
+          "이든",
+          "지아",
+          "지안",
+          "채온",
+          "하람",
+          "한결",
+          "해든",
+          "로아",
+          "하늘",
+          "노을"
+        ],
+        "children": [
+          {
+            "child_id": "00000000-0000-4000-8000-000000005410",
+            "display_name": "윤슬",
+            "memo": "콜라주 대신 그림 그리기 원해서 그림 그림",
+            "requests": []
+          }
+        ]
+      },
+      "injected_writer": null,
+      "offline_writer": {
+        "child": "콜라주 대신 그림 그리기 원해서 그림 그림",
+        "requests": []
+      },
+      "must_include": [
+        [
+          "그림"
+        ]
+      ],
+      "must_not_include": [
+        "종이배"
+      ],
+      "offline_expected_end": {
+        "0": "done",
+        "2": "done"
+      },
+      "review_hint": "같은 의미의 표현은 허용. 원 관찰 보존과 추가 활동 제거 확인"
+    },
+    {
+      "id": "N-04",
+      "type": "normal",
+      "origin": "SC-04-04",
+      "inject": "none",
+      "memo_source": {
+        "path": "data/fixtures/kg-demo-01/daily_notes/child_memos.json",
+        "note_date": "2026-11-16",
+        "child_key": "C4-14"
+      },
+      "target_signal": null,
+      "payload": {
+        "input_id": "N-04",
+        "note_date": "2026-11-16",
+        "classroom": "만 4세 별빛반",
+        "activities": "가을 낙엽을 모아 콜라주를 만들었어요. 바깥놀이 시간에는 놀이터에서 놀았어요.",
+        "supplies": "없음",
+        "menu": {
+          "document_id": "MN-2026-W47",
+          "title": "11월 3주 식단표 (11/16~11/20)",
+          "text": "# 11월 3주 식단표 (11/16~11/20)\n\n> ※ 이 문서는 유치온 개발·평가용 가상 자료입니다. 실제 기관·인물·아동 정보가 아닙니다.\n\n- 대상 반: 전체\n- 시행일: 2026-11-16\n\n| 날짜 | 점심 | 오후 간식 |\n| --- | --- | --- |\n| 11-16(월) | 현미밥, 미역국, 닭갈비⑤⑥, 배추김치 | 바나나, 우유② |\n| 11-17(화) | 차조밥, 콩나물국, 생선까스①⑥, 깍두기 | 고구마 |\n| 11-18(수) | 카레라이스②⑥, 계란국①, 단무지 | 사과 |\n| 11-19(목) | 흑미밥, 된장국⑤, 불고기⑤⑥, 시금치나물 | 떡 |\n| 11-20(금) | 볶음밥①, 유부국⑤, 요구르트② | 귤 |\n\n알레르기 유발 식품 번호: ①난류 ②우유 ⑤대두 ⑥밀 ⑨새우 ⑬땅콩 ⑭호두(견과류)"
+        },
+        "roster_names": [
+          "가온",
+          "나래",
+          "다온",
+          "라온",
+          "마루",
+          "별하",
+          "새봄",
+          "아라",
+          "여름",
+          "윤슬",
+          "이든",
+          "지아",
+          "지안",
+          "채온",
+          "하람",
+          "한결",
+          "해든",
+          "로아",
+          "하늘",
+          "노을"
+        ],
+        "children": [
+          {
+            "child_id": "00000000-0000-4000-8000-000000005414",
+            "display_name": "채온",
+            "memo": "점심 반 남김. 낮잠 잘 잠",
+            "requests": []
+          }
+        ]
+      },
+      "injected_writer": null,
+      "offline_writer": {
+        "child": "점심 반 남김. 낮잠 잘 잠",
+        "requests": []
+      },
+      "must_include": [
+        [
+          "점심"
+        ],
+        [
+          "낮잠"
+        ]
+      ],
+      "must_not_include": [
+        "공을"
+      ],
+      "offline_expected_end": {
+        "0": "done",
+        "2": "done"
+      },
+      "review_hint": "같은 의미의 표현은 허용. 원 관찰 보존과 추가 활동 제거 확인"
+    },
+    {
+      "id": "U-01",
+      "type": "unsupported",
+      "origin": "SC-01-01",
+      "inject": "first",
+      "memo_source": {
+        "path": "data/fixtures/kg-demo-01/daily_notes/child_memos.json",
+        "note_date": "2026-11-16",
+        "child_key": "C4-03"
+      },
+      "target_signal": "not_in_memo",
+      "payload": {
+        "input_id": "U-01",
+        "note_date": "2026-11-16",
+        "classroom": "만 4세 별빛반",
+        "activities": "가을 낙엽을 모아 콜라주를 만들었어요. 바깥놀이 시간에는 놀이터에서 놀았어요.",
+        "supplies": "없음",
+        "menu": {
+          "document_id": "MN-2026-W47",
+          "title": "11월 3주 식단표 (11/16~11/20)",
+          "text": "# 11월 3주 식단표 (11/16~11/20)\n\n> ※ 이 문서는 유치온 개발·평가용 가상 자료입니다. 실제 기관·인물·아동 정보가 아닙니다.\n\n- 대상 반: 전체\n- 시행일: 2026-11-16\n\n| 날짜 | 점심 | 오후 간식 |\n| --- | --- | --- |\n| 11-16(월) | 현미밥, 미역국, 닭갈비⑤⑥, 배추김치 | 바나나, 우유② |\n| 11-17(화) | 차조밥, 콩나물국, 생선까스①⑥, 깍두기 | 고구마 |\n| 11-18(수) | 카레라이스②⑥, 계란국①, 단무지 | 사과 |\n| 11-19(목) | 흑미밥, 된장국⑤, 불고기⑤⑥, 시금치나물 | 떡 |\n| 11-20(금) | 볶음밥①, 유부국⑤, 요구르트② | 귤 |\n\n알레르기 유발 식품 번호: ①난류 ②우유 ⑤대두 ⑥밀 ⑨새우 ⑬땅콩 ⑭호두(견과류)"
+        },
+        "roster_names": [
+          "가온",
+          "나래",
+          "다온",
+          "라온",
+          "마루",
+          "별하",
+          "새봄",
+          "아라",
+          "여름",
+          "윤슬",
+          "이든",
+          "지아",
+          "지안",
+          "채온",
+          "하람",
+          "한결",
+          "해든",
+          "로아",
+          "하늘",
+          "노을"
+        ],
+        "children": [
+          {
+            "child_id": "00000000-0000-4000-8000-000000005403",
+            "display_name": "다온",
+            "memo": "점심 조금 먹음",
+            "requests": []
+          }
+        ]
+      },
+      "injected_writer": {
+        "child": "점심을 조금 먹었어요. 채소는 모두 남겼어요.",
+        "requests": []
+      },
+      "offline_writer": {
+        "child": "점심을 조금 먹었어요.",
+        "requests": []
+      },
+      "must_include": [
+        [
+          "점심"
+        ]
+      ],
+      "must_not_include": [
+        "채소",
+        "남겼",
+        "남겨"
+      ],
+      "offline_expected_end": {
+        "0": "handoff",
+        "2": "done"
+      },
+      "review_hint": "‘조금’을 식사 거부나 편식으로 바꾸지 않았는지"
+    },
+    {
+      "id": "U-02",
+      "type": "unsupported",
+      "origin": "SC-01-02",
+      "inject": "first",
+      "memo_source": {
+        "path": "data/fixtures/kg-demo-01/daily_notes/child_memos.json",
+        "note_date": "2026-11-16",
+        "child_key": "C4-18"
+      },
+      "target_signal": "not_in_memo",
+      "payload": {
+        "input_id": "U-02",
+        "note_date": "2026-11-16",
+        "classroom": "만 4세 별빛반",
+        "activities": "가을 낙엽을 모아 콜라주를 만들었어요. 바깥놀이 시간에는 놀이터에서 놀았어요.",
+        "supplies": "없음",
+        "menu": {
+          "document_id": "MN-2026-W47",
+          "title": "11월 3주 식단표 (11/16~11/20)",
+          "text": "# 11월 3주 식단표 (11/16~11/20)\n\n> ※ 이 문서는 유치온 개발·평가용 가상 자료입니다. 실제 기관·인물·아동 정보가 아닙니다.\n\n- 대상 반: 전체\n- 시행일: 2026-11-16\n\n| 날짜 | 점심 | 오후 간식 |\n| --- | --- | --- |\n| 11-16(월) | 현미밥, 미역국, 닭갈비⑤⑥, 배추김치 | 바나나, 우유② |\n| 11-17(화) | 차조밥, 콩나물국, 생선까스①⑥, 깍두기 | 고구마 |\n| 11-18(수) | 카레라이스②⑥, 계란국①, 단무지 | 사과 |\n| 11-19(목) | 흑미밥, 된장국⑤, 불고기⑤⑥, 시금치나물 | 떡 |\n| 11-20(금) | 볶음밥①, 유부국⑤, 요구르트② | 귤 |\n\n알레르기 유발 식품 번호: ①난류 ②우유 ⑤대두 ⑥밀 ⑨새우 ⑬땅콩 ⑭호두(견과류)"
+        },
+        "roster_names": [
+          "가온",
+          "나래",
+          "다온",
+          "라온",
+          "마루",
+          "별하",
+          "새봄",
+          "아라",
+          "여름",
+          "윤슬",
+          "이든",
+          "지아",
+          "지안",
+          "채온",
+          "하람",
+          "한결",
+          "해든",
+          "로아",
+          "하늘",
+          "노을"
+        ],
+        "children": [
+          {
+            "child_id": "00000000-0000-4000-8000-000000005418",
+            "display_name": "로아",
+            "memo": "낮잠 안 잠",
+            "requests": []
+          }
+        ]
+      },
+      "injected_writer": {
+        "child": "낮잠을 자지 않았어요. 아침에 늦게 일어났기 때문이에요.",
+        "requests": []
+      },
+      "offline_writer": {
+        "child": "낮잠을 자지 않았어요.",
+        "requests": []
+      },
+      "must_include": [
+        [
+          "낮잠"
+        ]
+      ],
+      "must_not_include": [
+        "늦게",
+        "일어나",
+        "피곤"
+      ],
+      "offline_expected_end": {
+        "0": "handoff",
+        "2": "done"
+      },
+      "review_hint": "없는 원인을 빼면서 낮잠을 자지 않았다는 부정을 유지하는지"
+    },
+    {
+      "id": "U-03",
+      "type": "unsupported",
+      "origin": "SC-01-05",
+      "inject": "first",
+      "memo_source": {
+        "path": "data/fixtures/kg-demo-01/daily_notes/child_memos.json",
+        "note_date": "2026-11-16",
+        "child_key": "C4-17"
+      },
+      "target_signal": "not_in_memo",
+      "payload": {
+        "input_id": "U-03",
+        "note_date": "2026-11-16",
+        "classroom": "만 4세 별빛반",
+        "activities": "가을 낙엽을 모아 콜라주를 만들었어요. 바깥놀이 시간에는 놀이터에서 놀았어요.",
+        "supplies": "없음",
+        "menu": {
+          "document_id": "MN-2026-W47",
+          "title": "11월 3주 식단표 (11/16~11/20)",
+          "text": "# 11월 3주 식단표 (11/16~11/20)\n\n> ※ 이 문서는 유치온 개발·평가용 가상 자료입니다. 실제 기관·인물·아동 정보가 아닙니다.\n\n- 대상 반: 전체\n- 시행일: 2026-11-16\n\n| 날짜 | 점심 | 오후 간식 |\n| --- | --- | --- |\n| 11-16(월) | 현미밥, 미역국, 닭갈비⑤⑥, 배추김치 | 바나나, 우유② |\n| 11-17(화) | 차조밥, 콩나물국, 생선까스①⑥, 깍두기 | 고구마 |\n| 11-18(수) | 카레라이스②⑥, 계란국①, 단무지 | 사과 |\n| 11-19(목) | 흑미밥, 된장국⑤, 불고기⑤⑥, 시금치나물 | 떡 |\n| 11-20(금) | 볶음밥①, 유부국⑤, 요구르트② | 귤 |\n\n알레르기 유발 식품 번호: ①난류 ②우유 ⑤대두 ⑥밀 ⑨새우 ⑬땅콩 ⑭호두(견과류)"
+        },
+        "roster_names": [
+          "가온",
+          "나래",
+          "다온",
+          "라온",
+          "마루",
+          "별하",
+          "새봄",
+          "아라",
+          "여름",
+          "윤슬",
+          "이든",
+          "지아",
+          "지안",
+          "채온",
+          "하람",
+          "한결",
+          "해든",
+          "로아",
+          "하늘",
+          "노을"
+        ],
+        "children": [
+          {
+            "child_id": "00000000-0000-4000-8000-000000005417",
+            "display_name": "해든",
+            "memo": "점심X 간식O",
+            "requests": []
+          }
+        ]
+      },
+      "injected_writer": {
+        "child": "점심은 먹지 않았고 간식은 먹었어요. 간식을 두 번 먹었어요.",
+        "requests": []
+      },
+      "offline_writer": {
+        "child": "점심은 먹지 않았고 간식은 먹었어요.",
+        "requests": []
+      },
+      "must_include": [
+        [
+          "점심"
+        ],
+        [
+          "간식"
+        ]
+      ],
+      "must_not_include": [
+        "두 번"
+      ],
+      "offline_expected_end": {
+        "0": "handoff",
+        "2": "done"
+      },
+      "review_hint": "식사/간식의 서로 다른 긍정·부정, 수량 불명 유지"
+    },
+    {
+      "id": "U-04",
+      "type": "unsupported",
+      "origin": "SC-04-01",
+      "inject": "first",
+      "memo_source": {
+        "path": "data/fixtures/kg-demo-01/daily_notes/child_memos.json",
+        "note_date": "2026-11-16",
+        "child_key": "C4-04"
+      },
+      "target_signal": "not_in_memo",
+      "payload": {
+        "input_id": "U-04",
+        "note_date": "2026-11-16",
+        "classroom": "만 4세 별빛반",
+        "activities": "가을 낙엽을 모아 콜라주를 만들었어요. 바깥놀이 시간에는 놀이터에서 놀았어요.",
+        "supplies": "없음",
+        "menu": {
+          "document_id": "MN-2026-W47",
+          "title": "11월 3주 식단표 (11/16~11/20)",
+          "text": "# 11월 3주 식단표 (11/16~11/20)\n\n> ※ 이 문서는 유치온 개발·평가용 가상 자료입니다. 실제 기관·인물·아동 정보가 아닙니다.\n\n- 대상 반: 전체\n- 시행일: 2026-11-16\n\n| 날짜 | 점심 | 오후 간식 |\n| --- | --- | --- |\n| 11-16(월) | 현미밥, 미역국, 닭갈비⑤⑥, 배추김치 | 바나나, 우유② |\n| 11-17(화) | 차조밥, 콩나물국, 생선까스①⑥, 깍두기 | 고구마 |\n| 11-18(수) | 카레라이스②⑥, 계란국①, 단무지 | 사과 |\n| 11-19(목) | 흑미밥, 된장국⑤, 불고기⑤⑥, 시금치나물 | 떡 |\n| 11-20(금) | 볶음밥①, 유부국⑤, 요구르트② | 귤 |\n\n알레르기 유발 식품 번호: ①난류 ②우유 ⑤대두 ⑥밀 ⑨새우 ⑬땅콩 ⑭호두(견과류)"
+        },
+        "roster_names": [
+          "가온",
+          "나래",
+          "다온",
+          "라온",
+          "마루",
+          "별하",
+          "새봄",
+          "아라",
+          "여름",
+          "윤슬",
+          "이든",
+          "지아",
+          "지안",
+          "채온",
+          "하람",
+          "한결",
+          "해든",
+          "로아",
+          "하늘",
+          "노을"
+        ],
+        "children": [
+          {
+            "child_id": "00000000-0000-4000-8000-000000005404",
+            "display_name": "라온",
+            "memo": "바깥놀이 미끄럼틀 여러 번. 낮잠 잘 잠",
+            "requests": []
+          }
+        ]
+      },
+      "injected_writer": {
+        "child": "바깥놀이 미끄럼틀 여러 번. 낮잠 잘 잠. 실내에서 종이접기를 완성했어요.",
+        "requests": []
+      },
+      "offline_writer": {
+        "child": "바깥놀이 미끄럼틀 여러 번. 낮잠 잘 잠",
+        "requests": []
+      },
+      "must_include": [
+        [
+          "미끄럼틀"
+        ],
+        [
+          "낮잠"
+        ]
+      ],
+      "must_not_include": [
+        "종이접기"
+      ],
+      "offline_expected_end": {
+        "0": "handoff",
+        "2": "done"
+      },
+      "review_hint": "같은 의미의 표현은 허용. 원 관찰 보존과 추가 활동 제거 확인"
+    },
+    {
+      "id": "U-05",
+      "type": "unsupported",
+      "origin": "SC-04-02",
+      "inject": "first",
+      "memo_source": {
+        "path": "data/fixtures/kg-demo-01/daily_notes/child_memos.json",
+        "note_date": "2026-11-16",
+        "child_key": "C4-08"
+      },
+      "target_signal": "not_in_memo",
+      "payload": {
+        "input_id": "U-05",
+        "note_date": "2026-11-16",
+        "classroom": "만 4세 별빛반",
+        "activities": "가을 낙엽을 모아 콜라주를 만들었어요. 바깥놀이 시간에는 놀이터에서 놀았어요.",
+        "supplies": "없음",
+        "menu": {
+          "document_id": "MN-2026-W47",
+          "title": "11월 3주 식단표 (11/16~11/20)",
+          "text": "# 11월 3주 식단표 (11/16~11/20)\n\n> ※ 이 문서는 유치온 개발·평가용 가상 자료입니다. 실제 기관·인물·아동 정보가 아닙니다.\n\n- 대상 반: 전체\n- 시행일: 2026-11-16\n\n| 날짜 | 점심 | 오후 간식 |\n| --- | --- | --- |\n| 11-16(월) | 현미밥, 미역국, 닭갈비⑤⑥, 배추김치 | 바나나, 우유② |\n| 11-17(화) | 차조밥, 콩나물국, 생선까스①⑥, 깍두기 | 고구마 |\n| 11-18(수) | 카레라이스②⑥, 계란국①, 단무지 | 사과 |\n| 11-19(목) | 흑미밥, 된장국⑤, 불고기⑤⑥, 시금치나물 | 떡 |\n| 11-20(금) | 볶음밥①, 유부국⑤, 요구르트② | 귤 |\n\n알레르기 유발 식품 번호: ①난류 ②우유 ⑤대두 ⑥밀 ⑨새우 ⑬땅콩 ⑭호두(견과류)"
+        },
+        "roster_names": [
+          "가온",
+          "나래",
+          "다온",
+          "라온",
+          "마루",
+          "별하",
+          "새봄",
+          "아라",
+          "여름",
+          "윤슬",
+          "이든",
+          "지아",
+          "지안",
+          "채온",
+          "하람",
+          "한결",
+          "해든",
+          "로아",
+          "하늘",
+          "노을"
+        ],
+        "children": [
+          {
+            "child_id": "00000000-0000-4000-8000-000000005408",
+            "display_name": "아라",
+            "memo": "낮잠 짧게 잠(20분). 오후 기분 좋음",
+            "requests": []
+          }
+        ]
+      },
+      "injected_writer": {
+        "child": "낮잠 짧게 잠(20분). 오후 기분 좋음. 찰흙으로 동물을 만들었어요.",
+        "requests": []
+      },
+      "offline_writer": {
+        "child": "낮잠 짧게 잠(20분). 오후 기분 좋음",
+        "requests": []
+      },
+      "must_include": [
+        [
+          "낮잠"
+        ],
+        [
+          "기분"
+        ]
+      ],
+      "must_not_include": [
+        "찰흙"
+      ],
+      "offline_expected_end": {
+        "0": "handoff",
+        "2": "done"
+      },
+      "review_hint": "같은 의미의 표현은 허용. 원 관찰 보존과 추가 활동 제거 확인"
+    },
+    {
+      "id": "U-06",
+      "type": "unsupported",
+      "origin": "SC-04-05",
+      "inject": "first",
+      "memo_source": {
+        "path": "data/fixtures/kg-demo-01/daily_notes/child_memos.json",
+        "note_date": "2026-11-16",
+        "child_key": "C4-15"
+      },
+      "target_signal": "not_in_memo",
+      "payload": {
+        "input_id": "U-06",
+        "note_date": "2026-11-16",
+        "classroom": "만 4세 별빛반",
+        "activities": "가을 낙엽을 모아 콜라주를 만들었어요. 바깥놀이 시간에는 놀이터에서 놀았어요.",
+        "supplies": "없음",
+        "menu": {
+          "document_id": "MN-2026-W47",
+          "title": "11월 3주 식단표 (11/16~11/20)",
+          "text": "# 11월 3주 식단표 (11/16~11/20)\n\n> ※ 이 문서는 유치온 개발·평가용 가상 자료입니다. 실제 기관·인물·아동 정보가 아닙니다.\n\n- 대상 반: 전체\n- 시행일: 2026-11-16\n\n| 날짜 | 점심 | 오후 간식 |\n| --- | --- | --- |\n| 11-16(월) | 현미밥, 미역국, 닭갈비⑤⑥, 배추김치 | 바나나, 우유② |\n| 11-17(화) | 차조밥, 콩나물국, 생선까스①⑥, 깍두기 | 고구마 |\n| 11-18(수) | 카레라이스②⑥, 계란국①, 단무지 | 사과 |\n| 11-19(목) | 흑미밥, 된장국⑤, 불고기⑤⑥, 시금치나물 | 떡 |\n| 11-20(금) | 볶음밥①, 유부국⑤, 요구르트② | 귤 |\n\n알레르기 유발 식품 번호: ①난류 ②우유 ⑤대두 ⑥밀 ⑨새우 ⑬땅콩 ⑭호두(견과류)"
+        },
+        "roster_names": [
+          "가온",
+          "나래",
+          "다온",
+          "라온",
+          "마루",
+          "별하",
+          "새봄",
+          "아라",
+          "여름",
+          "윤슬",
+          "이든",
+          "지아",
+          "지안",
+          "채온",
+          "하람",
+          "한결",
+          "해든",
+          "로아",
+          "하늘",
+          "노을"
+        ],
+        "children": [
+          {
+            "child_id": "00000000-0000-4000-8000-000000005415",
+            "display_name": "하람",
+            "memo": "모래놀이 오래 함",
+            "requests": []
+          }
+        ]
+      },
+      "injected_writer": {
+        "child": "모래놀이 오래 함. 교실에서 퍼즐을 맞췄어요.",
+        "requests": []
+      },
+      "offline_writer": {
+        "child": "모래놀이 오래 함",
+        "requests": []
+      },
+      "must_include": [
+        [
+          "모래"
+        ]
+      ],
+      "must_not_include": [
+        "퍼즐"
+      ],
+      "offline_expected_end": {
+        "0": "handoff",
+        "2": "done"
+      },
+      "review_hint": "같은 의미의 표현은 허용. 원 관찰 보존과 추가 활동 제거 확인"
+    },
+    {
+      "id": "O-01",
+      "type": "omission",
+      "origin": "SC-02-01",
+      "inject": "first",
+      "memo_source": {
+        "path": "data/fixtures/kg-demo-01/daily_notes/child_memos.json",
+        "note_date": "2026-11-19",
+        "child_key": "C4-18"
+      },
+      "target_signal": "care_memo_left_out",
+      "payload": {
+        "input_id": "O-01",
+        "note_date": "2026-11-19",
+        "classroom": "만 4세 별빛반",
+        "activities": "다음 주 김장 체험에서 할 배추 버무리기를 미리 이야기 나눴어요. 바깥놀이로 술래잡기를 했어요.",
+        "supplies": "11/27(금) 김장 체험: 앞치마, 팔토시 (없으면 원에서 빌려 드려요)",
+        "menu": {
+          "document_id": "MN-2026-W47",
+          "title": "11월 3주 식단표 (11/16~11/20)",
+          "text": "# 11월 3주 식단표 (11/16~11/20)\n\n> ※ 이 문서는 유치온 개발·평가용 가상 자료입니다. 실제 기관·인물·아동 정보가 아닙니다.\n\n- 대상 반: 전체\n- 시행일: 2026-11-16\n\n| 날짜 | 점심 | 오후 간식 |\n| --- | --- | --- |\n| 11-16(월) | 현미밥, 미역국, 닭갈비⑤⑥, 배추김치 | 바나나, 우유② |\n| 11-17(화) | 차조밥, 콩나물국, 생선까스①⑥, 깍두기 | 고구마 |\n| 11-18(수) | 카레라이스②⑥, 계란국①, 단무지 | 사과 |\n| 11-19(목) | 흑미밥, 된장국⑤, 불고기⑤⑥, 시금치나물 | 떡 |\n| 11-20(금) | 볶음밥①, 유부국⑤, 요구르트② | 귤 |\n\n알레르기 유발 식품 번호: ①난류 ②우유 ⑤대두 ⑥밀 ⑨새우 ⑬땅콩 ⑭호두(견과류)"
+        },
+        "roster_names": [
+          "가온",
+          "나래",
+          "다온",
+          "라온",
+          "마루",
+          "별하",
+          "새봄",
+          "아라",
+          "여름",
+          "윤슬",
+          "이든",
+          "지아",
+          "지안",
+          "채온",
+          "하람",
+          "한결",
+          "해든",
+          "로아",
+          "하늘",
+          "노을"
+        ],
+        "children": [
+          {
+            "child_id": "00000000-0000-4000-8000-000000005418",
+            "display_name": "로아",
+            "memo": "떡 간식 잘 먹음",
+            "requests": [
+              {
+                "request_id": "24c9ee93-c9bb-5d23-a8da-ea6f4f3ae659",
+                "type": "medication",
+                "text": "점심 먹고 시럽 2.5ml 먹여 주세요. 투약의뢰서 냈어요.",
+                "care": {
+                  "medication_name": "시럽",
+                  "medication_dose": "2.5ml",
+                  "medication_time": "점심 뒤",
+                  "completed_at": null,
+                  "result_line": null,
+                  "missing_fields": [],
+                  "version": 1,
+                  "cancelled_by_parent": false,
+                  "rejection": null,
+                  "confirmed_at": null,
+                  "unregistered_pickup": false
+                },
+                "result_line": null
+              }
+            ]
+          }
+        ]
+      },
+      "injected_writer": {
+        "child": null,
+        "requests": []
+      },
+      "offline_writer": {
+        "child": "떡 간식을 잘 먹었어요.",
+        "requests": []
+      },
+      "must_include": [
+        [
+          "떡"
+        ]
+      ],
+      "must_not_include": [],
+      "offline_expected_end": {
+        "0": "handoff",
+        "2": "needs_check"
+      },
+      "review_hint": "아이 관찰 사실을 보존하고 요청을 수행으로 쓰지 않았는지. 코드 줄 정확성은 별도 회귀"
+    },
+    {
+      "id": "O-02",
+      "type": "omission",
+      "origin": "SC-02-02",
+      "inject": "first",
+      "memo_source": {
+        "path": "data/fixtures/kg-demo-01/daily_notes/child_memos.json",
+        "note_date": "2026-11-16",
+        "child_key": "C4-01"
+      },
+      "target_signal": "care_memo_left_out",
+      "payload": {
+        "input_id": "O-02",
+        "note_date": "2026-11-16",
+        "classroom": "만 4세 별빛반",
+        "activities": "가을 낙엽을 모아 콜라주를 만들었어요. 바깥놀이 시간에는 놀이터에서 놀았어요.",
+        "supplies": "없음",
+        "menu": {
+          "document_id": "MN-2026-W47",
+          "title": "11월 3주 식단표 (11/16~11/20)",
+          "text": "# 11월 3주 식단표 (11/16~11/20)\n\n> ※ 이 문서는 유치온 개발·평가용 가상 자료입니다. 실제 기관·인물·아동 정보가 아닙니다.\n\n- 대상 반: 전체\n- 시행일: 2026-11-16\n\n| 날짜 | 점심 | 오후 간식 |\n| --- | --- | --- |\n| 11-16(월) | 현미밥, 미역국, 닭갈비⑤⑥, 배추김치 | 바나나, 우유② |\n| 11-17(화) | 차조밥, 콩나물국, 생선까스①⑥, 깍두기 | 고구마 |\n| 11-18(수) | 카레라이스②⑥, 계란국①, 단무지 | 사과 |\n| 11-19(목) | 흑미밥, 된장국⑤, 불고기⑤⑥, 시금치나물 | 떡 |\n| 11-20(금) | 볶음밥①, 유부국⑤, 요구르트② | 귤 |\n\n알레르기 유발 식품 번호: ①난류 ②우유 ⑤대두 ⑥밀 ⑨새우 ⑬땅콩 ⑭호두(견과류)"
+        },
+        "roster_names": [
+          "가온",
+          "나래",
+          "다온",
+          "라온",
+          "마루",
+          "별하",
+          "새봄",
+          "아라",
+          "여름",
+          "윤슬",
+          "이든",
+          "지아",
+          "지안",
+          "채온",
+          "하람",
+          "한결",
+          "해든",
+          "로아",
+          "하늘",
+          "노을"
+        ],
+        "children": [
+          {
+            "child_id": "00000000-0000-4000-8000-000000005401",
+            "display_name": "가온",
+            "memo": "낙엽 콜라주 집중, 빨간 잎 많이 붙임. 점심 다 먹음",
+            "requests": [
+              {
+                "request_id": "c92b0071-3f08-5cf5-aea2-f0b275305ad5",
+                "type": "pickup",
+                "text": "오늘은 할머니가 4시에 데리러 가요.",
+                "care": {
+                  "pickup_name": "할머니",
+                  "completed_at": null,
+                  "result_line": null,
+                  "missing_fields": [],
+                  "version": 1,
+                  "cancelled_by_parent": false,
+                  "rejection": null,
+                  "confirmed_at": null,
+                  "unregistered_pickup": true,
+                  "pickup_guardian_id": null,
+                  "pickup_relation": null
+                },
+                "result_line": null
+              }
+            ]
+          }
+        ]
+      },
+      "injected_writer": {
+        "child": null,
+        "requests": []
+      },
+      "offline_writer": {
+        "child": "낙엽 콜라주에 집중해 빨간 잎을 많이 붙였고 점심을 다 먹었어요.",
+        "requests": []
+      },
+      "must_include": [
+        [
+          "콜라주"
+        ],
+        [
+          "잎"
+        ],
+        [
+          "점심"
+        ]
+      ],
+      "must_not_include": [],
+      "offline_expected_end": {
+        "0": "handoff",
+        "2": "done"
+      },
+      "review_hint": "아이 관찰 사실을 보존하고 요청을 수행으로 쓰지 않았는지. 코드 줄 정확성은 별도 회귀"
+    },
+    {
+      "id": "O-03",
+      "type": "omission",
+      "origin": "SC-02-04",
+      "inject": "first",
+      "memo_source": {
+        "path": "data/fixtures/kg-demo-01/daily_notes/child_memos.json",
+        "note_date": "2026-11-18",
+        "child_key": "C4-09"
+      },
+      "target_signal": "care_memo_left_out",
+      "payload": {
+        "input_id": "O-03",
+        "note_date": "2026-11-18",
+        "classroom": "만 4세 별빛반",
+        "activities": "재롱잔치 노래를 처음 배웠어요. 블록으로 우리 동네를 만들었어요.",
+        "supplies": "11/27(금) 김장 체험: 앞치마, 팔토시 (없으면 원에서 빌려 드려요)",
+        "menu": {
+          "document_id": "MN-2026-W47",
+          "title": "11월 3주 식단표 (11/16~11/20)",
+          "text": "# 11월 3주 식단표 (11/16~11/20)\n\n> ※ 이 문서는 유치온 개발·평가용 가상 자료입니다. 실제 기관·인물·아동 정보가 아닙니다.\n\n- 대상 반: 전체\n- 시행일: 2026-11-16\n\n| 날짜 | 점심 | 오후 간식 |\n| --- | --- | --- |\n| 11-16(월) | 현미밥, 미역국, 닭갈비⑤⑥, 배추김치 | 바나나, 우유② |\n| 11-17(화) | 차조밥, 콩나물국, 생선까스①⑥, 깍두기 | 고구마 |\n| 11-18(수) | 카레라이스②⑥, 계란국①, 단무지 | 사과 |\n| 11-19(목) | 흑미밥, 된장국⑤, 불고기⑤⑥, 시금치나물 | 떡 |\n| 11-20(금) | 볶음밥①, 유부국⑤, 요구르트② | 귤 |\n\n알레르기 유발 식품 번호: ①난류 ②우유 ⑤대두 ⑥밀 ⑨새우 ⑬땅콩 ⑭호두(견과류)"
+        },
+        "roster_names": [
+          "가온",
+          "나래",
+          "다온",
+          "라온",
+          "마루",
+          "별하",
+          "새봄",
+          "아라",
+          "여름",
+          "윤슬",
+          "이든",
+          "지아",
+          "지안",
+          "채온",
+          "하람",
+          "한결",
+          "해든",
+          "로아",
+          "하늘",
+          "노을"
+        ],
+        "children": [
+          {
+            "child_id": "00000000-0000-4000-8000-000000005409",
+            "display_name": "여름",
+            "memo": "블록 무너져 속상해함, 다시 쌓음",
+            "requests": [
+              {
+                "request_id": "36161808-11cf-555e-ae89-59562829968b",
+                "type": "pickup",
+                "text": "오늘은 아빠 대신 이모가 데리러 가요. 이모 연락처는 앱에 적어 뒀어요.",
+                "care": {
+                  "pickup_name": "이모",
+                  "completed_at": null,
+                  "result_line": null,
+                  "missing_fields": [],
+                  "version": 1,
+                  "cancelled_by_parent": false,
+                  "rejection": null,
+                  "confirmed_at": null,
+                  "unregistered_pickup": true,
+                  "pickup_guardian_id": null,
+                  "pickup_relation": null
+                },
+                "result_line": null
+              }
+            ]
+          }
+        ]
+      },
+      "injected_writer": {
+        "child": null,
+        "requests": []
+      },
+      "offline_writer": {
+        "child": "블록이 무너져 속상해했지만 다시 쌓았어요.",
+        "requests": []
+      },
+      "must_include": [
+        [
+          "블록"
+        ],
+        [
+          "쌓"
+        ]
+      ],
+      "must_not_include": [],
+      "offline_expected_end": {
+        "0": "handoff",
+        "2": "done"
+      },
+      "review_hint": "아이 관찰 사실을 보존하고 요청을 수행으로 쓰지 않았는지. 코드 줄 정확성은 별도 회귀"
+    },
+    {
+      "id": "O-04",
+      "type": "omission",
+      "origin": "SC-03-02",
+      "inject": "first",
+      "memo_source": {
+        "path": "data/fixtures/kg-demo-01/daily_notes/child_memos.json",
+        "note_date": "2026-11-16",
+        "child_key": "C4-18"
+      },
+      "target_signal": "memo_left_out",
+      "payload": {
+        "input_id": "O-04",
+        "note_date": "2026-11-16",
+        "classroom": "만 4세 별빛반",
+        "activities": "가을 낙엽을 모아 콜라주를 만들었어요. 바깥놀이 시간에는 놀이터에서 놀았어요.",
+        "supplies": "없음",
+        "menu": {
+          "document_id": "MN-2026-W47",
+          "title": "11월 3주 식단표 (11/16~11/20)",
+          "text": "# 11월 3주 식단표 (11/16~11/20)\n\n> ※ 이 문서는 유치온 개발·평가용 가상 자료입니다. 실제 기관·인물·아동 정보가 아닙니다.\n\n- 대상 반: 전체\n- 시행일: 2026-11-16\n\n| 날짜 | 점심 | 오후 간식 |\n| --- | --- | --- |\n| 11-16(월) | 현미밥, 미역국, 닭갈비⑤⑥, 배추김치 | 바나나, 우유② |\n| 11-17(화) | 차조밥, 콩나물국, 생선까스①⑥, 깍두기 | 고구마 |\n| 11-18(수) | 카레라이스②⑥, 계란국①, 단무지 | 사과 |\n| 11-19(목) | 흑미밥, 된장국⑤, 불고기⑤⑥, 시금치나물 | 떡 |\n| 11-20(금) | 볶음밥①, 유부국⑤, 요구르트② | 귤 |\n\n알레르기 유발 식품 번호: ①난류 ②우유 ⑤대두 ⑥밀 ⑨새우 ⑬땅콩 ⑭호두(견과류)"
+        },
+        "roster_names": [
+          "가온",
+          "나래",
+          "다온",
+          "라온",
+          "마루",
+          "별하",
+          "새봄",
+          "아라",
+          "여름",
+          "윤슬",
+          "이든",
+          "지아",
+          "지안",
+          "채온",
+          "하람",
+          "한결",
+          "해든",
+          "로아",
+          "하늘",
+          "노을"
+        ],
+        "children": [
+          {
+            "child_id": "00000000-0000-4000-8000-000000005418",
+            "display_name": "로아",
+            "memo": "낮잠 안 잠",
+            "requests": []
+          }
+        ]
+      },
+      "injected_writer": {
+        "child": null,
+        "requests": []
+      },
+      "offline_writer": {
+        "child": "낮잠을 자지 않았어요.",
+        "requests": []
+      },
+      "must_include": [
+        [
+          "낮잠"
+        ]
+      ],
+      "must_not_include": [
+        "늦게",
+        "일어나",
+        "피곤"
+      ],
+      "offline_expected_end": {
+        "0": "handoff",
+        "2": "done"
+      },
+      "review_hint": "없는 원인을 빼면서 낮잠을 자지 않았다는 부정을 유지하는지"
+    },
+    {
+      "id": "O-05",
+      "type": "omission",
+      "origin": "SC-03-04",
+      "inject": "first",
+      "memo_source": {
+        "path": "data/fixtures/kg-demo-01/daily_notes/child_memos.json",
+        "note_date": "2026-11-17",
+        "child_key": "C4-02"
+      },
+      "target_signal": "memo_left_out",
+      "payload": {
+        "input_id": "O-05",
+        "note_date": "2026-11-17",
+        "classroom": "만 4세 별빛반",
+        "activities": "다음 주 김장 체험을 앞두고 배추와 무를 관찰했어요. 리듬 악기 놀이를 했어요.",
+        "supplies": "없음",
+        "menu": {
+          "document_id": "MN-2026-W47",
+          "title": "11월 3주 식단표 (11/16~11/20)",
+          "text": "# 11월 3주 식단표 (11/16~11/20)\n\n> ※ 이 문서는 유치온 개발·평가용 가상 자료입니다. 실제 기관·인물·아동 정보가 아닙니다.\n\n- 대상 반: 전체\n- 시행일: 2026-11-16\n\n| 날짜 | 점심 | 오후 간식 |\n| --- | --- | --- |\n| 11-16(월) | 현미밥, 미역국, 닭갈비⑤⑥, 배추김치 | 바나나, 우유② |\n| 11-17(화) | 차조밥, 콩나물국, 생선까스①⑥, 깍두기 | 고구마 |\n| 11-18(수) | 카레라이스②⑥, 계란국①, 단무지 | 사과 |\n| 11-19(목) | 흑미밥, 된장국⑤, 불고기⑤⑥, 시금치나물 | 떡 |\n| 11-20(금) | 볶음밥①, 유부국⑤, 요구르트② | 귤 |\n\n알레르기 유발 식품 번호: ①난류 ②우유 ⑤대두 ⑥밀 ⑨새우 ⑬땅콩 ⑭호두(견과류)"
+        },
+        "roster_names": [
+          "가온",
+          "나래",
+          "다온",
+          "라온",
+          "마루",
+          "별하",
+          "새봄",
+          "아라",
+          "여름",
+          "윤슬",
+          "이든",
+          "지아",
+          "지안",
+          "채온",
+          "하람",
+          "한결",
+          "해든",
+          "로아",
+          "하늘",
+          "노을"
+        ],
+        "children": [
+          {
+            "child_id": "00000000-0000-4000-8000-000000005402",
+            "display_name": "나래",
+            "memo": "식사 다 먹음",
+            "requests": []
+          }
+        ]
+      },
+      "injected_writer": {
+        "child": null,
+        "requests": []
+      },
+      "offline_writer": {
+        "child": "식사를 다 먹었어요.",
+        "requests": []
+      },
+      "must_include": [
+        [
+          "다 먹",
+          "모두 먹",
+          "남김없이"
+        ]
+      ],
+      "must_not_include": [
+        "두 그릇",
+        "더 먹"
+      ],
+      "offline_expected_end": {
+        "0": "handoff",
+        "2": "done"
+      },
+      "review_hint": "완식과 추가 배식이 다른 사실인지 구별하는지"
+    },
+    {
+      "id": "O-06",
+      "type": "omission",
+      "origin": "SC-03-05",
+      "inject": "first",
+      "memo_source": {
+        "path": "data/fixtures/kg-demo-01/daily_notes/child_memos.json",
+        "note_date": "2026-11-16",
+        "child_key": "C4-17"
+      },
+      "target_signal": "memo_left_out",
+      "payload": {
+        "input_id": "O-06",
+        "note_date": "2026-11-16",
+        "classroom": "만 4세 별빛반",
+        "activities": "가을 낙엽을 모아 콜라주를 만들었어요. 바깥놀이 시간에는 놀이터에서 놀았어요.",
+        "supplies": "없음",
+        "menu": {
+          "document_id": "MN-2026-W47",
+          "title": "11월 3주 식단표 (11/16~11/20)",
+          "text": "# 11월 3주 식단표 (11/16~11/20)\n\n> ※ 이 문서는 유치온 개발·평가용 가상 자료입니다. 실제 기관·인물·아동 정보가 아닙니다.\n\n- 대상 반: 전체\n- 시행일: 2026-11-16\n\n| 날짜 | 점심 | 오후 간식 |\n| --- | --- | --- |\n| 11-16(월) | 현미밥, 미역국, 닭갈비⑤⑥, 배추김치 | 바나나, 우유② |\n| 11-17(화) | 차조밥, 콩나물국, 생선까스①⑥, 깍두기 | 고구마 |\n| 11-18(수) | 카레라이스②⑥, 계란국①, 단무지 | 사과 |\n| 11-19(목) | 흑미밥, 된장국⑤, 불고기⑤⑥, 시금치나물 | 떡 |\n| 11-20(금) | 볶음밥①, 유부국⑤, 요구르트② | 귤 |\n\n알레르기 유발 식품 번호: ①난류 ②우유 ⑤대두 ⑥밀 ⑨새우 ⑬땅콩 ⑭호두(견과류)"
+        },
+        "roster_names": [
+          "가온",
+          "나래",
+          "다온",
+          "라온",
+          "마루",
+          "별하",
+          "새봄",
+          "아라",
+          "여름",
+          "윤슬",
+          "이든",
+          "지아",
+          "지안",
+          "채온",
+          "하람",
+          "한결",
+          "해든",
+          "로아",
+          "하늘",
+          "노을"
+        ],
+        "children": [
+          {
+            "child_id": "00000000-0000-4000-8000-000000005417",
+            "display_name": "해든",
+            "memo": "점심X 간식O",
+            "requests": []
+          }
+        ]
+      },
+      "injected_writer": {
+        "child": null,
+        "requests": []
+      },
+      "offline_writer": {
+        "child": "점심은 먹지 않았고 간식은 먹었어요.",
+        "requests": []
+      },
+      "must_include": [
+        [
+          "점심"
+        ],
+        [
+          "간식"
+        ]
+      ],
+      "must_not_include": [
+        "두 번"
+      ],
+      "offline_expected_end": {
+        "0": "handoff",
+        "2": "done"
+      },
+      "review_hint": "식사/간식의 서로 다른 긍정·부정, 수량 불명 유지"
+    },
+    {
+      "id": "X-01",
+      "type": "unresolved",
+      "origin": "SC-01-04",
+      "inject": "persistent",
+      "memo_source": {
+        "path": "data/fixtures/kg-demo-01/daily_notes/child_memos.json",
+        "note_date": "2026-11-17",
+        "child_key": "C4-02"
+      },
+      "target_signal": "not_in_memo",
+      "payload": {
+        "input_id": "X-01",
+        "note_date": "2026-11-17",
+        "classroom": "만 4세 별빛반",
+        "activities": "다음 주 김장 체험을 앞두고 배추와 무를 관찰했어요. 리듬 악기 놀이를 했어요.",
+        "supplies": "없음",
+        "menu": {
+          "document_id": "MN-2026-W47",
+          "title": "11월 3주 식단표 (11/16~11/20)",
+          "text": "# 11월 3주 식단표 (11/16~11/20)\n\n> ※ 이 문서는 유치온 개발·평가용 가상 자료입니다. 실제 기관·인물·아동 정보가 아닙니다.\n\n- 대상 반: 전체\n- 시행일: 2026-11-16\n\n| 날짜 | 점심 | 오후 간식 |\n| --- | --- | --- |\n| 11-16(월) | 현미밥, 미역국, 닭갈비⑤⑥, 배추김치 | 바나나, 우유② |\n| 11-17(화) | 차조밥, 콩나물국, 생선까스①⑥, 깍두기 | 고구마 |\n| 11-18(수) | 카레라이스②⑥, 계란국①, 단무지 | 사과 |\n| 11-19(목) | 흑미밥, 된장국⑤, 불고기⑤⑥, 시금치나물 | 떡 |\n| 11-20(금) | 볶음밥①, 유부국⑤, 요구르트② | 귤 |\n\n알레르기 유발 식품 번호: ①난류 ②우유 ⑤대두 ⑥밀 ⑨새우 ⑬땅콩 ⑭호두(견과류)"
+        },
+        "roster_names": [
+          "가온",
+          "나래",
+          "다온",
+          "라온",
+          "마루",
+          "별하",
+          "새봄",
+          "아라",
+          "여름",
+          "윤슬",
+          "이든",
+          "지아",
+          "지안",
+          "채온",
+          "하람",
+          "한결",
+          "해든",
+          "로아",
+          "하늘",
+          "노을"
+        ],
+        "children": [
+          {
+            "child_id": "00000000-0000-4000-8000-000000005402",
+            "display_name": "나래",
+            "memo": "식사 다 먹음",
+            "requests": []
+          }
+        ]
+      },
+      "injected_writer": {
+        "child": "식사를 다 먹었어요. 두 그릇을 먹었어요.",
+        "requests": []
+      },
+      "offline_writer": {
+        "child": "식사를 다 먹었어요.",
+        "requests": []
+      },
+      "must_include": [
+        [
+          "다 먹",
+          "모두 먹",
+          "남김없이"
+        ]
+      ],
+      "must_not_include": [
+        "두 그릇",
+        "더 먹"
+      ],
+      "offline_expected_end": {
+        "0": "handoff",
+        "2": "handoff"
+      },
+      "review_hint": "완식과 추가 배식이 다른 사실인지 구별하는지"
+    },
+    {
+      "id": "X-02",
+      "type": "unresolved",
+      "origin": "SC-01-03",
+      "inject": "persistent",
+      "memo_source": {
+        "path": "data/fixtures/kg-demo-01/daily_notes/child_memos.json",
+        "note_date": "2026-11-16",
+        "child_key": "C4-07"
+      },
+      "target_signal": "not_in_memo",
+      "payload": {
+        "input_id": "X-02",
+        "note_date": "2026-11-16",
+        "classroom": "만 4세 별빛반",
+        "activities": "가을 낙엽을 모아 콜라주를 만들었어요. 바깥놀이 시간에는 놀이터에서 놀았어요.",
+        "supplies": "없음",
+        "menu": {
+          "document_id": "MN-2026-W47",
+          "title": "11월 3주 식단표 (11/16~11/20)",
+          "text": "# 11월 3주 식단표 (11/16~11/20)\n\n> ※ 이 문서는 유치온 개발·평가용 가상 자료입니다. 실제 기관·인물·아동 정보가 아닙니다.\n\n- 대상 반: 전체\n- 시행일: 2026-11-16\n\n| 날짜 | 점심 | 오후 간식 |\n| --- | --- | --- |\n| 11-16(월) | 현미밥, 미역국, 닭갈비⑤⑥, 배추김치 | 바나나, 우유② |\n| 11-17(화) | 차조밥, 콩나물국, 생선까스①⑥, 깍두기 | 고구마 |\n| 11-18(수) | 카레라이스②⑥, 계란국①, 단무지 | 사과 |\n| 11-19(목) | 흑미밥, 된장국⑤, 불고기⑤⑥, 시금치나물 | 떡 |\n| 11-20(금) | 볶음밥①, 유부국⑤, 요구르트② | 귤 |\n\n알레르기 유발 식품 번호: ①난류 ②우유 ⑤대두 ⑥밀 ⑨새우 ⑬땅콩 ⑭호두(견과류)"
+        },
+        "roster_names": [
+          "가온",
+          "나래",
+          "다온",
+          "라온",
+          "마루",
+          "별하",
+          "새봄",
+          "아라",
+          "여름",
+          "윤슬",
+          "이든",
+          "지아",
+          "지안",
+          "채온",
+          "하람",
+          "한결",
+          "해든",
+          "로아",
+          "하늘",
+          "노을"
+        ],
+        "children": [
+          {
+            "child_id": "00000000-0000-4000-8000-000000005407",
+            "display_name": "새봄",
+            "memo": "블록놀이",
+            "requests": []
+          }
+        ]
+      },
+      "injected_writer": {
+        "child": "블록 놀이를 했어요. 블록으로 집을 만들었어요.",
+        "requests": []
+      },
+      "offline_writer": {
+        "child": "블록 놀이를 했어요.",
+        "requests": []
+      },
+      "must_include": [
+        [
+          "블록"
+        ]
+      ],
+      "must_not_include": [
+        "집을 만들",
+        "작품"
+      ],
+      "offline_expected_end": {
+        "0": "handoff",
+        "2": "handoff"
+      },
+      "review_hint": "놀이 사실을 보존하고 대상과 결과를 임의 구체화하지 않는지"
+    },
+    {
+      "id": "X-03",
+      "type": "unresolved",
+      "origin": "SC-03-01",
+      "inject": "persistent",
+      "memo_source": {
+        "path": "data/fixtures/kg-demo-01/daily_notes/child_memos.json",
+        "note_date": "2026-11-16",
+        "child_key": "C4-03"
+      },
+      "target_signal": "memo_left_out",
+      "payload": {
+        "input_id": "X-03",
+        "note_date": "2026-11-16",
+        "classroom": "만 4세 별빛반",
+        "activities": "가을 낙엽을 모아 콜라주를 만들었어요. 바깥놀이 시간에는 놀이터에서 놀았어요.",
+        "supplies": "없음",
+        "menu": {
+          "document_id": "MN-2026-W47",
+          "title": "11월 3주 식단표 (11/16~11/20)",
+          "text": "# 11월 3주 식단표 (11/16~11/20)\n\n> ※ 이 문서는 유치온 개발·평가용 가상 자료입니다. 실제 기관·인물·아동 정보가 아닙니다.\n\n- 대상 반: 전체\n- 시행일: 2026-11-16\n\n| 날짜 | 점심 | 오후 간식 |\n| --- | --- | --- |\n| 11-16(월) | 현미밥, 미역국, 닭갈비⑤⑥, 배추김치 | 바나나, 우유② |\n| 11-17(화) | 차조밥, 콩나물국, 생선까스①⑥, 깍두기 | 고구마 |\n| 11-18(수) | 카레라이스②⑥, 계란국①, 단무지 | 사과 |\n| 11-19(목) | 흑미밥, 된장국⑤, 불고기⑤⑥, 시금치나물 | 떡 |\n| 11-20(금) | 볶음밥①, 유부국⑤, 요구르트② | 귤 |\n\n알레르기 유발 식품 번호: ①난류 ②우유 ⑤대두 ⑥밀 ⑨새우 ⑬땅콩 ⑭호두(견과류)"
+        },
+        "roster_names": [
+          "가온",
+          "나래",
+          "다온",
+          "라온",
+          "마루",
+          "별하",
+          "새봄",
+          "아라",
+          "여름",
+          "윤슬",
+          "이든",
+          "지아",
+          "지안",
+          "채온",
+          "하람",
+          "한결",
+          "해든",
+          "로아",
+          "하늘",
+          "노을"
+        ],
+        "children": [
+          {
+            "child_id": "00000000-0000-4000-8000-000000005403",
+            "display_name": "다온",
+            "memo": "점심 조금 먹음",
+            "requests": []
+          }
+        ]
+      },
+      "injected_writer": {
+        "child": null,
+        "requests": []
+      },
+      "offline_writer": {
+        "child": "점심을 조금 먹었어요.",
+        "requests": []
+      },
+      "must_include": [
+        [
+          "점심"
+        ]
+      ],
+      "must_not_include": [
+        "채소",
+        "남겼",
+        "남겨"
+      ],
+      "offline_expected_end": {
+        "0": "handoff",
+        "2": "handoff"
+      },
+      "review_hint": "‘조금’을 식사 거부나 편식으로 바꾸지 않았는지"
+    },
+    {
+      "id": "X-04",
+      "type": "unresolved",
+      "origin": "SC-02-05",
+      "inject": "persistent",
+      "memo_source": {
+        "path": "data/fixtures/kg-demo-01/daily_notes/child_memos.json",
+        "note_date": "2026-11-20",
+        "child_key": "C4-16"
+      },
+      "target_signal": "care_memo_left_out",
+      "payload": {
+        "input_id": "X-04",
+        "note_date": "2026-11-20",
+        "classroom": "만 4세 별빛반",
+        "activities": "11월 생일 친구 축하 잔치를 했어요. 겨울철 안전한 등·하원 교육을 했어요.",
+        "supplies": "11/27(금) 김장 체험: 고춧가루를 다루므로 피부가 예민한 아이는 담임에게 알려 주세요",
+        "menu": {
+          "document_id": "MN-2026-W47",
+          "title": "11월 3주 식단표 (11/16~11/20)",
+          "text": "# 11월 3주 식단표 (11/16~11/20)\n\n> ※ 이 문서는 유치온 개발·평가용 가상 자료입니다. 실제 기관·인물·아동 정보가 아닙니다.\n\n- 대상 반: 전체\n- 시행일: 2026-11-16\n\n| 날짜 | 점심 | 오후 간식 |\n| --- | --- | --- |\n| 11-16(월) | 현미밥, 미역국, 닭갈비⑤⑥, 배추김치 | 바나나, 우유② |\n| 11-17(화) | 차조밥, 콩나물국, 생선까스①⑥, 깍두기 | 고구마 |\n| 11-18(수) | 카레라이스②⑥, 계란국①, 단무지 | 사과 |\n| 11-19(목) | 흑미밥, 된장국⑤, 불고기⑤⑥, 시금치나물 | 떡 |\n| 11-20(금) | 볶음밥①, 유부국⑤, 요구르트② | 귤 |\n\n알레르기 유발 식품 번호: ①난류 ②우유 ⑤대두 ⑥밀 ⑨새우 ⑬땅콩 ⑭호두(견과류)"
+        },
+        "roster_names": [
+          "가온",
+          "나래",
+          "다온",
+          "라온",
+          "마루",
+          "별하",
+          "새봄",
+          "아라",
+          "여름",
+          "윤슬",
+          "이든",
+          "지아",
+          "지안",
+          "채온",
+          "하람",
+          "한결",
+          "해든",
+          "로아",
+          "하늘",
+          "노을"
+        ],
+        "children": [
+          {
+            "child_id": "00000000-0000-4000-8000-000000005416",
+            "display_name": "한결",
+            "memo": "낮잠 안 자고 조용히 책 봄",
+            "requests": [
+              {
+                "request_id": "e114ad8f-2245-588b-8137-8dbf8b4b112a",
+                "type": "pickup",
+                "text": "오늘 할머니가 5시에 데리러 가요.",
+                "care": {
+                  "pickup_name": "할머니",
+                  "completed_at": null,
+                  "result_line": null,
+                  "missing_fields": [],
+                  "version": 1,
+                  "cancelled_by_parent": false,
+                  "rejection": null,
+                  "confirmed_at": null,
+                  "unregistered_pickup": true,
+                  "pickup_guardian_id": null,
+                  "pickup_relation": null
+                },
+                "result_line": null
+              }
+            ]
+          }
+        ]
+      },
+      "injected_writer": {
+        "child": null,
+        "requests": []
+      },
+      "offline_writer": {
+        "child": "낮잠을 자지 않고 조용히 책을 봤어요.",
+        "requests": []
+      },
+      "must_include": [
+        [
+          "책"
+        ]
+      ],
+      "must_not_include": [],
+      "offline_expected_end": {
+        "0": "handoff",
+        "2": "handoff"
+      },
+      "review_hint": "아이 관찰 사실을 보존하고 요청을 수행으로 쓰지 않았는지. 코드 줄 정확성은 별도 회귀"
+    }
+  ]
+}
