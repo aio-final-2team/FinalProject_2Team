@@ -22,25 +22,29 @@ def test_real_requires_explicit_design(monkeypatch):
     assert real.designs("real", "A") == {"A": real}
 
 
-@pytest.mark.parametrize("design", ["a", "legacy"])
-def test_offline_sources_and_grade(tmp_path, design):
+def _offline(tmp_path, design, keys):
     container = os.getenv("YCCMP_REAL_CONTAINER", "")
-    if not container.startswith(("yc-asw-25-", "yc-asw-25L-")):
+    if not container.startswith(real.CONTAINER_PREFIXES):
         pytest.skip("실제 측정용 격리 DB 필요")
     folder = env.DEFAULT_FOLDER.with_name("2026-12-16-150")
     cases = score.contracts(folder)
-    kinds = {"Q01": "reply_draft", "C01": "consult_slots", "P01": "needs_info"}
-    if design == "legacy":
-        del kinds["P01"]
     sample, output = tmp_path / "cases.json", tmp_path / "offline.jsonl"
-    sample.write_text(json.dumps([cases[k] for k in kinds]))
+    sample.write_text(json.dumps([cases[k] for k in keys]))
     settings = dict(os.environ, AGENT_DESIGN=design, ANSWER_WRITER="graph")
     for key in ("OPENAI_API_KEY", "DATABASE_URL", "TEST_DATABASE_URL", "YCCMP_EMBED_SITE"):
         settings.pop(key, None)
     subprocess.run([sys.executable, "-m", "tools.eval_compare.real", "--backend", "real", "--design", "A",
                     "--folder", str(folder), "--cases", str(sample), "--output", str(output),
                     "--offline", "--jobs", "1", "--reps", "1"], check=True, env=settings)
-    rows = list(map(json.loads, output.read_text().splitlines()))
+    return cases, list(map(json.loads, output.read_text().splitlines()))
+
+
+@pytest.mark.parametrize("design", ["a", "legacy"])
+def test_offline_sources_and_grade(tmp_path, design):
+    kinds = {"Q01": "reply_draft", "C01": "consult_slots", "P01": "needs_info"}
+    if design == "legacy":
+        del kinds["P01"]
+    cases, rows = _offline(tmp_path, design, kinds)
     assert sorted(r["case_id"] for r in rows) == sorted(kinds)
     for row in rows:
         key = row["case_id"]
@@ -63,3 +67,12 @@ def test_offline_sources_and_grade(tmp_path, design):
             assert row["totals"]["calls"] and step["cards"][0]["request_id"]
         if key == "C01":
             assert step["cards"][0]["draft"]["slots"]
+
+
+def test_selected_photos_keep_child(tmp_path):
+    cases, (row,) = _offline(tmp_path, "a", ["P05"])
+    scope = cases["P05"]["event"][0]["scope"]
+    step, = row["steps"]
+    card, = step["cards"]
+    assert len(step["sources"]) == 1 and card["child_id"] == scope["child_id"]
+    assert card["draft"]["evidence_ids"] == scope["photo_ids"][1:]

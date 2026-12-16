@@ -15,6 +15,7 @@ from sqlalchemy import text
 from tools.eval_compare import env, run
 
 _LOCK = Lock()  # 앱 DB·시계·모델 주입 범위는 프로세스 하나. 조각은 별도 프로세스다.
+CONTAINER_PREFIXES = ("yc-asw-25-", "yc-asw-25L-", "yc-asw-26A-", "yc-asw-26L-")
 
 
 def designs(backend, names):
@@ -130,10 +131,12 @@ def _submit(job, event, s):
         key = _request(event, s)
     elif job == "photo":
         with db.transaction() as conn:
-            for pid in s.photo_ids:
-                photo = conn.execute(text("""
-                    SELECT * FROM class_photos WHERE id=:id AND org_id=:org AND classroom_id=:room
-                """), dict(id=pid, org=s.org_id, room=s.classroom_id)).mappings().one()
+            photos = [conn.execute(text("""
+                SELECT * FROM class_photos WHERE id=:id AND org_id=:org AND classroom_id=:room
+            """), dict(id=pid, org=s.org_id, room=s.classroom_id)).mappings().one() for pid in s.photo_ids]
+            if photos and s.child_id:
+                photos = [dict(photos[0], child_id=UUID(s.child_id), photo_ids=tuple(p["id"] for p in photos))]
+            for photo in photos:
                 review.enqueue(conn, photo, teacher.id)
                 review.finish(conn, photo, teacher.id)
         return bool(s.photo_ids)
@@ -422,7 +425,7 @@ def _measure(_, event, s, engine, factory, fail_tool):
 
 if __name__ == "__main__":
     env.CONTAINER = os.environ["YCCMP_REAL_CONTAINER"]
-    if not env.CONTAINER.startswith(("yc-asw-25-", "yc-asw-25L-")) or not env._container():
+    if not env.CONTAINER.startswith(CONTAINER_PREFIXES) or not env._container():
         raise ValueError("[TEST] 측정 전용 컨테이너 필요")
     designs.extra_backends = ("real",)  # 등록된 진입점에서만 허용해 시험판으로 잘못 실행하지 않는다.
     with patch.object(run, "load_designs", designs):
