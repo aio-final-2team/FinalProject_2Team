@@ -14,7 +14,7 @@ from uuid import UUID, uuid4
 
 from app.core.errors import ApiError
 from app.core.consents import require_complete
-from app.core.constants import CARE_REQUEST_TYPES, OUT_OF_SCOPE_MESSAGES
+from app.core.constants import CARE_REQUEST_TYPES
 from app.mock import seed
 from app.core.photos import profile_view
 from app.core.schedule import KST, due_at
@@ -201,6 +201,7 @@ class _State:
         self.rooms = {r["id"]: Room(org_id=org, **r) for r in seed.ROOMS}
         self.requests: dict[UUID, Request] = {}
         self.messages: list[Message] = []
+        self.agent_reviews = {}
         self.cards: dict[UUID, Card] = {}
         self.slots: dict[int, Slot] = {}
         self.events: list[Event] = []
@@ -437,12 +438,12 @@ def _run_mock_ai(req: Request, trace_id: str | None) -> None:
                        trace_id=trace_id)
     notice = direct_notice_kind(req.type, req.body, fields)
     if notice:
-        _state.messages.append(Message(id=_state.next_int(), request_id=req.id, sender_type="agent",
-                                       sender_id=None, body=OUT_OF_SCOPE_MESSAGES[notice]))
-        if req.type == "inquiry":
-            set_request_status(req, "sent_or_booked", action="out_of_scope_answered", kind=notice,
-                               actor_type="agent", agent_name="supervisor", trace_id=trace_id)
-            return
+        from app.mock.agent_reviews import report_scope
+        report_scope(req, notice)
+    if req.type == "inquiry" and (notice or (req.intent == "notice" and req.risk_level == "normal")):
+        set_request_status(req, "awaiting_review", action="checked", actor_type="agent",
+                           agent_name="supervisor", trace_id=trace_id)
+        return
     summary = req.body[:60]
     high_risk = req.risk_level in ("urgent", "uncertain")
     reason = {"risk_reason": fields["risk_reason"]} if fields.get("risk_reason") else {}
