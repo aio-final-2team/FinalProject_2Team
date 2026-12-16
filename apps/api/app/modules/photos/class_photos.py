@@ -227,19 +227,20 @@ def file(user, photo_id):
         rows = ports.face_metadata(connection, user.org_id, [photo_id])[photo_id]
         children, _, check = ports.consent(connection, user.org_id)
         # 발송한 알림장의 표지로도 철회된 사진을 다시 열 수 없게 먼저 검사한다.
-        if user.role == "parent" and (photo["status"] == "processing" or check(photo, rows).consent_missing):
+        if user.role == "parent" and check(photo, rows).consent_missing:
             raise ApiError(404, "NOT_FOUND")
         if not config.settings.optional_features or (user.role == "parent" and not rules.can_receive(user, photo, rows, children)):
-            allowed = connection.scalar(text("""SELECT EXISTS (
-                SELECT 1 FROM daily_notes n JOIN daily_note_inputs i
+            input_id = connection.scalar(text("""
+                SELECT i.id FROM daily_notes n JOIN daily_note_inputs i
                   ON (i.id,i.org_id,i.note_date)=(n.input_id,n.org_id,n.note_date)
                 LEFT JOIN child_guardians g ON (g.child_id,g.org_id)=(n.child_id,n.org_id)
                 WHERE n.org_id=:org AND n.status='sent' AND (:staff OR g.user_id=:user)
                   AND i.classroom_id=:class AND i.note_date=:day
-                  AND i.activity_items @> CAST(:cover AS jsonb))"""),
+                  AND i.activity_items @> CAST(:cover AS jsonb)"""),
                 {"org": user.org_id, "user": user.id, "staff": user.role != "parent",
                  "class": photo["classroom_id"], "day": photo["taken_on"],
                  "cover": json.dumps([{"cover_photo_id": str(photo_id)}])})
-            if not allowed:
+            if not input_id or (user.role == "parent" and photo["status"] == "processing"
+                                and store.started_design(connection, "daily_note", input_id) == "a"):
                 raise ApiError(404, "NOT_FOUND")
         return photo

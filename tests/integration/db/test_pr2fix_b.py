@@ -10,6 +10,9 @@ from agents.photos.faces import Face
 from app.core import class_photos as rules, config, media, users
 from app.core.constants import CONSENT_VERSION
 from app.core.db import transaction
+from app.core.errors import ApiError
+from app.api.schemas.actions import NoteDraftIn
+from app.modules.daily_notes import notes
 from app.mock import seed
 from app.modules.photos import class_photos
 
@@ -62,3 +65,28 @@ def test_legacy_unrelated_missing_ai_consent(teacher, monkeypatch, before_detect
         revoke(seed.PARENT_OTHER, "ai_processing")
     design(monkeypatch, "a")
     assert class_photos.assign(teacher, pid, face["id"], seed.CHILD)["child_id"] == seed.CHILD
+
+
+def draft_cover(teacher, monkeypatch, pid):
+    monkeypatch.setattr(notes, "dispatch", lambda *_: None)
+    body = NoteDraftIn(classroom_id=seed.CLASS_STAR, note_date=DAY, supplies="", activity_items=[
+        dict(title="[TEST] 산책", text="[TEST] 산책했어요.", confirmed=True, sources=["teacher"], cover_photo_id=pid)])
+    result, created = notes.draft(teacher, body, None)
+    assert created
+    return result["input_id"], body
+
+
+def test_legacy_processing_cover_requires_sent_note_for_this_family(teacher, monkeypatch):
+    pid = upload(teacher)
+    key, _ = draft_cover(teacher, monkeypatch, pid)
+    parent = users.get_user(seed.PARENT)
+    with pytest.raises(ApiError, match="NOT_FOUND"):
+        class_photos.file(parent, pid)
+    with transaction() as conn:
+        conn.execute(text("""
+            INSERT INTO daily_notes(org_id,input_id,child_id,note_date,status,confirmed_by,confirmed_at,sent_at)
+            VALUES (:org,:key,:child,:day,'sent',:teacher,now(),now())
+        """), dict(org=seed.ORG, key=key, child=seed.CHILD, day=DAY, teacher=teacher.id))
+    assert class_photos.file(parent, pid)["id"] == pid
+    with pytest.raises(ApiError, match="NOT_FOUND"):
+        class_photos.file(users.get_user(seed.PARENT_OTHER), pid)
