@@ -77,7 +77,7 @@ def test_class_and_complaint_scope(seeded_db, pending):
 
 def test_validate_entire_replacement_before_card_write(seeded_db, monkeypatch, pending):
     writes = []
-    commands = SimpleNamespace(replace_evidence=lambda *args: writes.append(args))
+    commands = SimpleNamespace(replace_evidence=lambda *args, scope=None: writes.append((*args, scope)))
     monkeypatch.setitem(sys.modules, "app.modules.cards.commands", commands)
     doc, _ = upload(f"{EVENT} 수건")
     upload(f"{EVENT} 일정", kind="schedule")
@@ -95,12 +95,12 @@ def test_validate_entire_replacement_before_card_write(seeded_db, monkeypatch, p
                 ports.replace_evidence(*args, [good, bad])
         assert not writes
         ports.replace_evidence(*args, [good, good])
-        assert writes == [(conn, ORG, card, [good])]
+        assert writes == [(conn, ORG, card, [good], PARENT)]
         req = dict(id=uuid4(), org_id=ORG, classroom_id=ROOM, requester_id=seed.PARENT, child_id=seed.CHILD,
                    type="complaint")
         target = dict(id=card, org_id=ORG, request_id=req["id"])
         public_sources.attach_law_evidence(conn, target, req, law, {"evidence": [good]}, scope=PARENT)
-        first, second = writes[-1][-1]
+        first, second = writes[-1][3]
         assert first == good and second["quote"] == law["content"][:public_sources.QUOTE_LENGTH]
         with pytest.raises(PermissionError):
             public_sources.attach_law_evidence(conn, target, req, law, scope=STAFF)

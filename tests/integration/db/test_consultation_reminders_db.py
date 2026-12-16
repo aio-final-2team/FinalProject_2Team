@@ -258,6 +258,8 @@ def test_reminder_checks_slot_card_request_before_notifying(ctx, monkeypatch):
 
     monkeypatch.setitem(sys.modules, "app.modules.requests.ports", SimpleNamespace(get_request=request))
     monkeypatch.setitem(sys.modules, "app.modules.cards.ports", SimpleNamespace(get_card=card))
+    # 슬롯 카드 연결 대조는 A로 시작한 예약에서만 해요(legacy는 develop처럼 예약의 접수만 봐요).
+    monkeypatch.setattr("app.modules.orchestration.store.started_design", lambda *args: "a")
     linked = None
     assert reminders.sweep_consultation_notifications(NOW) == 0
     linked = rid
