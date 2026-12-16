@@ -2,7 +2,7 @@
 services:
   api:
     cpus: 1.0
-    mem_limit: 1280m
+    mem_limit: 2304m
     restart: unless-stopped
     environment:
       APP_ENV: production
