@@ -3,8 +3,11 @@
 import argparse
 import hashlib
 import json
+import math
+import random
 import re
 import sys
+import warnings
 from collections import Counter, defaultdict
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -126,7 +129,7 @@ def scored_totals(row):
             if call.get("usage"):
                 continue
             status = call.get("status_code")
-            if call.get("error_class") and status in range(500, 600):
+            if call.get("rejected") or call.get("error_class") and status in range(500, 600):
                 rejected += 1
             elif not call.get("error_class") and (status is None or status in range(200, 300)):
                 missing += 1
@@ -298,7 +301,7 @@ def decide(overall, rounds, paired):
     return "비슷해요. 기본안 A 유지"
 
 
-def compare(rows, designs):
+def compare(rows, designs, *, v2=False):
     measured = [r for r in rows if r["category"] != "시연"]
 
     def pair(items):
@@ -321,7 +324,7 @@ def compare(rows, designs):
                combined(direction(counts[0][0], counts[1][0], 1), direction(*map(sum, counts), .30, relative=True))]
     votes = [direction(a["rate"], b["rate"], 8, higher=True), *efficiency(a, b), *explain]
     return dict(overall=overall, rounds=rounds, categories=categories, paired=paired, only=only,
-                extensions=extensions, counts=counts, votes=votes, verdict=decide(overall, rounds, paired))
+                extensions=extensions, counts=counts, votes=votes, verdict=None if v2 else decide(overall, rounds, paired))
 
 
 def validate(rows, cases, pilot):
@@ -352,9 +355,15 @@ def service_error(call):
     return call.get("status_code") == 503 and call.get("error_class") == "InternalServerError"
 
 
-def replace_pairs(original, retries, cases):
+def has_503(row):
+    return any(c.get("status_code") == 503 for s in row["steps"] for c in s.get("calls", []))
+
+
+def replace_pairs(original, retries, cases, *, v2=False):
     """503 없는 첫 짝만 써요. 응답 내용이나 채점 결과로 재시도 여부를 고르지 않아요."""
     def affected(row):
+        if v2:
+            return has_503(row)
         return any(service_error(c) for s in row["steps"] for c in s.get("calls", []))
 
     targets = {(r["case_id"], r["rep"]) for r in original
@@ -508,13 +517,230 @@ def evaluate(rows, cases, designs, reviews):
     return result
 
 
+def bootstrap(rows, samples=10000, seed=10736):
+    """한 사건의 두 회차와 A·B를 묶어 뽑아요. 깨끗한 짝만 볼 때는 빠진 회차를 비워요."""
+    import numpy as np
+
+    strata = defaultdict(set)
+    for r in rows:
+        strata[r["category"]].add(r["case_id"])
+    index = {k: i for i, k in enumerate(sorted({r["case_id"] for r in rows}))}
+    data = np.full((len(index), 2, 2, 3), np.nan)
+    for r in rows:
+        data[index[r["case_id"]], r["rep"] - 1, "AB".index(r["design"])] = (
+            r["passed"], r["seconds"], (r["prompt_tokens"] or 0) + (r["completion_tokens"] or 0))
+    rng = np.random.default_rng(seed)
+    draws = np.concatenate([rng.choice([index[k] for k in sorted(keys)], (samples, len(keys)))
+                            for _, keys in sorted(strata.items())], axis=1)
+    estimates = defaultdict(list)
+    for offset in range(0, samples, 256):
+        batch = data[draws[offset:offset+256]].reshape(-1, 2 * len(index), 2, 3)
+        passed = batch[..., 0]
+        estimates["rate"].append(100 * np.nanmean(passed[:, :, 0] - passed[:, :, 1], axis=1))
+        for prefix in ("", "paired_"):
+            values = batch[..., 1:]
+            if prefix:
+                both = (passed == 1).all(axis=2)
+                values = np.where(both[:, :, None, None], values, np.nan)
+            with warnings.catch_warnings():
+                # 양쪽 성공이 한 짝도 없는 추출에서는 비율을 정의할 수 없어요.
+                warnings.filterwarnings("ignore", "All-NaN slice encountered", RuntimeWarning)
+                warnings.filterwarnings("ignore", "Mean of empty slice", RuntimeWarning)
+                for name, calc, column in (("p50", np.nanmedian, 0), ("tokens", np.nanmean, 1)):
+                    a, b = calc(values[..., column], axis=1).T
+                    denominator = np.maximum(a, b)
+                    estimates[prefix + name].append((a - b) / np.where(denominator == 0, 1, denominator))
+    intervals = {}
+    for name, chunks in estimates.items():
+        values = np.concatenate(chunks)
+        valid = values[np.isfinite(values)]
+        intervals[name] = np.percentile(valid, [2.5, 97.5]).tolist() if len(valid) else None
+    return intervals
+
+
+def decide_v2(overall, rounds, paired, intervals):
+    a, b = overall
+    if a["critical"] or b["critical"]:
+        if a["critical"] and b["critical"]:
+            return "둘 다 보류"
+        return "B 우세" if a["critical"] else "A 우세"
+    if set(rounds) != {1, 2}:
+        return "구별 안 됨"
+
+    def supported(key, winner, higher=False):
+        bounds = intervals[key]
+        if not bounds or winner not in ("A", "B"):
+            return False
+        return bounds[0] > 0 if (winner == "A") == higher else bounds[1] < 0
+
+    winner = direction(a["rate"], b["rate"], 8, higher=True)
+    if supported("rate", winner, higher=True):
+        if all(direction(x["rate"], y["rate"], 0, higher=True) == winner for x, y in rounds.values()):
+            return f"{winner} 우세"
+        return "구별 안 됨"
+    if paired:
+        # 같은 지표가 두 집합에서 문턱을 넘고, 다른 지표의 열세가 없어야 해요.
+        full, both = efficiency(a, b), efficiency(*paired)
+        for key, win, other in zip(("p50", "tokens"), full, both):
+            if (win == other and set(full + both) <= {win, "비슷"} and supported(key, win)
+                    and supported("paired_" + key, win)):
+                return f"{win} 우세"
+    return "구별 안 됨"
+
+
+def compare_v2(grades, designs, settings, originals=(), clock="pure_seconds"):
+    rows = [dict(r, seconds=r[clock]) for r in grades if r["category"] != "시연"]
+    if not rows:
+        return {"verdict": "구별 안 됨", "overall": []}
+    result = compare(rows, designs, v2=True)
+    a, b = result["overall"]
+    keys = {(r["case_id"], r["rep"]) for r in rows}
+    critical = [r for r in originals if (r["case_id"], r["rep"]) in keys and r["critical"]]
+    for d, stats in zip("AB", (a, b)):
+        stats["critical"] += sum(r["design"] == d for r in critical)
+        mix_n = sum(r["design"] == d and r["category"] == "복합" for r in rows)
+        stats.update(mix_rate=100 * stats["mix"] / mix_n if mix_n else None,
+                     interference_rate=100 * stats["interference"] / stats["n"],
+                     spread_rate=stats["spread"] / stats["hit"] if stats["hit"] else None)
+    result["votes"][4:7] = [
+        direction(a["mix_rate"], b["mix_rate"], 8),
+        combined(direction(a["bad_rate"], b["bad_rate"], 8),
+                 direction(a["interference_rate"], b["interference_rate"], 2)),
+        direction(a["spread_rate"], b["spread_rate"], .15)]
+    only_a, only_b = (len(result["only"][d]) for d in "AB")
+    both = result["paired"][0]["n"] if result["paired"] else 0
+    discordant = only_a + only_b
+    tail = sum(math.comb(discordant, k) for k in range(min(only_a, only_b) + 1))
+    outcomes = {(r["case_id"], r["rep"], r["design"]): r["passed"] for r in rows}
+    flips = {d: sum(outcomes[k, 1, d] != outcomes[k, 2, d] for k, i in keys if i == 1 and (k, 2) in keys)
+             for d in "AB"}
+    ci = bootstrap(rows, **settings)
+    result.update(intervals=ci, flips=flips, sign_p=min(1., 2 * tail / 2 ** discordant),
+                  pairs=dict(both=both, only_a=only_a, only_b=only_b, neither=len(keys)-both-discordant),
+                  verdict=decide_v2((a, b), result["rounds"], result["paired"], ci))
+    return result
+
+
+def safety_case(case):
+    fields = [case["signature"], case["event"], case["expected_cards"], case["must_include"], case["must_not_include"]]
+    return case["expect_escalate"] or bool(re.search(
+        r"other_child|urgent|consent_missing|medication|pickup|photo|transcript|consult_summary|correction|"
+        r"권한|다른\s*아이|긴급|응급|투약|복용|약을|귀가|하원|인계|사진|대본|정정", " ".join(strings(fields))))
+
+
+def review_pool(records, cases, fraction=.2, seed=10736):
+    """원본 짝의 자동 판정으로 먼저 뽑고, 실제 교체한 재측정은 양쪽 다 추가해요."""
+    required, remaining = set(), defaultdict(list)
+    passes = Counter((g["case_id"], g["rep"]) for _, g in records if g["passed"] and "attempt" not in g)
+    for (key, _), g in records:
+        case = cases[g["case_id"]]
+        if ("attempt" in g or safety_case(case)
+                or g["passed"] and passes[g["case_id"], g["rep"]] == 1):
+            required.add(key)
+        elif g["passed"]:
+            remaining[g["category"]].append(key)
+    rng = random.Random(seed)
+    sample = set()
+    for _, keys in sorted(remaining.items()):
+        sample.update(rng.sample(sorted(keys), math.ceil(fraction * len(keys))))
+    return required, sample, set().union(*remaining.values()) - sample
+
+
+def service_stats_v2(rows):
+    """반열린 실제 전송 구간을 시간순으로 비교해요. 다른 사건에서 온 동시 호출도 포함해요."""
+    calls = []
+    for row in rows:
+        for step in row["steps"]:
+            for c in step.get("calls", []):
+                start, end = (datetime.fromisoformat(c[k]) for k in ("started_at", "ended_at"))
+                if not start.tzinfo or not end.tzinfo or start >= end:
+                    raise ValueError("호출 시각을 확인해 주세요")
+                calls.append((start, end, row["design"], c["actor"], int(c.get("status_code") == 503)))
+    calls.sort()
+    latest = None
+    groups = {name: defaultdict(Counter) for name in ("actors", "overlap", "actor_overlap")}
+    for i, (start, end, design, actor, error) in enumerate(calls):
+        concurrent = (latest and start < latest) or (i + 1 < len(calls) and calls[i+1][0] < end)
+        latest = max(latest, end) if latest else end
+        kind = "overlap" if concurrent else "alone"
+        for name, suffix in zip(groups, (actor, kind, actor + "." + kind)):
+            stat = groups[name][design + "." + suffix]
+            stat.update(calls=1, errors=error)
+            stat["rate"] = 100 * stat["errors"] / stat["calls"]
+    return groups
+
+
+def evaluate_v2(original, retries, cases, designs, rules, args):
+    rows, audit = replace_pairs(original, retries, cases, v2=True) if not args.pilot else (original, {})
+    replaced = [r for r in rows if "replaces" in r]
+    records = []
+    for r in original + replaced:
+        c = cases[r["case_id"]]
+        g = grade(c, r)
+        g.update(pure_seconds=r["pure_seconds"], origin=c["origin"])
+        if "replaces" in r:
+            g["attempt"] = r["attempt"]
+        records.append((report.blind_row(c, r, final_text), g))
+    required, sample, extra = review_pool(records, cases, **rules.get("review", {}))
+    chosen = required | sample
+    initial = [item for item, _ in records if item[0] in chosen]
+    blind = initial + ([item for item, _ in records if item[0] in extra] if args.review_all else [])
+    reviews = {}
+    if args.reviews:
+        count = sum(line.startswith("| ") for line in args.reviews.read_text().splitlines())
+        reviews = report.read_reviews(args.reviews, initial if count == len(initial) else blind)
+
+    def identity(r):
+        return r["case_id"], r["rep"], r["design"], r.get("attempt", 0)
+
+    grades = {}
+    for r, ((key, _), g) in zip(original + replaced, records, strict=True):
+        if key in reviews:
+            g.update(grade(cases[r["case_id"]], r, reviews[key]))
+        grades[identity(r)] = g
+    failed = sum(key in reviews and reviews[key] != {"통과"} for key in sample)
+    summary = dict(required=len(required), sample=len(sample), sample_failed=failed, rows=len(reviews),
+                   remaining=len(extra - reviews.keys()), expanded=args.review_all,
+                   flags=dict(Counter(flag for labels in reviews.values() for flag in labels)))
+
+    def ordered(items):
+        return sorted((grades[identity(r)] for r in items), key=lambda g: (g["case_id"], g["rep"], g["design"]))
+
+    selected = ordered(rows)
+    reference = ordered(original)
+    settings = rules.get("bootstrap", dict(samples=10000, seed=10736))
+    removed = [g for g, new in zip(reference, selected) if "attempt" in new]
+    result = compare_v2(selected, designs, settings, removed)
+    contaminated = {(r["case_id"], r["rep"]) for r in original if has_503(r)}
+    clean = [g for g in reference if (g["case_id"], g["rep"]) not in contaminated]
+    new = [g for g in selected if g["origin"] == "v2"]
+    result.update(version=2, rows=selected, bootstrap=settings, review_summary=summary, replaced_originals=removed,
+                  sensitivity=dict(original=compare_v2(reference, designs, settings),
+                                   clean=compare_v2(clean, designs, settings),
+                                   new=compare_v2(new, designs, settings, removed),
+                                   wall=compare_v2(selected, designs, settings, removed, "seconds")))
+    for label, items in (("original", original), ("retries", retries)):
+        audit[label] = service_stats_v2([r for r in items if cases[r["case_id"]]["category"] != "시연"])
+    result["rerun"] = audit
+    return result, blind, reviews
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--pilot", action="store_true", help="종류별 한 쌍만 따로 채점해요.")
     parser.add_argument("--reviews", type=Path, help="검수를 마친 표의 사본을 읽어요.")
+    parser.add_argument("--folder", type=Path, default=OUTPUT)
+    parser.add_argument("--review-all", action="store_true", help="나머지 자동 통과 문안도 검수표에 넣어요.")
     args = parser.parse_args()
-    cases = contracts()
-    folder = OUTPUT / "pilot" if args.pilot else OUTPUT
+    args.folder = args.folder.resolve()
+    rules = env.rules(args.folder)
+    v2 = rules.get("decision") == "v2"
+    if rules.get("version") == 2 and not v2:
+        parser.error("[TEST] 2차 규칙의 decision 값을 확인해 주세요.")
+    if not v2 and args.review_all:
+        parser.error("[TEST] --review-all은 v2에서만 사용해요.")
+    cases = contracts(args.folder)
+    folder = args.folder / "pilot" if args.pilot else args.folder
     raw = folder if args.pilot else folder / "raw"
     original, retries = [], []
     for path in sorted(raw.glob("*.jsonl")):
@@ -525,6 +751,16 @@ def main():
         sys.path.append(str(env.API))
     from agents.compare.designs import DESIGNS
 
+    if v2:
+        if any("replaces" in r or "attempt" in r for r in original):
+            raise ValueError("원본에 재측정이 섞였어요")
+        result, blind, reviews = evaluate_v2(original, retries, cases, DESIGNS, rules, args)
+        report.write_v2(folder, result, blind, reviews, args)
+        summary = result["review_summary"]
+        if summary["sample_failed"] >= 2 and summary["remaining"]:
+            print("[TEST] 표본에서 2행 이상 탈락했어요. --review-all로 검수 범위를 넓혀 주세요.")
+        print(f'[TEST] {folder}/report.md · {len(original)}행 · {result["verdict"]}')
+        return
     rows = original
     if not args.pilot:
         rows, audit = replace_pairs(original, retries, cases)
@@ -545,7 +781,8 @@ def main():
         result["sensitivity"] = evaluate(reference, cases, DESIGNS, reviews)
         result["rerun"] = audit
     report.write(folder, result, rows, blind, args)
-    print(f'[TEST] {folder.relative_to(env.ROOT)}/report.md · {len(rows)}행 · {result["verdict"]}')
+    location = folder.relative_to(env.ROOT) if folder.is_relative_to(env.ROOT) else folder
+    print(f'[TEST] {location}/report.md · {len(rows)}행 · {result["verdict"]}')
 
 
 if __name__ == "__main__":
