@@ -32,12 +32,18 @@ def _assign(model, instruction, allowed):
 
 
 def _save(ports, event, claim, result, inputs):
+    from app.core.constants import CARE_REQUEST_TYPES
+
     org, key, item = event.org_id, claim.dispatch_id, result.item
     with ports.transaction() as conn:
         if event.source_kind == "request":
             # 카드 재전달과 마찬가지로 접수를 배정보다 먼저 잠근다.
             ports.requests.get_request(conn, org, event.source_id, lock=True)
         args = conn, org, key
+        if event.source_kind == "request" and event.request_type in CARE_REQUEST_TYPES:
+            req = ports.requests.get_request(conn, org, event.source_id, lock=True)
+            if req["status"] in ("completed", "rejected"):
+                result = RoleResult(item)
         ports.store.complete(conn, org, claim, result)
         review_holds = [h for h in result.holds if h.code != "H6"]
         for hold in review_holds:

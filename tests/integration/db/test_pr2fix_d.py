@@ -181,3 +181,30 @@ def test_a_document_contacts_masked_for_both_models(seeded_db, monkeypatch, rere
     for data in calls.values():
         assert "[이메일]" in str(data["chunks"])
     assert result.cards[0].payload["evidence"][0]["quote"] == QUOTE
+
+
+def test_a_cancel_between_review_and_save_skips_pending(db_client, seeded_db, monkeypatch):
+    from dataclasses import replace
+
+    from agents.graphs import dispatch
+    from app.core import config
+    from tests.integration.db.test_care_read import run_note
+
+    monkeypatch.setattr(config, "settings", replace(config.settings, agent_design="a"))
+    monkeypatch.delenv("LLM_MODEL_SUPERVISOR", raising=False)
+    rid = submit(db_client, "pickup", "[TEST] 할머니가 데리러 가요.")
+    save = dispatch._save
+
+    def cancel_first(ports, event, claim, result, inputs):
+        assert result.needs_info
+        response = db_client.post(f"{BASE}/requests/{rid}/cancel", headers=auth(seed.PARENT))
+        assert response.status_code == 200
+        return save(ports, event, claim, result, inputs)
+
+    monkeypatch.setattr(dispatch, "_save", cancel_first)
+    run_note(rid)
+    with seeded_db.connect() as conn:
+        assert conn.scalar(text("SELECT status FROM requests WHERE id=:id"), {"id": rid}) == "rejected"
+        assert not conn.scalar(text("SELECT count(*) FROM agent_reviews WHERE incident_id=:id"), {"id": rid})
+        assert not conn.scalar(text("SELECT count(*) FROM agent_dispatch WHERE incident_id=:id AND status='open'"),
+                               {"id": rid})
