@@ -30,9 +30,10 @@ def _route_request(request_id):
 
 
 def _prepare_card(request_id, route, answer=None, classification=None):
-    card_id = prepare_request(UUID(request_id), prepared_answer=answer, prepared_fields=classification,
-                              graph_thread_id=thread_id(request_id))
-    return str(card_id) if card_id else None
+    from app.modules.cards.commands import link_legacy_thread
+    prepare_request(UUID(request_id), prepared_answer=answer, prepared_fields=classification)
+    with transaction() as connection:
+        return link_legacy_thread(connection, request_id, route, thread_id(request_id))
 
 
 class Gathered(list):

@@ -119,8 +119,7 @@ def fill_late_draft(connection, req, answer, prefetched):
     if (card["kind"] != "reply_draft" or card["status"] not in ("pending", "unassigned") or card["version"] != 1
             or card["draft"].get("text")):
         return
-    draft = {**card["draft"], "summary": req["body"][:60], "text": late,
-             **_answer_fields(answer)}
+    draft = {**card["draft"], "summary": req["body"][:60], "text": late, **_answer_fields(answer)}
     cards.update_card(connection, req["org_id"], card["id"], card["version"],
                       dict(draft=draft, check_result=answer.get("check_result"), evidence=answer["evidence"]))
     saved = cards.get_card(connection, req["org_id"], card["id"])
@@ -129,7 +128,7 @@ def fill_late_draft(connection, req, answer, prefetched):
     record(connection, req, "drafted", card=saved, actor_type="agent", agent_name="document", late=True)
 
 
-def run_request(request_id, prepared_answer=None, prepared_fields=None, *, graph_thread_id=None):
+def run_request(request_id, prepared_answer=None, prepared_fields=None):
     # LLM 호출은 요청 행 잠금 밖에서 한다. 요청 본문·유형은 접수 후 고정이다.
     with transaction() as connection:
         if store.started_design(connection, "request", request_id) == "a":
@@ -161,11 +160,10 @@ def run_request(request_id, prepared_answer=None, prepared_fields=None, *, graph
                                  {"id": request_id}).mappings().one_or_none()
         if (row is not None and row["status"] == "awaiting_review" and row["body"] == initial["body"]
                 and row["type"] in ("inquiry", "complaint")):
-            fill_late_draft(connection, dict(row), drafted, prefetched)
-            return
+            return fill_late_draft(connection, dict(row), drafted, prefetched)
         if row is None or row["status"] not in ("received", "classified", "assigned", "needs_info"):
             return
-        req = dict(row, graph_thread_id=graph_thread_id)
+        req = dict(row)
         if req["type"] not in ("inquiry", "consultation", "complaint"):
             return
         # 중복 실행은 요청 행 잠금으로 직렬화하고 카드를 늘리지 않아요.
