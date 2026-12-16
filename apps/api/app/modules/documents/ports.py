@@ -17,6 +17,16 @@ def _chunks(conn, org_id, scope, types, **options):
     if org_id != scope.org_id or not scope.classroom_id:
         raise PermissionError("원 또는 적용 반을 확인해 주세요")
     try:
+        if scope.guardian_id is None:
+            from sqlalchemy import text
+            from app.core.scope import classroom_in_scope
+
+            actor = conn.execute(text("""
+                SELECT id,org_id,role FROM users WHERE org_id=:org AND id=:actor AND is_active
+            """), dict(org=org_id, actor=scope.actor_id)).one_or_none()
+            if actor is None:
+                raise PermissionError("현재 교직원을 확인할 수 없어요")
+            classroom_in_scope(actor, scope.classroom_id, connection=conn)
         return search.active_chunks(conn, org_id, types, scope.classroom_id, scope.today,
                                     guardian=scope.guardian_id, **options)
     except exc.TimeoutError:

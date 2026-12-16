@@ -126,3 +126,23 @@ def test_transfer_uses_request_design_after_switch(seeded_db, monkeypatch):
     monkeypatch.setattr(config, "settings", replace(config.settings, agent_design="a"))
     assert answer.sent_note_chunks(old, day, day)
     assert answer.record_chunks(old, [day])
+
+
+def test_a_documents_recheck_current_class_assignment(seeded_db):
+    from app.core.errors import ApiError
+    from app.modules.documents import ports
+    from tests.integration.db.test_a_sources import EVENT, ORG, STAFF, TODAY, upload
+
+    upload(f"{EVENT} 반 전용 안내", visibility="staff")
+    with seeded_db.begin() as conn:
+        args = conn, ORG, STAFF, "event_check"
+        assert len(ports.calendar(*args, EVENT)) == 1
+        conn.execute(text("""
+            UPDATE classroom_staff SET valid_to=:yesterday
+            WHERE org_id=:org AND classroom_id=:room AND user_id=:actor
+        """), dict(org=ORG, room=STAFF.classroom_id, actor=STAFF.actor_id, yesterday=TODAY - timedelta(days=1)))
+        with pytest.raises(ApiError) as denied:
+            ports.calendar(*args, EVENT)
+        assert denied.value.status == 404
+        with pytest.raises(ApiError):
+            ports.documents(*args, "notice", EVENT)
