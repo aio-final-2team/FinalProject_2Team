@@ -1,31 +1,30 @@
 """[TEST] 접수·감독·답변·카드의 실제 경계를 확인한다. 외부 모델만 대역을 쓴다."""
 
 import json
-from dataclasses import replace
 from inspect import getmembers, isfunction, signature
 from types import SimpleNamespace
+from unittest.mock import patch
 from uuid import uuid4, uuid5
 
 import pytest
 from sqlalchemy import text
 
 from agents.graphs.role_tools import Toolbox
-from app.core import db, users
+from app.core import users
 from app.mock import seed
 from app.modules.cards import commands as cards
 from app.modules.consultations import event_checks
 from app.modules.daily_notes import ports as notes
 from app.modules.documents import reply_service as reply
-from app.modules.orchestration import store
-from app.modules.orchestration.interfaces import CardDraft, Claim, Incident, OwnerPorts, ReplyPorts, WorkItem
-from app.modules.requests import commands, events, redraft
+from app.modules.orchestration import entry, store
+from app.modules.orchestration.interfaces import CardDraft, Claim, Incident, ReplyPorts, WorkItem
+from app.modules.requests import commands, events
 from tests.integration.db.test_a_dispatch_store import deadline
 from tests.integration.db.test_a_intake import dispatches
 from tests.integration.db.test_a_schedule import STAFF
 from tests.integration.db.test_a_sources import EVENT, ORG, PARENT, upload
 from tests.integration.db.test_complaints import save
 
-PORTS = OwnerPorts(db.transaction, store, commands, cards, None, notes, event_checks, reply, None, None, None, None)
 QUESTION = f"[TEST] {EVENT} 준비물과 출발 시각 알려 주세요."
 QUOTE = "준비물은 물통"
 
@@ -37,14 +36,26 @@ def start(conn, kind="inquiry", body=QUESTION):
 
 
 def run(engine, rid, supervisor=None):
-    with engine.begin() as conn:
+    with engine.connect() as conn:
         root = next(r for r in dispatches(conn, rid) if r["seq"] is None and r["status"] == "open")
-        until = deadline(conn)
-        claim = store.claim(conn, ORG, root["id"], until)
-        kind = commands.get_request(conn, ORG, rid)["type"]
-        scope = replace(PARENT, teacher_id=root["teacher_id"])
-        event = Incident(ORG, rid, "request", rid, root["input_version"], kind, scope, root["trace_id"])
-    return redraft.dispatch_request(event, PORTS, claim, lease_until=until, supervisor=supervisor)
+    # 작업자는 반환값을 버리므로 기존 시험에서 검사할 담당 결과만 받아 둔다.
+    execute = entry._Run.execute
+    results = []
+
+    def capture(run, row):
+        result = execute(run, row)
+        results.append(result)
+        return result
+
+    with patch.object(entry._Run, "execute", capture), patch.dict("os.environ", LLM_MODEL_SUPERVISOR=""):
+        if supervisor:
+            with patch.dict("os.environ", LLM_MODEL_SUPERVISOR="test", OPENAI_API_KEY="test"), \
+                    patch.object(entry, "OpenAIModel", return_value=supervisor):
+                entry.run_dispatch(root["id"])
+        else:
+            entry.run_dispatch(root["id"])
+    result, = results
+    return result
 
 
 def model(monkeypatch, write):
@@ -183,7 +194,7 @@ def test_correction_is_one_internal_review(seeded_db):
         check = WorkItem(1, "event_check")
         key, = store.register_items(conn, ORG, root, (check,))
         claim = store.claim(conn, ORG, key, until)
-        result = Toolbox(PORTS, incident, check, data).call("event_check", {})
+        result = Toolbox(entry.owner_ports(), incident, check, data).call("event_check", {})
         assert result.reports[0].needed == "correction"
         # 03은 후속 업무를 보고한 항목의 유효한 선점으로 등록한다.
         correction = WorkItem(2, result.reports[0].needed)
@@ -191,7 +202,7 @@ def test_correction_is_one_internal_review(seeded_db):
         store.complete(conn, ORG, claim, result)
         event_checks.event_check(conn, ORG, key, EVENT, data["facts"], data["conflicts"], version)
         assigned = store.claim(conn, ORG, target, until)
-    box = Toolbox(PORTS, incident, correction, dict(event_key=EVENT))
+    box = Toolbox(entry.owner_ports(), incident, correction, dict(event_key=EVENT))
     box.call("schedule_read", {})
     reply_result = box.call("draft_answer", {})
     draft, = reply_result.cards
