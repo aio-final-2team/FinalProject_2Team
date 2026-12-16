@@ -238,19 +238,25 @@ def photos_by_input(connection, org_id, input_ids):
 
 
 def _note_requests(conn, user, items):
+    def source_ids(notes):
+        return {UUID(str(line["source"]["request_id"])) for n in notes
+                for line in n["content"]["items"] if line.get("source", {}).get("request_id")}
+
     org = user.org_id
-    ids = {UUID(str(line["source"]["request_id"])) for n in items
-           for line in n["content"]["items"] if line.get("source", {}).get("request_id")}
     rooms = conn.execute(text("""
         SELECT id,classroom_id FROM daily_note_inputs WHERE org_id=:org AND id=ANY(:ids)
     """), dict(org=org, ids=list({n["input_id"] for n in items}))).all()
-    if not any(review.active(conn, key) for key, _ in rooms):
-        return {str(r["id"]): r for r in conn.execute(text("""
+    active = {key: room for key, room in rooms if review.active(conn, key)}
+    legacy = [n for n in items if n["input_id"] not in active]
+    result = {}
+    if legacy:
+        result = {str(r["id"]): r for r in conn.execute(text("""
             SELECT id,type,status,child_id,source_note_id,body,created_at FROM requests
             WHERE org_id=:org AND (id=ANY(CAST(:ids AS uuid[])) OR source_note_id=ANY(CAST(:notes AS uuid[])))
-        """), dict(org=org, ids=list(ids), notes=[n["id"] for n in items])).mappings()}
+        """), dict(org=org, ids=list(source_ids(legacy)), notes=[n["id"] for n in legacy])).mappings()}
+    ids = source_ids(n for n in items if n["input_id"] in active)
     # shortcut: 08의 inquiries에 source_note_id가 추가되면 답장별 단건 조회를 없앤다.
-    for key, room in rooms:
+    for key, room in active.items():
         children = {n["child_id"] for n in items if n["input_id"] == key}
         for child in children if user.role == "parent" else (None,):
             current = scope.child_in_scope(user, child, connection=conn)["classroom_id"] if child else room
@@ -259,7 +265,6 @@ def _note_requests(conn, user, items):
             for classroom in {current, room}:
                 inquiries = requests_port.inquiries(conn, org, replace(target, classroom_id=classroom))
                 ids.update(r["id"] for r in inquiries if r["child_id"] in children)
-    result = {}
     for rid in ids:
         try:
             result[str(rid)] = requests_port.get_request(conn, org, rid)
