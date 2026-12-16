@@ -4,15 +4,19 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from datetime import datetime, time, timedelta
 from threading import Barrier
+from types import SimpleNamespace
 from uuid import uuid4
+import sys
 
 import pytest
 from sqlalchemy import event, text
 
 from app.core import schedule
+from app.core.errors import ApiError
 from app.core.schedule import KST
 from app.mock import seed
-from app.modules.consultations import slots
+from app.modules.consultations import commands, ports, slots
+from app.modules.orchestration.interfaces import CardDraft, Scope
 from tests.integration.db.test_cards import BASE, auth, create
 
 
@@ -422,3 +426,214 @@ def test_first_candidates_follow_preference_written_in_request_body(db_client, s
         """), {"id": rid}).all()]
     assert len(starts) == 3
     assert all(s.hour >= 16 and next_monday <= s.date() < next_monday + timedelta(days=7) for s in starts)
+
+
+@pytest.fixture
+def owners(monkeypatch):
+    """03·08·09의 경계만 대역. 잠금과 시간표는 실제 PG를 쓴다."""
+    from app.modules.requests.agent_stub import new_card
+
+    def reader(table):
+        def get(conn, org_id, key, *, lock=False):
+            clause = " FOR NO KEY UPDATE" if lock else ""
+            row = conn.execute(text(f"SELECT * FROM {table} WHERE org_id=:org AND id=:id" + clause),
+                               {"org": org_id, "id": key}).mappings().one()
+            return dict(row)
+        return get
+
+    request = reader("requests")
+    reviews = []
+
+    def save_card(conn, org_id, dispatch_id, draft):
+        req = request(conn, org_id, dispatch_id)
+        kind = "reply_draft" if draft.kind == "needs_info" else draft.kind
+        cid = new_card(conn, req, kind, seed.TEACHER, draft.payload)["id"]
+        reviews.append((draft, cid))
+        return cid
+
+    def dispatch(conn, org_id, key, *, lock=False):
+        return dict(work_type="consultation", status="open", source_id=str(key), followup_request_id=None,
+                    classroom_id=seed.CLASS_STAR, child_id=seed.CHILD)
+
+    def consult_requests(conn, org_id, scope):
+        return conn.execute(text("""
+            SELECT id FROM requests WHERE org_id=:org AND classroom_id=:room AND child_id=:child
+              AND type='consultation' AND requester_id=coalesce(CAST(:parent AS uuid),requester_id)
+        """), dict(org=org_id, room=scope.classroom_id, child=scope.child_id, parent=scope.guardian_id)).mappings()
+
+    def messages(conn, org_id, rid):
+        return [{"sender_role": "parent", "body": request(conn, org_id, rid)["body"]},
+                {"sender_role": "teacher", "body": "[TEST] 오전"}]
+
+    for name, methods in {
+        "requests.ports": dict(get_request=request, messages=messages, consult_requests=consult_requests),
+        "orchestration.store": dict(get_dispatch=dispatch),
+        "cards.ports": dict(get_card=reader("cards")),
+        "cards.commands": dict(save_card=save_card),
+    }.items():
+        monkeypatch.setitem(sys.modules, "app.modules." + name, SimpleNamespace(**methods))
+    return reviews
+
+
+def new_request(conn):
+    return conn.scalar(text("""
+        INSERT INTO requests(org_id,classroom_id,child_id,requester_id,client_request_id,type,body,status,assignee_id)
+        VALUES (:org,:class,:child,:parent,:key,'consultation','[TEST] 오후 상담','needs_info',:teacher) RETURNING id
+    """), {"org": seed.ORG, "class": seed.CLASS_STAR, "child": seed.CHILD, "parent": seed.PARENT,
+           "key": str(uuid4()), "teacher": seed.TEACHER})
+
+
+def candidates(conn, rid, day=None):
+    scope = Scope(seed.ORG, seed.CLASS_STAR, seed.PARENT, datetime.now(KST).date(), seed.TEACHER, seed.CHILD, seed.PARENT)
+    return ports.consult_slots(conn, seed.ORG, scope, day or future_day(), rid)
+
+
+def save_result(conn, rid, rows):
+    draft = CardDraft("consult_slots" if rows else "needs_info", "consultation",
+                      {"slots": rows} if rows else {"text": "다른 가능한 날짜를 알려 주세요."}, seed.CHILD)
+    cid = commands.save_proposal(conn, seed.ORG, rid, draft)
+    return cid, conn.scalars(text("SELECT id FROM consultation_slots WHERE card_id=:id ORDER BY rank"), {"id": cid}).all()
+
+
+def offer(conn):
+    rid = new_request(conn)
+    rows = candidates(conn, rid)
+    cid, ids = save_result(conn, rid, rows)
+    return rid, cid, ids
+
+
+def test_a_empty_day_asks_for_another_day_without_holding(seeded_db, owners):
+    with seeded_db.begin() as conn:
+        rid = new_request(conn)
+        saturday = future_day() + timedelta(days=(5-future_day().weekday()) % 7)
+        rows = candidates(conn, rid, saturday)
+        cid, ids = save_result(conn, rid, rows)
+        assert rows == ids == [] and len(owners) == 1
+        conn.execute(text("UPDATE requests SET body=:body WHERE id=:id"), {"body": f"[TEST] {saturday}", "id": rid})
+        assert candidates(conn, rid, future_day()) == []
+        draft, linked = owners[0]
+        assert linked == cid and draft.kind == "needs_info" and "다른" in draft.payload["text"]
+        assert conn.scalar(text("SELECT kind FROM cards WHERE id=:id"), {"id": cid}) == "reply_draft"
+        for table in ("consultation_slots", "agent_holds", "consultation_bookings"):
+            assert not conn.scalar(text(f"SELECT count(*) FROM {table}"))
+
+
+def test_a_preference_before_locks_and_idempotent_three_half_hours(seeded_db, owners, monkeypatch):
+    with seeded_db.begin() as conn:
+        rid = new_request(conn)
+        read = slots.read_preference
+
+        def preference(body, now):
+            assert not conn.scalar(text("SELECT count(*) FROM pg_locks WHERE pid=pg_backend_pid() AND locktype='advisory'"))
+            return read(body, now)
+
+        monkeypatch.setattr(slots, "read_preference", preference)
+        rows = candidates(conn, rid)
+        assert len(rows) == 3 and all(r["start"].astimezone(KST).hour >= 12 for r in rows)
+        assert not conn.scalar(text("SELECT count(*) FROM consultation_slots"))
+        cid, ids = save_result(conn, rid, rows)
+        assert len(owners) == 1 and owners[0][0].kind == "consult_slots" and owners[0][1] == cid
+        assert owners[0][0].payload == {}
+        with pytest.raises(ApiError, match="VALIDATION_FAILED"):
+            commands.save_slots(conn, seed.ORG, cid, rows + rows[:1])
+        assert commands.save_slots(conn, seed.ORG, cid, rows) == ids
+        assert conn.execute(text("""
+            SELECT id,round,rank,upper(period)-lower(period) FROM consultation_slots ORDER BY rank
+        """)).all() == [(sid, 1, i, timedelta(minutes=30)) for i, sid in enumerate(ids, 1)]
+
+
+def test_a_new_round_discard_keeps_ids_and_avoids_previous_times(seeded_db, owners):
+    with seeded_db.begin() as conn:
+        rid, cid, old = offer(conn)
+        new = commands.repropose_slots(conn, seed.ORG, cid, candidates(conn, rid))
+        assert len(new) == 3
+        assert conn.execute(text("SELECT id,round,status FROM consultation_slots ORDER BY round,rank")).all() == (
+            [(sid, 1, "discarded") for sid in old] + [(sid, 2, "proposed") for sid in new])
+        assert conn.scalar(text("SELECT count(DISTINCT period) FROM consultation_slots")) == 6
+
+
+def test_a_other_org_room_or_new_busy_block_cannot_replace_existing_slots(seeded_db, owners):
+    with seeded_db.begin() as conn:
+        rid, cid, ids = offer(conn)
+        other = conn.scalar(text("INSERT INTO organizations(name) VALUES ('[TEST] 다른 원') RETURNING id"))
+        room = conn.scalar(text("INSERT INTO rooms(org_id,name) VALUES (:org,'[TEST] 방') RETURNING id"), {"org": other})
+        row = candidates(conn, rid)[0]
+        with pytest.raises(ApiError, match="SLOT_TAKEN"):
+            commands.repropose_slots(conn, seed.ORG, cid, [dict(row, room_id=room)])
+        conn.execute(text("""
+            INSERT INTO staff_busy_blocks(org_id,user_id,period,kind)
+            VALUES (:org,:teacher_id,tstzrange(:start,:end,'[)'),'meeting')
+        """), dict(row, org=seed.ORG))
+        with pytest.raises(ApiError, match="SLOT_TAKEN"):
+            commands.repropose_slots(conn, seed.ORG, cid, [row])
+        assert conn.scalars(text("SELECT id FROM consultation_slots WHERE status='proposed' ORDER BY rank")).all() == ids
+
+
+def test_a_expired_choice_rejected_even_before_sweep(seeded_db, owners):
+    with seeded_db.begin() as conn:
+        rid, cid, ids = offer(conn)
+        commands.choose_slots(conn, seed.ORG, cid, ids[:1], seed.PARENT)
+        conn.execute(text("UPDATE requests SET status='awaiting_review' WHERE id=:rid"), {"rid": rid})
+        conn.execute(text("UPDATE consultation_slots SET chosen_at=now()-interval '24 hours' WHERE id=:id"), {"id": ids[0]})
+        with pytest.raises(ApiError, match="SLOT_NOT_CHOSEN"):
+            commands.book_slot(conn, seed.ORG, rid, ids[0], seed.TEACHER)
+        commands.expire_slots(conn, seed.ORG, cid)
+        assert conn.execute(text("SELECT status,chosen_at FROM consultation_slots WHERE id=:id"),
+                            {"id": ids[0]}).one() == ("proposed", None)
+
+
+def test_a_reassignment_rechecks_chosen_slots_and_resets_survivors(seeded_db, owners):
+    with seeded_db.begin() as conn:
+        rid, cid, ids = offer(conn)
+        commands.choose_slots(conn, seed.ORG, cid, ids[:2], seed.PARENT)
+        conn.execute(text("UPDATE cards SET assignee_id=:t WHERE id=:id"), {"t": seed.TEACHER_OTHER, "id": cid})
+        conn.execute(text("""
+            INSERT INTO staff_busy_blocks(org_id,user_id,period,kind)
+            SELECT org_id,:t,period,'meeting' FROM consultation_slots WHERE id=:id
+        """), {"t": seed.TEACHER_OTHER, "id": ids[0]})
+        assert commands.reassign_slots(conn, seed.ORG, cid) == (1, True)
+        assert conn.execute(text("""
+            SELECT id,teacher_id,chosen_at FROM consultation_slots WHERE status='proposed' ORDER BY rank
+        """)).all() == [(i, seed.TEACHER_OTHER, None) for i in ids[1:]]
+
+
+def test_a_only_assigned_teacher_books_parent_choice(seeded_db, owners):
+    with seeded_db.begin() as conn:
+        rid, cid, ids = offer(conn)
+        with pytest.raises(ApiError, match="FORBIDDEN_ROLE"):
+            commands.choose_slots(conn, seed.ORG, cid, ids[:1], seed.PARENT_OTHER)
+        commands.choose_slots(conn, seed.ORG, cid, ids[:1], seed.PARENT)
+        conn.execute(text("UPDATE requests SET status='awaiting_review' WHERE id=:id"), {"id": rid})
+        with pytest.raises(ApiError, match="FORBIDDEN_ROLE"):
+            commands.book_slot(conn, seed.ORG, rid, ids[0], seed.DIRECTOR)
+        assert not conn.scalar(text("SELECT count(*) FROM consultation_bookings"))
+        bid = commands.book_slot(conn, seed.ORG, rid, ids[0], seed.TEACHER)
+        scope = Scope(seed.ORG, seed.CLASS_STAR, seed.TEACHER, future_day(), seed.TEACHER, seed.CHILD)
+        assert [row["id"] for row in ports.consult_history(conn, seed.ORG, scope)] == [bid]
+        assert ports.consult_history(conn, seed.ORG, replace(scope, child_id=seed.CHILD_OTHER)) == []
+
+
+def test_a_two_concurrent_bookings_only_one_wins(seeded_db, owners):
+    with seeded_db.begin() as conn:
+        offers = [offer(conn) for _ in range(2)]
+        # 이전에 같은 시간 선택이 두 건 남은 경우를 재현한다.
+        for rid, _, ids in offers:
+            conn.execute(text("UPDATE requests SET status='awaiting_review' WHERE id=:id"), {"id": rid})
+            conn.execute(text("UPDATE consultation_slots SET status='chosen_by_parent',chosen_at=now() WHERE id=:id"),
+                         {"id": ids[0]})
+    barrier = Barrier(2)
+
+    def confirm(offer):
+        with seeded_db.begin() as conn:
+            barrier.wait(10)
+            try:
+                commands.book_slot(conn, seed.ORG, offer[0], offer[2][0], seed.TEACHER)
+            except ApiError as error:
+                return error.code
+            return "ok"
+
+    with ThreadPoolExecutor(2) as pool:
+        assert sorted(pool.map(confirm, offers)) == ["SLOT_TAKEN", "ok"]
+    with seeded_db.connect() as conn:
+        assert conn.scalar(text("SELECT count(*) FROM consultation_bookings")) == 1
+        assert conn.scalar(text("SELECT count(*) FROM consultation_slots WHERE status='confirmed'")) == 1

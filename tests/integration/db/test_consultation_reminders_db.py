@@ -4,6 +4,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 from threading import Event
 from types import SimpleNamespace
+import sys
 
 from alembic import command
 import pytest
@@ -231,3 +232,33 @@ def test_inactive_recipient_booking_is_not_locked_by_sweep(ctx):
         c.execute(text("SELECT id FROM consultation_bookings WHERE id=:id FOR UPDATE"), {"id": bid})
         with ThreadPoolExecutor(1) as pool:
             assert pool.submit(reminders.sweep_consultation_notifications, NOW).result(3) == 0
+
+
+def test_reminder_checks_slot_card_request_before_notifying(ctx, monkeypatch):
+    bid, rid = booking(ctx)
+    with ctx.engine.begin() as conn:
+        cid = conn.scalar(text("""
+            INSERT INTO cards(org_id,request_id,kind,status) VALUES (:org,:rid,'consult_slots','done') RETURNING id
+        """), {"org": seed.ORG, "rid": rid})
+        conn.execute(text("""
+            WITH slot AS (
+                INSERT INTO consultation_slots(org_id,card_id,teacher_id,room_id,period,rank,status)
+                SELECT org_id,:card,teacher_id,room_id,period,1,'confirmed' FROM consultation_bookings
+                WHERE id=:bid RETURNING id)
+            UPDATE consultation_bookings SET slot_id=(SELECT id FROM slot) WHERE id=:bid
+        """), {"bid": bid, "card": cid})
+
+    def request(conn, org_id, request_id):
+        assert (org_id, request_id) == (seed.ORG, rid)
+        return dict(type="consultation", status="sent_or_booked", requester_id=seed.PARENT)
+
+    def card(conn, org_id, card_id):
+        assert (org_id, card_id) == (seed.ORG, cid)
+        return dict(kind="consult_slots", request_id=linked)
+
+    monkeypatch.setitem(sys.modules, "app.modules.requests.ports", SimpleNamespace(get_request=request))
+    monkeypatch.setitem(sys.modules, "app.modules.cards.ports", SimpleNamespace(get_card=card))
+    linked = None
+    assert reminders.sweep_consultation_notifications(NOW) == 0
+    linked = rid
+    assert reminders.sweep_consultation_notifications(NOW) == 1

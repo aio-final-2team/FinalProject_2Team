@@ -14,12 +14,20 @@ def lock_resources(connection, slots):
                                {"key": f"consult:{kind}:{resource_id}"})
 
 
-def book_slot(connection, slot, *, request_id, confirmed_by):
+def book_slot(connection, slot, *, request_id, confirmed_by, card=None):
     try:
         lock_resources(connection, [slot])
         if connection.scalar(text("SELECT :start<=clock_timestamp()"), {"start": slot["period"].lower}):
             raise ApiError(409, "SLOT_PAST")
-        if connection.scalar(text("""
+        if card is not None:
+            from app.modules.consultations.slots import slot_rules, still_available
+
+            if connection.scalar(text("SELECT :chosen<=clock_timestamp()-interval '24 hours'"), {"chosen": slot["chosen_at"]}):
+                raise ApiError(409, "SLOT_NOT_CHOSEN")
+            rules = slot_rules(connection, slot["org_id"], confirmed_by)
+            if not still_available(connection, card, slot, rules, booking=True):
+                raise ApiError(409, "SLOT_TAKEN")
+        elif connection.scalar(text("""
             SELECT EXISTS (SELECT 1 FROM staff_busy_blocks
               WHERE org_id=:org AND user_id=:teacher AND period && :period)
             OR EXISTS (SELECT 1 FROM consultation_bookings b
