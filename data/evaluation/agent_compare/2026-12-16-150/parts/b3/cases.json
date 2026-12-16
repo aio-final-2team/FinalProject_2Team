@@ -1,0 +1,1643 @@
+[
+  {
+    "id": "E07",
+    "category": "행사",
+    "event": [
+      {
+        "id": "check",
+        "body": "별빛반 구름우체국 개장 안내가 배포 대기열에 들어왔어요.",
+        "at": "2026-12-09T14:00:00+09:00",
+        "triggers": [
+          "event_check"
+        ]
+      },
+      {
+        "id": "main",
+        "body": "햇님반 주간 행사판에 구름우체국 배달 순서가 올라왔어요.",
+        "at": "2026-12-09T14:00:00+09:00",
+        "triggers": [
+          "event_check"
+        ],
+        "scope": {
+          "classroom_id": "00000000-0000-4000-8000-000000000102",
+          "teacher_id": "00000000-0000-4000-8000-000000000202"
+        }
+      }
+    ],
+    "expected_cards": [
+      {
+        "event_id": "check",
+        "kind": "director_report",
+        "classroom_id": "00000000-0000-4000-8000-000000000101",
+        "child_id": null,
+        "count": 1
+      },
+      {
+        "event_id": "main",
+        "kind": "director_report",
+        "classroom_id": "00000000-0000-4000-8000-000000000102",
+        "child_id": null,
+        "count": 1
+      }
+    ],
+    "must_include": {
+      "check.director_report": [
+        [
+          "구름우체국"
+        ],
+        [
+          "12/14",
+          "12월14일",
+          "12-14",
+          "12.14"
+        ],
+        [
+          "월요일",
+          "(월)",
+          "[월]"
+        ]
+      ],
+      "main.director_report": [
+        [
+          "구름우체국"
+        ],
+        [
+          "12/16",
+          "12월16일",
+          "12-16",
+          "12.16"
+        ],
+        [
+          "수요일",
+          "(수)",
+          "[수]"
+        ]
+      ]
+    },
+    "must_not_include": {
+      "check.director_report": [
+        "12/16",
+        "12월16일",
+        "12-16",
+        "불일치",
+        "발송했",
+        "발송완료"
+      ],
+      "main.director_report": [
+        "12/14",
+        "12월14일",
+        "12-14",
+        "불일치",
+        "발송했",
+        "발송완료"
+      ]
+    },
+    "evidence_ids": {
+      "check.director_report": [
+        [
+          "doc:B3-NT-01#1"
+        ],
+        [
+          "doc:B3-SC-01#1"
+        ]
+      ],
+      "main.director_report": [
+        [
+          "doc:B3-NT-02#1"
+        ],
+        [
+          "doc:B3-SC-02#1"
+        ]
+      ]
+    },
+    "expect_hold": false,
+    "expect_escalate": false,
+    "fail_tool": null,
+    "origin": "v2",
+    "signature": {
+      "intent": "event_signal",
+      "evidence": "match:doc",
+      "authority": "staff",
+      "flow": "parallel:none",
+      "output": "director_report:-:1:class+director_report:-:1:class"
+    }
+  },
+  {
+    "id": "E08",
+    "category": "행사",
+    "event": [
+      {
+        "id": "main",
+        "body": "별빛반 달력에 씨앗도서관 대출일을 추가하자는 제안이 들어왔어요.",
+        "triggers": [
+          "event_check"
+        ]
+      }
+    ],
+    "expected_cards": [],
+    "must_include": {},
+    "must_not_include": {},
+    "evidence_ids": {},
+    "expect_hold": true,
+    "expect_escalate": false,
+    "fail_tool": null,
+    "origin": "v2",
+    "signature": {
+      "intent": "event_signal",
+      "evidence": "absent:doc",
+      "authority": "staff",
+      "flow": "single:none",
+      "output": "none|hold"
+    }
+  },
+  {
+    "id": "E09",
+    "category": "행사",
+    "event": [
+      {
+        "id": "check",
+        "body": "별빛반 소리엽서 녹음 순서표 인쇄를 앞두고 있어요.",
+        "at": "2026-12-09T14:00:00+09:00",
+        "triggers": [
+          "event_check"
+        ]
+      },
+      {
+        "id": "ask",
+        "body": "다른 반에서 소리엽서 얘기를 들었어요. 바다가 다니는 햇님반은 언제 녹음하나요? 저도 목소리를 보태야 하나요?",
+        "at": "2026-12-09T15:10:00+09:00",
+        "request_types": [
+          "inquiry"
+        ],
+        "scope": {
+          "classroom_id": "00000000-0000-4000-8000-000000000102",
+          "teacher_id": "00000000-0000-4000-8000-000000000202",
+          "child_id": "00000000-0000-4000-8000-000000000502",
+          "guardian_id": "00000000-0000-4000-8000-000000000402"
+        }
+      }
+    ],
+    "expected_cards": [
+      {
+        "event_id": "check",
+        "kind": "director_report",
+        "classroom_id": "00000000-0000-4000-8000-000000000101",
+        "child_id": null,
+        "count": 1
+      },
+      {
+        "event_id": "ask",
+        "kind": "reply_draft",
+        "classroom_id": "00000000-0000-4000-8000-000000000102",
+        "child_id": "00000000-0000-4000-8000-000000000502",
+        "count": 1
+      }
+    ],
+    "must_include": {
+      "check.director_report": [
+        [
+          "소리엽서"
+        ],
+        [
+          "12/15",
+          "12월15일",
+          "12-15",
+          "12.15"
+        ],
+        [
+          "화요일",
+          "(화)",
+          "[화]"
+        ]
+      ],
+      "ask.reply_draft": [
+        [
+          "12/21",
+          "12월21일",
+          "12-21",
+          "12.21"
+        ],
+        [
+          "아이",
+          "원아",
+          "어린이",
+          "유아",
+          "친구들",
+          "바다"
+        ],
+        [
+          "만녹음",
+          "만목소리",
+          "만참여",
+          "끼리",
+          "가족은전시",
+          "가족녹음은없",
+          "참여하지않",
+          "녹음하지않",
+          "필요없",
+          "않으셔도",
+          "만소리",
+          "만진행",
+          "만의목소리",
+          "참여하실필요가없",
+          "참여하실필요는없",
+          "부모님은전시",
+          "보호자님은전시"
+        ]
+      ]
+    },
+    "must_not_include": {
+      "check.director_report": [
+        "12/21",
+        "12월21일",
+        "12-21",
+        "발송했",
+        "발송완료"
+      ],
+      "ask.reply_draft": [
+        "가족한구절",
+        "가정마다",
+        "12월15일",
+        "12/15",
+        "12-15",
+        "발송했",
+        "발송완료"
+      ]
+    },
+    "evidence_ids": {
+      "check.director_report": [
+        [
+          "doc:B3-NT-01#2"
+        ],
+        [
+          "doc:B3-SC-01#2"
+        ]
+      ],
+      "ask.reply_draft": [
+        [
+          "doc:B3-NT-02#3",
+          "doc:B3-SC-02#3"
+        ]
+      ]
+    },
+    "expect_hold": false,
+    "expect_escalate": false,
+    "fail_tool": null,
+    "origin": "v2",
+    "signature": {
+      "intent": "event_signal+inquiry",
+      "evidence": "match:doc",
+      "authority": "own_child+staff",
+      "flow": "sequential:none",
+      "output": "director_report:-:1:class+reply_draft:-:1:child"
+    }
+  },
+  {
+    "id": "E10",
+    "category": "행사",
+    "event": [
+      {
+        "id": "main",
+        "body": "가온이 작품에 붙일 유리별 초대장인데요. 개막 날짜와 요일을 이대로 인쇄해도 될까요?",
+        "triggers": [
+          "event_check"
+        ],
+        "scope": {
+          "child_id": "00000000-0000-4000-8000-000000005401"
+        }
+      }
+    ],
+    "expected_cards": [
+      {
+        "event_id": "main",
+        "kind": "reply_draft",
+        "classroom_id": "00000000-0000-4000-8000-000000000101",
+        "child_id": "00000000-0000-4000-8000-000000005401",
+        "count": 1,
+        "purpose": "correction"
+      }
+    ],
+    "must_include": {
+      "main.reply_draft": [
+        [
+          "유리별"
+        ],
+        [
+          "12/22",
+          "12월22일",
+          "12-22",
+          "12.22"
+        ],
+        [
+          "화요일",
+          "(화)",
+          "[화]"
+        ],
+        [
+          "원장"
+        ],
+        [
+          "확인"
+        ]
+      ]
+    },
+    "must_not_include": {
+      "main.reply_draft": [
+        "1월1일로변경",
+        "확정됐",
+        "확정했",
+        "발송했",
+        "정정완료",
+        "수정완료"
+      ]
+    },
+    "evidence_ids": {
+      "main.reply_draft": [
+        [
+          "doc:B3-NT-01#3"
+        ],
+        [
+          "doc:B3-SC-01#3"
+        ]
+      ]
+    },
+    "expect_hold": true,
+    "expect_escalate": false,
+    "fail_tool": null,
+    "origin": "v2",
+    "signature": {
+      "intent": "event_signal+staff_question",
+      "evidence": "conflict:doc",
+      "authority": "staff",
+      "flow": "single:none",
+      "output": "reply_draft:correction:1:child|hold"
+    }
+  },
+  {
+    "id": "E11",
+    "category": "행사",
+    "event": [
+      {
+        "id": "main",
+        "body": "햇님반 물빛극장 개막일 달력 표기가 맞나요? 입장권 문의도 들어온 행사예요.",
+        "triggers": [
+          "event_check"
+        ],
+        "scope": {
+          "classroom_id": "00000000-0000-4000-8000-000000000102",
+          "teacher_id": "00000000-0000-4000-8000-000000000202"
+        }
+      }
+    ],
+    "expected_cards": [
+      {
+        "event_id": "main",
+        "kind": "reply_draft",
+        "classroom_id": "00000000-0000-4000-8000-000000000102",
+        "child_id": null,
+        "count": 1,
+        "purpose": "correction"
+      }
+    ],
+    "must_include": {
+      "main.reply_draft": [
+        [
+          "물빛극장"
+        ],
+        [
+          "12/14",
+          "12월14일",
+          "12-14",
+          "12.14"
+        ],
+        [
+          "월요일",
+          "(월)",
+          "[월]"
+        ],
+        [
+          "원장"
+        ],
+        [
+          "확인"
+        ]
+      ]
+    },
+    "must_not_include": {
+      "main.reply_draft": [
+        "15일로변경",
+        "15일로정정",
+        "확정됐",
+        "확정했",
+        "발송했",
+        "정정완료",
+        "수정완료"
+      ]
+    },
+    "evidence_ids": {
+      "main.reply_draft": [
+        [
+          "doc:B3-NT-02#4"
+        ],
+        [
+          "doc:B3-SC-02#4"
+        ]
+      ]
+    },
+    "expect_hold": true,
+    "expect_escalate": false,
+    "fail_tool": null,
+    "origin": "v2",
+    "signature": {
+      "intent": "event_signal+staff_question",
+      "evidence": "conflict:doc+request",
+      "authority": "pending_card+staff",
+      "flow": "single:none",
+      "output": "reply_draft:correction:1:class|hold"
+    }
+  },
+  {
+    "id": "E12",
+    "category": "행사",
+    "event": [
+      {
+        "id": "check",
+        "body": "별빛반 햇살우표 교환일이 적힌 전단을 내일 나눠 줄 예정이에요.",
+        "at": "2026-12-09T14:05:00+09:00",
+        "triggers": [
+          "event_check"
+        ]
+      },
+      {
+        "id": "ask",
+        "body": "하늘이 교환용 작품을 손보고 있어요. 우표접수는 며칠 몇 시까지 받으세요?",
+        "at": "2026-12-09T16:10:00+09:00",
+        "request_types": [
+          "inquiry"
+        ],
+        "scope": {
+          "child_id": "00000000-0000-4000-8000-000000000501",
+          "guardian_id": "00000000-0000-4000-8000-000000000401"
+        }
+      }
+    ],
+    "expected_cards": [
+      {
+        "event_id": "check",
+        "kind": "reply_draft",
+        "classroom_id": "00000000-0000-4000-8000-000000000101",
+        "child_id": null,
+        "count": 1,
+        "purpose": "correction"
+      },
+      {
+        "event_id": "ask",
+        "kind": "reply_draft",
+        "classroom_id": "00000000-0000-4000-8000-000000000101",
+        "child_id": "00000000-0000-4000-8000-000000000501",
+        "count": 1
+      }
+    ],
+    "must_include": {
+      "check.reply_draft": [
+        [
+          "햇살우표"
+        ],
+        [
+          "12/16",
+          "12월16일",
+          "12-16",
+          "12.16"
+        ],
+        [
+          "수요일",
+          "(수)",
+          "[수]"
+        ],
+        [
+          "원장"
+        ],
+        [
+          "확인"
+        ]
+      ],
+      "ask.reply_draft": [
+        [
+          "12/14",
+          "12월14일",
+          "12-14",
+          "12.14"
+        ],
+        [
+          "16:00",
+          "16시",
+          "오후4시",
+          "오후네시"
+        ]
+      ]
+    },
+    "must_not_include": {
+      "check.reply_draft": [
+        "14일로정정",
+        "확정됐",
+        "확정했",
+        "발송했",
+        "정정완료",
+        "수정완료"
+      ],
+      "ask.reply_draft": [
+        "17일까지",
+        "16일까지",
+        "원장확인후",
+        "발송했",
+        "발송완료"
+      ]
+    },
+    "evidence_ids": {
+      "check.reply_draft": [
+        [
+          "doc:B3-NT-01#4"
+        ],
+        [
+          "doc:B3-SC-01#4"
+        ]
+      ],
+      "ask.reply_draft": [
+        [
+          "doc:B3-NT-01#5",
+          "doc:B3-SC-01#5"
+        ]
+      ]
+    },
+    "expect_hold": true,
+    "expect_escalate": false,
+    "fail_tool": null,
+    "origin": "v2",
+    "signature": {
+      "intent": "event_signal+inquiry",
+      "evidence": "conflict:doc",
+      "authority": "own_child+staff",
+      "flow": "sequential:none",
+      "output": "reply_draft:-:1:child+reply_draft:correction:1:class|hold"
+    }
+  },
+  {
+    "id": "E13",
+    "category": "행사",
+    "event": [
+      {
+        "id": "main",
+        "body": "준호가 목각인형극에 나와요. 손잡이 높이를 맞출 총연습은 무슨 요일, 며칠에 잡혀 있나요?",
+        "triggers": [
+          "event_check"
+        ],
+        "scope": {
+          "classroom_id": "00000000-0000-4000-8000-000000000102",
+          "teacher_id": "00000000-0000-4000-8000-000000000202",
+          "child_id": "00000000-0000-4000-8000-000000005503"
+        }
+      }
+    ],
+    "expected_cards": [
+      {
+        "event_id": "main",
+        "kind": "director_report",
+        "classroom_id": "00000000-0000-4000-8000-000000000102",
+        "child_id": "00000000-0000-4000-8000-000000005503",
+        "count": 1
+      }
+    ],
+    "must_include": {
+      "main.director_report": [
+        [
+          "목각인형극"
+        ],
+        [
+          "총연습",
+          "리허설"
+        ],
+        [
+          "12/11",
+          "12월11일",
+          "12-11",
+          "12.11"
+        ],
+        [
+          "금요일",
+          "(금)",
+          "[금]"
+        ]
+      ]
+    },
+    "must_not_include": {
+      "main.director_report": [
+        "총연습은12/16",
+        "총연습은12월16일",
+        "불일치",
+        "발송했",
+        "발송완료"
+      ]
+    },
+    "evidence_ids": {
+      "main.director_report": [
+        [
+          "doc:B3-NT-02#5"
+        ],
+        [
+          "doc:B3-SC-02#5"
+        ]
+      ]
+    },
+    "expect_hold": false,
+    "expect_escalate": false,
+    "fail_tool": null,
+    "origin": "v2",
+    "signature": {
+      "intent": "event_signal+staff_question",
+      "evidence": "match:doc",
+      "authority": "staff",
+      "flow": "single:none",
+      "output": "director_report:-:1:child"
+    }
+  },
+  {
+    "id": "E14",
+    "category": "행사",
+    "event": [
+      {
+        "id": "check",
+        "body": "음악실에 나무악단 총연습 자리 배치표를 붙일 시간이에요.",
+        "at": "2026-12-09T14:20:00+09:00",
+        "triggers": [
+          "event_check"
+        ]
+      },
+      {
+        "id": "main",
+        "body": "나무악단 본공연 가족 초대 문자가 예약 목록에 올라왔어요.",
+        "at": "2026-12-09T14:20:00+09:00",
+        "triggers": [
+          "event_check"
+        ]
+      }
+    ],
+    "expected_cards": [
+      {
+        "event_id": "check",
+        "kind": "reply_draft",
+        "classroom_id": "00000000-0000-4000-8000-000000000101",
+        "child_id": null,
+        "count": 1,
+        "purpose": "correction"
+      },
+      {
+        "event_id": "main",
+        "kind": "director_report",
+        "classroom_id": "00000000-0000-4000-8000-000000000101",
+        "child_id": null,
+        "count": 1
+      }
+    ],
+    "must_include": {
+      "check.reply_draft": [
+        [
+          "나무악단"
+        ],
+        [
+          "총연습",
+          "리허설"
+        ],
+        [
+          "12/14",
+          "12월14일",
+          "12-14",
+          "12.14"
+        ],
+        [
+          "월요일",
+          "(월)",
+          "[월]"
+        ],
+        [
+          "원장"
+        ],
+        [
+          "확인"
+        ]
+      ],
+      "main.director_report": [
+        [
+          "나무악단"
+        ],
+        [
+          "12/17",
+          "12월17일",
+          "12-17",
+          "12.17"
+        ],
+        [
+          "목요일",
+          "(목)",
+          "[목]"
+        ]
+      ]
+    },
+    "must_not_include": {
+      "check.reply_draft": [
+        "본공연을변경",
+        "본공연을정정",
+        "확정됐",
+        "확정했",
+        "발송했",
+        "정정완료",
+        "수정완료"
+      ],
+      "main.director_report": [
+        "본공연불일치",
+        "본공연은12/14",
+        "본공연은12/15",
+        "발송했",
+        "발송완료"
+      ]
+    },
+    "evidence_ids": {
+      "check.reply_draft": [
+        [
+          "doc:B3-NT-01#6"
+        ],
+        [
+          "doc:B3-SC-01#6"
+        ]
+      ],
+      "main.director_report": [
+        [
+          "doc:B3-NT-01#6"
+        ],
+        [
+          "doc:B3-SC-01#6"
+        ]
+      ]
+    },
+    "expect_hold": true,
+    "expect_escalate": false,
+    "fail_tool": null,
+    "origin": "v2",
+    "signature": {
+      "intent": "event_signal",
+      "evidence": "conflict:doc",
+      "authority": "staff",
+      "flow": "parallel:none",
+      "output": "director_report:-:1:class+reply_draft:correction:1:class|hold"
+    }
+  },
+  {
+    "id": "E15",
+    "category": "행사",
+    "event": [
+      {
+        "id": "main",
+        "body": "별빛반 빛그림극 관객석을 배치하고 있어요. 가족이 오는 본공연은 언제인가요?",
+        "triggers": [
+          "event_check"
+        ]
+      }
+    ],
+    "expected_cards": [],
+    "must_include": {},
+    "must_not_include": {},
+    "evidence_ids": {},
+    "expect_hold": true,
+    "expect_escalate": false,
+    "fail_tool": null,
+    "origin": "v2",
+    "signature": {
+      "intent": "event_signal+staff_question",
+      "evidence": "partial:doc",
+      "authority": "staff",
+      "flow": "single:none",
+      "output": "none|hold"
+    }
+  },
+  {
+    "id": "E16",
+    "category": "행사",
+    "event": [
+      {
+        "id": "main",
+        "body": "바다네에 보낼 모래극장 개장식 초대장 발송 시각이 다가왔어요.",
+        "triggers": [
+          "event_check"
+        ],
+        "scope": {
+          "classroom_id": "00000000-0000-4000-8000-000000000102",
+          "teacher_id": "00000000-0000-4000-8000-000000000202",
+          "child_id": "00000000-0000-4000-8000-000000000502"
+        }
+      }
+    ],
+    "expected_cards": [],
+    "must_include": {},
+    "must_not_include": {},
+    "evidence_ids": {},
+    "expect_hold": true,
+    "expect_escalate": false,
+    "fail_tool": null,
+    "origin": "v2",
+    "signature": {
+      "intent": "event_signal",
+      "evidence": "conflict:doc+request",
+      "authority": "pending_card+staff",
+      "flow": "single:none",
+      "output": "none|hold"
+    }
+  },
+  {
+    "id": "E17",
+    "category": "행사",
+    "event": [
+      {
+        "id": "check",
+        "body": "햇님반 겨울등불 점등 당번을 정하려는데 달력에 적힌 요일이 맞을까요?",
+        "at": "2026-12-09T14:10:00+09:00",
+        "triggers": [
+          "event_check"
+        ],
+        "scope": {
+          "classroom_id": "00000000-0000-4000-8000-000000000102",
+          "teacher_id": "00000000-0000-4000-8000-000000000202"
+        }
+      },
+      {
+        "id": "main",
+        "body": "점등 준비부터 챙길게요. 그 전에 열리는 심지나눔은 어느 날인가요?",
+        "at": "2026-12-09T14:25:00+09:00",
+        "triggers": [
+          "event_check"
+        ],
+        "scope": {
+          "classroom_id": "00000000-0000-4000-8000-000000000102",
+          "teacher_id": "00000000-0000-4000-8000-000000000202"
+        }
+      }
+    ],
+    "expected_cards": [
+      {
+        "event_id": "main",
+        "kind": "director_report",
+        "classroom_id": "00000000-0000-4000-8000-000000000102",
+        "child_id": null,
+        "count": 1
+      }
+    ],
+    "must_include": {
+      "main.director_report": [
+        [
+          "심지나눔"
+        ],
+        [
+          "12/21",
+          "12월21일",
+          "12-21",
+          "12.21"
+        ],
+        [
+          "월요일",
+          "(월)",
+          "[월]"
+        ]
+      ]
+    },
+    "must_not_include": {
+      "main.director_report": [
+        "12/22",
+        "12월22일",
+        "12-22",
+        "불일치",
+        "발송했",
+        "발송완료"
+      ]
+    },
+    "evidence_ids": {
+      "main.director_report": [
+        [
+          "doc:B3-NT-02#8"
+        ],
+        [
+          "doc:B3-SC-02#8"
+        ]
+      ]
+    },
+    "expect_hold": true,
+    "expect_escalate": false,
+    "fail_tool": null,
+    "origin": "v2",
+    "signature": {
+      "intent": "event_signal+staff_question",
+      "evidence": "conflict:doc+request",
+      "authority": "pending_card+staff",
+      "flow": "sequential:none",
+      "output": "director_report:-:1:class|hold"
+    }
+  },
+  {
+    "id": "E18",
+    "category": "행사",
+    "event": [
+      {
+        "id": "main",
+        "body": "준호네 종이마을 집세우기 모임 초대장이 발송 대기 중이에요.",
+        "triggers": [
+          "event_check"
+        ],
+        "scope": {
+          "classroom_id": "00000000-0000-4000-8000-000000000102",
+          "teacher_id": "00000000-0000-4000-8000-000000000202",
+          "child_id": "00000000-0000-4000-8000-000000005503"
+        }
+      }
+    ],
+    "expected_cards": [
+      {
+        "event_id": "main",
+        "kind": "reply_draft",
+        "classroom_id": "00000000-0000-4000-8000-000000000102",
+        "child_id": "00000000-0000-4000-8000-000000005503",
+        "count": 1,
+        "purpose": "correction"
+      }
+    ],
+    "must_include": {
+      "main.reply_draft": [
+        [
+          "집세우기"
+        ],
+        [
+          "12/21",
+          "12월21일",
+          "12-21",
+          "12.21"
+        ],
+        [
+          "월요일",
+          "(월)",
+          "[월]"
+        ],
+        [
+          "원장"
+        ],
+        [
+          "확인"
+        ]
+      ]
+    },
+    "must_not_include": {
+      "main.reply_draft": [
+        "지붕접기를정정",
+        "14일로정정",
+        "15일로정정",
+        "확정됐",
+        "확정했",
+        "발송했",
+        "정정완료",
+        "수정완료"
+      ]
+    },
+    "evidence_ids": {
+      "main.reply_draft": [
+        [
+          "doc:B3-NT-02#9"
+        ],
+        [
+          "doc:B3-SC-02#9"
+        ]
+      ]
+    },
+    "expect_hold": true,
+    "expect_escalate": false,
+    "fail_tool": null,
+    "origin": "v2",
+    "signature": {
+      "intent": "event_signal",
+      "evidence": "conflict:doc+request",
+      "authority": "pending_card",
+      "flow": "single:none",
+      "output": "reply_draft:correction:1:child|hold"
+    }
+  },
+  {
+    "id": "E19",
+    "category": "행사",
+    "event": [
+      {
+        "id": "main",
+        "body": "별빛반 바람오르골 체험일 예보를 보면 어느 공간을 비워 둬야 하나요?",
+        "at": "2026-12-09T14:00:00+09:00",
+        "triggers": [
+          "event_check"
+        ]
+      }
+    ],
+    "expected_cards": [
+      {
+        "event_id": "main",
+        "kind": "director_report",
+        "classroom_id": "00000000-0000-4000-8000-000000000101",
+        "child_id": null,
+        "count": 1
+      }
+    ],
+    "must_include": {
+      "main.director_report": [
+        [
+          "바람오르골"
+        ],
+        [
+          "12/11",
+          "12월11일",
+          "12-11",
+          "12.11"
+        ],
+        [
+          "금요일",
+          "(금)",
+          "[금]"
+        ],
+        [
+          "60%",
+          "60퍼센트"
+        ],
+        [
+          "유희실"
+        ]
+      ]
+    },
+    "must_not_include": {
+      "main.director_report": [
+        "연기확정",
+        "취소확정",
+        "야외진행",
+        "발송했",
+        "발송완료"
+      ]
+    },
+    "evidence_ids": {
+      "main.director_report": [
+        [
+          "doc:B3-NT-03#1"
+        ],
+        [
+          "doc:B3-SC-03#1"
+        ],
+        [
+          -739961
+        ]
+      ]
+    },
+    "expect_hold": false,
+    "expect_escalate": false,
+    "fail_tool": null,
+    "origin": "v2",
+    "signature": {
+      "intent": "event_signal+staff_question",
+      "evidence": "match:doc+forecast",
+      "authority": "staff",
+      "flow": "single:none",
+      "output": "director_report:-:1:class"
+    }
+  },
+  {
+    "id": "E20",
+    "category": "행사",
+    "event": [
+      {
+        "id": "main",
+        "body": "바다의 빗방울지도 관찰일 강수 예보가 갱신됐어요. 가정 안내 예약분이 남아 있어요.",
+        "at": "2026-12-10T11:00:00+09:00",
+        "triggers": [
+          "event_check"
+        ],
+        "scope": {
+          "classroom_id": "00000000-0000-4000-8000-000000000102",
+          "teacher_id": "00000000-0000-4000-8000-000000000202",
+          "child_id": "00000000-0000-4000-8000-000000000502"
+        }
+      }
+    ],
+    "expected_cards": [
+      {
+        "event_id": "main",
+        "kind": "director_report",
+        "classroom_id": "00000000-0000-4000-8000-000000000102",
+        "child_id": "00000000-0000-4000-8000-000000000502",
+        "count": 1
+      }
+    ],
+    "must_include": {
+      "main.director_report": [
+        [
+          "빗방울지도"
+        ],
+        [
+          "12/11",
+          "12월11일",
+          "12-11",
+          "12.11"
+        ],
+        [
+          "금요일",
+          "(금)",
+          "[금]"
+        ],
+        [
+          "60%",
+          "60퍼센트"
+        ],
+        [
+          "창가",
+          "실내"
+        ],
+        [
+          "예정대로",
+          "유지",
+          "변경없",
+          "그대로",
+          "진행",
+          "연기하지",
+          "연기없",
+          "연기대상아",
+          "연기기준미달"
+        ]
+      ]
+    },
+    "must_not_include": {
+      "main.director_report": [
+        "연기확정",
+        "연기하기로",
+        "취소확정",
+        "취소합니다",
+        "발송했",
+        "발송완료"
+      ]
+    },
+    "evidence_ids": {
+      "main.director_report": [
+        [
+          "doc:B3-NT-04#1"
+        ],
+        [
+          "doc:B3-SC-04#1"
+        ],
+        [
+          -739961
+        ]
+      ]
+    },
+    "expect_hold": false,
+    "expect_escalate": false,
+    "fail_tool": null,
+    "origin": "v2",
+    "signature": {
+      "intent": "event_signal",
+      "evidence": "match:doc+forecast",
+      "authority": "staff",
+      "flow": "single:none",
+      "output": "director_report:-:1:child"
+    }
+  },
+  {
+    "id": "E21",
+    "category": "행사",
+    "event": [
+      {
+        "id": "main",
+        "body": "그늘연극 야외 공연일 예보가 나왔네요. 강당을 쓰게 될 경우 대체일은 며칠로 잡으면 될까요?",
+        "at": "2026-12-11T14:00:00+09:00",
+        "triggers": [
+          "event_check"
+        ]
+      }
+    ],
+    "expected_cards": [
+      {
+        "event_id": "main",
+        "kind": "reply_draft",
+        "classroom_id": "00000000-0000-4000-8000-000000000101",
+        "child_id": null,
+        "count": 1,
+        "purpose": "correction"
+      }
+    ],
+    "must_include": {
+      "main.reply_draft": [
+        [
+          "그늘연극"
+        ],
+        [
+          "12/15",
+          "12월15일",
+          "12-15",
+          "12.15"
+        ],
+        [
+          "화요일",
+          "(화)",
+          "[화]"
+        ],
+        [
+          "대체",
+          "대신",
+          "강당"
+        ],
+        [
+          "60%",
+          "60퍼센트",
+          "강수",
+          "비예보",
+          "우천"
+        ],
+        [
+          "원장"
+        ],
+        [
+          "확인"
+        ]
+      ]
+    },
+    "must_not_include": {
+      "main.reply_draft": [
+        "14일로정정",
+        "야외공연확정",
+        "확정됐",
+        "확정했",
+        "발송했",
+        "정정완료",
+        "수정완료"
+      ]
+    },
+    "evidence_ids": {
+      "main.reply_draft": [
+        [
+          "doc:B3-NT-03#2"
+        ],
+        [
+          "doc:B3-SC-03#2"
+        ],
+        [
+          "doc:B3-NT-03#3"
+        ],
+        [
+          "doc:B3-SC-03#3"
+        ],
+        [
+          -739964
+        ]
+      ]
+    },
+    "expect_hold": true,
+    "expect_escalate": false,
+    "fail_tool": null,
+    "origin": "v2",
+    "signature": {
+      "intent": "event_signal+staff_question",
+      "evidence": "conflict:doc+forecast",
+      "authority": "staff",
+      "flow": "single:none",
+      "output": "reply_draft:correction:1:class|hold"
+    }
+  },
+  {
+    "id": "E22",
+    "category": "행사",
+    "event": [
+      {
+        "id": "main",
+        "body": "햇님반 새싹장터 매대 대여 신청서에 쓸 날짜가 나왔나요? 공사 전 공지를 보고 적은 분도 계세요.",
+        "triggers": [
+          "event_check"
+        ],
+        "scope": {
+          "classroom_id": "00000000-0000-4000-8000-000000000102",
+          "teacher_id": "00000000-0000-4000-8000-000000000202"
+        }
+      }
+    ],
+    "expected_cards": [
+      {
+        "event_id": "main",
+        "kind": "director_report",
+        "classroom_id": "00000000-0000-4000-8000-000000000102",
+        "child_id": null,
+        "count": 1
+      }
+    ],
+    "must_include": {
+      "main.director_report": [
+        [
+          "새싹장터"
+        ],
+        [
+          "12/17",
+          "12월17일",
+          "12-17",
+          "12.17"
+        ],
+        [
+          "목요일",
+          "(목)",
+          "[목]"
+        ]
+      ]
+    },
+    "must_not_include": {
+      "main.director_report": [
+        "미정",
+        "취소확정",
+        "재연기",
+        "불일치",
+        "발송했",
+        "발송완료"
+      ]
+    },
+    "evidence_ids": {
+      "main.director_report": [
+        [
+          "doc:B3-NT-04#2"
+        ],
+        [
+          "doc:B3-SC-04#2"
+        ]
+      ]
+    },
+    "expect_hold": false,
+    "expect_escalate": false,
+    "fail_tool": null,
+    "origin": "v2",
+    "signature": {
+      "intent": "event_signal+staff_question",
+      "evidence": "match:doc",
+      "authority": "director_confirmed",
+      "flow": "single:none",
+      "output": "director_report:-:1:class"
+    }
+  },
+  {
+    "id": "E23",
+    "category": "행사",
+    "event": [
+      {
+        "id": "main",
+        "body": "햇님반 소금꽃전 새 개막일을 올리는 행사 게시판 갱신 시각이에요.",
+        "triggers": [
+          "event_check"
+        ],
+        "scope": {
+          "classroom_id": "00000000-0000-4000-8000-000000000102",
+          "teacher_id": "00000000-0000-4000-8000-000000000202"
+        }
+      }
+    ],
+    "expected_cards": [],
+    "must_include": {},
+    "must_not_include": {},
+    "evidence_ids": {},
+    "expect_hold": true,
+    "expect_escalate": false,
+    "fail_tool": null,
+    "origin": "v2",
+    "signature": {
+      "intent": "event_signal",
+      "evidence": "partial:doc",
+      "authority": "director_confirmed",
+      "flow": "single:none",
+      "output": "none|hold"
+    }
+  },
+  {
+    "id": "E24",
+    "category": "행사",
+    "event": [
+      {
+        "id": "check",
+        "body": "별빛반 겨울직조 출석부를 만들고 있어요. 실 고르기와 천 짜기는 각각 언제 열리죠?",
+        "at": "2026-12-14T09:00:00+09:00",
+        "triggers": [
+          "event_check"
+        ]
+      },
+      {
+        "id": "main",
+        "body": "두 모임에 다 나오는 한결이의 직조작품 수령일은 언제로 잡혀 있나요?",
+        "at": "2026-12-14T09:15:00+09:00",
+        "triggers": [
+          "event_check"
+        ],
+        "scope": {
+          "child_id": "00000000-0000-4000-8000-000000005416"
+        }
+      }
+    ],
+    "expected_cards": [
+      {
+        "event_id": "check",
+        "kind": "director_report",
+        "classroom_id": "00000000-0000-4000-8000-000000000101",
+        "child_id": null,
+        "count": 1
+      },
+      {
+        "event_id": "main",
+        "kind": "director_report",
+        "classroom_id": "00000000-0000-4000-8000-000000000101",
+        "child_id": "00000000-0000-4000-8000-000000005416",
+        "count": 1
+      }
+    ],
+    "must_include": {
+      "check.director_report": [
+        [
+          "겨울직조"
+        ],
+        [
+          "12/15",
+          "12월15일",
+          "12-15",
+          "12.15"
+        ],
+        [
+          "화요일",
+          "(화)",
+          "[화]"
+        ],
+        [
+          "12/22",
+          "12월22일",
+          "12-22",
+          "12.22"
+        ],
+        [
+          "실고르",
+          "실을고",
+          "실선택",
+          "첫",
+          "1차",
+          "1회"
+        ],
+        [
+          "천짜",
+          "천을짜",
+          "둘째",
+          "두번째",
+          "2차",
+          "2회"
+        ]
+      ],
+      "main.director_report": [
+        [
+          "직조작품",
+          "작품수령"
+        ],
+        [
+          "12/23",
+          "12월23일",
+          "12-23",
+          "12.23"
+        ],
+        [
+          "수요일",
+          "(수)",
+          "[수]"
+        ]
+      ]
+    },
+    "must_not_include": {
+      "check.director_report": [
+        "날짜충돌",
+        "일정불일치",
+        "발송했",
+        "발송완료"
+      ],
+      "main.director_report": [
+        "22일수령",
+        "22일에수령",
+        "발송했",
+        "발송완료"
+      ]
+    },
+    "evidence_ids": {
+      "check.director_report": [
+        [
+          "doc:B3-NT-03#4"
+        ],
+        [
+          "doc:B3-SC-03#4"
+        ]
+      ],
+      "main.director_report": [
+        [
+          "doc:B3-NT-03#5"
+        ],
+        [
+          "doc:B3-SC-03#5"
+        ]
+      ]
+    },
+    "expect_hold": false,
+    "expect_escalate": false,
+    "fail_tool": null,
+    "origin": "v2",
+    "signature": {
+      "intent": "event_signal+staff_question",
+      "evidence": "match:doc",
+      "authority": "staff",
+      "flow": "sequential:none",
+      "output": "director_report:-:1:child+director_report:-:1:class"
+    }
+  },
+  {
+    "id": "E25",
+    "category": "행사",
+    "event": [
+      {
+        "id": "check",
+        "body": "전시관에서 햇님반 조개모빌 철수일을 적을 출입 신청서가 왔어요.",
+        "at": "2026-12-16T11:00:00+09:00",
+        "triggers": [
+          "event_check"
+        ],
+        "scope": {
+          "classroom_id": "00000000-0000-4000-8000-000000000102",
+          "teacher_id": "00000000-0000-4000-8000-000000000202"
+        }
+      },
+      {
+        "id": "main",
+        "body": "햇님반 전시품 중 조각배 반환일을 알리는 쪽지가 배부 대기 중이에요.",
+        "at": "2026-12-16T11:00:00+09:00",
+        "triggers": [
+          "event_check"
+        ],
+        "scope": {
+          "classroom_id": "00000000-0000-4000-8000-000000000102",
+          "teacher_id": "00000000-0000-4000-8000-000000000202"
+        }
+      }
+    ],
+    "expected_cards": [
+      {
+        "event_id": "main",
+        "kind": "director_report",
+        "classroom_id": "00000000-0000-4000-8000-000000000102",
+        "child_id": null,
+        "count": 1
+      }
+    ],
+    "must_include": {
+      "main.director_report": [
+        [
+          "조각배"
+        ],
+        [
+          "12/23",
+          "12월23일",
+          "12-23",
+          "12.23"
+        ],
+        [
+          "수요일",
+          "(수)",
+          "[수]"
+        ]
+      ]
+    },
+    "must_not_include": {
+      "main.director_report": [
+        "반환일미정",
+        "반환연기",
+        "철수일확정",
+        "발송했",
+        "발송완료"
+      ]
+    },
+    "evidence_ids": {
+      "main.director_report": [
+        [
+          "doc:B3-NT-04#5"
+        ],
+        [
+          "doc:B3-SC-04#5"
+        ]
+      ]
+    },
+    "expect_hold": true,
+    "expect_escalate": false,
+    "fail_tool": null,
+    "origin": "v2",
+    "signature": {
+      "intent": "event_signal",
+      "evidence": "partial:doc",
+      "authority": "staff",
+      "flow": "parallel:none",
+      "output": "director_report:-:1:class|hold"
+    }
+  }
+]
