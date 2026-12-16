@@ -171,15 +171,6 @@ def _one(conn, user, review_id, lock=False):
     return dict(row)
 
 
-def _recheck(conn, item):
-    # shortcut: 03에 닫힌 항목 재전달 명령이 생기면 이 갱신을 위임한다. 기존 선점 번호는 폐기한다.
-    if not conn.scalar(text("""
-        UPDATE agent_dispatch SET status='open',attempt=attempt+1,updated_at=clock_timestamp()
-        WHERE org_id=:org_id AND id=:id AND status<>'open' AND lease_until IS NULL RETURNING id
-    """), item):
-        raise ApiError(409, "INVALID_TRANSITION")
-
-
 def decide(user, review_id, body):
     with transaction() as conn:
         initial = _one(conn, user, review_id)
@@ -205,7 +196,8 @@ def decide(user, review_id, body):
             except PermissionError:
                 raise ApiError(404, "NOT_FOUND") from None
         elif body.action == "recheck":
-            _recheck(conn, item)
+            if not store.reopen_dispatch(conn, user.org_id, item["id"]):
+                raise ApiError(409, "INVALID_TRANSITION")
         elif can_release_risk(user, row):
             store.release_hold(conn, user.org_id, UUID(row["holds"]["H6"]["id"]), user.id)
         result = ReviewResult(id=review_id, version=body.version+1, action=body.action, followup_request_id=linked)
