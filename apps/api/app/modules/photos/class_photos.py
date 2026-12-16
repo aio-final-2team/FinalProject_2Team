@@ -116,10 +116,24 @@ def run(photo_id):
 
 def pending():
     """주기 점검이 다시 보낼 사진. 방금 올린 사진은 첫 전달이 맡고(5분), 하루 넘게 실패한 사진은 더 보내지 않아요."""
-    with transaction() as connection:
-        return list(connection.scalars(text("""SELECT id FROM class_photos WHERE status='processing'
+    limit = 100
+    query = text("""SELECT id,org_id,classroom_id,uploaded_by FROM class_photos WHERE status='processing'
             AND created_at < now() - interval '5 minutes' AND created_at > now() - interval '1 day'
-            ORDER BY created_at LIMIT 100""")))
+            ORDER BY created_at""").execution_options(yield_per=limit)
+    checks, ids = {}, []
+    with transaction() as connection, connection.execute(query) as rows:
+        for photo in rows.mappings():
+            # shortcut: 배정 일괄 조회가 생기면 사진별 시작 경로 확인을 대체한다.
+            if _active(connection, photo["id"]):
+                org = photo["org_id"]
+                if org not in checks:
+                    _, _, checks[org] = ports.consent(connection, org)
+                if not checks[org](photo).ai_allowed:
+                    continue
+            ids.append(photo["id"])
+            if len(ids) == limit:
+                break
+    return ids
 
 
 def day(user, classroom_id, taken_on):
