@@ -173,7 +173,13 @@ def choices(user, request_id, body):
             SELECT * FROM consultation_slots WHERE card_id=:id AND status IN ('proposed','chosen_by_parent')
             ORDER BY round,rank FOR NO KEY UPDATE
         """), {"id": card["id"]}).mappings().all()
-        if body.none_fit:
+        # 접수 잠금 안에서 같은 카드의 직전 희망을 대조해 동시 재전송도 한 번만 반영한다.
+        if is_a and body.none_fit and body.preferred_times == connection.scalar(text("""
+            SELECT detail->>'preferred_times' FROM events
+            WHERE request_id=:id AND card_id=:card ORDER BY id DESC LIMIT 1
+        """), dict(id=request_id, card=card["id"])):
+            slots = [dict(id=row["id"], status=row["status"]) for row in slots]
+        elif body.none_fit:
             teacher = card["assignee_id"]
             if is_a:
                 candidates = _slot_candidates(connection, req, teacher, now, preference)

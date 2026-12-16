@@ -215,3 +215,21 @@ def test_a_held_reassignment_allows_reselection_after_resume(db_client, seeded_d
     assert slot not in [s["id"] for s in candidates]
     chosen = db_client.post(url + "/slot-choices", headers=parent, json=dict(slot_ids=[candidates[0]["id"]]))
     assert chosen.status_code == 200, chosen.text
+
+
+def test_a_repeat_preference_preserves_proposal_and_event(db_client, seeded_db):
+    url, cid, _ = prepare_consultation(db_client, seeded_db)
+
+    def propose(preferred):
+        result = db_client.post(url + "/slot-choices", headers=auth(seed.PARENT),
+                                json=dict(none_fit=True, preferred_times=preferred))
+        assert result.status_code == 200, result.text
+        return result.json()["slots"]
+
+    first = propose("[TEST] 오후")
+    assert first and propose("[TEST] 오후") == first
+    with seeded_db.connect() as conn:
+        assert conn.scalar(text("""
+            SELECT count(*) FROM events WHERE card_id=:id AND action='info_requested' AND detail ? 'preferred_times'
+        """), dict(id=cid)) == 1
+    assert propose("[TEST] 오전") != first
