@@ -1,5 +1,7 @@
 """[TEST] 반 이동과 경로 전환이 마감·답장·사진 복구에 미치는 영향."""
 
+from unittest.mock import Mock
+
 from sqlalchemy import text
 
 from app.core import class_photos as rules, media, users
@@ -12,15 +14,23 @@ from tests.integration.db.test_pr2fix_b import DAY, analyze, design, revoke, tea
 
 
 def test_day_close_ready_count_after_transfer(teacher, monkeypatch, seeded_db):
-    for _ in range(2):
-        analyze(monkeypatch, teacher, upload(teacher), seed.CHILD)
+    photo_ids = [upload(teacher) for _ in range(2)]
+    for photo_id in photo_ids:
+        analyze(monkeypatch, teacher, photo_id, seed.CHILD)
     box = DayCloseToolbox(teacher, seed.CLASS_STAR, DAY, None)
     assert box.snapshot()["ready_count"] == 2
     with seeded_db.begin() as conn:
         conn.execute(text("UPDATE children SET classroom_id=:room WHERE id=:child"),
                      dict(room=seed.CLASS_SUN, child=seed.CHILD))
-    assert box.snapshot()["ready_count"] == 2
-    assert not box._ready_photo_ids()
+    suggest = Mock(return_value={"activities": []})
+    monkeypatch.setattr(notes, "suggest_activities", suggest)
+    ready = box._ready_photo_ids()
+    result = box.call("suggest_activities")
+    assert box.snapshot()["ready_count"] == len(ready) == 2, result
+    assert ready == photo_ids
+    assert result["ok"], result
+    suggest.assert_called_once()
+    assert suggest.call_args.args[2].photo_ids == ready
     design(monkeypatch, "a")
     assert box.snapshot()["ready_count"] == 0
     assert not box._ready_photo_ids()
