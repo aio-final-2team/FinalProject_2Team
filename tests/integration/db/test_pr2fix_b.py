@@ -90,3 +90,30 @@ def test_legacy_processing_cover_requires_sent_note_for_this_family(teacher, mon
     assert class_photos.file(parent, pid)["id"] == pid
     with pytest.raises(ApiError, match="NOT_FOUND"):
         class_photos.file(users.get_user(seed.PARENT_OTHER), pid)
+
+
+@pytest.mark.parametrize("retry", [False, True])
+def test_legacy_cover_survives_switch_to_a(teacher, monkeypatch, retry):
+    pid = upload(teacher)
+    key, body = draft_cover(teacher, monkeypatch, pid)
+    design(monkeypatch, "a")
+    if retry:
+        result, created = notes.draft(teacher, body, None)
+        assert not created and result["input_id"] == key
+    else:
+        with transaction() as conn:
+            cover, = notes.photos_by_input(conn, seed.ORG, [key])[key]
+            assert cover["photo_id"] == pid
+
+
+def test_a_cover_still_excludes_processing_after_switch_to_legacy(teacher, monkeypatch):
+    design(monkeypatch, "a")
+    pid = upload(teacher)
+    analyze(monkeypatch, teacher, pid, seed.CHILD)
+    key, body = draft_cover(teacher, monkeypatch, pid)
+    design(monkeypatch, "legacy")
+    with transaction() as conn:
+        conn.execute(text("UPDATE class_photos SET status='processing' WHERE id=:pid"), dict(pid=pid))
+        assert notes.photos_by_input(conn, seed.ORG, [key])[key] == []
+    with pytest.raises(ApiError, match="VALIDATION_FAILED"):
+        notes.draft(teacher, body, None)

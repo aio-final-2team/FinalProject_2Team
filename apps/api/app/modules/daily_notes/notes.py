@@ -191,9 +191,6 @@ def draft(user, body, background_tasks):
             if memo.child_id not in child_ids:
                 raise ApiError(422, "VALIDATION_FAILED", child_id=memo.child_id)
         covers = cover_photo_ids(body.activity_items)
-        photos = photos_port.cover_photos(connection, user.org_id, covers, lock=True,
-                                         processing=config.settings.agent_design == "legacy")
-        validate_covers(covers, photos, user.org_id, body.classroom_id, body.note_date)
         values = {"org": user.org_id, "class": body.classroom_id, "date": body.note_date,
                   "activities": body.activities, "supplies": body.supplies, "author": user.id,
                   "items": json.dumps([item.model_dump(mode="json") for item in body.activity_items]),
@@ -205,7 +202,14 @@ def draft(user, body, background_tasks):
             ON CONFLICT (classroom_id, note_date) DO NOTHING RETURNING *
         """), values).mappings().one_or_none()
         created = entry is not None
-        if created and config.settings.agent_design == "a":
+        if not created:
+            entry = connection.execute(text("""
+                SELECT * FROM daily_note_inputs WHERE org_id=:org AND classroom_id=:class AND note_date=:date
+            """), values).mappings().one()
+        active = config.settings.agent_design == "a" if created else review.active(connection, entry["id"])
+        photos = photos_port.cover_photos(connection, user.org_id, covers, lock=True, processing=not active)
+        validate_covers(covers, photos, user.org_id, body.classroom_id, body.note_date)
+        if created and active:
             review.create_batch(connection, entry)
         elif created:
             connection.execute(text("""
@@ -213,10 +217,6 @@ def draft(user, body, background_tasks):
                 VALUES (:org, 'daily_note_batch', :input, 'daily_note', 'pending', :author,
                         '{"summary": "반 알림장 확인"}', :due)
             """), {**values, "input": entry["id"], "due": due_at(datetime.now(KST), kind="daily_note")})
-        else:
-            entry = connection.execute(text("""
-                SELECT * FROM daily_note_inputs WHERE org_id=:org AND classroom_id=:class AND note_date=:date
-            """), values).mappings().one()
     if created:
         dispatch("daily_note", entry["id"], background_tasks)
     return draft_view(entry), created
@@ -227,9 +227,14 @@ def photos_by_input(connection, org_id, input_ids):
         WHERE org_id=:org AND id=ANY(:ids)"""), {"org": org_id, "ids": input_ids}).mappings().all()
     covers = list({item["cover_photo_id"] for entry in entries for item in entry["activity_items"]
                    if item.get("cover_photo_id")})
-    photos = photos_port.cover_photos(connection, org_id, covers, processing=config.settings.agent_design == "legacy")
-    return {entry["id"]: note_activities.note_photos(entry["activity_items"], photos, org_id,
-                                                   entry["classroom_id"], entry["note_date"]) for entry in entries}
+    photos = photos_port.cover_photos(connection, org_id, covers)
+    finished = [p for p in photos if p["status"] != "processing"]
+    result = {}
+    for entry in entries:
+        active = len(finished) != len(photos) and review.active(connection, entry["id"])
+        result[entry["id"]] = note_activities.note_photos(
+            entry["activity_items"], finished if active else photos, org_id, entry["classroom_id"], entry["note_date"])
+    return result
 
 
 def _note_requests(conn, user, items):
