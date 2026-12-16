@@ -319,7 +319,7 @@ def main():
     parser.add_argument("--output", type=Path, help="새 JSONL 파일에 기록해요.")
     parser.add_argument("--jobs", type=int, choices=range(1, 5))
     parser.add_argument("--max-api-calls", type=int, default=3000)
-    parser.add_argument("--backend", choices=("shared", "own"), default="shared",
+    parser.add_argument("--backend", choices=("shared", "own", *getattr(load_designs, "extra_backends", ())), default="shared",
                         help="shared=기존 뒷단 위 배정표, own=설계마다 따로 짠 뒷단")
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--live", action="store_true")
