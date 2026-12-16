@@ -164,7 +164,9 @@ def draft_daily_notes(payload: dict, writer: JsonModel | None = None, checker: J
 
 
 def common_lines(payload: dict) -> dict:
-    lines = {"day": {"key": "day", "label": "오늘 하루", "value": payload["activities"], "source": {"type": "teacher_input"}}}
+    lines = {}
+    if (payload["activities"] or "").strip():  # 내부 마감에는 아이 관찰·돌봄만 있을 수 있다.
+        lines["day"] = {"key": "day", "label": "오늘 하루", "value": payload["activities"], "source": {"type": "teacher_input"}}
     if (payload.get("supplies") or "").strip() not in NO_SUPPLIES:
         lines["supplies"] = {"key": "supplies", "label": "준비물", "value": payload["supplies"],
                              "source": {"type": "teacher_input"}}
@@ -536,7 +538,7 @@ def unique(found: list[dict]) -> list[dict]:
 
 def result(child, common, own, found, trace=None, end="done", handoff_reason=None) -> dict:
     """handoff일 때만 인계 이유를 돌려준다. 현재 백엔드는 trace·end·handoff_reason을 저장하지 않는다."""
-    items = [common["day"], *own, *(common[k] for k in ("supplies", "meal") if k in common)]
+    items = ([common["day"]] if "day" in common else []) + own + [common[k] for k in ("supplies", "meal") if k in common]
     checks = [{"id": f"c{n}", **f} for n, f in enumerate(found, start=1)]
     output = {"child_id": child["child_id"], "content": {"items": items}, "open_checks": checks,
               "end": end, "trace": (trace or []) + [{"step": "end", "result": end}]}
