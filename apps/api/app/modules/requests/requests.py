@@ -427,6 +427,10 @@ def parent_message(connection, user, request_id, body):
                    care_message=True, message_id=msg["id"], version=version)
         from app.modules.daily_notes.notes import care_changed
         care_changed(connection, req, "care_message")
+    elif is_a and req["status"] == "escalated":
+        # 새 판의 보고 여부는 재분류로 정하고, 추가 글 알림은 새 카드가 생길 때 보낸다.
+        set_status(connection, req, "received", action="message_added", actor_type="user", actor_id=user.id,
+                   message_id=msg["id"])
     else:
         record(connection, req, "message_added", actor_type="user", actor_id=user.id, message_id=msg["id"])
     if is_a:
