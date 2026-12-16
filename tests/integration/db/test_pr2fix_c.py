@@ -67,3 +67,23 @@ def test_a_send_closes_all_batch_reviews(db_client, teacher, seeded_db, design_a
             SELECT c.status,r.status,count(*) FROM agent_reviews r JOIN cards c ON c.id=r.card_id
             WHERE c.subject_id=:key AND r.kind='daily_note' GROUP BY c.status,r.status
         """), dict(key=key)).all() == [("done", "done", 40)]
+
+
+def test_a_send_releases_only_current_supplies_hold(db_client, teacher, seeded_db, design_a):
+    key = draft(db_client, teacher, supplies="내일 별빛축제 수건").json()["input_id"]
+    regenerate(db_client, teacher, key)
+
+    def holds():
+        with seeded_db.connect() as conn:
+            return conn.execute(text("""
+                SELECT d.input_version,d.status,h.code,h.released_at IS NOT NULL,h.released_by
+                FROM agent_dispatch d JOIN agent_holds h ON h.dispatch_id=d.id
+                WHERE d.incident_id=:key ORDER BY d.input_version
+            """), dict(key=key)).all()
+
+    assert db_client.post(BASE + "/daily-notes/send", headers=teacher, json=batch()).status_code == 409
+    previous = (1, "held", "H3", False, None)
+    assert holds() == [previous, (2, "held", "H3", False, None)]
+    listed = confirm_and_send(db_client, teacher)
+    assert all(any(c["item_key"] == "supplies" for c in n["open_checks"]) for n in listed)
+    assert holds() == [previous, (2, "done", "H3", True, seed.TEACHER)]

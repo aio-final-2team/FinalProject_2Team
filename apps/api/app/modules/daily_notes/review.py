@@ -72,6 +72,18 @@ def batch(conn, input_id):
     return card
 
 
+def release_supplies(conn, user, input_id):
+    version = run_state(conn, input_id)["input_version"]
+    holds = conn.scalars(text("""
+        SELECT h.id FROM agent_dispatch d JOIN agent_holds h ON (h.org_id,h.dispatch_id)=(d.org_id,d.id)
+        WHERE d.org_id=:org AND d.incident_id=:input AND d.input_version=:version
+          AND d.source_kind='daily_note' AND d.work_type='daily_note'
+          AND h.code IN (:date, :gap) AND h.released_at IS NULL ORDER BY d.id,h.id
+    """), dict(org=user.org_id, input=input_id, version=version, date=HoldCode.DATE_CONFLICT, gap=HoldCode.ANSWER_GAP))
+    for hold_id in holds:
+        store.release_hold(conn, user.org_id, hold_id, user.id)
+
+
 def update_batch(conn, card, **fields):
     draft = {**card["draft"], **fields}
     commands.update_card(conn, card["org_id"], card["id"], card["version"], {"draft": draft})

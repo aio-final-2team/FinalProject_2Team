@@ -496,6 +496,7 @@ def send(user, body):
             if review.active(connection, entry["id"]):
                 from app.modules.cards.cards import touch
 
+                review.release_supplies(connection, user, entry["id"])
                 card = review.batch(connection, entry["id"])
                 if card["status"] != "done":
                     touch(connection, card, "done")
