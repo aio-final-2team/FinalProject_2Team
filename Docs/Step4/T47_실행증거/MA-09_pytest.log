@@ -1,0 +1,26 @@
+실행 날짜: 2026-12-14
+커밋: 68cc1b65
+명령: PYTHONPATH=apps/api:. <venv>/bin/python -m pytest -v -rA tests/unit/test_t55_scope_kind.py::test_normal_or_safety_questions_are_not_scope_rejections
+
+============================= test session starts ==============================
+platform darwin -- Python 3.12.7, pytest-9.2.0, pluggy-1.7.0 -- <venv>/bin/python
+cachedir: .pytest_cache
+rootdir: <repo>
+configfile: pyproject.toml
+plugins: langsmith-0.16.12, anyio-4.16.0
+collecting ... collected 5 items
+
+tests/unit/test_t55_scope_kind.py::test_normal_or_safety_questions_are_not_scope_rejections[\uc6b0\ub9ac \uc544\uc774 \uae09\uc2dd \uc2dd\ub2e8 \uc54c\ub824\uc8fc\uc138\uc694] PASSED [ 20%]
+tests/unit/test_t55_scope_kind.py::test_normal_or_safety_questions_are_not_scope_rejections[\uc6d0\ube44 \uacb0\uc81c\uc77c\uc740 \uc5b8\uc81c\uc608\uc694?] PASSED [ 40%]
+tests/unit/test_t55_scope_kind.py::test_normal_or_safety_questions_are_not_scope_rejections[\ub2f4\uc784 \uc120\uc0dd\ub2d8\uacfc \uc0c1\ub2f4\ud558\uace0 \uc2f6\uc5b4\uc694] PASSED [ 60%]
+tests/unit/test_t55_scope_kind.py::test_normal_or_safety_questions_are_not_scope_rejections[\uc6b0\ub9ac \uc544\uc774 \uc5f0\ub77d\ucc98 \ubcc0\uacbd \ubc29\ubc95 \uc54c\ub824\uc8fc\uc138\uc694] PASSED [ 80%]
+tests/unit/test_t55_scope_kind.py::test_normal_or_safety_questions_are_not_scope_rejections[\uce5c\uad6c\uc640 \ub2e4\ud230 \uc6b0\ub9ac \uc544\uc774\uac00 \ub2e4\ucce4\uc5b4\uc694] PASSED [100%]
+
+==================================== PASSES ====================================
+=========================== short test summary info ============================
+PASSED tests/unit/test_t55_scope_kind.py::test_normal_or_safety_questions_are_not_scope_rejections[\uc6b0\ub9ac \uc544\uc774 \uae09\uc2dd \uc2dd\ub2e8 \uc54c\ub824\uc8fc\uc138\uc694]
+PASSED tests/unit/test_t55_scope_kind.py::test_normal_or_safety_questions_are_not_scope_rejections[\uc6d0\ube44 \uacb0\uc81c\uc77c\uc740 \uc5b8\uc81c\uc608\uc694?]
+PASSED tests/unit/test_t55_scope_kind.py::test_normal_or_safety_questions_are_not_scope_rejections[\ub2f4\uc784 \uc120\uc0dd\ub2d8\uacfc \uc0c1\ub2f4\ud558\uace0 \uc2f6\uc5b4\uc694]
+PASSED tests/unit/test_t55_scope_kind.py::test_normal_or_safety_questions_are_not_scope_rejections[\uc6b0\ub9ac \uc544\uc774 \uc5f0\ub77d\ucc98 \ubcc0\uacbd \ubc29\ubc95 \uc54c\ub824\uc8fc\uc138\uc694]
+PASSED tests/unit/test_t55_scope_kind.py::test_normal_or_safety_questions_are_not_scope_rejections[\uce5c\uad6c\uc640 \ub2e4\ud230 \uc6b0\ub9ac \uc544\uc774\uac00 \ub2e4\ucce4\uc5b4\uc694]
+============================== 5 passed in 0.02s ===============================

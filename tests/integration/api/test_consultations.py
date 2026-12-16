@@ -870,6 +870,45 @@ def test_recording_requires_current_consent(audio_context, client, teacher, cons
     assert not list(audio_context.root.rglob("*.*"))
 
 
+@pytest.mark.parametrize("old_item", ["child_info", "ai_processing"])
+def test_recording_checks_booking_parent_ai_consent(audio_context, client, teacher, old_item):
+    from app.core.constants import CONSENT_VERSION
+    ctx = audio_context
+    # 다른 보호자가 동의했어도 예약한 보호자의 AI 동의만 따져요.
+    if ctx.engine is None:
+        state = store.state()
+        state.children[seed.CHILD].guardian_ids.append(seed.PARENT_OTHER)
+        key = (seed.ORG, seed.PARENT, old_item, CONSENT_VERSION)
+        state.consents[seed.ORG, seed.PARENT, old_item, "previous"] = state.consents.pop(key)
+    else:
+        with ctx.engine.begin() as c:
+            c.execute(text("""INSERT INTO child_guardians(org_id,child_id,user_id,relation)
+                VALUES (:org,:child,:other,'other')"""), {"org": seed.ORG, "child": seed.CHILD, "other": seed.PARENT_OTHER})
+            c.execute(text("""UPDATE user_consents SET terms_version='previous'
+                WHERE user_id=:parent AND terms_version=:version AND item=:item"""),
+                {"parent": seed.PARENT, "version": CONSENT_VERSION, "item": old_item})
+    response = audio_upload(client, teacher, ctx)
+    if old_item == "child_info":
+        assert response.status_code == 202, response.text
+    else:
+        err(response, 422, "VALIDATION_FAILED")
+        assert response.json()["error"]["details"]["problem"] == "보호자가 AI 처리에 동의해야 상담 녹음을 올릴 수 있어요."
+        assert not list(ctx.root.rglob("*.*"))
+        err(client.get(ctx.url+"/note", headers=teacher), 404, "NOT_FOUND")
+
+
+def test_recording_rejects_missing_guardian_link(audio_context, client, teacher):
+    ctx = audio_context
+    if ctx.engine is None:
+        store.state().children[seed.CHILD].guardian_ids.remove(seed.PARENT)
+    else:
+        with ctx.engine.begin() as c:
+            c.execute(text("DELETE FROM child_guardians WHERE child_id=:child AND user_id=:parent"),
+                      {"child": seed.CHILD, "parent": seed.PARENT})
+    err(audio_upload(client, teacher, ctx), 422, "VALIDATION_FAILED")
+    assert not list(ctx.root.rglob("*.*"))
+
+
 def test_consultation_recording_permissions_all_operations(audio_context, client, teacher, parent, director,
                                                           teacher_other, parent_other):
     from uuid import uuid4

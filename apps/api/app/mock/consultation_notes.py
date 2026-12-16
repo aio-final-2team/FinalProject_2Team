@@ -4,6 +4,7 @@ from contextlib import contextmanager
 from copy import deepcopy
 from datetime import datetime
 
+from app.core.constants import CONSENT_VERSION
 from app.core.schedule import KST
 from app.mock import store
 from app.mock.consultation_video import _booking
@@ -12,14 +13,24 @@ is_mock = True
 
 
 @contextmanager
-def edit(user, booking_id):
+def edit(user, booking_id, *, for_upload=False):
     with store._lock:
-        _booking(user, booking_id)
-        original = store.state().consultation_notes.get(booking_id)
+        _, req = _booking(user, booking_id)
+        state = store.state()
+        original = state.consultation_notes.get(booking_id)
         box = {"note": deepcopy(original)}
+        if for_upload:
+            parent = state.users.get(req.requester_id)
+            child = state.children.get(req.child_id)
+            box["guardian_ai_consent"] = (
+                parent is not None and parent.role == "parent" and child is not None
+                and parent.org_id == child.org_id == req.org_id == user.org_id
+                and parent.id in child.guardian_ids
+                and (user.org_id, parent.id, "ai_processing", CONSENT_VERSION) in state.consents
+            )
         yield box
         if box["note"] != original:
-            store.state().consultation_notes[booking_id] = box["note"]
+            state.consultation_notes[booking_id] = box["note"]
 
 
 def claim(note_id):

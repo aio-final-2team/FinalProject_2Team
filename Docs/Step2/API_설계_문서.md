@@ -7,7 +7,7 @@
 | 작업 | T13 API 설계 문서(FastAPI·Function Calling 도구 계약)·모의 API (#170) |
 | 작성 · 검토 | 태웅 · 인혜 |
 | 계약을 쓰는 쪽 | 화면 T12·T32(성주), 알림장 그래프 T32(프롬프트 검토 영민), 요청 처리 에이전트·자료·근거 검색 T29·T20·T33(영민) |
-| 판 | v0.22.19 · 2026-12-14 (판마다 바뀐 내용은 맨 끝 변경 이력 참고. 계약을 바꾸면 예시·모의 응답·시험도 함께 고친다) |
+| 판 | v0.22.20 · 2026-12-14 (판마다 바뀐 내용은 맨 끝 변경 이력 참고. 계약을 바꾸면 예시·모의 응답·시험도 함께 고친다) |
 | 2차 검토 링크 | `develop` 브랜치의 [API 설계 문서](https://github.com/aio-final-2team/FinalProject_2Team/blob/develop/Docs/Step2/API_설계_문서.md). 기존 API 상태(2장)는 develop `24258f2` 코드로 판정했고, 새 API 136은 알림장 사진 0033의 로컬 mock·DB 시험으로, 137은 로그인 유지 로컬 mock·DB 시험으로 확인했다. develop 커밋은 기존 상태 칸의 기준이고, 시연에 쓰는 커밋은 다음 줄에 따로 적는다 |
 | 시연 코드 기준 커밋 | 레포 [README](../../README.md#2차-검토-문서)의 '시연 코드 기준 커밋' 한 줄을 본다(11/24 밤 기준 develop `641591f`, 흐름 고치기 #338까지 팀 서버에 배포). 팀 서버를 다시 배포하면 README 그 한 줄만 고친다 |
 | 함께 보는 문서 | 아래 기준 판 표의 문서들, T04 흐름·권한 명세 |
@@ -1668,6 +1668,9 @@ HTTP/1.1 200 OK
 | `page`·`size`·`sort` | 쿼리 | 공통 목록 규칙, created_at·-created_at | 종류를 합친 뒤 쪽 나누기 |
 | `items[].id` | 응답 | 기억은 양의 정수, 승인 답·규칙은 UUID | 원 항목 ID 유지 |
 | `items[].kind`·`title`·`content`·`reason_code`·`structured`·`created_at` | 응답 | 종류·한 줄 제목·내용·이유 코드(null 가능)·구조화 값·생성 시각 | 기존 칸에 title만 추가 |
+| `items[].structured.category` | 응답, 선택 | 투약·알레르기·귀가·건강 중 하나 | 기억 AI가 분류한 `care_note`에만 있으며, 보호자 확인 뒤 알림장 AI에 분류된 메모 전부를 먼저, 그다음 일반 메모 최근 5건을 각각 최신순으로 보낸다. |
+| `items[].structured.replaces` | 응답, 선택 | 정수 | 보호자가 새 돌봄 메모를 확인하면 사용을 끝낼 옛 메모 번호 |
+| `items[].structured.superseded_by` · `superseded_at` | 응답, 선택 | 정수 · ISO 8601 시각 | 옛 기억을 대신하는 새 번호와 사용을 끝낸 시각. 옛 내용과 각 요청 번호(`request_id`)는 목록에 남는다. |
 | `items[].child_id`·`child_name` | 응답 | UUID·string 또는 null | 돌봄 메모의 아이 |
 | `items[].confirm_status`·`confirmed_at` | 응답 | pending·confirmed·discarded, date-time 또는 null | 보호자가 기억해 달라고 한 시각 |
 | `items[].source` | 응답 | memory·saved_answer·rule | 원 종류 |
@@ -1685,7 +1688,9 @@ DELETE는 본인 기억과 학부모의 자기 아이 돌봄 메모만 지우며
 
 보호자 기억 후보(선호·돌봄 메모)는 보호자의 현재 약관 판 동의를 다시 확인한 뒤 만든다. `ai_processing`이 없으면 기억 추출 모델에 글을 보내지 않고, 돌봄 메모는 `child_info`·`child_health`까지 있어야 저장한다. 동의가 있으면 낱말과 상관없이 기억 AI에 묻고, 반복 선호인지·돌봄인지·일회성인지는 AI가 정한다(0개도 가능). 코드는 원문 그대로 한 문장, 아이 이름·민감정보·진단·질환·가정사, 돌봄 낱말이 든 선호(확인 우회)만 막는다. 기억 모델이 없거나 실패하면 낱말 대역으로 후보를 골라 같은 검사를 거친다.
 
-API 67 `POST /memories/{memory_id}/confirm`은 `{decision:"remember"|"discard"}`를 받는다. 그 아이 보호자만 pending 후보를 결정하며 다른 상태는 409 INVALID_TRANSITION이다. remember는 confirmed와 confirmed_at, discard는 discarded와 빈 content·structured를 남긴다. 응답은 `{id,confirm_status,confirmed_at}`다. 학부모 요청 상세 `GET /requests/{id}`의 `memory_candidates:[{id,child_name,content}]`에는 그 요청에서 생긴 pending만 들어간다(없거나 교직원이면 빈 목록). memory_candidate 앱 알림은 후보마다 한 번이고 원문은 알림에 싣지 않는다.
+기억 AI는 이름·민감정보를 가린 기존 기억(`existing`, 최근 10건) 중 계속 바꿀 대상만 `replaces`로 고른다. 한 번뿐인 예외는 후보에서 빼고 불분명하면 null로 둔다. 같은 원·주인·종류인지 확인하고 돌봄은 아이까지 대조한다. 선호는 저장 즉시, 돌봄은 remember 때 옛 기억을 이후 AI 입력·상담·중복 비교에서 뺀다. 버린 후보는 기존 메모에 영향을 주지 않는다.
+
+API 67 `POST /memories/{memory_id}/confirm`은 `{decision:"remember"|"discard"}`를 받는다. 그 아이 보호자만 pending 후보를 결정하며 다른 상태는 409 INVALID_TRANSITION이다. remember는 confirmed와 confirmed_at, discard는 discarded와 빈 content·structured를 남긴다. 응답은 `{id,confirm_status,confirmed_at}`다. 학부모 요청 상세 `GET /requests/{id}`의 `memory_candidates:[{id,child_name,content}]`에는 그 요청에서 생긴 유효한 pending만 들어간다(없거나 교직원이면 빈 목록). 이미 대체된 후보는 확인할 수 없다(409). 생성 후 14일간 답이 없는 돌봄 후보는 주기 작업에서 discard와 같이 비운다. memory_candidate 앱 알림은 후보마다 한 번이고 원문은 알림에 싣지 않는다.
 
 API 69 `PATCH /saved-answers/{answer_id}`는 `{status:"off"|"active"}`를 받는다. 승인한 담임 본인과 같은 기관 원장만 가능하다. 응답은 `{saved_answer:{id,question,answer,status,approved_at}}`다. off 답은 재사용하지 않아서 다음 문의도 새 근거와 카드로 확인한다. invalidated 답은 다시 켤 수 없고 409 INVALID_TRANSITION이다.
 
@@ -2240,6 +2245,7 @@ Content-Type: image/jpeg
 | ⑤ 검증·권한 | 예약 담임 본인만 가능해요. 같은 원 보호자·원장·다른 교사는 403과 permission_denied 이력, 다른 원·없는 예약은 404예요. 현재 판의 필수 확인을 마치지 않으면 403 CONSENT_REQUIRED예요. 파일명·MIME 대신 첫 바이트로 형식을 검사해요. 업로드 자체에 화상 방식·접속 시간 창 조건은 없어요. |
 | ⑥ 정상 응답 | 202 + 아래 상담 기록 응답. 접수 시 status=pending, ai_original·content·failure_reason·confirmed_by·confirmed_at은 null이에요. |
 | ⑦ 오류 응답 | 401 UNAUTHENTICATED, 403 FORBIDDEN_ROLE·CONSENT_REQUIRED, 404 NOT_FOUND, 교체할 수 없는 기존 초안은 409 INVALID_TRANSITION, 파일 개수·형식·크기·UUID 오류는 422 VALIDATION_FAILED예요. |
+| ⑦-1 보호자 동의 오류 | 예약한 보호자를 확인할 수 없거나 현재 판의 `ai_processing` 동의가 없으면 파일 저장 전에 422 VALIDATION_FAILED로 거절해요. `details.problem`은 “보호자가 AI 처리에 동의해야 상담 녹음을 올릴 수 있어요.”예요. |
 | ⑧ 실행 규칙 | 저장·커밋 뒤 작업 ID만 BackgroundTasks 또는 기존 Celery 워커에 전달해요. pending → processing → draft 또는 failed이고, 모델 호출 중에는 DB 트랜잭션·mock 잠금을 잡지 않아요. failed이거나 마지막 변경 뒤 5분을 넘긴 pending/processing은 같은 경로로 재업로드해요. 새 작업 ID로 교체하고 옛 음성을 지우며, 늦게 끝난 옛 결과는 저장하지 않아요. draft·confirmed는 업로드로 덮지 못해요. |
 
 상담 기록 응답은 80~82번에서 같아요. 일반 요청·예약 응답과 학부모 화면에는 넣지 않아요.
@@ -3526,6 +3532,8 @@ MVP 설정값은 서버 설정(`.env`)으로 관리한다. `.env.example`에는 
 | v0.22.12 | 2026-12-11 | 거절 이유로 규칙을 제안할 때 최근 90일 안의 거절만 센다(`REJECTION_RULE_WINDOW_DAYS`). 90일이 지난 거절 기억은 목록에 남지만 셈에서 빠진다. 영민 메모리 조사 7장 4번 결정. | 태웅 |
 | v0.22.13 | 2026-12-14 | 지운 것이 남지 않게 함(개인정보 보호법 제21조·제23조·제37조 대조, [법령 대조](../Step5/개인정보_법령_대조.md)). 응답 모양은 그대로. 피드 글 삭제는 본문·댓글 본문·좋아요·사진 행과 그 사진의 얼굴·학습 자료까지 지움(3.29). 댓글·관찰 기록 삭제는 본문도 비움(3.50·3.33의 실행 규칙). 얼굴 특징값은 동의한 아이로 정해진 얼굴에만 저장하고, 교사나 보호자가 확인하면 사진에서 다시 읽음(3.51). 탈퇴는 기억과 내 응대 규칙도 지움(3.64). 확정하지 않은 상담 기록은 7일 뒤 음성·받아쓴 글·초안을 지움(3.44·3.46). 후보만 붙은 얼굴도 특징값을 저장하지 않음, 0034가 배포 전 삭제 표시된 글·댓글·관찰 기록 본문도 비움 | 태웅 |
 | v0.22.14 | 2026-12-14 | [제안] 가입 동의를 확인 3·필수 동의 4로 나눔(3.31): 이용약관·개인정보·AI 처리는 '확인' 문구로, 건강·얼굴은 민감정보라 따로 받는 필수 동의로, 동네 공개는 필수 그대로. 약관 판 `2026-12-12`, 표시 문구에서 LangSmith를 빼고 얼굴·동네 공개 항목에 꼭 필요한 까닭을 적음. 보호자 동의 확인 문자(`guardian_notice`), 동네 공개 사진을 표시된 아이 보호자의 현재 판 동의로 가르는 규칙, `LANGSMITH_HIDE_INPUTS`·`LANGSMITH_HIDE_OUTPUTS`(기본 true)를 더함. 근거는 [법령 대조](../Step5/개인정보_법령_대조.md) | 태웅 |
-| v0.22.16 | 2026-12-14 | 반 사진 정리(3.51)에서 모든 원에 같은 흐림 판정 규칙을 적용한다. 라플라시안을 통과한 사진만 키가 있으면 Jev로 다시 본다. blur_score는 기존 라플라시안 분산을 유지한다. | 태웅 |
+| v0.22.15 | 2026-12-15 | 돌봄 메모에 선택 항목 `structured.category`를 추가하고 보호자가 확인한 분류 메모를 일반 메모 5건과 별도로 우선 조회한다(3.25). | 태웅 |
+| v0.22.16 | 2026-12-15 | 보호자 기억의 변경 대상과 종료 기록(`replaces`, `superseded_by`, `superseded_at`), 미확인 돌봄 후보의 14일 뒤 정리를 명시했다(3.25). | 태웅 |
 | v0.22.17 | 2026-12-14 | 사진 활동 제안·상담 녹음의 가상 원·가상 음성 조건 삭제, 국외 전송은 AI 처리 확인(#517)으로. QA 도구 화면에 가상 상담 녹음 올리기 추가 | 태웅 |
 | v0.22.19 | 2026-12-14 | 3.65 활동 글 제안에서 얼굴마다 아이와 보호자 동의를 확인하고 조건을 충족하지 못한 사진이 있으면 422로 거절해요. | 태웅 |
+| v0.22.20 | 2026-12-14 | 반 사진 정리(3.51)에서 모든 원에 같은 흐림 판정 규칙을 적용한다. 라플라시안을 통과한 사진만 키가 있으면 Jev로 다시 본다. blur_score는 기존 라플라시안 분산을 유지한다. | 태웅 |

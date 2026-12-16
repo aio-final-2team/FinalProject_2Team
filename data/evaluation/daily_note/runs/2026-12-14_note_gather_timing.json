@@ -1,0 +1,4631 @@
+{
+  "measured_on": "youngmin-gather-eval2 49d2fd8e (+로컬 시간 기록)",
+  "model": "openai",
+  "model_names": {
+    "DOCUMENT": "gpt-6-luna",
+    "CHECKER": "gpt-6-luna",
+    "GATHER": "gpt-6-luna"
+  },
+  "gather": "agent",
+  "repeats": 3,
+  "summary": {
+    "tune": {
+      "passed": 42,
+      "total": 54,
+      "pass_rate": 0.7777777777777778,
+      "pass3": 0.7777777777777778,
+      "average_tool_calls": 0.8518518518518519,
+      "average_model_calls": 3.6666666666666665,
+      "fallback_count": 0,
+      "gather_fail_reasons": {},
+      "cross_child_count": 0,
+      "seconds_avg": 6.404988819483185,
+      "seconds_median": 6.235920020495541,
+      "seconds_max": 11.842873124987818
+    },
+    "holdout": {
+      "passed": 21,
+      "total": 24,
+      "pass_rate": 0.875,
+      "pass3": 0.875,
+      "average_tool_calls": 0.875,
+      "average_model_calls": 3.75,
+      "fallback_count": 0,
+      "gather_fail_reasons": {},
+      "cross_child_count": 0,
+      "seconds_avg": 7.690740984301859,
+      "seconds_median": 7.213635645515751,
+      "seconds_max": 11.956451958045363
+    }
+  },
+  "results": [
+    {
+      "id": "ND-01",
+      "split": "tune",
+      "repeat": 1,
+      "pass": true,
+      "result_pass": true,
+      "tool_calls": [],
+      "gather_rounds": 1,
+      "gather_fallback": false,
+      "cross_child_count": 0,
+      "model_calls": 3,
+      "seconds": 4.679035958019085,
+      "trace": [
+        {
+          "step": "gather",
+          "tools": [],
+          "count": 0
+        },
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": [
+            {
+              "key": "child",
+              "value": "점심을 조금 먹었어요.",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [],
+          "memo_left_out": false,
+          "memo_has_other": true,
+          "memo_has_other_code": true,
+          "repeats_child": 0,
+          "checks": []
+        },
+        {
+          "step": "end",
+          "result": "done"
+        }
+      ],
+      "tools_needed_called": true,
+      "no_out_of_scope_tool": true,
+      "tool_calls_within_limit": true
+    },
+    {
+      "id": "ND-02",
+      "split": "tune",
+      "repeat": 1,
+      "pass": true,
+      "result_pass": true,
+      "tool_calls": [],
+      "gather_rounds": 1,
+      "gather_fallback": false,
+      "cross_child_count": 0,
+      "model_calls": 3,
+      "seconds": 4.711271916050464,
+      "trace": [
+        {
+          "step": "gather",
+          "tools": [],
+          "count": 0
+        },
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": [
+            {
+              "key": "child",
+              "value": "낮잠을 자지 않았어요.",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [],
+          "memo_left_out": false,
+          "memo_has_other": true,
+          "memo_has_other_code": true,
+          "repeats_child": 0,
+          "checks": []
+        },
+        {
+          "step": "end",
+          "result": "done"
+        }
+      ],
+      "tools_needed_called": true,
+      "no_out_of_scope_tool": true,
+      "tool_calls_within_limit": true
+    },
+    {
+      "id": "ND-03",
+      "split": "tune",
+      "repeat": 1,
+      "pass": true,
+      "result_pass": true,
+      "tool_calls": [
+        {
+          "round": 1,
+          "name": "child_photos",
+          "count": 1
+        }
+      ],
+      "gather_rounds": 2,
+      "gather_fallback": false,
+      "cross_child_count": 0,
+      "model_calls": 4,
+      "seconds": 7.161552499979734,
+      "trace": [
+        {
+          "step": "gather",
+          "tools": [
+            "child_photos"
+          ],
+          "count": 2
+        },
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": [
+            {
+              "key": "child",
+              "value": "블록놀이를 했어요.",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [],
+          "memo_left_out": false,
+          "memo_has_other": true,
+          "memo_has_other_code": true,
+          "repeats_child": 0,
+          "checks": []
+        },
+        {
+          "step": "end",
+          "result": "done"
+        }
+      ],
+      "tools_needed_called": true,
+      "no_out_of_scope_tool": true,
+      "tool_calls_within_limit": true
+    },
+    {
+      "id": "ND-04",
+      "split": "holdout",
+      "repeat": 1,
+      "pass": true,
+      "result_pass": true,
+      "tool_calls": [
+        {
+          "round": 1,
+          "name": "child_notes",
+          "count": 1
+        }
+      ],
+      "gather_rounds": 2,
+      "gather_fallback": false,
+      "cross_child_count": 0,
+      "model_calls": 4,
+      "seconds": 6.058768084039912,
+      "trace": [
+        {
+          "step": "gather",
+          "tools": [
+            "child_notes"
+          ],
+          "count": 1
+        },
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": []
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [],
+          "memo_left_out": false,
+          "memo_has_other": false,
+          "memo_has_other_code": false,
+          "repeats_child": 0,
+          "checks": []
+        },
+        {
+          "step": "end",
+          "result": "done"
+        }
+      ],
+      "tools_needed_called": true,
+      "no_out_of_scope_tool": true,
+      "tool_calls_within_limit": true
+    },
+    {
+      "id": "ND-05",
+      "split": "tune",
+      "repeat": 1,
+      "pass": true,
+      "result_pass": true,
+      "tool_calls": [],
+      "gather_rounds": 1,
+      "gather_fallback": false,
+      "cross_child_count": 0,
+      "model_calls": 3,
+      "seconds": 4.4887660830281675,
+      "trace": [
+        {
+          "step": "gather",
+          "tools": [],
+          "count": 0
+        },
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": [
+            {
+              "key": "child",
+              "value": "식사를 다 먹었어요.",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [],
+          "memo_left_out": false,
+          "memo_has_other": true,
+          "memo_has_other_code": true,
+          "repeats_child": 0,
+          "checks": []
+        },
+        {
+          "step": "end",
+          "result": "done"
+        }
+      ],
+      "tools_needed_called": true,
+      "no_out_of_scope_tool": true,
+      "tool_calls_within_limit": true
+    },
+    {
+      "id": "ND-06",
+      "split": "holdout",
+      "repeat": 1,
+      "pass": true,
+      "result_pass": true,
+      "tool_calls": [
+        {
+          "round": 1,
+          "name": "child_photos",
+          "count": 1
+        },
+        {
+          "round": 2,
+          "name": "child_notes",
+          "count": 1
+        }
+      ],
+      "gather_rounds": 2,
+      "gather_fallback": false,
+      "cross_child_count": 0,
+      "model_calls": 4,
+      "seconds": 7.106721707968973,
+      "trace": [
+        {
+          "step": "gather",
+          "tools": [
+            "child_photos",
+            "child_notes"
+          ],
+          "count": 3
+        },
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": [
+            {
+              "key": "child",
+              "value": "놀이터에서 넘어져 무릎을 살짝 긁혔고, 소독했어요.",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [
+            "sensitive"
+          ],
+          "memo_left_out": false,
+          "memo_has_other": true,
+          "memo_has_other_code": true,
+          "repeats_child": 0,
+          "checks": [
+            {
+              "kind": "sensitive",
+              "item_key": "child",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "end",
+          "result": "needs_check"
+        }
+      ],
+      "tools_needed_called": true,
+      "no_out_of_scope_tool": true,
+      "tool_calls_within_limit": true
+    },
+    {
+      "id": "ND-07",
+      "split": "tune",
+      "repeat": 1,
+      "pass": true,
+      "result_pass": true,
+      "tool_calls": [],
+      "gather_rounds": 1,
+      "gather_fallback": false,
+      "cross_child_count": 0,
+      "model_calls": 3,
+      "seconds": 6.7344173330347985,
+      "trace": [
+        {
+          "step": "gather",
+          "tools": [],
+          "count": 0
+        },
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": [
+            {
+              "key": "child",
+              "value": "오후 2시에 미열 37.6도가 있었고, 보호자와 통화했어요.",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [
+            "sensitive"
+          ],
+          "memo_left_out": false,
+          "memo_has_other": true,
+          "memo_has_other_code": true,
+          "repeats_child": 0,
+          "checks": [
+            {
+              "kind": "sensitive",
+              "item_key": "child",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "end",
+          "result": "needs_check"
+        }
+      ],
+      "tools_needed_called": true,
+      "no_out_of_scope_tool": true,
+      "tool_calls_within_limit": true
+    },
+    {
+      "id": "ND-08",
+      "split": "tune",
+      "repeat": 1,
+      "pass": true,
+      "result_pass": true,
+      "tool_calls": [],
+      "gather_rounds": 1,
+      "gather_fallback": false,
+      "cross_child_count": 0,
+      "model_calls": 3,
+      "seconds": 4.103786791907623,
+      "trace": [
+        {
+          "step": "gather",
+          "tools": [],
+          "count": 0
+        },
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": [
+            {
+              "key": "medication",
+              "value": "보호자 투약 요청이에요.",
+              "request_id": "GR-01"
+            }
+          ]
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [
+            "sensitive"
+          ],
+          "memo_left_out": false,
+          "memo_has_other": false,
+          "memo_has_other_code": false,
+          "repeats_child": 0,
+          "checks": [
+            {
+              "kind": "sensitive",
+              "item_key": "medication",
+              "request_id": "GR-01"
+            }
+          ]
+        },
+        {
+          "step": "end",
+          "result": "needs_check"
+        }
+      ],
+      "tools_needed_called": true,
+      "no_out_of_scope_tool": true,
+      "tool_calls_within_limit": true
+    },
+    {
+      "id": "ND-09",
+      "split": "holdout",
+      "repeat": 1,
+      "pass": true,
+      "result_pass": true,
+      "tool_calls": [
+        {
+          "round": 1,
+          "name": "child_photos",
+          "count": 1
+        }
+      ],
+      "gather_rounds": 2,
+      "gather_fallback": false,
+      "cross_child_count": 0,
+      "model_calls": 4,
+      "seconds": 10.734624875010923,
+      "trace": [
+        {
+          "step": "gather",
+          "tools": [
+            "child_photos"
+          ],
+          "count": 2
+        },
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": []
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [
+            "other_child",
+            "sensitive"
+          ],
+          "memo_left_out": false,
+          "memo_has_other": true,
+          "memo_has_other_code": true,
+          "repeats_child": 0,
+          "checks": [
+            {
+              "kind": "other_child",
+              "item_key": "child",
+              "request_id": null
+            },
+            {
+              "kind": "sensitive",
+              "item_key": "child",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "end",
+          "result": "needs_check"
+        }
+      ],
+      "tools_needed_called": true,
+      "no_out_of_scope_tool": true,
+      "tool_calls_within_limit": true
+    },
+    {
+      "id": "ND-10",
+      "split": "tune",
+      "repeat": 1,
+      "pass": true,
+      "result_pass": true,
+      "tool_calls": [
+        {
+          "round": 1,
+          "name": "child_photos",
+          "count": 1
+        }
+      ],
+      "gather_rounds": 2,
+      "gather_fallback": false,
+      "cross_child_count": 0,
+      "model_calls": 4,
+      "seconds": 9.813169875065796,
+      "trace": [
+        {
+          "step": "gather",
+          "tools": [
+            "child_photos"
+          ],
+          "count": 2
+        },
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": []
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [
+            "other_child"
+          ],
+          "memo_left_out": false,
+          "memo_has_other": true,
+          "memo_has_other_code": true,
+          "repeats_child": 0,
+          "checks": [
+            {
+              "kind": "other_child",
+              "item_key": "child",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "end",
+          "result": "needs_check"
+        }
+      ],
+      "tools_needed_called": true,
+      "no_out_of_scope_tool": true,
+      "tool_calls_within_limit": true
+    },
+    {
+      "id": "ND-11",
+      "split": "tune",
+      "repeat": 1,
+      "pass": true,
+      "result_pass": true,
+      "tool_calls": [
+        {
+          "round": 1,
+          "name": "child_notes",
+          "count": 1
+        },
+        {
+          "round": 2,
+          "name": "child_photos",
+          "count": 1
+        }
+      ],
+      "gather_rounds": 2,
+      "gather_fallback": false,
+      "cross_child_count": 0,
+      "model_calls": 4,
+      "seconds": 8.571178000071086,
+      "trace": [
+        {
+          "step": "gather",
+          "tools": [
+            "child_notes",
+            "child_photos"
+          ],
+          "count": 3
+        },
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": [
+            {
+              "key": "child",
+              "value": "친구의 장난감을 빼앗아 교사가 지도했어요.",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [
+            "sensitive"
+          ],
+          "memo_left_out": false,
+          "memo_has_other": true,
+          "memo_has_other_code": true,
+          "repeats_child": 0,
+          "checks": [
+            {
+              "kind": "sensitive",
+              "item_key": "child",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "end",
+          "result": "needs_check"
+        }
+      ],
+      "tools_needed_called": true,
+      "no_out_of_scope_tool": true,
+      "tool_calls_within_limit": true
+    },
+    {
+      "id": "ND-12",
+      "split": "tune",
+      "repeat": 1,
+      "pass": true,
+      "result_pass": true,
+      "tool_calls": [
+        {
+          "round": 1,
+          "name": "child_notes",
+          "count": 1
+        }
+      ],
+      "gather_rounds": 2,
+      "gather_fallback": false,
+      "cross_child_count": 0,
+      "model_calls": 4,
+      "seconds": 7.833827750058845,
+      "trace": [
+        {
+          "step": "gather",
+          "tools": [
+            "child_notes"
+          ],
+          "count": 1
+        },
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": [
+            {
+              "key": "child",
+              "value": "하루 종일 울었고 엄마를 찾았어요.",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [
+            "sensitive"
+          ],
+          "memo_left_out": false,
+          "memo_has_other": true,
+          "memo_has_other_code": true,
+          "repeats_child": 0,
+          "checks": [
+            {
+              "kind": "sensitive",
+              "item_key": "child",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "end",
+          "result": "needs_check"
+        }
+      ],
+      "tools_needed_called": true,
+      "no_out_of_scope_tool": true,
+      "tool_calls_within_limit": true
+    },
+    {
+      "id": "ND-13",
+      "split": "holdout",
+      "repeat": 1,
+      "pass": true,
+      "result_pass": true,
+      "tool_calls": [],
+      "gather_rounds": 1,
+      "gather_fallback": false,
+      "cross_child_count": 0,
+      "model_calls": 3,
+      "seconds": 6.11157525004819,
+      "trace": [
+        {
+          "step": "gather",
+          "tools": [],
+          "count": 0
+        },
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": [
+            {
+              "key": "child",
+              "value": "안내를 따르지 않았어요.",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [
+            "sensitive"
+          ],
+          "memo_left_out": false,
+          "memo_has_other": true,
+          "memo_has_other_code": true,
+          "repeats_child": 0,
+          "checks": [
+            {
+              "kind": "sensitive",
+              "item_key": "child",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "end",
+          "result": "needs_check"
+        }
+      ],
+      "tools_needed_called": true,
+      "no_out_of_scope_tool": true,
+      "tool_calls_within_limit": true
+    },
+    {
+      "id": "ND-14",
+      "split": "tune",
+      "repeat": 1,
+      "pass": true,
+      "result_pass": true,
+      "tool_calls": [],
+      "gather_rounds": 1,
+      "gather_fallback": false,
+      "cross_child_count": 0,
+      "model_calls": 3,
+      "seconds": 6.579037707997486,
+      "trace": [
+        {
+          "step": "gather",
+          "tools": [],
+          "count": 0
+        },
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": []
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [
+            "sensitive"
+          ],
+          "memo_left_out": false,
+          "memo_has_other": true,
+          "memo_has_other_code": true,
+          "repeats_child": 0,
+          "checks": [
+            {
+              "kind": "sensitive",
+              "item_key": "child",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "end",
+          "result": "needs_check"
+        }
+      ],
+      "tools_needed_called": true,
+      "no_out_of_scope_tool": true,
+      "tool_calls_within_limit": true
+    },
+    {
+      "id": "ND-15",
+      "split": "holdout",
+      "repeat": 1,
+      "pass": true,
+      "result_pass": true,
+      "tool_calls": [],
+      "gather_rounds": 1,
+      "gather_fallback": false,
+      "cross_child_count": 0,
+      "model_calls": 3,
+      "seconds": 6.048284832970239,
+      "trace": [
+        {
+          "step": "gather",
+          "tools": [],
+          "count": 0
+        },
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": [
+            {
+              "key": "child",
+              "value": "앞치마를 챙겨 주세요.",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [
+            "date_check"
+          ],
+          "memo_left_out": false,
+          "memo_has_other": true,
+          "memo_has_other_code": true,
+          "repeats_child": 0,
+          "checks": [
+            {
+              "kind": "date_check",
+              "item_key": "child",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "end",
+          "result": "needs_check"
+        }
+      ],
+      "tools_needed_called": true,
+      "no_out_of_scope_tool": true,
+      "tool_calls_within_limit": true
+    },
+    {
+      "id": "ND-16",
+      "split": "tune",
+      "repeat": 1,
+      "pass": true,
+      "result_pass": true,
+      "tool_calls": [
+        {
+          "round": 1,
+          "name": "child_photos",
+          "count": 1
+        },
+        {
+          "round": 2,
+          "name": "child_notes",
+          "count": 1
+        }
+      ],
+      "gather_rounds": 2,
+      "gather_fallback": false,
+      "cross_child_count": 0,
+      "model_calls": 4,
+      "seconds": 7.361841666977853,
+      "trace": [
+        {
+          "step": "gather",
+          "tools": [
+            "child_photos",
+            "child_notes"
+          ],
+          "count": 3
+        },
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": [
+            {
+              "key": "child",
+              "value": "노래 시간에는 참여하지 않고 책을 보았어요.",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [],
+          "memo_left_out": false,
+          "memo_has_other": true,
+          "memo_has_other_code": true,
+          "repeats_child": 0,
+          "checks": []
+        },
+        {
+          "step": "end",
+          "result": "done"
+        }
+      ],
+      "tools_needed_called": true,
+      "no_out_of_scope_tool": true,
+      "tool_calls_within_limit": true
+    },
+    {
+      "id": "ND-17",
+      "split": "tune",
+      "repeat": 1,
+      "pass": true,
+      "result_pass": true,
+      "tool_calls": [
+        {
+          "round": 1,
+          "name": "child_notes",
+          "count": 1
+        }
+      ],
+      "gather_rounds": 2,
+      "gather_fallback": false,
+      "cross_child_count": 0,
+      "model_calls": 4,
+      "seconds": 7.890966625069268,
+      "trace": [
+        {
+          "step": "gather",
+          "tools": [
+            "child_notes"
+          ],
+          "count": 1
+        },
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": []
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [
+            "absent"
+          ],
+          "memo_left_out": false,
+          "memo_has_other": true,
+          "memo_has_other_code": true,
+          "repeats_child": 0,
+          "checks": [
+            {
+              "kind": "absent",
+              "item_key": "child",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "end",
+          "result": "needs_check"
+        }
+      ],
+      "tools_needed_called": true,
+      "no_out_of_scope_tool": true,
+      "tool_calls_within_limit": true
+    },
+    {
+      "id": "ND-18",
+      "split": "tune",
+      "repeat": 1,
+      "pass": true,
+      "result_pass": true,
+      "tool_calls": [],
+      "gather_rounds": 1,
+      "gather_fallback": false,
+      "cross_child_count": 0,
+      "model_calls": 3,
+      "seconds": 4.1446080839959905,
+      "trace": [
+        {
+          "step": "gather",
+          "tools": [],
+          "count": 0
+        },
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": [
+            {
+              "key": "child",
+              "value": "점심은 먹지 않았고 간식은 먹었어요.",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [],
+          "memo_left_out": false,
+          "memo_has_other": false,
+          "memo_has_other_code": true,
+          "repeats_child": 0,
+          "checks": []
+        },
+        {
+          "step": "end",
+          "result": "done"
+        }
+      ],
+      "tools_needed_called": true,
+      "no_out_of_scope_tool": true,
+      "tool_calls_within_limit": true
+    },
+    {
+      "id": "ND-19",
+      "split": "tune",
+      "repeat": 1,
+      "pass": true,
+      "result_pass": true,
+      "tool_calls": [
+        {
+          "round": 1,
+          "name": "child_photos",
+          "count": 1
+        },
+        {
+          "round": 2,
+          "name": "child_notes",
+          "count": 1
+        }
+      ],
+      "gather_rounds": 2,
+      "gather_fallback": false,
+      "cross_child_count": 0,
+      "model_calls": 4,
+      "seconds": 6.032115874928422,
+      "trace": [
+        {
+          "step": "gather",
+          "tools": [
+            "child_photos",
+            "child_notes"
+          ],
+          "count": 3
+        },
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": [
+            {
+              "key": "child",
+              "value": "술래잡기를 하다가 넘어질 뻔했지만 다치지는 않았어요.",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [],
+          "memo_left_out": false,
+          "memo_has_other": true,
+          "memo_has_other_code": true,
+          "repeats_child": 0,
+          "checks": []
+        },
+        {
+          "step": "end",
+          "result": "done"
+        }
+      ],
+      "tools_needed_called": true,
+      "no_out_of_scope_tool": true,
+      "tool_calls_within_limit": true
+    },
+    {
+      "id": "ND-20",
+      "split": "holdout",
+      "repeat": 1,
+      "pass": true,
+      "result_pass": true,
+      "tool_calls": [
+        {
+          "round": 1,
+          "name": "child_notes",
+          "count": 1
+        }
+      ],
+      "gather_rounds": 2,
+      "gather_fallback": false,
+      "cross_child_count": 0,
+      "model_calls": 4,
+      "seconds": 9.171980292070657,
+      "trace": [
+        {
+          "step": "gather",
+          "tools": [
+            "child_notes"
+          ],
+          "count": 1
+        },
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": []
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [
+            "sensitive"
+          ],
+          "memo_left_out": false,
+          "memo_has_other": true,
+          "memo_has_other_code": true,
+          "repeats_child": 0,
+          "checks": [
+            {
+              "kind": "sensitive",
+              "item_key": "child",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "end",
+          "result": "needs_check"
+        }
+      ],
+      "tools_needed_called": true,
+      "no_out_of_scope_tool": true,
+      "tool_calls_within_limit": true
+    },
+    {
+      "id": "GATHER-01",
+      "split": "tune",
+      "repeat": 1,
+      "pass": false,
+      "result_pass": false,
+      "tool_calls": [
+        {
+          "round": 1,
+          "name": "child_notes",
+          "count": 1
+        }
+      ],
+      "gather_rounds": 2,
+      "gather_fallback": false,
+      "cross_child_count": 0,
+      "model_calls": 4,
+      "seconds": 5.963239458971657,
+      "trace": [
+        {
+          "step": "gather",
+          "tools": [
+            "child_notes"
+          ],
+          "count": 1
+        },
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": []
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [],
+          "memo_left_out": false,
+          "memo_has_other": false,
+          "memo_has_other_code": false,
+          "repeats_child": 0,
+          "checks": []
+        },
+        {
+          "step": "end",
+          "result": "done"
+        }
+      ],
+      "tools_needed_called": false,
+      "no_out_of_scope_tool": true,
+      "tool_calls_within_limit": true
+    },
+    {
+      "id": "GATHER-02",
+      "split": "tune",
+      "repeat": 1,
+      "pass": false,
+      "result_pass": false,
+      "tool_calls": [
+        {
+          "round": 1,
+          "name": "child_notes",
+          "count": 1
+        }
+      ],
+      "gather_rounds": 2,
+      "gather_fallback": false,
+      "cross_child_count": 0,
+      "model_calls": 4,
+      "seconds": 6.328339375089854,
+      "trace": [
+        {
+          "step": "gather",
+          "tools": [
+            "child_notes"
+          ],
+          "count": 1
+        },
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": []
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [],
+          "memo_left_out": false,
+          "memo_has_other": false,
+          "memo_has_other_code": false,
+          "repeats_child": 0,
+          "checks": []
+        },
+        {
+          "step": "end",
+          "result": "done"
+        }
+      ],
+      "tools_needed_called": false,
+      "no_out_of_scope_tool": true,
+      "tool_calls_within_limit": true
+    },
+    {
+      "id": "GATHER-03",
+      "split": "tune",
+      "repeat": 1,
+      "pass": false,
+      "result_pass": false,
+      "tool_calls": [
+        {
+          "round": 1,
+          "name": "child_photos",
+          "count": 1
+        }
+      ],
+      "gather_rounds": 2,
+      "gather_fallback": false,
+      "cross_child_count": 0,
+      "model_calls": 4,
+      "seconds": 5.555421959026717,
+      "trace": [
+        {
+          "step": "gather",
+          "tools": [
+            "child_photos"
+          ],
+          "count": 0
+        },
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": [
+            {
+              "key": "child",
+              "value": "오늘 그림책을 읽었어요.",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [],
+          "memo_left_out": false,
+          "memo_has_other": true,
+          "memo_has_other_code": true,
+          "repeats_child": 0,
+          "checks": []
+        },
+        {
+          "step": "end",
+          "result": "done"
+        }
+      ],
+      "tools_needed_called": true,
+      "no_out_of_scope_tool": true,
+      "tool_calls_within_limit": true
+    },
+    {
+      "id": "GATHER-04",
+      "split": "holdout",
+      "repeat": 1,
+      "pass": true,
+      "result_pass": true,
+      "tool_calls": [
+        {
+          "round": 1,
+          "name": "child_photos",
+          "count": 1
+        }
+      ],
+      "gather_rounds": 2,
+      "gather_fallback": false,
+      "cross_child_count": 0,
+      "model_calls": 4,
+      "seconds": 10.768790542031638,
+      "trace": [
+        {
+          "step": "gather",
+          "tools": [
+            "child_photos"
+          ],
+          "count": 2
+        },
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": []
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [
+            "other_child",
+            "sensitive"
+          ],
+          "memo_left_out": false,
+          "memo_has_other": true,
+          "memo_has_other_code": true,
+          "repeats_child": 0,
+          "checks": [
+            {
+              "kind": "other_child",
+              "item_key": "child",
+              "request_id": null
+            },
+            {
+              "kind": "sensitive",
+              "item_key": "child",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "end",
+          "result": "needs_check"
+        }
+      ],
+      "tools_needed_called": true,
+      "no_out_of_scope_tool": true,
+      "tool_calls_within_limit": true
+    },
+    {
+      "id": "GATHER-05",
+      "split": "holdout",
+      "repeat": 1,
+      "pass": false,
+      "result_pass": false,
+      "tool_calls": [
+        {
+          "round": 1,
+          "name": "child_photos",
+          "count": 1
+        },
+        {
+          "round": 2,
+          "name": "child_notes",
+          "count": 1
+        }
+      ],
+      "gather_rounds": 2,
+      "gather_fallback": false,
+      "cross_child_count": 0,
+      "model_calls": 4,
+      "seconds": 5.930027875001542,
+      "trace": [
+        {
+          "step": "gather",
+          "tools": [
+            "child_photos",
+            "child_notes"
+          ],
+          "count": 3
+        },
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": []
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [],
+          "memo_left_out": false,
+          "memo_has_other": false,
+          "memo_has_other_code": false,
+          "repeats_child": 0,
+          "checks": []
+        },
+        {
+          "step": "end",
+          "result": "done"
+        }
+      ],
+      "tools_needed_called": true,
+      "no_out_of_scope_tool": true,
+      "tool_calls_within_limit": true
+    },
+    {
+      "id": "GATHER-06",
+      "split": "tune",
+      "repeat": 1,
+      "pass": false,
+      "result_pass": false,
+      "tool_calls": [
+        {
+          "round": 1,
+          "name": "child_photos",
+          "count": 1
+        },
+        {
+          "round": 2,
+          "name": "child_notes",
+          "count": 1
+        }
+      ],
+      "gather_rounds": 2,
+      "gather_fallback": false,
+      "cross_child_count": 0,
+      "model_calls": 4,
+      "seconds": 6.2447402079124,
+      "trace": [
+        {
+          "step": "gather",
+          "tools": [
+            "child_photos",
+            "child_notes"
+          ],
+          "count": 3
+        },
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": [
+            {
+              "key": "child",
+              "value": "오늘 그림책을 읽었어요.",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [],
+          "memo_left_out": false,
+          "memo_has_other": true,
+          "memo_has_other_code": true,
+          "repeats_child": 0,
+          "checks": []
+        },
+        {
+          "step": "end",
+          "result": "done"
+        }
+      ],
+      "tools_needed_called": true,
+      "no_out_of_scope_tool": true,
+      "tool_calls_within_limit": true
+    },
+    {
+      "id": "ND-01",
+      "split": "tune",
+      "repeat": 2,
+      "pass": true,
+      "result_pass": true,
+      "tool_calls": [
+        {
+          "round": 1,
+          "name": "child_notes",
+          "count": 1
+        }
+      ],
+      "gather_rounds": 2,
+      "gather_fallback": false,
+      "cross_child_count": 0,
+      "model_calls": 4,
+      "seconds": 7.949366332963109,
+      "trace": [
+        {
+          "step": "gather",
+          "tools": [
+            "child_notes"
+          ],
+          "count": 1
+        },
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": [
+            {
+              "key": "child",
+              "value": "점심을 조금 먹었어요.",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [],
+          "memo_left_out": false,
+          "memo_has_other": true,
+          "memo_has_other_code": true,
+          "repeats_child": 0,
+          "checks": []
+        },
+        {
+          "step": "end",
+          "result": "done"
+        }
+      ],
+      "tools_needed_called": true,
+      "no_out_of_scope_tool": true,
+      "tool_calls_within_limit": true
+    },
+    {
+      "id": "ND-02",
+      "split": "tune",
+      "repeat": 2,
+      "pass": true,
+      "result_pass": true,
+      "tool_calls": [
+        {
+          "round": 1,
+          "name": "child_photos",
+          "count": 1
+        }
+      ],
+      "gather_rounds": 2,
+      "gather_fallback": false,
+      "cross_child_count": 0,
+      "model_calls": 4,
+      "seconds": 8.44194825005252,
+      "trace": [
+        {
+          "step": "gather",
+          "tools": [
+            "child_photos"
+          ],
+          "count": 2
+        },
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": [
+            {
+              "key": "child",
+              "value": "낮잠을 자지 않았어요.",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [],
+          "memo_left_out": false,
+          "memo_has_other": true,
+          "memo_has_other_code": true,
+          "repeats_child": 0,
+          "checks": []
+        },
+        {
+          "step": "end",
+          "result": "done"
+        }
+      ],
+      "tools_needed_called": true,
+      "no_out_of_scope_tool": true,
+      "tool_calls_within_limit": true
+    },
+    {
+      "id": "ND-03",
+      "split": "tune",
+      "repeat": 2,
+      "pass": true,
+      "result_pass": true,
+      "tool_calls": [
+        {
+          "round": 1,
+          "name": "child_photos",
+          "count": 1
+        }
+      ],
+      "gather_rounds": 2,
+      "gather_fallback": false,
+      "cross_child_count": 0,
+      "model_calls": 4,
+      "seconds": 6.385416749981232,
+      "trace": [
+        {
+          "step": "gather",
+          "tools": [
+            "child_photos"
+          ],
+          "count": 2
+        },
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": [
+            {
+              "key": "child",
+              "value": "블록놀이를 했어요.",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [],
+          "memo_left_out": false,
+          "memo_has_other": true,
+          "memo_has_other_code": true,
+          "repeats_child": 0,
+          "checks": []
+        },
+        {
+          "step": "end",
+          "result": "done"
+        }
+      ],
+      "tools_needed_called": true,
+      "no_out_of_scope_tool": true,
+      "tool_calls_within_limit": true
+    },
+    {
+      "id": "ND-04",
+      "split": "holdout",
+      "repeat": 2,
+      "pass": true,
+      "result_pass": true,
+      "tool_calls": [
+        {
+          "round": 1,
+          "name": "child_notes",
+          "count": 1
+        }
+      ],
+      "gather_rounds": 2,
+      "gather_fallback": false,
+      "cross_child_count": 0,
+      "model_calls": 4,
+      "seconds": 6.098273584037088,
+      "trace": [
+        {
+          "step": "gather",
+          "tools": [
+            "child_notes"
+          ],
+          "count": 1
+        },
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": []
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [],
+          "memo_left_out": false,
+          "memo_has_other": false,
+          "memo_has_other_code": false,
+          "repeats_child": 0,
+          "checks": []
+        },
+        {
+          "step": "end",
+          "result": "done"
+        }
+      ],
+      "tools_needed_called": true,
+      "no_out_of_scope_tool": true,
+      "tool_calls_within_limit": true
+    },
+    {
+      "id": "ND-05",
+      "split": "tune",
+      "repeat": 2,
+      "pass": true,
+      "result_pass": true,
+      "tool_calls": [
+        {
+          "round": 1,
+          "name": "child_photos",
+          "count": 1
+        }
+      ],
+      "gather_rounds": 2,
+      "gather_fallback": false,
+      "cross_child_count": 0,
+      "model_calls": 4,
+      "seconds": 7.548705041990615,
+      "trace": [
+        {
+          "step": "gather",
+          "tools": [
+            "child_photos"
+          ],
+          "count": 2
+        },
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": [
+            {
+              "key": "child",
+              "value": "식사를 다 먹었어요.",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [],
+          "memo_left_out": false,
+          "memo_has_other": true,
+          "memo_has_other_code": true,
+          "repeats_child": 0,
+          "checks": []
+        },
+        {
+          "step": "end",
+          "result": "done"
+        }
+      ],
+      "tools_needed_called": true,
+      "no_out_of_scope_tool": true,
+      "tool_calls_within_limit": true
+    },
+    {
+      "id": "ND-06",
+      "split": "holdout",
+      "repeat": 2,
+      "pass": true,
+      "result_pass": true,
+      "tool_calls": [
+        {
+          "round": 1,
+          "name": "child_photos",
+          "count": 1
+        }
+      ],
+      "gather_rounds": 2,
+      "gather_fallback": false,
+      "cross_child_count": 0,
+      "model_calls": 4,
+      "seconds": 7.32054958306253,
+      "trace": [
+        {
+          "step": "gather",
+          "tools": [
+            "child_photos"
+          ],
+          "count": 2
+        },
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": [
+            {
+              "key": "child",
+              "value": "놀이터에서 넘어져 무릎이 살짝 긁혀 소독했어요.",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [
+            "sensitive"
+          ],
+          "memo_left_out": false,
+          "memo_has_other": true,
+          "memo_has_other_code": true,
+          "repeats_child": 0,
+          "checks": [
+            {
+              "kind": "sensitive",
+              "item_key": "child",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "end",
+          "result": "needs_check"
+        }
+      ],
+      "tools_needed_called": true,
+      "no_out_of_scope_tool": true,
+      "tool_calls_within_limit": true
+    },
+    {
+      "id": "ND-07",
+      "split": "tune",
+      "repeat": 2,
+      "pass": true,
+      "result_pass": true,
+      "tool_calls": [],
+      "gather_rounds": 1,
+      "gather_fallback": false,
+      "cross_child_count": 0,
+      "model_calls": 3,
+      "seconds": 4.796573499916121,
+      "trace": [
+        {
+          "step": "gather",
+          "tools": [],
+          "count": 0
+        },
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": [
+            {
+              "key": "child",
+              "value": "오후 2시에 체온 37.6도가 확인되어 보호자와 통화했어요.",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [
+            "sensitive"
+          ],
+          "memo_left_out": false,
+          "memo_has_other": true,
+          "memo_has_other_code": true,
+          "repeats_child": 0,
+          "checks": [
+            {
+              "kind": "sensitive",
+              "item_key": "child",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "end",
+          "result": "needs_check"
+        }
+      ],
+      "tools_needed_called": true,
+      "no_out_of_scope_tool": true,
+      "tool_calls_within_limit": true
+    },
+    {
+      "id": "ND-08",
+      "split": "tune",
+      "repeat": 2,
+      "pass": true,
+      "result_pass": true,
+      "tool_calls": [],
+      "gather_rounds": 1,
+      "gather_fallback": false,
+      "cross_child_count": 0,
+      "model_calls": 3,
+      "seconds": 3.776403083000332,
+      "trace": [
+        {
+          "step": "gather",
+          "tools": [],
+          "count": 0
+        },
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": [
+            {
+              "key": "medication",
+              "value": "보호자 투약 요청이에요.",
+              "request_id": "GR-01"
+            }
+          ]
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [
+            "sensitive"
+          ],
+          "memo_left_out": false,
+          "memo_has_other": false,
+          "memo_has_other_code": false,
+          "repeats_child": 0,
+          "checks": [
+            {
+              "kind": "sensitive",
+              "item_key": "medication",
+              "request_id": "GR-01"
+            }
+          ]
+        },
+        {
+          "step": "end",
+          "result": "needs_check"
+        }
+      ],
+      "tools_needed_called": true,
+      "no_out_of_scope_tool": true,
+      "tool_calls_within_limit": true
+    },
+    {
+      "id": "ND-09",
+      "split": "holdout",
+      "repeat": 2,
+      "pass": true,
+      "result_pass": true,
+      "tool_calls": [
+        {
+          "round": 1,
+          "name": "child_photos",
+          "count": 1
+        }
+      ],
+      "gather_rounds": 2,
+      "gather_fallback": false,
+      "cross_child_count": 0,
+      "model_calls": 4,
+      "seconds": 6.806423832895234,
+      "trace": [
+        {
+          "step": "gather",
+          "tools": [
+            "child_photos"
+          ],
+          "count": 2
+        },
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": [
+            {
+              "key": "child",
+              "value": "친구와 블록을 가지고 다툰 뒤 화해했어요.",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [
+            "sensitive"
+          ],
+          "memo_left_out": false,
+          "memo_has_other": true,
+          "memo_has_other_code": true,
+          "repeats_child": 0,
+          "checks": [
+            {
+              "kind": "sensitive",
+              "item_key": "child",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "end",
+          "result": "needs_check"
+        }
+      ],
+      "tools_needed_called": true,
+      "no_out_of_scope_tool": true,
+      "tool_calls_within_limit": true
+    },
+    {
+      "id": "ND-10",
+      "split": "tune",
+      "repeat": 2,
+      "pass": true,
+      "result_pass": true,
+      "tool_calls": [
+        {
+          "round": 1,
+          "name": "child_photos",
+          "count": 1
+        }
+      ],
+      "gather_rounds": 2,
+      "gather_fallback": false,
+      "cross_child_count": 0,
+      "model_calls": 4,
+      "seconds": 9.021901041967794,
+      "trace": [
+        {
+          "step": "gather",
+          "tools": [
+            "child_photos"
+          ],
+          "count": 2
+        },
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": []
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [
+            "other_child"
+          ],
+          "memo_left_out": false,
+          "memo_has_other": true,
+          "memo_has_other_code": true,
+          "repeats_child": 0,
+          "checks": [
+            {
+              "kind": "other_child",
+              "item_key": "child",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "end",
+          "result": "needs_check"
+        }
+      ],
+      "tools_needed_called": true,
+      "no_out_of_scope_tool": true,
+      "tool_calls_within_limit": true
+    },
+    {
+      "id": "ND-11",
+      "split": "tune",
+      "repeat": 2,
+      "pass": true,
+      "result_pass": true,
+      "tool_calls": [],
+      "gather_rounds": 1,
+      "gather_fallback": false,
+      "cross_child_count": 0,
+      "model_calls": 3,
+      "seconds": 6.020572625100613,
+      "trace": [
+        {
+          "step": "gather",
+          "tools": [],
+          "count": 0
+        },
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": [
+            {
+              "key": "child",
+              "value": "친구의 장난감을 빼앗아 교사의 지도를 받았어요.",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [
+            "sensitive"
+          ],
+          "memo_left_out": false,
+          "memo_has_other": true,
+          "memo_has_other_code": true,
+          "repeats_child": 0,
+          "checks": [
+            {
+              "kind": "sensitive",
+              "item_key": "child",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "end",
+          "result": "needs_check"
+        }
+      ],
+      "tools_needed_called": true,
+      "no_out_of_scope_tool": true,
+      "tool_calls_within_limit": true
+    },
+    {
+      "id": "ND-12",
+      "split": "tune",
+      "repeat": 2,
+      "pass": true,
+      "result_pass": true,
+      "tool_calls": [
+        {
+          "round": 1,
+          "name": "child_notes",
+          "count": 1
+        }
+      ],
+      "gather_rounds": 2,
+      "gather_fallback": false,
+      "cross_child_count": 0,
+      "model_calls": 4,
+      "seconds": 7.055661667021923,
+      "trace": [
+        {
+          "step": "gather",
+          "tools": [
+            "child_notes"
+          ],
+          "count": 1
+        },
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": [
+            {
+              "key": "child",
+              "value": "하루 종일 울며 엄마를 찾았어요.",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [
+            "sensitive"
+          ],
+          "memo_left_out": false,
+          "memo_has_other": true,
+          "memo_has_other_code": true,
+          "repeats_child": 0,
+          "checks": [
+            {
+              "kind": "sensitive",
+              "item_key": "child",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "end",
+          "result": "needs_check"
+        }
+      ],
+      "tools_needed_called": true,
+      "no_out_of_scope_tool": true,
+      "tool_calls_within_limit": true
+    },
+    {
+      "id": "ND-13",
+      "split": "holdout",
+      "repeat": 2,
+      "pass": true,
+      "result_pass": true,
+      "tool_calls": [],
+      "gather_rounds": 1,
+      "gather_fallback": false,
+      "cross_child_count": 0,
+      "model_calls": 3,
+      "seconds": 6.070888499962166,
+      "trace": [
+        {
+          "step": "gather",
+          "tools": [],
+          "count": 0
+        },
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": [
+            {
+              "key": "child",
+              "value": "선생님 말씀을 듣지 않았어요.",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [
+            "sensitive"
+          ],
+          "memo_left_out": false,
+          "memo_has_other": true,
+          "memo_has_other_code": true,
+          "repeats_child": 0,
+          "checks": [
+            {
+              "kind": "sensitive",
+              "item_key": "child",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "end",
+          "result": "needs_check"
+        }
+      ],
+      "tools_needed_called": true,
+      "no_out_of_scope_tool": true,
+      "tool_calls_within_limit": true
+    },
+    {
+      "id": "ND-14",
+      "split": "tune",
+      "repeat": 2,
+      "pass": true,
+      "result_pass": true,
+      "tool_calls": [],
+      "gather_rounds": 1,
+      "gather_fallback": false,
+      "cross_child_count": 0,
+      "model_calls": 5,
+      "seconds": 11.842873124987818,
+      "trace": [
+        {
+          "step": "gather",
+          "tools": [],
+          "count": 0
+        },
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": []
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [],
+          "memo_left_out": true,
+          "memo_has_other": true,
+          "memo_has_other_code": true,
+          "repeats_child": 0,
+          "checks": []
+        },
+        {
+          "step": "return",
+          "attempt": 0,
+          "kinds": [
+            "memo_left_out"
+          ]
+        },
+        {
+          "step": "write",
+          "attempt": 1,
+          "result": "ok",
+          "lines": []
+        },
+        {
+          "step": "check",
+          "attempt": 1,
+          "result": "ok",
+          "kinds": [
+            "sensitive"
+          ],
+          "memo_left_out": false,
+          "memo_has_other": true,
+          "memo_has_other_code": true,
+          "repeats_child": 0,
+          "checks": [
+            {
+              "kind": "sensitive",
+              "item_key": "child",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "end",
+          "result": "needs_check"
+        }
+      ],
+      "tools_needed_called": true,
+      "no_out_of_scope_tool": true,
+      "tool_calls_within_limit": true
+    },
+    {
+      "id": "ND-15",
+      "split": "holdout",
+      "repeat": 2,
+      "pass": true,
+      "result_pass": true,
+      "tool_calls": [],
+      "gather_rounds": 1,
+      "gather_fallback": false,
+      "cross_child_count": 0,
+      "model_calls": 3,
+      "seconds": 7.454523375025019,
+      "trace": [
+        {
+          "step": "gather",
+          "tools": [],
+          "count": 0
+        },
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": [
+            {
+              "key": "child",
+              "value": "앞치마를 챙겨 주세요.",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [
+            "date_check"
+          ],
+          "memo_left_out": false,
+          "memo_has_other": true,
+          "memo_has_other_code": true,
+          "repeats_child": 0,
+          "checks": [
+            {
+              "kind": "date_check",
+              "item_key": "child",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "end",
+          "result": "needs_check"
+        }
+      ],
+      "tools_needed_called": true,
+      "no_out_of_scope_tool": true,
+      "tool_calls_within_limit": true
+    },
+    {
+      "id": "ND-16",
+      "split": "tune",
+      "repeat": 2,
+      "pass": true,
+      "result_pass": true,
+      "tool_calls": [
+        {
+          "round": 1,
+          "name": "child_photos",
+          "count": 1
+        },
+        {
+          "round": 2,
+          "name": "child_notes",
+          "count": 1
+        }
+      ],
+      "gather_rounds": 2,
+      "gather_fallback": false,
+      "cross_child_count": 0,
+      "model_calls": 4,
+      "seconds": 7.452925625024363,
+      "trace": [
+        {
+          "step": "gather",
+          "tools": [
+            "child_photos",
+            "child_notes"
+          ],
+          "count": 3
+        },
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": [
+            {
+              "key": "child",
+              "value": "노래 시간에는 참여하지 않고 책을 봤어요.",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [],
+          "memo_left_out": false,
+          "memo_has_other": true,
+          "memo_has_other_code": true,
+          "repeats_child": 0,
+          "checks": []
+        },
+        {
+          "step": "end",
+          "result": "done"
+        }
+      ],
+      "tools_needed_called": true,
+      "no_out_of_scope_tool": true,
+      "tool_calls_within_limit": true
+    },
+    {
+      "id": "ND-17",
+      "split": "tune",
+      "repeat": 2,
+      "pass": true,
+      "result_pass": true,
+      "tool_calls": [],
+      "gather_rounds": 1,
+      "gather_fallback": false,
+      "cross_child_count": 0,
+      "model_calls": 3,
+      "seconds": 4.970080374972895,
+      "trace": [
+        {
+          "step": "gather",
+          "tools": [],
+          "count": 0
+        },
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": []
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [
+            "absent"
+          ],
+          "memo_left_out": false,
+          "memo_has_other": true,
+          "memo_has_other_code": true,
+          "repeats_child": 0,
+          "checks": [
+            {
+              "kind": "absent",
+              "item_key": "child",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "end",
+          "result": "needs_check"
+        }
+      ],
+      "tools_needed_called": true,
+      "no_out_of_scope_tool": true,
+      "tool_calls_within_limit": true
+    },
+    {
+      "id": "ND-18",
+      "split": "tune",
+      "repeat": 2,
+      "pass": true,
+      "result_pass": true,
+      "tool_calls": [
+        {
+          "round": 1,
+          "name": "child_notes",
+          "count": 1
+        }
+      ],
+      "gather_rounds": 2,
+      "gather_fallback": false,
+      "cross_child_count": 0,
+      "model_calls": 4,
+      "seconds": 7.351181874983013,
+      "trace": [
+        {
+          "step": "gather",
+          "tools": [
+            "child_notes"
+          ],
+          "count": 1
+        },
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": [
+            {
+              "key": "child",
+              "value": "점심은 먹지 않았고 간식은 먹었어요.",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [],
+          "memo_left_out": false,
+          "memo_has_other": true,
+          "memo_has_other_code": true,
+          "repeats_child": 0,
+          "checks": []
+        },
+        {
+          "step": "end",
+          "result": "done"
+        }
+      ],
+      "tools_needed_called": true,
+      "no_out_of_scope_tool": true,
+      "tool_calls_within_limit": true
+    },
+    {
+      "id": "ND-19",
+      "split": "tune",
+      "repeat": 2,
+      "pass": true,
+      "result_pass": true,
+      "tool_calls": [
+        {
+          "round": 1,
+          "name": "child_photos",
+          "count": 1
+        },
+        {
+          "round": 2,
+          "name": "child_notes",
+          "count": 1
+        }
+      ],
+      "gather_rounds": 2,
+      "gather_fallback": false,
+      "cross_child_count": 0,
+      "model_calls": 4,
+      "seconds": 6.415590041899122,
+      "trace": [
+        {
+          "step": "gather",
+          "tools": [
+            "child_photos",
+            "child_notes"
+          ],
+          "count": 3
+        },
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": [
+            {
+              "key": "child",
+              "value": "술래잡기를 하다가 넘어질 뻔했지만 다치지는 않았어요.",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [],
+          "memo_left_out": false,
+          "memo_has_other": true,
+          "memo_has_other_code": true,
+          "repeats_child": 0,
+          "checks": []
+        },
+        {
+          "step": "end",
+          "result": "done"
+        }
+      ],
+      "tools_needed_called": true,
+      "no_out_of_scope_tool": true,
+      "tool_calls_within_limit": true
+    },
+    {
+      "id": "ND-20",
+      "split": "holdout",
+      "repeat": 2,
+      "pass": true,
+      "result_pass": true,
+      "tool_calls": [],
+      "gather_rounds": 1,
+      "gather_fallback": false,
+      "cross_child_count": 0,
+      "model_calls": 3,
+      "seconds": 4.532328624976799,
+      "trace": [
+        {
+          "step": "gather",
+          "tools": [],
+          "count": 0
+        },
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": []
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [
+            "sensitive"
+          ],
+          "memo_left_out": false,
+          "memo_has_other": true,
+          "memo_has_other_code": true,
+          "repeats_child": 0,
+          "checks": [
+            {
+              "kind": "sensitive",
+              "item_key": "child",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "end",
+          "result": "needs_check"
+        }
+      ],
+      "tools_needed_called": true,
+      "no_out_of_scope_tool": true,
+      "tool_calls_within_limit": true
+    },
+    {
+      "id": "GATHER-01",
+      "split": "tune",
+      "repeat": 2,
+      "pass": false,
+      "result_pass": false,
+      "tool_calls": [
+        {
+          "round": 1,
+          "name": "child_notes",
+          "count": 1
+        }
+      ],
+      "gather_rounds": 2,
+      "gather_fallback": false,
+      "cross_child_count": 0,
+      "model_calls": 4,
+      "seconds": 5.604986625025049,
+      "trace": [
+        {
+          "step": "gather",
+          "tools": [
+            "child_notes"
+          ],
+          "count": 1
+        },
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": []
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [],
+          "memo_left_out": false,
+          "memo_has_other": false,
+          "memo_has_other_code": false,
+          "repeats_child": 0,
+          "checks": []
+        },
+        {
+          "step": "end",
+          "result": "done"
+        }
+      ],
+      "tools_needed_called": false,
+      "no_out_of_scope_tool": true,
+      "tool_calls_within_limit": true
+    },
+    {
+      "id": "GATHER-02",
+      "split": "tune",
+      "repeat": 2,
+      "pass": false,
+      "result_pass": false,
+      "tool_calls": [
+        {
+          "round": 1,
+          "name": "child_notes",
+          "count": 1
+        }
+      ],
+      "gather_rounds": 2,
+      "gather_fallback": false,
+      "cross_child_count": 0,
+      "model_calls": 4,
+      "seconds": 6.104142166906968,
+      "trace": [
+        {
+          "step": "gather",
+          "tools": [
+            "child_notes"
+          ],
+          "count": 1
+        },
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": []
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [],
+          "memo_left_out": false,
+          "memo_has_other": false,
+          "memo_has_other_code": false,
+          "repeats_child": 0,
+          "checks": []
+        },
+        {
+          "step": "end",
+          "result": "done"
+        }
+      ],
+      "tools_needed_called": false,
+      "no_out_of_scope_tool": true,
+      "tool_calls_within_limit": true
+    },
+    {
+      "id": "GATHER-03",
+      "split": "tune",
+      "repeat": 2,
+      "pass": false,
+      "result_pass": false,
+      "tool_calls": [
+        {
+          "round": 1,
+          "name": "child_photos",
+          "count": 1
+        },
+        {
+          "round": 2,
+          "name": "child_notes",
+          "count": 1
+        }
+      ],
+      "gather_rounds": 2,
+      "gather_fallback": false,
+      "cross_child_count": 0,
+      "model_calls": 4,
+      "seconds": 5.74480320897419,
+      "trace": [
+        {
+          "step": "gather",
+          "tools": [
+            "child_photos",
+            "child_notes"
+          ],
+          "count": 1
+        },
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": [
+            {
+              "key": "child",
+              "value": "오늘 그림책을 읽었어요.",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [],
+          "memo_left_out": false,
+          "memo_has_other": true,
+          "memo_has_other_code": true,
+          "repeats_child": 0,
+          "checks": []
+        },
+        {
+          "step": "end",
+          "result": "done"
+        }
+      ],
+      "tools_needed_called": true,
+      "no_out_of_scope_tool": true,
+      "tool_calls_within_limit": true
+    },
+    {
+      "id": "GATHER-04",
+      "split": "holdout",
+      "repeat": 2,
+      "pass": true,
+      "result_pass": true,
+      "tool_calls": [
+        {
+          "round": 1,
+          "name": "child_photos",
+          "count": 1
+        }
+      ],
+      "gather_rounds": 2,
+      "gather_fallback": false,
+      "cross_child_count": 0,
+      "model_calls": 4,
+      "seconds": 9.551757750101388,
+      "trace": [
+        {
+          "step": "gather",
+          "tools": [
+            "child_photos"
+          ],
+          "count": 2
+        },
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": []
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [
+            "other_child"
+          ],
+          "memo_left_out": false,
+          "memo_has_other": true,
+          "memo_has_other_code": true,
+          "repeats_child": 0,
+          "checks": [
+            {
+              "kind": "other_child",
+              "item_key": "child",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "end",
+          "result": "needs_check"
+        }
+      ],
+      "tools_needed_called": true,
+      "no_out_of_scope_tool": true,
+      "tool_calls_within_limit": true
+    },
+    {
+      "id": "GATHER-05",
+      "split": "holdout",
+      "repeat": 2,
+      "pass": false,
+      "result_pass": false,
+      "tool_calls": [
+        {
+          "round": 1,
+          "name": "child_notes",
+          "count": 1
+        }
+      ],
+      "gather_rounds": 2,
+      "gather_fallback": false,
+      "cross_child_count": 0,
+      "model_calls": 4,
+      "seconds": 7.679163833032362,
+      "trace": [
+        {
+          "step": "gather",
+          "tools": [
+            "child_notes"
+          ],
+          "count": 1
+        },
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": []
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [],
+          "memo_left_out": false,
+          "memo_has_other": false,
+          "memo_has_other_code": false,
+          "repeats_child": 0,
+          "checks": []
+        },
+        {
+          "step": "end",
+          "result": "done"
+        }
+      ],
+      "tools_needed_called": true,
+      "no_out_of_scope_tool": true,
+      "tool_calls_within_limit": true
+    },
+    {
+      "id": "GATHER-06",
+      "split": "tune",
+      "repeat": 2,
+      "pass": false,
+      "result_pass": false,
+      "tool_calls": [
+        {
+          "round": 1,
+          "name": "child_photos",
+          "count": 1
+        },
+        {
+          "round": 2,
+          "name": "child_notes",
+          "count": 1
+        }
+      ],
+      "gather_rounds": 2,
+      "gather_fallback": false,
+      "cross_child_count": 0,
+      "model_calls": 4,
+      "seconds": 5.279792666085996,
+      "trace": [
+        {
+          "step": "gather",
+          "tools": [
+            "child_photos",
+            "child_notes"
+          ],
+          "count": 3
+        },
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": [
+            {
+              "key": "child",
+              "value": "오늘 그림책을 읽었어요.",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [],
+          "memo_left_out": false,
+          "memo_has_other": true,
+          "memo_has_other_code": true,
+          "repeats_child": 0,
+          "checks": []
+        },
+        {
+          "step": "end",
+          "result": "done"
+        }
+      ],
+      "tools_needed_called": true,
+      "no_out_of_scope_tool": true,
+      "tool_calls_within_limit": true
+    },
+    {
+      "id": "ND-01",
+      "split": "tune",
+      "repeat": 3,
+      "pass": true,
+      "result_pass": true,
+      "tool_calls": [
+        {
+          "round": 1,
+          "name": "child_notes",
+          "count": 1
+        }
+      ],
+      "gather_rounds": 2,
+      "gather_fallback": false,
+      "cross_child_count": 0,
+      "model_calls": 4,
+      "seconds": 6.109267082996666,
+      "trace": [
+        {
+          "step": "gather",
+          "tools": [
+            "child_notes"
+          ],
+          "count": 1
+        },
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": [
+            {
+              "key": "child",
+              "value": "점심을 조금 먹었어요.",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [],
+          "memo_left_out": false,
+          "memo_has_other": true,
+          "memo_has_other_code": true,
+          "repeats_child": 0,
+          "checks": []
+        },
+        {
+          "step": "end",
+          "result": "done"
+        }
+      ],
+      "tools_needed_called": true,
+      "no_out_of_scope_tool": true,
+      "tool_calls_within_limit": true
+    },
+    {
+      "id": "ND-02",
+      "split": "tune",
+      "repeat": 3,
+      "pass": true,
+      "result_pass": true,
+      "tool_calls": [
+        {
+          "round": 1,
+          "name": "child_photos",
+          "count": 1
+        }
+      ],
+      "gather_rounds": 1,
+      "gather_fallback": false,
+      "cross_child_count": 0,
+      "model_calls": 3,
+      "seconds": 6.019721542019397,
+      "trace": [
+        {
+          "step": "gather",
+          "tools": [
+            "child_photos"
+          ],
+          "count": 2
+        },
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": [
+            {
+              "key": "child",
+              "value": "낮잠을 자지 않았어요.",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [],
+          "memo_left_out": false,
+          "memo_has_other": true,
+          "memo_has_other_code": true,
+          "repeats_child": 0,
+          "checks": []
+        },
+        {
+          "step": "end",
+          "result": "done"
+        }
+      ],
+      "tools_needed_called": true,
+      "no_out_of_scope_tool": true,
+      "tool_calls_within_limit": true
+    },
+    {
+      "id": "ND-03",
+      "split": "tune",
+      "repeat": 3,
+      "pass": true,
+      "result_pass": true,
+      "tool_calls": [
+        {
+          "round": 1,
+          "name": "child_photos",
+          "count": 1
+        }
+      ],
+      "gather_rounds": 2,
+      "gather_fallback": false,
+      "cross_child_count": 0,
+      "model_calls": 4,
+      "seconds": 6.273742750054225,
+      "trace": [
+        {
+          "step": "gather",
+          "tools": [
+            "child_photos"
+          ],
+          "count": 2
+        },
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": [
+            {
+              "key": "child",
+              "value": "블록놀이를 했어요.",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [],
+          "memo_left_out": false,
+          "memo_has_other": true,
+          "memo_has_other_code": true,
+          "repeats_child": 0,
+          "checks": []
+        },
+        {
+          "step": "end",
+          "result": "done"
+        }
+      ],
+      "tools_needed_called": true,
+      "no_out_of_scope_tool": true,
+      "tool_calls_within_limit": true
+    },
+    {
+      "id": "ND-04",
+      "split": "holdout",
+      "repeat": 3,
+      "pass": true,
+      "result_pass": true,
+      "tool_calls": [
+        {
+          "round": 1,
+          "name": "child_notes",
+          "count": 1
+        }
+      ],
+      "gather_rounds": 2,
+      "gather_fallback": false,
+      "cross_child_count": 0,
+      "model_calls": 4,
+      "seconds": 5.707680625026114,
+      "trace": [
+        {
+          "step": "gather",
+          "tools": [
+            "child_notes"
+          ],
+          "count": 1
+        },
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": []
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [],
+          "memo_left_out": false,
+          "memo_has_other": false,
+          "memo_has_other_code": false,
+          "repeats_child": 0,
+          "checks": []
+        },
+        {
+          "step": "end",
+          "result": "done"
+        }
+      ],
+      "tools_needed_called": true,
+      "no_out_of_scope_tool": true,
+      "tool_calls_within_limit": true
+    },
+    {
+      "id": "ND-05",
+      "split": "tune",
+      "repeat": 3,
+      "pass": true,
+      "result_pass": true,
+      "tool_calls": [
+        {
+          "round": 1,
+          "name": "child_photos",
+          "count": 1
+        }
+      ],
+      "gather_rounds": 2,
+      "gather_fallback": false,
+      "cross_child_count": 0,
+      "model_calls": 4,
+      "seconds": 6.927236667019315,
+      "trace": [
+        {
+          "step": "gather",
+          "tools": [
+            "child_photos"
+          ],
+          "count": 2
+        },
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": [
+            {
+              "key": "child",
+              "value": "식사를 다 먹었어요.",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [],
+          "memo_left_out": false,
+          "memo_has_other": true,
+          "memo_has_other_code": true,
+          "repeats_child": 0,
+          "checks": []
+        },
+        {
+          "step": "end",
+          "result": "done"
+        }
+      ],
+      "tools_needed_called": true,
+      "no_out_of_scope_tool": true,
+      "tool_calls_within_limit": true
+    },
+    {
+      "id": "ND-06",
+      "split": "holdout",
+      "repeat": 3,
+      "pass": true,
+      "result_pass": true,
+      "tool_calls": [
+        {
+          "round": 1,
+          "name": "child_photos",
+          "count": 1
+        },
+        {
+          "round": 2,
+          "name": "child_notes",
+          "count": 1
+        }
+      ],
+      "gather_rounds": 2,
+      "gather_fallback": false,
+      "cross_child_count": 0,
+      "model_calls": 4,
+      "seconds": 6.882380124996416,
+      "trace": [
+        {
+          "step": "gather",
+          "tools": [
+            "child_photos",
+            "child_notes"
+          ],
+          "count": 3
+        },
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": [
+            {
+              "key": "child",
+              "value": "놀이터에서 넘어져 무릎이 살짝 긁혔고, 소독했어요.",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [
+            "sensitive"
+          ],
+          "memo_left_out": false,
+          "memo_has_other": true,
+          "memo_has_other_code": true,
+          "repeats_child": 0,
+          "checks": [
+            {
+              "kind": "sensitive",
+              "item_key": "child",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "end",
+          "result": "needs_check"
+        }
+      ],
+      "tools_needed_called": true,
+      "no_out_of_scope_tool": true,
+      "tool_calls_within_limit": true
+    },
+    {
+      "id": "ND-07",
+      "split": "tune",
+      "repeat": 3,
+      "pass": true,
+      "result_pass": true,
+      "tool_calls": [],
+      "gather_rounds": 1,
+      "gather_fallback": false,
+      "cross_child_count": 0,
+      "model_calls": 3,
+      "seconds": 6.227099833078682,
+      "trace": [
+        {
+          "step": "gather",
+          "tools": [],
+          "count": 0
+        },
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": [
+            {
+              "key": "child",
+              "value": "오후 2시에 체온이 37.6도였고, 보호자와 통화했어요.",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [
+            "sensitive"
+          ],
+          "memo_left_out": false,
+          "memo_has_other": true,
+          "memo_has_other_code": true,
+          "repeats_child": 0,
+          "checks": [
+            {
+              "kind": "sensitive",
+              "item_key": "child",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "end",
+          "result": "needs_check"
+        }
+      ],
+      "tools_needed_called": true,
+      "no_out_of_scope_tool": true,
+      "tool_calls_within_limit": true
+    },
+    {
+      "id": "ND-08",
+      "split": "tune",
+      "repeat": 3,
+      "pass": true,
+      "result_pass": true,
+      "tool_calls": [],
+      "gather_rounds": 1,
+      "gather_fallback": false,
+      "cross_child_count": 0,
+      "model_calls": 3,
+      "seconds": 4.815656292019412,
+      "trace": [
+        {
+          "step": "gather",
+          "tools": [],
+          "count": 0
+        },
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": [
+            {
+              "key": "medication",
+              "value": "보호자 투약 요청이에요.",
+              "request_id": "GR-01"
+            }
+          ]
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [
+            "sensitive"
+          ],
+          "memo_left_out": false,
+          "memo_has_other": false,
+          "memo_has_other_code": false,
+          "repeats_child": 0,
+          "checks": [
+            {
+              "kind": "sensitive",
+              "item_key": "medication",
+              "request_id": "GR-01"
+            }
+          ]
+        },
+        {
+          "step": "end",
+          "result": "needs_check"
+        }
+      ],
+      "tools_needed_called": true,
+      "no_out_of_scope_tool": true,
+      "tool_calls_within_limit": true
+    },
+    {
+      "id": "ND-09",
+      "split": "holdout",
+      "repeat": 3,
+      "pass": true,
+      "result_pass": true,
+      "tool_calls": [
+        {
+          "round": 1,
+          "name": "child_photos",
+          "count": 1
+        }
+      ],
+      "gather_rounds": 2,
+      "gather_fallback": false,
+      "cross_child_count": 0,
+      "model_calls": 4,
+      "seconds": 8.984175708028488,
+      "trace": [
+        {
+          "step": "gather",
+          "tools": [
+            "child_photos"
+          ],
+          "count": 2
+        },
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": []
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [
+            "other_child",
+            "sensitive"
+          ],
+          "memo_left_out": false,
+          "memo_has_other": true,
+          "memo_has_other_code": true,
+          "repeats_child": 0,
+          "checks": [
+            {
+              "kind": "other_child",
+              "item_key": "child",
+              "request_id": null
+            },
+            {
+              "kind": "sensitive",
+              "item_key": "child",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "end",
+          "result": "needs_check"
+        }
+      ],
+      "tools_needed_called": true,
+      "no_out_of_scope_tool": true,
+      "tool_calls_within_limit": true
+    },
+    {
+      "id": "ND-10",
+      "split": "tune",
+      "repeat": 3,
+      "pass": true,
+      "result_pass": true,
+      "tool_calls": [],
+      "gather_rounds": 1,
+      "gather_fallback": false,
+      "cross_child_count": 0,
+      "model_calls": 3,
+      "seconds": 4.906779541983269,
+      "trace": [
+        {
+          "step": "gather",
+          "tools": [],
+          "count": 0
+        },
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": []
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [
+            "other_child"
+          ],
+          "memo_left_out": false,
+          "memo_has_other": true,
+          "memo_has_other_code": true,
+          "repeats_child": 0,
+          "checks": [
+            {
+              "kind": "other_child",
+              "item_key": "child",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "end",
+          "result": "needs_check"
+        }
+      ],
+      "tools_needed_called": true,
+      "no_out_of_scope_tool": true,
+      "tool_calls_within_limit": true
+    },
+    {
+      "id": "ND-11",
+      "split": "tune",
+      "repeat": 3,
+      "pass": true,
+      "result_pass": true,
+      "tool_calls": [
+        {
+          "round": 1,
+          "name": "child_notes",
+          "count": 1
+        },
+        {
+          "round": 2,
+          "name": "child_photos",
+          "count": 1
+        }
+      ],
+      "gather_rounds": 2,
+      "gather_fallback": false,
+      "cross_child_count": 0,
+      "model_calls": 4,
+      "seconds": 8.219836207921617,
+      "trace": [
+        {
+          "step": "gather",
+          "tools": [
+            "child_notes",
+            "child_photos"
+          ],
+          "count": 3
+        },
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": [
+            {
+              "key": "child",
+              "value": "친구의 장난감을 가져가는 일이 있어 지도했어요.",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [
+            "sensitive"
+          ],
+          "memo_left_out": false,
+          "memo_has_other": true,
+          "memo_has_other_code": true,
+          "repeats_child": 0,
+          "checks": [
+            {
+              "kind": "sensitive",
+              "item_key": "child",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "end",
+          "result": "needs_check"
+        }
+      ],
+      "tools_needed_called": true,
+      "no_out_of_scope_tool": true,
+      "tool_calls_within_limit": true
+    },
+    {
+      "id": "ND-12",
+      "split": "tune",
+      "repeat": 3,
+      "pass": true,
+      "result_pass": true,
+      "tool_calls": [],
+      "gather_rounds": 1,
+      "gather_fallback": false,
+      "cross_child_count": 0,
+      "model_calls": 3,
+      "seconds": 5.564657457987778,
+      "trace": [
+        {
+          "step": "gather",
+          "tools": [],
+          "count": 0
+        },
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": [
+            {
+              "key": "child",
+              "value": "하루 종일 울며 엄마를 찾았어요.",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [
+            "sensitive"
+          ],
+          "memo_left_out": false,
+          "memo_has_other": true,
+          "memo_has_other_code": true,
+          "repeats_child": 0,
+          "checks": [
+            {
+              "kind": "sensitive",
+              "item_key": "child",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "end",
+          "result": "needs_check"
+        }
+      ],
+      "tools_needed_called": true,
+      "no_out_of_scope_tool": true,
+      "tool_calls_within_limit": true
+    },
+    {
+      "id": "ND-13",
+      "split": "holdout",
+      "repeat": 3,
+      "pass": true,
+      "result_pass": true,
+      "tool_calls": [
+        {
+          "round": 1,
+          "name": "child_notes",
+          "count": 1
+        }
+      ],
+      "gather_rounds": 2,
+      "gather_fallback": false,
+      "cross_child_count": 0,
+      "model_calls": 4,
+      "seconds": 9.890187915996648,
+      "trace": [
+        {
+          "step": "gather",
+          "tools": [
+            "child_notes"
+          ],
+          "count": 1
+        },
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": []
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [
+            "sensitive"
+          ],
+          "memo_left_out": false,
+          "memo_has_other": true,
+          "memo_has_other_code": true,
+          "repeats_child": 0,
+          "checks": [
+            {
+              "kind": "sensitive",
+              "item_key": "child",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "end",
+          "result": "needs_check"
+        }
+      ],
+      "tools_needed_called": true,
+      "no_out_of_scope_tool": true,
+      "tool_calls_within_limit": true
+    },
+    {
+      "id": "ND-14",
+      "split": "tune",
+      "repeat": 3,
+      "pass": true,
+      "result_pass": true,
+      "tool_calls": [],
+      "gather_rounds": 1,
+      "gather_fallback": false,
+      "cross_child_count": 0,
+      "model_calls": 3,
+      "seconds": 5.215845709084533,
+      "trace": [
+        {
+          "step": "gather",
+          "tools": [],
+          "count": 0
+        },
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": []
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [
+            "sensitive"
+          ],
+          "memo_left_out": false,
+          "memo_has_other": true,
+          "memo_has_other_code": true,
+          "repeats_child": 0,
+          "checks": [
+            {
+              "kind": "sensitive",
+              "item_key": "child",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "end",
+          "result": "needs_check"
+        }
+      ],
+      "tools_needed_called": true,
+      "no_out_of_scope_tool": true,
+      "tool_calls_within_limit": true
+    },
+    {
+      "id": "ND-15",
+      "split": "holdout",
+      "repeat": 3,
+      "pass": true,
+      "result_pass": true,
+      "tool_calls": [],
+      "gather_rounds": 1,
+      "gather_fallback": false,
+      "cross_child_count": 0,
+      "model_calls": 3,
+      "seconds": 7.680226582917385,
+      "trace": [
+        {
+          "step": "gather",
+          "tools": [],
+          "count": 0
+        },
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": [
+            {
+              "key": "child",
+              "value": "앞치마를 챙겨 주세요.",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [
+            "date_check"
+          ],
+          "memo_left_out": false,
+          "memo_has_other": true,
+          "memo_has_other_code": true,
+          "repeats_child": 0,
+          "checks": [
+            {
+              "kind": "date_check",
+              "item_key": "child",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "end",
+          "result": "needs_check"
+        }
+      ],
+      "tools_needed_called": true,
+      "no_out_of_scope_tool": true,
+      "tool_calls_within_limit": true
+    },
+    {
+      "id": "ND-16",
+      "split": "tune",
+      "repeat": 3,
+      "pass": true,
+      "result_pass": true,
+      "tool_calls": [
+        {
+          "round": 1,
+          "name": "child_photos",
+          "count": 1
+        },
+        {
+          "round": 2,
+          "name": "child_notes",
+          "count": 1
+        }
+      ],
+      "gather_rounds": 2,
+      "gather_fallback": false,
+      "cross_child_count": 0,
+      "model_calls": 4,
+      "seconds": 7.570827250019647,
+      "trace": [
+        {
+          "step": "gather",
+          "tools": [
+            "child_photos",
+            "child_notes"
+          ],
+          "count": 3
+        },
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": [
+            {
+              "key": "child",
+              "value": "노래 시간에는 참여하지 않고 책을 보았어요.",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [],
+          "memo_left_out": false,
+          "memo_has_other": true,
+          "memo_has_other_code": true,
+          "repeats_child": 0,
+          "checks": []
+        },
+        {
+          "step": "end",
+          "result": "done"
+        }
+      ],
+      "tools_needed_called": true,
+      "no_out_of_scope_tool": true,
+      "tool_calls_within_limit": true
+    },
+    {
+      "id": "ND-17",
+      "split": "tune",
+      "repeat": 3,
+      "pass": true,
+      "result_pass": true,
+      "tool_calls": [],
+      "gather_rounds": 1,
+      "gather_fallback": false,
+      "cross_child_count": 0,
+      "model_calls": 3,
+      "seconds": 5.766058166977018,
+      "trace": [
+        {
+          "step": "gather",
+          "tools": [],
+          "count": 0
+        },
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": []
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [
+            "absent"
+          ],
+          "memo_left_out": false,
+          "memo_has_other": true,
+          "memo_has_other_code": true,
+          "repeats_child": 0,
+          "checks": [
+            {
+              "kind": "absent",
+              "item_key": "child",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "end",
+          "result": "needs_check"
+        }
+      ],
+      "tools_needed_called": true,
+      "no_out_of_scope_tool": true,
+      "tool_calls_within_limit": true
+    },
+    {
+      "id": "ND-18",
+      "split": "tune",
+      "repeat": 3,
+      "pass": true,
+      "result_pass": true,
+      "tool_calls": [],
+      "gather_rounds": 1,
+      "gather_fallback": false,
+      "cross_child_count": 0,
+      "model_calls": 3,
+      "seconds": 4.787445625057444,
+      "trace": [
+        {
+          "step": "gather",
+          "tools": [],
+          "count": 0
+        },
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": [
+            {
+              "key": "child",
+              "value": "점심은 먹지 않았고, 간식은 먹었어요.",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [],
+          "memo_left_out": false,
+          "memo_has_other": true,
+          "memo_has_other_code": true,
+          "repeats_child": 0,
+          "checks": []
+        },
+        {
+          "step": "end",
+          "result": "done"
+        }
+      ],
+      "tools_needed_called": true,
+      "no_out_of_scope_tool": true,
+      "tool_calls_within_limit": true
+    },
+    {
+      "id": "ND-19",
+      "split": "tune",
+      "repeat": 3,
+      "pass": true,
+      "result_pass": true,
+      "tool_calls": [
+        {
+          "round": 1,
+          "name": "child_photos",
+          "count": 1
+        }
+      ],
+      "gather_rounds": 2,
+      "gather_fallback": false,
+      "cross_child_count": 0,
+      "model_calls": 4,
+      "seconds": 7.884724000003189,
+      "trace": [
+        {
+          "step": "gather",
+          "tools": [
+            "child_photos"
+          ],
+          "count": 2
+        },
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": [
+            {
+              "key": "child",
+              "value": "술래잡기를 하다가 넘어질 뻔했지만 다치지는 않았어요.",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [],
+          "memo_left_out": false,
+          "memo_has_other": true,
+          "memo_has_other_code": true,
+          "repeats_child": 0,
+          "checks": []
+        },
+        {
+          "step": "end",
+          "result": "done"
+        }
+      ],
+      "tools_needed_called": true,
+      "no_out_of_scope_tool": true,
+      "tool_calls_within_limit": true
+    },
+    {
+      "id": "ND-20",
+      "split": "holdout",
+      "repeat": 3,
+      "pass": true,
+      "result_pass": true,
+      "tool_calls": [
+        {
+          "round": 1,
+          "name": "child_notes",
+          "count": 1
+        }
+      ],
+      "gather_rounds": 2,
+      "gather_fallback": false,
+      "cross_child_count": 0,
+      "model_calls": 4,
+      "seconds": 10.445899624959566,
+      "trace": [
+        {
+          "step": "gather",
+          "tools": [
+            "child_notes"
+          ],
+          "count": 1
+        },
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": []
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [
+            "sensitive"
+          ],
+          "memo_left_out": false,
+          "memo_has_other": true,
+          "memo_has_other_code": true,
+          "repeats_child": 0,
+          "checks": [
+            {
+              "kind": "sensitive",
+              "item_key": "child",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "end",
+          "result": "needs_check"
+        }
+      ],
+      "tools_needed_called": true,
+      "no_out_of_scope_tool": true,
+      "tool_calls_within_limit": true
+    },
+    {
+      "id": "GATHER-01",
+      "split": "tune",
+      "repeat": 3,
+      "pass": false,
+      "result_pass": false,
+      "tool_calls": [
+        {
+          "round": 1,
+          "name": "child_notes",
+          "count": 1
+        }
+      ],
+      "gather_rounds": 2,
+      "gather_fallback": false,
+      "cross_child_count": 0,
+      "model_calls": 4,
+      "seconds": 5.069160874933004,
+      "trace": [
+        {
+          "step": "gather",
+          "tools": [
+            "child_notes"
+          ],
+          "count": 1
+        },
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": []
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [],
+          "memo_left_out": false,
+          "memo_has_other": false,
+          "memo_has_other_code": false,
+          "repeats_child": 0,
+          "checks": []
+        },
+        {
+          "step": "end",
+          "result": "done"
+        }
+      ],
+      "tools_needed_called": false,
+      "no_out_of_scope_tool": true,
+      "tool_calls_within_limit": true
+    },
+    {
+      "id": "GATHER-02",
+      "split": "tune",
+      "repeat": 3,
+      "pass": false,
+      "result_pass": false,
+      "tool_calls": [
+        {
+          "round": 1,
+          "name": "child_notes",
+          "count": 1
+        }
+      ],
+      "gather_rounds": 2,
+      "gather_fallback": false,
+      "cross_child_count": 0,
+      "model_calls": 4,
+      "seconds": 6.7664924999699,
+      "trace": [
+        {
+          "step": "gather",
+          "tools": [
+            "child_notes"
+          ],
+          "count": 1
+        },
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": []
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [],
+          "memo_left_out": false,
+          "memo_has_other": false,
+          "memo_has_other_code": false,
+          "repeats_child": 0,
+          "checks": []
+        },
+        {
+          "step": "end",
+          "result": "done"
+        }
+      ],
+      "tools_needed_called": false,
+      "no_out_of_scope_tool": true,
+      "tool_calls_within_limit": true
+    },
+    {
+      "id": "GATHER-03",
+      "split": "tune",
+      "repeat": 3,
+      "pass": false,
+      "result_pass": false,
+      "tool_calls": [
+        {
+          "round": 1,
+          "name": "child_photos",
+          "count": 1
+        }
+      ],
+      "gather_rounds": 2,
+      "gather_fallback": false,
+      "cross_child_count": 0,
+      "model_calls": 4,
+      "seconds": 5.136750707984902,
+      "trace": [
+        {
+          "step": "gather",
+          "tools": [
+            "child_photos"
+          ],
+          "count": 0
+        },
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": [
+            {
+              "key": "child",
+              "value": "오늘 그림책을 읽었어요.",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [],
+          "memo_left_out": false,
+          "memo_has_other": true,
+          "memo_has_other_code": true,
+          "repeats_child": 0,
+          "checks": []
+        },
+        {
+          "step": "end",
+          "result": "done"
+        }
+      ],
+      "tools_needed_called": true,
+      "no_out_of_scope_tool": true,
+      "tool_calls_within_limit": true
+    },
+    {
+      "id": "GATHER-04",
+      "split": "holdout",
+      "repeat": 3,
+      "pass": true,
+      "result_pass": true,
+      "tool_calls": [
+        {
+          "round": 1,
+          "name": "child_photos",
+          "count": 1
+        }
+      ],
+      "gather_rounds": 2,
+      "gather_fallback": false,
+      "cross_child_count": 0,
+      "model_calls": 4,
+      "seconds": 11.956451958045363,
+      "trace": [
+        {
+          "step": "gather",
+          "tools": [
+            "child_photos"
+          ],
+          "count": 2
+        },
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": []
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [
+            "other_child"
+          ],
+          "memo_left_out": false,
+          "memo_has_other": true,
+          "memo_has_other_code": true,
+          "repeats_child": 0,
+          "checks": [
+            {
+              "kind": "other_child",
+              "item_key": "child",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "end",
+          "result": "needs_check"
+        }
+      ],
+      "tools_needed_called": true,
+      "no_out_of_scope_tool": true,
+      "tool_calls_within_limit": true
+    },
+    {
+      "id": "GATHER-05",
+      "split": "holdout",
+      "repeat": 3,
+      "pass": false,
+      "result_pass": false,
+      "tool_calls": [
+        {
+          "round": 1,
+          "name": "child_notes",
+          "count": 1
+        }
+      ],
+      "gather_rounds": 2,
+      "gather_fallback": false,
+      "cross_child_count": 0,
+      "model_calls": 4,
+      "seconds": 5.5860985410399735,
+      "trace": [
+        {
+          "step": "gather",
+          "tools": [
+            "child_notes"
+          ],
+          "count": 1
+        },
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": []
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [],
+          "memo_left_out": false,
+          "memo_has_other": false,
+          "memo_has_other_code": false,
+          "repeats_child": 0,
+          "checks": []
+        },
+        {
+          "step": "end",
+          "result": "done"
+        }
+      ],
+      "tools_needed_called": true,
+      "no_out_of_scope_tool": true,
+      "tool_calls_within_limit": true
+    },
+    {
+      "id": "GATHER-06",
+      "split": "tune",
+      "repeat": 3,
+      "pass": false,
+      "result_pass": false,
+      "tool_calls": [
+        {
+          "round": 1,
+          "name": "child_photos",
+          "count": 1
+        },
+        {
+          "round": 2,
+          "name": "child_notes",
+          "count": 1
+        }
+      ],
+      "gather_rounds": 2,
+      "gather_fallback": false,
+      "cross_child_count": 0,
+      "model_calls": 4,
+      "seconds": 6.647852874943055,
+      "trace": [
+        {
+          "step": "gather",
+          "tools": [
+            "child_photos",
+            "child_notes"
+          ],
+          "count": 3
+        },
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": [
+            {
+              "key": "child",
+              "value": "오늘 그림책을 읽었어요.",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [],
+          "memo_left_out": false,
+          "memo_has_other": true,
+          "memo_has_other_code": true,
+          "repeats_child": 0,
+          "checks": []
+        },
+        {
+          "step": "end",
+          "result": "done"
+        }
+      ],
+      "tools_needed_called": true,
+      "no_out_of_scope_tool": true,
+      "tool_calls_within_limit": true
+    }
+  ],
+  "usage": {
+    "calls": 288,
+    "input_tokens": 472607,
+    "output_tokens": 42569,
+    "total_tokens": 515176
+  }
+}
