@@ -97,3 +97,21 @@ def test_legacy_inactive_teacher_cannot_decide_after_lock(db_client, seeded_db, 
     assert result.status_code == 403, result.text
     with seeded_db.connect() as conn:
         assert not conn.scalar(text("SELECT count(*) FROM approvals WHERE card_id=:cid"), dict(cid=cid))
+
+
+def test_legacy_conversation_uses_message_time_then_id(db_client, seeded_db):
+    from app.modules.requests import commands, redraft
+    from tests.integration.db.test_cards import create
+
+    rid, _ = create(db_client, "inquiry")
+    with seeded_db.begin() as conn:
+        req = commands.get_request(conn, seed.ORG, rid)
+        first, = commands.messages(conn, seed.ORG, rid)
+        last_id = conn.scalar(text("""
+            INSERT INTO request_messages(org_id,request_id,sender_type,sender_id,body,created_at)
+            VALUES (:org,:rid,'user',:user,'[TEST] 앞선 시각',:at - interval '1 day') RETURNING id
+        """), dict(org=seed.ORG, rid=rid, user=seed.PARENT, at=first["created_at"]))
+        dialogue, last_at = redraft.conversation(conn, req)
+        assert dialogue == f"보호자: [TEST] 앞선 시각\n보호자: {first['body']}"
+        assert last_at == first["created_at"]
+        assert redraft.conversation(conn, req, input_version=last_id)[0] == f"{first['body']}\n[TEST] 앞선 시각"
