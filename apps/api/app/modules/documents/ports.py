@@ -1,0 +1,104 @@
+"""서버가 확정한 원·반·기준일 안에서만 자료를 읽는다. 외부 조회와 자료 저장은 분리한다."""
+
+from datetime import date
+from uuid import UUID
+
+from sqlalchemy import exc
+from sqlalchemy.engine import Connection
+
+from agents.graphs.work_types import WorkType
+from app.modules.orchestration.interfaces import Scope
+
+from . import public_sources, search, tools
+from .documents import store_public
+
+
+def _chunks(conn, org_id, scope, types, **options):
+    if org_id != scope.org_id or not scope.classroom_id:
+        raise PermissionError("원 또는 적용 반을 확인해 주세요")
+    try:
+        return search.active_chunks(conn, org_id, types, scope.classroom_id, scope.today,
+                                    guardian=scope.guardian_id, **options)
+    except exc.TimeoutError:
+        raise TimeoutError("문서 조회 시간 초과") from None
+    except exc.DBAPIError as error:
+        if isinstance(error.orig, TimeoutError):
+            raise TimeoutError("문서 조회 시간 초과") from None
+        if error.connection_invalidated or isinstance(error.orig, ConnectionError):
+            raise ConnectionError("문서 조회 연결 끊김") from None
+        raise
+
+
+def documents(conn: Connection, org_id: UUID, scope: Scope, work_type: WorkType,
+              doc_type: str, query: str) -> list[dict]:
+    doc_type, query = tools._doc_args({"doc_type": doc_type, "query": query}, tools.allowed_doc_types(work_type))
+    rows = _chunks(conn, org_id, scope, [doc_type], vector=search.query_vector(query, strict=True))
+    return search.rank(rows, query, scope.today, 8)
+
+
+def calendar(conn: Connection, org_id: UUID, scope: Scope, work_type: WorkType, query: str) -> list[dict]:
+    """행사 대조는 검색 상한 없이 일정표·통신문 원문을 사용한다. 민원에는 통신문만 허용한다."""
+    allowed = tools.allowed_doc_types(work_type)
+    types = [kind for kind in ("notice", "schedule") if kind in allowed]
+    words = tools.checked_query(query).split()
+    return [dict(id=row["chunk_id"], document_id=row["document_id"], source=row["source"], content=row["content"])
+            for row in _chunks(conn, org_id, scope, types) if all(w in row["content"] for w in words)]
+
+
+def forecast(scope: Scope, day: date) -> dict | None:
+    if not 0 <= (day - scope.today).days <= public_sources.FORECAST_DAYS:
+        raise ValueError("예보 범위 밖")
+    data = public_sources.fetch_forecast(day)
+    if data is None:
+        return None
+    return dict(doc_type="public_data", document_title=f"기상청 단기예보 {day}", location=str(day),
+                content=public_sources.forecast_line(day, data), score=1.0, forecast_date=str(day),
+                source_url=data["source_url"], fetched_at=data["fetched_at"], effective_to=day)
+
+
+def law_article(scope: Scope, key: str) -> dict | None:
+    if not isinstance(key, str) or key not in public_sources.law_topics():
+        raise ValueError("법령표에 없는 키")
+    fetched = public_sources.fetch_law(key)
+    if fetched is None:
+        return None
+    topic, data = fetched["topic"], fetched["data"]
+    return dict(doc_type="law", document_title=f"{topic['law_name']} {topic['article']}", location=topic["article"],
+                content=data["text"], score=1.0, source_url=data["source_url"], fetched_at=data["fetched_at"])
+
+
+def save_public_source(conn: Connection, org_id: UUID, source: dict) -> int:
+    return store_public(conn, org_id, source["doc_type"], source["document_title"], source["source_url"],
+                        source["fetched_at"], source["location"], source["content"], source.get("effective_to"))
+
+
+def verified_evidence(conn: Connection, org_id: UUID, scope: Scope, work_type: WorkType,
+                      evidence: list[dict]) -> list[dict]:
+    """초안 저장·교체 직전에 문서 인용 전체를 현재 원문과 대조한다."""
+    from agents.graphs.answer import _verified_evidence
+
+    if not isinstance(evidence, list) or not all(isinstance(entry, dict) for entry in evidence):
+        raise ValueError("문서 근거 목록이 필요해요")
+    ids = [entry.get("chunk_id") for entry in evidence]
+    if any(type(i) is not int or not 0 < i < 2**63 for i in ids):
+        raise ValueError("문서 조각 번호가 필요해요")
+    types = (*tools.allowed_doc_types(work_type), "law")
+    if work_type != "complaint":
+        types += ("public_data",)
+    rows = _chunks(conn, org_id, scope, types, ids=ids, lock=True)
+    scores = {}
+    for entry in evidence:
+        scores.setdefault(entry["chunk_id"], entry.get("score"))
+    candidates = {("document", str(r["chunk_id"])): dict(r, score=scores[r["chunk_id"]]) for r in rows}
+    verified, valid = _verified_evidence(evidence, candidates, strict=True)
+    if not valid:
+        raise ValueError("원문과 맞지 않거나 사용할 수 없는 근거예요")
+    return verified
+
+
+def replace_evidence(conn: Connection, org_id: UUID, scope: Scope, work_type: WorkType,
+                     card_id: UUID, evidence: list[dict]) -> None:
+    verified = verified_evidence(conn, org_id, scope, work_type, evidence)
+    from app.modules.cards.commands import replace_evidence as replace
+
+    replace(conn, org_id, card_id, verified)

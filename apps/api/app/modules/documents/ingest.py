@@ -17,12 +17,15 @@ import hashlib
 import json
 import logging
 from datetime import datetime
+from uuid import uuid5
+
 from sqlalchemy import text
 
-from app.core import scope
+from app.core import config, scope
 from app.core.db import transaction
 from app.core.document_text import extract_text
 from app.core.errors import ApiError
+from app.core.request_id import active_trace_id
 from app.core.schedule import KST
 from agents.guardrails.injection import suspicious_chunk
 
@@ -176,6 +179,22 @@ def _others(connection, row, replaces_document_id) -> list[ParsedDocument]:
     return out
 
 
+def _enqueue_checks(connection, row, version):
+    """문서 한 판은 불변이다. 반별로 같은 사건 키를 복구하고 정정 판단은 스케줄에 맡긴다."""
+    from app.modules.orchestration.interfaces import Incident, Scope
+    from app.modules.orchestration.store import enqueue
+
+    org, document_id = row["org_id"], row["id"]
+    rooms = row["classroom_ids"] or connection.scalars(
+        text("SELECT id FROM classrooms WHERE org_id=:org ORDER BY id"), {"org": org})
+    today = _today()
+    for room in rooms:
+        incident_id = uuid5(document_id, str(room))
+        target = Scope(org, room, row["uploaded_by"], today)
+        enqueue(connection, org, Incident(org, incident_id, "event_check", document_id, version, None, target,
+                                          active_trace_id.get() or str(incident_id)))
+
+
 def run_ingest(document_id, data: bytes, replaces):
     """조각·충돌을 한 트랜잭션에 저장한다. 실패하면 failed + 이력(tool_failed)."""
     try:
@@ -199,13 +218,15 @@ def run_ingest(document_id, data: bytes, replaces):
             if supersedes is not None:
                 connection.execute(text("UPDATE documents SET status='superseded' WHERE id=:id AND org_id=:org"),
                                    {"id": supersedes, "org": row["org_id"]})
-            connection.execute(text("""
+            version = connection.scalar(text("""
                 INSERT INTO events (org_id, actor_type, action, detail)
-                VALUES (:org, 'system', 'checked', CAST(:detail AS jsonb))
+                VALUES (:org, 'system', 'checked', CAST(:detail AS jsonb)) RETURNING id
             """), {"org": row["org_id"], "detail": json.dumps(
                 {"document_id": str(document_id), "chunk_count": len(parsed.chunks), "conflicts": conflicts,
                  "suspicious_chunk_indexes": suspicious_indexes},
                 ensure_ascii=False)})
+            if status == "active" and config.settings.agent_design == "a":
+                _enqueue_checks(connection, row, version)
     except Exception as error:  # noqa: BLE001 - 어떤 실패든 화면에 failed로 보이게 한다
         message = str(error) if isinstance(error, DocumentFormatError) else "자료를 읽지 못했어요."
         log.warning("자료 적재 실패 %s: %s", document_id, type(error).__name__)
