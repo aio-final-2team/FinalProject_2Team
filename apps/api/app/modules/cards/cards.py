@@ -690,7 +690,10 @@ def reassign(user, card_id, body):
         if req and card["kind"] == "consult_slots" and not connection.scalar(text("""
             SELECT EXISTS (SELECT 1 FROM consultation_bookings WHERE request_id=:id AND status='confirmed')
         """), {"id": req["id"]}):
-            remaining, reset = schedule.reassign_slots(connection, user.org_id, card_id)
+            if card["links"]:
+                remaining, reset = schedule.reassign_slots(connection, user.org_id, card_id)
+            else:
+                remaining, reset = schedule.reassign_legacy_slots(connection, card)
             while remaining:
                 candidates = _refill(connection, req, card, count=min(remaining, 3))
                 if not candidates:
