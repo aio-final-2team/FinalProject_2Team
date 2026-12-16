@@ -404,17 +404,13 @@ def parent_message(connection, user, request_id, body):
 
         # 접수 잠금 안에서 새 입력으로 대체된 카드와 연결 검토를 함께 닫는다.
         for row in connection.execute(text("""
-            SELECT * FROM cards WHERE request_id=:id AND kind='director_report'
+            SELECT * FROM cards WHERE request_id=:id AND kind IN ('director_report','consult_slots')
               AND status IN ('pending','in_review','unassigned','on_hold') ORDER BY id FOR NO KEY UPDATE
         """), {"id": request_id}).mappings():
             touch(connection, dict(row, hold_until=None), "rejected")
-        if req["type"] == "consultation" and req["status"] == "needs_info":
-            # 새 판의 제안이 도착하기 전에 이전 후보를 선택하거나 재제안할 수 없게 한다.
-            for cid in connection.scalars(text("""
-                SELECT id FROM cards WHERE request_id=:id AND kind='consult_slots'
-                  AND status IN ('pending','in_review','unassigned') ORDER BY id FOR NO KEY UPDATE
-            """), {"id": request_id}):
-                schedule.discard_slots(connection, user.org_id, cid)
+            if row["kind"] == "consult_slots":
+                schedule.discard_slots(connection, user.org_id, row["id"])
+        if req["type"] == "consultation" and req["status"] in ("needs_info", "awaiting_review"):
             set_status(connection, req, "received", action="returned", actor_type="user", actor_id=user.id)
         elif req["type"] in ("inquiry", "complaint") and req["status"] == "sent_or_booked":
             set_status(connection, req, "received", action="returned", actor_type="user", actor_id=user.id)
