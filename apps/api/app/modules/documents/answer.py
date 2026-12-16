@@ -83,9 +83,9 @@ def daily_record_chunks(req):
 def record_chunks(req, days):
     """요청한 보호자가 그 아이 보호자일 때 고른 날들의 담임 관찰 기록이에요. 날마다 최근 3개까지예요.
     관찰 기록은 보호자에게 바로 안 보이는 메모라, 담임이 검토하고 보내는 초안에만 쓰여요."""
-    from app.modules.daily_notes.ports import child_records
+    from app.modules.daily_notes.ports import child_records, legacy_records
 
-    return _personal(req, child_records, sorted(set(days), reverse=True))
+    return _personal(req, child_records, sorted(set(days), reverse=True), legacy=legacy_records)
 
 
 def other_child_names(connection, req):

@@ -102,3 +102,22 @@ def legacy_care(conn, req, days):
         if quote and not suspicious_chunk(quote):
             chunks.append(_care_chunk(row, day, quote, cancelled))
     return chunks
+
+
+def legacy_records(connection, req, days):
+    from app.modules.documents.ports import other_child_names
+
+    rows = connection.execute(text("""
+        SELECT id,note_date,body FROM (
+            SELECT r.id,r.note_date,r.body,r.created_at,
+                   row_number() OVER (PARTITION BY r.note_date ORDER BY r.created_at DESC,r.id) AS n
+            FROM daily_records r
+            WHERE r.org_id=:org AND r.child_id=:child AND r.deleted_at IS NULL
+              AND r.note_date=ANY(CAST(:days AS date[]))
+              AND EXISTS (SELECT 1 FROM child_guardians g WHERE (g.org_id,g.child_id,g.user_id)=(:org,:child,:parent))
+        ) picked WHERE n<=3 ORDER BY note_date DESC,created_at DESC,id
+    """), {"org": req["org_id"], "child": req["child_id"], "parent": req["requester_id"],
+           "days": sorted(days)}).mappings().all()
+    others = other_child_names(connection, req) if rows else []
+    return [chunk for row in rows
+            if (chunk := record_chunk(row["id"], row["note_date"], mask_child_names(row["body"], others)))]
