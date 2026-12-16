@@ -5,7 +5,7 @@ from sqlalchemy import text
 from app.mock import seed
 from app.modules.daily_notes import stub_writer
 from tests.integration.db.test_daily_notes_runner import (
-    BASE, batch, draft, notes, set_writer, teacher as teacher,
+    BASE, batch, design_a as design_a, draft, notes, set_writer, teacher as teacher,
 )
 
 
@@ -51,3 +51,19 @@ def test_legacy_send_uses_one_timestamp(db_client, teacher, seeded_db):
             FROM cards c JOIN daily_notes n ON c.subject_id=n.input_id
             WHERE n.input_id=:key AND c.status='done' AND n.status='sent'
         """), dict(key=key)).one() == (20, True)
+
+
+def regenerate(client, teacher, key):
+    response = client.post(f"{BASE}/daily-notes/drafts/{key}/regenerate", headers=teacher)
+    assert response.status_code == 202, response.text
+
+
+def test_a_send_closes_all_batch_reviews(db_client, teacher, seeded_db, design_a):
+    key = draft(db_client, teacher, supplies="").json()["input_id"]
+    regenerate(db_client, teacher, key)
+    confirm_and_send(db_client, teacher)
+    with seeded_db.connect() as conn:
+        assert conn.execute(text("""
+            SELECT c.status,r.status,count(*) FROM agent_reviews r JOIN cards c ON c.id=r.card_id
+            WHERE c.subject_id=:key AND r.kind='daily_note' GROUP BY c.status,r.status
+        """), dict(key=key)).all() == [("done", "done", 40)]

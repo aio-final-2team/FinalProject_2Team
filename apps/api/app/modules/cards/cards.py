@@ -118,7 +118,7 @@ def touch(connection, card, status=None):
         .one()
     )
 
-    if status in ("done", "rejected") and card["request_id"]:
+    if status in ("done", "rejected") and (card["request_id"] or card["subject_type"] == "daily_note_batch"):
         connection.execute(text("""
             UPDATE agent_reviews SET status=:status,version=version+1,updated_at=clock_timestamp()
             WHERE org_id=:org AND card_id=:id AND status<>:status
