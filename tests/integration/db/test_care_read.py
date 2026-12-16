@@ -1,12 +1,25 @@
 """[TEST] 글로만 온 투약·귀가 요청을 AI가 읽어 빈 칸을 채우는 흐름을 임시 DB에서 검사해요."""
 
-from uuid import uuid4
+from dataclasses import replace
+from datetime import datetime, timedelta
+from types import SimpleNamespace
+from uuid import UUID, uuid4
+
+import pytest
 
 from sqlalchemy import text
 
+from agents.graphs.dispatch import dispatch
 from agents.llm import ModelError
+from app.core import config, db
+from app.core.schedule import KST
 from app.mock import seed
-from app.modules.requests import care_read
+from app.modules.cards import commands as cards
+from app.modules.daily_notes import care_service, ports
+from app.modules.orchestration import store
+from app.modules.orchestration.interfaces import Incident, Scope, final_check
+from app.modules.requests import care_read, commands
+from tests.integration.db.test_cards import auth
 
 BASE = "/api/v1"
 
@@ -114,3 +127,152 @@ def test_request_deleted_while_the_model_was_reading_is_skipped(db_client, seede
             return super().json(system, user)
 
     assert care_read.read_care(rid, VanishingReader({"medication_name": "콧물 시럽"})) is False
+
+
+@pytest.fixture
+def agent(monkeypatch):
+    monkeypatch.setattr(config, "settings", replace(config.settings, agent_design="a"))
+    reader = Reader({})
+    monkeypatch.setenv("LLM_MODEL_SUPERVISOR", "[TEST]")
+    monkeypatch.setattr(care_read, "OpenAIModel", lambda *args, **kw: reader)
+    return reader
+
+
+def run_note(rid=None, *, close=None):
+    org, now = seed.ORG, datetime.now(KST)
+    deadline = now + timedelta(minutes=3)
+    with db.transaction() as conn:
+        if rid:
+            request_id = UUID(rid)
+            req = commands.get_request(conn, org, request_id)
+            messages = commands.messages(conn, org, request_id)
+            body = "\n".join(m["body"] for m in messages)
+            target = Scope(org, seed.CLASS_STAR, seed.PARENT, now.date(), seed.TEACHER, seed.CHILD, seed.PARENT)
+            event = Incident(org, request_id, "request", request_id, messages[-1]["id"], req["type"], target, "[TEST]")
+        else:
+            body = ""
+            target = Scope(org, seed.CLASS_STAR, seed.TEACHER, now.date(), seed.TEACHER)
+            event = Incident(org, uuid4(), "daily_note", uuid4(), 1, None, target, "[TEST]")
+        root = store.enqueue(conn, org, event)
+        claim = store.claim(conn, org, root, deadline)
+        assert claim
+    owners = SimpleNamespace(transaction=db.transaction, requests=commands, cards=cards, store=store,
+                             notes=ports, final_check=final_check)
+    result, = dispatch(event, owners, claim, body=body, lease_until=deadline, parallel=False, inputs={"close_inputs": close})
+    return result
+
+
+def test_a_care_quotes_only_empty_fields_and_keeps_review_private(db_client, seeded_db, agent, monkeypatch):
+    rid = submit(db_client, "medication", "[TEST] 점심 뒤 시럽 2.5ml", medication_name="보호자 입력")
+    monkeypatch.setattr(config, "settings", replace(config.settings, agent_design="legacy"))
+    assert not care_read.read_care(rid, agent) and agent.calls == 0
+    care_read.sweep_unread_care()
+    with seeded_db.connect() as conn:
+        assert care_read.READ_MARK not in commands.get_request(conn, seed.ORG, UUID(rid))["care_detail"]
+    before = agent.calls  # 시드의 legacy 요청도 주기 점검 대상이다.
+    agent.answer = dict(medication_name="시럽", medication_dose="5ml", medication_time="점심 뒤", status="completed")
+    assert run_note(rid).needs_info and agent.calls == before + 1
+    with seeded_db.connect() as conn:
+        req = commands.get_request(conn, seed.ORG, UUID(rid))
+        assert req["status"] == "received" and req["missing_fields"] == ["medication_dose"]
+        assert req["care_detail"]["medication_name"] == "보호자 입력"
+        assert req["care_detail"]["medication_time"] == "점심 뒤"
+        review = conn.execute(text("SELECT * FROM agent_reviews WHERE incident_id=:id"), dict(id=rid)).mappings().one()
+        assert review["kind"] == "needs_info" and review["role"] == "note" and review["card_id"] is None
+        assert review["payload"] == {"text": "투약 요청을 돌봄 화면에서 확인해 주세요."}
+        assert not conn.scalar(text("SELECT count(*) FROM cards WHERE request_id=:id"), dict(id=rid))
+
+
+@pytest.mark.parametrize("change", ["cancel", "care", "messages"])
+def test_a_late_values_and_reviews_are_discarded(db_client, seeded_db, agent, monkeypatch, change):
+    rid = submit(db_client, "medication", "[TEST] 점심 뒤 시럽 2.5ml")
+
+    def during_read(*args):
+        url = f"{BASE}/requests/{rid}/{change}"
+        parent = auth(seed.PARENT)
+        if change == "care":
+            response = db_client.patch(url, headers=parent, json={"version": 1, "medication_name": None})
+        elif change == "messages":
+            response = db_client.post(url, headers=parent, json={"body": "[TEST] 아침 식후"})
+        else:
+            response = db_client.post(url, headers=parent)
+        assert response.is_success, response.text
+        return {"medication_dose": "2.5ml"}
+
+    monkeypatch.setattr(agent, "json", during_read)
+    assert isinstance(run_note(rid), care_service.SupersededCare)
+    with seeded_db.connect() as conn:
+        req = commands.get_request(conn, seed.ORG, UUID(rid))
+        assert req["care_detail"]["medication_dose"] is None
+        assert req["status"] == ("rejected" if change == "cancel" else "received")
+        assert not conn.scalar(text("SELECT count(*) FROM agent_reviews WHERE incident_id=:id"), dict(id=rid))
+
+
+def test_a_new_message_reads_only_new_quotes_after_prior_read(db_client, agent):
+    rid = submit(db_client, "medication", "[TEST] 시럽 2.5ml")
+    agent.answer = dict(medication_name="시럽")
+    assert run_note(rid).needs_info
+    response = db_client.post(f"{BASE}/requests/{rid}/messages", headers=auth(seed.PARENT),
+                              json={"body": "[TEST] 아침 식후"})
+    assert response.status_code == 201
+    agent.answer = dict(medication_dose="2.5ml", medication_time="아침 식후")
+    assert run_note(rid).needs_info and agent.calls == 2
+    detail = db_client.get(f"{BASE}/requests/{rid}", headers=auth(seed.TEACHER)).json()["care"]
+    assert detail["version"] == 2 and detail["medication_name"] == "시럽"
+    assert detail["medication_time"] == "아침 식후" and detail["medication_dose"] is None
+
+
+def test_a_pickup_change_uses_new_guardian_for_human_confirmation(db_client, agent):
+    rid = submit(db_client, "pickup", "[TEST] 할머니가 데리러 가요.")
+    base = f"{BASE}/requests/{rid}"
+    agent.answer = dict(pickup_relation="할머니")
+    assert run_note(rid).needs_info
+    edited = db_client.patch(base + "/care", headers=auth(seed.PARENT),
+                             json={"version": 1, "pickup_guardian_id": str(seed.PARENT)})
+    assert edited.status_code == 200 and edited.json()["care"]["pickup_relation"] != "할머니"
+    decision = dict(version=2, decision="confirm")
+    assert db_client.post(base + "/care-decisions", headers=auth(seed.TEACHER), json=decision).status_code == 422
+    result = db_client.post(base + "/care-decisions", headers=auth(seed.TEACHER),
+                            json=dict(decision, pickup_guardian_id=str(seed.PARENT)))
+    assert result.status_code == 200 and result.json()["care"]["pickup_guardian_id"] == str(seed.PARENT)
+
+
+def test_a_empty_close_holds_and_saves_needs_info(seeded_db):
+    care = dict(cancelled_by_parent=True, rejection=None)
+    payload = dict(activities=" ", children=[dict(memo=" ", requests=[dict(type="pickup", care=care)])],
+                   activity_items=[dict(text="미확정", confirmed=False)])
+    result = run_note(close=care_service.close_inputs(payload))
+    assert result.needs_info and [h.code for h in result.holds] == ["H5"]
+    with seeded_db.connect() as conn:
+        assert conn.execute(text("""
+            SELECT h.code,r.kind FROM agent_holds h JOIN agent_reviews r USING (dispatch_id)
+        """)).one() == ("H5", "needs_info")
+    care["cancelled_by_parent"] = False
+    payload["children"][0]["memo"] = "놀이"
+    payload["activity_items"][0]["confirmed"] = True
+    assert care_service.close_inputs(payload) == (True, True, True)
+
+
+def test_a_care_syncs_unsent_note_and_masks_personal_evidence(db_client, seeded_db, agent):
+    rid = submit(db_client, "medication", "[TEST] 점심 뒤 시럽 2.5ml 부탁드려요 010-1234-5678", medication_name="시럽")
+    day = datetime.now(KST).date()
+    with seeded_db.begin() as conn:
+        target = Scope(seed.ORG, seed.CLASS_STAR, seed.PARENT, day, seed.TEACHER, seed.CHILD, seed.PARENT)
+        source = next(r for r in ports.care(conn, seed.ORG, target, day) if r["request_id"] == rid)
+        assert "[전화번호]" in source["quote"] and "010-1234" not in str(source) and "care_detail" not in source
+        args = dict(org=seed.ORG, room=seed.CLASS_STAR, child=seed.CHILD, teacher=seed.TEACHER)
+        batch = conn.scalar(text("""
+            INSERT INTO daily_note_inputs(org_id,classroom_id,note_date,author_id)
+            VALUES (:org,:room,current_date,:teacher) RETURNING id
+        """), args)
+        note = conn.scalar(text("""
+            INSERT INTO daily_notes(org_id,input_id,child_id,note_date,content)
+            VALUES (:org,:batch,:child,current_date,'{"items":[]}') RETURNING id
+        """), dict(args, batch=batch))
+        ports.care_changed(conn, seed.ORG, UUID(rid), "received")
+    agent.answer = dict(medication_time="점심 뒤", medication_dose="2.5ml")
+    assert run_note(rid).needs_info
+    with seeded_db.connect() as conn:
+        line, = conn.scalar(text("SELECT content->'items' FROM daily_notes WHERE id=:id"), dict(id=note))
+        assert "시럽 2.5ml, 점심 뒤" in line["value"] and "아직 투약 완료 표시 전" in line["value"]
+        assert line["source"]["request_id"] == rid

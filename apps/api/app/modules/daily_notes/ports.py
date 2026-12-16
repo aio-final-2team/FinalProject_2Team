@@ -1,0 +1,85 @@
+"""아이 한 명의 하루 근거만 읽는다. 관찰은 교사가 검토할 초안에만 사용한다."""
+
+from datetime import date
+from uuid import UUID
+
+from sqlalchemy import text
+from sqlalchemy.engine import Connection
+
+from agents.graphs.answer import note_chunk, record_chunk
+from agents.guardrails.injection import suspicious_chunk
+from agents.guardrails.sensitive import mask_sensitive
+from app.api.labels import parent_label
+from app.core import users
+from app.core.care import care_view
+from app.core.memory_rules import mask_child_names
+from app.modules.daily_notes.care_service import care_changed, review_care
+from app.modules.documents.tools import DAYS_BEFORE
+from app.modules.orchestration.interfaces import Scope
+from app.modules.orchestration.scope import build_scope
+from app.modules.requests import ports as requests
+
+__all__ = ["child_records", "daily_notes", "care", "care_changed", "review_care"]
+
+
+def _target(conn, org_id, scope, day):
+    if scope.org_id != org_id or not scope.child_id or not 0 <= (scope.today - day).days <= DAYS_BEFORE:
+        raise PermissionError("아이 또는 날짜 범위 밖이에요")
+    user = users.get_user(scope.actor_id)
+    if not user or (user.id if user.role == "parent" else None) != scope.guardian_id:
+        raise PermissionError("개인 근거 조회 주체가 달라요")
+    build_scope(conn, org_id, user, classroom_id=scope.classroom_id, child_id=scope.child_id)
+    return dict(org=org_id, room=scope.classroom_id, child=scope.child_id, day=day)
+
+
+def _masked(conn, target, chunks):
+    if not chunks:
+        return []
+    from app.modules.documents.answer import other_child_names
+
+    others = other_child_names(conn, dict(org_id=target["org"], child_id=target["child"]))
+    result = []
+    for chunk in chunks:
+        if not chunk or suspicious_chunk(chunk["content"]):
+            continue
+        for key in ("quote", "content"):
+            if key in chunk:
+                chunk[key] = mask_sensitive(mask_child_names(chunk[key], others))
+        result.append(chunk)
+    return result
+
+
+def child_records(conn: Connection, org_id: UUID, scope: Scope, day: date) -> list[dict]:
+    target = _target(conn, org_id, scope, day)
+    rows = conn.execute(text("""
+        SELECT id,body FROM daily_records
+        WHERE org_id=:org AND classroom_id=:room AND child_id=:child AND note_date=:day AND deleted_at IS NULL
+        ORDER BY created_at DESC,id LIMIT 3
+    """), target)
+    return _masked(conn, target, [record_chunk(r.id, day, r.body) for r in rows])
+
+
+def daily_notes(conn: Connection, org_id: UUID, scope: Scope, day: date) -> list[dict]:
+    target = _target(conn, org_id, scope, day)
+    rows = conn.execute(text("""
+        SELECT n.id,n.content FROM daily_notes n JOIN daily_note_inputs i ON (i.id,i.org_id)=(n.input_id,n.org_id)
+        WHERE n.org_id=:org AND i.classroom_id=:room AND n.child_id=:child AND n.note_date=:day AND n.status='sent'
+    """), target)
+    return _masked(conn, target, [note_chunk(r.id, day, r.content) for r in rows])
+
+
+def care(conn: Connection, org_id: UUID, scope: Scope, day: date) -> list[dict]:
+    from app.modules.documents.answer import CARE_TITLES
+
+    target = _target(conn, org_id, scope, day)
+    chunks = []
+    for row in reversed(requests.care_requests(conn, org_id, scope, day)[-5:]):
+        kind, quote = row["type"], row["body"].strip()
+        if not quote:
+            continue
+        state = care_view(row["care_history"], kind, row["care_detail"])
+        status = parent_label(row["status"], kind, None, cancelled_by_parent=state["cancelled_by_parent"])
+        chunks.append(dict(chunk_id=None, source="care_request", request_id=str(row["id"]), request_date=str(day),
+                           title=f"{day.month}월 {day.day}일 {CARE_TITLES[kind]}", quote=quote,
+                           content=f"{quote} (처리: {status})", score=1.0))
+    return _masked(conn, target, chunks)

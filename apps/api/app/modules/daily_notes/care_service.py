@@ -1,0 +1,111 @@
+"""알림장 담당의 돌봄 검토. 보호자 글의 인용만 옮기고 처리는 돌봄 화면에 맡긴다."""
+
+import os
+from uuid import UUID
+
+from sqlalchemy import text
+from sqlalchemy.engine import Connection
+
+from agents.guardrails.injection import suspicious_chunk
+from app.core import users
+from app.core.care import care_view
+from app.core.constants import CARE_REQUEST_TYPES
+from app.modules.orchestration import store
+from app.modules.orchestration.interfaces import Incident, RoleResult, WorkItem
+from app.modules.orchestration.scope import build_scope
+from app.modules.requests import care, care_read, commands, ports
+
+
+class SupersededCare(RoleResult):
+    """정상적으로 폐기한 판이다. role_worker가 미완료로 분류하는 빈 RoleResult와 구별한다."""
+
+
+def close_inputs(payload):
+    """마감·재생성에서 holds.empty_close에 전달할 활동·관찰·돌봄 여부만 계산한다."""
+    children = payload["children"]
+    activities = bool((payload.get("activities") or "").strip()) or any(
+        item["confirmed"] and item["text"].strip() for item in payload.get("activity_items", ()))
+    records = any((child.get("memo") or "").strip() for child in children)
+    active = any(not (req["care"]["cancelled_by_parent"] or req["care"]["rejection"])
+                 for child in children for req in child["requests"] if req["type"] in CARE_REQUEST_TYPES)
+    return activities, records, active
+
+
+def care_changed(conn: Connection, org_id: UUID, request_id: UUID, change: str) -> None:
+    from app.modules.daily_notes import notes
+
+    req = ports.get_request(conn, org_id, request_id, lock=True)
+    if req["type"] not in CARE_REQUEST_TYPES:
+        raise ValueError("돌봄 요청이 아니에요")
+    notes.care_changed(conn, req, change)
+
+
+def _snapshot(conn, incident, item, *, lock=False):
+    org, rid, scope = incident.org_id, incident.source_id, incident.scope
+    req = ports.get_request(conn, org, rid, lock=lock)
+    if (req["type"], req["classroom_id"], req["child_id"], req["requester_id"]) != (
+            item.work_type, scope.classroom_id, scope.child_id, scope.guardian_id):
+        raise PermissionError("배정과 돌봄 요청의 대상이 달라요")
+    if req["status"] not in ("received", "assigned"):
+        return None
+    parent = users.get_user(scope.guardian_id)
+    if not parent or parent.role != "parent":
+        raise PermissionError("보호자 계정을 확인할 수 없어요")
+    build_scope(conn, org, parent, classroom_id=scope.classroom_id, child_id=scope.child_id)
+    messages = ports.care_messages(conn, org, rid)
+    if not messages or messages[-1]["id"] != incident.input_version or messages[-1]["sender_role"] != "parent":
+        return None
+    history = care.history(conn, req)
+    current = care_view(history, req["type"], req["care_detail"])
+    if current["completed_at"] or current["cancelled_by_parent"] or current["rejection"]:
+        return None
+    # 양식 수정으로 비운 칸에 예전 글의 약이나 인계자를 다시 넣지 않는다.
+    latest = next((e for e in reversed(history) if e["action"] == "care_updated" or e["detail"].get("care_message")), None)
+    body = "" if latest and latest["action"] == "care_updated" else messages[-1]["body"]
+    return current["version"], req["status"], req["care_detail"], body
+
+
+def _proposal(kind, snapshot):
+    _, status, detail, body = snapshot
+    # 추가 글은 새 판이다. 지난 글의 읽음 표시만 제외하고 사람이 입력한 값은 그대로 둔다.
+    fields = care_read.empty_fields(kind, {k: v for k, v in detail.items() if k != care_read.READ_MARK})
+    if not fields or status != "received" or not body or suspicious_chunk(body) or not os.getenv("LLM_MODEL_SUPERVISOR"):
+        return {}
+    model = care_read.OpenAIModel("SUPERVISOR", retry_delays=())
+    return care_read.propose(kind, body, fields, model)
+
+
+def review_care(conn: Connection, org_id: UUID, incident: Incident, item: WorkItem) -> RoleResult:
+    """접수 잠금 밖에서 읽고 적용 시 메시지 ID, 돌봄 판, 대상과 선점을 다시 확인한다."""
+    kind, rid = item.work_type, incident.source_id
+    if (org_id != incident.org_id or incident.source_kind != "request" or kind not in CARE_REQUEST_TYPES
+            or incident.request_type != kind or incident.scope.guardian_id != incident.scope.actor_id
+            or store.started_design(conn, "request", rid) != "a"):
+        raise PermissionError("보호자의 A 돌봄 접수만 검토할 수 있어요")
+    items = store.list_items(conn, org_id, incident.incident_id, incident.input_version)
+    work = next((r for r in items if (r["seq"], r["work_type"]) == (item.seq, kind)), None)
+    if not work or not work["lease_until"]:
+        return SupersededCare(item)
+    if (work["source_kind"], work["source_id"], work["classroom_id"], work["child_id"],
+            work["evidence_start"], work["evidence_end"]) != (
+            "request", str(rid), incident.scope.classroom_id, incident.scope.child_id, *(item.evidence_span or (None, None))):
+        return SupersededCare(item)
+    snapshot = _snapshot(conn, incident, item)
+    if not snapshot:
+        return SupersededCare(item)
+    values = _proposal(kind, snapshot)
+    if snapshot != _snapshot(conn, incident, item, lock=True):
+        return SupersededCare(item)
+    claimed = store.get_dispatch(conn, org_id, work["id"], lock=True)
+    if (claimed["status"] != "open" or claimed["attempt"] != work["attempt"] or not claimed["lease_until"]
+            or claimed["lease_until"] <= conn.scalar(text("SELECT clock_timestamp()"))):
+        return SupersededCare(item)
+    if values:
+        version, _, detail, _ = snapshot
+        filled = sorted(set(detail.get(care_read.READ_MARK, ())) | values.keys())
+        changes = {"care_detail": {**detail, **values, care_read.READ_MARK: filled}}
+        commands.update_care(conn, org_id, rid, version, changes)
+        care_changed(conn, org_id, rid, "care_updated")
+    label = "투약" if kind == "medication" else "귀가"
+    # shortcut: 감독의 검토 저장은 별도 트랜잭션이다. 20·22 연결 때 종료·새 글 뒤의 검토 노출을 재검사한다.
+    return RoleResult(item, needs_info=(f"{label} 요청을 돌봄 화면에서 확인해 주세요.",))
