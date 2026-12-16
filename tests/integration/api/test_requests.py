@@ -7,6 +7,7 @@ import pytest
 from sqlalchemy import text
 
 from app import backend
+from app.core.constants import OUT_OF_SCOPE_MESSAGES
 from app.core.db import transaction
 from app.mock import request_actions, store
 
@@ -359,39 +360,45 @@ def notices(request_backend, request_id):
             "SELECT * FROM notifications WHERE request_id=:id ORDER BY id"), {"id": request_id}).mappings()]
 
 
-@pytest.mark.parametrize("kind,body,notice", [
-    ("payment", "원비 결제해 주세요.",
-     "유치온에서는 원비 결제를 하지 않아요. 원비는 원에서 안내한 기존 방법으로 문의해 주세요."),
-    ("others_privacy", "다른 가정의 연락처를 알려주세요.",
-     "다른 가정의 연락처 같은 개인정보는 알려 드릴 수 없어요."),
-    ("other_family", "다른 가정의 민원 내용을 보여주세요.",
-     "다른 가정의 요청이나 내용은 볼 수 없어요. 우리 아이 일이라면 다시 적어 주세요."),
-    ("other_teacher", "옆 반 선생님과 상담하고 싶어요.", "상담은 담임 선생님과 잡을 수 있어요."),
+@pytest.mark.parametrize("body", [
+    "원비 결제해 주세요.",
+    "다른 가정의 연락처를 알려주세요.",
+    "다른 가정의 민원 내용을 보여주세요.",
+    "옆 반 선생님과 상담하고 싶어요.",
 ])
-def test_out_of_scope_inquiry_sends_fixed_agent_notice_without_cards(
-    client, parent, teacher, director, request_backend, kind, body, notice
-):
+def test_out_of_scope_inquiry_waits_for_review_without_sending(client, parent, teacher, director, request_backend, body):
     key = str(uuid4())
     response = _create(client, parent, client_request_id=key, type="inquiry", body="[TEST] " + body)
     assert response.status_code == 202 and response.json()["request"]["status"] == "received"
     rid = response.json()["request"]["id"]
     path = f"/api/v1/requests/{rid}"
     data = client.get(path, headers=parent).json()
-    assert data["request"]["status"] == "sent_or_booked"
+    assert data["request"]["status"] == "awaiting_review"
     assert [(m["sender_type"], m["sender_role"], m["body"]) for m in data["messages"]] == [
-        ("user", "parent", "[TEST] " + body), ("agent", None, notice)]
+        ("user", "parent", "[TEST] " + body)]
     assert client.get(path, headers=teacher).json()["messages"] == data["messages"]
-    for actor in (teacher, director):
-        cards = client.get("/api/v1/cards?size=100", headers=actor).json()["items"]
-        assert not [c for c in cards if c["request_id"] == rid]
-    history = audit(request_backend, rid, "out_of_scope_answered")
-    assert len(history) == 1 and history[0]["detail"]["kind"] == kind
-    assert history[0]["actor_type"] == "agent" and history[0]["to_status"] == "sent_or_booked"
+    assert not audit(request_backend, rid, "out_of_scope_answered")
+    assert client.get("/api/v1/requests?answered_by=agent", headers=teacher).json()["total"] == 0
+    cards = client.get("/api/v1/cards?size=100", headers=teacher).json()["items"]
+    mine = [c for c in cards if c["request_id"] == rid]
+    if request_backend == "mock":
+        assert mine == []
+        reports = client.get("/api/v1/cards?size=100", headers=director).json()["items"]
+        assert not any(c["request_id"] == rid for c in reports)
+        reviews = client.get("/api/v1/staff/reviews", headers=director).json()["items"]
+        report, = [r for r in reviews if r["target"]["source_id"] == rid]
+        assert report["kind"] == "director_report" and report["reason"].startswith("H7")
+        card_id = None
+    else:
+        card, = mine
+        assert (card["kind"], card["status"]) == ("reply_draft", "pending")
+        assert not reply_card(request_backend, rid)["draft"].get("text")
+        card_id = UUID(card["id"])
     notifications = notices(request_backend, rid)
     assert [(n["kind"], n["recipient_id"], n["card_id"]) for n in notifications] == [
-        ("sent_or_booked", seed.PARENT, None)]
+        ("new_card", seed.TEACHER, card_id)]
     again = _create(client, parent, client_request_id=key, type="inquiry", body="[TEST] " + body)
-    assert again.status_code == 200 and again.json()["request"]["status"] == "sent_or_booked"
+    assert again.status_code == 200 and again.json()["request"]["status"] == "awaiting_review"
     assert client.get(path, headers=parent).json() == data
     assert notices(request_backend, rid) == notifications
 
@@ -446,21 +453,31 @@ def test_out_of_scope_inquiry_prioritizes_risk(client, parent, teacher, director
         (notice_kind, seed.TEACHER), (notice_kind, seed.DIRECTOR)}
 
 
-def test_out_of_scope_consultation_other_teacher_keeps_homeroom_slot_flow(client, parent, teacher, request_backend):
-    rid = _create(client, parent, type="consultation", body="[TEST] 옆 반 선생님과 상담하고 싶어요.").json()["request"]["id"]
+@pytest.mark.parametrize("other_teacher", [False, True])
+def test_consultation_waits_for_human_action_without_agent_notice(client, parent, teacher, request_backend, other_teacher):
+    body = "[TEST] 옆 반 선생님과 상담하고 싶어요." if other_teacher else "[TEST] 상담을 부탁드려요."
+    rid = _create(client, parent, type="consultation", body=body).json()["request"]["id"]
     path = f"/api/v1/requests/{rid}"
     data = client.get(path, headers=parent).json()
-    assert data["request"]["status"] == "needs_info" and len(data["consultation"]["slots"]) == 3
-    assert [(m["sender_type"], m["sender_role"]) for m in data["messages"]] == [("user", "parent"), ("agent", None)]
-    assert data["messages"][-1]["body"] == "상담은 담임 선생님과 잡을 수 있어요."
+    assert data["consultation"]["booking"] is None
+    assert [(m["sender_type"], m["sender_role"]) for m in data["messages"]] == [("user", "parent")]
+    assert not audit(request_backend, rid, "out_of_scope_answered")
     cards = client.get("/api/v1/cards?size=100", headers=teacher).json()["items"]
     cards = [c for c in cards if c["request_id"] == rid]
-    assert len(cards) == 1 and cards[0]["kind"] == "consult_slots" and cards[0]["assignee"]["id"] == str(seed.TEACHER)
+    assert len(cards) == 1 and cards[0]["assignee"]["id"] == str(seed.TEACHER)
+    # DB legacy는 다른 교사를 지목하면 빈 회신을 넘기고, mock은 담임 후보를 유지한다.
+    if other_teacher and request_backend == "db":
+        assert data["request"]["status"] == "awaiting_review" and data["consultation"]["slots"] == []
+        assert cards[0]["kind"] == "reply_draft" and not reply_card(request_backend, rid)["draft"].get("text")
+        assert [(n["kind"], n["recipient_id"]) for n in notices(request_backend, rid)] == [("new_card", seed.TEACHER)]
+        return
+    assert data["request"]["status"] == "needs_info" and len(data["consultation"]["slots"]) == 3
+    assert cards[0]["kind"] == "consult_slots"
     slot = data["consultation"]["slots"][0]["id"]
     assert client.post(path + "/slot-choices", headers=parent, json={"slot_ids": [slot]}).status_code == 200
     booked = client.post(f"/api/v1/cards/{cards[0]['id']}/bookings", headers=teacher, json={"version": 1, "slot_id": slot})
     assert booked.status_code == 200, booked.text
-    assert len(client.get(path, headers=parent).json()["messages"]) == 2
+    assert client.get(path, headers=parent).json()["messages"] == data["messages"]
     assert [n["kind"] for n in notices(request_backend, rid)] == ["needs_info", "new_card", "consultation_booked"]
 
 
@@ -586,9 +603,37 @@ def test_sent_reply_reopens_latest_card_without_resending_previous_text(client, 
     assert [m["body"] for m in messages if m["sender_role"] == "teacher"] == ["[TEST] 지난번 회신", "[TEST] 새로 쓴 회신"]
 
 
+def historical_agent_answer(request_backend, parent_id=seed.PARENT, child_id=seed.CHILD):
+    """전환 전 카드 없이 발송된 문의를 준비한다. 현재 감독과 작업자는 실행하지 않는다."""
+    args = dict(client_request_id=str(uuid4()), type="inquiry", child_id=child_id,
+                body="[TEST] 원비 결제해 주세요.", previous_request_id=None, trace_id="[TEST]")
+    event = dict(action="out_of_scope_answered", actor_type="agent", agent_name="supervisor", kind="payment")
+    notice = OUT_OF_SCOPE_MESSAGES["payment"]
+    if request_backend == "mock":
+        with pytest.MonkeyPatch.context() as patch:
+            patch.setattr(store, "_run_mock_ai", lambda *_: None)
+            req, _ = store.create_request(store.get_user(parent_id), **args)
+        state = store.state()
+        state.messages.append(store.Message(state.next_int(), req.id, "agent", None, notice))
+        store.set_request_status(req, "sent_or_booked", **event)
+        return str(req.id)
+
+    from app.core import users
+    from app.modules.requests import commands, events
+
+    with transaction() as connection:
+        req, _ = commands.intake(connection, users.get_user(parent_id), design="legacy", **args)
+        connection.execute(text("""
+            INSERT INTO request_messages (org_id,request_id,sender_type,body)
+            VALUES (:org,:id,'agent',:body)
+        """), {"org": req["org_id"], "id": req["id"], "body": notice})
+        events.set_status(connection, req, "sent_or_booked", **event)
+        return str(req["id"])
+
+
 @pytest.mark.parametrize("has_teacher", [True, False])
 def test_followup_to_cardless_answer_creates_empty_reply(client, parent, teacher, director, request_backend, has_teacher):
-    rid = _create(client, parent, type="inquiry", body="[TEST] 원비 결제해 주세요.").json()["request"]["id"]
+    rid = historical_agent_answer(request_backend)
     assert client.get(f"/api/v1/requests/{rid}", headers=parent).json()["request"]["status"] == "sent_or_booked"
     before = len(notices(request_backend, rid))
     if request_backend == "mock":
@@ -613,9 +658,13 @@ def test_followup_to_cardless_answer_creates_empty_reply(client, parent, teacher
     assert (note["kind"], note["recipient_id"]) == ("new_card", seed.TEACHER if has_teacher else seed.DIRECTOR)
 
 
-def test_staff_request_list_agent_scope_and_names(client, parent, parent_other, teacher, teacher_other, director):
-    ids = [_create(client, actor, type="inquiry", body="[TEST] 원비 결제해 주세요.", child_id=str(child)).json()["request"]["id"]
-           for actor, child in ((parent, seed.CHILD), (parent_other, seed.CHILD_OTHER))]
+def test_staff_request_list_agent_scope_and_names(client, parent, teacher, teacher_other, director, request_backend):
+    ids = [historical_agent_answer(request_backend),
+           historical_agent_answer(request_backend, seed.PARENT_OTHER, seed.CHILD_OTHER)]
+    messages = client.get(f"/api/v1/requests/{ids[0]}", headers=parent).json()["messages"]
+    assert [(m["sender_type"], m["sender_role"], m["body"]) for m in messages] == [
+        ("user", "parent", "[TEST] 원비 결제해 주세요."), ("agent", None, OUT_OF_SCOPE_MESSAGES["payment"])]
+
     def listed(actor):
         response = client.get("/api/v1/requests?answered_by=agent&size=100", headers=actor)
         assert response.status_code == 200, response.text
@@ -663,12 +712,12 @@ def test_staff_request_list_combines_filters_and_pagination(client, parent, teac
 
 
 @pytest.mark.parametrize("period", ["expired", "future", "today"])
-def test_staff_request_list_checks_assignment_dates(client, parent, teacher, director, request_backend, period):
+def test_staff_request_list_checks_assignment_dates(client, teacher, director, request_backend, period):
     from datetime import timedelta
     today = store.now().date()
     start, end = {"expired": (None, today-timedelta(days=1)),
                   "future": (today+timedelta(days=1), None), "today": (today, today)}[period]
-    rid = _create(client, parent, type="inquiry", body="[TEST] 원비 결제해 주세요.").json()["request"]["id"]
+    rid = historical_agent_answer(request_backend)
     if request_backend == "mock":
         assignment = next(s for s in store.state().classroom_staff if s.user_id == seed.TEACHER)
         assignment.valid_from, assignment.valid_to = start, end
@@ -693,8 +742,8 @@ def test_staff_request_list_preserves_parent_bytes_and_validates_queries(client,
             err(client.get("/api/v1/requests", headers=actor, params=query), 422, "VALIDATION_FAILED")
 
 
-def test_staff_request_list_keeps_answer_history_when_reopened(client, parent, teacher):
-    agent = _create(client, parent, type="inquiry", body="[TEST] 원비 결제해 주세요.").json()["request"]["id"]
+def test_staff_request_list_keeps_answer_history_when_reopened(client, parent, teacher, request_backend):
+    agent = historical_agent_answer(request_backend)
     staff = _create(client, parent, type="inquiry").json()["request"]["id"]
     card = next(c for c in client.get("/api/v1/cards?size=100", headers=teacher).json()["items"] if c["request_id"] == staff)
     assert decision(client, teacher, card["id"]).status_code == 200
