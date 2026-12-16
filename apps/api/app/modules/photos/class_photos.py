@@ -172,6 +172,8 @@ def assign(user, photo_id, face_id, child_id):
             raise ApiError(409, "INVALID_TRANSITION", problem="얼굴 자료가 지워졌어요. 사진을 다시 올려 주세요.")
         if child_id is not None and any(f["id"] != face_id and f["child_id"] == child_id for f in rows):
             raise ApiError(409, "INVALID_TRANSITION", problem="이 사진에 이미 붙은 아이예요.")
+        if active and face["decided_by"] is not None and face["child_id"] == child_id:
+            return {"photo_id": photo_id, "face_id": face_id, "child_id": child_id}
         connection.execute(text("DELETE FROM face_gallery WHERE org_id=:org AND source_face_id=:id"),
                            {"org": user.org_id, "id": face_id})
         connection.execute(text("""UPDATE class_photo_faces SET child_id=:child,decision=:decision,candidates='[]',

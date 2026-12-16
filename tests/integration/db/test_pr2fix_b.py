@@ -7,13 +7,13 @@ import pytest
 from sqlalchemy import text
 
 from agents.photos.faces import Face
+from app.api.schemas.actions import NoteDraftIn
 from app.core import class_photos as rules, config, media, users
 from app.core.constants import CONSENT_VERSION
 from app.core.db import transaction
 from app.core.errors import ApiError
-from app.api.schemas.actions import NoteDraftIn
-from app.modules.daily_notes import day_close_tools, notes
 from app.mock import seed
+from app.modules.daily_notes import day_close_tools, notes
 from app.modules.orchestration.interfaces import Incident, WorkItem
 from app.modules.orchestration.scope import build_scope
 from app.modules.photos import class_photos, ports
@@ -192,3 +192,32 @@ def test_photo_reads_recheck_current_assignment(teacher, monkeypatch):
         event = Incident(seed.ORG, pid, "photo", pid, 1, None, target, "[TEST]")
         with pytest.raises(ApiError, match="NOT_FOUND"):
             tools.review_photos(conn, seed.ORG, event, WorkItem(1, "photo"))
+
+
+def test_repeated_face_confirmation_keeps_one_review_and_gallery_row(teacher, monkeypatch):
+    design(monkeypatch, "a")
+    pid = upload(teacher)
+    face, = analyze(monkeypatch, teacher, pid, seed.CHILD)
+
+    def saved():
+        with transaction() as conn:
+            versions = conn.scalars(text("""
+                SELECT r.input_version FROM agent_reviews r JOIN agent_dispatch d ON r.dispatch_id=d.id
+                WHERE d.source_kind='photo' AND d.source_id=:pid ORDER BY r.input_version
+            """), dict(pid=str(pid))).all()
+            events = conn.scalars(text("""
+                SELECT id FROM events WHERE action='class_photo_face_decided' AND detail->>'face_id'=:face
+            """), dict(face=str(face["id"]))).all()
+            gallery = conn.scalars(text("""
+                SELECT id FROM face_gallery WHERE source_face_id=:face AND source='confirmed'
+            """), dict(face=face["id"])).all()
+            return versions, events, gallery
+
+    first = class_photos.assign(teacher, pid, face["id"], seed.CHILD)
+    before = saved()
+    assert [len(rows) for rows in before] == [2, 1, 1]
+    design(monkeypatch, "legacy")
+    assert class_photos.assign(teacher, pid, face["id"], seed.CHILD) == first
+    assert saved() == before
+    class_photos.assign(teacher, pid, face["id"], OTHER)
+    assert [len(rows) for rows in saved()] == [3, 2, 1]
