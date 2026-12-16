@@ -465,12 +465,7 @@ def test_consultation_waits_for_human_action_without_agent_notice(client, parent
     cards = client.get("/api/v1/cards?size=100", headers=teacher).json()["items"]
     cards = [c for c in cards if c["request_id"] == rid]
     assert len(cards) == 1 and cards[0]["assignee"]["id"] == str(seed.TEACHER)
-    # DB legacy는 다른 교사를 지목하면 빈 회신을 넘기고, mock은 담임 후보를 유지한다.
-    if other_teacher and request_backend == "db":
-        assert data["request"]["status"] == "awaiting_review" and data["consultation"]["slots"] == []
-        assert cards[0]["kind"] == "reply_draft" and not reply_card(request_backend, rid)["draft"].get("text")
-        assert [(n["kind"], n["recipient_id"]) for n in notices(request_backend, rid)] == [("new_card", seed.TEACHER)]
-        return
+    # 다른 교사를 지목해도 자동 안내 없이 담임 후보 흐름 그대로예요(mock·DB 같음).
     assert data["request"]["status"] == "needs_info" and len(data["consultation"]["slots"]) == 3
     assert cards[0]["kind"] == "consult_slots"
     slot = data["consultation"]["slots"][0]["id"]

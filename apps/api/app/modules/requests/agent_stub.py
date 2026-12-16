@@ -183,7 +183,8 @@ def run_request(request_id, prepared_answer=None, prepared_fields=None, *, graph
         save_fields(connection, req, fields, teacher)
         set_status(connection, req, "classified", action="classified", actor_type="agent", agent_name="supervisor")
         set_status(connection, req, "assigned", action="assigned", actor_type="agent", agent_name="supervisor")
-        if direct_notice_kind(req["type"], req["body"], fields):
+        # 권한 밖 문의는 자동 안내 없이 빈 회신을 사람에게 넘기고, 다른 교사 지목 상담은 담임 후보 흐름 그대로 가요.
+        if req["type"] == "inquiry" and direct_notice_kind(req["type"], req["body"], fields):
             card = new_card(connection, req, "reply_draft", teacher)
             set_status(connection, req, "awaiting_review", action="checked", card=card,
                        actor_type="agent", agent_name="supervisor")
