@@ -33,7 +33,13 @@ def _user(org_id, user_id, *roles):
     return user
 
 
-def homeroom_teacher(conn, req):
+def homeroom_teacher(conn, req, *, lock=False):
+    if lock:
+        # 교체를 기다린 뒤에는 새 문장에서 바뀐 user_id로 users를 다시 조인한다.
+        conn.execute(text("""
+            SELECT user_id FROM classroom_staff WHERE org_id=:org_id AND classroom_id=:classroom_id
+            ORDER BY user_id FOR SHARE
+        """), req).all()
     return conn.scalar(text("""
         SELECT s.user_id FROM classroom_staff s JOIN users u ON (u.id,u.org_id)=(s.user_id,s.org_id)
         WHERE s.org_id=:org_id AND s.classroom_id=:classroom_id AND u.role='teacher' AND u.is_active
