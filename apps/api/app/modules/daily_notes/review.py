@@ -142,7 +142,7 @@ def save_note(conn: Connection, org_id: UUID, input_id: UUID, run_token: str, dr
         WHERE i.org_id=:org AND i.id=:input AND i.xmin::text=:token AND i.draft_status='running' AND c.id=:child
         FOR UPDATE OF i
         ON CONFLICT (child_id,note_date) DO UPDATE SET content=EXCLUDED.content,ai_original=EXCLUDED.ai_original,
-            open_checks=EXCLUDED.open_checks,status=EXCLUDED.status
+            open_checks=EXCLUDED.open_checks,status=EXCLUDED.status,version=daily_notes.version+1
         WHERE daily_notes.input_id=EXCLUDED.input_id AND daily_notes.status IN ('draft','needs_check')
           AND NOT EXISTS (SELECT FROM events WHERE daily_note_id=daily_notes.id AND action='daily_note_edited')
         RETURNING id

@@ -4,6 +4,7 @@ from sqlalchemy import text
 
 from app.mock import seed
 from app.modules.daily_notes import stub_writer
+from app.modules.daily_records.records import erase
 from tests.integration.db.test_daily_notes_runner import (
     BASE, batch, design_a as design_a, draft, notes, set_writer, teacher as teacher,
 )
@@ -87,3 +88,28 @@ def test_a_send_releases_only_current_supplies_hold(db_client, teacher, seeded_d
     listed = confirm_and_send(db_client, teacher)
     assert all(any(c["item_key"] == "supplies" for c in n["open_checks"]) for n in listed)
     assert holds() == [previous, (2, "done", "H3", True, seed.TEACHER)]
+
+
+def add_record(engine):
+    with engine.begin() as conn:
+        return conn.scalar(text("""
+            INSERT INTO daily_records(org_id,classroom_id,child_id,note_date,body,author_id)
+            VALUES (:org,:room,:child,:day,'[TEST] 지울 관찰',:teacher) RETURNING id
+        """), dict(org=seed.ORG, room=seed.CLASS_STAR, child=seed.CHILD, day=batch()["note_date"], teacher=seed.TEACHER))
+
+
+def test_a_regeneration_rejects_stale_patch(db_client, teacher, seeded_db, design_a):
+    record = add_record(seeded_db)
+    key = draft(db_client, teacher, supplies="").json()["input_id"]
+    before = next(n for n in notes(db_client, teacher) if n["child_id"] == str(seed.CHILD))
+    assert "지울 관찰" in str(before["content"])
+    with seeded_db.begin() as conn:
+        assert erase(conn, seed.ORG, record) == 1
+    regenerate(db_client, teacher, key)
+    after = next(n for n in notes(db_client, teacher) if n["id"] == before["id"])
+    assert "지울 관찰" not in str(after["content"])
+    stale = db_client.patch(f"{BASE}/daily-notes/{before['id']}", headers=teacher,
+                            json={"content": before["content"], "version": before["version"]})
+    assert stale.status_code == 409
+    assert stale.json()["error"]["code"] == "CARD_VERSION_CONFLICT"
+    assert after["version"] == before["version"] + 1
