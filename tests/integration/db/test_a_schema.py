@@ -27,9 +27,9 @@ def tables(conn):
 
 def test_empty_round_trip(db_engine, alembic_config):
     command.downgrade(alembic_config, "base")
-    command.upgrade(alembic_config, "0034")
+    command.upgrade(alembic_config, "0035")
     with db_engine.connect() as conn:
-        assert dict(catalog(conn)) == {"tables": 56, "views": 2, "triggers": 2, "foreign_keys": 124, "columns": 517}
+        assert dict(catalog(conn)) == {"tables": 57, "views": 2, "triggers": 2, "foreign_keys": 124, "columns": 521}
         original = tables(conn)
     before = schema_dump()
     command.upgrade(alembic_config, "0036")
@@ -43,7 +43,7 @@ def test_empty_round_trip(db_engine, alembic_config):
         assert dict(catalog(conn)) == HEAD_CATALOG
     command.downgrade(alembic_config, "0036")
     assert schema_dump() == middle
-    command.downgrade(alembic_config, "0034")
+    command.downgrade(alembic_config, "0035")
     assert schema_dump() == before
     command.upgrade(alembic_config, "head")
     assert schema_dump() == after
@@ -54,7 +54,7 @@ def test_existing_rows_unchanged(db_engine, alembic_config):
         return {name: conn.scalar(select(func.count()).select_from(table(name))) for name in tables(conn)}
 
     command.downgrade(alembic_config, "base")
-    command.upgrade(alembic_config, "0034")
+    command.upgrade(alembic_config, "0035")
     with db_engine.begin() as conn:
         seed_demo(conn, write_media=False)
         seed_consultations(conn)
@@ -66,7 +66,7 @@ def test_existing_rows_unchanged(db_engine, alembic_config):
             assert counts(conn) == before | dict.fromkeys(extra, 0)
     with db_engine.begin() as conn:
         dispatch(conn)
-    for revision, extra in (("0036", {"agent_dispatch": 1, "agent_holds": 0}), ("0034", {})):
+    for revision, extra in (("0036", {"agent_dispatch": 1, "agent_holds": 0}), ("0035", {})):
         command.downgrade(alembic_config, revision)
         with db_engine.connect() as conn:
             assert counts(conn) == before | extra
