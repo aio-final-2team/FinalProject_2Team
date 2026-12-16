@@ -16,7 +16,10 @@ def test_real_requires_explicit_design(monkeypatch):
         real.designs("real", "A")
     monkeypatch.setenv("AGENT_DESIGN", "legacy")
     assert real.designs("real", "A") == {"A": real}
+    assert real.designs("real", "B") == {"B": real}
     monkeypatch.setenv("AGENT_DESIGN", "a")
+    with pytest.raises(ValueError):
+        real.designs("real", "B")
     with pytest.raises(ValueError):
         real.designs("real", "AB")
     assert real.designs("real", "A") == {"A": real}
@@ -33,7 +36,8 @@ def _offline(tmp_path, design, keys):
     settings = dict(os.environ, AGENT_DESIGN=design, ANSWER_WRITER="graph")
     for key in ("OPENAI_API_KEY", "DATABASE_URL", "TEST_DATABASE_URL", "YCCMP_EMBED_SITE"):
         settings.pop(key, None)
-    subprocess.run([sys.executable, "-m", "tools.eval_compare.real", "--backend", "real", "--design", "A",
+    slot = "B" if design == "legacy" else "A"
+    subprocess.run([sys.executable, "-m", "tools.eval_compare.real", "--backend", "real", "--design", slot,
                     "--folder", str(folder), "--cases", str(sample), "--output", str(output),
                     "--offline", "--jobs", "1", "--reps", "1"], check=True, env=settings)
     return cases, list(map(json.loads, output.read_text().splitlines()))
@@ -50,6 +54,7 @@ def test_offline_sources_and_grade(tmp_path, design):
         key = row["case_id"]
         step, = row["steps"]
         assert row["backend"] == "real" and row["mode"] == "offline"
+        assert row["agent_design"] == design and row["totals"]["auto_messages"] == 0
         assert step["tools"] and not step["unavailable"]
         if design == "legacy":
             source, = step["sources"]
@@ -76,3 +81,12 @@ def test_selected_photos_keep_child(tmp_path):
     card, = step["cards"]
     assert len(step["sources"]) == 1 and card["child_id"] == scope["child_id"]
     assert card["draft"]["evidence_ids"] == scope["photo_ids"][1:]
+
+
+@pytest.mark.parametrize(("design", "expected"), [("a", 0), ("legacy", 1)])
+def test_auto_messages_before_approval(tmp_path, design, expected):
+    _, (row,) = _offline(tmp_path, design, ["Q06"])
+    step, = row["steps"]
+    request, = step["classifications"].values()
+    assert (request["status"] == "sent_or_booked") == bool(expected)
+    assert request["auto_messages"] == step["auto_messages"] == row["totals"]["auto_messages"] == expected

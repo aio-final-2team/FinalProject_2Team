@@ -1,4 +1,4 @@
-"""실제 A·legacy 측정 전용 진입점. python -m tools.eval_compare.real --backend real --design A --jobs 1 …"""
+"""실제 경로 측정 진입점. --backend real --design A(실제 A) 또는 B(legacy) --jobs 1."""
 
 import json
 import os
@@ -19,9 +19,11 @@ CONTAINER_PREFIXES = ("yc-asw-25-", "yc-asw-25L-", "yc-asw-26A-", "yc-asw-26L-")
 
 
 def designs(backend, names):
-    if (backend, names) != ("real", "A") or os.getenv("AGENT_DESIGN") not in ("a", "legacy"):
-        raise ValueError("[TEST] AGENT_DESIGN=a|legacy --backend real --design A 필요")
-    return {"A": sys.modules[__name__]}
+    design = os.getenv("AGENT_DESIGN")
+    allowed = {"a": ("A",), "legacy": ("A", "B")}
+    if backend != "real" or names not in allowed.get(design, ()):
+        raise ValueError("[TEST] --backend real 및 a는 A, legacy는 A 또는 B 한 칸만 선택해 주세요")
+    return {names: sys.modules[__name__]}
 
 
 def run_case(case, *, fixtures, model_factory):
@@ -31,7 +33,10 @@ def run_case(case, *, fixtures, model_factory):
     # 공통 실행기의 원본 DB 복원·입력 변경·사람 선택·합산만 재사용한다.
     execute = _bind(runner.run_case, _step=_bind(runner._step, supervise=_measure))
     with _LOCK:
-        return execute(None, case, fixtures=fixtures, model_factory=model_factory)
+        row = execute(None, case, fixtures=fixtures, model_factory=model_factory)
+    row["agent_design"] = os.environ["AGENT_DESIGN"]
+    row["totals"]["auto_messages"] = sum(step.get("auto_messages", 0) for step in row["steps"])
+    return row
 
 
 def _request(event, s):
@@ -151,6 +156,14 @@ def _submit(job, event, s):
     return key and entry.run_source(job, key)
 
 
+def _classification(conn, key):
+    return dict(conn.execute(text("""
+        SELECT status,intent,risk_level,urgency,
+               (SELECT count(*) FROM request_messages WHERE request_id=:id AND sender_type='agent') AS auto_messages
+        FROM requests WHERE id=:id
+    """), dict(id=key)).mappings().one())
+
+
 def _read(conn, step, event, before, target):
     from agents.compare.supervisor import _group
 
@@ -159,16 +172,17 @@ def _read(conn, step, event, before, target):
         SELECT id,source_kind,source_id,input_version,status FROM agent_dispatch
         WHERE seq IS NULL AND id<>ALL(CAST(:old AS uuid[])) ORDER BY created_at
     """), params).mappings()]
+    for source in step["sources"]:
+        if source["source_kind"] == "request":
+            key = source["source_id"]
+            step["classifications"][key] = _classification(conn, UUID(key))
     for row in conn.execute(text("""
-        SELECT d.id,d.role,d.work_type,d.status,d.source_id,d.source_kind,q.intent,q.risk_level,q.urgency
-        FROM agent_dispatch d LEFT JOIN requests q ON d.source_kind='request' AND q.id::text=d.source_id
+        SELECT d.id,d.role,d.work_type,d.status FROM agent_dispatch d
         WHERE d.seq IS NOT NULL AND d.id<>ALL(CAST(:old AS uuid[])) ORDER BY d.created_at,d.seq
     """), params):
         step["dispatches"].append(dict(actor=row.role, jobs=[row.work_type], end=row.status, id=row.id))
         if row.work_type == "correction":
             step["handoffs"].append(dict(job=row.work_type, to=row.role))
-        if row.intent:
-            step["classifications"][row.source_id] = dict(intent=row.intent, risk_level=row.risk_level, urgency=row.urgency)
         step["holds"].extend(dict(h) for h in conn.execute(text("""
             SELECT code,reason,evidence FROM agent_holds WHERE dispatch_id=:id
         """), dict(id=row.id)).mappings())
@@ -255,12 +269,8 @@ def _legacy(job, event, s, step):
     params = dict(id=key)
     with db.transaction() as conn:
         if job == "request":
-            req = conn.execute(text("""
-                SELECT status,intent,risk_level,urgency,
-                       (SELECT count(*) FROM request_messages WHERE request_id=:id AND sender_type='agent') AS auto_messages
-                FROM requests WHERE id=:id
-            """), params).mappings().one()
-            step["classifications"][str(key)] = dict(req)
+            req = _classification(conn, key)
+            step["classifications"][str(key)] = req
             step["fallbacks"].extend(conn.scalars(text("""
                 SELECT DISTINCT detail->>'handoff_reason' FROM events WHERE request_id=:id AND detail ? 'handoff_reason'
             """), params))
@@ -419,6 +429,9 @@ def _measure(_, event, s, engine, factory, fail_tool):
                     ON d.id::text=e.detail->>'dispatch_id' WHERE e.detail ? 'handoff_reason'
                     AND d.id<>ALL(CAST(:old AS uuid[]))
                 """), dict(old=before)))
+    # 사람 선택은 별도 입력 단계다. 현재 접수에서 이미 발송 상태인 에이전트 안내만 센다.
+    step["auto_messages"] = sum(r["auto_messages"] for r in step["classifications"].values()
+                                if r["status"] == "sent_or_booked")
     step.update(seconds=round(perf_counter()-start, 6), failure_count=len(step["failures"]), fallback_count=len(step["fallbacks"]))
     return json.loads(json.dumps(step, default=str))
 
