@@ -147,7 +147,7 @@ def test_seed_order_defaults_and_transcripts(tmp_path, monkeypatch):
         return {"added": ["2", "10"]}
 
     monkeypatch.setattr(documents, "seed_documents", seed_docs)
-    monkeypatch.setattr(documents, "seed_vectors", MagicMock())
+    monkeypatch.setattr(documents, "seed_vectors", MagicMock(), raising=False)  # develop에는 #544 뒤에 생김
     seed_extra.apply(conn, tmp_path)
     documents.seed_vectors.assert_called_once_with(conn)
     queries = [(str(sql), json.loads(args["data"])) for (sql, args), _ in conn.execute.call_args_list]
