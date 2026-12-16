@@ -96,7 +96,10 @@ def save_proposal(conn: Connection, org_id: UUID, dispatch_id: UUID, draft: Card
     request_id = initial["followup_request_id"] or UUID(str(initial["source_id"]))
     req = get_request(conn, org_id, request_id, lock=True)
     job = get_dispatch(conn, org_id, dispatch_id, lock=True)
-    if (job["work_type"] != "consultation" or job["status"] not in ("open", "done")
+    risk_held = job["status"] == "held" and conn.scalars(text("""
+        SELECT code FROM agent_holds WHERE org_id=:org AND dispatch_id=:id AND released_at IS NULL
+    """), dict(org=org_id, id=dispatch_id)).all() == ["H6"]
+    if (job["work_type"] != "consultation" or (job["status"] not in ("open", "done") and not risk_held)
             or str(job["followup_request_id"] or job["source_id"]) != str(request_id)
             or req["type"] != "consultation" or draft.kind not in ("consult_slots", "needs_info")
             or (job["classroom_id"], job["child_id"]) != (req["classroom_id"], req["child_id"])):
