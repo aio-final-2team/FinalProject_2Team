@@ -121,8 +121,8 @@ class Toolbox:
                 if not 0 <= offset <= 14:
                     raise ValueError("상담 범위 밖")
                 self.candidates = p.schedule.consult_slots(*scope, day, event.source_id)[:3]
-                if holds.slots_empty(self.candidates):
-                    return RoleResult(item, needs_info=("다른 가능한 날짜를 알려 주세요.",))
+                if question := slot_question(self.candidates):
+                    return RoleResult(item, needs_info=(question,))
                 return self.candidates
             if name == "documents":
                 return p.reply.documents(*scope, job, *_doc_args(args, DOC_TYPES))
@@ -152,3 +152,7 @@ class Toolbox:
             if name == "consult_history":
                 return p.schedule.consult_history(*scope)
             raise PermissionError("지원하지 않는 도구")
+
+
+def slot_question(candidates):
+    return "다른 가능한 날짜를 알려 주세요." if holds.slots_empty(candidates) else None

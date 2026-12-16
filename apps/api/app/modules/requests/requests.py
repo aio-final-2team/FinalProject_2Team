@@ -182,9 +182,25 @@ def choices(user, request_id, body):
         elif body.none_fit:
             teacher = card["assignee_id"]
             if is_a:
+                from agents.graphs.role_tools import slot_question
+                from app.modules.cards import commands as cards
+                from app.modules.cards.cards import touch
+                from app.modules.orchestration.interfaces import CardDraft
+
                 candidates = _slot_candidates(connection, req, teacher, now, preference)
                 ids = schedule.repropose_slots(connection, user.org_id, card["id"], candidates)
                 slots = [dict(id=value, status="proposed") for value in ids]
+                key = connection.execute(text("""
+                    SELECT dispatch_id FROM agent_reviews WHERE org_id=:org AND card_id=:id AND kind='consult_slots'
+                """), dict(org=user.org_id, id=card["id"])).scalar_one()
+                if question := slot_question(candidates):
+                    cards.save_review(connection, user.org_id, key, CardDraft("needs_info", "consultation", {"text": question}))
+                else:
+                    for review in cards.reviews(connection, user.org_id, key):
+                        if review["kind"] == "needs_info" and review["purpose"] == "consultation" and review["card_id"]:
+                            old = cards.get_card(connection, user.org_id, review["card_id"], lock=True)
+                            if old["status"] in ("pending", "in_review", "unassigned"):
+                                touch(connection, old, "rejected")
             else:
                 schedule.discard_slots(connection, user.org_id, card["id"])
                 slots = timetable.propose_slots(connection, req, card, teacher, current_round + 1,
