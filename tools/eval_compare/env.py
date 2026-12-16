@@ -1,16 +1,20 @@
 """두 설계가 공유하는 비교용 PG 템플릿, 고정 입력과 실측 모델."""
 
 import argparse
+import hashlib
 import json
 import os
+import random
 import secrets
 import subprocess
 import sys
 import time
+from collections import deque
 from contextlib import ExitStack, contextmanager
 from datetime import datetime, timedelta, timezone
 from functools import cache
 from pathlib import Path
+from threading import Lock
 from unittest.mock import patch
 
 import psycopg
@@ -20,8 +24,10 @@ from psycopg import sql
 from sqlalchemy import URL, create_engine, text
 
 from agents import llm
+from tools.eval_compare import seed_extra
 
 ROOT = Path(__file__).resolve().parents[2]
+DEFAULT_FOLDER = ROOT / "data/evaluation/agent_compare/2026-12-16"
 API = ROOT / "apps/api"
 CONTAINER = "yccmp-pg-compare"
 IMAGE = "pgvector/pgvector:pg16"
@@ -61,10 +67,27 @@ def clock(at=START):
     return Clock
 
 
-def transcripts():
+def template_name(folder):
+    folder = folder.resolve()
+    if folder == DEFAULT_FOLDER:
+        return TEMPLATE
+    if folder == DEFAULT_FOLDER.with_name("2026-12-16-150"):
+        return TEMPLATE + "_150"
+    return TEMPLATE + "_" + hashlib.sha256(str(folder).encode()).hexdigest()[:16]
+
+
+def rules(folder):
+    path = folder / "rules.json"
+    return json.loads(path.read_text()) if path.exists() else {"version": 1}
+
+
+def transcripts(folder=DEFAULT_FOLDER):
     path = ROOT / "data/fixtures/kg-demo-01/consult_audio/scripts.json"
-    return {s["id"]: "\n".join(f"{role}: {line}" for role, line in s["lines"])
-            for s in json.loads(path.read_text())}
+    scripts = {s["id"]: "\n".join(f"{role}: {line}" for role, line in s["lines"])
+               for s in json.loads(path.read_text())}
+    if folder != DEFAULT_FOLDER:
+        seed_extra.add_transcripts(folder, scripts)
+    return scripts
 
 
 def forecast(day):
@@ -123,7 +146,7 @@ def _photos(conn):
             conn.execute(text("UPDATE class_photos SET status='blurry' WHERE id=:id AND status='ready'"), {"id": pid})
 
 
-def _seed(url):
+def _seed(url, folder):
     from app.core.db import get_engine
     from db.seeds import consultations, daily_records, demo, documents, history, memories
 
@@ -148,6 +171,9 @@ def _seed(url):
             documents.seed_vectors(conn)
             if memories.seed_memories(conn) != len(memories.DATA["saved_answers"]):
                 raise RuntimeError("승인 답 임베딩 누락")
+            if folder != DEFAULT_FOLDER:
+                seed_extra.apply(conn, folder)
+                transcripts(folder)
             if conn.scalar(text("SELECT count(*) FROM document_chunks WHERE embedding IS NULL")):
                 raise RuntimeError("문서 임베딩 누락")
 
@@ -175,30 +201,56 @@ def _admin(url):
                            connect_timeout=3, autocommit=True)
 
 
-def up():
+def template_ready(folder):
+    if not _container():
+        return False
+    with _admin(_url()) as db:
+        return bool(db.execute("SELECT 1 FROM pg_database WHERE datname=%s AND NOT datallowconn",
+                               (template_name(folder),)).fetchone())
+
+
+def _prepare_template(db, url, folder, *, new_container):
+    template = template_name(folder)
+    ident = sql.Identifier(template)
+    if not new_container:
+        if db.execute("SELECT 1 FROM pg_database WHERE datname=%s", (template,)).fetchone():
+            return
+        db.execute(sql.SQL("CREATE DATABASE {}").format(ident))
+    try:
+        _seed(url.set(database=template), folder)
+        db.execute(sql.SQL("ALTER DATABASE {} ALLOW_CONNECTIONS false").format(ident))
+    except BaseException:
+        if not new_container:
+            db.execute(sql.SQL("DROP DATABASE {} WITH (FORCE)").format(ident))
+        raise
+
+
+def up(folder=DEFAULT_FOLDER):
+    if not folder.is_dir():
+        raise ValueError(f"비교 폴더를 확인해 주세요 {folder.name}")
+    cid = None
     if not _container():
         cid = _docker("run", "-d", "--name", CONTAINER, "--label", f"{LABEL}=1", "-p", "127.0.0.1::5432",
                       "-e", "POSTGRES_USER=yuchion", "-e", "POSTGRES_PASSWORD=yuchion_test",
-                      "-e", f"POSTGRES_DB={TEMPLATE}", IMAGE)
-        try:
-            url = _url()
-            for _ in range(60):
-                try:
-                    with _admin(url):
-                        break
-                except psycopg.OperationalError:
-                    time.sleep(1)
-            else:
-                raise RuntimeError("시험 DB 준비 시간 초과")
-            _seed(url.set(database=TEMPLATE))
-            with _admin(url) as db:
-                db.execute(sql.SQL("ALTER DATABASE {} ALLOW_CONNECTIONS false").format(sql.Identifier(TEMPLATE)))
-        except BaseException:
+                      "-e", f"POSTGRES_DB={template_name(folder)}", IMAGE)
+    try:
+        url = _url()
+        for _ in range(60):
+            try:
+                admin = _admin(url)
+                break
+            except psycopg.OperationalError:
+                time.sleep(1)
+        else:
+            raise RuntimeError("시험 DB 준비 시간 초과")
+        with admin as db:
+            _prepare_template(db, url, folder, new_container=bool(cid))
+    except BaseException:
+        if cid:
             _docker("rm", "-fv", cid)
-            raise
-    with _admin(_url()) as db:
-        if not db.execute("SELECT 1 FROM pg_database WHERE datname=%s AND NOT datallowconn", (TEMPLATE,)).fetchone():
-            raise RuntimeError("템플릿이 아직 준비되지 않았어요")
+        raise
+    if not template_ready(folder):
+        raise RuntimeError("템플릿이 아직 준비되지 않았어요")
     print(f"[TEST] {CONTAINER} 템플릿 준비 완료")
 
 
@@ -209,13 +261,13 @@ def down():
 
 
 @contextmanager
-def restore():
+def restore(folder=DEFAULT_FOLDER):
     """케이스마다 전용 엔진을 빌린다. 병렬 케이스 사이에 DATABASE_URL을 공유하지 않는다."""
     url = _url()
     name = "yccmp_case_" + secrets.token_hex(8)
     ident = sql.Identifier(name)
     with _admin(url) as db:
-        db.execute(sql.SQL("CREATE DATABASE {} TEMPLATE {}").format(ident, sql.Identifier(TEMPLATE)))
+        db.execute(sql.SQL("CREATE DATABASE {} TEMPLATE {}").format(ident, sql.Identifier(template_name(folder))))
         try:
             engine = create_engine(url.set(database=name), connect_args={"options": "-c timezone=Asia/Seoul"})
             try:
@@ -226,22 +278,89 @@ def restore():
             db.execute(sql.SQL("DROP DATABASE {} WITH (FORCE)").format(ident))
 
 
+class RetryWindow:
+    """한 명령의 모든 사건·담당이 같은 창과 재개 시각을 써요."""
+
+    def __init__(self, retry):
+        self.lock = Lock()
+        self.random = random.Random(retry["seed"])
+        self.delays = retry["delays"][:retry["max_retries"]]
+        self.jitter, self.cap = retry["jitter"], retry["cap"]
+        self.recent = deque(maxlen=retry["window"])
+        self.threshold, self.cooldown = retry["threshold"], retry["cooldown"]
+        self.resume = 0
+
+    def delay(self, base):
+        with self.lock:
+            return min(self.cap, base * (1 + self.random.uniform(-self.jitter, self.jitter)))
+
+    def record(self, status):
+        with self.lock:
+            self.recent.append(status == 503)
+            if len(self.recent) == self.recent.maxlen and sum(self.recent) > self.threshold * len(self.recent):
+                self.resume = time.perf_counter() + self.cooldown
+                self.recent.clear()
+
+    def remaining(self):
+        with self.lock:
+            return max(0, self.resume - time.perf_counter())
+
+
+def rejected(exc):
+    status = getattr(exc, "status_code", None)
+    return (isinstance(exc, TimeoutError) or type(exc).__name__ == "APITimeoutError"
+            or isinstance(status, int) and (status == 429 or 500 <= status < 600))
+
+
 class Metered(llm.OpenAIModel):
     """기본 JSON 검사와 재시도는 유지하고 실제 전송 시도마다 한 줄을 기록한다."""
 
-    def __init__(self, role, calls, reserve=None, **kwargs):
+    def __init__(self, role, calls, reserve=None, window=None, **kwargs):
+        self.window = window
+        if window:
+            # 2차 전송 재시도만 아래에서 처리하고 JSON 검사는 기본 모델에 맡겨요.
+            kwargs["retry_delays"] = ()
         super().__init__(role, **kwargs)
         self.name = MODEL
         self.calls, self.reserve = calls, reserve
 
     def _call(self, system, user):
+        if not self.window:
+            return self._send(system, user, {})
+        for attempt in range(len(self.window.delays) + 1):
+            event = dict(rejected=False, retry_wait=0, cooldown=0)
+            if self.reserve:
+                self.reserve()
+            if attempt:
+                self._wait(event, "retry_wait", self.window.delay(self.window.delays[attempt - 1]))
+            if pause := self.window.remaining():
+                self._wait(event, "cooldown", pause)
+            try:
+                return self._send(system, user, event)
+            except Exception as exc:
+                event["rejected"] = rejected(exc)
+                if not event["rejected"] or attempt == len(self.window.delays):
+                    raise
+            finally:
+                self.window.record(event.get("status_code"))
+
+    def _wait(self, event, key, delay):
+        start = time.perf_counter()
+        self.sleep(delay)
+        end = time.perf_counter()
+        event[key] = round(end - start, 6)
+        event.setdefault("wait_spans", []).append((start, end))
+
+    def _send(self, system, user, event):
         from openai import OpenAI
 
-        if self.reserve:
+        if self.reserve and not self.window:
             self.reserve()
-        event = {"role": self.role, "requested_model": self.name}
+        event.update(role=self.role, requested_model=self.name)
         self.calls.append(event)
         start = time.perf_counter()
+        if self.window:
+            event.update(started_at=datetime.now(KST).isoformat(timespec="microseconds"), started_mono=start)
         try:
             with OpenAI(timeout=self.timeout, max_retries=0) as client:
                 response = client.chat.completions.create(
@@ -258,7 +377,10 @@ class Metered(llm.OpenAIModel):
             event.update(error_class=type(exc).__name__, status_code=getattr(exc, "status_code", None))
             raise
         finally:
-            event["seconds"] = round(time.perf_counter() - start, 6)
+            end = time.perf_counter()
+            event["seconds"] = round(end - start, 6)
+            if self.window:
+                event.update(ended_at=datetime.now(KST).isoformat(timespec="microseconds"), ended_mono=end)
 
 
 def smoke():
@@ -289,9 +411,16 @@ def smoke():
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
+    parser.add_argument("--folder", type=Path, default=DEFAULT_FOLDER)
     parser.add_argument("action", choices=("up", "down", "smoke"))
     configure()
     try:
-        {"up": up, "down": down, "smoke": smoke}[parser.parse_args().action]()
+        args = parser.parse_args()
+        if args.action == "up":
+            up(args.folder.resolve())
+        elif args.folder != DEFAULT_FOLDER:
+            parser.error("[TEST] --folder는 up에서 사용해 주세요")
+        else:
+            {"down": down, "smoke": smoke}[args.action]()
     except llm.ModelError as error:
         sys.exit(f"[TEST] 모델 호출 실패 {error}")

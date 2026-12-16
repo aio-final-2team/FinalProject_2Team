@@ -4,14 +4,17 @@ import argparse
 import json
 import os
 import re
+import time
 from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime
 from functools import partial
 from pathlib import Path
 from threading import Lock
+from types import SimpleNamespace
 
 from tools.eval_compare import env
 
-OUTPUT = env.ROOT / "data/evaluation/agent_compare/2026-12-16"
+OUTPUT = env.DEFAULT_FOLDER
 
 
 def demos():
@@ -42,10 +45,10 @@ def demos():
     ]
 
 
-def run_case(design, case, *, model_factory=env.Metered):
+def run_case(design, case, *, model_factory=env.Metered, fixtures=env):
     from agents.compare.runner import run_case as execute
 
-    return execute(design, case, fixtures=env, model_factory=model_factory)
+    return execute(design, case, fixtures=fixtures, model_factory=model_factory)
 
 
 def _call(name, **args):
@@ -168,25 +171,139 @@ class Offline:
         return {"child": data["child_memo"], "requests": []}
 
 
+class TimedOffline(Offline):
+    def __init__(self, role, calls):
+        super().__init__(role, calls)
+        self.calls = calls
+
+    def json(self, system, user):
+        event = dict(role=self.role, rejected=False, retry_wait=0, cooldown=0,
+                     started_at=datetime.now(env.KST).isoformat(timespec="microseconds"))
+        self.calls.append(event)
+        start = time.perf_counter()
+        try:
+            return super().json(system, user)
+        finally:
+            event.update(seconds=round(time.perf_counter() - start, 6),
+                         ended_at=datetime.now(env.KST).isoformat(timespec="microseconds"))
+
+
 class Budget:
     def __init__(self, limit):
         self.remaining = limit
+        self.exceeded = False
         self.lock = Lock()
 
     def reserve(self):
         with self.lock:
             if self.remaining <= 0:
+                self.exceeded = True
                 raise RuntimeError("실호출 상한에 도달했어요")
             self.remaining -= 1
+
+
+def pure_seconds(row):
+    """같은 사건에서 동시에 거절되거나 기다린 시간은 한 번만 빼요."""
+    if row["seconds"] is None:
+        return None
+    spans = []
+    for step in row["steps"]:
+        for call in step.get("calls", []):
+            wait = call.get("retry_wait", 0) + call.get("cooldown", 0)
+            if not wait and not call.get("rejected"):
+                continue
+            if "started_mono" in call:
+                start, end = call["started_mono"], call["ended_mono"]
+            else:
+                start, end = (datetime.fromisoformat(call[k]).timestamp() for k in ("started_at", "ended_at"))
+            if wait:
+                # 감독이 호출을 JSON으로 전달하면 대기 구간도 배열이 돼요.
+                spans.extend(map(tuple, call.get("wait_spans", [(start - wait, start)])))
+            if call.get("rejected"):
+                spans.append((start, end))
+    total, last = 0, float("-inf")
+    for start, end in sorted(spans):
+        total += max(0, end - max(start, last))
+        last = max(end, last)
+    return round(max(0, row["seconds"] - total), 6)
+
+
+def ordered_cases(path, folder, chunk):
+    cases = json.loads(path.read_text())
+    by_id = {case["id"]: case for case in cases}
+    if len(by_id) != len(cases):
+        raise ValueError("사건 ID 중복")
+    order = folder / "order.json"
+    if order.exists():
+        ids = json.loads(order.read_text())
+        if path.resolve() != folder / "cases.json":
+            # 집계 밖 시험 사건만 들어 있는 별도 파일은 자체 순서를 써요.
+            ids = [key for key in ids if key in by_id] or list(by_id)
+        if len(ids) != len(cases) or set(ids) != set(by_id):
+            raise ValueError("실행 순서와 사건 ID가 달라요")
+        cases = [by_id[key] for key in ids]
+    if chunk:
+        i, n = chunk
+        if not 1 <= i <= n <= len(cases):
+            raise ValueError("조각 번호는 1부터, 조각 수는 사건 수 이하여야 해요")
+        size, extra = divmod(len(cases), n)
+        start = (i - 1) * size + min(i - 1, extra)
+        cases = cases[start:start + size + (i <= extra)]
+    return cases
+
+
+def chunk_number(value):
+    if not re.fullmatch(r"[1-9]\d*/[1-9]\d*", value):
+        raise argparse.ArgumentTypeError("[TEST] --chunk i/n 형식으로 입력해 주세요")
+    return tuple(map(int, value.split("/")))
+
+
+class Measurement:
+    """본측정과 재측정 모두 한 명령의 호출 예산과 재시도 창을 공유해요."""
+
+    def __init__(self, folder, live, limit):
+        from agents.compare.designs import DESIGNS
+
+        self.designs = DESIGNS
+        self.mode = "live" if live else "offline"
+        rules = env.rules(folder)
+        self.v2 = rules["version"] == 2
+        self.budget = Budget(limit)
+        self.factory = TimedOffline if self.v2 else Offline
+        if live:
+            window = env.RetryWindow(rules["retry"]) if self.v2 else None
+            self.factory = partial(env.Metered, reserve=self.budget.reserve, window=window)
+        self.fixtures = env
+        if folder == OUTPUT:
+            env.up()
+        else:
+            env.up(folder)
+            self.fixtures = SimpleNamespace(
+                ROOT=env.ROOT, START=env.START, KST=env.KST, clock=env.clock, forecast=env.forecast,
+                law_article=env.law_article, restore=partial(env.restore, folder), transcripts=partial(env.transcripts, folder),
+            )
+
+    def pair(self, case, rep, names="AB"):
+        for name in names if rep % 2 else names[::-1]:
+            print(f"[TEST] 시작 {rep} {name} {case['id']}", flush=True)
+            row = run_case(self.designs[name], case, model_factory=self.factory, fixtures=self.fixtures)
+            if self.v2 and self.budget.exceeded:
+                raise RuntimeError("[TEST] 전송 상한 초과로 중단해요. 사건을 더 작은 조각으로 나눠 주세요")
+            if self.v2:
+                row["pure_seconds"] = pure_seconds(row)
+            print(f"[TEST] 종료 {rep} {name} {case['id']} {row['seconds']}s {row['totals']}", flush=True)
+            yield dict(row, rep=rep, design=name, mode=self.mode)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--design", choices=("A", "B", "both"), default="both")
-    parser.add_argument("--cases", type=Path, help="사건 배열 JSON 파일. 생략하면 시연 두 건을 실행해요.")
+    parser.add_argument("--folder", type=Path, help="사건·규칙·결과 폴더. 기본은 1차 폴더예요.")
+    parser.add_argument("--cases", type=Path, help="별도 사건 배열 JSON 파일. 폴더와 파일을 모두 생략하면 시연해요.")
+    parser.add_argument("--chunk", type=chunk_number)
     parser.add_argument("--reps", type=int)
     parser.add_argument("--output", type=Path, help="새 JSONL 파일에 기록해요.")
-    parser.add_argument("--jobs", type=int, choices=range(1, 5), default=1)
+    parser.add_argument("--jobs", type=int, choices=range(1, 5))
     parser.add_argument("--max-api-calls", type=int, default=3000)
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--live", action="store_true")
@@ -195,38 +312,46 @@ def main():
     if args.live and not os.getenv("OPENAI_API_KEY"):
         parser.error("[TEST] 실측 키가 필요해요")
     env.configure()
-    from agents.compare.designs import DESIGNS
-
-    cases = json.loads(args.cases.read_text()) if args.cases else demos()
-    reps = args.reps if args.reps is not None else (2 if args.cases else 1)
+    folder = (args.folder or OUTPUT).resolve()
+    source = args.cases
+    if source is None and (args.folder or args.chunk):
+        source = folder / "cases.json"
+    elif source and args.folder and not source.is_absolute() and (folder / source).is_file():
+        source = folder / source
+    try:
+        cases = ordered_cases(source, folder, args.chunk) if source else demos()
+    except ValueError as exc:
+        parser.error(f"[TEST] {exc}")
+    reps = args.reps if args.reps is not None else (2 if source else 1)
     if reps < 1 or args.max_api_calls < 1 or not cases:
         parser.error("[TEST] 반복·상한·사건 수는 양수여야 해요")
     names = "AB" if args.design == "both" else args.design
-    mode = "live" if args.live else "offline"
-    folder = OUTPUT / ("raw" if args.cases else "smoke")
-    path = args.output or folder / f"{mode}-{names}.jsonl"
+    run = Measurement(folder, args.live, args.max_api_calls)
+    destination = "raw" if source else "smoke"
+    if run.v2 and args.offline:
+        destination = "offline"
+    elif run.v2 and source and source.resolve() != folder / "cases.json":
+        destination = "smoke"
+    path = args.output or folder / destination / f"{run.mode}-{names}.jsonl"
+    if args.chunk:
+        path = path.with_stem(f"{path.stem}-chunk-{args.chunk[0]}-of-{args.chunk[1]}")
     path.parent.mkdir(parents=True, exist_ok=True)
-    factory = partial(env.Metered, reserve=Budget(args.max_api_calls).reserve) if args.live else Offline
-    env.up()
-
+    jobs = args.jobs or (2 if run.v2 else 1)
     failed = False
     lock = Lock()
 
     def pair(case):
         errors = False
-        for name in order:
-            print(f"[TEST] 시작 {rep} {name} {case['id']}", flush=True)
-            row = run_case(DESIGNS[name], case, model_factory=factory)
-            print(f"[TEST] 종료 {rep} {name} {case['id']} {row['seconds']}s {row['totals']}", flush=True)
+        for row in run.pair(case, rep, names):
             with lock:
-                print(json.dumps(dict(row, rep=rep, design=name, mode=mode), ensure_ascii=False), file=out, flush=True)
+                print(json.dumps(row, ensure_ascii=False), file=out, flush=True)
             errors |= any("error" in step for step in row["steps"])
         return errors
 
-    with path.open("x", encoding="utf-8") as out, ThreadPoolExecutor(args.jobs) as pool:
+    with path.open("x", encoding="utf-8") as out, ThreadPoolExecutor(jobs) as pool:
         for rep in range(1, reps + 1):
-            order = names if rep % 2 else names[::-1]
-            for errors in pool.map(pair, cases):
+            batch = [c for c in cases if rep == 1 or not run.v2 or c.get("category") != "시연"]
+            for errors in pool.map(pair, batch):
                 failed |= errors
     print(f"[TEST] 저장 {os.path.relpath(path, env.ROOT)}")
     return int(failed)
