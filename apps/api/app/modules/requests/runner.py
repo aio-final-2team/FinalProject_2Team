@@ -138,10 +138,13 @@ def sweep_missing_cards(now):
                 continue
             # 요청 잠금 뒤 새 문장으로 읽어 동시 점검의 재전달 이력도 확인해요.
             retried_at = connection.scalar(text("""
-                SELECT max(coalesce((detail->>'requeued_at')::timestamptz,created_at)) FROM events WHERE request_id=:id AND action='agent_requeued'
+                SELECT max(created_at) FROM events WHERE request_id=:id AND action='agent_requeued'
             """), {"id": row["id"]})
             if retried_at is None:
-                record(connection, row, "agent_requeued", requeued_at=now.isoformat())
+                connection.execute(text("""
+                    INSERT INTO events(org_id,request_id,actor_type,action,created_at)
+                    VALUES (:org,:id,'system','agent_requeued',:now)
+                """), {"org": row["org_id"], "id": row["id"], "now": now})
                 requeued.append(row["id"])
             elif retried_at <= now - timedelta(minutes=5):
                 _handoff(connection, dict(row), "card_missing")
