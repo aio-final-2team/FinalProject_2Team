@@ -14,6 +14,7 @@ from agents.photos.quality import BLUR_THRESHOLD
 from app.core import class_photos as rules, consents
 from app.core.constants import CONSENT_VERSION
 from app.core.errors import ApiError
+from app.modules.orchestration import store
 from app.modules.orchestration.interfaces import Incident, RoleResult, Scope, WorkItem
 from app.modules.photos import review
 from app.modules.photos.review import review_photos as review_photos
@@ -52,15 +53,17 @@ def consent(conn, org_id):
     ai = {cid for cid, c in children.items()
           if consents.child_view(cid, c["display_name"], c["guardian_ids"], guardians)["complete"]}
 
-    def check(photo, faces=None):
+    def check(photo, faces=None, *, for_family=False):
         # 탐지 전에는 얼굴을 모르므로 반의 보호자 연결을 기준으로 먼저 검사한다.
         if faces is None:
             tagged = {cid for cid, c in children.items()
                       if c["classroom_id"] == photo["classroom_id"] and c["guardian_ids"]}
         else:
             tagged = {f["child_id"] for f in faces if f["child_id"]}
-        missing = faces is not None and (any(rules.erased(f) for f in faces)
-                                         or any(not rules.eligible(cid, photo, children, consented) for cid in tagged))
+        missing = faces is not None and (any(rules.erased(f) for f in faces) or not tagged <= consented)
+        if faces is not None and not missing and any(not rules.eligible(cid, photo, children, consented) for cid in tagged):
+            # 기존 가정 공개는 동의 철회와 반 이동을 구별한다.
+            missing = not for_family or store.started_design(conn, "photo", photo["id"]) == "a"
         allowed = photo["uploaded_by"] in staff and tagged <= ai
         return Permission(allowed, missing)
 
@@ -161,7 +164,7 @@ def cover_photos(conn, org_id, photo_ids, *, lock=False, processing=True):
     _, _, check = consent(conn, org_id)
     return [{k: p[k] for k in ("id", "org_id", "classroom_id", "taken_on", "status")}
             for p in photos if (processing if p["status"] == "processing"
-                                else not check(p, faces[p["id"]]).consent_missing)]
+                                else not check(p, faces[p["id"]], for_family=True).consent_missing)]
 
 
 def photo_results(conn: Connection, org_id: UUID, scope: Scope, photo_ids: tuple[UUID, ...]) -> list[dict]:

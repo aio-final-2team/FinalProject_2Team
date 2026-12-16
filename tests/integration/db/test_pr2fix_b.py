@@ -117,3 +117,24 @@ def test_a_cover_still_excludes_processing_after_switch_to_legacy(teacher, monke
         assert notes.photos_by_input(conn, seed.ORG, [key])[key] == []
     with pytest.raises(ApiError, match="VALIDATION_FAILED"):
         notes.draft(teacher, body, None)
+
+
+@pytest.mark.parametrize("path", ["legacy", "a"])
+def test_group_photo_after_class_transfer(teacher, monkeypatch, path):
+    design(monkeypatch, path)
+    pid = upload(teacher)
+    analyze(monkeypatch, teacher, pid, seed.CHILD, OTHER)
+    class_photos.publish(teacher, seed.CLASS_STAR, DAY, [pid])
+    parent = users.get_user(seed.PARENT)
+    with transaction() as conn:
+        conn.execute(text("UPDATE children SET classroom_id=:room WHERE id=:child"),
+                     dict(room=seed.CLASS_SUN, child=OTHER))
+    design(monkeypatch, "a" if path == "legacy" else "legacy")
+    items = class_photos.parent_list(parent)["items"]
+    if path == "legacy":
+        assert [p["id"] for p in items] == [pid]
+        assert class_photos.file(parent, pid)["id"] == pid
+    else:
+        assert not items
+        with pytest.raises(ApiError, match="NOT_FOUND"):
+            class_photos.file(parent, pid)

@@ -200,7 +200,7 @@ def publish(user, classroom_id, taken_on, photo_ids):
             photo = checked(connection, user, photo_id, teacher=True)
             if photo["classroom_id"] != classroom_id or photo["taken_on"] != taken_on:
                 raise ApiError(404, "NOT_FOUND")
-            if photo["status"] == "processing" or check(photo, faces[photo_id]).consent_missing:
+            if photo["status"] == "processing" or check(photo, faces[photo_id], for_family=True).consent_missing:
                 raise ApiError(409, "INVALID_TRANSITION")
         connection.execute(text("""UPDATE class_photos SET status='published',published_by=:user,published_at=now()
             WHERE org_id=:org AND id=ANY(:ids) AND status<>'published'"""),
@@ -218,7 +218,7 @@ def parent_list(user):
         children, _, check = ports.consent(connection, user.org_id)
         return {"items": [rules.photo_view(p, parent=True) for p in rows
                           if rules.can_receive(user, p, faces[p["id"]], children)
-                          and not check(p, faces[p["id"]]).consent_missing]}
+                          and not check(p, faces[p["id"]], for_family=True).consent_missing]}
 
 
 def file(user, photo_id):
@@ -227,7 +227,7 @@ def file(user, photo_id):
         rows = ports.face_metadata(connection, user.org_id, [photo_id])[photo_id]
         children, _, check = ports.consent(connection, user.org_id)
         # 발송한 알림장의 표지로도 철회된 사진을 다시 열 수 없게 먼저 검사한다.
-        if user.role == "parent" and check(photo, rows).consent_missing:
+        if user.role == "parent" and check(photo, rows, for_family=True).consent_missing:
             raise ApiError(404, "NOT_FOUND")
         if not config.settings.optional_features or (user.role == "parent" and not rules.can_receive(user, photo, rows, children)):
             input_id = connection.scalar(text("""
