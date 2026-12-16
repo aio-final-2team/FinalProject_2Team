@@ -35,30 +35,28 @@ def daily_note_chunks(req):
 
 def sent_note_chunks(req, since, until):
     """요청한 보호자가 그 아이 보호자일 때 since~until에 보낸(sent) 알림장이에요. 최근 3개까지예요."""
-    from app.modules.daily_notes.ports import daily_notes
+    from app.modules.daily_notes.ports import daily_notes, legacy_notes
 
-    days = (until - timedelta(days=i) for i in range((until - since).days + 1))
-    return _personal(req, daily_notes, days, until=min(until, datetime.now(KST).date()))[:3]
+    days = [until - timedelta(days=i) for i in range((until - since).days + 1)]
+    return _personal(req, daily_notes, days, legacy=legacy_notes, until=min(until, datetime.now(KST).date()))[:3]
 
 
-def _personal(req, read, days, *, until=None, legacy=None):
+def _personal(req, read, days, *, legacy, until=None):
     """옛 요청 도구도 알림장 창구에서 보호자와 아이를 다시 확인한다."""
     if req["type"] != "inquiry" or not req.get("child_id"):
         return []
-    if legacy:
+    try:
         with transaction() as conn:
             design = store.started_design(conn, "request", req["id"]) if req.get("id") else config.settings.agent_design
             if design == "legacy":
                 return legacy(conn, req, days)
-    parent, child = req["requester_id"], req["child_id"]
-    room = req.get("classroom_id") or next(
-        (c.classroom_id for c in users.children_of(parent) if c.id == child), None)
-    if not room:
-        return []
-    scope = Scope(req["org_id"], room, parent, until or asked_on(req) or datetime.now(KST).date(),
-                  child_id=child, guardian_id=parent)
-    try:
-        with transaction() as conn:
+            parent, child = req["requester_id"], req["child_id"]
+            room = req.get("classroom_id") or next(
+                (c.classroom_id for c in users.children_of(parent) if c.id == child), None)
+            if not room:
+                return []
+            scope = Scope(req["org_id"], room, parent, until or asked_on(req) or datetime.now(KST).date(),
+                          child_id=child, guardian_id=parent)
             return [chunk for day in days for chunk in read(conn, scope.org_id, scope, day)]
     except (ApiError, PermissionError):
         return []

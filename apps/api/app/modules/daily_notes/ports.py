@@ -121,3 +121,16 @@ def legacy_records(connection, req, days):
     others = other_child_names(connection, req) if rows else []
     return [chunk for row in rows
             if (chunk := record_chunk(row["id"], row["note_date"], mask_child_names(row["body"], others)))]
+
+
+def legacy_notes(conn, req, days):
+    if not days:
+        return []
+    target = dict(org=req["org_id"], child=req["child_id"], parent=req["requester_id"], since=days[-1], today=days[0])
+    rows = conn.execute(text("""
+        SELECT n.id,n.note_date,n.content FROM daily_notes n
+        WHERE n.org_id=:org AND n.child_id=:child AND n.status='sent' AND n.note_date BETWEEN :since AND :today
+          AND EXISTS (SELECT 1 FROM child_guardians g WHERE (g.org_id,g.child_id,g.user_id)=(:org,:child,:parent))
+        ORDER BY n.note_date DESC,n.id LIMIT 3
+    """), target)
+    return _masked(conn, target, [note_chunk(r.id, r.note_date, r.content) for r in rows])

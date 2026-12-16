@@ -63,3 +63,66 @@ def test_legacy_child_records_allow_day_after_question(seeded_db):
     assert [r["record_id"] for r in rows] == [str(record)]
     with pytest.raises(ValueError):
         toolbox.call("child_records", {"date": str(now.date() + timedelta(days=1))})
+
+
+def add_note(conn, day):
+    args = dict(org=seed.ORG, room=seed.CLASS_STAR, child=seed.CHILD, day=day, teacher=seed.TEACHER)
+    batch = conn.scalar(text("""
+        INSERT INTO daily_note_inputs(org_id,classroom_id,note_date,author_id)
+        VALUES (:org,:room,:day,:teacher) RETURNING id
+    """), args)
+    return conn.scalar(text("""
+        INSERT INTO daily_notes(org_id,input_id,child_id,note_date,content,status,confirmed_by,confirmed_at,sent_at)
+        VALUES (:org,:batch,:child,:day,'{"items":[{"value":"가온과 놀았어요"}]}','sent',:teacher,now(),now())
+        RETURNING id
+    """), dict(args, batch=batch))
+
+
+def test_legacy_transfer_keeps_previous_class_evidence(seeded_db):
+    day = datetime.now(KST).date() - timedelta(days=1)
+    with seeded_db.begin() as conn:
+        note = add_note(conn, day)
+        record = add_record(conn, day)
+        conn.execute(text("UPDATE children SET classroom_id=:room WHERE id=:child"),
+                     dict(room=seed.CLASS_SUN, child=seed.CHILD))
+    req = inquiry(classroom_id=seed.CLASS_SUN)
+    assert [r["note_id"] for r in answer.sent_note_chunks(req, day, day)] == [str(note)]
+    assert [r["record_id"] for r in answer.record_chunks(req, [day])] == [str(record)]
+    stranger = dict(req, requester_id=seed.PARENT_OTHER)
+    assert not answer.sent_note_chunks(stranger, day, day)
+    assert not answer.record_chunks(stranger, [day])
+
+
+def test_legacy_sent_note_masks_other_child(seeded_db):
+    day = datetime.now(KST).date()
+    with seeded_db.begin() as conn:
+        conn.execute(text("UPDATE children SET display_name='가온' WHERE id=:child"), {"child": seed.CHILD_OTHER})
+        add_note(conn, day)
+    row, = answer.sent_note_chunks(inquiry(), day, day)
+    assert row["quote"] == row["content"] == "○○과 놀았어요"
+
+
+def test_transfer_uses_request_design_after_switch(seeded_db, monkeypatch):
+    from dataclasses import replace
+    from uuid import uuid4
+
+    from app.core import config, users
+    from app.modules.requests import commands
+    from tests.integration.db.test_a_reply import start
+
+    day = datetime.now(KST).date()
+    with seeded_db.begin() as conn:
+        rid = start(conn)
+        old, _ = commands.intake(conn, users.get_user(seed.PARENT), type="inquiry", body="[TEST] 오늘 어땠어요?",
+                                 child_id=seed.CHILD, client_request_id=str(uuid4()), trace_id="[TEST]", design="legacy")
+        conn.execute(text("UPDATE children SET classroom_id=:room WHERE id=:id"),
+                     dict(room=seed.CLASS_SUN, id=seed.CHILD))
+        add_note(conn, day)
+        add_record(conn, day)
+    req = inquiry(id=rid)
+    monkeypatch.setattr(config, "settings", replace(config.settings, agent_design="legacy"))
+    assert not answer.sent_note_chunks(req, day, day)
+    assert not answer.record_chunks(req, [day])
+    monkeypatch.setattr(config, "settings", replace(config.settings, agent_design="a"))
+    assert answer.sent_note_chunks(old, day, day)
+    assert answer.record_chunks(old, [day])
