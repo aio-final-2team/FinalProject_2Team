@@ -130,3 +130,35 @@ def test_legacy_multiple_choices_have_individual_timestamps(db_client, seeded_db
     with seeded_db.connect() as conn:
         assert conn.scalar(text("SELECT count(DISTINCT chosen_at) FROM consultation_slots WHERE card_id=:id"),
                            dict(id=cid)) == 2
+
+
+def test_a_evidence_must_match_card_class_and_child(seeded_db):
+    from dataclasses import replace
+
+    import pytest
+
+    from app.modules.documents import ports
+    from tests.integration.db.test_a_decisions import prepare
+    from tests.integration.db.test_a_sources import EVENT, PARENT, upload
+
+    _, (cid,), _ = prepare(seeded_db)
+    upload(f"{EVENT} 수건")
+    with seeded_db.begin() as conn:
+        notice, = ports.calendar(conn, seed.ORG, PARENT, "inquiry", EVENT)
+        evidence = [dict(chunk_id=notice["id"], quote="수건", score=1.0)]
+        other = conn.scalar(text("""
+            WITH req AS (
+                INSERT INTO requests(org_id,classroom_id,child_id,requester_id,client_request_id,type,body)
+                VALUES (:org,:room,:child,:parent,gen_random_uuid(),'inquiry','[TEST] 다른 반') RETURNING id
+            )
+            INSERT INTO cards(org_id,request_id,kind,status)
+            SELECT :org,id,'reply_draft','pending' FROM req RETURNING id
+        """), dict(org=seed.ORG, room=seed.CLASS_SUN, child=seed.CHILD_OTHER, parent=seed.PARENT_OTHER))
+        with pytest.raises(PermissionError):
+            ports.replace_evidence(conn, seed.ORG, PARENT, "inquiry", other, evidence)
+        assert not conn.scalar(text("SELECT count(*) FROM card_evidence WHERE card_id=:id"), dict(id=other))
+        with pytest.raises(PermissionError):
+            ports.replace_evidence(conn, seed.ORG, replace(PARENT, child_id=seed.demo_id("503")), "inquiry", cid, evidence)
+        assert conn.scalar(text("SELECT version FROM cards WHERE id=:cid"), dict(cid=cid)) == 1
+        ports.replace_evidence(conn, seed.ORG, PARENT, "inquiry", cid, evidence)
+        assert conn.scalar(text("SELECT quote FROM card_evidence WHERE card_id=:cid"), dict(cid=cid)) == "수건"

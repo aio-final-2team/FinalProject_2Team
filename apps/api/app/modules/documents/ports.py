@@ -101,7 +101,7 @@ def replace_evidence(conn: Connection, org_id: UUID, scope: Scope, work_type: Wo
     verified = verified_evidence(conn, org_id, scope, work_type, evidence)
     from app.modules.cards.commands import replace_evidence as replace
 
-    replace(conn, org_id, card_id, verified)
+    replace(conn, org_id, card_id, verified, scope=scope)
 
 
 # 알림장 담당이 문서 담당 안쪽을 직접 부르지 않게 여는 읽기 창구들이에요.
