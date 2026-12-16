@@ -404,10 +404,10 @@ def parent_message(connection, user, request_id, body):
 
         # 접수 잠금 안에서 새 입력으로 대체된 카드와 연결 검토를 함께 닫는다.
         for row in connection.execute(text("""
-            SELECT * FROM cards WHERE request_id=:id AND kind IN ('director_report','consult_slots')
-              AND status IN ('pending','in_review','unassigned','on_hold') ORDER BY id FOR NO KEY UPDATE
+            SELECT * FROM cards WHERE request_id=:id AND kind IN ('director_report','consult_slots','reply_draft')
+              AND status IN ('pending','in_review','unassigned') ORDER BY id FOR NO KEY UPDATE
         """), {"id": request_id}).mappings():
-            touch(connection, dict(row, hold_until=None), "rejected")
+            touch(connection, dict(row), "rejected")
             if row["kind"] == "consult_slots":
                 schedule.discard_slots(connection, user.org_id, row["id"])
         if req["type"] == "consultation" and req["status"] in ("needs_info", "awaiting_review"):
