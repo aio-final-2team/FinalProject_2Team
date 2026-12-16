@@ -77,7 +77,7 @@ def _expire(connection, req):
             if card["kind"] == "director_report" and req["type"] == "consultation":
                 record(connection, req, "resumed", card=card, automatic=True)
             else:
-                set_status(connection, req, "awaiting_review", action="resumed", card=card, automatic=True)
+                commands.resume(connection, req, card=card, automatic=True)
         if req["status"] != "awaiting_review":
             continue
         if schedule.reset_expired(connection, req["org_id"], card["id"]):

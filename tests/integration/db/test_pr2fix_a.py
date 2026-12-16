@@ -1,5 +1,6 @@
 """[TEST] 상담·접수·카드의 시작 경로별 회귀 시험."""
 
+import pytest
 from sqlalchemy import text
 
 from app.mock import seed
@@ -135,8 +136,6 @@ def test_legacy_multiple_choices_have_individual_timestamps(db_client, seeded_db
 def test_a_evidence_must_match_card_class_and_child(seeded_db):
     from dataclasses import replace
 
-    import pytest
-
     from app.modules.documents import ports
     from tests.integration.db.test_a_decisions import prepare
     from tests.integration.db.test_a_sources import EVENT, PARENT, upload
@@ -182,3 +181,37 @@ def test_a_extra_message_blocks_previous_slots(db_client, seeded_db):
     assert choice.status_code == 409, choice.text
     with seeded_db.connect() as conn:
         assert not conn.scalar(text("SELECT chosen_at FROM consultation_slots WHERE id=:id"), dict(id=slot))
+
+
+@pytest.mark.parametrize("automatic", [False, True])
+def test_a_held_reassignment_allows_reselection_after_resume(db_client, seeded_db, automatic):
+    from datetime import datetime, timedelta
+
+    from app.core.schedule import KST
+    from tests.integration.db.test_a_decisions import decide
+
+    url, cid, slot = prepare_consultation(db_client, seeded_db)
+    parent = auth(seed.PARENT)
+    assert db_client.post(url + "/slot-choices", headers=parent, json=dict(slot_ids=[slot])).status_code == 200
+    until = datetime.now(KST).date() + timedelta(days=2)
+    held = decide(db_client, cid, "hold", reason_text="[TEST] 확인", hold_until=str(until))
+    assert held.status_code == 200, held.text
+    with seeded_db.begin() as conn:
+        conn.execute(text("""
+            INSERT INTO staff_busy_blocks(org_id,user_id,period,kind)
+            SELECT org_id,:teacher,period,'meeting' FROM consultation_slots WHERE id=:slot
+        """), dict(teacher=seed.TEACHER_OTHER, slot=slot))
+    reassign(db_client, cid)
+    assert db_client.get(url, headers=parent).json()["request"]["status"] == "on_hold"
+    if automatic:
+        with seeded_db.begin() as conn:
+            conn.execute(text("UPDATE cards SET hold_until=CURRENT_DATE WHERE id=:id"), dict(id=cid))
+        resumed = db_client.get(url, headers=parent)
+    else:
+        resumed = decide(db_client, cid, "resume", version=3, actor=seed.TEACHER_OTHER)
+    assert resumed.status_code == 200, resumed.text
+    assert resumed.json()["request"]["status"] == "needs_info"
+    candidates = db_client.get(url, headers=parent).json()["consultation"]["slots"]
+    assert slot not in [s["id"] for s in candidates]
+    chosen = db_client.post(url + "/slot-choices", headers=parent, json=dict(slot_ids=[candidates[0]["id"]]))
+    assert chosen.status_code == 200, chosen.text

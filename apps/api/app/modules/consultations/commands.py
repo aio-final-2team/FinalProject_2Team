@@ -175,6 +175,13 @@ def mark_legacy_chosen(conn, card_id, selected):
     """), {"id": row["id"]}).mappings().one()) for row in selected]
 
 
+def has_choice(conn, org_id, card_id):
+    return conn.scalar(text("""
+        SELECT EXISTS (SELECT FROM consultation_slots
+                       WHERE org_id=:org AND card_id=:card AND status='chosen_by_parent')
+    """), dict(org=org_id, card=card_id))
+
+
 def reset_expired(conn, org_id, card_id):
     """접수 주인이 awaiting_review를 잠근 뒤 호출하고 반환 건수로 상태 전이를 결정한다."""
     return conn.execute(text("""

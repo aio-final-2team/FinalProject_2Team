@@ -355,7 +355,7 @@ def decide(user, card_id, body, background_tasks=None):
             touch(connection, card, "on_hold")
         elif choice == "resume":
             card["hold_until"] = None
-            set_status(connection, req, "awaiting_review", action="resumed", **actor)
+            intake.resume(connection, req, **actor)
             touch(connection, card, "pending")
             req = _expire(connection, req)
         elif choice == "dismiss":
@@ -709,7 +709,7 @@ def reassign(user, card_id, body):
             actor_id=user.id,
             **{"from": str(previous) if previous else None, "to": str(target["id"]), "reason": body.reason},
         )
-        if reset:
+        if reset and not (held and card["links"]):
             set_status(connection, req, "needs_info", action="info_requested", card=card)
         return {"card": {"assignee": dict(target), "version": card["version"]}}
 

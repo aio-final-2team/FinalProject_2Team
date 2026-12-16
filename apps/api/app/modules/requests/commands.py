@@ -209,6 +209,16 @@ def slots_chosen(conn, req, card, actor_id):
     set_status(conn, req, "awaiting_review", action="checked", card=card, actor_type="user", actor_id=actor_id)
 
 
+def resume(conn, req, *, card, **actor):
+    status = "awaiting_review"
+    if card["kind"] == "consult_slots" and store.started_design(conn, "request", req["id"]) == "a":
+        from app.modules.consultations.commands import has_choice
+
+        if not has_choice(conn, req["org_id"], card["id"]):
+            status = "needs_info"
+    set_status(conn, req, status, action="resumed", card=card, **actor)
+
+
 def slot_hold_expired(conn, req, card):
     set_status(conn, req, "needs_info", action="slot_hold_expired", card=card)
 
