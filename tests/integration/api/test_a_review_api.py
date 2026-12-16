@@ -1,6 +1,7 @@
 """[TEST] 모의 저장소와 격리 DB에서 같은 교직원 검토 계약을 확인한다."""
 
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import replace
 from datetime import datetime, timedelta
 from uuid import UUID, uuid4
 
@@ -8,7 +9,7 @@ import pytest
 from sqlalchemy import text
 
 from app import backend
-from app.core import users
+from app.core import config, users
 from app.core.db import transaction
 from app.core.schedule import KST
 from app.mock import agent_reviews, seed, store
@@ -205,6 +206,8 @@ def test_concurrent_followup_once(client, teacher, director, mode):
 
 @pytest.mark.parametrize("mode", ["mock"], indirect=True)
 def test_mock_notice_never_sends(client, director, mode, monkeypatch):
+    # A로 시작한 요청만 자동 안내 없이 검토함으로 간다(legacy는 develop 동작 그대로).
+    monkeypatch.setattr(config, "settings", replace(config.settings, agent_design="a"))
     args = dict(type="inquiry", child_id=seed.CHILD, previous_request_id=None, trace_id="[TEST]")
     parent = store.get_user(seed.PARENT)
     req, _ = store.create_request(parent, body="[TEST] 원비 결제해 주세요.", client_request_id=str(uuid4()), **args)

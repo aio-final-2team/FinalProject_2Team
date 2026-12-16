@@ -134,7 +134,8 @@ def test_out_of_scope_inquiry_uses_started_design(db_client, seeded_db, monkeypa
     assert after["messages"] == detail.json()["messages"] and after["request"]["status"] == "escalated"
 
 
-def test_a_other_teacher_consultation_offers_homeroom_slots_without_notice(db_client, monkeypatch):
+def test_a_other_teacher_consultation_is_held_for_director_without_notice(db_client, seeded_db, monkeypatch):
+    # A는 다른 교사 지목을 범위 밖(H7)으로 보고 그 항목을 보류한 뒤 원장에게 넘긴다. 자동 안내·후보·발송은 없다.
     monkeypatch.setattr(config, "settings", replace(config.settings, agent_design="a"))
     monkeypatch.setattr(backend, "request_actions", backend.RequestActions())
     monkeypatch.delenv("LLM_MODEL_SUPERVISOR", raising=False)
@@ -146,8 +147,17 @@ def test_a_other_teacher_consultation_offers_homeroom_slots_without_notice(db_cl
     rid = created.json()["request"]["id"]
     data = db_client.get(f"{BASE}/requests/{rid}", headers=parent).json()
     assert [(m["sender_type"], m["body"]) for m in data["messages"]] == [("user", body)]
-    assert data["consultation"]["booking"] is None
-    assert (data["request"]["status"], len(data["consultation"]["slots"])) == ("needs_info", 3)
-    cards = db_client.get(BASE + "/cards?size=100", headers=login(db_client, "teacher01")).json()["items"]
-    card, = [c for c in cards if c["request_id"] == rid]
-    assert (card["kind"], card["assignee"]["id"]) == ("consult_slots", str(seed.TEACHER))
+    assert data["consultation"]["booking"] is None and data["consultation"]["slots"] == []
+    assert data["request"]["status"] == "escalated"
+    with seeded_db.connect() as connection:
+        assert connection.scalars(text("""
+            SELECT h.code FROM agent_holds h JOIN agent_dispatch d ON d.id=h.dispatch_id
+            WHERE d.incident_id=:id AND h.released_at IS NULL
+        """), {"id": rid}).all() == ["H7"]
+        assert not connection.scalar(text("""
+            SELECT count(*) FROM events
+            WHERE request_id=:id AND action IN ('sent', 'approved', 'out_of_scope_answered', 'consultation_booked')
+        """), {"id": rid})
+    reviews = db_client.get(BASE + "/staff/reviews", headers=login(db_client, "director01")).json()["items"]
+    review, = [r for r in reviews if r["target"]["source_id"] == rid]
+    assert review["reason"].startswith("H7")
