@@ -186,7 +186,7 @@ def reset_expired(conn, org_id, card_id):
     """접수 주인이 awaiting_review를 잠근 뒤 호출하고 반환 건수로 상태 전이를 결정한다."""
     return conn.execute(text("""
         UPDATE consultation_slots SET status='proposed',chosen_at=NULL WHERE org_id=:org AND card_id=:card
-          AND status='chosen_by_parent' AND chosen_at<=clock_timestamp()-interval '24 hours'
+          AND status='chosen_by_parent' AND chosen_at<=now()-interval '24 hours'
     """), {"org": org_id, "card": card_id}).rowcount
 
 
