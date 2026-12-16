@@ -9,6 +9,7 @@ import pytest
 from fastapi import BackgroundTasks
 from sqlalchemy import text
 
+from agents import consultations
 from app import backend
 from app.core import config, jobs, users
 from app.core.schedule import KST
@@ -19,6 +20,7 @@ from app.modules.requests import commands, runner
 from tests.integration.db.test_a_decisions import decide
 from tests.integration.db.test_a_intake import dispatches
 from tests.integration.db.test_a_reply import QUESTION, QUOTE, model
+from tests.integration.db.test_a_schedule import booked as booked
 from tests.integration.db.test_a_sources import EVENT, upload
 from tests.integration.db.test_cards import BASE, auth
 from tests.integration.db.test_consultations import future_day
@@ -158,3 +160,24 @@ def test_document_sweep_runs_event_check(seeded_db):
         assert (check.status, check.event_key) == ("done", EVENT)
         assert [fact["date"] for fact in check.facts] == [day.isoformat()]
     assert entry.sweep(now + entry.INTERVAL, "api") == 0
+
+
+def test_recording_upload_creates_summary_draft(db_client, seeded_db, booked):
+    bid, teacher = booked
+    url = f"{BASE}/consultations/{bid}"
+    audio = (consultations.FIXTURES / "consult-01.mp3").read_bytes()
+    response = db_client.post(f"{url}/recordings", headers=auth(teacher.id), data={"virtual": "true"},
+                              files={"file": ("consult-01.mp3", audio, "audio/mpeg")})
+    assert response.status_code == 202, response.text
+    pending = response.json()
+    assert pending["status"] == "pending"
+    result = db_client.get(f"{url}/note", headers=auth(teacher.id))
+    assert result.status_code == 200, result.text
+    note = result.json()
+    assert (note["id"], note["status"]) == (pending["id"], "draft")
+    assert note["content"]["summary"] and not note["confirmed_at"]
+    with seeded_db.connect() as conn:
+        assert conn.execute(text("""
+            SELECT d.status, r.assignee_id FROM agent_dispatch d JOIN agent_reviews r ON r.dispatch_id=d.id
+            WHERE d.source_kind='consult_summary' AND d.source_id=:id AND r.consultation_note_id=CAST(:id AS uuid)
+        """), dict(id=note["id"])).one() == ("done", teacher.id)
