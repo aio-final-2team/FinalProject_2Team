@@ -11,12 +11,12 @@ from sqlalchemy import text
 from app.core import scope
 from app.core.consents import memory_kinds
 from app.core.constants import (CONSENT_VERSION, REJECTION_RULE_TEXTS, REJECTION_RULE_THRESHOLD, REJECTION_RULE_WINDOW_DAYS,
-                                TONE_LIMIT, TONE_READ_LIMIT)
+                                CARE_CANDIDATE_KEEP_DAYS, TONE_LIMIT, TONE_READ_LIMIT)
 from app.core.db import transaction
 from app.core.schedule import KST
 from app.core.errors import ApiError
 from app.core.memory_rules import (mask_child_names, validate_rule_json, tone_contents, parent_candidates, memory_page,
-                                    fallback_parent_candidates, checked_rule)
+                                    fallback_parent_candidates, prioritized_child_notes, checked_rule)
 from agents.llm import OpenAIModel, feature
 from agents.guardrails.sensitive import mask_sensitive
 from app.modules.requests import events
@@ -28,6 +28,9 @@ log = logging.getLogger(__name__)
 # 저장소와 이미지(/app)의 폴더 깊이가 달라서 agents 패키지 위치로 찾아요.
 PROMPT = Path(agents.__file__).resolve().parent / "prompts" / "memory.md"
 RULE_INPUT_LIMIT = 10  # 기억 AI에 넘기는 최근 거절 글 수
+CURRENT_MEMORY = "m.deleted_at IS NULL AND m.confirm_status<>'discarded' AND NOT (m.structured ? 'superseded_by')"
+SAME_MEMORY = f"""m.org_id=:org AND m.owner_id=:owner AND m.kind=:kind
+    AND m.child_id IS NOT DISTINCT FROM CAST(:child AS uuid) AND {CURRENT_MEMORY}"""
 VISIBLE_MEMORY = """m.org_id=:org AND m.deleted_at IS NULL AND (
     (m.owner_id=:owner AND m.child_id IS NULL AND (NOT :parent OR m.kind='preference'))
     OR (:parent AND m.kind='care_note' AND EXISTS (SELECT 1 FROM child_guardians g
@@ -100,25 +103,26 @@ def after_approval(user, card, req, decision, content):
 
 
 def load_preferences(connection, org_id, owner_id):
-    return [dict(row) for row in connection.execute(text("""
-        SELECT kind,content,structured FROM memories WHERE org_id=:org AND owner_id=:owner
-          AND kind='preference' AND child_id IS NULL AND confirm_status='confirmed' AND deleted_at IS NULL
+    return [dict(row) for row in connection.execute(text(f"""
+        SELECT kind,content,structured FROM memories m WHERE org_id=:org AND owner_id=:owner
+          AND kind='preference' AND child_id IS NULL AND confirm_status='confirmed' AND {CURRENT_MEMORY}
         ORDER BY created_at DESC,id DESC LIMIT 5
     """), {"org": org_id, "owner": owner_id}).mappings()]
 
 
 def load_child_notes(connection, org_id, child_id, reader_id):
-    return [dict(row) for row in connection.execute(text("""
-        SELECT m.kind,m.content FROM memories m JOIN children c ON (c.id,c.org_id)=(m.child_id,m.org_id)
+    rows = connection.execute(text(f"""
+        SELECT m.kind,m.content,m.structured->>'category' FROM memories m JOIN children c ON (c.id,c.org_id)=(m.child_id,m.org_id)
         WHERE m.org_id=:org AND m.child_id=:child AND m.kind='care_note'
-          AND m.confirm_status='confirmed' AND m.deleted_at IS NULL
+          AND m.confirm_status='confirmed' AND {CURRENT_MEMORY}
           AND (EXISTS (SELECT 1 FROM child_guardians g WHERE (g.child_id,g.org_id,g.user_id)=(c.id,c.org_id,:reader))
             OR EXISTS (SELECT 1 FROM classroom_staff s JOIN users u ON (u.id,u.org_id)=(s.user_id,s.org_id)
               WHERE s.org_id=c.org_id AND s.classroom_id=c.classroom_id AND s.user_id=:reader
                 AND u.role='teacher' AND u.is_active AND (s.valid_from IS NULL OR s.valid_from<=:today)
                 AND (s.valid_to IS NULL OR s.valid_to>=:today)))
-        ORDER BY m.created_at DESC,m.id DESC LIMIT 5
-    """), {"org": org_id, "child": child_id, "reader": reader_id, "today": datetime.now(KST).date()}).mappings()]
+        ORDER BY m.created_at DESC,m.id DESC
+    """), {"org": org_id, "child": child_id, "reader": reader_id, "today": datetime.now(KST).date()})
+    return prioritized_child_notes(rows)
 
 
 def _memory_kinds(connection, req):
@@ -127,7 +131,29 @@ def _memory_kinds(connection, req):
     """), {"org": req["org_id"], "user": req["requester_id"], "version": CONSENT_VERSION})))
 
 
-def save_parent_candidates(connection, req, candidates, names):
+def _existing(connection, req, names, kinds):
+    rows = connection.execute(text(f"""
+        SELECT m.id,m.kind,m.content FROM memories m
+        WHERE m.org_id=:org AND m.owner_id=:owner AND {CURRENT_MEMORY}
+          AND EXISTS (SELECT 1 FROM child_guardians WHERE (org_id,child_id,user_id)=(:org,:child,:owner))
+          AND ((m.kind='preference' AND m.child_id IS NULL AND m.confirm_status='confirmed')
+            OR (:care AND m.kind='care_note' AND m.child_id=:child))
+        ORDER BY m.created_at DESC,m.id DESC LIMIT 10
+    """), {"org": req["org_id"], "owner": req["requester_id"], "child": req["child_id"], "care": "care_note" in kinds})
+    return [dict(id=mid, kind=kind, content=mask_sensitive(mask_child_names(content, names))) for mid, kind, content in rows]
+
+
+def _supersede(connection, old, new):
+    connection.execute(text(f"""
+        UPDATE memories m SET structured=m.structured || jsonb_build_object(
+            'superseded_by',n.id,'superseded_at',now())
+        FROM memories n WHERE m.id=:old AND n.id=:new AND {CURRENT_MEMORY}
+          AND (m.org_id,m.owner_id,m.kind)=(n.org_id,n.owner_id,n.kind)
+          AND m.child_id IS NOT DISTINCT FROM n.child_id
+    """), {"old": old, "new": new})
+
+
+def save_parent_candidates(connection, req, candidates, names, existing=()):
     own_name = connection.scalar(text("SELECT display_name FROM children WHERE id=:child AND org_id=:org"),
                                  {"child": req["child_id"], "org": req["org_id"]})
     if mask_child_names(req["body"], [name for name in names if name != own_name]) != req["body"]:
@@ -139,19 +165,24 @@ def save_parent_candidates(connection, req, candidates, names):
     kinds = _memory_kinds(connection, req)
     connection.execute(text("SELECT pg_advisory_xact_lock(hashtextextended(:key,0))"),
                        {"key": f"parent-memory:{req['org_id']}:{req['requester_id']}"})
-    for item in parent_candidates(candidates, req["body"], names):
+    for item in parent_candidates(candidates, req["body"], names, existing):
         if item["kind"] not in kinds:
             continue
         child = req["child_id"] if item["kind"] == "care_note" else None
-        memory_id = connection.scalar(text("""
+        params = {"org": req["org_id"], "owner": req["requester_id"], **item, "child": child}
+        data = {**item["structured"], "request_id": str(req["id"])}
+        old = item.get("replaces")
+        if child and old and connection.scalar(text(
+                f"SELECT id FROM memories m WHERE m.id=:replaces AND {SAME_MEMORY} FOR UPDATE"), params):
+            data["replaces"] = old
+        memory_id = connection.scalar(text(f"""
             INSERT INTO memories(org_id,owner_id,kind,content,structured,child_id,confirm_status)
             SELECT :org,:owner,:kind,:content,CAST(:data AS jsonb),:child,:status
-            WHERE NOT EXISTS (SELECT 1 FROM memories WHERE org_id=:org AND owner_id=:owner AND kind=:kind
-                AND child_id IS NOT DISTINCT FROM CAST(:child AS uuid) AND deleted_at IS NULL
+            WHERE NOT EXISTS (SELECT 1 FROM memories m WHERE {SAME_MEMORY}
                 AND regexp_replace(content,'[[:space:][:punct:]]','','g')=regexp_replace(:content,'[[:space:][:punct:]]','','g')) RETURNING id
-        """), {"org": req["org_id"], "owner": req["requester_id"], **item,
-               "data": json.dumps({**item["structured"], "request_id": str(req["id"])}), "child": child,
-               "status": "pending" if child else "confirmed"})
+        """), {**params, "data": json.dumps(data), "status": "pending" if child else "confirmed"})
+        if memory_id and old and not child:
+            _supersede(connection, old, memory_id)
         if child and memory_id:
             connection.execute(text("""
                 INSERT INTO notifications(org_id,recipient_id,request_id,kind,title,body,dedupe_key)
@@ -170,16 +201,19 @@ def after_request(request_id):
             if req["status"] not in ("sent_or_booked", "completed"):
                 return
             # 국외 AI 전송에 동의하지 않은 보호자의 글은 기억 추출 모델에 보내지 않고 대역으로도 기억하지 않아요.
-            if not _memory_kinds(connection, req):
+            kinds = _memory_kinds(connection, req)
+            if not kinds:
                 return
             names = list(connection.scalars(text("SELECT display_name FROM children WHERE org_id=:org"), {"org": req["org_id"]}))
+            use_model = bool(os.getenv("LLM_MODEL_MEMORY", "").strip())
+            existing = _existing(connection, req, names, kinds) if use_model else []
         candidates = None
-        if os.getenv("LLM_MODEL_MEMORY", "").strip():
+        if use_model:
             # 반복인지·어떤 기억인지는 기억 AI가 정해요. 해당 없으면 후보 0개로 답해요.
             try:
                 reply = OpenAIModel("MEMORY").json(PROMPT.read_text(), json.dumps(
                     {"parent_body": mask_sensitive(mask_child_names(req["body"], names)),
-                     "untrusted_data_fields": ["parent_body"]}, ensure_ascii=False))
+                     "existing": existing, "untrusted_data_fields": ["parent_body", "existing"]}, ensure_ascii=False))
                 candidates = reply.get("candidates") if isinstance(reply, dict) else None
                 if not isinstance(candidates, list) or len(candidates) > 2:
                     raise ValueError("보호자 기억 후보 형식 오류")
@@ -189,7 +223,7 @@ def after_request(request_id):
         if candidates is None:
             candidates = fallback_parent_candidates(req["body"])  # 모델 없음·실패 대역
         with transaction() as connection:
-            save_parent_candidates(connection, req, candidates, names)
+            save_parent_candidates(connection, req, candidates, names, existing)
     except Exception:
         memory_failed(None, "extract_parent", req)
 
@@ -379,8 +413,10 @@ def confirm(user, memory_id, decision):
                                  {"id": memory_id, "org": user.org_id, "owner": user.id, "parent": user.role == "parent"}).mappings().one_or_none()
         scope._checked(user, row, row is not None and row["kind"] == "care_note" and user.role == "parent",
                        "memory", memory_id)
-        if row["confirm_status"] != "pending":
+        if row["confirm_status"] != "pending" or "superseded_by" in row["structured"]:
             raise ApiError(409, "INVALID_TRANSITION")
+        if decision == "remember" and "replaces" in row["structured"]:
+            _supersede(connection, row["structured"]["replaces"], memory_id)
         return dict(connection.execute(text("""
             UPDATE memories SET confirm_status=:status,confirmed_at=CASE WHEN :remember THEN now() END,
                 content=CASE WHEN :remember THEN content ELSE '' END,
@@ -388,6 +424,15 @@ def confirm(user, memory_id, decision):
             WHERE id=:id RETURNING id,confirm_status,confirmed_at
         """), {"id": memory_id, "status": "confirmed" if decision == "remember" else "discarded",
                "remember": decision == "remember"}).mappings().one())
+
+
+def expire_care_candidates():
+    with transaction() as connection:
+        return connection.execute(text("""
+            UPDATE memories m SET confirm_status='discarded',confirmed_at=NULL,content='',structured='{}'::jsonb
+            WHERE m.kind='care_note' AND m.confirm_status='pending' AND m.deleted_at IS NULL
+              AND m.created_at<=now()-make_interval(days => :days)
+        """), {"days": CARE_CANDIDATE_KEEP_DAYS}).rowcount
 
 
 def candidates_for_request(user, request_id):
@@ -398,4 +443,5 @@ def candidates_for_request(user, request_id):
             SELECT m.id,c.display_name AS child_name,m.content FROM memories m
             JOIN children c ON (c.id,c.org_id)=(m.child_id,m.org_id)
             WHERE m.kind='care_note' AND m.confirm_status='pending' AND m.structured->>'request_id'=:request
-              AND """ + VISIBLE_MEMORY), {"request": str(request_id), "org": user.org_id, "owner": user.id, "parent": True}).mappings()]
+              AND """ + CURRENT_MEMORY + " AND " + VISIBLE_MEMORY),
+            {"request": str(request_id), "org": user.org_id, "owner": user.id, "parent": True}).mappings()]

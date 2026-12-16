@@ -1,0 +1,23 @@
+실행 시각: 2026-12-15 14:28:34 KST
+커밋: 637968d3
+명령: PYTEST_ADDOPTS=-k "test_http_foreign_scope_is_404_and_commits_audit or test_no_evidence_still_goes_to_teacher or test_approvals_trigger_and_unique_constraint_block_invalid_direct_sql or test_no_text_draft_cannot_be_approved or test_mcp_tools_db" PATH=/private/tmp/venv-eval/bin:$PATH PYTHONPATH=apps/api:. bash tools/test_db.sh tests/integration/db/test_scope.py::test_http_foreign_scope_is_404_and_commits_audit tests/integration/db/test_answer_t33.py::test_no_evidence_still_goes_to_teacher tests/integration/db/test_cards.py::test_approvals_trigger_and_unique_constraint_block_invalid_direct_sql tests/integration/db/test_mcp_tools_db.py
+[TEST] 0f08b08d26157319a6fc66bf4a0483b768fd667dfdb9af48e616e1072ec75015
+[TEST] yuchion-test-pg-ad01c9ee46e8
+[TEST] 임시 DB: yuchion-test-pg-ad01c9ee46e8, 포트 32788
+[TEST] .......................                                                  [100%]
+[TEST] =============================== warnings summary ===============================
+[TEST] ../venv-eval/lib/python3.12/site-packages/fastapi/telemetry/_api.py:10
+[TEST]   /private/tmp/venv-eval/lib/python3.12/site-packages/fastapi/telemetry/_api.py:10: DeprecationWarning: The opentelemetry._logs module is deprecated since version 1.46.0 and will be removed in a future release. Use opentelemetry.logs instead.
+[TEST]     from opentelemetry._logs import Logger, LoggerProvider, SeverityNumber
+[TEST] 
+[TEST] -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+[TEST] 23 passed, 693 deselected, 1 warning in 9.11s
+[TEST] .........................                                                [100%]
+[TEST] =============================== warnings summary ===============================
+[TEST] ../venv-eval/lib/python3.12/site-packages/fastapi/telemetry/_api.py:10
+[TEST]   /private/tmp/venv-eval/lib/python3.12/site-packages/fastapi/telemetry/_api.py:10: DeprecationWarning: The opentelemetry._logs module is deprecated since version 1.46.0 and will be removed in a future release. Use opentelemetry.logs instead.
+[TEST]     from opentelemetry._logs import Logger, LoggerProvider, SeverityNumber
+[TEST] 
+[TEST] -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+[TEST] 25 passed, 1956 deselected, 1 warning in 8.12s
+[TEST] yuchion-test-pg-ad01c9ee46e8

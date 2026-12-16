@@ -2,7 +2,9 @@
 
 from app.core.schedule import KST
 
-CONSENT_VERSION = "2026-12-01"
+CONSENT_VERSION = "2026-12-12"
+# 만 14세 미만 아이의 보호자 동의는 확인까지 해야 해서, 동의 표시를 확인했다고 문자로 알려요(시행령 제17조의2①1호).
+CONSENT_CONFIRM_MESSAGE = "[유치온] 자녀 개인정보 처리에 동의하신 것을 확인했어요. 동의 내용은 앱의 동의 화면에서 볼 수 있어요."
 SIGNUP_PHONE_WINDOW_SECONDS = 3600
 SIGNUP_PHONE_MAX_ATTEMPTS = 5
 SIGNUP_PHONE_MESSAGE = "유치온 인증번호는 {code}예요. 5분 안에 입력해 주세요."
@@ -67,6 +69,8 @@ OUT_OF_SCOPE_MESSAGES = {
 
 
 CARE_REQUEST_TYPES = ("medication", "pickup")
+CARE_CANDIDATE_KEEP_DAYS = 14  # 보호자가 확인하지 않은 돌봄 후보만 이 기간 뒤에 버려요.
+CARE_NOTE_CATEGORIES = ("투약", "알레르기", "귀가", "건강")
 # 알림장 초안 재료는 투약·귀가만이에요. 문의·상담·민원은 답이 있어야 끝나서 받은함에서만 다뤄요.
 NOTE_REQUEST_TYPES = CARE_REQUEST_TYPES
 LATE_NOTE_REQUEST_NOTICE = "초안 뒤에 보호자 요청이 왔어요. 아이 알림장을 확인해 주세요."
