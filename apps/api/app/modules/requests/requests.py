@@ -152,12 +152,23 @@ def choices(user, request_id, body):
     with transaction() as connection:
         initial = scope.request_in_scope(user, request_id, connection=connection)
         is_a = store.started_design(connection, "request", request_id) == "a"
-        if is_a and body.none_fit:
+        repropose = is_a and body.none_fit
+        if repropose:
             if initial["type"] != "consultation" or initial["status"] != "needs_info":
                 raise ApiError(409, "INVALID_TRANSITION")
             now = datetime.now(KST)
             preference = timetable.read_preference(body.preferred_times, now) or {}
-        req = _expire(connection, _lock(connection, request_id))
+        req = _lock(connection, request_id)
+        if repropose:
+            # 만료 처리도 카드를 잠그므로 먼저 재개 가능한 상담까지 배정 ID 순으로 잠근다.
+            links = connection.execute(text("""
+                SELECT c.id, r.dispatch_id FROM cards c JOIN agent_reviews r ON (r.org_id,r.card_id)=(c.org_id,c.id)
+                WHERE c.org_id=:org AND c.request_id=:id AND c.kind='consult_slots' AND r.kind='consult_slots'
+                  AND c.status IN ('pending','in_review','unassigned','on_hold') ORDER BY r.dispatch_id
+            """), dict(org=user.org_id, id=request_id)).all()
+            for link in links:
+                store.get_dispatch(connection, user.org_id, link.dispatch_id, lock=True)
+        req = _expire(connection, req)
         if req["type"] != "consultation" or req["status"] != "needs_info":
             raise ApiError(409, "INVALID_TRANSITION")
         card = connection.execute(text("""
@@ -167,40 +178,43 @@ def choices(user, request_id, body):
         """), {"id": request_id}).mappings().one_or_none()
         if card is None:
             raise ApiError(409, "INVALID_TRANSITION")
+        # 접수 잠금 안에서 같은 카드의 직전 희망을 대조해 동시 재전송도 한 번만 반영한다.
+        repeat = repropose and body.preferred_times == connection.scalar(text("""
+            SELECT detail->>'preferred_times' FROM events
+            WHERE request_id=:id AND card_id=:card ORDER BY id DESC LIMIT 1
+        """), dict(id=request_id, card=card["id"]))
+        teacher = card["assignee_id"]
+        if repropose and not repeat:
+            from agents.graphs.role_tools import slot_question
+            from app.modules.cards import commands as cards
+            from app.modules.cards.cards import touch
+            from app.modules.orchestration.interfaces import CardDraft
+
+            keys = [link.dispatch_id for link in links if link.id == card["id"]]
+            if len(keys) != 1:
+                raise ApiError(409, "INVALID_TRANSITION")
+            key = keys[0]
+            candidates = _slot_candidates(connection, req, teacher, now, preference)
+            if question := slot_question(candidates):
+                cards.save_review(connection, user.org_id, key, CardDraft("needs_info", "consultation", {"text": question}))
+            else:
+                for review in cards.reviews(connection, user.org_id, key):
+                    if review["kind"] == "needs_info" and review["purpose"] == "consultation" and review["card_id"]:
+                        old = cards.get_card(connection, user.org_id, review["card_id"], lock=True)
+                        if old["status"] in ("pending", "in_review", "unassigned"):
+                            touch(connection, old, "rejected")
         current_round = connection.scalar(text("SELECT coalesce(max(round),0) FROM consultation_slots WHERE card_id=:id"),
                                           {"id": card["id"]})
         slots = connection.execute(text("""
             SELECT * FROM consultation_slots WHERE card_id=:id AND status IN ('proposed','chosen_by_parent')
             ORDER BY round,rank FOR NO KEY UPDATE
         """), {"id": card["id"]}).mappings().all()
-        # 접수 잠금 안에서 같은 카드의 직전 희망을 대조해 동시 재전송도 한 번만 반영한다.
-        if is_a and body.none_fit and body.preferred_times == connection.scalar(text("""
-            SELECT detail->>'preferred_times' FROM events
-            WHERE request_id=:id AND card_id=:card ORDER BY id DESC LIMIT 1
-        """), dict(id=request_id, card=card["id"])):
+        if repeat:
             slots = [dict(id=row["id"], status=row["status"]) for row in slots]
         elif body.none_fit:
-            teacher = card["assignee_id"]
             if is_a:
-                from agents.graphs.role_tools import slot_question
-                from app.modules.cards import commands as cards
-                from app.modules.cards.cards import touch
-                from app.modules.orchestration.interfaces import CardDraft
-
-                candidates = _slot_candidates(connection, req, teacher, now, preference)
                 ids = schedule.repropose_slots(connection, user.org_id, card["id"], candidates)
                 slots = [dict(id=value, status="proposed") for value in ids]
-                key = connection.execute(text("""
-                    SELECT dispatch_id FROM agent_reviews WHERE org_id=:org AND card_id=:id AND kind='consult_slots'
-                """), dict(org=user.org_id, id=card["id"])).scalar_one()
-                if question := slot_question(candidates):
-                    cards.save_review(connection, user.org_id, key, CardDraft("needs_info", "consultation", {"text": question}))
-                else:
-                    for review in cards.reviews(connection, user.org_id, key):
-                        if review["kind"] == "needs_info" and review["purpose"] == "consultation" and review["card_id"]:
-                            old = cards.get_card(connection, user.org_id, review["card_id"], lock=True)
-                            if old["status"] in ("pending", "in_review", "unassigned"):
-                                touch(connection, old, "rejected")
             else:
                 schedule.discard_slots(connection, user.org_id, card["id"])
                 slots = timetable.propose_slots(connection, req, card, teacher, current_round + 1,
@@ -407,23 +421,31 @@ def parent_message(connection, user, request_id, body):
     req = _expire(connection, _lock(connection, request_id))
     msg, is_a = commands.add_message(connection, req, user, body)
     reopened = False
+    if is_a:
+        # 보류된 상담 후보도 새 입력으로 대체되면 선택한 시간을 돌려줘야 한다.
+        superseded = connection.execute(text("""
+            SELECT * FROM cards WHERE request_id=:id AND kind IN ('director_report','consult_slots','reply_draft')
+              AND (status IN ('pending','in_review','unassigned') OR (kind='consult_slots' AND status='on_hold'))
+            ORDER BY id FOR NO KEY UPDATE
+        """), {"id": request_id}).mappings().all()
     if req["type"] in CARE_REQUEST_TYPES:
         version = care.view(connection, req)["version"] + 1
         set_status(connection, req, "received", action="message_added", actor_type="user", actor_id=user.id,
                    care_message=True, message_id=msg["id"], version=version)
         from app.modules.daily_notes.notes import care_changed
         care_changed(connection, req, "care_message")
+    elif is_a and (req["status"] == "escalated" or any(row["status"] == "on_hold" for row in superseded)):
+        # 새 판의 보고 여부는 재분류로 정하고, 추가 글 알림은 새 카드가 생길 때 보낸다.
+        set_status(connection, req, "received", action="message_added", actor_type="user", actor_id=user.id,
+                   message_id=msg["id"])
     else:
         record(connection, req, "message_added", actor_type="user", actor_id=user.id, message_id=msg["id"])
     if is_a:
         from app.modules.cards.cards import touch
 
         # 접수 잠금 안에서 새 입력으로 대체된 카드와 연결 검토를 함께 닫는다.
-        for row in connection.execute(text("""
-            SELECT * FROM cards WHERE request_id=:id AND kind IN ('director_report','consult_slots','reply_draft')
-              AND status IN ('pending','in_review','unassigned') ORDER BY id FOR NO KEY UPDATE
-        """), {"id": request_id}).mappings():
-            touch(connection, dict(row), "rejected")
+        for row in superseded:
+            touch(connection, dict(row, hold_until=None), "rejected")
             if row["kind"] == "consult_slots":
                 schedule.discard_slots(connection, user.org_id, row["id"])
         if req["type"] == "consultation" and req["status"] in ("needs_info", "awaiting_review"):
