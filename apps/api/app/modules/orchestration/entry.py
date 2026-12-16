@@ -110,23 +110,39 @@ def _incident(conn, row):
                     scope, row["trace_id"])
 
 
-def _advance(conn, req, claim, result):
+def _notify_followup(conn, req, reviews):
     from app.modules.notifications.notifications import enqueue
 
+    if not reviews or req["type"] in CARE_REQUEST_TYPES:
+        return
+    # 마지막 글까지의 상태 전이를 본다. 분류만 끝난 동안에는 접수를 다시 연 글의 알림이 아직 남아 있다.
+    event = conn.execute(text("""
+        SELECT id,created_at,action,to_status FROM events
+        WHERE org_id=:org AND request_id=:rid AND to_status <> 'classified'
+          AND id <= (SELECT id FROM events WHERE org_id=:org AND request_id=:rid
+                     AND action='message_added' AND detail->>'message_id'=:mid)
+        ORDER BY id DESC LIMIT 1
+    """), dict(org=req["org_id"], rid=req["id"], mid=str(reviews[0]["input_version"]))).mappings().first()
+    if not event or event["action"] != "message_added" or event["to_status"] != "received":
+        return
+    for review in reviews:
+        if not review["card_id"] or review["status"] in ("done", "rejected"):
+            continue
+        recipient = review["assignee_id"] or conn.scalar(text("""
+            SELECT id FROM users WHERE org_id=:org AND role='director' AND is_active ORDER BY id LIMIT 1
+        """), dict(org=req["org_id"]))
+        if recipient:
+            enqueue(conn, dict(event, card_id=review["card_id"]), req, recipient, "parent_message")
+
+
+def _advance(conn, req, claim, result):
     org, key = req["org_id"], claim.dispatch_id
-    if req["type"] in CARE_REQUEST_TYPES or req["status"] in ("sent_or_booked", "on_hold", "escalated"):
+    if req["type"] in CARE_REQUEST_TYPES or req["status"] in ("sent_or_booked", "on_hold"):
         return
     reviews = cards.reviews(conn, org, key)
-    # 접수를 다시 연 글의 이력 키를 재사용해 같은 수신자에게 여러 질문을 한 번만 알린다.
-    for review in reviews:
-        if not review["card_id"] or not review["assignee_id"]:
-            continue
-        event = conn.execute(text("""
-            SELECT id,created_at FROM events WHERE org_id=:org AND request_id=:rid
-              AND action='message_added' AND to_status='received' AND detail->>'message_id'=:mid
-        """), dict(org=org, rid=req["id"], mid=str(review["input_version"]))).mappings().first()
-        if event:
-            enqueue(conn, dict(event, card_id=review["card_id"]), req, review["assignee_id"], "parent_message")
+    _notify_followup(conn, req, reviews)
+    if req["status"] == "escalated":
+        return
     if any(r.needed == "human" for r in result.reports):
         # 원장 알림은 카드 주인이 이미 기록했다.
         set_status(conn, req, "escalated", action="assigned", dispatch_id=str(key))
@@ -460,8 +476,12 @@ def run_source(kind, source_id):
 def _retry_report(row):
     with transaction() as conn:
         item = store.get_dispatch(conn, row.org_id, row.dispatch_id)
-        if item["source_kind"] == "request" and _request(conn, _incident(conn, item), lock=True)[0]:
+        if item["source_kind"] != "request":
+            return
+        req, _ = _request(conn, _incident(conn, item), lock=True)
+        if req:
             cards.save_review(conn, row.org_id, row.dispatch_id, CardDraft("director_report", "human", row.payload))
+            _notify_followup(conn, req, cards.reviews(conn, row.org_id, row.dispatch_id))
 
 
 def sweep(now, mode):
