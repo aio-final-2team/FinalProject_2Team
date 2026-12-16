@@ -204,9 +204,18 @@ class _Run:
 
     def complete(self, conn, org, claim, result):
         if self.event.request_type:
+            from app.modules.requests import redraft
+
             req, _ = _request(conn, self.event, lock=True)
             if not req:
                 store.complete(conn, org, claim, RoleResult(result.item))
+                raise _Superseded
+            checked = redraft.recheck_reply(conn, self.event.scope, result)
+            if checked is not result:
+                # 같은 선점과 트랜잭션에 보류한 결과만 저장하고 옛 문안 저장은 중단한다.
+                owners = replace(self.ports, transaction=lambda: nullcontext(conn), store=store)
+                _save(owners, self.event, claim, checked, self.inputs)
+                _advance(conn, req, claim, checked)
                 raise _Superseded
             if result.item in self.timeouts:
                 record(conn, req, "checked", handoff_reason="ai_timeout", dispatch_id=str(claim.dispatch_id))
