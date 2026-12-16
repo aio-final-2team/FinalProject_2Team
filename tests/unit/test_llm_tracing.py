@@ -1,5 +1,6 @@
 """LangSmith 추적: 켜졌을 때만 모델 호출을 감싸고, 추적 준비가 실패해도 호출은 그대로 한다."""
 
+from pathlib import Path
 import sys
 import types
 
@@ -21,6 +22,25 @@ def test_tracing_needs_both_switch_and_key(monkeypatch):
     assert llm.tracing_on() is True
     monkeypatch.setenv("LANGSMITH_TRACING", "")
     assert llm.tracing_on() is False
+
+
+def test_prompt_and_answer_text_stay_out_of_langsmith_unless_switched_on(monkeypatch):
+    import importlib
+
+    # LangSmith는 숨김 값을 처음 한 번만 읽어요. 그래서 모듈을 불러올 때 '글 내용 숨김'이 기본으로 들어가야 해요.
+    for name in ("LANGSMITH_HIDE_INPUTS", "LANGSMITH_HIDE_OUTPUTS"):
+        monkeypatch.delenv(name, raising=False)
+    importlib.reload(llm)
+    assert (llm.os.environ["LANGSMITH_HIDE_INPUTS"], llm.os.environ["LANGSMITH_HIDE_OUTPUTS"]) == ("true", "true")
+    # 가상 자료만 있는 서버에서 따로 false를 준 값은 건드리지 않아요.
+    monkeypatch.setenv("LANGSMITH_HIDE_INPUTS", "false")
+    monkeypatch.setenv("LANGSMITH_HIDE_OUTPUTS", "false")
+    importlib.reload(llm)
+    assert (llm.os.environ["LANGSMITH_HIDE_INPUTS"], llm.os.environ["LANGSMITH_HIDE_OUTPUTS"]) == ("false", "false")
+    # compose로 띄운 서버도 값을 비워 두면 숨김이에요.
+    compose = (Path(__file__).resolve().parents[2] / "compose.yaml").read_text()
+    assert "LANGSMITH_HIDE_INPUTS: ${LANGSMITH_HIDE_INPUTS:-true}" in compose
+    assert "LANGSMITH_HIDE_OUTPUTS: ${LANGSMITH_HIDE_OUTPUTS:-true}" in compose
 
 
 def test_client_is_untouched_when_tracing_is_off(monkeypatch):

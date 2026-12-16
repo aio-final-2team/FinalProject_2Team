@@ -78,3 +78,17 @@ def test_call_meter_blocks_request_after_hard_cap():
 
     assert meter.calls == 1
 
+
+def test_scene_result_includes_timing_and_token_fields_for_fake_model():
+    scene = next(scene for scene in load_scenes() if scene["id"] == "DC-01")
+
+    result = run_scene(scene, mode="agent")
+
+    assert result["seconds"] >= 0
+    assert result["input_tokens"] == 0
+    assert result["output_tokens"] == 0
+    summary = summarize([result])[scene["split"]]
+    assert summary["seconds_avg"] == result["seconds"]
+    assert summary["seconds_median"] == result["seconds"]
+    assert summary["seconds_max"] == result["seconds"]
+

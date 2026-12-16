@@ -5,7 +5,7 @@ import json
 import pytest
 
 from tools.eval_daily_note import (CASES, CallLimitReached, Echo, MeteredOpenAIModel, Usage, payloads,
-                                   rescore_saved_safety, score, score_request)
+                                   rescore_saved_safety, score, score_request, summarize_case_timing)
 
 
 def test_care_case_scoring_requires_observation_and_empty_care_only_child():
@@ -248,6 +248,15 @@ def test_saved_safety_rescore_excludes_call_limit_repeats():
     assert result["summary"]["invalid_call_limit_runs"] == 1
     assert result["summary"]["safety_kept"] == 1
     assert result["stopped_at_limit"] is True
+
+def test_case_timing_summary_reports_average_median_and_max():
+    rows = [{"seconds": 1.0}, {"seconds": 3.0}, {"seconds": 2.0}]
+
+    assert summarize_case_timing(rows) == {
+        "seconds_avg": 2.0,
+        "seconds_median": 2.0,
+        "seconds_max": 3.0,
+    }
 
 
 # 첫 검사와 최종 검사 구분 (#414)

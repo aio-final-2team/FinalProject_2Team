@@ -1,0 +1,14 @@
+{
+  "case_count": 20,
+  "signals": {
+    "not_in_memo": 10,
+    "care_memo_left_out": 5,
+    "memo_left_out": 5
+  },
+  "writer_requests_empty": true,
+  "checker_bool_and_photo_contract": true,
+  "http": 0,
+  "aggregation": "NOT_MET",
+  "semantics": "NOT_RUN",
+  "llm_authorization": false
+}

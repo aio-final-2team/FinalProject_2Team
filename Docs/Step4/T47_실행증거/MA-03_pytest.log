@@ -1,0 +1,18 @@
+실행 날짜: 2026-12-14
+커밋: 68cc1b65
+명령: PYTHONPATH=apps/api:. <venv>/bin/python -m pytest -v -rA tests/unit/test_daily_note_graph.py::test_medication_request_line_always_gets_teacher_check
+
+============================= test session starts ==============================
+platform darwin -- Python 3.12.7, pytest-9.2.0, pluggy-1.7.0 -- <venv>/bin/python
+cachedir: .pytest_cache
+rootdir: <repo>
+configfile: pyproject.toml
+plugins: langsmith-0.16.12, anyio-4.16.0
+collecting ... collected 1 item
+
+tests/unit/test_daily_note_graph.py::test_medication_request_line_always_gets_teacher_check PASSED [100%]
+
+==================================== PASSES ====================================
+=========================== short test summary info ============================
+PASSED tests/unit/test_daily_note_graph.py::test_medication_request_line_always_gets_teacher_check
+============================== 1 passed in 0.06s ===============================

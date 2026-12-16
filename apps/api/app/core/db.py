@@ -21,7 +21,8 @@ def database_url():
 @lru_cache(maxsize=1)
 def get_engine():
     """프로세스마다 엔진 하나. mock 모드에서는 만들거나 접속하지 않는다."""
-    return create_engine(database_url(), pool_pre_ping=True,
+    # hide_parameters: SQL 오류 글에 저장하려던 값(글 내용·전화번호)이 찍혀 로그로 가지 않게 해요.
+    return create_engine(database_url(), pool_pre_ping=True, hide_parameters=True,
                          connect_args={"options": "-c timezone=Asia/Seoul"})
 
 

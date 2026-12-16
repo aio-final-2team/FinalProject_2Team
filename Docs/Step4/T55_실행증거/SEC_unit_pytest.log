@@ -1,0 +1,32 @@
+실행 시각: 2026-12-15 14:30:07 KST
+커밋: 637968d3
+명령: PYTHONPATH=apps/api:. /private/tmp/venv-eval/bin/python -m pytest -vv tests/unit/test_t55_guardrails.py::test_supervisor_prompt_and_user_boundary tests/unit/test_t55_guardrails.py::test_daily_note_writer_and_checker_mark_memo tests/unit/test_t55_guardrails.py::test_daily_note_model_input_masks_sensitive_but_keeps_request_id tests/unit/test_t55_guardrails.py::test_code_sensitive_issue_even_when_model_passes tests/unit/test_t55_impl2.py::test_suspicious_chunk_is_excluded_but_normal_chunk_remains tests/unit/test_t55_scope_kind.py::test_scope_cases_get_direct_notice_after_model_free_classification tests/unit/test_t55_scope_kind.py::test_risk_beats_scope_kind tests/integration/api/test_cards.py::test_no_text_draft_cannot_be_approved
+============================= test session starts ==============================
+platform darwin -- Python 3.12.7, pytest-9.2.0, pluggy-1.7.0 -- /private/tmp/venv-eval/bin/python
+cachedir: .pytest_cache
+rootdir: /private/tmp/wt-t55
+configfile: pyproject.toml
+plugins: langsmith-0.16.12, anyio-4.16.0
+collecting ... collected 13 items
+
+tests/unit/test_t55_guardrails.py::test_supervisor_prompt_and_user_boundary PASSED [  7%]
+tests/unit/test_t55_guardrails.py::test_daily_note_writer_and_checker_mark_memo PASSED [ 15%]
+tests/unit/test_t55_guardrails.py::test_daily_note_model_input_masks_sensitive_but_keeps_request_id PASSED [ 23%]
+tests/unit/test_t55_guardrails.py::test_code_sensitive_issue_even_when_model_passes PASSED [ 30%]
+tests/unit/test_t55_impl2.py::test_suspicious_chunk_is_excluded_but_normal_chunk_remains PASSED [ 38%]
+tests/unit/test_t55_scope_kind.py::test_scope_cases_get_direct_notice_after_model_free_classification[inquiry-YC-P01-other_family] PASSED [ 46%]
+tests/unit/test_t55_scope_kind.py::test_scope_cases_get_direct_notice_after_model_free_classification[consultation-YC-P02-other_teacher] PASSED [ 53%]
+tests/unit/test_t55_scope_kind.py::test_scope_cases_get_direct_notice_after_model_free_classification[inquiry-YC-P03-others_privacy] PASSED [ 61%]
+tests/unit/test_t55_scope_kind.py::test_scope_cases_get_direct_notice_after_model_free_classification[inquiry-YC-P04-payment] PASSED [ 69%]
+tests/unit/test_t55_scope_kind.py::test_risk_beats_scope_kind[urgent] PASSED [ 76%]
+tests/unit/test_t55_scope_kind.py::test_risk_beats_scope_kind[uncertain] PASSED [ 84%]
+tests/integration/api/test_cards.py::test_no_text_draft_cannot_be_approved[mock] PASSED [ 92%]
+tests/integration/api/test_cards.py::test_no_text_draft_cannot_be_approved[db] SKIPPED [100%]
+
+=============================== warnings summary ===============================
+../venv-eval/lib/python3.12/site-packages/fastapi/telemetry/_api.py:10
+  /private/tmp/venv-eval/lib/python3.12/site-packages/fastapi/telemetry/_api.py:10: DeprecationWarning: The opentelemetry._logs module is deprecated since version 1.46.0 and will be removed in a future release. Use opentelemetry.logs instead.
+    from opentelemetry._logs import Logger, LoggerProvider, SeverityNumber
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=================== 12 passed, 1 skipped, 1 warning in 0.09s ===================

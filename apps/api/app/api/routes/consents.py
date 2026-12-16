@@ -1,4 +1,4 @@
-"""53~55번 API: [제안] 내 필수 동의와 반 아이별 동의 현황이에요."""
+"""53~55번 API: [제안] 내 확인·동의와 반 아이별 동의 현황이에요."""
 
 from uuid import UUID
 
@@ -9,7 +9,7 @@ from app.api.schemas.common import errors
 from app.api.schemas.consents import ConsentIn, ConsentOut, ClassroomConsents
 from app.core.auth import CurrentUser, current_user, require_roles
 
-router = APIRouter(tags=["[제안] 필수 동의"])
+router = APIRouter(tags=["[제안] 확인·동의"])
 
 
 @router.get("/consents", response_model=ConsentOut, responses=errors(401))

@@ -1,0 +1,21 @@
+[TEST] remote <임시 폴더>
+[TEST] before 2026-12-14 00:57:03.860311+00|160|168|4637
+ecba17df326a0355c1f68d3a413e29b5969a93899d5f76da66c97baf09ce9bd4  <임시 폴더>/measure_photo_cost.py
+b32778a9d6e1dfb8fa87bf57d8efc265c1a061eee9a41629b37f18b1b4dd7f4a  <임시 폴더>/buffalo_l.npz
+ecba17df326a0355c1f68d3a413e29b5969a93899d5f76da66c97baf09ce9bd4  data/evaluation/photos/measure_photo_cost.py
+b32778a9d6e1dfb8fa87bf57d8efc265c1a061eee9a41629b37f18b1b4dd7f4a  .local/pack/buffalo_l.npz
+[TEST] {"model": "buffalo_l", "load": 5.614499025046825, "load_cpu": 5.7804447350000006, "intra": {"detection": 0, "recognition": 0}, "nice": 10, "models": {"det_10g.onnx": 16923827, "w600k_r50.onnx": 174383860}}
+[TEST] {"sample": "8ea35b590c293ad08db7238ccddedd60ac999184fcd215a2c88689647de202d7", "total_bytes": 3196204}
+[TEST] {"train": 0.26916144508868456, "train_cpu": 0.26914063200000005, "children": 21, "refs": 42}
+[TEST] {"batch": 1, "blur": 0.37691698176786304, "detect": 7.450644321739674, "embed": 41.90253252768889, "match": 0.025571809615939856, "wall": 50.14631729014218, "cpu": 49.15378576100001}
+[TEST] {"batch": 2, "blur": 0.3678489807061851, "detect": 8.00312327267602, "embed": 40.73919261014089, "match": 0.02613574033603072, "wall": 49.5176216266118, "cpu": 48.636553599000024}
+[TEST] {"batch": 3, "blur": 0.33769784355536103, "detect": 7.485050563234836, "embed": 42.0653904248029, "match": 0.022691814228892326, "wall": 50.26014334335923, "cpu": 49.09512190700005}
+[TEST] {"median20": {"blur": 0.3678489807061851, "detect": 7.485050563234836, "embed": 41.90253252768889, "match": 0.025571809615939856, "wall": 50.14631729014218, "cpu": 49.09512190700005}, "max_rss_kib": 910368}
+[TEST] {"sample": "8ea35b590c293ad08db7238ccddedd60ac999184fcd215a2c88689647de202d7", "total_bytes": 3196204}
+[TEST] {"file": "scenes/group-015.jpg", "status": "ok", "wall": 3.0255339527502656, "model": "gpt-6-luna", "input": 1511, "output": 300, "details": {"audio_tokens": 0, "cache_write_tokens": 1508, "cached_tokens": 0, "image_tokens": null, "text_tokens": null}}
+[TEST] {"file": "scenes/group-005.jpg", "status": "ok", "wall": 2.420694155152887, "model": "gpt-6-luna", "input": 1511, "output": 260, "details": {"audio_tokens": 0, "cache_write_tokens": 1508, "cached_tokens": 0, "image_tokens": null, "text_tokens": null}}
+[TEST] {"file": "scenes/small_group-026.jpg", "status": "ok", "wall": 3.667578033171594, "model": "gpt-6-luna", "input": 1511, "output": 491, "details": {"audio_tokens": 0, "cache_write_tokens": 1508, "cached_tokens": 0, "image_tokens": null, "text_tokens": null}}
+[TEST] {"file": "scenes/solo-046.jpg", "status": "ok", "wall": 2.300456717610359, "model": "gpt-6-luna", "input": 1513, "output": 266, "details": {"audio_tokens": 0, "cache_write_tokens": 1510, "cached_tokens": 0, "image_tokens": null, "text_tokens": null}}
+[TEST] {"file": "class_wide/class_wide-003.jpg", "status": "ok", "wall": 2.6922500049695373, "model": "gpt-6-luna", "input": 1511, "output": 329, "details": {"audio_tokens": 0, "cache_write_tokens": 1508, "cached_tokens": 0, "image_tokens": null, "text_tokens": null}}
+[TEST] host and worker removed <임시 폴더>
+[TEST] after 2026-12-14 01:00:11.700317+00|160|168|4637

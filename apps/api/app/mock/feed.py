@@ -4,6 +4,7 @@ import logging
 from uuid import uuid4
 
 from app.core import config, feed as rules, feed_ai, media
+from app.core.constants import CONSENT_VERSION
 from app.core.errors import ApiError
 from app.core.request_id import active_trace_id
 from app.mock import store, notifications
@@ -23,9 +24,17 @@ def deny(user, resource_id, status=403):
     raise ApiError(status, "FORBIDDEN" if status == 403 else "NOT_FOUND")
 
 
+def org_children(org_id):
+    state = store.state()
+    agreed = {uid for org, uid, item, version in state.consents
+              if (org, item, version) == (org_id, "neighborhood_share", CONSENT_VERSION)}
+    return {c.id: {**c.__dict__, "neighborhood_ok": bool(agreed.intersection(c.guardian_ids))}
+            for c in state.children.values() if c.org_id == org_id}
+
+
 def context(user, lane, target_id):
     state = store.state()
-    children = {c.id: c.__dict__ for c in state.children.values() if c.org_id == user.org_id}
+    children = org_children(user.org_id)
     classrooms = {c.id for c in state.classrooms.values() if c.org_id == user.org_id}
     rules.lane_access(user, lane, target_id, classrooms, children, lambda status: deny(user, target_id, status))
     return children
@@ -53,6 +62,12 @@ def checked(user, post_id, *, include_hidden=False, deleting=False):
 
 def photos(post_id):
     return [p for p in store.state().feed_photos.values() if p["post_id"] == post_id]
+
+
+def neighborhood_photos(post):
+    """다른 원 학부모에게 보일 사진만 골라요. 표시된 아이마다 글쓴이의 자녀이거나 보호자가 동네 공개에 동의했어야 해요."""
+    children = org_children(post["org_id"])
+    return [p for p in photos(post["id"]) if rules.shareable(post, p, children)]
 
 
 def shared_with(user, post):
@@ -135,7 +150,7 @@ def delete_comment(user, comment_id):
         post = interaction_post(user, row["post_id"])
         if not rules.can_delete_comment(user, post, row):
             deny(user, comment_id)
-        row["deleted_at"] = store.now()
+        row.update(deleted_at=store.now(), body=rules.ERASED)
         record(user, "feed_comment_deleted", post_id=str(post["id"]), comment_id=str(comment_id))
 
 
@@ -159,7 +174,7 @@ def neighborhood(user, page, size, sort):
             deny(user, user.org_id)
         context(user, "org", user.org_id)
         state = store.state()
-        items = [rules.neighborhood_view(p, state.organizations[p["org_id"]]["name"], photos(p["id"])) | engagement(user, p["id"])
+        items = [rules.neighborhood_view(p, state.organizations[p["org_id"]]["name"], neighborhood_photos(p)) | engagement(user, p["id"])
                  for p in state.feed_posts.values() if shared_with(user, p)]
         return rules.page(items, page, size, sort)
 
@@ -244,7 +259,7 @@ def file(user, photo_id):
             post = store.state().feed_posts[photo["post_id"]]
             linked = any(c.org_id == user.org_id and user.id in c.guardian_ids
                          for c in store.state().children.values())
-            if not linked or not shared_with(user, post):
+            if not linked or not shared_with(user, post) or photo not in neighborhood_photos(post):
                 deny(user, photo_id, 404)
             return dict(photo)
         post, children = checked(user, photo["post_id"])
@@ -291,18 +306,39 @@ def confirm(user, photo_id, face_id, confirmed):
         return review(user, photo_id)
 
 
+def erase(post_id):
+    """DB 저장소의 erase와 같아요. 글 내용·댓글·좋아요·사진 행과 거기서 찾은 얼굴 자료를 지우고 파일 이름을 돌려줘요."""
+    state = store.state()
+    post = state.feed_posts[post_id]
+    post.update(deleted_at=post["deleted_at"] or store.now(), body=rules.ERASED)
+    for comment in state.feed_comments.values():
+        if comment["post_id"] == post_id:
+            comment.update(deleted_at=comment["deleted_at"] or store.now(), body=rules.ERASED)
+    for key in [key for key in state.feed_likes if key[0] == post_id]:
+        del state.feed_likes[key]
+    gone = [state.feed_photos.pop(photo["id"]) for photo in photos(post_id)]
+    faces = {face["id"] for photo in gone for face in photo.get("faces", [])}
+    for face_id in faces:
+        state.class_photo_faces.pop(face_id, None)
+    state.face_gallery = {key: g for key, g in state.face_gallery.items() if g["source_face_id"] not in faces}
+    return [photo["storage_path"] for photo in gone]
+
+
 def soft_delete(user, post_id, **detail):
     record(user, "feed_post_deleted", post_id=str(post_id), **detail)
-    store.state().feed_posts[post_id]["deleted_at"] = store.now()
+    return erase(post_id)
 
 
 def delete(user, post_id):
+    from agents.photos.org_model import forget
     with store._lock:
         post, _ = checked(user, post_id, include_hidden=True, deleting=True)
         if post["author_id"] != user.id:
             deny(user, post_id)
         post_photos = photos(post_id)
         soft_delete(user, post_id)
+        if post_photos:
+            forget(user.org_id)
     for photo in post_photos:
         try:
             media.remove(photo["storage_path"])

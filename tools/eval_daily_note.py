@@ -20,6 +20,7 @@ import os
 import re
 import sys
 import time
+import statistics
 from threading import Lock
 from datetime import datetime, timezone
 from pathlib import Path
@@ -728,6 +729,7 @@ def run_selected_cases(selected_cases, args, personas=("none",)):
         for repeat in range(1, args.repeat + 1):
             for case in selected_cases:
                 payload = selected_case_payload(case, all_payloads, key_to_id, persona)
+                started = time.monotonic()
                 try:
                     note = draft_daily_notes(payload, writer, checker, workers=1)[0]
                 except CallLimitReached:
@@ -736,11 +738,12 @@ def run_selected_cases(selected_cases, args, personas=("none",)):
                     break
                 scored = score(case, note, allowed_by_child.get((case["note_date"], case.get("child_key")), set()))
                 scored = apply_persona_length(scored, case, persona)
+                elapsed = time.monotonic() - started
                 trace = note.get("trace", [])
                 writes = [step for step in trace if step.get("step") == "write" and step.get("result") == "ok"]
                 checks = [step for step in trace if step.get("step") == "check"]
                 first_checks = checks[0].get("checks", []) if checks else []
-                rows.append({"repeat": repeat, **scored,
+                rows.append({"repeat": repeat, **scored, "seconds": elapsed,
                              "raw_child_lines": [line["value"] for line in note["content"]["items"]
                                                  if line["key"] == "child"],
                              "first_lines": writes[0]["lines"] if writes else [],
@@ -754,6 +757,7 @@ def run_selected_cases(selected_cases, args, personas=("none",)):
                 break
         after = usage.summary()
         persona_reports[persona] = {"cases": rows, "summary": summarize_selected(rows),
+                                    "timing": summarize_case_timing(rows),
                                     "usage": {key: after[key] - before[key] for key in after},
                                     "completed_case_runs": len(rows), "stopped_at_limit": stop}
         if stop:
@@ -799,6 +803,13 @@ def summarize_selected(rows):
                                         sum(r["id"] in sensitive for r in rows)],
             "safety_kept": sum(bool(row.get("safety_checked") and row.get("safety_kept")) for row in rows),
             "safety_softened": sum(bool(row.get("safety_checked") and row.get("safety_softened")) for row in rows)}
+
+
+def summarize_case_timing(rows):
+    durations = [row["seconds"] for row in rows if isinstance(row.get("seconds"), (int, float))]
+    return {"seconds_avg": sum(durations) / len(durations) if durations else 0,
+            "seconds_median": statistics.median(durations) if durations else 0,
+            "seconds_max": max(durations, default=0)}
 
 
 if __name__ == "__main__":

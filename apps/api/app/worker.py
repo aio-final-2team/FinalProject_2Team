@@ -91,8 +91,10 @@ def growth_video(video_id):
 @celery_app.task(name="yuchion.sweep")
 def sweep():
     if enabled():
+        from app.core.consultation_notes import expire_unconfirmed
         from app.core.jobs import isolated_step, publish
         from app.modules.daily_notes.runner import requeue_daily_note_drafts
+        from app.modules.memories.memories import expire_care_candidates
         from app.modules.photos.class_photos import pending
         from app.modules.requests.care_read import sweep_unread_care
         from app.modules.requests.runner import sweep_missing_cards
@@ -102,6 +104,8 @@ def sweep():
             publish("daily_note", input_id)
         for photo_id in isolated_step("class_photos", pending) or []:
             publish("class_photo", photo_id)
+        isolated_step("consultation_drafts", expire_unconfirmed)
+        isolated_step("care_candidates", expire_care_candidates)
         return count or 0
     return 0
 

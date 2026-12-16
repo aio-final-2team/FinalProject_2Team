@@ -114,6 +114,7 @@
 | `EMBEDDING_MODEL`·`INSTALL_EMBEDDING` | 자료 검색 임베딩 | `BAAI/bge-m3`와 빌드 인자 `INSTALL_EMBEDDING=1`. 5-5 | 서버 `.env.server` |
 | `LAW_GO_KR_OC` | 법령 조문 조회 | 법제처 OPEN API 신청 ID. 비우면 법령 근거를 붙이지 않아요 | 서버 `.env.server` |
 | `LANGSMITH_API_KEY`·`LANGSMITH_TRACING` | LangSmith 추적 | 키와 `true`를 둘 다 넣으면 그래프 단계와 모델 호출이 남아요(5-5). 사진 활동 제안은 기능 이름만 남기고 이미지·본문·응답을 남기지 않아요(5-7) | 서버 `.env.server` |
+| `LANGSMITH_HIDE_INPUTS`·`LANGSMITH_HIDE_OUTPUTS` | LangSmith에 보낸 글·받은 답을 남길지 | 기본 `true`(글 내용은 안 보내고 언제 불렀는지만 남김). 가상 자료만 있는 팀 QA 서버에서 초안 글까지 볼 때만 둘 다 `false`. 실제 원을 받는 서버는 기본값 그대로 | 서버 `.env.server` |
 | `LANGSMITH_RUNS_ENDPOINTS` | 같은 추적을 여러 계정에 | 무료 플랜은 팀원 초대가 안 돼서, 같은 추적을 계정마다 복제해 쌓아요. `[{"api_url":…,"api_key":…}, …]` JSON 배열을 작은따옴표로 감싸고 **원래 키도 배열에 넣어요**. 비우면 `LANGSMITH_API_KEY` 한 계정에만 쌓여요. `LANGSMITH_ENDPOINT`와 같이 두면 오류예요 | 서버 `.env.server` |
 
 > ⚠️ `VITE_API_BASE_URL`은 **빌드할 때 결과물에 박힙니다.** 값을 바꾸면 컨테이너 재시작이 아니라 `web` 이미지를 다시 빌드해야 하고, 앱(APK/IPA)도 다시 빌드해야 합니다. 기본값 `http://localhost:8000`으로 빌드하면 브라우저·폰에서 API 호출이 실패합니다.
@@ -427,7 +428,7 @@ infra/backup/restore.sh backups/<시각> --yes
 
 ## 8. 모바일 앱 배포 (compose와 별개)
 
-> 현재 `apps/web/package.json`에 Capacitor 패키지가 아직 없습니다. 설치 후 아래 절차를 확정합니다. `TODO`
+> Capacitor 8.6.3과 `apps/web/android/` 프로젝트가 레포에 있습니다(앱 ID `kr.co.yuchion.app`, 최소 SDK 24, 목표 SDK 36, 자바 21). 빌드에는 Android Studio(Android SDK)가 필요합니다.
 
 ### 8-1. 공통
 - `VITE_API_BASE_URL`을 **운영 https 주소**로 지정해서 웹 빌드
@@ -437,11 +438,15 @@ infra/backup/restore.sh backups/<시각> --yes
 ### 8-2. Android (APK)
 ```bash
 cd apps/web
-npm run build
-npx cap sync android
+npm ci
+VITE_API_BASE_URL=<운영 https 주소> VITE_DEMO_ACCOUNTS=false npm run android:sync   # 웹 빌드 + cap sync android
+npm run android:open    # Android Studio 열기
 # Android Studio → Build → Generate Signed Bundle / APK
 ```
-- 서명 키(keystore)는 **레포에 올리지 않음**, 보관 위치 `TODO`
+- 테스터용 APK는 `VITE_DEMO_ACCOUNTS=false`로 빌드 (시연 계정·QA 도구 숨김)
+- 앱 안 화면 주소는 `https://localhost`입니다. 팀 서버 `CORS_ORIGINS`에 이 주소를 추가해야 API가 열립니다.
+- 서명 키(keystore)와 `keystore.properties`는 **레포에 올리지 않음**(android/.gitignore에서 제외), 지혜가 따로 보관
+- `android/app/src/main/assets/public`(웹 빌드 복사본)은 커밋하지 않음
 - 배포: 서명 APK 공유 / Play 비공개 테스트 (승인 시)
 
 ### 8-3. iOS (TestFlight, 예정)
