@@ -375,21 +375,27 @@ def run_source(kind, source_id):
     return True
 
 
+def _retry_report(row):
+    with transaction() as conn:
+        item = store.get_dispatch(conn, row.org_id, row.dispatch_id)
+        if item["source_kind"] == "request" and _request(conn, _incident(conn, item), lock=True)[0]:
+            cards.save_review(conn, row.org_id, row.dispatch_id, CardDraft("director_report", "human", row.payload))
+
+
 def sweep(now, mode):
     """각 배정의 재전달 시각을 같은 잠금 아래 남긴다. 전송 실패도 다음 회차에 인계한다."""
     from app.core.jobs import isolated_step, publish
 
     pending = []
     with transaction() as conn:
-        for row in conn.execute(text("""
+        reports = conn.execute(text("""
             SELECT r.org_id,r.dispatch_id,r.payload FROM agent_reviews r
             WHERE kind='director_report' AND purpose='human' AND status='unassigned' AND card_id IS NULL
               AND EXISTS (SELECT FROM users WHERE org_id=r.org_id AND role='director' AND is_active)
             ORDER BY r.incident_id,r.dispatch_id
-        """)):
-            item = store.get_dispatch(conn, row.org_id, row.dispatch_id)
-            if item["source_kind"] == "request" and _request(conn, _incident(conn, item), lock=True)[0]:
-                cards.save_review(conn, row.org_id, row.dispatch_id, CardDraft("director_report", "human", row.payload))
+        """)).all()
+    for row in reports:
+        isolated_step("director_report", lambda: _retry_report(row))
     with transaction() as conn:
         args = dict(kinds=list(SOURCES), now=now, before=now - INTERVAL)
         for org in conn.scalars(text("""
