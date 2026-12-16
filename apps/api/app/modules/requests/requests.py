@@ -421,13 +421,20 @@ def parent_message(connection, user, request_id, body):
     req = _expire(connection, _lock(connection, request_id))
     msg, is_a = commands.add_message(connection, req, user, body)
     reopened = False
+    if is_a:
+        # 보류된 상담 후보도 새 입력으로 대체되면 선택한 시간을 돌려줘야 한다.
+        superseded = connection.execute(text("""
+            SELECT * FROM cards WHERE request_id=:id AND kind IN ('director_report','consult_slots','reply_draft')
+              AND (status IN ('pending','in_review','unassigned') OR (kind='consult_slots' AND status='on_hold'))
+            ORDER BY id FOR NO KEY UPDATE
+        """), {"id": request_id}).mappings().all()
     if req["type"] in CARE_REQUEST_TYPES:
         version = care.view(connection, req)["version"] + 1
         set_status(connection, req, "received", action="message_added", actor_type="user", actor_id=user.id,
                    care_message=True, message_id=msg["id"], version=version)
         from app.modules.daily_notes.notes import care_changed
         care_changed(connection, req, "care_message")
-    elif is_a and req["status"] == "escalated":
+    elif is_a and (req["status"] == "escalated" or any(row["status"] == "on_hold" for row in superseded)):
         # 새 판의 보고 여부는 재분류로 정하고, 추가 글 알림은 새 카드가 생길 때 보낸다.
         set_status(connection, req, "received", action="message_added", actor_type="user", actor_id=user.id,
                    message_id=msg["id"])
@@ -437,11 +444,8 @@ def parent_message(connection, user, request_id, body):
         from app.modules.cards.cards import touch
 
         # 접수 잠금 안에서 새 입력으로 대체된 카드와 연결 검토를 함께 닫는다.
-        for row in connection.execute(text("""
-            SELECT * FROM cards WHERE request_id=:id AND kind IN ('director_report','consult_slots','reply_draft')
-              AND status IN ('pending','in_review','unassigned') ORDER BY id FOR NO KEY UPDATE
-        """), {"id": request_id}).mappings():
-            touch(connection, dict(row), "rejected")
+        for row in superseded:
+            touch(connection, dict(row, hold_until=None), "rejected")
             if row["kind"] == "consult_slots":
                 schedule.discard_slots(connection, user.org_id, row["id"])
         if req["type"] == "consultation" and req["status"] in ("needs_info", "awaiting_review"):
