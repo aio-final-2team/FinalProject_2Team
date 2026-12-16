@@ -102,3 +102,19 @@ def replace_evidence(conn: Connection, org_id: UUID, scope: Scope, work_type: Wo
     from app.modules.cards.commands import replace_evidence as replace
 
     replace(conn, org_id, card_id, verified)
+
+
+# 알림장 담당이 문서 담당 안쪽을 직접 부르지 않게 여는 읽기 창구들이에요.
+def document_in_scope(user, document_id):
+    from .ingest import in_scope
+    return in_scope(user, document_id)
+
+
+def document_row(conn: Connection, org_id: UUID, document_id):
+    from .ingest import _row
+    return _row(conn, org_id, document_id)
+
+
+def other_child_names(conn: Connection, req: dict):
+    from .answer import other_child_names as names
+    return names(conn, req)

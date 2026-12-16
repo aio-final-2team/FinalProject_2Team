@@ -20,7 +20,7 @@ from app.core.request_id import active_trace_id
 from app.core.schedule import KST
 from app.modules.cards import commands
 from app.modules.daily_notes.events import run_state
-from app.modules.documents import ingest, ports as documents
+from app.modules.documents import ports as documents
 from app.modules.documents.tools import MAX_QUERY
 from app.modules.orchestration import store
 from app.modules.orchestration.interfaces import CardDraft, Hold, HoldCode, Incident, RoleResult, WorkItem, final_check
@@ -84,7 +84,7 @@ def menu(conn, scope, day):
         chunks.setdefault(row["document_id"], []).append(row["content"])
     candidates = {}
     for key, lines in chunks.items():
-        doc = ingest._row(conn, scope.org_id, key)
+        doc = documents.document_row(conn, scope.org_id, key)
         if not doc or doc["visibility"] not in ("parents", "all") or (doc["effective_from"] or day) > day:
             continue
         body = "\n".join(lines)
@@ -104,7 +104,7 @@ def supplies_check(conn, scope, day, supplies):
         if not query or len(query) > MAX_QUERY:
             return Hold(HoldCode.ANSWER_GAP, "준비물 원문을 확인해 주세요.")
         rows = documents.calendar(conn, scope.org_id, scope, "daily_note", query)
-        rows = [r for r in rows if query in r["content"] and (doc := ingest._row(conn, scope.org_id, r["document_id"]))
+        rows = [r for r in rows if query in r["content"] and (doc := documents.document_row(conn, scope.org_id, r["document_id"]))
                 and doc["visibility"] in ("parents", "all")]
         facts = event_check(rows, query, day)
         given = event_check([dict(id=0, source="daily_note", note_date=day, content=line)], query, day)
