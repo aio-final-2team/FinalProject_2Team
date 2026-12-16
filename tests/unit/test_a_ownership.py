@@ -173,10 +173,7 @@ def test_role_imports():
     # DB 참조는 계속 위반으로 검출한다. 모듈 하나에 호출을 더해도 목록이 달라진다.
     violations = [v for name, source in sources() for v in role_violations(name, source)]
     assert sorted(violations) == [
-        ("daily_notes/notes.py", "app.modules.documents.ingest", (("_check_sources", "in_scope"),)),
         ("daily_notes/notes.py", "app.modules.photos.class_photos", (("suggest_activities", "checked"),)),
-        ("daily_notes/ports.py", "app.modules.documents.answer.other_child_names", (("_masked", "other_child_names"),)),
-        ("daily_notes/review.py", "app.modules.documents.ingest", (("menu", "_row"), ("supplies_check", "_row"))),
         ("meetups/meetups.py", "app.modules.documents.calendar", (("create", "listing"),)),
     ]
     if violations:
