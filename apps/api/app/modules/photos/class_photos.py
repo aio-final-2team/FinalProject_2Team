@@ -6,33 +6,18 @@ import logging
 from sqlalchemy import text
 
 from agents.photos.org_model import forget
-from agents.photos.quality import BLUR_THRESHOLD
 from app.core import class_photos as rules, config, media, scope
-from app.core.constants import CONSENT_VERSION
 from app.core.db import transaction
 from app.core.errors import ApiError
 from app.modules.feed.feed import record
+from app.modules.photos import ports, review
+from app.modules.photos.ports import context, lock_org
 
 
 def check_access(user, classroom_id):
     if user.role not in ("teacher", "director"):
         raise ApiError(403, "FORBIDDEN_ROLE")
     scope.classroom_in_scope(user, classroom_id)
-
-
-def context(connection, org_id):
-    children = {r["id"]: dict(r) for r in connection.execute(text("""
-        SELECT c.*, ARRAY(SELECT g.user_id FROM child_guardians g
-          WHERE (g.child_id,g.org_id)=(c.id,c.org_id)) AS guardian_ids FROM children c WHERE c.org_id=:org
-    """), {"org": org_id}).mappings()}
-    agreed = set(connection.scalars(text("""SELECT user_id FROM user_consents
-        WHERE org_id=:org AND item='child_face' AND terms_version=:version"""),
-        {"org": org_id, "version": CONSENT_VERSION}))
-    return children, {c for c, row in children.items() if agreed.intersection(row["guardian_ids"])}
-
-
-def lock_org(connection, org_id):
-    connection.execute(text("SELECT pg_advisory_xact_lock(hashtextextended(:key,0))"), {"key": f"photos:{org_id}"})
 
 
 def checked(connection, user, photo_id, *, teacher=False):
@@ -63,6 +48,8 @@ def create(user, classroom_id, taken_on, uploads):
                     VALUES (:org,:class,:user,:day,:path,:media_type,:size_bytes,:sha256) RETURNING *"""),
                     {**metadata, "org": user.org_id, "class": classroom_id, "user": user.id,
                      "day": taken_on, "path": name}).mappings().one())
+                if config.settings.agent_design == "a":
+                    review.enqueue(connection, photo, user.id)
                 photos.append(photo)
             record(connection, user, "class_photo_uploaded", photo_ids=[str(p["id"]) for p in photos])
     except Exception:
@@ -77,29 +64,25 @@ def run(photo_id):
         with transaction() as connection:
             photo = connection.execute(text("SELECT * FROM class_photos WHERE id=:id"),
                                        {"id": photo_id}).mappings().one_or_none()
-        if photo is None or photo["status"] != "processing":
-            return
+            if photo is None or photo["status"] != "processing":
+                return
+            org = photo["org_id"]
+            _, _, check = ports.consent(connection, org)
+            if not check(photo).ai_allowed:
+                return
         # 얼굴 찾기(가장 무거운 일)는 원 잠금 밖에서 해요. 20장을 정리하는 동안에도 같은 원의 아이 지정·사진 보내기가 기다리지 않아요.
         detected = rules.detect(media.path(photo["storage_path"]).read_bytes())
         with transaction() as connection:
-            org = photo["org_id"]
-            lock_org(connection, org)
-            # 그새 지워졌거나(QA 초기화) 다른 실행이 먼저 끝냈으면 그대로 둬요
-            photo = connection.execute(text("SELECT * FROM class_photos WHERE id=:id FOR UPDATE"),
-                                       {"id": photo_id}).mappings().one_or_none()
-            if photo is None or photo["status"] != "processing":
+            current = ports.processing(connection, org, photo_id)
+            if not current or current["sha256"] != photo["sha256"]:
                 return
-            children, consented = context(connection, org)
+            children, consented, check = ports.consent(connection, org)
+            if not check(current).ai_allowed:
+                return
             gallery = connection.execute(text("SELECT * FROM face_gallery WHERE org_id=:org ORDER BY id"),
                                          {"org": org}).mappings().all()
-            score, faces = rules.analyze(photo, None, gallery, children, consented, detected=detected)
-            for face in faces:
-                connection.execute(text("""INSERT INTO class_photo_faces
-                    (id,org_id,photo_id,box,det,embedding,decision,candidates,child_id)
-                    VALUES (:id,:org_id,:photo_id,CAST(:box AS jsonb),:det,:embedding,:decision,CAST(:candidates AS jsonb),:child_id)
-                """), {**face, "box": json.dumps(face["box"]), "candidates": json.dumps(face["candidates"])})
-            connection.execute(text("UPDATE class_photos SET blur_score=:score,status=:status WHERE id=:id"),
-                               {"score": score, "status": "blurry" if score < BLUR_THRESHOLD else "ready", "id": photo_id})
+            score, faces = rules.analyze(current, None, gallery, children, consented, detected=detected)
+            ports._save(connection, current, children, consented, score, faces)
     except Exception as error:
         # processing을 유지해 주기 점검이 다시 전달할 수 있어요. 실패한 정리는 공개하지 않아요.
         logging.getLogger(__name__).error("사진 정리 실패 photo_id=%s error_type=%s", photo_id, type(error).__name__)
@@ -122,10 +105,14 @@ def day(user, classroom_id, taken_on):
         return rules.day_view(rows, faces_of(connection, user.org_id, [p["id"] for p in rows]))
 
 
-def reread(user, photo_id, face_id):
+def reread(user, photo_id, face_id, child_id):
     """특징값을 남기지 않은 얼굴이면 사진에서 그 얼굴만 다시 읽어요. 무거운 일이라 원 잠금 밖에서 해요."""
     with transaction() as connection:
         photo = checked(connection, user, photo_id, teacher=True)
+        children, consented, check = ports.consent(connection, user.org_id)
+        rules.check_child(child_id, photo, children, consented)
+        if not check(photo).ai_allowed:
+            raise ApiError(403, "CONSENT_REQUIRED")
         face = next((f for f in faces_of(connection, user.org_id, [photo_id]) if f["id"] == face_id), None)
     if face is None or face["embedding"] is not None or rules.erased(face):
         return None
@@ -136,11 +123,13 @@ def reread(user, photo_id, face_id):
 
 
 def assign(user, photo_id, face_id, child_id):
-    fresh = reread(user, photo_id, face_id) if child_id is not None else None
+    fresh = reread(user, photo_id, face_id, child_id) if child_id is not None else None
     with transaction() as connection:
         lock_org(connection, user.org_id)
         photo = checked(connection, user, photo_id, teacher=True)
-        children, consented = context(connection, user.org_id)
+        children, consented, check = ports.consent(connection, user.org_id)
+        if child_id is not None and not check(photo).ai_allowed:
+            raise ApiError(403, "CONSENT_REQUIRED")
         rules.check_child(child_id, photo, children, consented)
         rows = faces_of(connection, user.org_id, [photo_id])
         face = next((f for f in rows if f["id"] == face_id), None)
@@ -148,7 +137,7 @@ def assign(user, photo_id, face_id, child_id):
             raise ApiError(404, "NOT_FOUND")
         # 아이를 정하면 그 얼굴의 특징값을 남기고, 정한 것을 풀면 지워요.
         embedding = (face["embedding"] or fresh) if child_id is not None else None
-        if child_id is not None and embedding is None:
+        if child_id is not None and (embedding is None or rules.erased(face)):
             raise ApiError(409, "INVALID_TRANSITION", problem="얼굴 자료가 지워졌어요. 사진을 다시 올려 주세요.")
         if child_id is not None and any(f["id"] != face_id and f["child_id"] == child_id for f in rows):
             raise ApiError(409, "INVALID_TRANSITION", problem="이 사진에 이미 붙은 아이예요.")
@@ -162,8 +151,9 @@ def assign(user, photo_id, face_id, child_id):
             connection.execute(text("""INSERT INTO face_gallery(org_id,child_id,embedding,source,source_face_id)
                 VALUES (:org,:child,:embedding,'confirmed',:face)"""),
                 {"org": user.org_id, "child": child_id, "embedding": embedding, "face": face_id})
-        record(connection, user, "class_photo_face_decided", photo_id=str(photo_id), face_id=str(face_id),
-               before=str(face["child_id"]) if face["child_id"] else None, child_id=str(child_id) if child_id else None)
+        event = record(connection, user, "class_photo_face_decided", photo_id=str(photo_id), face_id=str(face_id),
+                       before=str(face["child_id"]) if face["child_id"] else None, child_id=str(child_id) if child_id else None)
+        review.finish(connection, photo, user.id, event["id"] + 1)
     forget(user.org_id)
     return {"photo_id": photo_id, "face_id": face_id, "child_id": child_id}
 
