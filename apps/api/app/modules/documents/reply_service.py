@@ -184,7 +184,9 @@ def draft_answer(incident: Incident, item: WorkItem, sources: list[dict]) -> Rol
         req.update(body=body, type=job)
         candidates = _candidates(conn, scope, req, sources)
 
-    result = writing.write_answer(body, candidates, _Model("DOCUMENT"), _Model("CHECKER"),
+    from agents.guardrails.sensitive import mask_nested
+
+    result = writing.write_answer(body, mask_nested(candidates), _Model("DOCUMENT"), _Model("CHECKER"),
                                   **answer.references(req), today=answer.asked_on(req),
                                   who=answer.request_who(req), reply_card=True)
     with transaction() as conn:

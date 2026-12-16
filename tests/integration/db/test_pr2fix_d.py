@@ -146,3 +146,38 @@ def test_a_documents_recheck_current_class_assignment(seeded_db):
         assert denied.value.status == 404
         with pytest.raises(ApiError):
             ports.documents(*args, "notice", EVENT)
+
+
+@pytest.mark.parametrize("reread", [True, False])
+def test_a_document_contacts_masked_for_both_models(seeded_db, monkeypatch, reread):
+    import json
+
+    from app.modules.documents import reply_service as reply
+    from app.modules.orchestration.interfaces import Incident, WorkItem
+    from tests.integration.db.test_a_reply import QUOTE, start
+    from tests.integration.db.test_a_sources import EVENT, ORG, PARENT, upload
+
+    email = "child@example.invalid"
+    upload(f"{EVENT} {QUOTE} {email}")
+    with seeded_db.begin() as conn:
+        rid = start(conn)
+        version = conn.scalar(text("SELECT id FROM request_messages WHERE request_id=:id"), {"id": rid})
+        source, = reply.documents(conn, ORG, PARENT, "inquiry", "notice", EVENT)
+    event = Incident(ORG, rid, "request", rid, version, "inquiry", PARENT, "[TEST]")
+    calls = {}
+
+    def respond(self, system, user):
+        calls[self.role] = json.loads(user)
+        if self.role == "CHECKER":
+            return dict(passed=True, issues=[])
+        return dict(text="물통을 준비해 주세요.", evidence=[dict(chunk_id=source["chunk_id"], quote=QUOTE)],
+                    no_evidence=False, conflict=False)
+
+    monkeypatch.setattr(reply._Model, "json", respond)
+    sources = [dict(source, content="[이메일]")] if reread else []
+    result = reply.draft_answer(event, WorkItem(1, "inquiry"), sources)
+    assert set(calls) == {"DOCUMENT", "CHECKER"}
+    assert email not in str(calls)
+    for data in calls.values():
+        assert "[이메일]" in str(data["chunks"])
+    assert result.cards[0].payload["evidence"][0]["quote"] == QUOTE
