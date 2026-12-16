@@ -14,7 +14,8 @@ from app.core.errors import ApiError
 from app.api.schemas.actions import NoteDraftIn
 from app.modules.daily_notes import day_close_tools, notes
 from app.mock import seed
-from app.modules.photos import class_photos
+from app.modules.orchestration.scope import build_scope
+from app.modules.photos import class_photos, ports
 
 DAY = date(2026, 11, 30)
 OTHER = seed.demo_id("503")
@@ -150,3 +151,24 @@ def test_published_blur_in_day_close(teacher, monkeypatch, path, count):
     assert toolbox.snapshot()["blurry_count"] == 1
     class_photos.publish(teacher, seed.CLASS_STAR, DAY, [pid])
     assert toolbox.snapshot()["blurry_count"] == count
+
+
+def test_split_guardian_consents_do_not_combine(teacher, monkeypatch):
+    design(monkeypatch, "a")
+    pid = upload(teacher)
+    analyze(monkeypatch, teacher, pid, seed.CHILD)
+    with transaction() as conn:
+        conn.execute(text("""
+            INSERT INTO child_guardians(org_id,child_id,user_id,relation) VALUES (:org,:child,:parent,'other')
+        """), dict(org=seed.ORG, child=seed.CHILD, parent=seed.PARENT_OTHER))
+        target = build_scope(conn, seed.ORG, teacher, classroom_id=seed.CLASS_STAR)
+    revoke(seed.PARENT, "child_face")
+    with transaction() as conn:
+        row, = ports.photo_results(conn, seed.ORG, target, (pid,))
+        assert row["ai_allowed"] and not row["consent_missing"]
+    revoke(seed.PARENT_OTHER, "ai_processing")
+    with transaction() as conn:
+        row, = ports.photo_results(conn, seed.ORG, target, (pid,))
+        assert (row["ai_allowed"], row["consent_missing"]) == (False, True)
+    with pytest.raises(ApiError, match="INVALID_TRANSITION"):
+        class_photos.publish(teacher, seed.CLASS_STAR, DAY, [pid])

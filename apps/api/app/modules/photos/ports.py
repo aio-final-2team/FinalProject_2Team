@@ -49,7 +49,7 @@ def consent(conn, org_id):
     """), dict(org=org_id, version=CONSENT_VERSION)):
         agreed[uid][item] = at
     staff = {uid for uid, items in agreed.items() if consents.view("teacher", items)["complete"]}
-    guardians = {uid for uid, items in agreed.items() if {"ai_processing", "child_info"} <= items.keys()}
+    guardians = {uid for uid, items in agreed.items() if {"ai_processing", "child_info", "child_face"} <= items.keys()}
     ai = {cid for cid, c in children.items()
           if consents.child_view(cid, c["display_name"], c["guardian_ids"], guardians)["complete"]}
 
@@ -61,7 +61,7 @@ def consent(conn, org_id):
         else:
             tagged = {f["child_id"] for f in faces if f["child_id"]}
         missing = faces is not None and (any(rules.erased(f) for f in faces) or not tagged <= consented)
-        if faces is not None and not missing and any(not rules.eligible(cid, photo, children, consented) for cid in tagged):
+        if faces is not None and not missing and any(not rules.eligible(cid, photo, children, ai) for cid in tagged):
             # 기존 가정 공개는 동의 철회와 반 이동을 구별한다.
             missing = not for_family or store.started_design(conn, "photo", photo["id"]) == "a"
         allowed = photo["uploaded_by"] in staff and tagged <= ai
