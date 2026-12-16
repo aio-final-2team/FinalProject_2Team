@@ -225,7 +225,7 @@ def run_ingest(document_id, data: bytes, replaces):
                 {"document_id": str(document_id), "chunk_count": len(parsed.chunks), "conflicts": conflicts,
                  "suspicious_chunk_indexes": suspicious_indexes},
                 ensure_ascii=False)})
-            if status == "active" and config.settings.agent_design == "a":
+            if status == "active" and config.settings.agent_design == "a" and row["doc_type"] in ("notice", "schedule"):
                 _enqueue_checks(connection, row, version)
     except Exception as error:  # noqa: BLE001 - 어떤 실패든 화면에 failed로 보이게 한다
         message = str(error) if isinstance(error, DocumentFormatError) else "자료를 읽지 못했어요."

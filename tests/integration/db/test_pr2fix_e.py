@@ -102,3 +102,13 @@ def test_org_notice_checks_both_rooms(seeded_db, monkeypatch):
                     pytest.xfail("[TEST] 다른 반 행사 점검을 업로더 권한으로 실행한다")
                 raise
             assert data["facts"]
+
+
+def test_menu_does_not_enqueue_event_check(seeded_db, monkeypatch):
+    monkeypatch.setattr(config, "settings", replace(config.settings, agent_design="a"))
+    doc, _ = upload(f"{EVENT} 2026-12-23(수)", kind="menu")
+    assert doc["ingest_status"] == "succeeded" and doc["status"] == "active"
+    with seeded_db.connect() as conn:
+        assert not conn.scalar(text("""
+            SELECT id FROM agent_dispatch WHERE source_kind='event_check' AND source_id=:id
+        """), dict(id=str(doc["id"])))
