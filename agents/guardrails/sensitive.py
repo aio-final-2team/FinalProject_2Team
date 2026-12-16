@@ -18,8 +18,10 @@ def mask_sensitive(text: str) -> str:
 
 
 def is_reference_key(key) -> bool:
-    """참조 ID 칸(`id`, `*_id`)은 UUID가 계좌번호 모양에 걸리지 않게 그대로 둔다. 목록에 없는 새 ID 칸도 같다."""
-    return isinstance(key, str) and (key in REFERENCE_IDS or key == "id" or key.endswith("_id"))
+    """참조 ID 칸(`id`, `*_id`)과 ID 목록 칸(`ids`, `*_ids`)은 UUID가 계좌번호 모양에 걸리지 않게 그대로 둔다.
+    목록에 없는 새 ID 칸도 같다."""
+    return isinstance(key, str) and (key in REFERENCE_IDS or key in {"id", "ids"}
+                                     or key.endswith("_id") or key.endswith("_ids"))
 
 
 def mask_nested(value):
