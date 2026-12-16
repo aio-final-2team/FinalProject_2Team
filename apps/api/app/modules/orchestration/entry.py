@@ -298,13 +298,63 @@ def _item(row):
     return WorkItem(row["seq"], row["work_type"], span)
 
 
+_RECHECK_SOURCES = ("photo", "daily_note")
+
+
+def _recheck(conn, row):
+    from app.core import scope
+    from app.modules.daily_notes import review, runner
+    from app.modules.photos import ports
+
+    org, key = row["org_id"], row["id"]
+    claim = store.claim(conn, org, key, datetime.now(KST) + INTERVAL)
+    if not claim:
+        return
+    item = _item(row)
+    if conn.scalar(text("""
+        SELECT 1 FROM agent_dispatch WHERE org_id=:org_id AND classroom_id=:classroom_id
+          AND source_kind=:source_kind AND source_id=:source_id AND input_version>:input_version
+    """), row):
+        return store.complete(conn, org, claim, RoleResult(item))
+    if row["source_kind"] == "photo":
+        # 원장이 올린 사진에는 teacher_id가 없다. 재점검을 요청한 교직원의 현재 권한을 확인한다.
+        actor_id = conn.scalar(text("""
+            SELECT e.actor_id FROM events e JOIN agent_reviews r ON e.detail->>'review_id'=r.id::text
+            WHERE e.org_id=:org AND r.org_id=:org AND r.dispatch_id=:key AND e.action='checked'
+              AND e.actor_type='user' AND e.detail->>'review_action'='recheck' ORDER BY e.id DESC LIMIT 1
+        """), dict(org=org, key=key))
+        actor = commands._user(org, actor_id, "teacher", "director")
+        target = build_scope(conn, org, actor, classroom_id=row["classroom_id"], child_id=row["child_id"])
+        event = Incident(org, row["incident_id"], "photo", UUID(row["source_id"]), row["input_version"],
+                         None, target, row["trace_id"])
+        result = ports.review_photos(conn, org, event, item)
+        _save(replace(owner_ports(), transaction=lambda: nullcontext(conn)), event, claim, result, {})
+        return
+
+    # 반 전체의 현재 근거만 재검사한다. 초안 재생성과 보류 해제는 기존 교사 결정을 따른다.
+    teacher = commands._user(org, row["teacher_id"], "teacher")
+    batch = scope.note_input_in_scope(teacher, UUID(row["source_id"]), connection=conn)
+    if (batch["author_id"], batch["classroom_id"]) != (teacher.id, row["classroom_id"]):
+        raise PermissionError("마감 대상이 달라요")
+    target = build_scope(conn, org, teacher, classroom_id=row["classroom_id"])
+    payload = runner._payload(conn, dict(batch, target=target))
+    result = stopped(RoleResult(item), holds.empty_close(*runner.close_inputs(payload)))
+    if not result.holds and (hold := review.supplies_check(conn, target, batch["note_date"], payload["supplies"])):
+        result = RoleResult(item, holds=(hold,))
+    store.complete(conn, org, claim, result)
+
+
 def run_dispatch(dispatch_id, *, handoff=False):
     from app.modules.requests import runner
 
     with transaction() as conn:
         row = conn.execute(text("SELECT * FROM agent_dispatch WHERE id=:id AND status='open'"),
                            dict(id=dispatch_id)).mappings().one_or_none()
-        if not row or row["source_kind"] not in SOURCES or row["lease_until"]:
+        if not row or row["lease_until"]:
+            return
+        if row["source_kind"] in _RECHECK_SOURCES and row["seq"] is not None and row["attempt"] > 1:
+            return _recheck(conn, row)
+        if row["source_kind"] not in SOURCES:
             return
         event = _incident(conn, row)
         org, inputs, body = event.org_id, {}, ""
@@ -397,14 +447,15 @@ def sweep(now, mode):
     for row in reports:
         isolated_step("director_report", lambda: _retry_report(row))
     with transaction() as conn:
-        args = dict(kinds=list(SOURCES), now=now, before=now - INTERVAL)
+        args = dict(kinds=list(SOURCES), rechecks=list(_RECHECK_SOURCES), now=now, before=now - INTERVAL)
         for org in conn.scalars(text("""
             SELECT DISTINCT org_id FROM agent_dispatch WHERE source_kind=ANY(:kinds)
               AND status='open' AND lease_until<=:now ORDER BY org_id
         """), args):
             store.recover_expired(conn, org, now)
         for row in conn.execute(text("""
-            SELECT * FROM agent_dispatch WHERE source_kind=ANY(:kinds) AND status='open'
+            SELECT * FROM agent_dispatch WHERE status='open'
+              AND (source_kind=ANY(:kinds) OR (source_kind=ANY(:rechecks) AND seq IS NOT NULL AND attempt>1))
               AND lease_until IS NULL AND (created_at<=:before OR source_kind<>'request' OR attempt>1)
             ORDER BY id FOR UPDATE SKIP LOCKED
         """), args).mappings():
