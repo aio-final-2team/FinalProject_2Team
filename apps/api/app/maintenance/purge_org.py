@@ -12,9 +12,11 @@ from agents.photos.org_model import forget
 from app.core.db import transaction
 from app.maintenance.withdraw_child import remove_files
 from app.modules.photos.class_photos import lock_org
-from db.seeds.qa_orgs import DELETE_ORDER, remove_signup_orphans, signup_accounts
+from db.seeds.qa_orgs import DELETE_ORDER as QA_DELETE_ORDER
+from db.seeds.qa_orgs import remove_signup_orphans, signup_accounts
 
 log = logging.getLogger(__name__)
+DELETE_ORDER = ("agent_holds", "agent_reviews", "event_checks", "agent_dispatch", *QA_DELETE_ORDER)
 
 
 def delete_in(connection, org_id, accounts):
