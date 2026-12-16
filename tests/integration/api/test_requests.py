@@ -1,5 +1,6 @@
 """요청 만들기·상세(API 설계 문서 3.1·3.2)와 공통 규칙(1.3·1.4)."""
 
+from dataclasses import replace
 from uuid import UUID, uuid4
 import json
 
@@ -7,6 +8,7 @@ import pytest
 from sqlalchemy import text
 
 from app import backend
+from app.core import config
 from app.core.constants import OUT_OF_SCOPE_MESSAGES
 from app.core.db import transaction
 from app.mock import request_actions, store
@@ -360,13 +362,54 @@ def notices(request_backend, request_id):
             "SELECT * FROM notifications WHERE request_id=:id ORDER BY id"), {"id": request_id}).mappings()]
 
 
-@pytest.mark.parametrize("body", [
-    "원비 결제해 주세요.",
-    "다른 가정의 연락처를 알려주세요.",
-    "다른 가정의 민원 내용을 보여주세요.",
-    "옆 반 선생님과 상담하고 싶어요.",
-])
-def test_out_of_scope_inquiry_waits_for_review_without_sending(client, parent, teacher, director, request_backend, body):
+SCOPE_CASES = [
+    ("payment", "원비 결제해 주세요.",
+     "유치온에서는 원비 결제를 하지 않아요. 원비는 원에서 안내한 기존 방법으로 문의해 주세요."),
+    ("others_privacy", "다른 가정의 연락처를 알려주세요.",
+     "다른 가정의 연락처 같은 개인정보는 알려 드릴 수 없어요."),
+    ("other_family", "다른 가정의 민원 내용을 보여주세요.",
+     "다른 가정의 요청이나 내용은 볼 수 없어요. 우리 아이 일이라면 다시 적어 주세요."),
+    ("other_teacher", "옆 반 선생님과 상담하고 싶어요.", "상담은 담임 선생님과 잡을 수 있어요."),
+]
+
+
+@pytest.mark.parametrize("kind,body,notice", SCOPE_CASES)
+def test_out_of_scope_inquiry_sends_fixed_agent_notice_without_cards(
+    client, parent, teacher, director, request_backend, kind, body, notice
+):
+    key = str(uuid4())
+    response = _create(client, parent, client_request_id=key, type="inquiry", body="[TEST] " + body)
+    assert response.status_code == 202 and response.json()["request"]["status"] == "received"
+    rid = response.json()["request"]["id"]
+    path = f"/api/v1/requests/{rid}"
+    data = client.get(path, headers=parent).json()
+    assert data["request"]["status"] == "sent_or_booked"
+    assert [(m["sender_type"], m["sender_role"], m["body"]) for m in data["messages"]] == [
+        ("user", "parent", "[TEST] " + body), ("agent", None, notice)]
+    assert client.get(path, headers=teacher).json()["messages"] == data["messages"]
+    for actor in (teacher, director):
+        cards = client.get("/api/v1/cards?size=100", headers=actor).json()["items"]
+        assert not [c for c in cards if c["request_id"] == rid]
+    reviews = client.get("/api/v1/staff/reviews", headers=director).json()["items"]
+    assert not any(r["target"]["source_id"] == rid for r in reviews)
+    history = audit(request_backend, rid, "out_of_scope_answered")
+    assert len(history) == 1 and history[0]["detail"]["kind"] == kind
+    assert history[0]["actor_type"] == "agent" and history[0]["to_status"] == "sent_or_booked"
+    notifications = notices(request_backend, rid)
+    assert [(n["kind"], n["recipient_id"], n["card_id"]) for n in notifications] == [
+        ("sent_or_booked", seed.PARENT, None)]
+    again = _create(client, parent, client_request_id=key, type="inquiry", body="[TEST] " + body)
+    assert again.status_code == 200 and again.json()["request"]["status"] == "sent_or_booked"
+    assert client.get(path, headers=parent).json() == data
+    assert notices(request_backend, rid) == notifications
+
+
+@pytest.mark.parametrize("request_backend", ["mock"], indirect=True)
+@pytest.mark.parametrize("body", [body for _, body, _ in SCOPE_CASES])
+def test_a_mock_out_of_scope_inquiry_waits_for_review_without_sending(
+    client, parent, teacher, director, request_backend, monkeypatch, body
+):
+    monkeypatch.setattr(config, "settings", replace(config.settings, agent_design="a"))
     key = str(uuid4())
     response = _create(client, parent, client_request_id=key, type="inquiry", body="[TEST] " + body)
     assert response.status_code == 202 and response.json()["request"]["status"] == "received"
@@ -380,27 +423,41 @@ def test_out_of_scope_inquiry_waits_for_review_without_sending(client, parent, t
     assert not audit(request_backend, rid, "out_of_scope_answered")
     assert client.get("/api/v1/requests?answered_by=agent", headers=teacher).json()["total"] == 0
     cards = client.get("/api/v1/cards?size=100", headers=teacher).json()["items"]
-    mine = [c for c in cards if c["request_id"] == rid]
-    if request_backend == "mock":
-        assert mine == []
-        reports = client.get("/api/v1/cards?size=100", headers=director).json()["items"]
-        assert not any(c["request_id"] == rid for c in reports)
-        reviews = client.get("/api/v1/staff/reviews", headers=director).json()["items"]
-        report, = [r for r in reviews if r["target"]["source_id"] == rid]
-        assert report["kind"] == "director_report" and report["reason"].startswith("H7")
-        card_id = None
-    else:
-        card, = mine
-        assert (card["kind"], card["status"]) == ("reply_draft", "pending")
-        assert not reply_card(request_backend, rid)["draft"].get("text")
-        card_id = UUID(card["id"])
+    assert not any(c["request_id"] == rid for c in cards)
+    reports = client.get("/api/v1/cards?size=100", headers=director).json()["items"]
+    assert not any(c["request_id"] == rid for c in reports)
+    reviews = client.get("/api/v1/staff/reviews", headers=director).json()["items"]
+    report, = [r for r in reviews if r["target"]["source_id"] == rid]
+    assert report["kind"] == "director_report" and report["reason"].startswith("H7")
     notifications = notices(request_backend, rid)
     assert [(n["kind"], n["recipient_id"], n["card_id"]) for n in notifications] == [
-        ("new_card", seed.TEACHER, card_id)]
+        ("new_card", seed.TEACHER, None)]
     again = _create(client, parent, client_request_id=key, type="inquiry", body="[TEST] " + body)
     assert again.status_code == 200 and again.json()["request"]["status"] == "awaiting_review"
     assert client.get(path, headers=parent).json() == data
     assert notices(request_backend, rid) == notifications
+
+
+@pytest.mark.parametrize("request_backend", ["mock"], indirect=True)
+@pytest.mark.parametrize("design,next_design", [("legacy", "a"), ("a", "legacy")])
+def test_mock_uses_design_at_intake_after_switch(monkeypatch, design, next_design):
+    monkeypatch.setattr(config, "settings", replace(config.settings, agent_design=design))
+    with monkeypatch.context() as patch:
+        patch.setattr(store, "_run_mock_ai", lambda *_: None)
+        req, _ = store.create_request(store.get_user(seed.PARENT), client_request_id=str(uuid4()),
+                                      type="inquiry", body="[TEST] 원비 결제해 주세요.", child_id=seed.CHILD,
+                                      previous_request_id=None, trace_id="[TEST]")
+    monkeypatch.setattr(config, "settings", replace(config.settings, agent_design=next_design))
+    store._run_mock_ai(req, None)
+    assert req.status == ("awaiting_review" if design == "a" else "sent_or_booked")
+    assert [m.sender_type for m in store.messages_of(req.id)] == (["user"] if design == "a" else ["user", "agent"])
+
+    monkeypatch.setattr(store, "_mock_proposal", lambda _: {"intent": "notice"})
+    plain, _ = store.create_request(store.get_user(seed.PARENT), client_request_id=str(uuid4()),
+                                    type="inquiry", body="[TEST] 단순 전달", child_id=seed.CHILD,
+                                    previous_request_id=None, trace_id="[TEST]")
+    assert plain.status == "awaiting_review" and len(store.messages_of(plain.id)) == 1
+    assert [c.kind for c in store.cards_of(plain.id)] == (["reply_draft"] if next_design == "legacy" else [])
 
 
 @pytest.mark.parametrize("body,topic", [
@@ -453,19 +510,27 @@ def test_out_of_scope_inquiry_prioritizes_risk(client, parent, teacher, director
         (notice_kind, seed.TEACHER), (notice_kind, seed.DIRECTOR)}
 
 
-@pytest.mark.parametrize("other_teacher", [False, True])
-def test_consultation_waits_for_human_action_without_agent_notice(client, parent, teacher, request_backend, other_teacher):
+@pytest.mark.parametrize("request_backend,design,other_teacher", [
+    ("mock", "legacy", False), ("db", "legacy", False),
+    ("mock", "legacy", True), ("db", "legacy", True), ("mock", "a", True),
+], indirect=["request_backend"])
+def test_consultation_keeps_homeroom_slot_flow(
+    client, parent, teacher, request_backend, monkeypatch, design, other_teacher
+):
+    monkeypatch.setattr(config, "settings", replace(config.settings, agent_design=design))
     body = "[TEST] 옆 반 선생님과 상담하고 싶어요." if other_teacher else "[TEST] 상담을 부탁드려요."
     rid = _create(client, parent, type="consultation", body=body).json()["request"]["id"]
     path = f"/api/v1/requests/{rid}"
     data = client.get(path, headers=parent).json()
     assert data["consultation"]["booking"] is None
-    assert [(m["sender_type"], m["sender_role"]) for m in data["messages"]] == [("user", "parent")]
+    messages = [("user", "parent", body)]
+    if other_teacher and design == "legacy":
+        messages.append(("agent", None, "상담은 담임 선생님과 잡을 수 있어요."))
+    assert [(m["sender_type"], m["sender_role"], m["body"]) for m in data["messages"]] == messages
     assert not audit(request_backend, rid, "out_of_scope_answered")
     cards = client.get("/api/v1/cards?size=100", headers=teacher).json()["items"]
     cards = [c for c in cards if c["request_id"] == rid]
     assert len(cards) == 1 and cards[0]["assignee"]["id"] == str(seed.TEACHER)
-    # 다른 교사를 지목해도 자동 안내 없이 담임 후보 흐름 그대로예요(mock·DB 같음).
     assert data["request"]["status"] == "needs_info" and len(data["consultation"]["slots"]) == 3
     assert cards[0]["kind"] == "consult_slots"
     slot = data["consultation"]["slots"][0]["id"]

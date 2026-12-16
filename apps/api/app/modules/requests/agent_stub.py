@@ -6,6 +6,7 @@ from datetime import datetime
 from sqlalchemy import text
 
 from agents.graphs.answer import WRITE_FAILED, card_text
+from app.core.constants import OUT_OF_SCOPE_MESSAGES
 from app.core.request_id import active_trace_id
 from app.modules.cards import commands as cards
 from app.modules.orchestration import store
@@ -183,12 +184,16 @@ def run_request(request_id, prepared_answer=None, prepared_fields=None, *, graph
         save_fields(connection, req, fields, teacher)
         set_status(connection, req, "classified", action="classified", actor_type="agent", agent_name="supervisor")
         set_status(connection, req, "assigned", action="assigned", actor_type="agent", agent_name="supervisor")
-        # 권한 밖 문의는 자동 안내 없이 빈 회신을 사람에게 넘기고, 다른 교사 지목 상담은 담임 후보 흐름 그대로 가요.
-        if req["type"] == "inquiry" and direct_notice_kind(req["type"], req["body"], fields):
-            card = new_card(connection, req, "reply_draft", teacher)
-            set_status(connection, req, "awaiting_review", action="checked", card=card,
-                       actor_type="agent", agent_name="supervisor")
-            return card["id"]
+        notice = direct_notice_kind(req["type"], req["body"], fields)
+        if notice:
+            connection.execute(text("""
+                INSERT INTO request_messages (org_id,request_id,sender_type,body)
+                VALUES (:org,:request,'agent',:body)
+            """), {"org": req["org_id"], "request": request_id, "body": OUT_OF_SCOPE_MESSAGES[notice]})
+            if req["type"] == "inquiry":
+                set_status(connection, req, "sent_or_booked", action="out_of_scope_answered", kind=notice,
+                           actor_type="agent", agent_name="supervisor")
+                return
         high_risk = req["risk_level"] in ("urgent", "uncertain")
         # 판단 필요 이유(감독 AI 한 줄)는 마이그레이션 없이 카드 초안에 남겨 화면이 보여 준다.
         reason = {"risk_reason": fields["risk_reason"]} if fields.get("risk_reason") else {}

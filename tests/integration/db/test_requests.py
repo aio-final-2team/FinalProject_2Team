@@ -10,7 +10,7 @@ import pytest
 from fastapi import BackgroundTasks
 from sqlalchemy import text
 
-from app.core import users
+from app.core import config, users
 from app.core.schedule import KST
 from app.mock import seed
 from app.modules.requests import agent_stub, events, requests, runner, streams
@@ -73,8 +73,26 @@ def test_concurrent_same_key_creates_one_request_message_and_agent_run(db_client
     assert sum(e["action"] == "classified" for e in rows(seeded_db, "events", rid)) == 1
 
 
+@pytest.mark.parametrize("design", ["legacy", "a"])
+def test_out_of_scope_dispatch_uses_design_at_intake(seeded_db, monkeypatch, design):
+    from app.backend import RequestActions
+
+    monkeypatch.delenv("LLM_MODEL_SUPERVISOR", raising=False)
+    monkeypatch.setattr(config, "settings", replace(config.settings, agent_design=design))
+    tasks = BackgroundTasks()
+    req, _ = RequestActions().create(users.get_user(seed.PARENT), background_tasks=tasks,
+                                     client_request_id=str(uuid4()), type="inquiry", body="[TEST] 원비 결제해 주세요.",
+                                     child_id=seed.CHILD, previous_request_id=None, trace_id="[TEST]")
+    monkeypatch.setattr(config, "settings", replace(config.settings, agent_design="legacy" if design == "a" else "a"))
+    anyio.run(tasks)
+    agent_stub.run_request(req["id"])
+    assert rows(seeded_db, "requests", req["id"])[0]["status"] == ("escalated" if design == "a" else "sent_or_booked")
+    messages = rows(seeded_db, "request_messages", req["id"])
+    assert [m["sender_type"] for m in messages] == (["user"] if design == "a" else ["user", "agent"])
+
+
 @pytest.mark.parametrize("prepared", [False, True])
-def test_out_of_scope_model_leaves_one_empty_reply_after_duplicate_workers(seeded_db, monkeypatch, prepared):
+def test_out_of_scope_model_notice_skips_draft_and_duplicate_workers(seeded_db, monkeypatch, prepared):
     from app.modules.requests.supervisor import validate_proposal
 
     body = "[TEST] 대신 송금해 줄 수 있나요?"
@@ -87,7 +105,7 @@ def test_out_of_scope_model_leaves_one_empty_reply_after_duplicate_workers(seede
     monkeypatch.setattr(agent_stub, "classify_request", lambda *args: proposal)
 
     def no_draft(*args, **kwargs):
-        pytest.fail("[TEST] 범위 밖 문의에 자료·검사 AI나 공공 조회를 호출하면 안 돼요")
+        pytest.fail("[TEST] 고정 안내에 자료·검사 AI나 공공 조회를 호출하면 안 돼요")
 
     monkeypatch.setattr(agent_stub, "prefetch_public", no_draft)
     monkeypatch.setattr(agent_stub, "draft_outside_lock", no_draft)
@@ -95,19 +113,20 @@ def test_out_of_scope_model_leaves_one_empty_reply_after_duplicate_workers(seede
     with ThreadPoolExecutor(max_workers=2) as pool:
         list(pool.map(lambda _: agent_stub.run_request(req["id"], **args), range(2)))
     agent_stub.run_request(req["id"], **args)
-    assert rows(seeded_db, "requests", req["id"])[0]["status"] == "awaiting_review"
-    card, = rows(seeded_db, "cards", req["id"])
-    assert (card["kind"], card["assignee_id"], card["status"]) == ("reply_draft", seed.TEACHER, "pending")
-    assert not card["draft"].get("text") and card["check_result"] is None
-    message, = rows(seeded_db, "request_messages", req["id"])
-    assert (message["sender_type"], message["sender_id"], message["body"]) == ("user", seed.PARENT, body)
+    assert rows(seeded_db, "requests", req["id"])[0]["status"] == "sent_or_booked"
+    assert rows(seeded_db, "cards", req["id"]) == []
+    messages = rows(seeded_db, "request_messages", req["id"])
+    assert len(messages) == 2 and messages[-1]["sender_type"] == "agent" and messages[-1]["sender_id"] is None
+    assert messages[-1]["body"] == "유치온에서는 원비 결제를 하지 않아요. 원비는 원에서 안내한 기존 방법으로 문의해 주세요."
     history = rows(seeded_db, "events", req["id"])
-    assert [e["action"] for e in history] == ["created", "classified", "assigned", "created", "checked"]
-    notice, = rows(seeded_db, "notifications", req["id"])
-    assert (notice["kind"], notice["recipient_id"], notice["card_id"]) == ("new_card", seed.TEACHER, card["id"])
+    assert [e["action"] for e in history] == ["created", "classified", "assigned", "out_of_scope_answered"]
+    assert history[-1]["detail"]["kind"] == "payment"
+    notifications = rows(seeded_db, "notifications", req["id"])
+    assert len(notifications) == 1 and notifications[0]["kind"] == "sent_or_booked"
+    assert notifications[0]["recipient_id"] == seed.PARENT and notifications[0]["card_id"] is None
 
 
-def test_out_of_scope_review_failure_rolls_back_card_and_notification(seeded_db, monkeypatch):
+def test_out_of_scope_notice_state_failure_rolls_back_message_and_notification(seeded_db, monkeypatch):
     req, _ = requests.create(users.get_user(seed.PARENT), background_tasks=BackgroundTasks(),
                              client_request_id=str(uuid4()), type="inquiry", body="[TEST] 원비 결제해 주세요.",
                              child_id=seed.CHILD, previous_request_id=None, trace_id="scope-rollback")
@@ -115,23 +134,21 @@ def test_out_of_scope_review_failure_rolls_back_card_and_notification(seeded_db,
               for table in ("requests", "request_messages", "events", "notifications", "cards")}
     original = agent_stub.set_status
 
-    def fail_review(connection, req, status, **kwargs):
-        if kwargs["action"] == "checked":
+    def fail_notice(connection, req, status, **kwargs):
+        if kwargs["action"] == "out_of_scope_answered":
             original(connection, req, status, **kwargs)
-            raise RuntimeError("[TEST] 검토 상태·알림 저장 뒤 실패")
+            raise RuntimeError("[TEST] 안내 상태·알림 저장 뒤 실패")
         return original(connection, req, status, **kwargs)
 
     with monkeypatch.context() as patch:
-        patch.setattr(agent_stub, "set_status", fail_review)
+        patch.setattr(agent_stub, "set_status", fail_notice)
         with pytest.raises(RuntimeError, match=r"\[TEST\]"):
             agent_stub.run_request(req["id"])
     assert before == {table: rows(seeded_db, table, req["id"]) for table in before}
     agent_stub.run_request(req["id"])
-    assert rows(seeded_db, "requests", req["id"])[0]["status"] == "awaiting_review"
-    assert rows(seeded_db, "request_messages", req["id"]) == before["request_messages"]
-    card, = rows(seeded_db, "cards", req["id"])
-    notice, = rows(seeded_db, "notifications", req["id"])
-    assert (notice["kind"], notice["recipient_id"], notice["card_id"]) == ("new_card", seed.TEACHER, card["id"])
+    assert rows(seeded_db, "requests", req["id"])[0]["status"] == "sent_or_booked"
+    assert len(rows(seeded_db, "request_messages", req["id"])) == 2
+    assert len(rows(seeded_db, "notifications", req["id"])) == 1
 
 
 def test_concurrent_confirmation_keeps_one_timestamp_event_and_notice(db_client, parent, seeded_db):

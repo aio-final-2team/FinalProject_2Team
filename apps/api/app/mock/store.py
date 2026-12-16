@@ -12,9 +12,10 @@ from datetime import date, datetime, time, timedelta
 from typing import Any
 from uuid import UUID, uuid4
 
+from app.core import config
 from app.core.errors import ApiError
 from app.core.consents import require_complete
-from app.core.constants import CARE_REQUEST_TYPES
+from app.core.constants import CARE_REQUEST_TYPES, OUT_OF_SCOPE_MESSAGES
 from app.mock import seed
 from app.core.photos import profile_view
 from app.core.schedule import KST, due_at
@@ -105,6 +106,7 @@ class Request:
     updated_at: datetime = field(default_factory=lambda: now())
     closed_at: datetime | None = None
     intent: str | None = None  # 감독 AI의 알림/부탁 분류(0022). 투약·귀가는 접수 때 'ask'
+    started_design: str = field(default_factory=lambda: config.settings.agent_design)
 
 
 @dataclass
@@ -437,13 +439,21 @@ def _run_mock_ai(req: Request, trace_id: str | None) -> None:
     set_request_status(req, "assigned", action="assigned", actor_type="agent", agent_name="supervisor",
                        trace_id=trace_id)
     notice = direct_notice_kind(req.type, req.body, fields)
-    if notice:
-        from app.mock.agent_reviews import report_scope
-        report_scope(req, notice)
-    if req.type == "inquiry" and (notice or (req.intent == "notice" and req.risk_level == "normal")):
-        set_request_status(req, "awaiting_review", action="checked", actor_type="agent",
-                           agent_name="supervisor", trace_id=trace_id)
-        return
+    if req.started_design == "a":
+        if notice:
+            from app.mock.agent_reviews import report_scope
+            report_scope(req, notice)
+        if req.type == "inquiry" and (notice or (req.intent == "notice" and req.risk_level == "normal")):
+            set_request_status(req, "awaiting_review", action="checked", actor_type="agent",
+                               agent_name="supervisor", trace_id=trace_id)
+            return
+    elif notice:
+        _state.messages.append(Message(id=_state.next_int(), request_id=req.id, sender_type="agent",
+                                       sender_id=None, body=OUT_OF_SCOPE_MESSAGES[notice]))
+        if req.type == "inquiry":
+            set_request_status(req, "sent_or_booked", action="out_of_scope_answered", kind=notice,
+                               actor_type="agent", agent_name="supervisor", trace_id=trace_id)
+            return
     summary = req.body[:60]
     high_risk = req.risk_level in ("urgent", "uncertain")
     reason = {"risk_reason": fields["risk_reason"]} if fields.get("risk_reason") else {}
