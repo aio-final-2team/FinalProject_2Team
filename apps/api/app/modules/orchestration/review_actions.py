@@ -10,6 +10,7 @@ from app.core import scope, users
 from app.core.constants import CARE_REQUEST_TYPES
 from app.core.db import transaction
 from app.core.errors import ApiError
+from app.modules.consultations import preparation
 from app.modules.orchestration import store
 from app.modules.requests import commands, events
 
@@ -25,6 +26,17 @@ def visible(user, rooms, row):
     if row["kind"] == "director_report":
         return user.role == "director" and row["assignee_id"] in (None, user.id)
     return user.role == "director" or teacher
+
+
+def _current_target(conn, row):
+    if row["work_type"] != "consult_prep" or not row["child_id"]:
+        return True
+    try:
+        current = preparation._scope(conn, row["org_id"], UUID(row["source_id"]))
+    except (ApiError, PermissionError, LookupError, ValueError):
+        return False
+    return (current.teacher_id, current.classroom_id, current.child_id) == (
+        row["assignee_id"], row["classroom_id"], row["child_id"])
 
 
 def actions(user, row):
@@ -145,7 +157,8 @@ def listing(user, kind, classroom_id, page, size):
         """), dict(org=user.org_id, director=user.role == "director", rooms=rooms,
                    kind=kind, room=classroom_id)).mappings()
         candidates = [r for r in rows if visible(user, rooms, r)
-                      and not r["stale"] and (not r["card_id"] or r["holds"] or r["status"] == "on_hold")]
+                      and not r["stale"] and (not r["card_id"] or r["holds"] or r["status"] == "on_hold")
+                      and _current_target(conn, r)]
         history = _history(conn, user, [str(r["id"]) for r in candidates])
         # shortcut: 접수 주인에 여러 ID 조회가 생기면 원본별 단건 조회를 교체한다.
         requests = {}
@@ -166,7 +179,7 @@ def _one(conn, user, review_id, lock=False):
     if not row:
         raise ApiError(404, "NOT_FOUND")
     scope.classroom_in_scope(user, row["classroom_id"], connection=conn)
-    if not visible(user, (row["classroom_id"],), row):
+    if not visible(user, (row["classroom_id"],), row) or not _current_target(conn, row):
         raise ApiError(404, "NOT_FOUND")
     return dict(row)
 
