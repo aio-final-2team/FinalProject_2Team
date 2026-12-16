@@ -152,14 +152,14 @@ def cover_photos(conn, org_id, photo_ids, *, lock=False):
     if not photo_ids:
         return []
     sql = """SELECT id,org_id,classroom_id,taken_on,status,uploaded_by FROM class_photos
-             WHERE org_id=:org AND id=ANY(CAST(:ids AS uuid[])) AND status NOT IN ('removed','processing')
+             WHERE org_id=:org AND id=ANY(CAST(:ids AS uuid[])) AND status<>'removed'
              ORDER BY id"""
     photos = conn.execute(text(sql + (" FOR SHARE" if lock else "")),
                           dict(org=org_id, ids=list(photo_ids))).mappings().all()
     faces = face_metadata(conn, org_id, [p["id"] for p in photos])
     _, _, check = consent(conn, org_id)
     return [{k: p[k] for k in ("id", "org_id", "classroom_id", "taken_on", "status")}
-            for p in photos if not check(p, faces[p["id"]]).consent_missing]
+            for p in photos if p["status"] == "processing" or not check(p, faces[p["id"]]).consent_missing]
 
 
 def photo_results(conn: Connection, org_id: UUID, scope: Scope, photo_ids: tuple[UUID, ...]) -> list[dict]:
