@@ -1,6 +1,8 @@
 # Docker Compose 2.24.4 이상. 기존 서버의 80/443 앞단은 따로 유지해요.
 services:
   api:
+    cpus: 1.0
+    mem_limit: 1280m
     restart: unless-stopped
     environment:
       APP_ENV: production
@@ -23,6 +25,8 @@ services:
     restart: unless-stopped
 
   worker:
+    cpus: 2.0
+    mem_limit: 3072m
     restart: unless-stopped
     environment:
       APP_ENV: production
