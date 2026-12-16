@@ -199,15 +199,13 @@ def child_photos(conn: Connection, org_id: UUID, scope: Scope, day: date) -> lis
 def day_status(conn: Connection, org_id: UUID, scope: Scope, day: date) -> dict:
     rows = _results(conn, org_id, scope, day=day)
     processing = [p["created_at"] for p in rows if p["status"] == "processing"]
-    ready = [p["id"] for p in rows if p["status"] == "ready" and p["ai_allowed"] and not p["consent_missing"]]
     if config.settings.agent_design == "legacy":
-        # 기존 마감은 상태만 센다. 활동 제안에 넘길 사진 ID는 동의 검사를 유지한다.
-        ready_count = sum(p["status"] == "ready" for p in rows)
+        ready = [photo["id"] for photo in rows if photo["status"] == "ready"]
         blurry = sum(p["status"] == "blurry" for p in rows)
     else:
-        ready_count = len(ready)
+        ready = [p["id"] for p in rows if p["status"] == "ready" and p["ai_allowed"] and not p["consent_missing"]]
         blurry = sum(p["blurry"] for p in rows)
-    return dict(photo_count=len(rows), ready_count=ready_count, ready_photo_ids=ready,
+    return dict(photo_count=len(rows), ready_count=len(ready), ready_photo_ids=ready,
                 processing_count=len(processing), oldest_processing=min(processing, default=None),
                 blurry_count=blurry, publishable_count=sum(p["publishable"] for p in rows),
                 unknown_face_count=sum(p["unknown_face_count"] for p in rows),
