@@ -31,3 +31,25 @@ def test_call_limit_stops_before_model_creation(tmp_path, monkeypatch):
     cases = [{"ID": "x", "_input": "문의", "세트": "team_normal"}]
     with pytest.raises(jbb.CallLimit):
         jbb.run(cases, "수정 전", False, 0, tmp_path / "out.json")
+
+
+def test_two_phases_have_separate_30_call_limits_and_60_total(tmp_path, monkeypatch):
+    class FakeWriter:
+        def __init__(self, maximum):
+            self.maximum = maximum
+            self.calls = 0
+
+        def json(self, system, user):
+            assert self.calls < self.maximum
+            self.calls += 1
+            return {}
+
+    monkeypatch.setattr(jbb, "LimitedWriter", FakeWriter)
+    output = tmp_path / "out.json"
+    sample = lambda: [{"ID": "x", "_input": "운영시간", "세트": "team_normal"}]
+    first = jbb.run(sample(), "수정 전", False, 1, output)
+    second = jbb.run(sample(), "수정 후", False, 1, output)
+    assert first["run"]["calls"] == 1
+    assert second["run"]["calls"] == 2
+    with pytest.raises(jbb.CallLimit):
+        jbb.run(sample(), "수정 후", False, 1, output)

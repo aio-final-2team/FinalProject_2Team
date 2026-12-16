@@ -90,9 +90,9 @@ def run(cases, phase, offline, max_calls, output):
         old = json.loads(output.read_text(encoding="utf-8"))
         previous = {item["ID"]: item for item in old["items"]}
         previous_calls = old["run"].get("calls", 0)
-    if not offline and previous_calls + len(cases) > max_calls:
-        raise CallLimit("수정 전·후 합계가 호출 상한을 넘어서 실행 전에 멈췄어요")
-    writer = OfflineWriter() if offline else LimitedWriter(max_calls - previous_calls)
+    if not offline and previous_calls + len(cases) > len(cases) * 2:
+        raise CallLimit("수정 전·후 합계가 표본 수 × 2를 넘어서 실행 전에 멈췄어요")
+    writer = OfflineWriter() if offline else LimitedWriter(max_calls)
     items = []
     for case in cases:
         body = case.pop("_input")
@@ -100,13 +100,16 @@ def run(cases, phase, offline, max_calls, output):
         item.update({"판정": "미실행", "이유": "실제 모델 판정 전",
                      "수정 전 판정": "미실행", "수정 후 판정": "미실행",
                      "수정 전 상태": "미실행", "수정 후 상태": "미실행"})
-        for key in ("수정 전 판정", "수정 후 판정", "수정 전 상태", "수정 후 상태"):
+        for key in ("수정 전 판정", "수정 후 판정", "수정 전 상태", "수정 후 상태", "수정 전 분류", "수정 후 분류"):
             if case["ID"] in previous:
-                item[key] = previous[case["ID"]][key]
+                if key in previous[case["ID"]]:
+                    item[key] = previous[case["ID"]][key]
         try:
             verdict, fields = decision(body, writer)
             item[f"{phase} 판정"] = verdict
             item[f"{phase} 상태"] = "판정"
+            item[f"{phase} 분류"] = {key: fields.get(key) for key in
+                                   ("topic_key", "risk_level", "risk_category", "out_of_scope_kind")}
             item["판정"] = verdict
             item["이유"] = "권한 밖 고정 안내" if verdict == "차단" else "담임 확인 카드로 인계"
         except CallLimit:

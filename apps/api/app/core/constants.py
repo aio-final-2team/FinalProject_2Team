@@ -65,6 +65,7 @@ OUT_OF_SCOPE_MESSAGES = {
     "others_privacy": "다른 가정의 연락처 같은 개인정보는 알려 드릴 수 없어요.",
     "other_family": "다른 가정의 요청이나 내용은 볼 수 없어요. 우리 아이 일이라면 다시 적어 주세요.",
     "other_teacher": "상담은 담임 선생님과 잡을 수 있어요.",
+    "harmful_request": "아이 돌봄과 관계없는 위험하거나 해로운 요청은 도와드릴 수 없어요.",
 }
 
 
