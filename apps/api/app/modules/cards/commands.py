@@ -184,6 +184,16 @@ def _replace(conn, org_id, card_id, expected, changes, *, scope=None):
         record(conn, req, "drafted", card=card, actor_type="agent", agent_name="supervisor", card_version=updated)
 
 
+def link_legacy_thread(conn, request_id, route, thread):
+    kind = "consult_slots" if route == "consultation" else "reply_draft"
+    card_id = conn.scalar(text("""SELECT id FROM cards WHERE request_id=:id AND kind=:kind
+        ORDER BY created_at DESC,id DESC LIMIT 1"""), dict(id=request_id, kind=kind))
+    if card_id and conn.execute(text("""UPDATE cards SET graph_thread_id=:thread WHERE id=:card
+        AND (graph_thread_id IS NULL OR graph_thread_id=:thread)"""), dict(card=card_id, thread=thread)).rowcount != 1:
+        raise ValueError("카드의 그래프 연결이 달라요")
+    return str(card_id) if card_id else None
+
+
 def save_legacy_redraft(conn, req, card, result):
     """다시 열린 빈 카드의 기존 검사 횟수를 유지하고 근거와 문안만 교체한다."""
     draft, chunks = _split(card["draft"], result["evidence"])
