@@ -147,6 +147,18 @@ def _replace(conn, org_id, card_id, expected, changes):
     record(conn, req, "drafted", card=card, actor_type="agent", agent_name="supervisor", card_version=updated)
 
 
+def save_legacy_redraft(conn, req, card, result):
+    """다시 열린 빈 카드의 기존 검사 횟수를 유지하고 근거와 문안만 교체한다."""
+    draft, chunks = _split(card["draft"], result["evidence"])
+    saved = dict(conn.execute(text("""
+        UPDATE cards SET draft=CAST(:draft AS jsonb),check_result=CAST(:check AS jsonb),version=version+1,
+            updated_at=clock_timestamp() WHERE id=:id RETURNING *
+    """), dict(id=card["id"], draft=json.dumps(draft), check=json.dumps(result.get("check_result")))).mappings().one())
+    _evidence(conn, card["org_id"], card["id"], chunks)
+    record(conn, req, "drafted", card=saved, actor_type="agent", agent_name="document", redraft=True)
+    return saved
+
+
 def update_card(conn: Connection, org_id: UUID, card_id: UUID, version: int, changes: dict) -> None:
     if type(version) is not int or not isinstance(changes.get("draft"), dict) or changes.keys() - {
             "draft", "check_result", "check_attempts", "evidence"}:
