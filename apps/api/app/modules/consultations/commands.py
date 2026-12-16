@@ -156,12 +156,23 @@ def choose_slots(conn: Connection, org_id: UUID, card_id: UUID, slot_ids: list[i
 
 
 def mark_chosen(conn, org_id, card_id, slot_ids):
-    """legacy도 기존 권한·충돌 확인과 잠금 후 같은 선택 갱신을 쓴다."""
+    """A의 한 번의 선택은 같은 시각에 만료된다."""
     conn.execute(text("""
         UPDATE consultation_slots SET status=CASE WHEN id=ANY(:ids) THEN 'chosen_by_parent' ELSE 'proposed' END,
             chosen_at=CASE WHEN id=ANY(:ids) THEN statement_timestamp() END
         WHERE org_id=:org AND card_id=:card AND status IN ('proposed','chosen_by_parent')
     """), {"org": org_id, "card": card_id, "ids": slot_ids})
+
+
+def mark_legacy_chosen(conn, card_id, selected):
+    conn.execute(text("""
+        UPDATE consultation_slots SET status='proposed',chosen_at=NULL
+        WHERE card_id=:id AND status='chosen_by_parent'
+    """), {"id": card_id})
+    return [dict(conn.execute(text("""
+        UPDATE consultation_slots SET status='chosen_by_parent',chosen_at=clock_timestamp()
+        WHERE id=:id RETURNING id,status
+    """), {"id": row["id"]}).mappings().one()) for row in selected]
 
 
 def reset_expired(conn, org_id, card_id):

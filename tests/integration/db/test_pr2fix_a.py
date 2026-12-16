@@ -115,3 +115,18 @@ def test_legacy_conversation_uses_message_time_then_id(db_client, seeded_db):
         assert dialogue == f"보호자: [TEST] 앞선 시각\n보호자: {first['body']}"
         assert last_at == first["created_at"]
         assert redraft.conversation(conn, req, input_version=last_id)[0] == f"{first['body']}\n[TEST] 앞선 시각"
+
+
+def test_legacy_multiple_choices_have_individual_timestamps(db_client, seeded_db):
+    from tests.integration.db.test_cards import create
+
+    rid, cid = create(db_client, "consultation")
+    with seeded_db.connect() as conn:
+        ids = conn.scalars(text("SELECT id FROM consultation_slots WHERE card_id=:id ORDER BY rank LIMIT 2"),
+                           dict(id=cid)).all()
+    assert len(ids) == 2
+    result = db_client.post(f"{BASE}/requests/{rid}/slot-choices", headers=auth(seed.PARENT), json=dict(slot_ids=ids))
+    assert result.status_code == 200, result.text
+    with seeded_db.connect() as conn:
+        assert conn.scalar(text("SELECT count(DISTINCT chosen_at) FROM consultation_slots WHERE card_id=:id"),
+                           dict(id=cid)) == 2

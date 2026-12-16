@@ -210,9 +210,9 @@ def choices(user, request_id, body):
                     raise ApiError(409, "SLOT_TAKEN")
             if is_a:
                 schedule.choose_slots(connection, user.org_id, card["id"], body.slot_ids, user.id)
+                slots = [dict(id=row["id"], status="chosen_by_parent") for row in selected]
             else:
-                schedule.mark_chosen(connection, user.org_id, card["id"], body.slot_ids)
-            slots = [dict(id=row["id"], status="chosen_by_parent") for row in selected]
+                slots = schedule.mark_legacy_chosen(connection, card["id"], selected)
             commands.slots_chosen(connection, req, card, user.id)
         return {"slots": [dict(row) for row in slots], "request": {
             key: req[key] for key in ("id", "status", "parent_confirmed_at")}}
