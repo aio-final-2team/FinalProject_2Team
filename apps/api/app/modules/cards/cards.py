@@ -16,6 +16,7 @@ from app.core.request_rules import RECLASSIFY_TYPES
 from app.core.schedule import due_at
 from app.modules.cards import commands, ports
 from app.modules.consultations import commands as schedule
+from app.modules.consultations import preparation
 from app.modules.orchestration import store
 from app.modules.orchestration.interfaces import CardDraft, HoldCode
 from app.modules.requests import commands as intake
@@ -482,7 +483,7 @@ def book(user, card_id, body, background_tasks=None):
             # 배제 제약/교착으로 INSERT가 실패해도 재제안은 같은 바깥 트랜잭션에 남겨요.
             with connection.begin_nested():
                 if card["links"]:
-                    booking_id = schedule.book_slot(connection, user.org_id, req["id"], slot["id"], user.id)
+                    booking_id = preparation.book_slot(connection, user.org_id, req["id"], slot["id"], user.id)
                 else:
                     booking_id = book_slot(connection, slot, request_id=req["id"], confirmed_by=user.id)
                     schedule.finish_booking(connection, user.org_id, card_id, slot["id"])
