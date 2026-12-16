@@ -447,13 +447,26 @@ def _save_rows(connection, entry, payload, latest, rows, counts, metadata, trigg
                 items.append(supplies)
             else:
                 checks = [c for c in checks if c["item_key"] != "supplies"]
-        if hold:
-            checks.append(dict(id=str(uuid4()), item_key="supplies", kind="date_check",
-                               problem=hold.reason, sentence=entry["supplies"], request_id=None))
-        data = dict(content=row["content"], open_checks=checks, original=original)
-        draft = CardDraft("daily_note", "daily_note", data, UUID(row["child_id"]))
-        note_id = review.save_note(connection, entry["org_id"], entry["id"], entry["run_token"], draft)
-        saved = dict(id=note_id, org_id=entry["org_id"], status="needs_check" if checks else "draft")
+            if hold:
+                checks.append(dict(id=str(uuid4()), item_key="supplies", kind="date_check",
+                                   problem=hold.reason, sentence=entry["supplies"], request_id=None))
+            data = dict(content=row["content"], open_checks=checks, original=original)
+            draft = CardDraft("daily_note", "daily_note", data, UUID(row["child_id"]))
+            note_id = review.save_note(connection, entry["org_id"], entry["id"], entry["run_token"], draft)
+            saved = dict(id=note_id, org_id=entry["org_id"], status="needs_check" if checks else "draft")
+        else:
+            saved = connection.execute(text("""
+                INSERT INTO daily_notes (org_id,input_id,child_id,note_date,status,content,open_checks,ai_original)
+                VALUES (:org,:input,:child,:date,:status,CAST(:content AS jsonb),CAST(:checks AS jsonb),CAST(:original AS jsonb))
+                ON CONFLICT (child_id, note_date) DO UPDATE SET
+                    content=EXCLUDED.content, ai_original=EXCLUDED.ai_original,
+                    open_checks=EXCLUDED.open_checks, status=EXCLUDED.status
+                WHERE daily_notes.input_id=EXCLUDED.input_id AND daily_notes.status IN ('draft','needs_check')
+                RETURNING *
+            """), {"org": entry["org_id"], "input": input_id, "child": row["child_id"], "date": entry["note_date"],
+                   "status": "needs_check" if checks else "draft",
+                   "content": json.dumps(row["content"], default=str), "original": original,
+                   "checks": json.dumps(checks, default=str)}).mappings().one()
         counts["saved"] += 1
         counts["needs_check"] += int(saved["status"] == "needs_check")
         counts["draft_failed"] += int(any(c["kind"] == "draft_failed" for c in checks))
