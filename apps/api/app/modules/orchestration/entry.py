@@ -135,7 +135,7 @@ class _Superseded(Exception):
 
 
 class _Run:
-    """04는 분류 선점을 한 번 전달한다. 후속 배정에는 아직 살아 있는 항목 선점을 사용한다."""
+    """04가 처음엔 분류 선점을, 후속 배정엔 그 업무를 보고한 항목의 선점을 넘긴다."""
 
     def __init__(self, event, root, body, inputs):
         self.event, self.root, self.body, self.inputs = event, root, body, inputs
@@ -189,8 +189,7 @@ class _Run:
             raise _Superseded
         commands.save_classification(conn, org, rid, fields)
 
-    def register(self, conn, org, root, items):
-        parent = next(iter(self.claims.values()), root)
+    def register(self, conn, org, parent, items):
         keys = store.register_items(conn, org, parent, items)
         for key, item in zip(keys, items, strict=True):
             if fields := self.plan.get(item.seq):
