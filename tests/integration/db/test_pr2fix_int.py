@@ -1,6 +1,7 @@
 """[TEST] PR2 리뷰에서 막혔던 접수를 PR3의 실제 백그라운드 작업으로 처리한다."""
 
 from dataclasses import replace
+from datetime import datetime, timedelta
 from unittest.mock import Mock
 
 import anyio
@@ -11,8 +12,9 @@ from app.core import config, jobs
 from app.core.schedule import KST
 from app.mock import seed
 from app.modules.consultations import commands as schedule
-from app.modules.requests import commands
+from app.modules.requests import commands, runner
 from tests.integration.db.test_a_decisions import decide
+from tests.integration.db.test_a_intake import dispatches
 from tests.integration.db.test_a_reply import QUESTION, QUOTE, model
 from tests.integration.db.test_a_sources import EVENT, upload
 from tests.integration.db.test_cards import BASE, auth
@@ -87,3 +89,28 @@ def test_consult_slots_use_save_proposal(seeded_db, monkeypatch):
         """), dict(id=card["id"])).all()
     assert slots == [s["start"] for s in save.call_args.args[-1].payload["slots"]]
     assert 1 <= len(slots) <= 3 and all(start.astimezone(KST).date() == day for start in slots)
+
+
+def test_missing_card_requeues_only_a_dispatch(db_client, seeded_db, evidence, monkeypatch):
+    rid, delayed = queued(QUESTION)
+    with seeded_db.connect() as conn:
+        root, = dispatches(conn, rid)
+        assert root["status"] == "open"
+    monkeypatch.setattr(runner, "settings", replace(runner.settings, run_in="api"))
+    request_job = Mock(wraps=runner.run_request)
+    monkeypatch.setattr(runner, "run_request", request_job)
+    runner.sweep_missing_cards(datetime.now(KST) + timedelta(minutes=6))
+    # 같은 회차에 시드의 legacy 접수도 복구될 수 있다.
+    assert rid not in [call.args[0] for call in request_job.call_args_list]
+    card, = cards_of(seeded_db, rid)
+    with seeded_db.connect() as conn:
+        assert conn.scalars(text("""
+            SELECT detail->>'dispatch_id' FROM events WHERE request_id=:id AND action='agent_requeued'
+        """), dict(id=rid)).all() == [str(root["id"])]
+        assert conn.execute(text("""
+            SELECT d.input_version, d.status FROM agent_reviews r JOIN agent_dispatch d ON d.id=r.dispatch_id
+            WHERE r.card_id=:id
+        """), dict(id=card["id"])).one() == (root["input_version"], "done")
+    anyio.run(delayed)
+    assert [c["id"] for c in cards_of(seeded_db, rid)] == [card["id"]]
+    assert decide(db_client, card["id"]).status_code == 200
