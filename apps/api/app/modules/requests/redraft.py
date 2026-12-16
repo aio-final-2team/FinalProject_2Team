@@ -39,6 +39,30 @@ def conversation(connection, req, *, input_version=None):
     return "\n".join(lines), rows[-1]["created_at"] if rows else req["created_at"]
 
 
+def recheck_reply(conn, scope, result):
+    """검토와 공개 카드가 같은 검증 결과를 저장하도록 원문을 다시 읽는다."""
+    from agents.compare.holds import answer_gap
+    from agents.graphs import answer
+    from agents.graphs.role_tools import stopped
+    from app.modules.documents import reply_service
+
+    for index, draft in enumerate(result.cards):
+        if draft.kind != "reply_draft" or not (evidence := draft.payload.get("evidence")):
+            continue
+        try:
+            # shortcut: 관찰 조회에 잠금 옵션이 생기면 재검증부터 커밋까지 삭제도 막는다.
+            reply_service._verify(conn, scope, result.item.work_type, evidence)
+        except ValueError:
+            fallback = answer.fallback([], answer.MISQUOTED)
+            payload = dict(text="", evidence=[], no_evidence=True, conflict=False, check_result=fallback["check_result"])
+            if "previous_text" in draft.payload:
+                payload["previous_text"] = draft.payload["previous_text"]
+            empty = replace(draft, payload=payload)
+            drafts = result.cards[:index] + (empty,) + result.cards[index + 1:]
+            result = stopped(replace(result, cards=drafts), answer_gap(payload))
+    return result
+
+
 def redraft_request(request_id):
     try:
         _redraft(request_id)
