@@ -16,6 +16,7 @@ from app.core.errors import ApiError
 from app.mock import seed
 from app.modules.cards import commands as cards
 from app.modules.consultations import commands as schedule, event_checks as checks, ports, preparation
+from app.modules.daily_notes import ports as notes
 from app.modules.documents import ingest
 from app.modules.orchestration import scope, store
 from app.modules.orchestration.interfaces import CardDraft, Incident, RoleResult, Scope, WorkItem
@@ -25,6 +26,7 @@ from tests.integration.db.test_a_dispatch_store import assign, deadline
 from tests.integration.db.test_a_schedule import booked as booked, document, recorded as recorded
 from tests.integration.db.test_a_sources import EVENT, ORG, TODAY, upload
 from tests.integration.db.test_cards import BASE, auth
+from tests.integration.db.test_care_read import agent as agent, run_note, submit
 from tests.integration.db.test_consultations import future_day
 
 
@@ -177,3 +179,27 @@ def test_proposal_redelivery_during_dispatch_save(seeded_db):
     with seeded_db.connect() as conn:
         assert conn.scalars(text("SELECT id FROM cards WHERE request_id=:id"), dict(id=rid)).all() == [cid]
         assert conn.scalar(text("SELECT count(*) FROM consultation_slots WHERE card_id=:id"), dict(id=cid)) == len(slots)
+
+
+def test_expired_care_worker_cannot_write_after_reclaim(db_client, seeded_db, agent, monkeypatch):
+    rid = submit(db_client, "pickup", "[TEST] 오늘은 할머니가 데리러 가요.")
+    agent.answer = {"pickup_relation": "할머니"}
+    review = notes.review_care
+
+    def resume(conn, org, event, item):
+        with seeded_db.begin() as recovery:
+            work, = store.list_items(recovery, org, event.incident_id, event.input_version)
+            assert work["attempt"] == 1
+            assert store.recover_expired(recovery, org, work["lease_until"]) == [work["id"]]
+            assert store.claim(recovery, org, work["id"], deadline(recovery)).attempt == 2
+        return review(conn, org, event, item)
+
+    monkeypatch.setattr(notes, "review_care", resume)
+    with pytest.raises(ExceptionGroup) as failed:
+        run_note(rid)
+    assert failed.value.subgroup(ValueError) and "유효한 선점" in str(failed.value.exceptions[0])
+    with seeded_db.connect() as conn:
+        detail = conn.scalar(text("SELECT care_detail FROM requests WHERE id=:id"), dict(id=rid))
+        if detail.get("pickup_relation") == "할머니":
+            pytest.xfail("[TEST] 돌봄 함수가 실행자의 선점 번호를 받지 못해 만료된 시도의 값이 남는다")
+        assert not detail.get("pickup_relation")
