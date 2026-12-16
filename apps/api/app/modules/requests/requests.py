@@ -300,6 +300,8 @@ def detail(user, request_id):
 def listing(user, status, page, size, sort, answered_by=None, classroom_id=None, type=None):
     if user.role != "parent":
         return staff_listing(user, status, page, size, sort, answered_by, classroom_id, type)
+    from app.modules.orchestration import store
+
     with transaction() as connection:
         # 본인 요청의 만료를 먼저 반영한 뒤 상태·정렬·쪽 나누기를 적용해요.
         rows = connection.execute(text("""
@@ -314,7 +316,14 @@ def listing(user, status, page, size, sort, answered_by=None, classroom_id=None,
         for req in requests[(page-1)*size:page*size]:
             action = None
             if req["status"] == "needs_info":
-                action = "시간을 골라 주세요" if req["type"] == "consultation" else "정보를 더 알려 주세요"
+                choose = req["type"] == "consultation"
+                if choose and store.started_design(connection, "request", req["id"]) == "a":
+                    choose = connection.scalar(text("""
+                        SELECT EXISTS (SELECT FROM cards c JOIN consultation_slots s ON (s.org_id,s.card_id)=(c.org_id,c.id)
+                            WHERE c.org_id=:org AND c.request_id=:id AND c.kind='consult_slots'
+                              AND c.status IN ('pending','in_review','unassigned') AND s.status='proposed')
+                    """), dict(org=user.org_id, id=req["id"]))
+                action = "시간을 골라 주세요" if choose else "정보를 더 알려 주세요"
             if req["type"] == "complaint" and req["status"] == "sent_or_booked" and req["parent_confirmed_at"] is None:
                 action = "답변을 확인해 주세요"
             items.append({**{key: req[key] for key in ("id", "type", "title", "status", "updated_at")},

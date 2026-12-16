@@ -36,3 +36,15 @@ def test_dismiss_keeps_other_reply_actionable(db_client, seeded_db):
         assert conn.scalar(text("SELECT closed_at FROM requests WHERE id=:id"), dict(id=rid)) is None
         assert conn.scalars(text("SELECT body FROM request_messages WHERE request_id=:id ORDER BY id"),
                             dict(id=rid)).all() == ["[TEST] 문의", "[TEST] 답 1"]
+
+
+def test_parent_action_matches_consultation_card(db_client, seeded_db):
+    question, (cid,), _ = prepare(seeded_db, "consultation", question=True)
+    proposal, _, _ = prepare(seeded_db, "consultation")
+    assert decide(db_client, cid).json()["request"]["status"] == "needs_info"
+    parent = auth(seed.PARENT)
+    assert db_client.get(f"{BASE}/requests/{question}", headers=parent).json()["consultation"]["slots"] == []
+    listing = db_client.get(f"{BASE}/requests?status=needs_info", headers=parent).json()
+    actions = {row["id"]: row["next_action"] for row in listing["items"]}
+    assert actions[str(proposal)] == "시간을 골라 주세요"
+    assert actions[str(question)] == "정보를 더 알려 주세요"
