@@ -107,5 +107,5 @@ def review_care(conn: Connection, org_id: UUID, incident: Incident, item: WorkIt
         commands.update_care(conn, org_id, rid, version, changes)
         care_changed(conn, org_id, rid, "care_updated")
     label = "투약" if kind == "medication" else "귀가"
-    # shortcut: 감독의 검토 저장은 별도 트랜잭션이다. 20·22 연결 때 종료·새 글 뒤의 검토 노출을 재검사한다.
+    # shortcut: 감독의 검토 저장은 별도 트랜잭션이다. 종료 여부는 저장할 때, 새 글 여부는 20 연결 때 재검사한다.
     return RoleResult(item, needs_info=(f"{label} 요청을 돌봄 화면에서 확인해 주세요.",))

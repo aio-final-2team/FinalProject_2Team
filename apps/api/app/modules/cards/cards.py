@@ -16,6 +16,7 @@ from app.core.request_rules import RECLASSIFY_TYPES
 from app.core.schedule import due_at
 from app.modules.cards import commands, ports
 from app.modules.consultations import commands as schedule
+from app.modules.consultations import preparation
 from app.modules.orchestration import store
 from app.modules.orchestration.interfaces import CardDraft, HoldCode
 from app.modules.requests import commands as intake
@@ -118,7 +119,7 @@ def touch(connection, card, status=None):
         .one()
     )
 
-    if status in ("done", "rejected") and card["request_id"]:
+    if status in ("done", "rejected") and (card["request_id"] or card["subject_type"] == "daily_note_batch"):
         connection.execute(text("""
             UPDATE agent_reviews SET status=:status,version=version+1,updated_at=clock_timestamp()
             WHERE org_id=:org AND card_id=:id AND status<>:status
@@ -262,6 +263,17 @@ def _replacement(conn, req, card, draft, check):
     return replacement
 
 
+def _other_reply(connection, card):
+    """같은 입력에서 아직 결정하지 않은 다른 회신을 찾는다."""
+    return connection.execute(text("""
+        SELECT c.* FROM cards c JOIN agent_reviews r ON (r.org_id,r.card_id)=(c.org_id,c.id)
+        WHERE c.request_id=:request AND c.id<>:id AND c.kind='reply_draft'
+          AND c.status IN ('pending','in_review','unassigned')
+          AND r.input_version IN (SELECT input_version FROM agent_reviews WHERE org_id=:org AND card_id=:id)
+        ORDER BY c.id LIMIT 1
+    """), dict(request=card["request_id"], org=card["org_id"], id=card["id"])).mappings().first()
+
+
 def decide(user, card_id, body, background_tasks=None):
     with locked(user, card_id, decision=body.decision) as (connection, card, req):
         version(connection, card, body.version)
@@ -337,13 +349,7 @@ def decide(user, card_id, body, background_tasks=None):
             set_status(connection, req, "needs_info" if question else "sent_or_booked", action="sent", **actor)
             touch(connection, card, "done")
             if card["links"] and not question:
-                # 같은 입력의 다른 회신은 자신의 승인 전까지 받은함에 남긴다.
-                other = connection.execute(text("""
-                    SELECT c.* FROM cards c JOIN agent_reviews r ON (r.org_id,r.card_id)=(c.org_id,c.id)
-                    WHERE c.request_id=:request AND c.kind='reply_draft' AND c.status IN ('pending','in_review','unassigned')
-                      AND r.input_version IN (SELECT input_version FROM agent_reviews WHERE org_id=:org AND card_id=:id)
-                    ORDER BY c.id LIMIT 1
-                """), dict(request=req["id"], org=user.org_id, id=card_id)).mappings().first()
+                other = _other_reply(connection, card)
                 if other:
                     set_status(connection, req, "awaiting_review", action="returned", card=other)
         elif choice == "complete":
@@ -355,7 +361,7 @@ def decide(user, card_id, body, background_tasks=None):
             touch(connection, card, "on_hold")
         elif choice == "resume":
             card["hold_until"] = None
-            set_status(connection, req, "awaiting_review", action="resumed", **actor)
+            intake.resume(connection, req, **actor)
             touch(connection, card, "pending")
             req = _expire(connection, req)
         elif choice == "dismiss":
@@ -364,7 +370,7 @@ def decide(user, card_id, body, background_tasks=None):
             set_status(
                 connection,
                 req,
-                "rejected",
+                "awaiting_review" if card["links"] and _other_reply(connection, card) else "rejected",
                 action="dismissed",
                 reason_code=body.reason_code,
                 reason_text=body.reason_text,
@@ -482,7 +488,7 @@ def book(user, card_id, body, background_tasks=None):
             # 배제 제약/교착으로 INSERT가 실패해도 재제안은 같은 바깥 트랜잭션에 남겨요.
             with connection.begin_nested():
                 if card["links"]:
-                    booking_id = schedule.book_slot(connection, user.org_id, req["id"], slot["id"], user.id)
+                    booking_id = preparation.book_slot(connection, user.org_id, req["id"], slot["id"], user.id)
                 else:
                     booking_id = book_slot(connection, slot, request_id=req["id"], confirmed_by=user.id)
                     schedule.finish_booking(connection, user.org_id, card_id, slot["id"])
@@ -690,7 +696,10 @@ def reassign(user, card_id, body):
         if req and card["kind"] == "consult_slots" and not connection.scalar(text("""
             SELECT EXISTS (SELECT 1 FROM consultation_bookings WHERE request_id=:id AND status='confirmed')
         """), {"id": req["id"]}):
-            remaining, reset = schedule.reassign_slots(connection, user.org_id, card_id)
+            if card["links"]:
+                remaining, reset = schedule.reassign_slots(connection, user.org_id, card_id)
+            else:
+                remaining, reset = schedule.reassign_legacy_slots(connection, card)
             while remaining:
                 candidates = _refill(connection, req, card, count=min(remaining, 3))
                 if not candidates:
@@ -706,7 +715,7 @@ def reassign(user, card_id, body):
             actor_id=user.id,
             **{"from": str(previous) if previous else None, "to": str(target["id"]), "reason": body.reason},
         )
-        if reset:
+        if reset and not (held and card["links"]):
             set_status(connection, req, "needs_info", action="info_requested", card=card)
         return {"card": {"assignee": dict(target), "version": card["version"]}}
 

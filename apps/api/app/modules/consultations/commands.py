@@ -156,12 +156,30 @@ def choose_slots(conn: Connection, org_id: UUID, card_id: UUID, slot_ids: list[i
 
 
 def mark_chosen(conn, org_id, card_id, slot_ids):
-    """legacy도 기존 권한·충돌 확인과 잠금 후 같은 선택 갱신을 쓴다."""
+    """A의 한 번의 선택은 같은 시각에 만료된다."""
     conn.execute(text("""
         UPDATE consultation_slots SET status=CASE WHEN id=ANY(:ids) THEN 'chosen_by_parent' ELSE 'proposed' END,
             chosen_at=CASE WHEN id=ANY(:ids) THEN statement_timestamp() END
         WHERE org_id=:org AND card_id=:card AND status IN ('proposed','chosen_by_parent')
     """), {"org": org_id, "card": card_id, "ids": slot_ids})
+
+
+def mark_legacy_chosen(conn, card_id, selected):
+    conn.execute(text("""
+        UPDATE consultation_slots SET status='proposed',chosen_at=NULL
+        WHERE card_id=:id AND status='chosen_by_parent'
+    """), {"id": card_id})
+    return [dict(conn.execute(text("""
+        UPDATE consultation_slots SET status='chosen_by_parent',chosen_at=clock_timestamp()
+        WHERE id=:id RETURNING id,status
+    """), {"id": row["id"]}).mappings().one()) for row in selected]
+
+
+def has_choice(conn, org_id, card_id):
+    return conn.scalar(text("""
+        SELECT EXISTS (SELECT FROM consultation_slots
+                       WHERE org_id=:org AND card_id=:card AND status='chosen_by_parent')
+    """), dict(org=org_id, card=card_id))
 
 
 def reset_expired(conn, org_id, card_id):
@@ -178,6 +196,27 @@ def expire_slots(conn: Connection, org_id: UUID, card_id: UUID) -> None:
         reset_expired(conn, org_id, card_id)
 
 
+def reassign_legacy_slots(connection, card):
+    """기존 선택은 새 담당자의 바쁜 시간이나 확정 예약과 겹칠 때만 취소한다."""
+    slots = connection.execute(text("""
+        SELECT s.id,s.status,
+            (EXISTS (SELECT 1 FROM staff_busy_blocks b
+                WHERE b.org_id=s.org_id AND b.user_id=:teacher AND b.period && s.period)
+             OR EXISTS (SELECT 1 FROM consultation_bookings b
+                WHERE b.org_id=s.org_id AND b.status='confirmed'
+                  AND (b.teacher_id=:teacher OR b.room_id=s.room_id)
+                  AND tstzrange(lower(b.period),coalesce(b.expected_end_at,upper(b.period)),'[)') && s.period)
+            ) AS conflicts
+        FROM consultation_slots s WHERE s.card_id=:id AND s.status IN ('proposed','chosen_by_parent')
+    """), {"id": card["id"], "teacher": card["assignee_id"]}).mappings().all()
+    discarded = [s["id"] for s in slots if s["conflicts"]]
+    reset = any(s["conflicts"] and s["status"] == "chosen_by_parent" for s in slots)
+    connection.execute(text("UPDATE consultation_slots SET status='discarded' WHERE id=ANY(:ids)"),
+                       {"ids": discarded})
+    _transfer(connection, card, reset)
+    return (len(discarded), reset) if slots else (3, True)
+
+
 def reassign_slots(conn, org_id, card_id):
     """카드 주인이 담당자를 바꾼 뒤 재검사한다. 보충할 수와 보호자 재선택 여부를 돌려준다."""
     req, card = _locked(conn, org_id, card_id)
@@ -191,13 +230,17 @@ def reassign_slots(conn, org_id, card_id):
     reset = any(s["status"] == "chosen_by_parent" for s in bad)
     for row in bad:
         discard_slots(conn, org_id, card_id, slot_id=row["id"])
+    _transfer(conn, card, reset)
+    return (len(bad), reset) if current else (3, True)
+
+
+def _transfer(conn, card, reset):
     conn.execute(text("""
         UPDATE consultation_slots SET teacher_id=:teacher,
             status=CASE WHEN :reset THEN 'proposed' ELSE status END,
             chosen_at=CASE WHEN :reset THEN NULL ELSE chosen_at END
         WHERE org_id=:org AND card_id=:card AND status IN ('proposed','chosen_by_parent')
-    """), {"org": org_id, "card": card_id, "teacher": teacher, "reset": reset})
-    return (len(bad), reset) if current else (3, True)
+    """), {"org": card["org_id"], "card": card["id"], "teacher": card["assignee_id"], "reset": reset})
 
 
 def finish_booking(conn, org_id, card_id, slot_id):

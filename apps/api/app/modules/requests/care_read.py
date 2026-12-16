@@ -16,10 +16,10 @@ from sqlalchemy import text
 import agents.llm
 from agents.guardrails.sensitive import SENSITIVE, mask_sensitive
 from agents.llm import ModelError, OpenAIModel
+from app.core.care import care_view
 from app.core.constants import CARE_REQUEST_TYPES, MEDICATION_FIELDS
 from app.core.db import transaction
 from app.modules.orchestration import store
-from app.modules.requests import care, commands
 
 log = logging.getLogger(__name__)
 PROMPT = Path(agents.llm.__file__).resolve().parent / "prompts" / "care_read.md"
@@ -86,13 +86,12 @@ def read_care(request_id, model=None):
     if model is None and not os.getenv("LLM_MODEL_SUPERVISOR"):
         return False
     with transaction() as connection:
-        req = connection.execute(text("SELECT id,org_id,type,body,status,care_detail FROM requests WHERE id=:id"),
+        req = connection.execute(text("SELECT id,type,body,status,care_detail FROM requests WHERE id=:id"),
                                  {"id": request_id}).mappings().one_or_none()
         if req is None or req["type"] not in CARE_REQUEST_TYPES or req["status"] not in ("received", "assigned"):
             return False
         if store.started_design(connection, "request", request_id) != "legacy":
             return False
-        version = care.view(connection, req)["version"]
     fields = empty_fields(req["type"], req["care_detail"])
     if not fields:
         return False
@@ -105,26 +104,29 @@ def read_care(request_id, model=None):
         row = connection.execute(text("SELECT * FROM requests WHERE id=:id FOR NO KEY UPDATE"),
                                  {"id": request_id}).mappings().one_or_none()
         # 그새 지워졌거나(QA 초기화·탈퇴) 보호자가 고쳤거나 처리가 끝났으면 건드리지 않아요. 사람이 넣은 값이 먼저예요.
-        if (row is None or row["care_detail"] != req["care_detail"] or row["status"] not in ("received", "assigned")
-                or care.view(connection, row)["version"] != version):
+        if row is None or row["care_detail"] != req["care_detail"] or row["status"] not in ("received", "assigned"):
             return False
         # 못 채웠어도 읽었다는 표시(ai_read_fields)는 남겨요. 같은 글을 되풀이해 읽지 않아요.
         detail = {**row["care_detail"], **values, READ_MARK: sorted(values)}
-        commands.update_care(connection, req["org_id"], request_id, version, {"care_detail": detail})
+        connection.execute(text("""
+            UPDATE requests SET care_detail=CAST(:care AS jsonb),missing_fields=CAST(:missing AS jsonb) WHERE id=:id
+        """), {"id": request_id, "care": json.dumps(detail),
+               "missing": json.dumps(care_view([], row["type"], detail)["missing_fields"])})
     return bool(values)
 
 
 def sweep_unread_care(limit=5):
     """아직 읽지 않은 열린 투약·귀가 요청(시드·옛 화면으로 들어온 것, 읽기에 실패한 것)을 조금씩 읽어요."""
     with transaction() as connection:
-        rows = connection.execute(text("""
+        query = text("""
             SELECT r.id,r.type,r.care_detail FROM requests r
             WHERE r.type IN ('medication','pickup') AND r.status IN ('received','assigned')
               AND NOT (r.care_detail ? 'ai_read_fields')
-            ORDER BY r.created_at DESC LIMIT 50
-        """)).mappings().all()
-        # shortcut: 최근 50건에서 A를 제외한다. 배정 일괄 조회가 생기면 제한 전에 경로를 거른다.
-        unread = (row["id"] for row in rows if empty_fields(row["type"], row["care_detail"])
-                  and store.started_design(connection, "request", row["id"]) == "legacy")
-        pending = list(islice(unread, limit))
+            ORDER BY r.created_at DESC
+        """).execution_options(yield_per=50)
+        # shortcut: 배정 일괄 조회가 생기면 건별 시작 경로 확인을 대체한다.
+        with connection.execute(query) as rows:
+            legacy = (row for row in rows.mappings() if store.started_design(connection, "request", row["id"]) == "legacy")
+            unread = (row["id"] for row in islice(legacy, 50) if empty_fields(row["type"], row["care_detail"]))
+            pending = list(islice(unread, limit))
     return sum(1 for request_id in pending if read_care(request_id))

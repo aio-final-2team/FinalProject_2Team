@@ -69,6 +69,19 @@ def _rows(conn, org_id, scope, types, *, day=None, since=None):
     return [dict(row) for row in rows]
 
 
+def legacy_care_requests(conn, req, day):
+    from app.modules.requests.care import view
+
+    rows = conn.execute(text("""
+        SELECT r.id,r.org_id,r.type,r.body,r.status,r.care_detail FROM requests r
+        WHERE r.org_id=:org AND r.child_id=:child AND r.type IN ('medication','pickup')
+          AND (r.created_at AT TIME ZONE 'Asia/Seoul')::date=:day
+          AND EXISTS (SELECT 1 FROM child_guardians g WHERE (g.org_id,g.child_id,g.user_id)=(:org,:child,:parent))
+        ORDER BY r.created_at DESC,r.id LIMIT 5
+    """), dict(org=req["org_id"], child=req["child_id"], parent=req["requester_id"], day=day)).mappings().all()
+    return [(row, row["status"] == "rejected" and view(conn, row)["cancelled_by_parent"]) for row in rows]
+
+
 def care_requests(conn, org_id, scope, day):
     return _rows(conn, org_id, scope, CARE_REQUEST_TYPES, day=day)
 

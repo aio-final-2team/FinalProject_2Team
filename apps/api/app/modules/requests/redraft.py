@@ -23,13 +23,19 @@ def _reopened(card):
 
 def conversation(connection, req, *, input_version=None):
     """A의 근거 위치는 발신자 접두어 없이 해당 메시지까지 줄바꿈 하나로 이은 원문 기준이다."""
-    rows = commands.messages(connection, req["org_id"], req["id"])
     if input_version is not None:
+        rows = commands.messages(connection, req["org_id"], req["id"])
         rows = [r for r in rows if r["id"] <= input_version]
         if not rows or rows[-1]["id"] != input_version or rows[-1]["sender_role"] != "parent":
             raise ValueError("보호자의 입력 판이 아니에요")
         return "\n".join(r["body"] for r in rows), rows
-    lines = [f"{SPEAKERS.get(r['sender_role'], '안내')}: {r['body']}" for r in rows]
+    rows = connection.execute(text("""
+        SELECT m.sender_type,m.body,m.created_at,u.role FROM request_messages m
+        LEFT JOIN users u ON (u.id,u.org_id)=(m.sender_id,m.org_id)
+        WHERE m.org_id=:org AND m.request_id=:id ORDER BY m.created_at,m.id
+    """), {"org": req["org_id"], "id": req["id"]}).mappings().all()
+    lines = [f"{SPEAKERS.get(row['role'], '안내') if row['sender_type'] == 'user' else '안내'}: {row['body']}"
+             for row in rows]
     return "\n".join(lines), rows[-1]["created_at"] if rows else req["created_at"]
 
 

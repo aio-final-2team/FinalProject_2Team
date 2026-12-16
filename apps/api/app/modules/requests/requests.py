@@ -77,7 +77,7 @@ def _expire(connection, req):
             if card["kind"] == "director_report" and req["type"] == "consultation":
                 record(connection, req, "resumed", card=card, automatic=True)
             else:
-                set_status(connection, req, "awaiting_review", action="resumed", card=card, automatic=True)
+                commands.resume(connection, req, card=card, automatic=True)
         if req["status"] != "awaiting_review":
             continue
         if schedule.reset_expired(connection, req["org_id"], card["id"]):
@@ -173,7 +173,13 @@ def choices(user, request_id, body):
             SELECT * FROM consultation_slots WHERE card_id=:id AND status IN ('proposed','chosen_by_parent')
             ORDER BY round,rank FOR NO KEY UPDATE
         """), {"id": card["id"]}).mappings().all()
-        if body.none_fit:
+        # 접수 잠금 안에서 같은 카드의 직전 희망을 대조해 동시 재전송도 한 번만 반영한다.
+        if is_a and body.none_fit and body.preferred_times == connection.scalar(text("""
+            SELECT detail->>'preferred_times' FROM events
+            WHERE request_id=:id AND card_id=:card ORDER BY id DESC LIMIT 1
+        """), dict(id=request_id, card=card["id"])):
+            slots = [dict(id=row["id"], status=row["status"]) for row in slots]
+        elif body.none_fit:
             teacher = card["assignee_id"]
             if is_a:
                 candidates = _slot_candidates(connection, req, teacher, now, preference)
@@ -210,9 +216,9 @@ def choices(user, request_id, body):
                     raise ApiError(409, "SLOT_TAKEN")
             if is_a:
                 schedule.choose_slots(connection, user.org_id, card["id"], body.slot_ids, user.id)
+                slots = [dict(id=row["id"], status="chosen_by_parent") for row in selected]
             else:
-                schedule.mark_chosen(connection, user.org_id, card["id"], body.slot_ids)
-            slots = [dict(id=row["id"], status="chosen_by_parent") for row in selected]
+                slots = schedule.mark_legacy_chosen(connection, card["id"], selected)
             commands.slots_chosen(connection, req, card, user.id)
         return {"slots": [dict(row) for row in slots], "request": {
             key: req[key] for key in ("id", "status", "parent_confirmed_at")}}
@@ -294,6 +300,8 @@ def detail(user, request_id):
 def listing(user, status, page, size, sort, answered_by=None, classroom_id=None, type=None):
     if user.role != "parent":
         return staff_listing(user, status, page, size, sort, answered_by, classroom_id, type)
+    from app.modules.orchestration import store
+
     with transaction() as connection:
         # 본인 요청의 만료를 먼저 반영한 뒤 상태·정렬·쪽 나누기를 적용해요.
         rows = connection.execute(text("""
@@ -308,7 +316,14 @@ def listing(user, status, page, size, sort, answered_by=None, classroom_id=None,
         for req in requests[(page-1)*size:page*size]:
             action = None
             if req["status"] == "needs_info":
-                action = "시간을 골라 주세요" if req["type"] == "consultation" else "정보를 더 알려 주세요"
+                choose = req["type"] == "consultation"
+                if choose and store.started_design(connection, "request", req["id"]) == "a":
+                    choose = connection.scalar(text("""
+                        SELECT EXISTS (SELECT FROM cards c JOIN consultation_slots s ON (s.org_id,s.card_id)=(c.org_id,c.id)
+                            WHERE c.org_id=:org AND c.request_id=:id AND c.kind='consult_slots'
+                              AND c.status IN ('pending','in_review','unassigned') AND s.status='proposed')
+                    """), dict(org=user.org_id, id=req["id"]))
+                action = "시간을 골라 주세요" if choose else "정보를 더 알려 주세요"
             if req["type"] == "complaint" and req["status"] == "sent_or_booked" and req["parent_confirmed_at"] is None:
                 action = "답변을 확인해 주세요"
             items.append({**{key: req[key] for key in ("id", "type", "title", "status", "updated_at")},
@@ -385,7 +400,15 @@ def parent_message(connection, user, request_id, body):
     else:
         record(connection, req, "message_added", actor_type="user", actor_id=user.id, message_id=msg["id"])
     if is_a:
-        if req["type"] in ("inquiry", "complaint") and req["status"] == "sent_or_booked":
+        if req["type"] == "consultation" and req["status"] == "needs_info":
+            # 새 판의 제안이 도착하기 전에 이전 후보를 선택하거나 재제안할 수 없게 한다.
+            for cid in connection.scalars(text("""
+                SELECT id FROM cards WHERE request_id=:id AND kind='consult_slots'
+                  AND status IN ('pending','in_review','unassigned') ORDER BY id FOR NO KEY UPDATE
+            """), {"id": request_id}):
+                schedule.discard_slots(connection, user.org_id, cid)
+            set_status(connection, req, "received", action="returned", actor_type="user", actor_id=user.id)
+        elif req["type"] in ("inquiry", "complaint") and req["status"] == "sent_or_booked":
             set_status(connection, req, "received", action="returned", actor_type="user", actor_id=user.id)
         return msg, False
     if req["type"] in ("inquiry", "complaint") and (req["status"] == "sent_or_booked" or (

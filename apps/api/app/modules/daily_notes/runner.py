@@ -354,6 +354,12 @@ def run_daily_note_drafts(input_id):
                                          {"id": input_id}).scalar_one_or_none()
             if current != entry["run_token"]:
                 return
+            if is_a:
+                # 마지막 자료 조회부터 저장까지 관찰 삭제가 끼어들지 않게 한다.
+                connection.execute(text("""
+                    SELECT id FROM daily_records WHERE org_id=:org AND classroom_id=:room AND note_date=:day
+                      AND deleted_at IS NULL ORDER BY id FOR SHARE
+                """), dict(org=entry["org_id"], room=entry["classroom_id"], day=entry["note_date"]))
             latest = _payload(connection, entry)
             counts = {"saved": 0, "needs_check": 0, "draft_failed": 0}
             if is_a and any(inputs):
@@ -430,13 +436,19 @@ def _save_rows(connection, entry, payload, latest, rows, counts, metadata, trigg
         """), {"input": input_id, "child": row["child_id"]}).mappings().one_or_none()
         if previous is not None and (previous["status"] in ("ready", "sent") or row["child_id"] in edited):
             continue
+        child = input_children[row["child_id"]]
+        current = current_children.get(row["child_id"])
+        known = {r["request_id"]: r for r in child["requests"]}
+        if entry.get("target") and current and child["memo"] != current["memo"]:
+            # 지운 관찰이 원본이나 확인 문구에도 남지 않도록 이 아이만 공통 초안으로 돌린다.
+            row = failed_child(payload, current)
+            known = {}
         # c1 같은 writer 내부 ID는 저장 전에 바꾼다. 아이별 실패 확인에도 같은 규칙을 쓴다.
         checks = [{**check, "id": str(uuid4()), "request_id": check.get("request_id")}
                   for check in row["open_checks"]]
         # 모델이 읽은 뒤 접수·수정·취소된 요청도 최신 줄과 확인으로 맞춘다. AI 원본은 보존한다.
         original = json.dumps(row["content"], default=str)
-        known = {r["request_id"]: r for r in input_children[row["child_id"]]["requests"]}
-        for request in current_children.get(row["child_id"], {}).get("requests", []):
+        for request in current["requests"] if current else ():
             if request != known.get(request["request_id"]):
                 row["content"], checks = sync_request_note(row["content"], checks, request)
         if entry.get("target"):
@@ -447,13 +459,26 @@ def _save_rows(connection, entry, payload, latest, rows, counts, metadata, trigg
                 items.append(supplies)
             else:
                 checks = [c for c in checks if c["item_key"] != "supplies"]
-        if hold:
-            checks.append(dict(id=str(uuid4()), item_key="supplies", kind="date_check",
-                               problem=hold.reason, sentence=entry["supplies"], request_id=None))
-        data = dict(content=row["content"], open_checks=checks, original=original)
-        draft = CardDraft("daily_note", "daily_note", data, UUID(row["child_id"]))
-        note_id = review.save_note(connection, entry["org_id"], entry["id"], entry["run_token"], draft)
-        saved = dict(id=note_id, org_id=entry["org_id"], status="needs_check" if checks else "draft")
+            if hold:
+                checks.append(dict(id=str(uuid4()), item_key="supplies", kind="date_check",
+                                   problem=hold.reason, sentence=entry["supplies"], request_id=None))
+            data = dict(content=row["content"], open_checks=checks, original=original)
+            draft = CardDraft("daily_note", "daily_note", data, UUID(row["child_id"]))
+            note_id = review.save_note(connection, entry["org_id"], entry["id"], entry["run_token"], draft)
+            saved = dict(id=note_id, org_id=entry["org_id"], status="needs_check" if checks else "draft")
+        else:
+            saved = connection.execute(text("""
+                INSERT INTO daily_notes (org_id,input_id,child_id,note_date,status,content,open_checks,ai_original)
+                VALUES (:org,:input,:child,:date,:status,CAST(:content AS jsonb),CAST(:checks AS jsonb),CAST(:original AS jsonb))
+                ON CONFLICT (child_id, note_date) DO UPDATE SET
+                    content=EXCLUDED.content, ai_original=EXCLUDED.ai_original,
+                    open_checks=EXCLUDED.open_checks, status=EXCLUDED.status
+                WHERE daily_notes.input_id=EXCLUDED.input_id AND daily_notes.status IN ('draft','needs_check')
+                RETURNING *
+            """), {"org": entry["org_id"], "input": input_id, "child": row["child_id"], "date": entry["note_date"],
+                   "status": "needs_check" if checks else "draft",
+                   "content": json.dumps(row["content"], default=str), "original": original,
+                   "checks": json.dumps(checks, default=str)}).mappings().one()
         counts["saved"] += 1
         counts["needs_check"] += int(saved["status"] == "needs_check")
         counts["draft_failed"] += int(any(c["kind"] == "draft_failed" for c in checks))

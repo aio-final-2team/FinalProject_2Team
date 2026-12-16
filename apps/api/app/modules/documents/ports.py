@@ -17,6 +17,16 @@ def _chunks(conn, org_id, scope, types, **options):
     if org_id != scope.org_id or not scope.classroom_id:
         raise PermissionError("원 또는 적용 반을 확인해 주세요")
     try:
+        if scope.guardian_id is None:
+            from sqlalchemy import text
+            from app.core.scope import classroom_in_scope
+
+            actor = conn.execute(text("""
+                SELECT id,org_id,role FROM users WHERE org_id=:org AND id=:actor AND is_active
+            """), dict(org=org_id, actor=scope.actor_id)).one_or_none()
+            if actor is None:
+                raise PermissionError("현재 교직원을 확인할 수 없어요")
+            classroom_in_scope(actor, scope.classroom_id, connection=conn)
         return search.active_chunks(conn, org_id, types, scope.classroom_id, scope.today,
                                     guardian=scope.guardian_id, **options)
     except exc.TimeoutError:
@@ -101,7 +111,7 @@ def replace_evidence(conn: Connection, org_id: UUID, scope: Scope, work_type: Wo
     verified = verified_evidence(conn, org_id, scope, work_type, evidence)
     from app.modules.cards.commands import replace_evidence as replace
 
-    replace(conn, org_id, card_id, verified)
+    replace(conn, org_id, card_id, verified, scope=scope)
 
 
 # 알림장 담당이 문서 담당 안쪽을 직접 부르지 않게 여는 읽기 창구들이에요.

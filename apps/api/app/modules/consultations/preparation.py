@@ -1,5 +1,6 @@
 """상담 사건은 예약 또는 녹취 UUID로 한 번만 등록한다. 상세 메모는 담임이 열 때 조립한다."""
 
+from dataclasses import replace
 from uuid import UUID
 
 from sqlalchemy import text
@@ -28,6 +29,11 @@ def _scope(conn, org, booking_id):
     if req["type"] != "consultation" or not req["child_id"]:
         raise PermissionError("상담 대상이 없어요")
     return build_scope(conn, org, teacher, classroom_id=req["classroom_id"], child_id=req["child_id"])
+
+
+def _same_target(conn, org, booking_id, scope):
+    # 현재 담당 권한은 다시 검사하고, 사건의 기준일만 유지한다.
+    return replace(_scope(conn, org, booking_id), today=scope.today) == scope
 
 
 def enqueue(conn, org_id, booking_id, *, note_id=None):
@@ -70,7 +76,7 @@ def consult_prep(incident: Incident, item: WorkItem) -> RoleResult:
     _check(incident, item, "consult_prep")
     with transaction() as conn:
         scope = incident.scope
-        if _scope(conn, incident.org_id, incident.source_id) != scope:
+        if not _same_target(conn, incident.org_id, incident.source_id, scope):
             raise PermissionError("예약 대상이 달라요")
         memo = _memo(conn, incident.org_id, scope, incident.source_id)
     summary = f"상담 준비 · 이전 확정 기록 {len(memo['summaries'])}건 · 오늘 관찰 {len(memo['observations'])}건"
@@ -83,13 +89,13 @@ def summarize_consultation(incident: Incident, item: WorkItem) -> RoleResult:
     with transaction() as conn:
         note = notes.recording(conn, org, key, scope.teacher_id)
         booking = note["booking_id"]
-        if _scope(conn, org, booking) != scope:
+        if not _same_target(conn, org, booking, scope):
             raise PermissionError("녹취 대상이 달라요")
     if note["status"] == "pending":
         try:
             draft = consultation_notes.analyze(note, check_injection=True)
             with transaction() as conn:
-                if _scope(conn, org, booking) != scope:
+                if not _same_target(conn, org, booking, scope):
                     raise PermissionError("담임이 바뀌었어요")
                 save_summary(conn, org, booking, dict(draft, id=key, created_by=scope.teacher_id))
         except Exception as exc:

@@ -98,13 +98,18 @@ def save_card(conn: Connection, org_id: UUID, dispatch_id: UUID, draft: CardDraf
         return card["id"]
 
 
-def _replace(conn, org_id, card_id, expected, changes):
+def _replace(conn, org_id, card_id, expected, changes, *, scope=None):
     from app.modules.cards.cards import version
     from app.modules.requests.redraft import _reopened
 
     initial = get_card(conn, org_id, card_id)
     req = ports.request(conn, org_id, initial["request_id"], lock=True) if initial["request_id"] else None
     card = get_card(conn, org_id, card_id, lock=True)
+    if scope is not None and (
+        not req or card["request_id"] != req["id"]
+        or (req["org_id"], req["classroom_id"], req["child_id"]) != (scope.org_id, scope.classroom_id, scope.child_id)
+    ):
+        raise PermissionError("조회한 원·반·아이와 카드의 접수가 달라요")
     if expected is not None:
         version(conn, card, expected, approval=False)
     args = dict(org=org_id, id=card_id, version=card["version"])
@@ -147,6 +152,18 @@ def _replace(conn, org_id, card_id, expected, changes):
     record(conn, req, "drafted", card=card, actor_type="agent", agent_name="supervisor", card_version=updated)
 
 
+def save_legacy_redraft(conn, req, card, result):
+    """다시 열린 빈 카드의 기존 검사 횟수를 유지하고 근거와 문안만 교체한다."""
+    draft, chunks = _split(card["draft"], result["evidence"])
+    saved = dict(conn.execute(text("""
+        UPDATE cards SET draft=CAST(:draft AS jsonb),check_result=CAST(:check AS jsonb),version=version+1,
+            updated_at=clock_timestamp() WHERE id=:id RETURNING *
+    """), dict(id=card["id"], draft=json.dumps(draft), check=json.dumps(result.get("check_result")))).mappings().one())
+    _evidence(conn, card["org_id"], card["id"], chunks)
+    record(conn, req, "drafted", card=saved, actor_type="agent", agent_name="document", redraft=True)
+    return saved
+
+
 def update_card(conn: Connection, org_id: UUID, card_id: UUID, version: int, changes: dict) -> None:
     if type(version) is not int or not isinstance(changes.get("draft"), dict) or changes.keys() - {
             "draft", "check_result", "check_attempts", "evidence"}:
@@ -155,9 +172,9 @@ def update_card(conn: Connection, org_id: UUID, card_id: UUID, version: int, cha
         _replace(conn, org_id, card_id, version, changes)
 
 
-def replace_evidence(conn: Connection, org_id: UUID, card_id: UUID, evidence: list[dict]) -> None:
+def replace_evidence(conn: Connection, org_id: UUID, card_id: UUID, evidence: list[dict], *, scope=None) -> None:
     with conn.begin_nested():
-        _replace(conn, org_id, card_id, None, {"evidence": evidence})
+        _replace(conn, org_id, card_id, None, {"evidence": evidence}, scope=scope)
 
 
 def save_approval(conn: Connection, org_id: UUID, card_id: UUID, version: int, actor_id: UUID,

@@ -11,10 +11,12 @@ from sqlalchemy import text
 from sqlalchemy.engine import Connection
 
 from agents.photos.quality import BLUR_THRESHOLD
-from app.core import class_photos as rules, consents
+from app.core import class_photos as rules, config, consents, users
 from app.core.constants import CONSENT_VERSION
 from app.core.errors import ApiError
+from app.modules.orchestration import store
 from app.modules.orchestration.interfaces import Incident, RoleResult, Scope, WorkItem
+from app.modules.orchestration.scope import build_scope
 from app.modules.photos import review
 from app.modules.photos.review import review_photos as review_photos
 
@@ -48,19 +50,21 @@ def consent(conn, org_id):
     """), dict(org=org_id, version=CONSENT_VERSION)):
         agreed[uid][item] = at
     staff = {uid for uid, items in agreed.items() if consents.view("teacher", items)["complete"]}
-    guardians = {uid for uid, items in agreed.items() if {"ai_processing", "child_info"} <= items.keys()}
+    guardians = {uid for uid, items in agreed.items() if {"ai_processing", "child_info", "child_face"} <= items.keys()}
     ai = {cid for cid, c in children.items()
           if consents.child_view(cid, c["display_name"], c["guardian_ids"], guardians)["complete"]}
 
-    def check(photo, faces=None):
+    def check(photo, faces=None, *, for_family=False):
         # 탐지 전에는 얼굴을 모르므로 반의 보호자 연결을 기준으로 먼저 검사한다.
         if faces is None:
             tagged = {cid for cid, c in children.items()
                       if c["classroom_id"] == photo["classroom_id"] and c["guardian_ids"]}
         else:
             tagged = {f["child_id"] for f in faces if f["child_id"]}
-        missing = faces is not None and (any(rules.erased(f) for f in faces)
-                                         or any(not rules.eligible(cid, photo, children, consented) for cid in tagged))
+        missing = faces is not None and (any(rules.erased(f) for f in faces) or not tagged <= consented)
+        if faces is not None and not missing and any(not rules.eligible(cid, photo, children, ai) for cid in tagged):
+            # 기존 가정 공개는 동의 철회와 반 이동을 구별한다.
+            missing = not for_family or store.started_design(conn, "photo", photo["id"]) == "a"
         allowed = photo["uploaded_by"] in staff and tagged <= ai
         return Permission(allowed, missing)
 
@@ -106,9 +110,15 @@ def _save(conn, photo, children, consented, score, faces):
     review.finish(conn, photo, photo["uploaded_by"])
 
 
-def _results(conn, org_id, scope, *, day=None, ids=None):
-    if scope.org_id != org_id or scope.guardian_id:
+def _check_scope(conn, org_id, scope):
+    actor = users.get_user(scope.actor_id)
+    if scope.org_id != org_id or scope.guardian_id or not actor or actor.role not in ("teacher", "director"):
         raise PermissionError("같은 원 교직원 전용")
+    build_scope(conn, org_id, actor, classroom_id=scope.classroom_id, child_id=scope.child_id)
+
+
+def _results(conn, org_id, scope, *, day=None, ids=None):
+    _check_scope(conn, org_id, scope)
     photos = conn.execute(text("""
         SELECT id,classroom_id,taken_on,uploaded_by,status,created_at,blur_score FROM class_photos
         WHERE org_id=:org AND classroom_id=:room AND status<>'removed'
@@ -161,7 +171,7 @@ def cover_photos(conn, org_id, photo_ids, *, lock=False, processing=True):
     _, _, check = consent(conn, org_id)
     return [{k: p[k] for k in ("id", "org_id", "classroom_id", "taken_on", "status")}
             for p in photos if (processing if p["status"] == "processing"
-                                else not check(p, faces[p["id"]]).consent_missing)]
+                                else not check(p, faces[p["id"]], for_family=True).consent_missing)]
 
 
 def photo_results(conn: Connection, org_id: UUID, scope: Scope, photo_ids: tuple[UUID, ...]) -> list[dict]:
@@ -182,9 +192,13 @@ def day_status(conn: Connection, org_id: UUID, scope: Scope, day: date) -> dict:
     rows = _results(conn, org_id, scope, day=day)
     processing = [p["created_at"] for p in rows if p["status"] == "processing"]
     ready = [p["id"] for p in rows if p["status"] == "ready" and p["ai_allowed"] and not p["consent_missing"]]
+    if config.settings.agent_design == "legacy":
+        blurry = sum(p["status"] == "blurry" for p in rows)
+    else:
+        blurry = sum(p["blurry"] for p in rows)
     return dict(photo_count=len(rows), ready_count=len(ready), ready_photo_ids=ready,
                 processing_count=len(processing), oldest_processing=min(processing, default=None),
-                blurry_count=sum(p["blurry"] for p in rows), publishable_count=sum(p["publishable"] for p in rows),
+                blurry_count=blurry, publishable_count=sum(p["publishable"] for p in rows),
                 unknown_face_count=sum(p["unknown_face_count"] for p in rows),
                 ambiguous_face_count=sum(p["ambiguous_face_count"] for p in rows))
 
@@ -217,4 +231,5 @@ class PhotoTools:
             return review_photos(conn, org_id, incident, item)
         if pending[:3] != (conn, org_id, incident.scope):
             raise PermissionError("조회한 사진의 범위가 달라요.")
+        _check_scope(conn, org_id, incident.scope)
         return review.draft(org_id, incident, item, pending[3])

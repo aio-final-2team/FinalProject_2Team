@@ -184,7 +184,9 @@ def draft_answer(incident: Incident, item: WorkItem, sources: list[dict]) -> Rol
         req.update(body=body, type=job)
         candidates = _candidates(conn, scope, req, sources)
 
-    result = writing.write_answer(body, candidates, _Model("DOCUMENT"), _Model("CHECKER"),
+    from agents.guardrails.sensitive import mask_nested
+
+    result = writing.write_answer(body, mask_nested(candidates), _Model("DOCUMENT"), _Model("CHECKER"),
                                   **answer.references(req), today=answer.asked_on(req),
                                   who=answer.request_who(req), reply_card=True)
     with transaction() as conn:
@@ -238,10 +240,7 @@ def replace_reopened(conn, req, expected, result):
         return None
     draft.pop("law_unchecked", None)
     draft.update(text=reply, no_evidence=result["no_evidence"], conflict=result["conflict"])
-    org, cid = card["org_id"], card["id"]
-    cards.update_card(conn, org, cid, card["version"],
-                      dict(draft=draft, evidence=result["evidence"], check_result=result.get("check_result")))
-    return cards.get_card(conn, org, cid)
+    return cards.save_legacy_redraft(conn, req, card, result)
 
 
 def fill_late_draft(conn, incident, claim, card_id, version, draft):

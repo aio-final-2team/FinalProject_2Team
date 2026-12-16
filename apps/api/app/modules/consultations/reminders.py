@@ -90,24 +90,17 @@ def alternatives(connection, booking, until, now):
 
 
 def _recipient(connection, booking):
-    """슬롯이 있는 예약은 원 카드와 접수가 같은지 확인한다. 시드에는 슬롯 없는 예약도 있다."""
+    """기존 예약은 접수를 기준으로 알리고 A 예약만 슬롯 카드 연결을 확인한다."""
+    from app.modules.cards.ports import get_card
+    from app.modules.orchestration.store import started_design
+    from app.modules.requests.ports import get_request
+
     org, rid = booking["org_id"], booking["request_id"]
-    try:
-        from app.modules.requests.ports import get_request
-    except ModuleNotFoundError as exc:
-        if exc.name != "app.modules.requests.ports":
-            raise
-        # shortcut: 08이 없는 legacy 단독 브랜치, 08 통합 후 이 조회를 제거한다.
-        req = connection.execute(text("""
-            SELECT type,status,requester_id FROM requests WHERE org_id=:org AND id=:id
-        """), {"org": org, "id": rid}).mappings().one()
-    else:
-        req = get_request(connection, org, rid)
-        if booking["card_id"]:
-            from app.modules.cards.ports import get_card
-            card = get_card(connection, org, booking["card_id"])
-            if card["request_id"] != rid or card["kind"] != "consult_slots":
-                return None
+    req = get_request(connection, org, rid)
+    if booking["card_id"] and started_design(connection, "request", rid) == "a":
+        card = get_card(connection, org, booking["card_id"])
+        if card["request_id"] != rid or card["kind"] != "consult_slots":
+            return None
     if req["type"] == "consultation" and req["status"] == "sent_or_booked":
         return req["requester_id"]
 

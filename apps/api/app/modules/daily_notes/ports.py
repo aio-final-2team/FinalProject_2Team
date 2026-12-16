@@ -69,8 +69,6 @@ def daily_notes(conn: Connection, org_id: UUID, scope: Scope, day: date) -> list
 
 
 def care(conn: Connection, org_id: UUID, scope: Scope, day: date) -> list[dict]:
-    from app.modules.documents.answer import CARE_TITLES
-
     target = _target(conn, org_id, scope, day)
     chunks = []
     for row in reversed(requests.care_requests(conn, org_id, scope, day)[-5:]):
@@ -78,8 +76,61 @@ def care(conn: Connection, org_id: UUID, scope: Scope, day: date) -> list[dict]:
         if not quote:
             continue
         state = care_view(row["care_history"], kind, row["care_detail"])
-        status = parent_label(row["status"], kind, None, cancelled_by_parent=state["cancelled_by_parent"])
-        chunks.append(dict(chunk_id=None, source="care_request", request_id=str(row["id"]), request_date=str(day),
-                           title=f"{day.month}월 {day.day}일 {CARE_TITLES[kind]}", quote=quote,
-                           content=f"{quote} (처리: {status})", score=1.0))
+        chunks.append(_care_chunk(row, day, quote, state["cancelled_by_parent"]))
     return _masked(conn, target, chunks)
+
+
+def _care_chunk(row, day, quote, cancelled):
+    from app.modules.documents.answer import CARE_TITLES
+
+    kind = row["type"]
+    status = parent_label(row["status"], kind, None, cancelled_by_parent=cancelled)
+    return dict(chunk_id=None, source="care_request", request_id=str(row["id"]), request_date=str(day),
+                title=f"{day.month}월 {day.day}일 {CARE_TITLES[kind]}", quote=quote,
+                content=f"{quote} (처리: {status})", score=1.0)
+
+
+def legacy_care(conn, req, days):
+    from app.modules.documents.ports import other_child_names
+
+    day, = days
+    rows = requests.legacy_care_requests(conn, req, day)
+    others = other_child_names(conn, req) if rows else []
+    chunks = []
+    for row, cancelled in rows:
+        quote = mask_sensitive(mask_child_names(row["body"] or "", others)).strip()
+        if quote and not suspicious_chunk(quote):
+            chunks.append(_care_chunk(row, day, quote, cancelled))
+    return chunks
+
+
+def legacy_records(connection, req, days):
+    from app.modules.documents.ports import other_child_names
+
+    rows = connection.execute(text("""
+        SELECT id,note_date,body FROM (
+            SELECT r.id,r.note_date,r.body,r.created_at,
+                   row_number() OVER (PARTITION BY r.note_date ORDER BY r.created_at DESC,r.id) AS n
+            FROM daily_records r
+            WHERE r.org_id=:org AND r.child_id=:child AND r.deleted_at IS NULL
+              AND r.note_date=ANY(CAST(:days AS date[]))
+              AND EXISTS (SELECT 1 FROM child_guardians g WHERE (g.org_id,g.child_id,g.user_id)=(:org,:child,:parent))
+        ) picked WHERE n<=3 ORDER BY note_date DESC,created_at DESC,id
+    """), {"org": req["org_id"], "child": req["child_id"], "parent": req["requester_id"],
+           "days": sorted(days)}).mappings().all()
+    others = other_child_names(connection, req) if rows else []
+    return [chunk for row in rows
+            if (chunk := record_chunk(row["id"], row["note_date"], mask_child_names(row["body"], others)))]
+
+
+def legacy_notes(conn, req, days):
+    if not days:
+        return []
+    target = dict(org=req["org_id"], child=req["child_id"], parent=req["requester_id"], since=days[-1], today=days[0])
+    rows = conn.execute(text("""
+        SELECT n.id,n.note_date,n.content FROM daily_notes n
+        WHERE n.org_id=:org AND n.child_id=:child AND n.status='sent' AND n.note_date BETWEEN :since AND :today
+          AND EXISTS (SELECT 1 FROM child_guardians g WHERE (g.org_id,g.child_id,g.user_id)=(:org,:child,:parent))
+        ORDER BY n.note_date DESC,n.id LIMIT 3
+    """), target)
+    return _masked(conn, target, [note_chunk(r.id, r.note_date, r.content) for r in rows])

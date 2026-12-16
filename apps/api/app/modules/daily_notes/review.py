@@ -72,6 +72,18 @@ def batch(conn, input_id):
     return card
 
 
+def release_supplies(conn, user, input_id):
+    version = run_state(conn, input_id)["input_version"]
+    holds = conn.scalars(text("""
+        SELECT h.id FROM agent_dispatch d JOIN agent_holds h ON (h.org_id,h.dispatch_id)=(d.org_id,d.id)
+        WHERE d.org_id=:org AND d.incident_id=:input AND d.input_version=:version
+          AND d.source_kind='daily_note' AND d.work_type='daily_note'
+          AND h.code IN (:date, :gap) AND h.released_at IS NULL ORDER BY d.id,h.id
+    """), dict(org=user.org_id, input=input_id, version=version, date=HoldCode.DATE_CONFLICT, gap=HoldCode.ANSWER_GAP))
+    for hold_id in holds:
+        store.release_hold(conn, user.org_id, hold_id, user.id)
+
+
 def update_batch(conn, card, **fields):
     draft = {**card["draft"], **fields}
     commands.update_card(conn, card["org_id"], card["id"], card["version"], {"draft": draft})
@@ -130,7 +142,7 @@ def save_note(conn: Connection, org_id: UUID, input_id: UUID, run_token: str, dr
         WHERE i.org_id=:org AND i.id=:input AND i.xmin::text=:token AND i.draft_status='running' AND c.id=:child
         FOR UPDATE OF i
         ON CONFLICT (child_id,note_date) DO UPDATE SET content=EXCLUDED.content,ai_original=EXCLUDED.ai_original,
-            open_checks=EXCLUDED.open_checks,status=EXCLUDED.status
+            open_checks=EXCLUDED.open_checks,status=EXCLUDED.status,version=daily_notes.version+1
         WHERE daily_notes.input_id=EXCLUDED.input_id AND daily_notes.status IN ('draft','needs_check')
           AND NOT EXISTS (SELECT FROM events WHERE daily_note_id=daily_notes.id AND action='daily_note_edited')
         RETURNING id
