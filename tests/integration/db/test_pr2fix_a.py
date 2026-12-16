@@ -48,3 +48,32 @@ def test_legacy_redraft_keeps_attempts_and_document_event(db_client, seeded_db):
         assert (saved["check_attempts"], event.agent_name, event.detail.get("redraft")) == (2, "document", True)
         assert "card_version" not in event.detail
         assert saved["version"] == card["version"] + 1
+
+
+def test_legacy_reminder_uses_booking_request(seeded_db, monkeypatch):
+    from types import SimpleNamespace
+
+    from app.modules.consultations import reminders
+    from tests.integration.api.test_consultation_reminders import NOW, booking
+
+    ctx = SimpleNamespace(engine=seeded_db)
+    bid, rid = booking(ctx)
+    _, other = booking(ctx, NOW.replace(hour=15))
+    with seeded_db.begin() as conn:
+        conn.execute(text("""
+            WITH card AS (
+                INSERT INTO cards(org_id,request_id,kind,status)
+                VALUES (:org,:other,'consult_slots','done') RETURNING id
+            ), slot AS (
+                INSERT INTO consultation_slots(org_id,card_id,teacher_id,room_id,period,rank,status)
+                SELECT org_id,card.id,teacher_id,room_id,period,1,'confirmed'
+                FROM consultation_bookings b CROSS JOIN card WHERE b.id=:bid RETURNING id
+            )
+            UPDATE consultation_bookings SET slot_id=(SELECT id FROM slot) WHERE id=:bid
+        """), dict(org=seed.ORG, other=other, bid=bid))
+    with monkeypatch.context() as patch:
+        patch.setattr("app.modules.orchestration.store.started_design", lambda *args: "a")
+        assert reminders.sweep_consultation_notifications(NOW) == 0
+    assert reminders.sweep_consultation_notifications(NOW) == 1
+    with seeded_db.connect() as conn:
+        assert conn.scalar(text("SELECT request_id FROM notifications WHERE kind='consultation_ending'")) == rid
