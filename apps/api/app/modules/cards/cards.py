@@ -55,7 +55,8 @@ def _lock_items(conn, card, req, decision):
     holds = conn.execute(text("""
         SELECT id,code FROM agent_holds WHERE org_id=:org AND dispatch_id=ANY(:ids) AND released_at IS NULL
     """), dict(org=org, ids=ids)).all()
-    if any(decision != "reclassify" or h.code != HoldCode.RISK for h in holds):
+    releasable = {"reclassify": HoldCode.RISK, "instruct": HoldCode.OUT_OF_SCOPE}
+    if any(h.code != releasable.get(decision) for h in holds):
         raise ApiError(409, "INVALID_TRANSITION")
     return [dict(row) for row in links], [h.id for h in holds]
 
@@ -631,8 +632,10 @@ def _reply_for_report(connection, req, card):
 def instruct(user, card_id, body):
     if user.role != "director":
         raise ApiError(403, "FORBIDDEN_ROLE")
-    with locked(user, card_id) as (connection, card, req):
+    with locked(user, card_id, decision="instruct") as (connection, card, req):
         version(connection, card, body.version)
+        for hold in card["risk_holds"]:
+            store.release_hold(connection, user.org_id, hold, user.id)
         if (
             req is None
             or card["kind"] != "director_report"
