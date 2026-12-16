@@ -62,6 +62,22 @@ def test_parent_candidates_follow_ai_kind_but_keep_lines():
                                   "낮잠을 짧게 재워 주세요.", [])) == []
 
 
+@pytest.mark.parametrize("body", ["[TEST] 간식 전에 성분을 확인해 주세요.", "[TEST] 먹기 전에 재료를 살펴 주세요."])
+def test_parent_candidates_keep_ai_care_category(body):
+    from app.core.memory_rules import parent_candidates
+    for category in ("투약", "알레르기", "귀가", "건강"):
+        item = {"kind": "care_note", "content": body, "structured": {"category": category}}
+        assert list(parent_candidates([item], body, [])) == [item]
+
+
+@pytest.mark.parametrize("kind, category", [("care_note", "기타"), ("care_note", ["건강"]), ("preference", "귀가")])
+def test_parent_candidates_skip_invalid_category(kind, category):
+    from app.core.memory_rules import parent_candidates
+    body = "[TEST] 출발 전에 알려 주세요."
+    item = {"kind": kind, "content": body, "structured": {"category": category}}
+    assert list(parent_candidates([item], body, [])) == []
+
+
 def test_checked_rule_keeps_ai_text_and_time_contract():
     """[TEST] 기억 AI 규칙 제안은 계약 칸만 받고 이유 코드를 코드가 붙여요."""
     from app.core.memory_rules import checked_rule
