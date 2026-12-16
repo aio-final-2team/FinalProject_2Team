@@ -1,18 +1,22 @@
 """[TEST] PR2 리뷰에서 막혔던 접수를 PR3의 실제 백그라운드 작업으로 처리한다."""
 
 from dataclasses import replace
+from unittest.mock import Mock
 
 import anyio
 import pytest
 from sqlalchemy import text
 
 from app.core import config, jobs
+from app.core.schedule import KST
 from app.mock import seed
+from app.modules.consultations import commands as schedule
 from app.modules.requests import commands
 from tests.integration.db.test_a_decisions import decide
 from tests.integration.db.test_a_reply import QUESTION, QUOTE, model
 from tests.integration.db.test_a_sources import EVENT, upload
 from tests.integration.db.test_cards import BASE, auth
+from tests.integration.db.test_consultations import future_day
 from tests.integration.db.test_request_lock_timeout import cards_of, queued
 
 
@@ -65,3 +69,21 @@ def test_urgent_report_instruction(db_client, seeded_db):
     assert reply["draft"]["text"] == ""
     approved = decide(db_client, reply["id"], "edit_approve", edited_content={"text": "[TEST] 직접 확인했어요."})
     assert approved.status_code == 200, approved.text
+
+
+def test_consult_slots_use_save_proposal(seeded_db, monkeypatch):
+    save = Mock(wraps=schedule.save_proposal)
+    monkeypatch.setattr(schedule, "save_proposal", save)
+    day = future_day()
+    rid, tasks = queued(f"[TEST] {day} 상담 희망", "consultation")
+    anyio.run(tasks)
+    save.assert_called_once()
+    card, = cards_of(seeded_db, rid)
+    assert card["kind"] == "consult_slots" and "slots" not in card["draft"]
+    with seeded_db.connect() as conn:
+        assert commands.get_request(conn, seed.ORG, rid)["status"] == "needs_info"
+        slots = conn.scalars(text("""
+            SELECT lower(period) FROM consultation_slots WHERE card_id=:id AND status='proposed' ORDER BY rank
+        """), dict(id=card["id"])).all()
+    assert slots == [s["start"] for s in save.call_args.args[-1].payload["slots"]]
+    assert 1 <= len(slots) <= 3 and all(start.astimezone(KST).date() == day for start in slots)
