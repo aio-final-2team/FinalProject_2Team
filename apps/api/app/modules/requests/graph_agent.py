@@ -97,9 +97,15 @@ def _search_request(request_id):
                 if req["type"] == "inquiry" else None)
     types = ("notice", "policy") if req["type"] == "complaint" else ("notice", "schedule", "menu", "policy")
     for doc_type in types:
-        found = search_documents(user, str(req["org_id"]), doc_type, req["body"],
-                                 classroom_id=req["classroom_id"], top_k=8)["chunks"]
-        chunks.extend(([forecast] if forecast and doc_type == "schedule" else []) + found)
+        for attempt in range(2):
+            try:
+                found = search_documents(user, str(req["org_id"]), doc_type, req["body"],
+                                         classroom_id=req["classroom_id"], top_k=8)["chunks"]
+                chunks.extend(([forecast] if forecast and doc_type == "schedule" else []) + found)
+                break
+            except Exception:
+                if attempt:
+                    raise
     chunks.extend(daily_note_chunks(req) + daily_record_chunks(req))
     return sorted(chunks, key=lambda item: (item.get("source") in PERSONAL, item["score"]), reverse=True)[:8]
 
