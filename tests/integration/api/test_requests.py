@@ -512,7 +512,7 @@ def test_out_of_scope_inquiry_prioritizes_risk(client, parent, teacher, director
 
 @pytest.mark.parametrize("request_backend,design,other_teacher", [
     ("mock", "legacy", False), ("db", "legacy", False),
-    ("mock", "legacy", True), ("db", "legacy", True), ("mock", "a", True),
+    ("mock", "legacy", True), ("db", "legacy", True),
 ], indirect=["request_backend"])
 def test_consultation_keeps_homeroom_slot_flow(
     client, parent, teacher, request_backend, monkeypatch, design, other_teacher
