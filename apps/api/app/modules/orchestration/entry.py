@@ -117,13 +117,13 @@ def _advance(conn, req, claim, result):
     if req["type"] in CARE_REQUEST_TYPES or req["status"] in ("sent_or_booked", "on_hold", "escalated"):
         return
     reviews = cards.reviews(conn, org, key)
-    # 보고를 닫은 글의 이력 키를 재사용해 같은 수신자에게 여러 질문을 한 번만 알린다.
+    # 접수를 다시 연 글의 이력 키를 재사용해 같은 수신자에게 여러 질문을 한 번만 알린다.
     for review in reviews:
         if not review["card_id"] or not review["assignee_id"]:
             continue
         event = conn.execute(text("""
             SELECT id,created_at FROM events WHERE org_id=:org AND request_id=:rid
-              AND action='message_added' AND from_status='escalated' AND detail->>'message_id'=:mid
+              AND action='message_added' AND to_status='received' AND detail->>'message_id'=:mid
         """), dict(org=org, rid=req["id"], mid=str(review["input_version"]))).mappings().first()
         if event:
             enqueue(conn, dict(event, card_id=review["card_id"]), req, review["assignee_id"], "parent_message")
