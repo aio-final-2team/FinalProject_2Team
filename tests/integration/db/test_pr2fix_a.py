@@ -162,3 +162,23 @@ def test_a_evidence_must_match_card_class_and_child(seeded_db):
         assert conn.scalar(text("SELECT version FROM cards WHERE id=:cid"), dict(cid=cid)) == 1
         ports.replace_evidence(conn, seed.ORG, PARENT, "inquiry", cid, evidence)
         assert conn.scalar(text("SELECT quote FROM card_evidence WHERE card_id=:cid"), dict(cid=cid)) == "수건"
+
+
+def prepare_consultation(client, engine):
+    from tests.integration.db.test_a_decisions import prepare
+
+    rid, (cid,), _ = prepare(engine, "consultation")
+    url = f"{BASE}/requests/{rid}"
+    slot = client.get(url, headers=auth(seed.PARENT)).json()["consultation"]["slots"][0]
+    return url, cid, slot["id"]
+
+
+def test_a_extra_message_blocks_previous_slots(db_client, seeded_db):
+    url, _, slot = prepare_consultation(db_client, seeded_db)
+    parent = auth(seed.PARENT)
+    assert db_client.post(url + "/messages", headers=parent, json=dict(body="[TEST] 다른 날 가능할까요?")).status_code == 201
+    assert db_client.get(url, headers=parent).json()["consultation"]["slots"] == []
+    choice = db_client.post(url + "/slot-choices", headers=parent, json=dict(slot_ids=[slot]))
+    assert choice.status_code == 409, choice.text
+    with seeded_db.connect() as conn:
+        assert not conn.scalar(text("SELECT chosen_at FROM consultation_slots WHERE id=:id"), dict(id=slot))

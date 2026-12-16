@@ -385,7 +385,15 @@ def parent_message(connection, user, request_id, body):
     else:
         record(connection, req, "message_added", actor_type="user", actor_id=user.id, message_id=msg["id"])
     if is_a:
-        if req["type"] in ("inquiry", "complaint") and req["status"] == "sent_or_booked":
+        if req["type"] == "consultation" and req["status"] == "needs_info":
+            # 새 판의 제안이 도착하기 전에 이전 후보를 선택하거나 재제안할 수 없게 한다.
+            for cid in connection.scalars(text("""
+                SELECT id FROM cards WHERE request_id=:id AND kind='consult_slots'
+                  AND status IN ('pending','in_review','unassigned') ORDER BY id FOR NO KEY UPDATE
+            """), {"id": request_id}):
+                schedule.discard_slots(connection, user.org_id, cid)
+            set_status(connection, req, "received", action="returned", actor_type="user", actor_id=user.id)
+        elif req["type"] in ("inquiry", "complaint") and req["status"] == "sent_or_booked":
             set_status(connection, req, "received", action="returned", actor_type="user", actor_id=user.id)
         return msg, False
     if req["type"] in ("inquiry", "complaint") and (req["status"] == "sent_or_booked" or (
