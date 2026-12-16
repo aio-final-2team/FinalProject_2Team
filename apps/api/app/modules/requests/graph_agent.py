@@ -237,9 +237,7 @@ def run_request(request_id):
     with transaction() as connection:
         if store.started_design(connection, "request", request_id) != "legacy":
             return None
-    if config.settings.agent_design == "a":
-        # 전환 전에 접수만 끝낸 legacy 건에 새 체크포인트를 만들지 않는다.
-        return prepare_request(UUID(request_id))
+    log.debug("legacy 접수의 요청 그래프 실행 (현재 AGENT_DESIGN=%s)", config.settings.agent_design)
     return _invoke(request_id, {"request_id": request_id})
 
 
