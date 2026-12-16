@@ -29,10 +29,20 @@ def visible(user, rooms, row):
 
 
 def _current_target(conn, row):
-    if row["work_type"] != "consult_prep" or not row["child_id"]:
+    recording_report = row["work_type"] == "consult_summary" and row["kind"] == "director_report"
+    if not recording_report and (row["work_type"] != "consult_prep" or not row["child_id"]):
         return True
     try:
-        current = preparation._scope(conn, row["org_id"], UUID(row["source_id"]))
+        source_id = UUID(row["source_id"])
+        if recording_report:
+            booking_id = conn.scalar(text("""
+                SELECT booking_id FROM consultation_notes WHERE org_id=:org AND id=:note AND created_by=:teacher
+            """), dict(org=row["org_id"], note=source_id, teacher=row["assignee_id"]))
+            if booking_id is None:
+                return False
+        else:
+            booking_id = source_id
+        current = preparation._scope(conn, row["org_id"], booking_id)
     except (ApiError, PermissionError, LookupError, ValueError):
         return False
     return (current.teacher_id, current.classroom_id, current.child_id) == (
