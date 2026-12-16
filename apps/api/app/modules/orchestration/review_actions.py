@@ -106,7 +106,7 @@ _ROWS = """
                             '{}'::jsonb) FROM agent_holds h
             WHERE h.org_id=r.org_id AND h.dispatch_id=d.id AND h.released_at IS NULL) AS holds
     FROM agent_reviews r JOIN agent_dispatch d ON (r.org_id,r.dispatch_id)=(d.org_id,d.id)
-    WHERE r.org_id=:org
+    WHERE r.org_id=:org AND (r.kind<>'consult_summary' OR r.consultation_note_id IS NOT NULL)
 """
 
 
