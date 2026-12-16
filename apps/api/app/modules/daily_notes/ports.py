@@ -35,7 +35,7 @@ def _target(conn, org_id, scope, day):
 def _masked(conn, target, chunks):
     if not chunks:
         return []
-    from app.modules.documents.answer import other_child_names
+    from app.modules.documents.ports import other_child_names
 
     others = other_child_names(conn, dict(org_id=target["org"], child_id=target["child"]))
     result = []

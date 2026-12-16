@@ -20,7 +20,7 @@ from app.core.jobs import dispatch
 from app.core.note_activities import cover_photo_ids, validate_covers
 from app.core.schedule import KST, deliver_after, due_at
 from app.modules.daily_notes import review
-from app.modules.documents import ingest
+from app.modules.documents import ports as documents_port
 from app.modules.photos import class_photos, ports as photos_port
 from app.modules.daily_notes.events import edited_child_ids, record, run_state
 from app.modules.daily_notes.runner import care_requests, requeued
@@ -379,7 +379,7 @@ def _check_sources(user, content, child_id, connection):
                     line.key in ("medication", "pickup") and request["type"] != line.key):
                 raise ApiError(422, "VALIDATION_FAILED", field="content.items[].source.request_id")
         if line.source.type == "document":
-            row = ingest.in_scope(user, line.source.document_id)
+            row = documents_port.document_in_scope(user, line.source.document_id)
             if row["visibility"] not in ("parents", "all"):
                 raise ApiError(422, "VALIDATION_FAILED", field="content.items[].source.document_id")
 
