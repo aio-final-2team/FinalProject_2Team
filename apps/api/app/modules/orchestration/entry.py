@@ -341,6 +341,8 @@ def _recheck(conn, row):
         return
 
     # 반 전체의 현재 근거만 재검사한다. 초안 재생성과 보류 해제는 기존 교사 결정을 따른다.
+    if review.batch(conn, UUID(row["source_id"]))["status"] == "done":
+        return store.complete(conn, org, claim, RoleResult(item))
     teacher = commands._user(org, row["teacher_id"], "teacher")
     batch = scope.note_input_in_scope(teacher, UUID(row["source_id"]), connection=conn)
     if (batch["author_id"], batch["classroom_id"]) != (teacher.id, row["classroom_id"]):
