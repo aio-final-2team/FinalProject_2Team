@@ -1,0 +1,166 @@
+"""CardPorts 진입점. 커밋은 호출자가 맡고 사람의 결정은 기존 결정 경로에만 둔다."""
+
+import json
+from uuid import UUID
+
+from sqlalchemy import text
+from sqlalchemy.engine import Connection
+
+from app.core.errors import ApiError
+from app.core.schedule import due_at
+from app.modules.cards import ports
+from app.modules.cards.ports import get_card, open_cards
+from app.modules.cards.reviews import link, public_kind, reserve, review_payload, reviews, save_review
+from app.modules.orchestration.interfaces import CardDraft
+from app.modules.requests.events import record
+
+__all__ = ["get_card", "open_cards", "reviews", "save_review", "save_card", "update_card",
+           "replace_evidence", "save_approval"]
+
+
+def _split(draft, evidence):
+    if not isinstance(evidence, list) or not all(isinstance(item, dict) for item in evidence):
+        raise ApiError(422, "VALIDATION_FAILED")
+    fields = {"daily_note": "note_evidence", "daily_record": "record_evidence", "care_request": "care_evidence"}
+    content = {k: v for k, v in draft.items() if k not in fields.values()}
+    chunks = {}
+    for item in evidence:
+        if item.get("chunk_id") is not None:
+            chunk = item["chunk_id"]
+            if type(chunk) is not int and not (isinstance(chunk, str) and chunk.isdecimal()):
+                raise ApiError(422, "VALIDATION_FAILED")
+            chunks.setdefault(int(chunk), item)
+        elif item.get("source") in fields:
+            content.setdefault(fields[item["source"]], []).append(item)
+    return content, chunks
+
+
+def _evidence(conn, org_id, card_id, chunks):
+    values = dict(org=org_id, card=card_id)
+    conn.execute(text("DELETE FROM card_evidence WHERE org_id=:org AND card_id=:card"), values)
+    if chunks:
+        conn.execute(text("""
+            INSERT INTO card_evidence(org_id,card_id,rank,chunk_id,quote,score)
+            VALUES (:org,:card,:rank,:chunk,:quote,:score)
+        """), [dict(values, rank=rank, chunk=chunk, score=item.get("score"), quote=item.get("quote"))
+               for rank, (chunk, item) in enumerate(chunks.items(), 1)])
+
+
+def _create(conn, org_id, item, req, row, draft):
+    kind = public_kind(item, draft.kind)
+    subject = None
+    if kind == "daily_note":
+        subject = UUID(str(item["source_id"]))
+        conn.execute(text("SELECT pg_advisory_xact_lock(hashtextextended(:key,0))"), dict(key=f"batch:{subject}"))
+        existing = conn.execute(text("""
+            SELECT * FROM cards WHERE org_id=:org AND subject_type='daily_note_batch' AND subject_id=:batch
+              AND kind='daily_note' AND status<>'rejected' FOR NO KEY UPDATE
+        """), dict(org=org_id, batch=subject)).mappings().one_or_none()
+        if existing:
+            return existing
+        content = {"summary": "반 알림장 확인"}
+        due = due_at(item["created_at"], kind=kind)
+    else:
+        if not req or (kind == "director_report" and (not row["assignee_id"] or item["work_type"] == "consult_prep")):
+            raise ApiError(409, "INVALID_TRANSITION")
+        if kind != "director_report" and req["type"] != item["work_type"]:
+            raise ApiError(409, "INVALID_TRANSITION")
+        content = dict(row["payload"] if kind == "director_report" else draft.payload)
+        due = due_at(req["created_at"], req["type"], req["risk_level"], kind)
+    check = content.pop("check_result", None)
+    attempts = content.pop("check_attempts", 0)
+    evidence = content.pop("evidence", [])
+    content, chunks = _split(content, evidence)
+    card = dict(conn.execute(text("""
+        INSERT INTO cards(org_id,kind,request_id,subject_type,subject_id,assignee_id,status,due_at,
+                          draft,check_result,check_attempts)
+        VALUES (:org,:kind,:rid,:subject_type,:subject,:owner,:status,:due,
+                CAST(:draft AS jsonb),CAST(:check AS jsonb),:attempts) RETURNING *
+    """), dict(org=org_id, kind=kind, rid=req["id"] if req else None, subject=subject,
+               subject_type="daily_note_batch" if subject else None, owner=row["assignee_id"], status=row["status"],
+               due=due, draft=json.dumps(content), check=json.dumps(check) if check is not None else None,
+               attempts=attempts)).mappings().one())
+    if chunks:
+        _evidence(conn, org_id, card["id"], chunks)
+    record(conn, req, "escalated" if kind == "director_report" else "created", card=card,
+           actor_type="agent", agent_name="supervisor", trace_id=item["trace_id"])
+    return card
+
+
+def save_card(conn: Connection, org_id: UUID, dispatch_id: UUID, draft: CardDraft) -> UUID:
+    """공개 가능한 초안만 저장한다. 비공개 기록·원장 부재는 save_review로 대기한다."""
+    with conn.begin_nested():
+        item, req, row = reserve(conn, org_id, dispatch_id, draft)
+        if row["card_id"]:
+            return row["card_id"]
+        card = _create(conn, org_id, item, req, row, draft)
+        link(conn, org_id, row, card)
+        return card["id"]
+
+
+def _replace(conn, org_id, card_id, expected, changes):
+    from app.modules.cards.cards import version
+    from app.modules.requests.redraft import _reopened
+
+    initial = get_card(conn, org_id, card_id)
+    req = ports.request(conn, org_id, initial["request_id"], lock=True) if initial["request_id"] else None
+    card = get_card(conn, org_id, card_id, lock=True)
+    if expected is not None:
+        version(conn, card, expected, approval=False)
+    args = dict(org=org_id, id=card_id, version=card["version"])
+    untouched = card["version"] == 1 or _reopened(card) or conn.scalar(text("""
+        SELECT EXISTS (SELECT 1 FROM events WHERE org_id=:org AND card_id=:id AND action='drafted'
+                       AND actor_type='agent' AND detail->>'card_version'=CAST(:version AS text))
+    """), args)
+    protected = conn.scalar(text("""
+        SELECT EXISTS (SELECT 1 FROM agent_reviews WHERE org_id=:org AND card_id=:id
+                       AND status NOT IN ('pending','unassigned','rejected'))
+    """), args)
+    if protected or not untouched or card["status"] not in ("pending", "unassigned"):
+        # 기한을 임의로 정하거나 발송본을 다시 열지 않는다. 별도 검토에서 사람에게 넘긴다.
+        held = conn.execute(text("""
+            UPDATE agent_reviews SET status='on_hold',version=version+1,updated_at=clock_timestamp()
+            WHERE org_id=:org AND card_id=:id AND status NOT IN ('on_hold','rejected')
+        """), args)
+        if held.rowcount:
+            record(conn, req, "held", card=card, actor_type="agent", agent_name="supervisor")
+        return
+    version(conn, card, card["version"])
+    draft, chunks = _split(changes.get("draft", card["draft"]), changes.get("evidence", []))
+    if card["kind"] == "director_report":
+        draft = review_payload(card["kind"], draft)
+    if "previous_text" in card["draft"]:
+        draft["previous_text"] = card["draft"]["previous_text"]
+    checks = changes if "draft" in changes else card
+    check = checks.get("check_result")
+    updated = conn.scalar(text("""
+        UPDATE cards SET draft=CAST(:draft AS jsonb),check_result=CAST(:check AS jsonb),check_attempts=:attempts,
+                         updated_at=clock_timestamp(),version=version+1
+        WHERE org_id=:org AND id=:id AND version=:version RETURNING version
+    """), dict(args, draft=json.dumps(draft), check=json.dumps(check) if check is not None else None,
+               attempts=checks.get("check_attempts", 0)))
+    _evidence(conn, org_id, card_id, chunks)
+    conn.execute(text("""
+        UPDATE agent_reviews SET payload=CAST(:payload AS jsonb),version=version+1,updated_at=clock_timestamp()
+        WHERE org_id=:org AND card_id=:id AND status IN ('pending','unassigned')
+    """), dict(args, payload=json.dumps(review_payload(card["kind"], draft))))
+    record(conn, req, "drafted", card=card, actor_type="agent", agent_name="supervisor", card_version=updated)
+
+
+def update_card(conn: Connection, org_id: UUID, card_id: UUID, version: int, changes: dict) -> None:
+    if type(version) is not int or not isinstance(changes.get("draft"), dict) or changes.keys() - {
+            "draft", "check_result", "check_attempts", "evidence"}:
+        raise ApiError(422, "VALIDATION_FAILED")
+    with conn.begin_nested():
+        _replace(conn, org_id, card_id, version, changes)
+
+
+def replace_evidence(conn: Connection, org_id: UUID, card_id: UUID, evidence: list[dict]) -> None:
+    with conn.begin_nested():
+        _replace(conn, org_id, card_id, None, {"evidence": evidence})
+
+
+def save_approval(conn: Connection, org_id: UUID, card_id: UUID, version: int, actor_id: UUID,
+                  decision: dict) -> None:
+    get_card(conn, org_id, card_id)
+    raise ApiError(403, "FORBIDDEN_ROLE")
