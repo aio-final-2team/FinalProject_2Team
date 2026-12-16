@@ -6,12 +6,15 @@ from unittest.mock import Mock
 
 import anyio
 import pytest
+from fastapi import BackgroundTasks
 from sqlalchemy import text
 
-from app.core import config, jobs
+from app import backend
+from app.core import config, jobs, users
 from app.core.schedule import KST
 from app.mock import seed
 from app.modules.consultations import commands as schedule
+from app.modules.orchestration import entry
 from app.modules.requests import commands, runner
 from tests.integration.db.test_a_decisions import decide
 from tests.integration.db.test_a_intake import dispatches
@@ -114,3 +117,44 @@ def test_missing_card_requeues_only_a_dispatch(db_client, seeded_db, evidence, m
     anyio.run(delayed)
     assert [c["id"] for c in cards_of(seeded_db, rid)] == [card["id"]]
     assert decide(db_client, card["id"]).status_code == 200
+
+
+def test_pickup_and_followup_run_on_each_message(seeded_db):
+    rid, tasks = queued("[TEST] 오늘 일찍 데려갈게요", "pickup")
+    anyio.run(tasks)
+
+    def check_reviews(count):
+        with seeded_db.connect() as conn:
+            versions = [m["id"] for m in commands.messages(conn, seed.ORG, rid)]
+            assert len(versions) == count
+            rows = conn.execute(text("""
+                SELECT d.input_version, d.status, r.kind FROM agent_dispatch d
+                JOIN agent_reviews r ON r.dispatch_id=d.id
+                WHERE d.incident_id=:id AND d.work_type='pickup' ORDER BY d.input_version
+            """), dict(id=rid)).all()
+            assert rows == [(v, "done", "needs_info") for v in versions]
+
+    check_reviews(1)
+    followup = BackgroundTasks()
+    backend.request_actions.message(users.get_user(seed.PARENT), rid, "[TEST] 오후 세 시예요", background_tasks=followup)
+    anyio.run(followup)
+    check_reviews(2)
+
+
+def test_document_sweep_runs_event_check(seeded_db):
+    day = future_day()
+    doc, _ = upload(f"- {EVENT}: {day}")
+    with seeded_db.connect() as conn:
+        assert conn.execute(text("""
+            SELECT status, seq FROM agent_dispatch WHERE source_kind='event_check' AND source_id=:id
+        """), dict(id=str(doc["id"]))).one() == ("open", None)
+    now = datetime.now(KST) + entry.INTERVAL
+    assert entry.sweep(now, "api") == 1
+    with seeded_db.connect() as conn:
+        check = conn.execute(text("""
+            SELECT d.status, e.event_key, e.facts FROM event_checks e JOIN agent_dispatch d ON d.id=e.dispatch_id
+            WHERE d.source_id=:id AND d.work_type='event_check' AND e.source_version=d.input_version
+        """), dict(id=str(doc["id"]))).one()
+        assert (check.status, check.event_key) == ("done", EVENT)
+        assert [fact["date"] for fact in check.facts] == [day.isoformat()]
+    assert entry.sweep(now + entry.INTERVAL, "api") == 0
