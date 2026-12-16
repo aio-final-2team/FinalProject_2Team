@@ -113,3 +113,25 @@ def test_a_regeneration_rejects_stale_patch(db_client, teacher, seeded_db, desig
     assert stale.status_code == 409
     assert stale.json()["error"]["code"] == "CARD_VERSION_CONFLICT"
     assert after["version"] == before["version"] + 1
+
+
+def test_a_erase_during_write_discards_stale_observation(db_client, teacher, seeded_db, design_a, monkeypatch):
+    record = add_record(seeded_db)
+
+    def write(payload):
+        child = next(c for c in payload["children"] if c["child_id"] == str(seed.CHILD))
+        assert "지울 관찰" in child["memo"]
+        with seeded_db.begin() as conn:
+            assert erase(conn, seed.ORG, record) == 1
+        return stub_writer.write(payload)
+
+    set_writer(monkeypatch, write)
+    key = draft(db_client, teacher, supplies="").json()["input_id"]
+    assert len(notes(db_client, teacher)) == 20
+    with seeded_db.connect() as conn:
+        content, original, checks = conn.execute(text("""
+            SELECT content,ai_original,open_checks FROM daily_notes WHERE input_id=:key AND child_id=:child
+        """), dict(key=key, child=seed.CHILD)).one()
+        assert "지울 관찰" not in str((content, original, checks))
+        assert "블록 놀이" in str(content)
+        assert any(c["kind"] == "draft_failed" for c in checks)
