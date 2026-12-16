@@ -111,14 +111,27 @@ def _incident(conn, row):
 
 
 def _advance(conn, req, claim, result):
+    from app.modules.notifications.notifications import enqueue
+
     org, key = req["org_id"], claim.dispatch_id
     if req["type"] in CARE_REQUEST_TYPES or req["status"] in ("sent_or_booked", "on_hold", "escalated"):
         return
+    reviews = cards.reviews(conn, org, key)
+    # 보고를 닫은 글의 이력 키를 재사용해 같은 수신자에게 여러 질문을 한 번만 알린다.
+    for review in reviews:
+        if not review["card_id"] or not review["assignee_id"]:
+            continue
+        event = conn.execute(text("""
+            SELECT id,created_at FROM events WHERE org_id=:org AND request_id=:rid
+              AND action='message_added' AND from_status='escalated' AND detail->>'message_id'=:mid
+        """), dict(org=org, rid=req["id"], mid=str(review["input_version"]))).mappings().first()
+        if event:
+            enqueue(conn, dict(event, card_id=review["card_id"]), req, review["assignee_id"], "parent_message")
     if any(r.needed == "human" for r in result.reports):
         # 원장 알림은 카드 주인이 이미 기록했다.
         set_status(conn, req, "escalated", action="assigned", dispatch_id=str(key))
     elif result.item.work_type == req["type"]:
-        for review in cards.reviews(conn, org, key):
+        for review in reviews:
             if not review["card_id"]:
                 continue
             card = cards.get_card(conn, org, review["card_id"])
