@@ -428,7 +428,7 @@ infra/backup/restore.sh backups/<시각> --yes
 
 ## 8. 모바일 앱 배포 (compose와 별개)
 
-> 현재 `apps/web/package.json`에 Capacitor 패키지가 아직 없습니다. 설치 후 아래 절차를 확정합니다. `TODO`
+> Capacitor 8.6.3과 `apps/web/android/` 프로젝트가 레포에 있습니다(앱 ID `kr.co.yuchion.app`, 최소 SDK 24, 목표 SDK 36, 자바 21). 빌드에는 Android Studio(Android SDK)가 필요합니다.
 
 ### 8-1. 공통
 - `VITE_API_BASE_URL`을 **운영 https 주소**로 지정해서 웹 빌드
@@ -438,11 +438,15 @@ infra/backup/restore.sh backups/<시각> --yes
 ### 8-2. Android (APK)
 ```bash
 cd apps/web
-npm run build
-npx cap sync android
+npm ci
+VITE_API_BASE_URL=<운영 https 주소> VITE_DEMO_ACCOUNTS=false npm run android:sync   # 웹 빌드 + cap sync android
+npm run android:open    # Android Studio 열기
 # Android Studio → Build → Generate Signed Bundle / APK
 ```
-- 서명 키(keystore)는 **레포에 올리지 않음**, 보관 위치 `TODO`
+- 테스터용 APK는 `VITE_DEMO_ACCOUNTS=false`로 빌드 (시연 계정·QA 도구 숨김)
+- 앱 안 화면 주소는 `https://localhost`입니다. 팀 서버 `CORS_ORIGINS`에 이 주소를 추가해야 API가 열립니다.
+- 서명 키(keystore)와 `keystore.properties`는 **레포에 올리지 않음**(android/.gitignore에서 제외), 지혜가 따로 보관
+- `android/app/src/main/assets/public`(웹 빌드 복사본)은 커밋하지 않음
 - 배포: 서명 APK 공유 / Play 비공개 테스트 (승인 시)
 
 ### 8-3. iOS (TestFlight, 예정)

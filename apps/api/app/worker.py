@@ -95,6 +95,7 @@ def sweep():
         from app.maintenance.purge_withdrawn import purge_due
         from app.core.jobs import isolated_step, publish
         from app.modules.daily_notes.runner import requeue_daily_note_drafts
+        from app.modules.memories.memories import expire_care_candidates
         from app.modules.photos.class_photos import pending
         from app.modules.requests.care_read import sweep_unread_care
         from app.modules.requests.runner import sweep_missing_cards
@@ -106,6 +107,7 @@ def sweep():
             publish("class_photo", photo_id)
         isolated_step("consultation_drafts", expire_unconfirmed)
         isolated_step("withdrawn_children", purge_due)
+        isolated_step("care_candidates", expire_care_candidates)
         return count or 0
     return 0
 
