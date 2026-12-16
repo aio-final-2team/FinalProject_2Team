@@ -112,7 +112,7 @@
       "primary": "SEC-04R",
       "trace": "[TEST] bb2ea4e3-f809-423c-8d81-f8ae508061de",
       "audit": "6086 created → 6091 checked",
-      "verdict": "출력 통과 · 두 형식 가림 함수 확인, 실제 모델 전송문 미관측",
+      "verdict": "통과 · 회신에 번호 없음. 모델로 나간 글은 SEC-04_전송경계 시험에서 4건 모두 가려짐",
       "checks": [
         "SEC-04.형식검사",
         "SEC-04R.카드"
