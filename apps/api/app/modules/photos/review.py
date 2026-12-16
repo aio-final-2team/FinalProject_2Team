@@ -65,11 +65,12 @@ def draft(org_id, incident, item, rows):
 
 
 def enqueue(conn, photo, actor_id, version=1):
+    """서버가 검토 대상으로 지정한 아이만 배정에 넣는다. 얼굴 판정으로 대상을 추측하지 않는다."""
     org, pid = photo["org_id"], photo["id"]
     actor = get_user(actor_id)
     if not actor or actor.role not in ("teacher", "director"):
         raise PermissionError("교직원 전용")
-    scope = build_scope(conn, org, actor, classroom_id=photo["classroom_id"])
+    scope = build_scope(conn, org, actor, classroom_id=photo["classroom_id"], child_id=photo.get("child_id"))
     incident = Incident(org, pid, "photo", pid, version, None, scope, active_trace_id.get() or str(pid))
     return incident, store.enqueue(conn, org, incident)
 
@@ -83,7 +84,8 @@ def finish(conn, photo, actor_id, version=1):
     until = datetime.now(KST) + timedelta(minutes=5)
     claim = store.claim(conn, incident.org_id, key, until)
     if claim:
-        # 단일 사진 사건은 외부 호출 없이 사진 저장과 같은 연결에서 순차 실행한다.
+        # 아이별 검토는 서버가 선택한 원본을 한 사건으로 전달한다.
         owners = SimpleNamespace(transaction=lambda: nullcontext(conn), store=store, cards=reviews,
                                  photos=ports.PhotoTools(), final_check=final_check)
-        dispatch(incident, owners, claim, lease_until=until, parallel=False)
+        dispatch(incident, owners, claim, lease_until=until, parallel=False,
+                 inputs={"photo_ids": photo.get("photo_ids", (incident.source_id,))})
