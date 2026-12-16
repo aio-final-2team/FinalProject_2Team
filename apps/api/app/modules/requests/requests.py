@@ -400,6 +400,14 @@ def parent_message(connection, user, request_id, body):
     else:
         record(connection, req, "message_added", actor_type="user", actor_id=user.id, message_id=msg["id"])
     if is_a:
+        from app.modules.cards.cards import touch
+
+        # 접수 잠금 안에서 새 입력으로 대체된 카드와 연결 검토를 함께 닫는다.
+        for row in connection.execute(text("""
+            SELECT * FROM cards WHERE request_id=:id AND kind='director_report'
+              AND status IN ('pending','in_review','unassigned','on_hold') ORDER BY id FOR NO KEY UPDATE
+        """), {"id": request_id}).mappings():
+            touch(connection, dict(row, hold_until=None), "rejected")
         if req["type"] == "consultation" and req["status"] == "needs_info":
             # 새 판의 제안이 도착하기 전에 이전 후보를 선택하거나 재제안할 수 없게 한다.
             for cid in connection.scalars(text("""
