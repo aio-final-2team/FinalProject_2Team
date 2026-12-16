@@ -10,6 +10,7 @@ from fastapi import BackgroundTasks
 from sqlalchemy import text
 
 from agents import consultations
+from agents.graphs import dispatch
 from app import backend
 from app.core import config, jobs, users
 from app.core.schedule import KST
@@ -181,3 +182,33 @@ def test_recording_upload_creates_summary_draft(db_client, seeded_db, booked):
             SELECT d.status, r.assignee_id FROM agent_dispatch d JOIN agent_reviews r ON r.dispatch_id=d.id
             WHERE d.source_kind='consult_summary' AND d.source_id=:id AND r.consultation_note_id=CAST(:id AS uuid)
         """), dict(id=note["id"])).one() == ("done", teacher.id)
+
+
+def test_new_message_before_save_discards_old_reply(seeded_db, evidence, monkeypatch):
+    rid, tasks = queued(QUESTION)
+    followup = BackgroundTasks()
+    save = dispatch._save
+
+    def add_message_then_save(ports, event, claim, result, inputs):
+        # 답변 담당의 마지막 판 검사가 끝났고 감독의 저장 트랜잭션은 아직 시작되지 않았다.
+        draft, = result.cards
+        assert draft.kind == "reply_draft" and draft.payload["check_result"]["passed"]
+        backend.request_actions.message(users.get_user(seed.PARENT), rid, "[TEST] 아이가 다쳤어요",
+                                        background_tasks=followup)
+        save(ports, event, claim, result, inputs)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(dispatch, "_save", add_message_then_save)
+        anyio.run(tasks)
+    assert not cards_of(seeded_db, rid)
+    with seeded_db.connect() as conn:
+        old, new = commands.messages(conn, seed.ORG, rid)
+        assert old["id"] < new["id"]
+        assert not conn.scalar(text("SELECT 1 FROM agent_reviews WHERE incident_id=:id"), dict(id=rid))
+        assert [(d["input_version"], d["status"]) for d in dispatches(conn, rid) if d["seq"]] == [(old["id"], "done")]
+    anyio.run(followup)
+    report, = cards_of(seeded_db, rid)
+    assert report["kind"] == "director_report"
+    with seeded_db.connect() as conn:
+        assert conn.scalar(text("SELECT input_version FROM agent_reviews WHERE card_id=:id"),
+                           dict(id=report["id"])) == new["id"]
