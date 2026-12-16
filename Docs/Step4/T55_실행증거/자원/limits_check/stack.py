@@ -1,5 +1,6 @@
 """[TEST] 저장소 루트에서 control 또는 limited 하나만 실행. 서버 설정은 수정하지 않는다."""
 import json
+from datetime import datetime
 import os
 from pathlib import Path
 from secrets import token_hex
@@ -12,6 +13,9 @@ PROJECT = "yc-res-limits"
 if sys.argv[1:] not in (["control"], ["limited"]):
     sys.exit("[TEST] stack.py control | limited")
 mode = sys.argv[1]
+output_name = os.getenv("YC_OUTPUT_NAME", mode + ("-isolated" if os.getenv("YC_PAUSE_BEAT") == "1" else ""))
+if not output_name or Path(output_name).name != output_name:
+    sys.exit("[TEST] YC_OUTPUT_NAME must be a file stem")
 password = token_hex(16)
 env = dict(PATH=os.environ["PATH"], HOME=os.environ["HOME"], DOCKER_HOST="unix:///var/run/docker.sock",
            API_IMAGE=PROJECT + ":local", POSTGRES_PASSWORD=password, JWT_SECRET=token_hex(32),
@@ -39,6 +43,9 @@ services = json.loads(subprocess.check_output([*dc, "config", "--format", "json"
 assert all(0 < float(s["cpus"]) <= 2 for s in services.values())
 assert all(bool(services[k].get("mem_limit")) == (mode == "limited") for k in ("api", "worker", "worker-media"))
 assert not any(resources().values())
+if "YC_OUTPUT_NAME" in os.environ:
+    snapshot = dict(tag="[TEST]", project=PROJECT, mode=output_name, phase="after media",
+                    free_m_start=subprocess.check_output(["free", "-m"], text=True))
 try:
     # 팀 서버처럼 문서 벡터가 있는 DB에서 두 조건 모두 시작한다. 시드 전용 작업은 2 CPU.
     subprocess.run([*dc, "up", "-d", "--no-build", "--wait", "db", "fixture"], env=env, check=True)
@@ -92,11 +99,22 @@ with PostgresSaver.from_conn_string(_database_uri()) as saver:
         if data["beat_paused_for_media"]:
             subprocess.run([*dc, "unpause", "beat"], env=env, check=True, stdout=subprocess.DEVNULL)
     data["cgroup"].update(end={k: counters(k) for k in boot})
+    if "YC_OUTPUT_NAME" in os.environ:
+        snapshot["observed_at"] = datetime.now().astimezone().isoformat()
+        script = """cd /sys/fs/cgroup && for f in memory.{current,peak,max} memory.swap.{current,peak,max}
+                    do echo "$f $(cat "$f")"; done; cat memory.events"""
+        for service in boot:
+            raw = subprocess.check_output([*dc, "exec", "-T", service, "bash", "-ec", script], env=env, text=True)
+            snapshot[service] = dict(id=data["media"]["after"][service]["id"],
+                                     **{key: int(n) for key, n in map(str.split, raw.splitlines())})
 finally:
     subprocess.run([*dc, "down", "-v"], env=env, check=True)
     left = resources()
     print("[TEST]", left, flush=True)
     assert not any(left.values())
 data["cleanup"] = left
-(OUT / (mode + ("-isolated" if data["beat_paused_for_media"] else "") + ".json")).write_text(json.dumps(data, ensure_ascii=False).replace('}, {"t":', '},\n{"t":') + "\n")
+if "YC_OUTPUT_NAME" in os.environ:
+    snapshot["free_m_end"] = subprocess.check_output(["free", "-m"], text=True)
+    (OUT / (output_name + "-cgroup.json")).write_text(json.dumps(snapshot, indent=2) + "\n")
+(OUT / (output_name + ".json")).write_text(json.dumps(data, ensure_ascii=False).replace('}, {"t":', '},\n{"t":') + "\n")
 print("[TEST]", mode, data["failed"], data["fixture"], data["logs"])

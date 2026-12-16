@@ -26,7 +26,7 @@ services:
 
   worker: &server-worker
     cpus: 2.0
-    mem_limit: 1792m
+    mem_limit: 2560m
     restart: unless-stopped
     environment:
       APP_ENV: production
