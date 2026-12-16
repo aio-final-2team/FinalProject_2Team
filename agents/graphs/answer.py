@@ -351,9 +351,6 @@ def draft_answer(question: str, search, writer=None, checker=None, *, memories=(
     meta = {} if candidates is None else {
         "gathered": True, **({"law_unchecked": True} if getattr(gather_tools, "law_unchecked", False) else {})}
 
-    def done(result):
-        return {**result, **meta}
-
     if candidates is None:
         candidates = []
         for doc_type in ("notice", "schedule", "menu", "policy"):
@@ -367,6 +364,19 @@ def draft_answer(question: str, search, writer=None, checker=None, *, memories=(
         trace.append("search")
         candidates = sorted((item for item in candidates if not suspicious_chunk(item["content"])),
                             key=lambda item: (item.get("source") in PERSONAL, item["score"]), reverse=True)[:8]
+    return write_answer(question, candidates, writer, checker, memories=memories, prior_answer=prior_answer,
+                        preferences=preferences, child_notes=child_notes, today=today, who=who,
+                        explain_conflict=explain_conflict, reply_card=reply_card, trace=trace, meta=meta)
+
+
+def write_answer(question, candidates, writer, checker, *, memories=(), prior_answer=None, preferences=(),
+                 child_notes=(), today=None, who=None, explain_conflict=False, reply_card=False, trace=None, meta=None):
+    """조회가 끝난 후보만으로 문안을 작성하고 인용·검사 결과에 따라 고쳐 쓴다."""
+    trace = [] if trace is None else trace
+
+    def done(result):
+        return {**result, **(meta or {})}
+
     if not candidates:
         return fallback(trace, NOTHING_FOUND)
     candidates = _model_candidates(candidates)
