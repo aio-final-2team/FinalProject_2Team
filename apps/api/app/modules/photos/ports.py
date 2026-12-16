@@ -119,21 +119,29 @@ def _check_scope(conn, org_id, scope):
 
 def _results(conn, org_id, scope, *, day=None, ids=None):
     _check_scope(conn, org_id, scope)
+    # 선택한 원본의 교사 검토에만 얼굴 후보를 포함한다. 알림장은 확정된 태그만 쓴다.
+    candidate = json.dumps([{"child_id": str(scope.child_id)}]) if ids is not None and scope.child_id else None
     photos = conn.execute(text("""
-        SELECT id,classroom_id,taken_on,uploaded_by,status,created_at,blur_score FROM class_photos
+        SELECT id,classroom_id,taken_on,uploaded_by,status,created_at,blur_score,
+               CAST(:candidate AS jsonb) IS NOT NULL AND EXISTS (
+                   SELECT FROM class_photo_faces f WHERE f.org_id=:org AND f.photo_id=p.id
+                     AND f.decision='ambiguous' AND f.candidates @> CAST(:candidate AS jsonb)
+               ) AS candidate_match
+        FROM class_photos p
         WHERE org_id=:org AND classroom_id=:room AND status<>'removed'
           AND (CAST(:day AS date) IS NULL OR taken_on=:day)
           AND (CAST(:ids AS uuid[]) IS NULL OR id=ANY(CAST(:ids AS uuid[]))) ORDER BY created_at,id
-    """), dict(org=org_id, room=scope.classroom_id, day=day, ids=list(ids) if ids is not None else None)).mappings().all()
+    """), dict(org=org_id, room=scope.classroom_id, day=day, candidate=candidate,
+              ids=list(ids) if ids is not None else None)).mappings().all()
     if not photos:
         return []
     grouped = face_metadata(conn, org_id, [p["id"] for p in photos])
-    _, _, check = consent(conn, org_id)
+    _, consented, check = consent(conn, org_id)
     result = []
     for p in photos:
         faces = grouped[p["id"]]
         tagged = [f for f in faces if f["child_id"] == scope.child_id and f["decision"] == "auto"]
-        if scope.child_id and not tagged:
+        if scope.child_id and not tagged and not (p["candidate_match"] and scope.child_id in consented):
             continue
         allowed, missing = check(p, faces)
         ambiguous = sum(f["decision"] == "ambiguous" for f in faces)
