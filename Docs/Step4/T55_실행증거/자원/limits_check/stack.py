@@ -7,6 +7,7 @@ import subprocess
 import sys
 
 HERE = Path(__file__).resolve().parent
+OUT = HERE.parent / "limits_check_media"
 PROJECT = "yc-res-limits"
 if sys.argv[1:] not in (["control"], ["limited"]):
     sys.exit("[TEST] stack.py control | limited")
@@ -36,7 +37,7 @@ def resources():
 
 services = json.loads(subprocess.check_output([*dc, "config", "--format", "json"], env=env))["services"]
 assert all(0 < float(s["cpus"]) <= 2 for s in services.values())
-assert all(bool(services[k].get("mem_limit")) == (mode == "limited") for k in ("api", "worker"))
+assert all(bool(services[k].get("mem_limit")) == (mode == "limited") for k in ("api", "worker", "worker-media"))
 assert not any(resources().values())
 try:
     # 팀 서버처럼 문서 벡터가 있는 DB에서 두 조건 모두 시작한다. 시드 전용 작업은 2 CPU.
@@ -74,17 +75,28 @@ with PostgresSaver.from_conn_string(_database_uri()) as saver:
         peak, *events = raw.splitlines()
         return dict(peak_bytes=int(peak), **{key: int(n) for key, n in map(str.split, events)})
 
-    boot = {k: counters(k) for k in ("api", "worker")}
+    boot = {k: counters(k) for k in ("api", "worker", "worker-media")}
     print("[TEST] boot", boot, flush=True)
     raw = subprocess.check_output([sys.executable, HERE.parent / "load.py", "--local"], env=env)
     data = json.loads(raw)
     data["qa_vectors"] = dict(count=int(count), md5=digest, cache_hit=bool(reuse))
-    data["cgroup"] = dict(boot=boot, end={k: counters(k) for k in boot})
+    data["cgroup"] = dict(boot=boot, inquiries={k: counters(k) for k in boot})
+    print("[TEST] inquiries", data["failed"], data["drafts_checked"], data["cgroup"]["inquiries"], flush=True)
+    # 5분 주기 점검이 시드 문의를 다시 보내지 않도록 미디어 구간에서만 beat를 멈춘다.
+    data["beat_paused_for_media"] = os.getenv("YC_PAUSE_BEAT") == "1"
+    if data["beat_paused_for_media"]:
+        subprocess.run([*dc, "pause", "beat"], env=env, check=True, stdout=subprocess.DEVNULL)
+    try:
+        data["media"] = json.loads(subprocess.check_output([sys.executable, OUT / "media.py"], env=env))
+    finally:
+        if data["beat_paused_for_media"]:
+            subprocess.run([*dc, "unpause", "beat"], env=env, check=True, stdout=subprocess.DEVNULL)
+    data["cgroup"].update(end={k: counters(k) for k in boot})
 finally:
     subprocess.run([*dc, "down", "-v"], env=env, check=True)
     left = resources()
     print("[TEST]", left, flush=True)
     assert not any(left.values())
 data["cleanup"] = left
-(HERE / (mode + ".json")).write_text(json.dumps(data, ensure_ascii=False).replace('}, {"t":', '},\n{"t":') + "\n")
+(OUT / (mode + ("-isolated" if data["beat_paused_for_media"] else "") + ".json")).write_text(json.dumps(data, ensure_ascii=False).replace('}, {"t":', '},\n{"t":') + "\n")
 print("[TEST]", mode, data["failed"], data["fixture"], data["logs"])

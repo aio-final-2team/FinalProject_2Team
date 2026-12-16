@@ -29,3 +29,6 @@ services:
       - ./Docs/Step4/T55_실행증거/자원/limits_check/fixture.py:/fixture.py:ro
     ports:
       - "127.0.0.1:25822:8080"
+  worker-media:
+    environment: *offline
+    volumes: *model

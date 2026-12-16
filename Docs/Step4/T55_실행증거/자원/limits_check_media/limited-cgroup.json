@@ -1,0 +1,52 @@
+{
+  "tag": "[TEST]",
+  "observed_at": "2026-12-16T18:05:00.265830+09:00",
+  "phase": "after inquiries, during media",
+  "project": "yc-res-limits",
+  "mode": "limited",
+  "api": {
+    "id": "0b65eb56cd27",
+    "memory.current": 590426112,
+    "memory.peak": 694001664,
+    "memory.max": 2415919104,
+    "memory.swap.current": 0,
+    "memory.swap.peak": 0,
+    "memory.swap.max": 2415919104,
+    "low": 0,
+    "high": 0,
+    "max": 0,
+    "oom": 0,
+    "oom_kill": 0,
+    "oom_group_kill": 0
+  },
+  "worker": {
+    "id": "161bdf7a1cc1",
+    "memory.current": 1832046592,
+    "memory.peak": 1879052288,
+    "memory.max": 1879048192,
+    "memory.swap.current": 280608768,
+    "memory.swap.peak": 286564352,
+    "memory.swap.max": 1879048192,
+    "low": 0,
+    "high": 0,
+    "max": 1353,
+    "oom": 0,
+    "oom_kill": 0,
+    "oom_group_kill": 0
+  },
+  "worker-media": {
+    "id": "e040061ad946",
+    "memory.current": 1100591104,
+    "memory.peak": 1243021312,
+    "memory.max": 2415919104,
+    "memory.swap.current": 0,
+    "memory.swap.peak": 0,
+    "memory.swap.max": 2415919104,
+    "low": 0,
+    "high": 0,
+    "max": 0,
+    "oom": 0,
+    "oom_kill": 0,
+    "oom_group_kill": 0
+  }
+}

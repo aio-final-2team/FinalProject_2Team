@@ -181,13 +181,9 @@ def measure():
     return out
 
 
-if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--local", action="store_true")
-    local = parser.parse_args().local
-    if not local and sys.argv[0] != "-":
-        # 원격 디스크에는 스크립트나 결과 파일을 만들지 않는다.
-        sys.exit(subprocess.run(["ssh", "-T", "yuchion", "python3 -"], input=Path(__file__).read_bytes()).returncode)
+def connect(is_local):
+    global base, containers, local
+    local = is_local
     project = "yc-res-limits" if local else "yuchion-server"
     base = "http://127.0.0.1:25821" if local else "https://3-34-13-40.sslip.io"
     lines = run("docker", "ps", "--filter", "label=com.docker.compose.project=" + project,
@@ -195,4 +191,14 @@ if __name__ == "__main__":
     containers = dict(line.split() for line in lines.splitlines())
     if len(containers) != len(lines.splitlines()) or not {"api", "worker", "db"} <= containers.keys():
         sys.exit("[TEST] 프로젝트나 복제 수 확인 필요")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--local", action="store_true")
+    local = parser.parse_args().local
+    if not local and sys.argv[0] != "-":
+        # 원격 디스크에는 스크립트나 결과 파일을 만들지 않는다.
+        sys.exit(subprocess.run(["ssh", "-T", "yuchion", "python3 -"], input=Path(__file__).read_bytes()).returncode)
+    connect(local)
     print(json.dumps(measure(), ensure_ascii=False).replace('}, {"t":', '},\n{"t":'))

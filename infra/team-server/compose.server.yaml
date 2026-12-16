@@ -26,6 +26,7 @@ services:
 
   worker: &server-worker
     cpus: 2.0
+    mem_limit: 1792m
     restart: unless-stopped
     environment:
       APP_ENV: production
@@ -36,6 +37,7 @@ services:
   worker-media:
     <<: *server-worker
     cpus: 2.0
+    mem_limit: 2304m
 
   beat:
     restart: unless-stopped

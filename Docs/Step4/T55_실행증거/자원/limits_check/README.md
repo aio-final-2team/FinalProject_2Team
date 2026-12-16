@@ -1,4 +1,6 @@
-# [TEST] 시험 스택 재현
+# [TEST] 1차 시험 스택 재현 (공용 worker)
+
+이 표본의 스크립트와 설정은 커밋 `242bf361` 기준이다. 현재 브랜치의 같은 명령은 [2차 분리 시험](../limits_check_media/README.md)을 실행한다.
 
 팀 서버의 실행 이미지 이력과 Compose 빌드 인자에서 `INSTALL_EMBEDDING=1`, `INSTALL_PHOTO_AI=1`을 확인했다. API·worker·beat는 같은 이미지다. web의 빌드 인자도 맞췄고 웹 포트는 열지 않는다. 요청 처리는 그래프 방식, worker는 서버와 같은 threads 4개다.
 
