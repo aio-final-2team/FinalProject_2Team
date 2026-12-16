@@ -16,7 +16,7 @@ from app.core.db import transaction
 from app.core.schedule import KST
 from app.core.errors import ApiError
 from app.core.memory_rules import (mask_child_names, validate_rule_json, tone_contents, parent_candidates, memory_page,
-                                    fallback_parent_candidates, checked_rule)
+                                    fallback_parent_candidates, prioritized_child_notes, checked_rule)
 from agents.llm import OpenAIModel, feature
 from agents.guardrails.sensitive import mask_sensitive
 from app.modules.requests import events
@@ -108,8 +108,8 @@ def load_preferences(connection, org_id, owner_id):
 
 
 def load_child_notes(connection, org_id, child_id, reader_id):
-    return [dict(row) for row in connection.execute(text("""
-        SELECT m.kind,m.content FROM memories m JOIN children c ON (c.id,c.org_id)=(m.child_id,m.org_id)
+    rows = connection.execute(text("""
+        SELECT m.kind,m.content,m.structured->>'category' FROM memories m JOIN children c ON (c.id,c.org_id)=(m.child_id,m.org_id)
         WHERE m.org_id=:org AND m.child_id=:child AND m.kind='care_note'
           AND m.confirm_status='confirmed' AND m.deleted_at IS NULL
           AND (EXISTS (SELECT 1 FROM child_guardians g WHERE (g.child_id,g.org_id,g.user_id)=(c.id,c.org_id,:reader))
@@ -117,8 +117,9 @@ def load_child_notes(connection, org_id, child_id, reader_id):
               WHERE s.org_id=c.org_id AND s.classroom_id=c.classroom_id AND s.user_id=:reader
                 AND u.role='teacher' AND u.is_active AND (s.valid_from IS NULL OR s.valid_from<=:today)
                 AND (s.valid_to IS NULL OR s.valid_to>=:today)))
-        ORDER BY m.created_at DESC,m.id DESC LIMIT 5
-    """), {"org": org_id, "child": child_id, "reader": reader_id, "today": datetime.now(KST).date()}).mappings()]
+        ORDER BY m.created_at DESC,m.id DESC
+    """), {"org": org_id, "child": child_id, "reader": reader_id, "today": datetime.now(KST).date()})
+    return prioritized_child_notes(rows)
 
 
 def _memory_kinds(connection, req):

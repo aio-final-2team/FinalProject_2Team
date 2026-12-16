@@ -10,7 +10,7 @@ from app.core.constants import (CONSENT_VERSION, REJECTION_RULE_TEXTS, REJECTION
                                 SAVED_ANSWER_MIN_SIMILARITY)
 from app.core.errors import ApiError
 from app.core.memory_rules import (mask_child_names, validate_rule_json, tone_contents, parent_candidates, memory_page,
-                                    fallback_parent_candidates)
+                                    fallback_parent_candidates, prioritized_child_notes)
 from app.mock import store
 from app.mock.records import Memory, Rule
 from agents.guardrails.sensitive import mask_sensitive
@@ -102,8 +102,9 @@ def load_child_notes(org_id, child_id, reader_id):
                     (user.role == "teacher" and child.classroom_id in store.classroom_ids_of(reader_id)))):
         return []
     rows = sorted(store.state().memories.values(), key=lambda m: (m.created_at, m.id), reverse=True)
-    return [{"kind": m.kind, "content": m.content} for m in rows if m.org_id == org_id and m.child_id == child_id
-            and m.kind == "care_note" and m.confirm_status == "confirmed" and m.deleted_at is None][:5]
+    return prioritized_child_notes(
+        (m.kind, m.content, m.structured.get("category")) for m in rows if m.org_id == org_id and m.child_id == child_id
+        and m.kind == "care_note" and m.confirm_status == "confirmed" and m.deleted_at is None)
 
 
 def save_parent_candidates(req, candidates, names):

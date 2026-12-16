@@ -69,6 +69,7 @@ OUT_OF_SCOPE_MESSAGES = {
 
 
 CARE_REQUEST_TYPES = ("medication", "pickup")
+CARE_NOTE_CATEGORIES = ("투약", "알레르기", "귀가", "건강")
 # 알림장 초안 재료는 투약·귀가만이에요. 문의·상담·민원은 답이 있어야 끝나서 받은함에서만 다뤄요.
 NOTE_REQUEST_TYPES = CARE_REQUEST_TYPES
 LATE_NOTE_REQUEST_NOTICE = "초안 뒤에 보호자 요청이 왔어요. 아이 알림장을 확인해 주세요."
