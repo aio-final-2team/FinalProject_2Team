@@ -147,6 +147,21 @@ def face_metadata(conn, org_id, ids):
     return grouped
 
 
+def cover_photos(conn, org_id, photo_ids, *, lock=False):
+    """알림장 입력에 연결된 표지 후보. 호출자는 validate_covers 또는 note_photos로 반·날짜를 대조한다."""
+    if not photo_ids:
+        return []
+    sql = """SELECT id,org_id,classroom_id,taken_on,status,uploaded_by FROM class_photos
+             WHERE org_id=:org AND id=ANY(CAST(:ids AS uuid[])) AND status NOT IN ('removed','processing')
+             ORDER BY id"""
+    photos = conn.execute(text(sql + (" FOR SHARE" if lock else "")),
+                          dict(org=org_id, ids=list(photo_ids))).mappings().all()
+    faces = face_metadata(conn, org_id, [p["id"] for p in photos])
+    _, _, check = consent(conn, org_id)
+    return [{k: p[k] for k in ("id", "org_id", "classroom_id", "taken_on", "status")}
+            for p in photos if not check(p, faces[p["id"]]).consent_missing]
+
+
 def photo_results(conn: Connection, org_id: UUID, scope: Scope, photo_ids: tuple[UUID, ...]) -> list[dict]:
     if not isinstance(photo_ids, (list, tuple)) or not all(isinstance(pid, UUID) for pid in photo_ids):
         raise ValueError("서버가 지정한 사진 ID가 필요해요.")

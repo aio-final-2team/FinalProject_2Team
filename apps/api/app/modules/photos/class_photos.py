@@ -11,7 +11,7 @@ from app.core.db import transaction
 from app.core.errors import ApiError
 from app.modules.feed.feed import record
 from app.modules.photos import ports, review
-from app.modules.photos.ports import context, lock_org
+from app.modules.photos.ports import context as context, lock_org
 
 
 def check_access(user, classroom_id):
@@ -137,7 +137,7 @@ def assign(user, photo_id, face_id, child_id):
             raise ApiError(404, "NOT_FOUND")
         # 아이를 정하면 그 얼굴의 특징값을 남기고, 정한 것을 풀면 지워요.
         embedding = (face["embedding"] or fresh) if child_id is not None else None
-        if child_id is not None and (embedding is None or rules.erased(face)):
+        if rules.erased(face) or (child_id is not None and embedding is None):
             raise ApiError(409, "INVALID_TRANSITION", problem="얼굴 자료가 지워졌어요. 사진을 다시 올려 주세요.")
         if child_id is not None and any(f["id"] != face_id and f["child_id"] == child_id for f in rows):
             raise ApiError(409, "INVALID_TRANSITION", problem="이 사진에 이미 붙은 아이예요.")
@@ -162,11 +162,13 @@ def publish(user, classroom_id, taken_on, photo_ids):
     check_access(user, classroom_id)
     with transaction() as connection:
         lock_org(connection, user.org_id)
+        faces = ports.face_metadata(connection, user.org_id, photo_ids)
+        _, _, check = ports.consent(connection, user.org_id)
         for photo_id in photo_ids:
             photo = checked(connection, user, photo_id, teacher=True)
             if photo["classroom_id"] != classroom_id or photo["taken_on"] != taken_on:
                 raise ApiError(404, "NOT_FOUND")
-            if photo["status"] == "processing":
+            if photo["status"] == "processing" or check(photo, faces[photo_id]).consent_missing:
                 raise ApiError(409, "INVALID_TRANSITION")
         connection.execute(text("""UPDATE class_photos SET status='published',published_by=:user,published_at=now()
             WHERE org_id=:org AND id=ANY(:ids) AND status<>'published'"""),
@@ -177,20 +179,24 @@ def publish(user, classroom_id, taken_on, photo_ids):
 
 def parent_list(user):
     with transaction() as connection:
-        children, _ = context(connection, user.org_id)
         rows = [dict(r) for r in connection.execute(text("""SELECT * FROM class_photos
             WHERE org_id=:org AND status='published' ORDER BY taken_on DESC,created_at DESC,id"""),
             {"org": user.org_id}).mappings()]
-        faces = faces_of(connection, user.org_id, [p["id"] for p in rows])
-        return {"items": [rules.photo_view(p, parent=True) for p in rows if rules.can_receive(
-            user, p, [f for f in faces if f["photo_id"] == p["id"]], children)]}
+        faces = ports.face_metadata(connection, user.org_id, [p["id"] for p in rows])
+        children, _, check = ports.consent(connection, user.org_id)
+        return {"items": [rules.photo_view(p, parent=True) for p in rows
+                          if rules.can_receive(user, p, faces[p["id"]], children)
+                          and not check(p, faces[p["id"]]).consent_missing]}
 
 
 def file(user, photo_id):
     with transaction() as connection:
         photo = checked(connection, user, photo_id)
-        rows = faces_of(connection, user.org_id, [photo_id])
-        children, _ = context(connection, user.org_id)
+        rows = ports.face_metadata(connection, user.org_id, [photo_id])[photo_id]
+        children, _, check = ports.consent(connection, user.org_id)
+        # 발송한 알림장의 표지로도 철회된 사진을 다시 열 수 없게 먼저 검사한다.
+        if user.role == "parent" and (photo["status"] == "processing" or check(photo, rows).consent_missing):
+            raise ApiError(404, "NOT_FOUND")
         if not config.settings.optional_features or (user.role == "parent" and not rules.can_receive(user, photo, rows, children)):
             allowed = connection.scalar(text("""SELECT EXISTS (
                 SELECT 1 FROM daily_notes n JOIN daily_note_inputs i

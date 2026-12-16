@@ -313,6 +313,10 @@ def test_class_photo_withdraw_erases_gallery_tags_candidates_and_cached_model(ph
     assert all(f["child_id"] != str(seed.CHILD) for p in listing(photo_env)["items"] for f in p["faces"])
     err(photo_env[1].get(photo["file_url"], headers=auth(seed.PARENT)), 404, "NOT_FOUND")
     assert assign(photo_env, photo, OTHER).status_code == 409
+    if photo_env[0] == "db":
+        # 지운 얼굴의 표시를 해제했다가 다른 아이로 붙여 공개하는 것도 막는다.
+        assert assign(photo_env, photo, None).status_code == 409
+        err(publish(photo_env, [photo["id"]]), 409, "INVALID_TRANSITION")
 
 
 def stored_embedding(env, face_id):
@@ -611,3 +615,45 @@ class TestPhotoReview:
             tools.photo_results(conn, seed.ORG, scope, ids)
             with pytest.raises(PermissionError):
                 tools.review_photos(conn, seed.ORG, replace(event, scope=replace(scope, child_id=OTHER)), WorkItem(1, "photo"))
+
+
+@pytest.mark.parametrize("photo_env", ["db"], indirect=True)
+def test_revoked_group_member_blocks_publish_list_and_original(photo_env, monkeypatch):
+    monkeypatch.setattr(rules.faces, "detect", lambda data: [
+        Face([0, 0, 20, 20], .99, VECTORS[0]), Face([30, 0, 50, 20], .99, VECTORS[1])])
+    shared, pending = created(photo_env), created(photo_env)
+    assert publish(photo_env, [shared["id"]]).status_code == 200
+    client = photo_env[1]
+    assert client.get(shared["file_url"], headers=auth(seed.PARENT_OTHER)).status_code == 200
+    revoke("child_face")
+    err(publish(photo_env, [pending["id"]]), 409, "INVALID_TRANSITION")
+    assert listing(photo_env)["items"][1]["status"] != "published"
+    for actor in (seed.PARENT, seed.PARENT_OTHER):
+        assert client.get(BASE + "/class-photos", headers=auth(actor)).json() == {"items": []}
+        err(client.get(shared["file_url"], headers=auth(actor)), 404, "NOT_FOUND")
+    assert client.get(shared["file_url"], headers=auth()).status_code == 200
+
+
+@pytest.mark.parametrize("photo_env", ["db"], indirect=True)
+def test_revoked_sent_cover_cannot_bypass_file_check(photo_env, monkeypatch):
+    photo = created(photo_env)
+    values = dict(org=seed.ORG, room=seed.CLASS_STAR, day=DAY, author=seed.TEACHER, child=OTHER,
+                  items=json.dumps([{"cover_photo_id": photo["id"]}]))
+    with transaction() as conn:
+        values["input"] = conn.scalar(text("""
+            INSERT INTO daily_note_inputs(org_id,classroom_id,note_date,author_id,activity_items)
+            VALUES (:org,:room,:day,:author,CAST(:items AS jsonb)) RETURNING id
+        """), values)
+        conn.execute(text("""
+            INSERT INTO daily_notes(org_id,input_id,child_id,note_date,status,confirmed_by,confirmed_at,sent_at)
+            VALUES (:org,:input,:child,:day,'sent',:author,now(),now())
+        """), values)
+        cover, = ports.cover_photos(conn, seed.ORG, [photo["id"]], lock=True)
+        assert cover["id"] == UUID(photo["id"])
+    assert photo_env[1].get(photo["file_url"], headers=auth(seed.PARENT_OTHER)).status_code == 200
+    revoke("child_face")
+    with transaction() as conn:
+        assert not ports.cover_photos(conn, seed.ORG, [photo["id"]])
+    for enabled in (True, False):
+        monkeypatch.setattr(config, "settings", replace(config.settings, optional_features=enabled))
+        err(photo_env[1].get(photo["file_url"], headers=auth(seed.PARENT_OTHER)), 404, "NOT_FOUND")
