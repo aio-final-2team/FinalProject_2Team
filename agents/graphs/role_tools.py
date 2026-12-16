@@ -66,6 +66,8 @@ class Toolbox:
             return RoleResult(item, reports=(Report(reason, args.get("needed", "human")),))
         if name == "write_card":
             kind, payload = args["kind"], args["payload"]
+            if job in ("inquiry", "complaint") and kind == "reply_draft":
+                raise PermissionError("회신 초안은 draft_answer 도구로")
             if job not in ("consultation", "inquiry", "complaint"):
                 raise PermissionError("전용 검토 도구가 필요한 업무")
             if kind == "consult_slots":
@@ -74,9 +76,7 @@ class Toolbox:
             if not ids.issuperset(payload.get("evidence_ids", [])):
                 raise ValueError("조회하지 않은 근거")
             draft = CardDraft(kind, job, payload, s.child_id)
-            result = RoleResult(item, cards=(draft,))
-            return stopped(result, holds.answer_gap({"no_evidence": not payload.get("evidence_ids")})) \
-                if kind == "reply_draft" else result
+            return RoleResult(item, cards=(draft,))
         if name == "draft_answer":
             return p.reply.draft_answer(event, item, self.sources)
         if name == "draft_daily_notes":

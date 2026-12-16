@@ -36,9 +36,9 @@ def _save(ports, event, claim, result, inputs):
     with ports.transaction() as conn:
         args = conn, org, key
         ports.store.complete(conn, org, claim, result)
-        for hold in result.holds:
-            if hold.code != "H6":
-                ports.store.add_hold(*args, hold)
+        review_holds = [h for h in result.holds if h.code != "H6"]
+        for hold in review_holds:
+            ports.store.add_hold(*args, hold)
         if item.work_type == "event_check" and (result.cards or any(h.code == "H1" for h in result.holds)):
             ports.schedule.event_check(*args, inputs["event_key"], inputs["facts"], inputs["conflicts"],
                                        event.input_version)
@@ -52,6 +52,10 @@ def _save(ports, event, claim, result, inputs):
         reasons = [mask_sensitive(r.reason) for r in result.reports if r.needed == "human"]
         if reasons:
             ports.cards.save_review(*args, CardDraft("director_report", "human", {"summary": " / ".join(reasons)}))
+        elif review_holds and not drafts:
+            payload = {"summary": " / ".join(mask_sensitive(h.reason) for h in review_holds),
+                       "hold_codes": [h.code for h in review_holds]}
+            ports.cards.save_review(*args, CardDraft("director_report", item.work_type, payload))
 
 
 def dispatch(incident: Incident, ports: OwnerPorts, claim: Claim, *, lease_until: datetime, body="", parallel=True,
@@ -79,10 +83,17 @@ def dispatch(incident: Incident, ports: OwnerPorts, claim: Claim, *, lease_until
     if urgent:
         whole["urgency"] = "urgent"
         pieces = [(kind, (0, len(body)), whole)]
-    pending = {WorkItem(i, job, span): fields for i, (job, span, fields) in enumerate(pieces, 1)}
-    paths = {item: {ROUTES[item.work_type]} for item in pending}
+    initial = {WorkItem(i, job, span): fields for i, (job, span, fields) in enumerate(pieces, 1)}
+    paths = {item: {ROUTES[item.work_type]} for item in initial}
+    pending = {claim: initial}
     claims, results, skipped = {}, {}, set()
     assigned.update(triggers)
+
+    def register(conn, batches):
+        for parent_claim, items in batches.items():
+            keys = ports.store.register_items(conn, org, parent_claim, tuple(items))
+            for item, key in zip(items, keys, strict=True):
+                yield item, key, items[item]
 
     def execute(group):
         role, batch = group
@@ -94,13 +105,11 @@ def dispatch(incident: Incident, ports: OwnerPorts, claim: Claim, *, lease_until
             groups = defaultdict(list)
             with ports.transaction() as conn:
                 repeated = kind and not claims and record_classification(conn, ports.requests, incident, whole)
-                keys = ports.store.register_items(conn, org, claim, tuple(pending))
-                for item, key in zip(pending, keys, strict=True):
+                for item, key, fields in register(conn, pending):
                     current = ports.store.claim(conn, org, key, lease_until)
                     if not current:
                         continue
                     claims[item] = current
-                    fields = pending[item]
                     stop = urgent or holds.classification(fields)
                     result = stopped(RoleResult(item), stop)
                     if repeated and item.seq == 1:
@@ -113,7 +122,7 @@ def dispatch(incident: Incident, ports: OwnerPorts, claim: Claim, *, lease_until
                         continue
                     text = masked[slice(*item.evidence_span)] if item.evidence_span else masked
                     groups[ROUTES[item.work_type]].append((item, text, fields))
-            pending = {}
+            pending = defaultdict(dict)
             for batch in run_groups(keep_trace(execute), groups.items()):
                 for result in batch:
                     item = result.item
@@ -130,7 +139,7 @@ def dispatch(incident: Incident, ports: OwnerPorts, claim: Claim, *, lease_until
                             assigned.add(job)
                             follow = WorkItem(len(paths) + 1, job, item.evidence_span)
                             paths[follow] = paths[item] | {ROUTES[job]}
-                            pending[follow] = {"report": request}
+                            pending[claims[item]][follow] = {"report": request}
                     results[item] = replace(result, holds=prior.holds + result.holds, reports=tuple(reports))
     active = tuple(r for i, r in results.items() if i not in skipped)
     # 영민님의 마지막 점검은 이 자리에 연결한다.
