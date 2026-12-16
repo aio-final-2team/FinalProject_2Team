@@ -1,13 +1,14 @@
 {
   "tag": "[TEST]",
-  "observed_at": "2026-12-16T18:05:00.265830+09:00",
-  "phase": "after inquiries, during media",
   "project": "yc-res-limits",
   "mode": "limited",
+  "phase": "after media",
+  "free_m_start": "               total        used        free      shared  buff/cache   available\nMem:           15991        8979         368         267        7249        7011\nSwap:          16383        7857        8526\n",
+  "observed_at": "2026-12-16T18:40:25.238538+09:00",
   "api": {
-    "id": "0b65eb56cd27",
-    "memory.current": 590426112,
-    "memory.peak": 694001664,
+    "id": "e35c13722c34",
+    "memory.current": 597827584,
+    "memory.peak": 711282688,
     "memory.max": 2415919104,
     "memory.swap.current": 0,
     "memory.swap.peak": 0,
@@ -20,24 +21,24 @@
     "oom_group_kill": 0
   },
   "worker": {
-    "id": "161bdf7a1cc1",
-    "memory.current": 1832046592,
-    "memory.peak": 1879052288,
-    "memory.max": 1879048192,
-    "memory.swap.current": 280608768,
-    "memory.swap.peak": 286564352,
-    "memory.swap.max": 1879048192,
+    "id": "4b28b8bcb0f1",
+    "memory.current": 1744404480,
+    "memory.peak": 1790910464,
+    "memory.max": 2684354560,
+    "memory.swap.current": 0,
+    "memory.swap.peak": 0,
+    "memory.swap.max": 2684354560,
     "low": 0,
     "high": 0,
-    "max": 1353,
+    "max": 0,
     "oom": 0,
     "oom_kill": 0,
     "oom_group_kill": 0
   },
   "worker-media": {
-    "id": "e040061ad946",
-    "memory.current": 1100591104,
-    "memory.peak": 1243021312,
+    "id": "a7d58e1c6706",
+    "memory.current": 1165860864,
+    "memory.peak": 1508003840,
     "memory.max": 2415919104,
     "memory.swap.current": 0,
     "memory.swap.peak": 0,
@@ -48,5 +49,6 @@
     "oom": 0,
     "oom_kill": 0,
     "oom_group_kill": 0
-  }
+  },
+  "free_m_end": "               total        used        free      shared  buff/cache   available\nMem:           15991        7541        2830         194        6153        8450\nSwap:          16383        8083        8300\n"
 }

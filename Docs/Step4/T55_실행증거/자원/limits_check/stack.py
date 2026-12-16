@@ -13,7 +13,7 @@ PROJECT = "yc-res-limits"
 if sys.argv[1:] not in (["control"], ["limited"]):
     sys.exit("[TEST] stack.py control | limited")
 mode = sys.argv[1]
-output_name = os.getenv("YC_OUTPUT_NAME", mode + ("-isolated" if os.getenv("YC_PAUSE_BEAT") == "1" else ""))
+output_name = os.getenv("YC_OUTPUT_NAME", mode)
 if not output_name or Path(output_name).name != output_name:
     sys.exit("[TEST] YC_OUTPUT_NAME must be a file stem")
 password = token_hex(16)
