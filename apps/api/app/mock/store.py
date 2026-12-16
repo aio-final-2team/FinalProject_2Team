@@ -443,6 +443,10 @@ def _run_mock_ai(req: Request, trace_id: str | None) -> None:
         if notice:
             from app.mock.agent_reviews import report_scope
             report_scope(req, notice)
+            if req.type == "consultation":
+                set_request_status(req, "escalated", action="assigned", actor_type="agent",
+                                   agent_name="supervisor", trace_id=trace_id)
+                return
         if req.type == "inquiry" and (notice or (req.intent == "notice" and req.risk_level == "normal")):
             set_request_status(req, "awaiting_review", action="checked", actor_type="agent",
                                agent_name="supervisor", trace_id=trace_id)
