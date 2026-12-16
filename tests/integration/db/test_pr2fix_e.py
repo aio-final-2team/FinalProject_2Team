@@ -1,20 +1,26 @@
 """[TEST] A 상담·회신과 행사 점검의 실제 저장 경로를 확인한다."""
 
 from dataclasses import replace
+from datetime import datetime, time, timedelta
+from types import SimpleNamespace
 
 import pytest
 from sqlalchemy import text
 
+from app.core import consultation_notes as core
 from app.core import config, users
 from app.core.errors import ApiError
 from app.mock import seed
+from app.modules.consultations import preparation
 from app.modules.consultations import event_checks as checks
 from app.modules.documents import ingest
 from app.modules.orchestration import store
-from app.modules.orchestration.interfaces import Incident, Scope
+from app.modules.orchestration import scope
+from app.modules.orchestration.interfaces import Incident, Scope, WorkItem
 from tests.integration.db.test_a_decisions import decide, prepare
 from tests.integration.db.test_a_dispatch_store import deadline
 from tests.integration.db.test_a_schedule import document
+from tests.integration.db.test_a_schedule import booked as booked, recorded as recorded
 from tests.integration.db.test_a_sources import EVENT, ORG, TODAY, upload
 from tests.integration.db.test_cards import BASE, auth
 
@@ -112,3 +118,17 @@ def test_menu_does_not_enqueue_event_check(seeded_db, monkeypatch):
         assert not conn.scalar(text("""
             SELECT id FROM agent_dispatch WHERE source_kind='event_check' AND source_id=:id
         """), dict(id=str(doc["id"])))
+
+
+def test_summary_crosses_midnight(recorded, booked, monkeypatch):
+    analyze = core.analyze
+
+    def after_midnight(*args, **kwargs):
+        draft = analyze(*args, **kwargs)
+        tomorrow = recorded.scope.today + timedelta(days=1)
+        monkeypatch.setattr(scope, "datetime", SimpleNamespace(now=lambda tz: datetime.combine(tomorrow, time(), tz)))
+        return draft
+
+    monkeypatch.setattr(core, "analyze", after_midnight)
+    preparation.summarize_consultation(recorded, WorkItem(1, "consult_summary"))
+    assert core.detail(booked[1], booked[0])["status"] == "draft"
