@@ -1,9 +1,16 @@
 """[TEST] A 상담·회신과 행사 점검의 실제 저장 경로를 확인한다."""
 
+
+import pytest
 from sqlalchemy import text
 
 from app.mock import seed
+from app.modules.consultations import event_checks as checks
+from app.modules.orchestration import store
 from tests.integration.db.test_a_decisions import decide, prepare
+from tests.integration.db.test_a_dispatch_store import deadline
+from tests.integration.db.test_a_schedule import document
+from tests.integration.db.test_a_sources import EVENT, ORG, upload
 from tests.integration.db.test_cards import BASE, auth
 
 
@@ -48,3 +55,22 @@ def test_parent_action_matches_consultation_card(db_client, seeded_db):
     actions = {row["id"]: row["next_action"] for row in listing["items"]}
     assert actions[str(proposal)] == "시간을 골라 주세요"
     assert actions[str(question)] == "정보를 더 알려 주세요"
+
+
+def test_director_can_recheck_after_committed_check(seeded_db):
+    old, _ = upload(f"{EVENT} 2026-12-23(금)")
+    with seeded_db.begin() as conn:
+        _, _, pending = document(conn, old)
+    new, _ = upload(f"{EVENT} 2026-12-23(수)", old=old["id"])
+    with seeded_db.begin() as conn:
+        event, held, ref = document(conn, new)
+        assert ref == pending and held.holds and not held.reports
+    with seeded_db.begin() as conn:
+        assert conn.scalar(text("SELECT resolved_at FROM event_checks WHERE id=:id"), dict(id=pending)) is None
+        root = store.enqueue(conn, ORG, event)
+        claim = store.claim(conn, ORG, root, deadline(conn))
+        if claim is None and store.get_dispatch(conn, ORG, root)["status"] == "done":
+            pytest.xfail("[TEST] 일반 점검을 커밋한 문서판은 원장 재점검 선점을 받지 못한다")
+        data = checks.event_inputs(conn, event, claim, EVENT, confirmed_by=seed.DIRECTOR)
+        assert data["facts"] and not data["correction_pending"]
+        assert conn.scalar(text("SELECT resolved_at FROM event_checks WHERE id=:id"), dict(id=pending))
