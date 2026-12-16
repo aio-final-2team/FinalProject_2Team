@@ -2,6 +2,7 @@
 
 import json
 from contextlib import nullcontext
+from dataclasses import replace
 from datetime import datetime
 from uuid import UUID, uuid4
 
@@ -247,8 +248,12 @@ def _note_requests(conn, user, items):
     for key, room in rooms:
         children = {n["child_id"] for n in items if n["input_id"] == key}
         for child in children if user.role == "parent" else (None,):
-            target = review.user_scope(conn, user, room, child)
-            ids.update(r["id"] for r in requests_port.inquiries(conn, org, target) if r["child_id"] in children)
+            current = scope.child_in_scope(user, child, connection=conn)["classroom_id"] if child else room
+            target = review.user_scope(conn, user, current, child)
+            # 보호자와 아이는 현재 관계로 확인하고, 발송 당시 반에 남긴 본인 답장도 함께 읽는다.
+            for classroom in {current, room}:
+                inquiries = requests_port.inquiries(conn, org, replace(target, classroom_id=classroom))
+                ids.update(r["id"] for r in inquiries if r["child_id"] in children)
     result = {}
     for rid in ids:
         try:

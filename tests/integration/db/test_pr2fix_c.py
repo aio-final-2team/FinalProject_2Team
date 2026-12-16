@@ -2,6 +2,8 @@
 
 from sqlalchemy import text
 
+from app.core import users
+from app.core.auth import issue_token
 from app.mock import seed
 from app.modules.daily_notes import stub_writer
 from app.modules.daily_records.records import erase
@@ -135,3 +137,23 @@ def test_a_erase_during_write_discards_stale_observation(db_client, teacher, see
         assert "지울 관찰" not in str((content, original, checks))
         assert "블록 놀이" in str(content)
         assert any(c["kind"] == "draft_failed" for c in checks)
+
+
+def test_a_parent_keeps_sent_note_after_move(db_client, teacher, seeded_db, design_a):
+    draft(db_client, teacher, supplies="")
+    listed = confirm_and_send(db_client, teacher)
+    note = next(n for n in listed if n["child_id"] == str(seed.CHILD))
+    parent = {"Authorization": "Bearer " + issue_token(users.get_user(seed.PARENT))}
+    reply = db_client.post(f"{BASE}/daily-notes/{note['id']}/replies", headers=parent, json={"body": "[TEST] 이전 반 답장"})
+    rid = reply.json()["request_id"]
+    move_child(seeded_db)
+    params = {"date": batch()["note_date"]}
+    response = db_client.get(BASE + "/daily-notes", headers=parent, params=params)
+    assert response.status_code == 200, response.text
+    sent, = response.json()["items"]
+    assert sent["id"] == note["id"] and sent["status"] == "sent"
+    assert [r["request_id"] for r in sent["replies"]] == [rid]
+    with seeded_db.begin() as conn:
+        conn.execute(text("DELETE FROM child_guardians WHERE user_id=:parent AND child_id=:child"),
+                     dict(parent=seed.PARENT, child=seed.CHILD))
+    assert db_client.get(BASE + "/daily-notes", headers=parent, params=params).json()["items"] == []
