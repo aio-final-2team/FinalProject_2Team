@@ -6,10 +6,12 @@ import logging
 from sqlalchemy import text
 
 from agents.photos.org_model import forget
+from agents.photos.quality import BLUR_THRESHOLD
 from app.core import class_photos as rules, config, media, scope
 from app.core.db import transaction
 from app.core.errors import ApiError
 from app.modules.feed.feed import record
+from app.modules.orchestration import store
 from app.modules.photos import ports, review
 from app.modules.photos.ports import context as context, lock_org
 
@@ -59,6 +61,10 @@ def create(user, classroom_id, taken_on, uploads):
     return [rules.photo_view(p) for p in photos]
 
 
+def _active(connection, photo_id):
+    return store.started_design(connection, "photo", photo_id) == "a"
+
+
 def run(photo_id):
     try:
         with transaction() as connection:
@@ -67,22 +73,42 @@ def run(photo_id):
             if photo is None or photo["status"] != "processing":
                 return
             org = photo["org_id"]
-            _, _, check = ports.consent(connection, org)
-            if not check(photo).ai_allowed:
-                return
+            active = _active(connection, photo_id)
+            if active:
+                _, _, check = ports.consent(connection, org)
+                if not check(photo).ai_allowed:
+                    return
         # 얼굴 찾기(가장 무거운 일)는 원 잠금 밖에서 해요. 20장을 정리하는 동안에도 같은 원의 아이 지정·사진 보내기가 기다리지 않아요.
         detected = rules.detect(media.path(photo["storage_path"]).read_bytes())
         with transaction() as connection:
-            current = ports.processing(connection, org, photo_id)
-            if not current or current["sha256"] != photo["sha256"]:
-                return
-            children, consented, check = ports.consent(connection, org)
-            if not check(current).ai_allowed:
-                return
+            if active:
+                current = ports.processing(connection, org, photo_id)
+                if not current or current["sha256"] != photo["sha256"]:
+                    return
+                children, consented, check = ports.consent(connection, org)
+                if not check(current).ai_allowed:
+                    return
+            else:
+                lock_org(connection, org)
+                # 그새 지워졌거나(QA 초기화) 다른 실행이 먼저 끝냈으면 그대로 둬요
+                current = connection.execute(text("SELECT * FROM class_photos WHERE id=:id FOR UPDATE"),
+                                           {"id": photo_id}).mappings().one_or_none()
+                if current is None or current["status"] != "processing":
+                    return
+                children, consented = context(connection, org)
             gallery = connection.execute(text("SELECT * FROM face_gallery WHERE org_id=:org ORDER BY id"),
                                          {"org": org}).mappings().all()
             score, faces = rules.analyze(current, None, gallery, children, consented, detected=detected)
-            ports._save(connection, current, children, consented, score, faces)
+            if active:
+                ports._save(connection, current, children, consented, score, faces)
+                return
+            for face in faces:
+                connection.execute(text("""INSERT INTO class_photo_faces
+                    (id,org_id,photo_id,box,det,embedding,decision,candidates,child_id)
+                    VALUES (:id,:org_id,:photo_id,CAST(:box AS jsonb),:det,:embedding,:decision,CAST(:candidates AS jsonb),:child_id)
+                """), {**face, "box": json.dumps(face["box"]), "candidates": json.dumps(face["candidates"])})
+            connection.execute(text("UPDATE class_photos SET blur_score=:score,status=:status WHERE id=:id"),
+                               {"score": score, "status": "blurry" if score < BLUR_THRESHOLD else "ready", "id": photo_id})
     except Exception as error:
         # processing을 유지해 주기 점검이 다시 전달할 수 있어요. 실패한 정리는 공개하지 않아요.
         logging.getLogger(__name__).error("사진 정리 실패 photo_id=%s error_type=%s", photo_id, type(error).__name__)
@@ -109,10 +135,11 @@ def reread(user, photo_id, face_id, child_id):
     """특징값을 남기지 않은 얼굴이면 사진에서 그 얼굴만 다시 읽어요. 무거운 일이라 원 잠금 밖에서 해요."""
     with transaction() as connection:
         photo = checked(connection, user, photo_id, teacher=True)
-        children, consented, check = ports.consent(connection, user.org_id)
-        rules.check_child(child_id, photo, children, consented)
-        if not check(photo).ai_allowed:
-            raise ApiError(403, "CONSENT_REQUIRED")
+        if _active(connection, photo_id):
+            children, consented, check = ports.consent(connection, user.org_id)
+            rules.check_child(child_id, photo, children, consented)
+            if not check(photo).ai_allowed:
+                raise ApiError(403, "CONSENT_REQUIRED")
         face = next((f for f in faces_of(connection, user.org_id, [photo_id]) if f["id"] == face_id), None)
     if face is None or face["embedding"] is not None or rules.erased(face):
         return None
@@ -127,9 +154,13 @@ def assign(user, photo_id, face_id, child_id):
     with transaction() as connection:
         lock_org(connection, user.org_id)
         photo = checked(connection, user, photo_id, teacher=True)
-        children, consented, check = ports.consent(connection, user.org_id)
-        if child_id is not None and not check(photo).ai_allowed:
-            raise ApiError(403, "CONSENT_REQUIRED")
+        active = _active(connection, photo_id)
+        if active:
+            children, consented, check = ports.consent(connection, user.org_id)
+            if child_id is not None and not check(photo).ai_allowed:
+                raise ApiError(403, "CONSENT_REQUIRED")
+        else:
+            children, consented = context(connection, user.org_id)
         rules.check_child(child_id, photo, children, consented)
         rows = faces_of(connection, user.org_id, [photo_id])
         face = next((f for f in rows if f["id"] == face_id), None)
@@ -153,7 +184,8 @@ def assign(user, photo_id, face_id, child_id):
                 {"org": user.org_id, "child": child_id, "embedding": embedding, "face": face_id})
         event = record(connection, user, "class_photo_face_decided", photo_id=str(photo_id), face_id=str(face_id),
                        before=str(face["child_id"]) if face["child_id"] else None, child_id=str(child_id) if child_id else None)
-        review.finish(connection, photo, user.id, event["id"] + 1)
+        if active:
+            review.finish(connection, photo, user.id, event["id"] + 1)
     forget(user.org_id)
     return {"photo_id": photo_id, "face_id": face_id, "child_id": child_id}
 
