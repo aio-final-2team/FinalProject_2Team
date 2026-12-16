@@ -208,3 +208,27 @@ def test_a_cancel_between_review_and_save_skips_pending(db_client, seeded_db, mo
         assert not conn.scalar(text("SELECT count(*) FROM agent_reviews WHERE incident_id=:id"), {"id": rid})
         assert not conn.scalar(text("SELECT count(*) FROM agent_dispatch WHERE incident_id=:id AND status='open'"),
                                {"id": rid})
+
+
+def test_recent_a_care_does_not_starve_legacy_sweep(seeded_db, monkeypatch):
+    from uuid import uuid4
+
+    from app.core import users
+    from app.modules.requests import commands
+
+    parent = users.get_user(seed.PARENT)
+
+    def pickup(conn, design):
+        row, _ = commands.intake(conn, parent, type="pickup", body="[TEST] 귀가 신청", child_id=seed.CHILD,
+                                 client_request_id=str(uuid4()), trace_id="[TEST]", design=design)
+        return row["id"]
+
+    with seeded_db.begin() as conn:
+        rid = pickup(conn, "legacy")
+    with seeded_db.begin() as conn:
+        for _ in range(50):
+            pickup(conn, "a")
+    calls = []
+    monkeypatch.setattr(care_read, "read_care", lambda key: calls.append(key) or True)
+    assert care_read.sweep_unread_care(limit=1) == 1
+    assert calls == [rid]

@@ -118,14 +118,15 @@ def read_care(request_id, model=None):
 def sweep_unread_care(limit=5):
     """아직 읽지 않은 열린 투약·귀가 요청(시드·옛 화면으로 들어온 것, 읽기에 실패한 것)을 조금씩 읽어요."""
     with transaction() as connection:
-        rows = connection.execute(text("""
+        query = text("""
             SELECT r.id,r.type,r.care_detail FROM requests r
             WHERE r.type IN ('medication','pickup') AND r.status IN ('received','assigned')
               AND NOT (r.care_detail ? 'ai_read_fields')
-            ORDER BY r.created_at DESC LIMIT 50
-        """)).mappings().all()
-        # shortcut: 최근 50건에서 A를 제외한다. 배정 일괄 조회가 생기면 제한 전에 경로를 거른다.
-        unread = (row["id"] for row in rows if empty_fields(row["type"], row["care_detail"])
-                  and store.started_design(connection, "request", row["id"]) == "legacy")
-        pending = list(islice(unread, limit))
+            ORDER BY r.created_at DESC
+        """).execution_options(yield_per=50)
+        # shortcut: 배정 일괄 조회가 생기면 건별 시작 경로 확인을 대체한다.
+        with connection.execute(query) as rows:
+            legacy = (row for row in rows.mappings() if store.started_design(connection, "request", row["id"]) == "legacy")
+            unread = (row["id"] for row in islice(legacy, 50) if empty_fields(row["type"], row["care_detail"]))
+            pending = list(islice(unread, limit))
     return sum(1 for request_id in pending if read_care(request_id))
