@@ -75,9 +75,11 @@ def test_beat_intervals():
     assert jobs.API_MAINTENANCE_INTERVAL == 300
 
 
-def test_notes_use_separate_queue_and_requests_and_periodic_tasks_use_default():
+def test_media_notes_and_default_queues():
     router = worker.celery_app.amqp.Router()
-    for task, queue in (("yuchion.daily_note_drafts", "notes"), ("yuchion.request_agent", "default"),
+    for task, queue in (("yuchion.class_photo", "media"), ("yuchion.growth_video", "media"),
+                        ("yuchion.request_redraft", "default"), ("yuchion.consultation_note", "default"),
+                        ("yuchion.daily_note_drafts", "notes"), ("yuchion.request_agent", "default"),
                         ("yuchion.sweep", "default"), ("yuchion.deliver_notifications", "default"),
                         ("yuchion.consultation_reminders", "default"), ("yuchion.expire_requests", "default"),
                         ("yuchion.bus_auto_end", "default")):
@@ -118,8 +120,8 @@ def test_worker_compose_shares_api_configuration_and_initializes_database_once()
                              "config", "--format", "json"], cwd=ROOT, capture_output=True, text=True,
                             env={**os.environ, "DATA_BACKEND": "db", "RUN_IN": "worker"}, check=True)
     services = json.loads(result.stdout)["services"]
-    assert set(services) == {"api", "db", "web", "redis", "worker", "beat"}
-    for name in ("worker", "beat"):
+    assert set(services) == {"api", "db", "web", "redis", "worker", "worker-media", "beat"}
+    for name in ("worker", "worker-media", "beat"):
         assert services[name]["environment"] == services["api"]["environment"]
         assert services[name]["entrypoint"] == ["celery"]
         assert services[name]["depends_on"]["api"]["condition"] == "service_healthy"
@@ -132,7 +134,43 @@ def test_worker_compose_shares_api_configuration_and_initializes_database_once()
     assert "--pool=threads" in command
     assert command[command.index("-Q")+1] == "default,notes"
     assert "--concurrency=" + os.getenv("WORKER_CONCURRENCY", "4") in command
-    assert "inspect ping" in services["worker"]["healthcheck"]["test"][1]
+    assert "inspect ping -d celery@" in services["worker"]["healthcheck"]["test"][1]
+    media = services["worker-media"]
+    assert media["volumes"] == services["worker"]["volumes"]
+    command = media["command"]
+    assert command[command.index("-Q")+1] == "media"
+    assert command[command.index("-n")+1] == "media@%h"
+    assert "--pool=threads" in command
+    assert "--concurrency=" + os.getenv("MEDIA_WORKER_CONCURRENCY", "1") in command
+    assert "inspect ping -d media@" in media["healthcheck"]["test"][1]
+
+
+def test_only_media_worker_preloads_and_failure_is_a_warning(monkeypatch, caplog):
+    from unittest.mock import Mock
+    from agents.photos import faces
+    sender = Mock(app=worker.celery_app)
+    queues = sender.app.amqp.queues
+    monkeypatch.setattr(worker, "settings", replace(worker.settings, data_backend="db", run_in="worker"))
+    monkeypatch.setenv("PHOTO_AI_BACKEND", "insightface")
+    monkeypatch.setenv("PHOTO_MODEL_DIR", "[TEST] model")
+    calls = []
+
+    def load(path):
+        calls.append(path)
+        raise RuntimeError("[TEST] private path")
+
+    monkeypatch.setattr(faces, "_model", load)
+    monkeypatch.setattr(queues, "_consume_from", {"default": None, "notes": None})
+    worker.worker_init.send(sender=sender)
+    monkeypatch.setattr(queues, "_consume_from", {"media": None})
+    worker.beat_init.send(sender=sender)
+    assert calls == []
+    worker.worker_init.send(sender=sender)
+    assert calls == ["[TEST] model"]
+    assert "얼굴 모델 준비 실패" in caplog.text and "private path" not in caplog.text
+    monkeypatch.setenv("PHOTO_AI_BACKEND", "fixture")
+    worker.worker_init.send(sender=sender)
+    assert len(calls) == 1
 
 
 def test_sweep_step_failure_does_not_skip_later_recovery(monkeypatch, caplog):

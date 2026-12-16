@@ -96,7 +96,7 @@ services:
       timeout: 3s
       retries: 10
 
-  worker:
+  worker: &worker
     image: ${API_IMAGE:-yuchion-api:local}
     pull_policy: never
     restart: unless-stopped
@@ -109,7 +109,7 @@ services:
     # 마이그레이션·시드는 API 하나만 해요. threads는 DB 엔진의 fork 공유를 피해요.
     entrypoint: ["celery"]
     command: ["-A", "app.worker:celery_app", "worker", "-Q", "default,notes", "--pool=threads", "--concurrency=${WORKER_CONCURRENCY:-4}", "--loglevel=INFO"]
-    healthcheck:
+    healthcheck: &worker-health
       test: ["CMD-SHELL", "celery -A app.worker:celery_app inspect ping -d celery@$$HOSTNAME --timeout=5"]
       interval: 30s
       timeout: 10s
@@ -120,6 +120,13 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+
+  worker-media:
+    <<: *worker
+    command: ["-A", "app.worker:celery_app", "worker", "-n", "media@%h", "-Q", "media", "--pool=threads", "--concurrency=${MEDIA_WORKER_CONCURRENCY:-1}", "--loglevel=INFO"]
+    healthcheck:
+      <<: *worker-health
+      test: ["CMD-SHELL", "celery -A app.worker:celery_app inspect ping -d media@$$HOSTNAME --timeout=5"]
 
   beat:
     image: ${API_IMAGE:-yuchion-api:local}
