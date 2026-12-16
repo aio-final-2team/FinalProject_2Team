@@ -87,11 +87,41 @@ def _create(conn, org_id, item, req, row, draft):
     return card
 
 
+def _recheck_reply(conn, item, row, draft):
+    from agents.compare.holds import answer_gap
+    from app.modules.orchestration import store
+
+    payload = draft.payload.copy()
+    if (not payload.get("text") or not payload.get("evidence") or answer_gap(payload)
+            or not (payload.get("check_result") or {}).get("passed")):
+        return
+    org, cid = item["org_id"], row["card_id"]
+    # 같은 검토판의 재점검 요청자만 H3 해제자로 기록한다. 단순 재전달은 제외한다.
+    gap = conn.execute(text("""
+        SELECT h.id,e.actor_id FROM agent_holds h JOIN events e ON e.org_id=h.org_id
+        WHERE h.org_id=:org AND h.dispatch_id=:key AND h.code='H3' AND h.released_at IS NULL
+          AND e.action='checked' AND e.actor_type='user' AND e.detail->>'review_action'='recheck'
+          AND e.detail->>'review_id'=:review AND e.detail->>'draft_version'=:version
+        ORDER BY e.id DESC LIMIT 1
+    """), dict(org=org, key=item["id"], review=str(row["id"]), version=str(row["version"]))).first()
+    if not gap:
+        return
+    card = get_card(conn, org, cid)
+    if card["draft"].get("text"):
+        return
+    changes = {k: payload.pop(k) for k in ("evidence", "check_result", "check_attempts") if k in payload}
+    update_card(conn, org, cid, card["version"], dict(changes, draft=payload))
+    if get_card(conn, org, cid)["version"] == card["version"] + 1:
+        store.release_hold(conn, org, gap.id, gap.actor_id)
+
+
 def save_card(conn: Connection, org_id: UUID, dispatch_id: UUID, draft: CardDraft) -> UUID:
     """공개 가능한 초안만 저장한다. 비공개 기록·원장 부재는 save_review로 대기한다."""
     with conn.begin_nested():
         item, req, row = reserve(conn, org_id, dispatch_id, draft)
         if row["card_id"]:
+            if draft.kind == "reply_draft" and item["attempt"] > 1:
+                _recheck_reply(conn, item, row, draft)
             return row["card_id"]
         card = _create(conn, org_id, item, req, row, draft)
         link(conn, org_id, row, card)

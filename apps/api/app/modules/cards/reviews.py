@@ -77,7 +77,7 @@ def reserve(conn, org_id, dispatch_id, draft):
     child = draft.child_id or item["child_id"]
     _references(conn, item, draft, child)
     assignee = item["teacher_id"]
-    if draft.kind == "director_report" and item["work_type"] != "consult_prep":
+    if draft.kind == "director_report" and item["work_type"] not in ("consult_prep", "consult_summary"):
         assignee = conn.scalar(text("""
             SELECT id FROM users WHERE org_id=:org AND role='director' AND is_active ORDER BY id LIMIT 1 FOR SHARE
         """), dict(org=org_id))

@@ -182,9 +182,25 @@ def choices(user, request_id, body):
         elif body.none_fit:
             teacher = card["assignee_id"]
             if is_a:
+                from agents.graphs.role_tools import slot_question
+                from app.modules.cards import commands as cards
+                from app.modules.cards.cards import touch
+                from app.modules.orchestration.interfaces import CardDraft
+
                 candidates = _slot_candidates(connection, req, teacher, now, preference)
                 ids = schedule.repropose_slots(connection, user.org_id, card["id"], candidates)
                 slots = [dict(id=value, status="proposed") for value in ids]
+                key = connection.execute(text("""
+                    SELECT dispatch_id FROM agent_reviews WHERE org_id=:org AND card_id=:id AND kind='consult_slots'
+                """), dict(org=user.org_id, id=card["id"])).scalar_one()
+                if question := slot_question(candidates):
+                    cards.save_review(connection, user.org_id, key, CardDraft("needs_info", "consultation", {"text": question}))
+                else:
+                    for review in cards.reviews(connection, user.org_id, key):
+                        if review["kind"] == "needs_info" and review["purpose"] == "consultation" and review["card_id"]:
+                            old = cards.get_card(connection, user.org_id, review["card_id"], lock=True)
+                            if old["status"] in ("pending", "in_review", "unassigned"):
+                                touch(connection, old, "rejected")
             else:
                 schedule.discard_slots(connection, user.org_id, card["id"])
                 slots = timetable.propose_slots(connection, req, card, teacher, current_round + 1,
@@ -400,13 +416,17 @@ def parent_message(connection, user, request_id, body):
     else:
         record(connection, req, "message_added", actor_type="user", actor_id=user.id, message_id=msg["id"])
     if is_a:
-        if req["type"] == "consultation" and req["status"] == "needs_info":
-            # 새 판의 제안이 도착하기 전에 이전 후보를 선택하거나 재제안할 수 없게 한다.
-            for cid in connection.scalars(text("""
-                SELECT id FROM cards WHERE request_id=:id AND kind='consult_slots'
-                  AND status IN ('pending','in_review','unassigned') ORDER BY id FOR NO KEY UPDATE
-            """), {"id": request_id}):
-                schedule.discard_slots(connection, user.org_id, cid)
+        from app.modules.cards.cards import touch
+
+        # 접수 잠금 안에서 새 입력으로 대체된 카드와 연결 검토를 함께 닫는다.
+        for row in connection.execute(text("""
+            SELECT * FROM cards WHERE request_id=:id AND kind IN ('director_report','consult_slots','reply_draft')
+              AND status IN ('pending','in_review','unassigned') ORDER BY id FOR NO KEY UPDATE
+        """), {"id": request_id}).mappings():
+            touch(connection, dict(row), "rejected")
+            if row["kind"] == "consult_slots":
+                schedule.discard_slots(connection, user.org_id, row["id"])
+        if req["type"] == "consultation" and req["status"] in ("needs_info", "awaiting_review"):
             set_status(connection, req, "received", action="returned", actor_type="user", actor_id=user.id)
         elif req["type"] in ("inquiry", "complaint") and req["status"] == "sent_or_booked":
             set_status(connection, req, "received", action="returned", actor_type="user", actor_id=user.id)
