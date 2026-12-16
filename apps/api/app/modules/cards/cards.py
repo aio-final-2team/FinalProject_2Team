@@ -621,12 +621,6 @@ def _reply_for_report(connection, req, card):
     if store.get_dispatch(connection, req["org_id"], key)["work_type"] != req["type"]:
         return None
     kind = "needs_info" if req["type"] == "consultation" else "reply_draft"
-    if kind == "needs_info":
-        # 보고 뒤에도 담임이 바뀔 수 있다. 질문과 검토가 읽는 접수 담당을 지시 시점에 맞춘다.
-        teacher = intake.homeroom_teacher(connection, req)
-        if teacher != req["assignee_id"]:
-            intake.assign(connection, req["org_id"], req["id"], teacher)
-            req["assignee_id"] = teacher
     draft = CardDraft(kind, "manual", {"text": "", "no_evidence": True})
     cid = commands.save_card(connection, req["org_id"], key, draft)
     reply = commands.get_card(connection, req["org_id"], cid)
