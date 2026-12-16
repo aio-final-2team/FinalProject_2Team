@@ -7,10 +7,11 @@ from types import SimpleNamespace
 
 from sqlalchemy import text
 from app.core.db import transaction
-from app.core import users
+from app.core import config, users
 from app.core.constants import REJECTION_REASON_LABELS
 from app.core.errors import ApiError
 from app.modules.cards import commands as cards
+from app.modules.orchestration import store
 from app.modules.orchestration.interfaces import Scope
 from app.core.schedule import KST
 
@@ -40,10 +41,15 @@ def sent_note_chunks(req, since, until):
     return _personal(req, daily_notes, days, until=min(until, datetime.now(KST).date()))[:3]
 
 
-def _personal(req, read, days, *, until=None):
+def _personal(req, read, days, *, until=None, legacy=None):
     """옛 요청 도구도 알림장 창구에서 보호자와 아이를 다시 확인한다."""
     if req["type"] != "inquiry" or not req.get("child_id"):
         return []
+    if legacy:
+        with transaction() as conn:
+            design = store.started_design(conn, "request", req["id"]) if req.get("id") else config.settings.agent_design
+            if design == "legacy":
+                return legacy(conn, req, days)
     parent, child = req["requester_id"], req["child_id"]
     room = req.get("classroom_id") or next(
         (c.classroom_id for c in users.children_of(parent) if c.id == child), None)
@@ -95,9 +101,9 @@ CARE_TITLES = {"medication": "투약 요청", "pickup": "귀가 요청"}
 
 def care_request_chunks(req, day):
     """요청한 보호자가 그 아이 보호자일 때 그날(한국 날짜로 접수한 날) 낸 투약·귀가 요청과 처리 상태예요. 최근 5개까지예요."""
-    from app.modules.daily_notes.ports import care
+    from app.modules.daily_notes.ports import care, legacy_care
 
-    return _personal(req, care, [day])
+    return _personal(req, care, [day], legacy=legacy_care)
 
 
 def request_who(req):

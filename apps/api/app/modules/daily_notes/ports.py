@@ -69,8 +69,6 @@ def daily_notes(conn: Connection, org_id: UUID, scope: Scope, day: date) -> list
 
 
 def care(conn: Connection, org_id: UUID, scope: Scope, day: date) -> list[dict]:
-    from app.modules.documents.answer import CARE_TITLES
-
     target = _target(conn, org_id, scope, day)
     chunks = []
     for row in reversed(requests.care_requests(conn, org_id, scope, day)[-5:]):
@@ -78,8 +76,29 @@ def care(conn: Connection, org_id: UUID, scope: Scope, day: date) -> list[dict]:
         if not quote:
             continue
         state = care_view(row["care_history"], kind, row["care_detail"])
-        status = parent_label(row["status"], kind, None, cancelled_by_parent=state["cancelled_by_parent"])
-        chunks.append(dict(chunk_id=None, source="care_request", request_id=str(row["id"]), request_date=str(day),
-                           title=f"{day.month}월 {day.day}일 {CARE_TITLES[kind]}", quote=quote,
-                           content=f"{quote} (처리: {status})", score=1.0))
+        chunks.append(_care_chunk(row, day, quote, state["cancelled_by_parent"]))
     return _masked(conn, target, chunks)
+
+
+def _care_chunk(row, day, quote, cancelled):
+    from app.modules.documents.answer import CARE_TITLES
+
+    kind = row["type"]
+    status = parent_label(row["status"], kind, None, cancelled_by_parent=cancelled)
+    return dict(chunk_id=None, source="care_request", request_id=str(row["id"]), request_date=str(day),
+                title=f"{day.month}월 {day.day}일 {CARE_TITLES[kind]}", quote=quote,
+                content=f"{quote} (처리: {status})", score=1.0)
+
+
+def legacy_care(conn, req, days):
+    from app.modules.documents.ports import other_child_names
+
+    day, = days
+    rows = requests.legacy_care_requests(conn, req, day)
+    others = other_child_names(conn, req) if rows else []
+    chunks = []
+    for row, cancelled in rows:
+        quote = mask_sensitive(mask_child_names(row["body"] or "", others)).strip()
+        if quote and not suspicious_chunk(quote):
+            chunks.append(_care_chunk(row, day, quote, cancelled))
+    return chunks
