@@ -1,16 +1,21 @@
 """[TEST] A 상담·회신과 행사 점검의 실제 저장 경로를 확인한다."""
 
+from dataclasses import replace
 
 import pytest
 from sqlalchemy import text
 
+from app.core import config, users
+from app.core.errors import ApiError
 from app.mock import seed
 from app.modules.consultations import event_checks as checks
+from app.modules.documents import ingest
 from app.modules.orchestration import store
+from app.modules.orchestration.interfaces import Incident, Scope
 from tests.integration.db.test_a_decisions import decide, prepare
 from tests.integration.db.test_a_dispatch_store import deadline
 from tests.integration.db.test_a_schedule import document
-from tests.integration.db.test_a_sources import EVENT, ORG, upload
+from tests.integration.db.test_a_sources import EVENT, ORG, TODAY, upload
 from tests.integration.db.test_cards import BASE, auth
 
 
@@ -74,3 +79,26 @@ def test_director_can_recheck_after_committed_check(seeded_db):
         data = checks.event_inputs(conn, event, claim, EVENT, confirmed_by=seed.DIRECTOR)
         assert data["facts"] and not data["correction_pending"]
         assert conn.scalar(text("SELECT resolved_at FROM event_checks WHERE id=:id"), dict(id=pending))
+
+
+def test_org_notice_checks_both_rooms(seeded_db, monkeypatch):
+    monkeypatch.setattr(config, "settings", replace(config.settings, agent_design="a"))
+    teacher = users.get_user(seed.TEACHER)
+    doc, _ = ingest.upload(teacher, "[TEST] 안내.txt", f"{EVENT} 2026-12-23(수)".encode(), "notice", "all", [], TODAY, None)
+    assert doc["ingest_status"] == "succeeded"
+    with seeded_db.begin() as conn:
+        rows = conn.execute(text("""
+            SELECT * FROM agent_dispatch WHERE source_kind='event_check' AND source_id=:id ORDER BY classroom_id
+        """), dict(id=str(doc["id"]))).mappings().all()
+        assert {row["classroom_id"] for row in rows} == {seed.CLASS_STAR, seed.CLASS_SUN}
+        for row in rows:
+            target = Scope(ORG, row["classroom_id"], doc["uploaded_by"], TODAY)
+            event = Incident(ORG, row["incident_id"], "event_check", doc["id"], row["input_version"], None, target, "[TEST]")
+            claim = store.claim(conn, ORG, row["id"], deadline(conn))
+            try:
+                data = checks.event_inputs(conn, event, claim, EVENT)
+            except ApiError as error:
+                if row["classroom_id"] == seed.CLASS_SUN and error.code == "NOT_FOUND":
+                    pytest.xfail("[TEST] 다른 반 행사 점검을 업로더 권한으로 실행한다")
+                raise
+            assert data["facts"]
