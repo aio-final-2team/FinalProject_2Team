@@ -14,6 +14,7 @@ from app.core.errors import ApiError
 from app.api.schemas.actions import NoteDraftIn
 from app.modules.daily_notes import day_close_tools, notes
 from app.mock import seed
+from app.modules.orchestration.interfaces import Incident, WorkItem
 from app.modules.orchestration.scope import build_scope
 from app.modules.photos import class_photos, ports
 
@@ -172,3 +173,22 @@ def test_split_guardian_consents_do_not_combine(teacher, monkeypatch):
         assert (row["ai_allowed"], row["consent_missing"]) == (False, True)
     with pytest.raises(ApiError, match="INVALID_TRANSITION"):
         class_photos.publish(teacher, seed.CLASS_STAR, DAY, [pid])
+
+
+def test_photo_reads_recheck_current_assignment(teacher, monkeypatch):
+    design(monkeypatch, "a")
+    pid = upload(teacher)
+    analyze(monkeypatch, teacher, pid, seed.CHILD)
+    with transaction() as conn:
+        target = build_scope(conn, seed.ORG, teacher, classroom_id=seed.CLASS_STAR, child_id=seed.CHILD)
+        tools = ports.PhotoTools()
+        assert tools.photo_results(conn, seed.ORG, target, (pid,))
+        conn.execute(text("""
+            UPDATE classroom_staff SET valid_to=CAST(:today AS date)-1 WHERE user_id=:user AND classroom_id=:room
+        """), dict(today=target.today, user=teacher.id, room=target.classroom_id))
+        for read, arg in [(ports.photo_results, (pid,)), (ports.child_photos, DAY), (ports.day_status, DAY)]:
+            with pytest.raises(ApiError, match="NOT_FOUND"):
+                read(conn, seed.ORG, target, arg)
+        event = Incident(seed.ORG, pid, "photo", pid, 1, None, target, "[TEST]")
+        with pytest.raises(ApiError, match="NOT_FOUND"):
+            tools.review_photos(conn, seed.ORG, event, WorkItem(1, "photo"))

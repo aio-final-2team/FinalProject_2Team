@@ -11,11 +11,12 @@ from sqlalchemy import text
 from sqlalchemy.engine import Connection
 
 from agents.photos.quality import BLUR_THRESHOLD
-from app.core import class_photos as rules, config, consents
+from app.core import class_photos as rules, config, consents, users
 from app.core.constants import CONSENT_VERSION
 from app.core.errors import ApiError
 from app.modules.orchestration import store
 from app.modules.orchestration.interfaces import Incident, RoleResult, Scope, WorkItem
+from app.modules.orchestration.scope import build_scope
 from app.modules.photos import review
 from app.modules.photos.review import review_photos as review_photos
 
@@ -109,9 +110,15 @@ def _save(conn, photo, children, consented, score, faces):
     review.finish(conn, photo, photo["uploaded_by"])
 
 
-def _results(conn, org_id, scope, *, day=None, ids=None):
-    if scope.org_id != org_id or scope.guardian_id:
+def _check_scope(conn, org_id, scope):
+    actor = users.get_user(scope.actor_id)
+    if scope.org_id != org_id or scope.guardian_id or not actor or actor.role not in ("teacher", "director"):
         raise PermissionError("같은 원 교직원 전용")
+    build_scope(conn, org_id, actor, classroom_id=scope.classroom_id, child_id=scope.child_id)
+
+
+def _results(conn, org_id, scope, *, day=None, ids=None):
+    _check_scope(conn, org_id, scope)
     photos = conn.execute(text("""
         SELECT id,classroom_id,taken_on,uploaded_by,status,created_at,blur_score FROM class_photos
         WHERE org_id=:org AND classroom_id=:room AND status<>'removed'
@@ -224,4 +231,5 @@ class PhotoTools:
             return review_photos(conn, org_id, incident, item)
         if pending[:3] != (conn, org_id, incident.scope):
             raise PermissionError("조회한 사진의 범위가 달라요.")
+        _check_scope(conn, org_id, incident.scope)
         return review.draft(org_id, incident, item, pending[3])
