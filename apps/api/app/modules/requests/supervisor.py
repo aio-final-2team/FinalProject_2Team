@@ -74,3 +74,78 @@ def validate_proposal(request_type, body, proposal):
         result["out_of_scope_kind"] = None
     result["intent"] = ai.get("intent") if request_type == "inquiry" and ai.get("intent") in INTENTS else "ask"
     return result
+
+
+def safe_body(body):
+    """가린 본문에서도 원문 문자 위치가 바뀌지 않게 한다."""
+    from agents.guardrails.injection import suspicious_chunk
+    from agents.guardrails.sensitive import SENSITIVE
+
+    masked = SENSITIVE.sub(lambda m: "■" * len(m[0]), body)
+    return "■" * len(body) if suspicious_chunk(masked) else masked
+
+
+def classify_items(kind, body, model):
+    """A 전용. 원문을 빠짐없이 순서대로 인용한 계획만 쓰고 주 요청 유형을 보존한다."""
+    class Planner:
+        def json(self, system, user):
+            return model.json(system + """
+추가로 items에 질문별 객체를 원문 순서로 넣는다. 각 객체에 위 분류 칸과 work_type, quote를 쓴다.
+quote는 공백 외에 빠지는 부분 없이 원문 그대로 나눈다. 같은 문의의 두 질문도 나눈다.
+선택 유형은 반드시 유지하고 문의와 상담을 모두 명시한 경우만 inquiry와 consultation을 함께 쓴다.""", user)
+
+    def checked(job, text, data):
+        fields = validate_proposal(job, text, data)
+        if data.get("risk_level") == "urgent" or child_harm(text):
+            fields["urgency"] = "urgent"
+        return fields
+
+    masked = safe_body(body)
+    proposal = classify_request(kind, masked, Planner()) if model else {}
+    whole = checked(kind, body, proposal)
+    pieces, end = [], 0
+    mixed = ("inquiry", "consultation")
+    allowed = mixed if kind in mixed else (kind,)
+    items = proposal.get("items")
+    if isinstance(items, list) and kind in RISK_TYPES:
+        if any(isinstance(p, dict) and "urgent" in (p.get("risk_level"), p.get("urgency")) for p in items):
+            whole["urgency"] = "urgent"
+        for part in items:
+            if not isinstance(part, dict) or part.get("work_type") not in allowed:
+                break
+            quote = part.get("quote")
+            start = masked.find(quote, end) if isinstance(quote, str) and quote.strip() else -1
+            if start < 0 or masked[end:start].strip():
+                break
+            end = start + len(quote)
+            job = part["work_type"]
+            pieces.append((job, (start, end), checked(job, body[start:end], part)))
+        else:
+            if len(pieces) > 1 and not masked[end:].strip() and any(job == kind for job, *_ in pieces):
+                for _, _, fields in pieces:
+                    if whole.get("risk_level") == "uncertain" and not fields["out_of_scope_kind"]:
+                        fields["risk_level"] = "uncertain"
+                if whole["out_of_scope_kind"] and not any(f["out_of_scope_kind"] for _, _, f in pieces):
+                    return whole, [(kind, (0, len(body)), whole)]
+                whole["intent"] = "ask" if any(f["intent"] == "ask" for _, _, f in pieces) else "notice"
+                return whole, pieces
+    if kind == "inquiry" and not proposal and body.count("?") > 1:
+        edges = [0, *(i + 1 for i, ch in enumerate(body) if ch == "?"), len(body)]
+        return whole, [(kind, (a, b), checked(kind, body[a:b], {}))
+                       for a, b in zip(edges, edges[1:]) if body[a:b].strip()]
+    return whole, [(kind, (0, len(body)), whole)]
+
+
+def record_classification(conn, requests, incident, fields):
+    """기존 분류와 같은 반·주제 잠금을 잡고 이번 건을 포함해 센다."""
+    from sqlalchemy import text
+    from app.modules.requests.complaints import REPEAT_REPORT_AT, repeat_count
+
+    org, room, topic = incident.org_id, incident.scope.classroom_id, fields["topic_key"]
+    complaint = incident.request_type == "complaint" and topic != "other"
+    if complaint:
+        conn.execute(text("SELECT pg_advisory_xact_lock(hashtextextended(:key,0))"),
+                     {"key": f"complaint:{org}:{room}:{topic}"})
+    requests.save_classification(conn, org, incident.source_id, fields)
+    req = dict(type=incident.request_type, org_id=org, classroom_id=room, topic_key=topic)
+    return complaint and (repeat_count(conn, req) or 0) >= REPEAT_REPORT_AT
