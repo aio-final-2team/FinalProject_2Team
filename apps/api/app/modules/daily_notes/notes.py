@@ -493,9 +493,15 @@ def send(user, body):
             record(connection, {**note, "status": "sent"}, "daily_note_sent", actor_id=user.id, from_status="ready")
             _notify_guardians(connection, note, "note_sent", f"daily_note:{note['id']}", now)
         if not any(c["status"] != "sent" for c in batch_view(connection, entry["id"], user.org_id)["children"]):
-            from app.modules.cards.cards import touch
+            if review.active(connection, entry["id"]):
+                from app.modules.cards.cards import touch
 
-            card = review.batch(connection, entry["id"])
-            if card["status"] != "done":
-                touch(connection, card, "done")
+                card = review.batch(connection, entry["id"])
+                if card["status"] != "done":
+                    touch(connection, card, "done")
+            else:
+                connection.execute(text("""
+                    UPDATE cards SET status='done', version=version+1, updated_at=:now, closed_at=:now
+                    WHERE org_id=:org AND subject_type='daily_note_batch' AND subject_id=:input AND status<>'done'
+                """), {**values, "now": now})
     return {"sent_count": len(selected)}
