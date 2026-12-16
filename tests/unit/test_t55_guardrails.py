@@ -172,3 +172,14 @@ def test_mask_nested_keeps_any_reference_id_key_but_masks_text():
     assert masked["items"][0]["memory_id"] == uid
     assert masked["evidence_ids"] == masked["ids"] == [uid] and masked["photo_ids"] == [uid, uid]
     assert "010-1234-5678" not in masked["text"] and "010-1234-5678" not in masked["items"][0]["note"]
+
+
+def test_mask_keeps_uuid_in_bare_list_and_text_but_masks_real_account():
+    from agents.guardrails.sensitive import mask_nested, mask_sensitive
+
+    uid = "00000000-0000-4000-8000-000000000123"
+    assert mask_nested([uid, 42, {"evidence": [uid]}]) == [uid, 42, {"evidence": [uid]}]
+    assert mask_sensitive(f"근거 {uid} 확인") == f"근거 {uid} 확인"
+    assert mask_sensitive(f"{uid},010-1234-5678") == f"{uid},[전화번호]"
+    for account in ("110-123-456789", "KB110-123-456789", "국민 110-123-456789"):
+        assert "110-123-456789" not in mask_sensitive(account)
