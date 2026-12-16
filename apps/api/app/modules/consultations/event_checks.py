@@ -1,0 +1,159 @@
+"""행사 날짜를 대조한다. 같은 원·반·행사의 첫 충돌만 정정 업무를 요청한다."""
+
+import json
+from uuid import UUID, uuid5
+
+from sqlalchemy import text
+from sqlalchemy.engine import Connection
+
+from agents.compare.design_a.ports import event_check as compare_dates
+from agents.guardrails.injection import suspicious_chunk
+from app.core import users
+from app.modules.documents import ports
+from app.modules.documents.conflicts import normalize_label
+from app.modules.documents.tools import checked_query
+from app.modules.orchestration import store
+from app.modules.orchestration.interfaces import Claim, Incident
+from app.modules.orchestration.scope import build_scope
+
+
+def _key(value):
+    key = checked_query(normalize_label(checked_query(value)))
+    if suspicious_chunk(key):
+        raise ValueError("행사 이름을 확인해 주세요")
+    return key
+
+
+def _target(conn, org, incident, event_key):
+    scope = incident.scope
+    actor = users.get_user(scope.actor_id)
+    if (org != incident.org_id or incident.request_type or scope.guardian_id or not actor
+            or actor.role not in ("teacher", "director") or not isinstance(incident.source_id, UUID)
+            or incident.source_kind not in ("event_check", "daily_note")
+            or (incident.source_kind == "event_check" and incident.incident_id != uuid5(
+                incident.source_id, str(scope.classroom_id)))):
+        raise PermissionError("반별 행사 점검 사건이 필요해요")
+    build_scope(conn, org, actor, classroom_id=scope.classroom_id, child_id=scope.child_id)
+    return dict(org=org, room=scope.classroom_id, key=_key(event_key), version=incident.input_version)
+
+
+def _open(conn, params):
+    conn.execute(text("SELECT pg_advisory_xact_lock(hashtextextended(:name,0))"),
+                 dict(name="event:{org}:{room}:{key}".format(**params)))
+    return conn.execute(text("""
+        SELECT * FROM event_checks WHERE org_id=:org AND classroom_id=:room AND event_key=:key
+          AND has_conflict AND resolved_at IS NULL FOR UPDATE
+    """), params).mappings().one_or_none()
+
+
+def _insert(conn, params, dispatch_id, facts, conflicts):
+    return conn.scalar(text("""
+        INSERT INTO event_checks(org_id, classroom_id, event_key, dispatch_id, facts, conflicts, source_version)
+        VALUES (:org,:room,:key,:dispatch,CAST(:facts AS jsonb),CAST(:conflicts AS jsonb),:version) RETURNING id
+    """), dict(params, dispatch=dispatch_id, facts=json.dumps(facts), conflicts=json.dumps(conflicts)))
+
+
+def event_inputs(conn: Connection, incident: Incident, claim: Claim, event_key: str, *, confirmed_by: UUID | None = None) -> dict:
+    """선점한 분류 행으로 미결 자리를 먼저 확보한다. 감독의 항목 저장 때 실제 배정에 연결한다."""
+    org, scope, dispatch_id = incident.org_id, incident.scope, claim.dispatch_id
+    params = _target(conn, org, incident, event_key)
+    root = store.get_dispatch(conn, org, dispatch_id, lock=True)
+    if (root["source_id"] != str(incident.source_id) or root["incident_id"] != incident.incident_id
+            or root["child_id"] != scope.child_id or root["classroom_id"] != scope.classroom_id
+            or root["input_version"] != incident.input_version
+            or root["source_kind"] != incident.source_kind or root["work_type"] not in (None, "event_check")):
+        raise PermissionError("배정과 문서판이 달라요")
+    if (root["status"] != "open" or root["attempt"] != claim.attempt or not root["lease_until"]
+            or root["lease_until"] <= conn.scalar(text("SELECT clock_timestamp()"))):
+        raise ValueError("유효한 행사 점검 선점이 필요해요")
+    key = params["key"]
+    pending = _open(conn, params)
+    if pending and confirmed_by is None:
+        # 최초 보고 도중 중단된 분류는 항목에 연결되기 전까지 같은 정정을 이어서 처리한다.
+        owner = store.get_dispatch(conn, org, pending["dispatch_id"])
+        retry = (owner["seq"] is None and owner["incident_id"] == incident.incident_id
+                 and pending["source_version"] == incident.input_version)
+        return dict(event_key=key, facts=pending["facts"], conflicts=pending["conflicts"],
+                    correction_pending=not retry)
+    if not pending and (prior := _saved(conn, params, dispatch_id)):
+        return dict(event_key=key, facts=prior["facts"], conflicts=prior["conflicts"], correction_pending=False)
+    rows = ports.calendar(conn, org, scope, "event_check", key)
+    # shortcut: 공용 날짜 대조 함수가 분리될 때까지 시험판의 순수 함수만 사용한다.
+    result = compare_dates(rows, key, scope.today)
+    refs = {r["id"] for r in rows if r["document_id"] == incident.source_id}
+    evidence = [*result["facts"], *result["conflicts"]]
+    if not evidence or (incident.source_kind == "event_check" and not any(f.get("id") in refs for f in evidence)):
+        raise ValueError("현재 원문에서 해당 행사 날짜를 찾지 못했어요")
+    for fact in evidence:
+        fact.pop("line", None)
+    if confirmed_by is not None:
+        director = users.get_user(confirmed_by)
+        if not director or not director.is_active or director.org_id != org or director.role != "director":
+            raise PermissionError("원장 확인이 필요해요")
+        if (not pending or incident.source_kind != "event_check" or pending["source_version"] >= incident.input_version
+                or any(f.get("id") in refs for f in pending["facts"] + pending["conflicts"])):
+            raise ValueError("미결 정정 이후의 새 원문이 필요해요")
+        if result["facts"] and not result["conflicts"]:
+            conn.execute(text("UPDATE event_checks SET resolved_at=clock_timestamp() WHERE id=:id"), pending)
+            pending = None
+    if not pending:
+        # 원장 확인으로 닫는 행과 새 판의 근거도 한 트랜잭션으로 남긴다.
+        _insert(conn, params, dispatch_id, **result)
+    return dict(event_key=key, **result, correction_pending=pending is not None)
+
+
+def _saved(conn, params, dispatch_id):
+    return conn.execute(text("""
+        SELECT * FROM event_checks WHERE org_id=:org AND classroom_id=:room AND dispatch_id=:dispatch
+          AND event_key=:key AND source_version=:version
+    """), dict(params, dispatch=dispatch_id)).mappings().one_or_none()
+
+
+def event_check(conn: Connection, org_id: UUID, dispatch_id: UUID, event_key: str, facts: list[dict],
+                conflicts: list[dict], source_version: int) -> UUID:
+    """04의 저장 단계. 이미 정정 중이면 같은 ID를 돌려주고 이번 항목의 H1은 그대로 둔다."""
+    item = store.get_dispatch(conn, org_id, dispatch_id, lock=True)
+    if item["work_type"] != "event_check" or item["input_version"] != source_version:
+        raise PermissionError("행사 점검 배정과 판을 확인해 주세요")
+    params = dict(org=org_id, room=item["classroom_id"], key=_key(event_key), version=source_version)
+    pending = _open(conn, params)
+    if pending and not conflicts:
+        raise ValueError("정정 중인 행사는 안내할 수 없어요")
+    saved = _saved(conn, params, dispatch_id)
+    if saved:
+        if saved["facts"] != facts or saved["conflicts"] != conflicts:
+            raise ValueError("점검 근거가 달라요")
+        return saved["id"]
+    if pending:
+        owner = store.get_dispatch(conn, org_id, pending["dispatch_id"])
+        if owner["incident_id"] != item["incident_id"] or pending["source_version"] != source_version:
+            return pending["id"]
+    # 분류 배정의 근거를 해당 항목으로 옮긴다. 같은 반의 다른 문서나 모델이 준 원문은 저장하지 않는다.
+    rows = conn.execute(text("""
+        SELECT id,dispatch_id,facts,conflicts FROM event_checks
+        WHERE org_id=:org AND classroom_id=:room AND event_key=:key AND source_version=:version
+          AND resolved_at IS NULL
+    """), params).mappings()
+    for row in rows:
+        owner = store.get_dispatch(conn, org_id, row["dispatch_id"])
+        if (owner["incident_id"] == item["incident_id"] and owner["seq"] is None
+                and row["facts"] == facts and row["conflicts"] == conflicts):
+            conn.execute(text("UPDATE event_checks SET dispatch_id=:dispatch WHERE id=:id"),
+                         dict(dispatch=dispatch_id, id=row["id"]))
+            return row["id"]
+    raise ValueError("배정과 원문 점검 결과가 달라요")
+
+
+def schedule_read(conn: Connection, org_id: UUID, incident: Incident, event_key: str) -> dict:
+    """답변은 같은 사건·문서판의 해당 행사 근거만 읽는다. 과거 H1 기록도 그대로 보존한다."""
+    params = _target(conn, org_id, incident, event_key)
+    rows = conn.execute(text("""
+        SELECT dispatch_id,facts,conflicts,has_conflict AS held FROM event_checks
+        WHERE org_id=:org AND classroom_id=:room AND event_key=:key AND source_version=:version
+    """), params).mappings()
+    for row in rows:
+        owner = store.get_dispatch(conn, org_id, row["dispatch_id"])
+        if (owner["incident_id"] == incident.incident_id and owner["child_id"] == incident.scope.child_id
+                and owner["source_kind"] == incident.source_kind and owner["source_id"] == str(incident.source_id)):
+            return dict(facts=row["facts"], conflicts=row["conflicts"], held=row["held"])
+    return dict(facts=[], conflicts=[], held=False)

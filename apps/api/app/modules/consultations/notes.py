@@ -2,15 +2,23 @@
 
 from contextlib import contextmanager
 from copy import deepcopy
+from datetime import timedelta
 import json
+from uuid import UUID
 
 from sqlalchemy import text
+from sqlalchemy.engine import Connection
 
+from app.api.schemas.consultation_notes import ConsultationContent
+from app.core import config
+from app.core.constants import CONSULTATION_DRAFT_KEEP_DAYS
 from app.core.db import transaction
 from app.modules.consultations.video import _booking
+from app.modules.orchestration import store
 
 is_mock = False
 JSON_FIELDS = ("ai_original", "content")
+KEEP = timedelta(days=CONSULTATION_DRAFT_KEEP_DAYS)
 
 
 @contextmanager
@@ -31,9 +39,16 @@ def edit(user, booking_id):
                                     f"ON CONFLICT (booking_id) DO UPDATE SET {updates}"),
                                {k: json.dumps(v, ensure_ascii=False) if k in JSON_FIELDS and v is not None else v for k, v in note.items()})
 
+            if config.settings.agent_design == "a" and note["status"] == "pending" and (
+                    not original or original["id"] != note["id"]):
+                from .preparation import enqueue
+                enqueue(connection, user.org_id, booking_id, note_id=note["id"])
+
 
 def claim(note_id):
     with transaction() as connection:
+        if store.started_design(connection, "consult_summary", note_id) == "a":
+            return None  # 재전달도 감독 선점 경로만 쓴다.
         row = connection.execute(text("UPDATE consultation_notes SET status='processing',updated_at=now() "
                                       "WHERE id=:id AND status='pending' RETURNING *"),
                                  {"id": note_id}).mappings().one_or_none()
@@ -42,12 +57,63 @@ def claim(note_id):
 
 def finish(note_id, *, pending=False, **changes):
     with transaction() as connection:
+        if pending and store.started_design(connection, "consult_summary", note_id) == "a":
+            return
         connection.execute(text("""
             UPDATE consultation_notes SET status=:status,ai_original=CAST(:ai_original AS jsonb),
               content=CAST(:content AS jsonb),failure_reason=:failure_reason,updated_at=now()
             WHERE id=:id AND status=:previous
         """), {"id": note_id, "previous": "pending" if pending else "processing",
                **{k: json.dumps(v, ensure_ascii=False) if k in JSON_FIELDS and v is not None else v for k, v in changes.items()}})
+
+
+def recording(conn, org_id, note_id, teacher_id):
+    # shortcut: 처리 도중 프로세스가 종료되면 기존 5분 후 재업로드로 복구한다. 재선점 토큰 도입 시 자동 복구한다.
+    if store.started_design(conn, "consult_summary", note_id) != "a":
+        raise ValueError("A로 등록한 녹취가 아니에요")
+    row = conn.execute(text("""
+        SELECT id,booking_id,status,audio_path,created_at FROM consultation_notes
+        WHERE org_id=:org AND id=:id AND created_by=:teacher AND status IN ('pending','draft')
+          AND created_at >= clock_timestamp()-:keep FOR UPDATE
+    """), dict(org=org_id, id=note_id, teacher=teacher_id,
+               keep=KEEP)).mappings().one_or_none()
+    if not row:
+        raise ValueError("만료되었거나 처리할 수 없는 녹취예요")
+    if row["status"] == "pending":
+        conn.execute(text("UPDATE consultation_notes SET status='processing',updated_at=now() WHERE id=:id"),
+                     dict(id=note_id))
+    return dict(row)
+
+
+def confirmed_summaries(conn, org_id, teacher_id, bookings):
+    return conn.scalars(text("""
+        SELECT content->>'summary' FROM consultation_notes WHERE org_id=:org
+          AND booking_id=ANY(CAST(:ids AS uuid[])) AND confirmed_by=:teacher AND status='confirmed'
+        ORDER BY confirmed_at DESC
+    """), dict(org=org_id, ids=bookings, teacher=teacher_id)).all()
+
+
+def save_summary(conn: Connection, org_id: UUID, booking_id: UUID, draft: dict) -> UUID:
+    """서버에서 만든 초안만 반영한다. 모델을 기다리는 사이 바뀐 녹취와 만료 건은 거절한다."""
+    if store.started_design(conn, "consult_summary", draft["id"]) != "a":
+        raise ValueError("A로 등록한 녹취가 아니에요")
+    content = ConsultationContent.model_validate(draft["content"]).model_dump(mode="json")
+    original = draft["ai_original"]
+    if not original["transcript"].strip() or original["content"] != content:
+        raise ValueError("상담 대본과 초안을 확인해 주세요")
+    saved = conn.scalar(text("""
+        UPDATE consultation_notes n SET status='draft', updated_at=clock_timestamp(),
+          content=CAST(:content AS jsonb), ai_original=CAST(:original AS jsonb)
+        FROM consultation_bookings b
+        WHERE n.id=:id AND n.org_id=:org AND n.booking_id=:booking AND n.created_by=:teacher
+          AND (b.id,b.org_id,b.teacher_id)=(n.booking_id,n.org_id,n.created_by) AND b.status='confirmed'
+          AND n.status='processing' AND n.created_at >= clock_timestamp()-:keep RETURNING n.id
+    """), dict(org=org_id, booking=booking_id, id=draft["id"], teacher=draft["created_by"],
+               keep=KEEP, content=json.dumps(content),
+               original=json.dumps(dict(transcript=original["transcript"], content=content))))
+    if not saved:
+        raise ValueError("상담 초안을 적용할 수 없어요")
+    return saved
 
 
 def expire(before):
