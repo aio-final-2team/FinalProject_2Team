@@ -1,0 +1,423 @@
+"""커밋된 A 배정만 실행한다. 분류와 각 항목은 독립된 선점·저장 단위다."""
+
+import logging
+import os
+from concurrent.futures import wait
+from contextlib import contextmanager, nullcontext
+from dataclasses import replace
+from datetime import date, datetime, timedelta
+from time import monotonic
+from types import SimpleNamespace
+from uuid import UUID
+
+from sqlalchemy import text
+
+from agents.compare import holds
+from agents.graphs.dispatch import _save, dispatch
+from agents.graphs.role_tools import stopped
+from agents.graphs.role_worker import run_worker
+from agents.llm import OpenAIModel
+from app.core import users
+from app.core.constants import CARE_REQUEST_TYPES
+from app.core.db import transaction
+from app.core.request_id import active_trace_id
+from app.core.schedule import KST
+from app.modules.cards import commands as cards
+from app.modules.orchestration import store
+from app.modules.orchestration.interfaces import CardDraft, Incident, OwnerPorts, Report, RoleResult, WorkItem
+from app.modules.orchestration.scope import build_scope
+from app.modules.requests import commands, supervisor
+from app.modules.requests.events import record, set_status
+
+log = logging.getLogger(__name__)
+INTERVAL = timedelta(minutes=5)
+SOURCES = ("request", "consult_prep", "consult_summary", "event_check")
+
+
+class _Ports:
+    def __init__(self, *modules, **overrides):
+        self.modules = modules
+        vars(self).update(overrides)
+
+    def __getattr__(self, name):
+        for module in self.modules:
+            if hasattr(module, name):
+                return getattr(module, name)
+        raise AttributeError(name)
+
+
+def owner_ports(note_review=None):
+    from app.modules.consultations import commands as schedule, event_checks, ports as slots, preparation
+    from app.modules.daily_notes import ports as notes, review
+    from app.modules.documents import ports as documents, reply_service
+    from app.modules.memories import memories, saved_answers
+    from app.modules.photos.ports import PhotoTools
+
+    def save_card(conn, org, key, draft):
+        save = schedule.save_proposal if draft.kind == "consult_slots" else cards.save_card
+        return save(conn, org, key, draft)
+
+    def consult_slots(conn, org, scope, day, rid):
+        from app.modules.consultations.slots import fallback_preference
+        from app.modules.requests.requests import _slot_candidates
+
+        # 무모델 경로의 기본 날짜가 오늘이면 서버가 마지막 희망 글에서 날짜 범위를 복원한다.
+        if day != scope.today:
+            return slots.consult_slots(conn, org, scope, day, rid)
+        req = commands.get_request(conn, org, rid)
+        if (req["classroom_id"], req["child_id"], req["requester_id"], req["assignee_id"]) != (
+                scope.classroom_id, scope.child_id, scope.guardian_id, scope.teacher_id):
+            raise PermissionError("상담 대상 불일치")
+        latest = next(m for m in reversed(commands.messages(conn, org, rid)) if m["sender_role"] == "parent")
+        now = datetime.now(KST)
+        preference = fallback_preference(latest["body"], now)
+        if preference and preference.get("date_from") == day.isoformat():
+            return slots.consult_slots(conn, org, scope, day, rid)
+        return _slot_candidates(conn, req, scope.teacher_id, now, preference)
+
+    return OwnerPorts(transaction, store, commands, _Ports(cards, save_card=save_card), PhotoTools(),
+                      _Ports(notes, note_review or review), _Ports(slots, schedule, preparation, event_checks, consult_slots=consult_slots),
+                      _Ports(documents, reply_service), memories.load_tones, memories.load_preferences,
+                      memories.load_child_notes, saved_answers.find_saved_answer)
+
+
+def _request(conn, event, *, lock=False):
+    org, rid = event.org_id, event.source_id
+    req = commands.get_request(conn, org, rid, lock=lock)
+    messages = commands.messages(conn, org, rid)
+    latest = max(m["id"] for m in messages if m["sender_role"] == "parent")
+    if latest != event.input_version or req["status"] in ("completed", "rejected"):
+        return None, ""
+    return req, "\n".join(m["body"] for m in messages if m["id"] <= latest)
+
+
+def _incident(conn, row):
+    org, source, kind = row["org_id"], UUID(row["source_id"]), row["source_kind"]
+    teacher = commands._user(org, row["teacher_id"], "teacher") if row["teacher_id"] else None
+    req = None
+    if kind == "request":
+        req = commands.get_request(conn, org, source)
+        actor = commands._user(org, req["requester_id"], "parent")
+    elif kind == "event_check":
+        from app.modules.documents import ingest
+        doc = ingest._row(conn, org, source)
+        actor = commands._user(org, doc["uploaded_by"], "teacher", "director")
+    else:
+        actor = teacher
+    scope = build_scope(conn, org, actor, classroom_id=row["classroom_id"], child_id=row["child_id"],
+                        teacher=teacher, request_id=source if req else None)
+    return Incident(org, row["incident_id"], kind, source, row["input_version"], req and req["type"],
+                    scope, row["trace_id"])
+
+
+def _advance(conn, req, claim, result):
+    org, key = req["org_id"], claim.dispatch_id
+    if req["type"] in CARE_REQUEST_TYPES or req["status"] in ("sent_or_booked", "on_hold", "escalated"):
+        return
+    if any(r.needed == "human" for r in result.reports):
+        # 원장 알림은 카드 주인이 이미 기록했다.
+        set_status(conn, req, "escalated", action="assigned", dispatch_id=str(key))
+    elif result.item.work_type == req["type"]:
+        for review in cards.reviews(conn, org, key):
+            if not review["card_id"]:
+                continue
+            card = cards.get_card(conn, org, review["card_id"])
+            if card["kind"] == "consult_slots":
+                set_status(conn, req, "needs_info", action="info_requested", card=card)
+            elif card["kind"] == "reply_draft":
+                record(conn, req, "drafted", card=card, actor_type="agent", agent_name="document")
+                set_status(conn, req, "awaiting_review", action="checked", card=card,
+                           actor_type="agent", agent_name="checker")
+
+
+class _Superseded(Exception):
+    pass
+
+
+class _Run:
+    """04는 분류 선점을 한 번 전달한다. 후속 배정에는 아직 살아 있는 항목 선점을 사용한다."""
+
+    def __init__(self, event, root, body, inputs):
+        self.event, self.root, self.body, self.inputs = event, root, body, inputs
+        self.claims, self.timeouts, self.plan = {}, set(), {}
+        self.reply_deadline = None
+        self.save_by = monotonic() + INTERVAL.total_seconds() - 5
+        owners = owner_ports()
+        self.reply = owners.reply
+        self.ports = replace(owners, transaction=self.transaction, reply=_Ports(owners.reply, draft_answer=self.draft),
+                              store=_Ports(store, register_items=self.register, claim=self.claim, complete=self.complete),
+                              requests=_Ports(commands, save_classification=self.classify))
+
+    def draft(self, event, item, sources):
+        from app.modules.requests import runner
+
+        self.reply_deadline = min(self.save_by, monotonic() + runner.AI_TIMEOUT_SECONDS)
+        if monotonic() >= self.reply_deadline:
+            self.timeouts.add(item)
+            return _manual(item, runner.HANDOFF_FACTS["ai_timeout"])
+        future = runner.start(self.reply.draft_answer, event, item, sources)
+        try:
+            return future.result(timeout=max(0, self.reply_deadline - monotonic()))
+        except TimeoutError:
+            if future.done():
+                return future.result()
+            self.timeouts.add(item)
+            return _manual(item, runner.HANDOFF_FACTS["ai_timeout"])
+
+    def json(self, system, user):
+        proposal = OpenAIModel("SUPERVISOR").json(system, user)
+        if self.event.request_type and not self.plan:
+            # 재개할 때 원문·모델 답을 저장하거나 다시 묻지 않도록 검증된 분류 값만 남긴다.
+            replay = SimpleNamespace(json=lambda *_: proposal)
+            _, pieces = supervisor.classify_items(self.event.request_type, self.body, replay)
+            self.plan = {i: fields for i, (_, _, fields) in enumerate(pieces, 1)}
+        return proposal
+
+    @contextmanager
+    def transaction(self):
+        with transaction() as conn:
+            try:
+                yield conn
+            except _Superseded:
+                return
+            if done := getattr(conn, "_completed_item", None):
+                _advance(conn, *done)
+
+    def classify(self, conn, org, rid, fields):
+        if not _request(conn, self.event, lock=True)[0]:
+            store.register_items(conn, org, self.root, ())
+            raise _Superseded
+        commands.save_classification(conn, org, rid, fields)
+
+    def register(self, conn, org, root, items):
+        parent = next(iter(self.claims.values()), root)
+        keys = store.register_items(conn, org, parent, items)
+        for key, item in zip(keys, items, strict=True):
+            if fields := self.plan.get(item.seq):
+                flags = {k: fields.get(k) for k in ("risk_level", "urgency", "intent", "out_of_scope_kind")}
+                record(conn, {"id": self.event.source_id, "org_id": org}, "assigned", dispatch_id=str(key), flags=flags)
+        return keys
+
+    def claim(self, conn, org, key, until):
+        if current := store.claim(conn, org, key, datetime.now(KST) + INTERVAL):
+            self.claims[key] = current
+            return current
+
+    def complete(self, conn, org, claim, result):
+        if self.event.request_type:
+            req, _ = _request(conn, self.event, lock=True)
+            if not req:
+                store.complete(conn, org, claim, RoleResult(result.item))
+                raise _Superseded
+            if result.item in self.timeouts:
+                record(conn, req, "checked", handoff_reason="ai_timeout", dispatch_id=str(claim.dispatch_id))
+            conn._completed_item = (req, claim, result)
+        store.complete(conn, org, claim, result)
+
+    def execute(self, row):
+        event = self.event
+        if row["seq"] is None:
+            model = self if os.getenv("LLM_MODEL_SUPERVISOR") and os.getenv("OPENAI_API_KEY") else None
+            return dispatch(event, self.ports, self.root, lease_until=datetime.now(KST) + INTERVAL,
+                            body=self.body, inputs=self.inputs, supervisor=model)
+        # 분류가 이미 닫힌 경우 원문 위치와 배정 키를 재사용한다. 완료한 형제 항목은 호출하지 않는다.
+        item = _item(row)
+        with transaction() as conn:
+            req = _request(conn, event)[0] if event.request_type else None
+            fields, part = self.flags(conn, req, row, item)
+        stop = holds.classification(fields)
+        result = RoleResult(item)
+        if not (stop and stop.skip_worker) and fields.get("intent") != "notice":
+            batch = [(item, supervisor.safe_body(part), fields)]
+            result, = run_worker(self.ports, event, batch, self.inputs, None)
+            result, = self.ports.final_check(event, (result,))
+        _save(self.ports, event, self.root, stopped(result, stop), self.inputs)
+
+    def flags(self, conn, req, row, item):
+        part = self.body[slice(*item.evidence_span)] if item.evidence_span else self.body
+        if not req:
+            return {}, part
+        flags = conn.scalar(text("""
+            SELECT detail->'flags' FROM events WHERE request_id=:rid AND action='assigned'
+            AND detail->>'dispatch_id'=:key AND detail ? 'flags'
+        """), dict(rid=req["id"], key=str(row["id"])))
+        fields = supervisor.validate_proposal(item.work_type, part, {})
+        fields.update(flags or {k: req[k] for k in ("risk_level", "urgency", "intent") if req[k]})
+        if req["urgency"] == "urgent":
+            fields["urgency"] = "urgent"
+        return fields, part
+
+    def handoff(self, reason):
+        from app.modules.requests.runner import HANDOFF_FACTS
+
+        event, org = self.event, self.event.org_id
+        with transaction() as conn:
+            req = _request(conn, event, lock=True)[0] if event.request_type else None
+            root = store.get_dispatch(conn, org, self.root.dispatch_id, lock=True)
+            if root["status"] == "open" and root["attempt"] == self.root.attempt:
+                if root["seq"] is None:
+                    if req:
+                        fields, pieces = supervisor.classify_items(event.request_type, self.body, None)
+                        supervisor.record_classification(conn, commands, event, fields)
+                        items = tuple(WorkItem(i, job, span) for i, (job, span, _) in enumerate(pieces, 1))
+                    else:
+                        items = () if event.request_type else (WorkItem(1, event.source_kind),)
+                    for key in store.register_items(conn, org, self.root, items):
+                        self.claim(conn, org, key, None)
+                else:
+                    self.claims[root["id"]] = self.root
+        for key, claim in list(self.claims.items()):
+            with transaction() as conn:
+                req = _request(conn, event, lock=True)[0] if event.request_type else None
+                row = store.get_dispatch(conn, org, key, lock=True)
+                if row["status"] != "open" or row["attempt"] != claim.attempt:
+                    continue
+                item = _item(row)
+                result = RoleResult(item)
+                if req or not event.request_type:
+                    fields, _ = self.flags(conn, req, row, item)
+                    stop = holds.classification(fields)
+                    if (stop and stop.skip_worker) or fields.get("intent") == "notice":
+                        result = stopped(result, stop)
+                    elif req and item.work_type in ("inquiry", "complaint"):
+                        result = _manual(item, HANDOFF_FACTS[reason])
+                    else:
+                        result = RoleResult(item, reports=(Report(HANDOFF_FACTS[reason]),))
+                    record(conn, req or {"org_id": org, "id": None}, "checked", handoff_reason=reason, dispatch_id=str(key))
+                _save(replace(self.ports, transaction=lambda: nullcontext(conn), store=store), event, claim, result, {})
+                if req:
+                    _advance(conn, req, claim, result)
+
+
+def _manual(item, problem):
+    check = dict(passed=False, issues=[dict(field="출처", problem=problem)], attempt=0)
+    return RoleResult(item, (CardDraft("reply_draft", "manual", {"check_result": check}),))
+
+
+def _item(row):
+    span = (row["evidence_start"], row["evidence_end"]) if row["evidence_start"] is not None else None
+    return WorkItem(row["seq"], row["work_type"], span)
+
+
+def run_dispatch(dispatch_id, *, handoff=False):
+    from app.modules.requests import runner
+
+    with transaction() as conn:
+        row = conn.execute(text("SELECT * FROM agent_dispatch WHERE id=:id AND status='open'"),
+                           dict(id=dispatch_id)).mappings().one_or_none()
+        if not row or row["source_kind"] not in SOURCES or row["lease_until"]:
+            return
+        event = _incident(conn, row)
+        org, inputs, body = event.org_id, {}, ""
+        if event.request_type:
+            req, body = _request(conn, event, lock=True)
+        claim = store.claim(conn, org, row["id"], datetime.now(KST) + INTERVAL)
+        if not claim:
+            return
+        if event.request_type and not req:
+            if row["seq"] is None:
+                store.register_items(conn, org, claim, ())
+            else:
+                store.complete(conn, org, claim, RoleResult(_item(row)))
+            return
+        if event.source_kind == "event_check" and not handoff:
+            inputs = _event_inputs(conn, event, claim, row["work_type"])
+            if not inputs:
+                if row["seq"] is None:
+                    store.register_items(conn, org, claim, ())
+                else:
+                    store.complete(conn, org, claim, RoleResult(_item(row), reports=(Report("행사 원문 확인 필요"),)))
+                return
+    token = active_trace_id.set(event.trace_id)
+    try:
+        run = _Run(event, claim, body, inputs)
+        if handoff:
+            return run.handoff("card_missing")
+        future = runner.start(run.execute, row)
+        timeout = runner.AI_TIMEOUT_SECONDS
+        while not wait([future], timeout).done:
+            # 같은 담당이 다음 항목을 시작해도 이전 항목의 제한을 물려받지 않는다.
+            if run.reply_deadline is None or (timeout := run.reply_deadline - monotonic() + 5) <= 0:
+                return run.handoff("ai_timeout")
+        try:
+            future.result()
+        except Exception as exc:
+            log.warning("A 배정 실행 실패 id=%s error_type=%s", dispatch_id, type(exc).__name__)
+            run.handoff("ai_failed")
+    finally:
+        active_trace_id.reset(token)
+
+
+def _event_inputs(conn, event, claim, job):
+    from app.modules.consultations import event_checks
+    from app.modules.documents.calendar import listing
+
+    actor = users.get_user(event.scope.actor_id)
+    # shortcut: 04의 inputs가 행사 키 하나만 받는다. 다중 행사 배정 계약이 생기면 키별로 나눈다.
+    for item in listing(actor, date.min, date.max)["items"]:
+        if any(s["document_id"] == event.source_id for s in item["sources"]):
+            if job == "correction":
+                data = event_checks.schedule_read(conn, event.org_id, event, item["title"])
+                return dict(data, event_key=item["title"])
+            return event_checks.event_inputs(conn, event, claim, item["title"])
+
+
+def run_source(kind, source_id):
+    source_id = UUID(str(source_id))
+    with transaction() as conn:
+        if store.started_design(conn, kind, source_id) == "legacy":
+            return False
+        keys = conn.scalars(text("""
+            SELECT id FROM agent_dispatch WHERE source_kind=:kind AND source_id=:id
+              AND status='open' AND lease_until IS NULL ORDER BY input_version,seq
+        """), dict(kind=kind, id=str(source_id))).all()
+    for key in keys:
+        run_dispatch(key)
+    return True
+
+
+def sweep(now, mode):
+    """각 배정의 재전달 시각을 같은 잠금 아래 남긴다. 전송 실패도 다음 회차에 인계한다."""
+    from app.core.jobs import isolated_step, publish
+
+    pending = []
+    with transaction() as conn:
+        for row in conn.execute(text("""
+            SELECT r.org_id,r.dispatch_id,r.payload FROM agent_reviews r
+            WHERE kind='director_report' AND purpose='human' AND status='unassigned' AND card_id IS NULL
+              AND EXISTS (SELECT FROM users WHERE org_id=r.org_id AND role='director' AND is_active)
+            ORDER BY r.incident_id,r.dispatch_id
+        """)):
+            item = store.get_dispatch(conn, row.org_id, row.dispatch_id)
+            if item["source_kind"] == "request" and _request(conn, _incident(conn, item), lock=True)[0]:
+                cards.save_review(conn, row.org_id, row.dispatch_id, CardDraft("director_report", "human", row.payload))
+    with transaction() as conn:
+        args = dict(kinds=list(SOURCES), now=now, before=now - INTERVAL)
+        for org in conn.scalars(text("""
+            SELECT DISTINCT org_id FROM agent_dispatch WHERE source_kind=ANY(:kinds)
+              AND status='open' AND lease_until<=:now ORDER BY org_id
+        """), args):
+            store.recover_expired(conn, org, now)
+        for row in conn.execute(text("""
+            SELECT * FROM agent_dispatch WHERE source_kind=ANY(:kinds) AND status='open'
+              AND lease_until IS NULL AND (created_at<=:before OR source_kind<>'request' OR attempt>1)
+            ORDER BY id FOR UPDATE SKIP LOCKED
+        """), args).mappings():
+            key, org = row["id"], row["org_id"]
+            last = conn.scalar(text("""
+                SELECT max((detail->>'requeued_at')::timestamptz) FROM events
+                WHERE org_id=:org AND action='agent_requeued' AND detail->>'dispatch_id'=:key
+            """), dict(org=org, key=str(key)))
+            if last and last > args["before"]:
+                continue
+            if not last:
+                rid = row["source_id"] if row["source_kind"] == "request" else None
+                record(conn, {"org_id": org, "id": rid}, "agent_requeued", dispatch_id=str(key),
+                       trace_id=row["trace_id"], requeued_at=now.isoformat())
+            pending.append((key, bool(last)))
+    for key, exhausted in pending:
+        if mode == "worker" and not exhausted:
+            publish("agent_dispatch", key)
+        else:
+            isolated_step("agent_dispatch", lambda: run_dispatch(key, handoff=exhausted))
+    return len(pending)

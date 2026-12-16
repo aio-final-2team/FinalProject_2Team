@@ -5,7 +5,6 @@ from contextvars import copy_context
 from importlib import import_module
 from datetime import timedelta
 from threading import Thread
-import json
 import logging
 
 from sqlalchemy import text
@@ -15,6 +14,7 @@ from app.core.db import transaction
 from app.core.request_rules import classify
 from app.modules.consultations.slots import propose_slots
 from app.modules.requests.agent_stub import homeroom_teacher, new_card, save_fields
+from app.modules.orchestration import entry, store
 from app.modules.requests.events import record, set_status
 
 log = logging.getLogger(__name__)
@@ -28,11 +28,8 @@ HANDOFF_FACTS = {"ai_timeout": "AI가 3분 안에 초안을 끝내지 못했어�
 
 
 def _empty_reply_card(connection, req, teacher, reason):
-    card = new_card(connection, req, "reply_draft", teacher)
     check = {"passed": False, "issues": [{"field": "출처", "problem": HANDOFF_FACTS[reason]}], "attempt": 0}
-    connection.execute(text("UPDATE cards SET check_result=CAST(:check AS jsonb) WHERE id=:id"),
-                       {"id": card["id"], "check": json.dumps(check)})
-    return {**card, "check_result": check}
+    return new_card(connection, req, "reply_draft", teacher, check=check)
 
 
 def _handoff(connection, req, reason):
@@ -70,12 +67,18 @@ def _handoff(connection, req, reason):
 
 
 def _start_agent(request_id):
+    def invoke():
+        module, name = settings.request_agent.split(":", 1)
+        return getattr(import_module(module), name)(request_id)
+    return start(invoke)
+
+
+def start(call, *args):
     future = Future()
 
     def invoke():
         try:
-            module, name = settings.request_agent.split(":", 1)
-            future.set_result(getattr(import_module(module), name)(request_id))
+            future.set_result(call(*args))
         except BaseException as error:  # noqa: BLE001 - 부른 쪽이 future로 받는다
             future.set_exception(error)
 
@@ -87,6 +90,8 @@ def _start_agent(request_id):
 def run_request(request_id):
     # 3분을 재는 곳은 그래프 바깥 이 실행기다. 넘으면 기다리지 않고 초안 없는 카드로 넘긴다.
     # 늦게 끝난 실행은 저장 트랜잭션의 재확인(요청 상태·카드 유무)에서 버려진다.
+    if entry.run_source("request", request_id):
+        return
     future = _start_agent(request_id)
     try:
         future.result(timeout=AI_TIMEOUT_SECONDS)
@@ -126,18 +131,17 @@ def sweep_missing_cards(now):
             ORDER BY r.id FOR UPDATE OF r SKIP LOCKED
         """), {"now": now}).mappings().all()
         for row in rows:
+            if store.started_design(connection, "request", row["id"]) == "a":
+                continue
             # 잠금을 기다리는 사이 다른 실행이 카드를 커밋했는지도 다시 봐요.
             if connection.scalar(text("SELECT EXISTS (SELECT 1 FROM cards WHERE request_id=:id)"), {"id": row["id"]}):
                 continue
             # 요청 잠금 뒤 새 문장으로 읽어 동시 점검의 재전달 이력도 확인해요.
             retried_at = connection.scalar(text("""
-                SELECT max(created_at) FROM events WHERE request_id=:id AND action='agent_requeued'
+                SELECT max(coalesce((detail->>'requeued_at')::timestamptz,created_at)) FROM events WHERE request_id=:id AND action='agent_requeued'
             """), {"id": row["id"]})
             if retried_at is None:
-                connection.execute(text("""
-                    INSERT INTO events(org_id,request_id,actor_type,action,created_at)
-                    VALUES (:org,:id,'system','agent_requeued',:now)
-                """), {"org": row["org_id"], "id": row["id"], "now": now})
+                record(connection, row, "agent_requeued", requeued_at=now.isoformat())
                 requeued.append(row["id"])
             elif retried_at <= now - timedelta(minutes=5):
                 _handoff(connection, dict(row), "card_missing")
@@ -154,4 +158,4 @@ def sweep_missing_cards(now):
         sweep_approval_resumes()
     except Exception as error:  # noqa: BLE001 - 누락 카드 점검은 그래프 재전달 실패와 독립적으로 끝낸다
         log.warning("승인 그래프 재전달 점검 실패 error_type=%s", type(error).__name__)
-    return len(requeued) + handed_off
+    return len(requeued) + handed_off + entry.sweep(now, settings.run_in)

@@ -10,8 +10,10 @@ from sqlalchemy import text
 
 from agents.graphs.request import build_graph
 from agents.guardrails.sensitive import mask_sensitive
+from app.core import config
 from app.core.db import database_url, transaction
 from app.core.schedule import KST
+from app.modules.orchestration import store
 from app.modules.requests.agent_stub import run_request as prepare_request
 
 log = logging.getLogger(__name__)
@@ -28,25 +30,9 @@ def _route_request(request_id):
 
 
 def _prepare_card(request_id, route, answer=None, classification=None):
-    if answer is None and classification is None:
-        prepare_request(UUID(request_id))
-    else:
-        prepare_request(UUID(request_id), prepared_answer=answer, prepared_fields=classification)
-    kind = "consult_slots" if route == "consultation" else "reply_draft"
-    with transaction() as connection:
-        card_id = connection.scalar(text("""
-            SELECT id FROM cards WHERE request_id=:id AND kind=:kind
-            ORDER BY created_at DESC,id DESC LIMIT 1
-        """), {"id": request_id, "kind": kind})
-        if card_id is None:
-            return None
-        saved = connection.execute(text("""
-            UPDATE cards SET graph_thread_id=:thread WHERE id=:card
-              AND (graph_thread_id IS NULL OR graph_thread_id=:thread)
-        """), {"card": card_id, "thread": thread_id(request_id)})
-        if saved.rowcount != 1:
-            raise ValueError("카드의 그래프 연결이 달라요")
-    return str(card_id)
+    card_id = prepare_request(UUID(request_id), prepared_answer=answer, prepared_fields=classification,
+                              graph_thread_id=thread_id(request_id))
+    return str(card_id) if card_id else None
 
 
 class Gathered(list):
@@ -111,15 +97,9 @@ def _search_request(request_id):
                 if req["type"] == "inquiry" else None)
     types = ("notice", "policy") if req["type"] == "complaint" else ("notice", "schedule", "menu", "policy")
     for doc_type in types:
-        for attempt in range(2):
-            try:
-                found = search_documents(user, str(req["org_id"]), doc_type, req["body"],
-                                         classroom_id=req["classroom_id"], top_k=8)["chunks"]
-                chunks.extend(([forecast] if forecast and doc_type == "schedule" else []) + found)
-                break
-            except Exception:
-                if attempt:
-                    raise
+        found = search_documents(user, str(req["org_id"]), doc_type, req["body"],
+                                 classroom_id=req["classroom_id"], top_k=8)["chunks"]
+        chunks.extend(([forecast] if forecast and doc_type == "schedule" else []) + found)
     chunks.extend(daily_note_chunks(req) + daily_record_chunks(req))
     return sorted(chunks, key=lambda item: (item.get("source") in PERSONAL, item["score"]), reverse=True)[:8]
 
@@ -233,6 +213,8 @@ def _invoke(request_id, payload, expected_card_id=None):
                 if (snapshot.values.get("card_id") != str(expected_card_id)
                         or not any(task.interrupts for task in snapshot.tasks)):
                     return None  # 이미 재개했거나 다른 카드의 승인을 기다리는 중
+            elif (snapshot := graph.get_state(config)).values.get("card_id"):
+                return snapshot.values  # 이미 만든 카드와 대기 지점을 재실행으로 덮지 않는다.
             return graph.invoke(payload, config=config)
         finally:
             # 예외·타임아웃에도 푼다. 연결이 이미 끊겼다면 연결을 닫을 때 서버가 잠금을 풀어요.
@@ -245,6 +227,12 @@ def _invoke(request_id, payload, expected_card_id=None):
 def run_request(request_id):
     """중복 전달은 요청별 잠금으로 직렬화한다."""
     request_id = str(UUID(str(request_id)))
+    with transaction() as connection:
+        if store.started_design(connection, "request", request_id) != "legacy":
+            return None
+    if config.settings.agent_design == "a":
+        # 전환 전에 접수만 끝낸 legacy 건에 새 체크포인트를 만들지 않는다.
+        return prepare_request(UUID(request_id))
     return _invoke(request_id, {"request_id": request_id})
 
 
@@ -257,18 +245,17 @@ def resume_request(card_id):
         row = connection.execute(text("""
             SELECT request_id, graph_thread_id, status, kind FROM cards WHERE id=:id
         """), {"id": card_id}).mappings().one_or_none()
-    if row is None or row["request_id"] is None or row["graph_thread_id"] != thread_id(row["request_id"]):
-        return None
-    if row["status"] == "rejected":
-        with transaction() as connection:
-            next_card = connection.scalar(text("""
-                SELECT id FROM cards WHERE request_id=:request AND kind=:kind AND id<>:old
-                  AND status IN ('pending','in_review') AND graph_thread_id IS NULL
-                ORDER BY created_at DESC,id DESC LIMIT 1
-            """), {"request": row["request_id"], "kind": row["kind"], "old": card_id})
-        if next_card is not None:
-            return run_request(row["request_id"])  # 거절로 생긴 새 카드를 같은 thread에 연결
-    return _invoke(str(row["request_id"]), Command(resume=True), expected_card_id=card_id)
+        if (not row or not row["request_id"] or row["graph_thread_id"] != thread_id(row["request_id"])
+                or store.started_design(connection, "request", row["request_id"]) != "legacy"):
+            return None
+        successor = connection.execute(text("""
+            SELECT c.id FROM events e JOIN cards c ON c.id=e.card_id
+            WHERE e.action='created' AND e.detail->>'replaces'=:old AND c.request_id=:request
+              AND c.graph_thread_id=:thread AND c.kind=:kind
+        """), dict(request=row["request_id"], old=str(card_id), thread=row["graph_thread_id"],
+                   kind=row["kind"])).scalar_one_or_none() if row["status"] == "rejected" else None
+    return _invoke(str(row["request_id"]), Command(resume=str(successor) if successor else True),
+                   expected_card_id=card_id)
 
 
 def try_resume(card_id):
