@@ -22,7 +22,7 @@ from db.seeds.demo import seed_demo
 
 ROOT = Path(__file__).resolve().parents[3]
 HEAD_REVISION = "0037"
-HEAD_CATALOG = {"tables": 60, "views": 2, "triggers": 2, "foreign_keys": 137, "columns": 578}
+HEAD_CATALOG = {"tables": 61, "views": 2, "triggers": 2, "foreign_keys": 137, "columns": 582}
 
 
 def catalog(connection):
@@ -90,6 +90,32 @@ def test_upgrade_downgrade_upgrade(db_engine, alembic_config):
         connection.exec_driver_sql((ROOT / "Docs/Step2/db_schema_draft.sql").read_text(encoding="utf-8"))
     assert schema_dump() == first_dump
     command.stamp(alembic_config, "head")
+
+
+def test_withdrawal_0035_backfill_and_round_trip(seeded_db, alembic_config):
+    command.downgrade(alembic_config, "0034")
+    before = schema_dump()
+    first = datetime(2024, 1, 1, tzinfo=UTC)
+    with seeded_db.begin() as connection:
+        for child, withdrawn, days in ((seed.CHILD, True, 1), (seed.CHILD, True, 0),
+                                       (seed.CHILD, False, -1), (seed.demo_id("503"), False, 0)):
+            connection.execute(text("""
+                INSERT INTO events(org_id,actor_type,action,detail,created_at)
+                VALUES (:org,'system','photo_scope_changed',CAST(:detail AS jsonb),:at)
+            """), {"org": seed.ORG, "detail": json.dumps({"child_id": str(child), "withdrawn": withdrawn}),
+                   "at": first + timedelta(days=days)})
+    for attempt in range(2):
+        command.upgrade(alembic_config, "0035")
+        with seeded_db.begin() as connection:
+            assert connection.execute(text("SELECT id,withdrawn_at FROM children WHERE withdrawn_at IS NOT NULL")).all() == [
+                (seed.CHILD, first)]
+            assert not connection.scalar(text("SELECT count(*) FROM events WHERE action='child_records_purged'"))
+            if not attempt:
+                connection.execute(text("""INSERT INTO events(org_id,actor_type,action)
+                    VALUES (:org,'system','child_records_purged')"""), {"org": seed.ORG})
+        if not attempt:
+            command.downgrade(alembic_config, "0034")
+            assert schema_dump() == before
 
 
 def test_note_activity_0033_backfill_constraints_and_round_trip(seeded_db, alembic_config):

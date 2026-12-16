@@ -4,11 +4,11 @@
 | --- | --- |
 | 작업 | T09 데이터베이스 스키마 설계서 (#166) |
 | 작성 · 검토 | 태웅 · 영민 |
-| 판 | v0.41 · 2026-12-16 (판마다 바뀐 내용은 맨 끝 변경 이력에 있다) |
+| 판 | v0.42 · 2026-12-16 (판마다 바뀐 내용은 맨 끝 변경 이력에 있다) |
 | 2차 검토 링크 | `develop` 브랜치의 [DB 스키마 설계서](https://github.com/aio-final-2team/FinalProject_2Team/blob/develop/Docs/Step2/DB_스키마_설계서.md) |
 | 시연 코드 기준 커밋 | 레포 [README](../../README.md#2차-검토-문서)의 '시연 코드 기준 커밋' 한 줄을 본다(11/24 밤 기준 develop `641591f`, 흐름 고치기 #338까지 팀 서버에 배포). 팀 서버를 다시 배포하면 README 그 한 줄만 고친다 |
 | 대상 DB | PostgreSQL 16 + pgvector 0.8 (`compose.yaml`의 `pgvector/pgvector:pg16`). Supabase를 쓰지 않는 이유는 5.1에 있다 |
-| DDL | 최종 모양은 [`db_schema_draft.sql`](db_schema_draft.sql)에 있고, 실제 DB에는 `apps/api/migrations`의 0001~0034 → 0036 → 0037을 차례로 적용한다(0034는 표를 바꾸지 않고 자료만 지운다). T56은 0023 상담 방식·0024 상담 기록이고, T60은 0025 동네 공개·0026 성장 영상·0027 좋아요와 댓글이고 T50은 0028 사진 정리·얼굴 확인이고 T59는 0029 반 모임·0030 읽음·0031 통학버스이며 회원가입·계정은 0032, 알림장 활동 묶음은 0033이다 |
+| DDL | 최종 모양은 [`db_schema_draft.sql`](db_schema_draft.sql)에 있고, 실제 DB에는 `apps/api/migrations`의 0001~0037을 차례로 적용한다(0034는 표를 바꾸지 않고 자료만 지운다). T56은 0023 상담 방식·0024 상담 기록이고, T60은 0025 동네 공개·0026 성장 영상·0027 좋아요와 댓글이고 T50은 0028 사진 정리·얼굴 확인이고 T59는 0029 반 모임·0030 읽음·0031 통학버스이며 회원가입·계정은 0032, 알림장 활동 묶음은 0033, 퇴소 시각과 원 기록 삭제 이력은 0035, A 배정·보류는 0036, A 검토·행사 점검은 0037이에요 |
 | 함께 보는 문서 | 기획서 11/23 develop 판(`8f45d51`, #319) 3장(FR-01~FR-13)·4장(NFR)·6장(공통 상태)·7장, T04 흐름·권한 명세, [입출력 계약표 v0.22](입출력_계약표_초안.md), [API 설계 문서 v0.21](API_설계_문서.md) |
 
 **1차 검토 뒤 보완.** 1차 검토 뒤에 바뀐 내용과 그 내용을 지키는 시험을 표 하나에 모았다. 시험은 모두 시연 코드 기준 커밋에서 `tools/test_db.sh`로 다시 돌려 통과했다. 표의 시험 파일은 모두 `tests/integration/`(DB는 `db/`, HTTP는 `api/`) 아래에 있고, `api/` 시험은 모의·시험 PG 두 모드에서 모두 돈다. 반영 커밋 칸에는 develop에 합쳐진 커밋을 적었다.
@@ -33,7 +33,7 @@
 | DB 2 | 검사를 통과한 아이별 초안만 복구 성공으로 세고, 사람에게 넘김·재시도 진입 실패를 따로 센다 | DB 2.6 'T58 복구 집계 기준' | `db/test_daily_note_recovery.py`의 현재 집계와 T58 기준 차이 기록, `daily_note_drafted` 저장 코드·0001/0003 DDL 확인 | 이 PR |
 | DB 3 | 시험 수치마다 커밋·날짜·alembic 판·범위·명령을 붙이고 권한·마이그레이션을 다시 확인한다 | API 2.2, DB 4.4·6.2·9.2 | `db/test_scope.py`, `db/test_scope_cases.py`, `db/test_migrations.py`, `db/test_feed_migration.py`, `db/test_request_risk_types.py` | 이 PR |
 
-이 문서는 0037 기준 유치온 DB의 표 60개, 뷰 2개, 트리거 2개를 설명한다(FK 137개·컬럼 578개). 1~6장은 강사님의 'DB 스키마 설계서 작성법'에 나온 여섯 가지 순서를 따른다. 7장부터는 이 서비스에만 있는 범위·원칙·상태 값·시험 결과를 덧붙였다. 피드·앨범·사진 표처럼 제목에 [제안]이 붙은 절은 아직 팀이 확인하지 않았다. 본문의 이전 판 시험 숫자는 당시 기록이며 현재 카탈로그와 구분한다.
+이 문서는 0037 기준 유치온 DB의 표 61개, 뷰 2개, 트리거 2개를 설명한다(FK 137개·컬럼 582개). 1~6장은 강사님의 'DB 스키마 설계서 작성법'에 나온 여섯 가지 순서를 따른다. 7장부터는 이 서비스에만 있는 범위·원칙·상태 값·시험 결과를 덧붙였다. 피드·앨범·사진 표처럼 제목에 [제안]이 붙은 절은 아직 팀이 확인하지 않았다. 본문의 이전 판 시험 숫자는 당시 기록이며 현재 카탈로그와 구분한다.
 
 **목차.** 1. ERD와 관계 명세 · 2. 엔터티 정의 · 3. pgvector 스키마 · 4. 권한 정책(RLS 대신 API 검사) · 5. 세션·캐시 설계 · 6. 인덱스와 쿼리 최적화 · 7. 범위와 설계 원칙 · 8. 상태 값과 세 흐름 대조 · 9. DB가 막는 것과 확인 결과 · 10. LangGraph 체크포인트 · 11. 나중에 더하는 표 · [제안] T54 피드·앨범 표 · [제안] T50 교사 사진과 원별 얼굴 모음 · [제안] T60 동네 공개·성장 영상·반응 · [제안] T59 반 모임·놓친 얘기·통학버스 · [제안] 회원가입(0032) · 알림장 사진 활동(0033) · A 배정과 검토(0036·0037) · 변경 이력 · 부록. 가이드 제출 전 체크리스트
 
@@ -184,7 +184,7 @@ erDiagram
     users ||--o{ memory_rules : "owner_id"
     users ||--o{ saved_answers : "approved_by"
     classrooms |o--o{ saved_answers : "classroom_id"
-    cards ||--o{ saved_answers : "source_card_id"
+    cards |o--o{ saved_answers : "source_card_id"
     documents ||--o{ saved_answer_sources : "document_id"
     saved_answers ||--o{ saved_answer_sources : "saved_answer_id"
 ```
@@ -268,7 +268,7 @@ erDiagram
 | 43 | `users` | 1 : N | `memory_rules` | `memory_rules.(owner_id, org_id)` → `users.(id, org_id)` |
 | 44 | `users` | 1 : N | `saved_answers` | `saved_answers.(approved_by, org_id)` → `users.(id, org_id)` |
 | 45 | `classrooms` | 0..1 : N | `saved_answers` | `saved_answers.(classroom_id, org_id)` → `classrooms.(id, org_id)` |
-| 46 | `cards` | 1 : N | `saved_answers` | `saved_answers.(source_card_id, org_id)` → `cards.(id, org_id)` |
+| 46 | `cards` | 0..1 : N | `saved_answers` | `saved_answers.(source_card_id, org_id)` → `cards.(id, org_id)` |
 | 47 | `documents` | 1 : N | `saved_answer_sources` | `saved_answer_sources.(document_id, org_id)` → `documents.(id, org_id)` |
 | 48 | `saved_answers` | 1 : N | `saved_answer_sources` | `saved_answer_sources.(saved_answer_id, org_id)` → `saved_answers.(id, org_id)` · 부모를 지우면 같이 지움 |
 | 49 | `users` | 1 : N | `daily_note_inputs` | `daily_note_inputs.(author_id, org_id)` → `users.(id, org_id)` |
@@ -385,6 +385,7 @@ FK를 걸 수 없는 참조가 두 곳 있다. `cards.subject_id`와 `notificati
 | `children` | `display_name` | `text` / NOT NULL | 가상 이름 |
 | `children` | `is_virtual` | `boolean` / NOT NULL, 기본값 true | 가상 자료 표시 |
 | `children` | `created_at` | `timestamptz` / NOT NULL, 기본값 now() | 등록 시각 |
+| `children` | `withdrawn_at` | `timestamptz` / NULL 허용 | 처음 퇴소 처리한 시각이에요. 퇴소 전에는 비워 둬요 |
 | `child_guardians` | `child_id` | `uuid` / PK(child_id, user_id), FK (child_id, org_id) → children | 원아 |
 | `child_guardians` | `org_id` | `uuid` / NOT NULL, 기관 짝 FK에 들어감 | 기관(경계 짝) |
 | `child_guardians` | `user_id` | `uuid` / PK(child_id, user_id), FK (user_id, org_id) → users | 보호자 소속 |
@@ -536,6 +537,7 @@ FK를 걸 수 없는 참조가 두 곳 있다. `cards.subject_id`와 `notificati
 **처리 이력**
 
 - `events.action`: 생성·분류·정보 요청·배정·재배정·초안·검사·돌려보내기·승인·거절·보류·보류 재개(`resumed`)·원장 보고·원장 지시(`instructed`)·발송·예약·완료·도구 호출·도구 실패·권한 거부·학부모 확인·위험 등급 다시 분류·반려·원에 남은 답으로 답함. 부재로 담당을 바꾼 일(FR-19)은 `reassigned`로 남기고, 이전 담당·새 담당·이유를 `detail`에 넣는다. 권한이 없는 요청도 `permission_denied`로 남긴다(NFR-01).
+- 0035는 퇴소 뒤 보관 기간이 지난 아이의 기록을 지울 때 `child_records_purged`를 남겨요. `actor_type`은 `system`이에요.
 - 0012는 `message_added`(학부모 추가 글) · `out_of_scope_answered`(권한 밖 안내) · `cancelled`(취소) · `care_updated`(투약·귀가 수정) · `daily_note_corrected`(알림장 정정) · `slot_conflict_reproposed`(상담 충돌 뒤 재제안) · `report_acknowledged`(원장 보고 확인)를 허용한다. 발생 시점의 애플리케이션 변경은 후속 묶음에서 한다.
 - 0023은 `consultation_mode_changed`(예약 담임의 대면·화상 전환)와 `consultation_joined`(참여자가 접속 주소를 받음)를 더한다. 행위자·시각·booking_id를 남기고 방식 변경에는 mode도 넣는다. 비밀 방 이름·주소·받아쓴 글은 이력에 넣지 않는다. 0023을 되돌리면 이 두 action의 행을 지워 이전 CHECK를 복구한다.
 - 0012를 0011로 되돌리면 `care_detail` 값을 첫 접수 이력의 `detail`로 돌려놓고 `fields`와 칸을 없앤다. 새 action·kind를 쓴 이력·알림 행은 삭제하거나 값을 바꾸지 않는다. 해당 행이 남아 있으면 이전 CHECK를 `NOT VALID`로 복구해 기존 행을 보존하고 이후 쓰기에는 이전 값 목록을 적용한다. 새 값이 없으면 제약 검증도 마쳐 원래 0011 스키마로 돌아간다. 다시 0012를 올리면 전체 제약을 검증한다.
@@ -701,7 +703,7 @@ T56 접속은 확정된 화상 예약의 담임 또는 요청 아이의 현재 �
 | `saved_answers` | `embedding_model` | `text` / NOT NULL | 임베딩 모델 이름 |
 | `saved_answers` | `embedding_version` | `text` / NULL 허용 | 모델·색인 판 |
 | `saved_answers` | `answer` | `text` / NOT NULL | 승인된 답 |
-| `saved_answers` | `source_card_id` | `uuid` / NOT NULL, FK (source_card_id, org_id) → cards | 답이 나온 카드 |
+| `saved_answers` | `source_card_id` | `uuid` / NULL 허용, FK (source_card_id, org_id) → cards | 답이 나온 카드예요. 보관 기간이 지나 카드를 지우면 이 칸만 비워요 |
 | `saved_answers` | `approved_by` | `uuid` / NOT NULL, FK (approved_by, org_id) → users | 승인한 담임 |
 | `saved_answers` | `status` | `text` / NOT NULL, 값: active·off·invalidated, 기본값 'active' | 사용 중·담임이 끔·무효 |
 | `saved_answers` | `invalidated_at` | `timestamptz` / NULL 허용 | 무효가 된 시각 |
@@ -1602,6 +1604,16 @@ QA 초기화의 DELETE_ORDER는 feed_likes·feed_comments를 feed_posts·users�
 
 이력(`events`)은 지우지 않는다. `detail`에는 비밀값과 불필요한 개인정보를 넣지 않는다는 규칙(2.2)이 있어서, 피드 이력에 들어가는 값은 글·사진·아이 ID와 퇴소 표시(`withdrawn`), 추적 ID뿐이다.
 
+퇴소 관리 작업은 보호자 연결이나 지울 사진이 없어도 처음 실행한 시각을 `children.withdrawn_at`에 남겨요. 다시 실행해도 이 시각은 바뀌지 않아요. 0035를 올릴 때는 같은 원·아이의 `photo_scope_changed` 이력 중 `withdrawn`이 참인 첫 시각을 넣어요. 백업을 복원한 뒤 퇴소를 다시 적용할 때도 원래 이력 시각을 써요.
+
+**퇴소 1년 뒤.** 워커와 API 단독 실행의 5분 점검은 퇴소한 지 365일이 지난 아이를 한 명씩 잠그고 한 트랜잭션에서 처리해요. 아이의 알림장·답장, 요청과 대화·카드·승인·알림, 상담 예약·기록, 기억, 관찰 기록, 통학버스 배정·알림, 초대·가입 요청, 보호자 연결, 성장 영상과 원아 명단을 지워요. 반 입력에서는 그 아이 메모만 지워요. 남은 요청의 이전 요청 칸, 원이 승인한 답의 출처 카드 칸, 이력의 요청·카드·알림장 칸은 지운 대상을 가리킬 때만 NULL로 바꿔요. 이력은 그대로 두고 `child_records_purged` 한 줄에 아이 ID와 표별로 지운 줄 수만 남겨요. 커밋 뒤에 남은 상담 음성·영상·프로필·반 사진 파일을 지워요. 한 아이 처리에 실패하면 그 아이만 되돌리고 다음 아이로 넘어가요.
+
+**반 사진(T83).** 퇴소 1년 뒤 이 아이만 나온 반 사진은 지우고, 여러 아이가 함께 나온 반 사진은 이 아이 이름표만 떼고 남겨요. 퇴소 때 이름표를 떼기 전에 이 아이만 표시된 반 사진 ID를 `photo_scope_changed` 이력의 `detail.solo_class_photo_ids`에 남겨요. 이전 퇴소 이력에는 사진 ID가 없어 원본을 그대로 둬요. 삭제할 때 다른 아이 이름표나 알림장 활동의 `cover_photo_id`·`photo_ids` 참조가 있으면 보존해요. 나머지는 얼굴 행부터 지우고 사진 행을 지워요.
+
+`python -m app.maintenance.purge_withdrawn`은 대상과 표별 줄 수를 보여 줘요. 아이 ID를 붙이면 그 아이만 확인하고, 보관 기간이 지나지 않았으면 거절해요. 실제로 지우려면 `--apply`를 붙여요. 0034로 되돌릴 때 출처 카드가 지워진 승인 답이 있으면 그 답은 보존하고 이후 쓰기에만 출처를 요구해요. 그런 답이 없으면 원래의 NOT NULL 제약을 복원해요.
+
+**원이 서비스를 그만둘 때.** 운영자가 `python -m app.maintenance.purge_org <org_id>`로 지울 줄 수와 파일 수를 확인하고 `--apply`를 붙여 실행해요. 주기 점검에서는 실행하지 않아요. 반 모임과 확정 후보의 연결을 풀고 원의 자료와 이력, 이 원에만 가입한 계정과 전화번호 인증 기록, 원 자체를 지워요. 다른 원에도 속한 계정은 남겨요. 문서는 원본 파일을 저장하지 않아 문서와 조각을 DB에서 지워요. 피드·반·급식·프로필 사진과 성장 영상·상담 음성 파일은 커밋 뒤에 지워요. 같은 트랜잭션에서 `purged_orgs`에 원 ID(`org_id` uuid 기본 키), 삭제 시각(`purged_at` timestamptz 필수, 기본값 now()), 표별 줄 수(`counts` jsonb)만 남겨요. 원을 지워도 남도록 FK는 없어요. 파일 수는 출력과 로그에만 남겨요.
+
 **기억.** `memories`는 개인의 거절 이유·선호·말투와 아이 돌봄 메모를 담는다. 돌봄 메모는 보호자 확인 뒤에만 작성에 쓴다. 담임이 지우면(API 3.25) 내용(`content`)과 구조화 값(`structured`)을 그 자리에서 비우고 지운 시각만 남긴다. 그 반 아이 이름은 저장할 때부터 가린다. 돌봄 메모는 `child_id`로, 담임 기억은 `source_card_id`의 요청 아이로 연결한다. 퇴소 관리 작업도 위 4번에서 같은 방식으로 비운다. 내용은 비우고 `deleted_at`은 채운다.
 
 **동네 공개와 동의(2026-12-12).** 동네 공개한 글의 사진은 표시된 아이(`feed_photo_children`)마다 글쓴이의 자녀이거나 그 아이 보호자 한 명이 현재 판 `neighborhood_share`에 동의했을 때만 다른 원 보호자와 다른 반 보호자에게 넓게 보인다. 동의가 없으면 그 사진만 평소 범위(같은 반)로 돌아가고, 표시된 아이가 없는 사진은 그대로 보인다. 읽을 때마다 가르므로, 약관 판이 바뀌어 아직 다시 동의하지 않은 보호자의 아이 사진은 다시 동의할 때까지 넓게 보이지 않는다.
@@ -1630,7 +1642,8 @@ QA 초기화의 DELETE_ORDER는 feed_likes·feed_comments를 feed_posts·users�
 | 탈퇴 | `accounts.deleted_at` | 탈퇴 작업을 본인 확인 없이 다시 돌린다(이력 `member_withdrawn`은 새로 남는다) |
 | 숨긴 글 | `feed_post_hidden` 이력 | `status = 'hidden'` |
 | 지운 기억 | `memories.deleted_at` | 내용을 비우고 `deleted_at`을 채운다 |
-| 퇴소 | `detail.withdrawn`이 있는 `photo_scope_changed` 이력 | 퇴소 관리 작업을 이력 없이 다시 돌린다 |
+| 원 삭제 | `purged_orgs.purged_at` | `orgs_purged`에 담긴 원을 다시 지우고 최초 삭제 이력을 복구해요 |
+| 퇴소 | `detail.withdrawn`이 있는 `photo_scope_changed` 이력 | 퇴소 관리 작업에 원래 이력 시각을 넘겨 새 이력 없이 다시 돌려요 |
 | 피드 이력 행 | `feed_post_deleted`·`feed_post_hidden`·`photo_scope_changed`·`feed_comment_deleted` | 같은 시각·내용의 행이 없을 때만 넣는다 |
 
 이력에 찍히는 시각은 트랜잭션이 시작된 시각이다. 백업 직전에 시작해 덤프 뒤에 커밋된 변경까지 잡으려고, export는 백업 시각보다 10분 앞부터 본다. 사진 공개 범위는 복원 뒤 다시 적용하지 않는다. apply는 이미 닫힌 행을 건너뛰므로 두 번 돌려도 결과가 같고, 파일은 지우지 않는다.
@@ -1848,7 +1861,7 @@ QA 초기화는 해당 원의 초대·연결 요청을 FK 순서로 지우고, �
 
 ## 알림장 사진 활동 (0033, Y-183)
 
-선생님이 고른 가상 원 사진으로 활동 글 후보를 받고, 확인한 활동·대표 사진을 반 입력에 함께 저장해요. 새 표·FK는 없으며 `0033_note_activities`는 0032 다음에 이어져요. 최종 DDL과 `test_migrations.py`의 HEAD_CATALOG는 **표 56·뷰 2·트리거 2·FK 124·컬럼 517**이에요(확장·Alembic 관리 표 제외).
+선생님이 고른 가상 원 사진으로 활동 글 후보를 받고, 확인한 활동·대표 사진을 반 입력에 함께 저장해요. 새 표·FK는 없으며 `0033_note_activities`는 0032 다음에 이어져요. 0033 당시에는 **표 56·뷰 2·트리거 2·FK 124·컬럼 517**이에요(확장·Alembic 관리 표 제외).
 
 ### 저장 형식과 검증
 
@@ -1926,14 +1939,15 @@ events.action CHECK에 `note_activities_suggested`를 더해요. 성공 이력 d
 | v0.38 | 2026-12-12 | 0034: 누구인지 모르는 얼굴의 특징값을 비움(표는 그대로). '사진·기억의 보존과 삭제'에 지우면 남는 것 표를 더하고, 복원 뒤 다시 적용 목록에 지운 댓글·관찰 기록·탈퇴를 넣음. 근거는 [법령 대조](../Step5/개인정보_법령_대조.md) | 태웅 |
 | v0.39 | 2026-12-14 | 0034가 후보만 붙은 얼굴의 특징값과 배포 전 삭제 표시된 글·댓글·관찰 기록 본문을 비우고, 지운 글의 좋아요·사진 태그·사진 행·얼굴·학습 자료도 지움 | 태웅 |
 | v0.40 | 2026-12-14 | 가입 동의를 확인 3·필수 동의 4로 나누고(동네 공개도 필수, 표·마이그레이션 변화 없음), 보호자 동의 확인 문자 이력(`guardian_notice`)과 동네 공개 사진을 동의로 가르는 규칙을 적음. 근거는 [법령 대조](../Step5/개인정보_법령_대조.md) 판정표 10·12번 | 태웅 |
-| v0.41 | 2026-12-16 | 0036 배정·보류와 0037 검토·행사 점검을 추가하고 원 경계·중복 방지·역순 복구를 명시함 | 태웅 |
+| v0.41 | 2026-12-14 | T83에서 퇴소 시각과 삭제 이력, 원 삭제 이력 `purged_orgs`(0035)을 더하고, 퇴소 365일 뒤 자동 삭제와 원 이용 종료 때의 수동 삭제를 만들었어요. 승인한 답의 출처 카드는 NULL을 허용해요. 표 57·뷰 2·트리거 2·FK 124·컬럼 521 | 태웅 |
+| v0.42 | 2026-12-16 | 0036 배정·보류와 0037 검토·행사 점검을 추가하고 원 경계·중복 방지·역순 복구를 명시함. 표 61·뷰 2·트리거 2·FK 137·컬럼 582 | 태웅 |
 
 ## 부록. 가이드 제출 전 체크리스트
 
 | 체크리스트(가이드 22쪽) | 이 문서 |
 | --- | --- |
 | ERD 그림과 관계 명세 표가 서로 일치한다 | 1.2·1.3은 T56까지 반영한 선·관계 표 70개이며, 피드·앨범·급식 사진·성장 영상·반응 FK 16개는 별도다. 0028 사진 영역은 아래 T50 절의 컬럼 표·ERD에서 새 FK 10개, T59 절에서 새 FK 17개, 회원가입 절에서 새 FK 11개, A 배정과 검토 절에서 새 FK 13개를 따로 대조함 |
-| 모든 컬럼에 타입·제약·의미가 적혀 있다 | 2장과 피드·앨범·사진·회원가입·알림장 사진 활동·A 배정과 검토 절과 설계 DDL. 0037 head는 578컬럼 |
+| 모든 컬럼에 타입·제약·의미가 적혀 있다 | 2장과 피드·앨범·사진·회원가입·알림장 사진 활동·A 배정과 검토 절과 설계 DDL. 0037 head는 퇴소 시각·`purged_orgs`를 포함해 582컬럼 |
 | 모든 테이블에 기본키와 시각의 의미가 있다 | 2장·사진 표. 필수 동의 시각은 agreed_at이며, feed_photo_children에는 created_at이 없다. class_photo_faces는 decided_at을 쓰고 별도 created_at은 없다 |
 | API 설계 문서와 필드명·ID 형식이 같다 | 2.0 ID 형식 표. 필드와 DB 컬럼 대응표는 API 설계 문서 7장 |
 | 벡터 차원, 인덱스 연산자, 임베딩 모델이 적혀 있다 | 3장 |

@@ -26,7 +26,7 @@ def test_feed_revision_backfill_constraints_and_previous_revision_roundtrip(db_e
         assert dict(catalog(connection)) == HEAD_CATALOG
         assert dict(connection.execute(text("SELECT * FROM children WHERE id=:id"),
                                        {"id": seed.CHILD}).mappings().one()) == {
-            **original, "profile_photo_path": None, "birth_date": None}
+            **original, "profile_photo_path": None, "birth_date": None, "withdrawn_at": None}
         assert not connection.scalar(text("SELECT EXISTS(SELECT 1 FROM information_schema.columns "
                                           "WHERE table_name='children' AND column_name='photo_scope')"))
         seed_demo(connection)

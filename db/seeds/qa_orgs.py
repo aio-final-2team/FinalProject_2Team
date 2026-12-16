@@ -36,6 +36,8 @@ DELETE_ORDER = tuple("join_requests invites bus_run_alerts bus_positions bus_run
                      "feed_photo_children feed_photos feed_posts meal_photos "
                      "document_classrooms document_chunks documents staff_busy_blocks rooms child_guardians children "
                      "classroom_staff user_consents user_settings users classrooms".split())
+# 원을 지운 기록(purged_orgs)은 원이 사라진 뒤에도 남는 장부라 지우기 목록에 넣지 않아요.
+KEPT_TABLES = ("purged_orgs",)
 INSERT_ORDER = tuple("organizations classrooms users user_consents user_settings classroom_staff children "
                      "child_guardians rooms staff_busy_blocks documents document_chunks document_classrooms requests "
                      "request_messages cards card_evidence approvals consultation_slots consultation_bookings consultation_notes memories "
