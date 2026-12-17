@@ -46,7 +46,7 @@ def _evidence(conn, org_id, card_id, chunks):
                for rank, (chunk, item) in enumerate(chunks.items(), 1)])
 
 
-def _create(conn, org_id, item, req, row, draft):
+def _reuse_confirmation(conn, org_id, item, req, row, draft):
     kind = public_kind(item, draft.kind)
     if req and kind == "consult_slots":
         # 새 보호자 글로 닫힌 H7 담임 확인 창구만 같은 카드로 이어 준다.
@@ -67,6 +67,10 @@ def _create(conn, org_id, item, req, row, draft):
                 WHERE org_id=:org AND id=:card RETURNING *
             """), dict(org=org_id, card=confirmation["id"], owner=row["assignee_id"],
                        status=row["status"])).mappings().one()
+
+
+def _create(conn, org_id, item, req, row, draft):
+    kind = public_kind(item, draft.kind)
     subject = None
     if kind == "daily_note":
         subject = UUID(str(item["source_id"]))
@@ -150,7 +154,8 @@ def save_card(conn: Connection, org_id: UUID, dispatch_id: UUID, draft: CardDraf
             if draft.kind == "reply_draft" and item["attempt"] > 1:
                 _recheck_reply(conn, item, row, draft)
             return row["card_id"]
-        card = _create(conn, org_id, item, req, row, draft)
+        card = (_reuse_confirmation(conn, org_id, item, req, row, draft)
+                or _create(conn, org_id, item, req, row, draft))
         link(conn, org_id, row, card)
         return card["id"]
 
