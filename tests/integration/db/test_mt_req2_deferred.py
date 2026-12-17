@@ -3,6 +3,7 @@
 from datetime import datetime, timedelta
 from types import SimpleNamespace
 
+import pytest
 from sqlalchemy import text
 
 from app.core.schedule import KST
@@ -47,3 +48,13 @@ def test_reminder_logs_only_new_delayed_notices(seeded_db):
     assert reminders.sweep_consultation_notifications(BEFORE) == 0
     with seeded_db.connect() as conn:
         check_deferred(conn)
+
+
+@pytest.mark.parametrize("hour,deferred", [(10, 0), (18, 1)])
+def test_deferral_event_follows_the_given_clock_not_the_run_time(seeded_db, hour, deferred):
+    # 알림 시각은 인자로 받은 시각만 따라요. 실행 시각(근무 시간 안·밖)에는 상관없어야 해요.
+    event = dict(id=102, org_id=seed.ORG, created_at=OPEN.replace(hour=hour), card_id=None)
+    with seeded_db.begin() as conn:
+        enqueue(conn, event, None, seed.TEACHER, "new_card", PRIVATE)
+        rows = conn.execute(text("SELECT * FROM events WHERE action='notification_deferred'")).mappings().all()
+    assert len(rows) == deferred
