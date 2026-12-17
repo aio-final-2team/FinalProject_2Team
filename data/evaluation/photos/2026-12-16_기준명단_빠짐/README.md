@@ -1,33 +1,44 @@
 # 기준 얼굴을 뺀 두 반의 자동 표시와 외부 전송 검사
 
-#533의 주 조건(M)에서 반마다 6명씩 빼면 잘못 붙인 얼굴 8개가 사진 7장에 나온다. 그중 사진 2장(얼굴 2개)만 전송 검사에서 막혔다. 실제 전송은 하지 않았다. [전송 조건과 동의·안내 대조](../../../../Docs/Feedback/taewoong/FB-034-1.md)
+**같은 가상 사진 195장을 다시 검사한 결과, 주 측정에서 오연결이 있는 사진 7장 중 자동 전송을 허용한 사진은 5장에서 0장으로 줄었다.** 빠진 아이를 다른 아이로 붙인 11건은 그대로였다. 두 규칙은 전송 여부만 바꾼다. 사진은 외부로 보내지 않았다.
 
-## 다시 재기
+## 12월 17일 전송 검사 변경 전후
 
-#530에 이 폴더를 올린 시점의 저장소 맨 위에서 실행한다. 이 브랜치만으로는 #532의 가상 자료와 #533의 판정이 없다. 아래는 별도 임시 작업 폴더에 네 PR의 측정 당시 코드를 모은다. #530(`ea891106`)에는 #531(`d2ce8a7f`)이 이미 들어 있다. #532(`6fc32099`) 다음 #533(`4fb2b49a`)을 합칠 때 겹치는 API 설계 문서는 #530 쪽을 썼다. 네 커밋이 있는 저장소와 파이썬 3.12 환경이 필요하다. 측정에 쓴 패키지는 NumPy 2.5.5, Pillow 12.3.0, FastAPI 0.165.0이다.
+아래 표는 #533 적용 후의 얼굴 판정(`rule=after`)을 고정하고 [이전 검사](results.csv)와 [새 검사](results_after.csv)를 비교한다. 주 측정 M은 정면·옆면에 방향 사진과 교사 확인 사진을 더한 조건이다. 보조 측정 A는 정면·옆면만 썼다. 업로드 직후라 시험 사진에 대한 교사 확인은 없다.
+
+| 반마다 뺀 인원 | M 오연결 중 차단 건수 전 → 후 | M 오연결 사진 중 허용 장수 전 → 후 | M 자동 Jev 후보 전 → 후 | M 규칙 2로 제외한 별빛·햇님 장수 | A 오연결 사진 중 허용 장수 전 → 후 | A 규칙 2로 제외한 별빛·햇님 장수 |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 0명 | 0 → 0 | 0 → 0 | 113 → 101 | 0·0 | 0 → 0 | 0·0 |
+| 2명 | 0 → 0 | 0 → 0 | 90 → 0 | 42·36 | 0 → 0 | 23·32 |
+| 3명 | 0 → 0 | 0 → 0 | 79 → 0 | 34·33 | 0 → 0 | 19·29 |
+| 4명 | 2 → 3 | 1 → 0 | 70 → 0 | 31·27 | 0 → 0 | 16·24 |
+| 6명 | 2 → 8 | 5 → 0 | 61 → 0 | 26·23 | 2 → 0 | 13·20 |
+
+- **오연결**은 아래 원본과 같은 기준으로 센다. 조건별 차단 건수 합은 M 4/11 → 11/11, A 2/4 → 4/4다. 사진은 조건마다 반복되므로 파일별로 한 번만 세면 M 7장 중 5 → 0장, A 3장 중 2 → 0장이다.
+- **자동 Jev 후보**는 전체 195장 중 서버 점수가 130 이상이고 전송 검사를 통과한 사진이다. 이전 후보에서 새로 빠진 사진을 두 열에 중복 없이 나눴다. 규칙 1(`lost_rule1`)은 검출 얼굴이 없는 사진으로 매 조건 별빛 11장·햇님 1장이다. 흐린 사진까지 포함하면 검출 0장은 13장이다.
+- **규칙 2**(`lost_rule2`)는 얼굴이 하나 이상 있고 이전에는 선명·허용이었지만 반 전체의 기준 얼굴·동의 조건 때문에 빠진 사진이다. 빠진 아이가 사진에 없어도 영향을 받는다. 2·3·4·6명 조건을 통틀어 서로 다른 파일만 세면 M 별빛 44장·햇님 38장, A 별빛 24장·햇님 34장이다. Jev를 건너뛰어도 서버 흐림 점수는 그대로 쓴다.
+- 같은 사진의 일부 얼굴만 놓쳤을 때나 교사가 잘못 확인했을 때까지 이 실험으로 판단할 수는 없다. [전송 조건과 안내 대조](../../../../Docs/Feedback/taewoong/FB-034-1.md)
+
+## 두 검사 다시 재기
+
+저장소 루트에서 파이썬 3.12 환경으로 실행한다. 사용한 패키지는 NumPy 2.5.5, Pillow 12.3.0, FastAPI 0.165.0이다. #532(`6fc32099`)가 포함된 #533(`4fb2b49a`)에서 가상 자료와 분류기를 꺼낸다. 이전 검사와 당시 측정 스크립트는 `a5b66e84`에서 가져온다. 현재 [측정 스크립트](measure.py)는 사진·표시·선명도·채점 등 기존 15개 열이 매 행 동일한지 확인하고, 오연결 사진의 자동 전송이 하나라도 허용되면 실패한다.
 
 ```bash
-set -eu
+set -euo pipefail
 d=data/evaluation/photos/2026-12-16_기준명단_빠짐
 tmp=$(mktemp -d)
-git worktree add --detach "$tmp/run" ea891106
-for change in d2ce8a7f 6fc32099 4fb2b49a
-do
-  git -C "$tmp/run" -c user.name=t -c user.email=t@l merge --no-edit -X ours "$change"
-done
-mkdir -p "$tmp/run/$d"
-cp "$d/measure.py" "$tmp/run/$d/"
-(
-  cd "$tmp/run"
-  OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 PYTHONPATH=.:apps/api \
-    nice -n 15 python3 -B "$d/measure.py"
-)
-cmp "$d/results.csv" "$tmp/run/$d/results.csv"
-git worktree remove --force "$tmp/run"
-rmdir "$tmp"
+trap 'rm -rf -- "$tmp"' EXIT
+git archive 4fb2b49a agents/__init__.py agents/photos data/fixtures/virtual_photos data/evaluation/photos | tar -xf - -C "$tmp"
+git archive a5b66e84 apps/api/app "$d/measure.py" | tar -xf - -C "$tmp"
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1
+PYTHONPATH="$tmp:$tmp/apps/api" nice -n 15 python3 -B "$tmp/$d/measure.py"
+cmp "$d/results.csv" "$tmp/$d/results.csv"
+cp "$d/measure.py" "$tmp/$d/"
+PYTHONPATH="$tmp:$PWD/apps/api" nice -n 15 python3 -B "$tmp/$d/measure.py"
+cmp "$d/results_after.csv" "$tmp/$d/results_after.csv"
 ```
 
-[측정 스크립트](measure.py)는 #533의 두 반 측정 파일(`2026-12-14_햇님반_두_반/measure.py`)에서 가상 사진 목록·저장된 얼굴 특징값·이전 판정을 읽는다. 얼굴 모델을 내려받거나 서버에 접속할 필요가 없다. [원본](results.csv)은 195장 × 등록 방식 2개 × 빠진 인원 5단계 × 판정 2개로 3,900행이다.
+[원본](results.csv)과 [재측정](results_after.csv)은 각각 195장 × 등록 방식 2개 × 빠진 인원 5단계 × 판정 2개로 3,900행이다. `rule=before/after`는 두 파일 모두 #533의 얼굴 판정 전후를 뜻한다. 두 파일 사이에서 기존 열 중 값이 달라지는 열은 `pass_ai`와 `blocked`뿐이다. 아래는 **12월 16일 원본 측정**의 조건과 결과다.
 
 ## 무엇을 뺐나
 
