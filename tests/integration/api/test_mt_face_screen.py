@@ -13,7 +13,10 @@ ROOT = Path(__file__).resolve().parents[3]
 
 
 def test_parent_capture_and_enrollment(tmp_path):
-    playwright = Path(os.getenv("PLAYWRIGHT_MODULE", "/root/.cache/jury/node_modules/playwright/index.mjs"))
+    module = os.getenv("PLAYWRIGHT_MODULE")
+    if not module:
+        pytest.skip("PLAYWRIGHT_MODULE로 Playwright 모듈 경로를 지정해 주세요")
+    playwright = Path(module)
     if not playwright.is_file() or not shutil.which("google-chrome"):
         pytest.skip("headless Chromium과 PLAYWRIGHT_MODULE이 필요해요")
     with socket.socket() as sock:

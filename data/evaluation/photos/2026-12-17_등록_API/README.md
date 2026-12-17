@@ -28,22 +28,43 @@
 
 ## 재현
 
-등록 JPEG는 #522에서 `select_shots.py`로 고른 원본 폴더예요. 이 실행에서 사용한 폴더는 `/root/tmp/yc_faceturn/shots`이고, 외부에서 재현할 때도 같은 21개 하위 폴더가 필요해요. 모델은 `PHOTO_MODEL_DIR/models/buffalo_l/{det_10g,w600k_r50}.onnx` 두 파일을 미리 준비해요. 실행 중 모델을 내려받지 않아요.
+등록 JPEG는 #522에서 `select_shots.py`로 고른 원본 폴더예요. `<등록 사진 폴더>`에는 같은 21개 하위 폴더가 필요해요. `<insightface 모델 폴더>/models/buffalo_l/{det_10g,w600k_r50}.onnx` 두 파일을 미리 준비해요. 실행 중 모델을 내려받지 않아요.
 
-VPS에서는 실행 직전 `mac-tower vps room`이 1 이상이고 `TEST_PRIORITY`와 `WAIT_T1`이 비어 있을 때만 다음 명령을 하나 실행해요. 공용 시험 래퍼·가중치가 준비된 Python 환경이 필요해요.
+레포 루트에서 실행해요. `<파이썬 가상환경>`에는 `apps/api/requirements-dev.txt`와 `apps/api/requirements-photo.txt`의 의존성을 설치해요. 시험 DB는 [tools/test_db.sh](../../../../tools/test_db.sh)와 같은 PostgreSQL 16·pgvector 임시 컨테이너 방식이에요. 호스트의 빈 포트를 사용하고 평가가 끝나면 삭제해요. 이 명령은 등록 측정 파일 하나만 실행해요.
 
 ```bash
-MT_FACE_MEASURE_SHOTS=/root/tmp/yc_faceturn/shots \
-MT_FACE_MODEL_DIR=/root/.insightface \
-MT_FACE_INSIGHT_SITE=/root/tmp/yc-faceangle-venv/lib/python3.12/site-packages \
+(
+set -euo pipefail
+container="face-enrollment-test-$(date +%s)-$$"
+docker run -d --rm --name "$container" --publish 127.0.0.1::5432 \
+  --env POSTGRES_USER=yuchion --env POSTGRES_PASSWORD=yuchion_test \
+  --env POSTGRES_DB=yuchion_test pgvector/pgvector:pg16
+trap 'docker stop "$container" >/dev/null' EXIT
+port=$(docker port "$container" 5432/tcp)
+port=${port##*:}
+for attempt in {1..60}; do
+  if docker exec "$container" pg_isready -U yuchion -d yuchion_test >/dev/null 2>&1; then break; fi
+  sleep 1
+done
+docker exec "$container" pg_isready -U yuchion -d yuchion_test
+export TEST_DATABASE_URL="postgresql+psycopg://yuchion:yuchion_test@127.0.0.1:$port/yuchion_test"
+export DATABASE_URL="$TEST_DATABASE_URL" DATA_BACKEND=db
+export JWT_SECRET="$("<파이썬 가상환경>/bin/python" -c 'import secrets; print(secrets.token_urlsafe(32))')"
+
+MT_FACE_MEASURE_SHOTS="<등록 사진 폴더>" \
+MT_FACE_MODEL_DIR="<insightface 모델 폴더>" \
 MT_FACE_MEASURE_OUT="$PWD/data/evaluation/photos/2026-12-17_등록_API/results.json" \
 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 \
 nice -n 19 systemd-run --scope -p CPUQuota=300% -p CPUWeight=20 -p IOWeight=20 \
-bash /root/tmp/yc_fixall/m2/testdb.sh "$PWD" \
-  tests/integration/db/test_mt_face_measurement.py -q -s -p no:cacheprovider --tb=short
+  "<파이썬 가상환경>/bin/python" -m pytest \
+  tests/integration/db/test_mt_face_measurement.py -q -s -p no:cacheprovider --tb=short \
+  2>&1 | sed 's/^/[TEST] /'
+)
 ```
 
-`MT_FACE_INSIGHT_SITE`는 이 VPS에서 기존 측정 환경의 InsightFace·ONNX Runtime을 읽는 경로예요. 시험 Python에 두 패키지가 이미 설치돼 있으면 생략해요. 실행 환경은 결과 JSON의 `runtime`에, 원본 메타데이터·JPEG 묶음 해시는 `sample`에 남아요.
+`MT_FACE_MEASURE_SHOTS`나 `MT_FACE_MODEL_DIR`이 없으면 이 선택 시험은 건너뛰어요. `MT_FACE_INSIGHT_SITE="<파이썬 가상환경>/lib/python3.12/site-packages"`로 별도 환경의 InsightFace·ONNX Runtime을 읽을 수도 있어요. 시험 Python에 두 패키지가 이미 설치돼 있으면 생략해요. 실행 환경은 결과 JSON의 `runtime`에, 원본 메타데이터·JPEG 묶음 해시는 `sample`에 남아요.
+
+화면 선택 시험 `tests/integration/api/test_mt_face_screen.py`는 앱의 `npm ci`, Node·headless Chrome과 `PLAYWRIGHT_MODULE="<Playwright 설치 폴더>/index.mjs"`가 필요해요. `PLAYWRIGHT_MODULE`이 없으면 건너뛰어요.
 
 ## 한계
 
