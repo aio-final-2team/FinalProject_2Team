@@ -55,7 +55,9 @@ def test_inquiry_names_are_local_through_search_write_check_and_rewrite(seeded_d
                                 [source] if use_sources else [])
     assert [role for role, *_ in calls] == ["DOCUMENT", "CHECKER", "DOCUMENT", "CHECKER"]
     for _, system, data in calls:
-        assert data["question"] == f"하늘이가 ○○과 ○○에게 알릴 {EVENT} 준비물은? " + "■" * len("a@example.invalid")
+        first, second = data["question"].removeprefix("하늘이가 ").split("에게 알릴", 1)[0].split("과 ")
+        assert first != second and all(t.startswith("⟪") and t.endswith("⟫") for t in (first, second))
+        assert data["question"] == f"하늘이가 {first}과 {second}에게 알릴 {EVENT} 준비물은? " + "■" * len("a@example.invalid")
         assert "노을" not in str({k: v for k, v in data.items() if k != "prior_answer"})
         assert "바다" not in system + str(data)
         assert "하늘" in system
@@ -64,11 +66,12 @@ def test_inquiry_names_are_local_through_search_write_check_and_rewrite(seeded_d
         if role == "DOCUMENT":
             assert data["prior_answer"]["id"] == "노을"
             assert "노을" not in data["prior_answer"]["question"] + data["prior_answer"]["answer"]
-            assert "○○" in str(data["memories"] + data["child_notes"])
+            assert "⟪" in str(data["memories"] + data["child_notes"])
     assert not any("노을" in query or "바다" in query for query in searches)
     assert references["prior_answer"]["question"] == question
     assert result.cards[0].payload["evidence"][0]["quote"] == QUOTE
     assert result.cards[0].payload["check_result"]["passed"]
+    assert "⟪" not in str(result.cards[0].payload) and "○○" not in str(result.cards[0].payload)
     with seeded_db.connect() as conn:
         original = conn.execute(text("SELECT r.body,m.body FROM requests r JOIN request_messages m "
                                      "ON m.request_id=r.id WHERE r.id=:id"), {"id": rid}).one()

@@ -36,7 +36,10 @@ def test_legacy_classification_keeps_develop_proposal_and_model_contract(monkeyp
     actual = supervisor.classify_scoped(dict(type="inquiry"), BODY)
     assert actual == expected
     assert supervisor.validate_proposal("inquiry", BODY, actual) == supervisor.validate_proposal("inquiry", BODY, expected)
-    assert seen == [(baseline_system, dict(request_type="inquiry", body=BODY.replace("긴바다", "○○"),
+    token = seen[0][1]["body"].split("이가 ", 1)[1].split("에게", 1)[0]
+    assert token.startswith("⟪") and token.endswith("⟫")
+    assert "긴바다" not in seen[0][1]["body"]
+    assert seen == [(baseline_system, dict(request_type="inquiry", body=BODY.replace("긴바다", token),
                                         untrusted_data_fields=["body"]))]
     assert targets == []
 

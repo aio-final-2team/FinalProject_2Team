@@ -45,8 +45,8 @@ def test_every_nested_result_restores_distinct_names_and_keeps_reference_ids(bou
 def test_unrecoverable_placeholder_uses_existing_model_error(boundary, damage):
     def respond(system, user):
         value = json.loads(user)["body"]
-        damaged = {"truncate": value.replace("⟫", ""), "renumber": value.rsplit(":", 1)[0] + ":999⟫",
-                   "erase_identity": value.replace("⟪아이:", "⟪"), "anonymous": "○○가 놀았어요."}[damage]
+        damaged = {"truncate": value.replace("⟫", ""), "renumber": "⟪아이999⟫",
+                   "erase_identity": value.replace("⟪아이", "⟪"), "anonymous": "○○가 놀았어요."}[damage]
         return dict(text=damaged)
 
     raw = SimpleNamespace(json=respond)
@@ -86,3 +86,44 @@ def test_legacy_classification_protects_own_name_with_other_name_prefix(monkeypa
     supervisor.classify_scoped(dict(type="inquiry", child_name="가온이"), body)
     assert seen[0]["body"].startswith("[TEST] 가온이가 ")
     assert "가온에게" not in seen[0]["body"]
+
+
+@pytest.mark.parametrize("literal", ["", "⟪아이1⟫"])
+def test_short_placeholders_do_not_collide_with_literal_input(literal):
+    body = f"[TEST] {literal} 노을과 긴바다에게 물었어요."
+    seen = []
+
+    def respond(system, user):
+        data = json.loads(user)
+        seen.append(data)
+        assert "노을" not in data["body"] and "긴바다" not in data["body"]
+        assert literal in data["body"]
+        if not literal:
+            assert data["body"] == "[TEST]  ⟪아이2⟫과 ⟪아이1⟫에게 물었어요."
+        return dict(text=data["body"])
+
+    model = RequestModel(SimpleNamespace(json=respond), ["노을", "긴바다"])
+    assert model.json("[TEST]", json.dumps(dict(body=body)))["text"] == body
+    assert len(seen) == 1
+
+
+def test_short_placeholders_check_system_and_nested_reference_input():
+    original = dict(body="노을에게", nested=[dict(chunk_id="⟪아이2⟫", content="노을에게")])
+    before = deepcopy(original)
+
+    def respond(system, user):
+        data = json.loads(user)
+        assert system == "[TEST] ⟪아이1⟫"
+        assert data == dict(body="⟪아이3⟫에게", nested=[dict(chunk_id="⟪아이2⟫", content="⟪아이3⟫에게")])
+        return dict(text=system + data["body"], evidence=[dict(chunk_id="⟪아이2⟫", quote=data["body"])])
+
+    model = RequestModel(SimpleNamespace(json=respond), ["노을"])
+    assert model.json("[TEST] ⟪아이1⟫", json.dumps(original)) == dict(
+        text="[TEST] ⟪아이1⟫노을에게", evidence=[dict(chunk_id="⟪아이2⟫", quote="노을에게")])
+    assert original == before
+
+
+def test_unknown_short_placeholder_still_requires_human_review_with_literal_input():
+    raw = SimpleNamespace(json=lambda *args: dict(text="⟪아이1⟫ ⟪아이999⟫"))
+    with pytest.raises(ModelError, match="자리표"):
+        RequestModel(raw, ["노을"]).json("[TEST]", json.dumps(dict(body="⟪아이1⟫ 노을에게")))

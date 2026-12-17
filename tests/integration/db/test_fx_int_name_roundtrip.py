@@ -33,7 +33,7 @@ def test_note_ai_original_and_parent_send_restore_names(db_client, seeded_db, mo
     for model in models.values():
         [data] = model.inputs
         assert "노을" not in str(data) and "바다" not in str(data)
-        assert data["child_memo"].count("⟪아이:") == 2
+        assert data["child_memo"].count("⟪아이") == 2
     confirm_and_send(db_client, teacher)
     parent = db_client.get(BASE + "/daily-notes", headers=auth(seed.PARENT), params={"date": batch()["note_date"]})
     assert parent.status_code == 200
