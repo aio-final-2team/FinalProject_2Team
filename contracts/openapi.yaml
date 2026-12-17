@@ -3701,6 +3701,100 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: Unprocessable Entity
+  /api/v1/daily-notes/drafts/{input_id}/delivery:
+    get:
+      tags:
+      - 알림장·자료
+      summary: Note Delivery Status
+      operationId: note_delivery_status_api_v1_daily_notes_drafts__input_id__delivery_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: input_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Input Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NoteDelivery'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not Found
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unprocessable Entity
+  /api/v1/daily-notes/drafts/{input_id}/delivery/retry:
+    post:
+      tags:
+      - 알림장·자료
+      summary: Retry Note Delivery
+      operationId: retry_note_delivery_api_v1_daily_notes_drafts__input_id__delivery_retry_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: input_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Input Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NoteRetry'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not Found
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unprocessable Entity
   /api/v1/classrooms/{classroom_id}/posts:
     get:
       tags:
@@ -11053,6 +11147,23 @@ components:
       - content
       - reason_text
       title: NoteCorrectIn
+    NoteDelivery:
+      properties:
+        failed_count:
+          type: integer
+          title: Failed Count
+        pending_count:
+          type: integer
+          title: Pending Count
+        retryable_count:
+          type: integer
+          title: Retryable Count
+      type: object
+      required:
+      - failed_count
+      - pending_count
+      - retryable_count
+      title: NoteDelivery
     NoteDraftIn:
       properties:
         classroom_id:
@@ -11416,6 +11527,15 @@ components:
       required:
       - note
       title: NoteResponse
+    NoteRetry:
+      properties:
+        requeued_count:
+          type: integer
+          title: Requeued Count
+      type: object
+      required:
+      - requeued_count
+      title: NoteRetry
     NoteSource:
       properties:
         type:
