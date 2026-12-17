@@ -22,7 +22,6 @@ from app.core.schedule import KST, deliver_after, due_at
 from app.modules.daily_notes.events import edited_child_ids, record
 from app.modules.daily_notes.runner import requeued
 from app.modules.notifications.notifications import enqueue
-from app.modules.photos import class_photos
 
 input_in_scope = scope.note_input_in_scope
 
@@ -43,9 +42,7 @@ def suggest_activities(user, classroom_id, body):
                                   values).mappings()
         by_id = {row["id"]: dict(row) for row in rows}
         photos = [by_id[key] for key in body.photo_ids if key in by_id]
-        faces = connection.execute(text("""SELECT photo_id,child_id,decided_by FROM class_photo_faces
-            WHERE org_id=:org AND photo_id=ANY(:ids)"""), values).mappings().all()
-        allowed = class_photos.photo_send_check(connection, user.org_id, classroom_id, body.photo_ids)
+        faces, allowed = note_activities.suggestion_consent(connection, user.org_id, classroom_id, body.photo_ids)
         note_activities.validate_suggest_photos(body, photos, user.org_id, classroom_id, faces, allowed)
         records = list(connection.scalars(text("""SELECT body FROM daily_records
             WHERE org_id=:org AND classroom_id=:class AND note_date=:day AND deleted_at IS NULL

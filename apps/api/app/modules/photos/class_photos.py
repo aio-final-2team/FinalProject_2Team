@@ -32,16 +32,6 @@ def context(connection, org_id):
     return children, {c for c, row in children.items() if agreed.intersection(row["guardian_ids"])}
 
 
-def ai_consented_children(connection, org_id):
-    """같은 보호자가 현재 판의 두 항목에 모두 동의한 아이만 골라요."""
-    return set(connection.scalars(text("""
-        SELECT g.child_id FROM child_guardians g
-        JOIN user_consents u ON (u.org_id,u.user_id)=(g.org_id,g.user_id)
-        WHERE g.org_id=:org AND u.terms_version=:version AND u.item IN ('ai_processing','child_info')
-        GROUP BY g.child_id,g.user_id HAVING count(DISTINCT u.item)=2
-    """), {"org": org_id, "version": CONSENT_VERSION}))
-
-
 def lock_org(connection, org_id):
     connection.execute(text("SELECT pg_advisory_xact_lock(hashtextextended(:key,0))"), {"key": f"photos:{org_id}"})
 
@@ -59,6 +49,24 @@ def checked(connection, user, photo_id, *, teacher=False):
 def faces_of(connection, org_id, ids):
     return [dict(r) for r in connection.execute(text("""SELECT * FROM class_photo_faces
         WHERE org_id=:org AND photo_id=ANY(:ids) ORDER BY id"""), {"org": org_id, "ids": ids}).mappings()]
+
+
+def ai_consented_children(connection, org_id):
+    """같은 보호자가 현재 판의 두 항목에 모두 동의한 아이만 골라요."""
+    from app.core.constants import CONSENT_VERSION
+
+    return set(connection.scalars(text("""
+        SELECT g.child_id FROM child_guardians g
+        JOIN user_consents u ON (u.org_id,u.user_id)=(g.org_id,g.user_id)
+        WHERE g.org_id=:org AND u.terms_version=:version AND u.item IN ('ai_processing','child_info')
+        GROUP BY g.child_id,g.user_id HAVING count(DISTINCT u.item)=2
+    """), {"org": org_id, "version": CONSENT_VERSION}))
+
+
+def suggestion_consent(connection, org_id, classroom_id, photo_ids):
+    faces = connection.execute(text("""SELECT photo_id,child_id,decided_by FROM class_photo_faces
+        WHERE org_id=:org AND photo_id=ANY(:ids)"""), {"org": org_id, "ids": photo_ids}).mappings().all()
+    return faces, photo_send_check(connection, org_id, classroom_id, photo_ids)
 
 
 def create(user, classroom_id, taken_on, uploads):
