@@ -162,7 +162,9 @@ function Compose({ onStarted }: { onStarted: (id: string) => void }) {
   const create = useCreateDraft();
   const saved = useMemo(() => loadCompose(cid, date), [cid, date]);
   const [manual, setManual] = useState(saved.activities);
-  const [items, setItems] = useState<ActivityItem[]>(saved.activityItems ?? []);
+  const [selection, setSelection] = useState<ActivityItem[]>(saved.activityItems ?? []);
+  /* 확인 안내는 후보에서만 읽는다. 이전 임시 저장본도 다시 저장하거나 초안을 만들기 전에 분리한다. */
+  const items = useMemo(() => selection.map(({ check_note: _checkNote, ...item }) => item), [selection]);
   const [supplies, setSupplies] = useState(saved.supplies);
   const [photoIds, setPhotoIds] = useState<string[]>([]);
   /* 대표 사진은 맨 처음 오늘 모인 사진에서 1장 고른다(12/04 성주). 서버는 같은 반·같은 날 사진이면 받는다(validate_covers) */
@@ -217,7 +219,7 @@ function Compose({ onStarted }: { onStarted: (id: string) => void }) {
         /* 대표 사진은 활동 항목에 붙여 보낸다. 사진 AI 후보 없이 한 줄만 적었으면 그 한 줄을 활동 항목 하나로 만든다 */
         activities: items.length || cover ? null : text,
         ...(items.length || cover ? { activity_items: (items.length ? items : [{ title: "반 활동", text, sources: ["teacher" as const], confirmed: true, cover_photo_id: null, photo_ids: [] } satisfies ActivityItem])
-          .map(({ check_note: _checkNote, ...item }, i) => ({ ...item, text: item.text.trim(), cover_photo_id: i === 0 ? cover : null })) } : {}),
+          .map((item, i) => ({ ...item, text: item.text.trim(), cover_photo_id: i === 0 ? cover : null })) } : {}),
         supplies: supplies.trim(),
         child_memos: recorded.map((k) => ({ child_id: k.id, memo: memoOf(k.id) })).filter((m) => m.memo),
       },
@@ -225,12 +227,17 @@ function Compose({ onStarted }: { onStarted: (id: string) => void }) {
     );
   };
 
-  if (stage === "pick" && cands.length)
+  if (stage === "pick" && cands.length) {
+    const checkCount = cands.filter((c) => c.check_note?.trim()).length;
+    const sub = checkCount
+      ? `후보 ${checkCount}개는 확인이 필요해요. 안내는 선생님에게만 보여요.`
+      : "오늘 한 활동을 골라 주세요. 문장은 필요할 때만 고칠 수 있어요.";
     return (
-      <Frame title="알림장 만들기" step={1} stage="pick" back={back} head={{ back: () => setStage("gather"), label: "사진 AI", text: <>오늘 활동 <Hl>{cands.length}개</Hl>를 찾았어요</>, sub: "오늘 한 활동을 골라 주세요. 문장은 필요할 때만 고칠 수 있어요.", on: "blink" }}>
-        <PickCard cid={cid} date={date} cands={cands} cover={cover} initial={items} onBack={() => setStage("gather")} onConfirm={(v) => { setItems(v); setStage("confirm"); }} />
+      <Frame title="알림장 만들기" step={1} stage="pick" back={back} head={{ back: () => setStage("gather"), label: "사진 AI", text: <>오늘 활동 <Hl>{cands.length}개</Hl>를 찾았어요</>, sub, on: "blink" }}>
+        <PickCard cid={cid} date={date} cands={cands} cover={cover} initial={items} onBack={() => setStage("gather")} onConfirm={(v) => { setSelection(v); setStage("confirm"); }} />
       </Frame>
     );
+  }
 
   if (stage === "confirm")
     return (
