@@ -111,11 +111,29 @@ def _incident(conn, row):
                     scope, row["trace_id"])
 
 
-def _notify_followup(conn, req, reviews):
+def _unassigned_followup(conn, org, key, source, reviews):
+    # 같은 글의 모든 항목이 끝나고 원장 보고가 없을 때만 미배정 카드를 원장에게 연결한다.
+    items = conn.execute(text("""
+        SELECT id,status FROM agent_dispatch
+        WHERE org_id=:org AND incident_id=:incident AND input_version=:version AND seq IS NOT NULL
+        ORDER BY seq,id
+    """), dict(org=org, incident=source["incident_id"], version=source["input_version"])).all()
+    if any(item.status in ("open", "escalated") for item in items):
+        return
+    for item in items:
+        rows = reviews if item.id == key else cards.reviews(conn, org, item.id)
+        for row in rows:
+            if row["card_id"] and row["status"] == "unassigned":
+                return row["card_id"]
+
+
+def _notify_followup(conn, req, key, reviews):
     from app.modules.notifications.notifications import enqueue
 
-    if not reviews or req["type"] in CARE_REQUEST_TYPES:
+    if req["type"] in CARE_REQUEST_TYPES:
         return
+    org = req["org_id"]
+    source = reviews[0] if reviews else store.get_dispatch(conn, org, key)
     # 마지막 글까지의 상태 전이를 본다. 분류만 끝난 동안에는 접수를 다시 연 글의 알림이 아직 남아 있다.
     event = conn.execute(text("""
         SELECT id,created_at,action,to_status FROM events
@@ -123,17 +141,20 @@ def _notify_followup(conn, req, reviews):
           AND id <= (SELECT id FROM events WHERE org_id=:org AND request_id=:rid
                      AND action='message_added' AND detail->>'message_id'=:mid)
         ORDER BY id DESC LIMIT 1
-    """), dict(org=req["org_id"], rid=req["id"], mid=str(reviews[0]["input_version"]))).mappings().first()
+    """), dict(org=org, rid=req["id"], mid=str(source["input_version"]))).mappings().first()
     if not event or event["action"] != "message_added" or event["to_status"] != "received":
         return
     for review in reviews:
         if not review["card_id"] or review["status"] in ("done", "rejected"):
             continue
-        recipient = review["assignee_id"] or conn.scalar(text("""
-            SELECT id FROM users WHERE org_id=:org AND role='director' AND is_active ORDER BY id LIMIT 1
-        """), dict(org=req["org_id"]))
-        if recipient:
+        if recipient := review["assignee_id"]:
             enqueue(conn, dict(event, card_id=review["card_id"]), req, recipient, "parent_message")
+    if card_id := _unassigned_followup(conn, org, key, source, reviews):
+        director = conn.scalar(text("""
+            SELECT id FROM users WHERE org_id=:org AND role='director' AND is_active ORDER BY id LIMIT 1
+        """), dict(org=org))
+        if director:
+            enqueue(conn, dict(event, card_id=card_id), req, director, "parent_message")
 
 
 def _scope_notice(conn, req, result, notices):
@@ -166,7 +187,7 @@ def _advance(conn, req, claim, result, notices=None):
         # 타 교사 지목을 담임 예약 동의로 바꾸지 않는다. H7 아래 담임 확인 카드만 연결한다.
         cards.save_card(conn, org, key, CardDraft("consult_slots", "consultation", {}))
     reviews = cards.reviews(conn, org, key)
-    _notify_followup(conn, req, reviews)
+    _notify_followup(conn, req, key, reviews)
     if req["status"] == "escalated":
         return
     if any(r.needed == "human" for r in result.reports):
@@ -527,7 +548,7 @@ def _retry_report(row):
         req, _ = _request(conn, _incident(conn, item), lock=True)
         if req:
             cards.save_review(conn, row.org_id, row.dispatch_id, CardDraft("director_report", "human", row.payload))
-            _notify_followup(conn, req, cards.reviews(conn, row.org_id, row.dispatch_id))
+            _notify_followup(conn, req, row.dispatch_id, cards.reviews(conn, row.org_id, row.dispatch_id))
 
 
 def sweep(now, mode):
