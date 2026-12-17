@@ -27,6 +27,7 @@ import { TeacherNotifications } from "@/features/common/NotificationList";
 import { NotebookPage } from "@/features/notes/notebook";
 import { RecordsPage } from "@/features/records/RecordsPage";
 import { ParentHome } from "@/features/parent/ParentHome";
+import { FaceEnrollment } from "@/features/face/FaceEnrollment";
 import { NewRequestPage } from "@/features/parent/NewRequestPage";
 import { NotificationsPage } from "@/features/parent/NotificationsPage";
 import { RequestDetailPage } from "@/features/parent/RequestDetailPage";
@@ -138,6 +139,7 @@ export const router = createBrowserRouter([
     children: [
       { index: true, element: <Navigate to="home" replace /> },
       { path: "home", element: <ParentHome /> },
+      { path: "children/:childId/face-enrollment", element: <FaceEnrollment /> },
       { path: "notifications", element: <NotificationsPage /> },
       { path: "memory", element: <MemoryPage role="parent" /> },
       { path: "feed", element: <FeedScreen role="parent" /> },

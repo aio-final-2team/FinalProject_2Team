@@ -55,3 +55,12 @@ React 19 · TypeScript · Vite 6 · React Router 7 · TanStack Query 5 · Tailwi
 ## 배포
 
 `Dockerfile`이 `npm ci`로 빌드하고 nginx로 띄웁니다. `nginx.conf`는 `/teacher/inbox` 같은 주소를 새로고침해도 화면이 나오도록 `index.html`로 넘깁니다.
+
+## 아이 얼굴 등록
+
+보호자 홈에서 연결된 아이의 `child_face` 동의가 있으면 등록 카드를 보여 줘요. 안내 → 카메라 권한 → 정면 6장 → 12방향을 작게·크게 24장 → 확인 → 올리기 → 등록 결과 순서예요. 등록한 뒤 같은 카드에서 다시 등록하거나 지울 수 있어요.
+
+- 카메라는 HTTPS 또는 localhost에서만 열려요. 사진은 올리기를 누르기 전까지 브라우저 메모리에 있고, 취소·화면 이동·탭 숨김 때 카메라를 닫고 임시 사진을 버려요.
+- MediaPipe Tasks Vision 1.4.0과 얼굴 모델을 앱과 같은 출처에서 제공해요. `predev`·`prebuild`의 `scripts/face-assets.mjs`가 wasm을 복사하고 고정된 SHA-256의 모델을 준비해요. 처음에는 모델 다운로드가 필요하고, 이후 같은 모델이 있으면 다시 받지 않아요. `public/face-model/`은 생성물이에요.
+- 촬영 값·문구·서버 계약은 `Docs/Step2/얼굴_등록_화면_초안.md`를 따라요. GET의 실패 사유 필드가 없어서 실패 종류별 구분 없이 초안의 기본 재촬영 문구를 보여 줘요.
+- 가상 영상·팀원 자기 얼굴로만 시험해요. 실제 아이 완료율과 안드로이드 WebView의 카메라 권한은 실제 기기 시험이 필요해요.
