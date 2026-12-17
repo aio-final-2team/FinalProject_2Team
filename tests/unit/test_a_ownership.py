@@ -77,14 +77,75 @@ def sources():
             yield name, path.read_text()
 
 
+def sql_words(sql):
+    """주석은 경계로, 값은 빈 토큰으로 두고 인용하지 않은 낱말만 정규화한다."""
+    i = 0
+    while i < len(sql):
+        char = sql[i]
+        if char.isspace():
+            i += 1
+        elif sql.startswith("--", i):
+            end = sql.find("\n", i + 2)
+            i = len(sql) if end < 0 else end + 1
+        elif sql.startswith("/*", i):
+            depth, i = 1, i + 2
+            while i < len(sql) and depth:
+                if sql.startswith("/*", i):
+                    depth, i = depth + 1, i + 2
+                elif sql.startswith("*/", i):
+                    depth, i = depth - 1, i + 2
+                else:
+                    i += 1
+        elif char in "\"'":
+            end = i + 1
+            escaped = char == "'" and sql[max(0, i-1):i].lower() == "e" and (
+                i < 2 or not (sql[i-2].isalnum() or sql[i-2] in "_$"))
+            while end < len(sql):
+                if escaped and sql[end] == "\\":
+                    end += 2
+                elif sql[end] == char:
+                    if sql[end:end+2] != char * 2:
+                        break
+                    end += 2
+                else:
+                    end += 1
+            yield '"' + sql[i+1:end].replace('""', '"') + '"' if char == '"' else ""
+            i = end + 1
+        elif char == "$" and (end := sql.find("$", i + 1)) >= 0 and (
+                end == i + 1 or sql[i+1:end].isidentifier()):
+            delimiter = sql[i:end+1]
+            end = sql.find(delimiter, end + 1)
+            yield ""
+            i = len(sql) if end < 0 else end + len(delimiter)
+        elif char.isalnum() or char == "_":
+            end = i + 1
+            while end < len(sql) and (sql[end].isalnum() or sql[end] in "_$"):
+                end += 1
+            yield sql[i:end].lower()
+            i = end
+        else:
+            yield char
+            i += 1
+
+
 def writes(sql):
     # shortcut: 정적 SQL 리터럴 대상. 표 이름을 동적으로 조립하는 명령이 생기면 생성기에서도 검사한다.
-    words = sql.lower().replace('"', '').replace("public.", "").replace("(", " ").replace(";", " ").split()
-    for i, word in enumerate(words):
-        if word in TABLE and i and words[i-1] == "update":
-            yield "update", word
-        elif word in TABLE and i >= 2 and words[i-2:i] in (["insert", "into"], ["delete", "from"]):
-            yield words[i-2], word
+    words = list(sql_words(sql)) + [""] * 4
+    for i, verb in enumerate(words[:-4]):
+        target = i + 1
+        if verb in ("insert", "delete") and words[target] == ("into" if verb == "insert" else "from"):
+            target += 1
+        elif verb != "update":
+            continue
+        if verb != "insert" and words[target] == "only":
+            target += 1
+            if words[target] == "(":
+                target += 1
+        if words[target].removeprefix('"').removesuffix('"') == "public" and words[target+1] == ".":
+            target += 2
+        table = words[target].removeprefix('"').removesuffix('"')
+        if table in TABLE and words[target+1] != ".":
+            yield verb, table
 
 
 def scoped_nodes(node, scope="", parent=None):
