@@ -46,3 +46,32 @@ def test_risk_schema_round_trip(seeded_db, alembic_config):
                 conn.scalar(statement, dict(id=rid, reason=json.dumps(bad)))
         value = conn.scalar(statement, dict(id=rid, reason=json.dumps(valid)))
         assert value == valid and PRIVATE not in str(value)
+
+
+def test_historical_downgrade_preserves_common_request_fields(seeded_db, alembic_config):
+    def rows():
+        with seeded_db.connect() as conn:
+            return [dict(row) for row in conn.execute(text("SELECT * FROM requests ORDER BY id")).mappings()]
+
+    with seeded_db.begin() as conn:
+        for risk in ("normal", "urgent", "uncertain"):
+            conn.execute(text("""
+                INSERT INTO requests(org_id,requester_id,client_request_id,type,body,risk_level,risk_category)
+                VALUES (:org,:actor,:key,'inquiry',:body,:risk,:category)
+            """), dict(org=seed.ORG, actor=seed.PARENT, key=str(uuid4()), body=PRIVATE, risk=risk,
+                       category="child_safety" if risk == "urgent" else None))
+    before = rows()
+    assert all(row["risk_reason"] is None for row in before)
+    assert PRIVATE not in str([row["risk_reason"] for row in before])
+    command.downgrade(alembic_config, "0012")
+    try:
+        older = rows()
+        assert before[0].keys() - older[0].keys() == {"source_note_id", "intent", "risk_reason"}
+        assert older[0].keys() - before[0].keys() == {"risk_confidence"}
+        common = before[0].keys() & older[0].keys()
+        assert [{k: row[k] for k in common} for row in before] == [
+            {k: row[k] for k in common} for row in older]
+        assert all(row["risk_confidence"] is None for row in older)
+    finally:
+        command.upgrade(alembic_config, "head")
+    assert rows() == before
