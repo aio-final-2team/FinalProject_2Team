@@ -20,9 +20,11 @@ from agents.guardrails.sensitive import mask_nested
 from agents.llm import OpenAIModel, keep_trace
 from app.core.constants import CARE_REQUEST_TYPES
 from app.core.db import transaction
+from app.core.memory_context import dialogue_window
 from app.core.request_id import active_trace_id
 from app.core.schedule import KST
 from app.modules.cards import commands as cards
+from app.modules.memories.records import draft_run
 from app.modules.consultations.event_checks import CalendarEvent, review_payload
 from app.modules.orchestration import flow_audit, store
 from app.modules.orchestration.interfaces import CardDraft, Incident, OwnerPorts, Report, RoleResult, WorkItem
@@ -174,6 +176,7 @@ class _Superseded(Exception):
     pass
 
 
+@draft_run("reply", "request")
 def _extra_reply(event, item, sources):
     """추가 답변도 보호자 범위와 해당 업무의 자료 제한을 적용하고 검토안만 반환한다."""
     from agents.graphs import answer
@@ -239,7 +242,7 @@ pickup(귀가), medication(투약)만 쓴다. 복합 글은 유형별로 묶고 
         items = tuple(WorkItem(i, job, span) for i, (job, span, _) in enumerate(pieces, 1))
         with self.transaction() as conn:
             if supervisor.record_classification(conn, self.ports.requests, event, whole):
-                next(f for j, _, f in pieces if j == event.request_type)["repeat"] = True
+                next(self.plan[i] for i, (job, _, _) in enumerate(pieces, 1) if job == event.request_type)["repeat"] = True
             keys = self.register(conn, event.org_id, self.root, items)
         with ThreadPoolExecutor(max_workers=3) as pool:
             list(pool.map(keep_trace(run_dispatch), keys))
@@ -305,7 +308,7 @@ pickup(귀가), medication(투약)만 쓴다. 복합 글은 유형별로 묶고 
                 from app.modules.requests.requests import mixed_items
 
                 kind = event.request_type
-                proposal = supervisor.classify_request(kind, supervisor.safe_body(self.body), self)
+                proposal = supervisor.classify_request(kind, dialogue_window(supervisor.safe_body(self.body))[1], self)
                 whole, pieces = mixed_items(kind, self.body, proposal)
                 if whole["urgency"] == "urgent":
                     proposal = dict(proposal, urgency="urgent")
@@ -550,6 +553,7 @@ def _run_events(conn, event, claim, row):
                 draft = CardDraft("director_report", "event_check", review_payload(name, data))
                 result = replace(result, cards=(draft,))
         result, = owners.final_check(event, (result,))
+        result = flow_audit.checked(result, owners.final_check)
         if item.work_type == "event_check" and any(h.code == "H1" for h in result.holds):
             if teacher := commands.homeroom_teacher(conn, row, lock=True):
                 notice = record(conn, dict(org_id=org, id=None), "checked", dispatch_id=str(key), trace_id=event.trace_id)
