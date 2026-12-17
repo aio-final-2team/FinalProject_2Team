@@ -3,14 +3,14 @@
 import json
 import logging
 
-from app.core.log_policy import write
+from app.core.log_policy import fingerprint, write
 from app.core.request_id import active_trace_id
 
 
-def staff_question(user, result):
+def staff_question(user, question, result):
     try:
         detail = dict(tool="staff_ask", evidence_count=len(result["evidence"]) if result else 0,
-                      trace_id=active_trace_id.get())
+                      trace_id=active_trace_id.get(), **fingerprint(question))
         if result is None:
             detail["code"] = "UPSTREAM_UNAVAILABLE"
         write("""

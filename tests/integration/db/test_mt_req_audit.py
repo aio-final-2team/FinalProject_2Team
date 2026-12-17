@@ -205,6 +205,7 @@ def test_staff_question_events(seeded_db, monkeypatch, design, failed):
         assert row.actor_id == user.id and row.request_id is None and row.card_id is None
         assert row.action == ("tool_failed" if failed else "tool_called")
         assert row.detail["evidence_count"] == int(not failed) and PRIVATE not in str(row)
+        assert {key: row.detail[key] for key in ("chars", "sha")} == fingerprint(PRIVATE)
 
 
 def test_split_sources_ignore_untrusted_labels(seeded_db, monkeypatch):

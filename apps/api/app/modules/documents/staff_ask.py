@@ -31,4 +31,4 @@ def ask(user, question, writer=None, checker=None):
             result = respond(question, search, sources, writer, checker)
         return result
     finally:
-        staff_question(user, result)
+        staff_question(user, question, result)
