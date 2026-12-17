@@ -46,9 +46,9 @@ def suggest_activities(user, classroom_id, body):
         require_complete(user)
         target = review.user_scope(connection, user, classroom_id)
         rows = photos_port.photo_results(connection, user.org_id, target, tuple(body.photo_ids))
-        allowed = {r["id"] for r in rows if config.settings.agent_design == "legacy"
-                   or (r["ai_allowed"] and not r["consent_missing"])}
-        photos = [class_photos.checked(connection, user, key) for key in body.photo_ids if key in allowed]
+        by_id = {r["id"]: class_photos.checked(connection, user, r["id"]) for r in rows
+                 if config.settings.agent_design == "legacy" or (r["ai_allowed"] and not r["consent_missing"])}
+        photos = [by_id[key] for key in body.photo_ids if key in by_id]
         note_activities.validate_suggest_photos(body, photos, user.org_id, classroom_id)
         records = list(connection.scalars(text("""SELECT body FROM daily_records
             WHERE org_id=:org AND classroom_id=:class AND note_date=:day AND deleted_at IS NULL

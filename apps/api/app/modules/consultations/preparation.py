@@ -102,7 +102,7 @@ def summarize_consultation(incident: Incident, item: WorkItem) -> RoleResult:
                 save_summary(conn, org, booking, dict(draft, id=key, created_by=scope.teacher_id))
         except Exception as exc:
             notes.finish(key, status="failed", ai_original=None, content=None,
-                         failure_reason=f"음성 분석 실패: {type(exc).__name__}. 가상 음성을 다시 올려 주세요.")
+                         failure_reason=f"음성 분석 실패: {type(exc).__name__}. 음성을 다시 올려 주세요.")
             raise
     return RoleResult(item, (CardDraft("consult_summary", "consult_summary", {}, scope.child_id,
                                        consultation_note_id=key),))
