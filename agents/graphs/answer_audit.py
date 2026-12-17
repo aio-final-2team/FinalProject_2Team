@@ -16,7 +16,7 @@ def request_model(role):
 
             with ai_run("request", role):
                 result = fn(*args, **kwargs)
-                if role == "checker" and result is not None:
+                if role == "checker" and isinstance(result, list):
                     # _review가 CHECK_FIELDS로 검증해 돌려준 종류만 이 호출 행에 붙인다.
                     note_issues(issue["field"] for issue in result)
                 return result
