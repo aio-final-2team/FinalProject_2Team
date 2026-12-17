@@ -10,6 +10,7 @@ from sqlalchemy import text
 
 from agents.guardrails.sensitive import mask_sensitive
 from agents.llm import OpenAIModel, feature
+from app.modules.consultations import slot_audit
 from app.core.config import settings
 from app.core.memory_rules import CLOCK, HHMM
 from app.core.schedule import KST, working_day
@@ -268,7 +269,7 @@ def propose_slots(connection, req, card, teacher, round_no=None, *, preferred_ti
         preferred_times = req.get("body")
     from app.modules.memories.memories import load_preferences
     now = datetime.now(KST)
-    preference = preferred_or_memory(read_preference(preferred_times, now),
+    preference = preferred_or_memory(explicit := read_preference(preferred_times, now),
                                      load_preferences(connection, req["org_id"], req["requester_id"]))
     candidates = []
     for offset in range(1, 15):
@@ -280,4 +281,4 @@ def propose_slots(connection, req, card, teacher, round_no=None, *, preferred_ti
             break
     from app.modules.consultations.commands import _insert
     ranked = sorted(candidates, key=preference_key(preference, now))[:count]
-    return _insert(connection, req["org_id"], card["id"], teacher, ranked, round_no)
+    return _insert(connection, req["org_id"], card["id"], teacher, slot_audit.Candidates(ranked, explicit, preference), round_no)

@@ -7,6 +7,7 @@ from pydantic import Field
 
 from agents.graphs.role_policy import ReviewKind
 from agents.graphs.work_types import WorkType
+from app.api.schemas.actions import Reason
 from app.api.schemas.base import BaseModel
 from app.api.schemas.common import Page
 
@@ -16,6 +17,8 @@ ReviewAction = Literal["confirm", "recheck", "create_followup"]
 class ReviewDecision(BaseModel, extra="forbid"):
     version: int = Field(strict=True, ge=1)
     action: ReviewAction
+    reason_code: Reason | Literal["admin_referral"] | None = None
+    reason_text: str | None = Field(default=None, min_length=1, max_length=500)
 
 
 class ReviewResult(BaseModel):

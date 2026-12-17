@@ -4,6 +4,7 @@ import json
 
 from sqlalchemy import text
 
+from app.modules.bus import run_audit
 from app.core import bus as rules
 from app.core.db import transaction
 from app.core.errors import ApiError
@@ -23,6 +24,7 @@ def positions(connection, run_id):
 def end(c, run, reason):
     if run["status"] != "running":
         return
+    run_audit.arrivals(c, run, stops)
     run.update(status="ended", ended_at=rules.now())
     c.execute(text("UPDATE bus_runs SET status='ended',ended_at=:ended_at WHERE id=:id"), run)
     c.execute(text("DELETE FROM bus_positions WHERE run_id=:id"), run)
@@ -42,6 +44,7 @@ def auto_end(org_id=None):
             run = dict(row)
             if rules.idle(run, positions(c, run["id"])):
                 end(c, run, "idle")
+                run_audit.finished(c, run)
                 count += 1
     return count
 
@@ -112,6 +115,7 @@ def update(user, run_id, body=None):
                     {"child": inserted, "org": user.org_id}):
                     key = f"bus:{run_id}:{inserted}:{uid}"
                     enqueue(c, event, None, uid, "bus_arriving", dedupe_key=key)
+        run_audit.finished(c, run)
         return rules.summary(run)
 
 

@@ -9,6 +9,7 @@ from zoneinfo import ZoneInfo
 
 from agents.llm import ModelError, OpenAIModel, feature
 from agents.guardrails.injection import suspicious_chunk
+from agents.graphs.search_audit import gathered
 from agents.guardrails.sensitive import SENSITIVE, mask_nested, mask_sensitive
 
 NO_ANSWER = "자료에서 확인되지 않아 선생님 확인이 필요해요."
@@ -352,18 +353,20 @@ def draft_answer(question: str, search, writer=None, checker=None, *, memories=(
         "gathered": True, **({"law_unchecked": True} if getattr(gather_tools, "law_unchecked", False) else {})}
 
     if candidates is None:
-        candidates = []
+        candidates, calls = [], 0
         for doc_type in ("notice", "schedule", "menu", "policy"):
             for attempt in range(2):
                 try:
+                    calls += 1
                     candidates.extend(search(doc_type, question))
                     break
                 except Exception:  # 검색 도구 오류는 한 번 다시 시도한다
                     if attempt:
-                        return fallback([*trace, "search"], SEARCH_FAILED)
+                        return gathered(gather_tools, "reply", 1, range(calls), ()) or fallback([*trace, "search"], SEARCH_FAILED)
         trace.append("search")
         candidates = sorted((item for item in candidates if not suspicious_chunk(item["content"])),
                             key=lambda item: (item.get("source") in PERSONAL, item["score"]), reverse=True)[:8]
+        candidates = gathered(gather_tools, "reply", 1, range(calls), (), candidates)
     return write_answer(question, candidates, writer, checker, memories=memories, prior_answer=prior_answer,
                         preferences=preferences, child_notes=child_notes, today=today, who=who,
                         explain_conflict=explain_conflict, reply_card=reply_card, trace=trace, meta=meta)

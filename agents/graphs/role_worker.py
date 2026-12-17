@@ -6,6 +6,7 @@ from agents.graphs.role_policy import ROLE_TOOLS, _ARGUMENTS
 from agents.graphs.role_tools import Toolbox, stopped
 from agents.graphs.work_types import ROUTES
 from agents.guardrails.sensitive import mask_nested
+from app.modules.orchestration import flow_audit
 from app.modules.orchestration.interfaces import Report, RoleResult
 
 ACTIONS = {
@@ -22,12 +23,16 @@ consult_slots 조회 뒤 write_card는 kind=consult_slots, payload={}로 쓴다.
 
 
 def run_worker(ports, incident, assignments, inputs, model):
-    steps = iter(range(1, min(24, 8 * len(assignments)) + 1))
+    budget = min(24, 8 * len(assignments))
+    steps = iter(range(1, budget + 1))
+    used = 0
     for item, body, context in assignments:
         box = Toolbox(ports, incident, item, inputs)
         job, history = item.work_type, []
         tools = {name: _ARGUMENTS.get(name, ()) for name in ROLE_TOOLS[ROUTES[job]]}
+        calls = []
         for step in steps:
+            used, error = step, None
             name, args = "model", {}
             try:
                 if model is None:
@@ -44,13 +49,16 @@ def run_worker(ports, incident, assignments, inputs, model):
                 if isinstance(value, RoleResult):
                     break
             except Exception as exc:
+                error = type(exc).__name__
                 if stop := holds.tool_failure(name, exc):
                     box.result = stopped(box.result, stop)
                     break
                 value = {"error": type(exc).__name__}
                 if model is None:
                     break
+            finally:
+                flow_audit.step(calls, tools, name, error)
             history.append({"tool": name, "args": args, "result": value})
         if box.result == RoleResult(item):
             box.result = RoleResult(item, reports=(Report("담당 결과 미완료"),))
-        yield box.result
+        yield flow_audit.measured(box.result, model, calls, used == budget)

@@ -4,6 +4,7 @@ import json
 
 from sqlalchemy import text
 
+from app.modules.consultations import slot_audit
 from app.api.labels import parent_label, staff_label
 from app.core import config, scope
 from app.core.constants import CARE_REQUEST_TYPES
@@ -139,7 +140,7 @@ def _slot_candidates(connection, req, teacher, now, preference, count=3):
         if len(candidates) >= count and not ranking:
             break
     ranked = sorted(candidates, key=slots.preference_key(ranking, now))[:count]
-    return [dict(row, teacher_id=teacher) for row in ranked]
+    return slot_audit.Candidates((dict(row, teacher_id=teacher) for row in ranked), explicit, ranking)
 
 
 def choices(user, request_id, body):

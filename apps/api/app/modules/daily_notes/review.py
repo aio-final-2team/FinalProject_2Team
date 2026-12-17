@@ -81,7 +81,7 @@ def release_supplies(conn, user, input_id):
           AND h.code IN (:date, :gap) AND h.released_at IS NULL ORDER BY d.id,h.id
     """), dict(org=user.org_id, input=input_id, version=version, date=HoldCode.DATE_CONFLICT, gap=HoldCode.ANSWER_GAP))
     for hold_id in holds:
-        store.release_hold(conn, user.org_id, hold_id, user.id)
+        store.release_hold(conn, user.org_id, hold_id, user.id, reason="supplies_checked")
 
 
 def update_batch(conn, card, **fields):

@@ -67,13 +67,14 @@ def _high_risk_request(request_id, *, body=None):
     req = _request_context(request_id)
     body = req["body"] if body is None else body
     proposal = classify_request(req["type"], body)
-    return validate_proposal(req["type"], body, proposal)
+    return dict(validate_proposal(req["type"], body, proposal), proposed_risk_level=proposal.get("risk_level"))
 
 
 def _search_request(request_id):
     from agents.graphs import answer as answer_graph
     from agents.graphs.answer import PERSONAL, gather_on
     from agents.graphs.gather import gather
+    from agents.graphs.search_audit import gathered
     from app.modules.documents.answer import (asked_on, graph_enabled, daily_note_chunks, daily_record_chunks,
                                               request_who)
     from app.modules.documents.tools import RequestToolbox
@@ -97,18 +98,22 @@ def _search_request(request_id):
     forecast = (question_forecast(req["org_id"], req["body"], asked_on(req) or datetime.now(KST).date())
                 if req["type"] == "inquiry" else None)
     types = ("notice", "policy") if req["type"] == "complaint" else ("notice", "schedule", "menu", "policy")
+    calls = 0
     for doc_type in types:
         for attempt in range(2):
             try:
+                calls += 1
                 found = search_documents(user, str(req["org_id"]), doc_type, req["body"],
                                          classroom_id=req["classroom_id"], top_k=8)["chunks"]
                 chunks.extend(([forecast] if forecast and doc_type == "schedule" else []) + found)
                 break
             except Exception:
                 if attempt:
+                    gathered(RequestToolbox(req), "reply", 1, range(calls), ())
                     raise
     chunks.extend(daily_note_chunks(req) + daily_record_chunks(req))
-    return sorted(chunks, key=lambda item: (item.get("source") in PERSONAL, item["score"]), reverse=True)[:8]
+    ranked = sorted(chunks, key=lambda item: (item.get("source") in PERSONAL, item["score"]), reverse=True)[:8]
+    return gathered(RequestToolbox(req), "reply", 1, range(calls), (), ranked)
 
 
 ANSWER_RULE_CODES = ("wrong_fact", "tone", "missing_info", "privacy", "policy", "other")  # 상담 시간 규칙(slot·room)은 상담 후보 쪽에서 읽어요

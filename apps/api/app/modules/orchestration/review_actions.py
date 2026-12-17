@@ -11,8 +11,9 @@ from app.core.constants import CARE_REQUEST_TYPES
 from app.core.db import transaction
 from app.core.errors import ApiError
 from app.modules.consultations import preparation
+from app.modules.cards import audit as review_audit
 from app.modules.orchestration import store
-from app.modules.requests import commands, events
+from app.modules.requests import commands
 
 _PRIVATE = ("consult_prep", "consult_summary")
 
@@ -222,9 +223,7 @@ def decide(user, review_id, body):
             if not store.reopen_dispatch(conn, user.org_id, item["id"]):
                 raise ApiError(409, "INVALID_TRANSITION")
         elif can_release_risk(user, row):
-            store.release_hold(conn, user.org_id, UUID(row["holds"]["H6"]["id"]), user.id)
+            store.release_hold(conn, user.org_id, UUID(row["holds"]["H6"]["id"]), user.id, reason="confirm")
         result = ReviewResult(id=review_id, version=body.version+1, action=body.action, followup_request_id=linked)
-        events.record(conn, req or dict(org_id=user.org_id, id=None), "checked", actor_type="user", actor_id=user.id,
-                      review_id=str(review_id), review_version=body.version, draft_version=draft_version,
-                      review_action=body.action, review_result=result.model_dump(mode="json"))
+        review_audit.decision(conn, req, user, body, draft_version, result)
         return result

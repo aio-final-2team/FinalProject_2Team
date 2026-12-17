@@ -23,7 +23,7 @@ from app.core.db import transaction
 from app.core.request_id import active_trace_id
 from app.core.schedule import KST
 from app.modules.cards import commands as cards
-from app.modules.orchestration import store
+from app.modules.orchestration import flow_audit, store
 from app.modules.orchestration.interfaces import CardDraft, Incident, OwnerPorts, Report, RoleResult, WorkItem
 from app.modules.orchestration.scope import build_scope
 from app.modules.requests import commands, supervisor
@@ -200,6 +200,7 @@ class _Run:
             replay = SimpleNamespace(json=lambda *_: proposal)
             _, pieces = supervisor.classify_items(self.event.request_type, self.body, replay)
             self.plan = {i: fields for i, (_, _, fields) in enumerate(pieces, 1)}
+            self.proposed = proposal.get("risk_level") if isinstance(proposal, dict) else None
         return proposal
 
     @contextmanager
@@ -216,7 +217,7 @@ class _Run:
         if not _request(conn, self.event, lock=True)[0]:
             store.register_items(conn, org, self.root, ())
             raise _Superseded
-        commands.save_classification(conn, org, rid, fields)
+        commands.save_classification(conn, org, rid, dict(fields, proposed_risk_level=getattr(self, "proposed", None)))
 
     def register(self, conn, org, parent, items):
         keys = store.register_items(conn, org, parent, items)
@@ -268,6 +269,7 @@ class _Run:
             batch = [(item, supervisor.safe_body(part), fields)]
             result, = run_worker(self.ports, event, batch, self.inputs, None)
             result, = self.ports.final_check(event, (result,))
+            result = flow_audit.checked(result, self.ports.final_check)
         _save(self.ports, event, self.root, stopped(result, stop), self.inputs)
 
     def flags(self, conn, req, row, item):
