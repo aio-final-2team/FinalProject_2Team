@@ -18,6 +18,8 @@ if Path("/dev/shm").is_dir():
 # CI·로컬 시험 전용 고정 키. 운영이나 실제 데이터에 사용하지 않는다.
 os.environ.setdefault("PII_KEYS", "test:" + base64.b64encode(b"A" * 32).decode())
 os.environ.setdefault("PII_ACTIVE_KEY", "test")
+for _role in ("APP", "BUS", "MIGRATION", "BACKUP", "SUPPORT"):
+    os.environ.setdefault(f"DB_{_role}_PASSWORD", f"test-only-pii-{_role.lower()}")
 os.environ.setdefault("PII_INDEX_KEY", base64.b64encode(b"B" * 32).decode())
 
 
