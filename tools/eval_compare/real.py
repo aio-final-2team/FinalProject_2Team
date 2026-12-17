@@ -170,8 +170,9 @@ def _memo(teacher, key, draft):
     from app.modules.consultations import preparation
     from app.modules.orchestration import staff_instructions
 
-    # 상세 응답은 문자열만 준다. 담임 조회가 실제로 반환한 관찰의 ID만 함께 기록한다.
+    # 상세 응답은 문자열만 준다. 담임 조회가 반환한 관찰·확정 요약의 근거만 기록한다.
     read = preparation.records.child_records
+    read_summaries = preparation.notes.confirmed_summaries
     ids = []
 
     def records(*args, **kwargs):
@@ -179,7 +180,13 @@ def _memo(teacher, key, draft):
         ids.extend(r["record_id"] for r in rows)
         return rows
 
-    with patch.object(preparation.records, "child_records", records):
+    def summaries(conn, org, teacher_id, bookings):
+        lines = read_summaries(conn, org, teacher_id, bookings)
+        ids.extend(b for b in bookings if read_summaries(conn, org, teacher_id, [b]))
+        return lines
+
+    with (patch.object(preparation.records, "child_records", records),
+          patch.object(preparation.notes, "confirmed_summaries", summaries)):
         memo = staff_instructions.memo(teacher, key)
     if lines := memo["summaries"] + memo["observations"]:
         draft["text"] = "\n".join(lines)
