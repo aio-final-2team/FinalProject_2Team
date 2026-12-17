@@ -130,11 +130,12 @@ def save_summary(conn: Connection, org_id: UUID, booking_id: UUID, draft: dict) 
     return saved
 
 
-def expire(before):
-    """before보다 먼저 올리고 아직 확정하지 않은 상담 기록 행을 지우고, 지울 음성 파일 이름을 돌려줘요."""
+def expire(keep):
+    """올린 지 keep이 지나고 아직 확정하지 않은 상담 기록 행을 지우고, 지울 음성 파일 이름을 돌려줘요.
+    나이는 조회와 같은 DB 시계로 재요."""
     with transaction() as connection:
         return [name for name in connection.scalars(text("""
             DELETE FROM consultation_notes WHERE id IN (
-                SELECT id FROM consultation_notes WHERE status<>'confirmed' AND created_at < :before
+                SELECT id FROM consultation_notes WHERE status<>'confirmed' AND created_at < clock_timestamp()-:keep
                 ORDER BY created_at LIMIT 200 FOR UPDATE SKIP LOCKED)
-            RETURNING audio_path"""), {"before": before}) if name]
+            RETURNING audio_path"""), {"keep": keep}) if name]
