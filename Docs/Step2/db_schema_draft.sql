@@ -1470,3 +1470,9 @@ DROP INDEX invites_phone_time_idx;
 CREATE INDEX invites_phone_time_idx ON invites(phone_index,created_at DESC);
 
 -- 0052: 미등록 인계자 dedupe_key는 unregistered_pickup:h1:<HMAC>이며 DDL 변경은 없어요.
+
+-- 0050: 이름·생일은 암호문만 저장해요. NULL 생일은 유지해요.
+ALTER TABLE accounts ADD CONSTRAINT accounts_display_name_check CHECK (display_name IS NULL OR display_name ~ '^enc:v1:[^:]+:.+$');
+ALTER TABLE users ADD CONSTRAINT users_display_name_check CHECK (display_name IS NULL OR display_name ~ '^enc:v1:[^:]+:.+$');
+ALTER TABLE children ADD CONSTRAINT children_display_name_check CHECK (display_name IS NULL OR display_name ~ '^enc:v1:[^:]+:.+$');
+ALTER TABLE children ADD CONSTRAINT children_birth_date_check CHECK (birth_date IS NULL OR birth_date ~ '^enc:v1:[^:]+:.+$');

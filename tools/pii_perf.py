@@ -1,6 +1,6 @@
 """격리 시험 DB의 가상 원 하나에서 세 API의 p95를 기준판과 비교해요.
 
-공용 testdb.sh가 설정한 TEST_DATABASE_URL만 사용해요. --baseline은 기준 커밋의
+폐기용 시험 DB의 TEST_DATABASE_URL만 사용해요. --baseline은 기준 커밋의
 읽기 전용 사본이고 각 판은 별도 프로세스로 실행해 같은 DB를 순서대로 비우고 써요.
 """
 
@@ -22,9 +22,10 @@ from timeit import repeat
 
 
 def snapshot():
-    room = subprocess.run(["/root/.local/lib/twmoon-rust/bin/mac-tower", "vps", "room"],
-                          check=True, capture_output=True, text=True).stdout
-    return {"at": datetime.now(timezone.utc).isoformat(), "loadavg": os.getloadavg(), "room": room}
+    available = next(line.split()[1] for line in Path("/proc/meminfo").read_text().splitlines()
+                     if line.startswith("MemAvailable:"))
+    return {"at": datetime.now(timezone.utc).isoformat(), "loadavg": os.getloadavg(),
+            "cpu_count": os.cpu_count(), "mem_available_gb": int(available) / 1024 ** 2}
 
 
 def measure(root, samples, warmup, *, cost_source=None):
@@ -33,7 +34,7 @@ def measure(root, samples, warmup, *, cost_source=None):
     from sqlalchemy.engine import make_url
     url = make_url(os.environ["TEST_DATABASE_URL"])
     if url.host not in ("127.0.0.1", "localhost") or url.port in (None, 5432) or not url.database.startswith("t_"):
-        raise ValueError("공용 래퍼의 격리 시험 DB만 사용해요")
+        raise ValueError("폐기용 시험 DB만 사용해요")
     os.environ["DATABASE_URL"] = os.environ["TEST_DATABASE_URL"]
     os.environ["DATA_BACKEND"] = "db"
     from alembic import command
@@ -142,8 +143,8 @@ def primitive_costs(*, iterations=1000, rounds=5):
 
     fixtures = {"children": {"display_name": "[TEST] 가상아이", "birth_date": date(2021, 2, 17)},
                 "users": {"display_name": "[TEST] 가상교사"},
-                "accounts": {"display_name": "[TEST] 가상보호자", "phone": "010-0000-4321", "kakao_id": "Test-Kakao"},
-                "phone_verifications": {"phone": "010-0000-4321"}, "invites": {"phone": "010-0000-4321"}}
+                "accounts": {"display_name": "[TEST] 가상보호자", "phone": "01000004321", "kakao_id": "Test-Kakao"},
+                "phone_verifications": {"phone": "01000004321"}, "invites": {"phone": "01000004321"}}
     result = {}
     for table, plain in fixtures.items():
         fields = [f for f in pii.FIELDS if f.table == table and not f.index_only]

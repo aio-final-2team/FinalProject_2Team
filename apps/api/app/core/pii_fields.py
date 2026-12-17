@@ -4,7 +4,8 @@
 """
 
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, datetime
+import re
 
 from app.core.field_crypto import blind_index, decrypt, encrypt, normalize_phone, normalize_text
 
@@ -57,16 +58,19 @@ def index_value(value, field):
 
 def read_value(value, field):
     """SQL 별칭 대신 원본 표·열을 AAD로 쓰고 날짜는 date로 복원해요."""
-    value = decrypt(value, field=field)
     spec = _BY_NAME[field]
+    value = decrypt(value, field=field)
     return date.fromisoformat(value) if value is not None and spec.kind == "date" else value
 
 
 def read_row(row, table=None, **aliases):
+    fields = {} if table is None else _READ_FIELDS[table]
+    for field in aliases.values():
+        if field not in _BY_NAME:
+            raise KeyError(field)
     if row is None:
         return None
     result = dict(row)
-    fields = _READ_FIELDS.get(table, {})
     for column, field in (fields | aliases).items():
         if column in result:
             result[column] = read_value(result[column], field)
@@ -79,11 +83,18 @@ def read_rows(rows, table=None, **aliases):
 
 def write_row(row, table, *columns):
     """평문 입력을 저장용으로 바꿔요. 이미 암호화한 행을 다시 넘기지 않아요."""
+    items = _BY_TABLE[table]
+    if any(f"{table}.{column}" not in _BY_NAME for column in columns):
+        raise KeyError("등록되지 않은 개인정보 컬럼이에요")
     result = dict(row)
-    for item in _BY_TABLE.get(table, ()):
+    for item in items:
         if (not columns or item.column in columns) and item.column in result:
             value = result[item.column]
+            if value is not None and item.normalize == "phone" and not re.fullmatch(r"010[0-9]{8}", value):
+                raise ValueError("전화번호는 010으로 시작하는 숫자 11자리여야 해요")
             if value is not None and item.kind == "date":
+                if isinstance(value, datetime):
+                    raise ValueError("생일에는 시각 없는 날짜가 필요해요")
                 value = value.isoformat() if isinstance(value, date) else date.fromisoformat(value).isoformat()
             result[item.column] = encrypt(value, field=item.name)
             if item.index_column and not item.index_only:

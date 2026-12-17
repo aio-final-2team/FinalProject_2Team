@@ -12,6 +12,7 @@ import base64
 import hashlib
 import hmac
 import os
+import re
 import unicodedata
 from dataclasses import dataclass, field
 from functools import lru_cache
@@ -56,9 +57,11 @@ def keyring() -> KeyRing:
     for part in raw.split(","):
         kid, sep, value = part.partition(":")
         # 파일 형식에서 키 ID 길이는 한 바이트다. 같은 ID로 옛 키를 덮어쓰지 않는다.
-        if not sep or not kid or kid != kid.strip() or len(kid.encode()) > 255 or kid in keys:
+        if not sep or not re.fullmatch(r"[A-Za-z0-9._-]{1,64}", kid) or kid in keys:
             raise RuntimeError("PII_KEYS 형식: id:base64,id:base64")
         keys[kid] = _key(value, "PII_KEYS")
+    if len(set(keys.values())) != len(keys):
+        raise RuntimeError("PII_KEYS: 같은 키를 두 ID에 넣을 수 없어요")
     if active not in keys:
         raise RuntimeError("PII_ACTIVE_KEY가 PII_KEYS에 없어요")
     index_key = _key(index, "PII_INDEX_KEY")
@@ -85,8 +88,15 @@ def decrypt(token: str | None, *, field: str) -> str | None:
         return None
     if not token.startswith(PREFIX):
         raise ValueError(f"{field}: 암호화되지 않은 값이에요")
-    kid, _, body = token[len(PREFIX):].partition(":")
-    raw = base64.b64decode(body, validate=True)
+    kid, sep, body = token[len(PREFIX):].partition(":")
+    try:
+        if not sep or not re.fullmatch(r"[A-Za-z0-9._-]{1,64}", kid):
+            raise ValueError
+        raw = base64.b64decode(body, validate=True)
+        if len(raw) < _NONCE + 16:
+            raise ValueError
+    except ValueError:
+        raise ValueError(f"{field}: 암호문 형식이 올바르지 않아요") from None
     return keyring().ciphers[kid].decrypt(raw[:_NONCE], raw[_NONCE:], field.encode()).decode()
 
 
@@ -112,7 +122,14 @@ def decrypt_bytes(blob: bytes, *, field: str) -> bytes:
     if not blob.startswith(FILE_MAGIC) or len(blob) < 5:
         raise ValueError(f"{field}: 암호화되지 않은 파일이에요")
     n = blob[4]
-    kid = blob[5:5 + n].decode()
+    try:
+        if n == 0 or len(blob) < 5 + n + _NONCE + 16:
+            raise ValueError
+        kid = blob[5:5 + n].decode("ascii")
+        if not re.fullmatch(r"[A-Za-z0-9._-]{1,64}", kid):
+            raise ValueError
+    except ValueError:
+        raise ValueError(f"{field}: 암호화 파일 형식이 올바르지 않아요") from None
     rest = blob[5 + n:]
     return keyring().ciphers[kid].decrypt(rest[:_NONCE], rest[_NONCE:], field.encode())
 
@@ -122,7 +139,7 @@ def normalize_text(value: str) -> str:
 
 
 def normalize_phone(value: str) -> str:
-    return "".join(ch for ch in value if ch.isdigit())
+    return "".join(ch for ch in value if ch.isascii() and ch.isdigit())
 
 
 def blind_index(value: str | None, *, field: str, normalize=normalize_text) -> str | None:

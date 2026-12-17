@@ -19,13 +19,33 @@ def _hash(source):
     return PREFIX + "h1:" + blind_index(source, field=FIELD, normalize=str)
 
 
+def _original_keys(connection, row, cache):
+    request = (row["org_id"], row["request_id"])
+    if request not in cache:
+        candidates = {}
+        for snapshot in connection.scalars(text("""SELECT detail->'pickup_snapshot' FROM events
+            WHERE org_id=:org AND request_id=:request AND detail->>'unregistered_pickup'='true'
+            ORDER BY id"""), {"org": request[0], "request": request[1]}):
+            if not isinstance(snapshot, dict):
+                continue
+            identity = json.dumps([snapshot.get("pickup_name"), snapshot.get("pickup_relation")],
+                                  ensure_ascii=False, separators=(",", ":"))
+            candidate = f"{row['request_id']}:{identity}"
+            candidates[_hash(candidate)] = PREFIX + candidate
+        cache[request] = candidates
+    return cache[request].get(row["dedupe_key"])
+
+
 def _convert(up):
     connection = op.get_bind()
-    last = 0
+    connection.execute(text("LOCK TABLE notifications IN SHARE ROW EXCLUSIVE MODE"))
+    if not up:
+        connection.execute(text("LOCK TABLE events IN SHARE ROW EXCLUSIVE MODE"))
+    cache, last = {}, 0
     while True:
         rows = connection.execute(text("""SELECT id,org_id,request_id,dedupe_key FROM notifications
-            WHERE id>:last AND dedupe_key LIKE :prefix ORDER BY id LIMIT 500 FOR UPDATE"""),
-            {"last": last, "prefix": PREFIX + "%"}).mappings().all()
+            WHERE id>:last AND starts_with(dedupe_key, :prefix) ORDER BY id LIMIT 500 FOR UPDATE"""),
+            {"last": last, "prefix": PREFIX}).mappings().all()
         if not rows:
             break
         for row in rows:
@@ -38,17 +58,7 @@ def _convert(up):
                     raise RuntimeError("미등록 인계자 중복키의 원본 형식이 달라요")
                 value = _hash(source)
             else:
-                value = None
-                snapshots = connection.scalars(text("""SELECT detail->'pickup_snapshot' FROM events
-                    WHERE org_id=:org AND request_id=:request AND detail->>'unregistered_pickup'='true'
-                    ORDER BY id"""), {"org": row["org_id"], "request": row["request_id"]})
-                for snapshot in snapshots:
-                    identity = json.dumps([snapshot.get("pickup_name"), snapshot.get("pickup_relation")],
-                                          ensure_ascii=False, separators=(",", ":"))
-                    candidate = f"{row['request_id']}:{identity}"
-                    if _hash(candidate) == row["dedupe_key"]:
-                        value = PREFIX + candidate
-                        break
+                value = _original_keys(connection, row, cache)
                 if value is None:
                     raise RuntimeError("미등록 인계자 중복키의 원본 이력이 없어요")
             connection.execute(text("UPDATE notifications SET dedupe_key=:value WHERE id=:id"),

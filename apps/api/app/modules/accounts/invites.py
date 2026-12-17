@@ -71,8 +71,8 @@ def listing(user):
 
 def revoke(user, invite_id):
     with transaction() as connection:
-        row = connection.execute(text(f"""
-            SELECT {INVITE_COLUMNS} FROM invites WHERE id=:id AND org_id=:org AND (:director OR created_by=:user) FOR UPDATE
+        row = connection.execute(text("""
+            SELECT id,org_id,used_at,revoked_at FROM invites WHERE id=:id AND org_id=:org AND (:director OR created_by=:user) FOR UPDATE
         """), {"id": invite_id, "org": user.org_id, "director": user.role == "director", "user": user.id}).mappings().one_or_none()
         scope._checked(user, row, row is not None, "invite", invite_id)
         if row["used_at"]:

@@ -33,11 +33,18 @@ def _convert(transform):
 
 def upgrade():
     keyring()  # 빈 DB도 키가 없으면 실패해야 해요.
+    op.execute("LOCK TABLE accounts, children, users IN SHARE ROW EXCLUSIVE MODE")
     op.execute("ALTER TABLE children ALTER COLUMN birth_date TYPE text USING to_char(birth_date,'YYYY-MM-DD')")
     _convert(encrypt)
+    for table, column in FIELDS:
+        op.create_check_constraint(f"{table}_{column}_check", table,
+                                   f"{column} IS NULL OR {column} ~ '^enc:v1:[^:]+:.+$'")
 
 
 def downgrade():
     keyring()
+    op.execute("LOCK TABLE accounts, children, users IN SHARE ROW EXCLUSIVE MODE")
+    for table, column in FIELDS:
+        op.drop_constraint(f"{table}_{column}_check", table, type_="check")
     _convert(decrypt)
     op.execute("ALTER TABLE children ALTER COLUMN birth_date TYPE date USING birth_date::date")

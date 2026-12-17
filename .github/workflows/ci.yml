@@ -153,8 +153,13 @@ jobs:
       - name: Generate temporary PII keys for API image tests
         if: matrix.name == 'api'
         run: |
-          docker run --rm --entrypoint python "yuchion/api:${{ github.sha }}" \
-            -m app.maintenance.pii_keys new >> "$GITHUB_ENV"
+          keys=$(docker run --rm --entrypoint python "yuchion/api:${{ github.sha }}" -m app.maintenance.pii_keys new)
+          while IFS= read -r line; do
+            value=${line#*=}
+            if [[ "$line" == PII_KEYS=* ]]; then echo "::add-mask::${value#*:}"; fi
+            echo "::add-mask::$value"
+          done <<< "$keys"
+          printf '%s\n' "$keys" >> "$GITHUB_ENV"
       - name: Import API from built image
         if: matrix.name == 'api'
         run: |

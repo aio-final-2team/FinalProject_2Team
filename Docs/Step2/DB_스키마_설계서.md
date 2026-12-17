@@ -353,7 +353,7 @@ FK를 걸 수 없는 참조가 두 곳 있다. `cards.subject_id`와 `notificati
 | `users` | `org_id` | `uuid` / NOT NULL, FK → organizations.id | 소속 기관(토큰의 org) |
 | `users` | `role` | `text` / NOT NULL, 값: parent·teacher·director | 역할. 원감은 director + title |
 | `users` | `title` | `text` / NULL 허용 | 직함 표시(원장·원감) |
-| `users` | `display_name` | `text` / NOT NULL | 화면에 보이는 이름 |
+| `users` | `display_name` | `text` / NOT NULL | 0050 암호문. 화면에는 복호화한 이름 |
 | `users` | `login_id` | `text` / NULL 허용, UNIQUE | 시연·QA 로그인 ID. account_id가 없으면 필수 |
 | `users` | `password_hash` | `text` / NULL 허용 | 시연·QA 비밀번호 해시(argon2). account_id가 없으면 필수, 새 사람 비밀번호는 accounts에 저장 |
 | `users` | `account_id` | `uuid` / NULL 허용, FK → accounts.id | 0032 사람 계정. UNIQUE(account_id,org_id,role) |
@@ -382,7 +382,7 @@ FK를 걸 수 없는 참조가 두 곳 있다. `cards.subject_id`와 `notificati
 | `children` | `id` | `uuid` / PK, 기본값 gen_random_uuid() | 원아 ID |
 | `children` | `org_id` | `uuid` / NOT NULL, 기관 짝 FK에 들어감 | 기관(경계 짝) |
 | `children` | `classroom_id` | `uuid` / NOT NULL, FK (classroom_id, org_id) → classrooms | 지금 반 |
-| `children` | `display_name` | `text` / NOT NULL | 가상 이름 |
+| `children` | `display_name` | `text` / NOT NULL | 0050 암호문. 화면에는 복호화한 이름 |
 | `children` | `is_virtual` | `boolean` / NOT NULL, 기본값 true | 가상 자료 표시 |
 | `children` | `created_at` | `timestamptz` / NOT NULL, 기본값 now() | 등록 시각 |
 | `children` | `withdrawn_at` | `timestamptz` / NULL 허용 | 처음 퇴소 처리한 시각이에요. 퇴소 전에는 비워 둬요 |
@@ -1782,7 +1782,7 @@ erDiagram
 | accounts | phone | text NULL, 0051 암호문. 입력은 정규화한 010 11자리, 탈퇴 때 비움 |
 | accounts | phone_index | text NULL UNIQUE, 전화의 컬럼별 HMAC. 원문과 함께 NULL |
 | accounts | phone_verified_at | timestamptz NULL, 번호를 확인한 시각 |
-| accounts | display_name | text NOT NULL, 이름. 탈퇴 뒤 '탈퇴한 사용자' |
+| accounts | display_name | text NOT NULL, 0050 암호문. 탈퇴 뒤 '탈퇴한 사용자' |
 | accounts | password_hash | text NULL, 기존 argon2 해시. 카카오만 쓰면 비어도 됨 |
 | accounts | kakao_id | text NULL, 0051 암호화한 카카오 회원번호 |
 | accounts | kakao_id_index | text NULL UNIQUE, 대소문자·공백을 보존한 카카오 검색값 |
@@ -1914,7 +1914,7 @@ events.action CHECK에 `note_activities_suggested`를 더해요. 성공 이력 d
 
 ## 이름·생일 저장 (0050)
 
-아이 이름·생일과 소속·가입 계정의 이름은 `enc:v1:<키 ID>:<암호문>`으로 저장해요. 생일은 ISO 날짜를 암호화하므로 DB 타입이 text예요. 앱은 원래 테이블·컬럼을 AAD로 복호화한 뒤 이름순 정렬·생일 대조·이름 가리기를 하고, API에는 기존 이름과 date 생일을 반환해요. 0050은 기존 행도 변환하며, 같은 키가 있어야 0037로 되돌려 원문과 date 타입을 복구할 수 있어요. 표·열·제약 개수는 그대로예요.
+아이 이름·생일과 소속·가입 계정의 이름은 `enc:v1:<키 ID>:<암호문>`으로 저장해요. 생일은 ISO 날짜를 암호화하므로 DB 타입이 text예요. 앱은 원래 테이블·컬럼을 AAD로 복호화한 뒤 이름순 정렬·생일 대조·이름 가리기를 하고, API에는 기존 이름과 date 생일을 반환해요. 0050은 기존 행도 변환하며, 같은 키가 있어야 0037로 되돌려 원문과 date 타입을 복구할 수 있어요. 표·열 개수는 유지하고 네 컬럼에 암호문 형식 CHECK를 둬요. upgrade·downgrade는 accounts·children·users를 고정 순서로 잠그고, downgrade는 CHECK를 먼저 제거한 뒤 복호화해요.
 
 ## 변경 이력
 

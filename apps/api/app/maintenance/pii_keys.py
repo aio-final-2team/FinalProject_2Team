@@ -11,9 +11,12 @@ def _new_key() -> str:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=["new"])
-    parser.parse_args()
+    parser.add_argument("command", choices=["new", "next"])
+    args = parser.parse_args()
     kid = "k" + secrets.token_hex(8)
+    if args.command == "next":
+        print(f"{kid}:{_new_key()}")
+        return
     print(f"PII_KEYS={kid}:{_new_key()}")
     print(f"PII_ACTIVE_KEY={kid}")
     print(f"PII_INDEX_KEY={_new_key()}")

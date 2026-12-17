@@ -8,26 +8,35 @@ import json
 from pathlib import Path
 
 from sqlalchemy import MetaData, Table, select, text
+from sqlalchemy.exc import SQLAlchemyError
 
 from app.core import field_crypto as crypto
 from app.core.db import transaction
 from app.core.pii_fields import FIELDS, index_value
 
 
-def _pickup_index(connection, row, previous_index_key):
-    # 해시를 복호화하지 않고 당시 이력에서 원본을 찾아요. 이력이 없으면 전량 롤백해요.
-    for snapshot in connection.scalars(text("""SELECT detail->'pickup_snapshot' FROM events
-        WHERE org_id=:org AND request_id=:request AND detail->>'unregistered_pickup'='true' ORDER BY id"""),
-        {"org": row["org_id"], "request": row["request_id"]}):
-        identity = json.dumps([snapshot.get("pickup_name"), snapshot.get("pickup_relation")],
-                              ensure_ascii=False, separators=(",", ":"))
-        source = f"{row['request_id']}:{identity}"
-        digest = crypto.blind_index(source, field="notifications.dedupe_key", normalize=str)
-        old = hmac.new(previous_index_key, f"notifications.dedupe_key\x00{source}".encode(),
-                       hashlib.sha256).hexdigest() if previous_index_key else digest
-        if row["dedupe_key"] in ("unregistered_pickup:h1:" + digest, "unregistered_pickup:h1:" + old):
-            return "unregistered_pickup:h1:" + digest
-    raise RuntimeError("미등록 인계자 중복키의 원본 이력이 없어요")
+def _pickup_index(connection, row, previous_index_key, cache):
+    # 요청별로 당시 이력을 한 번 읽고 이전/현재 검색값을 함께 계산해요.
+    request = (row["org_id"], row["request_id"])
+    if request not in cache:
+        candidates = {}
+        for snapshot in connection.scalars(text("""SELECT detail->'pickup_snapshot' FROM events
+            WHERE org_id=:org AND request_id=:request AND detail->>'unregistered_pickup'='true' ORDER BY id"""),
+            {"org": request[0], "request": request[1]}):
+            if not isinstance(snapshot, dict):
+                continue
+            identity = json.dumps([snapshot.get("pickup_name"), snapshot.get("pickup_relation")],
+                                  ensure_ascii=False, separators=(",", ":"))
+            source = f"{row['request_id']}:{identity}"
+            digest = crypto.blind_index(source, field="notifications.dedupe_key", normalize=str)
+            old = hmac.new(previous_index_key, f"notifications.dedupe_key\x00{source}".encode(),
+                           hashlib.sha256).hexdigest() if previous_index_key else digest
+            for token in (digest, old):
+                candidates["unregistered_pickup:h1:" + token] = "unregistered_pickup:h1:" + digest
+        cache[request] = candidates
+    if row["dedupe_key"] not in cache[request]:
+        raise RuntimeError("미등록 인계자 중복키의 원본 이력이 없어요")
+    return cache[request][row["dedupe_key"]]
 
 
 def _rotate(value, spec):
@@ -52,44 +61,57 @@ def rotate_database(connection, *, batch_size=500, reindex=False, previous_index
     crypto.keyring()
     if batch_size < 1 or (previous_index_key is not None and (len(previous_index_key) != 32 or not reindex)):
         raise ValueError("배치 크기·이전 검색키 설정을 확인해 주세요")
-    tables = sorted({spec.table for spec in FIELDS})
+    for spec in FIELDS:
+        if spec.index_only and spec.name != "notifications.dedupe_key":
+            error = NotImplementedError("등록되지 않은 단방향 개인정보 필드예요")
+            error.pii_category, error.pii_target = "설정", spec.name
+            raise error
+    tables = sorted({spec.table for spec in FIELDS} | ({"events"} if reindex else set()))
     quote = connection.dialect.identifier_preparer.quote_identifier
     # 운영 중 쓰기와 섞여 옛 검색키·새 검색키가 공존하지 않도록 같은 순서로 표를 잠가요.
     connection.execute(text("LOCK TABLE " + ",".join(quote(t) for t in tables) + " IN SHARE ROW EXCLUSIVE MODE"))
     metadata = MetaData()
     reflected = {name: Table(name, metadata, autoload_with=connection, resolve_fks=False) for name in tables}
     counts = {"rotated": 0, "reindexed": 0}
+    pickup_cache = {}
     for spec in FIELDS:
         if spec.index_only and not reindex:
             continue
-        table, column = quote(spec.table), quote(spec.column)
-        last = None
-        while True:
-            source = reflected[spec.table]
-            query = select(source).order_by(source.c.id).limit(batch_size).with_for_update()
-            if last is not None:
-                query = query.where(source.c.id > last)
-            rows = connection.execute(query).mappings().all()
-            if not rows:
-                break
-            for row in rows:
-                value = row[spec.column]
-                if spec.index_only:
-                    if not value or not value.startswith("unregistered_pickup:h1:"):
+        try:
+            table, column = quote(spec.table), quote(spec.column)
+            last = None
+            while True:
+                source = reflected[spec.table]
+                query = select(source).order_by(source.c.id).limit(batch_size).with_for_update()
+                if last is not None:
+                    query = query.where(source.c.id > last)
+                rows = connection.execute(query).mappings().all()
+                if not rows:
+                    break
+                for row in rows:
+                    value = row[spec.column]
+                    if value is None:
                         continue
-                    updated = _pickup_index(connection, row, previous_index_key)
-                    counts["reindexed"] += 1
-                else:
-                    updated = _rotate(value, spec)
-                    counts["rotated"] += value is not None
-                params = {"id": row["id"], "value": json.dumps(updated) if spec.kind == "json" else updated}
-                assignment = f"{column}=" + ("CAST(:value AS jsonb)" if spec.kind == "json" else ":value")
-                if reindex and spec.index_column and not spec.index_only:
-                    params["index"] = index_value(crypto.decrypt(value, field=spec.name), spec.name)
-                    assignment += f",{quote(spec.index_column)}=:index"
-                    counts["reindexed"] += value is not None
-                connection.execute(text(f"UPDATE {table} SET {assignment} WHERE id=:id"), params)
-            last = rows[-1]["id"]
+                    if spec.index_only:
+                        if not value or not value.startswith("unregistered_pickup:h1:"):
+                            continue
+                        updated = _pickup_index(connection, row, previous_index_key, pickup_cache)
+                        counts["reindexed"] += 1
+                    else:
+                        updated = _rotate(value, spec)
+                        counts["rotated"] += value is not None
+                    params = {"id": row["id"], "value": json.dumps(updated) if spec.kind == "json" else updated}
+                    assignment = f"{column}=" + ("CAST(:value AS jsonb)" if spec.kind == "json" else ":value")
+                    if reindex and spec.index_column and not spec.index_only:
+                        params["index"] = index_value(crypto.decrypt(value, field=spec.name), spec.name)
+                        assignment += f",{quote(spec.index_column)}=:index"
+                        counts["reindexed"] += value is not None
+                    connection.execute(text(f"UPDATE {table} SET {assignment} WHERE id=:id"), params)
+                last = rows[-1]["id"]
+        except Exception as exc:
+            exc.pii_target = spec.name
+            exc.pii_category = "DB" if isinstance(exc, SQLAlchemyError) else ("원본이력" if spec.index_only else "복호화")
+            raise
     return counts
 
 
@@ -100,19 +122,30 @@ def main():
     parser.add_argument("--previous-index-key-file", type=Path,
                         help="검색키도 바꿀 때 이전 검색키(base64)를 담은 권한 600 파일")
     args = parser.parse_args()
+    category = "설정"
     try:
+        crypto.keyring()
+        if args.batch_size < 1:
+            raise ValueError("배치 크기는 양수여야 해요")
         previous = None
         if args.previous_index_key_file:
+            category = "권한"
             if args.previous_index_key_file.stat().st_mode & 0o077:
                 raise ValueError("검색키 파일은 소유자만 읽을 수 있어야 해요")
             previous = base64.b64decode(args.previous_index_key_file.read_text().strip(), validate=True)
+        category = "설정"
+        if previous is not None and (len(previous) != 32 or not args.reindex):
+            raise ValueError("이전 검색키 설정을 확인해 주세요")
+        category = "DB"
         with transaction() as connection:
             counts = rotate_database(connection, batch_size=args.batch_size, reindex=args.reindex,
                                      previous_index_key=previous)
         print(f"rotated={counts['rotated']} reindexed={counts['reindexed']}")
-    except Exception:
+    except Exception as exc:
         # SQL·파서·복호화 오류에도 값이나 키·경로를 출력하지 않아요.
-        parser.exit(1, "개인정보 회전을 취소했어요. 키·스키마·원본 이력을 확인해 주세요.\n")
+        parser.exit(1, "개인정보 회전을 취소했어요. "
+                    f"범주={getattr(exc, 'pii_category', category)} 예외={type(exc).__name__} "
+                    f"대상={getattr(exc, 'pii_target', '-')}\n")
 
 
 if __name__ == "__main__":

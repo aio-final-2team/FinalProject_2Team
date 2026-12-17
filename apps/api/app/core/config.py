@@ -46,7 +46,7 @@ class Settings:
     log_detail: str = "basic"
     ai_run_retention_days: int = 30
     access_log_retention_days: int = 730
-    # 값 검사는 암호화나 마이그레이션을 시작할 때 field_crypto.keyring에서 한다.
+    # DB 모드는 시작할 때 field_crypto.keyring으로 키를 검사해요.
     pii_keys: str = field(default="", repr=False)
     pii_active_key: str = ""
     pii_index_key: str = field(default="", repr=False)
@@ -112,6 +112,9 @@ def load_settings() -> Settings:
             jwt_secret in (_MOCK_JWT_SECRET, _EXAMPLE_JWT_SECRET)
                             or len(jwt_secret.encode("utf-8")) < 32):
         raise ValueError("JWT_SECRET: DB·배포 모드에서는 예시·기본값이 아닌 32바이트 이상 키 필요")
+    if backend == "db":
+        from app.core.field_crypto import keyring
+        keyring()
     origins = os.getenv("CORS_ORIGINS", "http://localhost:5173")
     hours = os.getenv("WORK_HOURS", "09:00-18:00").strip()
     if not re.fullmatch(r"\d{2}:\d{2}-\d{2}:\d{2}", hours):
