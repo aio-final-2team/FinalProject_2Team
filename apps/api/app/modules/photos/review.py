@@ -1,8 +1,10 @@
 """사진별 점검 결과를 한 장으로 묶는다. 검토·보류·사람 보고 저장은 감독이 맡는다."""
 
 from datetime import datetime
+import json
 from uuid import UUID
 
+from sqlalchemy import text
 from sqlalchemy.engine import Connection
 
 from agents.compare.holds import photo_consent
@@ -71,13 +73,45 @@ def enqueue(conn, photo, actor_id, version=1):
     return incident, store.enqueue(conn, org, incident)
 
 
+def _upload_batch(conn, photo):
+    # 명시한 원본은 서버가 선택한 범위다. 그 밖에는 업로드 이력의 목록만 묶는다.
+    if "photo_ids" in photo or photo.get("child_id"):
+        return photo, ()
+    ids = conn.scalar(text("""
+        SELECT detail->'photo_ids' FROM events WHERE org_id=:org AND action='class_photo_uploaded'
+          AND detail->'photo_ids' @> CAST(:photo AS jsonb) ORDER BY id LIMIT 1
+    """), dict(org=photo["org_id"], photo=json.dumps([str(photo["id"])])))
+    if not ids or len(ids) == 1:
+        return photo, ()
+    ids = tuple(map(UUID, ids))
+    rows = conn.execute(text("""
+        SELECT * FROM class_photos WHERE org_id=:org AND classroom_id=:room AND id=ANY(CAST(:ids AS uuid[]))
+        ORDER BY array_position(CAST(:ids AS uuid[]),id)
+    """), dict(org=photo["org_id"], room=photo["classroom_id"], ids=list(ids))).mappings().all()
+    if len(rows) != len(ids):
+        raise LookupError("업로드 묶음의 사진을 확인할 수 없어요.")
+    # 분석 저장은 원 잠금 안에서 실행된다. 마지막 원본이 끝나면 대표 사건을 한 번만 선점한다.
+    if any(p["status"] == "processing" for p in rows):
+        return None, ()
+    return dict(rows[0], photo_ids=ids), rows[1:]
+
+
 def finish(conn, photo, actor_id, version=1):
     if store.started_design(conn, "photo", photo["id"]) != "a":
         return
     from app.modules.orchestration import entry
 
+    photo, members = _upload_batch(conn, photo)
+    if photo is None:
+        return
     incident, key = enqueue(conn, photo, actor_id, version)
     until = datetime.now(KST) + entry.INTERVAL
+    # 원본별 시작 경로 표시는 유지하되 별도 포토 항목은 만들지 않는다.
+    for member in members:
+        if store.started_design(conn, "photo", member["id"]) == "a":
+            _, marker = enqueue(conn, member, actor_id)
+            if current := store.claim(conn, incident.org_id, marker, until):
+                store.register_items(conn, incident.org_id, current, ())
     claim = store.claim(conn, incident.org_id, key, until)
     if claim:
         # 아이별 검토는 서버가 선택한 원본을 한 사건으로 전달한다.
