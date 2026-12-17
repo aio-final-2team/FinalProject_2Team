@@ -204,7 +204,7 @@ def run_ingest(document_id, data: bytes, replaces, *, prior_type=None):
             row = connection.execute(text(_ROW.replace("WHERE d.id=:id AND d.org_id=:org", "WHERE d.id=:id")),
                                      {"id": document_id}).mappings().one()
             parsed = _parsed_from_upload(row, data)
-            refresh = affects_calendar(prior_type, row["doc_type"])
+            refresh = config.settings.agent_design == "a" and affects_calendar(prior_type, row["doc_type"])
             if refresh:
                 # 같은 원의 교체를 직렬화하고 잠금 뒤에 활성 자료를 다시 읽는다.
                 connection.execute(text("SELECT pg_advisory_xact_lock(hashtextextended(:key,0))"),
@@ -224,10 +224,12 @@ def run_ingest(document_id, data: bytes, replaces, *, prior_type=None):
                 UPDATE documents SET ingest_status='succeeded', status=:status, supersedes_id=:sup WHERE id=:id
             """), {"status": status, "sup": supersedes, "id": document_id})
             if supersedes is not None:
-                connection.execute(text("""
-                    UPDATE documents SET status='superseded' WHERE id=:id AND org_id=:org
-                      AND (NOT :refresh OR status='active') RETURNING id
-                """), {"id": supersedes, "org": row["org_id"], "refresh": refresh}).scalar_one()
+                sql = "UPDATE documents SET status='superseded' WHERE id=:id AND org_id=:org"
+                params = {"id": supersedes, "org": row["org_id"]}
+                if refresh:
+                    connection.execute(text(sql + " AND status='active' RETURNING id"), params).scalar_one()
+                else:
+                    connection.execute(text(sql), params)
             if status == "active" and refresh:
                 sync_reminders(connection, row["org_id"], [*others, parsed])
             version = connection.scalar(text("""
