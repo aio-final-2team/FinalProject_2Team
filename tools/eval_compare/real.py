@@ -139,9 +139,10 @@ def _submit(job, event, s):
             photos = [conn.execute(text("""
                 SELECT * FROM class_photos WHERE id=:id AND org_id=:org AND classroom_id=:room
             """), dict(id=pid, org=s.org_id, room=s.classroom_id)).mappings().one() for pid in s.photo_ids]
-            if photos and s.child_id:
-                photos = [dict(photos[0], child_id=UUID(s.child_id), photo_ids=tuple(p["id"] for p in photos))]
-            for photo in photos:
+            if photos:
+                photo = dict(photos[0], photo_ids=tuple(p["id"] for p in photos))
+                if s.child_id:
+                    photo["child_id"] = UUID(s.child_id)
                 review.enqueue(conn, photo, teacher.id)
                 review.finish(conn, photo, teacher.id)
         return bool(s.photo_ids)
