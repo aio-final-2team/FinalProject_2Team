@@ -28,7 +28,7 @@ def test_actions_and_resolver_round_trip(seeded_db, alembic_config):
             insert(conn, action)
         with pytest.raises(IntegrityError), conn.begin_nested():
             insert(conn, "unknown_action")
-    command.downgrade(alembic_config, "0043-1")
+    command.downgrade(alembic_config, "0046-1")
     try:
         assert "resolved_by" not in columns()
         assert "drafted_at" not in columns("consultation_notes")
