@@ -1,3 +1,4 @@
+import { AGENT } from "@/domain/agentNames";
 import { ScreenTop } from "@/components/ScreenTop";
 import { useMemo, useRef, useState } from "react";
 import { QueryState } from "@/components/QueryState";
@@ -19,14 +20,14 @@ import { SymbolMark } from "@/components/Brand";
 import { Icon } from "@/components/Icon";
 import { AiName, SourceChips } from "@/components/AiNote";
 
-/** 투약·귀가 줄은 AI가 쓰지 않고 시스템이 보호자 요청으로 만든다. 그 줄의 확인 항목도 코드가 만든 것이라 '검사 AI'로 부르지 않는다 */
+/** 투약·귀가 줄은 AI가 쓰지 않고 시스템이 보호자 요청으로 만든다. 그 줄의 확인 항목도 코드가 만든 것이라 '체크 에이전트'로 부르지 않는다 */
 const isCare = (c: OpenCheck) => c.item_key === "medication" || c.item_key === "pickup";
 
-/** 줄 끝 칩(기초규칙 7.18 ③): 출처 + 그 줄을 쓴 AI. 아이 이야기 줄만 자료 AI가 쓴다 */
+/** 줄 끝 칩(기초규칙 7.18 ③): 출처 + 그 줄을 쓴 AI. 아이 이야기 줄만 알림장 에이전트가 쓴다 */
 function lineSource(it: NoteItem): { source?: string; ai?: string } {
   if (it.source.type === "document") return { source: it.source.document_title ?? "원 자료" };
   if (it.source.type === "request") return { source: "보호자 요청" };
-  if (it.key === "child") return { source: "관찰 기록", ai: "자료 AI" };
+  if (it.key === "child") return { source: "관찰 기록", ai: AGENT.note };
   if (COMMON_KEYS.includes(it.key)) return { source: "반 공통" };
   return { source: "선생님 입력" };
 }
@@ -48,7 +49,7 @@ function CareOriginal({ requestId, label }: { requestId: string; label: string }
 }
 
 /**
- * 아이별 알림장 (API 25 PATCH). 줄마다 출처, 검사 AI가 짚은 곳(제목=problem, 할 일=action, 버튼=kind),
+ * 아이별 알림장 (API 25 PATCH). 줄마다 출처, 체크 에이전트가 짚은 곳(제목=problem, 할 일=action, 버튼=kind),
  * AI 초안 테두리(디자인 시스템 7.16), 확인하면 ready, 보내기 전까지 되돌릴 수 있다.
  */
 export function NoteDetail() {
@@ -290,7 +291,7 @@ function Detail({ note, notes, name, names }: { note: DailyNote; notes: DailyNot
       {open.length > 0 && (
         <section className="mb-4 grid gap-2">
           <div className="flex items-end justify-between gap-3 px-1">
-            <h2 className="shrink-0 font-display text-[18px] font-bold">{open.every(isCare) ? "선생님 확인" : "검사 AI가 짚은 곳"}</h2>
+            <h2 className="shrink-0 font-display text-[18px] font-bold">{open.every(isCare) ? "선생님 확인" : `${AGENT.checker}가 짚은 곳`}</h2>
             <span className="truncate text-footnote font-semibold text-ink2">{open.length}개 남음{open.length > topChecks.length ? ` · 본문에 ${open.length - topChecks.length}개 표시` : ""}</span>
           </div>
           {topChecks.map((c) => (
@@ -310,7 +311,7 @@ function Detail({ note, notes, name, names }: { note: DailyNote; notes: DailyNot
       <h2 className="mb-2.5 px-1 font-display text-[18px] font-bold">보호자에게 이렇게 보여요</h2>
       <section className="rounded-lg rounded-tr-xs border-[1.5px] border-accent bg-card p-3">
         <div className="flex flex-wrap items-center gap-2 text-footnote text-ink2">
-          <AiName>자료 AI</AiName>
+          <AiName>{AGENT.note}</AiName>
           <span>아이별 글 초안을 준비했어요</span>
         </div>
         <NotePhotos photos={note.photos} teacher preview />
@@ -318,7 +319,7 @@ function Detail({ note, notes, name, names }: { note: DailyNote; notes: DailyNot
         {items.map((it, i) => {
           return (
             <div key={i} className={`py-2.5 ${i ? "border-t border-sep" : ""}`}>
-              <div className="flex items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-footnote font-semibold text-ink2">{it.key === "child" ? `${name} 이야기` : itemLabel(it)}</span>
                 {careStatusText(it) && <span className="rounded-md bg-tint px-1.5 text-caption font-bold text-accent-ink">{careStatusText(it)}</span>}
                 <span className="ml-auto" />
@@ -360,7 +361,7 @@ function Detail({ note, notes, name, names }: { note: DailyNote; notes: DailyNot
                   <p className="mt-0.5 text-body">{marked(noMd(it.value), open.filter((c) => c.item_key === it.key && c.sentence && it.value.includes(c.sentence)).map((c) => noMd(c.sentence!)))}</p>
                   {open.filter((c) => c.item_key === it.key && inline(c)).map((c) => (
                     <div key={c.id} className="relative mt-2 grid gap-2 rounded-xl bg-lav-tint p-3 before:absolute before:-top-1.5 before:left-5 before:size-3 before:rotate-45 before:bg-lav-tint">
-                      {!isCare(c) && <AiName motion="blink2">검사 AI</AiName>}
+                      {!isCare(c) && <AiName motion="blink2">{AGENT.checker}</AiName>}
                       {checkBody(c)}
                     </div>
                   ))}

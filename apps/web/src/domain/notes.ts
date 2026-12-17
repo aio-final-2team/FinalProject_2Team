@@ -1,3 +1,4 @@
+import { AGENT } from "@/domain/agentNames";
 /** 알림장 타입 (API 설계 문서 v0.4 3.7·3.19~3.21·3.24) */
 
 export type NoteStatus = "draft" | "needs_check" | "ready" | "sent";
@@ -53,7 +54,7 @@ export type OpenCheck = {
   id: string;
   item_key: ItemKey;
   kind: CheckKind;
-  /** 무엇이 문제인지 한 줄(검사 AI나 코드가 씀). 화면 제목으로 그대로 보여 준다 */
+  /** 무엇이 문제인지 한 줄(체크 에이전트나 코드가 씀). 화면 제목으로 그대로 보여 준다 */
   problem: string;
   /** 선생님이 할 일 한 줄. 없으면 null */
   action?: string | null;
@@ -77,7 +78,7 @@ export type DailyNote = {
   /** 보낸 알림장에 학부모가 남긴 답장(문의로 접수된 것)과 준비물 확인 시각 (문서 3.34, API 62·68) */
   replies?: NoteReply[];
   supplies_checked_at?: string | null;
-  /** 사진 AI가 연결되면 알림장에 확정된 사진만 내려준다. 연결 전 서버 응답에는 이 칸이 없어도 된다. */
+  /** 포토 에이전트가 연결되면 알림장에 확정된 사진만 내려준다. 연결 전 서버 응답에는 이 칸이 없어도 된다. */
   photos?: DailyNotePhoto[];
 };
 export type NoteReply = { request_id: string; body: string; status: string; created_at: string };
@@ -113,7 +114,7 @@ export const CHECK_KIND: Record<CheckKind, CheckActions> = {
   draft_failed: { title: "이 아이 초안을 만들지 못했어요", edit: "직접 쓰기", keep: "직접 쓰고 확인할게요" },
   check_failed: { title: "검사를 하지 못했어요", edit: "직접 고치기", keep: "직접 읽고 확인했어요" },
   request_missed: { title: "보호자 요청이 빠졌어요", keep: "넣지 않기" },
-  return_limit: { title: "AI가 고쳐도 남은 문제가 있어요", edit: "직접 고치기", keep: "직접 확인했어요" },
+  return_limit: { title: `${AGENT.note}가 고쳐도 남은 문제가 있어요`, edit: "직접 고치기", keep: "직접 확인했어요" },
 };
 /** 화면이 모르는 종류: 제목은 problem, 버튼은 일반 확인 */
 export const GENERAL_CHECK: CheckActions = { title: "선생님 확인이 필요해요", edit: "직접 고치기", keep: "확인했어요" };

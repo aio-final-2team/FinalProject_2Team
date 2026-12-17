@@ -1,3 +1,4 @@
+import { AGENT, MEMORY_TITLE } from "@/domain/agentNames";
 import { useState } from "react";
 import { ApiError } from "@/api/client";
 import { KIND_LABEL, REASON_LABEL, isDeletable, statusOf, useConfirmMemory, useDeleteMemory, useMemories, useRuleDecision, useSavedAnswerStatus, type Memory, type MemoryKind } from "@/api/memory";
@@ -21,15 +22,15 @@ const BACK: Record<Role, { to: string; label: string }> = {
   director: { to: "/director/overview", label: "현황" },
 };
 const SUB: Record<Role, string> = {
-  parent: "확인하신 내용만 AI가 참고해요. 언제든 지울 수 있어요",
-  teacher: "AI가 내 결정에서 배운 것이에요. 아이 이름은 가려서 저장돼요",
-  director: "AI가 내 결정에서 배운 것이에요. 아이 이름은 가려서 저장돼요",
+  parent: "에이전트는 확인하신 내용만 참고해요. 언제든 지울 수 있어요",
+  teacher: `${AGENT.memory}가 내 결정에서 배운 내용이에요. 아이 이름은 가려서 저장돼요`,
+  director: `${AGENT.memory}가 내 결정에서 배운 내용이에요. 아이 이름은 가려서 저장돼요`,
 };
 const SAVED_STATUS: Record<string, string> = { active: "쓰는 중", off: "꺼짐" };
 const RULE_STATUS: Record<string, string> = { active: "켜짐", proposed: "제안", pending: "제안", off: "꺼짐", declined: "꺼짐" };
 const when = (iso: string) => new Date(iso).toLocaleDateString("ko-KR", { month: "long", day: "numeric" });
 
-/** 내 AI 기억 (API 31). 세 역할이 자기 것만 보고 지운다. 돌봄 메모는 보호자가 확인한 것만 쓰인다 */
+/** 기억 관리 (API 31). 세 역할이 자기 것만 보고 지운다. 돌봄 메모는 보호자가 확인한 것만 쓰인다 */
 const SHOW = 5;
 /** 규칙 제목이 "상담 · 답변 규칙"처럼 모두 같으면 구분이 안 된다. 그때는 규칙 내용의 첫 부분을 제목으로 쓴다 */
 const ruleHead = (m: { title?: string; content: string }) => {
@@ -81,7 +82,7 @@ export function MemoryPage({ role = "teacher" }: { role?: Role }) {
 
   return (
     <div className="mx-auto max-w-[680px] px-4 pb-10">
-      <ScreenTop audience={role === "parent" ? "parent" : "staff"} back={BACK[role]} title="내 AI 기억" sub={SUB[role]} />
+      <ScreenTop audience={role === "parent" ? "parent" : "staff"} back={BACK[role]} title={MEMORY_TITLE} sub={SUB[role]} />
       {notOpen ? (
         <div className="mt-6"><StateView kind="empty" audience={role === "parent" ? "parent" : "staff"} title="준비 중이에요" sub={"열리면 알려 드릴게요"} /></div>
       ) : (
@@ -146,7 +147,7 @@ export function MemoryPage({ role = "teacher" }: { role?: Role }) {
         </QueryState>
       )}
       <Sheet open={!!target} onClose={() => setTarget(null)} title="이 기억을 지울까요?">
-        <p className="text-footnote text-ink2">지우면 AI가 더 이상 이 내용을 참고하지 않아요.</p>
+        <p className="text-footnote text-ink2">지우면 에이전트가 더 이상 이 내용을 참고하지 않아요.</p>
         {target && <p className="rounded-md bg-g p-3 text-callout">{target.content}</p>}
         <Button variant="danger" loading={del.isPending} onClick={remove}>지우기</Button>
         <Button variant="plain" size="sm" onClick={() => setTarget(null)}>취소</Button>
