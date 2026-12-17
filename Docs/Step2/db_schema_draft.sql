@@ -1,6 +1,6 @@
--- 유치온 DB 스키마 초안 (T09) · 문서 버전 v0.40 (퇴소 시각·원 기록 삭제 이력 0035 반영)
+-- 유치온 DB 스키마 초안 (T09) · 문서 버전 v0.41 (보호자 얼굴 등록 0049 반영)
 -- 설계서: Docs/Step2/DB_스키마_설계서.md
--- 이 파일은 최종 설계 모양이다. 실제 적용은 apps/api/migrations의 0001~0035를 차례로 적용한다.
+-- 이 파일은 최종 설계 모양이다. 실제 적용은 apps/api/migrations의 0001~0035 → 0049를 차례로 적용한다.
 -- 대상: PostgreSQL 16 + pgvector 0.8 (compose.yaml의 pgvector/pgvector:pg16). Supabase는 쓰지 않는다(설계서 5.1)
 -- 기관 경계: 기관에 속한 표끼리는 (id, org_id) 짝으로 참조한다. 동네 글의 반응은 글 ID와 반응한 사람의 원을 따로 잇는다
 
@@ -493,6 +493,8 @@ CREATE INDEX events_request_idx ON events (request_id, id);
 CREATE INDEX events_card_idx    ON events (card_id, id);
 CREATE INDEX events_daily_note_idx ON events (daily_note_id, id);
 CREATE INDEX events_org_time_idx ON events (org_id, created_at DESC);
+CREATE INDEX events_face_enrollment_idx ON events(org_id,(detail->>'child_id'),id DESC)
+    WHERE detail->>'feature'='face_enrollment';
 
 -- ─────────────────────────────────────────────
 -- 6. 상담 예약(자산 = 상담실)
@@ -1056,7 +1058,7 @@ CREATE TABLE face_gallery (
     org_id uuid NOT NULL,
     child_id uuid NOT NULL,
     embedding bytea NOT NULL CHECK (octet_length(embedding)=2048),
-    source text NOT NULL CHECK (source IN ('profile','side','confirmed')),
+    source text NOT NULL CHECK (source IN ('profile','side','confirmed','enrollment')),
     source_face_id uuid,
     created_at timestamptz NOT NULL DEFAULT now(),
     FOREIGN KEY (child_id,org_id) REFERENCES children(id,org_id),
@@ -1064,6 +1066,19 @@ CREATE TABLE face_gallery (
     UNIQUE (source_face_id)
 );
 CREATE INDEX face_gallery_org_child_idx ON face_gallery(org_id,child_id);
+
+-- child_face 동의를 지우거나 바꾸면 보호자 등록분만 지워요(0049).
+CREATE FUNCTION forget_face_enrollment() RETURNS trigger LANGUAGE plpgsql AS $$
+        BEGIN
+            IF OLD.item='child_face' THEN
+                DELETE FROM face_gallery f USING child_guardians g
+                WHERE f.org_id=OLD.org_id AND g.org_id=f.org_id AND g.child_id=f.child_id
+                    AND g.user_id=OLD.user_id AND f.source='enrollment';
+            END IF;
+            RETURN OLD;
+        END $$;
+CREATE TRIGGER face_enrollment_consent_revoked AFTER DELETE OR UPDATE ON user_consents
+    FOR EACH ROW EXECUTE FUNCTION forget_face_enrollment();
 
 -- 보호자가 반 모임을 열면 후보 시간과 참석 답변을 보관해요.
 ALTER TABLE classrooms ADD COLUMN dismissal_times time[] NOT NULL DEFAULT '{}';
