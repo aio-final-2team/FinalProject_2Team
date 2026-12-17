@@ -24,6 +24,7 @@ from app.core.auth import CurrentUser, current_user
 from app.core.errors import ApiError
 from app.core.features import optional_feature
 from app.core.consents import require_complete
+from app.modules.photos import audit
 
 router = APIRouter(tags=["[제안] 피드·앨범"])
 Sort = Literal["-created_at", "created_at"]
@@ -31,6 +32,7 @@ UPLOAD_DOC = {"requestBody": {"required": True, "content": {
     "multipart/form-data": {"schema": PostUpload.model_json_schema()}}}}
 
 
+@audit.upload("feed")
 async def create_post(request, user, lane, target_id):
     # FastAPI의 자동 Form 파싱보다 앞에서 권한을 검사해야 몸통을 읽지 않아요.
     await run_in_threadpool(backend.feed.check_access, user, lane, target_id)
@@ -57,6 +59,7 @@ async def create_post(request, user, lane, target_id):
     limited = Request(request.scope, receive)
     try:
         async with limited.form(max_files=MAX_PHOTOS, max_fields=2) as form:
+            audit.files(request, form.getlist("files"))
             body = PostUpload.model_validate({"body": form.get("body"), "files": form.getlist("files"),
                                               "child_ids": form.get("child_ids", "[]")})
             if not body.body.strip():

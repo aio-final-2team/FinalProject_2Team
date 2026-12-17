@@ -27,7 +27,7 @@ from app.core.constants import NOTE_REQUEST_TYPES
 from app.core.db import transaction
 from app.core.note_activities import activity_evidence
 from app.core.schedule import KST
-from app.modules.daily_notes import review
+from app.modules.daily_notes import audit, review
 from app.modules.daily_notes.care_service import close_inputs
 from app.modules.daily_notes.events import edited_child_ids, record, run_state
 from app.modules.daily_notes.note_toolbox import NoteToolbox
@@ -328,7 +328,7 @@ def run_daily_note_drafts(input_id):
                 event, _ = review.enqueue(connection, entry, version)
                 target = event.scope
                 entry = dict(entry, target=target)
-            payload = _payload(connection, entry)
+            payload = audit.Batch(_payload(connection, entry), entry["org_id"])
             if is_a:
                 inputs = close_inputs(payload)
                 hold = review.supplies_check(connection, target, entry["note_date"], payload["supplies"]) if any(inputs) else None
@@ -399,7 +399,7 @@ def run_daily_note_drafts(input_id):
                 outcome["recovery_status"] = "handed_off"
             batch_event(connection, input_id, "drafted", "agent", retry_count=retry_count,
                         trigger=trigger, queue_wait_ms=queue_wait_ms, detection_ms=round((monotonic()-started)*1000),
-                        **counts, **outcome)
+                        peak_active_writers=payload.peak, **counts, **outcome)
     except Superseded:
         return
     except Exception as error:
@@ -482,6 +482,8 @@ def _save_rows(connection, entry, payload, latest, rows, counts, metadata, trigg
         counts["saved"] += 1
         counts["needs_check"] += int(saved["status"] == "needs_check")
         counts["draft_failed"] += int(any(c["kind"] == "draft_failed" for c in checks))
+        payload.link(connection, row["child_id"], saved["id"])
+        audit.regenerated(connection, previous, saved, original, trigger)
         record(connection, saved, "daily_note_drafted",
                from_status=previous["status"] if previous else None,
                draft_failed=any(c["kind"] == "draft_failed" for c in checks), open_check_count=len(checks),

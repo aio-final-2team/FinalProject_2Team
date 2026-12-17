@@ -7,6 +7,7 @@ from app.core.care import care_view, check_decision, check_parent_change, reques
 from app.core.constants import UNREGISTERED_PICKUP_CHECK
 from app.core.db import transaction
 from app.core.errors import ApiError
+from app.modules.daily_notes import audit
 from app.modules.requests import ports
 from app.modules.requests.events import record, set_status
 
@@ -64,6 +65,7 @@ def decision(user, request_id, body):
             set_status(connection, req, target, action=action,
                        actor_type="user", actor_id=user.id, care_decision=body.decision,
                        version=current["version"], pickup_snapshot=snapshot,
+                       **audit.completion(req, current, body),
                        **({"reason_text": body.reason_text.strip()} if body.decision == "reject" else {}),
                        **({"result_line": result_line(req["type"], body.result_line)}
                           if body.decision == "complete" else {}))
