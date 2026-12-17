@@ -28,6 +28,7 @@ def edit(user, booking_id, *, for_upload=False):
                 and parent.id in child.guardian_ids
                 and (user.org_id, parent.id, "ai_processing", CONSENT_VERSION) in state.consents
             )
+            box["guardian"] = parent
         yield box
         if box["note"] != original:
             state.consultation_notes[booking_id] = box["note"]
