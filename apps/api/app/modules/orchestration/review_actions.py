@@ -117,10 +117,13 @@ def validate(user, row, body):
 
 
 # 검토안 편집과 사람 결정을 각각 한 판씩 센다. 새 편집판에는 이전 확인을 적용하지 않는다.
+# 아이별 마감은 그 아이의 검토만 대체하고, 반 전체 마감은 모든 아이의 검토를 대체한다.
 _ROWS = """
     SELECT r.*, d.source_kind,d.source_id,d.work_type,d.status AS dispatch_status,d.followup_request_id,
            EXISTS (SELECT FROM agent_dispatch n WHERE n.org_id=d.org_id AND n.classroom_id=d.classroom_id
-                   AND n.source_kind=d.source_kind AND n.source_id=d.source_id AND n.input_version>d.input_version) AS stale,
+                   AND n.source_kind=d.source_kind AND n.source_id=d.source_id AND n.input_version>d.input_version
+                   AND (d.source_kind<>'daily_note' OR n.child_id IS NULL
+                        OR n.child_id IS NOT DISTINCT FROM r.child_id)) AS stale,
            (SELECT coalesce(jsonb_object_agg(h.code,jsonb_build_object('id',h.id,'reason',h.reason) ORDER BY h.code),
                             '{}'::jsonb) FROM agent_holds h
             WHERE h.org_id=r.org_id AND h.dispatch_id=d.id AND h.released_at IS NULL) AS holds
