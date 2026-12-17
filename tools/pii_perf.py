@@ -5,14 +5,24 @@
 """
 
 import argparse
+import cProfile
+from datetime import datetime, timezone
 import hashlib
 import json
 import math
 import os
+import pstats
 from pathlib import Path
 import subprocess
 import sys
 import time
+from statistics import median
+
+
+def snapshot():
+    room = subprocess.run(["/root/.local/lib/twmoon-rust/bin/mac-tower", "vps", "room"],
+                          check=True, capture_output=True, text=True).stdout
+    return {"at": datetime.now(timezone.utc).isoformat(), "loadavg": os.getloadavg(), "room": room}
 
 
 def measure(root, samples, warmup):
@@ -27,7 +37,7 @@ def measure(root, samples, warmup):
     from alembic import command
     from alembic.config import Config
     from fastapi.testclient import TestClient
-    from sqlalchemy import text
+    from sqlalchemy import event, text
     from app.core import db, users
     from app.core.auth import issue_token
     from app.mock import seed
@@ -70,22 +80,61 @@ def measure(root, samples, warmup):
                                     "response_sha256": hashlib.sha256(response.content).hexdigest()}
             for name, times in timings.items():
                 result[name].update(p95_ms=sorted(times)[math.ceil(samples * .95) - 1], samples=samples,
-                                    min_ms=min(times), max_ms=max(times))
+                                    min_ms=min(times), max_ms=max(times), timings_ms=times)
+            # 계측은 표본 수집이 끝난 뒤 별도 호출에서만 한다. 동기 endpoint 스레드도 프로파일한다.
+            import fastapi.routing as routing
+            original = routing.run_in_threadpool
+            profile = cProfile.Profile()
+
+            async def profiled(func, *args, **kwargs):
+                return await original(lambda: profile.runcall(func, *args, **kwargs))
+
+            queries = []
+
+            def query(connection, cursor, statement, parameters, context, many):
+                queries.append(hashlib.sha256(statement.encode()).hexdigest())
+
+            routing.run_in_threadpool = profiled
+            event.listen(db.get_engine(), "before_cursor_execute", query)
+            try:
+                for name, path in endpoints.items():
+                    profile.clear()
+                    queries.clear()
+                    client.get("/api/v1" + path, headers=headers).raise_for_status()
+                    stats = pstats.Stats(profile).stats
+                    top = sorted(stats.items(), key=lambda item: item[1][3], reverse=True)[:30]
+                    result[name]["diagnostics"] = {"sql_count": len(queries), "sql_fingerprints": queries.copy(),
+                        "profile": [{"file": str(Path(key[0]).relative_to(root)) if Path(key[0]).is_relative_to(root)
+                                     else key[0], "line": key[1], "function": key[2], "calls": value[1],
+                                     "self_ms": value[2] * 1000, "cumulative_ms": value[3] * 1000}
+                                    for key, value in top]}
+            finally:
+                routing.run_in_threadpool = original
+                event.remove(db.get_engine(), "before_cursor_execute", query)
         return result
     finally:
         command.downgrade(config, "base")
         db.get_engine().dispose()
 
 
-def compare(baseline, current, samples=100, warmup=10, *, reverse=False):
-    results = {}
-    order = [("baseline", baseline), ("current", current)]
-    for name, root in (list(reversed(order)) if reverse else order):
-        output = subprocess.run([sys.executable, str(Path(__file__).resolve()), "--measure", "--root", str(root),
-            "--samples", str(samples), "--warmup", str(warmup)], check=True, capture_output=True, text=True)
-        results[name] = json.loads(output.stdout)
-    results["change_percent"] = {name: (results["current"][name]["p95_ms"] /
-        results["baseline"][name]["p95_ms"] - 1) * 100 for name in results["baseline"]}
+def compare(baseline, current, samples=100, warmup=10, *, reverse=False, rounds=3):
+    results = {"rounds": []}
+    for number in range(rounds):
+        order = [("baseline", baseline), ("current", current)]
+        if reverse != bool(number % 2):
+            order.reverse()
+        pair = {"order": [name for name, _ in order], "environment": {}}
+        for name, root in order:
+            before = snapshot()
+            output = subprocess.run([sys.executable, str(Path(__file__).resolve()), "--measure", "--root", str(root),
+                "--samples", str(samples), "--warmup", str(warmup)], check=True, capture_output=True, text=True)
+            pair[name] = json.loads(output.stdout)
+            pair["environment"][name] = {"before": before, "after": snapshot()}
+        pair["change_percent"] = {name: (pair["current"][name]["p95_ms"] /
+            pair["baseline"][name]["p95_ms"] - 1) * 100 for name in pair["baseline"]}
+        results["rounds"].append(pair)
+    results["change_percent"] = {api: median(pair["change_percent"][api] for pair in results["rounds"])
+                                 for api in results["rounds"][0]["baseline"]}
     return results
 
 

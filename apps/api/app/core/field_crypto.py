@@ -28,6 +28,11 @@ class KeyRing:
     active: str
     keys: dict[str, bytes] = field(repr=False)
     index_key: bytes = field(repr=False)
+    ciphers: dict[str, AESGCM] = field(init=False, repr=False, compare=False)
+
+    def __post_init__(self):
+        # 키 캐시와 수명을 같이해 reset_keyring 뒤 옛 키 객체를 재사용하지 않는다.
+        object.__setattr__(self, "ciphers", {kid: AESGCM(key) for kid, key in self.keys.items()})
 
 
 def _key(raw: str, name: str) -> bytes:
@@ -71,7 +76,7 @@ def encrypt(value: str | None, *, field: str) -> str | None:
         return None
     ring = keyring()
     nonce = os.urandom(_NONCE)
-    sealed = AESGCM(ring.keys[ring.active]).encrypt(nonce, value.encode(), field.encode())
+    sealed = ring.ciphers[ring.active].encrypt(nonce, value.encode(), field.encode())
     return f"{PREFIX}{ring.active}:{base64.b64encode(nonce + sealed).decode()}"
 
 
@@ -82,7 +87,7 @@ def decrypt(token: str | None, *, field: str) -> str | None:
         raise ValueError(f"{field}: 암호화되지 않은 값이에요")
     kid, _, body = token[len(PREFIX):].partition(":")
     raw = base64.b64decode(body, validate=True)
-    return AESGCM(keyring().keys[kid]).decrypt(raw[:_NONCE], raw[_NONCE:], field.encode()).decode()
+    return keyring().ciphers[kid].decrypt(raw[:_NONCE], raw[_NONCE:], field.encode()).decode()
 
 
 def is_encrypted(token: str | None) -> bool:
@@ -99,7 +104,7 @@ def encrypt_bytes(data: bytes, *, field: str) -> bytes:
     ring = keyring()
     kid = ring.active.encode()
     nonce = os.urandom(_NONCE)
-    sealed = AESGCM(ring.keys[ring.active]).encrypt(nonce, data, field.encode())
+    sealed = ring.ciphers[ring.active].encrypt(nonce, data, field.encode())
     return FILE_MAGIC + bytes([len(kid)]) + kid + nonce + sealed
 
 
@@ -109,7 +114,7 @@ def decrypt_bytes(blob: bytes, *, field: str) -> bytes:
     n = blob[4]
     kid = blob[5:5 + n].decode()
     rest = blob[5 + n:]
-    return AESGCM(keyring().keys[kid]).decrypt(rest[:_NONCE], rest[_NONCE:], field.encode())
+    return keyring().ciphers[kid].decrypt(rest[:_NONCE], rest[_NONCE:], field.encode())
 
 
 def normalize_text(value: str) -> str:

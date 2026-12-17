@@ -41,10 +41,16 @@ FIELDS: tuple[PiiField, ...] = (
     PiiField("notifications", "dedupe_key", "text", index_column="dedupe_key", normalize="exact"),
 )
 
+# 스키마는 프로세스 동안 고정이다. 행마다 SSOT 전체를 훑지 않는다.
+_BY_NAME = {item.name: item for item in FIELDS}
+_BY_TABLE = {table: tuple(item for item in FIELDS if item.table == table and not item.index_only)
+             for table in {item.table for item in FIELDS}}
+_READ_FIELDS = {table: {item.column: item.name for item in items} for table, items in _BY_TABLE.items()}
+
 
 def index_value(value, field):
     """SSOT의 정규화 규칙으로 검색값을 만들어요. 카카오 ID는 대소문자를 보존해요."""
-    spec = next(item for item in FIELDS if item.name == field)
+    spec = _BY_NAME[field]
     normalize = normalize_phone if spec.normalize == "phone" else (str if spec.normalize == "exact" else normalize_text)
     return blind_index(value, field=field, normalize=normalize)
 
@@ -52,7 +58,7 @@ def index_value(value, field):
 def read_value(value, field):
     """SQL 별칭 대신 원본 표·열을 AAD로 쓰고 날짜는 date로 복원해요."""
     value = decrypt(value, field=field)
-    spec = next(item for item in FIELDS if item.name == field)
+    spec = _BY_NAME[field]
     return date.fromisoformat(value) if value is not None and spec.kind == "date" else value
 
 
@@ -60,7 +66,7 @@ def read_row(row, table=None, **aliases):
     if row is None:
         return None
     result = dict(row)
-    fields = {item.column: item.name for item in FIELDS if item.table == table and not item.index_only}
+    fields = _READ_FIELDS.get(table, {})
     for column, field in (fields | aliases).items():
         if column in result:
             result[column] = read_value(result[column], field)
@@ -74,8 +80,8 @@ def read_rows(rows, table=None, **aliases):
 def write_row(row, table, *columns):
     """평문 입력을 저장용으로 바꿔요. 이미 암호화한 행을 다시 넘기지 않아요."""
     result = dict(row)
-    for item in FIELDS:
-        if item.table == table and not item.index_only and (not columns or item.column in columns) and item.column in result:
+    for item in _BY_TABLE.get(table, ()):
+        if (not columns or item.column in columns) and item.column in result:
             value = result[item.column]
             if value is not None and item.kind == "date":
                 value = value.isoformat() if isinstance(value, date) else date.fromisoformat(value).isoformat()
