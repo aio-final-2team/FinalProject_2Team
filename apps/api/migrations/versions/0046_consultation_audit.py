@@ -4,15 +4,14 @@ from importlib import import_module
 
 from alembic import op
 
-revision = "0043"
+revision = "0046"
 down_revision = "0039"
 branch_labels = depends_on = None
 
-# 0039까지 마지막으로 events_action_check를 바꾼 판이다.
-previous = import_module("apps.api.migrations.versions.0035_child_withdrawn_at")
+previous = import_module("apps.api.migrations.versions.0039_service_logs")
 replace_actions = import_module("apps.api.migrations.versions.0033_note_activities").replace_actions
-PREVIOUS_ACTIONS = f"{previous.PREVIOUS_ACTIONS},'{previous.NEW_ACTION}'"
 NEW_ACTIONS = "'consultation_note_uploaded','consultation_note_edited','consultation_note_confirmed','notification_deferred'"
+ACTIONS = f"{previous.ACTIONS},{NEW_ACTIONS}"
 
 
 def upgrade():
@@ -22,11 +21,11 @@ def upgrade():
           ADD FOREIGN KEY (resolved_by,org_id) REFERENCES users(id,org_id) ON DELETE SET NULL (resolved_by),
           ADD CHECK (resolved_by IS NULL OR resolved_at IS NOT NULL)
     """)
-    replace_actions(f"{PREVIOUS_ACTIONS},{NEW_ACTIONS}")
+    replace_actions(ACTIONS)
 
 
 def downgrade():
     op.execute(f"DELETE FROM events WHERE action IN ({NEW_ACTIONS})")
-    replace_actions(PREVIOUS_ACTIONS)
+    replace_actions(previous.ACTIONS)
     op.drop_column("event_checks", "resolved_by")
     op.drop_column("consultation_notes", "drafted_at")

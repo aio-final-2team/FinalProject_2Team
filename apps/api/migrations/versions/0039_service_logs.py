@@ -7,13 +7,16 @@ from alembic import op
 revision = "0039"
 down_revision = "0037"
 branch_labels = depends_on = None
-previous = import_module("apps.api.migrations.versions.0035_child_withdrawn_at")
-PREVIOUS_ACTIONS = f"{previous.PREVIOUS_ACTIONS},'{previous.NEW_ACTION}'"
+previous = import_module("apps.api.migrations.versions.0037_agent_reviews")
+baseline = import_module("apps.api.migrations.versions.0035_child_withdrawn_at")
+replace_actions = import_module("apps.api.migrations.versions.0033_note_activities").replace_actions
+PREVIOUS_ACTIONS = getattr(previous, "ACTIONS", f"{baseline.PREVIOUS_ACTIONS},'{baseline.NEW_ACTION}'")
 NEW_ACTIONS = "'daily_note_regenerated','daily_note_check_resolved'"
+ACTIONS = f"{PREVIOUS_ACTIONS},{NEW_ACTIONS}"
 
 
 def upgrade():
-    previous.previous.replace_actions(f"{PREVIOUS_ACTIONS},{NEW_ACTIONS}")
+    replace_actions(ACTIONS)
     op.execute("""
 CREATE TABLE ai_runs (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -109,7 +112,7 @@ def downgrade():
     # 구판에서도 사건의 주체와 시각, 상세 정보는 보존한다.
     op.execute("UPDATE events SET action='drafted' WHERE action='daily_note_regenerated'")
     op.execute("UPDATE events SET action='checked' WHERE action='daily_note_check_resolved'")
-    previous.previous.replace_actions(PREVIOUS_ACTIONS)
+    replace_actions(PREVIOUS_ACTIONS)
     op.drop_table("ai_eval_scores")
     op.drop_table("daily_note_sent_versions")
     op.drop_table("access_logs")
