@@ -1,5 +1,7 @@
 """답변 담당. 감독이 조회한 자료와 접수 판을 확인하고 사람이 검토할 초안만 반환한다."""
 
+from app.modules.memories.records import draft_run, dialogue_input, observed_model
+from app.modules.memories.prompt_policy import dialogue as compact_dialogue
 from datetime import date
 
 from sqlalchemy import text
@@ -12,6 +14,7 @@ from agents.graphs.role_tools import stopped
 from agents.llm import ModelError, OpenAIModel
 from app.core import users
 from app.core.db import transaction
+from app.core.memory_context import dialogue_window
 from app.core.request_rules import RECLASSIFY_TYPES
 from app.modules.cards import commands as cards
 from app.modules.daily_notes import ports as notes
@@ -75,7 +78,7 @@ def request_input(conn, incident):
     if len(rows) > 1:
         req["previous_text"] = next((r["body"] for r in reversed(rows)
                                      if r["sender_role"] in ("teacher", "director")), "")
-    return dict(req, body=body, created_at=rows[-1]["created_at"], teacher_id=scope.teacher_id)
+    return dict(req, body=body, created_at=rows[-1]["created_at"], teacher_id=scope.teacher_id, _memory_dialogue=rows)
 
 
 def _personal(conn, scope, sources):
@@ -166,6 +169,7 @@ def _correction(incident, item, sources):
     return RoleResult(item, cards=(CardDraft("reply_draft", "correction", payload),))
 
 
+@draft_run("reply", "request")
 def draft_answer(incident: Incident, item: WorkItem, sources: list[dict]) -> RoleResult:
     job, scope = item.work_type, incident.scope
     if job == "correction":
@@ -183,14 +187,16 @@ def draft_answer(incident: Incident, item: WorkItem, sources: list[dict]) -> Rol
             if item.evidence_span[1] > len(body):
                 raise ValueError("질문 범위가 달라요")
             body = body[slice(*item.evidence_span)]
+        body = dialogue_window(compact_dialogue(req, body))[1]
+        dialogue_input(req, body)
         req.update(body=body, type=job)
         candidates = _candidates(conn, scope, req, sources)
 
     from agents.guardrails.sensitive import mask_nested
 
     with audit.incident_run(incident, "writer"):
-        result = writing.write_answer(body, mask_nested(candidates), _Model("DOCUMENT"), _Model("CHECKER"),
-                                      **answer.references(req), today=answer.asked_on(req),
+        result = writing.write_answer(body, mask_nested(candidates), observed_model(_Model("DOCUMENT")), observed_model(_Model("CHECKER")),
+                                      **answer.references(req, prompt_limits=True), today=answer.asked_on(req),
                                       who=answer.request_who(req), reply_card=True)
     with transaction() as conn:
         current = requests.get_request(conn, scope.org_id, req["id"], lock=True)

@@ -335,6 +335,7 @@ def decide(user, card_id, body, background_tasks=None):
         ):  # 화면은 글이 있으면 늘 edit_approve로 보내서, 안 고친 글도 여기서 막아야 한다(영민 리뷰 12/04)
             raise ApiError(409, "INVALID_TRANSITION")
         approval(connection, card, user, choice, body.reason_code, body.reason_text, body.edited_content)
+        __import__("app.modules.memories.records", fromlist=["reuse_approval"]).reuse_approval(connection, req, card, user, choice, content)
         rule_after_commit = None
         if choice in ("reject", "dismiss"):
             rule_after_commit = remember_rejection(connection, user, card, choice, body.reason_code, body.reason_text)

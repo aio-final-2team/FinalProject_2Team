@@ -4,6 +4,7 @@ queued를 한 실행만 가져간다. writer는 트랜잭션 밖에서 호출하
 입력 행의 xmin으로 이전 실행의 늦은 저장을 막고, 0003의 아이별 이력을 함께 남긴다.
 """
 
+from app.modules.memories.records import draft_run, observed_model
 import json
 import logging
 from concurrent.futures import Future
@@ -53,7 +54,7 @@ class _CurrentRunModel:
                                         {"id": self.input_id})
         if current != self.run_token:
             raise Superseded()
-        return self.model.json(system, user)
+        return observed_model(self.model, "daily_note").json(system, user)
 
 
 def care_requests(connection, target, day):
@@ -123,13 +124,14 @@ def _payload(connection, entry):
     memos = {m["child_id"]: m["memo"] for m in entry["child_memos"]}
     memos = with_record_memos(connection, entry, memos)
     payload = {"input_id": entry["id"], "note_date": entry["note_date"], "classroom": dict(classroom),
-            "memories": load_tones(connection, entry["org_id"], entry["author_id"]),
+            "memories": load_tones(connection, entry["org_id"], entry["author_id"], prompt_limits=bool(target)),
             "activities": entry["activities"], "supplies": entry["supplies"],
             "activity_items": activity_evidence(entry.get("activity_items", [])),
             "roster_names": [c["display_name"] for c in children],
             "children": [{"child_id": c["id"], "display_name": c["display_name"],
                           "memo": memos.get(str(c["id"]), ""),
-                          "care_notes": load_child_notes(connection, entry["org_id"], c["id"], entry["author_id"]),
+                          "care_notes": load_child_notes(connection, entry["org_id"], c["id"], entry["author_id"], prompt_limits=bool(target),
+                                                         query=(memos.get(str(c["id"])) or "")+"\n"+(entry["activities"] or "")),
                           "requests": [{**{k: r[k] for k in ("request_id", "type", "text")},
                                         "result_line": care["result_line"], "care": care}
                                        for r in requests if r["child_id"] == c["id"]
@@ -292,10 +294,11 @@ def _write(payload, run_token, *, toolbox_for):
         except BaseException as error:
             future.set_exception(error)
 
-    Thread(target=invoke, name="daily-note-writer", daemon=True).start()
+    Thread(target=__import__("agents.llm", fromlist=["keep_trace"]).keep_trace(invoke), name="daily-note-writer", daemon=True).start()
     return future.result(timeout=settings.daily_note_writer_timeout)
 
 
+@draft_run("daily_note", "daily_note_input")
 def run_daily_note_drafts(input_id):
     with transaction() as connection:
         entry = connection.execute(text("""

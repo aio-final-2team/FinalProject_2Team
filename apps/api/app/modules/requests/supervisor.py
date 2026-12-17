@@ -161,3 +161,9 @@ def record_classification(conn, requests, incident, fields):
     requests.save_classification(conn, org, incident.source_id, fields)
     req = dict(type=incident.request_type, org_id=org, classroom_id=room, topic_key=topic)
     return complaint and (repeat_count(conn, req) or 0) >= REPEAT_REPORT_AT
+
+
+# A 전용 입구만 감싸요. legacy의 classify_request·validate_proposal은 그대로예요.
+from app.core.memory_context import bounded_classifier as _bounded_classifier  # noqa: E402
+
+classify_items = _bounded_classifier(classify_items)

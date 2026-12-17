@@ -8,6 +8,7 @@ from agents.graphs.work_types import ROUTES
 from agents.guardrails.sensitive import mask_nested
 from app.modules.orchestration import flow_audit
 from app.modules.orchestration.interfaces import Report, RoleResult
+from app.core.memory_context import dialogue_window
 
 ACTIONS = {
     "photo": ("photo_results",), "medication": ("care",), "pickup": ("care",),
@@ -27,6 +28,7 @@ def run_worker(ports, incident, assignments, inputs, model):
     steps = iter(range(1, budget + 1))
     used = 0
     for item, body, context in assignments:
+        body = dialogue_window(body)[1]
         box = Toolbox(ports, incident, item, inputs)
         job, history = item.work_type, []
         tools = {name: _ARGUMENTS.get(name, ()) for name in ROLE_TOOLS[ROUTES[job]]}
