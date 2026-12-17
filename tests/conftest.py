@@ -21,6 +21,7 @@ os.environ.setdefault("PII_ACTIVE_KEY", "test")
 for _role in ("APP", "BUS", "MIGRATION", "BACKUP", "SUPPORT"):
     os.environ.setdefault(f"DB_{_role}_PASSWORD", f"test-only-pii-{_role.lower()}")
 os.environ.setdefault("PII_INDEX_KEY", base64.b64encode(b"B" * 32).decode())
+os.environ.setdefault("BACKUP_KEY", "test-only-backup-key-separate-from-pii-0123456789")
 
 
 @pytest.fixture(scope="session")
