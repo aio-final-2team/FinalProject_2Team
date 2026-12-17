@@ -294,7 +294,8 @@ def _write(payload, run_token, *, toolbox_for):
         except BaseException as error:
             future.set_exception(error)
 
-    Thread(target=__import__("agents.llm", fromlist=["keep_trace"]).keep_trace(invoke), name="daily-note-writer", daemon=True).start()
+    from agents.llm import keep_trace
+    Thread(target=keep_trace(invoke), name="daily-note-writer", daemon=True).start()
     return future.result(timeout=settings.daily_note_writer_timeout)
 
 

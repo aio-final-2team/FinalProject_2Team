@@ -84,7 +84,8 @@ def draft_outside_lock(initial, first, prefetched):
 
     긴급만 초안을 건너뛴다. 판단 필요는 초안을 미리 써 두고, 재분류 전까지는 승인을 막는다(cards.py).
     """
-    __import__("app.modules.memories.records", fromlist=["dialogue_read"]).dialogue_read(initial, (initial,), initial["body"], len(initial["body"]), "legacy")
+    from app.modules.memories.records import dialogue_read
+    dialogue_read(initial, (initial,), initial["body"], len(initial["body"]), "legacy")
     if initial["type"] != "inquiry" or not graph_enabled() or first.get("risk_level") == "urgent":
         return None
     forecast = None

@@ -71,8 +71,10 @@ def failure_code(tool, error=None):
 
 @best_effort
 def dialogue_read(req, rows, body, input_chars, design):
-    log.info('request_id=%s design=%s read_messages=%d read_chars=%d %s=%d',
-             req['id'], design, len(rows), len(body), 'window_chars' if design=='a' else 'input_chars', input_chars)
+    detail = dict(request_id=str(req['id']), read_messages=len(rows), input_chars=input_chars, **fingerprint(body))
+    log.info('request_id=%s design=%s read_messages=%d read_chars=%d %s=%d sha=%s',
+             req['id'], design, len(rows), len(body), 'window_chars' if design=='a' else 'input_chars', input_chars,
+             detail['sha'], extra={'detail': detail})
 
 
 def maintenance():
@@ -218,7 +220,7 @@ def note_child(fn):
         sources = _sources.get()
         if sources is None:
             return fn(payload, child, *args, **kwargs)
-        with ai_run('daily_note', 'writer', child_id=UUID(child['child_id']),
+        with ai_run('daily_note', 'writer', child_id=str(UUID(child['child_id'])),
                     target_type='daily_note_input', target_id=payload['input_id']):
             note_used((*sources.get('None', ()), *sources.get(child['child_id'], ())))
             return fn(payload, child, *args, **kwargs)

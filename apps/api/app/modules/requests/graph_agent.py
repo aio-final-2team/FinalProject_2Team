@@ -151,7 +151,8 @@ def _write_request(state):
                "prior_answer": find_saved_answer(req),
                "review_issues": state.get("issues", [])}
     from app.modules.memories.memories import load_preferences, load_child_notes
-    __import__("app.modules.memories.records", fromlist=["supplied"]).supplied(req, payload["memories"])
+    from app.modules.memories.records import supplied
+    supplied(req, payload["memories"])
     try:
         with transaction() as connection:
             payload["preferences"] = load_preferences(connection, req["org_id"], req["requester_id"])

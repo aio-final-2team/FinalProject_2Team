@@ -9,7 +9,7 @@ from sqlalchemy import text
 from app.mock import seed
 from db.seeds.demo import seed_demo
 
-CHAIN = ("0039", "0040", "0046", "0047")
+CHAIN = ("0039", "0040", "0041", "0046", "0047")
 
 
 def names(values):
@@ -29,7 +29,8 @@ def test_actions_survive_chain_and_round_trip(db_engine, alembic_config):
         conn.execute(text("TRUNCATE organizations, purged_orgs CASCADE"))
         seed_demo(conn)
     expected = set().union(*(names(getattr(module, "NEW_ACTIONS", "")) for module in modules))
-    assert {"daily_note_regenerated", "consultation_note_uploaded", "dispatch_recovered"} <= expected
+    assert {"daily_note_regenerated", "consultation_note_uploaded", "dispatch_recovered",
+            "memory_deleted", "saved_answer_selected", "saved_answer_approved"} <= expected
 
     def insert_actions():
         with db_engine.begin() as conn:
