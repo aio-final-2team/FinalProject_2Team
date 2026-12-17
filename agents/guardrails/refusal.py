@@ -22,9 +22,11 @@ class _Checker:
 """ + RULES, user)
 
 
-def compose(kind, *, formal=False):
+def compose(kind, *, formal=False, enabled=True):
     """검증된 분류와 말투만 사용한다. 안내 작성 장애는 H7 보고를 막지 않는다."""
     fallback = OUT_OF_SCOPE_MESSAGES[kind]
+    if not enabled:
+        return fallback
     try:
         data = json.dumps({"out_of_scope_kind": kind, "formal": formal is True})
         result = OpenAIModel("SUPERVISOR", retry_delays=()).json(
