@@ -10,6 +10,7 @@ from agents.graphs import answer as writing
 from app.core import users
 from app.mock import seed
 from app.modules.documents import answer, reply_service as reply
+from app.modules.orchestration.interfaces import Incident, WorkItem
 from app.modules.requests import agent_stub, commands, graph_agent, supervisor
 from tests.integration.db.test_a_reply import run, start
 from tests.integration.db.test_a_sources import EVENT, PARENT, upload
@@ -18,9 +19,15 @@ from tests.integration.db.test_cards import BASE, auth
 
 @pytest.mark.parametrize("design,damage", [
     (design, damage) for design in ("legacy", "a") for damage in (None, "truncate", "anonymous")
-] + [("collaboration", None)])
+] + [("collaboration", None), ("collaboration_prefix", None)])
 def test_reply_restores_before_validation_and_approval_or_holds(db_client, seeded_db, monkeypatch, design, damage):
     content = f"[TEST] {EVENT}에서 노을과 바다가 블록 놀이를 했어요."
+    prefix = design == "collaboration_prefix"
+    if prefix:
+        with seeded_db.begin() as conn:
+            conn.execute(text("UPDATE children SET display_name='가온이' WHERE id=:id"), dict(id=seed.CHILD))
+            conn.execute(text("UPDATE children SET display_name='가온' WHERE id=:id"), dict(id=seed.CHILD_OTHER))
+        content = f"[TEST] {EVENT}에서 가온이가 가온과 블록 놀이를 했어요."
     upload(content)
     seen = []
 
@@ -31,6 +38,9 @@ def test_reply_restores_before_validation_and_approval_or_holds(db_client, seede
         def json(self, system, user):
             data = json.loads(user)
             seen.append((self.role, data))
+            if prefix and data.get("chunks"):
+                assert "가온이가" in data["chunks"][0]["content"]
+                assert "가온과" not in str(data)
             if self.role == "SUPERVISOR":
                 return dict(risk_level="normal", intent="ask", out_of_scope_kind=None)
             if self.role == "CHECKER":
@@ -58,11 +68,11 @@ def test_reply_restores_before_validation_and_approval_or_holds(db_client, seede
             req, _ = commands.intake(conn, users.get_user(seed.PARENT), type="inquiry", child_id=seed.CHILD,
                 body=f"[TEST] {EVENT} 활동은 어땠나요?", client_request_id=str(uuid4()), trace_id="[TEST]", design="legacy")
             rid = req["id"]
-            sources = reply.documents(conn, seed.ORG, PARENT, "inquiry", "notice", EVENT) if design == "collaboration" else []
+            sources = reply.documents(conn, seed.ORG, PARENT, "inquiry", "notice", EVENT) if design.startswith("collaboration") else []
     if design == "a":
         [result] = run(seeded_db, rid)
         assert [h.code for h in result.holds] == (["H3"] if damage else [])
-    elif design == "collaboration":
+    elif design.startswith("collaboration"):
         monkeypatch.setenv("REQUEST_COLLAB_GRAPH", "1")
         monkeypatch.setattr(graph_agent, "_search_request", lambda *_: sources)
         monkeypatch.setattr(graph_agent, "_load_request_memory", lambda *_: [])
@@ -92,3 +102,36 @@ def test_reply_restores_before_validation_and_approval_or_holds(db_client, seede
         outgoing = [m["body"] for m in commands.messages(conn, seed.ORG, rid) if m["sender_role"] == "teacher"]
     assert outgoing == ([] if damage else [content])
     assert all(marker not in str((outgoing, parent.json())) for marker in ("⟪", "⟫", "아이:", "○○"))
+
+
+def test_related_questions_are_masked_at_actual_answer_model_boundary(seeded_db, monkeypatch):
+    content = f"[TEST] {EVENT} 준비물은 물통이에요."
+    related = "[TEST] 노을과 바다가 겨울방학에 먼저 물었어요."
+    upload(content)
+    with seeded_db.begin() as conn:
+        rid = start(conn)
+        version = commands.messages(conn, seed.ORG, rid)[-1]["id"]
+        sources = reply.documents(conn, seed.ORG, PARENT, "inquiry", "notice", EVENT)
+    seen = []
+
+    def respond(self, system, user):
+        data = json.loads(user)
+        seen.append(data)
+        assert "노을" not in system + user and "바다" not in system + user
+        if self.role == "CHECKER":
+            return dict(passed=True, issues=[])
+        return dict(text=data["related_questions"][0], evidence=[dict(
+            chunk_id=data["chunks"][0]["chunk_id"], quote=data["chunks"][0]["content"])])
+
+    monkeypatch.setattr(reply._Model, "json", respond)
+    monkeypatch.setattr(answer, "references", lambda _: {})
+    event = Incident(seed.ORG, rid, "request", rid, version, "inquiry", PARENT, "[TEST]")
+    token = writing.related_questions.set((related,))
+    try:
+        result = reply.draft_answer(event, WorkItem(1, "inquiry"), sources)
+    finally:
+        writing.related_questions.reset(token)
+    assert len(seen) == 2 and all(data["related_questions"][0].count("⟪아이:") == 2 for data in seen)
+    assert result.cards[0].payload["text"] == related
+    assert result.cards[0].payload["check_result"]["passed"]
+    assert all(marker not in str(result.cards[0].payload) for marker in ("⟪", "⟫", "○○"))
