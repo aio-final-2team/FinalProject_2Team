@@ -164,3 +164,59 @@ def mask_request_names(value, names):
         return {key: item if is_reference_key(key) else mask_request_names(item, names)
                 for key, item in value.items()}
     return value
+
+
+def request_names(req):
+    """호출자가 확보한 요청/사건의 원·아이만 사용하고 명부는 모델에 보내지 않는다."""
+    from app.core.db import transaction
+    from app.modules.documents.ports import other_child_names
+
+    if hasattr(req, "scope"):
+        if not req.request_type:
+            return []
+        req = dict(org_id=req.org_id, child_id=req.scope.child_id)
+    with transaction() as conn:
+        return other_child_names(conn, req)
+
+
+class RequestModel:
+    """모델 입력만 가리고 감독의 인용은 로컬 원문 위치로 복원한다."""
+
+    def __init__(self, model, names):
+        self.model, self.names = model, names
+
+    def json(self, system, user):
+        from difflib import SequenceMatcher
+
+        data = json.loads(user)
+        masked = mask_request_names(data, self.names)
+        proposal = self.model.json(mask_request_names(system, self.names), json.dumps(masked, ensure_ascii=False))
+        body = data.get("body")
+        parts = proposal.get("items") if isinstance(proposal, dict) else None
+        if not isinstance(body, str) or not isinstance(parts, list) or body == masked["body"]:
+            return proposal
+        # 가린 이름 안에서 끊은 인용은 매핑하지 않는다. 기존 인용 검증이 계획을 거부한다.
+        edges = {}
+        for op, a, b, c, d in SequenceMatcher(None, body, masked["body"], autojunk=False).get_opcodes():
+            edges.update({c: a, d: b})
+            if op == "equal":
+                edges.update((c + i, a + i) for i in range(b - a + 1))
+        restored, end = [], 0
+        for part in parts:
+            quote = part.get("quote") if isinstance(part, dict) else None
+            start = masked["body"].find(quote, end) if isinstance(quote, str) and quote else -1
+            stop = start + len(quote) if start >= 0 else -1
+            if start in edges and stop in edges:
+                part, end = dict(part, quote=body[edges[start]:edges[stop]]), stop
+            restored.append(part)
+        return dict(proposal, items=restored)
+
+
+def request_model(model, req):
+    return RequestModel(model, request_names(req))
+
+
+def classify_scoped(req, body, classify_fn=None):
+    classify_fn = classify_fn or classify_request
+    model = request_model(OpenAIModel("SUPERVISOR"), req) if os.getenv("LLM_MODEL_SUPERVISOR") else None
+    return classify_fn(req["type"], body, model) if model else classify_fn(req["type"], body)
