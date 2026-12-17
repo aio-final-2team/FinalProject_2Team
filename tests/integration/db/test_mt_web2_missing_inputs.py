@@ -130,11 +130,12 @@ def test_legacy_batch_never_adds_fields(db_client, seeded_db, teacher, monkeypat
 def test_preparation_gaps_only_for_current_booking_teacher(db_client, seeded_db, teacher, booked):
     bid, _ = booked
     review = run(seeded_db, "consult_prep", bid)
-    assert set(review["payload"]) == {"summary"}
+    assert set(review["payload"]) == {"summary"} and MEMO not in str(review["payload"])
 
     def read():
         item, = db_client.get(REVIEWS, headers=teacher).json()["items"]
-        assert item["id"] == str(review["id"]) and MEMO not in str(item)
+        # 목록은 조회한 담임에게만 준비 근거를 보여 주고(공용 검토표에는 저장하지 않아요), 저장된 검토에는 남기지 않아요.
+        assert item["id"] == str(review["id"])
         return item["missing_fields"]
 
     assert read() == ["previous_record", "observation"]

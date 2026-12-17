@@ -1,6 +1,7 @@
 """[TEST] 복합 분류 진입에도 A 입력 상한과 전체 가림을 유지한다."""
 
 import json
+from datetime import date
 from types import SimpleNamespace
 
 import pytest
@@ -16,7 +17,7 @@ def test_mixed_planner_masks_before_bounding(monkeypatch):
     body = Dialogue([{"body": "가" * MEMORY_DIALOGUE_MAX_CHARS + "010-1234-5678"},
                      {"body": "[TEST] 문의를 확인해 주세요"}])
     run = object.__new__(_Run)
-    run.event = SimpleNamespace(request_type="inquiry")
+    run.event = SimpleNamespace(request_type="inquiry", scope=SimpleNamespace(today=date(2026, 12, 17)))
     run.body = body
     sent = []
 
