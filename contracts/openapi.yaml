@@ -12933,6 +12933,29 @@ components:
           - recheck
           - create_followup
           title: Action
+        reason_code:
+          anyOf:
+          - type: string
+            enum:
+            - wrong_fact
+            - tone
+            - missing_info
+            - privacy
+            - policy
+            - slot_unavailable
+            - room_unavailable
+            - other
+          - type: string
+            const: admin_referral
+          - type: 'null'
+          title: Reason Code
+        reason_text:
+          anyOf:
+          - type: string
+            maxLength: 500
+            minLength: 1
+          - type: 'null'
+          title: Reason Text
       additionalProperties: false
       type: object
       required:
