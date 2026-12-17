@@ -6,6 +6,7 @@ import logging
 from sqlalchemy import text
 
 from agents.photos.org_model import forget
+from agents.photos.jev import photo_status
 from agents.photos.quality import BLUR_THRESHOLD
 from app.core import class_photos as rules, config, media, scope
 from app.core.constants import CONSENT_VERSION
@@ -99,7 +100,11 @@ def run(photo_id):
         if photo is None or photo["status"] != "processing":
             return
         # 얼굴 찾기(가장 무거운 일)는 원 잠금 밖에서 해요. 20장을 정리하는 동안에도 같은 원의 아이 지정·사진 보내기가 기다리지 않아요.
-        detected = rules.detect(media.path(photo["storage_path"]).read_bytes())
+        data = media.path(photo["storage_path"]).read_bytes()
+        detected = rules.detect(data)
+        status = _photo_status(photo, data, detected, transaction)
+        if status is None:
+            return
         with transaction() as connection:
             org = photo["org_id"]
             lock_org(connection, org)
@@ -117,7 +122,10 @@ def run(photo_id):
                     (id,org_id,photo_id,box,det,embedding,decision,candidates,child_id)
                     VALUES (:id,:org_id,:photo_id,CAST(:box AS jsonb),:det,:embedding,:decision,CAST(:candidates AS jsonb),:child_id)
                 """), {**face, "box": json.dumps(face["box"]), "candidates": json.dumps(face["candidates"])})
-            connection.execute(text("UPDATE class_photos SET blur_score=:score,status=:status WHERE id=:id"),
+            # 추가 흐림 판정은 기본 점수로 통과한 사진만 더 걸러요.
+            update = text("""UPDATE class_photos SET blur_score=:score,
+                status=CASE WHEN :blurry THEN 'blurry' ELSE :status END WHERE id=:id""")
+            connection.execute(update.bindparams(blurry=status == "blurry"),
                                {"score": score, "status": "blurry" if score < BLUR_THRESHOLD else "ready", "id": photo_id})
     except Exception as error:
         # processing을 유지해 주기 점검이 다시 전달할 수 있어요. 실패한 정리는 공개하지 않아요.
@@ -130,6 +138,26 @@ def pending():
         return list(connection.scalars(text("""SELECT id FROM class_photos WHERE status='processing'
             AND created_at < now() - interval '5 minutes' AND created_at > now() - interval '1 day'
             ORDER BY created_at LIMIT 100""")))
+
+
+def _photo_status(photo, data, detected, transaction):
+    photo_id = photo["id"]
+    org = photo["org_id"]
+    # 전송 여부만 먼저 판단해요. 원 잠금 안에서는 그동안 바뀐 동의와 갤러리로 다시 판정해요.
+    with transaction() as connection:
+        if not connection.scalar(text("""SELECT 1 FROM class_photos
+            WHERE id=:id AND org_id=:org AND sha256=:sha AND status='processing'"""),
+                                 {"id": photo_id, "org": org, "sha": photo["sha256"]}):
+            return None
+        children, consented = context(connection, org)
+        gallery = connection.execute(text("SELECT * FROM face_gallery WHERE org_id=:org ORDER BY id"),
+                                     {"org": org}).mappings().all()
+        ai_children = ai_consented_children(connection, org)
+    _, preview = rules.analyze(photo, None, gallery, children, consented, detected=detected)
+    # 업로드 직후라 교사가 확인한 얼굴이나 '아이 없음' 결정은 없어요.
+    allowed = rules.photo_send_check(photo["classroom_id"], children, consented, ai_children,
+                                     {row["child_id"] for row in gallery}, teachers=(), empty_by={})
+    return photo_status(data, detected[0], allow_jev=allowed(photo_id, preview))
 
 
 def day(user, classroom_id, taken_on):
