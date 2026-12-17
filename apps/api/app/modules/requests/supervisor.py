@@ -180,36 +180,15 @@ def request_names(req):
 
 
 class RequestModel:
-    """모델 입력만 가리고 감독의 인용은 로컬 원문 위치로 복원한다."""
+    """모델 사본만 가리고 감독·작성·검사의 모든 반환 글을 로컬에서 복원한다."""
 
-    def __init__(self, model, names):
-        self.model, self.names = model, names
+    def __init__(self, model, names, *, protected=()):
+        self.model, self.names, self.protected = model, names, protected
 
     def json(self, system, user):
-        from difflib import SequenceMatcher
+        from agents.guardrails.child_names import NameModel
 
-        data = json.loads(user)
-        masked = mask_request_names(data, self.names)
-        proposal = self.model.json(mask_request_names(system, self.names), json.dumps(masked, ensure_ascii=False))
-        body = data.get("body")
-        parts = proposal.get("items") if isinstance(proposal, dict) else None
-        if not isinstance(body, str) or not isinstance(parts, list) or body == masked["body"]:
-            return proposal
-        # 가린 이름 안에서 끊은 인용은 매핑하지 않는다. 기존 인용 검증이 계획을 거부한다.
-        edges = {}
-        for op, a, b, c, d in SequenceMatcher(None, body, masked["body"], autojunk=False).get_opcodes():
-            edges.update({c: a, d: b})
-            if op == "equal":
-                edges.update((c + i, a + i) for i in range(b - a + 1))
-        restored, end = [], 0
-        for part in parts:
-            quote = part.get("quote") if isinstance(part, dict) else None
-            start = masked["body"].find(quote, end) if isinstance(quote, str) and quote else -1
-            stop = start + len(quote) if start >= 0 else -1
-            if start in edges and stop in edges:
-                part, end = dict(part, quote=body[edges[start]:edges[stop]]), stop
-            restored.append(part)
-        return dict(proposal, items=restored)
+        return NameModel(self.model, self.names, protected=self.protected).json(system, user)
 
 
 def request_model(model, req):
@@ -228,7 +207,7 @@ class SupervisorModel(RequestModel):
     """A 감독 호출에서 위해 사실의 원문 근거도 받아 위험 분류와 별도로 검증한다."""
 
     def __init__(self, model, names, *, target=None):
-        super().__init__(model, names)
+        super().__init__(model, names, protected=((target or {}).get("child_name"),))
         self.target = dict(target or {})
 
     def json(self, system, user):
@@ -252,7 +231,7 @@ subject_child_id는 조회하려는 기록의 아이 ID 또는 null, independent
         if not isinstance(proposal, dict):
             return proposal
         quote = proposal.get("harm_quote")
-        body = mask_request_names(data["body"], self.names)
+        body = data["body"]
         if isinstance(quote, str) and quote.strip() and quote in body:
             proposal = dict(proposal, risk_level="urgent", risk_category="child_safety", urgency="urgent",
                             out_of_scope_kind=None, intent="ask")

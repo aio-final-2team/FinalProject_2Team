@@ -21,6 +21,7 @@ from pathlib import Path
 
 from agents.dates import date_facts
 from agents.graphs import note_gather
+from agents.guardrails.child_names import NameModel
 from agents.guardrails.sensitive import is_reference_key, mask_nested
 from agents.llm import JsonModel, ModelError, OpenAIModel, feature, keep_trace
 
@@ -131,7 +132,7 @@ def mask_note_names(value, payload, child):
 
     def mask(item):
         if isinstance(item, str):
-            return mask_child_names(item, others)
+            return mask_child_names(item, others, protected=(child["display_name"],))
         if isinstance(item, list):
             return [mask(entry) for entry in item]
         if isinstance(item, dict):
@@ -146,8 +147,8 @@ class _ChildModel:
         self.model, self.payload, self.child = model, payload, child
 
     def ask(self, system, data):
-        masked_data = mask_note_names(data, self.payload, self.child)
-        return self.model.json(system, json.dumps(masked_data, ensure_ascii=False))
+        return NameModel(self.model, _roster(self.payload), protected=(self.child["display_name"],)).json(
+            system, json.dumps(data, ensure_ascii=False))
 
     def json(self, system, user):
         # 자료 찾기는 두 번째 호출에 도구 결과까지 넣어 JSON으로 전달한다.
@@ -189,8 +190,7 @@ def draft_daily_notes(payload: dict, writer: JsonModel | None = None, checker: J
                 care, checks = [], []
             checks.append(new_check("child", "draft_failed"))
             note = result(child, common, care, checks, trace, "handoff", "draft_failed")
-        # 모델이 새로 쓴 이름도 코드 검사를 거친 뒤 초안·확인 문구·실행 기록에서 가린다.
-        return mask_note_names(note, payload, child)
+        return note
 
     workers = workers or concurrency()
     if workers == 1:
