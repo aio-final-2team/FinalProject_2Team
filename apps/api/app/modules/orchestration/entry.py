@@ -202,7 +202,7 @@ def _advance(conn, req, claim, result, notices=None):
     notice = _scope_notice(conn, req, result, notices)
     if notice == "other_teacher" and req["type"] == result.item.work_type == "consultation":
         # 타 교사 지목을 담임 예약 동의로 바꾸지 않는다. H7 아래 담임 확인 카드만 연결한다.
-        cards.save_card(conn, org, key, CardDraft("consult_slots", "consultation", {}))
+        cards.save_card(conn, org, key, CardDraft("consult_slots", "manual", {}))
     reviews = cards.reviews(conn, org, key)
     _notify_followup(conn, req, key, reviews)
     if req["status"] == "escalated":
