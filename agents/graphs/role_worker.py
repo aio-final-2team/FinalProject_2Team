@@ -6,6 +6,7 @@ from agents.graphs.role_policy import ROLE_TOOLS, _ARGUMENTS
 from agents.graphs.role_tools import Toolbox, stopped
 from agents.graphs.work_types import ROUTES
 from agents.guardrails.sensitive import mask_nested
+from app.core.request_rules import RECLASSIFY_TYPES
 from app.modules.orchestration.interfaces import Report, RoleResult
 
 ACTIONS = {
@@ -26,7 +27,7 @@ def run_worker(ports, incident, assignments, inputs, model):
     for item, body, context in assignments:
         box = Toolbox(ports, incident, item, inputs)
         job, history = item.work_type, []
-        reads = box.reply_reads(body) if job == "inquiry" and model is None else []
+        reads = box.reply_reads(body) if job in RECLASSIFY_TYPES and model is None else []
         tools = {name: _ARGUMENTS.get(name, ()) for name in ROLE_TOOLS[ROUTES[job]]}
         for step in steps:
             name, args = "model", {}

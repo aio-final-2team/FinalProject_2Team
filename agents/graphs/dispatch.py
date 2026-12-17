@@ -7,11 +7,12 @@ from dataclasses import replace
 from datetime import datetime
 
 from agents.compare import holds
-from agents.graphs.role_tools import CareClassifier, CareReview, stopped
+from agents.graphs.role_tools import CareReview, SourceClassifier, stopped
 from agents.graphs.role_worker import run_worker
 from agents.graphs.work_types import ROUTES
 from agents.guardrails.sensitive import mask_nested, mask_sensitive
 from agents.llm import ModelError, keep_trace
+from app.core.request_rules import RISK_TYPES
 from app.modules.orchestration.interfaces import CardDraft, Claim, Incident, OwnerPorts, Report, RoleResult, WorkItem
 from app.modules.requests.supervisor import classify_items, record_classification, safe_body
 
@@ -75,12 +76,12 @@ def dispatch(incident: Incident, ports: OwnerPorts, claim: Claim, *, lease_until
     allowed = ROUTES.keys() - {"medication", "pickup"}
     if incident.scope.guardian_id or kind:
         allowed &= {"inquiry", "consultation"}
-    care = (CareClassifier(supervisor, kind, incident.scope.today)
-            if supervisor and kind in ("medication", "inquiry") else None)
-    whole, pieces = classify_items(kind, body, care or supervisor) if kind else ({}, [])
-    if care:
+    planner = (SourceClassifier(supervisor, kind, incident.scope.today)
+               if supervisor and kind in ("medication", *RISK_TYPES) else None)
+    whole, pieces = classify_items(kind, body, planner or supervisor) if kind else ({}, [])
+    if planner:
         # shortcut: 원문 인용은 저장하지 않는다. 재개 시 재분류가 지원되면 그때도 최신 글에서 다시 받는다.
-        inputs = dict(inputs, care_gaps=care.gaps, care_sources=care.sources)
+        inputs = dict(inputs, care_gaps=planner.gaps, care_sources=planner.sources)
     masked = safe_body(body)
     if incident.source_kind in ROUTES:
         triggers = (*triggers, incident.source_kind)
@@ -120,7 +121,7 @@ def dispatch(incident: Incident, ports: OwnerPorts, claim: Claim, *, lease_until
             groups = defaultdict(list)
             with ports.transaction() as conn:
                 repeated = kind and not claims and record_classification(conn, ports.requests, incident, whole)
-                if care and care.sources and not claims and incident.scope.guardian_id:
+                if planner and planner.sources and not claims and incident.scope.guardian_id:
                     from app.modules.documents.answer import asked_on
 
                     messages = ports.requests.messages(conn, org, incident.source_id)

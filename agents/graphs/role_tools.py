@@ -19,8 +19,8 @@ class CareReview(RoleResult):
     updated_at: datetime
 
 
-class CareClassifier:
-    """기존 분류 한 번에서 투약 누락 구절과 문의별 근거 조회를 제안받는다."""
+class SourceClassifier:
+    """기존 분류 한 번에서 투약 누락 구절과 회신 항목별 근거 조회를 제안받는다."""
 
     def __init__(self, model, kind, today):
         self.model, self.kind, self.today = model, kind, today
@@ -33,20 +33,26 @@ class CareClassifier:
 키는 {', '.join(MEDICATION_FIELDS)}, 값은 누락을 밝힌 구절 그대로다. 단순히 언급이 없으면 넣지 않는다."""
         else:
             from agents.graphs.answer import day_label
-            from app.modules.documents.tools import documents_spec
+            from app.modules.documents.public_sources import FORECAST_DAYS
+            from app.modules.documents.tools import allowed_doc_types, documents_spec, law_spec
 
             instruction = f"""
-오늘은 {day_label(self.today)}이다. 각 문의에 답하는 데 필요한 조회를 최상위 care_sources 배열에 넣는다.
+오늘은 {day_label(self.today)}이다. items의 문의·민원만 항목별로 필요한 조회를 최상위 care_sources 배열에 넣는다.
 형식은 {{"tool":"도구 이름","quote":"해당 항목 안에서 날짜와 질문이 담긴 원문 구절","args":{{...}}}}다.
+원 자료와 법적 근거는 구별하고 둘 다 물으면 함께 찾는다. 허용 도구는 다음과 같다.
+{documents_spec(allowed_doc_types(self.kind))}
+{law_spec()}"""
+            if self.kind != "complaint":
+                instruction += f"""
+문의에서 기상청 단기예보가 필요하면 forecast를 쓴다. args는 {{"date":"YYYY-MM-DD"}}로 오늘부터 {FORECAST_DAYS}일 뒤까지다.
 자기 아이의 구체적인 경험을 물으면 자료 이름을 말하지 않아도 관찰·발송본 중 필요한 자료를 찾는다.
 둘 다 가능하면 둘 다 조회한다. 다른 가정이나 일반 규정에는 개인 자료를 넣지 않는다.
 날짜별 도구는 {CHILD_TOOLS}이다. args는 {{"date":"YYYY-MM-DD"}}로 오늘부터 과거 {DAYS_BEFORE}일 안이다.
-질문에 적힌 날짜나 요일을 환산하고 날짜가 없으면 오늘로 한다. care는 기존 신청의 접수일을 쓴다.
-원 자료도 필요하면 같은 항목에 함께 넣는다. {documents_spec(DOC_TYPES)}"""
+질문에 적힌 날짜나 요일을 환산하고 날짜가 없으면 오늘로 한다. care는 기존 신청의 접수일을 쓴다."""
         proposal = self.model.json(system + instruction, user)
         if isinstance(proposal, dict) and isinstance(proposal.get("care_gaps"), dict):
             self.gaps = proposal["care_gaps"]
-        if self.kind == "inquiry" and isinstance(proposal, dict) and isinstance(proposal.get("care_sources"), list):
+        if self.kind != "medication" and isinstance(proposal, dict) and isinstance(proposal.get("care_sources"), list):
             self.sources = proposal["care_sources"]
         return proposal
 
@@ -86,25 +92,33 @@ def stopped(result, stop):
                    needs_info=result.needs_info + ((stop.needs_info,) if stop.needs_info else ()))
 
 
-def _asked_date(quote, day, today, received):
+def _asked_date(quote, day, today, received, *, forecast=False):
     from agents.graphs.answer import WEEKDAYS
-    from app.modules.documents.answer import asked_days
+    from app.modules.documents import public_sources
+    from app.modules.documents.answer import RELATIVE_DAYS
     from app.modules.documents.conflicts import _first_date
 
-    since = today - timedelta(days=DAYS_BEFORE)
+    since, until = today - timedelta(days=DAYS_BEFORE), received
+    if forecast:
+        since, until = today, received + timedelta(days=public_sources.FORECAST_DAYS)
     explicit = _first_date(quote, since, None)
+    if not explicit and (short := public_sources.MONTH_DAY.search(quote)):
+        if (day.month, day.day) != tuple(int(part) for part in short.groups() if part):
+            return None
+        explicit = day
     weekdays = {i for i, label in enumerate(WEEKDAYS) if f"{label}요일" in quote}
     if weekdays and day.weekday() not in weekdays:
         return None
     if explicit and day != explicit:
         return None
-    if explicit or weekdays:
-        return day if since <= day <= received else None
-    # 분류 시각에 환산한 상대 날짜를 실제 질문을 받은 한국 날짜로 되돌린다.
-    if day in asked_days(quote, today):
-        target = received + (day - today)
-        if since <= target <= today:
-            return target
+    if not explicit and not weekdays:
+        # 분류 시각에 환산한 상대 날짜를 실제 질문을 받은 한국 날짜로 되돌린다.
+        offsets = {-n for word, n in RELATIVE_DAYS if word in quote}
+        offsets.update(n for word, n in public_sources.RELATIVE_DAYS.items() if word in quote)
+        if (day - today).days not in (offsets or {0}):
+            return None
+        day = received + (day - today)
+    return day if since <= day <= until else None
 
 
 def _personal_refs(ports, conn, event, name, day):
@@ -140,6 +154,7 @@ class Toolbox:
     def reply_reads(self, body):
         """이 항목의 구절에 연결된 읽기만 허용한다. 제출과 보호자 범위는 서버가 고정한다."""
         from agents.graphs.gather import MAX_CALLS
+        from app.modules.documents.public_sources import law_topics
 
         s = self.incident.scope
         calls = []
@@ -155,11 +170,15 @@ class Toolbox:
             if not isinstance(quote, str) or not quote.strip() or quote not in body or not isinstance(name, str):
                 continue
             try:
-                check_tool("reply", "inquiry", name, args)
+                check_tool("reply", self.item.work_type, name, args)
                 if name == "documents":
                     _doc_args(args, DOC_TYPES)
-                elif name in CHILD_TOOLS and args.get("date"):
-                    day = _asked_date(quote, date.fromisoformat(args["date"]), s.today, received)
+                elif name == "law_article":
+                    if args.get("key") not in law_topics():
+                        continue
+                elif (name in CHILD_TOOLS or name == "forecast") and args.get("date"):
+                    day = _asked_date(quote, date.fromisoformat(args["date"]), s.today, received,
+                                      forecast=name == "forecast")
                     if not day:
                         continue
                     args = {"date": str(day)}
@@ -171,7 +190,8 @@ class Toolbox:
                 calls.append((name, args))
                 if len(calls) == MAX_CALLS:
                     break
-        return calls if any(name in CHILD_TOOLS for name, _ in calls) else []
+        # 문서만 물으면 기존의 모든 허용 문서 검색을 유지한다.
+        return calls if any(name != "documents" for name, _ in calls) else []
 
     def call(self, name, args):
         job = self.item.work_type
@@ -250,6 +270,8 @@ class Toolbox:
         offset = (day - s.today).days
         if name == "forecast":
             from app.modules.documents.public_sources import FORECAST_DAYS
+            if job == "inquiry" and not args.get("date"):
+                raise ValueError("예보 날짜 필요")
             if not 0 <= offset <= FORECAST_DAYS:
                 raise ValueError("예보 범위 밖")
             return p.reply.forecast(s, day)
