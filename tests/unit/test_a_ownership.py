@@ -229,9 +229,6 @@ def test_role_imports():
     # shortcut: 같은 기능의 포트가 생기면 해당 호출을 이관하고 아래 위반 기록도 함께 지운다.
     # DB 참조는 계속 위반으로 검출한다. 모듈 하나에 호출을 더해도 목록이 달라진다.
     violations = [v for name, source in sources() for v in role_violations(name, source)]
-    assert sorted(violations) == [
-        ("daily_notes/notes.py", "app.modules.photos.class_photos", (("suggest_activities", "checked"),)),
-        ("meetups/meetups.py", "app.modules.documents.calendar", (("create", "listing"),)),
-    ]
+    assert sorted(violations) == []
     if violations:
         warnings.warn("[TEST] 대체 포트가 없는 담당 간 직접 DB 참조\n" + "\n".join(map(str, violations)), stacklevel=1)
