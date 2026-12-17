@@ -38,7 +38,9 @@ def test_replacement_moves_calendar_and_staff_reminders(client, teacher, parent,
     }
     old = client.get(f"{BASE}/documents/{first['id']}", headers=teacher)
     assert old.json()["document"]["status"] == "superseded"
-    source = {"document_id": second["id"], "document_title": "[TEST] 일정.txt", "location": "1쪽"}
+    # A의 모의 적재는 DB처럼 제목 단위로 조각을 나눠 위치가 '본문', legacy는 기존 500자 조각 '1쪽'
+    source = {"document_id": second["id"], "document_title": "[TEST] 일정.txt",
+              "location": "본문" if design == "a" else "1쪽"}
     calendar = client.get(BASE + "/calendar", headers=teacher, params={"from": "2032-12-17", "to": "2032-12-20"})
     assert calendar.status_code == 200, calendar.text
     assert calendar.json() == {"items": [
