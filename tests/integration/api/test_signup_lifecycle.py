@@ -387,7 +387,7 @@ def test_signup_lifecycle_withdraw_content_and_preserve_org_records(
                  "storage_path": f"videos/{uuid4()}.mp4", "size_bytes": 12, "error": None}
         # 성장 영상 작업이 실제로 쓰는 videos/ 아래에 만들어요.
         media.path(video["storage_path"]).parent.mkdir(parents=True, exist_ok=True)
-        media.path(video["storage_path"]).write_bytes(b"[TEST] video")
+        media.write(video["storage_path"], b"[TEST] video", field="media.growth_video")
         with backend.growth_videos.session(child_id) as videos:
             videos.save(video)
     aliases = {"daily_notes": "notes", "daily_note_inputs": "note_inputs", "request_messages": "messages", "consultation_bookings": "bookings"}

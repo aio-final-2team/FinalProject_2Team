@@ -16,6 +16,7 @@ def test_consultation_transcription_and_masked_summary(monkeypatch, tmp_path):
     monkeypatch.setattr(media, "settings", replace(media.settings, media_dir=str(tmp_path)))
     path = tmp_path/"virtual.mp3"
     path.write_bytes(b"ID3[TEST]")
+    stored = media.save(b"ID3[TEST]", {"extension": "mp3"}, field="media.consultation_audio")
     calls, writes, models = [], [], []
     def transcribe(**kwargs):
         calls.append(kwargs)
@@ -36,7 +37,7 @@ def test_consultation_transcription_and_masked_summary(monkeypatch, tmp_path):
     monkeypatch.setattr(analysis, "OpenAIModel", Summary)
     monkeypatch.setattr(notes, "settings", replace(notes.settings, consultation_analyzer="openai"))
     monkeypatch.setattr(notes, "_repo", lambda: SimpleNamespace(
-        claim=lambda _: {"id": uuid4(), "audio_path": path.name, "created_at": datetime.now(KST)},
+        claim=lambda _: {"id": uuid4(), "audio_path": stored, "created_at": datetime.now(KST)},
         finish=lambda *args, **kwargs: writes.append(kwargs)))
     monkeypatch.delenv("LLM_MODEL_TRANSCRIBE", raising=False)
     notes.run(uuid4())

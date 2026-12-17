@@ -172,7 +172,7 @@ def suggest_photo(mode, **changes):
     exif[34853] = {1: "N", 3: "E"}
     Image.new("RGB", (1600, 800), (40, 120, 60)).save(output, "JPEG", exif=exif, comment=b"[TEST] private comment")
     media.path(path).parent.mkdir(parents=True, exist_ok=True)
-    media.path(path).write_bytes(output.getvalue())
+    media.write(path, output.getvalue(), field="media.class_photo")
     return key
 
 
@@ -586,7 +586,7 @@ def note_photo_env(suggest_env, monkeypatch):
 
 def file_photo(mode, **changes):
     key = suggest_photo(mode, **changes)
-    metadata = media.inspect(media.path(f"[TEST]/{key}.jpg").read_bytes())
+    metadata = media.inspect(media.read(f"[TEST]/{key}.jpg", field="media.class_photo"))
     if mode == "mock":
         store.state().class_photos[UUID(key)].update(metadata, created_at=store.now())
     else:
@@ -632,7 +632,7 @@ def test_note_activity_photos_shared_in_order_only_after_own_child_sent(
     assert client.get(expected[0]["file_url"], headers=parent_other).status_code == 200
     for photo in expected:
         response = client.get(photo["file_url"], headers=parent)
-        original = media.path(f"[TEST]/{photo['photo_id']}.jpg").read_bytes()
+        original = media.read(f"[TEST]/{photo['photo_id']}.jpg", field="media.class_photo")
         assert response.status_code == 200 and response.content == original
         assert response.headers["cache-control"] == "private, no-store"
         assert int(response.headers["content-length"]) == len(original)

@@ -138,7 +138,7 @@ def test_class_photo_upload_stores_metadata_free_jpeg_and_reports_clean_size(pho
     assert response.status_code == 201, response.text
     photo = response.json()["items"][0]
     saved = backend.class_photos.file(backend.users.get_user(seed.TEACHER), UUID(photo["id"]))
-    data = media.path(saved["storage_path"]).read_bytes()
+    data = media.read(saved["storage_path"], field="media.class_photo")
     assert dict(Image.open(BytesIO(data)).getexif()) == {274: 6}
     assert data == media.strip_metadata(original) and len(data) < len(original)
     assert photo["size_bytes"] == saved["size_bytes"] == len(data)

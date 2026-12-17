@@ -108,7 +108,7 @@ def test_seed_upgrade_matches_fresh_db_and_mock_and_restores_missing_files(db_en
     photo_path.unlink()
     with db_engine.begin() as connection:
         seed_demo(connection)
-    assert photo_path.read_bytes() == seed.feed_photo(seed.FEED_PHOTOS[0][0])
+    assert media.read(photo_path.relative_to(media.path("")), field="media.feed_photo") == seed.feed_photo(seed.FEED_PHOTOS[0][0])
     # 삭제 표시가 있는 글의 사진은 파일이 없어도 복원하지 않아요.
     with db_engine.begin() as connection:
         connection.execute(text("UPDATE feed_posts SET deleted_at=now() WHERE id=:id"),
@@ -126,7 +126,7 @@ def test_seed_replaces_only_active_legacy_png_and_preserves_tags(seeded_db, monk
     photo_id, post_id, tags = seed.FEED_PHOTOS[0]
     old_data = seed.feed_png() + (b"[TEST] changed" if preserve == "changed" else b"")
     old_meta = media.inspect(old_data)
-    old_path = media.save(old_data, old_meta, file_id=photo_id)
+    old_path = media.save(old_data, old_meta, field="media.feed_photo", file_id=photo_id)
     tag_sql = text("SELECT photo_id,child_id FROM feed_photo_children ORDER BY 1,2")
     with seeded_db.begin() as connection:
         before = connection.execute(tag_sql).all()
@@ -147,6 +147,6 @@ def test_seed_replaces_only_active_legacy_png_and_preserves_tags(seeded_db, monk
         assert dict(row) == {k: expected[k] for k in ("media_type", "size_bytes", "sha256")} | {
             "storage_path": old_path if preserve else f"{photo_id}.jpg"}
         assert connection.execute(tag_sql).all() == before
-    assert media.path(old_path).read_bytes() == old_data
+    assert media.read(old_path, field="media.feed_photo") == old_data
     assert media.path(f"{photo_id}.jpg").exists() is (preserve is None)
-    assert preserve is not None or media.path(f"{photo_id}.jpg").read_bytes() == seed.feed_photo(photo_id)
+    assert preserve is not None or media.read(f"{photo_id}.jpg", field="media.feed_photo") == seed.feed_photo(photo_id)
