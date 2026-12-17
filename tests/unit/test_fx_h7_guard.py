@@ -6,6 +6,7 @@ from unittest.mock import Mock
 import pytest
 
 from agents.compare import holds
+from agents.guardrails import refusal
 from agents.llm import ModelError
 from app.core.constants import OUT_OF_SCOPE_MESSAGES
 
@@ -22,7 +23,7 @@ def models(monkeypatch, draft, verdict):
     return refusal, writer, checker
 
 
-@pytest.mark.parametrize("kind", OUT_OF_SCOPE_MESSAGES)
+@pytest.mark.parametrize("kind", sorted(set(OUT_OF_SCOPE_MESSAGES) - refusal.FIXED_ONLY_KINDS))
 @pytest.mark.parametrize("formal", [True, False])
 def test_checked_only(monkeypatch, kind, formal):
     guard, writer, checker = models(monkeypatch, REPLY, {"passed": True, "issues": []})
