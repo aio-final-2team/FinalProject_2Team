@@ -144,13 +144,8 @@ def _scope_notice(conn, req, result, notices):
             log.warning("H7 안내 분류를 확인할 수 없어요")
             return
         kind, = hold.evidence
-        # shortcut: 접수 주인에 전용 명령이 들어오면 직접 호출한다. 그 전에도 원장 보고는 유지한다.
-        append = getattr(commands, "append_scope_notice", None)
-        if append is None:
-            log.warning("H7 안내를 저장할 접수 명령이 없어요")
-            return
         body = (notices or {}).get(kind, OUT_OF_SCOPE_MESSAGES[kind])
-        append(conn, req["org_id"], req["id"], body)
+        commands.append_scope_notice(conn, req["org_id"], req["id"], body)
         return
 
 
@@ -215,7 +210,7 @@ class _Run:
             return _manual(item, runner.HANDOFF_FACTS["ai_timeout"])
 
     def json(self, system, user):
-        if self.event.request_type in supervisor.RISK_TYPES and not self.plan and hasattr(commands, "append_scope_notice"):
+        if self.event.request_type in supervisor.RISK_TYPES and not self.plan:
             system += "\n권한 밖 안내에 쓸 말투로, 보호자 글이 격식체면 최상위 formal에 true, 아니면 false를 적는다."
         proposal = OpenAIModel("SUPERVISOR").json(system, user)
         if self.event.request_type and not self.plan:
@@ -233,8 +228,7 @@ class _Run:
     def _prepare_notice(self, fields):
         # 모델은 분류 직후나 재개 시 잠금 밖에서만 호출한다. 인계·무모델은 고정 안내를 쓴다.
         stop = holds.classification(fields)
-        if (stop and stop.code == "H7" and self.event.request_type in supervisor.RISK_TYPES
-                and hasattr(commands, "append_scope_notice")):
+        if stop and stop.code == "H7" and self.event.request_type in supervisor.RISK_TYPES:
             kind, = stop.evidence
             if kind not in self.notices:
                 self.notices[kind] = refusal.compose(kind, formal=fields.get("formal") is True)
