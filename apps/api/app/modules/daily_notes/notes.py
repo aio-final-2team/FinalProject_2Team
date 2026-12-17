@@ -20,6 +20,7 @@ from app.core.constants import LATE_NOTE_REQUEST_NOTICE, NOTE_REQUEST_TYPES, not
 from app.core.jobs import dispatch
 from app.core.note_activities import cover_photo_ids, validate_covers
 from app.core.schedule import KST, deliver_after, due_at
+from app.modules.cards import commands as card_commands
 from app.modules.daily_notes import review
 from app.modules.documents import ports as documents_port
 from app.modules.photos import ports as photos_port
@@ -209,11 +210,8 @@ def draft(user, body, background_tasks):
         if created and active:
             review.create_batch(connection, entry)
         elif created:
-            connection.execute(text("""
-                INSERT INTO cards (org_id, subject_type, subject_id, kind, status, assignee_id, draft, due_at)
-                VALUES (:org, 'daily_note_batch', :input, 'daily_note', 'pending', :author,
-                        '{"summary": "반 알림장 확인"}', :due)
-            """), {**values, "input": entry["id"], "due": due_at(datetime.now(KST), kind="daily_note")})
+            card_commands.create_legacy_note_batch(connection, user.org_id, entry["id"], user.id,
+                                                   due_at(datetime.now(KST), kind="daily_note"))
     if created:
         dispatch("daily_note", entry["id"], background_tasks)
     return draft_view(entry), created
@@ -319,11 +317,8 @@ def regenerate(user, input_id, background_tasks):
         if is_a:
             review.enqueue(connection, entry, state["input_version"] + 1)
         else:
-            connection.execute(text("""
-                UPDATE cards SET draft=draft || CAST(:detail AS jsonb)
-                WHERE subject_type='daily_note_batch' AND subject_id=:id AND org_id=:org
-            """), {**values, "detail": json.dumps({"draft_started_at": datetime.now(KST).isoformat(),
-                                                   "regenerated_by": str(user.id)})})
+            card_commands.merge_legacy_note_batch(connection, input_id, {
+                "draft_started_at": datetime.now(KST).isoformat(), "regenerated_by": str(user.id)}, org_id=user.org_id)
     dispatch("daily_note", input_id, background_tasks)
     return {**draft_view(entry), "kept_edited": kept_edited}
 

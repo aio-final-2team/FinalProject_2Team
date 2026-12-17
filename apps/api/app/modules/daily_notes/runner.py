@@ -27,6 +27,7 @@ from app.core.constants import NOTE_REQUEST_TYPES
 from app.core.db import transaction
 from app.core.note_activities import activity_evidence
 from app.core.schedule import KST
+from app.modules.cards import commands as card_commands
 from app.modules.daily_notes import review
 from app.modules.daily_notes.care_service import close_inputs
 from app.modules.daily_notes.events import edited_child_ids, record, run_state
@@ -225,10 +226,7 @@ def incident_state(connection, input_id):
 def requeued(connection, input_id, actor_type, actor_id=None):
     trigger = "teacher_regenerate" if actor_type == "user" else "auto_retry"
     if not review.active(connection, input_id):
-        connection.execute(text("""
-            UPDATE cards SET draft=draft || jsonb_build_object('draft_trigger',CAST(:trigger AS text),'draft_queued_at',clock_timestamp())
-            WHERE subject_type='daily_note_batch' AND subject_id=:id
-        """), {"id": input_id, "trigger": trigger})
+        card_commands.requeue_legacy_note_batch(connection, input_id, trigger)
     batch_event(connection, input_id, "agent_requeued", actor_type, actor_id=actor_id,
                 selected_strategy="retry_by_teacher" if actor_type == "user" else "requeue_stale",
                 trigger=trigger, retry_count=incident_state(connection, input_id)[0] + int(actor_type == "system"))
@@ -317,13 +315,7 @@ def run_daily_note_drafts(input_id):
             metadata["queue_wait_ms"] = max(0, round(wait.total_seconds() * 1000))
             batch_event(connection, input_id, "tool_called", "agent", tool="draft_daily_notes")
         else:
-            metadata = connection.execute(text("""
-                UPDATE cards SET draft=draft || jsonb_build_object(
-                    'queue_wait_ms', greatest(0,round(extract(epoch FROM clock_timestamp()-
-                        coalesce((draft->>'draft_queued_at')::timestamptz,:queued_at))*1000)),
-                    'draft_started_at', clock_timestamp())
-                WHERE subject_type='daily_note_batch' AND subject_id=:id AND org_id=:org RETURNING draft
-            """), {"id": input_id, "org": entry["org_id"], "queued_at": entry["created_at"]}).scalar_one()
+            metadata = card_commands.start_legacy_note_batch(connection, entry["org_id"], input_id, entry["created_at"])
         retry_count, started = incident_state(connection, input_id)[0], monotonic()
     trigger, queue_wait_ms = metadata.get("draft_trigger", "initial"), metadata["queue_wait_ms"]
     try:
@@ -393,10 +385,7 @@ def run_daily_note_drafts(input_id):
             if is_a:
                 review.update_batch(connection, review.batch(connection, input_id), validation_result=outcome["validation_result"])
             else:
-                connection.execute(text("""
-                    UPDATE cards SET draft=draft || jsonb_build_object('validation_result',CAST(:validation AS text))
-                    WHERE subject_type='daily_note_batch' AND subject_id=:id
-                """), {"id": input_id, "validation": outcome["validation_result"]})
+                card_commands.merge_legacy_note_batch(connection, input_id, {"validation_result": outcome["validation_result"]})
             if failed_ms is not None:
                 outcome["recovery_status"] = ("recovered" if not counts["draft_failed"] else
                                               "fallback" if passed else "handed_off")
