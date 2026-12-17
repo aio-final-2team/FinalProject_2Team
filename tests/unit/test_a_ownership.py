@@ -36,9 +36,6 @@ SQL_EXCEPTIONS = {
     ("daily_notes/notes.py", "send"): "기존 발송 때 묶음 카드 닫기(develop 그대로), A는 cards.touch 사용",
     ("daily_notes/runner.py", "requeued"): "기존 재시도 시각 저장, A 배정이 없을 때만 실행",
     ("daily_notes/runner.py", "run_daily_note_drafts"): "기존 대기 시간·시작 시각과 검증 결과를 legacy 카드에 저장",
-    ("documents/public_sources.py", "_legacy_law"): "기존 법령 근거 추가와 미확인 표시, scope 없는 옛 회신 전용",
-    ("requests/requests.py", "_expire"): "develop부터 공유하는 기한 보류 복귀와 판 증가",
-    ("requests/requests.py", "parent_message"): "기존 회신 재개, A는 추가 글 배정 후 먼저 반환",
 }
 # 같은 함수에 다른 표나 추가 쓰기가 들어와도 잡도록, 확인한 명령만 한 번씩 소진한다.
 SQL_WRITES = {
@@ -49,9 +46,6 @@ SQL_WRITES = {
     ("daily_notes/notes.py", "send"): [("update", "cards")],
     ("daily_notes/runner.py", "requeued"): [("update", "cards")],
     ("daily_notes/runner.py", "run_daily_note_drafts"): [("update", "cards")] * 2,
-    ("documents/public_sources.py", "_legacy_law"): [("insert", "card_evidence"), ("update", "cards")],
-    ("requests/requests.py", "_expire"): [("update", "cards")],
-    ("requests/requests.py", "parent_message"): [("update", "cards")],
 }
 PURE_IMPORTS = {
     ("consultations/event_checks.py", "app.modules.documents.conflicts.normalize_label"): "행사명 문자열 정리",
