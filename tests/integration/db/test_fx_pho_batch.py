@@ -96,7 +96,7 @@ def test_measurement_submits_one_selected_batch(teacher, seeded_db, monkeypatch,
     target = SimpleNamespace(org_id=str(seed.ORG), classroom_id=str(seed.CLASS_STAR), teacher_id=str(teacher.id),
                              child_id=None, photo_ids=tuple(map(str, ids)))
     for _ in range(2):
-        assert real._submit("photo", None, target)
+        assert real._submit("photo", None, target, None)
     rows = photo_reviews(seeded_db)
     cards = [r for r in rows if r.kind == "needs_info"]
     assert len(cards) == 1

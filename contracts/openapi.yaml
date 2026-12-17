@@ -2938,6 +2938,170 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
       security:
       - HTTPBearer: []
+  /api/v1/daily-notes/close:
+    post:
+      tags:
+      - 알림장·자료
+      summary: Close Notes
+      description: A 전용 빈 마감 신호. child_id를 생략하면 반 전체를 마감하며 같은 신호는 200으로 답해요.
+      operationId: close_notes_api_v1_daily_notes_close_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NoteCloseIn'
+        required: true
+      responses:
+        '202':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DraftResponse'
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DraftResponse'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Not Found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Unprocessable Entity
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      security:
+      - HTTPBearer: []
+  /api/v1/daily-notes/revisions:
+    post:
+      tags:
+      - 알림장·자료
+      summary: Propose Note Revision
+      description: A 전용 활동 접수. 이미 발송한 날이면 비공개 정정 후보만 만들며 발송본은 바꾸지 않아요.
+      operationId: propose_note_revision_api_v1_daily_notes_revisions_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NoteRevisionIn'
+        required: true
+      responses:
+        '202':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DraftResponse'
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DraftResponse'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Not Found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Unprocessable Entity
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      security:
+      - HTTPBearer: []
+  /api/v1/daily-notes/revisions/{review_id}:
+    get:
+      tags:
+      - 알림장·자료
+      summary: Note Revision
+      description: 담당 교사만 최신 근거로 정정 후보를 읽어요. 설정을 끈 뒤에도 기존 후보는 조회할 수 있어요.
+      operationId: note_revision_api_v1_daily_notes_revisions__review_id__get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: review_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Review Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NoteRevisionResponse'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not Found
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unprocessable Entity
   /api/v1/daily-notes/drafts/{input_id}:
     get:
       tags:
@@ -11010,6 +11174,28 @@ components:
       - draft_status
       - children
       title: NoteBatchView
+    NoteCloseIn:
+      properties:
+        classroom_id:
+          type: string
+          format: uuid
+          title: Classroom Id
+        note_date:
+          type: string
+          format: date
+          title: Note Date
+        child_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Child Id
+      additionalProperties: false
+      type: object
+      required:
+      - classroom_id
+      - note_date
+      title: NoteCloseIn
     NoteContent:
       properties:
         items:
@@ -11416,6 +11602,68 @@ components:
       required:
       - note
       title: NoteResponse
+    NoteRevisionIn:
+      properties:
+        classroom_id:
+          type: string
+          format: uuid
+          title: Classroom Id
+        note_date:
+          type: string
+          format: date
+          title: Note Date
+        activities:
+          anyOf:
+          - type: string
+            maxLength: 2000
+            minLength: 1
+          - type: 'null'
+          title: Activities
+        activity_items:
+          items:
+            $ref: '#/components/schemas/ActivityItem'
+          type: array
+          maxItems: 6
+          title: Activity Items
+        supplies:
+          type: string
+          maxLength: 2000
+          title: Supplies
+        child_memos:
+          items:
+            $ref: '#/components/schemas/ChildMemoIn'
+          type: array
+          title: Child Memos
+        child_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Child Id
+      type: object
+      required:
+      - classroom_id
+      - note_date
+      - supplies
+      title: NoteRevisionIn
+    NoteRevisionResponse:
+      properties:
+        version:
+          type: integer
+          minimum: 1.0
+          title: Version
+        daily_note_id:
+          type: string
+          format: uuid
+          title: Daily Note Id
+        content:
+          $ref: '#/components/schemas/NoteContent'
+      type: object
+      required:
+      - version
+      - daily_note_id
+      - content
+      title: NoteRevisionResponse
     NoteSource:
       properties:
         type:

@@ -1,0 +1,56 @@
+"""[TEST] 같은 글을 다시 접수해도 보호자 영수증과 교사 검토는 늘지 않는다."""
+
+from dataclasses import replace
+from uuid import UUID, uuid4
+
+import pytest
+
+from app.core import config
+from app.mock import seed, store
+from tests.integration.api.helpers import BASE
+
+
+@pytest.mark.parametrize("design", ["legacy", "a"])
+def test_mixed_request(client, parent, teacher, monkeypatch, design):
+    monkeypatch.setattr(config, "settings", replace(config.settings, agent_design=design))
+    parts = [dict(work_type="complaint", quote="[TEST] 안내가 부족해요."),
+             dict(work_type="consultation", quote="내일 면담을 신청합니다.")]
+    monkeypatch.setattr(store, "_mock_proposal", lambda _: {"items": parts})
+    payload = dict(client_request_id=str(uuid4()), type="complaint", child_id=str(seed.CHILD),
+                   body=" ".join(p["quote"] for p in parts))
+    url = BASE + "/requests"
+    new = client.post(url, json=payload, headers=parent)
+    assert new.status_code == 202
+    rid = new.json()["request"]["id"]
+    stream = f"{url}/{rid}/stream"
+    assert new.json() == {"request": dict(id=rid, status="received", stream_url=stream)}
+    again = client.post(url, json=payload, headers=parent)
+    assert again.status_code == 200
+    assert again.json() == {"request": dict(id=rid, status="awaiting_review", stream_url=stream)}
+    detail = client.get(f"{url}/{rid}", headers=parent).json()
+    assert detail["request"]["type"] == "complaint" and len(detail["messages"]) == 1
+    assert detail["consultation"] is None
+    assert [c.kind for c in store.cards_of(UUID(rid))] == ["reply_draft"]
+    reviews = BASE + "/staff/reviews"
+    assert client.get(reviews, headers=parent).status_code == 403
+    rows = client.get(reviews, headers=teacher).json()["items"]
+    assert [r["target"]["work_type"] for r in rows if r["target"]["source_id"] == rid] == (
+        ["consultation"] if design == "a" else [])
+
+
+def test_confirmed_followup_only_contains_its_quote(client, parent, teacher, monkeypatch):
+    monkeypatch.setattr(config, "settings", replace(config.settings, agent_design="a"))
+    question, times = "[TEST] 신청서 마감은 언제예요?", "내일 면담도 신청합니다."
+    parts = [dict(work_type="inquiry", quote=question), dict(work_type="consultation", quote=times)]
+    monkeypatch.setattr(store, "_mock_proposal", lambda _: {"items": parts})
+    incoming = client.post(BASE + "/requests", headers=parent, json=dict(
+        client_request_id=str(uuid4()), type="inquiry", body=question + " " + times, child_id=str(seed.CHILD)))
+    rid = incoming.json()["request"]["id"]
+    url = BASE + "/staff/reviews"
+    review, = [r for r in client.get(url, headers=teacher).json()["items"] if r["target"]["source_id"] == rid]
+    assert "create_followup" in review["allowed_actions"]
+    response = client.post(f"{url}/{review['id']}/decisions", headers=teacher,
+                           json=dict(version=review["version"], action="create_followup"))
+    assert response.status_code == 200, response.text
+    followup = store.get_request(UUID(response.json()["followup_request_id"]))
+    assert (followup.type, followup.body) == ("consultation", times)
