@@ -13,7 +13,6 @@ import pytest
 from sqlalchemy import exc, text
 
 from app.core import config, users
-from app.core.request_id import active_trace_id
 from app.core.schedule import KST
 from app.mock import seed
 from app.modules.documents import calendar, ingest, ports, public_sources, search, staff_ask
@@ -223,9 +222,7 @@ def test_org_wide_activation_and_read_only_tools(seeded_db, pending, monkeypatch
         detail = added[0]["detail"]
         assert {key: detail[key] for key in ("tool", "chars", "sha")} == {
             "tool": "staff_ask", "chars": len(EVENT), "sha": sha256(EVENT.encode()).hexdigest()}
-        assert set(detail) == {"tool", "chars", "sha", "evidence_count", "trace_id"}
-        assert isinstance(detail["evidence_count"], int) and detail["evidence_count"] > 0
-        assert detail["trace_id"] == active_trace_id.get()
+        assert set(detail) == {"tool", "chars", "sha"}
         assert EVENT not in json.dumps(detail, ensure_ascii=False)
         assert business == {table: conn.scalars(text(f"SELECT to_jsonb(t) FROM {table} t ORDER BY 1")).all()
                             for table in tables}

@@ -204,8 +204,12 @@ def test_staff_question_events(seeded_db, monkeypatch, design, failed):
         row, = conn.execute(text("SELECT * FROM events WHERE detail->>'tool'='staff_ask'")).mappings()
         assert row.actor_id == user.id and row.request_id is None and row.card_id is None
         assert row.action == ("tool_failed" if failed else "tool_called")
-        assert row.detail["evidence_count"] == int(not failed) and PRIVATE not in str(row)
+        assert PRIVATE not in str(row)
         assert {key: row.detail[key] for key in ("chars", "sha")} == fingerprint(PRIVATE)
+        if failed:
+            assert row.detail["evidence_count"] == 0 and row.detail["code"] == "UPSTREAM_UNAVAILABLE"
+        else:
+            assert set(row.detail) == {"tool", "chars", "sha"}
 
 
 def test_split_sources_ignore_untrusted_labels(seeded_db, monkeypatch):
