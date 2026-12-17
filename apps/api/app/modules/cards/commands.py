@@ -48,6 +48,25 @@ def _evidence(conn, org_id, card_id, chunks):
 
 def _create(conn, org_id, item, req, row, draft):
     kind = public_kind(item, draft.kind)
+    if req and kind == "consult_slots":
+        # 새 보호자 글로 닫힌 H7 담임 확인 창구만 같은 카드로 이어 준다.
+        confirmation = conn.execute(text("""
+            SELECT c.* FROM cards c JOIN agent_reviews r ON (r.card_id,r.org_id)=(c.id,c.org_id)
+            WHERE c.org_id=:org AND c.request_id=:rid AND c.kind='consult_slots' AND c.status='rejected'
+              AND c.draft='{}'::jsonb AND r.kind='consult_slots' AND r.purpose='manual'
+              AND r.status='rejected' AND r.input_version<:input
+            ORDER BY c.created_at DESC,c.id LIMIT 1 FOR NO KEY UPDATE OF c
+        """), dict(org=org_id, rid=req["id"], input=item["input_version"])).mappings().one_or_none()
+        if confirmation:
+            conn.execute(text("""
+                UPDATE agent_reviews SET card_id=NULL WHERE org_id=:org AND card_id=:card AND status='rejected'
+            """), dict(org=org_id, card=confirmation["id"]))
+            return conn.execute(text("""
+                UPDATE cards SET assignee_id=:owner,status=:status,closed_at=NULL,
+                    version=version+1,updated_at=clock_timestamp()
+                WHERE org_id=:org AND id=:card RETURNING *
+            """), dict(org=org_id, card=confirmation["id"], owner=row["assignee_id"],
+                       status=row["status"])).mappings().one()
     subject = None
     if kind == "daily_note":
         subject = UUID(str(item["source_id"]))
