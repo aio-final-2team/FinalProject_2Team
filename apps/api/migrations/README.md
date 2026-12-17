@@ -10,6 +10,10 @@
 
 0051은 계정 전화·카카오 ID와 휴대폰 확인·초대의 전화를 암호화하고 컬럼별 blind index 네 개를 채워요. UNIQUE 제약 이름은 유지하고 검색 대상만 index 컬럼으로 옮겨요. 전화는 하이픈을 제거해 비교하고 카카오 ID는 대소문자를 구분해요. `downgrade 0050`은 키로 원문을 복원하고 검색 컬럼·제약을 원래대로 되돌려요. 빈 DB도 키가 필요해요.
 
+0052는 미등록 인계자 알림의 중복키를 원문 대신 요청 ID·이름·관계의 HMAC으로 바꿔요. 기존 UNIQUE와 중복 판정은 유지해요. `downgrade 0051`은 당시 인계 이벤트에서 원본을 찾아 복원하며, 키나 원본 이력이 없으면 전체 트랜잭션을 취소해요. 다른 종류의 알림 키는 유지해요.
+
+키 회전은 앱 쓰기를 멈추고 `python -m app.maintenance.pii_rotate`로 실행해요. `--reindex`는 검색값도 다시 계산해요. 검색키까지 바꿀 때는 `--previous-index-key-file`로 권한 600인 이전 검색키(base64) 파일을 전달해요. 회전 완료·검증 전까지 옛 암호화 키를 보존해요. DB 바이트는 이 도구, 미디어 파일은 별도 E3 도구 `pii_media rotate`가 맡아요.
+
 0036·0037은 기존 행을 복사하거나 갱신하지 않아요. 0037에서 상담 기록의 원을 함께 확인할 수 있도록 `consultation_notes(id, org_id)`에 유일키를 더해요. `downgrade 0036`은 행사 점검·검토와 이 유일키를, 이어서 `downgrade 0035`는 보류·배정을 지워요. 다시 올려도 새 표의 데이터는 복구되지 않아요.
 
 ## 마이그레이션 사슬
@@ -53,10 +57,10 @@ Compose의 DB 모드는 엔트리포인트가 설정 검사 → `alembic upgrade
 
 ## 새 마이그레이션을 더할 때
 
-공유 DB에 이미 적용한 마이그레이션은 고치지 않아요. 바꿀 표·컬럼이 생기면 다음 번호의 revision에 ALTER를 더하고 되돌리는 SQL도 함께 써요. ORM 자동 생성은 쓰지 않아요. 아래 0052는 이 갈래의 다음 번호예요. 공유 작업에서는 예약한 번호와 down_revision을 담당자와 먼저 맞춰요.
+공유 DB에 이미 적용한 마이그레이션은 고치지 않아요. 바꿀 표·컬럼이 생기면 다음 번호의 revision에 ALTER를 더하고 되돌리는 SQL도 함께 써요. ORM 자동 생성은 쓰지 않아요. 다음 revision 번호는 관리자에게 배정받아요. 공유 작업에서는 예약한 번호와 down_revision을 담당자와 먼저 맞춰요.
 
 ```bash
-python -m alembic -c apps/api/alembic.ini revision --rev-id 0052 -m '변경 이유'
+python -m alembic -c apps/api/alembic.ini revision --rev-id NNNN -m '변경 이유'
 # 새 versions 파일의 upgrade()·downgrade()를 작성한 뒤
 python -m alembic -c apps/api/alembic.ini upgrade head
 ```

@@ -38,7 +38,7 @@ FIELDS: tuple[PiiField, ...] = (
     PiiField("phone_verifications", "phone", "text", index_column="phone_index", normalize="phone"),
     PiiField("invites", "phone", "text", index_column="phone_index", normalize="phone"),
     # 미등록 인계자 알림에만 적용한다. 다른 종류의 알림 키는 기존 형식을 유지한다.
-    PiiField("notifications", "dedupe_key", "text", index_column="dedupe_key"),
+    PiiField("notifications", "dedupe_key", "text", index_column="dedupe_key", normalize="exact"),
 )
 
 
@@ -60,7 +60,7 @@ def read_row(row, table=None, **aliases):
     if row is None:
         return None
     result = dict(row)
-    fields = {item.column: item.name for item in FIELDS if item.table == table}
+    fields = {item.column: item.name for item in FIELDS if item.table == table and not item.index_only}
     for column, field in (fields | aliases).items():
         if column in result:
             result[column] = read_value(result[column], field)
@@ -75,7 +75,7 @@ def write_row(row, table, *columns):
     """평문 입력을 저장용으로 바꿔요. 이미 암호화한 행을 다시 넘기지 않아요."""
     result = dict(row)
     for item in FIELDS:
-        if item.table == table and (not columns or item.column in columns) and item.column in result:
+        if item.table == table and not item.index_only and (not columns or item.column in columns) and item.column in result:
             value = result[item.column]
             if value is not None and item.kind == "date":
                 value = value.isoformat() if isinstance(value, date) else date.fromisoformat(value).isoformat()

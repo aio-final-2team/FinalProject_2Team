@@ -7,6 +7,7 @@ from uuid import uuid4
 from agents.graphs.daily_note import care_lines
 from agents.guardrails.sensitive import mask_sensitive
 from app.core.errors import ApiError
+from app.core.field_crypto import blind_index
 from app.core.constants import CARE_REQUEST_TYPES, MEDICATION_FIELDS
 
 RESULT_DONE = {"medication": "투약 완료 처리했어요", "pickup": "귀가 요청을 완료 처리했어요"}
@@ -72,7 +73,9 @@ def sync_request_note(content, checks, request, *, remove=False, existing_only=F
 def unregistered_pickup_key(request_id, snapshot):
     identity = json.dumps([snapshot.get("pickup_name"), snapshot.get("pickup_relation")],
                           ensure_ascii=False, separators=(",", ":"))
-    return f"unregistered_pickup:{request_id}:{identity}"
+    # 이름·관계의 대소문자·공백 차이도 기존 중복 판정처럼 구분해요.
+    return "unregistered_pickup:h1:" + blind_index(
+        f"{request_id}:{identity}", field="notifications.dedupe_key", normalize=str)
 
 
 def input_detail(req_type, *, pickup_guardian_id=None, pickup_name=None, pickup_relation=None, pickup_time=None,
