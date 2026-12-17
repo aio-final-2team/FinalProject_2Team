@@ -8,7 +8,7 @@ from app.core import config
 from app.core.calendar import affects_calendar
 from app.core.errors import ApiError
 from app.core.document_text import extract_text
-from app.modules.documents.parsing import DocumentFormatError
+from app.modules.documents.parsing import DocumentFormatError, split_chunks
 from app.mock import store
 from app.mock.records import Document, Chunk, Evidence
 
@@ -98,12 +98,46 @@ def upload(user, filename, data, doc_type, visibility, classroom_ids, effective_
         if failed:
             store.add_event(None, "tool_failed", org_id=user.org_id, document_id=doc.id,
                             code="UPSTREAM_UNAVAILABLE", message=message)
+        elif config.settings.agent_design == "a" and doc_type in ("schedule", "notice"):
+            for part in split_chunks(content):
+                chunk = Chunk(store.state().next_int(), doc.org_id, doc.id, part.index, part.location, part.content)
+                store.state().chunks[chunk.id] = chunk
+            _check_events(doc, classroom_ids)
         else:
             add_chunks(doc, content)
-            if config.settings.agent_design == "a" and affects_calendar(doc_type, old.doc_type if old else None):
-                from app.mock.calendar import sync_reminders
-                sync_reminders(user.org_id)
+        if not failed and config.settings.agent_design == "a" and affects_calendar(doc_type, old.doc_type if old else None):
+            from app.mock.calendar import sync_reminders
+            sync_reminders(user.org_id)
         return doc, True
+
+
+def _check_events(doc, rooms):
+    from app.mock import agent_reviews, notifications
+    from app.modules.consultations import event_checks
+    from app.modules.documents.ingest import event_calendar
+
+    state, today, org = store.state(), store.now().date(), doc.org_id
+    for room in set(rooms) or {c.id for c in state.classrooms.values() if c.org_id == org}:
+        rows = []
+        for other in state.documents.values():
+            scope = state.document_classrooms.get(other.id)
+            if (other.org_id != org or other.status != "active" or other.ingest_status != "succeeded"
+                    or other.doc_type not in ("schedule", "notice") or (scope and room not in scope)
+                    or (other.effective_to and other.effective_to < today)):
+                continue
+            rows.extend(dict(document_id=other.id, source=other.doc_type, document_title=other.title,
+                             chunk_id=c.id, location=c.location, effective_from=other.effective_from,
+                             content=c.content) for c in chunks(other))
+        for key, sources in event_calendar(rows, doc.id, today).items():
+            data = event_checks.compare_dates(sources, key, today) if any(s["document_id"] == doc.id for s in sources) else {}
+            payload = event_checks.review_payload(key, data)
+            holds = {"H3": payload} if not data else {"H1": payload} if data["conflicts"] else {}
+            agent_reviews.add(org, room, store.director_of(org), "director_report", "event_check", "event_check",
+                              "event_check", doc.id, payload, holds)
+            if not data and (teacher := store.homeroom_teacher(room)):
+                event = store.add_event(None, "checked", org_id=org, document_id=doc.id)
+                notifications.create(event, teacher, "needs_info", f"행사 날짜를 확인해 주세요. 문서 {doc.id}",
+                                     dedupe_key=f"event_check:{doc.id}:{room}:{teacher}")
 
 
 def view(doc, *, include_chunks=False):
