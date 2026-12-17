@@ -1,0 +1,121 @@
+"""보호자가 올린 얼굴은 원본 없이 다섯 평균만 남겨요. mock·DB 공통 규칙이에요."""
+from collections import Counter
+from datetime import datetime, timezone
+from io import BytesIO
+import logging
+from threading import Lock
+
+import numpy as np
+from PIL import Image
+from pydantic import BaseModel, ConfigDict, FiniteFloat, ValidationError
+
+from agents.photos import faces
+from agents.photos.decide import AUTO_COSINE
+from app.core.errors import ApiError
+
+COUNT, MAX_BYTES, PROCESS_SECONDS = 30, 300 * 1024, 300
+OUTLIER_COSINE = .3
+SLOTS = Counter(["center"] * 6 + [f"{i}-{size}" for i in range(12) for size in ("small", "large")])
+_INFER_LOCK = Lock()
+log = logging.getLogger(__name__)
+
+
+class Slot(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    slot: str
+    yaw: FiniteFloat
+    pitch: FiniteFloat
+
+
+def validate(slots, images):
+    try:
+        slots = [Slot.model_validate(s).model_dump() for s in slots]
+        if Counter(s["slot"] for s in slots) != SLOTS or len(images) != COUNT:
+            raise ValueError()
+        for data in images:
+            if not 0 < len(data) <= MAX_BYTES:
+                raise ValueError()
+            with Image.open(BytesIO(data)) as image:
+                if image.format != "JPEG" or image.size != (480, 480):
+                    raise ValueError()
+                image.load()
+    except (ValidationError, TypeError, ValueError, OSError, Image.DecompressionBombError):
+        raise ApiError(422, "VALIDATION_FAILED", field="files") from None
+    return slots
+
+
+def unit(value):
+    vector = np.asarray(value, dtype=float)
+    length = np.linalg.norm(vector)
+    return vector / length if vector.shape == (512,) and np.isfinite(vector).all() and length > 0 else None
+
+
+def extract(slots, images):
+    rows = []
+    with _INFER_LOCK:
+        for slot, data in zip(slots, images):
+            found = faces.detect(data)
+            emb = unit(found[0].emb) if len(found) == 1 else None
+            if emb is not None:
+                rows.append((slot["slot"], emb))
+    centers = [v for s, v in rows if s == "center"]
+    center = unit(np.mean(centers, axis=0)) if centers else None
+    good = [(s, v) for s, v in rows if center is not None and float(v @ center) >= OUTLIER_COSINE]
+    if len(good) < 20 or not any(s == "center" for s, _ in good):
+        return len(good), [], "insufficient"
+    groups = {}
+    for slot, emb in good:
+        group = -1 if slot == "center" else ((int(slot.split("-")[0]) + 1) % 12) // 3
+        groups.setdefault(group, []).append(emb)
+    if len(groups) != 5:
+        return len(good), [], "directions"
+    return len(good), [unit(np.mean(groups[g], axis=0)) for g in sorted(groups)], None
+
+
+def view(event):
+    if event is None or event["detail"]["status"] == "none":
+        return dict(status="none", used=0, total=0, updated_at=None)
+    detail = event["detail"]
+    status = detail["status"]
+    if status == "processing" and (datetime.now(timezone.utc) - event["created_at"]).total_seconds() > PROCESS_SECONDS:
+        status = "failed"
+    return dict(status=status, used=detail["used"], total=detail["total"], updated_at=event["created_at"])
+
+
+def operate(user, child_id, action="get"):
+    from app import backend
+    with backend.face_enrollment.storage(user, child_id) as repo:
+        current = repo.latest()
+        if action == "get":
+            return view(current)
+        if action == "delete":
+            repo.replace([])
+            repo.save("none", 0)
+            return
+        if view(current)["status"] == "processing":
+            raise ApiError(409, "INVALID_TRANSITION")
+        return repo.save("processing", 0), repo.consent
+
+
+def run(user, child_id, token, consent, slots, images):
+    from app import backend
+    try:
+        used, embeddings, reason = extract(slots, images)
+    except Exception as error:
+        log.warning("face_enrollment_failed error_type=%s", type(error).__name__)
+        used, embeddings, reason = 0, [], "detector_error"
+    try:
+        with backend.face_enrollment.storage(user, child_id) as repo:
+            current = repo.latest()
+            if repo.consent != consent or current is None or current["id"] != token or view(current)["status"] != "processing":
+                return
+            existing = [unit(v) for v in repo.gallery()]
+            if not reason and existing and not any(float(a @ b) >= AUTO_COSINE for a in existing if a is not None for b in embeddings):
+                reason = "mismatch"
+            if not reason:
+                repo.replace(embeddings)
+            repo.save("failed" if reason else "ready", used, reason)
+    except ApiError:
+        return
+    except Exception as error:
+        log.warning("face_enrollment_save_failed error_type=%s", type(error).__name__)

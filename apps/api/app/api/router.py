@@ -14,6 +14,7 @@ from app.api.routes import teachers, qa_reset, qa_sandbox, photos, class_photos
 from app.api.routes import consultation_notes
 from app.api.routes import growth_videos
 from app.api.routes import onboarding, invites
+from app.api.routes import face_enrollment
 
 api_router = APIRouter(prefix="/api/v1")
 api_router.include_router(auth.router)
@@ -35,6 +36,7 @@ api_router.include_router(teachers.router)
 api_router.include_router(qa_reset.router)
 api_router.include_router(qa_sandbox.router)
 api_router.include_router(photos.router)
+api_router.include_router(face_enrollment.router)
 api_router.include_router(class_photos.file_router)
 api_router.include_router(meetups.router, dependencies=[Depends(optional_feature)])
 api_router.include_router(bus.router, dependencies=[Depends(optional_feature)])
