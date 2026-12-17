@@ -7,6 +7,7 @@ from datetime import timedelta
 from threading import Thread
 import logging
 
+from app.core.pii_fields import pii_text
 from sqlalchemy import text
 
 from app.modules.orchestration import flow_audit
@@ -109,7 +110,7 @@ def run_request(request_id):
         return  # 마감과 거의 같은 때 정상으로 끝났다
     # 예외 본문은 개인정보·키를 담을 수 있어 저장·응답에 옮기지 않아요.
     with transaction() as connection:
-        row = connection.execute(text("SELECT * FROM requests WHERE id=:id FOR UPDATE"),
+        row = connection.execute(pii_text("SELECT * FROM requests WHERE id=:id FOR UPDATE", reads=('requests.title', 'requests.body')),
                                  {"id": request_id}).mappings().one_or_none()
         if row is None:
             return
@@ -126,13 +127,13 @@ def sweep_missing_cards(now):
     """5분 넘게 카드가 없으면 한 번 재전달하고, 5분 더 없을 때만 인계해요."""
     requeued, handed_off = [], 0
     with transaction() as connection:
-        rows = connection.execute(text("""
+        rows = connection.execute(pii_text("""
             SELECT * FROM requests r
             WHERE type IN ('inquiry','consultation','complaint')
               AND status IN ('received','classified','assigned') AND created_at<:now-interval '5 minutes'
               AND NOT EXISTS (SELECT 1 FROM cards c WHERE c.request_id=r.id)
             ORDER BY r.id FOR UPDATE OF r SKIP LOCKED
-        """), {"now": now}).mappings().all()
+        """, reads=('requests.title', 'requests.body')), {"now": now}).mappings().all()
         for row in rows:
             if store.started_design(connection, "request", row["id"]) == "a":
                 continue

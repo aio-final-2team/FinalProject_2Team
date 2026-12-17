@@ -6,6 +6,10 @@
 from dataclasses import dataclass
 from datetime import date, datetime
 import re
+import json
+
+from sqlalchemy import Text, bindparam, text
+from sqlalchemy.types import TypeDecorator
 
 from app.core.field_crypto import blind_index, decrypt, encrypt, normalize_phone, normalize_text
 
@@ -40,6 +44,28 @@ FIELDS: tuple[PiiField, ...] = (
     PiiField("invites", "phone", "text", index_column="phone_index", normalize="phone"),
     # 미등록 인계자 알림에만 적용한다. 다른 종류의 알림 키는 기존 형식을 유지한다.
     PiiField("notifications", "dedupe_key", "text", index_column="dedupe_key", normalize="exact"),
+    PiiField("requests", "title", "text"),
+    PiiField("requests", "body", "text"),
+    PiiField("request_messages", "body", "text"),
+    PiiField("card_evidence", "quote", "text"),
+    PiiField("approvals", "reason_text", "text"),
+    PiiField("notifications", "title", "text"),
+    PiiField("notifications", "body", "text"),
+    PiiField("daily_note_inputs", "activities", "text"),
+    PiiField("daily_note_inputs", "supplies", "text"),
+    PiiField("daily_records", "body", "text"),
+    PiiField("memories", "content", "text"),
+    PiiField("memory_rules", "rule_text", "text"),
+    PiiField("consultation_bookings", "video_room", "text"),
+    PiiField("consultation_notes", "failure_reason", "text"),
+    PiiField("class_meetups", "title", "text"),
+    PiiField("class_meetups", "place", "text"),
+    PiiField("feed_posts", "body", "text"),
+    PiiField("feed_comments", "body", "text"),
+    PiiField("documents", "title", "text"),
+    PiiField("documents", "source_url", "text"),
+    PiiField("document_chunks", "location", "text"),
+    PiiField("agent_holds", "reason", "text"),
 )
 
 # 스키마는 프로세스 동안 고정이다. 행마다 SSOT 전체를 훑지 않는다.
@@ -100,3 +126,132 @@ def write_row(row, table, *columns):
             if item.index_column and not item.index_only:
                 result[item.index_column] = index_value(value, item.name)
     return result
+
+
+def field_spec(field):
+    return next(item for item in FIELDS if item.name == field)
+
+
+def json_value(value, spec, *, decrypting=False):
+    """json_keys=('*', '!items.*.child_id', ...)는 명시한 연결 경로만 공개해요.
+
+    열린 객체의 새 키도 값과 함께 봉인해요. 외곽 객체·배열과 공개 연결 경로는
+    유지하고, 복호화 때 평문 내용이나 봉인값과 겹친 키는 거부해요.
+    """
+    public = [tuple(key[1:].split('.')) for key in spec.json_keys if key.startswith('!')]
+    if any(not key or key[0] != '!' for key in spec.json_keys if key != '*'):
+        raise ValueError('JSON 공개 경로는 !로 시작해야 해요')
+
+    def walk(node, paths):
+        if any(not path for path in paths):
+            return node
+        if node is None:
+            return None
+        if isinstance(node, list):
+            return [walk(item, [p[1:] for p in paths if p[0] == '*']) for item in node]
+        if isinstance(node, dict):
+            allowed = {key: [p[1:] for p in paths if p[0] == key] for key in node}
+            result = {key: walk(item, allowed[key]) for key, item in node.items() if allowed[key]}
+            if decrypting:
+                extra = set(node) - set(result) - {'__pii__'}
+                if extra:
+                    raise ValueError(f'{spec.name}: 암호화되지 않은 JSON이에요')
+                sealed = node.get('__pii__')
+                if '__pii__' in node:
+                    if not isinstance(sealed, str):
+                        raise ValueError(f'{spec.name}: 암호화되지 않은 JSON이에요')
+                    private = json.loads(decrypt(sealed, field=spec.name))
+                    if not isinstance(private, dict) or set(private) & set(result):
+                        raise ValueError(f'{spec.name}: JSON 키가 겹쳐요')
+                    result.update(private)
+                return result
+            private = {key: item for key, item in node.items() if not allowed[key]}
+            if private:
+                result['__pii__'] = encrypt(json.dumps(private, ensure_ascii=False, allow_nan=False), field=spec.name)
+            return result
+        if decrypting:
+            if not isinstance(node, str):
+                raise ValueError(f'{spec.name}: 암호화되지 않은 JSON이에요')
+            return json.loads(decrypt(node, field=spec.name))
+        return encrypt(json.dumps(node, ensure_ascii=False, allow_nan=False), field=spec.name)
+
+    return walk(value, public)
+
+
+def encode_value(value, field):
+    spec = field if isinstance(field, PiiField) else field_spec(field)
+    if value is None:
+        return None
+    if spec.kind == 'json':
+        return json_value(value, spec)
+    if spec.kind == 'bytes':
+        from app.core.field_crypto import encrypt_bytes
+        return encrypt_bytes(value, field=spec.name)
+    if spec.kind == 'date':
+        value = value.isoformat() if isinstance(value, date) else date.fromisoformat(value).isoformat()
+    return encrypt(value, field=spec.name)
+
+
+def decode_value(value, field):
+    spec = field if isinstance(field, PiiField) else field_spec(field)
+    if value is None:
+        return None
+    if spec.kind == 'json':
+        return json_value(value, spec, decrypting=True)
+    if spec.kind == 'bytes':
+        from app.core.field_crypto import decrypt_bytes
+        return decrypt_bytes(value, field=spec.name)
+    plain = decrypt(value, field=spec.name)
+    return date.fromisoformat(plain) if spec.kind == 'date' else plain
+
+
+def codec_row(row, table=None, *, decrypting=False, **aliases):
+    """E1 도우미는 그대로 두고 JSON·bytes와 index_only 제외를 지원해요."""
+    if row is None:
+        return None
+    result = dict(row)
+    fields = {item.column: item.name for item in FIELDS if item.table == table and not item.index_only}
+    convert = decode_value if decrypting else encode_value
+    for column, field in (fields | aliases).items():
+        if column in result:
+            result[column] = convert(result[column], field)
+    return result
+
+
+class _PiiText(TypeDecorator):
+    """SQLAlchemy의 정식 바인딩·반환 변환. SQL을 해석하거나 추측하지 않아요."""
+    impl = Text
+    cache_ok = True
+
+    def __init__(self, field):
+        super().__init__()
+        spec = field_spec(field)
+        if spec.kind != 'text' or spec.index_only:
+            raise ValueError('본문 text 컬럼만 SQL codec에 지정해요')
+        self.field = field
+
+    def process_bind_param(self, value, dialect):
+        return encrypt(value, field=self.field)
+
+    def process_result_value(self, value, dialect):
+        return decrypt(value, field=self.field)
+
+
+def pii_text(statement, *, reads=(), writes=None, defaults=None):
+    """원본 필드를 명시해요. reads는 '별칭=표.열' 또는 '표.열'이에요.
+
+    입력은 평문, 반환도 평문이고 DB 원문만 암호문이에요. 평문 반환 fallback은 없어요.
+    """
+    query = text(statement)
+    for name, field in (writes or {}).items():
+        query = query.bindparams(bindparam(name, type_=_PiiText(field)))
+    if defaults:
+        query = query.bindparams(**defaults)
+    if reads:
+        columns = {}
+        for item in reads:
+            alias, separator, field = item.partition('=')
+            field = field if separator else alias
+            columns[alias if separator else field.split('.')[1]] = _PiiText(field)
+        query = query.columns(**columns)
+    return query

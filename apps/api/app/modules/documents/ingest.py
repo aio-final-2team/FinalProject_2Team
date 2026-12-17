@@ -19,6 +19,7 @@ import logging
 from datetime import datetime
 from uuid import uuid5
 
+from app.core.pii_fields import pii_text
 from sqlalchemy import text
 
 from app.core import config, scope
@@ -57,7 +58,7 @@ def _today():
 
 
 def _row(connection, org_id, document_id):
-    return connection.execute(text(_ROW), {"id": document_id, "org": org_id}).mappings().one_or_none()
+    return connection.execute(pii_text(_ROW, reads=('documents.title', 'documents.source_url')), {"id": document_id, "org": org_id}).mappings().one_or_none()
 
 
 def in_scope(user, document_id):
@@ -80,10 +81,10 @@ def view(row, *, include_chunks=False) -> dict:
                      if error and row["ingest_status"] == "failed" else None)
     if include_chunks:
         with transaction() as connection:
-            chunks = connection.execute(text("""
+            chunks = connection.execute(pii_text("""
                 SELECT chunk_index AS index,location,content FROM document_chunks
                 WHERE document_id=:id AND org_id=:org ORDER BY chunk_index
-            """), {"id": row["id"], "org": row["org_id"]}).mappings().all()
+            """, reads=('document_chunks.location',)), {"id": row["id"], "org": row["org_id"]}).mappings().all()
         item["chunks"] = [{**chunk, "suspicious": suspicious_chunk(chunk["content"])} for chunk in chunks]
     return item
 
@@ -101,13 +102,13 @@ def upload(user, filename, data, doc_type, visibility, classroom_ids, effective_
         if existing is None:
             if old is not None and old["status"] != "active":
                 raise ApiError(409, "INVALID_TRANSITION")
-            existing = connection.scalar(text("""
+            existing = connection.scalar(pii_text("""
                 INSERT INTO documents (org_id, title, doc_type, visibility, source, effective_from, status,
                                        ingest_status, supersedes_id, uploaded_by, content_sha256, is_virtual)
                 VALUES (:org, :title, :doc_type, :visibility, 'uploaded', :effective_from, 'active',
                         'running', NULL, :user, :sha, true)
                 ON CONFLICT (org_id, content_sha256) DO NOTHING RETURNING id
-            """), {"org": user.org_id, "title": filename, "doc_type": doc_type, "visibility": visibility,
+            """, writes={'title': 'documents.title'}), {"org": user.org_id, "title": filename, "doc_type": doc_type, "visibility": visibility,
                    "effective_from": effective_from, "user": user.id, "sha": digest})
             created = existing is not None
             if created:
@@ -128,10 +129,10 @@ def upload(user, filename, data, doc_type, visibility, classroom_ids, effective_
                 raise ApiError(409, "INVALID_TRANSITION")
             # 두 요청이 같이 failed를 읽어도 먼저 running으로 바꾼 쪽만 다시 적재한다.
             with transaction() as connection:
-                created = connection.scalar(text("""
+                created = connection.scalar(pii_text("""
                     UPDATE documents SET title=:title, ingest_status='running'
                     WHERE id=:id AND org_id=:org AND ingest_status='failed' RETURNING id
-                """), {"title": filename, "id": existing, "org": user.org_id}) is not None
+                """, writes={'title': 'documents.title'}), {"title": filename, "id": existing, "org": user.org_id}) is not None
     if created:
         run_ingest(existing, data, replaces_document_id, prior_type=old["doc_type"] if old else None)
     with transaction() as connection:
@@ -162,19 +163,19 @@ def _meta(row) -> DocumentMeta:
 
 def _others(connection, row, replaces_document_id) -> list[ParsedDocument]:
     """비교 대상: 같은 기관에서 사용 중(active)이고 적재가 끝난 다른 문서. 새 판이 대신할 옛 판은 뺀다."""
-    docs = connection.execute(text("""
+    docs = connection.execute(pii_text("""
         SELECT d.*, ARRAY(SELECT dc.classroom_id FROM document_classrooms dc
                           WHERE (dc.document_id,dc.org_id)=(d.id,d.org_id)) AS classroom_ids
         FROM documents d
         WHERE d.org_id=:org AND d.id<>:id AND d.status='active' AND d.ingest_status='succeeded'
           AND (CAST(:old AS uuid) IS NULL OR d.id<>CAST(:old AS uuid))
-    """), {"org": row["org_id"], "id": row["id"], "old": replaces_document_id}).mappings().all()
+    """, reads=('documents.title', 'documents.source_url')), {"org": row["org_id"], "id": row["id"], "old": replaces_document_id}).mappings().all()
     out = []
     for doc in docs:
-        chunks = connection.execute(text("""
+        chunks = connection.execute(pii_text("""
             SELECT chunk_index, location, content FROM document_chunks
             WHERE document_id=:id AND org_id=:org ORDER BY chunk_index
-        """), {"id": doc["id"], "org": doc["org_id"]}).mappings().all()
+        """, reads=('document_chunks.location',)), {"id": doc["id"], "org": doc["org_id"]}).mappings().all()
         body = "\n".join(c["content"] for c in chunks)
         out.append(ParsedDocument(meta=_meta(doc), body=body, content_sha256=doc["content_sha256"],
                                   chunks=tuple(Chunk(c["chunk_index"], c["location"] or "", c["content"])
@@ -340,7 +341,8 @@ def run_ingest(document_id, data: bytes, replaces, *, prior_type=None):
     """조각·충돌을 한 트랜잭션에 저장한다. 실패하면 failed + 이력(tool_failed)."""
     try:
         with transaction() as connection:
-            row = connection.execute(text(_ROW.replace("WHERE d.id=:id AND d.org_id=:org", "WHERE d.id=:id")),
+            row = connection.execute(pii_text(_ROW.replace("WHERE d.id=:id AND d.org_id=:org", "WHERE d.id=:id"),
+                                              reads=("documents.title", "documents.source_url")),
                                      {"id": document_id}).mappings().one()
             parsed = _parsed_from_upload(row, data)
             refresh = config.settings.agent_design == "a" and affects_calendar(prior_type, row["doc_type"])
@@ -352,10 +354,10 @@ def run_ingest(document_id, data: bytes, replaces, *, prior_type=None):
             conflicts = [c.to_dict() for c in find_conflicts(parsed, others)]
             suspicious_indexes = [chunk.index for chunk in parsed.chunks if suspicious_chunk(chunk.content)]
             for chunk in parsed.chunks:
-                connection.execute(text("""
+                connection.execute(pii_text("""
                     INSERT INTO document_chunks (document_id, org_id, chunk_index, location, content)
                     VALUES (:d, :org, :i, :loc, :content)
-                """), {"d": document_id, "org": row["org_id"], "i": chunk.index, "loc": chunk.location,
+                """, writes={'loc': 'document_chunks.location'}), {"d": document_id, "org": row["org_id"], "i": chunk.index, "loc": chunk.location,
                        "content": chunk.content})
             status = "conflict_pending" if conflicts else "active"
             supersedes = replaces if (replaces is not None and not conflicts) else None

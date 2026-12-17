@@ -3,6 +3,7 @@
 import json
 from uuid import UUID
 
+from app.core.pii_fields import pii_text
 from sqlalchemy import text
 from sqlalchemy.engine import Connection
 
@@ -40,10 +41,10 @@ def _evidence(conn, org_id, card_id, chunks):
     values = dict(org=org_id, card=card_id)
     conn.execute(text("DELETE FROM card_evidence WHERE org_id=:org AND card_id=:card"), values)
     if chunks:
-        conn.execute(text("""
+        conn.execute(pii_text("""
             INSERT INTO card_evidence(org_id,card_id,rank,chunk_id,quote,score)
             VALUES (:org,:card,:rank,:chunk,:quote,:score)
-        """), [dict(values, rank=rank, chunk=chunk, score=item.get("score"), quote=item.get("quote"))
+        """, writes={'quote': 'card_evidence.quote'}), [dict(values, rank=rank, chunk=chunk, score=item.get("score"), quote=item.get("quote"))
                for rank, (chunk, item) in enumerate(chunks.items(), 1)])
 
 

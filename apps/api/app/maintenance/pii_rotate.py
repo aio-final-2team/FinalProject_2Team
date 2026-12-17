@@ -7,7 +7,7 @@ import hmac
 import json
 from pathlib import Path
 
-from sqlalchemy import MetaData, Table, select, text
+from sqlalchemy import MetaData, Table, select, text, tuple_
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.core import field_crypto as crypto
@@ -82,9 +82,10 @@ def rotate_database(connection, *, batch_size=500, reindex=False, previous_index
             last = None
             while True:
                 source = reflected[spec.table]
-                query = select(source).order_by(source.c.id).limit(batch_size).with_for_update()
+                keys = list(source.primary_key.columns)
+                query = select(source).order_by(*keys).limit(batch_size).with_for_update()
                 if last is not None:
-                    query = query.where(source.c.id > last)
+                    query = query.where(tuple_(*keys) > tuple_(*last))
                 rows = connection.execute(query).mappings().all()
                 if not rows:
                     break
@@ -100,14 +101,15 @@ def rotate_database(connection, *, batch_size=500, reindex=False, previous_index
                     else:
                         updated = _rotate(value, spec)
                         counts["rotated"] += value is not None
-                    params = {"id": row["id"], "value": json.dumps(updated) if spec.kind == "json" else updated}
+                    params = {**{f"pk_{key.name}": row[key.name] for key in keys}, "value": json.dumps(updated) if spec.kind == "json" else updated}
                     assignment = f"{column}=" + ("CAST(:value AS jsonb)" if spec.kind == "json" else ":value")
                     if reindex and spec.index_column and not spec.index_only:
                         params["index"] = index_value(crypto.decrypt(value, field=spec.name), spec.name)
                         assignment += f",{quote(spec.index_column)}=:index"
                         counts["reindexed"] += value is not None
-                    connection.execute(text(f"UPDATE {table} SET {assignment} WHERE id=:id"), params)
-                last = rows[-1]["id"]
+                    predicate = " AND ".join(f"{quote(key.name)}=:pk_{key.name}" for key in keys)
+                    connection.execute(text(f"UPDATE {table} SET {assignment} WHERE {predicate}"), params)
+                last = tuple(rows[-1][key.name] for key in keys)
         except Exception as exc:
             exc.pii_target = spec.name
             exc.pii_category = "DB" if isinstance(exc, SQLAlchemyError) else ("원본이력" if spec.index_only else "복호화")

@@ -6,6 +6,7 @@ from sqlalchemy import text
 
 from app.core.db import transaction
 from app.mock import seed
+from db.seeds.pii import seed_text
 
 
 def seed_care_notes(connection, convert=lambda value: value):
@@ -23,19 +24,23 @@ def seed_care_notes(connection, convert=lambda value: value):
         args = {**row, "org": org, "owner_id": owner, "child_id": child, "data": json.dumps(data)}
         if (owner, child) in present:
             if "category" in row:
-                connection.execute(text("""
-                    UPDATE memories SET structured=structured || CAST(:data AS jsonb)
+                candidates = connection.execute(seed_text(connection, """
+                    SELECT id,content,structured FROM memories
                     WHERE org_id=:org AND owner_id=:owner_id AND child_id=:child_id AND kind='care_note'
-                      AND content=:content AND deleted_at IS NULL AND confirm_status<>'discarded'
+                      AND deleted_at IS NULL AND confirm_status<>'discarded'
                       AND structured @> '{"is_virtual": true}' AND nullif(trim(structured->>'category'),'') IS NULL
-                """), args)
+                """, reads=('memories.content',)), args).mappings()
+                for item in candidates:
+                    if item['content'] == row['content']:
+                        connection.execute(text("UPDATE memories SET structured=structured || CAST(:data AS jsonb) WHERE id=:id"),
+                                           dict(args, id=item['id']))
             continue
-        connection.execute(text("""
+        connection.execute(seed_text(connection, """
             INSERT INTO memories(org_id,owner_id,child_id,kind,content,structured,confirm_status,confirmed_at)
             SELECT :org,:owner_id,:child_id,'care_note',:content,CAST(:data AS jsonb),:confirm_status,
                    CASE WHEN :confirm_status='confirmed' THEN now() END
             WHERE EXISTS (SELECT 1 FROM child_guardians WHERE (org_id,user_id,child_id)=(:org,:owner_id,:child_id))
-        """), args)
+        """, writes={"content": "memories.content"}), args)
 
 
 if __name__ == "__main__":

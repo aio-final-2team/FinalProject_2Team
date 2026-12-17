@@ -8,7 +8,7 @@ from uuid import UUID
 from argon2 import PasswordHasher
 from sqlalchemy import text
 
-from app.core.pii_fields import FIELDS
+from app.core.pii_fields import codec_row
 from app.core import media
 from app.core.consultation_video import new_room
 from app.core.config import settings
@@ -135,10 +135,7 @@ def copy_rows(connection, org, source, password_hash=None, *, generate_ids=False
     for table in INSERT_ORDER:
         rows = []
         for original in source.get(table, []):
-            row = convert(original)
-            for field in FIELDS:
-                if not field.index_only and field.table == table and field.column in original:
-                    row[field.column] = original[field.column]
+            row = convert(codec_row(original, table, decrypting=True))
             if table == "organizations":
                 row["name"] = org["name"]
                 row["region"] = f"가상동네:{tag}"
@@ -162,7 +159,7 @@ def copy_rows(connection, org, source, password_hash=None, *, generate_ids=False
             if table == "face_gallery" and original["source_face_id"] is None:
                 from uuid import uuid5, NAMESPACE_URL
                 row["id"] = str(uuid5(NAMESPACE_URL, f"{row['org_id']}:{row['child_id']}:{row['source']}"))
-            rows.append({"row": json.dumps(row, default=str)})
+            rows.append({"row": json.dumps(codec_row(row, table), default=str)})
         if rows:
             conflict = "ON CONFLICT (id) DO NOTHING" if table == "organizations" else ""
             identity = "USER" if generate_ids else "SYSTEM"

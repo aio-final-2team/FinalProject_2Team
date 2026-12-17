@@ -2,6 +2,7 @@
 
 import json
 
+from app.core.pii_fields import pii_text
 from sqlalchemy import text
 
 from app.core import missed as rules
@@ -26,20 +27,20 @@ def listing(user, classroom_id, *, read=False):
                 UPDATE class_missed_reads SET read_at=clock_timestamp(),cache_key='',summary=NULL
                 WHERE org_id=:org AND classroom_id=:class AND guardian_id=:user RETURNING read_at
             """), values)}
-        posts = list(reversed(connection.execute(text("""
+        posts = list(reversed(connection.execute(pii_text("""
             SELECT id,body FROM feed_posts WHERE org_id=:org AND classroom_id=:class AND lane='class'
               AND status='published' AND deleted_at IS NULL AND (CAST(:since AS timestamptz) IS NULL OR created_at>:since)
             ORDER BY created_at DESC,id DESC LIMIT :limit
-        """), values | {"since": saved["read_at"], "limit": rules.POST_LIMIT}).mappings().all()))
+        """, reads=('feed_posts.body',)), values | {"since": saved["read_at"], "limit": rules.POST_LIMIT}).mappings().all()))
         key, lines, status = rules.summary(posts, saved)
         if status == "ok":
             connection.execute(text("""
                 UPDATE class_missed_reads SET cache_key=:key,summary=CAST(:summary AS jsonb)
                 WHERE org_id=:org AND classroom_id=:class AND guardian_id=:user
             """), values | {"key": key, "summary": json.dumps(lines, ensure_ascii=False)})
-        meetups = [dict(m) for m in connection.execute(text("""
+        meetups = [dict(m) for m in connection.execute(pii_text("""
             SELECT * FROM class_meetups WHERE org_id=:org AND classroom_id=:class ORDER BY created_at DESC,id DESC
-        """), values).mappings()]
+        """, reads=('class_meetups.title', 'class_meetups.place')), values).mappings()]
         for meetup in meetups:
             meetup["slots"] = [dict(s) for s in connection.execute(text(
                 "SELECT id,start_at,end_at FROM class_meetup_slots WHERE meetup_id=:id ORDER BY start_at,id"),

@@ -13,11 +13,11 @@ from app.modules.documents.search import search_documents
 def ask(user, question, writer=None, checker=None):
     docs = {d["id"]: d for d in list_documents(user, 1, 2147483647, "-created_at")["items"]}
     with transaction() as connection:
-        rows = connection.execute(text("""
+        rows = connection.execute(pii_text("""
             SELECT ch.id,ch.document_id,ch.location,d.effective_from FROM document_chunks ch
             JOIN documents d ON (d.id,d.org_id)=(ch.document_id,ch.org_id)
             WHERE ch.org_id=:org AND ch.document_id=ANY(CAST(:ids AS uuid[]))
-        """), {"org": user.org_id, "ids": list(docs)}).mappings().all()
+        """, reads=('document_chunks.location',)), {"org": user.org_id, "ids": list(docs)}).mappings().all()
     sources = {r["id"]: {"document_id": r["document_id"], "title": docs[r["document_id"]]["title"],
                           "location": r["location"] or "본문",
                           "effective_date": r["effective_from"]} for r in rows}

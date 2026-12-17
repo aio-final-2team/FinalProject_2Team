@@ -5,6 +5,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from uuid import uuid5
 
+from db.seeds.pii import seed_text
 from sqlalchemy import text
 
 from app.core.schedule import KST
@@ -46,12 +47,13 @@ def seed_memories(connection):
                   "decision": "edit_approve" if answer["edit"] else "approve"}
         values["created"] = max(values["created"], datetime.combine(parsed.meta.effective_from, now.time(), KST))
         values["sent"] = values["created"] + timedelta(minutes=10)
-        inserted = connection.scalar(text("""
+        values["title"] = values["question"]
+        inserted = connection.scalar(seed_text(connection, """
             INSERT INTO requests(id,org_id,classroom_id,child_id,requester_id,client_request_id,type,title,body,
                                  status,assignee_id,created_at,updated_at,closed_at)
-            VALUES (:request,:org,:class,:child,:parent,:key,'inquiry',:question,:question,'completed',:teacher,
+            VALUES (:request,:org,:class,:child,:parent,:key,'inquiry',:title,:question,'completed',:teacher,
                     :created,:sent,:sent) ON CONFLICT DO NOTHING RETURNING id
-        """), values)
+        """, writes={'question': 'requests.body', 'title': 'requests.title'}), values)
         if inserted:
             connection.execute(text("""
                 INSERT INTO cards(id,org_id,request_id,kind,status,assignee_id,draft,version,created_at,updated_at,closed_at)
@@ -61,13 +63,13 @@ def seed_memories(connection):
                 INSERT INTO approvals(card_id,org_id,card_version,decided_by,decision,edited_content,created_at)
                 VALUES (:card,:org,1,:teacher,:decision,CAST(:edited AS jsonb),:sent)
             """), values)
-            connection.execute(text("""
+            connection.execute(seed_text(connection, """
                 INSERT INTO request_messages(org_id,request_id,sender_type,sender_id,body,created_at)
                 VALUES (:org,:request,'user',:parent,:question,:created),(:org,:request,'user',:teacher,:answer,:sent)
-            """), values)
-            connection.execute(text("""
+            """, writes={'question': 'request_messages.body', 'answer': 'request_messages.body'}), values)
+            connection.execute(seed_text(connection, """
                 INSERT INTO card_evidence(card_id,org_id,chunk_id,rank,quote) VALUES (:card,:org,:chunk,1,:quote)
-            """), values)
+            """, writes={'quote': 'card_evidence.quote'}), values)
             for action, actor, at in (("created", seed.PARENT, values["created"]),
                                       ("drafted", seed.TEACHER, values["created"]),
                                       ("approved", seed.TEACHER, values["sent"]),
@@ -87,13 +89,13 @@ def seed_memories(connection):
         source = uuid5(seed.ORG, memory["source_answer"] + ":card") if memory.get("source_answer") else None
         if source and not connection.scalar(text("SELECT EXISTS(SELECT 1 FROM cards WHERE id=:id)"), {"id": source}):
             source = None
-        connection.execute(text("""
+        connection.execute(seed_text(connection, """
             INSERT INTO memories(id,org_id,owner_id,kind,reason_code,content,structured,source_card_id,created_at)
             OVERRIDING SYSTEM VALUE
             VALUES (:id,:org,:owner,:kind,:reason_code,:content,CAST(:structured AS jsonb),:source,:at)
             ON CONFLICT (id) DO UPDATE SET source_card_id=coalesce(memories.source_card_id,EXCLUDED.source_card_id)
             WHERE memories.deleted_at IS NULL
-        """), {**memory, "id": 990200001+index, "org": seed.ORG, "owner": USERS[memory["owner"]],
+        """, writes={'content': 'memories.content'}), {**memory, "id": 990200001+index, "org": seed.ORG, "owner": USERS[memory["owner"]],
                "reason_code": memory.get("reason_code"), "source": source,
                "structured": json.dumps({**memory["structured"], "is_virtual": True}),
                "at": connection.scalar(text("SELECT closed_at+interval '1 minute' FROM cards WHERE id=:id"),
@@ -108,11 +110,11 @@ def seed_memories(connection):
                 propose_rule(connection, values["owner"], rule["reason_code"], rule["rule_text"],
                              json.loads(values["json"]), org_id=seed.ORG)
         else:
-            connection.execute(text("""
+            connection.execute(seed_text(connection, """
                 INSERT INTO memory_rules(id,org_id,owner_id,reason_code,rule_text,rule_json,status,created_at,decided_at)
                 VALUES (:id,:org,:owner,:reason_code,:rule_text,CAST(:json AS jsonb),:status,:created,:decided)
                 ON CONFLICT DO NOTHING
-            """), values)
+            """, writes={'rule_text': 'memory_rules.rule_text'}), values)
     vectors = embedding.embed([answer["question"] for answer in pending]) if pending else []
     if len(vectors) != len(pending) or any(len(vector) != 1024 for vector in vectors):
         print("경고: EMBEDDING_MODEL=BAAI/bge-m3 또는 실제 모델을 사용할 수 없어 saved_answers는 건너뜀")

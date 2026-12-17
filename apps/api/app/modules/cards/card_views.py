@@ -3,6 +3,7 @@
 from collections import Counter
 from datetime import datetime, timedelta
 
+from app.core.pii_fields import pii_text
 from sqlalchemy import text
 
 from app.core.pii_fields import read_row, read_rows
@@ -194,17 +195,18 @@ def detail(user, card_id):
         evidence = [
             dict(row)
             for row in connection.execute(
-                text("""
+                pii_text("""
             SELECT d.title AS document_title,ch.location,coalesce(d.effective_from,d.created_at::date) AS effective_from,
-                   coalesce(e.quote,'') AS quote,(d.status='active'
+                   e.quote AS quote,(d.status='active'
                      AND (d.effective_to IS NULL OR d.effective_to>=CURRENT_DATE)) AS is_current
             FROM card_evidence e JOIN document_chunks ch ON (ch.id,ch.org_id)=(e.chunk_id,e.org_id)
             JOIN documents d ON (d.id,d.org_id)=(ch.document_id,ch.org_id)
             WHERE e.card_id=:id AND e.org_id=:org ORDER BY e.rank,ch.id
-        """),
+        """, reads=('document_title=documents.title', 'document_chunks.location', 'card_evidence.quote')),
                 {"id": card_id, "org": user.org_id},
             ).mappings()
         ]
+        evidence = [dict(item) | {"quote": item["quote"] or ""} for item in evidence]
         warnings = []
         if any(not e["is_current"] for e in evidence):
             warnings.append("stale_evidence")
@@ -220,7 +222,7 @@ def detail(user, card_id):
             warnings.append("notify_failed")
         instruction = (
             read_row(connection.execute(
-                text("""
+                pii_text("""
             SELECT a.reason_text AS text,a.created_at AS at,u.id,u.display_name
             FROM approvals a JOIN cards c ON (c.id,c.org_id)=(a.card_id,a.org_id)
             JOIN users u ON (u.id,u.org_id)=(a.decided_by,a.org_id)
@@ -228,7 +230,7 @@ def detail(user, card_id):
               AND (:legacy OR EXISTS (SELECT FROM agent_reviews x JOIN agent_reviews y USING (org_id,dispatch_id)
                               WHERE x.org_id=:org AND x.card_id=:card AND y.card_id=c.id))
             ORDER BY a.id DESC LIMIT 1
-        """),
+        """, reads=('text=approvals.reason_text',)),
                 {"request": card["request_id"], "org": user.org_id, "card": card_id,
                  "legacy": store.started_design(connection, "request", req["id"]) == "legacy"},
             )
@@ -239,7 +241,7 @@ def detail(user, card_id):
         )
         rule = (
             connection.execute(
-                text("SELECT id,reason_code,rule_text,status FROM memory_rules WHERE id=:id AND org_id=:org"),
+                pii_text("SELECT id,reason_code,rule_text,status FROM memory_rules WHERE id=:id AND org_id=:org", reads=('memory_rules.rule_text',)),
                 {"id": card["subject_id"], "org": user.org_id},
             )
             .mappings()

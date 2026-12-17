@@ -2,7 +2,7 @@
 
 from datetime import datetime
 
-from sqlalchemy import text
+from app.core.pii_fields import pii_text, decode_value
 
 from app.core.calendar import items, reminders
 from app.core.db import transaction
@@ -35,7 +35,7 @@ def sync_reminders(connection, org, documents):
 
 def listing(user, start, end):
     with transaction() as connection:
-        rows = connection.execute(text("""
+        rows = connection.execute(pii_text("""
             SELECT d.*, ARRAY(SELECT dc.classroom_id FROM document_classrooms dc
                              WHERE (dc.document_id,dc.org_id)=(d.id,d.org_id)) AS classroom_ids,
                    coalesce((SELECT jsonb_agg(jsonb_build_object('chunk_index',ch.chunk_index,
@@ -43,5 +43,7 @@ def listing(user, start, end):
                        FROM document_chunks ch WHERE (ch.document_id,ch.org_id)=(d.id,d.org_id)), '[]') AS chunks
             FROM documents d WHERE d.org_id=:org AND d.status='active' AND d.ingest_status='succeeded'
               AND d.doc_type IN ('schedule','notice') ORDER BY d.id
-        """), {"org": user.org_id}).mappings().all()
+        """, reads=('documents.title', 'documents.source_url')), {"org": user.org_id}).mappings().all()
+        rows = [dict(row) | {"chunks": [dict(chunk) | {"location": decode_value(chunk["location"], "document_chunks.location")}
+                                       for chunk in row["chunks"]]} for row in rows]
         return items(user, rows, start, end)

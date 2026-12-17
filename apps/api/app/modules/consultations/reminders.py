@@ -2,6 +2,7 @@
 
 from datetime import datetime, time, timedelta
 
+from app.core.pii_fields import pii_text
 from sqlalchemy import text
 
 from app.core import scope
@@ -19,7 +20,7 @@ from app.modules.requests.events import record
 def report_delay(user, booking_id, expected_end_at, *, now=None):
     now = (now or datetime.now(KST)).astimezone(KST)
     with transaction() as connection:
-        initial = connection.execute(text("SELECT * FROM consultation_bookings WHERE id=:id AND org_id=:org"),
+        initial = connection.execute(pii_text("SELECT * FROM consultation_bookings WHERE id=:id AND org_id=:org", reads=('consultation_bookings.video_room',)),
                                      {"id": booking_id, "org": user.org_id}).mappings().one_or_none()
         if initial is None:
             scope._checked(user, None, False, "booking", booking_id)
@@ -29,10 +30,10 @@ def report_delay(user, booking_id, expected_end_at, *, now=None):
         scope.classroom_in_scope(user, scoped_request["classroom_id"], connection=connection)
         # 점검과 직렬화하고 T35와 요청 → 담임 → 상담실 → 예약 순서를 맞춰요.
         connection.execute(text("SELECT pg_advisory_xact_lock(hashtextextended('consult:reminders',0))"))
-        req = connection.execute(text("SELECT * FROM requests WHERE id=:id FOR NO KEY UPDATE"),
+        req = connection.execute(pii_text("SELECT * FROM requests WHERE id=:id FOR NO KEY UPDATE", reads=('requests.title', 'requests.body')),
                                  {"id": initial["request_id"]}).mappings().one()
         lock_resources(connection, [initial])
-        row = connection.execute(text("SELECT * FROM consultation_bookings WHERE id=:id FOR UPDATE"),
+        row = connection.execute(pii_text("SELECT * FROM consultation_bookings WHERE id=:id FOR UPDATE", reads=('consultation_bookings.video_room',)),
                                  {"id": booking_id}).mappings().one()
         if row["status"] != "confirmed" or req["status"] != "sent_or_booked":
             raise ApiError(409, "INVALID_TRANSITION")
@@ -122,14 +123,14 @@ def sweep_consultation_notifications(now=None, *, teacher_id=None, day=None):
         if not connection.scalar(text("SELECT pg_try_advisory_xact_lock(hashtextextended('consult:reminders',0))")):
             return 0
         rows = []
-        for row in connection.execute(text("""
+        for row in connection.execute(pii_text("""
             SELECT b.*,lower(b.period) AS start,coalesce(b.expected_end_at,upper(b.period)) AS end,
                    upper(b.period) AS scheduled_end,s.card_id
             FROM consultation_bookings b LEFT JOIN consultation_slots s ON (s.id,s.org_id)=(b.slot_id,b.org_id)
             WHERE b.status='confirmed'
               AND (upper(b.period)>:now OR b.expected_end_at>:now)
               AND lower(b.period)<:now+interval '1 day'
-        """ + filters + " ORDER BY b.id"), params).mappings():
+        """ + filters + " ORDER BY b.id", reads=('consultation_bookings.video_room',)), params).mappings():
             if recipient := _recipient(connection, row):
                 rows.append(dict(row, requester_id=recipient))
         due = list(alerts(rows, now))
@@ -166,12 +167,12 @@ def sweep_consultation_notifications(now=None, *, teacher_id=None, day=None):
             candidates = alternatives(connection, booking, until, now) if until else []
             saved = 0
             for recipient, key, after in pending:
-                created = connection.execute(text("""
+                created = connection.execute(pii_text("""
                     INSERT INTO notifications(org_id,recipient_id,request_id,kind,title,body,dedupe_key,
                                               deliver_after,next_attempt_at,created_at)
                     VALUES (:org,:recipient,:request,:kind,:title,:body,:key,:after,:now,:now)
                     ON CONFLICT (dedupe_key) DO NOTHING RETURNING id,org_id,deliver_after
-                """), {"org": booking["org_id"], "recipient": recipient, "request": booking["request_id"],
+                """, writes={'title': 'notifications.title', 'body': 'notifications.body'}), {"org": booking["org_id"], "recipient": recipient, "request": booking["request_id"],
                        "kind": kind, "title": NOTIFICATION_TITLES[kind], "body": message(booking, kind, candidates),
                        "key": key, "after": after, "now": now}).mappings().one_or_none()
                 audit.deferred(connection, created, now)

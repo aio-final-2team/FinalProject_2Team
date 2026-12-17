@@ -2,6 +2,7 @@
 
 from uuid import UUID
 
+from app.core.pii_fields import decode_value
 from sqlalchemy import text
 
 from agents.guardrails.sensitive import mask_sensitive
@@ -183,6 +184,7 @@ def listing(user, kind, classroom_id, page, size):
             ORDER BY r.created_at DESC,r.id DESC
         """), dict(org=user.org_id, director=user.role == "director", rooms=rooms,
                    kind=kind, room=classroom_id)).mappings()
+        rows = [_read_holds(r) for r in rows]
         candidates = [r for r in rows if visible(user, rooms, r)
                       and not r["stale"] and (not r["card_id"] or r["holds"] or r["status"] == "on_hold")
                       and _current_target(conn, r)]
@@ -217,7 +219,7 @@ def _one(conn, user, review_id, lock=False):
     scope.classroom_in_scope(user, row["classroom_id"], connection=conn)
     if not visible(user, (row["classroom_id"],), row) or not _current_target(conn, row, lock=lock):
         raise ApiError(404, "NOT_FOUND")
-    return dict(row)
+    return _read_holds(row)
 
 
 def decide(user, review_id, body):
@@ -258,3 +260,8 @@ def decide(user, review_id, body):
         result = ReviewResult(id=review_id, version=body.version+1, action=body.action, followup_request_id=linked)
         review_audit.decision(conn, req, user, body, draft_version, result, **recheck)
         return result
+
+
+def _read_holds(row):
+    return dict(row) | {"holds": {code: dict(hold) | {"reason": decode_value(hold["reason"], "agent_holds.reason")}
+                                  for code, hold in row["holds"].items()}}

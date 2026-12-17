@@ -2,7 +2,7 @@
 
 from datetime import datetime
 
-from sqlalchemy import text
+from app.core.pii_fields import pii_text
 
 from app.modules.consultations import slot_audit
 from app.core import consultation_video as rules, scope
@@ -14,11 +14,11 @@ from app.modules.requests.events import record
 
 
 def _booking(connection, user, booking_id, *, joining=False):
-    row = connection.execute(text("""
+    row = connection.execute(pii_text("""
         SELECT b.*,r.child_id FROM consultation_bookings b
         JOIN requests r ON (r.id,r.org_id)=(b.request_id,b.org_id)
         WHERE b.id=:id AND b.org_id=:org
-    """), {"id": booking_id, "org": user.org_id}).mappings().one_or_none()
+    """, reads=('consultation_bookings.video_room',)), {"id": booking_id, "org": user.org_id}).mappings().one_or_none()
     if row is None:
         scope._checked(user, None, False, "booking", booking_id)
     allowed = user.role == "teacher" and row["teacher_id"] == user.id
@@ -30,7 +30,7 @@ def _booking(connection, user, booking_id, *, joining=False):
             record(audit, {"id": row["request_id"], "org_id": user.org_id}, "permission_denied",
                    actor_type="user", actor_id=user.id, resource="booking", resource_id=str(booking_id))
         raise ApiError(403, "FORBIDDEN_ROLE")
-    row = connection.execute(text("SELECT * FROM consultation_bookings WHERE id=:id FOR UPDATE"),
+    row = connection.execute(pii_text("SELECT * FROM consultation_bookings WHERE id=:id FOR UPDATE", reads=('consultation_bookings.video_room',)),
                              {"id": booking_id}).mappings().one()
     return {**row, "period": {"start": row["period"].lower, "end": row["period"].upper}}
 
@@ -40,9 +40,9 @@ def change_mode(user, booking_id, mode, *, now=None):
         booking = _booking(connection, user, booking_id)
         rules.check(booking, now or datetime.now(KST))
         if booking["mode"] != mode:
-            connection.execute(text("UPDATE consultation_bookings SET mode=:mode,video_room=:room WHERE id=:id"),
+            connection.execute(pii_text("UPDATE consultation_bookings SET mode=:mode,video_room=:room WHERE id=:id", writes={'room': 'consultation_bookings.video_room'}),
                                {"id": booking_id, "mode": mode, "room": rules.new_room() if mode == "video" else None})
-            req = connection.execute(text("SELECT * FROM requests WHERE id=:id"),
+            req = connection.execute(pii_text("SELECT * FROM requests WHERE id=:id", reads=('requests.title', 'requests.body')),
                                      {"id": booking["request_id"]}).mappings().one()
             event = record(connection, req, "consultation_mode_changed", actor_type="user", actor_id=user.id,
                            booking_id=str(booking_id), mode=mode)

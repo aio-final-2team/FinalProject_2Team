@@ -2,6 +2,7 @@
 
 from datetime import datetime, timedelta
 
+from app.core.pii_fields import pii_text
 from sqlalchemy import text
 
 from app.modules.notifications import guardian_delivery
@@ -46,7 +47,7 @@ def deliver_pending(now=None):
     now = now or datetime.now(KST)
     sent = 0
     with transaction() as connection:
-        rows = connection.execute(text(f"""
+        rows = connection.execute(pii_text(f"""
             SELECT n.*,u.role,u.is_active,r.risk_level,r.risk_category,r.type AS request_type,
                    {CALENDAR_ACCESS} AS calendar_access
             FROM notifications n JOIN users u ON (u.id,u.org_id)=(n.recipient_id,n.org_id)
@@ -54,21 +55,21 @@ def deliver_pending(now=None):
             WHERE n.status='pending' AND n.attempts<:max
               AND n.deliver_after<=:now AND n.next_attempt_at<=:now+interval '5 seconds'
             ORDER BY n.deliver_after,n.id LIMIT 100 FOR UPDATE OF n SKIP LOCKED
-        """), {"now": now, "max": MAX_ATTEMPTS}).mappings().all()
+        """, reads=('notifications.title', 'notifications.body')), {"now": now, "max": MAX_ATTEMPTS}).mappings().all()
         for row in rows:
             if not row["calendar_access"]:
                 connection.execute(text("DELETE FROM notifications WHERE id=:id"), {"id": row["id"]})
                 continue
             current = True
             if row["kind"] in KINDS:
-                bookings = [dict(b) for b in connection.execute(text("""
+                bookings = [dict(b) for b in connection.execute(pii_text("""
                     SELECT b.*,lower(b.period) AS start,upper(b.period) AS scheduled_end,
                            coalesce(b.expected_end_at,upper(b.period)) AS end
                     FROM consultation_bookings b JOIN requests r ON (r.id,r.org_id)=(b.request_id,b.org_id)
                     WHERE b.org_id=:org AND b.status='confirmed' AND r.status='sent_or_booked'
                       AND r.type='consultation' AND coalesce(b.expected_end_at,upper(b.period))>:now
                       AND lower(b.period)<:now+interval '1 day'
-                """), {"org": row["org_id"], "now": now}).mappings()]
+                """, reads=('consultation_bookings.video_room',)), {"org": row["org_id"], "now": now}).mappings()]
                 current = any(notification_key(b, kind, until, row["recipient_id"]) == row["dedupe_key"]
                               for b, kind, until in alerts(bookings, now))
             if not current:

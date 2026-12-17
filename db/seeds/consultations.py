@@ -3,6 +3,7 @@
 import json
 from datetime import datetime, time, timedelta
 
+from db.seeds.pii import seed_text
 from sqlalchemy import text
 
 from app.core.schedule import KST
@@ -53,19 +54,19 @@ def seed_case(connection, key, start, classroom, child, parent, teacher, *, done
           AND tstzrange(lower(period),coalesce(expected_end_at,upper(period)),'[)') && tstzrange(:start,:end,'[)'))
     """), values):
         return None
-    req = connection.execute(text("""
+    req = connection.execute(seed_text(connection, """
         INSERT INTO requests(id,org_id,classroom_id,child_id,requester_id,client_request_id,type,title,body,
                              status,assignee_id,created_at,updated_at)
-        VALUES (:request,:org,:classroom,:child,:parent,:key,'consultation','아이 생활 상담 (가상)',:body,
+        VALUES (:request,:org,:classroom,:child,:parent,:key,'consultation',:_pii_title,:body,
                 'sent_or_booked',:teacher,:created,:booked)
         ON CONFLICT DO NOTHING RETURNING *
-    """), values).mappings().one_or_none()
+    """, reads=('requests.title', 'requests.body'), writes={'_pii_title': 'requests.title', 'body': 'requests.body'}, defaults={'_pii_title': '아이 생활 상담 (가상)'}), values).mappings().one_or_none()
     if req is None:
         return None
-    connection.execute(text("""
+    connection.execute(seed_text(connection, """
         INSERT INTO request_messages(org_id,request_id,sender_type,sender_id,body,created_at)
         VALUES (:org,:request,'user',:parent,:body,:created)
-    """), values)
+    """, writes={'body': 'request_messages.body'}), values)
     card = connection.execute(text("""
         INSERT INTO cards(id,org_id,request_id,kind,status,assignee_id,draft,version,created_at,updated_at,closed_at)
         VALUES (:card,:org,:request,'consult_slots','done',:teacher,'{"summary":"가상 상담 예약"}',
@@ -75,10 +76,10 @@ def seed_case(connection, key, start, classroom, child, parent, teacher, *, done
         INSERT INTO consultation_slots(org_id,card_id,teacher_id,room_id,period,rank,status,chosen_at,created_at)
         VALUES (:org,:card,:teacher,:room,tstzrange(:start,:end,'[)'),1,'confirmed',:chosen,:created) RETURNING id
     """), values)
-    connection.execute(text("""
+    connection.execute(seed_text(connection, """
         INSERT INTO consultation_bookings(id,org_id,request_id,slot_id,teacher_id,room_id,period,confirmed_by,created_at,mode,video_room)
         VALUES (:booking,:org,:request,:slot,:teacher,:room,tstzrange(:start,:end,'[)'),:teacher,:booked,:mode,:video_room)
-    """), {**values, "slot": slot_id, "mode": "video" if video else "in_person",
+    """, writes={'video_room': 'consultation_bookings.video_room'}), {**values, "slot": slot_id, "mode": "video" if video else "in_person",
            "video_room": new_room() if video else None})
     connection.execute(text("""
         INSERT INTO approvals(org_id,card_id,card_version,decided_by,decision,created_at)

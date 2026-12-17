@@ -1,6 +1,9 @@
 """학부모 요청·대화·확인. 범위 검사와 SQL 변경을 같은 트랜잭션에서 해요."""
 
+import json
 from typing import get_args
+
+from app.core.pii_fields import pii_text
 
 from sqlalchemy import text
 
@@ -23,7 +26,7 @@ from app.modules.requests.events import record
 
 
 def _lock(connection, request_id):
-    return dict(connection.execute(text("SELECT * FROM requests WHERE id=:id FOR NO KEY UPDATE"),
+    return dict(connection.execute(pii_text("SELECT * FROM requests WHERE id=:id FOR NO KEY UPDATE", reads=('requests.title', 'requests.body')),
                                    {"id": request_id}).mappings().one())
 
 
@@ -174,7 +177,7 @@ def sweep_expired_requests():
             "SELECT pg_try_advisory_xact_lock(hashtextextended('requests:expiry',0))"
         )):
             return 0
-        rows = connection.execute(text("""
+        rows = connection.execute(pii_text("""
             SELECT r.* FROM requests r WHERE EXISTS (
                 SELECT 1 FROM cards c WHERE c.request_id=r.id AND (
                     (c.status='on_hold' AND c.hold_until<=CURRENT_DATE) OR
@@ -182,7 +185,7 @@ def sweep_expired_requests():
                         SELECT 1 FROM consultation_slots s WHERE s.card_id=c.id
                           AND s.status='chosen_by_parent' AND s.chosen_at<=now()-interval '24 hours'))))
             ORDER BY r.id FOR NO KEY UPDATE OF r SKIP LOCKED
-        """)).mappings().all()
+        """, reads=('requests.title', 'requests.body'))).mappings().all()
         for row in rows:
             _expire(connection, dict(row))
         return len(rows)
@@ -371,22 +374,24 @@ def detail(user, request_id):
                 return {"id": row["id"], "period": {"start": row["start"], "end": row["end"]}, "room": row["room"]}
             consultation = {"slots": [period(row) | {"status": row["status"]} for row in slots],
                             "booking": period(booking) | {"mode": booking["mode"]} if booking else None}
-        rejection = connection.execute(text("""
+        rejection = connection.execute(pii_text("""
             SELECT a.reason_code,a.reason_text FROM approvals a JOIN cards c ON (c.id,c.org_id)=(a.card_id,a.org_id)
             WHERE c.request_id=:id AND c.org_id=:org AND a.decision='dismiss' ORDER BY a.id DESC LIMIT 1
-        """), values).mappings().one_or_none() if req["status"] == "rejected" else None
-        sources = connection.execute(text("""
-            SELECT d.title AS document_title,ch.location,d.effective_from
+        """, reads=('approvals.reason_text',)), values).mappings().one_or_none() if req["status"] == "rejected" else None
+        sources = connection.execute(pii_text("""
+            SELECT d.title AS document_title,ch.location,d.effective_from,d.doc_type,d.source,c.draft->>'text' AS draft_text
             FROM cards c JOIN card_evidence e ON (e.card_id,e.org_id)=(c.id,c.org_id)
             JOIN document_chunks ch ON (ch.id,ch.org_id)=(e.chunk_id,e.org_id)
             JOIN documents d ON (d.id,d.org_id)=(ch.document_id,ch.org_id)
             WHERE c.request_id=:id AND c.org_id=:org AND (NOT :parent OR d.visibility IN ('parents','all'))
               AND EXISTS (SELECT 1 FROM approvals a WHERE (a.card_id,a.org_id)=(c.id,c.org_id)
                           AND a.decision IN ('approve','edit_approve'))
-              AND (d.doc_type<>'law' OR d.source<>'public_api'
-                   OR (split_part(d.title,' ',1)<>'' AND strpos(coalesce(c.draft->>'text',''),split_part(d.title,' ',1))>0))
             ORDER BY c.created_at,c.id,e.rank,ch.id
-        """), values).mappings().all() if req["status"] in ("sent_or_booked", "completed") else []
+        """, reads=('document_title=documents.title', 'document_chunks.location')), values).mappings().all() if req["status"] in ("sent_or_booked", "completed") else []
+        sources = [{key: row[key] for key in ("document_title", "location", "effective_from")} for row in sources
+                   if row["doc_type"] != "law" or row["source"] != "public_api"
+                   or (row["document_title"].split(" ")[0] and row["document_title"].split(" ")[0]
+                       in (row["draft_text"] or ""))]
         care_state = care.view(connection, req) if req["type"] in CARE_REQUEST_TYPES else None
         if care_state:
             req["missing_fields"] = care_state["missing_fields"]
@@ -408,10 +413,10 @@ def listing(user, status, page, size, sort, answered_by=None, classroom_id=None,
 
     with transaction() as connection:
         # 본인 요청의 만료를 먼저 반영한 뒤 상태·정렬·쪽 나누기를 적용해요.
-        rows = connection.execute(text("""
+        rows = connection.execute(pii_text("""
             SELECT * FROM requests WHERE org_id=:org AND requester_id=:user
               ORDER BY id
-        """), {"org": user.org_id, "user": user.id}).mappings().all()
+        """, reads=('requests.title', 'requests.body')), {"org": user.org_id, "user": user.id}).mappings().all()
         due = _expire_due(connection, user.org_id, [row["id"] for row in rows])
         requests = [_expire(connection, dict(row)) if row["id"] in due else dict(row) for row in rows]
         requests = [req for req in requests if status is None or req["status"] == status]
@@ -443,7 +448,7 @@ def staff_listing(user, status, page, size, sort, answered_by, classroom_id, typ
     with transaction() as connection:
         if classroom_id:
             scope.classroom_in_scope(user, classroom_id, connection=connection)
-        rows = read_rows(connection.execute(text("""
+        rows = read_rows(connection.execute(pii_text("""
             SELECT r.*,c.display_name AS child_name,u.display_name AS requester_name,
                 CASE WHEN EXISTS (SELECT 1 FROM events e WHERE e.org_id=r.org_id AND e.request_id=r.id
                     AND e.action='out_of_scope_answered') THEN 'agent'
@@ -463,7 +468,7 @@ def staff_listing(user, status, page, size, sort, answered_by, classroom_id, typ
                 -- 다른 반 요청도 카드를 재배정받았으면 보여요(상세 request_in_scope와 같은 예외, 기획서 2.4).
                 OR EXISTS (SELECT 1 FROM cards k WHERE k.org_id=r.org_id AND k.request_id=r.id AND k.assignee_id=:user))
             ORDER BY r.id
-        """), {"org": user.org_id, "class": classroom_id, "type": type,
+        """, reads=('requests.title', 'requests.body')), {"org": user.org_id, "class": classroom_id, "type": type,
                "user": user.id, "director": user.role == "director"}).mappings().all(), child_name="children.display_name", requester_name="users.display_name")
         requests = []
         # 요청마다 만료 조회를 따로 하지 않고, 만료될 요청만 한 번에 골라 처리해요(성주 #365 리뷰).

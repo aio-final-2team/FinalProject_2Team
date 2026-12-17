@@ -1,6 +1,7 @@
 """가상 이웃 원은 데모·사람별 QA 원의 고정 ID 규칙을 함께 써요. 재실행해도 글은 덮지 않아요."""
 
 from argon2 import PasswordHasher
+from db.seeds.pii import seed_text
 from sqlalchemy import text
 
 
@@ -42,7 +43,7 @@ def seed_neighborhood(connection, org=seed.ORG, convert=lambda value: value, *, 
             VALUES (:org,:parent,:item,:version) ON CONFLICT DO NOTHING"""),
             {**args, "item": item, "version": CONSENT_VERSION})
     for post in seed.NEIGHBORHOOD_POSTS:
-        connection.execute(text("""INSERT INTO feed_posts
+        connection.execute(seed_text(connection, """INSERT INTO feed_posts
             (id,org_id,lane,author_id,body,share_neighborhood,created_at)
-            VALUES (:id,:org,'org',:parent,:body,true,:now) ON CONFLICT DO NOTHING"""),
+            VALUES (:id,:org,'org',:parent,:body,true,:now) ON CONFLICT DO NOTHING""", writes={'body': 'feed_posts.body'}),
             {**args, "id": convert(post["id"]), "body": post["body"], "now": seed.FEED_CREATED_AT})

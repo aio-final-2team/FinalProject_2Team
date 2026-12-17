@@ -4,6 +4,7 @@ from app.modules.memories.records import dialogue_read
 import logging
 from dataclasses import replace
 
+from app.core.pii_fields import pii_text
 from sqlalchemy import text
 
 from app.core.db import transaction
@@ -32,11 +33,11 @@ def conversation(connection, req, *, input_version=None):
             raise ValueError("보호자의 입력 판이 아니에요")
         dialogue_read(req, rows, "\n".join(r["body"] for r in rows), min(MEMORY_DIALOGUE_MAX_CHARS, len("\n".join(r["body"] for r in rows))), "a")
         return "\n".join(r["body"] for r in rows), rows
-    rows = connection.execute(text("""
+    rows = connection.execute(pii_text("""
         SELECT m.sender_type,m.body,m.created_at,u.role FROM request_messages m
         LEFT JOIN users u ON (u.id,u.org_id)=(m.sender_id,m.org_id)
         WHERE m.org_id=:org AND m.request_id=:id ORDER BY m.created_at,m.id
-    """), {"org": req["org_id"], "id": req["id"]}).mappings().all()
+    """, reads=('request_messages.body',)), {"org": req["org_id"], "id": req["id"]}).mappings().all()
     lines = [f"{SPEAKERS.get(row['role'], '안내') if row['sender_type'] == 'user' else '안내'}: {row['body']}"
              for row in rows]
     dialogue_read(req, rows, "\n".join(lines), len("\n".join(lines)), "legacy")

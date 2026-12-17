@@ -12,6 +12,7 @@ import json
 import logging
 from uuid import UUID
 
+from app.core.pii_fields import pii_text
 from sqlalchemy import text
 
 from app.core.db import transaction
@@ -118,10 +119,10 @@ def run(connection, child_id, record=True, at=None):
     connection.execute(text("DELETE FROM feed_photo_children WHERE photo_id = ANY(:ids) AND org_id=:org"),
                        {**key, "ids": solo})
     connection.execute(text("DELETE FROM feed_photos WHERE id = ANY(:ids) AND org_id=:org"), {**key, "ids": solo})
-    connection.execute(text("""
-        UPDATE memories SET deleted_at=now(),content='',structured='{}'::jsonb
+    connection.execute(pii_text("""
+        UPDATE memories SET deleted_at=now(),content=:_pii_content,structured='{}'::jsonb
         WHERE id = ANY(:ids) AND org_id=:org AND deleted_at IS NULL
-    """), {**key, "ids": todo["memory_ids"]})
+    """, writes={'_pii_content': 'memories.content'}, defaults={'_pii_content': ''}), {**key, "ids": todo["memory_ids"]})
     if record:
         detail = {"child_id": str(child_id),
                   "withdrawn": True, "photo_ids": [str(i) for i in solo],

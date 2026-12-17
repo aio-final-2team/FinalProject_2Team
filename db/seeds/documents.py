@@ -11,6 +11,7 @@
 
 from pathlib import Path
 
+from db.seeds.pii import seed_text
 from sqlalchemy import text
 
 from app.mock import seed
@@ -38,14 +39,14 @@ def seed_documents(connection) -> dict[str, list[str]]:
         if meta.classroom_keys and not classrooms:
             skipped.append(meta.id)
             continue
-        document_id = connection.scalar(text("""
+        document_id = connection.scalar(seed_text(connection, """
             INSERT INTO documents (org_id, title, doc_type, visibility, source, effective_from, status,
                                    ingest_status, content_sha256, is_virtual)
             VALUES (:org, :title, :doc_type, :visibility, 'virtual', :effective_from, 'active',
                     'succeeded', :sha, true)
             ON CONFLICT (org_id, content_sha256) DO NOTHING
             RETURNING id
-        """), {"org": seed.ORG, "title": meta.title, "doc_type": meta.doc_type, "visibility": meta.visibility,
+        """, writes={'title': 'documents.title'}), {"org": seed.ORG, "title": meta.title, "doc_type": meta.doc_type, "visibility": meta.visibility,
                "effective_from": meta.effective_from, "sha": parsed.content_sha256})
         if document_id is None:
             skipped.append(meta.id)
@@ -55,10 +56,10 @@ def seed_documents(connection) -> dict[str, list[str]]:
                 INSERT INTO document_classrooms (document_id, classroom_id, org_id) VALUES (:d, :c, :org)
             """), {"d": document_id, "c": classroom_id, "org": seed.ORG})
         for chunk in parsed.chunks:
-            connection.execute(text("""
+            connection.execute(seed_text(connection, """
                 INSERT INTO document_chunks (document_id, org_id, chunk_index, location, content)
                 VALUES (:d, :org, :i, :loc, :content)
-            """), {"d": document_id, "org": seed.ORG, "i": chunk.index, "loc": chunk.location,
+            """, writes={'loc': 'document_chunks.location'}), {"d": document_id, "org": seed.ORG, "i": chunk.index, "loc": chunk.location,
                    "content": chunk.content})
         added.append(meta.id)
     connection.execute(text("""
