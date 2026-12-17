@@ -110,19 +110,36 @@ def _consult(job, s, teacher):
 
 
 def _close(s, teacher):
-    from fastapi import BackgroundTasks
+    from fastapi import BackgroundTasks, Response
 
-    from app.api.schemas.actions import NoteDraftIn
+    from app.api.schemas.actions import NoteCloseIn, NoteDraftIn, NoteRevisionIn
+    from app.core import config
     from app.modules.daily_notes import notes, runner
 
     data = dict(classroom_id=UUID(s.classroom_id), note_date=s.today, supplies="", activities=s.activities,
                 activity_items=list(s.activity_items))
-    if not (s.activities or s.activity_items):
+    closing = config.settings.agent_design == "a"
+    has_activity = bool(s.activities or s.activity_items)
+    if not has_activity and not closing:
         return None
-    batch, created = notes.draft(teacher, NoteDraftIn(**data), BackgroundTasks())
+    if closing:
+        from app.api.routes import resources
+
+        child = UUID(s.child_id) if getattr(s, "child_id", None) else None
+        response = Response(status_code=202)
+        if has_activity:
+            body = NoteRevisionIn(**data, child_id=child)
+            batch = resources.propose_note_revision(body, response, BackgroundTasks(), teacher)
+        else:
+            body = NoteCloseIn(classroom_id=data["classroom_id"], note_date=s.today, child_id=child)
+            batch = resources.close_notes(body, response, BackgroundTasks(), teacher)
+        created = response.status_code == 202
+    else:
+        batch, created = notes.draft(teacher, NoteDraftIn(**data), BackgroundTasks())
     if not created:
         return None
-    runner.run_daily_note_drafts(batch["input_id"])
+    if batch["draft_status"] == "queued":
+        runner.run_daily_note_drafts(batch["input_id"])
     return batch["input_id"]
 
 
@@ -273,7 +290,12 @@ def _read(conn, step, event, before, target, staff):
                 continue
             draft = r.payload | (r.draft or {})
             draft["purpose"] = r.purpose
-            if r.note:
+            if r.purpose == "daily_note_revision":
+                from app.core import users
+                from app.modules.daily_notes import notes
+
+                draft["content"] = notes.revision(users.get_user(r.assignee_id), r.id)["content"]
+            elif r.note:
                 draft["content"] = r.note
             if row.source_id in staff.teachers:
                 staff.detail(row.source_id, r.kind, draft)

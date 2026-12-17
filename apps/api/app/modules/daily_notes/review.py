@@ -56,7 +56,7 @@ def enqueue(conn, entry, version=1):
     if not teacher or teacher.role != "teacher":
         raise PermissionError("담임을 확인해 주세요")
     child = entry.get("child_id")
-    if not entry.get("activities") and not child:
+    if "child_id" not in entry and not entry.get("activities"):
         child = conn.scalar(text("""
             SELECT child_id FROM agent_dispatch WHERE org_id=:org AND incident_id=:id
               AND source_kind='daily_note' AND seq IS NULL ORDER BY input_version DESC LIMIT 1
@@ -190,8 +190,9 @@ class NoteReview:
         with self.conn.begin_nested():
             self.apply()
             refs = tuple(CardDraft("daily_note", "daily_note", {}, child, note) for child, note in self.conn.execute(
-                text("SELECT child_id,id FROM daily_notes WHERE input_id=:id AND org_id=:org ORDER BY child_id"),
-                dict(id=incident.source_id, org=incident.org_id)))
+                text("""SELECT child_id,id FROM daily_notes WHERE input_id=:id AND org_id=:org
+                     AND (CAST(:child AS uuid) IS NULL OR child_id=:child) ORDER BY child_id"""),
+                dict(id=incident.source_id, org=incident.org_id, child=incident.scope.child_id)))
         return RoleResult(item, refs, (self.hold,) if self.hold else ())
 
     def save_review(self, conn, org_id, dispatch_id, draft, *, card_id=None):
