@@ -126,17 +126,24 @@ def _incident(conn, row):
                     scope, row["trace_id"])
 
 
+def _automatic_report(item, reviews):
+    return item["status"] in ("escalated", "failed") and any(
+        row["kind"] == "director_report" and row["purpose"] == "human" for row in reviews)
+
+
 def _unassigned_followup(conn, org, key, source, reviews):
     # 같은 글의 모든 항목이 끝나고 원장 보고가 없을 때만 미배정 카드를 원장에게 연결한다.
     items = conn.execute(text("""
         SELECT id,status FROM agent_dispatch
         WHERE org_id=:org AND incident_id=:incident AND input_version=:version AND seq IS NOT NULL
         ORDER BY seq,id
-    """), dict(org=org, incident=source["incident_id"], version=source["input_version"])).all()
-    if any(item.status in ("open", "escalated") for item in items):
+    """), dict(org=org, incident=source["incident_id"], version=source["input_version"])).mappings().all()
+    if any(item["status"] == "open" for item in items):
         return
-    for item in items:
-        rows = reviews if item.id == key else cards.reviews(conn, org, item.id)
+    grouped = [(item, reviews if item["id"] == key else cards.reviews(conn, org, item["id"])) for item in items]
+    if any(_automatic_report(item, rows) for item, rows in grouped):
+        return
+    for _, rows in grouped:
         for row in rows:
             if row["card_id"] and row["status"] == "unassigned":
                 return row["card_id"]
@@ -705,8 +712,9 @@ def _retry_report(row):
             draft = CardDraft("director_report", "human", row.payload)
             review_id = cards.save_review(conn, row.org_id, row.dispatch_id, draft)
             # 교사가 나중에 올린 보고는 원래 배정 결과를 바꾸지 않는다. 자동 보고의 알림만 복구한다.
-            if item["status"] == "escalated":
-                report = next(r for r in cards.reviews(conn, row.org_id, row.dispatch_id) if r["id"] == review_id)
+            reviews = cards.reviews(conn, row.org_id, row.dispatch_id)
+            if _automatic_report(item, reviews):
+                report = next(r for r in reviews if r["id"] == review_id)
                 _notify_followup(conn, req, row.dispatch_id, [report])
 
 
