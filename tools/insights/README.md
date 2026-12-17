@@ -3,9 +3,9 @@
 저장소 루트에서 서비스 가상 환경의 Python을 쓴다. 집계는 기존 기록을 읽으며 업무 본문을 출력하거나 별도 표를 만들지 않는다.
 
 ```sh
-PYTHONPATH=apps/api DATA_BACKEND=db python -m scripts.edit_insights 원장UUID --since 2026-12-07
-PYTHONPATH=apps/api python -m scripts.team_ledger --github export.json --as-of 2026-12-13
-python -m scripts.note_timer manual
+PYTHONPATH=apps/api DATA_BACKEND=db python -m tools.insights.edit_insights 원장UUID --since 2026-12-07
+PYTHONPATH=apps/api python -m tools.insights.team_ledger --github export.json --as-of 2026-12-13
+python -m tools.insights.note_timer manual
 ```
 
 `edit_insights`는 활성 원장 계정만 받는다. HTTP도 같은 함수를 `GET /api/v1/staff/insights/edits`로 부른다. `since`는 한국 시각 시작일(포함), 생략하면 보관 중인 전체 기록이다. `--classroom-id`는 수정량에만 적용한다. 다른 원의 반은 기존 scope 검사로 거절한다.

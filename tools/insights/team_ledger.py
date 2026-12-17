@@ -1,4 +1,4 @@
-"""저장소 루트에서 PYTHONPATH=apps/api python -m scripts.team_ledger [--github 증빙.json].
+"""저장소 루트에서 PYTHONPATH=apps/api python -m tools.insights.team_ledger [--github 증빙.json].
 
 GitHub 내보내기 형식은 github()와 regression() 참조. 원격 접근 없이 현재 Git 판과 대조한다.
 """
@@ -203,7 +203,7 @@ def qa(source, flag):
 
 
 def report(data=None, as_of=None):
-    from scripts.ledger_evaluations import evaluations
+    from tools.insights.ledger_evaluations import evaluations
 
     data = data or {}
     day = as_of or datetime.fromisoformat(git("log", "-1", "--format=%cI").strip()).astimezone(KST).date()

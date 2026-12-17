@@ -1,4 +1,4 @@
-"""DB 운영자용. PYTHONPATH=apps/api DATA_BACKEND=db python -m scripts.edit_insights 원장UUID"""
+"""DB 운영자용. PYTHONPATH=apps/api DATA_BACKEND=db python -m tools.insights.edit_insights 원장UUID"""
 
 import argparse
 import json

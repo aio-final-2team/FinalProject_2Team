@@ -55,7 +55,7 @@ def test_registered_in_existing_periodic_sweep(monkeypatch, entry):
 
 
 def test_calibration_caps_calls_and_keeps_only_numeric_results():
-    from scripts.online_judge_ins2 import calibrate
+    from tools.insights.online_judge_ins2 import calibrate
     samples = [dict(id='test', feature='reply', input='[TEST] 비공개', output='[TEST] 비공개', expected_usable=True)]
     class Model:
         name = 'test'

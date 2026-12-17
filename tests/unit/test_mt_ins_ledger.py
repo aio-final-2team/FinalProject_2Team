@@ -7,7 +7,7 @@ SECRET = "[TEST] 응답·검토 본문"
 
 
 def test_github_counts():
-    from scripts.team_ledger import github
+    from tools.insights.team_ledger import github
 
     rows = [{"number": i, "mergedAt": "2026-12-06T02:00:00Z", "title": title,
              "body": "## WBS 작업\n- T 번호:\n## 연결 이슈\nCloses #\n" + SECRET,
@@ -33,7 +33,7 @@ def test_github_counts():
 
 
 def test_only_matching_test_sets_and_actual_failures():
-    from scripts.team_ledger import regression
+    from tools.insights.team_ledger import regression
 
     runs = [dict(sha="abc", suite="s1", flag=flag, id=i, cases={"T50": {"q": verdict, "u": None}})
             for i, (flag, verdict) in enumerate([(True, "failed"), (False, "passed")])]
@@ -47,7 +47,7 @@ def test_only_matching_test_sets_and_actual_failures():
 
 
 def test_git_evidence():
-    from scripts.team_ledger import report
+    from tools.insights.team_ledger import report
 
     data = report()
     assert set(data) == {89, 90, 92, 93, 94, 95, 96, 110, 149, 234, 235, 252, 253, 254, 255, 257, 266, 267, 270}
@@ -70,7 +70,7 @@ def test_git_evidence():
 
 
 def test_stopwatch(monkeypatch):
-    from scripts import note_timer
+    from tools.insights import note_timer
 
     monkeypatch.setattr("builtins.input", lambda *args: SECRET)
     monkeypatch.setattr(note_timer, "monotonic", iter([9.1, 24.1, 25.1, 32.1]).__next__)
@@ -80,8 +80,8 @@ def test_stopwatch(monkeypatch):
 
 
 def test_qa_table_and_unobserved_roles():
-    from scripts.ledger_evaluations import stages
-    from scripts.team_ledger import qa
+    from tools.insights.ledger_evaluations import stages
+    from tools.insights.team_ledger import qa
 
     rows = qa("""| ID | 판정 | 시연 | 비고 |
 | Q01~Q03 | | | |
@@ -100,7 +100,7 @@ def test_qa_table_and_unobserved_roles():
 
 
 def test_weekly_snapshot_and_unexecuted_run():
-    from scripts.team_ledger import github, planning, review
+    from tools.insights.team_ledger import github, planning, review
 
     wbs = "| D26 보류 | T60→T59 순서 |"
     holds = [{"task": "T60", "date": "2026-12-01", "held": True},
@@ -115,7 +115,7 @@ def test_weekly_snapshot_and_unexecuted_run():
 
 
 def test_reviewer_change_uses_request_window():
-    from scripts.team_ledger import github, review
+    from tools.insights.team_ledger import github, review
 
     events = [
         {"event": "review_requested", "created_at": "2026-12-01T02:10:00Z", "requested_reviewer": {"login": who}}
@@ -133,7 +133,7 @@ def test_reviewer_change_uses_request_window():
 
 
 def test_risk_versions_and_urgent_denominator(monkeypatch, tmp_path):
-    from scripts import ledger_evaluations
+    from tools.insights import ledger_evaluations
 
     monkeypatch.setattr(ledger_evaluations, "EVAL", tmp_path)
     root = tmp_path / "risk"
@@ -153,7 +153,7 @@ def test_risk_versions_and_urgent_denominator(monkeypatch, tmp_path):
 
 
 def test_missing_start_is_unknown():
-    from scripts.team_ledger import planning
+    from tools.insights.team_ledger import planning
 
     def task(**fields):
         return dict(optional=True, required=False, owners={"a"}, state="완료", start="", due="", end="", **fields)
@@ -164,8 +164,8 @@ def test_missing_start_is_unknown():
 
 
 def test_source_evidence_without_execution_kind_is_unknown(monkeypatch, tmp_path):
-    from scripts import ledger_evaluations
-    from scripts.team_ledger import tables
+    from tools.insights import ledger_evaluations
+    from tools.insights.team_ledger import tables
 
     monkeypatch.chdir(tmp_path)
     root = tmp_path / "Docs/Step4/T47_실행증거"

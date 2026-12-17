@@ -12,13 +12,13 @@
 
 ```bash
 # 레포 루트, 앱용 환경과 가상/운영 DB 접속 정보를 이미 주입한 셸에서 실행한다.
-PYTHONPATH=apps/api python -m scripts.online_judge_ins2 sweep
-PYTHONPATH=apps/api python -m scripts.online_judge_ins2 review --user-id <원장UUID>
-PYTHONPATH=apps/api python -m scripts.online_judge_ins2 label --user-id <원장UUID> --eval-id <점수UUID> --label needs_edit
+PYTHONPATH=apps/api python -m tools.insights.online_judge_ins2 sweep
+PYTHONPATH=apps/api python -m tools.insights.online_judge_ins2 review --user-id <원장UUID>
+PYTHONPATH=apps/api python -m tools.insights.online_judge_ins2 label --user-id <원장UUID> --eval-id <점수UUID> --label needs_edit
 # label: usable | needs_edit | unsafe. --note는 글자 수만 남는다.
 
 # 실제 모델을 부르는 가상 표본 비교. 기본 11건, 30건 초과는 호출 전에 거절한다.
-DATA_BACKEND=mock LANGSMITH_TRACING=false PYTHONPATH=apps/api python -m scripts.online_judge_ins2 calibrate \
+DATA_BACKEND=mock LANGSMITH_TRACING=false PYTHONPATH=apps/api python -m tools.insights.online_judge_ins2 calibrate \
   --limit 30 --out data/evaluation/online_judge/2026-12-17/ins2-results.json
 ```
 

@@ -1,4 +1,4 @@
-"""운영 채점·사람 검수·가상 표본 일치율. 레포 루트에서 python -m scripts.online_judge_ins2."""
+"""운영 채점·사람 검수·가상 표본 일치율. 레포 루트에서 python -m tools.insights.online_judge_ins2."""
 import argparse
 import json
 import os

@@ -61,7 +61,7 @@ def test_ten_events_and_cli(db_client, seeded_db, monkeypatch, capsys, design, l
                        median_seconds_confirm_to_send=27)
     assert data["org_reactions"]["daily_note"]["views"] == 1
     assert set(data["org_reactions"]["daily_note"]) == {"views", "followups", "reinquiries"}
-    from scripts.edit_insights import main
+    from tools.insights.edit_insights import main
 
     capsys.readouterr()
     main([str(seed.DIRECTOR), "--since", HEADER["since"]])
@@ -109,7 +109,7 @@ def test_approved_preference_counts(seeded_db):
                 CAST(:criteria AS jsonb),:at)"""), dict(org=seed.ORG, target=target, id=str(i), at=MONDAY,
                 criteria=json.dumps(dict(preference_applicable=applicable, preference_applied=applied))))
         assert PRIVATE not in str(c.execute(text("SELECT criteria FROM ai_eval_scores")).all())
-    from scripts.edit_insights import preferences
+    from tools.insights.edit_insights import preferences
 
     assert preferences(seed.ORG, MONDAY) == {"judged": 3, "applicable": 2, "applied": 1}
     assert preferences(seed.NEIGHBORHOOD_ORG, MONDAY) == {"judged": 0, "applicable": 0, "applied": 0}
