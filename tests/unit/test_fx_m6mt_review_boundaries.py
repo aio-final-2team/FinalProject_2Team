@@ -42,5 +42,6 @@ def test_staff_work_without_parent_request_has_no_followup_action(work_type):
     teacher = SimpleNamespace(id="teacher", role="teacher")
     row = dict(dispatch_status="done", status="pending", assignee_id=teacher.id, confirmed=False,
                holds={}, card_id=None, followup_request_id=None, kind="reply_draft",
-               request_type=None, work_type=work_type)
-    assert review_actions.actions(teacher, row) == ["confirm", "recheck"]
+               request_type=None, work_type=work_type, source_kind="staff_instruction")
+    # 교직원 지시는 원문을 저장하지 않아 재점검도 막힌다(w7) — 후속 접수 버튼도 없어야 한다
+    assert review_actions.actions(teacher, row) == ["confirm"]
