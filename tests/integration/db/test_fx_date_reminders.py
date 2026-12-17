@@ -6,7 +6,7 @@ from datetime import date, datetime, timedelta
 from threading import Barrier
 
 import pytest
-from sqlalchemy import text
+from sqlalchemy import event, text
 
 from app.api.schemas.notification_settings import NotificationSettings
 from app.core import config, schedule, users
@@ -18,6 +18,27 @@ from app.modules.notifications import delivery, notifications, settings
 
 FRIDAY = date(2032, 12, 17)
 MONDAY = FRIDAY + timedelta(days=3)
+
+
+@pytest.fixture(autouse=True)
+def design(request, monkeypatch):
+    mode = getattr(request, "param", "a")
+    monkeypatch.setattr(config, "settings", replace(config.settings, agent_design=mode))
+    return mode
+
+
+@pytest.fixture
+def ingest_sql(seeded_db):
+    statements = []
+
+    @event.listens_for(seeded_db, "before_execute")
+    def record(conn, clauseelement, multiparams, params, execution_options):
+        statements.append(str(clauseelement))
+
+    try:
+        yield statements
+    finally:
+        event.remove(seeded_db, "before_execute", record)
 
 
 def upload(day, old=None, *, name="숲소풍", room=seed.CLASS_STAR, kind="schedule", extra=""):
@@ -34,17 +55,36 @@ def reminders(db, name="숲소풍"):
         """), dict(name=f"%{name}%")).mappings().all()
 
 
-@pytest.mark.parametrize("design", ["a", "legacy"])
-def test_friday_to_monday_moves_only_linked_reminders(seeded_db, monkeypatch, design):
-    monkeypatch.setattr(config, "settings", replace(config.settings, agent_design=design))
+@pytest.mark.parametrize("design", ["a", "legacy"], indirect=True)
+def test_friday_to_monday_moves_only_linked_reminders(seeded_db, design, ingest_sql):
     extra = "- 음악회: 2032-12-17"
     old, _ = upload(FRIDAY, extra=extra)
     before, other = reminders(seeded_db), reminders(seeded_db, "음악회")
     current, created = upload(MONDAY, old["id"], extra=extra)
-    assert created and current["status"] == "active" and current["supersedes_id"] == old["id"]
+    teacher = users.get_user(seed.TEACHER)
+    assert created and ingest.in_scope(teacher, old["id"])["status"] == "superseded"
+    assert ingest.view(current) == {
+        "id": current["id"], "title": "[TEST] 행사.txt", "doc_type": "schedule", "visibility": "all",
+        "classroom_ids": [seed.CLASS_STAR], "effective_from": FRIDAY.replace(day=1), "effective_to": None,
+        "status": "active", "ingest_status": "succeeded", "supersedes_id": old["id"], "chunk_count": 1,
+        "conflicts": [], "error": None,
+    }
     assert not upload(MONDAY, extra=extra)[1]
-    items = calendar.listing(users.get_user(seed.TEACHER), FRIDAY, MONDAY)["items"]
-    assert [(i["title"], i["date"]) for i in items] == [("음악회", FRIDAY), ("숲소풍", MONDAY)]
+    source = {"document_id": current["id"], "document_title": "[TEST] 행사.txt", "location": "본문"}
+    assert calendar.listing(teacher, FRIDAY, MONDAY) == {"items": [
+        {"date": day, "end_date": None, "title": name, **source, "sources": [source],
+         "conflict": False, "conflict_dates": []}
+        for name, day in [("음악회", FRIDAY), ("숲소풍", MONDAY)]
+    ]}
+    with seeded_db.connect() as conn:
+        assert conn.scalar(text("SELECT count(*) FROM agent_dispatch WHERE source_kind='event_check'")) == (
+            2 if design == "a" else 0)
+        if design == "legacy":
+            assert conn.scalar(text("SELECT count(*) FROM notifications WHERE dedupe_key LIKE 'calendar:%'")) == 0
+            assert not before and not other
+            assert not any("pg_advisory_xact_lock" in sql for sql in ingest_sql)
+            assert "UPDATE documents SET status='superseded' WHERE id=:id AND org_id=:org" in ingest_sql
+            return
     rows = reminders(seeded_db)
     assert not any(str(FRIDAY) in r["body"] for r in rows)
     assert len(rows) == 3, "[TEST] 월요일 행사 예약·준비물·전날 안내가 필요해요"
@@ -54,9 +94,6 @@ def test_friday_to_monday_moves_only_linked_reminders(seeded_db, monkeypatch, de
     assert [r["deliver_after"].astimezone(KST).date() for r in rows] == [FRIDAY, FRIDAY, MONDAY]
     assert "준비물" in rows[0]["body"] and "전날" in rows[1]["body"]
     assert reminders(seeded_db, "음악회") == other and len(other) == 3
-    with seeded_db.connect() as conn:
-        assert conn.scalar(text("SELECT count(*) FROM agent_dispatch WHERE source_kind='event_check'")) == (
-            2 if design == "a" else 0)
     delivery.deliver_pending(datetime(2032, 12, 16, 17, tzinfo=KST))
     assert all(r["status"] == "pending" for r in reminders(seeded_db))
     delivery.deliver_pending(datetime(2032, 12, 17, 17, tzinfo=KST))
@@ -66,7 +103,6 @@ def test_friday_to_monday_moves_only_linked_reminders(seeded_db, monkeypatch, de
 
 
 def test_pending_conflict_and_rollback_keep_the_old_plan(seeded_db, monkeypatch):
-    monkeypatch.setattr(config, "settings", replace(config.settings, agent_design="a"))
     old, _ = upload(FRIDAY)
     before = reminders(seeded_db)
     assert len(before) == 3

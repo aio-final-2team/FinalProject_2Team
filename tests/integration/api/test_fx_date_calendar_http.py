@@ -1,13 +1,20 @@
 """[TEST] 모의 자료 교체와 교직원 알림 노출을 실제 HTTP로 확인해요."""
 
+from dataclasses import replace
 from datetime import datetime
 
+import pytest
+
+from app.core import config
 from app.core.schedule import KST
 from app.mock import seed, store
 from tests.integration.api.helpers import BASE
 
 
-def test_replacement_moves_calendar_and_staff_reminders(client, teacher, parent, teacher_other, monkeypatch):
+@pytest.mark.parametrize("design", ["a", "legacy"])
+def test_replacement_moves_calendar_and_staff_reminders(client, teacher, parent, teacher_other, monkeypatch, design):
+    monkeypatch.setattr(config, "settings", replace(config.settings, agent_design=design))
+
     def upload(day, **data):
         response = client.post(BASE + "/documents", headers=teacher,
                                data=dict(doc_type="notice", visibility="all", effective_from="2032-12-01",
@@ -23,7 +30,26 @@ def test_replacement_moves_calendar_and_staff_reminders(client, teacher, parent,
 
     first = upload("2032-12-17")
     second = upload("2032-12-20", replaces_document_id=first["id"])
-    assert second["supersedes_id"] == first["id"]
+    assert second == {
+        "id": second["id"], "title": "[TEST] 일정.txt", "doc_type": "notice", "visibility": "all",
+        "classroom_ids": [str(seed.CLASS_STAR)], "effective_from": "2032-12-01", "effective_to": None,
+        "status": "active", "ingest_status": "succeeded", "supersedes_id": first["id"], "chunk_count": 1,
+        "conflicts": [], "error": None,
+    }
+    old = client.get(f"{BASE}/documents/{first['id']}", headers=teacher)
+    assert old.json()["document"]["status"] == "superseded"
+    source = {"document_id": second["id"], "document_title": "[TEST] 일정.txt", "location": "1쪽"}
+    calendar = client.get(BASE + "/calendar", headers=teacher, params={"from": "2032-12-17", "to": "2032-12-20"})
+    assert calendar.status_code == 200, calendar.text
+    assert calendar.json() == {"items": [
+        {"date": "2032-12-20", "end_date": None, "title": "숲소풍", **source, "sources": [source],
+         "conflict": False, "conflict_dates": []}
+    ]}
+    if design == "legacy":
+        assert sum(n.dedupe_key.startswith("calendar:") for n in store.state().notifications.values()) == 0
+        monkeypatch.setattr(store, "now", lambda: datetime(2032, 12, 20, 10, tzinfo=KST))
+        assert not visible(teacher)
+        return
     monkeypatch.setattr(store, "now", lambda: datetime(2032, 12, 16, 17, tzinfo=KST))
     assert not visible(teacher)
     monkeypatch.setattr(store, "now", lambda: datetime(2032, 12, 17, 17, tzinfo=KST))
@@ -41,6 +67,7 @@ def test_replacement_moves_calendar_and_staff_reminders(client, teacher, parent,
 def test_mock_policy_change_does_not_refresh_calendar(client, teacher, monkeypatch):
     from app.mock import calendar
 
+    monkeypatch.setattr(config, "settings", replace(config.settings, agent_design="a"))
     calls = []
     monkeypatch.setattr(calendar, "sync_reminders", lambda *args: calls.append(True))
     data = dict(doc_type="policy", visibility="all", effective_from="2032-12-01")
