@@ -1,12 +1,9 @@
 """이력별 알림 생성과 모의 발송기."""
 
 from dataclasses import replace
-import hashlib
-import hmac
-import json
-import secrets
 
 from app.api.labels import parent_label
+from app.core.care import unregistered_pickup_key
 from app.core.constants import (CARE_REQUEST_TYPES, CARE_MESSAGE_NOTICE, CARE_UPDATED_NOTICE, UNREGISTERED_PICKUP_CHECK,
                                 NOTIFICATION_TITLES as TITLES, consultation_booking_body, notification_title, rejection_body)
 from app.core.schedule import deliver_after
@@ -15,16 +12,6 @@ from app.mock import store, notification_settings
 from app.mock.records import Notification
 from app.mock import note_delivery
 
-
-
-# 메모리 저장소의 수명 동안만 쓰며 운영 환경 키·파일·로그와 분리해요.
-_INDEX_KEY = secrets.token_bytes(32)
-
-
-def unregistered_pickup_key(request_id, snapshot):
-    source = json.dumps([str(request_id), snapshot.get("pickup_name"), snapshot.get("pickup_relation")],
-                        ensure_ascii=False, separators=(",", ":")).encode()
-    return "unregistered_pickup:h1:" + hmac.new(_INDEX_KEY, source, hashlib.sha256).hexdigest()
 
 
 def create(ev, recipient_id, kind, body=None, subject_id=None, *, dedupe_key=None, subject_type="daily_note"):
