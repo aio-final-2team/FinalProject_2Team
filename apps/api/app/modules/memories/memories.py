@@ -75,7 +75,7 @@ def memory_failed(card, tool, req=None, error=None):
     try:
         with transaction() as connection:
             record(connection, req, "tool_failed", card=card, actor_type="agent", agent_name="memory",
-                   tool=tool, code=records.failure_code(tool, error))
+                   tool=tool, **records.failure_detail(tool, error))
     except Exception:
         log.warning("기억 실패 이력 저장 실패 tool=%s", tool)
 
@@ -351,7 +351,7 @@ def suggest_rule_after_commit(user, card, reason_code):
     with transaction() as connection:
         if failed:
             events.record(connection, None, "tool_failed", card=card, actor_type="agent", agent_name="memory",
-                          tool="suggest_rule", code=records.failure_code("suggest_rule"))
+                          tool="suggest_rule", **records.failure_detail("suggest_rule"))
         _save_proposal(connection, user, card, reason_code, proposal)
 
 
@@ -391,7 +391,7 @@ def _save_proposal(connection, user, card, reason_code, proposal):
             invalid = isinstance(error, ApiError) and error.code == "VALIDATION_FAILED"
             if invalid or attempt == 1:
                 events.record(connection, None, "tool_failed", card=card, actor_type="agent", agent_name="memory",
-                              tool="propose_rule", code=records.failure_code("propose_rule", error))
+                              tool="propose_rule", **records.failure_detail("propose_rule", error))
                 break
 
 

@@ -132,7 +132,7 @@ def test_failure_kind_never_keeps_error_text(seeded_db, error, code):
     memories.memory_failed(None, 'save_answer', req, error)
     with seeded_db.connect() as c:
         detail = c.scalar(text("SELECT detail FROM events WHERE action='tool_failed'"))
-    assert detail['code']==code and PRIVATE not in str(detail)
+    assert detail['code']=='SAVE_FAILED' and detail['failure_kind']==code and PRIVATE not in str(detail)
 
 
 def test_tone_limit_also_records_deletion_without_erasing_original(seeded_db):

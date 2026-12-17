@@ -59,6 +59,7 @@ def deleted(conn, row, reason, user=None):
 
 
 def failure_code(tool, error=None):
+    """실패 종류(failure_kind). 사람이 보는 이력의 code는 옛 값 그대로 두고 이 값은 따로 남겨요."""
     if isinstance(error, SQLAlchemyError):
         return 'MEMORY_SAVE_FAILED'
     if isinstance(error, (ValueError, TypeError)) or getattr(error, 'code', None) == 'VALIDATION_FAILED':
@@ -225,3 +226,9 @@ def note_child(fn):
             note_used((*sources.get('None', ()), *sources.get(child['child_id'], ())))
             return fn(payload, child, *args, **kwargs)
     return run
+
+
+def failure_detail(tool, error=None):
+    """tool_failed 이력 칸: code는 옛 값(SAVE_FAILED·VALIDATION_FAILED), 세분한 종류는 failure_kind."""
+    invalid = tool == 'propose_rule' and getattr(error, 'code', None) == 'VALIDATION_FAILED'
+    return dict(code='VALIDATION_FAILED' if invalid else 'SAVE_FAILED', failure_kind=failure_code(tool, error))
