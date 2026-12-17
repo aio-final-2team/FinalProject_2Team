@@ -117,13 +117,17 @@ def test_text_draft_expiry(summary, db_client, seeded_db):
     teacher = auth(seed.TEACHER)
     key = db_client.post(URL, headers=teacher, json=summary).json()["source_id"]
     path = f"{URL}/{key}/summary"
+    mine = dict(key=key)
     with seeded_db.begin() as conn:
-        conn.execute(text("UPDATE consultation_notes SET created_at=now()-interval '8 days'"))
+        conn.execute(text("UPDATE consultation_notes SET created_at=now()-interval '8 days' WHERE id=:key"), mine)
     assert db_client.get(path, headers=teacher).status_code == 404
     consultation_notes.expire_unconfirmed()
     with seeded_db.connect() as conn:
-        assert not conn.scalar(text("SELECT count(*) FROM consultation_notes"))
-        assert not conn.scalar(text("SELECT consultation_note_id FROM agent_reviews"))
+        # 이 시험이 만든 줄만 본다. 남으면 어떤 줄인지 실패 메시지에 같이 찍는다.
+        left = conn.execute(text(
+            "SELECT id,status,created_at,now() AS db_now FROM consultation_notes WHERE id=:key"), mine).all()
+        assert not left, left
+        assert not conn.scalar(text("SELECT count(*) FROM agent_reviews WHERE consultation_note_id=:key"), mine)
     assert not db_client.get(BASE + "/staff/reviews", headers=teacher).json()["items"]
     assert db_client.post(URL, headers=teacher, json=summary).json()["source_id"] == key
     assert db_client.get(path, headers=teacher).status_code == 404
