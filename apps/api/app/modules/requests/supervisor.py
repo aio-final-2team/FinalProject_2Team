@@ -212,24 +212,24 @@ class RequestModel:
         return dict(proposal, items=restored)
 
 
-def request_model(model, req, *, legacy=False):
+def request_model(model, req):
     target = request_target(req)
-    return SupervisorModel(model, request_names(req), target=target, legacy=legacy)
+    return SupervisorModel(model, request_names(req), target=target)
 
 
 def classify_scoped(req, body, classify_fn=None):
     classify_fn = classify_fn or classify_request
     # 호출부는 기존 started_design 검사로 legacy 사건만 이 입구에 전달한다.
-    model = request_model(OpenAIModel("SUPERVISOR"), req, legacy=True) if os.getenv("LLM_MODEL_SUPERVISOR") else None
+    model = RequestModel(OpenAIModel("SUPERVISOR"), request_names(req)) if os.getenv("LLM_MODEL_SUPERVISOR") else None
     return classify_fn(req["type"], body, model) if model else classify_fn(req["type"], body)
 
 
 class SupervisorModel(RequestModel):
-    """기존 감독 호출에서 위해 사실의 원문 근거도 받아 위험 분류와 별도로 검증한다."""
+    """A 감독 호출에서 위해 사실의 원문 근거도 받아 위험 분류와 별도로 검증한다."""
 
-    def __init__(self, model, names, *, target=None, legacy=False):
+    def __init__(self, model, names, *, target=None):
         super().__init__(model, names)
-        self.target, self.legacy = dict(target or {}), legacy
+        self.target = dict(target or {})
 
     def json(self, system, user):
         data = json.loads(user)
@@ -256,7 +256,7 @@ subject_child_id는 조회하려는 기록의 아이 ID 또는 null, independent
         if isinstance(quote, str) and quote.strip() and quote in body:
             proposal = dict(proposal, risk_level="urgent", risk_category="child_safety", urgency="urgent",
                             out_of_scope_kind=None, intent="ask")
-        return scoped_proposal(proposal, self.target, legacy=self.legacy)
+        return scoped_proposal(proposal, self.target)
 
 
 def request_target(req):
@@ -280,7 +280,7 @@ def request_target(req):
     return dict(child_id=str(child["id"]), child_name=child["display_name"])
 
 
-def scoped_proposal(proposal, target, *, legacy=False):
+def scoped_proposal(proposal, target):
     """서버 관계로 범위 오판을 바로잡고, 종속된 정보 요청을 별도 정상 업무로 분리하지 않는다."""
     def checked(part):
         part = dict(part)
@@ -310,13 +310,9 @@ def scoped_proposal(proposal, target, *, legacy=False):
         whole["items"] = items
     if not blocked:
         return whole
-    # legacy는 항목별 H7 실행기가 없어 확인된 타인 정보 요청 전체를 기존 사람 전용 위험 경로로 보낸다.
     private = any(kind in ("other_family", "others_privacy") for kind, _ in blocked)
-    if private and (legacy or whole.get("risk_level") == "uncertain"):
-        category = whole.get("risk_category")
-        if whole.get("risk_level") != "urgent" or not isinstance(category, str) or category not in RISK_CATEGORIES:
-            whole.update(risk_level="urgent", risk_category="privacy_leak")
-        whole["urgency"] = "urgent"
+    if private and whole.get("risk_level") == "uncertain":
+        whole.update(risk_level="urgent", risk_category="privacy_leak", urgency="urgent")
     if any(not independent for _, independent in blocked):
         if isinstance(parts, list) and any(isinstance(p, dict) and "urgent" in (p.get("risk_level"), p.get("urgency"))
                                            for p in parts):
