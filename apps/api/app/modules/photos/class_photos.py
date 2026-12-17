@@ -178,6 +178,25 @@ def assign(user, photo_id, face_id, child_id):
     return {"photo_id": photo_id, "face_id": face_id, "child_id": child_id}
 
 
+def confirm_no_children(user, photo_id, confirmed):
+    with transaction() as connection:
+        lock_org(connection, user.org_id)
+        photo = checked(connection, user, photo_id, teacher=True)
+        rules.check_no_children(photo, faces_of(connection, user.org_id, [photo_id]))
+        record(connection, user, "class_photo_face_decided", photo_id=str(photo_id), no_children=confirmed)
+
+
+def confirmed_empty(connection, org_id, photo_ids):
+    # 먼저 최신 결정을 고른 뒤 취소 여부를 봐야 이전 확인이 되살아나지 않아요.
+    rows = connection.execute(text("""
+        SELECT DISTINCT ON (detail->>'photo_id') detail->>'photo_id', detail->'no_children'
+        FROM events WHERE org_id=:org AND action='class_photo_face_decided' AND actor_type='user'
+          AND actor_id IS NOT NULL AND detail ? 'no_children' AND detail->>'photo_id'=ANY(:ids)
+        ORDER BY detail->>'photo_id', id DESC
+    """), {"org": org_id, "ids": [str(key) for key in photo_ids]})
+    return {key for key, confirmed in rows if confirmed is True}
+
+
 def publish(user, classroom_id, taken_on, photo_ids):
     check_access(user, classroom_id)
     with transaction() as connection:

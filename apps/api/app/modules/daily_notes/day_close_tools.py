@@ -161,8 +161,10 @@ class DayCloseToolbox:
         day = class_photos.day(self.user, self.classroom_id, self.date)
         with transaction() as connection:
             ai_children = class_photos.ai_consented_children(connection, self.user.org_id)
+            empty = class_photos.confirmed_empty(connection, self.user.org_id, [p["id"] for p in day["items"]])
         return [photo["id"] for photo in day["items"]
-                if photo["status"] == "ready" and can_send_to_ai(photo["faces"], ai_children)]
+                if photo["status"] == "ready" and can_send_to_ai(
+                    photo["faces"], ai_children, no_children_confirmed=str(photo["id"]) in empty)]
 
     def _input_id(self):
         with transaction() as connection:

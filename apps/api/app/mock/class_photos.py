@@ -119,6 +119,20 @@ def assign(user, photo_id, face_id, child_id):
         return {"photo_id": photo_id, "face_id": face_id, "child_id": child_id}
 
 
+def confirm_no_children(user, photo_id, confirmed):
+    with store._lock:
+        photo = checked(user, photo_id, teacher=True)
+        rules.check_no_children(photo, faces_of(photo_id))
+        record(user, "class_photo_face_decided", photo_id=str(photo_id), no_children=confirmed)
+
+
+def confirmed_empty(org_id):
+    latest = {e.detail["photo_id"]: e.detail["no_children"] for e in store.state().events
+              if e.org_id == org_id and e.action == "class_photo_face_decided" and e.actor_type == "user"
+              and e.actor_id is not None and "no_children" in e.detail}
+    return {key for key, confirmed in latest.items() if confirmed is True}
+
+
 def publish(user, classroom_id, taken_on, photo_ids):
     with store._lock:
         check_access(user, classroom_id)

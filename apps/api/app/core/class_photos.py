@@ -113,8 +113,16 @@ def day_view(photos, face_rows):
             "unclassified": unclassified}
 
 
-def can_send_to_ai(faces, consented_children):
-    """얼굴이 없으면 허용하고, 정해지지 않은 얼굴이 하나라도 있으면 막아요."""
+def check_no_children(photo, has_faces):
+    if photo["status"] == "processing" or has_faces:
+        raise ApiError(409, "INVALID_TRANSITION", problem="정리가 끝나고 얼굴을 찾지 못한 사진만 확인할 수 있어요.")
+
+
+def can_send_to_ai(faces, consented_children, *, no_children_confirmed=False):
+    """얼굴을 놓쳤을 수 있어 빈 목록은 교사가 아이 없음을 확인해야 해요."""
+    faces = list(faces)
+    if not faces:
+        return no_children_confirmed is True
     return all(f["child_id"] is not None and f["child_id"] in consented_children for f in faces)
 
 

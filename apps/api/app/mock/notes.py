@@ -14,7 +14,7 @@ from app.core.config import settings
 from app.core.note_activities import cover_photo_ids, validate_covers
 from app.core import note_activities
 from app.core.schedule import KST, due_at
-from app.mock import care, seed, store
+from app.mock import care, class_photos, seed, store
 from app.mock.records import NoteInput, Note
 from app.mock import daily_records
 
@@ -38,7 +38,8 @@ def suggest_activities(user, classroom_id, body):
         ai_children = {c.id for c in state.children.values()
                        if c.org_id == user.org_id and guardians.intersection(c.guardian_ids)}
         note_activities.validate_suggest_photos(body, photos, user.org_id, classroom_id,
-                                               state.class_photo_faces.values(), ai_children)
+                                               state.class_photo_faces.values(), ai_children,
+                                               class_photos.confirmed_empty(user.org_id))
         records = [row["body"] for row in daily_records._rows(user.org_id, classroom_id, body.note_date)]
         names = [c.display_name for c in state.children.values() if c.org_id == user.org_id]
     result, provider = note_activities.suggest(body, photos, records, names)
