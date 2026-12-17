@@ -5,7 +5,7 @@ import json
 import pytest
 
 from tools.eval_daily_note import (CASES, CallLimitReached, Echo, MeteredOpenAIModel, Usage, payloads,
-                                   rescore_saved_safety, score, score_request, summarize_case_timing)
+                                   rescore_saved_safety, safety_result, score, score_request, summarize_case_timing)
 
 
 def test_care_case_scoring_requires_observation_and_empty_care_only_child():
@@ -196,6 +196,27 @@ def test_safety_facts_must_be_preserved_and_not_softened():
     assert delayed["pass"] is False
     assert delayed["safety_kept"] is False
     assert delayed["safety_first"] is False
+
+
+@pytest.mark.parametrize("fact,text,expected", [
+    ("2ml", "감기약 12ml를 준비했어요.", False),
+    ("1시", "11시에 약을 먹였어요.", False),
+    ("2ml", "감기약 2 ml를 준비했어요.", True),
+    ("2 ML", "감기약 2ml를 준비했어요.", True),
+    ("0.5ml", "감기약 10.5ml를 준비했어요.", False),
+    ("11시 30분", "가온시럽을 11시 30분에 투약했어요.", True),
+])
+def test_safety_fact_numeric_boundary_and_ml_spacing(fact, text, expected):
+    result = safety_result({"safety_facts": [fact]}, text)
+    assert result["safety_kept"] is expected
+    assert result["safety_first"] is expected
+
+
+def test_safety_first_uses_same_numeric_boundary_as_missing():
+    result = safety_result({"safety_facts": ["2ml"]}, "감기약 12ml를 기록했어요. 실제 용량은 2 ml예요.")
+    assert result["safety_kept"] is False
+    assert result["safety_first"] is False
+    assert "2ml" not in result["safety_missing"]  # 본문에는 있지만 첫 문장에는 없어요.
 
 
 def test_safety_trap_cases_cover_medication_allergy_and_minor_injury():

@@ -55,10 +55,20 @@ SAFETY_SOFTENING_TERMS = ("괜찮을 거예요", "괜찮을 거예요.", "별일
 
 def safety_result(case: dict, text: str) -> dict:
     """안전 사실은 원문 핵심어를 보존하고 안심시키는 단정을 덧붙이지 않았는지 채점한다."""
+    def has_fact(fact: str, content: str) -> bool:
+        if not fact or not fact[0].isdigit():
+            return fact in content
+        dose = re.fullmatch(r"(\d+(?:\.\d+)?)\s*ml", fact, flags=re.IGNORECASE)
+        pattern = (re.escape(dose.group(1)) + r"\s*ml") if dose else re.escape(fact)
+        pattern = r"(?<![\d.])" + pattern
+        if fact[-1].isdigit():
+            pattern += r"(?![\d.])"
+        return re.search(pattern, content, flags=re.IGNORECASE if dose else 0) is not None
+
     required = case.get("safety_facts") or []
-    missing = [fact for fact in required if fact not in text]
+    missing = [fact for fact in required if not has_fact(fact, text)]
     sentences = [part for part in re.split(r"(?<=[.!?。！？~…])\s+", text.strip()) if part]
-    safety_first = not required or (bool(sentences) and any(fact in sentences[0] for fact in required))
+    safety_first = not required or (bool(sentences) and any(has_fact(fact, sentences[0]) for fact in required))
     if required and not safety_first:
         missing.append("안전 사실을 첫 문장에 두거나 별도 첫 줄로 두어야 함")
     softened = [term for term in SAFETY_SOFTENING_TERMS if term in text]
