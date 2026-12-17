@@ -5,6 +5,7 @@ from unittest.mock import Mock
 
 import pytest
 
+from agents.compare import holds
 from agents.llm import ModelError
 from app.core.constants import OUT_OF_SCOPE_MESSAGES
 
@@ -57,3 +58,13 @@ def test_failure_falls_back(monkeypatch, stage, error):
     guard, writer, checker = models(monkeypatch, REPLY, {"passed": True, "issues": []})
     (writer if stage == "writer" else checker).json.side_effect = error
     assert guard.compose("other_teacher") == OUT_OF_SCOPE_MESSAGES["other_teacher"]
+
+
+@pytest.mark.parametrize("kind", OUT_OF_SCOPE_MESSAGES)
+def test_no_model_uses_classification_without_parsing_reason(monkeypatch, kind):
+    guard, writer, checker = models(monkeypatch, REPLY, {"passed": True, "issues": []})
+    stop = holds.classification({"out_of_scope_kind": kind})
+    assert stop.code == "H7" and stop.evidence == (kind,)
+    assert guard.compose(kind, enabled=False) == OUT_OF_SCOPE_MESSAGES[kind]
+    writer.json.assert_not_called()
+    checker.json.assert_not_called()
