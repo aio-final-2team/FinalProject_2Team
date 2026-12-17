@@ -22,6 +22,7 @@ from uuid import uuid5
 from sqlalchemy import text
 
 from app.core import config, scope
+from app.core.calendar import affects_calendar
 from app.core.db import transaction
 from app.core.document_text import extract_text
 from app.core.errors import ApiError
@@ -29,8 +30,10 @@ from app.core.request_id import active_trace_id
 from app.core.schedule import KST
 from agents.guardrails.injection import suspicious_chunk
 
+from . import conflicts
+from .calendar import sync_reminders
 from .conflicts import find_conflicts
-from .parsing import Chunk, DocumentFormatError, DocumentMeta, ParsedDocument, parse_document, split_chunks
+from .parsing import NO_HEADING_LOCATION, Chunk, DocumentFormatError, DocumentMeta, ParsedDocument, parse_document, split_chunks
 
 log = logging.getLogger(__name__)
 FIELDS = ("id", "title", "doc_type", "visibility", "classroom_ids", "effective_from", "effective_to",
@@ -130,7 +133,7 @@ def upload(user, filename, data, doc_type, visibility, classroom_ids, effective_
                     WHERE id=:id AND org_id=:org AND ingest_status='failed' RETURNING id
                 """), {"title": filename, "id": existing, "org": user.org_id}) is not None
     if created:
-        run_ingest(existing, data, replaces_document_id)
+        run_ingest(existing, data, replaces_document_id, prior_type=old["doc_type"] if old else None)
     with transaction() as connection:
         row = _row(connection, user.org_id, existing)
     return row, created
@@ -179,6 +182,130 @@ def _others(connection, row, replaces_document_id) -> list[ParsedDocument]:
     return out
 
 
+def _event_date(match, base):
+    year, month, day, short, long = match.groups()
+    when = conflicts._safe_date(int(year), int(month), int(day)) if year else conflicts._infer_year(int(month), int(day), base)
+    return when, short or long, str(when) if when else match.group()
+
+
+def _event_lines(row, today):
+    """달력 목록·표는 항목 이름으로, 서술형 일정은 조각 제목으로 묶는다."""
+    from agents.compare.design_a.ports import DATE
+
+    section = row["location"] if row["location"] != NO_HEADING_LOCATION else None
+    found = False
+    base = row["effective_from"] or today
+    for line in row["content"].splitlines():
+        label, value = section, line
+        if (bullet := conflicts._BULLET.match(line)) and not DATE.search(bullet["label"]):
+            label, value = bullet["label"].strip(), bullet["rest"]
+            if label in conflicts._META_LABELS:
+                continue
+            label = row["document_title"] if label in conflicts._GENERIC_LABELS else label
+        elif table := conflicts._TABLE_ROW.match(line):
+            value, _, rest = table["cells"].partition("|")
+            label = rest.partition("|")[0]
+        if label and not DATE.search(value) and (bullet or line.lstrip().startswith(("-", "*"))):
+            found = True
+            yield label, None, ()
+        if not label or line.startswith("#") or not (match := DATE.search(value)):
+            continue
+        dates = [_event_date(match, base)]
+        when = dates[0][0]
+        _, span, end = value[match.end():].partition("~")
+        if span and when:
+            # 생략한 월·연도만 시작일에서 채우고 같은 날짜 판독기로 양끝을 읽는다.
+            if not DATE.search(end):
+                end = f"{when:%Y-%m}-{end.strip()}"
+            if last := DATE.search(end):
+                dates.append(_event_date(last, when))
+        found = True
+        yield label, when, dates
+    if section and not found:
+        yield section, None, ()
+
+
+def event_calendar(rows, source_id, today, registered_conflicts=()):
+    """반별 원문을 행사명으로 모으고 반복 행사는 달력에서 서로 가장 가까운 날짜끼리만 대조한다."""
+    from collections import defaultdict
+    from app.core.calendar import clashing
+    from .tools import MAX_QUERY
+
+    calendar, targets = {}, defaultdict(set)
+    for row in rows:
+        if suspicious_chunk(row["content"]):
+            continue
+        doc = row["document_id"]
+        for label, day, values in _event_lines(row, today):
+            key = conflicts.normalize_label(label)
+            if not key or suspicious_chunk(key):
+                continue
+            if doc == source_id:
+                targets[key].add(day)
+            if values:
+                end = values[-1][2] if len(values) > 1 else ""
+                periods = calendar.setdefault(key, {}).setdefault(day, {}).setdefault(doc, {})
+                variants = periods.setdefault(end, {})
+                written = tuple(v[1] for v in values)
+                if any(written):
+                    variants.pop((None,) * len(values), None)
+                if any(written) or not variants:
+                    variants[written] = [dict(document_id=doc, source=row["source"], id=row["chunk_id"],
+                                              content=f"{value}({week})" if week and date else value)
+                                         for date, week, value in values]
+    result = {}
+    for key in sorted(targets):
+        groups = calendar.get(key, {})
+        dates = {day: set(docs) for day, docs in groups.items() if day}
+
+        def paired(day):
+            if nearby := clashing(dates, day):
+                return nearby
+            candidates = {d for d in dates if dates[d].isdisjoint(dates[day])}
+            gap = min((abs((d - day).days) for d in candidates), default=0)
+            nearest = {d for d in candidates if abs((d - day).days) == gap
+                       and all(gap <= abs((d - other).days) for other in dates if dates[d].isdisjoint(dates[other]))}
+            return sorted(nearest | {day})
+
+        occasions = sorted({tuple(paired(day)) for day in dates})
+        for day in sorted(targets[key], key=str):
+            selected_days = paired(day) if day else []
+            number = occasions.index(tuple(selected_days)) + 1 if selected_days else len(occasions) + 1
+            title = f"{key} · {number}회" if max(len(occasions), len(targets[key])) > 1 else key
+            if len(title) > MAX_QUERY:
+                result[""] = []
+                continue
+            selected = selected_days if day else [None]
+            ends = {end for d in selected for periods in groups.get(d, {}).values() for end in periods if end}
+            # 문서 전체의 충돌 표시는 다른 회차를 가리킬 수 있어 선택한 날짜끼리만 대조한다.
+            result[title] = [dict(r, content=f"{r['content']} {title}",
+                                  date_disagreement=len(selected_days) > 1 or len(ends) > 1)
+                             for d in selected
+                             for periods in groups.get(d, {}).values() for variants in periods.values()
+                             for values in variants.values() for r in values]
+    return result or {"": []}
+
+
+def event_check_calendar(conn, org, target, source_id):
+    """사용 중 자료와 이번 등록 문서만 대조한다. 대기 원문은 일반 검색에 공개하지 않는다."""
+    from . import ports
+
+    rows = list(ports._chunks(conn, org, target, ["notice", "schedule"]))
+    source = _row(conn, org, source_id)
+    if (source and target.guardian_id is None and source["status"] == "conflict_pending"
+            and source["ingest_status"] == "succeeded" and source["doc_type"] in ("notice", "schedule")
+            and (not source["classroom_ids"] or target.classroom_id in source["classroom_ids"])
+            and (not source["effective_to"] or source["effective_to"] >= target.today)):
+        rows.extend(conn.execute(text("""
+            SELECT document_id,id AS chunk_id,location,content FROM document_chunks
+            WHERE org_id=:org AND document_id=:id ORDER BY chunk_index
+        """), dict(org=org, id=source_id)).mappings())
+        rows = [dict(r, source=source["doc_type"], document_title=source["title"],
+                     effective_from=source["effective_from"]) if r["document_id"] == source_id else r for r in rows]
+    registered = (source["job_check"] or {}).get("conflicts", []) if source else []
+    return event_calendar(rows, source_id, target.today, registered)
+
+
 def _enqueue_checks(connection, row, version):
     """문서 한 판은 불변이다. 반별로 같은 사건 키를 복구하고 정정 판단은 스케줄에 맡긴다."""
     from app.modules.orchestration.interfaces import Incident, Scope
@@ -195,14 +322,20 @@ def _enqueue_checks(connection, row, version):
                                           active_trace_id.get() or str(incident_id)))
 
 
-def run_ingest(document_id, data: bytes, replaces):
+def run_ingest(document_id, data: bytes, replaces, *, prior_type=None):
     """조각·충돌을 한 트랜잭션에 저장한다. 실패하면 failed + 이력(tool_failed)."""
     try:
         with transaction() as connection:
             row = connection.execute(text(_ROW.replace("WHERE d.id=:id AND d.org_id=:org", "WHERE d.id=:id")),
                                      {"id": document_id}).mappings().one()
             parsed = _parsed_from_upload(row, data)
-            conflicts = [c.to_dict() for c in find_conflicts(parsed, _others(connection, row, replaces))]
+            refresh = config.settings.agent_design == "a" and affects_calendar(prior_type, row["doc_type"])
+            if refresh:
+                # 같은 원의 교체를 직렬화하고 잠금 뒤에 활성 자료를 다시 읽는다.
+                connection.execute(text("SELECT pg_advisory_xact_lock(hashtextextended(:key,0))"),
+                                   dict(key=f"calendar:{row['org_id']}"))
+            others = _others(connection, row, replaces)
+            conflicts = [c.to_dict() for c in find_conflicts(parsed, others)]
             suspicious_indexes = [chunk.index for chunk in parsed.chunks if suspicious_chunk(chunk.content)]
             for chunk in parsed.chunks:
                 connection.execute(text("""
@@ -216,8 +349,14 @@ def run_ingest(document_id, data: bytes, replaces):
                 UPDATE documents SET ingest_status='succeeded', status=:status, supersedes_id=:sup WHERE id=:id
             """), {"status": status, "sup": supersedes, "id": document_id})
             if supersedes is not None:
-                connection.execute(text("UPDATE documents SET status='superseded' WHERE id=:id AND org_id=:org"),
-                                   {"id": supersedes, "org": row["org_id"]})
+                sql = "UPDATE documents SET status='superseded' WHERE id=:id AND org_id=:org"
+                params = {"id": supersedes, "org": row["org_id"]}
+                if refresh:
+                    connection.execute(text(sql + " AND status='active' RETURNING id"), params).scalar_one()
+                else:
+                    connection.execute(text(sql), params)
+            if status == "active" and refresh:
+                sync_reminders(connection, row["org_id"], [*others, parsed])
             version = connection.scalar(text("""
                 INSERT INTO events (org_id, actor_type, action, detail)
                 VALUES (:org, 'system', 'checked', CAST(:detail AS jsonb)) RETURNING id
@@ -225,7 +364,7 @@ def run_ingest(document_id, data: bytes, replaces):
                 {"document_id": str(document_id), "chunk_count": len(parsed.chunks), "conflicts": conflicts,
                  "suspicious_chunk_indexes": suspicious_indexes},
                 ensure_ascii=False)})
-            if status == "active" and config.settings.agent_design == "a" and row["doc_type"] in ("notice", "schedule"):
+            if config.settings.agent_design == "a" and affects_calendar(row["doc_type"]):
                 _enqueue_checks(connection, row, version)
     except Exception as error:  # noqa: BLE001 - 어떤 실패든 화면에 failed로 보이게 한다
         message = str(error) if isinstance(error, DocumentFormatError) else "자료를 읽지 못했어요."

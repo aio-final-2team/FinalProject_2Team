@@ -30,11 +30,18 @@ def visible(user, rooms, row):
 
 
 def _current_target(conn, row):
+    staff_child = row["source_kind"] == "staff_instruction" and row["child_id"]
     recording_report = row["work_type"] == "consult_summary" and row["kind"] == "director_report"
-    if not recording_report and (row["work_type"] != "consult_prep" or not row["child_id"]):
+    if not staff_child and not recording_report and (row["work_type"] != "consult_prep" or not row["child_id"]):
         return True
     try:
         source_id = UUID(row["source_id"])
+        if staff_child:
+            from app.modules.orchestration.staff_instructions import preparation_scope
+
+            current = preparation_scope(conn, row["org_id"], source_id, row["work_type"])
+            return (current.classroom_id, current.child_id) == (row["classroom_id"], row["child_id"]) and (
+                row["kind"] == "director_report" or current.teacher_id == row["assignee_id"])
         if recording_report:
             booking_id = conn.scalar(text("""
                 SELECT booking_id FROM consultation_notes WHERE org_id=:org AND id=:note AND created_by=:teacher
@@ -54,12 +61,14 @@ def actions(user, row):
     if row["dispatch_status"] == "open":
         return []
     if row["status"] == "unassigned":
-        return ["recheck"] if user.role == "director" else []
+        return ["recheck"] if user.role == "director" and row["source_kind"] != "staff_instruction" else []
     if row["assignee_id"] and row["assignee_id"] != user.id:
         return []
+    if row["source_kind"] in ("daily_note_revision", "staff_instruction"):
+        return [] if row["confirmed"] else ["confirm"]
     result = ["recheck"] if row["confirmed"] else ["confirm", "recheck"]
     if (user.role == "teacher" and not row["holds"] and not row["card_id"] and not row["followup_request_id"]
-            and row["kind"] != "director_report" and {row["request_type"], row["work_type"]} == {"inquiry", "consultation"}):
+            and row["kind"] != "director_report" and commands.followup_allowed(row["request_type"], row["work_type"])):
         result.append("create_followup")
     return result
 
@@ -109,10 +118,13 @@ def validate(user, row, body):
 
 
 # 검토안 편집과 사람 결정을 각각 한 판씩 센다. 새 편집판에는 이전 확인을 적용하지 않는다.
+# 아이별 마감은 그 아이의 검토만 대체하고, 반 전체 마감은 모든 아이의 검토를 대체한다.
 _ROWS = """
     SELECT r.*, d.source_kind,d.source_id,d.work_type,d.status AS dispatch_status,d.followup_request_id,
            EXISTS (SELECT FROM agent_dispatch n WHERE n.org_id=d.org_id AND n.classroom_id=d.classroom_id
-                   AND n.source_kind=d.source_kind AND n.source_id=d.source_id AND n.input_version>d.input_version) AS stale,
+                   AND n.source_kind=d.source_kind AND n.source_id=d.source_id AND n.input_version>d.input_version
+                   AND (d.source_kind<>'daily_note' OR n.child_id IS NULL
+                        OR n.child_id IS NOT DISTINCT FROM r.child_id)) AS stale,
            (SELECT coalesce(jsonb_object_agg(h.code,jsonb_build_object('id',h.id,'reason',h.reason) ORDER BY h.code),
                             '{}'::jsonb) FROM agent_holds h
             WHERE h.org_id=r.org_id AND h.dispatch_id=d.id AND h.released_at IS NULL) AS holds
@@ -138,8 +150,9 @@ def _prepare(row, decisions, req):
     if row["source_kind"] == "request" and not req:
         row["stale"] = True
     if req and (req["classroom_id"] != row["classroom_id"] or req["child_id"] != row["child_id"]
-                or req["status"] in ("completed", "rejected")
-                or (req["type"] in CARE_REQUEST_TYPES and req["status"] != "received")):
+                or (row["work_type"] in (None, req["type"]) and (
+                    req["status"] in ("completed", "rejected")
+                    or (req["type"] in CARE_REQUEST_TYPES and req["status"] != "received")))):
         row["stale"] = True
     last = decisions[-1][1] if decisions else {}
     row["confirmed"] = last.get("draft_version") == row["version"] and last["review_action"] != "recheck"

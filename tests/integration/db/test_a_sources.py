@@ -186,18 +186,20 @@ def test_public_miss_and_save(seeded_db, monkeypatch):
             assert conn.scalar(text("SELECT content FROM document_chunks WHERE id=:id"), dict(id=first)) == source["content"]
 
 
-@pytest.mark.parametrize("design,count", [("a", 1), ("legacy", 0)])
+@pytest.mark.parametrize("design,count", [("a", 2), ("legacy", 0)])
 def test_only_one_activation_per_version(seeded_db, pending, monkeypatch, design, count):
     monkeypatch.setattr(config, "settings", replace(config.settings, agent_design=design))
     body = f"- {EVENT}: 12월 23일"
     row, created = upload(body)
     assert created and row["ingest_status"] == "succeeded"
     assert not upload(body)[1]
-    assert upload(f"- {EVENT}: 12월 24일")[0]["status"] == "conflict_pending"
+    clash = upload(f"- {EVENT}: 12월 24일")[0]
+    assert clash["status"] == "conflict_pending"
+    # 판마다 한 번: 활성 판 하나 + 날짜가 어긋나 확인 대기가 된 판 하나(교사 확인으로 이어짐)
     assert len(pending) == count
     if count:
-        job, = pending
-        assert (job.source_kind, job.source_id, job.scope.classroom_id) == ("event_check", row["id"], ROOM)
+        assert sorted((j.source_kind, str(j.source_id), j.scope.classroom_id) for j in pending) == sorted(
+            ("event_check", str(r["id"]), ROOM) for r in (row, clash))
 
 
 def test_org_wide_activation_and_read_only_tools(seeded_db, pending, monkeypatch):

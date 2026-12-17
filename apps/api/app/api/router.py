@@ -6,7 +6,7 @@ from app.core.features import optional_feature
 from app.api.schemas.common import errors
 
 from app.api.routes import auth, telemetry, requests, cards, resources, feed, consents, busy_blocks
-from app.api.routes import agent_reviews, daily_records, insights
+from app.api.routes import agent_reviews, daily_records, insights, staff_instructions
 from app.api.routes import note_delivery, note_replies
 from app.api.routes import calendar, notification_settings, staff_ask
 from app.api.routes import meetups, bus
@@ -35,6 +35,7 @@ api_router.include_router(note_replies.router)
 api_router.include_router(calendar.router)
 api_router.include_router(notification_settings.router)
 api_router.include_router(staff_ask.router)
+api_router.include_router(staff_instructions.router)
 api_router.include_router(teachers.router)
 api_router.include_router(qa_reset.router)
 api_router.include_router(qa_sandbox.router)

@@ -9,6 +9,7 @@ from app.core.db import transaction
 from app.core.consultation_alerts import ENDING, KINDS, alerts, notification_key
 from app.core.schedule import KST, deliver_after
 from app.modules.notifications import audit
+from app.modules.notifications.notifications import CALENDAR_ACCESS
 
 MAX_ATTEMPTS = 3
 RETRY_SECONDS = 60
@@ -45,8 +46,9 @@ def deliver_pending(now=None):
     now = now or datetime.now(KST)
     sent = 0
     with transaction() as connection:
-        rows = connection.execute(text("""
-            SELECT n.*,u.role,u.is_active,r.risk_level,r.risk_category,r.type AS request_type
+        rows = connection.execute(text(f"""
+            SELECT n.*,u.role,u.is_active,r.risk_level,r.risk_category,r.type AS request_type,
+                   {CALENDAR_ACCESS} AS calendar_access
             FROM notifications n JOIN users u ON (u.id,u.org_id)=(n.recipient_id,n.org_id)
             LEFT JOIN requests r ON (r.id,r.org_id)=(n.request_id,n.org_id)
             WHERE n.status='pending' AND n.attempts<:max
@@ -54,6 +56,9 @@ def deliver_pending(now=None):
             ORDER BY n.deliver_after,n.id LIMIT 100 FOR UPDATE OF n SKIP LOCKED
         """), {"now": now, "max": MAX_ATTEMPTS}).mappings().all()
         for row in rows:
+            if not row["calendar_access"]:
+                connection.execute(text("DELETE FROM notifications WHERE id=:id"), {"id": row["id"]})
+                continue
             current = True
             if row["kind"] in KINDS:
                 bookings = [dict(b) for b in connection.execute(text("""

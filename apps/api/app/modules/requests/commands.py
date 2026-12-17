@@ -26,7 +26,7 @@ from app.modules.requests.events import record, set_status
 from app.modules.requests.ports import care, get_request, group_inquiries, messages
 
 __all__ = ["care", "get_request", "group_inquiries", "messages", "create_request", "append_message",
-           "save_classification", "update_care", "create_followup"]
+           "save_classification", "update_care", "followup_allowed", "create_followup"]
 
 
 def _user(org_id, user_id, *roles):
@@ -246,6 +246,10 @@ def confirm(conn, req, user):
         record(conn, req, "parent_confirmed", actor_type="user", actor_id=user.id)
 
 
+def followup_allowed(request_type, work_type):
+    return request_type is not None and work_type in ("inquiry", "consultation") and work_type != request_type
+
+
 def followup_body(dialogue, item):
     # 감독 입력은 메시지 ID 순으로 원문을 줄바꿈 하나로 잇는다. 교사의 답을 보호자 글로 옮기지 않는다.
     start, end = item["evidence_start"], item["evidence_end"]
@@ -269,7 +273,7 @@ def create_followup(conn: Connection, org_id: UUID, dispatch_id: UUID, confirmed
         raise ApiError(409, "INVALID_TRANSITION")
     req = get_request(conn, org_id, UUID(item["source_id"]), lock=True)
     item = store.get_dispatch(conn, org_id, dispatch_id, lock=True)
-    if ({req["type"], item["work_type"]} != {"inquiry", "consultation"}
+    if (not followup_allowed(req["type"], item["work_type"])
             or (req["child_id"], req["classroom_id"]) != (item["child_id"], item["classroom_id"])):
         raise ApiError(409, "INVALID_TRANSITION")
     parent = _user(org_id, req["requester_id"], "parent")

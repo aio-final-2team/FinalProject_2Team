@@ -137,8 +137,10 @@ def notify_event(ev, req, card):
 
 def visible(user):
     with store._lock:
+        rooms = {"all", *map(str, store.classroom_ids_of(user.id))} if user.role == "teacher" else set()
         items = [n for n in store.state().notifications.values()
-                 if n.org_id == user.org_id and n.recipient_id == user.id and n.deliver_after <= store.now()]
+                 if n.org_id == user.org_id and n.recipient_id == user.id and n.deliver_after <= store.now()
+                 and (not n.dedupe_key.startswith("calendar:") or rooms.intersection(n.dedupe_key.split(":")[1].split(",")))]
         for n in items:
             if n.status == "pending":
                 n.status, n.sent_at = "sent", store.now()

@@ -8,6 +8,7 @@ from uuid import UUID, uuid4
 
 from sqlalchemy import text
 
+from app.api.schemas.actions import NoteBatchIn, NoteDraftIn
 from app.core import config, note_activities, scope
 from app.core.config import settings
 from app.core.db import transaction
@@ -182,19 +183,28 @@ def draft_view(entry):
     return {"input_id": entry["id"], "draft_status": entry["draft_status"], "error": error}
 
 
-def draft(user, body, background_tasks):
+def draft(user, body: NoteBatchIn, background_tasks, *, closing=False, child_id=None):
+    """명시한 마감만 빈 신호·발송 뒤 정정을 받는다. 기존 drafts 재전송은 원래 판을 돌려준다."""
+    empty = not isinstance(body, NoteDraftIn)
+    if closing and config.settings.agent_design != "a":
+        raise ApiError(404, "NOT_FOUND")
+    if not isinstance(body, NoteBatchIn) or not closing and (empty or child_id):
+        raise ApiError(422, "VALIDATION_FAILED")
+    proposed = False
     with transaction() as connection:
         children = classroom_children(user, body.classroom_id, connection=connection)["items"]
         require_complete(user)
+        target = review.close_scope(connection, user, body.classroom_id, child_id) if closing else None
         child_ids = {child["id"] for child in children}
-        for memo in body.child_memos:
+        memos, items = ([], []) if empty else (body.child_memos, body.activity_items)
+        for memo in memos:
             if memo.child_id not in child_ids:
                 raise ApiError(422, "VALIDATION_FAILED", child_id=memo.child_id)
-        covers = cover_photo_ids(body.activity_items)
+        covers = cover_photo_ids(items)
         values = {"org": user.org_id, "class": body.classroom_id, "date": body.note_date,
-                  "activities": body.activities, "supplies": body.supplies, "author": user.id,
-                  "items": json.dumps([item.model_dump(mode="json") for item in body.activity_items]),
-                  "memos": json.dumps([m.model_dump(mode="json") for m in body.child_memos])}
+                  "activities": None if empty else body.activities, "supplies": "" if empty else body.supplies,
+                  "author": user.id, "items": json.dumps([item.model_dump(mode="json") for item in items]),
+                  "memos": json.dumps([m.model_dump(mode="json") for m in memos])}
         entry = connection.execute(text("""
             INSERT INTO daily_note_inputs
                 (org_id, classroom_id, note_date, activities, supplies, author_id, child_memos, activity_items)
@@ -204,13 +214,44 @@ def draft(user, body, background_tasks):
         created = entry is not None
         if not created:
             entry = connection.execute(text("""
-                SELECT * FROM daily_note_inputs WHERE org_id=:org AND classroom_id=:class AND note_date=:date
+                SELECT * FROM daily_note_inputs WHERE org_id=:org AND classroom_id=:class AND note_date=:date FOR UPDATE
             """), values).mappings().one()
         active = config.settings.agent_design == "a" if created else review.active(connection, entry["id"])
-        photos = photos_port.cover_photos(connection, user.org_id, covers, lock=True, processing=not active)
+        photos = photos_port.cover_photos(connection, user.org_id, covers, lock=True, processing=not (active or closing))
         validate_covers(covers, photos, user.org_id, body.classroom_id, body.note_date)
         if created and active:
-            review.create_batch(connection, entry)
+            review.create_batch(connection, dict(entry, child_id=child_id if empty else None))
+        elif closing and empty and active:
+            received = connection.scalar(text("""
+                SELECT EXISTS (SELECT FROM agent_dispatch WHERE org_id=:org AND source_kind='daily_note'
+                  AND source_id=:id AND seq IS NULL
+                  AND (child_id IS NULL OR child_id IS NOT DISTINCT FROM CAST(:child AS uuid)))
+            """), dict(org=user.org_id, id=str(entry["id"]), child=child_id))
+            if not received:
+                # 다른 아이의 실행을 덮어쓰지 않는다. 진행 중이면 접수를 거절해 재시도를 명시한다.
+                if entry["draft_status"] in ("queued", "running"):
+                    raise ApiError(409, "INVALID_TRANSITION")
+                version = run_state(connection, entry["id"])["input_version"] + 1
+                entry = connection.execute(text("""
+                    UPDATE daily_note_inputs SET draft_status='queued' WHERE id=:id RETURNING *
+                """), dict(id=entry["id"])).mappings().one()
+                requeued(connection, entry["id"], "user", user.id)
+                review.enqueue(connection, dict(entry, child_id=child_id), version)
+                created = True
+        elif (not created and active and not empty and not entry["activities"] and not entry["activity_items"]
+              and entry["draft_status"] in ("failed", "succeeded") and not connection.scalar(text(
+                  "SELECT 1 FROM daily_notes WHERE input_id=:id AND status='sent' LIMIT 1"), dict(id=entry["id"]))):
+            version = run_state(connection, entry["id"])["input_version"] + 1
+            entry = connection.execute(text("""
+                UPDATE daily_note_inputs SET activities=:activities, supplies=:supplies, draft_status='queued',
+                    child_memos=CAST(:memos AS jsonb), activity_items=CAST(:items AS jsonb)
+                WHERE id=:id RETURNING *
+            """), dict(values, id=entry["id"])).mappings().one()
+            requeued(connection, entry["id"], "user", user.id)
+            review.enqueue(connection, entry, version)
+            created = True
+        elif closing and not created and not empty and entry["draft_status"] == "succeeded":
+            proposed = review.propose(connection, target, entry["id"], body)
         elif created:
             connection.execute(text("""
                 INSERT INTO cards (org_id, subject_type, subject_id, kind, status, assignee_id, draft, due_at)
@@ -219,7 +260,7 @@ def draft(user, body, background_tasks):
             """), {**values, "input": entry["id"], "due": due_at(datetime.now(KST), kind="daily_note")})
     if created:
         dispatch("daily_note", entry["id"], background_tasks)
-    return draft_view(entry), created
+    return draft_view(entry), created or proposed
 
 
 def photos_by_input(connection, org_id, input_ids):
@@ -525,3 +566,34 @@ def send(user, body):
                     WHERE org_id=:org AND subject_type='daily_note_batch' AND subject_id=:input AND status<>'done'
                 """), {**values, "now": now})
     return {"sent_count": len(selected)}
+
+
+def revision(user, review_id):
+    """정정 제안에만 쓰는 본문. 지워진 관찰과 취소된 돌봄이 남지 않게 열 때 다시 읽는다."""
+    from agents.graphs.daily_note import care_lines
+    from app.core.care import care_view
+    from app.modules.daily_records.records import with_record_memos
+
+    require_complete(user)
+    with transaction() as conn:
+        row = conn.execute(text("""
+            SELECT i.org_id,i.classroom_id,n.child_id,n.note_date,n.version,n.id,v.activities
+            FROM daily_note_revisions v JOIN agent_reviews r ON r.id=v.review_id AND r.org_id=v.org_id
+            JOIN daily_notes n ON n.id=r.daily_note_id AND n.org_id=r.org_id AND n.child_id=r.child_id
+            JOIN daily_note_inputs i ON i.id=n.input_id AND i.org_id=n.org_id
+            WHERE v.review_id=:id AND v.org_id=:org AND r.assignee_id=:user AND i.classroom_id=r.classroom_id
+              AND n.id=v.note_id AND n.version=v.version AND n.status='sent'
+        """), dict(id=review_id, org=user.org_id, user=user.id)).mappings().one_or_none()
+        if not row:
+            raise ApiError(404, "NOT_FOUND")
+        target = review.close_scope(conn, user, row["classroom_id"], row["child_id"])
+        source = {"type": "teacher_input"}
+        items = [dict(key="day", label="오늘 하루", value=row["activities"], source=source)]
+        memo = with_record_memos(conn, row, {}).get(str(target.child_id), "")
+        if memo.strip():
+            items.append(dict(key="child", label="아이 메모", value=memo, source=source))
+        items.extend(care_lines([dict(request_id=str(r["id"]), type=r["type"], text=r["body"],
+                                      care=care_view(r["care_history"], r["type"], r["care_detail"]))
+                                 for r in care_requests(conn, target, row["note_date"])]))
+        validate_content({"items": items})
+        return dict(daily_note_id=row["id"], version=row["version"], content={"items": items})

@@ -1,20 +1,22 @@
 """학부모 요청·대화·확인. 범위 검사와 SQL 변경을 같은 트랜잭션에서 해요."""
 
 import json
+from typing import get_args
 
 from sqlalchemy import text
 
 from app.modules.consultations import slot_audit
 from app.api.labels import parent_label, staff_label
+from app.api.schemas.requests import RequestType
 from app.core import config, scope
-from app.core.constants import CARE_REQUEST_TYPES
+from app.core.constants import CARE_REQUEST_TYPES, MEDICATION_FIELDS
 from app.core.care import request_intent
 from app.core.db import transaction
 from app.core.errors import ApiError
 from app.core.consents import require_complete
 from app.core.jobs import dispatch
 from app.modules.consultations import commands as schedule
-from app.modules.requests import care, commands, ports
+from app.modules.requests import care, commands, ports, supervisor
 from app.modules.requests.commands import set_status
 from app.modules.requests.events import record
 
@@ -22,6 +24,46 @@ from app.modules.requests.events import record
 def _lock(connection, request_id):
     return dict(connection.execute(text("SELECT * FROM requests WHERE id=:id FOR NO KEY UPDATE"),
                                    {"id": request_id}).mappings().one())
+
+
+def mixed_items(kind, body, proposal):
+    """한 보호자 글을 빠짐없이 인용한 복수 유형만 받는다. 대상과 권한은 접수에서 가져온다."""
+    whole = supervisor.validate_proposal(kind, body, proposal)
+    parts = proposal.get("items")
+    parts = parts if isinstance(parts, list) else []
+    if whole["urgency"] == "urgent" or supervisor.child_harm(body) or any(
+            isinstance(p, dict) and "urgent" in (p.get("risk_level"), p.get("urgency")) for p in [proposal, *parts]):
+        whole["urgency"] = "urgent"
+        return whole, []
+    masked, end, items = supervisor.safe_body(body), getattr(body, "latest_start", 0), []
+    for p in parts:
+        if not isinstance(p, dict) or p.get("work_type") not in get_args(RequestType):
+            return whole, []
+        job, quote = p["work_type"], p.get("quote")
+        start = masked.find(quote, end) if isinstance(quote, str) and quote.strip() else -1
+        if start < 0 or masked[end:start].strip():
+            return whole, []
+        end = start + len(quote)
+        fields = supervisor.validate_proposal(job, body[start:end], p)
+        if fields["urgency"] == "urgent":
+            return dict(whole, urgency="urgent"), []
+        if whole.get("risk_level") == "uncertain" and not fields["out_of_scope_kind"]:
+            fields["risk_level"] = "uncertain"
+        if job in CARE_REQUEST_TYPES:
+            from app.modules.requests.care_read import quoted_values
+            keys = ("pickup_relation", "pickup_time") if job == "pickup" else MEDICATION_FIELDS
+            values = quoted_values(quote, p, keys)
+            # 이력에는 글이나 약 이름 대신 검증한 인용 위치만 남긴다.
+            fields["care_spans"] = [(i, i+len(v)) for v in values.values() if (i := quote.find(v)) >= 0]
+        items.append((job, (start, end), fields))
+    jobs = {job for job, _, _ in items}
+    if len(jobs) < 2 or kind not in jobs or masked[end:].strip():
+        return whole, []
+    if whole["out_of_scope_kind"] and not any(f["out_of_scope_kind"] for _, _, f in items):
+        return whole, []
+    primary = [f for job, _, f in items if job == kind]
+    whole["intent"] = "ask" if any(f["intent"] == "ask" for f in primary) else "notice"
+    return whole, items
 
 
 def create(user, *, background_tasks, client_request_id, type, body, child_id, previous_request_id, trace_id,

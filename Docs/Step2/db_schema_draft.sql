@@ -1,6 +1,6 @@
--- 유치온 DB 스키마 초안 (T09) · 문서 버전 v0.42 (A 배정·보류·검토·행사 점검 0036·0037 반영)
+-- 유치온 DB 스키마 초안 (T09) · 문서 버전 v0.43 (0038 상담 대본·0044 알림장 정정 후보 반영)
 -- 설계서: Docs/Step2/DB_스키마_설계서.md
--- 이 파일은 최종 설계 모양이다. 실제 적용은 apps/api/migrations의 0001~0037을 차례로 적용한다.
+-- 이 파일은 최종 설계 모양이다. 실제 적용은 apps/api/migrations의 0001~0038, 0044를 차례로 적용한다.
 -- 대상: PostgreSQL 16 + pgvector 0.8 (compose.yaml의 pgvector/pgvector:pg16). Supabase는 쓰지 않는다(설계서 5.1)
 -- 기관 경계: 기관에 속한 표끼리는 (id, org_id) 짝으로 참조한다. 동네 글의 반응은 글 ID와 반응한 사람의 원을 따로 잇는다
 
@@ -588,7 +588,7 @@ ALTER TABLE consultation_bookings ADD CONSTRAINT consultation_bookings_id_org_ke
 CREATE TABLE consultation_notes (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     org_id uuid NOT NULL,
-    booking_id uuid NOT NULL UNIQUE,
+    booking_id uuid UNIQUE,
     created_by uuid NOT NULL,
     status text NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','processing','draft','confirmed','failed')),
     audio_path text,
@@ -599,15 +599,22 @@ CREATE TABLE consultation_notes (
     updated_at timestamptz NOT NULL DEFAULT now(),
     confirmed_at timestamptz,
     confirmed_by uuid,
+    dispatch_id uuid UNIQUE,             -- 0038: 예약 없는 담임 대본의 원래 배정
     FOREIGN KEY (booking_id,org_id) REFERENCES consultation_bookings(id,org_id),
     FOREIGN KEY (created_by,org_id) REFERENCES users(id,org_id),
     FOREIGN KEY (confirmed_by,org_id) REFERENCES users(id,org_id),
     CONSTRAINT consultation_notes_state_check CHECK (
+        (booking_id IS NOT NULL AND dispatch_id IS NULL AND (
         (status IN ('pending','processing') AND audio_path IS NOT NULL AND content IS NULL AND ai_original IS NULL)
         OR (status='failed' AND audio_path IS NOT NULL AND failure_reason IS NOT NULL AND content IS NULL)
         OR (status='draft' AND audio_path IS NOT NULL AND content IS NOT NULL AND ai_original IS NOT NULL AND jsonb_typeof(content)='object' AND jsonb_typeof(ai_original)='object')
         OR (status='confirmed' AND content IS NOT NULL AND ai_original IS NOT NULL AND jsonb_typeof(content)='object' AND jsonb_typeof(ai_original)='object'
-            AND confirmed_at IS NOT NULL AND confirmed_by IS NOT NULL)
+            AND confirmed_at IS NOT NULL AND confirmed_by IS NOT NULL)))
+        OR (booking_id IS NULL AND dispatch_id IS NOT NULL AND audio_path IS NULL AND status='draft'
+            AND confirmed_at IS NULL AND confirmed_by IS NULL AND content IS NOT NULL
+            AND jsonb_typeof(content)='object' AND ai_original IS NOT NULL
+            AND ai_original->'content' IS NOT DISTINCT FROM content
+            AND coalesce(btrim(ai_original->>'transcript'),'') <> '')
     )
 );
 
@@ -1307,3 +1314,17 @@ CREATE TABLE event_checks (
 );
 CREATE UNIQUE INDEX event_checks_open_idx ON event_checks (org_id, classroom_id, event_key)
     WHERE has_conflict AND resolved_at IS NULL;
+
+-- 0038_consultation_transcripts: 원래 배정을 지우면 비공개 대본 초안도 지운다.
+ALTER TABLE consultation_notes ADD FOREIGN KEY (dispatch_id,org_id)
+    REFERENCES agent_dispatch(id,org_id) ON DELETE CASCADE;
+
+-- 0044_daily_note_revisions: 발송본은 보존하고 비공개 정정 후보만 보관한다.
+CREATE TABLE daily_note_revisions (
+    review_id uuid PRIMARY KEY REFERENCES agent_reviews(id) ON DELETE CASCADE,
+    org_id uuid NOT NULL,
+    note_id uuid NOT NULL,
+    version integer NOT NULL CHECK (version > 0),
+    activities text NOT NULL CHECK (btrim(activities) <> ''),
+    FOREIGN KEY (note_id,org_id) REFERENCES daily_notes(id,org_id) ON DELETE CASCADE
+);
