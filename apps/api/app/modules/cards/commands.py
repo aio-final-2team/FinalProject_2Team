@@ -230,6 +230,30 @@ def link_legacy_thread(conn, request_id, route, thread):
     return str(card_id) if card_id else None
 
 
+def recover_legacy_reply_thread(conn, rejected_id, request_id, thread):
+    """옛 반려 결정과 같은 거래에서 생성·작성한 회신 한 장만 승인 대기에 연결한다."""
+    # 결정·카드·이력의 created_at은 모두 now() 기본값이다. 복원 뒤에도 남는 시각과 이력 순서를 대조한다.
+    reply = conn.execute(text("""
+        SELECT c.id,c.graph_thread_id FROM events r
+        JOIN approvals a ON (a.org_id,a.card_id,a.created_at)=(r.org_id,r.card_id,r.created_at)
+            AND a.decided_by=r.actor_id AND a.decision='reject'
+        JOIN events e ON (e.org_id,e.request_id,e.created_at)=(r.org_id,r.request_id,r.created_at)
+        JOIN cards c ON (c.org_id,c.request_id,c.id,c.created_at)=(e.org_id,e.request_id,e.card_id,e.created_at)
+        JOIN events d ON (d.org_id,d.request_id,d.card_id,d.created_at)=(e.org_id,e.request_id,e.card_id,e.created_at)
+        WHERE r.request_id=:request AND r.card_id=:old AND r.action='rejected'
+          AND r.id<e.id AND e.id<d.id AND e.action='created' AND NOT e.detail ? 'replaces'
+          AND c.id<>:old AND c.kind='reply_draft' AND d.action='drafted' AND d.to_status='awaiting_review'
+          AND (c.graph_thread_id IS NULL OR c.graph_thread_id=:thread)
+        FOR NO KEY UPDATE OF c
+    """), dict(request=request_id, old=rejected_id, thread=thread)).one_or_none()
+    if reply is None:
+        return None
+    if reply.graph_thread_id is None:
+        conn.execute(text("UPDATE cards SET graph_thread_id=:thread WHERE id=:id AND graph_thread_id IS NULL"),
+                     dict(thread=thread, id=reply.id))
+    return reply.id
+
+
 def reopen_legacy_reply(conn, org_id, request_id):
     """가장 최근 회신을 다시 연다. 연달아 글이 오면 마지막으로 쓴 문안을 보존한다."""
     card = conn.execute(text("""
