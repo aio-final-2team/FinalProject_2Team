@@ -129,7 +129,7 @@ def _payload(connection, entry):
             "roster_names": [c["display_name"] for c in children],
             "children": [{"child_id": c["id"], "display_name": c["display_name"],
                           "memo": memos.get(str(c["id"]), ""),
-                          "care_notes": load_child_notes(connection, entry["org_id"], c["id"], entry["author_id"]),
+                          "care_notes": load_child_notes(connection, entry["org_id"], c["id"], entry["author_id"], prompt_limits=bool(target)),
                           "requests": [{**{k: r[k] for k in ("request_id", "type", "text")},
                                         "result_line": care["result_line"], "care": care}
                                        for r in requests if r["child_id"] == c["id"]

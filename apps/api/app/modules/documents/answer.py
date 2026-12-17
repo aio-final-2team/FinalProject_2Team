@@ -115,7 +115,7 @@ def request_who(req):
     return {"role": "학부모(이 요청을 낸 보호자)", "child": name}
 
 
-def references(req):
+def references(req, *, prompt_limits=False):
     """기억·승인 답은 작성 참고로만 넘기고 인용 후보와 분리한다."""
     from app.modules.memories import memories, saved_answers
     from app.modules.requests.commands import homeroom_teacher
@@ -126,14 +126,14 @@ def references(req):
             teacher = req["teacher_id"] if "teacher_id" in req else homeroom_teacher(conn, req)
             codes = REJECTION_REASON_LABELS.keys() - {"slot_unavailable", "room_unavailable"}
             tones = memories.load_tones(conn, org, teacher) if teacher else []
-            rules = memories.active_rules(conn, org, teacher, codes) if teacher else []
+            rules = memories.active_rules(conn, org, teacher, codes, prompt_limits=prompt_limits) if teacher else []
             tones.extend({"kind": "rule", "content": rule["rule_text"]} for rule in rules)
     except Exception:
         tones = []
     try:
         with transaction() as conn:
             preferences = memories.load_preferences(conn, org, parent)
-            notes = memories.load_child_notes(conn, org, req["child_id"], parent)
+            notes = memories.load_child_notes(conn, org, req["child_id"], parent, prompt_limits=prompt_limits)
     except Exception:
         preferences, notes = [], []
     return dict(memories=tones, preferences=preferences, child_notes=notes,

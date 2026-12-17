@@ -11,7 +11,8 @@ from sqlalchemy import text
 from app.core import scope
 from app.core.consents import memory_kinds
 from app.core.constants import (CONSENT_VERSION, REJECTION_RULE_TEXTS, REJECTION_RULE_THRESHOLD, REJECTION_RULE_WINDOW_DAYS,
-                                CARE_CANDIDATE_KEEP_DAYS, TONE_LIMIT, TONE_READ_LIMIT)
+                                CARE_CANDIDATE_KEEP_DAYS, TONE_LIMIT, TONE_READ_LIMIT, ACTIVE_RULE_READ_LIMIT,
+                                CARE_CATEGORY_READ_LIMIT, CARE_GENERAL_READ_LIMIT, CARE_NOTE_CATEGORIES)
 from app.core.db import transaction
 from app.core.schedule import KST
 from app.core.errors import ApiError
@@ -110,9 +111,13 @@ def load_preferences(connection, org_id, owner_id):
     """), {"org": org_id, "owner": owner_id}).mappings()]
 
 
-def load_child_notes(connection, org_id, child_id, reader_id):
+def load_child_notes(connection, org_id, child_id, reader_id, *, prompt_limits=False):
     rows = connection.execute(text(f"""
-        SELECT m.kind,m.content,m.structured->>'category' FROM memories m JOIN children c ON (c.id,c.org_id)=(m.child_id,m.org_id)
+        WITH visible AS (
+        SELECT m.kind,m.content,m.structured->>'category' AS category,m.created_at,m.id,
+            row_number() OVER (PARTITION BY CASE WHEN m.structured->>'category'=ANY(CAST(:categories AS text[]))
+                THEN m.structured->>'category' ELSE '' END ORDER BY m.created_at DESC,m.id DESC) AS position
+        FROM memories m JOIN children c ON (c.id,c.org_id)=(m.child_id,m.org_id)
         WHERE m.org_id=:org AND m.child_id=:child AND m.kind='care_note'
           AND m.confirm_status='confirmed' AND {CURRENT_MEMORY}
           AND (EXISTS (SELECT 1 FROM child_guardians g WHERE (g.child_id,g.org_id,g.user_id)=(c.id,c.org_id,:reader))
@@ -120,8 +125,12 @@ def load_child_notes(connection, org_id, child_id, reader_id):
               WHERE s.org_id=c.org_id AND s.classroom_id=c.classroom_id AND s.user_id=:reader
                 AND u.role='teacher' AND u.is_active AND (s.valid_from IS NULL OR s.valid_from<=:today)
                 AND (s.valid_to IS NULL OR s.valid_to>=:today)))
-        ORDER BY m.created_at DESC,m.id DESC
-    """), {"org": org_id, "child": child_id, "reader": reader_id, "today": datetime.now(KST).date()})
+        ) SELECT kind,content,category FROM visible
+        WHERE NOT :bounded OR position <= CASE WHEN category=ANY(CAST(:categories AS text[])) THEN :categorized ELSE :general END
+        ORDER BY created_at DESC,id DESC
+    """), {"org": org_id, "child": child_id, "reader": reader_id, "today": datetime.now(KST).date(),
+           "bounded": prompt_limits, "categories": list(CARE_NOTE_CATEGORIES),
+           "categorized": CARE_CATEGORY_READ_LIMIT, "general": CARE_GENERAL_READ_LIMIT})
     return prioritized_child_notes(rows)
 
 
@@ -248,14 +257,17 @@ def open_rule(connection, org_id, owner_id, reason_code):
     """), {"org": org_id, "owner": owner_id, "code": reason_code})
 
 
-def active_rules(connection, org_id, owner_id, reason_codes=None):
+def active_rules(connection, org_id, owner_id, reason_codes=None, *, prompt_limits=False):
     """담임이 켠 규칙만 [{id, reason_code, rule_text, rule_json}]로 돌려줘요. 제안·거절·끈 규칙은 읽지 않아요."""
     return [dict(row) for row in connection.execute(text("""
-        SELECT id,reason_code,rule_text,rule_json FROM memory_rules
+        SELECT id,reason_code,rule_text,rule_json FROM (
+        SELECT id,reason_code,rule_text,rule_json,created_at FROM memory_rules
         WHERE org_id=:org AND owner_id=:owner AND status='active'
           AND (CAST(:codes AS text[]) IS NULL OR reason_code=ANY(CAST(:codes AS text[])))
-        ORDER BY created_at,id
-    """), {"org": org_id, "owner": owner_id, "codes": list(reason_codes) if reason_codes else None}).mappings()]
+        ORDER BY created_at DESC,id DESC LIMIT :limit
+        ) selected ORDER BY created_at,id
+    """), {"org": org_id, "owner": owner_id, "codes": list(reason_codes) if reason_codes else None,
+           "limit": ACTIVE_RULE_READ_LIMIT if prompt_limits else None}).mappings()]
 
 
 @feature("거절 이유 규칙 제안")

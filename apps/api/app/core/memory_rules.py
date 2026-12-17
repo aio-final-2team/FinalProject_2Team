@@ -3,7 +3,7 @@
 import re
 
 from app.core.errors import ApiError
-from app.core.constants import CARE_NOTE_CATEGORIES, RULE_TEXT_MAX_LENGTH, TONE_MAX_LENGTH
+from app.core.constants import CARE_NOTE_CATEGORIES, CARE_GENERAL_READ_LIMIT, RULE_TEXT_MAX_LENGTH, TONE_MAX_LENGTH
 from agents.guardrails.sensitive import SENSITIVE
 
 HHMM = r"(?:[01][0-9]|2[0-3]):[0-5][0-9]"
@@ -111,7 +111,7 @@ def prioritized_child_notes(rows):
     for kind, content, category in rows:
         if category in CARE_NOTE_CATEGORIES:
             categorized.append({"kind": kind, "content": content, "category": category})
-        elif len(recent) < 5:
+        elif len(recent) < CARE_GENERAL_READ_LIMIT:
             recent.append({"kind": kind, "content": content})
     return categorized + recent
 

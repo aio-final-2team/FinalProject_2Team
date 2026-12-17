@@ -11,6 +11,7 @@ from agents.graphs.role_tools import stopped
 from agents.llm import ModelError, OpenAIModel
 from app.core import users
 from app.core.db import transaction
+from app.core.memory_context import dialogue_window
 from app.core.request_rules import RECLASSIFY_TYPES
 from app.modules.cards import commands as cards
 from app.modules.daily_notes import ports as notes
@@ -181,13 +182,14 @@ def draft_answer(incident: Incident, item: WorkItem, sources: list[dict]) -> Rol
             if item.evidence_span[1] > len(body):
                 raise ValueError("질문 범위가 달라요")
             body = body[slice(*item.evidence_span)]
+        body = dialogue_window(body)[1]
         req.update(body=body, type=job)
         candidates = _candidates(conn, scope, req, sources)
 
     from agents.guardrails.sensitive import mask_nested
 
     result = writing.write_answer(body, mask_nested(candidates), _Model("DOCUMENT"), _Model("CHECKER"),
-                                  **answer.references(req), today=answer.asked_on(req),
+                                  **answer.references(req, prompt_limits=True), today=answer.asked_on(req),
                                   who=answer.request_who(req), reply_card=True)
     with transaction() as conn:
         current = requests.get_request(conn, scope.org_id, req["id"], lock=True)
