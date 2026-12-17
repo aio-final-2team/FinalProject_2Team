@@ -7,6 +7,7 @@ from sqlalchemy import text
 
 from app.core import config
 from app.mock import seed
+from app.modules.documents import reply_service  # noqa: F401 - 모델 대역 설치 전에 실제 기반 클래스를 불러와요
 from tests.integration.db.test_cards import auth
 from tests.integration.db.test_daily_note_graph_writer import (
     echo_writer, graph_models as graph_models, teacher as teacher,
