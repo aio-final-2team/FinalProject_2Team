@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { Link } from "react-router";
+import { Link, useLocation } from "react-router";
 import { ApiError } from "@/api/client";
 import { TYPE_LABEL } from "@/api/requests";
 import { useStaffReviews, type ReviewAction, type StaffReview } from "@/api/reviews";
@@ -27,6 +27,8 @@ const ACTION: Record<ReviewAction, { label: string; done: string }> = {
   create_followup: { label: "연결 요청 만들기", done: "연결 요청을 만들었어요" },
 };
 const title = (r: StaffReview) => `${WORK[r.target.work_type] ?? "업무"} · ${KIND[r.kind] ?? "검토"}`;
+const consultCard = (role: StaffRole, item: StaffReview) =>
+  role === "teacher" && item.kind === "consult_slots" ? item.target.card_id ?? undefined : undefined;
 
 // 발송·공개·예약·기록 확정은 각 업무 화면에서만 한다. 요청 ID와 받은함 카드 ID는 다르다.
 function original(role: StaffRole, target: StaffReview["target"]) {
@@ -54,13 +56,16 @@ function ReviewDetail({ role, item, busy, pending, onDecide }: {
   onDecide: (action: ReviewAction) => void;
 }) {
   const link = original(role, item.target);
+  const card = consultCard(role, item);
   return (
     <article aria-labelledby="review-title" className="min-w-0 rounded-2xl bg-card p-5 shadow-card lg:sticky lg:top-6 lg:col-start-2 lg:p-6">
       <Pill tone={item.allowed_actions.length ? "action" : "wait"}>{item.allowed_actions.length ? "내가 검토할 항목" : "읽기 전용"}</Pill>
       <h2 id="review-title" className="mt-3 text-title2 font-bold">{title(item)}</h2>
-      <p className="mt-3 whitespace-pre-wrap text-body leading-relaxed [overflow-wrap:anywhere]">{item.reason}</p>
+      {card && <p className="mt-3 break-keep text-body">받은함에서 보호자의 상담 요청과 선택한 시간을 확인해 주세요.</p>}
+      <p className="mt-3 whitespace-pre-wrap text-callout leading-relaxed text-ink2 [overflow-wrap:anywhere]">{item.reason}</p>
       {link && (
-        <Link className="mt-2 inline-flex min-h-11 items-center gap-1 text-callout font-semibold text-accent-ink" to={link.to}>
+        <Link className="mt-2 inline-flex min-h-11 items-center gap-1 text-callout font-semibold text-accent-ink" to={link.to}
+          state={card ? { reviewCard: card } : undefined}>
           {link.label}<Icon name="chevR" />
         </Link>
       )}
@@ -69,7 +74,7 @@ function ReviewDetail({ role, item, busy, pending, onDecide }: {
           <>
             <p className="mb-3 break-keep text-footnote text-ink2">
               {item.allowed_actions.includes("create_followup") && "추가 업무를 따로 접수하려면 ‘연결 요청 만들기’를 선택해 주세요. "}
-              검토만으로는 발송이나 확정이 되지 않아요.
+              {card ? "검토를 마친 뒤 받은함에서 예약을 따로 확정해 주세요." : "검토만으로는 발송이나 확정이 되지 않아요."}
             </p>
             <div className="flex flex-wrap gap-2">
               {item.allowed_actions.map((action, i) => Object.hasOwn(ACTION, action) && (
@@ -88,13 +93,17 @@ function ReviewDetail({ role, item, busy, pending, onDecide }: {
 
 export function ReviewsPage({ role }: { role: StaffRole }) {
   const { list, decide } = useStaffReviews();
+  const { state } = useLocation();
   const toast = useToast();
   const [selected, setSelected] = useState<string>();
   const panel = useRef<HTMLDivElement>(null);
   const rows = list.data ?? [];
   const actionable = rows.filter((r) => r.allowed_actions.length);
   const item = rows.find((r) => r.id === selected)
+    ?? rows.find((r) => r.id === state?.reviewId)
     ?? actionable.find((r) => r.id !== decide.data?.id) ?? actionable[0] ?? rows[0];
+  const confirmed = list.isSuccess && decide.isSuccess ? decide.variables.consultCard : undefined;
+  const nextCard = confirmed && !rows.some((r) => r.target.card_id === confirmed) ? confirmed : undefined;
   const busy = list.isFetching || decide.isPending;
   const conflict = decide.error instanceof ApiError && decide.error.status === 409;
 
@@ -107,7 +116,8 @@ export function ReviewsPage({ role }: { role: StaffRole }) {
   function submit(action: ReviewAction) {
     if (busy || !item.allowed_actions.includes(action)) return;
     setSelected(item.id);
-    decide.mutate({ id: item.id, version: item.version, action }, {
+    const card = action === "confirm" ? consultCard(role, item) : undefined;
+    decide.mutate({ id: item.id, version: item.version, action, consultCard: card }, {
       onSuccess: () => {
         toast({ kind: "ok", title: ACTION[action].done });
         choose();
@@ -122,6 +132,15 @@ export function ReviewsPage({ role }: { role: StaffRole }) {
         right={<Button variant="plain" icon="retry" disabled={busy} onClick={() => { decide.reset(); void list.refetch(); }}>다시 불러오기</Button>}
       />
       <div ref={panel} tabIndex={-1} aria-busy={busy} className="mt-5 scroll-mt-5 outline-none">
+        {nextCard && (
+          <div className="mb-4 rounded-2xl bg-card p-5 shadow-card">
+            <p className="text-body font-semibold">상담 검토를 마쳤어요. 예약은 받은함에서 확정해 주세요.</p>
+            <Link to={`/teacher/inbox/${nextCard}`} state={{ reviewCard: nextCard }}
+              className="mt-2 inline-flex min-h-11 items-center gap-1 text-callout font-semibold text-accent-ink">
+              상담 시간 확인하기<Icon name="chevR" />
+            </Link>
+          </div>
+        )}
         {decide.isError && (
           <div role="alert" className="mb-4 rounded-lg bg-sun-tint px-4 py-3 text-callout">
             <b>{conflict ? "다른 곳에서 바뀌었어요" : errorText(decide.error).title}</b>

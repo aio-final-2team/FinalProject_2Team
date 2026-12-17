@@ -36,26 +36,37 @@ async function loadReviews(signal: AbortSignal) {
   }
 }
 
-export function useStaffReviews() {
+function useReviewKey() {
   const { user } = useSession();
-  const qc = useQueryClient();
-  const queryKey = ["staff", "reviews", user?.org_id, user?.id];
-  const list = useQuery({
-    queryKey,
+  return ["staff", "reviews", user?.org_id, user?.id];
+}
+
+export function useReviewList() {
+  return useQuery({
+    queryKey: useReviewKey(),
     queryFn: ({ signal }) => loadReviews(signal),
     gcTime: 0,
     staleTime: 0,
     refetchOnWindowFocus: false,
   });
+}
+
+export function useStaffReviews() {
+  const qc = useQueryClient();
+  const queryKey = useReviewKey();
+  const list = useReviewList();
   const decide = useMutation({
-    mutationFn: ({ id, version, action }: Decision) =>
+    mutationFn: ({ id, version, action }: Decision & { consultCard?: string }) =>
       api<ReviewResult>(`${path}/${id}/decisions`, {
         method: "POST",
         headers: { "Idempotency-Key": uuid() },
         body: JSON.stringify({ version, action }),
       }),
     // 보류가 남은 건은 확인 후에도 목록에 남는다. 충돌이나 응답 유실 때도 재전송 없이 최신 판을 받는다.
-    onSettled: () => qc.invalidateQueries({ queryKey }),
+    onSettled: async (_, __, { consultCard }) => {
+      if (consultCard) await qc.invalidateQueries({ queryKey: ["cards", "detail", consultCard] });
+      await qc.invalidateQueries({ queryKey });
+    },
   });
   return { list, decide };
 }

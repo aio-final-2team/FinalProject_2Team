@@ -35,7 +35,7 @@ type CardDetail = {
   rule?: null | { id: string; reason_code: string; rule_text: string; status: string };
   parent_choices: Array<{ slot_id: number; period: Period; room: string; chosen_at: string; hold_expires_at: string }>;
   director_instruction: null | { text: string; by: Person; at: string };
-  timeline: Array<{ action: string; actor_type: string; agent_name: string | null; created_at: string }>;
+  timeline: Array<{ action: string; actor_type: string; agent_name: string | null; created_at: string; detail?: { dispatch_id?: string } }>;
 };
 
 /** 서버의 위험 분류 코드를 교사가 읽는 말로 바꾼다 (API RiskCategory) */
@@ -79,7 +79,7 @@ const ACTION_LABEL: Record<string, string> = { created: "접수", classified: "�
 const actionLabel = (a: string) => ACTION_LABEL[a] ?? "처리 기록";
 
 /** 판단 필요 카드에는 감독 AI가 쓴 이유 한 줄(card.draft.risk_reason)이 올 수 있다. 없으면 화면이 기본 문구를 쓴다 */
-export type CardWithReason = Card & { riskReason?: string };
+export type CardWithReason = Card & { riskReason?: string; hasDispatch: boolean };
 
 const cardFromDetail = (data: CardDetail): CardWithReason => {
   const req = data.request;
@@ -98,6 +98,7 @@ const cardFromDetail = (data: CardDetail): CardWithReason => {
     previousText: typeof data.card.draft.previous_text === "string" && data.card.draft.previous_text ? data.card.draft.previous_text : undefined,
     check: data.card.check_result ? { passed: !!data.card.check_result.passed, note: data.card.check_result.note, issues: (data.card.check_result.issues ?? []).map(issueText).filter(Boolean), attempt: data.card.check_result.attempt } : undefined,
     warnings: data.warnings ?? [], noEvidence: !!data.card.draft?.no_evidence,
+    hasDispatch: data.timeline.some((e) => !!e.detail?.dispatch_id),
     riskReason: typeof data.card.draft.risk_reason === "string" && data.card.draft.risk_reason.trim() ? data.card.draft.risk_reason.trim() : undefined,
     repeatCount: req?.repeat_count ?? undefined, escalated: req?.status === "escalated" || data.card.kind === "director_report",
     assigned: true, parentConfirmedAt: req?.parent_confirmed_at ?? undefined, slots, directorNote: data.director_instruction?.text, history,
