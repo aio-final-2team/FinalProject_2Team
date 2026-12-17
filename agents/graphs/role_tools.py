@@ -164,6 +164,7 @@ class Toolbox:
     def __init__(self, ports, incident, item, inputs):
         self.ports, self.incident, self.item, self.inputs = ports, incident, item, inputs
         self.sources, self.candidates, self.seen = [], [], set()
+        self.empty_reads = []
         self.result = RoleResult(item)
 
     def reply_reads(self, body):
@@ -227,6 +228,9 @@ class Toolbox:
                 if card.kind == "reply_draft":
                     self.result = stopped(self.result, holds.answer_gap(card.payload))
             return self.result
+        if job == "inquiry" and name in (*CHILD_TOOLS, "forecast") and (value == [] or value is None):
+            # 성공한 날짜 조회만 요약한다. 도구 오류와 개인 원문은 보내지 않는다.
+            self.empty_reads.append(dict(tool=name, date=args.get("date") or str(self.incident.scope.today)))
         if isinstance(value, list):
             value = [row for row in value if not suspicious_chunk(str(row))]
         value = None if suspicious_chunk(str(value)) else mask_nested(value)
@@ -261,7 +265,13 @@ class Toolbox:
             draft = CardDraft(kind, job, payload, s.child_id)
             return RoleResult(item, cards=(draft,))
         if name == "draft_answer":
-            return p.reply.draft_answer(event, item, self.sources)
+            from agents.graphs.answer import empty_reads
+
+            token = empty_reads.set(tuple(self.empty_reads))
+            try:
+                return p.reply.draft_answer(event, item, self.sources)
+            finally:
+                empty_reads.reset(token)
         if name == "draft_daily_notes":
             if s.guardian_id:
                 raise PermissionError("교직원 전용")

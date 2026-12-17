@@ -24,6 +24,8 @@ MAX_REWRITES = 2
 KST = ZoneInfo("Asia/Seoul")
 WEEKDAYS = "월화수목금토일"
 related_questions = ContextVar("related_questions", default=())
+# A 담당 도구 안에서는 조회 결과가 모두 있어도 빈 튜플이다. 그 밖의 작성 경로는 None이다.
+empty_reads = ContextVar("empty_reads", default=None)
 # 문서 조각이 아닌 아이 개인 근거. card_evidence 대신 카드 초안에 남기고 이 칸들로 원 후보와 대조해요.
 PERSONAL = {"daily_note": ("note_id", "note_date"), "daily_record": ("record_id", "record_date"),
             "care_request": ("request_id", "request_date")}
@@ -158,6 +160,12 @@ def _common(today=None, who=None):
 
 
 def _question_context(prompt, payload):
+    if (reads := empty_reads.get()) is not None:
+        undated = [c["chunk_id"] for c in payload["chunks"] if c.get("chunk_id") is not None
+                   and not str(c.get("effective_from") or "").strip()]
+        payload["source_context"] = dict(undated_documents=undated, empty_reads=reads)
+        payload["untrusted_data_fields"].append("source_context")
+        prompt += "\n" + _prompt("answer_scope.md", "## 질문과 근거")
     if related := related_questions.get():
         payload["related_questions"] = list(related)
         payload["untrusted_data_fields"].append("related_questions")
@@ -175,10 +183,15 @@ def _ask_writer(model, prompt, payload, trace):
             answer = model.json(prompt, json.dumps(payload, ensure_ascii=False, default=str))
             if (not isinstance(answer, dict) or not isinstance(answer.get("evidence"), list)
                     or not isinstance(answer.get("text"), str)
+                    or ("source_context" in payload and not isinstance(answer.get("answerable", True), bool))
                     or any(key in answer and not isinstance(answer[key], bool)
                            for key in ("no_evidence", "conflict", "partial"))):
                 raise ModelError("답 모양 오류", format=True)
             trace.append("write")
+            if ("source_context" in payload and answer.get("answerable") is False and not answer.get("conflict")
+                    and (not answer.get("no_evidence") or answer.get("partial"))):
+                # 미정이라는 인용이 유효해도 빈칸을 채울 수 없다. 확인 안내만 검사에 넘긴다.
+                answer = dict(answer, no_evidence=True, partial=False, text=NO_ANSWER)
             return answer
         except ModelError as error:
             if attempt or not error.format:
@@ -297,6 +310,9 @@ def honest(draft, checker, question, candidates, attempt, trace, today=None, who
     return draft
 
 
+_MISSING_ANSWER = object()
+
+
 def _review(model, question, draft, candidates, attempt, trace, today=None, who=None):
     prompt = _common(today, who) + _prompt("checker.md", "## 입력", "## 알림장: 메모와 대조한다") + CHECK_FORMAT
     prompt += "\nsource=daily_note는 요청 아이에게 실제 보낸 알림장 근거다. note_id와 note_date·quote를 대조하고 다른 날짜의 일을 오늘 일로 단정하지 않는다."
@@ -330,6 +346,11 @@ def _review(model, question, draft, candidates, attempt, trace, today=None, who=
         trace.append("check")
         if not isinstance(result, dict) or not isinstance(result.get("passed"), bool) or not isinstance(result.get("issues"), list):
             continue
+        if "source_context" in payload:
+            if not isinstance(result.get("answerable", True), bool):
+                continue
+            if result.get("answerable") is False and not draft.get("honest") and not draft.get("conflict"):
+                return _MISSING_ANSWER
         issues = result["issues"]
         if any(not isinstance(issue, dict) or issue.get("field") not in CHECK_FIELDS
                or not isinstance(issue.get("problem"), str) or not issue["problem"].strip() for issue in issues):
@@ -431,6 +452,10 @@ def write_answer(question, candidates, writer, checker, *, memories=(), prior_an
             return done({**draft, "check_result": _check_result(False, [{"field": "출처", "problem": problem}], attempt + 1),
                          "trace": [*trace, "end"]})
         issues = _review(checker, mask_sensitive(question), draft, candidates, attempt + 1, trace, today, who)
+        if issues is _MISSING_ANSWER:
+            # 근거가 부족하면 검사 실패 때 인용 문장을 보존하는 경로로 보내지 않는다.
+            issue = {"field": "누락", "problem": "질문에 필요한 값이 자료에 없어 선생님 확인이 필요해요."}
+            return done({**fallback(trace), "partial": False, "check_result": _check_result(False, [issue], attempt + 1)})
         if issues is None:  # 검사 AI가 답하지 못했다. 인용까지 확인된 글은 남긴다
             return done(_unchecked(draft, [{"field": "출처", "problem": CHECK_FAILED}], attempt + 1, trace))
         if not issues:
