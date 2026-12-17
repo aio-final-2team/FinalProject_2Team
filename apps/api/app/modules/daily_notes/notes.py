@@ -184,7 +184,7 @@ def draft_view(entry):
 
 
 def draft(user, body: NoteBatchIn, background_tasks, *, closing=False, child_id=None):
-    """내부 마감만 활동 없는 신호와 발송 뒤 정정 요청을 받는다. HTTP 재전송은 원래 판을 돌려준다."""
+    """명시한 마감만 빈 신호·발송 뒤 정정을 받는다. 기존 drafts 재전송은 원래 판을 돌려준다."""
     empty = not isinstance(body, NoteDraftIn)
     if closing and config.settings.agent_design != "a":
         raise ApiError(404, "NOT_FOUND")

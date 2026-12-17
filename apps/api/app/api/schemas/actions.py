@@ -146,6 +146,15 @@ class NoteDraftIn(NoteBatchIn):
         return value
 
 
+class NoteCloseIn(NoteBatchIn):
+    model_config = {"extra": "forbid"}
+    child_id: UUID | None = None
+
+
+class NoteRevisionIn(NoteDraftIn):
+    child_id: UUID | None = None
+
+
 class NoteSource(BaseModel):
     type: Literal["teacher_input", "document", "request", "photo"]
     document_id: UUID | None = None
@@ -181,6 +190,11 @@ class NoteLine(BaseModel):
 
 class NoteContent(BaseModel):
     items: list[NoteLine] = Field(min_length=1)
+
+
+class NoteRevisionResponse(VersionIn):
+    daily_note_id: UUID
+    content: NoteContent
 
 
 class NotePatchIn(BaseModel):

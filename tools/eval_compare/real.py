@@ -110,9 +110,9 @@ def _consult(job, s, teacher):
 
 
 def _close(s, teacher):
-    from fastapi import BackgroundTasks
+    from fastapi import BackgroundTasks, Response
 
-    from app.api.schemas.actions import NoteBatchIn, NoteDraftIn
+    from app.api.schemas.actions import NoteCloseIn, NoteDraftIn, NoteRevisionIn
     from app.core import config
     from app.modules.daily_notes import notes, runner
 
@@ -122,9 +122,20 @@ def _close(s, teacher):
     has_activity = bool(s.activities or s.activity_items)
     if not has_activity and not closing:
         return None
-    body = NoteDraftIn(**data) if has_activity else NoteBatchIn(classroom_id=data["classroom_id"], note_date=s.today)
-    kwargs = dict(closing=True, child_id=UUID(s.child_id) if getattr(s, "child_id", None) else None) if closing else {}
-    batch, created = notes.draft(teacher, body, BackgroundTasks(), **kwargs)
+    if closing:
+        from app.api.routes import resources
+
+        child = UUID(s.child_id) if getattr(s, "child_id", None) else None
+        response = Response(status_code=202)
+        if has_activity:
+            body = NoteRevisionIn(**data, child_id=child)
+            batch = resources.propose_note_revision(body, response, BackgroundTasks(), teacher)
+        else:
+            body = NoteCloseIn(classroom_id=data["classroom_id"], note_date=s.today, child_id=child)
+            batch = resources.close_notes(body, response, BackgroundTasks(), teacher)
+        created = response.status_code == 202
+    else:
+        batch, created = notes.draft(teacher, NoteDraftIn(**data), BackgroundTasks())
     if not created:
         return None
     if batch["draft_status"] == "queued":
