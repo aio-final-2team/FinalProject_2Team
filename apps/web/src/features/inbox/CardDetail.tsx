@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useLocation } from "react-router";
 import { newKey, useCard, useCardAction } from "@/api/cards";
-import { useReviewList } from "@/api/reviews";
+import { useMyConsultation, useReviewList, type StaffReview } from "@/api/reviews";
 import { useQueryClient } from "@tanstack/react-query";
 import { ApiError } from "@/api/client";
 import { Button } from "@/components/Button";
@@ -58,7 +58,7 @@ function ReasonChips({ options, value, onChange }: { options: string[]; value: s
  * 보내기는 5초 동안 되돌릴 수 있고, 실제 요청은 5초 뒤에 보낸다.
  */
 export function CardDetail({ id, role, backTo }: { id: string; role: Exclude<Role, "parent">; backTo: string }) {
-  const { data: c, isLoading, isError, refetch } = useCard(id);
+  const { data: c, isLoading, isFetching, isError, refetch } = useCard(id);
   const { state } = useLocation();
   const qc = useQueryClient();
   const act = useCardAction(id, role);
@@ -101,6 +101,35 @@ export function CardDetail({ id, role, backTo }: { id: string; role: Exclude<Rol
   const flush = useRef<(() => void) | null>(null);
   useEffect(() => () => { window.clearTimeout(sendTimer.current); flush.current?.(); }, []);
 
+  const director = role === "director";
+  const reviewConsult = !director && c?.kind === "consult_slots" && c.risk === "judge"
+    && (c.hasDispatch || state?.reviewCard === id);
+  const active = c && !["completed", "rejected", "sent_or_booked"].includes(c.status);
+  const checking = reviewConsult && !!active;
+  const reviews = useReviewList(checking ? id : false);
+  const mine = useMyConsultation(checking ? id : undefined, c?.version);
+  const loading = isFetching || reviews.isFetching || mine.isFetching;
+  const pending = reviews.data?.filter((r) => r.target.card_id === id);
+  const released = c?.hasDispatch ? c.riskReleased : state?.confirmed === true && state?.reviewCard === id;
+  const reviewed = checking && !loading && reviews.isSuccess && mine.isSuccess && mine.data !== null
+    && !pending?.length && released;
+  const resume = reviewed && c?.status === "on_hold";
+  const ready = reviewed && c?.status === "awaiting_review" && (mine.data ?? 0) > 0 && mine.data === c.slots?.length;
+  const refresh = useCallback(() => {
+    void qc.invalidateQueries({ queryKey: ["cards", "detail", id] });
+  }, [id, qc]);
+  useEffect(() => {
+    if (!checking) return;
+    window.addEventListener("focus", refresh);
+    return () => window.removeEventListener("focus", refresh);
+  }, [checking, refresh]);
+  useEffect(() => {
+    if (ready && !c?.slots?.some((s) => s.id === slot)) setSlot(c?.slots?.[0]?.id ?? "");
+  }, [ready, c?.slots, slot]);
+  useEffect(() => {
+    if (reviewConsult && !ready) setSheet(null);
+  }, [reviewConsult, ready]);
+
   if (isLoading) return <SkeletonRows n={4} />;
   if (isError || !c) return <StateView kind="error" audience="staff" title="카드를 불러오지 못했어요" action={{ label: "다시 시도", run: () => refetch() }} />;
 
@@ -112,6 +141,12 @@ export function CardDetail({ id, role, backTo }: { id: string; role: Exclude<Rol
   };
   /** 실패 처리: 판 충돌·이미 처리됨은 최신 상세를 다시 불러오고, 그 밖의 실패는 다시 시도를 준다 */
   const fail = (error: unknown, retry: () => void) => {
+    if (reviewConsult) {
+      setSheet(null);
+      refresh();
+      toast({ kind: "error", title: "상담을 처리하지 못했어요", sub: "최신 담당자와 검토 상태를 확인해 주세요." });
+      return;
+    }
     if (error instanceof ApiError && (error.code === "CARD_VERSION_CONFLICT" || error.code === "ALREADY_DECIDED")) {
       setSheet(null);
       qc.invalidateQueries({ queryKey: ["cards"] });
@@ -125,7 +160,7 @@ export function CardDetail({ id, role, backTo }: { id: string; role: Exclude<Rol
     try { if (v === (c.draft ?? "")) localStorage.removeItem(draftKey); else localStorage.setItem(draftKey, JSON.stringify({ base: c.draft ?? "", text: v })); } catch { /* 이번 화면에서만 유지 */ }
   };
   const run = (body: CardAction, ok: { title: string; sub?: string }) => {
-    if (busy.current) return;
+    if (busy.current || (reviewConsult && !(body.action === "resume" ? resume : ready))) return;
     busy.current = true;
     act.mutate(
       { body, card: c, key: key.current },
@@ -168,11 +203,7 @@ export function CardDetail({ id, role, backTo }: { id: string; role: Exclude<Rol
     });
   };
 
-  const isOpen = !["completed", "rejected", "sent_or_booked"].includes(c.status) || ((c.parentConfirmedAt || c.type === "complaint") && c.status === "sent_or_booked");
-  const director = role === "director";
-  // 상담은 재분류 대상이 아니다. 검토함에서 열었거나 A 배정 이력이 있는 카드만 검토 상태를 조회한다.
-  const reviewConsult = !director && c.kind === "consult_slots" && c.risk === "judge"
-    && (c.hasDispatch || state?.reviewCard === id);
+  const isOpen = active || (!reviewConsult && (c.parentConfirmedAt || c.type === "complaint") && c.status === "sent_or_booked");
   const warnings = reviewConsult ? c.warnings?.filter((w) => !Object.hasOwn(DRAFT_WARNING, w)) : c.warnings;
   /* 원장 보고 카드는 원장만 처리한다(API 결정 403). 교사는 내용만 본다 */
   const reportOnly = !director && c?.kind === "director_report";
@@ -192,7 +223,7 @@ export function CardDetail({ id, role, backTo }: { id: string; role: Exclude<Rol
           <StatusPill status={c.status} role="staff" />
           {c.messages?.some((m) => m.from === "ai") && <Pill tone="wait">바로 안내함</Pill>}
           {c.risk === "urgent" && <Pill tone="urgent">긴급 · {c.urgentReason}</Pill>}
-          {c.risk === "judge" && !reviewConsult && <Pill tone="action">판단 필요</Pill>}
+          {c.risk === "judge" && <Pill tone="action">판단 필요</Pill>}
           {c.repeatCount && c.repeatCount >= 3 && <Pill tone="action">반복 {c.repeatCount}번째 · 30일</Pill>}
           {c.escalated && c.status !== "escalated" && <Pill>원장 보고</Pill>}
           {c.check?.passed && <Pill tone="done">검사 통과</Pill>}
@@ -245,14 +276,16 @@ export function CardDetail({ id, role, backTo }: { id: string; role: Exclude<Rol
           </p>
         </div>
       )}
-      {c.risk === "judge" && !reviewConsult && (
+      {c.risk === "judge" && (
         <div className="flex gap-2.5 rounded-2xl bg-tint px-4 py-3 text-accent-ink">
           <Icon name="urgent" className="mt-0.5 size-5" />
           <p className="text-[14px]">
-            <b>분류 확인 필요</b>
+            <b>{reviewConsult ? "AI 판단 근거" : "분류 확인 필요"}</b>
             <br />
             {/* 감독 AI가 준 이유 한 줄이 있으면 그 문장, 없으면 예전 기본 문구 */}
-            {c.riskReason ? `${c.riskReason.replace(/[\s.!?]+$/, "")}.` : "교직원 비난인지 확신이 낮아요."} 일반이나 긴급으로 다시 분류해 주세요.
+            {reviewConsult ? c.riskReason || "AI 판단이 확실하지 않아 선생님 확인이 필요해요" : (
+              <>{c.riskReason ? `${c.riskReason.replace(/[\s.!?]+$/, "")}.` : "교직원 비난인지 확신이 낮아요."} 일반이나 긴급으로 다시 분류해 주세요.</>
+            )}
           </p>
         </div>
       )}
@@ -310,13 +343,13 @@ export function CardDetail({ id, role, backTo }: { id: string; role: Exclude<Rol
       )}
 
       {c.slots && (
-        <Section title="학부모가 고른 시간, 하나를 확정해 주세요">
+        <Section title={reviewConsult && !ready ? "학부모가 고른 시간" : "학부모가 고른 시간, 하나를 확정해 주세요"}>
           <div className="overflow-hidden rounded-2xl bg-card" role="radiogroup">
             {c.slots
               .filter((s) => s.picked)
               .map((s) => (
                 <label key={s.id} className="flex cursor-pointer items-center gap-3 border-b border-sep px-4 py-3 last:border-0">
-                  <input type="radio" name="slot" className="size-5 accent-[var(--accent)]" checked={slot === s.id} onChange={() => setSlot(s.id)} disabled={!!director || !isOpen} />
+                  <input type="radio" name="slot" className="size-5 accent-[var(--accent)]" checked={slot === s.id} onChange={() => setSlot(s.id)} disabled={director || !isOpen || (reviewConsult && !ready)} />
                   <b className="text-[14.5px]">{s.at}</b>
                   <span className="text-sub text-ink2">{s.mode}</span>
                 </label>
@@ -347,7 +380,7 @@ export function CardDetail({ id, role, backTo }: { id: string; role: Exclude<Rol
         </Section>
       )}
       {/* AI 초안이 없으면(긴급·근거 없음·검사 실패·다시 열림 모두) 직접 답 칸을 연다. 예전엔 '근거 없음' 표시가 없으면 답 칸이 안 보여 보내기가 잠긴 채 막혔다 */}
-      {(c.risk === "urgent" || !c.draft || reopened) && c.kind !== "rule_proposal" && !c.slots && isOpen && !director && (
+      {(c.risk === "urgent" || !c.draft || reopened) && c.kind !== "rule_proposal" && !c.slots && isOpen && !director && !reviewConsult && (
         <Section title={reopened ? "새 답 쓰기" : "직접 답 쓰기"}>
           <textarea value={draft} onChange={(e) => editDraft(e.target.value)} rows={4} placeholder={reopened ? "보호자의 새 글에 대한 답을 써 주세요" : c.noEvidence ? "자료에서 근거를 찾지 못했어요. 확인한 내용을 직접 써 주세요" : "확인한 내용을 직접 써 주세요"} className="rounded-2xl border-[1.5px] border-transparent bg-card px-4 py-3 text-[15px] outline-none focus:border-accent focus:shadow-[0_0_0_4px_var(--tint)]" />
         </Section>
@@ -392,8 +425,11 @@ export function CardDetail({ id, role, backTo }: { id: string; role: Exclude<Rol
       {isOpen && !reportOnly && (
         <div data-bottom-bar className={`glass fixed inset-x-0 z-20 bottom-[calc(64px+env(safe-area-inset-bottom))] bg-bar px-4 pb-[calc(12px+var(--tab-lift,0px))] pt-3 shadow-[0_-1px_0_var(--sep)] backdrop-blur-xl backdrop-saturate-[1.8] lg:sticky lg:bottom-4 lg:mx-0 lg:rounded-2xl lg:shadow-[0_8px_30px_rgba(11,31,58,.12),0_0_0_.5px_var(--sep)]`}>
           <div className="mx-auto grid max-w-[720px] gap-2">
-            {director ? <DirectorActions c={c} open={open} /> : reviewConsult && c.status !== "on_hold"
-              ? <ReviewedConsultation cardId={id}><ConsultActions open={open} slot={slot} /></ReviewedConsultation>
+            {director ? <DirectorActions c={c} open={open} /> : reviewConsult && !resume
+              ? <ReviewedConsultation loading={loading} failed={reviews.isError || mine.isError}
+                  pending={pending ?? []} count={mine.data} refresh={refresh} ready={ready}>
+                  <ConsultActions open={open} slot={slot} />
+                </ReviewedConsultation>
               : <TeacherActions c={c} open={open} draft={draft} slot={slot} pending={pendingSend || act.isPending} run={run} />}
           </div>
         </div>
@@ -466,12 +502,19 @@ export function CardDetail({ id, role, backTo }: { id: string; role: Exclude<Rol
   );
 }
 
-function ReviewedConsultation({ cardId, children }: { cardId: string; children: ReactNode }) {
-  const list = useReviewList();
-  if (list.isError) return <Button onClick={() => void list.refetch()}>검토 상태 다시 불러오기</Button>;
-  if (list.isPending || list.isFetching) return <p role="status">검토 상태를 확인하고 있어요</p>;
-  const review = list.data.find((r) => r.target.card_id === cardId);
-  if (!review) return children;
+function ReviewedConsultation({ loading, failed, pending, count, refresh, ready, children }: {
+  loading: boolean; failed: boolean; pending: StaffReview[]; count: number | null | undefined;
+  refresh: () => void; ready: boolean; children: ReactNode;
+}) {
+  if (loading) return <p role="status">검토 상태를 확인하고 있어요</p>;
+  const retry = <Button onClick={refresh}>검토 상태 다시 불러오기</Button>;
+  if (failed) return retry;
+  const review = pending.find((r) => r.kind === "consult_slots" && r.allowed_actions.length);
+  if (count == null || (pending.length && !review)) return <p role="status">다른 담당자 확인을 기다리고 있어요</p>;
+  if (!review) {
+    if (!count) return <p role="status">학부모가 시간을 고르면 확정할 수 있어요</p>;
+    return ready ? children : retry;
+  }
   return (
     <Link to="/teacher/reviews" state={{ reviewId: review.id }}
       className="flex min-h-11 items-center justify-center rounded-xl bg-tint font-semibold text-accent-ink">

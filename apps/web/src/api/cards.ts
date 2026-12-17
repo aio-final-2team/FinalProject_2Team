@@ -10,7 +10,7 @@ type ApiRequestType = "inquiry" | "consultation" | "complaint";
 type ApiInboxFilter = "unassigned" | "needs_review" | "uncertain" | "on_hold" | "in_progress" | "done";
 type Person = { id: string; display_name: string };
 type Period = { start: string; end: string };
-type CardItem = {
+export type CardItem = {
   id: string; kind: string; status: string; status_label: string; version: number;
   request_id: string | null; request_type: ApiRequestType | null; title: string;
   urgency: string | null; risk_level: string | null; risk_category: string | null; is_urgent: boolean;
@@ -35,7 +35,7 @@ type CardDetail = {
   rule?: null | { id: string; reason_code: string; rule_text: string; status: string };
   parent_choices: Array<{ slot_id: number; period: Period; room: string; chosen_at: string; hold_expires_at: string }>;
   director_instruction: null | { text: string; by: Person; at: string };
-  timeline: Array<{ action: string; actor_type: string; agent_name: string | null; created_at: string; detail?: { dispatch_id?: string } }>;
+  timeline: Array<{ action: string; actor_type: string; agent_name: string | null; created_at: string; detail?: { dispatch_id?: string; hold_id?: string; code?: string } }>;
 };
 
 /** 서버의 위험 분류 코드를 교사가 읽는 말로 바꾼다 (API RiskCategory) */
@@ -79,7 +79,22 @@ const ACTION_LABEL: Record<string, string> = { created: "접수", classified: "�
 const actionLabel = (a: string) => ACTION_LABEL[a] ?? "처리 기록";
 
 /** 판단 필요 카드에는 감독 AI가 쓴 이유 한 줄(card.draft.risk_reason)이 올 수 있다. 없으면 화면이 기본 문구를 쓴다 */
-export type CardWithReason = Card & { riskReason?: string; hasDispatch: boolean };
+export type CardWithReason = Card & { riskReason?: string; hasDispatch: boolean; riskReleased: boolean };
+
+// 검토 목록에서 빠진 것만으로 해제를 판단하지 않는다. 요청 이력에서 같은 H6 보류의 해제를 확인한다.
+function riskReleased(timeline: CardDetail["timeline"]) {
+  const pending = new Set<string>();
+  let held = false;
+  for (const { action, detail } of timeline) {
+    if (action === "held" && detail?.code === "H6") {
+      if (!detail.hold_id) return false;
+      held = true;
+      pending.add(detail.hold_id);
+    }
+    if (action === "resumed" && detail?.hold_id) pending.delete(detail.hold_id);
+  }
+  return held && !pending.size;
+}
 
 const cardFromDetail = (data: CardDetail): CardWithReason => {
   const req = data.request;
@@ -99,6 +114,7 @@ const cardFromDetail = (data: CardDetail): CardWithReason => {
     check: data.card.check_result ? { passed: !!data.card.check_result.passed, note: data.card.check_result.note, issues: (data.card.check_result.issues ?? []).map(issueText).filter(Boolean), attempt: data.card.check_result.attempt } : undefined,
     warnings: data.warnings ?? [], noEvidence: !!data.card.draft?.no_evidence,
     hasDispatch: data.timeline.some((e) => !!e.detail?.dispatch_id),
+    riskReleased: data.card.kind === "consult_slots" && riskReleased(data.timeline),
     riskReason: typeof data.card.draft.risk_reason === "string" && data.card.draft.risk_reason.trim() ? data.card.draft.risk_reason.trim() : undefined,
     repeatCount: req?.repeat_count ?? undefined, escalated: req?.status === "escalated" || data.card.kind === "director_report",
     assigned: true, parentConfirmedAt: req?.parent_confirmed_at ?? undefined, slots, directorNote: data.director_instruction?.text, history,
@@ -153,7 +169,13 @@ export const useAllCards = () => {
 
 export const useCard = (id: string | undefined) => {
   useLiveStream(id ? `/api/v1/cards/${id}/stream` : undefined, ["cards", "detail", id]);
-  return useQuery({ queryKey: ["cards", "detail", id], queryFn: () => api<CardDetail>(`/api/v1/cards/${id}`).then(cardFromDetail), enabled: !!id });
+  return useQuery({
+    queryKey: ["cards", "detail", id],
+    queryFn: () => api<CardDetail>(`/api/v1/cards/${id}`).then(cardFromDetail),
+    enabled: !!id,
+    refetchOnMount: ({ state: { data } }) =>
+      data?.kind === "consult_slots" && data.hasDispatch && data.risk === "judge" ? "always" : true,
+  });
 };
 /** 검사 결과 issues는 서버에서 [{field, problem}]로 온다 (field: 출처·날짜·대상·누락·민감정보). 옛 모양(문자열·message·text)도 읽는다. */
 function issueText(i: unknown): string {
