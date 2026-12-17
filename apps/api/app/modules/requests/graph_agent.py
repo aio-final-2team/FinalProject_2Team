@@ -223,7 +223,8 @@ def _invoke(request_id, payload, expected_card_id=None):
     key = f"request-graph:{request_id}"
     with psycopg.connect(_database_uri(), autocommit=True, row_factory=dict_row) as checkpoint_connection:
         checkpointer = PiiPostgresSaver(checkpoint_connection)
-        checkpointer.setup()
+        if not os.getenv("DB_APP_URL"):
+            checkpointer.setup()
         # 요청별 직렬화는 이 autocommit 연결의 세션 잠금으로 한다. 트랜잭션을 쥐지 않으니
         # 그래프가 도는 동안 SQLAlchemy 풀 연결은 노드가 쓰는 짧은 순간에만 빌린다.
         checkpoint_connection.execute("SELECT pg_advisory_lock(hashtextextended(%s,0))", (key,))

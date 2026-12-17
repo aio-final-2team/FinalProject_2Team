@@ -7,7 +7,7 @@ from sqlalchemy import text
 
 from app.modules.bus import run_audit
 from app.core import bus as rules
-from app.core.db import transaction
+from app.core.db import bus_transaction as transaction
 from app.core.errors import ApiError
 from app.modules.notifications.notifications import enqueue
 

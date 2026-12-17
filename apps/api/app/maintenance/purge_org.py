@@ -9,7 +9,7 @@ from uuid import UUID
 from sqlalchemy import text
 
 from agents.photos.org_model import forget
-from app.core.db import transaction
+from app.core.db import location_count, transaction
 from app.core.pii_fields import index_value, read_value
 from app.maintenance.withdraw_child import remove_files
 from app.modules.photos.class_photos import lock_org
@@ -21,7 +21,8 @@ log = logging.getLogger(__name__)
 def delete_in(connection, org_id, accounts):
     key = {"org": org_id}
     connection.execute(text("UPDATE class_meetups SET status='open',fixed_slot_id=NULL WHERE org_id=:org"), key)
-    counts = {table: connection.execute(text(f"DELETE FROM {table} WHERE org_id=:org"), key).rowcount
+    counts = {table: location_count(connection, org_id, delete=True) if table == "bus_positions" else
+              connection.execute(text(f"DELETE FROM {table} WHERE org_id=:org"), key).rowcount
               for table in DELETE_ORDER}
     remove_signup_orphans(connection, accounts)
     connection.execute(text("DELETE FROM organizations WHERE id=:org"), key)
@@ -64,7 +65,8 @@ def purge(org_id, apply=False):
         if apply:
             counts = delete_in(connection, org_id, accounts)
         else:
-            counts = {table: connection.scalar(text(f"SELECT count(*) FROM {table} WHERE org_id=:org"), key)
+            counts = {table: location_count(connection, org_id) if table == "bus_positions" else
+                      connection.scalar(text(f"SELECT count(*) FROM {table} WHERE org_id=:org"), key)
                       for table in DELETE_ORDER}
         counts.update(organizations=1, accounts=exclusive[0], phone_verifications=exclusive[1])
         if apply:

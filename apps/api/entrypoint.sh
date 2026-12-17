@@ -4,7 +4,14 @@ set -Eeuo pipefail
 # DB를 바꾸기 전에 백엔드 값과 JWT 키 등 앱 설정부터 검사해요.
 python -c 'from app.core.config import settings'
 if [[ "${DATA_BACKEND:-mock}" == "db" ]]; then
-    python -m alembic -c apps/api/alembic.ini upgrade head
+    DB_MIGRATION_URL="${DB_BOOTSTRAP_URL:-${DB_MIGRATION_URL:-${DATABASE_URL:-}}}" \
+        python -m alembic -c apps/api/alembic.ini upgrade head
+    # 기동 자식만 변환 자격을 쓴다. 앱/worker에는 DDL 자격을 전달하지 않는다.
+    export DB_PROCESS_ROLE=migration
+    unset DB_BOOTSTRAP_URL
+    if [[ -n "${DB_APP_URL:-}" ]]; then
+        python -m app.maintenance.db_prepare
+    fi
     python -m app.maintenance.pii_media encrypt
     if [[ "${SEED_DEMO:-true}" != "false" ]]; then
         python -m db.seeds.demo
@@ -18,6 +25,9 @@ if [[ "${DATA_BACKEND:-mock}" == "db" ]]; then
         python -m db.seeds.qa_orgs
     fi
 fi
+
+unset DB_PROCESS_ROLE DB_MIGRATION_URL DB_MIGRATION_PASSWORD DB_BOOTSTRAP_URL
+unset DB_APP_PASSWORD DB_BUS_PASSWORD DB_BACKUP_PASSWORD DB_SUPPORT_PASSWORD DB_BACKUP_URL DB_SUPPORT_URL
 
 # 종료 신호를 uvicorn에 바로 전달해요. API 프로세스는 하나만 띄워요.
 exec "$@"

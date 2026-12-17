@@ -8,7 +8,11 @@ services:
       ALLOW_MOCK_SMS: "true"
       AGENT_DESIGN: ${AGENT_DESIGN:-a}
       DATA_BACKEND: ${DATA_BACKEND:-db}
-      DATABASE_URL: ${DATABASE_URL:?DATABASE_URL을 설정해 주세요}
+      DATABASE_URL: ${DB_APP_URL:-}
+      DB_APP_URL: ${DB_APP_URL:-}
+      DB_BUS_URL: ${DB_BUS_URL:-}
+      DB_MIGRATION_URL: ${DB_MIGRATION_URL:-}
+      DB_BOOTSTRAP_URL: ${DB_BOOTSTRAP_URL:-}
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET을 설정해 주세요}
       CORS_ORIGINS: ${CORS_ORIGINS:?CORS_ORIGINS를 설정해 주세요}
     ports: !override
@@ -31,15 +35,15 @@ services:
       ALLOW_MOCK_SMS: "true"
       AGENT_DESIGN: ${AGENT_DESIGN:-a}
       DATA_BACKEND: ${DATA_BACKEND:-db}
+      DATABASE_URL: ${DB_APP_URL:-}
 
   beat:
     restart: unless-stopped
     environment:
-      APP_ENV: production
-      # 팀 서버는 가상 데이터 베타라 mock 문자(dev_code 응답)를 허용해요. 실제 원을 받기 전에 지워요.
-      ALLOW_MOCK_SMS: "true"
-      AGENT_DESIGN: ${AGENT_DESIGN:-a}
+      PROCESS_ROLE: beat
       DATA_BACKEND: ${DATA_BACKEND:-db}
+      RUN_IN: ${RUN_IN:-worker}
+      CELERY_BROKER_URL: ${CELERY_BROKER_URL:-redis://redis:6379/0}
 
   web:
     restart: unless-stopped

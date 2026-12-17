@@ -2,13 +2,24 @@
 
 from datetime import datetime
 import logging
+import os
+from time import time
+from types import SimpleNamespace
+from zoneinfo import ZoneInfo
 
 from celery import Celery
 from celery.signals import before_task_publish, task_prerun, worker_init, beat_init
 
-from app.core import jobs
-from app.core.config import settings
-from app.core.schedule import KST
+if os.getenv("PROCESS_ROLE") == "beat":
+    # 스케줄러는 인증·암호화·DB 자격 없이 작업명만 발행한다.
+    settings = SimpleNamespace(data_backend=os.getenv("DATA_BACKEND", "mock"),
+        run_in=os.getenv("RUN_IN", "worker"),
+        celery_broker_url=os.getenv("CELERY_BROKER_URL", "redis://redis:6379/0"))
+    KST = ZoneInfo("Asia/Seoul")
+else:
+    from app.core import jobs
+    from app.core.config import settings
+    from app.core.schedule import KST
 
 celery_app = Celery("yuchion", broker=settings.celery_broker_url)
 celery_app.conf.update(
@@ -37,7 +48,7 @@ celery_app.conf.update(
 @before_task_publish.connect
 def stamp(sender, headers, **kwargs):
     if sender and sender.startswith("yuchion.") and sender != daily_note_drafts.name:
-        headers["published_at"] = jobs.time()
+        headers["published_at"] = time()
 
 
 @task_prerun.connect
@@ -51,13 +62,22 @@ def measure_queue(task, **kwargs):
 
 
 def enabled():
-    return settings.data_backend == "db" and settings.run_in == "worker"
+    return os.getenv("PROCESS_ROLE") != "beat" and settings.data_backend == "db" and settings.run_in == "worker"
+
+
+@worker_init.connect
+def discard_bootstrap_credentials(**kwargs):
+    # 팀 공용 환경 앵커는 유지하고 장기 워커가 시작할 때 기동 전용 자격을 버린다.
+    for name in ("DB_MIGRATION_URL", "DB_BOOTSTRAP_URL", "DB_APP_PASSWORD", "DB_BUS_PASSWORD",
+                 "DB_MIGRATION_PASSWORD", "DB_BACKUP_PASSWORD", "DB_SUPPORT_PASSWORD",
+                 "DB_BACKUP_URL", "DB_SUPPORT_URL"):
+        os.environ.pop(name, None)
 
 
 @worker_init.connect
 @beat_init.connect
 def warn_disabled_worker(**kwargs):
-    if not enabled():
+    if os.getenv("PROCESS_ROLE") != "beat" and not enabled():
         logging.getLogger(__name__).warning(
             "워커 작업 비활성: DATA_BACKEND=db·RUN_IN=worker와 worker 프로필을 함께 설정해 주세요.")
 

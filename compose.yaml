@@ -43,6 +43,15 @@ services:
       ANSWER_WRITER: ${ANSWER_WRITER:-stub}
       ANSWER_GATHER: ${ANSWER_GATHER:-agent}
       DATABASE_URL: ${DATABASE_URL:-postgresql://yuchion:yuchion-local@db:5432/yuchion}
+      DB_APP_URL: ${DB_APP_URL:-}
+      DB_BUS_URL: ${DB_BUS_URL:-}
+      DB_MIGRATION_URL: ${DB_MIGRATION_URL:-}
+      DB_BOOTSTRAP_URL: ${DB_BOOTSTRAP_URL:-}
+      DB_APP_PASSWORD: ${DB_APP_PASSWORD:-}
+      DB_BUS_PASSWORD: ${DB_BUS_PASSWORD:-}
+      DB_MIGRATION_PASSWORD: ${DB_MIGRATION_PASSWORD:-}
+      DB_BACKUP_PASSWORD: ${DB_BACKUP_PASSWORD:-}
+      DB_SUPPORT_PASSWORD: ${DB_SUPPORT_PASSWORD:-}
       JWT_SECRET: ${JWT_SECRET:-local-dev-only-change-me-32-bytes-min}
       JWT_ACCESS_TTL_HOURS: ${JWT_ACCESS_TTL_HOURS:-12}
       JWT_REFRESH_TTL_DAYS: ${JWT_REFRESH_TTL_DAYS:-30}
@@ -151,7 +160,11 @@ services:
     pull_policy: never
     restart: unless-stopped
     profiles: [worker]
-    environment: *api-environment
+    environment:
+      PROCESS_ROLE: beat
+      DATA_BACKEND: ${DATA_BACKEND:-mock}
+      RUN_IN: ${RUN_IN:-api}
+      CELERY_BROKER_URL: ${CELERY_BROKER_URL:-redis://redis:6379/0}
     tmpfs:
       - /run/yc-tmp:rw,noexec,nosuid,nodev,size=512m,mode=1777
     entrypoint: ["celery"]
