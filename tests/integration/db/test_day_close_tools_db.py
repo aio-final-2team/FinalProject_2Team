@@ -11,6 +11,7 @@ from app.core import note_activities, users
 from app.core.note_activities import ActivityItem, ActivitySuggestions, SuggestedActivity
 from app.core.schedule import KST
 from app.modules.daily_notes import day_close_tools, notes
+from app.modules.photos.class_photos import confirm_no_children
 from app.mock import seed
 from langgraph.checkpoint.memory import MemorySaver
 
@@ -144,7 +145,8 @@ def test_ai_consent_requires_both_items_from_one_current_guardian(seeded_db):
 
 def test_day_close_only_suggests_sendable_ready_photos(seeded_db, monkeypatch):
     day = datetime.now(KST).date()
-    toolbox = tool(users.get_user(seed.TEACHER), day)
+    teacher = users.get_user(seed.TEACHER)
+    toolbox = tool(teacher, day)
     allowed, unknown = uuid4(), uuid4()
     with seeded_db.begin() as connection:
         connection.execute(text("""
@@ -156,6 +158,9 @@ def test_day_close_only_suggests_sendable_ready_photos(seeded_db, monkeypatch):
             VALUES (:org,:photo,'[0,0,10,10]',0.99,'unknown')"""), {"org": seed.ORG, "photo": unknown})
     calls = []
     monkeypatch.setattr(notes, "suggest_activities", lambda user, classroom, body: calls.append(body.photo_ids) or {})
+    assert toolbox.call("suggest_activities")["error"]["code"] == "INVALID_STATE"
+    assert calls == []
+    confirm_no_children(teacher, allowed, True)
     assert toolbox.call("suggest_activities")["ok"] and calls == [[allowed]]
     with seeded_db.begin() as connection:
         connection.execute(text("UPDATE class_photos SET status='blurry' WHERE id=:id"), {"id": allowed})
@@ -173,6 +178,7 @@ def test_real_toolbox_graph_calls_suggestion_without_openai_then_pauses_and_star
             VALUES (:id,:org,:class,:teacher,:day,:path,'image/jpeg',10,:sha,'ready')
         """), {"id": photo_id, "org": seed.ORG, "class": seed.CLASS_STAR, "teacher": seed.TEACHER,
               "day": note_date, "path": f"[TEST]/{photo_id}.jpg", "sha": "a" * 64})
+    confirm_no_children(teacher, photo_id, True)
 
     def fake_suggest(body, photos, records, names):
         activity = SuggestedActivity(title="[TEST] 활동", text="[TEST] 가상 활동이에요.",
