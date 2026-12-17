@@ -70,8 +70,8 @@ def private_memo(conn, org_id, user, booking_id):
 def _memo(conn, org_id, scope, booking_id):
     history = [b["id"] for b in ports.consult_history(conn, org_id, scope) if b["id"] != booking_id]
     summaries = notes.confirmed_summaries(conn, org_id, scope.teacher_id, history)
-    observations = records.child_records(conn, org_id, scope, scope.today)
-    return dict(summaries=summaries, observations=[r["content"] for r in observations])
+    observations = records.record_history(conn, org_id, scope)
+    return dict(summaries=summaries, observations=[r["content"] for r in observations], evidence=observations)
 
 
 def consult_prep(incident: Incident, item: WorkItem) -> RoleResult:
@@ -81,7 +81,8 @@ def consult_prep(incident: Incident, item: WorkItem) -> RoleResult:
         if not _same_target(conn, incident.org_id, incident.source_id, scope):
             raise PermissionError("예약 대상이 달라요")
         memo = _memo(conn, incident.org_id, scope, incident.source_id)
-    summary = f"상담 준비 · 이전 확정 기록 {len(memo['summaries'])}건 · 오늘 관찰 {len(memo['observations'])}건"
+    today = sum(e["source"] == "daily_record" and e["record_date"] == str(scope.today) for e in memo["evidence"])
+    summary = f"상담 준비 · 이전 확정 기록 {len(memo['summaries'])}건 · 오늘 관찰 {today}건"
     return RoleResult(item, (CardDraft("director_report", "consult_prep", {"summary": summary}, scope.child_id),))
 
 
