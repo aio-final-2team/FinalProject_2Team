@@ -4,6 +4,13 @@
 두 스크립트는 저장소 루트로 옮겨 가서 실행되고, 환경 파일과 Compose 파일은 배포 스크립트(`infra/team-server/deploy.sh`)와 같은 것을 기본값으로 써요.
 정기 실행은 아직 예약해 두지 않았어요. 주기와 보관 개수가 정해지면 여기에 적을게요.
 
+호스트에 이미 설치된 `gpg`를 사용해요. 실행할 셸에 PII 키와 별개인 무작위 `BACKUP_KEY`(32자 이상,
+줄바꿈 없음)를 먼저 넣어 주세요. 예를 들어 비밀 보관소에서 가져오거나 `read -rs BACKUP_KEY; export BACKUP_KEY`로
+입력해요. 키를 명령 인자나 로그에 쓰지 않고, 키 사본은 백업과 분리해 보관해요. 백업·복원 모두 키가 없으면 실패해요.
+Compose 환경 파일은 셸로 실행하지 않으므로 거기에 적은 BACKUP_KEY를 자동으로 읽지는 않아요.
+DB 컨테이너는 환경 파일의 `DB_BACKUP_URL`을 받고, 덤프·판 조회는 그 주소의 `yuchion_backup` 읽기 전용 계정으로 해요.
+복원 때 DB 재생성과 덤프 적용은 기존 DB 관리 계정, 마이그레이션은 `DB_MIGRATION_URL`, 변경 재적용은 앱 계정을 써요.
+
 아래 예시의 `compose`는 `docker compose --env-file infra/team-server/.env.server -f compose.yaml -f infra/team-server/compose.server.yaml`을 줄여 쓴 거예요.
 
 ## 백업
@@ -17,15 +24,17 @@ BACKUP_KEEP=14 infra/backup/backup.sh "$SERVER_ENV_FILE"
 
 | 파일 | 내용 |
 | --- | --- |
-| `db.sql.gz` | `db` 컨테이너에서 받은 `pg_dump` |
-| `media.tar.gz` | 사진 볼륨(`media_data`)을 읽기 전용으로 붙인 임시 컨테이너에서 묶은 파일 |
-| `meta.json` | 덤프를 시작하기 직전 시각(`created_at`), git 커밋, alembic 판, Compose 프로젝트 이름, 두 파일의 sha256 |
+| `db.sql.gz.gpg` | `db` 컨테이너에서 받은 SQL을 gzip → GPG AES-256 순서로 바로 암호화한 파일 |
+| `media.tar.gz.gpg` | 읽기 전용 사진 볼륨(`media_data`)의 tar.gz 스트림을 바로 암호화한 파일 |
+| `meta.json` | 시작 시각(`created_at`), git 커밋, alembic 판, Compose 프로젝트 이름, `encryption=gpg-aes256`, 두 **암호문** 파일의 sha256 |
 
 - 백업을 받는 동안에는 `<시각>.partial` 폴더에 쓰다가, 다 받으면 이름을 바꿔요. 중간에 실패하면 그 폴더는 지워요.
 - 다 받은 폴더가 `BACKUP_KEEP`(기본 7)개를 넘으면 오래된 것부터 지워요.
 - 백업을 다른 곳에 두고 싶으면 `BACKUP_DIR`을 지정해요. `backups/`는 Git에서 제외돼 있어서 배포 스크립트의 변경 검사에 걸리지 않아요.
 - Compose 프로젝트 이름은 환경 파일의 `COMPOSE_PROJECT_NAME`을 따라요. 셸에서 같은 변수를 지정하면 그 값이 우선해요. Compose 파일을 바꾸려면 `COMPOSE_FILE`을 지정하면 돼요.
 - 백업 폴더에는 아이 사진과 DB 전체가 들어 있어서 소유자만 읽을 수 있게 만들어요. 서버 밖으로 옮길 때도 같은 수준으로 다뤄 주세요.
+- 평문 임시 파일을 만들지 않아요. 새 폴더는 700, 암호문·메타 파일은 600이에요. 기존 평문 백업은 자동 변환하지 않으며
+  이 복원 스크립트는 거부해요. 기존 사본을 별도 암호화하고 평문 사본의 보관·폐기를 확인해 주세요.
 
 ## 복원
 
@@ -36,9 +45,11 @@ infra/backup/restore.sh backups/<시각> "$SERVER_ENV_FILE" --yes
 SKIP_EXPORT=1 infra/backup/restore.sh backups/<시각> --yes   # 지금 DB를 통째로 잃었을 때만
 ```
 
-복원을 시작하기 전에 두 파일의 sha256을 `meta.json`에 적힌 값과 맞춰 봐요. 그다음 아래 순서대로 진행하는데, 어느 단계에서든 실패하면 그 자리에서 멈춰요.
+복원을 시작하기 전에 암호문 sha256·GPG 무결성·gzip/tar 형식을 끝까지 확인해요. 잘못된 키나 변조가 있으면
+서비스를 멈추거나 DB·미디어를 지우기 전에 실패해요. `REAPPLY_FILE`도 먼저 복호화·JSON 검사를 해요.
+그다음 아래 순서대로 진행하며 어느 단계든 실패하면 멈춰요. 할 일만 보는 실행도 같은 사전 검사를 해요.
 
-1. 지금 DB에서 백업 시각 이후의 변경을 뽑아서 `backups/<시각>/reapply-<지금 시각>.json`에 저장해요. 지금 DB를 읽을 수 없으면 여기서 멈춰요. 이 기록 없이 그대로 복원하면 백업 뒤에 지운 글과 기억이 다시 열리기 때문이에요. DB를 통째로 잃어서 다시 적용할 기록이 없을 때만 `SKIP_EXPORT=1`을 붙여 이 단계를 건너뛰어요.
+1. 지금 DB에서 백업 시각 이후의 변경을 뽑아 같은 키로 암호화하고 `backups/<시각>/reapply-<지금 시각>.json.gpg`에 600으로 저장해요. 지금 DB를 읽을 수 없으면 멈춰요. 이 기록 없이 복원하면 백업 뒤에 지운 글과 기억이 다시 열려요. DB를 통째로 잃어서 기록이 없을 때만 `SKIP_EXPORT=1`을 붙여 건너뛰어요.
 2. 실행 중인 api, worker, beat를 멈춰요. 웹과 DB는 그대로 둬요.
 3. DB를 지우고 덤프로 다시 만들어요. 사진 볼륨도 비운 뒤 백업 파일로 채워요.
 4. 마이그레이션을 올린 다음, 1단계에서 뽑아 둔 변경을 복원한 DB에 다시 적용해요.
@@ -52,10 +63,17 @@ SKIP_EXPORT=1 infra/backup/restore.sh backups/<시각> --yes   # 지금 DB를 �
 덤프에는 백업 시각까지의 상태만 담겨요. 그래서 백업 뒤에 글을 지우거나 숨기고, 기억을 지우고, 퇴소 처리를 했더라도 복원하면 그 변경이 모두 사라져요. 이렇게 다시 열린 것들을 `after_restore`가 도로 닫아요. 보통은 `restore.sh`가 4단계에서 부르지만 따로 실행해도 돼요.
 
 ```sh
-# 복원하기 전, 지금 DB에서
-compose exec -T api python -m app.maintenance.after_restore export --since <meta.json의 created_at> > reapply.json
-# 복원한 DB에서
-compose exec -T api python -m app.maintenance.after_restore apply - < reapply.json
+# 저장소 루트의 bash에서, 위 BACKUP_KEY 환경을 먼저 준비해요.
+set -o pipefail
+umask 077
+source infra/backup/common.sh
+backup_key_check
+# 복원하기 전, 지금 DB에서: 평문을 디스크에 쓰지 않아요.
+compose exec -T api python -m app.maintenance.after_restore export --since <meta.json의 created_at> \
+  | backup_crypt encrypt > reapply.json.gpg
+# 복원한 DB에서: 인증 검사를 먼저 끝내고, 다시 풀어 적용해요.
+backup_crypt decrypt < reapply.json.gpg > /dev/null
+backup_crypt decrypt < reapply.json.gpg | compose exec -T api python -m app.maintenance.after_restore apply -
 ```
 
 | 되살아나는 것 | export가 찾는 곳 |

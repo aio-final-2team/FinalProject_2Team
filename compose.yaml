@@ -201,6 +201,7 @@ services:
       POSTGRES_DB: ${POSTGRES_DB:-yuchion}
       POSTGRES_USER: ${POSTGRES_USER:-yuchion}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-yuchion-local}
+      DB_BACKUP_URL: ${DB_BACKUP_URL:-}
     ports:
       - "127.0.0.1:${POSTGRES_PORT:-15432}:5432"
     volumes:

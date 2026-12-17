@@ -3,6 +3,8 @@
 set -Eeuo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/../.."
 source infra/backup/common.sh
+BACKUP_KEY=${BACKUP_KEY:-}
+backup_key_check
 
 if (( $# > 1 )); then
     echo "사용법: $0 [환경 파일]  (BACKUP_DIR 기본 backups, BACKUP_KEEP 기본 7)" >&2
@@ -22,17 +24,20 @@ work="$root/$stamp.partial"
 mkdir -p "$work"
 trap 'rm -rf "$work"' ERR
 
-db_sh 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB"' | gzip > "$work/db.sql.gz"
-alembic=$(db_sh 'psql -At -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT version_num FROM alembic_version"')
-docker run --rm -v "$media_volume:/media:ro" --entrypoint tar "$tool_image" -C /media -czf - . > "$work/media.tar.gz"
-sums=$(cd "$work" && sha256sum db.sql.gz media.tar.gz)
+backup_db_sh 'pg_dump' | gzip | backup_crypt encrypt > "$work/db.sql.gz.gpg"
+alembic=$(backup_db_sh 'psql -At -v ON_ERROR_STOP=1 -c "SELECT version_num FROM alembic_version"')
+docker run --rm -v "$media_volume:/media:ro" --entrypoint tar "$tool_image" -C /media -czf - . \
+    | backup_crypt encrypt > "$work/media.tar.gz.gpg"
+sums=$(cd "$work" && sha256sum db.sql.gz.gpg media.tar.gz.gpg)
 python3 - "$work/meta.json" "$created_at" "$(git rev-parse HEAD)" "$alembic" "$project" "$sums" <<'PY'
 import json, sys
 path, created_at, commit, alembic, project, sums = sys.argv[1:]
 meta = {"created_at": created_at, "git_commit": commit, "alembic_version": alembic, "compose_project": project,
+        "encryption": "gpg-aes256",
         "sha256": {name: digest for digest, name in (line.split() for line in sums.splitlines())}}
 open(path, "w").write(json.dumps(meta, indent=2) + "\n")
 PY
+chmod 600 "$work/"*
 mv "$work" "$root/$stamp"
 echo "백업했어요: $root/$stamp ($(du -sh "$root/$stamp" | cut -f1), 판 $alembic)"
 

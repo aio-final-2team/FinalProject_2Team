@@ -4,6 +4,9 @@
 set -Eeuo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/../.."
 source infra/backup/common.sh
+umask 077
+BACKUP_KEY=${BACKUP_KEY:-}
+backup_key_check
 
 yes=0
 args=()
@@ -17,12 +20,25 @@ fi
 backup=${args[0]%/}
 compose_setup "${args[1]:-infra/team-server/.env.server}"
 (cd "$backup" && python3 -c '
-import json; print("\n".join(f"{d}  {n}" for n, d in json.load(open("meta.json"))["sha256"].items()))' \
+import json, re
+m = json.load(open("meta.json"))
+if m.get("encryption") != "gpg-aes256" or set(m["sha256"]) != {"db.sql.gz.gpg", "media.tar.gz.gpg"}:
+    raise ValueError("암호화 백업 파일 목록이 필요해요.")
+if any(not isinstance(d, str) or not re.fullmatch("[0-9a-f]{64}", d) for d in m["sha256"].values()):
+    raise ValueError("SHA-256 형식이 달라요.")
+print("\n".join(f"{d}  {n}" for n, d in m["sha256"].items()))' \
     | sha256sum --check --quiet) || { echo "백업 폴더의 파일이 meta.json과 달라요: $backup" >&2; exit 1; }
 since=$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["created_at"])' "$backup/meta.json")
-reapply=${REAPPLY_FILE:-$backup/reapply-$(date -u +%Y%m%dT%H%M%SZ).json}
+reapply=${REAPPLY_FILE:-$backup/reapply-$(date -u +%Y%m%dT%H%M%SZ).json.gpg}
 # DB를 지운 뒤에야 없는 파일을 알게 되지 않도록 먼저 확인한다.
 [[ -z "${REAPPLY_FILE:-}" || -f "$REAPPLY_FILE" ]] || { echo "REAPPLY_FILE이 없어요: $REAPPLY_FILE" >&2; exit 1; }
+# GPG는 인증 태그 확인 전에도 바이트를 내보낸다. 파괴적 작업 전에 끝까지 검증한다.
+backup_crypt decrypt < "$backup/db.sql.gz.gpg" | gzip -t
+backup_crypt decrypt < "$backup/media.tar.gz.gpg" | tar -tzf - >/dev/null
+if [[ -n "${REAPPLY_FILE:-}" ]]; then
+    backup_crypt decrypt < "$reapply" | python3 -c 'import json, sys; json.load(sys.stdin)'
+    if (( yes )); then chmod 600 "$reapply"; fi
+fi
 running=()
 maint=("${compose[@]}" run --rm --no-deps -T --entrypoint python api -m)
 
@@ -38,7 +54,14 @@ export_changes() {
         reapply=
         echo "SKIP_EXPORT=1이라 건너뛰어요. 백업 뒤에 지운 글·기억은 다시 닫히지 않아요." >&2
     elif db_sh 'psql -At -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT 1 FROM alembic_version"' >/dev/null 2>&1; then
-        "${maint[@]}" app.maintenance.after_restore export --since "$since" > "$reapply"
+        local partial
+        partial=$(mktemp "$reapply.XXXXXX.partial")
+        if ! "${maint[@]}" app.maintenance.after_restore export --since "$since" | backup_crypt encrypt > "$partial"; then
+            rm -f "$partial"
+            return 1
+        fi
+        chmod 600 "$partial"
+        mv "$partial" "$reapply"
         echo "뽑았어요: $reapply"
     else
         echo "지금 DB를 읽을 수 없어 멈춰요. 이대로 복원하면 백업 뒤에 지운 글·기억이 다시 열려요." >&2
@@ -55,9 +78,11 @@ stop_services() {
 restore_data() {
     db_sh 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d postgres -c "DROP DATABASE IF EXISTS \"$POSTGRES_DB\" WITH (FORCE)" \
         -c "CREATE DATABASE \"$POSTGRES_DB\" OWNER \"$POSTGRES_USER\""'
-    gunzip -c "$backup/db.sql.gz" | db_sh 'psql -q -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' >/dev/null
-    docker run --rm -i -v "$media_volume:/media" --entrypoint sh "$tool_image" \
-        -c 'find /media -mindepth 1 -delete && tar -C /media -xzf -' < "$backup/media.tar.gz"
+    backup_crypt decrypt < "$backup/db.sql.gz.gpg" | gunzip \
+        | db_sh 'psql -q -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' >/dev/null
+    backup_crypt decrypt < "$backup/media.tar.gz.gpg" \
+        | docker run --rm -i -v "$media_volume:/media" --entrypoint sh "$tool_image" \
+            -c 'find /media -mindepth 1 -delete && tar -C /media -xzf -'
 }
 
 start_services() {
@@ -67,7 +92,9 @@ start_services() {
 reapply_changes() {
     # 복원한 덤프가 옛 판이어도 지금 코드의 표에 적용하도록 마이그레이션을 먼저 올린다.
     "${compose[@]}" run --rm --no-deps -T --entrypoint python api -m alembic -c apps/api/alembic.ini upgrade head
-    if [[ -n "$reapply" ]]; then "${maint[@]}" app.maintenance.after_restore apply - < "$reapply"; fi
+    if [[ -n "$reapply" ]]; then
+        backup_crypt decrypt < "$reapply" | "${maint[@]}" app.maintenance.after_restore apply -
+    fi
 }
 
 echo "백업 $backup (시각 $since) → 프로젝트 $project"
