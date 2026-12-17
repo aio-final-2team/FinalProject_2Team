@@ -3,6 +3,7 @@
 from contextlib import contextmanager
 from copy import deepcopy
 import json
+from types import SimpleNamespace
 
 from sqlalchemy import text
 
@@ -23,15 +24,16 @@ def edit(user, booking_id, *, for_upload=False):
         original = dict(row) if row else None
         box = {"note": deepcopy(original)}
         if for_upload:
-            box["guardian_ai_consent"] = connection.scalar(text("""
-                SELECT EXISTS (
-                    SELECT 1 FROM requests r
+            guardian = connection.execute(text("""
+                    SELECT p.id,p.org_id,p.role FROM requests r
                     JOIN child_guardians g ON (g.org_id,g.child_id,g.user_id)=(r.org_id,r.child_id,r.requester_id)
                     JOIN users p ON (p.org_id,p.id)=(g.org_id,g.user_id)
                     JOIN user_consents c ON (c.org_id,c.user_id)=(p.org_id,p.id)
                     WHERE r.id=:request AND r.org_id=:org AND p.role='parent'
-                      AND c.item='ai_processing' AND c.terms_version=:version)
-            """), {"request": booking["request_id"], "org": user.org_id, "version": CONSENT_VERSION})
+                      AND c.item='ai_processing' AND c.terms_version=:version
+            """), {"request": booking["request_id"], "org": user.org_id, "version": CONSENT_VERSION}).mappings().one_or_none()
+            box["guardian_ai_consent"] = guardian is not None
+            box["guardian"] = SimpleNamespace(**guardian) if guardian is not None else None
         yield box
         if box["note"] != original:
             note = box["note"]

@@ -8,7 +8,7 @@ from agents.guardrails.sensitive import mask_sensitive
 from app.api.schemas.consultation_notes import ConsultationContent, ConsultationNoteOut
 from app.core import media
 from app.core.config import settings
-from app.core.consents import require_complete
+from app.core.consents import complete, require_complete
 from app.core.constants import CONSULTATION_DRAFT_KEEP_DAYS, MAX_AUDIO_BYTES
 from app.core.errors import ApiError
 from app.core.schedule import KST
@@ -44,6 +44,9 @@ def upload(user, booking_id, data, _previous_flag=None):
             if not box["guardian_ai_consent"]:
                 raise ApiError(422, "VALIDATION_FAILED", field="booking_id",
                                problem="보호자가 AI 처리에 동의해야 상담 녹음을 올릴 수 있어요.")
+            if not complete(box["guardian"]):
+                raise ApiError(422, "VALIDATION_FAILED", field="booking_id",
+                               problem="보호자가 필수 항목을 모두 확인·동의해야 상담 녹음을 올릴 수 있어요.")
             old = box["note"]
             if old and old["status"] != "failed" and not (
                 old["status"] in ("pending", "processing") and old["updated_at"] < datetime.now(KST)-JOB_TIMEOUT
