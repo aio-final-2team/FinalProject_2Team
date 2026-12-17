@@ -5,11 +5,12 @@ from fastapi import APIRouter, Depends
 
 from app import backend
 from app.api.schemas.common import errors
-from app.api.schemas.staff_instructions import PreparationMemo, StaffInstruction, StaffReceipt
+from app.api.schemas.staff_instructions import PreparationMemo, StaffInstruction, StaffReceipt, SummaryDraft
 from app.core import config, users
 from app.core.auth import CurrentUser, require_roles
 from app.core.consents import require_complete
 from app.core.errors import ApiError
+from app.core.features import optional_feature
 
 
 def _enabled():
@@ -32,6 +33,8 @@ def _service():
 @router.post("/staff/instructions", response_model=StaffReceipt, responses=errors(401, 403, 404, 422, 503))
 def submit(body: StaffInstruction, user: CurrentUser = Depends(require_roles("teacher", "director"))):
     require_complete(user)
+    if body.work_type == "consult_summary":
+        optional_feature()
     return StaffReceipt(source_id=_service().submit(user, body))
 
 
@@ -40,3 +43,10 @@ def submit(body: StaffInstruction, user: CurrentUser = Depends(require_roles("te
 def preparation(source_id: UUID, user: CurrentUser = Depends(require_roles("teacher"))):
     require_complete(user)
     return _service().memo(user, source_id)
+
+
+@router.get("/staff/instructions/{source_id}/summary", response_model=SummaryDraft,
+            responses=errors(401, 403, 404, 422), dependencies=[Depends(optional_feature)])
+def summary(source_id: UUID, user: CurrentUser = Depends(require_roles("teacher"))):
+    require_complete(user)
+    return _service().summary(user, source_id)
