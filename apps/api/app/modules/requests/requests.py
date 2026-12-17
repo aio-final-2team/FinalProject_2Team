@@ -1,7 +1,5 @@
 """학부모 요청·대화·확인. 범위 검사와 SQL 변경을 같은 트랜잭션에서 해요."""
 
-import json
-
 from sqlalchemy import text
 
 from app.api.labels import parent_label, staff_label
@@ -456,21 +454,12 @@ def parent_message(connection, user, request_id, body):
                 SELECT EXISTS (SELECT 1 FROM cards WHERE request_id=:id AND kind='reply_draft'
                                AND draft ? 'previous_text')
             """), {"id": request_id}))):
-        row = connection.execute(text("""
-            SELECT * FROM cards WHERE request_id=:id AND kind='reply_draft' ORDER BY created_at DESC,id DESC LIMIT 1 FOR UPDATE
-        """), {"id": request_id}).mappings().one_or_none()
-        if row is None:
+        card = card_commands.reopen_legacy_reply(connection, user.org_id, request_id)
+        if card is None:
             from app.modules.requests.agent_stub import homeroom_teacher, new_card
             req["assignee_id"] = homeroom_teacher(connection, req)
             commands.assign(connection, user.org_id, request_id, req["assignee_id"])
             card = new_card(connection, req, "reply_draft", req["assignee_id"], {"previous_text": "", "text": ""})
-        else:
-            draft = {**row["draft"], "previous_text": row["draft"].get("text") or row["draft"].get("previous_text", ""), "text": ""}
-            card = dict(connection.execute(text("""
-                UPDATE cards SET status=CASE WHEN assignee_id IS NULL THEN 'unassigned' ELSE 'pending' END,
-                    closed_at=NULL,hold_until=NULL,version=version+1,updated_at=clock_timestamp(),
-                    draft=CAST(:draft AS jsonb),check_result=NULL WHERE id=:id RETURNING *
-            """), {"id": row["id"], "draft": json.dumps(draft)}).mappings().one())
         reopened = True
         commands.reset_confirmation(connection, req)
         set_status(connection, req, "escalated" if req["risk_level"] == "urgent" else "awaiting_review",

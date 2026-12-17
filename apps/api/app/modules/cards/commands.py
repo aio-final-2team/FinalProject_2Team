@@ -230,6 +230,24 @@ def link_legacy_thread(conn, request_id, route, thread):
     return str(card_id) if card_id else None
 
 
+def reopen_legacy_reply(conn, org_id, request_id):
+    """가장 최근 회신을 다시 연다. 연달아 글이 오면 마지막으로 쓴 문안을 보존한다."""
+    card = conn.execute(text("""
+        SELECT id,draft FROM cards WHERE org_id=:org AND request_id=:request AND kind='reply_draft'
+        ORDER BY created_at DESC,id DESC LIMIT 1 FOR UPDATE
+    """), dict(org=org_id, request=request_id)).mappings().one_or_none()
+    if card is None:
+        return None
+    draft = card["draft"]
+    previous = draft.get("text") or draft.get("previous_text", "")
+    reopened = dict(draft, previous_text=previous, text="")
+    return dict(conn.execute(text("""
+        UPDATE cards SET status=CASE WHEN assignee_id IS NULL THEN 'unassigned' ELSE 'pending' END,
+            closed_at=NULL,hold_until=NULL,version=version+1,updated_at=clock_timestamp(),
+            draft=CAST(:draft AS jsonb),check_result=NULL WHERE org_id=:org AND id=:id RETURNING *
+    """), dict(org=org_id, id=card["id"], draft=json.dumps(reopened))).mappings().one())
+
+
 def save_legacy_redraft(conn, req, card, result):
     """다시 열린 빈 카드의 기존 검사 횟수를 유지하고 근거와 문안만 교체한다."""
     draft, chunks = _split(card["draft"], result["evidence"])
