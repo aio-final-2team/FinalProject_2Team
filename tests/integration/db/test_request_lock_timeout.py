@@ -236,6 +236,8 @@ def test_timeout_error_raised_by_agent_is_ai_failed(db_client, seeded_db, monkey
 def a_owners(monkeypatch):
     from types import SimpleNamespace
     from app.modules import consultations, daily_notes, documents
+    # 담당 모듈을 대역으로 바꾸기 전에 먼저 불러야 모듈 맨 위의 참조가 진짜 함수를 잡아요.
+    from app.modules.orchestration import staff_instructions  # noqa: F401
     from app.modules.orchestration.interfaces import CardDraft, RoleResult
 
     monkeypatch.setattr(config, "settings", replace(config.settings, agent_design="a"))
@@ -289,16 +291,15 @@ def test_a_api_and_worker_use_saved_path_once(seeded_db, a_owners, monkeypatch, 
 
 
 @pytest.mark.parametrize("design", ["legacy", "a"])
-def test_automatic_notice_only_when_started_on_legacy(seeded_db, a_owners, monkeypatch, design):
-    # legacy는 develop처럼 고정 안내 후 바로 끝내고, A는 안내·발송 없이 원장에게 넘긴다.
+def test_scope_notice_uses_original_design(seeded_db, a_owners, monkeypatch, design):
+    # legacy는 고정 안내 후 바로 끝내고, A는 안내와 함께 원장에게 넘긴다.
     monkeypatch.setattr(config, "settings", replace(config.settings, agent_design=design))
     rid, tasks = queued("[TEST] 원비 결제해 주세요.")
     anyio.run(tasks)
     assert not a_owners
     legacy = design == "legacy"
     with seeded_db.connect() as conn:
-        assert conn.scalar(text("SELECT count(*) FROM request_messages WHERE request_id=:id"), dict(id=rid)) == (
-            2 if legacy else 1)
+        assert conn.scalar(text("SELECT count(*) FROM request_messages WHERE request_id=:id"), dict(id=rid)) == 2
         assert conn.scalar(text("SELECT status FROM requests WHERE id=:id"), dict(id=rid)) == (
             "sent_or_booked" if legacy else "escalated")
         assert conn.scalar(text("SELECT count(*) FROM events WHERE request_id=:id AND action='out_of_scope_answered'"),
@@ -382,6 +383,7 @@ def test_a_event_conflict_registers_correction_once(seeded_db, a_owners):
     doc, _ = upload(f"- {EVENT}: 2026-12-23(금)")
     event_checks.event_inputs = lambda conn, event, claim, key: dict(event_key=key, facts=[], conflicts=[{"id": 1}])
     event_checks.event_check = lambda *args: uuid4()
+    event_checks.schedule_read = lambda conn, org, event, key: dict(facts=[], conflicts=[{"id": 1}])
     for _ in range(2):
         assert entry.run_source("event_check", doc["id"])
     with seeded_db.connect() as conn:

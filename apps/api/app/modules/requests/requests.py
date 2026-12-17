@@ -1,6 +1,5 @@
 """학부모 요청·대화·확인. 범위 검사와 SQL 변경을 같은 트랜잭션에서 해요."""
 
-import json
 from typing import get_args
 
 from sqlalchemy import text
@@ -15,6 +14,7 @@ from app.core.db import transaction
 from app.core.errors import ApiError
 from app.core.consents import require_complete
 from app.core.jobs import dispatch
+from app.modules.cards import commands as card_commands
 from app.modules.consultations import commands as schedule
 from app.modules.requests import care, commands, ports, supervisor
 from app.modules.requests.commands import set_status
@@ -101,6 +101,37 @@ def _expire_due(connection, org_id, request_ids):
     """), {"org": org_id, "ids": [str(i) for i in request_ids]}))
 
 
+def _expire_superseded_reply(connection, req, card):
+    """보류 기한은 지키되, 새 보호자 글로 대체된 회신과 검토는 다시 열지 않는다."""
+    from app.modules.cards.cards import touch
+    from app.modules.orchestration import store
+
+    if store.started_design(connection, "request", req["id"]) != "a":
+        return False
+    first, latest = connection.execute(text("""
+        SELECT min(id),max(id) FROM request_messages
+        WHERE org_id=:org_id AND request_id=:id AND sender_id=:requester_id AND sender_type='user'
+    """), req).one()
+    # 카드 결정과 같이, 후속 접수에 연결한 원 배정은 후속 접수의 첫 글에 해당한다.
+    if first == latest or not connection.scalar(text("""
+        SELECT EXISTS (
+            SELECT FROM agent_reviews r JOIN agent_dispatch d ON (d.org_id,d.id)=(r.org_id,r.dispatch_id)
+            WHERE r.org_id=:org_id AND r.card_id=:id AND :hold_until<=CURRENT_DATE
+              AND (d.followup_request_id=:request_id OR r.input_version<:latest))
+    """), dict(card, latest=latest)):
+        return False
+    touch(connection, dict(card, hold_until=None), "rejected")
+    if req["status"] == "on_hold":
+        current = connection.execute(text("""
+            SELECT c.* FROM cards c JOIN agent_reviews r ON (r.org_id,r.card_id)=(c.org_id,c.id)
+            WHERE c.org_id=:org_id AND c.request_id=:id AND c.kind='reply_draft'
+              AND c.status IN ('pending','in_review','unassigned') AND r.input_version=:latest
+            ORDER BY c.id LIMIT 1
+        """), dict(req, latest=latest)).mappings().first()
+        set_status(connection, req, "awaiting_review", action="resumed", card=current, automatic=True)
+    return True
+
+
 def _expire(connection, req):
     expired = connection.scalar(text(f"""
         SELECT EXISTS (SELECT 1 FROM cards c WHERE c.request_id=:id AND {EXPIRE_DUE})
@@ -112,11 +143,11 @@ def _expire(connection, req):
                                {"id": req["id"]}).mappings().all()
     for row in cards:
         card = dict(row)
-        if card["status"] == "on_hold" and connection.scalar(text("SELECT :until<=CURRENT_DATE"), {"until": card["hold_until"]}):
-            card = dict(connection.execute(text("""
-                UPDATE cards SET status='pending',hold_until=NULL,version=version+1,updated_at=clock_timestamp()
-                WHERE id=:id RETURNING *
-            """), {"id": card["id"]}).mappings().one())
+        if (card["status"] == "on_hold" and card["kind"] == "reply_draft"
+                and _expire_superseded_reply(connection, req, card)):
+            continue
+        if card["status"] == "on_hold" and (resumed := card_commands.resume_expired_hold(connection, card)):
+            card = resumed
             if card["kind"] == "director_report" and req["type"] == "consultation":
                 record(connection, req, "resumed", card=card, automatic=True)
             else:
@@ -501,21 +532,12 @@ def parent_message(connection, user, request_id, body):
                 SELECT EXISTS (SELECT 1 FROM cards WHERE request_id=:id AND kind='reply_draft'
                                AND draft ? 'previous_text')
             """), {"id": request_id}))):
-        row = connection.execute(text("""
-            SELECT * FROM cards WHERE request_id=:id AND kind='reply_draft' ORDER BY created_at DESC,id DESC LIMIT 1 FOR UPDATE
-        """), {"id": request_id}).mappings().one_or_none()
-        if row is None:
+        card = card_commands.reopen_legacy_reply(connection, user.org_id, request_id)
+        if card is None:
             from app.modules.requests.agent_stub import homeroom_teacher, new_card
             req["assignee_id"] = homeroom_teacher(connection, req)
             commands.assign(connection, user.org_id, request_id, req["assignee_id"])
             card = new_card(connection, req, "reply_draft", req["assignee_id"], {"previous_text": "", "text": ""})
-        else:
-            draft = {**row["draft"], "previous_text": row["draft"].get("text") or row["draft"].get("previous_text", ""), "text": ""}
-            card = dict(connection.execute(text("""
-                UPDATE cards SET status=CASE WHEN assignee_id IS NULL THEN 'unassigned' ELSE 'pending' END,
-                    closed_at=NULL,hold_until=NULL,version=version+1,updated_at=clock_timestamp(),
-                    draft=CAST(:draft AS jsonb),check_result=NULL WHERE id=:id RETURNING *
-            """), {"id": row["id"], "draft": json.dumps(draft)}).mappings().one())
         reopened = True
         commands.reset_confirmation(connection, req)
         set_status(connection, req, "escalated" if req["risk_level"] == "urgent" else "awaiting_review",

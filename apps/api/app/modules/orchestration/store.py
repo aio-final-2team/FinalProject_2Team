@@ -133,6 +133,16 @@ def list_items(conn: Connection, org_id: UUID, incident_id: UUID, input_version:
 
 
 def complete(conn: Connection, org_id: UUID, claim: Claim, result: RoleResult) -> None:
+    _complete(conn, org_id, claim, result,
+              "escalated" if any(r.needed == "human" for r in result.reports) else "done")
+
+
+def fail(conn: Connection, org_id: UUID, claim: Claim, result: RoleResult) -> None:
+    """실패 항목의 선점을 닫는다. 사람 인계 카드와 같은 트랜잭션에서 호출한다."""
+    _complete(conn, org_id, claim, result, "failed")
+
+
+def _complete(conn, org_id, claim, result, status):
     row = _claimed(conn, org_id, claim)
     item = result.item
     if (item.seq, item.work_type, *(item.evidence_span or (None, None))) != (
@@ -140,8 +150,7 @@ def complete(conn: Connection, org_id: UUID, claim: Claim, result: RoleResult) -
         raise ValueError("선점한 항목과 결과가 달라요")
     for hold in result.holds:
         _insert_hold(conn, row, hold, result.audit.get("error_type"))
-    _finish(conn, row, "escalated" if any(r.needed == "human" for r in result.reports) else "done",
-            **flow_audit.item_detail(row, result))
+    _finish(conn, row, status, **flow_audit.item_detail(row, result))
 
 
 def _insert_hold(conn, row, hold, error=None):

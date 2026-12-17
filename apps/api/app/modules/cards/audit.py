@@ -14,11 +14,11 @@ def reason(body):
     return dict(reason_code=body.reason_code, reason_fingerprint=fingerprint(body.reason_text) if body.reason_text else None)
 
 
-def decision(conn, req, user, body, draft_version, result):
+def decision(conn, req, user, body, draft_version, result, **extra):
     actor = dict(actor_type="user", actor_id=user.id, review_id=str(result.id))
     events.record(conn, req or dict(org_id=user.org_id, id=None), "checked", **actor, **reason(body),
                   review_version=body.version, draft_version=draft_version,
-                  review_action=body.action, review_result=result.model_dump(mode="json"), **RECORD_ONLY)
+                  review_action=body.action, review_result=result.model_dump(mode="json"), **extra, **RECORD_ONLY)
     if req and body.action == "confirm" and body.reason_code == "admin_referral" and not conn.scalar(text("""
         SELECT 1 FROM events WHERE org_id=:org_id AND request_id=:id AND action='assigned' AND detail->>'route_code'='admin'
     """), req):

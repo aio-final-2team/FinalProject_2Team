@@ -1,0 +1,131 @@
+"""[TEST] A의 상담 후보·빈 날·장애가 접수 판마다 실제 검토 한 건으로 이어지는지 확인한다."""
+
+from unittest.mock import Mock
+
+import pytest
+from sqlalchemy import text
+
+from app.mock import seed
+from app.modules.orchestration import entry
+from app.modules.requests import commands
+from tests.integration.db.test_a_reply import model, run, run_all
+from tests.integration.db.test_a_sources import ORG, upload
+from tests.integration.db.test_consultations import future_day
+from tests.integration.db.test_fx_fail_replies import COLOR, FIRST, cite, links, request, split
+
+
+@pytest.fixture
+def schedule(monkeypatch):
+    original = entry.owner_ports
+    slots = Mock(wraps=original().schedule.consult_slots)
+
+    def owners(*args, **kwargs):
+        ports = original(*args, **kwargs)
+        ports.schedule.consult_slots = slots
+        return ports
+
+    monkeypatch.setattr(entry, "owner_ports", owners)
+    return slots
+
+
+@pytest.mark.parametrize("mode,attempts", [("slots", 1), ("empty", 1), ("error", 1), ("timeout", 2)])
+def test_one_consultation_one_result(seeded_db, schedule, mode, attempts):
+    day = future_day()
+    first = f"[TEST] {day} 15시에 상담을 신청해요."
+    second = f"겹치면 {day} 오후 다른 시간도 알려 주세요."
+    rid = request(seeded_db, first, second, kind="consultation")
+    if mode == "empty":
+        schedule.return_value = []
+    elif mode != "slots":
+        schedule.side_effect = TimeoutError if mode == "timeout" else RuntimeError
+    results = run(seeded_db, rid, split(first, second, kind="consultation"))
+    assert schedule.call_count == attempts
+    with seeded_db.connect() as conn:
+        row, = links(conn, rid)
+        assert (row.evidence_start, row.evidence_end) == (0, len(f"{first} {second}"))
+        assert len(commands.messages(conn, ORG, rid)) == 1
+        assert not conn.scalar(text("SELECT 1 FROM consultation_bookings WHERE request_id=:id"), dict(id=rid))
+        count = conn.scalar(text("SELECT count(*) FROM cards WHERE request_id=:id"), dict(id=rid))
+        assert count == int(mode in ("slots", "empty"))
+        if mode in ("error", "timeout"):
+            assert row.kind == "director_report" and row.status == "held" and row.card_id is None
+            assert [h.code for r in results for h in r.holds] == ["H2"]
+            assert not any(r.reports for r in results)
+        elif mode == "empty":
+            assert row.kind == "needs_info" and row.card_id and row.status == "done"
+            assert row.payload["text"] == "다른 가능한 날짜를 알려 주세요."
+        else:
+            assert row.kind == "consult_slots" and row.status == "done"
+            assert 1 <= conn.scalar(text("""
+                SELECT count(*) FROM consultation_slots WHERE card_id=:cid AND status='proposed'
+            """), dict(cid=row.card_id)) <= 3
+
+
+def test_inquiry_and_consultation_followup_remain_independent(seeded_db, monkeypatch, schedule):
+    first = "[TEST] 상담을 신청합니다."
+    second = "가능한 시간을 알려 주세요."
+    rid = request(seeded_db, FIRST, first, second)
+    upload(f"한뼘공방 {COLOR}")
+    model(monkeypatch, lambda data: dict(text=COLOR, evidence=[cite(data, COLOR)]))
+    parts = [dict(quote=q, work_type="consultation") for q in (first, second)]
+    run_all(seeded_db, rid, split(FIRST, *parts))
+    with seeded_db.connect() as conn:
+        rows = links(conn, rid)
+        assert [(row.kind, bool(row.card_id)) for row in rows] == [("reply_draft", True), ("consult_slots", False)]
+        assert not conn.scalar(text("""
+            SELECT 1 FROM agent_dispatch WHERE incident_id=:id AND followup_request_id IS NOT NULL
+        """), dict(id=rid))
+        assert len(commands.messages(conn, ORG, rid)) == 1
+    again = request(seeded_db, first, second, kind="consultation")
+    run(seeded_db, again, split(first, second, kind="consultation"))
+    assert [c.args[-1] for c in schedule.call_args_list] == [rid, again]
+
+
+def test_same_condition_in_new_parent_message_is_a_new_input(seeded_db, schedule):
+    first = "[TEST] 상담을 신청합니다."
+    second = "가능한 시간을 알려 주세요."
+    rid = request(seeded_db, first, second, kind="consultation")
+    run(seeded_db, rid, split(first, second, kind="consultation"))
+    with seeded_db.begin() as conn:
+        mid = commands.append_message(conn, ORG, rid, seed.PARENT, f"{first} {second}")
+    run(seeded_db, rid, split(f"{first} {second}\n{first}", second, kind="consultation"))
+    assert schedule.call_count == 2
+    with seeded_db.connect() as conn:
+        reviews = conn.execute(text("""
+            SELECT input_version,status FROM agent_reviews WHERE incident_id=:id ORDER BY input_version
+        """), dict(id=rid)).all()
+        assert len(reviews) == 2 and reviews[0].input_version < mid and reviews[1].input_version == mid
+        assert [r.status for r in reviews] == ["rejected", "pending"]
+        assert len(commands.messages(conn, ORG, rid)) == 2
+
+
+def test_two_distinct_dates_keep_separate_real_candidates(seeded_db, monkeypatch, schedule):
+    from datetime import timedelta
+
+    from app.core.schedule import KST, working_day
+    from app.modules.consultations import slots
+
+    day = future_day()
+    later = day + timedelta(days=1)
+    while not working_day(later):
+        later += timedelta(days=1)
+    first = f"[TEST] {day}에 면담해요."
+    second = f"{later}에도 별도 상담을 신청합니다."
+    rid = request(seeded_db, first, second, kind="consultation")
+
+    def read_preference(body, now):
+        assert body == f"{first} {second}"
+        return slots.checked_preference(dict(date_from=str(day), date_to=str(later)))
+
+    monkeypatch.setattr(slots, "read_preference", read_preference)
+    run(seeded_db, rid, split(first, second, kind="consultation"))
+    assert [call.args[-2] for call in schedule.call_args_list] == [day, later]
+    with seeded_db.connect() as conn:
+        one, two = links(conn, rid)
+        assert one.card_id != two.card_id
+        for row, expected in ((one, day), (two, later)):
+            times = conn.scalars(text("""
+                SELECT lower(period) FROM consultation_slots WHERE card_id=:id AND status='proposed'
+            """), dict(id=row.card_id)).all()
+            assert 1 <= len(times) <= 3 and {t.astimezone(KST).date() for t in times} == {expected}
+        assert not conn.scalar(text("SELECT 1 FROM consultation_bookings WHERE request_id=:id"), dict(id=rid))

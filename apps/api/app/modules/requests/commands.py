@@ -68,6 +68,14 @@ def _insert_message(conn, req, sender_id, body):
     """), dict(org=req["org_id"], id=req["id"], user=sender_id, body=body)).mappings().one())
 
 
+def append_scope_notice(conn: Connection, org_id: UUID, request_id: UUID, body: str) -> int:
+    """감독이 접수 잠금과 H7 선점을 확인한 뒤 보류·원장 보고와 함께 안내를 저장한다."""
+    return conn.execute(text("""
+        INSERT INTO request_messages (org_id,request_id,sender_type,body)
+        VALUES (:org,:rid,'agent',:body) RETURNING id
+    """), dict(org=org_id, rid=request_id, body=body)).scalar_one()
+
+
 def intake(conn, user, *, client_request_id, type, body, child_id, trace_id, design, previous_request_id=None,
            pickup_guardian_id=None, source_note_id=None, **care_fields):
     from app.modules.daily_notes.notes import request_received
@@ -138,7 +146,9 @@ def add_message(conn, req, user, body):
         WHERE org_id=:org AND id=:id
     """), dict(org=user.org_id, id=req["id"], reset=is_a))
     if is_a:
-        _enqueue(conn, req, msg["id"], active_trace_id.get(), homeroom_teacher(conn, req))
+        teacher = homeroom_teacher(conn, req)
+        assign(conn, user.org_id, req["id"], teacher)
+        _enqueue(conn, req, msg["id"], active_trace_id.get(), teacher)
     return msg | {"sender_role": user.role}, is_a
 
 

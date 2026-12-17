@@ -31,6 +31,11 @@ def messages(conn: Connection, org_id: UUID, request_id: UUID) -> list[dict]:
     """), dict(org=org_id, id=request_id)).mappings()]
 
 
+def latest_parent_version(rows: list[dict]) -> int | None:
+    """교직원 회신과 에이전트 안내는 보호자 입력 판을 올리지 않는다."""
+    return max((row["id"] for row in rows if row["sender_role"] == "parent"), default=None)
+
+
 def _typed_messages(conn, org_id, request_id, types):
     if get_request(conn, org_id, request_id)["type"] not in types:
         raise LookupError("요청 유형이 달라요")

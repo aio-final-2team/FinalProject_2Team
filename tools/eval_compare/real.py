@@ -223,9 +223,10 @@ def _submit(job, event, s, staff):
             photos = [conn.execute(text("""
                 SELECT * FROM class_photos WHERE id=:id AND org_id=:org AND classroom_id=:room
             """), dict(id=pid, org=s.org_id, room=s.classroom_id)).mappings().one() for pid in s.photo_ids]
-            if photos and s.child_id:
-                photos = [dict(photos[0], child_id=UUID(s.child_id), photo_ids=tuple(p["id"] for p in photos))]
-            for photo in photos:
+            if photos:
+                photo = dict(photos[0], photo_ids=tuple(p["id"] for p in photos))
+                if s.child_id:
+                    photo["child_id"] = UUID(s.child_id)
                 review.enqueue(conn, photo, teacher.id)
                 review.finish(conn, photo, teacher.id)
         return bool(s.photo_ids)
@@ -535,6 +536,11 @@ def _measure(_, event, s, engine, factory, fail_tool):
                     ON d.id::text=e.detail->>'dispatch_id' WHERE e.detail ? 'handoff_reason'
                     AND d.id<>ALL(CAST(:old AS uuid[]))
                 """), dict(old=before)))
+            # 자유 지시는 접수 때 담당을 모른다. 04가 고른 담당이 하나면 그 이름으로 센다.
+            roles = {d["actor"] for d in step["dispatches"]}
+            chosen = next(iter(roles)) if len(roles) == 1 else "staff_instruction"
+            for call in step["calls"]:
+                call["actor"] = call["actor"] or chosen
     # 사람 선택은 별도 입력 단계다. 현재 접수에서 이미 발송 상태인 에이전트 안내만 센다.
     step["auto_messages"] = sum(r["auto_messages"] for r in step["classifications"].values()
                                 if r["status"] == "sent_or_booked")

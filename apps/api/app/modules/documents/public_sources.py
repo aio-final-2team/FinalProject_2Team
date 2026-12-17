@@ -5,11 +5,10 @@ import re
 from datetime import date, timedelta
 from pathlib import Path
 
-from sqlalchemy import text
-
 from agents.graphs.answer import gather_on
 from app.core.db import transaction
 from app.core.request_id import log_failure
+from app.modules.cards import commands as cards
 from app.modules.documents.documents import store_public
 from tools.public_apis.common import PublicApiError
 from tools.public_apis.weather import WeatherClient
@@ -215,7 +214,6 @@ def _legacy_law(connection, card, req, prefetched, answer):
     자료 찾는 AI가 모은 근거로 쓴 초안(answer["gathered"])이면 AI가 law_article로 받아 인용한 조문만 save_evidence로
     근거에 들어가고, 여기서는 아동 안전 선만 지킨다(AI가 안 불러도 아동복지법 조문을 붙임, 원장 보고와 같은 급).
     그 밖(모델 없음·고정 검색·실패)에는 law_rule_key 낱말 조건이 대역이다."""
-    # shortcut: 옛 카드는 09의 교체 시 편집판이 올라간다. 19·20이 최초 저장에 법령까지 합칠 때 이 경로를 걷는다.
     gathered = bool(answer and answer.get("gathered"))
     item = {"unchecked": True} if gathered and answer.get("law_unchecked") else None
     try:
@@ -229,19 +227,10 @@ def _legacy_law(connection, card, req, prefetched, answer):
                 found = law_evidence(connection, req["org_id"], rule_key,
                                      fetched=fetched if prefetched_key == rule_key else None)
                 if found and found.get("chunk_id"):
-                    # AI가 같은 조문을 이미 인용했으면 그 근거 그대로 둔다
-                    rank = connection.scalar(text("SELECT coalesce(max(rank),0)+1 FROM card_evidence WHERE card_id=:id"),
-                                             {"id": card["id"]})
-                    connection.execute(text("""
-                        INSERT INTO card_evidence(card_id, org_id, chunk_id, rank, score, quote)
-                        VALUES (:card, :org, :chunk, :rank, :score, :quote) ON CONFLICT (card_id, chunk_id) DO NOTHING
-                    """), {"card": card["id"], "org": card["org_id"], "chunk": found["chunk_id"], "rank": rank,
-                           "score": found["score"], "quote": found["quote"]})
+                    cards.append_legacy_law(connection, card, found)
                 elif found:
                     item = found
     except Exception:
         item = {"unchecked": True}
     if item and item.get("unchecked"):
-        connection.execute(text("""
-            UPDATE cards SET draft = draft || CAST(:flag AS jsonb) WHERE id=:id
-        """), {"id": card["id"], "flag": json.dumps({"law_unchecked": True})})
+        cards.mark_legacy_law_unchecked(connection, card)

@@ -306,6 +306,17 @@ def event_check_calendar(conn, org, target, source_id):
     return event_calendar(rows, source_id, target.today, registered)
 
 
+def event_staff(connection, org, room, today):
+    """배정과 실행 모두 해당 반의 현 담임을 우선하고 없으면 활성 원장이 맡는다."""
+    return connection.execute(text("""
+        SELECT u.id,u.role FROM users u LEFT JOIN classroom_staff s
+          ON (s.org_id,s.user_id)=(u.org_id,u.id) AND s.classroom_id=:room AND s.is_homeroom
+          AND (s.valid_from IS NULL OR s.valid_from<=:today) AND (s.valid_to IS NULL OR s.valid_to>=:today)
+        WHERE u.org_id=:org AND u.is_active AND (u.role='director' OR (u.role='teacher' AND s.user_id IS NOT NULL))
+        ORDER BY (u.role='teacher') DESC,s.created_at,u.id LIMIT 1
+    """), dict(org=org, room=room, today=today)).first()
+
+
 def _enqueue_checks(connection, row, version):
     """문서 한 판은 불변이다. 반별로 같은 사건 키를 복구하고 정정 판단은 스케줄에 맡긴다."""
     from app.modules.orchestration.interfaces import Incident, Scope
@@ -317,7 +328,10 @@ def _enqueue_checks(connection, row, version):
     today = _today()
     for room in rooms:
         incident_id = uuid5(document_id, str(room))
-        target = Scope(org, room, row["uploaded_by"], today)
+        staff = None if row["classroom_ids"] else event_staff(connection, org, room, today)
+        # 둘 다 부재면 배정은 남기고 실행 시 다시 조회한다. 업로더 권한은 다른 반에 쓰지 않는다.
+        teacher_id = staff.id if staff and staff.role == "teacher" else None
+        target = Scope(org, room, staff.id if staff else row["uploaded_by"], today, teacher_id)
         enqueue(connection, org, Incident(org, incident_id, "event_check", document_id, version, None, target,
                                           active_trace_id.get() or str(incident_id)))
 

@@ -49,7 +49,8 @@ def scenario(seeded_db, monkeypatch):
     monkeypatch.setenv("ANSWER_WRITER", "stub")
     monkeypatch.setattr("app.modules.documents.embedding.enabled", lambda: False)
     room = uuid4()
-    start = datetime(2026, 12, 9, 15, 30, tzinfo=KST)
+    # 후보 날짜 필터는 요청한 날(오늘)과 같은 날의 후보만 남기므로 시험 후보도 오늘 날짜로 둔다.
+    start = datetime.now(KST).replace(hour=15, minute=30, second=0, microsecond=0)
     slots = [dict(room="상담실", room_id=room, start=start + timedelta(minutes=30*i)) for i in range(3)]
     monkeypatch.setattr(requests, "_slot_candidates", lambda *args: slots)
     monkeypatch.setattr(schedule, "consult_slots", lambda *args: slots)
@@ -107,9 +108,11 @@ def scenario(seeded_db, monkeypatch):
     return create, calls, questions, slots
 
 
-def results(engine, rid):
+def results(engine, rid, *, notices=0):
     with engine.connect() as conn:
-        assert len(commands.messages(conn, seed.ORG, rid)) == 1
+        messages = commands.messages(conn, seed.ORG, rid)
+        # 권한 밖 안내는 보호자 글 하나에 같은 종류를 한 번만 남긴다.
+        assert [m["sender_type"] for m in messages] == ["user", *["agent"] * notices]
         assert not conn.scalar(text("SELECT 1 FROM events WHERE request_id=:id AND detail ? 'handoff_reason'"),
                                dict(id=rid))
         return conn.execute(text("""
@@ -231,7 +234,7 @@ def test_scope_hold_is_per_item(seeded_db, scenario):
     proposal = items(parts)
     proposal[0]["out_of_scope_kind"] = "other_family"
     rid = create(parts, proposal=proposal)
-    rows = results(seeded_db, rid)
+    rows = results(seeded_db, rid, notices=1)
     assert [(r.work_type, r.code, r.kind) for r in rows] == [
         ("inquiry", "H7", "director_report"), ("consultation", None, "consult_slots")]
     assert not questions
