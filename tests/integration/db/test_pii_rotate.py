@@ -7,6 +7,7 @@ import subprocess
 import sys
 
 import pytest
+from cryptography.exceptions import InvalidTag
 from sqlalchemy import text
 
 from app.core import field_crypto as crypto
@@ -75,9 +76,10 @@ def test_all_fields_rotate_reindex_and_old_key_removal(seeded_db, monkeypatch, t
 def test_rotation_rolls_back_on_plaintext_or_wrong_aad(seeded_db, monkeypatch):
     with seeded_db.begin() as connection:
         before = connection.scalar(text("SELECT display_name FROM children WHERE id=:id"), {"id": seed.CHILD})
-        connection.execute(text("UPDATE users SET display_name='[TEST] forbidden plaintext' WHERE id=:id"), {"id": seed.TEACHER})
+        connection.execute(text("UPDATE users SET display_name=:value WHERE id=:id"),
+                           {"id": seed.TEACHER, "value": crypto.encrypt("[TEST] wrong AAD", field="accounts.display_name")})
     set_keys(monkeypatch)
-    with pytest.raises(ValueError, match="암호화되지"):
+    with pytest.raises(InvalidTag):
         with seeded_db.begin() as connection:
             pii_rotate.rotate_database(connection, batch_size=1)
     with seeded_db.connect() as connection:
@@ -113,4 +115,4 @@ def test_cli_missing_keys_and_invalid_batches_reveal_no_values(seeded_db, argume
     result = subprocess.run([sys.executable, "-m", "app.maintenance.pii_rotate", argument],
         capture_output=True, text=True, env={**env, "PYTHONPATH": "apps/api"})
     assert result.returncode == 1 and result.stdout == ""
-    assert result.stderr == "개인정보 회전을 취소했어요. 키·스키마·원본 이력을 확인해 주세요.\n"
+    assert result.stderr == "개인정보 회전을 취소했어요. 범주=설정 예외=RuntimeError 대상=-\n"
