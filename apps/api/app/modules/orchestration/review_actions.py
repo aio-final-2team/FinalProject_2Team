@@ -180,7 +180,15 @@ def listing(user, kind, classroom_id, page, size):
             key = row["source_kind"], row["source_id"]
             if key not in requests:
                 requests[key] = _request(conn, row)
-            return _prepare(dict(row), history.get(str(row["id"]), []), requests[key])
+            result = _prepare(dict(row), history.get(str(row["id"]), []), requests[key])
+            if active(result) and row["child_id"] and row["work_type"] == row["purpose"] == "consult_prep":
+                try:
+                    memo = preparation.private_memo(conn, user.org_id, users.get_user(user.id), UUID(row["source_id"]))
+                except (ApiError, PermissionError, LookupError, ValueError):
+                    result["stale"] = True
+                else:
+                    result["payload"] = dict(row["payload"], summary=preparation.memo_reason(memo))
+            return result
 
         prepared = map(prepare, candidates)
         return page_of(user, rooms, prepared, kind, classroom_id, page, size)
