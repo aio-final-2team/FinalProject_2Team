@@ -6,6 +6,7 @@ from datetime import datetime
 from sqlalchemy import text
 
 from agents.graphs.answer import WRITE_FAILED, card_text
+from app.modules.orchestration import flow_audit
 from app.core.constants import OUT_OF_SCOPE_MESSAGES
 from app.core.request_id import active_trace_id
 from app.modules.cards import commands as cards
@@ -75,7 +76,7 @@ def escalate_request(connection, req, director, *, reason="risk", draft=None):
     if report is None:
         report = new_card(connection, req, "director_report", director, {"summary": req["body"][:60], **(draft or {})})
     set_status(connection, req, "escalated", action="escalated", card=report,
-               actor_type="agent", agent_name="supervisor", reason=reason)
+               actor_type="agent", agent_name="supervisor", reason=reason, **flow_audit.legacy(True))
 
 
 def draft_outside_lock(initial, first, prefetched):
@@ -178,17 +179,18 @@ def run_request(request_id, prepared_answer=None, prepared_fields=None):
                 "key": f"complaint:{req['org_id']}:{req['classroom_id']}:{fields['topic_key']}"})
         teacher = homeroom_teacher(connection, req)
         save_fields(connection, req, fields, teacher)
-        set_status(connection, req, "classified", action="classified", actor_type="agent", agent_name="supervisor",
-                   **audit.classification(fields))
-        set_status(connection, req, "assigned", action="assigned", actor_type="agent", agent_name="supervisor")
         notice = direct_notice_kind(req["type"], req["body"], fields)
+        set_status(connection, req, "classified", action="classified", actor_type="agent", agent_name="supervisor",
+                   **audit.classification(fields), **flow_audit.classification(fields, {"risk_level": fields.get("proposed_risk_level")}))
+        set_status(connection, req, "assigned", action="assigned", actor_type="agent", agent_name="supervisor",
+                   notice_kind=notice, handed_off=bool(notice and req["type"] == "consultation" and teacher))
         if notice:
             connection.execute(text("""
                 INSERT INTO request_messages (org_id,request_id,sender_type,body)
                 VALUES (:org,:request,'agent',:body)
             """), {"org": req["org_id"], "request": request_id, "body": OUT_OF_SCOPE_MESSAGES[notice]})
             if req["type"] == "inquiry":
-                set_status(connection, req, "sent_or_booked", action="out_of_scope_answered", kind=notice,
+                set_status(connection, req, "sent_or_booked", action="out_of_scope_answered", kind=notice, **flow_audit.legacy(False),
                            actor_type="agent", agent_name="supervisor")
                 return
         high_risk = req["risk_level"] in ("urgent", "uncertain")
@@ -200,7 +202,7 @@ def run_request(request_id, prepared_answer=None, prepared_fields=None):
         if req["type"] == "consultation":
             card = new_card(connection, req, "consult_slots", teacher, reason)
             propose_slots(connection, req, card, teacher)
-            set_status(connection, req, "needs_info", action="info_requested", card=card,
+            set_status(connection, req, "needs_info", action="info_requested", card=card, **flow_audit.legacy(high_risk or bool(notice and teacher)),
                        actor_type="agent", agent_name="code")
             if high_risk and director:
                 # 상담 시간 고르기·확정은 담임 흐름 그대로 두고, 원장에게 보고 카드와 알림만 더해요.
@@ -243,5 +245,5 @@ def run_request(request_id, prepared_answer=None, prepared_fields=None):
             escalate_request(connection, req, director, reason="risk" if high_risk else "repeat", draft=reason)
         else:
             set_status(connection, req, "awaiting_review", action="checked", card=card,
-                       actor_type="agent", agent_name="checker")
+                       actor_type="agent", agent_name="checker", **flow_audit.legacy(high_risk))
         return card["id"]

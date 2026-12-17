@@ -7,6 +7,7 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.engine import Connection
 
+from app.modules.consultations import slot_audit
 from app.core import scope, users
 from app.core.errors import ApiError
 from app.core.schedule import KST
@@ -44,6 +45,7 @@ def _insert(conn, org_id, card_id, teacher, candidates, round_no=None):
             RETURNING id,status
         """), {"card": card_id, "org": org_id, "teacher": teacher, "room": candidate["room_id"],
                "start": candidate["start"], "end": candidate["end"], "round": round_no, "rank": rank}).mappings().one()))
+    slot_audit.proposed(conn, org_id, card_id, candidates)
     return saved
 
 

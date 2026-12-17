@@ -7,6 +7,8 @@ from uuid import UUID, uuid4
 from sqlalchemy import text
 from sqlalchemy.engine import Connection
 
+from app.modules.consultations import slot_audit
+from app.modules.orchestration import flow_audit
 from app.api.schemas.actions import MessageIn
 from app.api.schemas.requests import RequestCreateIn
 from app.core import config, scope, users
@@ -99,6 +101,7 @@ def intake(conn, user, *, client_request_id, type, body, child_id, trace_id, des
            "intent": request_intent(type, None), "title": body.split("\n")[0][:40], "previous": previous_request_id,
            "care": json.dumps(detail), "note": source_note_id, "missing": json.dumps(missing)}).mappings().one_or_none()
     if row is None:
+        slot_audit.conflict("intake", "23505")
         old = conn.execute(existing, values).mappings().one()
         scope.request_in_scope(user, old["id"], connection=conn)
         return old, False
@@ -180,7 +183,8 @@ def save_fields(conn, org_id, request_id, fields):
 
 def save_classification(conn: Connection, org_id: UUID, request_id: UUID, fields: dict) -> None:
     req = save_fields(conn, org_id, request_id, fields)
-    actor = dict(actor_type="agent", agent_name="supervisor", **audit.classification(fields))
+    actor = dict(actor_type="agent", agent_name="supervisor",
+                 **audit.classification(fields), **flow_audit.classification(fields, {"risk_level": fields.get("proposed_risk_level")}))
     if req["type"] in CARE_REQUEST_TYPES or req["status"] in ("on_hold", "escalated", "sent_or_booked"):
         record(conn, req, "classified", **actor)
         return

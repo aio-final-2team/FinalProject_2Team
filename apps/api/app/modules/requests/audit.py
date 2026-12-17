@@ -39,7 +39,7 @@ def attributed(kind, fields, proposal):
     if fields.get("risk_level") in ("urgent", "uncertain"):
         ai.discard("out_of_scope_kind")
     sources = {k: "ai" if k in ai else "fallback" for k in CODES if k in fields}
-    return dict(fields, classification_sources=sources)
+    return dict(fields, classification_sources=sources, proposed_risk_level=proposal.get("risk_level"))
 
 
 def plan(kind, whole, pieces, proposal):
@@ -57,7 +57,7 @@ def from_plan(fields, plan):
     whole = plan.get(0, {})
     sources = {k: source if fields.get(k) == whole[k] else "fallback"
                for k, source in whole.get("classification_sources", {}).items()}
-    return dict(fields, classification_sources=sources)
+    return dict(fields, classification_sources=sources, proposed_risk_level=whole.get("proposed_risk_level"))
 
 
 @best_effort

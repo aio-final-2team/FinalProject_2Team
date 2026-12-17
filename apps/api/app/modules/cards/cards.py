@@ -8,6 +8,7 @@ from copy import deepcopy
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 
+from app.modules.orchestration import flow_audit
 from app.core import scope
 from app.core.db import transaction
 from app.core.errors import ApiError
@@ -540,7 +541,7 @@ def reclassify(user, card_id, body):
             raise ApiError(409, "INVALID_TRANSITION")
         intake.reclassify_risk(connection, user.org_id, req["id"], req["risk_level"], req["risk_category"])
         for hold in card["risk_holds"]:
-            store.release_hold(connection, user.org_id, hold, user.id)
+            store.release_hold(connection, user.org_id, hold, user.id, reason="risk_reclassified")
         for related in connection.execute(
             text("SELECT id,kind FROM cards WHERE request_id=:id"), {"id": req["id"]}
         ).mappings():
@@ -597,6 +598,7 @@ def reclassify(user, card_id, body):
             reason=body.reason,
             previous_risk_level=previous,
             **cleared,
+            **flow_audit.reclassified(connection, req),
         )
         if body.risk_level == "urgent":
             if card["links"]:
@@ -639,7 +641,7 @@ def instruct(user, card_id, body):
     with locked(user, card_id, decision="instruct") as (connection, card, req):
         version(connection, card, body.version)
         for hold in card["risk_holds"]:
-            store.release_hold(connection, user.org_id, hold, user.id)
+            store.release_hold(connection, user.org_id, hold, user.id, reason="director_instruction")
         if (
             req is None
             or card["kind"] != "director_report"

@@ -7,6 +7,7 @@ from sqlalchemy import text
 from agents.compare.holds import answer_gap
 from agents.graphs import answer as writing
 from agents.graphs.gather import pick_candidates
+from agents.graphs.search_audit import selected
 from agents.graphs.role_tools import stopped
 from agents.llm import ModelError, OpenAIModel
 from app.core import users
@@ -108,7 +109,7 @@ def _candidates(conn, scope, req, sources):
                     groups.append(notes.daily_notes(conn, org, scope, day))
                 if writing.child_about_question(req["body"]):
                     groups.append(notes.child_records(conn, org, scope, day))
-        return pick_candidates(groups)
+        return selected(conn, req, groups, pick_candidates(groups))
 
     # 검색·달력 조각의 실제 종류와 본문은 등록된 자료에서만 가져온다.
     scores = {}
