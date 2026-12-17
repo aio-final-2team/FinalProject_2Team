@@ -240,7 +240,6 @@ def event_calendar(rows, source_id, today, registered_conflicts=()):
     for key in sorted(targets):
         groups = calendar.get(key, {})
         dates = {day: set(docs) for day, docs in groups.items() if day}
-        registered = {c["value"].split("~")[0] for c in registered_conflicts if c["kind"] == "date" and c["label"] == key}
 
         def paired(day):
             if nearby := clashing(dates, day):
@@ -259,8 +258,9 @@ def event_calendar(rows, source_id, today, registered_conflicts=()):
             if len(title) > MAX_QUERY:
                 result[""] = []
                 continue
-            selected = [*selected_days, None]
-            result[title] = [dict(r, content=f"{r['content']} {title}", date_disagreement=len(selected_days) > 1 or str(day) in registered)
+            selected = selected_days if day else [None]
+            # 문서 전체의 충돌 표시는 다른 회차를 가리킬 수 있어 선택한 날짜끼리만 대조한다.
+            result[title] = [dict(r, content=f"{r['content']} {title}", date_disagreement=len(selected_days) > 1)
                              for d in selected
                              for variants in groups.get(d, {}).values() for r in variants.values()]
     return result or {"": []}

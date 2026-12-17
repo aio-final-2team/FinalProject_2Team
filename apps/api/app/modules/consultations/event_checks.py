@@ -38,13 +38,29 @@ def _target(conn, org, incident, event_key):
     return dict(org=org, room=scope.classroom_id, key=_key(event_key), version=incident.input_version)
 
 
-def _open(conn, params):
+def _event_name(key):
+    name, separator, occurrence = key.rpartition(" · ")
+    return name if separator and occurrence.endswith("회") and occurrence[:-1].isdecimal() else key
+
+
+def _open(conn, params, facts):
+    # 회차 번호는 앞에 일정이 끼면 바뀐다. 잠금과 미결 식별은 행사명·날짜로 고정한다.
+    name = _event_name(params["key"])
     conn.execute(text("SELECT pg_advisory_xact_lock(hashtextextended(:name,0))"),
-                 dict(name="event:{org}:{room}:{key}".format(**params)))
-    return conn.execute(text("""
-        SELECT * FROM event_checks WHERE org_id=:org AND classroom_id=:room AND event_key=:key
-          AND has_conflict AND resolved_at IS NULL FOR UPDATE
-    """), params).mappings().one_or_none()
+                 dict(name=f"event:{params['org']}:{params['room']}:{name}"))
+    rows = conn.execute(text("""
+        SELECT * FROM event_checks WHERE org_id=:org AND classroom_id=:room
+          AND (event_key=:name OR starts_with(event_key,:prefix))
+          AND has_conflict AND resolved_at IS NULL ORDER BY source_version,id FOR UPDATE
+    """), dict(params, name=name, prefix=f"{name} · ")).mappings()
+    days = {f["date"] for f in facts}
+    for row in rows:
+        if _event_name(row["event_key"]) != name:
+            continue
+        prior_days = {f["date"] for f in row["facts"]}
+        if days & prior_days or (not days and not prior_days and row["event_key"] == params["key"]):
+            return row
+    return None
 
 
 def _insert(conn, params, dispatch_id, facts, conflicts):
@@ -85,7 +101,10 @@ def event_inputs(conn: Connection, incident: Incident, claim: Claim, event_key: 
             or root["lease_until"] <= conn.scalar(text("SELECT clock_timestamp()"))):
         raise ValueError("유효한 행사 점검 선점이 필요해요")
     key = params["key"]
-    pending = _open(conn, params)
+    rows = calendar.rows if calendar and confirmed_by is None else ports.calendar(conn, org, scope, "event_check", key)
+    # shortcut: 공용 날짜 대조 함수가 분리될 때까지 시험판의 순수 함수만 사용한다.
+    result = compare_calendar(rows, key, scope.today)
+    pending = _open(conn, params, result["facts"])
     retry = False
     if pending and confirmed_by is None:
         # 최초 보고 도중 중단된 분류는 항목에 연결되기 전까지 같은 정정을 이어서 처리한다.
@@ -97,9 +116,6 @@ def event_inputs(conn: Connection, incident: Incident, claim: Claim, event_key: 
                         correction_pending=not retry)
     if not pending and (prior := _saved(conn, params, dispatch_id)):
         return dict(event_key=key, facts=prior["facts"], conflicts=prior["conflicts"], correction_pending=False)
-    rows = calendar.rows if calendar and confirmed_by is None else ports.calendar(conn, org, scope, "event_check", key)
-    # shortcut: 공용 날짜 대조 함수가 분리될 때까지 시험판의 순수 함수만 사용한다.
-    result = compare_calendar(rows, key, scope.today)
     if pending and confirmed_by is None and not result["conflicts"]:
         result["conflicts"] = pending["conflicts"]
     refs = {r["id"] for r in rows if r["document_id"] == incident.source_id}
@@ -148,7 +164,7 @@ def event_check(conn: Connection, org_id: UUID, dispatch_id: UUID, event_key: st
     if item["work_type"] != "event_check" or item["input_version"] != source_version:
         raise PermissionError("행사 점검 배정과 판을 확인해 주세요")
     params = dict(org=org_id, room=item["classroom_id"], key=_key(event_key), version=source_version)
-    pending = _open(conn, params)
+    pending = _open(conn, params, facts)
     if pending and not conflicts:
         raise ValueError("정정 중인 행사는 안내할 수 없어요")
     saved = _saved(conn, params, dispatch_id)
