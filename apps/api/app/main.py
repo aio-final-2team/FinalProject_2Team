@@ -4,7 +4,6 @@ import os
 import anyio
 from fastapi import BackgroundTasks, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from prometheus_fastapi_instrumentator import Instrumentator
 
 from app.api.router import api_router
 from app.core.config import settings
@@ -67,6 +66,8 @@ app.middleware("http")(request_id_middleware)
 install_error_handlers(app)
 app.include_router(api_router)
 if os.getenv("METRICS_ENABLED", "false").lower() == "true":
+    from prometheus_fastapi_instrumentator import Instrumentator
+
     Instrumentator(should_ignore_untemplated=True, excluded_handlers=["/metrics"]).instrument(app).expose(
         app, include_in_schema=False
     )

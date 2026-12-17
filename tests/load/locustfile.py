@@ -22,6 +22,7 @@ class SeedUser(HttpUser):
             if response.status_code != 200 or not response.json().get("access_token"):
                 response.failure(f"{self.role} seed login failed: HTTP {response.status_code}")
                 self.stop()
+                return
             self.client.headers["Authorization"] = f"Bearer {response.json()['access_token']}"
 
 
