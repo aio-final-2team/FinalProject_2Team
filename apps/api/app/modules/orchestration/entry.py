@@ -399,7 +399,7 @@ class _Run:
         result = RoleResult(item)
         if not (stop and stop.skip_worker) and fields.get("intent") != "notice":
             batch = [(item, supervisor.safe_body(part), fields)]
-            result, = run_worker(self.ports, event, batch, self.inputs, None)
+            result, = run_worker(self.ports, event, batch, dict(self.inputs, claims={item: self.root}), None)
             result, = self.ports.final_check(event, (result,))
         _save(self.ports, event, self.root, stopped(result, stop), self.inputs)
 
