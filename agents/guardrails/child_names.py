@@ -30,7 +30,7 @@ class NameModel:
         literals = {"⟪" + part.split("⟫", 1)[0] + "⟫" for part in original.split("⟪")[1:] if "⟫" in part}
         tokens, index = {}, 1
         for name in sorted({n for n in self.names if n and n not in self.protected}):
-            while f"⟪아이{index}⟫" in original:
+            while f"아이{index}" in original:  # 괄호가 지워진 자리표도 입력과 구별되게
                 index += 1
             tokens[name] = f"⟪아이{index}⟫"
             index += 1
@@ -45,7 +45,8 @@ class NameModel:
             unchecked = value
             for literal in literals:
                 unchecked = unchecked.replace(literal, "")
-            if any(marker in unchecked for marker in ("⟪", "⟫", "○○")):
+            bare = [token[1:-1] for token in tokens.values()]
+            if any(marker in unchecked for marker in ("⟪", "⟫", "○○", *bare)):
                 raise ModelError("이름 자리표를 복원하지 못했어요")
             return value
 

@@ -47,14 +47,16 @@ def test_note_ai_original_and_parent_send_restore_names(db_client, seeded_db, mo
 
 
 @pytest.mark.parametrize("design", ["legacy", "a"])
-@pytest.mark.parametrize("damage", ["truncate", "anonymous"])
+@pytest.mark.parametrize("damage", ["truncate", "strip_brackets", "anonymous"])
 def test_damaged_note_placeholder_is_held_before_send(db_client, seeded_db, monkeypatch, teacher, graph_models, design, damage):
     monkeypatch.setattr(config, "settings", replace(config.settings, agent_design=design))
     monkeypatch.delenv("NOTE_GATHER", raising=False)
 
     def broken(data):
         value = data["child_memo"]
-        return dict(child=value.replace("⟫", "") if damage == "truncate" else "○○와 놀았어요.")
+        return dict(child={"truncate": value.replace("⟫", ""),
+                           "strip_brackets": value.replace("⟪", "").replace("⟫", ""),
+                           "anonymous": "○○와 놀았어요."}[damage])
 
     graph_models(broken, lambda _: dict(checks=[]))
     assert draft(db_client, teacher, supplies="", child_memos=[dict(

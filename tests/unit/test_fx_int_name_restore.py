@@ -40,12 +40,13 @@ def test_every_nested_result_restores_distinct_names_and_keeps_reference_ids(bou
     assert original == before
 
 
-@pytest.mark.parametrize("damage", ["truncate", "renumber", "erase_identity", "anonymous"])
+@pytest.mark.parametrize("damage", ["truncate", "strip_brackets", "renumber", "erase_identity", "anonymous"])
 @pytest.mark.parametrize("boundary", ["request", "note"])
 def test_unrecoverable_placeholder_uses_existing_model_error(boundary, damage):
     def respond(system, user):
         value = json.loads(user)["body"]
-        damaged = {"truncate": value.replace("⟫", ""), "renumber": "⟪아이999⟫",
+        damaged = {"truncate": value.replace("⟫", ""), "strip_brackets": value.replace("⟪", "").replace("⟫", ""),
+                   "renumber": "⟪아이999⟫",
                    "erase_identity": value.replace("⟪아이", "⟪"), "anonymous": "○○가 놀았어요."}[damage]
         return dict(text=damaged)
 
@@ -88,7 +89,7 @@ def test_legacy_classification_protects_own_name_with_other_name_prefix(monkeypa
     assert "가온에게" not in seen[0]["body"]
 
 
-@pytest.mark.parametrize("literal", ["", "⟪아이1⟫"])
+@pytest.mark.parametrize("literal", ["", "⟪아이1⟫", "아이1"])
 def test_short_placeholders_do_not_collide_with_literal_input(literal):
     body = f"[TEST] {literal} 노을과 긴바다에게 물었어요."
     seen = []
