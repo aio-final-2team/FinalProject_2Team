@@ -5,14 +5,16 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib import nullcontext
 from dataclasses import replace
 from datetime import datetime
+from itertools import groupby
 
 from agents.compare import holds
+from agents.graphs.answer import _evidence_key
 from agents.graphs.role_tools import CareReview, SourceClassifier, stopped
 from agents.graphs.role_worker import run_worker
 from agents.graphs.work_types import ROUTES
 from agents.guardrails.sensitive import mask_nested, mask_sensitive
 from agents.llm import ModelError, keep_trace
-from app.core.request_rules import RISK_TYPES
+from app.core.request_rules import RECLASSIFY_TYPES, RISK_TYPES
 from app.modules.orchestration.interfaces import CardDraft, Claim, Incident, OwnerPorts, Report, RoleResult, WorkItem
 from app.modules.requests.supervisor import classify_items, record_classification, safe_body
 
@@ -30,6 +32,66 @@ def _assign(model, instruction, allowed):
         except (ModelError, TimeoutError, ConnectionError):
             pass
     return [needed] if isinstance(needed, str) and needed in allowed else []
+
+
+def _reply_groups(initial, latest):
+    """다른 업무·주제·위험 항목이나 이전 메시지 너머로 문맥을 전달하지 않는다."""
+    def key(item):
+        fields = initial[item]
+        if (item.work_type in RECLASSIFY_TYPES and item.evidence_span and item.evidence_span[0] >= latest
+                and fields.get("intent") == "ask" and not holds.classification(fields)):
+            return item.work_type, fields["topic_key"]
+
+    for label, items in groupby(initial, key):
+        group = tuple(items)
+        if label and len(group) > 1:
+            yield group
+
+
+def _paragraph(result, child):
+    if result.holds or result.reports or len(result.cards) != 1:
+        return False
+    draft, = result.cards
+    data = draft.payload
+    return (draft.kind == "reply_draft" and draft.purpose == result.item.work_type and draft.child_id == child
+            and data.get("text") and data.get("evidence") and not data.get("partial")
+            and not holds.answer_gap(data) and (data.get("check_result") or {}).get("passed") is True)
+
+
+def _save_reply_group(ports, event, parts):
+    """원문 위치·문단·근거 참조는 각 검토에, 한 번 보낼 문안과 전체 인용은 공개 카드에 둔다."""
+    org, evidence, reviews = event.org_id, {}, []
+    for claim, result in parts:
+        draft, = result.cards
+        ids = []
+        for source in draft.payload["evidence"]:
+            key = _evidence_key(source)
+            ids.append(source["chunk_id"] if key[0] == "document" else key[1])
+            row = evidence.setdefault(key, source.copy())
+            if source["quote"] != row["quote"]:
+                row["quote"] = "\n".join(dict.fromkeys([*row["quote"].splitlines(), *source["quote"].splitlines()]))
+        reviews.append((claim.dispatch_id, replace(draft, payload=dict(text=draft.payload["text"], evidence_ids=ids))))
+    first = parts[0][1].cards[0]
+    sections = [result.cards[0].payload for _, result in parts]
+    payload = dict(first.payload, evidence=list(evidence.values()),
+                   text="\n".join(dict.fromkeys(p["text"] for p in sections)))
+    if notes := [p["teacher_note"] for p in sections if p.get("teacher_note")]:
+        payload["teacher_note"] = "\n".join(dict.fromkeys(notes))
+    payload["check_attempts"] = max(p.get("check_attempts", 0) for p in sections)
+    payload["check_result"] = max((p["check_result"] for p in sections), key=lambda c: c.get("attempt", 0))
+    with ports.transaction() as conn:
+        # 새 글이나 근거 변경으로 한 항목만 폐기될 때 앞 항목까지 반쯤 닫히지 않게 한다.
+        with conn.begin_nested():
+            ports.requests.get_request(conn, org, event.source_id, lock=True)
+            for claim, result in sorted(parts, key=lambda pair: pair[0].dispatch_id):
+                ports.store.complete(conn, org, claim, result)
+            key, paragraph = reviews[0]
+            ports.cards.save_review(conn, org, key, paragraph)
+            card = ports.cards.save_card(conn, org, key, replace(first, payload=payload))
+            for key, paragraph in reviews[1:]:
+                ports.cards.save_review(conn, org, key, paragraph, card_id=card)
+        return True
+    return False
 
 
 def _save(ports, event, claim, result, inputs):
@@ -100,6 +162,7 @@ def dispatch(incident: Incident, ports: OwnerPorts, claim: Claim, *, lease_until
         whole["urgency"] = "urgent"
         pieces = [(kind, (0, len(body)), whole)]
     initial = {WorkItem(i, job, span): fields for i, (job, span, fields) in enumerate(pieces, 1)}
+    bundles = list(_reply_groups(initial, getattr(body, "latest_start", 0)))
     paths = {item: {ROUTES[item.work_type]} for item in initial}
     pending = {claim: initial}
     claims, results, skipped = {}, {}, set()
@@ -146,6 +209,17 @@ def dispatch(incident: Incident, ports: OwnerPorts, claim: Claim, *, lease_until
                         continue
                     text = masked[slice(*item.evidence_span)] if item.evidence_span else masked
                     groups[ROUTES[item.work_type]].append((item, text, fields))
+                if bundles and claim in pending and conn is not None:
+                    from app.core.memory_rules import mask_child_names
+                    from app.modules.documents.ports import other_child_names
+
+                    names = other_child_names(conn, dict(org_id=org, child_id=incident.scope.child_id))
+                    related = {}
+                    for group in bundles:
+                        texts = {i: mask_child_names(masked[slice(*i.evidence_span)], names) for i in group if i in claims}
+                        for item in texts:
+                            related[item] = tuple(t for i, t in texts.items() if i != item)
+                    inputs = dict(inputs, related=related)
             pending = defaultdict(dict)
             for batch in run_groups(keep_trace(execute), groups.items()):
                 for result in batch:
@@ -171,7 +245,20 @@ def dispatch(incident: Incident, ports: OwnerPorts, claim: Claim, *, lease_until
         for result in ports.final_check(incident, active):
             results[result.item] = result
     errors = []
+    linked = set()
+    for group in bundles:
+        if group[0].work_type != kind:
+            continue
+        parts = [(claims[i], results[i]) for i in group if i in claims and _paragraph(results[i], incident.scope.child_id)]
+        if len(parts) > 1 and all(c.attempt == 1 for c, _ in parts):
+            try:
+                if _save_reply_group(ports, incident, parts):
+                    linked.update(r.item for _, r in parts)
+            except Exception as exc:
+                errors.append(exc)
     for item, result in results.items():
+        if item in linked:
+            continue
         try:
             _save(ports, incident, claims[item], result, inputs)
         except Exception as exc:

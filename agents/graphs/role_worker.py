@@ -2,6 +2,7 @@
 import json
 
 from agents.compare import holds
+from agents.graphs.answer import child_about_question, related_questions
 from agents.graphs.role_policy import ROLE_TOOLS, _ARGUMENTS
 from agents.graphs.role_tools import Toolbox, stopped
 from agents.graphs.work_types import ROUTES
@@ -23,11 +24,20 @@ consult_slots 조회 뒤 write_card는 kind=consult_slots, payload={}로 쓴다.
 
 
 def run_worker(ports, incident, assignments, inputs, model):
-    steps = iter(range(1, min(24, 8 * len(assignments)) + 1))
+    budget = min(24, 8 * len(assignments))
+    steps = iter(range(1, budget + 1))
     for item, body, context in assignments:
         box = Toolbox(ports, incident, item, inputs)
         job, history = item.work_type, []
         reads = box.reply_reads(body) if job in RECLASSIFY_TYPES and model is None else []
+        related = inputs.get("related", {}).get(item, ())
+        if related and model is None and not reads and not child_about_question(body):
+            from app.modules.documents.tools import MAX_QUERY, allowed_doc_types
+
+            kinds = allowed_doc_types(job)
+            if (len(kinds) + 1) * len(assignments) <= budget:
+                query = " ".join((*related, body)).strip()[-MAX_QUERY:]
+                reads = [("documents", dict(doc_type=kind, query=query)) for kind in kinds]
         tools = {name: _ARGUMENTS.get(name, ()) for name in ROLE_TOOLS[ROUTES[job]]}
         for step in steps:
             name, args = "model", {}
@@ -44,7 +54,12 @@ def run_worker(ports, incident, assignments, inputs, model):
                     if not isinstance(action, dict) or action.keys() - {"tool", "args"}:
                         raise ValueError("도구 호출 필요")
                     name, args = action.get("tool"), action.get("args", {})
-                value = box.call(name, args)
+                # 작성기의 별도 실행 스레드도 이 호출의 문맥만 복사한다.
+                token = related_questions.set(related if name == "draft_answer" else ())
+                try:
+                    value = box.call(name, args)
+                finally:
+                    related_questions.reset(token)
                 if isinstance(value, RoleResult):
                     break
             except Exception as exc:
