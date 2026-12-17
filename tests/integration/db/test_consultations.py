@@ -131,12 +131,12 @@ def test_only_active_consultation_rules_affect_proposals(db_client, seeded_db):
     with seeded_db.begin() as connection:
         connection.execute(seed_text(connection, """
             INSERT INTO memory_rules (org_id,owner_id,reason_code,rule_text,rule_json,status)
-            VALUES (:org,:owner,'tone',:_pii_rule_text,'{"after":"16:00"}','active')
-        """, writes={'_pii_rule_text': 'memory_rules.rule_text'}, defaults={'_pii_rule_text': '[TEST] 상담에 쓰지 않을 규칙'}), {"org": seed.ORG, "owner": seed.TEACHER})
+            VALUES (:org,:owner,'tone',:_pii_rule_text,CAST(:_pii_rule_json AS jsonb),'active')
+        """, writes={'_pii_rule_text': 'memory_rules.rule_text', '_pii_rule_json': 'memory_rules.rule_json'}, defaults={'_pii_rule_text': '[TEST] 상담에 쓰지 않을 규칙', '_pii_rule_json': '{"after": "16:00"}'}), {"org": seed.ORG, "owner": seed.TEACHER})
         rule_id = connection.scalar(seed_text(connection, """
             INSERT INTO memory_rules (org_id,owner_id,reason_code,rule_text,rule_json)
-            VALUES (:org,:owner,'slot_unavailable',:_pii_rule_text,'{"after":"14:00"}') RETURNING id
-        """, writes={'_pii_rule_text': 'memory_rules.rule_text'}, defaults={'_pii_rule_text': '[TEST] 오후부터'}), {"org": seed.ORG, "owner": seed.TEACHER})
+            VALUES (:org,:owner,'slot_unavailable',:_pii_rule_text,CAST(:_pii_rule_json AS jsonb)) RETURNING id
+        """, writes={'_pii_rule_text': 'memory_rules.rule_text', '_pii_rule_json': 'memory_rules.rule_json'}, defaults={'_pii_rule_text': '[TEST] 오후부터', '_pii_rule_json': '{"after": "14:00"}'}), {"org": seed.ORG, "owner": seed.TEACHER})
     rid, _ = create(db_client, "consultation")
     with seeded_db.begin() as connection:
         start = connection.scalar(text("""
@@ -313,7 +313,7 @@ def test_active_non_time_reason_and_malformed_rule_do_not_affect_proposals(db_cl
             connection.execute(seed_text(connection, """
                 INSERT INTO memory_rules (org_id,owner_id,reason_code,rule_text,rule_json,status)
                 VALUES (:org,:owner,:reason,:_pii_rule_text,CAST(:rule AS jsonb),'active')
-            """, writes={'_pii_rule_text': 'memory_rules.rule_text'}, defaults={'_pii_rule_text': '[TEST] 잘못된 시간 규칙'}), {"org": seed.ORG, "owner": seed.TEACHER, "reason": reason, "rule": json.dumps(rule)})
+            """, writes={'_pii_rule_text': 'memory_rules.rule_text', "rule": 'memory_rules.rule_json'}, defaults={'_pii_rule_text': '[TEST] 잘못된 시간 규칙'}), {"org": seed.ORG, "owner": seed.TEACHER, "reason": reason, "rule": json.dumps(rule)})
     rid, _ = create(db_client, "consultation")
     with seeded_db.connect() as connection:
         starts = connection.scalars(text("""

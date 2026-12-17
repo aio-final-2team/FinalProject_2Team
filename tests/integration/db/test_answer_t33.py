@@ -1,10 +1,13 @@
 """자료 AI 문의 카드와 벡터 검색을 실제 DB에서 확인한다."""
 
+from db.seeds.pii import seed_text
+
+
 import json
 from uuid import uuid4
 
 import pytest
-from db.seeds.pii import fixture_chunk, seed_text, copy_params
+from db.seeds.pii import fixture_chunk, copy_params
 from sqlalchemy import text
 
 from agents.llm import ModelError
@@ -54,7 +57,7 @@ def create_card(db_client, body):
     assert response.status_code in (200, 201, 202), response.text
     request_id = response.json()["request"]["id"] if "request" in response.json() else response.json()["id"]
     with transaction() as connection:
-        card = connection.execute(text("SELECT * FROM cards WHERE request_id=:id AND kind='reply_draft'"),
+        card = connection.execute(seed_text(connection, "SELECT * FROM cards WHERE request_id=:id AND kind='reply_draft'", reads=('cards.check_result', 'cards.draft')),
                                   {"id": request_id}).mappings().one()
         evidence = connection.execute(seed_text(connection, """
             SELECT e.quote, e.score, ch.location FROM card_evidence e JOIN document_chunks ch ON ch.id=e.chunk_id
@@ -122,7 +125,7 @@ def test_graph_card_adapter_preserves_check_and_merges_duplicate_chunks(
         request_id = connection.scalar(seed_text(connection, """
             INSERT INTO requests(org_id,classroom_id,child_id,requester_id,client_request_id,type,body,title)
             VALUES (:org,:class,:child,:parent,:key,:type,:body,:_fixture_title) RETURNING id
-        """, writes={'body': 'requests.body', '_fixture_title': 'requests.title'}), copy_params({"org": seed.ORG, "class": seed.CLASS_STAR, "child": seed.CHILD,
+        """, writes={"body": 'requests.body', '_fixture_title': 'requests.title'}), copy_params({"org": seed.ORG, "class": seed.CLASS_STAR, "child": seed.CHILD,
                "parent": seed.PARENT, "key": str(uuid4()), "type": request_type,
                "body": "[TEST] 준비물 안내를 확인해 주세요."}, _fixture_title='body'))
     check = {"passed": result_kind in ("passed", "partial"), "attempt": 3, "memory_unavailable": True,
@@ -141,7 +144,7 @@ def test_graph_card_adapter_preserves_check_and_merges_duplicate_chunks(
     card_id = _prepare_card(str(request_id), request_type, answer,
                             classify(request_type, "[TEST] 준비물 안내를 확인해 주세요."))
     with seeded_db.connect() as connection:
-        card = connection.execute(text("SELECT * FROM cards WHERE id=:id"), {"id": card_id}).mappings().one()
+        card = connection.execute(seed_text(connection, "SELECT * FROM cards WHERE id=:id", reads=('cards.check_result', 'cards.draft')), {"id": card_id}).mappings().one()
         evidence = connection.execute(seed_text(connection, """
             SELECT chunk_id,rank,quote,score FROM card_evidence WHERE card_id=:id ORDER BY rank
         """, reads=('card_evidence.quote',)), {"id": card_id}).mappings().all()
@@ -248,7 +251,7 @@ def test_hybrid_score_uses_matching_vector(seeded_db, monkeypatch):
         connection.execute(text("""
             UPDATE document_chunks SET embedding=CAST(:vector AS vector), embedding_version=:version
             WHERE id=:chunk
-        """), {"vector": "[" + ",".join(["1"] + ["0"] * 1023) + "]", "version": embedding.VERSION, "chunk": fixture_chunk(connection, "겨울방학 안내", "1쪽 겨울방학 기간")["id"]})
+        """), {"vector": "[" + ",".join(["1"] + ["0"] * 1023) + "]", "version": embedding.VERSION, "chunk": fixture_chunk(connection, '겨울방학 안내', "1쪽 겨울방학 기간")["id"]})
     user = SimpleNamespace(id=seed.PARENT, org_id=seed.ORG, role="parent")
     result = search_documents(user, str(seed.ORG), "notice", "겨울방학", classroom_id=seed.CLASS_STAR)["chunks"]
     assert result and result[0]["score"] > 0.5
@@ -267,7 +270,7 @@ def test_next_day_processing_reads_today_as_the_day_asked(seeded_db, monkeypatch
         request_id = connection.scalar(seed_text(connection, """
             INSERT INTO requests (org_id,classroom_id,child_id,requester_id,client_request_id,type,body,title,created_at)
             VALUES (:org,:class,:child,:parent,:key,'inquiry',:body,:_fixture_title,:at) RETURNING id
-        """, writes={'body': 'requests.body', '_fixture_title': 'requests.title'}), copy_params({"org": seed.ORG, "class": seed.CLASS_STAR, "child": seed.CHILD, "parent": seed.PARENT,
+        """, writes={"body": 'requests.body', '_fixture_title': 'requests.title'}), copy_params({"org": seed.ORG, "class": seed.CLASS_STAR, "child": seed.CHILD, "parent": seed.PARENT,
                "key": str(uuid4()), "body": "[TEST] 내일 준비물 있나요?", "at": asked}, _fixture_title='body'))
     agent_stub.run_request(request_id)
     payloads = [json.loads(user) for role, user in Writer.calls if role != "CHECKER"]

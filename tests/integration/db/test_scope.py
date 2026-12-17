@@ -1,10 +1,12 @@
 """T24: 실제 관계·기간·재배정과 HTTP 404 뒤에도 남는 권한 거부 이력."""
 
+from db.seeds.pii import seed_text
+
+
 from datetime import datetime, timedelta
 from uuid import uuid4
 
 import pytest
-from db.seeds.pii import seed_text
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 
@@ -56,10 +58,10 @@ def records(seeded_db):
                 INSERT INTO daily_note_inputs (id,org_id,classroom_id,note_date,author_id)
                 VALUES (:input,:org,:class,CURRENT_DATE,:teacher)
             """), values)
-            connection.execute(text("""
+            connection.execute(seed_text(connection, """
                 INSERT INTO daily_notes (id,org_id,input_id,child_id,note_date,status,confirmed_by,confirmed_at,content)
-                VALUES (:note,:org,:input,:child,CURRENT_DATE,'sent',:teacher,now(),'{"items": []}')
-            """), values)
+                VALUES (:note,:org,:input,:child,CURRENT_DATE,'sent',:teacher,now(),CAST(:_pii_content AS jsonb))
+            """, writes={'_pii_content': 'daily_notes.content'}, defaults={'_pii_content': '{"items": []}'}), values)
         connection.execute(text("""
             INSERT INTO cards (id,org_id,request_id,kind,assignee_id)
             VALUES (:report,:org,:request,'director_report',:director)
@@ -397,8 +399,8 @@ def test_cards_without_request_have_literal_classroom_or_owner_scope(seeded_db, 
         if kind == "rule_proposal":
             subject_id = connection.scalar(seed_text(connection, """
                 INSERT INTO memory_rules (org_id,owner_id,reason_code,rule_text,rule_json)
-                VALUES (:org,:owner,'tone',:_pii_rule_text,'{}') RETURNING id
-            """, writes={'_pii_rule_text': 'memory_rules.rule_text'}, defaults={'_pii_rule_text': '[TEST] 규칙'}), {"org": seed.ORG, "owner": seed.TEACHER})
+                VALUES (:org,:owner,'tone',:_pii_rule_text,CAST(:_pii_rule_json AS jsonb)) RETURNING id
+            """, writes={'_pii_rule_text': 'memory_rules.rule_text', '_pii_rule_json': 'memory_rules.rule_json'}, defaults={'_pii_rule_text': '[TEST] 규칙', '_pii_rule_json': '{}'}), {"org": seed.ORG, "owner": seed.TEACHER})
             subject_type = "memory_rule"
         else:
             subject_id, subject_type = records["local_input"], "daily_note_batch"

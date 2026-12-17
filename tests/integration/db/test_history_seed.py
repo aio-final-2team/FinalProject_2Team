@@ -5,7 +5,7 @@ from datetime import date, timedelta
 from hashlib import sha256
 
 import pytest
-from app.core.pii_fields import pii_text
+from app.core.pii_fields import pii_json
 from sqlalchemy import text
 
 from app.core import config, media
@@ -38,7 +38,7 @@ def lived(seeded_db, monkeypatch, tmp_path):
 
 def rows(sql, *, reads=(), **values):
     with transaction() as connection:
-        return [dict(row) for row in connection.execute(pii_text(sql, reads=reads), {"org": seed.ORG, **values}).mappings()]
+        return [dict(row) for row in connection.execute(pii_json(sql, reads=reads), {"org": seed.ORG, **values}).mappings()]
 
 
 def snapshot():
@@ -60,7 +60,7 @@ def test_rerun_adds_nothing_and_screens_are_filled(lived):
 
 def test_notes_are_sent_on_past_school_days_and_today_stays_empty(lived):
     notes = rows("""SELECT n.*,i.classroom_id,i.activity_items FROM daily_notes n
-        JOIN daily_note_inputs i ON i.id=n.input_id WHERE n.org_id=:org""")
+        JOIN daily_note_inputs i ON i.id=n.input_id WHERE n.org_id=:org""", reads=('daily_notes.content','daily_notes.ai_original','daily_notes.open_checks','daily_note_inputs.activity_items'))
     days = sorted({note["note_date"] for note in notes})
     assert len(days) == 10 and days[0] == date(2026, 11, 24) and days[-1] == date(2026, 12, 7)
     assert all(day.weekday() < 5 for day in days) and ON not in days
@@ -119,13 +119,13 @@ def test_class_photos_have_real_files_faces_and_mixed_states(lived):
 
 
 def test_relative_requests_keep_todays_medication_open_and_finish_past_care(lived):
-    jia = rows("SELECT * FROM requests WHERE org_id=:org AND id=:id", id=JIA_MEDICATION, reads=('requests.title', 'requests.body'))[0]
+    jia = rows("SELECT * FROM requests WHERE org_id=:org AND id=:id", id=JIA_MEDICATION, reads=('requests.title', 'requests.body', 'requests.care_detail'))[0]
     assert jia["created_at"].astimezone(KST).date() == ON and jia["status"] == "received"
     with transaction() as connection:
         assert pending_medications(connection, seed.ORG, ON, seed.CLASS_STAR) >= 2
     # 날짜 없는 예시 요청(노을 귀가)은 시드를 실제로 돌린 시각에 생겨서 여기서는 빼요.
     care = rows("SELECT * FROM requests WHERE org_id=:org AND type IN ('medication','pickup') AND id<>:skip",
-                skip=seed.REQUEST_PICKUP, reads=('requests.title', 'requests.body'))
+                skip=seed.REQUEST_PICKUP, reads=('requests.title', 'requests.body', 'requests.care_detail'))
     past = [req for req in care if req["created_at"].astimezone(KST).date() < ON]
     assert len(past) >= 12 and {req["status"] for req in past} == {"completed"}
     assert all(req["created_at"].astimezone(KST).weekday() < 5 for req in care)
@@ -149,13 +149,13 @@ def test_demo_org_keeps_fixture_request_dates_and_weekend_run_works(seeded_db, m
     saturday = date(2026, 12, 5)
     with transaction() as connection:
         history.seed_history(connection, on=saturday)
-    jia = rows("SELECT * FROM requests WHERE org_id=:org AND id=:id", id=JIA_MEDICATION, reads=('requests.title', 'requests.body'))[0]
+    jia = rows("SELECT * FROM requests WHERE org_id=:org AND id=:id", id=JIA_MEDICATION, reads=('requests.title', 'requests.body', 'requests.care_detail'))[0]
     assert jia["created_at"].astimezone(KST).date() == date(2026, 11, 20) and jia["status"] == "received"
     days = {row["note_date"] for row in rows("SELECT note_date FROM daily_note_inputs WHERE org_id=:org")}
     assert max(days) == date(2026, 12, 4) and all(day.weekday() < 5 for day in days)
     # 식단 자료가 없는 DB에서도 알림장은 만들어지고 식사 줄만 빠져요.
-    assert not rows("""SELECT 1 FROM daily_notes WHERE org_id=:org
-        AND content->'items' @> '[{"key": "meal"}]'""")
+    assert not [row for row in rows("SELECT content FROM daily_notes WHERE org_id=:org", reads=('daily_notes.content',))
+                if any(item.get("key") == "meal" for item in row["content"].get("items", []))]
 
 
 def test_consultations_meetups_and_bus_runs(lived):

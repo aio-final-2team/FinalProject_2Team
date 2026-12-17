@@ -1,5 +1,8 @@
 """이전 실행의 늦은 성공·실패가 재생성 결과를 덮어쓰지 못한다."""
 
+from db.seeds.pii import fixture_json_rewrite, seed_text
+
+
 from concurrent.futures import ThreadPoolExecutor
 from copy import deepcopy
 from dataclasses import replace
@@ -7,7 +10,6 @@ from threading import Event
 
 import pytest
 from fastapi import BackgroundTasks
-from db.seeds.pii import seed_text
 from sqlalchemy import text
 
 from app.core import users
@@ -44,10 +46,7 @@ def test_regenerate_supersedes_active_writer_success_or_failure(db_client, teach
             with seeded_db.connect() as connection:
                 input_id = connection.scalar(text("SELECT id FROM daily_note_inputs"))
             with seeded_db.begin() as connection:
-                connection.execute(text("""
-                    UPDATE cards SET draft=draft || '{"draft_started_at":"2020-01-01T00:00:00+09:00"}'::jsonb
-                    WHERE subject_id=:id
-                """), {"id": input_id})
+                fixture_json_rewrite(connection, 'cards.draft', 'subject_id=:id', {"id": input_id}, lambda value, values: dict(value, **{'draft_started_at': '2020-01-01T00:00:00+09:00'}))
             response = db_client.post(f"{BASE}/daily-notes/drafts/{input_id}/regenerate", headers=teacher)
             assert response.status_code == 202, response.text
             before = deepcopy(notes(db_client, teacher))
@@ -182,7 +181,7 @@ def test_failed_child_regeneration_replaces_failure_original(db_client, teacher,
     after = next(n for n in notes(db_client, teacher) if n["id"] == failed["id"])
     assert any(line["key"] == "child" for line in after["content"]["items"])
     with seeded_db.connect() as connection:
-        row = connection.execute(text("SELECT content,ai_original FROM daily_notes WHERE id=:id"), {"id": failed["id"]}).one()
+        row = connection.execute(seed_text(connection, "SELECT content,ai_original FROM daily_notes WHERE id=:id", reads=('daily_notes.content', 'daily_notes.ai_original')), {"id": failed["id"]}).one()
         assert row.content == row.ai_original
 
 
@@ -197,7 +196,7 @@ def test_regenerate_refreshes_child_with_only_late_pickup_request(db_client, tea
     request_id = response.json()["request"]["id"]
     before = next(n for n in notes(db_client, teacher) if n["id"] == target["id"])
     with seeded_db.begin() as connection:
-        assert connection.scalar(text("SELECT content<>ai_original FROM daily_notes WHERE id=:id"), {"id": target["id"]})
+        assert (lambda row: row.content != row.ai_original)(connection.execute(seed_text(connection, "SELECT content,ai_original FROM daily_notes WHERE id=:id", reads=('daily_notes.content','daily_notes.ai_original')), {"id": target["id"]}).one())
         assert connection.scalar(text("SELECT count(*) FROM events WHERE daily_note_id=:id AND action='daily_note_edited'"),
                                  {"id": target["id"]}) == 0
         connection.execute(seed_text(connection, "UPDATE daily_note_inputs SET activities=:_pii_activities WHERE id=:id", writes={'_pii_activities': 'daily_note_inputs.activities'}, defaults={'_pii_activities': '[TEST] 요청 뒤 새 활동'}),
@@ -209,7 +208,7 @@ def test_regenerate_refreshes_child_with_only_late_pickup_request(db_client, tea
     assert any(line["value"] == "[TEST] 요청 뒤 새 활동" for line in after["content"]["items"])
     assert any(line["source"].get("request_id") == request_id for line in after["content"]["items"])
     with seeded_db.connect() as connection:
-        assert connection.scalar(text("SELECT content=ai_original FROM daily_notes WHERE id=:id"), {"id": target["id"]})
+        assert (lambda row: row.content == row.ai_original)(connection.execute(seed_text(connection, "SELECT content,ai_original FROM daily_notes WHERE id=:id", reads=('daily_notes.content','daily_notes.ai_original')), {"id": target["id"]}).one())
         assert connection.scalar(text("SELECT count(*) FROM events WHERE daily_note_id=:id AND action='daily_note_drafted'"),
                                  {"id": target["id"]}) == 2
 
@@ -262,4 +261,4 @@ def test_second_queued_regenerate_does_not_dispatch_or_replace_requester(db_clie
     assert len(first.tasks) == 1 and not second.tasks
     runner.run_daily_note_drafts(input_id)
     with seeded_db.connect() as connection:
-        assert connection.scalar(text("SELECT draft->>'regenerated_by' FROM cards WHERE subject_id=:id"), {"id": input_id}) == str(user.id)
+        assert connection.scalar(seed_text(connection, 'SELECT draft FROM cards WHERE subject_id=:id', reads=('cards.draft',)), {"id": input_id}).get('regenerated_by') == str(user.id)

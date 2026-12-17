@@ -1,9 +1,12 @@
 """T52: 민원 답변에 법령 근거, 행사 문의에 예보가 붙는지 실제 DB로 확인한다."""
 
+from db.seeds.pii import seed_text
+
+
 from datetime import datetime, timedelta
 from uuid import uuid4
 
-from db.seeds.pii import seed_text, fixture_document_ids, copy_params
+from db.seeds.pii import fixture_document_ids, copy_params
 from sqlalchemy import text
 
 from app.core.db import transaction
@@ -60,7 +63,7 @@ def complaint(connection, topic, monkeypatch, body="[TEST] 민원"):
     return connection.scalar(seed_text(connection, """
         INSERT INTO requests (org_id,classroom_id,child_id,requester_id,client_request_id,type,body,title)
         VALUES (:org,:class,:child,:parent,:key,'complaint',:body,:_fixture_title) RETURNING id
-    """, writes={'body': 'requests.body', '_fixture_title': 'requests.title'}), copy_params({"org": seed.ORG, "class": seed.CLASS_STAR, "child": seed.CHILD, "parent": seed.PARENT,
+    """, writes={"body": 'requests.body', '_fixture_title': 'requests.title'}), copy_params({"org": seed.ORG, "class": seed.CLASS_STAR, "child": seed.CHILD, "parent": seed.PARENT,
            "key": str(uuid4()), "body": body}, _fixture_title='body'))
 
 
@@ -70,7 +73,7 @@ def run(seeded_db, topic, monkeypatch, fail=False, body="[TEST] 민원"):
     FakeLaw.fail = fail
     agent_stub.run_request(request_id)
     with seeded_db.begin() as connection:
-        card = connection.execute(text("SELECT * FROM cards WHERE request_id=:id AND kind='reply_draft'"),
+        card = connection.execute(seed_text(connection, "SELECT * FROM cards WHERE request_id=:id AND kind='reply_draft'", reads=('cards.check_result', 'cards.draft')),
                                   {"id": request_id}).mappings().one()
         evidence = connection.execute(seed_text(connection, """
             SELECT d.title, ch.location, e.quote, e.rank FROM card_evidence e
@@ -215,7 +218,7 @@ def inquiry(connection, body):
     return connection.scalar(seed_text(connection, """
         INSERT INTO requests (org_id,classroom_id,child_id,requester_id,client_request_id,type,body,title)
         VALUES (:org,:class,:child,:parent,:key,'inquiry',:body,:_fixture_title) RETURNING id
-    """, writes={'body': 'requests.body', '_fixture_title': 'requests.title'}), copy_params({"org": seed.ORG, "class": seed.CLASS_STAR, "child": seed.CHILD, "parent": seed.PARENT,
+    """, writes={"body": 'requests.body', '_fixture_title': 'requests.title'}), copy_params({"org": seed.ORG, "class": seed.CLASS_STAR, "child": seed.CHILD, "parent": seed.PARENT,
            "key": str(uuid4()), "body": body}, _fixture_title='body'))
 
 
@@ -272,7 +275,7 @@ def test_forecast_failure_is_fetched_once_and_card_still_made(db_client, seeded_
     request_id = forecast_run(seeded_db, monkeypatch, fail=True)
     assert FakeWeather.calls == 1 and FakeWeather.held == [0]
     with seeded_db.begin() as connection:
-        draft = connection.scalar(text("SELECT draft FROM cards WHERE request_id=:id AND kind='reply_draft'"),
+        draft = connection.scalar(seed_text(connection, "SELECT draft FROM cards WHERE request_id=:id AND kind='reply_draft'", reads=('cards.draft',)),
                                   {"id": request_id})
         stored = sum(value.startswith("기상청 단기예보") for value in connection.scalars(seed_text(connection, "SELECT title FROM documents", reads=("documents.title",))))
     assert draft["no_evidence"] is True and stored == 0
@@ -284,7 +287,7 @@ def attach_law_document(seeded_db, card, title, source):
         doc = connection.scalar(seed_text(connection, """
             INSERT INTO documents (org_id,title,doc_type,visibility,source,status,ingest_status,content_sha256,is_virtual)
             VALUES (:org,:title,'law','all',:source,'active','succeeded',:sha,false) RETURNING id
-        """, writes={'title': 'documents.title'}), {"org": seed.ORG, "title": title, "source": source, "sha": uuid4().hex})
+        """, writes={"title": 'documents.title'}), {"org": seed.ORG, "title": title, "source": source, "sha": uuid4().hex})
         chunk = connection.scalar(seed_text(connection, """
             INSERT INTO document_chunks (document_id,org_id,chunk_index,location,content)
             VALUES (:doc,:org,0,:_pii_location,'요약') RETURNING id

@@ -1,5 +1,8 @@
 """[TEST] 교사 사진 정리의 같은 HTTP 계약을 mock·임시 DB에서 검사해요."""
 
+from db.seeds.pii import seed_text
+
+
 from dataclasses import replace
 from datetime import date
 import json
@@ -10,7 +13,6 @@ import numpy as np
 from fastapi.testclient import TestClient
 from PIL import Image
 import pytest
-from db.seeds.pii import seed_text
 from sqlalchemy import text
 
 from app.core.field_crypto import encrypt
@@ -494,12 +496,12 @@ def revoke(item, user=seed.PARENT):
 
 def reviews_of(photo):
     with transaction() as conn:
-        return conn.execute(text("""
+        return conn.execute(seed_text(conn, """
             SELECT r.kind,r.payload,r.input_version,r.card_id,d.status,h.code,h.evidence
             FROM agent_reviews r JOIN agent_dispatch d ON r.dispatch_id=d.id
             LEFT JOIN agent_holds h ON h.dispatch_id=d.id
             WHERE d.source_kind='photo' AND d.source_id=:id ORDER BY r.input_version,r.kind
-        """), dict(id=photo["id"])).mappings().all()
+        """, reads=('agent_reviews.payload', 'agent_holds.evidence')), dict(id=photo["id"])).mappings().all()
 
 
 @pytest.mark.parametrize("photo_env", ["db"], indirect=True)
@@ -640,10 +642,10 @@ def test_revoked_sent_cover_cannot_bypass_file_check(photo_env, monkeypatch):
     values = dict(org=seed.ORG, room=seed.CLASS_STAR, day=DAY, author=seed.TEACHER, child=OTHER,
                   items=json.dumps([{"cover_photo_id": photo["id"]}]))
     with transaction() as conn:
-        values["input"] = conn.scalar(text("""
+        values["input"] = conn.scalar(seed_text(conn, """
             INSERT INTO daily_note_inputs(org_id,classroom_id,note_date,author_id,activity_items)
             VALUES (:org,:room,:day,:author,CAST(:items AS jsonb)) RETURNING id
-        """), values)
+        """, writes={"items": 'daily_note_inputs.activity_items'}), values)
         conn.execute(text("""
             INSERT INTO daily_notes(org_id,input_id,child_id,note_date,status,confirmed_by,confirmed_at,sent_at)
             VALUES (:org,:input,:child,:day,'sent',:author,now(),now())

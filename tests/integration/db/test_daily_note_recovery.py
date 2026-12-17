@@ -1,11 +1,12 @@
 """알림장 초안 작업이 실패한 뒤 같은 반 묶음 카드에 incident 이력이 쌓이고 정상 복구·대체 응답·사람 이관으로 집계되는지 본다."""
 
+from db.seeds.pii import fixture_json_rewrite, seed_text
+
 from dataclasses import replace
 from datetime import datetime, timedelta
 from threading import Event
 
 from fastapi import BackgroundTasks
-from db.seeds.pii import seed_text
 from sqlalchemy import text
 
 from app.api.schemas.actions import NoteDraftIn
@@ -173,10 +174,7 @@ def test_automatic_retry_count_and_recovery_time_exclude_teacher_and_queue_wait(
         connection.execute(text("UPDATE events SET created_at=clock_timestamp()-interval '120 seconds'"))
         connection.execute(text("UPDATE daily_note_inputs SET draft_status='queued' WHERE id=:id"), {"id": input_id})
         runner.requeued(connection, input_id, "system")
-        connection.execute(text("""
-            UPDATE cards SET draft=draft || jsonb_build_object('draft_queued_at',clock_timestamp()-interval '30 seconds')
-            WHERE subject_id=:id
-        """), {"id": input_id})
+        fixture_json_rewrite(connection, 'cards.draft', 'subject_id=:id', {"id": input_id}, lambda value, values: dict(value, **{'draft_queued_at': connection.scalar(text("SELECT clock_timestamp()-interval '30 seconds'"), values).isoformat()}))
     set_writer(monkeypatch, clean_drafts)
     runner.run_daily_note_drafts(input_id)
     result = summary(seeded_db)

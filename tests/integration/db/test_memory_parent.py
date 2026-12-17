@@ -1,8 +1,10 @@
 """[TEST] 모델은 가짜로 두고 커밋 뒤 추출·작성 입력·시드를 확인해요."""
+
+from db.seeds.pii import seed_text
+
 import json
 from datetime import datetime
 from types import SimpleNamespace
-from db.seeds.pii import seed_text
 from sqlalchemy import text
 from agents.graphs import answer, daily_note
 from app.core.db import transaction
@@ -103,7 +105,7 @@ def test_memory_parent_seed_and_migration_roundtrip(seeded_db,alembic_config):
         assert c.scalar(text("SELECT count(DISTINCT child_id) FROM memories WHERE confirm_status='confirmed'"))==12
         assert c.scalar(text("SELECT count(*) FROM memories WHERE confirm_status='pending'"))==3
         assert c.scalar(text("SELECT count(*) FROM memories WHERE owner_id=:id AND confirm_status='pending'"),{'id':seed.PARENT})==1
-        assert c.scalar(text("SELECT bool_and((structured->>'is_virtual')::bool) FROM memories"))
+        assert all(data.get('is_virtual') for data in c.scalars(seed_text(c, 'SELECT structured FROM memories', reads=('memories.structured',))) if data.get('is_virtual') is not None)
     command.downgrade(alembic_config,'0016')
     with transaction() as c:
         c.execute(seed_text(c, "INSERT INTO memories(org_id,owner_id,kind,content) VALUES (:org,:owner,'tone',:_pii_content)", writes={'_pii_content': 'memories.content'}, defaults={'_pii_content': '[TEST] 기존 기억'}),
@@ -175,9 +177,9 @@ def test_existing_memory_reaches_model_and_new_preference_reaches_writer(db_clie
     assert [m["content"] for m in seen[0]["preferences"]] == [NEW_PREF["content"]]
     monkeypatch.setattr(slots, "find_consult_slots", lambda *a, **kw: seen.append(kw["preference"]) or [])
     with transaction() as c:
-        rows = c.execute(text("SELECT structured FROM memories WHERE kind='preference' ORDER BY id")).scalars().all()
+        rows = c.execute(seed_text(c, "SELECT structured FROM memories WHERE kind='preference' ORDER BY id", reads=('memories.structured',))).scalars().all()
         assert [r["request_id"] for r in rows] == [str(first["request_id"]), str(second["request_id"])]
-        req = dict(c.execute(seed_text(c, "SELECT * FROM requests WHERE id=:id", reads=('requests.title', 'requests.body')), {"id": second["request_id"]}).mappings().one())
+        req = dict(c.execute(seed_text(c, "SELECT * FROM requests WHERE id=:id", reads=('requests.title', 'requests.body', 'requests.care_detail')), {'id': second['request_id']}).mappings().one())
         slots.propose_slots(c, {**req, "body": "[TEST] 상담 부탁해요."}, {"id": None}, seed.TEACHER)
         assert seen[-1] == {"after": "17:00"}
         assert {m["content"] for m in memories._existing(c, req, [], {"preference"})} == {NEW_PREF["content"]}

@@ -1,5 +1,8 @@
 """실제 그래프와 DB runner를 잇되 writer·checker는 가짜 모델만 쓴다."""
 
+from db.seeds.pii import fixture_json_rewrite, seed_text
+
+
 from dataclasses import replace
 from datetime import datetime
 import json
@@ -127,7 +130,7 @@ def test_graph_stores_unique_check_ids_then_resolves_and_sends(db_client, teache
     assert all(v["classroom"]["id"] == str(seed.CLASS_STAR) and v["note_date"] == batch()["note_date"] for v in inputs)
     assert {r["request_id"] for v in inputs for r in v["requests"]} == set()
     with seeded_db.connect() as connection:
-        stored = connection.execute(text("SELECT open_checks FROM daily_notes WHERE status='needs_check'"))
+        stored = connection.execute(seed_text(connection, "SELECT open_checks FROM daily_notes WHERE status='needs_check'", reads=('daily_notes.open_checks',)))
         assert {row[0][0]["id"] for row in stored} == {c["id"] for c in checks}
     target = checked[0]
     old_id = db_client.patch(f"{BASE}/daily-notes/{target['id']}", headers=teacher,
@@ -270,7 +273,7 @@ def test_medication_code_check_and_checker_failure_are_both_saved(db_client, tea
     assert target["status"] == "needs_check"
     assert [c["kind"] for c in target["open_checks"]] == ["sensitive", "check_failed"]
     with seeded_db.connect() as connection:
-        stored = connection.scalar(text("SELECT open_checks FROM daily_notes WHERE id=:id"), {"id": target["id"]})
+        stored = connection.scalar(seed_text(connection, "SELECT open_checks FROM daily_notes WHERE id=:id", reads=('daily_notes.open_checks',)), {"id": target["id"]})
     assert [c["kind"] for c in stored] == ["sensitive", "check_failed"]
 
 
@@ -321,10 +324,7 @@ def test_superseded_graph_stops_before_next_model_call(
             assert started.wait(15), "[TEST] 이전 호출 시작 시간 초과"
             with seeded_db.begin() as connection:
                 input_id = connection.scalar(text("SELECT id FROM daily_note_inputs"))
-                connection.execute(text("""
-                    UPDATE cards SET draft=draft || '{"draft_started_at":"2020-01-01T00:00:00+09:00"}'::jsonb
-                    WHERE subject_id=:id
-                """), {"id": input_id})
+                fixture_json_rewrite(connection, 'cards.draft', 'subject_id=:id', {"id": input_id}, lambda value, values: dict(value, **{'draft_started_at': '2020-01-01T00:00:00+09:00'}))
             response = db_client.post(f"{BASE}/daily-notes/drafts/{input_id}/regenerate", headers=teacher)
             before = notes(db_client, teacher, response)
             assert all(n["status"] == "draft" for n in before)

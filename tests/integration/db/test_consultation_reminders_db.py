@@ -77,9 +77,9 @@ def test_alternatives_respect_busy_bookings_live_choice_and_approved_rules(ctx):
                "start": NOW.replace(hour=10, minute=0), "end": NOW.replace(hour=10, minute=30)})
         c.execute(seed_text(c, """
             INSERT INTO memory_rules(org_id,owner_id,reason_code,rule_text,rule_json,status)
-            VALUES (:org,:user,'slot_unavailable',:_pii_rule_text,'{"after":"11:15"}','active'),
+            VALUES (:org,:user,'slot_unavailable',:_pii_rule_text,CAST(:_pii_rule_json AS jsonb),'active'),
                    (:org,:user,'slot_unavailable',:_fixture_rule_text1,'{"after":"17:00"}','off')
-        """, writes={'_pii_rule_text': 'memory_rules.rule_text', '_fixture_rule_text1': 'memory_rules.rule_text'}, defaults={'_pii_rule_text': '[TEST] 승인 시간', '_fixture_rule_text1': '[TEST] 비활성 시간'}), {"org": seed.ORG, "user": seed.TEACHER})
+        """, writes={'_pii_rule_text': 'memory_rules.rule_text', '_fixture_rule_text1': 'memory_rules.rule_text', '_pii_rule_json': 'memory_rules.rule_json'}, defaults={'_pii_rule_text': '[TEST] 승인 시간', '_fixture_rule_text1': '[TEST] 비활성 시간', '_pii_rule_json': '{"after": "11:15"}'}), {"org": seed.ORG, "user": seed.TEACHER})
         card = c.scalar(text("""
             INSERT INTO cards(org_id,request_id,kind,assignee_id) VALUES (:org,:req,'consult_slots',:teacher) RETURNING id
         """), {"org": seed.ORG, "req": rid, "teacher": seed.TEACHER})

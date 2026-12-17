@@ -1,5 +1,8 @@
 """T46 동시 완료·감사 실패 롤백과 0008 되돌리기를 실제 임시 DB에서 검사해요."""
 
+from db.seeds.pii import seed_text
+
+
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from threading import Event
@@ -8,7 +11,6 @@ from alembic import command
 from alembic.script import ScriptDirectory
 from fastapi.testclient import TestClient
 import pytest
-from db.seeds.pii import seed_text
 from sqlalchemy import text
 
 from app.core import config
@@ -271,7 +273,7 @@ def test_care_mutations_roll_back_values_events_and_notifications_together(db_cl
     with seeded_db.connect() as connection:
         assert connection.scalar(text("SELECT count(*) FROM notifications WHERE request_id=:id"), {"id": rid}) == count
         assert connection.scalar(text("SELECT count(*) FROM events WHERE request_id=:id"), {"id": rid}) == audit
-        assert connection.scalar(text("SELECT care_detail->>'medication_name' FROM requests WHERE id=:id"), {"id": rid}) is None
+        assert connection.scalar(seed_text(connection, 'SELECT care_detail FROM requests WHERE id=:id', reads=('requests.care_detail',)), {"id": rid}).get("medication_name") is None
 
 
 @pytest.mark.parametrize("first_action", ["care_updated", "cancelled", "completed"])
@@ -340,10 +342,10 @@ def test_note_ports_limit_private_evidence_and_replay_record_erasure(seeded_db):
             INSERT INTO daily_note_inputs(org_id,classroom_id,note_date,author_id)
             VALUES (:org,:room,current_date,:teacher) RETURNING id
         """), args)
-        note = conn.scalar(text("""
+        note = conn.scalar(seed_text(conn, """
             INSERT INTO daily_notes(org_id,input_id,child_id,note_date,content)
-            VALUES (:org,:batch,:child,current_date,'{"items":[{"value":"[TEST] 놀이"}]}') RETURNING id
-        """), dict(args, batch=batch))
+            VALUES (:org,:batch,:child,current_date,CAST(:_pii_content AS jsonb)) RETURNING id
+        """, writes={'_pii_content': 'daily_notes.content'}, defaults={'_pii_content': '{"items": [{"value": "[TEST] 놀이"}]}'}), dict(args, batch=batch))
         assert ports.daily_notes(conn, seed.ORG, target, day) == []
         conn.execute(text("""
             UPDATE daily_notes SET status='sent',confirmed_by=:teacher,confirmed_at=now(),sent_at=now() WHERE id=:id

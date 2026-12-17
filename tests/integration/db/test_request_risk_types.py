@@ -18,7 +18,7 @@ def test_risky_inquiry_skips_answer_model_and_saves_risk(db_client, seeded_db, m
     assert Writer.calls == []  # 자료·검사 AI 모두 안 불렀어요
     assert not card["draft"].get("text") and card["check_result"] is None and evidence == [] and messages == 1
     with transaction() as connection:
-        req = connection.execute(seed_text(connection, "SELECT * FROM requests WHERE id=:id", reads=('requests.title', 'requests.body')), {"id": card["request_id"]}).mappings().one()
+        req = connection.execute(seed_text(connection, "SELECT * FROM requests WHERE id=:id", reads=('requests.title', 'requests.body', 'requests.care_detail')), {"id": card["request_id"]}).mappings().one()
         kinds = connection.scalars(text("SELECT kind FROM cards WHERE request_id=:id ORDER BY kind"),
                                    {"id": card["request_id"]}).all()
     assert (req["type"], req["status"], req["risk_level"], req["risk_category"]) == (

@@ -1,5 +1,8 @@
 """Celery eager 모드에서 실제 DB 입구·중복 실행·주기 복구를 확인해요."""
 
+from db.seeds.pii import fixture_json_rewrite, seed_text
+
+
 from dataclasses import replace
 from datetime import datetime, timedelta
 from uuid import uuid4
@@ -8,7 +11,6 @@ import anyio
 from fastapi import BackgroundTasks
 from fastapi.testclient import TestClient
 import pytest
-from db.seeds.pii import seed_text
 from sqlalchemy import text
 
 from app import main, worker
@@ -131,7 +133,7 @@ def test_broker_failure_marks_note_failed_and_teacher_regenerates_while_request_
                                  {"id": request_id}) == 1
         assert connection.scalar(text("SELECT count(*) FROM events WHERE request_id=:id AND detail->>'handoff_reason'='card_missing'"),
                                  {"id": request_id}) == 0
-        assert connection.scalar(text("SELECT draft->>'text' FROM cards WHERE request_id=:id"), {"id": request_id})
+        assert connection.scalar(seed_text(connection, 'SELECT draft FROM cards WHERE request_id=:id', reads=('cards.draft',)), {"id": request_id}).get('text')
 
 
 @pytest.mark.parametrize("status", ["running", "succeeded", "failed"])
@@ -153,18 +155,12 @@ def test_api_restart_keeps_active_worker_run_and_sweep_recovers_only_stale_run(e
     fresh, stale = draft(BackgroundTasks(), "2026-11-19"), draft(BackgroundTasks())
     with eager_worker.begin() as connection:
         connection.execute(text("UPDATE daily_note_inputs SET draft_status='running'"))
-        connection.execute(text("""
-            UPDATE cards SET draft=draft || jsonb_build_object('draft_started_at',now())
-            WHERE subject_type='daily_note_batch'
-        """))
+        fixture_json_rewrite(connection, 'cards.draft', "subject_type='daily_note_batch'", {}, lambda value, values: dict(value, **{'draft_started_at': connection.scalar(text('SELECT now()'), values).isoformat()}))
     with TestClient(main.app):
         pass
     with eager_worker.begin() as connection:
         assert connection.scalar(text("SELECT count(*) FROM daily_note_inputs WHERE draft_status='running'")) == 2
-        connection.execute(text("""
-            UPDATE cards SET draft=draft || jsonb_build_object('draft_started_at',now()-interval '10 minutes')
-            WHERE subject_type='daily_note_batch' AND subject_id=:id
-        """), {"id": stale})
+        fixture_json_rewrite(connection, 'cards.draft', "subject_type='daily_note_batch' AND subject_id=:id", {"id": stale}, lambda value, values: dict(value, **{'draft_started_at': connection.scalar(text("SELECT now()-interval '10 minutes'"), values).isoformat()}))
     worker.sweep.delay().get()
     with eager_worker.connect() as connection:
         states = dict(connection.execute(text("SELECT id,draft_status FROM daily_note_inputs")).all())
@@ -177,11 +173,7 @@ def test_worker_recovery_gives_writer_sixty_seconds_to_finish(eager_worker):
     with eager_worker.begin() as connection:
         connection.execute(text("UPDATE daily_note_inputs SET draft_status='running'"))
         for input_id, grace in ((fresh, 30), (stale, 61)):
-            connection.execute(text("""
-                UPDATE cards SET draft=draft || jsonb_build_object('draft_started_at',
-                    now()-make_interval(secs=>:seconds))
-                WHERE subject_type='daily_note_batch' AND subject_id=:id
-            """), {"id": input_id, "seconds": runner.settings.daily_note_writer_timeout+grace})
+            fixture_json_rewrite(connection, 'cards.draft', "subject_type='daily_note_batch' AND subject_id=:id", {"id": input_id, "seconds": runner.settings.daily_note_writer_timeout+grace}, lambda value, values: dict(value, **{'draft_started_at': connection.scalar(text('SELECT now()-make_interval(secs=>:seconds)'), values).isoformat()}))
     assert runner.requeue_daily_note_drafts(stale_only=True) == [stale]
     with eager_worker.connect() as connection:
         assert dict(connection.execute(text("SELECT id,draft_status FROM daily_note_inputs")).all()) == {
@@ -222,7 +214,7 @@ def test_queued_request_is_republished_once_then_handed_off_after_five_more_minu
     runner.sweep_missing_cards(now+timedelta(minutes=10))
     assert published.count(("request", str(request_id))) == 1
     with eager_worker.connect() as connection:
-        card = connection.execute(text("SELECT * FROM cards WHERE request_id=:id"), {"id": request_id}).mappings().one()
+        card = connection.execute(seed_text(connection, "SELECT * FROM cards WHERE request_id=:id", reads=('cards.check_result', 'cards.draft')), {"id": request_id}).mappings().one()
         assert card["status"] == "pending" and card["assignee_id"] == seed.TEACHER and card["draft"] == {}
         assert connection.scalar(text("SELECT count(*) FROM events WHERE request_id=:id AND detail->>'handoff_reason'='card_missing'"),
                                  {"id": request_id}) == 1

@@ -1,5 +1,8 @@
 """[TEST] 접수·감독·답변·카드의 실제 경계를 확인한다. 외부 모델만 대역을 쓴다."""
 
+from db.seeds.pii import seed_text
+
+
 import json
 from inspect import getmembers, isfunction, signature
 from types import SimpleNamespace
@@ -7,7 +10,6 @@ from unittest.mock import patch
 from uuid import uuid4, uuid5
 
 import pytest
-from db.seeds.pii import seed_text
 from sqlalchemy import text
 
 from agents.graphs.role_tools import Toolbox
@@ -241,7 +243,7 @@ def test_late_reply_checks_input_link_version_and_blank(seeded_db):
         draft = CardDraft("reply_draft", "inquiry", dict(text="[TEST] 확인할게요", check_result={"passed": False},
                                                         no_evidence=True, evidence=[]))
         assert not reply.fill_late_draft(conn, event, claim, cid, 1, draft)
-        conn.execute(text("UPDATE cards SET draft='{}' WHERE id=:id"), dict(id=cid))
+        conn.execute(seed_text(conn, 'UPDATE cards SET draft=CAST(:_pii_draft AS jsonb) WHERE id=:id', writes={'_pii_draft': 'cards.draft'}, defaults={'_pii_draft': '{}'}), dict(id=cid))
         assert not reply.fill_late_draft(conn, event, claim, uuid4(), 1, draft)
         assert not reply.fill_late_draft(conn, event, claim, cid, 2, draft)
         assert not reply.fill_late_draft(conn, event, Claim(key, claim.attempt + 1), cid, 1, draft)

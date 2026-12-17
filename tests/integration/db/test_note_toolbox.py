@@ -1,5 +1,8 @@
 """[TEST] 임시 DB 사진 메타데이터부터 그래프·저장·HTTP 응답까지 연결해요."""
 
+from db.seeds.pii import seed_text
+
+
 from dataclasses import replace
 from datetime import datetime, timedelta
 import json
@@ -7,7 +10,6 @@ from uuid import uuid4
 
 import pytest
 from pydantic import ValidationError
-from db.seeds.pii import seed_text
 from sqlalchemy import text
 
 from agents import llm
@@ -129,7 +131,7 @@ def test_note_toolbox_does_not_read_activity_from_another_input(photos, seeded_d
     with seeded_db.begin() as connection:
         connection.execute(seed_text(connection, """INSERT INTO daily_note_inputs
             (org_id,classroom_id,note_date,activities,author_id,activity_items)
-            VALUES (:org,:class,:day,:_pii_activities,:author,CAST(:items AS jsonb))""", writes={'_pii_activities': 'daily_note_inputs.activities'}, defaults={'_pii_activities': '[TEST] 다른 날짜 입력'}),
+            VALUES (:org,:class,:day,:_pii_activities,:author,CAST(:items AS jsonb))""", writes={'_pii_activities': 'daily_note_inputs.activities', "items": 'daily_note_inputs.activity_items'}, defaults={'_pii_activities': '[TEST] 다른 날짜 입력'}),
             {"org": seed.ORG, "class": seed.CLASS_STAR, "day": DAY - timedelta(days=1),
              "author": seed.TEACHER, "items": json.dumps([activity(photo_id)])})
     assert toolbox([]).call("child_photos", {}) == []
@@ -203,7 +205,7 @@ def test_note_toolbox_graph_persists_photo_source_and_api_response(
     lines = [line for line in target["content"]["items"] if line["key"] == "child"]
     assert len(lines) == int(memo)  # 메모 없는 아이는 자료 찾기를 건너뛰고 child 줄도 없어요.
     with seeded_db.connect() as connection:
-        saved = connection.scalar(text("SELECT content FROM daily_notes WHERE id=:id"), {"id": target["id"]})
+        saved = connection.scalar(seed_text(connection, "SELECT content FROM daily_notes WHERE id=:id", reads=('daily_notes.content',)), {"id": target["id"]})
     stored = [line for line in saved["items"] if line["key"] == "child"]
     assert len(stored) == int(memo)
     if memo:
@@ -242,5 +244,5 @@ def test_note_toolbox_switch_off_preserves_legacy_graph_output(
     payload = payloads[0]
     expected = original(payload, writer=llm.OpenAIModel("DOCUMENT"), checker=llm.OpenAIModel("CHECKER"), workers=1)
     with seeded_db.connect() as connection:
-        stored = connection.execute(text("SELECT child_id::text,content FROM daily_notes")).all()
+        stored = connection.execute(seed_text(connection, "SELECT child_id::text,content FROM daily_notes", reads=('daily_notes.content',))).all()
     assert dict(stored) == {n["child_id"]: n["content"] for n in runner._validated(expected, payload)}

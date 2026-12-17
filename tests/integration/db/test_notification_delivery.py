@@ -1,12 +1,14 @@
 """T26: 실제 PG의 발송 잠금·재시도·중복·노출·근무 시각을 확인해요."""
 
+from db.seeds.pii import seed_text
+
+
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 from threading import Event
 
 from alembic import command
 import pytest
-from db.seeds.pii import seed_text
 from sqlalchemy import text
 
 from app.core import users
@@ -117,10 +119,10 @@ def test_terminal_failure_keeps_card_and_surfaces_existing_warning(seeded_db, mo
     from app.modules.cards import card_views
     nid = insert(seeded_db)
     with seeded_db.begin() as connection:
-        card_id = connection.scalar(text("""
+        card_id = connection.scalar(seed_text(connection, """
             INSERT INTO cards(org_id,request_id,kind,status,assignee_id,draft)
-            VALUES (:org,:request,'reply_draft','pending',:teacher,'{}') RETURNING id
-        """), {"org": seed.ORG, "request": seed.REQUEST_COUGH, "teacher": seed.TEACHER})
+            VALUES (:org,:request,'reply_draft','pending',:teacher,CAST(:_pii_draft AS jsonb)) RETURNING id
+        """, writes={'_pii_draft': 'cards.draft'}, defaults={'_pii_draft': '{}'}), {"org": seed.ORG, "request": seed.REQUEST_COUGH, "teacher": seed.TEACHER})
         connection.execute(text("UPDATE notifications SET request_id=:request,card_id=:card WHERE id=:id"),
                            {"id": nid, "request": seed.REQUEST_COUGH, "card": card_id})
     def fail(*args):
@@ -167,7 +169,7 @@ def test_concurrent_delivery_locks_each_notification_once(seeded_db, monkeypatch
 def test_event_dedupe_and_work_hours(recipient, risk, category, immediate, seeded_db):
     outside = datetime(2026, 12, 4, 18, tzinfo=KST)
     with seeded_db.begin() as connection:
-        req = dict(connection.execute(seed_text(connection, "SELECT * FROM requests WHERE id=:id", reads=('requests.title', 'requests.body')),
+        req = dict(connection.execute(seed_text(connection, "SELECT * FROM requests WHERE id=:id", reads=('requests.title', 'requests.body', 'requests.care_detail')),
                                       {"id": seed.REQUEST_COUGH}).mappings().one())
         event = {"id": 123456, "card_id": None, "created_at": outside}
         for _ in range(2):

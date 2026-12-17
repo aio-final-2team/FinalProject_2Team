@@ -1,9 +1,12 @@
 """[TEST] 보낸 알림장과 그날 관찰 기록만 아이별 문의 근거가 되고 다른 가정에는 넘어가지 않아요."""
+
+from db.seeds.pii import seed_text
+
 import json
 from datetime import datetime, timedelta
 from uuid import uuid4
 import pytest
-from db.seeds.pii import seed_text, copy_params
+from db.seeds.pii import copy_params
 from sqlalchemy import text
 from app.core.schedule import KST
 from app.core.db import transaction
@@ -32,8 +35,8 @@ def add_note(mode,offset,child_id=seed.CHILD, status='sent'):
                 SELECT :org,'daily_note','done',:teacher,'daily_note_batch',:input,'{}'::jsonb
                 WHERE NOT EXISTS (SELECT 1 FROM cards WHERE org_id=:org AND subject_type='daily_note_batch' AND subject_id=:input)"""),
                 {'org':seed.ORG,'teacher':note_teacher,'input':iid})
-            c.execute(text("""INSERT INTO daily_notes(id,org_id,input_id,child_id,note_date,status,content,confirmed_by,confirmed_at,sent_at)
-                VALUES (:id,:org,:input,:child,:day,:status,CAST(:body AS jsonb),:teacher,now(),now())"""),
+            c.execute(seed_text(c, """INSERT INTO daily_notes(id,org_id,input_id,child_id,note_date,status,content,confirmed_by,confirmed_at,sent_at)
+                VALUES (:id,:org,:input,:child,:day,:status,CAST(:body AS jsonb),:teacher,now(),now())""", writes={'body': 'daily_notes.content'}),
                 {'id':nid,'org':seed.ORG,'input':iid,'child':child_id,'day':day,'status':status,'body':json.dumps(content),'teacher':note_teacher})
     else:
         from app.mock.records import Note

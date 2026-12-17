@@ -1,12 +1,14 @@
 """[TEST] 퇴소한 아이와 서비스를 그만둔 원의 삭제 범위를 확인해요."""
 
+from db.seeds.pii import seed_text
+
+
 import json
 from dataclasses import replace
 from uuid import uuid4
 
 import pytest
 from alembic import command
-from db.seeds.pii import seed_text
 from sqlalchemy import text
 
 from app.core.field_crypto import encrypt
@@ -166,8 +168,10 @@ def agent_records(c, old):
         (:org,:linked,:req,1,2,:classroom,NULL,'reply','reply_draft','reply',NULL,NULL),
         (:org,:batch,:input,1,1,:classroom,:child,'note','daily_note','draft',NULL,:note)
     """), key)
-    c.execute(text("""INSERT INTO event_checks(org_id,dispatch_id,classroom_id,event_key,facts,conflicts,source_version)
-        VALUES (:org,:event_work,:classroom,'trip','[]','[]',1)"""), key)
+    from app.core.field_crypto import blind_index
+    key.update(event="trip", event_index=blind_index("trip", field="event_checks.event_key", normalize=lambda v:v))
+    c.execute(seed_text(c, """INSERT INTO event_checks(org_id,dispatch_id,classroom_id,event_key,event_key_index,facts,conflicts,source_version)
+        VALUES (:org,:event_work,:classroom,:event,:event_index,CAST(:_pii_facts AS jsonb),CAST(:_pii_conflicts AS jsonb),1)""", writes={"event": 'event_checks.event_key', '_pii_facts': 'event_checks.facts', '_pii_conflicts': 'event_checks.conflicts'}, defaults={'_pii_facts': '[]', '_pii_conflicts': '[]'}), key)
     return key
 
 
@@ -254,7 +258,7 @@ def test_purge_one_of_two_children(files, seeded_db, capsys, alembic_config):
                          {"id": last}).one() == ([], None)
         remaining = json.loads(old["memos"])[1:]
         assert c.scalar(text("SELECT candidates FROM class_photo_faces WHERE id=:id"), {"id": face}) == remaining
-        assert c.execute(text("SELECT child_memos,activity_items FROM daily_note_inputs WHERE id=:input"),
+        assert c.execute(seed_text(c, "SELECT child_memos,activity_items FROM daily_note_inputs WHERE id=:input", reads=('daily_note_inputs.child_memos', 'daily_note_inputs.activity_items')),
                          old).one() == (remaining, json.loads(old["items"]))
         assert purge_withdrawn.plan(c, keep["child"]) == plan
         for table in ("daily_notes", "requests", "request_messages", "cards", "approvals", "card_evidence",
@@ -415,7 +419,7 @@ def test_withdrawn_class_photos(files, seeded_db, legacy):
         assert after_restore.apply(c, data)["withdrawn_children"] == 1
         assert not c.scalar(text("SELECT id FROM class_photo_faces WHERE child_id=:child"), old)
         items = [{"cover_photo_id": str(photos["cover.jpg"]), "photo_ids": [str(photos["activity.jpg"])]}]
-        c.execute(text("UPDATE daily_note_inputs SET activity_items=CAST(:items AS jsonb) WHERE id=:input"),
+        c.execute(seed_text(c, "UPDATE daily_note_inputs SET activity_items=CAST(:items AS jsonb) WHERE id=:input", writes={"items": 'daily_note_inputs.activity_items'}),
                   dict(old, items=json.dumps(items)))
         c.execute(text("UPDATE class_photo_faces SET child_id=:child WHERE photo_id=:id"), dict(keep, id=photos["retag.jpg"]))
         c.execute(text("UPDATE children SET withdrawn_at=now()-interval '364 days' WHERE id=:child"), old)

@@ -39,7 +39,7 @@ def inputs(mode):
     if mode == "mock":
         return [{**entry.__dict__} for entry in store.state().note_inputs.values()]
     with transaction() as connection:
-        return [dict(r) for r in connection.execute(seed_text(connection, "SELECT * FROM daily_note_inputs", reads=('daily_note_inputs.activities', 'daily_note_inputs.supplies'))).mappings()]
+        return [dict(r) for r in connection.execute(seed_text(connection, "SELECT * FROM daily_note_inputs", reads=('daily_note_inputs.activities', 'daily_note_inputs.supplies', 'daily_note_inputs.activity_items', 'daily_note_inputs.child_memos'))).mappings()]
 
 
 def photo(mode, *, classroom_id=seed.CLASS_STAR, org_id=seed.ORG, taken_on=None, status="ready"):
@@ -54,7 +54,7 @@ def photo(mode, *, classroom_id=seed.CLASS_STAR, org_id=seed.ORG, taken_on=None,
                 INSERT INTO class_photos
                     (id,org_id,classroom_id,taken_on,status,uploaded_by,storage_path,media_type,size_bytes,sha256)
                 VALUES (:id,:org_id,:classroom_id,:taken_on,:status,:uploaded_by,:path,'image/jpeg',1,:sha)
-            """), {**row, "path": f"[TEST]/{row['id']}.jpg", "sha": "0" * 64})
+            """), {**row, "path": f"[TEST]/{row["id"]}.jpg", "sha": "0" * 64})
     return str(row["id"])
 
 

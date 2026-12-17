@@ -1,5 +1,8 @@
 """요청 처리의 모델 호출이 요청 행 잠금 밖에서 돌고, 3분을 넘기면 초안 없는 카드로 넘기는지 실제 DB에서 확인한다."""
 
+from db.seeds.pii import seed_text
+
+
 import threading
 from concurrent.futures import ThreadPoolExecutor
 from uuid import uuid4
@@ -9,7 +12,7 @@ from datetime import datetime, timedelta
 import anyio
 
 import pytest
-from db.seeds.pii import fixture_chunk, seed_text
+from db.seeds.pii import fixture_chunk
 from sqlalchemy import text
 from sqlalchemy.exc import OperationalError
 
@@ -64,7 +67,7 @@ def submit(db_client, trace_id=None):
 
 def cards_of(seeded_db, request_id):
     with seeded_db.connect() as connection:
-        return connection.execute(text("SELECT * FROM cards WHERE request_id=:id ORDER BY created_at,id"),
+        return connection.execute(seed_text(connection, "SELECT * FROM cards WHERE request_id=:id ORDER BY created_at,id", reads=('cards.check_result', 'cards.draft')),
                                   {"id": request_id}).mappings().all()
 
 
@@ -78,7 +81,7 @@ def handoff_reasons(seeded_db, request_id):
 def request_snapshot(seeded_db, request_id):
     with seeded_db.connect() as connection:
         return {
-            "cards": connection.execute(text("SELECT id,status,version,draft,check_result FROM cards WHERE request_id=:id ORDER BY id"),
+            "cards": connection.execute(seed_text(connection, "SELECT id,status,version,draft,check_result FROM cards WHERE request_id=:id ORDER BY id", reads=('cards.draft', 'cards.check_result')),
                                         {"id": request_id}).mappings().all(),
             "status": connection.scalar(text("SELECT status FROM requests WHERE id=:id"), {"id": request_id}),
             "evidence": connection.execute(seed_text(connection, """

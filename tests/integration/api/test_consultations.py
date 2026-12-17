@@ -684,7 +684,7 @@ def test_unassigned_consultation_notifies_director_allows_choices_and_recovers_o
     assert detail(client, director, cid)["card"]["status"] == "unassigned"
     if consultation_backend == "db" and has_candidates:
         with transaction() as connection:
-            req = dict(connection.execute(seed_text(connection, "SELECT * FROM requests WHERE id=:id", reads=('requests.title', 'requests.body')), {"id": rid}).mappings().one())
+            req = dict(connection.execute(seed_text(connection, "SELECT * FROM requests WHERE id=:id", reads=('requests.title', 'requests.body', 'requests.care_detail')), {"id": rid}).mappings().one())
             propose_slots(connection, req, {"id": cid}, seed.TEACHER)
     elif not has_candidates:
         if consultation_backend == "mock":
@@ -721,7 +721,7 @@ def test_active_time_rule_limits_candidates_in_both_backends(client, parent, tea
         with transaction() as connection:
             for code, status, rule in rules:
                 connection.execute(seed_text(connection, """INSERT INTO memory_rules (org_id,owner_id,reason_code,rule_text,rule_json,status)
-                    VALUES (:org,:owner,:code,:_pii_rule_text,CAST(:rule AS jsonb),:status)""", writes={'_pii_rule_text': 'memory_rules.rule_text'}, defaults={'_pii_rule_text': '[TEST] 시간 규칙'}),
+                    VALUES (:org,:owner,:code,:_pii_rule_text,CAST(:rule AS jsonb),:status)""", writes={'_pii_rule_text': 'memory_rules.rule_text', "rule": 'memory_rules.rule_json'}, defaults={'_pii_rule_text': "[TEST] 시간 규칙"}),
                     {"org": seed.ORG, "owner": seed.TEACHER, "code": code, "rule": json.dumps(rule), "status": status})
     else:
         from app.mock.records import Rule
@@ -761,7 +761,7 @@ def audio_saved(ctx):
     if ctx.engine is None:
         return store.state().consultation_notes[ctx.bid].copy()
     with ctx.engine.connect() as c:
-        return dict(c.execute(seed_text(c, "SELECT * FROM consultation_notes WHERE booking_id=:id", reads=('consultation_notes.failure_reason',)),
+        return dict(c.execute(seed_text(c, "SELECT * FROM consultation_notes WHERE booking_id=:id", reads=('consultation_notes.failure_reason', 'consultation_notes.ai_original', 'consultation_notes.content')),
                               {"id": ctx.bid}).mappings().one())
 
 

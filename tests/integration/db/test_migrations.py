@@ -1,5 +1,8 @@
 """마이그레이션 head 카탈로그·설계 DDL 대조·up/down/up·시드·트랜잭션."""
 
+from db.seeds.pii import seed_text
+
+
 import json
 import os
 from pathlib import Path
@@ -12,11 +15,10 @@ from uuid import uuid4
 import pytest
 from alembic import command
 from argon2 import PasswordHasher
-from db.seeds.pii import seed_text
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 
-from app.core.pii_fields import read_row, write_row
+from app.core.pii_fields import read_row, codec_row, write_row
 from app.core.field_crypto import encrypt
 from app.core import db
 from app.core.schedule import KST
@@ -26,9 +28,9 @@ from db.seeds.demo import seed_demo
 ROOT = Path(__file__).resolve().parents[3]
 CATALOG_0037 = {"tables": 61, "views": 2, "triggers": 2, "foreign_keys": 137, "columns": 582}
 CATALOG_0038 = CATALOG_0037 | {"foreign_keys": 138, "columns": 583}
-HEAD_REVISION = "0053"
+HEAD_REVISION = "0054"
 # 0044: 정정 후보 1표·5열·2FK, 0039: 기록 4표·58열·8FK, 0046: 2열·1FK.
-HEAD_CATALOG = CATALOG_0038 | {"tables": 66, "triggers": 4, "foreign_keys": 149, "columns": 652}
+HEAD_CATALOG = CATALOG_0038 | {"tables": 66, "triggers": 4, "foreign_keys": 149, "columns": 653}
 
 
 def catalog(connection):
@@ -167,7 +169,7 @@ def test_note_activity_0033_backfill_constraints_and_round_trip(seeded_db, alemb
         before = dict(connection.execute(seed_text(connection, """
             INSERT INTO daily_note_inputs (org_id,classroom_id,author_id,note_date,activities,supplies)
             VALUES (:org,:class,:teacher,'2026-11-20',:_pii_activities,:_pii_supplies) RETURNING *
-        """, reads=('daily_note_inputs.activities', 'daily_note_inputs.supplies'), writes={'_pii_activities': 'daily_note_inputs.activities', '_pii_supplies': 'daily_note_inputs.supplies'}, defaults={'_pii_activities': '[TEST] 기존 활동', '_pii_supplies': '[TEST] 준비물'}), {"org": seed.ORG, "class": seed.CLASS_STAR, "teacher": seed.TEACHER}).mappings().one())
+        """, reads=('daily_note_inputs.activities', 'daily_note_inputs.supplies', 'daily_note_inputs.activity_items', 'daily_note_inputs.child_memos'), writes={'_pii_activities': 'daily_note_inputs.activities', '_pii_supplies': 'daily_note_inputs.supplies'}, defaults={'_pii_activities': '[TEST] 기존 활동', '_pii_supplies': '[TEST] 준비물'}), {"org": seed.ORG, "class": seed.CLASS_STAR, "teacher": seed.TEACHER}).mappings().one())
         old_event = connection.scalar(text("""
             INSERT INTO events(org_id,actor_type,action) VALUES (:org,'system','created') RETURNING id
         """), {"org": seed.ORG})
@@ -176,25 +178,25 @@ def test_note_activity_0033_backfill_constraints_and_round_trip(seeded_db, alemb
     items = [{"title": "[TEST] 놀이", "text": "[TEST] 활동 글", "sources": ["teacher"], "confirmed": True}]
     with seeded_db.begin() as connection:
         assert dict(catalog(connection)) == HEAD_CATALOG
-        assert dict(connection.execute(seed_text(connection, "SELECT * FROM daily_note_inputs WHERE id=:id", reads=('daily_note_inputs.activities', 'daily_note_inputs.supplies')),
+        assert dict(connection.execute(seed_text(connection, "SELECT * FROM daily_note_inputs WHERE id=:id", reads=('daily_note_inputs.activities', 'daily_note_inputs.supplies', 'daily_note_inputs.activity_items', 'daily_note_inputs.child_memos')),
                                        {"id": before["id"]}).mappings().one()) == {**before, "activity_items": []}
         for value in ([], items):
-            saved = connection.scalar(text("""
+            saved = connection.scalar(seed_text(connection, """
                 UPDATE daily_note_inputs SET activity_items=CAST(:value AS jsonb)
                 WHERE id=:id RETURNING activity_items
-            """), {"id": before["id"], "value": json.dumps(value, ensure_ascii=False)})
+            """, reads=('daily_note_inputs.activity_items',), writes={"value": 'daily_note_inputs.activity_items'}), {"id": before["id"], "value": json.dumps(value, ensure_ascii=False)})
             assert saved == value
         for invalid in (None, "null", "{}", '"[TEST] 글"', "1", "true"):
             with pytest.raises(IntegrityError) as error, connection.begin_nested():
-                connection.execute(text("UPDATE daily_note_inputs SET activity_items=CAST(:value AS jsonb) WHERE id=:id"),
+                connection.execute(seed_text(connection, "UPDATE daily_note_inputs SET activity_items=CAST(:value AS jsonb) WHERE id=:id", writes={"value": 'daily_note_inputs.activity_items'}),
                                    {"id": before["id"], "value": invalid})
             assert error.value.orig.sqlstate == ("23502" if invalid is None else "23514")
             if invalid is not None:
                 assert error.value.orig.diag.constraint_name == "daily_note_inputs_activity_items_array"
-        assert connection.scalar(text("""
+        assert connection.scalar(seed_text(connection, """
             INSERT INTO daily_note_inputs (org_id,classroom_id,author_id,note_date)
             VALUES (:org,:class,:teacher,'2026-11-21') RETURNING activity_items
-        """), {"org": seed.ORG, "class": seed.CLASS_STAR, "teacher": seed.TEACHER}) == []
+        """, reads=('daily_note_inputs.activity_items',)), {"org": seed.ORG, "class": seed.CLASS_STAR, "teacher": seed.TEACHER}) == []
         connection.execute(text("""
             INSERT INTO events(org_id,actor_type,action)
             VALUES (:org,'system','note_activities_suggested')
@@ -204,7 +206,7 @@ def test_note_activity_0033_backfill_constraints_and_round_trip(seeded_db, alemb
     seeded_db.dispose()
     assert schema_dump() == before_dump
     with seeded_db.begin() as connection:
-        assert dict(connection.execute(seed_text(connection, "SELECT * FROM daily_note_inputs WHERE id=:id", reads=('daily_note_inputs.activities', 'daily_note_inputs.supplies')),
+        assert dict(connection.execute(seed_text(connection, "SELECT * FROM daily_note_inputs WHERE id=:id", reads=('daily_note_inputs.activities', 'daily_note_inputs.supplies', 'daily_note_inputs.activity_items', 'daily_note_inputs.child_memos')),
                                        {"id": before["id"]}).mappings().one()) == before
         assert connection.scalar(text("SELECT count(*) FROM events WHERE id=:id"), {"id": old_event}) == 1
         assert connection.scalar(text("SELECT count(*) FROM events WHERE action='note_activities_suggested'")) == 0
@@ -214,7 +216,7 @@ def test_note_activity_0033_backfill_constraints_and_round_trip(seeded_db, alemb
     command.upgrade(alembic_config, "head")
     with seeded_db.connect() as connection:
         assert dict(catalog(connection)) == HEAD_CATALOG
-        assert connection.scalar(text("SELECT activity_items FROM daily_note_inputs WHERE id=:id"),
+        assert connection.scalar(seed_text(connection, "SELECT activity_items FROM daily_note_inputs WHERE id=:id", reads=('daily_note_inputs.activity_items',)),
                                  {"id": before["id"]}) == []
 
 
@@ -227,49 +229,49 @@ def test_child_memos_backfill_constraints_and_revision_round_trip(db_engine, ale
             INSERT INTO daily_note_inputs (org_id, classroom_id, author_id, note_date, activities, supplies)
             VALUES (:org, :classroom, :author, '2026-11-20', :_pii_activities, :_pii_supplies)
             RETURNING *
-        """, reads=('daily_note_inputs.activities', 'daily_note_inputs.supplies'), writes={'_pii_activities': 'daily_note_inputs.activities', '_pii_supplies': 'daily_note_inputs.supplies'}, defaults={'_pii_activities': '[TEST] 블록 놀이', '_pii_supplies': '[TEST] 수건'}), {"org": seed.ORG, "classroom": seed.CLASS_STAR, "author": seed.TEACHER}).mappings().one())
+        """, reads=('daily_note_inputs.activities', 'daily_note_inputs.supplies', 'daily_note_inputs.activity_items', 'daily_note_inputs.child_memos'), writes={'_pii_activities': 'daily_note_inputs.activities', '_pii_supplies': 'daily_note_inputs.supplies'}, defaults={'_pii_activities': '[TEST] 블록 놀이', '_pii_supplies': '[TEST] 수건'}), {"org": seed.ORG, "classroom": seed.CLASS_STAR, "author": seed.TEACHER}).mappings().one())
     v1_dump = schema_dump()
 
     command.upgrade(alembic_config, "head")
     with db_engine.begin() as connection:
-        assert dict(connection.execute(seed_text(connection, "SELECT * FROM daily_note_inputs WHERE id=:id", reads=('daily_note_inputs.activities', 'daily_note_inputs.supplies')),
+        assert dict(connection.execute(seed_text(connection, "SELECT * FROM daily_note_inputs WHERE id=:id", reads=('daily_note_inputs.activities', 'daily_note_inputs.supplies', 'daily_note_inputs.activity_items', 'daily_note_inputs.child_memos')),
                                        {"id": before["id"]}).mappings().one()) == {**before, "child_memos": [], "activity_items": []}
         memos = [{"child_id": str(seed.CHILD), "memo": "  블록으로 높은 탑을 쌓음\n함께 놀이  "}]
         for value in ([], memos):
-            saved = connection.scalar(text("""
+            saved = connection.scalar(seed_text(connection, """
                 UPDATE daily_note_inputs SET child_memos=CAST(:value AS jsonb)
                 WHERE id=:id RETURNING child_memos
-            """), {"id": before["id"], "value": json.dumps(value, ensure_ascii=False)})
+            """, reads=('daily_note_inputs.child_memos',), writes={"value": 'daily_note_inputs.child_memos'}), {"id": before["id"], "value": json.dumps(value, ensure_ascii=False)})
             assert saved == value
         # SQL NULL과 JSON null·객체·문자열·숫자·불리언을 각각 거부한다.
         for invalid in (None, "null", "{}", '"메모"', "1", "true"):
             with pytest.raises(IntegrityError) as error, connection.begin_nested():
-                connection.execute(text("UPDATE daily_note_inputs SET child_memos=CAST(:value AS jsonb) WHERE id=:id"),
+                connection.execute(seed_text(connection, "UPDATE daily_note_inputs SET child_memos=CAST(:value AS jsonb) WHERE id=:id", writes={"value": 'daily_note_inputs.child_memos'}),
                                    {"id": before["id"], "value": invalid})
             assert error.value.orig.sqlstate == ("23502" if invalid is None else "23514")
             if invalid is not None:
                 assert error.value.orig.diag.constraint_name == "daily_note_inputs_child_memos_array"
-        assert connection.scalar(text("SELECT child_memos FROM daily_note_inputs WHERE id=:id"),
+        assert connection.scalar(seed_text(connection, "SELECT child_memos FROM daily_note_inputs WHERE id=:id", reads=('daily_note_inputs.child_memos',)),
                                  {"id": before["id"]}) == memos
         # 새 입력도 생략하면 빈 배열을 받는다.
-        assert connection.scalar(text("""
+        assert connection.scalar(seed_text(connection, """
             INSERT INTO daily_note_inputs (org_id, classroom_id, author_id, note_date)
             VALUES (:org, :classroom, :author, '2026-11-21') RETURNING child_memos
-        """), {"org": seed.ORG, "classroom": seed.CLASS_STAR, "author": seed.TEACHER}) == []
+        """, reads=('daily_note_inputs.child_memos',)), {"org": seed.ORG, "classroom": seed.CLASS_STAR, "author": seed.TEACHER}) == []
 
     command.downgrade(alembic_config, "0001")
     assert schema_dump() == v1_dump
     with db_engine.connect() as connection:
         assert dict(catalog(connection)) == {"tables": 27, "views": 2, "triggers": 2, "foreign_keys": 57, "columns": 266}
         assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0001"
-        assert dict(connection.execute(seed_text(connection, "SELECT * FROM daily_note_inputs WHERE id=:id", reads=('daily_note_inputs.activities', 'daily_note_inputs.supplies')),
+        assert dict(connection.execute(seed_text(connection, "SELECT * FROM daily_note_inputs WHERE id=:id", reads=('daily_note_inputs.activities', 'daily_note_inputs.supplies', 'daily_note_inputs.activity_items', 'daily_note_inputs.child_memos')),
                                        {"id": before["id"]}).mappings().one()) == before
 
     command.upgrade(alembic_config, "head")
     with db_engine.begin() as connection:
         assert dict(catalog(connection)) == HEAD_CATALOG
         assert connection.scalar(text("SELECT version_num FROM alembic_version")) == HEAD_REVISION
-        assert dict(connection.execute(seed_text(connection, "SELECT * FROM daily_note_inputs WHERE id=:id", reads=('daily_note_inputs.activities', 'daily_note_inputs.supplies')),
+        assert dict(connection.execute(seed_text(connection, "SELECT * FROM daily_note_inputs WHERE id=:id", reads=('daily_note_inputs.activities', 'daily_note_inputs.supplies', 'daily_note_inputs.activity_items', 'daily_note_inputs.child_memos')),
                                        {"id": before["id"]}).mappings().one()) == {**before, "child_memos": [], "activity_items": []}
         connection.execute(text("DELETE FROM daily_note_inputs"))
 
@@ -284,7 +286,7 @@ def test_requeue_action_upgrade_downgrade_preserves_requests_and_old_events(seed
             INSERT INTO events(org_id,request_id,actor_type,action)
             VALUES (:org,:request,'system','agent_requeued')
         """), {"org": seed.ORG, "request": seed.REQUEST_COUGH})
-        request_before = request_snapshot(connection.execute(seed_text(connection, "SELECT * FROM requests WHERE id=:id", reads=('requests.title', 'requests.body')),
+        request_before = request_snapshot(connection.execute(seed_text(connection, "SELECT * FROM requests WHERE id=:id", reads=('requests.title', 'requests.body', 'requests.care_detail')),
                                                  {"id": seed.REQUEST_COUGH}).mappings().one())
     command.downgrade(alembic_config, "0005")
     # 없어진 칸을 포함하는 SELECT * 준비 구문이 풀 연결에 남지 않게 해요.
@@ -295,7 +297,7 @@ def test_requeue_action_upgrade_downgrade_preserves_requests_and_old_events(seed
     with seeded_db.begin() as connection:
         assert connection.scalar(text("SELECT count(*) FROM events WHERE id=:id"), {"id": original}) == 1
         assert connection.scalar(text("SELECT count(*) FROM events WHERE action='agent_requeued'")) == 0
-        assert request_snapshot(connection.execute(seed_text(connection, "SELECT * FROM requests WHERE id=:id", reads=('requests.title', 'requests.body')),
+        assert request_snapshot(connection.execute(seed_text(connection, "SELECT * FROM requests WHERE id=:id", reads=('requests.title', 'requests.body', 'requests.care_detail')),
                                        {"id": seed.REQUEST_COUGH}).mappings().one()) == request_before
         with pytest.raises(IntegrityError) as error, connection.begin_nested():
             connection.execute(text("INSERT INTO events(org_id,actor_type,action) VALUES (:org,'system','agent_requeued')"),
@@ -354,9 +356,9 @@ def test_0012_care_backfill_and_downgrade_remove_only_new_events_and_notificatio
                    "daily_note_corrected", "slot_conflict_reproposed", "report_acknowledged")
     new_kinds = ("parent_message", "reassigned", "consultation_booked", "note_corrected", "cancelled", "care_rejected")
     with seeded_db.begin() as connection:
-        assert dict(connection.execute(text("SELECT id,care_detail FROM requests WHERE id=ANY(:ids)"),
+        assert dict(connection.execute(seed_text(connection, "SELECT id,care_detail FROM requests WHERE id=ANY(:ids)", reads=('requests.care_detail',)),
                                        {"ids": list(requests)}).all()) == requests
-        assert connection.scalar(text("SELECT care_detail FROM requests WHERE id=:id"), {"id": no_receipt}) == {}
+        assert connection.scalar(seed_text(connection, "SELECT care_detail FROM requests WHERE id=:id", reads=('requests.care_detail',)), {"id": no_receipt}) == {}
         for event_id, before in receipts.items():
             after = dict(connection.execute(text("SELECT * FROM events WHERE id=:id"), {"id": event_id}).mappings().one())
             fields = requests[before["request_id"]]
@@ -438,15 +440,15 @@ def test_consultation_report_acknowledge_downgrade_removes_only_new_decisions(se
         row = dict(connection.execute(seed_text(connection, """
             INSERT INTO approvals (org_id,card_id,card_version,decided_by,decision)
             VALUES (:org,:card,1,:director,'acknowledge') RETURNING *
-        """, reads=('approvals.reason_text',)), {"org": seed.ORG, "card": cid, "director": seed.DIRECTOR}).mappings().one())
+        """, reads=('approvals.reason_text', 'approvals.edited_content')), {"org": seed.ORG, "card": cid, "director": seed.DIRECTOR}).mappings().one())
         old = dict(connection.execute(seed_text(connection, """
             INSERT INTO approvals (org_id,card_id,card_version,decided_by,decision,reason_text)
             VALUES (:org,:card,2,:director,'hold',:_pii_reason_text) RETURNING *
-        """, reads=('approvals.reason_text',), writes={'_pii_reason_text': 'approvals.reason_text'}, defaults={'_pii_reason_text': '[TEST] 이전 보류 결정'}), {"org": seed.ORG, "card": cid, "director": seed.DIRECTOR}).mappings().one())
+        """, reads=('approvals.reason_text', 'approvals.edited_content'), writes={'_pii_reason_text': 'approvals.reason_text'}, defaults={'_pii_reason_text': '[TEST] 이전 보류 결정'}), {"org": seed.ORG, "card": cid, "director": seed.DIRECTOR}).mappings().one())
     command.downgrade(alembic_config, "0013")
     with seeded_db.begin() as connection:
         assert connection.scalar(text("SELECT count(*) FROM approvals WHERE decision='acknowledge'")) == 0
-        assert dict(connection.execute(seed_text(connection, "SELECT * FROM approvals WHERE id=:id", reads=('approvals.reason_text',)),
+        assert dict(connection.execute(seed_text(connection, "SELECT * FROM approvals WHERE id=:id", reads=('approvals.reason_text', 'approvals.edited_content')),
                                        {"id": old["id"]}).mappings().one()) == old
         assert connection.scalar(text("SELECT convalidated FROM pg_constraint WHERE conname='approvals_decision_check'")) is True
         with pytest.raises(IntegrityError) as error, connection.begin_nested():
@@ -456,7 +458,7 @@ def test_consultation_report_acknowledge_downgrade_removes_only_new_decisions(se
     command.upgrade(alembic_config, "head")
     with seeded_db.begin() as connection:
         assert connection.scalar(text("SELECT count(*) FROM approvals WHERE id=:id"), {"id": row["id"]}) == 0
-        assert dict(connection.execute(seed_text(connection, "SELECT * FROM approvals WHERE id=:id", reads=('approvals.reason_text',)),
+        assert dict(connection.execute(seed_text(connection, "SELECT * FROM approvals WHERE id=:id", reads=('approvals.reason_text', 'approvals.edited_content')),
                                        {"id": old["id"]}).mappings().one()) == old
         assert connection.scalar(text("SELECT convalidated FROM pg_constraint WHERE conname='approvals_decision_check'")) is True
         connection.execute(text("DELETE FROM approvals WHERE id=:id"), {"id": row["id"]})
@@ -474,14 +476,14 @@ def test_note_original_backfill_and_event_fk_revision_round_trip(db_engine, alem
             INSERT INTO daily_note_inputs (org_id,classroom_id,author_id,note_date)
             VALUES (:org,:class,:author,'2026-11-20') RETURNING id
         """), {"org": seed.ORG, "class": seed.CLASS_STAR, "author": seed.TEACHER})
-        note_id = connection.scalar(text("""
+        note_id = connection.scalar(seed_text(connection, """
             INSERT INTO daily_notes (org_id,input_id,child_id,note_date,content)
-            VALUES (:org,:input,:child,'2026-11-20','{"items": []}') RETURNING id
-        """), {"org": seed.ORG, "input": input_id, "child": seed.CHILD})
+            VALUES (:org,:input,:child,'2026-11-20',CAST(:_pii_content AS jsonb)) RETURNING id
+        """, writes={'_pii_content': 'daily_notes.content'}, defaults={'_pii_content': '{"items": []}'}), {"org": seed.ORG, "input": input_id, "child": seed.CHILD})
     old_dump = schema_dump()
     command.upgrade(alembic_config, "head")
     with db_engine.begin() as connection:
-        assert connection.scalar(text("SELECT ai_original FROM daily_notes WHERE id=:id"), {"id": note_id}) == {"items": []}
+        assert connection.scalar(seed_text(connection, "SELECT ai_original FROM daily_notes WHERE id=:id", reads=('daily_notes.ai_original',)), {"id": note_id}) == {"items": []}
         other_org = connection.scalar(text("INSERT INTO organizations (name) VALUES ('[TEST] 다른 기관') RETURNING id"))
         for action in ("daily_note_drafted", "daily_note_edited", "daily_note_confirmed", "daily_note_sent"):
             connection.execute(text("""
@@ -502,7 +504,7 @@ def test_note_original_backfill_and_event_fk_revision_round_trip(db_engine, alem
     command.upgrade(alembic_config, "head")
     with db_engine.connect() as connection:
         assert dict(catalog(connection)) == HEAD_CATALOG
-        assert connection.scalar(text("SELECT ai_original FROM daily_notes WHERE id=:id"), {"id": note_id}) == {"items": []}
+        assert connection.scalar(seed_text(connection, "SELECT ai_original FROM daily_notes WHERE id=:id", reads=('daily_notes.ai_original',)), {"id": note_id}) == {"items": []}
 
 
 def test_0015_note_correction_backfill_constraints_and_round_trip(seeded_db, alembic_config):
@@ -512,16 +514,16 @@ def test_0015_note_correction_backfill_constraints_and_round_trip(seeded_db, ale
             INSERT INTO daily_note_inputs (org_id,classroom_id,author_id,note_date)
             VALUES (:org,:class,:author,'2026-11-20') RETURNING id
         """), {"org": seed.ORG, "class": seed.CLASS_STAR, "author": seed.TEACHER})
-        before = dict(connection.execute(text("""
+        before = dict(connection.execute(seed_text(connection, """
             INSERT INTO daily_notes (org_id,input_id,child_id,note_date,status,content,ai_original,
                                      confirmed_by,confirmed_at,sent_at)
-            VALUES (:org,:input,:child,'2026-11-20','sent','{"items": []}','{"items": []}',:teacher,now(),now())
+            VALUES (:org,:input,:child,'2026-11-20','sent',CAST(:_pii_content AS jsonb),CAST(:_pii_ai_original AS jsonb),:teacher,now(),now())
             RETURNING *
-        """), {"org": seed.ORG, "input": input_id, "child": seed.CHILD, "teacher": seed.TEACHER}).mappings().one())
+        """, reads=('daily_notes.ai_original', 'daily_notes.content', 'daily_notes.open_checks'), writes={'_pii_content': 'daily_notes.content', '_pii_ai_original': 'daily_notes.ai_original'}, defaults={'_pii_content': '{"items": []}', '_pii_ai_original': '{"items": []}'}), {"org": seed.ORG, "input": input_id, "child": seed.CHILD, "teacher": seed.TEACHER}).mappings().one())
     old_dump = schema_dump()
     command.upgrade(alembic_config, "head")
     with seeded_db.begin() as connection:
-        assert dict(connection.execute(text("SELECT * FROM daily_notes WHERE id=:id"),
+        assert dict(connection.execute(seed_text(connection, "SELECT * FROM daily_notes WHERE id=:id", reads=('daily_notes.ai_original', 'daily_notes.content', 'daily_notes.open_checks')),
                                        {"id": before["id"]}).mappings().one()) == {
             **before, "version": 1, "corrected_at": None, "supplies_checked_at": None}
         for value, state in ((0, "23514"), (None, "23502")):
@@ -540,7 +542,7 @@ def test_0015_note_correction_backfill_constraints_and_round_trip(seeded_db, ale
     command.downgrade(alembic_config, "0014")
     assert schema_dump() == old_dump
     with seeded_db.connect() as connection:
-        assert dict(connection.execute(text("SELECT * FROM daily_notes WHERE id=:id"),
+        assert dict(connection.execute(seed_text(connection, "SELECT * FROM daily_notes WHERE id=:id", reads=('daily_notes.ai_original', 'daily_notes.content', 'daily_notes.open_checks')),
                                        {"id": before["id"]}).mappings().one()) == before
         assert dict(connection.execute(text("SELECT * FROM events WHERE id=:id"), {"id": event_id}).mappings().one()) == event
     command.upgrade(alembic_config, "head")
@@ -604,7 +606,7 @@ def test_seed_twice_keeps_same_rows_and_password_hash(db_engine, alembic_config)
         (child["id"], guardian, seed.GUARDIAN_RELATIONS.get((child["id"], guardian), "other"))
         for child in seed.CHILDREN for guardian in child["guardian_ids"]} | {
             (seed.NEIGHBORHOOD_CHILD, seed.NEIGHBORHOOD_PARENT, "other")}
-    requests = {row["id"]: read_row(row, "requests") for row in first["requests"]}
+    requests = {row["id"]: codec_row(row, "requests", decrypting=True) for row in first["requests"]}
     for expected in seed.DEMO_NOTE_REQUESTS:
         assert all(requests[expected["id"]][key] == value for key, value in expected.items())
         assert requests[expected["id"]]["org_id"] == seed.ORG
@@ -724,13 +726,13 @@ def test_0022_intent_round_trip_keeps_requests_and_checks_values(seeded_db, alem
         with pytest.raises(IntegrityError) as error, connection.begin_nested():
             connection.execute(text("UPDATE requests SET intent='[TEST] 모름' WHERE id=:id"), {"id": seed.REQUEST_COUGH})
         assert error.value.orig.diag.constraint_name == "requests_intent_check"
-        before = request_snapshot(connection.execute(seed_text(connection, "SELECT * FROM requests WHERE id=:id", reads=('requests.title', 'requests.body')),
+        before = request_snapshot(connection.execute(seed_text(connection, "SELECT * FROM requests WHERE id=:id", reads=('requests.title', 'requests.body', 'requests.care_detail')),
                                          {"id": seed.REQUEST_COUGH}).mappings().one())
     command.downgrade(alembic_config, "0021")
     seeded_db.dispose()  # 없어진 칸을 포함하는 SELECT * 준비 구문이 풀 연결에 남지 않게 해요.
     assert before.pop("intent") == "notice"
     with seeded_db.begin() as connection:
-        assert request_snapshot(connection.execute(seed_text(connection, "SELECT * FROM requests WHERE id=:id", reads=('requests.title', 'requests.body')),
+        assert request_snapshot(connection.execute(seed_text(connection, "SELECT * FROM requests WHERE id=:id", reads=('requests.title', 'requests.body', 'requests.care_detail')),
                                        {"id": seed.REQUEST_COUGH}).mappings().one()) == before
     command.upgrade(alembic_config, "head")
     seeded_db.dispose()
@@ -945,7 +947,7 @@ def test_0029_meetup_migration_downgrade_preserves_existing_rows_and_reseeds_tim
             connection.execute(seed_text(connection, "INSERT INTO notifications(org_id,recipient_id,kind,title,dedupe_key,subject_type,subject_id) "
                 "VALUES (:org,:user,:kind,:_pii_title,:kind,:subject,:id)", writes={'_pii_title': 'notifications.title'}, defaults={'_pii_title': '[TEST] 보존'}),
                 {"org": seed.ORG, "user": seed.PARENT, "kind": kind, "subject": subject, "id": uuid4()})
-        original = request_snapshot(connection.execute(seed_text(connection, "SELECT * FROM requests WHERE id=:id", reads=('requests.title', 'requests.body')),
+        original = request_snapshot(connection.execute(seed_text(connection, "SELECT * FROM requests WHERE id=:id", reads=('requests.title', 'requests.body', 'requests.care_detail')),
                                            {"id": seed.REQUEST_COUGH}).mappings().one())
         other = meetups.create(user, seed.CLASS_STAR, MeetupIn(title="[TEST] 다른 모임", place="[TEST] 가상 공원",
                                date_from=meetup_day(), date_to=meetup_day(13), duration_minutes=60, preference="weekday_evening"))
@@ -960,7 +962,7 @@ def test_0029_meetup_migration_downgrade_preserves_existing_rows_and_reseeds_tim
         assert tuple(connection.scalars(text("SELECT action FROM events WHERE id=ANY(:ids) ORDER BY id"),
                                        {"ids": event_ids})) == preserved
         assert connection.scalar(text("SELECT count(*) FROM notifications WHERE kind IN ('feed_comment','photo_face_candidate')")) == 2
-        assert request_snapshot(connection.execute(seed_text(connection, "SELECT * FROM requests WHERE id=:id", reads=('requests.title', 'requests.body')),
+        assert request_snapshot(connection.execute(seed_text(connection, "SELECT * FROM requests WHERE id=:id", reads=('requests.title', 'requests.body', 'requests.care_detail')),
                                        {"id": seed.REQUEST_COUGH}).mappings().one()) == original
     command.upgrade(alembic_config, "head")
     seeded_db.dispose()
@@ -974,10 +976,10 @@ def test_0029_meetup_migration_downgrade_preserves_existing_rows_and_reseeds_tim
 def test_0030_missed_migration_round_trip_preserves_feed_and_enforces_organization(seeded_db, alembic_config):
     with seeded_db.begin() as connection:
         original = [dict(p) for p in connection.execute(seed_text(connection, "SELECT * FROM feed_posts ORDER BY id", reads=('feed_posts.body',))).mappings()]
-        connection.execute(text("""
+        connection.execute(seed_text(connection, """
             INSERT INTO class_missed_reads(org_id,classroom_id,guardian_id,read_at,cache_key,summary)
-            VALUES (:org,:class,:user,clock_timestamp(),'[TEST] last','["[TEST] 하나","[TEST] 둘","[TEST] 셋"]')
-        """), {"org": seed.ORG, "class": seed.CLASS_STAR, "user": seed.PARENT})
+            VALUES (:org,:class,:user,clock_timestamp(),'[TEST] last',CAST(:_pii_summary AS jsonb))
+        """, writes={'_pii_summary': 'class_missed_reads.summary'}, defaults={'_pii_summary': '["[TEST] 하나", "[TEST] 둘", "[TEST] 셋"]'}), {"org": seed.ORG, "class": seed.CLASS_STAR, "user": seed.PARENT})
         foreign = connection.scalar(text("INSERT INTO organizations(name) VALUES ('[TEST] 다른 원') RETURNING id"))
         with pytest.raises(IntegrityError), connection.begin_nested():
             connection.execute(text("UPDATE class_missed_reads SET org_id=:org"), {"org": foreign})

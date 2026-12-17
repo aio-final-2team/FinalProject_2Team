@@ -1,5 +1,8 @@
 """결정의 원자성·DB 제약·받은함 뷰와 교직원 상세의 읽기 경계를 확인해요."""
 
+from db.seeds.pii import seed_text
+
+
 import json
 from datetime import datetime, timedelta
 from uuid import UUID, uuid4
@@ -226,7 +229,7 @@ def test_evidence_staleness_warnings_and_parent_sources(db_client, seeded_db):
             {"card": cid, "doc": seed.OLD_NOTICE},
         )
         connection.execute(
-            text("""UPDATE cards SET draft=CAST(:draft AS jsonb),check_result=NULL WHERE id=:id"""),
+            seed_text(connection, """UPDATE cards SET draft=CAST(:draft AS jsonb),check_result=NULL WHERE id=:id""", writes={"draft": 'cards.draft'}),
             {"id": cid, "draft": json.dumps({"text": "[TEST] 회신", "law_unchecked": True, "notify_failed": True})},
         )
     response = db_client.get(f"{BASE}/cards/{cid}", headers=auth(seed.TEACHER))

@@ -1,5 +1,8 @@
 """[TEST] 스케줄의 원문 대조, 정정 중복 방지와 담임 전용 기록."""
 
+from db.seeds.pii import seed_text
+
+
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from datetime import datetime
@@ -7,7 +10,6 @@ from types import SimpleNamespace
 from uuid import uuid5
 
 import pytest
-from db.seeds.pii import seed_text
 from sqlalchemy import text
 
 from agents import consultations as analysis
@@ -134,7 +136,7 @@ def run(engine, kind, source):
     assert result.cards and not result.reports and not result.holds
     with engine.begin() as conn:
         assert store.claim(conn, ORG, root, until) is None
-        return conn.execute(text("SELECT * FROM agent_reviews WHERE incident_id=:id"), dict(id=source)).mappings().one()
+        return conn.execute(seed_text(conn, "SELECT * FROM agent_reviews WHERE incident_id=:id", reads=('agent_reviews.payload',)), dict(id=source)).mappings().one()
 
 
 def test_private_preparation_only_for_booking_teacher(seeded_db, booked):
@@ -143,7 +145,7 @@ def test_private_preparation_only_for_booking_teacher(seeded_db, booked):
         conn.execute(seed_text(conn, """
             INSERT INTO daily_records(org_id,classroom_id,child_id,note_date,body,author_id)
             VALUES (:org,:room,:child,:day,:_pii_body,:author)
-        """, writes={'_pii_body': 'daily_records.body'}, defaults={'_pii_body': '[TEST] 비공개 관찰'}), dict(org=ORG, room=ROOM, child=seed.CHILD, day=TODAY, author=teacher.id))
+        """, writes={'_pii_body': 'daily_records.body'}, defaults={'_pii_body': "[TEST] 비공개 관찰"}), dict(org=ORG, room=ROOM, child=seed.CHILD, day=TODAY, author=teacher.id))
         assert preparation.enqueue(conn, ORG, bid) == preparation.enqueue(conn, ORG, bid)
         assert preparation.private_memo(conn, ORG, teacher, bid)["observations"] == ["[TEST] 비공개 관찰"]
         for user in (seed.DIRECTOR, seed.TEACHER_OTHER):

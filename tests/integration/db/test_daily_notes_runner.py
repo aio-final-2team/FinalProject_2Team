@@ -1,5 +1,7 @@
 """실제 DB에서 백그라운드 상태·writer 경계·원자적 저장을 검사한다."""
 
+from db.seeds.pii import fixture_json_rewrite, seed_text
+
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from datetime import UTC, datetime, time, timedelta
@@ -10,7 +12,6 @@ from threading import Event
 import pytest
 from fastapi import BackgroundTasks
 from fastapi.testclient import TestClient
-from db.seeds.pii import seed_text
 from sqlalchemy import text
 
 from app.core.auth import issue_token
@@ -60,7 +61,7 @@ def test_payload_care_pickup_time_is_exact_or_null_for_legacy(db_client, seeded_
         assert response.status_code == 202, response.text
         created.append(response.json()["request"]["id"])
     with seeded_db.begin() as connection:
-        connection.execute(text("UPDATE requests SET care_detail=care_detail-'pickup_time' WHERE id=:id"), {"id": created[1]})
+        fixture_json_rewrite(connection, 'requests.care_detail', 'id=:id', {"id": created[1]}, lambda value, values: {k:v for k,v in value.items() if k!="pickup_time"})
     with seeded_db.connect() as connection:
         payload = runner._payload(connection, {
             "id": uuid4(), "org_id": seed.ORG, "classroom_id": seed.CLASS_STAR, "author_id": seed.TEACHER,
@@ -333,7 +334,7 @@ def test_background_claims_running_and_deduplicates_concurrent_input(db_client, 
         try:
             assert started.wait(15)
             with seeded_db.connect() as connection:
-                entry = connection.execute(seed_text(connection, "SELECT * FROM daily_note_inputs", reads=('daily_note_inputs.activities', 'daily_note_inputs.supplies'))).mappings().one()
+                entry = connection.execute(seed_text(connection, "SELECT * FROM daily_note_inputs", reads=('daily_note_inputs.activities', 'daily_note_inputs.supplies', 'daily_note_inputs.activity_items', 'daily_note_inputs.child_memos'))).mappings().one()
                 assert entry["draft_status"] == "running"
                 assert connection.scalar(text("SELECT count(*) FROM daily_notes")) == 0
             duplicate = draft(db_client, teacher, activities="중복 입력")

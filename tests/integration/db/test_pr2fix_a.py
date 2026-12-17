@@ -1,7 +1,9 @@
 """[TEST] 상담·접수·카드의 시작 경로별 회귀 시험."""
 
-import pytest
 from db.seeds.pii import seed_text
+
+
+import pytest
 from sqlalchemy import text
 
 from app.mock import seed
@@ -20,8 +22,8 @@ def test_legacy_reassign_ignores_new_teacher_preferences(db_client, seeded_db):
         conn.execute(text("DELETE FROM staff_busy_blocks"))
         conn.execute(seed_text(conn, """
             INSERT INTO memory_rules (org_id,owner_id,reason_code,rule_text,rule_json,status)
-            VALUES (:org,:owner,'slot_unavailable',:_pii_rule_text,'{"after":"16:00"}','active')
-        """, writes={'_pii_rule_text': 'memory_rules.rule_text'}, defaults={'_pii_rule_text': '[TEST] 오후부터'}), dict(org=seed.ORG, owner=seed.TEACHER_OTHER))
+            VALUES (:org,:owner,'slot_unavailable',:_pii_rule_text,CAST(:_pii_rule_json AS jsonb),'active')
+        """, writes={'_pii_rule_text': 'memory_rules.rule_text', '_pii_rule_json': 'memory_rules.rule_json'}, defaults={'_pii_rule_text': '[TEST] 오후부터', '_pii_rule_json': '{"after": "16:00"}'}), dict(org=seed.ORG, owner=seed.TEACHER_OTHER))
     rid, cid, slot = prepare_chosen(db_client)
     reassign(db_client, cid)
     with seeded_db.connect() as conn:
@@ -38,10 +40,10 @@ def test_legacy_redraft_keeps_attempts_and_document_event(db_client, seeded_db):
     rid, cid = create(db_client, "inquiry")
     with seeded_db.begin() as conn:
         req = commands.get_request(conn, seed.ORG, rid)
-        card = conn.execute(text("""
-            UPDATE cards SET check_attempts=2,draft='{"previous_text":"[TEST] 이전","text":""}'
+        card = conn.execute(seed_text(conn, """
+            UPDATE cards SET check_attempts=2,draft=CAST(:_pii_draft AS jsonb)
             WHERE id=:cid RETURNING *
-        """), dict(cid=cid)).mappings().one()
+        """, reads=('cards.check_result', 'cards.draft'), writes={'_pii_draft': 'cards.draft'}, defaults={'_pii_draft': '{"previous_text": "[TEST] 이전", "text": ""}'}), dict(cid=cid)).mappings().one()
         result = dict(text="[TEST] 새 답", no_evidence=False, conflict=False, evidence=[])
         saved = reply_service.replace_reopened(conn, req, card, result)
         event = conn.execute(text("""

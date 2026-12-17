@@ -1,9 +1,11 @@
 """[TEST] 답변 근거와 돌봄 처리의 legacy·A 경계를 검증해요."""
 
+from db.seeds.pii import seed_text
+
+
 from datetime import datetime, timedelta
 
 import pytest
-from db.seeds.pii import seed_text
 from sqlalchemy import text
 
 from app.core.field_crypto import encrypt
@@ -28,8 +30,7 @@ def test_legacy_extra_message_keeps_extracted_relation(db_client, seeded_db):
 
     assert care_read.read_care(rid, Reader())
     with seeded_db.connect() as conn:
-        assert conn.scalar(text("SELECT care_detail->>'pickup_relation' FROM requests WHERE id=:id"),
-                           {"id": rid}) == "할머니"
+        assert conn.scalar(seed_text(conn, 'SELECT care_detail FROM requests WHERE id=:id', reads=('requests.care_detail',)), {"id": rid}).get("pickup_relation") == "할머니"
 
 
 def inquiry(**fields):
@@ -73,11 +74,11 @@ def add_note(conn, day):
         INSERT INTO daily_note_inputs(org_id,classroom_id,note_date,author_id)
         VALUES (:org,:room,:day,:teacher) RETURNING id
     """), args)
-    return conn.scalar(text("""
+    return conn.scalar(seed_text(conn, """
         INSERT INTO daily_notes(org_id,input_id,child_id,note_date,content,status,confirmed_by,confirmed_at,sent_at)
-        VALUES (:org,:batch,:child,:day,'{"items":[{"value":"가온과 놀았어요"}]}','sent',:teacher,now(),now())
+        VALUES (:org,:batch,:child,:day,CAST(:_pii_content AS jsonb),'sent',:teacher,now(),now())
         RETURNING id
-    """), dict(args, batch=batch))
+    """, writes={'_pii_content': 'daily_notes.content'}, defaults={'_pii_content': '{"items": [{"value": "가온과 놀았어요"}]}'}), dict(args, batch=batch))
 
 
 def test_legacy_transfer_keeps_previous_class_evidence(seeded_db):

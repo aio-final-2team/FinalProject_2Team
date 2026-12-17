@@ -1,5 +1,10 @@
 """[TEST] 감독 카드와 논리 검토를 격리 DB에서 함께 검증한다."""
 
+from db.seeds.pii import seed_text
+
+
+
+
 from dataclasses import replace
 from datetime import date
 from uuid import uuid4
@@ -7,7 +12,6 @@ from uuid import uuid4
 import pytest
 from alembic import command
 from alembic.config import Config
-from db.seeds.pii import seed_text
 from app.core.pii_fields import codec_row
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
@@ -60,7 +64,7 @@ def assign(conn, work="inquiry", source="request", key=None, child=seed.CHILD):
         key = conn.scalar(seed_text(conn, """
             INSERT INTO requests(org_id,classroom_id,child_id,requester_id,client_request_id,type,body)
             VALUES (:org,:room,:child,:parent,gen_random_uuid()::text,:work,:_pii_body) RETURNING id
-        """, writes={'_pii_body': 'requests.body'}, defaults={'_pii_body': '[TEST]'}), args)
+        """, writes={'_pii_body': 'requests.body'}, defaults={'_pii_body': "[TEST]"}), args)
     return conn.scalar(text("""
         INSERT INTO agent_dispatch(org_id,incident_id,input_version,seq,work_type,role,source_kind,source_id,
                                    classroom_id,teacher_id,child_id,trace_id)
@@ -120,8 +124,8 @@ def test_draft_and_ranked_evidence_rollback(conn):
 def test_human_edit_or_sent_holds_review_only(conn, status):
     item = assign(conn)
     cid = cards.save_card(conn, ORG, item, REPLY)
-    conn.execute(text("""UPDATE cards SET status=:status,version=2,draft='{"text":"[TEST] 교사"}'
-                         WHERE id=:id"""), dict(id=cid, status=status))
+    conn.execute(seed_text(conn, """UPDATE cards SET status=:status,version=2,draft=CAST(:_pii_draft AS jsonb)
+                         WHERE id=:id""", writes={'_pii_draft': 'cards.draft'}, defaults={'_pii_draft': '{"text": "[TEST] 교사"}'}), dict(id=cid, status=status))
     before = cards.get_card(conn, ORG, cid)
     cards.update_card(conn, ORG, cid, 2, {"draft": {}})
     cards.replace_evidence(conn, ORG, cid, [])
@@ -205,10 +209,7 @@ def test_batch_and_private_note(conn):
     with pytest.raises(ApiError):
         cards.save_review(conn, ORG, item, replace(draft, child_id=seed.CHILD_OTHER))
     seed_consultations(conn)
-    private = conn.scalar(text("""
-        INSERT INTO consultation_notes(org_id,booking_id,created_by,audio_path,status,content,ai_original)
-        SELECT org_id,id,teacher_id,'[TEST]','draft','{}','{}' FROM consultation_bookings WHERE id=:id RETURNING id
-    """), dict(id=seed.demo_id("9b1")))
+    private = conn.scalar(seed_text(conn, "\n        INSERT INTO consultation_notes(org_id,booking_id,created_by,audio_path,status,content,ai_original)\n        SELECT org_id,id,teacher_id,'[TEST]','draft',CAST(:_pii_content AS jsonb),CAST(:_pii_ai_original AS jsonb) FROM consultation_bookings WHERE id=:id RETURNING id\n    ", writes={'_pii_content': 'consultation_notes.content', '_pii_ai_original': 'consultation_notes.ai_original'}, defaults={'_pii_content': '{}', '_pii_ai_original': '{}'}), dict(id=seed.demo_id("9b1")))
     item = assign(conn, "consult_summary", "consultation_note", private)
     cards.save_review(conn, ORG, item, CardDraft("consult_summary", "summary", {"text": "private"},
                                                 consultation_note_id=private))

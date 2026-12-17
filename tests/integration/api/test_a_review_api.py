@@ -1,5 +1,8 @@
 """[TEST] 모의 저장소와 격리 DB에서 같은 교직원 검토 계약을 확인한다."""
 
+from db.seeds.pii import seed_text
+
+
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from datetime import datetime, timedelta
@@ -52,11 +55,7 @@ def prepare(work="photo", kind="needs_info", hold=None, room=seed.CLASS_STAR, so
         note = None
         if work == "consult_summary":
             seed_consultations(conn)
-            note = sid = conn.scalar(text("""
-                INSERT INTO consultation_notes(org_id,booking_id,created_by,audio_path,status,content,ai_original)
-                SELECT org_id,id,teacher_id,'[TEST]','draft','{}','{}' FROM consultation_bookings
-                WHERE id=:id RETURNING id
-            """), dict(id=seed.demo_id("9b1")))
+            note = sid = conn.scalar(seed_text(conn, "\n                INSERT INTO consultation_notes(org_id,booking_id,created_by,audio_path,status,content,ai_original)\n                SELECT org_id,id,teacher_id,'[TEST]','draft',CAST(:_pii_content AS jsonb),CAST(:_pii_ai_original AS jsonb) FROM consultation_bookings\n                WHERE id=:id RETURNING id\n            ", writes={'_pii_content': 'consultation_notes.content', '_pii_ai_original': 'consultation_notes.ai_original'}, defaults={'_pii_content': '{}', '_pii_ai_original': '{}'}), dict(id=seed.demo_id("9b1")))
         if source:
             start = conn.scalar(text("SELECT id FROM agent_dispatch WHERE incident_id=:id AND seq IS NULL"), dict(id=sid))
         else:
