@@ -7,7 +7,7 @@ from uuid import UUID, uuid5
 from sqlalchemy import text
 from sqlalchemy.engine import Connection
 
-from agents.compare.design_a.ports import event_check as compare_dates
+from agents.compare.design_a.ports import DATE, event_check as compare_dates
 from agents.guardrails.injection import suspicious_chunk
 from app.core import users
 from app.modules.documents import ports
@@ -43,7 +43,7 @@ def _event_name(key):
     return name if separator and occurrence.endswith("회") and occurrence[:-1].isdecimal() else key
 
 
-def _open(conn, params, facts):
+def _open(conn, params, facts, conflicts):
     # 회차 번호는 앞에 일정이 끼면 바뀐다. 잠금과 미결 식별은 행사명·날짜로 고정한다.
     name = _event_name(params["key"])
     conn.execute(text("SELECT pg_advisory_xact_lock(hashtextextended(:name,0))"),
@@ -54,11 +54,14 @@ def _open(conn, params, facts):
           AND has_conflict AND resolved_at IS NULL ORDER BY source_version,id FOR UPDATE
     """), dict(params, name=name, prefix=f"{name} · ")).mappings()
     days = {f["date"] for f in facts}
+    invalid = {c["date_text"] for c in conflicts if c.get("date_text")}
     for row in rows:
         if _event_name(row["event_key"]) != name:
             continue
         prior_days = {f["date"] for f in row["facts"]}
-        if days & prior_days or (not days and not prior_days and row["event_key"] == params["key"]):
+        prior_invalid = {c["date_text"] for c in row["conflicts"] if c.get("date_text")}
+        if (days & prior_days or invalid & prior_invalid
+                or (not days and not prior_days and not prior_invalid and row["event_key"] == params["key"])):
             return row
     return None
 
@@ -77,6 +80,10 @@ class CalendarEvent(NamedTuple):
 
 def compare_calendar(rows, key, today):
     result = compare_dates(rows, key, today)
+    # 원문 줄은 저장하지 않는다. 날짜 오류도 회차 이름 대신 같은 날짜 문자열로 잇는다.
+    for conflict in result["conflicts"]:
+        if conflict["kind"] == "invalid_date" and (match := DATE.search(conflict["line"])):
+            conflict["date_text"] = match.group()
     dates = sorted({f["date"] for f in result["facts"]})
     # 서로 대응하는 일정과 통신문은 날짜 간격과 관계없이 사람에게 확인한다.
     if (dates and any(r.get("date_disagreement") for r in rows)
@@ -104,7 +111,7 @@ def event_inputs(conn: Connection, incident: Incident, claim: Claim, event_key: 
     rows = calendar.rows if calendar and confirmed_by is None else ports.calendar(conn, org, scope, "event_check", key)
     # shortcut: 공용 날짜 대조 함수가 분리될 때까지 시험판의 순수 함수만 사용한다.
     result = compare_calendar(rows, key, scope.today)
-    pending = _open(conn, params, result["facts"])
+    pending = _open(conn, params, **result)
     retry = False
     if pending and confirmed_by is None:
         # 최초 보고 도중 중단된 분류는 항목에 연결되기 전까지 같은 정정을 이어서 처리한다.
@@ -164,7 +171,7 @@ def event_check(conn: Connection, org_id: UUID, dispatch_id: UUID, event_key: st
     if item["work_type"] != "event_check" or item["input_version"] != source_version:
         raise PermissionError("행사 점검 배정과 판을 확인해 주세요")
     params = dict(org=org_id, room=item["classroom_id"], key=_key(event_key), version=source_version)
-    pending = _open(conn, params, facts)
+    pending = _open(conn, params, facts, conflicts)
     if pending and not conflicts:
         raise ValueError("정정 중인 행사는 안내할 수 없어요")
     saved = _saved(conn, params, dispatch_id)
