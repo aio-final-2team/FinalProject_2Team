@@ -25,7 +25,8 @@ def upgrade():
 
 
 def downgrade():
-    op.execute(f"DELETE FROM events WHERE action IN ({NEW_ACTIONS})")
+    # 옛 판에서도 사건의 주체·시각·상세는 남도록 옛 action으로 바꿔 보존한다.
+    op.execute(f"UPDATE events SET action='checked' WHERE action IN ({NEW_ACTIONS})")
     replace_actions(previous.ACTIONS)
     op.drop_column("event_checks", "resolved_by")
     op.drop_column("consultation_notes", "drafted_at")

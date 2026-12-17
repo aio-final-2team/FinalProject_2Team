@@ -52,7 +52,11 @@ def test_actions_survive_chain_and_round_trip(db_engine, alembic_config):
             assert conn.scalar(text("SELECT version_num FROM alembic_version")) == "0037"
             assert conn.scalar(text("SELECT action FROM events WHERE id=:id"), dict(id=baseline)) == "created"
             rows = conn.execute(text("SELECT action,detail FROM events WHERE detail->>'source'='chain_test'"))
-            assert {row.action for row in rows} == {"drafted", "checked"}
+            kept = rows.all()
+            assert {row.action for row in kept} == {"drafted", "checked"}
+            # 내려가도 기록은 지워지지 않고 옛 action으로 남는다(주체·시각·상세 보존).
+            assert len(kept) == len(expected)
+            assert all(row.detail == {"source": "chain_test"} for row in kept)
             assert not conn.scalar(text("SELECT to_regclass('daily_note_revisions')"))
             assert not conn.scalar(text("SELECT to_regclass('ai_runs')"))
             assert not conn.scalar(text("""SELECT count(*) FROM information_schema.columns

@@ -111,14 +111,19 @@ def test_0013_escalated_reply_view_roundtrip_preserves_rows(db_client, seeded_db
         connection.execute(text("UPDATE requests SET risk_level=:risk,risk_category=:category WHERE id=:id"),
                            {"id": rid, "risk": risk, "category": "child_safety" if risk == "urgent" else None})
 
+    with seeded_db.connect() as connection:
+        renamed = connection.scalars(text("""SELECT id FROM events
+            WHERE action IN ('saved_answer_selected', 'notification_deferred')""")).all()
+
     def snapshot():
         with seeded_db.connect() as connection:
             # 0019의 빈 FK는 복원하고, 0022의 intent와 0040에서 교체한 빈 위험 칸은 비교에서 빼요.
-            # 0041의 검색 기록과 0046의 알림 보류 사건은 내릴 때 지워요. 0013의 업무 행 보존과 별도로 다루는 사건이에요.
+            # 0041의 검색 기록과 0046의 알림 보류 사건은 내릴 때 옛 action(checked)으로 바뀌어 남아요.
+            # 0013의 업무 행 보존과 별도로 다루는 사건이라 처음 id로 비교에서 빼요.
             return {table: [{**({"source_note_id": None} if table == "requests" else {}),
                              **{k: v for k, v in row.items() if k not in ("intent", "risk_confidence", "risk_reason")}}
                             for row in connection.execute(text(f"SELECT * FROM {table}" +
-                                (" WHERE action NOT IN ('saved_answer_selected', 'notification_deferred')" if table == "events" else "") +
+                                (f" WHERE id NOT IN ({','.join(map(str, renamed)) or 'NULL'})" if table == "events" else "") +
                                 " ORDER BY id")).mappings()]
                     for table in ("requests", "cards", "approvals", "events", "notifications")}
 
