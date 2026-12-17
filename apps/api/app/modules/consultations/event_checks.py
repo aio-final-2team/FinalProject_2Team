@@ -1,6 +1,7 @@
 """행사 날짜를 대조한다. 같은 원·반·행사의 첫 충돌만 정정 업무를 요청한다."""
 
 import json
+from dataclasses import replace
 from uuid import UUID, uuid5
 
 from sqlalchemy import text
@@ -23,6 +24,24 @@ def _key(value):
     if suspicious_chunk(key):
         raise ValueError("행사 이름을 확인해 주세요")
     return key
+
+
+def _assigned_incident(conn, incident, dispatch):
+    """원 전체 공지의 업로더만 전달된 경우 배정에서 실행 담당을 복구한다."""
+    scope, org = incident.scope, incident.org_id
+    if (incident.source_kind != "event_check" or scope.teacher_id or scope.guardian_id or scope.child_id
+            or scope.actor_id == dispatch["teacher_id"]):
+        return incident
+    doc = ports.document_row(conn, org, incident.source_id)
+    if not doc or doc["classroom_ids"] or doc["uploaded_by"] != scope.actor_id:
+        return incident
+    uploader = users.get_user(scope.actor_id)
+    if not uploader or uploader.role != "teacher" or not uploader.is_active or uploader.org_id != org:
+        return incident
+    actor = dispatch["teacher_id"] or conn.scalar(text("""
+        SELECT id FROM users WHERE org_id=:org AND role='director' AND is_active ORDER BY id LIMIT 1
+    """), dict(org=org))
+    return replace(incident, scope=replace(scope, actor_id=actor, teacher_id=dispatch["teacher_id"]))
 
 
 def _target(conn, org, incident, event_key):
@@ -78,7 +97,6 @@ def event_inputs(conn: Connection, incident: Incident, claim: Claim | None, even
                  confirmed_by: UUID | None = None, pending_id: UUID | None = None) -> dict:
     """선점한 분류 행으로 미결 자리를 먼저 확보한다. 감독의 항목 저장 때 실제 배정에 연결한다."""
     org, scope = incident.org_id, incident.scope
-    params = _target(conn, org, incident, event_key)
     if confirmed_by is not None and not conn.scalar(text("""
         SELECT id FROM users WHERE id=:actor AND org_id=:org AND role='director' AND is_active FOR SHARE
     """), dict(actor=confirmed_by, org=org)):
@@ -102,6 +120,9 @@ def event_inputs(conn: Connection, incident: Incident, claim: Claim | None, even
     elif (root["status"] != "open" or root["attempt"] != claim.attempt or not root["lease_until"]
           or root["lease_until"] <= conn.scalar(text("SELECT clock_timestamp()"))):
         raise ValueError("유효한 행사 점검 선점이 필요해요")
+    incident = _assigned_incident(conn, incident, root)
+    scope = incident.scope
+    params = _target(conn, org, incident, event_key)
     key = params["key"]
     pending = _open(conn, params)
     if pending_id is not None and (not pending or pending["id"] != pending_id):
