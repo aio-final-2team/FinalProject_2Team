@@ -1,0 +1,59 @@
+"""[TEST] 업무의 근거는 보호자가 보낸 글의 실제 위치여야 한다."""
+
+import pytest
+
+from app.modules.requests import requests, supervisor
+
+
+def test_latest_message_spans_and_masking():
+    question = "[TEST] 010-1234-5678로 준비물 안내가 오나요?"
+    care = "저녁 6시에 직접 갑니다."
+    body = supervisor.Dialogue([{"body": "이전 교사 답장"}, {"body": question + "\n" + care}])
+    plan = dict(items=[
+        dict(work_type="inquiry", quote=supervisor.safe_body(question), risk_level="uncertain"),
+        dict(work_type="pickup", quote=care, pickup_relation="직접", pickup_time="저녁 6시"),
+    ])
+    _, pieces = requests.mixed_items("inquiry", body, plan)
+    assert [body[a:b] for _, (a, b), _ in pieces] == [question, care]
+    assert pieces[0][2]["risk_level"] == "uncertain"
+    assert pieces[1][2].get("risk_level") is None
+    assert [care[a:b] for a, b in pieces[1][2]["care_spans"]] == ["직접", "저녁 6시"]
+    assert not any(s in str(pieces) for s in ("010-", "직접", "이전 교사 답장"))
+    plan["items"][0]["quote"] = "이전 교사 답장\n" + supervisor.safe_body(question)
+    assert not requests.mixed_items("inquiry", body, plan)[1]
+
+
+@pytest.mark.parametrize("invalid", [None, "consultation", {}, [None], [{"work_type": []}],
+                                     [{"work_type": "consultation", "quote": 12}]])
+def test_bad_shape_does_not_create_work(invalid):
+    assert not requests.mixed_items("complaint", "[TEST] 확인 부탁드립니다", {"items": invalid})[1]
+
+
+def test_keep_selected_type_and_reject_partial_or_reordered_quotes():
+    body = "[TEST] 준비물은요? 내일 면담할까요?"
+    a = dict(work_type="inquiry", quote="[TEST] 준비물은요?")
+    b = dict(work_type="consultation", quote="내일 면담할까요?")
+    for items in ([b, a], [a, a], [a, dict(b, quote="면담할까요?")], [a, dict(b, quote="내일")]):
+        assert not requests.mixed_items("inquiry", body, dict(items=items))[1]
+    assert not requests.mixed_items("complaint", body, dict(items=[a, b]))[1]
+    assert not requests.mixed_items("inquiry", body, dict(items=[a, b], out_of_scope_kind="payment"))[1]
+
+
+def test_harm_overrides_split_and_low_risk():
+    body = "[TEST] 다쳤어요 면담도 원해요"
+    plan = dict(risk_level="normal", items=[dict(work_type="pickup", quote="[TEST] 다쳤어요"),
+                                            dict(work_type="consultation", quote="면담도 원해요")])
+    whole, items = requests.mixed_items("pickup", body, plan)
+    assert whole["urgency"] == "urgent" and not items
+
+
+def test_medication_keeps_only_complete_quoted_fields():
+    question, medicine = "[TEST] 준비물은요?", "시럽을 2.5ml 점심 후 부탁드려요."
+    proposal = dict(items=[dict(work_type="inquiry", quote=question), dict(
+        work_type="medication", quote=medicine, medication_name="시럽", medication_dose="2.5ml",
+        medication_time="점심 후")])
+    _, pieces = requests.mixed_items("inquiry", question + " " + medicine, proposal)
+    assert [medicine[a:b] for a, b in pieces[1][2]["care_spans"]] == ["시럽", "2.5ml", "점심 후"]
+    proposal["items"][1]["medication_dose"] = "5ml"
+    _, pieces = requests.mixed_items("inquiry", question + " " + medicine, proposal)
+    assert [medicine[a:b] for a, b in pieces[1][2]["care_spans"]] == ["시럽", "점심 후"]
