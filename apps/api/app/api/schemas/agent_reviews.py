@@ -44,6 +44,9 @@ class StaffReview(BaseModel):
     reason: str
     target: ReviewTarget
     allowed_actions: list[ReviewAction]
+    missing_fields: list[Literal["previous_record", "observation"]] = Field(
+        default_factory=list, exclude_if=lambda value: not value,
+        description="상담 준비의 빈 입력 코드(현재 예약 담임만). 원문은 포함하지 않아요")
 
 
 class ReviewList(Page):

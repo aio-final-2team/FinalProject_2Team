@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router";
 import { ApiError } from "@/api/client";
 import { TYPE_LABEL } from "@/api/requests";
@@ -10,6 +11,7 @@ import { ScreenTop } from "@/components/ScreenTop";
 import { SkeletonRows, StateView } from "@/components/StateView";
 import { Pill } from "@/components/Tags";
 import { useToast } from "@/components/Toast";
+import { MissingHint, MissingNotes } from "@/features/notes/MissingFields";
 import { SHOW_OPTIONAL_FEATURES } from "@/config/features";
 
 type StaffRole = "teacher" | "director";
@@ -59,6 +61,7 @@ function ReviewDetail({ role, item, busy, pending, onDecide }: {
       <Pill tone={item.allowed_actions.length ? "action" : "wait"}>{item.allowed_actions.length ? "내가 검토할 항목" : "읽기 전용"}</Pill>
       <h2 id="review-title" className="mt-3 text-title2 font-bold">{title(item)}</h2>
       <p className="mt-3 whitespace-pre-wrap text-body leading-relaxed [overflow-wrap:anywhere]">{item.reason}</p>
+      {role === "teacher" && item.target.work_type === "consult_prep" && <MissingHint fields={item.missing_fields} consultation />}
       {link && (
         <Link className="mt-2 inline-flex min-h-11 items-center gap-1 text-callout font-semibold text-accent-ink" to={link.to}>
           {link.label}<Icon name="chevR" />
@@ -87,6 +90,7 @@ function ReviewDetail({ role, item, busy, pending, onDecide }: {
 }
 
 export function ReviewsPage({ role }: { role: StaffRole }) {
+  const qc = useQueryClient();
   const { list, decide } = useStaffReviews();
   const toast = useToast();
   const [selected, setSelected] = useState<string>();
@@ -119,8 +123,13 @@ export function ReviewsPage({ role }: { role: StaffRole }) {
   return (
     <div className="mx-auto max-w-5xl px-4 pb-14 lg:px-8">
       <ScreenTop title="검토함" sub={list.isSuccess && `내가 처리할 항목 ${actionable.length}건 · 전체 ${rows.length}건`}
-        right={<Button variant="plain" icon="retry" disabled={busy} onClick={() => { decide.reset(); void list.refetch(); }}>다시 불러오기</Button>}
+        right={<Button variant="plain" icon="retry" disabled={busy} onClick={() => {
+          decide.reset();
+          void list.refetch();
+          if (role === "teacher") void qc.invalidateQueries({ queryKey: ["notes"] });
+        }}>다시 불러오기</Button>}
       />
+      {role === "teacher" && <MissingNotes />}
       <div ref={panel} tabIndex={-1} aria-busy={busy} className="mt-5 scroll-mt-5 outline-none">
         {decide.isError && (
           <div role="alert" className="mb-4 rounded-lg bg-sun-tint px-4 py-3 text-callout">

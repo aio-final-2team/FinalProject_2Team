@@ -12,7 +12,7 @@ from app.core.db import transaction
 from app.core.errors import ApiError
 from app.modules.consultations import preparation
 from app.modules.cards import audit as review_audit
-from app.modules.orchestration import store
+from app.modules.orchestration import missing_fields, store
 from app.modules.requests import commands
 
 _PRIVATE = ("consult_prep", "consult_summary")
@@ -181,7 +181,8 @@ def listing(user, kind, classroom_id, page, size):
             return _prepare(dict(row), history.get(str(row["id"]), []), requests[key])
 
         prepared = map(prepare, candidates)
-        return page_of(user, rooms, prepared, kind, classroom_id, page, size)
+        return missing_fields.with_preparation_fields(conn, user, candidates, page_of(
+            user, rooms, prepared, kind, classroom_id, page, size))
 
 
 def _one(conn, user, review_id, lock=False):
