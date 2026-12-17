@@ -17,6 +17,7 @@ services:
         INSTALL_PHOTO_AI: ${INSTALL_PHOTO_AI:-1}
     environment: &api-environment
       MEDIA_DIR: ${MEDIA_DIR:-/media}
+      TMPDIR: /run/yc-tmp
       AGENT_DESIGN: ${AGENT_DESIGN:-a}
       LLM_PRICE_VERSION: ${LLM_PRICE_VERSION:-}
       LOG_DETAIL: ${LOG_DETAIL:-basic}
@@ -85,6 +86,8 @@ services:
       EMBEDDING_MODEL: ${EMBEDDING_MODEL:-}
       PHOTO_AI_BACKEND: ${PHOTO_AI_BACKEND:-insightface}
       PHOTO_MODEL_DIR: ${PHOTO_MODEL_DIR:-/opt/insightface}
+    tmpfs:
+      - /run/yc-tmp:rw,noexec,nosuid,nodev,size=512m,mode=1777
     volumes:
       - media_data:${MEDIA_DIR:-/media}
       # 자료 검색 모델(bge-m3, 약 4GB)은 처음 쓸 때 받아요. api·worker가 이 칸을 같이 써서 배포마다 다시 받지 않아요.
@@ -122,6 +125,8 @@ services:
     profiles: [worker]
     environment: *api-environment
     # 올린 사진·영상 파일은 API가 저장하고 일꾼이 읽어요. 같은 저장소를 붙여야 사진 정리가 돼요.
+    tmpfs:
+      - /run/yc-tmp:rw,noexec,nosuid,nodev,size=512m,mode=1777
     volumes:
       - media_data:${MEDIA_DIR:-/media}
       - hf_cache:/root/.cache/huggingface

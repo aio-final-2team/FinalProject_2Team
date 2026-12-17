@@ -211,7 +211,7 @@ def seed_feed(connection, withdrawn=frozenset(), *, write_media=True):
             WHERE p.id=:id AND p.org_id=:org AND f.deleted_at IS NULL AND p.sha256=:sha256
         """), {"id": photo_id, "org": seed.ORG, "sha256": metadata["sha256"]})
         if write_media and active and (upgraded or not media.path(active).is_file()):
-            media.save(data, metadata, file_id=photo_id)
+            media.save(data, metadata, field="media.feed_photo", file_id=photo_id)
 
 
 if __name__ == "__main__":

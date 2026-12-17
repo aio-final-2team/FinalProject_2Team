@@ -11,12 +11,11 @@ from app.core import media
 from app.mock import seed
 
 
-def _write(name, data, *, replace=False):
+def _write(name, data, *, field, replace=False):
     target = media.path(name)
-    if target.is_file() and not (replace and target.read_bytes() != data):
+    if target.is_file() and not (replace and media.read(name, field=field) != data):
         return
-    target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_bytes(data)
+    media.write(name, data, field=field)
 
 
 def seed_photos(connection, org_id=seed.ORG, child_id_of=lambda child_id: child_id, *, write_media=True):
@@ -49,7 +48,7 @@ def seed_photos(connection, org_id=seed.ORG, child_id_of=lambda child_id: child_
             WHERE id=:id AND org_id=:org RETURNING profile_photo_path
         """), {"path": name, "id": child_id, "org": org_id})
         if write_media and current == name:
-            _write(name, source.read_bytes())
+            _write(name, source.read_bytes(), field="media.profile_photo")
     for meal in seed.meal_photos():
         data = meal["path"].read_bytes()
         metadata = media.inspect(data)
@@ -64,4 +63,4 @@ def seed_photos(connection, org_id=seed.ORG, child_id_of=lambda child_id: child_
                "media_type": metadata["media_type"], "size": metadata["size_bytes"]})
         if write_media:
             # 급식 참고 사진은 시드만 넣어요. 식단표를 고쳐 사진을 다시 만들면 배포 때 새 사진으로 바꿔요.
-            _write(name, data, replace=True)
+            _write(name, data, field="media.meal_photo", replace=True)

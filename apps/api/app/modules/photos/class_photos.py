@@ -65,7 +65,7 @@ def create(user, classroom_id, taken_on, uploads):
     try:
         with transaction() as connection:
             for data, metadata, _ in uploads:
-                name = media.save(data, metadata)
+                name = media.save(data, metadata, field="media.class_photo")
                 saved.append(name)
                 photo = dict(connection.execute(text("""INSERT INTO class_photos
                     (org_id,classroom_id,uploaded_by,taken_on,storage_path,media_type,size_bytes,sha256)
@@ -98,7 +98,7 @@ def run(photo_id):
                 if not check(photo).ai_allowed:
                     return
         # 얼굴 찾기(가장 무거운 일)는 원 잠금 밖에서 해요. 20장을 정리하는 동안에도 같은 원의 아이 지정·사진 보내기가 기다리지 않아요.
-        detected = rules.detect(media.path(photo["storage_path"]).read_bytes())
+        detected = rules.detect(media.read(photo["storage_path"], field="media.class_photo"))
         with transaction() as connection:
             org = photo["org_id"]
             lock_org(connection, org)
@@ -179,7 +179,7 @@ def reread(user, photo_id, face_id, child_id):
         record_reread(skip="missing" if face is None else "erased" if rules.erased(face) else "existing")
         return None
     try:
-        return rules.face_embedding(media.path(photo["storage_path"]).read_bytes(), face["box"])
+        return rules.face_embedding(media.read(photo["storage_path"], field="media.class_photo"), face["box"])
     except OSError:
         record_reread(skip="unreadable")
         return None

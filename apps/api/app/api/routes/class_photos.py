@@ -1,6 +1,7 @@
 """78~83번 API: 교사 사진 정리·얼굴 확인·공개와 내 아이 사진이에요."""
 
 from datetime import date
+from io import BytesIO
 from uuid import UUID
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Request
@@ -101,7 +102,7 @@ def file(photo_id: UUID, user: CurrentUser = Depends(current_user)):
     photo = backend.class_photos.file(user, photo_id)
     mark(result="missing")
     try:
-        handle = media.path(photo["storage_path"]).open("rb")
+        handle = BytesIO(media.read(photo["storage_path"], field="media.class_photo"))
     except FileNotFoundError:
         raise ApiError(404, "NOT_FOUND") from None
     return OpenPhotoResponse(handle, photo)

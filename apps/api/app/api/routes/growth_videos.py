@@ -1,6 +1,7 @@
 """내 아이 앨범으로 영상 만들기를 접수하고 완성된 파일을 받아요."""
 
 from datetime import datetime
+from io import BytesIO
 from typing import Literal
 from uuid import UUID
 
@@ -49,7 +50,7 @@ def file(video_id: UUID, user: CurrentUser = Depends(current_user)):
     if row["status"] != "done":
         raise ApiError(404, "NOT_FOUND")
     try:
-        handle = media.path(row["storage_path"]).open("rb")
+        handle = BytesIO(media.read(row["storage_path"], field="media.growth_video"))
     except FileNotFoundError:
         raise ApiError(404, "NOT_FOUND") from None
     return OpenPhotoResponse(handle, {"media_type": "video/mp4"})

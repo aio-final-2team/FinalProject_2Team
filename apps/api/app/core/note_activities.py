@@ -135,7 +135,7 @@ def photo_jpeg(photo):
     from app.core import media
 
     # 새 이미지에 픽셀만 복사해 EXIF·GPS·ICC와 원본의 부가 정보를 모두 빼요.
-    with Image.open(media.path(photo["storage_path"])) as original:
+    with Image.open(BytesIO(media.read(photo["storage_path"], field="media.class_photo"))) as original:
         image = ImageOps.exif_transpose(original).convert("RGB")
         image.thumbnail((1024, 1024))
         clean = Image.new("RGB", image.size)

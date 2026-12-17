@@ -1,7 +1,8 @@
-"""75~77번 API의 모의 판. 저장소 가상 사진 파일을 그대로 줘요."""
+"""75~77번 API의 모의 판. 가상 원본의 암호화 사본을 권한 확인 뒤 줘요."""
 
 from datetime import date
 
+from app.core import media
 from app.core.errors import ApiError
 from app.core.photos import check_range, meal_view, media_type
 from app.mock import seed, store
@@ -16,7 +17,9 @@ def profile_file(user, child_id):
     path = seed.profile_photo(child_id) if allowed else None
     if path is None:
         raise ApiError(404, "NOT_FOUND")
-    return {"path": path, "media_type": media_type(path)}
+    name = f"mock/profiles/{child_id}{path.suffix}"
+    media.write(name, path.read_bytes(), field="media.profile_photo")
+    return {"path": media.path(name), "media_type": media_type(path)}
 
 
 def _meals(user):
@@ -33,4 +36,6 @@ def meal_file(user, meal_date):
     found = next((m for m in _meals(user) if m["date"] == meal_date.isoformat()), None)
     if found is None:
         raise ApiError(404, "NOT_FOUND")
-    return {"path": found["path"], "media_type": media_type(found["path"])}
+    name = f"mock/meals/{user.org_id}/{meal_date}{found["path"].suffix}"
+    media.write(name, found["path"].read_bytes(), field="media.meal_photo")
+    return {"path": media.path(name), "media_type": media_type(found["path"])}

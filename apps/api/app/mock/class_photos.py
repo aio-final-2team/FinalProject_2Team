@@ -46,7 +46,7 @@ def create(user, classroom_id, taken_on, uploads):
             for data, metadata, _ in uploads:
                 photos.append({"id": uuid4(), "org_id": user.org_id, "classroom_id": classroom_id,
                                "uploaded_by": user.id, "taken_on": taken_on, "status": "processing", **metadata,
-                               "storage_path": media.save(data, metadata, mock=True), "blur_score": None,
+                               "storage_path": media.save(data, metadata, field="media.class_photo", mock=True), "blur_score": None,
                                "published_by": None, "published_at": None, "created_at": store.now()})
         except Exception:
             for photo in photos:
@@ -66,7 +66,7 @@ def run(photo_id):
         children, consented = context(photo["org_id"])
         gallery = [g for g in state.face_gallery.values() if g["org_id"] == photo["org_id"]]
         try:
-            score, faces = rules.analyze(photo, media.path(photo["storage_path"]).read_bytes(), gallery, children, consented)
+            score, faces = rules.analyze(photo, media.read(photo["storage_path"], field="media.class_photo"), gallery, children, consented)
         except Exception as error:
             logging.getLogger(__name__).error("사진 정리 실패 photo_id=%s error_type=%s", photo_id, type(error).__name__)
             return
@@ -97,7 +97,7 @@ def assign(user, photo_id, face_id, child_id):
             embedding = face["embedding"]
             if embedding is None and not rules.erased(face):
                 try:
-                    embedding = rules.face_embedding(media.path(photo["storage_path"]).read_bytes(), face["box"])
+                    embedding = rules.face_embedding(media.read(photo["storage_path"], field="media.class_photo"), face["box"])
                 except OSError:
                     embedding = None
             if embedding is None:

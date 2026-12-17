@@ -459,3 +459,19 @@ def event_query(statement, *, columns=('detail',)):
 def event_value(connection, key, where, params, *, present=False):
     rows = connection.scalars(event_query("SELECT jsonb_build_object('detail',detail,'secure_detail',secure_detail) AS detail FROM events WHERE "+where), params)
     return next((value.get(key) for value in rows if not present or key in value), None)
+@dataclass(frozen=True)
+class PiiMedia:
+    table: str
+    column: str
+    field: str
+
+
+# 경로 자체는 암호화하지 않는다. 파일 종류의 AAD를 경로 컬럼과 함께 고정한다.
+MEDIA_FIELDS: tuple[PiiMedia, ...] = (
+    PiiMedia("class_photos", "storage_path", "media.class_photo"),
+    PiiMedia("feed_photos", "storage_path", "media.feed_photo"),
+    PiiMedia("children", "profile_photo_path", "media.profile_photo"),
+    PiiMedia("meal_photos", "storage_path", "media.meal_photo"),
+    PiiMedia("growth_videos", "storage_path", "media.growth_video"),
+    PiiMedia("consultation_notes", "audio_path", "media.consultation_audio"),
+)

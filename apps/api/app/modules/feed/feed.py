@@ -280,7 +280,7 @@ def create(user, lane, target_id, body, uploads):
                    "author": user.id, "body": body}).mappings().one())
             added = []
             for (data, metadata, tags), found in zip(uploads, detected):
-                name = media.save(data, metadata)
+                name = media.save(data, metadata, field="media.feed_photo")
                 saved.append(name)
                 photo_id = uuid4()
                 connection.execute(text("""

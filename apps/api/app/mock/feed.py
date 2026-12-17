@@ -207,7 +207,7 @@ def create(user, lane, target_id, body, uploads):
         try:
             for data, metadata, tags in uploads:
                 added.append({"id": uuid4(), "post_id": post["id"], "org_id": user.org_id,
-                              **metadata, "storage_path": media.save(data, metadata, mock=True), "child_ids": tags,
+                              **metadata, "storage_path": media.save(data, metadata, field="media.feed_photo", mock=True), "child_ids": tags,
                               "created_at": store.now()})
                 added[-1].update(feed_ai.analyze(user, post, added[-1], data, tags, gallery, children, consented))
         except Exception:

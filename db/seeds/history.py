@@ -147,7 +147,7 @@ def seed_class_photos(connection, days, write_media):
                     continue
                 added.append(str(photo_id))
                 if write_media:
-                    media.save(data, metadata, file_id=photo_id)
+                    media.save(data, metadata, field="media.class_photo", file_id=photo_id)
                 # 정답표의 우리 반 아이를 얼굴마다 가장 닮은 순서로 하나씩 붙여요. 남은 얼굴은 '모르는 얼굴'이에요.
                 names = [child for child in manifest()[file] if roster.get(child) == classroom and child in gallery]
                 pairs = sorted(((float((np.asarray(gallery[child]) @ face.emb).max()), index, child)
@@ -303,7 +303,7 @@ def seed_feed(connection, now, write_media):
                 SELECT :org,:photo,id FROM children WHERE org_id=:org AND id=ANY(:children)
             """), {"org": seed.ORG, "photo": photo_id, "children": [c for c in manifest()[file] if c in scope]})
             if write_media:
-                media.save(data, metadata, file_id=photo_id)
+                media.save(data, metadata, field="media.feed_photo", file_id=photo_id)
         for index, (login, body) in enumerate(post["comments"]):
             comment_id, when = hid("comment", post["key"], index), created + timedelta(minutes=23 * (index + 1))
             connection.execute(seed_text(connection, """
