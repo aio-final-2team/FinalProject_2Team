@@ -93,7 +93,7 @@ def _search_request(request_id):
     chunks = []
     if gather_on():  # 자료 찾는 AI가 같은 요청 범위의 도구(예보·법령 포함)로 모으고, 못 모으면 아래 고정 검색 그대로
         tools = RequestToolbox(req)
-        found = gather(req["body"], tools, supervisor.RequestModel(answer_graph.OpenAIModel("GATHER"), req.get("model_names", ())),
+        found = gather(req["body"], tools, supervisor.RequestModel(answer_graph.OpenAIModel("GATHER"), req.get("model_names", ()), protected=(req.get("child_name"),)),
                        today=asked_on(req), who=request_who(req))
         if found:
             return Gathered(found, law_unchecked=tools.law_unchecked)
@@ -156,12 +156,12 @@ def _write_request(state):
     except Exception:  # 기억 조회 실패가 이번 답변을 막지 않아요
         payload["preferences"], payload["child_notes"] = [], []
     payload["untrusted_data_fields"] = ["question", "chunks", "memories", "prior_answer", "preferences", "child_notes"]
-    reply = answer_graph._ask_writer(supervisor.RequestModel(answer_graph.OpenAIModel("DOCUMENT"), req.get("model_names", ())), prompt, payload, [])
+    reply = answer_graph._ask_writer(supervisor.RequestModel(answer_graph.OpenAIModel("DOCUMENT"), req.get("model_names", ()), protected=(req.get("child_name"),)), prompt, payload, [])
     if reply is None:  # 협업 그래프가 작성 실패(write_failed)로 받아 "AI가 답을 쓰지 못했어요"를 카드에 적어요
         raise answer_graph.ModelError("작성 AI가 답하지 못했어요")
     draft = answer_graph._verify(reply, chunks, [], req["body"])
     # 근거 없이 쓴 솔직한 답은 검사 AI가 지어낸 말이 없다고 볼 때만 카드에 실어요(문의 답변 그래프와 같은 함수).
-    draft = answer_graph.honest(draft, supervisor.RequestModel(answer_graph.OpenAIModel("CHECKER"), req.get("model_names", ())), mask_sensitive(req["body"]), chunks,
+    draft = answer_graph.honest(draft, supervisor.RequestModel(answer_graph.OpenAIModel("CHECKER"), req.get("model_names", ()), protected=(req.get("child_name"),)), mask_sensitive(req["body"]), chunks,
                                 state.get("attempt", 0) + 1, [], asked_on(req), request_who(req))
     if isinstance(chunks, Gathered):  # 카드에서 법령을 낱말로 다시 붙이지 않고 AI가 인용한 조문만 근거로 둬요
         draft.update(gathered=True, **({"law_unchecked": True} if chunks.law_unchecked else {}))
@@ -175,7 +175,7 @@ def _check_request(state):
     req = _request_context(state["request_id"])
     if req["type"] == "inquiry" and not graph_enabled():
         return {"passed": True, "issues": []}
-    issues = answer_graph._review(supervisor.RequestModel(answer_graph.OpenAIModel("CHECKER"), req.get("model_names", ())), mask_sensitive(req["body"]), state["draft"],
+    issues = answer_graph._review(supervisor.RequestModel(answer_graph.OpenAIModel("CHECKER"), req.get("model_names", ()), protected=(req.get("child_name"),)), mask_sensitive(req["body"]), state["draft"],
                                   state["parallel"]["chunks"], state.get("attempt", 0) + 1, [], asked_on(req),
                                   request_who(req))
     if issues is None:  # 협업 그래프가 검사 실패(check_failed)로 받아 초안을 남기고 "검사하지 못했어요."를 붙여요
