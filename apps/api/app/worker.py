@@ -1,6 +1,8 @@
 """같은 DB 입구를 쓰는 Celery 태스크예요. 큐에는 입력 본문 없이 ID만 넘겨요."""
 
 from datetime import datetime
+from contextvars import ContextVar
+from uuid import uuid4
 import logging
 import os
 from time import time
@@ -8,7 +10,11 @@ from types import SimpleNamespace
 from zoneinfo import ZoneInfo
 
 from celery import Celery
-from celery.signals import before_task_publish, task_prerun, worker_init, beat_init
+from celery.signals import before_task_publish, worker_init, beat_init, after_setup_logger, after_setup_task_logger, task_prerun, task_postrun
+
+from app.core.log_redact import install_log_redaction, server_trace_id
+
+_task_traces = ContextVar("task_log_tokens", default=())
 
 if os.getenv("PROCESS_ROLE") == "beat":
     # 스케줄러는 인증·암호화·DB 자격 없이 작업명만 발행한다.
@@ -59,6 +65,23 @@ def measure_queue(task, **kwargs):
         info = req.delivery_info or {}
         jobs.queue_wait(info.get("routing_key"), task.name.split(".")[-1], sent,
                         req.retries + 1, bool(info.get("redelivered")))
+@after_setup_logger.connect
+@after_setup_task_logger.connect
+def protect_worker_logs(**kwargs):
+    install_log_redaction()
+
+
+@task_prerun.connect
+def start_task_trace(**kwargs):
+    _task_traces.set((*_task_traces.get(), server_trace_id.set(uuid4())))
+
+
+@task_postrun.connect
+def end_task_trace(**kwargs):
+    tokens = _task_traces.get()
+    if tokens:
+        server_trace_id.reset(tokens[-1])
+        _task_traces.set(tokens[:-1])
 
 
 def enabled():

@@ -46,8 +46,8 @@ def main():
     if not token:
         parser.error("가상 교직원 토큰을 BUS_DEMO_TOKEN에 넣어 주세요.")
     with httpx.Client(base_url=args.base_url, headers={"Authorization": f"Bearer {token}"}, timeout=10) as client:
-        result = simulate(client, args.direction, args.interval)
-    print(f"모의 운행 종료: {result['id']}")
+        simulate(client, args.direction, args.interval)
+    print("모의 운행 종료")
 
 
 if __name__ == "__main__":

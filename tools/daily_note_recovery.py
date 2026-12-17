@@ -6,6 +6,8 @@
 """
 
 from app.core.pii_fields import event_query
+from app.core.log_redact import redact_for_log
+
 import argparse
 import os
 from collections import Counter
@@ -149,14 +151,14 @@ def main():
         print(f"| {name} | {sum(c.values())} | " + " | ".join(str(c.get(k, 0)) for k in statuses) + " |")
     print("\n| " + " | ".join(COLUMNS) + " |\n|" + " --- |" * len(COLUMNS))
     for incident in result["incidents"]:
-        print("| " + " | ".join("-" if incident[c] is None else str(incident[c]) for c in COLUMNS) + " |")
+        print("| " + " | ".join("-" if incident[c] is None else redact_for_log(incident[c]) for c in COLUMNS) + " |")
     children = result["child_recovery"]
     print("\n아이별 draft_failed 복구(교사 다시 만들기 포함; 자동 경로는 별도):")
     print(f"대상 {children['targets']} · 검사 통과 {children['recovered']} · 사람 이관 {children['handed_off']} · 과거 측정 불가 {children['unmeasurable']}")
     print(f"자동 경로 대상 {children['automatic_targets']} · 자동 복구율 {children['automatic_recovery_rate']} · 시간(ms) {children['duration_ms']}")
     print("\n| input_id | child_id | trigger | recovery_status | failed_at | recovered_at | duration_ms |\n| --- | --- | --- | --- | --- | --- | --- |")
     for child in children["children"]:
-        print("| " + " | ".join("-" if value is None else str(value) for value in child.values()) + " |")
+        print("| " + " | ".join("-" if value is None else redact_for_log(value) for value in child.values()) + " |")
 
 
 if __name__ == "__main__":

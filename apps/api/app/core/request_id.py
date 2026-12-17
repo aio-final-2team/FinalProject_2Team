@@ -18,6 +18,7 @@ from starlette.concurrency import run_in_threadpool
 from app.core.errors import error_response
 from app.core.config import settings
 from app.core.log_policy import identifier, is_debug
+from app.core.log_redact import server_trace_id
 
 active_trace_id = ContextVar("trace_id", default=None)
 log = logging.getLogger("yuchion.api")
@@ -70,7 +71,8 @@ async def request_id_middleware(request: Request, call_next):
     token = access_log.pending.set({})
     trace_id = request.headers.get("X-Request-ID") or str(uuid4())
     request.state.trace_id = trace_id
-    active_trace_id.set(trace_id)
+    api_token = active_trace_id.set(trace_id)
+    log_token = server_trace_id.set(uuid4())
     try:
         response = await call_next(request)
     except Exception as exc:
@@ -80,6 +82,9 @@ async def request_id_middleware(request: Request, call_next):
                               "at": datetime.now(timezone.utc), "method": request.method, "path": request.url.path,
                               "status": 500, "error_type": type(exc).__name__, "where": where})
         response = error_response(request, 500, "INTERNAL_ERROR")
+    finally:
+        active_trace_id.reset(api_token)
+        server_trace_id.reset(log_token)
     if settings.data_backend == "db":
         await run_in_threadpool(access_log.finish, request, response.status_code)
     access_log.pending.reset(token)

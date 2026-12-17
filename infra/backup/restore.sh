@@ -14,7 +14,7 @@ for arg in "$@"; do
     if [[ "$arg" == --yes ]]; then yes=1; else args+=("$arg"); fi
 done
 if (( ${#args[@]} < 1 || ${#args[@]} > 2 )); then
-    echo "사용법: $0 <백업 폴더> [환경 파일] [--yes]  (REAPPLY_FILE로 이미 뽑은 JSON을 쓰고, SKIP_EXPORT=1로 1단계를 건너뛰어요)" >&2
+    echo "사용법: restore.sh <백업 폴더> [환경 파일] [--yes]  (REAPPLY_FILE로 이미 뽑은 JSON을 쓰고, SKIP_EXPORT=1로 1단계를 건너뛰어요)" >&2
     exit 2
 fi
 backup=${args[0]%/}
@@ -27,11 +27,11 @@ if m.get("encryption") != "gpg-aes256" or set(m["sha256"]) != {"db.sql.gz.gpg", 
 if any(not isinstance(d, str) or not re.fullmatch("[0-9a-f]{64}", d) for d in m["sha256"].values()):
     raise ValueError("SHA-256 형식이 달라요.")
 print("\n".join(f"{d}  {n}" for n, d in m["sha256"].items()))' \
-    | sha256sum --check --quiet) || { echo "백업 폴더의 파일이 meta.json과 달라요: $backup" >&2; exit 1; }
+    | sha256sum --check --quiet) || { echo "백업 폴더의 파일이 meta.json과 달라요." >&2; exit 1; }
 since=$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["created_at"])' "$backup/meta.json")
 reapply=${REAPPLY_FILE:-$backup/reapply-$(date -u +%Y%m%dT%H%M%SZ).json.gpg}
 # DB를 지운 뒤에야 없는 파일을 알게 되지 않도록 먼저 확인한다.
-[[ -z "${REAPPLY_FILE:-}" || -f "$REAPPLY_FILE" ]] || { echo "REAPPLY_FILE이 없어요: $REAPPLY_FILE" >&2; exit 1; }
+[[ -z "${REAPPLY_FILE:-}" || -f "$REAPPLY_FILE" ]] || { echo "REAPPLY_FILE이 없어요." >&2; exit 1; }
 # GPG는 인증 태그 확인 전에도 바이트를 내보낸다. 파괴적 작업 전에 끝까지 검증한다.
 backup_crypt decrypt < "$backup/db.sql.gz.gpg" | gzip -t
 backup_crypt decrypt < "$backup/media.tar.gz.gpg" | tar -tzf - >/dev/null
@@ -49,7 +49,7 @@ step() {
 
 export_changes() {
     if [[ -n "${REAPPLY_FILE:-}" ]]; then
-        echo "이미 뽑아 둔 파일을 써요: $reapply"
+        echo "이미 뽑아 둔 파일을 써요."
     elif [[ "${SKIP_EXPORT:-}" == 1 ]]; then
         reapply=
         echo "SKIP_EXPORT=1이라 건너뛰어요. 백업 뒤에 지운 글·기억은 다시 닫히지 않아요." >&2
@@ -62,7 +62,7 @@ export_changes() {
         fi
         chmod 600 "$partial"
         mv "$partial" "$reapply"
-        echo "뽑았어요: $reapply"
+        echo "뽑았어요."
     else
         echo "지금 DB를 읽을 수 없어 멈춰요. 이대로 복원하면 백업 뒤에 지운 글·기억이 다시 열려요." >&2
         echo "DB가 잠깐 안 뜬 거면 db를 살린 뒤 다시 돌려요. DB를 통째로 잃었으면 SKIP_EXPORT=1을 붙여요." >&2
@@ -97,7 +97,7 @@ reapply_changes() {
     fi
 }
 
-echo "백업 $backup (시각 $since) → 프로젝트 $project"
+echo "백업을 확인했어요."
 if [[ "${SKIP_EXPORT:-}" == 1 ]]; then export_note="SKIP_EXPORT=1이라 건너뜀"; else export_note="못 읽으면 멈춤, SKIP_EXPORT=1이면 건너뜀"; fi
 step "1. 지금 DB에서 백업 뒤 변경 뽑기 ($export_note)" export_changes
 step "2. api·worker·beat 멈춤" stop_services

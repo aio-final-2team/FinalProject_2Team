@@ -5,7 +5,7 @@
 compose_setup() {
     local env_file=$1 info
     if [[ ! -f "$env_file" ]]; then
-        echo "환경 파일이 없어요: $env_file" >&2
+        echo "환경 파일이 없어요." >&2
         exit 1
     fi
     compose=(docker compose --env-file "$env_file")

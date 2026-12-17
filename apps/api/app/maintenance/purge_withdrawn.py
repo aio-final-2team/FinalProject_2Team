@@ -1,6 +1,8 @@
 """퇴소 365일 뒤 원 기록을 지워요. 명령줄에서는 --apply를 붙여야 실행해요."""
 
 from app.core.pii_fields import event_query, event_write
+from app.core.log_redact import redact_for_log
+
 import argparse
 import json
 import logging
@@ -178,7 +180,7 @@ def main(argv=None):
                 parser.error("해당 아이가 없거나 퇴소 뒤 보관 기간이 지나지 않았어요.")
             children = [args.child_id]
         if not args.apply:
-            print(json.dumps({str(i): plan(connection, i) for i in children}))
+            print(redact_for_log({str(i): plan(connection, i) for i in children}))
             return
     count = purge_due(args.child_id)
     print(f"{count}명 기록을 지웠어요.")

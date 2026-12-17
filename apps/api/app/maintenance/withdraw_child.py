@@ -8,6 +8,7 @@
 """
 
 from app.core.pii_fields import event_write, pii_json
+from app.core.log_redact import redact_for_log
 
 import argparse
 import json
@@ -163,7 +164,7 @@ def main(argv=None):
     todo = withdraw(args.child_id, args.apply)
     if todo is None:
         parser.exit(1, "그 아이가 없어요.\n")
-    print(json.dumps(todo, ensure_ascii=False, indent=2, default=str))
+    print(redact_for_log(todo))
     if not pending(todo):
         print("할 일이 없어요. 이미 퇴소 처리가 끝나 있어요.")
     else:

@@ -4,7 +4,7 @@
 400·401·403·422처럼 요청이 틀린 오류와 JSON 객체가 아닌 답은 바로 ModelError로 올린다.
 
 LANGSMITH_TRACING=true이고 LANGSMITH_API_KEY가 있으면 모델 호출마다 언제 불렀고 얼마나 걸렸는지를 LangSmith에 남긴다.
-보낸 글·받은 답은 남기지 않는다. 가상 자료만 있는 서버에서 내용까지 보려면 LANGSMITH_HIDE_INPUTS=false,
+보낸 글·받은 답은 남기지 않는다. 개발 환경의 가상 자료에서 내용까지 보려면 LANGSMITH_HIDE_INPUTS=false,
 LANGSMITH_HIDE_OUTPUTS=false를 따로 준다(Docs/Step5/개인정보_법령_대조.md 판정표 2번).
 추적 이름은 "역할:모델"(예: SUPERVISOR:gpt-6-luna)이다. 추적 준비가 실패해도 모델 호출은 그대로 한다.
 feature("알림장 초안")을 붙인 함수 안의 모델 호출은 LangSmith에서 그 기능 이름 아래 한 묶음으로 보인다.
@@ -23,6 +23,8 @@ from time import perf_counter
 from typing import Protocol
 
 log = logging.getLogger(__name__)
+from agents.tracing_privacy import protect_tracing
+
 TIMEOUT_SECONDS = 30.0
 RETRY_DELAYS = (1.0, 2.0)
 # data/evaluation/photos/2026-12-14_사진_처리_위치_비교.md의 단가표. 배포판을 지정하면 우선한다.
@@ -32,6 +34,9 @@ PRICE_VERSIONS = {"gpt-6-luna": "photos-2026-12-14"}
 # 그래서 불러올 때 기본값을 넣어 둔다. 환경에 false가 이미 있으면 건드리지 않는다.
 for _name in ("LANGSMITH_HIDE_INPUTS", "LANGSMITH_HIDE_OUTPUTS"):
     os.environ.setdefault(_name, "true")
+
+
+protect_tracing()
 
 
 class ModelError(Exception):

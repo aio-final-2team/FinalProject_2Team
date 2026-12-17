@@ -3,6 +3,8 @@
 피드 사진(바로 아래), 아이 프로필 사진(profiles/, 0021), 성장 영상(videos/, 0026)을 본다.
 """
 
+from app.core.log_redact import redact_for_log
+
 import argparse
 import os
 import time
@@ -86,7 +88,7 @@ def main(argv=None):
     args = parser.parse_args(argv)
     found = sweep(args.apply, args.min_age)
     for name in found:
-        print(name)
+        print(redact_for_log(name))
     print(f"고아 파일 {len(found)}개" + (" 지움" if args.apply else " (지우려면 --apply)"))
 
 

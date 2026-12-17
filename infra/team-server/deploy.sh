@@ -3,7 +3,7 @@ set -Eeuo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/../.."
 
 if (( $# > 1 )); then
-    echo "사용법: $0 [환경 파일]" >&2
+    echo "사용법: deploy.sh [환경 파일]" >&2
     exit 2
 fi
 env_file=${1:-infra/team-server/.env.server}
@@ -30,7 +30,7 @@ print("\n".join(sorted({s.get("image") or project + "-" + n for n, s in c["servi
 for image in "${built[@]}"; do
     if docker image inspect "$image" >/dev/null 2>&1; then
         docker tag "$image" "${image%:*}:prev"
-        echo "직전 이미지를 남겼어요: ${image%:*}:prev"
+        echo "직전 이미지를 남겼어요."
     fi
 done
 "${compose[@]}" up -d --build

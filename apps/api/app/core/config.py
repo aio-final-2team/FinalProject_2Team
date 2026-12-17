@@ -6,6 +6,8 @@ from math import isfinite
 from dataclasses import dataclass, field
 from datetime import date, time
 
+from agents.tracing_privacy import protect_tracing
+
 _MOCK_JWT_SECRET = "local-dev-only-change-me-32-bytes-min"
 _EXAMPLE_JWT_SECRET = "replace-with-a-local-random-value"
 
@@ -63,6 +65,7 @@ def load_settings() -> Settings:
     log_detail = os.getenv("LOG_DETAIL", Settings.log_detail)
     if log_detail not in ("basic", "debug"):
         raise ValueError("LOG_DETAIL: basic 또는 debug 필요")
+    protect_tracing()
     agent_design = os.getenv("AGENT_DESIGN", "legacy")
     if agent_design not in ("a", "legacy"):
         raise ValueError("AGENT_DESIGN: a 또는 legacy 필요")
