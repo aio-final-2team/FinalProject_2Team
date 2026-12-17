@@ -28,13 +28,18 @@ def visible(user, rooms, row):
     return user.role == "director" or teacher
 
 
-def _current_target(conn, row):
+def _current_target(conn, row, *, lock=False):
     recording_report = row["work_type"] == "consult_summary" and row["kind"] == "director_report"
     if not recording_report and (row["work_type"] != "consult_prep" or not row["child_id"]):
         return True
     try:
         source_id = UUID(row["source_id"])
         if recording_report:
+            # 결정이 끝날 때까지 반 이동과 직렬화한다. 목록 조회는 잠그지 않는다.
+            if lock and not conn.scalar(text("""
+                SELECT id FROM children WHERE org_id=:org AND id=:child AND classroom_id=:room FOR SHARE
+            """), dict(org=row["org_id"], child=row["child_id"], room=row["classroom_id"])):
+                return False
             booking_id = conn.scalar(text("""
                 SELECT booking_id FROM consultation_notes WHERE org_id=:org AND id=:note AND created_by=:teacher
             """), dict(org=row["org_id"], note=source_id, teacher=row["assignee_id"]))
@@ -189,7 +194,7 @@ def _one(conn, user, review_id, lock=False):
     if not row:
         raise ApiError(404, "NOT_FOUND")
     scope.classroom_in_scope(user, row["classroom_id"], connection=conn)
-    if not visible(user, (row["classroom_id"],), row) or not _current_target(conn, row):
+    if not visible(user, (row["classroom_id"],), row) or not _current_target(conn, row, lock=lock):
         raise ApiError(404, "NOT_FOUND")
     return dict(row)
 
