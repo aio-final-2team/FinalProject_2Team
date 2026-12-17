@@ -96,6 +96,7 @@ def summarize_consultation(incident: Incident, item: WorkItem) -> RoleResult:
             raise PermissionError("녹취 대상이 달라요")
     if note["status"] == "pending":
         try:
+            note.update(org_id=org, child_id=scope.child_id, trace_id=incident.trace_id)
             draft = consultation_notes.analyze(note, check_injection=True)
             with transaction() as conn:
                 if not _same_target(conn, org, booking, scope):
