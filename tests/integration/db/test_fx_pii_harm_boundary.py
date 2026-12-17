@@ -45,9 +45,10 @@ def test_explicit_harm_stops_workers(seeded_db, monkeypatch, path):
         agent_stub.run_request(req["id"])
         assert len([c for c in rows(seeded_db, "cards", req["id"]) if c["kind"] == "director_report"]) == 1
     else:
-        fields = graph_agent._high_risk_request(req["id"])
-        assert (fields["risk_level"], fields["urgency"]) == ("urgent", "urgent")
-        return
+        monkeypatch.setenv("REQUEST_COLLAB_GRAPH", "1")
+        monkeypatch.setattr(graph_agent, "_search_request", lambda *args: calls.append(args))
+        monkeypatch.setattr(graph_agent, "_load_request_memory", lambda *args: calls.append(args))
+        graph_agent.run_request(req["id"])
     saved = rows(seeded_db, "requests", req["id"])[0]
     assert (saved["risk_level"], saved["risk_category"], saved["status"], calls) == (
         "urgent", "child_safety", "escalated", [])
@@ -76,3 +77,28 @@ def test_legacy_followup_uses_the_same_harm_boundary(db_client, seeded_db, monke
     req = rows(seeded_db, "requests", card["request_id"])[0]
     assert (req["risk_level"], req["status"]) == ("urgent", "escalated")
     assert len(seen) == 1 and BODY in seen[0]
+
+
+def test_a_followup_checks_full_dialogue_before_any_worker(seeded_db, monkeypatch):
+    from types import SimpleNamespace
+
+    from app.modules.orchestration.interfaces import CardDraft, RoleResult
+
+    monkeypatch.setattr(reply, "draft_answer", lambda event, item, sources: RoleResult(item, cards=(
+        CardDraft("reply_draft", "inquiry", dict(text="[TEST] 이전 초안", evidence=[])),)))
+    with seeded_db.begin() as conn:
+        req, _ = commands.intake(conn, users.get_user(seed.PARENT), type="inquiry", child_id=seed.CHILD,
+                                 body="[TEST] 준비물은요?", client_request_id=str(uuid4()), trace_id="[TEST]", design="a")
+    run(seeded_db, req["id"], SimpleNamespace(json=lambda *_: dict(risk_level="normal", intent="ask")))
+    with seeded_db.begin() as conn:
+        req = commands.get_request(conn, seed.ORG, req["id"], lock=True)
+        commands.set_status(conn, req, "approved", action="approved", actor_type="user", actor_id=seed.TEACHER)
+        commands.append_message(conn, seed.ORG, req["id"], seed.TEACHER, "[TEST] 지난 회신")
+        commands.set_status(conn, req, "sent_or_booked", action="sent", actor_type="user", actor_id=seed.TEACHER)
+        commands.append_message(conn, seed.ORG, req["id"], seed.PARENT, BODY)
+    calls = []
+    monkeypatch.setattr(reply, "draft_answer", lambda *args: calls.append(args))
+    result, = run(seeded_db, req["id"], Model())
+    assert not result.cards and [r.needed for r in result.reports] == ["human"] and calls == []
+    saved = rows(seeded_db, "requests", req["id"])[0]
+    assert (saved["risk_level"], saved["status"]) == ("urgent", "escalated")
