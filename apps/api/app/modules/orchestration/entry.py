@@ -134,15 +134,19 @@ def _notify_followup(conn, req, key, reviews):
         return
     org = req["org_id"]
     source = reviews[0] if reviews else store.get_dispatch(conn, org, key)
-    # 마지막 글까지의 상태 전이를 본다. 분류만 끝난 동안에는 접수를 다시 연 글의 알림이 아직 남아 있다.
+    # 보통 분류 중 쌓인 글은 접수를 다시 연 이력으로 묶는다. 안내로 수신이 끝났으면 그 뒤 글이 기준이다.
     event = conn.execute(text("""
-        SELECT id,created_at,action,to_status FROM events
-        WHERE org_id=:org AND request_id=:rid AND to_status <> 'classified'
-          AND id <= (SELECT id FROM events WHERE org_id=:org AND request_id=:rid
-                     AND action='message_added' AND detail->>'message_id'=:mid)
-        ORDER BY id DESC LIMIT 1
+        SELECT e.id,e.created_at,e.action,e.to_status,m.id AS added_id,m.created_at AS added_at
+        FROM events m JOIN events e ON e.org_id=m.org_id AND e.request_id=m.request_id AND e.id<=m.id
+        WHERE m.org_id=:org AND m.request_id=:rid AND m.action='message_added' AND m.detail->>'message_id'=:mid
+          AND e.to_status <> 'classified'
+        ORDER BY e.id DESC LIMIT 1
     """), dict(org=org, rid=req["id"], mid=str(source["input_version"]))).mappings().first()
-    if not event or event["action"] != "message_added" or event["to_status"] != "received":
+    if not event:
+        return
+    if event["action"] == "classified" and event["to_status"] == "awaiting_review":
+        event = dict(id=event["added_id"], created_at=event["added_at"])
+    elif event["action"] != "message_added" or event["to_status"] != "received":
         return
     for review in reviews:
         if not review["card_id"] or review["status"] in ("done", "rejected"):
