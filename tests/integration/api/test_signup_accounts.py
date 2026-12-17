@@ -8,6 +8,7 @@ import jwt
 import pytest
 from sqlalchemy import text
 
+from app.core.field_crypto import encrypt
 from app import backend
 from app.core import account_auth, signup
 from app.core.account_auth import issue_kakao_link_token, issue_phone_token
@@ -101,8 +102,8 @@ def member(account_backend, account_id, role="teacher", *, other_org=False, acti
                 connection.execute(text("INSERT INTO organizations(id,name) VALUES (:id,'[가상] 다른 원')"), {"id": org_id})
             connection.execute(text("""
                 INSERT INTO users(id,org_id,role,display_name,account_id,is_active)
-                VALUES (:id,:org,:role,'[가상] 소속',:account,:active)
-            """), {"id": user_id, "org": org_id, "role": role, "account": UUID(account_id), "active": active})
+                VALUES (:id,:org,:role,:_pii_name,:account,:active)
+            """), {**({"id": user_id, "org": org_id, "role": role, "account": UUID(account_id), "active": active}), '_pii_name': encrypt('[가상] 소속', field='users.display_name')})
     return str(user_id)
 
 

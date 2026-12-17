@@ -8,6 +8,7 @@ import pytest
 from alembic import command
 from sqlalchemy import text
 
+from app.core.field_crypto import encrypt
 from app.core import media
 from app.maintenance import after_restore, purge_org, purge_withdrawn, withdraw_child
 from app.mock import seed
@@ -61,13 +62,14 @@ def records(c, files):
              items=json.dumps([{"title": "[TEST] 활동", "photo_ids": [str(seed.demo_id("f04"))]}]))
 
     def sql(query):
-        return c.execute(text(query), k)
+        return c.execute(text(query), {**k, "account_name": encrypt("[TEST] 가입", field="accounts.display_name"),
+                                       "child_name": encrypt("[TEST] 아이", field="children.display_name")})
 
     k["input"] = sql("""INSERT INTO daily_note_inputs(org_id,classroom_id,note_date,author_id,child_memos,activity_items)
         VALUES (:org,:classroom,current_date,:teacher,CAST(:memos AS jsonb),CAST(:items AS jsonb)) RETURNING id""").scalar()
     k["run"] = sql("""INSERT INTO bus_runs(org_id,route_id,direction,teacher_id)
         VALUES (:org,:route,'inbound',:teacher) RETURNING id""").scalar()
-    k["account"] = sql("""INSERT INTO accounts(display_name,is_active) VALUES ('[TEST] 가입',false) RETURNING id""").scalar()
+    k["account"] = sql("""INSERT INTO accounts(display_name,is_active) VALUES (:account_name,false) RETURNING id""").scalar()
     children = []
     for child in ids:
         k.update(child=child, audio=f"consultations/{child}.wav", video=f"videos/{child}.mp4",
@@ -77,7 +79,7 @@ def records(c, files):
             path.parent.mkdir(exist_ok=True)
             path.write_bytes(b"[TEST]")
         sql("""INSERT INTO children(id,org_id,classroom_id,display_name,profile_photo_path)
-            VALUES (:child,:org,:classroom,'[TEST] 아이',:profile)""")
+            VALUES (:child,:org,:classroom,:child_name,:profile)""")
         sql("""INSERT INTO child_guardians(org_id,child_id,user_id,relation)
             VALUES (:org,:child,:parent,'mother')""")
         k["note"] = sql("""INSERT INTO daily_notes(org_id,input_id,child_id,note_date)
@@ -294,10 +296,9 @@ def test_purge_org_only_removes_its_rows_files_and_exclusive_accounts(files, see
     with seeded_db.begin() as c:
         old, keep = records(c, files)
         other = c.scalar(text("INSERT INTO organizations(name) VALUES ('[TEST] 이웃 원') RETURNING id"))
-        shared = c.scalar(text("INSERT INTO accounts(display_name,is_active) VALUES ('[TEST] 두 원',false) RETURNING id"))
+        shared = c.scalar(text('INSERT INTO accounts(display_name,is_active) VALUES (:_pii_name,false) RETURNING id'), {'_pii_name': encrypt('[TEST] 두 원', field='accounts.display_name')})
         c.execute(text("""INSERT INTO users(org_id,role,display_name,account_id)
-            VALUES (:other,'parent','[TEST] 보호자',:shared),(:org,'parent','[TEST] 보호자',:shared)"""),
-            dict(old, other=other, shared=shared))
+            VALUES (:other,'parent',:_pii_name,:shared),(:org,'parent',:_pii_name,:shared)"""), {**(dict(old, other=other, shared=shared)), '_pii_name': encrypt('[TEST] 보호자', field='users.display_name')})
         c.execute(text("""INSERT INTO meal_photos(org_id,meal_date,main_dish,storage_path,media_type,size_bytes)
             VALUES (:other,current_date,'[TEST] 점심','other.jpg','image/jpeg',1)"""), {"other": other})
         (files / "other.jpg").write_bytes(b"[TEST]")
@@ -342,8 +343,7 @@ def test_periodic_step_purges_even_without_related_rows(files, seeded_db, mode, 
     from app.core import jobs
     with seeded_db.begin() as c:
         child = c.scalar(text("""INSERT INTO children(org_id,classroom_id,display_name,withdrawn_at)
-            VALUES (:org,:room,'[TEST] 퇴소',now()-interval '366 days') RETURNING id"""),
-            {"org": seed.ORG, "room": seed.CLASS_STAR})
+            VALUES (:org,:room,:_pii_name,now()-interval '366 days') RETURNING id"""), {**({"org": seed.ORG, "room": seed.CLASS_STAR}), '_pii_name': encrypt('[TEST] 퇴소', field='children.display_name')})
     if mode == "worker":
         monkeypatch.setattr(worker, "settings", replace(worker.settings, data_backend="db", run_in="worker"))
         monkeypatch.setattr(jobs, "publish", lambda *args: None)

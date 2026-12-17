@@ -7,6 +7,7 @@ from uuid import UUID, uuid4
 
 import pytest
 from sqlalchemy import text
+from app.core.field_crypto import encrypt
 
 from app.mock import seed, store
 from app.mock.records import Memory
@@ -317,8 +318,8 @@ def memory_ids(note_backend):
                                {"id": other_org})
             connection.execute(text("""
                 INSERT INTO users (id,org_id,role,login_id,password_hash,display_name)
-                SELECT :id,:org,'teacher',:login,password_hash,'[TEST] 다른 기관 담임' FROM users WHERE id=:source
-            """), {"id": other_user, "org": other_org, "login": f"test-{other_user}", "source": seed.TEACHER})
+                SELECT :id,:org,'teacher',:login,password_hash,:_pii_name FROM users WHERE id=:source
+            """), {"id": other_user, "org": other_org, "login": f"test-{other_user}", "source": seed.TEACHER, "_pii_name": encrypt("[TEST] 다른 기관 담임", field="users.display_name")})
             mid = connection.scalar(text("""
                 INSERT INTO memories (org_id,owner_id,kind,content)
                 VALUES (:org,:owner,'tone','[TEST] 다른 기관') RETURNING id

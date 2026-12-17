@@ -1,5 +1,8 @@
 """[TEST] QA 원의 격리·재시드·트랜잭션과 안전한 진단 계약."""
 
+from app.core.pii_fields import read_row
+from app.core.field_crypto import encrypt
+
 import secrets
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
@@ -61,7 +64,7 @@ def login(client, tag="sj", role="teacher01"):
 def snapshot(org):
     # access_logs는 이 시험이 보내는 읽기·초기화 요청 자신이 남기는 서비스 기록이라 견본·복원 비교에서 빼요.
     with transaction() as connection:
-        return {table: sorted([dict(row) for row in connection.execute(text(f"SELECT * FROM {table} WHERE org_id=:org"),
+        return {table: sorted([read_row(row, table if table in ("users", "children") else None) for row in connection.execute(text(f"SELECT * FROM {table} WHERE org_id=:org"),
                 {"org": org}).mappings()], key=lambda row: str(sorted(row.items())))
                 for table in qa_orgs.DELETE_ORDER if table != "access_logs"}
 
@@ -103,8 +106,7 @@ def test_five_orgs_match_seed_and_second_boot_preserves_edits(client, qa_db):
         assert {t: stable(rows) for t, rows in current.items()} == {t: stable(rows) + SIGNUP_ROWS.get(t, 0) for t, rows in demo.items()}
         assert {u["display_name"] for u in current["users"] if u["account_id"] is None} == {u["display_name"] for u in demo["users"]}
     with transaction() as connection:
-        connection.execute(text("UPDATE children SET display_name='[TEST] 유지' WHERE id=:id"),
-                           {"id": qa_id("sj", seed.CHILD)})
+        connection.execute(text('UPDATE children SET display_name=:_pii_name WHERE id=:id'), {**({"id": qa_id("sj", seed.CHILD)}), '_pii_name': encrypt('[TEST] 유지', field='children.display_name')})
     before = snapshot(qa_id("sj", seed.ORG))
     with transaction() as connection:
         qa_orgs.seed_qa_orgs(connection)
@@ -419,7 +421,7 @@ def test_qa_reset_signup_rows_orphan_accounts_and_shared_account_isolation(clien
     with transaction() as connection:
         for account, org_id in ((only, org), (shared, org), (shared, other)):
             connection.execute(text("""INSERT INTO users(org_id,role,display_name,account_id)
-                VALUES (:org,'teacher','[가상] QA 가입 선생님',:account)"""), {"org": org_id, "account": account.id})
+                VALUES (:org,'teacher',:_pii_name,:account)"""), {**({"org": org_id, "account": account.id}), '_pii_name': encrypt('[가상] QA 가입 선생님', field='users.display_name')})
         connection.execute(text("UPDATE accounts SET join_failures=ARRAY[now()] WHERE id=ANY(:ids)"),
                            {"ids": [only.id, pending.id, shared.id]})
         for account, tag, kind in ((only, "sj", "teacher"), (pending, "sj", "guardian"), (shared, "ym", "guardian")):

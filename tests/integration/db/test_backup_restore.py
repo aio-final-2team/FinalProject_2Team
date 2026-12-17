@@ -9,6 +9,7 @@ from dataclasses import replace
 import pytest
 from sqlalchemy import text
 
+from app.core.field_crypto import encrypt
 from app import backend
 from app.core import media, users
 from app.core.auth import issue_token
@@ -83,7 +84,7 @@ def test_dump_restore_revives_later_deletions_until_after_restore_applies_them(d
             VALUES (:org,:class,:child,current_date,'[TEST] 지울 관찰 기록',:author) RETURNING id"""),
             {"org": seed.ORG, "class": seed.CLASS_STAR, "child": seed.CHILD, "author": seed.TEACHER})
         extra["account"] = connection.scalar(text("""INSERT INTO accounts(phone,phone_verified_at,display_name,kakao_id)
-            VALUES ('01099990001',now(),'[TEST] 탈퇴할 사람','[TEST] restore') RETURNING id"""))
+            VALUES ('01099990001',now(),:_pii_name,'[TEST] restore') RETURNING id"""), {'_pii_name': encrypt('[TEST] 탈퇴할 사람', field='accounts.display_name')})
         connection.execute(text("UPDATE users SET account_id=:account WHERE id=:user"),
                            {"account": extra["account"], "user": seed.TEACHER_AIDE})
         extra["account_memory"] = connection.scalar(text("""

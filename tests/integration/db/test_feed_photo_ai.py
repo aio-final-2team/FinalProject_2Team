@@ -6,6 +6,7 @@ import numpy as np
 import pytest
 from sqlalchemy import text
 
+from app.core.field_crypto import encrypt
 from agents.photos.faces import Face
 from app import backend
 from app.core import class_photos as rules
@@ -220,8 +221,7 @@ def test_feed_photo_confirmation_checks_role_consent_class_and_resource(feed_env
     else:
         with transaction() as connection:
             connection.execute(text("INSERT INTO organizations(id,name) VALUES (:id,'[TEST] 외부')"), {"id": foreign})
-            connection.execute(text("INSERT INTO users(id,org_id,role,login_id,display_name,password_hash) "
-                "VALUES (:id,:id,'parent',:login,'[TEST] 외부','unused')"), {"id": foreign, "login": str(foreign)})
+            connection.execute(text("INSERT INTO users(id,org_id,role,login_id,display_name,password_hash) VALUES (:id,:id,'parent',:login,:_pii_name,'unused')"), {**({"id": foreign, "login": str(foreign)}), '_pii_name': encrypt('[TEST] 외부', field='users.display_name')})
     assert review(feed_env, photo, foreign).status_code == 404
     assert decide(feed_env, photo, face, actor=foreign).status_code == 404
     monkeypatch.setattr(rules.faces, "detect", lambda data: [Face([20, 20, 130, 150], .99, VECTORS[2])])

@@ -8,6 +8,7 @@ from uuid import uuid4
 import pytest
 from sqlalchemy import text
 
+from app.core.field_crypto import encrypt
 from app.mock import seed
 from app.core.schedule import KST
 from tests.integration.db.test_cards import BASE, auth, create
@@ -117,8 +118,8 @@ def test_foreign_rule_is_hidden_and_denial_event_has_no_foreign_key_link(db_clie
         connection.execute(text("INSERT INTO organizations (id,name) VALUES (:id,'[TEST] 다른 기관')"), {"id": org})
         connection.execute(text("""
             INSERT INTO users (id,org_id,role,login_id,display_name,password_hash)
-            VALUES (:id,:org,'teacher','[TEST]-other','[TEST] 다른 담임','[TEST]-unused')
-        """), {"id": owner, "org": org})
+            VALUES (:id,:org,'teacher','[TEST]-other',:_pii_name,'[TEST]-unused')
+        """), {**({"id": owner, "org": org}), '_pii_name': encrypt('[TEST] 다른 담임', field='users.display_name')})
         connection.execute(text("""
             INSERT INTO memory_rules (id,org_id,owner_id,reason_code,rule_text,rule_json)
             VALUES (:id,:org,:owner,'tone','[TEST] 비공개','{}')

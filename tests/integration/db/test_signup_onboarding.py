@@ -1,5 +1,8 @@
 """공공 명단 갱신·QA 명단 연결은 일회용 DB에서만 시험해요."""
 
+from app.core.pii_fields import read_value
+from app.core.field_crypto import encrypt
+
 from dataclasses import replace
 
 from sqlalchemy import text
@@ -42,11 +45,10 @@ def test_signup_onboarding_qa_seed_links_each_org_and_preserves_edits(seeded_db,
             assert linked == row["id"] if row["organization_id"] else linked is None
         for org in QA_ORGS:
             child_id = qa_id(org["tag"], seed.CHILD)
-            assert connection.scalar(text("SELECT birth_date FROM children WHERE id=:id"),
-                                     {"id": child_id}) == seed.CHILDREN[0]["birth_date"]
-        connection.execute(text("UPDATE children SET birth_date='2022-12-25' WHERE id=:id"),
-                           {"id": qa_id("sj", seed.CHILD)})
+            assert read_value(connection.scalar(text("SELECT birth_date FROM children WHERE id=:id"),
+                                     {"id": child_id}), "children.birth_date") == seed.CHILDREN[0]["birth_date"]
+        connection.execute(text('UPDATE children SET birth_date=:_pii_name WHERE id=:id'), {**({"id": qa_id("sj", seed.CHILD)}), '_pii_name': encrypt('2022-12-25', field='children.birth_date')})
         qa_orgs.seed_qa_orgs(connection)
         assert connection.scalar(text("SELECT count(*) FROM organizations WHERE directory_id IS NOT NULL")) == 6
-        assert str(connection.scalar(text("SELECT birth_date FROM children WHERE id=:id"),
-                                     {"id": qa_id("sj", seed.CHILD)})) == "2022-12-25"
+        assert str(read_value(connection.scalar(text("SELECT birth_date FROM children WHERE id=:id"),
+                                     {"id": qa_id("sj", seed.CHILD)}), "children.birth_date")) == "2022-12-25"

@@ -7,6 +7,7 @@ from uuid import UUID, uuid4
 import pytest
 from sqlalchemy import text
 
+from app.core.field_crypto import encrypt
 from app import backend
 from app.core.auth import issue_token
 from app.core.db import transaction
@@ -113,7 +114,7 @@ def test_note_replies_guardian_role_scope_and_denial_log(client, teacher, teache
         with transaction() as connection:
             connection.execute(text("INSERT INTO organizations(id,name) VALUES (:id,'[TEST] 다른 원')"), {"id": foreign})
             connection.execute(text("""INSERT INTO users(id,org_id,role,login_id,display_name,password_hash)
-                VALUES (:id,:org,'parent','test-foreign','[TEST] 보호자','test')"""), {"id": other, "org": foreign})
+                VALUES (:id,:org,'parent','test-foreign',:_pii_name,'test')"""), {**({"id": other, "org": foreign}), '_pii_name': encrypt('[TEST] 보호자', field='users.display_name')})
     foreign_headers = {"Authorization": "Bearer " + issue_token(backend.users.get_user(other))}
     err(post(client, foreign_headers, note, endpoint), 404, "NOT_FOUND")
     assert counts(replies_backend)[4] == after[4] + 1

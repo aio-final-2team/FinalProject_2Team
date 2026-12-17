@@ -7,6 +7,7 @@ import pytest
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 
+from app.core.field_crypto import encrypt
 from app.core import scope, users
 from app.core.auth import issue_token
 from app.core.errors import ApiError
@@ -27,12 +28,12 @@ def records(seeded_db):
         for role in ("teacher", "parent"):
             connection.execute(text("""
                 INSERT INTO users (id,org_id,role,display_name,login_id,password_hash)
-                VALUES (:id,:org,:role,'[TEST] 다른 사람',:login_id,'not-used')
-            """), {"id": ids[role], "org": ids["org"], "role": role, "login_id": f"other-{role}"})
+                VALUES (:id,:org,:role,:_pii_name,:login_id,'not-used')
+            """), {**({"id": ids[role], "org": ids["org"], "role": role, "login_id": f"other-{role}"}), '_pii_name': encrypt('[TEST] 다른 사람', field='users.display_name')})
         connection.execute(text("""
             INSERT INTO children (id,org_id,classroom_id,display_name)
-            VALUES (:child,:org,:class,'[TEST] 다른 아이')
-        """), ids)
+            VALUES (:child,:org,:class,:_pii_name)
+        """), {**ids, '_pii_name': encrypt('[TEST] 다른 아이', field='children.display_name')})
         connection.execute(text("""
             INSERT INTO child_guardians (child_id,org_id,user_id,relation) VALUES (:child,:org,:parent,'other')
         """), ids)
@@ -357,7 +358,7 @@ def test_scope_functions_share_caller_connection_and_leave_rollback_to_caller(se
         tx = connection.begin()
         connection.execute(text("UPDATE requests SET title='[TEST] 미커밋' WHERE id=:id"), {"id": records["local_request"]})
         assert scope.request_in_scope(user, records["local_request"], connection=connection)["title"] == "[TEST] 미커밋"
-        connection.execute(text("UPDATE children SET display_name='[TEST] 미커밋' WHERE id=:id"), {"id": seed.CHILD})
+        connection.execute(text('UPDATE children SET display_name=:_pii_name WHERE id=:id'), {**({"id": seed.CHILD}), '_pii_name': encrypt('[TEST] 미커밋', field='children.display_name')})
         assert scope.child_in_scope(user, seed.CHILD, connection=connection)["display_name"] == "[TEST] 미커밋"
         connection.execute(text("UPDATE classrooms SET name='[TEST] 미커밋' WHERE id=:id"), {"id": seed.CLASS_STAR})
         assert scope.classroom_in_scope(user, seed.CLASS_STAR, connection=connection)["name"] == "[TEST] 미커밋"

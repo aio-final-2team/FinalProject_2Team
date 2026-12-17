@@ -8,6 +8,7 @@ from uuid import UUID
 import pytest
 from sqlalchemy import text
 
+from app.core.field_crypto import encrypt
 from app import backend
 from app.core.db import transaction
 from app.mock import seed, store
@@ -878,8 +879,7 @@ def test_consultation_recording_permissions_all_operations(audio_context, client
     if ctx.engine:
         with ctx.engine.begin() as c:
             c.execute(text("INSERT INTO organizations(id,name) VALUES (:id,'[TEST] 다른 원')"), {"id": foreign})
-            c.execute(text("INSERT INTO users(id,org_id,role,display_name,login_id,password_hash) "
-                           "VALUES (:id,:id,'teacher','[TEST]',:login,'[TEST]')"), {"id": foreign, "login": str(foreign)})
+            c.execute(text("INSERT INTO users(id,org_id,role,display_name,login_id,password_hash) VALUES (:id,:id,'teacher',:_pii_name,:login,'[TEST]')"), {**({"id": foreign, "login": str(foreign)}), '_pii_name': encrypt('[TEST]', field='users.display_name')})
     app.dependency_overrides[current_user] = lambda: CurrentUser(id=foreign, org_id=foreign, role="teacher")
     try:
         assert audio_upload(client, teacher, ctx).status_code == 404

@@ -5,6 +5,7 @@ from uuid import UUID, uuid4
 import pytest
 from sqlalchemy import text
 
+from app.core.field_crypto import encrypt
 from app import backend
 from app.core.db import transaction
 from app.mock import notes, notifications, request_actions, seed, store
@@ -109,8 +110,7 @@ def test_care_list_includes_current_child_identity(client, parent, teacher, dire
         store.state().children[seed.CHILD].display_name = "[TEST] 바뀐 아이 이름"
     else:
         with transaction() as connection:
-            connection.execute(text("UPDATE children SET display_name='[TEST] 바뀐 아이 이름' WHERE id=:id"),
-                               {"id": seed.CHILD})
+            connection.execute(text('UPDATE children SET display_name=:_pii_name WHERE id=:id'), {**({"id": seed.CHILD}), '_pii_name': encrypt('[TEST] 바뀐 아이 이름', field='children.display_name')})
     for actor in (teacher, director):
         result = client.get(BASE + "/care-requests?size=100", headers=actor)
         assert result.status_code == 200, result.text

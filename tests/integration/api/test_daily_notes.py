@@ -8,6 +8,7 @@ from uuid import UUID, uuid4
 import pytest
 from sqlalchemy import text
 
+from app.core.field_crypto import encrypt
 from app import backend
 from app.core.constants import LATE_NOTE_REQUEST_NOTICE
 from app.mock import notes as mock_notes, seed, store
@@ -510,8 +511,8 @@ def test_batch_card_shows_missing_child_and_regenerate_only_creates_unprotected_
         from app.core.db import transaction
         with transaction() as connection:
             connection.execute(text("""
-                INSERT INTO children (id,org_id,classroom_id,display_name) VALUES (:id,:org,:class,'[TEST] 전입 아이')
-            """), {"id": child_id, "org": seed.ORG, "class": seed.CLASS_STAR})
+                INSERT INTO children (id,org_id,classroom_id,display_name) VALUES (:id,:org,:class,:_pii_name)
+            """), {**({"id": child_id, "org": seed.ORG, "class": seed.CLASS_STAR}), '_pii_name': encrypt('[TEST] 전입 아이', field='children.display_name')})
     card = batch_card(client, teacher)
     detail = client.get(f"{BASE}/cards/{card['id']}", headers=teacher).json()["card"]
     assert detail["note_batch"] == card["note_batch"]

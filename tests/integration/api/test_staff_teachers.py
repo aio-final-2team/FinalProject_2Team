@@ -7,6 +7,7 @@ import pytest
 from argon2 import PasswordHasher
 from sqlalchemy import text
 
+from app.core.field_crypto import encrypt
 from app import backend
 from app.core.db import transaction
 from app.mock import seed, store
@@ -72,8 +73,8 @@ def test_list_skips_inactive_other_org_and_ended_assignments(client, director, t
             connection.execute(text("INSERT INTO organizations(id,name) VALUES (:org,'[TEST] 다른 원')"), {"org": other_org})
             connection.execute(text("""
                 INSERT INTO users(id,org_id,role,login_id,display_name,password_hash)
-                VALUES (:id,:org,'teacher','[TEST] outsider','[TEST] 다른 원 선생님',:hash)
-            """), {"id": outsider, "org": other_org, "hash": PasswordHasher().hash(seed.DEMO_PASSWORD)})
+                VALUES (:id,:org,'teacher','[TEST] outsider',:_pii_name,:hash)
+            """), {**({"id": outsider, "org": other_org, "hash": PasswordHasher().hash(seed.DEMO_PASSWORD)}), '_pii_name': encrypt('[TEST] 다른 원 선생님', field='users.display_name')})
             connection.execute(text("UPDATE classroom_staff SET valid_to=:day WHERE user_id=:id"),
                                {"day": yesterday, "id": seed.TEACHER})
     # 담임 기간이 끝난 선생님은 남되 반이 비고, 비활성·다른 기관 선생님은 빠져요.

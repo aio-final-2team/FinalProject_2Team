@@ -7,6 +7,7 @@ from uuid import uuid4
 import pytest
 from sqlalchemy import text
 
+from app.core.field_crypto import encrypt
 from app import backend
 from app.core.db import transaction
 from app.core.schedule import KST
@@ -60,7 +61,7 @@ def test_forbidden_scope_is_recorded_without_foreign_data(client, teacher, direc
         with transaction() as connection:
             connection.execute(text("INSERT INTO organizations(id,name) VALUES (:id,'[TEST] 다른 원')"), {"id": foreign})
             connection.execute(text("""INSERT INTO users(id,org_id,role,login_id,display_name,password_hash)
-                VALUES (:id,:org,'teacher','test-foreign','[TEST] 교사','test')"""), {"id": other, "org": foreign})
+                VALUES (:id,:org,'teacher','test-foreign',:_pii_name,'test')"""), {**({"id": other, "org": foreign}), '_pii_name': encrypt('[TEST] 교사', field='users.display_name')})
     else:
         store.state().users[other] = store.User(other, foreign, "teacher", "test-foreign", "test", "[TEST] 교사")
     for headers, uid in ((teacher, seed.TEACHER_OTHER), (director, other), (director, seed.PARENT), (director, uuid4())):

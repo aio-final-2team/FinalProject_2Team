@@ -5,6 +5,7 @@ from datetime import datetime, timedelta
 import pytest
 from sqlalchemy import text
 
+from app.core.field_crypto import encrypt
 from app.core.schedule import KST
 from app.mock import seed
 from app.modules.documents import answer
@@ -96,7 +97,7 @@ def test_legacy_transfer_keeps_previous_class_evidence(seeded_db):
 def test_legacy_sent_note_masks_other_child(seeded_db):
     day = datetime.now(KST).date()
     with seeded_db.begin() as conn:
-        conn.execute(text("UPDATE children SET display_name='가온' WHERE id=:child"), {"child": seed.CHILD_OTHER})
+        conn.execute(text('UPDATE children SET display_name=:_pii_name WHERE id=:child'), {**({"child": seed.CHILD_OTHER}), '_pii_name': encrypt('가온', field='children.display_name')})
         add_note(conn, day)
     row, = answer.sent_note_chunks(inquiry(), day, day)
     assert row["quote"] == row["content"] == "○○과 놀았어요"
