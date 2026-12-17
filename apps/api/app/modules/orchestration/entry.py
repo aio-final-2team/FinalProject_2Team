@@ -551,6 +551,38 @@ def run_dispatch(dispatch_id, *, handoff=False, expected_attempt=None):
         active_trace_id.reset(token)
 
 
+def event_recheck(conn, director, item):
+    """원장의 결정을 그 시점의 같은 반·행사 최신 A 문서판과 시도에만 연결한다."""
+    from app.modules.consultations import event_checks
+    from app.modules.documents.calendar import listing
+
+    org, room = director.org_id, item["classroom_id"]
+    pending = event_checks.pending_check(conn, org, room, item["id"])
+    if not pending:
+        return {}
+    ids = [str(s["document_id"]) for event in listing(director, date.min, date.max)["items"]
+           if event["title"] == pending.event_key for s in event["sources"]]
+    target = conn.execute(text("""
+        SELECT * FROM agent_dispatch WHERE org_id=:org AND classroom_id=:room AND source_kind='event_check'
+          AND source_id=ANY(:ids) AND input_version>:version AND (seq IS NULL OR work_type='event_check')
+        ORDER BY input_version DESC,seq NULLS LAST LIMIT 1 FOR UPDATE
+    """), dict(org=org, room=room, ids=ids, version=pending.source_version)).mappings().first()
+    if not target or target["lease_until"]:
+        return {}
+    # 일반 점검이 아직 시작되지 않았으면 분류에, 이미 끝났으면 H1 항목에만 결정을 붙인다.
+    if target["status"] == "held" and target["work_type"] == "event_check" and conn.scalar(text("""
+        SELECT id FROM agent_holds WHERE org_id=:org_id AND dispatch_id=:id AND code='H1' AND released_at IS NULL
+    """), target):
+        if not store.reopen_dispatch(conn, org, target["id"]):
+            return {}
+        attempt = target["attempt"] + 1
+    elif target["status"] == "open":
+        attempt = max(target["attempt"], 1)
+    else:
+        return {}
+    return dict(event_dispatch=str(target["id"]), event_attempt=attempt, pending_check=str(pending.id))
+
+
 def _event_inputs(conn, event, claim, job):
     from app.modules.consultations import event_checks
     from app.modules.documents.calendar import listing
@@ -562,6 +594,25 @@ def _event_inputs(conn, event, claim, job):
             if job == "correction":
                 data = event_checks.schedule_read(conn, event.org_id, event, item["title"])
                 return dict(data, event_key=item["title"])
+            decision = conn.execute(text("""
+                SELECT e.actor_id, e.detail->>'pending_check' AS pending FROM events e
+                JOIN users u ON (u.id,u.org_id)=(e.actor_id,e.org_id)
+                WHERE e.org_id=:org AND e.actor_type='user' AND e.action='checked' AND u.role='director' AND u.is_active
+                  AND e.detail->>'review_action'='recheck' AND e.detail->>'event_dispatch'=:dispatch
+                  AND e.detail->>'event_attempt'=:attempt
+                ORDER BY e.id DESC LIMIT 1 FOR SHARE OF u
+            """), dict(org=event.org_id, dispatch=str(claim.dispatch_id), attempt=str(claim.attempt))).first()
+            if decision:
+                data = event_checks.event_inputs(conn, event, claim, item["title"], confirmed_by=decision.actor_id,
+                                                 pending_id=UUID(decision.pending))
+                if not data["correction_pending"] and not data["conflicts"]:
+                    hold = conn.scalar(text("""
+                        SELECT id FROM agent_holds WHERE org_id=:org AND dispatch_id=:dispatch
+                          AND code='H1' AND released_at IS NULL
+                    """), dict(org=event.org_id, dispatch=claim.dispatch_id))
+                    if hold:
+                        store.release_hold(conn, event.org_id, hold, decision.actor_id)
+                return data
             return event_checks.event_inputs(conn, event, claim, item["title"])
 
 

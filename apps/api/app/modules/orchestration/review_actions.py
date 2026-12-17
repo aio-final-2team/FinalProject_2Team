@@ -216,18 +216,24 @@ def decide(user, review_id, body):
         draft_version = row["version"]
         validate(user, _prepare(row, decisions, req), body)
         linked = None
+        recheck = {}
         if body.action == "create_followup":
             try:
                 linked = commands.create_followup(conn, user.org_id, item["id"], confirmed_by=user.id)
             except PermissionError:
                 raise ApiError(404, "NOT_FOUND") from None
         elif body.action == "recheck":
-            if not store.reopen_dispatch(conn, user.org_id, item["id"]):
+            if (item["source_kind"] == item["work_type"] == "event_check" and "H1" in row["holds"]
+                    and row["kind"] == "director_report" and user.role == "director"):
+                from app.modules.orchestration.entry import event_recheck
+
+                recheck = event_recheck(conn, user, item)
+            elif not store.reopen_dispatch(conn, user.org_id, item["id"]):
                 raise ApiError(409, "INVALID_TRANSITION")
         elif can_release_risk(user, row):
             store.release_hold(conn, user.org_id, UUID(row["holds"]["H6"]["id"]), user.id)
         result = ReviewResult(id=review_id, version=body.version+1, action=body.action, followup_request_id=linked)
         events.record(conn, req or dict(org_id=user.org_id, id=None), "checked", actor_type="user", actor_id=user.id,
                       review_id=str(review_id), review_version=body.version, draft_version=draft_version,
-                      review_action=body.action, review_result=result.model_dump(mode="json"))
+                      review_action=body.action, review_result=result.model_dump(mode="json"), **recheck)
         return result
