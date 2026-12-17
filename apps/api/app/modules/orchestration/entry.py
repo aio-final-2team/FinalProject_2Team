@@ -127,13 +127,7 @@ def _unassigned_followup(conn, org, key, source, reviews):
                 return row["card_id"]
 
 
-def _notify_followup(conn, req, key, reviews):
-    from app.modules.notifications.notifications import enqueue
-
-    if req["type"] in CARE_REQUEST_TYPES:
-        return
-    org = req["org_id"]
-    source = reviews[0] if reviews else store.get_dispatch(conn, org, key)
+def _followup_event(conn, req, source, *, retry=False):
     # 보통 분류 중 쌓인 글은 접수를 다시 연 이력으로 묶는다. 안내로 수신이 끝났으면 그 뒤 글이 기준이다.
     event = conn.execute(text("""
         SELECT e.id,e.created_at,e.action,e.to_status,m.id AS added_id,m.created_at AS added_at
@@ -141,12 +135,25 @@ def _notify_followup(conn, req, key, reviews):
         WHERE m.org_id=:org AND m.request_id=:rid AND m.action='message_added' AND m.detail->>'message_id'=:mid
           AND e.to_status <> 'classified'
         ORDER BY e.id DESC LIMIT 1
-    """), dict(org=org, rid=req["id"], mid=str(source["input_version"]))).mappings().first()
+    """), dict(org=req["org_id"], rid=req["id"], mid=str(source["input_version"]))).mappings().first()
     if not event:
         return
-    if event["action"] == "classified" and event["to_status"] == "awaiting_review":
-        event = dict(id=event["added_id"], created_at=event["added_at"])
-    elif event["action"] != "message_added" or event["to_status"] != "received":
+    if event["action"] == "message_added" and event["to_status"] == "received":
+        return event
+    # 검토 중의 일반 추가 글은 접수 때 바로 알린다. 그때 수신자가 없었던 경우에만 복구한다.
+    if ((event["action"] == "classified" and event["to_status"] == "awaiting_review")
+            or (retry and event["to_status"] in ("awaiting_review", "needs_info"))):
+        return dict(id=event["added_id"], created_at=event["added_at"])
+
+
+def _notify_followup(conn, req, key, reviews):
+    from app.modules.notifications.notifications import enqueue
+
+    if req["type"] in CARE_REQUEST_TYPES:
+        return
+    org = req["org_id"]
+    source = reviews[0] if reviews else store.get_dispatch(conn, org, key)
+    if not (event := _followup_event(conn, req, source)):
         return
     for review in reviews:
         if not review["card_id"] or review["status"] in ("done", "rejected"):
@@ -559,9 +566,28 @@ def _retry_report(row):
                 _notify_followup(conn, req, row.dispatch_id, [report])
 
 
+def _retry_followup(row):
+    from app.modules.notifications.notifications import enqueue_missing_followup
+
+    with transaction() as conn:
+        item = store.get_dispatch(conn, row.org_id, row.dispatch_id)
+        req, _ = _request(conn, _incident(conn, item), lock=True)
+        if not req or req["type"] in CARE_REQUEST_TYPES or req["status"] not in ("awaiting_review", "needs_info"):
+            return
+        event = _followup_event(conn, req, item, retry=True)
+        if not event:
+            return
+        # 순회 목록을 읽은 뒤 원장이 먼저 재배정했다면 지금 담당자에게만 연결한다.
+        card = cards.get_card(conn, row.org_id, row.card_id)
+        if card["request_id"] != req["id"] or card["status"] not in ("unassigned", "pending"):
+            return
+        enqueue_missing_followup(conn, event, req, card)
+
+
 def sweep(now, mode):
     """각 배정의 재전달 시각을 같은 잠금 아래 남긴다. 전송 실패도 다음 회차에 인계한다."""
     from app.core.jobs import isolated_step, publish
+    from app.modules.notifications.notifications import missing_followups
 
     pending = []
     with transaction() as conn:
@@ -571,8 +597,11 @@ def sweep(now, mode):
               AND EXISTS (SELECT FROM users WHERE org_id=r.org_id AND role='director' AND is_active)
             ORDER BY r.incident_id,r.dispatch_id
         """)).all()
+        followups = missing_followups(conn)
     for row in reports:
         isolated_step("director_report", lambda: _retry_report(row))
+    for row in followups:
+        isolated_step("parent_message", lambda: _retry_followup(row))
     with transaction() as conn:
         args = dict(kinds=list(SOURCES), rechecks=list(_RECHECK_SOURCES), now=now, before=now - INTERVAL)
         for org in conn.scalars(text("""
