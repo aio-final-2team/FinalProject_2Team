@@ -9,6 +9,7 @@ from sqlalchemy.engine import Connection
 from agents.compare.design_a.ports import event_check as compare_dates
 from agents.guardrails.injection import suspicious_chunk
 from app.core import users
+from app.modules.consultations import audit
 from app.modules.documents import ports
 from app.modules.documents.conflicts import normalize_label
 from app.modules.documents.tools import checked_query
@@ -94,7 +95,7 @@ def event_inputs(conn: Connection, incident: Incident, claim: Claim, event_key: 
                 or any(f.get("id") in refs for f in pending["facts"] + pending["conflicts"])):
             raise ValueError("미결 정정 이후의 새 원문이 필요해요")
         if result["facts"] and not result["conflicts"]:
-            conn.execute(text("UPDATE event_checks SET resolved_at=clock_timestamp() WHERE id=:id"), pending)
+            audit.resolve(conn, pending["id"], confirmed_by)
             pending = None
     if not pending:
         # 원장 확인으로 닫는 행과 새 판의 근거도 한 트랜잭션으로 남긴다.
