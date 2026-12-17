@@ -17,7 +17,7 @@ from uuid import UUID, uuid4
 
 from sqlalchemy import text
 
-from agents.graphs.daily_note import common_lines, mask_note_names
+from agents.graphs.daily_note import mask_note_names
 from app.api.schemas.actions import NoteContent
 from app.api.schemas.views import OpenCheck
 from app.core import scope
@@ -34,7 +34,7 @@ from app.modules.daily_notes.events import edited_child_ids, record, run_state
 from app.modules.daily_notes.note_toolbox import NoteToolbox
 from app.modules.daily_notes.stub_writer import failed_child
 from app.modules.daily_records.records import with_record_memos
-from app.modules.orchestration.interfaces import CardDraft
+from app.modules.orchestration.interfaces import CardDraft, Hold, HoldCode
 from app.modules.requests import ports as requests_port
 
 log = logging.getLogger(__name__)
@@ -320,7 +320,7 @@ def run_daily_note_drafts(input_id):
     trigger, queue_wait_ms = metadata.get("draft_trigger", "initial"), metadata["queue_wait_ms"]
     try:
         with transaction() as connection:
-            target = hold = inputs = None
+            target = hold = inputs = prepared = None
             version = metadata.get("input_version", 1)
             if is_a:
                 event, _ = review.enqueue(connection, entry, version)
@@ -329,9 +329,9 @@ def run_daily_note_drafts(input_id):
             payload = _payload(connection, entry)
             if is_a:
                 inputs = close_inputs(payload)
-                hold = review.supplies_check(connection, target, entry["note_date"], payload["supplies"]) if any(inputs) else None
-                if hold:
-                    payload["supplies"] = ""
+                if any(inputs):
+                    prepared, hold = review.supplies_lines(connection, target, entry["note_date"], entry["supplies"])
+                    payload["supplies"] = "\n\n".join(line["value"] for line in prepared)
             confirmed = set(connection.scalars(text("""
                 SELECT child_id::text FROM daily_notes WHERE input_id=:id AND status IN ('ready','sent')
             """), {"id": input_id}))
@@ -363,10 +363,13 @@ def run_daily_note_drafts(input_id):
             if is_a and any(inputs):
                 inputs = close_inputs(latest)
                 if not hold and any(inputs):
-                    hold = review.supplies_check(connection, target, entry["note_date"], latest["supplies"])
+                    fresh, hold = review.supplies_lines(connection, target, entry["note_date"], entry["supplies"], lock=True)
+                    if prepared and not fresh and not hold:
+                        hold = Hold(HoldCode.ANSWER_GAP, "준비물 원문을 다시 확인해 주세요.")
+                    prepared = fresh
 
             def apply():
-                _save_rows(connection, entry, payload, latest, rows, counts, metadata, trigger, hold)
+                _save_rows(connection, entry, payload, latest, rows, counts, metadata, trigger, hold, prepared)
 
             if is_a:
                 reason = review.NoteReview(connection, entry, apply, hold).finish(version, inputs)
@@ -419,12 +422,11 @@ def run_daily_note_drafts(input_id):
                             validation_result="job_failed", recovery_status="pending" if trigger == "initial" else "handed_off")
 
 
-def _save_rows(connection, entry, payload, latest, rows, counts, metadata, trigger, hold):
+def _save_rows(connection, entry, payload, latest, rows, counts, metadata, trigger, hold, prepared=None):
     input_id = entry["id"]
     edited = edited_child_ids(connection, input_id)
     current_children = {c["child_id"]: c for c in latest["children"]}
     input_children = {c["child_id"]: c for c in payload["children"]}
-    supplies = common_lines(payload).get("supplies") if entry.get("target") and not hold else None
     for row in rows:
         previous = connection.execute(text("""
             SELECT * FROM daily_notes WHERE input_id=:input AND child_id=:child FOR UPDATE
@@ -450,8 +452,8 @@ def _save_rows(connection, entry, payload, latest, rows, counts, metadata, trigg
             # 작성기가 준비물 문구를 바꾸거나 추가해도 문서와 대조한 반 공통 줄만 허용한다.
             items = row["content"]["items"]
             items[:] = [line for line in items if line["key"] != "supplies"]
-            if supplies:
-                items.append(supplies)
+            if prepared and not hold:
+                items.extend(prepared)
             else:
                 checks = [c for c in checks if c["item_key"] != "supplies"]
             if hold:
