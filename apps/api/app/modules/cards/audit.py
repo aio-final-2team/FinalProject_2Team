@@ -2,7 +2,7 @@
 
 from sqlalchemy import text
 
-from app.core.log_policy import fingerprint
+from app.core.log_policy import RECORD_ONLY, fingerprint
 from app.modules.requests import events
 
 
@@ -18,11 +18,11 @@ def decision(conn, req, user, body, draft_version, result):
     actor = dict(actor_type="user", actor_id=user.id, review_id=str(result.id))
     events.record(conn, req or dict(org_id=user.org_id, id=None), "checked", **actor, **reason(body),
                   review_version=body.version, draft_version=draft_version,
-                  review_action=body.action, review_result=result.model_dump(mode="json"))
+                  review_action=body.action, review_result=result.model_dump(mode="json"), **RECORD_ONLY)
     if req and body.action == "confirm" and body.reason_code == "admin_referral" and not conn.scalar(text("""
         SELECT 1 FROM events WHERE org_id=:org_id AND request_id=:id AND action='assigned' AND detail->>'route_code'='admin'
     """), req):
-        events.record(conn, req, "assigned", **actor, route_code="admin")
+        events.record(conn, req, "assigned", **actor, route_code="admin", **RECORD_ONLY)
 
 
 def recovered(conn, rows):
@@ -30,7 +30,7 @@ def recovered(conn, rows):
     for row in rows:
         events.record(conn, dict(org_id=row["org_id"], id=row["source_id"] if row["source_kind"] == "request" else None), "dispatch_recovered",
                       dispatch_id=str(row["id"]), trace_id=row["trace_id"],
-                      attempt=row["attempt"], previous_attempt=row["attempt"] - 1)
+                      attempt=row["attempt"], previous_attempt=row["attempt"] - 1, **RECORD_ONLY)
         keys.append(row["id"])
     return keys
 
@@ -38,7 +38,7 @@ def recovered(conn, rows):
 def redraft(conn, req, row):
     events.record(conn, req or dict(org_id=row["org_id"], id=None), "review_redrafted",
                   review_id=str(row["id"]), prev_payload_hash=fingerprint(row["payload"])["sha"],
-                  version_from=row["version"], version_to=row["version"] + 1)
+                  version_from=row["version"], version_to=row["version"] + 1, **RECORD_ONLY)
 
 
 def redraft_card(conn, req, args):

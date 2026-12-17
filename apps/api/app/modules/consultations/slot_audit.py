@@ -7,6 +7,7 @@ from datetime import timedelta
 from sqlalchemy import text
 
 from app.core.errors import ApiError
+from app.core.log_policy import RECORD_ONLY
 from app.modules.cards.ports import get_card
 from app.modules.requests.events import record
 
@@ -62,4 +63,4 @@ def proposed(conn, org, card, candidates):
     repeated = sum(any(row["start"] < p.upper and p.lower < row["end"] for p in periods) for row in candidates)
     record(conn, dict(id=rid, org_id=org), "checked", card=dict(id=card), feature="consultation_slots",
            preference_source=getattr(candidates, "source", "unknown"),
-           compared_count=len(candidates) if comparable else 0, repeated_condition_count=repeated if comparable else None)
+           compared_count=len(candidates) if comparable else 0, repeated_condition_count=repeated if comparable else None, **RECORD_ONLY)

@@ -5,7 +5,7 @@ from uuid import UUID
 
 from sqlalchemy import Connection, text
 
-from app.core.log_policy import is_debug
+from app.core.log_policy import RECORD_ONLY, is_debug
 from app.modules.orchestration.interfaces import Incident, final_check
 from app.modules.requests import events
 
@@ -77,7 +77,7 @@ def summarize(conn: Connection, org_id: UUID, incident: Incident) -> None:
                   trace_id=incident.trace_id, incident_id=str(incident.incident_id), input_version=incident.input_version,
                   role_calls=dict(role_calls), expected_count=len(rows), missing_count=missing, excluded_count=len(excluded), held_count=held,
                   completed_count=int(not (held or handoff or missing)), handoff_count=int(handoff),
-                  check_ran=bool(checked), **counts)
+                  check_ran=bool(checked), **counts, **RECORD_ONLY)
 
 
 def classification(fields, proposal):

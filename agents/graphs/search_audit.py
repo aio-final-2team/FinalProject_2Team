@@ -1,7 +1,7 @@
 """검색 종료 시 도구 인자·검색 조각을 버리고 횟수만 저장한다."""
 
 from app.core.db import transaction
-from app.core.log_policy import best_effort
+from app.core.log_policy import RECORD_ONLY, best_effort
 
 
 @best_effort
@@ -12,13 +12,13 @@ def _gather(toolbox, feature, rounds, called, summary, result):
         with transaction() as conn:
             record(conn, dict(org_id=req["org_id"], id=req.get("id")), "checked", feature=feature, rounds=rounds,
                    calls=len(called), dedup_skips=sum("repeat" in row for row in summary),
-                   selected_chunks=len(result or ()), failed=result is None)
+                   selected_chunks=len(result or ()), failed=result is None, **RECORD_ONLY)
 
 
 def selected(conn, req, groups, result):
     from app.modules.requests.events import record
     record(conn, req, "checked", feature="reply", rounds=1, calls=len(groups), dedup_skips=0,
-           selected_chunks=len(result), tool_mode="fixed")
+           selected_chunks=len(result), tool_mode="fixed", **RECORD_ONLY)
     return result
 
 

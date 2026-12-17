@@ -34,6 +34,8 @@ def enqueue(connection, event, req, recipient_id, kind, body=None, *, dedupe_key
 
 
 def notify_event(connection, event, req, card):
+    if event["detail"].get("record_only"):
+        return
     if event["action"] == "reassigned":
         enqueue(connection, event, req, card["assignee_id"], "reassigned")
         return

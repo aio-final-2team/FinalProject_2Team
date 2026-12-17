@@ -20,6 +20,15 @@ def _text(value):
     return "" if value is None else json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
 
 
+# 기록만 하려고 남기는 events 행의 detail 표지. 카드 처리 이력·알림·돌봄 이력처럼 사람이 보는 곳은
+# visible_events()로 이 행을 거른다. 새 기록 행은 이 표지를 detail에 달면 된다.
+RECORD_ONLY = {"record_only": True}
+
+
+def visible_events(alias="events"):
+    return f"({alias}.detail->>'record_only') IS DISTINCT FROM 'true'"
+
+
 def fingerprint(text):
     value = _text(text)
     return {"chars": len(value), "sha": sha256(value.encode()).hexdigest()}

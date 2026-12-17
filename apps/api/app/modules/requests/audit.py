@@ -1,7 +1,7 @@
 """승인된 분류 칸의 출처와 모델 호출 대상만 기록한다."""
 
 from app.core.ai_runs import ai_run
-from app.core.log_policy import best_effort, fingerprint
+from app.core.log_policy import RECORD_ONLY, best_effort, fingerprint
 from app.modules.requests import supervisor
 from app.modules.requests.events import record
 
@@ -80,4 +80,4 @@ def classification(fields):
 def rechecked(conn, req, fields):
     # 추가 글은 첫 접수와 달리 상태 전이나 보호자 SSE의 검색 단계를 다시 만들지 않는다.
     record(conn, req, "tool_called", actor_type="agent", agent_name="supervisor",
-           tool="classify_request", **classification(fields))
+           tool="classify_request", **RECORD_ONLY, **classification(fields))

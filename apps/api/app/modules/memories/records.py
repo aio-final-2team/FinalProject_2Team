@@ -13,7 +13,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from app.core.ai_runs import ai_run, note_used
 from app.core.constants import CARE_NOTE_CATEGORIES
-from app.core.log_policy import best_effort, edit_metrics, fingerprint, write
+from app.core.log_policy import RECORD_ONLY, best_effort, edit_metrics, fingerprint, write
 from app.core.schedule import KST
 from app.modules.requests.events import record
 
@@ -130,7 +130,7 @@ def answer_search(req, outcome, similarity=None):
         version = conn.scalar(text('SELECT max(id) FROM request_messages WHERE request_id=:id AND org_id=:org'),
                               dict(id=req['id'], org=req['org_id']))
         event = record(conn, req, 'saved_answer_selected', input_version=version, outcome=outcome,
-                       similarity_band=None if similarity is None else int(similarity*10), prior_answer_used=False)
+                       similarity_band=None if similarity is None else int(similarity*10), prior_answer_used=False, **RECORD_ONLY)
         _search.set((event['id'], False))
 
 
@@ -143,8 +143,8 @@ def reuse_approval(conn, req, card, user, choice, content):
         ORDER BY created_at DESC,id DESC LIMIT 1"""), dict(id=req['id'], org=req['org_id'], sha=fingerprint(card['draft'].get('text',''))['sha'])).scalar_one_or_none()
     if selected:
         record(conn, req, 'saved_answer_approved', card=card, actor_type='user', actor_id=user.id,
-               card_version=card['version'], feature='reply', **{k:v for k,v in selected.items() if k!='trace_id'},
-               edit=edit_metrics(card['draft'].get('text',''), content.get('text','')))
+               card_version=card['version'], feature='reply', **{k:v for k,v in selected.items() if k not in ('trace_id', *RECORD_ONLY)},
+               edit=edit_metrics(card['draft'].get('text',''), content.get('text','')), **RECORD_ONLY)
 
 
 @best_effort

@@ -8,6 +8,7 @@ from sqlalchemy import text
 from sqlalchemy.engine import Connection
 
 from app.core.constants import CARE_REQUEST_TYPES
+from app.core.log_policy import visible_events
 from app.core.request_rules import classify, RECLASSIFY_TYPES
 from app.modules.documents.tools import DAYS_BEFORE
 from app.modules.orchestration.interfaces import Scope
@@ -51,12 +52,13 @@ def inquiry_messages(conn, org_id, request_id):
 def _rows(conn, org_id, scope, types, *, day=None, since=None):
     if scope.org_id != org_id or (scope.guardian_id and not scope.child_id):
         raise PermissionError("조회 범위가 달라요")
-    rows = conn.execute(text("""
+    rows = conn.execute(text(f"""
         SELECT r.id,r.child_id,r.requester_id,r.type,r.body,r.status,r.created_at,r.topic_key,r.care_detail,
             CASE WHEN r.type IN ('medication','pickup') THEN COALESCE((
                 SELECT jsonb_agg(jsonb_build_object('action',e.action,'created_at',e.created_at,
                     'detail',e.detail) ORDER BY e.id)
                 FROM events e WHERE (e.org_id,e.request_id)=(r.org_id,r.id) AND e.card_id IS NULL
+                  AND {visible_events('e')}
             ),'[]') END AS care_history
         FROM requests r WHERE org_id=:org AND classroom_id=:room AND type=ANY(:types)
           AND (CAST(:child AS uuid) IS NULL OR child_id=:child)
