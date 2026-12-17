@@ -99,7 +99,7 @@ def request_input(conn, incident):
     return dict(req, body=body, created_at=rows[-1]["created_at"], teacher_id=scope.teacher_id)
 
 
-def _personal(conn, scope, sources):
+def _personal(conn, scope, sources, *, lock=False):
     """도구가 돌려준 개인 근거는 날짜와 참조 ID만 사용해 주인에게 다시 읽는다."""
     readers = {"daily_note": notes.daily_notes, "daily_record": notes.child_records, "care_request": notes.care}
     groups = {}
@@ -110,7 +110,8 @@ def _personal(conn, scope, sources):
             groups.setdefault((kind, date.fromisoformat(source[day])), set()).add(source[key])
     for (kind, day), ids in groups.items():
         key = writing.PERSONAL[kind][0]
-        for chunk in readers[kind](conn, scope.org_id, scope, day):
+        options = {"lock": True} if lock and kind == "daily_record" else {}
+        for chunk in readers[kind](conn, scope.org_id, scope, day, **options):
             if chunk[key] in ids:
                 yield chunk
 
@@ -155,7 +156,7 @@ def _verify(conn, scope, job, evidence):
     if personal:
         if job != "inquiry":
             raise PermissionError("민원에는 개인 근거를 쓸 수 없어요")
-        chunks = {writing._evidence_key(c): c for c in _personal(conn, scope, personal)}
+        chunks = {writing._evidence_key(c): c for c in _personal(conn, scope, personal, lock=True)}
         citations, valid = writing._verified_evidence(personal, chunks, strict=True)
         if not valid:
             raise ValueError("개인 근거가 달라졌어요")
