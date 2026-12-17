@@ -1,5 +1,12 @@
+x-logging: &service-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 services:
   api:
+    logging: *service-logging
     image: ${API_IMAGE:-yuchion-api:local}
     pull_policy: never
     build:
@@ -11,6 +18,9 @@ services:
     environment: &api-environment
       MEDIA_DIR: ${MEDIA_DIR:-/media}
       AGENT_DESIGN: ${AGENT_DESIGN:-a}
+      LOG_DETAIL: ${LOG_DETAIL:-basic}
+      AI_RUN_RETENTION_DAYS: ${AI_RUN_RETENTION_DAYS:-30}
+      ACCESS_LOG_RETENTION_DAYS: ${ACCESS_LOG_RETENTION_DAYS:-730}
       DATA_BACKEND: ${DATA_BACKEND:-mock}
       VIDEO_PROVIDER: ${VIDEO_PROVIDER:-mock}
       JITSI_URL: ${JITSI_URL:-https://meet.jit.si}
@@ -86,6 +96,7 @@ services:
       start_period: 10s
 
   redis:
+    logging: *service-logging
     image: redis:7-alpine
     profiles: [worker]
     command: ["redis-server", "--appendonly", "yes"]
@@ -98,6 +109,7 @@ services:
       retries: 10
 
   worker:
+    logging: *service-logging
     image: ${API_IMAGE:-yuchion-api:local}
     pull_policy: never
     restart: unless-stopped
@@ -123,6 +135,7 @@ services:
         condition: service_healthy
 
   beat:
+    logging: *service-logging
     image: ${API_IMAGE:-yuchion-api:local}
     pull_policy: never
     restart: unless-stopped
@@ -137,6 +150,7 @@ services:
         condition: service_healthy
 
   web:
+    logging: *service-logging
     build:
       context: apps/web
       args:
@@ -155,6 +169,7 @@ services:
       start_period: 10s
 
   db:
+    logging: *service-logging
     image: pgvector/pgvector:pg16
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-yuchion}

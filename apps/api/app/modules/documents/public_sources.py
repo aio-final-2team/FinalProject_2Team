@@ -9,6 +9,7 @@ from sqlalchemy import text
 
 from agents.graphs.answer import gather_on
 from app.core.db import transaction
+from app.core.request_id import log_failure
 from app.modules.documents.documents import store_public
 from tools.public_apis.common import PublicApiError
 from tools.public_apis.weather import WeatherClient
@@ -130,7 +131,8 @@ def legacy_source(call, *args):
     """기존 질문 도구만 공공 자료 장애 시 다른 자료로 답변을 계속한다."""
     try:
         return call(*args)
-    except Exception:
+    except Exception as exc:
+        log_failure(exc, "public_sources")
         return None
 
 

@@ -157,15 +157,16 @@ def openai_suggest(payload, photos):
                 {"type": "image_url", "image_url": {
                     "url": "data:image/jpeg;base64," + base64.b64encode(photo_jpeg(photo)).decode("ascii")}},
             ])
-        client = OpenAI(timeout=llm.TIMEOUT_SECONDS, max_retries=0)
-        response = client.chat.completions.create(
-            model=llm.model_name("PHOTO"),
-            messages=[{"role": "system", "content": (
-                Path(llm.__file__).resolve().parent / "prompts/note_activities.md").read_text(encoding="utf-8")},
-                {"role": "user", "content": content}],
-            response_format={"type": "json_object"},
-        )
-        return json.loads(response.choices[0].message.content)
+        model = llm.model_name("PHOTO")
+        system = (Path(llm.__file__).resolve().parent / "prompts/note_activities.md").read_text(encoding="utf-8")
+        with llm.model_call(model, "PHOTO", system=system, user="".join(p.get("text", "") for p in content)) as call:
+            client = OpenAI(timeout=llm.TIMEOUT_SECONDS, max_retries=0)
+            response = client.chat.completions.create(
+                model=model,
+                messages=[{"role": "system", "content": system}, {"role": "user", "content": content}],
+                response_format={"type": "json_object"},
+            )
+            return json.loads(call.chat_text(response))
     except Exception as error:  # noqa: BLE001 - 추적 오류에도 원문·이미지·모델 답을 남기지 않아요
         raise llm.ModelError(type(error).__name__) from None
 
