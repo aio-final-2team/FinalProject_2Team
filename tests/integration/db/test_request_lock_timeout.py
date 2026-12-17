@@ -291,16 +291,15 @@ def test_a_api_and_worker_use_saved_path_once(seeded_db, a_owners, monkeypatch, 
 
 
 @pytest.mark.parametrize("design", ["legacy", "a"])
-def test_automatic_notice_only_when_started_on_legacy(seeded_db, a_owners, monkeypatch, design):
-    # legacy는 develop처럼 고정 안내 후 바로 끝내고, A는 안내·발송 없이 원장에게 넘긴다.
+def test_scope_notice_uses_original_design(seeded_db, a_owners, monkeypatch, design):
+    # legacy는 고정 안내 후 바로 끝내고, A는 안내와 함께 원장에게 넘긴다.
     monkeypatch.setattr(config, "settings", replace(config.settings, agent_design=design))
     rid, tasks = queued("[TEST] 원비 결제해 주세요.")
     anyio.run(tasks)
     assert not a_owners
     legacy = design == "legacy"
     with seeded_db.connect() as conn:
-        assert conn.scalar(text("SELECT count(*) FROM request_messages WHERE request_id=:id"), dict(id=rid)) == (
-            2 if legacy else 1)
+        assert conn.scalar(text("SELECT count(*) FROM request_messages WHERE request_id=:id"), dict(id=rid)) == 2
         assert conn.scalar(text("SELECT status FROM requests WHERE id=:id"), dict(id=rid)) == (
             "sent_or_booked" if legacy else "escalated")
         assert conn.scalar(text("SELECT count(*) FROM events WHERE request_id=:id AND action='out_of_scope_answered'"),

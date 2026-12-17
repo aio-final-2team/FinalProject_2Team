@@ -259,6 +259,10 @@ def resume_request(card_id):
               AND c.graph_thread_id=:thread AND c.kind=:kind
         """), dict(request=row["request_id"], old=str(card_id), thread=row["graph_thread_id"],
                    kind=row["kind"])).scalar_one_or_none() if row["status"] == "rejected" else None
+        if successor is None and row["status"] == "rejected" and row["kind"] == "reply_draft":
+            from app.modules.cards.commands import recover_legacy_reply_thread
+
+            successor = recover_legacy_reply_thread(connection, card_id, row["request_id"], row["graph_thread_id"])
     return _invoke(str(row["request_id"]), Command(resume=str(successor) if successor else True),
                    expected_card_id=card_id)
 

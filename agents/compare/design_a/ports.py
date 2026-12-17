@@ -436,18 +436,30 @@ class Ports:
             AND taken_on=:today AND status<>'removed' ORDER BY id""")
         rows = [p for p in rows if not s.photo_ids or str(p["id"]) in s.photo_ids]
         consent = self._rows("""
-            SELECT g.child_id,g.user_id,bool_or(u.item='child_face') AS face,
+            SELECT c.id AS child_id,bool_or(u.item='child_face') AS face,
                    count(DISTINCT u.item) FILTER (WHERE u.item IN ('ai_processing','child_info'))=2 AS ai
-            FROM public.child_guardians g JOIN public.children c ON (c.id,c.org_id)=(g.child_id,g.org_id)
-            JOIN public.user_consents u ON (u.org_id,u.user_id)=(g.org_id,g.user_id)
-            WHERE g.org_id=:org AND c.classroom_id=:class AND u.terms_version=:version
-            GROUP BY g.child_id,g.user_id
+            FROM public.children c LEFT JOIN public.child_guardians g ON (c.id,c.org_id)=(g.child_id,g.org_id)
+            LEFT JOIN public.user_consents u ON (u.org_id,u.user_id)=(g.org_id,g.user_id) AND u.terms_version=:version
+            WHERE c.org_id=:org AND c.classroom_id=:class
+            GROUP BY c.id,g.user_id
         """, version=CONSENT_VERSION)
+        roster = {r["child_id"] for r in consent}
         agreed = {r["child_id"] for r in consent if r["ai"]}
         consent = {r["child_id"] for r in consent if r["face"]}
         allowed = {str(k) for k in consent if not s.child_id or str(k) == str(s.child_id)}
-        faces = self._rows("""SELECT photo_id,child_id,decision,candidates FROM design_a.photo_faces
+        faces = self._rows("""SELECT photo_id,child_id,decision,candidates,decided_by FROM design_a.photo_faces
             WHERE org_id=:org AND photo_id=ANY(CAST(:ids AS uuid[])) ORDER BY id""", ids=[p["id"] for p in rows])
+        # 전송 검사가 없는 판이나 아이 없음 확인 이력이 없는 복원 사진은 자동 허용하지 않아요.
+        can_send = getattr(class_photos, "can_send_to_ai", None)
+        if can_send:
+            gallery = self._rows("SELECT DISTINCT child_id FROM design_a.face_gallery WHERE org_id=:org")
+            teachers = self._rows("""
+                SELECT s.user_id FROM public.classroom_staff s JOIN public.users u ON (u.id,u.org_id)=(s.user_id,s.org_id)
+                WHERE s.org_id=:org AND s.classroom_id=:class AND u.is_active AND u.role='teacher'
+                  AND (s.valid_from IS NULL OR s.valid_from<=:today) AND (s.valid_to IS NULL OR s.valid_to>=:today)
+            """)
+            context = dict(classroom_children=roster, face_consented=consent,
+                           gallery_children={r["child_id"] for r in gallery}, teacher_ids={r["user_id"] for r in teachers})
         result = []
         for p in rows:
             found = [f for f in faces if f["photo_id"] == p["id"]]
@@ -456,7 +468,7 @@ class Ports:
             if s.child_id and not (any(str(f["child_id"]) == str(s.child_id) for f in found)
                                    or any(f["candidates"] for f in visible)):
                 continue
-            result.append({**p, "faces": visible, "ai_allowed": class_photos.can_send_to_ai(found, agreed),
+            result.append({**p, "faces": visible, "ai_allowed": can_send(found, agreed, **context) if can_send else False,
                            "consent_missing": any(f["child_id"] and f["child_id"] not in consent for f in found),
                            "publishable": p["status"] in ("ready", "published") and bool(found)
                            and all(f["decision"] == "auto" and f["child_id"] for f in visible)})

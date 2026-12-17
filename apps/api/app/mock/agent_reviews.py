@@ -25,9 +25,30 @@ def add(org_id, classroom_id, assignee_id, kind, purpose, work_type, source_kind
 
 
 def report_scope(req, notice):
-    stop = classification({"out_of_scope_kind": notice})
+    report_human(req, classification({"out_of_scope_kind": notice}))
+
+
+def report_human(req, stop):
     add(req.org_id, req.classroom_id, store.director_of(req.org_id), "director_report", "human",
         req.type, "request", req.id, {"summary": stop.reason}, {stop.code: {"reason": stop.reason}})
+    if req.type == "consultation":
+        store.add_event(req, "escalated", actor_type="agent", agent_name="supervisor", reason=stop.code)
+
+
+def consultation_correction(req, event):
+    """바로 전 보호자 글의 지목·위험 보고를 대체할 때만 대화를 돌려준다."""
+    messages = [m for m in store.messages_of(req.id) if m.sender_id == req.requester_id and m.sender_role == "parent"]
+    if (len(messages) < 2 or event.actor_id != req.requester_id
+            or messages[-1].id != event.detail.get("message_id")):
+        return None
+    report = next((row for row in reversed(store.state().agent_reviews.values())
+                   if row["org_id"] == req.org_id and row["classroom_id"] == req.classroom_id
+                   and row["source_kind"] == "request" and row["source_id"] == str(req.id)
+                   and row["work_type"] == req.type and row["kind"] == "director_report"
+                   and row["purpose"] == "human"), None)
+    if report and report["input_version"] == messages[-2].id and report["holds"].keys() & {"H6", "H7"}:
+        return messages
+    return None
 
 
 def _current(row):

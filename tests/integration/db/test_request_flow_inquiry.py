@@ -106,7 +106,10 @@ def test_out_of_scope_inquiry_uses_started_design(db_client, seeded_db, monkeypa
         return
 
     assert detail.json()["request"]["status"] == "escalated"
-    assert [(m["sender_type"], m["body"]) for m in detail.json()["messages"]] == [("user", body)]
+    original, reply = detail.json()["messages"]
+    assert (original["sender_type"], original["body"]) == ("user", body)
+    assert reply["sender_type"] == "agent" and reply["body"].strip()
+    assert all(s not in reply["body"] for s in ("C-DEMO-02", "[TEST]", body.removeprefix("[TEST] ")))
     with seeded_db.connect() as connection:
         card = connection.execute(text("SELECT * FROM cards WHERE request_id=:id"),
                                   {"id": request_id}).mappings().one()
@@ -134,8 +137,8 @@ def test_out_of_scope_inquiry_uses_started_design(db_client, seeded_db, monkeypa
     assert after["messages"] == detail.json()["messages"] and after["request"]["status"] == "escalated"
 
 
-def test_a_other_teacher_consultation_is_held_for_director_without_notice(db_client, seeded_db, monkeypatch):
-    # A는 다른 교사 지목을 범위 밖(H7)으로 보고 그 항목을 보류한 뒤 원장에게 넘긴다. 자동 안내·후보·발송은 없다.
+def test_a_other_teacher_consultation_is_held_for_director_with_notice(db_client, seeded_db, monkeypatch):
+    # 다른 교사 지목은 안내 한 번·원장 보고·담임 확인 카드를 남기고 후보·예약을 만들지 않는다.
     monkeypatch.setattr(config, "settings", replace(config.settings, agent_design="a"))
     monkeypatch.setattr(backend, "request_actions", backend.RequestActions())
     monkeypatch.delenv("LLM_MODEL_SUPERVISOR", raising=False)
@@ -146,10 +149,21 @@ def test_a_other_teacher_consultation_is_held_for_director_without_notice(db_cli
     assert created.status_code == 202, created.text
     rid = created.json()["request"]["id"]
     data = db_client.get(f"{BASE}/requests/{rid}", headers=parent).json()
-    assert [(m["sender_type"], m["body"]) for m in data["messages"]] == [("user", body)]
+    original, reply = data["messages"]
+    assert (original["sender_type"], original["body"]) == ("user", body)
+    assert reply["sender_type"] == "agent" and reply["body"].strip()
+    assert "[TEST]" not in reply["body"] and body.removeprefix("[TEST] ") not in reply["body"]
     assert data["consultation"]["booking"] is None and data["consultation"]["slots"] == []
     assert data["request"]["status"] == "escalated"
     with seeded_db.connect() as connection:
+        cards = connection.execute(text("SELECT * FROM cards WHERE request_id=:id"),
+                                   {"id": rid}).mappings().all()
+        assert sorted((c["kind"], c["assignee_id"]) for c in cards) == [
+            ("consult_slots", seed.TEACHER), ("director_report", seed.DIRECTOR)]
+        consultation, = [c for c in cards if c["kind"] == "consult_slots"]
+        report_card, = [c for c in cards if c["kind"] == "director_report"]
+        assert not connection.scalar(text("SELECT 1 FROM approvals WHERE card_id=ANY(:ids)"),
+                                     {"ids": [c["id"] for c in cards]})
         assert connection.scalars(text("""
             SELECT h.code FROM agent_holds h JOIN agent_dispatch d ON d.id=h.dispatch_id
             WHERE d.incident_id=:id AND h.released_at IS NULL
@@ -158,6 +172,19 @@ def test_a_other_teacher_consultation_is_held_for_director_without_notice(db_cli
             SELECT count(*) FROM events
             WHERE request_id=:id AND action IN ('sent', 'approved', 'out_of_scope_answered', 'consultation_booked')
         """), {"id": rid})
+    teacher, other_teacher = login(db_client, "teacher01"), login(db_client, "teacher02")
+    for actor, visible in ((teacher, True), (other_teacher, False)):
+        listing = db_client.get(BASE + "/cards", headers=actor,
+                                params={"kind": "consult_slots", "size": 100}).json()["items"]
+        assert [c["id"] for c in listing if c["request_id"] == rid] == (
+            [str(consultation["id"])] if visible else [])
+        detail = db_client.get(f"{BASE}/cards/{consultation['id']}", headers=actor)
+        assert detail.status_code == (200 if visible else 404), detail.text
+    assert db_client.get(f"{BASE}/cards/{consultation['id']}", headers=parent).status_code == 403
     reviews = db_client.get(BASE + "/staff/reviews", headers=login(db_client, "director01")).json()["items"]
-    review, = [r for r in reviews if r["target"]["source_id"] == rid]
-    assert review["reason"].startswith("H7")
+    reviews = [r for r in reviews if r["target"]["source_id"] == rid]
+    assert sorted(r["kind"] for r in reviews) == ["consult_slots", "director_report"]
+    report, = [r for r in reviews if r["kind"] == "director_report"]
+    consult_review, = [r for r in reviews if r["kind"] == "consult_slots"]
+    assert report["reason"].startswith("H7") and report["target"]["card_id"] == str(report_card["id"])
+    assert consult_review["target"]["card_id"] == str(consultation["id"])

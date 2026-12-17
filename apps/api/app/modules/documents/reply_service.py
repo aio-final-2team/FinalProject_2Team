@@ -51,7 +51,8 @@ class _Model(OpenAIModel):
 
 def current_input(conn, req, version):
     rows = requests.messages(conn, req["org_id"], req["id"])
-    return bool(rows and rows[-1]["id"] == version and rows[-1]["sender_role"] == "parent")
+    latest = requests.latest_parent_version(rows)
+    return latest is not None and latest == version
 
 
 def request_input(conn, incident):
@@ -207,7 +208,7 @@ def draft_answer(incident: Incident, item: WorkItem, sources: list[dict]) -> Rol
     return stopped(RoleResult(item, cards=(draft,)), answer_gap(payload))
 
 
-def empty_target(conn, req, expected, *, reopened=False):
+def empty_target(conn, req, expected, *, reopened=False, dispatch_id=None):
     """요청 → 카드 순으로 잠금. 새 글로 열렸거나 시간 초과로 비어 있는 같은 편집판만 받는다."""
     org, rid = req["org_id"], req["id"]
     current = requests.get_request(conn, org, rid, lock=True)
@@ -220,9 +221,10 @@ def empty_target(conn, req, expected, *, reopened=False):
     if reopened:
         return card if redraft._reopened(card) else None
     if card["version"] == 1 and conn.scalar(text("""
-        SELECT EXISTS (SELECT FROM events WHERE org_id=:org AND request_id=:rid AND card_id=:cid
+        SELECT EXISTS (SELECT FROM events WHERE org_id=:org AND request_id=:rid
+                       AND (card_id=:cid OR detail->>'dispatch_id'=:dispatch)
                        AND detail->>'handoff_reason'='ai_timeout')
-    """), dict(org=org, rid=rid, cid=card["id"])):
+    """), dict(org=org, rid=rid, cid=card["id"], dispatch=str(dispatch_id) if dispatch_id else None)):
         return card
 
 
@@ -253,15 +255,16 @@ def fill_late_draft(conn, incident, claim, card_id, version, draft):
         return False
     dispatch_id = claim.dispatch_id
     item = store.get_dispatch(conn, org, dispatch_id, lock=True)
-    if item["attempt"] != claim.attempt or item["status"] not in ("done", "held"):
+    if item["attempt"] != claim.attempt or item["status"] not in ("done", "held", "failed"):
         return False
     if (item["incident_id"], item["source_kind"], item["source_id"], item["input_version"], item["work_type"]) != (
             incident.incident_id, "request", str(rid), incident.input_version, req["type"]):
         return False
     linked = [r for r in cards.reviews(conn, org, dispatch_id) if r["kind"] == "reply_draft"]
-    if len(linked) != 1 or linked[0]["card_id"] != card_id or linked[0]["purpose"] != draft.purpose:
+    if (draft.purpose != item["work_type"] or len(linked) != 1 or linked[0]["card_id"] != card_id
+            or linked[0]["purpose"] not in (draft.purpose, "manual")):
         return False
-    card = empty_target(conn, req, dict(id=card_id, version=version))
+    card = empty_target(conn, req, dict(id=card_id, version=version), dispatch_id=dispatch_id)
     if not card:
         return False
     request_input(conn, incident)

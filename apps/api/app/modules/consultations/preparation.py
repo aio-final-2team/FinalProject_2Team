@@ -1,7 +1,8 @@
 """예약·녹취 또는 담임 지시마다 한 번만 등록한다. 상세 메모는 담임이 열 때 조립한다."""
 
-from dataclasses import replace
 import json
+from dataclasses import replace
+from datetime import timedelta
 from uuid import UUID
 
 from sqlalchemy import text
@@ -12,6 +13,7 @@ from agents.guardrails.sensitive import mask_sensitive
 from app.api.schemas.consultation_notes import ConsultationContent
 from app.core import config, consultation_notes, users
 from app.core.db import transaction
+from app.core.schedule import KST
 from app.modules.consultations import commands, notes, ports
 from app.modules.consultations.notes import save_summary as save_summary
 from app.modules.daily_notes import ports as records
@@ -19,6 +21,7 @@ from app.modules.orchestration import store
 from app.modules.orchestration.interfaces import CardDraft, Incident, RoleResult, WorkItem
 from app.modules.orchestration.scope import build_scope
 from app.modules.requests.ports import get_request
+from app.modules.requests import ports as requests
 
 
 def _scope(conn, org, booking_id, *, booking_only=False):
@@ -76,10 +79,51 @@ def private_memo(conn, org_id, user, booking_id):
 
 
 def _memo(conn, org_id, scope, booking_id):
-    history = [b["id"] for b in ports.consult_history(conn, org_id, scope) if b["id"] != booking_id]
-    summaries = notes.confirmed_summaries(conn, org_id, scope.teacher_id, history)
-    observations = records.child_records(conn, org_id, scope, scope.today)
-    return dict(summaries=summaries, observations=[r["content"] for r in observations])
+    history = ports.consult_history(conn, org_id, scope)
+    if not any(b["id"] == booking_id for b in history):
+        current = conn.execute(text("""
+            SELECT id,request_id,lower(period) AS start,upper(period) AS end,status,expected_end_at
+            FROM consultation_bookings WHERE org_id=:org AND id=:id AND teacher_id=:teacher AND status='confirmed'
+        """), dict(org=org_id, id=booking_id, teacher=scope.teacher_id)).mappings().one_or_none()
+        # 담임 지시는 예약 없이 등록되므로 예약 기록이 있을 때만 맨 앞에 둔다.
+        if current:
+            history.insert(0, dict(current))
+    evidence = []
+    for booking in history:
+        key = booking["id"]
+        evidence.append(dict(source="consultation_booking", booking_id=str(key),
+                             title="상담 예약", status=booking["status"],
+                             content=f"{booking['start'].astimezone(KST).isoformat()} ~ "
+                                     f"{booking['end'].astimezone(KST).isoformat()} · {booking['status']}"
+                                     + (f" · 변경 종료 {booking['expected_end_at'].astimezone(KST).isoformat()}"
+                                        if booking["expected_end_at"] else "")))
+        if key != booking_id:
+            for summary in notes.confirmed_summaries(conn, org_id, scope.teacher_id, [key]):
+                if summary:
+                    evidence.append(dict(source="consultation_summary", booking_id=str(key),
+                                         title="이전 확정 상담", content=summary))
+        for message in requests.consult_messages(conn, org_id, booking["request_id"]):
+            if 0 <= (scope.today - message["created_at"].astimezone(KST).date()).days <= records.DAYS_BEFORE:
+                evidence.append(dict(source="consultation_message", request_id=str(booking["request_id"]),
+                                     message_id=str(message["id"]), title="상담 일정 대화",
+                                     content=f"{message['created_at'].astimezone(KST).isoformat()} · {message['body']}"))
+    observations = records.record_history(conn, org_id, scope)
+    evidence.extend(observations)
+    for offset in range(records.DAYS_BEFORE + 1):
+        evidence.extend(records.care(conn, org_id, scope, scope.today - timedelta(days=offset)))
+    evidence = records._masked(conn, dict(org=org_id, child=scope.child_id), evidence)
+    summaries = [e["content"] for e in evidence if e["source"] == "consultation_summary"]
+    return dict(summaries=summaries, observations=[r["content"] for r in observations], evidence=evidence,
+                since=str(scope.today - timedelta(days=records.DAYS_BEFORE)), until=str(scope.today))
+
+
+def memo_reason(memo):
+    """조회한 담임에게만 표시하며 공용 검토표에는 저장하지 않는다."""
+    lines = [f"상담 준비 · 관찰·돌봄 조회 {memo['since']} ~ {memo['until']}"]
+    for evidence in memo["evidence"]:
+        key = next(evidence[k] for k in ("message_id", "record_id", "booking_id", "request_id") if k in evidence)
+        lines.append(f"{evidence['title']} [{evidence['source']}:{key}] {evidence['content']}")
+    return "\n".join(lines)
 
 
 def consult_prep(incident: Incident, item: WorkItem) -> RoleResult:
@@ -95,7 +139,8 @@ def consult_prep(incident: Incident, item: WorkItem) -> RoleResult:
 def preparation_review(conn, incident, item):
     scope = incident.scope
     memo = _memo(conn, incident.org_id, scope, incident.source_id)
-    summary = f"상담 준비 · 이전 확정 기록 {len(memo['summaries'])}건 · 오늘 관찰 {len(memo['observations'])}건"
+    today = sum(e["source"] == "daily_record" and e["record_date"] == str(scope.today) for e in memo["evidence"])
+    summary = f"상담 준비 · 이전 확정 기록 {len(memo['summaries'])}건 · 오늘 관찰 {today}건"
     return RoleResult(item, (CardDraft("director_report", "consult_prep", {"summary": summary}, scope.child_id),))
 
 
@@ -151,6 +196,6 @@ def summarize_consultation(incident: Incident, item: WorkItem) -> RoleResult:
                 save_summary(conn, org, booking, dict(draft, id=key, created_by=scope.teacher_id))
         except Exception as exc:
             notes.finish(key, status="failed", ai_original=None, content=None,
-                         failure_reason=f"음성 분석 실패: {type(exc).__name__}. 가상 음성을 다시 올려 주세요.")
+                         failure_reason=f"음성 분석 실패: {type(exc).__name__}. 음성을 다시 올려 주세요.")
             raise
     return summary_review(incident, item)

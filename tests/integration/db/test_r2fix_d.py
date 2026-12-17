@@ -141,7 +141,7 @@ def test_director_instruction_opens_manual_reply(db_client, seeded_db):
     reply, = [c for c in cards_of(seeded_db, rid) if c["kind"] == "reply_draft"]
     assert not reply["draft"]["text"]
     with seeded_db.connect() as conn:
-        assert conn.scalar(text("SELECT count(*) FROM request_messages WHERE request_id=:id"), dict(id=rid)) == 1
+        assert conn.scalar(text("SELECT count(*) FROM request_messages WHERE request_id=:id"), dict(id=rid)) == 2
         assert conn.scalar(text("SELECT released_by FROM agent_holds WHERE code='H7'")) == seed.DIRECTOR
     assert decide(db_client, reply["id"], "edit_approve", edited_content={"text": "[TEST] 안내"}).status_code == 200
 

@@ -76,8 +76,8 @@ def classification(fields):
         return Stop("H6", "긴급", hold=False, escalate=True, skip_worker=True)
     if fields.get("risk_level") == "uncertain":
         return Stop("H6", "uncertain")
-    if fields.get("out_of_scope_kind"):
-        return Stop("H7", f"범위 밖 요청: {fields['out_of_scope_kind']}", escalate=True, skip_worker=True)
+    if kind := fields.get("out_of_scope_kind"):
+        return Stop("H7", f"범위 밖 요청: {kind}", evidence=(kind,), escalate=True, skip_worker=True)
     return None
 
 
