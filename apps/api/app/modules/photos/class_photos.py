@@ -104,7 +104,10 @@ def run(photo_id):
                                          {"org": org}).mappings().all()
             ai_children = ai_consented_children(connection, org)
         _, preview = rules.analyze(photo, None, gallery, children, consented, detected=detected)
-        status = photo_status(data, detected[0], allow_jev=rules.can_send_to_ai(preview, ai_children))
+        # 업로드 직후라 교사가 확인한 얼굴이나 '아이 없음' 결정은 없어요.
+        allowed = rules.photo_send_check(photo["classroom_id"], children, consented, ai_children,
+                                         {row["child_id"] for row in gallery}, teachers=(), empty_by={})
+        status = photo_status(data, detected[0], allow_jev=allowed(photo_id, preview))
         with transaction() as connection:
             lock_org(connection, org)
             # 그새 지워졌거나(QA 초기화) 다른 실행이 먼저 끝냈으면 그대로 둬요
