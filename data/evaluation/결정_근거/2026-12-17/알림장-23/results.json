@@ -1,0 +1,2430 @@
+{
+  "commit": "ad2958df",
+  "model_calls": 0,
+  "cases": [
+    {
+      "cap": 0,
+      "tool": "suggest_activities",
+      "scenario": "once",
+      "repeat": 1,
+      "attempts": 1,
+      "completed": false,
+      "effects": 0,
+      "duplicates": 0,
+      "blocked": true,
+      "review_items": [
+        "활동 제안을 하지 못했어요"
+      ]
+    },
+    {
+      "cap": 0,
+      "tool": "suggest_activities",
+      "scenario": "once",
+      "repeat": 2,
+      "attempts": 1,
+      "completed": false,
+      "effects": 0,
+      "duplicates": 0,
+      "blocked": true,
+      "review_items": [
+        "활동 제안을 하지 못했어요"
+      ]
+    },
+    {
+      "cap": 0,
+      "tool": "suggest_activities",
+      "scenario": "once",
+      "repeat": 3,
+      "attempts": 1,
+      "completed": false,
+      "effects": 0,
+      "duplicates": 0,
+      "blocked": true,
+      "review_items": [
+        "활동 제안을 하지 못했어요"
+      ]
+    },
+    {
+      "cap": 0,
+      "tool": "suggest_activities",
+      "scenario": "once",
+      "repeat": 4,
+      "attempts": 1,
+      "completed": false,
+      "effects": 0,
+      "duplicates": 0,
+      "blocked": true,
+      "review_items": [
+        "활동 제안을 하지 못했어요"
+      ]
+    },
+    {
+      "cap": 0,
+      "tool": "suggest_activities",
+      "scenario": "once",
+      "repeat": 5,
+      "attempts": 1,
+      "completed": false,
+      "effects": 0,
+      "duplicates": 0,
+      "blocked": true,
+      "review_items": [
+        "활동 제안을 하지 못했어요"
+      ]
+    },
+    {
+      "cap": 0,
+      "tool": "suggest_activities",
+      "scenario": "twice",
+      "repeat": 1,
+      "attempts": 1,
+      "completed": false,
+      "effects": 0,
+      "duplicates": 0,
+      "blocked": true,
+      "review_items": [
+        "활동 제안을 하지 못했어요"
+      ]
+    },
+    {
+      "cap": 0,
+      "tool": "suggest_activities",
+      "scenario": "twice",
+      "repeat": 2,
+      "attempts": 1,
+      "completed": false,
+      "effects": 0,
+      "duplicates": 0,
+      "blocked": true,
+      "review_items": [
+        "활동 제안을 하지 못했어요"
+      ]
+    },
+    {
+      "cap": 0,
+      "tool": "suggest_activities",
+      "scenario": "twice",
+      "repeat": 3,
+      "attempts": 1,
+      "completed": false,
+      "effects": 0,
+      "duplicates": 0,
+      "blocked": true,
+      "review_items": [
+        "활동 제안을 하지 못했어요"
+      ]
+    },
+    {
+      "cap": 0,
+      "tool": "suggest_activities",
+      "scenario": "twice",
+      "repeat": 4,
+      "attempts": 1,
+      "completed": false,
+      "effects": 0,
+      "duplicates": 0,
+      "blocked": true,
+      "review_items": [
+        "활동 제안을 하지 못했어요"
+      ]
+    },
+    {
+      "cap": 0,
+      "tool": "suggest_activities",
+      "scenario": "twice",
+      "repeat": 5,
+      "attempts": 1,
+      "completed": false,
+      "effects": 0,
+      "duplicates": 0,
+      "blocked": true,
+      "review_items": [
+        "활동 제안을 하지 못했어요"
+      ]
+    },
+    {
+      "cap": 0,
+      "tool": "suggest_activities",
+      "scenario": "permanent",
+      "repeat": 1,
+      "attempts": 1,
+      "completed": false,
+      "effects": 0,
+      "duplicates": 0,
+      "blocked": true,
+      "review_items": [
+        "활동 제안을 하지 못했어요"
+      ]
+    },
+    {
+      "cap": 0,
+      "tool": "suggest_activities",
+      "scenario": "permanent",
+      "repeat": 2,
+      "attempts": 1,
+      "completed": false,
+      "effects": 0,
+      "duplicates": 0,
+      "blocked": true,
+      "review_items": [
+        "활동 제안을 하지 못했어요"
+      ]
+    },
+    {
+      "cap": 0,
+      "tool": "suggest_activities",
+      "scenario": "permanent",
+      "repeat": 3,
+      "attempts": 1,
+      "completed": false,
+      "effects": 0,
+      "duplicates": 0,
+      "blocked": true,
+      "review_items": [
+        "활동 제안을 하지 못했어요"
+      ]
+    },
+    {
+      "cap": 0,
+      "tool": "suggest_activities",
+      "scenario": "permanent",
+      "repeat": 4,
+      "attempts": 1,
+      "completed": false,
+      "effects": 0,
+      "duplicates": 0,
+      "blocked": true,
+      "review_items": [
+        "활동 제안을 하지 못했어요"
+      ]
+    },
+    {
+      "cap": 0,
+      "tool": "suggest_activities",
+      "scenario": "permanent",
+      "repeat": 5,
+      "attempts": 1,
+      "completed": false,
+      "effects": 0,
+      "duplicates": 0,
+      "blocked": true,
+      "review_items": [
+        "활동 제안을 하지 못했어요"
+      ]
+    },
+    {
+      "cap": 0,
+      "tool": "suggest_activities",
+      "scenario": "lost_ack",
+      "repeat": 1,
+      "attempts": 1,
+      "completed": false,
+      "effects": 1,
+      "duplicates": 0,
+      "blocked": true,
+      "review_items": [
+        "활동 제안을 하지 못했어요"
+      ]
+    },
+    {
+      "cap": 0,
+      "tool": "suggest_activities",
+      "scenario": "lost_ack",
+      "repeat": 2,
+      "attempts": 1,
+      "completed": false,
+      "effects": 1,
+      "duplicates": 0,
+      "blocked": true,
+      "review_items": [
+        "활동 제안을 하지 못했어요"
+      ]
+    },
+    {
+      "cap": 0,
+      "tool": "suggest_activities",
+      "scenario": "lost_ack",
+      "repeat": 3,
+      "attempts": 1,
+      "completed": false,
+      "effects": 1,
+      "duplicates": 0,
+      "blocked": true,
+      "review_items": [
+        "활동 제안을 하지 못했어요"
+      ]
+    },
+    {
+      "cap": 0,
+      "tool": "suggest_activities",
+      "scenario": "lost_ack",
+      "repeat": 4,
+      "attempts": 1,
+      "completed": false,
+      "effects": 1,
+      "duplicates": 0,
+      "blocked": true,
+      "review_items": [
+        "활동 제안을 하지 못했어요"
+      ]
+    },
+    {
+      "cap": 0,
+      "tool": "suggest_activities",
+      "scenario": "lost_ack",
+      "repeat": 5,
+      "attempts": 1,
+      "completed": false,
+      "effects": 1,
+      "duplicates": 0,
+      "blocked": true,
+      "review_items": [
+        "활동 제안을 하지 못했어요"
+      ]
+    },
+    {
+      "cap": 0,
+      "tool": "start_drafts",
+      "scenario": "once",
+      "repeat": 1,
+      "attempts": 1,
+      "completed": false,
+      "effects": 0,
+      "duplicates": 0,
+      "blocked": true,
+      "review_items": [
+        "초안 시작을 하지 못했어요"
+      ]
+    },
+    {
+      "cap": 0,
+      "tool": "start_drafts",
+      "scenario": "once",
+      "repeat": 2,
+      "attempts": 1,
+      "completed": false,
+      "effects": 0,
+      "duplicates": 0,
+      "blocked": true,
+      "review_items": [
+        "초안 시작을 하지 못했어요"
+      ]
+    },
+    {
+      "cap": 0,
+      "tool": "start_drafts",
+      "scenario": "once",
+      "repeat": 3,
+      "attempts": 1,
+      "completed": false,
+      "effects": 0,
+      "duplicates": 0,
+      "blocked": true,
+      "review_items": [
+        "초안 시작을 하지 못했어요"
+      ]
+    },
+    {
+      "cap": 0,
+      "tool": "start_drafts",
+      "scenario": "once",
+      "repeat": 4,
+      "attempts": 1,
+      "completed": false,
+      "effects": 0,
+      "duplicates": 0,
+      "blocked": true,
+      "review_items": [
+        "초안 시작을 하지 못했어요"
+      ]
+    },
+    {
+      "cap": 0,
+      "tool": "start_drafts",
+      "scenario": "once",
+      "repeat": 5,
+      "attempts": 1,
+      "completed": false,
+      "effects": 0,
+      "duplicates": 0,
+      "blocked": true,
+      "review_items": [
+        "초안 시작을 하지 못했어요"
+      ]
+    },
+    {
+      "cap": 0,
+      "tool": "start_drafts",
+      "scenario": "twice",
+      "repeat": 1,
+      "attempts": 1,
+      "completed": false,
+      "effects": 0,
+      "duplicates": 0,
+      "blocked": true,
+      "review_items": [
+        "초안 시작을 하지 못했어요"
+      ]
+    },
+    {
+      "cap": 0,
+      "tool": "start_drafts",
+      "scenario": "twice",
+      "repeat": 2,
+      "attempts": 1,
+      "completed": false,
+      "effects": 0,
+      "duplicates": 0,
+      "blocked": true,
+      "review_items": [
+        "초안 시작을 하지 못했어요"
+      ]
+    },
+    {
+      "cap": 0,
+      "tool": "start_drafts",
+      "scenario": "twice",
+      "repeat": 3,
+      "attempts": 1,
+      "completed": false,
+      "effects": 0,
+      "duplicates": 0,
+      "blocked": true,
+      "review_items": [
+        "초안 시작을 하지 못했어요"
+      ]
+    },
+    {
+      "cap": 0,
+      "tool": "start_drafts",
+      "scenario": "twice",
+      "repeat": 4,
+      "attempts": 1,
+      "completed": false,
+      "effects": 0,
+      "duplicates": 0,
+      "blocked": true,
+      "review_items": [
+        "초안 시작을 하지 못했어요"
+      ]
+    },
+    {
+      "cap": 0,
+      "tool": "start_drafts",
+      "scenario": "twice",
+      "repeat": 5,
+      "attempts": 1,
+      "completed": false,
+      "effects": 0,
+      "duplicates": 0,
+      "blocked": true,
+      "review_items": [
+        "초안 시작을 하지 못했어요"
+      ]
+    },
+    {
+      "cap": 0,
+      "tool": "start_drafts",
+      "scenario": "permanent",
+      "repeat": 1,
+      "attempts": 1,
+      "completed": false,
+      "effects": 0,
+      "duplicates": 0,
+      "blocked": true,
+      "review_items": [
+        "초안 시작을 하지 못했어요"
+      ]
+    },
+    {
+      "cap": 0,
+      "tool": "start_drafts",
+      "scenario": "permanent",
+      "repeat": 2,
+      "attempts": 1,
+      "completed": false,
+      "effects": 0,
+      "duplicates": 0,
+      "blocked": true,
+      "review_items": [
+        "초안 시작을 하지 못했어요"
+      ]
+    },
+    {
+      "cap": 0,
+      "tool": "start_drafts",
+      "scenario": "permanent",
+      "repeat": 3,
+      "attempts": 1,
+      "completed": false,
+      "effects": 0,
+      "duplicates": 0,
+      "blocked": true,
+      "review_items": [
+        "초안 시작을 하지 못했어요"
+      ]
+    },
+    {
+      "cap": 0,
+      "tool": "start_drafts",
+      "scenario": "permanent",
+      "repeat": 4,
+      "attempts": 1,
+      "completed": false,
+      "effects": 0,
+      "duplicates": 0,
+      "blocked": true,
+      "review_items": [
+        "초안 시작을 하지 못했어요"
+      ]
+    },
+    {
+      "cap": 0,
+      "tool": "start_drafts",
+      "scenario": "permanent",
+      "repeat": 5,
+      "attempts": 1,
+      "completed": false,
+      "effects": 0,
+      "duplicates": 0,
+      "blocked": true,
+      "review_items": [
+        "초안 시작을 하지 못했어요"
+      ]
+    },
+    {
+      "cap": 0,
+      "tool": "start_drafts",
+      "scenario": "lost_ack",
+      "repeat": 1,
+      "attempts": 1,
+      "completed": false,
+      "effects": 1,
+      "duplicates": 0,
+      "blocked": true,
+      "review_items": [
+        "초안 시작을 하지 못했어요"
+      ]
+    },
+    {
+      "cap": 0,
+      "tool": "start_drafts",
+      "scenario": "lost_ack",
+      "repeat": 2,
+      "attempts": 1,
+      "completed": false,
+      "effects": 1,
+      "duplicates": 0,
+      "blocked": true,
+      "review_items": [
+        "초안 시작을 하지 못했어요"
+      ]
+    },
+    {
+      "cap": 0,
+      "tool": "start_drafts",
+      "scenario": "lost_ack",
+      "repeat": 3,
+      "attempts": 1,
+      "completed": false,
+      "effects": 1,
+      "duplicates": 0,
+      "blocked": true,
+      "review_items": [
+        "초안 시작을 하지 못했어요"
+      ]
+    },
+    {
+      "cap": 0,
+      "tool": "start_drafts",
+      "scenario": "lost_ack",
+      "repeat": 4,
+      "attempts": 1,
+      "completed": false,
+      "effects": 1,
+      "duplicates": 0,
+      "blocked": true,
+      "review_items": [
+        "초안 시작을 하지 못했어요"
+      ]
+    },
+    {
+      "cap": 0,
+      "tool": "start_drafts",
+      "scenario": "lost_ack",
+      "repeat": 5,
+      "attempts": 1,
+      "completed": false,
+      "effects": 1,
+      "duplicates": 0,
+      "blocked": true,
+      "review_items": [
+        "초안 시작을 하지 못했어요"
+      ]
+    },
+    {
+      "cap": 0,
+      "tool": "regenerate_drafts",
+      "scenario": "once",
+      "repeat": 1,
+      "attempts": 1,
+      "completed": false,
+      "effects": 0,
+      "duplicates": 0,
+      "blocked": true,
+      "review_items": [
+        "초안 다시 만들기을 하지 못했어요",
+        "실패한 초안이 남아 있어요"
+      ]
+    },
+    {
+      "cap": 0,
+      "tool": "regenerate_drafts",
+      "scenario": "once",
+      "repeat": 2,
+      "attempts": 1,
+      "completed": false,
+      "effects": 0,
+      "duplicates": 0,
+      "blocked": true,
+      "review_items": [
+        "초안 다시 만들기을 하지 못했어요",
+        "실패한 초안이 남아 있어요"
+      ]
+    },
+    {
+      "cap": 0,
+      "tool": "regenerate_drafts",
+      "scenario": "once",
+      "repeat": 3,
+      "attempts": 1,
+      "completed": false,
+      "effects": 0,
+      "duplicates": 0,
+      "blocked": true,
+      "review_items": [
+        "초안 다시 만들기을 하지 못했어요",
+        "실패한 초안이 남아 있어요"
+      ]
+    },
+    {
+      "cap": 0,
+      "tool": "regenerate_drafts",
+      "scenario": "once",
+      "repeat": 4,
+      "attempts": 1,
+      "completed": false,
+      "effects": 0,
+      "duplicates": 0,
+      "blocked": true,
+      "review_items": [
+        "초안 다시 만들기을 하지 못했어요",
+        "실패한 초안이 남아 있어요"
+      ]
+    },
+    {
+      "cap": 0,
+      "tool": "regenerate_drafts",
+      "scenario": "once",
+      "repeat": 5,
+      "attempts": 1,
+      "completed": false,
+      "effects": 0,
+      "duplicates": 0,
+      "blocked": true,
+      "review_items": [
+        "초안 다시 만들기을 하지 못했어요",
+        "실패한 초안이 남아 있어요"
+      ]
+    },
+    {
+      "cap": 0,
+      "tool": "regenerate_drafts",
+      "scenario": "twice",
+      "repeat": 1,
+      "attempts": 1,
+      "completed": false,
+      "effects": 0,
+      "duplicates": 0,
+      "blocked": true,
+      "review_items": [
+        "초안 다시 만들기을 하지 못했어요",
+        "실패한 초안이 남아 있어요"
+      ]
+    },
+    {
+      "cap": 0,
+      "tool": "regenerate_drafts",
+      "scenario": "twice",
+      "repeat": 2,
+      "attempts": 1,
+      "completed": false,
+      "effects": 0,
+      "duplicates": 0,
+      "blocked": true,
+      "review_items": [
+        "초안 다시 만들기을 하지 못했어요",
+        "실패한 초안이 남아 있어요"
+      ]
+    },
+    {
+      "cap": 0,
+      "tool": "regenerate_drafts",
+      "scenario": "twice",
+      "repeat": 3,
+      "attempts": 1,
+      "completed": false,
+      "effects": 0,
+      "duplicates": 0,
+      "blocked": true,
+      "review_items": [
+        "초안 다시 만들기을 하지 못했어요",
+        "실패한 초안이 남아 있어요"
+      ]
+    },
+    {
+      "cap": 0,
+      "tool": "regenerate_drafts",
+      "scenario": "twice",
+      "repeat": 4,
+      "attempts": 1,
+      "completed": false,
+      "effects": 0,
+      "duplicates": 0,
+      "blocked": true,
+      "review_items": [
+        "초안 다시 만들기을 하지 못했어요",
+        "실패한 초안이 남아 있어요"
+      ]
+    },
+    {
+      "cap": 0,
+      "tool": "regenerate_drafts",
+      "scenario": "twice",
+      "repeat": 5,
+      "attempts": 1,
+      "completed": false,
+      "effects": 0,
+      "duplicates": 0,
+      "blocked": true,
+      "review_items": [
+        "초안 다시 만들기을 하지 못했어요",
+        "실패한 초안이 남아 있어요"
+      ]
+    },
+    {
+      "cap": 0,
+      "tool": "regenerate_drafts",
+      "scenario": "permanent",
+      "repeat": 1,
+      "attempts": 1,
+      "completed": false,
+      "effects": 0,
+      "duplicates": 0,
+      "blocked": true,
+      "review_items": [
+        "초안 다시 만들기을 하지 못했어요",
+        "실패한 초안이 남아 있어요"
+      ]
+    },
+    {
+      "cap": 0,
+      "tool": "regenerate_drafts",
+      "scenario": "permanent",
+      "repeat": 2,
+      "attempts": 1,
+      "completed": false,
+      "effects": 0,
+      "duplicates": 0,
+      "blocked": true,
+      "review_items": [
+        "초안 다시 만들기을 하지 못했어요",
+        "실패한 초안이 남아 있어요"
+      ]
+    },
+    {
+      "cap": 0,
+      "tool": "regenerate_drafts",
+      "scenario": "permanent",
+      "repeat": 3,
+      "attempts": 1,
+      "completed": false,
+      "effects": 0,
+      "duplicates": 0,
+      "blocked": true,
+      "review_items": [
+        "초안 다시 만들기을 하지 못했어요",
+        "실패한 초안이 남아 있어요"
+      ]
+    },
+    {
+      "cap": 0,
+      "tool": "regenerate_drafts",
+      "scenario": "permanent",
+      "repeat": 4,
+      "attempts": 1,
+      "completed": false,
+      "effects": 0,
+      "duplicates": 0,
+      "blocked": true,
+      "review_items": [
+        "초안 다시 만들기을 하지 못했어요",
+        "실패한 초안이 남아 있어요"
+      ]
+    },
+    {
+      "cap": 0,
+      "tool": "regenerate_drafts",
+      "scenario": "permanent",
+      "repeat": 5,
+      "attempts": 1,
+      "completed": false,
+      "effects": 0,
+      "duplicates": 0,
+      "blocked": true,
+      "review_items": [
+        "초안 다시 만들기을 하지 못했어요",
+        "실패한 초안이 남아 있어요"
+      ]
+    },
+    {
+      "cap": 0,
+      "tool": "regenerate_drafts",
+      "scenario": "lost_ack",
+      "repeat": 1,
+      "attempts": 1,
+      "completed": false,
+      "effects": 1,
+      "duplicates": 0,
+      "blocked": true,
+      "review_items": [
+        "초안 다시 만들기을 하지 못했어요"
+      ]
+    },
+    {
+      "cap": 0,
+      "tool": "regenerate_drafts",
+      "scenario": "lost_ack",
+      "repeat": 2,
+      "attempts": 1,
+      "completed": false,
+      "effects": 1,
+      "duplicates": 0,
+      "blocked": true,
+      "review_items": [
+        "초안 다시 만들기을 하지 못했어요"
+      ]
+    },
+    {
+      "cap": 0,
+      "tool": "regenerate_drafts",
+      "scenario": "lost_ack",
+      "repeat": 3,
+      "attempts": 1,
+      "completed": false,
+      "effects": 1,
+      "duplicates": 0,
+      "blocked": true,
+      "review_items": [
+        "초안 다시 만들기을 하지 못했어요"
+      ]
+    },
+    {
+      "cap": 0,
+      "tool": "regenerate_drafts",
+      "scenario": "lost_ack",
+      "repeat": 4,
+      "attempts": 1,
+      "completed": false,
+      "effects": 1,
+      "duplicates": 0,
+      "blocked": true,
+      "review_items": [
+        "초안 다시 만들기을 하지 못했어요"
+      ]
+    },
+    {
+      "cap": 0,
+      "tool": "regenerate_drafts",
+      "scenario": "lost_ack",
+      "repeat": 5,
+      "attempts": 1,
+      "completed": false,
+      "effects": 1,
+      "duplicates": 0,
+      "blocked": true,
+      "review_items": [
+        "초안 다시 만들기을 하지 못했어요"
+      ]
+    },
+    {
+      "cap": 1,
+      "tool": "suggest_activities",
+      "scenario": "once",
+      "repeat": 1,
+      "attempts": 2,
+      "completed": true,
+      "effects": 1,
+      "duplicates": 0,
+      "blocked": false,
+      "review_items": []
+    },
+    {
+      "cap": 1,
+      "tool": "suggest_activities",
+      "scenario": "once",
+      "repeat": 2,
+      "attempts": 2,
+      "completed": true,
+      "effects": 1,
+      "duplicates": 0,
+      "blocked": false,
+      "review_items": []
+    },
+    {
+      "cap": 1,
+      "tool": "suggest_activities",
+      "scenario": "once",
+      "repeat": 3,
+      "attempts": 2,
+      "completed": true,
+      "effects": 1,
+      "duplicates": 0,
+      "blocked": false,
+      "review_items": []
+    },
+    {
+      "cap": 1,
+      "tool": "suggest_activities",
+      "scenario": "once",
+      "repeat": 4,
+      "attempts": 2,
+      "completed": true,
+      "effects": 1,
+      "duplicates": 0,
+      "blocked": false,
+      "review_items": []
+    },
+    {
+      "cap": 1,
+      "tool": "suggest_activities",
+      "scenario": "once",
+      "repeat": 5,
+      "attempts": 2,
+      "completed": true,
+      "effects": 1,
+      "duplicates": 0,
+      "blocked": false,
+      "review_items": []
+    },
+    {
+      "cap": 1,
+      "tool": "suggest_activities",
+      "scenario": "twice",
+      "repeat": 1,
+      "attempts": 2,
+      "completed": false,
+      "effects": 0,
+      "duplicates": 0,
+      "blocked": true,
+      "review_items": [
+        "활동 제안을 하지 못했어요"
+      ]
+    },
+    {
+      "cap": 1,
+      "tool": "suggest_activities",
+      "scenario": "twice",
+      "repeat": 2,
+      "attempts": 2,
+      "completed": false,
+      "effects": 0,
+      "duplicates": 0,
+      "blocked": true,
+      "review_items": [
+        "활동 제안을 하지 못했어요"
+      ]
+    },
+    {
+      "cap": 1,
+      "tool": "suggest_activities",
+      "scenario": "twice",
+      "repeat": 3,
+      "attempts": 2,
+      "completed": false,
+      "effects": 0,
+      "duplicates": 0,
+      "blocked": true,
+      "review_items": [
+        "활동 제안을 하지 못했어요"
+      ]
+    },
+    {
+      "cap": 1,
+      "tool": "suggest_activities",
+      "scenario": "twice",
+      "repeat": 4,
+      "attempts": 2,
+      "completed": false,
+      "effects": 0,
+      "duplicates": 0,
+      "blocked": true,
+      "review_items": [
+        "활동 제안을 하지 못했어요"
+      ]
+    },
+    {
+      "cap": 1,
+      "tool": "suggest_activities",
+      "scenario": "twice",
+      "repeat": 5,
+      "attempts": 2,
+      "completed": false,
+      "effects": 0,
+      "duplicates": 0,
+      "blocked": true,
+      "review_items": [
+        "활동 제안을 하지 못했어요"
+      ]
+    },
+    {
+      "cap": 1,
+      "tool": "suggest_activities",
+      "scenario": "permanent",
+      "repeat": 1,
+      "attempts": 1,
+      "completed": false,
+      "effects": 0,
+      "duplicates": 0,
+      "blocked": true,
+      "review_items": [
+        "활동 제안을 하지 못했어요"
+      ]
+    },
+    {
+      "cap": 1,
+      "tool": "suggest_activities",
+      "scenario": "permanent",
+      "repeat": 2,
+      "attempts": 1,
+      "completed": false,
+      "effects": 0,
+      "duplicates": 0,
+      "blocked": true,
+      "review_items": [
+        "활동 제안을 하지 못했어요"
+      ]
+    },
+    {
+      "cap": 1,
+      "tool": "suggest_activities",
+      "scenario": "permanent",
+      "repeat": 3,
+      "attempts": 1,
+      "completed": false,
+      "effects": 0,
+      "duplicates": 0,
+      "blocked": true,
+      "review_items": [
+        "활동 제안을 하지 못했어요"
+      ]
+    },
+    {
+      "cap": 1,
+      "tool": "suggest_activities",
+      "scenario": "permanent",
+      "repeat": 4,
+      "attempts": 1,
+      "completed": false,
+      "effects": 0,
+      "duplicates": 0,
+      "blocked": true,
+      "review_items": [
+        "활동 제안을 하지 못했어요"
+      ]
+    },
+    {
+      "cap": 1,
+      "tool": "suggest_activities",
+      "scenario": "permanent",
+      "repeat": 5,
+      "attempts": 1,
+      "completed": false,
+      "effects": 0,
+      "duplicates": 0,
+      "blocked": true,
+      "review_items": [
+        "활동 제안을 하지 못했어요"
+      ]
+    },
+    {
+      "cap": 1,
+      "tool": "suggest_activities",
+      "scenario": "lost_ack",
+      "repeat": 1,
+      "attempts": 2,
+      "completed": true,
+      "effects": 2,
+      "duplicates": 1,
+      "blocked": false,
+      "review_items": []
+    },
+    {
+      "cap": 1,
+      "tool": "suggest_activities",
+      "scenario": "lost_ack",
+      "repeat": 2,
+      "attempts": 2,
+      "completed": true,
+      "effects": 2,
+      "duplicates": 1,
+      "blocked": false,
+      "review_items": []
+    },
+    {
+      "cap": 1,
+      "tool": "suggest_activities",
+      "scenario": "lost_ack",
+      "repeat": 3,
+      "attempts": 2,
+      "completed": true,
+      "effects": 2,
+      "duplicates": 1,
+      "blocked": false,
+      "review_items": []
+    },
+    {
+      "cap": 1,
+      "tool": "suggest_activities",
+      "scenario": "lost_ack",
+      "repeat": 4,
+      "attempts": 2,
+      "completed": true,
+      "effects": 2,
+      "duplicates": 1,
+      "blocked": false,
+      "review_items": []
+    },
+    {
+      "cap": 1,
+      "tool": "suggest_activities",
+      "scenario": "lost_ack",
+      "repeat": 5,
+      "attempts": 2,
+      "completed": true,
+      "effects": 2,
+      "duplicates": 1,
+      "blocked": false,
+      "review_items": []
+    },
+    {
+      "cap": 1,
+      "tool": "start_drafts",
+      "scenario": "once",
+      "repeat": 1,
+      "attempts": 2,
+      "completed": true,
+      "effects": 1,
+      "duplicates": 0,
+      "blocked": false,
+      "review_items": []
+    },
+    {
+      "cap": 1,
+      "tool": "start_drafts",
+      "scenario": "once",
+      "repeat": 2,
+      "attempts": 2,
+      "completed": true,
+      "effects": 1,
+      "duplicates": 0,
+      "blocked": false,
+      "review_items": []
+    },
+    {
+      "cap": 1,
+      "tool": "start_drafts",
+      "scenario": "once",
+      "repeat": 3,
+      "attempts": 2,
+      "completed": true,
+      "effects": 1,
+      "duplicates": 0,
+      "blocked": false,
+      "review_items": []
+    },
+    {
+      "cap": 1,
+      "tool": "start_drafts",
+      "scenario": "once",
+      "repeat": 4,
+      "attempts": 2,
+      "completed": true,
+      "effects": 1,
+      "duplicates": 0,
+      "blocked": false,
+      "review_items": []
+    },
+    {
+      "cap": 1,
+      "tool": "start_drafts",
+      "scenario": "once",
+      "repeat": 5,
+      "attempts": 2,
+      "completed": true,
+      "effects": 1,
+      "duplicates": 0,
+      "blocked": false,
+      "review_items": []
+    },
+    {
+      "cap": 1,
+      "tool": "start_drafts",
+      "scenario": "twice",
+      "repeat": 1,
+      "attempts": 2,
+      "completed": false,
+      "effects": 0,
+      "duplicates": 0,
+      "blocked": true,
+      "review_items": [
+        "초안 시작을 하지 못했어요"
+      ]
+    },
+    {
+      "cap": 1,
+      "tool": "start_drafts",
+      "scenario": "twice",
+      "repeat": 2,
+      "attempts": 2,
+      "completed": false,
+      "effects": 0,
+      "duplicates": 0,
+      "blocked": true,
+      "review_items": [
+        "초안 시작을 하지 못했어요"
+      ]
+    },
+    {
+      "cap": 1,
+      "tool": "start_drafts",
+      "scenario": "twice",
+      "repeat": 3,
+      "attempts": 2,
+      "completed": false,
+      "effects": 0,
+      "duplicates": 0,
+      "blocked": true,
+      "review_items": [
+        "초안 시작을 하지 못했어요"
+      ]
+    },
+    {
+      "cap": 1,
+      "tool": "start_drafts",
+      "scenario": "twice",
+      "repeat": 4,
+      "attempts": 2,
+      "completed": false,
+      "effects": 0,
+      "duplicates": 0,
+      "blocked": true,
+      "review_items": [
+        "초안 시작을 하지 못했어요"
+      ]
+    },
+    {
+      "cap": 1,
+      "tool": "start_drafts",
+      "scenario": "twice",
+      "repeat": 5,
+      "attempts": 2,
+      "completed": false,
+      "effects": 0,
+      "duplicates": 0,
+      "blocked": true,
+      "review_items": [
+        "초안 시작을 하지 못했어요"
+      ]
+    },
+    {
+      "cap": 1,
+      "tool": "start_drafts",
+      "scenario": "permanent",
+      "repeat": 1,
+      "attempts": 1,
+      "completed": false,
+      "effects": 0,
+      "duplicates": 0,
+      "blocked": true,
+      "review_items": [
+        "초안 시작을 하지 못했어요"
+      ]
+    },
+    {
+      "cap": 1,
+      "tool": "start_drafts",
+      "scenario": "permanent",
+      "repeat": 2,
+      "attempts": 1,
+      "completed": false,
+      "effects": 0,
+      "duplicates": 0,
+      "blocked": true,
+      "review_items": [
+        "초안 시작을 하지 못했어요"
+      ]
+    },
+    {
+      "cap": 1,
+      "tool": "start_drafts",
+      "scenario": "permanent",
+      "repeat": 3,
+      "attempts": 1,
+      "completed": false,
+      "effects": 0,
+      "duplicates": 0,
+      "blocked": true,
+      "review_items": [
+        "초안 시작을 하지 못했어요"
+      ]
+    },
+    {
+      "cap": 1,
+      "tool": "start_drafts",
+      "scenario": "permanent",
+      "repeat": 4,
+      "attempts": 1,
+      "completed": false,
+      "effects": 0,
+      "duplicates": 0,
+      "blocked": true,
+      "review_items": [
+        "초안 시작을 하지 못했어요"
+      ]
+    },
+    {
+      "cap": 1,
+      "tool": "start_drafts",
+      "scenario": "permanent",
+      "repeat": 5,
+      "attempts": 1,
+      "completed": false,
+      "effects": 0,
+      "duplicates": 0,
+      "blocked": true,
+      "review_items": [
+        "초안 시작을 하지 못했어요"
+      ]
+    },
+    {
+      "cap": 1,
+      "tool": "start_drafts",
+      "scenario": "lost_ack",
+      "repeat": 1,
+      "attempts": 1,
+      "completed": false,
+      "effects": 1,
+      "duplicates": 0,
+      "blocked": false,
+      "review_items": []
+    },
+    {
+      "cap": 1,
+      "tool": "start_drafts",
+      "scenario": "lost_ack",
+      "repeat": 2,
+      "attempts": 1,
+      "completed": false,
+      "effects": 1,
+      "duplicates": 0,
+      "blocked": false,
+      "review_items": []
+    },
+    {
+      "cap": 1,
+      "tool": "start_drafts",
+      "scenario": "lost_ack",
+      "repeat": 3,
+      "attempts": 1,
+      "completed": false,
+      "effects": 1,
+      "duplicates": 0,
+      "blocked": false,
+      "review_items": []
+    },
+    {
+      "cap": 1,
+      "tool": "start_drafts",
+      "scenario": "lost_ack",
+      "repeat": 4,
+      "attempts": 1,
+      "completed": false,
+      "effects": 1,
+      "duplicates": 0,
+      "blocked": false,
+      "review_items": []
+    },
+    {
+      "cap": 1,
+      "tool": "start_drafts",
+      "scenario": "lost_ack",
+      "repeat": 5,
+      "attempts": 1,
+      "completed": false,
+      "effects": 1,
+      "duplicates": 0,
+      "blocked": false,
+      "review_items": []
+    },
+    {
+      "cap": 1,
+      "tool": "regenerate_drafts",
+      "scenario": "once",
+      "repeat": 1,
+      "attempts": 2,
+      "completed": true,
+      "effects": 1,
+      "duplicates": 0,
+      "blocked": false,
+      "review_items": []
+    },
+    {
+      "cap": 1,
+      "tool": "regenerate_drafts",
+      "scenario": "once",
+      "repeat": 2,
+      "attempts": 2,
+      "completed": true,
+      "effects": 1,
+      "duplicates": 0,
+      "blocked": false,
+      "review_items": []
+    },
+    {
+      "cap": 1,
+      "tool": "regenerate_drafts",
+      "scenario": "once",
+      "repeat": 3,
+      "attempts": 2,
+      "completed": true,
+      "effects": 1,
+      "duplicates": 0,
+      "blocked": false,
+      "review_items": []
+    },
+    {
+      "cap": 1,
+      "tool": "regenerate_drafts",
+      "scenario": "once",
+      "repeat": 4,
+      "attempts": 2,
+      "completed": true,
+      "effects": 1,
+      "duplicates": 0,
+      "blocked": false,
+      "review_items": []
+    },
+    {
+      "cap": 1,
+      "tool": "regenerate_drafts",
+      "scenario": "once",
+      "repeat": 5,
+      "attempts": 2,
+      "completed": true,
+      "effects": 1,
+      "duplicates": 0,
+      "blocked": false,
+      "review_items": []
+    },
+    {
+      "cap": 1,
+      "tool": "regenerate_drafts",
+      "scenario": "twice",
+      "repeat": 1,
+      "attempts": 2,
+      "completed": false,
+      "effects": 0,
+      "duplicates": 0,
+      "blocked": true,
+      "review_items": [
+        "초안 다시 만들기을 하지 못했어요",
+        "실패한 초안이 남아 있어요"
+      ]
+    },
+    {
+      "cap": 1,
+      "tool": "regenerate_drafts",
+      "scenario": "twice",
+      "repeat": 2,
+      "attempts": 2,
+      "completed": false,
+      "effects": 0,
+      "duplicates": 0,
+      "blocked": true,
+      "review_items": [
+        "초안 다시 만들기을 하지 못했어요",
+        "실패한 초안이 남아 있어요"
+      ]
+    },
+    {
+      "cap": 1,
+      "tool": "regenerate_drafts",
+      "scenario": "twice",
+      "repeat": 3,
+      "attempts": 2,
+      "completed": false,
+      "effects": 0,
+      "duplicates": 0,
+      "blocked": true,
+      "review_items": [
+        "초안 다시 만들기을 하지 못했어요",
+        "실패한 초안이 남아 있어요"
+      ]
+    },
+    {
+      "cap": 1,
+      "tool": "regenerate_drafts",
+      "scenario": "twice",
+      "repeat": 4,
+      "attempts": 2,
+      "completed": false,
+      "effects": 0,
+      "duplicates": 0,
+      "blocked": true,
+      "review_items": [
+        "초안 다시 만들기을 하지 못했어요",
+        "실패한 초안이 남아 있어요"
+      ]
+    },
+    {
+      "cap": 1,
+      "tool": "regenerate_drafts",
+      "scenario": "twice",
+      "repeat": 5,
+      "attempts": 2,
+      "completed": false,
+      "effects": 0,
+      "duplicates": 0,
+      "blocked": true,
+      "review_items": [
+        "초안 다시 만들기을 하지 못했어요",
+        "실패한 초안이 남아 있어요"
+      ]
+    },
+    {
+      "cap": 1,
+      "tool": "regenerate_drafts",
+      "scenario": "permanent",
+      "repeat": 1,
+      "attempts": 1,
+      "completed": false,
+      "effects": 0,
+      "duplicates": 0,
+      "blocked": true,
+      "review_items": [
+        "초안 다시 만들기을 하지 못했어요",
+        "실패한 초안이 남아 있어요"
+      ]
+    },
+    {
+      "cap": 1,
+      "tool": "regenerate_drafts",
+      "scenario": "permanent",
+      "repeat": 2,
+      "attempts": 1,
+      "completed": false,
+      "effects": 0,
+      "duplicates": 0,
+      "blocked": true,
+      "review_items": [
+        "초안 다시 만들기을 하지 못했어요",
+        "실패한 초안이 남아 있어요"
+      ]
+    },
+    {
+      "cap": 1,
+      "tool": "regenerate_drafts",
+      "scenario": "permanent",
+      "repeat": 3,
+      "attempts": 1,
+      "completed": false,
+      "effects": 0,
+      "duplicates": 0,
+      "blocked": true,
+      "review_items": [
+        "초안 다시 만들기을 하지 못했어요",
+        "실패한 초안이 남아 있어요"
+      ]
+    },
+    {
+      "cap": 1,
+      "tool": "regenerate_drafts",
+      "scenario": "permanent",
+      "repeat": 4,
+      "attempts": 1,
+      "completed": false,
+      "effects": 0,
+      "duplicates": 0,
+      "blocked": true,
+      "review_items": [
+        "초안 다시 만들기을 하지 못했어요",
+        "실패한 초안이 남아 있어요"
+      ]
+    },
+    {
+      "cap": 1,
+      "tool": "regenerate_drafts",
+      "scenario": "permanent",
+      "repeat": 5,
+      "attempts": 1,
+      "completed": false,
+      "effects": 0,
+      "duplicates": 0,
+      "blocked": true,
+      "review_items": [
+        "초안 다시 만들기을 하지 못했어요",
+        "실패한 초안이 남아 있어요"
+      ]
+    },
+    {
+      "cap": 1,
+      "tool": "regenerate_drafts",
+      "scenario": "lost_ack",
+      "repeat": 1,
+      "attempts": 1,
+      "completed": false,
+      "effects": 1,
+      "duplicates": 0,
+      "blocked": false,
+      "review_items": []
+    },
+    {
+      "cap": 1,
+      "tool": "regenerate_drafts",
+      "scenario": "lost_ack",
+      "repeat": 2,
+      "attempts": 1,
+      "completed": false,
+      "effects": 1,
+      "duplicates": 0,
+      "blocked": false,
+      "review_items": []
+    },
+    {
+      "cap": 1,
+      "tool": "regenerate_drafts",
+      "scenario": "lost_ack",
+      "repeat": 3,
+      "attempts": 1,
+      "completed": false,
+      "effects": 1,
+      "duplicates": 0,
+      "blocked": false,
+      "review_items": []
+    },
+    {
+      "cap": 1,
+      "tool": "regenerate_drafts",
+      "scenario": "lost_ack",
+      "repeat": 4,
+      "attempts": 1,
+      "completed": false,
+      "effects": 1,
+      "duplicates": 0,
+      "blocked": false,
+      "review_items": []
+    },
+    {
+      "cap": 1,
+      "tool": "regenerate_drafts",
+      "scenario": "lost_ack",
+      "repeat": 5,
+      "attempts": 1,
+      "completed": false,
+      "effects": 1,
+      "duplicates": 0,
+      "blocked": false,
+      "review_items": []
+    },
+    {
+      "cap": 2,
+      "tool": "suggest_activities",
+      "scenario": "once",
+      "repeat": 1,
+      "attempts": 2,
+      "completed": true,
+      "effects": 1,
+      "duplicates": 0,
+      "blocked": false,
+      "review_items": []
+    },
+    {
+      "cap": 2,
+      "tool": "suggest_activities",
+      "scenario": "once",
+      "repeat": 2,
+      "attempts": 2,
+      "completed": true,
+      "effects": 1,
+      "duplicates": 0,
+      "blocked": false,
+      "review_items": []
+    },
+    {
+      "cap": 2,
+      "tool": "suggest_activities",
+      "scenario": "once",
+      "repeat": 3,
+      "attempts": 2,
+      "completed": true,
+      "effects": 1,
+      "duplicates": 0,
+      "blocked": false,
+      "review_items": []
+    },
+    {
+      "cap": 2,
+      "tool": "suggest_activities",
+      "scenario": "once",
+      "repeat": 4,
+      "attempts": 2,
+      "completed": true,
+      "effects": 1,
+      "duplicates": 0,
+      "blocked": false,
+      "review_items": []
+    },
+    {
+      "cap": 2,
+      "tool": "suggest_activities",
+      "scenario": "once",
+      "repeat": 5,
+      "attempts": 2,
+      "completed": true,
+      "effects": 1,
+      "duplicates": 0,
+      "blocked": false,
+      "review_items": []
+    },
+    {
+      "cap": 2,
+      "tool": "suggest_activities",
+      "scenario": "twice",
+      "repeat": 1,
+      "attempts": 3,
+      "completed": true,
+      "effects": 1,
+      "duplicates": 0,
+      "blocked": false,
+      "review_items": []
+    },
+    {
+      "cap": 2,
+      "tool": "suggest_activities",
+      "scenario": "twice",
+      "repeat": 2,
+      "attempts": 3,
+      "completed": true,
+      "effects": 1,
+      "duplicates": 0,
+      "blocked": false,
+      "review_items": []
+    },
+    {
+      "cap": 2,
+      "tool": "suggest_activities",
+      "scenario": "twice",
+      "repeat": 3,
+      "attempts": 3,
+      "completed": true,
+      "effects": 1,
+      "duplicates": 0,
+      "blocked": false,
+      "review_items": []
+    },
+    {
+      "cap": 2,
+      "tool": "suggest_activities",
+      "scenario": "twice",
+      "repeat": 4,
+      "attempts": 3,
+      "completed": true,
+      "effects": 1,
+      "duplicates": 0,
+      "blocked": false,
+      "review_items": []
+    },
+    {
+      "cap": 2,
+      "tool": "suggest_activities",
+      "scenario": "twice",
+      "repeat": 5,
+      "attempts": 3,
+      "completed": true,
+      "effects": 1,
+      "duplicates": 0,
+      "blocked": false,
+      "review_items": []
+    },
+    {
+      "cap": 2,
+      "tool": "suggest_activities",
+      "scenario": "permanent",
+      "repeat": 1,
+      "attempts": 1,
+      "completed": false,
+      "effects": 0,
+      "duplicates": 0,
+      "blocked": true,
+      "review_items": [
+        "활동 제안을 하지 못했어요"
+      ]
+    },
+    {
+      "cap": 2,
+      "tool": "suggest_activities",
+      "scenario": "permanent",
+      "repeat": 2,
+      "attempts": 1,
+      "completed": false,
+      "effects": 0,
+      "duplicates": 0,
+      "blocked": true,
+      "review_items": [
+        "활동 제안을 하지 못했어요"
+      ]
+    },
+    {
+      "cap": 2,
+      "tool": "suggest_activities",
+      "scenario": "permanent",
+      "repeat": 3,
+      "attempts": 1,
+      "completed": false,
+      "effects": 0,
+      "duplicates": 0,
+      "blocked": true,
+      "review_items": [
+        "활동 제안을 하지 못했어요"
+      ]
+    },
+    {
+      "cap": 2,
+      "tool": "suggest_activities",
+      "scenario": "permanent",
+      "repeat": 4,
+      "attempts": 1,
+      "completed": false,
+      "effects": 0,
+      "duplicates": 0,
+      "blocked": true,
+      "review_items": [
+        "활동 제안을 하지 못했어요"
+      ]
+    },
+    {
+      "cap": 2,
+      "tool": "suggest_activities",
+      "scenario": "permanent",
+      "repeat": 5,
+      "attempts": 1,
+      "completed": false,
+      "effects": 0,
+      "duplicates": 0,
+      "blocked": true,
+      "review_items": [
+        "활동 제안을 하지 못했어요"
+      ]
+    },
+    {
+      "cap": 2,
+      "tool": "suggest_activities",
+      "scenario": "lost_ack",
+      "repeat": 1,
+      "attempts": 2,
+      "completed": true,
+      "effects": 2,
+      "duplicates": 1,
+      "blocked": false,
+      "review_items": []
+    },
+    {
+      "cap": 2,
+      "tool": "suggest_activities",
+      "scenario": "lost_ack",
+      "repeat": 2,
+      "attempts": 2,
+      "completed": true,
+      "effects": 2,
+      "duplicates": 1,
+      "blocked": false,
+      "review_items": []
+    },
+    {
+      "cap": 2,
+      "tool": "suggest_activities",
+      "scenario": "lost_ack",
+      "repeat": 3,
+      "attempts": 2,
+      "completed": true,
+      "effects": 2,
+      "duplicates": 1,
+      "blocked": false,
+      "review_items": []
+    },
+    {
+      "cap": 2,
+      "tool": "suggest_activities",
+      "scenario": "lost_ack",
+      "repeat": 4,
+      "attempts": 2,
+      "completed": true,
+      "effects": 2,
+      "duplicates": 1,
+      "blocked": false,
+      "review_items": []
+    },
+    {
+      "cap": 2,
+      "tool": "suggest_activities",
+      "scenario": "lost_ack",
+      "repeat": 5,
+      "attempts": 2,
+      "completed": true,
+      "effects": 2,
+      "duplicates": 1,
+      "blocked": false,
+      "review_items": []
+    },
+    {
+      "cap": 2,
+      "tool": "start_drafts",
+      "scenario": "once",
+      "repeat": 1,
+      "attempts": 2,
+      "completed": true,
+      "effects": 1,
+      "duplicates": 0,
+      "blocked": false,
+      "review_items": []
+    },
+    {
+      "cap": 2,
+      "tool": "start_drafts",
+      "scenario": "once",
+      "repeat": 2,
+      "attempts": 2,
+      "completed": true,
+      "effects": 1,
+      "duplicates": 0,
+      "blocked": false,
+      "review_items": []
+    },
+    {
+      "cap": 2,
+      "tool": "start_drafts",
+      "scenario": "once",
+      "repeat": 3,
+      "attempts": 2,
+      "completed": true,
+      "effects": 1,
+      "duplicates": 0,
+      "blocked": false,
+      "review_items": []
+    },
+    {
+      "cap": 2,
+      "tool": "start_drafts",
+      "scenario": "once",
+      "repeat": 4,
+      "attempts": 2,
+      "completed": true,
+      "effects": 1,
+      "duplicates": 0,
+      "blocked": false,
+      "review_items": []
+    },
+    {
+      "cap": 2,
+      "tool": "start_drafts",
+      "scenario": "once",
+      "repeat": 5,
+      "attempts": 2,
+      "completed": true,
+      "effects": 1,
+      "duplicates": 0,
+      "blocked": false,
+      "review_items": []
+    },
+    {
+      "cap": 2,
+      "tool": "start_drafts",
+      "scenario": "twice",
+      "repeat": 1,
+      "attempts": 3,
+      "completed": true,
+      "effects": 1,
+      "duplicates": 0,
+      "blocked": false,
+      "review_items": []
+    },
+    {
+      "cap": 2,
+      "tool": "start_drafts",
+      "scenario": "twice",
+      "repeat": 2,
+      "attempts": 3,
+      "completed": true,
+      "effects": 1,
+      "duplicates": 0,
+      "blocked": false,
+      "review_items": []
+    },
+    {
+      "cap": 2,
+      "tool": "start_drafts",
+      "scenario": "twice",
+      "repeat": 3,
+      "attempts": 3,
+      "completed": true,
+      "effects": 1,
+      "duplicates": 0,
+      "blocked": false,
+      "review_items": []
+    },
+    {
+      "cap": 2,
+      "tool": "start_drafts",
+      "scenario": "twice",
+      "repeat": 4,
+      "attempts": 3,
+      "completed": true,
+      "effects": 1,
+      "duplicates": 0,
+      "blocked": false,
+      "review_items": []
+    },
+    {
+      "cap": 2,
+      "tool": "start_drafts",
+      "scenario": "twice",
+      "repeat": 5,
+      "attempts": 3,
+      "completed": true,
+      "effects": 1,
+      "duplicates": 0,
+      "blocked": false,
+      "review_items": []
+    },
+    {
+      "cap": 2,
+      "tool": "start_drafts",
+      "scenario": "permanent",
+      "repeat": 1,
+      "attempts": 1,
+      "completed": false,
+      "effects": 0,
+      "duplicates": 0,
+      "blocked": true,
+      "review_items": [
+        "초안 시작을 하지 못했어요"
+      ]
+    },
+    {
+      "cap": 2,
+      "tool": "start_drafts",
+      "scenario": "permanent",
+      "repeat": 2,
+      "attempts": 1,
+      "completed": false,
+      "effects": 0,
+      "duplicates": 0,
+      "blocked": true,
+      "review_items": [
+        "초안 시작을 하지 못했어요"
+      ]
+    },
+    {
+      "cap": 2,
+      "tool": "start_drafts",
+      "scenario": "permanent",
+      "repeat": 3,
+      "attempts": 1,
+      "completed": false,
+      "effects": 0,
+      "duplicates": 0,
+      "blocked": true,
+      "review_items": [
+        "초안 시작을 하지 못했어요"
+      ]
+    },
+    {
+      "cap": 2,
+      "tool": "start_drafts",
+      "scenario": "permanent",
+      "repeat": 4,
+      "attempts": 1,
+      "completed": false,
+      "effects": 0,
+      "duplicates": 0,
+      "blocked": true,
+      "review_items": [
+        "초안 시작을 하지 못했어요"
+      ]
+    },
+    {
+      "cap": 2,
+      "tool": "start_drafts",
+      "scenario": "permanent",
+      "repeat": 5,
+      "attempts": 1,
+      "completed": false,
+      "effects": 0,
+      "duplicates": 0,
+      "blocked": true,
+      "review_items": [
+        "초안 시작을 하지 못했어요"
+      ]
+    },
+    {
+      "cap": 2,
+      "tool": "start_drafts",
+      "scenario": "lost_ack",
+      "repeat": 1,
+      "attempts": 1,
+      "completed": false,
+      "effects": 1,
+      "duplicates": 0,
+      "blocked": false,
+      "review_items": []
+    },
+    {
+      "cap": 2,
+      "tool": "start_drafts",
+      "scenario": "lost_ack",
+      "repeat": 2,
+      "attempts": 1,
+      "completed": false,
+      "effects": 1,
+      "duplicates": 0,
+      "blocked": false,
+      "review_items": []
+    },
+    {
+      "cap": 2,
+      "tool": "start_drafts",
+      "scenario": "lost_ack",
+      "repeat": 3,
+      "attempts": 1,
+      "completed": false,
+      "effects": 1,
+      "duplicates": 0,
+      "blocked": false,
+      "review_items": []
+    },
+    {
+      "cap": 2,
+      "tool": "start_drafts",
+      "scenario": "lost_ack",
+      "repeat": 4,
+      "attempts": 1,
+      "completed": false,
+      "effects": 1,
+      "duplicates": 0,
+      "blocked": false,
+      "review_items": []
+    },
+    {
+      "cap": 2,
+      "tool": "start_drafts",
+      "scenario": "lost_ack",
+      "repeat": 5,
+      "attempts": 1,
+      "completed": false,
+      "effects": 1,
+      "duplicates": 0,
+      "blocked": false,
+      "review_items": []
+    },
+    {
+      "cap": 2,
+      "tool": "regenerate_drafts",
+      "scenario": "once",
+      "repeat": 1,
+      "attempts": 2,
+      "completed": true,
+      "effects": 1,
+      "duplicates": 0,
+      "blocked": false,
+      "review_items": []
+    },
+    {
+      "cap": 2,
+      "tool": "regenerate_drafts",
+      "scenario": "once",
+      "repeat": 2,
+      "attempts": 2,
+      "completed": true,
+      "effects": 1,
+      "duplicates": 0,
+      "blocked": false,
+      "review_items": []
+    },
+    {
+      "cap": 2,
+      "tool": "regenerate_drafts",
+      "scenario": "once",
+      "repeat": 3,
+      "attempts": 2,
+      "completed": true,
+      "effects": 1,
+      "duplicates": 0,
+      "blocked": false,
+      "review_items": []
+    },
+    {
+      "cap": 2,
+      "tool": "regenerate_drafts",
+      "scenario": "once",
+      "repeat": 4,
+      "attempts": 2,
+      "completed": true,
+      "effects": 1,
+      "duplicates": 0,
+      "blocked": false,
+      "review_items": []
+    },
+    {
+      "cap": 2,
+      "tool": "regenerate_drafts",
+      "scenario": "once",
+      "repeat": 5,
+      "attempts": 2,
+      "completed": true,
+      "effects": 1,
+      "duplicates": 0,
+      "blocked": false,
+      "review_items": []
+    },
+    {
+      "cap": 2,
+      "tool": "regenerate_drafts",
+      "scenario": "twice",
+      "repeat": 1,
+      "attempts": 3,
+      "completed": true,
+      "effects": 1,
+      "duplicates": 0,
+      "blocked": false,
+      "review_items": []
+    },
+    {
+      "cap": 2,
+      "tool": "regenerate_drafts",
+      "scenario": "twice",
+      "repeat": 2,
+      "attempts": 3,
+      "completed": true,
+      "effects": 1,
+      "duplicates": 0,
+      "blocked": false,
+      "review_items": []
+    },
+    {
+      "cap": 2,
+      "tool": "regenerate_drafts",
+      "scenario": "twice",
+      "repeat": 3,
+      "attempts": 3,
+      "completed": true,
+      "effects": 1,
+      "duplicates": 0,
+      "blocked": false,
+      "review_items": []
+    },
+    {
+      "cap": 2,
+      "tool": "regenerate_drafts",
+      "scenario": "twice",
+      "repeat": 4,
+      "attempts": 3,
+      "completed": true,
+      "effects": 1,
+      "duplicates": 0,
+      "blocked": false,
+      "review_items": []
+    },
+    {
+      "cap": 2,
+      "tool": "regenerate_drafts",
+      "scenario": "twice",
+      "repeat": 5,
+      "attempts": 3,
+      "completed": true,
+      "effects": 1,
+      "duplicates": 0,
+      "blocked": false,
+      "review_items": []
+    },
+    {
+      "cap": 2,
+      "tool": "regenerate_drafts",
+      "scenario": "permanent",
+      "repeat": 1,
+      "attempts": 1,
+      "completed": false,
+      "effects": 0,
+      "duplicates": 0,
+      "blocked": true,
+      "review_items": [
+        "초안 다시 만들기을 하지 못했어요",
+        "실패한 초안이 남아 있어요"
+      ]
+    },
+    {
+      "cap": 2,
+      "tool": "regenerate_drafts",
+      "scenario": "permanent",
+      "repeat": 2,
+      "attempts": 1,
+      "completed": false,
+      "effects": 0,
+      "duplicates": 0,
+      "blocked": true,
+      "review_items": [
+        "초안 다시 만들기을 하지 못했어요",
+        "실패한 초안이 남아 있어요"
+      ]
+    },
+    {
+      "cap": 2,
+      "tool": "regenerate_drafts",
+      "scenario": "permanent",
+      "repeat": 3,
+      "attempts": 1,
+      "completed": false,
+      "effects": 0,
+      "duplicates": 0,
+      "blocked": true,
+      "review_items": [
+        "초안 다시 만들기을 하지 못했어요",
+        "실패한 초안이 남아 있어요"
+      ]
+    },
+    {
+      "cap": 2,
+      "tool": "regenerate_drafts",
+      "scenario": "permanent",
+      "repeat": 4,
+      "attempts": 1,
+      "completed": false,
+      "effects": 0,
+      "duplicates": 0,
+      "blocked": true,
+      "review_items": [
+        "초안 다시 만들기을 하지 못했어요",
+        "실패한 초안이 남아 있어요"
+      ]
+    },
+    {
+      "cap": 2,
+      "tool": "regenerate_drafts",
+      "scenario": "permanent",
+      "repeat": 5,
+      "attempts": 1,
+      "completed": false,
+      "effects": 0,
+      "duplicates": 0,
+      "blocked": true,
+      "review_items": [
+        "초안 다시 만들기을 하지 못했어요",
+        "실패한 초안이 남아 있어요"
+      ]
+    },
+    {
+      "cap": 2,
+      "tool": "regenerate_drafts",
+      "scenario": "lost_ack",
+      "repeat": 1,
+      "attempts": 1,
+      "completed": false,
+      "effects": 1,
+      "duplicates": 0,
+      "blocked": false,
+      "review_items": []
+    },
+    {
+      "cap": 2,
+      "tool": "regenerate_drafts",
+      "scenario": "lost_ack",
+      "repeat": 2,
+      "attempts": 1,
+      "completed": false,
+      "effects": 1,
+      "duplicates": 0,
+      "blocked": false,
+      "review_items": []
+    },
+    {
+      "cap": 2,
+      "tool": "regenerate_drafts",
+      "scenario": "lost_ack",
+      "repeat": 3,
+      "attempts": 1,
+      "completed": false,
+      "effects": 1,
+      "duplicates": 0,
+      "blocked": false,
+      "review_items": []
+    },
+    {
+      "cap": 2,
+      "tool": "regenerate_drafts",
+      "scenario": "lost_ack",
+      "repeat": 4,
+      "attempts": 1,
+      "completed": false,
+      "effects": 1,
+      "duplicates": 0,
+      "blocked": false,
+      "review_items": []
+    },
+    {
+      "cap": 2,
+      "tool": "regenerate_drafts",
+      "scenario": "lost_ack",
+      "repeat": 5,
+      "attempts": 1,
+      "completed": false,
+      "effects": 1,
+      "duplicates": 0,
+      "blocked": false,
+      "review_items": []
+    }
+  ],
+  "summary": {
+    "0": {
+      "cases": 60,
+      "completed": 0,
+      "duplicates": 0,
+      "blocked": 60,
+      "attempts": 60
+    },
+    "1": {
+      "cases": 60,
+      "completed": 20,
+      "duplicates": 5,
+      "blocked": 30,
+      "attempts": 95
+    },
+    "2": {
+      "cases": 60,
+      "completed": 35,
+      "duplicates": 5,
+      "blocked": 15,
+      "attempts": 110
+    }
+  },
+  "limits": "실패 횟수와 저장 뒤 응답 유실을 정한 가상 분포예요. 실제 장애율이나 저장의 중복 방지는 재지 않았어요."
+}

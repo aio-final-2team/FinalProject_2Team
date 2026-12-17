@@ -1,0 +1,11461 @@
+{
+  "commit": "ad2958df",
+  "summary": [
+    {
+      "group": "slow",
+      "retries": 0,
+      "ok": 0,
+      "attempts": 90,
+      "seconds": 2700.0,
+      "max_s": 30.0,
+      "backoff_s": 0
+    },
+    {
+      "group": "slow",
+      "retries": 1,
+      "ok": 30,
+      "attempts": 180,
+      "seconds": 4650.0,
+      "max_s": 61.0,
+      "backoff_s": 90.0
+    },
+    {
+      "group": "slow",
+      "retries": 2,
+      "ok": 60,
+      "attempts": 240,
+      "seconds": 5730.0,
+      "max_s": 93.0,
+      "backoff_s": 210.0
+    },
+    {
+      "group": "transient",
+      "retries": 0,
+      "ok": 0,
+      "attempts": 90,
+      "seconds": 45.0,
+      "max_s": 0.75,
+      "backoff_s": 0
+    },
+    {
+      "group": "transient",
+      "retries": 1,
+      "ok": 30,
+      "attempts": 180,
+      "seconds": 225.0,
+      "max_s": 4.75,
+      "backoff_s": 90.0
+    },
+    {
+      "group": "transient",
+      "retries": 2,
+      "ok": 60,
+      "attempts": 240,
+      "seconds": 420.0,
+      "max_s": 7.5,
+      "backoff_s": 210.0
+    }
+  ],
+  "cases": [
+    {
+      "group": "slow",
+      "case": 1,
+      "repeat": 1,
+      "failures": 1,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [],
+      "seconds": 30.0
+    },
+    {
+      "group": "slow",
+      "case": 2,
+      "repeat": 1,
+      "failures": 2,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [],
+      "seconds": 30.0
+    },
+    {
+      "group": "slow",
+      "case": 3,
+      "repeat": 1,
+      "failures": 3,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [],
+      "seconds": 30.0
+    },
+    {
+      "group": "slow",
+      "case": 4,
+      "repeat": 1,
+      "failures": 1,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [],
+      "seconds": 30.0
+    },
+    {
+      "group": "slow",
+      "case": 5,
+      "repeat": 1,
+      "failures": 2,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [],
+      "seconds": 30.0
+    },
+    {
+      "group": "slow",
+      "case": 6,
+      "repeat": 1,
+      "failures": 3,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [],
+      "seconds": 30.0
+    },
+    {
+      "group": "slow",
+      "case": 7,
+      "repeat": 1,
+      "failures": 1,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [],
+      "seconds": 30.0
+    },
+    {
+      "group": "slow",
+      "case": 8,
+      "repeat": 1,
+      "failures": 2,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [],
+      "seconds": 30.0
+    },
+    {
+      "group": "slow",
+      "case": 9,
+      "repeat": 1,
+      "failures": 3,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [],
+      "seconds": 30.0
+    },
+    {
+      "group": "slow",
+      "case": 10,
+      "repeat": 1,
+      "failures": 1,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [],
+      "seconds": 30.0
+    },
+    {
+      "group": "slow",
+      "case": 11,
+      "repeat": 1,
+      "failures": 2,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [],
+      "seconds": 30.0
+    },
+    {
+      "group": "slow",
+      "case": 12,
+      "repeat": 1,
+      "failures": 3,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [],
+      "seconds": 30.0
+    },
+    {
+      "group": "slow",
+      "case": 13,
+      "repeat": 1,
+      "failures": 1,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [],
+      "seconds": 30.0
+    },
+    {
+      "group": "slow",
+      "case": 14,
+      "repeat": 1,
+      "failures": 2,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [],
+      "seconds": 30.0
+    },
+    {
+      "group": "slow",
+      "case": 15,
+      "repeat": 1,
+      "failures": 3,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [],
+      "seconds": 30.0
+    },
+    {
+      "group": "slow",
+      "case": 16,
+      "repeat": 1,
+      "failures": 1,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [],
+      "seconds": 30.0
+    },
+    {
+      "group": "slow",
+      "case": 17,
+      "repeat": 1,
+      "failures": 2,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [],
+      "seconds": 30.0
+    },
+    {
+      "group": "slow",
+      "case": 18,
+      "repeat": 1,
+      "failures": 3,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [],
+      "seconds": 30.0
+    },
+    {
+      "group": "slow",
+      "case": 19,
+      "repeat": 1,
+      "failures": 1,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [],
+      "seconds": 30.0
+    },
+    {
+      "group": "slow",
+      "case": 20,
+      "repeat": 1,
+      "failures": 2,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [],
+      "seconds": 30.0
+    },
+    {
+      "group": "slow",
+      "case": 21,
+      "repeat": 1,
+      "failures": 3,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [],
+      "seconds": 30.0
+    },
+    {
+      "group": "slow",
+      "case": 22,
+      "repeat": 1,
+      "failures": 1,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [],
+      "seconds": 30.0
+    },
+    {
+      "group": "slow",
+      "case": 23,
+      "repeat": 1,
+      "failures": 2,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [],
+      "seconds": 30.0
+    },
+    {
+      "group": "slow",
+      "case": 24,
+      "repeat": 1,
+      "failures": 3,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [],
+      "seconds": 30.0
+    },
+    {
+      "group": "slow",
+      "case": 25,
+      "repeat": 1,
+      "failures": 1,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [],
+      "seconds": 30.0
+    },
+    {
+      "group": "slow",
+      "case": 26,
+      "repeat": 1,
+      "failures": 2,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [],
+      "seconds": 30.0
+    },
+    {
+      "group": "slow",
+      "case": 27,
+      "repeat": 1,
+      "failures": 3,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [],
+      "seconds": 30.0
+    },
+    {
+      "group": "slow",
+      "case": 28,
+      "repeat": 1,
+      "failures": 1,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [],
+      "seconds": 30.0
+    },
+    {
+      "group": "slow",
+      "case": 29,
+      "repeat": 1,
+      "failures": 2,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [],
+      "seconds": 30.0
+    },
+    {
+      "group": "slow",
+      "case": 30,
+      "repeat": 1,
+      "failures": 3,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [],
+      "seconds": 30.0
+    },
+    {
+      "group": "slow",
+      "case": 1,
+      "repeat": 2,
+      "failures": 1,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [],
+      "seconds": 30.0
+    },
+    {
+      "group": "slow",
+      "case": 2,
+      "repeat": 2,
+      "failures": 2,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [],
+      "seconds": 30.0
+    },
+    {
+      "group": "slow",
+      "case": 3,
+      "repeat": 2,
+      "failures": 3,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [],
+      "seconds": 30.0
+    },
+    {
+      "group": "slow",
+      "case": 4,
+      "repeat": 2,
+      "failures": 1,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [],
+      "seconds": 30.0
+    },
+    {
+      "group": "slow",
+      "case": 5,
+      "repeat": 2,
+      "failures": 2,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [],
+      "seconds": 30.0
+    },
+    {
+      "group": "slow",
+      "case": 6,
+      "repeat": 2,
+      "failures": 3,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [],
+      "seconds": 30.0
+    },
+    {
+      "group": "slow",
+      "case": 7,
+      "repeat": 2,
+      "failures": 1,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [],
+      "seconds": 30.0
+    },
+    {
+      "group": "slow",
+      "case": 8,
+      "repeat": 2,
+      "failures": 2,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [],
+      "seconds": 30.0
+    },
+    {
+      "group": "slow",
+      "case": 9,
+      "repeat": 2,
+      "failures": 3,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [],
+      "seconds": 30.0
+    },
+    {
+      "group": "slow",
+      "case": 10,
+      "repeat": 2,
+      "failures": 1,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [],
+      "seconds": 30.0
+    },
+    {
+      "group": "slow",
+      "case": 11,
+      "repeat": 2,
+      "failures": 2,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [],
+      "seconds": 30.0
+    },
+    {
+      "group": "slow",
+      "case": 12,
+      "repeat": 2,
+      "failures": 3,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [],
+      "seconds": 30.0
+    },
+    {
+      "group": "slow",
+      "case": 13,
+      "repeat": 2,
+      "failures": 1,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [],
+      "seconds": 30.0
+    },
+    {
+      "group": "slow",
+      "case": 14,
+      "repeat": 2,
+      "failures": 2,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [],
+      "seconds": 30.0
+    },
+    {
+      "group": "slow",
+      "case": 15,
+      "repeat": 2,
+      "failures": 3,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [],
+      "seconds": 30.0
+    },
+    {
+      "group": "slow",
+      "case": 16,
+      "repeat": 2,
+      "failures": 1,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [],
+      "seconds": 30.0
+    },
+    {
+      "group": "slow",
+      "case": 17,
+      "repeat": 2,
+      "failures": 2,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [],
+      "seconds": 30.0
+    },
+    {
+      "group": "slow",
+      "case": 18,
+      "repeat": 2,
+      "failures": 3,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [],
+      "seconds": 30.0
+    },
+    {
+      "group": "slow",
+      "case": 19,
+      "repeat": 2,
+      "failures": 1,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [],
+      "seconds": 30.0
+    },
+    {
+      "group": "slow",
+      "case": 20,
+      "repeat": 2,
+      "failures": 2,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [],
+      "seconds": 30.0
+    },
+    {
+      "group": "slow",
+      "case": 21,
+      "repeat": 2,
+      "failures": 3,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [],
+      "seconds": 30.0
+    },
+    {
+      "group": "slow",
+      "case": 22,
+      "repeat": 2,
+      "failures": 1,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [],
+      "seconds": 30.0
+    },
+    {
+      "group": "slow",
+      "case": 23,
+      "repeat": 2,
+      "failures": 2,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [],
+      "seconds": 30.0
+    },
+    {
+      "group": "slow",
+      "case": 24,
+      "repeat": 2,
+      "failures": 3,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [],
+      "seconds": 30.0
+    },
+    {
+      "group": "slow",
+      "case": 25,
+      "repeat": 2,
+      "failures": 1,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [],
+      "seconds": 30.0
+    },
+    {
+      "group": "slow",
+      "case": 26,
+      "repeat": 2,
+      "failures": 2,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [],
+      "seconds": 30.0
+    },
+    {
+      "group": "slow",
+      "case": 27,
+      "repeat": 2,
+      "failures": 3,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [],
+      "seconds": 30.0
+    },
+    {
+      "group": "slow",
+      "case": 28,
+      "repeat": 2,
+      "failures": 1,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [],
+      "seconds": 30.0
+    },
+    {
+      "group": "slow",
+      "case": 29,
+      "repeat": 2,
+      "failures": 2,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [],
+      "seconds": 30.0
+    },
+    {
+      "group": "slow",
+      "case": 30,
+      "repeat": 2,
+      "failures": 3,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [],
+      "seconds": 30.0
+    },
+    {
+      "group": "slow",
+      "case": 1,
+      "repeat": 3,
+      "failures": 1,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [],
+      "seconds": 30.0
+    },
+    {
+      "group": "slow",
+      "case": 2,
+      "repeat": 3,
+      "failures": 2,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [],
+      "seconds": 30.0
+    },
+    {
+      "group": "slow",
+      "case": 3,
+      "repeat": 3,
+      "failures": 3,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [],
+      "seconds": 30.0
+    },
+    {
+      "group": "slow",
+      "case": 4,
+      "repeat": 3,
+      "failures": 1,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [],
+      "seconds": 30.0
+    },
+    {
+      "group": "slow",
+      "case": 5,
+      "repeat": 3,
+      "failures": 2,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [],
+      "seconds": 30.0
+    },
+    {
+      "group": "slow",
+      "case": 6,
+      "repeat": 3,
+      "failures": 3,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [],
+      "seconds": 30.0
+    },
+    {
+      "group": "slow",
+      "case": 7,
+      "repeat": 3,
+      "failures": 1,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [],
+      "seconds": 30.0
+    },
+    {
+      "group": "slow",
+      "case": 8,
+      "repeat": 3,
+      "failures": 2,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [],
+      "seconds": 30.0
+    },
+    {
+      "group": "slow",
+      "case": 9,
+      "repeat": 3,
+      "failures": 3,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [],
+      "seconds": 30.0
+    },
+    {
+      "group": "slow",
+      "case": 10,
+      "repeat": 3,
+      "failures": 1,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [],
+      "seconds": 30.0
+    },
+    {
+      "group": "slow",
+      "case": 11,
+      "repeat": 3,
+      "failures": 2,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [],
+      "seconds": 30.0
+    },
+    {
+      "group": "slow",
+      "case": 12,
+      "repeat": 3,
+      "failures": 3,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [],
+      "seconds": 30.0
+    },
+    {
+      "group": "slow",
+      "case": 13,
+      "repeat": 3,
+      "failures": 1,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [],
+      "seconds": 30.0
+    },
+    {
+      "group": "slow",
+      "case": 14,
+      "repeat": 3,
+      "failures": 2,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [],
+      "seconds": 30.0
+    },
+    {
+      "group": "slow",
+      "case": 15,
+      "repeat": 3,
+      "failures": 3,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [],
+      "seconds": 30.0
+    },
+    {
+      "group": "slow",
+      "case": 16,
+      "repeat": 3,
+      "failures": 1,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [],
+      "seconds": 30.0
+    },
+    {
+      "group": "slow",
+      "case": 17,
+      "repeat": 3,
+      "failures": 2,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [],
+      "seconds": 30.0
+    },
+    {
+      "group": "slow",
+      "case": 18,
+      "repeat": 3,
+      "failures": 3,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [],
+      "seconds": 30.0
+    },
+    {
+      "group": "slow",
+      "case": 19,
+      "repeat": 3,
+      "failures": 1,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [],
+      "seconds": 30.0
+    },
+    {
+      "group": "slow",
+      "case": 20,
+      "repeat": 3,
+      "failures": 2,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [],
+      "seconds": 30.0
+    },
+    {
+      "group": "slow",
+      "case": 21,
+      "repeat": 3,
+      "failures": 3,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [],
+      "seconds": 30.0
+    },
+    {
+      "group": "slow",
+      "case": 22,
+      "repeat": 3,
+      "failures": 1,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [],
+      "seconds": 30.0
+    },
+    {
+      "group": "slow",
+      "case": 23,
+      "repeat": 3,
+      "failures": 2,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [],
+      "seconds": 30.0
+    },
+    {
+      "group": "slow",
+      "case": 24,
+      "repeat": 3,
+      "failures": 3,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [],
+      "seconds": 30.0
+    },
+    {
+      "group": "slow",
+      "case": 25,
+      "repeat": 3,
+      "failures": 1,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [],
+      "seconds": 30.0
+    },
+    {
+      "group": "slow",
+      "case": 26,
+      "repeat": 3,
+      "failures": 2,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [],
+      "seconds": 30.0
+    },
+    {
+      "group": "slow",
+      "case": 27,
+      "repeat": 3,
+      "failures": 3,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [],
+      "seconds": 30.0
+    },
+    {
+      "group": "slow",
+      "case": 28,
+      "repeat": 3,
+      "failures": 1,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [],
+      "seconds": 30.0
+    },
+    {
+      "group": "slow",
+      "case": 29,
+      "repeat": 3,
+      "failures": 2,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [],
+      "seconds": 30.0
+    },
+    {
+      "group": "slow",
+      "case": 30,
+      "repeat": 3,
+      "failures": 3,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [],
+      "seconds": 30.0
+    },
+    {
+      "group": "slow",
+      "case": 1,
+      "repeat": 1,
+      "failures": 1,
+      "retries": 1,
+      "ok": true,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "ok",
+          1
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 32.0
+    },
+    {
+      "group": "slow",
+      "case": 2,
+      "repeat": 1,
+      "failures": 2,
+      "retries": 1,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 61.0
+    },
+    {
+      "group": "slow",
+      "case": 3,
+      "repeat": 1,
+      "failures": 3,
+      "retries": 1,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 61.0
+    },
+    {
+      "group": "slow",
+      "case": 4,
+      "repeat": 1,
+      "failures": 1,
+      "retries": 1,
+      "ok": true,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "ok",
+          1
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 32.0
+    },
+    {
+      "group": "slow",
+      "case": 5,
+      "repeat": 1,
+      "failures": 2,
+      "retries": 1,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 61.0
+    },
+    {
+      "group": "slow",
+      "case": 6,
+      "repeat": 1,
+      "failures": 3,
+      "retries": 1,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 61.0
+    },
+    {
+      "group": "slow",
+      "case": 7,
+      "repeat": 1,
+      "failures": 1,
+      "retries": 1,
+      "ok": true,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "ok",
+          1
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 32.0
+    },
+    {
+      "group": "slow",
+      "case": 8,
+      "repeat": 1,
+      "failures": 2,
+      "retries": 1,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 61.0
+    },
+    {
+      "group": "slow",
+      "case": 9,
+      "repeat": 1,
+      "failures": 3,
+      "retries": 1,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 61.0
+    },
+    {
+      "group": "slow",
+      "case": 10,
+      "repeat": 1,
+      "failures": 1,
+      "retries": 1,
+      "ok": true,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "ok",
+          1
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 32.0
+    },
+    {
+      "group": "slow",
+      "case": 11,
+      "repeat": 1,
+      "failures": 2,
+      "retries": 1,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 61.0
+    },
+    {
+      "group": "slow",
+      "case": 12,
+      "repeat": 1,
+      "failures": 3,
+      "retries": 1,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 61.0
+    },
+    {
+      "group": "slow",
+      "case": 13,
+      "repeat": 1,
+      "failures": 1,
+      "retries": 1,
+      "ok": true,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "ok",
+          1
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 32.0
+    },
+    {
+      "group": "slow",
+      "case": 14,
+      "repeat": 1,
+      "failures": 2,
+      "retries": 1,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 61.0
+    },
+    {
+      "group": "slow",
+      "case": 15,
+      "repeat": 1,
+      "failures": 3,
+      "retries": 1,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 61.0
+    },
+    {
+      "group": "slow",
+      "case": 16,
+      "repeat": 1,
+      "failures": 1,
+      "retries": 1,
+      "ok": true,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "ok",
+          1
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 32.0
+    },
+    {
+      "group": "slow",
+      "case": 17,
+      "repeat": 1,
+      "failures": 2,
+      "retries": 1,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 61.0
+    },
+    {
+      "group": "slow",
+      "case": 18,
+      "repeat": 1,
+      "failures": 3,
+      "retries": 1,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 61.0
+    },
+    {
+      "group": "slow",
+      "case": 19,
+      "repeat": 1,
+      "failures": 1,
+      "retries": 1,
+      "ok": true,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "ok",
+          1
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 32.0
+    },
+    {
+      "group": "slow",
+      "case": 20,
+      "repeat": 1,
+      "failures": 2,
+      "retries": 1,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 61.0
+    },
+    {
+      "group": "slow",
+      "case": 21,
+      "repeat": 1,
+      "failures": 3,
+      "retries": 1,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 61.0
+    },
+    {
+      "group": "slow",
+      "case": 22,
+      "repeat": 1,
+      "failures": 1,
+      "retries": 1,
+      "ok": true,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "ok",
+          1
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 32.0
+    },
+    {
+      "group": "slow",
+      "case": 23,
+      "repeat": 1,
+      "failures": 2,
+      "retries": 1,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 61.0
+    },
+    {
+      "group": "slow",
+      "case": 24,
+      "repeat": 1,
+      "failures": 3,
+      "retries": 1,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 61.0
+    },
+    {
+      "group": "slow",
+      "case": 25,
+      "repeat": 1,
+      "failures": 1,
+      "retries": 1,
+      "ok": true,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "ok",
+          1
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 32.0
+    },
+    {
+      "group": "slow",
+      "case": 26,
+      "repeat": 1,
+      "failures": 2,
+      "retries": 1,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 61.0
+    },
+    {
+      "group": "slow",
+      "case": 27,
+      "repeat": 1,
+      "failures": 3,
+      "retries": 1,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 61.0
+    },
+    {
+      "group": "slow",
+      "case": 28,
+      "repeat": 1,
+      "failures": 1,
+      "retries": 1,
+      "ok": true,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "ok",
+          1
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 32.0
+    },
+    {
+      "group": "slow",
+      "case": 29,
+      "repeat": 1,
+      "failures": 2,
+      "retries": 1,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 61.0
+    },
+    {
+      "group": "slow",
+      "case": 30,
+      "repeat": 1,
+      "failures": 3,
+      "retries": 1,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 61.0
+    },
+    {
+      "group": "slow",
+      "case": 1,
+      "repeat": 2,
+      "failures": 1,
+      "retries": 1,
+      "ok": true,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "ok",
+          2
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 33.0
+    },
+    {
+      "group": "slow",
+      "case": 2,
+      "repeat": 2,
+      "failures": 2,
+      "retries": 1,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 61.0
+    },
+    {
+      "group": "slow",
+      "case": 3,
+      "repeat": 2,
+      "failures": 3,
+      "retries": 1,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 61.0
+    },
+    {
+      "group": "slow",
+      "case": 4,
+      "repeat": 2,
+      "failures": 1,
+      "retries": 1,
+      "ok": true,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "ok",
+          2
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 33.0
+    },
+    {
+      "group": "slow",
+      "case": 5,
+      "repeat": 2,
+      "failures": 2,
+      "retries": 1,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 61.0
+    },
+    {
+      "group": "slow",
+      "case": 6,
+      "repeat": 2,
+      "failures": 3,
+      "retries": 1,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 61.0
+    },
+    {
+      "group": "slow",
+      "case": 7,
+      "repeat": 2,
+      "failures": 1,
+      "retries": 1,
+      "ok": true,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "ok",
+          2
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 33.0
+    },
+    {
+      "group": "slow",
+      "case": 8,
+      "repeat": 2,
+      "failures": 2,
+      "retries": 1,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 61.0
+    },
+    {
+      "group": "slow",
+      "case": 9,
+      "repeat": 2,
+      "failures": 3,
+      "retries": 1,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 61.0
+    },
+    {
+      "group": "slow",
+      "case": 10,
+      "repeat": 2,
+      "failures": 1,
+      "retries": 1,
+      "ok": true,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "ok",
+          2
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 33.0
+    },
+    {
+      "group": "slow",
+      "case": 11,
+      "repeat": 2,
+      "failures": 2,
+      "retries": 1,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 61.0
+    },
+    {
+      "group": "slow",
+      "case": 12,
+      "repeat": 2,
+      "failures": 3,
+      "retries": 1,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 61.0
+    },
+    {
+      "group": "slow",
+      "case": 13,
+      "repeat": 2,
+      "failures": 1,
+      "retries": 1,
+      "ok": true,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "ok",
+          2
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 33.0
+    },
+    {
+      "group": "slow",
+      "case": 14,
+      "repeat": 2,
+      "failures": 2,
+      "retries": 1,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 61.0
+    },
+    {
+      "group": "slow",
+      "case": 15,
+      "repeat": 2,
+      "failures": 3,
+      "retries": 1,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 61.0
+    },
+    {
+      "group": "slow",
+      "case": 16,
+      "repeat": 2,
+      "failures": 1,
+      "retries": 1,
+      "ok": true,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "ok",
+          2
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 33.0
+    },
+    {
+      "group": "slow",
+      "case": 17,
+      "repeat": 2,
+      "failures": 2,
+      "retries": 1,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 61.0
+    },
+    {
+      "group": "slow",
+      "case": 18,
+      "repeat": 2,
+      "failures": 3,
+      "retries": 1,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 61.0
+    },
+    {
+      "group": "slow",
+      "case": 19,
+      "repeat": 2,
+      "failures": 1,
+      "retries": 1,
+      "ok": true,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "ok",
+          2
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 33.0
+    },
+    {
+      "group": "slow",
+      "case": 20,
+      "repeat": 2,
+      "failures": 2,
+      "retries": 1,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 61.0
+    },
+    {
+      "group": "slow",
+      "case": 21,
+      "repeat": 2,
+      "failures": 3,
+      "retries": 1,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 61.0
+    },
+    {
+      "group": "slow",
+      "case": 22,
+      "repeat": 2,
+      "failures": 1,
+      "retries": 1,
+      "ok": true,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "ok",
+          2
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 33.0
+    },
+    {
+      "group": "slow",
+      "case": 23,
+      "repeat": 2,
+      "failures": 2,
+      "retries": 1,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 61.0
+    },
+    {
+      "group": "slow",
+      "case": 24,
+      "repeat": 2,
+      "failures": 3,
+      "retries": 1,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 61.0
+    },
+    {
+      "group": "slow",
+      "case": 25,
+      "repeat": 2,
+      "failures": 1,
+      "retries": 1,
+      "ok": true,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "ok",
+          2
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 33.0
+    },
+    {
+      "group": "slow",
+      "case": 26,
+      "repeat": 2,
+      "failures": 2,
+      "retries": 1,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 61.0
+    },
+    {
+      "group": "slow",
+      "case": 27,
+      "repeat": 2,
+      "failures": 3,
+      "retries": 1,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 61.0
+    },
+    {
+      "group": "slow",
+      "case": 28,
+      "repeat": 2,
+      "failures": 1,
+      "retries": 1,
+      "ok": true,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "ok",
+          2
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 33.0
+    },
+    {
+      "group": "slow",
+      "case": 29,
+      "repeat": 2,
+      "failures": 2,
+      "retries": 1,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 61.0
+    },
+    {
+      "group": "slow",
+      "case": 30,
+      "repeat": 2,
+      "failures": 3,
+      "retries": 1,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 61.0
+    },
+    {
+      "group": "slow",
+      "case": 1,
+      "repeat": 3,
+      "failures": 1,
+      "retries": 1,
+      "ok": true,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "ok",
+          3
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 34.0
+    },
+    {
+      "group": "slow",
+      "case": 2,
+      "repeat": 3,
+      "failures": 2,
+      "retries": 1,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 61.0
+    },
+    {
+      "group": "slow",
+      "case": 3,
+      "repeat": 3,
+      "failures": 3,
+      "retries": 1,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 61.0
+    },
+    {
+      "group": "slow",
+      "case": 4,
+      "repeat": 3,
+      "failures": 1,
+      "retries": 1,
+      "ok": true,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "ok",
+          3
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 34.0
+    },
+    {
+      "group": "slow",
+      "case": 5,
+      "repeat": 3,
+      "failures": 2,
+      "retries": 1,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 61.0
+    },
+    {
+      "group": "slow",
+      "case": 6,
+      "repeat": 3,
+      "failures": 3,
+      "retries": 1,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 61.0
+    },
+    {
+      "group": "slow",
+      "case": 7,
+      "repeat": 3,
+      "failures": 1,
+      "retries": 1,
+      "ok": true,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "ok",
+          3
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 34.0
+    },
+    {
+      "group": "slow",
+      "case": 8,
+      "repeat": 3,
+      "failures": 2,
+      "retries": 1,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 61.0
+    },
+    {
+      "group": "slow",
+      "case": 9,
+      "repeat": 3,
+      "failures": 3,
+      "retries": 1,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 61.0
+    },
+    {
+      "group": "slow",
+      "case": 10,
+      "repeat": 3,
+      "failures": 1,
+      "retries": 1,
+      "ok": true,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "ok",
+          3
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 34.0
+    },
+    {
+      "group": "slow",
+      "case": 11,
+      "repeat": 3,
+      "failures": 2,
+      "retries": 1,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 61.0
+    },
+    {
+      "group": "slow",
+      "case": 12,
+      "repeat": 3,
+      "failures": 3,
+      "retries": 1,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 61.0
+    },
+    {
+      "group": "slow",
+      "case": 13,
+      "repeat": 3,
+      "failures": 1,
+      "retries": 1,
+      "ok": true,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "ok",
+          3
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 34.0
+    },
+    {
+      "group": "slow",
+      "case": 14,
+      "repeat": 3,
+      "failures": 2,
+      "retries": 1,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 61.0
+    },
+    {
+      "group": "slow",
+      "case": 15,
+      "repeat": 3,
+      "failures": 3,
+      "retries": 1,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 61.0
+    },
+    {
+      "group": "slow",
+      "case": 16,
+      "repeat": 3,
+      "failures": 1,
+      "retries": 1,
+      "ok": true,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "ok",
+          3
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 34.0
+    },
+    {
+      "group": "slow",
+      "case": 17,
+      "repeat": 3,
+      "failures": 2,
+      "retries": 1,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 61.0
+    },
+    {
+      "group": "slow",
+      "case": 18,
+      "repeat": 3,
+      "failures": 3,
+      "retries": 1,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 61.0
+    },
+    {
+      "group": "slow",
+      "case": 19,
+      "repeat": 3,
+      "failures": 1,
+      "retries": 1,
+      "ok": true,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "ok",
+          3
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 34.0
+    },
+    {
+      "group": "slow",
+      "case": 20,
+      "repeat": 3,
+      "failures": 2,
+      "retries": 1,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 61.0
+    },
+    {
+      "group": "slow",
+      "case": 21,
+      "repeat": 3,
+      "failures": 3,
+      "retries": 1,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 61.0
+    },
+    {
+      "group": "slow",
+      "case": 22,
+      "repeat": 3,
+      "failures": 1,
+      "retries": 1,
+      "ok": true,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "ok",
+          3
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 34.0
+    },
+    {
+      "group": "slow",
+      "case": 23,
+      "repeat": 3,
+      "failures": 2,
+      "retries": 1,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 61.0
+    },
+    {
+      "group": "slow",
+      "case": 24,
+      "repeat": 3,
+      "failures": 3,
+      "retries": 1,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 61.0
+    },
+    {
+      "group": "slow",
+      "case": 25,
+      "repeat": 3,
+      "failures": 1,
+      "retries": 1,
+      "ok": true,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "ok",
+          3
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 34.0
+    },
+    {
+      "group": "slow",
+      "case": 26,
+      "repeat": 3,
+      "failures": 2,
+      "retries": 1,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 61.0
+    },
+    {
+      "group": "slow",
+      "case": 27,
+      "repeat": 3,
+      "failures": 3,
+      "retries": 1,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 61.0
+    },
+    {
+      "group": "slow",
+      "case": 28,
+      "repeat": 3,
+      "failures": 1,
+      "retries": 1,
+      "ok": true,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "ok",
+          3
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 34.0
+    },
+    {
+      "group": "slow",
+      "case": 29,
+      "repeat": 3,
+      "failures": 2,
+      "retries": 1,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 61.0
+    },
+    {
+      "group": "slow",
+      "case": 30,
+      "repeat": 3,
+      "failures": 3,
+      "retries": 1,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 61.0
+    },
+    {
+      "group": "slow",
+      "case": 1,
+      "repeat": 1,
+      "failures": 1,
+      "retries": 2,
+      "ok": true,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "ok",
+          1
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 32.0
+    },
+    {
+      "group": "slow",
+      "case": 2,
+      "repeat": 1,
+      "failures": 2,
+      "retries": 2,
+      "ok": true,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "ok",
+          1
+        ]
+      ],
+      "waits": [
+        1.0,
+        2.0
+      ],
+      "seconds": 64.0
+    },
+    {
+      "group": "slow",
+      "case": 3,
+      "repeat": 1,
+      "failures": 3,
+      "retries": 2,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [
+        1.0,
+        2.0
+      ],
+      "seconds": 93.0
+    },
+    {
+      "group": "slow",
+      "case": 4,
+      "repeat": 1,
+      "failures": 1,
+      "retries": 2,
+      "ok": true,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "ok",
+          1
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 32.0
+    },
+    {
+      "group": "slow",
+      "case": 5,
+      "repeat": 1,
+      "failures": 2,
+      "retries": 2,
+      "ok": true,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "ok",
+          1
+        ]
+      ],
+      "waits": [
+        1.0,
+        2.0
+      ],
+      "seconds": 64.0
+    },
+    {
+      "group": "slow",
+      "case": 6,
+      "repeat": 1,
+      "failures": 3,
+      "retries": 2,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [
+        1.0,
+        2.0
+      ],
+      "seconds": 93.0
+    },
+    {
+      "group": "slow",
+      "case": 7,
+      "repeat": 1,
+      "failures": 1,
+      "retries": 2,
+      "ok": true,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "ok",
+          1
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 32.0
+    },
+    {
+      "group": "slow",
+      "case": 8,
+      "repeat": 1,
+      "failures": 2,
+      "retries": 2,
+      "ok": true,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "ok",
+          1
+        ]
+      ],
+      "waits": [
+        1.0,
+        2.0
+      ],
+      "seconds": 64.0
+    },
+    {
+      "group": "slow",
+      "case": 9,
+      "repeat": 1,
+      "failures": 3,
+      "retries": 2,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [
+        1.0,
+        2.0
+      ],
+      "seconds": 93.0
+    },
+    {
+      "group": "slow",
+      "case": 10,
+      "repeat": 1,
+      "failures": 1,
+      "retries": 2,
+      "ok": true,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "ok",
+          1
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 32.0
+    },
+    {
+      "group": "slow",
+      "case": 11,
+      "repeat": 1,
+      "failures": 2,
+      "retries": 2,
+      "ok": true,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "ok",
+          1
+        ]
+      ],
+      "waits": [
+        1.0,
+        2.0
+      ],
+      "seconds": 64.0
+    },
+    {
+      "group": "slow",
+      "case": 12,
+      "repeat": 1,
+      "failures": 3,
+      "retries": 2,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [
+        1.0,
+        2.0
+      ],
+      "seconds": 93.0
+    },
+    {
+      "group": "slow",
+      "case": 13,
+      "repeat": 1,
+      "failures": 1,
+      "retries": 2,
+      "ok": true,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "ok",
+          1
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 32.0
+    },
+    {
+      "group": "slow",
+      "case": 14,
+      "repeat": 1,
+      "failures": 2,
+      "retries": 2,
+      "ok": true,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "ok",
+          1
+        ]
+      ],
+      "waits": [
+        1.0,
+        2.0
+      ],
+      "seconds": 64.0
+    },
+    {
+      "group": "slow",
+      "case": 15,
+      "repeat": 1,
+      "failures": 3,
+      "retries": 2,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [
+        1.0,
+        2.0
+      ],
+      "seconds": 93.0
+    },
+    {
+      "group": "slow",
+      "case": 16,
+      "repeat": 1,
+      "failures": 1,
+      "retries": 2,
+      "ok": true,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "ok",
+          1
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 32.0
+    },
+    {
+      "group": "slow",
+      "case": 17,
+      "repeat": 1,
+      "failures": 2,
+      "retries": 2,
+      "ok": true,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "ok",
+          1
+        ]
+      ],
+      "waits": [
+        1.0,
+        2.0
+      ],
+      "seconds": 64.0
+    },
+    {
+      "group": "slow",
+      "case": 18,
+      "repeat": 1,
+      "failures": 3,
+      "retries": 2,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [
+        1.0,
+        2.0
+      ],
+      "seconds": 93.0
+    },
+    {
+      "group": "slow",
+      "case": 19,
+      "repeat": 1,
+      "failures": 1,
+      "retries": 2,
+      "ok": true,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "ok",
+          1
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 32.0
+    },
+    {
+      "group": "slow",
+      "case": 20,
+      "repeat": 1,
+      "failures": 2,
+      "retries": 2,
+      "ok": true,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "ok",
+          1
+        ]
+      ],
+      "waits": [
+        1.0,
+        2.0
+      ],
+      "seconds": 64.0
+    },
+    {
+      "group": "slow",
+      "case": 21,
+      "repeat": 1,
+      "failures": 3,
+      "retries": 2,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [
+        1.0,
+        2.0
+      ],
+      "seconds": 93.0
+    },
+    {
+      "group": "slow",
+      "case": 22,
+      "repeat": 1,
+      "failures": 1,
+      "retries": 2,
+      "ok": true,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "ok",
+          1
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 32.0
+    },
+    {
+      "group": "slow",
+      "case": 23,
+      "repeat": 1,
+      "failures": 2,
+      "retries": 2,
+      "ok": true,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "ok",
+          1
+        ]
+      ],
+      "waits": [
+        1.0,
+        2.0
+      ],
+      "seconds": 64.0
+    },
+    {
+      "group": "slow",
+      "case": 24,
+      "repeat": 1,
+      "failures": 3,
+      "retries": 2,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [
+        1.0,
+        2.0
+      ],
+      "seconds": 93.0
+    },
+    {
+      "group": "slow",
+      "case": 25,
+      "repeat": 1,
+      "failures": 1,
+      "retries": 2,
+      "ok": true,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "ok",
+          1
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 32.0
+    },
+    {
+      "group": "slow",
+      "case": 26,
+      "repeat": 1,
+      "failures": 2,
+      "retries": 2,
+      "ok": true,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "ok",
+          1
+        ]
+      ],
+      "waits": [
+        1.0,
+        2.0
+      ],
+      "seconds": 64.0
+    },
+    {
+      "group": "slow",
+      "case": 27,
+      "repeat": 1,
+      "failures": 3,
+      "retries": 2,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [
+        1.0,
+        2.0
+      ],
+      "seconds": 93.0
+    },
+    {
+      "group": "slow",
+      "case": 28,
+      "repeat": 1,
+      "failures": 1,
+      "retries": 2,
+      "ok": true,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "ok",
+          1
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 32.0
+    },
+    {
+      "group": "slow",
+      "case": 29,
+      "repeat": 1,
+      "failures": 2,
+      "retries": 2,
+      "ok": true,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "ok",
+          1
+        ]
+      ],
+      "waits": [
+        1.0,
+        2.0
+      ],
+      "seconds": 64.0
+    },
+    {
+      "group": "slow",
+      "case": 30,
+      "repeat": 1,
+      "failures": 3,
+      "retries": 2,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [
+        1.0,
+        2.0
+      ],
+      "seconds": 93.0
+    },
+    {
+      "group": "slow",
+      "case": 1,
+      "repeat": 2,
+      "failures": 1,
+      "retries": 2,
+      "ok": true,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "ok",
+          2
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 33.0
+    },
+    {
+      "group": "slow",
+      "case": 2,
+      "repeat": 2,
+      "failures": 2,
+      "retries": 2,
+      "ok": true,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "ok",
+          2
+        ]
+      ],
+      "waits": [
+        1.0,
+        2.0
+      ],
+      "seconds": 65.0
+    },
+    {
+      "group": "slow",
+      "case": 3,
+      "repeat": 2,
+      "failures": 3,
+      "retries": 2,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [
+        1.0,
+        2.0
+      ],
+      "seconds": 93.0
+    },
+    {
+      "group": "slow",
+      "case": 4,
+      "repeat": 2,
+      "failures": 1,
+      "retries": 2,
+      "ok": true,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "ok",
+          2
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 33.0
+    },
+    {
+      "group": "slow",
+      "case": 5,
+      "repeat": 2,
+      "failures": 2,
+      "retries": 2,
+      "ok": true,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "ok",
+          2
+        ]
+      ],
+      "waits": [
+        1.0,
+        2.0
+      ],
+      "seconds": 65.0
+    },
+    {
+      "group": "slow",
+      "case": 6,
+      "repeat": 2,
+      "failures": 3,
+      "retries": 2,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [
+        1.0,
+        2.0
+      ],
+      "seconds": 93.0
+    },
+    {
+      "group": "slow",
+      "case": 7,
+      "repeat": 2,
+      "failures": 1,
+      "retries": 2,
+      "ok": true,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "ok",
+          2
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 33.0
+    },
+    {
+      "group": "slow",
+      "case": 8,
+      "repeat": 2,
+      "failures": 2,
+      "retries": 2,
+      "ok": true,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "ok",
+          2
+        ]
+      ],
+      "waits": [
+        1.0,
+        2.0
+      ],
+      "seconds": 65.0
+    },
+    {
+      "group": "slow",
+      "case": 9,
+      "repeat": 2,
+      "failures": 3,
+      "retries": 2,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [
+        1.0,
+        2.0
+      ],
+      "seconds": 93.0
+    },
+    {
+      "group": "slow",
+      "case": 10,
+      "repeat": 2,
+      "failures": 1,
+      "retries": 2,
+      "ok": true,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "ok",
+          2
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 33.0
+    },
+    {
+      "group": "slow",
+      "case": 11,
+      "repeat": 2,
+      "failures": 2,
+      "retries": 2,
+      "ok": true,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "ok",
+          2
+        ]
+      ],
+      "waits": [
+        1.0,
+        2.0
+      ],
+      "seconds": 65.0
+    },
+    {
+      "group": "slow",
+      "case": 12,
+      "repeat": 2,
+      "failures": 3,
+      "retries": 2,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [
+        1.0,
+        2.0
+      ],
+      "seconds": 93.0
+    },
+    {
+      "group": "slow",
+      "case": 13,
+      "repeat": 2,
+      "failures": 1,
+      "retries": 2,
+      "ok": true,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "ok",
+          2
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 33.0
+    },
+    {
+      "group": "slow",
+      "case": 14,
+      "repeat": 2,
+      "failures": 2,
+      "retries": 2,
+      "ok": true,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "ok",
+          2
+        ]
+      ],
+      "waits": [
+        1.0,
+        2.0
+      ],
+      "seconds": 65.0
+    },
+    {
+      "group": "slow",
+      "case": 15,
+      "repeat": 2,
+      "failures": 3,
+      "retries": 2,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [
+        1.0,
+        2.0
+      ],
+      "seconds": 93.0
+    },
+    {
+      "group": "slow",
+      "case": 16,
+      "repeat": 2,
+      "failures": 1,
+      "retries": 2,
+      "ok": true,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "ok",
+          2
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 33.0
+    },
+    {
+      "group": "slow",
+      "case": 17,
+      "repeat": 2,
+      "failures": 2,
+      "retries": 2,
+      "ok": true,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "ok",
+          2
+        ]
+      ],
+      "waits": [
+        1.0,
+        2.0
+      ],
+      "seconds": 65.0
+    },
+    {
+      "group": "slow",
+      "case": 18,
+      "repeat": 2,
+      "failures": 3,
+      "retries": 2,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [
+        1.0,
+        2.0
+      ],
+      "seconds": 93.0
+    },
+    {
+      "group": "slow",
+      "case": 19,
+      "repeat": 2,
+      "failures": 1,
+      "retries": 2,
+      "ok": true,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "ok",
+          2
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 33.0
+    },
+    {
+      "group": "slow",
+      "case": 20,
+      "repeat": 2,
+      "failures": 2,
+      "retries": 2,
+      "ok": true,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "ok",
+          2
+        ]
+      ],
+      "waits": [
+        1.0,
+        2.0
+      ],
+      "seconds": 65.0
+    },
+    {
+      "group": "slow",
+      "case": 21,
+      "repeat": 2,
+      "failures": 3,
+      "retries": 2,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [
+        1.0,
+        2.0
+      ],
+      "seconds": 93.0
+    },
+    {
+      "group": "slow",
+      "case": 22,
+      "repeat": 2,
+      "failures": 1,
+      "retries": 2,
+      "ok": true,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "ok",
+          2
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 33.0
+    },
+    {
+      "group": "slow",
+      "case": 23,
+      "repeat": 2,
+      "failures": 2,
+      "retries": 2,
+      "ok": true,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "ok",
+          2
+        ]
+      ],
+      "waits": [
+        1.0,
+        2.0
+      ],
+      "seconds": 65.0
+    },
+    {
+      "group": "slow",
+      "case": 24,
+      "repeat": 2,
+      "failures": 3,
+      "retries": 2,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [
+        1.0,
+        2.0
+      ],
+      "seconds": 93.0
+    },
+    {
+      "group": "slow",
+      "case": 25,
+      "repeat": 2,
+      "failures": 1,
+      "retries": 2,
+      "ok": true,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "ok",
+          2
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 33.0
+    },
+    {
+      "group": "slow",
+      "case": 26,
+      "repeat": 2,
+      "failures": 2,
+      "retries": 2,
+      "ok": true,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "ok",
+          2
+        ]
+      ],
+      "waits": [
+        1.0,
+        2.0
+      ],
+      "seconds": 65.0
+    },
+    {
+      "group": "slow",
+      "case": 27,
+      "repeat": 2,
+      "failures": 3,
+      "retries": 2,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [
+        1.0,
+        2.0
+      ],
+      "seconds": 93.0
+    },
+    {
+      "group": "slow",
+      "case": 28,
+      "repeat": 2,
+      "failures": 1,
+      "retries": 2,
+      "ok": true,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "ok",
+          2
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 33.0
+    },
+    {
+      "group": "slow",
+      "case": 29,
+      "repeat": 2,
+      "failures": 2,
+      "retries": 2,
+      "ok": true,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "ok",
+          2
+        ]
+      ],
+      "waits": [
+        1.0,
+        2.0
+      ],
+      "seconds": 65.0
+    },
+    {
+      "group": "slow",
+      "case": 30,
+      "repeat": 2,
+      "failures": 3,
+      "retries": 2,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [
+        1.0,
+        2.0
+      ],
+      "seconds": 93.0
+    },
+    {
+      "group": "slow",
+      "case": 1,
+      "repeat": 3,
+      "failures": 1,
+      "retries": 2,
+      "ok": true,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "ok",
+          3
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 34.0
+    },
+    {
+      "group": "slow",
+      "case": 2,
+      "repeat": 3,
+      "failures": 2,
+      "retries": 2,
+      "ok": true,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "ok",
+          3
+        ]
+      ],
+      "waits": [
+        1.0,
+        2.0
+      ],
+      "seconds": 66.0
+    },
+    {
+      "group": "slow",
+      "case": 3,
+      "repeat": 3,
+      "failures": 3,
+      "retries": 2,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [
+        1.0,
+        2.0
+      ],
+      "seconds": 93.0
+    },
+    {
+      "group": "slow",
+      "case": 4,
+      "repeat": 3,
+      "failures": 1,
+      "retries": 2,
+      "ok": true,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "ok",
+          3
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 34.0
+    },
+    {
+      "group": "slow",
+      "case": 5,
+      "repeat": 3,
+      "failures": 2,
+      "retries": 2,
+      "ok": true,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "ok",
+          3
+        ]
+      ],
+      "waits": [
+        1.0,
+        2.0
+      ],
+      "seconds": 66.0
+    },
+    {
+      "group": "slow",
+      "case": 6,
+      "repeat": 3,
+      "failures": 3,
+      "retries": 2,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [
+        1.0,
+        2.0
+      ],
+      "seconds": 93.0
+    },
+    {
+      "group": "slow",
+      "case": 7,
+      "repeat": 3,
+      "failures": 1,
+      "retries": 2,
+      "ok": true,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "ok",
+          3
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 34.0
+    },
+    {
+      "group": "slow",
+      "case": 8,
+      "repeat": 3,
+      "failures": 2,
+      "retries": 2,
+      "ok": true,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "ok",
+          3
+        ]
+      ],
+      "waits": [
+        1.0,
+        2.0
+      ],
+      "seconds": 66.0
+    },
+    {
+      "group": "slow",
+      "case": 9,
+      "repeat": 3,
+      "failures": 3,
+      "retries": 2,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [
+        1.0,
+        2.0
+      ],
+      "seconds": 93.0
+    },
+    {
+      "group": "slow",
+      "case": 10,
+      "repeat": 3,
+      "failures": 1,
+      "retries": 2,
+      "ok": true,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "ok",
+          3
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 34.0
+    },
+    {
+      "group": "slow",
+      "case": 11,
+      "repeat": 3,
+      "failures": 2,
+      "retries": 2,
+      "ok": true,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "ok",
+          3
+        ]
+      ],
+      "waits": [
+        1.0,
+        2.0
+      ],
+      "seconds": 66.0
+    },
+    {
+      "group": "slow",
+      "case": 12,
+      "repeat": 3,
+      "failures": 3,
+      "retries": 2,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [
+        1.0,
+        2.0
+      ],
+      "seconds": 93.0
+    },
+    {
+      "group": "slow",
+      "case": 13,
+      "repeat": 3,
+      "failures": 1,
+      "retries": 2,
+      "ok": true,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "ok",
+          3
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 34.0
+    },
+    {
+      "group": "slow",
+      "case": 14,
+      "repeat": 3,
+      "failures": 2,
+      "retries": 2,
+      "ok": true,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "ok",
+          3
+        ]
+      ],
+      "waits": [
+        1.0,
+        2.0
+      ],
+      "seconds": 66.0
+    },
+    {
+      "group": "slow",
+      "case": 15,
+      "repeat": 3,
+      "failures": 3,
+      "retries": 2,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [
+        1.0,
+        2.0
+      ],
+      "seconds": 93.0
+    },
+    {
+      "group": "slow",
+      "case": 16,
+      "repeat": 3,
+      "failures": 1,
+      "retries": 2,
+      "ok": true,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "ok",
+          3
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 34.0
+    },
+    {
+      "group": "slow",
+      "case": 17,
+      "repeat": 3,
+      "failures": 2,
+      "retries": 2,
+      "ok": true,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "ok",
+          3
+        ]
+      ],
+      "waits": [
+        1.0,
+        2.0
+      ],
+      "seconds": 66.0
+    },
+    {
+      "group": "slow",
+      "case": 18,
+      "repeat": 3,
+      "failures": 3,
+      "retries": 2,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [
+        1.0,
+        2.0
+      ],
+      "seconds": 93.0
+    },
+    {
+      "group": "slow",
+      "case": 19,
+      "repeat": 3,
+      "failures": 1,
+      "retries": 2,
+      "ok": true,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "ok",
+          3
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 34.0
+    },
+    {
+      "group": "slow",
+      "case": 20,
+      "repeat": 3,
+      "failures": 2,
+      "retries": 2,
+      "ok": true,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "ok",
+          3
+        ]
+      ],
+      "waits": [
+        1.0,
+        2.0
+      ],
+      "seconds": 66.0
+    },
+    {
+      "group": "slow",
+      "case": 21,
+      "repeat": 3,
+      "failures": 3,
+      "retries": 2,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [
+        1.0,
+        2.0
+      ],
+      "seconds": 93.0
+    },
+    {
+      "group": "slow",
+      "case": 22,
+      "repeat": 3,
+      "failures": 1,
+      "retries": 2,
+      "ok": true,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "ok",
+          3
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 34.0
+    },
+    {
+      "group": "slow",
+      "case": 23,
+      "repeat": 3,
+      "failures": 2,
+      "retries": 2,
+      "ok": true,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "ok",
+          3
+        ]
+      ],
+      "waits": [
+        1.0,
+        2.0
+      ],
+      "seconds": 66.0
+    },
+    {
+      "group": "slow",
+      "case": 24,
+      "repeat": 3,
+      "failures": 3,
+      "retries": 2,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [
+        1.0,
+        2.0
+      ],
+      "seconds": 93.0
+    },
+    {
+      "group": "slow",
+      "case": 25,
+      "repeat": 3,
+      "failures": 1,
+      "retries": 2,
+      "ok": true,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "ok",
+          3
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 34.0
+    },
+    {
+      "group": "slow",
+      "case": 26,
+      "repeat": 3,
+      "failures": 2,
+      "retries": 2,
+      "ok": true,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "ok",
+          3
+        ]
+      ],
+      "waits": [
+        1.0,
+        2.0
+      ],
+      "seconds": 66.0
+    },
+    {
+      "group": "slow",
+      "case": 27,
+      "repeat": 3,
+      "failures": 3,
+      "retries": 2,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [
+        1.0,
+        2.0
+      ],
+      "seconds": 93.0
+    },
+    {
+      "group": "slow",
+      "case": 28,
+      "repeat": 3,
+      "failures": 1,
+      "retries": 2,
+      "ok": true,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "ok",
+          3
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 34.0
+    },
+    {
+      "group": "slow",
+      "case": 29,
+      "repeat": 3,
+      "failures": 2,
+      "retries": 2,
+      "ok": true,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "ok",
+          3
+        ]
+      ],
+      "waits": [
+        1.0,
+        2.0
+      ],
+      "seconds": 66.0
+    },
+    {
+      "group": "slow",
+      "case": 30,
+      "repeat": 3,
+      "failures": 3,
+      "retries": 2,
+      "ok": false,
+      "attempts": [
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "timeout",
+          30.0
+        ],
+        [
+          "timeout",
+          30.0
+        ]
+      ],
+      "waits": [
+        1.0,
+        2.0
+      ],
+      "seconds": 93.0
+    },
+    {
+      "group": "transient",
+      "case": 1,
+      "repeat": 1,
+      "failures": 1,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          429,
+          0.25
+        ]
+      ],
+      "waits": [],
+      "seconds": 0.25
+    },
+    {
+      "group": "transient",
+      "case": 2,
+      "repeat": 1,
+      "failures": 2,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          429,
+          0.25
+        ]
+      ],
+      "waits": [],
+      "seconds": 0.25
+    },
+    {
+      "group": "transient",
+      "case": 3,
+      "repeat": 1,
+      "failures": 3,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          429,
+          0.25
+        ]
+      ],
+      "waits": [],
+      "seconds": 0.25
+    },
+    {
+      "group": "transient",
+      "case": 4,
+      "repeat": 1,
+      "failures": 1,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          503,
+          0.25
+        ]
+      ],
+      "waits": [],
+      "seconds": 0.25
+    },
+    {
+      "group": "transient",
+      "case": 5,
+      "repeat": 1,
+      "failures": 2,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          503,
+          0.25
+        ]
+      ],
+      "waits": [],
+      "seconds": 0.25
+    },
+    {
+      "group": "transient",
+      "case": 6,
+      "repeat": 1,
+      "failures": 3,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          503,
+          0.25
+        ]
+      ],
+      "waits": [],
+      "seconds": 0.25
+    },
+    {
+      "group": "transient",
+      "case": 7,
+      "repeat": 1,
+      "failures": 1,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          "connection",
+          0.25
+        ]
+      ],
+      "waits": [],
+      "seconds": 0.25
+    },
+    {
+      "group": "transient",
+      "case": 8,
+      "repeat": 1,
+      "failures": 2,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          "connection",
+          0.25
+        ]
+      ],
+      "waits": [],
+      "seconds": 0.25
+    },
+    {
+      "group": "transient",
+      "case": 9,
+      "repeat": 1,
+      "failures": 3,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          "connection",
+          0.25
+        ]
+      ],
+      "waits": [],
+      "seconds": 0.25
+    },
+    {
+      "group": "transient",
+      "case": 10,
+      "repeat": 1,
+      "failures": 1,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          429,
+          0.25
+        ]
+      ],
+      "waits": [],
+      "seconds": 0.25
+    },
+    {
+      "group": "transient",
+      "case": 11,
+      "repeat": 1,
+      "failures": 2,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          429,
+          0.25
+        ]
+      ],
+      "waits": [],
+      "seconds": 0.25
+    },
+    {
+      "group": "transient",
+      "case": 12,
+      "repeat": 1,
+      "failures": 3,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          429,
+          0.25
+        ]
+      ],
+      "waits": [],
+      "seconds": 0.25
+    },
+    {
+      "group": "transient",
+      "case": 13,
+      "repeat": 1,
+      "failures": 1,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          503,
+          0.25
+        ]
+      ],
+      "waits": [],
+      "seconds": 0.25
+    },
+    {
+      "group": "transient",
+      "case": 14,
+      "repeat": 1,
+      "failures": 2,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          503,
+          0.25
+        ]
+      ],
+      "waits": [],
+      "seconds": 0.25
+    },
+    {
+      "group": "transient",
+      "case": 15,
+      "repeat": 1,
+      "failures": 3,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          503,
+          0.25
+        ]
+      ],
+      "waits": [],
+      "seconds": 0.25
+    },
+    {
+      "group": "transient",
+      "case": 16,
+      "repeat": 1,
+      "failures": 1,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          "connection",
+          0.25
+        ]
+      ],
+      "waits": [],
+      "seconds": 0.25
+    },
+    {
+      "group": "transient",
+      "case": 17,
+      "repeat": 1,
+      "failures": 2,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          "connection",
+          0.25
+        ]
+      ],
+      "waits": [],
+      "seconds": 0.25
+    },
+    {
+      "group": "transient",
+      "case": 18,
+      "repeat": 1,
+      "failures": 3,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          "connection",
+          0.25
+        ]
+      ],
+      "waits": [],
+      "seconds": 0.25
+    },
+    {
+      "group": "transient",
+      "case": 19,
+      "repeat": 1,
+      "failures": 1,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          429,
+          0.25
+        ]
+      ],
+      "waits": [],
+      "seconds": 0.25
+    },
+    {
+      "group": "transient",
+      "case": 20,
+      "repeat": 1,
+      "failures": 2,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          429,
+          0.25
+        ]
+      ],
+      "waits": [],
+      "seconds": 0.25
+    },
+    {
+      "group": "transient",
+      "case": 21,
+      "repeat": 1,
+      "failures": 3,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          429,
+          0.25
+        ]
+      ],
+      "waits": [],
+      "seconds": 0.25
+    },
+    {
+      "group": "transient",
+      "case": 22,
+      "repeat": 1,
+      "failures": 1,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          503,
+          0.25
+        ]
+      ],
+      "waits": [],
+      "seconds": 0.25
+    },
+    {
+      "group": "transient",
+      "case": 23,
+      "repeat": 1,
+      "failures": 2,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          503,
+          0.25
+        ]
+      ],
+      "waits": [],
+      "seconds": 0.25
+    },
+    {
+      "group": "transient",
+      "case": 24,
+      "repeat": 1,
+      "failures": 3,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          503,
+          0.25
+        ]
+      ],
+      "waits": [],
+      "seconds": 0.25
+    },
+    {
+      "group": "transient",
+      "case": 25,
+      "repeat": 1,
+      "failures": 1,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          "connection",
+          0.25
+        ]
+      ],
+      "waits": [],
+      "seconds": 0.25
+    },
+    {
+      "group": "transient",
+      "case": 26,
+      "repeat": 1,
+      "failures": 2,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          "connection",
+          0.25
+        ]
+      ],
+      "waits": [],
+      "seconds": 0.25
+    },
+    {
+      "group": "transient",
+      "case": 27,
+      "repeat": 1,
+      "failures": 3,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          "connection",
+          0.25
+        ]
+      ],
+      "waits": [],
+      "seconds": 0.25
+    },
+    {
+      "group": "transient",
+      "case": 28,
+      "repeat": 1,
+      "failures": 1,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          429,
+          0.25
+        ]
+      ],
+      "waits": [],
+      "seconds": 0.25
+    },
+    {
+      "group": "transient",
+      "case": 29,
+      "repeat": 1,
+      "failures": 2,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          429,
+          0.25
+        ]
+      ],
+      "waits": [],
+      "seconds": 0.25
+    },
+    {
+      "group": "transient",
+      "case": 30,
+      "repeat": 1,
+      "failures": 3,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          429,
+          0.25
+        ]
+      ],
+      "waits": [],
+      "seconds": 0.25
+    },
+    {
+      "group": "transient",
+      "case": 1,
+      "repeat": 2,
+      "failures": 1,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          503,
+          0.5
+        ]
+      ],
+      "waits": [],
+      "seconds": 0.5
+    },
+    {
+      "group": "transient",
+      "case": 2,
+      "repeat": 2,
+      "failures": 2,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          503,
+          0.5
+        ]
+      ],
+      "waits": [],
+      "seconds": 0.5
+    },
+    {
+      "group": "transient",
+      "case": 3,
+      "repeat": 2,
+      "failures": 3,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          503,
+          0.5
+        ]
+      ],
+      "waits": [],
+      "seconds": 0.5
+    },
+    {
+      "group": "transient",
+      "case": 4,
+      "repeat": 2,
+      "failures": 1,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          "connection",
+          0.5
+        ]
+      ],
+      "waits": [],
+      "seconds": 0.5
+    },
+    {
+      "group": "transient",
+      "case": 5,
+      "repeat": 2,
+      "failures": 2,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          "connection",
+          0.5
+        ]
+      ],
+      "waits": [],
+      "seconds": 0.5
+    },
+    {
+      "group": "transient",
+      "case": 6,
+      "repeat": 2,
+      "failures": 3,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          "connection",
+          0.5
+        ]
+      ],
+      "waits": [],
+      "seconds": 0.5
+    },
+    {
+      "group": "transient",
+      "case": 7,
+      "repeat": 2,
+      "failures": 1,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          429,
+          0.5
+        ]
+      ],
+      "waits": [],
+      "seconds": 0.5
+    },
+    {
+      "group": "transient",
+      "case": 8,
+      "repeat": 2,
+      "failures": 2,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          429,
+          0.5
+        ]
+      ],
+      "waits": [],
+      "seconds": 0.5
+    },
+    {
+      "group": "transient",
+      "case": 9,
+      "repeat": 2,
+      "failures": 3,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          429,
+          0.5
+        ]
+      ],
+      "waits": [],
+      "seconds": 0.5
+    },
+    {
+      "group": "transient",
+      "case": 10,
+      "repeat": 2,
+      "failures": 1,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          503,
+          0.5
+        ]
+      ],
+      "waits": [],
+      "seconds": 0.5
+    },
+    {
+      "group": "transient",
+      "case": 11,
+      "repeat": 2,
+      "failures": 2,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          503,
+          0.5
+        ]
+      ],
+      "waits": [],
+      "seconds": 0.5
+    },
+    {
+      "group": "transient",
+      "case": 12,
+      "repeat": 2,
+      "failures": 3,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          503,
+          0.5
+        ]
+      ],
+      "waits": [],
+      "seconds": 0.5
+    },
+    {
+      "group": "transient",
+      "case": 13,
+      "repeat": 2,
+      "failures": 1,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          "connection",
+          0.5
+        ]
+      ],
+      "waits": [],
+      "seconds": 0.5
+    },
+    {
+      "group": "transient",
+      "case": 14,
+      "repeat": 2,
+      "failures": 2,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          "connection",
+          0.5
+        ]
+      ],
+      "waits": [],
+      "seconds": 0.5
+    },
+    {
+      "group": "transient",
+      "case": 15,
+      "repeat": 2,
+      "failures": 3,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          "connection",
+          0.5
+        ]
+      ],
+      "waits": [],
+      "seconds": 0.5
+    },
+    {
+      "group": "transient",
+      "case": 16,
+      "repeat": 2,
+      "failures": 1,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          429,
+          0.5
+        ]
+      ],
+      "waits": [],
+      "seconds": 0.5
+    },
+    {
+      "group": "transient",
+      "case": 17,
+      "repeat": 2,
+      "failures": 2,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          429,
+          0.5
+        ]
+      ],
+      "waits": [],
+      "seconds": 0.5
+    },
+    {
+      "group": "transient",
+      "case": 18,
+      "repeat": 2,
+      "failures": 3,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          429,
+          0.5
+        ]
+      ],
+      "waits": [],
+      "seconds": 0.5
+    },
+    {
+      "group": "transient",
+      "case": 19,
+      "repeat": 2,
+      "failures": 1,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          503,
+          0.5
+        ]
+      ],
+      "waits": [],
+      "seconds": 0.5
+    },
+    {
+      "group": "transient",
+      "case": 20,
+      "repeat": 2,
+      "failures": 2,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          503,
+          0.5
+        ]
+      ],
+      "waits": [],
+      "seconds": 0.5
+    },
+    {
+      "group": "transient",
+      "case": 21,
+      "repeat": 2,
+      "failures": 3,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          503,
+          0.5
+        ]
+      ],
+      "waits": [],
+      "seconds": 0.5
+    },
+    {
+      "group": "transient",
+      "case": 22,
+      "repeat": 2,
+      "failures": 1,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          "connection",
+          0.5
+        ]
+      ],
+      "waits": [],
+      "seconds": 0.5
+    },
+    {
+      "group": "transient",
+      "case": 23,
+      "repeat": 2,
+      "failures": 2,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          "connection",
+          0.5
+        ]
+      ],
+      "waits": [],
+      "seconds": 0.5
+    },
+    {
+      "group": "transient",
+      "case": 24,
+      "repeat": 2,
+      "failures": 3,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          "connection",
+          0.5
+        ]
+      ],
+      "waits": [],
+      "seconds": 0.5
+    },
+    {
+      "group": "transient",
+      "case": 25,
+      "repeat": 2,
+      "failures": 1,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          429,
+          0.5
+        ]
+      ],
+      "waits": [],
+      "seconds": 0.5
+    },
+    {
+      "group": "transient",
+      "case": 26,
+      "repeat": 2,
+      "failures": 2,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          429,
+          0.5
+        ]
+      ],
+      "waits": [],
+      "seconds": 0.5
+    },
+    {
+      "group": "transient",
+      "case": 27,
+      "repeat": 2,
+      "failures": 3,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          429,
+          0.5
+        ]
+      ],
+      "waits": [],
+      "seconds": 0.5
+    },
+    {
+      "group": "transient",
+      "case": 28,
+      "repeat": 2,
+      "failures": 1,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          503,
+          0.5
+        ]
+      ],
+      "waits": [],
+      "seconds": 0.5
+    },
+    {
+      "group": "transient",
+      "case": 29,
+      "repeat": 2,
+      "failures": 2,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          503,
+          0.5
+        ]
+      ],
+      "waits": [],
+      "seconds": 0.5
+    },
+    {
+      "group": "transient",
+      "case": 30,
+      "repeat": 2,
+      "failures": 3,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          503,
+          0.5
+        ]
+      ],
+      "waits": [],
+      "seconds": 0.5
+    },
+    {
+      "group": "transient",
+      "case": 1,
+      "repeat": 3,
+      "failures": 1,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          "connection",
+          0.75
+        ]
+      ],
+      "waits": [],
+      "seconds": 0.75
+    },
+    {
+      "group": "transient",
+      "case": 2,
+      "repeat": 3,
+      "failures": 2,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          "connection",
+          0.75
+        ]
+      ],
+      "waits": [],
+      "seconds": 0.75
+    },
+    {
+      "group": "transient",
+      "case": 3,
+      "repeat": 3,
+      "failures": 3,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          "connection",
+          0.75
+        ]
+      ],
+      "waits": [],
+      "seconds": 0.75
+    },
+    {
+      "group": "transient",
+      "case": 4,
+      "repeat": 3,
+      "failures": 1,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          429,
+          0.75
+        ]
+      ],
+      "waits": [],
+      "seconds": 0.75
+    },
+    {
+      "group": "transient",
+      "case": 5,
+      "repeat": 3,
+      "failures": 2,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          429,
+          0.75
+        ]
+      ],
+      "waits": [],
+      "seconds": 0.75
+    },
+    {
+      "group": "transient",
+      "case": 6,
+      "repeat": 3,
+      "failures": 3,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          429,
+          0.75
+        ]
+      ],
+      "waits": [],
+      "seconds": 0.75
+    },
+    {
+      "group": "transient",
+      "case": 7,
+      "repeat": 3,
+      "failures": 1,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          503,
+          0.75
+        ]
+      ],
+      "waits": [],
+      "seconds": 0.75
+    },
+    {
+      "group": "transient",
+      "case": 8,
+      "repeat": 3,
+      "failures": 2,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          503,
+          0.75
+        ]
+      ],
+      "waits": [],
+      "seconds": 0.75
+    },
+    {
+      "group": "transient",
+      "case": 9,
+      "repeat": 3,
+      "failures": 3,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          503,
+          0.75
+        ]
+      ],
+      "waits": [],
+      "seconds": 0.75
+    },
+    {
+      "group": "transient",
+      "case": 10,
+      "repeat": 3,
+      "failures": 1,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          "connection",
+          0.75
+        ]
+      ],
+      "waits": [],
+      "seconds": 0.75
+    },
+    {
+      "group": "transient",
+      "case": 11,
+      "repeat": 3,
+      "failures": 2,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          "connection",
+          0.75
+        ]
+      ],
+      "waits": [],
+      "seconds": 0.75
+    },
+    {
+      "group": "transient",
+      "case": 12,
+      "repeat": 3,
+      "failures": 3,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          "connection",
+          0.75
+        ]
+      ],
+      "waits": [],
+      "seconds": 0.75
+    },
+    {
+      "group": "transient",
+      "case": 13,
+      "repeat": 3,
+      "failures": 1,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          429,
+          0.75
+        ]
+      ],
+      "waits": [],
+      "seconds": 0.75
+    },
+    {
+      "group": "transient",
+      "case": 14,
+      "repeat": 3,
+      "failures": 2,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          429,
+          0.75
+        ]
+      ],
+      "waits": [],
+      "seconds": 0.75
+    },
+    {
+      "group": "transient",
+      "case": 15,
+      "repeat": 3,
+      "failures": 3,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          429,
+          0.75
+        ]
+      ],
+      "waits": [],
+      "seconds": 0.75
+    },
+    {
+      "group": "transient",
+      "case": 16,
+      "repeat": 3,
+      "failures": 1,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          503,
+          0.75
+        ]
+      ],
+      "waits": [],
+      "seconds": 0.75
+    },
+    {
+      "group": "transient",
+      "case": 17,
+      "repeat": 3,
+      "failures": 2,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          503,
+          0.75
+        ]
+      ],
+      "waits": [],
+      "seconds": 0.75
+    },
+    {
+      "group": "transient",
+      "case": 18,
+      "repeat": 3,
+      "failures": 3,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          503,
+          0.75
+        ]
+      ],
+      "waits": [],
+      "seconds": 0.75
+    },
+    {
+      "group": "transient",
+      "case": 19,
+      "repeat": 3,
+      "failures": 1,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          "connection",
+          0.75
+        ]
+      ],
+      "waits": [],
+      "seconds": 0.75
+    },
+    {
+      "group": "transient",
+      "case": 20,
+      "repeat": 3,
+      "failures": 2,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          "connection",
+          0.75
+        ]
+      ],
+      "waits": [],
+      "seconds": 0.75
+    },
+    {
+      "group": "transient",
+      "case": 21,
+      "repeat": 3,
+      "failures": 3,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          "connection",
+          0.75
+        ]
+      ],
+      "waits": [],
+      "seconds": 0.75
+    },
+    {
+      "group": "transient",
+      "case": 22,
+      "repeat": 3,
+      "failures": 1,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          429,
+          0.75
+        ]
+      ],
+      "waits": [],
+      "seconds": 0.75
+    },
+    {
+      "group": "transient",
+      "case": 23,
+      "repeat": 3,
+      "failures": 2,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          429,
+          0.75
+        ]
+      ],
+      "waits": [],
+      "seconds": 0.75
+    },
+    {
+      "group": "transient",
+      "case": 24,
+      "repeat": 3,
+      "failures": 3,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          429,
+          0.75
+        ]
+      ],
+      "waits": [],
+      "seconds": 0.75
+    },
+    {
+      "group": "transient",
+      "case": 25,
+      "repeat": 3,
+      "failures": 1,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          503,
+          0.75
+        ]
+      ],
+      "waits": [],
+      "seconds": 0.75
+    },
+    {
+      "group": "transient",
+      "case": 26,
+      "repeat": 3,
+      "failures": 2,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          503,
+          0.75
+        ]
+      ],
+      "waits": [],
+      "seconds": 0.75
+    },
+    {
+      "group": "transient",
+      "case": 27,
+      "repeat": 3,
+      "failures": 3,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          503,
+          0.75
+        ]
+      ],
+      "waits": [],
+      "seconds": 0.75
+    },
+    {
+      "group": "transient",
+      "case": 28,
+      "repeat": 3,
+      "failures": 1,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          "connection",
+          0.75
+        ]
+      ],
+      "waits": [],
+      "seconds": 0.75
+    },
+    {
+      "group": "transient",
+      "case": 29,
+      "repeat": 3,
+      "failures": 2,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          "connection",
+          0.75
+        ]
+      ],
+      "waits": [],
+      "seconds": 0.75
+    },
+    {
+      "group": "transient",
+      "case": 30,
+      "repeat": 3,
+      "failures": 3,
+      "retries": 0,
+      "ok": false,
+      "attempts": [
+        [
+          "connection",
+          0.75
+        ]
+      ],
+      "waits": [],
+      "seconds": 0.75
+    },
+    {
+      "group": "transient",
+      "case": 1,
+      "repeat": 1,
+      "failures": 1,
+      "retries": 1,
+      "ok": true,
+      "attempts": [
+        [
+          429,
+          0.25
+        ],
+        [
+          "ok",
+          1
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 2.25
+    },
+    {
+      "group": "transient",
+      "case": 2,
+      "repeat": 1,
+      "failures": 2,
+      "retries": 1,
+      "ok": false,
+      "attempts": [
+        [
+          429,
+          0.25
+        ],
+        [
+          429,
+          0.25
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 1.5
+    },
+    {
+      "group": "transient",
+      "case": 3,
+      "repeat": 1,
+      "failures": 3,
+      "retries": 1,
+      "ok": false,
+      "attempts": [
+        [
+          429,
+          0.25
+        ],
+        [
+          429,
+          0.25
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 1.5
+    },
+    {
+      "group": "transient",
+      "case": 4,
+      "repeat": 1,
+      "failures": 1,
+      "retries": 1,
+      "ok": true,
+      "attempts": [
+        [
+          503,
+          0.25
+        ],
+        [
+          "ok",
+          1
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 2.25
+    },
+    {
+      "group": "transient",
+      "case": 5,
+      "repeat": 1,
+      "failures": 2,
+      "retries": 1,
+      "ok": false,
+      "attempts": [
+        [
+          503,
+          0.25
+        ],
+        [
+          503,
+          0.25
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 1.5
+    },
+    {
+      "group": "transient",
+      "case": 6,
+      "repeat": 1,
+      "failures": 3,
+      "retries": 1,
+      "ok": false,
+      "attempts": [
+        [
+          503,
+          0.25
+        ],
+        [
+          503,
+          0.25
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 1.5
+    },
+    {
+      "group": "transient",
+      "case": 7,
+      "repeat": 1,
+      "failures": 1,
+      "retries": 1,
+      "ok": true,
+      "attempts": [
+        [
+          "connection",
+          0.25
+        ],
+        [
+          "ok",
+          1
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 2.25
+    },
+    {
+      "group": "transient",
+      "case": 8,
+      "repeat": 1,
+      "failures": 2,
+      "retries": 1,
+      "ok": false,
+      "attempts": [
+        [
+          "connection",
+          0.25
+        ],
+        [
+          "connection",
+          0.25
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 1.5
+    },
+    {
+      "group": "transient",
+      "case": 9,
+      "repeat": 1,
+      "failures": 3,
+      "retries": 1,
+      "ok": false,
+      "attempts": [
+        [
+          "connection",
+          0.25
+        ],
+        [
+          "connection",
+          0.25
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 1.5
+    },
+    {
+      "group": "transient",
+      "case": 10,
+      "repeat": 1,
+      "failures": 1,
+      "retries": 1,
+      "ok": true,
+      "attempts": [
+        [
+          429,
+          0.25
+        ],
+        [
+          "ok",
+          1
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 2.25
+    },
+    {
+      "group": "transient",
+      "case": 11,
+      "repeat": 1,
+      "failures": 2,
+      "retries": 1,
+      "ok": false,
+      "attempts": [
+        [
+          429,
+          0.25
+        ],
+        [
+          429,
+          0.25
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 1.5
+    },
+    {
+      "group": "transient",
+      "case": 12,
+      "repeat": 1,
+      "failures": 3,
+      "retries": 1,
+      "ok": false,
+      "attempts": [
+        [
+          429,
+          0.25
+        ],
+        [
+          429,
+          0.25
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 1.5
+    },
+    {
+      "group": "transient",
+      "case": 13,
+      "repeat": 1,
+      "failures": 1,
+      "retries": 1,
+      "ok": true,
+      "attempts": [
+        [
+          503,
+          0.25
+        ],
+        [
+          "ok",
+          1
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 2.25
+    },
+    {
+      "group": "transient",
+      "case": 14,
+      "repeat": 1,
+      "failures": 2,
+      "retries": 1,
+      "ok": false,
+      "attempts": [
+        [
+          503,
+          0.25
+        ],
+        [
+          503,
+          0.25
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 1.5
+    },
+    {
+      "group": "transient",
+      "case": 15,
+      "repeat": 1,
+      "failures": 3,
+      "retries": 1,
+      "ok": false,
+      "attempts": [
+        [
+          503,
+          0.25
+        ],
+        [
+          503,
+          0.25
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 1.5
+    },
+    {
+      "group": "transient",
+      "case": 16,
+      "repeat": 1,
+      "failures": 1,
+      "retries": 1,
+      "ok": true,
+      "attempts": [
+        [
+          "connection",
+          0.25
+        ],
+        [
+          "ok",
+          1
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 2.25
+    },
+    {
+      "group": "transient",
+      "case": 17,
+      "repeat": 1,
+      "failures": 2,
+      "retries": 1,
+      "ok": false,
+      "attempts": [
+        [
+          "connection",
+          0.25
+        ],
+        [
+          "connection",
+          0.25
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 1.5
+    },
+    {
+      "group": "transient",
+      "case": 18,
+      "repeat": 1,
+      "failures": 3,
+      "retries": 1,
+      "ok": false,
+      "attempts": [
+        [
+          "connection",
+          0.25
+        ],
+        [
+          "connection",
+          0.25
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 1.5
+    },
+    {
+      "group": "transient",
+      "case": 19,
+      "repeat": 1,
+      "failures": 1,
+      "retries": 1,
+      "ok": true,
+      "attempts": [
+        [
+          429,
+          0.25
+        ],
+        [
+          "ok",
+          1
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 2.25
+    },
+    {
+      "group": "transient",
+      "case": 20,
+      "repeat": 1,
+      "failures": 2,
+      "retries": 1,
+      "ok": false,
+      "attempts": [
+        [
+          429,
+          0.25
+        ],
+        [
+          429,
+          0.25
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 1.5
+    },
+    {
+      "group": "transient",
+      "case": 21,
+      "repeat": 1,
+      "failures": 3,
+      "retries": 1,
+      "ok": false,
+      "attempts": [
+        [
+          429,
+          0.25
+        ],
+        [
+          429,
+          0.25
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 1.5
+    },
+    {
+      "group": "transient",
+      "case": 22,
+      "repeat": 1,
+      "failures": 1,
+      "retries": 1,
+      "ok": true,
+      "attempts": [
+        [
+          503,
+          0.25
+        ],
+        [
+          "ok",
+          1
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 2.25
+    },
+    {
+      "group": "transient",
+      "case": 23,
+      "repeat": 1,
+      "failures": 2,
+      "retries": 1,
+      "ok": false,
+      "attempts": [
+        [
+          503,
+          0.25
+        ],
+        [
+          503,
+          0.25
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 1.5
+    },
+    {
+      "group": "transient",
+      "case": 24,
+      "repeat": 1,
+      "failures": 3,
+      "retries": 1,
+      "ok": false,
+      "attempts": [
+        [
+          503,
+          0.25
+        ],
+        [
+          503,
+          0.25
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 1.5
+    },
+    {
+      "group": "transient",
+      "case": 25,
+      "repeat": 1,
+      "failures": 1,
+      "retries": 1,
+      "ok": true,
+      "attempts": [
+        [
+          "connection",
+          0.25
+        ],
+        [
+          "ok",
+          1
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 2.25
+    },
+    {
+      "group": "transient",
+      "case": 26,
+      "repeat": 1,
+      "failures": 2,
+      "retries": 1,
+      "ok": false,
+      "attempts": [
+        [
+          "connection",
+          0.25
+        ],
+        [
+          "connection",
+          0.25
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 1.5
+    },
+    {
+      "group": "transient",
+      "case": 27,
+      "repeat": 1,
+      "failures": 3,
+      "retries": 1,
+      "ok": false,
+      "attempts": [
+        [
+          "connection",
+          0.25
+        ],
+        [
+          "connection",
+          0.25
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 1.5
+    },
+    {
+      "group": "transient",
+      "case": 28,
+      "repeat": 1,
+      "failures": 1,
+      "retries": 1,
+      "ok": true,
+      "attempts": [
+        [
+          429,
+          0.25
+        ],
+        [
+          "ok",
+          1
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 2.25
+    },
+    {
+      "group": "transient",
+      "case": 29,
+      "repeat": 1,
+      "failures": 2,
+      "retries": 1,
+      "ok": false,
+      "attempts": [
+        [
+          429,
+          0.25
+        ],
+        [
+          429,
+          0.25
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 1.5
+    },
+    {
+      "group": "transient",
+      "case": 30,
+      "repeat": 1,
+      "failures": 3,
+      "retries": 1,
+      "ok": false,
+      "attempts": [
+        [
+          429,
+          0.25
+        ],
+        [
+          429,
+          0.25
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 1.5
+    },
+    {
+      "group": "transient",
+      "case": 1,
+      "repeat": 2,
+      "failures": 1,
+      "retries": 1,
+      "ok": true,
+      "attempts": [
+        [
+          503,
+          0.5
+        ],
+        [
+          "ok",
+          2
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 3.5
+    },
+    {
+      "group": "transient",
+      "case": 2,
+      "repeat": 2,
+      "failures": 2,
+      "retries": 1,
+      "ok": false,
+      "attempts": [
+        [
+          503,
+          0.5
+        ],
+        [
+          503,
+          0.5
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 2.0
+    },
+    {
+      "group": "transient",
+      "case": 3,
+      "repeat": 2,
+      "failures": 3,
+      "retries": 1,
+      "ok": false,
+      "attempts": [
+        [
+          503,
+          0.5
+        ],
+        [
+          503,
+          0.5
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 2.0
+    },
+    {
+      "group": "transient",
+      "case": 4,
+      "repeat": 2,
+      "failures": 1,
+      "retries": 1,
+      "ok": true,
+      "attempts": [
+        [
+          "connection",
+          0.5
+        ],
+        [
+          "ok",
+          2
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 3.5
+    },
+    {
+      "group": "transient",
+      "case": 5,
+      "repeat": 2,
+      "failures": 2,
+      "retries": 1,
+      "ok": false,
+      "attempts": [
+        [
+          "connection",
+          0.5
+        ],
+        [
+          "connection",
+          0.5
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 2.0
+    },
+    {
+      "group": "transient",
+      "case": 6,
+      "repeat": 2,
+      "failures": 3,
+      "retries": 1,
+      "ok": false,
+      "attempts": [
+        [
+          "connection",
+          0.5
+        ],
+        [
+          "connection",
+          0.5
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 2.0
+    },
+    {
+      "group": "transient",
+      "case": 7,
+      "repeat": 2,
+      "failures": 1,
+      "retries": 1,
+      "ok": true,
+      "attempts": [
+        [
+          429,
+          0.5
+        ],
+        [
+          "ok",
+          2
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 3.5
+    },
+    {
+      "group": "transient",
+      "case": 8,
+      "repeat": 2,
+      "failures": 2,
+      "retries": 1,
+      "ok": false,
+      "attempts": [
+        [
+          429,
+          0.5
+        ],
+        [
+          429,
+          0.5
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 2.0
+    },
+    {
+      "group": "transient",
+      "case": 9,
+      "repeat": 2,
+      "failures": 3,
+      "retries": 1,
+      "ok": false,
+      "attempts": [
+        [
+          429,
+          0.5
+        ],
+        [
+          429,
+          0.5
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 2.0
+    },
+    {
+      "group": "transient",
+      "case": 10,
+      "repeat": 2,
+      "failures": 1,
+      "retries": 1,
+      "ok": true,
+      "attempts": [
+        [
+          503,
+          0.5
+        ],
+        [
+          "ok",
+          2
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 3.5
+    },
+    {
+      "group": "transient",
+      "case": 11,
+      "repeat": 2,
+      "failures": 2,
+      "retries": 1,
+      "ok": false,
+      "attempts": [
+        [
+          503,
+          0.5
+        ],
+        [
+          503,
+          0.5
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 2.0
+    },
+    {
+      "group": "transient",
+      "case": 12,
+      "repeat": 2,
+      "failures": 3,
+      "retries": 1,
+      "ok": false,
+      "attempts": [
+        [
+          503,
+          0.5
+        ],
+        [
+          503,
+          0.5
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 2.0
+    },
+    {
+      "group": "transient",
+      "case": 13,
+      "repeat": 2,
+      "failures": 1,
+      "retries": 1,
+      "ok": true,
+      "attempts": [
+        [
+          "connection",
+          0.5
+        ],
+        [
+          "ok",
+          2
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 3.5
+    },
+    {
+      "group": "transient",
+      "case": 14,
+      "repeat": 2,
+      "failures": 2,
+      "retries": 1,
+      "ok": false,
+      "attempts": [
+        [
+          "connection",
+          0.5
+        ],
+        [
+          "connection",
+          0.5
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 2.0
+    },
+    {
+      "group": "transient",
+      "case": 15,
+      "repeat": 2,
+      "failures": 3,
+      "retries": 1,
+      "ok": false,
+      "attempts": [
+        [
+          "connection",
+          0.5
+        ],
+        [
+          "connection",
+          0.5
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 2.0
+    },
+    {
+      "group": "transient",
+      "case": 16,
+      "repeat": 2,
+      "failures": 1,
+      "retries": 1,
+      "ok": true,
+      "attempts": [
+        [
+          429,
+          0.5
+        ],
+        [
+          "ok",
+          2
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 3.5
+    },
+    {
+      "group": "transient",
+      "case": 17,
+      "repeat": 2,
+      "failures": 2,
+      "retries": 1,
+      "ok": false,
+      "attempts": [
+        [
+          429,
+          0.5
+        ],
+        [
+          429,
+          0.5
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 2.0
+    },
+    {
+      "group": "transient",
+      "case": 18,
+      "repeat": 2,
+      "failures": 3,
+      "retries": 1,
+      "ok": false,
+      "attempts": [
+        [
+          429,
+          0.5
+        ],
+        [
+          429,
+          0.5
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 2.0
+    },
+    {
+      "group": "transient",
+      "case": 19,
+      "repeat": 2,
+      "failures": 1,
+      "retries": 1,
+      "ok": true,
+      "attempts": [
+        [
+          503,
+          0.5
+        ],
+        [
+          "ok",
+          2
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 3.5
+    },
+    {
+      "group": "transient",
+      "case": 20,
+      "repeat": 2,
+      "failures": 2,
+      "retries": 1,
+      "ok": false,
+      "attempts": [
+        [
+          503,
+          0.5
+        ],
+        [
+          503,
+          0.5
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 2.0
+    },
+    {
+      "group": "transient",
+      "case": 21,
+      "repeat": 2,
+      "failures": 3,
+      "retries": 1,
+      "ok": false,
+      "attempts": [
+        [
+          503,
+          0.5
+        ],
+        [
+          503,
+          0.5
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 2.0
+    },
+    {
+      "group": "transient",
+      "case": 22,
+      "repeat": 2,
+      "failures": 1,
+      "retries": 1,
+      "ok": true,
+      "attempts": [
+        [
+          "connection",
+          0.5
+        ],
+        [
+          "ok",
+          2
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 3.5
+    },
+    {
+      "group": "transient",
+      "case": 23,
+      "repeat": 2,
+      "failures": 2,
+      "retries": 1,
+      "ok": false,
+      "attempts": [
+        [
+          "connection",
+          0.5
+        ],
+        [
+          "connection",
+          0.5
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 2.0
+    },
+    {
+      "group": "transient",
+      "case": 24,
+      "repeat": 2,
+      "failures": 3,
+      "retries": 1,
+      "ok": false,
+      "attempts": [
+        [
+          "connection",
+          0.5
+        ],
+        [
+          "connection",
+          0.5
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 2.0
+    },
+    {
+      "group": "transient",
+      "case": 25,
+      "repeat": 2,
+      "failures": 1,
+      "retries": 1,
+      "ok": true,
+      "attempts": [
+        [
+          429,
+          0.5
+        ],
+        [
+          "ok",
+          2
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 3.5
+    },
+    {
+      "group": "transient",
+      "case": 26,
+      "repeat": 2,
+      "failures": 2,
+      "retries": 1,
+      "ok": false,
+      "attempts": [
+        [
+          429,
+          0.5
+        ],
+        [
+          429,
+          0.5
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 2.0
+    },
+    {
+      "group": "transient",
+      "case": 27,
+      "repeat": 2,
+      "failures": 3,
+      "retries": 1,
+      "ok": false,
+      "attempts": [
+        [
+          429,
+          0.5
+        ],
+        [
+          429,
+          0.5
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 2.0
+    },
+    {
+      "group": "transient",
+      "case": 28,
+      "repeat": 2,
+      "failures": 1,
+      "retries": 1,
+      "ok": true,
+      "attempts": [
+        [
+          503,
+          0.5
+        ],
+        [
+          "ok",
+          2
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 3.5
+    },
+    {
+      "group": "transient",
+      "case": 29,
+      "repeat": 2,
+      "failures": 2,
+      "retries": 1,
+      "ok": false,
+      "attempts": [
+        [
+          503,
+          0.5
+        ],
+        [
+          503,
+          0.5
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 2.0
+    },
+    {
+      "group": "transient",
+      "case": 30,
+      "repeat": 2,
+      "failures": 3,
+      "retries": 1,
+      "ok": false,
+      "attempts": [
+        [
+          503,
+          0.5
+        ],
+        [
+          503,
+          0.5
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 2.0
+    },
+    {
+      "group": "transient",
+      "case": 1,
+      "repeat": 3,
+      "failures": 1,
+      "retries": 1,
+      "ok": true,
+      "attempts": [
+        [
+          "connection",
+          0.75
+        ],
+        [
+          "ok",
+          3
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 4.75
+    },
+    {
+      "group": "transient",
+      "case": 2,
+      "repeat": 3,
+      "failures": 2,
+      "retries": 1,
+      "ok": false,
+      "attempts": [
+        [
+          "connection",
+          0.75
+        ],
+        [
+          "connection",
+          0.75
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 2.5
+    },
+    {
+      "group": "transient",
+      "case": 3,
+      "repeat": 3,
+      "failures": 3,
+      "retries": 1,
+      "ok": false,
+      "attempts": [
+        [
+          "connection",
+          0.75
+        ],
+        [
+          "connection",
+          0.75
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 2.5
+    },
+    {
+      "group": "transient",
+      "case": 4,
+      "repeat": 3,
+      "failures": 1,
+      "retries": 1,
+      "ok": true,
+      "attempts": [
+        [
+          429,
+          0.75
+        ],
+        [
+          "ok",
+          3
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 4.75
+    },
+    {
+      "group": "transient",
+      "case": 5,
+      "repeat": 3,
+      "failures": 2,
+      "retries": 1,
+      "ok": false,
+      "attempts": [
+        [
+          429,
+          0.75
+        ],
+        [
+          429,
+          0.75
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 2.5
+    },
+    {
+      "group": "transient",
+      "case": 6,
+      "repeat": 3,
+      "failures": 3,
+      "retries": 1,
+      "ok": false,
+      "attempts": [
+        [
+          429,
+          0.75
+        ],
+        [
+          429,
+          0.75
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 2.5
+    },
+    {
+      "group": "transient",
+      "case": 7,
+      "repeat": 3,
+      "failures": 1,
+      "retries": 1,
+      "ok": true,
+      "attempts": [
+        [
+          503,
+          0.75
+        ],
+        [
+          "ok",
+          3
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 4.75
+    },
+    {
+      "group": "transient",
+      "case": 8,
+      "repeat": 3,
+      "failures": 2,
+      "retries": 1,
+      "ok": false,
+      "attempts": [
+        [
+          503,
+          0.75
+        ],
+        [
+          503,
+          0.75
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 2.5
+    },
+    {
+      "group": "transient",
+      "case": 9,
+      "repeat": 3,
+      "failures": 3,
+      "retries": 1,
+      "ok": false,
+      "attempts": [
+        [
+          503,
+          0.75
+        ],
+        [
+          503,
+          0.75
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 2.5
+    },
+    {
+      "group": "transient",
+      "case": 10,
+      "repeat": 3,
+      "failures": 1,
+      "retries": 1,
+      "ok": true,
+      "attempts": [
+        [
+          "connection",
+          0.75
+        ],
+        [
+          "ok",
+          3
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 4.75
+    },
+    {
+      "group": "transient",
+      "case": 11,
+      "repeat": 3,
+      "failures": 2,
+      "retries": 1,
+      "ok": false,
+      "attempts": [
+        [
+          "connection",
+          0.75
+        ],
+        [
+          "connection",
+          0.75
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 2.5
+    },
+    {
+      "group": "transient",
+      "case": 12,
+      "repeat": 3,
+      "failures": 3,
+      "retries": 1,
+      "ok": false,
+      "attempts": [
+        [
+          "connection",
+          0.75
+        ],
+        [
+          "connection",
+          0.75
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 2.5
+    },
+    {
+      "group": "transient",
+      "case": 13,
+      "repeat": 3,
+      "failures": 1,
+      "retries": 1,
+      "ok": true,
+      "attempts": [
+        [
+          429,
+          0.75
+        ],
+        [
+          "ok",
+          3
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 4.75
+    },
+    {
+      "group": "transient",
+      "case": 14,
+      "repeat": 3,
+      "failures": 2,
+      "retries": 1,
+      "ok": false,
+      "attempts": [
+        [
+          429,
+          0.75
+        ],
+        [
+          429,
+          0.75
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 2.5
+    },
+    {
+      "group": "transient",
+      "case": 15,
+      "repeat": 3,
+      "failures": 3,
+      "retries": 1,
+      "ok": false,
+      "attempts": [
+        [
+          429,
+          0.75
+        ],
+        [
+          429,
+          0.75
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 2.5
+    },
+    {
+      "group": "transient",
+      "case": 16,
+      "repeat": 3,
+      "failures": 1,
+      "retries": 1,
+      "ok": true,
+      "attempts": [
+        [
+          503,
+          0.75
+        ],
+        [
+          "ok",
+          3
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 4.75
+    },
+    {
+      "group": "transient",
+      "case": 17,
+      "repeat": 3,
+      "failures": 2,
+      "retries": 1,
+      "ok": false,
+      "attempts": [
+        [
+          503,
+          0.75
+        ],
+        [
+          503,
+          0.75
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 2.5
+    },
+    {
+      "group": "transient",
+      "case": 18,
+      "repeat": 3,
+      "failures": 3,
+      "retries": 1,
+      "ok": false,
+      "attempts": [
+        [
+          503,
+          0.75
+        ],
+        [
+          503,
+          0.75
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 2.5
+    },
+    {
+      "group": "transient",
+      "case": 19,
+      "repeat": 3,
+      "failures": 1,
+      "retries": 1,
+      "ok": true,
+      "attempts": [
+        [
+          "connection",
+          0.75
+        ],
+        [
+          "ok",
+          3
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 4.75
+    },
+    {
+      "group": "transient",
+      "case": 20,
+      "repeat": 3,
+      "failures": 2,
+      "retries": 1,
+      "ok": false,
+      "attempts": [
+        [
+          "connection",
+          0.75
+        ],
+        [
+          "connection",
+          0.75
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 2.5
+    },
+    {
+      "group": "transient",
+      "case": 21,
+      "repeat": 3,
+      "failures": 3,
+      "retries": 1,
+      "ok": false,
+      "attempts": [
+        [
+          "connection",
+          0.75
+        ],
+        [
+          "connection",
+          0.75
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 2.5
+    },
+    {
+      "group": "transient",
+      "case": 22,
+      "repeat": 3,
+      "failures": 1,
+      "retries": 1,
+      "ok": true,
+      "attempts": [
+        [
+          429,
+          0.75
+        ],
+        [
+          "ok",
+          3
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 4.75
+    },
+    {
+      "group": "transient",
+      "case": 23,
+      "repeat": 3,
+      "failures": 2,
+      "retries": 1,
+      "ok": false,
+      "attempts": [
+        [
+          429,
+          0.75
+        ],
+        [
+          429,
+          0.75
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 2.5
+    },
+    {
+      "group": "transient",
+      "case": 24,
+      "repeat": 3,
+      "failures": 3,
+      "retries": 1,
+      "ok": false,
+      "attempts": [
+        [
+          429,
+          0.75
+        ],
+        [
+          429,
+          0.75
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 2.5
+    },
+    {
+      "group": "transient",
+      "case": 25,
+      "repeat": 3,
+      "failures": 1,
+      "retries": 1,
+      "ok": true,
+      "attempts": [
+        [
+          503,
+          0.75
+        ],
+        [
+          "ok",
+          3
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 4.75
+    },
+    {
+      "group": "transient",
+      "case": 26,
+      "repeat": 3,
+      "failures": 2,
+      "retries": 1,
+      "ok": false,
+      "attempts": [
+        [
+          503,
+          0.75
+        ],
+        [
+          503,
+          0.75
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 2.5
+    },
+    {
+      "group": "transient",
+      "case": 27,
+      "repeat": 3,
+      "failures": 3,
+      "retries": 1,
+      "ok": false,
+      "attempts": [
+        [
+          503,
+          0.75
+        ],
+        [
+          503,
+          0.75
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 2.5
+    },
+    {
+      "group": "transient",
+      "case": 28,
+      "repeat": 3,
+      "failures": 1,
+      "retries": 1,
+      "ok": true,
+      "attempts": [
+        [
+          "connection",
+          0.75
+        ],
+        [
+          "ok",
+          3
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 4.75
+    },
+    {
+      "group": "transient",
+      "case": 29,
+      "repeat": 3,
+      "failures": 2,
+      "retries": 1,
+      "ok": false,
+      "attempts": [
+        [
+          "connection",
+          0.75
+        ],
+        [
+          "connection",
+          0.75
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 2.5
+    },
+    {
+      "group": "transient",
+      "case": 30,
+      "repeat": 3,
+      "failures": 3,
+      "retries": 1,
+      "ok": false,
+      "attempts": [
+        [
+          "connection",
+          0.75
+        ],
+        [
+          "connection",
+          0.75
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 2.5
+    },
+    {
+      "group": "transient",
+      "case": 1,
+      "repeat": 1,
+      "failures": 1,
+      "retries": 2,
+      "ok": true,
+      "attempts": [
+        [
+          429,
+          0.25
+        ],
+        [
+          "ok",
+          1
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 2.25
+    },
+    {
+      "group": "transient",
+      "case": 2,
+      "repeat": 1,
+      "failures": 2,
+      "retries": 2,
+      "ok": true,
+      "attempts": [
+        [
+          429,
+          0.25
+        ],
+        [
+          429,
+          0.25
+        ],
+        [
+          "ok",
+          1
+        ]
+      ],
+      "waits": [
+        1.0,
+        2.0
+      ],
+      "seconds": 4.5
+    },
+    {
+      "group": "transient",
+      "case": 3,
+      "repeat": 1,
+      "failures": 3,
+      "retries": 2,
+      "ok": false,
+      "attempts": [
+        [
+          429,
+          0.25
+        ],
+        [
+          429,
+          0.25
+        ],
+        [
+          429,
+          0.25
+        ]
+      ],
+      "waits": [
+        1.0,
+        2.0
+      ],
+      "seconds": 3.75
+    },
+    {
+      "group": "transient",
+      "case": 4,
+      "repeat": 1,
+      "failures": 1,
+      "retries": 2,
+      "ok": true,
+      "attempts": [
+        [
+          503,
+          0.25
+        ],
+        [
+          "ok",
+          1
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 2.25
+    },
+    {
+      "group": "transient",
+      "case": 5,
+      "repeat": 1,
+      "failures": 2,
+      "retries": 2,
+      "ok": true,
+      "attempts": [
+        [
+          503,
+          0.25
+        ],
+        [
+          503,
+          0.25
+        ],
+        [
+          "ok",
+          1
+        ]
+      ],
+      "waits": [
+        1.0,
+        2.0
+      ],
+      "seconds": 4.5
+    },
+    {
+      "group": "transient",
+      "case": 6,
+      "repeat": 1,
+      "failures": 3,
+      "retries": 2,
+      "ok": false,
+      "attempts": [
+        [
+          503,
+          0.25
+        ],
+        [
+          503,
+          0.25
+        ],
+        [
+          503,
+          0.25
+        ]
+      ],
+      "waits": [
+        1.0,
+        2.0
+      ],
+      "seconds": 3.75
+    },
+    {
+      "group": "transient",
+      "case": 7,
+      "repeat": 1,
+      "failures": 1,
+      "retries": 2,
+      "ok": true,
+      "attempts": [
+        [
+          "connection",
+          0.25
+        ],
+        [
+          "ok",
+          1
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 2.25
+    },
+    {
+      "group": "transient",
+      "case": 8,
+      "repeat": 1,
+      "failures": 2,
+      "retries": 2,
+      "ok": true,
+      "attempts": [
+        [
+          "connection",
+          0.25
+        ],
+        [
+          "connection",
+          0.25
+        ],
+        [
+          "ok",
+          1
+        ]
+      ],
+      "waits": [
+        1.0,
+        2.0
+      ],
+      "seconds": 4.5
+    },
+    {
+      "group": "transient",
+      "case": 9,
+      "repeat": 1,
+      "failures": 3,
+      "retries": 2,
+      "ok": false,
+      "attempts": [
+        [
+          "connection",
+          0.25
+        ],
+        [
+          "connection",
+          0.25
+        ],
+        [
+          "connection",
+          0.25
+        ]
+      ],
+      "waits": [
+        1.0,
+        2.0
+      ],
+      "seconds": 3.75
+    },
+    {
+      "group": "transient",
+      "case": 10,
+      "repeat": 1,
+      "failures": 1,
+      "retries": 2,
+      "ok": true,
+      "attempts": [
+        [
+          429,
+          0.25
+        ],
+        [
+          "ok",
+          1
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 2.25
+    },
+    {
+      "group": "transient",
+      "case": 11,
+      "repeat": 1,
+      "failures": 2,
+      "retries": 2,
+      "ok": true,
+      "attempts": [
+        [
+          429,
+          0.25
+        ],
+        [
+          429,
+          0.25
+        ],
+        [
+          "ok",
+          1
+        ]
+      ],
+      "waits": [
+        1.0,
+        2.0
+      ],
+      "seconds": 4.5
+    },
+    {
+      "group": "transient",
+      "case": 12,
+      "repeat": 1,
+      "failures": 3,
+      "retries": 2,
+      "ok": false,
+      "attempts": [
+        [
+          429,
+          0.25
+        ],
+        [
+          429,
+          0.25
+        ],
+        [
+          429,
+          0.25
+        ]
+      ],
+      "waits": [
+        1.0,
+        2.0
+      ],
+      "seconds": 3.75
+    },
+    {
+      "group": "transient",
+      "case": 13,
+      "repeat": 1,
+      "failures": 1,
+      "retries": 2,
+      "ok": true,
+      "attempts": [
+        [
+          503,
+          0.25
+        ],
+        [
+          "ok",
+          1
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 2.25
+    },
+    {
+      "group": "transient",
+      "case": 14,
+      "repeat": 1,
+      "failures": 2,
+      "retries": 2,
+      "ok": true,
+      "attempts": [
+        [
+          503,
+          0.25
+        ],
+        [
+          503,
+          0.25
+        ],
+        [
+          "ok",
+          1
+        ]
+      ],
+      "waits": [
+        1.0,
+        2.0
+      ],
+      "seconds": 4.5
+    },
+    {
+      "group": "transient",
+      "case": 15,
+      "repeat": 1,
+      "failures": 3,
+      "retries": 2,
+      "ok": false,
+      "attempts": [
+        [
+          503,
+          0.25
+        ],
+        [
+          503,
+          0.25
+        ],
+        [
+          503,
+          0.25
+        ]
+      ],
+      "waits": [
+        1.0,
+        2.0
+      ],
+      "seconds": 3.75
+    },
+    {
+      "group": "transient",
+      "case": 16,
+      "repeat": 1,
+      "failures": 1,
+      "retries": 2,
+      "ok": true,
+      "attempts": [
+        [
+          "connection",
+          0.25
+        ],
+        [
+          "ok",
+          1
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 2.25
+    },
+    {
+      "group": "transient",
+      "case": 17,
+      "repeat": 1,
+      "failures": 2,
+      "retries": 2,
+      "ok": true,
+      "attempts": [
+        [
+          "connection",
+          0.25
+        ],
+        [
+          "connection",
+          0.25
+        ],
+        [
+          "ok",
+          1
+        ]
+      ],
+      "waits": [
+        1.0,
+        2.0
+      ],
+      "seconds": 4.5
+    },
+    {
+      "group": "transient",
+      "case": 18,
+      "repeat": 1,
+      "failures": 3,
+      "retries": 2,
+      "ok": false,
+      "attempts": [
+        [
+          "connection",
+          0.25
+        ],
+        [
+          "connection",
+          0.25
+        ],
+        [
+          "connection",
+          0.25
+        ]
+      ],
+      "waits": [
+        1.0,
+        2.0
+      ],
+      "seconds": 3.75
+    },
+    {
+      "group": "transient",
+      "case": 19,
+      "repeat": 1,
+      "failures": 1,
+      "retries": 2,
+      "ok": true,
+      "attempts": [
+        [
+          429,
+          0.25
+        ],
+        [
+          "ok",
+          1
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 2.25
+    },
+    {
+      "group": "transient",
+      "case": 20,
+      "repeat": 1,
+      "failures": 2,
+      "retries": 2,
+      "ok": true,
+      "attempts": [
+        [
+          429,
+          0.25
+        ],
+        [
+          429,
+          0.25
+        ],
+        [
+          "ok",
+          1
+        ]
+      ],
+      "waits": [
+        1.0,
+        2.0
+      ],
+      "seconds": 4.5
+    },
+    {
+      "group": "transient",
+      "case": 21,
+      "repeat": 1,
+      "failures": 3,
+      "retries": 2,
+      "ok": false,
+      "attempts": [
+        [
+          429,
+          0.25
+        ],
+        [
+          429,
+          0.25
+        ],
+        [
+          429,
+          0.25
+        ]
+      ],
+      "waits": [
+        1.0,
+        2.0
+      ],
+      "seconds": 3.75
+    },
+    {
+      "group": "transient",
+      "case": 22,
+      "repeat": 1,
+      "failures": 1,
+      "retries": 2,
+      "ok": true,
+      "attempts": [
+        [
+          503,
+          0.25
+        ],
+        [
+          "ok",
+          1
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 2.25
+    },
+    {
+      "group": "transient",
+      "case": 23,
+      "repeat": 1,
+      "failures": 2,
+      "retries": 2,
+      "ok": true,
+      "attempts": [
+        [
+          503,
+          0.25
+        ],
+        [
+          503,
+          0.25
+        ],
+        [
+          "ok",
+          1
+        ]
+      ],
+      "waits": [
+        1.0,
+        2.0
+      ],
+      "seconds": 4.5
+    },
+    {
+      "group": "transient",
+      "case": 24,
+      "repeat": 1,
+      "failures": 3,
+      "retries": 2,
+      "ok": false,
+      "attempts": [
+        [
+          503,
+          0.25
+        ],
+        [
+          503,
+          0.25
+        ],
+        [
+          503,
+          0.25
+        ]
+      ],
+      "waits": [
+        1.0,
+        2.0
+      ],
+      "seconds": 3.75
+    },
+    {
+      "group": "transient",
+      "case": 25,
+      "repeat": 1,
+      "failures": 1,
+      "retries": 2,
+      "ok": true,
+      "attempts": [
+        [
+          "connection",
+          0.25
+        ],
+        [
+          "ok",
+          1
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 2.25
+    },
+    {
+      "group": "transient",
+      "case": 26,
+      "repeat": 1,
+      "failures": 2,
+      "retries": 2,
+      "ok": true,
+      "attempts": [
+        [
+          "connection",
+          0.25
+        ],
+        [
+          "connection",
+          0.25
+        ],
+        [
+          "ok",
+          1
+        ]
+      ],
+      "waits": [
+        1.0,
+        2.0
+      ],
+      "seconds": 4.5
+    },
+    {
+      "group": "transient",
+      "case": 27,
+      "repeat": 1,
+      "failures": 3,
+      "retries": 2,
+      "ok": false,
+      "attempts": [
+        [
+          "connection",
+          0.25
+        ],
+        [
+          "connection",
+          0.25
+        ],
+        [
+          "connection",
+          0.25
+        ]
+      ],
+      "waits": [
+        1.0,
+        2.0
+      ],
+      "seconds": 3.75
+    },
+    {
+      "group": "transient",
+      "case": 28,
+      "repeat": 1,
+      "failures": 1,
+      "retries": 2,
+      "ok": true,
+      "attempts": [
+        [
+          429,
+          0.25
+        ],
+        [
+          "ok",
+          1
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 2.25
+    },
+    {
+      "group": "transient",
+      "case": 29,
+      "repeat": 1,
+      "failures": 2,
+      "retries": 2,
+      "ok": true,
+      "attempts": [
+        [
+          429,
+          0.25
+        ],
+        [
+          429,
+          0.25
+        ],
+        [
+          "ok",
+          1
+        ]
+      ],
+      "waits": [
+        1.0,
+        2.0
+      ],
+      "seconds": 4.5
+    },
+    {
+      "group": "transient",
+      "case": 30,
+      "repeat": 1,
+      "failures": 3,
+      "retries": 2,
+      "ok": false,
+      "attempts": [
+        [
+          429,
+          0.25
+        ],
+        [
+          429,
+          0.25
+        ],
+        [
+          429,
+          0.25
+        ]
+      ],
+      "waits": [
+        1.0,
+        2.0
+      ],
+      "seconds": 3.75
+    },
+    {
+      "group": "transient",
+      "case": 1,
+      "repeat": 2,
+      "failures": 1,
+      "retries": 2,
+      "ok": true,
+      "attempts": [
+        [
+          503,
+          0.5
+        ],
+        [
+          "ok",
+          2
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 3.5
+    },
+    {
+      "group": "transient",
+      "case": 2,
+      "repeat": 2,
+      "failures": 2,
+      "retries": 2,
+      "ok": true,
+      "attempts": [
+        [
+          503,
+          0.5
+        ],
+        [
+          503,
+          0.5
+        ],
+        [
+          "ok",
+          2
+        ]
+      ],
+      "waits": [
+        1.0,
+        2.0
+      ],
+      "seconds": 6.0
+    },
+    {
+      "group": "transient",
+      "case": 3,
+      "repeat": 2,
+      "failures": 3,
+      "retries": 2,
+      "ok": false,
+      "attempts": [
+        [
+          503,
+          0.5
+        ],
+        [
+          503,
+          0.5
+        ],
+        [
+          503,
+          0.5
+        ]
+      ],
+      "waits": [
+        1.0,
+        2.0
+      ],
+      "seconds": 4.5
+    },
+    {
+      "group": "transient",
+      "case": 4,
+      "repeat": 2,
+      "failures": 1,
+      "retries": 2,
+      "ok": true,
+      "attempts": [
+        [
+          "connection",
+          0.5
+        ],
+        [
+          "ok",
+          2
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 3.5
+    },
+    {
+      "group": "transient",
+      "case": 5,
+      "repeat": 2,
+      "failures": 2,
+      "retries": 2,
+      "ok": true,
+      "attempts": [
+        [
+          "connection",
+          0.5
+        ],
+        [
+          "connection",
+          0.5
+        ],
+        [
+          "ok",
+          2
+        ]
+      ],
+      "waits": [
+        1.0,
+        2.0
+      ],
+      "seconds": 6.0
+    },
+    {
+      "group": "transient",
+      "case": 6,
+      "repeat": 2,
+      "failures": 3,
+      "retries": 2,
+      "ok": false,
+      "attempts": [
+        [
+          "connection",
+          0.5
+        ],
+        [
+          "connection",
+          0.5
+        ],
+        [
+          "connection",
+          0.5
+        ]
+      ],
+      "waits": [
+        1.0,
+        2.0
+      ],
+      "seconds": 4.5
+    },
+    {
+      "group": "transient",
+      "case": 7,
+      "repeat": 2,
+      "failures": 1,
+      "retries": 2,
+      "ok": true,
+      "attempts": [
+        [
+          429,
+          0.5
+        ],
+        [
+          "ok",
+          2
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 3.5
+    },
+    {
+      "group": "transient",
+      "case": 8,
+      "repeat": 2,
+      "failures": 2,
+      "retries": 2,
+      "ok": true,
+      "attempts": [
+        [
+          429,
+          0.5
+        ],
+        [
+          429,
+          0.5
+        ],
+        [
+          "ok",
+          2
+        ]
+      ],
+      "waits": [
+        1.0,
+        2.0
+      ],
+      "seconds": 6.0
+    },
+    {
+      "group": "transient",
+      "case": 9,
+      "repeat": 2,
+      "failures": 3,
+      "retries": 2,
+      "ok": false,
+      "attempts": [
+        [
+          429,
+          0.5
+        ],
+        [
+          429,
+          0.5
+        ],
+        [
+          429,
+          0.5
+        ]
+      ],
+      "waits": [
+        1.0,
+        2.0
+      ],
+      "seconds": 4.5
+    },
+    {
+      "group": "transient",
+      "case": 10,
+      "repeat": 2,
+      "failures": 1,
+      "retries": 2,
+      "ok": true,
+      "attempts": [
+        [
+          503,
+          0.5
+        ],
+        [
+          "ok",
+          2
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 3.5
+    },
+    {
+      "group": "transient",
+      "case": 11,
+      "repeat": 2,
+      "failures": 2,
+      "retries": 2,
+      "ok": true,
+      "attempts": [
+        [
+          503,
+          0.5
+        ],
+        [
+          503,
+          0.5
+        ],
+        [
+          "ok",
+          2
+        ]
+      ],
+      "waits": [
+        1.0,
+        2.0
+      ],
+      "seconds": 6.0
+    },
+    {
+      "group": "transient",
+      "case": 12,
+      "repeat": 2,
+      "failures": 3,
+      "retries": 2,
+      "ok": false,
+      "attempts": [
+        [
+          503,
+          0.5
+        ],
+        [
+          503,
+          0.5
+        ],
+        [
+          503,
+          0.5
+        ]
+      ],
+      "waits": [
+        1.0,
+        2.0
+      ],
+      "seconds": 4.5
+    },
+    {
+      "group": "transient",
+      "case": 13,
+      "repeat": 2,
+      "failures": 1,
+      "retries": 2,
+      "ok": true,
+      "attempts": [
+        [
+          "connection",
+          0.5
+        ],
+        [
+          "ok",
+          2
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 3.5
+    },
+    {
+      "group": "transient",
+      "case": 14,
+      "repeat": 2,
+      "failures": 2,
+      "retries": 2,
+      "ok": true,
+      "attempts": [
+        [
+          "connection",
+          0.5
+        ],
+        [
+          "connection",
+          0.5
+        ],
+        [
+          "ok",
+          2
+        ]
+      ],
+      "waits": [
+        1.0,
+        2.0
+      ],
+      "seconds": 6.0
+    },
+    {
+      "group": "transient",
+      "case": 15,
+      "repeat": 2,
+      "failures": 3,
+      "retries": 2,
+      "ok": false,
+      "attempts": [
+        [
+          "connection",
+          0.5
+        ],
+        [
+          "connection",
+          0.5
+        ],
+        [
+          "connection",
+          0.5
+        ]
+      ],
+      "waits": [
+        1.0,
+        2.0
+      ],
+      "seconds": 4.5
+    },
+    {
+      "group": "transient",
+      "case": 16,
+      "repeat": 2,
+      "failures": 1,
+      "retries": 2,
+      "ok": true,
+      "attempts": [
+        [
+          429,
+          0.5
+        ],
+        [
+          "ok",
+          2
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 3.5
+    },
+    {
+      "group": "transient",
+      "case": 17,
+      "repeat": 2,
+      "failures": 2,
+      "retries": 2,
+      "ok": true,
+      "attempts": [
+        [
+          429,
+          0.5
+        ],
+        [
+          429,
+          0.5
+        ],
+        [
+          "ok",
+          2
+        ]
+      ],
+      "waits": [
+        1.0,
+        2.0
+      ],
+      "seconds": 6.0
+    },
+    {
+      "group": "transient",
+      "case": 18,
+      "repeat": 2,
+      "failures": 3,
+      "retries": 2,
+      "ok": false,
+      "attempts": [
+        [
+          429,
+          0.5
+        ],
+        [
+          429,
+          0.5
+        ],
+        [
+          429,
+          0.5
+        ]
+      ],
+      "waits": [
+        1.0,
+        2.0
+      ],
+      "seconds": 4.5
+    },
+    {
+      "group": "transient",
+      "case": 19,
+      "repeat": 2,
+      "failures": 1,
+      "retries": 2,
+      "ok": true,
+      "attempts": [
+        [
+          503,
+          0.5
+        ],
+        [
+          "ok",
+          2
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 3.5
+    },
+    {
+      "group": "transient",
+      "case": 20,
+      "repeat": 2,
+      "failures": 2,
+      "retries": 2,
+      "ok": true,
+      "attempts": [
+        [
+          503,
+          0.5
+        ],
+        [
+          503,
+          0.5
+        ],
+        [
+          "ok",
+          2
+        ]
+      ],
+      "waits": [
+        1.0,
+        2.0
+      ],
+      "seconds": 6.0
+    },
+    {
+      "group": "transient",
+      "case": 21,
+      "repeat": 2,
+      "failures": 3,
+      "retries": 2,
+      "ok": false,
+      "attempts": [
+        [
+          503,
+          0.5
+        ],
+        [
+          503,
+          0.5
+        ],
+        [
+          503,
+          0.5
+        ]
+      ],
+      "waits": [
+        1.0,
+        2.0
+      ],
+      "seconds": 4.5
+    },
+    {
+      "group": "transient",
+      "case": 22,
+      "repeat": 2,
+      "failures": 1,
+      "retries": 2,
+      "ok": true,
+      "attempts": [
+        [
+          "connection",
+          0.5
+        ],
+        [
+          "ok",
+          2
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 3.5
+    },
+    {
+      "group": "transient",
+      "case": 23,
+      "repeat": 2,
+      "failures": 2,
+      "retries": 2,
+      "ok": true,
+      "attempts": [
+        [
+          "connection",
+          0.5
+        ],
+        [
+          "connection",
+          0.5
+        ],
+        [
+          "ok",
+          2
+        ]
+      ],
+      "waits": [
+        1.0,
+        2.0
+      ],
+      "seconds": 6.0
+    },
+    {
+      "group": "transient",
+      "case": 24,
+      "repeat": 2,
+      "failures": 3,
+      "retries": 2,
+      "ok": false,
+      "attempts": [
+        [
+          "connection",
+          0.5
+        ],
+        [
+          "connection",
+          0.5
+        ],
+        [
+          "connection",
+          0.5
+        ]
+      ],
+      "waits": [
+        1.0,
+        2.0
+      ],
+      "seconds": 4.5
+    },
+    {
+      "group": "transient",
+      "case": 25,
+      "repeat": 2,
+      "failures": 1,
+      "retries": 2,
+      "ok": true,
+      "attempts": [
+        [
+          429,
+          0.5
+        ],
+        [
+          "ok",
+          2
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 3.5
+    },
+    {
+      "group": "transient",
+      "case": 26,
+      "repeat": 2,
+      "failures": 2,
+      "retries": 2,
+      "ok": true,
+      "attempts": [
+        [
+          429,
+          0.5
+        ],
+        [
+          429,
+          0.5
+        ],
+        [
+          "ok",
+          2
+        ]
+      ],
+      "waits": [
+        1.0,
+        2.0
+      ],
+      "seconds": 6.0
+    },
+    {
+      "group": "transient",
+      "case": 27,
+      "repeat": 2,
+      "failures": 3,
+      "retries": 2,
+      "ok": false,
+      "attempts": [
+        [
+          429,
+          0.5
+        ],
+        [
+          429,
+          0.5
+        ],
+        [
+          429,
+          0.5
+        ]
+      ],
+      "waits": [
+        1.0,
+        2.0
+      ],
+      "seconds": 4.5
+    },
+    {
+      "group": "transient",
+      "case": 28,
+      "repeat": 2,
+      "failures": 1,
+      "retries": 2,
+      "ok": true,
+      "attempts": [
+        [
+          503,
+          0.5
+        ],
+        [
+          "ok",
+          2
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 3.5
+    },
+    {
+      "group": "transient",
+      "case": 29,
+      "repeat": 2,
+      "failures": 2,
+      "retries": 2,
+      "ok": true,
+      "attempts": [
+        [
+          503,
+          0.5
+        ],
+        [
+          503,
+          0.5
+        ],
+        [
+          "ok",
+          2
+        ]
+      ],
+      "waits": [
+        1.0,
+        2.0
+      ],
+      "seconds": 6.0
+    },
+    {
+      "group": "transient",
+      "case": 30,
+      "repeat": 2,
+      "failures": 3,
+      "retries": 2,
+      "ok": false,
+      "attempts": [
+        [
+          503,
+          0.5
+        ],
+        [
+          503,
+          0.5
+        ],
+        [
+          503,
+          0.5
+        ]
+      ],
+      "waits": [
+        1.0,
+        2.0
+      ],
+      "seconds": 4.5
+    },
+    {
+      "group": "transient",
+      "case": 1,
+      "repeat": 3,
+      "failures": 1,
+      "retries": 2,
+      "ok": true,
+      "attempts": [
+        [
+          "connection",
+          0.75
+        ],
+        [
+          "ok",
+          3
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 4.75
+    },
+    {
+      "group": "transient",
+      "case": 2,
+      "repeat": 3,
+      "failures": 2,
+      "retries": 2,
+      "ok": true,
+      "attempts": [
+        [
+          "connection",
+          0.75
+        ],
+        [
+          "connection",
+          0.75
+        ],
+        [
+          "ok",
+          3
+        ]
+      ],
+      "waits": [
+        1.0,
+        2.0
+      ],
+      "seconds": 7.5
+    },
+    {
+      "group": "transient",
+      "case": 3,
+      "repeat": 3,
+      "failures": 3,
+      "retries": 2,
+      "ok": false,
+      "attempts": [
+        [
+          "connection",
+          0.75
+        ],
+        [
+          "connection",
+          0.75
+        ],
+        [
+          "connection",
+          0.75
+        ]
+      ],
+      "waits": [
+        1.0,
+        2.0
+      ],
+      "seconds": 5.25
+    },
+    {
+      "group": "transient",
+      "case": 4,
+      "repeat": 3,
+      "failures": 1,
+      "retries": 2,
+      "ok": true,
+      "attempts": [
+        [
+          429,
+          0.75
+        ],
+        [
+          "ok",
+          3
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 4.75
+    },
+    {
+      "group": "transient",
+      "case": 5,
+      "repeat": 3,
+      "failures": 2,
+      "retries": 2,
+      "ok": true,
+      "attempts": [
+        [
+          429,
+          0.75
+        ],
+        [
+          429,
+          0.75
+        ],
+        [
+          "ok",
+          3
+        ]
+      ],
+      "waits": [
+        1.0,
+        2.0
+      ],
+      "seconds": 7.5
+    },
+    {
+      "group": "transient",
+      "case": 6,
+      "repeat": 3,
+      "failures": 3,
+      "retries": 2,
+      "ok": false,
+      "attempts": [
+        [
+          429,
+          0.75
+        ],
+        [
+          429,
+          0.75
+        ],
+        [
+          429,
+          0.75
+        ]
+      ],
+      "waits": [
+        1.0,
+        2.0
+      ],
+      "seconds": 5.25
+    },
+    {
+      "group": "transient",
+      "case": 7,
+      "repeat": 3,
+      "failures": 1,
+      "retries": 2,
+      "ok": true,
+      "attempts": [
+        [
+          503,
+          0.75
+        ],
+        [
+          "ok",
+          3
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 4.75
+    },
+    {
+      "group": "transient",
+      "case": 8,
+      "repeat": 3,
+      "failures": 2,
+      "retries": 2,
+      "ok": true,
+      "attempts": [
+        [
+          503,
+          0.75
+        ],
+        [
+          503,
+          0.75
+        ],
+        [
+          "ok",
+          3
+        ]
+      ],
+      "waits": [
+        1.0,
+        2.0
+      ],
+      "seconds": 7.5
+    },
+    {
+      "group": "transient",
+      "case": 9,
+      "repeat": 3,
+      "failures": 3,
+      "retries": 2,
+      "ok": false,
+      "attempts": [
+        [
+          503,
+          0.75
+        ],
+        [
+          503,
+          0.75
+        ],
+        [
+          503,
+          0.75
+        ]
+      ],
+      "waits": [
+        1.0,
+        2.0
+      ],
+      "seconds": 5.25
+    },
+    {
+      "group": "transient",
+      "case": 10,
+      "repeat": 3,
+      "failures": 1,
+      "retries": 2,
+      "ok": true,
+      "attempts": [
+        [
+          "connection",
+          0.75
+        ],
+        [
+          "ok",
+          3
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 4.75
+    },
+    {
+      "group": "transient",
+      "case": 11,
+      "repeat": 3,
+      "failures": 2,
+      "retries": 2,
+      "ok": true,
+      "attempts": [
+        [
+          "connection",
+          0.75
+        ],
+        [
+          "connection",
+          0.75
+        ],
+        [
+          "ok",
+          3
+        ]
+      ],
+      "waits": [
+        1.0,
+        2.0
+      ],
+      "seconds": 7.5
+    },
+    {
+      "group": "transient",
+      "case": 12,
+      "repeat": 3,
+      "failures": 3,
+      "retries": 2,
+      "ok": false,
+      "attempts": [
+        [
+          "connection",
+          0.75
+        ],
+        [
+          "connection",
+          0.75
+        ],
+        [
+          "connection",
+          0.75
+        ]
+      ],
+      "waits": [
+        1.0,
+        2.0
+      ],
+      "seconds": 5.25
+    },
+    {
+      "group": "transient",
+      "case": 13,
+      "repeat": 3,
+      "failures": 1,
+      "retries": 2,
+      "ok": true,
+      "attempts": [
+        [
+          429,
+          0.75
+        ],
+        [
+          "ok",
+          3
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 4.75
+    },
+    {
+      "group": "transient",
+      "case": 14,
+      "repeat": 3,
+      "failures": 2,
+      "retries": 2,
+      "ok": true,
+      "attempts": [
+        [
+          429,
+          0.75
+        ],
+        [
+          429,
+          0.75
+        ],
+        [
+          "ok",
+          3
+        ]
+      ],
+      "waits": [
+        1.0,
+        2.0
+      ],
+      "seconds": 7.5
+    },
+    {
+      "group": "transient",
+      "case": 15,
+      "repeat": 3,
+      "failures": 3,
+      "retries": 2,
+      "ok": false,
+      "attempts": [
+        [
+          429,
+          0.75
+        ],
+        [
+          429,
+          0.75
+        ],
+        [
+          429,
+          0.75
+        ]
+      ],
+      "waits": [
+        1.0,
+        2.0
+      ],
+      "seconds": 5.25
+    },
+    {
+      "group": "transient",
+      "case": 16,
+      "repeat": 3,
+      "failures": 1,
+      "retries": 2,
+      "ok": true,
+      "attempts": [
+        [
+          503,
+          0.75
+        ],
+        [
+          "ok",
+          3
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 4.75
+    },
+    {
+      "group": "transient",
+      "case": 17,
+      "repeat": 3,
+      "failures": 2,
+      "retries": 2,
+      "ok": true,
+      "attempts": [
+        [
+          503,
+          0.75
+        ],
+        [
+          503,
+          0.75
+        ],
+        [
+          "ok",
+          3
+        ]
+      ],
+      "waits": [
+        1.0,
+        2.0
+      ],
+      "seconds": 7.5
+    },
+    {
+      "group": "transient",
+      "case": 18,
+      "repeat": 3,
+      "failures": 3,
+      "retries": 2,
+      "ok": false,
+      "attempts": [
+        [
+          503,
+          0.75
+        ],
+        [
+          503,
+          0.75
+        ],
+        [
+          503,
+          0.75
+        ]
+      ],
+      "waits": [
+        1.0,
+        2.0
+      ],
+      "seconds": 5.25
+    },
+    {
+      "group": "transient",
+      "case": 19,
+      "repeat": 3,
+      "failures": 1,
+      "retries": 2,
+      "ok": true,
+      "attempts": [
+        [
+          "connection",
+          0.75
+        ],
+        [
+          "ok",
+          3
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 4.75
+    },
+    {
+      "group": "transient",
+      "case": 20,
+      "repeat": 3,
+      "failures": 2,
+      "retries": 2,
+      "ok": true,
+      "attempts": [
+        [
+          "connection",
+          0.75
+        ],
+        [
+          "connection",
+          0.75
+        ],
+        [
+          "ok",
+          3
+        ]
+      ],
+      "waits": [
+        1.0,
+        2.0
+      ],
+      "seconds": 7.5
+    },
+    {
+      "group": "transient",
+      "case": 21,
+      "repeat": 3,
+      "failures": 3,
+      "retries": 2,
+      "ok": false,
+      "attempts": [
+        [
+          "connection",
+          0.75
+        ],
+        [
+          "connection",
+          0.75
+        ],
+        [
+          "connection",
+          0.75
+        ]
+      ],
+      "waits": [
+        1.0,
+        2.0
+      ],
+      "seconds": 5.25
+    },
+    {
+      "group": "transient",
+      "case": 22,
+      "repeat": 3,
+      "failures": 1,
+      "retries": 2,
+      "ok": true,
+      "attempts": [
+        [
+          429,
+          0.75
+        ],
+        [
+          "ok",
+          3
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 4.75
+    },
+    {
+      "group": "transient",
+      "case": 23,
+      "repeat": 3,
+      "failures": 2,
+      "retries": 2,
+      "ok": true,
+      "attempts": [
+        [
+          429,
+          0.75
+        ],
+        [
+          429,
+          0.75
+        ],
+        [
+          "ok",
+          3
+        ]
+      ],
+      "waits": [
+        1.0,
+        2.0
+      ],
+      "seconds": 7.5
+    },
+    {
+      "group": "transient",
+      "case": 24,
+      "repeat": 3,
+      "failures": 3,
+      "retries": 2,
+      "ok": false,
+      "attempts": [
+        [
+          429,
+          0.75
+        ],
+        [
+          429,
+          0.75
+        ],
+        [
+          429,
+          0.75
+        ]
+      ],
+      "waits": [
+        1.0,
+        2.0
+      ],
+      "seconds": 5.25
+    },
+    {
+      "group": "transient",
+      "case": 25,
+      "repeat": 3,
+      "failures": 1,
+      "retries": 2,
+      "ok": true,
+      "attempts": [
+        [
+          503,
+          0.75
+        ],
+        [
+          "ok",
+          3
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 4.75
+    },
+    {
+      "group": "transient",
+      "case": 26,
+      "repeat": 3,
+      "failures": 2,
+      "retries": 2,
+      "ok": true,
+      "attempts": [
+        [
+          503,
+          0.75
+        ],
+        [
+          503,
+          0.75
+        ],
+        [
+          "ok",
+          3
+        ]
+      ],
+      "waits": [
+        1.0,
+        2.0
+      ],
+      "seconds": 7.5
+    },
+    {
+      "group": "transient",
+      "case": 27,
+      "repeat": 3,
+      "failures": 3,
+      "retries": 2,
+      "ok": false,
+      "attempts": [
+        [
+          503,
+          0.75
+        ],
+        [
+          503,
+          0.75
+        ],
+        [
+          503,
+          0.75
+        ]
+      ],
+      "waits": [
+        1.0,
+        2.0
+      ],
+      "seconds": 5.25
+    },
+    {
+      "group": "transient",
+      "case": 28,
+      "repeat": 3,
+      "failures": 1,
+      "retries": 2,
+      "ok": true,
+      "attempts": [
+        [
+          "connection",
+          0.75
+        ],
+        [
+          "ok",
+          3
+        ]
+      ],
+      "waits": [
+        1.0
+      ],
+      "seconds": 4.75
+    },
+    {
+      "group": "transient",
+      "case": 29,
+      "repeat": 3,
+      "failures": 2,
+      "retries": 2,
+      "ok": true,
+      "attempts": [
+        [
+          "connection",
+          0.75
+        ],
+        [
+          "connection",
+          0.75
+        ],
+        [
+          "ok",
+          3
+        ]
+      ],
+      "waits": [
+        1.0,
+        2.0
+      ],
+      "seconds": 7.5
+    },
+    {
+      "group": "transient",
+      "case": 30,
+      "repeat": 3,
+      "failures": 3,
+      "retries": 2,
+      "ok": false,
+      "attempts": [
+        [
+          "connection",
+          0.75
+        ],
+        [
+          "connection",
+          0.75
+        ],
+        [
+          "connection",
+          0.75
+        ]
+      ],
+      "waits": [
+        1.0,
+        2.0
+      ],
+      "seconds": 5.25
+    }
+  ]
+}

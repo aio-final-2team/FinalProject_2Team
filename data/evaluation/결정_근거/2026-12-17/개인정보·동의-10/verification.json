@@ -1,0 +1,9 @@
+{
+  "checked": "2026-12-17",
+  "commit": "ad2958df",
+  "cases": 80,
+  "rows_equal_except_elapsed_us": true,
+  "model_calls": 0,
+  "comparison": "시간을 제외한 행별 반환·저장 결과가 같아요",
+  "backend": "공용 시험 DB"
+}

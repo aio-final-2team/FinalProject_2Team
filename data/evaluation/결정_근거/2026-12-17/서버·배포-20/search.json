@@ -1,0 +1,19 @@
+[
+  {
+    "directory": "Docs",
+    "files": 205,
+    "budget_mentions": [
+      "Docs/Step5/T66_배포_아키텍처.md"
+    ]
+  },
+  {
+    "directory": "infra/team-server",
+    "files": 2,
+    "budget_mentions": []
+  },
+  {
+    "directory": "data/evaluation",
+    "files": 145,
+    "budget_mentions": []
+  }
+]

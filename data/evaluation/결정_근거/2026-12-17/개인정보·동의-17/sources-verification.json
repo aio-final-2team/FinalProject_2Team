@@ -1,0 +1,14 @@
+{
+  "checked": "2026-12-17",
+  "sources": [
+    {
+      "url": "https://www.kidsnote.com/policies/terms-of-use",
+      "final_url": "https://www.kidsnote.com/policies/terms-of-use",
+      "checked": "2026-12-17",
+      "status": 200,
+      "sha256": "c5600c2e895592960d9add236e1625ccf40c94a1821be6c2f9e837debeb27c3d",
+      "bytes": 1362634,
+      "claim": "일반 변경은 7일 전 공지·통지하고 불리한 변경은 최소 30일 전 개별 안내해요."
+    }
+  ]
+}

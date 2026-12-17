@@ -1,0 +1,258 @@
+{
+  "summary": {
+    "parent": [
+      5,
+      2650915
+    ],
+    "last": [
+      0,
+      717554
+    ],
+    "successor": [
+      5,
+      3566166
+    ]
+  },
+  "rows": [
+    {
+      "group": "parent",
+      "case": 0,
+      "entered": false,
+      "status": "PASSWORD_REQUIRED",
+      "elapsed_us": 10681,
+      "remaining": 7
+    },
+    {
+      "group": "parent",
+      "case": 0,
+      "entered": true,
+      "status": "done",
+      "elapsed_us": 5223940,
+      "remaining": 0
+    },
+    {
+      "group": "parent",
+      "case": 1,
+      "entered": false,
+      "status": "PASSWORD_REQUIRED",
+      "elapsed_us": 6719,
+      "remaining": 7
+    },
+    {
+      "group": "parent",
+      "case": 1,
+      "entered": true,
+      "status": "done",
+      "elapsed_us": 5080690,
+      "remaining": 0
+    },
+    {
+      "group": "parent",
+      "case": 2,
+      "entered": false,
+      "status": "PASSWORD_REQUIRED",
+      "elapsed_us": 7568,
+      "remaining": 7
+    },
+    {
+      "group": "parent",
+      "case": 2,
+      "entered": true,
+      "status": "done",
+      "elapsed_us": 719624,
+      "remaining": 0
+    },
+    {
+      "group": "parent",
+      "case": 3,
+      "entered": false,
+      "status": "PASSWORD_REQUIRED",
+      "elapsed_us": 9051,
+      "remaining": 7
+    },
+    {
+      "group": "parent",
+      "case": 3,
+      "entered": true,
+      "status": "done",
+      "elapsed_us": 2650915,
+      "remaining": 0
+    },
+    {
+      "group": "parent",
+      "case": 4,
+      "entered": false,
+      "status": "PASSWORD_REQUIRED",
+      "elapsed_us": 15338,
+      "remaining": 7
+    },
+    {
+      "group": "parent",
+      "case": 4,
+      "entered": true,
+      "status": "done",
+      "elapsed_us": 793000,
+      "remaining": 0
+    },
+    {
+      "group": "last",
+      "case": 0,
+      "entered": false,
+      "status": "PASSWORD_REQUIRED",
+      "elapsed_us": 20898,
+      "remaining": 3
+    },
+    {
+      "group": "last",
+      "case": 0,
+      "entered": true,
+      "status": "LAST_DIRECTOR",
+      "elapsed_us": 717554,
+      "remaining": 3
+    },
+    {
+      "group": "last",
+      "case": 1,
+      "entered": false,
+      "status": "PASSWORD_REQUIRED",
+      "elapsed_us": 3705,
+      "remaining": 3
+    },
+    {
+      "group": "last",
+      "case": 1,
+      "entered": true,
+      "status": "LAST_DIRECTOR",
+      "elapsed_us": 444610,
+      "remaining": 3
+    },
+    {
+      "group": "last",
+      "case": 2,
+      "entered": false,
+      "status": "PASSWORD_REQUIRED",
+      "elapsed_us": 6806,
+      "remaining": 3
+    },
+    {
+      "group": "last",
+      "case": 2,
+      "entered": true,
+      "status": "LAST_DIRECTOR",
+      "elapsed_us": 583836,
+      "remaining": 3
+    },
+    {
+      "group": "last",
+      "case": 3,
+      "entered": false,
+      "status": "PASSWORD_REQUIRED",
+      "elapsed_us": 36323,
+      "remaining": 3
+    },
+    {
+      "group": "last",
+      "case": 3,
+      "entered": true,
+      "status": "LAST_DIRECTOR",
+      "elapsed_us": 979839,
+      "remaining": 3
+    },
+    {
+      "group": "last",
+      "case": 4,
+      "entered": false,
+      "status": "PASSWORD_REQUIRED",
+      "elapsed_us": 11439,
+      "remaining": 3
+    },
+    {
+      "group": "last",
+      "case": 4,
+      "entered": true,
+      "status": "LAST_DIRECTOR",
+      "elapsed_us": 805925,
+      "remaining": 3
+    },
+    {
+      "group": "successor",
+      "case": 0,
+      "entered": false,
+      "status": "PASSWORD_REQUIRED",
+      "elapsed_us": 7840,
+      "remaining": 3
+    },
+    {
+      "group": "successor",
+      "case": 0,
+      "entered": true,
+      "status": "done",
+      "elapsed_us": 831117,
+      "remaining": 0
+    },
+    {
+      "group": "successor",
+      "case": 1,
+      "entered": false,
+      "status": "PASSWORD_REQUIRED",
+      "elapsed_us": 10977,
+      "remaining": 3
+    },
+    {
+      "group": "successor",
+      "case": 1,
+      "entered": true,
+      "status": "done",
+      "elapsed_us": 10198858,
+      "remaining": 0
+    },
+    {
+      "group": "successor",
+      "case": 2,
+      "entered": false,
+      "status": "PASSWORD_REQUIRED",
+      "elapsed_us": 20625,
+      "remaining": 3
+    },
+    {
+      "group": "successor",
+      "case": 2,
+      "entered": true,
+      "status": "done",
+      "elapsed_us": 7090819,
+      "remaining": 0
+    },
+    {
+      "group": "successor",
+      "case": 3,
+      "entered": false,
+      "status": "PASSWORD_REQUIRED",
+      "elapsed_us": 23660,
+      "remaining": 3
+    },
+    {
+      "group": "successor",
+      "case": 3,
+      "entered": true,
+      "status": "done",
+      "elapsed_us": 3414344,
+      "remaining": 0
+    },
+    {
+      "group": "successor",
+      "case": 4,
+      "entered": false,
+      "status": "PASSWORD_REQUIRED",
+      "elapsed_us": 2679,
+      "remaining": 3
+    },
+    {
+      "group": "successor",
+      "case": 4,
+      "entered": true,
+      "status": "done",
+      "elapsed_us": 3566166,
+      "remaining": 0
+    }
+  ]
+}
