@@ -1,7 +1,6 @@
 """이름별 자리표는 모델 호출 안에서만 쓰고 반환값을 검사 전에 복원한다."""
 
 import json
-from uuid import uuid4
 
 from agents.guardrails.sensitive import is_reference_key
 from agents.llm import ModelError
@@ -26,9 +25,15 @@ class NameModel:
     def json(self, system, user):
         from app.core.memory_rules import mask_child_names
 
-        nonce = uuid4().hex
-        tokens = {name: f"⟪아이:{nonce}:{index}⟫" for index, name in
-                  enumerate(sorted({n for n in self.names if n and n not in self.protected}), 1)}
+        data = json.loads(user)
+        original = system + json.dumps(data, ensure_ascii=False)
+        literals = {"⟪" + part.split("⟫", 1)[0] + "⟫" for part in original.split("⟪")[1:] if "⟫" in part}
+        tokens, index = {}, 1
+        for name in sorted({n for n in self.names if n and n not in self.protected}):
+            while f"⟪아이{index}⟫" in original:
+                index += 1
+            tokens[name] = f"⟪아이{index}⟫"
+            index += 1
 
         def mask(value):
             return mask_child_names(value, tokens, replacement=lambda m: tokens[m[0]], protected=self.protected)
@@ -36,10 +41,13 @@ class NameModel:
         def restore(value):
             for name, token in tokens.items():
                 value = value.replace(token, name)
-            # 바뀐 번호·잘린 괄호·남은 식별자는 추측하지 않고 기존 모델 오류 인계로 보낸다.
-            if any(marker in value for marker in ("⟪", "⟫", nonce, "○○")):
+            # 입력에 있던 표시만 허용하고 새로 남은 손상은 기존 모델 오류 인계로 보낸다.
+            unchecked = value
+            for literal in literals:
+                unchecked = unchecked.replace(literal, "")
+            if any(marker in unchecked for marker in ("⟪", "⟫", "○○")):
                 raise ModelError("이름 자리표를 복원하지 못했어요")
             return value
 
-        result = self.model.json(mask(system), json.dumps(_text(json.loads(user), mask), ensure_ascii=False))
+        result = self.model.json(mask(system), json.dumps(_text(data, mask), ensure_ascii=False))
         return _text(result, restore)
