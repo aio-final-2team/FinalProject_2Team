@@ -1,21 +1,17 @@
 """사진별 점검 결과를 한 장으로 묶는다. 검토·보류·사람 보고 저장은 감독이 맡는다."""
 
-from contextlib import nullcontext
-from datetime import datetime, timedelta
-from types import SimpleNamespace
+from datetime import datetime
 from uuid import UUID
 
 from sqlalchemy.engine import Connection
 
 from agents.compare.holds import photo_consent
-from agents.graphs.dispatch import dispatch
 from agents.graphs.role_tools import stopped
 from app.core.request_id import active_trace_id
 from app.core.schedule import KST
 from app.core.users import get_user
-from app.modules.cards import reviews
 from app.modules.orchestration import store
-from app.modules.orchestration.interfaces import CardDraft, Incident, RoleResult, WorkItem, final_check
+from app.modules.orchestration.interfaces import CardDraft, Incident, RoleResult, WorkItem
 from app.modules.orchestration.scope import build_scope
 
 
@@ -78,14 +74,12 @@ def enqueue(conn, photo, actor_id, version=1):
 def finish(conn, photo, actor_id, version=1):
     if store.started_design(conn, "photo", photo["id"]) != "a":
         return
-    from app.modules.photos import ports
+    from app.modules.orchestration import entry
 
     incident, key = enqueue(conn, photo, actor_id, version)
-    until = datetime.now(KST) + timedelta(minutes=5)
+    until = datetime.now(KST) + entry.INTERVAL
     claim = store.claim(conn, incident.org_id, key, until)
     if claim:
         # 아이별 검토는 서버가 선택한 원본을 한 사건으로 전달한다.
-        owners = SimpleNamespace(transaction=lambda: nullcontext(conn), store=store, cards=reviews,
-                                 photos=ports.PhotoTools(), final_check=final_check)
-        dispatch(incident, owners, claim, lease_until=until, parallel=False,
-                 inputs={"photo_ids": photo.get("photo_ids", (incident.source_id,))})
+        entry.run_claimed_review(conn, incident, claim, lease_until=until,
+                                 inputs={"photo_ids": photo.get("photo_ids", (incident.source_id,))})
