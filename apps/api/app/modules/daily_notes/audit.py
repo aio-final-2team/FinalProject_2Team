@@ -160,9 +160,14 @@ def document(conn, user, document_id, child_id):
         raise
 
 
+def _uses_photo_model(provider):
+    """사진 전송과 AI 제안 시간은 모델을 쓰는 공급자에서만 측정한다."""
+    return provider == "openai"
+
+
 @best_effort
 def transfer(rows, allowed):
-    if os.getenv("PHOTO_ACTIVITY_PROVIDER") != "openai":
+    if not _uses_photo_model(os.getenv("PHOTO_ACTIVITY_PROVIDER")):
         return
     for row in rows:
         state = ("undetected" if not row["face_count"] else "unconfirmed" if
@@ -204,5 +209,7 @@ def suggest(user, classroom_id, body, photos, records, names):
     start = monotonic()
     with ai_runs.ai_run("photo_activity", "suggest", org_id=user.org_id, target_type="classroom", target_id=classroom_id):
         result, provider = note_activities.suggest(body, photos, records, names)
+    if not _uses_photo_model(provider):
+        return result, provider, {}
     # shortcut: 직접 작성은 웹의 선택 신호를 받기 전까지 미관측으로 둔다.
     return result, provider, dict(elapsed_ms=round((monotonic() - start) * 1000), manual_switch=None)
