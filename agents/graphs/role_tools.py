@@ -139,6 +139,7 @@ def _asked_date(quote, day, today, received, *, forecast=False):
 def _personal_refs(ports, conn, event, name, day):
     """회신 작성기는 날짜와 참조로 다시 조회해 현재 유효한 자료만 인용한다."""
     from agents.graphs.answer import PERSONAL
+    from app.modules.requests.ports import latest_parent_version
 
     org, s = event.org_id, event.scope
     if (event.source_kind != "request" or event.request_type not in ("inquiry", "consultation")
@@ -150,7 +151,7 @@ def _personal_refs(ports, conn, event, name, day):
             event.request_type, s.guardian_id, s.child_id, s.classroom_id):
         raise PermissionError("문의와 개인 근거 조회 대상이 달라요")
     messages = ports.requests.messages(conn, org, event.source_id)
-    if not messages or messages[-1]["id"] != event.input_version or messages[-1]["sender_role"] != "parent":
+    if latest_parent_version(messages) != event.input_version:
         return []
     owner = ports.requests if name == "care" else ports.notes
     source = {"care": "care_request", "daily_notes": "daily_note", "child_records": "daily_record"}[name]
