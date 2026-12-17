@@ -22,6 +22,7 @@ from uuid import uuid5
 from sqlalchemy import text
 
 from app.core import config, scope
+from app.core.calendar import affects_calendar
 from app.core.db import transaction
 from app.core.document_text import extract_text
 from app.core.errors import ApiError
@@ -29,6 +30,7 @@ from app.core.request_id import active_trace_id
 from app.core.schedule import KST
 from agents.guardrails.injection import suspicious_chunk
 
+from .calendar import sync_reminders
 from .conflicts import find_conflicts
 from .parsing import Chunk, DocumentFormatError, DocumentMeta, ParsedDocument, parse_document, split_chunks
 
@@ -130,7 +132,7 @@ def upload(user, filename, data, doc_type, visibility, classroom_ids, effective_
                     WHERE id=:id AND org_id=:org AND ingest_status='failed' RETURNING id
                 """), {"title": filename, "id": existing, "org": user.org_id}) is not None
     if created:
-        run_ingest(existing, data, replaces_document_id)
+        run_ingest(existing, data, replaces_document_id, prior_type=old["doc_type"] if old else None)
     with transaction() as connection:
         row = _row(connection, user.org_id, existing)
     return row, created
@@ -195,14 +197,20 @@ def _enqueue_checks(connection, row, version):
                                           active_trace_id.get() or str(incident_id)))
 
 
-def run_ingest(document_id, data: bytes, replaces):
+def run_ingest(document_id, data: bytes, replaces, *, prior_type=None):
     """조각·충돌을 한 트랜잭션에 저장한다. 실패하면 failed + 이력(tool_failed)."""
     try:
         with transaction() as connection:
             row = connection.execute(text(_ROW.replace("WHERE d.id=:id AND d.org_id=:org", "WHERE d.id=:id")),
                                      {"id": document_id}).mappings().one()
             parsed = _parsed_from_upload(row, data)
-            conflicts = [c.to_dict() for c in find_conflicts(parsed, _others(connection, row, replaces))]
+            refresh = affects_calendar(prior_type, row["doc_type"])
+            if refresh:
+                # 같은 원의 교체를 직렬화하고 잠금 뒤에 활성 자료를 다시 읽는다.
+                connection.execute(text("SELECT pg_advisory_xact_lock(hashtextextended(:key,0))"),
+                                   dict(key=f"calendar:{row['org_id']}"))
+            others = _others(connection, row, replaces)
+            conflicts = [c.to_dict() for c in find_conflicts(parsed, others)]
             suspicious_indexes = [chunk.index for chunk in parsed.chunks if suspicious_chunk(chunk.content)]
             for chunk in parsed.chunks:
                 connection.execute(text("""
@@ -216,8 +224,12 @@ def run_ingest(document_id, data: bytes, replaces):
                 UPDATE documents SET ingest_status='succeeded', status=:status, supersedes_id=:sup WHERE id=:id
             """), {"status": status, "sup": supersedes, "id": document_id})
             if supersedes is not None:
-                connection.execute(text("UPDATE documents SET status='superseded' WHERE id=:id AND org_id=:org"),
-                                   {"id": supersedes, "org": row["org_id"]})
+                connection.execute(text("""
+                    UPDATE documents SET status='superseded' WHERE id=:id AND org_id=:org
+                      AND (NOT :refresh OR status='active') RETURNING id
+                """), {"id": supersedes, "org": row["org_id"], "refresh": refresh}).scalar_one()
+            if status == "active" and refresh:
+                sync_reminders(connection, row["org_id"], [*others, parsed])
             version = connection.scalar(text("""
                 INSERT INTO events (org_id, actor_type, action, detail)
                 VALUES (:org, 'system', 'checked', CAST(:detail AS jsonb)) RETURNING id
@@ -225,7 +237,7 @@ def run_ingest(document_id, data: bytes, replaces):
                 {"document_id": str(document_id), "chunk_count": len(parsed.chunks), "conflicts": conflicts,
                  "suspicious_chunk_indexes": suspicious_indexes},
                 ensure_ascii=False)})
-            if status == "active" and config.settings.agent_design == "a" and row["doc_type"] in ("notice", "schedule"):
+            if status == "active" and config.settings.agent_design == "a" and affects_calendar(row["doc_type"]):
                 _enqueue_checks(connection, row, version)
     except Exception as error:  # noqa: BLE001 - 어떤 실패든 화면에 failed로 보이게 한다
         message = str(error) if isinstance(error, DocumentFormatError) else "자료를 읽지 못했어요."

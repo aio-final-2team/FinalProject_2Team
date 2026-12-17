@@ -4,6 +4,7 @@ from hashlib import sha256
 from datetime import timedelta
 from uuid import uuid4
 
+from app.core.calendar import affects_calendar
 from app.core.errors import ApiError
 from app.core.document_text import extract_text
 from app.modules.documents.parsing import DocumentFormatError
@@ -98,6 +99,9 @@ def upload(user, filename, data, doc_type, visibility, classroom_ids, effective_
                             code="UPSTREAM_UNAVAILABLE", message=message)
         else:
             add_chunks(doc, content)
+            if affects_calendar(doc_type, old.doc_type if old else None):
+                from app.mock.calendar import sync_reminders
+                sync_reminders(user.org_id)
         return doc, True
 
 
