@@ -113,10 +113,13 @@ def test_0013_escalated_reply_view_roundtrip_preserves_rows(db_client, seeded_db
 
     def snapshot():
         with seeded_db.connect() as connection:
-            # 0012보다 뒤에 생긴 칸: source_note_id(0019)는 비어 있고, intent(0022)는 내리면 지워져 비교에서 빼요.
+            # 0019의 빈 FK는 복원하고, 0022의 intent와 0040에서 교체한 빈 위험 칸은 비교에서 빼요.
+            # 0041의 검색 기록과 0046의 알림 보류 사건은 내릴 때 지워요. 0013의 업무 행 보존과 별도로 다루는 사건이에요.
             return {table: [{**({"source_note_id": None} if table == "requests" else {}),
-                             **{k: v for k, v in row.items() if k != "intent"}}
-                            for row in connection.execute(text(f"SELECT * FROM {table} ORDER BY id")).mappings()]
+                             **{k: v for k, v in row.items() if k not in ("intent", "risk_confidence", "risk_reason")}}
+                            for row in connection.execute(text(f"SELECT * FROM {table}" +
+                                (" WHERE action NOT IN ('saved_answer_selected', 'notification_deferred')" if table == "events" else "") +
+                                " ORDER BY id")).mappings()]
                     for table in ("requests", "cards", "approvals", "events", "notifications")}
 
     def buckets():
@@ -125,6 +128,8 @@ def test_0013_escalated_reply_view_roundtrip_preserves_rows(db_client, seeded_db
                                            {"id": rid}).all())
 
     before = snapshot()
+    with seeded_db.connect() as connection:
+        assert not connection.scalar(text("SELECT count(*) FROM requests WHERE risk_reason IS NOT NULL"))
     old_bucket = "uncertain" if risk == "uncertain" else "needs_review"
     expected = {UUID(cid): "in_progress", UUID(report_id): old_bucket}
     assert buckets() == expected
