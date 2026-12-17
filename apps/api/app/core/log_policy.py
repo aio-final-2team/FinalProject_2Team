@@ -122,9 +122,12 @@ def purge_expired():
     from app.core.db import transaction
 
     settings = config.settings
+    age = "created_at <= now()-make_interval(days=>:days)"
     with transaction() as conn:
-        for table, days in (("ai_eval_scores", settings.ai_run_retention_days),
-                            ("ai_runs", settings.ai_run_retention_days),
-                            ("access_logs", settings.access_log_retention_days)):
-            expire_rows(conn, table, table, "created_at <= now()-make_interval(days=>:days)",
-                        {"days": days}, f"DELETE FROM {table}")
+        # 사람이 붙인 검수 라벨은 품질 비교의 기준이라 AI 호출 기록보다 오래, 접근 기록 기간만큼 둔다.
+        for kind, table, days, where in (
+                ("ai_eval_scores", "ai_eval_scores", settings.ai_run_retention_days, f"human_label IS NULL AND {age}"),
+                ("ai_eval_labels", "ai_eval_scores", settings.access_log_retention_days, f"human_label IS NOT NULL AND {age}"),
+                ("ai_runs", "ai_runs", settings.ai_run_retention_days, age),
+                ("access_logs", "access_logs", settings.access_log_retention_days, age)):
+            expire_rows(conn, kind, table, where, {"days": days}, f"DELETE FROM {table}")
