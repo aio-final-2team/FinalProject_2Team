@@ -5,10 +5,10 @@ from importlib import import_module
 from alembic import op
 
 revision = "0046"
-down_revision = "0039"
+down_revision = "0040"
 branch_labels = depends_on = None
 
-previous = import_module("apps.api.migrations.versions.0039_service_logs")
+previous = import_module("apps.api.migrations.versions.0040_request_audit")
 replace_actions = import_module("apps.api.migrations.versions.0033_note_activities").replace_actions
 NEW_ACTIONS = "'consultation_note_uploaded','consultation_note_edited','consultation_note_confirmed','notification_deferred'"
 ACTIONS = f"{previous.ACTIONS},{NEW_ACTIONS}"

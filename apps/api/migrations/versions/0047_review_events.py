@@ -5,12 +5,11 @@ from importlib import import_module
 from alembic import op
 
 revision = "0047"
-down_revision = "0039"
+down_revision = "0046"
 branch_labels = depends_on = None
-prior = import_module("apps.api.migrations.versions.0039_service_logs")
-fallback = import_module("apps.api.migrations.versions.0035_child_withdrawn_at")
+prior = import_module("apps.api.migrations.versions.0046_consultation_audit")
 actions = import_module("apps.api.migrations.versions.0033_note_activities")
-PREVIOUS_ACTIONS = getattr(prior, "ACTIONS", f"{fallback.PREVIOUS_ACTIONS},'{fallback.NEW_ACTION}'")
+PREVIOUS_ACTIONS = prior.ACTIONS
 NEW_ACTIONS = "'dispatch_recovered','review_redrafted'"
 ACTIONS = f"{PREVIOUS_ACTIONS},{NEW_ACTIONS}"
 

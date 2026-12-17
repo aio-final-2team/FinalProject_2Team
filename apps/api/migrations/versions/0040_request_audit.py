@@ -1,10 +1,14 @@
 """감독 판단 사유의 길이와 해시만 요청과 함께 보관한다."""
 
+from importlib import import_module
+
 from alembic import op
 
 revision = "0040"
 down_revision = "0039"
 branch_labels = depends_on = None
+previous = import_module("apps.api.migrations.versions.0039_service_logs")
+ACTIONS = previous.ACTIONS
 
 
 def upgrade():
