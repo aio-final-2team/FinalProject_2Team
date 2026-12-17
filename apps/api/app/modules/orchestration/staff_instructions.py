@@ -208,6 +208,21 @@ def _run(owners, event, data, draft):
     return owners.final_check(event, tuple(stopped(result, stop) for result in results))
 
 
+def _summary_retry(conn, event):
+    retry = conn.execute(text("""
+        SELECT d.id,d.attempt,h.id AS hold_id FROM agent_dispatch d JOIN agent_holds h
+          ON (h.org_id,h.dispatch_id)=(d.org_id,d.id)
+        WHERE d.org_id=:org AND d.incident_id=:id AND d.work_type='consult_summary'
+          AND d.status='held' AND h.code='H2' AND h.released_at IS NULL
+    """), dict(org=event.org_id, id=event.incident_id)).mappings().one_or_none()
+    if retry:
+        try:
+            preparation.text_summary(conn, event.org_id, event.scope, event.source_id)
+        except PermissionError:
+            return retry
+    return None
+
+
 def submit(user, data):
     org, key = user.org_id, data.source_id(user)
     with transaction() as conn:
@@ -218,17 +233,25 @@ def submit(user, data):
         existing = store.started_design(conn, kind, key) == "a"
         if existing and kind != "consult_summary":
             return key
+        retry = _summary_retry(conn, event) if existing else None
     owners, draft = entry.owner_ports(), {}
-    results = () if existing else _run(owners, event, data, draft)
+    results = _run(owners, event, data, draft) if not existing or retry else ()
     with transaction() as conn:
         if _scope(conn, user, data) != scope:
             raise ApiError(404, "NOT_FOUND")
         end = datetime.now(KST) + entry.INTERVAL
         root = None if existing else store.claim(conn, org, store.enqueue(conn, org, event), end)
-        if root:
-            ids = store.register_items(conn, org, root, tuple(r.item for r in results))
+        if root or retry:
+            ids = store.register_items(conn, org, root, tuple(r.item for r in results)) if root else [retry["id"]]
             owners = replace(owners, transaction=lambda: nullcontext(conn))
             for dispatch_id, result in zip(ids, results, strict=True):
+                if retry:
+                    current = store.get_dispatch(conn, org, dispatch_id, lock=True)
+                    # 잠금 밖에서 실행한 늦은 결과가 먼저 복구된 초안을 덮지 않는다.
+                    if (current["attempt"] != retry["attempt"] or _summary_retry(conn, event) != retry
+                            or (result.item.seq, result.item.work_type) != (current["seq"], current["work_type"])
+                            or not store.reopen_dispatch(conn, org, dispatch_id)):
+                        continue
                 claim = store.claim(conn, org, dispatch_id, end)
                 if result.item.work_type == "consult_summary":
                     if any(h.code == "H2" for h in result.holds):
@@ -238,6 +261,8 @@ def submit(user, data):
                         raise ApiError(503, "UPSTREAM_UNAVAILABLE")
                     preparation.save_text(conn, event, dispatch_id, draft)
                 _save(owners, event, claim, _verified(conn, scope, result), {})
+                if retry:
+                    store.release_hold(conn, org, retry["hold_id"], scope.actor_id)
         failed = kind == "consult_summary" and conn.scalar(text("""
             SELECT 1 FROM agent_dispatch d JOIN agent_holds h ON h.dispatch_id=d.id
             WHERE d.org_id=:org AND d.incident_id=:id AND h.code='H2' AND h.released_at IS NULL

@@ -29,11 +29,18 @@ def visible(user, rooms, row):
 
 
 def _current_target(conn, row):
+    staff_child = row["source_kind"] == "staff_instruction" and row["child_id"]
     recording_report = row["work_type"] == "consult_summary" and row["kind"] == "director_report"
-    if not recording_report and (row["work_type"] != "consult_prep" or not row["child_id"]):
+    if not staff_child and not recording_report and (row["work_type"] != "consult_prep" or not row["child_id"]):
         return True
     try:
         source_id = UUID(row["source_id"])
+        if staff_child:
+            from app.modules.orchestration.staff_instructions import preparation_scope
+
+            current = preparation_scope(conn, row["org_id"], source_id, row["work_type"])
+            return (current.classroom_id, current.child_id) == (row["classroom_id"], row["child_id"]) and (
+                row["kind"] == "director_report" or current.teacher_id == row["assignee_id"])
         if recording_report:
             booking_id = conn.scalar(text("""
                 SELECT booking_id FROM consultation_notes WHERE org_id=:org AND id=:note AND created_by=:teacher
