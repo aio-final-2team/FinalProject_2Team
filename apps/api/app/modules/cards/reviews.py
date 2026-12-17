@@ -77,7 +77,8 @@ def reserve(conn, org_id, dispatch_id, draft):
     child = draft.child_id or item["child_id"]
     _references(conn, item, draft, child)
     assignee = item["teacher_id"]
-    question = req and draft.kind == "needs_info" and item["work_type"] == req["type"] == "consultation"
+    question = req and item["work_type"] == req["type"] == "consultation" and (
+        draft.kind == "needs_info" or (draft.kind == "consult_slots" and draft.purpose == "manual"))
     if question:
         assignee = req["assignee_id"]
     elif draft.kind == "director_report" and item["work_type"] not in ("consult_prep", "consult_summary"):
@@ -98,7 +99,7 @@ def reserve(conn, org_id, dispatch_id, draft):
     if question and draft.purpose == "manual":
         from app.modules.requests import commands as intake
 
-        # 검토를 확보하는 동안 끝난 교체까지 반영한다. link가 카드와 같은 담당·상태로 검토를 확정한다.
+        # 수동 확인·추가 질문은 현재 담임에게 보낸다. link가 카드와 같은 담당·상태로 검토를 확정한다.
         assignee = intake.homeroom_teacher(conn, req, lock=True)
         if assignee != req["assignee_id"]:
             intake.assign(conn, org_id, req["id"], assignee)
