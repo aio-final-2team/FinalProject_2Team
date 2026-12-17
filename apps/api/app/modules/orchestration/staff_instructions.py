@@ -209,13 +209,18 @@ def _run(owners, event, data, draft):
 
 
 def _summary_retry(conn, event):
-    return conn.execute(text("""
+    retry = conn.execute(text("""
         SELECT d.id,d.attempt,h.id AS hold_id FROM agent_dispatch d JOIN agent_holds h
           ON (h.org_id,h.dispatch_id)=(d.org_id,d.id)
         WHERE d.org_id=:org AND d.incident_id=:id AND d.work_type='consult_summary'
           AND d.status='held' AND h.code='H2' AND h.released_at IS NULL
-          AND NOT EXISTS (SELECT FROM consultation_notes WHERE org_id=d.org_id AND id=:source)
-    """), dict(org=event.org_id, id=event.incident_id, source=event.source_id)).mappings().one_or_none()
+    """), dict(org=event.org_id, id=event.incident_id)).mappings().one_or_none()
+    if retry:
+        try:
+            preparation.text_summary(conn, event.org_id, event.scope, event.source_id)
+        except PermissionError:
+            return retry
+    return None
 
 
 def submit(user, data):
