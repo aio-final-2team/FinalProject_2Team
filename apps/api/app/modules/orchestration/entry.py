@@ -144,8 +144,16 @@ def _scope_notice(conn, req, result, notices):
             log.warning("H7 안내 분류를 확인할 수 없어요")
             return
         kind, = hold.evidence
+        # 호출자가 잡은 접수 잠금 안에서 요청·종류별 안내와 이력을 함께 커밋한다.
+        if conn.scalar(text("""
+            SELECT 1 FROM events WHERE org_id=:org AND request_id=:rid AND action='checked'
+              AND detail->>'scope_notice_kind'=:kind LIMIT 1
+        """), dict(org=req["org_id"], rid=req["id"], kind=kind)):
+            return
         body = (notices or {}).get(kind, OUT_OF_SCOPE_MESSAGES[kind])
-        commands.append_scope_notice(conn, req["org_id"], req["id"], body)
+        mid = commands.append_scope_notice(conn, req["org_id"], req["id"], body)
+        record(conn, req, "checked", actor_type="agent", agent_name="supervisor",
+               scope_notice_kind=kind, message_id=mid)
         return
 
 
