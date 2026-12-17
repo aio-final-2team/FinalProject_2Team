@@ -56,6 +56,8 @@ def actions(user, row):
         return ["recheck"] if user.role == "director" else []
     if row["assignee_id"] and row["assignee_id"] != user.id:
         return []
+    if row["source_kind"] == "daily_note_revision":
+        return [] if row["confirmed"] else ["confirm"]
     result = ["recheck"] if row["confirmed"] else ["confirm", "recheck"]
     if (user.role == "teacher" and not row["holds"] and not row["card_id"] and not row["followup_request_id"]
             and row["kind"] != "director_report" and {row["request_type"], row["work_type"]} == {"inquiry", "consultation"}):

@@ -134,7 +134,8 @@ def _payload(connection, entry):
                                         "result_line": care["result_line"], "care": care}
                                        for r in requests if r["child_id"] == c["id"]
                                        for care in (from_history(r["care_history"], r["type"], r["care_detail"])
-                                                    if target else care_view(connection, r),)]} for c in children],
+                                                    if target else care_view(connection, r),)]} for c in children
+                         if not target or not target.child_id or target.child_id == c["id"]],
             "menu": dict(menu) if menu is not None else None}
     if target:
         if payload["activity_items"]:
