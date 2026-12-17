@@ -51,18 +51,29 @@ class User:
 
 def _user(row):
     row = read_row(row, "users")
-    return User(**{name: row[name] for name in User.__dataclass_fields__}) if row else None
+    return User(**{name: (row.get(name) if name in ("login_id", "password_hash") else row[name]) for name in User.__dataclass_fields__}) if row else None
+
+
+MEMBER_COLUMNS = "id,org_id,role,display_name,token_version,is_active,account_id"
+
+
+def get_member(user_id: UUID) -> User | None:
+    """명부·권한용 조회는 로그인 ID와 비밀번호 해시를 읽지 않아요."""
+    with _transaction() as connection:
+        return _user(connection.execute(text(f"SELECT {MEMBER_COLUMNS} FROM users WHERE id=:id"),
+                                        {"id": user_id}).mappings().one_or_none())
 
 
 def get_user(user_id: UUID) -> User | None:
+    """인증 자격 정보가 필요한 호출만 쓰는 조회예요."""
     with _transaction() as connection:
-        return _user(connection.execute(text("SELECT * FROM users WHERE id=:id"),
+        return _user(connection.execute(text(f"SELECT {MEMBER_COLUMNS},login_id,password_hash FROM users WHERE id=:id"),
                                         {"id": user_id}).mappings().one_or_none())
 
 
 def authenticate(login_id: str, password: str) -> User | None:
     with _transaction() as connection:
-        user = _user(connection.execute(text("SELECT * FROM users WHERE login_id=:login_id"),
+        user = _user(connection.execute(text(f"SELECT {MEMBER_COLUMNS},login_id,password_hash FROM users WHERE login_id=:login_id"),
                                         {"login_id": login_id}).mappings().one_or_none())
     active = user is not None and user.is_active and user.password_hash is not None
     if not password_matches(user.password_hash if active else None, password):

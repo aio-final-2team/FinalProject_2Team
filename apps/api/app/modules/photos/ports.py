@@ -112,7 +112,7 @@ def _save(conn, photo, children, consented, score, faces):
 
 
 def _check_scope(conn, org_id, scope):
-    actor = users.get_user(scope.actor_id)
+    actor = users.get_member(scope.actor_id)
     if scope.org_id != org_id or scope.guardian_id or not actor or actor.role not in ("teacher", "director"):
         raise PermissionError("같은 원 교직원 전용")
     build_scope(conn, org_id, actor, classroom_id=scope.classroom_id, child_id=scope.child_id)

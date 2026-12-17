@@ -30,7 +30,7 @@ __all__ = ["care", "get_request", "group_inquiries", "messages", "create_request
 
 
 def _user(org_id, user_id, *roles):
-    user = users.get_user(user_id)
+    user = users.get_member(user_id)
     if not user or not user.is_active or user.org_id != org_id or user.role not in roles:
         raise ApiError(403, "FORBIDDEN_ROLE")
     return user
@@ -69,7 +69,7 @@ def _enqueue(conn, req, message_id, trace_id, teacher_id):
     org = req["org_id"]
     parent = _user(org, req["requester_id"], "parent")
     target = build_scope(conn, org, parent, classroom_id=req["classroom_id"], child_id=req["child_id"],
-                         request_id=req["id"], teacher=users.get_user(teacher_id) if teacher_id else None)
+                         request_id=req["id"], teacher=users.get_member(teacher_id) if teacher_id else None)
     store.enqueue(conn, org, Incident(org, req["id"], "request", req["id"], message_id, req["type"],
                                      target, trace_id or str(uuid4())))
 

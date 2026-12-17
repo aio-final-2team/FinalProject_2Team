@@ -62,13 +62,15 @@ def signup_accounts(connection, org_id):
 
 
 def remove_signup_orphans(connection, account_ids):
+    from db.seeds.pii import phone_lookup, phone_value
     for account_id in account_ids:
         phone = connection.scalar(text("""DELETE FROM accounts a WHERE id=:id
             AND NOT EXISTS(SELECT 1 FROM users WHERE account_id=a.id)
             AND NOT EXISTS(SELECT 1 FROM join_requests WHERE account_id=a.id)
             AND NOT EXISTS(SELECT 1 FROM invites WHERE used_by_account=a.id) RETURNING phone"""), {"id": account_id})
         if phone:
-            connection.execute(text("DELETE FROM phone_verifications WHERE phone=:phone"), {"phone": phone})
+            column, value = phone_lookup(connection, phone_value(connection, phone), "phone_verifications")
+            connection.execute(text(f"DELETE FROM phone_verifications WHERE {column}=:phone"), {"phone": value})
 
 
 def template(connection):

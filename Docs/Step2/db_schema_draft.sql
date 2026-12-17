@@ -1,6 +1,6 @@
--- 유치온 DB 스키마 초안 (T09) · 문서 버전 v0.46 (0047 기록·감사 사슬과 얼굴 등록 0049·이름 생일 암호화 0050 반영)
+-- 유치온 DB 스키마 초안 (T09) · 문서 버전 v0.47 (0047 기록·감사 사슬과 얼굴 등록 0049·이름 생일 암호화 0050 반영)
 -- 설계서: Docs/Step2/DB_스키마_설계서.md
--- 이 파일은 최종 설계 모양이에요. 실제 적용은 apps/api/migrations의 0001~0038 → 0044 → 0039 → 0040 → 0041 → 0046 → 0047 → 0049 → 0050을 차례로 적용해요.
+-- 이 파일은 최종 설계 모양이에요. 실제 적용은 apps/api/migrations의 0001~0038 → 0044 → 0039 → 0040 → 0041 → 0046 → 0047 → 0049 → 0050 → 0051을 차례로 적용해요.
 -- 대상: PostgreSQL 16 + pgvector 0.8 (compose.yaml의 pgvector/pgvector:pg16). Supabase는 쓰지 않는다(설계서 5.1)
 -- 기관 경계: 기관에 속한 표끼리는 (id, org_id) 짝으로 참조한다. 동네 글의 반응은 글 ID와 반응한 사람의 원을 따로 잇는다
 
@@ -1441,3 +1441,30 @@ CREATE FUNCTION forget_unlinked_face_enrollment() RETURNS trigger LANGUAGE plpgs
         END $$;
 CREATE TRIGGER face_enrollment_guardian_unlinked AFTER DELETE ON child_guardians
     FOR EACH ROW EXECUTE FUNCTION forget_unlinked_face_enrollment();
+
+-- 0051: 연락처 원문 대신 컬럼별 검색값으로 조회·중복을 확인해요.
+ALTER TABLE accounts DROP CONSTRAINT accounts_phone_check;
+ALTER TABLE phone_verifications DROP CONSTRAINT phone_verifications_phone_check;
+ALTER TABLE invites DROP CONSTRAINT invites_phone_check;
+ALTER TABLE accounts DROP CONSTRAINT accounts_phone_key;
+ALTER TABLE accounts DROP CONSTRAINT accounts_kakao_id_key;
+ALTER TABLE accounts ADD COLUMN phone_index text;
+ALTER TABLE accounts ADD COLUMN kakao_id_index text;
+ALTER TABLE phone_verifications ADD COLUMN phone_index text;
+ALTER TABLE invites ADD COLUMN phone_index text;
+ALTER TABLE accounts ADD CONSTRAINT accounts_phone_check CHECK (phone IS NULL OR phone ~ '^enc:v1:[^:]+:.+$');
+ALTER TABLE accounts ADD CONSTRAINT accounts_phone_index_check CHECK ((phone IS NULL) = (phone_index IS NULL) AND (phone_index IS NULL OR phone_index ~ '^[0-9a-f]{64}$'));
+ALTER TABLE accounts ADD CONSTRAINT accounts_kakao_id_check CHECK (kakao_id IS NULL OR kakao_id ~ '^enc:v1:[^:]+:.+$');
+ALTER TABLE accounts ADD CONSTRAINT accounts_kakao_id_index_check CHECK ((kakao_id IS NULL) = (kakao_id_index IS NULL) AND (kakao_id_index IS NULL OR kakao_id_index ~ '^[0-9a-f]{64}$'));
+ALTER TABLE phone_verifications ADD CONSTRAINT phone_verifications_phone_check CHECK (phone IS NULL OR phone ~ '^enc:v1:[^:]+:.+$');
+ALTER TABLE phone_verifications ADD CONSTRAINT phone_verifications_phone_index_check CHECK ((phone IS NULL) = (phone_index IS NULL) AND (phone_index IS NULL OR phone_index ~ '^[0-9a-f]{64}$'));
+ALTER TABLE phone_verifications ALTER COLUMN phone_index SET NOT NULL;
+ALTER TABLE invites ADD CONSTRAINT invites_phone_check CHECK (phone IS NULL OR phone ~ '^enc:v1:[^:]+:.+$');
+ALTER TABLE invites ADD CONSTRAINT invites_phone_index_check CHECK ((phone IS NULL) = (phone_index IS NULL) AND (phone_index IS NULL OR phone_index ~ '^[0-9a-f]{64}$'));
+ALTER TABLE invites ALTER COLUMN phone_index SET NOT NULL;
+ALTER TABLE accounts ADD CONSTRAINT accounts_phone_key UNIQUE (phone_index);
+ALTER TABLE accounts ADD CONSTRAINT accounts_kakao_id_key UNIQUE (kakao_id_index);
+DROP INDEX phone_verifications_phone_time_idx;
+CREATE INDEX phone_verifications_phone_time_idx ON phone_verifications(phone_index,created_at DESC);
+DROP INDEX invites_phone_time_idx;
+CREATE INDEX invites_phone_time_idx ON invites(phone_index,created_at DESC);

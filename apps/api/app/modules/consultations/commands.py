@@ -137,7 +137,7 @@ def repropose_slots(conn, org_id, card_id, slots):
 
 def choose_slots(conn: Connection, org_id: UUID, card_id: UUID, slot_ids: list[int], actor_id: UUID) -> None:
     req, card = _locked(conn, org_id, card_id)
-    actor = users._user(conn.execute(text("SELECT * FROM users WHERE org_id=:org AND id=:actor AND is_active"),
+    actor = users._user(conn.execute(text(f"SELECT {users.MEMBER_COLUMNS} FROM users WHERE org_id=:org AND id=:actor AND is_active"),
                                      {"org": org_id, "actor": actor_id}).mappings().one_or_none())
     if (not actor or actor.role != "parent" or req["requester_id"] != actor_id
             or not scope._guardian(conn, actor, req["child_id"])):

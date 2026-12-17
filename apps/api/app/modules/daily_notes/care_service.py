@@ -48,7 +48,7 @@ def _snapshot(conn, incident, item, *, lock=False):
         raise PermissionError("배정과 돌봄 요청의 대상이 달라요")
     if req["status"] not in ("received", "assigned"):
         return None
-    parent = users.get_user(scope.guardian_id)
+    parent = users.get_member(scope.guardian_id)
     if not parent or parent.role != "parent":
         raise PermissionError("보호자 계정을 확인할 수 없어요")
     build_scope(conn, org, parent, classroom_id=scope.classroom_id, child_id=scope.child_id)

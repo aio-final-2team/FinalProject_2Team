@@ -30,7 +30,7 @@ def directory(q: Annotated[NulFreeString, Query(max_length=100)] = "",
 @router.post("/signup/director", status_code=201, response_model=LoginOut, responses=errors(401, 404, 409, 422, 503))
 def director(body: DirectorIn, account: CurrentAccount = Depends(signup_account)):
     user_id = backend.onboarding.open_director(account, body)
-    return account_login(backend.accounts.get_account(account.id), user_id)
+    return account_login(backend.accounts.get_profile(account.id), user_id)
 
 
 @router.post("/classrooms", status_code=201, response_model=ClassroomResponse, responses=errors(401, 403, 409, 422))

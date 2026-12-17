@@ -4,11 +4,11 @@
 | --- | --- |
 | 작업 | T09 데이터베이스 스키마 설계서 (#166) |
 | 작성 · 검토 | 태웅 · 영민 |
-| 판 | v0.46 · 2026-12-20 (판마다 바뀐 내용은 맨 끝 변경 이력에 있다) |
+| 판 | v0.47 · 2026-12-20 (판마다 바뀐 내용은 맨 끝 변경 이력에 있다) |
 | 2차 검토 링크 | `develop` 브랜치의 [DB 스키마 설계서](https://github.com/aio-final-2team/FinalProject_2Team/blob/develop/Docs/Step2/DB_스키마_설계서.md) |
 | 시연 코드 기준 커밋 | 레포 [README](../../README.md#2차-검토-문서)의 '시연 코드 기준 커밋' 한 줄을 본다(11/24 밤 기준 develop `641591f`, 흐름 고치기 #338까지 팀 서버에 배포). 팀 서버를 다시 배포하면 README 그 한 줄만 고친다 |
 | 대상 DB | PostgreSQL 16 + pgvector 0.8 (`compose.yaml`의 `pgvector/pgvector:pg16`). Supabase를 쓰지 않는 이유는 5.1에 있다 |
-| DDL | 최종 모양은 [`db_schema_draft.sql`](db_schema_draft.sql)에 있고, 실제 DB에는 `apps/api/migrations`의 0001~0038 → 0044 → 0039 → 0040 → 0041 → 0046 → 0047 → 0049 → 0050을 차례로 적용해요(0034는 표를 바꾸지 않고 자료만 지운다). T56은 0023 상담 방식·0024 상담 기록이고, T60은 0025 동네 공개·0026 성장 영상·0027 좋아요와 댓글이고 T50은 0028 사진 정리·얼굴 확인이고 T59는 0029 반 모임·0030 읽음·0031 통학버스이며 회원가입·계정은 0032, 알림장 활동 묶음은 0033, 퇴소 시각과 원 기록 삭제 이력은 0035, A 배정·보류는 0036, A 검토·행사 점검은 0037, 상담 대본은 0038, 정정 후보는 0044, 기록·감사 이력은 0039·0040·0041·0046·0047, 보호자 얼굴 등록은 0049, 이름·생일 암호화는 0050이에요 |
+| DDL | 최종 모양은 [`db_schema_draft.sql`](db_schema_draft.sql)에 있고, 실제 DB에는 `apps/api/migrations`의 0001~0038 → 0044 → 0039 → 0040 → 0041 → 0046 → 0047 → 0049 → 0050~0051을 차례로 적용해요(0034는 표를 바꾸지 않고 자료만 지운다). T56은 0023 상담 방식·0024 상담 기록이고, T60은 0025 동네 공개·0026 성장 영상·0027 좋아요와 댓글이고 T50은 0028 사진 정리·얼굴 확인이고 T59는 0029 반 모임·0030 읽음·0031 통학버스이며 회원가입·계정은 0032, 알림장 활동 묶음은 0033, 퇴소 시각과 원 기록 삭제 이력은 0035, A 배정·보류는 0036, A 검토·행사 점검은 0037, 상담 대본은 0038, 정정 후보는 0044, 기록·감사 이력은 0039·0040·0041·0046·0047, 보호자 얼굴 등록은 0049, 이름·생일 암호화는 0050이에요 |
 | 함께 보는 문서 | 기획서 11/23 develop 판(`8f45d51`, #319) 3장(FR-01~FR-13)·4장(NFR)·6장(공통 상태)·7장, T04 흐름·권한 명세, [입출력 계약표 v0.22](입출력_계약표_초안.md), [API 설계 문서 v0.21](API_설계_문서.md) |
 
 **1차 검토 뒤 보완.** 1차 검토 뒤에 바뀐 내용과 그 내용을 지키는 시험을 표 하나에 모았다. 시험은 모두 시연 코드 기준 커밋에서 `tools/test_db.sh`로 다시 돌려 통과했다. 표의 시험 파일은 모두 `tests/integration/`(DB는 `db/`, HTTP는 `api/`) 아래에 있고, `api/` 시험은 모의·시험 PG 두 모드에서 모두 돈다. 반영 커밋 칸에는 develop에 합쳐진 커밋을 적었다.
@@ -33,7 +33,7 @@
 | DB 2 | 검사를 통과한 아이별 초안만 복구 성공으로 세고, 사람에게 넘김·재시도 진입 실패를 따로 센다 | DB 2.6 'T58 복구 집계 기준' | `db/test_daily_note_recovery.py`의 현재 집계와 T58 기준 차이 기록, `daily_note_drafted` 저장 코드·0001/0003 DDL 확인 | 이 PR |
 | DB 3 | 시험 수치마다 커밋·날짜·alembic 판·범위·명령을 붙이고 권한·마이그레이션을 다시 확인한다 | API 2.2, DB 4.4·6.2·9.2 | `db/test_scope.py`, `db/test_scope_cases.py`, `db/test_migrations.py`, `db/test_feed_migration.py`, `db/test_request_risk_types.py` | 이 PR |
 
-이 문서는 0049 뒤에 0050을 적용한 유치온 DB의 표 66개, 뷰 2개, 트리거 4개를 설명해요(FK 149개·컬럼 648개). Alembic 관리 표와 확장 객체는 이 수에서 빼요. 1~6장은 강사님의 'DB 스키마 설계서 작성법'에 나온 여섯 가지 순서를 따른다. 7장부터는 이 서비스에만 있는 범위·원칙·상태 값·시험 결과를 덧붙였다. 피드·앨범·사진 표처럼 제목에 [제안]이 붙은 절은 아직 팀이 확인하지 않았다. 본문의 이전 판 시험 숫자는 당시 기록이며 현재 카탈로그와 구분한다.
+이 문서는 0049 뒤에 0050~0051을 적용한 유치온 DB의 표 66개, 뷰 2개, 트리거 4개를 설명해요(FK 149개·컬럼 652개). Alembic 관리 표와 확장 객체는 이 수에서 빼요. 1~6장은 강사님의 'DB 스키마 설계서 작성법'에 나온 여섯 가지 순서를 따른다. 7장부터는 이 서비스에만 있는 범위·원칙·상태 값·시험 결과를 덧붙였다. 피드·앨범·사진 표처럼 제목에 [제안]이 붙은 절은 아직 팀이 확인하지 않았다. 본문의 이전 판 시험 숫자는 당시 기록이며 현재 카탈로그와 구분한다.
 
 **목차.** 1. ERD와 관계 명세 · 2. 엔터티 정의 · 3. pgvector 스키마 · 4. 권한 정책(RLS 대신 API 검사) · 5. 세션·캐시 설계 · 6. 인덱스와 쿼리 최적화 · 7. 범위와 설계 원칙 · 8. 상태 값과 세 흐름 대조 · 9. DB가 막는 것과 확인 결과 · 10. LangGraph 체크포인트 · 11. 나중에 더하는 표 · [제안] T54 피드·앨범 표 · [제안] T50 교사 사진과 원별 얼굴 모음 · [제안] T60 동네 공개·성장 영상·반응 · [제안] T59 반 모임·놓친 얘기·통학버스 · [제안] 회원가입(0032) · 알림장 사진 활동(0033) · A 배정과 검토(0036·0037) · 변경 이력 · 부록. 가이드 제출 전 체크리스트
 
@@ -1779,11 +1779,13 @@ erDiagram
 | 표 | 열 | 타입·제약·뜻 |
 | --- | --- | --- |
 | accounts | id | uuid PK, 기본 gen_random_uuid(), 사람 계정 ID |
-| accounts | phone | text NULL UNIQUE, 값이 있으면 `^010[0-9]{8}$`, 탈퇴 때 비움 |
+| accounts | phone | text NULL, 0051 암호문. 입력은 정규화한 010 11자리, 탈퇴 때 비움 |
+| accounts | phone_index | text NULL UNIQUE, 전화의 컬럼별 HMAC. 원문과 함께 NULL |
 | accounts | phone_verified_at | timestamptz NULL, 번호를 확인한 시각 |
 | accounts | display_name | text NOT NULL, 이름. 탈퇴 뒤 '탈퇴한 사용자' |
 | accounts | password_hash | text NULL, 기존 argon2 해시. 카카오만 쓰면 비어도 됨 |
-| accounts | kakao_id | text NULL UNIQUE, 카카오 회원번호 |
+| accounts | kakao_id | text NULL, 0051 암호화한 카카오 회원번호 |
+| accounts | kakao_id_index | text NULL UNIQUE, 대소문자·공백을 보존한 카카오 검색값 |
 | accounts | token_version | integer NOT NULL DEFAULT 0, 계정 토큰 판 |
 | accounts | is_active | boolean NOT NULL DEFAULT true, 계정 사용 여부 |
 | accounts | created_at | timestamptz NOT NULL DEFAULT now() |
@@ -1797,7 +1799,8 @@ erDiagram
 | org_directory | address·region·phone | 각각 text NULL, 공개 주소·지역·연락처 |
 | org_directory | loaded_at | timestamptz NOT NULL DEFAULT now(), 마지막 적재 시각 |
 | phone_verifications | id | uuid PK DEFAULT gen_random_uuid() |
-| phone_verifications | phone | text NOT NULL, 정규화된 010 11자리 CHECK |
+| phone_verifications | phone | text NOT NULL, 0051 암호문. 입력은 정규화한 010 11자리 |
+| phone_verifications | phone_index | text NOT NULL, 컬럼별 HMAC 검색값 |
 | phone_verifications | purpose | text NOT NULL, signup CHECK |
 | phone_verifications | code_hash | text NOT NULL, 번호·용도·서버 키로 만든 HMAC-SHA256. 원문 저장 안 함 |
 | phone_verifications | expires_at | timestamptz NOT NULL, 발급 뒤 5분 |
@@ -1807,7 +1810,8 @@ erDiagram
 | invites | id | uuid PK DEFAULT gen_random_uuid(), UNIQUE(id,org_id) |
 | invites | org_id | uuid NOT NULL FK → organizations |
 | invites | kind | text NOT NULL, teacher·guardian CHECK |
-| invites | phone | text NOT NULL, 정규화된 010 11자리 CHECK |
+| invites | phone | text NOT NULL, 0051 암호문. 입력은 정규화한 010 11자리 |
+| invites | phone_index | text NOT NULL, 컬럼별 HMAC 검색값 |
 | invites | child_id | uuid NULL, (child_id,org_id) FK → children |
 | invites | relation | text NULL, mother·father·grandparent·other CHECK |
 | invites | code_hash | text NOT NULL UNIQUE, 초대용 HMAC-SHA256, 8자리 원문 저장 안 함 |
@@ -1842,7 +1846,7 @@ accounts는 비활성이거나, 번호가 있으면서 비밀번호·카카오 �
 
 ### 잠금·인덱스·알림
 
-번호별 발급·확인은 트랜잭션 자문 잠금과 `phone_verifications_phone_time_idx(phone,created_at DESC)`를 써요. 재발급 때 이전 코드를 만료시키고, 오답 5회는 거절 응답 전에 저장해요. 초대 재발급은 원·번호 잠금과 `invites_phone_time_idx`를 쓰며 같은 번호·kind·아이의 유효 초대를 취소해요. 가입 실패 시각도 거절 응답 전에 계정에 커밋해요.
+번호별 발급·확인은 트랜잭션 자문 잠금과 `phone_verifications_phone_time_idx(phone_index,created_at DESC)`를 써요. 재발급 때 이전 코드를 만료시키고, 오답 5회는 거절 응답 전에 저장해요. 초대 재발급은 원·번호 잠금과 `invites_phone_time_idx`를 쓰며 같은 번호·kind·아이의 유효 초대를 취소해요. 가입 실패 시각도 거절 응답 전에 계정에 커밋해요.
 
 원 개설은 외부 확인 후 계정·명단 행을 다시 잠가 선점을 검사해요. 초대 사용·보호자 결정은 계정→초대→아이→요청 순서로 잠그고, 소속·관계·사용 표시·결정 이력을 함께 저장해요. 활성 소속은 재사용하고 비활성 소속을 다시 열 때는 토큰 판도 올려요.
 
@@ -1897,6 +1901,13 @@ events.action CHECK에 `note_activities_suggested`를 더해요. 성공 이력 d
 
 배정은 `open`에서 시도 수와 선점 만료로 실행을 구분하며 결과는 `done`·`held`·`failed`·`escalated`로 남긴다. 검토 상태는 8.2의 카드 상태와 같다. 상담 기록의 원 확인을 위해 `consultation_notes(id, org_id)`에 유일키를 더하고, 카드·알림장이 삭제되거나 상담 기록이 만료되면 검토 행에서 해당 참조 ID만 비운다. 0036으로 내리면 행사 점검·검토와 이 유일키가, 0034로 내리면 보류·배정도 사라진다.
 
+
+## 연락처·인증 조회 (0051)
+
+계정 전화·카카오 ID와 휴대폰 확인·초대의 전화는 같은 `enc:v1:` 형식으로 저장해요. `accounts.phone_index`·`accounts.kakao_id_index`·`phone_verifications.phone_index`·`invites.phone_index`는 원래 필드명을 포함한 별도 키의 HMAC 검색값이에요. 전화는 숫자로 정규화하고 카카오 ID는 기존 일치 기준에 맞게 대소문자와 공백을 보존해요. 계정 UNIQUE 제약의 이름은 유지하고 대상만 검색 컬럼으로 옮겨요.
+
+일반 명부 `get_member`와 계정 `get_profile` 조회는 로그인 ID·비밀번호 해시를 읽지 않아요. 기존 `get_user`·`get_account`는 인증 자격 확인용 조회로 남기고, JWT 검증·가입·로그인·연결 해제·탈퇴 재확인 같은 자격 확인에서만 비밀번호를 읽어요. 초대 목록·취소·심사도 코드 해시를 조회하지 않아요. 0051은 기존 행 전부와 검색값을 같은 트랜잭션에서 바꾸고, 키가 있어야 0050으로 복호화해 되돌릴 수 있어요. 카탈로그는 기존 582에서 검색 컬럼 네 개를 더한 586컬럼이에요.
+
 ## 이름·생일 저장 (0050)
 
 아이 이름·생일과 소속·가입 계정의 이름은 `enc:v1:<키 ID>:<암호문>`으로 저장해요. 생일은 ISO 날짜를 암호화하므로 DB 타입이 text예요. 앱은 원래 테이블·컬럼을 AAD로 복호화한 뒤 이름순 정렬·생일 대조·이름 가리기를 하고, API에는 기존 이름과 date 생일을 반환해요. 0050은 기존 행도 변환하며, 같은 키가 있어야 0037로 되돌려 원문과 date 타입을 복구할 수 있어요. 표·열·제약 개수는 그대로예요.
@@ -1950,13 +1961,14 @@ events.action CHECK에 `note_activities_suggested`를 더해요. 성공 이력 d
 | v0.44 | 2026-12-20 | 0039 호출·접근·발송본·평가 기록과 0040 요청·0041 기억·0046 상담 감사, 0047 회수·재초안 이력을 반영해요. 설계 DDL v0.44는 표 66·뷰 2·트리거 2·FK 149·컬럼 648이에요. | 태웅 |
 | v0.45 | 2026-12-20 | 0047 뒤의 보호자 얼굴 등록 0049에서 `face_gallery.source` CHECK에 `enrollment`를 더하고, 등록 상태 조회 인덱스 `events_face_enrollment_idx`와 트리거 2개(`face_enrollment_consent_revoked`: 동의 삭제·변경, `face_enrollment_guardian_unlinked`: 보호자 연결 삭제)를 더해요. 두 트리거는 보호자 등록분만 지워요. 표 66·뷰 2·트리거 4·FK 149·컬럼 648이에요. 교사 갤러리는 유지해요. | 태웅 |
 | v0.46 | 2026-12-17 | 0050: 이름·생일 기존 행 암호화와 역변환, 생일 text 저장·API date 복원, 기존 명부 정렬·대조·가리기 유지 | 태웅 |
+| v0.47 | 2026-12-17 | 0051: 연락처 암호화와 검색 컬럼 네 개, 인증 자격 조회 분리, 기존 행 왕복 | 태웅 |
 
 ## 부록. 가이드 제출 전 체크리스트
 
 | 체크리스트(가이드 22쪽) | 이 문서 |
 | --- | --- |
 | ERD 그림과 관계 명세 표가 서로 일치한다 | 1.2·1.3은 T56까지 반영한 선·관계 표 70개이며, 피드·앨범·급식 사진·성장 영상·반응 FK 16개는 별도다. 0028 사진 영역은 아래 T50 절의 컬럼 표·ERD에서 새 FK 10개, T59 절에서 새 FK 17개, 회원가입 절에서 새 FK 11개, A 배정과 검토 절에서 새 FK 13개를 따로 대조함 |
-| 모든 컬럼에 타입·제약·의미가 적혀 있다 | 2장과 피드·앨범·사진·회원가입·알림장 사진 활동·A 배정과 검토 절과 설계 DDL. 0050 head는 0047의 기록·감사 사슬과 퇴소 시각·`purged_orgs`를 포함해 648컬럼이에요 |
+| 모든 컬럼에 타입·제약·의미가 적혀 있다 | 2장과 피드·앨범·사진·회원가입·알림장 사진 활동·A 배정과 검토 절과 설계 DDL. 0051 head는 0047의 기록·감사 사슬과 퇴소 시각·`purged_orgs`를 포함해 652컬럼이에요 |
 | 모든 테이블에 기본키와 시각의 의미가 있다 | 2장·사진 표. 필수 동의 시각은 agreed_at이며, feed_photo_children에는 created_at이 없다. class_photo_faces는 decided_at을 쓰고 별도 created_at은 없다 |
 | API 설계 문서와 필드명·ID 형식이 같다 | 2.0 ID 형식 표. 필드와 DB 컬럼 대응표는 API 설계 문서 7장 |
 | 벡터 차원, 인덱스 연산자, 임베딩 모델이 적혀 있다 | 3장 |

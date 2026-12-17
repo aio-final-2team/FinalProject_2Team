@@ -2,7 +2,7 @@
 
 from sqlalchemy import text
 
-from app.core.pii_fields import read_rows
+from app.core.pii_fields import read_rows, read_value
 from app.core import consents as rules, sms
 from app.core.constants import CONSENT_CONFIRM_MESSAGE, CONSENT_VERSION
 from app.core.db import transaction
@@ -30,7 +30,7 @@ def _notify_guardian(connection, user):
     phone = connection.scalar(text("""SELECT a.phone FROM users u JOIN accounts a ON a.id=u.account_id
         WHERE u.id=:user AND u.org_id=:org"""), {"user": user.id, "org": user.org_id})
     if phone:
-        sms.send(phone, CONSENT_CONFIRM_MESSAGE)
+        sms.send(read_value(phone, "accounts.phone"), CONSENT_CONFIRM_MESSAGE)
     return bool(phone)
 
 

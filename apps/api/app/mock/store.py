@@ -270,6 +270,9 @@ def get_user(user_id: UUID) -> User | None:
     return _state.users.get(user_id)
 
 
+get_member = get_user
+
+
 def find_user_by_login(login_id: str) -> User | None:
     return next((u for u in _state.users.values() if u.login_id == login_id), None)
 

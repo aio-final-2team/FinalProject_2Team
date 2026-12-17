@@ -13,7 +13,7 @@ from app.modules.orchestration.interfaces import Scope
 
 def build_scope(conn: Connection, org_id: UUID, user: User, *, classroom_id: UUID, child_id: UUID | None = None,
                 teacher: User | None = None, request_id: UUID | None = None) -> Scope:
-    """user와 teacher는 서버가 users.get_user로 읽은 행이다. 모델 입력을 받지 않는다."""
+    """user와 teacher는 서버가 users.get_member로 읽은 행이다. 모델 입력을 받지 않는다."""
     if not user.is_active or user.org_id != org_id:
         raise PermissionError("사용자의 원 또는 활성 상태를 확인할 수 없어요")
     parent = user.role == "parent"

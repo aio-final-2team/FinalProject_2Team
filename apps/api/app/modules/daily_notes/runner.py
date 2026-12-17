@@ -121,8 +121,8 @@ def _payload(connection, entry):
     values = {"org": entry["org_id"], "class": entry["classroom_id"], "date": entry["note_date"]}
     target = entry.get("target")
     if target:
-        from app.core.users import get_user
-        room = scope.classroom_in_scope(get_user(target.teacher_id), target.classroom_id, connection=connection)
+        from app.core.users import get_member
+        room = scope.classroom_in_scope(get_member(target.teacher_id), target.classroom_id, connection=connection)
         classroom = {k: room[k] for k in ("id", "name")}
     else:
         classroom = connection.execute(text("SELECT id, name FROM classrooms WHERE id=:class AND org_id=:org"),

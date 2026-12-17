@@ -6,7 +6,7 @@
 from dataclasses import dataclass
 from datetime import date
 
-from app.core.field_crypto import decrypt, encrypt
+from app.core.field_crypto import blind_index, decrypt, encrypt, normalize_phone, normalize_text
 
 
 @dataclass(frozen=True)
@@ -15,7 +15,7 @@ class PiiField:
     column: str
     kind: str              # "text" | "date" | "json" | "bytes"
     index_column: str | None = None   # 같은 값 찾기가 필요하면 blind_index를 담는 컬럼
-    normalize: str = "text"           # "text" | "phone"
+    normalize: str = "text"           # "text" | "phone" | "exact"
     json_keys: tuple[str, ...] = ()   # kind="json"일 때 암호화할 내용 키(연결 ID는 그대로)
 
     @property
@@ -34,12 +34,19 @@ FIELDS: tuple[PiiField, ...] = (
     PiiField("users", "display_name", "text"),
     PiiField("accounts", "display_name", "text"),
     PiiField("accounts", "phone", "text", index_column="phone_index", normalize="phone"),
-    PiiField("accounts", "kakao_id", "text", index_column="kakao_id_index"),
+    PiiField("accounts", "kakao_id", "text", index_column="kakao_id_index", normalize="exact"),
     PiiField("phone_verifications", "phone", "text", index_column="phone_index", normalize="phone"),
     PiiField("invites", "phone", "text", index_column="phone_index", normalize="phone"),
     # 미등록 인계자 알림에만 적용한다. 다른 종류의 알림 키는 기존 형식을 유지한다.
     PiiField("notifications", "dedupe_key", "text", index_column="dedupe_key"),
 )
+
+
+def index_value(value, field):
+    """SSOT의 정규화 규칙으로 검색값을 만들어요. 카카오 ID는 대소문자를 보존해요."""
+    spec = next(item for item in FIELDS if item.name == field)
+    normalize = normalize_phone if spec.normalize == "phone" else (str if spec.normalize == "exact" else normalize_text)
+    return blind_index(value, field=field, normalize=normalize)
 
 
 def read_value(value, field):
@@ -73,4 +80,6 @@ def write_row(row, table, *columns):
             if value is not None and item.kind == "date":
                 value = value.isoformat() if isinstance(value, date) else date.fromisoformat(value).isoformat()
             result[item.column] = encrypt(value, field=item.name)
+            if item.index_column and not item.index_only:
+                result[item.index_column] = index_value(value, item.name)
     return result

@@ -8,12 +8,12 @@ from sqlalchemy import text
 
 from app.core import access_log, invites as rules, scope, signup, sms
 from app.core.field_crypto import encrypt
-from app.core.pii_fields import read_row
+from app.core.pii_fields import index_value, read_row, read_rows, write_row
 from app.core.constants import SIGNUP_INVITE_MESSAGE
 from app.core.db import transaction
 from app.core.errors import ApiError
 from app.core.schedule import KST
-from app.modules.accounts.accounts import _phone_lock
+from app.modules.accounts.accounts import _account, _locked_account, _phone_lock
 from app.modules.accounts.onboarding import _roster_classroom
 from app.modules.notifications.notifications import enqueue
 
@@ -34,41 +34,45 @@ def _child(connection, user, child_id):
     return row
 
 
+# 코드 해시는 초대 코드 확인에서만 조회해요.
+INVITE_COLUMNS = "id,org_id,kind,phone,child_id,relation,expires_at,created_by,used_by_account,used_at,revoked_at,created_at"
+
+
 def create(user, body):
     with transaction() as connection:
         rules.check_inviter(user, body.kind)
-        _phone_lock(connection, f"invite:{user.org_id}:{body.phone}")
+        _phone_lock(connection, f"invite:{user.org_id}:" + index_value(body.phone, "invites.phone"))
         if body.child_id:
             _child(connection, user, body.child_id)
         row, code = rules.new_invite(user, body)
         sms.send(row["phone"], SIGNUP_INVITE_MESSAGE.format(code=code))
         old_ids = connection.scalars(text("""
-            UPDATE invites SET revoked_at=:at WHERE org_id=:org AND phone=:phone AND kind=:kind
+            UPDATE invites SET revoked_at=:at WHERE org_id=:org AND phone_index=:phone AND kind=:kind
                 AND child_id IS NOT DISTINCT FROM CAST(:child_id AS uuid)
                 AND used_at IS NULL AND revoked_at IS NULL AND expires_at>:at RETURNING id
-        """), {"org": user.org_id, "phone": body.phone, "kind": body.kind, "child_id": body.child_id,
+        """), {"org": user.org_id, "phone": index_value(body.phone, "invites.phone"), "kind": body.kind, "child_id": body.child_id,
                "at": signup.now()}).all()
         for old_id in old_ids:
             _event(connection, user.org_id, user.id, "invite_revoked", invite_id=old_id)
         connection.execute(text("""
-            INSERT INTO invites(id,org_id,kind,phone,child_id,relation,code_hash,expires_at,created_by,created_at)
-            VALUES (:id,:org_id,:kind,:phone,:child_id,:relation,:code_hash,:expires_at,:created_by,:created_at)
-        """), row)
+            INSERT INTO invites(id,org_id,kind,phone,phone_index,child_id,relation,code_hash,expires_at,created_by,created_at)
+            VALUES (:id,:org_id,:kind,:phone,:phone_index,:child_id,:relation,:code_hash,:expires_at,:created_by,:created_at)
+        """), write_row(row, "invites"))
         _event(connection, user.org_id, user.id, "invite_created", invite_id=row["id"], kind=row["kind"])
         return row, code
 
 
 def listing(user):
     with transaction() as connection:
-        return [dict(r) for r in connection.execute(text("""
-            SELECT * FROM invites WHERE org_id=:org AND (:director OR created_by=:user) ORDER BY created_at DESC,id DESC
-        """), {"org": user.org_id, "director": user.role == "director", "user": user.id}).mappings()]
+        return read_rows(connection.execute(text(f"""
+            SELECT {INVITE_COLUMNS} FROM invites WHERE org_id=:org AND (:director OR created_by=:user) ORDER BY created_at DESC,id DESC
+        """), {"org": user.org_id, "director": user.role == "director", "user": user.id}).mappings(), "invites")
 
 
 def revoke(user, invite_id):
     with transaction() as connection:
-        row = connection.execute(text("""
-            SELECT * FROM invites WHERE id=:id AND org_id=:org AND (:director OR created_by=:user) FOR UPDATE
+        row = connection.execute(text(f"""
+            SELECT {INVITE_COLUMNS} FROM invites WHERE id=:id AND org_id=:org AND (:director OR created_by=:user) FOR UPDATE
         """), {"id": invite_id, "org": user.org_id, "director": user.role == "director", "user": user.id}).mappings().one_or_none()
         scope._checked(user, row, row is not None, "invite", invite_id)
         if row["used_at"]:
@@ -118,16 +122,15 @@ def _notify(connection, row, child):
 def join(account, body):
     error, result = None, None
     with transaction() as connection:
-        saved = read_row(connection.execute(text("SELECT * FROM accounts WHERE id=:id FOR UPDATE"),
-                                   {"id": account.id}).mappings().one(), display_name="accounts.display_name")
+        saved = vars(_locked_account(connection, account.id))
         if not saved["is_active"] or saved["phone"] != account.phone:
             raise ApiError(401, "UNAUTHENTICATED")
         failures = rules.recent_failures(saved["join_failures"])
         error = rules.rate_error(failures)
         if error:
             raise error
-        invite = connection.execute(text("SELECT * FROM invites WHERE code_hash=:code FOR UPDATE"),
-                    {"code": signup.hash_code(body.code, purpose="invite")}).mappings().one_or_none()
+        invite = read_row(connection.execute(text(f"SELECT {INVITE_COLUMNS} FROM invites WHERE code_hash=:code FOR UPDATE"),
+                    {"code": signup.hash_code(body.code, purpose="invite")}).mappings().one_or_none(), "invites")
         child = read_row(connection.execute(text("SELECT * FROM children WHERE id=:id AND org_id=:org FOR UPDATE"),
                     {"id": invite["child_id"], "org": invite["org_id"]}).mappings().one_or_none() if invite else None, "children")
         requested = connection.scalar(text("SELECT EXISTS(SELECT 1 FROM join_requests WHERE invite_id=:id)"),
@@ -175,10 +178,9 @@ def decide(user, request_id, approve):
         found = connection.execute(text("SELECT * FROM join_requests WHERE id=:id AND org_id=:org"),
                                    {"id": request_id, "org": user.org_id}).mappings().one_or_none()
         scope._checked(user, found, found is not None, "join_request", request_id)
-        account = read_row(connection.execute(text("SELECT * FROM accounts WHERE id=:id FOR UPDATE"),
-                                     {"id": found["account_id"]}).mappings().one(), display_name="accounts.display_name")
-        invite = connection.execute(text("SELECT * FROM invites WHERE id=:id FOR UPDATE"),
-                                    {"id": found["invite_id"]}).mappings().one()
+        account = vars(_account(connection, "id=:id", {"id": found["account_id"]}, lock=True))
+        invite = read_row(connection.execute(text(f"SELECT {INVITE_COLUMNS} FROM invites WHERE id=:id FOR UPDATE"),
+                                    {"id": found["invite_id"]}).mappings().one(), "invites")
         connection.execute(text("SELECT id FROM children WHERE id=:id AND org_id=:org FOR UPDATE"),
                            {"id": found["child_id"], "org": user.org_id})
         child = _child(connection, user, found["child_id"])

@@ -222,7 +222,7 @@ def _submit(job, event, s, staff):
     from app.modules.orchestration import entry
     from app.modules.photos import review
 
-    teacher = users.get_user(UUID(s.teacher_id))
+    teacher = users.get_member(UUID(s.teacher_id))
     if job == "request":
         key = _request(event, s)
     elif job == "photo":
@@ -340,7 +340,7 @@ def _legacy(job, event, s, step):
     from app.modules.photos import class_photos
     from app.modules.requests import care_read, runner
 
-    teacher = users.get_user(UUID(s.teacher_id))
+    teacher = users.get_member(UUID(s.teacher_id))
     if job == "event_check":
         result = _document(event, s, teacher, legacy=True)
         if result:
