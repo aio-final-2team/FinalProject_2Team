@@ -212,7 +212,7 @@ def _advance(conn, req, claim, result, notices=None):
             if card["kind"] == "consult_slots":
                 set_status(conn, req, "needs_info", action="info_requested", card=card)
             elif card["kind"] == "reply_draft":
-                record(conn, req, "drafted", card=card, actor_type="agent", agent_name="document")
+                cards.record_initial_draft(conn, req, card)
                 set_status(conn, req, "awaiting_review", action="checked", card=card,
                            actor_type="agent", agent_name="checker")
 
