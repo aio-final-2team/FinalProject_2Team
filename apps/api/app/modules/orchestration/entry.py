@@ -154,14 +154,17 @@ def _scope_notice(conn, req, result, notices):
         mid = commands.append_scope_notice(conn, req["org_id"], req["id"], body)
         record(conn, req, "checked", actor_type="agent", agent_name="supervisor",
                scope_notice_kind=kind, message_id=mid)
-        return
+        return kind
 
 
 def _advance(conn, req, claim, result, notices=None):
     org, key = req["org_id"], claim.dispatch_id
     if req["type"] in CARE_REQUEST_TYPES or req["status"] in ("sent_or_booked", "on_hold"):
         return
-    _scope_notice(conn, req, result, notices)
+    notice = _scope_notice(conn, req, result, notices)
+    if notice == "other_teacher" and req["type"] == result.item.work_type == "consultation":
+        # 타 교사 지목을 담임 예약 동의로 바꾸지 않는다. H7 아래 담임 확인 카드만 연결한다.
+        cards.save_card(conn, org, key, CardDraft("consult_slots", "consultation", {}))
     reviews = cards.reviews(conn, org, key)
     _notify_followup(conn, req, reviews)
     if req["status"] == "escalated":

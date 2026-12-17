@@ -449,6 +449,8 @@ def _run_mock_ai(req: Request, trace_id: str | None) -> None:
             # 검토가 보호자 글의 판을 가리키도록 보고를 먼저 등록한다. mock은 외부 모델을 쓰지 않는다.
             _state.messages.append(Message(id=_state.next_int(), request_id=req.id, sender_type="agent",
                                            sender_id=None, body=compose(notice, enabled=False)))
+            if notice == "other_teacher" and req.type == "consultation":
+                _new_card(req, "consult_slots", teacher)
             if req.type != "inquiry":
                 set_request_status(req, "escalated", action="assigned", actor_type="agent",
                                    agent_name="supervisor", trace_id=trace_id)
