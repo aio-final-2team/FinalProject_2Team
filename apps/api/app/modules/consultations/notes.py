@@ -67,6 +67,16 @@ def finish(note_id, *, pending=False, **changes):
                **{k: json.dumps(v, ensure_ascii=False) if k in JSON_FIELDS and v is not None else v for k, v in changes.items()}})
 
 
+def recording_booking(conn: Connection, org_id: UUID, note_id: UUID, teacher_id: UUID, *, lock=False) -> UUID | None:
+    """장애 보고의 원본이 유효한 동안만 예약 ID를 돌려준다. 결정 중인 원본은 만료 정리가 건너뛴다."""
+    sql = """
+        SELECT booking_id FROM consultation_notes WHERE org_id=:org AND id=:note AND created_by=:teacher
+          AND (status='confirmed' OR created_at >= clock_timestamp()-:keep)
+    """
+    return conn.scalar(text(sql + (" FOR SHARE" if lock else "")),
+                       dict(org=org_id, note=note_id, teacher=teacher_id, keep=KEEP))
+
+
 def recording(conn, org_id, note_id, teacher_id):
     # shortcut: 처리 도중 프로세스가 종료되면 기존 5분 후 재업로드로 복구한다. 재선점 토큰 도입 시 자동 복구한다.
     if store.started_design(conn, "consult_summary", note_id) != "a":
