@@ -1,8 +1,9 @@
 """교사의 정리·확인·승인을 같은 트랜잭션에서 기록하고, 허용된 사진은 원본으로 줘요."""
 
+from contextlib import contextmanager
 import json
-import logging
 import time
+import logging
 
 from sqlalchemy import text
 
@@ -87,7 +88,7 @@ def _recent_failures(own):
     return [key for key in _failed if key != str(own)]
 
 
-def _next_photo(connection, photo_id):
+def _candidates(connection, photo_id):
     # 끝난 사진도 순번에 넣어요. 대기 중인 사진만 세면 먼저 올린 반이 매번 1번이 돼요.
     skipped = _recent_failures(photo_id)
     while True:
@@ -114,19 +115,42 @@ def _next_photo(connection, photo_id):
                              {"key": f"photo:{photo['id']}"}):
             if connection.scalar(text("SELECT 1 FROM class_photos WHERE id=:id AND status='processing'"),
                                  {"id": photo["id"]}):
-                return photo
+                yield photo
         skipped.append(str(photo["id"]))  # 실패 목록(문자열)과 섞이면 psycopg가 배열을 못 만들어요
 
 
 def run(photo_id):
     try:
         with transaction() as connection:
-            photo = _next_photo(connection, photo_id)
-            if photo is None:
-                return
-            photo_id, org = photo["id"], photo["org_id"]
-            # 검출은 원 잠금 밖에서 하고, 동의·갤러리 조회부터 판정·저장까지는 원 잠금을 쥐어요.
-            detected = rules.detect(media.path(photo["storage_path"]).read_bytes())
+            # 선택한 사진의 잠금을 유지한 채 같은 연결에서 각 단계를 실행해요.
+            @contextmanager
+            def step():
+                with connection.begin_nested():
+                    yield connection
+
+            for photo in _candidates(connection, photo_id):
+                selected = photo["id"]
+                _run(selected, step)
+                # 동의 검사로 보류한 사진은 그대로 두고 같은 원의 다음 차례를 찾아요.
+                if str(selected) in _failed or not connection.scalar(text(
+                    "SELECT 1 FROM class_photos WHERE id=:id AND status='processing'"
+                ), {"id": selected}):
+                    return
+    except Exception as error:
+        logging.getLogger(__name__).error("사진 선택 실패 photo_id=%s error_type=%s", photo_id, type(error).__name__)
+
+
+def _run(photo_id, transaction):
+    try:
+        with transaction() as connection:
+            photo = connection.execute(text("SELECT * FROM class_photos WHERE id=:id"),
+                                       {"id": photo_id}).mappings().one_or_none()
+        if photo is None or photo["status"] != "processing":
+            return
+        # 얼굴 찾기(가장 무거운 일)는 원 잠금 밖에서 해요. 20장을 정리하는 동안에도 같은 원의 아이 지정·사진 보내기가 기다리지 않아요.
+        detected = rules.detect(media.path(photo["storage_path"]).read_bytes())
+        with transaction() as connection:
+            org = photo["org_id"]
             lock_org(connection, org)
             # 그새 지워졌거나(QA 초기화) 다른 실행이 먼저 끝냈으면 그대로 둬요
             photo = connection.execute(text("SELECT * FROM class_photos WHERE id=:id FOR UPDATE"),
