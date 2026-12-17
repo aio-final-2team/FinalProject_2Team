@@ -7,7 +7,7 @@ from dataclasses import replace
 from datetime import datetime
 
 from agents.compare import holds
-from agents.graphs.role_tools import stopped
+from agents.graphs.role_tools import CareClassifier, CareReview, stopped
 from agents.graphs.role_worker import run_worker
 from agents.graphs.work_types import ROUTES
 from agents.guardrails.sensitive import mask_nested, mask_sensitive
@@ -38,12 +38,13 @@ def _save(ports, event, claim, result, inputs):
     with ports.transaction() as conn:
         if event.source_kind == "request":
             # 카드 재전달과 마찬가지로 접수를 배정보다 먼저 잠근다.
-            ports.requests.get_request(conn, org, event.source_id, lock=True)
-        args = conn, org, key
-        if event.source_kind == "request" and event.request_type in CARE_REQUEST_TYPES:
             req = ports.requests.get_request(conn, org, event.source_id, lock=True)
-            if req["status"] in ("completed", "rejected"):
+            if event.request_type in CARE_REQUEST_TYPES and (
+                req["status"] in ("completed", "rejected")
+                or isinstance(result, CareReview) and result.updated_at != req["updated_at"]
+            ):
                 result = RoleResult(item)
+        args = conn, org, key
         ports.store.complete(conn, org, claim, result)
         review_holds = [h for h in result.holds if h.code != "H6"]
         for hold in review_holds:
@@ -74,7 +75,10 @@ def dispatch(incident: Incident, ports: OwnerPorts, claim: Claim, *, lease_until
     allowed = ROUTES.keys() - {"medication", "pickup"}
     if incident.scope.guardian_id or kind:
         allowed &= {"inquiry", "consultation"}
-    whole, pieces = classify_items(kind, body, supervisor) if kind else ({}, [])
+    care = CareClassifier(supervisor) if kind == "medication" and supervisor else None
+    whole, pieces = classify_items(kind, body, care or supervisor) if kind else ({}, [])
+    if care:
+        inputs = dict(inputs, care_gaps=care.gaps)
     masked = safe_body(body)
     if incident.source_kind in ROUTES:
         triggers = (*triggers, incident.source_kind)

@@ -1,15 +1,63 @@
 """한 항목에 고정된 대상, 조회 근거와 검토 결과."""
 import json
-from dataclasses import replace
-from datetime import date
+from dataclasses import dataclass, replace
+from datetime import date, datetime
 
 from agents.compare import holds
 from agents.graphs.role_policy import check_tool
 from agents.graphs.work_types import ROUTES
 from agents.guardrails.injection import suspicious_chunk
 from agents.guardrails.sensitive import mask_nested, mask_sensitive
+from app.core.constants import MEDICATION_FIELDS
 from app.modules.documents.tools import DAYS_BEFORE, DOC_TYPES, MAX_QUERY, _doc_args
 from app.modules.orchestration.interfaces import CardDraft, Hold, HoldCode, Report, RoleResult
+
+
+@dataclass(frozen=True, kw_only=True)
+class CareReview(RoleResult):
+    # 양식 수정은 메시지 ID가 바뀌지 않는다. 저장 직전 접수 잠금 안에서 다시 대조한다.
+    updated_at: datetime
+
+
+class CareClassifier:
+    """기존 분류 한 번에서 보호자가 직접 밝힌 누락 구절만 추가로 받는다."""
+
+    def __init__(self, model):
+        self.model = model
+        self.gaps = {}
+
+    def json(self, system, user):
+        proposal = self.model.json(system + f"""
+마지막 보호자 글에서 보호자가 명시적으로 빠졌다고 밝힌 투약 칸만 care_gaps 객체에 넣는다.
+키는 {', '.join(MEDICATION_FIELDS)}, 값은 누락을 밝힌 구절 그대로다. 단순히 언급이 없으면 넣지 않는다.""", user)
+        if isinstance(proposal, dict) and isinstance(proposal.get("care_gaps"), dict):
+            self.gaps = proposal["care_gaps"]
+        return proposal
+
+
+def _care_review(ports, conn, event, item, gaps):
+    result = ports.notes.review_care(conn, event.org_id, event, item)
+    if not result.needs_info or result.item != item:
+        return result  # 취소·교체·만료로 폐기한 판도 그대로 돌려준다.
+    req = ports.requests.get_request(conn, event.org_id, event.source_id)
+    ref = str(req["id"])
+    message, holds = result.needs_info[0], result.holds
+    if item.work_type == "pickup":
+        message = "돌봄 화면에서 귀가 시각과 인계자 관계를 확인해 주세요."
+    elif missing := req["missing_fields"]:
+        labels = dict(zip(MEDICATION_FIELDS, ("약 이름", "투약 용량", "투약 시간"), strict=True))
+        fields = "·".join(labels[key] for key in missing)
+        message = f"투약 요청에서 {fields} 칸이 비어 있어요. 돌봄 화면에서 확인해 주세요."
+        if gaps and req["status"] == "received":
+            latest = ports.requests.messages(conn, event.org_id, event.source_id)[-1]
+            if latest["id"] == event.input_version and any(
+                isinstance(quote := gaps.get(key), str) and quote.strip() and quote in latest["body"]
+                for key in missing
+            ):
+                holds += (Hold(HoldCode.HUMAN_ONLY, message, (ref,)),)
+    draft = CardDraft("needs_info", item.work_type, dict(text=message, evidence_ids=[ref]), event.scope.child_id)
+    return CareReview(item, cards=(draft,), holds=holds, reports=result.reports,
+                      needs_info=(message,), updated_at=req["updated_at"])
 
 
 def stopped(result, stop):
@@ -116,7 +164,7 @@ class Toolbox:
                 rows = p.photos.photo_results(*scope, data.get("photo_ids", (event.source_id,)))
                 return stopped(p.photos.review_photos(conn, org, event, item), holds.photo_consent(rows))
             if name == "care" and job in ("medication", "pickup"):
-                return p.notes.review_care(conn, org, event, item)
+                return _care_review(p, conn, event, item, data.get("care_gaps"))
             if name == "consult_slots":
                 if not 0 <= offset <= 14:
                     raise ValueError("상담 범위 밖")
