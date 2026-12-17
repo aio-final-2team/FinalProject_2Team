@@ -189,7 +189,7 @@ def test_template_upgrade_uses_supplied_connection(seeded_db, alembic_config, mo
             command.downgrade(alembic_config, "0037")
             connection.execute(text("SET LOCAL DateStyle TO 'SQL, DMY'"))
             command.upgrade(alembic_config, "head")
-            assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0050"
+            assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0051"
             birthday = connection.scalar(text("SELECT birth_date FROM children WHERE id=:id"), {"id": seed.CHILD})
             assert read_value(birthday, "children.birth_date") == seed.CHILDREN[0]["birth_date"]
             connection.execute(text("SET LOCAL DateStyle TO 'ISO, MDY'"))

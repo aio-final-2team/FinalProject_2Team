@@ -9,6 +9,7 @@ from alembic import command
 from sqlalchemy import text
 
 from app.core.field_crypto import encrypt
+from app.core.pii_fields import write_row
 from app.core import media
 from app.maintenance import after_restore, purge_org, purge_withdrawn, withdraw_child
 from app.mock import seed
@@ -125,8 +126,9 @@ def records(c, files):
             VALUES (:org,:child,:parent,'done',ARRAY[gen_random_uuid(),gen_random_uuid(),gen_random_uuid()],:video)""")
         sql("""INSERT INTO bus_stop_children(org_id,child_id,direction,stop_id) VALUES (:org,:child,'inbound',:stop)""")
         sql("INSERT INTO bus_run_alerts(org_id,child_id,run_id) VALUES (:org,:child,:run)")
-        k["invite"] = sql("""INSERT INTO invites(org_id,kind,phone,child_id,relation,code_hash,expires_at,created_by)
-            VALUES (:org,'guardian','01012340000',:child,'mother',gen_random_uuid(),now(),:teacher) RETURNING id""").scalar()
+        k.update(write_row({"phone": "01012340000"}, "invites"))
+        k["invite"] = sql("""INSERT INTO invites(org_id,kind,phone,phone_index,child_id,relation,code_hash,expires_at,created_by)
+            VALUES (:org,'guardian',:phone,:phone_index,:child,'mother',gen_random_uuid(),now(),:teacher) RETURNING id""").scalar()
         sql("""INSERT INTO join_requests(org_id,invite_id,account_id,child_id,relation)
             VALUES (:org,:invite,:account,:child,'mother')""")
         children.append(k.copy())

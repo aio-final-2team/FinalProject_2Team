@@ -7,6 +7,7 @@ import pytest
 from sqlalchemy import text
 
 from app.core.field_crypto import encrypt
+from app.core.pii_fields import index_value
 from app import backend
 from app.core import media, users
 from app.core.auth import issue_token
@@ -66,7 +67,7 @@ def test_signup_lifecycle_withdrawal_failure_rolls_back_all_membership_changes(s
     assert accounts.get_account(account.id) == account and users.get_user(user).is_active
     assert snapshot(seeded_db) == before
     with seeded_db.connect() as connection:
-        assert connection.scalar(text("SELECT count(*) FROM phone_verifications WHERE phone=:phone"), {"phone": account.phone}) == 1
+        assert connection.scalar(text("SELECT count(*) FROM phone_verifications WHERE phone_index=:phone"), {"phone": index_value(account.phone, "phone_verifications.phone")}) == 1
 
 
 def test_sweep_lists_only_orphans_and_deletes_them_only_with_apply(media_root, seeded_db, tmp_path):

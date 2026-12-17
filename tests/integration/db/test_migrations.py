@@ -15,7 +15,7 @@ from argon2 import PasswordHasher
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 
-from app.core.pii_fields import read_row
+from app.core.pii_fields import read_row, write_row
 from app.core.field_crypto import encrypt
 from app.core import db
 from app.core.schedule import KST
@@ -25,9 +25,9 @@ from db.seeds.demo import seed_demo
 ROOT = Path(__file__).resolve().parents[3]
 CATALOG_0037 = {"tables": 61, "views": 2, "triggers": 2, "foreign_keys": 137, "columns": 582}
 CATALOG_0038 = CATALOG_0037 | {"foreign_keys": 138, "columns": 583}
-HEAD_REVISION = "0050"
+HEAD_REVISION = "0051"
 # 0044: 정정 후보 1표·5열·2FK, 0039: 기록 4표·58열·8FK, 0046: 2열·1FK.
-HEAD_CATALOG = CATALOG_0038 | {"tables": 66, "triggers": 4, "foreign_keys": 149, "columns": 648}
+HEAD_CATALOG = CATALOG_0038 | {"tables": 66, "triggers": 4, "foreign_keys": 149, "columns": 652}
 
 
 def catalog(connection):
@@ -1051,8 +1051,8 @@ def test_0032_signup_constraints_tokens_and_round_trip(seeded_db, alembic_config
     other_org = uuid4()
     with seeded_db.begin() as c:
         assert dict(catalog(c)) == HEAD_CATALOG
-        c.execute(text("INSERT INTO accounts(id,phone,display_name,password_hash) VALUES (:id,'01000000001',:_pii_name,:hash)"), {**({"id": account_id, "hash": PasswordHasher().hash("[TEST] password")}), '_pii_name': encrypt('[가상] 가입자', field='accounts.display_name')})
-        c.execute(text("INSERT INTO accounts(id,phone,display_name,kakao_id) VALUES (:id,'01000000002',:_pii_name,'[TEST] kakao')"), {**({"id": other_account}), '_pii_name': encrypt('[가상] 카카오 가입자', field='accounts.display_name')})
+        c.execute(text("INSERT INTO accounts(id,phone,phone_index,display_name,password_hash) VALUES (:id,:phone,:phone_index,:_pii_name,:hash)"), {**({"id": account_id, "hash": PasswordHasher().hash("[TEST] password")}), '_pii_name': encrypt('[가상] 가입자', field='accounts.display_name'), **write_row({'phone': '01000000001'}, 'accounts')})
+        c.execute(text("INSERT INTO accounts(id,phone,phone_index,display_name,kakao_id,kakao_id_index) VALUES (:id,:phone,:phone_index,:_pii_name,:kakao_id,:kakao_id_index)"), {**({"id": other_account}), '_pii_name': encrypt('[가상] 카카오 가입자', field='accounts.display_name'), **write_row({'phone': '01000000002', 'kakao_id': '[TEST] kakao'}, 'accounts')})
         c.execute(text("INSERT INTO users(id,org_id,role,display_name,account_id) VALUES (:id,:org,'teacher',:_pii_name,:account)"), {**({"id": member_id, "org": seed.ORG, "account": account_id}), '_pii_name': encrypt('[가상] 계정 소속', field='users.display_name')})
         c.execute(text("INSERT INTO org_directory(id,source,source_code,name,kind) "
                        "VALUES (:id,'virtual','[TEST] directory','[가상] 원','private_kindergarten')"), {"id": directory_id})
@@ -1060,11 +1060,11 @@ def test_0032_signup_constraints_tokens_and_round_trip(seeded_db, alembic_config
                   {"directory": directory_id, "org": seed.ORG})
         c.execute(text("INSERT INTO organizations(id,name) VALUES (:id,'[가상] 다른 원')"), {"id": other_org})
         c.execute(text('UPDATE children SET birth_date=:_pii_name WHERE id=:id'), {**({"id": seed.CHILD}), '_pii_name': encrypt('2022-01-02', field='children.birth_date')})
-        c.execute(text("INSERT INTO phone_verifications(phone,purpose,code_hash,expires_at) "
-                       "VALUES ('01000000001','signup','[TEST] hash',now()+interval '5 minutes')"))
-        c.execute(text("INSERT INTO invites(id,org_id,kind,phone,child_id,relation,code_hash,expires_at,created_by) "
-                       "VALUES (:id,:org,'guardian','01000000001',:child,'mother','[TEST] guardian',now()+interval '7 days',:teacher)"),
-                  {"id": invite_id, "org": seed.ORG, "child": seed.CHILD, "teacher": seed.TEACHER})
+        c.execute(text("INSERT INTO phone_verifications(phone,phone_index,purpose,code_hash,expires_at) "
+                       "VALUES (:phone,:phone_index,'signup','[TEST] hash',now()+interval '5 minutes')"), write_row({'phone': '01000000001'}, 'phone_verifications'))
+        c.execute(text("INSERT INTO invites(id,org_id,kind,phone,phone_index,child_id,relation,code_hash,expires_at,created_by) "
+                       "VALUES (:id,:org,'guardian',:phone,:phone_index,:child,'mother','[TEST] guardian',now()+interval '7 days',:teacher)"),
+                  {"id": invite_id, "org": seed.ORG, "child": seed.CHILD, "teacher": seed.TEACHER, **write_row({"phone": "01000000001"}, "invites")})
         c.execute(text("INSERT INTO join_requests(org_id,invite_id,account_id,child_id,relation) "
                        "VALUES (:org,:invite,:account,:child,'mother')"),
                   {"org": seed.ORG, "invite": invite_id, "account": account_id, "child": seed.CHILD})
@@ -1103,9 +1103,9 @@ def test_0032_signup_constraints_tokens_and_round_trip(seeded_db, alembic_config
         # 다른 역할은 허용하고, 비활성 계정은 탈퇴용 NULL 자격 정보를 허용해요.
         c.execute(text("INSERT INTO users(org_id,role,display_name,account_id) VALUES (:org,'parent',:_pii_name,:account)"), {**params, '_pii_name': encrypt('[가상] 보호자 소속', field='users.display_name')})
         c.execute(text('INSERT INTO accounts(display_name,is_active) VALUES (:_pii_name,false)'), {'_pii_name': encrypt('탈퇴한 사용자', field='accounts.display_name')})
-        c.execute(text("INSERT INTO invites(org_id,kind,phone,code_hash,expires_at,created_by) "
-                       "VALUES (:org,'teacher','01000000002','[TEST] teacher',now()+interval '7 days',:teacher)"),
-                  {"org": seed.ORG, "teacher": seed.TEACHER})
+        c.execute(text("INSERT INTO invites(org_id,kind,phone,phone_index,code_hash,expires_at,created_by) "
+                       "VALUES (:org,'teacher',:phone,:phone_index,'[TEST] teacher',now()+interval '7 days',:teacher)"),
+                  {"org": seed.ORG, "teacher": seed.TEACHER, **write_row({"phone": "01000000002"}, "invites")})
         old_event = c.scalar(text("INSERT INTO events(org_id,actor_type,action) "
                                  "VALUES (:org,'system','created') RETURNING id"), {"org": seed.ORG})
         revision = __import__("importlib").import_module("apps.api.migrations.versions.0032_accounts_signup")
