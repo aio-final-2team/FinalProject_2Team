@@ -87,7 +87,7 @@ def test_staff_ask_label_and_unmodified_answer(web):
     assert page.get_by_text("답변 에이전트", exact=True).is_visible()
     assert page.get_by_role("link", name="질문하기").get_attribute("href") == "/teacher/ask"
     page.set_viewport_size({"width": 1280, "height": 800})
-    assert page.get_by_role("link", name="답변 에이전트에게 묻기").get_attribute("href") == "/teacher/ask"
+    assert page.get_by_role("link", name="질문하기").get_attribute("href") == "/teacher/ask"
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
 
 
@@ -97,8 +97,8 @@ def test_teacher_photo_and_memory_labels(web):
     page.get_by_text("오늘 사진 올리기", exact=False).first.wait_for()
     assert "포토 에이전트" in page.locator("main").inner_text()
     page.get_by_role("button", name="내 정보", exact=True).click()
-    page.get_by_role("button", name="에이전트가 기억한 내용").click()
-    page.get_by_role("heading", name="에이전트가 기억한 내용").wait_for()
+    page.get_by_role("button", name="유치온이 기억한 내용").click()
+    page.get_by_role("heading", name="유치온이 기억한 내용").wait_for()
     assert "메모리 에이전트" in page.locator("main").inner_text() and not writes
 
 
@@ -112,7 +112,7 @@ def test_legacy_automatic_message_does_not_claim_a_teacher_or_a_writer(web):
     open_page("parent", "/parent/requests/history")
     page.get_by_text(body, exact=False).first.wait_for()
     assert page.get_by_text("유치온 자동 안내", exact=True).is_visible()
-    assert page.get_by_text("정해진 문구", exact=True).is_visible() and not writes
+    assert page.get_by_text("자동 안내", exact=True).is_visible() and not writes
 
 
 def test_staff_ask_checker_notice_only_at_end_of_answer(web):

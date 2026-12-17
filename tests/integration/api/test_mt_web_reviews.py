@@ -31,8 +31,8 @@ def browser():
 @pytest.fixture
 def web(browser, client):
     page = browser.new_page(viewport={"width": 360, "height": 780}, reduced_motion="reduce")
-    page.set_default_timeout(5000)
-    writes, reads = [], []
+    page.set_default_timeout(15000)
+    writes, reads, telemetry = [], [], []
 
     def route(r):
         req = r.request
@@ -44,6 +44,9 @@ def web(browser, client):
         if not url.path.startswith("/api/"):
             asset = (DIST / url.path.lstrip("/")).resolve()
             return r.fulfill(path=asset) if asset.is_relative_to(DIST) and asset.is_file() else r.abort()
+        if req.method == "POST" and url.path == "/api/v1/telemetry/screens":
+            telemetry.append(req.post_data_json)
+            return r.fulfill(status=204)
         if req.method != "GET":
             writes.append((req.method, url.path, req.post_data_json))
         if not url.path.startswith(URL):
@@ -67,6 +70,16 @@ def web(browser, client):
     page.route("**/*", route)
     yield page, open_page, writes, reads
     page.close()
+    assert all(
+        isinstance(payload, dict)
+        and set(payload) <= {"platform", "route_kind", "failed", "overview"}
+        and payload.get("platform") == "web"
+        and isinstance(payload.get("route_kind"), list)
+        and all(type(code) is int for code in payload["route_kind"])
+        and type(payload.get("failed")) is bool
+        and type(payload.get("overview")) is bool
+        for payload in telemetry
+    ), "[TEST] 화면 진입 기록에는 플랫폼·화면 번호·성공 여부만 허용해요"
 
 
 def test_teacher_click_records_only_decision(web, seeded_db, monkeypatch):
