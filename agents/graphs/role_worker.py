@@ -26,7 +26,7 @@ def run_worker(ports, incident, assignments, inputs, model):
     for item, body, context in assignments:
         box = Toolbox(ports, incident, item, inputs)
         job, history = item.work_type, []
-        reads = box.care_reads(body) if job == "inquiry" and model is None else []
+        reads = box.reply_reads(body) if job == "inquiry" and model is None else []
         tools = {name: _ARGUMENTS.get(name, ()) for name in ROLE_TOOLS[ROUTES[job]]}
         for step in steps:
             name, args = "model", {}
