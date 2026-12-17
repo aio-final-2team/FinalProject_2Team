@@ -169,3 +169,115 @@ def test_standalone_agents_can_import_without_api_pythonpath():
                             cwd=ROOT, env={"PATH": os.environ["PATH"], "APP_ENV": "development"},
                             capture_output=True, text=True, timeout=45)
     assert result.returncode == 0, result.stderr
+
+
+def test_first_party_logging_messages_and_startup_diagnostics_are_literal():
+    import ast
+
+    failures = []
+    for folder in ("apps", "agents", "tools"):
+        for path in (ROOT / folder).rglob("*.py"):
+            tree = ast.parse(path.read_text(encoding="utf-8"))
+            logger_names = {"log", "logger", "logging"}
+            for node in ast.walk(tree):
+                if isinstance(node, ast.Assign) and isinstance(node.value, ast.Call) and isinstance(node.value.func, ast.Attribute):
+                    if node.value.func.attr == "getLogger":
+                        logger_names.update(t.id for t in node.targets if isinstance(t, ast.Name))
+                if not isinstance(node, ast.Call) or not node.args:
+                    continue
+                function = node.func
+                startup = isinstance(function, ast.Name) and function.id == "StartupConfigurationError"
+                logging_call = (isinstance(function, ast.Attribute)
+                                and function.attr in {"debug", "info", "warning", "error", "exception", "critical", "fatal", "warn", "log"}
+                                and (isinstance(function.value, ast.Name) and function.value.id in logger_names
+                                     or isinstance(function.value, ast.Call) and isinstance(function.value.func, ast.Attribute)
+                                     and function.value.func.attr == "getLogger"))
+                if not (startup or logging_call):
+                    continue
+                message = node.args[1] if logging_call and function.attr == "log" else node.args[0]
+                if not (isinstance(message, ast.Constant) and type(message.value) is str):
+                    failures.append(f"{path.relative_to(ROOT)}:{node.lineno}")
+    assert not failures, failures
+
+
+def test_fixed_operational_messages_survive_but_args_and_unknown_extra_do_not(monkeypatch, caplog):
+    from app.core import jobs
+    from app.core.errors import ApiError
+    from app import worker
+
+    def fail():
+        raise RuntimeError(MARKER)
+
+    jobs.isolated_step("unread_care", fail)
+    assert "주기 점검 단계 실패" in caplog.text and "unread_care" in caplog.text
+    assert "RuntimeError" in caplog.text and MARKER not in caplog.text
+    caplog.clear()
+    jobs.isolated_step(MARKER, fail)
+    assert MARKER not in caplog.text
+    with pytest.raises(ApiError):
+        try:
+            raise ApiError(401, "UNAUTHENTICATED", MARKER, private=MARKER)
+        except ApiError:
+            logging.getLogger("privacy").exception("%s", MARKER, extra={"code": MARKER})
+            raise
+    assert "code=UNAUTHENTICATED" in caplog.text and MARKER not in caplog.text
+    monkeypatch.setattr(worker, "settings", type("Config", (), {"data_backend": "mock", "run_in": "api"})())
+    worker.warn_disabled_worker()
+    assert "워커 작업 비활성" in caplog.text
+
+
+def test_rehearsal_failure_has_no_response_body_or_path():
+    import httpx
+    from tools.rehearse_daily_note import Failed, rehearse
+
+    def respond(request):
+        return httpx.Response(500, text=MARKER)
+
+    with httpx.Client(base_url="http://testserver", transport=httpx.MockTransport(respond)) as client:
+        with pytest.raises(Failed) as error:
+            rehearse(client, MARKER, MARKER, MARKER)
+    assert MARKER not in str(error.value) and "/auth/" not in str(error.value)
+    assert "HTTP 500" in str(error.value)
+
+
+def test_all_standalone_sqlalchemy_engines_hide_parameters():
+    import ast
+
+    for filename in ("tools/eval_compare/env.py", "tools/daily_note_recovery.py", "apps/api/app/core/db.py"):
+        calls = [node for node in ast.walk(ast.parse((ROOT / filename).read_text()))
+                 if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "create_engine"]
+        assert calls
+        for call in calls:
+            assert any(item.arg == "hide_parameters" and isinstance(item.value, ast.Constant)
+                       and item.value.value is True for item in call.keywords), filename
+
+
+def test_flat_container_layout_keeps_fixed_messages(tmp_path):
+    import shutil
+
+    for source, target in ((ROOT / "apps/api/app", tmp_path / "app"), (ROOT / "agents", tmp_path / "agents")):
+        shutil.copytree(source, target, ignore=shutil.ignore_patterns("__pycache__"))
+    result = subprocess.run([sys.executable, "-c", '''
+from app.core.jobs import isolated_step
+
+def fail():
+    raise RuntimeError('private-marker')
+
+isolated_step('unread_care', fail)
+'''], cwd=tmp_path, env={**os.environ, "PYTHONPATH": str(tmp_path)}, capture_output=True, text=True, timeout=45)
+    assert result.returncode == 0, result.stderr
+    assert "주기 점검 단계 실패" in result.stderr and "unread_care" in result.stderr
+    assert "RuntimeError" in result.stderr and "private-marker" not in result.stderr
+
+
+@pytest.mark.parametrize("code", ["UNAUTHENTICATED", "INVITE_EXPIRED", MARKER])
+def test_api_error_codes_survive_without_free_message_or_details(code, caplog):
+    from app.core.errors import ApiError
+
+    try:
+        raise ApiError(400, code, MARKER, detail=MARKER)
+    except ApiError:
+        logging.getLogger("privacy").exception("%s", MARKER)
+    assert MARKER not in caplog.text
+    if code != MARKER:
+        assert "code=" + code in caplog.text

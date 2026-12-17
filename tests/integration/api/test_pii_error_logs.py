@@ -45,7 +45,7 @@ def test_private_request_and_client_trace_never_appear_in_error_logs(monkeypatch
         output = stream.getvalue()
         assert CLIENT_TRACE not in output and MARKER not in output and "/media/" not in output and "/api/" not in output
         assert "RuntimeError" in output
-        traces = [line.split("trace_id=")[1].split()[0] for line in output.splitlines()]
+        traces = [line.rsplit("trace_id=", 1)[1].split()[0] for line in output.splitlines()]
         assert len(traces) >= 2
         UUID(traces[0])
         assert traces[0] == traces[1]

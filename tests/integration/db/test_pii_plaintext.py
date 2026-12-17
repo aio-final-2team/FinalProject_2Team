@@ -324,3 +324,34 @@ def test_plaintext_markers_are_absent_from_logs_and_encrypted_backup(tmp_path):
                               env=os.environ.copy(), check=True, timeout=45)
     assert gzip.decompress(restored.stdout) == data
     assert len(list(tmp_path.iterdir())) == 1
+
+
+def test_postgresql_detail_and_sqlalchemy_parameters_do_not_reach_logs(seeded_db):
+    from sqlalchemy import create_engine, text
+    from sqlalchemy.exc import IntegrityError
+
+    marker = "평문검사-홍길동-010-0000-4321"
+    output = io.StringIO()
+    handler = logging.StreamHandler(output)
+    logger = logging.getLogger("sqlalchemy.engine")
+    previous = logger.level
+    logger.setLevel(logging.INFO)
+    logging.root.addHandler(handler)
+    engine = create_engine(seeded_db.url, hide_parameters=True)
+    try:
+        with engine.connect() as connection:
+            connection.execute(text("CREATE TEMP TABLE pii_log_probe (value text UNIQUE)"))
+            connection.execute(text("INSERT INTO pii_log_probe VALUES (:value)"), {"value": marker})
+            try:
+                connection.execute(text("INSERT INTO pii_log_probe VALUES (:value)"), {"value": marker})
+            except IntegrityError as error:
+                assert marker in str(error.orig)  # 실제 서버 DETAIL에 표지가 있는 실패를 재현한다.
+                logger.exception("%s", error)
+            else:
+                raise AssertionError("중복 값 오류가 필요해요")
+        assert marker not in output.getvalue() and "DETAIL" not in output.getvalue()
+        assert "IntegrityError" in output.getvalue()
+    finally:
+        engine.dispose()
+        logging.root.removeHandler(handler)
+        logger.setLevel(previous)
