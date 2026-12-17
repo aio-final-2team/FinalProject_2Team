@@ -481,7 +481,7 @@ def _run_mock_ai(req: Request, trace_id: str | None, *, correction: list[Message
             _state.messages.append(Message(id=_state.next_int(), request_id=req.id, sender_type="agent",
                                            sender_id=None, body=compose(notice, enabled=False)))
             if notice == "other_teacher" and req.type == "consultation":
-                _new_card(req, "consult_slots", teacher)
+                _consultation_card(req, teacher)
             if req.type != "inquiry":
                 set_request_status(req, "escalated", action="assigned", actor_type="agent",
                                    agent_name="supervisor", trace_id=trace_id)
@@ -501,7 +501,7 @@ def _run_mock_ai(req: Request, trace_id: str | None, *, correction: list[Message
     high_risk = req.risk_level in ("urgent", "uncertain")
     reason = {"risk_reason": fields["risk_reason"]} if fields.get("risk_reason") else {}
     if req.type == "consultation":
-        card = _new_card(req, "consult_slots", teacher, draft=reason)
+        card = _consultation_card(req, teacher, reason)
         if teacher or not correction:
             _propose_slots(card, teacher, preferred_times=correction[-1].body if correction else None)
         set_request_status(req, "needs_info", action="info_requested", card=card, actor_type="agent",
@@ -530,6 +530,20 @@ def _run_mock_ai(req: Request, trace_id: str | None, *, correction: list[Message
         return
     set_request_status(req, "awaiting_review", action="checked", card=card, actor_type="agent",
                        agent_name="checker", trace_id=trace_id)
+
+
+def _consultation_card(req, teacher, draft=None):
+    if req.started_design == "a" and not slots_of_request(req.id):
+        card = next((c for c in cards_of(req.id) if c.kind == "consult_slots"
+                     and c.status in ("pending", "unassigned") and not c.draft), None)
+        if card:
+            unassigned = card.assignee_id is not None and teacher is None
+            card.assignee_id, card.status, card.draft = teacher, "pending" if teacher else "unassigned", draft or {}
+            card.version += 1
+            if unassigned:
+                add_event(req, "created", card=card, actor_type="agent", agent_name="supervisor")
+            return card
+    return _new_card(req, "consult_slots", teacher, draft=draft)
 
 
 def _new_card(req: Request, kind: str, assignee: UUID | None, draft: dict | None = None) -> Card:
