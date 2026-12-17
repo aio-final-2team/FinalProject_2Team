@@ -1,0 +1,113 @@
+"""E1 표지·흐름과 DB 전체/덤프 검사. 후속 갈래는 함수와 표지 목록을 넓혀요."""
+
+import os
+import subprocess
+from uuid import uuid4
+
+import pytest
+from sqlalchemy import text
+
+from app.core import db, users
+from app.core.auth import issue_token
+from app.core.pii_fields import FIELDS, write_row
+from app.mock import seed
+
+BASE = "/api/v1"
+MARKERS = ("평문검사-홍길동", "평문검사-원아", "평문검사-인계자", "010-0000-4321", "01000004321", "2021-02-17")
+
+
+def run_e1_flow(client, engine):
+    from app.core.account_auth import issue_account_token
+    from app.modules.accounts import accounts
+
+    def post(path, payload=None, headers=None, status=200):
+        response = client.post(BASE + path, json=payload, headers=headers)
+        assert response.status_code == status, response.text
+        return response.json()
+
+    with engine.begin() as connection:
+        connection.execute(text("UPDATE children SET display_name=:display_name,birth_date=:birth_date WHERE id=:id"),
+                           {**write_row({"display_name": MARKERS[1], "birth_date": MARKERS[5]}, "children"), "id": seed.CHILD})
+    teacher = {"Authorization": "Bearer " + issue_token(users.get_member(seed.TEACHER))}
+    sent = post("/auth/phone/start", {"phone": MARKERS[3]}, status=202)
+    verified = post("/auth/phone/verify", {"phone": MARKERS[4], "code": sent["dev_code"]})
+    registered = post("/auth/signup", {"phone_token": verified["phone_token"], "display_name": MARKERS[0],
+                                      "password": "[TEST] pii-password"}, status=201)
+    account = accounts.by_phone(MARKERS[4])
+    auth = {"Authorization": "Bearer " + issue_account_token(account)}
+    assert registered["account"]["display_name"] == MARKERS[0]
+    invitation = post("/invites", {"kind": "guardian", "phone": MARKERS[3], "child_id": str(seed.CHILD),
+                                   "relation": "mother"}, teacher, 201)
+    joined = post("/signup/join", {"code": invitation["dev_code"], "child_birth_date": MARKERS[5]}, auth, 202)
+    post(f"/join-requests/{joined['join_request']['id']}/approve", headers=teacher)
+    member = accounts.memberships(account.id)[0]
+    parent = {"Authorization": "Bearer " + issue_token(users.get_member(member["user_id"]))}
+    consent = client.get(BASE + "/consents", headers=parent).json()
+    post("/consents", {"items": [item["item"] for item in consent["items"]],
+                       "terms_version": consent["terms_version"]}, parent)
+    created = post("/requests", {"client_request_id": str(uuid4()), "type": "pickup", "child_id": str(seed.CHILD),
+                                "body": "[TEST] 귀가 인계 확인", "pickup_name": MARKERS[2],
+                                "pickup_relation": "이모"}, parent, 202)
+    rid = created["request"]["id"]
+    confirmed = post(f"/requests/{rid}/care-decisions", {"version": 1, "decision": "confirm"}, teacher)
+    assert confirmed["care"]["pickup_name"] == MARKERS[2]
+    post(f"/requests/{rid}/care-decisions", {"version": 1, "decision": "confirm"}, teacher)
+    return rid
+
+
+def scan_database(connection, markers=MARKERS):
+    quote = connection.dialect.identifier_preparer.quote_identifier
+    hits = {}
+    columns = connection.execute(text("""SELECT c.table_name,c.column_name FROM information_schema.columns c
+        JOIN information_schema.tables t USING(table_catalog,table_schema,table_name)
+        WHERE c.table_schema='public' AND t.table_type='BASE TABLE'
+          AND c.udt_name IN ('text','varchar','bpchar','json','jsonb','_text','_varchar')
+        ORDER BY c.table_name,c.ordinal_position"""))
+    for table, column in columns:
+        count = connection.scalar(text(f"SELECT count(*) FROM {quote(table)} WHERE " + " OR ".join(
+            f"strpos({quote(column)}::text,:m{i})>0" for i in range(len(markers)))),
+            {f"m{i}": marker for i, marker in enumerate(markers)})
+        if count:
+            hits[f"{table}.{column}"] = count
+    return hits
+
+
+def dump_database():
+    url = db.database_url()
+    container = os.getenv("TEST_DB_CONTAINER")
+    args = ["docker", "exec", container, "pg_dump", "-U", "yuchion", "-d", "yuchion_test"] if container else ["pg_dump"]
+    result = subprocess.run([*args, "--data-only", "--no-owner", "--no-privileges"], check=True,
+        capture_output=True, env={**os.environ, "PGHOST": url.host or "localhost", "PGPORT": str(url.port or 5432),
+                                  "PGUSER": url.username or "", "PGPASSWORD": url.password or "", "PGDATABASE": url.database or ""})
+    return result.stdout
+
+
+@pytest.fixture
+def e1_flow(db_client, seeded_db, monkeypatch):
+    from app import backend
+    from app.modules.accounts import accounts, invites
+    monkeypatch.setattr(backend, "accounts", accounts)
+    monkeypatch.setattr(backend, "invites", invites)
+    with seeded_db.begin() as connection:
+        connection.execute(text("DELETE FROM accounts"))
+        connection.execute(text("DELETE FROM phone_verifications"))
+    return seeded_db, run_e1_flow(db_client, seeded_db)
+
+
+def test_e1_ssot_fields_have_no_marker(e1_flow):
+    engine, rid = e1_flow
+    with engine.connect() as connection:
+        hits = scan_database(connection)
+        assert not {f.name: hits[f.name] for f in FIELDS if f.name in hits}
+        keys = list(connection.scalars(text("SELECT dedupe_key FROM notifications WHERE request_id=:id "
+                                            "AND dedupe_key LIKE 'unregistered_pickup:%'"), {"id": rid}))
+        assert len(keys) == 1 and keys[0].startswith("unregistered_pickup:h1:")
+
+
+def test_e1_flow_has_no_plaintext_in_any_table_or_dump(e1_flow):
+    engine, _ = e1_flow
+    with engine.connect() as connection:
+        hits = scan_database(connection)
+    dump = dump_database()
+    dump_hits = {i: dump.count(marker.encode()) for i, marker in enumerate(MARKERS) if marker.encode() in dump}
+    assert not hits and not dump_hits, {"database_columns": hits, "dump_marker_counts": dump_hits}
