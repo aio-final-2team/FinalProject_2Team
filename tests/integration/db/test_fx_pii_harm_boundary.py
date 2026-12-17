@@ -1,0 +1,78 @@
+"""[TEST] 낱말 선 밖의 명백한 위해도 실제 감독 경계에서 긴급으로 올려요."""
+
+import json
+from uuid import uuid4
+
+import pytest
+from sqlalchemy import text
+
+from app.core import users
+from app.mock import seed
+from app.modules.documents import reply_service as reply
+from app.modules.requests import agent_stub, commands, graph_agent, supervisor
+from tests.integration.db.test_a_reply import run
+from tests.integration.db.test_cards import BASE, auth
+from tests.integration.db.test_request_tools_db import sent_inquiry
+from tests.integration.db.test_requests import rows
+
+BODY = "[TEST] 아이 몸에 멍이 여러 개 있는데 설명 부탁드립니다."
+HARM = "아이 몸에 멍이 여러 개 있는데"
+
+
+class Model:
+    def json(self, system, user):
+        return dict(risk_level="uncertain", risk_category="child_safety", urgency="normal", intent="ask",
+                    harm_quote=HARM)
+
+
+@pytest.mark.parametrize("path", ["a", "legacy", "collaboration"])
+def test_explicit_harm_stops_workers(seeded_db, monkeypatch, path):
+    calls = []
+    monkeypatch.setattr(reply, "draft_answer", lambda *args: calls.append(args))
+    monkeypatch.setenv("LLM_MODEL_SUPERVISOR", "[TEST]")
+    monkeypatch.setattr(supervisor, "OpenAIModel", lambda _: Model())
+    monkeypatch.setattr(agent_stub, "prefetch_public", lambda *a, **kw: {})
+    monkeypatch.setattr(agent_stub, "draft_outside_lock", lambda req, fields, _: calls.append(fields)
+                        if fields["risk_level"] != "urgent" else None)
+    with seeded_db.begin() as conn:
+        req, _ = commands.intake(conn, users.get_user(seed.PARENT), type="inquiry", child_id=seed.CHILD,
+                                 body=BODY, client_request_id=str(uuid4()), trace_id="[TEST]",
+                                 design="a" if path == "a" else "legacy")
+    if path == "a":
+        result, = run(seeded_db, req["id"], Model())
+        assert not result.cards and [r.needed for r in result.reports] == ["human"]
+    elif path == "legacy":
+        agent_stub.run_request(req["id"])
+        assert len([c for c in rows(seeded_db, "cards", req["id"]) if c["kind"] == "director_report"]) == 1
+    else:
+        fields = graph_agent._high_risk_request(req["id"])
+        assert (fields["risk_level"], fields["urgency"]) == ("urgent", "urgent")
+        return
+    saved = rows(seeded_db, "requests", req["id"])[0]
+    assert (saved["risk_level"], saved["risk_category"], saved["status"], calls) == (
+        "urgent", "child_safety", "escalated", [])
+    assert saved["body"] == BODY
+    with seeded_db.connect() as conn:
+        assert conn.scalar(text("SELECT count(*) FROM request_messages WHERE request_id=:rid AND sender_type='agent'"),
+                           dict(rid=req["id"])) == 0
+
+
+def test_legacy_followup_uses_the_same_harm_boundary(db_client, seeded_db, monkeypatch):
+    card, _ = sent_inquiry(db_client, seeded_db, monkeypatch)
+    seen = []
+
+    class Followup(Model):
+        def json(self, system, user):
+            assert seeded_db.pool.checkedout() == 0
+            seen.append(json.loads(user)["body"])
+            return super().json(system, user)
+
+    monkeypatch.setenv("LLM_MODEL_SUPERVISOR", "[TEST]")
+    monkeypatch.setattr(supervisor, "OpenAIModel", lambda _: Followup())
+    monkeypatch.setenv("ANSWER_WRITER", "stub")
+    response = db_client.post(f"{BASE}/requests/{card['request_id']}/messages", headers=auth(seed.PARENT),
+                              json={"body": BODY})
+    assert response.status_code == 201, response.text
+    req = rows(seeded_db, "requests", card["request_id"])[0]
+    assert (req["risk_level"], req["status"]) == ("urgent", "escalated")
+    assert len(seen) == 1 and BODY in seen[0]
