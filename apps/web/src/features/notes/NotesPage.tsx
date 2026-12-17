@@ -19,7 +19,7 @@ import { careStatusText } from "@/domain/notes";
 import { NOTE_STATUS, checkTitle, dateLabel, itemLabel, nameI, noMd, todayKST, type ActivityItem, type DailyNote, type NoteItem } from "@/domain/notes";
 import { NotePhotos } from "./NotePhotos";
 import { PickCard } from "./compose/PickCard";
-import { suggestionFailure, useSuggestActivities } from "./compose/useSuggest";
+import { useSuggestActivities } from "./compose/useSuggest";
 import { useNextMeal } from "@/api/meals";
 import { useClassPhotos } from "@/api/classPhotos";
 import { AuthPhoto } from "@/components/AuthPhoto";
@@ -290,14 +290,13 @@ function Compose({ onStarted }: { onStarted: (id: string) => void }) {
   const noPhotos = usable.length === 0;
   /* 포토 에이전트가 실패했거나 후보가 없으면 선생님이 적은 한 줄로 이어 간다(12/04 결정 4: AI 제안이 실패해도 직접 써서 진행) */
   const suggestFailed = suggest.isError || (!!suggest.data && !cands.length);
-  const failure = suggestionFailure(suggest.error);
   const row = "flex min-h-11 items-center gap-2 border-t border-sep py-2.5 text-callout first:border-t-0";
   return (
     <Frame title="알림장 만들기" step={0} stage={suggest.isPending ? "finding" : suggestFailed ? "failed" : "gather"} back={back} head={
       suggest.isPending ? { back: () => navigate("/teacher/home"), label: AGENT.photo, text: "오늘 활동 글을\n준비하고 있어요", on: "scan2",
           /* 12/08: 무엇을 넣고 무엇이 나오는지 + 대표 사진과 활동 찾기 사진의 차이 */
           sub: `정리된 사진 ${usable.length}장과 선생님 기록을 바탕으로, 활동 글 후보를 만들어요.` }
-      : suggestFailed ? { back: () => navigate("/teacher/home"), label: AGENT.photo, text: "활동을 찾지 못했어요", sub: failure.message, on: null }
+      : suggestFailed ? { back: () => navigate("/teacher/home"), label: AGENT.photo, text: "활동을 찾지 못했어요", sub: "직접 활동 글을 쓰거나 활동 사진에 사진을 더 등록해 다시 찾아보세요.", on: null }
       : noPhotos ? { back: () => navigate("/teacher/home"), text: "오늘 반에서 한 활동을\n적어 주세요", sub: "모든 아이 초안의 첫 문장이 돼요." }
       /* 12/08 성주: 포토 에이전트 줄은 큰 요청 바로 밑에 */
       : { back: () => navigate("/teacher/home"), text: <>오늘 사진 <Hl>{dayCount}장</Hl> 중{"\n"}알림장에 쓸 대표 사진을 골라 주세요</>,
@@ -357,9 +356,9 @@ function Compose({ onStarted }: { onStarted: (id: string) => void }) {
           <PrimaryButton disabled={!manual.trim()} onClick={() => setStage("confirm")}>다음</PrimaryButton>
         ) : suggestFailed ? (
           <>
-            {failure.canRetry && <PrimaryButton disabled={!cover} onClick={find} loading={suggest.isPending}>다시 찾기</PrimaryButton>}
+            <PrimaryButton disabled={!cover} onClick={find} loading={suggest.isPending}>다시 찾기</PrimaryButton>
             <SubButton tone="tint" className="h-12 w-full" disabled={!cover} onClick={() => { if (manual.trim()) setStage("confirm"); else { setErr("오늘 반 활동을 한 줄 이상 적어 주세요. 모든 아이 초안의 첫 문장이 돼요."); document.getElementById("note-activities")?.focus(); } }}>활동 글 직접 적고 계속</SubButton>
-            {failure.canRetry && <Link to="/teacher/photos?return=notes" className="mx-auto inline-flex min-h-11 items-center text-footnote font-semibold text-accent-ink active:opacity-70">활동 사진에 사진 더 넣기</Link>}
+            <Link to="/teacher/photos?return=notes" className="mx-auto inline-flex min-h-11 items-center text-footnote font-semibold text-accent-ink active:opacity-70">활동 사진에 사진 더 넣기</Link>
           </>
         ) : (
           <>
