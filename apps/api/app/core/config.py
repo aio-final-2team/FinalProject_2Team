@@ -46,6 +46,10 @@ class Settings:
     log_detail: str = "basic"
     ai_run_retention_days: int = 30
     access_log_retention_days: int = 730
+    # 값 검사는 암호화나 마이그레이션을 시작할 때 field_crypto.keyring에서 한다.
+    pii_keys: str = field(default="", repr=False)
+    pii_active_key: str = ""
+    pii_index_key: str = field(default="", repr=False)
 
 
 def _retention_days(name, default):
@@ -138,6 +142,9 @@ def load_settings() -> Settings:
         log_detail=log_detail,
         ai_run_retention_days=_retention_days("AI_RUN_RETENTION_DAYS", Settings.ai_run_retention_days),
         access_log_retention_days=_retention_days("ACCESS_LOG_RETENTION_DAYS", Settings.access_log_retention_days),
+        pii_keys=os.getenv("PII_KEYS", ""),
+        pii_active_key=os.getenv("PII_ACTIVE_KEY", ""),
+        pii_index_key=os.getenv("PII_INDEX_KEY", ""),
         video_provider=video_provider,
         jitsi_url=jitsi_url, jitsi_app_id=jitsi_app_id, jitsi_app_secret=jitsi_app_secret,
         consultation_analyzer=consultation_analyzer,

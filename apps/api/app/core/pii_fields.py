@@ -1,0 +1,39 @@
+"""암호화할 컬럼의 단일 목록(SSOT). 마이그레이션·회전 도구·평문 검사 시험이 모두 이 목록을 읽는다.
+
+마이그레이션은 작성 시점 목록을 복사해 두고 이후 목록 변경의 영향을 받지 않는다.
+"""
+
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True)
+class PiiField:
+    table: str
+    column: str
+    kind: str              # "text" | "date" | "json" | "bytes"
+    index_column: str | None = None   # 같은 값 찾기가 필요하면 blind_index를 담는 컬럼
+    normalize: str = "text"           # "text" | "phone"
+    json_keys: tuple[str, ...] = ()   # kind="json"일 때 암호화할 내용 키(연결 ID는 그대로)
+
+    @property
+    def name(self) -> str:
+        return f"{self.table}.{self.column}"
+
+    @property
+    def index_only(self) -> bool:
+        """같은 칸에 검색값만 저장하는 경우 암호문 회전에서 제외한다."""
+        return self.index_column == self.column
+
+
+FIELDS: tuple[PiiField, ...] = (
+    PiiField("children", "display_name", "text"),
+    PiiField("children", "birth_date", "date"),
+    PiiField("users", "display_name", "text"),
+    PiiField("accounts", "display_name", "text"),
+    PiiField("accounts", "phone", "text", index_column="phone_index", normalize="phone"),
+    PiiField("accounts", "kakao_id", "text", index_column="kakao_id_index"),
+    PiiField("phone_verifications", "phone", "text", index_column="phone_index", normalize="phone"),
+    PiiField("invites", "phone", "text", index_column="phone_index", normalize="phone"),
+    # 미등록 인계자 알림에만 적용한다. 다른 종류의 알림 키는 기존 형식을 유지한다.
+    PiiField("notifications", "dedupe_key", "text", index_column="dedupe_key"),
+)
