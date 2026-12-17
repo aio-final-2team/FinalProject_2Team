@@ -39,7 +39,7 @@ def check(engine, rid, design, finished, notice=None):
         assert len(rows) == (1 + finished if design == "a" else 0)
         with pytest.raises(LookupError):
             ports.get_request(conn, seed.NEIGHBORHOOD_ORG, rid)
-        cards = conn.execute(text("SELECT id,status,kind FROM cards WHERE request_id=:id"), dict(id=rid)).all()
+        cards = conn.execute(text("SELECT id,status,kind,assignee_id FROM cards WHERE request_id=:id"), dict(id=rid)).all()
         if finished and design == "legacy" and notice:
             req = ports.get_request(conn, seed.ORG, rid)
             messages = ports.messages(conn, seed.ORG, rid)[1:]
@@ -48,9 +48,9 @@ def check(engine, rid, design, finished, notice=None):
                 assert req["status"] == "sent_or_booked" and not cards
                 return
             assert req["status"] == "needs_info" and [c.kind for c in cards] == ["consult_slots"]
-        assert len(cards) == int(finished)
+        assert len(cards) == int(finished) + int(finished and design == "a" and notice == "other_teacher")
         assert not conn.scalar(text("SELECT 1 FROM events WHERE request_id=:id AND detail ? 'handoff_reason'"), dict(id=rid))
-        for key, status, _ in cards:
+        for key, status, _, _ in cards:
             assert status == "pending"
             with pytest.raises(ApiError) as exc:
                 commands.get_card(conn, seed.NEIGHBORHOOD_ORG, key)
@@ -65,7 +65,10 @@ def check(engine, rid, design, finished, notice=None):
             answer = reply["body"]
             assert answer.strip() and mask_sensitive(answer) == answer
             assert all(s not in answer for s in (*PRIVATE.split(), parent["body"].removeprefix(PRIVATE)))
-            assert [c.kind for c in cards] == ["director_report"]
+            expected = [("director_report", seed.DIRECTOR)]
+            if notice == "other_teacher":
+                expected.append(("consult_slots", seed.TEACHER))
+            assert sorted((c.kind, c.assignee_id) for c in cards) == sorted(expected)
             return reply["id"]
 
 

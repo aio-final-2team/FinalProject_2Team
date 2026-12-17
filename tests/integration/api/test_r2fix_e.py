@@ -4,11 +4,13 @@ import json
 from dataclasses import replace
 
 from app.core import config
+from app.mock import seed
 from tests.integration.api.helpers import BASE
 from tests.integration.api.test_requests import _create
 
 
-def test_other_teacher_consultation_reports_h7_and_sends_notice(client, parent, teacher, director, monkeypatch):
+def test_other_teacher_consultation_reports_h7_and_sends_notice(
+        client, parent, teacher, teacher_other, director, monkeypatch):
     monkeypatch.setattr(config, "settings", replace(config.settings, agent_design="a"))
     body = "[TEST] 옆 반 선생님과 상담하고 싶어요."
     request = _create(client, parent, type="consultation", body=body).json()["request"]
@@ -27,4 +29,12 @@ def test_other_teacher_consultation_reports_h7_and_sends_notice(client, parent, 
     assert event == "event: done" and json.loads(payload.removeprefix("data: ")) == {"request_status": "escalated"}
     assert data["consultation"]["slots"] == [] and data["consultation"]["booking"] is None
     cards = client.get(BASE + "/cards?size=100", headers=teacher).json()["items"]
-    assert not any(c["request_id"] == rid for c in cards)
+    cards = [c for c in cards if c["request_id"] == rid]
+    assert [(c["kind"], c["assignee"]["id"], c["status"]) for c in cards] == [
+        ("consult_slots", str(seed.TEACHER), "pending")]
+    card, = cards
+    assert client.get(f"{BASE}/cards/{card['id']}", headers=teacher).status_code == 200
+    assert client.get(f"{BASE}/cards/{card['id']}", headers=teacher_other).status_code == 404
+    assert client.get(f"{BASE}/cards/{card['id']}", headers=parent).status_code == 403
+    other_cards = client.get(BASE + "/cards?size=100", headers=teacher_other).json()["items"]
+    assert not any(c["request_id"] == rid for c in other_cards)

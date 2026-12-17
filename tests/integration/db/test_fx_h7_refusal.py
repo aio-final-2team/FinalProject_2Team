@@ -60,14 +60,18 @@ def test_single_notice_after_switch_and_replay(seeded_db, monkeypatch, notice, k
     assert body.strip() and mask_sensitive(body) == body
     assert not any(s in body for s in (*PRIVATE.split(), question))
     assert final_actions(seeded_db) == before | {("message", str(reply["id"]))}
-    assert [(c["kind"], c["assignee_id"]) for c in cards] == [("director_report", seed.DIRECTOR)]
+    expected = [("director_report", seed.DIRECTOR)]
+    if notice == "other_teacher":
+        expected.append(("consult_slots", seed.TEACHER))
+    assert sorted((c["kind"], c["assignee_id"]) for c in cards) == sorted(expected)
     with seeded_db.connect() as conn:
         assert ports.get_request(conn, seed.ORG, rid)["status"] == "escalated"
         assert conn.scalars(text("""
             SELECT h.code FROM agent_holds h JOIN agent_dispatch d ON d.id=h.dispatch_id
             WHERE d.incident_id=:id AND h.released_at IS NULL
         """), dict(id=rid)).all() == ["H7"]
-        assert not conn.scalar(text("SELECT 1 FROM approvals WHERE card_id=:id"), dict(id=cards[0]["id"]))
+        assert not conn.scalar(text("SELECT 1 FROM approvals WHERE card_id=ANY(:ids)"),
+                               dict(ids=[c["id"] for c in cards]))
 
 
 @pytest.mark.parametrize("stage", ["success", "writer_error", "checker_rejected"])
