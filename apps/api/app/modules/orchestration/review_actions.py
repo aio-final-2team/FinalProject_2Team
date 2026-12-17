@@ -10,7 +10,7 @@ from app.core import scope, users
 from app.core.constants import CARE_REQUEST_TYPES
 from app.core.db import transaction
 from app.core.errors import ApiError
-from app.modules.consultations import preparation
+from app.modules.consultations import notes, preparation
 from app.modules.orchestration import store
 from app.modules.requests import commands, events
 
@@ -40,9 +40,7 @@ def _current_target(conn, row, *, lock=False):
                 SELECT id FROM children WHERE org_id=:org AND id=:child AND classroom_id=:room FOR SHARE
             """), dict(org=row["org_id"], child=row["child_id"], room=row["classroom_id"])):
                 return False
-            booking_id = conn.scalar(text("""
-                SELECT booking_id FROM consultation_notes WHERE org_id=:org AND id=:note AND created_by=:teacher
-            """), dict(org=row["org_id"], note=source_id, teacher=row["assignee_id"]))
+            booking_id = notes.recording_booking(conn, row["org_id"], source_id, row["assignee_id"], lock=lock)
             if booking_id is None:
                 return False
         else:
