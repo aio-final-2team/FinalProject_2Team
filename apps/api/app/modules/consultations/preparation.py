@@ -1,4 +1,4 @@
-"""상담 사건은 예약 또는 녹취 UUID로 한 번만 등록한다. 상세 메모는 담임이 열 때 조립한다."""
+"""예약·녹취 또는 담임 지시마다 한 번만 등록한다. 상세 메모는 담임이 열 때 조립한다."""
 
 from dataclasses import replace
 from uuid import UUID
@@ -23,7 +23,7 @@ def _scope(conn, org, booking_id, *, booking_only=False):
         WHERE org_id=:org AND id=:id AND status='confirmed'
     """), dict(org=org, id=booking_id)).one_or_none()
     if not booking and not booking_only:
-        # 자유 지시의 비공개 검토안은 예약 대신 감독이 기록한 원래 배정으로 다시 검사한다.
+        # 담임 지시는 예약 대신 감독이 기록한 원래 배정으로 다시 검사한다.
         from app.modules.orchestration.staff_instructions import preparation_scope
         return preparation_scope(conn, org, booking_id)
     teacher = users.get_user(booking.teacher_id) if booking else None
@@ -82,8 +82,9 @@ def consult_prep(incident: Incident, item: WorkItem) -> RoleResult:
     _check(incident, item, "consult_prep")
     with transaction() as conn:
         scope = incident.scope
-        if not _same_target(conn, incident.org_id, incident.source_id, scope):
-            raise PermissionError("예약 대상이 달라요")
+        current = _scope(conn, incident.org_id, incident.source_id)
+        if replace(current, today=scope.today) != scope:
+            raise PermissionError("상담 준비 대상이 달라요")
         return preparation_review(conn, incident, item)
 
 

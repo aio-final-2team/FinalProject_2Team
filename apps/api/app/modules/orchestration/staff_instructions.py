@@ -4,6 +4,7 @@ from contextlib import nullcontext
 from dataclasses import replace
 from datetime import datetime
 from types import SimpleNamespace
+from uuid import UUID, uuid5
 
 from sqlalchemy import text
 
@@ -18,6 +19,7 @@ from app.core.db import transaction
 from app.core.errors import ApiError
 from app.core.request_id import active_trace_id
 from app.core.schedule import KST
+from app.modules.accounts.onboarding import _roster_classroom
 from app.modules.consultations import preparation, slots
 from app.modules.documents import ports, reply_service, tools
 from app.modules.orchestration import entry, store
@@ -26,9 +28,24 @@ from app.modules.orchestration.scope import build_scope
 from app.modules.requests import commands, supervisor
 
 
+def _teacher_scope(conn, org, actor, room, child):
+    if actor.role != "teacher":
+        raise ApiError(403, "FORBIDDEN_ROLE")
+    _roster_classroom(conn, actor, room)
+    if not child or not conn.scalar(text("""
+        SELECT 1 FROM children c JOIN classroom_staff s USING (classroom_id,org_id)
+        WHERE c.id=:child AND c.org_id=:org AND c.classroom_id=:room AND c.withdrawn_at IS NULL
+          AND s.user_id=:actor AND s.is_homeroom FOR SHARE
+    """), dict(org=org, child=child, room=room, actor=actor.id)):
+        raise ApiError(404, "NOT_FOUND")
+    return build_scope(conn, org, actor, classroom_id=room, child_id=child)
+
+
 def _scope(conn, user, data):
     actor = commands._user(user.org_id, user.id, "teacher", "director")
     try:
+        if data.work_type == "consult_prep":
+            return _teacher_scope(conn, user.org_id, actor, data.classroom_id, data.child_id)
         scope = build_scope(conn, user.org_id, actor, classroom_id=data.classroom_id, child_id=data.child_id)
         if actor.role == "director":
             target = dict(org_id=user.org_id, classroom_id=data.classroom_id)
@@ -87,20 +104,35 @@ def _verified(conn, scope, result):
 
 
 def preparation_scope(conn, org, key):
+    # 예약에서 생성한 사건은 incident_id가 예약 ID 자체다. 취소된 예약은 이 경로로 열 수 없다.
     row = conn.execute(text("""
         SELECT classroom_id,child_id,teacher_id FROM agent_dispatch
-        WHERE org_id=:org AND source_kind='staff_instruction' AND source_id=:key AND work_type='consult_prep'
-    """), dict(org=org, key=str(key))).one_or_none()
+        WHERE org_id=:org AND source_id=:key AND work_type='consult_prep'
+          AND (source_kind='staff_instruction' OR (source_kind='consult_prep' AND incident_id=:staff))
+    """), dict(org=org, key=str(key), staff=uuid5(UUID(str(key)), "consult_prep"))).one_or_none()
     if not row or not row.child_id:
         raise PermissionError("상담 준비 배정이 없어요")
     teacher = commands._user(org, row.teacher_id, "teacher")
-    return build_scope(conn, org, teacher, classroom_id=row.classroom_id, child_id=row.child_id)
+    return _teacher_scope(conn, org, teacher, row.classroom_id, row.child_id)
+
+
+def memo(user, key):
+    with transaction() as conn:
+        try:
+            scope = preparation_scope(conn, user.org_id, key)
+            if scope.teacher_id != user.id:
+                raise ApiError(404, "NOT_FOUND")
+            return preparation._memo(conn, user.org_id, scope, key)
+        except PermissionError:
+            raise ApiError(404, "NOT_FOUND") from None
 
 
 def _prepare(event, item):
     with transaction() as conn:
         if event.scope.actor_id != event.scope.teacher_id or not event.scope.child_id:
             raise PermissionError("담임만 준비할 수 있어요")
+        actor = commands._user(event.org_id, event.scope.actor_id, "teacher")
+        _teacher_scope(conn, event.org_id, actor, event.scope.classroom_id, event.scope.child_id)
         return preparation.preparation_review(conn, event, item)
 
 
@@ -166,7 +198,9 @@ def submit(user, data):
     org, key = user.org_id, data.source_id(user)
     with transaction() as conn:
         scope = _scope(conn, user, data)
-        event = Incident(org, key, "staff_instruction", key, 1, None, scope, active_trace_id.get() or str(key))
+        kind = "consult_prep" if data.work_type == "consult_prep" else "staff_instruction"
+        incident = key if kind == "staff_instruction" else uuid5(key, kind)
+        event = Incident(org, incident, kind, key, 1, None, scope, active_trace_id.get() or str(key))
         if store.started_design(conn, event.source_kind, key) == "a":
             return key
     owners = entry.owner_ports()

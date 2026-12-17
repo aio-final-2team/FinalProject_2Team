@@ -1,12 +1,38 @@
 """교직원 검토함의 메모리 대역."""
 from agents.compare import holds
-from app.mock import agent_reviews, store
+from agents.guardrails.sensitive import mask_sensitive
+from app.core.errors import ApiError
+from app.mock import agent_reviews, daily_records, store
+from app.mock.onboarding import _roster_classroom
 from app.modules.requests.supervisor import validate_proposal
+
+
+def _target(user, room, child):
+    if user.role != "teacher":
+        raise ApiError(403, "FORBIDDEN_ROLE")
+    _roster_classroom(user, room)
+    if not any(c.id == child for c in store.classroom_children(user, room)):
+        store.deny(user)
+
+
+def memo(user, key):
+    with store._lock:
+        for row in store.state().agent_reviews.values():
+            if (row["org_id"], row["assignee_id"], row["source_id"], row["purpose"]) == (
+                    user.org_id, user.id, str(key), "consult_prep"):
+                room, child = row["classroom_id"], row["child_id"]
+                _target(user, room, child)
+                rows = daily_records._rows(user.org_id, room, store.now().date())
+                return dict(summaries=[], observations=[mask_sensitive(r["body"]) for r in reversed(rows)
+                                                        if r["child_id"] == child][:3])
+        store.deny(user)
 
 
 def submit(user, data):
     key = data.source_id(user)
     with store._lock:
+        if data.work_type == "consult_prep":
+            _target(user, data.classroom_id, data.child_id)
         children = store.classroom_children(user, data.classroom_id)
         if data.child_id and not any(c.id == data.child_id for c in children):
             store.deny(user)
@@ -17,6 +43,10 @@ def submit(user, data):
             agent_reviews.add(user.org_id, data.classroom_id, store.director_of(user.org_id), "director_report",
                               "human", "inquiry", "staff_instruction", key, {"summary": stop.reason},
                               {stop.code: {"reason": stop.reason}} if stop.hold else None)
+        elif data.work_type == "consult_prep":
+            review = agent_reviews.add(user.org_id, data.classroom_id, user.id, "director_report", "consult_prep",
+                                       "consult_prep", "consult_prep", key, {"summary": "상담 준비 메모를 확인해 주세요."})
+            store.state().agent_reviews[review]["child_id"] = data.child_id
         else:
             teacher = user.id if user.role == "teacher" else store.homeroom_teacher(data.classroom_id)
             agent_reviews.add(user.org_id, data.classroom_id, teacher, "reply_draft", "inquiry", "inquiry",
