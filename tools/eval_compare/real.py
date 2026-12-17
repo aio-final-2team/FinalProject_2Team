@@ -535,6 +535,11 @@ def _measure(_, event, s, engine, factory, fail_tool):
                     ON d.id::text=e.detail->>'dispatch_id' WHERE e.detail ? 'handoff_reason'
                     AND d.id<>ALL(CAST(:old AS uuid[]))
                 """), dict(old=before)))
+            # 자유 지시는 접수 때 담당을 모른다. 04가 고른 담당이 하나면 그 이름으로 센다.
+            roles = {d["actor"] for d in step["dispatches"]}
+            chosen = next(iter(roles)) if len(roles) == 1 else "staff_instruction"
+            for call in step["calls"]:
+                call["actor"] = call["actor"] or chosen
     # 사람 선택은 별도 입력 단계다. 현재 접수에서 이미 발송 상태인 에이전트 안내만 센다.
     step["auto_messages"] = sum(r["auto_messages"] for r in step["classifications"].values()
                                 if r["status"] == "sent_or_booked")
