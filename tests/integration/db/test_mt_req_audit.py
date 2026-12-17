@@ -117,8 +117,10 @@ def test_runs_for_each_rewrite(seeded_db, monkeypatch, design, level):
     with seeded_db.connect() as conn:
         runs = conn.execute(text("SELECT * FROM ai_runs ORDER BY created_at")).mappings().all()
         assert [r.role for r in runs] == ["supervisor", *(["writer", "checker"] * 3)]
+        # 분류는 request, 회신 초안을 쓰고 확인한 호출은 기억 합친 뒤 reply 기능으로 묶여요.
         assert all((r.feature, r.target_type, r.target_id, r.org_id, r.child_id) ==
-                   ("request", "request", str(rid), seed.ORG, seed.CHILD) for r in runs)
+                   ("request" if r.role == "supervisor" else "reply", "request", str(rid), seed.ORG, seed.CHILD)
+                   for r in runs)
         if design == "a":
             assert {r.trace_id for r in runs} == {"test-trace"}
         for row, codes in zip(runs[2::2], [["날짜", "누락"], ["출처"], []], strict=True):

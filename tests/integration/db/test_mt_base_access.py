@@ -148,8 +148,9 @@ def test_teacher_memo_records_and_review(db_client, seeded_db, booked, caplog):
         response = db_client.get(BASE + path, headers=auth(teacher.id))
         assert response.status_code == 200, response.text
     rows = audit(seeded_db)
+    # 검토함 목록은 빈 칸을 알리려 준비 자료를 읽고(1건), 목록을 연 것도 따로 남아(1건) 담임 열람이 둘이에요.
     assert [(r.role, r.result) for r in rows if r.resource_type == "consult_prep"] == [
-        ("teacher", "ok"), ("director", "denied"), ("teacher", "ok")]
+        ("teacher", "ok"), ("director", "denied"), ("teacher", "ok"), ("teacher", "ok")]
     assert any(r.resource_id == str(record) and r.resource_type == "daily_record" for r in rows)
     assert any(r.resource_type == "consultation_note" for r in rows)
     assert SECRET not in caplog.text and "summaries=0 observations=1" in caplog.text

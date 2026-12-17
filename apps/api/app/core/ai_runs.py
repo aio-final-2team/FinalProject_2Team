@@ -45,7 +45,12 @@ def ai_run(feature, role, *, prompt_version=None, target_type=None, target_id=No
     try:
         yield
     finally:
+        saved = _current.get().last_id
         _current.reset(token)
+        outer_run = _current.get()
+        if saved and outer_run:
+            # 안쪽 호출이 남긴 행을 바깥 맥락이 이어받아, 바깥에서 알린 검사 결과가 그 행에 붙게 한다.
+            _current.set(replace(outer_run, last_id=saved))
 
 
 @best_effort
