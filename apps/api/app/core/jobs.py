@@ -35,6 +35,7 @@ def run_api_maintenance():
                 return
             # 이 연결은 잠금만 쥐어요. 단계마다 자기 트랜잭션을 따로 열어서, 한 단계 실패가 다른 단계에 번지지 않아요.
             from app.core.consultation_notes import expire_unconfirmed
+            from app.core import online_judge
             from app.core.log_policy import purge_expired
             from app.maintenance.purge_withdrawn import purge_due
             from app.modules.photos.class_photos import pending, run
@@ -47,7 +48,7 @@ def run_api_maintenance():
             isolated_step("consultation_drafts", expire_unconfirmed)
             isolated_step("withdrawn_children", purge_due)
             isolated_step("expired_logs", purge_expired)
-            isolated_step("quality_scoring", lambda: __import__("app.core.online_judge", fromlist=["sweep"]).sweep())
+            isolated_step("quality_scoring", online_judge.sweep)
             from app.modules.memories.records import maintenance
             maintenance()
     except Exception as error:

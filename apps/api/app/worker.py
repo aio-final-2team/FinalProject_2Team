@@ -116,6 +116,7 @@ def growth_video(video_id):
 def sweep():
     if enabled():
         from app.core.consultation_notes import expire_unconfirmed
+        from app.core import online_judge
         from app.core.log_policy import purge_expired
         from app.maintenance.purge_withdrawn import purge_due
         from app.core.jobs import isolated_step, publish
@@ -133,7 +134,7 @@ def sweep():
         isolated_step("consultation_drafts", expire_unconfirmed)
         isolated_step("withdrawn_children", purge_due)
         isolated_step("expired_logs", purge_expired)
-        isolated_step("quality_scoring", lambda: __import__("app.core.online_judge", fromlist=["sweep"]).sweep())
+        isolated_step("quality_scoring", online_judge.sweep)
         isolated_step("care_candidates", expire_care_candidates)
         return count or 0
     return 0
