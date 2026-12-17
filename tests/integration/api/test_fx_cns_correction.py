@@ -29,7 +29,7 @@ def start(client, parent, monkeypatch, design="a"):
 
 def reports(client, director, rid):
     rows = client.get(BASE + "/staff/reviews", headers=director).json()["items"]
-    return [r for r in rows if r["target"]["source_id"] == rid]
+    return [r for r in rows if r["target"]["source_id"] == rid and r["kind"] == "director_report"]
 
 
 def send(client, parent, rid, body):
@@ -43,6 +43,8 @@ def test_correct_after_director_confirmation(request_backend, client, parent, te
     path = f"{BASE}/requests/{rid}"
     if request_backend == "db":
         assert entry.run_source("request", rid)
+    initial = client.get(BASE + "/cards?size=100", headers=teacher).json()["items"]
+    confirmation, = [c for c in initial if c["request_id"] == rid and c["kind"] == "consult_slots"]
     old, = reports(client, director, rid)
     assert old["reason"].startswith("H7")
     assert decide(client, director, old["id"]).status_code == 200
@@ -63,15 +65,17 @@ def test_correct_after_director_confirmation(request_backend, client, parent, te
     assert (data["request"]["status"], len(reports(client, director, rid)), len(cards), bool(slots)) == (
         "needs_info", 0, 1, True)
     card, = cards
+    assert card["id"] == confirmation["id"]
     assert card["kind"] == "consult_slots" and card["assignee"]["id"] == str(seed.TEACHER)
     assert len(slots) <= 3 and all(s["status"] == "proposed" for s in slots)
     recipients = [(n["recipient_id"], str(n["card_id"])) for n in notices(request_backend, rid)
                   if n["kind"] == "parent_message"]
     assert recipients == [(seed.TEACHER, card["id"])]
-    err(book(client, teacher, card["id"], slots[0]), 409, "SLOT_NOT_CHOSEN")
+    err(book(client, teacher, card["id"], slots[0], version=confirmation["version"]), 409, "CARD_VERSION_CONFLICT")
+    err(book(client, teacher, card["id"], slots[0], version=card["version"]), 409, "SLOT_NOT_CHOSEN")
     assert choose(client, parent, rid, slots[:1]).status_code == 200
     assert client.get(path, headers=parent).json()["consultation"]["booking"] is None
-    assert book(client, teacher, card["id"], slots[0]).status_code == 200
+    assert book(client, teacher, card["id"], slots[0], version=card["version"]).status_code == 200
 
 
 @pytest.mark.parametrize("request_backend", ["mock"], indirect=True)
@@ -85,11 +89,12 @@ class TestMockCorrection:
 
     def test_new_nomination_then_correction(self, request_backend, client, parent, director, monkeypatch):
         rid = start(client, parent, monkeypatch)
+        confirmation, = store.cards_of(UUID(rid))
         old, = reports(client, director, rid)
         send(client, parent, rid, "[TEST] 다른 선생님과 상담 요청합니다.")
         current, = reports(client, director, rid)
         assert current["id"] != old["id"] and current["reason"].startswith("H7")
-        assert not store.cards_of(UUID(rid)) and not store.slots_of_request(UUID(rid))
+        assert store.cards_of(UUID(rid)) == [confirmation] and not store.slots_of_request(UUID(rid))
         err(decide(client, director, old["id"]), 409, "CARD_VERSION_CONFLICT")
         assert decide(client, director, current["id"], "recheck").status_code == 200
         store.get_user(seed.TEACHER).is_active = False
@@ -103,7 +108,9 @@ class TestMockCorrection:
         stream = client.get(path + "/stream", headers=parent)
         last = stream.text.strip().split("\n\n")[-1].splitlines()
         assert last[0] == "event: done" and json.loads(last[1].removeprefix("data: ")) == {"request_status": "needs_info"}
-        assert store.get_request(UUID(rid)).body == OTHER and len(store.cards_of(UUID(rid))) == 1
+        card, = store.cards_of(UUID(rid))
+        assert card.id == confirmation.id and card.assignee_id == seed.TEACHER_OTHER
+        assert store.get_request(UUID(rid)).body == OTHER
 
     def test_urgent_correction_keeps_human_review(self, request_backend, client, parent, director, monkeypatch):
         rid = start(client, parent, monkeypatch)
@@ -118,14 +125,16 @@ class TestMockCorrection:
 
     def test_absent_teacher_leaves_one_reassignable_card(self, request_backend, client, parent, director, monkeypatch):
         rid = start(client, parent, monkeypatch)
+        confirmation, = store.cards_of(UUID(rid))
         store.get_user(seed.TEACHER).is_active = False
         send(client, parent, rid, "[TEST] 담임 상담으로 정정해요.")
         card, = store.cards_of(UUID(rid))
+        assert card.id == confirmation.id
         assert (card.kind, card.status, card.assignee_id) == ("consult_slots", "unassigned", None)
         assert not store.slots_of_request(UUID(rid))
         assert [n["recipient_id"] for n in notices(request_backend, rid) if n["kind"] == "new_card"] == [seed.DIRECTOR]
         result = client.post(f"{BASE}/cards/{card.id}/reassign", headers=director,
-                             json={"version": 1, "assignee_id": str(seed.TEACHER_OTHER), "reason": "[TEST] 담임 변경"})
+                             json={"version": card.version, "assignee_id": str(seed.TEACHER_OTHER), "reason": "[TEST] 담임 변경"})
         assert result.status_code == 200, result.text
         assert {s.teacher_id for s in store.slots_of_request(UUID(rid))} == {seed.TEACHER_OTHER}
 
