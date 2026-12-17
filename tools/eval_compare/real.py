@@ -103,7 +103,7 @@ def _consult(job, s, teacher):
     key = uuid4()
     with notes.edit(teacher, booking) as box:
         if box["note"] or not s.transcript:
-            return None
+            return False  # 예약은 있으므로 예약 없는 담임 지시로 다시 접수하지 않는다.
         box["note"] = dict(id=key, org_id=teacher.org_id, booking_id=booking, created_by=teacher.id,
                            audio_path="fixture", status="pending")
     return key
@@ -126,7 +126,67 @@ def _close(s, teacher):
     return batch["input_id"]
 
 
-def _submit(job, event, s):
+class _Staff:
+    """이 단계에서 직접 접수한 영수증만 담당 교사의 상세 조회와 잇는다."""
+
+    def __init__(self):
+        self.teachers = {}
+        self.slots = {}
+
+    def submit(self, job, event, s, teacher):
+        from app.api.schemas.staff_instructions import StaffInstruction
+        from app.core.consents import require_complete
+        from app.core.features import optional_feature
+        from app.modules.orchestration import staff_instructions
+
+        if s.guardian_id or not teacher or str(teacher.org_id) != s.org_id:
+            return False
+        data = dict(classroom_id=s.classroom_id, child_id=s.child_id, body=event.body)
+        if job != "staff_instruction":
+            data["work_type"] = job
+        if job == "consult_summary":
+            if not s.transcript:
+                return False
+            optional_feature()
+            data["transcript"] = s.transcript
+        require_complete(teacher)
+        key = staff_instructions.submit(teacher, StaffInstruction(**data))
+        self.teachers[str(key)] = teacher
+        return True
+
+    def detail(self, source, kind, draft):
+        from app.modules.orchestration import staff_instructions
+
+        teacher = self.teachers[source]
+        if kind == "consult_slots":
+            draft["slots"] = self.slots.get(source, [])
+        elif kind == "consult_summary":
+            draft.update(staff_instructions.summary(teacher, UUID(source))["content"])
+        elif kind == "director_report" and draft["purpose"] == "consult_prep":
+            _memo(teacher, UUID(source), draft)
+
+
+def _memo(teacher, key, draft):
+    from app.modules.consultations import preparation
+    from app.modules.orchestration import staff_instructions
+
+    # 상세 응답은 문자열만 준다. 담임 조회가 실제로 반환한 관찰의 ID만 함께 기록한다.
+    read = preparation.records.child_records
+    ids = []
+
+    def records(*args, **kwargs):
+        rows = read(*args, **kwargs)
+        ids.extend(r["record_id"] for r in rows)
+        return rows
+
+    with patch.object(preparation.records, "child_records", records):
+        memo = staff_instructions.memo(teacher, key)
+    if lines := memo["summaries"] + memo["observations"]:
+        draft["text"] = "\n".join(lines)
+    draft["evidence_ids"] = [*draft.get("evidence_ids", []), *ids]
+
+
+def _submit(job, event, s, staff):
     from app.core import db, users
     from app.modules.orchestration import entry
     from app.modules.photos import review
@@ -151,6 +211,10 @@ def _submit(job, event, s):
         key = _document(event, s, teacher)
     elif job in ("consult_prep", "consult_summary"):
         key = _consult(job, s, teacher)
+        if key is None:
+            return staff.submit(job, event, s, teacher)
+    elif job in ("inquiry", "staff_instruction"):
+        return staff.submit(job, event, s, teacher)
     else:
         return False
     return key and entry.run_source(job, key)
@@ -164,7 +228,7 @@ def _classification(conn, key):
     """), dict(id=key)).mappings().one())
 
 
-def _read(conn, step, event, before, target):
+def _read(conn, step, event, before, target, staff):
     from agents.compare.supervisor import _group
 
     params = dict(old=before)
@@ -177,7 +241,7 @@ def _read(conn, step, event, before, target):
             key = source["source_id"]
             step["classifications"][key] = _classification(conn, UUID(key))
     for row in conn.execute(text("""
-        SELECT d.id,d.role,d.work_type,d.status FROM agent_dispatch d
+        SELECT d.id,d.source_id,d.role,d.work_type,d.status FROM agent_dispatch d
         WHERE d.seq IS NOT NULL AND d.id<>ALL(CAST(:old AS uuid[])) ORDER BY d.created_at,d.seq
     """), params):
         step["dispatches"].append(dict(actor=row.role, jobs=[row.work_type], end=row.status, id=row.id))
@@ -189,7 +253,8 @@ def _read(conn, step, event, before, target):
         for r in conn.execute(text("""
             SELECT r.*,c.draft,c.request_id,c.status AS public_status,n.content AS note,t.content AS consultation
             FROM agent_reviews r LEFT JOIN cards c ON c.id=r.card_id
-            LEFT JOIN daily_notes n ON n.id=r.daily_note_id LEFT JOIN consultation_notes t ON t.id=r.consultation_note_id
+            LEFT JOIN daily_notes n ON n.id=r.daily_note_id
+            LEFT JOIN consultation_notes t ON t.id=r.consultation_note_id AND t.booking_id IS NOT NULL
             WHERE r.dispatch_id=:id ORDER BY r.child_id,r.kind,r.id
         """), dict(id=row.id)):
             if r.kind == "daily_note" and target and str(r.child_id) != target:
@@ -203,7 +268,9 @@ def _read(conn, step, event, before, target):
             draft["purpose"] = r.purpose
             if r.note:
                 draft["content"] = r.note
-            if r.consultation:
+            if row.source_id in staff.teachers:
+                staff.detail(row.source_id, r.kind, draft)
+            elif r.consultation:
                 draft.update(r.consultation)
             _card(conn, step, event, r, draft, r.public_status or r.status)
     step["groups"] = _group(step["cards"])
@@ -212,15 +279,17 @@ def _read(conn, step, event, before, target):
 def _card(conn, step, event, r, draft, status):
     if "summary" in draft:
         draft.setdefault("text", draft["summary"])
-    if r.kind == "consult_slots":
+    if r.kind == "consult_slots" and r.card_id:
         draft["slots"] = [dict(x) for x in conn.execute(text("""
             SELECT lower(period) AS start,upper(period) AS end,room_id,r.name AS room
             FROM consultation_slots s JOIN rooms r ON r.id=s.room_id WHERE card_id=:id ORDER BY rank
         """), dict(id=r.card_id)).mappings()]
+    elif r.kind == "consult_slots":
+        draft.setdefault("slots", [])
     if r.kind == "reply_draft":
         draft["evidence"] = [dict(x) for x in conn.execute(text("""
             SELECT chunk_id,quote FROM card_evidence WHERE card_id=:id ORDER BY rank
-        """), dict(id=r.card_id)).mappings()]
+        """), dict(id=r.card_id)).mappings()] if r.card_id else []
         for k in ("note_evidence", "record_evidence", "care_evidence"):
             draft["evidence"].extend(draft.get(k, []))
     step["cards"].append(dict(event_id=event.id, version=event.version, status=status,
@@ -393,8 +462,16 @@ def _measure(_, event, s, engine, factory, fail_tool):
                     return track(actor, label, {}, lambda: call(*args, **kwargs))
                 inject(module, attr, invoke)
         else:
+            staff = _Staff()
+
             def tool(box, name, args):
-                return track(ROUTES[box.item.work_type], name, args, lambda: original(box, name, args))
+                value = track(ROUTES[box.item.work_type], name, args, lambda: original(box, name, args))
+                if name == "consult_slots" and box.incident.source_kind == "staff_instruction":
+                    # 검토표에는 시작 시각과 방 이름만 남는다. 같은 배정이 조회한 종료 시각을 보존한다.
+                    staff.slots[str(box.incident.source_id)] = [
+                        {k: row[k] for k in ("start", "end", "room_id", "room")} for row in box.candidates
+                    ]
+                return value
             inject(Toolbox, "call", tool)
         inject(public_sources, "fetch_forecast", s.fixtures.forecast)
         inject(public_sources, "fetch_law", s.fixtures.law_article)
@@ -410,7 +487,7 @@ def _measure(_, event, s, engine, factory, fail_tool):
         for job in jobs or ["staff_instruction"]:
             actor = ROUTES[event.request_types[0]] if job == "request" else ROUTES.get(job)
             try:
-                if not (_legacy(job, event, s, step) if legacy else _submit(job, event, s)):
+                if not (_legacy(job, event, s, step) if legacy else _submit(job, event, s, staff)):
                     step["unavailable"].append(job)
             except Exception as exc:
                 step["failures"].append(type(exc).__name__)
@@ -423,7 +500,7 @@ def _measure(_, event, s, engine, factory, fail_tool):
                     raise RuntimeError("legacy 사건에 A 배정 발생")
         else:
             with db.transaction() as conn:
-                _read(conn, step, event, before, s.child_id)
+                _read(conn, step, event, before, s.child_id, staff)
                 step["fallbacks"] = list(conn.scalars(text("""
                     SELECT e.detail->>'handoff_reason' FROM events e JOIN agent_dispatch d
                     ON d.id::text=e.detail->>'dispatch_id' WHERE e.detail ? 'handoff_reason'
