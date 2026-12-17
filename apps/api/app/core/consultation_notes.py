@@ -35,7 +35,8 @@ def _repo():
     return backend.consultation_notes
 
 
-def upload(user, booking_id, data):
+def upload(user, booking_id, data, _previous_flag=None):
+    """이전 호출의 네 번째 인자는 무시하고 예약 담임과 현재 동의로만 판단해요."""
     saved, previous = None, None
     try:
         with _repo().edit(user, booking_id, for_upload=True) as box:
@@ -116,7 +117,8 @@ def run(note_id):
     except Exception as error:
         # 모델·파일 오류 본문에는 대화나 키가 들어갈 수 있어 종류만 남겨요.
         reason = f"음성 분석 실패: {type(error).__name__}. 음성을 다시 올려 주세요."
-        if stub and isinstance(error, ValueError) and error.args == (analysis.STUB_AUDIO_ERROR,):
+        if (settings.consultation_analyzer == "stub" and isinstance(error, ValueError)
+                and error.args == (analysis.STUB_AUDIO_ERROR,)):
             reason = analysis.STUB_AUDIO_ERROR
         repo.finish(note["id"], status="failed", ai_original=None, content=None, failure_reason=reason)
 

@@ -114,6 +114,12 @@ class ActivitySuggestions(BaseModel):
     unused_photo_ids: list[UUID]
 
 
+def suggestion_consent(connection, org_id, classroom_id, photo_ids):
+    from app.modules.photos.class_photos import suggestion_consent as read_consent
+
+    return read_consent(connection, org_id, classroom_id, photo_ids)
+
+
 def suggest_access(role, homeroom):
     if role != "director" and (role != "teacher" or not homeroom):
         raise ApiError(403, "FORBIDDEN_ROLE")
