@@ -28,7 +28,8 @@ from db.seeds.photos import seed_photos
 
 # FK 자식부터. 요청의 source_note_id 때문에 requests를 daily_notes보다 먼저 지워요.
 # A 배정·검토(0036·0037)는 원 안의 작업 기록이라 지우기만 하고 복제하지 않아요.
-DELETE_ORDER = tuple("agent_holds agent_reviews event_checks agent_dispatch join_requests invites bus_run_alerts bus_positions bus_runs bus_stop_children bus_stops bus_routes "
+DELETE_ORDER = tuple("ai_eval_scores ai_runs access_logs daily_note_sent_versions "
+                     "agent_holds agent_reviews event_checks agent_dispatch join_requests invites bus_run_alerts bus_positions bus_runs bus_stop_children bus_stops bus_routes "
                      "class_missed_reads class_meetup_rsvps class_meetup_slots class_meetups "
                      "saved_answer_sources saved_answers notifications events approvals card_evidence "
                      "consultation_notes consultation_bookings consultation_slots memories memory_rules cards request_messages requests "

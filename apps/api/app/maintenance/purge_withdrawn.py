@@ -65,6 +65,9 @@ def targets(connection, child_id, lock=False):
 # 미리보기와 실행에 같은 조건을 써요. 카드와 함께 지워지는 두 표는 줄 수만 세요.
 CASCADE = ("card_evidence", "consultation_slots")
 ROWS = {
+    "ai_eval_scores": "child_id=:child OR ai_run_id IN (SELECT id FROM ai_runs WHERE org_id=:org AND child_id=:child)",
+    "ai_runs": "child_id=:child",
+    "daily_note_sent_versions": "note_id=ANY(:daily_notes)",
     "agent_holds": "dispatch_id=ANY(:agent_dispatch)",
     # 반 단위 배정에서는 퇴소한 아이의 검토만 지워요.
     "agent_reviews": "child_id=:child OR dispatch_id=ANY(:agent_dispatch)",

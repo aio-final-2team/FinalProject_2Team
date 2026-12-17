@@ -1,0 +1,102 @@
+"""업무 본문과 분리한 기록의 수준·수정량·보관 규칙."""
+
+import json
+import logging
+from functools import wraps
+from hashlib import sha256
+
+from sqlalchemy import text as sql
+
+from app.core import config
+
+
+def is_debug():
+    return config.settings.log_detail == "debug"
+
+
+def _text(value):
+    if isinstance(value, str):
+        return value
+    return "" if value is None else json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+
+
+def fingerprint(text):
+    value = _text(text)
+    return {"chars": len(value), "sha": sha256(value.encode()).hexdigest()}
+
+
+def _distance(a, b):
+    """Myers의 비트 병렬 레벤시테인. 긴 상담 글도 글자 수의 곱만큼 파이썬 반복을 하지 않는다."""
+    if len(a) > len(b):
+        a, b = b, a
+    if not a or a == b:
+        return len(b) - len(a)
+    matches = {}
+    for i, char in enumerate(a):
+        matches[char] = matches.get(char, 0) | (1 << i)
+    # 편집 거리 표에서 이웃 칸과의 차이(+1, -1)를 비트로 묶어 한 열씩 갱신한다.
+    positive, negative = ~0, 0
+    score, last = len(a), 1 << (len(a) - 1)
+    for char in b:
+        equal = matches.get(char, 0)
+        vertical = equal | negative
+        horizontal = (((equal & positive) + positive) ^ positive) | equal
+        plus = negative | ~(horizontal | positive)
+        minus = positive & horizontal
+        score += bool(plus & last) - bool(minus & last)
+        plus, minus = (plus << 1) | 1, minus << 1
+        positive, negative = minus | ~(vertical | plus), plus & vertical
+    return score
+
+
+def edit_metrics(ai_text, final_text, drafted_at=None, confirmed_at=None, sent_at=None):
+    def seconds(start, end):
+        return (end - start).total_seconds() if start and end and start <= end else None
+
+    a, b = _text(ai_text), _text(final_text)
+    distance = _distance(a, b)
+    return {"ai_chars": len(a), "final_chars": len(b), "edit_distance": distance,
+            "edit_ratio": distance / max(1, len(a), len(b)), "unchanged": a == b,
+            "seconds_draft_to_confirm": seconds(drafted_at, confirmed_at),
+            "seconds_confirm_to_send": seconds(confirmed_at, sent_at)}
+
+
+def best_effort(fn):
+    @wraps(fn)
+    def guarded(*args, **kwargs):
+        if config.settings.data_backend == "db":
+            try:
+                return fn(*args, **kwargs)
+            except Exception as error:
+                logging.getLogger(fn.__module__).warning("기록 실패 step=%s error_type=%s", fn.__name__, type(error).__name__)
+    return guarded
+
+
+def write(statement, params):
+    """업무 트랜잭션과 분리하고 호출자가 잡은 잠금을 기다리다 멈추지 않게 한다."""
+    from app.core.db import transaction
+
+    with transaction() as conn:
+        conn.execute(sql("SET LOCAL lock_timeout = '250ms'"))
+        return conn.scalar(sql(statement), params)
+
+
+def identifier(value):
+    """외부 요청 헤더 등에 자유 문장이 섞이면 해시만 사용한다."""
+    if value is None:
+        return None
+    key = str(value)
+    if len(key) <= 128 and key.isascii() and all(c.isalnum() or c in "-_.:" for c in key):
+        return key
+    return fingerprint(key)["sha"]
+
+
+def purge_expired():
+    from app.core.db import transaction
+
+    settings = config.settings
+    with transaction() as conn:
+        for table, days in (("ai_eval_scores", settings.ai_run_retention_days),
+                            ("ai_runs", settings.ai_run_retention_days),
+                            ("access_logs", settings.access_log_retention_days)):
+            conn.execute(sql(f"DELETE FROM {table} WHERE created_at <= now()-make_interval(days=>:days)"), {"days": days})

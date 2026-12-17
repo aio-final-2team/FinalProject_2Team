@@ -99,6 +99,7 @@ def growth_video(video_id):
 def sweep():
     if enabled():
         from app.core.consultation_notes import expire_unconfirmed
+        from app.core.log_policy import purge_expired
         from app.maintenance.purge_withdrawn import purge_due
         from app.core.jobs import isolated_step, publish
         from app.modules.daily_notes.runner import requeue_daily_note_drafts
@@ -114,6 +115,7 @@ def sweep():
             publish("class_photo", photo_id)
         isolated_step("consultation_drafts", expire_unconfirmed)
         isolated_step("withdrawn_children", purge_due)
+        isolated_step("expired_logs", purge_expired)
         isolated_step("care_candidates", expire_care_candidates)
         return count or 0
     return 0
