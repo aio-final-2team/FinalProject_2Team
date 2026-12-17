@@ -76,8 +76,11 @@ def test_dependent_privacy_request_blocks_a_and_preserves_legacy(seeded_db, monk
 
     class Model:
         def json(self, system, user):
-            first, second = json.loads(user)["body"].split(" ○○", 1)
-            second = "○○" + second
+            masked = json.loads(user)["body"]
+            assert "나래" not in masked
+            first, second = masked.split(". ", 1)
+            first += "."
+            assert second.startswith("⟪")
             fields = dict(risk_level=level, risk_category=None, out_of_scope_kind=None, intent="ask")
             return dict(fields, items=[dict(fields, work_type="complaint", quote=first), dict(
                 fields, work_type="complaint", quote=second, boundary=dict(
