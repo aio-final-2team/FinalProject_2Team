@@ -198,7 +198,8 @@ def test_analysis_failure_holds_only_this_job(summary, db_client, seeded_db, mon
     for _ in range(2):
         response = db_client.post(URL, headers=auth(seed.TEACHER), json=summary)
         assert response.status_code == 503 and "비밀" not in response.text
-    analyze.assert_called_once()
+    # 같은 접수를 다시 보내면 요약을 한 번 더 시도한다(장애가 이어지면 같은 H2 하나만 남는다)
+    assert analyze.call_count == 2
     with seeded_db.connect() as conn:
         hold = conn.execute(text("""
             SELECT d.status,h.code,h.reason FROM agent_dispatch d JOIN agent_holds h ON d.id=h.dispatch_id
