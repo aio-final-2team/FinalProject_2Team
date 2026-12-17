@@ -307,7 +307,7 @@ class _Run:
     def json(self, system, user):
         if self.event.request_type in supervisor.RISK_TYPES and not self.plan:
             system += "\n권한 밖 안내에 쓸 말투로, 보호자 글이 격식체면 최상위 formal에 true, 아니면 false를 적는다."
-        proposal = OpenAIModel("SUPERVISOR").json(system, user)
+        proposal = supervisor.request_model(OpenAIModel("SUPERVISOR"), self.event).json(system, user)
         if self.event.request_type and not self.plan:
             # 재개할 때 원문·모델 답을 저장하거나 다시 묻지 않도록 검증된 분류 값만 남긴다.
             replay = SimpleNamespace(json=lambda *_: proposal)
