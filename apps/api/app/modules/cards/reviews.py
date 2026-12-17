@@ -77,13 +77,17 @@ def reserve(conn, org_id, dispatch_id, draft):
     child = draft.child_id or item["child_id"]
     _references(conn, item, draft, child)
     assignee = item["teacher_id"]
-    if draft.kind == "director_report" and item["work_type"] != "consult_prep":
+    question = req and draft.kind == "needs_info" and item["work_type"] == req["type"] == "consultation"
+    if question:
+        assignee = req["assignee_id"]
+    elif draft.kind == "director_report" and item["work_type"] not in ("consult_prep", "consult_summary"):
         assignee = conn.scalar(text("""
             SELECT id FROM users WHERE org_id=:org AND role='director' AND is_active ORDER BY id LIMIT 1 FOR SHARE
         """), dict(org=org_id))
+    payload = review_payload(draft.kind, draft.payload)
     values = dict(item, child=child, kind=draft.kind, purpose=draft.purpose, assignee=assignee,
                   state="pending" if assignee else "unassigned", daily=draft.daily_note_id,
-                  consultation=draft.consultation_note_id, payload=json.dumps(review_payload(draft.kind, draft.payload)))
+                  consultation=draft.consultation_note_id, payload=json.dumps(payload))
     row = conn.execute(text("""
         INSERT INTO agent_reviews (org_id,dispatch_id,incident_id,input_version,seq,classroom_id,child_id,role,
                                    assignee_id,kind,purpose,status,payload,daily_note_id,consultation_note_id)
@@ -91,6 +95,17 @@ def reserve(conn, org_id, dispatch_id, draft):
                 :state,CAST(:payload AS jsonb),:daily,:consultation)
         ON CONFLICT DO NOTHING RETURNING *
     """), values).mappings().one_or_none()
+    if question and draft.purpose == "manual":
+        from app.modules.requests import commands as intake
+
+        # 검토를 확보하는 동안 끝난 교체까지 반영한다. link가 카드와 같은 담당·상태로 검토를 확정한다.
+        assignee = intake.homeroom_teacher(conn, req, lock=True)
+        if assignee != req["assignee_id"]:
+            intake.assign(conn, org_id, req["id"], assignee)
+            req["assignee_id"] = assignee
+            values.update(assignee=assignee, state="pending" if assignee else "unassigned")
+            if row:
+                row = dict(row, assignee_id=assignee, status=values["state"])
     if row:
         return item, req, row
     row = conn.execute(text("""
@@ -107,7 +122,10 @@ def reserve(conn, org_id, dispatch_id, draft):
     if locked["card_id"] != row["card_id"]:
         raise ApiError(409, "INVALID_TRANSITION")
     row = locked
-    if (card or row)["status"] == "rejected" or (row["status"] == "unassigned" and assignee and not card):
+    # 사진 재점검은 같은 검토를 유지하고, 가린 문구나 근거가 달라질 때만 새 판으로 올린다.
+    changed_photo = (item["source_kind"] == "photo" and item["attempt"] > 1 and not card
+                     and row["status"] in ("pending", "unassigned") and row["payload"] != payload)
+    if changed_photo or (card or row)["status"] == "rejected" or (row["status"] == "unassigned" and assignee and not card):
         row = conn.execute(text("""
             UPDATE agent_reviews SET status=:state,assignee_id=:assignee,payload=CAST(:payload AS jsonb),
                 daily_note_id=:daily,consultation_note_id=:consultation,card_id=NULL,

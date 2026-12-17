@@ -1,4 +1,4 @@
-"""카드 결정은 요청 → 같은 요청의 카드 순서로 잠그고 한 번에 저장해요."""
+"""카드 결정은 접수 → 연결 배정 → 카드 → 시간 자원 순으로 잠그고 한 번에 저장해요."""
 
 import json
 import logging
@@ -14,14 +14,51 @@ from app.core.errors import ApiError
 from app.core.constants import REASSIGN_AFTER_INSTRUCTION
 from app.core.request_rules import RECLASSIFY_TYPES
 from app.core.schedule import due_at
+from app.modules.cards import commands, ports
+from app.modules.consultations import commands as schedule
+from app.modules.consultations import preparation
+from app.modules.orchestration import store
+from app.modules.orchestration.interfaces import CardDraft, HoldCode
+from app.modules.requests import commands as intake
 from app.modules.requests.agent_stub import new_card, open_director_report
 from app.modules.consultations.slots import propose_slots
 from app.modules.consultations.bookings import book_slot
 from app.modules.requests.events import record, set_status
-from app.modules.requests.requests import _expire, _lock
+from app.modules.requests.requests import _expire, _lock, _slot_candidates
 from app.modules.memories.memories import remember_rejection
 
 log = logging.getLogger(__name__)
+
+
+def _lock_items(conn, card, req, decision):
+    org = card["org_id"]
+    links = conn.execute(text("""
+        SELECT dispatch_id,kind,purpose FROM agent_reviews
+        WHERE org_id=:org AND card_id=:card ORDER BY dispatch_id,id
+    """), dict(org=org, card=card["id"])).mappings().all()
+    if not links:
+        if req and store.started_design(conn, "request", req["id"]) == "a":
+            if card["status"] == "rejected":
+                raise ApiError(409, "ALREADY_DECIDED")
+            raise ApiError(409, "INVALID_TRANSITION")
+        return [], []
+    ids = sorted({r["dispatch_id"] for r in links})
+    inputs = [m["id"] for m in intake.messages(conn, org, req["id"]) if m["sender_role"] == "parent"] if req else []
+    for key in ids:
+        item = store.get_dispatch(conn, org, key, lock=True)
+        if item["status"] == "open" or (req and ports.request_id(item) != req["id"]):
+            raise ApiError(409, "INVALID_TRANSITION")
+        # 후속 접수는 첫 글이 원 배정의 입력이고, 그 뒤 글은 후속 접수 자체의 새 판이다.
+        if inputs and inputs[-1] != (inputs[0] if item["followup_request_id"] else item["input_version"]):
+            raise ApiError(409, "CARD_VERSION_CONFLICT", current_version=card["version"])
+    # shortcut: 배정 주인이 미해제 사유 조회를 제공하면 이 읽기만 교체한다. escalated에도 보류가 남을 수 있다.
+    holds = conn.execute(text("""
+        SELECT id,code FROM agent_holds WHERE org_id=:org AND dispatch_id=ANY(:ids) AND released_at IS NULL
+    """), dict(org=org, ids=ids)).all()
+    releasable = {"reclassify": HoldCode.RISK, "instruct": HoldCode.OUT_OF_SCOPE}
+    if any(h.code != releasable.get(decision) for h in holds):
+        raise ApiError(409, "INVALID_TRANSITION")
+    return [dict(row) for row in links], [h.id for h in holds]
 
 
 @contextmanager
@@ -29,19 +66,22 @@ def locked(user, card_id, *, decision=None):
     try:
         with transaction() as connection:
             initial = scope.card_in_scope(user, card_id, decision=decision, connection=connection)
-            req = None
-            if initial["request_id"]:
-                req = _expire(connection, _lock(connection, initial["request_id"]))
-                # 대화·자동 만료와 같은 잠금 순서예요. 서로 다른 카드 결정도 직렬화해요.
+            req = _lock(connection, initial["request_id"]) if initial["request_id"] else None
+            links, risk_holds = _lock_items(connection, initial, req, decision)
+            if req:
+                req = _expire(connection, req)
                 connection.execute(
                     text("SELECT id FROM cards WHERE request_id=:id ORDER BY id FOR NO KEY UPDATE"), {"id": req["id"]}
                 ).all()
-            card = dict(
-                connection.execute(text("SELECT * FROM cards WHERE id=:id FOR NO KEY UPDATE"), {"id": card_id})
-                .mappings()
-                .one()
-            )
-            card["classroom_id"] = initial["classroom_id"]
+            card = commands.get_card(connection, user.org_id, card_id, lock=True)
+            if card["request_id"] != initial["request_id"]:
+                raise ApiError(409, "INVALID_TRANSITION")
+            if not connection.scalar(text("""
+                SELECT is_active FROM users WHERE org_id=:org AND id=:id AND role=:role FOR SHARE
+            """), dict(org=user.org_id, id=user.id, role=user.role)):
+                raise ApiError(403, "FORBIDDEN_ROLE")
+            current = scope.card_in_scope(user, card_id, decision=decision, connection=connection)
+            card.update(classroom_id=current["classroom_id"], links=links, risk_holds=risk_holds)
             yield connection, card, req
     except IntegrityError as error:
         if error.orig.sqlstate == "23505" and error.orig.diag.constraint_name == "approvals_card_id_card_version_key":
@@ -80,6 +120,12 @@ def touch(connection, card, status=None):
         .one()
     )
 
+    if status in ("done", "rejected") and (card["request_id"] or card["subject_type"] == "daily_note_batch"):
+        connection.execute(text("""
+            UPDATE agent_reviews SET status=:status,version=version+1,updated_at=clock_timestamp()
+            WHERE org_id=:org AND card_id=:id AND status<>:status
+        """), dict(org=card["org_id"], id=card["id"], status=status))
+
 
 def approval(connection, card, user, decision, reason_code=None, reason_text=None, edited_content=None):
     connection.execute(
@@ -109,7 +155,7 @@ def result(card, req, next_card=None):
 
 
 def _resume_graph_after_commit(card, background_tasks=None):
-    if not card.get("graph_thread_id") or card["status"] not in ("done", "rejected"):
+    if card.get("links") or not card.get("graph_thread_id") or card["status"] not in ("done", "rejected"):
         return
     if background_tasks is not None:
         background_tasks.add_task(_resume_graph_after_commit, card)
@@ -121,7 +167,25 @@ def _resume_graph_after_commit(card, background_tasks=None):
         log.warning("승인 뒤 그래프 전달 실패 error_type=%s", type(error).__name__)
 
 
-def report(connection, req):
+def report(connection, req, source):
+    if source["links"]:
+        org, key = req["org_id"], source["links"][0]["dispatch_id"]
+        reports = [r for r in commands.reviews(connection, org, key) if r["kind"] == "director_report"]
+        for row in reports:
+            if row["card_id"]:
+                existing = commands.get_card(connection, org, row["card_id"])
+                if existing["status"] not in ("done", "rejected"):
+                    return existing
+        draft = CardDraft("director_report", "human", {"summary": "교직원이 확인을 요청했어요"})
+        if any(r["purpose"] == "human" and r["card_id"] for r in reports):
+            draft = CardDraft("director_report", f"manual:{source['id']}:{source['version']}", draft.payload)
+        review = commands.save_review(connection, org, key, draft)
+        row = next(r for r in commands.reviews(connection, org, key) if r["id"] == review)
+        if not row["assignee_id"]:
+            return None
+        cid = row["card_id"] or commands.save_card(connection, org, key, draft)
+        return commands.get_card(connection, org, cid)
+
     existing = open_director_report(connection, req)
     if existing:
         return dict(existing)
@@ -134,12 +198,83 @@ def report(connection, req):
     return new_card(connection, req, "director_report", director, {"summary": req["body"][:60]})
 
 
-def close_reports(connection, req):
+def _escalate(conn, req, card, actor):
+    target = report(conn, req, card)
+    # 09는 공개 원장 카드를 만들면서 escalated 이력과 알림을 이미 남긴다.
+    action = "assigned" if card["links"] and target else "escalated"
+    set_status(conn, req, "escalated", action=action, reason="manual", **actor)
+    return target
+
+
+def close_reports(connection, req, card):
     """예약 확정·반려 때 아직 열린 원장 보고 카드도 함께 닫아요."""
     for report_card in connection.execute(text("""
         SELECT * FROM cards WHERE request_id=:id AND kind='director_report' AND status NOT IN ('done','rejected')
     """), {"id": req["id"]}).mappings().all():
+        if card["links"] and not _related(connection, card, report_card["id"]):
+            continue
         touch(connection, dict(report_card), "done")
+
+
+def _related(conn, card, other_id):
+    return conn.scalar(text("""
+        SELECT EXISTS (SELECT FROM agent_reviews WHERE org_id=:org AND card_id=:card AND dispatch_id=ANY(:ids))
+    """), dict(org=card["org_id"], card=other_id, ids=[r["dispatch_id"] for r in card["links"]]))
+
+
+def _refill(conn, req, card, count=3, *, replacement=False):
+    teacher = card["assignee_id"]
+    if not card.get("links"):
+        return propose_slots(conn, req, card, teacher, count=count)
+    from datetime import datetime
+    from app.core.schedule import KST
+    from app.modules.consultations.slots import fallback_preference
+
+    # 충돌·담당 변경 중에는 외부 모델을 부르지 않고 기존 시간 해석 대역을 쓴다.
+    preferred = conn.scalar(text("""
+        SELECT detail->>'preferred_times' FROM events WHERE request_id=:id AND detail ? 'preferred_times'
+        ORDER BY id DESC LIMIT 1
+    """), {"id": req["id"]}) or req["body"]
+    now = datetime.now(KST)
+    candidates = _slot_candidates(conn, req, teacher, now, fallback_preference(preferred, now), count)
+    if replacement:
+        return schedule.save_slots(conn, req["org_id"], card["id"], candidates)
+    # shortcut: 15에 부분 보충 명령이 생기면 교체한다. 전체 재제안은 유효한 선택 ID까지 폐기한다.
+    return schedule._insert(conn, req["org_id"], card["id"], teacher, candidates)
+
+
+def _replacement(conn, req, card, draft, check):
+    if not card["links"]:
+        from app.modules.documents.answer import save_legacy_metadata
+
+        replacement = new_card(conn, req, card["kind"], card["assignee_id"], draft)
+        replacement.update(draft=draft, check_result=check)
+        save_legacy_metadata(conn, replacement)
+        return replacement
+    org = req["org_id"]
+    cid = None
+    for link in card["links"]:
+        value = CardDraft(link["kind"], link["purpose"], dict(draft, check_result=check))
+        if cid is None:
+            cid = commands.save_card(conn, org, link["dispatch_id"], value)
+        else:
+            commands.save_review(conn, org, link["dispatch_id"], value, card_id=cid)
+    replacement = commands.get_card(conn, org, cid)
+    if replacement["assignee_id"] != card["assignee_id"]:
+        _assign_card(conn, replacement, card["assignee_id"])
+    replacement["links"] = card["links"]
+    return replacement
+
+
+def _other_reply(connection, card):
+    """같은 입력에서 아직 결정하지 않은 다른 회신을 찾는다."""
+    return connection.execute(text("""
+        SELECT c.* FROM cards c JOIN agent_reviews r ON (r.org_id,r.card_id)=(c.org_id,c.id)
+        WHERE c.request_id=:request AND c.id<>:id AND c.kind='reply_draft'
+          AND c.status IN ('pending','in_review','unassigned')
+          AND r.input_version IN (SELECT input_version FROM agent_reviews WHERE org_id=:org AND card_id=:id)
+        ORDER BY c.id LIMIT 1
+    """), dict(request=card["request_id"], org=card["org_id"], id=card["id"])).mappings().first()
 
 
 def decide(user, card_id, body, background_tasks=None):
@@ -149,6 +284,7 @@ def decide(user, card_id, body, background_tasks=None):
         # 담임이 원장에게 올린(escalated) 상담은 원장 지시(instruct)로만 풀어요. 확인만 하고 닫으면 요청이 멈춰요.
         consultation_report = (req and req["type"] == "consultation" and card["kind"] == "director_report"
                                and req["status"] != "escalated")
+        question = req and req["type"] == "consultation" and any(r["kind"] == "needs_info" for r in card["links"])
         valid = req is not None and req["status"] not in ("completed", "rejected")
         if consultation_report:
             valid = valid and ((choice in ("hold", "acknowledge") and card["status"] in ("pending", "in_review"))
@@ -166,7 +302,9 @@ def decide(user, card_id, body, background_tasks=None):
         elif choice == "resume":
             valid = valid and card["status"] == "on_hold" and req["status"] == "on_hold"
         else:
-            valid = valid and card["status"] in ("pending", "in_review") and req["status"] == "awaiting_review"
+            valid = valid and card["status"] in ("pending", "in_review") and (
+                req["status"] == "awaiting_review" or (question and req["status"] == "needs_info")
+            )
         if card["kind"] == "director_report" and not consultation_report and choice not in ("hold", "resume"):
             valid = False
         if choice in ("approve", "edit_approve") and card["kind"] != "reply_draft":
@@ -210,13 +348,13 @@ def decide(user, card_id, body, background_tasks=None):
             card["draft"] = content
             card["status"] = "approved"
             set_status(connection, req, "approved", action="approved", **actor)
-            connection.execute(
-                text("""INSERT INTO request_messages (org_id,request_id,sender_type,sender_id,body)
-                VALUES (:org,:id,'user',:user,:body)"""),
-                {"org": req["org_id"], "id": req["id"], "user": user.id, "body": content["text"]},
-            )
-            set_status(connection, req, "sent_or_booked", action="sent", **actor)
+            intake.append_message(connection, req["org_id"], req["id"], user.id, content["text"])
+            set_status(connection, req, "needs_info" if question else "sent_or_booked", action="sent", **actor)
             touch(connection, card, "done")
+            if card["links"] and not question:
+                other = _other_reply(connection, card)
+                if other:
+                    set_status(connection, req, "awaiting_review", action="returned", card=other)
         elif choice == "complete":
             set_status(connection, req, "completed", action="completed", reason_text=body.reason_text, **actor)
             touch(connection, card, "done")
@@ -226,27 +364,25 @@ def decide(user, card_id, body, background_tasks=None):
             touch(connection, card, "on_hold")
         elif choice == "resume":
             card["hold_until"] = None
-            set_status(connection, req, "awaiting_review", action="resumed", **actor)
+            intake.resume(connection, req, **actor)
             touch(connection, card, "pending")
             req = _expire(connection, req)
         elif choice == "dismiss":
-            connection.execute(text("""
-                UPDATE consultation_slots SET status='discarded' WHERE card_id=:id AND status='chosen_by_parent'
-            """), {"id": card["id"]})
+            if card["kind"] == "consult_slots":
+                schedule.discard_slots(connection, user.org_id, card_id, chosen_only=True)
             set_status(
                 connection,
                 req,
-                "rejected",
+                "awaiting_review" if card["links"] and _other_reply(connection, card) else "rejected",
                 action="dismissed",
                 reason_code=body.reason_code,
                 reason_text=body.reason_text,
                 **actor,
             )
             touch(connection, card, "rejected")
-            close_reports(connection, req)
+            close_reports(connection, req, card)
         elif choice == "escalate":
-            next_card = report(connection, req)
-            set_status(connection, req, "escalated", action="escalated", reason="manual", **actor)
+            next_card = _escalate(connection, req, card, actor)
             touch(connection, card)
         elif choice == "reject":
             touch(connection, card, "rejected")
@@ -267,19 +403,14 @@ def decide(user, card_id, body, background_tasks=None):
                 # 일반 승인은 409로 막히고 담임이 직접 쓴 글(edit_approve)만 나간다.
                 draft["text"] = ""
                 check = None
-            next_card = new_card(connection, req, card["kind"], card["assignee_id"], draft)
-            connection.execute(
-                text("UPDATE cards SET check_result=CAST(:check AS jsonb) WHERE id=:id"),
-                {"id": next_card["id"], "check": json.dumps(check) if check is not None else None},
-            )
+            next_card = _replacement(connection, req, card, draft, check)
             if card["kind"] == "consult_slots":
-                connection.execute(
-                    text(
-                        "UPDATE consultation_slots SET status='discarded' WHERE card_id IN (SELECT id FROM cards WHERE request_id=:id)"
-                    ),
-                    {"id": req["id"]},
-                )
-                propose_slots(connection, req, next_card, next_card["assignee_id"])
+                for cid in connection.scalars(text("""
+                    SELECT id FROM cards WHERE request_id=:id AND kind='consult_slots' ORDER BY id
+                """), {"id": req["id"]}):
+                    if not card["links"] or cid == card_id:
+                        schedule.discard_slots(connection, user.org_id, cid)
+                _refill(connection, req, next_card, replacement=True)
                 set_status(connection, req, "needs_info", action="info_requested", card=next_card)
             else:
                 set_status(connection, req, "awaiting_review", action="drafted", card=next_card)
@@ -359,12 +490,16 @@ def book(user, card_id, body, background_tasks=None):
         try:
             # 배제 제약/교착으로 INSERT가 실패해도 재제안은 같은 바깥 트랜잭션에 남겨요.
             with connection.begin_nested():
-                booking_id = book_slot(connection, slot, request_id=req["id"], confirmed_by=user.id)
+                if card["links"]:
+                    booking_id = preparation.book_slot(connection, user.org_id, req["id"], slot["id"], user.id)
+                else:
+                    booking_id = book_slot(connection, slot, request_id=req["id"], confirmed_by=user.id)
+                    schedule.finish_booking(connection, user.org_id, card_id, slot["id"])
         except ApiError as error:
             if error.code != "SLOT_TAKEN":
                 raise
-            connection.execute(text("UPDATE consultation_slots SET status='discarded' WHERE id=:id"), {"id": slot["id"]})
-            candidates = propose_slots(connection, req, card, card["assignee_id"])
+            schedule.discard_slots(connection, user.org_id, card_id, slot_id=slot["id"])
+            candidates = _refill(connection, req, card)
             touch(connection, card)
             set_status(connection, req, "needs_info", action="slot_conflict_reproposed", card=card,
                        actor_type="user", actor_id=user.id, slot_id=slot["id"],
@@ -380,15 +515,11 @@ def book(user, card_id, body, background_tasks=None):
 
 def _finish_booking(connection, card, req, slot, booking_id, user):
     approval(connection, card, user, "approve")
-    connection.execute(text("""
-        UPDATE consultation_slots SET status=CASE WHEN id=:slot THEN 'confirmed' ELSE 'discarded' END
-        WHERE card_id=:card
-    """), {"slot": slot["id"], "card": card["id"]})
     actor = {"card": card, "actor_type": "user", "actor_id": user.id}
     set_status(connection, req, "approved", action="approved", **actor)
     set_status(connection, req, "sent_or_booked", action="booked", **actor)
     touch(connection, card, "done")
-    close_reports(connection, req)
+    close_reports(connection, req, card)
     return {"booking": {"id": booking_id, "room": slot["room"],
                         "period": {"start": slot["period"].lower, "end": slot["period"].upper}},
             "request": result(card, req)["request"]}
@@ -404,10 +535,11 @@ def reclassify(user, card_id, body):
             body.risk_level,
             body.risk_category if body.risk_level == "urgent" else None,
         )
-        connection.execute(
-            text("UPDATE requests SET risk_level=:risk,risk_category=:category WHERE id=:id"),
-            {"id": req["id"], "risk": req["risk_level"], "category": req["risk_category"]},
-        )
+        if card["links"] and card["status"] not in ("unassigned", "pending", "in_review"):
+            raise ApiError(409, "INVALID_TRANSITION")
+        intake.reclassify_risk(connection, user.org_id, req["id"], req["risk_level"], req["risk_category"])
+        for hold in card["risk_holds"]:
+            store.release_hold(connection, user.org_id, hold, user.id)
         for related in connection.execute(
             text("SELECT id,kind FROM cards WHERE request_id=:id"), {"id": req["id"]}
         ).mappings():
@@ -434,7 +566,11 @@ def reclassify(user, card_id, body):
                     touch(connection, dict(reply))
         closed_target = False
         if user.role == "director" and body.risk_level == "normal":
+            if card["links"] and card["kind"] == "director_report" and previous == "urgent":
+                _reply_for_report(connection, req, card)
             for report_card in reports:
+                if card["links"] and not _related(connection, card, report_card["id"]):
+                    continue
                 touch(connection, report_card, "done")
                 if report_card["id"] == card["id"]:
                     card.update(report_card)
@@ -444,7 +580,7 @@ def reclassify(user, card_id, body):
                     record(connection, req, "risk_reclassified", card=report_card,
                            actor_type="user", actor_id=user.id, reason=body.reason,
                            previous_risk_level=previous)
-            reports = []
+            reports = [row for row in reports if row["status"] != "done"]
         if not closed_target:
             touch(connection, card)
         set_status(
@@ -459,21 +595,47 @@ def reclassify(user, card_id, body):
             previous_risk_level=previous,
         )
         if body.risk_level == "urgent":
-            report_card = report(connection, req)
-            set_status(
-                connection, req, "escalated", action="escalated", card=report_card, actor_type="user", actor_id=user.id,
-                reason="manual"
-            )
+            if card["links"]:
+                _escalate(connection, req, card, dict(card=card, actor_type="user", actor_id=user.id))
+            else:
+                set_status(connection, req, "escalated", action="escalated", card=report(connection, req, card),
+                           actor_type="user", actor_id=user.id, reason="manual")
         from app.modules.cards.card_views import staff_request
 
         return {"request": staff_request(connection, req)}
 
 
+def _reply_for_report(connection, req, card):
+    kinds = ["consult_slots"] if req["type"] == "consultation" else ["reply_draft"]
+    if card["links"] and req["type"] == "consultation":
+        kinds.append("reply_draft")
+    candidates = connection.execute(text("""
+        SELECT * FROM cards WHERE request_id=:id AND kind=ANY(:kinds)
+          AND status IN ('pending','in_review','unassigned') ORDER BY created_at DESC,id DESC
+    """), dict(id=req["id"], kinds=kinds)).mappings()
+    reply = next((r for r in candidates if not card["links"] or _related(connection, card, r["id"])), None)
+    if reply or not card["links"] or req["type"] not in (*RECLASSIFY_TYPES, "consultation"):
+        return reply
+    # 긴급 건은 담당 호출 없이 보고만 올라온다. 지시 뒤 사람이 직접 작성할 빈 카드만 연다.
+    key = card["links"][0]["dispatch_id"]
+    if store.get_dispatch(connection, req["org_id"], key)["work_type"] != req["type"]:
+        return None
+    kind = "needs_info" if req["type"] == "consultation" else "reply_draft"
+    draft = CardDraft(kind, "manual", {"text": "", "no_evidence": True})
+    cid = commands.save_card(connection, req["org_id"], key, draft)
+    reply = commands.get_card(connection, req["org_id"], cid)
+    if reply["status"] not in ("pending", "in_review", "unassigned"):
+        raise ApiError(409, "INVALID_TRANSITION")
+    return reply
+
+
 def instruct(user, card_id, body):
     if user.role != "director":
         raise ApiError(403, "FORBIDDEN_ROLE")
-    with locked(user, card_id) as (connection, card, req):
+    with locked(user, card_id, decision="instruct") as (connection, card, req):
         version(connection, card, body.version)
+        for hold in card["risk_holds"]:
+            store.release_hold(connection, user.org_id, hold, user.id)
         if (
             req is None
             or card["kind"] != "director_report"
@@ -481,28 +643,32 @@ def instruct(user, card_id, body):
             or req["status"] != "escalated"
         ):
             raise ApiError(409, "INVALID_TRANSITION")
-        reply = (
-            connection.execute(
-                text(
-                    "SELECT * FROM cards WHERE request_id=:id AND kind=:kind AND status IN ('pending','in_review','unassigned') "
-                    "ORDER BY created_at DESC,id DESC LIMIT 1"
-                ),
-                {"id": req["id"], "kind": "consult_slots" if req["type"] == "consultation" else "reply_draft"},
-            )
-            .mappings()
-            .one_or_none()
-        )
+        reply = _reply_for_report(connection, req, card)
         if reply is None:
             raise ApiError(409, "INVALID_TRANSITION")
         approval(connection, card, user, "instruct", reason_text=body.instruction)
         touch(connection, card, "done")
-        set_status(
-            connection, req, "awaiting_review", action="instructed", card=reply, actor_type="user", actor_id=user.id
-        )
+        pending = card["links"] and open_director_report(connection, req)
+        set_status(connection, req, "escalated" if pending else "awaiting_review",
+                   action="instructed", card=reply, actor_type="user", actor_id=user.id)
         response = result(card, req)
         if reply["assignee_id"] is None:
             response.update(next_action="reassign", message=REASSIGN_AFTER_INSTRUCTION)
         return response
+
+
+def _assign_card(conn, card, target):
+    card.update(conn.execute(text("""
+        UPDATE cards SET assignee_id=:target,status=CASE
+            WHEN status='unassigned' THEN 'pending'
+            WHEN status='on_hold' AND kind='consult_slots' THEN 'in_review'
+            ELSE status END
+        WHERE org_id=:org AND id=:id RETURNING *
+    """), dict(target=target, org=card["org_id"], id=card["id"])).mappings().one())
+    conn.execute(text("""
+        UPDATE agent_reviews SET assignee_id=:target,status=CASE WHEN status='unassigned' THEN 'pending' ELSE status END,
+            version=version+1,updated_at=clock_timestamp() WHERE org_id=:org AND card_id=:id
+    """), dict(target=target, org=card["org_id"], id=card["id"]))
 
 
 def reassign(user, card_id, body):
@@ -511,7 +677,7 @@ def reassign(user, card_id, body):
     with locked(user, card_id) as (connection, card, req):
         target = (
             connection.execute(
-                text("SELECT id,display_name FROM users WHERE id=:id AND org_id=:org AND role='teacher' AND is_active"),
+                text("SELECT id,display_name FROM users WHERE id=:id AND org_id=:org AND role='teacher' AND is_active FOR SHARE"),
                 {"id": body.assignee_id, "org": user.org_id},
             )
             .mappings()
@@ -522,16 +688,29 @@ def reassign(user, card_id, body):
         if card["kind"] in ("director_report", "rule_proposal") or card["status"] in ("done", "rejected"):
             raise ApiError(409, "INVALID_TRANSITION")
         previous = card["assignee_id"]
-        card["assignee_id"] = target["id"]
-        connection.execute(
-            text("UPDATE cards SET assignee_id=:target WHERE id=:id"), {"id": card["id"], "target": target["id"]}
-        )
+        if card["links"] and previous == target["id"]:
+            raise ApiError(409, "ALREADY_DECIDED")
+        # 기한 보류 중에도 원장 재배정은 가능하다. 같은 잠금 안에서 시간표를 검토한 뒤
+        # 원래 기한과 상태로 저장한다. 미해제 agent_holds는 locked에서 이미 차단했다.
+        held = card["status"] == "on_hold"
+        _assign_card(connection, card, target["id"])
         if req:
             req["assignee_id"] = target["id"]
-            connection.execute(
-                text("UPDATE requests SET assignee_id=:target WHERE id=:id"), {"id": req["id"], "target": target["id"]}
-            )
-        touch(connection, card, "pending" if card["status"] == "unassigned" else None)
+            intake.assign(connection, user.org_id, req["id"], target["id"])
+        reset = False
+        if req and card["kind"] == "consult_slots" and not connection.scalar(text("""
+            SELECT EXISTS (SELECT 1 FROM consultation_bookings WHERE request_id=:id AND status='confirmed')
+        """), {"id": req["id"]}):
+            if card["links"]:
+                remaining, reset = schedule.reassign_slots(connection, user.org_id, card_id)
+            else:
+                remaining, reset = schedule.reassign_legacy_slots(connection, card)
+            while remaining:
+                candidates = _refill(connection, req, card, count=min(remaining, 3))
+                if not candidates:
+                    break
+                remaining -= len(candidates)
+        touch(connection, card, "on_hold" if held else None)
         record(
             connection,
             req,
@@ -541,39 +720,8 @@ def reassign(user, card_id, body):
             actor_id=user.id,
             **{"from": str(previous) if previous else None, "to": str(target["id"]), "reason": body.reason},
         )
-        if req and card["kind"] == "consult_slots" and not connection.scalar(text("""
-            SELECT EXISTS (SELECT 1 FROM consultation_bookings WHERE request_id=:id AND status='confirmed')
-        """), {"id": req["id"]}):
-            slots = connection.execute(text("""
-                SELECT s.id,s.status,
-                    (EXISTS (SELECT 1 FROM staff_busy_blocks b
-                        WHERE b.org_id=s.org_id AND b.user_id=:teacher AND b.period && s.period)
-                     OR EXISTS (SELECT 1 FROM consultation_bookings b
-                        WHERE b.org_id=s.org_id AND b.status='confirmed'
-                          AND (b.teacher_id=:teacher OR b.room_id=s.room_id)
-                          AND tstzrange(lower(b.period),coalesce(b.expected_end_at,upper(b.period)),'[)') && s.period)
-                    ) AS conflicts
-                FROM consultation_slots s WHERE s.card_id=:id AND s.status IN ('proposed','chosen_by_parent')
-            """), {"id": card["id"], "teacher": target["id"]}).mappings().all()
-            discarded = [s["id"] for s in slots if s["conflicts"]]
-            reset = any(s["conflicts"] and s["status"] == "chosen_by_parent" for s in slots)
-            connection.execute(text("UPDATE consultation_slots SET status='discarded' WHERE id=ANY(:ids)"),
-                               {"ids": discarded})
-            connection.execute(text("""
-                UPDATE consultation_slots SET teacher_id=:teacher,
-                    status=CASE WHEN :reset THEN 'proposed' ELSE status END,
-                    chosen_at=CASE WHEN :reset THEN NULL ELSE chosen_at END WHERE card_id=:id
-                  AND status IN ('proposed','chosen_by_parent')
-            """), {"id": card["id"], "teacher": target["id"], "reset": reset})
-            if discarded or not slots:
-                remaining = len(discarded) if slots else 3
-                while remaining:
-                    candidates = propose_slots(connection, req, card, target["id"], count=min(remaining, 3))
-                    if not candidates:
-                        break
-                    remaining -= len(candidates)
-            if reset or not slots:
-                set_status(connection, req, "needs_info", action="info_requested", card=card)
+        if reset and not (held and card["links"]):
+            set_status(connection, req, "needs_info", action="info_requested", card=card)
         return {"card": {"assignee": dict(target), "version": card["version"]}}
 
 

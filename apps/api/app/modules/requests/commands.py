@@ -33,7 +33,13 @@ def _user(org_id, user_id, *roles):
     return user
 
 
-def homeroom_teacher(conn, req):
+def homeroom_teacher(conn, req, *, lock=False):
+    if lock:
+        # 교체를 기다린 뒤에는 새 문장에서 바뀐 user_id로 users를 다시 조인한다.
+        conn.execute(text("""
+            SELECT user_id FROM classroom_staff WHERE org_id=:org_id AND classroom_id=:classroom_id
+            ORDER BY user_id FOR SHARE
+        """), req).all()
     return conn.scalar(text("""
         SELECT s.user_id FROM classroom_staff s JOIN users u ON (u.id,u.org_id)=(s.user_id,s.org_id)
         WHERE s.org_id=:org_id AND s.classroom_id=:classroom_id AND u.role='teacher' AND u.is_active
@@ -57,6 +63,14 @@ def _insert_message(conn, req, sender_id, body):
         INSERT INTO request_messages (org_id,request_id,sender_type,sender_id,body)
         VALUES (:org,:id,'user',:user,:body) RETURNING id,sender_type,body,created_at
     """), dict(org=req["org_id"], id=req["id"], user=sender_id, body=body)).mappings().one())
+
+
+def append_scope_notice(conn: Connection, org_id: UUID, request_id: UUID, body: str) -> int:
+    """감독이 접수 잠금과 H7 선점을 확인한 뒤 보류·원장 보고와 함께 안내를 저장한다."""
+    return conn.execute(text("""
+        INSERT INTO request_messages (org_id,request_id,sender_type,body)
+        VALUES (:org,:rid,'agent',:body) RETURNING id
+    """), dict(org=org_id, rid=request_id, body=body)).scalar_one()
 
 
 def intake(conn, user, *, client_request_id, type, body, child_id, trace_id, design, previous_request_id=None,
@@ -128,7 +142,9 @@ def add_message(conn, req, user, body):
         WHERE org_id=:org AND id=:id
     """), dict(org=user.org_id, id=req["id"], reset=is_a))
     if is_a:
-        _enqueue(conn, req, msg["id"], active_trace_id.get(), homeroom_teacher(conn, req))
+        teacher = homeroom_teacher(conn, req)
+        assign(conn, user.org_id, req["id"], teacher)
+        _enqueue(conn, req, msg["id"], active_trace_id.get(), teacher)
     return msg | {"sender_role": user.role}, is_a
 
 
@@ -207,6 +223,16 @@ def reset_confirmation(conn, req):
 
 def slots_chosen(conn, req, card, actor_id):
     set_status(conn, req, "awaiting_review", action="checked", card=card, actor_type="user", actor_id=actor_id)
+
+
+def resume(conn, req, *, card, **actor):
+    status = "awaiting_review"
+    if card["kind"] == "consult_slots" and store.started_design(conn, "request", req["id"]) == "a":
+        from app.modules.consultations.commands import has_choice
+
+        if not has_choice(conn, req["org_id"], card["id"]):
+            status = "needs_info"
+    set_status(conn, req, status, action="resumed", card=card, **actor)
 
 
 def slot_hold_expired(conn, req, card):

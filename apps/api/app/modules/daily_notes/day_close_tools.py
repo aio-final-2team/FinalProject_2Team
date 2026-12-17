@@ -11,13 +11,14 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from agents.llm import ModelError
 from app.api.schemas.actions import NoteDraftIn
+from app.core import config
 from app.core.db import transaction
 from app.core.errors import ApiError
 from app.core.note_activities import ActivityItem, ActivitySuggestIn
 from app.core.request_id import active_trace_id
 from app.core.schedule import KST
-from app.modules.daily_notes import notes
-from app.modules.photos import class_photos
+from app.modules.daily_notes import notes, review
+from app.modules.photos import ports
 
 log = logging.getLogger(__name__)
 RETRYABLE_CODES = {"SAVE_FAILED", "UPSTREAM_UNAVAILABLE"}
@@ -48,7 +49,7 @@ class DayCloseToolbox:
         self.background_tasks = background_tasks
 
     def specs(self):
-        return [
+        specs = [
             {"name": "photo_status", "description": "그날 사진 수와 정리 상태를 읽는다"},
             {"name": "suggest_activities", "description": "정리가 끝난 사진으로 활동 글을 제안한다"},
             {"name": "start_drafts", "description": "확정 활동 글로 반 초안을 시작한다"},
@@ -56,21 +57,18 @@ class DayCloseToolbox:
             {"name": "regenerate_drafts", "description": "그날 반 초안을 다시 만든다"},
             {"name": "open_requests", "description": "그날 미확인 투약 요청 수를 읽는다"},
         ]
+        if config.settings.agent_design == "a":
+            return [s for s in specs if s["name"] not in ("start_drafts", "regenerate_drafts")]
+        return specs
+
+    def _photos(self):
+        with transaction() as conn:
+            target = review.user_scope(conn, self.user, self.classroom_id)
+            return ports.day_status(conn, self.user.org_id, target, self.date)
 
     def snapshot(self):
-        day = class_photos.day(self.user, self.classroom_id, self.date)
-        photos = day["items"]
-        photo_ids = [photo["id"] for photo in photos]
-        ready_photo_ids = [photo["id"] for photo in photos if photo["status"] == "ready"]
-        faces = [face for photo in photos for face in photo.get("faces", [])]
-        processing = sum(photo["status"] == "processing" for photo in photos)
-        oldest_processing = None
-        if processing:
-            with transaction() as connection:
-                oldest_processing = connection.scalar(text("""
-                    SELECT min(created_at) FROM class_photos
-                    WHERE org_id=:org AND classroom_id=:class AND taken_on=:day AND status='processing'
-                """), {"org": self.user.org_id, "class": self.classroom_id, "day": self.date})
+        photos = self._photos()
+        oldest_processing = photos["oldest_processing"]
         delay = 0
         if oldest_processing is not None:
             if oldest_processing.tzinfo is None:
@@ -99,18 +97,14 @@ class DayCloseToolbox:
                 SELECT count(*) FROM daily_records
                 WHERE org_id=:org AND classroom_id=:class AND note_date=:day AND deleted_at IS NULL
             """), {"org": self.user.org_id, "class": self.classroom_id, "day": self.date})
-            pending = notes.pending_medications(connection, self.user.org_id, self.date, self.classroom_id)
+            pending = notes.pending_medications(connection, self.user.org_id, self.date, self.classroom_id, user=self.user)
 
         input_status = entry["draft_status"] if entry else None
         if input_status == "failed":
             failed_count += max(0, int(children or 0) - sum(counts.values()))
         return {
-            "photo_count": len(photo_ids),
-            "ready_count": len(ready_photo_ids),
-            "processing_count": processing,
-            "blurry_count": sum(photo["status"] == "blurry" for photo in photos),
-            "ambiguous_face_count": sum(face["decision"] == "ambiguous" for face in faces),
-            "unknown_face_count": sum(face["decision"] == "unknown" for face in faces),
+            **{k: photos[k] for k in ("photo_count", "ready_count", "processing_count", "blurry_count",
+                                      "ambiguous_face_count", "unknown_face_count")},
             "delay_minutes": delay,
             "has_input": entry is not None,
             "has_activity_input": bool(entry and (entry["activity_items"] or entry["activities"])),
@@ -157,15 +151,19 @@ class DayCloseToolbox:
         return result
 
     def _ready_photo_ids(self):
-        day = class_photos.day(self.user, self.classroom_id, self.date)
-        return [photo["id"] for photo in day["items"] if photo["status"] == "ready"]
+        return self._photos()["ready_photo_ids"]
 
-    def _input_id(self):
+    def _legacy_input_id(self):
         with transaction() as connection:
-            return connection.scalar(text("""
+            input_id = connection.scalar(text("""
                 SELECT id FROM daily_note_inputs
                 WHERE org_id=:org AND classroom_id=:class AND note_date=:day
             """), {"org": self.user.org_id, "class": self.classroom_id, "day": self.date})
+
+            is_a = review.active(connection, input_id) if input_id else config.settings.agent_design == "a"
+            if is_a:
+                raise ApiError(409, "INVALID_STATE", "선생님이 알림장 화면에서 직접 눌러 주세요.")
+            return input_id
 
     def _execute(self, name, *, activity_items=None):
         if name == "photo_status":
@@ -182,6 +180,7 @@ class DayCloseToolbox:
         if name == "start_drafts":
             if not activity_items:
                 raise ApiError(409, "INVALID_STATE", "확정 활동이 없어 초안을 시작할 수 없어요.")
+            self._legacy_input_id()
             confirmed = []
             for item in activity_items:
                 parsed = ActivityItem.model_validate(item)
@@ -195,7 +194,7 @@ class DayCloseToolbox:
             return {key: snapshot[key] for key in (
                 "has_input", "input_status", "draft_states", "draft_failed_count", "sent_count", "child_count")}
         if name == "regenerate_drafts":
-            input_id = self._input_id()
+            input_id = self._legacy_input_id()
             if not input_id:
                 raise ApiError(404, "NOT_FOUND")
             return notes.regenerate(self.user, input_id, self.background_tasks)

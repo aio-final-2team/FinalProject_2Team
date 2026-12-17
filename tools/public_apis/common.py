@@ -4,7 +4,6 @@
 """
 
 import json
-import socket
 import urllib.error
 import urllib.request
 from datetime import datetime, timedelta, timezone
@@ -16,11 +15,13 @@ KST = timezone(timedelta(hours=9))
 class PublicApiError(Exception):
     """도구 실패 코드(API 설계 문서 5.2)를 담은 예외."""
 
-    def __init__(self, code, message, retryable):
+    def __init__(self, code, message, retryable, *, transport=None):
         super().__init__(message)
         self.code = code
         self.message = message
         self.retryable = retryable
+        # 기존 도구의 retryable에는 HTTP 429·5xx도 들어간다. 감독은 전송 장애만 재시도한다.
+        self.transport = transport
 
 
 def upstream(message, retryable=True):
@@ -45,10 +46,13 @@ def fetch_json(url, name, opener=None):
     except urllib.error.HTTPError as error:
         retryable = error.code == 429 or error.code >= 500
         raise upstream(f"{name}가 HTTP {error.code}로 답했어요", retryable) from None
-    except (TimeoutError, socket.timeout):
-        raise upstream(f"{name}가 {TIMEOUT_SECONDS}초 안에 응답하지 않았어요") from None
-    except (urllib.error.URLError, OSError):
-        raise upstream(f"{name}에 연결하지 못했어요") from None
+    except OSError as error:
+        reason = error.reason if isinstance(error, urllib.error.URLError) else error
+        if isinstance(reason, TimeoutError):
+            raise PublicApiError("UPSTREAM_UNAVAILABLE", f"{name}가 {TIMEOUT_SECONDS}초 안에 응답하지 않았어요",
+                                 True, transport=TimeoutError) from None
+        raise PublicApiError("UPSTREAM_UNAVAILABLE", f"{name}에 연결하지 못했어요",
+                             True, transport=ConnectionError) from None
     if status != 200:
         raise upstream(f"{name}가 HTTP {status}로 답했어요", status == 429 or status >= 500)
     try:

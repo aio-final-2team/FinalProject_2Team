@@ -109,7 +109,7 @@ def fallback_preference(preferred_times, now):
 @feature("상담 희망 시간")
 def read_preference(preferred_times, now, model=None):
     """희망 시간 글을 구조값으로 읽어요. 감독 모델이 켜져 있으면 작은 AI 호출 하나, 없거나 실패하면 정규식 대역이에요.
-    부르는 쪽이 요청·카드 잠금 안이라 8초 한 번만 묻고(다시 묻지 않음) 넘으면 대역으로 가요."""
+    A 경로에서는 조회 단계에서 한 번만 묻고 저장 잠금 안에서는 다시 부르지 않아요."""
     if not preferred_times or not preferred_times.strip():
         return None
     if model is not None or os.getenv("LLM_MODEL_SUPERVISOR"):
@@ -194,11 +194,14 @@ def rule_bounds(rules, day, start, end):
 
 
 def find_consult_slots(connection, teacher_id, date, *, org_id, request_id=None, rules=(), now=None, not_before=None,
-                       preference=None):
+                       preference=None, room_id=None, exclude_cards=(), own_card=None, check_holds=True):
     """그날의 빈 시간 최대 세 개. 같은 시작 시각에는 상담실 하나만 골라요."""
     now = now or datetime.now(KST)
     if not working_day(date):
         return []
+    if request_id is not None:  # legacy는 반려된 카드까지 제외해요.
+        exclude_cards = connection.scalars(text("SELECT id FROM cards WHERE org_id=:org AND request_id=:request"),
+                                            {"org": org_id, "request": request_id}).all()
     opening, closing = settings.work_hours
     # 기억 규칙은 백엔드가 승인된 것만 넘겨요. 제안 상태는 적용하지 않아요.
     start, end = rule_bounds(rules, date, *(datetime.combine(date, value, KST) for value in (opening, closing)))
@@ -211,6 +214,7 @@ def find_consult_slots(connection, teacher_id, date, *, org_id, request_id=None,
                              interval '30 minutes') AS t(start)
         CROSS JOIN rooms r
         WHERE r.org_id=:org AND r.is_active AND t.start>:now
+          AND r.id=coalesce(CAST(:room AS uuid),r.id)
           AND t.start>=coalesce(CAST(:not_before AS timestamptz),:now)
           AND EXISTS (SELECT 1 FROM users u WHERE u.id=:teacher AND u.org_id=:org
                       AND u.role='teacher' AND u.is_active)
@@ -224,27 +228,34 @@ def find_consult_slots(connection, teacher_id, date, *, org_id, request_id=None,
                   && tstzrange(t.start,t.start+interval '30 minutes','[)'))
           AND NOT EXISTS (
             SELECT 1 FROM consultation_slots s WHERE s.org_id=:org AND s.status='chosen_by_parent'
+              AND :check_holds AND s.card_id IS DISTINCT FROM CAST(:own AS uuid)
               AND s.chosen_at>:now-interval '24 hours'
               AND (s.teacher_id=:teacher OR s.room_id=r.id)
-              AND s.period && tstzrange(t.start,t.start+interval '30 minutes','[)')
-              AND NOT EXISTS (SELECT 1 FROM cards c WHERE c.id=s.card_id AND c.request_id=:request))
+              AND s.period && tstzrange(t.start,t.start+interval '30 minutes','[)'))
           AND NOT EXISTS (
-            SELECT 1 FROM consultation_slots s JOIN cards c ON c.id=s.card_id AND c.org_id=s.org_id
-            WHERE c.request_id=:request AND s.period && tstzrange(t.start,t.start+interval '30 minutes','[)'))
+            SELECT 1 FROM consultation_slots s WHERE s.org_id=:org AND s.card_id=ANY(CAST(:excluded AS uuid[]))
+              AND s.period && tstzrange(t.start,t.start+interval '30 minutes','[)'))
         ORDER BY t.start,r.id LIMIT :limit
     """), {"start": start, "end": end, "org": org_id, "teacher": teacher_id,
-           "request": request_id, "now": now, "not_before": not_before,
+           "excluded": list(exclude_cards), "now": now, "not_before": not_before,
+           "room": room_id, "own": own_card, "check_holds": check_holds,
            "limit": None if preference else 3}).mappings()]
     return sorted(candidates, key=preference_key(preference, now))[:3]
+
+
+def still_available(conn, card, row, rules, *, booking=False):
+    start, end = row["start"], row["end"]
+    day = start.astimezone(KST).date()
+    found = find_consult_slots(conn, card["assignee_id"], day, org_id=card["org_id"],
+                               rules=rules, not_before=start, room_id=row["room_id"],
+                               own_card=card["id"], check_holds=not booking)
+    return bool(found and (found[0]["start"], found[0]["end"]) == (start, end))
 
 
 def propose_slots(connection, req, card, teacher, round_no=None, *, preferred_times=None, count=3):
     """날짜 칸이 없는 HTTP 대역은 내일부터 14일 안에서 빠른 후보 세 개를 모아요."""
     if teacher is None:
         return []
-    if round_no is None:
-        round_no = connection.scalar(text("SELECT coalesce(max(round),0)+1 FROM consultation_slots WHERE card_id=:id"),
-                                     {"id": card["id"]})
     rules = slot_rules(connection, req["org_id"], teacher)
     if preferred_times is None:
         preferred_times = connection.scalar(text("""
@@ -267,13 +278,6 @@ def propose_slots(connection, req, card, teacher, round_no=None, *, preferred_ti
                                              preference=preference))
         if len(candidates) >= count and not preference:
             break
-    saved = []
-    for rank, candidate in enumerate(sorted(candidates, key=preference_key(preference, now))[:count], 1):
-        saved.append(dict(connection.execute(text("""
-            INSERT INTO consultation_slots (card_id,org_id,teacher_id,room_id,period,round,rank)
-            VALUES (:card,:org,:teacher,:room,tstzrange(:start,:end,'[)'),:round,:rank)
-            RETURNING id,status
-        """), {"card": card["id"], "org": req["org_id"], "teacher": teacher,
-               "room": candidate["room_id"], "start": candidate["start"], "end": candidate["end"],
-               "round": round_no, "rank": rank}).mappings().one()))
-    return saved
+    from app.modules.consultations.commands import _insert
+    ranked = sorted(candidates, key=preference_key(preference, now))[:count]
+    return _insert(connection, req["org_id"], card["id"], teacher, ranked, round_no)
