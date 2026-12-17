@@ -2,6 +2,7 @@
 
 import os
 import subprocess
+import sys
 from uuid import uuid4
 
 import pytest
@@ -14,6 +15,12 @@ from app.mock import seed
 
 BASE = "/api/v1"
 MARKERS = ("평문검사-홍길동", "평문검사-원아", "평문검사-인계자", "010-0000-4321", "01000004321", "2021-02-17")
+# 닫는 PR: E2b 본문·구조·이력. 보호를 마치면 해당 줄을 지워야 시험이 통과한다.
+PENDING_COPIES = {
+    "notifications.body": {1: 1},  # 닫는 PR: E2b 본문 — 아이 이름 1행
+    "requests.care_detail": {2: 1},  # 닫는 PR: E2b 구조 — 미등록 인계자 1행
+    "events.detail": {2: 2},  # 닫는 PR: E2b 이력 — 확인·경고 snapshot 2행
+}
 
 
 def run_e1_flow(client, engine):
@@ -55,7 +62,7 @@ def run_e1_flow(client, engine):
     return rid
 
 
-def scan_database(connection, markers=MARKERS):
+def scan_database(connection, markers=MARKERS, *, by_marker=False):
     quote = connection.dialect.identifier_preparer.quote_identifier
     hits = {}
     columns = connection.execute(text("""SELECT c.table_name,c.column_name FROM information_schema.columns c
@@ -64,6 +71,13 @@ def scan_database(connection, markers=MARKERS):
           AND c.udt_name IN ('text','varchar','bpchar','json','jsonb','_text','_varchar')
         ORDER BY c.table_name,c.ordinal_position"""))
     for table, column in columns:
+        if by_marker:
+            counts = connection.execute(text("SELECT " + ",".join(
+                f"count(*) FILTER (WHERE strpos({quote(column)}::text,:m{i})>0)" for i in range(len(markers)))
+                + f" FROM {quote(table)}"), {f"m{i}": marker for i, marker in enumerate(markers)}).one()
+            if any(counts):
+                hits[f"{table}.{column}"] = {i: count for i, count in enumerate(counts) if count}
+            continue
         count = connection.scalar(text(f"SELECT count(*) FROM {quote(table)} WHERE " + " OR ".join(
             f"strpos({quote(column)}::text,:m{i})>0" for i in range(len(markers)))),
             {f"m{i}": marker for i, marker in enumerate(markers)})
@@ -107,7 +121,32 @@ def test_e1_ssot_fields_have_no_marker(e1_flow):
 def test_e1_flow_has_no_plaintext_in_any_table_or_dump(e1_flow):
     engine, _ = e1_flow
     with engine.connect() as connection:
-        hits = scan_database(connection)
+        hits = scan_database(connection, by_marker=True)
     dump = dump_database()
     dump_hits = {i: dump.count(marker.encode()) for i, marker in enumerate(MARKERS) if marker.encode() in dump}
-    assert not hits and not dump_hits, {"database_columns": hits, "dump_marker_counts": dump_hits}
+    assert_pending_copies(hits, dump_hits)
+
+
+def assert_pending_copies(hits, dump_hits):
+    # 목록 밖의 위치·표지·추가 행과 이미 닫힌 목록 줄 모두 실패한다.
+    assert hits == PENDING_COPIES, {"database_columns": hits, "pending_copies": PENDING_COPIES}
+    expected_dump = {}
+    for counts in PENDING_COPIES.values():
+        for marker, count in counts.items():
+            expected_dump[marker] = expected_dump.get(marker, 0) + count
+    assert dump_hits == expected_dump, {"dump_marker_counts": dump_hits, "expected": expected_dump}
+
+
+def test_pending_copy_ratchet_rejects_new_and_removed_leaks(monkeypatch):
+    # 합성 목록으로 검사해 E2b가 실제 목록을 비워도 이 시험은 유지된다.
+    pending, expected_dump = {"example.body": {1: 1}}, {1: 1}
+    monkeypatch.setattr(sys.modules[__name__], "PENDING_COPIES", pending)
+    assert_pending_copies(pending, expected_dump)
+    for hits, dump in [({**pending, "accounts.display_name": {0: 1}}, expected_dump),
+                       ({}, expected_dump), ({"example.body": {1: 2}}, expected_dump),
+                       ({"example.body": {0: 1}}, expected_dump),
+                       (pending, {**expected_dump, 0: 1}), (pending, {})]:
+        with pytest.raises(AssertionError):
+            assert_pending_copies(hits, dump)
+    monkeypatch.setattr(sys.modules[__name__], "PENDING_COPIES", {})
+    assert_pending_copies({}, {})

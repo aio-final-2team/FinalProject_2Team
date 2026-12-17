@@ -17,8 +17,8 @@ def test_api_p95_against_plaintext_baseline(db_engine):
     output = os.getenv("PII_PERF_OUTPUT")
     if output:
         Path(output).write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n")
-    for api, change in result["change_percent"].items():
-        assert result["baseline"][api]["items"] == result["current"][api]["items"]
-        assert result["baseline"][api]["response_fields"] == result["current"][api]["response_fields"]
-        assert result["baseline"][api]["response_sha256"] == result["current"][api]["response_sha256"]
-        assert change <= 30, {"api": api, "change_percent": change}
+    for pair in result["rounds"]:
+        for api in pair["baseline"]:
+            for field in ("items", "response_fields", "response_sha256"):
+                assert pair["baseline"][api][field] == pair["current"][api][field]
+    assert all(change <= 30 for change in result["change_percent"].values()), result["change_percent"]
