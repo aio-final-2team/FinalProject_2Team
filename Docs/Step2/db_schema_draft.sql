@@ -1,6 +1,6 @@
--- 유치온 DB 스키마 초안 (T09) · 문서 버전 v0.37 (알림장 활동 묶음·사진 기반 활동 제안 이력 0033 반영)
+-- 유치온 DB 스키마 초안 (T09) · 문서 버전 v0.42 (A 배정·보류·검토·행사 점검 0036·0037 반영)
 -- 설계서: Docs/Step2/DB_스키마_설계서.md
--- 이 파일은 최종 설계 모양이다. 실제 적용은 apps/api/migrations의 0001~0033을 차례로 적용한다.
+-- 이 파일은 최종 설계 모양이다. 실제 적용은 apps/api/migrations의 0001~0037을 차례로 적용한다.
 -- 대상: PostgreSQL 16 + pgvector 0.8 (compose.yaml의 pgvector/pgvector:pg16). Supabase는 쓰지 않는다(설계서 5.1)
 -- 기관 경계: 기관에 속한 표끼리는 (id, org_id) 짝으로 참조한다. 동네 글의 반응은 글 ID와 반응한 사람의 원을 따로 잇는다
 
@@ -39,6 +39,12 @@ CREATE TABLE org_directory (
     phone text,
     loaded_at timestamptz NOT NULL DEFAULT now(),
     UNIQUE (source,source_code)
+);
+
+CREATE TABLE purged_orgs (
+    org_id uuid PRIMARY KEY,
+    purged_at timestamptz NOT NULL DEFAULT now(),
+    counts jsonb
 );
 
 CREATE TABLE organizations (
@@ -120,6 +126,7 @@ CREATE TABLE children (
     created_at    timestamptz NOT NULL DEFAULT now(),
     profile_photo_path text,               -- 0021: MEDIA_DIR 안 profiles/<id>.jpg, 없으면 이름 글자
     birth_date date,
+    withdrawn_at timestamptz,             -- 0035: 처음 퇴소 처리한 시각
     FOREIGN KEY (classroom_id, org_id) REFERENCES classrooms(id, org_id),
     UNIQUE (id, org_id)
 );
@@ -471,7 +478,7 @@ CREATE TABLE events (
                                    'neighborhood_shared', 'neighborhood_unshared',
                                    'feed_liked', 'feed_unliked', 'feed_comment_created', 'feed_comment_deleted',
                                    'class_photo_uploaded', 'class_photo_face_decided', 'class_photo_published', 'feed_face_decided',
-                                    'class_meetup_created', 'class_meetup_rsvped', 'class_meetup_fixed', 'class_meetup_cancelled', 'bus_arriving','director_verified','invite_created','invite_revoked','invite_used','join_requested','join_approved','join_rejected','member_withdrawn','classroom_created','classroom_staff_assigned','child_registered','child_updated','note_activities_suggested')),
+                                    'class_meetup_created', 'class_meetup_rsvped', 'class_meetup_fixed', 'class_meetup_cancelled', 'bus_arriving','director_verified','invite_created','invite_revoked','invite_used','join_requested','join_approved','join_rejected','member_withdrawn','classroom_created','classroom_staff_assigned','child_registered','child_updated','note_activities_suggested','child_records_purged')),
     -- 시스템이 한 일(보류 예정일 자동 재개, 상담 시간 잡아 두기 풀림)은 actor_type = 'system', actor_id = NULL
     from_status  text,
     to_status    text,
@@ -651,7 +658,7 @@ CREATE TABLE saved_answers (
     embedding_model     text NOT NULL,
     embedding_version   text,
     answer              text NOT NULL,
-    source_card_id      uuid NOT NULL,
+    source_card_id      uuid,              -- 0035: 원 기록 삭제 뒤에는 NULL
     approved_by         uuid NOT NULL,
     status              text NOT NULL DEFAULT 'active'
                         CHECK (status IN ('active', 'off', 'invalidated')),  -- off = 담임이 끔 → 다시 카드로 물음(FR-20)
@@ -1176,3 +1183,120 @@ CREATE TABLE bus_run_alerts (
     FOREIGN KEY (run_id,org_id) REFERENCES bus_runs(id,org_id),
     FOREIGN KEY (child_id,org_id) REFERENCES children(id,org_id)
 );
+
+-- 0036_agent_work
+CREATE TABLE agent_dispatch (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    org_id uuid NOT NULL,
+    incident_id uuid NOT NULL,
+    input_version bigint NOT NULL CHECK (input_version > 0),
+    seq integer CHECK (seq >= 0),
+    work_type text,
+    role text,
+    source_kind text NOT NULL CHECK (btrim(source_kind) <> ''),
+    source_id text NOT NULL CHECK (btrim(source_id) <> ''),
+    followup_request_id uuid,
+    classroom_id uuid NOT NULL,
+    child_id uuid,
+    teacher_id uuid,
+    evidence_start integer,
+    evidence_end integer,
+    status text NOT NULL DEFAULT 'open' CHECK (status IN ('open','done','held','failed','escalated')),
+    attempt integer NOT NULL DEFAULT 0 CHECK (attempt >= 0),
+    lease_until timestamptz,
+    trace_id text NOT NULL,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    updated_at timestamptz NOT NULL DEFAULT now(),
+    FOREIGN KEY (classroom_id, org_id) REFERENCES classrooms(id, org_id),
+    FOREIGN KEY (child_id, org_id) REFERENCES children(id, org_id),
+    FOREIGN KEY (teacher_id, org_id) REFERENCES users(id, org_id),
+    FOREIGN KEY (followup_request_id, org_id) REFERENCES requests(id, org_id),
+    UNIQUE (id, org_id),
+    UNIQUE (id, org_id, classroom_id),
+    UNIQUE (id, org_id, incident_id, input_version, seq, classroom_id, role),
+    UNIQUE NULLS NOT DISTINCT (org_id, incident_id, input_version, seq, work_type),
+    CHECK ((seq IS NULL) = (work_type IS NULL) AND (seq IS NULL) = (role IS NULL)),
+    CHECK ((evidence_start IS NULL AND evidence_end IS NULL) OR
+           (seq IS NOT NULL AND evidence_start IS NOT NULL AND evidence_end IS NOT NULL
+            AND evidence_start >= 0 AND evidence_end > evidence_start)),
+    CONSTRAINT agent_dispatch_route CHECK (
+        (role='photo' AND work_type='photo') OR
+        (role='note' AND work_type IN ('daily_note','medication','pickup')) OR
+        (role='schedule' AND work_type IN ('consultation','consult_prep','consult_summary','event_check')) OR
+        (role='reply' AND work_type IN ('inquiry','complaint','correction'))
+    )
+);
+CREATE INDEX agent_dispatch_source_idx ON agent_dispatch (source_kind, source_id);
+CREATE INDEX agent_dispatch_open_idx ON agent_dispatch (org_id, lease_until) WHERE status='open';
+
+CREATE TABLE agent_holds (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    org_id uuid NOT NULL,
+    dispatch_id uuid NOT NULL,
+    code text NOT NULL CHECK (code IN ('H1','H2','H3','H4','H5','H6','H7','H8')),
+    reason text NOT NULL,
+    evidence jsonb NOT NULL DEFAULT '[]' CHECK (jsonb_typeof(evidence)='array'),
+    created_at timestamptz NOT NULL DEFAULT now(),
+    released_by uuid,
+    released_at timestamptz,
+    FOREIGN KEY (dispatch_id, org_id) REFERENCES agent_dispatch(id, org_id),
+    FOREIGN KEY (released_by, org_id) REFERENCES users(id, org_id),
+    CHECK ((released_by IS NULL) = (released_at IS NULL))
+);
+CREATE UNIQUE INDEX agent_holds_open_idx ON agent_holds (org_id, dispatch_id, code) WHERE released_at IS NULL;
+
+-- 0037_agent_reviews
+ALTER TABLE consultation_notes ADD CONSTRAINT consultation_notes_id_org_key UNIQUE (id, org_id);
+CREATE TABLE agent_reviews (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    org_id uuid NOT NULL,
+    dispatch_id uuid NOT NULL,
+    incident_id uuid NOT NULL,
+    input_version bigint NOT NULL,
+    seq integer NOT NULL,
+    classroom_id uuid NOT NULL,
+    child_id uuid,
+    role text NOT NULL,
+    assignee_id uuid,
+    kind text NOT NULL CHECK (kind IN ('needs_info','daily_note','consult_slots','director_report',
+                                      'consult_summary','reply_draft')),
+    purpose text NOT NULL CHECK (btrim(purpose) <> ''),
+    status text NOT NULL DEFAULT 'pending'
+        CHECK (status IN ('unassigned','pending','in_review','on_hold','approved','rejected','done')),
+    version integer NOT NULL DEFAULT 1 CHECK (version > 0),
+    payload jsonb NOT NULL DEFAULT '{}' CHECK (jsonb_typeof(payload)='object'),
+    card_id uuid,
+    daily_note_id uuid,
+    consultation_note_id uuid,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    updated_at timestamptz NOT NULL DEFAULT now(),
+    FOREIGN KEY (dispatch_id, org_id, incident_id, input_version, seq, classroom_id, role)
+        REFERENCES agent_dispatch(id, org_id, incident_id, input_version, seq, classroom_id, role),
+    FOREIGN KEY (child_id, org_id) REFERENCES children(id, org_id),
+    FOREIGN KEY (assignee_id, org_id) REFERENCES users(id, org_id),
+    FOREIGN KEY (card_id, org_id) REFERENCES cards(id, org_id) ON DELETE SET NULL (card_id),
+    FOREIGN KEY (daily_note_id, org_id) REFERENCES daily_notes(id, org_id) ON DELETE SET NULL (daily_note_id),
+    FOREIGN KEY (consultation_note_id, org_id) REFERENCES consultation_notes(id, org_id)
+        ON DELETE SET NULL (consultation_note_id),
+    UNIQUE NULLS NOT DISTINCT (org_id, incident_id, input_version, seq, classroom_id, child_id, kind, purpose)
+);
+CREATE INDEX agent_reviews_dispatch_idx ON agent_reviews (org_id, dispatch_id);
+CREATE INDEX agent_reviews_open_idx ON agent_reviews (org_id, classroom_id, assignee_id, created_at)
+    WHERE status IN ('unassigned','pending','in_review','on_hold');
+
+CREATE TABLE event_checks (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    org_id uuid NOT NULL,
+    dispatch_id uuid NOT NULL,
+    classroom_id uuid NOT NULL,
+    event_key text NOT NULL CHECK (btrim(event_key) <> ''),
+    facts jsonb NOT NULL CHECK (jsonb_typeof(facts)='array'),
+    conflicts jsonb NOT NULL CHECK (jsonb_typeof(conflicts)='array'),
+    has_conflict boolean GENERATED ALWAYS AS (conflicts <> '[]'::jsonb) STORED,
+    source_version bigint NOT NULL CHECK (source_version > 0),
+    created_at timestamptz NOT NULL DEFAULT now(),
+    resolved_at timestamptz,
+    FOREIGN KEY (dispatch_id, org_id, classroom_id) REFERENCES agent_dispatch(id, org_id, classroom_id)
+);
+CREATE UNIQUE INDEX event_checks_open_idx ON event_checks (org_id, classroom_id, event_key)
+    WHERE has_conflict AND resolved_at IS NULL;
