@@ -1,4 +1,4 @@
-"""[TEST] FB-036-3. 가상 사진의 자동 표시와 신청 보호자 동의로 실제 DB 경로를 확인해요."""
+"""[TEST] FB-036-7·9. 가상 사진의 자동 표시와 신청 보호자 동의로 실제 DB 경로를 확인해요."""
 
 from dataclasses import replace
 from importlib.util import find_spec
