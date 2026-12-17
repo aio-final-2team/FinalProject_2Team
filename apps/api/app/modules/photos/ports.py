@@ -105,7 +105,7 @@ def _save(conn, photo, children, consented, score, faces):
         conn.execute(text("""INSERT INTO class_photo_faces
             (id,org_id,photo_id,box,det,embedding,decision,candidates,child_id)
             VALUES (:id,:org_id,:photo_id,CAST(:box AS jsonb),:det,:embedding,:decision,CAST(:candidates AS jsonb),:child_id)
-        """), rules.kept(dict(face, box=json.dumps(face["box"]), candidates=json.dumps(face["candidates"]))))
+        """), rules.stored_face(rules.kept(dict(face, box=json.dumps(face["box"]), candidates=json.dumps(face["candidates"])))))
     conn.execute(text("UPDATE class_photos SET blur_score=:score,status=:status WHERE id=:id AND org_id=:org"),
                  dict(score=score, status="blurry" if score < BLUR_THRESHOLD else "ready", id=photo_id, org=org_id))
     review.finish(conn, photo, photo["uploaded_by"])

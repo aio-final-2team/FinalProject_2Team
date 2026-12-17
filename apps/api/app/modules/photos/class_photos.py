@@ -123,7 +123,7 @@ def run(photo_id):
                 connection.execute(text("""INSERT INTO class_photo_faces
                     (id,org_id,photo_id,box,det,embedding,decision,candidates,child_id)
                     VALUES (:id,:org_id,:photo_id,CAST(:box AS jsonb),:det,:embedding,:decision,CAST(:candidates AS jsonb),:child_id)
-                """), {**face, "box": json.dumps(face["box"]), "candidates": json.dumps(face["candidates"])})
+                """), {**rules.stored_face(face), "box": json.dumps(face["box"]), "candidates": json.dumps(face["candidates"])})
             connection.execute(text("UPDATE class_photos SET blur_score=:score,status=:status WHERE id=:id"),
                                {"score": score, "status": "blurry" if score < BLUR_THRESHOLD else "ready", "id": photo_id})
             if active:
@@ -203,7 +203,7 @@ def assign(user, photo_id, face_id, child_id):
         if face is None:
             raise ApiError(404, "NOT_FOUND")
         # 아이를 정하면 그 얼굴의 특징값을 남기고, 정한 것을 풀면 지워요.
-        embedding = (face["embedding"] or fresh) if child_id is not None else None
+        embedding = (rules.open_embedding(face["embedding"], table="class_photo_faces") or fresh) if child_id is not None else None
         if rules.erased(face) or (child_id is not None and embedding is None):
             raise ApiError(409, "INVALID_TRANSITION", problem="얼굴 자료가 지워졌어요. 사진을 다시 올려 주세요.")
         if child_id is not None and any(f["id"] != face_id and f["child_id"] == child_id for f in rows):
@@ -214,12 +214,12 @@ def assign(user, photo_id, face_id, child_id):
                            {"org": user.org_id, "id": face_id})
         connection.execute(text("""UPDATE class_photo_faces SET child_id=:child,decision=:decision,candidates='[]',
             embedding=:embedding,decided_by=:user,decided_at=now() WHERE id=:id AND org_id=:org"""),
-            {"child": child_id, "decision": "auto" if child_id else "unknown", "embedding": embedding,
+            {"child": child_id, "decision": "auto" if child_id else "unknown", "embedding": rules.seal_embedding(embedding, table="class_photo_faces"),
              "user": user.id, "id": face_id, "org": user.org_id})
         if child_id is not None:
             connection.execute(text("""INSERT INTO face_gallery(org_id,child_id,embedding,source,source_face_id)
                 VALUES (:org,:child,:embedding,'confirmed',:face)"""),
-                {"org": user.org_id, "child": child_id, "embedding": embedding, "face": face_id})
+                {"org": user.org_id, "child": child_id, "embedding": rules.seal_embedding(embedding, table="face_gallery"), "face": face_id})
         event = record(connection, user, "class_photo_face_decided", photo_id=str(photo_id), face_id=str(face_id),
                        **audit.decision(connection, photo, face, child_id),
                        before=str(face["child_id"]) if face["child_id"] else None, child_id=str(child_id) if child_id else None)

@@ -3,7 +3,7 @@
 import logging
 from uuid import uuid4
 
-from app.core import config, feed as rules, feed_ai, media
+from app.core import class_photos as class_photo_rules, config, feed as rules, feed_ai, media
 from app.core.constants import CONSENT_VERSION
 from app.core.errors import ApiError
 from app.core.request_id import active_trace_id
@@ -210,6 +210,7 @@ def create(user, lane, target_id, body, uploads):
                               **metadata, "storage_path": media.save(data, metadata, field="media.feed_photo", mock=True), "child_ids": tags,
                               "created_at": store.now()})
                 added[-1].update(feed_ai.analyze(user, post, added[-1], data, tags, gallery, children, consented))
+                added[-1]["faces"] = [class_photo_rules.stored_face(f) for f in added[-1]["faces"]]
         except Exception:
             for photo in added:
                 media.remove(photo["storage_path"])
@@ -294,13 +295,14 @@ def confirm(user, photo_id, face_id, confirmed):
         children, consented = context(user.org_id)
         face = feed_ai.confirm(user, photo, face_id, confirmed, children, consented)
         face["decided_at"] = store.now()
-        photo["faces"] = [face if f["id"] == face_id else f for f in photo["faces"]]
-        store.state().class_photo_faces[face_id] = face
+        saved = class_photo_rules.stored_face(face)
+        photo["faces"] = [saved if f["id"] == face_id else f for f in photo["faces"]]
+        store.state().class_photo_faces[face_id] = saved
         if confirmed:
             photo["child_ids"] = [*photo["child_ids"], face["child_id"]]
             key = uuid4()
             store.state().face_gallery[key] = {"id": key, "org_id": user.org_id, "child_id": face["child_id"],
-                "embedding": face["embedding"], "source": "confirmed", "source_face_id": face_id}
+                "embedding": class_photo_rules.seal_embedding(face["embedding"], table="face_gallery"), "source": "confirmed", "source_face_id": face_id}
         event = record(user, "feed_face_decided", photo_id=str(photo_id), face_id=str(face_id), confirmed=confirmed)
         notify_face(event, photo_id, face, children, consented)
         forget(user.org_id)

@@ -70,7 +70,7 @@ def run(photo_id):
         except Exception as error:
             logging.getLogger(__name__).error("사진 정리 실패 photo_id=%s error_type=%s", photo_id, type(error).__name__)
             return
-        state.class_photo_faces.update((f["id"], f) for f in faces)
+        state.class_photo_faces.update((f["id"], rules.stored_face(f)) for f in faces)
         photo.update(blur_score=score, status="blurry" if score < BLUR_THRESHOLD else "ready")
 
 
@@ -94,7 +94,7 @@ def assign(user, photo_id, face_id, child_id):
         # 아이를 정하면 그 얼굴의 특징값을 남기고(없으면 사진에서 다시 읽어요), 정한 것을 풀면 지워요.
         embedding = None
         if child_id is not None:
-            embedding = face["embedding"]
+            embedding = rules.open_embedding(face["embedding"], table="class_photo_faces")
             if embedding is None and not rules.erased(face):
                 try:
                     embedding = rules.face_embedding(media.read(photo["storage_path"], field="media.class_photo"), face["box"])
@@ -106,13 +106,13 @@ def assign(user, photo_id, face_id, child_id):
             raise ApiError(409, "INVALID_TRANSITION", problem="이 사진에 이미 붙은 아이예요.")
         before = face["child_id"]
         face.update(child_id=child_id, decision="auto" if child_id else "unknown", candidates=[],
-                    embedding=embedding, decided_by=user.id, decided_at=store.now())
+                    embedding=rules.seal_embedding(embedding, table="class_photo_faces"), decided_by=user.id, decided_at=store.now())
         state = store.state()
         state.face_gallery = {key: g for key, g in state.face_gallery.items() if g["source_face_id"] != face_id}
         if child_id is not None:
             key = uuid4()
             state.face_gallery[key] = {"id": key, "org_id": user.org_id, "child_id": child_id,
-                                       "embedding": face["embedding"], "source": "confirmed", "source_face_id": face_id}
+                                       "embedding": rules.seal_embedding(embedding, table="face_gallery"), "source": "confirmed", "source_face_id": face_id}
         record(user, "class_photo_face_decided", photo_id=str(photo_id), face_id=str(face_id),
                before=str(before) if before else None, child_id=str(child_id) if child_id else None)
         forget(user.org_id)

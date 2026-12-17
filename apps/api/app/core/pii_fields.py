@@ -43,6 +43,8 @@ FIELDS: tuple[PiiField, ...] = (
     PiiField("accounts", "kakao_id", "text", index_column="kakao_id_index", normalize="exact"),
     PiiField("phone_verifications", "phone", "text", index_column="phone_index", normalize="phone"),
     PiiField("invites", "phone", "text", index_column="phone_index", normalize="phone"),
+    PiiField("class_photo_faces", "embedding", "bytes"),
+    PiiField("face_gallery", "embedding", "bytes"),
     # 미등록 인계자 알림에만 적용한다. 다른 종류의 알림 키는 기존 형식을 유지한다.
     PiiField("notifications", "dedupe_key", "text", index_column="dedupe_key", normalize="exact"),
     PiiField("requests", "title", "text"),

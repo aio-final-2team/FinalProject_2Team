@@ -7,7 +7,7 @@
 from sqlalchemy import text
 from uuid import uuid5, NAMESPACE_URL
 
-from app.core import media
+from app.core import class_photos, media
 from app.mock import seed
 
 
@@ -37,7 +37,7 @@ def seed_photos(connection, org_id=seed.ORG, child_id_of=lambda child_id: child_
                 SELECT :id,:org,:child,:embedding,:source WHERE EXISTS
                 (SELECT 1 FROM children WHERE id=:child AND org_id=:org) ON CONFLICT (id) DO NOTHING"""),
                 {"id": uuid5(NAMESPACE_URL, f"{org_id}:{child_id}:{source}"), "org": org_id,
-                 "child": child_id, "embedding": embedding, "source": source})
+                 "child": child_id, "embedding": class_photos.seal_embedding(embedding, table="face_gallery"), "source": source})
     for child in seed.CHILDREN:
         source, child_id = seed.profile_photo(child["id"]), child_id_of(child["id"])
         if source is None or child_id in withdrawn:
