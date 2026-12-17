@@ -112,17 +112,23 @@ def _consult(job, s, teacher):
 def _close(s, teacher):
     from fastapi import BackgroundTasks
 
-    from app.api.schemas.actions import NoteDraftIn
+    from app.api.schemas.actions import NoteBatchIn, NoteDraftIn
+    from app.core import config
     from app.modules.daily_notes import notes, runner
 
     data = dict(classroom_id=UUID(s.classroom_id), note_date=s.today, supplies="", activities=s.activities,
                 activity_items=list(s.activity_items))
-    if not (s.activities or s.activity_items):
+    closing = config.settings.agent_design == "a"
+    has_activity = bool(s.activities or s.activity_items)
+    if not has_activity and not closing:
         return None
-    batch, created = notes.draft(teacher, NoteDraftIn(**data), BackgroundTasks())
+    body = NoteDraftIn(**data) if has_activity else NoteBatchIn(classroom_id=data["classroom_id"], note_date=s.today)
+    kwargs = dict(closing=True, child_id=UUID(s.child_id) if getattr(s, "child_id", None) else None) if closing else {}
+    batch, created = notes.draft(teacher, body, BackgroundTasks(), **kwargs)
     if not created:
         return None
-    runner.run_daily_note_drafts(batch["input_id"])
+    if batch["draft_status"] == "queued":
+        runner.run_daily_note_drafts(batch["input_id"])
     return batch["input_id"]
 
 
@@ -273,7 +279,12 @@ def _read(conn, step, event, before, target, staff):
                 continue
             draft = r.payload | (r.draft or {})
             draft["purpose"] = r.purpose
-            if r.note:
+            if r.purpose == "daily_note_revision":
+                from app.core import users
+                from app.modules.daily_notes import notes
+
+                draft["content"] = notes.revision(users.get_user(r.assignee_id), r.id)["content"]
+            elif r.note:
                 draft["content"] = r.note
             if row.source_id in staff.teachers:
                 staff.detail(row.source_id, r.kind, draft)
