@@ -17,11 +17,15 @@ from app.modules.orchestration.scope import build_scope
 from app.modules.requests.ports import get_request
 
 
-def _scope(conn, org, booking_id):
+def _scope(conn, org, booking_id, *, booking_only=False):
     booking = conn.execute(text("""
         SELECT request_id,teacher_id FROM consultation_bookings
         WHERE org_id=:org AND id=:id AND status='confirmed'
     """), dict(org=org, id=booking_id)).one_or_none()
+    if not booking and not booking_only:
+        # 자유 지시의 비공개 검토안은 예약 대신 감독이 기록한 원래 배정으로 다시 검사한다.
+        from app.modules.orchestration.staff_instructions import preparation_scope
+        return preparation_scope(conn, org, booking_id)
     teacher = users.get_user(booking.teacher_id) if booking else None
     if not teacher or teacher.role != "teacher":
         raise PermissionError("담임의 확정 예약이 필요해요")
@@ -33,11 +37,11 @@ def _scope(conn, org, booking_id):
 
 def _same_target(conn, org, booking_id, scope):
     # 현재 담당 권한은 다시 검사하고, 사건의 기준일만 유지한다.
-    return replace(_scope(conn, org, booking_id), today=scope.today) == scope
+    return replace(_scope(conn, org, booking_id, booking_only=True), today=scope.today) == scope
 
 
 def enqueue(conn, org_id, booking_id, *, note_id=None):
-    scope = _scope(conn, org_id, booking_id)
+    scope = _scope(conn, org_id, booking_id, booking_only=True)
     kind = "consult_summary" if note_id else "consult_prep"
     key = note_id or booking_id
     incident = Incident(org_id, key, kind, key, 1, None, scope, str(key))
@@ -80,7 +84,12 @@ def consult_prep(incident: Incident, item: WorkItem) -> RoleResult:
         scope = incident.scope
         if not _same_target(conn, incident.org_id, incident.source_id, scope):
             raise PermissionError("예약 대상이 달라요")
-        memo = _memo(conn, incident.org_id, scope, incident.source_id)
+        return preparation_review(conn, incident, item)
+
+
+def preparation_review(conn, incident, item):
+    scope = incident.scope
+    memo = _memo(conn, incident.org_id, scope, incident.source_id)
     summary = f"상담 준비 · 이전 확정 기록 {len(memo['summaries'])}건 · 오늘 관찰 {len(memo['observations'])}건"
     return RoleResult(item, (CardDraft("director_report", "consult_prep", {"summary": summary}, scope.child_id),))
 
