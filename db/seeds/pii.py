@@ -1,5 +1,7 @@
 """옛 마이그레이션 재현 시드만 저장 형식을 스키마로 구별해요."""
 
+import json
+
 from sqlalchemy import text
 
 from app.core.field_crypto import encrypt
@@ -35,10 +37,17 @@ def phone_value(connection, value):
 
 def seed_text(connection, statement, **codec):
     """0053 이전을 재현하는 시드만 당시 저장 형식을 써요. 앱 읽기는 항상 strict예요."""
-    from app.core.pii_fields import pii_text
+    from app.core.pii_fields import field_spec, pii_json, pii_text
     revision = connection.scalar(text('SELECT version_num FROM alembic_version'))
     if revision is None:
         raise RuntimeError('시드 전에 마이그레이션 버전을 확정해 주세요')
+    if int(revision) >= 54:
+        return pii_json(statement, **codec)
+    codec = dict(codec)
+    codec['reads'] = tuple(item for item in codec.get('reads', ())
+                          if field_spec(item.partition('=')[2] or item).kind != 'json' and (item.partition('=')[2] or item) != 'event_checks.event_key')
+    codec['writes'] = {name: field for name, field in codec.get('writes', {}).items()
+                       if field_spec(field).kind != 'json' and field != 'event_checks.event_key'}
     if int(revision) >= 53:
         return pii_text(statement, **codec)
     return text(statement).bindparams(**codec.get('defaults', {}))
@@ -69,3 +78,15 @@ def fixture_chunk(connection, title, location=None, contains=None):
     if len(matches) > 1 and contains is None:
         raise ValueError('준비할 문단이 한 건이어야 해요')
     return next(iter(matches), None)
+
+
+def fixture_json_rewrite(connection, field, where, params, transform):
+    """직접 DB 준비 코드에서 원문 JSON 연산을 적용한 뒤 다시 보호해요."""
+    from app.core.pii_fields import field_spec
+    spec = field_spec(field)
+    rows = connection.execute(seed_text(connection,
+        f'SELECT id,{spec.column} FROM {spec.table} WHERE {where} FOR UPDATE', reads=(field,)), params).all()
+    for key, value in rows:
+        updated = transform(value, params)
+        connection.execute(seed_text(connection, f'UPDATE {spec.table} SET {spec.column}=CAST(:value AS jsonb) WHERE id=:id',
+                                     writes={'value': field}), dict(id=key, value=json.dumps(updated)))

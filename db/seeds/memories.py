@@ -30,7 +30,7 @@ def seed_memories(connection):
               ON (c.document_id,c.org_id)=(d.id,d.org_id)
             WHERE d.org_id=:org AND d.content_sha256=:sha AND d.status='active'
               AND position(:quote in c.content)>0 ORDER BY c.id LIMIT 1
-        """), {"org": seed.ORG, "sha": parsed.content_sha256, "quote": answer["quote"]}).mappings().first()
+        """), {"org": seed.ORG, "sha": parsed.content_sha256, 'quote': answer['quote']}).mappings().first()
         if source is None:
             print(f"경고: 근거 문서가 없어 승인 답 건너뜀: {answer['key']}")
             continue
@@ -53,20 +53,20 @@ def seed_memories(connection):
                                  status,assignee_id,created_at,updated_at,closed_at)
             VALUES (:request,:org,:class,:child,:parent,:key,'inquiry',:title,:question,'completed',:teacher,
                     :created,:sent,:sent) ON CONFLICT DO NOTHING RETURNING id
-        """, writes={'question': 'requests.body', 'title': 'requests.title'}), values)
+        """, writes={"question": 'requests.body', "title": 'requests.title'}), values)
         if inserted:
-            connection.execute(text("""
+            connection.execute(seed_text(connection, """
                 INSERT INTO cards(id,org_id,request_id,kind,status,assignee_id,draft,version,created_at,updated_at,closed_at)
                 VALUES (:card,:org,:request,'reply_draft','done',:teacher,CAST(:draft AS jsonb),3,:created,:sent,:sent)
-            """), values)
-            connection.execute(text("""
+            """, writes={"draft": 'cards.draft'}), values)
+            connection.execute(seed_text(connection, """
                 INSERT INTO approvals(card_id,org_id,card_version,decided_by,decision,edited_content,created_at)
                 VALUES (:card,:org,1,:teacher,:decision,CAST(:edited AS jsonb),:sent)
-            """), values)
+            """, writes={"edited": 'approvals.edited_content'}), values)
             connection.execute(seed_text(connection, """
                 INSERT INTO request_messages(org_id,request_id,sender_type,sender_id,body,created_at)
                 VALUES (:org,:request,'user',:parent,:question,:created),(:org,:request,'user',:teacher,:answer,:sent)
-            """, writes={'question': 'request_messages.body', 'answer': 'request_messages.body'}), values)
+            """, writes={"question": 'request_messages.body', "answer": 'request_messages.body'}), values)
             connection.execute(seed_text(connection, """
                 INSERT INTO card_evidence(card_id,org_id,chunk_id,rank,quote) VALUES (:card,:org,:chunk,1,:quote)
             """, writes={'quote': 'card_evidence.quote'}), values)
@@ -95,7 +95,7 @@ def seed_memories(connection):
             VALUES (:id,:org,:owner,:kind,:reason_code,:content,CAST(:structured AS jsonb),:source,:at)
             ON CONFLICT (id) DO UPDATE SET source_card_id=coalesce(memories.source_card_id,EXCLUDED.source_card_id)
             WHERE memories.deleted_at IS NULL
-        """, writes={'content': 'memories.content'}), {**memory, "id": 990200001+index, "org": seed.ORG, "owner": USERS[memory["owner"]],
+        """, writes={'content': 'memories.content', "structured":'memories.structured'}), {**memory, "id": 990200001+index, "org": seed.ORG, "owner": USERS[memory["owner"]],
                "reason_code": memory.get("reason_code"), "source": source,
                "structured": json.dumps({**memory["structured"], "is_virtual": True}),
                "at": connection.scalar(text("SELECT closed_at+interval '1 minute' FROM cards WHERE id=:id"),
@@ -105,8 +105,9 @@ def seed_memories(connection):
                   "json": json.dumps({**rule["rule_json"], "seed_key": rule["key"]}),
                   "created": now-timedelta(days=2), "decided": now-timedelta(days=1)}
         if rule["status"] == "proposed":
-            if not connection.scalar(text("SELECT EXISTS(SELECT 1 FROM memory_rules WHERE org_id=:org "
-                                          "AND owner_id=:owner AND rule_json->>'seed_key'=:key)"), values):
+            if not any(data.get("seed_key") == values["key"] for data in connection.scalars(seed_text(connection,
+                    "SELECT rule_json FROM memory_rules WHERE org_id=:org AND owner_id=:owner",
+                    reads=('memory_rules.rule_json',)), values)):
                 propose_rule(connection, values["owner"], rule["reason_code"], rule["rule_text"],
                              json.loads(values["json"]), org_id=seed.ORG)
         else:
@@ -114,7 +115,7 @@ def seed_memories(connection):
                 INSERT INTO memory_rules(id,org_id,owner_id,reason_code,rule_text,rule_json,status,created_at,decided_at)
                 VALUES (:id,:org,:owner,:reason_code,:rule_text,CAST(:json AS jsonb),:status,:created,:decided)
                 ON CONFLICT DO NOTHING
-            """, writes={'rule_text': 'memory_rules.rule_text'}), values)
+            """, writes={"rule_text": 'memory_rules.rule_text', "json": 'memory_rules.rule_json'}), values)
     vectors = embedding.embed([answer["question"] for answer in pending]) if pending else []
     if len(vectors) != len(pending) or any(len(vector) != 1024 for vector in vectors):
         print("경고: EMBEDDING_MODEL=BAAI/bge-m3 또는 실제 모델을 사용할 수 없어 saved_answers는 건너뜀")

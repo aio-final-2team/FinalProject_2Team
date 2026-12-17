@@ -60,18 +60,18 @@ def seed_case(connection, key, start, classroom, child, parent, teacher, *, done
         VALUES (:request,:org,:classroom,:child,:parent,:key,'consultation',:_pii_title,:body,
                 'sent_or_booked',:teacher,:created,:booked)
         ON CONFLICT DO NOTHING RETURNING *
-    """, reads=('requests.title', 'requests.body'), writes={'_pii_title': 'requests.title', 'body': 'requests.body'}, defaults={'_pii_title': '아이 생활 상담 (가상)'}), values).mappings().one_or_none()
+    """, reads=('requests.title', 'requests.body', 'requests.care_detail'), writes={'_pii_title': 'requests.title', "body": 'requests.body'}, defaults={'_pii_title': '아이 생활 상담 (가상)'}), values).mappings().one_or_none()
     if req is None:
         return None
     connection.execute(seed_text(connection, """
         INSERT INTO request_messages(org_id,request_id,sender_type,sender_id,body,created_at)
         VALUES (:org,:request,'user',:parent,:body,:created)
-    """, writes={'body': 'request_messages.body'}), values)
-    card = connection.execute(text("""
+    """, writes={"body": 'request_messages.body'}), values)
+    card = connection.execute(seed_text(connection, """
         INSERT INTO cards(id,org_id,request_id,kind,status,assignee_id,draft,version,created_at,updated_at,closed_at)
-        VALUES (:card,:org,:request,'consult_slots','done',:teacher,'{"summary":"가상 상담 예약"}',
+        VALUES (:card,:org,:request,'consult_slots','done',:teacher,CAST(:_pii_draft AS jsonb),
                 2,:created,:booked,:booked) RETURNING *
-    """), values).mappings().one()
+    """, reads=('cards.check_result', 'cards.draft'), writes={'_pii_draft': 'cards.draft'}, defaults={'_pii_draft': '{"summary": "가상 상담 예약"}'}), values).mappings().one()
     slot_id = connection.scalar(text("""
         INSERT INTO consultation_slots(org_id,card_id,teacher_id,room_id,period,rank,status,chosen_at,created_at)
         VALUES (:org,:card,:teacher,:room,tstzrange(:start,:end,'[)'),1,'confirmed',:chosen,:created) RETURNING id
@@ -79,7 +79,7 @@ def seed_case(connection, key, start, classroom, child, parent, teacher, *, done
     connection.execute(seed_text(connection, """
         INSERT INTO consultation_bookings(id,org_id,request_id,slot_id,teacher_id,room_id,period,confirmed_by,created_at,mode,video_room)
         VALUES (:booking,:org,:request,:slot,:teacher,:room,tstzrange(:start,:end,'[)'),:teacher,:booked,:mode,:video_room)
-    """, writes={'video_room': 'consultation_bookings.video_room'}), {**values, "slot": slot_id, "mode": "video" if video else "in_person",
+    """, writes={"video_room": 'consultation_bookings.video_room'}), {**values, "slot": slot_id, "mode": "video" if video else "in_person",
            "video_room": new_room() if video else None})
     connection.execute(text("""
         INSERT INTO approvals(org_id,card_id,card_version,decided_by,decision,created_at)

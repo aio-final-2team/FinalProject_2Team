@@ -1,5 +1,7 @@
 """마감 사건은 입력 ID와 교사 재생성 순번으로 식별한다. 검토에는 알림장 참조만 남긴다."""
 
+from app.core.pii_fields import pii_json
+
 import json
 from dataclasses import replace
 from datetime import date, datetime, timedelta
@@ -190,7 +192,7 @@ def save_note(conn: Connection, org_id: UUID, input_id: UUID, run_token: str, dr
     if draft.kind != "daily_note" or not draft.child_id:
         raise ValueError("아이별 알림장이 필요해요")
     data = draft.payload
-    saved = conn.scalar(text("""
+    saved = conn.scalar(pii_json("""
         INSERT INTO daily_notes (org_id,input_id,child_id,note_date,status,content,open_checks,ai_original)
         SELECT i.org_id,i.id,c.id,i.note_date,:status,CAST(:content AS jsonb),CAST(:checks AS jsonb),CAST(:original AS jsonb)
         FROM daily_note_inputs i JOIN children c ON (c.org_id,c.classroom_id)=(i.org_id,i.classroom_id)
@@ -201,7 +203,7 @@ def save_note(conn: Connection, org_id: UUID, input_id: UUID, run_token: str, dr
         WHERE daily_notes.input_id=EXCLUDED.input_id AND daily_notes.status IN ('draft','needs_check')
           AND NOT EXISTS (SELECT FROM events WHERE daily_note_id=daily_notes.id AND action='daily_note_edited')
         RETURNING id
-    """), dict(org=org_id, input=input_id, child=draft.child_id, token=run_token,
+    """, writes={"content": 'daily_notes.content', 'checks': 'daily_notes.open_checks', "original": 'daily_notes.ai_original'}), dict(org=org_id, input=input_id, child=draft.child_id, token=run_token,
                status="needs_check" if data["open_checks"] else "draft", content=json.dumps(data["content"]),
                checks=json.dumps(data["open_checks"]), original=data["original"]))
     if not saved:

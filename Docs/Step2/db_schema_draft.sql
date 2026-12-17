@@ -1323,9 +1323,10 @@ CREATE TABLE event_checks (
     resolved_by uuid,                   -- 0046: 해결한 사람
     FOREIGN KEY (resolved_by,org_id) REFERENCES users(id,org_id) ON DELETE SET NULL (resolved_by),
     CHECK (resolved_by IS NULL OR resolved_at IS NOT NULL),
+    event_key_index text NOT NULL,
     FOREIGN KEY (dispatch_id, org_id, classroom_id) REFERENCES agent_dispatch(id, org_id, classroom_id)
 );
-CREATE UNIQUE INDEX event_checks_open_idx ON event_checks (org_id, classroom_id, event_key)
+CREATE UNIQUE INDEX event_checks_open_idx ON event_checks (org_id, classroom_id, event_key_index)
     WHERE has_conflict AND resolved_at IS NULL;
 
 -- 0038_consultation_transcripts: 원래 배정을 지우면 비공개 대본 초안도 지운다.

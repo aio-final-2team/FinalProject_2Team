@@ -1,16 +1,17 @@
 """API 22~26·30. 입력 잠금 → 아이별 잠금 순서를 발송·수정이 함께 쓴다."""
 
+
+
 import json
 from contextlib import nullcontext
 from dataclasses import replace
 from datetime import datetime
 from uuid import UUID, uuid4
 
-from app.core.pii_fields import pii_text
 from sqlalchemy import text
 
 from app.api.schemas.actions import NoteBatchIn, NoteDraftIn
-from app.core.pii_fields import read_rows, read_value
+from app.core.pii_fields import patch_json, pii_json, pii_text, read_rows, read_value
 from app.core import config, note_activities, scope
 from app.core.config import settings
 from app.core.db import transaction
@@ -75,7 +76,7 @@ def reply(user, note_id, body, background_tasks, trace_id):
 def supplies_check(user, note_id):
     with transaction() as connection:
         scope.note_in_scope(user, note_id, connection=connection)
-        note = connection.execute(text("SELECT * FROM daily_notes WHERE id=:id FOR UPDATE"),
+        note = connection.execute(pii_json("SELECT * FROM daily_notes WHERE id=:id FOR UPDATE", reads=('daily_notes.ai_original', 'daily_notes.content', 'daily_notes.open_checks')),
                                   {"id": note_id}).mappings().one()
         if not any(line["key"] == "supplies" and line["value"].strip() for line in note["content"]["items"]):
             raise ApiError(409, "INVALID_TRANSITION")
@@ -87,7 +88,7 @@ def supplies_check(user, note_id):
 
 
 def batch_view(connection, input_id, org_id):
-    entry = connection.execute(pii_text("SELECT * FROM daily_note_inputs WHERE id=:id AND org_id=:org", reads=('daily_note_inputs.activities', 'daily_note_inputs.supplies')),
+    entry = connection.execute(pii_json("SELECT * FROM daily_note_inputs WHERE id=:id AND org_id=:org", reads=('daily_note_inputs.activities', 'daily_note_inputs.supplies', 'daily_note_inputs.activity_items', 'daily_note_inputs.child_memos')),
                                {"id": input_id, "org": org_id}).mappings().one_or_none()
     if entry is None:
         return None
@@ -109,10 +110,10 @@ def _sync_request(connection, note, req, change="received"):
     if (content, checks) == (note["content"], note["open_checks"]):
         return
     status = "needs_check" if checks else "draft"
-    connection.execute(text("""
+    connection.execute(pii_json("""
         UPDATE daily_notes SET content=CAST(:content AS jsonb),open_checks=CAST(:checks AS jsonb),
             status=:status,confirmed_by=NULL,confirmed_at=NULL WHERE id=:id
-    """), {"id": note["id"], "status": status, "content": json.dumps(content), "checks": json.dumps(checks)})
+    """, writes={"content": 'daily_notes.content', "checks": 'daily_notes.open_checks'}), {"id": note["id"], "status": status, "content": json.dumps(content), "checks": json.dumps(checks)})
     if note["status"] == "ready" or change != "received":
         record(connection, {**note, "status": status}, "returned", from_status=note["status"],
                request_id=str(req["id"]), care_change=change)
@@ -128,34 +129,34 @@ def care_changed(connection, req, change):
     """), {"org": req["org_id"], "child": req["child_id"], "class": req["classroom_id"],
            "date": req["created_at"].astimezone(KST).date()}).all()
     for entry_id in entries:
-        for note in connection.execute(text("""
+        for note in connection.execute(pii_json("""
             SELECT * FROM daily_notes WHERE input_id=:input AND child_id=:child AND org_id=:org
                 AND status<>'sent' FOR UPDATE
-        """), {"input": entry_id, "child": req["child_id"], "org": req["org_id"]}).mappings():
+        """, reads=('daily_notes.ai_original', 'daily_notes.content', 'daily_notes.open_checks')), {"input": entry_id, "child": req["child_id"], "org": req["org_id"]}).mappings():
             _sync_request(connection, note, req, change)
 
 
 def request_received(connection, req, event):
     if req["type"] not in NOTE_REQUEST_TYPES:
         return
-    entry = connection.execute(pii_text("""
+    entry = connection.execute(pii_json("""
         SELECT * FROM daily_note_inputs WHERE org_id=:org AND classroom_id=:class AND note_date=:date FOR UPDATE
-    """, reads=('daily_note_inputs.activities', 'daily_note_inputs.supplies')), {"org": req["org_id"], "class": req["classroom_id"],
+    """, reads=('daily_note_inputs.activities', 'daily_note_inputs.supplies', 'daily_note_inputs.activity_items', 'daily_note_inputs.child_memos')), {"org": req["org_id"], "class": req["classroom_id"],
            "date": req["created_at"].astimezone(KST).date()}).mappings().one_or_none()
     if entry is None:
         return
-    note = connection.execute(text("""
+    note = connection.execute(pii_json("""
         SELECT * FROM daily_notes WHERE input_id=:input AND child_id=:child AND org_id=:org FOR UPDATE
-    """), {"input": entry["id"], "child": req["child_id"], "org": req["org_id"]}).mappings().one_or_none()
+    """, reads=('daily_notes.ai_original', 'daily_notes.content', 'daily_notes.open_checks')), {"input": entry["id"], "child": req["child_id"], "org": req["org_id"]}).mappings().one_or_none()
     if note is None:
         return
     if note["status"] != "sent":
         _sync_request(connection, note, req)
-    card = connection.execute(text("""
+    card = connection.execute(pii_json("""
         SELECT * FROM cards WHERE org_id=:org AND subject_type='daily_note_batch' AND subject_id=:id
-    """), {"org": req["org_id"], "id": entry["id"]}).mappings().one()
+    """, reads=('cards.check_result', 'cards.draft')), {"org": req["org_id"], "id": entry["id"]}).mappings().one()
     enqueue(connection, {**event, "card_id": card["id"]}, req, card["assignee_id"], "new_card",
-            LATE_NOTE_REQUEST_NOTICE, dedupe_key=f"late_note_request:{req['id']}:{card['id']}", subject_id=note["id"])
+            LATE_NOTE_REQUEST_NOTICE, dedupe_key=f"late_note_request:{req["id"]}:{card["id"]}", subject_id=note["id"])
 
 
 def classroom_children(user, classroom_id, *, connection=None):
@@ -204,17 +205,17 @@ def draft(user, body: NoteBatchIn, background_tasks, *, closing=False, child_id=
                   "activities": None if empty else body.activities, "supplies": "" if empty else body.supplies,
                   "author": user.id, "items": json.dumps([item.model_dump(mode="json") for item in items]),
                   "memos": json.dumps([m.model_dump(mode="json") for m in memos])}
-        entry = connection.execute(pii_text("""
+        entry = connection.execute(pii_json("""
             INSERT INTO daily_note_inputs
                 (org_id, classroom_id, note_date, activities, supplies, author_id, child_memos, activity_items)
             VALUES (:org, :class, :date, :activities, :supplies, :author, CAST(:memos AS jsonb), CAST(:items AS jsonb))
             ON CONFLICT (classroom_id, note_date) DO NOTHING RETURNING *
-        """, reads=('daily_note_inputs.activities', 'daily_note_inputs.supplies'), writes={'activities': 'daily_note_inputs.activities', 'supplies': 'daily_note_inputs.supplies'}), values).mappings().one_or_none()
+        """, reads=('daily_note_inputs.activities', 'daily_note_inputs.supplies', 'daily_note_inputs.activity_items', 'daily_note_inputs.child_memos'), writes={"activities": 'daily_note_inputs.activities', "supplies": 'daily_note_inputs.supplies', "memos": 'daily_note_inputs.child_memos', "items": 'daily_note_inputs.activity_items'}), values).mappings().one_or_none()
         created = entry is not None
         if not created:
-            entry = connection.execute(pii_text("""
+            entry = connection.execute(pii_json("""
                 SELECT * FROM daily_note_inputs WHERE org_id=:org AND classroom_id=:class AND note_date=:date FOR UPDATE
-            """, reads=('daily_note_inputs.activities', 'daily_note_inputs.supplies')), values).mappings().one()
+            """, reads=('daily_note_inputs.activities', 'daily_note_inputs.supplies', 'daily_note_inputs.activity_items', 'daily_note_inputs.child_memos')), values).mappings().one()
         active = config.settings.agent_design == "a" if created else review.active(connection, entry["id"])
         photos = photos_port.cover_photos(connection, user.org_id, covers, lock=True, processing=not (active or closing))
         validate_covers(covers, photos, user.org_id, body.classroom_id, body.note_date)
@@ -261,8 +262,8 @@ def draft(user, body: NoteBatchIn, background_tasks, *, closing=False, child_id=
 
 
 def photos_by_input(connection, org_id, input_ids):
-    entries = connection.execute(text("""SELECT id,classroom_id,note_date,activity_items FROM daily_note_inputs
-        WHERE org_id=:org AND id=ANY(:ids)"""), {"org": org_id, "ids": input_ids}).mappings().all()
+    entries = connection.execute(pii_json("""SELECT id,classroom_id,note_date,activity_items FROM daily_note_inputs
+        WHERE org_id=:org AND id=ANY(:ids)""", reads=('daily_note_inputs.activity_items',)), {"org": org_id, "ids": input_ids}).mappings().all()
     covers = list({item["cover_photo_id"] for entry in entries for item in entry["activity_items"]
                    if item.get("cover_photo_id")})
     photos = photos_port.cover_photos(connection, org_id, covers)
@@ -334,7 +335,7 @@ def regenerate(user, input_id, background_tasks):
         input_in_scope(user, input_id, connection=connection)
         require_complete(user)
         values = {"id": input_id, "org": user.org_id}
-        entry = connection.execute(pii_text("SELECT * FROM daily_note_inputs WHERE id=:id AND org_id=:org FOR UPDATE", reads=('daily_note_inputs.activities', 'daily_note_inputs.supplies')),
+        entry = connection.execute(pii_json("SELECT * FROM daily_note_inputs WHERE id=:id AND org_id=:org FOR UPDATE", reads=('daily_note_inputs.activities', 'daily_note_inputs.supplies', 'daily_note_inputs.activity_items', 'daily_note_inputs.child_memos')),
                                    values).mappings().one()
         if connection.scalar(text("""
             SELECT EXISTS (SELECT 1 FROM daily_notes WHERE input_id=:id AND org_id=:org AND status='sent')
@@ -353,9 +354,9 @@ def regenerate(user, input_id, background_tasks):
             return {**draft_view(entry), "kept_edited": kept_edited}
         if is_a and entry["draft_status"] in ("queued", "running"):
             review.failed(connection, entry, "마감 시간 초과 후 교사 재생성")
-        entry = connection.execute(pii_text("""
+        entry = connection.execute(pii_json("""
             UPDATE daily_note_inputs SET draft_status='queued' WHERE id=:id AND org_id=:org RETURNING *
-        """, reads=('daily_note_inputs.activities', 'daily_note_inputs.supplies')), values).mappings().one()
+        """, reads=('daily_note_inputs.activities', 'daily_note_inputs.supplies', 'daily_note_inputs.activity_items', 'daily_note_inputs.child_memos')), values).mappings().one()
         requeued(connection, input_id, "user", user.id)
         if is_a:
             review.enqueue(connection, entry, state["input_version"] + 1)
@@ -390,9 +391,10 @@ def list_notes(user, note_date, classroom_id, page, size, sort):
         pending = None if user.role == "parent" else pending_medications(connection, user.org_id, note_date, classroom_id, user=user)
         if values["offset"] >= total:
             return {"items": [], "total": total, "page": page, "size": size, "pending_medication_count": pending, **gaps}
-        items = connection.execute(text("SELECT n.*" + query +
+        items = connection.execute(pii_json("SELECT n.*" + query +
                                    f" ORDER BY n.created_at {direction}, c.created_at {direction},"
-                                   f" c.id {direction}, n.id {direction} LIMIT :limit OFFSET :offset"),
+                                   f" c.id {direction}, n.id {direction} LIMIT :limit OFFSET :offset",
+                                   reads=('daily_notes.content', 'daily_notes.ai_original', 'daily_notes.open_checks')),
                                    values).mappings().all()
         requests = _note_requests(connection, user, items)
         photos = photos_by_input(connection, user.org_id, list({row["input_id"] for row in items}))
@@ -445,7 +447,7 @@ def patch(user, note_id, body):
         _check_sources(user, body.content, scoped["child_id"], connection)
         connection.execute(text("SELECT id FROM daily_note_inputs WHERE id=:id AND org_id=:org FOR UPDATE"),
                            {"id": scoped["input_id"], "org": user.org_id})
-        note = connection.execute(text("SELECT * FROM daily_notes WHERE id=:id AND org_id=:org FOR UPDATE"),
+        note = connection.execute(pii_json("SELECT * FROM daily_notes WHERE id=:id AND org_id=:org FOR UPDATE", reads=('daily_notes.ai_original', 'daily_notes.content', 'daily_notes.open_checks')),
                                   {"id": note_id, "org": user.org_id}).mappings().one()
         if note["status"] == "sent":
             raise ApiError(409, "INVALID_TRANSITION")
@@ -457,11 +459,11 @@ def patch(user, note_id, body):
         remaining = [c for c in note["open_checks"] if c["id"] not in body.resolved_checks]
         if body.confirm and remaining:
             raise ApiError(409, "INVALID_TRANSITION", open_checks=remaining)
-        updated = connection.execute(text("""
+        updated = connection.execute(pii_json("""
             UPDATE daily_notes SET content=CAST(:content AS jsonb), open_checks=CAST(:checks AS jsonb),
                 status=:status, confirmed_by=:actor, confirmed_at=:at, version=version+:increment
             WHERE id=:id AND org_id=:org RETURNING *
-        """), {"id": note_id, "org": user.org_id, "checks": json.dumps(remaining), "increment": int(body.content is not None),
+        """, reads=('daily_notes.ai_original', 'daily_notes.content', 'daily_notes.open_checks'), writes={"content": 'daily_notes.content', "checks": 'daily_notes.open_checks'}), {"id": note_id, "org": user.org_id, "checks": json.dumps(remaining), "increment": int(body.content is not None),
                "content": json.dumps(body.content.model_dump(mode="json", exclude_none=True)
                                      if body.content is not None else note["content"]),
                "status": "ready" if body.confirm else ("needs_check" if remaining else "draft"),
@@ -489,8 +491,8 @@ def _notify_guardians(connection, note, kind, dedupe_prefix, now):
                                        dedupe_key, deliver_after)
             VALUES (:org, :recipient, 'daily_note', :note, :kind, :title, :key, :after)
             ON CONFLICT (dedupe_key) DO NOTHING
-        """, writes={'title': 'notifications.title'}), {"org": note["org_id"], "recipient": guardian["id"], "note": note["id"],
-               "kind": kind, "title": notification_title(kind), "key": f"{dedupe_prefix}:{guardian['id']}",
+        """, writes={"title": 'notifications.title'}), {"org": note["org_id"], "recipient": guardian["id"], "note": note["id"],
+               "kind": kind, "title": notification_title(kind), "key": f"{dedupe_prefix}:{guardian["id"]}",
                "after": deliver_after(now, guardian["role"], user_id=guardian["id"])})
 
 
@@ -499,7 +501,7 @@ def correct(user, note_id, body):
         scoped = scope.note_in_scope(user, note_id, connection=connection)
         connection.execute(text("SELECT id FROM daily_note_inputs WHERE id=:id AND org_id=:org FOR UPDATE"),
                            {"id": scoped["input_id"], "org": user.org_id})
-        note = connection.execute(text("SELECT * FROM daily_notes WHERE id=:id AND org_id=:org FOR UPDATE"),
+        note = connection.execute(pii_json("SELECT * FROM daily_notes WHERE id=:id AND org_id=:org FOR UPDATE", reads=('daily_notes.ai_original', 'daily_notes.content', 'daily_notes.open_checks')),
                                   {"id": note_id, "org": user.org_id}).mappings().one()
         if note["status"] != "sent":
             raise ApiError(409, "INVALID_TRANSITION")
@@ -507,16 +509,16 @@ def correct(user, note_id, body):
             raise ApiError(409, "CARD_VERSION_CONFLICT", current_version=note["version"])
         _check_sources(user, body.content, note["child_id"], connection)
         now = datetime.now(KST)
-        updated = connection.execute(text("""
+        updated = connection.execute(pii_json("""
             UPDATE daily_notes SET content=CAST(:content AS jsonb), corrected_at=:now, version=version+1
             WHERE id=:id AND org_id=:org RETURNING *
-        """), {"id": note_id, "org": user.org_id, "now": now,
+        """, reads=('daily_notes.ai_original', 'daily_notes.content', 'daily_notes.open_checks'), writes={"content": 'daily_notes.content'}), {"id": note_id, "org": user.org_id, "now": now,
                "content": json.dumps(body.content.model_dump(mode="json", exclude_none=True))}).mappings().one()
         audit.record_sent_version(connection, updated, now, body.reason_text, note)
         record(connection, updated, "daily_note_corrected", actor_id=user.id, from_status="sent",
                reason_text=body.reason_text, version=updated["version"])
         _notify_guardians(connection, updated, "note_corrected",
-                          f"daily_note_corrected:{note_id}:{updated['version']}", now)
+                          f"daily_note_corrected:{note_id}:{updated["version"]}", now)
         return {"note": view(updated, connection=connection, user=user)}
 
 
@@ -524,17 +526,17 @@ def send(user, body):
     with transaction() as connection:
         scope.classroom_in_scope(user, body.classroom_id, connection=connection)
         values = {"org": user.org_id, "class": body.classroom_id, "date": body.note_date}
-        entry = connection.execute(pii_text("""
+        entry = connection.execute(pii_json("""
             SELECT * FROM daily_note_inputs WHERE org_id=:org AND classroom_id=:class AND note_date=:date FOR UPDATE
-        """, reads=('daily_note_inputs.activities', 'daily_note_inputs.supplies')), values).mappings().one_or_none()
+        """, reads=('daily_note_inputs.activities', 'daily_note_inputs.supplies', 'daily_note_inputs.activity_items', 'daily_note_inputs.child_memos')), values).mappings().one_or_none()
         if entry is None:
             return {"sent_count": 0}
         if entry["draft_status"] != "succeeded":
             raise ApiError(409, "NOTE_BATCH_BLOCKED", blocked=[])
         values["input"] = entry["id"]
-        selected = connection.execute(text("""
+        selected = connection.execute(pii_json("""
             SELECT * FROM daily_notes WHERE org_id=:org AND input_id=:input AND status<>'sent' ORDER BY id FOR UPDATE
-        """), values).mappings().all()
+        """, reads=('daily_notes.ai_original', 'daily_notes.content', 'daily_notes.open_checks')), values).mappings().all()
         blocked = [{"note_id": n["id"], "child_id": n["child_id"], "open_checks": n["open_checks"]}
                    for n in selected if n["status"] != "ready" or n["open_checks"]]
         blocked.extend({"note_id": None, "child_id": c["child_id"], "status": "missing", "open_checks": []}

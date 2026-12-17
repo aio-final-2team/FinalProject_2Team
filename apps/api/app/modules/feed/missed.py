@@ -2,7 +2,7 @@
 
 import json
 
-from app.core.pii_fields import pii_text
+from app.core.pii_fields import pii_json, pii_text
 from sqlalchemy import text
 
 from app.core import missed as rules
@@ -19,9 +19,9 @@ def listing(user, classroom_id, *, read=False):
             INSERT INTO class_missed_reads(org_id,classroom_id,guardian_id) VALUES (:org,:class,:user)
             ON CONFLICT (classroom_id,guardian_id) DO NOTHING
         """), values)
-        saved = connection.execute(text("""
+        saved = connection.execute(pii_json("""
             SELECT * FROM class_missed_reads WHERE org_id=:org AND classroom_id=:class AND guardian_id=:user FOR UPDATE
-        """), values).mappings().one()
+        """, reads=('class_missed_reads.summary',)), values).mappings().one()
         if read:
             return {"read_at": connection.scalar(text("""
                 UPDATE class_missed_reads SET read_at=clock_timestamp(),cache_key='',summary=NULL
@@ -34,10 +34,10 @@ def listing(user, classroom_id, *, read=False):
         """, reads=('feed_posts.body',)), values | {"since": saved["read_at"], "limit": rules.POST_LIMIT}).mappings().all()))
         key, lines, status = rules.summary(posts, saved)
         if status == "ok":
-            connection.execute(text("""
+            connection.execute(pii_json("""
                 UPDATE class_missed_reads SET cache_key=:key,summary=CAST(:summary AS jsonb)
                 WHERE org_id=:org AND classroom_id=:class AND guardian_id=:user
-            """), values | {"key": key, "summary": json.dumps(lines, ensure_ascii=False)})
+            """, writes={"summary": 'class_missed_reads.summary'}), values | {"key": key, "summary": json.dumps(lines, ensure_ascii=False)})
         meetups = [dict(m) for m in connection.execute(pii_text("""
             SELECT * FROM class_meetups WHERE org_id=:org AND classroom_id=:class ORDER BY created_at DESC,id DESC
         """, reads=('class_meetups.title', 'class_meetups.place')), values).mappings()]

@@ -1,5 +1,7 @@
 """기존 백엔드 부품을 호출하는 MCP 입구. 검색·권한·카드·상태 전이는 기존 부품을 불러요."""
 
+from app.core.pii_fields import pii_json
+
 import json
 
 from sqlalchemy import text
@@ -65,7 +67,7 @@ def create(user, request_id, args):
             cards = [vars(c) for c in store.cards_of(request_id)]
         else:
             req = backend.request_actions._lock(connection, request_id)
-            cards = connection.execute(text("SELECT * FROM cards WHERE request_id=:id ORDER BY created_at,id"),
+            cards = connection.execute(pii_json("SELECT * FROM cards WHERE request_id=:id ORDER BY created_at,id", reads=('cards.check_result', 'cards.draft')),
                                        {"id": request_id}).mappings().all()
         old = _check(req, args, cards)
         if old:

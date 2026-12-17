@@ -3,10 +3,9 @@
 from collections import Counter
 from datetime import datetime, timedelta
 
-from app.core.pii_fields import pii_text
 from sqlalchemy import text
 
-from app.core.pii_fields import read_row, read_rows
+from app.core.pii_fields import pii_json, pii_text, read_row, read_rows
 from app.api.labels import note_batch_label, staff_label
 from app.core import scope
 from app.core.care import request_intent
@@ -61,7 +60,7 @@ def staff_request(connection, req, card_kind=None):
 def _visible(connection, user):
     # 반 없는 개인 규칙 카드는 소유자/배정자만, 원장은 같은 기관 전체를 읽어요.
     return read_rows(connection.execute(
-            text("""
+            pii_json("""
         SELECT c.*,i.inbox_filter,r.classroom_id AS request_classroom,n.classroom_id AS note_classroom,
                r.child_id,ch.display_name AS child_name,u.display_name AS requester_name,
                coalesce(r.classroom_id,n.classroom_id,owner_class.classroom_id) AS display_classroom
@@ -81,7 +80,7 @@ def _visible(connection, user):
               AND s.classroom_id=coalesce(r.classroom_id,n.classroom_id)
               AND (s.valid_from IS NULL OR s.valid_from<=CURRENT_DATE)
               AND (s.valid_to IS NULL OR s.valid_to>=CURRENT_DATE))) ORDER BY c.id
-    """),
+    """, reads=('cards.check_result', 'cards.draft')),
             {"org": user.org_id, "user": user.id, "director": user.role == "director"},
         ).mappings(), child_name="children.display_name", requester_name="users.display_name")
 

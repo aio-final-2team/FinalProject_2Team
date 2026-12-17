@@ -5,12 +5,11 @@ import logging
 from contextlib import contextmanager
 from copy import deepcopy
 
-from app.core.pii_fields import pii_text
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 
 from app.modules.orchestration import flow_audit
-from app.core.pii_fields import read_row
+from app.core.pii_fields import patch_json, pii_json, read_row
 from app.core import scope
 from app.core.db import transaction
 from app.core.errors import ApiError
@@ -110,11 +109,11 @@ def version(connection, card, value, approval=True):
 def touch(connection, card, status=None):
     card.update(
         connection.execute(
-            text("""
+            pii_json("""
         UPDATE cards SET status=:status,version=version+1,updated_at=clock_timestamp(),
             closed_at=CASE WHEN :status IN ('done','rejected') THEN clock_timestamp() ELSE NULL END,
             hold_until=:hold,draft=CAST(:draft AS jsonb) WHERE id=:id RETURNING *
-    """),
+    """, reads=('cards.check_result', 'cards.draft'), writes={"draft": 'cards.draft'}),
             {
                 "id": card["id"],
                 "status": status or card["status"],
@@ -135,10 +134,10 @@ def touch(connection, card, status=None):
 
 def approval(connection, card, user, decision, reason_code=None, reason_text=None, edited_content=None):
     connection.execute(
-        pii_text("""
+        pii_json("""
         INSERT INTO approvals (card_id,org_id,card_version,decided_by,decision,reason_code,reason_text,edited_content)
         VALUES (:id,:org,:v,:user,:decision,:code,:reason,CAST(:edited AS jsonb))
-    """, writes={'reason': 'approvals.reason_text'}),
+    """, writes={"reason": 'approvals.reason_text', "edited": 'approvals.edited_content'}),
         {
             "id": card["id"],
             "org": card["org_id"],
@@ -214,9 +213,9 @@ def _escalate(conn, req, card, actor):
 
 def close_reports(connection, req, card):
     """예약 확정·반려 때 아직 열린 원장 보고 카드도 함께 닫아요."""
-    for report_card in connection.execute(text("""
+    for report_card in connection.execute(pii_json("""
         SELECT * FROM cards WHERE request_id=:id AND kind='director_report' AND status NOT IN ('done','rejected')
-    """), {"id": req["id"]}).mappings().all():
+    """, reads=('cards.check_result', 'cards.draft')), {"id": req["id"]}).mappings().all():
         if card["links"] and not _related(connection, card, report_card["id"]):
             continue
         touch(connection, dict(report_card), "done")
@@ -274,13 +273,13 @@ def _replacement(conn, req, card, draft, check):
 
 def _other_reply(connection, card):
     """같은 입력에서 아직 결정하지 않은 다른 회신을 찾는다."""
-    return connection.execute(text("""
+    return connection.execute(pii_json("""
         SELECT c.* FROM cards c JOIN agent_reviews r ON (r.org_id,r.card_id)=(c.org_id,c.id)
         WHERE c.request_id=:request AND c.id<>:id AND c.kind='reply_draft'
           AND c.status IN ('pending','in_review','unassigned')
           AND r.input_version IN (SELECT input_version FROM agent_reviews WHERE org_id=:org AND card_id=:id)
         ORDER BY c.id LIMIT 1
-    """), dict(request=card["request_id"], org=card["org_id"], id=card["id"])).mappings().first()
+    """, reads=('cards.check_result', 'cards.draft')), dict(request=card["request_id"], org=card["org_id"], id=card["id"])).mappings().first()
 
 
 def decide(user, card_id, body, background_tasks=None):
@@ -442,20 +441,20 @@ def decide(user, card_id, body, background_tasks=None):
 def rule_decision(user, rule_id, body):
     with transaction() as connection:
         values = {"id": rule_id, "org": user.org_id, "owner": user.id}
-        rule = connection.execute(pii_text("""
+        rule = connection.execute(pii_json("""
             SELECT * FROM memory_rules WHERE id=:id AND org_id=:org AND owner_id=:owner
-        """, reads=('memory_rules.rule_text',)), values).mappings().one_or_none()
+        """, reads=('memory_rules.rule_text', 'memory_rules.rule_json')), values).mappings().one_or_none()
         scope._checked(user, rule, rule is not None, "memory_rule", rule_id)
         connection.execute(text("SELECT pg_advisory_xact_lock(hashtextextended(:key,0))"),
                            {"key": f"memory-rule:{user.org_id}:{user.id}:{rule['reason_code']}"})
         # 일반 카드 결정·재배정과 같은 카드 → 규칙 순서예요. 범위 밖 행은 잠그지 않아요.
-        card = connection.execute(text("""
+        card = connection.execute(pii_json("""
             SELECT * FROM cards WHERE subject_type='memory_rule' AND subject_id=:id AND org_id=:org
               AND kind='rule_proposal' ORDER BY created_at,id LIMIT 1 FOR NO KEY UPDATE
-        """), values).mappings().one_or_none()
-        rule = connection.execute(pii_text("""
+        """, reads=('cards.check_result', 'cards.draft')), values).mappings().one_or_none()
+        rule = connection.execute(pii_json("""
             SELECT * FROM memory_rules WHERE id=:id AND org_id=:org AND owner_id=:owner FOR NO KEY UPDATE
-        """, reads=('memory_rules.rule_text',)), values).mappings().one()
+        """, reads=('memory_rules.rule_text', 'memory_rules.rule_json')), values).mappings().one()
         if body.decision == "off":
             # FR-20: 켜 둔 규칙만 끈다. 같은 거절이 다시 세 번 쌓이면 새 제안 카드로 묻는다.
             if rule["status"] != "active":
@@ -559,18 +558,20 @@ def reclassify(user, card_id, body):
                     "due": due_at(req["created_at"], req["type"], req["risk_level"], related["kind"]),
                 },
             )
-        reports = [dict(row) for row in connection.execute(text("""
+        reports = [dict(row) for row in connection.execute(pii_json("""
             SELECT * FROM cards WHERE request_id=:id AND kind='director_report'
               AND status NOT IN ('done','rejected') ORDER BY id
-        """), {"id": req["id"]}).mappings()]
+        """, reads=('cards.check_result', 'cards.draft')), {"id": req["id"]}).mappings()]
         cleared = {}
         if previous != "urgent" and body.risk_level == "urgent":
             cleared = reply_audit.clearing(connection, req) or {}
-            for reply in connection.execute(text("""
-                UPDATE cards SET draft=jsonb_set(draft,'{text}','""'::jsonb),check_result=NULL
+            patch_json(connection, 'cards.draft',
+                       "request_id=:id AND kind='reply_draft' AND status NOT IN ('done','rejected')", {"id": req["id"]}, {"text": ""})
+            for reply in connection.execute(pii_json("""
+                UPDATE cards SET check_result=NULL
                 WHERE request_id=:id AND kind='reply_draft' AND status NOT IN ('done','rejected')
                 RETURNING *
-            """), {"id": req["id"]}).mappings():
+            """, reads=('cards.check_result', 'cards.draft')), {"id": req["id"]}).mappings():
                 if reply["id"] == card["id"]:
                     card.update(reply)
                 else:
@@ -622,10 +623,10 @@ def _reply_for_report(connection, req, card):
     kinds = ["consult_slots"] if req["type"] == "consultation" else ["reply_draft"]
     if card["links"] and req["type"] == "consultation":
         kinds.append("reply_draft")
-    candidates = connection.execute(text("""
+    candidates = connection.execute(pii_json("""
         SELECT * FROM cards WHERE request_id=:id AND kind=ANY(:kinds)
           AND status IN ('pending','in_review','unassigned') ORDER BY created_at DESC,id DESC
-    """), dict(id=req["id"], kinds=kinds)).mappings()
+    """, reads=("cards.check_result", "cards.draft")), dict(id=req["id"], kinds=kinds)).mappings()
     # A의 빈 상담 확인 카드는 수동 회신을 대신하지 않는다. 실제 후보나 회신이 있을 때만 재사용한다.
     reply = next((r for r in candidates if not card["links"] or (
         _related(connection, card, r["id"]) and (r["kind"] == "reply_draft"
@@ -674,13 +675,13 @@ def instruct(user, card_id, body):
 
 
 def _assign_card(conn, card, target):
-    card.update(conn.execute(text("""
+    card.update(conn.execute(pii_json("""
         UPDATE cards SET assignee_id=:target,status=CASE
             WHEN status='unassigned' THEN 'pending'
             WHEN status='on_hold' AND kind='consult_slots' THEN 'in_review'
             ELSE status END
         WHERE org_id=:org AND id=:id RETURNING *
-    """), dict(target=target, org=card["org_id"], id=card["id"])).mappings().one())
+    """, reads=('cards.check_result', 'cards.draft')), dict(target=target, org=card["org_id"], id=card["id"])).mappings().one())
     conn.execute(text("""
         UPDATE agent_reviews SET assignee_id=:target,status=CASE WHEN status='unassigned' THEN 'pending' ELSE status END,
             version=version+1,updated_at=clock_timestamp() WHERE org_id=:org AND card_id=:id

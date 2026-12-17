@@ -7,12 +7,13 @@
 기록은 photo_scope_changed 이력 하나로 남긴다. detail.withdrawn과 지운 사진 ID가 들어가고, 복원 뒤 다시 적용이 이걸 찾는다.
 """
 
+from app.core.pii_fields import pii_json
+
 import argparse
 import json
 import logging
 from uuid import UUID
 
-from app.core.pii_fields import pii_text
 from sqlalchemy import text
 
 from app.core.db import transaction
@@ -119,7 +120,7 @@ def run(connection, child_id, record=True, at=None):
     connection.execute(text("DELETE FROM feed_photo_children WHERE photo_id = ANY(:ids) AND org_id=:org"),
                        {**key, "ids": solo})
     connection.execute(text("DELETE FROM feed_photos WHERE id = ANY(:ids) AND org_id=:org"), {**key, "ids": solo})
-    connection.execute(pii_text("""
+    connection.execute(pii_json("""
         UPDATE memories SET deleted_at=now(),content=:_pii_content,structured='{}'::jsonb
         WHERE id = ANY(:ids) AND org_id=:org AND deleted_at IS NULL
     """, writes={'_pii_content': 'memories.content'}, defaults={'_pii_content': ''}), {**key, "ids": todo["memory_ids"]})

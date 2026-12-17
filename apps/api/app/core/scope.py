@@ -8,10 +8,9 @@ import json
 from contextlib import nullcontext
 from datetime import datetime
 
-from app.core.pii_fields import pii_text
 from sqlalchemy import text
 
-from app.core.pii_fields import read_row
+from app.core.pii_fields import pii_json, read_row
 from app.core.db import transaction
 from app.core.errors import ApiError
 from app.core.request_id import active_trace_id
@@ -75,7 +74,7 @@ def child_in_scope(user, child_id, *, connection=None):
 
 def request_in_scope(user, request_id, *, connection=None):
     with (transaction() if connection is None else nullcontext(connection)) as connection:
-        row = connection.execute(pii_text("SELECT * FROM requests WHERE id=:id AND org_id=:org", reads=('requests.title', 'requests.body')),
+        row = connection.execute(pii_json("SELECT * FROM requests WHERE id=:id AND org_id=:org", reads=('requests.title', 'requests.body', 'requests.care_detail')),
                                  {"id": request_id, "org": user.org_id}).mappings().one_or_none()
         allowed = False
         if row is not None:
@@ -96,13 +95,13 @@ def card_in_scope(user, card_id, *, decision=None, connection=None):
     if user.role not in ("teacher", "director"):
         raise ApiError(403, "FORBIDDEN_ROLE")
     with (transaction() if connection is None else nullcontext(connection)) as connection:
-        row = connection.execute(text("""
+        row = connection.execute(pii_json("""
             SELECT c.*, r.type AS request_type, coalesce(r.classroom_id, n.classroom_id) AS classroom_id
             FROM cards c LEFT JOIN requests r ON (r.id, r.org_id)=(c.request_id, c.org_id)
             LEFT JOIN daily_note_inputs n ON c.subject_type='daily_note_batch'
               AND (n.id, n.org_id)=(c.subject_id, c.org_id)
             WHERE c.id=:id AND c.org_id=:org
-        """), {"id": card_id, "org": user.org_id}).mappings().one_or_none()
+        """, reads=('cards.check_result', 'cards.draft')), {"id": card_id, "org": user.org_id}).mappings().one_or_none()
         allowed = row is not None and (row["assignee_id"] == user.id
                                        or _classroom(connection, user, row["classroom_id"]))
     row = _checked(user, row, allowed, "card", card_id,
@@ -120,7 +119,7 @@ def note_input_in_scope(user, input_id, *, connection=None):
     if user.role not in ("teacher", "director"):
         raise ApiError(403, "FORBIDDEN_ROLE")
     with (transaction() if connection is None else nullcontext(connection)) as connection:
-        row = connection.execute(pii_text("SELECT * FROM daily_note_inputs WHERE id=:id AND org_id=:org", reads=('daily_note_inputs.activities', 'daily_note_inputs.supplies')),
+        row = connection.execute(pii_json("SELECT * FROM daily_note_inputs WHERE id=:id AND org_id=:org", reads=('daily_note_inputs.activities', 'daily_note_inputs.supplies', 'daily_note_inputs.activity_items', 'daily_note_inputs.child_memos')),
                                  {"id": input_id, "org": user.org_id}).mappings().one_or_none()
         allowed = row is not None and _classroom(connection, user, row["classroom_id"])
     return _checked(user, row, allowed, "note_input", input_id)
@@ -128,11 +127,11 @@ def note_input_in_scope(user, input_id, *, connection=None):
 
 def note_in_scope(user, note_id, *, connection=None):
     with (transaction() if connection is None else nullcontext(connection)) as connection:
-        row = connection.execute(text("""
+        row = connection.execute(pii_json("""
             SELECT n.*, i.classroom_id FROM daily_notes n
             JOIN daily_note_inputs i ON (i.id, i.org_id, i.note_date)=(n.input_id, n.org_id, n.note_date)
             WHERE n.id=:id AND n.org_id=:org
-        """), {"id": note_id, "org": user.org_id}).mappings().one_or_none()
+        """, reads=('daily_notes.ai_original', 'daily_notes.content', 'daily_notes.open_checks')), {"id": note_id, "org": user.org_id}).mappings().one_or_none()
         allowed = False
         if row is not None:
             allowed = (row["status"] == "sent" and _guardian(connection, user, row["child_id"])) \

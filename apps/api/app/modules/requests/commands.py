@@ -4,7 +4,7 @@ import json
 from hashlib import sha256
 from uuid import UUID, uuid4
 
-from app.core.pii_fields import pii_text
+from app.core.pii_fields import pii_json, pii_text
 from sqlalchemy import text
 from sqlalchemy.engine import Connection
 
@@ -79,7 +79,7 @@ def _insert_message(conn, req, sender_id, body):
     return dict(conn.execute(pii_text("""
         INSERT INTO request_messages (org_id,request_id,sender_type,sender_id,body)
         VALUES (:org,:id,'user',:user,:body) RETURNING id,sender_type,body,created_at
-    """, reads=('request_messages.body',), writes={'body': 'request_messages.body'}), dict(org=req["org_id"], id=req["id"], user=sender_id, body=body)).mappings().one())
+    """, reads=('request_messages.body',), writes={"body": 'request_messages.body'}), dict(org=req["org_id"], id=req["id"], user=sender_id, body=body)).mappings().one())
 
 
 def append_scope_notice(conn: Connection, org_id: UUID, request_id: UUID, body: str) -> int:
@@ -95,7 +95,7 @@ def intake(conn, user, *, client_request_id, type, body, child_id, trace_id, des
     from app.modules.daily_notes.notes import request_received
 
     values = {"org": user.org_id, "user": user.id, "key": client_request_id}
-    existing = pii_text("SELECT * FROM requests WHERE requester_id=:user AND client_request_id=:key", reads=('requests.title', 'requests.body'))
+    existing = pii_json("SELECT * FROM requests WHERE requester_id=:user AND client_request_id=:key", reads=('requests.title', 'requests.body', 'requests.care_detail'))
     old = conn.execute(existing, values).mappings().one_or_none()
     if old is not None:
         scope.request_in_scope(user, old["id"], connection=conn)
@@ -114,12 +114,12 @@ def intake(conn, user, *, client_request_id, type, body, child_id, trace_id, des
             raise ApiError(409, "INVALID_TRANSITION")
     require_complete(user)
     missing = care_view([], type, detail)["missing_fields"] if type in CARE_REQUEST_TYPES else []
-    row = conn.execute(pii_text("""
+    row = conn.execute(pii_json("""
         INSERT INTO requests (org_id,classroom_id,child_id,requester_id,client_request_id,type,body,title,
                               previous_request_id,missing_fields,care_detail,source_note_id,intent)
         VALUES (:org,:class,:child,:user,:key,:type,:body,:title,:previous,CAST(:missing AS jsonb),CAST(:care AS jsonb),:note,:intent)
         ON CONFLICT (requester_id,client_request_id) DO NOTHING RETURNING *
-    """, reads=('requests.title', 'requests.body'), writes={'body': 'requests.body', 'title': 'requests.title'}), {**values, "class": child["classroom_id"], "child": child_id, "type": type, "body": body,
+    """, reads=('requests.title', 'requests.body', 'requests.care_detail'), writes={"body": 'requests.body', "title": 'requests.title', "care": 'requests.care_detail'}), {**values, "class": child["classroom_id"], "child": child_id, "type": type, "body": body,
            "intent": request_intent(type, None), "title": body.split("\n")[0][:40], "previous": previous_request_id,
            "care": json.dumps(detail), "note": source_note_id, "missing": json.dumps(missing)}).mappings().one_or_none()
     if row is None:
@@ -225,10 +225,10 @@ def update_care(conn: Connection, org_id: UUID, request_id: UUID, version: int, 
     check_parent_change(req["type"], req["status"], care_service.view(conn, req), version)
     detail = changes["care_detail"]
     missing = care_view([], req["type"], detail)["missing_fields"]
-    conn.execute(text("""
+    conn.execute(pii_json("""
         UPDATE requests SET care_detail=CAST(:care AS jsonb),missing_fields=CAST(:missing AS jsonb)
         WHERE id=:id AND org_id=:org
-    """), dict(id=request_id, org=org_id, care=json.dumps(detail), missing=json.dumps(missing)))
+    """, writes={"care": 'requests.care_detail'}), dict(id=request_id, org=org_id, care=json.dumps(detail), missing=json.dumps(missing)))
 
 
 def unlink_notes(conn, org_id, note_ids):
@@ -264,10 +264,10 @@ def confirm(conn, req, user):
     if req["type"] != "complaint" or req["status"] != "sent_or_booked":
         raise ApiError(409, "INVALID_TRANSITION")
     if req["parent_confirmed_at"] is None:
-        req.update(conn.execute(pii_text("""
+        req.update(conn.execute(pii_json("""
             UPDATE requests SET parent_confirmed_at=clock_timestamp(),updated_at=clock_timestamp()
             WHERE org_id=:org_id AND id=:id RETURNING *
-        """, reads=('requests.title', 'requests.body')), req).mappings().one())
+        """, reads=('requests.title', 'requests.body', 'requests.care_detail')), req).mappings().one())
         record(conn, req, "parent_confirmed", actor_type="user", actor_id=user.id)
 
 

@@ -66,6 +66,31 @@ FIELDS: tuple[PiiField, ...] = (
     PiiField("documents", "source_url", "text"),
     PiiField("document_chunks", "location", "text"),
     PiiField("agent_holds", "reason", "text"),
+    PiiField("requests", "care_detail", 'json', json_keys=('*', '!pickup_guardian_id')),
+    PiiField("daily_note_inputs", "child_memos", 'json', json_keys=('*', '!*.child_id')),
+    PiiField("daily_note_inputs", "activity_items", 'json', json_keys=('*', '!*.cover_photo_id', '!*.photo_ids')),
+    PiiField("daily_notes", "content", 'json', json_keys=('*', '!items.*.source.document_id', '!items.*.source.request_id', '!items.*.source.photo_id')),
+    PiiField("daily_notes", "ai_original", 'json', json_keys=('*', '!items.*.source.document_id', '!items.*.source.request_id', '!items.*.source.photo_id')),
+    PiiField("daily_notes", "open_checks", 'json', json_keys=('*', '!*.id', '!*.request_id')),
+    PiiField("cards", "draft", 'json', json_keys=('*', '!request_id', '!child_id', '!document_id', '!evidence_ids',
+        '!note_evidence.*.note_id', '!record_evidence.*.record_id', '!care_evidence.*.request_id',
+        '!evidence.*.chunk_id', '!evidence.*.document_id', '!slots.*.id', '!slots.*.room_id')),
+    PiiField("cards", "check_result", 'json', json_keys=('*', '!request_id', '!document_id', '!evidence_ids', '!issues.*.chunk_id')),
+    PiiField("approvals", "edited_content", 'json', json_keys=('*', '!request_id', '!child_id', '!document_id')),
+    PiiField("memories", "structured", 'json', json_keys=('*', '!request_id', '!replaces', '!superseded_by')),
+    PiiField("memory_rules", "rule_json", 'json', json_keys=('*',)),
+    PiiField("consultation_notes", "content", 'json', json_keys=('*',)),
+    PiiField("consultation_notes", "ai_original", 'json', json_keys=('*',)),
+    PiiField("class_missed_reads", "summary", 'json', json_keys=('*',)),
+    PiiField("agent_holds", "evidence", 'json', json_keys=('*', '!*', '!*.document_id', '!*.chunk_id', '!*.request_id', '!*.child_id')),
+    PiiField("agent_reviews", "payload", 'json', json_keys=('*', '!evidence_ids')),
+    PiiField("event_checks", "facts", 'json', json_keys=('*', '!*.id', '!*.ids', '!*.document_id')),
+    PiiField("event_checks", "conflicts", 'json', json_keys=('*', '!*.id', '!*.ids', '!*.document_id')),
+    PiiField("event_checks", "event_key", "text", index_column="event_key_index", normalize="identity"),
+    PiiField("checkpoints", "checkpoint", 'json', json_keys=('*', '!v', '!id', '!channel_versions')),
+    PiiField("checkpoints", "metadata", 'json', json_keys=('*',)),
+    PiiField("checkpoint_blobs", "blob", 'bytes'),
+    PiiField("checkpoint_writes", "blob", 'bytes'),
 )
 
 # 스키마는 프로세스 동안 고정이다. 행마다 SSOT 전체를 훑지 않는다.
@@ -132,11 +157,12 @@ def field_spec(field):
     return _BY_NAME[field]
 
 
-def json_value(value, spec, *, decrypting=False):
+def json_value(value, spec, *, decrypting=False, strict_connections=False):
     """json_keys=('*', '!items.*.child_id', ...)는 명시한 연결 경로만 공개해요.
 
     열린 객체의 새 키도 값과 함께 봉인해요. 외곽 객체·배열과 공개 연결 경로는
     유지하고, 복호화 때 평문 내용이나 봉인값과 겹친 키는 거부해요.
+    encode/decode_value는 strict_connections로 연결 ID 형식도 확인해요.
     """
     public = [tuple(key[1:].split('.')) for key in spec.json_keys if key.startswith('!')]
     if any(not key or key[0] != '!' for key in spec.json_keys if key != '*'):
@@ -147,13 +173,16 @@ def json_value(value, spec, *, decrypting=False):
 
     def walk(node, paths):
         if any(not path for path in paths):
-            return node
+            if not strict_connections or spec.name == 'checkpoints.checkpoint' or _connection_value(node):
+                return node
+            paths = [path for path in paths if path]
         if node is None:
             return None
         if isinstance(node, list):
             return [walk(item, [p[1:] for p in paths if p[0] == '*']) for item in node]
         if isinstance(node, dict):
-            allowed = {key: [p[1:] for p in paths if p[0] == key and p[0] != '*'] for key in node}
+            allowed = {key: [p[1:] for p in paths if p[0] == key and p[0] != '*' and
+                            (len(p) > 1 or not strict_connections or spec.name == 'checkpoints.checkpoint' or _connection_value(node[key]))] for key in node}
             result = {key: walk(item, allowed[key]) for key, item in node.items() if allowed[key]}
             if decrypting:
                 extra = set(node) - set(result) - {'__pii__'}
@@ -186,7 +215,7 @@ def encode_value(value, field):
     if value is None:
         return None
     if spec.kind == 'json':
-        return json_value(value, spec)
+        return json_value(value, spec, strict_connections=True)
     if spec.kind == 'bytes':
         from app.core.field_crypto import encrypt_bytes
         return encrypt_bytes(value, field=spec.name)
@@ -200,7 +229,7 @@ def decode_value(value, field):
     if value is None:
         return None
     if spec.kind == 'json':
-        return json_value(value, spec, decrypting=True)
+        return json_value(value, spec, decrypting=True, strict_connections=True)
     if spec.kind == 'bytes':
         from app.core.field_crypto import decrypt_bytes
         return decrypt_bytes(value, field=spec.name)
@@ -267,3 +296,75 @@ def pii_text(statement, *, reads=(), writes=None, defaults=None):
             columns[column] = _PiiText(field)
         query = query.columns(**columns)
     return query
+
+
+class _PiiJson(TypeDecorator):
+    """CAST(:value AS jsonb)와 psycopg의 JSON 반환을 같은 경계에서 처리해요."""
+    impl = Text
+    cache_ok = True
+
+    def __init__(self, field):
+        super().__init__()
+        self.field = field
+
+    def process_bind_param(self, value, dialect):
+        if value is None:
+            return None
+        if isinstance(value, str):
+            value = json.loads(value)
+        return json.dumps(encode_value(value, self.field), ensure_ascii=False, allow_nan=False)
+
+    def process_result_value(self, value, dialect):
+        if isinstance(value, str) and not value.startswith('enc:v1:'):
+            value = json.loads(value)
+        return decode_value(value, self.field)
+
+
+def pii_json(statement, *, reads=(), writes=None, defaults=None):
+    """본문 codec을 확장하되 E1/E2a의 함수와 저장 인터페이스는 유지해요."""
+    query = text(statement)
+    def kind(field):
+        return _PiiJson(field) if field_spec(field).kind == 'json' else _PiiText(field)
+    for name, field in (writes or {}).items():
+        query = query.bindparams(bindparam(name, type_=kind(field)))
+    if defaults:
+        query = query.bindparams(**defaults)
+    columns = {}
+    for item in reads:
+        alias, separator, field = item.partition('=')
+        field = field if separator else alias
+        columns[alias if separator else field.split('.')[1]] = kind(field)
+    return query.columns(**columns) if columns else query
+
+
+def patch_json(connection, field, where, params, changes):
+    """호출자가 정한 범위의 행을 잠그고 복호화한 객체에만 병합해요."""
+    spec = field_spec(field)
+    if spec.kind != 'json':
+        raise ValueError('JSON 객체만 병합해요')
+    rows = connection.execute(pii_json(
+        f'SELECT id,{spec.column} FROM {spec.table} WHERE {where} FOR UPDATE', reads=(field,)), params).all()
+    saved = []
+    for key, value in rows:
+        patch = changes(value) if callable(changes) else changes
+        merged = {**value, **patch}
+        connection.execute(pii_json(f'UPDATE {spec.table} SET {spec.column}=CAST(:value AS jsonb) WHERE id=:id',
+                                    writes={'value': field}), dict(id=key, value=merged))
+        saved.append(merged)
+    return saved
+
+
+def _connection_value(value):
+    """열린 JSON에서 ID라는 키에 자유 글을 넣어도 평문 허용을 얻지 못해요."""
+    from uuid import UUID
+    if value is None or type(value) is int:
+        return True
+    if isinstance(value, list):
+        return all(_connection_value(item) and not isinstance(item, list) for item in value)
+    if not isinstance(value, str):
+        return False
+    try:
+        UUID(value)
+        return True
+    except ValueError:
+        return False

@@ -6,6 +6,7 @@ ID가 고정이라 다시 실행해도 늘지 않고, 이미 있는 행·지운 
 글은 data/fixtures/kg-demo-01/history/, 사진은 data/fixtures/virtual_photos/(모두 AI로 만든 가상 사진)에서 읽어요.
 """
 
+
 import json
 from datetime import date, datetime, time, timedelta
 from functools import lru_cache
@@ -107,7 +108,7 @@ def notify(connection, recipient, kind, key, when, *, body=None, subject=None, s
                :kind,:title,:body,:key,'sent',1,:when,:when,:when,:when,:read
         WHERE EXISTS (SELECT 1 FROM users WHERE id=:recipient AND org_id=:org)
         ON CONFLICT (dedupe_key) DO NOTHING
-    """, writes={'title': 'notifications.title', 'body': 'notifications.body'}), {"org": seed.ORG, "recipient": recipient, "kind": kind, "title": notification_title(kind), "body": body,
+    """, writes={"title": 'notifications.title', "body": 'notifications.body'}), {"org": seed.ORG, "recipient": recipient, "kind": kind, "title": notification_title(kind), "body": body,
            "key": key, "when": when, "subject": subject, "subject_type": subject_type, "read": read})
 
 
@@ -178,7 +179,7 @@ def menu_line(connection, day):
           ON (ch.document_id,ch.org_id)=(d.id,d.org_id)
         WHERE d.org_id=:org AND d.doc_type='menu' AND d.status='active' AND ch.content ~ ('\|\s*' || :mmdd || '\(')
     """, reads=('documents.title',)), {"org": seed.ORG, "mmdd": f"{day:%m-%d}", "day": day}).mappings().all()
-    rows = [row for row in rows if '식단표' in row['title']]
+    rows = [row for row in rows if '식단표' in row["title"]]
     if not rows:
         return None
     row = min(rows, key=lambda row: (row["distance"], row["title"]))
@@ -215,16 +216,16 @@ def seed_notes(connection, days):
                 VALUES (:id,:org,:class,:day,:activities,:supplies,'succeeded',:teacher,:written,
                     CAST(:memos AS jsonb),CAST(:items AS jsonb))
                 ON CONFLICT (classroom_id,note_date) DO NOTHING RETURNING id
-            """, writes={'activities': 'daily_note_inputs.activities', 'supplies': 'daily_note_inputs.supplies'}), {"id": input_id, "org": seed.ORG, "class": classroom, "day": day, "activities": activities,
+            """, writes={"activities": 'daily_note_inputs.activities', "supplies": 'daily_note_inputs.supplies', "memos": 'daily_note_inputs.child_memos', "items": 'daily_note_inputs.activity_items'}), {"id": input_id, "org": seed.ORG, "class": classroom, "day": day, "activities": activities,
                    "supplies": plan["supplies"], "teacher": teacher, "written": written, "items": json.dumps(items),
                    "memos": json.dumps([{"child_id": str(k), "memo": v} for k, v in memos.items()])}):
                 continue  # 그날 알림장을 사람이 이미 만들었으면 손대지 않아요.
-            connection.execute(text("""
+            connection.execute(seed_text(connection, """
                 INSERT INTO cards(id,org_id,subject_type,subject_id,kind,status,assignee_id,draft,due_at,version,
                     created_at,updated_at,closed_at)
-                VALUES (:id,:org,'daily_note_batch',:input,'daily_note','done',:teacher,'{"summary": "반 알림장 확인"}',
+                VALUES (:id,:org,'daily_note_batch',:input,'daily_note','done',:teacher,CAST(:_pii_draft AS jsonb),
                     :due,2,:written,:sent,:sent) ON CONFLICT DO NOTHING
-            """), {"id": hid("note-card", key, day), "org": seed.ORG, "input": input_id, "teacher": teacher,
+            """, writes={'_pii_draft': 'cards.draft'}, defaults={'_pii_draft': '{"summary": "반 알림장 확인"}'}), {"id": hid("note-card", key, day), "org": seed.ORG, "input": input_id, "teacher": teacher,
                    "due": due_at(written, kind="daily_note"), "written": written, "sent": sent})
             common = [{"key": "day", "label": "오늘 하루", "value": activities, "source": {"type": "teacher_input"}}]
             if plan["supplies"] != "없음":
@@ -250,13 +251,13 @@ def seed_notes(connection, days):
                             for parent in parents[child["id"]]]
     # 한 번에 넣어 QA 원 되돌리기가 느려지지 않게 해요. 이력·알림은 방금 넣은 알림장에만 붙여요.
     if notes:
-        connection.execute(text("""
+        connection.execute(seed_text(connection, """
             INSERT INTO daily_notes(id,org_id,input_id,child_id,note_date,status,content,ai_original,
                 confirmed_by,confirmed_at,sent_at,created_at,supplies_checked_at)
-            VALUES (:id,:org,:input,:child,:day,'sent',CAST(:content AS jsonb),CAST(:content AS jsonb),
+            VALUES (:id,:org,:input,:child,:day,'sent',CAST(:content AS jsonb),CAST(:original AS jsonb),
                 :teacher,:confirmed,:sent,:written,:checked)
             ON CONFLICT (child_id,note_date) DO NOTHING
-        """), notes)
+        """, writes={"content": 'daily_notes.content', "original": 'daily_notes.ai_original'}), [dict(row, original=row["content"]) for row in notes])
         connection.execute(text("""
             INSERT INTO events(org_id,daily_note_id,actor_type,actor_id,action,from_status,to_status,detail,created_at)
             SELECT :org,:note,'user',:teacher,:action,:before,:after,'{"is_virtual": true}',:when
@@ -268,7 +269,7 @@ def seed_notes(connection, days):
                 status,attempts,deliver_after,created_at,sent_at,next_attempt_at,read_at)
             SELECT :org,:recipient,'daily_note',:note,'note_sent',:title,:key,'sent',1,:sent,:sent,:sent,:sent,:read
             WHERE EXISTS (SELECT 1 FROM daily_notes WHERE id=:note) ON CONFLICT (dedupe_key) DO NOTHING
-        """, writes={'title': 'notifications.title'}), notices)
+        """, writes={"title": 'notifications.title'}), notices)
 
 
 def seed_feed(connection, now, write_media):
@@ -282,7 +283,7 @@ def seed_feed(connection, now, write_media):
             SELECT :id,:org,:lane,:class,:author,:body,:created
             WHERE EXISTS (SELECT 1 FROM users WHERE id=:author AND org_id=:org AND is_active)
             ON CONFLICT DO NOTHING RETURNING id
-        """, writes={'body': 'feed_posts.body'}), {"id": post_id, "org": seed.ORG, "lane": post["lane"], "class": classroom, "author": author,
+        """, writes={"body": 'feed_posts.body'}), {"id": post_id, "org": seed.ORG, "lane": post["lane"], "class": classroom, "author": author,
                "body": post["body"], "created": created}):
             continue  # 작성자가 지운 글은 다시 살리지 않아요.
         scope = {child["id"] for child in seed.CHILDREN if classroom in (None, child["classroom_id"])}
@@ -306,7 +307,7 @@ def seed_feed(connection, now, write_media):
             connection.execute(seed_text(connection, """
                 INSERT INTO feed_comments(id,org_id,post_id,author_id,body,created_at)
                 VALUES (:id,:org,:post,:author,:body,:when)
-            """, writes={'body': 'feed_comments.body'}), {"id": comment_id, "org": seed.ORG, "post": post_id, "author": USERS[login]["id"], "body": body,
+            """, writes={"body": 'feed_comments.body'}), {"id": comment_id, "org": seed.ORG, "post": post_id, "author": USERS[login]["id"], "body": body,
                    "when": when})
             if USERS[login]["id"] != author:
                 notify(connection, author, "feed_comment", f"feed_comment:{comment_id}", when, subject=post_id,
@@ -330,7 +331,7 @@ class Steps:
 
     def stamp(self, event, minutes):
         self.when += timedelta(minutes=minutes)
-        values = {"id": event["id"], "org": seed.ORG, "when": self.when, "key": f"event:{event['id']}:%"}
+        values = {"id": event["id"], "org": seed.ORG, "when": self.when, "key": f"event:{event["id"]}:%"}
         self.connection.execute(text("UPDATE events SET created_at=:when WHERE id=:id"), values)
         self.connection.execute(text(f"""UPDATE notifications SET created_at=:when,deliver_after=:when,{SENT}
             WHERE org_id=:org AND dedupe_key LIKE :key"""), values)
@@ -342,11 +343,11 @@ class Steps:
         self.stamp(set_status(self.connection, self.req, status, action=action, **kw), minutes)
 
     def card(self, key, kind, assignee, draft, **columns):
-        row = dict(self.connection.execute(text("""
+        row = dict(self.connection.execute(seed_text(self.connection, """
             INSERT INTO cards(id,org_id,request_id,kind,status,assignee_id,due_at,draft,check_result,created_at,updated_at)
             VALUES (:id,:org,:request,:kind,'pending',:assignee,:due,CAST(:draft AS jsonb),CAST(:check AS jsonb),:when,:when)
             RETURNING *
-        """), {"id": hid("card", key, kind), "org": seed.ORG, "request": self.req["id"], "kind": kind,
+        """, reads=('cards.check_result', 'cards.draft'), writes={"draft": 'cards.draft', "check": 'cards.check_result'}), {"id": hid("card", key, kind), "org": seed.ORG, "request": self.req["id"], "kind": kind,
                "assignee": assignee, "when": self.when, "draft": json.dumps(draft, ensure_ascii=False),
                "due": due_at(self.req["created_at"], self.req["type"], self.req["risk_level"], kind),
                "check": json.dumps(columns.get("check")) if columns.get("check") else None}).mappings().one())
@@ -387,7 +388,7 @@ def seed_requests(connection, on, days, relative):
             new = datetime.combine(slots[old.astimezone(KST).date()], old.astimezone(KST).timetz())
             values = {"id": source["id"], "org": seed.ORG, "old": old, "new": new}
             req = connection.execute(seed_text(connection, """UPDATE requests SET created_at=:new,updated_at=:new
-                WHERE id=:id AND org_id=:org AND created_at=:old AND status='received' RETURNING *""", reads=('requests.title', 'requests.body')),
+                WHERE id=:id AND org_id=:org AND created_at=:old AND status='received' RETURNING *""", reads=('requests.title', 'requests.body', 'requests.care_detail')),
                 values).mappings().one_or_none()
             if req is None:
                 continue
@@ -415,15 +416,15 @@ def seed_requests(connection, on, days, relative):
                 care_detail,created_at,updated_at)
             VALUES (:id,:org,:class,:child,:parent,:key,:type,:title,:body,CAST(:care AS jsonb),:start,:start)
             ON CONFLICT DO NOTHING RETURNING *
-        """, reads=('requests.title', 'requests.body'), writes={'title': 'requests.title', 'body': 'requests.body'}), {"id": hid("request", spec["key"]), "org": seed.ORG, "class": child["classroom_id"], "child": child["id"],
-               "parent": parents[0], "key": f"history:{spec['key']}", "type": spec["type"],
+        """, reads=('requests.title', 'requests.body', 'requests.care_detail'), writes={"title": 'requests.title', "body": 'requests.body', "care": 'requests.care_detail'}), {"id": hid("request", spec["key"]), "org": seed.ORG, "class": child["classroom_id"], "child": child["id"],
+               "parent": parents[0], "key": f"history:{spec["key"]}", "type": spec["type"],
                "title": spec.get("title", spec["body"]), "body": spec["body"], "start": start,
                "care": json.dumps(care, ensure_ascii=False)}).mappings().one_or_none()
         if row is None:
             continue
         steps = Steps(connection, dict(row), start)
         connection.execute(seed_text(connection, """INSERT INTO request_messages(org_id,request_id,sender_type,sender_id,body,created_at)
-            VALUES (:org,:id,'user',:parent,:body,:start)""", writes={'body': 'request_messages.body'}), {**row, "org": seed.ORG, "parent": parents[0], "start": start})
+            VALUES (:org,:id,'user',:parent,:body,:start)""", writes={"body": 'request_messages.body'}), {**row, "org": seed.ORG, "parent": parents[0], "start": start})
         steps.note("created", 0, to_status="received", actor_type="user", actor_id=parents[0])
         if spec["type"] in CARE_REQUEST_TYPES:
             if spec["state"] != "care_new":
@@ -433,7 +434,7 @@ def seed_requests(connection, on, days, relative):
         steps.req.update(connection.execute(seed_text(connection, """
             UPDATE requests SET topic_key=:topic,urgency='normal',risk_level=:risk,risk_category=:category,
                 intent='ask',assignee_id=:teacher WHERE id=:id RETURNING *
-        """, reads=('requests.title', 'requests.body')), {"id": row["id"], "topic": spec["topic"], "risk": risk or "normal", "teacher": teacher,
+        """, reads=('requests.title', 'requests.body', 'requests.care_detail')), {"id": row["id"], "topic": spec["topic"], "risk": risk or "normal", "teacher": teacher,
                "category": spec.get("risk_category")}).mappings().one())
         steps.move("classified", "classified", actor_type="agent", agent_name="supervisor")
         steps.move("assigned", "assigned", 0, actor_type="agent", agent_name="supervisor")
@@ -461,7 +462,7 @@ def seed_requests(connection, on, days, relative):
             connection.execute(text("""UPDATE cards SET status='done',version=2,updated_at=:when,closed_at=:when
                 WHERE id=:id"""), {"id": reply["id"], "when": steps.when})
             connection.execute(seed_text(connection, """INSERT INTO request_messages(org_id,request_id,sender_type,sender_id,body,created_at)
-                VALUES (:org,:id,'user',:teacher,:body,:when)""", writes={'body': 'request_messages.body'}),
+                VALUES (:org,:id,'user',:teacher,:body,:when)""", writes={"body": 'request_messages.body'}),
                 {"org": seed.ORG, "id": row["id"], "teacher": teacher, "body": spec["draft"], "when": steps.when})
             reply["status"] = "done"
             steps.move("approved", "approved", 0, card=reply, actor_type="user", actor_id=teacher)
@@ -490,12 +491,12 @@ def seed_consultations(connection, on, now):
             after = content.pop("follow_up_days")
             content["follow_up_date"] = (day + timedelta(days=after)).isoformat() if after else None
             noted = start + timedelta(hours=1)
-            connection.execute(text("""
+            connection.execute(seed_text(connection, """
                 INSERT INTO consultation_notes(id,org_id,booking_id,created_by,status,ai_original,content,
                     created_at,updated_at,confirmed_at,confirmed_by)
                 VALUES (:id,:org,:booking,:teacher,'confirmed',CAST(:original AS jsonb),CAST(:content AS jsonb),
                     :noted,:noted,:noted,:teacher) ON CONFLICT DO NOTHING
-            """), {"id": hid("consult-note", spec["key"]), "org": seed.ORG, "booking": booking, "teacher": teacher,
+            """, writes={"original": 'consultation_notes.ai_original', "content": 'consultation_notes.content'}), {"id": hid("consult-note", spec["key"]), "org": seed.ORG, "booking": booking, "teacher": teacher,
                    "noted": noted, "content": json.dumps(content, ensure_ascii=False),
                    "original": json.dumps({"transcript": "(가상 상담 기록이라 받아쓴 글은 없어요.)", "content": content},
                                           ensure_ascii=False)})
@@ -531,7 +532,7 @@ def seed_meetups(connection, on, now):
             SELECT :id,:org,:class,:organizer,:title,:place,:created
             WHERE EXISTS (SELECT 1 FROM users WHERE id=:organizer AND org_id=:org AND is_active)
             ON CONFLICT DO NOTHING RETURNING id
-        """, writes={'title': 'class_meetups.title', 'place': 'class_meetups.place'}), {"id": meetup_id, "org": seed.ORG, "class": seed.CLASS_STAR, "organizer": organizer,
+        """, writes={"title": 'class_meetups.title', "place": 'class_meetups.place'}), {"id": meetup_id, "org": seed.ORG, "class": seed.CLASS_STAR, "organizer": organizer,
                "title": spec["title"], "place": spec["place"], "created": created}):
             continue
         connection.execute(text("""INSERT INTO class_meetup_slots(id,org_id,meetup_id,start_at,end_at)
@@ -551,7 +552,7 @@ def seed_meetups(connection, on, now):
             log(connection, organizer, "class_meetup_fixed", fixed, meetup_id=str(meetup_id))
             for child in seed.CHILDREN:
                 for parent in child["guardian_ids"] if child["classroom_id"] == seed.CLASS_STAR else []:
-                    notify(connection, parent, "class_meetup_fixed", f"history:meetup:{spec['key']}:{parent}", fixed,
+                    notify(connection, parent, "class_meetup_fixed", f"history:meetup:{spec["key"]}:{parent}", fixed,
                            body=spec["title"] + " · " + notification_title("class_meetup_fixed"),
                            read=fixed + timedelta(hours=2))
 

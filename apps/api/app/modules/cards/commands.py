@@ -3,7 +3,7 @@
 import json
 from uuid import UUID
 
-from app.core.pii_fields import pii_text
+from app.core.pii_fields import pii_json, pii_text
 from sqlalchemy import text
 from sqlalchemy.engine import Connection
 
@@ -44,7 +44,7 @@ def _evidence(conn, org_id, card_id, chunks):
         conn.execute(pii_text("""
             INSERT INTO card_evidence(org_id,card_id,rank,chunk_id,quote,score)
             VALUES (:org,:card,:rank,:chunk,:quote,:score)
-        """, writes={'quote': 'card_evidence.quote'}), [dict(values, rank=rank, chunk=chunk, score=item.get("score"), quote=item.get("quote"))
+        """, writes={'quote': 'card_evidence.quote'}), [dict(values, rank=rank, chunk=chunk, score=item.get("score"), quote=item.get('quote'))
                for rank, (chunk, item) in enumerate(chunks.items(), 1)])
 
 
@@ -77,10 +77,10 @@ def _create(conn, org_id, item, req, row, draft):
     if kind == "daily_note":
         subject = UUID(str(item["source_id"]))
         conn.execute(text("SELECT pg_advisory_xact_lock(hashtextextended(:key,0))"), dict(key=f"batch:{subject}"))
-        existing = conn.execute(text("""
+        existing = conn.execute(pii_json("""
             SELECT * FROM cards WHERE org_id=:org AND subject_type='daily_note_batch' AND subject_id=:batch
               AND kind='daily_note' AND status<>'rejected' FOR NO KEY UPDATE
-        """), dict(org=org_id, batch=subject)).mappings().one_or_none()
+        """, reads=('cards.check_result', 'cards.draft')), dict(org=org_id, batch=subject)).mappings().one_or_none()
         if existing:
             return existing
         content = {"summary": "반 알림장 확인"}
@@ -96,12 +96,12 @@ def _create(conn, org_id, item, req, row, draft):
     attempts = content.pop("check_attempts", 0)
     evidence = content.pop("evidence", [])
     content, chunks = _split(content, evidence)
-    card = dict(conn.execute(text("""
+    card = dict(conn.execute(pii_json("""
         INSERT INTO cards(org_id,kind,request_id,subject_type,subject_id,assignee_id,status,due_at,
                           draft,check_result,check_attempts)
         VALUES (:org,:kind,:rid,:subject_type,:subject,:owner,:status,:due,
                 CAST(:draft AS jsonb),CAST(:check AS jsonb),:attempts) RETURNING *
-    """), dict(org=org_id, kind=kind, rid=req["id"] if req else None, subject=subject,
+    """, reads=('cards.check_result', 'cards.draft'), writes={"draft": 'cards.draft', 'check': 'cards.check_result'}), dict(org=org_id, kind=kind, rid=req["id"] if req else None, subject=subject,
                subject_type="daily_note_batch" if subject else None, owner=row["assignee_id"], status=row["status"],
                due=due, draft=json.dumps(content), check=json.dumps(check) if check is not None else None,
                attempts=attempts)).mappings().one())
@@ -202,18 +202,18 @@ def _replace(conn, org_id, card_id, expected, changes, *, scope=None):
         draft["previous_text"] = card["draft"]["previous_text"]
     checks = changes if "draft" in changes else card
     check = checks.get("check_result")
-    updated = conn.scalar(text("""
+    updated = conn.scalar(pii_json("""
         UPDATE cards SET draft=CAST(:draft AS jsonb),check_result=CAST(:check AS jsonb),check_attempts=:attempts,
                          updated_at=clock_timestamp(),version=version+1
         WHERE org_id=:org AND id=:id AND version=:version RETURNING version
-    """), dict(args, draft=json.dumps(draft), check=json.dumps(check) if check is not None else None,
+    """, writes={"draft": 'cards.draft', 'check': 'cards.check_result'}), dict(args, draft=json.dumps(draft), check=json.dumps(check) if check is not None else None,
                attempts=checks.get("check_attempts", 0)))
     _evidence(conn, org_id, card_id, chunks)
     audit.redraft_card(conn, req, args)
-    conn.execute(text("""
+    conn.execute(pii_json("""
         UPDATE agent_reviews SET payload=CAST(:payload AS jsonb),version=version+1,updated_at=clock_timestamp()
         WHERE org_id=:org AND card_id=:id AND status IN ('pending','unassigned')
-    """), dict(args, payload=json.dumps(review_payload(card["kind"], draft))))
+    """, writes={"payload": 'agent_reviews.payload'}), dict(args, payload=json.dumps(review_payload(card["kind"], draft))))
     from app.modules.orchestration import store
     if req is None or store.started_design(conn, "request", req["id"]) == "a":
         record(conn, req, "drafted", card=card, actor_type="agent", agent_name="supervisor", card_version=updated)
@@ -302,10 +302,10 @@ def reopen_legacy_reply(conn, org_id, request_id):
 def save_legacy_redraft(conn, req, card, result):
     """다시 열린 빈 카드의 기존 검사 횟수를 유지하고 근거와 문안만 교체한다."""
     draft, chunks = _split(card["draft"], result["evidence"])
-    saved = dict(conn.execute(text("""
+    saved = dict(conn.execute(pii_json("""
         UPDATE cards SET draft=CAST(:draft AS jsonb),check_result=CAST(:check AS jsonb),version=version+1,
             updated_at=clock_timestamp() WHERE id=:id RETURNING *
-    """), dict(id=card["id"], draft=json.dumps(draft), check=json.dumps(result.get("check_result")))).mappings().one())
+    """, reads=('cards.check_result', 'cards.draft'), writes={"draft": 'cards.draft', 'check': 'cards.check_result'}), dict(id=card["id"], draft=json.dumps(draft), check=json.dumps(result.get("check_result")))).mappings().one())
     _evidence(conn, card["org_id"], card["id"], chunks)
     record(conn, req, "drafted", card=saved, actor_type="agent", agent_name="document", redraft=True)
     return saved

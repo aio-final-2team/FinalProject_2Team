@@ -9,7 +9,7 @@ import json
 import sys
 from datetime import datetime, timedelta, timezone
 
-from app.core.pii_fields import pii_text
+from app.core.pii_fields import pii_json, pii_text
 from sqlalchemy import text
 
 from app.core.db import transaction
@@ -88,9 +88,8 @@ def apply(connection, data):
         at = times.get(item["child_id"], item.get("at"))
         todo, _ = withdraw_child.run(connection, item["child_id"], record=False, at=at)
         count["withdrawn_children"] += todo is not None and withdraw_child.pending(todo)
-    run("memories_deleted", pii_text("UPDATE memories SET deleted_at=:deleted_at,content=:empty,structured='{}'::jsonb "
-                            "WHERE id=:id AND org_id=:org_id AND deleted_at IS NULL",
-                            writes={"empty": "memories.content"}, defaults={"empty": ""}), data["memories_deleted"])
+    run("memories_deleted", pii_json("UPDATE memories SET deleted_at=:deleted_at,content=:empty,structured='{}'::jsonb "
+                            "WHERE id=:id AND org_id=:org_id AND deleted_at IS NULL", writes={"empty": "memories.content"}, defaults={"empty": ""}), data["memories_deleted"])
     # 아래 셋은 예전에 뽑은 JSON에는 없어요.
     run("comments_deleted", pii_text("UPDATE feed_comments SET deleted_at=:deleted_at,body=:gone "
                             "WHERE id=:id AND org_id=:org_id AND deleted_at IS NULL", writes={"gone": "feed_comments.body"}),

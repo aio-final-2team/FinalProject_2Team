@@ -6,7 +6,7 @@ from datetime import timedelta
 import json
 from uuid import UUID
 
-from app.core.pii_fields import pii_text, codec_row
+from app.core.pii_fields import codec_row, pii_json
 from sqlalchemy import text
 from sqlalchemy.engine import Connection
 
@@ -27,7 +27,7 @@ KEEP = timedelta(days=CONSULTATION_DRAFT_KEEP_DAYS)
 def edit(user, booking_id):
     with transaction() as connection:
         booking = _booking(connection, user, booking_id)
-        row = connection.execute(pii_text("SELECT * FROM consultation_notes WHERE booking_id=:id FOR UPDATE", reads=('consultation_notes.failure_reason',)),
+        row = connection.execute(pii_json("SELECT * FROM consultation_notes WHERE booking_id=:id FOR UPDATE", reads=('consultation_notes.failure_reason', 'consultation_notes.ai_original', 'consultation_notes.content')),
                                  {"id": booking_id}).mappings().one_or_none()
         original = dict(row) if row else None
         box = {"note": deepcopy(original)}
@@ -52,8 +52,8 @@ def claim(note_id):
     with transaction() as connection:
         if store.started_design(connection, "consult_summary", note_id) == "a":
             return None  # 재전달도 감독 선점 경로만 쓴다.
-        row = connection.execute(pii_text("UPDATE consultation_notes SET status='processing',updated_at=now() "
-                                      "WHERE id=:id AND status='pending' RETURNING *", reads=('consultation_notes.failure_reason',)),
+        row = connection.execute(pii_json("UPDATE consultation_notes SET status='processing',updated_at=now() "
+                                      "WHERE id=:id AND status='pending' RETURNING *", reads=('consultation_notes.failure_reason', 'consultation_notes.ai_original', 'consultation_notes.content')),
                                  {"id": note_id}).mappings().one_or_none()
         return dict(row, child_id=audit.legacy_child(connection, row)) if row else None
 
@@ -62,12 +62,12 @@ def finish(note_id, *, pending=False, **changes):
     with transaction() as connection:
         if pending and store.started_design(connection, "consult_summary", note_id) == "a":
             return
-        connection.execute(pii_text("""
+        connection.execute(pii_json("""
             UPDATE consultation_notes SET status=:status,ai_original=CAST(:ai_original AS jsonb),
               drafted_at=CASE WHEN :status='draft' THEN now() END,
               content=CAST(:content AS jsonb),failure_reason=:failure_reason,updated_at=now()
             WHERE id=:id AND status=:previous
-        """, writes={'failure_reason': 'consultation_notes.failure_reason'}), {"id": note_id, "previous": "pending" if pending else "processing",
+        """, writes={'failure_reason': 'consultation_notes.failure_reason', "ai_original": 'consultation_notes.ai_original', "content": 'consultation_notes.content'}), {"id": note_id, "previous": "pending" if pending else "processing",
                **{k: json.dumps(v, ensure_ascii=False) if k in JSON_FIELDS and v is not None else v for k, v in changes.items()}})
 
 
@@ -100,11 +100,11 @@ def recording(conn, org_id, note_id, teacher_id):
 
 
 def confirmed_summaries(conn, org_id, teacher_id, bookings):
-    return conn.scalars(text("""
-        SELECT content->>'summary' FROM consultation_notes WHERE org_id=:org
+    return [content.get("summary") for content in conn.scalars(pii_json("""
+        SELECT content FROM consultation_notes WHERE org_id=:org
           AND booking_id=ANY(CAST(:ids AS uuid[])) AND confirmed_by=:teacher AND status='confirmed'
         ORDER BY confirmed_at DESC
-    """), dict(org=org_id, ids=bookings, teacher=teacher_id)).all()
+    """, reads=('consultation_notes.content',)), dict(org=org_id, ids=bookings, teacher=teacher_id)).all()]
 
 
 def save_summary(conn: Connection, org_id: UUID, booking_id: UUID, draft: dict) -> UUID:
@@ -115,7 +115,7 @@ def save_summary(conn: Connection, org_id: UUID, booking_id: UUID, draft: dict) 
     original = draft["ai_original"]
     if not original["transcript"].strip() or original["content"] != content:
         raise ValueError("상담 대본과 초안을 확인해 주세요")
-    saved = conn.scalar(text("""
+    saved = conn.scalar(pii_json("""
         UPDATE consultation_notes n SET status='draft', updated_at=clock_timestamp(),
           drafted_at=clock_timestamp(),
           content=CAST(:content AS jsonb), ai_original=CAST(:original AS jsonb)
@@ -123,7 +123,7 @@ def save_summary(conn: Connection, org_id: UUID, booking_id: UUID, draft: dict) 
         WHERE n.id=:id AND n.org_id=:org AND n.booking_id=:booking AND n.created_by=:teacher
           AND (b.id,b.org_id,b.teacher_id)=(n.booking_id,n.org_id,n.created_by) AND b.status='confirmed'
           AND n.status='processing' AND n.created_at >= clock_timestamp()-:keep RETURNING n.id
-    """), dict(org=org_id, booking=booking_id, id=draft["id"], teacher=draft["created_by"],
+    """, writes={"content": 'consultation_notes.content', 'original': 'consultation_notes.ai_original'}), dict(org=org_id, booking=booking_id, id=draft["id"], teacher=draft["created_by"],
                keep=KEEP, content=json.dumps(content),
                original=json.dumps(dict(transcript=original["transcript"], content=content))))
     if not saved:

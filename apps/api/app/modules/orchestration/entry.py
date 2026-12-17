@@ -1,5 +1,7 @@
 """커밋된 A 배정만 실행한다. 분류와 각 항목은 독립된 선점·저장 단위다."""
 
+from app.core.pii_fields import pii_json
+
 import logging
 import os
 from concurrent.futures import Future, ThreadPoolExecutor, wait
@@ -902,12 +904,12 @@ def sweep(now, mode):
 
     pending = []
     with transaction() as conn:
-        reports = conn.execute(text("""
+        reports = conn.execute(pii_json("""
             SELECT r.org_id,r.dispatch_id,r.payload FROM agent_reviews r
             WHERE kind='director_report' AND purpose='human' AND status='unassigned' AND card_id IS NULL
               AND EXISTS (SELECT FROM users WHERE org_id=r.org_id AND role='director' AND is_active)
             ORDER BY r.incident_id,r.dispatch_id
-        """)).all()
+        """, reads=("agent_reviews.payload",))).all()
         followups = missing_followups(conn)
     for row in reports:
         isolated_step("director_report", lambda: _retry_report(row))

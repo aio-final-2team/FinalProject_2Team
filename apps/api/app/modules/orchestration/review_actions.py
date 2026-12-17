@@ -262,5 +262,5 @@ def decide(user, review_id, body):
 
 
 def _read_holds(row):
-    return dict(row) | {"holds": {code: dict(hold) | {"reason": decode_value(hold["reason"], "agent_holds.reason")}
+    return dict(row, payload=decode_value(row["payload"], "agent_reviews.payload")) | {"holds": {code: dict(hold) | {"reason": decode_value(hold["reason"], "agent_holds.reason")}
                                   for code, hold in row["holds"].items()}}

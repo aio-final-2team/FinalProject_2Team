@@ -28,20 +28,21 @@ def seed_care_notes(connection, convert=lambda value: value):
                     SELECT id,content,structured FROM memories
                     WHERE org_id=:org AND owner_id=:owner_id AND child_id=:child_id AND kind='care_note'
                       AND deleted_at IS NULL AND confirm_status<>'discarded'
-                      AND structured @> '{"is_virtual": true}' AND nullif(trim(structured->>'category'),'') IS NULL
                     FOR UPDATE
-                """, reads=('memories.content',)), args).mappings()
+                """, reads=('memories.content', 'memories.structured')), args).mappings()
                 for item in candidates:
-                    if item['content'] == row['content']:
-                        connection.execute(text("UPDATE memories SET structured=structured || CAST(:data AS jsonb) WHERE id=:id"),
-                                           dict(args, id=item['id']))
+                    if (item['content'] == row['content'] and item['structured'].get('is_virtual') is True
+                            and not str(item['structured'].get('category') or '').strip()):
+                        connection.execute(seed_text(connection, "UPDATE memories SET structured=CAST(:data AS jsonb) WHERE id=:id",
+                                                     writes={"data": "memories.structured"}),
+                                           dict(args, id=item['id'], data=json.dumps({**item["structured"], **data})))
             continue
         connection.execute(seed_text(connection, """
             INSERT INTO memories(org_id,owner_id,child_id,kind,content,structured,confirm_status,confirmed_at)
             SELECT :org,:owner_id,:child_id,'care_note',:content,CAST(:data AS jsonb),:confirm_status,
                    CASE WHEN :confirm_status='confirmed' THEN now() END
             WHERE EXISTS (SELECT 1 FROM child_guardians WHERE (org_id,user_id,child_id)=(:org,:owner_id,:child_id))
-        """, writes={"content": "memories.content"}), args)
+        """, writes={"content": "memories.content", "data": "memories.structured"}), args)
 
 
 if __name__ == "__main__":

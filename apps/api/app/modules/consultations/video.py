@@ -2,7 +2,7 @@
 
 from datetime import datetime
 
-from app.core.pii_fields import pii_text
+from app.core.pii_fields import pii_json, pii_text
 
 from app.modules.consultations import slot_audit
 from app.core import consultation_video as rules, scope
@@ -42,7 +42,7 @@ def change_mode(user, booking_id, mode, *, now=None):
         if booking["mode"] != mode:
             connection.execute(pii_text("UPDATE consultation_bookings SET mode=:mode,video_room=:room WHERE id=:id", writes={'room': 'consultation_bookings.video_room'}),
                                {"id": booking_id, "mode": mode, "room": rules.new_room() if mode == "video" else None})
-            req = connection.execute(pii_text("SELECT * FROM requests WHERE id=:id", reads=('requests.title', 'requests.body')),
+            req = connection.execute(pii_json("SELECT * FROM requests WHERE id=:id", reads=('requests.title', 'requests.body', 'requests.care_detail')),
                                      {"id": booking["request_id"]}).mappings().one()
             event = record(connection, req, "consultation_mode_changed", actor_type="user", actor_id=user.id,
                            booking_id=str(booking_id), mode=mode)

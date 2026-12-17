@@ -10,7 +10,7 @@ from time import perf_counter
 from unittest.mock import patch
 from uuid import UUID, uuid4
 
-from app.core.pii_fields import pii_text
+from app.core.pii_fields import pii_json, pii_text
 from sqlalchemy import text
 
 from tools.eval_compare import env, run
@@ -280,16 +280,16 @@ def _read(conn, step, event, before, target, staff):
         step["dispatches"].append(dict(actor=row.role, jobs=[row.work_type], end=row.status, id=row.id))
         if row.work_type == "correction":
             step["handoffs"].append(dict(job=row.work_type, to=row.role))
-        step["holds"].extend(dict(h) for h in conn.execute(pii_text("""
+        step["holds"].extend(dict(h) for h in conn.execute(pii_json("""
             SELECT code,reason,evidence FROM agent_holds WHERE dispatch_id=:id
-        """, reads=('agent_holds.reason',)), dict(id=row.id)).mappings())
-        for r in conn.execute(text("""
+        """, reads=('agent_holds.reason', 'agent_holds.evidence')), dict(id=row.id)).mappings())
+        for r in conn.execute(pii_json("""
             SELECT r.*,c.draft,c.request_id,c.status AS public_status,n.content AS note,t.content AS consultation
             FROM agent_reviews r LEFT JOIN cards c ON c.id=r.card_id
             LEFT JOIN daily_notes n ON n.id=r.daily_note_id
             LEFT JOIN consultation_notes t ON t.id=r.consultation_note_id AND t.booking_id IS NOT NULL
             WHERE r.dispatch_id=:id ORDER BY r.child_id,r.kind,r.id
-        """), dict(id=row.id)):
+        """, reads=('agent_reviews.payload', 'cards.draft', 'note=daily_notes.content', 'consultation=consultation_notes.content')), dict(id=row.id)):
             if r.kind == "daily_note" and target and str(r.child_id) != target:
                 step["batch_siblings"] = step.get("batch_siblings", 0) + 1
                 continue
@@ -382,31 +382,31 @@ def _legacy(job, event, s, step):
                 SELECT DISTINCT detail->>'handoff_reason' FROM events WHERE request_id=:id AND detail ? 'handoff_reason'
             """), params))
             status = req["status"]
-            for r in conn.execute(text("""
+            for r in conn.execute(pii_json("""
                 SELECT c.*,c.id AS card_id,q.child_id,q.classroom_id FROM cards c JOIN requests q ON q.id=c.request_id
                 WHERE c.request_id=:id ORDER BY c.created_at,c.id
-            """), params):
+            """, reads=('cards.check_result', 'cards.draft')), params):
                 if r.kind == "director_report":
                     step["escalations"].append(r.draft)
                 _card(conn, step, event, r, r.draft, r.status)
         elif job == "daily_note":
             status = conn.scalar(text("SELECT draft_status FROM daily_note_inputs WHERE id=:id"), params)
-            for r in conn.execute(text("""
+            for r in conn.execute(pii_json("""
                 SELECT c.status,c.kind,c.request_id,i.classroom_id,n.child_id,n.content,n.status AS note_status
                 FROM daily_note_inputs i JOIN daily_notes n ON n.input_id=i.id
                 JOIN cards c ON c.subject_id=i.id AND c.subject_type='daily_note_batch'
                 WHERE i.id=:id ORDER BY n.child_id
-            """), params):
+            """, reads=('daily_notes.content',)), params):
                 if s.child_id and str(r.child_id) != s.child_id:
                     step["batch_siblings"] = step.get("batch_siblings", 0) + 1
                     continue
                 _card(conn, step, event, r, dict(content=r.content), "sent" if r.note_status == "sent" else r.status)
         else:
-            r = conn.execute(text("""
+            r = conn.execute(pii_json("""
                 SELECT n.status,n.content,q.id AS request_id,q.classroom_id,q.child_id,'consult_summary' AS kind
                 FROM consultation_notes n JOIN consultation_bookings b ON b.id=n.booking_id
                 JOIN requests q ON q.id=b.request_id WHERE n.id=:id
-            """), params).one()
+            """, reads=('consultation_notes.content',)), params).one()
             status = r.status
             if r.content:
                 _card(conn, step, event, r, r.content, "pending" if status == "draft" else status)

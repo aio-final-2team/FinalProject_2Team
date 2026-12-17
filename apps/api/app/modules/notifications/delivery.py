@@ -2,7 +2,7 @@
 
 from datetime import datetime, timedelta
 
-from app.core.pii_fields import pii_text
+from app.core.pii_fields import pii_text, patch_json
 from sqlalchemy import text
 
 from app.modules.notifications import guardian_delivery
@@ -28,10 +28,8 @@ def _failure(connection, notification, code, attempts):
            if notification["subject_type"] == "daily_note" else None,
            "id": notification["id"], "code": code, "attempts": attempts})
     if attempts >= MAX_ATTEMPTS or code == "RECIPIENT_UNAVAILABLE":
-        connection.execute(text("""
-            UPDATE cards SET draft=draft || jsonb_build_object('notify_failed',true)
-            WHERE id=:card AND org_id=:org
-        """), {"card": notification["card_id"], "org": notification["org_id"]})
+        patch_json(connection, 'cards.draft', 'id=:card AND org_id=:org',
+                   {"card": notification["card_id"], "org": notification["org_id"]}, {'notify_failed': True})
 
 
 def _deliver(connection, notification, now):
