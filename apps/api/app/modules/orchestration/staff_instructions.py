@@ -3,6 +3,7 @@ import os
 from contextlib import nullcontext
 from dataclasses import replace
 from datetime import datetime
+from functools import partial
 from types import SimpleNamespace
 from uuid import UUID, uuid5
 
@@ -34,6 +35,7 @@ def _teacher_scope(conn, org, actor, room, child):
     _roster_classroom(conn, actor, room)
     if not child or not conn.scalar(text("""
         SELECT 1 FROM children c JOIN classroom_staff s USING (classroom_id,org_id)
+        JOIN users u ON (u.id,u.org_id)=(s.user_id,s.org_id) AND u.role='teacher' AND u.is_active
         WHERE c.id=:child AND c.org_id=:org AND c.classroom_id=:room AND c.withdrawn_at IS NULL
           AND s.user_id=:actor AND s.is_homeroom FOR SHARE
     """), dict(org=org, child=child, room=room, actor=actor.id)):
@@ -44,7 +46,7 @@ def _teacher_scope(conn, org, actor, room, child):
 def _scope(conn, user, data):
     actor = commands._user(user.org_id, user.id, "teacher", "director")
     try:
-        if data.work_type == "consult_prep":
+        if data.consultation:
             return _teacher_scope(conn, user.org_id, actor, data.classroom_id, data.child_id)
         scope = build_scope(conn, user.org_id, actor, classroom_id=data.classroom_id, child_id=data.child_id)
         if actor.role == "director":
@@ -103,28 +105,32 @@ def _verified(conn, scope, result):
     return result
 
 
-def preparation_scope(conn, org, key):
+def preparation_scope(conn, org, key, kind="consult_prep"):
     # 예약에서 생성한 사건은 incident_id가 예약 ID 자체다. 취소된 예약은 이 경로로 열 수 없다.
     row = conn.execute(text("""
         SELECT classroom_id,child_id,teacher_id FROM agent_dispatch
-        WHERE org_id=:org AND source_id=:key AND work_type='consult_prep'
-          AND (source_kind='staff_instruction' OR (source_kind='consult_prep' AND incident_id=:staff))
-    """), dict(org=org, key=str(key), staff=uuid5(UUID(str(key)), "consult_prep"))).one_or_none()
+        WHERE org_id=:org AND source_id=:key AND work_type=:kind
+          AND (source_kind='staff_instruction' OR (source_kind=:kind AND incident_id=:staff))
+    """), dict(org=org, key=str(key), kind=kind, staff=uuid5(UUID(str(key)), kind))).one_or_none()
     if not row or not row.child_id:
-        raise PermissionError("상담 준비 배정이 없어요")
+        raise PermissionError("상담 배정이 없어요")
     teacher = commands._user(org, row.teacher_id, "teacher")
     return _teacher_scope(conn, org, teacher, row.classroom_id, row.child_id)
 
 
-def memo(user, key):
+def _private(kind, read, user, key):
     with transaction() as conn:
         try:
-            scope = preparation_scope(conn, user.org_id, key)
+            scope = preparation_scope(conn, user.org_id, key, kind)
             if scope.teacher_id != user.id:
                 raise ApiError(404, "NOT_FOUND")
-            return preparation._memo(conn, user.org_id, scope, key)
+            return read(conn, user.org_id, scope, key)
         except PermissionError:
             raise ApiError(404, "NOT_FOUND") from None
+
+
+memo = partial(_private, "consult_prep", preparation._memo)
+summary = partial(_private, "consult_summary", preparation.text_summary)
 
 
 def _prepare(event, item):
@@ -162,7 +168,7 @@ class _Planner:
         return self.proposal
 
 
-def _run(owners, event, data):
+def _run(owners, event, data, draft):
     body = supervisor.safe_body(data.body)
     scope = event.scope
     fields = supervisor.validate_proposal("inquiry", data.body, {})
@@ -188,7 +194,12 @@ def _run(owners, event, data):
         raise ApiError(503, "UPSTREAM_UNAVAILABLE")
     reply = SimpleNamespace(draft_answer=lambda incident, job, sources: _reply(owners, incident, job, body))
     available = _schedule(body, scope.today) if "consultation" in jobs else None
-    schedule = SimpleNamespace(consult_prep=_prepare, consult_slots=available)
+
+    def summarize(incident, item):
+        draft.update(preparation.text_draft(data.transcript, scope.today))
+        return preparation.summary_review(incident, item)
+
+    schedule = SimpleNamespace(consult_prep=_prepare, consult_slots=available, summarize_consultation=summarize)
     batch = [(WorkItem(i, job), body, fields) for i, job in enumerate(jobs, 1)]
     results = run_worker(replace(owners, reply=reply, schedule=schedule), event, batch, {}, None)
     return owners.final_check(event, tuple(stopped(result, stop) for result in results))
@@ -198,22 +209,36 @@ def submit(user, data):
     org, key = user.org_id, data.source_id(user)
     with transaction() as conn:
         scope = _scope(conn, user, data)
-        kind = "consult_prep" if data.work_type == "consult_prep" else "staff_instruction"
+        kind = data.work_type if data.consultation else "staff_instruction"
         incident = key if kind == "staff_instruction" else uuid5(key, kind)
         event = Incident(org, incident, kind, key, 1, None, scope, active_trace_id.get() or str(key))
-        if store.started_design(conn, event.source_kind, key) == "a":
+        existing = store.started_design(conn, kind, key) == "a"
+        if existing and kind != "consult_summary":
             return key
-    owners = entry.owner_ports()
-    results = _run(owners, event, data)
+    owners, draft = entry.owner_ports(), {}
+    results = () if existing else _run(owners, event, data, draft)
     with transaction() as conn:
         if _scope(conn, user, data) != scope:
             raise ApiError(404, "NOT_FOUND")
         end = datetime.now(KST) + entry.INTERVAL
-        root = store.claim(conn, org, store.enqueue(conn, org, event), end)
+        root = None if existing else store.claim(conn, org, store.enqueue(conn, org, event), end)
         if root:
             ids = store.register_items(conn, org, root, tuple(r.item for r in results))
             owners = replace(owners, transaction=lambda: nullcontext(conn))
             for dispatch_id, result in zip(ids, results, strict=True):
                 claim = store.claim(conn, org, dispatch_id, end)
+                if result.item.work_type == "consult_summary":
+                    if any(h.code == "H2" for h in result.holds):
+                        store.complete(conn, org, claim, result)
+                        continue
+                    if not draft or not result.cards:
+                        raise ApiError(503, "UPSTREAM_UNAVAILABLE")
+                    preparation.save_text(conn, event, dispatch_id, draft)
                 _save(owners, event, claim, _verified(conn, scope, result), {})
+        failed = kind == "consult_summary" and conn.scalar(text("""
+            SELECT 1 FROM agent_dispatch d JOIN agent_holds h ON h.dispatch_id=d.id
+            WHERE d.org_id=:org AND d.incident_id=:id AND h.code='H2' AND h.released_at IS NULL
+        """), dict(org=org, id=incident))
+    if failed:
+        raise ApiError(503, "UPSTREAM_UNAVAILABLE")
     return key

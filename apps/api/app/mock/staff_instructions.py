@@ -4,6 +4,7 @@ from agents.guardrails.sensitive import mask_sensitive
 from app.core.errors import ApiError
 from app.mock import agent_reviews, daily_records, store
 from app.mock.onboarding import _roster_classroom
+from app.modules.consultations import notes, preparation
 from app.modules.requests.supervisor import validate_proposal
 
 
@@ -28,10 +29,20 @@ def memo(user, key):
         store.deny(user)
 
 
+def summary(user, key):
+    with store._lock:
+        note = store.state().consultation_notes.get(key)
+        if (not note or note["created_by"] != user.id or note["org_id"] != user.org_id
+                or note["booking_id"] or note["created_at"] < store.now() - notes.KEEP):
+            store.deny(user)
+        _target(user, note["classroom_id"], note["child_id"])
+        return dict(status=note["status"], content=note["content"])
+
+
 def submit(user, data):
     key = data.source_id(user)
     with store._lock:
-        if data.work_type == "consult_prep":
+        if data.consultation:
             _target(user, data.classroom_id, data.child_id)
         children = store.classroom_children(user, data.classroom_id)
         if data.child_id and not any(c.id == data.child_id for c in children):
@@ -43,6 +54,17 @@ def submit(user, data):
             agent_reviews.add(user.org_id, data.classroom_id, store.director_of(user.org_id), "director_report",
                               "human", "inquiry", "staff_instruction", key, {"summary": stop.reason},
                               {stop.code: {"reason": stop.reason}} if stop.hold else None)
+        elif data.work_type == "consult_summary":
+            try:
+                draft = preparation.text_draft(data.transcript, store.now().date(), mock=True)
+            except ValueError:
+                raise ApiError(503, "UPSTREAM_UNAVAILABLE") from None
+            store.state().consultation_notes[key] = dict(
+                id=key, org_id=user.org_id, created_by=user.id, classroom_id=data.classroom_id, child_id=data.child_id,
+                status="draft", content=draft["content"], ai_original=draft, created_at=store.now(),
+                booking_id=None, audio_path=None)
+            agent_reviews.add(user.org_id, data.classroom_id, user.id, "consult_summary", "consult_summary",
+                              "consult_summary", "consult_summary", key, {})
         elif data.work_type == "consult_prep":
             review = agent_reviews.add(user.org_id, data.classroom_id, user.id, "director_report", "consult_prep",
                                        "consult_prep", "consult_prep", key, {"summary": "상담 준비 메모를 확인해 주세요."})
