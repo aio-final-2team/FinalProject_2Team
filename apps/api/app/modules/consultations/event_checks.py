@@ -80,7 +80,8 @@ def _open(conn, params, facts, conflicts):
             continue
         prior_days = {f["date"] for f in row["facts"]}
         prior_invalid = {c["date_text"] for c in row["conflicts"] if c.get("date_text")}
-        if (days & prior_days or invalid & prior_invalid
+        # 회차 표시가 없는 행사는 이름이 곧 식별자라 같은 이름의 새 판이 같은 정정을 이어받는다.
+        if (days & prior_days or invalid & prior_invalid or row["event_key"] == params["key"] == name
                 or (not days and not prior_days and not prior_invalid and row["event_key"] == params["key"])):
             return row
     return None

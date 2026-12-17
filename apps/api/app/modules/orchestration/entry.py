@@ -14,8 +14,8 @@ from sqlalchemy import text
 
 from agents.compare import holds
 from agents.graphs.dispatch import _save, dispatch
-from agents.graphs.role_tools import stopped
-from agents.graphs.role_worker import run_worker
+from agents.graphs.role_tools import SourceClassifier, stopped
+from agents.graphs.role_worker import consultation_items, run_worker
 from agents.guardrails import refusal
 from agents.guardrails.sensitive import mask_nested
 from agents.llm import OpenAIModel, keep_trace
@@ -345,7 +345,18 @@ items에 마지막 보호자 글의 업무마다 분류 칸과 work_type, quote�
 pickup(귀가), medication(투약)만 쓴다. 복합 글은 유형별로 묶고 단일 문의의 여러 질문은 따로 나눈다.
 귀가의 pickup_relation, pickup_time 또는 투약의 medication_name, medication_dose, medication_time을 그대로 인용한다.""", user)
 
-    def split(self, whole, pieces):
+    def group_consultations(self, pieces, proposal):
+        """한 상담의 연속된 요청·시간·대체 조건은 한 항목으로 묶어 상담 검토가 겹치지 않게 한다."""
+        body = self.body
+        initial = {WorkItem(i, job, span): fields for i, (job, span, fields) in enumerate(pieces, 1)}
+        grouped, preferences = consultation_items(
+            initial, supervisor.safe_body(body), self.event.scope.today, getattr(body, "latest_start", 0),
+            proposal.get("items", ()), merge=True)
+        items = [replace(item, seq=i) for i, item in enumerate(grouped, 1)]
+        return ([(item.work_type, item.evidence_span, fields) for item, fields in zip(items, grouped.values(), strict=True)],
+                {new: preferences[old] for new, old in zip(items, grouped, strict=True) if old in preferences})
+
+    def split(self, whole, pieces, planner, slot_preferences):
         """분류와 모든 항목을 함께 등록한 뒤 항목별 재개 경로로 실행한다."""
         event, keys = self.event, []
         items = tuple(WorkItem(i, job, span) for i, (job, span, _) in enumerate(pieces, 1))
@@ -353,8 +364,25 @@ pickup(귀가), medication(투약)만 쓴다. 복합 글은 유형별로 묶고 
             if supervisor.record_classification(conn, self.ports.requests, event, whole):
                 next(f for j, _, f in pieces if j == event.request_type)["repeat"] = True
             keys = self.register(conn, event.org_id, self.root, items)
+            inputs = dict(self.source_inputs(conn, planner), slot_preferences=slot_preferences)
         with ThreadPoolExecutor(max_workers=3) as pool:
-            list(pool.map(keep_trace(run_dispatch), keys))
+            list(pool.map(keep_trace(lambda key: run_dispatch(key, inputs=inputs)), keys))
+
+    def source_inputs(self, conn, planner):
+        """항목별 회신이 보호자가 물은 근거 조회를 쓰도록 분류에서 받은 제안을 넘긴다. 원문 인용은 저장하지 않는다."""
+        if not isinstance(planner, SourceClassifier):
+            return {}
+        inputs = dict(care_gaps=planner.gaps, care_sources=planner.sources)
+        event = self.event
+        if planner.sources and event.scope.guardian_id:
+            from app.modules.documents.answer import asked_on
+
+            messages = commands.messages(conn, event.org_id, event.source_id)
+            if messages and messages[-1]["id"] == event.input_version:
+                inputs["asked_on"] = asked_on(messages[-1])
+            else:
+                inputs["care_sources"] = []
+        return inputs
 
     def prepare_notices(self, whole, proposal):
         """분류한 계획에서 권한 밖 안내가 필요한 항목의 문안을 잠금 밖에서 미리 만든다."""
@@ -438,7 +466,9 @@ pickup(귀가), medication(투약)만 쓴다. 복합 글은 유형별로 묶고 
                 from app.modules.requests.requests import mixed_items
 
                 kind = event.request_type
-                proposal = supervisor.classify_request(kind, supervisor.safe_body(self.body), self)
+                planner = (SourceClassifier(self, kind, event.scope.today)
+                           if kind in ("medication", *supervisor.RISK_TYPES) else self)
+                proposal = supervisor.classify_request(kind, supervisor.safe_body(self.body), planner)
                 whole, pieces = mixed_items(kind, self.body, proposal)
                 if whole["urgency"] == "urgent":
                     proposal = dict(proposal, urgency="urgent")
@@ -447,11 +477,14 @@ pickup(귀가), medication(투약)만 쓴다. 복합 글은 유형별로 묶고 
                         isinstance(p, dict) and p.get("work_type") != kind for p in proposal["items"]):
                     proposal = dict(proposal, items=[])
                 model = SimpleNamespace(json=lambda *_: proposal)
+                slot_preferences = {}
+                if pieces:
+                    pieces, slot_preferences = self.group_consultations(pieces, proposal)
                 self.plan = {i: f for i, (_, _, f) in enumerate(
                     pieces or supervisor.classify_items(kind, self.body, model)[1], 1)}
                 self.prepare_notices(whole, proposal)
                 if pieces:
-                    return self.split(whole, pieces)
+                    return self.split(whole, pieces, planner, slot_preferences)
             return dispatch(event, self.ports, self.root, lease_until=datetime.now(KST) + INTERVAL,
                             body=self.body, inputs=self.inputs, supervisor=model)
         # 분류가 이미 닫힌 경우 원문 위치와 배정 키를 재사용한다. 완료한 형제 항목은 호출하지 않는다.
@@ -633,7 +666,7 @@ def _first_requeue_attempt(conn, row):
     """), dict(org=row["org_id"], key=str(row["id"])))
 
 
-def run_dispatch(dispatch_id, *, handoff=False, expected_attempt=None):
+def run_dispatch(dispatch_id, *, handoff=False, expected_attempt=None, inputs=None):
     from app.modules.requests import runner
 
     if expected_attempt is None and isinstance(dispatch_id, str) and ":" in dispatch_id:
@@ -655,7 +688,7 @@ def run_dispatch(dispatch_id, *, handoff=False, expected_attempt=None):
         if row["source_kind"] not in SOURCES:
             return
         event = _incident(conn, row)
-        org, inputs, body = event.org_id, {}, ""
+        org, inputs, body = event.org_id, dict(inputs or {}), ""
         if event.request_type:
             req, body = _request(conn, event, lock=True)
         if not _lock_attempt(conn, row):
@@ -776,7 +809,8 @@ def _run_events(conn, event, claim, row):
         if item.work_type == "correction" and name:
             data = dict(event_checks.schedule_read(conn, org, event, name), event_key=name)
         elif item.work_type == "event_check" and any(r["document_id"] == event.source_id for r in source.rows):
-            decision = _recheck_decision(conn, event, current)
+            # 원장의 결정은 분류 선점이나 이 항목 중 결정이 가리킨 시도에만 붙는다.
+            decision = _recheck_decision(conn, event, claim)
             data = (_confirmed_inputs(conn, event, current, source, decision) if decision
                     else event_checks.event_inputs(conn, event, current, source))
         if not data:
