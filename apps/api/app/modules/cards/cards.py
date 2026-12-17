@@ -81,6 +81,9 @@ def locked(user, card_id, *, decision=None):
             """), dict(org=user.org_id, id=user.id, role=user.role)):
                 raise ApiError(403, "FORBIDDEN_ROLE")
             current = scope.card_in_scope(user, card_id, decision=decision, connection=connection)
+            # 교사의 결정은 현재 담당만 허용하고, 미배정 카드에는 기존 처리 규칙을 적용한다.
+            if user.role == "teacher" and card["assignee_id"] not in (None, user.id):
+                raise ApiError(403, "FORBIDDEN_ROLE")
             card.update(classroom_id=current["classroom_id"], links=links, risk_holds=risk_holds)
             yield connection, card, req
     except IntegrityError as error:
@@ -471,7 +474,7 @@ def rule_decision(user, rule_id, body):
 def book(user, card_id, body, background_tasks=None):
     conflict = None
     with locked(user, card_id) as (connection, card, req):
-        if user.role != "teacher" or card["assignee_id"] != user.id:
+        if user.role != "teacher" or card["assignee_id"] is None:
             raise ApiError(403, "FORBIDDEN_ROLE")
         version(connection, card, body.version)
         slot = connection.execute(text("""
