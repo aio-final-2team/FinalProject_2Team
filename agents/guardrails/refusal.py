@@ -8,6 +8,8 @@ from agents.guardrails.sensitive import mask_sensitive
 from agents.llm import OpenAIModel
 from app.core.constants import OUT_OF_SCOPE_MESSAGES
 
+FIXED_ONLY_KINDS = {"harmful_request"}
+
 RULES = """첫 줄은 보호자에게 드리는 짧고 정중한 거절, 둘째 줄은 가능한 문의처 안내다.
 결제는 원에, 상담은 담임 선생님께, 사생활 관련 사항은 본인에게 필요한 도움만 담임이나 원에 문의하도록 한다.
 다른 가정 정보를 다른 곳에서 구하도록 안내하지 않는다. 어떤 요청이었는지 되풀이하지 않는다.
@@ -25,7 +27,7 @@ class _Checker:
 def compose(kind, *, formal=False, enabled=True):
     """검증된 분류와 말투만 사용한다. 안내 작성 장애는 H7 보고를 막지 않는다."""
     fallback = OUT_OF_SCOPE_MESSAGES[kind]
-    if not enabled:
+    if kind in FIXED_ONLY_KINDS or not enabled:
         return fallback
     try:
         data = json.dumps({"out_of_scope_kind": kind, "formal": formal is True})
