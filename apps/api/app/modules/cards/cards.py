@@ -46,7 +46,7 @@ def _lock_items(conn, card, req, decision):
     inputs = [m["id"] for m in intake.messages(conn, org, req["id"]) if m["sender_role"] == "parent"] if req else []
     for key in ids:
         item = store.get_dispatch(conn, org, key, lock=True)
-        if item["status"] in ("open", "failed") or (req and ports.request_id(item) != req["id"]):
+        if item["status"] == "open" or (req and ports.request_id(item) != req["id"]):
             raise ApiError(409, "INVALID_TRANSITION")
         # 후속 접수는 첫 글이 원 배정의 입력이고, 그 뒤 글은 후속 접수 자체의 새 판이다.
         if inputs and inputs[-1] != (inputs[0] if item["followup_request_id"] else item["input_version"]):
