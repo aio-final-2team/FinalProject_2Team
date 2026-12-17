@@ -10,7 +10,7 @@ from itertools import groupby
 from agents.compare import holds
 from agents.graphs.answer import _evidence_key
 from agents.graphs.role_tools import CareReview, SourceClassifier, stopped
-from agents.graphs.role_worker import run_worker
+from agents.graphs.role_worker import consultation_items, run_worker
 from agents.graphs.work_types import ROUTES
 from agents.guardrails.sensitive import mask_nested, mask_sensitive
 from agents.llm import ModelError, keep_trace
@@ -162,6 +162,11 @@ def dispatch(incident: Incident, ports: OwnerPorts, claim: Claim, *, lease_until
         whole["urgency"] = "urgent"
         pieces = [(kind, (0, len(body)), whole)]
     initial = {WorkItem(i, job, span): fields for i, (job, span, fields) in enumerate(pieces, 1)}
+    if planner and kind in ("consultation", "inquiry"):
+        initial, preferences = consultation_items(initial, masked, incident.scope.today, getattr(body, "latest_start", 0),
+                                                  planner.items, merge=(workers or {}).get("schedule") is None)
+        inputs = dict(inputs, slot_preferences=preferences)
+    next_seq = len(pieces) + 1
     bundles = list(_reply_groups(initial, getattr(body, "latest_start", 0)))
     paths = {item: {ROUTES[item.work_type]} for item in initial}
     pending = {claim: initial}
@@ -235,7 +240,8 @@ def dispatch(incident: Incident, ports: OwnerPorts, claim: Claim, *, lease_until
                         reports.extend(Report(reason, job) for job in jobs or ["human"])
                         for job in jobs:
                             assigned.add(job)
-                            follow = WorkItem(len(paths) + 1, job, item.evidence_span)
+                            follow = WorkItem(next_seq, job, item.evidence_span)
+                            next_seq += 1
                             paths[follow] = paths[item] | {ROUTES[job]}
                             pending[claims[item]][follow] = {"report": request}
                     results[item] = replace(result, holds=prior.holds + result.holds, reports=tuple(reports))

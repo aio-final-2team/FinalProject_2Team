@@ -25,6 +25,7 @@ class SourceClassifier:
     def __init__(self, model, kind, today):
         self.model, self.kind, self.today = model, kind, today
         self.gaps, self.sources = {}, []
+        self.items = []
 
     def json(self, system, user):
         if self.kind == "medication":
@@ -44,12 +45,17 @@ class SourceClassifier:
 {law_spec()}"""
             if self.kind != "complaint":
                 instruction += f"""
+같은 상담의 신청·희망 시간·대체 시간 질문은 한 항목에 둔다. 독립 상담은 따로 둔다.
+각 consultation 항목의 slot_quote에는 해당 상담을 원하는 날짜·시간을 원문 그대로 인용한다.
+귀가 시각 등 다른 업무의 시각은 제외하고, 상담 희망 시간 없이 배경만 있으면 null로 둔다.
 문의에서 기상청 단기예보가 필요하면 forecast를 쓴다. args는 {{"date":"YYYY-MM-DD"}}로 오늘부터 {FORECAST_DAYS}일 뒤까지다.
 자기 아이의 구체적인 경험을 물으면 자료 이름을 말하지 않아도 관찰·발송본 중 필요한 자료를 찾는다.
 둘 다 가능하면 둘 다 조회한다. 다른 가정이나 일반 규정에는 개인 자료를 넣지 않는다.
 날짜별 도구는 {CHILD_TOOLS}이다. args는 {{"date":"YYYY-MM-DD"}}로 오늘부터 과거 {DAYS_BEFORE}일 안이다.
 질문에 적힌 날짜나 요일을 환산하고 날짜가 없으면 오늘로 한다. care는 기존 신청의 접수일을 쓴다."""
         proposal = self.model.json(system + instruction, user)
+        if isinstance(proposal, dict) and isinstance(proposal.get("items"), list):
+            self.items = proposal["items"]
         if isinstance(proposal, dict) and isinstance(proposal.get("care_gaps"), dict):
             self.gaps = proposal["care_gaps"]
         if self.kind != "medication" and isinstance(proposal, dict) and isinstance(proposal.get("care_sources"), list):

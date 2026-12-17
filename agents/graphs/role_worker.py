@@ -1,9 +1,11 @@
 """담당 한 명의 배정 묶음. 단계만 공유하고 항목마다 도구와 이력을 새로 만든다."""
 import json
+from dataclasses import replace
+from datetime import date, datetime, time
 
 from agents.compare import holds
 from agents.graphs.answer import child_about_question, related_questions
-from agents.graphs.role_policy import ROLE_TOOLS, _ARGUMENTS
+from agents.graphs.role_policy import ROLE_TOOLS, _ARGUMENTS, check_tool
 from agents.graphs.role_tools import Toolbox, stopped
 from agents.graphs.work_types import ROUTES
 from agents.guardrails.sensitive import mask_nested
@@ -23,10 +25,82 @@ consult_slots 조회 뒤 write_card는 kind=consult_slots, payload={}로 쓴다.
 다른 업무는 report_to_supervisor의 needed와 reason으로 보고한다. 직접 발송이나 확정은 금지한다."""
 
 
+def _preference(body, today):
+    from app.core.schedule import KST
+    from app.modules.consultations.slots import fallback_preference
+    from app.modules.documents.conflicts import _first_date
+
+    fields = fallback_preference(body, datetime.combine(today, time(), KST)) or {}
+    if day := _first_date(body, today, None):
+        fields["date_from"] = fields["date_to"] = day.isoformat()
+    if "after" in fields and fields["after"] >= "12:00":
+        fields["part_of_day"] = "pm"
+    elif "before" in fields and fields["before"] <= "12:00":
+        fields["part_of_day"] = "am"
+    return fields
+
+
+def _slot_quotes(items, fragments, today):
+    """상담 외의 배경 시각은 전체 항목의 인용과 실제 희망 조건을 확인한 경우만 제외한다."""
+    quoted = {}
+    for item, part in fragments.items():
+        row = items[item.seq - 1] if item.seq <= len(items) else None
+        if not isinstance(row, dict) or row.get("work_type") != "consultation" or "slot_quote" not in row:
+            return {}
+        quote = row["slot_quote"]
+        if quote is None:
+            quoted[item] = {}
+        elif isinstance(quote, str) and quote.strip() and quote in part and (fields := _preference(quote, today)):
+            # 날짜만 인용해도 같은 항목의 서로 다른 희망 시각은 보존한다.
+            quoted[item] = _preference(part, today) | fields
+        else:
+            return {}
+    return quoted if any(quoted.values()) else {}
+
+
+def _compatible(first, second):
+    combined = first | second
+    if any(combined[k] != v for k, v in first.items()):
+        return False
+    if "after" in combined and "before" in combined and combined["after"] >= combined["before"]:
+        return False
+    day = combined.get("date_from")
+    if day and day == combined.get("date_to") and combined.get("weekdays"):
+        return date.fromisoformat(day).weekday() in combined["weekdays"]
+    return True
+
+
+def consultation_items(initial, body, today, latest, proposals, *, merge):
+    """분류 직후 한 상담의 연속된 요청·시간·대체 조건을 한 배정으로 저장한다."""
+    fragments = {item: body[max(item.evidence_span[0], latest):item.evidence_span[1]]
+                 for item, fields in initial.items() if item.work_type == "consultation" and item.evidence_span
+                 and not holds.classification(fields) and fields.get("intent") == "ask"}
+    if len(fragments) < 2:
+        return initial, {}
+    quotes = _slot_quotes(proposals, fragments, today)
+    grouped, preferences, previous = {}, {}, None
+    for item, fields in initial.items():
+        if item not in fragments:
+            grouped[item] = fields
+            previous = None
+            continue
+        current = quotes[item] if quotes else _preference(fragments[item], today)
+        if merge and previous and _compatible(preferences[previous], current):
+            item = replace(previous, evidence_span=(previous.evidence_span[0], item.evidence_span[1]))
+            fields = grouped.pop(previous)
+            current = preferences.pop(previous) | current
+        grouped[item], preferences[item] = fields, current
+        previous = item
+    return grouped, preferences
+
+
 def run_worker(ports, incident, assignments, inputs, model):
     budget = min(24, 8 * len(assignments))
     steps = iter(range(1, budget + 1))
+    preferences = inputs.get("slot_preferences", {})
+    offered = {}
     for item, body, context in assignments:
+        slot_day, covered = None, False
         box = Toolbox(ports, incident, item, inputs)
         job, history = item.work_type, []
         reads = box.reply_reads(body) if job in RECLASSIFY_TYPES and model is None else []
@@ -54,6 +128,16 @@ def run_worker(ports, incident, assignments, inputs, model):
                     if not isinstance(action, dict) or action.keys() - {"tool", "args"}:
                         raise ValueError("도구 호출 필요")
                     name, args = action.get("tool"), action.get("args", {})
+                if name == "consult_slots" and item in preferences:
+                    pref = preferences[item]
+                    if (model is None and len(preferences) > 1 and pref.get("date_from")
+                            and pref["date_from"] == pref.get("date_to")):
+                        args = {"date": pref["date_from"]}
+                    check_tool("schedule", job, name, args)
+                    slot_day = date.fromisoformat(args["date"]) if args.get("date") else incident.scope.today
+                    if any(_compatible(prev, pref) for prev in offered.get(slot_day, ())):
+                        covered = True
+                        break
                 # 작성기의 별도 실행 스레드도 이 호출의 문맥만 복사한다.
                 token = related_questions.set(related if name == "draft_answer" else ())
                 try:
@@ -70,6 +154,12 @@ def run_worker(ports, incident, assignments, inputs, model):
                 if model is None:
                     break
             history.append({"tool": name, "args": args, "result": value})
+        if covered:
+            # 다른 업무가 사이에 있으면 원문 구간을 합치지 않고 이미 처리한 배정만 닫는다.
+            yield RoleResult(item)
+            continue
+        if slot_day and (box.result.cards or box.result.needs_info or any(h.code == "H2" for h in box.result.holds)):
+            offered.setdefault(slot_day, []).append(preferences[item])
         if box.result == RoleResult(item):
             box.result = RoleResult(item, reports=(Report("담당 결과 미완료"),))
         yield box.result
