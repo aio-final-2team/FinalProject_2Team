@@ -59,6 +59,16 @@ class CalendarEvent(NamedTuple):
     rows: list[dict]
 
 
+def compare_calendar(rows, key, today):
+    result = compare_dates(rows, key, today)
+    dates = sorted({f["date"] for f in result["facts"]})
+    # 서로 대응하는 일정과 통신문은 날짜 간격과 관계없이 사람에게 확인한다.
+    if (dates and any(r.get("date_disagreement") for r in rows)
+            and not any(c["kind"] == "date" for c in result["conflicts"])):
+        result["conflicts"].append(dict(kind="date", dates=dates, ids=[f["id"] for f in result["facts"]]))
+    return result
+
+
 def event_inputs(conn: Connection, incident: Incident, claim: Claim, event_key: str | CalendarEvent, *,
                  confirmed_by: UUID | None = None) -> dict:
     """문서 배정은 같은 반에서 일괄 조회한 행사별 근거를 쓰고, 원장 확인은 원문을 다시 읽는다."""
@@ -76,18 +86,22 @@ def event_inputs(conn: Connection, incident: Incident, claim: Claim, event_key: 
         raise ValueError("유효한 행사 점검 선점이 필요해요")
     key = params["key"]
     pending = _open(conn, params)
+    retry = False
     if pending and confirmed_by is None:
         # 최초 보고 도중 중단된 분류는 항목에 연결되기 전까지 같은 정정을 이어서 처리한다.
         owner = store.get_dispatch(conn, org, pending["dispatch_id"])
         retry = (owner["seq"] is None and owner["incident_id"] == incident.incident_id
                  and pending["source_version"] == incident.input_version)
-        return dict(event_key=key, facts=pending["facts"], conflicts=pending["conflicts"],
-                    correction_pending=not retry)
+        if not calendar:
+            return dict(event_key=key, facts=pending["facts"], conflicts=pending["conflicts"],
+                        correction_pending=not retry)
     if not pending and (prior := _saved(conn, params, dispatch_id)):
         return dict(event_key=key, facts=prior["facts"], conflicts=prior["conflicts"], correction_pending=False)
     rows = calendar.rows if calendar and confirmed_by is None else ports.calendar(conn, org, scope, "event_check", key)
     # shortcut: 공용 날짜 대조 함수가 분리될 때까지 시험판의 순수 함수만 사용한다.
-    result = compare_dates(rows, key, scope.today)
+    result = compare_calendar(rows, key, scope.today)
+    if pending and confirmed_by is None and not result["conflicts"]:
+        result["conflicts"] = pending["conflicts"]
     refs = {r["id"] for r in rows if r["document_id"] == incident.source_id}
     evidence = [*result["facts"], *result["conflicts"]]
     if not evidence or (incident.source_kind == "event_check" and not any(f.get("id") in refs for f in evidence)):
@@ -107,7 +121,7 @@ def event_inputs(conn: Connection, incident: Incident, claim: Claim, event_key: 
     if not pending:
         # 원장 확인으로 닫는 행과 새 판의 근거도 한 트랜잭션으로 남긴다.
         _insert(conn, params, dispatch_id, **result)
-    return dict(event_key=key, **result, correction_pending=pending is not None)
+    return dict(event_key=key, **result, correction_pending=pending is not None and not retry)
 
 
 def review_payload(key, data):

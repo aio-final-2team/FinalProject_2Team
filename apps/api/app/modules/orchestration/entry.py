@@ -442,12 +442,11 @@ def run_dispatch(dispatch_id, *, handoff=False):
 def _run_events(conn, event, claim, row):
     """행사명·날짜 순으로 점검과 후속 정정 자리를 한 쌍씩 둔다. 두 담당 모두 외부 호출이 없다."""
     from app.modules.consultations import event_checks
-    from app.modules.documents import ingest, ports
+    from app.modules.documents import ingest
     from app.modules.notifications.notifications import enqueue
 
     org, scope = event.org_id, event.scope
-    chunks = ports._chunks(conn, org, scope, ["notice", "schedule"])
-    calendar = [CalendarEvent(k, v) for k, v in ingest.event_calendar(chunks, event.source_id, scope.today).items()]
+    calendar = [CalendarEvent(k, v) for k, v in ingest.event_check_calendar(conn, org, scope, event.source_id).items()]
     owners = replace(owner_ports(), transaction=lambda: nullcontext(conn))
     items = tuple(WorkItem(2 * i + 1, "event_check") for i in range(len(calendar))) if row["seq"] is None else (_item(row),)
     keys = store.register_items(conn, org, claim, items) if row["seq"] is None else [claim.dispatch_id]
@@ -476,6 +475,12 @@ def _run_events(conn, event, claim, row):
                 draft = CardDraft("director_report", "event_check", review_payload(name, data))
                 result = replace(result, cards=(draft,))
         result, = owners.final_check(event, (result,))
+        if item.work_type == "event_check" and any(h.code == "H1" for h in result.holds):
+            if teacher := commands.homeroom_teacher(conn, row, lock=True):
+                notice = record(conn, dict(org_id=org, id=None), "checked", dispatch_id=str(key), trace_id=event.trace_id)
+                enqueue(conn, notice, None, teacher, "needs_info",
+                        f"{review_payload(name, data)['summary']} 확인해 주세요. 문서 {event.source_id}",
+                        dedupe_key=f"event_check:{event.incident_id}:{teacher}:{item.seq}")
         if any(r.needed == "correction" for r in result.reports):
             follow = WorkItem(item.seq + 1, "correction")
             follow_id, = store.register_items(conn, org, current, (follow,))

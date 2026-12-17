@@ -210,7 +210,7 @@ def _event_lines(row, today):
         yield section, None, None, ""
 
 
-def event_calendar(rows, source_id, today):
+def event_calendar(rows, source_id, today, registered_conflicts=()):
     """반별 원문을 행사명으로 모으고 반복 행사는 달력에서 서로 가장 가까운 날짜끼리만 대조한다."""
     from collections import defaultdict
     from app.core.calendar import clashing
@@ -238,18 +238,50 @@ def event_calendar(rows, source_id, today):
     for key in sorted(targets):
         groups = calendar.get(key, {})
         dates = {day: set(docs) for day, docs in groups.items() if day}
-        occasions = sorted({tuple(clashing(dates, day) or [day]) for day in dates})
+        registered = {c["value"].split("~")[0] for c in registered_conflicts if c["kind"] == "date" and c["label"] == key}
+
+        def paired(day):
+            if nearby := clashing(dates, day):
+                return nearby
+            candidates = {d for d in dates if dates[d].isdisjoint(dates[day])}
+            gap = min((abs((d - day).days) for d in candidates), default=0)
+            nearest = {d for d in candidates if abs((d - day).days) == gap
+                       and all(gap <= abs((d - other).days) for other in dates if dates[d].isdisjoint(dates[other]))}
+            return sorted(nearest | {day})
+
+        occasions = sorted({tuple(paired(day)) for day in dates})
         for day in sorted(targets[key], key=str):
-            paired = (clashing(dates, day) or [day]) if day else []
-            number = occasions.index(tuple(paired)) + 1 if paired else len(occasions) + 1
+            selected_days = paired(day) if day else []
+            number = occasions.index(tuple(selected_days)) + 1 if selected_days else len(occasions) + 1
             title = f"{key} · {number}회" if max(len(occasions), len(targets[key])) > 1 else key
             if len(title) > MAX_QUERY:
                 result[""] = []
                 continue
-            selected = [*paired, None]
-            result[title] = [dict(r, content=f"{r['content']} {title}") for d in selected
+            selected = [*selected_days, None]
+            result[title] = [dict(r, content=f"{r['content']} {title}", date_disagreement=len(selected_days) > 1 or str(day) in registered)
+                             for d in selected
                              for variants in groups.get(d, {}).values() for r in variants.values()]
     return result or {"": []}
+
+
+def event_check_calendar(conn, org, target, source_id):
+    """사용 중 자료와 이번 등록 문서만 대조한다. 대기 원문은 일반 검색에 공개하지 않는다."""
+    from . import ports
+
+    rows = list(ports._chunks(conn, org, target, ["notice", "schedule"]))
+    source = _row(conn, org, source_id)
+    if (source and target.guardian_id is None and source["status"] == "conflict_pending"
+            and source["ingest_status"] == "succeeded" and source["doc_type"] in ("notice", "schedule")
+            and (not source["classroom_ids"] or target.classroom_id in source["classroom_ids"])
+            and (not source["effective_to"] or source["effective_to"] >= target.today)):
+        rows.extend(conn.execute(text("""
+            SELECT document_id,id AS chunk_id,location,content FROM document_chunks
+            WHERE org_id=:org AND document_id=:id ORDER BY chunk_index
+        """), dict(org=org, id=source_id)).mappings())
+        rows = [dict(r, source=source["doc_type"], document_title=source["title"],
+                     effective_from=source["effective_from"]) if r["document_id"] == source_id else r for r in rows]
+    registered = (source["job_check"] or {}).get("conflicts", []) if source else []
+    return event_calendar(rows, source_id, target.today, registered)
 
 
 def _enqueue_checks(connection, row, version):
@@ -298,7 +330,7 @@ def run_ingest(document_id, data: bytes, replaces):
                 {"document_id": str(document_id), "chunk_count": len(parsed.chunks), "conflicts": conflicts,
                  "suspicious_chunk_indexes": suspicious_indexes},
                 ensure_ascii=False)})
-            if status == "active" and config.settings.agent_design == "a" and row["doc_type"] in ("notice", "schedule"):
+            if config.settings.agent_design == "a" and row["doc_type"] in ("notice", "schedule"):
                 _enqueue_checks(connection, row, version)
     except Exception as error:  # noqa: BLE001 - 어떤 실패든 화면에 failed로 보이게 한다
         message = str(error) if isinstance(error, DocumentFormatError) else "자료를 읽지 못했어요."

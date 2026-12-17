@@ -92,12 +92,13 @@ def upload(user, filename, data, doc_type, visibility, classroom_ids, effective_
                        ingest_status="failed" if failed else "succeeded")
         store.state().documents[doc.id] = doc
         store.state().document_classrooms[doc.id] = classroom_ids
-        if old and not failed:          # 새 판 적재가 실패하면 옛 판을 그대로 쓴다
+        check_events = config.settings.agent_design == "a" and doc_type in ("schedule", "notice")
+        if old and not failed and not check_events:  # A의 새 판은 날짜 충돌까지 확인한 뒤 옛 판을 바꾼다
             old.status = "superseded"
         if failed:
             store.add_event(None, "tool_failed", org_id=user.org_id, document_id=doc.id,
                             code="UPSTREAM_UNAVAILABLE", message=message)
-        elif config.settings.agent_design == "a" and doc_type in ("schedule", "notice"):
+        elif check_events:
             for part in split_chunks(content):
                 chunk = Chunk(store.state().next_int(), doc.org_id, doc.id, part.index, part.location, part.content)
                 store.state().chunks[chunk.id] = chunk
@@ -110,30 +111,48 @@ def upload(user, filename, data, doc_type, visibility, classroom_ids, effective_
 def _check_events(doc, rooms):
     from app.mock import agent_reviews, notifications
     from app.modules.consultations import event_checks
-    from app.modules.documents.ingest import event_calendar
+    from app.modules.documents.ingest import _meta, event_calendar
+    from app.modules.documents.parsing import Chunk as ParsedChunk, ParsedDocument
+    from app.modules.documents.conflicts import find_conflicts
 
     state, today, org = store.state(), store.now().date(), doc.org_id
+
+    def parsed(other):
+        meta = _meta(dict(vars(other), is_virtual=True, classroom_ids=state.document_classrooms.get(other.id, [])))
+        return ParsedDocument(meta, "", other.content_sha256, tuple(
+            ParsedChunk(c.chunk_index, c.location, c.content) for c in chunks(other)))
+
+    conflicts = [c.to_dict() for c in find_conflicts(parsed(doc), [parsed(d) for d in state.documents.values()
+                 if d.org_id == org and d.id not in (doc.id, doc.supersedes_id)
+                 and d.status == "active" and d.ingest_status == "succeeded"])]
+    if conflicts:
+        doc.status, doc.supersedes_id = "conflict_pending", None
+    elif doc.supersedes_id:
+        state.documents[doc.supersedes_id].status = "superseded"
+    store.add_event(None, "checked", org_id=org, document_id=doc.id, conflicts=conflicts)
     for room in set(rooms) or {c.id for c in state.classrooms.values() if c.org_id == org}:
         rows = []
         for other in state.documents.values():
             scope = state.document_classrooms.get(other.id)
-            if (other.org_id != org or other.status != "active" or other.ingest_status != "succeeded"
+            if (other.org_id != org or (other.status != "active" and other.id != doc.id) or other.ingest_status != "succeeded"
                     or other.doc_type not in ("schedule", "notice") or (scope and room not in scope)
                     or (other.effective_to and other.effective_to < today)):
                 continue
             rows.extend(dict(document_id=other.id, source=other.doc_type, document_title=other.title,
                              chunk_id=c.id, location=c.location, effective_from=other.effective_from,
                              content=c.content) for c in chunks(other))
-        for key, sources in event_calendar(rows, doc.id, today).items():
-            data = event_checks.compare_dates(sources, key, today) if any(s["document_id"] == doc.id for s in sources) else {}
+        for seq, (key, sources) in enumerate(event_calendar(rows, doc.id, today, conflicts).items(), 1):
+            data = event_checks.compare_calendar(sources, key, today) if any(s["document_id"] == doc.id for s in sources) else {}
             payload = event_checks.review_payload(key, data)
             holds = {"H3": payload} if not data else {"H1": payload} if data["conflicts"] else {}
             agent_reviews.add(org, room, store.director_of(org), "director_report", "event_check", "event_check",
                               "event_check", doc.id, payload, holds)
-            if not data and (teacher := store.homeroom_teacher(room)):
+            if (not data or data["conflicts"]) and (teacher := store.homeroom_teacher(room)):
                 event = store.add_event(None, "checked", org_id=org, document_id=doc.id)
-                notifications.create(event, teacher, "needs_info", f"행사 날짜를 확인해 주세요. 문서 {doc.id}",
-                                     dedupe_key=f"event_check:{doc.id}:{room}:{teacher}")
+                message = payload["summary"] if data else "행사 날짜를"
+                suffix = f":{seq}" if data else ""
+                notifications.create(event, teacher, "needs_info", f"{message} 확인해 주세요. 문서 {doc.id}",
+                                     dedupe_key=f"event_check:{doc.id}:{room}:{teacher}{suffix}")
 
 
 def view(doc, *, include_chunks=False):
@@ -142,7 +161,9 @@ def view(doc, *, include_chunks=False):
     item = {"id": doc.id, "title": doc.title, "doc_type": doc.doc_type, "visibility": doc.visibility,
             "classroom_ids": store.state().document_classrooms.get(doc.id, []), "status": doc.status,
             "effective_from": doc.effective_from, "effective_to": doc.effective_to,
-            "ingest_status": doc.ingest_status, "supersedes_id": doc.supersedes_id, "conflicts": [],
+            "ingest_status": doc.ingest_status, "supersedes_id": doc.supersedes_id,
+            "conflicts": next((e.detail["conflicts"] for e in reversed(store.state().events)
+                               if e.detail.get("document_id") == doc.id and "conflicts" in e.detail), []),
             "chunk_count": len(chunks(doc)),
             "error": {k: error[k] for k in ("code", "message")} if error and doc.ingest_status == "failed" else None}
     if include_chunks:
