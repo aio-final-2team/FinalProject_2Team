@@ -92,6 +92,12 @@ def notify_event(connection, event, req, card):
         else:
             return
         if not recipients:
+            # A 안내에는 회신 카드가 없다. 다음 글의 카드가 정해질 때까지 원장 대체 알림을 미룬다.
+            if req["status"] == "awaiting_review" and req.get("intent") == "notice":
+                from app.modules.orchestration import store
+
+                if store.started_design(connection, "request", req["id"]) == "a":
+                    return
             director = connection.scalar(text(
                 "SELECT id FROM users WHERE org_id=:org AND role='director' AND is_active ORDER BY id LIMIT 1"),
                 {"org": req["org_id"]})
