@@ -404,7 +404,7 @@ def run_daily_note_drafts(input_id):
                 outcome["recovery_status"] = "handed_off"
             batch_event(connection, input_id, "drafted", "agent", retry_count=retry_count,
                         trigger=trigger, queue_wait_ms=queue_wait_ms, detection_ms=round((monotonic()-started)*1000),
-                        peak_active_writers=payload.peak, **counts, **outcome)
+                        **({} if payload.peak is None else {"peak_active_writers": payload.peak}), **counts, **outcome)
     except Superseded:
         return
     except Exception as error:

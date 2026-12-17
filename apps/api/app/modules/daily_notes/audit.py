@@ -211,5 +211,5 @@ def suggest(user, classroom_id, body, photos, records, names):
         result, provider = note_activities.suggest(body, photos, records, names)
     if not _uses_photo_model(provider):
         return result, provider, {}
-    # shortcut: 직접 작성은 웹의 선택 신호를 받기 전까지 미관측으로 둔다.
-    return result, provider, dict(elapsed_ms=round((monotonic() - start) * 1000), manual_switch=None)
+    # shortcut: 직접 작성(manual_switch)은 웹의 선택 신호를 받기 전까지 미관측이라 키를 넣지 않는다.
+    return result, provider, dict(elapsed_ms=round((monotonic() - start) * 1000))

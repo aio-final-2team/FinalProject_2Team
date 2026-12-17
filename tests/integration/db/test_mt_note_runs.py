@@ -120,7 +120,7 @@ def test_activity_context(level, seeded_db, monkeypatch, sdk, tmp_path):
         detail = conn.scalar(text("SELECT detail FROM events WHERE action='note_activities_suggested'"))
     assert INPUT not in str(detail) and OUTPUT not in str(detail)
     assert detail["photo_count"] == 1 and detail["trace_id"] == row.trace_id
-    assert detail["elapsed_ms"] >= row.latency_ms and detail["manual_switch"] is None
+    assert detail["elapsed_ms"] >= row.latency_ms and "manual_switch" not in detail
 
 
 def test_malformed_check_and_link_failure_keep_the_note(db_client, teacher, seeded_db, monkeypatch, sdk, caplog):
