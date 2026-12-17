@@ -1,4 +1,4 @@
-"""[TEST] 모의 상담에서도 범위 밖 지목은 원장 검토로만 넘긴다."""
+"""[TEST] 모의 상담에서도 범위 밖 지목은 안내한 뒤 후보 없이 원장 검토로 넘긴다."""
 
 import json
 from dataclasses import replace
@@ -8,14 +8,16 @@ from tests.integration.api.helpers import BASE
 from tests.integration.api.test_requests import _create
 
 
-def test_other_teacher_consultation_only_reports_h7(client, parent, teacher, director, monkeypatch):
+def test_other_teacher_consultation_reports_h7_and_sends_notice(client, parent, teacher, director, monkeypatch):
     monkeypatch.setattr(config, "settings", replace(config.settings, agent_design="a"))
     body = "[TEST] 옆 반 선생님과 상담하고 싶어요."
     request = _create(client, parent, type="consultation", body=body).json()["request"]
     assert request["status"] == "received"
     rid = request["id"]
     data = client.get(f"{BASE}/requests/{rid}", headers=parent).json()
-    assert [(m["sender_type"], m["body"]) for m in data["messages"]] == [("user", body)]
+    original, reply = data["messages"]
+    assert (original["sender_type"], original["body"]) == ("user", body)
+    assert reply["sender_type"] == "agent" and reply["body"].strip() and "[TEST]" not in reply["body"]
     reports = client.get(BASE + "/staff/reviews", headers=director).json()["items"]
     report, = [r for r in reports if r["target"]["source_id"] == rid]
     assert report["kind"] == "director_report" and report["reason"].startswith("H7")

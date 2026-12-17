@@ -205,15 +205,17 @@ def test_concurrent_followup_once(client, teacher, director, mode):
 
 
 @pytest.mark.parametrize("mode", ["mock"], indirect=True)
-def test_mock_notice_never_sends(client, director, mode, monkeypatch):
-    # A로 시작한 요청만 자동 안내 없이 검토함으로 간다(legacy는 develop 동작 그대로).
+def test_mock_scope_notice_only_once_and_plain_notice_never_sends(client, director, mode, monkeypatch):
+    # A의 권한 밖 안내는 즉시 한 번만 남고 원장 확인으로 다시 보내지 않는다.
     monkeypatch.setattr(config, "settings", replace(config.settings, agent_design="a"))
     args = dict(type="inquiry", child_id=seed.CHILD, previous_request_id=None, trace_id="[TEST]")
     parent = store.get_user(seed.PARENT)
     req, _ = store.create_request(parent, body="[TEST] 원비 결제해 주세요.", client_request_id=str(uuid4()), **args)
+    original, reply = store.messages_of(req.id)
+    assert reply.sender_type == "agent" and reply.body.strip() and "[TEST]" not in reply.body
     item, = client.get(URL, headers=director).json()["items"]
     assert "H7" in item["reason"] and decide(client, director, item["id"]).status_code == 200
-    assert req.status == "awaiting_review" and len(store.messages_of(req.id)) == 1
+    assert req.status == "awaiting_review" and store.messages_of(req.id) == [original, reply]
     assert not any(e.action == "out_of_scope_answered" for e in store.events_of(req.id))
     monkeypatch.setattr(store, "_mock_proposal", lambda req: {"intent": "notice"})
     plain, _ = store.create_request(parent, body="[TEST] 단순 전달", client_request_id=str(uuid4()), **args)

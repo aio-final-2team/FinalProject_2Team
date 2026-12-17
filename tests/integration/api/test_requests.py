@@ -406,7 +406,7 @@ def test_out_of_scope_inquiry_sends_fixed_agent_notice_without_cards(
 
 @pytest.mark.parametrize("request_backend", ["mock"], indirect=True)
 @pytest.mark.parametrize("body", [body for _, body, _ in SCOPE_CASES])
-def test_a_mock_out_of_scope_inquiry_waits_for_review_without_sending(
+def test_a_mock_out_of_scope_inquiry_sends_notice_and_waits_for_review(
     client, parent, teacher, director, request_backend, monkeypatch, body
 ):
     monkeypatch.setattr(config, "settings", replace(config.settings, agent_design="a"))
@@ -417,8 +417,10 @@ def test_a_mock_out_of_scope_inquiry_waits_for_review_without_sending(
     path = f"/api/v1/requests/{rid}"
     data = client.get(path, headers=parent).json()
     assert data["request"]["status"] == "awaiting_review"
-    assert [(m["sender_type"], m["sender_role"], m["body"]) for m in data["messages"]] == [
-        ("user", "parent", "[TEST] " + body)]
+    original, reply = data["messages"]
+    assert (original["sender_type"], original["sender_role"], original["body"]) == ("user", "parent", "[TEST] " + body)
+    assert (reply["sender_type"], reply["sender_role"]) == ("agent", None)
+    assert reply["body"].strip() and body not in reply["body"] and "[TEST]" not in reply["body"]
     assert client.get(path, headers=teacher).json()["messages"] == data["messages"]
     assert not audit(request_backend, rid, "out_of_scope_answered")
     assert client.get("/api/v1/requests?answered_by=agent", headers=teacher).json()["total"] == 0
@@ -450,7 +452,7 @@ def test_mock_uses_design_at_intake_after_switch(monkeypatch, design, next_desig
     monkeypatch.setattr(config, "settings", replace(config.settings, agent_design=next_design))
     store._run_mock_ai(req, None)
     assert req.status == ("awaiting_review" if design == "a" else "sent_or_booked")
-    assert [m.sender_type for m in store.messages_of(req.id)] == (["user"] if design == "a" else ["user", "agent"])
+    assert [m.sender_type for m in store.messages_of(req.id)] == ["user", "agent"]
 
     monkeypatch.setattr(store, "_mock_proposal", lambda _: {"intent": "notice"})
     plain, _ = store.create_request(store.get_user(seed.PARENT), client_request_id=str(uuid4()),
