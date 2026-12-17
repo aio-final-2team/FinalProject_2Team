@@ -16,9 +16,15 @@ const MAX = 2000;
 
 // shortcut: 확인 결과가 별도 필드로 오면 그 값을 쓴다. 지금은 staff_ask.UNCHECKED_NOTE 끝 문단만 화면 용어로 옮긴다.
 const UNCHECKED_NOTE = "\n\n(검사 AI가 확인을 마치지 못한 답이에요. 아래 자료와 같이 봐 주세요.)";
-const answerText = (answer: string) => answer.endsWith(UNCHECKED_NOTE)
-  ? answer.slice(0, -UNCHECKED_NOTE.length) + UNCHECKED_NOTE.replace("검사 AI", AGENT.checker)
-  : answer;
+const comparableNotice = (text: string) => text.replaceAll(".", "").trimEnd();
+const answerText = (answer: string) => {
+  const start = answer.trimEnd().lastIndexOf("\n\n");
+  if (start < 0) return answer;
+  const notice = answer.slice(start);
+  return comparableNotice(notice) === comparableNotice(UNCHECKED_NOTE)
+    ? answer.slice(0, start) + notice.replace("검사 AI", AGENT.checker)
+    : answer;
+};
 
 const STORE = (uid?: string) => `yuchion.ask.${uid ?? "-"}`;
 /** 시험해서 답이 나온 질문만 예시로 둔다. 날짜나 자료 이름이 들어 있어야 찾기 쉽다 */

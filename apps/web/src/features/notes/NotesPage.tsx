@@ -424,10 +424,10 @@ function Progress({ jobId, onDone }: { jobId: string; onDone: () => void }) {
           </div>
           <ol className="mt-2">
             {([
-              [AGENT.note, `${AGENT.note}가 써요`, (activityCount ? `확정한 활동 ${activityCount}개와 관찰 기록으로 아이마다 써요.` : "확정한 활동과 관찰 기록으로 아이마다 써요."), "ai"],
+              ["알림장", `${AGENT.note}가 써요`, (activityCount ? `확정한 활동 ${activityCount}개와 관찰 기록으로 아이마다 써요.` : "확정한 활동과 관찰 기록으로 아이마다 써요."), "ai"],
               /* 12/08: 서버 초안 작성(runner)이 선생님이 확정한 말투 기억(최대 8개)을 함께 넘긴다 */
-              [AGENT.memory, `${AGENT.memory}가 말투를 알려 줘요`, "선생님이 확정해 둔 말투가 있으면 작성에 참고해요.", "ai"],
-              [AGENT.checker, `${AGENT.checker}가 대조해요`, "메모에 없는 말 · 다른 아이 이름 · 빠진 요청을 찾아요.", "ai"],
+              ["기억", `${AGENT.memory}가 말투를 알려 줘요`, "선생님이 확정해 둔 말투가 있으면 작성에 참고해요.", "ai"],
+              ["체크", `${AGENT.checker}가 대조해요`, "메모에 없는 말 · 다른 아이 이름 · 빠진 요청을 찾아요.", "ai"],
               ["나", "남은 것만 선생님께", "완료되면 확인이 필요한 아이부터 살펴보고 보내요.", "me"],
             ] as const).map(([tag, title, text, who], i) => (
               <li key={tag} className="relative grid grid-cols-[40px_1fr] gap-3 py-3">
@@ -679,7 +679,7 @@ function Review({ notes }: { notes: DailyNote[] }) {
         /* 12/08 성주·시안 31: 초안 준비 결과 = 한 문장 + 칸 3개(검사 통과 · 먼저 확인 · 반 활동만, 합이 전체) */
         <section className="mt-4 rounded-[22px] bg-card p-4 shadow-card">
           <h3 className="font-display text-[18px] font-bold">초안 준비 결과</h3>
-          <p className="mt-1 text-footnote text-ink2 text-pretty">{AGENT.note}가 아이 {aiWritten}명의 기록을 반영했어요. {AGENT.checker}가 {c.needs_check ? "확인할 문장을 찾았어요." : "검사를 마쳤어요."}</p>
+          <p className="mt-1 text-footnote text-ink2 text-pretty">{AGENT.note}가 아이 {aiWritten}명의 기록을 반영했어요. {AGENT.checker}가 {c.needs_check ? "확인할 문장을 찾았어요." : "확인을 마쳤어요."}</p>
           <ul className="mt-3 grid grid-cols-3 gap-1.5 text-center">
             {([["검사 통과", checked], ["먼저 확인", c.needs_check], ["반 활동만", noRecord]] as const).map(([label, v]) => (
               <li key={label} className="rounded-md bg-g px-1 py-2.5">

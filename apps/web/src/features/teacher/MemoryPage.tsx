@@ -22,7 +22,7 @@ const BACK: Record<Role, { to: string; label: string }> = {
   director: { to: "/director/overview", label: "현황" },
 };
 const SUB: Record<Role, string> = {
-  parent: "에이전트는 확인하신 내용만 참고해요. 언제든 지울 수 있어요",
+  parent: "유치온은 확인하신 내용만 참고해요. 언제든 지울 수 있어요",
   teacher: `${AGENT.memory}가 내 결정에서 배운 내용이에요. 아이 이름은 가려서 저장돼요`,
   director: `${AGENT.memory}가 내 결정에서 배운 내용이에요. 아이 이름은 가려서 저장돼요`,
 };
@@ -147,7 +147,7 @@ export function MemoryPage({ role = "teacher" }: { role?: Role }) {
         </QueryState>
       )}
       <Sheet open={!!target} onClose={() => setTarget(null)} title="이 기억을 지울까요?">
-        <p className="text-footnote text-ink2">지우면 에이전트가 더 이상 이 내용을 참고하지 않아요.</p>
+        <p className="text-footnote text-ink2">지우면 유치온이 더 이상 이 내용을 참고하지 않아요.</p>
         {target && <p className="rounded-md bg-g p-3 text-callout">{target.content}</p>}
         <Button variant="danger" loading={del.isPending} onClick={remove}>지우기</Button>
         <Button variant="plain" size="sm" onClick={() => setTarget(null)}>취소</Button>

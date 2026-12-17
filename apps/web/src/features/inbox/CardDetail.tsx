@@ -27,6 +27,12 @@ const WARNING: Record<string, string> = {
   notify_failed: "이 카드의 알림 가운데 보내지 못한 것이 있어요. 받아야 할 분께 직접 알려 주세요",
 };
 
+/** 서버 카드 종류의 작성 담당. 보고처럼 담당을 특정할 수 없는 종류는 이름을 붙이지 않는다. */
+const DRAFT_AGENT = new Map([
+  ["reply_draft", AGENT.reply], ["consult_slots", AGENT.schedule],
+  ["needs_info", AGENT.schedule], ["daily_note", AGENT.note],
+]);
+
 type SheetKind = null | "send" | "reject" | "reject_time" | "hold" | "complete" | "confirm_slot" | "note" | "reclassify";
 
 const Section = ({ title, children }: { title: string; children: ReactNode }) => (
@@ -99,6 +105,10 @@ export function CardDetail({ id, role, backTo }: { id: string; role: Exclude<Rol
 
   if (isLoading) return <SkeletonRows n={4} />;
   if (isError || !c) return <StateView kind="error" audience="staff" title="카드를 불러오지 못했어요" action={{ label: "다시 시도", run: () => refetch() }} />;
+
+  // 상담 needs_info는 서버 public_kind에서 reply_draft로 바뀌므로 기존 요청 유형도 함께 본다.
+  const draftAgent = c.type === "consult" && c.kind === "reply_draft" ? AGENT.schedule : DRAFT_AGENT.get(c.kind ?? "");
+  const draftLabel = draftAgent ? `${draftAgent} 초안` : "초안";
 
   const open = (k: SheetKind) => {
     key.current = newKey();
@@ -318,20 +328,20 @@ export function CardDetail({ id, role, backTo }: { id: string; role: Exclude<Rol
       )}
 
       {c.risk === "normal" && !!c.draft && (
-        <Section title={c.status === "awaiting_review" || c.status === "escalated" ? `${AGENT.reply} 초안, 고칠 수 있어요` : "보낸 답"}>
+        <Section title={c.status === "awaiting_review" || c.status === "escalated" ? "초안, 고칠 수 있어요" : "보낸 답"}>
           <div className="grid gap-1.5 rounded-2xl bg-tint px-4 py-3">
             <span className="inline-flex items-center gap-1 text-cap font-bold text-accent-ink">
               <Icon name="ai" className="size-3.5" />
-              {AGENT.reply} 초안
+              {draftLabel}
             </span>
             {newer && isOpen && !director && (
               <p className="flex items-center justify-between gap-2 rounded-lg bg-card px-2.5 py-1.5 text-footnote">
-                {AGENT.reply}가 새 초안을 썼어요
+                {draftAgent ? `${draftAgent}가 새 초안을 썼어요` : "새 초안이 도착했어요"}
                 <button type="button" onClick={() => { setDraft(c.draft ?? ""); base.current = c.draft; setNewer(false); }} className="font-semibold text-accent-ink">새 초안으로 바꾸기</button>
               </p>
             )}
             {isOpen && !director && c.status !== "sent_or_booked" ? (
-              <textarea value={draft} onChange={(e) => editDraft(e.target.value)} rows={4} className="w-full resize-y bg-transparent text-[15px] leading-relaxed outline-none" aria-label={`${AGENT.reply} 초안 고치기`} />
+              <textarea value={draft} onChange={(e) => editDraft(e.target.value)} rows={4} className="w-full resize-y bg-transparent text-[15px] leading-relaxed outline-none" aria-label={`${draftLabel} 고치기`} />
             ) : (
               <p className="text-[15px] leading-relaxed">{c.draft}</p>
             )}

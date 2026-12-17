@@ -89,7 +89,7 @@ export function StaffLayout({ role }: { role: Exclude<Role, "parent"> }) {
       </main>
 
       <MeSheet open={me} onClose={() => setMe(false)} />
-      <TabBar center={role === "teacher" ? { to: `${base}/ask`, label: "질문하기", mascot: true } : undefined} className="max-w-none lg:hidden" items={items.map((it) => ({ to: it.to, icon: it.icon, label: it.label, count: it.count, also: it.also }))} extra={{ icon: "profile", label: "내 정보", onClick: () => setMe(true) }} />
+      <TabBar center={role === "teacher" ? { to: `${base}/ask`, label: ASK_TITLE, mascot: true } : undefined} className="max-w-none lg:hidden" items={items.map((it) => ({ to: it.to, icon: it.icon, label: it.label, count: it.count, also: it.also }))} extra={{ icon: "profile", label: "내 정보", onClick: () => setMe(true) }} />
     </div>
   );
 }

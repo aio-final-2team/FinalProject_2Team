@@ -54,7 +54,7 @@ export function ChildAlbum({ embedded = false }: { embedded?: boolean }) {
 
   const total = album.data?.length ?? 0;
   const name = kid?.display_name ?? "아이";
-  const soon = (what: string) => toast({ kind: "ok", title: `${what} 준비 중이에요`, sub: `${AGENT.photo}가 연결되면 열려요` });
+  const soon = (what: string) => toast({ kind: "ok", title: `${what} 준비 중이에요`, sub: `${AGENT.photo}가 준비되면 열려요` });
 
   const actions = (<>
           <button type="button" aria-label="공유" onClick={() => soon("공유는")} className="grid size-11 place-items-center rounded-full text-ink active:scale-95">
@@ -116,9 +116,9 @@ export function ChildAlbum({ embedded = false }: { embedded?: boolean }) {
             ))}
           </dl>
 
-          <section aria-label={`${AGENT.photo} 확인`} className="mt-4 rounded-lg border-[1.5px] border-dashed border-line bg-card p-3">
+          <section aria-label="사진 속 아이 확인" className="mt-4 rounded-lg border-[1.5px] border-dashed border-line bg-card p-3">
             <p className="flex items-center gap-2 text-callout font-semibold"><Icon name="ai" className="size-5 text-accent" />이 아이, {nameI(name)} 맞나요?<span className="ml-auto rounded-full bg-fill px-2 py-0.5 text-caption font-semibold text-ink2">준비 중</span></p>
-            <p className="mt-1 text-footnote text-ink2">{AGENT.photo}가 연결되면 아이를 알아보기 어려운 사진은 여기서 물어봐요.</p>
+            <p className="mt-1 text-footnote text-ink2">{AGENT.photo}가 준비되면 아이를 알아보기 어려운 사진은 여기서 물어봐요.</p>
             <div className="mt-2 grid grid-cols-2 gap-2">
               <button type="button" disabled className="h-10 rounded-md bg-fill text-footnote font-semibold text-ink2 opacity-60">맞아요</button>
               <button type="button" disabled className="h-10 rounded-md bg-fill text-footnote font-semibold text-ink2 opacity-60">아니에요</button>
