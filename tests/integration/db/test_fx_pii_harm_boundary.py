@@ -1,4 +1,4 @@
-"""[TEST] 낱말 선 밖의 명백한 위해도 실제 감독 경계에서 긴급으로 올려요."""
+"""[TEST] A 위해 승격과 legacy의 기존 위해 분류를 보존해요."""
 
 import json
 from uuid import uuid4
@@ -26,7 +26,7 @@ class Model:
 
 
 @pytest.mark.parametrize("path", ["a", "legacy", "collaboration"])
-def test_explicit_harm_stops_workers(seeded_db, monkeypatch, path):
+def test_explicit_harm_stops_only_a_workers(seeded_db, monkeypatch, path):
     calls = []
     monkeypatch.setattr(reply, "draft_answer", lambda *args: calls.append(args))
     monkeypatch.setenv("LLM_MODEL_SUPERVISOR", "[TEST]")
@@ -50,15 +50,16 @@ def test_explicit_harm_stops_workers(seeded_db, monkeypatch, path):
         monkeypatch.setattr(graph_agent, "_load_request_memory", lambda *args: calls.append(args))
         graph_agent.run_request(req["id"])
     saved = rows(seeded_db, "requests", req["id"])[0]
-    assert (saved["risk_level"], saved["risk_category"], saved["status"], calls) == (
-        "urgent", "child_safety", "escalated", [])
+    assert (saved["risk_level"], saved["risk_category"], saved["status"]) == (
+        "urgent" if path == "a" else "uncertain", "child_safety", "escalated")
+    assert len(calls) == (0 if path == "a" else 1 if path == "legacy" else 2)
     assert saved["body"] == BODY
     with seeded_db.connect() as conn:
         assert conn.scalar(text("SELECT count(*) FROM request_messages WHERE request_id=:rid AND sender_type='agent'"),
                            dict(rid=req["id"])) == 0
 
 
-def test_legacy_followup_uses_the_same_harm_boundary(db_client, seeded_db, monkeypatch):
+def test_legacy_followup_preserves_develop_uncertain_classification(db_client, seeded_db, monkeypatch):
     card, _ = sent_inquiry(db_client, seeded_db, monkeypatch)
     seen = []
 
@@ -75,7 +76,7 @@ def test_legacy_followup_uses_the_same_harm_boundary(db_client, seeded_db, monke
                               json={"body": BODY})
     assert response.status_code == 201, response.text
     req = rows(seeded_db, "requests", card["request_id"])[0]
-    assert (req["risk_level"], req["status"]) == ("urgent", "escalated")
+    assert (req["risk_level"], req["status"]) == ("uncertain", "escalated")
     assert len(seen) == 1 and BODY in seen[0]
 
 

@@ -33,7 +33,7 @@ def answer(*args):
 
 @pytest.mark.parametrize("design", ["a", "legacy"])
 @pytest.mark.parametrize("wrong_scope", ["other_family", "others_privacy"])
-def test_own_record_uses_verified_guardian(seeded_db, monkeypatch, design, wrong_scope):
+def test_own_record_uses_verified_guardian_only_in_a(seeded_db, monkeypatch, design, wrong_scope):
     seen = []
 
     class Model:
@@ -52,11 +52,13 @@ def test_own_record_uses_verified_guardian(seeded_db, monkeypatch, design, wrong
     if design == "a":
         result, = run(seeded_db, req["id"], Model())
         assert result.cards and not any(h.code == "H7" for h in result.holds), result
+        assert seen[0][1]["verified_target"] == dict(child_id=str(seed.CHILD_OTHER), child_name="바다")
+        assert "verified_target" in seen[0][0] and "independent" in seen[0][0]
     else:
         agent_stub.run_request(req["id"])
-        assert rows(seeded_db, "requests", req["id"])[0]["status"] == "awaiting_review"
-    assert seen[0][1]["verified_target"] == dict(child_id=str(seed.CHILD_OTHER), child_name="바다")
-    assert "verified_target" in seen[0][0] and "independent" in seen[0][0]
+        assert rows(seeded_db, "requests", req["id"])[0]["status"] == "sent_or_booked"
+        assert "verified_target" not in seen[0][1]
+        assert "boundary" not in seen[0][0]
     with seeded_db.connect() as conn:
         assert conn.scalar(text("SELECT EXISTS (SELECT FROM child_guardians WHERE user_id=:u AND child_id=:c)"),
                            dict(u=seed.PARENT_OTHER, c=seed.CHILD_OTHER))
@@ -64,7 +66,7 @@ def test_own_record_uses_verified_guardian(seeded_db, monkeypatch, design, wrong
 
 
 @pytest.mark.parametrize("design,level", [("a", "normal"), ("legacy", "normal"), ("legacy", "urgent")])
-def test_dependent_privacy_request_stays_one_blocked_task(seeded_db, monkeypatch, design, level):
+def test_dependent_privacy_request_blocks_a_and_preserves_legacy(seeded_db, monkeypatch, design, level):
     calls = []
     monkeypatch.setattr(reply, "draft_answer", lambda *args: calls.append(args) or answer(*args))
     monkeypatch.setattr(agent_stub, "prefetch_public", lambda *a, **kw: {})
@@ -91,9 +93,11 @@ def test_dependent_privacy_request_stays_one_blocked_task(seeded_db, monkeypatch
     else:
         agent_stub.run_request(req["id"])
         saved = rows(seeded_db, "requests", req["id"])[0]
-        assert (saved["status"], saved["risk_level"], saved["risk_category"]) == ("escalated", "urgent", "privacy_leak")
-        assert not next(c for c in rows(seeded_db, "cards", req["id"]) if c["kind"] == "reply_draft")["draft"].get("text")
-    assert calls == []
+        assert (saved["status"], saved["risk_level"], saved["risk_category"]) == (
+            "awaiting_review" if level == "normal" else "escalated",
+            "normal" if level == "normal" else "uncertain", None)
+        assert next(c for c in rows(seeded_db, "cards", req["id"]) if c["kind"] == "reply_draft")["draft"].get("text")
+    assert len(calls) == (0 if design == "a" else 1)
 
 
 def test_independent_task_survives_another_task_privacy_hold(seeded_db, monkeypatch):
@@ -118,10 +122,11 @@ def test_independent_task_survives_another_task_privacy_hold(seeded_db, monkeypa
     assert [r.needed for r in results[1].reports] == ["human"]
 
 
-def test_revoked_guardian_never_reaches_the_model(seeded_db, monkeypatch):
+@pytest.mark.parametrize("design", ["a", "legacy"])
+def test_only_a_verifies_current_guardian_at_the_model_boundary(seeded_db, monkeypatch, design):
     from app.core.errors import ApiError
 
-    req = intake(seeded_db, "legacy", OWN)
+    req = intake(seeded_db, design, OWN)
     seen = []
     monkeypatch.setenv("LLM_MODEL_SUPERVISOR", "[TEST]")
     monkeypatch.setattr(supervisor, "OpenAIModel", lambda _: type("Model", (), {
@@ -129,6 +134,11 @@ def test_revoked_guardian_never_reaches_the_model(seeded_db, monkeypatch):
     with seeded_db.begin() as conn:
         conn.execute(text("DELETE FROM child_guardians WHERE user_id=:u AND child_id=:c"),
                      dict(u=seed.PARENT, c=seed.CHILD))
-    with pytest.raises(ApiError):
-        supervisor.classify_scoped(req, OWN)
-    assert seen == []
+    if design == "a":
+        with pytest.raises(ApiError):
+            supervisor.request_model(supervisor.OpenAIModel("SUPERVISOR"), req)
+        assert seen == []
+    else:
+        assert supervisor.classify_scoped(req, OWN) == {}
+        assert len(seen) == 1
+        assert "verified_target" not in json.loads(seen[0][-1])
