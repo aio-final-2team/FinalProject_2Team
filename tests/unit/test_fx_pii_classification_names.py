@@ -16,8 +16,11 @@ def test_model_quotes_restore_repeated_names_and_leave_invalid_boundaries_untrus
 
     def respond(system, user):
         masked = json.loads(user)
-        assert masked["body"] == original.replace("긴바다", "○○")
-        assert masked["prior_answer"] == dict(id="긴바다", answer="○○에게 알려요")
+        token = masked["body"].removeprefix("[TEST] ").split("에게", 1)[0]
+        assert token.startswith("⟪") and token.endswith("⟫")
+        assert "긴바다" not in masked["body"]
+        assert masked["body"] == original.replace("긴바다", token)
+        assert masked["prior_answer"] == dict(id="긴바다", answer=token + "에게 알려요")
         one, two, _ = masked["body"].split("?")
         return dict(items=[dict(quote=q) for q in (one + "?", two + "?", "없는 인용")])
 
@@ -33,8 +36,11 @@ def test_masking_preserves_model_errors_and_never_changes_the_input():
 
     def fail(system, user):
         data = json.loads(user)
-        assert data["question"] == "[TEST] ○○과 하늘에게"
-        assert data["nested"] == [dict(child_id="노을", title="○○에게")]
+        token = data["question"].removeprefix("[TEST] ").split("과", 1)[0]
+        assert token.startswith("⟪") and token.endswith("⟫")
+        assert "노을" not in data["question"]
+        assert data["question"] == f"[TEST] {token}과 하늘에게"
+        assert data["nested"] == [dict(child_id="노을", title=token + "에게")]
         raise ModelError("[TEST] 장애")
 
     with pytest.raises(ModelError, match="장애"):

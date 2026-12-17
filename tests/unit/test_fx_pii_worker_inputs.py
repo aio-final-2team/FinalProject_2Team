@@ -32,7 +32,7 @@ def test_group_body_and_search_names_stay_local(ports, mode):
     if mode == "model":
         assert worker.json.call_count
         payload = json.loads(worker.json.call_args_list[0].args[1])
-        assert "○○와 겨울방학" in payload["body"]
+        assert "⟪" in payload["body"] and "⟫와 겨울방학" in payload["body"]
         assert "참새" not in str(worker.json.call_args_list)
     else:
         assert ports.reply.documents.call_count

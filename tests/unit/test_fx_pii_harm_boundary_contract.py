@@ -24,13 +24,14 @@ def test_harm_uses_masked_original_without_changing_pieces_or_making_extra_calls
         seen.append((system, data))
         assert "긴바다" not in system + str(data)
         return dict(risk_level="uncertain", items=[dict(quote=data["body"], work_type="inquiry")],
-                    harm_quote="○○에게 밀려 멍이 여러 개 있는데")
+                    harm_quote=data["body"].removeprefix("[TEST] ").split(" 설명해", 1)[0])
 
     model = supervisor.SupervisorModel(SimpleNamespace(json=respond), ["긴바다"])
     proposal = model.json("[TEST]", json.dumps(dict(request_type="inquiry", body=body)))
     fields = supervisor.validate_proposal("inquiry", body, proposal)
     assert (fields["risk_level"], fields["risk_category"], fields["urgency"]) == ("urgent", "child_safety", "urgent")
     assert proposal["items"][0]["quote"] == body and len(seen) == 1
+    assert proposal["harm_quote"] == "긴바다에게 밀려 멍이 여러 개 있는데"
     assert "harm_quote" in seen[0][0] and "부정" in seen[0][0]
 
 
