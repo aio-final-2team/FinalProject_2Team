@@ -31,6 +31,18 @@ def compare(probabilities, candidates, *, recalculated=False):
                  max(probabilities, key=probabilities.get) != candidates[0][0])
 
 
+def bands(candidates, cosine, probability_cut, cosine_cut):
+    """1위 후보와 직접 비교하지 않은 전체 표본 최댓값은 후보 코사인으로 쓰지 않는다."""
+    def interval(score, cut):
+        if score is None:
+            return None
+        lower = round(cut * 100)
+        return f"lt_{lower}" if score < cut else f"{lower}_74" if score < .75 else "ge_75"
+
+    return dict(probability_band=interval(candidates[0][1] if candidates else None, probability_cut),
+                cosine_band=interval(cosine, cosine_cut))
+
+
 def reread(overlap=None, skip=None):
     band = None if overlap is None else "lt_50" if overlap < .5 else "50_74" if overlap < .75 else "ge_75"
     log.info("overlap_band=%s result=%s skip_code=%s", band, "skip" if skip else "ok", skip)

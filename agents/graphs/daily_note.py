@@ -106,6 +106,8 @@ JSON 하나로만 답한다. 문제가 없으면 checks는 빈 목록이다.
 - memo_has_other는 아이 메모에 오늘 투약·귀가 처리 외 내용이 있으면 true, 그것뿐이거나 메모가 비면 false다. 애매하면 true다.
 - kind는 화면에 띄울 행동 버튼 종류다. 위 다섯 값 가운데 하나만 쓴다.
 - 돌봄 요청 줄은 검사 입력에서 빠져 있다. 돌봄 외 요청 누락과 투약 줄의 사람 확인은 코드가 따로 남긴다.
+- 기록용 safety_omissions에는 메모에서 초안에 빠진 안전 사실마다 종류 코드(투약 medication, 알레르기 allergy, 사고 accident)만 배열로 낸다.
+  누락이 없으면 [], 판단할 수 없으면 null이다. 이 기록은 checks와 별개다.
 """
 
 
@@ -317,6 +319,7 @@ def care_lines(requests) -> list[dict]:
     return lines
 
 
+@note_audit.model("writer")
 def write(model: JsonModel, payload, child, issues, found_data=None) -> list[dict]:
     facts = date_facts(payload["note_date"], child.get("memo") or "", [],
                        masked(payload["activities"]), masked(payload.get("supplies") or ""))
@@ -464,6 +467,7 @@ def memo_left_out(memo: str, own: list[dict], found: list[dict]) -> bool:
     return True
 
 
+@note_audit.model("checker")
 def review(model: JsonModel, payload, child, own, found_data=None) -> tuple[list[dict], bool]:
     note_date = payload["note_date"]
     weekday = "월화수목금토일"[date.fromisoformat(note_date).weekday()]
@@ -508,6 +512,7 @@ def review(model: JsonModel, payload, child, own, found_data=None) -> tuple[list
             kind = GENERAL_KIND  # 모르는 행동 종류여도 AI가 짚은 문제는 살리고 일반 확인 버튼으로 띄운다
         found.append(new_check(check.get("item_key") or "child", kind, problem=problem,
                                sentence=clean(check.get("sentence")), action=clean(check.get("action"))))
+    note_audit.checked(payload, found, answer)
     memo_has_other = answer.get("memo_has_other")
     return found, memo_has_other if isinstance(memo_has_other, bool) else True
 

@@ -5,13 +5,17 @@ import logging
 import os
 from collections import Counter, defaultdict
 from datetime import UTC, datetime
+from time import monotonic
 from typing import get_args
+from uuid import uuid4
 
 from sqlalchemy import text
 
+from agents.graphs import note_audit
 from agents.graphs.daily_note import care_lines
 from app.api.schemas.views import OpenCheck
-from app.core import scope
+from app.core import ai_runs, note_activities, scope
+from app.core.request_id import active_trace_id
 from app.core.access_log import record_access
 from app.core.care import care_view, result_line
 from app.core.constants import CARE_REQUEST_TYPES
@@ -35,19 +39,9 @@ def record_edit(conn, old, new, actor):
            version_from=old["version"], version_to=new["version"], seconds_since_draft=max(0, since.total_seconds()))
 
 
-def _event(conn, note, name, fallback, **fields):
-    # shortcut: 0040에서 두 종류를 등록하고 모든 원이 올라오면 0039 호환 분기를 지운다.
-    rule = conn.scalar(text("""SELECT pg_get_constraintdef(oid) FROM pg_constraint
-        WHERE conrelid='events'::regclass AND conname='events_action_check'"""))
-    if rule and f"'{name}'" not in rule:
-        fields["event"] = name
-        name = fallback
-    record(conn, note, name, **fields)
-
-
 def regenerated(conn, old, saved, original, trigger):
     if old:
-        _event(conn, saved, "daily_note_regenerated", "drafted", from_status=old["status"], trigger=trigger,
+        record(conn, saved, "daily_note_regenerated", from_status=old["status"], trigger=trigger,
                prev_ai_sha=fingerprint(old["ai_original"])["sha"], new_ai_sha=fingerprint(json.loads(original))["sha"])
 
 
@@ -74,7 +68,7 @@ def resolved(conn, old, new, actor, ids):
     for check in old["open_checks"]:
         if check["id"] in ids:
             kind = check["kind"]
-            _event(conn, new, "daily_note_check_resolved", "checked", actor_id=actor, from_status=old["status"],
+            record(conn, new, "daily_note_check_resolved", actor_id=actor, from_status=old["status"],
                    check_kind=kind if kind in get_args(OpenCheck.model_fields["kind"].annotation) else "unknown",
                    action=resolution(check, old, new))
 
@@ -177,3 +171,38 @@ def transfer(rows, allowed):
         consent = row["ai_allowed"] and not row["consent_missing"]
         logging.getLogger(__name__).info("photo_activity consent_state=%s detection_state=%s allowed=%s blocked=%s",
                                         "complete" if consent else "missing", state, ok, not ok)
+
+
+class Batch(note_audit.Batch):
+    """호출 시점에는 첫 알림장 ID가 없다. 같은 실행에서 저장된 아이만 실제 판에 연결한다."""
+
+    issues = staticmethod(ai_runs.note_issues)
+
+    def __init__(self, payload, org_id):
+        super().__init__(payload)
+        self.org_id = org_id
+        self.trace_id = active_trace_id.get() or str(uuid4())
+        self.pending = f"draft:{self['input_id']}:{uuid4()}"
+        self.called = set()
+
+    def scope(self, child, role):
+        child_id = child["child_id"]
+        self.called.add(child_id)
+        return ai_runs.ai_run("daily_note", role, org_id=self.org_id, child_id=child_id, trace_id=self.trace_id,
+                              target_type="note", target_id=self.pending)
+
+    @best_effort
+    def link(self, conn, child, note):
+        if child in self.called:
+            with conn.begin_nested():
+                conn.execute(text("""UPDATE ai_runs SET target_id=:note WHERE org_id=:org AND child_id=:child
+                    AND feature='daily_note' AND target_type='note' AND target_id=:pending"""),
+                    dict(org=self.org_id, child=child, note=str(note), pending=self.pending))
+
+
+def suggest(user, classroom_id, body, photos, records, names):
+    start = monotonic()
+    with ai_runs.ai_run("photo_activity", "suggest", org_id=user.org_id, target_type="classroom", target_id=classroom_id):
+        result, provider = note_activities.suggest(body, photos, records, names)
+    # shortcut: 직접 작성은 웹의 선택 신호를 받기 전까지 미관측으로 둔다.
+    return result, provider, dict(elapsed_ms=round((monotonic() - start) * 1000), manual_switch=None)

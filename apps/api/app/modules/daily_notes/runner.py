@@ -17,7 +17,6 @@ from uuid import UUID, uuid4
 
 from sqlalchemy import text
 
-from agents.graphs import note_audit
 from agents.graphs.daily_note import common_lines
 from app.api.schemas.actions import NoteContent
 from app.api.schemas.views import OpenCheck
@@ -329,7 +328,7 @@ def run_daily_note_drafts(input_id):
                 event, _ = review.enqueue(connection, entry, version)
                 target = event.scope
                 entry = dict(entry, target=target)
-            payload = note_audit.Batch(_payload(connection, entry))
+            payload = audit.Batch(_payload(connection, entry), entry["org_id"])
             if is_a:
                 inputs = close_inputs(payload)
                 hold = review.supplies_check(connection, target, entry["note_date"], payload["supplies"]) if any(inputs) else None
@@ -483,6 +482,7 @@ def _save_rows(connection, entry, payload, latest, rows, counts, metadata, trigg
         counts["saved"] += 1
         counts["needs_check"] += int(saved["status"] == "needs_check")
         counts["draft_failed"] += int(any(c["kind"] == "draft_failed" for c in checks))
+        payload.link(connection, row["child_id"], saved["id"])
         audit.regenerated(connection, previous, saved, original, trigger)
         record(connection, saved, "daily_note_drafted",
                from_status=previous["status"] if previous else None,

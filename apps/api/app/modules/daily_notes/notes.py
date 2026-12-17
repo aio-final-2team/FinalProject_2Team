@@ -54,11 +54,11 @@ def suggest_activities(user, classroom_id, body):
             WHERE org_id=:org AND classroom_id=:class AND note_date=:day AND deleted_at IS NULL
             ORDER BY child_id,created_at,id"""), values))
         names = list(connection.scalars(text("SELECT display_name FROM children WHERE org_id=:org"), values))
-    result, provider = note_activities.suggest(body, photos, records, names)
+    result, provider, metrics = audit.suggest(user, classroom_id, body, photos, records, names)
     from app.modules.feed.feed import record as record_event
     with transaction() as connection:
         record_event(connection, user, "note_activities_suggested", photo_count=len(photos),
-                     activity_count=len(result.activities), provider=provider)
+                     activity_count=len(result.activities), provider=provider, **metrics)
     return result
 
 

@@ -60,6 +60,7 @@ def analyze(photo, data, gallery_rows, children, consented, detected=None):
     return score, [kept({"id": uuid4(), "photo_id": photo["id"], "org_id": photo["org_id"],
                          "box": row["face"].box, "det": row["face"].det, "embedding": pack(row["face"].emb),
                          "decision": row["decision"], "child_id": row["child_id"],
+                         "bands": row.get("bands"),
                          "candidates": [{**c, "child_id": str(c["child_id"])} for c in row["candidates"]],
                          "decided_by": None, "decided_at": None}) for row in rows]
 

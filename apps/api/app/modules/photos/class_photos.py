@@ -102,7 +102,7 @@ def run(photo_id):
             gallery = connection.execute(text("SELECT * FROM face_gallery WHERE org_id=:org ORDER BY id"),
                                          {"org": org}).mappings().all()
             score, faces = rules.analyze(current, None, gallery, children, consented, detected=detected)
-            audit.analyzed(connection, current, start, gallery, consented, score)
+            audit.analyzed(connection, current, start, gallery, consented, score, faces)
             if active:
                 ports._save(connection, current, children, consented, score, faces)
                 return
@@ -116,14 +116,13 @@ def run(photo_id):
     except Exception as error:
         # processing을 유지해 주기 점검이 다시 전달할 수 있어요. 실패한 정리는 공개하지 않아요.
         logging.getLogger(__name__).error("사진 정리 실패 photo_id=%s error_type=%s", photo_id, type(error).__name__)
+        audit.failed(photo_id, error)
 
 
 def pending():
-    """주기 점검이 다시 보낼 사진. 방금 올린 사진은 첫 전달이 맡고(5분), 하루 넘게 실패한 사진은 더 보내지 않아요."""
+    """5분 뒤부터 재전달한다. 하루가 지난 사진은 A에서만 실패 후 하루 간격으로 다시 시도한다."""
     limit = 100
-    query = text("""SELECT id,org_id,classroom_id,uploaded_by FROM class_photos WHERE status='processing'
-            AND created_at < now() - interval '5 minutes' AND created_at > now() - interval '1 day'
-            ORDER BY created_at""").execution_options(yield_per=limit)
+    query = audit.pending_photos(limit)
     checks, ids = {}, []
     with transaction() as connection, connection.execute(query) as rows:
         for photo in rows.mappings():
@@ -134,6 +133,8 @@ def pending():
                     _, _, checks[org] = ports.consent(connection, org)
                 if not checks[org](photo).ai_allowed:
                     continue
+            elif photo["late"]:
+                continue
             ids.append(photo["id"])
             if len(ids) == limit:
                 break

@@ -9,8 +9,9 @@ from uuid import UUID
 
 from sqlalchemy import text
 
+from agents.photos.decide import TOP_K
 from agents.photos.quality import BLUR_THRESHOLD
-from app.core.log_policy import best_effort, identifier
+from app.core.log_policy import best_effort, identifier, write
 from app.core.request_id import active_trace_id
 
 log = logging.getLogger(__name__)
@@ -69,7 +70,7 @@ def record_group_review(conn, user, post_id, decisions):
 
 
 @best_effort
-def analyzed(conn, photo, start, gallery, consented, score):
+def analyzed(conn, photo, start, gallery, consented, score, faces):
     blur(score)
     with conn.begin_nested():
         params = dict(org=photo["org_id"], pid=str(photo["id"]), at=photo["created_at"])
@@ -78,6 +79,7 @@ def analyzed(conn, photo, start, gallery, consented, score):
         """), params).one_or_none()
         wait = max(0, round((start - photo["created_at"]).total_seconds() * 1000))
         detail = dict(tool="photo_analysis", photo_id=params["pid"], batch_id=batch.id if batch else None,
+                      bands={str(f["id"]): f["bands"] for f in faces if f.get("bands")},
                       wait_ms=wait, training_band=band(sum(g["child_id"] in consented for g in gallery)),
                       trace_id=identifier(active_trace_id.get()))
         conn.execute(text("""INSERT INTO events(org_id,actor_type,action,detail)
@@ -91,10 +93,58 @@ def analyzed(conn, photo, start, gallery, consented, score):
                          batch.id, photo["classroom_id"], min(waits), max(waits))
 
 
+@best_effort
+def _analysis(conn, photo):
+    with conn.begin_nested():
+        return conn.scalar(text("""SELECT detail FROM events
+            WHERE org_id=:org AND created_at>=:at AND action='tool_called' AND detail->>'tool'='photo_analysis'
+              AND detail->>'photo_id'=:pid ORDER BY id DESC LIMIT 1"""),
+            dict(org=photo["org_id"], at=photo["created_at"], pid=str(photo["id"])))
+
+
+def _candidates(items):
+    rows = []
+    for item in items[:TOP_K] if isinstance(items, list) else ():
+        if not isinstance(item, dict) or type(item.get("percent")) is not int or not 0 <= item["percent"] <= 100:
+            continue
+        try:
+            key = str(UUID(str(item.get("child_id"))))
+        except ValueError:
+            continue
+        rows.append(dict(child_id=key, percent=item["percent"]))
+    return rows
+
+
 def decision(conn, photo, face, child_id):
-    training = conn.scalar(text("""SELECT detail->>'training_band' FROM events
-        WHERE org_id=:org AND created_at>=:at AND action='tool_called' AND detail->>'tool'='photo_analysis'
-          AND detail->>'photo_id'=:pid ORDER BY id DESC LIMIT 1"""),
-        dict(org=photo["org_id"], at=photo["created_at"], pid=str(photo["id"])))
-    auto = face["decided_by"] is None and face["decision"] == "auto"
-    return dict(training_band=training, reviewed=auto, corrected=auto and face["child_id"] != child_id)
+    first = face["decided_by"] is None
+    analysis = (_analysis(conn, photo) or {}) if first else {}
+    scores = analysis.get("bands")
+    bands = scores.get(str(face["id"])) if isinstance(scores, dict) else None
+    if not isinstance(bands, dict):
+        bands = {}
+    top = _candidates(face["candidates"]) if first else []
+    rank = next((i for i, c in enumerate(top, 1) if c["child_id"] == str(child_id)), None)
+    auto = first and face["decision"] == "auto"
+    return dict(training_band=analysis.get("training_band"), reviewed=auto, corrected=auto and face["child_id"] != child_id,
+                top_k=top, offered_count=len(top), selected_rank=rank, outside=first and child_id is not None and rank is None,
+                probability_band=bands.get("probability_band"), cosine_band=bands.get("cosine_band"))
+
+
+@best_effort
+def failed(photo_id, error):
+    """분석 트랜잭션이 취소된 뒤 아직 처리 중인 사진에만 기록한다."""
+    detail = dict(tool="photo_analysis", photo_id=str(photo_id), error_type=identifier(type(error).__name__),
+                  trace_id=identifier(active_trace_id.get()))
+    write("""INSERT INTO events(org_id,actor_type,action,detail)
+        SELECT org_id,'system','tool_failed',CAST(:detail AS jsonb) FROM class_photos
+        WHERE id=:id AND status='processing' RETURNING id""", dict(id=photo_id, detail=json.dumps(detail)))
+
+
+def pending_photos(limit):
+    """기존 하루 이내 사진이 먼저다. 장기 대기 건은 최근 하루 실패가 없는 경우만 다시 검토한다."""
+    return text("""SELECT id,org_id,classroom_id,uploaded_by,created_at <= now()-interval '1 day' AS late
+        FROM class_photos p WHERE status='processing' AND created_at < now()-interval '5 minutes'
+          AND (created_at > now()-interval '1 day' OR NOT EXISTS (
+            SELECT FROM events e WHERE e.org_id=p.org_id AND e.created_at > now()-interval '1 day'
+              AND e.action='tool_failed' AND e.detail->>'tool'='photo_analysis' AND e.detail->>'photo_id'=p.id::text))
+        ORDER BY late,created_at,id""").execution_options(yield_per=limit)
