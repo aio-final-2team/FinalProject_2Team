@@ -20,6 +20,8 @@ def test_each_care_item_receives_its_server_claim(p, parallel):
         return RoleResult(item, needs_info=("[TEST] 돌봄 화면에서 확인해 주세요.",))
 
     p.notes.review_care.side_effect = review
+    p.requests.get_request.return_value = dict(id=EVENT.source_id, status="received",
+                                              missing_fields=(), updated_at=None)
     forged = Claim(uuid4(), 99)
     worker = Mock()
     worker.json.return_value = {"tool": "care", "args": {}}
