@@ -259,7 +259,7 @@ def event_calendar(rows, source_id, today, registered_conflicts=()):
             if len(title) > MAX_QUERY:
                 result[""] = []
                 continue
-            selected = [*selected_days, None]
+            selected = selected_days if day else [None]
             result[title] = [dict(r, content=f"{r['content']} {title}", date_disagreement=len(selected_days) > 1 or str(day) in registered)
                              for d in selected
                              for variants in groups.get(d, {}).values() for r in variants.values()]
