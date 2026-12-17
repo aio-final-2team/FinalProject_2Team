@@ -104,8 +104,7 @@ export function useReviewConsultations(enabled: boolean, updatedAt: number) {
     queryFn: async ({ signal }) => {
       const cards = await myConsultations(user?.id, signal);
       return new Map(cards.map((card) => {
-        // 신청 제목은 본문 첫 줄의 사본이다. 검토함에는 받은함의 대체 제목만 남긴다.
-        const heading = cardHeading(card.request_id === null ? card : { ...card, title: "" });
+        const heading = cardHeading(card);
         return [card.id, { ...heading, choices: card.parent_choice_count }];
       }));
     },

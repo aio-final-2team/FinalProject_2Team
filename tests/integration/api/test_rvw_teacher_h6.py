@@ -25,7 +25,8 @@ from tests.integration.db.test_pr2fix_int import design_a as design_a
 
 def chosen_consultation(client, parent, teacher, mode, monkeypatch):
     fake_supervisor.install(monkeypatch)
-    body = f"[TEST] {future_day()} 상담 희망 · {fake_supervisor.MARK}"
+    body = (f"[TEST] {future_day()} 상담 희망 · {fake_supervisor.MARK} — 원 생활에 관해 선생님과 이야기하고 싶어요."
+            "\n[TEST] 상담 신청 본문의 두 번째 줄은 검토함에 표시하지 않아요.")
     created = client.post(f"{BASE}/requests", headers=parent, json={
         "type": "consultation", "child_id": str(seed.CHILD), "body": body, "client_request_id": str(uuid4()),
     })
@@ -65,11 +66,12 @@ def test_teacher_reviews_then_books(web, consultation_backend, client, parent, t
     inbox = f"/teacher/inbox/{cid}?filter=judge"
 
     def check_consultation(article):
-        assert_review_reason(page, "AI 판단이 확실하지 않아 선생님 확인이 필요해요", "H6", "uncertain", body, fake_supervisor.REASON)
-        assert card["title"] == body and card["child_name"] and card["requester_name"]
-        heading = f'{card["child_name"]} · {card["requester_name"]} — {card["status_label"]}'
-        assert article.get_by_role("heading").inner_text() == heading
-        assert page.locator('button[aria-current="true"] b').inner_text() == heading
+        assert_review_reason(page, "AI 판단이 확실하지 않아 선생님 확인이 필요해요", "H6", "uncertain", body,
+                             body.split("\n")[1], fake_supervisor.REASON)
+        assert card["title"] == body.split("\n")[0][:40] and card["child_name"] and card["requester_name"]
+        heading = f'{card["child_name"]} · {card["requester_name"]} — {card["title"]}'
+        assert article.get_by_role("heading").text_content() == heading
+        assert page.locator('button[aria-current="true"] b').text_content() == heading
         assert article.get_by_role("link").get_attribute("href") == inbox
 
     def forward(route):
