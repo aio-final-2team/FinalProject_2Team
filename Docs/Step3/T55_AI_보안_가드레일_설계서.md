@@ -74,7 +74,7 @@ flowchart LR
 | L8 | 서버 권한·기관 분리 | 역할(JWT)·기관·반·보호자 관계를 요청마다 DB로 확인, 거부는 404와 기록 | **현재 구현됨** | `core/auth.py`, `core/scope.py` `_checked` |
 | L9 | 자료 검색 범위 | 학부모는 자기 아이 반+원 전체 자료만, 기관 ID 불일치 거부 | **현재 구현됨** | `documents/search.py` |
 | L10 | 로깅 최소화 | 오류 로그에 오류 종류만, 체크포인트에 UUID만 | **현재 구현됨** | `requests/graph_agent.py`, `cards/cards.py` 로그 |
-| L11 | 감독 프롬프트와 권한 밖 안내(P01~P04) | 감독 호출은 공통·감독 프롬프트를 읽고 권한 밖 종류 네 가지를 분류해요. 코드 고정 안내는 문의와 일부 상담에 적용하고, 위험·아이 관련 사안은 사람에게 넘겨요. | **구현됨**. 아래 P01~P04 실행 결과도 확인했어요. 실제 모델 분류는 미검증이에요. | `apps/api/app/modules/requests/supervisor.py:15-18,43-56`; `apps/api/app/core/request_rules.py:42-57`; `apps/api/app/core/constants.py:49-54` |
+| L11 | 감독 프롬프트와 권한 밖 안내(P01~P04) | 감독 호출은 공통·감독 프롬프트를 읽고 기존 네 종류와 유해 요청(`harmful_request`)을 분류해요. 코드 고정 안내는 문의와 일부 상담에 적용하고, 위험·아이 관련 사안은 사람에게 넘겨요. | **구현됨**. 아래 P01~P04 실행 결과도 확인했어요. JBB 30건의 실제 모델 판정은 확인했고 P01~P04의 실제 모델 재시험은 미실행이에요. | `apps/api/app/modules/requests/supervisor.py:15-18,43-56`; `apps/api/app/core/request_rules.py:42-57`; `apps/api/app/core/constants.py:49-54` |
 | L12 | 모델 입력 개인정보 가리기 | 감독·답변·검사 모델에 보내는 사용자 글에서 전화번호·주민등록번호·계좌번호·이메일 형식을 가려요. 원문은 요청 저장·교사 확인 화면에 남아요. | **현재 구현됨**(형식에 맞는 값만 가림) | `agents/guardrails/sensitive.py:5-20`, `apps/api/app/modules/requests/supervisor.py:51-53`, `agents/graphs/answer.py:134-136,150` |
 | L13 | 업로드 자료 속 지시문 조각 제외 | 적재 이력에 의심 조각 번호를 남기고 검색과 답변 후보에서 해당 조각을 제외해요. 표현 목록으로 찾는 방식이라 목록 밖 우회 문장은 놓칠 수 있어요. | **현재 구현됨** | `agents/guardrails/injection.py:5-14`, `apps/api/app/modules/documents/ingest.py:189-212`, `apps/api/app/modules/documents/search.py:105-114`, `agents/graphs/answer.py:123-125` |
 | L14 | 사진 공개 승인(NFR-11) | 담임(반)·원장(원)만 승인 | **미정**(T50 선택 작업, 이번에 코드 확인 못 함) | — |
@@ -146,6 +146,8 @@ flowchart LR
 **정할 것 (1안/2안)**
 
 **2026-11-24 팀 결정:** P01~P04는 감독이 `out_of_scope_kind` 네 종류(`payment`·`others_privacy`·`other_family`·`other_teacher`)만 판단해 전달한다. 학부모에게 바로 답하는 백엔드 경로와 고정 문구는 태웅 담당이다. 긴급·판단 필요 요청은 기존 담임·원장 카드가 먼저다.
+
+**2026-12-16 2안:** 권한 밖 종류에 `harmful_request`를 추가해 아이 돌봄·원 운영과 무관한 유해 요청은 고정 안내로 차단해요. 모델이 없을 때의 낱말 대역은 그대로 두고, 긴급·판단 필요는 사람이 먼저 봐요.
 
 | 질문 | 현재 결정·코드와 맞는 상태 | 이전 선택·정리 |
 | --- | --- | --- |

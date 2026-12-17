@@ -142,3 +142,54 @@ def test_consultation_time_ai_value_reaches_slot_search(seeded_db,monkeypatch):
     with transaction() as c:
         slots.propose_slots(c,{**req,'body':'[TEST] 목요일 느지막이 뵙고 싶어요.'},{'id':None},seed.TEACHER)
     assert texts==['[TEST] 목요일 느지막이 뵙고 싶어요.'] and seen[-1]=={'weekdays':[3],'part_of_day':'pm'}
+
+
+def test_existing_memory_reaches_model_and_new_preference_reaches_writer(db_client, monkeypatch):
+    from tests.integration.api.test_memory_parent import NEW_PREF
+    from app.modules.consultations import slots
+    monkeypatch.setenv("LLM_MODEL_MEMORY", "fake-memory")
+    inputs = []
+
+    def extract(system, user):
+        payload = json.loads(user)
+        inputs.append(payload)
+        if len(inputs) == 1:
+            return {"candidates": [CARE, PREF]}
+        old = next(m for m in payload["existing"] if m["kind"] == "preference")
+        return {"candidates": [dict(NEW_PREF, replaces=old["id"])]}
+
+    monkeypatch.setattr(memories, "OpenAIModel", lambda role: SimpleNamespace(json=extract))
+    first, _, _ = create_card(db_client, CARE["content"] + " " + PREF["content"])
+    approve(db_client, first, "approve")
+    second, _, _ = create_card(db_client, NEW_PREF["content"])
+    approve(db_client, second, "approve")
+    assert inputs[0]["existing"] == [] and "existing" in inputs[1]["untrusted_data_fields"]
+    assert {m["content"] for m in inputs[1]["existing"]} == {PREF["content"], CARE["content"]}
+    assert all(set(m) == {"id", "kind", "content"} for m in inputs[1]["existing"])
+    seen = []
+    monkeypatch.setenv("ANSWER_WRITER", "graph")
+    monkeypatch.setattr(answer, "OpenAIModel", lambda role: SimpleNamespace(
+        json=lambda s, u: seen.append(json.loads(u)) or {"text": "", "evidence": []}))
+    graph_agent._write_request({"request_id": second["request_id"], "parallel": {"chunks": []}})
+    assert [m["content"] for m in seen[0]["preferences"]] == [NEW_PREF["content"]]
+    monkeypatch.setattr(slots, "find_consult_slots", lambda *a, **kw: seen.append(kw["preference"]) or [])
+    with transaction() as c:
+        rows = c.execute(text("SELECT structured FROM memories WHERE kind='preference' ORDER BY id")).scalars().all()
+        assert [r["request_id"] for r in rows] == [str(first["request_id"]), str(second["request_id"])]
+        req = dict(c.execute(text("SELECT * FROM requests WHERE id=:id"), {"id": second["request_id"]}).mappings().one())
+        slots.propose_slots(c, {**req, "body": "[TEST] 상담 부탁해요."}, {"id": None}, seed.TEACHER)
+        assert seen[-1] == {"after": "17:00"}
+        assert {m["content"] for m in memories._existing(c, req, [], {"preference"})} == {NEW_PREF["content"]}
+
+
+def test_existing_is_scoped_masked_and_bounded(seeded_db):
+    req = dict(org_id=seed.ORG, requester_id=seed.PARENT, child_id=seed.CHILD)
+    with transaction() as c:
+        c.execute(text("""INSERT INTO memories(org_id,owner_id,kind,content)
+            SELECT :org_id,:requester_id,'preference','[TEST] 하늘 010-1234-5678 '||i FROM generate_series(1,11) i"""), req)
+        c.execute(text("""INSERT INTO memories(org_id,owner_id,kind,content,child_id) VALUES
+            (:org_id,:other,'preference','[TEST] 다른 보호자',NULL),
+            (:org_id,:requester_id,'care_note','[TEST] 다른 아이',:child)"""),
+            {**req, "other": seed.PARENT_OTHER, "child": seed.CHILD_OTHER})
+        rows = memories._existing(c, req, ["하늘"], {"preference", "care_note"})
+        assert [m["content"] for m in rows] == [f"[TEST] ○○ [전화번호] {i}" for i in range(11, 1, -1)]

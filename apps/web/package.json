@@ -9,9 +9,14 @@
     "preview": "vite preview",
     "typecheck": "tsc -b --noEmit",
     "predev": "node scripts/face-assets.mjs",
-    "prebuild": "node scripts/face-assets.mjs"
+    "prebuild": "node scripts/face-assets.mjs",
+    "android:sync": "npm run build && cap sync android",
+    "android:open": "cap open android",
+    "android:doctor": "cap doctor android"
   },
   "dependencies": {
+    "@capacitor/android": "8.6.3",
+    "@capacitor/core": "8.6.3",
     "@mediapipe/tasks-vision": "1.4.0",
     "@tanstack/react-query": "5.76.1",
     "motion": "12.12.1",
@@ -21,6 +26,7 @@
     "react-router": "7.18.6"
   },
   "devDependencies": {
+    "@capacitor/cli": "8.6.3",
     "@tailwindcss/vite": "4.1.7",
     "@types/react": "19.1.4",
     "@types/react-dom": "19.1.5",

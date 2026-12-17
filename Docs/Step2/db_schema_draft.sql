@@ -1,6 +1,6 @@
--- 유치온 DB 스키마 초안 (T09) · 문서 버전 v0.37 (알림장 활동 묶음·사진 기반 활동 제안 이력 0033 반영)
+-- 유치온 DB 스키마 초안 (T09) · 문서 버전 v0.40 (퇴소 시각·원 기록 삭제 이력 0035 반영)
 -- 설계서: Docs/Step2/DB_스키마_설계서.md
--- 이 파일은 최종 설계 모양이다. 실제 적용은 apps/api/migrations의 0001~0033을 차례로 적용한다.
+-- 이 파일은 최종 설계 모양이다. 실제 적용은 apps/api/migrations의 0001~0035를 차례로 적용한다.
 -- 대상: PostgreSQL 16 + pgvector 0.8 (compose.yaml의 pgvector/pgvector:pg16). Supabase는 쓰지 않는다(설계서 5.1)
 -- 기관 경계: 기관에 속한 표끼리는 (id, org_id) 짝으로 참조한다. 동네 글의 반응은 글 ID와 반응한 사람의 원을 따로 잇는다
 
@@ -39,6 +39,12 @@ CREATE TABLE org_directory (
     phone text,
     loaded_at timestamptz NOT NULL DEFAULT now(),
     UNIQUE (source,source_code)
+);
+
+CREATE TABLE purged_orgs (
+    org_id uuid PRIMARY KEY,
+    purged_at timestamptz NOT NULL DEFAULT now(),
+    counts jsonb
 );
 
 CREATE TABLE organizations (
@@ -120,6 +126,7 @@ CREATE TABLE children (
     created_at    timestamptz NOT NULL DEFAULT now(),
     profile_photo_path text,               -- 0021: MEDIA_DIR 안 profiles/<id>.jpg, 없으면 이름 글자
     birth_date date,
+    withdrawn_at timestamptz,             -- 0035: 처음 퇴소 처리한 시각
     FOREIGN KEY (classroom_id, org_id) REFERENCES classrooms(id, org_id),
     UNIQUE (id, org_id)
 );
@@ -471,7 +478,7 @@ CREATE TABLE events (
                                    'neighborhood_shared', 'neighborhood_unshared',
                                    'feed_liked', 'feed_unliked', 'feed_comment_created', 'feed_comment_deleted',
                                    'class_photo_uploaded', 'class_photo_face_decided', 'class_photo_published', 'feed_face_decided',
-                                    'class_meetup_created', 'class_meetup_rsvped', 'class_meetup_fixed', 'class_meetup_cancelled', 'bus_arriving','director_verified','invite_created','invite_revoked','invite_used','join_requested','join_approved','join_rejected','member_withdrawn','classroom_created','classroom_staff_assigned','child_registered','child_updated','note_activities_suggested')),
+                                    'class_meetup_created', 'class_meetup_rsvped', 'class_meetup_fixed', 'class_meetup_cancelled', 'bus_arriving','director_verified','invite_created','invite_revoked','invite_used','join_requested','join_approved','join_rejected','member_withdrawn','classroom_created','classroom_staff_assigned','child_registered','child_updated','note_activities_suggested','child_records_purged')),
     -- 시스템이 한 일(보류 예정일 자동 재개, 상담 시간 잡아 두기 풀림)은 actor_type = 'system', actor_id = NULL
     from_status  text,
     to_status    text,
@@ -651,7 +658,7 @@ CREATE TABLE saved_answers (
     embedding_model     text NOT NULL,
     embedding_version   text,
     answer              text NOT NULL,
-    source_card_id      uuid NOT NULL,
+    source_card_id      uuid,              -- 0035: 원 기록 삭제 뒤에는 NULL
     approved_by         uuid NOT NULL,
     status              text NOT NULL DEFAULT 'active'
                         CHECK (status IN ('active', 'off', 'invalidated')),  -- off = 담임이 끔 → 다시 카드로 물음(FR-20)

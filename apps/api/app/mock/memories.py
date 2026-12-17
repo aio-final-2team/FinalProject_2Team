@@ -6,11 +6,11 @@ from math import sqrt
 
 from app.core.consents import memory_kinds
 from app.core.constants import (CONSENT_VERSION, REJECTION_RULE_TEXTS, REJECTION_RULE_THRESHOLD, REJECTION_RULE_WINDOW_DAYS,
-                                TONE_LIMIT, TONE_READ_LIMIT,
+                                CARE_CANDIDATE_KEEP_DAYS, TONE_LIMIT, TONE_READ_LIMIT,
                                 SAVED_ANSWER_MIN_SIMILARITY)
 from app.core.errors import ApiError
 from app.core.memory_rules import (mask_child_names, validate_rule_json, tone_contents, parent_candidates, memory_page,
-                                    fallback_parent_candidates)
+                                    fallback_parent_candidates, prioritized_child_notes)
 from app.mock import store
 from app.mock.records import Memory, Rule
 from agents.guardrails.sensitive import mask_sensitive
@@ -87,11 +87,25 @@ def active_rules(org_id, owner_id, reason_codes=None):
             for r in rows]
 
 
+def _current(m):
+    return m.deleted_at is None and m.confirm_status != "discarded" and "superseded_by" not in m.structured
+
+
+def _same(m, other):
+    return (_current(m) and m.org_id == other.org_id and m.owner_id == other.owner_id
+            and m.kind == other.kind and m.child_id == other.child_id)
+
+
+def _supersede(old, new):
+    if old and _same(old, new):
+        old.structured.update(superseded_by=new.id, superseded_at=store.now().isoformat())
+
+
 def load_preferences(org_id, owner_id):
     rows = sorted(store.state().memories.values(), key=lambda m: (m.created_at, m.id), reverse=True)
     return [{"kind": m.kind, "content": m.content, "structured": deepcopy(m.structured)} for m in rows
             if m.org_id == org_id and m.owner_id == owner_id and m.kind == "preference"
-            and m.child_id is None and m.confirm_status == "confirmed" and m.deleted_at is None][:5]
+            and m.child_id is None and m.confirm_status == "confirmed" and _current(m)][:5]
 
 
 def load_child_notes(org_id, child_id, reader_id):
@@ -102,11 +116,12 @@ def load_child_notes(org_id, child_id, reader_id):
                     (user.role == "teacher" and child.classroom_id in store.classroom_ids_of(reader_id)))):
         return []
     rows = sorted(store.state().memories.values(), key=lambda m: (m.created_at, m.id), reverse=True)
-    return [{"kind": m.kind, "content": m.content} for m in rows if m.org_id == org_id and m.child_id == child_id
-            and m.kind == "care_note" and m.confirm_status == "confirmed" and m.deleted_at is None][:5]
+    return prioritized_child_notes(
+        (m.kind, m.content, m.structured.get("category")) for m in rows if m.org_id == org_id and m.child_id == child_id
+        and m.kind == "care_note" and m.confirm_status == "confirmed" and _current(m))
 
 
-def save_parent_candidates(req, candidates, names):
+def save_parent_candidates(req, candidates, names, existing=()):
     from app.mock.records import Notification
     child = store.state().children.get(req["child_id"])
     if (not child or child.org_id != req["org_id"] or req["requester_id"] not in child.guardian_ids
@@ -115,19 +130,23 @@ def save_parent_candidates(req, candidates, names):
     with store._lock:
         kinds = memory_kinds({item for (org, uid, item, version) in store.state().consents
                               if (org, uid, version) == (req["org_id"], req["requester_id"], CONSENT_VERSION)})
-        for item in parent_candidates(candidates, req["body"], names):
+        for item in parent_candidates(candidates, req["body"], names, existing):
             if item["kind"] not in kinds:
                 continue
             child_id = child.id if item["kind"] == "care_note" else None
-            if any(m.org_id == req["org_id"] and m.owner_id == req["requester_id"] and m.kind == item["kind"]
-                   and m.child_id == child_id and m.deleted_at is None
-                   and "".join(c for c in m.content if c.isalnum()) == "".join(c for c in item["content"] if c.isalnum())
-                   for m in store.state().memories.values()):
-                continue
-            row = Memory(store.state().next_int(), req["org_id"], req["requester_id"], item["kind"], item["content"],
+            row = Memory(0, req["org_id"], req["requester_id"], item["kind"], item["content"],
                          structured={**item["structured"], "request_id": str(req["id"])}, child_id=child_id,
                          confirm_status="pending" if child_id else "confirmed")
+            if any(_same(m, row) and "".join(c for c in m.content if c.isalnum()) == "".join(c for c in row.content if c.isalnum())
+                   for m in store.state().memories.values()):
+                continue
+            row.id = store.state().next_int()
             store.state().memories[row.id] = row
+            old = store.state().memories.get(item.get("replaces"))
+            if not child_id:
+                _supersede(old, row)
+            elif old and _same(old, row):
+                row.structured["replaces"] = old.id
             if child_id:
                 notice = Notification(store.state().next_int(), req["org_id"], req["requester_id"], "memory_candidate",
                                       "이 내용을 기억해 둘까요?", "요청 상세에서 돌봄 메모를 확인해 주세요.",
@@ -240,8 +259,10 @@ def confirm(user, memory_id, decision):
         memory = store.state().memories.get(memory_id)
         if not memory or not _visible(user, memory) or user.role != "parent" or memory.kind != "care_note":
             store.deny(user)
-        if memory.confirm_status != "pending":
+        if memory.confirm_status != "pending" or not _current(memory):
             raise ApiError(409, "INVALID_TRANSITION")
+        if decision == "remember":
+            _supersede(store.state().memories.get(memory.structured.get("replaces")), memory)
         memory.confirm_status = "confirmed" if decision == "remember" else "discarded"
         memory.confirmed_at = store.now() if decision == "remember" else None
         if decision == "discard":
@@ -260,7 +281,18 @@ def set_saved_status(user, answer_id, status):
         return {"saved_answer": {**row, "approved_at": row["created_at"]}}
 
 
+def expire_care_candidates():
+    cutoff = store.now() - timedelta(days=CARE_CANDIDATE_KEEP_DAYS)
+    with store._lock:
+        expired = [m for m in store.state().memories.values() if m.kind == "care_note"
+                   and m.confirm_status == "pending" and m.deleted_at is None and m.created_at <= cutoff]
+        for m in expired:
+            m.confirm_status, m.confirmed_at, m.content, m.structured = "discarded", None, "", {}
+        return len(expired)
+
+
 def candidates_for_request(user, request_id):
     return [{"id": m.id, "child_name": store.state().children[m.child_id].display_name, "content": m.content}
             for m in store.state().memories.values() if user.role == "parent" and _visible(user, m)
-            and m.kind == "care_note" and m.confirm_status == "pending" and m.structured.get("request_id") == str(request_id)]
+            and m.kind == "care_note" and m.confirm_status == "pending" and _current(m)
+            and m.structured.get("request_id") == str(request_id)]

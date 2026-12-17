@@ -161,7 +161,7 @@ def seed_class_photos(connection, days, write_media):
                         INSERT INTO class_photo_faces(id,org_id,photo_id,box,det,embedding,decision,candidates,child_id)
                         VALUES (:id,:org,:photo,CAST(:box AS jsonb),:det,:embedding,:decision,CAST(:candidates AS jsonb),:child)
                     """), {"id": hid("face", photo_id, index), "org": seed.ORG, "photo": photo_id,
-                           "box": json.dumps(face.box), "det": face.det, "embedding": pack(face.emb),
+                           "box": json.dumps(face.box), "det": face.det, "embedding": pack(face.emb) if child and not ask else None,
                            "decision": "ambiguous" if ask else "auto" if child else "unknown",
                            "candidates": json.dumps([{"child_id": str(child), "percent": 46}] if ask else []),
                            "child": None if ask else child})
@@ -590,6 +590,10 @@ def seed_history(connection, *, on=None, write_media=True, relative_requests=Fal
     now = datetime.now(KST)
     now = datetime.combine(on, now.timetz()) if on else now  # 기준일을 주면 '지금'도 그날로 봐요.
     on = now.date()
+    from db.seeds.fill import seed_guardians
+    from db.seeds.care_notes import seed_care_notes
+    seed_guardians(connection)
+    seed_care_notes(connection)
     days = school_days(on, len(NOTES))
     seed_class_photos(connection, days, write_media)
     seed_notes(connection, days)

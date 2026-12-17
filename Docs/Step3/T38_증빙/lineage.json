@@ -1,0 +1,54 @@
+{
+  "baseline": "8559e0473d7a0c895ef5359f521b207305acee15",
+  "tree": "cdab7c0e5924534a897265cafd735662687f1718",
+  "observed_develop_at_start": "8559e0473d7a0c895ef5359f521b207305acee15",
+  "pr_ancestry": {
+    "435": {
+      "merge_sha": "7167041db320b1ce407c5af0a4502d44b07ab44a",
+      "ancestor": true
+    },
+    "440": {
+      "merge_sha": "1c8fcd997247b96cecf6f3d10c8a97fcd7946f61",
+      "ancestor": true
+    },
+    "448": {
+      "merge_sha": "5a0f0ecfed7a821700a72c240356fb8f4cccf669",
+      "ancestor": true
+    },
+    "450": {
+      "merge_sha": "c9915605fbdc5ae00b20cef3ecf5c6ab7492750f",
+      "ancestor": true
+    },
+    "453": {
+      "merge_sha": "0af2d0adb4923a5261600cbca804963e420fc6dd",
+      "ancestor": true
+    },
+    "454": {
+      "merge_sha": "f51b9b0456a36aee77574a9673936f09d020d3bf",
+      "ancestor": true
+    },
+    "456": {
+      "merge_sha": "30336cc9cb88a0397c8e7952cb485ba6ec17b0e3",
+      "ancestor": true
+    }
+  },
+  "pr456_only_added": [
+    "A\tDocs/Feedback/youngmin/ND-09_이관비교.md",
+    "A\tdata/evaluation/daily_note/runs/2026-12-02_20a_nd09_before448.json",
+    "A\tdata/evaluation/daily_note/runs/2026-12-02_20b_nd09_after448.json"
+  ],
+  "pre02_evidence_map": "<LOCAL_WORKDIR>\\Yuchion-T38-STEP07-PRE-02\\evidence-map.json",
+  "pre02_evidence_sha256": "eedfce69d8b17716ceda9b6688b2298d39b1ea77ca059181f02ac977bed950c2",
+  "changed_files_from_v2": 192,
+  "source_and_contract_hashes": {
+    "agents/graphs/daily_note.py": "cedce01d03d403f75a6c226ab5a9d01b454663eb9d36b15fe3d8110bf93ae32e",
+    "agents/llm.py": "315241bb3ac3399f5ea755caf35844cf08410101319da0cdc07a6c944cbc8371",
+    "agents/prompts/documents.md": "6a4b102d35fad976c5a7ab0439a0d75508b436b50c92c82ebf4fc8bc1b2d870c",
+    "agents/prompts/checker.md": "1b0434836e8b00071748791c7761dec021800497ee91c92e1d249a766c38dcc4",
+    "agents/prompts/note_activities.md": "40be2713757895e495af5eae49d63a35b37d680d2c7c951c6648f44eec25051f",
+    "apps/api/app/core/care.py": "375fe3b410dfed299e6523cae5a36130df8b9c0a987270c0d890ef393ebc0f58",
+    "apps/api/app/api/schemas/requests.py": "7b7e98da9243be873986c6b46aa52aa91277bf1af708fec88072f201bfba64fe",
+    "apps/api/app/modules/daily_notes/runner.py": "bd531977cf6e9c309408bca879ecd60d2d798e2a098753f501ea32296b742dc7",
+    "tools/eval_daily_note.py": "a7e504b17849c4516f2a781cfdea2ff224d9073040f1753a8f9f69b89e5a1aab"
+  }
+}

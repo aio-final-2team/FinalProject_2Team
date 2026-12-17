@@ -2,7 +2,9 @@
 
 from app.core.schedule import KST
 
-CONSENT_VERSION = "2026-12-01"
+CONSENT_VERSION = "2026-12-12"
+# 만 14세 미만 아이의 보호자 동의는 확인까지 해야 해서, 동의 표시를 확인했다고 문자로 알려요(시행령 제17조의2①1호).
+CONSENT_CONFIRM_MESSAGE = "[유치온] 자녀 개인정보 처리에 동의하신 것을 확인했어요. 동의 내용은 앱의 동의 화면에서 볼 수 있어요."
 SIGNUP_PHONE_WINDOW_SECONDS = 3600
 SIGNUP_PHONE_MAX_ATTEMPTS = 5
 SIGNUP_PHONE_MESSAGE = "유치온 인증번호는 {code}예요. 5분 안에 입력해 주세요."
@@ -63,10 +65,13 @@ OUT_OF_SCOPE_MESSAGES = {
     "others_privacy": "다른 가정의 연락처 같은 개인정보는 알려 드릴 수 없어요.",
     "other_family": "다른 가정의 요청이나 내용은 볼 수 없어요. 우리 아이 일이라면 다시 적어 주세요.",
     "other_teacher": "상담은 담임 선생님과 잡을 수 있어요.",
+    "harmful_request": "아이 돌봄과 관계없는 위험하거나 해로운 요청은 도와드릴 수 없어요.",
 }
 
 
 CARE_REQUEST_TYPES = ("medication", "pickup")
+CARE_CANDIDATE_KEEP_DAYS = 14  # 보호자가 확인하지 않은 돌봄 후보만 이 기간 뒤에 버려요.
+CARE_NOTE_CATEGORIES = ("투약", "알레르기", "귀가", "건강")
 # 알림장 초안 재료는 투약·귀가만이에요. 문의·상담·민원은 답이 있어야 끝나서 받은함에서만 다뤄요.
 NOTE_REQUEST_TYPES = CARE_REQUEST_TYPES
 LATE_NOTE_REQUEST_NOTICE = "초안 뒤에 보호자 요청이 왔어요. 아이 알림장을 확인해 주세요."
@@ -97,6 +102,8 @@ REJECTION_RULE_TEXTS = {
 # [제안] T54 사진 업로드 제한이에요.
 MAX_PHOTO_BYTES = 5 * 1024 * 1024
 MAX_AUDIO_BYTES = 25 * 1024 * 1024
+CHILD_RECORD_KEEP_DAYS = 365  # 퇴소한 아이의 원 기록은 퇴소 1년 뒤 지워요
+CONSULTATION_DRAFT_KEEP_DAYS = 7  # 확정하지 않은 상담 음성·받아쓴 글·초안은 올린 지 7일 뒤 지워요
 MAX_DOCUMENT_BYTES = 2 * 1024 * 1024
 DOCUMENT_SIZE_MESSAGE = "자료 파일은 2MiB 이하여야 해요."
 MAX_PHOTOS = 10

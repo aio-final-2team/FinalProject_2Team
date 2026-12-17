@@ -1,0 +1,5 @@
+실행 날짜: 2026-12-14
+커밋: 68cc1b65
+명령: (source .env; LANGSMITH_TRACING=true; LANGSMITH_PROJECT=yuchion-t47-ma-evidence-20261214) PYTHONPATH=apps/api:. python tools/eval_daily_note.py --model openai --cases ND-10 --repeat 1 --max-api-calls 6 --out <repo>/data/evaluation/daily_note/runs/MA-02_evidence_tmp.json
+
+{"output": "<repo>/data/evaluation/daily_note/runs/MA-02_evidence_tmp.json", "usage": {"calls": 6, "input_tokens": 15656, "output_tokens": 980, "total_tokens": 16636}, "stopped_at_limit": false, "completed_case_runs": {"none": 1}}

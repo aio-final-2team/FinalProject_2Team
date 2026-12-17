@@ -1,0 +1,82 @@
+실행 날짜: 2026-12-14
+커밋: 06f867e9
+명령: PYTHONPATH=apps/api:. <venv>/bin/python -m pytest -v -rA tests/unit/test_request_collaboration.py
+
+============================= test session starts ==============================
+platform darwin -- Python 3.12.7, pytest-9.2.0, pluggy-1.7.0 -- <venv>/bin/python
+cachedir: .pytest_cache
+rootdir: <repo>
+configfile: pyproject.toml
+plugins: langsmith-0.16.12, anyio-4.16.0
+collecting ... collected 33 items
+
+tests/unit/test_request_collaboration.py::test_supervisor_hands_consultation_to_memory_and_card PASSED [  3%]
+tests/unit/test_request_collaboration.py::test_send_merges_search_and_memory_before_writing PASSED [  6%]
+tests/unit/test_request_collaboration.py::test_checker_returns_once_then_passes PASSED [  9%]
+tests/unit/test_request_collaboration.py::test_checker_limit_hands_off_to_person PASSED [ 12%]
+tests/unit/test_request_collaboration.py::test_checker_limit_keeps_last_draft_with_failed_check PASSED [ 15%]
+tests/unit/test_request_collaboration.py::test_checker_failure_keeps_draft_and_says_it_was_not_checked PASSED [ 18%]
+tests/unit/test_request_collaboration.py::test_sensitive_issue_still_blanks_draft_at_check_limit PASSED [ 21%]
+tests/unit/test_request_collaboration.py::test_misquote_is_rewritten_with_the_reason_then_passes PASSED [ 24%]
+tests/unit/test_request_collaboration.py::test_misquote_every_time_hands_off_with_the_real_reason PASSED [ 27%]
+tests/unit/test_request_collaboration.py::test_partial_fact_misquote_every_time_hands_off_without_draft PASSED [ 30%]
+tests/unit/test_request_collaboration.py::test_malformed_checker_callback_hands_off_instead_of_passing[ok] PASSED [ 33%]
+tests/unit/test_request_collaboration.py::test_malformed_checker_callback_hands_off_instead_of_passing[reply1] PASSED [ 36%]
+tests/unit/test_request_collaboration.py::test_malformed_checker_callback_hands_off_instead_of_passing[reply2] PASSED [ 39%]
+tests/unit/test_request_collaboration.py::test_search_failure_hands_off_and_memory_failure_continues PASSED [ 42%]
+tests/unit/test_request_collaboration.py::test_same_fake_card_and_outcome_as_original_graph PASSED [ 45%]
+tests/unit/test_request_collaboration.py::test_supervisor_skips_send_for_risky_inquiry_and_complaint PASSED [ 48%]
+tests/unit/test_request_collaboration.py::test_uncertain_still_writes_and_checks_draft[inquiry] PASSED [ 51%]
+tests/unit/test_request_collaboration.py::test_uncertain_still_writes_and_checks_draft[complaint] PASSED [ 54%]
+tests/unit/test_request_collaboration.py::test_memory_failure_keeps_draft_and_marks_warning PASSED [ 57%]
+tests/unit/test_request_collaboration.py::test_partial_answer_reaches_teacher_card_with_evidence_and_warning PASSED [ 60%]
+tests/unit/test_request_collaboration.py::test_handoff_matches_original_answer_with_fake_model[\uaca8\uc6b8\ubc29\ud559\uc740 \uc5b8\uc81c\ubd80\ud130 \uc5b8\uc81c\uae4c\uc9c0\uc608\uc694?-reply0-2] PASSED [ 63%]
+tests/unit/test_request_collaboration.py::test_handoff_matches_original_answer_with_fake_model[\uc18c\ud48d \uc900\ube44\ubb3c\uc774 \ubb50\uc608\uc694?-reply1-2] PASSED [ 66%]
+tests/unit/test_request_collaboration.py::test_handoff_matches_original_answer_with_fake_model[\uae40\uc7a5 \uc900\ube44\ubb3c\uc774 \ubb50\uc608\uc694?-reply2-1] PASSED [ 69%]
+tests/unit/test_request_collaboration.py::test_no_evidence_handoff_carries_ai_reason_and_checked_honest_reply PASSED [ 72%]
+tests/unit/test_request_collaboration.py::test_unverified_document_name_stays_only_in_teacher_note PASSED [ 75%]
+tests/unit/test_request_collaboration.py::test_no_handoff_card_is_left_without_both_text_and_reason[steps0] PASSED [ 78%]
+tests/unit/test_request_collaboration.py::test_no_handoff_card_is_left_without_both_text_and_reason[steps1] PASSED [ 81%]
+tests/unit/test_request_collaboration.py::test_no_handoff_card_is_left_without_both_text_and_reason[steps2] PASSED [ 84%]
+tests/unit/test_request_collaboration.py::test_no_handoff_card_is_left_without_both_text_and_reason[steps3] PASSED [ 87%]
+tests/unit/test_request_collaboration.py::test_no_handoff_card_is_left_without_both_text_and_reason[steps4] PASSED [ 90%]
+tests/unit/test_request_collaboration.py::test_no_handoff_card_is_left_without_both_text_and_reason[steps5] PASSED [ 93%]
+tests/unit/test_request_collaboration.py::test_no_handoff_card_is_left_without_both_text_and_reason[steps6] PASSED [ 96%]
+tests/unit/test_request_collaboration.py::test_no_handoff_card_is_left_without_both_text_and_reason[steps7] PASSED [100%]
+
+==================================== PASSES ====================================
+=========================== short test summary info ============================
+PASSED tests/unit/test_request_collaboration.py::test_supervisor_hands_consultation_to_memory_and_card
+PASSED tests/unit/test_request_collaboration.py::test_send_merges_search_and_memory_before_writing
+PASSED tests/unit/test_request_collaboration.py::test_checker_returns_once_then_passes
+PASSED tests/unit/test_request_collaboration.py::test_checker_limit_hands_off_to_person
+PASSED tests/unit/test_request_collaboration.py::test_checker_limit_keeps_last_draft_with_failed_check
+PASSED tests/unit/test_request_collaboration.py::test_checker_failure_keeps_draft_and_says_it_was_not_checked
+PASSED tests/unit/test_request_collaboration.py::test_sensitive_issue_still_blanks_draft_at_check_limit
+PASSED tests/unit/test_request_collaboration.py::test_misquote_is_rewritten_with_the_reason_then_passes
+PASSED tests/unit/test_request_collaboration.py::test_misquote_every_time_hands_off_with_the_real_reason
+PASSED tests/unit/test_request_collaboration.py::test_partial_fact_misquote_every_time_hands_off_without_draft
+PASSED tests/unit/test_request_collaboration.py::test_malformed_checker_callback_hands_off_instead_of_passing[ok]
+PASSED tests/unit/test_request_collaboration.py::test_malformed_checker_callback_hands_off_instead_of_passing[reply1]
+PASSED tests/unit/test_request_collaboration.py::test_malformed_checker_callback_hands_off_instead_of_passing[reply2]
+PASSED tests/unit/test_request_collaboration.py::test_search_failure_hands_off_and_memory_failure_continues
+PASSED tests/unit/test_request_collaboration.py::test_same_fake_card_and_outcome_as_original_graph
+PASSED tests/unit/test_request_collaboration.py::test_supervisor_skips_send_for_risky_inquiry_and_complaint
+PASSED tests/unit/test_request_collaboration.py::test_uncertain_still_writes_and_checks_draft[inquiry]
+PASSED tests/unit/test_request_collaboration.py::test_uncertain_still_writes_and_checks_draft[complaint]
+PASSED tests/unit/test_request_collaboration.py::test_memory_failure_keeps_draft_and_marks_warning
+PASSED tests/unit/test_request_collaboration.py::test_partial_answer_reaches_teacher_card_with_evidence_and_warning
+PASSED tests/unit/test_request_collaboration.py::test_handoff_matches_original_answer_with_fake_model[\uaca8\uc6b8\ubc29\ud559\uc740 \uc5b8\uc81c\ubd80\ud130 \uc5b8\uc81c\uae4c\uc9c0\uc608\uc694?-reply0-2]
+PASSED tests/unit/test_request_collaboration.py::test_handoff_matches_original_answer_with_fake_model[\uc18c\ud48d \uc900\ube44\ubb3c\uc774 \ubb50\uc608\uc694?-reply1-2]
+PASSED tests/unit/test_request_collaboration.py::test_handoff_matches_original_answer_with_fake_model[\uae40\uc7a5 \uc900\ube44\ubb3c\uc774 \ubb50\uc608\uc694?-reply2-1]
+PASSED tests/unit/test_request_collaboration.py::test_no_evidence_handoff_carries_ai_reason_and_checked_honest_reply
+PASSED tests/unit/test_request_collaboration.py::test_unverified_document_name_stays_only_in_teacher_note
+PASSED tests/unit/test_request_collaboration.py::test_no_handoff_card_is_left_without_both_text_and_reason[steps0]
+PASSED tests/unit/test_request_collaboration.py::test_no_handoff_card_is_left_without_both_text_and_reason[steps1]
+PASSED tests/unit/test_request_collaboration.py::test_no_handoff_card_is_left_without_both_text_and_reason[steps2]
+PASSED tests/unit/test_request_collaboration.py::test_no_handoff_card_is_left_without_both_text_and_reason[steps3]
+PASSED tests/unit/test_request_collaboration.py::test_no_handoff_card_is_left_without_both_text_and_reason[steps4]
+PASSED tests/unit/test_request_collaboration.py::test_no_handoff_card_is_left_without_both_text_and_reason[steps5]
+PASSED tests/unit/test_request_collaboration.py::test_no_handoff_card_is_left_without_both_text_and_reason[steps6]
+PASSED tests/unit/test_request_collaboration.py::test_no_handoff_card_is_left_without_both_text_and_reason[steps7]
+============================== 33 passed in 0.26s ==============================
