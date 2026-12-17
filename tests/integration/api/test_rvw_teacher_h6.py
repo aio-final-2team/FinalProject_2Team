@@ -18,7 +18,7 @@ from tests import fake_supervisor
 from tests.integration.api.helpers import BASE, err
 from tests.integration.api.test_a_review_api import URL
 from tests.integration.api.test_consultations import book, choose, consultation_backend as consultation_backend
-from tests.integration.api.test_mt_web_reviews import browser as browser, web as web
+from tests.integration.api.test_mt_web_reviews import assert_review_reason, browser as browser, web as web
 from tests.integration.db.test_consultations import future_day
 from tests.integration.db.test_pr2fix_int import design_a as design_a
 
@@ -60,9 +60,14 @@ def test_teacher_reviews_then_books(web, consultation_backend, client, parent, t
     url, card, slot, body = chosen_consultation(client, parent, teacher, mode, monkeypatch)
     page, _, writes, reads = web
     page.set_viewport_size({"width": width, "height": 844})
-    page.set_default_timeout(12000)
     cid = card["id"]
     card_url = f"{BASE}/cards/{cid}"
+    inbox = f"/teacher/inbox/{cid}?filter=judge"
+
+    def check_consultation(article):
+        assert_review_reason(page, "AI 판단이 확실하지 않아 선생님 확인이 필요해요", "H6", "uncertain", body, fake_supervisor.REASON)
+        assert article.get_by_role("heading").inner_text() == f"상담 시간 확인 · 카드 {cid[:8]}"
+        assert article.get_by_role("link").get_attribute("href") == inbox
 
     def forward(route):
         req = route.request
@@ -95,17 +100,17 @@ def test_teacher_reviews_then_books(web, consultation_backend, client, parent, t
     menu.click()
     page.wait_for_url("**/teacher/reviews")
     article = page.get_by_role("article")
-    article.get_by_text("H6", exact=False).wait_for()
-    assert article.get_by_role("link").get_attribute("href") == f"/teacher/inbox/{cid}"
-    assert body not in article.inner_text()
+    check_consultation(article)
     capture("1-review")
     if mode == "mock" or width == 1280:
         article.get_by_role("link", name="받은함에서 보기").click()
+        page.wait_for_url("http://localhost" + inbox)
+        assert page.locator('[role=tab][aria-selected=true]').inner_text().startswith("판단 필요")
         resume = page.get_by_role("link", name="검토함에서 상담 확인하기")
         resume.wait_for()
         assert not page.get_by_role("button", name="확정하기").count()
         resume.click()
-        article.get_by_text("H6", exact=False).wait_for()
+        check_consultation(article)
     before = len(reads)
     with page.expect_response("**/staff/reviews/*/decisions") as decision:
         article.get_by_role("button", name="검토 확인").click()
@@ -128,7 +133,7 @@ def test_teacher_reviews_then_books(web, consultation_backend, client, parent, t
         assert body not in str(store.state().agent_reviews[UUID(path.split("/")[-2])]["decisions"])
 
     to_card = page.get_by_role("link", name="상담 시간 확인하기")
-    assert to_card.get_attribute("href") == f"/teacher/inbox/{cid}"
+    assert to_card.get_attribute("href") == inbox
     if mode == "db" and width == 390:
         # 검토함에서 바로 가지 않고 받은함 목록을 다시 열어도 같은 카드가 확정 가능하다.
         page.get_by_role("navigation").get_by_role("link", name="받은함").click()
@@ -136,6 +141,7 @@ def test_teacher_reviews_then_books(web, consultation_backend, client, parent, t
         page.locator(f'a[href^="/teacher/inbox/{cid}"]').click()
     else:
         to_card.click()
+        page.wait_for_url("http://localhost" + inbox)
     page.get_by_role("radio").wait_for()
     confirm = page.get_by_role("button", name="확정하기", exact=True)
     page.get_by_text("검토 상태를 확인하고 있어요").wait_for(state="hidden")
