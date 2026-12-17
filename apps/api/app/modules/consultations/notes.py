@@ -9,10 +9,10 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.engine import Connection
 
+from app.core.db import transaction
 from app.api.schemas.consultation_notes import ConsultationContent
 from app.core import config
 from app.core.constants import CONSULTATION_DRAFT_KEEP_DAYS
-from app.core.db import transaction
 from app.modules.consultations.video import _booking
 from app.modules.orchestration import store
 
