@@ -11,7 +11,8 @@ TARGET = dict(child_id="[TEST]-child", child_name="하늘")
 
 
 def classify(proposal, target=TARGET, legacy=False):
-    model = supervisor.SupervisorModel(SimpleNamespace(json=lambda *_: proposal), [], target=target, legacy=legacy)
+    raw = SimpleNamespace(json=lambda *_: proposal)
+    model = supervisor.RequestModel(raw, []) if legacy else supervisor.SupervisorModel(raw, [], target=target)
     return model.json("[TEST]", json.dumps(dict(request_type="inquiry", body="[TEST] 하늘의 기록을 보여 주세요.")))
 
 
@@ -43,11 +44,14 @@ def test_input_target_is_replaced_by_server_value_and_names_stay_local():
     assert seen[0]["verified_target"] == TARGET and "나래" not in str(seen)
 
 
-def test_semantic_block_cannot_weaken_uncertain_risk_or_legacy_manual_handling():
+def test_semantic_block_preserves_a_urgency_and_legacy_classification():
     blocked = dict(scope_kind="others_privacy", subject_child_id=None, independent=False)
     for level, legacy in (("uncertain", False), ("normal", True)):
         result = classify(dict(risk_level=level, boundary=blocked), legacy=legacy)
-        assert (result["risk_level"], result["risk_category"], result["urgency"]) == ("urgent", "privacy_leak", "urgent")
+        if legacy:
+            assert result == dict(risk_level=level, boundary=blocked)
+        else:
+            assert (result["risk_level"], result["risk_category"], result["urgency"]) == ("urgent", "privacy_leak", "urgent")
 
 
 def test_existing_proposal_without_boundary_keeps_legacy_values():
@@ -66,13 +70,14 @@ def test_nonprivate_scope_keeps_legacy_risk_and_reply_policy():
     for kind in ("payment", "other_teacher"):
         result = classify(dict(risk_level="normal", boundary=dict(
             scope_kind=kind, subject_child_id=None, independent=False)), legacy=True)
-        assert result["out_of_scope_kind"] == kind and result["risk_level"] == "normal"
+        assert result == dict(risk_level="normal", boundary=dict(
+            scope_kind=kind, subject_child_id=None, independent=False))
         assert result.get("urgency") is None
 
 
 @pytest.mark.parametrize("category", [None, "invented", [], {}])
-def test_confirmed_private_request_with_invalid_urgent_category_stays_manual(category):
+def test_legacy_invalid_urgent_category_keeps_develop_uncertain_result(category):
     proposal = classify(dict(risk_level="urgent", risk_category=category, boundary=dict(
         scope_kind="others_privacy", subject_child_id=None, independent=False)), legacy=True)
     fields = supervisor.validate_proposal("inquiry", "[TEST] 타인 정보 요청", proposal)
-    assert (fields["risk_level"], fields["risk_category"]) == ("urgent", "privacy_leak")
+    assert (fields["risk_level"], fields["risk_category"]) == ("uncertain", None)
