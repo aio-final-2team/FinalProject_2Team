@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSession } from "@/app/session";
-import type { CardItem } from "./cards";
+import { cardHeading, type CardItem } from "./cards";
 import { api, ApiError } from "./client";
 import type { RequestType } from "./requests";
 
@@ -86,6 +86,32 @@ export function useReviewList(cardId?: string | false) {
   });
 }
 
+async function myConsultations(userId: string | undefined, signal: AbortSignal) {
+  if (!userId) return [];
+  const cards = await readAll<CardItem>("/api/v1/cards?assignee=me&kind=consult_slots&", signal);
+  return cards.filter((c) => c.kind === "consult_slots" && c.assignee?.id === userId);
+}
+
+// 검토 목록을 다시 읽을 때 담당도 다시 대조한다. 검토 한 건마다 상세를 요청하지 않는다.
+export function useReviewConsultations(enabled: boolean, updatedAt: number) {
+  const { user } = useSession();
+  return useQuery({
+    queryKey: ["cards", "review-consultations", user?.org_id, user?.id, updatedAt],
+    enabled: enabled && user?.role === "teacher",
+    gcTime: 0,
+    retry: false,
+    refetchOnWindowFocus: false,
+    queryFn: async ({ signal }) => {
+      const cards = await myConsultations(user?.id, signal);
+      return new Map(cards.map((card) => {
+        // 신청 제목은 본문 첫 줄의 사본이다. 검토함에는 받은함의 대체 제목만 남긴다.
+        const heading = cardHeading(card.request_id === null ? card : { ...card, title: "" });
+        return [card.id, { ...heading, choices: card.parent_choice_count }];
+      }));
+    },
+  });
+}
+
 // 카드 상세에는 담당이 없다. 검토함의 노출 여부로 담당을 추측하지 않는다.
 export function useMyConsultation(cardId?: string, version?: number) {
   const { user } = useSession();
@@ -96,8 +122,8 @@ export function useMyConsultation(cardId?: string, version?: number) {
     staleTime: 0,
     retry: false,
     queryFn: async ({ signal }) => {
-      const cards = await readAll<CardItem>("/api/v1/cards?assignee=me&kind=consult_slots&", signal);
-      const mine = cards.find((c) => c.id === cardId && c.kind === "consult_slots" && c.assignee?.id === user?.id);
+      const cards = await myConsultations(user?.id, signal);
+      const mine = cards.find((c) => c.id === cardId);
       if (mine && version !== undefined && mine.version !== version) throw new ApiError(409, "카드가 바뀌었어요.");
       return mine?.parent_choice_count ?? null;
     },

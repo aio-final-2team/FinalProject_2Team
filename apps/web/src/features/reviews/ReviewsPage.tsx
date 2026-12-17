@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
 import { ApiError } from "@/api/client";
 import { TYPE_LABEL } from "@/api/requests";
-import { useMyConsultation, useStaffReviews, type ReviewAction, type StaffReview } from "@/api/reviews";
+import { useReviewConsultations, useStaffReviews, type ReviewAction, type StaffReview } from "@/api/reviews";
 import { Button } from "@/components/Button";
 import { Icon } from "@/components/Icon";
 import { ErrorState, errorText } from "@/components/QueryState";
@@ -45,8 +45,13 @@ function reasonText(reason: string) {
   return [...new Set(messages)].join(" ");
 }
 
-function title(r: StaffReview) {
-  if (r.kind === "consult_slots" && r.target.card_id) return `상담 시간 확인 · 카드 ${r.target.card_id.slice(0, 8)}`;
+function title(r: StaffReview, cards: ReturnType<typeof useReviewConsultations>["data"]) {
+  if (r.kind === "consult_slots" && r.target.card_id) {
+    const card = cards?.get(r.target.card_id);
+    if (!card) return `상담 시간 확인 · 카드 ${r.target.card_id.slice(0, 8)}`;
+    const who = [card.childName, card.requesterName].filter(Boolean).join(" · ");
+    return [who, card.title].filter(Boolean).join(" — ") || "상담 시간 확인";
+  }
   return `${WORK[r.target.work_type] ?? "업무"} · ${KIND[r.kind] ?? "검토"}`;
 }
 const inbox = (role: StaffRole, id: string, judge: boolean) => `/${role}/inbox/${id}${judge ? "?filter=judge" : ""}`;
@@ -71,9 +76,10 @@ function original(role: StaffRole, { target, kind }: StaffReview) {
   // shortcut: 상담 기록 상세 화면이 생기면 consultation_note_id로 연결한다.
 }
 
-function ReviewDetail({ role, item, busy, pending, onDecide }: {
+function ReviewDetail({ role, item, heading, busy, pending, onDecide }: {
   role: StaffRole;
   item: StaffReview;
+  heading: string;
   busy: boolean;
   pending?: ReviewAction;
   onDecide: (action: ReviewAction) => void;
@@ -83,7 +89,7 @@ function ReviewDetail({ role, item, busy, pending, onDecide }: {
   return (
     <article aria-labelledby="review-title" className="min-w-0 rounded-2xl bg-card p-5 shadow-card lg:sticky lg:top-6 lg:col-start-2 lg:p-6">
       <Pill tone={item.allowed_actions.length ? "action" : "wait"}>{item.allowed_actions.length ? "내가 확인할 항목" : "읽기 전용"}</Pill>
-      <h2 id="review-title" className="mt-3 text-title2 font-bold">{title(item)}</h2>
+      <h2 id="review-title" className="mt-3 text-title2 font-bold [overflow-wrap:anywhere]">{heading}</h2>
       {card && <p className="mt-3 break-keep text-body">받은함에서 학부모의 상담 요청과 시간 선택 여부를 확인해 주세요.</p>}
       <p className="mt-3 whitespace-pre-wrap text-callout leading-relaxed text-ink2 [overflow-wrap:anywhere]">{reasonText(item.reason)}</p>
       {link && (
@@ -107,6 +113,9 @@ function ReviewDetail({ role, item, busy, pending, onDecide }: {
                 </Button>
               ))}
             </div>
+            {item.allowed_actions.includes("recheck") && (
+              <p className="mt-2 break-keep text-footnote text-ink2">재점검을 누르면 이 업무가 다시 처리 대기 상태로 돌아가요.</p>
+            )}
           </>
         ) : <p className="text-footnote text-ink2">다른 담당자 확인을 기다리고 있어요. 다시 불러오기를 누르면 최신 상태를 볼 수 있어요.</p>}
       </div>
@@ -135,7 +144,9 @@ export function ReviewsPage({ role }: { role: StaffRole }) {
   const gone = selected && !item && list.isSuccess;
   const confirmed = list.isSuccess && decide.isSuccess ? decide.variables.consultCard : undefined;
   const nextCard = confirmed && !rows.some((r) => r.target.card_id === confirmed) ? confirmed : undefined;
-  const mine = useMyConsultation(nextCard);
+  const consultations = useReviewConsultations(!!nextCard || rows.some((r) => !!consultCard(role, r)), list.dataUpdatedAt);
+  const cards = consultations.isSuccess ? consultations.data : undefined;
+  const choices = nextCard ? cards?.get(nextCard)?.choices : null;
   const busy = list.isFetching || decide.isPending;
   const conflict = decide.error instanceof ApiError && decide.error.status === 409;
 
@@ -167,8 +178,8 @@ export function ReviewsPage({ role }: { role: StaffRole }) {
         {nextCard && (
           <div className="mb-4 rounded-2xl bg-card p-5 shadow-card">
             <p className="text-body font-semibold">상담 검토를 마쳤어요.{" "}
-              {mine.isSuccess && !mine.isFetching && mine.data !== null &&
-                (mine.data ? "예약은 받은함에서 확정해 주세요." : "학부모가 시간을 고르면 확정할 수 있어요")}</p>
+              {choices != null &&
+                (choices ? "예약은 받은함에서 확정해 주세요." : "학부모가 시간을 고르면 확정할 수 있어요")}</p>
             <Link to={inbox("teacher", nextCard, true)} state={{ reviewCard: nextCard, confirmed: true }}
               className="mt-2 inline-flex min-h-11 items-center gap-1 text-callout font-semibold text-accent-ink">
               상담 시간 확인하기<Icon name="chevR" />
@@ -183,20 +194,20 @@ export function ReviewsPage({ role }: { role: StaffRole }) {
         )}
         {list.isError ? (
           <ErrorState error={list.error} retrying={list.isFetching} onRetry={() => void list.refetch()} />
-        ) : list.isPending ? (
+        ) : list.isPending || (consultations.isLoading && !gone) ? (
           <SkeletonRows n={3} />
         ) : !rows.length && !gone ? (
           <StateView kind="empty" audience="staff" title="지금 검토할 항목이 없어요" />
         ) : (
           <div className="grid items-start gap-6 lg:grid-cols-[2fr_3fr]">
-            {item ? <ReviewDetail role={role} item={item} busy={busy} onDecide={submit}
+            {item ? <ReviewDetail role={role} item={item} heading={title(item, cards)} busy={busy} onDecide={submit}
               pending={decide.isPending && decide.variables.id === item.id ? decide.variables.action : undefined} /> : (
               <div role="status" className="rounded-2xl bg-card p-5 shadow-card lg:col-start-2">
                 <p className="font-semibold">이미 처리돼서 목록에서 빠졌어요</p>
                 {rows.length > 0 && <p className="text-callout text-ink2">목록에서 다음 항목을 골라 주세요.</p>}
               </div>
             )}
-            {rows.length > 0 && <section aria-label="검토 목록" className="min-w-0 lg:col-start-1 lg:row-start-1">
+            {consultations.isLoading && rows.length > 0 ? <SkeletonRows n={3} /> : rows.length > 0 && <section aria-label="검토 목록" className="min-w-0 lg:col-start-1 lg:row-start-1">
               <h2 className="mb-2 px-1 text-headline font-bold">검토 목록</h2>
               <ul className="overflow-hidden rounded-2xl bg-card shadow-card">
                 {rows.map((row) => (
@@ -205,7 +216,7 @@ export function ReviewsPage({ role }: { role: StaffRole }) {
                       onClick={() => { decide.reset(); choose(row.id); }}
                       className="flex w-full items-center gap-3 py-3 pr-11 pl-4 text-left hover:bg-fill aria-[current=true]:bg-tint lg:pr-4">
                       <span className="min-w-0 flex-1">
-                        <b className="block text-callout">{title(row)}</b>
+                        <b className="block text-callout [overflow-wrap:anywhere]">{title(row, cards)}</b>
                         <span className="mt-1 block truncate text-footnote text-ink2">{reasonText(row.reason)}</span>
                       </span>
                       {row.allowed_actions.length ? <Icon name="chevR" className="size-4 text-accent-ink" /> : <Pill>읽기 전용</Pill>}

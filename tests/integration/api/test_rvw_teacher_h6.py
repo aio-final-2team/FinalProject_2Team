@@ -66,7 +66,10 @@ def test_teacher_reviews_then_books(web, consultation_backend, client, parent, t
 
     def check_consultation(article):
         assert_review_reason(page, "AI 판단이 확실하지 않아 선생님 확인이 필요해요", "H6", "uncertain", body, fake_supervisor.REASON)
-        assert article.get_by_role("heading").inner_text() == f"상담 시간 확인 · 카드 {cid[:8]}"
+        assert card["title"] == body and card["child_name"] and card["requester_name"]
+        heading = f'{card["child_name"]} · {card["requester_name"]} — {card["status_label"]}'
+        assert article.get_by_role("heading").inner_text() == heading
+        assert page.locator('button[aria-current="true"] b').inner_text() == heading
         assert article.get_by_role("link").get_attribute("href") == inbox
 
     def forward(route):

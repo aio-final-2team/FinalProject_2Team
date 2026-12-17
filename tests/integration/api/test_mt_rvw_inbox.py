@@ -141,7 +141,8 @@ def test_before_parent_choice(scene, via_review):
 
 @pytest.mark.parametrize("width", [390, 1280])
 def test_read_only_consultation(scene, width):
-    page, start, reviews, *_ = scene
+    page, start, reviews, card, *_ = scene
+    card.update(child_name="하늘", requester_name="하늘이 보호자", title="12/18 상담 희망", request_id=None)
     page.set_viewport_size({"width": width, "height": 844})
     reviews.append(review(readonly=True))
     start("teacher")
@@ -154,6 +155,8 @@ def test_read_only_consultation(scene, width):
     assert not bar.get_by_role("link").count() and not bar.get_by_role("button").count()
     page.go_back()
     detail.wait_for()
+    assert detail.get_by_role("heading").inner_text() == "하늘 · 하늘이 보호자 — 12/18 상담 희망"
+    assert "신청 원문" not in page.locator("body").inner_text() and "재점검" not in detail.inner_text()
     capture(page, "5-readonly")
 
 
@@ -197,6 +200,7 @@ def test_conflict_does_not_select_another_card(scene, width):
     assert len(reads) >= 2 and len(writes) == 1
     assert GONE in page.locator("body").inner_text(), "409 뒤 다음 상담이 자동으로 열림"
     assert not page.get_by_role("article").count()
+    page.get_by_role("region", name="검토 목록").get_by_text(f"상담 시간 확인 · 카드 {OTHER[:8]}", exact=True).wait_for()
     capture(page, "4-conflict")
     page.get_by_role("region", name="검토 목록").get_by_role("button").click()
     assert OTHER in page.get_by_role("article").get_by_role("link").get_attribute("href")
