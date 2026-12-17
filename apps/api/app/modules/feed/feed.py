@@ -10,6 +10,7 @@ from app.core import class_photos as class_photo_rules, config, feed as rules, f
 from app.core.constants import CONSENT_VERSION
 from app.core.db import transaction
 from app.core.errors import ApiError
+from app.core.access_log import mark
 from app.core.request_id import active_trace_id
 from app.modules.notifications.notifications import enqueue
 
@@ -337,10 +338,14 @@ def album(user, lane, target_id, child_id, page, size, sort):
 
 def file(user, photo_id):
     with transaction() as connection:
-        row = connection.execute(text("SELECT post_id,org_id FROM feed_photos WHERE id=:id"),
+        row = connection.execute(text("""SELECT f.post_id,f.org_id,p.lane FROM feed_photos f
+            JOIN feed_posts p ON (p.org_id,p.id)=(f.org_id,f.post_id) WHERE f.id=:id"""),
                                  {"id": photo_id}).mappings().one_or_none()
         if row is None:
+            mark(resource="feed_photo")
             deny(user, photo_id, 404)
+        lane = "neighborhood" if row["org_id"] != user.org_id else row["lane"]
+        mark(resource=f"feed_photo.{lane}", result="denied")
         if row["org_id"] != user.org_id:
             region = connection.scalar(text("SELECT region FROM organizations WHERE id=:org"), {"org": user.org_id})
             if not config.settings.optional_features or user.role != "parent" or not region or not region.strip():

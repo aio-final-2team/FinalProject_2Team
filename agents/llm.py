@@ -17,13 +17,16 @@ import logging
 import os
 import time
 from contextlib import contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
+from time import perf_counter
 from typing import Protocol
 
 log = logging.getLogger(__name__)
 TIMEOUT_SECONDS = 30.0
 RETRY_DELAYS = (1.0, 2.0)
+# data/evaluation/photos/2026-12-14_사진_처리_위치_비교.md의 단가표. 배포판을 지정하면 우선한다.
+PRICE_VERSIONS = {"gpt-6-luna": "photos-2026-12-14"}
 
 # LangSmith는 이 값을 처음 추적할 때 한 번 읽고 계속 쓴다(그래프 추적도 같은 값을 쓴다).
 # 그래서 불러올 때 기본값을 넣어 둔다. 환경에 false가 이미 있으면 건드리지 않는다.
@@ -123,6 +126,7 @@ def _prompt_headers():
 class _Call:
     retries: int = 0
     last_retry_error: str | None = None
+    retry_stats: dict = field(default_factory=dict)
     response: object = None
     output: str | None = None
 
@@ -177,6 +181,7 @@ def model_call(model, role, *, system="", user="", audio=None):
             size = os.fstat(audio.fileno()).st_size if audio else len(system) + len(user)
             prompt, completion = call.tokens()
             record(model=model, role=role, prompt_version=version, latency_ms=elapsed, retries=call.retries,
+                   retry_stats=call.retry_stats, price_version=os.getenv("LLM_PRICE_VERSION") or PRICE_VERSIONS.get(model),
                    prompt_tokens=prompt, completion_tokens=completion, input_chars=size, output_text=call.output,
                    outcome="failed" if error_type else "ok", error_type=error_type or call.last_retry_error)
         except Exception as error:  # API 패키지가 없는 별도 실행이나 계측 오류도 모델 결과를 덮지 않는다.
@@ -213,7 +218,12 @@ class OpenAIModel:
                 except Exception as error:  # noqa: BLE001 - 종류를 보고 다시 할지 정한다
                     if attempt < len(self.retry_delays) and retryable(error):
                         call.last_retry_error = type(error).__name__
+                        start_wait = perf_counter()
                         self.sleep(self.retry_delays[attempt])
+                        wait_ms = round((perf_counter() - start_wait) * 1000)
+                        stats = call.retry_stats.setdefault(call.last_retry_error, dict(count=0, wait_ms=0))
+                        stats["count"] += 1
+                        stats["wait_ms"] += wait_ms
                         continue
                     raise ModelError(type(error).__name__) from error
             try:

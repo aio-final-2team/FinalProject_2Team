@@ -13,6 +13,7 @@ from app.api.schemas.views import (NotificationList, NotificationResponse, Draft
                                   MemoryKind, MemoryList, RegenerateResponse, MemoryConfirmation, SavedAnswerResponse)
 from app.api.schemas.common import errors
 from app.core.auth import CurrentUser, current_user as note_user, require_roles as note_roles
+from app.core.access_log import viewed
 from app.core.constants import DOCUMENT_SIZE_MESSAGE, MAX_DOCUMENT_BYTES
 from app.core.errors import ApiError
 from app.core.features import optional_feature
@@ -99,7 +100,7 @@ def saved_answer_status(answer_id: UUID, body: SavedAnswerStatusIn,
 @router.get("/daily-notes", response_model=NoteList, responses=errors(401, 403, 404, 422))
 def note_list(date: Date, classroom_id: UUID | None = None, page: int = Query(1, ge=1), size: int = Query(20, ge=1, le=100),
               sort: Sort = "-created_at", user: CurrentUser = Depends(note_user)):
-    return backend.notes.list_notes(user, date, classroom_id, page, size, sort)
+    return viewed("daily_note", backend.notes.list_notes(user, date, classroom_id, page, size, sort))
 
 
 @router.patch("/daily-notes/{note_id}", response_model=NoteResponse, responses=errors(401, 403, 404, 409, 422))

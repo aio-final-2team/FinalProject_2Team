@@ -10,6 +10,7 @@ from sqlalchemy import text
 
 from app.core.constants import CHILD_RECORD_KEEP_DAYS
 from app.core.db import transaction
+from app.core.log_policy import row_counts
 from app.maintenance import withdraw_child
 from app.modules.photos.class_photos import lock_org
 
@@ -115,6 +116,8 @@ def run(connection, child_id):
     connection.execute(text("""UPDATE saved_answers SET source_card_id=NULL
         WHERE org_id=:org AND source_card_id=ANY(:cards)"""), key)
 
+    sources = {t: f"{t} WHERE org_id=:org AND ({where})" for t, where in ROWS.items()}
+    counts = row_counts(connection, sources, key)
     deleted, names = {}, []
     for table, condition in ROWS.items():
         where = f"FROM {table} WHERE org_id=:org AND ({condition})"
@@ -138,7 +141,8 @@ def run(connection, child_id):
             """), key)
     connection.execute(text("""INSERT INTO events(org_id,actor_type,action,detail)
         VALUES (:org,'system','child_records_purged',CAST(:detail AS jsonb))"""),
-        {"org": key["org"], "detail": json.dumps({"child_id": str(child_id), "deleted": deleted})})
+        {"org": key["org"], "detail": json.dumps({"child_id": str(child_id), "deleted": deleted,
+            "due": counts, "remaining": row_counts(connection, sources, key)})})
     return names
 
 

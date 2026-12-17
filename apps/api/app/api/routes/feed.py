@@ -18,7 +18,7 @@ from app.api.schemas.feed import (Album, HidePost, PostList, PostResponse, PostU
                                  FaceReview, FaceConfirmation)
 from app.api.schemas.feed import NeighborhoodList, NeighborhoodPatch, NeighborhoodShared
 from app.api.schemas.feed import Engagement, CommentBody, CommentResponse, CommentList
-from app.core import media
+from app.core import access_log, media
 from app.core.constants import MAX_PHOTO_BYTES, MAX_PHOTOS, MAX_POST_BYTES
 from app.core.auth import CurrentUser, current_user
 from app.core.errors import ApiError
@@ -202,6 +202,7 @@ class OpenPhotoResponse(StreamingResponse):
 }}, **errors(401, 403, 404, 422)}, response_class=StreamingResponse)
 def photo_file(photo_id: UUID, user: CurrentUser = Depends(current_user)):
     photo = backend.feed.file(user, photo_id)
+    access_log.mark(result="missing")
     path = media.path(photo["storage_path"])
     try:
         handle = path.open("rb")

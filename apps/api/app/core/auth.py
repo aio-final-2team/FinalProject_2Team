@@ -12,6 +12,7 @@ from fastapi import Depends, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel
 
+from app.core.access_log import mark
 from app.core.config import settings
 from app.core.errors import ApiError
 from app import backend
@@ -27,6 +28,7 @@ class CurrentUser(BaseModel):
 
 
 def issue_token(user) -> str:
+    mark(user=user)
     now = datetime.now(timezone.utc)
     claims = {
         "sub": str(user.id),
@@ -43,6 +45,7 @@ def current_user(request: Request, cred: HTTPAuthorizationCredentials | None = D
     if cred is None:
         raise ApiError(401, "UNAUTHENTICATED")
     user = user_from_token(cred.credentials)
+    mark(user=user)
     request.state.qa_org_id = user.org_id
     return user
 
@@ -54,7 +57,9 @@ def user_from_token(token: str) -> CurrentUser:
         if "kind" in claims or not isinstance(claims["sub"], str):
             raise ValueError("sub: UUID 문자열 필요")
         user_id = UUID(claims["sub"])
-    except (jwt.PyJWTError, KeyError, ValueError):
+    except (jwt.PyJWTError, KeyError, ValueError) as exc:
+        if isinstance(exc, jwt.ExpiredSignatureError):
+            mark(result="expired")
         raise ApiError(401, "UNAUTHENTICATED") from None
     user = backend.users.get_user(user_id)
     if (user is None or not user.is_active or claims.get("ver") != user.token_version

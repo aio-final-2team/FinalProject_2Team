@@ -428,11 +428,12 @@ def confirm(user, memory_id, decision):
 
 def expire_care_candidates():
     with transaction() as connection:
-        return connection.execute(text("""
-            UPDATE memories m SET confirm_status='discarded',confirmed_at=NULL,content='',structured='{}'::jsonb
-            WHERE m.kind='care_note' AND m.confirm_status='pending' AND m.deleted_at IS NULL
-              AND m.created_at<=now()-make_interval(days => :days)
-        """), {"days": CARE_CANDIDATE_KEEP_DAYS}).rowcount
+        from app.core.log_policy import expire_rows
+        return expire_rows(connection, "care_note", "memories m", """
+            m.kind='care_note' AND m.confirm_status='pending' AND m.deleted_at IS NULL
+            AND m.created_at<=now()-make_interval(days => :days)
+        """, {"days": CARE_CANDIDATE_KEEP_DAYS},
+            "UPDATE memories m SET confirm_status='discarded',confirmed_at=NULL,content='',structured='{}'::jsonb")
 
 
 def candidates_for_request(user, request_id):

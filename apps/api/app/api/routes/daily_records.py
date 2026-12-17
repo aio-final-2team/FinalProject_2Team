@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, Query, Response
 from app import backend
 from app.api.schemas.common import errors
 from app.api.schemas.daily_records import DailyRecordIn, DailyRecordOut, DailyRecordsOut
+from app.core.access_log import viewed
 from app.core.auth import CurrentUser, require_roles
 
 router = APIRouter(tags=["[제안] 하루 중 기록"])
@@ -17,7 +18,7 @@ router = APIRouter(tags=["[제안] 하루 중 기록"])
             responses=errors(401, 403, 404, 422))
 def list_records(classroom_id: UUID, note_date: date = Query(alias="date"),
                  user: CurrentUser = Depends(require_roles("teacher", "director"))):
-    return backend.daily_records.list_records(user, classroom_id, note_date)
+    return viewed("daily_record", backend.daily_records.list_records(user, classroom_id, note_date))
 
 
 @router.post("/classrooms/{classroom_id}/records", response_model=DailyRecordOut, status_code=201,

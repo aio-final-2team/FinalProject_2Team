@@ -1,3 +1,4 @@
+import { useScreenEntry } from "@/features/common/useScreenEntry";
 import { useNavigate, useRouteError } from "react-router";
 import { HOME, useSession } from "@/app/session";
 import { StateView } from "./StateView";
@@ -5,6 +6,7 @@ import { StateView } from "./StateView";
 /** 화면 코드가 예기치 않게 멈췄을 때 개발자용 오류 대신 보여 주는 화면. 다시 열기와 첫 화면으로만 둔다 */
 export function RouteError() {
   const error = useRouteError();
+  useScreenEntry(true);
   const nav = useNavigate();
   const { role } = useSession();
   if (import.meta.env.DEV) console.error(error);

@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends
 from app.core.features import optional_feature
 from app.api.schemas.common import errors
 
-from app.api.routes import auth, requests, cards, resources, feed, consents, busy_blocks
+from app.api.routes import auth, telemetry, requests, cards, resources, feed, consents, busy_blocks
 from app.api.routes import agent_reviews, daily_records
 from app.api.routes import note_replies
 from app.api.routes import calendar, notification_settings, staff_ask
@@ -17,6 +17,7 @@ from app.api.routes import onboarding, invites
 
 api_router = APIRouter(prefix="/api/v1")
 api_router.include_router(auth.router)
+api_router.include_router(telemetry.router)
 api_router.include_router(onboarding.router)
 api_router.include_router(invites.router)
 api_router.include_router(requests.router)

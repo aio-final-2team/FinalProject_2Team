@@ -26,8 +26,12 @@ def end(c, run, reason):
     run.update(status="ended", ended_at=rules.now())
     c.execute(text("UPDATE bus_runs SET status='ended',ended_at=:ended_at WHERE id=:id"), run)
     c.execute(text("DELETE FROM bus_positions WHERE run_id=:id"), run)
-    c.execute(text("INSERT INTO events(org_id,actor_type,action,detail) VALUES (:org_id,'system','completed',"
-                   "CAST(:detail AS jsonb))"), run | {"detail": json.dumps({"run_id": str(run["id"]), "reason": reason})})
+    # 종료 이력의 기존 두 칸은 유지하고 같은 운행의 삭제 검사를 붙인다.
+    detail = json.dumps({"run_id": str(run["id"]), "reason": reason})
+    c.execute(text("""INSERT INTO events(org_id,actor_type,action,detail)
+        SELECT :org_id,'system','checked',CAST(:detail AS jsonb) || jsonb_build_object('remaining_position_count',count(*))
+        FROM bus_positions WHERE run_id=:id
+        UNION ALL SELECT :org_id,'system','completed',CAST(:detail AS jsonb)"""), run | {"detail": detail})
 
 
 def auto_end(org_id=None):

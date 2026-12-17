@@ -78,7 +78,7 @@ def note_issues(codes):
 
 
 @best_effort
-def record(*, model, role=None, prompt_version=None, prompt_tokens=0, completion_tokens=0,
+def record(*, model, price_version=None, retry_stats=None, role=None, prompt_version=None, prompt_tokens=0, completion_tokens=0,
            latency_ms=0, retries=0, outcome="ok", error_type=None, input_chars=0, output_text=None):
     run = _current.get()
     meta = run.meta if run else dict(feature="unknown", role=role or "unknown", version=None,
@@ -87,14 +87,17 @@ def record(*, model, role=None, prompt_version=None, prompt_tokens=0, completion
     if run:
         _current.set(replace(run, last_id=None, attempts=None))
     output = fingerprint(output_text)
+    stats = {identifier(code): dict(count=int(v["count"]), wait_ms=int(v["wait_ms"]))
+             for code, v in (retry_stats or {}).items()}
     row_id = write("""
         INSERT INTO ai_runs(org_id,child_id,feature,role,model,prompt_version,prompt_tokens,completion_tokens,
             latency_ms,retries,outcome,error_type,check_issue_codes,memory_ids,rule_ids,input_chars,output_chars,
-            output_sha,target_type,target_id,trace_id,detail)
+            output_sha,target_type,target_id,trace_id,detail,price_version,retry_stats)
         VALUES (:org,:child,:feature,:role,:model,:version,:prompt,:completion,:ms,:retries,:outcome,:error,
             CAST(:codes AS jsonb),CAST(:memories AS jsonb),CAST(:rules AS jsonb),:inputs,:outputs,:sha,
-            :target_type,:target_id,:trace,CAST(:detail AS jsonb)) RETURNING id
+            :target_type,:target_id,:trace,CAST(:detail AS jsonb),:price,CAST(:stats AS jsonb)) RETURNING id
     """, dict({k: identifier(v) for k, v in meta.items()}, model=identifier(model),
+              price=identifier(price_version or "unconfigured"), stats=json.dumps(stats),
               version=identifier(meta["version"] or prompt_version), prompt=prompt_tokens, completion=completion_tokens,
               ms=latency_ms, retries=retries, outcome=outcome, error=identifier(error_type), **_issues(attempts),
               memories=json.dumps(run.memories if run else []), rules=json.dumps(run.rules if run else []),

@@ -6,7 +6,7 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.engine import Connection
 
-from app.core import consultation_notes, users
+from app.core import access_log, consultation_notes, users
 from app.core.db import transaction
 from app.modules.consultations import commands, notes, ports
 from app.modules.consultations.notes import save_summary as save_summary
@@ -60,6 +60,7 @@ def _check(incident, item, kind):
         raise PermissionError("담임 전용 상담 업무예요")
 
 
+@access_log.audit_memo
 def private_memo(conn, org_id, user, booking_id):
     scope = _scope(conn, org_id, booking_id)
     if not user or user.id != scope.teacher_id or user.org_id != org_id or user.role != "teacher" or not user.is_active:

@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, Query
 from app import backend
 from app.api.schemas.agent_reviews import ReviewDecision, ReviewKind, ReviewList, ReviewResult
 from app.api.schemas.common import errors
-from app.core import users
+from app.core import access_log, users
 from app.core.auth import CurrentUser, require_roles
 
 router = APIRouter(prefix="/staff/reviews", tags=["교직원 검토"])
@@ -27,7 +27,7 @@ def _reviews():
 def list_reviews(kind: ReviewKind | None = None, classroom_id: UUID | None = None,
                  page: int = Query(1, ge=1), size: int = Query(20, ge=1, le=100),
                  user: CurrentUser = Depends(staff)):
-    return _reviews().listing(user, kind, classroom_id, page, size)
+    return access_log.viewed("review", _reviews().listing(user, kind, classroom_id, page, size))
 
 
 @router.post("/{id}/decisions", response_model=ReviewResult, responses=errors(401, 403, 404, 409, 422))

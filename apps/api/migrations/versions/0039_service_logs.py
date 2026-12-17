@@ -17,6 +17,8 @@ CREATE TABLE ai_runs (
     role text NOT NULL,
     model text NOT NULL,
     prompt_version text,
+    price_version text NOT NULL DEFAULT 'unconfigured',
+    retry_stats jsonb NOT NULL DEFAULT '{}' CHECK (jsonb_typeof(retry_stats)='object'),
     prompt_tokens integer NOT NULL DEFAULT 0 CHECK (prompt_tokens >= 0),
     completion_tokens integer NOT NULL DEFAULT 0 CHECK (completion_tokens >= 0),
     latency_ms integer NOT NULL DEFAULT 0 CHECK (latency_ms >= 0),

@@ -14,6 +14,7 @@ from app.api.routes.feed import OpenPhotoResponse, uploads
 from app.api.schemas.class_photos import AssignmentResult, FaceAssignment, PhotoDay, PhotoList, PublishPhotos
 from app.api.schemas.common import errors
 from app.core import class_photos as rules, jobs, media
+from app.core.access_log import mark, viewed
 from app.core.auth import CurrentUser, current_user, require_roles
 from app.core.consents import require_complete
 from app.core.constants import MAX_PHOTO_BYTES, MAX_CLASS_PHOTOS
@@ -69,7 +70,7 @@ async def upload(classroom_id: UUID, taken_on: date, request: Request, backgroun
 
 @router.get("/classrooms/{classroom_id}/class-photos", response_model=PhotoDay, responses=errors(401, 403, 404, 422))
 def day(classroom_id: UUID, taken_on: date, user: CurrentUser = Depends(require_roles("teacher", "director"))):
-    return backend.class_photos.day(user, classroom_id, taken_on)
+    return viewed("class_photo_list", backend.class_photos.day(user, classroom_id, taken_on))
 
 
 @router.patch("/class-photos/{photo_id}/faces/{face_id}", response_model=AssignmentResult,
@@ -88,12 +89,14 @@ def publish(classroom_id: UUID, taken_on: date, body: PublishPhotos,
 
 @router.get("/class-photos", response_model=PhotoList, responses=errors(401, 403))
 def parent_photos(user: CurrentUser = Depends(require_roles("parent"))):
-    return backend.class_photos.parent_list(user)
+    return viewed("class_photo_list", backend.class_photos.parent_list(user))
 
 
 @file_router.get("/class-photos/{photo_id}/file", response_class=StreamingResponse, responses=errors(401, 403, 404, 422))
 def file(photo_id: UUID, user: CurrentUser = Depends(current_user)):
+    mark(resource="class_photo")
     photo = backend.class_photos.file(user, photo_id)
+    mark(result="missing")
     try:
         handle = media.path(photo["storage_path"]).open("rb")
     except FileNotFoundError:

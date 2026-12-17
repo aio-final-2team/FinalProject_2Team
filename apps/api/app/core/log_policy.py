@@ -91,6 +91,24 @@ def identifier(value):
     return fingerprint(key)["sha"]
 
 
+@best_effort
+def row_counts(conn, sources, params):
+    """정리 대상 조회가 실패해도 원래 업무는 계속한다. 표와 조건은 내부 상수만 받는다."""
+    with conn.begin_nested():
+        parts = [f"(SELECT count(*) FROM {source}) AS {name}" for name, source in sources.items()]
+        return dict(conn.execute(sql("SELECT " + ",".join(parts)), params).mappings().one())
+
+
+def expire_rows(conn, kind, table, condition, params, command):
+    source = {"n": f"{table} WHERE {condition}"}
+    due = row_counts(conn, source, params)
+    deleted = conn.execute(sql(f"{command} WHERE {condition}"), params).rowcount
+    after = row_counts(conn, source, params)
+    if due and after:
+        logging.getLogger(__name__).info("target=%s due=%d deleted=%d remaining=%d", kind, due["n"], deleted, after["n"])
+    return deleted
+
+
 def purge_expired():
     from app.core.db import transaction
 
@@ -99,4 +117,5 @@ def purge_expired():
         for table, days in (("ai_eval_scores", settings.ai_run_retention_days),
                             ("ai_runs", settings.ai_run_retention_days),
                             ("access_logs", settings.access_log_retention_days)):
-            conn.execute(sql(f"DELETE FROM {table} WHERE created_at <= now()-make_interval(days=>:days)"), {"days": days})
+            expire_rows(conn, table, table, "created_at <= now()-make_interval(days=>:days)",
+                        {"days": days}, f"DELETE FROM {table}")

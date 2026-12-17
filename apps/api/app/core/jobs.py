@@ -1,6 +1,7 @@
 """커밋한 작업 ID만 API 백그라운드 또는 Celery로 넘겨요."""
 
 import logging
+from time import time
 
 from app.core.config import settings
 
@@ -81,6 +82,12 @@ def publish(job, object_id):
             queue_failed(object_id)
 
 
+def queue_wait(queue, job, sent, attempt=1, redelivered=False):
+    wait = max(0, round(1000 * (time() - sent)))
+    log.info("queue=%s job_kind=%s queue_wait_ms=%d attempt=%d redelivered=%s",
+             queue, job, wait, attempt, redelivered)
+
+
 def dispatch(job, object_id, background_tasks):
     if settings.run_in == "worker" and not (job == "growth_video" and settings.data_backend == "mock"):
         background_tasks.add_task(publish, job, object_id)
@@ -90,9 +97,17 @@ def dispatch(job, object_id, background_tasks):
         from app.modules.requests.runner import run_request
         from app.modules.photos.class_photos import run as run_class_photo
         from app.core.growth_videos import run as run_growth_video
-        background_tasks.add_task({"daily_note": run_daily_note_drafts, "request": run_request,
-                                   "redraft": redraft_request, "class_photo": run_class_photo, "growth_video": run_growth_video,
-                                   "consultation_note": run_consultation_note}[job], object_id)
+        run = {"daily_note": run_daily_note_drafts, "request": run_request, "redraft": redraft_request,
+               "class_photo": run_class_photo, "growth_video": run_growth_video,
+               "consultation_note": run_consultation_note}[job]
+        sent = time()
+
+        def start(key):
+            if job != "daily_note":  # 알림장 대기는 작성 이력에서 센다.
+                queue_wait("api", job, sent)
+            run(key)
+
+        background_tasks.add_task(start, object_id)
 
 
 def run_consultation_note(note_id):

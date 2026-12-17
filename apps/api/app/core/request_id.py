@@ -13,6 +13,7 @@ from pathlib import Path
 from uuid import uuid4
 
 from fastapi import Request
+from starlette.concurrency import run_in_threadpool
 
 from app.core.errors import error_response
 from app.core.config import settings
@@ -64,6 +65,9 @@ def log_failure(exc, service=None):
 
 
 async def request_id_middleware(request: Request, call_next):
+    from app.core import access_log
+
+    token = access_log.pending.set({})
     trace_id = request.headers.get("X-Request-ID") or str(uuid4())
     request.state.trace_id = trace_id
     active_trace_id.set(trace_id)
@@ -76,5 +80,8 @@ async def request_id_middleware(request: Request, call_next):
                               "at": datetime.now(timezone.utc), "method": request.method, "path": request.url.path,
                               "status": 500, "error_type": type(exc).__name__, "where": where})
         response = error_response(request, 500, "INTERNAL_ERROR")
+    if settings.data_backend == "db":
+        await run_in_threadpool(access_log.finish, request, response.status_code)
+    access_log.pending.reset(token)
     response.headers["X-Request-ID"] = trace_id
     return response

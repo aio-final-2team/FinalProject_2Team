@@ -7,7 +7,7 @@ from sqlalchemy import text
 
 from agents.photos.org_model import forget
 from agents.photos.quality import BLUR_THRESHOLD
-from app.core import class_photos as rules, config, media, scope
+from app.core import access_log, class_photos as rules, config, media, scope
 from app.core.db import transaction
 from app.core.errors import ApiError
 from app.modules.feed.feed import record
@@ -240,6 +240,7 @@ def parent_list(user):
 def file(user, photo_id):
     with transaction() as connection:
         photo = checked(connection, user, photo_id)
+        access_log.mark(result="denied")
         rows = ports.face_metadata(connection, user.org_id, [photo_id])[photo_id]
         children, _, check = ports.consent(connection, user.org_id)
         # 발송한 알림장의 표지로도 철회된 사진을 다시 열 수 없게 먼저 검사한다.

@@ -18,6 +18,7 @@ services:
     environment: &api-environment
       MEDIA_DIR: ${MEDIA_DIR:-/media}
       AGENT_DESIGN: ${AGENT_DESIGN:-a}
+      LLM_PRICE_VERSION: ${LLM_PRICE_VERSION:-}
       LOG_DETAIL: ${LOG_DETAIL:-basic}
       AI_RUN_RETENTION_DAYS: ${AI_RUN_RETENTION_DAYS:-30}
       ACCESS_LOG_RETENTION_DAYS: ${ACCESS_LOG_RETENTION_DAYS:-730}
