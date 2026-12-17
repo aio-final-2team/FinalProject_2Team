@@ -192,6 +192,24 @@ def _replace(conn, org_id, card_id, expected, changes, *, scope=None):
         record(conn, req, "drafted", card=card, actor_type="agent", agent_name="supervisor", card_version=updated)
 
 
+def append_legacy_law(conn, card, evidence):
+    """기존 인용 순서와 편집판을 유지하고 새 조문만 뒤에 붙인다."""
+    conn.execute(text("""
+        INSERT INTO card_evidence(card_id, org_id, chunk_id, rank, score, quote)
+        SELECT :card, :org, :chunk, coalesce(max(rank), 0) + 1, :score, :quote
+        FROM card_evidence WHERE org_id=:org AND card_id=:card
+        ON CONFLICT (card_id, chunk_id) DO NOTHING
+    """), dict(card=card["id"], org=card["org_id"], chunk=evidence["chunk_id"],
+               score=evidence["score"], quote=evidence["quote"]))
+
+
+def mark_legacy_law_unchecked(conn, card):
+    conn.execute(text("""
+        UPDATE cards SET draft = draft || '{"law_unchecked": true}'::jsonb
+        WHERE org_id=:org_id AND id=:id
+    """), card)
+
+
 def link_legacy_thread(conn, request_id, route, thread):
     kind = "consult_slots" if route == "consultation" else "reply_draft"
     card_id = conn.scalar(text("""SELECT id FROM cards WHERE request_id=:id AND kind=:kind
