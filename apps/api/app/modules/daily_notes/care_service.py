@@ -82,9 +82,13 @@ def review_care(conn: Connection, org_id: UUID, incident: Incident, item: WorkIt
             or incident.request_type != kind or incident.scope.guardian_id != incident.scope.actor_id
             or store.started_design(conn, "request", rid) != "a"):
         raise PermissionError("보호자의 A 돌봄 접수만 검토할 수 있어요")
+    claim = item.claim
+    if claim is None:
+        raise ValueError("실행자의 돌봄 선점이 필요해요")
     items = store.list_items(conn, org_id, incident.incident_id, incident.input_version)
-    work = next((r for r in items if (r["seq"], r["work_type"]) == (item.seq, kind)), None)
-    if not work or not work["lease_until"]:
+    work = next((r for r in items if (r["id"], r["seq"], r["work_type"]) == (
+        claim.dispatch_id, item.seq, kind)), None)
+    if not work or work["attempt"] != claim.attempt or not work["lease_until"]:
         return SupersededCare(item)
     if (work["source_kind"], work["source_id"], work["classroom_id"], work["child_id"],
             work["evidence_start"], work["evidence_end"]) != (
@@ -96,8 +100,8 @@ def review_care(conn: Connection, org_id: UUID, incident: Incident, item: WorkIt
     values = _proposal(kind, snapshot)
     if snapshot != _snapshot(conn, incident, item, lock=True):
         return SupersededCare(item)
-    claimed = store.get_dispatch(conn, org_id, work["id"], lock=True)
-    if (claimed["status"] != "open" or claimed["attempt"] != work["attempt"] or not claimed["lease_until"]
+    claimed = store.get_dispatch(conn, org_id, claim.dispatch_id, lock=True)
+    if (claimed["status"] != "open" or claimed["attempt"] != claim.attempt or not claimed["lease_until"]
             or claimed["lease_until"] <= conn.scalar(text("SELECT clock_timestamp()"))):
         return SupersededCare(item)
     if values:

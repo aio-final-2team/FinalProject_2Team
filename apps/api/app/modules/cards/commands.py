@@ -325,3 +325,40 @@ def save_approval(conn: Connection, org_id: UUID, card_id: UUID, version: int, a
                   decision: dict) -> None:
     get_card(conn, org_id, card_id)
     raise ApiError(403, "FORBIDDEN_ROLE")
+
+
+def create_legacy_note_batch(conn: Connection, org_id: UUID, input_id: UUID, author_id: UUID, due) -> None:
+    """기존 반 카드를 만들되 배정·검토·추가 이력을 만들지 않는다."""
+    conn.execute(text("""
+        INSERT INTO cards (org_id, subject_type, subject_id, kind, status, assignee_id, draft, due_at)
+        VALUES (:org, 'daily_note_batch', :input, 'daily_note', 'pending', :author,
+                '{"summary": "반 알림장 확인"}', :due)
+    """), dict(org=org_id, input=input_id, author=author_id, due=due))
+
+
+def requeue_legacy_note_batch(conn: Connection, input_id: UUID, trigger: str) -> None:
+    """재전달 시각은 기존처럼 DB 시계로 기록한다. 이력·커밋은 호출자가 맡는다."""
+    conn.execute(text("""
+        UPDATE cards SET draft=draft || jsonb_build_object('draft_trigger',CAST(:trigger AS text),'draft_queued_at',clock_timestamp())
+        WHERE subject_type='daily_note_batch' AND subject_id=:id
+    """), dict(id=input_id, trigger=trigger))
+
+
+def start_legacy_note_batch(conn: Connection, org_id: UUID, input_id: UUID, queued_at) -> dict:
+    """DB 시계로 시작 시각과 음수가 아닌 큐 대기시간을 합치고 실행 metadata를 반환한다."""
+    return conn.execute(text("""
+        UPDATE cards SET draft=draft || jsonb_build_object(
+            'queue_wait_ms', greatest(0,round(extract(epoch FROM clock_timestamp()-
+                coalesce((draft->>'draft_queued_at')::timestamptz,:queued_at))*1000)),
+            'draft_started_at', clock_timestamp())
+        WHERE subject_type='daily_note_batch' AND subject_id=:id AND org_id=:org RETURNING draft
+    """), dict(id=input_id, org=org_id, queued_at=queued_at)).scalar_one()
+
+
+def merge_legacy_note_batch(conn: Connection, input_id: UUID, fields: dict, *, org_id: UUID | None = None) -> None:
+    """기존 부가 정보만 합친다. 편집판·수정시각·상태와 호출처의 원 범위를 유지한다."""
+    condition = " AND org_id=:org" if org_id is not None else ""
+    conn.execute(text("""
+        UPDATE cards SET draft=draft || CAST(:detail AS jsonb)
+        WHERE subject_type='daily_note_batch' AND subject_id=:id
+    """ + condition), dict(id=input_id, org=org_id, detail=json.dumps(fields)))
