@@ -15,6 +15,7 @@ from app.modules.documents.tools import checked_query
 from app.modules.orchestration import store
 from app.modules.orchestration.interfaces import Claim, Incident
 from app.modules.orchestration.scope import build_scope
+from app.modules.requests.events import record
 
 
 def _key(value):
@@ -53,21 +54,60 @@ def _insert(conn, params, dispatch_id, facts, conflicts):
     """), dict(params, dispatch=dispatch_id, facts=json.dumps(facts), conflicts=json.dumps(conflicts)))
 
 
-def event_inputs(conn: Connection, incident: Incident, claim: Claim, event_key: str, *, confirmed_by: UUID | None = None) -> dict:
+def pending_check(conn, org_id, classroom_id, dispatch_id):
+    """첫 충돌과 그 정정을 재사용한 후속 판 모두 같은 미결 한 건을 가리킨다."""
+    return conn.execute(text("""
+        SELECT id,event_key,source_version FROM event_checks
+        WHERE org_id=:org AND classroom_id=:room AND has_conflict AND resolved_at IS NULL
+          AND (dispatch_id=:dispatch OR id::text IN (
+              SELECT detail->>'shared_check' FROM events WHERE org_id=:org AND action='checked'
+                AND detail->>'dispatch_id'=CAST(:dispatch AS text)))
+    """), dict(org=org_id, room=classroom_id, dispatch=dispatch_id)).one_or_none()
+
+
+def _held_item(conn, incident):
+    # 일반 점검에서 같은 미결을 재사용했던 항목만 찾는다. 배정 잠금은 저장소가 맡는다.
+    return conn.execute(text("""
+        SELECT (detail->>'dispatch_id')::uuid, (detail->>'shared_check')::uuid
+        FROM events WHERE org_id=:org AND action='checked' AND detail->>'event_incident'=:incident
+          AND detail->>'event_version'=:version AND detail ? 'shared_check' ORDER BY id DESC LIMIT 1
+    """), dict(org=incident.org_id, incident=str(incident.incident_id), version=str(incident.input_version))).first()
+
+
+def event_inputs(conn: Connection, incident: Incident, claim: Claim | None, event_key: str, *,
+                 confirmed_by: UUID | None = None, pending_id: UUID | None = None) -> dict:
     """선점한 분류 행으로 미결 자리를 먼저 확보한다. 감독의 항목 저장 때 실제 배정에 연결한다."""
-    org, scope, dispatch_id = incident.org_id, incident.scope, claim.dispatch_id
+    org, scope = incident.org_id, incident.scope
     params = _target(conn, org, incident, event_key)
+    if confirmed_by is not None and not conn.scalar(text("""
+        SELECT id FROM users WHERE id=:actor AND org_id=:org AND role='director' AND is_active FOR SHARE
+    """), dict(actor=confirmed_by, org=org)):
+        raise PermissionError("원장 확인이 필요해요")
+    if claim is None:
+        if (confirmed_by is None or incident.source_kind != "event_check"
+                or not (held := _held_item(conn, incident))):
+            raise ValueError("원장이 재점검할 보류 항목이 필요해요")
+        dispatch_id, pending_id = held
+    else:
+        dispatch_id = claim.dispatch_id
     root = store.get_dispatch(conn, org, dispatch_id, lock=True)
     if (root["source_id"] != str(incident.source_id) or root["incident_id"] != incident.incident_id
             or root["child_id"] != scope.child_id or root["classroom_id"] != scope.classroom_id
             or root["input_version"] != incident.input_version
             or root["source_kind"] != incident.source_kind or root["work_type"] not in (None, "event_check")):
         raise PermissionError("배정과 문서판이 달라요")
-    if (root["status"] != "open" or root["attempt"] != claim.attempt or not root["lease_until"]
-            or root["lease_until"] <= conn.scalar(text("SELECT clock_timestamp()"))):
+    if claim is None:
+        if root["work_type"] != "event_check" or root["status"] != "held" or root["lease_until"]:
+            raise ValueError("재점검할 수 있는 보류 항목이 아니에요")
+    elif (root["status"] != "open" or root["attempt"] != claim.attempt or not root["lease_until"]
+          or root["lease_until"] <= conn.scalar(text("SELECT clock_timestamp()"))):
         raise ValueError("유효한 행사 점검 선점이 필요해요")
     key = params["key"]
     pending = _open(conn, params)
+    if pending_id is not None and (not pending or pending["id"] != pending_id):
+        if claim is None:
+            raise ValueError("재점검할 미결 정정이 달라요")
+        confirmed_by = None
     if pending and confirmed_by is None:
         # 최초 보고 도중 중단된 분류는 항목에 연결되기 전까지 같은 정정을 이어서 처리한다.
         owner = store.get_dispatch(conn, org, pending["dispatch_id"])
@@ -87,9 +127,6 @@ def event_inputs(conn: Connection, incident: Incident, claim: Claim, event_key: 
     for fact in evidence:
         fact.pop("line", None)
     if confirmed_by is not None:
-        director = users.get_user(confirmed_by)
-        if not director or not director.is_active or director.org_id != org or director.role != "director":
-            raise PermissionError("원장 확인이 필요해요")
         if (not pending or incident.source_kind != "event_check" or pending["source_version"] >= incident.input_version
                 or any(f.get("id") in refs for f in pending["facts"] + pending["conflicts"])):
             raise ValueError("미결 정정 이후의 새 원문이 필요해요")
@@ -127,6 +164,10 @@ def event_check(conn: Connection, org_id: UUID, dispatch_id: UUID, event_key: st
     if pending:
         owner = store.get_dispatch(conn, org_id, pending["dispatch_id"])
         if owner["incident_id"] != item["incident_id"] or pending["source_version"] != source_version:
+            if not pending_check(conn, org_id, item["classroom_id"], dispatch_id):
+                record(conn, dict(org_id=org_id, id=None), "checked", dispatch_id=str(dispatch_id),
+                       shared_check=str(pending["id"]), event_incident=str(item["incident_id"]),
+                       event_version=source_version)
             return pending["id"]
     # 분류 배정의 근거를 해당 항목으로 옮긴다. 같은 반의 다른 문서나 모델이 준 원문은 저장하지 않는다.
     rows = conn.execute(text("""
