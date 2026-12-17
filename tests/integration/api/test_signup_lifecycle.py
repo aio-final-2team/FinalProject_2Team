@@ -16,7 +16,7 @@ from sqlalchemy import text
 
 from agents.photos import org_model
 from app import backend
-from app.core import consents, kakao, media, onboarding, signup
+from app.core import class_photos as photo_rules, consents, kakao, media, onboarding, signup
 from app.core.auth import issue_token
 from app.core.account_auth import issue_kakao_link_token, issue_phone_token
 from app.core.constants import CONSENT_VERSION
@@ -254,7 +254,7 @@ def test_signup_lifecycle_last_consent_clears_only_faces(client, lifecycle_backe
             state.users[seed.PARENT].is_active = False
         for fid, photo_id, child_id in zip(face_ids, (seed.demo_id("f02"), seed.demo_id("f03")), (seed.CHILD, None)):
             state.class_photo_faces[fid] = {"id": fid, "org_id": seed.ORG, "feed_photo_id": photo_id,
-                "child_id": child_id, "embedding": b"x" * 2048, "candidates": candidates.copy(), "decision": "auto"}
+                "child_id": child_id, "embedding": photo_rules.seal_embedding(b"x" * 2048, table="class_photo_faces"), "candidates": candidates.copy(), "decision": "auto"}
     else:
         with transaction() as connection:
             connection.execute(text("INSERT INTO child_guardians(child_id,org_id,user_id,relation) VALUES (:c,:o,:u,'mother')"),
@@ -269,7 +269,7 @@ def test_signup_lifecycle_last_consent_clears_only_faces(client, lifecycle_backe
             for fid, photo_id, child_id in zip(face_ids, (seed.demo_id("f02"), seed.demo_id("f03")), (seed.CHILD, None)):
                 connection.execute(text("""INSERT INTO class_photo_faces(id,org_id,feed_photo_id,box,det,embedding,decision,candidates,child_id)
                     VALUES (:id,:o,:p,'[0,0,1,1]',1,:embedding,'auto',CAST(:candidates AS jsonb),:child)"""),
-                    {"id": fid, "o": seed.ORG, "p": photo_id, "embedding": b"x" * 2048,
+                    {"id": fid, "o": seed.ORG, "p": photo_id, "embedding": photo_rules.seal_embedding(b"x" * 2048, table="class_photo_faces"),
                      "candidates": json.dumps(candidates), "child": child_id})
     backend.consents.agree(backend.users.get_user(user_id), consents.required_items("parent"), CONSENT_VERSION)
     def photo_metadata():
@@ -366,9 +366,9 @@ def test_signup_lifecycle_withdraw_content_and_preserve_org_records(
         photo = next(p for p in rows(mode, "feed_photos") if p["id"] == photo_id)
         child_id = seed.CHILD if photo["org_id"] == seed.ORG else seed.NEIGHBORHOOD_CHILD
         face = {"id": uuid4(), "org_id": photo["org_id"], "feed_photo_id": photo_id, "photo_id": None,
-                "child_id": child_id, "embedding": b"x" * 2048, "candidates": [], "decision": "auto", "box": [0, 0, 1, 1], "det": 1}
+                "child_id": child_id, "embedding": photo_rules.seal_embedding(b"x" * 2048, table="class_photo_faces"), "candidates": [], "decision": "auto", "box": [0, 0, 1, 1], "det": 1}
         gallery = {"id": uuid4(), "org_id": photo["org_id"], "child_id": child_id,
-                   "embedding": face["embedding"], "source": "confirmed", "source_face_id": face["id"]}
+                   "embedding": photo_rules.seal_embedding(b"x" * 2048, table="face_gallery"), "source": "confirmed", "source_face_id": face["id"]}
         if mode == "mock":
             store.state().class_photo_faces[face["id"]] = face
             store.state().face_gallery[gallery["id"]] = gallery

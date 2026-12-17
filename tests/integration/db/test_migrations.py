@@ -30,7 +30,7 @@ from db.seeds.demo import seed_demo
 ROOT = Path(__file__).resolve().parents[3]
 CATALOG_0037 = {"tables": 61, "views": 2, "triggers": 2, "foreign_keys": 137, "columns": 582}
 CATALOG_0038 = CATALOG_0037 | {"foreign_keys": 138, "columns": 583}
-HEAD_REVISION = "0056"
+HEAD_REVISION = "0057"
 # 0044: 정정 후보 1표·5열·2FK, 0039: 기록 4표·58열·8FK, 0046: 2열·1FK.
 HEAD_CATALOG = CATALOG_0038 | {"tables": 66, "triggers": 4, "foreign_keys": 149, "columns": 656}
 
@@ -141,6 +141,9 @@ def test_upgrade_downgrade_upgrade(db_engine, alembic_config):
     command.downgrade(alembic_config, "base")
     with db_engine.begin() as connection:
         connection.exec_driver_sql((ROOT / "Docs/Step2/db_schema_draft.sql").read_text(encoding="utf-8"))
+    # 설계 DDL은 0037 스냅샷이에요. DB 준비에도 이후 암호화 이전을 적용해요.
+    command.stamp(alembic_config, "0037")
+    command.upgrade(alembic_config, "head")
     assert schema_dump() == first_dump
     command.stamp(alembic_config, "head")
 

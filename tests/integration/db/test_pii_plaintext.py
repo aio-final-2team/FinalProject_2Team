@@ -241,3 +241,47 @@ def test_pending_copy_ratchet_rejects_new_and_removed_leaks(monkeypatch):
             assert_pending_copies(hits, dump)
     monkeypatch.setattr(sys.modules[__name__], "PENDING_COPIES", {})
     assert_pending_copies({}, {})
+
+from app.core import field_crypto as crypto
+from app.core.db import transaction
+from app.core.pii_fields import MEDIA_FIELDS
+from tests.integration.db.test_class_photos import photo_env as photo_env
+from tests.integration.db.test_pii_media import (
+    encrypted_env as encrypted_env,
+    test_all_media_writers_downloads_and_denied_reads as run_media_flow,
+)
+
+
+def scan_media(root):
+    files = [path for path in root.rglob("*") if path.is_file()]
+    assert files, "[TEST] 검사할 저장 미디어가 없어요"
+    for path in files:
+        value = path.read_bytes()
+        assert value.startswith(crypto.FILE_MAGIC), "[TEST] 미디어 평문이 남았어요"
+        assert not value.startswith((b"\xff\xd8\xff", b"RIFF")) and value[4:8] != b"ftyp"
+    return len(files)
+
+
+def test_photo_video_audio_flow_leaves_no_plain_media_or_face_float_arrays(encrypted_env, monkeypatch):
+    run_media_flow(encrypted_env, monkeypatch)
+    assert scan_media(encrypted_env.root) > 0
+    assert len(MEDIA_FIELDS) == 6
+    if encrypted_env.mode == "db":
+        with transaction() as connection:
+            for item in FIELDS:
+                if item.kind != "bytes":
+                    continue
+                values = list(connection.scalars(text(
+                    f'SELECT "{item.column}" FROM "{item.table}" WHERE "{item.column}" IS NOT NULL')))
+                assert values
+                for value in values:
+                    sealed = bytes(value)
+                    assert len(sealed) != 2048 and sealed.startswith(crypto.FILE_MAGIC)
+                    assert len(crypto.decrypt_bytes(sealed, field=item.name)) == 2048
+
+
+@pytest.mark.parametrize("raw", [b"\xff\xd8\xff[TEST]", b"RIFF[TEST]", b"\x00\x00\x00\x18ftyp[TEST]"])
+def test_plaintext_scan_rejects_known_media_headers(tmp_path, raw):
+    (tmp_path / "[TEST].bin").write_bytes(raw)
+    with pytest.raises(AssertionError, match="평문"):
+        scan_media(tmp_path)
