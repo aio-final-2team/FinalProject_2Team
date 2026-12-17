@@ -29,6 +29,7 @@ from app.modules.orchestration.interfaces import CardDraft, Incident, OwnerPorts
 from app.modules.orchestration.scope import build_scope
 from app.modules.requests import commands, supervisor
 from app.modules.requests.events import record, set_status
+from app.modules.requests.ports import latest_parent_version
 
 log = logging.getLogger(__name__)
 INTERVAL = timedelta(minutes=5)
@@ -86,7 +87,7 @@ def _request(conn, event, *, lock=False):
     org, rid = event.org_id, event.source_id
     req = commands.get_request(conn, org, rid, lock=lock)
     messages = commands.messages(conn, org, rid)
-    latest = max(m["id"] for m in messages if m["sender_role"] == "parent")
+    latest = latest_parent_version(messages)
     if latest != event.input_version or req["status"] in ("completed", "rejected"):
         return None, ""
     return req, supervisor.Dialogue([m for m in messages if m["id"] <= latest])
