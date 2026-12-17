@@ -5,6 +5,7 @@ from uuid import UUID, uuid4
 import json
 
 import pytest
+from db.seeds.pii import seed_text
 from sqlalchemy import text
 
 from app import backend
@@ -358,8 +359,8 @@ def notices(request_backend, request_id):
     if request_backend == "mock":
         return [n.__dict__.copy() for n in store.state().notifications.values() if str(n.request_id) == request_id]
     with transaction() as connection:
-        return [dict(n) for n in connection.execute(text(
-            "SELECT * FROM notifications WHERE request_id=:id ORDER BY id"), {"id": request_id}).mappings()]
+        return [dict(n) for n in connection.execute(seed_text(connection,
+            "SELECT * FROM notifications WHERE request_id=:id ORDER BY id", reads=('notifications.title', 'notifications.body')), {"id": request_id}).mappings()]
 
 
 SCOPE_CASES = [
@@ -484,7 +485,7 @@ def test_out_of_scope_child_topics_and_own_child_still_go_to_teacher(
         req = store.get_request(UUID(rid)).__dict__
     else:
         with transaction() as connection:
-            req = connection.execute(text("SELECT * FROM requests WHERE id=:id"), {"id": rid}).mappings().one()
+            req = connection.execute(seed_text(connection, "SELECT * FROM requests WHERE id=:id", reads=('requests.title', 'requests.body')), {"id": rid}).mappings().one()
     assert (req["topic_key"], req["risk_level"]) == (topic, "normal")
     assert [(n["kind"], n["recipient_id"]) for n in notices(request_backend, rid)] == [("new_card", seed.TEACHER)]
 
@@ -685,10 +686,10 @@ def historical_agent_answer(request_backend, parent_id=seed.PARENT, child_id=see
 
     with transaction() as connection:
         req, _ = commands.intake(connection, users.get_user(parent_id), design="legacy", **args)
-        connection.execute(text("""
+        connection.execute(seed_text(connection, """
             INSERT INTO request_messages (org_id,request_id,sender_type,body)
             VALUES (:org,:id,'agent',:body)
-        """), {"org": req["org_id"], "id": req["id"], "body": notice})
+        """, writes={'body': 'request_messages.body'}), {"org": req["org_id"], "id": req["id"], "body": notice})
         events.set_status(connection, req, "sent_or_booked", **event)
         return str(req["id"])
 

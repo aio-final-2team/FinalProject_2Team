@@ -4,6 +4,7 @@ from dataclasses import replace
 from uuid import uuid4
 
 import pytest
+from db.seeds.pii import fixture_chunk
 from sqlalchemy import text
 
 from app.mock import seed
@@ -35,10 +36,7 @@ class FakeModel:
 def setup(seeded_db, monkeypatch, *, enabled=True, no_evidence=False, checker_results=None):
     with seeded_db.begin() as connection:
         seed_documents(connection)
-        FakeModel.chunk_id = connection.scalar(text("""
-            SELECT ch.id FROM document_chunks ch JOIN documents d ON d.id=ch.document_id
-            WHERE d.title='운영 규정 — 원비 및 납부' AND ch.content LIKE '%행정실에서 안내합니다%' LIMIT 1
-        """))
+        FakeModel.chunk_id = fixture_chunk(connection, '운영 규정 — 원비 및 납부', contains='행정실에서 안내합니다')["id"]
     assert FakeModel.chunk_id is not None
     FakeModel.calls = []
     FakeModel.no_evidence = no_evidence

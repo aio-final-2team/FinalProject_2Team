@@ -6,6 +6,7 @@ from datetime import datetime, timedelta
 from uuid import uuid4
 
 import pytest
+from db.seeds.pii import seed_text
 from sqlalchemy import text
 
 from app import backend
@@ -595,8 +596,8 @@ def test_rule_without_classroom_does_not_break_director_inbox(client, parent, te
     else:
         with transaction() as connection:
             values = {"org": seed.ORG, "owner": seed.DIRECTOR, "rule": rule_id, "card": card_id}
-            connection.execute(text("""INSERT INTO memory_rules (id,org_id,owner_id,reason_code,rule_text,rule_json)
-                VALUES (:rule,:org,:owner,'tone','[TEST] 규칙','{}')"""), values)
+            connection.execute(seed_text(connection, """INSERT INTO memory_rules (id,org_id,owner_id,reason_code,rule_text,rule_json)
+                VALUES (:rule,:org,:owner,'tone',:_pii_rule_text,'{}')""", writes={'_pii_rule_text': 'memory_rules.rule_text'}, defaults={'_pii_rule_text': '[TEST] 규칙'}), values)
             connection.execute(text("""INSERT INTO cards (id,org_id,kind,assignee_id,subject_type,subject_id)
                 VALUES (:card,:org,'rule_proposal',:owner,'memory_rule',:rule)"""), values)
     response = client.get(BASE + "/cards?size=100", headers=director)

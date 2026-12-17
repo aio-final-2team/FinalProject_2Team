@@ -5,6 +5,7 @@ from datetime import datetime, timedelta
 import re
 
 import pytest
+from db.seeds.pii import seed_text
 from sqlalchemy import text
 
 from app.core.memory_rules import mask_child_names
@@ -37,14 +38,14 @@ def test_counts_repeat_and_preserve_deleted_memories_and_decisions(memory_seed):
                                        "ORDER BY classroom_id NULLS LAST")).all() == [(seed.CLASS_STAR, 20), (None, 10)]
         assert memories.seed_memories(connection) == 0
         assert {table: connection.scalar(text(f"SELECT count(*) FROM {table}")) for table in tables} == before
-        connection.execute(text("UPDATE memories SET deleted_at=now(),content='',structured='{}' WHERE id=990200001"))
+        connection.execute(seed_text(connection, "UPDATE memories SET deleted_at=now(),content=:_pii_content,structured='{}' WHERE id=990200001", writes={'_pii_content': 'memories.content'}, defaults={'_pii_content': ''}))
         connection.execute(text("UPDATE saved_answers SET status='off'"))
         connection.execute(text("UPDATE memory_rules SET status=CASE WHEN status='active' THEN 'off' "
                                 "ELSE 'declined' END,decided_at=now()"))
         assert memories.seed_memories(connection) == 0
         assert {table: connection.scalar(text(f"SELECT count(*) FROM {table}")) for table in tables} == before
-        assert connection.execute(text("SELECT content,structured,deleted_at IS NOT NULL FROM memories "
-                                       "WHERE id=990200001")).one() == ("", {}, True)
+        assert connection.execute(seed_text(connection, "SELECT content,structured,deleted_at IS NOT NULL FROM memories "
+                                       "WHERE id=990200001", reads=('memories.content',))).one() == ("", {}, True)
         assert connection.scalar(text("SELECT count(*) FROM saved_answers WHERE status='off'")) == 30
         assert connection.scalar(text("SELECT count(*) FROM memory_rules WHERE status IN ('active','proposed')")) == 0
 
@@ -133,13 +134,13 @@ def test_fixture_privacy_counts_and_saved_answer_facts(memory_seed):
         if row["kind"] == "tone":
             assert len(row["content"]) <= 80
     with memory_seed.connect() as connection:
-        rows = connection.execute(text("""
+        rows = connection.execute(seed_text(connection, """
             SELECT a.question,a.answer,c.content,e.quote,ap.decision,ap.edited_content
             FROM saved_answers a JOIN saved_answer_sources s ON s.saved_answer_id=a.id
             JOIN card_evidence e ON e.card_id=a.source_card_id
             JOIN document_chunks c ON c.id=e.chunk_id AND c.document_id=s.document_id
             JOIN approvals ap ON ap.card_id=a.source_card_id
-        """)).mappings().all()
+        """, reads=('card_evidence.quote',))).mappings().all()
         assert len(rows) == 30
         for row in rows:
             assert row["quote"] in row["content"]

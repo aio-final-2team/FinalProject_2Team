@@ -4,6 +4,7 @@ import os
 from dataclasses import replace
 
 import pytest
+from db.seeds.pii import seed_text
 from sqlalchemy import text
 
 from app.core.field_crypto import encrypt
@@ -114,13 +115,13 @@ def test_withdraw_dry_run_changes_nothing_then_apply_follows_four_steps(media_ro
         card = connection.scalar(text("""
             INSERT INTO cards(org_id,request_id,kind,status) VALUES (:org,:req,'reply_draft','done') RETURNING id
         """), {"org": seed.ORG, "req": seed.REQUEST_COUGH})
-        memory = connection.scalar(text("""
+        memory = connection.scalar(seed_text(connection, """
             INSERT INTO memories(org_id,owner_id,kind,content,structured,source_card_id)
-            VALUES (:org,:owner,'preference','[TEST] 하늘이 하원 메모','{"weekday": 3}',:card) RETURNING id
-        """), {"org": seed.ORG, "owner": seed.TEACHER, "card": card})
-        other = connection.scalar(text("""
-            INSERT INTO memories(org_id,owner_id,kind,content) VALUES (:org,:owner,'tone','[TEST] 남는 기억') RETURNING id
-        """), {"org": seed.ORG, "owner": seed.TEACHER})
+            VALUES (:org,:owner,'preference',:_pii_content,'{"weekday": 3}',:card) RETURNING id
+        """, writes={'_pii_content': 'memories.content'}, defaults={'_pii_content': '[TEST] 하늘이 하원 메모'}), {"org": seed.ORG, "owner": seed.TEACHER, "card": card})
+        other = connection.scalar(seed_text(connection, """
+            INSERT INTO memories(org_id,owner_id,kind,content) VALUES (:org,:owner,'tone',:_pii_content) RETURNING id
+        """, writes={'_pii_content': 'memories.content'}, defaults={'_pii_content': '[TEST] 남는 기억'}), {"org": seed.ORG, "owner": seed.TEACHER})
     parent, class_feed = auth(seed.PARENT), f"{BASE}/classrooms/{seed.CLASS_STAR}/posts"
     solo_file = media.path(f"{SOLO}.jpg")
     before = snapshot(seeded_db)
@@ -137,7 +138,7 @@ def test_withdraw_dry_run_changes_nothing_then_apply_follows_four_steps(media_ro
         assert connection.scalar(text("SELECT count(*) FROM feed_photos WHERE id=:p"), {"p": SOLO}) == 0
         assert set(connection.scalars(text("SELECT child_id FROM feed_photo_children WHERE photo_id=:p"),
                                       {"p": SHARED})) == {seed.CHILD, seed.demo_id("503")}
-        memories = dict(connection.execute(text("SELECT id,content FROM memories WHERE id IN (:a,:b)"),
+        memories = dict(connection.execute(seed_text(connection, "SELECT id,content FROM memories WHERE id IN (:a,:b)", reads=('memories.content',)),
                                            {"a": memory, "b": other}).all())
         assert memories == {memory: "", other: "[TEST] 남는 기억"}
         event = connection.execute(text("SELECT actor_type,detail FROM events WHERE action='photo_scope_changed' "

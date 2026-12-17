@@ -6,6 +6,7 @@ from uuid import uuid4
 
 import pytest
 from alembic import command
+from db.seeds.pii import seed_text
 from sqlalchemy import text
 
 from app.core.field_crypto import encrypt
@@ -150,8 +151,8 @@ def agent_records(c, old):
         (:batch,:org,:input,1,1,'daily_note','note','daily_note_input',:input,:classroom,NULL,NULL,'[TEST]'),
         (:event_work,:org,gen_random_uuid(),1,1,'event_check','schedule','event','trip',:classroom,NULL,NULL,'[TEST]')
     """), key)
-    c.execute(text("""INSERT INTO agent_holds(org_id,dispatch_id,code,reason) VALUES
-        (:org,:direct,'H2','[TEST]'),(:org,:linked,'H3','[TEST]')"""), key)
+    c.execute(seed_text(c, """INSERT INTO agent_holds(org_id,dispatch_id,code,reason) VALUES
+        (:org,:direct,'H2',:_pii_reason),(:org,:linked,'H3',:_pii_reason)""", writes={'_pii_reason': 'agent_holds.reason'}, defaults={'_pii_reason': '[TEST]'}), key)
     c.execute(text("""
         INSERT INTO agent_reviews(org_id,dispatch_id,incident_id,input_version,seq,classroom_id,child_id,
                                   role,kind,purpose,card_id,daily_note_id) VALUES
@@ -307,8 +308,8 @@ def test_purge_org_only_removes_its_rows_files_and_exclusive_accounts(files, see
         c.execute(text("""INSERT INTO class_photos(org_id,classroom_id,uploaded_by,taken_on,storage_path,media_type,
             size_bytes,sha256) VALUES (:org,:classroom,:teacher,current_date,'class.jpg','image/jpeg',1,repeat('a',64))"""), old)
         (files / "class.jpg").write_bytes(b"[TEST]")
-        meetup = c.scalar(text("""INSERT INTO class_meetups(org_id,classroom_id,organizer_id,title,place)
-            VALUES (:org,:classroom,:parent,'[TEST] 모임','[TEST] 공원') RETURNING id"""), old)
+        meetup = c.scalar(seed_text(c, """INSERT INTO class_meetups(org_id,classroom_id,organizer_id,title,place)
+            VALUES (:org,:classroom,:parent,:_pii_title,:_pii_place) RETURNING id""", writes={'_pii_title': 'class_meetups.title', '_pii_place': 'class_meetups.place'}, defaults={'_pii_title': '[TEST] 모임', '_pii_place': '[TEST] 공원'}), old)
         slot = c.scalar(text("""INSERT INTO class_meetup_slots(org_id,meetup_id,start_at,end_at)
             VALUES (:org,:meetup,now(),now()+interval '1 hour') RETURNING id"""), dict(old, meetup=meetup))
         c.execute(text("UPDATE class_meetups SET status='fixed',fixed_slot_id=:slot WHERE id=:meetup"),

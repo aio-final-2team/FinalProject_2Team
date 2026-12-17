@@ -4,6 +4,7 @@ from datetime import timedelta
 from uuid import uuid4
 
 import pytest
+from db.seeds.pii import seed_text
 from sqlalchemy import text
 
 from app import backend
@@ -93,10 +94,10 @@ def test_care_staff_detail_keeps_scope_and_shows_conversation(client, teacher, t
     else:
         with transaction() as connection:
             for sender in ("agent", "user"):
-                connection.execute(text("""
+                connection.execute(seed_text(connection, """
                     INSERT INTO request_messages (org_id,request_id,sender_type,sender_id,body)
-                    VALUES (:org,:request,:sender,:teacher,'[TEST] 최소판에서 숨길 후속 대화')
-                """), {"org": seed.ORG, "request": request_id, "sender": sender, "teacher": seed.TEACHER})
+                    VALUES (:org,:request,:sender,:teacher,:_pii_body)
+                """, writes={'_pii_body': 'request_messages.body'}, defaults={'_pii_body': '[TEST] 최소판에서 숨길 후속 대화'}), {"org": seed.ORG, "request": request_id, "sender": sender, "teacher": seed.TEACHER})
     response = client.get(f"{BASE}/requests/{request_id}", headers=teacher)
     assert response.status_code == 200, response.text
     data = response.json()
@@ -320,10 +321,10 @@ def test_documents_filter_org_class_period_and_keep_staff_visibility(
     else:
         with transaction() as connection:
             connection.execute(text("INSERT INTO organizations (id,name) VALUES (:org,'[TEST] 다른 원')"), {"org": other_org})
-            connection.execute(text("""
+            connection.execute(seed_text(connection, """
                 INSERT INTO documents (id,org_id,title,doc_type,source,content_sha256)
-                VALUES (:doc,:org,'[TEST] 다른 원','menu','virtual','foreign')
-            """), {"doc": other_doc, "org": other_org})
+                VALUES (:doc,:org,:_pii_title,'menu','virtual','foreign')
+            """, writes={'_pii_title': 'documents.title'}, defaults={'_pii_title': '[TEST] 다른 원'}), {"doc": other_doc, "org": other_org})
             for doc, classroom in ((seed.MENU, seed.CLASS_STAR), (seed.MENU, seed.CLASS_SUN),
                                     (seed.NOTICE, seed.CLASS_SUN)):
                 connection.execute(text("""

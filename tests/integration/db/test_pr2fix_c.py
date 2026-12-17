@@ -1,5 +1,6 @@
 """[TEST] 알림장 작성 중 변경과 발송 뒤 상태를 실제 저장 결과로 확인한다."""
 
+from db.seeds.pii import seed_text
 from sqlalchemy import text
 
 from app.core import users
@@ -94,10 +95,10 @@ def test_a_send_releases_only_current_supplies_hold(db_client, teacher, seeded_d
 
 def add_record(engine):
     with engine.begin() as conn:
-        return conn.scalar(text("""
+        return conn.scalar(seed_text(conn, """
             INSERT INTO daily_records(org_id,classroom_id,child_id,note_date,body,author_id)
-            VALUES (:org,:room,:child,:day,'[TEST] 지울 관찰',:teacher) RETURNING id
-        """), dict(org=seed.ORG, room=seed.CLASS_STAR, child=seed.CHILD, day=batch()["note_date"], teacher=seed.TEACHER))
+            VALUES (:org,:room,:child,:day,:_pii_body,:teacher) RETURNING id
+        """, writes={'_pii_body': 'daily_records.body'}, defaults={'_pii_body': '[TEST] 지울 관찰'}), dict(org=seed.ORG, room=seed.CLASS_STAR, child=seed.CHILD, day=batch()["note_date"], teacher=seed.TEACHER))
 
 
 def test_a_regeneration_rejects_stale_patch(db_client, teacher, seeded_db, design_a):

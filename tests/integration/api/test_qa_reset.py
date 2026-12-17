@@ -7,6 +7,7 @@ from threading import Event
 from uuid import UUID, uuid4
 
 import pytest
+from db.seeds.pii import seed_text
 from sqlalchemy import text
 
 from app import backend
@@ -90,10 +91,10 @@ def test_sent_notes_and_dependencies_reset_then_same_day_redraft(client, teacher
         with transaction() as connection:
             connection.execute(text("""INSERT INTO approvals(org_id,card_id,card_version,decided_by,decision)
                 VALUES (:org,:card,1,:actor,'approve')"""), {"org": seed.ORG, "card": cid, "actor": seed.TEACHER})
-            connection.execute(text("""INSERT INTO card_evidence(org_id,card_id,chunk_id,rank,quote)
-                SELECT :org,:card,id,1,'[TEST] 근거' FROM document_chunks LIMIT 1"""), {"org": seed.ORG, "card": cid})
-            connection.execute(text("""INSERT INTO memories(org_id,owner_id,kind,content,source_card_id)
-                VALUES (:org,:actor,'tone','[TEST] 남길 기억',:card)"""),
+            connection.execute(seed_text(connection, """INSERT INTO card_evidence(org_id,card_id,chunk_id,rank,quote)
+                SELECT :org,:card,id,1,:_pii_quote FROM document_chunks LIMIT 1""", writes={'_pii_quote': 'card_evidence.quote'}, defaults={'_pii_quote': '[TEST] 근거'}), {"org": seed.ORG, "card": cid})
+            connection.execute(seed_text(connection, """INSERT INTO memories(org_id,owner_id,kind,content,source_card_id)
+                VALUES (:org,:actor,'tone',:_pii_content,:card)""", writes={'_pii_content': 'memories.content'}, defaults={'_pii_content': '[TEST] 남길 기억'}),
                                {"org": seed.ORG, "card": cid, "actor": seed.TEACHER})
     before = {table: rows(reset_backend, table) for table in ("daily_note_inputs", "daily_notes", "cards",
               "events", "notifications", "requests", "request_messages", "daily_records", "memories", "users")}

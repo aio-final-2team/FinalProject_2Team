@@ -18,7 +18,6 @@ MARKERS = ("평문검사-홍길동", "평문검사-원아", "평문검사-인계
            "평문검사-카카오", "평문검사-늦은인계자")
 # 닫는 PR: E2b 본문·구조·이력. 보호를 마치면 해당 줄을 지워야 시험이 통과한다.
 PENDING_COPIES = {
-    "notifications.body": {1: 1},  # 닫는 PR: E2b 본문 — 아이 이름 1행
     "requests.care_detail": {2: 1, 7: 1},  # 닫는 PR: E2b 구조 — 처음·늦은 인계자 각 1행
     "events.detail": {2: 2},  # 닫는 PR: E2b 이력 — 확인·경고 snapshot 2행
     "daily_notes.content": {2: 1, 7: 1},  # 닫는 PR: E2b · 구조 — 초안·늦은 요청 각 1행

@@ -3,6 +3,7 @@
 from dataclasses import replace
 
 import pytest
+from db.seeds.pii import seed_text
 from sqlalchemy import text
 
 from app.modules.requests import runner
@@ -30,10 +31,11 @@ def test_collaboration_matches_original_card_on_conflict_and_missing_evidence(
         seed_documents(connection)
         evidence = []
         for title, quote in citations:
-            chunk_id = connection.scalar(text("""
-                SELECT ch.id FROM document_chunks ch JOIN documents d ON d.id=ch.document_id
-                WHERE d.title=:title AND ch.content LIKE :quote ORDER BY ch.id LIMIT 1
-            """), {"title": title, "quote": f"%{quote}%"})
+            chunk_id = next((row["id"] for row in connection.execute(seed_text(connection, """
+                SELECT ch.id,d.title FROM document_chunks ch JOIN documents d ON d.id=ch.document_id
+                WHERE ch.content LIKE :quote ORDER BY ch.id
+            """, reads=('documents.title',)), {"quote": f"%{quote}%"}).mappings()
+                if row["title"] == title), None)
             assert chunk_id is not None
             evidence.append({"chunk_id": chunk_id, "quote": quote})
     setup_graph(seeded_db, monkeypatch, {"text": "[TEST] 모델 초안", "evidence": evidence,
@@ -128,8 +130,9 @@ def test_collaboration_model_runs_without_request_lock(db_client, seeded_db, mon
         checked_out = get_engine().pool.checkedout()
         with seeded_db.connect() as connection:
             try:
-                connection.execute(text("SELECT id FROM requests WHERE body=:body FOR UPDATE NOWAIT"),
-                                   {"body": "[TEST] 겨울방학 언제부터인가요?"})
+                rid = next(row["id"] for row in connection.execute(seed_text(connection,
+                    "SELECT id,body FROM requests", reads=('requests.body',))).mappings() if row["body"] == '[TEST] 겨울방학 언제부터인가요?')
+                connection.execute(text("SELECT id FROM requests WHERE id=:id FOR UPDATE NOWAIT"), {"id": rid})
                 lockable = True
             except OperationalError:
                 lockable = False
@@ -190,10 +193,10 @@ def test_collaboration_checkpoint_excludes_content_and_resumes(db_client, seeded
     use_model(seeded_db, monkeypatch, lambda _: None)
     tone = "[TEST] 체크포인트에 남기지 않을 담임 말투"
     with seeded_db.begin() as connection:
-        connection.execute(text("""
+        connection.execute(seed_text(connection, """
             INSERT INTO memories(org_id,owner_id,kind,content)
             SELECT org_id,id,'tone',:tone FROM users WHERE id=:teacher
-        """), {"tone": tone, "teacher": seed.TEACHER})
+        """, writes={'tone': 'memories.content'}), {"tone": tone, "teacher": seed.TEACHER})
     request_id = submit(db_client)
     [card] = cards_of(seeded_db, request_id)
     thread = graph_agent.thread_id(request_id)

@@ -2,6 +2,7 @@
 import json
 from datetime import datetime
 from types import SimpleNamespace
+from db.seeds.pii import seed_text
 from sqlalchemy import text
 from agents.graphs import answer, daily_note
 from app.core.db import transaction
@@ -65,7 +66,7 @@ def test_memory_parent_disabled_and_failure_use_fallback_without_changing_reques
     card,_,_=create_card(db_client,care)
     approve(db_client,card,'approve')
     with transaction() as c:
-        assert c.execute(text('SELECT kind,confirm_status,content FROM memories')).all()==[('care_note','pending',care)]
+        assert c.execute(seed_text(c, 'SELECT kind,confirm_status,content FROM memories', reads=('memories.content',))).all()==[('care_note','pending',care)]
         assert c.scalar(text("SELECT count(*) FROM events WHERE agent_name='memory' AND action='tool_failed'"))==0
         c.execute(text('DELETE FROM notifications'))
         c.execute(text('DELETE FROM memories'))
@@ -105,7 +106,7 @@ def test_memory_parent_seed_and_migration_roundtrip(seeded_db,alembic_config):
         assert c.scalar(text("SELECT bool_and((structured->>'is_virtual')::bool) FROM memories"))
     command.downgrade(alembic_config,'0016')
     with transaction() as c:
-        c.execute(text("INSERT INTO memories(org_id,owner_id,kind,content) VALUES (:org,:owner,'tone','[TEST] 기존 기억')"),
+        c.execute(seed_text(c, "INSERT INTO memories(org_id,owner_id,kind,content) VALUES (:org,:owner,'tone',:_pii_content)", writes={'_pii_content': 'memories.content'}, defaults={'_pii_content': '[TEST] 기존 기억'}),
                   {'org':seed.ORG,'owner':seed.TEACHER})
     command.upgrade(alembic_config,'head')
     with transaction() as c:
@@ -176,7 +177,7 @@ def test_existing_memory_reaches_model_and_new_preference_reaches_writer(db_clie
     with transaction() as c:
         rows = c.execute(text("SELECT structured FROM memories WHERE kind='preference' ORDER BY id")).scalars().all()
         assert [r["request_id"] for r in rows] == [str(first["request_id"]), str(second["request_id"])]
-        req = dict(c.execute(text("SELECT * FROM requests WHERE id=:id"), {"id": second["request_id"]}).mappings().one())
+        req = dict(c.execute(seed_text(c, "SELECT * FROM requests WHERE id=:id", reads=('requests.title', 'requests.body')), {"id": second["request_id"]}).mappings().one())
         slots.propose_slots(c, {**req, "body": "[TEST] 상담 부탁해요."}, {"id": None}, seed.TEACHER)
         assert seen[-1] == {"after": "17:00"}
         assert {m["content"] for m in memories._existing(c, req, [], {"preference"})} == {NEW_PREF["content"]}
@@ -185,11 +186,12 @@ def test_existing_memory_reaches_model_and_new_preference_reaches_writer(db_clie
 def test_existing_is_scoped_masked_and_bounded(seeded_db):
     req = dict(org_id=seed.ORG, requester_id=seed.PARENT, child_id=seed.CHILD)
     with transaction() as c:
-        c.execute(text("""INSERT INTO memories(org_id,owner_id,kind,content)
-            SELECT :org_id,:requester_id,'preference','[TEST] 하늘 010-1234-5678 '||i FROM generate_series(1,11) i"""), req)
-        c.execute(text("""INSERT INTO memories(org_id,owner_id,kind,content,child_id) VALUES
-            (:org_id,:other,'preference','[TEST] 다른 보호자',NULL),
-            (:org_id,:requester_id,'care_note','[TEST] 다른 아이',:child)"""),
+        c.execute(seed_text(c, """INSERT INTO memories(org_id,owner_id,kind,content)
+            VALUES (:org_id,:requester_id,'preference',:content)""", writes={'content': 'memories.content'}),
+            [{**req, "content": f'[TEST] 하늘 010-1234-5678 {i}'} for i in range(1, 12)])
+        c.execute(seed_text(c, """INSERT INTO memories(org_id,owner_id,kind,content,child_id) VALUES
+            (:org_id,:other,'preference',:_pii_content,NULL),
+            (:org_id,:requester_id,'care_note',:_fixture_content1,:child)""", writes={'_pii_content': 'memories.content', '_fixture_content1': 'memories.content'}, defaults={'_pii_content': '[TEST] 다른 보호자', '_fixture_content1': '[TEST] 다른 아이'}),
             {**req, "other": seed.PARENT_OTHER, "child": seed.CHILD_OTHER})
         rows = memories._existing(c, req, ["하늘"], {"preference", "care_note"})
         assert [m["content"] for m in rows] == [f"[TEST] ○○ [전화번호] {i}" for i in range(11, 1, -1)]

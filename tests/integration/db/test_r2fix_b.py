@@ -2,6 +2,7 @@
 
 from unittest.mock import Mock
 
+from db.seeds.pii import seed_text
 from sqlalchemy import text
 
 from app.core import class_photos as rules, media, users
@@ -55,20 +56,20 @@ def test_mixed_page_keeps_legacy_replies_and_scopes_a_replies(seeded_db):
             conn.execute(text("""
                 INSERT INTO child_guardians(org_id,child_id,user_id,relation) VALUES (:org,:child,:guardian,'other')
             """), params)
-            entry = conn.execute(text("""
+            entry = conn.execute(seed_text(conn, """
                 INSERT INTO daily_note_inputs(org_id,classroom_id,author_id,note_date)
                 VALUES (:org,:room,:teacher,:day) RETURNING *
-            """), params).mappings().one()
+            """, reads=('daily_note_inputs.activities', 'daily_note_inputs.supplies')), params).mappings().one()
             if classroom == seed.CLASS_SUN:
                 review.enqueue(conn, entry)
             note_id = conn.scalar(text("""
                 INSERT INTO daily_notes(org_id,input_id,child_id,note_date,content,status,confirmed_by,confirmed_at,sent_at)
                 VALUES (:org,:key,:child,:day,'{"items":[]}','sent',:teacher,now(),now()) RETURNING id
             """), dict(params, key=entry["id"]))
-            conn.execute(text("""
+            conn.execute(seed_text(conn, """
                 INSERT INTO requests(org_id,classroom_id,child_id,requester_id,client_request_id,type,body,source_note_id)
-                VALUES (:org,:room,:child,:author,:client,'inquiry','[TEST] 답장',:note)
-            """), dict(params, author=seed.PARENT_OTHER, client=str(note_id), note=note_id))
+                VALUES (:org,:room,:child,:author,:client,'inquiry',:_pii_body,:note)
+            """, writes={'_pii_body': 'requests.body'}, defaults={'_pii_body': '[TEST] 답장'}), dict(params, author=seed.PARENT_OTHER, client=str(note_id), note=note_id))
 
     def replies(room):
         items = notes.list_notes(parent, DAY, room, 1, 10, "created_at")["items"]

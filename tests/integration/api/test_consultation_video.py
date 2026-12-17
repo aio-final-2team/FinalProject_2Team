@@ -6,6 +6,7 @@ from types import SimpleNamespace
 from uuid import uuid4
 
 import pytest
+from db.seeds.pii import seed_text
 from sqlalchemy import text
 
 from app.core.field_crypto import encrypt
@@ -46,7 +47,7 @@ def saved(ctx, bid):
     if ctx.engine is None:
         return store.state().bookings[bid].__dict__.copy()
     with ctx.engine.connect() as c:
-        return dict(c.execute(text("SELECT * FROM consultation_bookings WHERE id=:id"), {"id": bid}).mappings().one())
+        return dict(c.execute(seed_text(c, "SELECT * FROM consultation_bookings WHERE id=:id", reads=('consultation_bookings.video_room',)), {"id": bid}).mappings().one())
 
 
 def audit(ctx, action):
@@ -99,7 +100,7 @@ def test_join_window_and_booking_state(video):
         bid, _ = booking(video, start, status=status)
         if video.engine:
             with video.engine.begin() as c:
-                c.execute(text("UPDATE consultation_bookings SET mode='video',video_room=:room WHERE id=:id"),
+                c.execute(seed_text(c, "UPDATE consultation_bookings SET mode='video',video_room=:room WHERE id=:id", writes={'room': 'consultation_bookings.video_room'}),
                           {"id": bid, "room": rules.new_room()})
         else:
             b = store.state().bookings[bid]
@@ -138,7 +139,7 @@ def test_mode_round_trip_notice_idempotence_and_secret(video, client, teacher, p
     assert room not in detail.text
     if video.engine:
         with video.engine.connect() as c:
-            rows = list(c.execute(text("SELECT * FROM notifications WHERE request_id=:id ORDER BY id"), {"id": rid}).mappings())
+            rows = list(c.execute(seed_text(c, "SELECT * FROM notifications WHERE request_id=:id ORDER BY id", reads=('notifications.title', 'notifications.body')), {"id": rid}).mappings())
     else:
         rows = [n.__dict__ for n in store.state().notifications.values() if n.request_id == rid]
     assert len(rows) == 3 and all(n["recipient_id"] == seed.PARENT for n in rows)

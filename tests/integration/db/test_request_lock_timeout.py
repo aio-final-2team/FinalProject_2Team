@@ -9,6 +9,7 @@ from datetime import datetime, timedelta
 import anyio
 
 import pytest
+from db.seeds.pii import fixture_chunk, seed_text
 from sqlalchemy import text
 from sqlalchemy.exc import OperationalError
 
@@ -41,10 +42,7 @@ class SlowModel:
 def use_model(seeded_db, monkeypatch, hook):
     with seeded_db.begin() as connection:
         seed_documents(connection)
-        SlowModel.chunk_id = connection.scalar(text("""
-            SELECT ch.id FROM document_chunks ch JOIN documents d ON d.id=ch.document_id
-            WHERE d.title='겨울방학 안내' AND ch.location='1쪽 겨울방학 기간'
-        """))
+        SlowModel.chunk_id = fixture_chunk(connection, '겨울방학 안내', location='1쪽 겨울방학 기간')["id"]
     monkeypatch.setenv("ANSWER_WRITER", "graph")
     monkeypatch.setenv("ANSWER_GATHER", "fixed")  # 고정 검색과 자료·검사 두 모델 순서를 보는 시험이에요(자료 찾는 AI는 tests/unit/test_gather.py)
     from agents.graphs import answer as graph
@@ -83,10 +81,10 @@ def request_snapshot(seeded_db, request_id):
             "cards": connection.execute(text("SELECT id,status,version,draft,check_result FROM cards WHERE request_id=:id ORDER BY id"),
                                         {"id": request_id}).mappings().all(),
             "status": connection.scalar(text("SELECT status FROM requests WHERE id=:id"), {"id": request_id}),
-            "evidence": connection.execute(text("""
+            "evidence": connection.execute(seed_text(connection, """
                 SELECT card_id,chunk_id,quote FROM card_evidence
                 WHERE card_id IN (SELECT id FROM cards WHERE request_id=:id) ORDER BY card_id,chunk_id
-            """), {"id": request_id}).all(),
+            """, reads=('card_evidence.quote',)), {"id": request_id}).all(),
             "events": connection.execute(text("""
                 SELECT id,action,detail FROM events WHERE request_id=:id AND detail->>'record_only' IS NULL ORDER BY id
             """), {"id": request_id}).all(),
@@ -105,7 +103,9 @@ def test_answer_models_run_outside_request_row_lock(db_client, seeded_db, monkey
         checked_out = get_engine().pool.checkedout()  # 아래 탐침 연결보다 먼저 잰다
         with seeded_db.connect() as connection:
             try:
-                connection.execute(text("SELECT id FROM requests WHERE body=:body FOR UPDATE NOWAIT"), {"body": BODY})
+                rid = next(row["id"] for row in connection.execute(seed_text(connection,
+                    "SELECT id,body FROM requests", reads=('requests.body',))).mappings() if row["body"] == BODY)
+                connection.execute(text("SELECT id FROM requests WHERE id=:id FOR UPDATE NOWAIT"), {"id": rid})
                 lockable = True
             except OperationalError:  # 예전에는 모델 호출 동안 실행이 이 행을 잠가 두었다
                 lockable = False

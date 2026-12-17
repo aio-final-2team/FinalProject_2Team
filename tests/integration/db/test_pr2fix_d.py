@@ -3,6 +3,7 @@
 from datetime import datetime, timedelta
 
 import pytest
+from db.seeds.pii import seed_text
 from sqlalchemy import text
 
 from app.core.field_crypto import encrypt
@@ -49,10 +50,10 @@ def test_legacy_care_includes_other_guardian_of_same_child(db_client, seeded_db)
 
 
 def add_record(conn, day):
-    return conn.scalar(text("""
+    return conn.scalar(seed_text(conn, """
         INSERT INTO daily_records(org_id,classroom_id,child_id,note_date,author_id,body)
-        VALUES (:org,:room,:child,:day,:teacher,'[TEST] 블록 놀이') RETURNING id
-    """), dict(org=seed.ORG, room=seed.CLASS_STAR, child=seed.CHILD, day=day, teacher=seed.TEACHER))
+        VALUES (:org,:room,:child,:day,:teacher,:_pii_body) RETURNING id
+    """, writes={'_pii_body': 'daily_records.body'}, defaults={'_pii_body': '[TEST] 블록 놀이'}), dict(org=seed.ORG, room=seed.CLASS_STAR, child=seed.CHILD, day=day, teacher=seed.TEACHER))
 
 
 def test_legacy_child_records_allow_day_after_question(seeded_db):

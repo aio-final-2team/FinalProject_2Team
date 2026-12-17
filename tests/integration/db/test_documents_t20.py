@@ -5,6 +5,7 @@ import hashlib
 from types import SimpleNamespace
 
 import pytest
+from db.seeds.pii import seed_text, fixture_document_id, fixture_document_ids
 from sqlalchemy import text
 
 from app.core.errors import ApiError
@@ -84,12 +85,12 @@ def test_fixture_documents_load_with_locations_and_classrooms(seeded_db, docs):
     assert len(docs["added"]) == 65 and docs["skipped"] == ["NT-2026-31"]  # C3(새싹반)은 시드에 없음
     with seeded_db.begin() as connection:
         assert seed_documents(connection)["added"] == []  # 다시 해도 같은 내용은 건너뜀
-        row = connection.execute(text("""
+        row = connection.execute(seed_text(connection, """
             SELECT d.title, ch.location, ARRAY(SELECT classroom_id FROM document_classrooms dc
                                                WHERE dc.document_id=d.id) AS classes
             FROM documents d JOIN document_chunks ch ON ch.document_id=d.id
-            WHERE d.title='김장 체험 안내 (만 4·5세반)' AND ch.chunk_index=1
-        """)).mappings().one()
+            WHERE d.id=ANY(:docs) AND ch.chunk_index=1
+        """, reads=('documents.title', 'document_chunks.location')), {'docs': fixture_document_ids(connection, '김장 체험 안내 (만 4·5세반)')}).mappings().one()
     assert row["location"] == "1쪽 준비물" and set(row["classes"]) == {seed.CLASS_STAR, seed.CLASS_SUN}
 
 
@@ -102,12 +103,12 @@ def test_reseed_keeps_replaced_virtual_document_superseded(seeded_db, docs):
             SELECT id FROM documents WHERE org_id=:org AND content_sha256=:sha
         """), {"org": seed.ORG, "sha": parsed.content_sha256})
         assert old_id is not None
-        new_id = connection.scalar(text("""
+        new_id = connection.scalar(seed_text(connection, """
             INSERT INTO documents (org_id,title,doc_type,source,status,ingest_status,content_sha256,
                                    supersedes_id,is_virtual)
-            VALUES (:org,'새 판','notice','uploaded','active','succeeded',:sha,:old,false)
+            VALUES (:org,:_pii_title,'notice','uploaded','active','succeeded',:sha,:old,false)
             RETURNING id
-        """), {"org": seed.ORG, "sha": hashlib.sha256(b"manual replacement version").hexdigest(),
+        """, writes={'_pii_title': 'documents.title'}, defaults={'_pii_title': '새 판'}), {"org": seed.ORG, "sha": hashlib.sha256(b"manual replacement version").hexdigest(),
                "old": old_id})
         connection.execute(text("UPDATE documents SET status='superseded' WHERE id=:id"), {"id": old_id})
 
@@ -178,23 +179,23 @@ def test_reseed_supersedes_old_virtual_timetable_only(seeded_db):
     old = parse_document(current.replace("윤서진", "김하늘").replace("만 4세 별빛반", "만 5세 햇님반")
                          .replace("만 4세반", "만 5세반").replace("[C4]", "[C5]"))
     with seeded_db.begin() as connection:
-        old_id = connection.scalar(text("""
+        old_id = connection.scalar(seed_text(connection, """
             INSERT INTO documents (org_id,title,doc_type,source,status,ingest_status,content_sha256,is_virtual)
             VALUES (:org,:title,'consult_timetable','virtual','active','succeeded',:sha,true) RETURNING id
-        """), {"org": seed.ORG, "title": old.meta.title, "sha": old.content_sha256})
+        """, writes={'title': 'documents.title'}), {"org": seed.ORG, "title": old.meta.title, "sha": old.content_sha256})
         connection.execute(text("""
             INSERT INTO document_classrooms (document_id,classroom_id,org_id) VALUES (:doc,:classroom,:org)
         """), {"doc": old_id, "classroom": seed.CLASS_SUN, "org": seed.ORG})
         for chunk in old.chunks:
-            connection.execute(text("""
+            connection.execute(seed_text(connection, """
                 INSERT INTO document_chunks (document_id,org_id,chunk_index,location,content)
                 VALUES (:doc,:org,:index,:location,:content)
-            """), {"doc": old_id, "org": seed.ORG, "index": chunk.index,
+            """, writes={'location': 'document_chunks.location'}), {"doc": old_id, "org": seed.ORG, "index": chunk.index,
                    "location": chunk.location, "content": chunk.content})
-        human_id = connection.scalar(text("""
+        human_id = connection.scalar(seed_text(connection, """
             INSERT INTO documents (org_id,title,doc_type,source,status,ingest_status,content_sha256,is_virtual)
-            VALUES (:org,'사람이 올린 문서','notice','uploaded','active','succeeded','human:t11',false) RETURNING id
-        """), {"org": seed.ORG})
+            VALUES (:org,:_pii_title,'notice','uploaded','active','succeeded','human:t11',false) RETURNING id
+        """, writes={'_pii_title': 'documents.title'}, defaults={'_pii_title': '사람이 올린 문서'}), {"org": seed.ORG})
         seed_documents(connection)
         statuses = connection.execute(text("""
             SELECT id,status FROM documents WHERE id IN (:old,:human,:menu,:notice,:old_notice)
@@ -317,12 +318,12 @@ def test_upload_duplicate_class_and_size_limit(db_client, teacher, seeded_db, do
     assert oversized.status_code == 413
     assert oversized.json()["error"]["message"] == "자료 파일은 2MiB 이하여야 해요."
     with seeded_db.begin() as connection:
-        assert connection.scalar(text("SELECT count(*) FROM documents WHERE title='큰자료.md'")) == 0
+        assert sum(value == "큰자료.md" for value in connection.scalars(seed_text(connection, "SELECT title FROM documents", reads=("documents.title",)))) == 0
 
 
 def test_upload_other_class_existing_and_replacement_denied(db_client, teacher, seeded_db, docs):
     with seeded_db.begin() as connection:
-        old = connection.scalar(text("SELECT id FROM documents WHERE title='만 5세반 12월 주간 활동 계획'"))
+        old = fixture_document_id(connection, "만 5세반 12월 주간 활동 계획")
     replacement = upload(db_client, teacher, "새판.txt", "## 새 판\n- 안내: 준비물\n", replaces_document_id=str(old))
     assert replacement.status_code == 404
     with seeded_db.begin() as connection:
@@ -335,10 +336,10 @@ def test_upload_same_bytes_outside_scope_is_denied(db_client, teacher, seeded_db
     content = "## 햇님반 비공개 시험\n- 준비물: 물병\n"
     digest = hashlib.sha256(content.encode()).hexdigest()
     with seeded_db.begin() as connection:
-        document_id = connection.scalar(text("""
+        document_id = connection.scalar(seed_text(connection, """
             INSERT INTO documents (org_id,title,doc_type,source,uploaded_by,content_sha256)
-            VALUES (:org,'햇님반 비공개.txt','notice','uploaded',:user,:sha) RETURNING id
-        """), {"org": seed.ORG, "user": seed.TEACHER, "sha": digest})
+            VALUES (:org,:_pii_title,'notice','uploaded',:user,:sha) RETURNING id
+        """, writes={'_pii_title': 'documents.title'}, defaults={'_pii_title': '햇님반 비공개.txt'}), {"org": seed.ORG, "user": seed.TEACHER, "sha": digest})
         connection.execute(text("""
             INSERT INTO document_classrooms (org_id,document_id,classroom_id) VALUES (:org,:doc,:classroom)
         """), {"org": seed.ORG, "doc": document_id, "classroom": seed.CLASS_SUN})
@@ -350,7 +351,7 @@ def test_teacher_cannot_target_or_read_other_class_document(db_client, teacher, 
     response = upload(db_client, teacher, "햇님반.md", "## 안내\n- 소풍: 12월 1일\n", **{"classroom_ids[]": str(seed.CLASS_SUN)})
     assert response.status_code == 404  # teacher01은 별빛반 담임
     with seeded_db.begin() as connection:
-        sun_doc = connection.scalar(text("SELECT id FROM documents WHERE title='만 5세반 12월 주간 활동 계획'"))
+        sun_doc = fixture_document_id(connection, "만 5세반 12월 주간 활동 계획")
     assert db_client.get(f"/api/v1/documents/{sun_doc}", headers=teacher).status_code == 404
 
 
@@ -379,8 +380,8 @@ def test_search_keeps_current_documents_when_many_upcoming_score_higher(db_clien
 
 def test_search_skips_expired_documents(docs, seeded_db):
     with seeded_db.begin() as connection:
-        connection.execute(text("UPDATE documents SET effective_to=:day WHERE title='겨울방학 안내'"),
-                           {"day": date(2026, 11, 19)})
+        connection.execute(text("UPDATE documents SET effective_to=:day WHERE id=:id"),
+                           {"day": date(2026, 11, 19), "id": fixture_document_id(connection, "겨울방학 안내")})
     found = search_documents(staff(), str(seed.ORG), "notice", "겨울방학", on_date=date(2026, 11, 20))["chunks"]
     assert all(c["document_title"] != "겨울방학 안내" for c in found)  # 기간이 끝난 문서는 계속 뺌
 
@@ -391,7 +392,7 @@ def test_seed_retires_undated_standin_documents(seeded_db, docs):
         seed_documents(connection)  # 다시 돌려도 되살아나지 않아요
         status = dict(connection.execute(text("SELECT id,status FROM documents WHERE id = ANY(:ids)"),
                                          {"ids": [seed.MENU, seed.NOTICE]}).all())
-        menus = connection.scalar(text("SELECT count(*) FROM documents WHERE org_id=:org AND status='active' "
-                                       "AND title='가상 식단표'"), {"org": seed.ORG})
+        menus = sum(value == "가상 식단표" for value in connection.scalars(seed_text(connection,
+            "SELECT title FROM documents WHERE org_id=:org AND status='active'", reads=("documents.title",)), {"org": seed.ORG}))
     assert status == {seed.MENU: "superseded", seed.NOTICE: "superseded"}
     assert menus == 0

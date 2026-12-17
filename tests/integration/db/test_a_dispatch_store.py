@@ -8,6 +8,7 @@ from threading import Barrier
 from uuid import uuid4
 
 import pytest
+from db.seeds.pii import seed_text
 from sqlalchemy import text
 
 from app.mock import seed
@@ -183,7 +184,7 @@ def test_holds_survive_card_and_release_once(conn, incident):
     assert store.list_items(conn, ORG, incident.incident_id, 1) == []
     store.release_hold(conn, ORG, gap, seed.TEACHER)
     store.release_hold(conn, ORG, gap, seed.DIRECTOR)
-    row = conn.execute(text("SELECT * FROM agent_holds WHERE id=:id"), {"id": gap}).mappings().one()
+    row = conn.execute(seed_text(conn, "SELECT * FROM agent_holds WHERE id=:id", reads=('agent_holds.reason',)), {"id": gap}).mappings().one()
     assert row["reason"] == "[전화번호]" and row["evidence"] == [str(seed.CHILD), 42, "[이메일]"]
     assert row["released_by"] == seed.TEACHER and row["released_at"] is not None
     assert store.get_dispatch(conn, ORG, item)["status"] == "held"

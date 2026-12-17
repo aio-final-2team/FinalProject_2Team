@@ -3,6 +3,7 @@
 from uuid import UUID, uuid4
 
 import pytest
+from db.seeds.pii import seed_text
 from sqlalchemy import text
 
 from app.core.field_crypto import encrypt
@@ -163,7 +164,7 @@ def test_care_requires_human_confirm_then_complete_and_keeps_original(client, pa
     else:
         with transaction() as connection:
             assert connection.scalar(text("SELECT count(*) FROM cards WHERE request_id=:id"), {"id": rid}) == 0
-            requested = [dict(n) for n in connection.execute(text("SELECT * FROM notifications WHERE request_id=:id"),
+            requested = [dict(n) for n in connection.execute(seed_text(connection, "SELECT * FROM notifications WHERE request_id=:id", reads=('notifications.title', 'notifications.body')),
                                                             {"id": rid}).mappings()]
     requested = [n if isinstance(n, dict) else n.__dict__ for n in requested]
     assert len(requested) == 3 and len({n["dedupe_key"] for n in requested}) == 3
@@ -327,7 +328,7 @@ def notices(mode, rid):
     if mode == "mock":
         return [n.__dict__ for n in store.state().notifications.values() if str(n.request_id) == str(rid)]
     with transaction() as connection:
-        return [dict(n) for n in connection.execute(text("SELECT * FROM notifications WHERE request_id=:id ORDER BY id"),
+        return [dict(n) for n in connection.execute(seed_text(connection, "SELECT * FROM notifications WHERE request_id=:id ORDER BY id", reads=('notifications.title', 'notifications.body')),
                                                    {"id": rid}).mappings()]
 
 
@@ -388,7 +389,7 @@ def test_unregistered_pickup_notice_distinguishes_identity_and_request(client, p
         else:
             from app.modules.requests.events import record
             with transaction() as connection:
-                req = connection.execute(text("SELECT * FROM requests WHERE id=:id FOR NO KEY UPDATE"),
+                req = connection.execute(seed_text(connection, "SELECT * FROM requests WHERE id=:id FOR NO KEY UPDATE", reads=('requests.title', 'requests.body')),
                                          {"id": rid}).mappings().one()
                 record(connection, req, "checked", **detail)
     director_notices = [n for n in notices(care_backend, rid) if str(n["recipient_id"]) == str(seed.DIRECTOR)]

@@ -7,6 +7,7 @@ from unittest.mock import patch
 from uuid import uuid4, uuid5
 
 import pytest
+from db.seeds.pii import seed_text
 from sqlalchemy import text
 
 from agents.graphs.role_tools import Toolbox
@@ -115,7 +116,7 @@ def test_checked_draft_and_hold(seeded_db, monkeypatch, mode):
         assert item["status"] == ("done" if mode == "partial" else "held")
         if mode == "partial":
             assert "물통" in card["draft"]["text"] and "출발 시각" in card["draft"]["text"]
-            assert conn.scalar(text("SELECT quote FROM card_evidence WHERE card_id=:id"), dict(id=card["id"])) == QUOTE
+            assert conn.scalar(seed_text(conn, "SELECT quote FROM card_evidence WHERE card_id=:id", reads=('card_evidence.quote',)), dict(id=card["id"])) == QUOTE
         else:
             assert not card["draft"]["text"]
 
@@ -253,10 +254,10 @@ def test_late_reply_checks_input_link_version_and_blank(seeded_db):
 def test_deleted_observation_cannot_survive_check(seeded_db, monkeypatch):
     with seeded_db.begin() as conn:
         rid = start(conn, body="[TEST] 오늘 친구랑 잘 지냈나요?")
-        ref = conn.scalar(text("""
+        ref = conn.scalar(seed_text(conn, """
             INSERT INTO daily_records(org_id,classroom_id,child_id,note_date,body,author_id)
-            VALUES (:org,:room,:child,:day,'[TEST] 같이 그림을 그렸어요',:teacher) RETURNING id
-        """), dict(org=ORG, room=PARENT.classroom_id, child=seed.CHILD, day=PARENT.today, teacher=seed.TEACHER))
+            VALUES (:org,:room,:child,:day,:_pii_body,:teacher) RETURNING id
+        """, writes={'_pii_body': 'daily_records.body'}, defaults={'_pii_body': '[TEST] 같이 그림을 그렸어요'}), dict(org=ORG, room=PARENT.classroom_id, child=seed.CHILD, day=PARENT.today, teacher=seed.TEACHER))
 
     def write(data):
         assert any(c.get("record_id") == str(ref) for c in data["chunks"])

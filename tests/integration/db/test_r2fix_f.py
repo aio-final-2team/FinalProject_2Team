@@ -3,6 +3,7 @@
 from unittest.mock import Mock
 
 import pytest
+from db.seeds.pii import seed_text
 from sqlalchemy import text
 
 from agents.graphs import answer, dispatch
@@ -114,10 +115,10 @@ def test_observation_at_save(seeded_db, monkeypatch, deleted):
 
     with seeded_db.begin() as conn:
         rid = reply.start(conn, body="[TEST] 오늘 친구랑 잘 지냈나요?")
-        ref = conn.scalar(text("""
+        ref = conn.scalar(seed_text(conn, """
             INSERT INTO daily_records(org_id,classroom_id,child_id,note_date,body,author_id)
-            VALUES (:org,:room,:child,:day,'[TEST] 같이 그림을 그렸어요',:teacher) RETURNING id
-        """), dict(org=ORG, room=PARENT.classroom_id, child=seed.CHILD, day=PARENT.today, teacher=seed.TEACHER))
+            VALUES (:org,:room,:child,:day,:_pii_body,:teacher) RETURNING id
+        """, writes={'_pii_body': 'daily_records.body'}, defaults={'_pii_body': '[TEST] 같이 그림을 그렸어요'}), dict(org=ORG, room=PARENT.classroom_id, child=seed.CHILD, day=PARENT.today, teacher=seed.TEACHER))
     quote = "그림을 그렸어요"
     reply.model(monkeypatch, lambda data: dict(text=quote, evidence=[
         dict(chunk_id=None, source="daily_record", record_id=str(ref), quote=quote)]))

@@ -7,6 +7,7 @@ from types import SimpleNamespace
 from uuid import UUID, uuid4
 
 import pytest
+from db.seeds.pii import seed_text
 from sqlalchemy import text
 
 from app import backend
@@ -65,12 +66,14 @@ def saved_case(client, parent, teacher, memory_backend, monkeypatch):
             connection.execute(text("UPDATE cards SET draft=draft || CAST(:flags AS jsonb) WHERE id=:id"),
                                {"id": cid, "flags": json.dumps({"no_evidence": False, "conflict": False})})
             connection.execute(text("DELETE FROM card_evidence WHERE card_id=:id"), {"id": cid})
-            connection.execute(text("""INSERT INTO card_evidence(card_id,org_id,chunk_id,rank,quote)
-                SELECT :card,org_id,id,1,content FROM document_chunks WHERE document_id=:doc LIMIT 1"""),
-                               {"card": cid, "doc": seed.NOTICE})
+            chunk = connection.execute(text("SELECT org_id,id,content FROM document_chunks WHERE document_id=:doc LIMIT 1"),
+                                       {"doc": seed.NOTICE}).mappings().one()
+            connection.execute(seed_text(connection, """INSERT INTO card_evidence(card_id,org_id,chunk_id,rank,quote)
+                VALUES (:card,:org_id,:id,1,:content)""", writes={'content': 'card_evidence.quote'}),
+                               dict(chunk, card=cid))
             connection.execute(text("UPDATE documents SET effective_from=current_date-10,effective_to=NULL WHERE id=:id"),
                                {"id": seed.NOTICE})
-            req = dict(connection.execute(text("SELECT * FROM requests WHERE id=:id"), {"id": rid}).mappings().one())
+            req = dict(connection.execute(seed_text(connection, "SELECT * FROM requests WHERE id=:id", reads=('requests.title', 'requests.body')), {"id": rid}).mappings().one())
     else:
         from app.mock.records import Evidence
         card = store.state().cards[UUID(cid)]

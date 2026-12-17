@@ -8,6 +8,7 @@ from types import SimpleNamespace
 from uuid import uuid4
 
 import pytest
+from db.seeds.pii import seed_text
 from sqlalchemy import text
 
 from agents.graphs.dispatch import _save
@@ -56,7 +57,7 @@ def test_dismiss_keeps_other_reply_actionable(db_client, seeded_db):
     assert approved.json()["request"]["status"] == "sent_or_booked"
     with seeded_db.connect() as conn:
         assert conn.scalar(text("SELECT closed_at FROM requests WHERE id=:id"), dict(id=rid)) is None
-        assert conn.scalars(text("SELECT body FROM request_messages WHERE request_id=:id ORDER BY id"),
+        assert conn.scalars(seed_text(conn, "SELECT body FROM request_messages WHERE request_id=:id ORDER BY id", reads=('request_messages.body',)),
                             dict(id=rid)).all() == ["[TEST] 문의", "[TEST] 답 1"]
 
 

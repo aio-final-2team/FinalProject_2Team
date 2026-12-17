@@ -5,6 +5,7 @@ from datetime import datetime, timedelta
 from threading import Event
 
 from fastapi import BackgroundTasks
+from db.seeds.pii import seed_text
 from sqlalchemy import text
 
 from app.api.schemas.actions import NoteDraftIn
@@ -314,11 +315,11 @@ def test_a_last_observation_removed_during_write_holds_close(seeded_db, design_a
     result, _ = db_notes.draft(users.get_user(seed.TEACHER), body, BackgroundTasks())
     key = result["input_id"]
     with seeded_db.begin() as conn:
-        conn.execute(text("UPDATE daily_note_inputs SET activities=' ' WHERE id=:id"), dict(id=key))
-        record = conn.scalar(text("""
+        conn.execute(seed_text(conn, "UPDATE daily_note_inputs SET activities=:_pii_activities WHERE id=:id", writes={'_pii_activities': 'daily_note_inputs.activities'}, defaults={'_pii_activities': ' '}), dict(id=key))
+        record = conn.scalar(seed_text(conn, """
             INSERT INTO daily_records(org_id,classroom_id,child_id,note_date,body,author_id)
-            VALUES (:org,:room,:child,:day,'[TEST] 관찰',:teacher) RETURNING id
-        """), dict(org=seed.ORG, room=seed.CLASS_STAR, child=seed.CHILD, day=day, teacher=seed.TEACHER))
+            VALUES (:org,:room,:child,:day,:_pii_body,:teacher) RETURNING id
+        """, writes={'_pii_body': 'daily_records.body'}, defaults={'_pii_body': '[TEST] 관찰'}), dict(org=seed.ORG, room=seed.CLASS_STAR, child=seed.CHILD, day=day, teacher=seed.TEACHER))
 
     def write(payload):
         with seeded_db.begin() as conn:

@@ -7,6 +7,7 @@ from types import SimpleNamespace
 from unittest.mock import Mock
 
 import pytest
+from db.seeds.pii import seed_text
 from sqlalchemy import text
 
 from agents import consultations
@@ -94,10 +95,10 @@ def prepare(engine, case, job, patch):
             ports = entry.owner_ports()
             incident, root = photos.enqueue(conn, row, seed.TEACHER)
         elif job == "daily_note":
-            row = conn.execute(text("""
+            row = conn.execute(seed_text(conn, """
                 INSERT INTO daily_note_inputs(org_id,classroom_id,note_date,author_id,draft_status,activities)
                 VALUES (:org,:room,current_date,:teacher,'running',:activity) RETURNING *,xmin::text AS token
-            """), dict(org=ORG, room=ROOM, teacher=seed.TEACHER, activity="" if case == "H5" else "[TEST] 놀이")).mappings().one()
+            """, reads=('daily_note_inputs.activities', 'daily_note_inputs.supplies'), writes={'activity': 'daily_note_inputs.activities'}), dict(org=ORG, room=ROOM, teacher=seed.TEACHER, activity="" if case == "H5" else "[TEST] 놀이")).mappings().one()
             incident, root = review.enqueue(conn, row)
             inputs["close_inputs"] = (bool(row["activities"]), False, False)
             draft = CardDraft(job, job, dict(content={}, open_checks=[], original="{}"), seed.CHILD)

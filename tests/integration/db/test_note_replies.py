@@ -4,6 +4,7 @@ from uuid import uuid4
 
 import pytest
 from alembic import command
+from db.seeds.pii import seed_text
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 
@@ -16,10 +17,10 @@ def test_note_replies_0019_round_trip_defaults_foreign_key_and_retention(seeded_
     command.downgrade(alembic_config, "0016")
     previous = schema_dump()
     with seeded_db.connect() as connection:
-        requests_before = connection.execute(text("SELECT * FROM requests ORDER BY id")).mappings().all()
+        requests_before = connection.execute(seed_text(connection, "SELECT * FROM requests ORDER BY id", reads=('requests.title', 'requests.body'))).mappings().all()
     command.upgrade(alembic_config, "head")
     with seeded_db.begin() as connection:
-        assert connection.execute(text("SELECT * FROM requests ORDER BY id")).mappings().all() == [
+        assert connection.execute(seed_text(connection, "SELECT * FROM requests ORDER BY id", reads=('requests.title', 'requests.body'))).mappings().all() == [
             {**{k: v for k, v in r.items() if k != "risk_confidence"}, "source_note_id": None, "intent": None, "risk_reason": None}
             for r in requests_before]  # 0040이 risk_confidence를 risk_reason으로 바꿔요
         entry = connection.scalar(text("""INSERT INTO daily_note_inputs(org_id,classroom_id,author_id,note_date)
@@ -39,8 +40,8 @@ def test_note_replies_0019_round_trip_defaults_foreign_key_and_retention(seeded_
             VALUES (:id,:org,'parent','test-foreign',:_pii_name,'test')"""), {**({"id": foreign_user, "org": foreign}), '_pii_name': encrypt('[TEST] 보호자', field='users.display_name')})
         for note_id, org in ((uuid4(), seed.ORG), (note["id"], foreign)):
             with pytest.raises(IntegrityError) as error, connection.begin_nested():
-                connection.execute(text("""INSERT INTO requests(org_id,requester_id,client_request_id,type,body,source_note_id)
-                    VALUES (:org,:user,:key,'inquiry','[TEST] 답장',:note)"""),
+                connection.execute(seed_text(connection, """INSERT INTO requests(org_id,requester_id,client_request_id,type,body,source_note_id)
+                    VALUES (:org,:user,:key,'inquiry',:_pii_body,:note)""", writes={'_pii_body': 'requests.body'}, defaults={'_pii_body': '[TEST] 답장'}),
                     {"org": org, "user": seed.PARENT if org == seed.ORG else foreign_user, "key": str(uuid4()), "note": note_id})
             assert error.value.orig.sqlstate == "23503"
             assert error.value.orig.diag.constraint_name == "requests_source_note_org_fkey"
@@ -49,7 +50,7 @@ def test_note_replies_0019_round_trip_defaults_foreign_key_and_retention(seeded_
     command.downgrade(alembic_config, "0016")
     assert schema_dump() == previous
     with seeded_db.connect() as connection:
-        assert connection.execute(text("SELECT * FROM requests ORDER BY id")).mappings().all() == requests_before
+        assert connection.execute(seed_text(connection, "SELECT * FROM requests ORDER BY id", reads=('requests.title', 'requests.body'))).mappings().all() == requests_before
     command.upgrade(alembic_config, "head")
     with seeded_db.connect() as connection:
         assert connection.scalar(text("SELECT source_note_id FROM requests WHERE id=:id"), {"id": seed.REQUEST_COUGH}) is None

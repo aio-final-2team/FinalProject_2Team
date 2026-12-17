@@ -8,6 +8,7 @@ from alembic import command
 from alembic.script import ScriptDirectory
 from fastapi.testclient import TestClient
 import pytest
+from db.seeds.pii import seed_text
 from sqlalchemy import text
 
 from app.core import config
@@ -189,17 +190,17 @@ def test_pickup_notification_delivers_and_retries_after_hours_without_workday_de
     evening = datetime(2026, 11, 20, 19, 30, tzinfo=KST)
     with seeded_db.begin() as connection:
         connection.execute(text("DELETE FROM notifications"))
-        connection.execute(text("""
+        connection.execute(seed_text(connection, """
             INSERT INTO notifications(org_id,recipient_id,request_id,kind,title,dedupe_key,deliver_after,next_attempt_at)
-            VALUES (:org,:teacher,:request,'care_requested','[TEST] 귀가 변경','test:pickup-evening',:now,:now)
-        """), {"org": seed.ORG, "teacher": seed.TEACHER, "request": seed.REQUEST_PICKUP, "now": evening})
+            VALUES (:org,:teacher,:request,'care_requested',:_pii_title,'test:pickup-evening',:now,:now)
+        """, writes={'_pii_title': 'notifications.title'}, defaults={'_pii_title': '[TEST] 귀가 변경'}), {"org": seed.ORG, "teacher": seed.TEACHER, "request": seed.REQUEST_PICKUP, "now": evening})
     original = delivery._deliver
     def fail_once(*args):
         raise RuntimeError("[TEST] 앱 안 발송 실패")
     monkeypatch.setattr(delivery, "_deliver", fail_once)
     assert delivery.deliver_pending(evening) == 0
     with seeded_db.connect() as connection:
-        retry = connection.execute(text("SELECT * FROM notifications WHERE dedupe_key='test:pickup-evening'")).mappings().one()
+        retry = connection.execute(seed_text(connection, "SELECT * FROM notifications WHERE dedupe_key='test:pickup-evening'", reads=('notifications.title', 'notifications.body'))).mappings().one()
     assert retry["next_attempt_at"] == evening + timedelta(seconds=60)
     assert retry["attempts"] == 1
     monkeypatch.setattr(delivery, "_deliver", original)
@@ -331,10 +332,10 @@ def test_note_ports_limit_private_evidence_and_replay_record_erasure(seeded_db):
         day = now.date()
         target = Scope(seed.ORG, seed.CLASS_STAR, seed.PARENT, day, seed.TEACHER, seed.CHILD, seed.PARENT)
         args = dict(org=seed.ORG, room=seed.CLASS_STAR, child=seed.CHILD, teacher=seed.TEACHER)
-        record = conn.scalar(text("""
+        record = conn.scalar(seed_text(conn, """
             INSERT INTO daily_records(org_id,classroom_id,child_id,note_date,author_id,body)
-            VALUES (:org,:room,:child,current_date,:teacher,'[TEST] 010-1234-5678') RETURNING id
-        """), args)
+            VALUES (:org,:room,:child,current_date,:teacher,:_pii_body) RETURNING id
+        """, writes={'_pii_body': 'daily_records.body'}, defaults={'_pii_body': '[TEST] 010-1234-5678'}), args)
         batch = conn.scalar(text("""
             INSERT INTO daily_note_inputs(org_id,classroom_id,note_date,author_id)
             VALUES (:org,:room,current_date,:teacher) RETURNING id
@@ -358,5 +359,5 @@ def test_note_ports_limit_private_evidence_and_replay_record_erasure(seeded_db):
                 read(conn, seed.ORG, target, day + timedelta(days=1))
         assert records.erase(conn, seed.ORG, record, str(now)) == 1
         assert records.erase(conn, seed.ORG, record) == 0
-        assert conn.execute(text("SELECT deleted_at,body FROM daily_records WHERE id=:id"), dict(id=record)).one() == (now, "")
+        assert conn.execute(seed_text(conn, "SELECT deleted_at,body FROM daily_records WHERE id=:id", reads=('daily_records.body',)), dict(id=record)).one() == (now, "")
         assert not ports.child_records(conn, seed.ORG, target, day)

@@ -4,6 +4,7 @@ from datetime import datetime, timedelta
 from uuid import uuid4
 
 import pytest
+from db.seeds.pii import seed_text
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 
@@ -43,10 +44,10 @@ def records(seeded_db):
                        "teacher": seed.TEACHER, "child": seed.CHILD,
                        **{name: ids[f"local_{name}"] for name in ("request", "card", "input", "note")}}
                       if local else ids)
-            connection.execute(text("""
+            connection.execute(seed_text(connection, """
                 INSERT INTO requests (id,org_id,classroom_id,child_id,requester_id,client_request_id,type,body)
-                VALUES (:request,:org,:class,:child,:parent,'[TEST] scope','complaint','[TEST] 민원')
-            """), values)
+                VALUES (:request,:org,:class,:child,:parent,'[TEST] scope','complaint',:_pii_body)
+            """, writes={'_pii_body': 'requests.body'}, defaults={'_pii_body': '[TEST] 민원'}), values)
             connection.execute(text("""
                 INSERT INTO cards (id,org_id,request_id,kind,assignee_id)
                 VALUES (:card,:org,:request,'reply_draft',:teacher)
@@ -282,10 +283,10 @@ def boundary_records(seeded_db, records):
         connection.execute(text("INSERT INTO rooms (id, org_id, name) VALUES (:room, :org, '[TEST] 상담실')"), values)
         for prefix, org in (("", records["org"]), ("local_", seed.ORG)):
             document_id = values[prefix + "document"]
-            connection.execute(text("""
+            connection.execute(seed_text(connection, """
                 INSERT INTO documents (id, org_id, title, doc_type, source, content_sha256)
-                VALUES (:id, :org, '[TEST] 경계 자료', 'notice', 'virtual', :sha)
-            """), {"id": document_id, "org": org, "sha": str(document_id)})
+                VALUES (:id, :org, :_pii_title, 'notice', 'virtual', :sha)
+            """, writes={'_pii_title': 'documents.title'}, defaults={'_pii_title': '[TEST] 경계 자료'}), {"id": document_id, "org": org, "sha": str(document_id)})
             values[prefix + "chunk"] = connection.scalar(text("""
                 INSERT INTO document_chunks (document_id, org_id, chunk_index, content)
                 VALUES (:id, :org, 0, '[TEST] 근거') RETURNING id
@@ -358,7 +359,7 @@ def test_scope_functions_share_caller_connection_and_leave_rollback_to_caller(se
     user = users.get_user(seed.TEACHER)
     with seeded_db.connect() as connection:
         tx = connection.begin()
-        connection.execute(text("UPDATE requests SET title='[TEST] 미커밋' WHERE id=:id"), {"id": records["local_request"]})
+        connection.execute(seed_text(connection, "UPDATE requests SET title=:_pii_title WHERE id=:id", writes={'_pii_title': 'requests.title'}, defaults={'_pii_title': '[TEST] 미커밋'}), {"id": records["local_request"]})
         assert scope.request_in_scope(user, records["local_request"], connection=connection)["title"] == "[TEST] 미커밋"
         connection.execute(text('UPDATE children SET display_name=:_pii_name WHERE id=:id'), {**({"id": seed.CHILD}), '_pii_name': encrypt('[TEST] 미커밋', field='children.display_name')})
         assert scope.child_in_scope(user, seed.CHILD, connection=connection)["display_name"] == "[TEST] 미커밋"
@@ -366,7 +367,7 @@ def test_scope_functions_share_caller_connection_and_leave_rollback_to_caller(se
         assert scope.classroom_in_scope(user, seed.CLASS_STAR, connection=connection)["name"] == "[TEST] 미커밋"
         connection.execute(text("UPDATE cards SET version=7 WHERE id=:id"), {"id": records["local_card"]})
         assert scope.card_in_scope(user, records["local_card"], connection=connection)["version"] == 7
-        connection.execute(text("UPDATE daily_note_inputs SET activities='[TEST] 미커밋' WHERE id=:id"), {"id": records["local_input"]})
+        connection.execute(seed_text(connection, "UPDATE daily_note_inputs SET activities=:_pii_activities WHERE id=:id", writes={'_pii_activities': 'daily_note_inputs.activities'}, defaults={'_pii_activities': '[TEST] 미커밋'}), {"id": records["local_input"]})
         assert scope.note_input_in_scope(user, records["local_input"], connection=connection)["activities"] == "[TEST] 미커밋"
         connection.execute(text("UPDATE daily_notes SET status='draft' WHERE id=:id"), {"id": records["local_note"]})
         assert scope.note_in_scope(user, records["local_note"], connection=connection)["status"] == "draft"
@@ -390,10 +391,10 @@ def test_cards_without_request_have_literal_classroom_or_owner_scope(seeded_db, 
     card_id = uuid4()
     with seeded_db.begin() as connection:
         if kind == "rule_proposal":
-            subject_id = connection.scalar(text("""
+            subject_id = connection.scalar(seed_text(connection, """
                 INSERT INTO memory_rules (org_id,owner_id,reason_code,rule_text,rule_json)
-                VALUES (:org,:owner,'tone','[TEST] 규칙','{}') RETURNING id
-            """), {"org": seed.ORG, "owner": seed.TEACHER})
+                VALUES (:org,:owner,'tone',:_pii_rule_text,'{}') RETURNING id
+            """, writes={'_pii_rule_text': 'memory_rules.rule_text'}, defaults={'_pii_rule_text': '[TEST] 규칙'}), {"org": seed.ORG, "owner": seed.TEACHER})
             subject_type = "memory_rule"
         else:
             subject_id, subject_type = records["local_input"], "daily_note_batch"

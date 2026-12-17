@@ -1,6 +1,7 @@
 """[TEST] 상담·접수·카드의 시작 경로별 회귀 시험."""
 
 import pytest
+from db.seeds.pii import seed_text
 from sqlalchemy import text
 
 from app.mock import seed
@@ -17,10 +18,10 @@ def reassign(client, cid):
 def test_legacy_reassign_ignores_new_teacher_preferences(db_client, seeded_db):
     with seeded_db.begin() as conn:
         conn.execute(text("DELETE FROM staff_busy_blocks"))
-        conn.execute(text("""
+        conn.execute(seed_text(conn, """
             INSERT INTO memory_rules (org_id,owner_id,reason_code,rule_text,rule_json,status)
-            VALUES (:org,:owner,'slot_unavailable','[TEST] 오후부터','{"after":"16:00"}','active')
-        """), dict(org=seed.ORG, owner=seed.TEACHER_OTHER))
+            VALUES (:org,:owner,'slot_unavailable',:_pii_rule_text,'{"after":"16:00"}','active')
+        """, writes={'_pii_rule_text': 'memory_rules.rule_text'}, defaults={'_pii_rule_text': '[TEST] 오후부터'}), dict(org=seed.ORG, owner=seed.TEACHER_OTHER))
     rid, cid, slot = prepare_chosen(db_client)
     reassign(db_client, cid)
     with seeded_db.connect() as conn:
@@ -108,10 +109,10 @@ def test_legacy_conversation_uses_message_time_then_id(db_client, seeded_db):
     with seeded_db.begin() as conn:
         req = commands.get_request(conn, seed.ORG, rid)
         first, = commands.messages(conn, seed.ORG, rid)
-        last_id = conn.scalar(text("""
+        last_id = conn.scalar(seed_text(conn, """
             INSERT INTO request_messages(org_id,request_id,sender_type,sender_id,body,created_at)
-            VALUES (:org,:rid,'user',:user,'[TEST] 앞선 시각',:at - interval '1 day') RETURNING id
-        """), dict(org=seed.ORG, rid=rid, user=seed.PARENT, at=first["created_at"]))
+            VALUES (:org,:rid,'user',:user,:_pii_body,:at - interval '1 day') RETURNING id
+        """, writes={'_pii_body': 'request_messages.body'}, defaults={'_pii_body': '[TEST] 앞선 시각'}), dict(org=seed.ORG, rid=rid, user=seed.PARENT, at=first["created_at"]))
         dialogue, last_at = redraft.conversation(conn, req)
         assert dialogue == f"보호자: [TEST] 앞선 시각\n보호자: {first['body']}"
         assert last_at == first["created_at"]
@@ -145,14 +146,14 @@ def test_a_evidence_must_match_card_class_and_child(seeded_db):
     with seeded_db.begin() as conn:
         notice, = ports.calendar(conn, seed.ORG, PARENT, "inquiry", EVENT)
         evidence = [dict(chunk_id=notice["id"], quote="수건", score=1.0)]
-        other = conn.scalar(text("""
+        other = conn.scalar(seed_text(conn, """
             WITH req AS (
                 INSERT INTO requests(org_id,classroom_id,child_id,requester_id,client_request_id,type,body)
-                VALUES (:org,:room,:child,:parent,gen_random_uuid(),'inquiry','[TEST] 다른 반') RETURNING id
+                VALUES (:org,:room,:child,:parent,gen_random_uuid(),'inquiry',:_pii_body) RETURNING id
             )
             INSERT INTO cards(org_id,request_id,kind,status)
             SELECT :org,id,'reply_draft','pending' FROM req RETURNING id
-        """), dict(org=seed.ORG, room=seed.CLASS_SUN, child=seed.CHILD_OTHER, parent=seed.PARENT_OTHER))
+        """, writes={'_pii_body': 'requests.body'}, defaults={'_pii_body': '[TEST] 다른 반'}), dict(org=seed.ORG, room=seed.CLASS_SUN, child=seed.CHILD_OTHER, parent=seed.PARENT_OTHER))
         with pytest.raises(PermissionError):
             ports.replace_evidence(conn, seed.ORG, PARENT, "inquiry", other, evidence)
         assert not conn.scalar(text("SELECT count(*) FROM card_evidence WHERE card_id=:id"), dict(id=other))
@@ -160,7 +161,7 @@ def test_a_evidence_must_match_card_class_and_child(seeded_db):
             ports.replace_evidence(conn, seed.ORG, replace(PARENT, child_id=seed.demo_id("503")), "inquiry", cid, evidence)
         assert conn.scalar(text("SELECT version FROM cards WHERE id=:cid"), dict(cid=cid)) == 1
         ports.replace_evidence(conn, seed.ORG, PARENT, "inquiry", cid, evidence)
-        assert conn.scalar(text("SELECT quote FROM card_evidence WHERE card_id=:cid"), dict(cid=cid)) == "수건"
+        assert conn.scalar(seed_text(conn, "SELECT quote FROM card_evidence WHERE card_id=:cid", reads=('card_evidence.quote',)), dict(cid=cid)) == "수건"
 
 
 def prepare_consultation(client, engine):

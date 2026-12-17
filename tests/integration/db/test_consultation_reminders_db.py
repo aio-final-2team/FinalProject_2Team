@@ -8,6 +8,7 @@ import sys
 
 from alembic import command
 import pytest
+from db.seeds.pii import seed_text
 from sqlalchemy import event, text
 
 from app import worker
@@ -74,11 +75,11 @@ def test_alternatives_respect_busy_bookings_live_choice_and_approved_rules(ctx):
             VALUES (:org,:user,tstzrange(:start,:end,'[)'),'class')
         """), {"org": seed.ORG, "user": seed.TEACHER,
                "start": NOW.replace(hour=10, minute=0), "end": NOW.replace(hour=10, minute=30)})
-        c.execute(text("""
+        c.execute(seed_text(c, """
             INSERT INTO memory_rules(org_id,owner_id,reason_code,rule_text,rule_json,status)
-            VALUES (:org,:user,'slot_unavailable','[TEST] 승인 시간','{"after":"11:15"}','active'),
-                   (:org,:user,'slot_unavailable','[TEST] 비활성 시간','{"after":"17:00"}','off')
-        """), {"org": seed.ORG, "user": seed.TEACHER})
+            VALUES (:org,:user,'slot_unavailable',:_pii_rule_text,'{"after":"11:15"}','active'),
+                   (:org,:user,'slot_unavailable',:_fixture_rule_text1,'{"after":"17:00"}','off')
+        """, writes={'_pii_rule_text': 'memory_rules.rule_text', '_fixture_rule_text1': 'memory_rules.rule_text'}, defaults={'_pii_rule_text': '[TEST] 승인 시간', '_fixture_rule_text1': '[TEST] 비활성 시간'}), {"org": seed.ORG, "user": seed.TEACHER})
         card = c.scalar(text("""
             INSERT INTO cards(org_id,request_id,kind,assignee_id) VALUES (:org,:req,'consult_slots',:teacher) RETURNING id
         """), {"org": seed.ORG, "req": rid, "teacher": seed.TEACHER})
@@ -90,7 +91,7 @@ def test_alternatives_respect_busy_bookings_live_choice_and_approved_rules(ctx):
                "start": NOW.replace(hour=11, minute=30), "end": NOW.replace(hour=12, minute=0)})
     assert reminders.sweep_consultation_notifications(NOW) == 2
     with ctx.engine.connect() as c:
-        bodies = c.scalars(text("SELECT body FROM notifications WHERE kind='consultation_delayed'")).all()
+        bodies = c.scalars(seed_text(c, "SELECT body FROM notifications WHERE kind='consultation_delayed'", reads=('notifications.body',))).all()
         assert len(bodies) == 2
         assert all("12:00~12:30" in body and "12:30~13:00" in body and "13:00~13:30" in body for body in bodies)
         assert c.scalar(text("SELECT count(*) FROM consultation_slots")) == 1
@@ -106,7 +107,7 @@ def test_late_delivery_holds_ended_or_closed_booking(ctx, status):
             c.execute(text("UPDATE consultation_bookings SET status=:status WHERE id=:id"), {"id": bid, "status": status})
     assert delivery.deliver_pending(NOW+timedelta(minutes=10) if status is None else NOW) == 0
     with ctx.engine.connect() as c:
-        row = c.execute(text("SELECT * FROM notifications WHERE kind='consultation_ending'")).mappings().one()
+        row = c.execute(seed_text(c, "SELECT * FROM notifications WHERE kind='consultation_ending'", reads=('notifications.title', 'notifications.body'))).mappings().one()
         assert row["status"] == "held" and row["last_error"] == "CONSULTATION_ENDED"
         assert row["attempts"] == 0 and row["sent_at"] is None
 
@@ -124,7 +125,7 @@ def test_eager_task_creates_and_delivery_sends_app_notification(ctx, monkeypatch
     assert worker.consultation_reminders.apply().get(propagate=True) == 0
     assert delivery.deliver_pending(NOW) == 0
     with ctx.engine.connect() as c:
-        row = c.execute(text("SELECT * FROM notifications WHERE kind='consultation_ending'")).mappings().one()
+        row = c.execute(seed_text(c, "SELECT * FROM notifications WHERE kind='consultation_ending'", reads=('notifications.title', 'notifications.body'))).mappings().one()
         assert str(bid) in row["dedupe_key"] and row["status"] == "sent" and row["attempts"] == 1
 
 
@@ -133,10 +134,10 @@ def test_revision_round_trip_preserves_booking_old_notifications_and_old_events(
     reminders.report_delay(user(), bid, NOW+timedelta(hours=1), now=NOW)
     reminders.sweep_consultation_notifications(NOW+timedelta(minutes=50))
     with ctx.engine.begin() as c:
-        c.execute(text("""
+        c.execute(seed_text(c, """
             INSERT INTO notifications(org_id,recipient_id,kind,title,dedupe_key)
-            VALUES (:org,:parent,'new_card','[TEST] 이전 알림','[TEST] previous')
-        """), {"org": seed.ORG, "parent": seed.PARENT})
+            VALUES (:org,:parent,'new_card',:_pii_title,'[TEST] previous')
+        """, writes={'_pii_title': 'notifications.title'}, defaults={'_pii_title': '[TEST] 이전 알림'}), {"org": seed.ORG, "parent": seed.PARENT})
         c.execute(text("INSERT INTO events(org_id,actor_type,action) VALUES (:org,'system','created')"), {"org": seed.ORG})
     command.downgrade(alembic_config, "0006")
     with ctx.engine.connect() as c:
@@ -174,7 +175,7 @@ def test_evening_ending_notification_is_created_and_delivered_immediately(ctx):
     assert reminders.sweep_consultation_notifications(now) == 1
     assert delivery.deliver_pending(now) == 1
     with ctx.engine.connect() as c:
-        n = c.execute(text("SELECT * FROM notifications WHERE kind='consultation_ending'")).mappings().one()
+        n = c.execute(seed_text(c, "SELECT * FROM notifications WHERE kind='consultation_ending'", reads=('notifications.title', 'notifications.body'))).mappings().one()
         assert n["deliver_after"] == now and n["sent_at"] == now
 
 

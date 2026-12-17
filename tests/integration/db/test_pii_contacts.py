@@ -193,5 +193,5 @@ def test_contact_migration_requires_each_key(contacts_db, alembic_config, monkey
             field_crypto.reset_keyring()
     with contacts_db.connect() as connection:
         assert connection.scalar(text("SELECT version_num FROM alembic_version")) == (
-            "0050" if direction == "upgrade" else "0052")
+            "0050" if direction == "upgrade" else "0053")
     command.upgrade(alembic_config, "head")

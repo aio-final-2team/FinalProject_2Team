@@ -9,6 +9,7 @@ from uuid import uuid4
 import sys
 
 import pytest
+from db.seeds.pii import seed_text
 from sqlalchemy import event, text
 
 from app.core import schedule
@@ -43,10 +44,10 @@ def find(connection, day, **extra):
 
 
 def add_booking(connection, teacher, room, start, end, status="confirmed"):
-    rid = connection.scalar(text("""
+    rid = connection.scalar(seed_text(connection, """
         INSERT INTO requests (org_id,classroom_id,child_id,requester_id,client_request_id,type,body)
-        VALUES (:org,:class,:child,:parent,:key,'consultation','[TEST] 충돌 일정') RETURNING id
-    """), {"org": seed.ORG, "class": seed.CLASS_STAR, "child": seed.CHILD,
+        VALUES (:org,:class,:child,:parent,:key,'consultation',:_pii_body) RETURNING id
+    """, writes={'_pii_body': 'requests.body'}, defaults={'_pii_body': '[TEST] 충돌 일정'}), {"org": seed.ORG, "class": seed.CLASS_STAR, "child": seed.CHILD,
            "parent": seed.PARENT, "key": str(uuid4())})
     connection.execute(text("""
         INSERT INTO consultation_bookings (org_id,request_id,teacher_id,room_id,period,confirmed_by,status)
@@ -127,14 +128,14 @@ def test_live_parent_hold_blocks_new_candidates_and_expires_without_booking(db_c
 
 def test_only_active_consultation_rules_affect_proposals(db_client, seeded_db):
     with seeded_db.begin() as connection:
-        connection.execute(text("""
+        connection.execute(seed_text(connection, """
             INSERT INTO memory_rules (org_id,owner_id,reason_code,rule_text,rule_json,status)
-            VALUES (:org,:owner,'tone','[TEST] 상담에 쓰지 않을 규칙','{"after":"16:00"}','active')
-        """), {"org": seed.ORG, "owner": seed.TEACHER})
-        rule_id = connection.scalar(text("""
+            VALUES (:org,:owner,'tone',:_pii_rule_text,'{"after":"16:00"}','active')
+        """, writes={'_pii_rule_text': 'memory_rules.rule_text'}, defaults={'_pii_rule_text': '[TEST] 상담에 쓰지 않을 규칙'}), {"org": seed.ORG, "owner": seed.TEACHER})
+        rule_id = connection.scalar(seed_text(connection, """
             INSERT INTO memory_rules (org_id,owner_id,reason_code,rule_text,rule_json)
-            VALUES (:org,:owner,'slot_unavailable','[TEST] 오후부터','{"after":"14:00"}') RETURNING id
-        """), {"org": seed.ORG, "owner": seed.TEACHER})
+            VALUES (:org,:owner,'slot_unavailable',:_pii_rule_text,'{"after":"14:00"}') RETURNING id
+        """, writes={'_pii_rule_text': 'memory_rules.rule_text'}, defaults={'_pii_rule_text': '[TEST] 오후부터'}), {"org": seed.ORG, "owner": seed.TEACHER})
     rid, _ = create(db_client, "consultation")
     with seeded_db.begin() as connection:
         start = connection.scalar(text("""
@@ -308,10 +309,10 @@ def test_active_non_time_reason_and_malformed_rule_do_not_affect_proposals(db_cl
 
     with seeded_db.begin() as connection:
         for reason, rule in (("tone", {"after": "16:00"}), ("slot_unavailable", "after")):
-            connection.execute(text("""
+            connection.execute(seed_text(connection, """
                 INSERT INTO memory_rules (org_id,owner_id,reason_code,rule_text,rule_json,status)
-                VALUES (:org,:owner,:reason,'[TEST] 잘못된 시간 규칙',CAST(:rule AS jsonb),'active')
-            """), {"org": seed.ORG, "owner": seed.TEACHER, "reason": reason, "rule": json.dumps(rule)})
+                VALUES (:org,:owner,:reason,:_pii_rule_text,CAST(:rule AS jsonb),'active')
+            """, writes={'_pii_rule_text': 'memory_rules.rule_text'}, defaults={'_pii_rule_text': '[TEST] 잘못된 시간 규칙'}), {"org": seed.ORG, "owner": seed.TEACHER, "reason": reason, "rule": json.dumps(rule)})
     rid, _ = create(db_client, "consultation")
     with seeded_db.connect() as connection:
         starts = connection.scalars(text("""
@@ -476,10 +477,10 @@ def owners(monkeypatch):
 
 
 def new_request(conn):
-    return conn.scalar(text("""
+    return conn.scalar(seed_text(conn, """
         INSERT INTO requests(org_id,classroom_id,child_id,requester_id,client_request_id,type,body,status,assignee_id)
-        VALUES (:org,:class,:child,:parent,:key,'consultation','[TEST] 오후 상담','needs_info',:teacher) RETURNING id
-    """), {"org": seed.ORG, "class": seed.CLASS_STAR, "child": seed.CHILD, "parent": seed.PARENT,
+        VALUES (:org,:class,:child,:parent,:key,'consultation',:_pii_body,'needs_info',:teacher) RETURNING id
+    """, writes={'_pii_body': 'requests.body'}, defaults={'_pii_body': '[TEST] 오후 상담'}), {"org": seed.ORG, "class": seed.CLASS_STAR, "child": seed.CHILD, "parent": seed.PARENT,
            "key": str(uuid4()), "teacher": seed.TEACHER})
 
 
@@ -509,7 +510,7 @@ def test_a_empty_day_asks_for_another_day_without_holding(seeded_db, owners):
         rows = candidates(conn, rid, saturday)
         cid, ids = save_result(conn, rid, rows)
         assert rows == ids == [] and len(owners) == 1
-        conn.execute(text("UPDATE requests SET body=:body WHERE id=:id"), {"body": f"[TEST] {saturday}", "id": rid})
+        conn.execute(seed_text(conn, "UPDATE requests SET body=:body WHERE id=:id", writes={'body': 'requests.body'}), {"body": f"[TEST] {saturday}", "id": rid})
         assert candidates(conn, rid, future_day()) == []
         draft, linked = owners[0]
         assert linked == cid and draft.kind == "needs_info" and "다른" in draft.payload["text"]
