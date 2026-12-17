@@ -133,6 +133,7 @@ def sweep():
         isolated_step("consultation_drafts", expire_unconfirmed)
         isolated_step("withdrawn_children", purge_due)
         isolated_step("expired_logs", purge_expired)
+        isolated_step("quality_scoring", lambda: __import__("app.core.online_judge", fromlist=["sweep"]).sweep())
         isolated_step("care_candidates", expire_care_candidates)
         return count or 0
     return 0
