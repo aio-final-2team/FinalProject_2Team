@@ -13,6 +13,7 @@ import pytest
 from sqlalchemy import exc, text
 
 from app.core import config, users
+from app.core.request_id import active_trace_id
 from app.core.schedule import KST
 from app.mock import seed
 from app.modules.documents import calendar, ingest, ports, public_sources, search, staff_ask
@@ -214,7 +215,8 @@ def test_org_wide_activation_and_read_only_tools(seeded_db, pending, monkeypatch
         business = {table: conn.scalars(text(f"SELECT to_jsonb(t) FROM {table} t ORDER BY 1")).all()
                     for table in tables}
         calendar.listing(user, TODAY, TODAY + timedelta(days=10))
-        assert staff_ask.ask(user, EVENT, Model("DOCUMENT"), Model("CHECKER"))["evidence"]
+        result = staff_ask.ask(user, EVENT, Model("DOCUMENT"), Model("CHECKER"))
+        assert result["evidence"]
         assert conn.scalar(text("SELECT count(*) FROM events")) == before + 1
         added = conn.execute(text("SELECT action,detail FROM events WHERE id>:id ORDER BY id"),
                              dict(id=last_id)).mappings().all()
@@ -222,7 +224,9 @@ def test_org_wide_activation_and_read_only_tools(seeded_db, pending, monkeypatch
         detail = added[0]["detail"]
         assert {key: detail[key] for key in ("tool", "chars", "sha")} == {
             "tool": "staff_ask", "chars": len(EVENT), "sha": sha256(EVENT.encode()).hexdigest()}
-        assert set(detail) == {"tool", "chars", "sha"}
+        assert set(detail) == {"tool", "chars", "sha", "evidence_count", "trace_id"}
+        assert detail["evidence_count"] == len(result["evidence"])
+        assert detail["trace_id"] == active_trace_id.get()
         assert EVENT not in json.dumps(detail, ensure_ascii=False)
         assert business == {table: conn.scalars(text(f"SELECT to_jsonb(t) FROM {table} t ORDER BY 1")).all()
                             for table in tables}

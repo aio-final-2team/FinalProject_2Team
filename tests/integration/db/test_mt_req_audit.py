@@ -11,6 +11,7 @@ from agents.llm import OpenAIModel
 from app.core import config, users
 from app.core.errors import ApiError
 from app.core.log_policy import edit_metrics, fingerprint
+from app.core.request_id import active_trace_id
 from app.maintenance import purge_org, purge_withdrawn
 from app.mock import seed
 from app.modules.documents import staff_ask
@@ -206,10 +207,12 @@ def test_staff_question_events(seeded_db, monkeypatch, design, failed):
         assert row.action == ("tool_failed" if failed else "tool_called")
         assert PRIVATE not in str(row)
         assert {key: row.detail[key] for key in ("chars", "sha")} == fingerprint(PRIVATE)
+        assert row.detail["trace_id"] == active_trace_id.get()
         if failed:
             assert row.detail["evidence_count"] == 0 and row.detail["code"] == "UPSTREAM_UNAVAILABLE"
         else:
-            assert set(row.detail) == {"tool", "chars", "sha"}
+            assert set(row.detail) == {"tool", "chars", "sha", "evidence_count", "trace_id"}
+            assert row.detail["evidence_count"] == 1
 
 
 def test_split_sources_ignore_untrusted_labels(seeded_db, monkeypatch):
