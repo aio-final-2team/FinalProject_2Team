@@ -1,6 +1,7 @@
 """행사 날짜를 대조한다. 같은 원·반·행사의 첫 충돌만 정정 업무를 요청한다."""
 
 import json
+from typing import NamedTuple
 from uuid import UUID, uuid5
 
 from sqlalchemy import text
@@ -53,10 +54,17 @@ def _insert(conn, params, dispatch_id, facts, conflicts):
     """), dict(params, dispatch=dispatch_id, facts=json.dumps(facts), conflicts=json.dumps(conflicts)))
 
 
-def event_inputs(conn: Connection, incident: Incident, claim: Claim, event_key: str, *, confirmed_by: UUID | None = None) -> dict:
-    """선점한 분류 행으로 미결 자리를 먼저 확보한다. 감독의 항목 저장 때 실제 배정에 연결한다."""
+class CalendarEvent(NamedTuple):
+    key: str
+    rows: list[dict]
+
+
+def event_inputs(conn: Connection, incident: Incident, claim: Claim, event_key: str | CalendarEvent, *,
+                 confirmed_by: UUID | None = None) -> dict:
+    """문서 배정은 같은 반에서 일괄 조회한 행사별 근거를 쓰고, 원장 확인은 원문을 다시 읽는다."""
     org, scope, dispatch_id = incident.org_id, incident.scope, claim.dispatch_id
-    params = _target(conn, org, incident, event_key)
+    calendar = event_key if isinstance(event_key, CalendarEvent) else None
+    params = _target(conn, org, incident, calendar.key if calendar else event_key)
     root = store.get_dispatch(conn, org, dispatch_id, lock=True)
     if (root["source_id"] != str(incident.source_id) or root["incident_id"] != incident.incident_id
             or root["child_id"] != scope.child_id or root["classroom_id"] != scope.classroom_id
@@ -77,7 +85,7 @@ def event_inputs(conn: Connection, incident: Incident, claim: Claim, event_key: 
                     correction_pending=not retry)
     if not pending and (prior := _saved(conn, params, dispatch_id)):
         return dict(event_key=key, facts=prior["facts"], conflicts=prior["conflicts"], correction_pending=False)
-    rows = ports.calendar(conn, org, scope, "event_check", key)
+    rows = calendar.rows if calendar and confirmed_by is None else ports.calendar(conn, org, scope, "event_check", key)
     # shortcut: 공용 날짜 대조 함수가 분리될 때까지 시험판의 순수 함수만 사용한다.
     result = compare_dates(rows, key, scope.today)
     refs = {r["id"] for r in rows if r["document_id"] == incident.source_id}
@@ -100,6 +108,16 @@ def event_inputs(conn: Connection, incident: Incident, claim: Claim, event_key: 
         # 원장 확인으로 닫는 행과 새 판의 근거도 한 트랜잭션으로 남긴다.
         _insert(conn, params, dispatch_id, **result)
     return dict(event_key=key, **result, correction_pending=pending is not None)
+
+
+def review_payload(key, data):
+    if not data:
+        return dict(summary=f"{key} 행사 날짜를 확인해 주세요.".strip())
+    facts = data["facts"]
+    dates = ", ".join(dict.fromkeys(f"{f['date']}({f['weekday']})" for f in facts))
+    reason = "날짜·요일 충돌" if data["conflicts"] else "행사 일정"
+    ids = dict.fromkeys(f["id"] for f in facts + data["conflicts"] if "id" in f)
+    return dict(event_key=key, summary=f"{key} {reason} {dates}".strip(), evidence_ids=list(ids))
 
 
 def _saved(conn, params, dispatch_id):

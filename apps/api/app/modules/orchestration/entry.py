@@ -5,7 +5,7 @@ import os
 from concurrent.futures import wait
 from contextlib import contextmanager, nullcontext
 from dataclasses import replace
-from datetime import date, datetime, timedelta
+from datetime import datetime, timedelta
 from time import monotonic
 from types import SimpleNamespace
 from uuid import UUID
@@ -17,12 +17,12 @@ from agents.graphs.dispatch import _save, dispatch
 from agents.graphs.role_tools import stopped
 from agents.graphs.role_worker import run_worker
 from agents.llm import OpenAIModel
-from app.core import users
 from app.core.constants import CARE_REQUEST_TYPES
 from app.core.db import transaction
 from app.core.request_id import active_trace_id
 from app.core.schedule import KST
 from app.modules.cards import commands as cards
+from app.modules.consultations.event_checks import CalendarEvent, review_payload
 from app.modules.orchestration import store
 from app.modules.orchestration.interfaces import CardDraft, Incident, OwnerPorts, Report, RoleResult, WorkItem
 from app.modules.orchestration.scope import build_scope
@@ -418,13 +418,7 @@ def run_dispatch(dispatch_id, *, handoff=False):
                 store.complete(conn, org, claim, RoleResult(_item(row)))
             return
         if event.source_kind == "event_check" and not handoff:
-            inputs = _event_inputs(conn, event, claim, row["work_type"])
-            if not inputs:
-                if row["seq"] is None:
-                    store.register_items(conn, org, claim, ())
-                else:
-                    store.complete(conn, org, claim, RoleResult(_item(row), reports=(Report("행사 원문 확인 필요"),)))
-                return
+            return _run_events(conn, event, claim, row)
     token = active_trace_id.set(event.trace_id)
     try:
         run = _Run(event, claim, body, inputs)
@@ -445,18 +439,48 @@ def run_dispatch(dispatch_id, *, handoff=False):
         active_trace_id.reset(token)
 
 
-def _event_inputs(conn, event, claim, job):
+def _run_events(conn, event, claim, row):
+    """행사명·날짜 순으로 점검과 후속 정정 자리를 한 쌍씩 둔다. 두 담당 모두 외부 호출이 없다."""
     from app.modules.consultations import event_checks
-    from app.modules.documents.calendar import listing
+    from app.modules.documents import ingest, ports
+    from app.modules.notifications.notifications import enqueue
 
-    actor = users.get_user(event.scope.actor_id)
-    # shortcut: 04의 inputs가 행사 키 하나만 받는다. 다중 행사 배정 계약이 생기면 키별로 나눈다.
-    for item in listing(actor, date.min, date.max)["items"]:
-        if any(s["document_id"] == event.source_id for s in item["sources"]):
-            if job == "correction":
-                data = event_checks.schedule_read(conn, event.org_id, event, item["title"])
-                return dict(data, event_key=item["title"])
-            return event_checks.event_inputs(conn, event, claim, item["title"])
+    org, scope = event.org_id, event.scope
+    chunks = ports._chunks(conn, org, scope, ["notice", "schedule"])
+    calendar = [CalendarEvent(k, v) for k, v in ingest.event_calendar(chunks, event.source_id, scope.today).items()]
+    owners = replace(owner_ports(), transaction=lambda: nullcontext(conn))
+    items = tuple(WorkItem(2 * i + 1, "event_check") for i in range(len(calendar))) if row["seq"] is None else (_item(row),)
+    keys = store.register_items(conn, org, claim, items) if row["seq"] is None else [claim.dispatch_id]
+    pending = list(zip(items, keys, strict=True))
+    for item, key in pending:
+        data = {}
+        current = claim if key == claim.dispatch_id else store.claim(conn, org, key, datetime.now(KST) + INTERVAL)
+        if not current:
+            continue
+        index = (item.seq - 1) // 2
+        source = calendar[index] if index < len(calendar) else CalendarEvent("", [])
+        name = source.key
+        if item.work_type == "correction" and name:
+            data = dict(event_checks.schedule_read(conn, org, event, name), event_key=name)
+        elif item.work_type == "event_check" and any(r["document_id"] == event.source_id for r in source.rows):
+            data = event_checks.event_inputs(conn, event, current, source)
+        if not data:
+            result = stopped(RoleResult(item), holds.Stop("H3", review_payload(name, data)["summary"]))
+            if teacher := commands.homeroom_teacher(conn, row, lock=True):
+                notice = record(conn, dict(org_id=org, id=None), "checked", dispatch_id=str(key), trace_id=event.trace_id)
+                enqueue(conn, notice, None, teacher, "needs_info", f"행사 날짜를 확인해 주세요. 문서 {event.source_id}",
+                        dedupe_key=f"event_check:{event.incident_id}:{teacher}")
+        else:
+            result, = run_worker(owners, event, [(item, "", {})], data, None)
+            if item.work_type == "event_check" and (result.cards or any(h.code == "H1" for h in result.holds)):
+                draft = CardDraft("director_report", "event_check", review_payload(name, data))
+                result = replace(result, cards=(draft,))
+        result, = owners.final_check(event, (result,))
+        if any(r.needed == "correction" for r in result.reports):
+            follow = WorkItem(item.seq + 1, "correction")
+            follow_id, = store.register_items(conn, org, current, (follow,))
+            pending.append((follow, follow_id))
+        _save(owners, event, current, result, data)
 
 
 def run_source(kind, source_id):
