@@ -27,3 +27,26 @@ def test_mock_staff_review(monkeypatch, client, teacher, teacher_other, parent, 
     assert (len(state.requests), len(state.cards)) == before
     monkeypatch.setattr(config, "settings", replace(config.settings, agent_design="legacy"))
     assert client.post(URL, json=data, headers=director).status_code == 404
+
+
+def test_mock_free_text_and_human_review(monkeypatch, client, teacher, director):
+    monkeypatch.setattr(config, "settings", replace(config.settings, agent_design="a"))
+    for body, actor, kind in [("[TEST] 문의해요", teacher, "reply_draft"),
+                              ("[TEST] 아이가 다쳤어요", director, "director_report")]:
+        data = dict(classroom_id=str(seed.CLASS_STAR), body=body)
+        posted = client.post(URL, json=data, headers=teacher)
+        assert posted.status_code == 200
+        items = client.get(BASE + "/staff/reviews", headers=actor).json()["items"]
+        assert [r["kind"] for r in items if r["target"]["source_id"] == posted.json()["source_id"]] == [kind]
+    assert client.post(URL, json=data | dict(work_type="pickup"), headers=teacher).status_code == 422
+
+
+def test_openapi_for_started_design(client):
+    spec = client.get("/openapi.json").json()
+    enabled = config.settings.agent_design == "a"
+    assert (URL in spec["paths"]) == enabled
+    schemas = spec["components"]["schemas"]
+    assert ("StaffInstruction" in schemas) == ("StaffReceipt" in schemas) == enabled
+    if enabled:
+        assert set(schemas["StaffInstruction"]["required"]) == {"classroom_id", "body"}
+        assert schemas["StaffReceipt"]["required"] == ["source_id"]
