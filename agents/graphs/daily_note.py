@@ -21,6 +21,7 @@ from pathlib import Path
 
 from agents.dates import date_facts
 from agents.guardrails.sensitive import mask_nested
+from agents.memory.usage import note_child
 from agents.llm import JsonModel, ModelError, OpenAIModel, feature, keep_trace
 from agents.graphs.note_gather import gather as gather_note
 
@@ -193,6 +194,7 @@ def meal_text(text: str, note_date: str) -> str:
     return " / ".join(f"{name}: {value}" if name else value for name, value in zip(names, values) if value)
 
 
+@note_child
 def draft_child(payload, child, common, names, writer, checker, *, toolbox=None, gather_model=None) -> dict:
     memo = (child.get("memo") or "").strip()
     care = care_lines(child.get("requests") or [])

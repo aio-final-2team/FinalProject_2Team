@@ -1,11 +1,13 @@
 """A는 보호자 메시지 판을 감독에게 넘기고, legacy만 다시 열린 회신에 직접 적용한다."""
 
+from app.modules.memories.records import dialogue_read
 import logging
 from dataclasses import replace
 
 from sqlalchemy import text
 
 from app.core.db import transaction
+from app.core.constants import MEMORY_DIALOGUE_MAX_CHARS
 from app.core.request_rules import RECLASSIFY_TYPES
 from app.core.schedule import KST
 from app.modules.cards import commands as cards
@@ -28,6 +30,7 @@ def conversation(connection, req, *, input_version=None):
         rows = [r for r in rows if r["id"] <= input_version]
         if not rows or rows[-1]["id"] != input_version or rows[-1]["sender_role"] != "parent":
             raise ValueError("보호자의 입력 판이 아니에요")
+        dialogue_read(req, rows, "\n".join(r["body"] for r in rows), min(MEMORY_DIALOGUE_MAX_CHARS, len("\n".join(r["body"] for r in rows))), "a")
         return "\n".join(r["body"] for r in rows), rows
     rows = connection.execute(text("""
         SELECT m.sender_type,m.body,m.created_at,u.role FROM request_messages m
@@ -36,6 +39,7 @@ def conversation(connection, req, *, input_version=None):
     """), {"org": req["org_id"], "id": req["id"]}).mappings().all()
     lines = [f"{SPEAKERS.get(row['role'], '안내') if row['sender_type'] == 'user' else '안내'}: {row['body']}"
              for row in rows]
+    dialogue_read(req, rows, "\n".join(lines), len("\n".join(lines)), "legacy")
     return "\n".join(lines), rows[-1]["created_at"] if rows else req["created_at"]
 
 

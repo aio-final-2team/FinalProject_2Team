@@ -1,5 +1,6 @@
 """LangGraph 요청 입구. REQUEST_AGENT=app.modules.requests.graph_agent:run_request 로 선택한다."""
 
+from app.modules.memories.records import draft_run, observed_model, dialogue_read
 import logging
 import os
 from types import SimpleNamespace
@@ -48,7 +49,7 @@ class Gathered(list):
 def _request_context(request_id):
     with transaction() as connection:
         return connection.execute(text("""
-            SELECT r.type,r.body,r.org_id,r.classroom_id,r.requester_id,r.child_id,r.created_at,
+            SELECT r.id,r.type,r.body,r.org_id,r.classroom_id,r.requester_id,r.child_id,r.created_at,
                    (SELECT c.display_name FROM children c WHERE c.org_id=r.org_id AND c.id=r.child_id) AS child_name,
                    (SELECT s.user_id FROM classroom_staff s
                     JOIN users u ON (u.id,u.org_id)=(s.user_id,s.org_id)
@@ -126,6 +127,7 @@ def _load_request_memory(request_id):
             {"kind": "rule", "content": rule["rule_text"]} for rule in rules]
 
 
+@draft_run("reply", "request")
 def _write_request(state):
     from agents.graphs import answer as answer_graph
     from app.modules.documents.answer import asked_on, graph_enabled, request_who
@@ -134,6 +136,7 @@ def _write_request(state):
     req = _request_context(state["request_id"])
     if req["type"] == "inquiry" and not graph_enabled():
         return {"draft": {}, "passed": True}
+    dialogue_read(req, (req,), req["body"], len(req["body"]), "legacy")
     chunks = state["parallel"]["chunks"]
     # 기본 경로(draft_answer)처럼 공통 규칙(지시 무시·개인정보·발송 금지)과 질문 받은 날·이 요청의 아이를 앞에 붙여요.
     prompt = (answer_graph._common(asked_on(req), request_who(req))
@@ -144,6 +147,7 @@ def _write_request(state):
                "prior_answer": find_saved_answer(req),
                "review_issues": state.get("issues", [])}
     from app.modules.memories.memories import load_preferences, load_child_notes
+    __import__("app.modules.memories.records", fromlist=["supplied"]).supplied(req, payload["memories"])
     try:
         with transaction() as connection:
             payload["preferences"] = load_preferences(connection, req["org_id"], req["requester_id"])
@@ -151,18 +155,19 @@ def _write_request(state):
     except Exception:  # 기억 조회 실패가 이번 답변을 막지 않아요
         payload["preferences"], payload["child_notes"] = [], []
     payload["untrusted_data_fields"] = ["question", "chunks", "memories", "prior_answer", "preferences", "child_notes"]
-    reply = answer_graph._ask_writer(answer_graph.OpenAIModel("DOCUMENT"), prompt, payload, [])
+    reply = answer_graph._ask_writer(observed_model(answer_graph.OpenAIModel("DOCUMENT")), prompt, payload, [])
     if reply is None:  # 협업 그래프가 작성 실패(write_failed)로 받아 "AI가 답을 쓰지 못했어요"를 카드에 적어요
         raise answer_graph.ModelError("작성 AI가 답하지 못했어요")
     draft = answer_graph._verify(reply, chunks, [], req["body"])
     # 근거 없이 쓴 솔직한 답은 검사 AI가 지어낸 말이 없다고 볼 때만 카드에 실어요(문의 답변 그래프와 같은 함수).
-    draft = answer_graph.honest(draft, answer_graph.OpenAIModel("CHECKER"), mask_sensitive(req["body"]), chunks,
+    draft = answer_graph.honest(draft, observed_model(answer_graph.OpenAIModel("CHECKER")), mask_sensitive(req["body"]), chunks,
                                 state.get("attempt", 0) + 1, [], asked_on(req), request_who(req))
     if isinstance(chunks, Gathered):  # 카드에서 법령을 낱말로 다시 붙이지 않고 AI가 인용한 조문만 근거로 둬요
         draft.update(gathered=True, **({"law_unchecked": True} if chunks.law_unchecked else {}))
     return {"draft": draft}
 
 
+@draft_run("reply", "request")
 def _check_request(state):
     from agents.graphs import answer as answer_graph
     from app.modules.documents.answer import asked_on, graph_enabled, request_who
@@ -170,7 +175,7 @@ def _check_request(state):
     req = _request_context(state["request_id"])
     if req["type"] == "inquiry" and not graph_enabled():
         return {"passed": True, "issues": []}
-    issues = answer_graph._review(answer_graph.OpenAIModel("CHECKER"), mask_sensitive(req["body"]), state["draft"],
+    issues = answer_graph._review(observed_model(answer_graph.OpenAIModel("CHECKER")), mask_sensitive(req["body"]), state["draft"],
                                   state["parallel"]["chunks"], state.get("attempt", 0) + 1, [], asked_on(req),
                                   request_who(req))
     if issues is None:  # 협업 그래프가 검사 실패(check_failed)로 받아 초안을 남기고 "검사하지 못했어요."를 붙여요

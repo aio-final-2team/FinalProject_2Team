@@ -105,14 +105,16 @@ def parent_candidates(candidates, body, names, existing=()):
         yield candidate
 
 
-def prioritized_child_notes(rows):
+def prioritized_child_notes(rows, *, include_ids=False):
     """최신순으로 받은 확인 메모 중 분류된 건 모두 먼저, 나머지는 최근 5건만 보내요."""
     categorized, recent = [], []
-    for kind, content, category in rows:
+    for row in rows:
+        kind, content, category = row[:3]
+        item = {"kind": kind, "content": content, **({"id": row[3]} if include_ids else {})}
         if category in CARE_NOTE_CATEGORIES:
-            categorized.append({"kind": kind, "content": content, "category": category})
+            categorized.append({**item, "category": category})
         elif len(recent) < CARE_GENERAL_READ_LIMIT:
-            recent.append({"kind": kind, "content": content})
+            recent.append(item)
     return categorized + recent
 
 

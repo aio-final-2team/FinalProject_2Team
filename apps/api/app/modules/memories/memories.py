@@ -17,13 +17,15 @@ from app.core.db import transaction
 from app.core.schedule import KST
 from app.core.errors import ApiError
 from app.core.memory_rules import (mask_child_names, validate_rule_json, tone_contents, parent_candidates, memory_page,
-                                    fallback_parent_candidates, prioritized_child_notes, checked_rule)
+                                    fallback_parent_candidates, checked_rule)
 from agents.llm import OpenAIModel, feature
 from agents.guardrails.sensitive import mask_sensitive
 from app.modules.requests import events
 from app.modules.requests.events import record
 
 from app.modules.memories.saved_answers import set_status as set_saved_status  # noqa: F401  라우트가 backend.memories.set_saved_status로 부름
+
+from app.modules.memories import records, prompt_policy
 
 log = logging.getLogger(__name__)
 # 저장소와 이미지(/app)의 폴더 깊이가 달라서 agents 패키지 위치로 찾아요.
@@ -38,11 +40,14 @@ VISIBLE_MEMORY = """m.org_id=:org AND m.deleted_at IS NULL AND (
         WHERE (g.child_id,g.org_id,g.user_id)=(m.child_id,m.org_id,:owner))))"""
 
 
-def load_tones(connection, org_id, owner_id):
-    return [dict(row) for row in connection.execute(text("""
-        SELECT kind,content FROM memories WHERE org_id=:org AND owner_id=:owner
+def load_tones(connection, org_id, owner_id, *, prompt_limits=False):
+    rows = list(connection.execute(text("""
+        SELECT id,kind,content,created_at FROM memories WHERE org_id=:org AND owner_id=:owner
           AND kind='tone' AND deleted_at IS NULL AND confirm_status='confirmed' ORDER BY created_at DESC,id DESC LIMIT :limit
-    """), {"org": org_id, "owner": owner_id, "limit": TONE_READ_LIMIT}).mappings()]
+    """), {"org": org_id, "owner": owner_id, "limit": TONE_READ_LIMIT}).mappings())
+    projected = prompt_policy.tones(rows, prompt_limits)
+    records.read_memories([{k:v for k,v in r.items() if k != "created_at"} for r in rows], tone_count=len(projected))
+    return [{k:v for k,v in r.items() if k in ("kind","content")} for r in projected]
 
 
 def save_tones(connection, user, card, candidates, names):
@@ -56,18 +61,20 @@ def save_tones(connection, user, card, candidates, names):
                               AND kind='tone' AND deleted_at IS NULL AND content=:content)
         """), {"org": user.org_id, "owner": user.id, "content": content, "card": card["id"],
                "data": json.dumps({"source": "edit_approve", "card_version": card["version"]})})
-    connection.execute(text("""
+    removed = connection.execute(text("""
         UPDATE memories SET deleted_at=now() WHERE org_id=:org AND owner_id=:owner AND id IN (
             SELECT id FROM memories WHERE org_id=:org AND owner_id=:owner AND kind='tone'
               AND deleted_at IS NULL ORDER BY created_at DESC,id DESC OFFSET :limit)
-    """), {"org": user.org_id, "owner": user.id, "limit": TONE_LIMIT})
+        RETURNING org_id,kind,created_at
+    """), {"org": user.org_id, "owner": user.id, "limit": TONE_LIMIT}).mappings()
+    records.deleted_rows(connection, removed, "tone_limit")
 
 
-def memory_failed(card, tool, req=None):
+def memory_failed(card, tool, req=None, error=None):
     try:
         with transaction() as connection:
             record(connection, req, "tool_failed", card=card, actor_type="agent", agent_name="memory",
-                   tool=tool, code="SAVE_FAILED")
+                   tool=tool, code=records.failure_code(tool, error))
     except Exception:
         log.warning("기억 실패 이력 저장 실패 tool=%s", tool)
 
@@ -78,8 +85,8 @@ def after_approval(user, card, req, decision, content):
     try:
         from app.modules.memories.saved_answers import remember_answer
         remember_answer(user, card, req, content)
-    except Exception:
-        memory_failed(card, "save_answer")
+    except Exception as error:
+        memory_failed(card, "save_answer", error=error)
     if req["type"] == "inquiry":
         after_request(req["id"])
     if decision != "edit_approve" or user.role != "teacher" or not os.getenv("LLM_MODEL_MEMORY", "").strip():
@@ -99,16 +106,16 @@ def after_approval(user, card, req, decision, content):
             raise ValueError("말투 후보 형식 오류")
         with transaction() as connection:
             save_tones(connection, user, card, result["tones"], names)
-    except Exception:
-        memory_failed(card, "extract_tone")
+    except Exception as error:
+        memory_failed(card, "extract_tone", error=error)
 
 
 def load_preferences(connection, org_id, owner_id):
-    return [dict(row) for row in connection.execute(text(f"""
-        SELECT kind,content,structured FROM memories m WHERE org_id=:org AND owner_id=:owner
+    return records.read_memories(connection.execute(text(f"""
+        SELECT id,kind,content,structured FROM memories m WHERE org_id=:org AND owner_id=:owner
           AND kind='preference' AND child_id IS NULL AND confirm_status='confirmed' AND {CURRENT_MEMORY}
         ORDER BY created_at DESC,id DESC LIMIT 5
-    """), {"org": org_id, "owner": owner_id}).mappings()]
+    """), {"org": org_id, "owner": owner_id}).mappings())
 
 
 def load_child_notes(connection, org_id, child_id, reader_id, *, prompt_limits=False):
@@ -125,13 +132,13 @@ def load_child_notes(connection, org_id, child_id, reader_id, *, prompt_limits=F
               WHERE s.org_id=c.org_id AND s.classroom_id=c.classroom_id AND s.user_id=:reader
                 AND u.role='teacher' AND u.is_active AND (s.valid_from IS NULL OR s.valid_from<=:today)
                 AND (s.valid_to IS NULL OR s.valid_to>=:today)))
-        ) SELECT kind,content,category FROM visible
+        ) SELECT kind,content,category,id FROM visible
         WHERE NOT :bounded OR position <= CASE WHEN category=ANY(CAST(:categories AS text[])) THEN :categorized ELSE :general END
         ORDER BY created_at DESC,id DESC
     """), {"org": org_id, "child": child_id, "reader": reader_id, "today": datetime.now(KST).date(),
            "bounded": prompt_limits, "categories": list(CARE_NOTE_CATEGORIES),
            "categorized": CARE_CATEGORY_READ_LIMIT, "general": CARE_GENERAL_READ_LIMIT})
-    return prioritized_child_notes(rows)
+    return records.read_memories(rows.mappings(), care=True, child_id=child_id)
 
 
 def _memory_kinds(connection, req):
@@ -226,15 +233,15 @@ def after_request(request_id):
                 candidates = reply.get("candidates") if isinstance(reply, dict) else None
                 if not isinstance(candidates, list) or len(candidates) > 2:
                     raise ValueError("보호자 기억 후보 형식 오류")
-            except Exception:
-                memory_failed(None, "extract_parent", req)
+            except Exception as error:
+                memory_failed(None, "extract_parent", req, error)
                 candidates = None
         if candidates is None:
             candidates = fallback_parent_candidates(req["body"])  # 모델 없음·실패 대역
         with transaction() as connection:
             save_parent_candidates(connection, req, candidates, names, existing)
-    except Exception:
-        memory_failed(None, "extract_parent", req)
+    except Exception as error:
+        memory_failed(None, "extract_parent", req, error)
 
 
 def rejections_since_decision(connection, org_id, owner_id, reason_code):
@@ -259,7 +266,7 @@ def open_rule(connection, org_id, owner_id, reason_code):
 
 def active_rules(connection, org_id, owner_id, reason_codes=None, *, prompt_limits=False):
     """담임이 켠 규칙만 [{id, reason_code, rule_text, rule_json}]로 돌려줘요. 제안·거절·끈 규칙은 읽지 않아요."""
-    return [dict(row) for row in connection.execute(text("""
+    return records.read_rules(connection.execute(text("""
         SELECT id,reason_code,rule_text,rule_json FROM (
         SELECT id,reason_code,rule_text,rule_json,created_at FROM memory_rules
         WHERE org_id=:org AND owner_id=:owner AND status='active'
@@ -267,7 +274,7 @@ def active_rules(connection, org_id, owner_id, reason_codes=None, *, prompt_limi
         ORDER BY created_at DESC,id DESC LIMIT :limit
         ) selected ORDER BY created_at,id
     """), {"org": org_id, "owner": owner_id, "codes": list(reason_codes) if reason_codes else None,
-           "limit": ACTIVE_RULE_READ_LIMIT if prompt_limits else None}).mappings()]
+           "limit": ACTIVE_RULE_READ_LIMIT if prompt_limits else None}).mappings())
 
 
 @feature("거절 이유 규칙 제안")
@@ -345,7 +352,7 @@ def suggest_rule_after_commit(user, card, reason_code):
     with transaction() as connection:
         if failed:
             events.record(connection, None, "tool_failed", card=card, actor_type="agent", agent_name="memory",
-                          tool="suggest_rule", code="SAVE_FAILED")
+                          tool="suggest_rule", code=records.failure_code("suggest_rule"))
         _save_proposal(connection, user, card, reason_code, proposal)
 
 
@@ -385,7 +392,7 @@ def _save_proposal(connection, user, card, reason_code, proposal):
             invalid = isinstance(error, ApiError) and error.code == "VALIDATION_FAILED"
             if invalid or attempt == 1:
                 events.record(connection, None, "tool_failed", card=card, actor_type="agent", agent_name="memory",
-                              tool="propose_rule", code="VALIDATION_FAILED" if invalid else "SAVE_FAILED")
+                              tool="propose_rule", code=records.failure_code("propose_rule", error))
                 break
 
 
@@ -414,9 +421,10 @@ def delete(user, memory_id):
     with transaction() as connection:
         row = connection.execute(text("""
             UPDATE memories m SET deleted_at=now(),content='',structured='{}'::jsonb
-            WHERE m.id=:id AND """ + VISIBLE_MEMORY + " RETURNING id"),
-            {"id": memory_id, "org": user.org_id, "owner": user.id, "parent": user.role == "parent"}).one_or_none()
+            WHERE m.id=:id AND """ + VISIBLE_MEMORY + " RETURNING id,org_id,kind,created_at"),
+            {"id": memory_id, "org": user.org_id, "owner": user.id, "parent": user.role == "parent"}).mappings().one_or_none()
         scope._checked(user, row, row is not None, "memory", memory_id)
+        records.deleted(connection, row, "manual", user)
 
 
 def confirm(user, memory_id, decision):
@@ -429,6 +437,8 @@ def confirm(user, memory_id, decision):
             raise ApiError(409, "INVALID_TRANSITION")
         if decision == "remember" and "replaces" in row["structured"]:
             _supersede(connection, row["structured"]["replaces"], memory_id)
+        if decision != "remember":
+            records.deleted(connection, row, "manual", user)
         return dict(connection.execute(text("""
             UPDATE memories SET confirm_status=:status,confirmed_at=CASE WHEN :remember THEN now() END,
                 content=CASE WHEN :remember THEN content ELSE '' END,
@@ -441,6 +451,7 @@ def confirm(user, memory_id, decision):
 def expire_care_candidates():
     with transaction() as connection:
         from app.core.log_policy import expire_rows
+        records.expiring(connection, CARE_CANDIDATE_KEEP_DAYS)
         return expire_rows(connection, "care_note", "memories m", """
             m.kind='care_note' AND m.confirm_status='pending' AND m.deleted_at IS NULL
             AND m.created_at<=now()-make_interval(days => :days)

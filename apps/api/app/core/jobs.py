@@ -47,6 +47,7 @@ def run_api_maintenance():
             isolated_step("consultation_drafts", expire_unconfirmed)
             isolated_step("withdrawn_children", purge_due)
             isolated_step("expired_logs", purge_expired)
+            __import__("app.modules.memories.records", fromlist=["maintenance"]).maintenance()
     except Exception as error:
         log.error("API 주기 점검 실패 error_type=%s", type(error).__name__)
 
