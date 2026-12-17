@@ -191,3 +191,24 @@ def test_free_instruction_keeps_exact_slots_and_private_memo(stage, monkeypatch)
     assert "이전 기록" in score.final_text(prep) and record["content"] in score.final_text(prep)
     assert score.mask_nested(record["record_id"]) in score.evidence(prep["draft"])
     assert not step["failures"] and not score.merge_failed(step)
+
+
+def test_private_memo_keeps_only_returned_confirmed_summary_references(stage, monkeypatch):
+    run, conn, teacher, scope = stage
+    key = reviews(conn, scope, ("consult_prep", "director_report", dict(summary="이전 기록")))
+    confirmed, pending = uuid4(), uuid4()
+
+    def summaries(connection, org, actor, bookings):
+        assert connection is conn and org == teacher.org_id and actor == teacher.id
+        return ["[TEST] 이전 확정 요약"] if confirmed in bookings else []
+
+    def memo(user, source):
+        assert user is teacher and source == key
+        lines = preparation.notes.confirmed_summaries(conn, teacher.org_id, teacher.id, [confirmed, pending])
+        return dict(summaries=lines, observations=[])
+
+    monkeypatch.setattr(preparation.notes, "confirmed_summaries", summaries)
+    monkeypatch.setattr(staff_instructions, "memo", memo)
+    card, = run("consult_prep")["cards"]
+    assert "[TEST] 이전 확정 요약" in score.final_text(card)
+    assert score.evidence(card["draft"]) == {score.mask_nested(str(confirmed))}
