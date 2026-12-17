@@ -7,8 +7,7 @@ from uuid import UUID
 from pydantic import BaseModel
 from sqlalchemy import text
 
-from app.core import access_log, scope
-from app.core.db import transaction
+from app.core import access_log
 from app.core.errors import ApiError
 from app.core.schedule import KST
 
@@ -47,6 +46,8 @@ def edit_insights(user, since=None, classroom_id=None):
     """교사별 통계 옆에 같은 기간 원 전체의 기능별 반응을 한 번씩만 둔다."""
     if user.role != "director":
         raise ApiError(403, "FORBIDDEN_ROLE")
+    from app.core import scope
+    from app.core.db import transaction
     start = start_of_day(since)
     with transaction() as conn:
         if classroom_id:
