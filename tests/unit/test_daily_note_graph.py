@@ -72,7 +72,7 @@ def test_other_child_name_is_caught_by_code_even_if_checker_passes():
     children = [kid("a", "지안", "지아랑 블록 다툼, 화해함"), kid("b", "지아")]
     note = draft_daily_notes(payload(children), writer, Script(OK))[0]
     assert [c["kind"] for c in note["open_checks"]] == ["other_child"]
-    assert note["open_checks"][0]["id"] == "c1" and "지아" in note["open_checks"][0]["sentence"]
+    assert note["open_checks"][0]["id"] == "c1" and note["open_checks"][0]["sentence"] == "○○와 블록으로 다퉜다가 화해했어요."
 
 
 def test_roster_names_catches_other_child_outside_draft_batch():
