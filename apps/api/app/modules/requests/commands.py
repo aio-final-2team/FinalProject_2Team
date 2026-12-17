@@ -18,6 +18,7 @@ from app.core.request_id import active_trace_id
 from app.modules.orchestration import store
 from app.modules.orchestration.interfaces import Incident
 from app.modules.orchestration.scope import build_scope
+from app.modules.requests import audit
 from app.modules.requests import care as care_service
 from app.modules.requests.events import record, set_status
 from app.modules.requests.ports import care, get_request, group_inquiries, messages
@@ -160,7 +161,7 @@ def assign(conn, org_id, request_id, assignee_id):
 
 def reclassify_risk(conn, org_id, request_id, risk_level, risk_category):
     conn.execute(text("""
-        UPDATE requests SET risk_level=:risk,risk_category=:category WHERE org_id=:org AND id=:id RETURNING id
+        UPDATE requests SET risk_level=:risk,risk_category=:category,risk_reason=NULL WHERE org_id=:org AND id=:id RETURNING id
     """), dict(org=org_id, id=request_id, risk=risk_level, category=risk_category)).scalar_one()
 
 
@@ -169,16 +170,17 @@ def save_fields(conn, org_id, request_id, fields):
     if req["status"] in ("completed", "rejected"):
         raise ApiError(409, "INVALID_TRANSITION")
     values = {k: fields.get(k, req[k]) for k in ("topic_key", "urgency", "risk_level", "risk_category", "intent")}
+    values["risk_reason"] = audit.reason(fields) if "risk_level" in fields else req["risk_reason"]
     conn.execute(text("""
         UPDATE requests SET topic_key=:topic_key,urgency=:urgency,risk_level=:risk_level,
-          risk_category=:risk_category,intent=:intent WHERE org_id=:org AND id=:id
-    """), dict(values, org=org_id, id=request_id))
+          risk_category=:risk_category,intent=:intent,risk_reason=CAST(:reason AS jsonb) WHERE org_id=:org AND id=:id
+    """), dict(values, org=org_id, id=request_id, reason=values["risk_reason"] and json.dumps(values["risk_reason"])))
     return req | values
 
 
 def save_classification(conn: Connection, org_id: UUID, request_id: UUID, fields: dict) -> None:
     req = save_fields(conn, org_id, request_id, fields)
-    actor = dict(actor_type="agent", agent_name="supervisor")
+    actor = dict(actor_type="agent", agent_name="supervisor", **audit.classification(fields))
     if req["type"] in CARE_REQUEST_TYPES or req["status"] in ("on_hold", "escalated", "sent_or_booked"):
         record(conn, req, "classified", **actor)
         return

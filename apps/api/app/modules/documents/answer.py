@@ -16,6 +16,7 @@ from app.modules.orchestration.interfaces import Scope
 from app.core.schedule import KST
 
 from agents.graphs import answer as writing
+from app.modules.requests import audit
 from app.modules.documents.search import search_documents
 
 
@@ -164,9 +165,10 @@ def answer_for_request(req, writer=None, checker=None, forecast=None):
         return chunks
 
     try:
-        return writing.draft_answer(req["body"], search, writer=writer, checker=checker, **references(req),
-                                    today=asked_on(req), gather_tools=RequestToolbox(req), who=request_who(req),
-                                    reply_card=True)
+        with audit.request_run(req, "gather"):
+            return writing.draft_answer(req["body"], search, writer=writer, checker=checker, **references(req),
+                                        today=asked_on(req), gather_tools=RequestToolbox(req), who=request_who(req),
+                                        reply_card=True)
     except Exception:  # 모델·자료 오류가 카드 생성을 막지 않도록 한다
         return writing.fallback(["search", "write"])
 

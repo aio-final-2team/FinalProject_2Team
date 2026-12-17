@@ -1,0 +1,22 @@
+"""교직원 질문의 결과만 별도 거래에 남긴다."""
+
+import json
+import logging
+
+from app.core.log_policy import write
+from app.core.request_id import active_trace_id
+
+
+def staff_question(user, result):
+    try:
+        detail = dict(tool="staff_ask", evidence_count=len(result["evidence"]) if result else 0,
+                      trace_id=active_trace_id.get())
+        if result is None:
+            detail["code"] = "UPSTREAM_UNAVAILABLE"
+        write("""
+            INSERT INTO events(org_id,actor_type,actor_id,agent_name,action,detail)
+            VALUES (:org,'user',:actor,'document',:action,CAST(:detail AS jsonb)) RETURNING id
+        """, dict(org=user.org_id, actor=user.id, action="tool_called" if result is not None else "tool_failed",
+                  detail=json.dumps(detail)))
+    except Exception as error:
+        logging.getLogger(__name__).warning("교직원 질문 기록 실패 error_type=%s", type(error).__name__)

@@ -20,6 +20,7 @@ from app.modules.orchestration import store
 from app.modules.orchestration.interfaces import CardDraft, Hold, HoldCode, Incident, RoleResult, WorkItem
 from app.modules.orchestration.scope import build_scope
 from app.modules.requests import ports as requests, redraft, supervisor
+from app.modules.requests import audit
 
 __all__ = ["calendar", "documents", "forecast", "law_article", "save_public_source", "draft_answer"]
 
@@ -186,9 +187,10 @@ def draft_answer(incident: Incident, item: WorkItem, sources: list[dict]) -> Rol
 
     from agents.guardrails.sensitive import mask_nested
 
-    result = writing.write_answer(body, mask_nested(candidates), _Model("DOCUMENT"), _Model("CHECKER"),
-                                  **answer.references(req), today=answer.asked_on(req),
-                                  who=answer.request_who(req), reply_card=True)
+    with audit.incident_run(incident, "writer"):
+        result = writing.write_answer(body, mask_nested(candidates), _Model("DOCUMENT"), _Model("CHECKER"),
+                                      **answer.references(req), today=answer.asked_on(req),
+                                      who=answer.request_who(req), reply_card=True)
     with transaction() as conn:
         current = requests.get_request(conn, scope.org_id, req["id"], lock=True)
         if (not current_input(conn, current, incident.input_version) or current["intent"] == "notice"

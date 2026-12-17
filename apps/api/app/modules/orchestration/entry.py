@@ -26,7 +26,7 @@ from app.modules.cards import commands as cards
 from app.modules.orchestration import store
 from app.modules.orchestration.interfaces import CardDraft, Incident, OwnerPorts, Report, RoleResult, WorkItem
 from app.modules.orchestration.scope import build_scope
-from app.modules.requests import commands, supervisor
+from app.modules.requests import audit, commands, supervisor
 from app.modules.requests.events import record, set_status
 
 log = logging.getLogger(__name__)
@@ -194,12 +194,13 @@ class _Run:
             return _manual(item, runner.HANDOFF_FACTS["ai_timeout"])
 
     def json(self, system, user):
-        proposal = OpenAIModel("SUPERVISOR").json(system, user)
+        with audit.incident_run(self.event, "supervisor"):
+            proposal = OpenAIModel("SUPERVISOR").json(system, user)
         if self.event.request_type and not self.plan:
             # 재개할 때 원문·모델 답을 저장하거나 다시 묻지 않도록 검증된 분류 값만 남긴다.
             replay = SimpleNamespace(json=lambda *_: proposal)
-            _, pieces = supervisor.classify_items(self.event.request_type, self.body, replay)
-            self.plan = {i: fields for i, (_, _, fields) in enumerate(pieces, 1)}
+            whole, pieces = supervisor.classify_items(self.event.request_type, self.body, replay)
+            self.plan = audit.plan(self.event.request_type, whole, pieces, proposal)
         return proposal
 
     @contextmanager
@@ -216,14 +217,15 @@ class _Run:
         if not _request(conn, self.event, lock=True)[0]:
             store.register_items(conn, org, self.root, ())
             raise _Superseded
-        commands.save_classification(conn, org, rid, fields)
+        commands.save_classification(conn, org, rid, audit.from_plan(fields, self.plan))
 
     def register(self, conn, org, parent, items):
         keys = store.register_items(conn, org, parent, items)
         for key, item in zip(keys, items, strict=True):
             if fields := self.plan.get(item.seq):
                 flags = {k: fields.get(k) for k in ("risk_level", "urgency", "intent", "out_of_scope_kind")}
-                record(conn, {"id": self.event.source_id, "org_id": org}, "assigned", dispatch_id=str(key), flags=flags)
+                record(conn, {"id": self.event.source_id, "org_id": org}, "assigned", dispatch_id=str(key), flags=flags,
+                       **audit.classification(fields))
         return keys
 
     def claim(self, conn, org, key, until):
