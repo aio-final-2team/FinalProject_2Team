@@ -35,22 +35,9 @@ def response(engine, rid):
         return ports.messages(conn, seed.ORG, rid)[1:]
 
 
-@pytest.fixture
-def notice_owner(monkeypatch):
-    """접수 주인에 명령이 생기면 대역 없이 같은 시험을 수행한다."""
-    def append_scope_notice(conn, org_id, request_id, body):
-        return conn.execute(text("""
-            INSERT INTO request_messages (org_id,request_id,sender_type,body)
-            VALUES (:org,:rid,'agent',:body) RETURNING id
-        """), dict(org=org_id, rid=request_id, body=body)).scalar_one()
-
-    if not hasattr(commands, "append_scope_notice"):
-        monkeypatch.setattr(commands, "append_scope_notice", append_scope_notice, raising=False)
-
-
 @pytest.mark.parametrize("notice,kind,question", CASES, ids=[row[0] for row in CASES])
 @pytest.mark.parametrize("design", ["a", "legacy"])
-def test_single_notice_after_switch_and_replay(seeded_db, monkeypatch, notice_owner, notice, kind, question, design):
+def test_single_notice_after_switch_and_replay(seeded_db, monkeypatch, notice, kind, question, design):
     switch(monkeypatch, design)
     rid, tasks = queued(f"{PRIVATE} {question}", kind)
     switch(monkeypatch, "legacy" if design == "a" else "a")
@@ -84,7 +71,7 @@ def test_single_notice_after_switch_and_replay(seeded_db, monkeypatch, notice_ow
 
 
 @pytest.mark.parametrize("stage", ["success", "writer_error", "checker_rejected"])
-def test_model_only_receives_scope_and_tone_outside_lock(seeded_db, monkeypatch, notice_owner, stage):
+def test_model_only_receives_scope_and_tone_outside_lock(seeded_db, monkeypatch, stage):
     switch(monkeypatch, "a")
     rid, tasks = queued(f"{PRIVATE} 대신 송금해 주시겠습니까?")
     monkeypatch.setenv("LLM_MODEL_SUPERVISOR", "[TEST]")
@@ -118,7 +105,7 @@ def test_model_only_receives_scope_and_tone_outside_lock(seeded_db, monkeypatch,
 
 
 @pytest.mark.parametrize("first", [True, False])
-def test_other_question_still_has_a_draft(seeded_db, design_a, notice_owner, first, evidence):
+def test_other_question_still_has_a_draft(seeded_db, design_a, first, evidence):
     denied, question = "[TEST] 원비 결제해 주세요?", QUESTION.rstrip(".") + "?"
     rid, tasks = queued(f"{denied} {question}" if first else f"{question} {denied}")
     anyio.run(tasks)
@@ -129,7 +116,7 @@ def test_other_question_still_has_a_draft(seeded_db, design_a, notice_owner, fir
         ("director_report", "pending"), ("reply_draft", "pending")]
 
 
-def test_urgent_request_never_sends_notice(seeded_db, monkeypatch, notice_owner):
+def test_urgent_request_never_sends_notice(seeded_db, monkeypatch):
     switch(monkeypatch, "a")
     rid, tasks = queued("[TEST] 원비 결제해 주세요? 아이가 다쳤어요?")
     anyio.run(tasks)
@@ -137,7 +124,7 @@ def test_urgent_request_never_sends_notice(seeded_db, monkeypatch, notice_owner)
     assert [c["kind"] for c in cards_of(seeded_db, rid)] == ["director_report"]
 
 
-def test_handoff_uses_fixed_notice_once(seeded_db, monkeypatch, notice_owner):
+def test_handoff_uses_fixed_notice_once(seeded_db, monkeypatch):
     switch(monkeypatch, "a")
     rid, tasks = queued("[TEST] 원비 결제해 주세요.")
     with seeded_db.connect() as conn:
@@ -150,7 +137,7 @@ def test_handoff_uses_fixed_notice_once(seeded_db, monkeypatch, notice_owner):
     assert [c["kind"] for c in cards_of(seeded_db, rid)] == ["director_report"]
 
 
-def test_failed_transaction_does_not_duplicate_reply_or_report(seeded_db, monkeypatch, notice_owner):
+def test_failed_transaction_does_not_duplicate_reply_or_report(seeded_db, monkeypatch):
     switch(monkeypatch, "a")
     rid, tasks = queued("[TEST] 원비 결제해 주세요.")
     append = commands.append_scope_notice

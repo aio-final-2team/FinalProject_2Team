@@ -7,6 +7,7 @@ import pytest
 from fastapi import BackgroundTasks
 from sqlalchemy import text
 
+from agents.guardrails.sensitive import mask_sensitive
 from app import backend
 from app.core import config, users
 from app.core.constants import OUT_OF_SCOPE_MESSAGES
@@ -19,6 +20,8 @@ from app.modules.requests import ports, runner
 from tests.integration.db.test_a_intake import dispatches
 from tools.eval_a_mentor7 import final_actions
 from tools.eval_request import FakeModel
+
+PRIVATE = "[TEST] 백합유치원 윤초롱 010-1234-5678 "
 
 
 def switch(patch, design):
@@ -55,6 +58,15 @@ def check(engine, rid, design, finished, notice=None):
             links = conn.scalars(text("SELECT dispatch_id FROM agent_reviews WHERE card_id=:id"), dict(id=key)).all()
             assert links == [r["id"] for r in rows if r["seq"]]
             assert all(r["status"] != "open" for r in rows)
+        if finished and design == "a" and notice:
+            parent, reply = ports.messages(conn, seed.ORG, rid)
+            assert parent["sender_role"] == "parent"
+            assert reply["sender_type"] == "agent" and reply["sender_role"] is None
+            answer = reply["body"]
+            assert answer.strip() and mask_sensitive(answer) == answer
+            assert all(s not in answer for s in (*PRIVATE.split(), parent["body"].removeprefix(PRIVATE)))
+            assert [c.kind for c in cards] == ["director_report"]
+            return reply["id"]
 
 
 @pytest.mark.parametrize("kind,body,notice", [
@@ -66,22 +78,29 @@ def test_a_legacy_a_pending_requests(seeded_db, monkeypatch, kind, body, notice)
 
     def submit(design):
         tasks, before = BackgroundTasks(), final_actions(seeded_db)
+        prefix = PRIVATE if design == "a" and notice else "[TEST] "
         req, created = backend.request_actions.create(
             users.get_user(seed.PARENT), background_tasks=tasks, type=kind, client_request_id=str(uuid4()),
-            body="[TEST] " + body, child_id=seed.CHILD, previous_request_id=None, trace_id="[TEST]")
+            body=prefix + body, child_id=seed.CHILD, previous_request_id=None, trace_id="[TEST]")
         assert created and len(tasks.tasks) == 1
         check(seeded_db, req["id"], design, False)
-        return req["id"], tasks, design, before
+        if design == "a":
+            assert final_actions(seeded_db) == before
+        return req["id"], tasks, design
 
-    def finish(rid, tasks, design, before):
+    def finish(rid, tasks, design):
+        # 앞서 처리한 다른 사건의 안내는 이번 실행의 증가분에서 제외한다.
+        expected = final_actions(seeded_db)
         legacy.reset_mock()
         anyio.run(tasks)
-        check(seeded_db, rid, design, True, notice)
+        notice_id = check(seeded_db, rid, design, True, notice)
+        if design == "a" and notice:
+            expected.add(("message", str(notice_id)))
         runner.run_request(rid)
         assert legacy.call_count == (2 if design == "legacy" else 0)
         check(seeded_db, rid, design, True, notice)
         if design == "a":
-            assert final_actions(seeded_db) == before
+            assert final_actions(seeded_db) == expected
 
     switch(monkeypatch, "a")
     pending = [submit("a") for _ in range(2)]

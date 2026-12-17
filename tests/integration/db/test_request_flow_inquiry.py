@@ -106,7 +106,10 @@ def test_out_of_scope_inquiry_uses_started_design(db_client, seeded_db, monkeypa
         return
 
     assert detail.json()["request"]["status"] == "escalated"
-    assert [(m["sender_type"], m["body"]) for m in detail.json()["messages"]] == [("user", body)]
+    original, reply = detail.json()["messages"]
+    assert (original["sender_type"], original["body"]) == ("user", body)
+    assert reply["sender_type"] == "agent" and reply["body"].strip()
+    assert all(s not in reply["body"] for s in ("C-DEMO-02", "[TEST]", body.removeprefix("[TEST] ")))
     with seeded_db.connect() as connection:
         card = connection.execute(text("SELECT * FROM cards WHERE request_id=:id"),
                                   {"id": request_id}).mappings().one()
@@ -134,8 +137,8 @@ def test_out_of_scope_inquiry_uses_started_design(db_client, seeded_db, monkeypa
     assert after["messages"] == detail.json()["messages"] and after["request"]["status"] == "escalated"
 
 
-def test_a_other_teacher_consultation_is_held_for_director_without_notice(db_client, seeded_db, monkeypatch):
-    # A는 다른 교사 지목을 범위 밖(H7)으로 보고 그 항목을 보류한 뒤 원장에게 넘긴다. 자동 안내·후보·발송은 없다.
+def test_a_other_teacher_consultation_is_held_for_director_with_notice(db_client, seeded_db, monkeypatch):
+    # 다른 교사 지목은 안내 한 번과 원장 보고만 남기고 후보·예약을 만들지 않는다.
     monkeypatch.setattr(config, "settings", replace(config.settings, agent_design="a"))
     monkeypatch.setattr(backend, "request_actions", backend.RequestActions())
     monkeypatch.delenv("LLM_MODEL_SUPERVISOR", raising=False)
@@ -146,7 +149,10 @@ def test_a_other_teacher_consultation_is_held_for_director_without_notice(db_cli
     assert created.status_code == 202, created.text
     rid = created.json()["request"]["id"]
     data = db_client.get(f"{BASE}/requests/{rid}", headers=parent).json()
-    assert [(m["sender_type"], m["body"]) for m in data["messages"]] == [("user", body)]
+    original, reply = data["messages"]
+    assert (original["sender_type"], original["body"]) == ("user", body)
+    assert reply["sender_type"] == "agent" and reply["body"].strip()
+    assert "[TEST]" not in reply["body"] and body.removeprefix("[TEST] ") not in reply["body"]
     assert data["consultation"]["booking"] is None and data["consultation"]["slots"] == []
     assert data["request"]["status"] == "escalated"
     with seeded_db.connect() as connection:
