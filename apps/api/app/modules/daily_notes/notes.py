@@ -387,6 +387,7 @@ def pending_medications(connection, org_id, note_date, classroom_id, *, user=Non
 def _check_sources(user, content, child_id, connection):
     if content is None:
         return
+    child_room = None
     for line in content.items:
         if line.source.type == "request":
             request = scope.request_in_scope(user, line.source.request_id, connection=connection)
@@ -395,7 +396,10 @@ def _check_sources(user, content, child_id, connection):
                 raise ApiError(422, "VALIDATION_FAILED", field="content.items[].source.request_id")
         if line.source.type == "document":
             row = documents_port.document_in_scope(user, line.source.document_id)
-            if row["visibility"] not in ("parents", "all"):
+            rooms = row["classroom_ids"]
+            if rooms and child_room is None:
+                child_room = scope.child_in_scope(user, child_id, connection=connection)["classroom_id"]
+            if row["visibility"] not in ("parents", "all") or (rooms and child_room not in rooms):
                 raise ApiError(422, "VALIDATION_FAILED", field="content.items[].source.document_id")
 
 

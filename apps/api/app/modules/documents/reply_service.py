@@ -49,6 +49,28 @@ class _Model(OpenAIModel):
             raise RuntimeError("답변 모델 오류") from error
 
 
+def legacy_answer(req, forecast=None):
+    """기존 legacy 검색·인용·재작성은 그대로 실행하고 모델 의존성만 요청별로 가린다."""
+    from inspect import unwrap
+    from types import FunctionType, SimpleNamespace
+    from agents.llm import feature
+
+    def bind(func, **dependencies):
+        local = FunctionType(func.__code__, func.__globals__ | dependencies, func.__name__,
+                             func.__defaults__, func.__closure__)
+        local.__kwdefaults__ = func.__kwdefaults__
+        return local
+
+    names = supervisor.request_names(req)
+    def factory(role):
+        return supervisor.RequestModel(writing.OpenAIModel(role), names)
+    # 비교판 tools._bind와 같은 명시적 의존성 주입이다. 공유 모듈의 전역은 바꾸지 않는다.
+    draft = feature("문의 답변 초안")(bind(unwrap(writing.draft_answer), OpenAIModel=factory))
+    scoped = bind(answer.answer_for_request, writing=SimpleNamespace(
+        draft_answer=draft, gather_on=writing.gather_on, fallback=writing.fallback))
+    return scoped(req, writer=factory("DOCUMENT"), checker=factory("CHECKER"), forecast=forecast)
+
+
 def current_input(conn, req, version):
     rows = requests.messages(conn, req["org_id"], req["id"])
     latest = requests.latest_parent_version(rows)
@@ -112,7 +134,7 @@ def _candidates(conn, scope, req, sources):
 
     # 검색·달력 조각의 실제 종류와 본문은 등록된 자료에서만 가져온다.
     scores = {}
-    public = ("law",) if job == "complaint" else ("public_data",)
+    public = ("law",) if job == "complaint" else ("law", "public_data")
     for source in sources:
         ref = source.get("chunk_id", source.get("id"))
         if source.get("doc_type") in public:
@@ -182,13 +204,15 @@ def draft_answer(incident: Incident, item: WorkItem, sources: list[dict]) -> Rol
             if item.evidence_span[1] > len(body):
                 raise ValueError("질문 범위가 달라요")
             body = body[slice(*item.evidence_span)]
+        names = ports.other_child_names(conn, req)
+        body = supervisor.mask_request_names(body, names)
         req.update(body=body, type=job)
         candidates = _candidates(conn, scope, req, sources)
 
     from agents.guardrails.sensitive import mask_nested
 
     result = writing.write_answer(body, mask_nested(candidates), _Model("DOCUMENT"), _Model("CHECKER"),
-                                  **answer.references(req), today=answer.asked_on(req),
+                                  **supervisor.mask_request_names(answer.references(req), names), today=answer.asked_on(req),
                                   who=answer.request_who(req), reply_card=True)
     with transaction() as conn:
         current = requests.get_request(conn, scope.org_id, req["id"], lock=True)
