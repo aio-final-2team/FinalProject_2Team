@@ -31,21 +31,13 @@ EXCLUDED = {
 SQL_EXCEPTIONS = {
     ("requests/agent_stub.py", "new_card"): "legacy thread 연결 또는 알림 없는 원장 카드 생성",
     ("documents/answer.py", "save_legacy_metadata"): "legacy 답변의 편집판을 유지하며 검사 결과 저장",
-    ("daily_notes/notes.py", "draft"): "기존 반 카드 생성, A는 review.create_batch 사용",
-    ("daily_notes/notes.py", "regenerate"): "기존 재생성 시각 저장, A는 review.enqueue 사용",
     ("daily_notes/notes.py", "send"): "기존 발송 때 묶음 카드 닫기(develop 그대로), A는 cards.touch 사용",
-    ("daily_notes/runner.py", "requeued"): "기존 재시도 시각 저장, A 배정이 없을 때만 실행",
-    ("daily_notes/runner.py", "run_daily_note_drafts"): "기존 대기 시간·시작 시각과 검증 결과를 legacy 카드에 저장",
 }
 # 같은 함수에 다른 표나 추가 쓰기가 들어와도 잡도록, 확인한 명령만 한 번씩 소진한다.
 SQL_WRITES = {
     ("requests/agent_stub.py", "new_card"): [("insert", "cards")],
     ("documents/answer.py", "save_legacy_metadata"): [("update", "cards")],
-    ("daily_notes/notes.py", "draft"): [("insert", "cards")],
-    ("daily_notes/notes.py", "regenerate"): [("update", "cards")],
     ("daily_notes/notes.py", "send"): [("update", "cards")],
-    ("daily_notes/runner.py", "requeued"): [("update", "cards")],
-    ("daily_notes/runner.py", "run_daily_note_drafts"): [("update", "cards")] * 2,
 }
 PURE_IMPORTS = {
     ("consultations/event_checks.py", "app.modules.documents.conflicts.normalize_label"): "행사명 문자열 정리",
@@ -182,9 +174,9 @@ def test_sql_owners():
 
 def test_unlisted_write():
     path = "daily_notes/notes.py"
-    source = """def draft():
-    execute("INSERT INTO cards(id) VALUES (1)")
-    execute("INSERT INTO cards(id) VALUES (2)")
+    source = """def send():
+    execute("UPDATE cards SET status='approved'")
+    execute("UPDATE cards SET status='approved'")
     def other():
         execute("INSERT INTO cards(id) VALUES (3)")
 
@@ -192,8 +184,8 @@ async def new_job():
     execute("INSERT INTO cards(id) VALUES (4)")
 """
     assert list(sql_violations(path, source)) == [
-        (path, "draft", 3, "insert", "cards"),
-        (path, "draft.other", 5, "insert", "cards"),
+        (path, "send", 3, "update", "cards"),
+        (path, "send.other", 5, "insert", "cards"),
         (path, "new_job", 8, "insert", "cards"),
     ]
 
