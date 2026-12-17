@@ -113,9 +113,37 @@ def day_view(photos, face_rows):
             "unclassified": unclassified}
 
 
-def can_send_to_ai(faces, consented_children):
-    """얼굴이 없으면 허용하고, 정해지지 않은 얼굴이 하나라도 있으면 막아요."""
-    return all(f["child_id"] is not None and f["child_id"] in consented_children for f in faces)
+def check_no_children(photo, face_rows):
+    if photo["status"] == "processing" or face_rows:
+        raise ApiError(409, "INVALID_TRANSITION", problem="정리가 끝나고 얼굴을 찾지 못한 사진만 확인할 수 있어요.")
+
+
+def can_send_to_ai(faces, consented_children, *, classroom_children=(), gallery_children=(),
+                   face_consented=(), teacher_ids=(), no_children_confirmed=False):
+    """자동 표시는 우리 반 전원이 후보이고 전송에 동의했을 때만 믿어요."""
+    faces = list(faces)
+    if not faces:
+        return no_children_confirmed is True
+    roster = set(classroom_children)
+    eligible = roster.intersection(face_consented, consented_children)
+    if any(f["child_id"] is None or f["child_id"] not in eligible for f in faces):
+        return False
+    if roster == eligible and roster.issubset(gallery_children):
+        return True
+    return all(f.get("decided_by") in teacher_ids for f in faces)
+
+
+def photo_send_check(classroom_id, children, face_consented, ai_children, gallery_children, teachers, empty_by):
+    """같은 반의 사진 묶음에 현재 명부·동의와 담당 교사를 한 번만 준비해요."""
+    roster = {key for key, child in children.items() if child["classroom_id"] == classroom_id}
+    teacher_ids = {t["id"] for t in teachers if any(str(c["id"]) == str(classroom_id) for c in t["classrooms"])}
+
+    def allowed(photo_id, faces):
+        return can_send_to_ai(faces, ai_children, classroom_children=roster, gallery_children=gallery_children,
+                              face_consented=face_consented, teacher_ids=teacher_ids,
+                              no_children_confirmed=empty_by.get(str(photo_id)) in teacher_ids)
+
+    return allowed
 
 
 def can_receive(user, photo, face_rows, children):

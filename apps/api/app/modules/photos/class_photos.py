@@ -11,6 +11,7 @@ from app.core import class_photos as rules, config, media, scope
 from app.core.constants import CONSENT_VERSION
 from app.core.db import transaction
 from app.core.errors import ApiError
+from app.core.users import teachers_of
 from app.modules.feed.feed import record
 
 
@@ -188,6 +189,31 @@ def assign(user, photo_id, face_id, child_id):
                before=str(face["child_id"]) if face["child_id"] else None, child_id=str(child_id) if child_id else None)
     forget(user.org_id)
     return {"photo_id": photo_id, "face_id": face_id, "child_id": child_id}
+
+
+def confirm_no_children(user, photo_id, confirmed):
+    with transaction() as connection:
+        lock_org(connection, user.org_id)
+        photo = checked(connection, user, photo_id, teacher=True)
+        rules.check_no_children(photo, faces_of(connection, user.org_id, [photo_id]))
+        record(connection, user, "class_photo_face_decided", photo_id=str(photo_id), no_children=confirmed)
+
+
+def photo_send_check(connection, org_id, classroom_id, photo_ids):
+    children, face_consented = context(connection, org_id)
+    ai_children = ai_consented_children(connection, org_id)
+    gallery = set(connection.scalars(text("SELECT DISTINCT child_id FROM face_gallery WHERE org_id=:org"),
+                                     {"org": org_id}))
+    # 먼저 최신 결정을 고른 뒤 취소 여부를 봐야 이전 확인이 되살아나지 않아요.
+    rows = connection.execute(text("""
+        SELECT DISTINCT ON (detail->>'photo_id') detail->>'photo_id', detail->'no_children', actor_id
+        FROM events WHERE org_id=:org AND action='class_photo_face_decided' AND actor_type='user'
+          AND actor_id IS NOT NULL AND detail ? 'no_children' AND detail->>'photo_id'=ANY(:ids)
+        ORDER BY detail->>'photo_id', id DESC
+    """), {"org": org_id, "ids": [str(key) for key in photo_ids]})
+    empty_by = {key: actor for key, confirmed, actor in rows if confirmed is True}
+    return rules.photo_send_check(classroom_id, children, face_consented, ai_children, gallery,
+                                  teachers_of(org_id), empty_by)
 
 
 def publish(user, classroom_id, taken_on, photo_ids):

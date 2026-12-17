@@ -9,12 +9,12 @@ from app.core.errors import ApiError
 from app.core.note_content import validate_content
 from app.core.consents import require_complete
 from app.core.care import note_content, sync_request_note
-from app.core.constants import CONSENT_VERSION, CARE_REQUEST_TYPES, LATE_NOTE_REQUEST_NOTICE, NOTE_REQUEST_TYPES
+from app.core.constants import CARE_REQUEST_TYPES, LATE_NOTE_REQUEST_NOTICE, NOTE_REQUEST_TYPES
 from app.core.config import settings
 from app.core.note_activities import cover_photo_ids, validate_covers
 from app.core import note_activities
 from app.core.schedule import KST, due_at
-from app.mock import care, seed, store
+from app.mock import care, class_photos, seed, store
 from app.mock.records import NoteInput, Note
 from app.mock import daily_records
 
@@ -32,13 +32,9 @@ def suggest_activities(user, classroom_id, body):
         note_activities.suggest_access(user.role, homeroom)
         require_complete(user)
         photos = [dict(state.class_photos[key]) for key in body.photo_ids if key in state.class_photos]
-        guardians = {uid for org, uid, item, version in state.consents
-                     if (org, item, version) == (user.org_id, "ai_processing", CONSENT_VERSION)
-                     and (org, uid, "child_info", version) in state.consents}
-        ai_children = {c.id for c in state.children.values()
-                       if c.org_id == user.org_id and guardians.intersection(c.guardian_ids)}
+        allowed = class_photos.photo_send_check(user.org_id, classroom_id)
         note_activities.validate_suggest_photos(body, photos, user.org_id, classroom_id,
-                                               state.class_photo_faces.values(), ai_children)
+                                               state.class_photo_faces.values(), allowed)
         records = [row["body"] for row in daily_records._rows(user.org_id, classroom_id, body.note_date)]
         names = [c.display_name for c in state.children.values() if c.org_id == user.org_id]
     result, provider = note_activities.suggest(body, photos, records, names)

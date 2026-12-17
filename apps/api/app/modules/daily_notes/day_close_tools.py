@@ -11,7 +11,6 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from agents.llm import ModelError
 from app.api.schemas.actions import NoteDraftIn
-from app.core.class_photos import can_send_to_ai
 from app.core.db import transaction
 from app.core.errors import ApiError
 from app.core.note_activities import ActivityItem, ActivitySuggestIn
@@ -159,10 +158,13 @@ class DayCloseToolbox:
 
     def _ready_photo_ids(self):
         day = class_photos.day(self.user, self.classroom_id, self.date)
+        ready = [p for p in day["items"] if p["status"] == "ready"]
+        if not ready:
+            return []
         with transaction() as connection:
-            ai_children = class_photos.ai_consented_children(connection, self.user.org_id)
-        return [photo["id"] for photo in day["items"]
-                if photo["status"] == "ready" and can_send_to_ai(photo["faces"], ai_children)]
+            allowed = class_photos.photo_send_check(connection, self.user.org_id, self.classroom_id,
+                                                    [p["id"] for p in ready])
+        return [p["id"] for p in ready if allowed(p["id"], p["faces"])]
 
     def _input_id(self):
         with transaction() as connection:
