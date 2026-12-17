@@ -182,13 +182,15 @@ def draft_answer(incident: Incident, item: WorkItem, sources: list[dict]) -> Rol
             if item.evidence_span[1] > len(body):
                 raise ValueError("질문 범위가 달라요")
             body = body[slice(*item.evidence_span)]
+        names = ports.other_child_names(conn, req)
+        body = supervisor.mask_request_names(body, names)
         req.update(body=body, type=job)
         candidates = _candidates(conn, scope, req, sources)
 
     from agents.guardrails.sensitive import mask_nested
 
     result = writing.write_answer(body, mask_nested(candidates), _Model("DOCUMENT"), _Model("CHECKER"),
-                                  **answer.references(req), today=answer.asked_on(req),
+                                  **supervisor.mask_request_names(answer.references(req), names), today=answer.asked_on(req),
                                   who=answer.request_who(req), reply_card=True)
     with transaction() as conn:
         current = requests.get_request(conn, scope.org_id, req["id"], lock=True)

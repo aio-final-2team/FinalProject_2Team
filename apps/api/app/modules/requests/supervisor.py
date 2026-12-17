@@ -149,3 +149,18 @@ def record_classification(conn, requests, incident, fields):
     requests.save_classification(conn, org, incident.source_id, fields)
     req = dict(type=incident.request_type, org_id=org, classroom_id=room, topic_key=topic)
     return complaint and (repeat_count(conn, req) or 0) >= REPEAT_REPORT_AT
+
+
+def mask_request_names(value, names):
+    """모델 입력 복사본의 글만 가린다. 명부는 요청의 원·아이로 조회하고 참조 ID는 보존한다."""
+    from agents.guardrails.sensitive import is_reference_key
+    from app.core.memory_rules import mask_child_names
+
+    if isinstance(value, str):
+        return mask_child_names(value, names)
+    if isinstance(value, (list, tuple)):
+        return [mask_request_names(item, names) for item in value]
+    if isinstance(value, dict):
+        return {key: item if is_reference_key(key) else mask_request_names(item, names)
+                for key, item in value.items()}
+    return value
