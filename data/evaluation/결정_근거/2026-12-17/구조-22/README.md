@@ -24,15 +24,15 @@ flowchart LR
 </details>
 
 <details>
-<summary>재현 방법</summary>
+<summary>공용 시험 서버에서 확인하기</summary>
 
-A `ad2958df` 저장소 최상위에서 Python 3.12 시험 환경으로 실행해요. [입력과 실행 조건](measure.py)
+A `ad2958df`에서 원본과 같은 입력을 다시 실행했고 원본의 모든 사례와 요약이 같았어요. 기존 결과는 보존했어요. [재현 결과](remeasure_results.json) · [대조 기록](provenance.json)
+
+공용 시험 서버 래퍼가 만든 빈 DB에서 실행해요. 별도 시험 서버는 만들지 않아요. 기억 검증은 기존 실행기의 초기화 부분만 공용 래퍼의 DB·시드로 연결하고, 측정 본문은 그대로 실행해요. [검증 코드](verify.py) · [원래 측정 코드](measure.py)
 
 ```bash
 set -o pipefail
-export PYTHONPATH=.:apps/api LANGSMITH_TRACING=false
-unset OPENAI_API_KEY LLM_MODEL_SUPERVISOR EMBEDDING_MODEL
-systemd-run --scope -p CPUQuota=200% -p CPUWeight=20 nice -n 10 python data/evaluation/결정_근거/2026-12-17/구조-22/measure.py 2>&1 | sed 's/^/[TEST] /'
+bash data/evaluation/결정_근거/2026-12-17/구조-22/run.sh "${SHARED_TESTDB_WRAPPER:?}" "$PWD"
 ```
 
 </details>

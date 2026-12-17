@@ -1,0 +1,129 @@
+{
+  "commit": "ad2958dfe0059d6ebeb67435fb1b72a22d733840",
+  "checked_date": "2026-12-17",
+  "excerpts": [
+    {
+      "commit": "ad2958dfe0059d6ebeb67435fb1b72a22d733840",
+      "path": "Docs/Step5/이용약관_초안.md",
+      "start": 1,
+      "end": 4,
+      "lines": [
+        "# 유치온 이용약관 (초안)",
+        "",
+        "> 상태: 초안 v0.1 · 2026-12-12 · 태웅 · 검토: 지혜",
+        "> 쓰는 곳: 가입 화면 '이용약관'의 '자세히 보기'. 공개 주소는 팀 서버 웹의 `/terms`(로그인 없이 열림)로 한다."
+      ],
+      "sha256": "f6e7168e6866c90df6744ba9aeea55e6fa7377ba60030176ecbefd79c0b9bd80"
+    },
+    {
+      "commit": "ad2958dfe0059d6ebeb67435fb1b72a22d733840",
+      "path": "Docs/Step5/이용약관_초안.md",
+      "start": 16,
+      "end": 21,
+      "lines": [
+        "",
+        "1. 서비스는 유치원 선생님·원장·보호자가 알림장, 요청(문의·상담·민원·투약·귀가), 사진 소식을 주고받게 돕습니다.",
+        "2. **서비스는 선생님이 손으로 하던 일을 AI가 대신 처리해 주는 서비스이고, 생성형 인공지능(AI)으로 돌아갑니다.** 보호자 문의의 답, 알림장, 상담 기록의 초안을 생성형 AI가 만듭니다.",
+        "3. **반 사진은 AI가 아이별로 나눠 전합니다.** 선생님이 올린 반 사진에서 AI가 아이 얼굴을 찾아 아이별로 나누고, 선생님이 확인한 뒤 그 아이의 보호자에게 전합니다. 이 일은 아이 얼굴 특징정보 없이는 할 수 없어서, 보호자는 가입할 때 자녀 얼굴 특징정보 처리에 따로 동의합니다. AI가 못 찾았거나 잘못 붙인 얼굴은 선생님이 바로잡습니다.",
+        "4. **같은 동네 원끼리 사진 소식을 나눕니다.** 보호자가 우리 원 칸에 쓴 글의 '동네 공개'를 켜면, 그 글과 사진이 같은 동네 다른 원 보호자의 동네 칸에 보입니다. 그 사진에 함께 표시된 아이도 있어서, 보호자는 가입할 때 '동네 공개' 처리에 동의합니다.",
+        "5. AI가 쓴 부분에는 화면에 '온' 표시가 붙습니다."
+      ],
+      "sha256": "f6e7168e6866c90df6744ba9aeea55e6fa7377ba60030176ecbefd79c0b9bd80"
+    },
+    {
+      "commit": "ad2958dfe0059d6ebeb67435fb1b72a22d733840",
+      "path": "apps/web/src/components/AiNote.tsx",
+      "start": 5,
+      "end": 20,
+      "lines": [
+        " * AI 협업 표시 (디자인 시스템 기초규칙 7.18, 12/04 확정). 선생님 화면 전용 — 마크는 '온' 심볼.",
+        " * 서버가 실제로 준 값만 말한다. 가짜 단계·타이머·차례로 켜지는 연출은 쓰지 않는다.",
+        " */",
+        "",
+        "/** ① AI가 한 일 (1A): '온' + AI 이름 → 넘긴 대상 + 한 문장. AI마다 색을 나누지 않는다 */",
+        "type Motion = \"curious\" | \"scan\" | \"scan2\" | \"blink\" | \"blink2\";",
+        "/**",
+        " * '온'(네모 마크)이 말해 주는 한 줄(12/04 성주: 말풍선 없이, 기초규칙 7.18 1A). 눈을 움직이며 AI가 일한 자리를 알려 준다.",
+        " * AI 이름 뒤에 '→ 선생님'은 붙이지 않는다(12/04 성주)",
+        " */",
+        "export function OnSays({ children, label, motion = \"curious\", className = \"\", action }: { children: ReactNode; label?: ReactNode; motion?: Motion; tone?: \"card\" | \"page\"; className?: string; /** 문장 바로 뒤에 붙는 할 일(예: 확인할 얼굴 1 ›) */ action?: ReactNode }) {",
+        "  return (",
+        "    <div className={`flex items-start gap-2 ${className}`}>",
+        "      {/* 7.18 ①: '온' 22 + 이름 + 한 문장. 선생님 화면의 AI 줄은 모두 이 크기 하나(12/07 통일) */}",
+        "      <SymbolMark motion={motion} className=\"mt-px size-[22px] shrink-0\" />",
+        "      <div className=\"min-w-0\">"
+      ],
+      "sha256": "1c5c7790fc1f850bceeac34ff1a571bc4bb9356809d98c6150fd69674a9a1452"
+    },
+    {
+      "commit": "ad2958dfe0059d6ebeb67435fb1b72a22d733840",
+      "path": "apps/web/src/components/AiNote.tsx",
+      "start": 54,
+      "end": 75,
+      "lines": [
+        "/** ③ 줄 끝: 근거 칩(버터 sun-tint, 12/04 성주) + 그 줄을 쓴 AI는 칩 대신 작은 '온' + 이름. AI가 쓰지 않은 줄은 근거 칩만 */",
+        "export function SourceChips({ source, ai }: { source?: string; ai?: string }) {",
+        "  if (!source && !ai) return null;",
+        "  return (",
+        "    <span className=\"flex shrink-0 flex-wrap items-center justify-end gap-1.5\">",
+        "      {source && <EvidenceChip>{source}</EvidenceChip>}",
+        "      {ai && <AiName>{ai}</AiName>}",
+        "    </span>",
+        "  );",
+        "}",
+        "",
+        "/** 근거 칩: 무엇을 바탕으로 했는지(사진 2장·선생님 메모·관찰 기록·식단표…) */",
+        "export function EvidenceChip({ children }: { children: ReactNode }) {",
+        "  return <span className=\"inline-flex h-5 shrink-0 items-center whitespace-nowrap rounded-[6px] bg-sun-tint px-1.5 text-caption font-semibold text-ink\">{children}</span>;",
+        "}",
+        "",
+        "/** 작은 '온' + AI 이름(글자). 버터 칩은 근거에만 쓴다(12/07 성주: AI 이름은 칩에서 뺌) */",
+        "export function AiName({ children, motion = \"curious\" }: { children: ReactNode; motion?: Motion }) {",
+        "  return (",
+        "    <span className=\"inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-caption font-bold text-ink2\">",
+        "      <SymbolMark motion={motion} className=\"size-4 shrink-0\" />",
+        "      {children}"
+      ],
+      "sha256": "1c5c7790fc1f850bceeac34ff1a571bc4bb9356809d98c6150fd69674a9a1452"
+    },
+    {
+      "commit": "ad2958dfe0059d6ebeb67435fb1b72a22d733840",
+      "path": "apps/web/src/domain/consent.ts",
+      "start": 7,
+      "end": 16,
+      "lines": [
+        "export type Consent = { id: string; title: string; who: Role[]; summary: string; separate?: boolean; refuse?: string };",
+        "",
+        "const ALL: Role[] = [\"parent\", \"teacher\", \"director\"];",
+        "export const CONSENTS: Consent[] = [",
+        "  { id: \"terms\", title: \"이용약관\", who: ALL, summary: \"서비스 이용약관에 동의합니다.\" },",
+        "  { id: \"privacy\", title: \"개인정보 수집·이용\", who: ALL, summary: \"이름·연락처·역할 정보를 가입과 소통 기능에 씁니다. 탈퇴할 때까지 보관합니다.\" },",
+        "  { id: \"ai_processing\", title: \"AI 처리\", who: ALL, separate: true, summary: \"내가 쓴 글이 AI 처리를 위해 OpenAI(미국)로 전송됩니다. AI 학습에는 쓰지 않습니다. 보호자·선생님이 쓴 글은 모델로 보내기 전에 전화번호·주민번호·계좌·이메일을 가립니다. AI가 처리한 기록(보낸 글·받은 답)은 오류 점검을 위해 LangSmith(미국)에 14일 보관한 뒤 지웁니다.\" },",
+        "  { id: \"child_info\", title: \"자녀 개인정보 수집\", who: [\"parent\"], summary: \"자녀 이름·생년월일·반·사진·알림장을 받습니다.\", refuse: \"자녀를 등록할 수 없습니다\" },",
+        "  { id: \"child_health\", title: \"자녀 건강·투약 정보\", who: [\"parent\"], separate: true, summary: \"투약·알레르기 같은 건강 정보를 투약 요청 처리에 씁니다. '기억해 둘까요?'에서 확인한 돌봄 메모는 기억해 두고 답변·알림장에 반영합니다.\" },",
+        "  { id: \"child_face\", title: \"자녀 얼굴로 찾기\", who: [\"parent\"], separate: true, summary: \"사진에서 우리 아이를 찾기 위해 얼굴 특징정보를 만들어 우리 서버(AWS 서울)의 얼굴 모델로 처리합니다. 외부 얼굴 인식 업체로 보내지 않고, 원마다 따로 씁니다. 퇴소하거나 탈퇴하면 지웁니다.\" },"
+      ],
+      "sha256": "67d4315affe979273b560ee35be8dcacfe638af6a78e9575ce85ef7002496964"
+    }
+  ],
+  "decisions": [
+    {
+      "commit": "6e4bec3bea166681467edf2aeaf7d1ff7a767c6b",
+      "author": "twmoon",
+      "date": "2026-12-12T11:18:56+09:00",
+      "subject": "feat(api): 가입 동의·고지를 지금 법에 맞추고 동네 공개를 선택 동의로"
+    },
+    {
+      "commit": "6a6aa706479442c26d47d20b911589d14cde62c6",
+      "author": "sungju",
+      "date": "2026-12-04T17:19:45+09:00",
+      "subject": "fix(web): AI 한 줄은 말풍선 없이 '온' 네모 + 이름 + 문장, '→ 선생님' 삭제, 이름 '사진 정리 AI', 활동 사진 안내도 '온'이 말하듯. 확인할 얼굴 칩은 사진 아래로, '홈에서 계속 확인' 삭제"
+    },
+    {
+      "commit": "2de8266bb7069d2040582571382bd35239e2e210",
+      "author": "sungju",
+      "date": "2026-12-07T16:06:37+09:00",
+      "subject": "fix(web): 선생님 알림장 흐름 공통 부품 통일·문구 정리(12/07 성주 승인)"
+    }
+  ]
+}

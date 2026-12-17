@@ -14,6 +14,8 @@ flowchart LR
 
 **근거**  A `ad2958df` · A `apps/api/app/core/meetups.py:38–45` · `Docs/Step2/선택기능_화면_연결_안내.md:228–231` · A `Docs/Step1/기획서.md:174` · `Docs/Feedback/taewoong/멘토링-1128-반모임버스.md:2` · [원본 결과](results.json)
 
+2026-12-17 대조한 18개 행은 실행 시간을 제외한 반환·저장 결과가 원본과 같아요. [대조 기록](verification.json) · [대조 원본](verification-results.json) · [대조 코드](test_measure.py)
+
 <details>
 <summary>대조 조건과 한계</summary>
 

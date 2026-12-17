@@ -1,3 +1,4 @@
+import os
 import json
 from pathlib import Path
 from datetime import datetime,timedelta,timezone
@@ -7,7 +8,9 @@ from app.core import db
 from app.maintenance import after_restore as restore
 
 url = db.database_url()
-assert url.host=="127.0.0.1" and url.database=="ledger_test"
+assert (url.host == "127.0.0.1" and url.port == 55433
+        and url.database.startswith("t_") and len(url.database) == 14
+        and os.environ["DATABASE_URL"] == os.environ["TEST_DATABASE_URL"])
 assert restore.MARGIN==timedelta(minutes=10)
 backup = datetime(2026,12,17,tzinfo=timezone.utc)
 rows = []
@@ -33,5 +36,5 @@ with db.transaction() as c:
                              applied=first,missed=missed,applied_again=second))
 summary = {m:[sum(t[k] for t in rows if t["margin_min"]==m) for k in ("missed","already_exported","applied","applied_again")]
            for m in (0,10,20)}
-Path(__file__).with_name("results.json").write_text(json.dumps(dict(summary=summary,rows=rows),indent=2)+"\n")
+(Path(os.environ.get("EVIDENCE_OUTPUT_DIR", Path(__file__).parent)) / "results.json").write_text(json.dumps(dict(summary=summary,rows=rows),indent=2)+"\n")
 print("[TEST]",summary)

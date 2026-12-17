@@ -1,4 +1,4 @@
-비밀번호를 다시 입력한 뒤 보호자 5명과 후임이 있는 원장 5명은 탈퇴했고 마지막 원장 5명은 보류됐어요. [원본 결과](results.json)
+모의 계정은 비밀번호를 다시 입력해야 탈퇴할 수 있고, 마지막 원장은 재확인 뒤에도 보류됐어요. 보호자 5명과 후임이 있는 원장 5명은 탈퇴했어요. [원본 결과](results.json)
 
 ```mermaid
 flowchart LR
@@ -14,6 +14,8 @@ flowchart LR
 | 후임이 있는 원장 | 5/5 | 5/5 | 3566166 | 0 |
 
 **근거**  A `ad2958df` · A `Docs/Step5/개인정보처리방침_초안.md:121-125`, `apps/api/app/core/signup.py:61-70`, `apps/api/app/modules/accounts/accounts.py:98-107` · A `apps/api/app/mock/accounts.py:79–122` · [원본 결과](results.json)
+
+2026-12-17 대조한 30개 행은 실행 시간을 제외한 반환·저장 결과가 원본과 같아요. [대조 기록](verification.json) · [대조 원본](verification-results.json) · [대조 코드](test_measure.py)
 
 <details>
 <summary>대조 조건과 한계</summary>

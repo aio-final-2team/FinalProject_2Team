@@ -15,6 +15,8 @@ flowchart LR
 
 **근거**  A `ad2958df` · A `Docs/Step5/이용약관_초안.md:87-91`, `Docs/Step5/개인정보처리방침_초안.md:126,144-146` · [키즈노트 이용약관](https://www.kidsnote.com/policies/terms-of-use) (2026-12-17 확인) · [대조 기록](sources.json)
 
+[출처 확인 기록](sources-verification.json)은 공개 응답의 URL·확인 날짜·지문과 대조한 범위를 담아요. 확인 날짜는 2026-12-17이에요.
+
 <details>
 <summary>대조 조건과 한계</summary>
 

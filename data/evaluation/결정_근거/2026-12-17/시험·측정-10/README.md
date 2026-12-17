@@ -1,4 +1,4 @@
-정답 조건이 다르지만 본문이 비슷한 100쌍 중 0.65 기준에서 12쌍이 빠졌어요. 도구 선택 오류를 넣으면 복합 문의 60건 중 배정당 8단계는 46건, 현행 한도는 20건을 다 마치지 못했어요. [측정 결과](results.json)
+정답 조건이 달라도 본문이 비슷하면 비교에서 빠지고, 도구 선택 오류가 쌓이면 뒤 항목의 카드가 남지 않아요. 정답이 다른 유사 문항 100쌍 중 0.65 기준에서 12쌍이 빠졌고, 복합 문의 60건 중 고정 8단계·현행 한도에서 각각 46·20건을 다 마치지 못했어요. [측정 결과](results.json)
 
 ```mermaid
 flowchart LR
@@ -17,7 +17,7 @@ flowchart LR
 | 선택 오류 대역에서 미완료 | 고정 8단계·현행 최대 24단계 | 60건 중 46·20건 |
 | 선택 오류 대역에서 카드 누락 | 고정 8단계·현행 최대 24단계 | 240항목 중 140·40개 |
 
-**근거**  A `tools/eval_compare/dedupe.py:22-61`과 `data/evaluation/agent_compare/2026-12-16-150/cases.json`으로 0.65 판정을 대조했어요. 규모는 A `Docs/Step3/에이전트_구조_비교/결과_보고.md:99,110-112`에서 읽었어요. 단계 비교는 A `agents/graphs/role_worker.py:24-56`에서 실행했어요. [실행별 원본](results.json)
+**근거**  A `tools/eval_compare/dedupe.py:22-62`과 `data/evaluation/agent_compare/2026-12-16-150/cases.json`으로 0.65 판정을 대조했어요. 규모는 A `Docs/Step3/에이전트_구조_비교/결과_보고.md:99,110-112`에서 읽었어요. 단계 비교는 A `agents/graphs/role_worker.py:24-56`에서 실행했어요. [실행별 원본](results.json)
 
 <details>
 <summary>조건과 해석 범위</summary>

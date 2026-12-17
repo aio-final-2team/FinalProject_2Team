@@ -1,3 +1,4 @@
+import os
 import json
 from datetime import date
 from pathlib import Path
@@ -70,5 +71,5 @@ for i,row in enumerate([r for r in virtual_directory() if not r["organization_id
 assert len(rows)==60
 summary = {role:[median(t["elapsed_us"] for t in rows if t["role"]==role and t["valid"]==v)
                  for v in (True,False)] for role in ("director","teacher","parent")}
-Path(__file__).with_name("results.json").write_text(json.dumps(dict(summary=summary,rows=rows),indent=2)+"\n")
+(Path(os.environ.get("EVIDENCE_OUTPUT_DIR", Path(__file__).parent)) / "results.json").write_text(json.dumps(dict(summary=summary,rows=rows),indent=2)+"\n")
 print("[TEST]",summary)

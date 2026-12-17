@@ -5,9 +5,9 @@ from pathlib import Path
 from statistics import median
 from time import perf_counter_ns
 from sqlalchemy import create_engine, text
-from tools.eval_compare import env
+import os
+from sqlalchemy.engine import make_url
 
-env.configure()
 from app.modules.requests import redraft, supervisor
 from agents.graphs.answer import write_answer
 
@@ -22,7 +22,7 @@ class Capture:
         raise Captured
 
 
-def collect(conn, n):
+def collect(conn, n, messages):
     spy = Capture()
     start = perf_counter_ns()
     dialogue, rows = redraft.conversation(conn, dict(org_id=1, id=1), input_version=n)
@@ -42,23 +42,32 @@ def collect(conn, n):
                 latest_present=messages[-1] in payload["question"])
 
 
-results = []
-with create_engine(env._url()).connect() as c:
-    c.exec_driver_sql("SET LOCAL search_path TO pg_temp")
-    c.exec_driver_sql("CREATE TEMP TABLE users(id int, org_id int, role text)")
-    c.exec_driver_sql("INSERT INTO users VALUES (1,1,'teacher'),(2,1,'parent')")
-    c.exec_driver_sql("""CREATE TEMP TABLE request_messages(id int primary key, org_id int default 1,
-      request_id int default 1, sender_type text default 'user', sender_id int, body text,
-      created_at timestamptz default now())""")
-    for n in (10, 100, 1000):
-        c.exec_driver_sql("TRUNCATE request_messages")
-        messages = [f"{i:04d} " + ("등원 시간을 안내해 드릴게요." if i%2 else "내일 등원 시간도 같나요?")
-                    for i in range(1, n)] + [f"{n:04d} 정정해요. 모레 등원 시간은 언제인가요?"]
-        c.execute(text("INSERT INTO request_messages(id,sender_id,body) VALUES (:i,:s,:b)"),
-                  [dict(i=i, s=1 if i%2 else 2, b=m) for i,m in enumerate(messages,1)])
-        collect(c,n)
-        runs = [collect(c,n) for _ in range(11)]
-        summary = {k: median(r[k] for r in runs) for k in ("read_ms","ready_ms")}
-        print(n, runs[0], summary, flush=True)
-        results.append(dict(messages=n, runs=runs, medians=summary))
-Path(__file__).with_name("results.json").write_text(json.dumps(dict(commit="ad2958df", results=results), indent=2)+"\n")
+def checked_url():
+    value = os.environ["TEST_DATABASE_URL"]
+    url = make_url(value)
+    assert url.host == "127.0.0.1" and url.port == 55433 and url.database.startswith("t_")
+    assert os.environ["DATABASE_URL"] == value
+    return value
+
+
+def test_measure():
+    results = []
+    with create_engine(checked_url()).connect() as c:
+        c.exec_driver_sql("SET LOCAL search_path TO pg_temp")
+        c.exec_driver_sql("CREATE TEMP TABLE users(id int, org_id int, role text)")
+        c.exec_driver_sql("INSERT INTO users VALUES (1,1,'teacher'),(2,1,'parent')")
+        c.exec_driver_sql("""CREATE TEMP TABLE request_messages(id int primary key, org_id int default 1,
+          request_id int default 1, sender_type text default 'user', sender_id int, body text,
+          created_at timestamptz default now())""")
+        for n in (10, 100, 1000):
+            c.exec_driver_sql("TRUNCATE request_messages")
+            messages = [f"{i:04d} " + ("등원 시간을 안내해 드릴게요." if i%2 else "내일 등원 시간도 같나요?")
+                        for i in range(1, n)] + [f"{n:04d} 정정해요. 모레 등원 시간은 언제인가요?"]
+            c.execute(text("INSERT INTO request_messages(id,sender_id,body) VALUES (:i,:s,:b)"),
+                      [dict(i=i, s=1 if i%2 else 2, b=m) for i,m in enumerate(messages,1)])
+            collect(c,n,messages)
+            runs = [collect(c,n,messages) for _ in range(11)]
+            summary = {k: median(r[k] for r in runs) for k in ("read_ms","ready_ms")}
+            print(n, runs[0], summary, flush=True)
+            results.append(dict(messages=n, runs=runs, medians=summary))
+    Path(__file__).with_name("results.json").write_text(json.dumps(dict(commit="ad2958df", database="shared-server-per-run", model_calls=0, results=results), indent=2)+"\n")

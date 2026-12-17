@@ -1,0 +1,59 @@
+[
+  {
+    "name": "plain",
+    "scope": [
+      "star"
+    ],
+    "ingest": "succeeded",
+    "stored": 1,
+    "read": [
+      200,
+      404
+    ]
+  },
+  {
+    "name": "brackets",
+    "scope": [
+      "star"
+    ],
+    "ingest": "succeeded",
+    "stored": 1,
+    "read": [
+      200,
+      404
+    ]
+  },
+  {
+    "name": "both",
+    "scope": [
+      "star",
+      "sun"
+    ],
+    "ingest": "succeeded",
+    "stored": 1,
+    "read": [
+      200,
+      200
+    ]
+  },
+  {
+    "name": "none",
+    "scope": [],
+    "ingest": "succeeded",
+    "stored": 1,
+    "read": [
+      200,
+      200
+    ]
+  },
+  {
+    "name": "failed",
+    "scope": [],
+    "ingest": "failed",
+    "stored": 0,
+    "read": [
+      404,
+      404
+    ]
+  }
+]

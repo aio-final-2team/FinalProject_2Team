@@ -1,4 +1,4 @@
-부분 답 20건 모두 물통 근거가 맞고 못 답한 항목을 문안에 표시했어요. H3 보류는 무근거와 충돌에서만 각 20건 생겼어요. [측정 결과](results.json)
+부분 답은 못 답한 항목을 문안에 표시하고 담임 검토로 넘겨요. 그 항목을 H3로 따로 보류하지는 않아요. 무근거와 충돌은 빈 문안과 H3 보류를 남겼어요. [측정 결과](results.json)
 
 ```mermaid
 flowchart LR
@@ -17,6 +17,8 @@ flowchart LR
 
 **근거**  A `agents/graphs/answer.py:241-272`에서 부분 답의 사실과 미확인 항목을 합쳐요. A `agents/compare/holds.py:41-49`와 저장된 배정 상태 및 미해제 H3 기록을 대조했어요. [실행별 원본](results.json)
 
+보존한 원본 60건을 검증 코드로 다시 집계하고 현재 기준 판의 위 함수를 직접 대조했어요. 부분 답·무근거·충돌은 각 20건이며 모든 원본 행이 저장된 요약과 같아요. 서비스·DB·모델을 새로 실행한 결과는 아니에요. [원본 검증 코드](verify.py) · [검증 결과와 파일 해시](verification.json)
+
 <details>
 <summary>조건과 해석 범위</summary>
 
@@ -29,15 +31,11 @@ flowchart LR
 <details>
 <summary>재현 방법</summary>
 
-A `ad2958df` 저장소 최상위에서 Python 3.12 시험 환경으로 실행해요. PostgreSQL 16과 pgvector를 설치한 로컬 시험 서버에 이름이 `_test`로 끝나는 빈 DB를 새로 만들고 5432 이외 포트의 접속 주소를 `TEST_DATABASE_URL`에 지정해요. [빈 DB 확인과 가상 원 구성](measure.py#L11-L21)
+A `ad2958df`의 원본은 작성·검사 대역을 쓴 DB 시험에서 남겼어요. 보존한 측정 코드는 별도 빈 DB 검사 조건이 있어 공용 시험 래퍼로 그대로 실행할 수 없어요. 새 DB 실행이 필요하면 태웅이 접속 조건 검사를 공용 래퍼의 실행별 DB 규칙에 맞춰야 해요. 현재 검증은 보존한 원본 파일만 읽어요. [기존 접속 검사](measure.py#L11-L21) · [원본 검증 코드](verify.py)
 
 ```bash
 set -o pipefail
-export PYTHONPATH=.:apps/api LANGSMITH_TRACING=false
-unset OPENAI_API_KEY LLM_MODEL_SUPERVISOR EMBEDDING_MODEL
-export DATABASE_URL="${TEST_DATABASE_URL:?}" DATA_BACKEND=db
-export JWT_SECRET="$(python -c 'import secrets; print(secrets.token_urlsafe(32))')"
-systemd-run --scope -p CPUQuota=200% -p CPUWeight=20 nice -n 10 python data/evaluation/결정_근거/2026-12-17/문의·민원-5/measure.py 2>&1 | sed 's/^/[TEST] /'
+python data/evaluation/결정_근거/2026-12-17/문의·민원-5/verify.py 2>&1 | sed 's/^/[TEST] /'
 ```
 
 </details>

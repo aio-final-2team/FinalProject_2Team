@@ -1,0 +1,10 @@
+[
+  {
+    "url": "https://cheatsheetseries.owasp.org/cheatsheets/File_Upload_Cheat_Sheet.html",
+    "checked": "2026-12-17",
+    "rows": [
+      "문의·민원-11"
+    ],
+    "finding": "압축을 처리할 때 업로드 크기뿐 아니라 압축을 푼 크기도 고려하도록 안내해요. 2MiB를 권장 기본값으로 정하지는 않아요."
+  }
+]

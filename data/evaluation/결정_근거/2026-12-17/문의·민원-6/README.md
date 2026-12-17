@@ -1,4 +1,4 @@
-첫 답장 승인 전에 보호자 글을 추가했어요. A는 60건 모두 새 답장 카드를 만들고 옛 승인을 막았어요. 기존 경로는 60건 모두 옛 승인을 받아들였어요. [측정 결과](results.json)
+기존 경로는 혼합 문의의 상담 검토를 따로 남기지 않고, 첫 승인 전 추가 글에도 옛 카드 승인을 받아들여요. 정답 분할을 준 A는 상담 검토와 새 카드를 남기고 옛 승인을 막았어요. 기존 원본 240건을 다시 집계해 확인했어요. [원본](results.json) · [재집계 결과](verification.json)
 
 ```mermaid
 flowchart LR
@@ -31,16 +31,12 @@ flowchart LR
 <details>
 <summary>재현 방법</summary>
 
-A `ad2958df` 저장소 최상위에서 Python 3.12 시험 환경으로 실행해요. PostgreSQL 16과 pgvector를 설치한 로컬 시험 서버에 이름이 `_test`로 끝나는 빈 DB를 새로 만들고 5432 이외 포트의 접속 주소를 `TEST_DATABASE_URL`에 지정해요. [빈 DB 확인과 가상 원 구성](measure.py#L11-L21)
+A `ad2958df`의 기존 실행 원본을 다시 읽어 2회 × 혼합·추가 글 × 두 경로의 각 30건을 대조해요. HTTP 응답, 카드 판과 새 카드 수, 상담 검토 종류도 함께 확인해요. DB와 모델을 새로 실행하지 않아요. [확인 스크립트](verify.py) · [재집계 결과](verification.json)
 
 ```bash
-set -o pipefail
-export PYTHONPATH=.:apps/api LANGSMITH_TRACING=false
-unset OPENAI_API_KEY LLM_MODEL_SUPERVISOR EMBEDDING_MODEL
-export DATABASE_URL="${TEST_DATABASE_URL:?}" DATA_BACKEND=db
-export JWT_SECRET="$(python -c 'import secrets; print(secrets.token_urlsafe(32))')"
-export ANSWER_WRITER=stub
-systemd-run --scope -p CPUQuota=200% -p CPUWeight=20 nice -n 10 python data/evaluation/결정_근거/2026-12-17/문의·민원-6/measure.py 2>&1 | sed 's/^/[TEST] /'
+python3 data/evaluation/결정_근거/2026-12-17/문의·민원-6/verify.py
 ```
+
+최초 실행 스크립트는 빈 시험 DB의 이름을 `_test`로 제한해요. 이 스크립트와 원본은 그대로 보존했으며, 이번 대조에는 공용 시험 DB에 맞지 않는 최초 실행 절차를 재사용하지 않았어요. 재집계 결과의 SHA-256으로 두 파일을 구별해요. [최초 실행 스크립트](measure.py#L11-L21) · [파일 해시](verification.json)
 
 </details>

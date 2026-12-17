@@ -16,6 +16,8 @@ flowchart LR
 
 **근거**  A `ad2958df` · A `Docs/Step5/개인정보처리방침_초안.md:61`, `Docs/Step5/이용약관_초안.md:31-38,60-67` · 12/12 태웅 `6e4bec3be` · A `agents/photos/org_model.py:30–56` · [API 데이터 관리](https://developers.openai.com/api/docs/guides/your-data) (2026-12-17 확인) · [대조 기록](sources.json)
 
+[출처 확인 기록](sources-verification.json)은 공개 응답의 URL·확인 날짜·지문과 대조한 범위를 담아요. 확인 날짜는 2026-12-17이에요.
+
 <details>
 <summary>대조 조건과 한계</summary>
 

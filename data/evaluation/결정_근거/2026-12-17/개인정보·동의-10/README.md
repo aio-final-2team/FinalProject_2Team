@@ -14,17 +14,19 @@ flowchart LR
 
 **근거**  A `ad2958df` · A `Docs/Step3/백엔드_구현_기록.md:56-58` · `apps/api/app/core/auth.py:29-39,59-63` · `apps/api/app/core/scope.py:19-72` · [원본 결과](results.json)
 
+2026-12-17 대조한 80개 행은 실행 시간을 제외한 반환·저장 결과가 원본과 같아요. [대조 기록](verification.json) · [대조 원본](verification-results.json) · [대조 코드](test_measure.py)
+
 <details>
 <summary>대조 조건과 한계</summary>
 
-[시험 코드](measure.py)는 일회용 PostgreSQL 16에 필요한 열만 만들고 아이 한 명의 당일 교사 배정과 보호자 관계를 각각 20번 연결·해제해요. 저장 직후부터 첫 범위 조회 트랜잭션 종료까지 재고 거부 시 별도 연결에 남은 이력도 다시 세요. 결과의 200은 함수가 아이 행을 반환했다는 표시예요. 404는 함수가 돌려준 오류 번호예요. 로그인·화면·복제 지연과 카드 재배정은 제외했어요. [결과](results.json) · A `apps/api/app/core/scope.py:19–72,75–109`
+[시험 코드](measure.py)는 공용 PostgreSQL 16의 실행별 시험 DB에 필요한 열만 만들고 아이 한 명의 당일 교사 배정과 보호자 관계를 각각 20번 연결·해제해요. 저장 직후부터 첫 범위 조회 트랜잭션 종료까지 재고 거부 시 별도 연결에 남은 이력도 다시 세요. 결과의 200은 함수가 아이 행을 반환했다는 표시예요. 404는 함수가 돌려준 오류 번호예요. 로그인·화면·복제 지연과 카드 재배정은 제외했어요. [결과](results.json) · A `apps/api/app/core/scope.py:19–72,75–109`
 
 </details>
 
 <details>
 <summary>재현 방법</summary>
 
-A `ad2958df` 저장소 최상위에서 API 시험용 Python 환경으로 실행해요. 로컬에 있는 `pgvector/pgvector:pg16` 이미지로 일회용 DB를 만들고 종료 때 지워요. [실행 파일](run.sh) [시험 코드](measure.py)
+A `ad2958df` 저장소 최상위에서 API 시험용 Python 환경으로 실행해요. 공용 시험 DB 래퍼가 실행별 DB를 만들고 종료 때 지워요. 운영 환경이 제공하는 `YUCHION_TESTDB_WRAPPER`와 `YUCHION_TEST_PRIORITY_FILE` 경로를 사용해요. 우선 시험 표가 있으면 없어질 때까지 기다려요. [실행 파일](run.sh) [시험 코드](measure.py)
 
 ```bash
 set -o pipefail

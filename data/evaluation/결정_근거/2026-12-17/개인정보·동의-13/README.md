@@ -16,17 +16,19 @@ flowchart LR
 
 **근거**  A `ad2958df` · #517, A `Docs/Step5/개인정보_법령_대조.md:42`, `apps/api/app/modules/consents/consents.py:27-46` · 12/12 태웅 #517 변경 표 · A `apps/api/app/core/sms.py:7–11` · [원본 결과](results.json)
 
+2026-12-17 대조한 40개 행은 실행 시간을 제외한 반환·저장 결과가 원본과 같아요. [대조 기록](verification.json) · [대조 원본](verification-results.json) · [대조 코드](test_measure.py)
+
 <details>
 <summary>대조 조건과 한계</summary>
 
-일회용 PostgreSQL 16에 판·항목별 중복 제약과 필요한 열을 만들었어요. 보호자 필수 7개를 제출하고 완료 여부, 새 이력, 문자 표시와 모의 발송 함수 호출 수를 대조했어요. 수신 여부는 확인할 수 없어요. [시험 코드](measure.py) · [결과](results.json) · A `apps/api/app/core/consents.py:19–38`, `apps/api/app/core/sms.py:7–11`
+공용 PostgreSQL 16의 실행별 시험 DB에 판·항목별 중복 제약과 필요한 열을 만들었어요. 보호자 필수 7개를 제출하고 완료 여부, 새 이력, 문자 표시와 모의 발송 함수 호출 수를 대조했어요. 수신 여부는 확인할 수 없어요. [시험 코드](measure.py) · [결과](results.json) · A `apps/api/app/core/consents.py:19–38`, `apps/api/app/core/sms.py:7–11`
 
 </details>
 
 <details>
 <summary>재현 방법</summary>
 
-A `ad2958df` 저장소 최상위에서 API 시험용 Python 환경으로 실행해요. 로컬에 있는 `pgvector/pgvector:pg16` 이미지로 일회용 DB를 만들고 종료 때 지워요. [실행 파일](run.sh) [시험 코드](measure.py)
+A `ad2958df` 저장소 최상위에서 API 시험용 Python 환경으로 실행해요. 공용 시험 DB 래퍼가 실행별 DB를 만들고 종료 때 지워요. 운영 환경이 제공하는 `YUCHION_TESTDB_WRAPPER`와 `YUCHION_TEST_PRIORITY_FILE` 경로를 사용해요. 우선 시험 표가 있으면 없어질 때까지 기다려요. [실행 파일](run.sh) [시험 코드](measure.py)
 
 ```bash
 set -o pipefail

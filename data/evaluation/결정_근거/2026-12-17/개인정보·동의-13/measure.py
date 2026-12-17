@@ -1,3 +1,4 @@
+import os
 import json
 from pathlib import Path
 from types import SimpleNamespace
@@ -7,7 +8,9 @@ from app.core import db, sms
 from app.modules.consents import consents as service
 
 url = db.database_url()
-assert url.host=="127.0.0.1" and url.database=="ledger_test" and sms.settings.sms_provider=="mock"
+assert (url.host == "127.0.0.1" and url.port == 55433
+        and url.database.startswith("t_") and len(url.database) == 14
+        and os.environ["DATABASE_URL"] == os.environ["TEST_DATABASE_URL"]) and sms.settings.sms_provider=="mock"
 with db.transaction() as c:
     for sql in ("create table users(id int,org_id int,account_id int)",
                 "create table accounts(id int,phone text)",
@@ -37,5 +40,5 @@ for group, case in enumerate(["new","renew","repeat","no_phone"]):
         assert send.call_count==sum(e.get("guardian_notice")=="sms" for e in events)==int(case in ("new","renew"))
         rows.append(dict(case=case,events=len(events),sms=send.call_count,complete=result["complete"]))
 summary = {k:[sum(t[m] for t in rows if t["case"]==k) for m in ("events","sms")] for k in ("new","renew","repeat","no_phone")}
-Path(__file__).with_name("results.json").write_text(json.dumps(dict(summary=summary,rows=rows),indent=2)+"\n")
+(Path(os.environ.get("EVIDENCE_OUTPUT_DIR", Path(__file__).parent)) / "results.json").write_text(json.dumps(dict(summary=summary,rows=rows),indent=2)+"\n")
 print("[TEST]", summary)

@@ -1,0 +1,215 @@
+{
+  "commit": "ad2958df",
+  "cases": [
+    {
+      "case": 1,
+      "scenario": "human_pending",
+      "lock_wait_observed": true,
+      "protected": true,
+      "card_unchanged": true,
+      "review_status": "on_hold",
+      "version_before": 2,
+      "version_after": 2
+    },
+    {
+      "case": 2,
+      "scenario": "human_in_review",
+      "lock_wait_observed": true,
+      "protected": true,
+      "card_unchanged": true,
+      "review_status": "on_hold",
+      "version_before": 2,
+      "version_after": 2
+    },
+    {
+      "case": 3,
+      "scenario": "sent",
+      "lock_wait_observed": true,
+      "protected": true,
+      "card_unchanged": true,
+      "review_status": "on_hold",
+      "version_before": 2,
+      "version_after": 2
+    },
+    {
+      "case": 4,
+      "scenario": "agent",
+      "lock_wait_observed": true,
+      "protected": false,
+      "card_unchanged": false,
+      "review_status": "pending",
+      "version_before": 2,
+      "version_after": 3
+    },
+    {
+      "case": 5,
+      "scenario": "untouched",
+      "lock_wait_observed": true,
+      "protected": false,
+      "card_unchanged": false,
+      "review_status": "pending",
+      "version_before": 1,
+      "version_after": 2
+    },
+    {
+      "case": 6,
+      "scenario": "human_pending",
+      "lock_wait_observed": true,
+      "protected": true,
+      "card_unchanged": true,
+      "review_status": "on_hold",
+      "version_before": 2,
+      "version_after": 2
+    },
+    {
+      "case": 7,
+      "scenario": "human_in_review",
+      "lock_wait_observed": true,
+      "protected": true,
+      "card_unchanged": true,
+      "review_status": "on_hold",
+      "version_before": 2,
+      "version_after": 2
+    },
+    {
+      "case": 8,
+      "scenario": "sent",
+      "lock_wait_observed": true,
+      "protected": true,
+      "card_unchanged": true,
+      "review_status": "on_hold",
+      "version_before": 2,
+      "version_after": 2
+    },
+    {
+      "case": 9,
+      "scenario": "agent",
+      "lock_wait_observed": true,
+      "protected": false,
+      "card_unchanged": false,
+      "review_status": "pending",
+      "version_before": 2,
+      "version_after": 3
+    },
+    {
+      "case": 10,
+      "scenario": "untouched",
+      "lock_wait_observed": true,
+      "protected": false,
+      "card_unchanged": false,
+      "review_status": "pending",
+      "version_before": 1,
+      "version_after": 2
+    },
+    {
+      "case": 11,
+      "scenario": "human_pending",
+      "lock_wait_observed": true,
+      "protected": true,
+      "card_unchanged": true,
+      "review_status": "on_hold",
+      "version_before": 2,
+      "version_after": 2
+    },
+    {
+      "case": 12,
+      "scenario": "human_in_review",
+      "lock_wait_observed": true,
+      "protected": true,
+      "card_unchanged": true,
+      "review_status": "on_hold",
+      "version_before": 2,
+      "version_after": 2
+    },
+    {
+      "case": 13,
+      "scenario": "sent",
+      "lock_wait_observed": true,
+      "protected": true,
+      "card_unchanged": true,
+      "review_status": "on_hold",
+      "version_before": 2,
+      "version_after": 2
+    },
+    {
+      "case": 14,
+      "scenario": "agent",
+      "lock_wait_observed": true,
+      "protected": false,
+      "card_unchanged": false,
+      "review_status": "pending",
+      "version_before": 2,
+      "version_after": 3
+    },
+    {
+      "case": 15,
+      "scenario": "untouched",
+      "lock_wait_observed": true,
+      "protected": false,
+      "card_unchanged": false,
+      "review_status": "pending",
+      "version_before": 1,
+      "version_after": 2
+    },
+    {
+      "case": 16,
+      "scenario": "human_pending",
+      "lock_wait_observed": true,
+      "protected": true,
+      "card_unchanged": true,
+      "review_status": "on_hold",
+      "version_before": 2,
+      "version_after": 2
+    },
+    {
+      "case": 17,
+      "scenario": "human_in_review",
+      "lock_wait_observed": true,
+      "protected": true,
+      "card_unchanged": true,
+      "review_status": "on_hold",
+      "version_before": 2,
+      "version_after": 2
+    },
+    {
+      "case": 18,
+      "scenario": "sent",
+      "lock_wait_observed": true,
+      "protected": true,
+      "card_unchanged": true,
+      "review_status": "on_hold",
+      "version_before": 2,
+      "version_after": 2
+    },
+    {
+      "case": 19,
+      "scenario": "agent",
+      "lock_wait_observed": true,
+      "protected": false,
+      "card_unchanged": false,
+      "review_status": "pending",
+      "version_before": 2,
+      "version_after": 3
+    },
+    {
+      "case": 20,
+      "scenario": "untouched",
+      "lock_wait_observed": true,
+      "protected": false,
+      "card_unchanged": false,
+      "review_status": "pending",
+      "version_before": 1,
+      "version_after": 2
+    }
+  ],
+  "summary": {
+    "cases": 20,
+    "observed_lock_waits": 20,
+    "protected": 12,
+    "overwrites": 0,
+    "allowed_replacements": 8,
+    "false_holds": 0
+  },
+  "model_calls": 0,
+  "limits": "교사 변경을 저장하는 거래는 가상으로 구성하고 실제 잠금과 재점검 저장을 겹쳤어요."
+}

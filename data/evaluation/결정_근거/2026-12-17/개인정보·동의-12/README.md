@@ -1,4 +1,4 @@
-가상 원 10곳에서 역할별로 정상 10건을 승인하고 정보가 다른 10건을 거절했어요. [원본 결과](results.json)
+가상 보호자는 담당자의 승인 뒤에만 자녀와 연결됐어요. 원 10곳에서 역할별로 정상 10건을 승인하고 정보가 다른 10건을 거절했어요. [원본 결과](results.json)
 
 ```mermaid
 flowchart LR
@@ -14,6 +14,8 @@ flowchart LR
 | 보호자 | 10 | 아이 생년월일 | 10 | 209 · 41 |
 
 **근거**  A `ad2958df` · A `Docs/Step5/개인정보처리방침_초안.md:106`, `apps/api/app/core/business_verifier.py:25-42`, `apps/api/app/modules/accounts/README.md:5-17` · A `Docs/Step1/기획서.md:182` · `apps/api/app/modules/accounts/invites.py:102–113,157–195` · [원본 결과](results.json)
+
+2026-12-17 대조한 60개 행은 실행 시간을 제외한 반환·저장 결과가 원본과 같아요. [대조 기록](verification.json) · [대조 원본](verification-results.json) · [대조 코드](test_measure.py)
 
 <details>
 <summary>대조 조건과 한계</summary>

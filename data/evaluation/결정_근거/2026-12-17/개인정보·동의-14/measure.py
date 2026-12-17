@@ -1,3 +1,4 @@
+import os
 import json
 from pathlib import Path
 from sqlalchemy import text, create_engine, __version__
@@ -5,7 +6,9 @@ from sqlalchemy.exc import DBAPIError
 from app.core import db
 
 url = db.database_url()
-assert url.host=="127.0.0.1" and url.database=="ledger_test"
+assert (url.host == "127.0.0.1" and url.port == 55433
+        and url.database.startswith("t_") and len(url.database) == 14
+        and os.environ["DATABASE_URL"] == os.environ["TEST_DATABASE_URL"])
 rows = []
 for hide in (False,True):
     engine = db.get_engine() if hide else create_engine(url,hide_parameters=False)
@@ -33,5 +36,5 @@ for hide in (False,True):
     engine.dispose()
 summary = {f"{m}_{h}":[sum(t[k] for t in rows if t["mode"]==m and t["hide"]==h)
                         for k in ("in_message","in_driver","in_parameters")] for m in ("length","unique") for h in (False,True)}
-Path(__file__).with_name("results.json").write_text(json.dumps(dict(version=__version__,summary=summary,rows=rows),indent=2)+"\n")
+(Path(os.environ.get("EVIDENCE_OUTPUT_DIR", Path(__file__).parent)) / "results.json").write_text(json.dumps(dict(version=__version__,summary=summary,rows=rows),indent=2)+"\n")
 print("[TEST]",summary)

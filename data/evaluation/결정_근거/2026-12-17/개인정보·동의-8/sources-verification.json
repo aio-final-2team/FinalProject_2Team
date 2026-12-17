@@ -1,0 +1,23 @@
+{
+  "checked": "2026-12-17",
+  "sources": [
+    {
+      "url": "https://developers.kakao.com/docs/ko/kakaologin/rest-api",
+      "final_url": "https://developers.kakao.com/docs/ko/kakaologin/rest-api",
+      "checked": "2026-12-17",
+      "status": 200,
+      "sha256": "e96218ba52ee293384ea513085f1dbc874fa1e4e93c6d5947e862b77f8bcdb4f",
+      "bytes": 2711289,
+      "claim": "인가 코드가 지정한 복귀 주소로 전달되는 절차를 설명해요."
+    },
+    {
+      "url": "https://www.python-httpx.org/advanced/timeouts/",
+      "final_url": "https://www.python-httpx.org/advanced/timeouts/",
+      "checked": "2026-12-17",
+      "status": 200,
+      "sha256": "8f07ec366dd157c16233ebcc1a00c5a3bb310bc2353fb79619b23ef3c97cffa2",
+      "bytes": 31903,
+      "claim": "기본값은 통신 비활성 5초이고 읽기 한도는 데이터 조각을 기다리는 시간이에요."
+    }
+  ]
+}

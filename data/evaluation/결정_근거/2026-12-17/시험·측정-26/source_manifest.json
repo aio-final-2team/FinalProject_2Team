@@ -1,0 +1,50 @@
+[
+  {
+    "source": "data/evaluation/answer_checker/2026-11-30_evidence_types.json",
+    "commit": "ad2958df",
+    "sha256": "4b4606a0ab19291d5c39a84bed3ed669ead54aeb23e98b5631593e7b91505427",
+    "local": "provenance/data__evaluation__answer_checker__2026-11-30_evidence_types.json"
+  },
+  {
+    "source": "data/evaluation/daily_note/runs/2026-11-30_12_checker_fixed.json",
+    "commit": "ad2958df",
+    "sha256": "67edbaa9d8e8eef08e3351d6fbaf721841ab3fb5fe45d6d29a6dea558c28bc7b",
+    "local": "provenance/data__evaluation__daily_note__runs__2026-11-30_12_checker_fixed.json"
+  },
+  {
+    "source": "data/evaluation/risk/2026-12-01_fb028_risk_stages.json",
+    "commit": "ad2958df",
+    "sha256": "ddf0075c046ebbd05b8186f6d9631f619d9c50dc4fbb445ad193bd842d4512e0",
+    "local": "provenance/data__evaluation__risk__2026-12-01_fb028_risk_stages.json"
+  },
+  {
+    "source": "tools/eval_answer_checker_evidence.py",
+    "commit": "ad2958df",
+    "sha256": "b7360ab7d9aefd14d5db927844e1d10918a2b4c66c18b5cd70e827a342c8e822",
+    "local": "provenance/tools__eval_answer_checker_evidence.py"
+  },
+  {
+    "source": "tools/eval_checker_fixed.py",
+    "commit": "ad2958df",
+    "sha256": "cbacf7f930997ec0a635291e2eceb1e7ee450db775c5cebdc128246c708c3cae",
+    "local": "provenance/tools__eval_checker_fixed.py"
+  },
+  {
+    "source": "tools/eval_risk_stages.py",
+    "commit": "ad2958df",
+    "sha256": "ae69dd18b30fed98e0fb14cc0807d7baacdd054af187c9800bcccb90dccb7752",
+    "local": "provenance/tools__eval_risk_stages.py"
+  },
+  {
+    "source": "Docs/Feedback/youngmin/FB-022-5_cases.json",
+    "commit": "ad2958df",
+    "sha256": "ad9611488c518f3c164fee4bb802899897ff8e29288c07a6292f23375d7dd26a",
+    "local": "provenance/Docs__Feedback__youngmin__FB-022-5_cases.json"
+  },
+  {
+    "source": "data/evaluation/answer_checker/2026-11-30_teacher_confirmed_only.json",
+    "commit": "ad2958df",
+    "sha256": "ceade271e39e67547d15db0a4df9d5e1dd5aa4f46f2b6ee6a09d08a206ded457",
+    "local": "provenance/data__evaluation__answer_checker__2026-11-30_teacher_confirmed_only.json"
+  }
+]

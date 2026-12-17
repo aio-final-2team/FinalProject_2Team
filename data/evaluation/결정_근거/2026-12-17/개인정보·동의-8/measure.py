@@ -1,3 +1,4 @@
+import os
 import json
 from dataclasses import replace
 from itertools import product
@@ -40,5 +41,5 @@ for limit, first, second in product([5, 10], [1, 4, 6, 9, 11], [1, 4, 6, 9, 11])
     rows.append(dict(limit_s=limit, token_s=first, profile_s=second, result=result))
 summary = {n: {r: sum(t["limit_s"] == n and t["result"] == r for t in rows)
                for r in ("complete","token","profile")} for n in (5,10)}
-Path(__file__).with_name("results.json").write_text(json.dumps(dict(summary=summary,rows=rows), indent=2)+"\n")
+(Path(os.environ.get("EVIDENCE_OUTPUT_DIR", Path(__file__).parent)) / "results.json").write_text(json.dumps(dict(summary=summary,rows=rows), indent=2)+"\n")
 print("[TEST]", summary)

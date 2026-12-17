@@ -1,4 +1,4 @@
-가상 지연 25쌍 중 두 요청을 마친 경우는 읽기 한도 5초에서 4건, 10초에서 16건이에요. [원본 결과](results.json)
+모의 응답이 읽기 한도를 넘기면 해당 단계가 중단되고, 토큰 요청이 끊기면 사용자 조회를 하지 않아요. 가상 지연 25쌍 중 두 요청을 마친 경우는 한도 5초에서 4건, 10초에서 16건이에요. [원본 결과](results.json)
 
 ```mermaid
 flowchart LR
@@ -13,6 +13,10 @@ flowchart LR
 | 10초 | 5 | 4 | 16/25 (64%) |
 
 **근거**  A `ad2958df` · A `apps/api/app/core/kakao.py:16-33,42-50` · [카카오 로그인](https://developers.kakao.com/docs/ko/kakaologin/rest-api) · [HTTPX 시간 제한](https://www.python-httpx.org/advanced/timeouts/) (2026-12-17 확인) · [원본 결과](results.json)
+
+[출처 확인 기록](sources-verification.json)은 공개 응답의 URL·확인 날짜·지문과 대조한 범위를 담아요. 확인 날짜는 2026-12-17이에요.
+
+2026-12-17 대조한 50개 행은 실행 시간을 제외한 반환·저장 결과가 원본과 같아요. [대조 기록](verification.json) · [대조 원본](verification-results.json) · [대조 코드](test_measure.py)
 
 <details>
 <summary>대조 조건과 한계</summary>

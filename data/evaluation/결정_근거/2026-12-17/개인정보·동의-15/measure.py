@@ -1,3 +1,4 @@
+import os
 import json
 from pathlib import Path
 from statistics import median
@@ -42,5 +43,5 @@ for group in ("parent","last","successor"):
 summary = {g:[sum(r["status"]=="done" for r in rows if r["group"]==g),
               median(r["elapsed_us"] for r in rows if r["group"]==g and r["entered"])]
            for g in ("parent","last","successor")}
-Path(__file__).with_name("results.json").write_text(json.dumps(dict(summary=summary,rows=rows),indent=2)+"\n")
+(Path(os.environ.get("EVIDENCE_OUTPUT_DIR", Path(__file__).parent)) / "results.json").write_text(json.dumps(dict(summary=summary,rows=rows),indent=2)+"\n")
 print("[TEST]",summary)

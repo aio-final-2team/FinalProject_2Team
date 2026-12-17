@@ -1,3 +1,4 @@
+import os
 import json
 from itertools import product
 from pathlib import Path
@@ -17,5 +18,5 @@ for first, second, moved in product(["yes","no",None], ["yes","no",None], [False
     assert data["attendees"]==expected and data["attendance_count"]==len(expected)
     rows.append(dict(first=first,second=second,moved=moved,names=data["attendees"],count=data["attendance_count"]))
 summary = {m:[sum(r["moved"]==m and r["count"]==i for r in rows) for i in (0,1,2)] for m in (False,True)}
-Path(__file__).with_name("results.json").write_text(json.dumps(dict(summary=summary,rows=rows), indent=2,ensure_ascii=False)+"\n")
+(Path(os.environ.get("EVIDENCE_OUTPUT_DIR", Path(__file__).parent)) / "results.json").write_text(json.dumps(dict(summary=summary,rows=rows), indent=2,ensure_ascii=False)+"\n")
 print("[TEST]", summary)
