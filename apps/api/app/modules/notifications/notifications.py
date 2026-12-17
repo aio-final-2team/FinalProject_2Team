@@ -155,12 +155,21 @@ def notify_event(connection, event, req, card):
                     "hold_resumed" if automatic else "new_card")
 
 
+# 예약 뒤에 담임이 바뀌어도 발송·목록·읽음에서 같은 반 범위를 확인한다.
+CALENDAR_ACCESS = """(n.dedupe_key NOT LIKE 'calendar:%' OR EXISTS (
+    SELECT 1 FROM users t LEFT JOIN classroom_staff s ON (s.org_id,s.user_id)=(t.org_id,t.id)
+      AND (s.valid_from IS NULL OR s.valid_from<=CURRENT_DATE) AND (s.valid_to IS NULL OR s.valid_to>=CURRENT_DATE)
+    WHERE (t.org_id,t.id)=(n.org_id,n.recipient_id) AND t.is_active AND t.role='teacher'
+      AND string_to_array(split_part(n.dedupe_key,':',2),',') && ARRAY['all',s.classroom_id::text]))"""
+
+
 def listing(user, page, size, sort):
     from app.core.db import transaction
     with transaction() as connection:
         # 발송·재시도 상태와 별개로 노출은 기존 계약의 deliver_after를 기준으로 해요.
-        rows = [dict(row) for row in connection.execute(text('''
-            SELECT * FROM notifications WHERE org_id=:org AND recipient_id=:user AND deliver_after<=now()
+        rows = [dict(row) for row in connection.execute(text(f'''
+            SELECT n.* FROM notifications n WHERE org_id=:org AND recipient_id=:user AND deliver_after<=now()
+              AND {CALENDAR_ACCESS}
             ORDER BY created_at,id
         '''), {'org': user.org_id, 'user': user.id}).mappings()]
         if sort.startswith('-'):
@@ -172,9 +181,10 @@ def read(user, notification_id):
     from app.core.db import transaction
     from app.core import scope
     with transaction() as connection:
-        row = connection.execute(text('''
-            UPDATE notifications SET read_at=coalesce(read_at,clock_timestamp())
-            WHERE id=:id AND org_id=:org AND recipient_id=:user AND deliver_after<=now() RETURNING *
+        row = connection.execute(text(f'''
+            UPDATE notifications n SET read_at=coalesce(read_at,clock_timestamp())
+            WHERE id=:id AND org_id=:org AND recipient_id=:user AND deliver_after<=now()
+              AND {CALENDAR_ACCESS} RETURNING *
         '''), {'id': notification_id, 'org': user.org_id, 'user': user.id}).mappings().one_or_none()
         if row is None:
             scope._checked(user, None, False, "notification", notification_id)
