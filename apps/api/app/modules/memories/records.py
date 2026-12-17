@@ -22,11 +22,12 @@ _search = ContextVar("memory_answer_search", default=None)
 _sources = ContextVar("memory_sources", default=None)
 
 
-def read_memories(rows, *, care=False, tone_count=None, child_id=None):
+def read_memories(rows, *, care=False, tone_count=None, child_id=None, query="", prompt_limits=False):
     rows = [dict(r) for r in rows]
     if care:
         from app.core.memory_rules import prioritized_child_notes
-        rows = prioritized_child_notes([(r['kind'],r['content'],r['category'],r['id']) for r in rows], include_ids=True)
+        rows = prioritized_child_notes([(r['kind'],r['content'],r['category'],r['id']) for r in rows],
+                                       include_ids=True, query=query, prompt_limits=prompt_limits)
     if (sources := _sources.get()) is not None:
         sources[str(child_id)] = tuple(r["id"] for r in rows)
     memory_usage(rows, tone_count)

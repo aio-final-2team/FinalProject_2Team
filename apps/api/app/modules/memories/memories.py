@@ -12,12 +12,13 @@ from app.core import scope
 from app.core.consents import memory_kinds
 from app.core.constants import (CONSENT_VERSION, REJECTION_RULE_TEXTS, REJECTION_RULE_THRESHOLD, REJECTION_RULE_WINDOW_DAYS,
                                 CARE_CANDIDATE_KEEP_DAYS, TONE_LIMIT, TONE_READ_LIMIT, ACTIVE_RULE_READ_LIMIT,
-                                CARE_CATEGORY_READ_LIMIT, CARE_GENERAL_READ_LIMIT, CARE_NOTE_CATEGORIES)
+                                MEMORY_REPLACEMENT_READ_LIMIT)
 from app.core.db import transaction
 from app.core.schedule import KST
 from app.core.errors import ApiError
 from app.core.memory_rules import (mask_child_names, validate_rule_json, tone_contents, parent_candidates, memory_page,
                                     fallback_parent_candidates, checked_rule)
+from app.core.memory_selection import related_first
 from agents.llm import OpenAIModel, feature
 from agents.guardrails.sensitive import mask_sensitive
 from app.modules.requests import events
@@ -118,12 +119,9 @@ def load_preferences(connection, org_id, owner_id):
     """), {"org": org_id, "owner": owner_id}).mappings())
 
 
-def load_child_notes(connection, org_id, child_id, reader_id, *, prompt_limits=False):
+def load_child_notes(connection, org_id, child_id, reader_id, *, prompt_limits=False, query=""):
     rows = connection.execute(text(f"""
-        WITH visible AS (
-        SELECT m.kind,m.content,m.structured->>'category' AS category,m.created_at,m.id,
-            row_number() OVER (PARTITION BY CASE WHEN m.structured->>'category'=ANY(CAST(:categories AS text[]))
-                THEN m.structured->>'category' ELSE '' END ORDER BY m.created_at DESC,m.id DESC) AS position
+        SELECT m.kind,m.content,m.structured->>'category' AS category,m.id
         FROM memories m JOIN children c ON (c.id,c.org_id)=(m.child_id,m.org_id)
         WHERE m.org_id=:org AND m.child_id=:child AND m.kind='care_note'
           AND m.confirm_status='confirmed' AND {CURRENT_MEMORY}
@@ -132,13 +130,9 @@ def load_child_notes(connection, org_id, child_id, reader_id, *, prompt_limits=F
               WHERE s.org_id=c.org_id AND s.classroom_id=c.classroom_id AND s.user_id=:reader
                 AND u.role='teacher' AND u.is_active AND (s.valid_from IS NULL OR s.valid_from<=:today)
                 AND (s.valid_to IS NULL OR s.valid_to>=:today)))
-        ) SELECT kind,content,category,id FROM visible
-        WHERE NOT :bounded OR position <= CASE WHEN category=ANY(CAST(:categories AS text[])) THEN :categorized ELSE :general END
-        ORDER BY created_at DESC,id DESC
-    """), {"org": org_id, "child": child_id, "reader": reader_id, "today": datetime.now(KST).date(),
-           "bounded": prompt_limits, "categories": list(CARE_NOTE_CATEGORIES),
-           "categorized": CARE_CATEGORY_READ_LIMIT, "general": CARE_GENERAL_READ_LIMIT})
-    return records.read_memories(rows.mappings(), care=True, child_id=child_id)
+        ORDER BY m.created_at DESC,m.id DESC
+    """), {"org": org_id, "child": child_id, "reader": reader_id, "today": datetime.now(KST).date()})
+    return records.read_memories(rows.mappings(), care=True, child_id=child_id, query=query, prompt_limits=prompt_limits)
 
 
 def _memory_kinds(connection, req):
@@ -148,15 +142,20 @@ def _memory_kinds(connection, req):
 
 
 def _existing(connection, req, names, kinds):
+    from app.modules.orchestration.store import started_design
+    query = req.get("body", "") if req.get("id") and started_design(connection, "request", req["id"]) == "a" else ""
+    query = mask_sensitive(mask_child_names(query, names))
     rows = connection.execute(text(f"""
         SELECT m.id,m.kind,m.content FROM memories m
         WHERE m.org_id=:org AND m.owner_id=:owner AND {CURRENT_MEMORY}
           AND EXISTS (SELECT 1 FROM child_guardians WHERE (org_id,child_id,user_id)=(:org,:child,:owner))
           AND ((m.kind='preference' AND m.child_id IS NULL AND m.confirm_status='confirmed')
             OR (:care AND m.kind='care_note' AND m.child_id=:child))
-        ORDER BY m.created_at DESC,m.id DESC LIMIT 10
-    """), {"org": req["org_id"], "owner": req["requester_id"], "child": req["child_id"], "care": "care_note" in kinds})
-    return [dict(id=mid, kind=kind, content=mask_sensitive(mask_child_names(content, names))) for mid, kind, content in rows]
+        ORDER BY m.created_at DESC,m.id DESC LIMIT :limit
+    """), {"org": req["org_id"], "owner": req["requester_id"], "child": req["child_id"], "care": "care_note" in kinds,
+           "limit": None if query.strip() else MEMORY_REPLACEMENT_READ_LIMIT})
+    visible = [dict(id=mid, kind=kind, content=mask_sensitive(mask_child_names(content, names))) for mid, kind, content in rows]
+    return related_first(visible, query, content=lambda row: row["content"])[:MEMORY_REPLACEMENT_READ_LIMIT]
 
 
 def _supersede(connection, old, new):
