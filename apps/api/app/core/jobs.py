@@ -4,6 +4,7 @@ import logging
 from time import time
 
 from app.core.config import settings
+from agents.tracing_privacy import PrivacyEvent
 
 log = logging.getLogger(__name__)
 API_MAINTENANCE_INTERVAL = 300
@@ -14,7 +15,8 @@ def isolated_step(name, run):
     try:
         return run()
     except Exception as error:
-        log.error("주기 점검 단계 실패 step=%s error_type=%s", name, type(error).__name__)
+        log.error("주기 점검 단계 실패 step=%s error_type=%s", name, type(error).__name__,
+                  extra={"privacy_event": PrivacyEvent._value2member_map_.get(name)})
         return None
 
 

@@ -8,6 +8,16 @@ from enum import Enum
 
 class PrivacyEvent(Enum):
     TRACING_DISABLED = "PII_TRACING_DISABLED"
+    EXPIRED_REQUESTS = "expired_requests"
+    MISSING_CARDS = "missing_cards"
+    UNREAD_CARE = "unread_care"
+    CLASS_PHOTOS = "class_photos"
+    CONSULTATION_DRAFTS = "consultation_drafts"
+    WITHDRAWN_CHILDREN = "withdrawn_children"
+    DAILY_NOTE_DRAFTS = "daily_note_drafts"
+    CARE_CANDIDATES = "care_candidates"
+    DIRECTOR_REPORT = "director_report"
+    AGENT_DISPATCH = "agent_dispatch"
 
 
 _warned = False

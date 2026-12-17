@@ -270,7 +270,7 @@ def restore(folder=DEFAULT_FOLDER):
     with _admin(url) as db:
         db.execute(sql.SQL("CREATE DATABASE {} TEMPLATE {}").format(ident, sql.Identifier(template_name(folder))))
         try:
-            engine = create_engine(url.set(database=name), connect_args={"options": "-c timezone=Asia/Seoul"})
+            engine = create_engine(url.set(database=name), hide_parameters=True, connect_args={"options": "-c timezone=Asia/Seoul"})
             try:
                 # 보관된 옛 템플릿도 복제본에서만 현재 저장 형식으로 올려요.
                 config = Config(str(API / "alembic.ini"))

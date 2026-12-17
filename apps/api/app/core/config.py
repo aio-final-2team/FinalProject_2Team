@@ -7,6 +7,7 @@ from dataclasses import dataclass, field
 from datetime import date, time
 
 from agents.tracing_privacy import protect_tracing
+from app.core.startup_errors import StartupConfigurationError
 
 _MOCK_JWT_SECRET = "local-dev-only-change-me-32-bytes-min"
 _EXAMPLE_JWT_SECRET = "replace-with-a-local-random-value"
@@ -68,53 +69,53 @@ def load_settings() -> Settings:
     protect_tracing()
     agent_design = os.getenv("AGENT_DESIGN", "legacy")
     if agent_design not in ("a", "legacy"):
-        raise ValueError("AGENT_DESIGN: a 또는 legacy 필요")
+        raise StartupConfigurationError("AGENT_DESIGN: a 또는 legacy 필요")
     optional_features = os.getenv("OPTIONAL_FEATURES", "true")
     if optional_features not in ("true", "false"):
-        raise ValueError("OPTIONAL_FEATURES: true 또는 false 필요")
+        raise StartupConfigurationError("OPTIONAL_FEATURES: true 또는 false 필요")
     sms_provider = os.getenv("SMS_PROVIDER", "mock")
     business_verifier = os.getenv("BUSINESS_VERIFIER", "mock")
     kakao_provider = os.getenv("KAKAO_PROVIDER", "mock")
     if sms_provider != "mock":
-        raise ValueError("SMS_PROVIDER: mock만 지원해요.")
+        raise StartupConfigurationError("SMS_PROVIDER: mock만 지원해요.")
     # mock 문자는 인증번호를 응답(dev_code)으로 돌려줘서, 열린 주소에선 남의 번호로도 가입돼요.
     # 배포 모드에선 막고, 가상 데이터만 쓰는 팀 서버만 ALLOW_MOCK_SMS=true로 허용해요(compose.server.yaml).
     if (os.getenv("APP_ENV", "development").lower() in ("production", "prod") and sms_provider == "mock"
             and os.getenv("ALLOW_MOCK_SMS", "") not in ("true", "1")):
-        raise ValueError("SMS_PROVIDER: 배포 모드에서 mock 문자는 쓸 수 없어요. 가상 데이터 서버만 ALLOW_MOCK_SMS=true로 허용해요.")
+        raise StartupConfigurationError("SMS_PROVIDER: 배포 모드에서 mock 문자는 쓸 수 없어요. 가상 데이터 서버만 ALLOW_MOCK_SMS=true로 허용해요.")
     if business_verifier not in ("mock", "nts"):
-        raise ValueError("BUSINESS_VERIFIER: mock 또는 nts 필요")
+        raise StartupConfigurationError("BUSINESS_VERIFIER: mock 또는 nts 필요")
     if kakao_provider not in ("mock", "kakao"):
-        raise ValueError("KAKAO_PROVIDER: mock 또는 kakao 필요")
+        raise StartupConfigurationError("KAKAO_PROVIDER: mock 또는 kakao 필요")
     nts_api_key = os.getenv("NTS_API_KEY", "")
     kakao_rest_api_key = os.getenv("KAKAO_REST_API_KEY", "")
     if business_verifier == "nts" and not nts_api_key:
-        raise ValueError("NTS_API_KEY: 국세청 확인에 쓸 키가 필요해요.")
+        raise StartupConfigurationError("NTS_API_KEY: 국세청 확인에 쓸 키가 필요해요.")
     if kakao_provider == "kakao" and not kakao_rest_api_key:
-        raise ValueError("KAKAO_REST_API_KEY: 카카오 로그인에 쓸 키가 필요해요.")
+        raise StartupConfigurationError("KAKAO_REST_API_KEY: 카카오 로그인에 쓸 키가 필요해요.")
     backend = os.getenv("DATA_BACKEND", "mock")
     if backend not in ("mock", "db"):
-        raise ValueError("DATA_BACKEND: mock 또는 db 필요")
+        raise StartupConfigurationError("DATA_BACKEND: mock 또는 db 필요")
     video_provider = os.getenv("VIDEO_PROVIDER", "mock")
     if video_provider not in ("mock", "jitsi"):
-        raise ValueError("VIDEO_PROVIDER: mock 또는 jitsi 필요")
+        raise StartupConfigurationError("VIDEO_PROVIDER: mock 또는 jitsi 필요")
     jitsi_url = os.getenv("JITSI_URL", "https://meet.jit.si").rstrip("/")
     jitsi_app_id, jitsi_app_secret = os.getenv("JITSI_APP_ID", ""), os.getenv("JITSI_APP_SECRET", "")
     if not jitsi_url.startswith("https://"):
-        raise ValueError("JITSI_URL: https 주소 필요")
+        raise StartupConfigurationError("JITSI_URL: https 주소 필요")
     if bool(jitsi_app_id) != bool(jitsi_app_secret) or (jitsi_app_secret and len(jitsi_app_secret.encode("utf-8")) < 32):
-        raise ValueError("JITSI_APP_ID·JITSI_APP_SECRET: 둘 다 비우거나, 둘 다 넣고 비밀값은 32바이트 이상")
+        raise StartupConfigurationError("JITSI_APP_ID·JITSI_APP_SECRET: 둘 다 비우거나, 둘 다 넣고 비밀값은 32바이트 이상")
     consultation_analyzer = os.getenv("CONSULTATION_ANALYZER", "stub")
     if consultation_analyzer not in ("stub", "openai"):
-        raise ValueError("CONSULTATION_ANALYZER: stub 또는 openai 필요")
+        raise StartupConfigurationError("CONSULTATION_ANALYZER: stub 또는 openai 필요")
     run_in = os.getenv("RUN_IN", "api")
     if run_in not in ("api", "worker"):
-        raise ValueError("RUN_IN: api 또는 worker 필요")
+        raise StartupConfigurationError("RUN_IN: api 또는 worker 필요")
     jwt_secret = os.getenv("JWT_SECRET", _MOCK_JWT_SECRET)
     if (backend == "db" or os.getenv("APP_ENV", "development").lower() in ("production", "prod")) and (
             jwt_secret in (_MOCK_JWT_SECRET, _EXAMPLE_JWT_SECRET)
                             or len(jwt_secret.encode("utf-8")) < 32):
-        raise ValueError("JWT_SECRET: DB·배포 모드에서는 예시·기본값이 아닌 32바이트 이상 키 필요")
+        raise StartupConfigurationError("JWT_SECRET: DB·배포 모드에서는 예시·기본값이 아닌 32바이트 이상 키 필요")
     if backend == "db":
         from app.core.field_crypto import keyring
         keyring()
@@ -123,19 +124,19 @@ def load_settings() -> Settings:
     origins = os.getenv("CORS_ORIGINS", "http://localhost:5173")
     hours = os.getenv("WORK_HOURS", "09:00-18:00").strip()
     if not re.fullmatch(r"\d{2}:\d{2}-\d{2}:\d{2}", hours):
-        raise ValueError("WORK_HOURS: HH:MM-HH:MM 필요")
+        raise StartupConfigurationError("WORK_HOURS: HH:MM-HH:MM 필요")
     work_hours = tuple(time.fromisoformat(t) for t in hours.split("-"))
     if work_hours[0] >= work_hours[1]:
-        raise ValueError("WORK_HOURS: 시작 < 끝 필요")
+        raise StartupConfigurationError("WORK_HOURS: 시작 < 끝 필요")
     categories = tuple(c.strip() for c in os.getenv("IMMEDIATE_RISK_CATEGORIES", "child_safety").split(","))
     if any(c not in ("child_safety", "staff_attack", "legal_external", "privacy_leak") for c in categories):
-        raise ValueError("IMMEDIATE_RISK_CATEGORIES: 긴급 위험 종류 필요")
+        raise StartupConfigurationError("IMMEDIATE_RISK_CATEGORIES: 긴급 위험 종류 필요")
     writer_timeout = float(os.getenv("DAILY_NOTE_WRITER_TIMEOUT", "300"))
     if not isfinite(writer_timeout) or writer_timeout <= 0:
-        raise ValueError("DAILY_NOTE_WRITER_TIMEOUT: 0보다 큰 초 필요")
+        raise StartupConfigurationError("DAILY_NOTE_WRITER_TIMEOUT: 0보다 큰 초 필요")
     refresh_days = int(os.getenv("JWT_REFRESH_TTL_DAYS", "30"))
     if refresh_days <= 0:
-        raise ValueError("JWT_REFRESH_TTL_DAYS: 0보다 큰 정수 필요")
+        raise StartupConfigurationError("JWT_REFRESH_TTL_DAYS: 0보다 큰 정수 필요")
     return Settings(
         jwt_secret=jwt_secret,
         jwt_access_ttl_hours=int(os.getenv("JWT_ACCESS_TTL_HOURS", "12")),

@@ -132,7 +132,7 @@ def main():
     args = parser.parse_args()
     if not args.db_url:
         parser.error("--db-url이나 DATABASE_URL이 필요해요.")
-    with create_engine(args.db_url).connect() as connection:
+    with create_engine(args.db_url, hide_parameters=True).connect() as connection:
         result = summarize(connection, datetime.combine(args.since, time.min, KST),
                            datetime.combine(args.until + timedelta(days=1), time.min, KST))
     rate, detection, duration = result["recovery_rate"], result["detection_ms"], result["duration_ms"]
