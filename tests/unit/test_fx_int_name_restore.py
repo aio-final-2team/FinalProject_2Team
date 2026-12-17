@@ -72,3 +72,17 @@ def test_restored_supervisor_harm_quote_is_checked_against_local_body():
     result = model.json("[TEST]", json.dumps(dict(request_type="inquiry", body="노을이 밀어 멍이 있어요.")))
     assert result["harm_quote"] == "노을이 밀어 멍이 있어요."
     assert result["risk_level"] == "urgent"
+
+
+def test_legacy_classification_protects_own_name_with_other_name_prefix(monkeypatch):
+    from app.modules.requests import supervisor
+
+    seen = []
+    body = "[TEST] 가온이가 가온에게 물었어요."
+    model = SimpleNamespace(json=lambda system, user: seen.append(json.loads(user)) or {})
+    monkeypatch.setenv("LLM_MODEL_SUPERVISOR", "[TEST]")
+    monkeypatch.setattr(supervisor, "OpenAIModel", lambda _: model)
+    monkeypatch.setattr(supervisor, "request_names", lambda _: ["가온"])
+    supervisor.classify_scoped(dict(type="inquiry", child_name="가온이"), body)
+    assert seen[0]["body"].startswith("[TEST] 가온이가 ")
+    assert "가온에게" not in seen[0]["body"]

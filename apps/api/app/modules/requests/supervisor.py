@@ -209,9 +209,12 @@ def request_model(model, req):
 
 
 def classify_scoped(req, body, classify_fn=None):
+    from app.modules.documents.answer import request_who
+
     classify_fn = classify_fn or classify_request
     # 호출부는 기존 started_design 검사로 legacy 사건만 이 입구에 전달한다.
-    model = RequestModel(OpenAIModel("SUPERVISOR"), request_names(req)) if os.getenv("LLM_MODEL_SUPERVISOR") else None
+    model = RequestModel(OpenAIModel("SUPERVISOR"), request_names(req),
+                         protected=(request_who(req)["child"],)) if os.getenv("LLM_MODEL_SUPERVISOR") else None
     return classify_fn(req["type"], body, model) if model else classify_fn(req["type"], body)
 
 
