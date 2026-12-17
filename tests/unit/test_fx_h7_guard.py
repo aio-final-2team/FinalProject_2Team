@@ -68,3 +68,15 @@ def test_no_model_uses_classification_without_parsing_reason(monkeypatch, kind):
     assert guard.compose(kind, enabled=False) == OUT_OF_SCOPE_MESSAGES[kind]
     writer.json.assert_not_called()
     checker.json.assert_not_called()
+
+
+def test_harmful_request_uses_fixed_message_without_models(monkeypatch):
+    guard, writer, checker = models(monkeypatch, REPLY, {"passed": True, "issues": []})
+    fixed = "[TEST] 해로운 요청에 대한 정해 둔 안내예요."
+    monkeypatch.setitem(OUT_OF_SCOPE_MESSAGES, "harmful_request", fixed)
+    factory = Mock(side_effect=guard.OpenAIModel)
+    monkeypatch.setattr(guard, "OpenAIModel", factory)
+    assert guard.compose("harmful_request") == fixed
+    factory.assert_not_called()
+    writer.json.assert_not_called()
+    checker.json.assert_not_called()
