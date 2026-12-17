@@ -1,5 +1,6 @@
 """TEST_DATABASE_URL을 준 전용 DB만 사용한다. up/down 시험은 스키마를 지운다."""
 
+import base64
 import os
 from pathlib import Path
 
@@ -10,6 +11,11 @@ from sqlalchemy.engine import make_url
 from app.core import db
 
 ROOT = Path(__file__).resolve().parents[1]
+
+# CI·로컬 시험 전용 고정 키. 운영이나 실제 데이터에 사용하지 않는다.
+os.environ.setdefault("PII_KEYS", "test:" + base64.b64encode(b"A" * 32).decode())
+os.environ.setdefault("PII_ACTIVE_KEY", "test")
+os.environ.setdefault("PII_INDEX_KEY", base64.b64encode(b"B" * 32).decode())
 
 
 @pytest.fixture(scope="session")
