@@ -17,7 +17,7 @@ from uuid import UUID, uuid4
 
 from sqlalchemy import text
 
-from agents.graphs.daily_note import common_lines
+from agents.graphs.daily_note import common_lines, mask_note_names
 from app.api.schemas.actions import NoteContent
 from app.api.schemas.views import OpenCheck
 from app.core import scope
@@ -122,11 +122,13 @@ def _payload(connection, entry):
         requests, menu = _legacy_materials(connection, entry, values)
     memos = {m["child_id"]: m["memo"] for m in entry["child_memos"]}
     memos = with_record_memos(connection, entry, memos)
+    # 작성 대상 밖의 아이도 메모에 등장한다. 이 명부는 로컬 가림·검사에만 쓴다.
+    names = connection.scalars(text("SELECT DISTINCT display_name FROM children WHERE org_id=:org"), values).all()
     payload = {"input_id": entry["id"], "note_date": entry["note_date"], "classroom": dict(classroom),
             "memories": load_tones(connection, entry["org_id"], entry["author_id"]),
             "activities": entry["activities"], "supplies": entry["supplies"],
             "activity_items": activity_evidence(entry.get("activity_items", [])),
-            "roster_names": [c["display_name"] for c in children],
+            "roster_names": names,
             "children": [{"child_id": c["id"], "display_name": c["display_name"],
                           "memo": memos.get(str(c["id"]), ""),
                           "care_notes": load_child_notes(connection, entry["org_id"], c["id"], entry["author_id"]),
@@ -288,7 +290,11 @@ def _write(payload, run_token, *, toolbox_for):
                                         checker=_CurrentRunModel(OpenAIModel("CHECKER"), payload["input_id"], run_token),
                                         toolbox_for=toolbox_for))
             else:
-                future.set_result(write(payload))
+                rows = write(payload)
+                if isinstance(rows, list):
+                    children = {UUID(c["child_id"]): c for c in payload["children"]}
+                    rows = [mask_note_names(row, payload, children[UUID(str(row["child_id"]))]) for row in rows]
+                future.set_result(rows)
         except BaseException as error:
             future.set_exception(error)
 
