@@ -6,7 +6,7 @@ from datetime import date, datetime, time
 from agents.compare import holds
 from agents.graphs.answer import child_about_question, related_questions
 from agents.graphs.role_policy import ROLE_TOOLS, _ARGUMENTS, check_tool
-from agents.graphs.role_tools import Toolbox, stopped
+from agents.graphs.role_tools import Toolbox, in_slot_window, slot_question, stopped
 from agents.graphs.work_types import ROUTES
 from agents.guardrails.sensitive import mask_nested
 from app.core.request_rules import RECLASSIFY_TYPES
@@ -62,11 +62,21 @@ def handoff_items(event, initial, body, latest, planner):
 def _preference(body, today):
     from app.core.schedule import KST
     from app.modules.consultations.slots import fallback_preference
-    from app.modules.documents.conflicts import _first_date
+    from app.modules.documents.conflicts import _ISO, _date_span, _infer_year
+    from app.modules.documents.public_sources import MONTH_DAY
 
     fields = fallback_preference(body, datetime.combine(today, time(), KST)) or {}
-    if day := _first_date(body, today, None):
-        fields["date_from"] = fields["date_to"] = day.isoformat()
+    if span := _date_span(body, today):
+        start, _, end = span.partition("~")
+        fields.update(date_from=start, date_to=end or start)
+    elif short := MONTH_DAY.search(body):
+        month, number = (int(v) for v in short.groups() if v)
+        if day := _infer_year(month, number, today):
+            fields["date_from"] = fields["date_to"] = day.isoformat()
+        else:
+            fields["invalid_date"] = True
+    elif _ISO.search(body):
+        fields["invalid_date"] = True
     if "after" in fields and fields["after"] >= "12:00":
         fields["part_of_day"] = "pm"
     elif "before" in fields and fields["before"] <= "12:00":
@@ -76,15 +86,24 @@ def _preference(body, today):
 
 def _slot_quotes(items, fragments, today):
     """상담 외의 배경 시각은 전체 항목의 인용과 실제 희망 조건을 확인한 경우만 제외한다."""
+    from app.modules.documents.conflicts import _FULL_KO, _ISO
+    from app.modules.documents.public_sources import MONTH_DAY
+
     quoted = {}
     for item, part in fragments.items():
         row = items[item.seq - 1] if item.seq <= len(items) else None
-        if not isinstance(row, dict) or row.get("work_type") != "consultation" or "slot_quote" not in row:
+        if (not isinstance(row, dict) or row.get("work_type") not in (item.work_type, "consultation")
+                or "slot_quote" not in row):
             return {}
         quote = row["slot_quote"]
         if quote is None:
             quoted[item] = {}
-        elif isinstance(quote, str) and quote.strip() and quote in part and (fields := _preference(quote, today)):
+        elif isinstance(quote, str) and quote.strip() and part.count(quote) == 1 and (fields := _preference(quote, today)):
+            # 연도나 월의 앞자리만 잘라 낸 인용으로 원문 날짜를 바꾸지 않는다.
+            start = part.index(quote)
+            if any(m.start() < edge < m.end() for pattern in (_FULL_KO, _ISO, MONTH_DAY)
+                   for m in pattern.finditer(part) for edge in (start, start + len(quote))):
+                return {}
             # 날짜만 인용해도 같은 항목의 서로 다른 희망 시각은 보존한다.
             quoted[item] = _preference(part, today) | fields
         else:
@@ -94,7 +113,7 @@ def _slot_quotes(items, fragments, today):
 
 def _compatible(first, second):
     combined = first | second
-    if any(combined[k] != v for k, v in first.items()):
+    if combined.get("invalid_date") or any(combined[k] != v for k, v in first.items()):
         return False
     if "after" in combined and "before" in combined and combined["after"] >= combined["before"]:
         return False
@@ -107,9 +126,10 @@ def _compatible(first, second):
 def consultation_items(initial, body, today, latest, proposals, *, merge):
     """분류 직후 한 상담의 연속된 요청·시간·대체 조건을 한 배정으로 저장한다."""
     fragments = {item: body[max(item.evidence_span[0], latest):item.evidence_span[1]]
-                 for item, fields in initial.items() if item.work_type == "consultation" and item.evidence_span
-                 and not fields.get("handoff") and not holds.classification(fields) and fields.get("intent") == "ask"}
-    if len(fragments) < 2:
+                 for item, fields in initial.items()
+                 if fields.get("handoff", item.work_type) == "consultation" and item.evidence_span
+                 and not holds.classification(fields) and fields.get("intent") == "ask"}
+    if not fragments:
         return initial, {}
     quotes = _slot_quotes(proposals, fragments, today)
     grouped, preferences, previous = {}, {}, None
@@ -126,6 +146,19 @@ def consultation_items(initial, body, today, latest, proposals, *, merge):
         grouped[item], preferences[item] = fields, current
         previous = item
     return grouped, preferences
+
+
+def _slot_args(pref, today, args):
+    """확인한 하루는 모델의 날짜보다 우선한다. 잘못된 날이면 다른 날을 묻는다."""
+    if pref.get("invalid_date"):
+        return None
+    day = pref.get("date_from")
+    if not day or day != pref.get("date_to"):
+        return args
+    requested = date.fromisoformat(day)
+    if not in_slot_window(today, requested) or (pref.get("weekdays") and requested.weekday() not in pref["weekdays"]):
+        return None
+    return {"date": day}
 
 
 def run_worker(ports, incident, assignments, inputs, model):
@@ -165,16 +198,20 @@ def run_worker(ports, incident, assignments, inputs, model):
                     if not isinstance(action, dict) or action.keys() - {"tool", "args"}:
                         raise ValueError("도구 호출 필요")
                     name, args = action.get("tool"), action.get("args", {})
-                if name == "consult_slots" and item in preferences:
-                    pref = preferences[item]
-                    if (model is None and len(preferences) > 1 and pref.get("date_from")
-                            and pref["date_from"] == pref.get("date_to")):
-                        args = {"date": pref["date_from"]}
+                if name == "consult_slots":
                     check_tool("schedule", job, name, args)
-                    slot_day = date.fromisoformat(args["date"]) if args.get("date") else incident.scope.today
-                    if any(_compatible(prev, pref) for prev in offered.get(slot_day, ())):
-                        covered = True
+                    today = incident.scope.today
+                    pref = preferences[item] if item in preferences else _preference(body, today)
+                    args = _slot_args(pref, today, args)
+                    if args is None:
+                        box.result = RoleResult(item, needs_info=(slot_question([]),))
                         break
+                    # H6 보류 항목은 앞선 일반 제안으로 대체하지 않는다.
+                    if item in preferences:
+                        slot_day = date.fromisoformat(args["date"]) if args.get("date") else today
+                        if any(_compatible(prev, pref) for prev in offered.get(slot_day, ())):
+                            covered = True
+                            break
                 # 작성기의 별도 실행 스레드도 이 호출의 문맥만 복사한다.
                 token = related_questions.set(related if name == "draft_answer" else ())
                 try:

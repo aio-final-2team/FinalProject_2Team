@@ -168,15 +168,16 @@ def dispatch(incident: Incident, ports: OwnerPorts, claim: Claim, *, lease_until
         whole["urgency"] = "urgent"
         pieces = [(kind, (0, len(body)), whole)]
     initial = {WorkItem(i, job, span): fields for i, (job, span, fields) in enumerate(pieces, 1)}
-    if planner and kind in ("consultation", "inquiry"):
-        latest = getattr(body, "latest_start", 0)
-        if not urgent and whole.get("intent") == "ask":
+    latest = getattr(body, "latest_start", 0)
+    if kind in ("consultation", "inquiry"):
+        if planner and not urgent and whole.get("intent") == "ask":
             initial = handoff_items(incident, initial, masked, latest, planner)
-        initial, preferences = consultation_items(initial, masked, incident.scope.today, latest,
-                                                  planner.items, merge=(workers or {}).get("schedule") is None)
+        initial, preferences = consultation_items(
+            initial, masked, incident.scope.today, latest, planner.items if planner else (),
+            merge=(workers or {}).get("schedule") is None)
         inputs = dict(inputs, slot_preferences=preferences)
     next_seq = len(pieces) + 1
-    bundles = list(_reply_groups(initial, getattr(body, "latest_start", 0)))
+    bundles = list(_reply_groups(initial, latest))
     paths = {item: {ROUTES[item.work_type]} for item in initial}
     pending = {claim: initial}
     claims, results, skipped = {}, {}, set()
@@ -221,8 +222,11 @@ def dispatch(incident: Incident, ports: OwnerPorts, claim: Claim, *, lease_until
                     if (stop and stop.skip_worker) or fields.get("intent") == "notice":
                         skipped.add(item)
                         continue
-                    text = masked[slice(*item.evidence_span)] if item.evidence_span else masked
-                    groups[ROUTES[item.work_type]].append((item, text, fields))
+                    start, end = item.evidence_span or (0, len(masked))
+                    # 위험 판정은 대화 전체를 보지만 희망 조건은 마지막 보호자 글에서만 읽는다.
+                    if item.work_type == "consultation":
+                        start = max(start, latest)
+                    groups[ROUTES[item.work_type]].append((item, masked[start:end], fields))
                 if bundles and claim in pending and conn is not None:
                     from app.core.memory_rules import mask_child_names
                     from app.modules.documents.ports import other_child_names
@@ -252,6 +256,8 @@ def dispatch(incident: Incident, ports: OwnerPorts, claim: Claim, *, lease_until
                             follow = WorkItem(next_seq, job, item.evidence_span)
                             if initial.get(item, {}).get("handoff") == job:
                                 inputs = dict(inputs, handoff_item=follow)
+                                if job == "consultation":
+                                    inputs["slot_preferences"] = {follow: inputs["slot_preferences"][item]}
                             next_seq += 1
                             paths[follow] = paths[item] | {ROUTES[job]}
                             pending[claims[item]][follow] = {"report": request}

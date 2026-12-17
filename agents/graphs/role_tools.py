@@ -52,7 +52,8 @@ consultation은 직접 만나거나 통화할 시간을 잡아 달라는 요청�
 inquiry는 상담 주제나 가능 시각과 별개로 지금 답을 요구한 질문이다. 인계할 문의도 care_sources에 포함한다.
 배경까지 한 업무뿐이면 그 글 전체를 인용한다. 독립된 질문은 items에서 나누고 인계 구절에 섞지 않는다.
 같은 상담의 신청·희망 시간·대체 시간 질문은 한 항목에 둔다. 독립 상담은 따로 둔다.
-각 consultation 항목의 slot_quote에는 해당 상담을 원하는 날짜·시간을 원문 그대로 인용한다.
+상담을 요청한 항목은 인계할 때도 slot_quote에 희망 날짜·시간을 연도까지 원문 그대로 인용한다.
+날짜를 변경하면 새로 원하는 날짜만 인용한다.
 귀가 시각 등 다른 업무의 시각은 제외하고, 상담 희망 시간 없이 배경만 있으면 null로 둔다.
 문의에서 기상청 단기예보가 필요하면 forecast를 쓴다. args는 {{"date":"YYYY-MM-DD"}}로 오늘부터 {FORECAST_DAYS}일 뒤까지다.
 자기 아이의 구체적인 경험을 물으면 자료 이름을 말하지 않아도 관찰·발송본 중 필요한 자료를 찾는다.
@@ -302,9 +303,14 @@ class Toolbox:
             if name == "care" and job in ("medication", "pickup"):
                 return _care_review(p, conn, event, item, data.get("care_gaps"))
             if name == "consult_slots":
-                if not 0 <= offset <= 14:
+                if not in_slot_window(s.today, day):
                     raise ValueError("상담 범위 밖")
-                self.candidates = p.schedule.consult_slots(*scope, day, event.source_id)[:3]
+                rows = p.schedule.consult_slots(*scope, day, event.source_id)
+                if args.get("date"):
+                    from app.core.schedule import KST
+
+                    rows = [r for r in rows if "start" not in r or r["start"].astimezone(KST).date() == day]
+                self.candidates = rows[:3]
                 if question := slot_question(self.candidates):
                     return RoleResult(item, needs_info=(question,))
                 return self.candidates
@@ -338,6 +344,10 @@ class Toolbox:
             if name == "consult_history":
                 return p.schedule.consult_history(*scope)
             raise PermissionError("지원하지 않는 도구")
+
+
+def in_slot_window(today, day):
+    return 0 <= (day - today).days <= 14
 
 
 def slot_question(candidates):
