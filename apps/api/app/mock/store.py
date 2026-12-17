@@ -438,12 +438,18 @@ def _run_mock_ai(req: Request, trace_id: str | None) -> None:
     req.assignee_id = teacher
     set_request_status(req, "assigned", action="assigned", actor_type="agent", agent_name="supervisor",
                        trace_id=trace_id)
-    notice = direct_notice_kind(req.type, req.body, fields)
     if req.started_design == "a":
+        from agents.compare.holds import classification
+        stop = classification(fields)
+        notice = fields["out_of_scope_kind"] if stop and stop.code == "H7" else None
         if notice:
+            from agents.guardrails.refusal import compose
             from app.mock.agent_reviews import report_scope
             report_scope(req, notice)
-            if req.type == "consultation":
+            # 검토가 보호자 글의 판을 가리키도록 보고를 먼저 등록한다. mock은 외부 모델을 쓰지 않는다.
+            _state.messages.append(Message(id=_state.next_int(), request_id=req.id, sender_type="agent",
+                                           sender_id=None, body=compose(notice, enabled=False)))
+            if req.type != "inquiry":
                 set_request_status(req, "escalated", action="assigned", actor_type="agent",
                                    agent_name="supervisor", trace_id=trace_id)
                 return
@@ -451,7 +457,7 @@ def _run_mock_ai(req: Request, trace_id: str | None) -> None:
             set_request_status(req, "awaiting_review", action="checked", actor_type="agent",
                                agent_name="supervisor", trace_id=trace_id)
             return
-    elif notice:
+    elif notice := direct_notice_kind(req.type, req.body, fields):
         _state.messages.append(Message(id=_state.next_int(), request_id=req.id, sender_type="agent",
                                        sender_id=None, body=OUT_OF_SCOPE_MESSAGES[notice]))
         if req.type == "inquiry":
