@@ -426,7 +426,6 @@ _RECHECK_SOURCES = ("photo", "daily_note")
 def _recheck(conn, row):
     from app.core import scope
     from app.modules.daily_notes import review, runner
-    from app.modules.photos import ports
 
     org, key = row["org_id"], row["id"]
     claim = store.claim(conn, org, key, datetime.now(KST) + INTERVAL)
@@ -457,8 +456,14 @@ def _recheck(conn, row):
             return
         event = Incident(org, row["incident_id"], "photo", UUID(row["source_id"]), row["input_version"],
                          None, target, row["trace_id"])
-        result = ports.review_photos(conn, org, event, item)
-        _save(replace(owner_ports(), transaction=lambda: nullcontext(conn)), event, claim, result, {})
+        owners = replace(owner_ports(), transaction=lambda: nullcontext(conn))
+        # 한 아이의 검토에 여러 사진을 선택했다면 대표 사진 외의 근거도 현재 권한으로 다시 읽는다.
+        ids = next((r["payload"].get("evidence_ids") for r in cards.reviews(conn, org, key)
+                    if r["kind"] == "needs_info" and r["purpose"] == "photo"), None)
+        if ids and ids != [row["source_id"]]:
+            owners.photos.photo_results(conn, org, target, tuple(map(UUID, ids)))
+        result = owners.photos.review_photos(conn, org, event, item)
+        _save(owners, event, claim, result, {})
         return
 
     # 반 전체의 현재 근거만 재검사한다. 초안 재생성과 보류 해제는 기존 교사 결정을 따른다.
