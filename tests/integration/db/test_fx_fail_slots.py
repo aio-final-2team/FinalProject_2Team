@@ -8,7 +8,7 @@ from sqlalchemy import text
 from app.mock import seed
 from app.modules.orchestration import entry
 from app.modules.requests import commands
-from tests.integration.db.test_a_reply import model, run
+from tests.integration.db.test_a_reply import model, run, run_all
 from tests.integration.db.test_a_sources import ORG, upload
 from tests.integration.db.test_consultations import future_day
 from tests.integration.db.test_fx_fail_replies import COLOR, FIRST, cite, links, request, split
@@ -68,7 +68,7 @@ def test_inquiry_and_consultation_followup_remain_independent(seeded_db, monkeyp
     upload(f"한뼘공방 {COLOR}")
     model(monkeypatch, lambda data: dict(text=COLOR, evidence=[cite(data, COLOR)]))
     parts = [dict(quote=q, work_type="consultation") for q in (first, second)]
-    run(seeded_db, rid, split(FIRST, *parts))
+    run_all(seeded_db, rid, split(FIRST, *parts))
     with seeded_db.connect() as conn:
         rows = links(conn, rid)
         assert [(row.kind, bool(row.card_id)) for row in rows] == [("reply_draft", True), ("consult_slots", False)]
