@@ -10,6 +10,7 @@ from uuid import uuid4
 import anyio
 from fastapi import BackgroundTasks
 import pytest
+import yaml
 
 from app import worker
 from app.core import config, jobs
@@ -119,8 +120,11 @@ def test_worker_compose_shares_api_configuration_and_initializes_database_once()
                             env={**os.environ, "DATA_BACKEND": "db", "RUN_IN": "worker"}, check=True)
     services = json.loads(result.stdout)["services"]
     assert set(services) == {"api", "db", "web", "redis", "worker", "beat"}
+    assert services["worker"]["environment"] == services["api"]["environment"]
+    beat_keys = yaml.safe_load((ROOT / "compose.yaml").read_text())["services"]["beat"]["environment"].keys()
+    assert services["beat"]["environment"] == {
+        key: "beat" if key == "PROCESS_ROLE" else services["api"]["environment"][key] for key in beat_keys}
     for name in ("worker", "beat"):
-        assert services[name]["environment"] == services["api"]["environment"]
         assert services[name]["entrypoint"] == ["celery"]
         assert services[name]["depends_on"]["api"]["condition"] == "service_healthy"
         assert services[name]["depends_on"]["redis"]["condition"] == "service_healthy"

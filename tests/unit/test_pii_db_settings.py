@@ -7,6 +7,7 @@ import subprocess
 import sys
 
 import pytest
+import yaml
 
 from app.core import db
 
@@ -80,16 +81,24 @@ echo server >> "$CALL_LOG"
     assert calls[-1] == "server"
 
 
-def test_beat_import_needs_no_database_jwt_or_pii_credentials():
-    env = {key: value for key, value in os.environ.items()
-           if not key.startswith(("DB_", "PII_", "JWT_", "LANGSMITH_")) and key != "DATABASE_URL"}
-    env.update(PROCESS_ROLE="beat", APP_ENV="production", DATA_BACKEND="db", RUN_IN="worker",
-               PYTHONPATH=str(ROOT / "apps/api"))
-    result = subprocess.run([sys.executable, "-c", "from app import worker; "
+def test_beat_import_and_schedule_load_with_only_compose_environment():
+    result = subprocess.run(["docker", "compose", "--env-file", "/dev/null", "--profile", "worker",
+                             "config", "--format", "json"], cwd=ROOT,
+        env={**os.environ, "DATA_BACKEND": "db", "RUN_IN": "worker",
+             "CELERY_BROKER_URL": "redis://broker.invalid:6379/0"},
+        check=True, capture_output=True, text=True)
+    env = json.loads(result.stdout)["services"]["beat"]["environment"]
+    env["PYTHONPATH"] = str(ROOT / "apps/api")
+    result = subprocess.run([sys.executable, "-c", "from app import worker; from celery.beat import Scheduler; "
         "assert not worker.enabled(); assert worker.bus_auto_end() == 0; "
-        "assert 'app.core.db' not in __import__('sys').modules; print('[TEST] beat=PASS')"],
-        cwd=ROOT, env=env, check=True, capture_output=True, text=True)
-    assert "beat=PASS" in result.stdout
+        "scheduler = Scheduler(worker.celery_app, lazy=True); scheduler.setup_schedule(); "
+        "assert {entry.task for entry in scheduler.schedule.values()} == {"
+        "'yuchion.sweep', 'yuchion.deliver_notifications', 'yuchion.consultation_reminders', "
+        "'yuchion.expire_requests', 'yuchion.bus_auto_end'}; "
+        "assert not {'app.core.db', 'app.core.config', 'app.core.field_crypto'} & __import__('sys').modules.keys(); "
+        "print('[TEST] beat=PASS scheduled_tasks=5')"],
+        cwd=ROOT, env=env, check=True, capture_output=True, text=True, timeout=30)
+    assert "beat=PASS scheduled_tasks=5" in result.stdout
 
 
 def test_compose_separates_api_bootstrap_worker_and_beat_credentials():
@@ -104,7 +113,8 @@ def test_compose_separates_api_bootstrap_worker_and_beat_credentials():
     assert worker["DB_APP_URL"] == "app" and worker["DB_BUS_URL"] == "bus"
     # 공용 앵커는 팀 소유라 API·worker가 그대로 공유하고 beat만 분리한다.
     assert worker["DB_MIGRATION_URL"] == "migration"
-    assert set(beat) == {"PROCESS_ROLE", "DATA_BACKEND", "RUN_IN", "CELERY_BROKER_URL"}
+    beat_keys = yaml.safe_load((ROOT / "compose.yaml").read_text())["services"]["beat"]["environment"].keys()
+    assert set(beat) == set(beat_keys)
 
 
 def test_worker_drops_bootstrap_credentials_on_initialization(monkeypatch):
