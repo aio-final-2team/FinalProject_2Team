@@ -17,7 +17,6 @@ from uuid import UUID, uuid4
 
 from sqlalchemy import text
 
-from agents.graphs.daily_note import mask_note_names
 from app.api.schemas.actions import NoteContent
 from app.api.schemas.views import OpenCheck
 from app.core import scope
@@ -288,11 +287,7 @@ def _write(payload, run_token, *, toolbox_for):
                                         checker=_CurrentRunModel(OpenAIModel("CHECKER"), payload["input_id"], run_token),
                                         toolbox_for=toolbox_for))
             else:
-                rows = write(payload)
-                if isinstance(rows, list):
-                    children = {UUID(c["child_id"]): c for c in payload["children"]}
-                    rows = [mask_note_names(row, payload, children[UUID(str(row["child_id"]))]) for row in rows]
-                future.set_result(rows)
+                future.set_result(write(payload))
         except BaseException as error:
             future.set_exception(error)
 

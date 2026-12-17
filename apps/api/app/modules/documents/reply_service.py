@@ -62,8 +62,9 @@ def legacy_answer(req, forecast=None):
         return local
 
     names = supervisor.request_names(req)
+    who = answer.request_who(req)
     def factory(role):
-        return supervisor.RequestModel(writing.OpenAIModel(role), names)
+        return supervisor.RequestModel(writing.OpenAIModel(role), names, protected=(who.get("child"),))
     # 비교판 tools._bind와 같은 명시적 의존성 주입이다. 공유 모듈의 전역은 바꾸지 않는다.
     draft = feature("문의 답변 초안")(bind(unwrap(writing.draft_answer), OpenAIModel=factory))
     scoped = bind(answer.answer_for_request, writing=SimpleNamespace(
@@ -206,15 +207,17 @@ def draft_answer(incident: Incident, item: WorkItem, sources: list[dict]) -> Rol
                 raise ValueError("질문 범위가 달라요")
             body = body[slice(*item.evidence_span)]
         names = ports.other_child_names(conn, req)
-        body = supervisor.mask_request_names(body, names)
         req.update(body=body, type=job)
-        candidates = _candidates(conn, scope, req, sources)
+        candidates = _candidates(conn, scope, dict(req, body=supervisor.mask_request_names(body, names)), sources)
 
     from agents.guardrails.sensitive import mask_nested
 
-    result = writing.write_answer(body, mask_nested(candidates), _Model("DOCUMENT"), _Model("CHECKER"),
-                                  **supervisor.mask_request_names(answer.references(req), names), today=answer.asked_on(req),
-                                  who=answer.request_who(req), reply_card=True)
+    who = answer.request_who(req)
+    def model(role):
+        return supervisor.RequestModel(_Model(role), names, protected=(who.get("child"),))
+
+    result = writing.write_answer(body, mask_nested(candidates), model("DOCUMENT"), model("CHECKER"),
+                                  **answer.references(req), today=answer.asked_on(req), who=who, reply_card=True)
     with transaction() as conn:
         current = requests.get_request(conn, scope.org_id, req["id"], lock=True)
         if (not current_input(conn, current, incident.input_version) or current["intent"] == "notice"

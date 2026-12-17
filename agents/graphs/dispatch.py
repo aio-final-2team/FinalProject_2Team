@@ -16,7 +16,7 @@ from agents.guardrails.sensitive import mask_nested, mask_sensitive
 from agents.llm import ModelError, keep_trace
 from app.core.request_rules import RECLASSIFY_TYPES, RISK_TYPES
 from app.modules.orchestration.interfaces import CardDraft, Claim, Incident, OwnerPorts, Report, RoleResult, WorkItem
-from app.modules.requests.supervisor import classify_items, mask_request_names, record_classification, safe_body
+from app.modules.requests.supervisor import classify_items, record_classification, safe_body
 
 
 def _assign(model, instruction, allowed):
@@ -234,7 +234,7 @@ def dispatch(incident: Incident, ports: OwnerPorts, claim: Claim, *, lease_until
                     names = other_child_names(conn, dict(org_id=org, child_id=incident.scope.child_id))
                     related = {}
                     for group in bundles:
-                        texts = {i: mask_request_names(masked[slice(*i.evidence_span)], names) for i in group if i in claims}
+                        texts = {i: masked[slice(*i.evidence_span)] for i in group if i in claims}
                         for item in texts:
                             related[item] = tuple(t for i, t in texts.items() if i != item)
                     inputs = dict(inputs, related=related, model_names=names)
