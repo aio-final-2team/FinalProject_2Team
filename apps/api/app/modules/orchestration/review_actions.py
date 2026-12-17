@@ -53,9 +53,11 @@ def actions(user, row):
     if row["dispatch_status"] == "open":
         return []
     if row["status"] == "unassigned":
-        return ["recheck"] if user.role == "director" else []
+        return ["recheck"] if user.role == "director" and row["source_kind"] != "staff_instruction" else []
     if row["assignee_id"] and row["assignee_id"] != user.id:
         return []
+    if row["source_kind"] in ("daily_note_revision", "staff_instruction"):
+        return [] if row["confirmed"] else ["confirm"]
     result = ["recheck"] if row["confirmed"] else ["confirm", "recheck"]
     if (user.role == "teacher" and not row["holds"] and not row["card_id"] and not row["followup_request_id"]
             and row["kind"] != "director_report" and commands.followup_allowed(row["request_type"], row["work_type"])):
