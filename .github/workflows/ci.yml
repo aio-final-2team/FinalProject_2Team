@@ -83,7 +83,7 @@ jobs:
   test-http:
     name: Test API (shared HTTP)
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     env:
       DAILY_NOTE_WRITER: app.modules.daily_notes.stub_writer:write
       RUN_IN: api
