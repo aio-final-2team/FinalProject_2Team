@@ -112,7 +112,7 @@ def _candidates(conn, scope, req, sources):
 
     # 검색·달력 조각의 실제 종류와 본문은 등록된 자료에서만 가져온다.
     scores = {}
-    public = ("law",) if job == "complaint" else ("public_data",)
+    public = ("law",) if job == "complaint" else ("law", "public_data")
     for source in sources:
         ref = source.get("chunk_id", source.get("id"))
         if source.get("doc_type") in public:
