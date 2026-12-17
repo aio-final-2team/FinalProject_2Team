@@ -95,7 +95,7 @@ def test_failure_has_specific_code(seeded_db):
     memories.memory_failed(None, 'extract_parent', req)
     with seeded_db.connect() as c:
         detail = c.scalar(text("SELECT detail FROM events WHERE action='tool_failed'"))
-    assert detail['code'] == 'MEMORY_EXTRACTION_FAILED'
+    assert detail['code'] == 'SAVE_FAILED' and detail['failure_kind'] == 'MEMORY_EXTRACTION_FAILED'
     assert PRIVATE not in json.dumps(detail)
 
 
