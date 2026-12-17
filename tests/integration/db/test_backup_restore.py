@@ -48,7 +48,10 @@ def state(engine, post_id, memory_id, extra=None):
             "noeul_guardians": connection.scalar(text("SELECT count(*) FROM child_guardians WHERE child_id=:id"),
                                                  {"id": NOEUL}),
             "noeul_photo": connection.scalar(text("SELECT count(*) FROM feed_photos WHERE id=:id"), {"id": NOEUL_PHOTO}),
-            "events": connection.scalar(text("SELECT count(*) FROM events")),
+            # 복원 뒤 다시 넣는 건 글·사진 이력(FEED_ACTIONS)뿐이다. 백업 뒤 요청이 남긴 서비스 기록(기억 삭제·알림 미룸 등)은
+            # 덤프에 없으니 되살리지 않으므로, 같아야 하는 이력만 센다.
+            "events": connection.scalar(text("SELECT count(*) FROM events WHERE action = ANY(:actions)"),
+                                        {"actions": list(after_restore.FEED_ACTIONS)}),
         }
 
 
