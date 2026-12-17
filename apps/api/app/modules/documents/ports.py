@@ -55,6 +55,13 @@ def calendar(conn: Connection, org_id: UUID, scope: Scope, work_type: WorkType, 
             for row in _chunks(conn, org_id, scope, types) if all(w in row["content"] for w in words)]
 
 
+def calendar_items(user, start: date, end: date) -> list[dict]:
+    """모임 후보에서 제외할 일정은 사용자 달력과 같은 범위로 읽는다."""
+    from app.modules.documents.calendar import listing
+
+    return listing(user, start, end)["items"]
+
+
 def forecast(scope: Scope, day: date) -> dict | None:
     if not 0 <= (day - scope.today).days <= public_sources.FORECAST_DAYS:
         raise ValueError("예보 범위 밖")

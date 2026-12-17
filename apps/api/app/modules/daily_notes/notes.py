@@ -22,7 +22,7 @@ from app.core.note_activities import cover_photo_ids, validate_covers
 from app.core.schedule import KST, deliver_after, due_at
 from app.modules.daily_notes import review
 from app.modules.documents import ports as documents_port
-from app.modules.photos import class_photos, ports as photos_port
+from app.modules.photos import ports as photos_port
 from app.modules.daily_notes.events import edited_child_ids, record, run_state
 from app.modules.daily_notes.runner import care_requests, requeued
 from app.modules.requests import ports as requests_port
@@ -45,10 +45,7 @@ def suggest_activities(user, classroom_id, body):
         note_activities.suggest_access(user.role, homeroom, virtual)
         require_complete(user)
         target = review.user_scope(connection, user, classroom_id)
-        rows = photos_port.photo_results(connection, user.org_id, target, tuple(body.photo_ids))
-        by_id = {r["id"]: class_photos.checked(connection, user, r["id"]) for r in rows
-                 if config.settings.agent_design == "legacy" or (r["ai_allowed"] and not r["consent_missing"])}
-        photos = [by_id[key] for key in body.photo_ids if key in by_id]
+        photos = photos_port.activity_photos(connection, user, target, body.photo_ids)
         note_activities.validate_suggest_photos(body, photos, user.org_id, classroom_id)
         records = list(connection.scalars(text("""SELECT body FROM daily_records
             WHERE org_id=:org AND classroom_id=:class AND note_date=:day AND deleted_at IS NULL
