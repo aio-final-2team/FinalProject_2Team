@@ -131,7 +131,7 @@ def test_related_questions_are_masked_at_actual_answer_model_boundary(seeded_db,
         result = reply.draft_answer(event, WorkItem(1, "inquiry"), sources)
     finally:
         writing.related_questions.reset(token)
-    assert len(seen) == 2 and all(data["related_questions"][0].count("⟪아이:") == 2 for data in seen)
+    assert len(seen) == 2 and all(data["related_questions"][0].count("⟪아이") == 2 for data in seen)
     assert result.cards[0].payload["text"] == related
     assert result.cards[0].payload["check_result"]["passed"]
     assert all(marker not in str(result.cards[0].payload) for marker in ("⟪", "⟫", "○○"))
