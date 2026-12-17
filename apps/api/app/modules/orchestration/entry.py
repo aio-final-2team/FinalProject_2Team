@@ -2,7 +2,7 @@
 
 import logging
 import os
-from concurrent.futures import wait
+from concurrent.futures import Future, wait
 from contextlib import contextmanager, nullcontext
 from dataclasses import replace
 from datetime import date, datetime, timedelta
@@ -243,6 +243,8 @@ class _Run:
         self.event, self.root, self.body, self.inputs = event, root, body, inputs
         self.claims, self.timeouts, self.plan = {}, set(), {}
         self.notices = {}
+        self.late_targets = {}
+        self.finished = Future()
         self.reply_deadline = None
         self.save_by = monotonic() + INTERVAL.total_seconds() - 5
         owners = owner_ports()
@@ -265,7 +267,35 @@ class _Run:
             if future.done():
                 return future.result()
             self.timeouts.add(item)
+            # 인계 저장이 먼저 커밋돼야 이미 끝난 future의 콜백도 같은 빈 카드를 찾는다.
+            self.finished.add_done_callback(lambda _: self.watch_late(item, future))
             return _manual(item, runner.HANDOFF_FACTS["ai_timeout"])
+
+    def remember_late(self, conn, claim, item):
+        if self.event.source_kind != "request" or item.work_type != self.event.request_type:
+            return
+        linked = [r for r in cards.reviews(conn, self.event.org_id, claim.dispatch_id)
+                  if r["kind"] == "reply_draft" and r["card_id"]]
+        if len(linked) == 1:
+            self.late_targets[item] = (claim, linked[0]["card_id"])
+
+    def watch_late(self, item, future):
+        # 인계 트랜잭션에서 고정한 카드만 받는다. 커밋 직후 반려도 새 카드를 채우지 않는다.
+        if target := self.late_targets.get(item):
+            future.add_done_callback(lambda f: self.fill_late(item, *target, f))
+
+    def fill_late(self, item, claim, target, future):
+        try:
+            result = future.result()
+            if result.item != item:
+                raise ValueError("늦은 답변 항목이 달라요")
+            if not result.cards:
+                return
+            with transaction() as conn:
+                for draft in result.cards:
+                    self.reply.fill_late_draft(conn, self.event, claim, target, 1, draft)
+        except Exception as exc:
+            log.warning("A 늦은 초안 저장 생략 error_type=%s", type(exc).__name__)
 
     def json(self, system, user):
         if self.event.request_type in supervisor.RISK_TYPES and not self.plan:
@@ -300,6 +330,8 @@ class _Run:
                 return
             if done := getattr(conn, "_completed_item", None):
                 _advance(conn, *done)
+                if done[2].item in self.timeouts:
+                    self.remember_late(conn, done[1], done[2].item)
 
     def classify(self, conn, org, rid, fields):
         if not _request(conn, self.event, lock=True)[0]:
@@ -421,6 +453,8 @@ class _Run:
                     record(conn, req or {"org_id": org, "id": None}, "checked", handoff_reason=reason, dispatch_id=str(key))
                 owners = replace(self.ports, transaction=lambda: nullcontext(conn), store=_Ports(store, complete=finish))
                 _save(owners, event, claim, result, {})
+                if reason == "ai_timeout":
+                    self.remember_late(conn, claim, item)
                 if req:
                     _advance(conn, req, claim, result)
 
@@ -560,6 +594,7 @@ def run_dispatch(dispatch_id, *, handoff=False, expected_attempt=None):
                     store.complete(conn, org, claim, RoleResult(_item(row), reports=(Report("행사 원문 확인 필요"),)))
                 return
     token = active_trace_id.set(event.trace_id)
+    run = None
     try:
         run = _Run(event, claim, body, inputs)
         if handoff:
@@ -576,6 +611,8 @@ def run_dispatch(dispatch_id, *, handoff=False, expected_attempt=None):
             log.warning("A 배정 실행 실패 id=%s error_type=%s", dispatch_id, type(exc).__name__)
             run.handoff("ai_failed")
     finally:
+        if run:
+            run.finished.set_result(None)
         active_trace_id.reset(token)
 
 
