@@ -12,6 +12,7 @@ from app.core.db import transaction
 from app.core.errors import ApiError
 from app.core.consents import require_complete
 from app.core.jobs import dispatch
+from app.modules.cards import commands as card_commands
 from app.modules.consultations import commands as schedule
 from app.modules.requests import care, commands, ports
 from app.modules.requests.commands import set_status
@@ -69,11 +70,8 @@ def _expire(connection, req):
                                {"id": req["id"]}).mappings().all()
     for row in cards:
         card = dict(row)
-        if card["status"] == "on_hold" and connection.scalar(text("SELECT :until<=CURRENT_DATE"), {"until": card["hold_until"]}):
-            card = dict(connection.execute(text("""
-                UPDATE cards SET status='pending',hold_until=NULL,version=version+1,updated_at=clock_timestamp()
-                WHERE id=:id RETURNING *
-            """), {"id": card["id"]}).mappings().one())
+        if card["status"] == "on_hold" and (resumed := card_commands.resume_expired_hold(connection, card)):
+            card = resumed
             if card["kind"] == "director_report" and req["type"] == "consultation":
                 record(connection, req, "resumed", card=card, automatic=True)
             else:

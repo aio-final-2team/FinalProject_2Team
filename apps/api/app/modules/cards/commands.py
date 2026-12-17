@@ -192,6 +192,16 @@ def _replace(conn, org_id, card_id, expected, changes, *, scope=None):
         record(conn, req, "drafted", card=card, actor_type="agent", agent_name="supervisor", card_version=updated)
 
 
+def resume_expired_hold(conn, card):
+    """접수와 카드를 잠근 뒤 기한이 지난 보류만 한 번 해제한다."""
+    row = conn.execute(text("""
+        UPDATE cards SET status='pending',hold_until=NULL,version=version+1,updated_at=clock_timestamp()
+        WHERE org_id=:org_id AND id=:id AND status='on_hold' AND hold_until<=CURRENT_DATE
+        RETURNING *
+    """), card).mappings().one_or_none()
+    return dict(row) if row else None
+
+
 def append_legacy_law(conn, card, evidence):
     """기존 인용 순서와 편집판을 유지하고 새 조문만 뒤에 붙인다."""
     conn.execute(text("""
