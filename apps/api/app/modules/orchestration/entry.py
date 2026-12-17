@@ -470,22 +470,50 @@ def _recheck(conn, row):
     store.complete(conn, org, claim, result)
 
 
-def run_dispatch(dispatch_id, *, handoff=False):
+def _lock_attempt(conn, row):
+    # 접수 잠금 뒤 같은 시도를 잠가야 store.claim까지 새 재점검이 끼어들지 않는다.
+    return conn.scalar(text("""
+        SELECT 1 FROM agent_dispatch WHERE org_id=:org_id AND id=:id AND attempt=:attempt
+          AND status='open' AND lease_until IS NULL FOR UPDATE SKIP LOCKED
+    """), row)
+
+
+def _first_requeue_attempt(conn, row):
+    # 번호 없는 큐 ID는 첫 재전달에만 쓴다. 순회 이력이 없는 직접 실행이면 None이다.
+    return conn.scalar(text("""
+        SELECT coalesce(detail->>'attempt','0')::integer FROM events
+        WHERE org_id=:org AND action='agent_requeued' AND detail->>'dispatch_id'=:key
+        ORDER BY id LIMIT 1
+    """), dict(org=row["org_id"], key=str(row["id"])))
+
+
+def run_dispatch(dispatch_id, *, handoff=False, expected_attempt=None):
     from app.modules.requests import runner
 
+    if expected_attempt is None and isinstance(dispatch_id, str) and ":" in dispatch_id:
+        dispatch_id, number = dispatch_id.split(":", 1)
+        expected_attempt = int(number)
     with transaction() as conn:
         row = conn.execute(text("SELECT * FROM agent_dispatch WHERE id=:id AND status='open'"),
                            dict(id=dispatch_id)).mappings().one_or_none()
         if not row or row["lease_until"]:
             return
+        if expected_attempt is None and row["attempt"] > 1:
+            expected_attempt = _first_requeue_attempt(conn, row)
+        if expected_attempt is not None and row["attempt"] != expected_attempt:
+            return
         if row["source_kind"] in _RECHECK_SOURCES and row["seq"] is not None and row["attempt"] > 1:
-            return _recheck(conn, row)
+            if _lock_attempt(conn, row):
+                return _recheck(conn, row)
+            return
         if row["source_kind"] not in SOURCES:
             return
         event = _incident(conn, row)
         org, inputs, body = event.org_id, {}, ""
         if event.request_type:
             req, body = _request(conn, event, lock=True)
+        if not _lock_attempt(conn, row):
+            return
         claim = store.claim(conn, org, row["id"], datetime.now(KST) + INTERVAL)
         if not claim:
             return
@@ -542,12 +570,12 @@ def run_source(kind, source_id):
     with transaction() as conn:
         if store.started_design(conn, kind, source_id) == "legacy":
             return False
-        keys = conn.scalars(text("""
-            SELECT id FROM agent_dispatch WHERE source_kind=:kind AND source_id=:id
+        keys = conn.execute(text("""
+            SELECT id,attempt FROM agent_dispatch WHERE source_kind=:kind AND source_id=:id
               AND status='open' AND lease_until IS NULL ORDER BY input_version,seq
         """), dict(kind=kind, id=str(source_id))).all()
-    for key in keys:
-        run_dispatch(key)
+    for key, attempt in keys:
+        run_dispatch(key, expected_attempt=attempt)
     return True
 
 
@@ -616,21 +644,23 @@ def sweep(now, mode):
             ORDER BY id FOR UPDATE SKIP LOCKED
         """), args).mappings():
             key, org = row["id"], row["org_id"]
-            last = conn.scalar(text("""
-                SELECT max((detail->>'requeued_at')::timestamptz) FROM events
+            last, requeued_before = conn.execute(text("""
+                SELECT max((detail->>'requeued_at')::timestamptz)
+                           FILTER (WHERE coalesce(detail->>'attempt','0')=:attempt), count(*) > 0
+                FROM events
                 WHERE org_id=:org AND action='agent_requeued' AND detail->>'dispatch_id'=:key
-                  AND coalesce(detail->>'attempt','0')=:attempt
-            """), dict(org=org, key=str(key), attempt=str(row["attempt"])))
+            """), dict(org=org, key=str(key), attempt=str(row["attempt"]))).one()
             if last and last > args["before"]:
                 continue
             if not last:
                 rid = row["source_id"] if row["source_kind"] == "request" else None
                 record(conn, {"org_id": org, "id": rid}, "agent_requeued", dispatch_id=str(key),
                        trace_id=row["trace_id"], attempt=row["attempt"], requeued_at=now.isoformat())
-            pending.append((key, bool(last)))
-    for key, exhausted in pending:
+            pending.append((key, row["attempt"], bool(last), requeued_before))
+    for key, attempt, exhausted, requeued_before in pending:
         if mode == "worker" and not exhausted:
-            publish("agent_dispatch", key)
+            # 같은 배정의 다음 재전달부터는 이전 큐 작업과 구별되는 ID를 쓴다.
+            publish("agent_dispatch", f"{key}:{attempt}" if requeued_before else key)
         else:
-            isolated_step("agent_dispatch", lambda: run_dispatch(key, handoff=exhausted))
+            isolated_step("agent_dispatch", lambda: run_dispatch(key, handoff=exhausted, expected_attempt=attempt))
     return len(pending)
