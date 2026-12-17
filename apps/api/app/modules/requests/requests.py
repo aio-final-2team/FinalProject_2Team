@@ -57,6 +57,37 @@ def _expire_due(connection, org_id, request_ids):
     """), {"org": org_id, "ids": [str(i) for i in request_ids]}))
 
 
+def _expire_superseded_reply(connection, req, card):
+    """보류 기한은 지키되, 새 보호자 글로 대체된 회신과 검토는 다시 열지 않는다."""
+    from app.modules.cards.cards import touch
+    from app.modules.orchestration import store
+
+    if store.started_design(connection, "request", req["id"]) != "a":
+        return False
+    first, latest = connection.execute(text("""
+        SELECT min(id),max(id) FROM request_messages
+        WHERE org_id=:org_id AND request_id=:id AND sender_id=:requester_id AND sender_type='user'
+    """), req).one()
+    # 카드 결정과 같이, 후속 접수에 연결한 원 배정은 후속 접수의 첫 글에 해당한다.
+    if first == latest or not connection.scalar(text("""
+        SELECT EXISTS (
+            SELECT FROM agent_reviews r JOIN agent_dispatch d ON (d.org_id,d.id)=(r.org_id,r.dispatch_id)
+            WHERE r.org_id=:org_id AND r.card_id=:id AND :hold_until<=CURRENT_DATE
+              AND (d.followup_request_id=:request_id OR r.input_version<:latest))
+    """), dict(card, latest=latest)):
+        return False
+    touch(connection, dict(card, hold_until=None), "rejected")
+    if req["status"] == "on_hold":
+        current = connection.execute(text("""
+            SELECT c.* FROM cards c JOIN agent_reviews r ON (r.org_id,r.card_id)=(c.org_id,c.id)
+            WHERE c.org_id=:org_id AND c.request_id=:id AND c.kind='reply_draft'
+              AND c.status IN ('pending','in_review','unassigned') AND r.input_version=:latest
+            ORDER BY c.id LIMIT 1
+        """), dict(req, latest=latest)).mappings().first()
+        set_status(connection, req, "awaiting_review", action="resumed", card=current, automatic=True)
+    return True
+
+
 def _expire(connection, req):
     expired = connection.scalar(text(f"""
         SELECT EXISTS (SELECT 1 FROM cards c WHERE c.request_id=:id AND {EXPIRE_DUE})
@@ -68,6 +99,9 @@ def _expire(connection, req):
                                {"id": req["id"]}).mappings().all()
     for row in cards:
         card = dict(row)
+        if (card["status"] == "on_hold" and card["kind"] == "reply_draft"
+                and _expire_superseded_reply(connection, req, card)):
+            continue
         if card["status"] == "on_hold" and (resumed := card_commands.resume_expired_hold(connection, card)):
             card = resumed
             if card["kind"] == "director_report" and req["type"] == "consultation":
