@@ -1,0 +1,681 @@
+{
+  "http_source_sha256": "dd67c4eff13baf71240fabb34c732ed5605664b2c831bd1f2fc099fa112b0136",
+  "iterations": 1000,
+  "rounds": 5,
+  "screens": {
+    "roster": {
+      "items": 20,
+      "response_sha256": "a1f5951bfdf9cbf6d56b0c8205b34106e1e2d467fa492ac2cd97ff694dd450c7",
+      "calls": {
+        "decrypt": 41,
+        "decrypt_nonnull": 41
+      },
+      "groups": [
+        {
+          "table": "users",
+          "aliases": {},
+          "fields": {
+            "display_name": "users.display_name"
+          },
+          "source": [
+            "apps/api/app/core/users.py",
+            53,
+            "_user"
+          ],
+          "rows": 1,
+          "columns_per_row": 1,
+          "nonnull_cells": 1,
+          "read_row": {
+            "rounds_us_per_row": [
+              8.738772001379402,
+              14.612963997933548,
+              10.861517999728676,
+              11.85995599735179,
+              11.533790002431488
+            ],
+            "median_us_per_row": 11.533790002431488
+          },
+          "dict_copy": {
+            "rounds_us_per_row": [
+              4.361899998912122,
+              2.6689939986681566,
+              4.156996998062823,
+              5.375632001232589,
+              2.470010000251932
+            ],
+            "median_us_per_row": 4.156996998062823
+          },
+          "extra_ms": 0.007376793004368665
+        },
+        {
+          "table": "children",
+          "aliases": {},
+          "fields": {
+            "display_name": "children.display_name",
+            "birth_date": "children.birth_date"
+          },
+          "source": [
+            "apps/api/app/core/pii_fields.py",
+            77,
+            "read_rows"
+          ],
+          "rows": 20,
+          "columns_per_row": 2,
+          "nonnull_cells": 40,
+          "read_row": {
+            "rounds_us_per_row": [
+              22.48632125010772,
+              28.950103799979843,
+              33.96572969995759,
+              38.51211575001798,
+              43.262018550012726
+            ],
+            "median_us_per_row": 33.96572969995759
+          },
+          "dict_copy": {
+            "rounds_us_per_row": [
+              4.156274799970561,
+              9.135526550016948,
+              7.360262649854121,
+              3.349721299855446,
+              11.082496749986603
+            ],
+            "median_us_per_row": 7.360262649854121
+          },
+          "extra_ms": 0.5321093410020694
+        }
+      ],
+      "processed_rows": 21,
+      "nonnull_cells": 41,
+      "helper_total_ms": 0.6908483840015833,
+      "dict_copy_ms": 0.15136224999514525,
+      "estimated_extra_ms": 0.5394861340064381,
+      "http_delta_rounds_ms": [
+        5.101818999999992,
+        38.93376599999999,
+        -44.296516
+      ],
+      "http_median_delta_ms": 5.101818999999992,
+      "http_median_change_percent": 7.961812345067254,
+      "same_direction": true,
+      "http_to_micro_ratio": 9.456812100270048
+    },
+    "notes": {
+      "items": 20,
+      "response_sha256": "e2eb811e3a96c5027f4fd91c1b100bbd83c9e2933cefa4e73386714f0e8d4032",
+      "calls": {
+        "decrypt": 1,
+        "decrypt_nonnull": 1
+      },
+      "groups": [
+        {
+          "table": "users",
+          "aliases": {},
+          "fields": {
+            "display_name": "users.display_name"
+          },
+          "source": [
+            "apps/api/app/core/users.py",
+            53,
+            "_user"
+          ],
+          "rows": 1,
+          "columns_per_row": 1,
+          "nonnull_cells": 1,
+          "read_row": {
+            "rounds_us_per_row": [
+              51.376642997638555,
+              34.79962399796932,
+              15.045086001919117,
+              18.05626599889365,
+              16.368425996915903
+            ],
+            "median_us_per_row": 18.05626599889365
+          },
+          "dict_copy": {
+            "rounds_us_per_row": [
+              3.556366998964222,
+              5.701182999473531,
+              7.017027000983944,
+              4.347492002125364,
+              3.2474670006195083
+            ],
+            "median_us_per_row": 4.347492002125364
+          },
+          "extra_ms": 0.013708773996768286
+        }
+      ],
+      "processed_rows": 1,
+      "nonnull_cells": 1,
+      "helper_total_ms": 0.01805626599889365,
+      "dict_copy_ms": 0.004347492002125364,
+      "estimated_extra_ms": 0.013708773996768286,
+      "http_delta_rounds_ms": [
+        8.257265000000004,
+        8.536687,
+        -62.309740000000005
+      ],
+      "http_median_delta_ms": 8.257265000000004,
+      "http_median_change_percent": 5.290412166725811,
+      "same_direction": true,
+      "http_to_micro_ratio": 602.3343153768948
+    },
+    "inbox": {
+      "items": 9,
+      "response_sha256": "013247fc3837753c53ff4f2c0ad8ce6610bfe5f45263511a9896654b5977078c",
+      "calls": {
+        "decrypt": 71,
+        "decrypt_nonnull": 67
+      },
+      "groups": [
+        {
+          "table": "users",
+          "aliases": {},
+          "fields": {
+            "display_name": "users.display_name"
+          },
+          "source": [
+            "apps/api/app/core/users.py",
+            53,
+            "_user"
+          ],
+          "rows": 1,
+          "columns_per_row": 1,
+          "nonnull_cells": 1,
+          "read_row": {
+            "rounds_us_per_row": [
+              14.40591500067967,
+              57.70332999964012,
+              54.44237499978044,
+              41.0328110010596,
+              42.70448799798032
+            ],
+            "median_us_per_row": 42.70448799798032
+          },
+          "dict_copy": {
+            "rounds_us_per_row": [
+              19.82192200011923,
+              31.45702599795186,
+              24.866682000720175,
+              28.632268000365002,
+              17.72033800079953
+            ],
+            "median_us_per_row": 24.866682000720175
+          },
+          "extra_ms": 0.017837805997260148
+        },
+        {
+          "table": null,
+          "aliases": {
+            "child_name": "children.display_name",
+            "requester_name": "users.display_name"
+          },
+          "fields": {
+            "child_name": "children.display_name",
+            "requester_name": "users.display_name"
+          },
+          "source": [
+            "apps/api/app/core/pii_fields.py",
+            77,
+            "read_rows"
+          ],
+          "rows": 18,
+          "columns_per_row": 2,
+          "nonnull_cells": 36,
+          "read_row": {
+            "rounds_us_per_row": [
+              82.01754361107305,
+              48.15750105545804,
+              68.46333111106004,
+              60.03570088897605,
+              67.84738577779434
+            ],
+            "median_us_per_row": 67.84738577779434
+          },
+          "dict_copy": {
+            "rounds_us_per_row": [
+              21.124538555644296,
+              18.832479833185467,
+              16.15263516658969,
+              32.29330299998563,
+              44.5160314443961
+            ],
+            "median_us_per_row": 21.124538555644296
+          },
+          "extra_ms": 0.8410112499987009
+        },
+        {
+          "table": null,
+          "aliases": {
+            "child_name": "children.display_name",
+            "requester_name": "users.display_name"
+          },
+          "fields": {
+            "child_name": "children.display_name",
+            "requester_name": "users.display_name"
+          },
+          "source": [
+            "apps/api/app/core/pii_fields.py",
+            77,
+            "read_rows"
+          ],
+          "rows": 2,
+          "columns_per_row": 2,
+          "nonnull_cells": 0,
+          "read_row": {
+            "rounds_us_per_row": [
+              282.36029500112636,
+              28.752332500516786,
+              42.413293000208796,
+              21.12294650032709,
+              15.434652499607182
+            ],
+            "median_us_per_row": 28.752332500516786
+          },
+          "dict_copy": {
+            "rounds_us_per_row": [
+              20.789752001292072,
+              19.997437000711216,
+              14.030476499101496,
+              14.315192498543183,
+              11.062126999604516
+            ],
+            "median_us_per_row": 14.315192498543183
+          },
+          "extra_ms": 0.028874280003947206
+        },
+        {
+          "table": "users",
+          "aliases": {},
+          "fields": {
+            "display_name": "users.display_name"
+          },
+          "source": [
+            "apps/api/app/modules/cards/card_views.py",
+            105,
+            "_item"
+          ],
+          "rows": 10,
+          "columns_per_row": 1,
+          "nonnull_cells": 10,
+          "read_row": {
+            "rounds_us_per_row": [
+              17.531216200222843,
+              17.199500800052192,
+              58.56958170006692,
+              26.26038519993017,
+              48.69325140025467
+            ],
+            "median_us_per_row": 26.26038519993017
+          },
+          "dict_copy": {
+            "rounds_us_per_row": [
+              7.227807200251846,
+              13.103363300251658,
+              12.177469800008112,
+              13.229082500038203,
+              4.337642400059849
+            ],
+            "median_us_per_row": 12.177469800008112
+          },
+          "extra_ms": 0.14082915399922058
+        },
+        {
+          "table": "children",
+          "aliases": {},
+          "fields": {
+            "display_name": "children.display_name"
+          },
+          "source": [
+            "apps/api/app/core/pii_fields.py",
+            77,
+            "read_rows"
+          ],
+          "rows": 20,
+          "columns_per_row": 1,
+          "nonnull_cells": 20,
+          "read_row": {
+            "rounds_us_per_row": [
+              39.788317550119245,
+              57.623437749862205,
+              35.39032839998981,
+              43.33972500007803,
+              72.32104239992623
+            ],
+            "median_us_per_row": 43.33972500007803
+          },
+          "dict_copy": {
+            "rounds_us_per_row": [
+              4.130402850023529,
+              3.29256790009822,
+              16.948927299927163,
+              9.118286500051909,
+              6.548789649968967
+            ],
+            "median_us_per_row": 6.548789649968967
+          },
+          "extra_ms": 0.7358187070021813
+        }
+      ],
+      "processed_rows": 51,
+      "nonnull_cells": 67,
+      "helper_total_ms": 2.4508604490001744,
+      "dict_copy_ms": 0.6864892519988643,
+      "estimated_extra_ms": 1.76437119700131,
+      "http_delta_rounds_ms": [
+        32.882149,
+        53.703686000000005,
+        -163.77745900000002
+      ],
+      "http_median_delta_ms": 32.882149,
+      "http_median_change_percent": 16.02982886105537,
+      "same_direction": true,
+      "http_to_micro_ratio": 18.636752320535408
+    }
+  },
+  "python": "3.12.3 (main, Nov 25 2026, 18:13:16) [GCC 13.3.0]",
+  "code_sha256": {
+    "tools/pii_perf.py": "7efa673e312befb0f8abedf36ff9b09afb9d4e814ef2575a681034a21c4ea16c",
+    "apps/api/app/core/field_crypto.py": "35597e3b72a3b88e9af0ba14c6af3057b136be45b875cea7f0954b6f94c53068",
+    "apps/api/app/core/pii_fields.py": "efc6d034fbf2182acba5707511e7db7514ef0f64e35c1a29d5724e4185be4518"
+  },
+  "primitives": {
+    "children": {
+      "encrypted_columns": 2,
+      "index_columns": 0,
+      "operations": {
+        "encrypt": {
+          "rounds_us_per_row": [
+            33.496174997708295,
+            27.35123100137571,
+            17.992885997955455,
+            16.084727001725696,
+            33.721122003044
+          ],
+          "median_us_per_row": 27.35123100137571
+        },
+        "decrypt": {
+          "rounds_us_per_row": [
+            29.504436999559402,
+            12.39338699815562,
+            13.281677001941716,
+            15.627458997187205,
+            54.44742799954838
+          ],
+          "median_us_per_row": 15.627458997187205
+        },
+        "read_row": {
+          "rounds_us_per_row": [
+            31.695154000772163,
+            34.297828999115154,
+            27.10150200073258,
+            37.64844199758954,
+            19.734994999453193
+          ],
+          "median_us_per_row": 31.695154000772163
+        },
+        "write_row": {
+          "rounds_us_per_row": [
+            25.75281900135451,
+            16.93636200070614,
+            38.16822699809563,
+            17.91371899889782,
+            16.194910000194795
+          ],
+          "median_us_per_row": 17.91371899889782
+        }
+      }
+    },
+    "users": {
+      "encrypted_columns": 1,
+      "index_columns": 0,
+      "operations": {
+        "encrypt": {
+          "rounds_us_per_row": [
+            9.417043998837471,
+            13.489750999724492,
+            10.183053000218933,
+            45.41723000147613,
+            16.72671599953901
+          ],
+          "median_us_per_row": 13.489750999724492
+        },
+        "decrypt": {
+          "rounds_us_per_row": [
+            9.909123997204006,
+            9.75349099826417,
+            15.091127999767195,
+            13.090807999105891,
+            10.092861997691216
+          ],
+          "median_us_per_row": 10.092861997691216
+        },
+        "read_row": {
+          "rounds_us_per_row": [
+            9.998467998229899,
+            16.907889003050514,
+            27.714433999790344,
+            12.580245998833561,
+            25.790970998059493
+          ],
+          "median_us_per_row": 16.907889003050514
+        },
+        "write_row": {
+          "rounds_us_per_row": [
+            12.296417997276876,
+            25.056767000933178,
+            21.080452999740373,
+            29.076162001729244,
+            11.354184000083478
+          ],
+          "median_us_per_row": 21.080452999740373
+        }
+      }
+    },
+    "accounts": {
+      "encrypted_columns": 3,
+      "index_columns": 2,
+      "operations": {
+        "encrypt": {
+          "rounds_us_per_row": [
+            30.577348999941023,
+            39.518651999969734,
+            113.66309200093383,
+            21.779645001515746,
+            23.72778100107098
+          ],
+          "median_us_per_row": 30.577348999941023
+        },
+        "decrypt": {
+          "rounds_us_per_row": [
+            29.153488998417743,
+            31.80230499856407,
+            30.040063997148536,
+            14.06887499979348,
+            54.64685699917027
+          ],
+          "median_us_per_row": 30.040063997148536
+        },
+        "blind_index": {
+          "rounds_us_per_row": [
+            95.31305299969972,
+            66.60950100194896,
+            41.044192999834195,
+            47.133391999523155,
+            47.14833300022292
+          ],
+          "median_us_per_row": 47.14833300022292
+        },
+        "read_row": {
+          "rounds_us_per_row": [
+            36.67329199743108,
+            33.33199299959233,
+            77.70077899840544,
+            23.464070000045467,
+            27.709507001418388
+          ],
+          "median_us_per_row": 33.33199299959233
+        },
+        "write_row": {
+          "rounds_us_per_row": [
+            81.39522599958582,
+            63.07128499975079,
+            106.24321700015571,
+            36.54942700086394,
+            36.35609799675876
+          ],
+          "median_us_per_row": 63.07128499975079
+        }
+      }
+    },
+    "phone_verifications": {
+      "encrypted_columns": 1,
+      "index_columns": 1,
+      "operations": {
+        "encrypt": {
+          "rounds_us_per_row": [
+            4.140619999816408,
+            3.679726996779209,
+            9.658492999733426,
+            12.149965998105472,
+            3.6606230023608077
+          ],
+          "median_us_per_row": 4.140619999816408
+        },
+        "decrypt": {
+          "rounds_us_per_row": [
+            3.1391990014526527,
+            3.820162997726584,
+            2.7508290004334413,
+            3.086086999246618,
+            2.841661000275053
+          ],
+          "median_us_per_row": 3.086086999246618
+        },
+        "blind_index": {
+          "rounds_us_per_row": [
+            6.648927999776788,
+            7.882761001383187,
+            45.841687999200076,
+            69.63579200237291,
+            56.954024999868125
+          ],
+          "median_us_per_row": 45.841687999200076
+        },
+        "read_row": {
+          "rounds_us_per_row": [
+            8.522702999471221,
+            6.8653710004582535,
+            4.320519001339562,
+            3.4760609996737912,
+            3.8894839999557007
+          ],
+          "median_us_per_row": 4.320519001339562
+        },
+        "write_row": {
+          "rounds_us_per_row": [
+            11.023928997019539,
+            12.679863000812475,
+            12.769992001267383,
+            16.481692000525072,
+            20.419656997546554
+          ],
+          "median_us_per_row": 12.769992001267383
+        }
+      }
+    },
+    "invites": {
+      "encrypted_columns": 1,
+      "index_columns": 1,
+      "operations": {
+        "encrypt": {
+          "rounds_us_per_row": [
+            29.85266399991815,
+            23.396889002469834,
+            18.776352997520007,
+            7.013484999333741,
+            9.277732999180444
+          ],
+          "median_us_per_row": 18.776352997520007
+        },
+        "decrypt": {
+          "rounds_us_per_row": [
+            4.9586909990466665,
+            5.58378500136314,
+            12.695271001575748,
+            7.2052600007737055,
+            36.711290002131136
+          ],
+          "median_us_per_row": 7.2052600007737055
+        },
+        "blind_index": {
+          "rounds_us_per_row": [
+            37.67124400110333,
+            14.59407099901,
+            25.554018997354433,
+            15.744929998618318,
+            5.9293269987392705
+          ],
+          "median_us_per_row": 15.744929998618318
+        },
+        "read_row": {
+          "rounds_us_per_row": [
+            4.018229999928735,
+            4.774716002430068,
+            5.12821200027247,
+            4.904451001493726,
+            6.087958998250542
+          ],
+          "median_us_per_row": 4.904451001493726
+        },
+        "write_row": {
+          "rounds_us_per_row": [
+            25.545382999553112,
+            17.044423999323044,
+            14.76213499699952,
+            15.689529998780927,
+            30.337072999827797
+          ],
+          "median_us_per_row": 17.044423999323044
+        }
+      }
+    },
+    "notifications.dedupe_key": {
+      "encrypted_columns": 0,
+      "index_columns": 1,
+      "operations": {
+        "blind_index": {
+          "rounds_us_per_row": [
+            62.53366199962329,
+            5.36070299858693,
+            9.160564000922022,
+            6.458217001636513,
+            7.5695199993788265
+          ],
+          "median_us_per_row": 7.5695199993788265
+        }
+      }
+    }
+  },
+  "micro_db_queries": 0,
+  "environment": {
+    "before": {
+      "at": "2026-12-17T11:29:39.407452+00:00",
+      "loadavg": [
+        37.19970703125,
+        39.1923828125,
+        36.21044921875
+      ],
+      "room": "VPS 더 띄울 자리: 0개 (일꾼 1개 ≈ 0.8GB)\nCPU 98% 사용(남는 몫 2%) · 대기 줄 코어의 4.8배(막는 기준 5배) · 가용 램 4.5/16GB − 방금 띄운 몫 1.6GB (남길 3GB) · 스왑 여유 10.3/16GB (남길 5GB) · 메모리 막힘 0%\n막는 것: 가용 4.5GB − 방금 띄운 몫 1.6GB − 이번 0.0GB < 남길 3.0GB\n"
+    },
+    "after": {
+      "at": "2026-12-17T11:30:09.962775+00:00",
+      "loadavg": [
+        36.787109375,
+        38.85205078125,
+        36.189453125
+      ],
+      "room": "VPS 더 띄울 자리: 0개 (일꾼 1개 ≈ 0.8GB)\nCPU 99% 사용(남는 몫 1%) · 대기 줄 코어의 4.6배(막는 기준 5배) · 가용 램 4.7/16GB − 방금 띄운 몫 1.6GB (남길 3GB) · 스왑 여유 10.7/16GB (남길 5GB) · 메모리 막힘 1%\n"
+    }
+  }
+}
