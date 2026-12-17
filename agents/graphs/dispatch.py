@@ -191,7 +191,8 @@ def dispatch(incident: Incident, ports: OwnerPorts, claim: Claim, *, lease_until
 
     def execute(group):
         role, batch = group
-        return list(run_worker(ports, incident, batch, inputs, (workers or {}).get(role)))
+        worker_inputs = dict(inputs, claims={item: claims[item] for item, _, _ in batch})
+        return list(run_worker(ports, incident, batch, worker_inputs, (workers or {}).get(role)))
 
     with (ThreadPoolExecutor(max_workers=4) if parallel else nullcontext()) as pool:
         run_groups = pool.map if parallel else map
