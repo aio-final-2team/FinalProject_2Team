@@ -142,7 +142,9 @@ def add_message(conn, req, user, body):
         WHERE org_id=:org AND id=:id
     """), dict(org=user.org_id, id=req["id"], reset=is_a))
     if is_a:
-        _enqueue(conn, req, msg["id"], active_trace_id.get(), homeroom_teacher(conn, req))
+        teacher = homeroom_teacher(conn, req)
+        assign(conn, user.org_id, req["id"], teacher)
+        _enqueue(conn, req, msg["id"], active_trace_id.get(), teacher)
     return msg | {"sender_role": user.role}, is_a
 
 
