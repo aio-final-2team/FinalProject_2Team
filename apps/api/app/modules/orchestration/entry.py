@@ -16,9 +16,10 @@ from agents.compare import holds
 from agents.graphs.dispatch import _save, dispatch
 from agents.graphs.role_tools import stopped
 from agents.graphs.role_worker import run_worker
+from agents.guardrails import refusal
 from agents.llm import OpenAIModel
 from app.core import users
-from app.core.constants import CARE_REQUEST_TYPES
+from app.core.constants import CARE_REQUEST_TYPES, OUT_OF_SCOPE_MESSAGES
 from app.core.db import transaction
 from app.core.request_id import active_trace_id
 from app.core.schedule import KST
@@ -135,10 +136,29 @@ def _notify_followup(conn, req, reviews):
             enqueue(conn, dict(event, card_id=review["card_id"]), req, recipient, "parent_message")
 
 
-def _advance(conn, req, claim, result):
+def _scope_notice(conn, req, result, notices):
+    for hold in result.holds:
+        if hold.code != "H7":
+            continue
+        if len(hold.evidence) != 1 or hold.evidence[0] not in OUT_OF_SCOPE_MESSAGES:
+            log.warning("H7 안내 분류를 확인할 수 없어요")
+            return
+        kind, = hold.evidence
+        # shortcut: 접수 주인에 전용 명령이 들어오면 직접 호출한다. 그 전에도 원장 보고는 유지한다.
+        append = getattr(commands, "append_scope_notice", None)
+        if append is None:
+            log.warning("H7 안내를 저장할 접수 명령이 없어요")
+            return
+        body = (notices or {}).get(kind, OUT_OF_SCOPE_MESSAGES[kind])
+        append(conn, req["org_id"], req["id"], body)
+        return
+
+
+def _advance(conn, req, claim, result, notices=None):
     org, key = req["org_id"], claim.dispatch_id
     if req["type"] in CARE_REQUEST_TYPES or req["status"] in ("sent_or_booked", "on_hold"):
         return
+    _scope_notice(conn, req, result, notices)
     reviews = cards.reviews(conn, org, key)
     _notify_followup(conn, req, reviews)
     if req["status"] == "escalated":
@@ -169,6 +189,7 @@ class _Run:
     def __init__(self, event, root, body, inputs):
         self.event, self.root, self.body, self.inputs = event, root, body, inputs
         self.claims, self.timeouts, self.plan = {}, set(), {}
+        self.notices = {}
         self.reply_deadline = None
         self.save_by = monotonic() + INTERVAL.total_seconds() - 5
         owners = owner_ports()
@@ -194,13 +215,29 @@ class _Run:
             return _manual(item, runner.HANDOFF_FACTS["ai_timeout"])
 
     def json(self, system, user):
+        if self.event.request_type in supervisor.RISK_TYPES and not self.plan and hasattr(commands, "append_scope_notice"):
+            system += "\n권한 밖 안내에 쓸 말투로, 보호자 글이 격식체면 최상위 formal에 true, 아니면 false를 적는다."
         proposal = OpenAIModel("SUPERVISOR").json(system, user)
         if self.event.request_type and not self.plan:
             # 재개할 때 원문·모델 답을 저장하거나 다시 묻지 않도록 검증된 분류 값만 남긴다.
             replay = SimpleNamespace(json=lambda *_: proposal)
-            _, pieces = supervisor.classify_items(self.event.request_type, self.body, replay)
+            whole, pieces = supervisor.classify_items(self.event.request_type, self.body, replay)
             self.plan = {i: fields for i, (_, _, fields) in enumerate(pieces, 1)}
+            if not any(f["urgency"] == "urgent" for f in (whole, *self.plan.values())):
+                for fields in self.plan.values():
+                    if fields["out_of_scope_kind"]:
+                        fields["formal"] = isinstance(proposal, dict) and proposal.get("formal") is True
+                        self._prepare_notice(fields)
         return proposal
+
+    def _prepare_notice(self, fields):
+        # 모델은 분류 직후나 재개 시 잠금 밖에서만 호출한다. 인계·무모델은 고정 안내를 쓴다.
+        stop = holds.classification(fields)
+        if (stop and stop.code == "H7" and self.event.request_type in supervisor.RISK_TYPES
+                and hasattr(commands, "append_scope_notice")):
+            kind, = stop.evidence
+            if kind not in self.notices:
+                self.notices[kind] = refusal.compose(kind, formal=fields.get("formal") is True)
 
     @contextmanager
     def transaction(self):
@@ -223,6 +260,8 @@ class _Run:
         for key, item in zip(keys, items, strict=True):
             if fields := self.plan.get(item.seq):
                 flags = {k: fields.get(k) for k in ("risk_level", "urgency", "intent", "out_of_scope_kind")}
+                if fields.get("formal"):
+                    flags["formal"] = True
                 record(conn, {"id": self.event.source_id, "org_id": org}, "assigned", dispatch_id=str(key), flags=flags)
         return keys
 
@@ -248,7 +287,7 @@ class _Run:
                 raise _Superseded
             if result.item in self.timeouts:
                 record(conn, req, "checked", handoff_reason="ai_timeout", dispatch_id=str(claim.dispatch_id))
-            conn._completed_item = (req, claim, result)
+            conn._completed_item = (req, claim, result, self.notices)
         store.complete(conn, org, claim, result)
 
     def execute(self, row):
@@ -263,6 +302,8 @@ class _Run:
             req = _request(conn, event)[0] if event.request_type else None
             fields, part = self.flags(conn, req, row, item)
         stop = holds.classification(fields)
+        if event.request_type and os.getenv("LLM_MODEL_SUPERVISOR") and os.getenv("OPENAI_API_KEY"):
+            self._prepare_notice(fields)
         result = RoleResult(item)
         if not (stop and stop.skip_worker) and fields.get("intent") != "notice":
             batch = [(item, supervisor.safe_body(part), fields)]
