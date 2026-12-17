@@ -874,7 +874,7 @@ def test_recording_requires_current_consent(audio_context, client, teacher, cons
 def test_recording_checks_booking_parent_ai_consent(audio_context, client, teacher, old_item):
     from app.core.constants import CONSENT_VERSION
     ctx = audio_context
-    # 다른 보호자가 동의했어도 예약한 보호자의 AI 동의만 따져요.
+    # 다른 보호자가 동의했어도 예약한 보호자의 현재 필수 항목을 모두 확인해요.
     if ctx.engine is None:
         state = store.state()
         state.children[seed.CHILD].guardian_ids.append(seed.PARENT_OTHER)
@@ -888,13 +888,13 @@ def test_recording_checks_booking_parent_ai_consent(audio_context, client, teach
                 WHERE user_id=:parent AND terms_version=:version AND item=:item"""),
                 {"parent": seed.PARENT, "version": CONSENT_VERSION, "item": old_item})
     response = audio_upload(client, teacher, ctx)
+    err(response, 422, "VALIDATION_FAILED")
     if old_item == "child_info":
-        assert response.status_code == 202, response.text
+        assert response.json()["error"]["details"]["problem"] == "보호자가 필수 항목을 모두 확인·동의해야 상담 녹음을 올릴 수 있어요."
     else:
-        err(response, 422, "VALIDATION_FAILED")
         assert response.json()["error"]["details"]["problem"] == "보호자가 AI 처리에 동의해야 상담 녹음을 올릴 수 있어요."
-        assert not list(ctx.root.rglob("*.*"))
-        err(client.get(ctx.url+"/note", headers=teacher), 404, "NOT_FOUND")
+    assert not list(ctx.root.rglob("*.*"))
+    err(client.get(ctx.url+"/note", headers=teacher), 404, "NOT_FOUND")
 
 
 def test_recording_rejects_missing_guardian_link(audio_context, client, teacher):
