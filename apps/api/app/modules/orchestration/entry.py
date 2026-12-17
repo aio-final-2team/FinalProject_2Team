@@ -83,6 +83,14 @@ def owner_ports(note_review=None):
                       memories.load_child_notes, saved_answers.find_saved_answer)
 
 
+def run_claimed_review(conn, event, claim, *, lease_until, inputs=None, note_review=None):
+    """사진·마감의 선점과 저장은 호출자가 잡은 연결에서 한 트랜잭션으로 끝낸다."""
+    owners = owner_ports(note_review)
+    # 알림장은 아이별 검토를 한 반 카드에 연결하는 저장 함수를 함께 쓴다.
+    owners = replace(owners, transaction=lambda: nullcontext(conn), cards=note_review or owners.cards)
+    return dispatch(event, owners, claim, lease_until=lease_until, parallel=False, inputs=inputs)
+
+
 def _request(conn, event, *, lock=False):
     org, rid = event.org_id, event.source_id
     req = commands.get_request(conn, org, rid, lock=lock)
