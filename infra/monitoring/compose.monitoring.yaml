@@ -1,0 +1,5 @@
+# Use with: docker compose -f compose.yaml -f infra/monitoring/compose.monitoring.yaml --profile monitoring up
+services:
+  api:
+    environment:
+      METRICS_ENABLED: "true"
