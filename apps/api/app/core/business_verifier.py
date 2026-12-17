@@ -9,6 +9,7 @@ import httpx
 
 from app.core.config import settings
 from app.core.errors import ApiError
+from app.core.request_id import log_failure
 
 NTS_URL = "https://api.odcloud.kr/api/nts-businessman/v1/validate"
 
@@ -38,5 +39,6 @@ def verify(*, name: str, business_no: str, opened_on: date, representative_name:
         response.raise_for_status()
         data = response.json()["data"][0]
         return data["valid"] == "01" and data["status"]["b_stt_cd"] == "01"
-    except (httpx.HTTPError, ValueError, KeyError, IndexError, TypeError):
+    except (httpx.HTTPError, ValueError, KeyError, IndexError, TypeError) as exc:
+        log_failure(exc, "business_verifier")
         raise ApiError(503, "VERIFIER_UNAVAILABLE", "사업자 확인이 잠시 어려워요. 잠시 뒤 다시 시도해 주세요.") from None

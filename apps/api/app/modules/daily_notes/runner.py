@@ -4,6 +4,7 @@ queued를 한 실행만 가져간다. writer는 트랜잭션 밖에서 호출하
 입력 행의 xmin으로 이전 실행의 늦은 저장을 막고, 0003의 아이별 이력을 함께 남긴다.
 """
 
+from app.modules.memories.records import draft_run, observed_model
 import json
 import logging
 from concurrent.futures import Future
@@ -27,7 +28,7 @@ from app.core.constants import NOTE_REQUEST_TYPES
 from app.core.db import transaction
 from app.core.note_activities import activity_evidence
 from app.core.schedule import KST
-from app.modules.daily_notes import review
+from app.modules.daily_notes import audit, review
 from app.modules.daily_notes.care_service import close_inputs
 from app.modules.daily_notes.events import edited_child_ids, record, run_state
 from app.modules.daily_notes.note_toolbox import NoteToolbox
@@ -53,7 +54,7 @@ class _CurrentRunModel:
                                         {"id": self.input_id})
         if current != self.run_token:
             raise Superseded()
-        return self.model.json(system, user)
+        return observed_model(self.model, "daily_note").json(system, user)
 
 
 def care_requests(connection, target, day):
@@ -123,13 +124,14 @@ def _payload(connection, entry):
     memos = {m["child_id"]: m["memo"] for m in entry["child_memos"]}
     memos = with_record_memos(connection, entry, memos)
     payload = {"input_id": entry["id"], "note_date": entry["note_date"], "classroom": dict(classroom),
-            "memories": load_tones(connection, entry["org_id"], entry["author_id"]),
+            "memories": load_tones(connection, entry["org_id"], entry["author_id"], prompt_limits=bool(target)),
             "activities": entry["activities"], "supplies": entry["supplies"],
             "activity_items": activity_evidence(entry.get("activity_items", [])),
             "roster_names": [c["display_name"] for c in children],
             "children": [{"child_id": c["id"], "display_name": c["display_name"],
                           "memo": memos.get(str(c["id"]), ""),
-                          "care_notes": load_child_notes(connection, entry["org_id"], c["id"], entry["author_id"]),
+                          "care_notes": load_child_notes(connection, entry["org_id"], c["id"], entry["author_id"], prompt_limits=bool(target),
+                                                         query=(memos.get(str(c["id"])) or "")+"\n"+(entry["activities"] or "")),
                           "requests": [{**{k: r[k] for k in ("request_id", "type", "text")},
                                         "result_line": care["result_line"], "care": care}
                                        for r in requests if r["child_id"] == c["id"]
@@ -293,10 +295,12 @@ def _write(payload, run_token, *, toolbox_for):
         except BaseException as error:
             future.set_exception(error)
 
-    Thread(target=invoke, name="daily-note-writer", daemon=True).start()
+    from agents.llm import keep_trace
+    Thread(target=keep_trace(invoke), name="daily-note-writer", daemon=True).start()
     return future.result(timeout=settings.daily_note_writer_timeout)
 
 
+@draft_run("daily_note", "daily_note_input")
 def run_daily_note_drafts(input_id):
     with transaction() as connection:
         entry = connection.execute(text("""
@@ -329,7 +333,7 @@ def run_daily_note_drafts(input_id):
                 event, _ = review.enqueue(connection, entry, version)
                 target = event.scope
                 entry = dict(entry, target=target)
-            payload = _payload(connection, entry)
+            payload = audit.Batch(_payload(connection, entry), entry["org_id"])
             if is_a:
                 inputs = close_inputs(payload)
                 hold = review.supplies_check(connection, target, entry["note_date"], payload["supplies"]) if any(inputs) else None
@@ -400,7 +404,7 @@ def run_daily_note_drafts(input_id):
                 outcome["recovery_status"] = "handed_off"
             batch_event(connection, input_id, "drafted", "agent", retry_count=retry_count,
                         trigger=trigger, queue_wait_ms=queue_wait_ms, detection_ms=round((monotonic()-started)*1000),
-                        **counts, **outcome)
+                        **({} if payload.peak is None else {"peak_active_writers": payload.peak}), **counts, **outcome)
     except Superseded:
         return
     except Exception as error:
@@ -483,6 +487,8 @@ def _save_rows(connection, entry, payload, latest, rows, counts, metadata, trigg
         counts["saved"] += 1
         counts["needs_check"] += int(saved["status"] == "needs_check")
         counts["draft_failed"] += int(any(c["kind"] == "draft_failed" for c in checks))
+        payload.link(connection, row["child_id"], saved["id"])
+        audit.regenerated(connection, previous, saved, original, trigger)
         record(connection, saved, "daily_note_drafted",
                from_status=previous["status"] if previous else None,
                draft_failed=any(c["kind"] == "draft_failed" for c in checks), open_check_count=len(checks),

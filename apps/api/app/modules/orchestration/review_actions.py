@@ -11,8 +11,9 @@ from app.core.constants import CARE_REQUEST_TYPES
 from app.core.db import transaction
 from app.core.errors import ApiError
 from app.modules.consultations import notes, preparation
-from app.modules.orchestration import store
-from app.modules.requests import commands, events
+from app.modules.cards import audit as review_audit
+from app.modules.orchestration import missing_fields, store
+from app.modules.requests import commands
 
 _PRIVATE = ("consult_prep", "consult_summary")
 
@@ -204,7 +205,8 @@ def listing(user, kind, classroom_id, page, size):
             return result
 
         prepared = map(prepare, candidates)
-        return page_of(user, rooms, prepared, kind, classroom_id, page, size)
+        return missing_fields.with_preparation_fields(conn, user, candidates, page_of(
+            user, rooms, prepared, kind, classroom_id, page, size))
 
 
 def _one(conn, user, review_id, lock=False):
@@ -252,9 +254,7 @@ def decide(user, review_id, body):
             elif not store.reopen_dispatch(conn, user.org_id, item["id"]):
                 raise ApiError(409, "INVALID_TRANSITION")
         elif can_release_risk(user, row):
-            store.release_hold(conn, user.org_id, UUID(row["holds"]["H6"]["id"]), user.id)
+            store.release_hold(conn, user.org_id, UUID(row["holds"]["H6"]["id"]), user.id, reason="confirm")
         result = ReviewResult(id=review_id, version=body.version+1, action=body.action, followup_request_id=linked)
-        events.record(conn, req or dict(org_id=user.org_id, id=None), "checked", actor_type="user", actor_id=user.id,
-                      review_id=str(review_id), review_version=body.version, draft_version=draft_version,
-                      review_action=body.action, review_result=result.model_dump(mode="json"), **recheck)
+        review_audit.decision(conn, req, user, body, draft_version, result, **recheck)
         return result

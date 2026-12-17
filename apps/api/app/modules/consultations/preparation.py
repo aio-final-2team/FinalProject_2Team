@@ -11,7 +11,7 @@ from sqlalchemy.engine import Connection
 from agents import consultations
 from agents.guardrails.sensitive import mask_sensitive
 from app.api.schemas.consultation_notes import ConsultationContent
-from app.core import config, consultation_notes, users
+from app.core import access_log, config, consultation_notes, users
 from app.core.db import transaction
 from app.core.schedule import KST
 from app.modules.consultations import commands, notes, ports
@@ -71,6 +71,7 @@ def _check(incident, item, kind):
         raise PermissionError("담임 전용 상담 업무예요")
 
 
+@access_log.audit_memo
 def private_memo(conn, org_id, user, booking_id):
     scope = _scope(conn, org_id, booking_id)
     if not user or user.id != scope.teacher_id or user.org_id != org_id or user.role != "teacher" or not user.is_active:
@@ -189,6 +190,7 @@ def summarize_consultation(incident: Incident, item: WorkItem) -> RoleResult:
             raise PermissionError("녹취 대상이 달라요")
     if note["status"] == "pending":
         try:
+            note.update(org_id=org, child_id=scope.child_id, trace_id=incident.trace_id)
             draft = consultation_notes.analyze(note, check_injection=True)
             with transaction() as conn:
                 if not _same_target(conn, org, booking, scope):

@@ -12,6 +12,7 @@ from app.core.config import settings
 from app.core.constants import CONSULTATION_DRAFT_KEEP_DAYS, MAX_AUDIO_BYTES
 from app.core.errors import ApiError
 from app.core.schedule import KST
+from app.modules.consultations import audit
 
 JOB_TIMEOUT = timedelta(minutes=5)
 
@@ -103,13 +104,15 @@ def update(user, booking_id, body):
 def analyze(note, *, check_injection=False):
     """담임이 올린 음성 한 건만 사용한다. 저장소 잠금 밖에서 호출한다."""
     stub = settings.consultation_analyzer == "stub"
-    transcript = mask_sensitive(analysis.transcribe(media.path(note["audio_path"]), stub=stub))
+    with audit.model_run(note, "transcribe"):
+        transcript = mask_sensitive(analysis.transcribe(media.path(note["audio_path"]), stub=stub))
     if not transcript.strip():
         raise ValueError("빈 받아쓰기예요.")
     if check_injection and suspicious_chunk(transcript):
         raise ValueError("대본 확인이 필요해요.")
-    content = ConsultationContent.model_validate(analysis.summarize(
-        transcript, stub=stub, day=note["created_at"].astimezone(KST).date())).model_dump(mode="json")
+    with audit.model_run(note, "summary"):
+        content = ConsultationContent.model_validate(analysis.summarize(
+            transcript, stub=stub, day=note["created_at"].astimezone(KST).date())).model_dump(mode="json")
     return dict(ai_original={"transcript": transcript, "content": content}, content=content)
 
 

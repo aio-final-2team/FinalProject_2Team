@@ -4,9 +4,11 @@ from datetime import datetime, timedelta
 
 from sqlalchemy import text
 
+from app.modules.notifications import guardian_delivery
 from app.core.db import transaction
 from app.core.consultation_alerts import ENDING, KINDS, alerts, notification_key
 from app.core.schedule import KST, deliver_after
+from app.modules.notifications import audit
 from app.modules.notifications.notifications import CALENDAR_ACCESS
 
 MAX_ATTEMPTS = 3
@@ -14,6 +16,7 @@ RETRY_SECONDS = 60
 
 
 def _failure(connection, notification, code, attempts):
+    guardian_delivery.record(connection, notification, "failed", attempts, code)
     connection.execute(text("""
         INSERT INTO events(org_id,request_id,card_id,daily_note_id,actor_type,action,detail)
         VALUES (:org,:request,:card,:note,'system','tool_failed',
@@ -36,6 +39,7 @@ def _deliver(connection, notification, now):
         UPDATE notifications SET status='sent',sent_at=:now,attempts=attempts+1,last_error=NULL
         WHERE id=:id
     """), {"id": notification["id"], "now": now})
+    guardian_delivery.record(connection, notification, "sent", notification["attempts"] + 1)
 
 
 def deliver_pending(now=None):
@@ -74,6 +78,7 @@ def deliver_pending(now=None):
                 from app.modules.requests.events import record
                 record(connection, {"org_id": row["org_id"], "id": row["request_id"]}, "consultation_reminded",
                        notification_id=row["id"], outcome="expired")
+                guardian_delivery.record(connection, row, "held", row["attempts"], "CONSULTATION_ENDED")
                 continue
             if not row["is_active"]:
                 connection.execute(text("""
@@ -87,22 +92,25 @@ def deliver_pending(now=None):
             if after > now:
                 connection.execute(text("UPDATE notifications SET next_attempt_at=:after WHERE id=:id"),
                                    {"id": row["id"], "after": after})
+                audit.deferred(connection, row, now, after, row["attempts"])
                 continue
             try:
                 with connection.begin_nested():
                     _deliver(connection, row, now)
                 sent += 1
-            except Exception:
+            except Exception as error:
                 attempts = row["attempts"] + 1
                 retry_at = now + timedelta(seconds=RETRY_SECONDS * 2 ** (attempts-1))
                 after = retry_at if row["kind"] == ENDING else deliver_after(
                     retry_at, row["role"], row["risk_level"], row["risk_category"], request_type=row["request_type"],
                     user_id=row["recipient_id"], connection=connection)
-                # 예외 원문에는 개인정보가 섞일 수 있어 고정 실패 코드만 남겨요.
+                code = audit.failure_code(error)
                 connection.execute(text("""
-                    UPDATE notifications SET attempts=:attempts,last_error='DELIVERY_FAILED',
+                    UPDATE notifications SET attempts=:attempts,last_error=:code,
                         status=:status,next_attempt_at=:after WHERE id=:id
-                """), {"id": row["id"], "attempts": attempts, "after": after,
+                """), {"id": row["id"], "attempts": attempts, "after": after, "code": code,
                        "status": "failed" if attempts >= MAX_ATTEMPTS else "pending"})
-                _failure(connection, row, "DELIVERY_FAILED", attempts)
+                _failure(connection, row, code, attempts)
+                if attempts < MAX_ATTEMPTS:
+                    audit.deferred(connection, row, retry_at, after, attempts)
     return sent

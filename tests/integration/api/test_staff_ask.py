@@ -2,6 +2,7 @@
 
 import json
 from datetime import date
+from hashlib import sha256
 from uuid import uuid4
 
 import pytest
@@ -79,6 +80,7 @@ def staff_ask_backend(request, monkeypatch, _reset_store):
 
 def test_staff_ask_answer_masking_and_events_only(client, teacher, director, staff_ask_backend):
     doc = add_doc(staff_ask_backend, "준비물은 수건, 연락 010-0000-0000, test@example.invalid")
+    question = "준비물 010-0000-0000"
     def snapshot():
         if staff_ask_backend == "mock":
             return len(store.state().requests), len(store.state().cards), len(store.state().notifications)
@@ -87,7 +89,7 @@ def test_staff_ask_answer_masking_and_events_only(client, teacher, director, sta
     before = snapshot()
     for actor in (teacher, director):
         r = client.post(BASE + "/staff/ask", headers={**actor, "X-Request-ID": "[TEST]-ask"},
-                        json={"question": "준비물 010-0000-0000"})
+                        json={"question": question})
         assert r.status_code == 200, r.text
         assert r.json() == {"answer": "준비물은 수건이에요.", "conflict": False, "evidence": [{"document_id": doc,
             "title": "[TEST] 안내", "location": "[TEST] 준비", "effective_date": "2026-12-01"}]}
@@ -100,8 +102,12 @@ def test_staff_ask_answer_masking_and_events_only(client, teacher, director, sta
         with transaction() as c:
             events = c.execute(text("SELECT * FROM events WHERE detail->>'tool'='staff_ask'")).mappings().all()
     assert len(events) == 2 and {e["actor_id"] for e in events} == {seed.TEACHER, seed.DIRECTOR}
+    expected_detail = {"tool": "staff_ask", "evidence_count": 1, "trace_id": "[TEST]-ask"}
+    if staff_ask_backend == "db":
+        expected_detail.update(chars=len(question), sha=sha256(question.encode()).hexdigest())
+        assert all(question not in json.dumps(e["detail"], ensure_ascii=False) for e in events)
     assert all(e["action"] == "tool_called" and e["agent_name"] == "document" and e["request_id"] is None
-               and e["card_id"] is None and e["detail"] == {"tool": "staff_ask", "evidence_count": 1, "trace_id": "[TEST]-ask"}
+               and e["card_id"] is None and e["detail"] == expected_detail
                for e in events)
 
 

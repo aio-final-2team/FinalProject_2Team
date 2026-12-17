@@ -1,5 +1,6 @@
 """학부모 문의의 자료 범위를 묶고 근거를 카드에 저장한다."""
 
+from app.modules.memories.records import draft_run, observed_model
 import os
 import json
 from datetime import datetime, timedelta
@@ -16,6 +17,7 @@ from app.modules.orchestration.interfaces import Scope
 from app.core.schedule import KST
 
 from agents.graphs import answer as writing
+from app.modules.requests import audit
 from app.modules.documents.search import search_documents
 
 
@@ -115,7 +117,7 @@ def request_who(req):
     return {"role": "학부모(이 요청을 낸 보호자)", "child": name}
 
 
-def references(req):
+def references(req, *, prompt_limits=False):
     """기억·승인 답은 작성 참고로만 넘기고 인용 후보와 분리한다."""
     from app.modules.memories import memories, saved_answers
     from app.modules.requests.commands import homeroom_teacher
@@ -125,21 +127,22 @@ def references(req):
         with transaction() as conn:
             teacher = req["teacher_id"] if "teacher_id" in req else homeroom_teacher(conn, req)
             codes = REJECTION_REASON_LABELS.keys() - {"slot_unavailable", "room_unavailable"}
-            tones = memories.load_tones(conn, org, teacher) if teacher else []
-            rules = memories.active_rules(conn, org, teacher, codes) if teacher else []
+            tones = memories.load_tones(conn, org, teacher, prompt_limits=prompt_limits) if teacher else []
+            rules = memories.active_rules(conn, org, teacher, codes, prompt_limits=prompt_limits) if teacher else []
             tones.extend({"kind": "rule", "content": rule["rule_text"]} for rule in rules)
     except Exception:
         tones = []
     try:
         with transaction() as conn:
             preferences = memories.load_preferences(conn, org, parent)
-            notes = memories.load_child_notes(conn, org, req["child_id"], parent)
+            notes = memories.load_child_notes(conn, org, req["child_id"], parent, prompt_limits=prompt_limits, query=req.get("body", ""))
     except Exception:
         preferences, notes = [], []
     return dict(memories=tones, preferences=preferences, child_notes=notes,
                 prior_answer=saved_answers.find_saved_answer(req))
 
 
+@draft_run("reply", "request")
 def answer_for_request(req, writer=None, checker=None, forecast=None):
     """forecast는 고정 검색 경로(ANSWER_GATHER=fixed)에서 run_request가 트랜잭션 밖에서 가져와 저장해 둔 예보 근거(없으면 None).
     ANSWER_GATHER=agent면 자료 찾는 AI가 RequestToolbox로 근거를 모으고(예보도 AI가 forecast 도구로 불러요), 못 모으면
@@ -164,9 +167,10 @@ def answer_for_request(req, writer=None, checker=None, forecast=None):
         return chunks
 
     try:
-        return writing.draft_answer(req["body"], search, writer=writer, checker=checker, **references(req),
-                                    today=asked_on(req), gather_tools=RequestToolbox(req), who=request_who(req),
-                                    reply_card=True)
+        with audit.request_run(req, "gather"):
+            return writing.draft_answer(req["body"], search, writer=observed_model(writer or writing.OpenAIModel("DOCUMENT")), checker=observed_model(checker or writing.OpenAIModel("CHECKER")), **references(req),
+                                        today=asked_on(req), gather_tools=RequestToolbox(req), who=request_who(req),
+                                        reply_card=True)
     except Exception:  # 모델·자료 오류가 카드 생성을 막지 않도록 한다
         return writing.fallback(["search", "write"])
 

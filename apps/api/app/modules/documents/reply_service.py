@@ -1,5 +1,7 @@
 """답변 담당. 감독이 조회한 자료와 접수 판을 확인하고 사람이 검토할 초안만 반환한다."""
 
+from app.modules.memories.records import draft_run, dialogue_input, observed_model
+from app.modules.memories.prompt_policy import dialogue as compact_dialogue
 from datetime import date
 
 from sqlalchemy import text
@@ -7,10 +9,12 @@ from sqlalchemy import text
 from agents.compare.holds import answer_gap
 from agents.graphs import answer as writing
 from agents.graphs.gather import pick_candidates
+from agents.graphs.search_audit import selected
 from agents.graphs.role_tools import stopped
 from agents.llm import ModelError, OpenAIModel
 from app.core import users
 from app.core.db import transaction
+from app.core.memory_context import dialogue_window
 from app.core.request_rules import RECLASSIFY_TYPES
 from app.modules.cards import commands as cards
 from app.modules.daily_notes import ports as notes
@@ -20,6 +24,7 @@ from app.modules.orchestration import store
 from app.modules.orchestration.interfaces import CardDraft, Hold, HoldCode, Incident, RoleResult, WorkItem
 from app.modules.orchestration.scope import build_scope
 from app.modules.requests import ports as requests, redraft, supervisor
+from app.modules.requests import audit
 
 __all__ = ["calendar", "documents", "forecast", "law_article", "save_public_source", "draft_answer"]
 
@@ -74,7 +79,7 @@ def request_input(conn, incident):
     if len(rows) > 1:
         req["previous_text"] = next((r["body"] for r in reversed(rows)
                                      if r["sender_role"] in ("teacher", "director")), "")
-    return dict(req, body=body, created_at=rows[-1]["created_at"], teacher_id=scope.teacher_id)
+    return dict(req, body=body, created_at=rows[-1]["created_at"], teacher_id=scope.teacher_id, _memory_dialogue=rows)
 
 
 def _personal(conn, scope, sources):
@@ -108,7 +113,7 @@ def _candidates(conn, scope, req, sources):
                     groups.append(notes.daily_notes(conn, org, scope, day))
                 if writing.child_about_question(req["body"]):
                     groups.append(notes.child_records(conn, org, scope, day))
-        return pick_candidates(groups)
+        return selected(conn, req, groups, pick_candidates(groups))
 
     # 검색·달력 조각의 실제 종류와 본문은 등록된 자료에서만 가져온다.
     scores = {}
@@ -165,6 +170,7 @@ def _correction(incident, item, sources):
     return RoleResult(item, cards=(CardDraft("reply_draft", "correction", payload),))
 
 
+@draft_run("reply", "request")
 def draft_answer(incident: Incident, item: WorkItem, sources: list[dict]) -> RoleResult:
     job, scope = item.work_type, incident.scope
     if job == "correction":
@@ -182,14 +188,17 @@ def draft_answer(incident: Incident, item: WorkItem, sources: list[dict]) -> Rol
             if item.evidence_span[1] > len(body):
                 raise ValueError("질문 범위가 달라요")
             body = body[slice(*item.evidence_span)]
+        body = dialogue_window(compact_dialogue(req, body))[1]
+        dialogue_input(req, body)
         req.update(body=body, type=job)
         candidates = _candidates(conn, scope, req, sources)
 
     from agents.guardrails.sensitive import mask_nested
 
-    result = writing.write_answer(body, mask_nested(candidates), _Model("DOCUMENT"), _Model("CHECKER"),
-                                  **answer.references(req), today=answer.asked_on(req),
-                                  who=answer.request_who(req), reply_card=True)
+    with audit.incident_run(incident, "writer"):
+        result = writing.write_answer(body, mask_nested(candidates), observed_model(_Model("DOCUMENT")), observed_model(_Model("CHECKER")),
+                                      **answer.references(req, prompt_limits=True), today=answer.asked_on(req),
+                                      who=answer.request_who(req), reply_card=True)
     with transaction() as conn:
         current = requests.get_request(conn, scope.org_id, req["id"], lock=True)
         if (not current_input(conn, current, incident.input_version) or current["intent"] == "notice"

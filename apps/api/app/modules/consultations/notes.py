@@ -13,6 +13,7 @@ from app.core.db import transaction
 from app.api.schemas.consultation_notes import ConsultationContent
 from app.core import config
 from app.core.constants import CONSULTATION_DRAFT_KEEP_DAYS
+from app.modules.consultations import audit
 from app.modules.consultations.video import _booking
 from app.modules.orchestration import store
 
@@ -24,7 +25,7 @@ KEEP = timedelta(days=CONSULTATION_DRAFT_KEEP_DAYS)
 @contextmanager
 def edit(user, booking_id):
     with transaction() as connection:
-        _booking(connection, user, booking_id)
+        booking = _booking(connection, user, booking_id)
         row = connection.execute(text("SELECT * FROM consultation_notes WHERE booking_id=:id FOR UPDATE"),
                                  {"id": booking_id}).mappings().one_or_none()
         original = dict(row) if row else None
@@ -38,6 +39,7 @@ def edit(user, booking_id):
             connection.execute(text(f"INSERT INTO consultation_notes ({','.join(fields)}) VALUES ({','.join(values)}) "
                                     f"ON CONFLICT (booking_id) DO UPDATE SET {updates}"),
                                {k: json.dumps(v, ensure_ascii=False) if k in JSON_FIELDS and v is not None else v for k, v in note.items()})
+            audit.note_changed(connection, user, booking, original, note)
 
             if config.settings.agent_design == "a" and note["status"] == "pending" and (
                     not original or original["id"] != note["id"]):
@@ -52,7 +54,7 @@ def claim(note_id):
         row = connection.execute(text("UPDATE consultation_notes SET status='processing',updated_at=now() "
                                       "WHERE id=:id AND status='pending' RETURNING *"),
                                  {"id": note_id}).mappings().one_or_none()
-        return dict(row) if row else None
+        return dict(row, child_id=audit.legacy_child(connection, row)) if row else None
 
 
 def finish(note_id, *, pending=False, **changes):
@@ -61,6 +63,7 @@ def finish(note_id, *, pending=False, **changes):
             return
         connection.execute(text("""
             UPDATE consultation_notes SET status=:status,ai_original=CAST(:ai_original AS jsonb),
+              drafted_at=CASE WHEN :status='draft' THEN now() END,
               content=CAST(:content AS jsonb),failure_reason=:failure_reason,updated_at=now()
             WHERE id=:id AND status=:previous
         """), {"id": note_id, "previous": "pending" if pending else "processing",
@@ -113,6 +116,7 @@ def save_summary(conn: Connection, org_id: UUID, booking_id: UUID, draft: dict) 
         raise ValueError("상담 대본과 초안을 확인해 주세요")
     saved = conn.scalar(text("""
         UPDATE consultation_notes n SET status='draft', updated_at=clock_timestamp(),
+          drafted_at=clock_timestamp(),
           content=CAST(:content AS jsonb), ai_original=CAST(:original AS jsonb)
         FROM consultation_bookings b
         WHERE n.id=:id AND n.org_id=:org AND n.booking_id=:booking AND n.created_by=:teacher

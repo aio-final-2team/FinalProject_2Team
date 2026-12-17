@@ -7,6 +7,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, UploadFile
 from app.api.schemas.common import errors
 from app.api.schemas.consultation_notes import ConsultationNoteEdit, ConsultationNoteOut
 from app.core import consultation_notes as notes, jobs
+from app.core.access_log import mark
 from app.core.auth import CurrentUser, current_user
 from app.core.constants import MAX_AUDIO_BYTES
 
@@ -32,7 +33,10 @@ async def recording(booking_id: UUID, background_tasks: BackgroundTasks,
 @router.get("/consultations/{booking_id}/note", response_model=ConsultationNoteOut,
             responses=errors(401, 403, 404, 422), summary="담임 전용 상담 기록 조회 (FR-18)")
 def note(booking_id: UUID, user: CurrentUser = Depends(current_user)):
-    return notes.detail(user, booking_id)
+    mark(resource="consultation_note")
+    result = notes.detail(user, booking_id)
+    mark(groups={"consultation_note": result["id"]})
+    return result
 
 
 @router.patch("/consultations/{booking_id}/note", response_model=ConsultationNoteOut,

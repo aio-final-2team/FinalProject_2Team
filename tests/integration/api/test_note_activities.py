@@ -439,6 +439,8 @@ def test_note_activity_suggest_accepts_short_answers_and_keeps_first_six(
     assert result["unused_photo_ids"] == ids[1:]
     assert seen["calls"] == 1
     event = suggestion_events(suggest_env)[0]
+    if suggest_env == "db":
+        assert event.pop("elapsed_ms") >= 0  # DB 판은 사진 모델을 부른 사건에 걸린 시간 칸이 더 붙어요
     assert {k: v for k, v in event.items() if k != "trace_id"} == {
         "photo_count": 2, "activity_count": min(count, 6), "provider": "openai"}
 

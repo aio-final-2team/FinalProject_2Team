@@ -1,3 +1,4 @@
+import { ASK_TITLE } from "@/domain/agentNames";
 import { useLayoutEffect, useState } from "react";
 import { Link, Outlet, useLocation, useNavigate } from "react-router";
 import { MeSheet } from "@/components/MeSheet";
@@ -29,10 +30,12 @@ export function StaffLayout({ role }: { role: Exclude<Role, "parent"> }) {
           { to: `${base}/home`, icon: "home", label: "홈", count: 0, also: [`${base}/care`, `${base}/class`, `${base}/feed`, `${base}/memory`, `${base}/notifications`, `${base}/soon`] },
           { to: `${base}/notes`, icon: "document", label: "알림장", count: noteLeft },
           { to: `${base}/inbox`, icon: "inbox", label: "받은함", count: review },
+          { to: `${base}/reviews`, icon: "approve", label: "검토함", count: 0 },
         ]
       : [
           { to: `${base}/overview`, icon: "home", label: "현황", count: 0, also: [`${base}/care`, `${base}/notifications`] },
           { to: `${base}/inbox`, icon: "inbox", label: "받은함", count: review },
+          { to: `${base}/reviews`, icon: "approve", label: "검토함", count: 0 },
           { to: `${base}/feed`, icon: "class", label: "원 소식", count: 0 },
         ];
   const [me, setMe] = useState(false);
@@ -66,7 +69,7 @@ export function StaffLayout({ role }: { role: Exclude<Role, "parent"> }) {
         {role === "teacher" && (
           <Link to={`${base}/ask`} aria-current={tabOn(pathname, { to: `${base}/ask` }) ? "page" : undefined} className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-body font-semibold transition-colors ${tabOn(pathname, { to: `${base}/ask` }) ? "bg-tint text-accent-ink" : "text-ink hover:bg-fill"}`}>
             <SymbolMark motion="curious" className="size-5" />
-            AI에게 묻기
+            {ASK_TITLE}
           </Link>
         )}
         <button
@@ -86,7 +89,7 @@ export function StaffLayout({ role }: { role: Exclude<Role, "parent"> }) {
       </main>
 
       <MeSheet open={me} onClose={() => setMe(false)} />
-      <TabBar center={role === "teacher" ? { to: `${base}/ask`, label: "AI에게 묻기", mascot: true } : undefined} className="max-w-none lg:hidden" items={items.map((it) => ({ to: it.to, icon: it.icon, label: it.label, count: it.count, also: it.also }))} extra={{ icon: "profile", label: "내 정보", onClick: () => setMe(true) }} />
+      <TabBar center={role === "teacher" ? { to: `${base}/ask`, label: ASK_TITLE, mascot: true } : undefined} className="max-w-none lg:hidden" items={items.map((it) => ({ to: it.to, icon: it.icon, label: it.label, count: it.count, also: it.also }))} extra={{ icon: "profile", label: "내 정보", onClick: () => setMe(true) }} />
     </div>
   );
 }

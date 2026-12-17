@@ -6,7 +6,7 @@ from hashlib import sha256
 from pathlib import Path
 
 from agents.guardrails.sensitive import mask_sensitive
-from agents.llm import OpenAIModel
+from agents.llm import OpenAIModel, model_call
 
 FIXTURES = Path(__file__).resolve().parents[1] / "data/fixtures/kg-demo-01/consult_audio"
 PROMPTS = Path(__file__).with_name("prompts")
@@ -25,10 +25,11 @@ def transcribe(path, *, stub):
             raise ValueError("등록되지 않은 가상 음성이에요.")
         return "\n".join(f"{role}: {line}" for role, line in script["lines"])
     from openai import OpenAI
-    with path.open("rb") as audio:
-        return OpenAI(timeout=30, max_retries=0).audio.transcriptions.create(
-            model=os.getenv("LLM_MODEL_TRANSCRIBE") or "gpt-4o-mini-transcribe",
-            file=audio, language="ko", response_format="text")
+    model = os.getenv("LLM_MODEL_TRANSCRIBE") or "gpt-4o-mini-transcribe"
+    with path.open("rb") as audio, model_call(model, "TRANSCRIBE", audio=audio) as call:
+        response = OpenAI(timeout=30, max_retries=0).audio.transcriptions.create(
+            model=model, file=audio, language="ko", response_format="json")
+        return call.transcript(response)
 
 
 def summarize(transcript, *, stub, day):

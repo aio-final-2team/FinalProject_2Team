@@ -21,14 +21,16 @@ from agents.guardrails.sensitive import mask_nested
 from agents.llm import OpenAIModel, keep_trace
 from app.core.constants import CARE_REQUEST_TYPES, OUT_OF_SCOPE_MESSAGES
 from app.core.db import transaction
+from app.core.memory_context import dialogue_window
 from app.core.request_id import active_trace_id
 from app.core.schedule import KST
 from app.modules.cards import commands as cards
+from app.modules.memories.records import draft_run
 from app.modules.consultations.event_checks import CalendarEvent, review_payload
-from app.modules.orchestration import store
+from app.modules.orchestration import flow_audit, store
 from app.modules.orchestration.interfaces import CardDraft, Incident, OwnerPorts, Report, RoleResult, WorkItem
 from app.modules.orchestration.scope import build_scope
-from app.modules.requests import commands, supervisor
+from app.modules.requests import audit, commands, supervisor
 from app.modules.requests.events import record, set_status
 from app.modules.requests.ports import latest_parent_version
 
@@ -254,6 +256,7 @@ class _Superseded(Exception):
     pass
 
 
+@draft_run("reply", "request")
 def _extra_reply(event, item, sources):
     """추가 답변도 보호자 범위와 해당 업무의 자료 제한을 적용하고 검토안만 반환한다."""
     from agents.graphs import answer
@@ -335,15 +338,16 @@ class _Run:
             log.warning("A 늦은 초안 저장 생략 error_type=%s", type(exc).__name__)
 
     def json(self, system, user):
-        if not self.event.request_type:
-            return OpenAIModel("SUPERVISOR").json(system, user)
-        if self.event.request_type in supervisor.RISK_TYPES and not self.plan:
-            system += "\n권한 밖 안내에 쓸 말투로, 보호자 글이 격식체면 최상위 formal에 true, 아니면 false를 적는다."
-        return OpenAIModel("SUPERVISOR").json(system + """
+        if self.event.request_type:
+            if self.event.request_type in supervisor.RISK_TYPES and not self.plan:
+                system += "\n권한 밖 안내에 쓸 말투로, 보호자 글이 격식체면 최상위 formal에 true, 아니면 false를 적는다."
+            system += """
 items에 마지막 보호자 글의 업무마다 분류 칸과 work_type, quote를 원문 순으로 넣는다. 공백 외에는 빠짐없이 그대로 나눈다.
 선택 유형을 유지하고 명시된 다른 업무도 각각 분리한다. inquiry(문의), complaint(민원), consultation(면담),
 pickup(귀가), medication(투약)만 쓴다. 복합 글은 유형별로 묶고 단일 문의의 여러 질문은 따로 나눈다.
-귀가의 pickup_relation, pickup_time 또는 투약의 medication_name, medication_dose, medication_time을 그대로 인용한다.""", user)
+귀가의 pickup_relation, pickup_time 또는 투약의 medication_name, medication_dose, medication_time을 그대로 인용한다."""
+        with audit.incident_run(self.event, "supervisor"):
+            return OpenAIModel("SUPERVISOR").json(system, user)
 
     def group_consultations(self, pieces, proposal):
         """한 상담의 연속된 요청·시간·대체 조건은 한 항목으로 묶어 상담 검토가 겹치지 않게 한다."""
@@ -362,7 +366,7 @@ pickup(귀가), medication(투약)만 쓴다. 복합 글은 유형별로 묶고 
         items = tuple(WorkItem(i, job, span) for i, (job, span, _) in enumerate(pieces, 1))
         with self.transaction() as conn:
             if supervisor.record_classification(conn, self.ports.requests, event, whole):
-                next(f for j, _, f in pieces if j == event.request_type)["repeat"] = True
+                next(self.plan[i] for i, (job, _, _) in enumerate(pieces, 1) if job == event.request_type)["repeat"] = True
             keys = self.register(conn, event.org_id, self.root, items)
             inputs = dict(self.source_inputs(conn, planner), slot_preferences=slot_preferences)
         with ThreadPoolExecutor(max_workers=3) as pool:
@@ -388,7 +392,7 @@ pickup(귀가), medication(투약)만 쓴다. 복합 글은 유형별로 묶고 
         """분류한 계획에서 권한 밖 안내가 필요한 항목의 문안을 잠금 밖에서 미리 만든다."""
         if any(f["urgency"] == "urgent" for f in (whole, *self.plan.values())):
             return
-        for fields in self.plan.values():
+        for fields in (f for i, f in self.plan.items() if i):
             if fields["out_of_scope_kind"]:
                 fields["formal"] = isinstance(proposal, dict) and proposal.get("formal") is True
                 self._prepare_notice(fields)
@@ -417,7 +421,7 @@ pickup(귀가), medication(투약)만 쓴다. 복합 글은 유형별로 묶고 
         if not _request(conn, self.event, lock=True)[0]:
             store.register_items(conn, org, self.root, ())
             raise _Superseded
-        commands.save_classification(conn, org, rid, fields)
+        commands.save_classification(conn, org, rid, audit.from_plan(fields, self.plan))
 
     def register(self, conn, org, parent, items):
         keys = store.register_items(conn, org, parent, items)
@@ -427,7 +431,8 @@ pickup(귀가), medication(투약)만 쓴다. 복합 글은 유형별로 묶고 
                                                 "repeat", "care_spans") if k in fields}
                 if fields.get("formal"):
                     flags["formal"] = True
-                record(conn, {"id": self.event.source_id, "org_id": org}, "assigned", dispatch_id=str(key), flags=flags)
+                record(conn, {"id": self.event.source_id, "org_id": org}, "assigned", dispatch_id=str(key), flags=flags,
+                       **audit.classification(fields))
         return keys
 
     def claim(self, conn, org, key, until):
@@ -468,7 +473,7 @@ pickup(귀가), medication(투약)만 쓴다. 복합 글은 유형별로 묶고 
                 kind = event.request_type
                 planner = (SourceClassifier(self, kind, event.scope.today)
                            if kind in ("medication", *supervisor.RISK_TYPES) else self)
-                proposal = supervisor.classify_request(kind, supervisor.safe_body(self.body), planner)
+                proposal = supervisor.classify_request(kind, dialogue_window(supervisor.safe_body(self.body))[1], planner)
                 whole, pieces = mixed_items(kind, self.body, proposal)
                 if whole["urgency"] == "urgent":
                     proposal = dict(proposal, urgency="urgent")
@@ -480,8 +485,8 @@ pickup(귀가), medication(투약)만 쓴다. 복합 글은 유형별로 묶고 
                 slot_preferences = {}
                 if pieces:
                     pieces, slot_preferences = self.group_consultations(pieces, proposal)
-                self.plan = {i: f for i, (_, _, f) in enumerate(
-                    pieces or supervisor.classify_items(kind, self.body, model)[1], 1)}
+                planned_whole, planned_pieces = (whole, pieces) if pieces else supervisor.classify_items(kind, self.body, model)
+                self.plan = audit.plan(kind, planned_whole, planned_pieces, proposal)
                 self.prepare_notices(whole, proposal)
                 if pieces:
                     return self.split(whole, pieces, planner, slot_preferences)
@@ -509,6 +514,7 @@ pickup(귀가), medication(투약)만 쓴다. 복합 글은 유형별로 묶고 
                 payload = dict(text=f"{label} 확인 필요 {facts}".strip(), evidence_ids=[str(event.source_id)])
                 result = replace(result, cards=(CardDraft("needs_info", item.work_type, payload),), needs_info=())
             result, = self.ports.final_check(event, (result,))
+            result = flow_audit.checked(result, self.ports.final_check)
         if fields.get("repeat"):
             result = replace(result, reports=(*result.reports, Report("반복 민원")))
         _save(self.ports, event, self.root, stopped(result, stop), self.inputs)
@@ -825,6 +831,7 @@ def _run_events(conn, event, claim, row):
                 draft = CardDraft("director_report", "event_check", review_payload(name, data))
                 result = replace(result, cards=(draft,))
         result, = owners.final_check(event, (result,))
+        result = flow_audit.checked(result, owners.final_check)
         if item.work_type == "event_check" and any(h.code == "H1" for h in result.holds):
             if teacher := commands.homeroom_teacher(conn, row, lock=True):
                 notice = record(conn, dict(org_id=org, id=None), "checked", dispatch_id=str(key), trace_id=event.trace_id)
