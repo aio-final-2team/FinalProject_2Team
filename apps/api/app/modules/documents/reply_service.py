@@ -51,7 +51,8 @@ class _Model(OpenAIModel):
 
 def current_input(conn, req, version):
     rows = requests.messages(conn, req["org_id"], req["id"])
-    return bool(rows and rows[-1]["id"] == version and rows[-1]["sender_role"] == "parent")
+    latest = requests.latest_parent_version(rows)
+    return latest is not None and latest == version
 
 
 def request_input(conn, incident):
