@@ -94,7 +94,7 @@ def _request(conn, event, *, lock=False):
 
 def _incident(conn, row):
     org, source, kind = row["org_id"], UUID(row["source_id"]), row["source_kind"]
-    teacher = commands._user(org, row["teacher_id"], "teacher") if row["teacher_id"] else None
+    teacher = commands._user(org, row["teacher_id"], "teacher") if row["teacher_id"] and kind != "event_check" else None
     req = None
     if kind == "request":
         req = commands.get_request(conn, org, source)
@@ -102,7 +102,13 @@ def _incident(conn, row):
     elif kind == "event_check":
         from app.modules.documents import ingest
         doc = ingest._row(conn, org, source)
-        actor = commands._user(org, doc["uploaded_by"], "teacher", "director")
+        if doc["classroom_ids"]:
+            actor = commands._user(org, doc["uploaded_by"], "teacher", "director")
+        else:
+            staff = ingest.event_staff(conn, org, row["classroom_id"], datetime.now(KST).date())
+            if not staff:
+                raise PermissionError("행사를 점검할 담임 또는 원장이 필요해요")
+            actor = commands._user(org, staff.id, staff.role)
     else:
         actor = teacher
     scope = build_scope(conn, org, actor, classroom_id=row["classroom_id"], child_id=row["child_id"],
