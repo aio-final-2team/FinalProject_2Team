@@ -221,6 +221,23 @@ def draft(user, body: NoteBatchIn, background_tasks, *, closing=False, child_id=
         validate_covers(covers, photos, user.org_id, body.classroom_id, body.note_date)
         if created and active:
             review.create_batch(connection, dict(entry, child_id=child_id if empty else None))
+        elif closing and empty and active:
+            received = connection.scalar(text("""
+                SELECT EXISTS (SELECT FROM agent_dispatch WHERE org_id=:org AND source_kind='daily_note'
+                  AND source_id=:id AND seq IS NULL
+                  AND (child_id IS NULL OR child_id IS NOT DISTINCT FROM CAST(:child AS uuid)))
+            """), dict(org=user.org_id, id=str(entry["id"]), child=child_id))
+            if not received:
+                # 다른 아이의 실행을 덮어쓰지 않는다. 진행 중이면 접수를 거절해 재시도를 명시한다.
+                if entry["draft_status"] in ("queued", "running"):
+                    raise ApiError(409, "INVALID_TRANSITION")
+                version = run_state(connection, entry["id"])["input_version"] + 1
+                entry = connection.execute(text("""
+                    UPDATE daily_note_inputs SET draft_status='queued' WHERE id=:id RETURNING *
+                """), dict(id=entry["id"])).mappings().one()
+                requeued(connection, entry["id"], "user", user.id)
+                review.enqueue(connection, dict(entry, child_id=child_id), version)
+                created = True
         elif (not created and active and not empty and not entry["activities"] and not entry["activity_items"]
               and entry["draft_status"] in ("failed", "succeeded") and not connection.scalar(text(
                   "SELECT 1 FROM daily_notes WHERE input_id=:id AND status='sent' LIMIT 1"), dict(id=entry["id"]))):
