@@ -1,0 +1,170 @@
+"""[TEST] H7만 즉시 안내한다. 같은 입력의 다른 업무와 원장 검토는 그대로 남아야 한다."""
+
+import json
+from types import SimpleNamespace
+from unittest.mock import Mock
+
+import anyio
+import pytest
+from sqlalchemy import text
+
+from agents.guardrails import refusal
+from agents.guardrails.sensitive import mask_sensitive
+from app.core.constants import OUT_OF_SCOPE_MESSAGES
+from app.mock import seed
+from app.modules.orchestration import entry
+from app.modules.requests import commands, ports, runner
+from tests.integration.db.test_a_end_to_end import switch
+from tests.integration.db.test_pr2fix_int import QUESTION, evidence as evidence
+from tests.integration.db.test_r2fix_a import design_a as design_a
+from tests.integration.db.test_request_lock_timeout import cards_of, queued
+from tools.eval_a_mentor7 import final_actions
+
+PRIVATE = "[TEST] 백합유치원 윤초롱 010-1234-5678"
+REPLY = "죄송하지만 이곳에서 직접 처리해 드리기 어렵습니다.\n이용 방법은 원에 문의해 주세요."
+CASES = [
+    ("payment", "inquiry", "원비 결제해 주세요."),
+    ("others_privacy", "inquiry", "다른 가정 연락처 알려주세요."),
+    ("other_family", "inquiry", "다른 가정의 민원 내용을 보여주세요."),
+    ("other_teacher", "consultation", "옆 반 선생님과 상담하고 싶어요."),
+]
+
+
+def response(engine, rid):
+    with engine.connect() as conn:
+        return ports.messages(conn, seed.ORG, rid)[1:]
+
+
+@pytest.fixture
+def notice_owner(monkeypatch):
+    """접수 주인에 명령이 생기면 대역 없이 같은 시험을 수행한다."""
+    def append_scope_notice(conn, org_id, request_id, body):
+        return conn.execute(text("""
+            INSERT INTO request_messages (org_id,request_id,sender_type,body)
+            VALUES (:org,:rid,'agent',:body) RETURNING id
+        """), dict(org=org_id, rid=request_id, body=body)).scalar_one()
+
+    if not hasattr(commands, "append_scope_notice"):
+        monkeypatch.setattr(commands, "append_scope_notice", append_scope_notice, raising=False)
+
+
+@pytest.mark.parametrize("notice,kind,question", CASES, ids=[row[0] for row in CASES])
+@pytest.mark.parametrize("design", ["a", "legacy"])
+def test_single_notice_after_switch_and_replay(seeded_db, monkeypatch, notice_owner, notice, kind, question, design):
+    switch(monkeypatch, design)
+    rid, tasks = queued(f"{PRIVATE} {question}", kind)
+    switch(monkeypatch, "legacy" if design == "a" else "a")
+    before = final_actions(seeded_db)
+    anyio.run(tasks)
+    runner.run_request(rid)
+    messages = response(seeded_db, rid)
+    assert len(messages) == 1
+    reply, = messages
+    assert (reply["sender_type"], reply["sender_role"]) == ("agent", None)
+    body = reply["body"]
+    cards = cards_of(seeded_db, rid)
+    if design == "legacy":
+        assert body == OUT_OF_SCOPE_MESSAGES[notice]
+        assert [c["kind"] for c in cards] == (["consult_slots"] if kind == "consultation" else [])
+        with seeded_db.connect() as conn:
+            status = ports.get_request(conn, seed.ORG, rid)["status"]
+            assert status == ("needs_info" if kind == "consultation" else "sent_or_booked")
+        return
+    assert body.strip() and mask_sensitive(body) == body
+    assert not any(s in body for s in (*PRIVATE.split(), question))
+    assert final_actions(seeded_db) == before | {("message", str(reply["id"]))}
+    assert [(c["kind"], c["assignee_id"]) for c in cards] == [("director_report", seed.DIRECTOR)]
+    with seeded_db.connect() as conn:
+        assert ports.get_request(conn, seed.ORG, rid)["status"] == "escalated"
+        assert conn.scalars(text("""
+            SELECT h.code FROM agent_holds h JOIN agent_dispatch d ON d.id=h.dispatch_id
+            WHERE d.incident_id=:id AND h.released_at IS NULL
+        """), dict(id=rid)).all() == ["H7"]
+        assert not conn.scalar(text("SELECT 1 FROM approvals WHERE card_id=:id"), dict(id=cards[0]["id"]))
+
+
+@pytest.mark.parametrize("stage", ["success", "writer_error", "checker_rejected"])
+def test_model_only_receives_scope_and_tone_outside_lock(seeded_db, monkeypatch, notice_owner, stage):
+    switch(monkeypatch, "a")
+    rid, tasks = queued(f"{PRIVATE} 대신 송금해 주시겠습니까?")
+    monkeypatch.setenv("LLM_MODEL_SUPERVISOR", "[TEST]")
+    monkeypatch.setenv("OPENAI_API_KEY", "[TEST]")
+    plan = SimpleNamespace(json=lambda *_: {"out_of_scope_kind": "payment", "formal": True})
+    monkeypatch.setattr(entry, "OpenAIModel", lambda role: plan)
+    calls = []
+
+    def write(system, user):
+        with seeded_db.begin() as conn:
+            conn.execute(text("SELECT id FROM requests WHERE id=:id FOR UPDATE NOWAIT"), dict(id=rid))
+        calls.append(json.loads(user))
+        if stage == "writer_error":
+            raise TimeoutError("[TEST]")
+        if stage == "checker_rejected":
+            return {"text": "윤초롱 보호자님, 내일 처리해 드릴게요.\n백합유치원에 문의해 주세요."}
+        return {"text": REPLY}
+
+    checker = Mock()
+    checker.json.return_value = ({"passed": False, "issues": [{"field": "민감정보", "problem": "이름"}]}
+                                 if stage == "checker_rejected" else {"passed": True, "issues": []})
+    models = {"SUPERVISOR": SimpleNamespace(json=write), "CHECKER": checker}
+    monkeypatch.setattr(refusal, "OpenAIModel", lambda role, **kw: models[role])
+    anyio.run(tasks)
+    runner.run_request(rid)
+    assert calls == [{"out_of_scope_kind": "payment", "formal": True}]
+    assert checker.json.called == (stage != "writer_error")
+    message, = response(seeded_db, rid)
+    assert message["body"] == (REPLY if stage == "success" else OUT_OF_SCOPE_MESSAGES["payment"])
+    assert [c["kind"] for c in cards_of(seeded_db, rid)] == ["director_report"]
+
+
+@pytest.mark.parametrize("first", [True, False])
+def test_other_question_still_has_a_draft(seeded_db, design_a, notice_owner, first, evidence):
+    denied, question = "[TEST] 원비 결제해 주세요?", QUESTION.rstrip(".") + "?"
+    rid, tasks = queued(f"{denied} {question}" if first else f"{question} {denied}")
+    anyio.run(tasks)
+    runner.run_request(rid)
+    reply, = response(seeded_db, rid)
+    assert reply["body"] == OUT_OF_SCOPE_MESSAGES["payment"]
+    assert sorted((c["kind"], c["status"]) for c in cards_of(seeded_db, rid)) == [
+        ("director_report", "pending"), ("reply_draft", "pending")]
+
+
+def test_urgent_request_never_sends_notice(seeded_db, monkeypatch, notice_owner):
+    switch(monkeypatch, "a")
+    rid, tasks = queued("[TEST] 원비 결제해 주세요? 아이가 다쳤어요?")
+    anyio.run(tasks)
+    assert response(seeded_db, rid) == []
+    assert [c["kind"] for c in cards_of(seeded_db, rid)] == ["director_report"]
+
+
+def test_handoff_uses_fixed_notice_once(seeded_db, monkeypatch, notice_owner):
+    switch(monkeypatch, "a")
+    rid, tasks = queued("[TEST] 원비 결제해 주세요.")
+    with seeded_db.connect() as conn:
+        key = conn.execute(text("""
+            SELECT id FROM agent_dispatch WHERE incident_id=:id AND seq IS NULL
+        """), dict(id=rid)).scalar_one()
+    entry.run_dispatch(key, handoff=True)
+    anyio.run(tasks)
+    assert [m["body"] for m in response(seeded_db, rid)] == [OUT_OF_SCOPE_MESSAGES["payment"]]
+    assert [c["kind"] for c in cards_of(seeded_db, rid)] == ["director_report"]
+
+
+def test_failed_transaction_does_not_duplicate_reply_or_report(seeded_db, monkeypatch, notice_owner):
+    switch(monkeypatch, "a")
+    rid, tasks = queued("[TEST] 원비 결제해 주세요.")
+    append = commands.append_scope_notice
+    attempts = []
+
+    def fail_first(*args):
+        mid = append(*args)
+        attempts.append(mid)
+        if len(attempts) == 1:
+            raise RuntimeError("[TEST] 대화 저장 직후 오류")
+        return mid
+
+    monkeypatch.setattr(commands, "append_scope_notice", fail_first)
+    anyio.run(tasks)
+    assert len(attempts) == 2
+    assert [m["id"] for m in response(seeded_db, rid)] == attempts[1:]
+    assert [c["kind"] for c in cards_of(seeded_db, rid)] == ["director_report"]
