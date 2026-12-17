@@ -26,6 +26,7 @@ class SourceClassifier:
         self.model, self.kind, self.today = model, kind, today
         self.gaps, self.sources = {}, []
         self.items = []
+        self.handoff = None
 
     def json(self, system, user):
         if self.kind == "medication":
@@ -45,6 +46,11 @@ class SourceClassifier:
 {law_spec()}"""
             if self.kind != "complaint":
                 instruction += f"""
+마지막 보호자 글에 선택 유형과 다른 업무가 명시되면 최상위 handoff에
+{{"needed":"consultation 또는 inquiry","quote":"그 업무를 요청한 항목 전체 원문"}}을 쓴다. 없으면 null이다.
+consultation은 직접 만나거나 통화할 시간을 잡아 달라는 요청이다. 신청 방법 문의나 과거 상담 언급은 제외한다.
+inquiry는 상담 주제나 가능 시각과 별개로 지금 답을 요구한 질문이다. 인계할 문의도 care_sources에 포함한다.
+배경까지 한 업무뿐이면 그 글 전체를 인용한다. 독립된 질문은 items에서 나누고 인계 구절에 섞지 않는다.
 같은 상담의 신청·희망 시간·대체 시간 질문은 한 항목에 둔다. 독립 상담은 따로 둔다.
 각 consultation 항목의 slot_quote에는 해당 상담을 원하는 날짜·시간을 원문 그대로 인용한다.
 귀가 시각 등 다른 업무의 시각은 제외하고, 상담 희망 시간 없이 배경만 있으면 null로 둔다.
@@ -54,6 +60,8 @@ class SourceClassifier:
 날짜별 도구는 {CHILD_TOOLS}이다. args는 {{"date":"YYYY-MM-DD"}}로 오늘부터 과거 {DAYS_BEFORE}일 안이다.
 질문에 적힌 날짜나 요일을 환산하고 날짜가 없으면 오늘로 한다. care는 기존 신청의 접수일을 쓴다."""
         proposal = self.model.json(system + instruction, user)
+        if isinstance(proposal, dict):
+            self.handoff = proposal.get("handoff")
         if isinstance(proposal, dict) and isinstance(proposal.get("items"), list):
             self.items = proposal["items"]
         if isinstance(proposal, dict) and isinstance(proposal.get("care_gaps"), dict):

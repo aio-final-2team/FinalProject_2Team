@@ -25,6 +25,40 @@ consult_slots 조회 뒤 write_card는 kind=consult_slots, payload={}로 쓴다.
 다른 업무는 report_to_supervisor의 needed와 reason으로 보고한다. 직접 발송이나 확정은 금지한다."""
 
 
+def handoff_items(event, initial, body, latest, planner):
+    """현재 보호자 글에서 통째로 인용한 연속 항목만 원 담당의 한 보고로 묶는다."""
+    from app.modules.requests.supervisor import validate_proposal
+
+    scope, kind, proposal = event.scope, event.request_type, planner.handoff
+    if (event.source_kind != "request" or event.incident_id != event.source_id
+            or not scope.child_id or not scope.guardian_id or scope.actor_id != scope.guardian_id
+            or not isinstance(proposal, dict) or proposal.keys() != {"needed", "quote"}):
+        return initial
+    needed, quote = proposal["needed"], proposal["quote"]
+    if (not isinstance(needed, str) or {kind, needed} != {"inquiry", "consultation"}
+            or any(i.work_type != kind or not i.evidence_span for i in initial)
+            or not isinstance(quote, str) or not quote.replace("■", "").strip() or body.count(quote, latest) != 1
+            or holds.classification(validate_proposal(needed, quote, {}))):
+        return initial
+    # 분류기가 선택 유형을 바꿔 제안하면 감독은 전체 글로 돌아간다. 버려진 제안의 위험도 우회하지 않는다.
+    if len(initial) == 1 and any(not isinstance(p, dict) or holds.classification(p) or p.get("intent") == "notice"
+                                 for p in planner.items):
+        return initial
+    start = body.index(quote, latest)
+    end = start + len(quote)
+    matched = [i for i in initial if i.evidence_span[0] < end and i.evidence_span[1] > start]
+    if (not matched or max(latest, matched[0].evidence_span[0]) != start or matched[-1].evidence_span[1] != end
+            or any(holds.classification(initial[i]) or initial[i].get("intent") != "ask" for i in matched)):
+        return initial
+    result = {}
+    for item, fields in initial.items():
+        if item == matched[0]:
+            result[replace(item, evidence_span=(start, end))] = dict(fields, handoff=needed)
+        elif item not in matched:
+            result[item] = fields
+    return result
+
+
 def _preference(body, today):
     from app.core.schedule import KST
     from app.modules.consultations.slots import fallback_preference
@@ -74,7 +108,7 @@ def consultation_items(initial, body, today, latest, proposals, *, merge):
     """분류 직후 한 상담의 연속된 요청·시간·대체 조건을 한 배정으로 저장한다."""
     fragments = {item: body[max(item.evidence_span[0], latest):item.evidence_span[1]]
                  for item, fields in initial.items() if item.work_type == "consultation" and item.evidence_span
-                 and not holds.classification(fields) and fields.get("intent") == "ask"}
+                 and not fields.get("handoff") and not holds.classification(fields) and fields.get("intent") == "ask"}
     if len(fragments) < 2:
         return initial, {}
     quotes = _slot_quotes(proposals, fragments, today)
@@ -103,6 +137,9 @@ def run_worker(ports, incident, assignments, inputs, model):
         slot_day, covered = None, False
         box = Toolbox(ports, incident, item, inputs)
         job, history = item.work_type, []
+        if needed := context.get("handoff"):
+            yield box.call("report_to_supervisor", dict(needed=needed, reason="보호자가 요청한 별도 업무"))
+            continue
         reads = box.reply_reads(body) if job in RECLASSIFY_TYPES and model is None else []
         related = inputs.get("related", {}).get(item, ())
         if related and model is None and not reads and not child_about_question(body):

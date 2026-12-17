@@ -10,7 +10,7 @@ from itertools import groupby
 from agents.compare import holds
 from agents.graphs.answer import _evidence_key
 from agents.graphs.role_tools import CareReview, SourceClassifier, stopped
-from agents.graphs.role_worker import consultation_items, run_worker
+from agents.graphs.role_worker import consultation_items, handoff_items, run_worker
 from agents.graphs.work_types import ROUTES
 from agents.guardrails.sensitive import mask_nested, mask_sensitive
 from agents.llm import ModelError, keep_trace
@@ -39,7 +39,7 @@ def _reply_groups(initial, latest):
     def key(item):
         fields = initial[item]
         if (item.work_type in RECLASSIFY_TYPES and item.evidence_span and item.evidence_span[0] >= latest
-                and fields.get("intent") == "ask" and not holds.classification(fields)):
+                and not fields.get("handoff") and fields.get("intent") == "ask" and not holds.classification(fields)):
             return item.work_type, fields["topic_key"]
 
     for label, items in groupby(initial, key):
@@ -122,6 +122,12 @@ def _save(ports, event, claim, result, inputs):
             public = item.work_type == event.request_type and draft.kind in ("reply_draft", "consult_slots")
             card = ports.cards.save_card(*args, draft) if public else None
             ports.cards.save_review(*args, draft, card_id=card)
+        if (drafts and event.source_kind == "request" and inputs.get("handoff_item") == item
+                and req.get("status") == "classified"):
+            # 내부안만 있어도 검토 대기다. 공개 카드가 없어 접수 스트림이 분류 중에 머물지 않게 한다.
+            from app.modules.requests.events import set_status
+
+            set_status(conn, req, "awaiting_review", action="checked", dispatch_id=str(key))
         reasons = [mask_sensitive(r.reason) for r in result.reports if r.needed == "human"]
         if reasons:
             ports.cards.save_review(*args, CardDraft("director_report", "human", {"summary": " / ".join(reasons)}))
@@ -163,7 +169,10 @@ def dispatch(incident: Incident, ports: OwnerPorts, claim: Claim, *, lease_until
         pieces = [(kind, (0, len(body)), whole)]
     initial = {WorkItem(i, job, span): fields for i, (job, span, fields) in enumerate(pieces, 1)}
     if planner and kind in ("consultation", "inquiry"):
-        initial, preferences = consultation_items(initial, masked, incident.scope.today, getattr(body, "latest_start", 0),
+        latest = getattr(body, "latest_start", 0)
+        if not urgent and whole.get("intent") == "ask":
+            initial = handoff_items(incident, initial, masked, latest, planner)
+        initial, preferences = consultation_items(initial, masked, incident.scope.today, latest,
                                                   planner.items, merge=(workers or {}).get("schedule") is None)
         inputs = dict(inputs, slot_preferences=preferences)
     next_seq = len(pieces) + 1
@@ -241,6 +250,8 @@ def dispatch(incident: Incident, ports: OwnerPorts, claim: Claim, *, lease_until
                         for job in jobs:
                             assigned.add(job)
                             follow = WorkItem(next_seq, job, item.evidence_span)
+                            if initial.get(item, {}).get("handoff") == job:
+                                inputs = dict(inputs, handoff_item=follow)
                             next_seq += 1
                             paths[follow] = paths[item] | {ROUTES[job]}
                             pending[claims[item]][follow] = {"report": request}
