@@ -2,6 +2,7 @@
 
 from sqlalchemy import text
 
+from app.core.pii_fields import read_rows
 from agents.compare import holds
 from agents.graphs.answer import PERSONAL
 
@@ -12,10 +13,10 @@ def answer_context(box, picked):
         return {"role": "교직원"}
     who = {"role": "학부모(이 요청을 낸 보호자)"}
     if box.job == "inquiry" and any(c.get("source") in PERSONAL for c in picked):
-        rows = box._rows("""
+        rows = read_rows(box._rows("""
             SELECT display_name FROM public.children
             WHERE org_id=:org AND classroom_id=:class AND id=:child
-        """)
+        """), "children")
         if rows:
             who["child"] = rows[0]["display_name"]
     return who

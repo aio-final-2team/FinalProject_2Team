@@ -2,6 +2,8 @@
 
 from sqlalchemy import text
 
+
+from db.seeds.pii import name_value
 from app.core.onboarding import virtual_directory
 
 
@@ -27,4 +29,5 @@ def seed_birth_dates(connection, convert=lambda value: value):
         return
     connection.execute(text("""
         UPDATE children SET birth_date=:birth_date WHERE org_id=:org AND id=:id AND is_virtual AND birth_date IS NULL
-    """), [{"org": convert(seed.ORG), "id": convert(row["id"]), "birth_date": row["birth_date"]} for row in seed.CHILDREN])
+    """), [{"org": convert(seed.ORG), "id": convert(row["id"]),
+            "birth_date": name_value(connection, row["birth_date"], "children.birth_date")} for row in seed.CHILDREN])

@@ -36,6 +36,7 @@ TEMPLATE = "yccmp_seed"
 MODEL = "gpt-6-luna"
 KST = timezone(timedelta(hours=9))
 START = datetime(2026, 12, 9, 14, tzinfo=KST)
+_MIGRATION_LOCK = Lock()  # Alembic의 context는 같은 프로세스 안에서 공유돼요.
 
 
 def configure():
@@ -271,6 +272,11 @@ def restore(folder=DEFAULT_FOLDER):
         try:
             engine = create_engine(url.set(database=name), connect_args={"options": "-c timezone=Asia/Seoul"})
             try:
+                # 보관된 옛 템플릿도 복제본에서만 현재 저장 형식으로 올려요.
+                config = Config(str(API / "alembic.ini"))
+                with _MIGRATION_LOCK, engine.begin() as connection:
+                    config.attributes["connection"] = connection
+                    command.upgrade(config, "head")
                 yield engine
             finally:
                 engine.dispose()

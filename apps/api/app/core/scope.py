@@ -10,6 +10,7 @@ from datetime import datetime
 
 from sqlalchemy import text
 
+from app.core.pii_fields import read_row
 from app.core.db import transaction
 from app.core.errors import ApiError
 from app.core.request_id import active_trace_id
@@ -63,8 +64,8 @@ def classroom_in_scope(user, classroom_id, *, connection=None):
 
 def child_in_scope(user, child_id, *, connection=None):
     with (transaction() if connection is None else nullcontext(connection)) as connection:
-        row = connection.execute(text("SELECT * FROM children WHERE id=:id AND org_id=:org"),
-                                 {"id": child_id, "org": user.org_id}).mappings().one_or_none()
+        row = read_row(connection.execute(text("SELECT * FROM children WHERE id=:id AND org_id=:org"),
+                                 {"id": child_id, "org": user.org_id}).mappings().one_or_none(), "children")
         allowed = row is not None and (
             _guardian(connection, user, child_id) if user.role == "parent"
             else _classroom(connection, user, row["classroom_id"]))

@@ -3,6 +3,7 @@
 import json
 from collections import defaultdict
 
+from app.core.pii_fields import read_rows
 from agents.guardrails.injection import suspicious_chunk
 from app.core.care import care_view
 from app.core.note_activities import activity_evidence
@@ -58,7 +59,7 @@ def day_dossier(box):
     calendar = box.call("calendar", {})
     photos = box.call("photo_status", {})
     classroom = box._rows("SELECT id,name FROM public.classrooms WHERE id=:class AND org_id=:org")[0]
-    roster = box._rows("SELECT id::text,display_name FROM public.children WHERE org_id=:org AND classroom_id=:class ORDER BY created_at,id")
+    roster = read_rows(box._rows("SELECT id::text,display_name FROM public.children WHERE org_id=:org AND classroom_id=:class ORDER BY created_at,id"), "children")
     records = box._rows("""
         SELECT id,child_id::text,body FROM design_b.daily_records WHERE org_id=:org AND classroom_id=:class
           AND note_date=:today AND deleted_at IS NULL AND (CAST(:child AS uuid) IS NULL OR child_id=:child)

@@ -6,6 +6,8 @@
 
 0034 기준 표 56개·뷰 2개·트리거 2개·FK 124개·컬럼 517개예요. 0035(퇴소 시각·원 삭제 이력) → 0036(배정·보류) → 0037(검토·행사 점검) 순서예요. 0037 당시에는 표 61개·뷰 2개·트리거 2개·FK 137개·컬럼 582개였어요. 0038 상담 대본·0044 정정 후보·0039 기록·0040 요청 감사·0041 기억 감사·0046 상담 감사·0047 검토 이력 다음으로 얼굴 등록 0049를 적용해요. 설계 DDL v0.45는 표 66개·뷰 2개·트리거 4개·FK 149개·컬럼 648개예요. Alembic 관리 표와 확장 객체는 이 수에서 빼요.
 
+0050은 `children.display_name`·`children.birth_date`·`users.display_name`·`accounts.display_name`의 기존 행을 암호화하고 생일을 date에서 text로 바꿔요. `PII_KEYS`·`PII_ACTIVE_KEY`·`PII_INDEX_KEY`가 없으면 빈 DB에서도 실패해요. `downgrade 0049`은 같은 키로 복호화해 이름과 date 생일을 복원해요. 화면의 이름·생일 타입은 그대로예요.
+
 0036·0037은 기존 행을 복사하거나 갱신하지 않아요. 0037에서 상담 기록의 원을 함께 확인할 수 있도록 `consultation_notes(id, org_id)`에 유일키를 더해요. `downgrade 0036`은 행사 점검·검토와 이 유일키를, 이어서 `downgrade 0035`는 보류·배정을 지워요. 다시 올려도 새 표의 데이터는 복구되지 않아요.
 
 ## 마이그레이션 사슬
@@ -49,10 +51,10 @@ Compose의 DB 모드는 엔트리포인트가 설정 검사 → `alembic upgrade
 
 ## 새 마이그레이션을 더할 때
 
-공유 DB에 이미 적용한 마이그레이션은 고치지 않아요. 바꿀 표·컬럼이 생기면 다음 번호의 revision에 ALTER를 더하고 되돌리는 SQL도 함께 써요. ORM 자동 생성은 쓰지 않아요. 아래 0050은 현재 head 다음 번호예요. 새 head가 생기면 그다음 번호를 써요.
+공유 DB에 이미 적용한 마이그레이션은 고치지 않아요. 바꿀 표·컬럼이 생기면 다음 번호의 revision에 ALTER를 더하고 되돌리는 SQL도 함께 써요. ORM 자동 생성은 쓰지 않아요. 아래 0051은 이 갈래의 다음 번호예요. 공유 작업에서는 예약한 번호와 down_revision을 담당자와 먼저 맞춰요.
 
 ```bash
-python -m alembic -c apps/api/alembic.ini revision --rev-id 0050 -m '변경 이유'
+python -m alembic -c apps/api/alembic.ini revision --rev-id 0051 -m '변경 이유'
 # 새 versions 파일의 upgrade()·downgrade()를 작성한 뒤
 python -m alembic -c apps/api/alembic.ini upgrade head
 ```

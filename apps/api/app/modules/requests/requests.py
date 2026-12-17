@@ -5,6 +5,7 @@ from typing import get_args
 from sqlalchemy import text
 
 from app.modules.consultations import slot_audit
+from app.core.pii_fields import read_rows
 from app.api.labels import parent_label, staff_label
 from app.api.schemas.requests import RequestType
 from app.core import config, scope
@@ -90,7 +91,6 @@ EXPIRE_DUE = """((c.status='on_hold' AND c.hold_until<=CURRENT_DATE) OR EXISTS (
             SELECT 1 FROM consultation_slots s WHERE s.card_id=c.id AND s.status='chosen_by_parent'
               AND s.chosen_at<=now()-interval '24 hours'
               AND EXISTS (SELECT 1 FROM requests r WHERE r.id=c.request_id AND r.status='awaiting_review')))"""
-
 
 def _expire_due(connection, org_id, request_ids):
     if not request_ids:
@@ -443,7 +443,7 @@ def staff_listing(user, status, page, size, sort, answered_by, classroom_id, typ
     with transaction() as connection:
         if classroom_id:
             scope.classroom_in_scope(user, classroom_id, connection=connection)
-        rows = connection.execute(text("""
+        rows = read_rows(connection.execute(text("""
             SELECT r.*,c.display_name AS child_name,u.display_name AS requester_name,
                 CASE WHEN EXISTS (SELECT 1 FROM events e WHERE e.org_id=r.org_id AND e.request_id=r.id
                     AND e.action='out_of_scope_answered') THEN 'agent'
@@ -464,7 +464,7 @@ def staff_listing(user, status, page, size, sort, answered_by, classroom_id, typ
                 OR EXISTS (SELECT 1 FROM cards k WHERE k.org_id=r.org_id AND k.request_id=r.id AND k.assignee_id=:user))
             ORDER BY r.id
         """), {"org": user.org_id, "class": classroom_id, "type": type,
-               "user": user.id, "director": user.role == "director"}).mappings().all()
+               "user": user.id, "director": user.role == "director"}).mappings().all(), child_name="children.display_name", requester_name="users.display_name")
         requests = []
         # 요청마다 만료 조회를 따로 하지 않고, 만료될 요청만 한 번에 골라 처리해요(성주 #365 리뷰).
         due = _expire_due(connection, user.org_id, [row["id"] for row in rows])

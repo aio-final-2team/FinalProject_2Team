@@ -12,6 +12,8 @@ from datetime import datetime
 from argon2 import PasswordHasher
 from sqlalchemy import text
 
+
+from db.seeds.pii import name_value
 from app.core.db import transaction
 from app.core.constants import CONSENT_VERSION
 from app.core.consents import required_items
@@ -40,7 +42,8 @@ def seed_demo(connection, *, refresh_note_requests=False, write_media=True, sign
             INSERT INTO users (id, org_id, role, login_id, display_name, password_hash)
             VALUES (:id, :org_id, :role, :login_id, :display_name, :password_hash)
             ON CONFLICT DO NOTHING
-        """), {**user, "org_id": seed.ORG, "password_hash": password_hash})
+        """), {**user, "display_name": name_value(connection, user["display_name"], "users.display_name"),
+               "org_id": seed.ORG, "password_hash": password_hash})
     if connection.scalar(text("SELECT to_regclass('public.user_consents') IS NOT NULL")):
         for user in seed.USERS:
             for item in required_items(user["role"]):
@@ -63,7 +66,7 @@ def seed_demo(connection, *, refresh_note_requests=False, write_media=True, sign
         connection.execute(text("""
             INSERT INTO children (id, org_id, classroom_id, display_name, is_virtual)
             VALUES (:id, :org_id, :classroom_id, :display_name, true) ON CONFLICT DO NOTHING
-        """), {**child, "org_id": seed.ORG})
+        """), {**child, "display_name": name_value(connection, child["display_name"], "children.display_name"), "org_id": seed.ORG})
         for guardian in [] if child["id"] in withdrawn else child["guardian_ids"]:
             connection.execute(text("""
                 INSERT INTO child_guardians (child_id, org_id, user_id, relation)

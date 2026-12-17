@@ -8,6 +8,7 @@ import agents
 
 from sqlalchemy import text
 
+from app.core.pii_fields import read_rows, read_value
 from app.core import scope
 from app.core.consents import memory_kinds
 from app.core.constants import (CONSENT_VERSION, REJECTION_RULE_TEXTS, REJECTION_RULE_THRESHOLD, REJECTION_RULE_WINDOW_DAYS,
@@ -94,8 +95,8 @@ def after_approval(user, card, req, decision, content):
         return
     try:
         with transaction() as connection:
-            names = list(connection.scalars(text("SELECT display_name FROM children WHERE org_id=:org"),
-                                            {"org": user.org_id}))
+            names = [read_value(value, "children.display_name") for value in list(connection.scalars(text("SELECT display_name FROM children WHERE org_id=:org"),
+                                            {"org": user.org_id}))]
         prompt = PROMPT.read_text()
         payload = {"original": mask_sensitive(mask_child_names(card["draft"].get("text", ""), names)),
                    "edited": mask_sensitive(mask_child_names(content["text"], names))}
@@ -169,8 +170,8 @@ def _supersede(connection, old, new):
 
 
 def save_parent_candidates(connection, req, candidates, names, existing=()):
-    own_name = connection.scalar(text("SELECT display_name FROM children WHERE id=:child AND org_id=:org"),
-                                 {"child": req["child_id"], "org": req["org_id"]})
+    own_name = read_value(connection.scalar(text("SELECT display_name FROM children WHERE id=:child AND org_id=:org"),
+                                 {"child": req["child_id"], "org": req["org_id"]}), "children.display_name")
     if mask_child_names(req["body"], [name for name in names if name != own_name]) != req["body"]:
         return
     if not connection.scalar(text("""SELECT EXISTS (SELECT 1 FROM child_guardians
@@ -219,7 +220,7 @@ def after_request(request_id):
             kinds = _memory_kinds(connection, req)
             if not kinds:
                 return
-            names = list(connection.scalars(text("SELECT display_name FROM children WHERE org_id=:org"), {"org": req["org_id"]}))
+            names = [read_value(value, "children.display_name") for value in list(connection.scalars(text("SELECT display_name FROM children WHERE org_id=:org"), {"org": req["org_id"]}))]
             use_model = bool(os.getenv("LLM_MODEL_MEMORY", "").strip())
             existing = _existing(connection, req, names, kinds) if use_model else []
         candidates = None
@@ -361,7 +362,7 @@ def _rejection_names(connection, user, card):
     name_query = "SELECT display_name FROM children WHERE org_id=:org"
     if classroom_id is not None:
         name_query += " AND classroom_id=:class"
-    return list(connection.scalars(text(name_query), {"org": user.org_id, "class": classroom_id}))
+    return [read_value(value, "children.display_name") for value in list(connection.scalars(text(name_query), {"org": user.org_id, "class": classroom_id}))]
 
 
 def _rule_texts(connection, user, reason_code):
@@ -398,11 +399,11 @@ def _save_proposal(connection, user, card, reason_code, proposal):
 def list_memories(user, kind, page, size, sort):
     values = {"org": user.org_id, "owner": user.id, "parent": user.role == "parent"}
     with transaction() as connection:
-        items = [dict(row) for row in connection.execute(text("""
+        items = read_rows(connection.execute(text("""
             SELECT m.id,m.kind,m.reason_code,m.content,m.structured,m.created_at,m.child_id,
                    c.display_name AS child_name,m.confirm_status,m.confirmed_at
             FROM memories m LEFT JOIN children c ON (c.id,c.org_id)=(m.child_id,m.org_id) WHERE
-        """ + VISIBLE_MEMORY), values).mappings()]
+        """ + VISIBLE_MEMORY), values).mappings(), child_name="children.display_name")
         saved, rules = [], []
         if user.role == "teacher":
             saved = [dict(row) for row in connection.execute(text("""
@@ -462,9 +463,9 @@ def candidates_for_request(user, request_id):
     if user.role != "parent":
         return []
     with transaction() as connection:
-        return [dict(row) for row in connection.execute(text("""
+        return read_rows(connection.execute(text("""
             SELECT m.id,c.display_name AS child_name,m.content FROM memories m
             JOIN children c ON (c.id,c.org_id)=(m.child_id,m.org_id)
             WHERE m.kind='care_note' AND m.confirm_status='pending' AND m.structured->>'request_id'=:request
               AND """ + CURRENT_MEMORY + " AND " + VISIBLE_MEMORY),
-            {"request": str(request_id), "org": user.org_id, "owner": user.id, "parent": True}).mappings()]
+            {"request": str(request_id), "org": user.org_id, "owner": user.id, "parent": True}).mappings(), child_name="children.display_name")

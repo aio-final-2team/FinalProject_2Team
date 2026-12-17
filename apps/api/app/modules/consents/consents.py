@@ -2,6 +2,7 @@
 
 from sqlalchemy import text
 
+from app.core.pii_fields import read_rows
 from app.core import consents as rules, sms
 from app.core.constants import CONSENT_CONFIRM_MESSAGE, CONSENT_VERSION
 from app.core.db import transaction
@@ -57,11 +58,11 @@ def classroom(user, classroom_id):
             GROUP BY u.id HAVING count(*)=:total
         """), {"org": user.org_id, "version": CONSENT_VERSION,
                "items": rules.required_items("parent"), "total": len(rules.required_items("parent"))}))
-        children = connection.execute(text("""
+        children = sorted(read_rows(connection.execute(text("""
             SELECT c.id,c.display_name,
               coalesce(array_agg(g.user_id) FILTER (WHERE g.user_id IS NOT NULL),'{}') AS guardians
             FROM children c LEFT JOIN child_guardians g ON (g.child_id,g.org_id)=(c.id,c.org_id)
             WHERE c.org_id=:org AND c.classroom_id=:class
-            GROUP BY c.id ORDER BY c.display_name,c.id
-        """), {"org": user.org_id, "class": classroom_id}).mappings()
+            GROUP BY c.id ORDER BY c.id
+        """), {"org": user.org_id, "class": classroom_id}).mappings(), "children"), key=lambda row: (row["display_name"], row["id"]))
         return {"items": [rules.child_view(c["id"], c["display_name"], c["guardians"], completed) for c in children]}

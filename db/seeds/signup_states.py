@@ -7,8 +7,10 @@ from datetime import timedelta
 from uuid import uuid5
 
 from sqlalchemy import text
+
 from sqlalchemy.exc import IntegrityError
 
+from db.seeds.pii import name_value
 from app.core import signup
 from app.core.qa_orgs import QA_ORGS, qa_id
 from app.mock import seed
@@ -69,7 +71,7 @@ def seed_signup_states(connection, org, password):
                 is_active=excluded.is_active,deleted_at=excluded.deleted_at,join_failures='{}',
                 token_version=accounts.token_version+1
         """), {"id": account_id, "phone": number_ if active else None, "verified": at - timedelta(days=days) if active else None,
-               "name": name, "password": password_hash if active else None, "kakao": kakao, "active": active,
+               "name": name_value(connection, name, "accounts.display_name"), "password": password_hash if active else None, "kakao": kakao, "active": active,
                "created": at - timedelta(days=days), "deleted": None if active else at - timedelta(days=days - 2)})
         return account_id
 
@@ -77,7 +79,7 @@ def seed_signup_states(connection, org, password):
         return connection.scalar(text("""
             INSERT INTO users(id,account_id,org_id,role,display_name,is_active) VALUES (:id,:account,:org,:role,:name,:active)
             ON CONFLICT (account_id,org_id,role) DO UPDATE SET is_active=excluded.is_active RETURNING id
-        """), {"id": new_id(key, account_id), "account": account_id, "org": org, "role": role, "name": name, "active": active})
+        """), {"id": new_id(key, account_id), "account": account_id, "org": org, "role": role, "name": name_value(connection, name, "users.display_name"), "active": active})
 
     def person(slot, kind, child_name, relation, label, days, name, state):
         child = children[child_name] if child_name else None

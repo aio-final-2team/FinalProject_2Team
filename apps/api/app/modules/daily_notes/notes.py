@@ -9,6 +9,7 @@ from uuid import UUID, uuid4
 from sqlalchemy import text
 
 from app.api.schemas.actions import NoteBatchIn, NoteDraftIn
+from app.core.pii_fields import read_rows, read_value
 from app.core import config, note_activities, scope
 from app.core.config import settings
 from app.core.db import transaction
@@ -51,7 +52,7 @@ def suggest_activities(user, classroom_id, body):
         records = list(connection.scalars(text("""SELECT body FROM daily_records
             WHERE org_id=:org AND classroom_id=:class AND note_date=:day AND deleted_at IS NULL
             ORDER BY child_id,created_at,id"""), values))
-        names = list(connection.scalars(text("SELECT display_name FROM children WHERE org_id=:org"), values))
+        names = [read_value(value, "children.display_name") for value in list(connection.scalars(text("SELECT display_name FROM children WHERE org_id=:org"), values))]
     result, provider, metrics = audit.suggest(user, classroom_id, body, photos, records, names)
     from app.modules.feed.feed import record as record_event
     with transaction() as connection:
@@ -89,12 +90,12 @@ def batch_view(connection, input_id, org_id):
                                {"id": input_id, "org": org_id}).mappings().one_or_none()
     if entry is None:
         return None
-    children = connection.execute(text("""
+    children = sorted(read_rows(connection.execute(text("""
         SELECT c.id AS child_id,c.display_name,n.id AS note_id,coalesce(n.status,'missing') AS status
         FROM children c LEFT JOIN daily_notes n
           ON (n.child_id,n.org_id,n.input_id)=(c.id,c.org_id,:id)
-        WHERE c.org_id=:org AND c.classroom_id=:class ORDER BY c.display_name,c.id
-    """), {"id": input_id, "org": entry["org_id"], "class": entry["classroom_id"]}).mappings()
+        WHERE c.org_id=:org AND c.classroom_id=:class ORDER BY c.id
+    """), {"id": input_id, "org": entry["org_id"], "class": entry["classroom_id"]}).mappings(), "children"), key=lambda row: (row["display_name"], row["child_id"]))
     return {"input_id": input_id, "draft_status": entry["draft_status"], "children": [dict(c) for c in children]}
 
 
@@ -159,10 +160,10 @@ def request_received(connection, req, event):
 def classroom_children(user, classroom_id, *, connection=None):
     with (transaction() if connection is None else nullcontext(connection)) as connection:
         scope.classroom_in_scope(user, classroom_id, connection=connection)
-        items = connection.execute(text("""
+        items = sorted(read_rows(connection.execute(text("""
             SELECT id, display_name, classroom_id, birth_date, profile_photo_path FROM children
-            WHERE org_id=:org AND classroom_id=:class ORDER BY display_name, id
-        """), {"org": user.org_id, "class": classroom_id}).mappings().all()
+            WHERE org_id=:org AND classroom_id=:class ORDER BY id
+        """), {"org": user.org_id, "class": classroom_id}).mappings().all(), "children"), key=lambda row: (row["display_name"], row["id"]))
     return {"items": [{"id": row["id"], "display_name": row["display_name"], "classroom_id": row["classroom_id"],
                        "profile_photo": profile_view(row["id"], row["profile_photo_path"]),
                        "birth_date": row["birth_date"]} for row in items]}

@@ -7,6 +7,8 @@ from types import SimpleNamespace
 from sqlalchemy import text
 
 from app.core import access_log, invites as rules, scope, signup, sms
+from app.core.field_crypto import encrypt
+from app.core.pii_fields import read_row
 from app.core.constants import SIGNUP_INVITE_MESSAGE
 from app.core.db import transaction
 from app.core.errors import ApiError
@@ -25,8 +27,8 @@ def _event(connection, org_id, actor_id, action, **detail):
 
 
 def _child(connection, user, child_id):
-    row = connection.execute(text("SELECT * FROM children WHERE id=:id AND org_id=:org"),
-                             {"id": child_id, "org": user.org_id}).mappings().one_or_none()
+    row = read_row(connection.execute(text("SELECT * FROM children WHERE id=:id AND org_id=:org"),
+                             {"id": child_id, "org": user.org_id}).mappings().one_or_none(), "children")
     scope._checked(user, row, row is not None, "child", child_id)
     _roster_classroom(connection, user, row["classroom_id"])
     return row
@@ -83,7 +85,7 @@ def _membership(connection, account, org_id, role):
             token_version=users.token_version + CASE WHEN users.is_active THEN 0 ELSE 1 END,
             display_name=CASE WHEN users.is_active THEN users.display_name ELSE excluded.display_name END
         RETURNING id
-    """), {"account": account.id, "org": org_id, "role": role, "name": account.display_name})
+    """), {"account": account.id, "org": org_id, "role": role, "name": encrypt(account.display_name, field="users.display_name")})
 
 
 def _used(connection, invite, account_id, member_id):
@@ -93,10 +95,10 @@ def _used(connection, invite, account_id, member_id):
 
 
 def _view(connection, request_id):
-    return dict(connection.execute(text("""
+    return read_row(dict(connection.execute(text("""
         SELECT j.*,c.display_name AS child_name,c.classroom_id,a.display_name FROM join_requests j
         JOIN children c ON (c.id,c.org_id)=(j.child_id,j.org_id) JOIN accounts a ON a.id=j.account_id WHERE j.id=:id
-    """), {"id": request_id}).mappings().one())
+    """), {"id": request_id}).mappings().one()), child_name="children.display_name", display_name="accounts.display_name")
 
 
 def _notify(connection, row, child):
@@ -116,8 +118,8 @@ def _notify(connection, row, child):
 def join(account, body):
     error, result = None, None
     with transaction() as connection:
-        saved = connection.execute(text("SELECT * FROM accounts WHERE id=:id FOR UPDATE"),
-                                   {"id": account.id}).mappings().one()
+        saved = read_row(connection.execute(text("SELECT * FROM accounts WHERE id=:id FOR UPDATE"),
+                                   {"id": account.id}).mappings().one(), display_name="accounts.display_name")
         if not saved["is_active"] or saved["phone"] != account.phone:
             raise ApiError(401, "UNAUTHENTICATED")
         failures = rules.recent_failures(saved["join_failures"])
@@ -126,8 +128,8 @@ def join(account, body):
             raise error
         invite = connection.execute(text("SELECT * FROM invites WHERE code_hash=:code FOR UPDATE"),
                     {"code": signup.hash_code(body.code, purpose="invite")}).mappings().one_or_none()
-        child = connection.execute(text("SELECT * FROM children WHERE id=:id AND org_id=:org FOR UPDATE"),
-                    {"id": invite["child_id"], "org": invite["org_id"]}).mappings().one_or_none() if invite else None
+        child = read_row(connection.execute(text("SELECT * FROM children WHERE id=:id AND org_id=:org FOR UPDATE"),
+                    {"id": invite["child_id"], "org": invite["org_id"]}).mappings().one_or_none() if invite else None, "children")
         requested = connection.scalar(text("SELECT EXISTS(SELECT 1 FROM join_requests WHERE invite_id=:id)"),
                                       {"id": invite["id"]}) if invite else False
         error = rules.join_error(invite, account, body.child_birth_date, child["birth_date"] if child else None, requested)
@@ -173,8 +175,8 @@ def decide(user, request_id, approve):
         found = connection.execute(text("SELECT * FROM join_requests WHERE id=:id AND org_id=:org"),
                                    {"id": request_id, "org": user.org_id}).mappings().one_or_none()
         scope._checked(user, found, found is not None, "join_request", request_id)
-        account = connection.execute(text("SELECT * FROM accounts WHERE id=:id FOR UPDATE"),
-                                     {"id": found["account_id"]}).mappings().one()
+        account = read_row(connection.execute(text("SELECT * FROM accounts WHERE id=:id FOR UPDATE"),
+                                     {"id": found["account_id"]}).mappings().one(), display_name="accounts.display_name")
         invite = connection.execute(text("SELECT * FROM invites WHERE id=:id FOR UPDATE"),
                                     {"id": found["invite_id"]}).mappings().one()
         connection.execute(text("SELECT id FROM children WHERE id=:id AND org_id=:org FOR UPDATE"),

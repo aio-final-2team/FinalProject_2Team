@@ -1,6 +1,6 @@
--- 유치온 DB 스키마 초안 (T09) · 문서 버전 v0.45 (0047 기록·감사 사슬과 얼굴 등록 0049 반영)
+-- 유치온 DB 스키마 초안 (T09) · 문서 버전 v0.46 (0047 기록·감사 사슬과 얼굴 등록 0049·이름 생일 암호화 0050 반영)
 -- 설계서: Docs/Step2/DB_스키마_설계서.md
--- 이 파일은 최종 설계 모양이에요. 실제 적용은 apps/api/migrations의 0001~0038 → 0044 → 0039 → 0040 → 0041 → 0046 → 0047 → 0049를 차례로 적용해요.
+-- 이 파일은 최종 설계 모양이에요. 실제 적용은 apps/api/migrations의 0001~0038 → 0044 → 0039 → 0040 → 0041 → 0046 → 0047 → 0049 → 0050을 차례로 적용해요.
 -- 대상: PostgreSQL 16 + pgvector 0.8 (compose.yaml의 pgvector/pgvector:pg16). Supabase는 쓰지 않는다(설계서 5.1)
 -- 기관 경계: 기관에 속한 표끼리는 (id, org_id) 짝으로 참조한다. 동네 글의 반응은 글 ID와 반응한 사람의 원을 따로 잇는다
 
@@ -125,7 +125,7 @@ CREATE TABLE children (
     is_virtual    boolean NOT NULL DEFAULT true,
     created_at    timestamptz NOT NULL DEFAULT now(),
     profile_photo_path text,               -- 0021: MEDIA_DIR 안 profiles/<id>.jpg, 없으면 이름 글자
-    birth_date date,
+    birth_date text,
     withdrawn_at timestamptz,             -- 0035: 처음 퇴소 처리한 시각
     FOREIGN KEY (classroom_id, org_id) REFERENCES classrooms(id, org_id),
     UNIQUE (id, org_id)

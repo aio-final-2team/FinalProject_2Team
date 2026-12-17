@@ -9,6 +9,7 @@ from uuid import UUID
 
 from sqlalchemy import text
 
+from app.core.pii_fields import read_row
 from agents.graphs.request import build_graph
 from agents.guardrails.sensitive import mask_sensitive
 from app.core import config
@@ -51,7 +52,7 @@ def _request_context(request_id):
     from app.modules.documents.ports import other_child_names
 
     with transaction() as connection:
-        req = connection.execute(text("""
+        req = read_row(connection.execute(text("""
             SELECT r.id,r.type,r.body,r.org_id,r.classroom_id,r.requester_id,r.child_id,r.created_at,
                    (SELECT c.display_name FROM children c WHERE c.org_id=r.org_id AND c.id=r.child_id) AS child_name,
                    (SELECT s.user_id FROM classroom_staff s
@@ -62,7 +63,7 @@ def _request_context(request_id):
                       AND (s.valid_to IS NULL OR s.valid_to>=:today)
                     ORDER BY s.is_homeroom DESC,s.created_at,s.user_id LIMIT 1) AS teacher_id
             FROM requests r WHERE r.id=:id
-        """), {"id": request_id, "today": datetime.now(KST).date()}).mappings().one()
+        """), {"id": request_id, "today": datetime.now(KST).date()}).mappings().one(), child_name="children.display_name")
         return dict(req, model_names=other_child_names(connection, req))
 
 

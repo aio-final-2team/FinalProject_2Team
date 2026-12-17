@@ -4,6 +4,9 @@
 """
 
 from dataclasses import dataclass
+from datetime import date
+
+from app.core.field_crypto import decrypt, encrypt
 
 
 @dataclass(frozen=True)
@@ -37,3 +40,37 @@ FIELDS: tuple[PiiField, ...] = (
     # 미등록 인계자 알림에만 적용한다. 다른 종류의 알림 키는 기존 형식을 유지한다.
     PiiField("notifications", "dedupe_key", "text", index_column="dedupe_key"),
 )
+
+
+def read_value(value, field):
+    """SQL 별칭 대신 원본 표·열을 AAD로 쓰고 날짜는 date로 복원해요."""
+    value = decrypt(value, field=field)
+    spec = next(item for item in FIELDS if item.name == field)
+    return date.fromisoformat(value) if value is not None and spec.kind == "date" else value
+
+
+def read_row(row, table=None, **aliases):
+    if row is None:
+        return None
+    result = dict(row)
+    fields = {item.column: item.name for item in FIELDS if item.table == table}
+    for column, field in (fields | aliases).items():
+        if column in result:
+            result[column] = read_value(result[column], field)
+    return result
+
+
+def read_rows(rows, table=None, **aliases):
+    return [read_row(row, table, **aliases) for row in rows]
+
+
+def write_row(row, table, *columns):
+    """평문 입력을 저장용으로 바꿔요. 이미 암호화한 행을 다시 넘기지 않아요."""
+    result = dict(row)
+    for item in FIELDS:
+        if item.table == table and (not columns or item.column in columns) and item.column in result:
+            value = result[item.column]
+            if value is not None and item.kind == "date":
+                value = value.isoformat() if isinstance(value, date) else date.fromisoformat(value).isoformat()
+            result[item.column] = encrypt(value, field=item.name)
+    return result

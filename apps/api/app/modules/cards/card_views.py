@@ -5,6 +5,7 @@ from datetime import datetime, timedelta
 
 from sqlalchemy import text
 
+from app.core.pii_fields import read_row, read_rows
 from app.api.labels import note_batch_label, staff_label
 from app.core import scope
 from app.core.care import request_intent
@@ -21,11 +22,11 @@ FILTERS = ("unassigned", "needs_review", "uncertain", "on_hold", "in_progress", 
 
 
 def requester_fields(connection, req):
-    names = connection.execute(text("""
+    names = read_row(connection.execute(text("""
         SELECT c.display_name AS child_name,u.display_name AS requester_name
         FROM users u LEFT JOIN children c ON c.id=:child AND c.org_id=u.org_id
         WHERE u.id=:user AND u.org_id=:org
-    """), {"child": req["child_id"], "user": req["requester_id"], "org": req["org_id"]}).mappings().one()
+    """), {"child": req["child_id"], "user": req["requester_id"], "org": req["org_id"]}).mappings().one(), child_name="children.display_name", requester_name="users.display_name")
     return {"child_id": req["child_id"], **names}
 
 
@@ -58,9 +59,7 @@ def staff_request(connection, req, card_kind=None):
 
 def _visible(connection, user):
     # 반 없는 개인 규칙 카드는 소유자/배정자만, 원장은 같은 기관 전체를 읽어요.
-    return [
-        dict(row)
-        for row in connection.execute(
+    return read_rows(connection.execute(
             text("""
         SELECT c.*,i.inbox_filter,r.classroom_id AS request_classroom,n.classroom_id AS note_classroom,
                r.child_id,ch.display_name AS child_name,u.display_name AS requester_name,
@@ -83,8 +82,7 @@ def _visible(connection, user):
               AND (s.valid_to IS NULL OR s.valid_to>=CURRENT_DATE))) ORDER BY c.id
     """),
             {"org": user.org_id, "user": user.id, "director": user.role == "director"},
-        ).mappings()
-    ]
+        ).mappings(), child_name="children.display_name", requester_name="users.display_name")
 
 
 def _expire_visible(connection, user):
@@ -105,12 +103,12 @@ def _item(connection, card):
         .one_or_none()
     )
     person = (
-        connection.execute(
+        read_row(connection.execute(
             text("SELECT id,display_name FROM users WHERE id=:id AND org_id=:org"),
             {"id": card["assignee_id"], "org": card["org_id"]},
         )
         .mappings()
-        .one_or_none()
+        .one_or_none(), "users")
     )
     check = card["check_result"]
     note_batch = batch_view(connection, card["subject_id"], card["org_id"]) if card["subject_type"] == "daily_note_batch" else None
@@ -221,7 +219,7 @@ def detail(user, card_id):
         if card["draft"].get("notify_failed"):
             warnings.append("notify_failed")
         instruction = (
-            connection.execute(
+            read_row(connection.execute(
                 text("""
             SELECT a.reason_text AS text,a.created_at AS at,u.id,u.display_name
             FROM approvals a JOIN cards c ON (c.id,c.org_id)=(a.card_id,a.org_id)
@@ -237,7 +235,7 @@ def detail(user, card_id):
             .mappings()
             .one_or_none()
             if req
-            else None
+            else None, "users")
         )
         rule = (
             connection.execute(

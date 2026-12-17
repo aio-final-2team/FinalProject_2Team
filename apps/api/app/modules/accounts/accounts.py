@@ -8,6 +8,8 @@ from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 
 from app.core import access_log, media, signup, sms
+from app.core.field_crypto import encrypt
+from app.core.pii_fields import read_row, read_rows
 from app.core.constants import CONSENT_VERSION, SIGNUP_PHONE_MESSAGE, SIGNUP_PHONE_WINDOW_SECONDS
 from app.core.db import transaction
 from app.core.errors import ApiError
@@ -17,28 +19,28 @@ from app.core.signup import Account
 
 def get_account(account_id):
     with transaction() as connection:
-        row = connection.execute(text("SELECT * FROM accounts WHERE id=:id"),
-                                 {"id": account_id}).mappings().one_or_none()
+        row = read_row(connection.execute(text("SELECT * FROM accounts WHERE id=:id"),
+                                 {"id": account_id}).mappings().one_or_none(), display_name="accounts.display_name")
         return Account(**row) if row else None
 
 
 def by_phone(phone):
     with transaction() as connection:
-        row = connection.execute(text("SELECT * FROM accounts WHERE phone=:phone AND is_active"),
-                                 {"phone": phone}).mappings().one_or_none()
+        row = read_row(connection.execute(text("SELECT * FROM accounts WHERE phone=:phone AND is_active"),
+                                 {"phone": phone}).mappings().one_or_none(), display_name="accounts.display_name")
         return Account(**row) if row else None
 
 
 def by_kakao(kakao_id):
     with transaction() as connection:
-        row = connection.execute(text("SELECT * FROM accounts WHERE kakao_id=:kakao AND is_active"),
-                                 {"kakao": kakao_id}).mappings().one_or_none()
+        row = read_row(connection.execute(text("SELECT * FROM accounts WHERE kakao_id=:kakao AND is_active"),
+                                 {"kakao": kakao_id}).mappings().one_or_none(), display_name="accounts.display_name")
         return Account(**row) if row else None
 
 
 def _locked_account(connection, account_id):
-    row = connection.execute(text("SELECT * FROM accounts WHERE id=:id FOR UPDATE"),
-                             {"id": account_id}).mappings().one_or_none()
+    row = read_row(connection.execute(text("SELECT * FROM accounts WHERE id=:id FOR UPDATE"),
+                             {"id": account_id}).mappings().one_or_none(), display_name="accounts.display_name")
     return signup.active_account(Account(**row) if row else None)
 
 
@@ -95,8 +97,8 @@ def withdraw_in(connection, account_id, password=None, *, check=True):
     names = []
     account = _locked_account(connection, account_id)
     key = {"account": account_id}
-    members = list(connection.execute(text("SELECT * FROM users WHERE account_id=:account ORDER BY org_id,id"),
-                                      key).mappings())
+    members = read_rows(connection.execute(text("SELECT * FROM users WHERE account_id=:account ORDER BY org_id,id"),
+                                      key).mappings(), "users")
     # 같은 원 원장들의 동시 탈퇴와 사진 작업을 원 순서대로 잠가요.
     for org in sorted({m["org_id"] for m in members}):
         connection.execute(text("SELECT id FROM organizations WHERE id=:org FOR UPDATE"), {"org": org})
@@ -156,8 +158,8 @@ def withdraw_in(connection, account_id, password=None, *, check=True):
                 auto_tags += tagged["n"] - left["n"]
     connection.execute(text("DELETE FROM phone_verifications WHERE phone=:phone"), {"phone": account.phone})
     connection.execute(text("""UPDATE accounts SET phone=NULL,password_hash=NULL,kakao_id=NULL,phone_verified_at=NULL,
-        display_name='탈퇴한 사용자',is_active=false,deleted_at=now(),token_version=token_version+1,join_failures='{}'
-        WHERE id=:account"""), key)
+        display_name=:gone_name,is_active=false,deleted_at=now(),token_version=token_version+1,join_failures='{}'
+        WHERE id=:account"""), {**key, "gone_name": encrypt("탈퇴한 사용자", field="accounts.display_name")})
     for member in members:
         record(connection, SimpleNamespace(**member), "member_withdrawn")
     after = row_counts(connection, targets, params)
@@ -215,11 +217,11 @@ def create_account(phone, display_name, password_hash, kakao_id):
             if kakao_id:
                 connection.execute(text("UPDATE accounts SET kakao_id=NULL WHERE kakao_id=:kakao AND NOT is_active"),
                                    {"kakao": kakao_id})
-            row = connection.execute(text("""
+            row = read_row(connection.execute(text("""
                 INSERT INTO accounts(phone,display_name,password_hash,kakao_id,phone_verified_at)
                 VALUES (:phone,:name,:password,:kakao,:at) RETURNING *
-            """), {"phone": phone, "name": display_name, "password": password_hash,
-                   "kakao": kakao_id, "at": signup.now()}).mappings().one()
+            """), {"phone": phone, "name": encrypt(display_name, field="accounts.display_name"), "password": password_hash,
+                   "kakao": kakao_id, "at": signup.now()}).mappings().one(), display_name="accounts.display_name")
             return Account(**row)
     except IntegrityError as exc:
         constraint = getattr(getattr(exc.orig, "diag", None), "constraint_name", None)

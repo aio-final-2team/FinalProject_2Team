@@ -1,5 +1,6 @@
 """상담 답변·예약·정정 카드를 알맞은 상담 건 항목에 연결해요."""
 
+from app.core.pii_fields import read_rows
 from agents.compare import holds
 from agents.compare.design_b import ledger, queries
 from agents.guardrails.sensitive import mask_nested
@@ -24,7 +25,7 @@ def partial_documents(box, doc_type, parts):
 def answer_context(box):
     if not box.s.guardian_id:
         return {"role": "교직원"}
-    rows = box._rows("SELECT display_name FROM public.children WHERE org_id=:org AND classroom_id=:class AND id=:child")
+    rows = read_rows(box._rows("SELECT display_name FROM public.children WHERE org_id=:org AND classroom_id=:class AND id=:child"), "children")
     return {"role": "학부모(이 요청을 낸 보호자)", "child": rows[0]["display_name"] if rows else None}
 
 

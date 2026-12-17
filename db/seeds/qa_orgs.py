@@ -8,6 +8,7 @@ from uuid import UUID
 from argon2 import PasswordHasher
 from sqlalchemy import text
 
+from app.core.pii_fields import FIELDS
 from app.core import media
 from app.core.consultation_video import new_room
 from app.core.config import settings
@@ -133,6 +134,9 @@ def copy_rows(connection, org, source, password_hash=None, *, generate_ids=False
         rows = []
         for original in source.get(table, []):
             row = convert(original)
+            for field in FIELDS:
+                if field.table == table and field.column in original:
+                    row[field.column] = original[field.column]
             if table == "organizations":
                 row["name"] = org["name"]
                 row["region"] = f"가상동네:{tag}"
