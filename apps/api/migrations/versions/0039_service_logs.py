@@ -5,7 +5,7 @@ from importlib import import_module
 from alembic import op
 
 revision = "0039"
-down_revision = "0037"
+down_revision = "0044"
 branch_labels = depends_on = None
 previous = import_module("apps.api.migrations.versions.0037_agent_reviews")
 baseline = import_module("apps.api.migrations.versions.0035_child_withdrawn_at")
