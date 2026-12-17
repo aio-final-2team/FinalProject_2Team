@@ -14,6 +14,7 @@ from app.core import config
 from app.core.db import database_url, transaction
 from app.core.schedule import KST
 from app.modules.orchestration import store
+from app.modules.requests import audit
 from app.modules.requests.agent_stub import run_request as prepare_request
 
 log = logging.getLogger(__name__)
@@ -62,12 +63,9 @@ def _request_context(request_id):
 
 
 def _high_risk_request(request_id, *, body=None):
-    from app.modules.requests.supervisor import classify_request, validate_proposal
-
     req = _request_context(request_id)
     body = req["body"] if body is None else body
-    proposal = classify_request(req["type"], body)
-    return validate_proposal(req["type"], body, proposal)
+    return audit.classify(req, body, request_id)
 
 
 def _search_request(request_id):
@@ -89,7 +87,8 @@ def _search_request(request_id):
     chunks = []
     if gather_on():  # 자료 찾는 AI가 같은 요청 범위의 도구(예보·법령 포함)로 모으고, 못 모으면 아래 고정 검색 그대로
         tools = RequestToolbox(req)
-        found = gather(req["body"], tools, answer_graph.OpenAIModel("GATHER"), today=asked_on(req), who=request_who(req))
+        with audit.request_run(req, "gather", request_id):
+            found = gather(req["body"], tools, answer_graph.OpenAIModel("GATHER"), today=asked_on(req), who=request_who(req))
         if found:
             return Gathered(found, law_unchecked=tools.law_unchecked)
     # 고정 검색(대역)에서만 질문 낱말(event_day)로 예보를 가져와요. 외부 API는 트랜잭션 밖이에요.
@@ -151,13 +150,15 @@ def _write_request(state):
     except Exception:  # 기억 조회 실패가 이번 답변을 막지 않아요
         payload["preferences"], payload["child_notes"] = [], []
     payload["untrusted_data_fields"] = ["question", "chunks", "memories", "prior_answer", "preferences", "child_notes"]
-    reply = answer_graph._ask_writer(answer_graph.OpenAIModel("DOCUMENT"), prompt, payload, [])
+    with audit.request_run(req, "writer", state["request_id"]):
+        reply = answer_graph._ask_writer(answer_graph.OpenAIModel("DOCUMENT"), prompt, payload, [])
     if reply is None:  # 협업 그래프가 작성 실패(write_failed)로 받아 "AI가 답을 쓰지 못했어요"를 카드에 적어요
         raise answer_graph.ModelError("작성 AI가 답하지 못했어요")
     draft = answer_graph._verify(reply, chunks, [], req["body"])
     # 근거 없이 쓴 솔직한 답은 검사 AI가 지어낸 말이 없다고 볼 때만 카드에 실어요(문의 답변 그래프와 같은 함수).
-    draft = answer_graph.honest(draft, answer_graph.OpenAIModel("CHECKER"), mask_sensitive(req["body"]), chunks,
-                                state.get("attempt", 0) + 1, [], asked_on(req), request_who(req))
+    with audit.request_run(req, "checker", state["request_id"]):
+        draft = answer_graph.honest(draft, answer_graph.OpenAIModel("CHECKER"), mask_sensitive(req["body"]), chunks,
+                                    state.get("attempt", 0) + 1, [], asked_on(req), request_who(req))
     if isinstance(chunks, Gathered):  # 카드에서 법령을 낱말로 다시 붙이지 않고 AI가 인용한 조문만 근거로 둬요
         draft.update(gathered=True, **({"law_unchecked": True} if chunks.law_unchecked else {}))
     return {"draft": draft}
@@ -170,9 +171,10 @@ def _check_request(state):
     req = _request_context(state["request_id"])
     if req["type"] == "inquiry" and not graph_enabled():
         return {"passed": True, "issues": []}
-    issues = answer_graph._review(answer_graph.OpenAIModel("CHECKER"), mask_sensitive(req["body"]), state["draft"],
-                                  state["parallel"]["chunks"], state.get("attempt", 0) + 1, [], asked_on(req),
-                                  request_who(req))
+    with audit.request_run(req, "checker", state["request_id"]):
+        issues = answer_graph._review(answer_graph.OpenAIModel("CHECKER"), mask_sensitive(req["body"]), state["draft"],
+                                      state["parallel"]["chunks"], state.get("attempt", 0) + 1, [], asked_on(req),
+                                      request_who(req))
     if issues is None:  # 협업 그래프가 검사 실패(check_failed)로 받아 초안을 남기고 "검사하지 못했어요."를 붙여요
         raise answer_graph.ModelError("검사 AI가 답하지 못했어요")
     return {"passed": not issues, "issues": issues}

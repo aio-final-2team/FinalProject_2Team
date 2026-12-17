@@ -14,7 +14,7 @@ from app.core.errors import ApiError
 from app.core.constants import REASSIGN_AFTER_INSTRUCTION
 from app.core.request_rules import RECLASSIFY_TYPES
 from app.core.schedule import due_at
-from app.modules.cards import commands, ports
+from app.modules.cards import commands, ports, reply_audit
 from app.modules.consultations import commands as schedule
 from app.modules.consultations import preparation
 from app.modules.orchestration import store
@@ -347,7 +347,8 @@ def decide(user, card_id, body, background_tasks=None):
         elif choice in ("approve", "edit_approve"):
             card["draft"] = content
             card["status"] = "approved"
-            set_status(connection, req, "approved", action="approved", **actor)
+            set_status(connection, req, "approved", action="approved", **actor,
+                       **(reply_audit.approved(original_card, content) or {}))
             intake.append_message(connection, req["org_id"], req["id"], user.id, content["text"])
             set_status(connection, req, "needs_info" if question else "sent_or_booked", action="sent", **actor)
             touch(connection, card, "done")
@@ -554,7 +555,9 @@ def reclassify(user, card_id, body):
             SELECT * FROM cards WHERE request_id=:id AND kind='director_report'
               AND status NOT IN ('done','rejected') ORDER BY id
         """), {"id": req["id"]}).mappings()]
+        cleared = {}
         if previous != "urgent" and body.risk_level == "urgent":
+            cleared = reply_audit.clearing(connection, req) or {}
             for reply in connection.execute(text("""
                 UPDATE cards SET draft=jsonb_set(draft,'{text}','""'::jsonb),check_result=NULL
                 WHERE request_id=:id AND kind='reply_draft' AND status NOT IN ('done','rejected')
@@ -593,6 +596,7 @@ def reclassify(user, card_id, body):
             actor_id=user.id,
             reason=body.reason,
             previous_risk_level=previous,
+            **cleared,
         )
         if body.risk_level == "urgent":
             if card["links"]:

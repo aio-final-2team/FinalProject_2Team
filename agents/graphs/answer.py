@@ -8,6 +8,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from agents.llm import ModelError, OpenAIModel, feature
+from agents.graphs.answer_audit import request_model
 from agents.guardrails.injection import suspicious_chunk
 from agents.guardrails.sensitive import SENSITIVE, mask_nested, mask_sensitive
 
@@ -155,6 +156,7 @@ def _common(today=None, who=None):
     return _prompt("common.md", "# 공통 규칙").replace("- 오늘: {today}", "\n".join(lines))
 
 
+@request_model("writer")
 def _ask_writer(model, prompt, payload, trace):
     """답 모양 오류만 한 번 더 묻는다. 전송 오류는 모델 계층에서 처리했다."""
     for attempt in range(2):
@@ -284,6 +286,7 @@ def honest(draft, checker, question, candidates, attempt, trace, today=None, who
     return draft
 
 
+@request_model("checker")
 def _review(model, question, draft, candidates, attempt, trace, today=None, who=None):
     prompt = _common(today, who) + _prompt("checker.md", "## 입력", "## 알림장: 메모와 대조한다") + CHECK_FORMAT
     prompt += "\nsource=daily_note는 요청 아이에게 실제 보낸 알림장 근거다. note_id와 note_date·quote를 대조하고 다른 날짜의 일을 오늘 일로 단정하지 않는다."

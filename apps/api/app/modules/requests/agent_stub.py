@@ -11,7 +11,7 @@ from app.core.request_id import active_trace_id
 from app.modules.cards import commands as cards
 from app.modules.orchestration import store
 from app.modules.orchestration.interfaces import CardDraft
-from app.modules.requests import commands
+from app.modules.requests import audit, commands
 from app.modules.requests.commands import homeroom_teacher as homeroom_teacher
 from app.core.db import transaction
 from app.core.request_rules import direct_notice_kind
@@ -145,9 +145,8 @@ def run_request(request_id, prepared_answer=None, prepared_fields=None):
             return
     if initial["type"] not in ("inquiry", "consultation", "complaint"):
         return
-    proposal = prepared_fields if prepared_fields is not None else classify_request(initial["type"], initial["body"])
+    first = prepared_fields if prepared_fields is not None else audit.classify(initial, initial["body"], propose=classify_request)
     # 법령·예보 공공 API(법령은 최악 약 20초)는 DB 연결을 잡기 전에 가져와 둔다(T52). 저장만 아래 트랜잭션에서 한다.
-    first = prepared_fields if prepared_fields is not None else validate_proposal(initial["type"], initial["body"], proposal)
     notice = direct_notice_kind(initial["type"], initial["body"], first)
     prefetched = {} if notice else prefetch_public(initial["type"], initial["body"], first["topic_key"],
                                  asked_on(initial) or datetime.now(KST).date(),
@@ -170,9 +169,8 @@ def run_request(request_id, prepared_answer=None, prepared_fields=None):
         has_card = connection.scalar(text("SELECT EXISTS (SELECT 1 FROM cards WHERE request_id=:id)"), {"id": request_id})
         if has_card and (req["status"] != "needs_info" or req["type"] == "consultation"):
             return
-        fields = (prepared_fields if prepared_fields is not None and req["type"] == initial["type"]
-                  and req["body"] == initial["body"] else validate_proposal(req["type"], req["body"],
-                  proposal if req["type"] == initial["type"] and req["body"] == initial["body"] else {}))
+        fields = (first if req["type"] == initial["type"] and req["body"] == initial["body"]
+                  else validate_proposal(req["type"], req["body"], {}))
         if req["type"] == "complaint" and fields["topic_key"] != "other":
             # 서로 다른 요청의 동시 분류도 앞선 커밋을 포함해 세 번째를 셀 수 있어야 해요.
             # FK가 잡는 반 행 잠금과 충돌하지 않도록 묶음별 트랜잭션 자문 잠금을 써요.
@@ -180,7 +178,8 @@ def run_request(request_id, prepared_answer=None, prepared_fields=None):
                 "key": f"complaint:{req['org_id']}:{req['classroom_id']}:{fields['topic_key']}"})
         teacher = homeroom_teacher(connection, req)
         save_fields(connection, req, fields, teacher)
-        set_status(connection, req, "classified", action="classified", actor_type="agent", agent_name="supervisor")
+        set_status(connection, req, "classified", action="classified", actor_type="agent", agent_name="supervisor",
+                   **audit.classification(fields))
         set_status(connection, req, "assigned", action="assigned", actor_type="agent", agent_name="supervisor")
         notice = direct_notice_kind(req["type"], req["body"], fields)
         if notice:

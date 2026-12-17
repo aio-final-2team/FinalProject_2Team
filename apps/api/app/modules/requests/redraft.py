@@ -10,7 +10,7 @@ from app.core.request_rules import RECLASSIFY_TYPES
 from app.core.schedule import KST
 from app.modules.cards import commands as cards
 from app.modules.orchestration import store
-from app.modules.requests import commands, supervisor
+from app.modules.requests import audit, commands
 
 log = logging.getLogger(__name__)
 SPEAKERS = {"parent": "보호자", "teacher": "선생님", "director": "선생님"}
@@ -92,11 +92,12 @@ def _redraft(request_id):
             return
         dialogue, last_at = conversation(conn, req)
 
-    fields = supervisor.validate_proposal(req["type"], dialogue, supervisor.classify_request(req["type"], dialogue))
+    fields = audit.classify(req, dialogue)
     with transaction() as conn:
         if not reply_service.empty_target(conn, req, card, reopened=True):
             return
         req = commands.save_fields(conn, org, request_id, fields)
+        audit.rechecked(conn, req, fields)
         if req["risk_level"] in ("urgent", "uncertain"):
             director = conn.scalar(text("""
                 SELECT id FROM users WHERE org_id=:org AND role='director' AND is_active ORDER BY id LIMIT 1

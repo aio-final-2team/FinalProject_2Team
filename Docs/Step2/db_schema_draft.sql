@@ -232,7 +232,14 @@ CREATE TABLE requests (
     risk_level       text CHECK (risk_level IN ('normal', 'urgent', 'uncertain')),  -- 문의·상담·민원 위험 등급: 일반·긴급·판단 필요(기획서 FR-03, T04 2.3)
     risk_category    text CHECK (risk_category IN ('child_safety', 'staff_attack',
                                                    'legal_external', 'privacy_leak')),  -- 긴급 4가지
-    risk_confidence  real CHECK (risk_confidence BETWEEN 0 AND 1),  -- 기준값은 T06 평가로 정함
+    risk_reason      jsonb CHECK (risk_reason IS NULL OR (
+                         risk_level = 'uncertain'
+                         AND jsonb_typeof(risk_reason->'chars') = 'number'
+                         AND (risk_reason->>'chars')::integer BETWEEN 1 AND 80
+                         AND length(risk_reason->>'sha') = 64
+                         AND translate(risk_reason->>'sha', '0123456789abcdef', '') = ''
+                         AND risk_reason = jsonb_build_object('chars', risk_reason->'chars', 'sha', risk_reason->>'sha')
+                     ) IS TRUE),          -- 판단 필요일 때만 사유 지문 {chars, sha}. 원문 저장 안 함
     topic_key        text,                 -- 감독 AI가 정해진 주제 10개 + 'other'(계약표 6장 ②, T10 회의 11/18)에서 고른 민원 주제. 같은 주제 반복 횟수 계산용('other'는 안 셈)
     parent_confirmed_at timestamptz,       -- 민원 회신에 학부모가 '확인했어요'를 누른 시각(T04 합의 2)
     missing_fields   jsonb NOT NULL DEFAULT '[]',
