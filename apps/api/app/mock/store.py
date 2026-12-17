@@ -255,6 +255,9 @@ def reset() -> None:
     """데모 데이터로 되돌린다. 시험마다 부른다."""
     global _state
     with _lock:
+        # 가상 자료와 같이 사라지는 임시 키는 mock 저장소만 켠다(DB 이전·회전 도구는 켜지 않음).
+        from app.core.field_crypto import enable_ephemeral_keys
+        enable_ephemeral_keys()
         _state = _State()
         from app.mock.seeding import populate
         populate()

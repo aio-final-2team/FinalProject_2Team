@@ -47,12 +47,23 @@ def _key(raw: str, name: str) -> bytes:
     return key
 
 
+_ephemeral = False
+
+
+def enable_ephemeral_keys() -> None:
+    """mock 저장소가 초기화될 때만 부른다. 세 키가 모두 비어 있으면 프로세스 전용 임시 키를 쓴다."""
+    global _ephemeral
+    if not _ephemeral:
+        _ephemeral = True
+        keyring.cache_clear()
+
+
 @lru_cache(maxsize=1)
 def keyring() -> KeyRing:
     raw = os.getenv("PII_KEYS", "")
     active = os.getenv("PII_ACTIVE_KEY", "")
     index = os.getenv("PII_INDEX_KEY", "")
-    if os.getenv("DATA_BACKEND", "mock") != "db" and not any((raw, active, index)):
+    if _ephemeral and not any((raw, active, index)):
         # 가상 자료와 수명이 같은 프로세스 전용 키이며 환경·파일·로그에 남기지 않는다.
         return KeyRing("mock", {"mock": secrets.token_bytes(32)}, secrets.token_bytes(32))
     if not raw or not active or not index:
