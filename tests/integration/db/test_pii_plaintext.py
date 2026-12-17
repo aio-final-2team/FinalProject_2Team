@@ -1,6 +1,11 @@
 """E1의 전 표/덤프 스캐너를 E2 업무 흐름으로 확장해요."""
 
 import os
+import gzip
+import io
+import json
+import logging
+from pathlib import Path
 import subprocess
 import sys
 from dataclasses import replace
@@ -287,3 +292,35 @@ def test_plaintext_scan_rejects_known_media_headers(tmp_path, raw):
     (tmp_path / "[TEST].bin").write_bytes(raw)
     with pytest.raises(AssertionError, match="평문"):
         scan_media(tmp_path)
+
+
+ROOT = Path(__file__).resolve().parents[3]
+
+
+def test_plaintext_markers_are_absent_from_logs_and_encrypted_backup(tmp_path):
+    # 컬럼 목록을 복사하지 않고 SSOT의 모든 필드를 로그/백업 입력으로 포함한다.
+    markers = {field.name: "평문검사-홍길동-010-0000-4321-" + field.name for field in FIELDS}
+    data = json.dumps(markers, ensure_ascii=False).encode()
+    output = io.StringIO()
+    handler = logging.StreamHandler(output)
+    logging.root.addHandler(handler)
+    try:
+        try:
+            raise ValueError(data.decode())
+        except ValueError:
+            logging.getLogger("yuchion.api").exception("%s", markers, extra={"fields": markers})
+    finally:
+        logging.root.removeHandler(handler)
+    assert all(marker not in output.getvalue() for marker in markers.values())
+    script = f'source "{ROOT}/infra/backup/common.sh"; backup_key_check; backup_crypt encrypt'
+    result = subprocess.run(["bash", "-c", script], input=gzip.compress(data), capture_output=True,
+                            env=os.environ.copy(), check=True, timeout=45)
+    archive = tmp_path / "db.sql.gz.gpg"
+    archive.write_bytes(result.stdout)
+    assert all(marker.encode() not in archive.read_bytes() for marker in markers.values())
+    assert subprocess.run(["gunzip", "-c", str(archive)], capture_output=True).returncode != 0
+    decrypt = script.replace("backup_crypt encrypt", "backup_crypt decrypt")
+    restored = subprocess.run(["bash", "-c", decrypt], input=archive.read_bytes(), capture_output=True,
+                              env=os.environ.copy(), check=True, timeout=45)
+    assert gzip.decompress(restored.stdout) == data
+    assert len(list(tmp_path.iterdir())) == 1
