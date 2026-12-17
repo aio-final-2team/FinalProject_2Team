@@ -87,6 +87,14 @@ def _create(conn, org_id, item, req, row, draft):
     return card
 
 
+def record_initial_draft(conn, req, card):
+    """접수 잠금 안에서 첫 초안만 기록한다. 재점검으로 바뀐 판은 _replace가 기록한다."""
+    if not conn.scalar(text("""
+        SELECT EXISTS (SELECT FROM events WHERE org_id=:org AND card_id=:card AND action='drafted')
+    """), dict(org=req["org_id"], card=card["id"])):
+        record(conn, req, "drafted", card=card, actor_type="agent", agent_name="document")
+
+
 def _recheck_reply(conn, item, row, draft):
     from agents.compare.holds import answer_gap
     from app.modules.orchestration import store
