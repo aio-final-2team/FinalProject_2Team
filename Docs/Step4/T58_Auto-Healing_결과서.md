@@ -1,6 +1,6 @@
 # T58 Auto-Healing 구현 결과서
 
-**범위:** Loghub 로그의 반복 오류 감지와 팀 서비스 시험용 스택의 DB 정지·외부 API 무응답 복구를 구분해 기록한다. DB·API 시험은 운영 팀 서버가 아닌 같은 구성의 별도 시험용 스택에서 2026-12-16에 수행했다. 실제 OpenAI 호출은 없었다.[^E68]
+**범위:** Loghub 로그의 반복 오류 감지와 팀 서비스 시험용 스택의 DB 정지·외부 API 무응답 복구를 구분해 기록한다. #548의 DB·API 시험은 A 이전 legacy 판(`f0a1fcd7`)에서 2026-12-16에 수행했다. A에서는 재전달이 배정 단위로 바뀌므로(결정 근거 구조-14) **【A 뒤 갱신】** 재측정이 필요하다. 시험 장소는 운영 팀 서버가 아닌 같은 구성의 별도 시험용 스택이었다. 실제 OpenAI 호출은 없었다.[^E68]
 
 ## 1. 장애 신호 감지 · Loghub
 
@@ -30,17 +30,17 @@ DB가 멈춘 동안에도 `/health`는 `200 ok`였으므로 요청 상세의 500
 
 | 실행 화면·원본 | 대기 | 재검증 |
 | --- | --- | --- |
-| [DB 기록·화면 (#548 머지 예정)](https://github.com/aio-final-2team/FinalProject_2Team/blob/taewoong-step4-server-evidence/Docs/Step4/T58_실행증거/INC-01_db/run.json) | [대기 화면](https://github.com/aio-final-2team/FinalProject_2Team/blob/taewoong-step4-server-evidence/Docs/Step4/T58_실행증거/INC-01_db/waiting.png) | [재확인 화면](https://github.com/aio-final-2team/FinalProject_2Team/blob/taewoong-step4-server-evidence/Docs/Step4/T58_실행증거/INC-01_db/recheck.png) · [응답](https://github.com/aio-final-2team/FinalProject_2Team/blob/taewoong-step4-server-evidence/Docs/Step4/T58_실행증거/INC-01_db/recheck.json) |
-| [API 기록·화면 (#548 머지 예정)](https://github.com/aio-final-2team/FinalProject_2Team/blob/taewoong-step4-server-evidence/Docs/Step4/T58_실행증거/INC-02_openai/run.json) | [대기 화면](https://github.com/aio-final-2team/FinalProject_2Team/blob/taewoong-step4-server-evidence/Docs/Step4/T58_실행증거/INC-02_openai/waiting.png) | [재확인 화면](https://github.com/aio-final-2team/FinalProject_2Team/blob/taewoong-step4-server-evidence/Docs/Step4/T58_실행증거/INC-02_openai/recheck.png) · [응답](https://github.com/aio-final-2team/FinalProject_2Team/blob/taewoong-step4-server-evidence/Docs/Step4/T58_실행증거/INC-02_openai/recheck.json) |
+| [DB 기록·화면 (#548 머지 예정)](https://github.com/aio-final-2team/FinalProject_2Team/blob/21390e8ce2ff3d8ca888221874f90e1145cd3aa0/Docs/Step4/T58_실행증거/INC-01_db/run.json) | [대기 화면](https://github.com/aio-final-2team/FinalProject_2Team/blob/21390e8ce2ff3d8ca888221874f90e1145cd3aa0/Docs/Step4/T58_실행증거/INC-01_db/waiting.png) | [재확인 화면](https://github.com/aio-final-2team/FinalProject_2Team/blob/21390e8ce2ff3d8ca888221874f90e1145cd3aa0/Docs/Step4/T58_실행증거/INC-01_db/recheck.png) · [응답](https://github.com/aio-final-2team/FinalProject_2Team/blob/21390e8ce2ff3d8ca888221874f90e1145cd3aa0/Docs/Step4/T58_실행증거/INC-01_db/recheck.json) |
+| [API 기록·화면 (#548 머지 예정)](https://github.com/aio-final-2team/FinalProject_2Team/blob/21390e8ce2ff3d8ca888221874f90e1145cd3aa0/Docs/Step4/T58_실행증거/INC-02_openai/run.json) | [대기 화면](https://github.com/aio-final-2team/FinalProject_2Team/blob/21390e8ce2ff3d8ca888221874f90e1145cd3aa0/Docs/Step4/T58_실행증거/INC-02_openai/waiting.png) | [재확인 화면](https://github.com/aio-final-2team/FinalProject_2Team/blob/21390e8ce2ff3d8ca888221874f90e1145cd3aa0/Docs/Step4/T58_실행증거/INC-02_openai/recheck.png) · [응답](https://github.com/aio-final-2team/FinalProject_2Team/blob/21390e8ce2ff3d8ca888221874f90e1145cd3aa0/Docs/Step4/T58_실행증거/INC-02_openai/recheck.json) |
 
 ## 3. 오토 힐링 수준과 한계
 
-| 멘토링 8차의 수준 | 구현·이번 확인 | 남은 범위 |
+| 이번 결과서의 구분 기준 | 구현·이번 확인 | 남은 범위 |
 | --- | --- | --- |
 | API 실패 재시도 | ✅ 연결·시간 초과·429·5xx만 1초·2초 뒤 재시도, 한 호출 30초. 이번 무응답에서 세 번 모두 실패[^LLM][^E57] | 실제 공급자 장애 복구율은 미측정 |
 | 대체 경로 | 🟡 작성 실패 시 빈 카드로 담임 인계·자동 발송 차단 확인[^E59][^E60] | 다른 외부 모델·도구로 자동 전환하지 않음 |
 | 출력 재검사·재작성 | ✅ 답변의 근거 대조·재작성 경로는 코드에 있음(`agents/graphs/answer.py`); 이번 API 실패 카드는 검사 실패[^E59] | 이번 사건에서 재작성 성공은 확인하지 않음 |
-| 워크플로 재실행 | 🟡 DB 사건은 정기 점검이 같은 요청을 한 번 다시 처리[^E40][^E41] | 모든 노드를 상태부터 자동 복원하는 일반 재실행은 미구현. API 원 요청도 재실행되지 않음[^E62] |
+| 워크플로 재실행 | 🟡 legacy 정기 점검 5분 재전달(결정 근거 문의·민원-10)로 DB 사건의 같은 요청을 다시 처리[^E40][^E41]. A는 배정 단위 재전달(구조-14) — **【A 뒤 갱신】** | 모든 노드를 상태부터 자동 복원하는 일반 재실행은 미구현. API 원 요청도 재실행되지 않음[^E62] |
 
 장애 해제는 두 사건 모두 시험자가 했다. 이 결과는 API·worker·beat·Redis·DB를 갖춘 **시험용 스택**의 통신·저장·승인 경로에 한정된다. 실제 모델 품질, 공급자 가용성, 교사가 수정해 발송하는 단계는 시험하지 않았다.[^E68]
 
