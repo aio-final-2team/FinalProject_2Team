@@ -441,18 +441,20 @@ def _recheck(conn, row):
         from app.core.errors import ApiError
 
         # 원장이 올린 사진에는 teacher_id가 없다. 재점검을 요청한 교직원의 현재 권한을 확인한다.
-        actor_id = conn.scalar(text("""
-            SELECT e.actor_id FROM events e JOIN agent_reviews r ON e.detail->>'review_id'=r.id::text
+        actor_id, recheck_id = conn.execute(text("""
+            SELECT e.actor_id,e.id FROM events e JOIN agent_reviews r ON e.detail->>'review_id'=r.id::text
             WHERE e.org_id=:org AND r.org_id=:org AND r.dispatch_id=:key AND e.action='checked'
               AND e.actor_type='user' AND e.detail->>'review_action'='recheck' ORDER BY e.id DESC LIMIT 1
-        """), dict(org=org, key=key))
+        """), dict(org=org, key=key)).first() or (None, None)
         try:
             actor = commands._user(org, actor_id, "teacher", "director")
             target = build_scope(conn, org, actor, classroom_id=row["classroom_id"], child_id=row["child_id"])
         except (ApiError, PermissionError):
             report = Report("사진 재점검 요청자의 권한을 확인할 수 없어요.")
             store.complete(conn, org, claim, RoleResult(item, reports=(report,)))
-            cards.save_review(conn, org, key, CardDraft("director_report", "human", {"summary": report.reason}))
+            # 같은 사유라도 다른 재점검 요청이면 이전 보고에 대한 원장 확인을 이어받지 않는다.
+            payload = {"summary": report.reason, "evidence_ids": [recheck_id] if recheck_id is not None else []}
+            cards.save_review(conn, org, key, CardDraft("director_report", "human", payload))
             return
         event = Incident(org, row["incident_id"], "photo", UUID(row["source_id"]), row["input_version"],
                          None, target, row["trace_id"])
