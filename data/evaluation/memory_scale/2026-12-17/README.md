@@ -24,14 +24,15 @@
 작업 폴더 루트에서 실행한다. 먼저 시험 우선순위 파일이 없고 WAIT_T1이 비어 있으며 `mac-tower vps room` 첫 줄의 자리가 1개 이상인지 확인한다. 아래 시험은 한 번에 하나만 실행한다. 공용 래퍼가 제공하는 격리 DB(55433)를 쓰고 별도 PG 서버나 컨테이너를 만들지 않는다.
 
 ```bash
+# TEST_DATABASE_URL에 일회용 시험 PostgreSQL 주소를 넣은 상태에서 실행해요.
 # 상한 적용 후: CI에서도 100→1,000 글자 수 동일을 항상 검사한다.
 MT_MEM_SCALE_OUTPUT="$PWD/data/evaluation/memory_scale/2026-12-17/after.json" \
-  nice -n 10 bash /root/tmp/yc_fixall/m2/testdb.sh "$PWD" \
+  python -m pytest \
   tests/integration/db/test_mt_mem_scale.py -q -s -p no:cacheprovider --tb=short
 
 # 같은 현재 작성기에서 세 상한만 끄는 비교 실험: 출발판 입력 길이를 재현한다.
-MT_MEM_BASELINE=1 MT_MEM_SCALE_OUTPUT=/root/tmp/mem-scale-baseline.json \
-  nice -n 10 bash /root/tmp/yc_fixall/m2/testdb.sh "$PWD" \
+MT_MEM_BASELINE=1 MT_MEM_SCALE_OUTPUT=/tmp/mem-scale-baseline.json \
+  python -m pytest \
   tests/integration/db/test_mt_mem_scale.py -q -s -p no:cacheprovider --tb=short
 ```
 

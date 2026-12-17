@@ -17,8 +17,9 @@
 실행 직전 상위 시험 우선권 파일과 `WAIT_T1`을 확인하고, `mac-tower vps room`에서 1개 이상인지 확인한다. 모든 pytest는 한 번에 하나씩 실행한다.
 
 ```bash
+# TEST_DATABASE_URL에 일회용 시험 PostgreSQL 주소를 넣은 상태에서 실행해요.
 MT_MEM_COMPACT_OUTPUT="$PWD/data/evaluation/memory_scale/2026-12-17/compaction.json" \
-  nice -n 10 bash /root/tmp/yc_fixall/m2/testdb.sh "$PWD" \
+  python -m pytest \
   tests/integration/db/test_mt_mem_compaction.py \
   tests/integration/db/test_mt_mem_records.py \
   tests/integration/db/test_mt_mem_reuse.py \

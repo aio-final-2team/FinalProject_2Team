@@ -55,9 +55,10 @@
 자리가 1 이상일 때 실행해요. 공용 시험 PG의 실행별 DB만 사용하고 시험은 하나씩 실행해요.
 
 ```bash
+# TEST_DATABASE_URL에 일회용 시험 PostgreSQL 주소를 넣은 상태에서 실행해요.
 set -o pipefail
 MT_MEM_RELATED_OUTPUT="$PWD/data/evaluation/memory_scale/2026-12-17/related_first.json" \
-  nice -n 10 bash /root/tmp/yc_fixall/m2/testdb.sh "$PWD" \
+  python -m pytest \
   tests/integration/db/test_mt_mem_related.py tests/unit/test_mt_mem_related_order.py \
   tests/unit/test_a_ownership.py -q -p no:cacheprovider --tb=short
 ```
