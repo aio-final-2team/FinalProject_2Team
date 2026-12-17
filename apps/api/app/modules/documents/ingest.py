@@ -182,6 +182,12 @@ def _others(connection, row, replaces_document_id) -> list[ParsedDocument]:
     return out
 
 
+def _event_date(match, base):
+    year, month, day, short, long = match.groups()
+    when = conflicts._safe_date(int(year), int(month), int(day)) if year else conflicts._infer_year(int(month), int(day), base)
+    return when, short or long, str(when) if when else match.group()
+
+
 def _event_lines(row, today):
     """달력 목록·표는 항목 이름으로, 서술형 일정은 조각 제목으로 묶는다."""
     from agents.compare.design_a.ports import DATE
@@ -201,15 +207,22 @@ def _event_lines(row, today):
             label = rest.partition("|")[0]
         if label and not DATE.search(value) and (bullet or line.lstrip().startswith(("-", "*"))):
             found = True
-            yield label, None, None, ""
+            yield label, None, ()
         if not label or line.startswith("#") or not (match := DATE.search(value)):
             continue
-        year, month, day, short, long = match.groups()
-        when = conflicts._safe_date(int(year), int(month), int(day)) if year else conflicts._infer_year(int(month), int(day), base)
+        dates = [_event_date(match, base)]
+        when = dates[0][0]
+        _, span, end = value[match.end():].partition("~")
+        if span and when:
+            # 생략한 월·연도만 시작일에서 채우고 같은 날짜 판독기로 양끝을 읽는다.
+            if not DATE.search(end):
+                end = f"{when:%Y-%m}-{end.strip()}"
+            if last := DATE.search(end):
+                dates.append(_event_date(last, when))
         found = True
-        yield label, when, short or long, str(when) if when else match.group()
+        yield label, when, dates
     if section and not found:
-        yield section, None, None, ""
+        yield section, None, ()
 
 
 def event_calendar(rows, source_id, today, registered_conflicts=()):
@@ -223,19 +236,23 @@ def event_calendar(rows, source_id, today, registered_conflicts=()):
         if suspicious_chunk(row["content"]):
             continue
         doc = row["document_id"]
-        for label, day, written, value in _event_lines(row, today):
+        for label, day, values in _event_lines(row, today):
             key = conflicts.normalize_label(label)
             if not key or suspicious_chunk(key):
                 continue
             if doc == source_id:
                 targets[key].add(day)
-            if value:
-                variants = calendar.setdefault(key, {}).setdefault(day, {}).setdefault(doc, {})
-                if written:
-                    variants.pop(None, None)
-                if written or not variants:
-                    stamp = f"{value}({written})" if written and day else value
-                    variants[written] = dict(document_id=doc, source=row["source"], id=row["chunk_id"], content=stamp)
+            if values:
+                end = values[-1][2] if len(values) > 1 else ""
+                periods = calendar.setdefault(key, {}).setdefault(day, {}).setdefault(doc, {})
+                variants = periods.setdefault(end, {})
+                written = tuple(v[1] for v in values)
+                if any(written):
+                    variants.pop((None,) * len(values), None)
+                if any(written) or not variants:
+                    variants[written] = [dict(document_id=doc, source=row["source"], id=row["chunk_id"],
+                                              content=f"{value}({week})" if week and date else value)
+                                         for date, week, value in values]
     result = {}
     for key in sorted(targets):
         groups = calendar.get(key, {})
@@ -259,10 +276,13 @@ def event_calendar(rows, source_id, today, registered_conflicts=()):
                 result[""] = []
                 continue
             selected = selected_days if day else [None]
+            ends = {end for d in selected for periods in groups.get(d, {}).values() for end in periods if end}
             # 문서 전체의 충돌 표시는 다른 회차를 가리킬 수 있어 선택한 날짜끼리만 대조한다.
-            result[title] = [dict(r, content=f"{r['content']} {title}", date_disagreement=len(selected_days) > 1)
+            result[title] = [dict(r, content=f"{r['content']} {title}",
+                                  date_disagreement=len(selected_days) > 1 or len(ends) > 1)
                              for d in selected
-                             for variants in groups.get(d, {}).values() for r in variants.values()]
+                             for periods in groups.get(d, {}).values() for variants in periods.values()
+                             for values in variants.values() for r in values]
     return result or {"": []}
 
 
