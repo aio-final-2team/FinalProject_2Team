@@ -25,6 +25,7 @@ import { AuthPhoto } from "@/components/AuthPhoto";
 import { PhotosCard } from "./compose/PhotosCard";
 import { StepCard } from "./compose/ui";
 import { NoteSteps } from "./NoteSteps";
+import { NoteDelivery } from "./NoteDelivery";
 import { BellLink } from "@/components/BellLink";
 import { TeacherAvatar } from "@/components/ChildAvatar";
 import { useCareRequests } from "@/api/care";
@@ -753,6 +754,7 @@ function Review({ notes }: { notes: DailyNote[] }) {
             <b className="font-display text-title2">알림장을 가정에 보냈어요</b>
             <p className="max-w-[300px] text-footnote text-ink2 text-pretty">홈의 오늘의 알림장에서 언제든 다시 볼 수 있어요.{photosPublished ? "" : " 아이별 사진 앨범은 아직 공개하지 않았어요."}</p>
           </section>
+          {serverInputId && <NoteDelivery inputId={serverInputId} versions={notes.map((n) => n.version)} />}
           {/* 3o3식 완료: 다음 할 일 두 버튼(아이 사진 따로 보내기 · 홈으로) */}
           <Dock>
             <div className={`grid gap-2 ${SHOW_OPTIONAL_FEATURES ? "grid-cols-2" : ""}`}>

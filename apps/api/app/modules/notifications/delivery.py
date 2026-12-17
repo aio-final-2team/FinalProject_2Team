@@ -4,6 +4,7 @@ from datetime import datetime, timedelta
 
 from sqlalchemy import text
 
+from app.modules.notifications import guardian_delivery
 from app.core.db import transaction
 from app.core.consultation_alerts import ENDING, KINDS, alerts, notification_key
 from app.core.schedule import KST, deliver_after
@@ -13,6 +14,7 @@ RETRY_SECONDS = 60
 
 
 def _failure(connection, notification, code, attempts):
+    guardian_delivery.record(connection, notification, "failed", attempts, code)
     connection.execute(text("""
         INSERT INTO events(org_id,request_id,card_id,daily_note_id,actor_type,action,detail)
         VALUES (:org,:request,:card,:note,'system','tool_failed',
@@ -35,6 +37,7 @@ def _deliver(connection, notification, now):
         UPDATE notifications SET status='sent',sent_at=:now,attempts=attempts+1,last_error=NULL
         WHERE id=:id
     """), {"id": notification["id"], "now": now})
+    guardian_delivery.record(connection, notification, "sent", notification["attempts"] + 1)
 
 
 def deliver_pending(now=None):
@@ -69,6 +72,7 @@ def deliver_pending(now=None):
                 from app.modules.requests.events import record
                 record(connection, {"org_id": row["org_id"], "id": row["request_id"]}, "consultation_reminded",
                        notification_id=row["id"], outcome="expired")
+                guardian_delivery.record(connection, row, "held", row["attempts"], "CONSULTATION_ENDED")
                 continue
             if not row["is_active"]:
                 connection.execute(text("""
