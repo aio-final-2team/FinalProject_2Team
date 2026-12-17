@@ -547,8 +547,12 @@ def _retry_report(row):
             return
         req, _ = _request(conn, _incident(conn, item), lock=True)
         if req:
-            cards.save_review(conn, row.org_id, row.dispatch_id, CardDraft("director_report", "human", row.payload))
-            _notify_followup(conn, req, row.dispatch_id, cards.reviews(conn, row.org_id, row.dispatch_id))
+            draft = CardDraft("director_report", "human", row.payload)
+            review_id = cards.save_review(conn, row.org_id, row.dispatch_id, draft)
+            # 교사가 나중에 올린 보고는 원래 배정 결과를 바꾸지 않는다. 자동 보고의 알림만 복구한다.
+            if item["status"] == "escalated":
+                report = next(r for r in cards.reviews(conn, row.org_id, row.dispatch_id) if r["id"] == review_id)
+                _notify_followup(conn, req, row.dispatch_id, [report])
 
 
 def sweep(now, mode):
