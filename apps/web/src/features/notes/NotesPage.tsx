@@ -17,6 +17,7 @@ import { useToast } from "@/components/Toast";
 import { useAllCards } from "@/api/cards";
 import { careStatusText } from "@/domain/notes";
 import { NOTE_STATUS, checkTitle, dateLabel, itemLabel, nameI, noMd, todayKST, type ActivityItem, type DailyNote, type NoteItem } from "@/domain/notes";
+import { MissingNotes } from "./MissingFields";
 import { NotePhotos } from "./NotePhotos";
 import { PickCard } from "./compose/PickCard";
 import { suggestionFailure, useSuggestActivities } from "./compose/useSuggest";
@@ -84,6 +85,7 @@ function Frame({ title = "알림장", sub, step, stage, back = false, head, chil
       {/* 12/07 1-가: 모든 알림장 화면은 같은 머리(알림장 · 선생님 · 날짜 · 단계 막대). 그 아래 요청을 크게 한 문장, AI 단계는 '온' + AI 이름을 한 덩어리로 */}
       <ScreenTop brand={false} right={<BellLink to="/teacher/notifications" />} title={nb?.title ?? title} sub={sub ?? `${user?.display_name} · ${dateLabel(todayKST())} · 17:00까지`} />
       {nb?.top}
+      {stage === "gather" && <MissingNotes />}
       {step !== undefined && <NoteSteps step={step} className="mt-3" />}
       {head?.text && (
         <div key={`head-${stage}`} className="m-fade mt-5">
@@ -397,6 +399,7 @@ function Progress({ jobId, onDone }: { jobId: string; onDone: () => void }) {
   }, [st, qc, cid, date, onDone]);
   return (
     <Frame title="알림장 만들기" step={2} stage="progress" >
+      {st === "failed" && <MissingNotes />}
       {st === "failed" ? (
         /* 12/08 성주 시안: 실패는 카드 한 장(무슨 일 · 무엇이 남았는지 · 같은 입력으로 다시). 같은 작업을 다시 접수한다(regen) */
         <section className="mt-4 grid gap-1.5 rounded-[22px] bg-card p-4 shadow-card">
@@ -688,6 +691,8 @@ function Review({ notes }: { notes: DailyNote[] }) {
           {c.ready > 0 && <p className="mt-2 text-footnote text-ink2">확인함 <b className="tabular-nums text-ink">{c.ready}</b>명 · 남은 <b className="tabular-nums text-ink">{notReady}</b>명</p>}
         </section>
       )}
+
+      {!allSent && <MissingNotes />}
 
       {blocked && !allSent && (
         <section role="alert" className="mt-3 rounded-2xl bg-danger-tint p-3 text-callout">

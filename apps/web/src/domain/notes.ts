@@ -62,6 +62,8 @@ export type OpenCheck = {
   request_id?: string | null;
 };
 
+export type MissingField = "activity" | "observation" | "care" | "photo" | "previous_record";
+
 export type DailyNote = {
   id: string;
   child_id: string;
