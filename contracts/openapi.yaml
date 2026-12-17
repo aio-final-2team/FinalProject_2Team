@@ -2686,6 +2686,65 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: Unprocessable Entity
+  /api/v1/staff/insights/edits:
+    get:
+      tags:
+      - 교직원 통계
+      summary: Edits
+      description: since는 한국 시각 시작일(포함). org_reactions는 반 필터와 관계없이 원 전체의 반응이다.
+      operationId: edits_api_v1_staff_insights_edits_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: since
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          title: Since
+      - name: classroom_id
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Classroom Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Insights'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not Found
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unprocessable Entity
   /api/v1/notifications:
     get:
       tags:
@@ -9638,6 +9697,64 @@ components:
       - input_id
       - draft_status
       title: DraftResponse
+    EditGroup:
+      properties:
+        week:
+          type: string
+          format: date
+          title: Week
+        feature:
+          type: string
+          enum:
+          - daily_note
+          - reply
+          - consultation_note
+          title: Feature
+        classroom_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Classroom Id
+        teacher_id:
+          type: string
+          format: uuid
+          title: Teacher Id
+        count:
+          type: integer
+          title: Count
+        unchanged_rate:
+          type: number
+          title: Unchanged Rate
+        avg_edit_distance:
+          type: number
+          title: Avg Edit Distance
+        avg_edit_ratio:
+          type: number
+          title: Avg Edit Ratio
+        median_seconds_draft_to_confirm:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Median Seconds Draft To Confirm
+        median_seconds_confirm_to_send:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Median Seconds Confirm To Send
+      type: object
+      required:
+      - week
+      - feature
+      - classroom_id
+      - teacher_id
+      - count
+      - unchanged_rate
+      - avg_edit_distance
+      - avg_edit_ratio
+      - median_seconds_draft_to_confirm
+      - median_seconds_confirm_to_send
+      title: EditGroup
     Engagement:
       properties:
         like_count:
@@ -9982,6 +10099,28 @@ components:
       required:
       - status
       title: HidePost
+    Insights:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/EditGroup'
+          type: array
+          title: Items
+        org_reactions:
+          additionalProperties:
+            $ref: '#/components/schemas/Reactions'
+          propertyNames:
+            enum:
+            - daily_note
+            - reply
+            - consultation_note
+          type: object
+          title: Org Reactions
+      type: object
+      required:
+      - items
+      - org_reactions
+      title: Insights
     InstructionIn:
       properties:
         version:
@@ -11295,6 +11434,21 @@ components:
             $ref: '#/components/schemas/NoteListItem'
           type: array
           title: Items
+        missing_fields:
+          additionalProperties:
+            items:
+              type: string
+              enum:
+              - activity
+              - observation
+              - care
+              - photo
+            type: array
+          propertyNames:
+            format: uuid
+          type: object
+          title: Missing Fields
+          description: A 마감의 아이별 빈 입력 코드(담임만). 안내이며 발송을 막지 않아요
         pending_medication_count:
           anyOf:
           - type: integer
@@ -12348,6 +12502,23 @@ components:
       required:
       - attendance
       title: RSVPIn
+    Reactions:
+      properties:
+        views:
+          type: integer
+          title: Views
+        followups:
+          type: integer
+          title: Followups
+        reinquiries:
+          type: integer
+          title: Reinquiries
+      type: object
+      required:
+      - views
+      - followups
+      - reinquiries
+      title: Reactions
     ReassignIn:
       properties:
         assignee_id:
@@ -13865,6 +14036,15 @@ components:
             - create_followup
           type: array
           title: Allowed Actions
+        missing_fields:
+          items:
+            type: string
+            enum:
+            - previous_record
+            - observation
+          type: array
+          title: Missing Fields
+          description: 상담 준비의 빈 입력 코드(현재 예약 담임만). 원문은 포함하지 않아요
       type: object
       required:
       - id
