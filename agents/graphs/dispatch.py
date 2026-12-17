@@ -75,10 +75,12 @@ def dispatch(incident: Incident, ports: OwnerPorts, claim: Claim, *, lease_until
     allowed = ROUTES.keys() - {"medication", "pickup"}
     if incident.scope.guardian_id or kind:
         allowed &= {"inquiry", "consultation"}
-    care = CareClassifier(supervisor) if kind == "medication" and supervisor else None
+    care = (CareClassifier(supervisor, kind, incident.scope.today)
+            if supervisor and kind in ("medication", "inquiry") else None)
     whole, pieces = classify_items(kind, body, care or supervisor) if kind else ({}, [])
     if care:
-        inputs = dict(inputs, care_gaps=care.gaps)
+        # shortcut: 원문 인용은 저장하지 않는다. 재개 시 재분류가 지원되면 그때도 최신 글에서 다시 받는다.
+        inputs = dict(inputs, care_gaps=care.gaps, care_sources=care.sources)
     masked = safe_body(body)
     if incident.source_kind in ROUTES:
         triggers = (*triggers, incident.source_kind)
@@ -118,6 +120,14 @@ def dispatch(incident: Incident, ports: OwnerPorts, claim: Claim, *, lease_until
             groups = defaultdict(list)
             with ports.transaction() as conn:
                 repeated = kind and not claims and record_classification(conn, ports.requests, incident, whole)
+                if care and care.sources and not claims and incident.scope.guardian_id:
+                    from app.modules.documents.answer import asked_on
+
+                    messages = ports.requests.messages(conn, org, incident.source_id)
+                    if messages and messages[-1]["id"] == incident.input_version:
+                        inputs["asked_on"] = asked_on(messages[-1])
+                    else:
+                        inputs["care_sources"] = []
                 for item, key, fields in register(conn, pending):
                     current = ports.store.claim(conn, org, key, lease_until)
                     if not current:

@@ -1,7 +1,7 @@
 """한 항목에 고정된 대상, 조회 근거와 검토 결과."""
 import json
 from dataclasses import dataclass, replace
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 
 from agents.compare import holds
 from agents.graphs.role_policy import check_tool
@@ -9,7 +9,7 @@ from agents.graphs.work_types import ROUTES
 from agents.guardrails.injection import suspicious_chunk
 from agents.guardrails.sensitive import mask_nested, mask_sensitive
 from app.core.constants import MEDICATION_FIELDS
-from app.modules.documents.tools import DAYS_BEFORE, DOC_TYPES, MAX_QUERY, _doc_args
+from app.modules.documents.tools import CHILD_TOOLS, DAYS_BEFORE, DOC_TYPES, MAX_QUERY, _doc_args
 from app.modules.orchestration.interfaces import CardDraft, Hold, HoldCode, Report, RoleResult
 
 
@@ -20,18 +20,29 @@ class CareReview(RoleResult):
 
 
 class CareClassifier:
-    """기존 분류 한 번에서 보호자가 직접 밝힌 누락 구절만 추가로 받는다."""
+    """기존 분류 한 번에서 돌봄 관련 원문 위치와 필요한 조회를 제안받는다."""
 
-    def __init__(self, model):
-        self.model = model
-        self.gaps = {}
+    def __init__(self, model, kind, today):
+        self.model, self.kind, self.today = model, kind, today
+        self.gaps, self.sources = {}, []
 
     def json(self, system, user):
-        proposal = self.model.json(system + f"""
+        if self.kind == "medication":
+            instruction = f"""
 마지막 보호자 글에서 보호자가 명시적으로 빠졌다고 밝힌 투약 칸만 care_gaps 객체에 넣는다.
-키는 {', '.join(MEDICATION_FIELDS)}, 값은 누락을 밝힌 구절 그대로다. 단순히 언급이 없으면 넣지 않는다.""", user)
+키는 {', '.join(MEDICATION_FIELDS)}, 값은 누락을 밝힌 구절 그대로다. 단순히 언급이 없으면 넣지 않는다."""
+        else:
+            instruction = f"""
+오늘은 {self.today}이다. 이 보호자가 자기 아이의 기존 투약·귀가 신청 내용이나 처리 상태를
+묻는 문의에만 최상위 care_sources 배열에 필요한 조회를 넣는다. 다른 가정이나 일반 규정 문의는 빈 배열이다.
+각 조회는 {{"tool":"care","quote":"날짜를 포함한 해당 질문의 원문 구절","args":{{"date":"YYYY-MM-DD"}}}}다.
+접수일을 말하지 않으면 오늘이다. 날짜별 도구는 {CHILD_TOOLS}이다. 같은 질문에서 기록이나 문서도
+묻는다면 해당 구절과 함께 추가한다. documents 인자는 doc_type({', '.join(DOC_TYPES)})과 query다."""
+        proposal = self.model.json(system + instruction, user)
         if isinstance(proposal, dict) and isinstance(proposal.get("care_gaps"), dict):
             self.gaps = proposal["care_gaps"]
+        if self.kind == "inquiry" and isinstance(proposal, dict) and isinstance(proposal.get("care_sources"), list):
+            self.sources = proposal["care_sources"]
         return proposal
 
 
@@ -70,11 +81,77 @@ def stopped(result, stop):
                    needs_info=result.needs_info + ((stop.needs_info,) if stop.needs_info else ()))
 
 
+def _asked_date(quote, day, today, received):
+    from app.modules.documents.answer import asked_days
+    from app.modules.documents.conflicts import _first_date
+
+    since = today - timedelta(days=DAYS_BEFORE)
+    explicit = _first_date(quote, since, None)
+    if explicit:
+        return day if day == explicit and since <= day <= received else None
+    # 분류 시각에 환산한 상대 날짜를 실제 질문을 받은 한국 날짜로 되돌린다.
+    if day in asked_days(quote, today):
+        target = received + (day - today)
+        if since <= target <= today:
+            return target
+
+
+def _care_refs(ports, conn, event, day):
+    """회신 작성기는 참조로 다시 조회해 보호자 관계, 취소 여부와 화면 상태를 확인한다."""
+    org, s = event.org_id, event.scope
+    if (event.source_kind != "request" or event.request_type not in ("inquiry", "consultation")
+            or event.incident_id != event.source_id or not s.guardian_id or s.guardian_id != s.actor_id
+            or ports.store.started_design(conn, "request", event.source_id) != "a"):
+        raise PermissionError("보호자 문의만 돌봄 접수를 조회할 수 있어요")
+    req = ports.requests.get_request(conn, org, event.source_id)
+    if (req["type"], req["requester_id"], req["child_id"], req["classroom_id"]) != (
+            event.request_type, s.guardian_id, s.child_id, s.classroom_id):
+        raise PermissionError("문의와 돌봄 조회 대상이 달라요")
+    messages = ports.requests.messages(conn, org, event.source_id)
+    if not messages or messages[-1]["id"] != event.input_version or messages[-1]["sender_role"] != "parent":
+        return []
+    return [dict(source="care_request", request_id=r["request_id"], request_date=str(day))
+            for r in ports.requests.care(conn, org, s, day)
+            if r.get("source") == "care_request" and r.get("request_date") == str(day) and not suspicious_chunk(str(r))]
+
+
 class Toolbox:
     def __init__(self, ports, incident, item, inputs):
         self.ports, self.incident, self.item, self.inputs = ports, incident, item, inputs
         self.sources, self.candidates, self.seen = [], [], set()
         self.result = RoleResult(item)
+
+    def care_reads(self, body):
+        """이 항목의 구절에 연결된 읽기만 허용한다. 제출과 보호자 범위는 서버가 고정한다."""
+        from agents.graphs.gather import MAX_CALLS
+
+        s = self.incident.scope
+        calls = []
+        if not s.guardian_id or not s.child_id or s.actor_id != s.guardian_id:
+            return calls
+        received = self.inputs.get("asked_on") or s.today
+        for call in self.inputs.get("care_sources", ())[:MAX_CALLS]:
+            if not isinstance(call, dict) or call.keys() != {"tool", "args", "quote"}:
+                continue
+            name, args, quote = call["tool"], call["args"], call["quote"]
+            if not isinstance(quote, str) or not quote.strip() or quote not in body or not isinstance(name, str):
+                continue
+            try:
+                check_tool("reply", "inquiry", name, args)
+                if name == "documents":
+                    _doc_args(args, DOC_TYPES)
+                elif name in CHILD_TOOLS and args.get("date"):
+                    day = _asked_date(quote, date.fromisoformat(args["date"]), s.today, received)
+                    if not day:
+                        continue
+                    args = {"date": str(day)}
+                else:
+                    continue
+            except (ValueError, PermissionError):
+                continue
+            if (name, args) not in calls:
+                calls.append((name, args))
+        return calls if any(name == "care" for name, _ in calls) else []
 
     def call(self, name, args):
         job = self.item.work_type
@@ -191,6 +268,8 @@ class Toolbox:
             if name in ("child_records", "daily_notes", "care"):
                 if not s.child_id or not -DAYS_BEFORE <= offset <= 0:
                     raise ValueError("아이 또는 날짜 범위 밖")
+                if name == "care" and job == "inquiry":
+                    return _care_refs(p, conn, event, day)
                 owner = p.requests if name == "care" else p.notes
                 return getattr(owner, name)(*scope, day)
             if name == "photo_status":
