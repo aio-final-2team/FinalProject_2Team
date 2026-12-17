@@ -20,6 +20,7 @@ def empty_mock(monkeypatch):
     monkeypatch.setenv("DATA_BACKEND", "mock")
     for name in KEYS:
         monkeypatch.delenv(name, raising=False)
+    monkeypatch.setattr(crypto, "_ephemeral", False)
     crypto.reset_keyring()
     yield
     crypto.reset_keyring()
@@ -35,6 +36,7 @@ def test_empty_mock_reuses_separate_keys_without_persisting_them(monkeypatch, tm
             monkeypatch.setenv(name, empty)
     monkeypatch.chdir(tmp_path)
     before = dict(os.environ)
+    crypto.enable_ephemeral_keys()
     ring = crypto.keyring()
     assert ring is crypto.keyring()
     assert len(ring.keys) == 1 and ring.active in ring.keys
@@ -61,6 +63,45 @@ def test_empty_mock_reuses_separate_keys_without_persisting_them(monkeypatch, tm
     assert capsys.readouterr() == ("", "")
 
 
+@pytest.mark.parametrize("backend", [None, "mock", "db"])
+def test_empty_keys_fail_unless_the_mock_store_enabled_temporary_keys(monkeypatch, backend):
+    if backend is None:
+        monkeypatch.delenv("DATA_BACKEND")
+    else:
+        monkeypatch.setenv("DATA_BACKEND", backend)
+    with pytest.raises(RuntimeError, match="PII_KEYS·PII_ACTIVE_KEY·PII_INDEX_KEY"):
+        crypto.keyring()
+
+
+def test_maintenance_tools_and_migrations_never_enable_temporary_keys():
+    script = '''
+import importlib.util, sys
+from app.maintenance import pii_keys, pii_rotate
+from app.core import care, users
+from app.core.field_crypto import keyring
+spec = importlib.util.spec_from_file_location("m0050", "apps/api/migrations/versions/0050_pii_names.py")
+spec.loader.exec_module(importlib.util.module_from_spec(spec))
+assert "app.mock.store" not in sys.modules
+try:
+    keyring()
+except RuntimeError:
+    print("[TEST] no temporary keys outside the mock store")
+'''
+    env = {k: v for k, v in os.environ.items() if k != "DATA_BACKEND"}
+    env |= {"PII_KEYS": "", "PII_ACTIVE_KEY": "", "PII_INDEX_KEY": "", "PYTHONPATH": "apps/api:."}
+    result = subprocess.run([sys.executable, "-c", script], env=env, text=True, capture_output=True)
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.strip() == "[TEST] no temporary keys outside the mock store"
+
+
+def test_importing_the_mock_store_turns_on_temporary_keys():
+    script = "import os; from app.mock import store; from app.core.field_crypto import keyring; keyring(); print('[TEST] ok')"
+    env = {k: v for k, v in os.environ.items() if k != "DATA_BACKEND"}
+    env |= {"PII_KEYS": "", "PII_ACTIVE_KEY": "", "PII_INDEX_KEY": "", "PYTHONPATH": "apps/api:."}
+    result = subprocess.run([sys.executable, "-c", script], env=env, text=True, capture_output=True)
+    assert result.returncode == 0 and result.stdout.strip() == "[TEST] ok", result.stderr
+
+
 @pytest.mark.parametrize("backend,mask", [(backend, mask) for backend in ("mock", "db")
                                          for mask in range(7) if backend == "db" or mask])
 def test_db_and_partial_mock_keys_never_use_temporary_keys(monkeypatch, backend, mask):
@@ -81,10 +122,12 @@ def test_complete_explicit_settings_keep_the_configured_keys(monkeypatch, backen
 
 
 def test_new_process_gets_new_keys_and_does_not_inherit_generated_environment():
+    crypto.enable_ephemeral_keys()
     ring = crypto.keyring()
     script = '''
 import hashlib, os
-from app.core.field_crypto import keyring
+from app.core.field_crypto import enable_ephemeral_keys, keyring
+enable_ephemeral_keys()
 ring = keyring()
 assert all(name not in os.environ for name in ('PII_KEYS', 'PII_ACTIVE_KEY', 'PII_INDEX_KEY'))
 for key in (ring.keys[ring.active], ring.index_key):
@@ -104,7 +147,7 @@ def test_mock_notifications_use_the_shared_blind_index():
     from app.core.care import unregistered_pickup_key
     from app.mock import store
 
-    store.reset()
+    store.reset()  # reset이 임시 키를 켠다
     from app.mock import notifications
 
     assert notifications.unregistered_pickup_key is unregistered_pickup_key
