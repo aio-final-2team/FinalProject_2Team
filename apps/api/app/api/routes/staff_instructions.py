@@ -9,13 +9,18 @@ from app.core.auth import CurrentUser, require_roles
 from app.core.consents import require_complete
 from app.core.errors import ApiError
 
-router = APIRouter(tags=["교직원 검토"])
 
-
-@router.post("/staff/instructions", response_model=StaffReceipt, responses=errors(401, 403, 404, 422))
-def submit(body: StaffInstruction, user: CurrentUser = Depends(require_roles("teacher", "director"))):
+def _enabled():
     if config.settings.agent_design != "a":
         raise ApiError(404, "NOT_FOUND")
+
+
+router = APIRouter(tags=["교직원 검토"], dependencies=[Depends(_enabled)],
+                   include_in_schema=config.settings.agent_design == "a")
+
+
+@router.post("/staff/instructions", response_model=StaffReceipt, responses=errors(401, 403, 404, 422, 503))
+def submit(body: StaffInstruction, user: CurrentUser = Depends(require_roles("teacher", "director"))):
     require_complete(user)
     if backend.users is users:
         from app.modules.orchestration import staff_instructions

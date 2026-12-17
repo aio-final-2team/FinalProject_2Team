@@ -3,6 +3,7 @@ from typing import Literal
 from uuid import UUID, uuid4, uuid5
 
 from pydantic import Field
+
 from app.api.schemas.base import BaseModel
 
 
@@ -11,7 +12,7 @@ class StaffInstruction(BaseModel, extra="forbid"):
     child_id: UUID | None = None
     body: str = Field(min_length=1, max_length=2000)
     client_request_id: UUID = Field(default_factory=uuid4)
-    work_type: Literal["inquiry"]
+    work_type: Literal["inquiry"] | None = None
 
     def source_id(self, user):
         return uuid5(user.id, f"{self.classroom_id}/{self.child_id}/{self.client_request_id}")
