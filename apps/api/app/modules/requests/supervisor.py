@@ -129,11 +129,23 @@ quote는 공백 외에 빠지는 부분 없이 원문 그대로 나눈다. 같�
                     return whole, [(kind, (0, len(body)), whole)]
                 whole["intent"] = "ask" if any(f["intent"] == "ask" for _, _, f in pieces) else "notice"
                 return whole, pieces
-    if kind == "inquiry" and not proposal and body.count("?") > 1:
-        edges = [0, *(i + 1 for i, ch in enumerate(body) if ch == "?"), len(body)]
+    from app.core.request_rules import RECLASSIFY_TYPES
+
+    start = body.latest_start if isinstance(body, Dialogue) and not proposal and kind in RECLASSIFY_TYPES else 0
+    if kind == "inquiry" and not proposal and body.count("?", start) > 1:
+        edges = [start, *(i + 1 for i, ch in enumerate(body[start:], start) if ch == "?"), len(body)]
         return whole, [(kind, (a, b), checked(kind, body[a:b], {}))
                        for a, b in zip(edges, edges[1:]) if body[a:b].strip()]
-    return whole, [(kind, (0, len(body)), whole)]
+    return whole, [(kind, (start, len(body)), whole)]
+
+
+class Dialogue(str):
+    """위험 분류는 대화 전체로 하되 질문 범위는 실제 메시지 경계에서 시작한다."""
+
+    def __new__(cls, messages):
+        body = super().__new__(cls, "\n".join(m["body"] for m in messages))
+        body.latest_start = len(body) - len(messages[-1]["body"])
+        return body
 
 
 def record_classification(conn, requests, incident, fields):

@@ -184,7 +184,9 @@ def build_graph(checkpointer, route_request, prepare_card, card_status,
     def wait_for_approval(state):
         if not state.get("card_id"):
             return {"outcome": "no_card"}
-        interrupt({"card_id": state["card_id"]})
+        successor = interrupt({"card_id": state["card_id"]})
+        if isinstance(successor, str):
+            return {"card_id": successor, "outcome": "pending"}
         return {"outcome": card_status(state["card_id"])}
 
     builder.add_node("supervisor", supervisor)

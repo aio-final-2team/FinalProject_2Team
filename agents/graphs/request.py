@@ -42,7 +42,9 @@ def build_graph(checkpointer, route_request, prepare_card, card_status):
         if not state.get("card_id"):
             return {"outcome": "no_card"}
         # 재개할 때 노드 처음부터 다시 시작한다. 앞에는 DB 쓰기를 두지 않는다.
-        interrupt({"card_id": state["card_id"]})
+        successor = interrupt({"card_id": state["card_id"]})
+        if isinstance(successor, str):
+            return {"card_id": successor, "outcome": "pending"}
         return {"outcome": card_status(state["card_id"])}
 
     def after_approval(state):

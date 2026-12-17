@@ -1,7 +1,4 @@
-"""모의 분류·카드 만들기를 DB에 옮긴 대역이에요. 실제 요청 그래프로 교체해요.
-
-T29에서 Celery 워커로 옮겨요. 상담 후보는 DB 일정·예약에서 계산해요.
-"""
+"""legacy 접수 전용. A 배정이 있으면 실행하지 않는다."""
 
 import json
 from datetime import datetime
@@ -10,6 +7,12 @@ from sqlalchemy import text
 
 from agents.graphs.answer import WRITE_FAILED, card_text
 from app.core.constants import OUT_OF_SCOPE_MESSAGES
+from app.core.request_id import active_trace_id
+from app.modules.cards import commands as cards
+from app.modules.orchestration import store
+from app.modules.orchestration.interfaces import CardDraft
+from app.modules.requests import commands
+from app.modules.requests.commands import homeroom_teacher as homeroom_teacher
 from app.core.db import transaction
 from app.core.request_rules import direct_notice_kind
 from app.modules.requests.supervisor import classify_request, validate_proposal
@@ -17,36 +20,45 @@ from app.core.schedule import KST, due_at
 from app.modules.requests.complaints import REPEAT_REPORT_AT, repeat_count
 from app.modules.requests.events import record, set_status
 from app.modules.consultations.slots import propose_slots
-from app.modules.documents.answer import answer_for_request, asked_on, graph_enabled, save_evidence
+from app.modules.documents.answer import answer_for_request, asked_on, graph_enabled
 from app.modules.documents.public_sources import attach_law_evidence, forecast_evidence, prefetch_public
 
 
-def homeroom_teacher(connection, req):
-    return connection.scalar(text("""
-        SELECT s.user_id FROM classroom_staff s JOIN users u ON (u.id,u.org_id)=(s.user_id,s.org_id)
-        WHERE s.org_id=:org AND s.classroom_id=:class AND u.role='teacher' AND u.is_active
-          AND (s.valid_from IS NULL OR s.valid_from<=:today) AND (s.valid_to IS NULL OR s.valid_to>=:today)
-        ORDER BY s.is_homeroom DESC,s.created_at,s.user_id LIMIT 1
-    """), {"org": req["org_id"], "class": req["classroom_id"], "today": datetime.now(KST).date()})
-
-
 def save_fields(connection, req, fields, teacher):
-    connection.execute(text("""
-        UPDATE requests SET topic_key=:topic_key,urgency=:urgency,risk_level=:risk_level,
-            risk_category=:risk_category,assignee_id=:teacher WHERE id=:id
-    """), {"id": req["id"], "teacher": teacher, **fields})
+    commands.save_fields(connection, req["org_id"], req["id"], fields)
+    commands.assign(connection, req["org_id"], req["id"], teacher)
     req.update(fields, assignee_id=teacher)
 
 
-def new_card(connection, req, kind, assignee, draft=None):
+def new_card(connection, req, kind, assignee, draft=None, *, check=None, evidence=None):
+    prior = None
+    thread = req.get("graph_thread_id") if kind != "director_report" else None
+    if kind != "director_report" and not thread:
+        # 거절한 카드와 같은 트랜잭션에서 만든 후속 카드만 해당 thread를 이어받는다.
+        prior = connection.execute(text("""
+            SELECT c.id,c.graph_thread_id FROM events e JOIN cards c ON c.id=e.card_id
+            WHERE e.request_id=:id AND e.action='rejected' AND c.kind=:kind
+              AND c.graph_thread_id IS NOT NULL AND e.xmin=pg_current_xact_id()::xid
+        """), dict(id=req["id"], kind=kind)).one_or_none()
+        if prior:
+            thread = prior.graph_thread_id
+        else:
+            return cards._create(connection, req["org_id"], dict(work_type=req["type"], trace_id=active_trace_id.get()),
+                                 req, dict(assignee_id=assignee, status="pending" if assignee else "unassigned"),
+                                 CardDraft(kind, "legacy", dict(draft or {}, check_result=check, evidence=evidence or [])))
+    # shortcut: 09가 thread 연결과 알림 없는 원장 카드 생성을 지원하면 이 legacy INSERT도 이관한다.
+    content, chunks = cards._split(draft or {}, evidence or [])
     card = dict(connection.execute(text("""
-        INSERT INTO cards (org_id,request_id,kind,status,assignee_id,due_at,draft)
-        VALUES (:org,:request,:kind,:status,:assignee,:due,CAST(:draft AS jsonb)) RETURNING *
+        INSERT INTO cards (org_id,request_id,kind,status,assignee_id,due_at,draft,check_result,graph_thread_id)
+        VALUES (:org,:request,:kind,:status,:assignee,:due,CAST(:draft AS jsonb),CAST(:check AS jsonb),:thread) RETURNING *
     """), {"org": req["org_id"], "request": req["id"], "kind": kind,
            "status": "pending" if assignee else "unassigned", "assignee": assignee,
            "due": due_at(req["created_at"], req["type"], req["risk_level"], kind),
-           "draft": json.dumps(draft or {})}).mappings().one())
-    record(connection, req, "created", card=card, actor_type="agent", agent_name="supervisor")
+           "draft": json.dumps(content), "check": json.dumps(check) if check else None, "thread": thread}).mappings().one())
+    if chunks:
+        cards._evidence(connection, req["org_id"], card["id"], chunks)
+    record(connection, req, "created", card=card, actor_type="agent", agent_name="supervisor",
+           **({"replaces": str(prior.id)} if prior else {}))
     return card
 
 
@@ -99,22 +111,18 @@ def fill_late_draft(connection, req, answer, prefetched):
         SELECT EXISTS (SELECT 1 FROM events WHERE request_id=:id AND detail->>'handoff_reason'='ai_timeout')
     """), {"id": req["id"]}):
         return
-    cards = connection.execute(text("SELECT * FROM cards WHERE request_id=:id FOR UPDATE"),
+    rows = connection.execute(text("SELECT * FROM cards WHERE request_id=:id FOR UPDATE"),
                                {"id": req["id"]}).mappings().all()
-    if len(cards) != 1:
+    if len(rows) != 1:
         return
-    card = cards[0]
+    card = rows[0]
     if (card["kind"] != "reply_draft" or card["status"] not in ("pending", "unassigned") or card["version"] != 1
             or card["draft"].get("text")):
         return
-    draft = {**card["draft"], "summary": req["body"][:60], "text": late,
-             **_answer_fields(answer)}
-    saved = dict(connection.execute(text("""
-        UPDATE cards SET draft=CAST(:draft AS jsonb),check_result=CAST(:check AS jsonb),version=version+1,
-            updated_at=clock_timestamp() WHERE id=:id RETURNING *
-    """), {"id": card["id"], "draft": json.dumps(draft),
-           "check": json.dumps(answer.get("check_result"))}).mappings().one())
-    save_evidence(connection, saved, answer)
+    draft = {**card["draft"], "summary": req["body"][:60], "text": late, **_answer_fields(answer)}
+    cards.update_card(connection, req["org_id"], card["id"], card["version"],
+                      dict(draft=draft, check_result=answer.get("check_result"), evidence=answer["evidence"]))
+    saved = cards.get_card(connection, req["org_id"], card["id"])
     if req["type"] == "complaint":
         attach_law_evidence(connection, saved, req, prefetched, answer)
     record(connection, req, "drafted", card=saved, actor_type="agent", agent_name="document", late=True)
@@ -123,6 +131,8 @@ def fill_late_draft(connection, req, answer, prefetched):
 def run_request(request_id, prepared_answer=None, prepared_fields=None):
     # LLM 호출은 요청 행 잠금 밖에서 한다. 요청 본문·유형은 접수 후 고정이다.
     with transaction() as connection:
+        if store.started_design(connection, "request", request_id) == "a":
+            return
         initial = connection.execute(text("""
             SELECT id,type,body,status,org_id,classroom_id,requester_id,child_id,created_at FROM requests WHERE id=:id
         """), {"id": request_id}).mappings().one_or_none()
@@ -150,8 +160,7 @@ def run_request(request_id, prepared_answer=None, prepared_fields=None):
                                  {"id": request_id}).mappings().one_or_none()
         if (row is not None and row["status"] == "awaiting_review" and row["body"] == initial["body"]
                 and row["type"] in ("inquiry", "complaint")):
-            fill_late_draft(connection, dict(row), drafted, prefetched)
-            return
+            return fill_late_draft(connection, dict(row), drafted, prefetched)
         if row is None or row["status"] not in ("received", "classified", "assigned", "needs_info"):
             return
         req = dict(row)
@@ -169,18 +178,9 @@ def run_request(request_id, prepared_answer=None, prepared_fields=None):
             # FK가 잡는 반 행 잠금과 충돌하지 않도록 묶음별 트랜잭션 자문 잠금을 써요.
             connection.execute(text("SELECT pg_advisory_xact_lock(hashtextextended(:key,0))"), {
                 "key": f"complaint:{req['org_id']}:{req['classroom_id']}:{fields['topic_key']}"})
-        req.update(fields)
-        connection.execute(text("""
-            UPDATE requests SET topic_key=:topic_key,urgency=:urgency,risk_level=:risk_level,risk_category=:risk_category,
-                intent=:intent
-            WHERE id=:id
-        """), {"id": request_id, "topic_key": fields["topic_key"], "urgency": fields["urgency"],
-               "risk_level": fields.get("risk_level"), "risk_category": fields.get("risk_category"),
-               "intent": fields.get("intent")})
-        set_status(connection, req, "classified", action="classified", actor_type="agent", agent_name="supervisor")
         teacher = homeroom_teacher(connection, req)
-        req["assignee_id"] = teacher
-        connection.execute(text("UPDATE requests SET assignee_id=:teacher WHERE id=:id"), {"teacher": teacher, "id": request_id})
+        save_fields(connection, req, fields, teacher)
+        set_status(connection, req, "classified", action="classified", actor_type="agent", agent_name="supervisor")
         set_status(connection, req, "assigned", action="assigned", actor_type="agent", agent_name="supervisor")
         notice = direct_notice_kind(req["type"], req["body"], fields)
         if notice:
@@ -207,7 +207,7 @@ def run_request(request_id, prepared_answer=None, prepared_fields=None):
                 # 상담 시간 고르기·확정은 담임 흐름 그대로 두고, 원장에게 보고 카드와 알림만 더해요.
                 report = new_card(connection, req, "director_report", director, {"summary": req["body"][:60], **reason})
                 record(connection, req, "escalated", card=report, actor_type="agent", agent_name="supervisor", reason="risk")
-            return
+            return card["id"]
         draft = {"summary": req["body"][:60], "no_evidence": True, **reason}
         answer, check = None, None
         if req["risk_level"] != "urgent":  # 판단 필요도 초안을 쓴다. 긴급만 사람이 직접 쓴다
@@ -233,13 +233,8 @@ def run_request(request_id, prepared_answer=None, prepared_fields=None):
         if req["risk_level"] != "urgent" and check is None and not draft.get("text"):
             # 초안도 검사 결과도 없이 넘어가는 카드예요. 빈 칸만 가지 않게 코드가 아는 사실을 적어요(긴급은 화면이 위험 종류를 보여 줘요).
             check = {"passed": False, "issues": [{"field": "출처", "problem": WRITE_FAILED}], "attempt": 0}
-        card = new_card(connection, req, "reply_draft", teacher, draft)
-        if answer:
-            save_evidence(connection, card, answer)
-        if check is not None:
-            card["check_result"] = check
-            connection.execute(text("UPDATE cards SET check_result=CAST(:check AS jsonb) WHERE id=:id"),
-                               {"id": card["id"], "check": json.dumps(check)})
+        card = new_card(connection, req, "reply_draft", teacher, draft, check=check,
+                        evidence=answer["evidence"] if answer else None)
         if req["type"] == "complaint":
             # AI 초안이면 AI가 인용한 조문만 근거로 두고 아동 안전 선만 지켜요. 모델 없음·실패 때는 낱말 조건 대역(T52)
             attach_law_evidence(connection, card, req, prefetched, answer)
@@ -250,3 +245,4 @@ def run_request(request_id, prepared_answer=None, prepared_fields=None):
         else:
             set_status(connection, req, "awaiting_review", action="checked", card=card,
                        actor_type="agent", agent_name="checker")
+        return card["id"]
