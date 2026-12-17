@@ -22,6 +22,7 @@ from pathlib import Path
 from agents.dates import date_facts
 from agents.guardrails.sensitive import mask_nested
 from agents.llm import JsonModel, ModelError, OpenAIModel, feature, keep_trace
+from agents.graphs import note_audit
 from agents.graphs.note_gather import gather as gather_note
 
 PROMPTS = Path(__file__).resolve().parents[1] / "prompts"
@@ -156,6 +157,7 @@ def draft_daily_notes(payload: dict, writer: JsonModel | None = None, checker: J
             return result(child, common, care, checks,
                           trace, "handoff", "draft_failed")
 
+    run = note_audit.observe(run, payload)
     workers = workers or concurrency()
     if workers == 1:
         return [run(child) for child in payload["children"]]

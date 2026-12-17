@@ -8,7 +8,7 @@ import numpy as np
 from PIL import Image, UnidentifiedImageError
 from io import BytesIO
 
-from agents.photos import faces, quality
+from agents.photos import audit, faces, quality
 from agents.photos.decide import decide
 from app.core.errors import ApiError
 
@@ -86,7 +86,10 @@ def erased(face):
 def face_embedding(data, box):
     """특징값을 남기지 않은 얼굴을 선생님이나 보호자가 아이로 정할 때, 사진에서 그 자리의 얼굴만 다시 읽어요."""
     found = max(faces.detect(data), key=lambda face: overlap(face.box, box), default=None)
-    return pack(found.emb) if found is not None and overlap(found.box, box) >= 0.5 else None
+    score = overlap(found.box, box) if found is not None else None
+    result = pack(found.emb) if score is not None and score >= 0.5 else None
+    audit.reread(score, None if result else "missing" if found is None else "low_overlap")
+    return result
 
 
 def photo_view(photo, face_rows=(), *, parent=False):

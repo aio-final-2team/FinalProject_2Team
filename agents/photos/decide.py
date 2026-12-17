@@ -2,6 +2,7 @@
 
 import numpy as np
 
+from agents.photos import audit
 from agents.photos.org_model import get_model
 
 # 측정 방법: data/evaluation/photos/2026-11-30_원별_얼굴_찾기.md
@@ -18,6 +19,7 @@ def decide(faces, org_id, gallery, classroom_children, consented_children):
         probabilities = model.probabilities(face.emb)
         candidates = sorted(((key, value) for key, value in probabilities.items() if key in eligible),
                             key=lambda item: -item[1])
+        audit.compare(probabilities, candidates)
         ranked.append((index, face, candidates))
     ranked.sort(key=lambda row: -row[2][0][1] if row[2] else 0)
     used, results = set(), {}

@@ -300,7 +300,7 @@ def create(user, lane, target_id, body, uploads):
                     connection.execute(text("""
                         INSERT INTO feed_photo_children(photo_id,org_id,child_id) VALUES (:photo,:org,:child)
                     """), {"photo": photo_id, "org": user.org_id, "child": child_id})
-            event = record(connection, user, "feed_post_created", post_id=str(post["id"]))
+            event = record(connection, user, "feed_post_created", post_id=str(post["id"]), similar_pairs=grouped.pairs)
             for group in grouped:
                 for i in group:
                     connection.execute(text("UPDATE feed_photos SET similar_photo_ids=:ids WHERE id=:id"),

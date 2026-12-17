@@ -19,6 +19,7 @@ from app.core.auth import CurrentUser, current_user, require_roles
 from app.core.consents import require_complete
 from app.core.constants import MAX_PHOTO_BYTES, MAX_CLASS_PHOTOS
 from app.core.errors import ApiError
+from app.modules.photos import audit
 
 router = APIRouter(tags=["교사 사진 정리"])
 file_router = APIRouter(tags=["교사 사진 정리"])
@@ -30,6 +31,7 @@ MAX_BODY = MAX_CLASS_PHOTOS * MAX_PHOTO_BYTES + 1024 * 1024
                  "multipart/form-data": {"schema": {"type": "object", "required": ["files"], "properties": {
                      "files": {"type": "array", "minItems": 1, "maxItems": MAX_CLASS_PHOTOS,
                                "items": {"type": "string", "format": "binary"}}}}}}}})
+@audit.upload("class")
 async def upload(classroom_id: UUID, taken_on: date, request: Request, background_tasks: BackgroundTasks,
                  user: CurrentUser = Depends(require_roles("teacher", "director"))):
     await run_in_threadpool(backend.class_photos.check_access, user, classroom_id)
@@ -52,6 +54,7 @@ async def upload(classroom_id: UUID, taken_on: date, request: Request, backgroun
     try:
         async with Request(request.scope, receive).form(max_files=MAX_CLASS_PHOTOS, max_fields=0) as form:
             files = form.getlist("files")
+            audit.files(request, files)
             if not 1 <= len(files) <= MAX_CLASS_PHOTOS or any(not hasattr(f, "file") for f in files):
                 raise ApiError(422, "VALIDATION_FAILED", field="files")
             data = await run_in_threadpool(uploads, files, "[]", MAX_CLASS_PHOTOS)

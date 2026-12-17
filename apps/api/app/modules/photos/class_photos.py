@@ -2,9 +2,11 @@
 
 import json
 import logging
+from datetime import UTC, datetime
 
 from sqlalchemy import text
 
+from agents.photos.audit import reread as record_reread
 from agents.photos.org_model import forget
 from agents.photos.quality import BLUR_THRESHOLD
 from app.core import access_log, class_photos as rules, config, media, scope
@@ -12,7 +14,7 @@ from app.core.db import transaction
 from app.core.errors import ApiError
 from app.modules.feed.feed import record
 from app.modules.orchestration import store
-from app.modules.photos import ports, review
+from app.modules.photos import audit, ports, review
 from app.modules.photos.ports import context as context, lock_org
 
 
@@ -66,6 +68,7 @@ def _active(connection, photo_id):
 
 
 def run(photo_id):
+    start = datetime.now(UTC)
     try:
         with transaction() as connection:
             photo = connection.execute(text("SELECT * FROM class_photos WHERE id=:id"),
@@ -99,6 +102,7 @@ def run(photo_id):
             gallery = connection.execute(text("SELECT * FROM face_gallery WHERE org_id=:org ORDER BY id"),
                                          {"org": org}).mappings().all()
             score, faces = rules.analyze(current, None, gallery, children, consented, detected=detected)
+            audit.analyzed(connection, current, start, gallery, consented, score)
             if active:
                 ports._save(connection, current, children, consented, score, faces)
                 return
@@ -156,10 +160,12 @@ def reread(user, photo_id, face_id, child_id):
                 raise ApiError(403, "CONSENT_REQUIRED")
         face = next((f for f in faces_of(connection, user.org_id, [photo_id]) if f["id"] == face_id), None)
     if face is None or face["embedding"] is not None or rules.erased(face):
+        record_reread(skip="missing" if face is None else "erased" if rules.erased(face) else "existing")
         return None
     try:
         return rules.face_embedding(media.path(photo["storage_path"]).read_bytes(), face["box"])
     except OSError:
+        record_reread(skip="unreadable")
         return None
 
 
@@ -199,6 +205,7 @@ def assign(user, photo_id, face_id, child_id):
                 VALUES (:org,:child,:embedding,'confirmed',:face)"""),
                 {"org": user.org_id, "child": child_id, "embedding": embedding, "face": face_id})
         event = record(connection, user, "class_photo_face_decided", photo_id=str(photo_id), face_id=str(face_id),
+                       **audit.decision(connection, photo, face, child_id),
                        before=str(face["child_id"]) if face["child_id"] else None, child_id=str(child_id) if child_id else None)
         if active:
             review.finish(connection, photo, user.id, event["id"] + 1)
