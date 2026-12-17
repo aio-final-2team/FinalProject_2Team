@@ -58,7 +58,7 @@ def actions(user, row):
         return []
     result = ["recheck"] if row["confirmed"] else ["confirm", "recheck"]
     if (user.role == "teacher" and not row["holds"] and not row["card_id"] and not row["followup_request_id"]
-            and row["kind"] != "director_report" and {row["request_type"], row["work_type"]} == {"inquiry", "consultation"}):
+            and row["kind"] != "director_report" and commands.followup_allowed(row["request_type"], row["work_type"])):
         result.append("create_followup")
     return result
 
@@ -137,8 +137,9 @@ def _prepare(row, decisions, req):
     if row["source_kind"] == "request" and not req:
         row["stale"] = True
     if req and (req["classroom_id"] != row["classroom_id"] or req["child_id"] != row["child_id"]
-                or req["status"] in ("completed", "rejected")
-                or (req["type"] in CARE_REQUEST_TYPES and req["status"] != "received")):
+                or (row["work_type"] in (None, req["type"]) and (
+                    req["status"] in ("completed", "rejected")
+                    or (req["type"] in CARE_REQUEST_TYPES and req["status"] != "received")))):
         row["stale"] = True
     last = decisions[-1][1] if decisions else {}
     row["confirmed"] = last.get("draft_version") == row["version"] and last["review_action"] != "recheck"

@@ -27,7 +27,6 @@ def _lock(connection, request_id):
 
 def mixed_items(kind, body, proposal):
     """한 보호자 글을 빠짐없이 인용한 복수 유형만 받는다. 대상과 권한은 접수에서 가져온다."""
-    # shortcut: 유형별 종료·후속 연결은 검토함과 접수 주인의 상태·허용 유형 계약을 확장할 때 완성한다.
     whole = supervisor.validate_proposal(kind, body, proposal)
     parts = proposal.get("items")
     parts = parts if isinstance(parts, list) else []

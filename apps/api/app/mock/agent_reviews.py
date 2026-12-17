@@ -4,6 +4,7 @@ from uuid import UUID, uuid4
 
 from agents.compare.holds import classification
 from app.api.schemas.agent_reviews import ReviewResult
+from app.core.constants import CARE_REQUEST_TYPES
 from app.core.errors import ApiError
 from app.mock import store
 from app.modules.cards.reviews import review_payload
@@ -33,7 +34,9 @@ def _current(row):
     if row["source_kind"] == "request":
         req = store.get_request(UUID(row["source_id"]))
         row["stale"] = (not req or req.org_id != row["org_id"] or req.classroom_id != row["classroom_id"]
-                        or req.status in ("completed", "rejected")
+                        or (row["work_type"] in (None, req.type) and (
+                            req.status in ("completed", "rejected")
+                            or (req.type in CARE_REQUEST_TYPES and req.status != "received")))
                         or any(m.sender_role == "parent" and m.id > row["input_version"] for m in store.messages_of(req.id)))
     return row
 
