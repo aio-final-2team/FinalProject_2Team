@@ -340,7 +340,8 @@ class _Run:
             if result.item in self.timeouts:
                 record(conn, req, "checked", handoff_reason="ai_timeout", dispatch_id=str(claim.dispatch_id))
             conn._completed_item = (req, claim, result, self.notices)
-        store.complete(conn, org, claim, result)
+        finish = store.fail if result.item in self.timeouts else store.complete
+        finish(conn, org, claim, result)
 
     def execute(self, row):
         event = self.event
@@ -404,17 +405,22 @@ class _Run:
                     continue
                 item = _item(row)
                 result = RoleResult(item)
+                finish = store.complete
                 if req or not event.request_type:
                     fields, _ = self.flags(conn, req, row, item)
                     stop = holds.classification(fields)
                     if (stop and stop.skip_worker) or fields.get("intent") == "notice":
                         result = stopped(result, stop)
-                    elif req and item.work_type in ("inquiry", "complaint"):
-                        result = _manual(item, HANDOFF_FACTS[reason])
                     else:
-                        result = RoleResult(item, reports=(Report(HANDOFF_FACTS[reason]),))
+                        if req and item.work_type in ("inquiry", "complaint"):
+                            result = _manual(item, HANDOFF_FACTS[reason])
+                        else:
+                            result = RoleResult(item, reports=(Report(HANDOFF_FACTS[reason]),))
+                        if reason in ("ai_failed", "ai_timeout"):
+                            finish = store.fail
                     record(conn, req or {"org_id": org, "id": None}, "checked", handoff_reason=reason, dispatch_id=str(key))
-                _save(replace(self.ports, transaction=lambda: nullcontext(conn), store=store), event, claim, result, {})
+                owners = replace(self.ports, transaction=lambda: nullcontext(conn), store=_Ports(store, complete=finish))
+                _save(owners, event, claim, result, {})
                 if req:
                     _advance(conn, req, claim, result)
 
