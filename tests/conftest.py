@@ -45,6 +45,6 @@ def seeded_db(db_engine, alembic_config):
 
     command.upgrade(alembic_config, "head")
     with db_engine.begin() as connection:
-        connection.execute(text("TRUNCATE organizations CASCADE"))
+        connection.execute(text("TRUNCATE organizations, purged_orgs CASCADE"))
         seed_demo(connection)
     return db_engine
