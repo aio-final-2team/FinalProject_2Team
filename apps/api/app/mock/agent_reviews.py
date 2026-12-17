@@ -63,8 +63,9 @@ def decide(user, review_id, body):
             message = next((m for m in store.messages_of(req.id) if m.id == row["input_version"]), None)
             if not message or message.sender_id != parent.id or message.sender_role != "parent":
                 raise ApiError(409, "INVALID_TRANSITION")
+            quote = message.body[slice(*row["evidence_span"])] if "evidence_span" in row else message.body
             linked, _ = store.create_request(parent, client_request_id=f"followup:{req.id}:{review_id}",
-                                             type=row["work_type"], body=message.body,
+                                             type=row["work_type"], body=quote,
                                              child_id=req.child_id, previous_request_id=None, trace_id=None)
             row["followup_request_id"] = linked.id
         elif body.action == "recheck":

@@ -93,7 +93,7 @@ def _verified(conn, scope, result):
     for draft in result.cards:
         if draft.kind == "reply_draft":
             try:
-                checked = reply_service._verify(conn, scope, result.item.work_type, draft.payload["evidence"])
+                checked = reply_service._verify(conn, scope, result.item.work_type, draft.payload.get("evidence", []))
             except ValueError:
                 result = replace(result, cards=(replace(draft, payload={}),))
                 return stopped(result, holds.answer_gap({"no_evidence": True}))
@@ -174,13 +174,15 @@ def _run(owners, event, data, draft):
     fields = supervisor.validate_proposal("inquiry", data.body, {})
     stop = holds.classification(fields)
     jobs = [data.work_type] if data.work_type else []
-    if not jobs and not (stop and stop.skip_worker):
+    can_schedule = scope.child_id and scope.teacher_id == scope.actor_id
+    if (not jobs or (can_schedule and data.work_type == "inquiry")) and not (stop and stop.skip_worker):
         allowed = {"inquiry"}
-        if scope.child_id and scope.teacher_id == scope.actor_id:
+        if can_schedule:
             allowed.update(("consultation", "consult_prep"))
         if os.getenv("LLM_MODEL_SUPERVISOR") or os.getenv("OPENAI_API_KEY"):
             model = _Planner()
-            jobs = _assign(model, {"body": body, "today": str(scope.today)}, allowed)
+            suggested = _assign(model, {"body": body, "today": str(scope.today)}, allowed)
+            jobs.extend(job for job in suggested if job not in jobs)
             if isinstance(model.proposal, dict):
                 fields = supervisor.validate_proposal("inquiry", data.body, model.proposal)
                 if model.proposal.get("risk_level") == "urgent":
