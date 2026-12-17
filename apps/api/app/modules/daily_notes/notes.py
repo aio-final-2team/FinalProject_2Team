@@ -43,11 +43,10 @@ def suggest_activities(user, classroom_id, body):
                                   values).mappings()
         by_id = {row["id"]: dict(row) for row in rows}
         photos = [by_id[key] for key in body.photo_ids if key in by_id]
-        faces = connection.execute(text("""SELECT photo_id,child_id FROM class_photo_faces
+        faces = connection.execute(text("""SELECT photo_id,child_id,decided_by FROM class_photo_faces
             WHERE org_id=:org AND photo_id=ANY(:ids)"""), values).mappings().all()
-        ai_children = class_photos.ai_consented_children(connection, user.org_id)
-        empty = class_photos.confirmed_empty(connection, user.org_id, body.photo_ids)
-        note_activities.validate_suggest_photos(body, photos, user.org_id, classroom_id, faces, ai_children, empty)
+        allowed = class_photos.photo_send_check(connection, user.org_id, classroom_id, body.photo_ids)
+        note_activities.validate_suggest_photos(body, photos, user.org_id, classroom_id, faces, allowed)
         records = list(connection.scalars(text("""SELECT body FROM daily_records
             WHERE org_id=:org AND classroom_id=:class AND note_date=:day AND deleted_at IS NULL
             ORDER BY child_id,created_at,id"""), values))
