@@ -21,7 +21,9 @@
     "source": "tools/eval_answer_checker_evidence.py",
     "commit": "ad2958df",
     "sha256": "b7360ab7d9aefd14d5db927844e1d10918a2b4c66c18b5cd70e827a342c8e822",
-    "local": "provenance/tools__eval_answer_checker_evidence.py"
+    "local": "provenance/tools__eval_answer_checker_evidence.py",
+    "local_sha256": "b51f2261e7f280c4779d55a97d20b61aad85f5288abedf557d5497bc40e4a33f",
+    "local_note": "20번째 줄의 로컬 절대경로만 Path(\".env\")로 가렸어요. sha256은 원본 기준이에요."
   },
   {
     "source": "tools/eval_checker_fixed.py",
