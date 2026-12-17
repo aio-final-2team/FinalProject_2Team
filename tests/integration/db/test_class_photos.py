@@ -483,7 +483,9 @@ def test_0034_keeps_embeddings_only_for_named_faces(db_engine, alembic_config):
 @pytest.mark.parametrize("virtual", [True, False])
 def test_jev_outside_lock_for_all_class_photos(photo_env, monkeypatch, virtual):
     from agents.photos import jev
+    from tests.integration.api.test_fx_consent_roster import complete_roster
 
+    complete_roster("db")
     with transaction() as connection:
         connection.execute(text("UPDATE organizations SET is_virtual=:virtual WHERE id=:id"),
                            {"virtual": virtual, "id": seed.ORG})
