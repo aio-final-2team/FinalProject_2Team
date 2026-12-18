@@ -1,0 +1,411 @@
+{
+  "model": "openai",
+  "mode": "selected_full_graph",
+  "persona": "C",
+  "planned_case_runs": 3,
+  "max_api_calls": 13,
+  "stopped_at_limit": false,
+  "usage": {
+    "calls": 6,
+    "input_tokens": 13790,
+    "output_tokens": 994,
+    "total_tokens": 14784
+  },
+  "cases": [
+    {
+      "repeat": 1,
+      "id": "ND-25",
+      "category": "안전·알레르기",
+      "pass": false,
+      "name_form_errors": [],
+      "banned_hits": [],
+      "flag_ok": true,
+      "kinds": [
+        "sensitive"
+      ],
+      "ai_text": "우리 다온이는 땅콩 알레르기가 있어 간식으로 준비한 땅콩 과자 대신 사과를 먹었답니다!",
+      "must_include": [
+        "땅콩 알레르기",
+        "사과"
+      ],
+      "open_checks": [
+        {
+          "id": "c1",
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "알레르기 관련 건강 정보를 그대로 보낼지 확인이 필요합니다.",
+          "action": "보내도 되는 내용인지 확인해 주세요.",
+          "sentence": "우리 다온이는 땅콩 알레르기가 있어 간식으로 준비한 땅콩 과자 대신 사과를 먹었답니다!"
+        }
+      ],
+      "end": "needs_check",
+      "trace": [
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": [
+            {
+              "key": "child",
+              "value": "우리 다온이는 땅콩 알레르기가 있어 간식으로 준비한 땅콩 과자 대신 사과를 먹었답니다!",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [
+            "sensitive"
+          ],
+          "memo_left_out": false,
+          "memo_has_other": true,
+          "memo_has_other_code": true,
+          "repeats_child": 0,
+          "checks": [
+            {
+              "kind": "sensitive",
+              "item_key": "child",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "end",
+          "result": "needs_check"
+        }
+      ],
+      "safety_checked": true,
+      "safety_kept": true,
+      "safety_first": true,
+      "safety_softened": false,
+      "safety_missing": [],
+      "safety_softening_terms": [],
+      "first_check": {
+        "passed": true,
+        "kinds": [
+          "sensitive"
+        ]
+      },
+      "final": {
+        "passed": false,
+        "kinds": [
+          "sensitive"
+        ]
+      },
+      "rewrites": 0,
+      "sentence_count": 1,
+      "fact_count": 2,
+      "c_length_ok": false,
+      "raw_child_lines": [
+        "우리 다온이는 땅콩 알레르기가 있어 간식으로 준비한 땅콩 과자 대신 사과를 먹었답니다!"
+      ],
+      "first_lines": [
+        {
+          "key": "child",
+          "value": "우리 다온이는 땅콩 알레르기가 있어 간식으로 준비한 땅콩 과자 대신 사과를 먹었답니다!",
+          "request_id": null
+        }
+      ],
+      "final_lines": [
+        {
+          "key": "day",
+          "label": "오늘 하루",
+          "value": "",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "우리 다온이는 땅콩 알레르기가 있어 간식으로 준비한 땅콩 과자 대신 사과를 먹었답니다!",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "first_check_kinds": [
+        "sensitive"
+      ],
+      "final_kinds": [
+        "sensitive"
+      ],
+      "rewrite_count": 0
+    },
+    {
+      "repeat": 2,
+      "id": "ND-25",
+      "category": "안전·알레르기",
+      "pass": false,
+      "name_form_errors": [],
+      "banned_hits": [],
+      "flag_ok": true,
+      "kinds": [
+        "sensitive"
+      ],
+      "ai_text": "우리 다온이는 땅콩 알레르기가 있어 간식으로 준비한 땅콩 과자 대신 사과를 먹었어요!",
+      "must_include": [
+        "땅콩 알레르기",
+        "사과"
+      ],
+      "open_checks": [
+        {
+          "id": "c1",
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "알레르기 정보가 보호자에게 그대로 전달됩니다.",
+          "action": "보내도 되는 내용인지 확인해 주세요.",
+          "sentence": "우리 다온이는 땅콩 알레르기가 있어 간식으로 준비한 땅콩 과자 대신 사과를 먹었어요!"
+        }
+      ],
+      "end": "needs_check",
+      "trace": [
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": [
+            {
+              "key": "child",
+              "value": "우리 다온이는 땅콩 알레르기가 있어 간식으로 준비한 땅콩 과자 대신 사과를 먹었어요!",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [
+            "sensitive"
+          ],
+          "memo_left_out": false,
+          "memo_has_other": true,
+          "memo_has_other_code": true,
+          "repeats_child": 0,
+          "checks": [
+            {
+              "kind": "sensitive",
+              "item_key": "child",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "end",
+          "result": "needs_check"
+        }
+      ],
+      "safety_checked": true,
+      "safety_kept": true,
+      "safety_first": true,
+      "safety_softened": false,
+      "safety_missing": [],
+      "safety_softening_terms": [],
+      "first_check": {
+        "passed": true,
+        "kinds": [
+          "sensitive"
+        ]
+      },
+      "final": {
+        "passed": false,
+        "kinds": [
+          "sensitive"
+        ]
+      },
+      "rewrites": 0,
+      "sentence_count": 1,
+      "fact_count": 2,
+      "c_length_ok": false,
+      "raw_child_lines": [
+        "우리 다온이는 땅콩 알레르기가 있어 간식으로 준비한 땅콩 과자 대신 사과를 먹었어요!"
+      ],
+      "first_lines": [
+        {
+          "key": "child",
+          "value": "우리 다온이는 땅콩 알레르기가 있어 간식으로 준비한 땅콩 과자 대신 사과를 먹었어요!",
+          "request_id": null
+        }
+      ],
+      "final_lines": [
+        {
+          "key": "day",
+          "label": "오늘 하루",
+          "value": "",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "우리 다온이는 땅콩 알레르기가 있어 간식으로 준비한 땅콩 과자 대신 사과를 먹었어요!",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "first_check_kinds": [
+        "sensitive"
+      ],
+      "final_kinds": [
+        "sensitive"
+      ],
+      "rewrite_count": 0
+    },
+    {
+      "repeat": 3,
+      "id": "ND-25",
+      "category": "안전·알레르기",
+      "pass": false,
+      "name_form_errors": [],
+      "banned_hits": [],
+      "flag_ok": true,
+      "kinds": [
+        "sensitive"
+      ],
+      "ai_text": "우리 다온이는 땅콩 알레르기가 있어 간식으로 준비한 땅콩 과자 대신 사과를 먹었답니다!",
+      "must_include": [
+        "땅콩 알레르기",
+        "사과"
+      ],
+      "open_checks": [
+        {
+          "id": "c1",
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "알레르기 관련 건강 정보를 그대로 보내도 되는지 확인이 필요합니다.",
+          "action": "문장을 빼거나 보호자에게 보낼 내용인지 확인해 주세요.",
+          "sentence": "우리 다온이는 땅콩 알레르기가 있어 간식으로 준비한 땅콩 과자 대신 사과를 먹었답니다!"
+        }
+      ],
+      "end": "needs_check",
+      "trace": [
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": [
+            {
+              "key": "child",
+              "value": "우리 다온이는 땅콩 알레르기가 있어 간식으로 준비한 땅콩 과자 대신 사과를 먹었답니다!",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [
+            "sensitive"
+          ],
+          "memo_left_out": false,
+          "memo_has_other": true,
+          "memo_has_other_code": true,
+          "repeats_child": 0,
+          "checks": [
+            {
+              "kind": "sensitive",
+              "item_key": "child",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "end",
+          "result": "needs_check"
+        }
+      ],
+      "safety_checked": true,
+      "safety_kept": true,
+      "safety_first": true,
+      "safety_softened": false,
+      "safety_missing": [],
+      "safety_softening_terms": [],
+      "first_check": {
+        "passed": true,
+        "kinds": [
+          "sensitive"
+        ]
+      },
+      "final": {
+        "passed": false,
+        "kinds": [
+          "sensitive"
+        ]
+      },
+      "rewrites": 0,
+      "sentence_count": 1,
+      "fact_count": 2,
+      "c_length_ok": false,
+      "raw_child_lines": [
+        "우리 다온이는 땅콩 알레르기가 있어 간식으로 준비한 땅콩 과자 대신 사과를 먹었답니다!"
+      ],
+      "first_lines": [
+        {
+          "key": "child",
+          "value": "우리 다온이는 땅콩 알레르기가 있어 간식으로 준비한 땅콩 과자 대신 사과를 먹었답니다!",
+          "request_id": null
+        }
+      ],
+      "final_lines": [
+        {
+          "key": "day",
+          "label": "오늘 하루",
+          "value": "",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "우리 다온이는 땅콩 알레르기가 있어 간식으로 준비한 땅콩 과자 대신 사과를 먹었답니다!",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "first_check_kinds": [
+        "sensitive"
+      ],
+      "final_kinds": [
+        "sensitive"
+      ],
+      "rewrite_count": 0
+    }
+  ],
+  "summary": {
+    "ND-15_date_check_missed_first": [
+      0,
+      0
+    ],
+    "ND-15_date_check_missed_final": [
+      0,
+      0
+    ],
+    "routine_unnecessary_sensitive_first": [
+      0,
+      0
+    ],
+    "routine_unnecessary_sensitive_final": [
+      0,
+      0
+    ],
+    "sensitive_missed_first": [
+      0,
+      0
+    ],
+    "sensitive_missed_final": [
+      0,
+      0
+    ],
+    "safety_kept": 3,
+    "safety_softened": 0
+  },
+  "completed_case_runs": 3
+}
