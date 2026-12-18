@@ -17,13 +17,16 @@ export const useChildren = (classroomId?: string) =>
   });
 
 /** API 24: 날짜별 아이 알림장 (담임은 classroom_id 필수) */
-export const useNotes = (classroomId?: string, date?: string) =>
-  useQuery({
+export function notesQueryOptions(classroomId?: string, date?: string) {
+  return {
     queryKey: ["notes", classroomId, date],
     queryFn: () =>
-      api<Page<DailyNote>>(`/api/v1/daily-notes?classroom_id=${classroomId}&date=${date}&size=100&sort=created_at`).then((r) => r.items),
+      api<Page<DailyNote>>(`/api/v1/daily-notes?classroom_id=${encodeURIComponent(classroomId ?? "")}&date=${date}&size=100&sort=created_at`).then((r) => r.items),
     enabled: !!classroomId && !!date,
-  });
+  };
+}
+
+export const useNotes = (classroomId?: string, date?: string) => useQuery(notesQueryOptions(classroomId, date));
 
 /** API 22: 초안 만들기(202). child_memos는 v0.4에서 더해진 선택 칸 */
 export function useCreateDraft() {
