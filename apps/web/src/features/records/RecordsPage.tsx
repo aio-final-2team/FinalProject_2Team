@@ -1,6 +1,6 @@
 
 import { useMemo, useRef, useState } from "react";
-import { useNavigate } from "react-router";
+import { useLocation, useNavigate } from "react-router";
 import { useNotes } from "@/api/notes";
 import { useQueries } from "@tanstack/react-query";
 import { api } from "@/api/client";
@@ -33,7 +33,8 @@ export function RecordsPage() {
   const nav = useNavigate();
   const groups = useQuickGroups(cid, date, (kids.data ?? []).map((k) => k.display_name));
   const toast = useToast();
-  const [open, setOpen] = useState<string | null>(null);
+  const requestedChild = useLocation().state?.childId;
+  const [open, setOpen] = useState<string | null>(() => typeof requestedChild === "string" ? requestedChild : null);
   const recordedKids = useMemo(() => (kids.data ?? []).filter((k) => records[k.id]?.length), [kids.data, records]);
   const all = kids.data ?? [];
   const list = all; /* '아직 없는 아이' 칩은 12/04 성주 지시로 뺐다 */

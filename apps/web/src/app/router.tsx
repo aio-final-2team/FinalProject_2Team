@@ -43,10 +43,22 @@ import { KakaoCallback } from "@/features/account/KakaoCallback";
 import { SetupPage } from "@/features/account/SetupPage";
 import { SignupFlow } from "@/features/account/SignupFlow";
 import { StartPage } from "@/features/account/StartPage";
+import { V2App } from "@/v2/V2App";
+import { V2Frame, V2Screen } from "@/v2/V2Screen";
+import CareV2 from "@/v2/live/CareV2";
+import AskV2 from "@/v2/live/AskV2";
+import InboxV2 from "@/v2/live/InboxV2";
+import ThreadV2 from "@/v2/live/ThreadV2";
+import FacesV2 from "@/v2/live/FacesV2";
+import { BusyV2, CalendarV2, ConsentsV2, JoinV2, MealsV2, MeV2, MemoryV2, NotificationsV2, NotifySettingsV2 } from "@/v2/live/MoreV2";
+import { PastList, SentList, SentOne } from "@/v2/live/SentNotesV2";
 import { ParentBusPage, ParentConsultationsPage } from "@/features/parent/ParentFeaturePages";
 
 /** 주소 목록: Docs/Step2/유치온_T12_화면지도.md 1.4 */
 export const router = createBrowserRouter([
+  /* 12/18 캔버스 v2 새 뼈대(기존 화면과 분리). 데이터 연결 전 가짜 내용 */
+  { path: "/t2", element: <V2App />, errorElement: <RouteError /> },
+  { path: "/t2/:screen", element: <V2App />, errorElement: <RouteError /> },
   { path: "/", element: <Navigate to="/login" replace /> },
   { path: "/login", element: <LoginPage />, errorElement: <RouteError /> },
   /* 가입: 휴대폰 인증 → 계정 → 원장은 원 열기, 선생님·보호자는 초대 코드. 시연 계정 로그인은 그대로 둔다 */
@@ -78,29 +90,62 @@ export const router = createBrowserRouter([
     ),
     children: [
       { index: true, element: <Navigate to="home" replace /> },
-      { path: "home", element: <TeacherHome /> },
-      { path: "records", element: <RecordsPage /> },
-      { path: "notifications", element: <TeacherNotifications /> },
-      { path: "notes", element: <NotebookPage /> },
-      { path: "photos", element: SHOW_OPTIONAL_FEATURES ? <PhotoPage /> : <Navigate to="/teacher/notes" replace /> },
+      /* 12/18 리뉴얼: 틀(StaffLayout)은 그대로, 안 페이지는 캔버스 v2 화면(가짜 내용, 데이터 연결 전) */
+      { path: "home", element: <V2Screen name="V2T01Busy" /> },
+      { path: "child", element: <V2Screen name="V2T02Child" /> },
+      /* 리뉴얼 전 화면(비교용, 메뉴에는 안 보임) */
+      { path: "old/home", element: <TeacherHome /> },
+      { path: "old/notes", element: <NotebookPage /> },
+      { path: "old/records", element: <RecordsPage /> },
+      { path: "old/photos", element: <PhotoPage /> },
+      { path: "old/ask", element: <AskPage /> },
+      { path: "all", element: <V2Screen name="V2T22All" /> },
+      { path: "records", element: <V2Screen name="V2T03Record" /> },
+      { path: "notifications", element: <V2Frame><NotificationsV2 /></V2Frame> },
+      { path: "old/notifications", element: <TeacherNotifications /> },
+      { path: "notes", element: <V2Screen name="V2T05Source" /> },
+      { path: "notes/activity", element: <V2Screen name="V2T06Activity" /> },
+      { path: "notes/check", element: <V2Screen name="V2T07Check" /> },
+      { path: "notes/send", element: <V2Screen name="V2T08Send" /> },
+      { path: "notes/sent", element: <V2Screen name="V2T05Sent" /> },
+      { path: "notes/history", element: <V2Frame><SentList /></V2Frame> },
+      { path: "notes/history/:childId", element: <V2Frame><SentOne /></V2Frame> },
+      { path: "notes/past", element: <V2Frame><PastList /></V2Frame> },
+      { path: "photos", element: <V2Screen name="V2T10Photos" /> },
+      { path: "photos/new", element: <V2Screen name="V2T09Pick" /> },
+      { path: "photos/tidy", element: <V2Screen name="V2T09Tidy" /> },
+      { path: "photos/tag", element: <V2Screen name="V2T09Tag" /> },
+      { path: "photos/post", element: <V2Screen name="V2T09Post" /> },
+      { path: "photos/view", element: <V2Screen name="V2T10Viewer" /> },
       { path: "notes/:noteId", element: <NoteDetail /> },
       { path: "soon/:key", element: <SoonPage /> },
-      { path: "class", element: <ClassPage /> },
+      { path: "class", element: <V2Frame><MealsV2 /></V2Frame> },
+      { path: "old/class", element: <ClassPage /> },
       { path: "class/:id", element: <DocumentPage /> },
-      { path: "care", element: <CarePage /> },
-      { path: "feed", element: <FeedScreen role="teacher" /> },
-      { path: "memory", element: <MemoryPage /> },
-      { path: "calendar", element: <CalendarPage /> },
-      { path: "busy", element: <BusyPage /> },
-      { path: "ask", element: <AskPage /> },
-      { path: "notify-settings", element: <NotifySettingsPage /> },
-      { path: "class-consents", element: <ClassConsentsPage role="teacher" /> },
-      { path: "join-requests", element: <JoinRequestsPage /> },
+      { path: "care", element: <V2Frame><CareV2 /></V2Frame> },
+      { path: "old/care", element: <CarePage /> },
+      { path: "feed", element: <V2Screen name="V2T11Feed" /> },
+      { path: "memory", element: <V2Frame><MemoryV2 /></V2Frame> },
+      { path: "old/memory", element: <MemoryPage /> },
+      { path: "calendar", element: <V2Frame><CalendarV2 /></V2Frame> },
+      { path: "old/calendar", element: <CalendarPage /> },
+      { path: "busy", element: <V2Frame><BusyV2 /></V2Frame> },
+      { path: "old/busy", element: <BusyPage /> },
+      { path: "ask", element: <V2Frame><AskV2 /></V2Frame> },
+      { path: "notify-settings", element: <V2Frame><NotifySettingsV2 /></V2Frame> },
+      { path: "me", element: <V2Frame><MeV2 /></V2Frame> },
+      { path: "old/notify-settings", element: <NotifySettingsPage /> },
+      { path: "class-consents", element: <V2Frame><ConsentsV2 /></V2Frame> },
+      { path: "old/class-consents", element: <ClassConsentsPage role="teacher" /> },
+      { path: "join-requests", element: <V2Frame><JoinV2 /></V2Frame> },
+      { path: "old/join-requests", element: <JoinRequestsPage /> },
       { path: "invites", element: <InvitesPage /> },
       /* 문의·민원 받은함은 11/27 범위 밖(알림장과 따로). 주소만 남겨 둔다 */
-      { path: "inbox", element: <InboxPage role="teacher" /> },
+      { path: "inbox", element: <V2Frame><InboxV2 /></V2Frame> },
+      { path: "photos/faces", element: <V2Frame><FacesV2 /></V2Frame> },
+      { path: "inbox/thread", element: <V2Screen name="V2T13Thread" /> },
       { path: "inbox/ai/:requestId", element: <AiAnsweredPage role="teacher" /> },
-      { path: "inbox/:cardId", element: <InboxPage role="teacher" /> },
+      { path: "inbox/:cardId", element: <V2Frame><ThreadV2 /></V2Frame> },
     ],
   },
   {

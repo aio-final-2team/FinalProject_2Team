@@ -17,13 +17,29 @@ export const useChildren = (classroomId?: string) =>
   });
 
 /** API 24: 날짜별 아이 알림장 (담임은 classroom_id 필수) */
-export const useNotes = (classroomId?: string, date?: string) =>
-  useQuery({
+export function notesQueryOptions(classroomId?: string, date?: string) {
+  const path = `/api/v1/daily-notes?classroom_id=${encodeURIComponent(classroomId ?? "")}&date=${date}&size=100&sort=created_at`;
+  return {
     queryKey: ["notes", classroomId, date],
-    queryFn: () =>
-      api<Page<DailyNote>>(`/api/v1/daily-notes?classroom_id=${classroomId}&date=${date}&size=100&sort=created_at`).then((r) => r.items),
+    queryFn: async () => {
+      const first = await api<Page<DailyNote>>(`${path}&page=1`);
+      if (first.items.length === first.total) return first.items;
+      if (!first.items.length || !Number.isSafeInteger(first.size) || first.size < 1) throw new Error("알림장 목록을 모두 불러오지 못했어요.");
+
+      const byId = new Map(first.items.map((note) => [note.id, note]));
+      for (let page = 2; page <= Math.ceil(first.total / first.size); page++) {
+        const next = await api<Page<DailyNote>>(`${path}&page=${page}`);
+        if (next.total !== first.total || next.page !== page) throw new Error("알림장 목록이 바뀌었어요.");
+        next.items.forEach((note) => byId.set(note.id, note));
+      }
+      if (byId.size !== first.total) throw new Error("알림장 목록을 모두 불러오지 못했어요.");
+      return [...byId.values()];
+    },
     enabled: !!classroomId && !!date,
-  });
+  };
+}
+
+export const useNotes = (classroomId?: string, date?: string) => useQuery(notesQueryOptions(classroomId, date));
 
 /** API 22: 초안 만들기(202). child_memos는 v0.4에서 더해진 선택 칸 */
 export function useCreateDraft() {

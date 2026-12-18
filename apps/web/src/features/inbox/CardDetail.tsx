@@ -12,6 +12,8 @@ import { SkeletonRows, StateView } from "@/components/StateView";
 import { Pill, StatusPill, TypeTag } from "@/components/Tags";
 import { useToast } from "@/components/Toast";
 import { REASON_LABEL, useRuleDecision } from "@/api/memory";
+import { CheckLine } from "@/components/AiNote";
+import { TYPE_LABEL } from "@/domain/status";
 import type { Card, CardAction, Role } from "@/domain/types";
 import { fmtDateTime } from "@/domain/datetime";
 import { dateLabel, todayKST } from "@/domain/notes";
@@ -22,7 +24,7 @@ const WARNING: Record<string, string> = {
   stale_evidence: "옛 판 자료가 근거에 섞여 있어요. 최신 자료와 맞는지 확인해 주세요",
   no_evidence: "답변할 근거 자료를 찾지 못했어요. 직접 답을 써 주세요",
   law_unchecked: "법령 근거를 확인하지 못했어요. 법적 내용은 직접 확인해 주세요",
-  check_unavailable: "검사 AI가 이 초안을 검사하지 못했어요. 보내기 전에 직접 읽어 주세요",
+  check_unavailable: "답변 AI가 이 초안을 검사하지 못했어요. 보내기 전에 직접 읽어 주세요",
   notify_failed: "이 카드의 알림 가운데 보내지 못한 것이 있어요. 받아야 할 분께 직접 알려 주세요",
 };
 
@@ -65,7 +67,7 @@ export function CardDetail({ id, role, backTo }: { id: string; role: Exclude<Rol
   const reopened = !!c?.previousText && !c?.draft;
   /* 같은 문장을 제목, 원문, 요약에서 되풀이하지 않는다 */
   const same = (x?: string | null, y?: string | null) => { const n = (t?: string | null) => (t ?? "").replace(/[\s"'“”.…]/g, ""); return !!x && !!y && (n(x).startsWith(n(y)) || n(y).startsWith(n(x))); };
-  const showOriginal = !!c?.original && !same(c.original, c.title);
+  const showOriginal = !!c?.original && (role !== "director" || !same(c.original, c.title)); /* 선생님 화면은 제목에 요청 제목을 쓰지 않아 원문을 늘 보인다 */
   const showSummary = !!c?.summary && !same(c.summary, c.original) && !same(c.summary, c.title);
   const [slot, setSlot] = useState("");
   const [pendingSend, setPendingSend] = useState(false);
@@ -177,6 +179,19 @@ export function CardDetail({ id, role, backTo }: { id: string; role: Exclude<Rol
     <article className="mx-auto grid max-w-[720px] gap-5 px-4 pb-40 pt-[max(8px,env(safe-area-inset-top))] lg:px-8 lg:pt-4">
       <div>
         <div className="flex min-h-[52px] items-center"><BackLink to={backTo} /></div>
+      {!director ? (
+        /* 캔버스 V2T13: 제목 = 아이 · 종류, 아래 = 보낸 분 · 지금 상태. 칩 줄은 두지 않는다 */
+        <header className="grid gap-1">
+          <h1 className="text-large-title font-bold tracking-[-0.01em]">{[c.childName, c.kind === "rule_proposal" ? "규칙 제안" : TYPE_LABEL[c.type]].filter(Boolean).join(" · ")}</h1>
+          <p className="text-sub text-ink2">{[c.requesterName, c.status === "awaiting_review" ? "확인 필요" : isOpen ? "진행 중" : "끝남"].filter(Boolean).join(" · ")}</p>
+          {c.sourceNote && (
+            <p className="text-sub text-ink2">
+              {dateLabel(c.sourceNote.note_date)} 알림장에 대한 답장
+              {c.sourceNote.note_date === todayKST() && <> · <Link to={`/teacher/notes/${c.sourceNote.note_id}`} className="font-semibold text-accent-ink">알림장 보기</Link></>}
+            </p>
+          )}
+        </header>
+      ) : (
       <header className="grid gap-2">
         <div className="flex flex-wrap items-center gap-1.5">
           <TypeTag type={c.type} />
@@ -201,6 +216,7 @@ export function CardDetail({ id, role, backTo }: { id: string; role: Exclude<Rol
           <p className="text-sub text-ink2">{[c.className, c.childName, c.requesterName].filter(Boolean).join(" · ")}</p>
         )}
       </header>
+      )}
       </div>
 
       {!director && c.type === "consult" && c.status === "sent_or_booked" && c.requestId !== "-" && <ConsultDelay requestId={c.requestId} />}
@@ -208,23 +224,6 @@ export function CardDetail({ id, role, backTo }: { id: string; role: Exclude<Rol
       {reportOnly && (
         <p className="rounded-2xl bg-lav-tint px-4 py-3 text-callout text-ink">원장님께 보고한 카드예요. 원장님이 확인한 뒤 이어서 처리돼요. 보호자에게 보낼 답은 같은 요청의 답장 카드에서 써 주세요.</p>
       )}
-
-      {!reportOnly && c.kind !== "rule_proposal" && (c.warnings?.length || (c.check && !c.check.passed && c.check.issues?.length)) ? (
-        <ul className="grid gap-1.5 rounded-2xl bg-card px-4 py-3 text-[14px]" aria-label="확인해 주세요">
-          {c.warnings?.map((w) => (
-            <li key={w} className="flex gap-2">
-              <span className="font-bold text-accent-ink">확인</span>
-              <span>{WARNING[w] ?? w}</span>
-            </li>
-          ))}
-          {c.check && !c.check.passed && c.check.issues?.map((i) => (
-            <li key={i} className="flex gap-2">
-              <span className="font-bold text-accent-ink">검사 AI</span>
-              <span>{i}</span>
-            </li>
-          ))}
-        </ul>
-      ) : null}
 
       {c.risk === "urgent" && (
         <div className="flex gap-2.5 rounded-2xl bg-ink px-4 py-3 text-card">
@@ -272,13 +271,26 @@ export function CardDetail({ id, role, backTo }: { id: string; role: Exclude<Rol
       ) : (
         <>
           {showOriginal && (
-            <Section title="학부모 원문">
-              <blockquote className="rounded-2xl bg-card px-4 py-3.5 text-[15px] leading-relaxed">{c.original}</blockquote>
-            </Section>
+            <div className="grid gap-1">
+              <blockquote className="max-w-[88%] rounded-2xl rounded-bl-sm bg-card px-4 py-3 text-[15px] leading-relaxed shadow-card">{c.original}</blockquote>
+              <p className="px-1 text-caption text-ink2">{[c.childName, c.requesterName ?? c.guardianName].filter(Boolean).join(" ")}</p>
+            </div>
           )}
           {showSummary && <p className="px-1 text-sub text-ink2">요청 내용: {c.summary}</p>}
         </>
       )}
+      {/* 12/18 성주·캔버스 V2T13: 맨 위는 맡은 AI가 '확인할 것' 한 문장. 나머지 경고는 같은 칸 아래 작은 줄, AI 과정은 맨 아래 처리 기록 */}
+      {!reportOnly && c.kind !== "rule_proposal" && c.risk !== "urgent" && isOpen && (() => {
+        const issues = [...(c.warnings ?? []).map((w) => WARNING[w] ?? w), ...(c.check && !c.check.passed ? c.check.issues ?? [] : [])];
+        const who = c.type === "consult" ? "스케줄 AI" : "답변 AI";
+        const line = issues[0] ?? (c.slots ? "보호자가 고른 시간 중 하나를 확정해 주세요." : !c.draft ? "근거 자료를 찾지 못했어요. 직접 답을 써 주세요." : "초안이 근거와 맞는지 확인하고 보내 주세요.");
+        return (
+          <CheckLine who={who} more={issues.length > 1 ? <ul className="mt-1.5 grid gap-1 text-footnote text-ink2">{issues.slice(1).map((t) => <li key={t}>· {t}</li>)}</ul> : undefined}>
+            {line}
+          </CheckLine>
+        );
+      })()}
+
       {reopened && (
         <Section title="지난 답">
           <p className="rounded-2xl bg-g px-4 py-3 text-[14.5px] text-ink2">{c.previousText}</p>
@@ -286,7 +298,7 @@ export function CardDetail({ id, role, backTo }: { id: string; role: Exclude<Rol
         </Section>
       )}
 
-      {c.sources.length > 0 && (
+      {c.sources.length > 0 && !(c.risk === "normal" && !!c.draft) && (
         <Section title="근거">
           <div className="flex flex-wrap gap-1.5">
             {c.sources.map((s) => (
@@ -317,12 +329,9 @@ export function CardDetail({ id, role, backTo }: { id: string; role: Exclude<Rol
       )}
 
       {c.risk === "normal" && !!c.draft && (
-        <Section title={c.status === "awaiting_review" || c.status === "escalated" ? "AI 초안, 고칠 수 있어요" : "보낸 답"}>
-          <div className="grid gap-1.5 rounded-2xl bg-tint px-4 py-3">
-            <span className="inline-flex items-center gap-1 text-cap font-bold text-accent-ink">
-              <Icon name="ai" className="size-3.5" />
-              AI 초안
-            </span>
+        <div className="grid gap-1.5">
+          <div className="ml-auto grid w-[92%] gap-1.5 rounded-2xl rounded-br-sm border-[1.5px] border-lav bg-card px-4 py-3">
+            <span className="text-footnote font-bold text-lav">{c.status === "awaiting_review" || c.status === "escalated" ? "AI 초안 · 고칠 수 있어요" : "보낸 답"}</span>
             {newer && isOpen && !director && (
               <p className="flex items-center justify-between gap-2 rounded-lg bg-card px-2.5 py-1.5 text-footnote">
                 새 AI 초안이 도착했어요
@@ -335,7 +344,14 @@ export function CardDetail({ id, role, backTo }: { id: string; role: Exclude<Rol
               <p className="text-[15px] leading-relaxed">{c.draft}</p>
             )}
           </div>
-        </Section>
+          {c.sources.length > 0 && (
+            <div className="flex flex-wrap justify-end gap-1.5">
+              {c.sources.map((s) => (
+                <span key={s.doc} className={`inline-flex h-7 items-center rounded-md bg-card px-2.5 text-footnote font-semibold ${s.old ? "text-ink3 line-through" : "text-ink"}`}>{s.doc}{s.effective ? ` · ${s.effective.slice(5).replace("-", "/")}` : ""}</span>
+              ))}
+            </div>
+          )}
+        </div>
       )}
       {/* AI 초안이 없으면(긴급·근거 없음·검사 실패·다시 열림 모두) 직접 답 칸을 연다. 예전엔 '근거 없음' 표시가 없으면 답 칸이 안 보여 보내기가 잠긴 채 막혔다 */}
       {(c.risk === "urgent" || !c.draft || reopened) && c.kind !== "rule_proposal" && !c.slots && isOpen && !director && (
@@ -350,33 +366,23 @@ export function CardDetail({ id, role, backTo }: { id: string; role: Exclude<Rol
         </Section>
       )}
 
+      {/* 캔버스 V2T13: 처리 기록은 맨 아래 접은 카드 하나. AI가 한 일(감독·답변·스케줄 AI)도 여기서 순서대로 본다 */}
       {c.history.length > 0 && (
-        <Section title="처리 이력">
-          {/* 처리 이력은 가장 최근 한 줄만 보이고 나머지는 접어 둔다 */}
-          {(() => {
-            const row = (h: (typeof c.history)[number], i: number) => (
-              <li key={i}>
-                <b className="text-ink">{h.who}</b> · {h.what} · {fmtDateTime(h.at)}
+        <details className="group rounded-2xl bg-card px-4 shadow-card">
+          <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between text-callout font-bold [&::-webkit-details-marker]:hidden">
+            처리 기록
+            <span className="text-footnote font-medium text-ink3 group-open:hidden">펼치기 ›</span>
+            <span className="hidden text-footnote font-medium text-ink3 group-open:inline">접기</span>
+          </summary>
+          <ol className="grid gap-1.5 pb-3 text-footnote text-ink2">
+            {c.history.map((h, i) => (
+              <li key={i} className="grid grid-cols-[72px_1fr] gap-2">
+                <b className={h.who.endsWith("AI") ? "text-lav" : "text-ink"}>{h.who}</b>
+                <span>{h.what} · {fmtDateTime(h.at)}</span>
               </li>
-            );
-            const last = c.history[c.history.length - 1];
-            const before = c.history.slice(0, -1);
-            return (
-              <div className="grid gap-1.5 px-1 text-sub text-ink2">
-                <ol className="grid gap-1.5">{row(last, c.history.length - 1)}</ol>
-                {before.length > 0 && (
-                  <details className="group">
-                    <summary className="inline-flex min-h-9 cursor-pointer list-none items-center text-footnote font-semibold text-accent-ink marker:hidden [&::-webkit-details-marker]:hidden">
-                      <span className="group-open:hidden">앞의 이력 {before.length}건 보기</span>
-                      <span className="hidden group-open:inline">앞의 이력 접기</span>
-                    </summary>
-                    <ol className="mt-1.5 grid gap-1.5">{before.map(row)}</ol>
-                  </details>
-                )}
-              </div>
-            );
-          })()}
-        </Section>
+            ))}
+          </ol>
+        </details>
       )}
 
       {/* 아래 고정 행동 칸 */}
