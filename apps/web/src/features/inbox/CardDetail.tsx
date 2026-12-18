@@ -14,7 +14,7 @@ import { useToast } from "@/components/Toast";
 import { REASON_LABEL, useRuleDecision } from "@/api/memory";
 import type { Card, CardAction, Role } from "@/domain/types";
 import { fmtDateTime } from "@/domain/datetime";
-import { dateLabel, todayKST } from "@/domain/notes";
+import { dateLabel } from "@/domain/notes";
 import { BackLink } from "./InboxPage";
 
 /** API 3.7 warnings[] 코드를 교사가 읽는 말로 */
@@ -192,10 +192,17 @@ export function CardDetail({ id, role, backTo }: { id: string; role: Exclude<Rol
         </div>
         <h1 className="text-large-title font-bold tracking-[-0.01em]">{c.title}</h1>
         {c.sourceNote && (
-          <p className="text-sub text-ink2">
-            {dateLabel(c.sourceNote.note_date)} 알림장에 대한 답장
-            {c.sourceNote.note_date === todayKST() && <> · <Link to={`/teacher/notes/${c.sourceNote.note_id}`} className="font-semibold text-accent-ink">알림장 보기</Link></>}
-          </p>
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-xl bg-tint px-4 py-2.5 text-callout text-accent-ink">
+            <p className="font-semibold">{dateLabel(c.sourceNote.note_date)} 알림장에 남긴 질문</p>
+            {!director && (
+              <Link
+                to={"/teacher/notes/" + encodeURIComponent(c.sourceNote.note_id) + "?" + new URLSearchParams({ date: c.sourceNote.note_date })}
+                className="inline-flex min-h-10 items-center font-semibold underline underline-offset-4"
+              >
+                원본 알림장 보기
+              </Link>
+            )}
+          </div>
         )}
         {[c.className, c.childName, c.requesterName].filter(Boolean).length > 0 && (
           <p className="text-sub text-ink2">{[c.className, c.childName, c.requesterName].filter(Boolean).join(" · ")}</p>
