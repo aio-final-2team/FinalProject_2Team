@@ -6,7 +6,7 @@ import { useClassPhotos } from "@/api/classPhotos";
 import { useClassroomConsents } from "@/api/consents";
 import { usePosts } from "@/api/feed";
 import { useNextMeal } from "@/api/meals";
-import { useChildren, useNotes } from "@/api/notes";
+import { useChildren } from "@/api/notes";
 import { BUSY_LABEL, kstDay, kstHm, useBusyBlocks } from "@/api/staff";
 import { useSession } from "@/app/session";
 import { SHOW_OPTIONAL_FEATURES } from "@/config/features";
@@ -26,7 +26,6 @@ export function TeacherHome() {
   const cid = user?.classroom_ids[0];
   const date = todayKST();
   const kids = useChildren(cid);
-  const notes = useNotes(cid, date);
   const inbox = useCards("review");
   const care = useCareRequests(cid);
   const photos = useClassPhotos(cid ?? "", date);
@@ -41,8 +40,8 @@ export function TeacherHome() {
     .sort((a, b) => (careTime(a) ?? "99").localeCompare(careTime(b) ?? "99"));
   const visibleCare = openCare.slice(0, 3);
   const faceReviewCount = new Set((photos.day.data?.review ?? []).map((face) => face.photo_id)).size;
-  const noteList = notes.data ?? [];
-  const notesToReview = noteList.filter((note) => note.status !== "sent");
+  /* 할 일이 있는 아이만 얼굴에 테두리 + 작은 표시(DS4 .ava.on) */
+  const careOf = (childId: string) => openCare.find((c) => c.child_id === childId);
 
   return (
     <div className="teacher-home min-h-dvh bg-page pb-32 lg:pb-10">
@@ -104,8 +103,11 @@ export function TeacherHome() {
                 {children.map((child) => (
                   <li key={child.id} className="min-w-0">
                     <Link to="/teacher/records" state={{ childId: child.id }} className="grid min-h-16 justify-items-center gap-1 rounded-xl px-1 py-1.5 text-center hover:bg-fill focus-visible:bg-fill">
-                      <ChildAvatar name={child.display_name} photo={child.profile_photo} size={36} />
+                      <span className={`rounded-full ${careOf(child.id) ? "shadow-[0_0_0_2px_var(--card),0_0_0_4px_var(--accent)]" : ""}`}>
+                        <ChildAvatar name={child.display_name} photo={child.profile_photo} size={36} />
+                      </span>
                       <span className="max-w-full break-words text-footnote font-semibold">{child.display_name}</span>
+                      {careOf(child.id) && <span className="-mt-1 text-caption font-bold text-accent-ink">{careLabel(careOf(child.id)!)}</span>}
                     </Link>
                   </li>
                 ))}
@@ -129,12 +131,6 @@ export function TeacherHome() {
           </Link>
         )}
 
-        {notesToReview.length > 0 && (
-          <Link to="/teacher/notes" className="flex min-h-11 items-center justify-between gap-2 rounded-[20px] bg-card px-3.5 py-2 text-footnote shadow-card">
-            <span><b className="block text-callout">오늘 알림장</b>발송 전 {notesToReview.length}명</span>
-            <Icon name="chevR" className="size-4 text-ink2" />
-          </Link>
-        )}
 
         <details className="overflow-hidden rounded-[20px] bg-card shadow-card">
           <summary className="min-h-11 cursor-pointer px-3.5 py-3 text-callout font-bold">우리 반 운영</summary>

@@ -53,7 +53,7 @@ export type OpenCheck = {
   id: string;
   item_key: ItemKey;
   kind: CheckKind;
-  /** 무엇이 문제인지 한 줄(검사 AI나 코드가 씀). 화면 제목으로 그대로 보여 준다 */
+  /** 무엇이 문제인지 한 줄(알림장 AI나 코드가 씀). 화면 제목으로 그대로 보여 준다 */
   problem: string;
   /** 선생님이 할 일 한 줄. 없으면 null */
   action?: string | null;

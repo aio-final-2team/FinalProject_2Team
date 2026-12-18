@@ -69,7 +69,8 @@ const cardFromItem = (item: CardItem, filter: InboxFilter): Card => ({
 });
 
 const formatPeriod = (period: Period) => new Date(period.start).toLocaleString("ko-KR", { month: "numeric", day: "numeric", weekday: "short", hour: "2-digit", minute: "2-digit" });
-const AGENT_NAME: Record<string, string> = { supervisor: "감독", document: "자료", checker: "검사", memory: "기억" };
+/* 12/18 표시 이름: 받은함의 자료·검사 단계는 답변 AI가 맡는다(A 구조) */
+const AGENT_NAME: Record<string, string> = { supervisor: "감독", document: "답변", checker: "답변", memory: "기억" };
 /** 학부모가 하는 동작. 서버는 행위자 종류를 user로만 주어서, 동작으로 학부모와 교직원을 가른다 */
 const PARENT_ACTIONS = new Set(["created", "message_added", "cancelled", "care_updated", "parent_confirmed", "slots_chosen"]);
 const actorName = (actor: string, agent: string | null, action: string) =>

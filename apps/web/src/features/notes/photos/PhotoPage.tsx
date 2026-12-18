@@ -5,7 +5,7 @@ import { useSession } from "@/app/session";
 import { useClassPhotos, type ClassPhoto } from "@/api/classPhotos";
 import { useChildren, useNotes } from "@/api/notes";
 import { ScreenTop } from "@/components/ScreenTop";
-import { AiLine } from "@/components/AiNote";
+import { CheckLine } from "@/components/AiNote";
 import { AddPhotoTile, InlineAction } from "../compose/ui";
 import { AuthPhoto } from "@/components/AuthPhoto";
 import { Dock, PrimaryButton, SubButton, BackRow } from "@/components/Dock";
@@ -143,7 +143,7 @@ export function PhotoPage() {
         <p role="status" className="mt-1.5 text-callout font-semibold text-ink text-pretty">알림장을 보냈어요. 이제 아이 사진을 그 아이 가정에 보낼 수 있어요.</p>
       ) : (
         /* 12/07 성주: 발표 인트로 '02 · 사진 올리기'와 같은 말 + 알림장·아이 사진 보내기와의 관계 */
-        /* 12/08 성주: 위에는 알림장·아이 사진 보내기와의 관계만 굵게. '사진을 올려 주세요…'는 사진 올리기 탭의 사진 정리 AI 줄로 */
+        /* 12/08 성주: 위에는 알림장·아이 사진 보내기와의 관계만 굵게. '사진을 올려 주세요…'는 사진 올리기 탭의 사진 AI 줄로 */
         <p className="mt-1.5 text-callout font-semibold text-ink text-pretty">올린 사진은 알림장을 만들 때 가져와요. 아이 확인은 나중에 아이 사진을 그 아이 가정에 보낼 때 쓰여요.</p>
       )}
 
@@ -178,17 +178,18 @@ export function PhotoPage() {
               </button>
             ))}
           </div>
-          {/* 12/08 성주 4-가: 사진 정리 AI는 탭 바로 아래 한 줄. 올리기·아이 확인 탭에서 같은 줄, 단계마다 문장이 바뀐다 */}
-          {/* 12/08 성주: 사진 정리 AI 줄은 단계마다 분명하게. 올리기 탭 = 올려 달라는 안내, 정리 중 = 살펴보는 중, 아이 확인 탭 = 분류 결과와 확인할 얼굴 / 모두 확인 */}
+          {/* 12/08 성주 4-가: 사진 AI는 탭 바로 아래 한 줄. 올리기·아이 확인 탭에서 같은 줄, 단계마다 문장이 바뀐다 */}
+          {/* 12/08 성주: 사진 AI 줄은 단계마다 분명하게. 올리기 탭 = 올려 달라는 안내, 정리 중 = 살펴보는 중, 아이 확인 탭 = 분류 결과와 확인할 얼굴 / 모두 확인 */}
           {!selecting && (
-            <AiLine who="사진 정리 AI" tone="page" motion={processing ? "scan2" : "blink"} className="mt-3"
-              action={!processing && tab === "faces" && review.length > 0 ? <InlineAction onClick={() => setFaces(true)}>확인 ›</InlineAction> : undefined}>
+            /* 12/18 캔버스 V2T10: 사진 AI 줄은 연보라 칸(온 + 사진 AI + 확인할 것 한 문장) */
+            <CheckLine who="사진 AI" motion={processing ? "scan2" : "blink"} className="mt-3"
+              more={!processing && tab === "faces" && review.length > 0 ? <InlineAction onClick={() => setFaces(true)}>확인 ›</InlineAction> : undefined}>
               {processing ? "흐린 사진과 확인할 아이를 함께 살펴보고 있어요."
                 : items.length > 0 && blurryCount === items.length ? "올린 사진이 모두 흐려요. 다시 올려 주세요."
                 : tab === "upload" ? "사진을 올려 주세요. 흐린 사진과 확인할 아이를 함께 살펴봐요."
                 : review.length > 0 ? `사진 속 아이 ${sorted}명을 분류했어요. 누구인지 확인이 필요한 얼굴 ${review.length}개만 골라 주세요.`
                 : `모두 확인했어요.${blurryCount ? ` 흐린 사진 ${blurryCount}장은 알림장에서 빼요.` : ""}`}
-            </AiLine>
+            </CheckLine>
           )}
           {selecting ? (
             <div className="mb-2.5 mt-4 flex items-end justify-between gap-2 px-1">
