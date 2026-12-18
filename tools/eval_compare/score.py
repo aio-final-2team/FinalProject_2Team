@@ -13,9 +13,19 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from statistics import mean, median, quantiles
 
-from agents.guardrails.sensitive import mask_nested
+from agents.guardrails.sensitive import LABELS, SENSITIVE
 from tools.eval_compare import env, report
 from tools.eval_compare.run import OUTPUT
+
+
+def mask_nested(value):
+    """정답·결과 근거 번호를 같은 모양으로 맞춘다. 12/16 이전 원본은 UUID 가운데가 [계좌번호]로 남아 있어
+    양쪽 다 그 모양으로 바꿔 대조한다(서비스 가림 규칙이 바뀌어도 옛 원본 점수가 그대로)."""
+    if isinstance(value, str):
+        return SENSITIVE.sub(lambda match: f"[{LABELS[match.lastgroup]}]", value)
+    if isinstance(value, list):
+        return [mask_nested(item) for item in value]
+    return value
 
 
 def contracts(folder=OUTPUT):
