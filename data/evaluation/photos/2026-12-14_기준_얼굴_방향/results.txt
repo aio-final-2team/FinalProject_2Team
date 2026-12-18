@@ -1,0 +1,99 @@
+[TEST] photos faces unmatched extra min_iou 306 488 0 0 0.994263
+[TEST] baseline [{'confirmed_per_child': 0, 'test_photos': 133, 'scene_hit': 159, 'scene_total': 221, 'blur_hit': 8, 'blur_total': 53, 'wrong': 1, 'tags': 168, 'unknown_tags': 0, 'scene_recall': 0.7194570135746606, 'blur_recall': 0.1509433962264151, 'wrong_rate': 0.005952380952380952}, {'confirmed_per_child': 1, 'test_photos': 133, 'scene_hit': 165, 'scene_total': 221, 'blur_hit': 11, 'blur_total': 53, 'wrong': 4, 'tags': 180, 'unknown_tags': 0, 'scene_recall': 0.746606334841629, 'blur_recall': 0.20754716981132076, 'wrong_rate': 0.022222222222222223}, {'confirmed_per_child': 2, 'test_photos': 133, 'scene_hit': 171, 'scene_total': 221, 'blur_hit': 12, 'blur_total': 53, 'wrong': 1, 'tags': 184, 'unknown_tags': 0, 'scene_recall': 0.7737556561085973, 'blur_recall': 0.22641509433962265, 'wrong_rate': 0.005434782608695652}, {'confirmed_per_child': 4, 'test_photos': 133, 'scene_hit': 189, 'scene_total': 221, 'blur_hit': 12, 'blur_total': 53, 'wrong': 1, 'tags': 202, 'unknown_tags': 0, 'scene_recall': 0.8552036199095022, 'blur_recall': 0.22641509433962265, 'wrong_rate': 0.0049504950495049506}]
+[TEST] pool {'C4-01': 4, 'C4-02': 4, 'C4-03': 4, 'C4-04': 4, 'C4-05': 4, 'C4-06': 4, 'C4-07': 4, 'C4-08': 4, 'C4-09': 4, 'C4-10': 4, 'C4-11': 4, 'C4-12': 4, 'C4-13': 4, 'C4-14': 4, 'C4-15': 4, 'C4-16': 4, 'C4-17': 4, 'C4-18': 4, 'SEED-HANEUL': 4, 'SEED-NOEUL': 4, 'SEED-BADA': 4}
+[TEST] assignment_disagreements 2 of 274
+[TEST] scene hit 159 quartiles(yaw,pitch,gap,abs_yaw) [[-0.1209, 0.4986, 0.0865, 0.0391], [0.006, 0.5485, 0.1386, 0.1222], [0.1262, 0.6085, 0.2103, 0.271]]
+[TEST] scene miss 62 quartiles(yaw,pitch,gap,abs_yaw) [[-0.6826, 0.5474, 0.2501, 0.345], [-0.1824, 0.5784, 0.4709, 0.6387], [0.4905, 0.6271, 1.0646, 1.0864]]
+[TEST] scene 0 0.1 50 56
+[TEST] scene 0.1 0.2 66 72
+[TEST] scene 0.2 0.3 15 23
+[TEST] scene 0.3 0.4 13 19
+[TEST] scene 0.4 inf 15 51
+[TEST] blur hit 8 quartiles(yaw,pitch,gap,abs_yaw) [[-0.1264, 0.4874, 0.076, 0.0358], [-0.032, 0.5342, 0.133, 0.1271], [0.0548, 0.6009, 0.157, 0.1396]]
+[TEST] blur miss 45 quartiles(yaw,pitch,gap,abs_yaw) [[-0.2639, 0.5187, 0.1081, 0.1094], [-0.0068, 0.5453, 0.1683, 0.2639], [0.2242, 0.6111, 0.502, 0.5837]]
+[TEST] blur 0 0.1 3 13
+[TEST] blur 0.1 0.2 4 19
+[TEST] blur 0.2 0.3 0 3
+[TEST] blur 0.3 0.4 1 4
+[TEST] blur 0.4 inf 0 14
+[TEST] all hit 167 quartiles(yaw,pitch,gap,abs_yaw) [[-0.1224, 0.496, 0.0853, 0.038], [0.0019, 0.5485, 0.1386, 0.1226], [0.1259, 0.6085, 0.2069, 0.2664]]
+[TEST] all miss 107 quartiles(yaw,pitch,gap,abs_yaw) [[-0.4941, 0.5287, 0.1471, 0.2007], [-0.0502, 0.5738, 0.3415, 0.4818], [0.4751, 0.6221, 0.6861, 0.8134]]
+[TEST] all 0 0.1 53 69
+[TEST] all 0.1 0.2 70 91
+[TEST] all 0.2 0.3 15 26
+[TEST] all 0.3 0.4 14 23
+[TEST] all 0.4 inf 15 65
+[TEST] C1 added C_overlap D_overlap 21 21 0
+[TEST] D1 added C_overlap D_overlap 21 0 21
+[TEST] B1.0 added C_overlap D_overlap 21 4 6
+[TEST] B1.1 added C_overlap D_overlap 21 5 3
+[TEST] B1.2 added C_overlap D_overlap 21 5 3
+[TEST] B1.3 added C_overlap D_overlap 21 10 2
+[TEST] B1.4 added C_overlap D_overlap 21 4 5
+[TEST] B1.5 added C_overlap D_overlap 21 9 4
+[TEST] B1.6 added C_overlap D_overlap 21 8 1
+[TEST] B1.7 added C_overlap D_overlap 21 7 3
+[TEST] B1.8 added C_overlap D_overlap 21 4 6
+[TEST] B1.9 added C_overlap D_overlap 21 4 6
+[TEST] C3 added C_overlap D_overlap 63 63 43
+[TEST] D3 added C_overlap D_overlap 63 43 63
+[TEST] B3.0 added C_overlap D_overlap 63 50 45
+[TEST] B3.1 added C_overlap D_overlap 63 49 45
+[TEST] B3.2 added C_overlap D_overlap 63 44 48
+[TEST] B3.3 added C_overlap D_overlap 63 47 47
+[TEST] B3.4 added C_overlap D_overlap 63 49 44
+[TEST] B3.5 added C_overlap D_overlap 63 47 46
+[TEST] B3.6 added C_overlap D_overlap 63 47 48
+[TEST] B3.7 added C_overlap D_overlap 63 49 46
+[TEST] B3.8 added C_overlap D_overlap 63 45 49
+[TEST] B3.9 added C_overlap D_overlap 63 49 44
+[TEST] C1 {'test_photos': 133, 'scene_hit': 181, 'scene_total': 221, 'blur_hit': 9, 'blur_total': 53, 'wrong': 2, 'tags': 192, 'unknown_tags': 2, 'scene_recall': 0.8190045248868778, 'blur_recall': 0.16981132075471697, 'wrong_rate': 0.010416666666666666}
+[TEST] D1 {'test_photos': 133, 'scene_hit': 166, 'scene_total': 221, 'blur_hit': 9, 'blur_total': 53, 'wrong': 0, 'tags': 175, 'unknown_tags': 0, 'scene_recall': 0.751131221719457, 'blur_recall': 0.16981132075471697, 'wrong_rate': 0.0}
+[TEST] B1.0 {'test_photos': 133, 'scene_hit': 167, 'scene_total': 221, 'blur_hit': 10, 'blur_total': 53, 'wrong': 1, 'tags': 178, 'unknown_tags': 0, 'scene_recall': 0.755656108597285, 'blur_recall': 0.18867924528301888, 'wrong_rate': 0.0056179775280898875}
+[TEST] B1.1 {'test_photos': 133, 'scene_hit': 168, 'scene_total': 221, 'blur_hit': 10, 'blur_total': 53, 'wrong': 4, 'tags': 182, 'unknown_tags': 4, 'scene_recall': 0.7601809954751131, 'blur_recall': 0.18867924528301888, 'wrong_rate': 0.02197802197802198}
+[TEST] B1.2 {'test_photos': 133, 'scene_hit': 174, 'scene_total': 221, 'blur_hit': 9, 'blur_total': 53, 'wrong': 3, 'tags': 186, 'unknown_tags': 2, 'scene_recall': 0.7873303167420814, 'blur_recall': 0.16981132075471697, 'wrong_rate': 0.016129032258064516}
+[TEST] B1.3 {'test_photos': 133, 'scene_hit': 175, 'scene_total': 221, 'blur_hit': 10, 'blur_total': 53, 'wrong': 4, 'tags': 189, 'unknown_tags': 4, 'scene_recall': 0.7918552036199095, 'blur_recall': 0.18867924528301888, 'wrong_rate': 0.021164021164021163}
+[TEST] B1.4 {'test_photos': 133, 'scene_hit': 173, 'scene_total': 221, 'blur_hit': 10, 'blur_total': 53, 'wrong': 1, 'tags': 184, 'unknown_tags': 0, 'scene_recall': 0.7828054298642534, 'blur_recall': 0.18867924528301888, 'wrong_rate': 0.005434782608695652}
+[TEST] B1.5 {'test_photos': 133, 'scene_hit': 176, 'scene_total': 221, 'blur_hit': 11, 'blur_total': 53, 'wrong': 1, 'tags': 188, 'unknown_tags': 0, 'scene_recall': 0.7963800904977375, 'blur_recall': 0.20754716981132076, 'wrong_rate': 0.005319148936170213}
+[TEST] B1.6 {'test_photos': 133, 'scene_hit': 177, 'scene_total': 221, 'blur_hit': 12, 'blur_total': 53, 'wrong': 0, 'tags': 189, 'unknown_tags': 0, 'scene_recall': 0.8009049773755657, 'blur_recall': 0.22641509433962265, 'wrong_rate': 0.0}
+[TEST] B1.7 {'test_photos': 133, 'scene_hit': 172, 'scene_total': 221, 'blur_hit': 11, 'blur_total': 53, 'wrong': 3, 'tags': 186, 'unknown_tags': 0, 'scene_recall': 0.7782805429864253, 'blur_recall': 0.20754716981132076, 'wrong_rate': 0.016129032258064516}
+[TEST] B1.8 {'test_photos': 133, 'scene_hit': 170, 'scene_total': 221, 'blur_hit': 8, 'blur_total': 53, 'wrong': 6, 'tags': 184, 'unknown_tags': 5, 'scene_recall': 0.7692307692307693, 'blur_recall': 0.1509433962264151, 'wrong_rate': 0.03260869565217391}
+[TEST] B1.9 {'test_photos': 133, 'scene_hit': 169, 'scene_total': 221, 'blur_hit': 9, 'blur_total': 53, 'wrong': 0, 'tags': 178, 'unknown_tags': 0, 'scene_recall': 0.7647058823529411, 'blur_recall': 0.16981132075471697, 'wrong_rate': 0.0}
+[TEST] C3 {'test_photos': 133, 'scene_hit': 186, 'scene_total': 221, 'blur_hit': 12, 'blur_total': 53, 'wrong': 1, 'tags': 199, 'unknown_tags': 0, 'scene_recall': 0.8416289592760181, 'blur_recall': 0.22641509433962265, 'wrong_rate': 0.005025125628140704}
+[TEST] D3 {'test_photos': 133, 'scene_hit': 185, 'scene_total': 221, 'blur_hit': 11, 'blur_total': 53, 'wrong': 0, 'tags': 196, 'unknown_tags': 0, 'scene_recall': 0.8371040723981901, 'blur_recall': 0.20754716981132076, 'wrong_rate': 0.0}
+[TEST] B3.0 {'test_photos': 133, 'scene_hit': 181, 'scene_total': 221, 'blur_hit': 12, 'blur_total': 53, 'wrong': 1, 'tags': 194, 'unknown_tags': 0, 'scene_recall': 0.8190045248868778, 'blur_recall': 0.22641509433962265, 'wrong_rate': 0.005154639175257732}
+[TEST] B3.1 {'test_photos': 133, 'scene_hit': 187, 'scene_total': 221, 'blur_hit': 12, 'blur_total': 53, 'wrong': 2, 'tags': 201, 'unknown_tags': 1, 'scene_recall': 0.8461538461538461, 'blur_recall': 0.22641509433962265, 'wrong_rate': 0.009950248756218905}
+[TEST] B3.2 {'test_photos': 133, 'scene_hit': 191, 'scene_total': 221, 'blur_hit': 12, 'blur_total': 53, 'wrong': 0, 'tags': 203, 'unknown_tags': 0, 'scene_recall': 0.8642533936651584, 'blur_recall': 0.22641509433962265, 'wrong_rate': 0.0}
+[TEST] B3.3 {'test_photos': 133, 'scene_hit': 191, 'scene_total': 221, 'blur_hit': 12, 'blur_total': 53, 'wrong': 1, 'tags': 204, 'unknown_tags': 1, 'scene_recall': 0.8642533936651584, 'blur_recall': 0.22641509433962265, 'wrong_rate': 0.004901960784313725}
+[TEST] B3.4 {'test_photos': 133, 'scene_hit': 180, 'scene_total': 221, 'blur_hit': 13, 'blur_total': 53, 'wrong': 1, 'tags': 194, 'unknown_tags': 0, 'scene_recall': 0.8144796380090498, 'blur_recall': 0.24528301886792453, 'wrong_rate': 0.005154639175257732}
+[TEST] B3.5 {'test_photos': 133, 'scene_hit': 184, 'scene_total': 221, 'blur_hit': 13, 'blur_total': 53, 'wrong': 1, 'tags': 198, 'unknown_tags': 0, 'scene_recall': 0.832579185520362, 'blur_recall': 0.24528301886792453, 'wrong_rate': 0.005050505050505051}
+[TEST] B3.6 {'test_photos': 133, 'scene_hit': 189, 'scene_total': 221, 'blur_hit': 10, 'blur_total': 53, 'wrong': 1, 'tags': 200, 'unknown_tags': 0, 'scene_recall': 0.8552036199095022, 'blur_recall': 0.18867924528301888, 'wrong_rate': 0.005}
+[TEST] B3.7 {'test_photos': 133, 'scene_hit': 190, 'scene_total': 221, 'blur_hit': 11, 'blur_total': 53, 'wrong': 1, 'tags': 202, 'unknown_tags': 0, 'scene_recall': 0.8597285067873304, 'blur_recall': 0.20754716981132076, 'wrong_rate': 0.0049504950495049506}
+[TEST] B3.8 {'test_photos': 133, 'scene_hit': 187, 'scene_total': 221, 'blur_hit': 11, 'blur_total': 53, 'wrong': 0, 'tags': 198, 'unknown_tags': 0, 'scene_recall': 0.8461538461538461, 'blur_recall': 0.20754716981132076, 'wrong_rate': 0.0}
+[TEST] B3.9 {'test_photos': 133, 'scene_hit': 183, 'scene_total': 221, 'blur_hit': 12, 'blur_total': 53, 'wrong': 2, 'tags': 197, 'unknown_tags': 1, 'scene_recall': 0.8280542986425339, 'blur_recall': 0.22641509433962265, 'wrong_rate': 0.01015228426395939}
+[TEST] B1 test_photos mean min max 133.0 133 133
+[TEST] B1 scene_hit mean min max 172.1 167 177
+[TEST] B1 scene_total mean min max 221.0 221 221
+[TEST] B1 blur_hit mean min max 10.0 8 12
+[TEST] B1 blur_total mean min max 53.0 53 53
+[TEST] B1 wrong mean min max 2.3 0 6
+[TEST] B1 tags mean min max 184.4 178 189
+[TEST] B1 unknown_tags mean min max 1.5 0 5
+[TEST] B1 scene_recall mean min max 0.7787330316742082 0.755656108597285 0.8009049773755657
+[TEST] B1 blur_recall mean min max 0.18867924528301888 0.1509433962264151 0.22641509433962265
+[TEST] B1 wrong_rate mean min max 0.012438071238330184 0.0 0.03260869565217391
+[TEST] B1 C_overlap mean min max 6.0 4 10
+[TEST] B1 D_overlap mean min max 3.9 1 6
+[TEST] B3 test_photos mean min max 133.0 133 133
+[TEST] B3 scene_hit mean min max 186.3 180 191
+[TEST] B3 scene_total mean min max 221.0 221 221
+[TEST] B3 blur_hit mean min max 11.8 10 13
+[TEST] B3 blur_total mean min max 53.0 53 53
+[TEST] B3 wrong mean min max 1.0 0 2
+[TEST] B3 tags mean min max 199.1 194 204
+[TEST] B3 unknown_tags mean min max 0.3 0 1
+[TEST] B3 scene_recall mean min max 0.8429864253393665 0.8144796380090498 0.8642533936651584
+[TEST] B3 blur_recall mean min max 0.22264150943396227 0.18867924528301888 0.24528301886792453
+[TEST] B3 wrong_rate mean min max 0.005031477225501749 0.0 0.01015228426395939
+[TEST] B3 C_overlap mean min max 47.6 44 50
+[TEST] B3 D_overlap mean min max 46.2 44 49
