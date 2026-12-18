@@ -453,6 +453,93 @@ def test_photo_deleted_while_faces_were_searched_is_left_alone(photo_env, monkey
     assert "사진 정리 실패" not in caplog.text
 
 
+@pytest.fixture
+def queued_photos(seeded_db, monkeypatch, tmp_path):
+    # 같은 접수 시각이라 ID가 순서를 결정해요. 별빛반 이틀과 햇님반 하루를 각 두 장씩 넣어요.
+    rooms = [seed.CLASS_STAR, seed.CLASS_SUN, seed.CLASS_STAR]
+    with seeded_db.begin() as conn:
+        for i in range(6):
+            conn.execute(text("""INSERT INTO class_photos
+                (id,org_id,classroom_id,uploaded_by,taken_on,storage_path,media_type,size_bytes,sha256)
+                VALUES (:id,:org,:room,:user,CAST(:day AS date),:path,'image/jpeg',1,:sha)"""),
+                dict(id=UUID(int=i+1), org=seed.ORG, room=rooms[i//2], user=seed.DIRECTOR,
+                     day=DAY if i < 4 else "2026-12-01", path=str(i+1), sha="0"*64))
+            (tmp_path / str(i+1)).write_bytes(bytes([i+1]))
+    monkeypatch.setattr(media, "settings", replace(media.settings, media_dir=str(tmp_path)))
+    # 앞 시험에서 실패한 사진 기록이 남지 않게 비워요
+    from app.modules.photos import class_photos
+    monkeypatch.setattr(class_photos, "_failed", {})
+    seen = []
+
+    def detect(data):
+        seen.append(data[0])
+        return 200, []
+
+    monkeypatch.setattr(rules, "detect", detect)
+    return seen
+
+
+def test_photo_turns_by_room_and_day_and_no_repeat(queued_photos):
+    from app.modules.photos import class_photos
+    with transaction() as conn:
+        other = conn.scalar(text("""INSERT INTO class_photos
+            (org_id,classroom_id,uploaded_by,taken_on,storage_path,media_type,size_bytes,sha256,created_at)
+            VALUES (:org,:room,:user,'2026-11-30','other','image/jpeg',1,:sha,now()-interval '1 hour')
+            RETURNING id"""), dict(org=seed.NEIGHBORHOOD_ORG, room=seed.NEIGHBORHOOD_CLASS,
+                                   user=seed.NEIGHBORHOOD_PARENT, sha="0"*64))
+    class_photos.run(uuid4())
+    assert queued_photos == []
+    for i in range(1, 7):
+        class_photos.run(str(UUID(int=i)))
+    class_photos.run(UUID(int=1))
+    assert queued_photos == [1, 3, 5, 2, 4, 6]
+    with transaction() as conn:
+        assert conn.scalar(text("SELECT count(*) FROM class_photos WHERE status='ready'")) == 6
+        assert conn.scalar(text("SELECT status FROM class_photos WHERE id=:id"), {"id": other}) == "processing"
+
+
+def test_photo_picker_skips_locked_row_and_active_detection(queued_photos, monkeypatch):
+    from app.modules.photos import class_photos
+    detect = rules.detect
+
+    def during_detection(data):
+        result = detect(data)
+        if data == bytes([3]):
+            # 첫 실행이 행 잠금을 놓고 검출하는 동안 같은 ID를 다른 연결로 또 받아요.
+            class_photos.run(UUID(int=1))
+        return result
+
+    monkeypatch.setattr(rules, "detect", during_detection)
+    with transaction() as other:
+        other.execute(text("SELECT id FROM class_photos WHERE id=:id FOR UPDATE"), {"id": UUID(int=1)})
+        class_photos.run(UUID(int=1))
+        assert queued_photos == [3, 5]
+    class_photos.run(UUID(int=1))
+    assert queued_photos == [3, 5, 1]
+
+
+def test_failing_photo_does_not_block_its_org(queued_photos, monkeypatch):
+    # 맨 앞 순번 사진이 계속 실패해도 같은 원의 다른 사진은 정리돼요.
+    from app.modules.photos import class_photos
+    detect = rules.detect
+
+    def broken_first(data):
+        if data == bytes([1]):
+            raise OSError("broken")
+        return detect(data)
+
+    monkeypatch.setattr(rules, "detect", broken_first)
+    class_photos.run(UUID(int=1))
+    class_photos.run(UUID(int=2))
+    assert queued_photos == [3]
+    with transaction() as conn:
+        assert conn.scalar(text("SELECT status FROM class_photos WHERE id=:id"), {"id": UUID(int=1)}) == "processing"
+    # 그 사진 자신의 다시 전달에서는 건너뛰지 않고 바로 다시 정리해요.
+    monkeypatch.setattr(rules, "detect", detect)
+    class_photos.run(UUID(int=1))
+    assert queued_photos == [3, 1]
+
+
 def test_0034_keeps_embeddings_only_for_named_faces(db_engine, alembic_config):
     from alembic import command
     from db.seeds.demo import seed_demo

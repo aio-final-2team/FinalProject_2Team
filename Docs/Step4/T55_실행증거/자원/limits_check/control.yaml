@@ -1,0 +1,11 @@
+# 비교군에도 팀 서버의 물리 CPU 수만큼 안전 상한을 둔다.
+services:
+  api:
+    cpus: 2
+    mem_limit: !reset null
+  worker:
+    cpus: 2
+    mem_limit: !reset null
+  worker-media:
+    cpus: 2
+    mem_limit: !reset null

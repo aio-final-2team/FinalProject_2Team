@@ -1,6 +1,8 @@
 # Docker Compose 2.24.4 이상. 기존 서버의 80/443 앞단은 따로 유지해요.
 services:
   api:
+    cpus: 1.0
+    mem_limit: 2304m
     restart: unless-stopped
     environment:
       APP_ENV: production
@@ -22,13 +24,20 @@ services:
   redis:
     restart: unless-stopped
 
-  worker:
+  worker: &server-worker
+    cpus: 2.0
+    mem_limit: 2560m
     restart: unless-stopped
     environment:
       APP_ENV: production
       # 팀 서버는 가상 데이터 베타라 mock 문자(dev_code 응답)를 허용해요. 실제 원을 받기 전에 지워요.
       ALLOW_MOCK_SMS: "true"
       DATA_BACKEND: ${DATA_BACKEND:-db}
+
+  worker-media:
+    <<: *server-worker
+    cpus: 2.0
+    mem_limit: 2304m
 
   beat:
     restart: unless-stopped
