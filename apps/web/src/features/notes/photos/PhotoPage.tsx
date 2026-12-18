@@ -40,7 +40,7 @@ export function PhotoPage() {
   const [selecting, setSelecting] = useState(() => params.get("send") === "1");
   const stopSelecting = () => { setSelecting(false); setChosen([]); };
   /* 12/08 제안 A: 단계 탭(1 사진 올리기 · 2 아이 확인 · 3 가정에 보내기). 3은 고르기 모드이고 알림장을 보낸 뒤에만 열린다(B안) */
-  const [tab, setTab] = useState<"upload" | "faces">("upload");
+  const [tab, setTab] = useState<"upload" | "faces">(() => params.get("tab") === "faces" ? "faces" : "upload");
   const [view, setView] = useState<string | null>(null);
   const [faces, setFaces] = useState(false);
   const [confirm, setConfirm] = useState(false);
