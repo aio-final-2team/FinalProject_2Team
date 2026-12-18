@@ -14,7 +14,7 @@ from app.core.config import settings
 from app.core.note_activities import cover_photo_ids, validate_covers
 from app.core import note_activities
 from app.core.schedule import KST, due_at
-from app.mock import care, seed, store
+from app.mock import care, class_photos, seed, store
 from app.mock.records import NoteInput, Note
 from app.mock import daily_records
 
@@ -29,10 +29,12 @@ def suggest_activities(user, classroom_id, body):
         homeroom = any(s.user_id == user.id and s.classroom_id == classroom_id and s.is_homeroom
                        and (s.valid_from is None or s.valid_from <= today)
                        and (s.valid_to is None or s.valid_to >= today) for s in state.classroom_staff)
-        note_activities.suggest_access(user.role, homeroom, state.organizations[user.org_id].get("is_virtual", False))
+        note_activities.suggest_access(user.role, homeroom)
         require_complete(user)
         photos = [dict(state.class_photos[key]) for key in body.photo_ids if key in state.class_photos]
-        note_activities.validate_suggest_photos(body, photos, user.org_id, classroom_id)
+        allowed = class_photos.photo_send_check(user.org_id, classroom_id)
+        note_activities.validate_suggest_photos(body, photos, user.org_id, classroom_id,
+                                               state.class_photo_faces.values(), allowed)
         records = [row["body"] for row in daily_records._rows(user.org_id, classroom_id, body.note_date)]
         names = [c.display_name for c in state.children.values() if c.org_id == user.org_id]
     result, provider = note_activities.suggest(body, photos, records, names)

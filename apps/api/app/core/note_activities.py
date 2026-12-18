@@ -114,20 +114,30 @@ class ActivitySuggestions(BaseModel):
     unused_photo_ids: list[UUID]
 
 
-def suggest_access(role, homeroom, is_virtual):
+def suggestion_consent(connection, org_id, classroom_id, photo_ids):
+    from app.modules.photos.class_photos import suggestion_consent as read_consent
+
+    return read_consent(connection, org_id, classroom_id, photo_ids)
+
+
+def suggest_access(role, homeroom):
     if role != "director" and (role != "teacher" or not homeroom):
         raise ApiError(403, "FORBIDDEN_ROLE")
-    if not is_virtual:
-        raise ApiError(403, "PHOTO_AI_VIRTUAL_ONLY", "실제 원 사진은 아직 AI로 보내지 않아요.")
 
 
-def validate_suggest_photos(body, photos, org_id, classroom_id):
+def validate_suggest_photos(body, photos, org_id, classroom_id, faces, can_send):
     allowed = {p["id"] for p in photos if p["org_id"] == org_id and p["classroom_id"] == classroom_id
                and p["taken_on"] == body.note_date and p["status"] in ("ready", "published")}
     for photo_id in body.photo_ids:
         if photo_id not in allowed:
             raise ApiError(422, "VALIDATION_FAILED", photo_id=photo_id,
                            problem="그 반·그 날짜의 정리가 끝난 사진을 골라 주세요.")
+    for photo_id in body.photo_ids:
+        detected = [f for f in faces if f.get("photo_id") == photo_id]
+        if not can_send(photo_id, detected):
+            problem = ("교사가 사진 속 모든 얼굴을 확인하고 보호자 동의가 있는 사진을 골라 주세요."
+                       if detected else "얼굴을 찾지 못했어요. 사진에 아이가 없음을 확인하거나 다른 사진을 골라 주세요.")
+            raise ApiError(422, "VALIDATION_FAILED", photo_id=photo_id, problem=problem)
 
 
 def photo_jpeg(photo):

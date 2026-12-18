@@ -102,7 +102,7 @@
 | `DAILY_NOTE_WRITER` | 알림장 초안 함수 | 기본 `app.modules.daily_notes.stub_writer:write`, 그래프는 `graph` | 서버 `.env.server` |
 | `DAILY_NOTE_WRITER_TIMEOUT` | 초안 함수 대기 제한 | 기본 300초 | 서버 `.env.server` |
 | `NOTE_DRAFT_CONCURRENCY` | 아이별 초안 동시 실행 수 | 기본 5, 지원하는 그래프에서 사용 | 서버 `.env.server` |
-| `PHOTO_ACTIVITY_PROVIDER` | 사진 기반 활동 글 제안 | 기본 `mock`은 사진 수·메모로 결정적인 후보를 만들며 외부 호출 없음. `openai`도 가상 원만 허용. 5-7 | 서버 `.env.server` |
+| `PHOTO_ACTIVITY_PROVIDER` | 사진 기반 활동 글 제안 | 기본 `mock`은 사진 수·메모로 결정적인 후보를 만들며 외부 호출 없음. `openai`는 선택한 사진 사본을 전송. 5-7 | 서버 `.env.server` |
 | `LLM_MODEL_PHOTO` | 사진 장면을 읽는 모델 | 기본 빈 값이면 `LLM_MODEL_DEFAULT`, `PHOTO_ACTIVITY_PROVIDER=openai`일 때만 사용 | 서버 `.env.server` |
 | `ANSWER_WRITER` | 문의 답변 초안(요청 처리 AI) | 기본 `stub`(대역 문장), 모델을 쓰면 `graph`. 켜고 끄는 법은 5-4 | 서버 `.env.server` |
 | `ANSWER_GATHER` | 답변 근거 모으기 | 기본 `agent`(자료 찾는 AI가 범위가 정해진 도구로 모으고, 실패하면 고정 검색). `fixed`면 질문 문장으로 문서 4종 고정 검색. 모델은 `LLM_MODEL_DEFAULT` | 서버 `.env.server` |
@@ -273,7 +273,7 @@ curl -s -o /dev/null -w '%{http_code} %{time_total}s\n' -H "Authorization: Beare
 | `EMBEDDING_MODEL` | `BAAI/bge-m3` | 자료를 낱말 점수로만 찾아요. 승인 답 저장·유사 질문 재사용도 하지 않아요 |
 | `VIDEO_PROVIDER` | `jitsi` | 화상 상담 접속 주소가 앱 안 모의 주소예요(실제 화상 방 없음) |
 | `JITSI_URL`·`JITSI_APP_ID`·`JITSI_APP_SECRET` | 우리 서버 Jitsi 주소·앱 ID·비밀값(팀 금고) — [infra/jitsi](jitsi/README.md) | 입장권 없는 공개 Jitsi로 가요. 방 이름을 아는 사람이 들어올 수 있고, 담임이 구글 로그인을 해야 방이 열려요 |
-| `CONSULTATION_ANALYZER` | `openai`(받아쓰기 `LLM_MODEL_TRANSCRIBE` 기본 `gpt-4o-mini-transcribe`) | 상담 음성 분석이 고정 가상 음성 두 개에만 정해진 대본·요약을 돌려줘요 |
+| `CONSULTATION_ANALYZER` | `openai`(받아쓰기 `LLM_MODEL_TRANSCRIBE` 기본 `gpt-4o-mini-transcribe`) | 기본 `stub`은 등록한 시험 음성 두 개만 분석하고 나머지는 접수 뒤 `failed`로 남겨요 |
 | `LANGSMITH_TRACING`·`LANGSMITH_API_KEY` | `true`와 키(11/25부터) | 추적 없음. 기능은 그대로 돌아요 |
 | `LANGSMITH_RUNS_ENDPOINTS` | 태웅·영민 계정 키 2개(12/09부터) | 태웅 계정에만 쌓여요 |
 
@@ -307,7 +307,7 @@ curl -s -o /dev/null -w '%{http_code} %{time_total}s\n' -H "Authorization: Beare
 
 실제 장면 읽기는 `.env.server`에 `PHOTO_ACTIVITY_PROVIDER=openai`, `OPENAI_API_KEY`, 이미지 입력을 지원하는 `LLM_MODEL_PHOTO`를 넣어요. `LLM_MODEL_PHOTO`를 비우면 `LLM_MODEL_DEFAULT`를 써요. Compose의 공통 환경 묶음으로 api·worker·beat에 전달하며, 값 변경은 서비스를 다시 만들 때 반영돼요. 제안 API 자체는 API 프로세스의 동기 호출이고 큐 작업이 아니에요.
 
-제안은 `organizations.is_virtual=true`인 원의 현재 담임·원장만 받아요. 실제 원은 제공자와 관계없이 403 `PHOTO_AI_VIRTUAL_ONLY`로 거절해요. 같은 반·날짜의 ready·published 사진 1~10장만 받고, 원본 저장소를 읽어 긴 변 1024px 이하·메타데이터 없는 JPEG 사본을 메모리에서 만들어요. 선생님 메모·관찰 기록의 아이 이름과 민감한 내용은 기존 가림 함수를 거쳐요. 사진 사본은 새로 저장하지 않아요. 모델은 장면만 읽고 사람 식별·이름·나이·감정 단정을 하지 않도록 지시해요. 얼굴 찾기는 기존 서버 모델이 담당해요.
+모든 원에서 현재 담임·원장만 제안을 받아요. 사진 활동 제안과 상담 녹음 업로드는 AI 처리 확인을 포함한 현재 판의 필수 항목을 검사해요. 국외 전송은 가입 때 받는 AI 처리 확인과 처리방침 4절(#517)에 적혀 있어요. 같은 반·날짜의 ready·published 사진 1~10장만 받고, 원본 저장소를 읽어 긴 변 1024px 이하·메타데이터 없는 JPEG 사본을 메모리에서 만들어요. 선생님 메모·관찰 기록의 아이 이름과 민감한 내용은 기존 가림 함수를 거쳐요. 사진 사본은 새로 저장하지 않아요. 모델은 장면만 읽고 사람 식별·이름·나이·감정 단정을 하지 않도록 지시해요. 얼굴 찾기는 기존 서버 모델이 담당해요.
 
 응답은 1~6개 후보예요(모델에 3~6개를 요청하되 1~2개도 받고, 7개 이상이면 앞 6개). 사진만 근거인 후보는 `confirmed=false`예요. 선생님이 확인하면 `confirmed=true`와 sources의 `teacher`를 초안 요청에 보내요. 대표 사진은 입력 하나에 서로 다른 최대 3장이며, 발송된 자기 아이 알림장에 붙은 대표 사진은 가정 공개와 독립적으로 원본을 볼 수 있어요. 파일 권한이 없으면 404예요.
 

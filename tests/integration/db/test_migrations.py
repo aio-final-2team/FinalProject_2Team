@@ -738,9 +738,11 @@ def test_0024_consultation_notes_constraints_and_round_trip(seeded_db, alembic_c
     from app.core import consultation_notes as service, media
     from app.modules.consultations import notes
     from tests.integration.api.test_consultation_reminders import booking, user
+    from app.modules.consents import consents
+    monkeypatch.setattr(backend, "consents", consents)
     monkeypatch.setattr(backend, "consultation_notes", notes)
     bid, _ = booking(SimpleNamespace(engine=seeded_db))
-    note = service.upload(user(), bid, (FIXTURES / "consult-01.mp3").read_bytes(), True)
+    note = service.upload(user(), bid, (FIXTURES / "consult-01.mp3").read_bytes())
     with seeded_db.begin() as c:
         before = dict(c.execute(text("SELECT * FROM consultation_bookings WHERE id=:id"), {"id": bid}).mappings().one())
         for changes in ("status='confirmed'", "status='other'", "audio_path=NULL"):
