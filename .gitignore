@@ -45,3 +45,7 @@ apps/api/var/
 
 # 백업 결과(infra/backup/backup.sh). 저장소에 올리지 않아요.
 /backups/
+
+# 얼굴 등록 시안 페이지가 받는 모델·wasm (fetch.sh)
+Docs/Step2/얼굴_등록_시안/vendor/
+Docs/Step2/얼굴_등록_시안/models/

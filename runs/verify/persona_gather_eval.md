@@ -69,7 +69,7 @@ Agent만 통과한 A4는 자료에서 확인되지 않은 픽업 가능 여부�
 
 ```bash
 LANGSMITH_TRACING=false HF_HOME=/private/tmp/hf-bge-m3 PERSONA_EMBEDDING=1 \
-  .venv/bin/dotenv -f /Users/son/Downloads/최종프로젝트_유치온/FinalProject_2Team/.env run -- \
+  .venv/bin/dotenv -f .env run -- \
   bash tools/run_persona_eval.sh --model real --gather agent \
   --only A1,D4,D5,E5,B4,G2,G3 --repeat 1 --max-api-calls 60 \
   --out /private/tmp/persona-gather-agent-tuned.json
