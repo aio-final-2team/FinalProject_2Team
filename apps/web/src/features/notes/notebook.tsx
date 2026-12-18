@@ -1,11 +1,11 @@
 import { useEffect, useRef } from "react";
 import { useQueries } from "@tanstack/react-query";
 import { Link, Navigate, useSearchParams } from "react-router";
-import { notesQueryOptions, useChildren, useNotes } from "@/api/notes";
+import { notesQueryOptions, useNotes } from "@/api/notes";
 import { useSession } from "@/app/session";
 import { QueryState } from "@/components/QueryState";
 import { ScreenTop } from "@/components/ScreenTop";
-import { dateLabel, noMd, todayKST } from "@/domain/notes";
+import { COMMON_KEYS, dateLabel, noMd, todayKST, type DailyNote, type NoteItem } from "@/domain/notes";
 import { NotebookCtx } from "./notebookCtx";
 import { NotesPage } from "./NotesPage";
 import { NotePhotos } from "./NotePhotos";
@@ -21,6 +21,23 @@ const archivePath = (end?: string, focus?: string) => `${notesPath}?view=archive
 const sentPath = (date: string, archiveEnd?: string) => `${notesPath}?sent=${date}${archiveEnd ? `&archive=${archiveEnd}` : ""}`;
 const validDate = (date: string | null): date is string =>
   !!date && /^\d{4}-\d{2}-\d{2}$/.test(date) && !Number.isNaN(Date.parse(date)) && date <= todayKST() && shift(date, 0) === date;
+const isSentToClass = (notes?: DailyNote[]) => !!notes?.length && notes.every((note) => note.status === "sent");
+const dateOnly = new Intl.DateTimeFormat("ko-KR", { month: "long", day: "numeric", timeZone: "UTC" });
+
+function classContent(notes: DailyNote[]) {
+  const [first, ...others] = notes;
+  if (!first || !isSentToClass(notes)) return { items: [], photos: [] };
+
+  // 아이별로 수정된 줄은 반 전체에 같은 내용으로 보냈다고 볼 수 없다.
+  const commonLines = (note: DailyNote) => new Map(note.content.items
+    .filter((item) => COMMON_KEYS.includes(item.key) && item.source.type !== "request")
+    .map((item): [string, NoteItem] => [JSON.stringify([item.key, item.label, noMd(item.value).trim()]), item]));
+  const otherLines = others.map(commonLines);
+  const items = [...commonLines(first)].filter(([key]) => otherLines.every((lines) => lines.has(key))).map(([, item]) => item);
+  const photos = (first.photos ?? []).filter((photo) => others.every((note) =>
+    note.photos?.some((other) => other.photo_id === photo.photo_id && other.caption === photo.caption)));
+  return { items, photos };
+}
 
 export function NotebookPage() {
   const [params] = useSearchParams();
@@ -32,7 +49,7 @@ export function NotebookPage() {
   const date = params.get("sent");
   const sourceArchive = params.get("archive");
   if (validDate(date)) {
-    return <SentDay date={date} noteId={params.get("note")} archiveEnd={validDate(sourceArchive) ? sourceArchive : undefined} />;
+    return <SentDay date={date} archiveEnd={validDate(sourceArchive) ? sourceArchive : undefined} />;
   }
   const end = params.get("end");
   const focus = params.get("focus");
@@ -46,12 +63,11 @@ function NoteLanding({ archiveOnly, archiveEnd, focusDate }: { archiveOnly: bool
   const today = todayKST();
   const notes = useNotes(archiveOnly ? undefined : cid, today);
   const list = notes.data ?? [];
-  const sentCount = list.filter((note) => note.status === "sent").length;
-  const drafts = list.length - sentCount;
+  const sent = isSentToClass(list);
   const status = !cid ? "담당 반이 없어요." : notes.isError ? "알림장을 불러오지 못했어요." : notes.isPending ? "불러오는 중이에요." :
-    !list.length ? "오늘 알림장을 만들 수 있어요." :
-      !drafts ? `${sentCount}명에게 보냈어요.` :
-        sentCount ? `${sentCount}명에게 보냈어요. ${drafts}명 남았어요.` : `보내기 전 알림장 ${drafts}명`;
+    !list.length ? "작성 전" : sent ? "발송 완료" :
+      list.some((note) => note.status === "sent") ? "일부 발송" :
+        list.every((note) => note.status === "ready") ? "발송 준비 완료" : "검토 중";
   return (
     <div className="mx-auto grid max-w-[680px] gap-3 px-4 pb-10">
       <ScreenTop brand={false} title={archiveOnly ? "보낸 알림장" : "알림장"}
@@ -60,11 +76,14 @@ function NoteLanding({ archiveOnly, archiveEnd, focusDate }: { archiveOnly: bool
         <section aria-labelledby="today-note-title" className="rounded-[20px] bg-card p-4 shadow-card">
           <h2 id="today-note-title" className="text-headline font-bold">오늘 알림장</h2>
           <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-            <p className="text-callout font-semibold">{status}</p>
-            {cid && !notes.isError && !notes.isPending && (
-              <Link to={list.length && !drafts ? sentPath(today) : `${notesPath}?view=today`}
+            {sent && !notes.isError ? (
+              <Link to={`${notesPath}?view=today`} aria-label="발송 완료, 오늘 발송 내역 관리"
+                className="inline-flex min-h-11 items-center text-callout font-semibold text-accent-ink">{status}</Link>
+            ) : <p className="text-callout font-semibold">{status}</p>}
+            {cid && !notes.isError && !notes.isPending && !sent && (
+              <Link to={`${notesPath}?view=today`}
                 className="inline-flex min-h-11 items-center rounded-xl bg-tint px-3 text-footnote font-bold text-accent-ink">
-                {list.length && !drafts ? "보낸 내용 보기" : list.length ? "이어서 확인" : "알림장 만들기"}
+                {list.length ? "이어서 확인" : "알림장 만들기"}
               </Link>
             )}
             {cid && notes.isError && <button type="button" onClick={() => void notes.refetch()}
@@ -82,13 +101,11 @@ function SentArchive({ cid, today, archiveOnly, end, focusDate }: { cid?: string
   const days = cid ? Array.from({ length: WEEK }, (_, index) => shift(end, -index)) : [];
   // 목록 API는 날짜별로 읽고 작성 화면과 같은 캐시를 쓴다.
   const queries = useQueries({ queries: days.map((date) => notesQueryOptions(cid, date)) });
-  const sent = days.map((date, index) => ({
-    date, count: queries[index]?.data?.filter((note) => note.status === "sent").length ?? 0,
-  })).filter((day) => day.count > 0);
+  const sent = days.filter((_, index) => isSentToClass(queries[index]?.data));
   const busy = queries.some((query) => query.isPending);
   const hasError = queries.some((query) => query.isError);
 
-  const canRestorePosition = !!focusDate && sent.some(({ date }) => date === focusDate);
+  const canRestorePosition = !!focusDate && sent.includes(focusDate);
   useEffect(() => {
     if (busy || !canRestorePosition) return;
     const link = listRef.current?.querySelector<HTMLElement>(`[data-note-date="${focusDate}"]`);
@@ -127,11 +144,10 @@ function SentArchive({ cid, today, archiveOnly, end, focusDate }: { cid?: string
       </p>}
       {sent.length > 0 && (
         <ul ref={listRef} className={archiveOnly ? "grid gap-2" : "grid auto-cols-[min(72%,12rem)] grid-flow-col gap-2 overflow-x-auto pb-2 snap-x"}>
-          {sent.map(({ date, count }) => (
+          {sent.map((date) => (
             <li key={date} className="snap-start">
-              <Link data-note-date={date} to={sentPath(date, archiveOnly ? end : undefined)} className="grid min-h-20 content-center gap-1 rounded-xl bg-fill px-3 py-2">
-                <time dateTime={date} className="text-callout font-bold">{dateLabel(date)}</time>
-                <span className="text-footnote text-ink2">{count}명 발송</span>
+              <Link data-note-date={date} to={sentPath(date, archiveOnly ? end : undefined)} className="grid min-h-11 content-center rounded-xl bg-fill px-3 py-2">
+                <time dateTime={date} className="text-callout font-bold">{dateOnly.format(new Date(date))}</time>
               </Link>
             </li>
           ))}
@@ -141,47 +157,31 @@ function SentArchive({ cid, today, archiveOnly, end, focusDate }: { cid?: string
   );
 }
 
-function SentDay({ date, noteId, archiveEnd }: { date: string; noteId: string | null; archiveEnd?: string }) {
+function SentDay({ date, archiveEnd }: { date: string; archiveEnd?: string }) {
   const { user } = useSession();
   const cid = user?.classroom_ids[0];
   const notes = useNotes(cid, date);
-  const children = useChildren(cid);
-  const sent = (notes.data ?? []).filter((note) => note.status === "sent");
-  const selected = sent.find((note) => note.id === noteId);
-  const name = (childId: string) => children.data?.find((child) => child.id === childId)?.display_name ?? "아이 알림장";
+  const sent = isSentToClass(notes.data);
+  const { items, photos } = classContent(notes.data ?? []);
   return (
     <div className="mx-auto grid max-w-[680px] gap-3 px-4 pb-10">
-      <ScreenTop brand={false} title={selected ? name(selected.child_id) : "보낸 알림장"} sub={dateLabel(date)}
-        back={noteId
-          ? { to: sentPath(date, archiveEnd), label: "보낸 알림장" }
-          : { to: archiveEnd ? archivePath(archiveEnd, date) : `${notesPath}?focus=${date}`, label: "알림장" }} />
+      <ScreenTop brand={false} title="우리 반 알림장" sub={dateLabel(date)}
+        back={archiveEnd ? { to: archivePath(archiveEnd, date), label: "보낸 알림장" } : { to: `${notesPath}?focus=${date}`, label: "알림장" }} />
       <QueryState queries={[notes]} errorTitle="보낸 알림장을 불러오지 못했어요">
-        {selected ? (
+        {sent ? (
           <article className="grid gap-3 rounded-2xl bg-card p-4 shadow-card">
-            {!!selected.photos?.length && <NotePhotos photos={selected.photos} />}
-            {selected.content.items.length ? <dl className="grid gap-3">
-              {selected.content.items.map((item, index) => (
+            {photos.length > 0 && <NotePhotos photos={photos} />}
+            {items.length > 0 && <dl className="grid gap-3">
+              {items.map((item, index) => (
                 <div key={`${item.key}-${index}`}>
                   <dt className="text-footnote font-bold text-ink2">{item.label}</dt>
                   <dd className="whitespace-pre-line text-callout">{noMd(item.value)}</dd>
                 </div>
               ))}
-            </dl> : <p className="text-footnote text-ink2">표시할 내용이 없어요.</p>}
-            {date === todayKST() && <Link to={`${notesPath}/${encodeURIComponent(selected.id)}`}
-              className="inline-flex min-h-11 items-center text-footnote font-bold text-accent-ink">오늘 보낸 내용 관리</Link>}
+            </dl>}
+            {!items.length && !photos.length && <p className="text-footnote text-ink2">반 전체에 같은 내용으로 보낸 항목이 없어요.</p>}
           </article>
-        ) : noteId ? <p className="text-footnote text-ink2">보낸 알림장을 찾지 못했어요.</p> : sent.length ? (
-          <ul className="overflow-hidden rounded-2xl bg-card shadow-card">
-            {sent.map((note) => (
-              <li key={note.id} className="[&+&]:border-t [&+&]:border-sep">
-                <Link to={`${sentPath(date, archiveEnd)}&note=${encodeURIComponent(note.id)}`} className="flex min-h-11 items-center justify-between gap-2 px-4 py-2 text-callout font-semibold">
-                  {name(note.child_id)}
-                  <span className="text-footnote text-accent-ink">내용 보기</span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        ) : <p className="text-footnote text-ink2">이 날짜에 보낸 알림장이 없어요.</p>}
+        ) : <p className="text-footnote text-ink2">이 날짜의 반 전체 발송 내역이 없어요.</p>}
       </QueryState>
     </div>
   );
