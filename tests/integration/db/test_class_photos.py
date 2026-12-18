@@ -30,6 +30,13 @@ VECTORS = np.eye(512)
 DETECT = rules.faces.detect
 
 
+def test_seed_gallery_includes_profile_and_side_for_each_new_sun_child():
+    expected = {seed.demo_id(f"55{n:02d}") for n in range(1, 20)}
+    rows = [(child, source) for child, source, _ in rules.seed_gallery() if child in expected]
+    assert len(rows) == 38
+    assert set(rows) == {(child, source) for child in expected for source in ("profile", "side")}
+
+
 def encoded_photo(kind):
     output = BytesIO()
     with Image.open(BytesIO(PHOTO)) as image:
@@ -376,7 +383,7 @@ def test_0028_class_photo_migration_roundtrip_constraints_and_seed_isolation(db_
         seed_demo(connection, write_media=False)
         original = connection.scalar(text("SELECT count(*) FROM face_gallery"))
         seed_photos(connection, write_media=False)
-        assert original == 42 == connection.scalar(text("SELECT count(*) FROM face_gallery"))
+        assert original == 80 == connection.scalar(text("SELECT count(*) FROM face_gallery"))
         foreign = connection.scalar(text("INSERT INTO organizations(name) VALUES ('[TEST] 다른 원') RETURNING id"))
         for statement, params in (
             ("UPDATE face_gallery SET org_id=:value", {"value": foreign}),

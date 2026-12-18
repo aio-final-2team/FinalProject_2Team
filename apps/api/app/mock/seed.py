@@ -102,10 +102,6 @@ for number, name in enumerate(("가온", "나래", "다온", "라온", "마루",
     CHILDREN.append({"id": demo_id(f"54{number:02d}"), "classroom_id": CLASS_STAR,
                      "display_name": name, "guardian_ids": []})
 
-# 가상 생년월일은 두 저장소와 QA 복제에서 같은 값을 써요.
-for number, child in enumerate(CHILDREN):
-    child["birth_date"] = date(2021 if child["classroom_id"] == CLASS_SUN else 2022, number % 12 + 1, number % 28 + 1)
-
 DEMO_REQUESTS = [
     ("701", "consultation", "아이 친구 관계 상담", "needs_info"),
     ("702", "complaint", "등원 버스가 늦었어요", "awaiting_review"),
@@ -184,6 +180,21 @@ for request_number, child_number, relation, request_type, body, created_at in GU
         "type": request_type, "body": body, "created_at": datetime.fromisoformat(created_at),
     })
 
+
+# 가상 사진 sun/manifest.json의 H5-01~19 순서예요. 세 명은 보호자를 아직 연결하지 않았어요.
+for number, name in enumerate(("도윤", "서아", "준호", "하린", "지훈", "유나", "시우", "리아", "건우", "예린",
+                               "현우", "지유", "태오", "수아", "은호", "채원", "로운", "다인", "준서"), start=1):
+    child_id, guardian_id = demo_id(f"55{number:02d}"), demo_id(f"45{number:02d}")
+    guardians = [] if number in (7, 13, 18) else [guardian_id]
+    CHILDREN.append({"id": child_id, "classroom_id": CLASS_SUN, "display_name": name, "guardian_ids": guardians})
+    if guardians:
+        USERS.append({"id": guardian_id, "role": "parent", "login_id": f"parent-c5-{number:02d}",
+                      "display_name": f"{name} 보호자"})
+        GUARDIAN_RELATIONS[(child_id, guardian_id)] = "father" if number % 3 == 0 else "mother"
+
+# 가상 생년월일은 두 저장소와 QA 복제에서 같은 값을 써요.
+for number, child in enumerate(CHILDREN):
+    child["birth_date"] = date(2021 if child["classroom_id"] == CLASS_SUN else 2022, number % 12 + 1, number % 28 + 1)
 
 DEMO_DOCUMENTS = [
     (MENU, "가상 식단표", "menu", "active", "점심: 카레라이스, 채소와 과일"),
