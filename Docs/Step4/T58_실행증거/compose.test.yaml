@@ -1,0 +1,25 @@
+services:
+  api:
+    cpus: 1.5
+    environment: &endpoint
+      OPENAI_BASE_URL: http://fixture:8080/v1
+      OPENAI_API_KEY: ${TEST_TOKEN:?}
+  worker:
+    cpus: 1.5
+    environment: *endpoint
+  beat:
+    cpus: 0.5
+    environment: *endpoint
+  db:
+    cpus: 1
+  redis:
+    cpus: 0.5
+  fixture:
+    image: ${API_IMAGE}
+    pull_policy: never
+    cpus: 0.5
+    entrypoint: ["python", "-u", "/fixture.py"]
+    volumes:
+      - ./Docs/Step4/T58_실행증거/fixture.py:/fixture.py:ro
+    ports:
+      - "127.0.0.1:25802:8080"
