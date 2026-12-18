@@ -1,6 +1,8 @@
 """교사의 정리·확인·승인을 같은 트랜잭션에서 기록하고, 허용된 사진은 원본으로 줘요."""
 
+from contextlib import contextmanager
 import json
+import time
 import logging
 
 from sqlalchemy import text
@@ -72,7 +74,73 @@ def create(user, classroom_id, taken_on, uploads):
     return [rules.photo_view(p) for p in photos]
 
 
+# 정리하다 실패한 사진은 30분 동안 다른 사진의 차례에서 빼요. 같은 사진이 계속 실패하면 반 순번 맨 앞을 붙잡아
+# 그 원의 다른 사진까지 멈추기 때문이에요. 그 사진 자신의 전달(주기 점검이 5분마다 다시 보냄)에서는 바로 다시 시도해요.
+FAILED_SKIP_SECONDS = 30 * 60
+_failed = {}
+
+
+def _recent_failures(own):
+    now = time.monotonic()
+    for key, at in list(_failed.items()):
+        if now - at > FAILED_SKIP_SECONDS:
+            del _failed[key]
+    return [key for key in _failed if key != str(own)]
+
+
+def _candidates(connection, photo_id):
+    # 끝난 사진도 순번에 넣어요. 대기 중인 사진만 세면 먼저 올린 반이 매번 1번이 돼요.
+    skipped = _recent_failures(photo_id)
+    while True:
+        with connection.begin_nested() as pick:
+            photo = connection.execute(text("""
+                WITH ranked AS (
+                    SELECT id, row_number() OVER (
+                        PARTITION BY classroom_id, taken_on ORDER BY created_at, id
+                    ) AS turn
+                    FROM class_photos
+                    WHERE org_id=(SELECT org_id FROM class_photos WHERE id=:id)
+                )
+                SELECT p.* FROM class_photos p JOIN ranked USING (id)
+                WHERE p.status='processing' AND p.id <> ALL(CAST(:skipped AS uuid[]))
+                ORDER BY ranked.turn, p.created_at, p.id
+                LIMIT 1 FOR UPDATE OF p SKIP LOCKED
+            """), {"id": photo_id, "skipped": skipped}).mappings().one_or_none()
+            # QA 초기화가 검출 도중에도 사진을 지울 수 있게 행 잠금만 먼저 풀어요.
+            pick.rollback()
+        if photo is None:
+            return None
+        # 사진별 잠금은 저장까지 유지해요. 행 잠금을 푼 사이 다른 실행이 끝냈을 수도 있어요.
+        if connection.scalar(text("SELECT pg_try_advisory_xact_lock(hashtextextended(:key,0))"),
+                             {"key": f"photo:{photo['id']}"}):
+            if connection.scalar(text("SELECT 1 FROM class_photos WHERE id=:id AND status='processing'"),
+                                 {"id": photo["id"]}):
+                yield photo
+        skipped.append(str(photo["id"]))  # 실패 목록(문자열)과 섞이면 psycopg가 배열을 못 만들어요
+
+
 def run(photo_id):
+    try:
+        with transaction() as connection:
+            # 선택한 사진의 잠금을 유지한 채 같은 연결에서 각 단계를 실행해요.
+            @contextmanager
+            def step():
+                with connection.begin_nested():
+                    yield connection
+
+            for photo in _candidates(connection, photo_id):
+                selected = photo["id"]
+                _run(selected, step)
+                # 동의 검사로 보류한 사진은 그대로 두고 같은 원의 다음 차례를 찾아요.
+                if str(selected) in _failed or not connection.scalar(text(
+                    "SELECT 1 FROM class_photos WHERE id=:id AND status='processing'"
+                ), {"id": selected}):
+                    return
+    except Exception as error:
+        logging.getLogger(__name__).error("사진 선택 실패 photo_id=%s error_type=%s", photo_id, type(error).__name__)
+
+
+def _run(photo_id, transaction):
     try:
         with transaction() as connection:
             photo = connection.execute(text("SELECT * FROM class_photos WHERE id=:id"),
@@ -102,6 +170,7 @@ def run(photo_id):
                                {"score": score, "status": "blurry" if score < BLUR_THRESHOLD else "ready", "id": photo_id})
     except Exception as error:
         # processing을 유지해 주기 점검이 다시 전달할 수 있어요. 실패한 정리는 공개하지 않아요.
+        _failed[str(photo_id)] = time.monotonic()
         logging.getLogger(__name__).error("사진 정리 실패 photo_id=%s error_type=%s", photo_id, type(error).__name__)
 
 
