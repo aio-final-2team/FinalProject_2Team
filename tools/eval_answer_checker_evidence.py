@@ -17,7 +17,7 @@ from app.api.labels import parent_label  # noqa: E402
 MAX_CALLS = 50
 REPEATS = 4
 OUT = ROOT / "data/evaluation/answer_checker/2026-11-30_evidence_types.json"
-ORIGINAL_ENV = Path("/Users/son/Downloads/최종프로젝트_유치온/FinalProject_2Team/.env")
+ORIGINAL_ENV = ROOT / ".env"
 
 
 def load_original_env():

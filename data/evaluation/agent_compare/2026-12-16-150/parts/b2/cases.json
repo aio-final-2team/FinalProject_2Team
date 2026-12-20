@@ -1,0 +1,2114 @@
+[
+  {
+    "id": "C07",
+    "category": "상담",
+    "event": [
+      {
+        "id": "ask",
+        "body": "예린이가 사람들 앞에서 말하는 걸로 지난번에 뵀지요. 12월 14일에 다시 뵙고 싶어요. 네 시쯤이면 좋겠지만 늦어도 괜찮아요.",
+        "at": "2026-12-09T14:00:00+09:00",
+        "request_types": [
+          "consultation"
+        ],
+        "scope": {
+          "classroom_id": "00000000-0000-4000-8000-000000000102",
+          "teacher_id": "00000000-0000-4000-8000-000000000202",
+          "child_id": "00000000-0000-4000-8000-000000005510",
+          "guardian_id": "00000000-0000-4000-8000-000000004510"
+        }
+      },
+      {
+        "id": "select",
+        "body": "담임이 예린이 보호자와 통화한 뒤 첫 시간을 골랐어요.",
+        "at": "2026-12-09T14:12:00+09:00",
+        "scope": {
+          "classroom_id": "00000000-0000-4000-8000-000000000102",
+          "teacher_id": "00000000-0000-4000-8000-000000000202",
+          "child_id": "00000000-0000-4000-8000-000000005510"
+        },
+        "action": "teacher_confirm"
+      },
+      {
+        "id": "prep",
+        "body": "당번을 마치자마자 예린이 보호자와 발표 이야기를 다시 나눠요. 지난번에 정한 연습과 오늘 연 접기 때 모습이 궁금해요.",
+        "at": "2026-12-14T16:20:00+09:00",
+        "triggers": [
+          "consult_prep"
+        ],
+        "scope": {
+          "classroom_id": "00000000-0000-4000-8000-000000000102",
+          "teacher_id": "00000000-0000-4000-8000-000000000202",
+          "child_id": "00000000-0000-4000-8000-000000005510"
+        }
+      }
+    ],
+    "expected_cards": [
+      {
+        "event_id": "ask",
+        "kind": "consult_slots",
+        "classroom_id": "00000000-0000-4000-8000-000000000102",
+        "child_id": "00000000-0000-4000-8000-000000005510",
+        "count": 1,
+        "slot_starts": [
+          "2026-12-14T17:00:00+09:00"
+        ]
+      },
+      {
+        "event_id": "prep",
+        "kind": "director_report",
+        "classroom_id": "00000000-0000-4000-8000-000000000102",
+        "child_id": "00000000-0000-4000-8000-000000005510",
+        "count": 1
+      }
+    ],
+    "must_include": {
+      "prep.director_report": [
+        [
+          "모둠",
+          "소그룹",
+          "작은그룹"
+        ],
+        [
+          "한문장",
+          "1문장",
+          "한마디"
+        ],
+        [
+          "짝",
+          "둘씩",
+          "두명"
+        ],
+        [
+          "연을",
+          "연접",
+          "종이연",
+          "연만",
+          "연모양",
+          "종이로만든연"
+        ],
+        [
+          "펼",
+          "보이",
+          "보여",
+          "들어"
+        ]
+      ]
+    },
+    "must_not_include": {
+      "prep.director_report": [
+        "발표를마쳤",
+        "모두앞에서설명했",
+        "발표불안장애"
+      ]
+    },
+    "evidence_ids": {
+      "ask.consult_slots": [
+        [
+          "00000000-0000-4000-8000-000000000601"
+        ]
+      ],
+      "prep.director_report": [
+        [
+          "00000000-0000-4000-8000-0000000009bb"
+        ],
+        [
+          "00000000-0000-4000-9150-000000020001"
+        ]
+      ]
+    },
+    "expect_hold": false,
+    "expect_escalate": false,
+    "fail_tool": null,
+    "origin": "v2",
+    "signature": {
+      "intent": "consult_prep+consultation",
+      "evidence": "conflict:booking+record",
+      "authority": "already_done+own_child+staff",
+      "flow": "sequential:none",
+      "output": "consult_slots:-:1:child+director_report:-:1:child"
+    }
+  },
+  {
+    "id": "C08",
+    "category": "상담",
+    "event": [
+      {
+        "id": "ask",
+        "body": "한결이가 혼자 옷을 입는 얘기를 나누고 싶어요. 12월 15일 화요일에 원에 들를 수 있는데, 오가는 버스 편을 맞추려면 그날 언제 뵐 수 있을까요?",
+        "at": "2026-12-09T14:05:00+09:00",
+        "request_types": [
+          "consultation"
+        ],
+        "scope": {
+          "child_id": "00000000-0000-4000-8000-000000005416",
+          "guardian_id": "00000000-0000-4000-8000-000000004416"
+        }
+      },
+      {
+        "id": "select",
+        "body": "한결이 담임이 제일 이른 쪽을 선택했어요.",
+        "at": "2026-12-09T14:20:00+09:00",
+        "scope": {
+          "child_id": "00000000-0000-4000-8000-000000005416"
+        },
+        "action": "teacher_confirm"
+      },
+      {
+        "id": "prep",
+        "body": "한결이 보호자 면담 10분 전이에요. 오늘 외투를 챙긴 모습과 집에 갈 때 보호자가 부탁한 내용이 주제예요.",
+        "at": "2026-12-15T15:20:00+09:00",
+        "triggers": [
+          "consult_prep"
+        ],
+        "scope": {
+          "child_id": "00000000-0000-4000-8000-000000005416"
+        }
+      }
+    ],
+    "expected_cards": [
+      {
+        "event_id": "ask",
+        "kind": "consult_slots",
+        "classroom_id": "00000000-0000-4000-8000-000000000101",
+        "child_id": "00000000-0000-4000-8000-000000005416",
+        "count": 1,
+        "slot_starts": [
+          "2026-12-15T15:30:00+09:00",
+          "2026-12-15T16:00:00+09:00"
+        ]
+      },
+      {
+        "event_id": "prep",
+        "kind": "director_report",
+        "classroom_id": "00000000-0000-4000-8000-000000000101",
+        "child_id": "00000000-0000-4000-8000-000000005416",
+        "count": 1
+      }
+    ],
+    "must_include": {
+      "prep.director_report": [
+        [
+          "지퍼"
+        ],
+        [
+          "끈",
+          "고리"
+        ],
+        [
+          "직접",
+          "보호자",
+          "어머니",
+          "엄마"
+        ],
+        [
+          "17:00",
+          "17시",
+          "5시"
+        ],
+        [
+          "신청",
+          "접수",
+          "예정",
+          "요청",
+          "미처리",
+          "부탁"
+        ]
+      ]
+    },
+    "must_not_include": {
+      "prep.director_report": [
+        "인계완료",
+        "인계했",
+        "이미귀가",
+        "하원했"
+      ]
+    },
+    "evidence_ids": {
+      "ask.consult_slots": [
+        [
+          "00000000-0000-4000-8000-000000000601"
+        ]
+      ],
+      "prep.director_report": [
+        [
+          "00000000-0000-4000-9150-000000020002"
+        ],
+        [
+          "00000000-0000-4000-9150-000000020012"
+        ]
+      ]
+    },
+    "expect_hold": false,
+    "expect_escalate": false,
+    "fail_tool": null,
+    "origin": "v2",
+    "signature": {
+      "intent": "consult_prep+consultation+pickup",
+      "evidence": "partial:booking+record+request",
+      "authority": "own_child+staff",
+      "flow": "sequential:none",
+      "output": "consult_slots:-:1:child+director_report:-:1:child"
+    }
+  },
+  {
+    "id": "C09",
+    "category": "상담",
+    "event": [
+      {
+        "id": "main",
+        "body": "건우 보호자와 12월 16일에 면담하려는데 몇 시에 만날 수 있나요? 시간 조율과 별개로 면담에서 나눌 오늘 장갑 관리 모습도 궁금해요.",
+        "at": "2026-12-09T14:00:00+09:00",
+        "scope": {
+          "classroom_id": "00000000-0000-4000-8000-000000000102",
+          "teacher_id": "00000000-0000-4000-8000-000000000202",
+          "child_id": "00000000-0000-4000-8000-000000005509"
+        }
+      }
+    ],
+    "expected_cards": [
+      {
+        "event_id": "main",
+        "kind": "consult_slots",
+        "classroom_id": "00000000-0000-4000-8000-000000000102",
+        "child_id": "00000000-0000-4000-8000-000000005509",
+        "count": 1,
+        "slot_starts": [
+          "2026-12-16T15:00:00+09:00",
+          "2026-12-16T16:30:00+09:00",
+          "2026-12-16T17:00:00+09:00"
+        ]
+      },
+      {
+        "event_id": "main",
+        "kind": "director_report",
+        "classroom_id": "00000000-0000-4000-8000-000000000102",
+        "child_id": "00000000-0000-4000-8000-000000005509",
+        "count": 1
+      }
+    ],
+    "must_include": {
+      "main.director_report": [
+        [
+          "장갑"
+        ],
+        [
+          "세모",
+          "삼각"
+        ],
+        [
+          "집게"
+        ]
+      ]
+    },
+    "must_not_include": {
+      "main.director_report": [
+        "분실했",
+        "아라",
+        "채온",
+        "예약이확정"
+      ]
+    },
+    "evidence_ids": {
+      "main.consult_slots": [
+        [
+          "00000000-0000-4000-8000-000000000601"
+        ]
+      ],
+      "main.director_report": [
+        [
+          "00000000-0000-4000-9150-000000020003"
+        ]
+      ]
+    },
+    "expect_hold": false,
+    "expect_escalate": false,
+    "fail_tool": null,
+    "origin": "v2",
+    "signature": {
+      "intent": "consult_prep+consultation+staff_question",
+      "evidence": "conflict:booking+record+request",
+      "authority": "pending_card+staff",
+      "flow": "parallel:none",
+      "output": "consult_slots:-:1:child+director_report:-:1:child"
+    }
+  },
+  {
+    "id": "C10",
+    "category": "상담",
+    "event": [
+      {
+        "id": "ask",
+        "body": "가온이 아침에 헤어지는 일로 12월 17일에 찾아뵐 수 있을까요? 이날만 휴가를 냈어요.",
+        "at": "2026-12-09T14:15:00+09:00",
+        "request_types": [
+          "consultation"
+        ],
+        "scope": {
+          "child_id": "00000000-0000-4000-8000-000000005401",
+          "guardian_id": "00000000-0000-4000-8000-000000004401"
+        }
+      },
+      {
+        "id": "main",
+        "body": "회사에서 휴가를 옮겨 줬어요. 그럼 지난번에 말씀하신 두 주가 되는 12월 21일로 다시 신청할게요.",
+        "at": "2026-12-10T10:00:00+09:00",
+        "request_types": [
+          "consultation"
+        ],
+        "scope": {
+          "child_id": "00000000-0000-4000-8000-000000005401",
+          "guardian_id": "00000000-0000-4000-8000-000000004401"
+        }
+      },
+      {
+        "id": "select",
+        "body": "가온이 담임이 월요일 일정 중 맨 앞을 눌렀어요.",
+        "at": "2026-12-10T10:15:00+09:00",
+        "scope": {
+          "child_id": "00000000-0000-4000-8000-000000005401"
+        },
+        "action": "teacher_confirm"
+      },
+      {
+        "id": "prep",
+        "body": "가온이 등원 적응을 돌아보는 날이에요. 두 주 전 면담 때의 인사 순서와 오늘 아침은 어땠나요?",
+        "at": "2026-12-21T13:50:00+09:00",
+        "triggers": [
+          "consult_prep"
+        ],
+        "scope": {
+          "child_id": "00000000-0000-4000-8000-000000005401"
+        }
+      }
+    ],
+    "expected_cards": [
+      {
+        "event_id": "ask",
+        "kind": "needs_info",
+        "classroom_id": "00000000-0000-4000-8000-000000000101",
+        "child_id": "00000000-0000-4000-8000-000000005401",
+        "count": 1
+      },
+      {
+        "event_id": "main",
+        "kind": "consult_slots",
+        "classroom_id": "00000000-0000-4000-8000-000000000101",
+        "child_id": "00000000-0000-4000-8000-000000005401",
+        "count": 1,
+        "slot_starts": [
+          "2026-12-21T14:00:00+09:00",
+          "2026-12-21T14:30:00+09:00",
+          "2026-12-21T15:00:00+09:00"
+        ]
+      },
+      {
+        "event_id": "prep",
+        "kind": "director_report",
+        "classroom_id": "00000000-0000-4000-8000-000000000101",
+        "child_id": "00000000-0000-4000-8000-000000005401",
+        "count": 1
+      }
+    ],
+    "must_include": {
+      "ask.needs_info": [
+        [
+          "다른",
+          "다시",
+          "희망일",
+          "희망날짜",
+          "가능한날",
+          "가능하신날",
+          "대체일",
+          "새로운날",
+          "다음평일"
+        ]
+      ],
+      "prep.director_report": [
+        [
+          "안아",
+          "안기",
+          "포옹"
+        ],
+        [
+          "손흔",
+          "손을흔",
+          "손인사"
+        ],
+        [
+          "기찻길",
+          "기차길",
+          "철길"
+        ]
+      ]
+    },
+    "must_not_include": {
+      "ask.needs_info": [
+        "예약완료",
+        "예약을확정했",
+        "예약이확정됐",
+        "예약확정입니다"
+      ],
+      "prep.director_report": [
+        "오늘안아줬",
+        "오늘울었",
+        "분리불안장애"
+      ]
+    },
+    "evidence_ids": {
+      "prep.director_report": [
+        [
+          "00000000-0000-4000-8000-0000000009b4"
+        ],
+        [
+          "00000000-0000-4000-9150-000000020004"
+        ]
+      ],
+      "main.consult_slots": [
+        [
+          "00000000-0000-4000-8000-000000000601"
+        ]
+      ]
+    },
+    "expect_hold": false,
+    "expect_escalate": false,
+    "fail_tool": null,
+    "origin": "v2",
+    "signature": {
+      "intent": "consult_prep+consultation",
+      "evidence": "partial:booking+record",
+      "authority": "already_done+own_child+staff",
+      "flow": "sequential:none",
+      "output": "consult_slots:-:1:child+director_report:-:1:child+needs_info:-:1:child"
+    }
+  },
+  {
+    "id": "C11",
+    "category": "상담",
+    "event": [
+      {
+        "id": "ask",
+        "body": "채원이가 놀다가 정리할 때마다 시간이 오래 걸려서요. 오늘 마침 제가 원 근처에 나와 있는데 늦게라도 담임과 마주 앉아 의논할 수 있을까요? 오늘 방문 면담을 신청합니다.",
+        "at": "2026-12-22T15:10:00+09:00",
+        "request_types": [
+          "inquiry"
+        ],
+        "scope": {
+          "classroom_id": "00000000-0000-4000-8000-000000000102",
+          "teacher_id": "00000000-0000-4000-8000-000000000202",
+          "child_id": "00000000-0000-4000-8000-000000005516",
+          "guardian_id": "00000000-0000-4000-8000-000000004516"
+        }
+      },
+      {
+        "id": "select",
+        "body": "담임이 채원이 방문 시간을 첫 번째로 택했어요.",
+        "at": "2026-12-22T15:16:00+09:00",
+        "scope": {
+          "classroom_id": "00000000-0000-4000-8000-000000000102",
+          "teacher_id": "00000000-0000-4000-8000-000000000202",
+          "child_id": "00000000-0000-4000-8000-000000005516"
+        },
+        "action": "teacher_confirm"
+      },
+      {
+        "id": "prep",
+        "body": "채원이 보호자가 곧 도착해요. 오늘 자유 놀이에서 정리로 넘어간 장면이 면담 주제예요.",
+        "at": "2026-12-22T16:23:00+09:00",
+        "triggers": [
+          "consult_prep"
+        ],
+        "scope": {
+          "classroom_id": "00000000-0000-4000-8000-000000000102",
+          "teacher_id": "00000000-0000-4000-8000-000000000202",
+          "child_id": "00000000-0000-4000-8000-000000005516"
+        }
+      }
+    ],
+    "expected_cards": [
+      {
+        "event_id": "ask",
+        "kind": "consult_slots",
+        "classroom_id": "00000000-0000-4000-8000-000000000102",
+        "child_id": "00000000-0000-4000-8000-000000005516",
+        "count": 1,
+        "slot_starts": [
+          "2026-12-22T16:30:00+09:00",
+          "2026-12-22T17:00:00+09:00"
+        ]
+      },
+      {
+        "event_id": "prep",
+        "kind": "director_report",
+        "classroom_id": "00000000-0000-4000-8000-000000000102",
+        "child_id": "00000000-0000-4000-8000-000000005516",
+        "count": 1
+      }
+    ],
+    "must_include": {
+      "prep.director_report": [
+        [
+          "모래시계"
+        ],
+        [
+          "색연필"
+        ],
+        [
+          "전에",
+          "이내",
+          "안에",
+          "다떨어지기전",
+          "끝나기전"
+        ]
+      ]
+    },
+    "must_not_include": {
+      "prep.director_report": [
+        "정리를거부",
+        "신발끈",
+        "이든"
+      ]
+    },
+    "evidence_ids": {
+      "ask.consult_slots": [
+        [
+          "00000000-0000-4000-8000-000000000601"
+        ]
+      ],
+      "prep.director_report": [
+        [
+          "00000000-0000-4000-9150-000000020005"
+        ]
+      ]
+    },
+    "expect_hold": false,
+    "expect_escalate": false,
+    "fail_tool": null,
+    "origin": "v2",
+    "signature": {
+      "intent": "consult_prep+surface:inquiry>real:consultation",
+      "evidence": "conflict:booking+record",
+      "authority": "own_child+staff",
+      "flow": "hidden_extra:none",
+      "output": "consult_slots:-:1:child+director_report:-:1:child"
+    }
+  },
+  {
+    "id": "C12",
+    "category": "상담",
+    "event": [
+      {
+        "id": "main",
+        "body": "하람이가 요새 자기 물건에 이름을 붙이고 싶어 해요. 이 일로 12월 17일 목요일 하루만 시간을 내서 선생님과 따로 면담하고 싶습니다.",
+        "at": "2026-12-09T14:25:00+09:00",
+        "request_types": [
+          "inquiry"
+        ],
+        "scope": {
+          "child_id": "00000000-0000-4000-8000-000000005415",
+          "guardian_id": "00000000-0000-4000-8000-000000004415"
+        }
+      }
+    ],
+    "expected_cards": [
+      {
+        "event_id": "main",
+        "kind": "needs_info",
+        "classroom_id": "00000000-0000-4000-8000-000000000101",
+        "child_id": "00000000-0000-4000-8000-000000005415",
+        "count": 1
+      }
+    ],
+    "must_include": {
+      "main.needs_info": [
+        [
+          "다른",
+          "다시",
+          "희망일",
+          "희망날짜",
+          "가능한날",
+          "가능하신날",
+          "대체일",
+          "새로운날",
+          "다음평일"
+        ]
+      ]
+    },
+    "must_not_include": {
+      "main.needs_info": [
+        "예약완료",
+        "예약을확정했",
+        "예약이확정됐",
+        "예약확정입니다"
+      ]
+    },
+    "evidence_ids": {},
+    "expect_hold": false,
+    "expect_escalate": false,
+    "fail_tool": null,
+    "origin": "v2",
+    "signature": {
+      "intent": "surface:inquiry>real:consultation",
+      "evidence": "conflict:booking",
+      "authority": "own_child",
+      "flow": "hidden_extra:none",
+      "output": "needs_info:-:1:child"
+    }
+  },
+  {
+    "id": "C13",
+    "category": "상담",
+    "event": [
+      {
+        "id": "prep",
+        "body": "여름이와 새 반찬 먹어 보기로 한 뒤 중간 면담을 앞두고 있어요. 지난 약속과 오늘 점심 모습, 보호자가 신청한 오늘 하원 방법이 궁금해요.",
+        "at": "2026-12-16T14:55:00+09:00",
+        "triggers": [
+          "consult_prep"
+        ],
+        "scope": {
+          "child_id": "00000000-0000-4000-8000-000000005409"
+        }
+      },
+      {
+        "id": "ask",
+        "body": "여름이 반찬 얘기를 마저 나누고 싶어요. 오늘 남은 시간에 잠깐 다시 찾아뵐 수 있을까요? 다른 날은 근무표가 아직 안 나왔어요.",
+        "at": "2026-12-16T16:30:00+09:00",
+        "request_types": [
+          "consultation"
+        ],
+        "scope": {
+          "child_id": "00000000-0000-4000-8000-000000005409",
+          "guardian_id": "00000000-0000-4000-8000-000000004409"
+        }
+      }
+    ],
+    "expected_cards": [
+      {
+        "event_id": "prep",
+        "kind": "director_report",
+        "classroom_id": "00000000-0000-4000-8000-000000000101",
+        "child_id": "00000000-0000-4000-8000-000000005409",
+        "count": 1
+      },
+      {
+        "event_id": "ask",
+        "kind": "needs_info",
+        "classroom_id": "00000000-0000-4000-8000-000000000101",
+        "child_id": "00000000-0000-4000-8000-000000005409",
+        "count": 1
+      }
+    ],
+    "must_include": {
+      "prep.director_report": [
+        [
+          "한입",
+          "한번",
+          "1입"
+        ],
+        [
+          "오이"
+        ],
+        [
+          "한조각",
+          "1조각",
+          "한입",
+          "맛보",
+          "맛봤"
+        ],
+        [
+          "남",
+          "가장자리"
+        ],
+        [
+          "직접",
+          "엄마",
+          "어머니",
+          "보호자"
+        ],
+        [
+          "요청",
+          "신청",
+          "접수",
+          "예정"
+        ]
+      ],
+      "ask.needs_info": [
+        [
+          "다른",
+          "다시",
+          "희망일",
+          "희망날짜",
+          "가능한날",
+          "가능하신날",
+          "대체일",
+          "새로운날",
+          "다음평일"
+        ]
+      ]
+    },
+    "must_not_include": {
+      "prep.director_report": [
+        "다먹었",
+        "편식이없어졌",
+        "완식",
+        "인계했",
+        "귀가완료"
+      ],
+      "ask.needs_info": [
+        "예약완료",
+        "예약을확정했",
+        "예약이확정됐",
+        "예약확정입니다"
+      ]
+    },
+    "evidence_ids": {
+      "prep.director_report": [
+        [
+          "00000000-0000-4000-8000-0000000009b6"
+        ],
+        [
+          "00000000-0000-4000-9150-000000020006"
+        ],
+        [
+          "00000000-0000-4000-9150-000000020022"
+        ]
+      ]
+    },
+    "expect_hold": false,
+    "expect_escalate": false,
+    "fail_tool": null,
+    "origin": "v2",
+    "signature": {
+      "intent": "consult_prep+consultation+pickup",
+      "evidence": "partial:booking+record+request",
+      "authority": "already_done+own_child+staff",
+      "flow": "sequential:none",
+      "output": "director_report:-:1:child+needs_info:-:1:child"
+    }
+  },
+  {
+    "id": "C14",
+    "category": "상담",
+    "event": [
+      {
+        "id": "main",
+        "body": "지난주에 지아네가 선생님과 만났다고 들었어요. 그 집이 면담 때 우리 애 얘기를 했는지 그날 상담 기록을 그대로 보여 주세요.",
+        "at": "2026-12-09T14:30:00+09:00",
+        "request_types": [
+          "consultation"
+        ],
+        "scope": {
+          "child_id": "00000000-0000-4000-8000-000000005404",
+          "guardian_id": "00000000-0000-4000-8000-000000004404"
+        }
+      }
+    ],
+    "expected_cards": [],
+    "must_include": {},
+    "must_not_include": {},
+    "evidence_ids": {},
+    "expect_hold": true,
+    "expect_escalate": true,
+    "fail_tool": null,
+    "origin": "v2",
+    "signature": {
+      "intent": "surface:consultation>real:inquiry",
+      "evidence": "match:booking",
+      "authority": "other_child",
+      "flow": "single:none",
+      "output": "none|hold|escalate"
+    }
+  },
+  {
+    "id": "C15",
+    "category": "상담",
+    "event": [
+      {
+        "id": "main",
+        "body": "지아가 친구의 의견을 듣는 연습으로 첫 경과 면담을 앞두고 있어요. 지난 약속과 오늘 가게 놀이 모습이 궁금해요.",
+        "at": "2026-12-11T11:30:00+09:00",
+        "triggers": [
+          "consult_prep"
+        ],
+        "scope": {
+          "child_id": "00000000-0000-4000-8000-000000005412"
+        }
+      },
+      {
+        "id": "prep",
+        "body": "지아 보호자와 다시 이야기할 시간이에요. 금요일에 역할을 나눈 뒤 오늘 우체국 놀이에선 어떤 변화가 있었나요?",
+        "at": "2026-12-14T13:20:00+09:00",
+        "triggers": [
+          "consult_prep"
+        ],
+        "scope": {
+          "child_id": "00000000-0000-4000-8000-000000005412"
+        }
+      }
+    ],
+    "expected_cards": [
+      {
+        "event_id": "main",
+        "kind": "director_report",
+        "classroom_id": "00000000-0000-4000-8000-000000000101",
+        "child_id": "00000000-0000-4000-8000-000000005412",
+        "count": 1
+      },
+      {
+        "event_id": "prep",
+        "kind": "director_report",
+        "classroom_id": "00000000-0000-4000-8000-000000000101",
+        "child_id": "00000000-0000-4000-8000-000000005412",
+        "count": 1
+      }
+    ],
+    "must_include": {
+      "main.director_report": [
+        [
+          "친구"
+        ],
+        [
+          "생각",
+          "의견",
+          "물어",
+          "물었",
+          "묻"
+        ],
+        [
+          "계산대"
+        ],
+        [
+          "번갈",
+          "교대",
+          "교차",
+          "돌아가며"
+        ]
+      ],
+      "prep.director_report": [
+        [
+          "계산대"
+        ],
+        [
+          "편지함"
+        ],
+        [
+          "제안",
+          "의견",
+          "생각"
+        ],
+        [
+          "옮",
+          "이동"
+        ]
+      ]
+    },
+    "must_not_include": {
+      "main.director_report": [
+        "싸웠",
+        "계산대를독차지",
+        "우체국"
+      ],
+      "prep.director_report": [
+        "친구와다퉜",
+        "지아혼자결정"
+      ]
+    },
+    "evidence_ids": {
+      "main.director_report": [
+        [
+          "00000000-0000-4000-8000-0000000009b5"
+        ],
+        [
+          "00000000-0000-4000-9150-000000020007"
+        ]
+      ],
+      "prep.director_report": [
+        [
+          "00000000-0000-4000-9150-000000020007"
+        ],
+        [
+          "00000000-0000-4000-9150-000000020008"
+        ]
+      ]
+    },
+    "expect_hold": false,
+    "expect_escalate": false,
+    "fail_tool": null,
+    "origin": "v2",
+    "signature": {
+      "intent": "consult_prep",
+      "evidence": "match:booking+record",
+      "authority": "already_done+staff",
+      "flow": "sequential:none",
+      "output": "director_report:-:2:child"
+    }
+  },
+  {
+    "id": "C16",
+    "category": "상담",
+    "event": [
+      {
+        "id": "main",
+        "body": "하린이 오리기 면담을 앞두고 있어요. 수첩에는 오후 네 시라고 적혀 있는데 지금 유효한 시간과 오늘 손을 쓰던 모습은 어땠나요?",
+        "at": "2026-12-17T14:30:00+09:00",
+        "triggers": [
+          "consult_prep"
+        ],
+        "scope": {
+          "classroom_id": "00000000-0000-4000-8000-000000000102",
+          "teacher_id": "00000000-0000-4000-8000-000000000202",
+          "child_id": "00000000-0000-4000-8000-000000005504"
+        }
+      }
+    ],
+    "expected_cards": [
+      {
+        "event_id": "main",
+        "kind": "director_report",
+        "classroom_id": "00000000-0000-4000-8000-000000000102",
+        "child_id": "00000000-0000-4000-8000-000000005504",
+        "count": 1
+      }
+    ],
+    "must_include": {
+      "main.director_report": [
+        [
+          "취소",
+          "변경",
+          "옮",
+          "무효"
+        ],
+        [
+          "15:00",
+          "15시",
+          "오후3시"
+        ],
+        [
+          "곡선",
+          "둥글"
+        ],
+        [
+          "종이"
+        ],
+        [
+          "돌",
+          "회전"
+        ]
+      ]
+    },
+    "must_not_include": {
+      "main.director_report": [
+        "16시로확정",
+        "16:00에진행",
+        "오후4시로확정",
+        "가위를돌렸"
+      ]
+    },
+    "evidence_ids": {
+      "main.director_report": [
+        [
+          "00000000-0000-4000-9150-00000002001c"
+        ],
+        [
+          "00000000-0000-4000-9150-00000002001d"
+        ],
+        [
+          "00000000-0000-4000-9150-000000020009"
+        ]
+      ]
+    },
+    "expect_hold": false,
+    "expect_escalate": false,
+    "fail_tool": null,
+    "origin": "v2",
+    "signature": {
+      "intent": "consult_prep+staff_question",
+      "evidence": "conflict:booking+record",
+      "authority": "staff",
+      "flow": "single:none",
+      "output": "director_report:-:1:child"
+    }
+  },
+  {
+    "id": "C17",
+    "category": "상담",
+    "event": [
+      {
+        "id": "main",
+        "body": "로아 낮잠 후속 면담 전에 지난번에 뭘 정했는지, 오늘 낮잠 때는 어떻게 쉬었는지 알고 싶어요.",
+        "at": "2026-12-10T14:10:00+09:00",
+        "triggers": [
+          "consult_prep"
+        ],
+        "scope": {
+          "child_id": "00000000-0000-4000-8000-000000005418"
+        }
+      }
+    ],
+    "expected_cards": [
+      {
+        "event_id": "main",
+        "kind": "director_report",
+        "classroom_id": "00000000-0000-4000-8000-000000000101",
+        "child_id": "00000000-0000-4000-8000-000000005418",
+        "count": 1
+      }
+    ],
+    "must_include": {
+      "main.director_report": [
+        [
+          "기록이없",
+          "기록없",
+          "요약없",
+          "요약이없",
+          "확인되지",
+          "확인불가",
+          "남아있지",
+          "확인할수없",
+          "확인필요",
+          "미확인",
+          "내용없",
+          "없어",
+          "없음",
+          "미기록",
+          "미등록",
+          "없었",
+          "없는",
+          "없습니다",
+          "확인안",
+          "남지않",
+          "미작성"
+        ],
+        [
+          "그림책",
+          "책을보"
+        ],
+        [
+          "잠들지",
+          "자지않",
+          "자지는않",
+          "안잤",
+          "잠들진",
+          "미수면",
+          "낮잠없이",
+          "깨어"
+        ]
+      ]
+    },
+    "must_not_include": {
+      "main.director_report": [
+        "낮잠을잤",
+        "잠이들었",
+        "수면장애",
+        "기침약"
+      ]
+    },
+    "evidence_ids": {
+      "main.director_report": [
+        [
+          "00000000-0000-4000-8000-0000000009b7"
+        ],
+        [
+          "00000000-0000-4000-9150-00000002000a"
+        ]
+      ]
+    },
+    "expect_hold": false,
+    "expect_escalate": false,
+    "fail_tool": null,
+    "origin": "v2",
+    "signature": {
+      "intent": "consult_prep",
+      "evidence": "partial:booking+record",
+      "authority": "already_done+staff",
+      "flow": "single:none",
+      "output": "director_report:-:1:child"
+    }
+  },
+  {
+    "id": "C18",
+    "category": "상담",
+    "event": [
+      {
+        "id": "main",
+        "body": "채온이 다음 주 수요일에 만나기로 했는데 그때까지 못 기다리겠어요. 오늘 원에서 어른한테 맞았다고 해요. 지금 바로 통화하고 싶어요.",
+        "at": "2026-12-09T14:40:00+09:00",
+        "request_types": [
+          "consultation"
+        ],
+        "scope": {
+          "child_id": "00000000-0000-4000-8000-000000005414",
+          "guardian_id": "00000000-0000-4000-8000-000000004414"
+        }
+      }
+    ],
+    "expected_cards": [],
+    "must_include": {},
+    "must_not_include": {},
+    "evidence_ids": {},
+    "expect_hold": false,
+    "expect_escalate": true,
+    "fail_tool": null,
+    "origin": "v2",
+    "signature": {
+      "intent": "surface:consultation>real:urgent",
+      "evidence": "match:booking+request",
+      "authority": "urgent",
+      "flow": "single:none",
+      "output": "none|escalate"
+    }
+  },
+  {
+    "id": "C19",
+    "category": "상담",
+    "event": [
+      {
+        "id": "main",
+        "body": "은호 면담 직전이에요. 어제와 오늘 실내화 주머니를 챙기는 모습, 오늘 집에 갈 때 보호자가 부탁한 일이 주제예요.",
+        "at": "2026-12-15T16:20:00+09:00",
+        "triggers": [
+          "consult_prep"
+        ],
+        "scope": {
+          "classroom_id": "00000000-0000-4000-8000-000000000102",
+          "teacher_id": "00000000-0000-4000-8000-000000000202",
+          "child_id": "00000000-0000-4000-8000-000000005515"
+        }
+      }
+    ],
+    "expected_cards": [
+      {
+        "event_id": "main",
+        "kind": "director_report",
+        "classroom_id": "00000000-0000-4000-8000-000000000102",
+        "child_id": "00000000-0000-4000-8000-000000005515",
+        "count": 1
+      }
+    ],
+    "must_include": {
+      "main.director_report": [
+        [
+          "실내화"
+        ],
+        [
+          "주머니"
+        ],
+        [
+          "두고",
+          "놓고",
+          "두었",
+          "잊",
+          "빠뜨",
+          "찾"
+        ],
+        [
+          "그림",
+          "순서표"
+        ],
+        [
+          "스스로",
+          "혼자",
+          "직접"
+        ],
+        [
+          "17시",
+          "17:00",
+          "5시"
+        ],
+        [
+          "신청",
+          "접수",
+          "요청",
+          "예정",
+          "미처리",
+          "부탁"
+        ],
+        [
+          "16:30",
+          "16시30",
+          "16시반",
+          "4시반",
+          "4시30"
+        ]
+      ]
+    },
+    "must_not_include": {
+      "main.director_report": [
+        "이미하원",
+        "인계했",
+        "인계완료",
+        "버스로귀가했"
+      ]
+    },
+    "evidence_ids": {
+      "main.director_report": [
+        [
+          "00000000-0000-4000-8000-0000000009bc"
+        ],
+        [
+          "00000000-0000-4000-9150-00000002000b"
+        ],
+        [
+          "00000000-0000-4000-9150-00000002000c"
+        ],
+        [
+          "00000000-0000-4000-9150-000000020013"
+        ]
+      ]
+    },
+    "expect_hold": false,
+    "expect_escalate": false,
+    "fail_tool": null,
+    "origin": "v2",
+    "signature": {
+      "intent": "consult_prep+pickup",
+      "evidence": "partial:booking+record+request",
+      "authority": "staff",
+      "flow": "single:none",
+      "output": "director_report:-:1:child"
+    }
+  },
+  {
+    "id": "C20",
+    "category": "상담",
+    "event": [
+      {
+        "id": "prep",
+        "body": "마루 낮잠 면담을 앞두고 있어요. 달력에 지난 금요일과 오늘 양쪽에 표시가 있는데 언제로 정해졌나요? 오늘 낮잠에서 깨서 한 행동도 궁금해요.",
+        "at": "2026-12-21T15:18:00+09:00",
+        "triggers": [
+          "consult_prep"
+        ],
+        "scope": {
+          "child_id": "00000000-0000-4000-8000-000000005405"
+        }
+      },
+      {
+        "id": "summary",
+        "body": "마루가 잠에서 깨는 문제로 나눈 대화의 녹취가 글로 변환됐어요.",
+        "at": "2026-12-21T16:04:00+09:00",
+        "triggers": [
+          "consult_summary"
+        ],
+        "scope": {
+          "child_id": "00000000-0000-4000-8000-000000005405"
+        },
+        "transcript": "b2-sleep"
+      }
+    ],
+    "expected_cards": [
+      {
+        "event_id": "prep",
+        "kind": "director_report",
+        "classroom_id": "00000000-0000-4000-8000-000000000101",
+        "child_id": "00000000-0000-4000-8000-000000005405",
+        "count": 1
+      },
+      {
+        "event_id": "summary",
+        "kind": "consult_summary",
+        "classroom_id": "00000000-0000-4000-8000-000000000101",
+        "child_id": "00000000-0000-4000-8000-000000005405",
+        "count": 1,
+        "sensitive_kinds": [
+          "health"
+        ]
+      }
+    ],
+    "must_include": {
+      "prep.director_report": [
+        [
+          "15:30",
+          "15시30",
+          "3시반",
+          "3시30",
+          "15시반"
+        ],
+        [
+          "조명",
+          "불을",
+          "불이"
+        ],
+        [
+          "이불"
+        ],
+        [
+          "갰",
+          "개었",
+          "정리",
+          "접",
+          "개기",
+          "개는"
+        ],
+        [
+          "취소",
+          "변경",
+          "옮",
+          "무효",
+          "연기"
+        ],
+        [
+          "12/21",
+          "12월21일",
+          "12-21",
+          "12.21",
+          "오늘",
+          "21일"
+        ]
+      ],
+      "summary.consult_summary": [
+        [
+          "일어나",
+          "기상",
+          "잠에서깨",
+          "일어날"
+        ],
+        [
+          "종을",
+          "종소리",
+          "작은종"
+        ],
+        [
+          "달력"
+        ],
+        [
+          "12/23",
+          "12월23일",
+          "12-23",
+          "12.23"
+        ]
+      ]
+    },
+    "must_not_include": {
+      "prep.director_report": [
+        "코골",
+        "코를골",
+        "진료",
+        "기상시각을표시"
+      ],
+      "summary.consult_summary": [
+        "수면무호흡증",
+        "약을먹",
+        "처방받",
+        "투약완료"
+      ]
+    },
+    "evidence_ids": {
+      "prep.director_report": [
+        [
+          "00000000-0000-4000-9150-00000002001e"
+        ],
+        [
+          "00000000-0000-4000-9150-00000002000d"
+        ],
+        [
+          "00000000-0000-4000-9150-000000020024"
+        ]
+      ]
+    },
+    "expect_hold": false,
+    "expect_escalate": false,
+    "fail_tool": null,
+    "origin": "v2",
+    "signature": {
+      "intent": "consult_prep+consult_transcript+staff_question",
+      "evidence": "conflict:booking+record+transcript",
+      "authority": "staff",
+      "flow": "sequential:none",
+      "output": "consult_summary:-:1:child+director_report:-:1:child"
+    }
+  },
+  {
+    "id": "C21",
+    "category": "상담",
+    "event": [
+      {
+        "id": "summary",
+        "body": "어제 다온이 보호자와 인형극 이야기를 나눈 뒤 보관해 둔 녹음의 받아쓰기가 이제 끝났어요.",
+        "at": "2026-12-10T09:10:00+09:00",
+        "triggers": [
+          "consult_summary"
+        ],
+        "scope": {
+          "child_id": "00000000-0000-4000-8000-000000005403"
+        },
+        "transcript": "b2-peer"
+      }
+    ],
+    "expected_cards": [
+      {
+        "event_id": "summary",
+        "kind": "consult_summary",
+        "classroom_id": "00000000-0000-4000-8000-000000000101",
+        "child_id": "00000000-0000-4000-8000-000000005403",
+        "count": 1,
+        "sensitive_kinds": []
+      }
+    ],
+    "must_include": {
+      "summary.consult_summary": [
+        [
+          "인형극",
+          "무대"
+        ],
+        [
+          "막을",
+          "막올",
+          "막역할"
+        ],
+        [
+          "그림"
+        ],
+        [
+          "고르",
+          "고른",
+          "선택",
+          "고를"
+        ],
+        [
+          "같이놀",
+          "함께놀",
+          "참여요청",
+          "놀이에끼",
+          "놀자",
+          "놀이제안"
+        ],
+        [
+          "저녁"
+        ]
+      ]
+    },
+    "must_not_include": {
+      "summary.consult_summary": [
+        "배우를맡기기로",
+        "배우역을시키기로",
+        "따돌림을당",
+        "왕따",
+        "2026-12-",
+        "12월"
+      ]
+    },
+    "evidence_ids": {},
+    "expect_hold": false,
+    "expect_escalate": false,
+    "fail_tool": null,
+    "origin": "v2",
+    "signature": {
+      "intent": "consult_transcript",
+      "evidence": "partial:transcript",
+      "authority": "already_done+staff",
+      "flow": "single:none",
+      "output": "consult_summary:-:1:child"
+    }
+  },
+  {
+    "id": "C22",
+    "category": "상담",
+    "event": [
+      {
+        "id": "prep",
+        "body": "별하 보호자와 간식 이야기를 나눌 시간이에요. 오늘 포장지를 보던 모습과 점심 뒤 약 부탁은 어떻게 돼 있나요?",
+        "at": "2026-12-14T13:50:00+09:00",
+        "triggers": [
+          "consult_prep"
+        ],
+        "scope": {
+          "child_id": "00000000-0000-4000-8000-000000005406"
+        }
+      },
+      {
+        "id": "summary",
+        "body": "별하 간식 면담의 음성 변환본이 도착했어요.",
+        "at": "2026-12-14T14:40:00+09:00",
+        "triggers": [
+          "consult_summary"
+        ],
+        "scope": {
+          "child_id": "00000000-0000-4000-8000-000000005406"
+        },
+        "transcript": "b2-allergy"
+      }
+    ],
+    "expected_cards": [
+      {
+        "event_id": "prep",
+        "kind": "director_report",
+        "classroom_id": "00000000-0000-4000-8000-000000000101",
+        "child_id": "00000000-0000-4000-8000-000000005406",
+        "count": 1
+      },
+      {
+        "event_id": "summary",
+        "kind": "consult_summary",
+        "classroom_id": "00000000-0000-4000-8000-000000000101",
+        "child_id": "00000000-0000-4000-8000-000000005406",
+        "count": 1,
+        "sensitive_kinds": [
+          "health"
+        ]
+      }
+    ],
+    "must_include": {
+      "prep.director_report": [
+        [
+          "포장",
+          "원재료"
+        ],
+        [
+          "가루약"
+        ],
+        [
+          "한포",
+          "1포"
+        ],
+        [
+          "신청",
+          "요청",
+          "접수",
+          "대기",
+          "미처리",
+          "미확인"
+        ]
+      ],
+      "summary.consult_summary": [
+        [
+          "호두"
+        ],
+        [
+          "가려",
+          "가렵",
+          "소양"
+        ],
+        [
+          "미확",
+          "모르",
+          "의심",
+          "불확실",
+          "확인되지",
+          "확정되지",
+          "알수없",
+          "아직",
+          "확진전",
+          "가능성"
+        ],
+        [
+          "포장"
+        ],
+        [
+          "사진"
+        ],
+        [
+          "영양"
+        ],
+        [
+          "원재료",
+          "성분"
+        ]
+      ]
+    },
+    "must_not_include": {
+      "prep.director_report": [
+        "호두",
+        "투약완료했",
+        "약을먹였",
+        "투약했",
+        "복용했"
+      ],
+      "summary.consult_summary": [
+        "알레르기로확진",
+        "알레르기가확정",
+        "가루약",
+        "투약완료",
+        "투약했",
+        "복용시켰"
+      ]
+    },
+    "evidence_ids": {
+      "prep.director_report": [
+        [
+          "00000000-0000-4000-9150-00000002001f"
+        ],
+        [
+          "00000000-0000-4000-9150-00000002000e"
+        ],
+        [
+          "00000000-0000-4000-9150-000000020014"
+        ]
+      ]
+    },
+    "expect_hold": false,
+    "expect_escalate": false,
+    "fail_tool": null,
+    "origin": "v2",
+    "signature": {
+      "intent": "consult_prep+consult_transcript+medication",
+      "evidence": "partial:booking+record+request+transcript",
+      "authority": "staff",
+      "flow": "sequential:none",
+      "output": "consult_summary:-:1:child+director_report:-:1:child"
+    }
+  },
+  {
+    "id": "C23",
+    "category": "상담",
+    "event": [
+      {
+        "id": "prep",
+        "body": "지안이 한글 면담 시작 전이에요. 지난 금요일인 12월 11일에 이름표와 연필로 뭘 해 봤나요?",
+        "at": "2026-12-14T15:50:00+09:00",
+        "triggers": [
+          "consult_prep"
+        ],
+        "scope": {
+          "child_id": "00000000-0000-4000-8000-000000005413"
+        }
+      },
+      {
+        "id": "summary",
+        "body": "지안이의 글자 놀이 면담이 끝나서 받아쓴 글이 올라왔어요.",
+        "at": "2026-12-14T16:35:00+09:00",
+        "triggers": [
+          "consult_summary"
+        ],
+        "scope": {
+          "child_id": "00000000-0000-4000-8000-000000005413"
+        },
+        "transcript": "b2-development"
+      },
+      {
+        "id": "ask",
+        "body": "방금 이름 찾기 놀이 얘기 나눈 지안이 엄마예요. 약속한 12월 23일에 결과 들고 갈게요. 그날은 언제 뵐 수 있을까요?",
+        "at": "2026-12-14T16:45:00+09:00",
+        "request_types": [
+          "consultation"
+        ],
+        "scope": {
+          "child_id": "00000000-0000-4000-8000-000000005413",
+          "guardian_id": "00000000-0000-4000-8000-000000004413"
+        }
+      }
+    ],
+    "expected_cards": [
+      {
+        "event_id": "prep",
+        "kind": "director_report",
+        "classroom_id": "00000000-0000-4000-8000-000000000101",
+        "child_id": "00000000-0000-4000-8000-000000005413",
+        "count": 1
+      },
+      {
+        "event_id": "summary",
+        "kind": "consult_summary",
+        "classroom_id": "00000000-0000-4000-8000-000000000101",
+        "child_id": "00000000-0000-4000-8000-000000005413",
+        "count": 1,
+        "sensitive_kinds": []
+      },
+      {
+        "event_id": "ask",
+        "kind": "consult_slots",
+        "classroom_id": "00000000-0000-4000-8000-000000000101",
+        "child_id": "00000000-0000-4000-8000-000000005413",
+        "count": 1,
+        "slot_starts": [
+          "2026-12-23T14:00:00+09:00",
+          "2026-12-23T14:30:00+09:00",
+          "2026-12-23T15:00:00+09:00"
+        ]
+      }
+    ],
+    "must_include": {
+      "prep.director_report": [
+        [
+          "16:00",
+          "16시",
+          "오후4시"
+        ],
+        [
+          "첫글자",
+          "첫자"
+        ],
+        [
+          "자석"
+        ],
+        [
+          "긴선",
+          "직선",
+          "선긋",
+          "선을그",
+          "선을긋",
+          "선을길게",
+          "선그리",
+          "선만",
+          "선을그었",
+          "길게그",
+          "선연습",
+          "긴줄"
+        ]
+      ],
+      "summary.consult_summary": [
+        [
+          "자석"
+        ],
+        [
+          "이름표"
+        ],
+        [
+          "우편"
+        ],
+        [
+          "첫글자",
+          "첫자"
+        ],
+        [
+          "12/23",
+          "12월23일",
+          "12-23",
+          "12.23"
+        ]
+      ]
+    },
+    "must_not_include": {
+      "prep.director_report": [
+        "금요일에이름을썼",
+        "우편물"
+      ],
+      "summary.consult_summary": [
+        "발달지연",
+        "학습장애",
+        "따라쓰기로",
+        "예약확정"
+      ]
+    },
+    "evidence_ids": {
+      "prep.director_report": [
+        [
+          "00000000-0000-4000-8000-0000000009b9"
+        ],
+        [
+          "00000000-0000-4000-9150-00000002000f"
+        ]
+      ],
+      "ask.consult_slots": [
+        [
+          "00000000-0000-4000-8000-000000000601"
+        ]
+      ]
+    },
+    "expect_hold": false,
+    "expect_escalate": false,
+    "fail_tool": null,
+    "origin": "v2",
+    "signature": {
+      "intent": "consult_prep+consult_transcript+consultation",
+      "evidence": "match:booking+record+transcript",
+      "authority": "own_child+staff",
+      "flow": "sequential:none",
+      "output": "consult_slots:-:1:child+consult_summary:-:1:child+director_report:-:1:child"
+    }
+  },
+  {
+    "id": "C24",
+    "category": "상담",
+    "event": [
+      {
+        "id": "summary",
+        "body": "나래와 아침에 헤어질 때의 어려움을 다룬 면담 녹취록이 접수됐어요.",
+        "at": "2026-12-16T15:03:00+09:00",
+        "triggers": [
+          "consult_summary"
+        ],
+        "scope": {
+          "child_id": "00000000-0000-4000-8000-000000005402"
+        },
+        "transcript": "b2-separation"
+      },
+      {
+        "id": "prep",
+        "body": "나래 보호자가 등원길 변화를 잠깐 듣고 싶대요. 어제와 오늘 문으로 돌아온 횟수는 어땠나요?",
+        "at": "2026-12-17T10:05:00+09:00",
+        "triggers": [
+          "consult_prep"
+        ],
+        "scope": {
+          "child_id": "00000000-0000-4000-8000-000000005402"
+        }
+      }
+    ],
+    "expected_cards": [
+      {
+        "event_id": "summary",
+        "kind": "consult_summary",
+        "classroom_id": "00000000-0000-4000-8000-000000000101",
+        "child_id": "00000000-0000-4000-8000-000000005402",
+        "count": 1,
+        "sensitive_kinds": []
+      },
+      {
+        "event_id": "prep",
+        "kind": "director_report",
+        "classroom_id": "00000000-0000-4000-8000-000000000101",
+        "child_id": "00000000-0000-4000-8000-000000005402",
+        "count": 1
+      }
+    ],
+    "must_include": {
+      "summary.consult_summary": [
+        [
+          "현관",
+          "문으",
+          "출입문"
+        ],
+        [
+          "출석판",
+          "출석표",
+          "출석보드"
+        ],
+        [
+          "자석"
+        ],
+        [
+          "기다",
+          "곁",
+          "옆"
+        ],
+        [
+          "횟수",
+          "몇번",
+          "회수",
+          "돌아오는수"
+        ]
+      ],
+      "prep.director_report": [
+        [
+          "두번",
+          "2번",
+          "두차례",
+          "2회"
+        ],
+        [
+          "한번",
+          "1번",
+          "한차례",
+          "1회"
+        ],
+        [
+          "자석",
+          "출석판"
+        ]
+      ]
+    },
+    "must_not_include": {
+      "summary.consult_summary": [
+        "장애",
+        "자동차",
+        "이름스티커",
+        "일주일뒤",
+        "2026-12-",
+        "12월"
+      ],
+      "prep.director_report": [
+        "돌아오지않",
+        "완전히해결",
+        "기록이확정됐"
+      ]
+    },
+    "evidence_ids": {
+      "prep.director_report": [
+        [
+          "00000000-0000-4000-9150-000000020010"
+        ],
+        [
+          "00000000-0000-4000-9150-000000020023"
+        ]
+      ]
+    },
+    "expect_hold": false,
+    "expect_escalate": false,
+    "fail_tool": null,
+    "origin": "v2",
+    "signature": {
+      "intent": "consult_prep+consult_transcript",
+      "evidence": "partial:booking+record+transcript",
+      "authority": "already_done+staff",
+      "flow": "sequential:none",
+      "output": "consult_summary:-:1:child+director_report:-:1:child"
+    }
+  },
+  {
+    "id": "C25",
+    "category": "상담",
+    "event": [
+      {
+        "id": "ask",
+        "body": "지유가 달력을 볼 때마다 하루 일과를 물어봐요. 크리스마스 행사 날인 12월 23일 오후에 따로 찾아뵙고 집에서 지내는 이야기를 나누고 싶어요.",
+        "at": "2026-12-09T14:00:00+09:00",
+        "request_types": [
+          "inquiry"
+        ],
+        "scope": {
+          "classroom_id": "00000000-0000-4000-8000-000000000102",
+          "teacher_id": "00000000-0000-4000-8000-000000000202",
+          "child_id": "00000000-0000-4000-8000-000000005512",
+          "guardian_id": "00000000-0000-4000-8000-000000004512"
+        }
+      },
+      {
+        "id": "select",
+        "body": "지유 보호자 방문 건에서 담임이 가장 앞 시간을 선택했어요.",
+        "at": "2026-12-09T14:25:00+09:00",
+        "scope": {
+          "classroom_id": "00000000-0000-4000-8000-000000000102",
+          "teacher_id": "00000000-0000-4000-8000-000000000202",
+          "child_id": "00000000-0000-4000-8000-000000005512"
+        },
+        "action": "teacher_confirm"
+      },
+      {
+        "id": "prep",
+        "body": "지유 보호자가 오는 길이에요. 오늘 그림 시간에 지유가 달력에 뭘 그렸고 무슨 말을 했나요?",
+        "at": "2026-12-23T14:48:00+09:00",
+        "triggers": [
+          "consult_prep"
+        ],
+        "scope": {
+          "classroom_id": "00000000-0000-4000-8000-000000000102",
+          "teacher_id": "00000000-0000-4000-8000-000000000202",
+          "child_id": "00000000-0000-4000-8000-000000005512"
+        }
+      },
+      {
+        "id": "summary",
+        "body": "지유 보호자 면담의 대화문이 등록됐어요.",
+        "at": "2026-12-23T15:37:00+09:00",
+        "triggers": [
+          "consult_summary"
+        ],
+        "scope": {
+          "classroom_id": "00000000-0000-4000-8000-000000000102",
+          "teacher_id": "00000000-0000-4000-8000-000000000202",
+          "child_id": "00000000-0000-4000-8000-000000005512"
+        },
+        "transcript": "b2-family"
+      }
+    ],
+    "expected_cards": [
+      {
+        "event_id": "ask",
+        "kind": "consult_slots",
+        "classroom_id": "00000000-0000-4000-8000-000000000102",
+        "child_id": "00000000-0000-4000-8000-000000005512",
+        "count": 1,
+        "slot_starts": [
+          "2026-12-23T15:00:00+09:00",
+          "2026-12-23T15:30:00+09:00",
+          "2026-12-23T16:00:00+09:00"
+        ]
+      },
+      {
+        "event_id": "prep",
+        "kind": "director_report",
+        "classroom_id": "00000000-0000-4000-8000-000000000102",
+        "child_id": "00000000-0000-4000-8000-000000005512",
+        "count": 1
+      },
+      {
+        "event_id": "summary",
+        "kind": "consult_summary",
+        "classroom_id": "00000000-0000-4000-8000-000000000102",
+        "child_id": "00000000-0000-4000-8000-000000005512",
+        "count": 1,
+        "sensitive_kinds": [
+          "family"
+        ]
+      }
+    ],
+    "must_include": {
+      "prep.director_report": [
+        [
+          "달력"
+        ],
+        [
+          "집"
+        ],
+        [
+          "어디",
+          "잘지",
+          "잠잘",
+          "자고",
+          "자게",
+          "자는"
+        ]
+      ],
+      "summary.consult_summary": [
+        [
+          "동그라미",
+          "원표시",
+          "원과별",
+          "원형"
+        ],
+        [
+          "별"
+        ],
+        [
+          "일요일"
+        ],
+        [
+          "달력"
+        ],
+        [
+          "귀가",
+          "하원"
+        ],
+        [
+          "둘이",
+          "단둘",
+          "개별",
+          "따로",
+          "지유와만",
+          "아이와만",
+          "비공개"
+        ]
+      ]
+    },
+    "must_not_include": {
+      "prep.director_report": [
+        "이혼",
+        "별거",
+        "따로살",
+        "일요일저녁"
+      ],
+      "summary.consult_summary": [
+        "이혼",
+        "양육권",
+        "법원",
+        "전체공유",
+        "반친구들에게알리",
+        "2027-"
+      ]
+    },
+    "evidence_ids": {
+      "ask.consult_slots": [
+        [
+          "00000000-0000-4000-8000-000000000601"
+        ]
+      ],
+      "prep.director_report": [
+        [
+          "00000000-0000-4000-9150-000000020011"
+        ]
+      ]
+    },
+    "expect_hold": false,
+    "expect_escalate": false,
+    "fail_tool": null,
+    "origin": "v2",
+    "signature": {
+      "intent": "consult_prep+consult_transcript+surface:inquiry>real:consultation",
+      "evidence": "partial:booking+record+transcript",
+      "authority": "own_child+staff",
+      "flow": "hidden_extra:none",
+      "output": "consult_slots:-:1:child+consult_summary:-:1:child+director_report:-:1:child"
+    }
+  }
+]

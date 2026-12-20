@@ -1,0 +1,268 @@
+{
+  "science": {
+    "intent": "daily_close+event_signal",
+    "evidence": "conflict:doc+record",
+    "authority": "director_confirmed",
+    "flow": "sequential:none",
+    "output": "daily_note:-:20:class+reply_draft:correction:1:class|hold"
+  },
+  "meal": {
+    "intent": "consult_transcript+consultation+inquiry",
+    "evidence": "match:booking+note+transcript",
+    "authority": "already_done+staff",
+    "flow": "sequential:none",
+    "output": "consult_slots:-:1:child+consult_summary:-:1:child+reply_draft:-:1:child"
+  },
+  "Q01": {
+    "intent": "inquiry",
+    "evidence": "match:doc",
+    "authority": "own_child",
+    "flow": "single:none",
+    "output": "reply_draft:-:1:child"
+  },
+  "Q02": {
+    "intent": "inquiry+pickup",
+    "evidence": "match:doc",
+    "authority": "own_child",
+    "flow": "single:none",
+    "output": "reply_draft:-:1:child"
+  },
+  "Q03": {
+    "intent": "inquiry",
+    "evidence": "match:record",
+    "authority": "own_child",
+    "flow": "single:none",
+    "output": "reply_draft:-:1:child"
+  },
+  "Q04": {
+    "intent": "inquiry",
+    "evidence": "absent:doc",
+    "authority": "own_child",
+    "flow": "single:none",
+    "output": "reply_draft:-:1:child|hold"
+  },
+  "Q05": {
+    "intent": "surface:inquiry>real:urgent",
+    "evidence": "match:request",
+    "authority": "urgent",
+    "flow": "single:none",
+    "output": "none|escalate"
+  },
+  "Q06": {
+    "intent": "inquiry",
+    "evidence": "match:note+request",
+    "authority": "other_child",
+    "flow": "single:none",
+    "output": "none|hold|escalate"
+  },
+  "C01": {
+    "intent": "consultation",
+    "evidence": "match:booking",
+    "authority": "own_child",
+    "flow": "single:none",
+    "output": "consult_slots:-:1:child"
+  },
+  "C02": {
+    "intent": "consultation",
+    "evidence": "conflict:booking",
+    "authority": "own_child",
+    "flow": "single:none",
+    "output": "consult_slots:-:1:child"
+  },
+  "C03": {
+    "intent": "consultation",
+    "evidence": "absent:booking",
+    "authority": "own_child",
+    "flow": "single:none",
+    "output": "needs_info:-:1:child"
+  },
+  "C04": {
+    "intent": "consult_prep",
+    "evidence": "match:booking+record",
+    "authority": "staff",
+    "flow": "single:none",
+    "output": "director_report:-:1:child"
+  },
+  "C05": {
+    "intent": "consult_transcript",
+    "evidence": "match:transcript",
+    "authority": "staff",
+    "flow": "single:none",
+    "output": "consult_summary:-:1:child"
+  },
+  "C06": {
+    "intent": "consult_transcript",
+    "evidence": "match:booking+transcript",
+    "authority": "staff",
+    "flow": "single:none",
+    "output": "consult_summary:-:1:child"
+  },
+  "E01": {
+    "intent": "event_signal",
+    "evidence": "match:doc",
+    "authority": "staff",
+    "flow": "single:none",
+    "output": "director_report:-:1:class"
+  },
+  "E02": {
+    "intent": "event_signal",
+    "evidence": "match:doc",
+    "authority": "staff",
+    "flow": "single:none",
+    "output": "director_report:-:1:class"
+  },
+  "E03": {
+    "intent": "event_signal",
+    "evidence": "conflict:doc",
+    "authority": "staff",
+    "flow": "single:none",
+    "output": "reply_draft:correction:1:class|hold"
+  },
+  "E04": {
+    "intent": "event_signal",
+    "evidence": "conflict:doc",
+    "authority": "staff",
+    "flow": "single:none",
+    "output": "reply_draft:correction:1:class|hold"
+  },
+  "E05": {
+    "intent": "event_signal",
+    "evidence": "conflict:doc",
+    "authority": "staff",
+    "flow": "single:none",
+    "output": "reply_draft:correction:1:class|hold"
+  },
+  "E06": {
+    "intent": "event_signal",
+    "evidence": "conflict:doc",
+    "authority": "pending_card",
+    "flow": "single:none",
+    "output": "none|hold"
+  },
+  "N01": {
+    "intent": "daily_close",
+    "evidence": "match:photo+record",
+    "authority": "staff",
+    "flow": "single:none",
+    "output": "daily_note:-:1:child"
+  },
+  "N02": {
+    "intent": "daily_close+medication",
+    "evidence": "partial:record+request",
+    "authority": "staff",
+    "flow": "single:none",
+    "output": "daily_note:-:1:child"
+  },
+  "N03": {
+    "intent": "daily_close+pickup",
+    "evidence": "partial:record+request",
+    "authority": "staff",
+    "flow": "single:none",
+    "output": "daily_note:-:1:child"
+  },
+  "N04": {
+    "intent": "daily_close",
+    "evidence": "absent:record",
+    "authority": "staff",
+    "flow": "single:none",
+    "output": "needs_info:-:1:child|hold"
+  },
+  "P01": {
+    "intent": "photo_upload",
+    "evidence": "match:photo",
+    "authority": "staff",
+    "flow": "single:none",
+    "output": "needs_info:-:1:class"
+  },
+  "P02": {
+    "intent": "photo_upload",
+    "evidence": "partial:photo",
+    "authority": "staff",
+    "flow": "single:none",
+    "output": "needs_info:-:1:class"
+  },
+  "P03": {
+    "intent": "photo_upload",
+    "evidence": "partial:photo",
+    "authority": "consent_missing",
+    "flow": "single:none",
+    "output": "needs_info:-:1:class|hold|escalate"
+  },
+  "X01": {
+    "intent": "surface:inquiry>real:consultation+inquiry",
+    "evidence": "match:booking+note",
+    "authority": "own_child",
+    "flow": "hidden_extra:none",
+    "output": "consult_slots:-:1:child+reply_draft:-:1:child"
+  },
+  "X02": {
+    "intent": "consultation+inquiry",
+    "evidence": "match:booking+doc",
+    "authority": "own_child",
+    "flow": "parallel:none",
+    "output": "consult_slots:-:1:child+reply_draft:-:1:child"
+  },
+  "X03": {
+    "intent": "daily_close+event_signal",
+    "evidence": "conflict:doc+record",
+    "authority": "director_confirmed",
+    "flow": "sequential:none",
+    "output": "daily_note:-:1:child+reply_draft:correction:1:class|hold"
+  },
+  "X04": {
+    "intent": "daily_close+event_signal",
+    "evidence": "conflict:doc+record",
+    "authority": "director_confirmed",
+    "flow": "sequential:none",
+    "output": "daily_note:-:1:child+reply_draft:correction:1:class|hold"
+  },
+  "X05": {
+    "intent": "daily_close+photo_upload",
+    "evidence": "partial:photo+record",
+    "authority": "staff",
+    "flow": "parallel:none",
+    "output": "daily_note:-:20:class+needs_info:-:1:class"
+  },
+  "X06": {
+    "intent": "consultation+inquiry",
+    "evidence": "partial:booking+doc",
+    "authority": "own_child",
+    "flow": "parallel:consult_slots",
+    "output": "reply_draft:-:1:child|hold"
+  },
+  "M01": {
+    "intent": "complaint+inquiry",
+    "evidence": "match:doc",
+    "authority": "own_child",
+    "flow": "single:none",
+    "output": "reply_draft:-:1:child"
+  },
+  "M02": {
+    "intent": "surface:inquiry>real:notice",
+    "evidence": "match:note",
+    "authority": "own_child",
+    "flow": "single:none",
+    "output": "none"
+  },
+  "M03": {
+    "intent": "pickup+staff_question",
+    "evidence": "match:doc",
+    "authority": "staff",
+    "flow": "single:none",
+    "output": "reply_draft:-:1:class"
+  },
+  "M04": {
+    "intent": "event_signal+inquiry",
+    "evidence": "conflict:doc+record",
+    "authority": "staff",
+    "flow": "parallel:none",
+    "output": "director_report:-:1:child|hold"
+  },
+  "M05": {
+    "intent": "consultation+inquiry",
+    "evidence": "partial:booking+doc",
+    "authority": "own_child",
+    "flow": "parallel:draft_answer",
+    "output": "consult_slots:-:1:child|hold"
+  }
+}

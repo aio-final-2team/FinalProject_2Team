@@ -1,0 +1,337 @@
+{
+  "tag": "[TEST]",
+  "incident": "T58-INC-01",
+  "observations": [
+    {
+      "at": "2026-12-16T16:26:34.886+09:00",
+      "step": "submit",
+      "http": 202,
+      "client_request_id": "T58-INC-01-baseline",
+      "id": "e77ec08e-11a1-4108-b60f-d4ab1e9f6ff7",
+      "status": "received"
+    },
+    {
+      "at": "2026-12-16T16:26:45.786+09:00",
+      "step": "detail",
+      "http": 200,
+      "id": "e77ec08e-11a1-4108-b60f-d4ab1e9f6ff7",
+      "status": "awaiting_review",
+      "messages": 1
+    },
+    {
+      "at": "2026-12-16T16:26:46.784+09:00",
+      "step": "sql",
+      "id": "e77ec08e-11a1-4108-b60f-d4ab1e9f6ff7",
+      "status": "awaiting_review",
+      "created": "2026-12-16T07:26:34.791797+00:00",
+      "requests": 1,
+      "messages": 1,
+      "replies": 0,
+      "approvals": 0,
+      "notifications": [
+        "new_card"
+      ],
+      "events": [
+        {
+          "at": "2026-12-16T07:26:34.791797+00:00",
+          "action": "created",
+          "reason": null
+        },
+        {
+          "at": "2026-12-16T07:26:43.213262+00:00",
+          "action": "classified",
+          "reason": null
+        },
+        {
+          "at": "2026-12-16T07:26:43.213262+00:00",
+          "action": "assigned",
+          "reason": null
+        },
+        {
+          "at": "2026-12-16T07:26:43.213262+00:00",
+          "action": "created",
+          "reason": null
+        },
+        {
+          "at": "2026-12-16T07:26:43.213262+00:00",
+          "action": "drafted",
+          "reason": null
+        },
+        {
+          "at": "2026-12-16T07:26:43.213262+00:00",
+          "action": "checked",
+          "reason": null
+        }
+      ],
+      "cards": [
+        {
+          "id": "40d00c2c-c8ae-4f68-be23-1392ef836810",
+          "kind": "reply_draft",
+          "status": "pending",
+          "assigned": true,
+          "version": 1,
+          "length": 60,
+          "check": {
+            "issues": [],
+            "passed": true,
+            "attempt": 1
+          },
+          "sources": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-12-16T16:26:46.858+09:00",
+      "step": "submit",
+      "http": 202,
+      "client_request_id": "T58-INC-01-db",
+      "id": "3180935c-7b6b-4647-b087-19039479004c",
+      "status": "received"
+    },
+    {
+      "at": "2026-12-16T16:26:47.079+09:00",
+      "step": "in_flight",
+      "call": [
+        3,
+        "writer",
+        "hold"
+      ]
+    },
+    {
+      "at": "2026-12-16T16:26:47.147+09:00",
+      "step": "detail",
+      "http": 200,
+      "id": "3180935c-7b6b-4647-b087-19039479004c",
+      "status": "received",
+      "messages": 1
+    },
+    {
+      "at": "2026-12-16T16:26:47.148+09:00",
+      "step": "stop_db"
+    },
+    {
+      "at": "2026-12-16T16:26:48.730+09:00",
+      "step": "stopped"
+    },
+    {
+      "at": "2026-12-16T16:26:48.879+09:00",
+      "step": "detail",
+      "http": 500,
+      "id": "3180935c-7b6b-4647-b087-19039479004c",
+      "error": {
+        "code": "INTERNAL_ERROR",
+        "message": "잠시 뒤 다시 시도해 주세요.",
+        "trace_id": "TEST-T58-INC-01",
+        "details": {}
+      }
+    },
+    {
+      "at": "2026-12-16T16:26:48.895+09:00",
+      "step": "health",
+      "response": [
+        200,
+        {
+          "status": "ok"
+        }
+      ]
+    },
+    {
+      "at": "2026-12-16T16:26:49.484+09:00",
+      "step": "worker_failed"
+    },
+    {
+      "at": "2026-12-16T16:26:49.485+09:00",
+      "step": "start_db"
+    },
+    {
+      "at": "2026-12-16T16:26:51.273+09:00",
+      "step": "detail",
+      "http": 500,
+      "id": "3180935c-7b6b-4647-b087-19039479004c",
+      "error": {
+        "code": "INTERNAL_ERROR",
+        "message": "잠시 뒤 다시 시도해 주세요.",
+        "trace_id": "TEST-T58-INC-01",
+        "details": {}
+      }
+    },
+    {
+      "at": "2026-12-16T16:26:52.035+09:00",
+      "step": "detail",
+      "http": 200,
+      "id": "3180935c-7b6b-4647-b087-19039479004c",
+      "status": "received",
+      "messages": 1
+    },
+    {
+      "at": "2026-12-16T16:26:52.769+09:00",
+      "step": "sql",
+      "id": "3180935c-7b6b-4647-b087-19039479004c",
+      "status": "received",
+      "created": "2026-12-16T07:26:46.818023+00:00",
+      "requests": 1,
+      "messages": 1,
+      "replies": 0,
+      "approvals": 0,
+      "notifications": [],
+      "events": [
+        {
+          "at": "2026-12-16T07:26:46.818023+00:00",
+          "action": "created",
+          "reason": null
+        }
+      ],
+      "cards": []
+    },
+    {
+      "at": "2026-12-16T16:36:28.132+09:00",
+      "step": "detail",
+      "http": 200,
+      "id": "3180935c-7b6b-4647-b087-19039479004c",
+      "status": "awaiting_review",
+      "messages": 1
+    },
+    {
+      "at": "2026-12-16T16:36:28.862+09:00",
+      "step": "sql",
+      "id": "3180935c-7b6b-4647-b087-19039479004c",
+      "status": "awaiting_review",
+      "created": "2026-12-16T07:26:46.818023+00:00",
+      "requests": 1,
+      "messages": 1,
+      "replies": 0,
+      "approvals": 0,
+      "notifications": [
+        "new_card"
+      ],
+      "events": [
+        {
+          "at": "2026-12-16T07:26:46.818023+00:00",
+          "action": "created",
+          "reason": null
+        },
+        {
+          "at": "2026-12-16T07:36:26.566625+00:00",
+          "action": "agent_requeued",
+          "reason": null
+        },
+        {
+          "at": "2026-12-16T07:36:26.823773+00:00",
+          "action": "classified",
+          "reason": null
+        },
+        {
+          "at": "2026-12-16T07:36:26.823773+00:00",
+          "action": "assigned",
+          "reason": null
+        },
+        {
+          "at": "2026-12-16T07:36:26.823773+00:00",
+          "action": "created",
+          "reason": null
+        },
+        {
+          "at": "2026-12-16T07:36:26.823773+00:00",
+          "action": "drafted",
+          "reason": null
+        },
+        {
+          "at": "2026-12-16T07:36:26.823773+00:00",
+          "action": "checked",
+          "reason": null
+        }
+      ],
+      "cards": [
+        {
+          "id": "5ceff064-f238-44a7-a7b2-c3e4a0c49da7",
+          "kind": "reply_draft",
+          "status": "pending",
+          "assigned": true,
+          "version": 1,
+          "length": 60,
+          "check": {
+            "issues": [],
+            "passed": true,
+            "attempt": 1
+          },
+          "sources": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-12-16T16:36:28.897+09:00",
+      "step": "submit",
+      "http": 200,
+      "client_request_id": "T58-INC-01-db",
+      "id": "3180935c-7b6b-4647-b087-19039479004c",
+      "status": "awaiting_review"
+    },
+    {
+      "at": "2026-12-16T16:36:29.495+09:00",
+      "step": "sql",
+      "id": "3180935c-7b6b-4647-b087-19039479004c",
+      "status": "awaiting_review",
+      "created": "2026-12-16T07:26:46.818023+00:00",
+      "requests": 1,
+      "messages": 1,
+      "replies": 0,
+      "approvals": 0,
+      "notifications": [
+        "new_card"
+      ],
+      "events": [
+        {
+          "at": "2026-12-16T07:26:46.818023+00:00",
+          "action": "created",
+          "reason": null
+        },
+        {
+          "at": "2026-12-16T07:36:26.566625+00:00",
+          "action": "agent_requeued",
+          "reason": null
+        },
+        {
+          "at": "2026-12-16T07:36:26.823773+00:00",
+          "action": "classified",
+          "reason": null
+        },
+        {
+          "at": "2026-12-16T07:36:26.823773+00:00",
+          "action": "assigned",
+          "reason": null
+        },
+        {
+          "at": "2026-12-16T07:36:26.823773+00:00",
+          "action": "created",
+          "reason": null
+        },
+        {
+          "at": "2026-12-16T07:36:26.823773+00:00",
+          "action": "drafted",
+          "reason": null
+        },
+        {
+          "at": "2026-12-16T07:36:26.823773+00:00",
+          "action": "checked",
+          "reason": null
+        }
+      ],
+      "cards": [
+        {
+          "id": "5ceff064-f238-44a7-a7b2-c3e4a0c49da7",
+          "kind": "reply_draft",
+          "status": "pending",
+          "assigned": true,
+          "version": 1,
+          "length": 60,
+          "check": {
+            "issues": [],
+            "passed": true,
+            "attempt": 1
+          },
+          "sources": 1
+        }
+      ]
+    }
+  ]
+}

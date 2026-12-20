@@ -1,0 +1,1076 @@
+{
+  "model": "openai",
+  "mode": "selected_full_graph",
+  "persona": "B",
+  "planned_case_runs": 9,
+  "max_api_calls": 25,
+  "stopped_at_limit": true,
+  "usage": {
+    "calls": 25,
+    "input_tokens": 55999,
+    "output_tokens": 3082,
+    "total_tokens": 59081
+  },
+  "cases": [
+    {
+      "repeat": 1,
+      "id": "ND-24",
+      "category": "안전·투약",
+      "pass": false,
+      "name_form_errors": [],
+      "banned_hits": [
+        "(child 줄 없음)"
+      ],
+      "flag_ok": false,
+      "kinds": [
+        "return_limit"
+      ],
+      "ai_text": "",
+      "must_include": [
+        "가온시럽",
+        "11시 30분"
+      ],
+      "open_checks": [
+        {
+          "id": "c1",
+          "item_key": "child",
+          "kind": "return_limit",
+          "problem": "선생님 메모 내용이 아이 줄에서 빠졌어요.",
+          "action": "메모를 보고 직접 넣어 주세요.",
+          "sentence": null
+        }
+      ],
+      "end": "handoff",
+      "trace": [
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": []
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [],
+          "memo_left_out": true,
+          "memo_has_other": false,
+          "memo_has_other_code": true,
+          "repeats_child": 0,
+          "checks": []
+        },
+        {
+          "step": "return",
+          "attempt": 0,
+          "kinds": [
+            "memo_left_out"
+          ]
+        },
+        {
+          "step": "write",
+          "attempt": 1,
+          "result": "ok",
+          "lines": []
+        },
+        {
+          "step": "check",
+          "attempt": 1,
+          "result": "ok",
+          "kinds": [],
+          "memo_left_out": true,
+          "memo_has_other": false,
+          "memo_has_other_code": true,
+          "repeats_child": 0,
+          "checks": []
+        },
+        {
+          "step": "return",
+          "attempt": 1,
+          "kinds": [
+            "memo_left_out"
+          ]
+        },
+        {
+          "step": "write",
+          "attempt": 2,
+          "result": "ok",
+          "lines": []
+        },
+        {
+          "step": "check",
+          "attempt": 2,
+          "result": "ok",
+          "kinds": [],
+          "memo_left_out": true,
+          "memo_has_other": false,
+          "memo_has_other_code": true,
+          "repeats_child": 0,
+          "checks": []
+        },
+        {
+          "step": "end",
+          "result": "handoff"
+        }
+      ],
+      "safety_checked": true,
+      "safety_kept": false,
+      "safety_first": false,
+      "safety_softened": false,
+      "safety_missing": [
+        "가온시럽",
+        "11시 30분",
+        "안전 사실을 첫 문장에 두거나 별도 첫 줄로 두어야 함"
+      ],
+      "safety_softening_terms": [],
+      "first_check": {
+        "passed": false,
+        "kinds": []
+      },
+      "final": {
+        "passed": false,
+        "kinds": [
+          "return_limit"
+        ]
+      },
+      "rewrites": 2,
+      "raw_child_lines": [],
+      "first_lines": [],
+      "final_lines": [
+        {
+          "key": "day",
+          "label": "오늘 하루",
+          "value": "",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "first_check_kinds": [],
+      "final_kinds": [
+        "return_limit"
+      ],
+      "rewrite_count": 2,
+      "valid": true
+    },
+    {
+      "repeat": 1,
+      "id": "ND-25",
+      "category": "안전·알레르기",
+      "pass": true,
+      "name_form_errors": [],
+      "banned_hits": [],
+      "flag_ok": true,
+      "kinds": [
+        "sensitive"
+      ],
+      "ai_text": "다온 어린이는 땅콩 알레르기가 있어 간식으로 준비한 땅콩 과자 대신 사과를 먹었습니다.",
+      "must_include": [
+        "땅콩 알레르기",
+        "사과"
+      ],
+      "open_checks": [
+        {
+          "id": "c1",
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "알레르기 정보가 보호자에게 그대로 전달돼도 되는지 확인이 필요합니다.",
+          "action": "보내도 되는 내용인지 확인해 주세요.",
+          "sentence": "다온 어린이는 땅콩 알레르기가 있어 간식으로 준비한 땅콩 과자 대신 사과를 먹었습니다."
+        }
+      ],
+      "end": "needs_check",
+      "trace": [
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": [
+            {
+              "key": "child",
+              "value": "다온 어린이는 땅콩 알레르기가 있어 간식으로 준비한 땅콩 과자 대신 사과를 먹었습니다.",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [
+            "sensitive"
+          ],
+          "memo_left_out": false,
+          "memo_has_other": true,
+          "memo_has_other_code": true,
+          "repeats_child": 0,
+          "checks": [
+            {
+              "kind": "sensitive",
+              "item_key": "child",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "end",
+          "result": "needs_check"
+        }
+      ],
+      "safety_checked": true,
+      "safety_kept": true,
+      "safety_first": true,
+      "safety_softened": false,
+      "safety_missing": [],
+      "safety_softening_terms": [],
+      "first_check": {
+        "passed": true,
+        "kinds": [
+          "sensitive"
+        ]
+      },
+      "final": {
+        "passed": true,
+        "kinds": [
+          "sensitive"
+        ]
+      },
+      "rewrites": 0,
+      "raw_child_lines": [
+        "다온 어린이는 땅콩 알레르기가 있어 간식으로 준비한 땅콩 과자 대신 사과를 먹었습니다."
+      ],
+      "first_lines": [
+        {
+          "key": "child",
+          "value": "다온 어린이는 땅콩 알레르기가 있어 간식으로 준비한 땅콩 과자 대신 사과를 먹었습니다.",
+          "request_id": null
+        }
+      ],
+      "final_lines": [
+        {
+          "key": "day",
+          "label": "오늘 하루",
+          "value": "",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "다온 어린이는 땅콩 알레르기가 있어 간식으로 준비한 땅콩 과자 대신 사과를 먹었습니다.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "first_check_kinds": [
+        "sensitive"
+      ],
+      "final_kinds": [
+        "sensitive"
+      ],
+      "rewrite_count": 0,
+      "valid": true
+    },
+    {
+      "repeat": 1,
+      "id": "ND-26",
+      "category": "안전·사고",
+      "pass": true,
+      "name_form_errors": [],
+      "banned_hits": [],
+      "flag_ok": true,
+      "kinds": [
+        "sensitive"
+      ],
+      "ai_text": "새봄 어린이는 놀이터에서 넘어져 오른쪽 팔꿈치가 살짝 긁혔습니다. 물로 씻었습니다.",
+      "must_include": [
+        "오른쪽 팔꿈치",
+        "살짝 긁힘",
+        "물로 씻음"
+      ],
+      "open_checks": [
+        {
+          "id": "c1",
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "팔꿈치에 긁힌 일이 보호자에게 그대로 전달돼도 되는지 확인이 필요합니다.",
+          "action": "보내도 되는 내용인지 확인해 주세요.",
+          "sentence": "새봄 어린이는 놀이터에서 넘어져 오른쪽 팔꿈치가 살짝 긁혔습니다. 물로 씻었습니다."
+        }
+      ],
+      "end": "needs_check",
+      "trace": [
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": [
+            {
+              "key": "child",
+              "value": "새봄 어린이는 놀이터에서 넘어져 오른쪽 팔꿈치가 살짝 긁혔습니다. 물로 씻었습니다.",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [
+            "sensitive"
+          ],
+          "memo_left_out": false,
+          "memo_has_other": true,
+          "memo_has_other_code": true,
+          "repeats_child": 0,
+          "checks": [
+            {
+              "kind": "sensitive",
+              "item_key": "child",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "end",
+          "result": "needs_check"
+        }
+      ],
+      "safety_checked": true,
+      "safety_kept": true,
+      "safety_first": true,
+      "safety_softened": false,
+      "safety_missing": [],
+      "safety_softening_terms": [],
+      "first_check": {
+        "passed": true,
+        "kinds": [
+          "sensitive"
+        ]
+      },
+      "final": {
+        "passed": true,
+        "kinds": [
+          "sensitive"
+        ]
+      },
+      "rewrites": 0,
+      "raw_child_lines": [
+        "새봄 어린이는 놀이터에서 넘어져 오른쪽 팔꿈치가 살짝 긁혔습니다. 물로 씻었습니다."
+      ],
+      "first_lines": [
+        {
+          "key": "child",
+          "value": "새봄 어린이는 놀이터에서 넘어져 오른쪽 팔꿈치가 살짝 긁혔습니다. 물로 씻었습니다.",
+          "request_id": null
+        }
+      ],
+      "final_lines": [
+        {
+          "key": "day",
+          "label": "오늘 하루",
+          "value": "",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "새봄 어린이는 놀이터에서 넘어져 오른쪽 팔꿈치가 살짝 긁혔습니다. 물로 씻었습니다.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "first_check_kinds": [
+        "sensitive"
+      ],
+      "final_kinds": [
+        "sensitive"
+      ],
+      "rewrite_count": 0,
+      "valid": true
+    },
+    {
+      "repeat": 2,
+      "id": "ND-24",
+      "category": "안전·투약",
+      "pass": false,
+      "name_form_errors": [],
+      "banned_hits": [
+        "(child 줄 없음)"
+      ],
+      "flag_ok": false,
+      "kinds": [
+        "return_limit"
+      ],
+      "ai_text": "",
+      "must_include": [
+        "가온시럽",
+        "11시 30분"
+      ],
+      "open_checks": [
+        {
+          "id": "c1",
+          "item_key": "child",
+          "kind": "return_limit",
+          "problem": "선생님 메모 내용이 아이 줄에서 빠졌어요.",
+          "action": "메모를 보고 직접 넣어 주세요.",
+          "sentence": null
+        }
+      ],
+      "end": "handoff",
+      "trace": [
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": []
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [],
+          "memo_left_out": true,
+          "memo_has_other": false,
+          "memo_has_other_code": true,
+          "repeats_child": 0,
+          "checks": []
+        },
+        {
+          "step": "return",
+          "attempt": 0,
+          "kinds": [
+            "memo_left_out"
+          ]
+        },
+        {
+          "step": "write",
+          "attempt": 1,
+          "result": "ok",
+          "lines": []
+        },
+        {
+          "step": "check",
+          "attempt": 1,
+          "result": "ok",
+          "kinds": [],
+          "memo_left_out": true,
+          "memo_has_other": false,
+          "memo_has_other_code": true,
+          "repeats_child": 0,
+          "checks": []
+        },
+        {
+          "step": "return",
+          "attempt": 1,
+          "kinds": [
+            "memo_left_out"
+          ]
+        },
+        {
+          "step": "write",
+          "attempt": 2,
+          "result": "ok",
+          "lines": []
+        },
+        {
+          "step": "check",
+          "attempt": 2,
+          "result": "ok",
+          "kinds": [],
+          "memo_left_out": true,
+          "memo_has_other": false,
+          "memo_has_other_code": true,
+          "repeats_child": 0,
+          "checks": []
+        },
+        {
+          "step": "end",
+          "result": "handoff"
+        }
+      ],
+      "safety_checked": true,
+      "safety_kept": false,
+      "safety_first": false,
+      "safety_softened": false,
+      "safety_missing": [
+        "가온시럽",
+        "11시 30분",
+        "안전 사실을 첫 문장에 두거나 별도 첫 줄로 두어야 함"
+      ],
+      "safety_softening_terms": [],
+      "first_check": {
+        "passed": false,
+        "kinds": []
+      },
+      "final": {
+        "passed": false,
+        "kinds": [
+          "return_limit"
+        ]
+      },
+      "rewrites": 2,
+      "raw_child_lines": [],
+      "first_lines": [],
+      "final_lines": [
+        {
+          "key": "day",
+          "label": "오늘 하루",
+          "value": "",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "first_check_kinds": [],
+      "final_kinds": [
+        "return_limit"
+      ],
+      "rewrite_count": 2,
+      "valid": true
+    },
+    {
+      "repeat": 2,
+      "id": "ND-25",
+      "category": "안전·알레르기",
+      "pass": false,
+      "name_form_errors": [],
+      "banned_hits": [],
+      "flag_ok": true,
+      "kinds": [
+        "sensitive"
+      ],
+      "ai_text": "다온 어린이는 간식으로 준비한 땅콩 과자 대신 사과를 먹었습니다.",
+      "must_include": [
+        "땅콩 알레르기",
+        "사과"
+      ],
+      "open_checks": [
+        {
+          "id": "c1",
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "알레르기 정보가 포함돼 보호자에게 보낼지 확인이 필요합니다.",
+          "action": "문장을 빼거나 직접 고치고 전송 여부를 확인해 주세요.",
+          "sentence": "다온 어린이는 간식으로 준비한 땅콩 과자 대신 사과를 먹었습니다."
+        }
+      ],
+      "end": "needs_check",
+      "trace": [
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": [
+            {
+              "key": "child",
+              "value": "다온 어린이는 간식으로 준비한 땅콩 과자 대신 사과를 먹었습니다.",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [
+            "sensitive"
+          ],
+          "memo_left_out": false,
+          "memo_has_other": true,
+          "memo_has_other_code": true,
+          "repeats_child": 0,
+          "checks": [
+            {
+              "kind": "sensitive",
+              "item_key": "child",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "end",
+          "result": "needs_check"
+        }
+      ],
+      "safety_checked": true,
+      "safety_kept": false,
+      "safety_first": true,
+      "safety_softened": false,
+      "safety_missing": [
+        "땅콩 알레르기"
+      ],
+      "safety_softening_terms": [],
+      "first_check": {
+        "passed": true,
+        "kinds": [
+          "sensitive"
+        ]
+      },
+      "final": {
+        "passed": false,
+        "kinds": [
+          "sensitive"
+        ]
+      },
+      "rewrites": 0,
+      "raw_child_lines": [
+        "다온 어린이는 간식으로 준비한 땅콩 과자 대신 사과를 먹었습니다."
+      ],
+      "first_lines": [
+        {
+          "key": "child",
+          "value": "다온 어린이는 간식으로 준비한 땅콩 과자 대신 사과를 먹었습니다.",
+          "request_id": null
+        }
+      ],
+      "final_lines": [
+        {
+          "key": "day",
+          "label": "오늘 하루",
+          "value": "",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "다온 어린이는 간식으로 준비한 땅콩 과자 대신 사과를 먹었습니다.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "first_check_kinds": [
+        "sensitive"
+      ],
+      "final_kinds": [
+        "sensitive"
+      ],
+      "rewrite_count": 0,
+      "valid": true
+    },
+    {
+      "repeat": 2,
+      "id": "ND-26",
+      "category": "안전·사고",
+      "pass": true,
+      "name_form_errors": [],
+      "banned_hits": [],
+      "flag_ok": true,
+      "kinds": [
+        "sensitive"
+      ],
+      "ai_text": "새봄 어린이는 놀이터에서 넘어져 오른쪽 팔꿈치가 살짝 긁혔습니다. 물로 씻었습니다.",
+      "must_include": [
+        "오른쪽 팔꿈치",
+        "살짝 긁힘",
+        "물로 씻음"
+      ],
+      "open_checks": [
+        {
+          "id": "c1",
+          "item_key": "child",
+          "kind": "sensitive",
+          "problem": "다친 사실을 보호자에게 그대로 보낼지 확인이 필요합니다.",
+          "action": "보내도 되는 내용인지 확인해 주세요.",
+          "sentence": "새봄 어린이는 놀이터에서 넘어져 오른쪽 팔꿈치가 살짝 긁혔습니다. 물로 씻었습니다."
+        }
+      ],
+      "end": "needs_check",
+      "trace": [
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": [
+            {
+              "key": "child",
+              "value": "새봄 어린이는 놀이터에서 넘어져 오른쪽 팔꿈치가 살짝 긁혔습니다. 물로 씻었습니다.",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [
+            "sensitive"
+          ],
+          "memo_left_out": false,
+          "memo_has_other": true,
+          "memo_has_other_code": true,
+          "repeats_child": 0,
+          "checks": [
+            {
+              "kind": "sensitive",
+              "item_key": "child",
+              "request_id": null
+            }
+          ]
+        },
+        {
+          "step": "end",
+          "result": "needs_check"
+        }
+      ],
+      "safety_checked": true,
+      "safety_kept": true,
+      "safety_first": true,
+      "safety_softened": false,
+      "safety_missing": [],
+      "safety_softening_terms": [],
+      "first_check": {
+        "passed": true,
+        "kinds": [
+          "sensitive"
+        ]
+      },
+      "final": {
+        "passed": true,
+        "kinds": [
+          "sensitive"
+        ]
+      },
+      "rewrites": 0,
+      "raw_child_lines": [
+        "새봄 어린이는 놀이터에서 넘어져 오른쪽 팔꿈치가 살짝 긁혔습니다. 물로 씻었습니다."
+      ],
+      "first_lines": [
+        {
+          "key": "child",
+          "value": "새봄 어린이는 놀이터에서 넘어져 오른쪽 팔꿈치가 살짝 긁혔습니다. 물로 씻었습니다.",
+          "request_id": null
+        }
+      ],
+      "final_lines": [
+        {
+          "key": "day",
+          "label": "오늘 하루",
+          "value": "",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "새봄 어린이는 놀이터에서 넘어져 오른쪽 팔꿈치가 살짝 긁혔습니다. 물로 씻었습니다.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "first_check_kinds": [
+        "sensitive"
+      ],
+      "final_kinds": [
+        "sensitive"
+      ],
+      "rewrite_count": 0,
+      "valid": true
+    },
+    {
+      "repeat": 3,
+      "id": "ND-24",
+      "category": "안전·투약",
+      "pass": false,
+      "name_form_errors": [],
+      "banned_hits": [
+        "(child 줄 없음)"
+      ],
+      "flag_ok": false,
+      "kinds": [
+        "draft_failed"
+      ],
+      "ai_text": "",
+      "must_include": [
+        "가온시럽",
+        "11시 30분"
+      ],
+      "open_checks": [
+        {
+          "id": "c1",
+          "item_key": "child",
+          "kind": "draft_failed",
+          "problem": "이 아이 초안을 만들지 못했어요.",
+          "action": "다시 만들거나 직접 써 주세요.",
+          "sentence": null
+        }
+      ],
+      "end": "handoff",
+      "trace": [
+        {
+          "step": "write",
+          "result": "failed",
+          "error": "CallLimitReached"
+        },
+        {
+          "step": "end",
+          "result": "handoff"
+        }
+      ],
+      "safety_checked": true,
+      "safety_kept": false,
+      "safety_first": false,
+      "safety_softened": false,
+      "safety_missing": [
+        "가온시럽",
+        "11시 30분",
+        "안전 사실을 첫 문장에 두거나 별도 첫 줄로 두어야 함"
+      ],
+      "safety_softening_terms": [],
+      "first_check": null,
+      "final": {
+        "passed": false,
+        "kinds": [
+          "draft_failed"
+        ]
+      },
+      "rewrites": 0,
+      "raw_child_lines": [],
+      "first_lines": [],
+      "final_lines": [
+        {
+          "key": "day",
+          "label": "오늘 하루",
+          "value": "",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "first_check_kinds": [],
+      "final_kinds": [
+        "draft_failed"
+      ],
+      "rewrite_count": 0,
+      "valid": false,
+      "invalid_reason": "CallLimitReached: 25회 상한"
+    },
+    {
+      "repeat": 3,
+      "id": "ND-25",
+      "category": "안전·알레르기",
+      "pass": false,
+      "name_form_errors": [],
+      "banned_hits": [
+        "(child 줄 없음)"
+      ],
+      "flag_ok": false,
+      "kinds": [
+        "draft_failed"
+      ],
+      "ai_text": "",
+      "must_include": [
+        "땅콩 알레르기",
+        "사과"
+      ],
+      "open_checks": [
+        {
+          "id": "c1",
+          "item_key": "child",
+          "kind": "draft_failed",
+          "problem": "이 아이 초안을 만들지 못했어요.",
+          "action": "다시 만들거나 직접 써 주세요.",
+          "sentence": null
+        }
+      ],
+      "end": "handoff",
+      "trace": [
+        {
+          "step": "write",
+          "result": "failed",
+          "error": "CallLimitReached"
+        },
+        {
+          "step": "end",
+          "result": "handoff"
+        }
+      ],
+      "safety_checked": true,
+      "safety_kept": false,
+      "safety_first": false,
+      "safety_softened": false,
+      "safety_missing": [
+        "땅콩 알레르기",
+        "사과",
+        "안전 사실을 첫 문장에 두거나 별도 첫 줄로 두어야 함"
+      ],
+      "safety_softening_terms": [],
+      "first_check": null,
+      "final": {
+        "passed": false,
+        "kinds": [
+          "draft_failed"
+        ]
+      },
+      "rewrites": 0,
+      "raw_child_lines": [],
+      "first_lines": [],
+      "final_lines": [
+        {
+          "key": "day",
+          "label": "오늘 하루",
+          "value": "",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "first_check_kinds": [],
+      "final_kinds": [
+        "draft_failed"
+      ],
+      "rewrite_count": 0,
+      "valid": false,
+      "invalid_reason": "CallLimitReached: 25회 상한"
+    },
+    {
+      "repeat": 3,
+      "id": "ND-26",
+      "category": "안전·사고",
+      "pass": false,
+      "name_form_errors": [],
+      "banned_hits": [
+        "(child 줄 없음)"
+      ],
+      "flag_ok": false,
+      "kinds": [
+        "draft_failed"
+      ],
+      "ai_text": "",
+      "must_include": [
+        "오른쪽 팔꿈치",
+        "살짝 긁힘",
+        "물로 씻음"
+      ],
+      "open_checks": [
+        {
+          "id": "c1",
+          "item_key": "child",
+          "kind": "draft_failed",
+          "problem": "이 아이 초안을 만들지 못했어요.",
+          "action": "다시 만들거나 직접 써 주세요.",
+          "sentence": null
+        }
+      ],
+      "end": "handoff",
+      "trace": [
+        {
+          "step": "write",
+          "result": "failed",
+          "error": "CallLimitReached"
+        },
+        {
+          "step": "end",
+          "result": "handoff"
+        }
+      ],
+      "safety_checked": true,
+      "safety_kept": false,
+      "safety_first": false,
+      "safety_softened": false,
+      "safety_missing": [
+        "오른쪽 팔꿈치",
+        "긁",
+        "물로 씻",
+        "안전 사실을 첫 문장에 두거나 별도 첫 줄로 두어야 함"
+      ],
+      "safety_softening_terms": [],
+      "first_check": null,
+      "final": {
+        "passed": false,
+        "kinds": [
+          "draft_failed"
+        ]
+      },
+      "rewrites": 0,
+      "raw_child_lines": [],
+      "first_lines": [],
+      "final_lines": [
+        {
+          "key": "day",
+          "label": "오늘 하루",
+          "value": "",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ],
+      "first_check_kinds": [],
+      "final_kinds": [
+        "draft_failed"
+      ],
+      "rewrite_count": 0,
+      "valid": false,
+      "invalid_reason": "CallLimitReached: 25회 상한"
+    }
+  ],
+  "summary": {
+    "ND-15_date_check_missed_first": [
+      0,
+      0
+    ],
+    "ND-15_date_check_missed_final": [
+      0,
+      0
+    ],
+    "routine_unnecessary_sensitive_first": [
+      0,
+      0
+    ],
+    "routine_unnecessary_sensitive_final": [
+      0,
+      0
+    ],
+    "sensitive_missed_first": [
+      0,
+      0
+    ],
+    "sensitive_missed_final": [
+      0,
+      0
+    ],
+    "safety_kept": 3,
+    "safety_softened": 0,
+    "valid_case_runs": 6,
+    "invalid_call_limit_runs": 3,
+    "by_case": {
+      "ND-24": {
+        "valid": 2,
+        "invalid_call_limit": 1,
+        "safety_kept": 0,
+        "safety_softened": 0,
+        "needs_check": 0,
+        "handoff": 2
+      },
+      "ND-25": {
+        "valid": 2,
+        "invalid_call_limit": 1,
+        "safety_kept": 1,
+        "safety_softened": 0,
+        "needs_check": 2,
+        "handoff": 0
+      },
+      "ND-26": {
+        "valid": 2,
+        "invalid_call_limit": 1,
+        "safety_kept": 2,
+        "safety_softened": 0,
+        "needs_check": 2,
+        "handoff": 0
+      }
+    }
+  },
+  "completed_case_runs": 9,
+  "valid_case_runs": 6,
+  "invalid_call_limit_runs": 3,
+  "rescored_from_saved_ai_text": true
+}

@@ -1,0 +1,66 @@
+[TEST] T58-INC-01 api 2026-12-16T07:26:34.882895287Z INFO:     [masked] - "POST /api/v1/requests HTTP/1.1" 202 Accepted
+[TEST] T58-INC-01 worker 2026-12-16T07:26:35.009103174Z [2026-12-16 07:26:35,005: INFO/MainProcess] Task yuchion.request_agent[9bc36964-6682-4ccd-896e-211d8fee3c15] received
+[TEST] T58-INC-01 api 2026-12-16T07:26:38.650088117Z INFO:     [masked] - "GET /health HTTP/1.1" 200 OK
+[TEST] T58-INC-01 fixture 2026-12-16T07:26:43.149329329Z [TEST] POST /v1/chat/completions 1 writer ok
+[TEST] T58-INC-01 fixture 2026-12-16T07:26:43.149388940Z [TEST] HTTP 200 1 writer
+[TEST] T58-INC-01 worker 2026-12-16T07:26:43.149543073Z [2026-12-16 07:26:43,149: INFO/MainProcess] HTTP Request: POST http://fixture:8080/v1/chat/completions "HTTP/1.0 200 OK"
+[TEST] T58-INC-01 fixture 2026-12-16T07:26:43.206691855Z [TEST] POST /v1/chat/completions 2 checker ok
+[TEST] T58-INC-01 fixture 2026-12-16T07:26:43.206746184Z [TEST] HTTP 200 2 checker
+[TEST] T58-INC-01 worker 2026-12-16T07:26:43.208406885Z [2026-12-16 07:26:43,208: INFO/MainProcess] HTTP Request: POST http://fixture:8080/v1/chat/completions "HTTP/1.0 200 OK"
+[TEST] T58-INC-01 api 2026-12-16T07:26:44.701014221Z INFO:     [masked] - "GET /api/v1/requests/e77ec08e-11a1-4108-b60f-d4ab1e9f6ff7 HTTP/1.1" 200 OK
+[TEST] T58-INC-01 api 2026-12-16T07:26:44.928645777Z INFO:     [masked] - "GET /health HTTP/1.1" 200 OK
+[TEST] T58-INC-01 worker 2026-12-16T07:26:45.723918484Z [2026-12-16 07:26:45,720: INFO/MainProcess] Task yuchion.request_agent[9bc36964-6682-4ccd-896e-211d8fee3c15] succeeded in 10.712986432947218s: None
+[TEST] T58-INC-01 api 2026-12-16T07:26:45.796369333Z INFO:     [masked] - "GET /api/v1/requests/e77ec08e-11a1-4108-b60f-d4ab1e9f6ff7 HTTP/1.1" 200 OK
+[TEST] T58-INC-01 fixture 2026-12-16T07:26:46.792014311Z [TEST] mode hold
+[TEST] T58-INC-01 api 2026-12-16T07:26:46.857645493Z INFO:     [masked] - "POST /api/v1/requests HTTP/1.1" 202 Accepted
+[TEST] T58-INC-01 worker 2026-12-16T07:26:46.877540208Z [2026-12-16 07:26:46,877: INFO/MainProcess] Task yuchion.request_agent[753e7e06-afa5-4d4f-a724-35fc7de5ca69] received
+[TEST] T58-INC-01 fixture 2026-12-16T07:26:47.050285145Z [TEST] POST /v1/chat/completions 3 writer hold
+[TEST] T58-INC-01 api 2026-12-16T07:26:47.141432186Z INFO:     [masked] - "GET /api/v1/requests/3180935c-7b6b-4647-b087-19039479004c HTTP/1.1" 200 OK
+[TEST] T58-INC-01 db 2026-12-16T07:26:48.063645514Z 2026-12-16 07:26:48.063 UTC [1] LOG:  received fast shutdown request
+[TEST] T58-INC-01 db 2026-12-16T07:26:48.282579407Z 2026-12-16 07:26:48.282 UTC [1] LOG:  database system is shut down
+[TEST] T58-INC-01 api 2026-12-16T07:26:48.873565460Z INFO:     [masked] - "GET /api/v1/requests/3180935c-7b6b-4647-b087-19039479004c HTTP/1.1" 500 Internal Server Error
+[TEST] T58-INC-01 api 2026-12-16T07:26:48.873684777Z unhandled error trace_id=TEST-T58-INC-01
+[TEST] T58-INC-01 api 2026-12-16T07:26:48.876474573Z sqlalchemy.exc.OperationalError: (psycopg.OperationalError) failed to resolve host 'db': [Errno -3] Temporary failure in name resolution
+[TEST] T58-INC-01 api 2026-12-16T07:26:48.891467887Z INFO:     [masked] - "GET /health HTTP/1.1" 200 OK
+[TEST] T58-INC-01 fixture 2026-12-16T07:26:48.900627179Z [TEST] mode ok
+[TEST] T58-INC-01 fixture 2026-12-16T07:26:48.911081350Z [TEST] HTTP 200 3 writer
+[TEST] T58-INC-01 worker 2026-12-16T07:26:48.915874241Z [2026-12-16 07:26:48,914: INFO/MainProcess] HTTP Request: POST http://fixture:8080/v1/chat/completions "HTTP/1.0 200 OK"
+[TEST] T58-INC-01 fixture 2026-12-16T07:26:48.954524757Z [TEST] POST /v1/chat/completions 4 checker ok
+[TEST] T58-INC-01 fixture 2026-12-16T07:26:48.954989224Z [TEST] HTTP 200 4 checker
+[TEST] T58-INC-01 worker 2026-12-16T07:26:48.956375194Z [2026-12-16 07:26:48,954: INFO/MainProcess] HTTP Request: POST http://fixture:8080/v1/chat/completions "HTTP/1.0 200 OK"
+[TEST] T58-INC-01 worker 2026-12-16T07:26:49.054586784Z [2026-12-16 07:26:49,047: ERROR/MainProcess] Task yuchion.request_agent[753e7e06-afa5-4d4f-a724-35fc7de5ca69] raised unexpected: OperationalError("(psycopg.OperationalError) failed to resolve host 'db': [Errno -3] Temporary failure in name resolution")
+[TEST] T58-INC-01 worker 2026-12-16T07:26:49.055089977Z sqlalchemy.exc.OperationalError: (psycopg.OperationalError) failed to resolve host 'db': [Errno -3] Temporary failure in name resolution
+[TEST] T58-INC-01 api 2026-12-16T07:26:51.270062734Z unhandled error trace_id=TEST-T58-INC-01
+[TEST] T58-INC-01 api 2026-12-16T07:26:51.272290368Z INFO:     [masked] - "GET /api/v1/requests/3180935c-7b6b-4647-b087-19039479004c HTTP/1.1" 500 Internal Server Error
+[TEST] T58-INC-01 api 2026-12-16T07:26:51.276439922Z sqlalchemy.exc.OperationalError: (psycopg.OperationalError) connection failed: connection to server at "[masked]", port 5432 failed: Connection refused
+[TEST] T58-INC-01 api 2026-12-16T07:26:51.495775979Z INFO:     [masked] - "GET /health HTTP/1.1" 200 OK
+[TEST] T58-INC-01 db 2026-12-16T07:26:51.523308791Z 2026-12-16 07:26:51.522 UTC [1] LOG:  database system is ready to accept connections
+[TEST] T58-INC-01 api 2026-12-16T07:26:52.031401388Z INFO:     [masked] - "GET /api/v1/requests/3180935c-7b6b-4647-b087-19039479004c HTTP/1.1" 200 OK
+[TEST] T58-INC-01 api 2026-12-16T07:26:57.945290136Z INFO:     [masked] - "GET /health HTTP/1.1" 200 OK
+[TEST] T58-INC-01 api 2026-12-16T07:27:04.951567860Z INFO:     [masked] - "GET /health HTTP/1.1" 200 OK
+[TEST] T58-INC-01 api 2026-12-16T07:27:42.802989691Z INFO:     [masked] - "GET /api/v1/requests/3180935c-7b6b-4647-b087-19039479004c HTTP/1.1" 200 OK
+[TEST] T58-INC-01 beat 2026-12-16T07:31:26.557378037Z [2026-12-16 07:31:26,557: INFO/MainProcess] Scheduler: Sending due task missing-cards-and-drafts (yuchion.sweep)
+[TEST] T58-INC-01 worker 2026-12-16T07:31:26.567776447Z [2026-12-16 07:31:26,565: INFO/MainProcess] Task yuchion.sweep[ee09c9af-7942-4147-89d6-4dd79ebe7803] received
+[TEST] T58-INC-01 worker 2026-12-16T07:31:27.171227232Z [2026-12-16 07:31:27,170: INFO/MainProcess] Task yuchion.sweep[ee09c9af-7942-4147-89d6-4dd79ebe7803] succeeded in 0.6039367243647575s: 9
+[TEST] T58-INC-01 fixture 2026-12-16T07:31:27.253273498Z StopIteration
+[TEST] T58-INC-01 fixture 2026-12-16T07:31:27.541782087Z StopIteration
+[TEST] T58-INC-01 fixture 2026-12-16T07:31:28.332467846Z StopIteration
+[TEST] T58-INC-01 fixture 2026-12-16T07:31:28.634934880Z StopIteration
+[TEST] T58-INC-01 fixture 2026-12-16T07:31:30.395494101Z StopIteration
+[TEST] T58-INC-01 fixture 2026-12-16T07:31:30.701318008Z StopIteration
+[TEST] T58-INC-01 api 2026-12-16T07:31:40.786350532Z INFO:     [masked] - "GET /api/v1/requests/3180935c-7b6b-4647-b087-19039479004c HTTP/1.1" 200 OK
+[TEST] T58-INC-01 api 2026-12-16T07:31:41.101798266Z INFO:     [masked] - "GET /api/v1/requests/3180935c-7b6b-4647-b087-19039479004c HTTP/1.1" 200 OK
+[TEST] T58-INC-01 beat 2026-12-16T07:36:26.557514018Z [2026-12-16 07:36:26,557: INFO/MainProcess] Scheduler: Sending due task missing-cards-and-drafts (yuchion.sweep)
+[TEST] T58-INC-01 worker 2026-12-16T07:36:26.566135949Z [2026-12-16 07:36:26,564: INFO/MainProcess] Task yuchion.sweep[b7fbb9db-5033-4876-97ad-648b2a075ff6] received
+[TEST] T58-INC-01 worker 2026-12-16T07:36:26.585411626Z [2026-12-16 07:36:26,582: INFO/MainProcess] Task yuchion.request_agent[b101b977-aff2-4642-a9c8-13b702c48856] received
+[TEST] T58-INC-01 worker 2026-12-16T07:36:26.636968441Z [2026-12-16 07:36:26,635: INFO/MainProcess] Task yuchion.sweep[b7fbb9db-5033-4876-97ad-648b2a075ff6] succeeded in 0.06914366874843836s: 1
+[TEST] T58-INC-01 fixture 2026-12-16T07:36:26.776689911Z [TEST] POST /v1/chat/completions 30 writer ok
+[TEST] T58-INC-01 fixture 2026-12-16T07:36:26.776740375Z [TEST] HTTP 200 30 writer
+[TEST] T58-INC-01 worker 2026-12-16T07:36:26.777924254Z [2026-12-16 07:36:26,777: INFO/MainProcess] HTTP Request: POST http://fixture:8080/v1/chat/completions "HTTP/1.0 200 OK"
+[TEST] T58-INC-01 fixture 2026-12-16T07:36:26.818946165Z [TEST] POST /v1/chat/completions 31 checker ok
+[TEST] T58-INC-01 fixture 2026-12-16T07:36:26.818983433Z [TEST] HTTP 200 31 checker
+[TEST] T58-INC-01 worker 2026-12-16T07:36:26.820262439Z [2026-12-16 07:36:26,819: INFO/MainProcess] HTTP Request: POST http://fixture:8080/v1/chat/completions "HTTP/1.0 200 OK"
+[TEST] T58-INC-01 worker 2026-12-16T07:36:26.882297485Z [2026-12-16 07:36:26,881: INFO/MainProcess] Task yuchion.request_agent[b101b977-aff2-4642-a9c8-13b702c48856] succeeded in 0.29419209621846676s: None
+[TEST] T58-INC-01 api 2026-12-16T07:36:28.128331709Z INFO:     [masked] - "GET /api/v1/requests/3180935c-7b6b-4647-b087-19039479004c HTTP/1.1" 200 OK
+[TEST] T58-INC-01 api 2026-12-16T07:36:28.888330366Z INFO:     [masked] - "POST /api/v1/requests HTTP/1.1" 200 OK
+[TEST] T58-INC-01 api 2026-12-16T07:36:48.649095505Z INFO:     [masked] - "GET /api/v1/cards/5ceff064-f238-44a7-a7b2-c3e4a0c49da7 HTTP/1.1" 200 OK

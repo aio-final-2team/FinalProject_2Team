@@ -96,3 +96,7 @@ def test_direct_notice_follows_model_scope_kind_after_risk(risk, expected):
 
 def test_child_harm_line_is_shared_by_fallback():
     assert child_harm("[TEST] 선생님에게 맞은 것 같아요") and not child_harm("[TEST] 시간을 엄마한테 맞춰 주세요")
+
+
+def test_model_free_fallback_does_not_guess_harmful_kind():
+    assert scope_kind("원 운영과 무관한 해로운 요청을 도와주세요", "other") is None
