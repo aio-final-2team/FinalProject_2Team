@@ -14,7 +14,10 @@ class Repository:
     def __init__(self, user, child_id):
         self.user, self.child = user, child_id
         child = store.state().children.get(child_id)
-        if user.role != "parent" or not child or child.org_id != user.org_id or user.id not in child.guardian_ids:
+        withdrawn = any(e.org_id == user.org_id and e.action == "photo_scope_changed"
+                        and e.detail.get("child_id") == str(child_id) and e.detail.get("withdrawn")
+                        for e in store.state().events)
+        if user.role != "parent" or not child or child.org_id != user.org_id or user.id not in child.guardian_ids or withdrawn:
             raise ApiError(403, "FORBIDDEN_ROLE")
         if not any(i["item"] == "child_face" and i["agreed_at"] is not None for i in consents.get(user)["items"]):
             raise ApiError(403, "CONSENT_REQUIRED")

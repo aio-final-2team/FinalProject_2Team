@@ -43,3 +43,12 @@ def test_permissions_validation_and_no_temporary_photo_file(client, parent, pare
     assert MARKER not in response.text
     store.state().consents.pop((seed.ORG, seed.PARENT, "child_face", CONSENT_VERSION))
     assert client.get(URL, headers=parent).status_code == 403
+
+
+def test_withdrawn_child_relinked_in_memory_is_denied(client, parent):
+    from app import backend
+    backend.class_photos.withdraw(seed.CHILD)
+    store.state().children[seed.CHILD].guardian_ids.append(seed.PARENT)
+    assert client.get(URL, headers=parent).status_code == 403
+    assert client.post(URL, headers=parent).status_code == 403
+    assert client.delete(URL, headers=parent).status_code == 403

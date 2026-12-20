@@ -17,8 +17,10 @@ class Repository:
     def __init__(self, conn, user, child_id):
         self.conn, self.user = conn, user
         self.key = dict(org=user.org_id, child=child_id, user=user.id, version=CONSENT_VERSION)
-        linked = conn.scalar(text("""SELECT EXISTS (SELECT 1 FROM child_guardians
-            WHERE org_id=:org AND child_id=:child AND user_id=:user)"""), self.key)
+        linked = conn.scalar(text("""SELECT EXISTS (SELECT 1 FROM child_guardians g
+            JOIN children c ON (c.id,c.org_id)=(g.child_id,g.org_id)
+            WHERE g.org_id=:org AND g.child_id=:child AND g.user_id=:user
+                AND c.withdrawn_at IS NULL)"""), self.key)
         if user.role != "parent" or not linked:
             raise ApiError(403, "FORBIDDEN_ROLE")
         agreed = _get(conn, user)
