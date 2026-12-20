@@ -26,12 +26,13 @@ def seed_memories(connection):
     now, pending = datetime.now(KST), []
     for index, answer in enumerate(DATA["saved_answers"]):
         parsed = parse_document((FIXTURES / answer["document"]).read_text(encoding="utf-8"))
-        source = connection.execute(text("""
-            SELECT d.id AS document, c.id AS chunk FROM documents d JOIN document_chunks c
+        sources = connection.execute(seed_text(connection,"""
+            SELECT d.id AS document, c.id AS chunk,c.content FROM documents d JOIN document_chunks c
               ON (c.document_id,c.org_id)=(d.id,d.org_id)
             WHERE d.org_id=:org AND d.content_sha256=:sha AND d.status='active'
-              AND position(:quote in c.content)>0 ORDER BY c.id LIMIT 1
-        """), {"org": seed.ORG, "sha": parsed.content_sha256, 'quote': answer['quote']}).mappings().first()
+              ORDER BY c.id
+        """, reads=('document_chunks.content',)), {"org": seed.ORG, "sha": parsed.content_sha256}).mappings().all()
+        source = next((row for row in sources if answer["quote"] in row["content"]), None)
         if source is None:
             print(f"경고: 근거 문서가 없어 승인 답 건너뜀: {answer['key']}")
             continue
@@ -117,17 +118,17 @@ def seed_memories(connection):
                 VALUES (:id,:org,:owner,:reason_code,:rule_text,CAST(:json AS jsonb),:status,:created,:decided)
                 ON CONFLICT DO NOTHING
             """, writes={"rule_text": 'memory_rules.rule_text', "json": 'memory_rules.rule_json'}), values)
-    vectors = embedding.embed([answer["question"] for answer in pending]) if pending else []
+    vectors = embedding.embed([embedding.masked(connection, seed.ORG, answer["question"]) for answer in pending]) if pending else []
     if len(vectors) != len(pending) or any(len(vector) != 1024 for vector in vectors):
         print("경고: EMBEDDING_MODEL=BAAI/bge-m3 또는 실제 모델을 사용할 수 없어 saved_answers는 건너뜀")
         return 0
     for values, vector in zip(pending, vectors, strict=True):
-        connection.execute(text("""
+        connection.execute(seed_text(connection, """
             INSERT INTO saved_answers(id,org_id,classroom_id,question,question_embedding,embedding_model,
                                       embedding_version,answer,source_card_id,approved_by,created_at)
             VALUES (:id,:org,:scope,:question,CAST(:vector AS vector),:model,:version,:answer,:card,:teacher,:sent)
             ON CONFLICT DO NOTHING
-        """), {**values, "vector": str(vector), "model": embedding.MODEL, "version": embedding.VERSION})
+        """, writes={'question': 'saved_answers.question', 'answer': 'saved_answers.answer'}), {**values, "vector": str(vector), "model": embedding.MODEL, "version": embedding.VERSION})
         connection.execute(text("""
             INSERT INTO saved_answer_sources(saved_answer_id,org_id,document_id)
             VALUES (:id,:org,:document) ON CONFLICT DO NOTHING

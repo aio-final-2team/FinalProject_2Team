@@ -416,10 +416,10 @@ def list_memories(user, kind, page, size, sort):
         """ + VISIBLE_MEMORY, reads=('memories.content', 'memories.structured')), values).mappings(), child_name="children.display_name")
         saved, rules = [], []
         if user.role == "teacher":
-            saved = [dict(row) for row in connection.execute(text("""
+            saved = [dict(row) for row in connection.execute(pii_text("""
                 SELECT id,question,answer,status,created_at AS approved_at FROM saved_answers
                 WHERE org_id=:org AND approved_by=:owner ORDER BY created_at DESC,id
-            """), values).mappings()]
+            """, reads=('saved_answers.question', 'saved_answers.answer')), values).mappings()]
             rules = [dict(row) for row in connection.execute(pii_json("""
                 SELECT id,reason_code,rule_text,rule_json,status,created_at FROM memory_rules
                 WHERE org_id=:org AND owner_id=:owner ORDER BY created_at DESC,id

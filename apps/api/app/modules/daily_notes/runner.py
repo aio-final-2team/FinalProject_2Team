@@ -100,9 +100,10 @@ def _legacy_materials(connection, entry, values):
         ORDER BY r.created_at, r.id
     """, reads=('text=requests.body', 'requests.care_detail')), {**values, "types": list(NOTE_REQUEST_TYPES), "start": start, "end": start + timedelta(days=1)}).mappings().all()
     # 식단표는 다음 주 것을 미리 올려 두므로, 가장 늦게 적용된 식단보다 그날 줄(| MM-DD)이 있는 식단을 먼저 고른다.
-    menu = connection.execute(pii_text("""
+    from app.core.pii_fields import decode_value
+    menus = connection.execute(pii_text("""
         SELECT d.id AS document_id, d.title,
-               string_agg(c.content, E'\n' ORDER BY c.chunk_index) AS text
+               array_agg(c.content ORDER BY c.chunk_index) AS chunks
         FROM documents d JOIN document_chunks c ON (c.document_id,c.org_id)=(d.id,d.org_id)
         WHERE d.org_id=:org AND d.doc_type='menu' AND d.status='active' AND d.ingest_status='succeeded'
           AND d.visibility IN ('parents','all')
@@ -111,10 +112,14 @@ def _legacy_materials(connection, entry, values):
           AND (NOT EXISTS (SELECT 1 FROM document_classrooms dc WHERE dc.document_id=d.id AND dc.org_id=d.org_id)
                OR EXISTS (SELECT 1 FROM document_classrooms dc
                           WHERE dc.document_id=d.id AND dc.org_id=d.org_id AND dc.classroom_id=:class))
-        GROUP BY d.id
-        ORDER BY bool_or(c.content ~ ('\\|\\s*' || :mmdd || '([^0-9]|$)')) DESC,
-                 d.effective_from DESC NULLS LAST, d.created_at DESC, d.id LIMIT 1
-    """, reads=('documents.title',)), {**values, "mmdd": str(entry["note_date"])[5:10]}).mappings().one_or_none()
+        GROUP BY d.id ORDER BY d.effective_from DESC NULLS LAST, d.created_at DESC, d.id
+    """, reads=('documents.title',)), values).mappings().all()
+    menus = [dict(row, chunks=[decode_value(c, 'document_chunks.content') for c in row['chunks']]) for row in menus]
+    # PG 정규식 의미는 복원한 문단에 그대로 적용하고 동률의 기존 정렬을 유지해요.
+    matches = [connection.scalar(text("SELECT EXISTS(SELECT 1 FROM unnest(CAST(:chunks AS text[])) c WHERE c ~ ('\\|\\s*' || :mmdd || '([^0-9]|$)'))"),
+                                  dict(chunks=row['chunks'], mmdd=str(entry['note_date'])[5:10])) for row in menus]
+    chosen = next((row for row, matches_day in zip(menus, matches) if matches_day), next(iter(menus), None))
+    menu = dict(document_id=chosen['document_id'], title=chosen['title'], text='\n'.join(chosen['chunks'])) if chosen else None
     return requests, menu
 
 

@@ -85,7 +85,7 @@ def view(row, *, include_chunks=False) -> dict:
             chunks = connection.execute(pii_text("""
                 SELECT chunk_index AS index,location,content FROM document_chunks
                 WHERE document_id=:id AND org_id=:org ORDER BY chunk_index
-            """, reads=('document_chunks.location',)), {"id": row["id"], "org": row["org_id"]}).mappings().all()
+            """, reads=('document_chunks.location', 'document_chunks.content')), {"id": row["id"], "org": row["org_id"]}).mappings().all()
         item["chunks"] = [{**chunk, "suspicious": suspicious_chunk(chunk["content"])} for chunk in chunks]
     return item
 
@@ -176,7 +176,7 @@ def _others(connection, row, replaces_document_id) -> list[ParsedDocument]:
         chunks = connection.execute(pii_text("""
             SELECT chunk_index, location, content FROM document_chunks
             WHERE document_id=:id AND org_id=:org ORDER BY chunk_index
-        """, reads=('document_chunks.location',)), {"id": doc["id"], "org": doc["org_id"]}).mappings().all()
+        """, reads=('document_chunks.location', 'document_chunks.content')), {"id": doc["id"], "org": doc["org_id"]}).mappings().all()
         body = "\n".join(c["content"] for c in chunks)
         out.append(ParsedDocument(meta=_meta(doc), body=body, content_sha256=doc["content_sha256"],
                                   chunks=tuple(Chunk(c["chunk_index"], c["location"] or "", c["content"])
@@ -358,7 +358,7 @@ def run_ingest(document_id, data: bytes, replaces, *, prior_type=None):
                 connection.execute(pii_text("""
                     INSERT INTO document_chunks (document_id, org_id, chunk_index, location, content)
                     VALUES (:d, :org, :i, :loc, :content)
-                """, writes={'loc': 'document_chunks.location'}), {"d": document_id, "org": row["org_id"], "i": chunk.index, "loc": chunk.location,
+                """, writes={'loc': 'document_chunks.location', 'content': 'document_chunks.content'}), {"d": document_id, "org": row["org_id"], "i": chunk.index, "loc": chunk.location,
                        "content": chunk.content})
             status = "conflict_pending" if conflicts else "active"
             supersedes = replaces if (replaces is not None and not conflicts) else None

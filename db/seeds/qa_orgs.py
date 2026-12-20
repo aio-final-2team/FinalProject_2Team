@@ -1,5 +1,7 @@
 """기존 시드를 임시 표에서 재사용해 QA 원을 만들어요. 공개 표·기존 QA 행은 덮지 않아요."""
 
+from db.seeds.pii import seed_text
+
 import json
 import logging
 import re
@@ -93,10 +95,17 @@ def template(connection):
             seeder(connection)
         # 지난 2주 자료는 되돌린 날 기준으로 새로 만들어요. 보호자 요청 날짜도 오늘에 맞춰요.
         seed_history(connection, write_media=False, relative_requests=True)
-        connection.execute(text("""UPDATE pg_temp.document_chunks q SET embedding=d.embedding,
-            embedding_model=d.embedding_model, embedding_version=d.embedding_version
-            FROM public.document_chunks d WHERE d.org_id=:demo AND d.content=q.content AND d.embedding IS NOT NULL
-        """), {"demo": seed.ORG})
+        originals = {row.content: row for row in connection.execute(seed_text(connection, """
+            SELECT content,embedding,embedding_model,embedding_version FROM public.document_chunks
+            WHERE org_id=:demo AND embedding IS NOT NULL AND embedding_version=:version AND embedding_model=:model
+        """, reads=('document_chunks.content',)), {'demo': seed.ORG, 'version': embedding.VERSION, 'model': embedding.MODEL})}
+        for row in connection.execute(seed_text(connection, 'SELECT id,content FROM pg_temp.document_chunks',
+                                                 reads=('document_chunks.content',))):
+            original = originals.get(row.content)
+            if original is not None:
+                connection.execute(text("""UPDATE pg_temp.document_chunks SET embedding=CAST(:embedding AS vector),
+                    embedding_model=:model,embedding_version=:version WHERE id=:id"""),
+                    dict(id=row.id, embedding=original.embedding, model=original.embedding_model, version=original.embedding_version))
         # 같은 자료는 한 번만 채우고 다섯 원에 복사해요. 공개 표를 fill_missing에 넘기지 않아요.
         embedding.fill_missing(connection)
         return {table: [dict(row) for row in connection.execute(text(f"SELECT * FROM pg_temp.{table} WHERE " +

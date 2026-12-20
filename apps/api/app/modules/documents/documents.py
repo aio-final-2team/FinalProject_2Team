@@ -37,10 +37,14 @@ def store_public(connection, org_id, doc_type, title, source_url, fetched_at, lo
     connection.execute(pii_text("""
         INSERT INTO document_chunks (document_id,org_id,chunk_index,location,content)
         VALUES (:doc,:org,0,:location,:content) ON CONFLICT (document_id, chunk_index) DO NOTHING
-    """, writes={'location': 'document_chunks.location'}), {"doc": document, "org": org_id, "location": location, "content": text_body})
-    return connection.execute(text("""
-        SELECT id FROM document_chunks WHERE document_id=:doc AND chunk_index=0 AND content=:content
-    """), {"doc": document, "content": text_body}).scalar_one()
+    """, writes={'location': 'document_chunks.location', 'content': 'document_chunks.content'}), {"doc": document, "org": org_id, "location": location, "content": text_body})
+    chunk = connection.execute(pii_text("""
+        SELECT id,content FROM document_chunks WHERE document_id=:doc AND chunk_index=0
+    """, reads=('document_chunks.content',)), {"doc": document}).one()
+    if chunk.content != text_body:
+        raise NoResultFound("저장한 자료 본문이 달라요")
+    return chunk.id
+
 
 
 def discard_failed(user, document_id):

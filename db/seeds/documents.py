@@ -59,7 +59,7 @@ def seed_documents(connection) -> dict[str, list[str]]:
             connection.execute(seed_text(connection, """
                 INSERT INTO document_chunks (document_id, org_id, chunk_index, location, content)
                 VALUES (:d, :org, :i, :loc, :content)
-            """, writes={'loc': 'document_chunks.location'}), {"d": document_id, "org": seed.ORG, "i": chunk.index, "loc": chunk.location,
+            """, writes={'loc': 'document_chunks.location', 'content': 'document_chunks.content'}), {"d": document_id, "org": seed.ORG, "i": chunk.index, "loc": chunk.location,
                    "content": chunk.content})
         added.append(meta.id)
     connection.execute(text("""

@@ -6,7 +6,6 @@ ID가 고정이라 다시 실행해도 늘지 않고, 이미 있는 행·지운 
 글은 data/fixtures/kg-demo-01/history/, 사진은 data/fixtures/virtual_photos/(모두 AI로 만든 가상 사진)에서 읽어요.
 """
 
-
 from db.seeds.pii import seed_event_write
 import json
 from datetime import date, datetime, time, timedelta
@@ -178,9 +177,10 @@ def menu_line(connection, day):
     rows = connection.execute(seed_text(connection, r"""
         SELECT d.id,d.title,ch.content,abs(coalesce(d.effective_from, :day) - :day) AS distance FROM documents d JOIN document_chunks ch
           ON (ch.document_id,ch.org_id)=(d.id,d.org_id)
-        WHERE d.org_id=:org AND d.doc_type='menu' AND d.status='active' AND ch.content ~ ('\|\s*' || :mmdd || '\(')
-    """, reads=('documents.title',)), {"org": seed.ORG, "mmdd": f"{day:%m-%d}", "day": day}).mappings().all()
-    rows = [row for row in rows if '식단표' in row["title"]]
+        WHERE d.org_id=:org AND d.doc_type='menu' AND d.status='active'
+    """, reads=('documents.title', 'document_chunks.content')), {"org": seed.ORG, "mmdd": f"{day:%m-%d}", "day": day}).mappings().all()
+    rows = [row for row in rows if '식단표' in row['title'] and connection.scalar(text(r"SELECT :content ~ ('\|\s*' || :mmdd || '\(')"),
+        dict(content=row['content'], mmdd=f'{day:%m-%d}'))]
     if not rows:
         return None
     row = min(rows, key=lambda row: (row["distance"], row["title"]))

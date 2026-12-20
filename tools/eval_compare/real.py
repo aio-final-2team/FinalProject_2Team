@@ -68,9 +68,9 @@ def _document(event, s, teacher, *, legacy=False):
         doc = ingest._row(conn, teacher.org_id, key)
         if legacy:
             # 동결 조각을 기존 적재기로 검사하되 다음 단계의 원문·근거 ID는 유지한다.
-            body = "\n\n".join(conn.scalars(text("""
+            body = "\n\n".join(conn.scalars(pii_text("""
                 SELECT content FROM document_chunks WHERE document_id=:id ORDER BY chunk_index
-            """), dict(id=key)))
+            """, reads=('document_chunks.content',)), dict(id=key)))
             with patch.object(ingest, "transaction", lambda: nullcontext(conn)):
                 row, created = ingest.upload(teacher, doc["title"] + ".md", body.encode(), doc["doc_type"],
                                              doc["visibility"], [room], doc["effective_from"], key)

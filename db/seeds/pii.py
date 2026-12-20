@@ -41,6 +41,11 @@ def seed_text(connection, statement, **codec):
     revision = connection.scalar(text('SELECT version_num FROM alembic_version'))
     if revision is None:
         raise RuntimeError('시드 전에 마이그레이션 버전을 확정해 주세요')
+    codec = dict(codec)
+    search_fields = {'document_chunks.content', 'saved_answers.question', 'saved_answers.answer'}
+    if int(revision) < 56:
+        codec['reads'] = tuple(i for i in codec.get('reads', ()) if (i.partition('=')[2] or i) not in search_fields)
+        codec['writes'] = {k: v for k, v in codec.get('writes', {}).items() if v not in search_fields}
     if int(revision) >= 54:
         return pii_json(statement, **codec)
     codec = dict(codec)
@@ -71,7 +76,7 @@ def fixture_document_id(connection, title):
 def fixture_chunk(connection, title, location=None, contains=None):
     rows = connection.execute(seed_text(connection, '''SELECT ch.id,ch.content,ch.location,d.title
         FROM document_chunks ch JOIN documents d ON d.id=ch.document_id ORDER BY ch.id''',
-        reads=('document_chunks.location', 'documents.title'))).mappings()
+        reads=('document_chunks.location', 'documents.title', 'document_chunks.content'))).mappings()
     matches = [dict(row) for row in rows if row['title'] == title
                and (location is None or row['location'] == location)
                and (contains is None or contains in row['content'])]

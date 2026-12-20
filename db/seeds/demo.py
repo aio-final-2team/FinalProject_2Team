@@ -100,10 +100,10 @@ def seed_demo(connection, *, refresh_note_requests=False, write_media=True, sign
             VALUES (:id,:org,:title,:kind,'virtual',:status,'succeeded',:sha) ON CONFLICT DO NOTHING
         """, writes={'title': 'documents.title'}), {"id": document_id, "org": seed.ORG, "title": title, "kind": kind,
                "status": status, "sha": f"demo:{document_id}"})
-        connection.execute(text("""
+        connection.execute(seed_text(connection, """
             INSERT INTO document_chunks (document_id,org_id,chunk_index,content)
             VALUES (:id,:org,0,:content) ON CONFLICT DO NOTHING
-        """), {"id": document_id, "org": seed.ORG, "content": content})
+        """, writes={'content': 'document_chunks.content'}), {"id": document_id, "org": seed.ORG, "content": content})
     for request in seed.DEMO_NOTE_REQUESTS:
         connection.execute(seed_text(connection, """
             INSERT INTO requests (id,org_id,classroom_id,child_id,requester_id,client_request_id,type,title,body,created_at)

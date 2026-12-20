@@ -46,6 +46,7 @@ def listing(user, start, end):
             FROM documents d WHERE d.org_id=:org AND d.status='active' AND d.ingest_status='succeeded'
               AND d.doc_type IN ('schedule','notice') ORDER BY d.id
         """, reads=('documents.title', 'documents.source_url')), {"org": user.org_id}).mappings().all()
-        rows = [dict(row) | {"chunks": [dict(chunk) | {"location": decode_value(chunk["location"], "document_chunks.location")}
+        rows = [dict(row) | {"chunks": [dict(chunk) | {"location": decode_value(chunk["location"], "document_chunks.location"),
+                                                                "content": decode_value(chunk["content"], "document_chunks.content")}
                                        for chunk in row["chunks"]]} for row in rows]
         return items(user, rows, start, end)
