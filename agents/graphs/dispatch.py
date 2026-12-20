@@ -94,7 +94,7 @@ def _save_reply_group(ports, event, parts):
     return False
 
 
-def _save(ports, event, claim, result, inputs):
+def _save(ports, event, claim, result, inputs, *, errors=()):
     from app.core.constants import CARE_REQUEST_TYPES
 
     org, key, item = event.org_id, claim.dispatch_id, result.item
@@ -122,7 +122,7 @@ def _save(ports, event, claim, result, inputs):
             public = item.work_type == event.request_type and draft.kind in ("reply_draft", "consult_slots")
             card = ports.cards.save_card(*args, draft) if public else None
             ports.cards.save_review(*args, draft, card_id=card)
-        if (drafts and event.source_kind == "request" and item.work_type != event.request_type
+        if (drafts and not errors and event.source_kind == "request" and item.work_type != event.request_type
                 and req.get("status") == "classified"):
             # 내부안만 있어도 검토 대기다. 공개 카드가 없어 접수 스트림이 분류 중에 머물지 않게 한다.
             from app.modules.requests.events import set_status
@@ -279,12 +279,12 @@ def dispatch(incident: Incident, ports: OwnerPorts, claim: Claim, *, lease_until
                     linked.update(r.item for _, r in parts)
             except Exception as exc:
                 errors.append(exc)
-    # 원 업무의 공개 카드를 먼저 저장해 반대 업무 내부안이 카드 없는 알림을 앞서 만들지 않게 한다.
+    # 원 업무를 먼저 저장하고, 저장 오류가 있으면 내부안 전이는 오류 인계에 맡긴다.
     for item, result in sorted(results.items(), key=lambda pair: pair[0].work_type != kind):
         if item in linked:
             continue
         try:
-            _save(ports, incident, claims[item], result, inputs)
+            _save(ports, incident, claims[item], result, inputs, errors=errors)
         except Exception as exc:
             errors.append(exc)
     if errors:
