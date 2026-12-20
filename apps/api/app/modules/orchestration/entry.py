@@ -24,6 +24,7 @@ from app.core.db import transaction
 from app.core.request_id import active_trace_id
 from app.core.schedule import KST
 from app.modules.cards import commands as cards
+from app.modules.notifications.notifications import followup_event as _followup_event
 from app.modules.orchestration import store
 from app.modules.orchestration.interfaces import CardDraft, Incident, OwnerPorts, Report, RoleResult, WorkItem
 from app.modules.orchestration.scope import build_scope
@@ -147,25 +148,6 @@ def _unassigned_followup(conn, org, key, source, reviews):
         for row in rows:
             if row["card_id"] and row["status"] == "unassigned":
                 return row["card_id"]
-
-
-def _followup_event(conn, req, source, *, retry=False):
-    # 보통 분류 중 쌓인 글은 접수를 다시 연 이력으로 묶는다. 안내로 수신이 끝났으면 그 뒤 글이 기준이다.
-    event = conn.execute(text("""
-        SELECT e.id,e.created_at,e.action,e.to_status,m.id AS added_id,m.created_at AS added_at
-        FROM events m JOIN events e ON e.org_id=m.org_id AND e.request_id=m.request_id AND e.id<=m.id
-        WHERE m.org_id=:org AND m.request_id=:rid AND m.action='message_added' AND m.detail->>'message_id'=:mid
-          AND e.to_status <> 'classified'
-        ORDER BY e.id DESC LIMIT 1
-    """), dict(org=req["org_id"], rid=req["id"], mid=str(source["input_version"]))).mappings().first()
-    if not event:
-        return
-    if event["action"] == "message_added" and event["to_status"] == "received":
-        return event
-    # 검토 중의 일반 추가 글은 접수 때 바로 알린다. 그때 수신자가 없었던 경우에만 복구한다.
-    if ((event["action"] == "classified" and event["to_status"] == "awaiting_review")
-            or (retry and event["to_status"] in ("awaiting_review", "needs_info"))):
-        return dict(id=event["added_id"], created_at=event["added_at"])
 
 
 def _notify_followup(conn, req, key, reviews):
