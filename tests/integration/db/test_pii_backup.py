@@ -70,6 +70,7 @@ def test_encrypted_scripts_restore_database_media_and_reapply_deletions(seeded_d
     environment = {**os.environ, "PATH": f"{docker.parent}:{os.environ['PATH']}",
                    "PYTHONPATH": f"{ROOT / 'apps/api'}:{ROOT}", "CALL_LOG": str(tmp_path / "calls"),
                    "BACKUP_DIR": str(tmp_path / "backups"), "MEDIA_DIR": str(media),
+                   "DB_BOOTSTRAP_URL": url.render_as_string(hide_password=False),
                    "DB_BACKUP_URL": backup_url, "POSTGRES_DB": url.database, "POSTGRES_USER": url.username,
                    "PGHOST": url.host, "PGPORT": str(url.port), "PGUSER": url.username,
                    "PGPASSWORD": url.password, "PGDATABASE": url.database}

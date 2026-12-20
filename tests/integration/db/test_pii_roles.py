@@ -48,7 +48,7 @@ def denied(engine, statement):
 
 def test_app_cannot_read_locations_or_escalate_but_business_dml_works(roles):
     app = roles["app"]
-    for statement in ("SELECT * FROM bus_positions", "SELECT stop_arrivals FROM bus_runs",
+    for statement in ("DELETE FROM bus_positions", "SELECT * FROM bus_positions", "SELECT stop_arrivals FROM bus_runs",
                       "SELECT row_to_json(r) FROM bus_runs r", "SET ROLE yuchion_bus",
                       "SET ROLE yuchion_migration", "CREATE TABLE public.pii_probe(id int)",
                       "ALTER TABLE children ADD COLUMN pii_probe text",
@@ -60,9 +60,6 @@ def test_app_cannot_read_locations_or_escalate_but_business_dml_works(roles):
         assert c.scalar(text("UPDATE children SET display_name=display_name WHERE id=:id RETURNING id"),
                         {"id": seed.CHILD}) == seed.CHILD
         assert c.scalar(text("SELECT count(*) FROM staff_inbox")) >= 0
-        point = c.begin_nested()
-        c.execute(text("DELETE FROM bus_positions"))
-        point.rollback()
         assert not any(c.execute(text("SELECT rolsuper,rolcreaterole,rolcreatedb,rolbypassrls "
                                      "FROM pg_roles WHERE rolname=current_user")).one())
 
@@ -333,3 +330,43 @@ def test_downgrade_waits_for_analyze_before_changing_catalog(seeded_db, alembic_
             analyzer.execute(text("ANALYZE users"))
         future.result(timeout=15)
     command.upgrade(alembic_config, "head")
+
+
+def test_checkpoint_created_after_roles_returns_to_original_owner(seeded_db, alembic_config):
+    migration = create_engine(seeded_db.url.set(username='yuchion_migration',
+        password=os.environ['DB_MIGRATION_PASSWORD']), hide_parameters=True)
+    try:
+        with migration.begin() as c:
+            c.execute(text('CREATE TABLE checkpoint_owner_probe(id serial PRIMARY KEY)'))
+        command.downgrade(alembic_config, '0037')
+        with seeded_db.begin() as c:
+            assert c.scalar(text("SELECT t.relowner=n.nspowner FROM pg_class t JOIN pg_namespace n ON n.oid=t.relnamespace WHERE t.oid='checkpoint_owner_probe'::regclass"))
+            assert c.scalar(text("SELECT t.relowner=n.nspowner FROM pg_class t JOIN pg_namespace n ON n.oid=t.relnamespace WHERE t.oid='checkpoint_owner_probe_id_seq'::regclass"))
+            c.execute(text('DROP TABLE checkpoint_owner_probe'))
+        command.upgrade(alembic_config, 'head')
+    finally:
+        migration.dispose()
+
+
+def test_notification_dedupe_ignores_only_targeted_constraint(roles, seeded_db, monkeypatch):
+    from app.modules.notifications.notifications import enqueue
+    monkeypatch.setenv('DB_APP_URL', roles['app'].url.render_as_string(hide_password=False))
+    with seeded_db.connect() as c:
+        at = c.scalar(text('SELECT now()'))
+    event = dict(org_id=seed.ORG, id=42, card_id=None, created_at=at)
+    with roles['app'].begin() as c:
+        enqueue(c, event, None, seed.PARENT, 'new_card', dedupe_key='[TEST] duplicate')
+        enqueue(c, event, None, seed.PARENT, 'new_card', dedupe_key='[TEST] duplicate')
+    with seeded_db.connect() as c:
+        assert c.scalar(text("SELECT count(*) FROM notifications WHERE dedupe_key='[TEST] duplicate'")) == 1
+        existing = c.scalar(text('SELECT min(id) FROM notifications'))
+    for role, kind in (('app', 'new_card'), ('bus', 'bus_arriving')):
+        with seeded_db.begin() as c:
+            c.execute(text("SELECT setval('notifications_id_seq',:id,false)"), {'id': existing})
+        try:
+            with roles[role].begin() as c, pytest.raises(DBAPIError) as error:
+                enqueue(c, event, None, seed.PARENT, kind, dedupe_key='[TEST] primary-key-collision')
+            assert error.value.orig.sqlstate == '23505'
+        finally:
+            with seeded_db.begin() as c:
+                c.execute(text("SELECT setval('notifications_id_seq',(SELECT max(id) FROM notifications))"))

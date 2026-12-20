@@ -43,6 +43,8 @@ def test_existing_global_and_public_defaults_are_revoked_and_restored(seeded_db,
 
 def test_role_error_logging_is_terse_without_statement_or_detail(seeded_db, alembic_config):
     marker = 'PII_DB_LOG_PROBE_11230'
+    with seeded_db.connect() as c:
+        global_settings = c.execute(text("SELECT rolname,rolconfig FROM pg_roles WHERE rolname LIKE 'yuchion_%' ORDER BY rolname")).all()
     since = datetime.now(timezone.utc).isoformat()
     for role in ('app', 'bus', 'migration', 'support'):
         engine = create_engine(seeded_db.url.set(username='yuchion_' + role,
@@ -61,5 +63,6 @@ def test_role_error_logging_is_terse_without_statement_or_detail(seeded_db, alem
     assert marker not in result.stdout + result.stderr
     command.downgrade(alembic_config, '0037')
     with seeded_db.connect() as c:
-        assert not c.scalar(text("SELECT count(*) FROM pg_roles,unnest(rolconfig) setting WHERE rolname IN ('yuchion_app','yuchion_bus','yuchion_migration','yuchion_support') AND setting ~ '^(log_min_error_statement|log_statement|log_error_verbosity)='"))
+        assert c.execute(text("SELECT rolname,rolconfig FROM pg_roles WHERE rolname LIKE 'yuchion_%' ORDER BY rolname")).all() == global_settings
+        assert not c.scalar(text("SELECT count(*) FROM pg_db_role_setting s,unnest(s.setconfig) setting WHERE s.setdatabase=(SELECT oid FROM pg_database WHERE datname=current_database()) AND setting ~ '^(log_min_error_statement|log_statement|log_error_verbosity)='"))
     command.upgrade(alembic_config, 'head')

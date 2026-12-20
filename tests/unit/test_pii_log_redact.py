@@ -185,6 +185,14 @@ def test_first_party_logging_messages_and_startup_diagnostics_are_literal():
                                 and (isinstance(function.value, ast.Name) and function.value.id in logger_names
                                      or isinstance(function.value, ast.Call) and isinstance(function.value.func, ast.Attribute)
                                      and function.value.func.attr == "getLogger"))
+                setting_call = isinstance(function, ast.Name) and function.id == "_setting_value"
+                if setting_call:
+                    assert len(node.args) == 4 and isinstance(node.args[3], ast.Constant)
+                if startup and isinstance(node.args[0], ast.Name) and node.args[0].id == "error_message":
+                    assert path == ROOT / "apps/api/app/core/config.py"
+                    helper = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "_setting_value")
+                    assert node in list(ast.walk(helper))
+                    continue
                 if not (startup or logging_call):
                     continue
                 message = node.args[1] if logging_call and function.attr == "log" else node.args[0]

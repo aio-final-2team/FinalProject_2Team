@@ -49,6 +49,7 @@ def test_inflight_deletion_commits_before_export_and_only_recorded_services_rest
                    "PYTHONPATH": f"{ROOT / 'apps/api'}:{ROOT}", "CALL_LOG": str(tmp_path / "calls"),
                    "BACKUP_DIR": str(tmp_path / "backups"), "MEDIA_DIR": str(media),
                    "STOP_MARKER": str(tmp_path / "stopped"), "COMMIT_MARKER": str(tmp_path / "committed"),
+                   "DB_BOOTSTRAP_URL": url.render_as_string(hide_password=False),
                    "DB_BACKUP_URL": url.set(drivername="postgresql", username="yuchion_backup",
                        password=os.environ["DB_BACKUP_PASSWORD"]).render_as_string(hide_password=False),
                    "POSTGRES_DB": url.database, "POSTGRES_USER": url.username,
