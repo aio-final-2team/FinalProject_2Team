@@ -2,13 +2,15 @@
 
 **실제 등록 API를 거친 갤러리는 장면 정답률 71.0%(157/221), 잘못 붙은 태그 1/165건이었어요.** 기준 2장 71.9%(159/221), 예전 오프라인 평균 방식 74.2%(164/221)보다 낮았어요. 이번 가상 영상 표본으로 실제 등록 API가 인식률을 높였다고 말할 수 없어요.
 
-`2026-12-14_얼굴_등록_영상`의 가상 아이 21명·등록 JPEG 450장·시험 사진 133장을 그대로 사용해요. 기준 2장(A)과 예전 방향별 평균(H)은 원본 `measure_enroll.py`를 직접 실행해 먼저 대조해요. 새 측정은 실제 `POST /children/{id}/face-enrollment` → 처리 이력 → `face_gallery`에 저장된 결과만 읽어서 같은 `decide()`에 넣어요. 검출기 대역은 쓰지 않아요.
+`2026-12-14_얼굴_등록_영상`의 가상 아이 21명·등록 JPEG 450장·시험 사진 133장을 그대로 사용해요. 기준 2장(A)과 예전 방향별 평균(H)은 원본 `measure_enroll.py`를 직접 실행해 먼저 대조해요. 새 측정은 실제 `POST /api/v1/children/{child_id}/face-enrollment` → 처리 이력 → `face_gallery`에 저장된 결과만 읽어서 같은 `decide()`에 넣어요. 검출기 대역은 쓰지 않아요.
 
 | 아이마다 넣은 얼굴 | 평균 갤러리 수 | 장면 정답률 | 흐림 재현율 | 잘못 붙음 / 자동 태그 | 명단 밖 사진에 붙음 |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | A 기준 2장 | 2.0 | 71.9% (159/221) | 15.1% (8/53) | 1/168 | 0 |
 | H 기준 2장 + 예전 오프라인 방향 평균 | 6.3 | 74.2% (164/221) | 17.0% (9/53) | 0/173 | 0 |
 | 실제 API: 기준 2장 + 등록 성공분 | 3.4 | **71.0% (157/221)** | 13.2% (7/53) | 1/165 | 0 |
+
+이 표의 `results.json`은 좌표 검증을 추가하기 전 측정 기록이에요. [API 재생 코드](../2026-12-17_등록_API/measure.py)의 `slot_metadata()`는 슬롯 대표 좌표를 보내며, [기준 비교 코드](../2026-12-17_등록_기준비교/measure.py)는 21명 등록 결과·환경·입력 해시·지표가 기존 API JSON과 같은지 `assert actual == expected`로 검사해요. [방향 시험](../../../../tests/unit/test_mt_face_direction_security.py)의 `test_measurement_replay_uses_valid_slot_coordinates`는 대표 좌표가 현재 좌표 검증을 통과하는지 확인해요.
 
 원출력과 아이별 상태·사용 장수·실패 코드는 [results.json](results.json)에 있어요. API 등록은 **6/21명 성공**, **8명 장수 부족**, **7명 방향 부족**이었어요. 성공한 6명은 등록 평균이 정확히 5개씩 생겼고, 나머지 15명은 기존 기준 2개만 남았어요. 전체 갤러리는 72개예요.
 
@@ -20,10 +22,10 @@
 
 ## 조건
 
-- 원본과 같은 seed 0의 아이당 확인 독사진 4장을 학습용으로 빼고, 남은 장면 79·흐림 24·명단 밖 21·얼굴 없음 9장을 사용해요. 평가 정답은 장면 221명·흐림 53명이에요.
+- seed 0으로 아이당 확인 독사진 4장을 시험 사진에서 제외하고, 이번 평가의 어떤 갤러리에도 추가하지 않아요. 남은 장면 79·흐림 24·명단 밖 21·얼굴 없음 9장을 사용해요. 평가 정답은 장면 221명·흐림 53명이에요.
 - 서버와 같은 `buffalo_l`, CPUExecutionProvider, 640×640 검출, `DET_SCORE=0.6`, 정면 비교 0.3, 최소 20장·방향 평균 5개, 기존 얼굴 비교 0.5를 사용해요. 자동 태그 조건은 원별 소프트맥스 확률 0.4·코사인 0.5 그대로예요.
 - 예전 영상에서 빠진 방향은 얼굴 없는 480px JPEG로 표시해서 30칸 multipart 계약을 맞춰요. 새 얼굴을 만들거나 기존 얼굴을 복제하지 않아요. 원본 사진 450장과 빠진 칸을 구분하고, 조건을 못 채운 아이는 실패로 남겨 기준 2장만 사용해요. 실제 화면은 30칸이 다 차야 올리기를 허용해요.
-- 같은 공용 시험 PG의 새 데이터베이스에만 기록하고 래퍼 종료 때 지워요. 중앙 PG와 팀 서버 자료는 쓰지 않아요. 처리 이력에 파일명·사진·특징값이 없음을 아이마다 assert해요.
+- 재현 절차에서 만든 PostgreSQL 16·pgvector 임시 DB에만 기록하고 평가가 끝나면 삭제해요. 처리 이력에 파일명·사진·특징값이 없음을 아이마다 assert해요.
 - 결과 JSON에는 수치·실패 코드·환경 버전·입력 해시만 남겨요. 사진과 특징값은 새 결과 파일에 복사하지 않아요.
 
 ## 재현
@@ -55,10 +57,8 @@ MT_FACE_MEASURE_SHOTS="<등록 사진 폴더>" \
 MT_FACE_MODEL_DIR="<insightface 모델 폴더>" \
 MT_FACE_MEASURE_OUT="$PWD/data/evaluation/photos/2026-12-17_등록_API/results.json" \
 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 \
-nice -n 19 systemd-run --scope -p CPUQuota=300% -p CPUWeight=20 -p IOWeight=20 \
   "<파이썬 가상환경>/bin/python" -m pytest \
-  tests/integration/db/test_mt_face_measurement.py -q -s -p no:cacheprovider --tb=short \
-  2>&1 | sed 's/^/[TEST] /'
+  tests/integration/db/test_mt_face_measurement.py -q -s -p no:cacheprovider --tb=short
 )
 ```
 
