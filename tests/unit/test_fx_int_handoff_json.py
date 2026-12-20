@@ -146,6 +146,7 @@ def test_call_site_messages_after_wrappers(monkeypatch, call_name):
             assert memories.suggest_rule("time", [body], ["민준"]) is None
     count = 2 if call_name in {"answer_write", "reply_write", "staff_write"} else 1
     assert len(sent) == len(locations) == count, "[TEST] 오류 대역으로 끝나거나 재시도하면 실패해요"
+    assert locations == [{"system": True, "user": False}] * count
     if call_name in {"classify_request", "classify_items", "care_read", "answer_gather", "note_gather",
                      "answer_write", "reply_write", "staff_write", "note_write", "note_check"}:
         assert "민준" not in sent[0]["messages"][1]["content"]
