@@ -518,6 +518,37 @@ def test_photo_picker_skips_locked_row_and_active_detection(queued_photos, monke
     assert queued_photos == [3, 5, 1]
 
 
+def test_consent_held_photo_does_not_block_its_org(queued_photos, monkeypatch):
+    """동의 검사로 보류한 사진을 유지하며 같은 원의 다음 사진을 정리해요."""
+    from app.modules.photos import class_photos
+    run_photo = class_photos._run
+    selected = []
+
+    def hold_first(photo_id, transaction):
+        selected.append(photo_id)
+        # 동의 검사에서 저장 없이 돌아오는 상황을 재현해요.
+        if photo_id == UUID(int=1):
+            return
+        run_photo(photo_id, transaction)
+
+    monkeypatch.setattr(class_photos, "_run", hold_first)
+    class_photos.run(UUID(int=1))
+    assert selected == [UUID(int=1), UUID(int=3)]
+    assert queued_photos == [3]
+    assert class_photos._failed == {}
+    with transaction() as conn:
+        photos = conn.execute(text(
+            "SELECT id, org_id, status, blur_score FROM class_photos ORDER BY id"
+        )).mappings().all()
+        assert all(photo["org_id"] == seed.ORG for photo in photos)
+        assert [photo["status"] for photo in photos] == [
+            "processing", "processing", "ready", "processing", "processing", "processing"
+        ]
+        assert photos[0]["blur_score"] is None
+        assert conn.scalar(text("SELECT count(*) FROM class_photo_faces WHERE photo_id=:id"),
+                           {"id": UUID(int=1)}) == 0
+
+
 def test_failing_photo_does_not_block_its_org(queued_photos, monkeypatch):
     # 맨 앞 순번 사진이 계속 실패해도 같은 원의 다른 사진은 정리돼요.
     from app.modules.photos import class_photos
