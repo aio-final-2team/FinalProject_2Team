@@ -1,4 +1,4 @@
--- 유치온 DB 스키마 초안 (T09) · 문서 버전 v0.41 (보호자 얼굴 등록 0049 반영)
+-- 유치온 DB 스키마 초안 (T09) · 문서 버전 v0.42 (보호자 얼굴 등록·연결 해제 0049 반영)
 -- 설계서: Docs/Step2/DB_스키마_설계서.md
 -- 이 파일은 최종 설계 모양이다. 실제 적용은 apps/api/migrations의 0001~0035 → 0049를 차례로 적용한다.
 -- 대상: PostgreSQL 16 + pgvector 0.8 (compose.yaml의 pgvector/pgvector:pg16). Supabase는 쓰지 않는다(설계서 5.1)
@@ -1198,3 +1198,13 @@ CREATE TABLE bus_run_alerts (
     FOREIGN KEY (run_id,org_id) REFERENCES bus_runs(id,org_id),
     FOREIGN KEY (child_id,org_id) REFERENCES children(id,org_id)
 );
+
+-- 보호자 연결을 먼저 지워도 해당 아이의 등록분만 지워요(0049).
+CREATE FUNCTION forget_unlinked_face_enrollment() RETURNS trigger LANGUAGE plpgsql AS $$
+        BEGIN
+            DELETE FROM face_gallery WHERE org_id=OLD.org_id AND child_id=OLD.child_id
+                AND source='enrollment';
+            RETURN OLD;
+        END $$;
+CREATE TRIGGER face_enrollment_guardian_unlinked AFTER DELETE ON child_guardians
+    FOR EACH ROW EXECUTE FUNCTION forget_unlinked_face_enrollment();

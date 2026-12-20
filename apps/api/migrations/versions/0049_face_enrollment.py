@@ -23,10 +23,20 @@ def upgrade():
         END $$;
         CREATE TRIGGER face_enrollment_consent_revoked AFTER DELETE OR UPDATE ON user_consents
         FOR EACH ROW EXECUTE FUNCTION forget_face_enrollment()""")
+    op.execute("""CREATE FUNCTION forget_unlinked_face_enrollment() RETURNS trigger LANGUAGE plpgsql AS $$
+        BEGIN
+            DELETE FROM face_gallery WHERE org_id=OLD.org_id AND child_id=OLD.child_id
+                AND source='enrollment';
+            RETURN OLD;
+        END $$;
+        CREATE TRIGGER face_enrollment_guardian_unlinked AFTER DELETE ON child_guardians
+        FOR EACH ROW EXECUTE FUNCTION forget_unlinked_face_enrollment()""")
 
 
 def downgrade():
     op.execute("DROP INDEX events_face_enrollment_idx")
+    op.execute("DROP TRIGGER face_enrollment_guardian_unlinked ON child_guardians")
+    op.execute("DROP FUNCTION forget_unlinked_face_enrollment()")
     op.execute("DROP TRIGGER face_enrollment_consent_revoked ON user_consents")
     op.execute("DROP FUNCTION forget_face_enrollment()")
     op.execute("DELETE FROM face_gallery WHERE source='enrollment'")
