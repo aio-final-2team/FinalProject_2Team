@@ -122,13 +122,13 @@ def _payload(connection, entry):
         requests, menu = _legacy_materials(connection, entry, values)
     memos = {m["child_id"]: m["memo"] for m in entry["child_memos"]}
     memos = with_record_memos(connection, entry, memos)
-    # 작성 대상 밖의 아이도 메모에 등장한다. 이 명부는 로컬 가림·검사에만 쓴다.
+    # 작성 대상 밖의 아이도 메모에 등장한다. 이 명부는 모델 사본의 이름 가림에만 쓰고, 다른 아이 언급 검사는 반 명부 그대로다.
     names = connection.scalars(text("SELECT DISTINCT display_name FROM children WHERE org_id=:org"), values).all()
     payload = {"input_id": entry["id"], "note_date": entry["note_date"], "classroom": dict(classroom),
             "memories": load_tones(connection, entry["org_id"], entry["author_id"]),
             "activities": entry["activities"], "supplies": entry["supplies"],
             "activity_items": activity_evidence(entry.get("activity_items", [])),
-            "roster_names": names,
+            "roster_names": [c["display_name"] for c in children], "mask_names": names,
             "children": [{"child_id": c["id"], "display_name": c["display_name"],
                           "memo": memos.get(str(c["id"]), ""),
                           "care_notes": load_child_notes(connection, entry["org_id"], c["id"], entry["author_id"]),

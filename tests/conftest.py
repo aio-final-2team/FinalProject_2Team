@@ -47,4 +47,9 @@ def seeded_db(db_engine, alembic_config):
     with db_engine.begin() as connection:
         connection.execute(text("TRUNCATE organizations, purged_orgs CASCADE"))
         seed_demo(connection)
-    return db_engine
+    yield db_engine
+    # 요청 그래프가 부르는 PostgresSaver.setup()은 체크포인트 표를 public에 만든다. 마이그레이션 표 개수
+    # 시험이 시험 순서에 따라 그 표까지 세지 않게, 쓴 시험이 끝날 때 치운다.
+    with db_engine.begin() as connection:
+        connection.execute(text("DROP TABLE IF EXISTS checkpoint_writes, checkpoint_blobs, checkpoints, "
+                                "checkpoint_migrations"))
