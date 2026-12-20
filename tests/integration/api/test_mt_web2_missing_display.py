@@ -68,21 +68,25 @@ def test_missing_only_in_teacher_panels(web, tmp_path):
     page.screenshot(path=str(tmp_path / "missing-fields.png"), full_page=True)
 
 
+# 검토함은 서버 사유 원문 대신 정해 둔 안내문만 보여 준다(원문·내부 값 비노출).
+SHOWN_REASON = "선생님 확인이 필요해요"
+
+
 def test_consultation_and_absent_fields(web):
     page, open_page, writes, _ = web
     page.set_default_timeout(15000)
     review = dict(id="prep", version=1, kind="director_report", reason="[TEST] 상담 준비",
                   allowed_actions=["confirm"], target={"work_type": "consult_prep", "source_kind": "consult_prep"},
                   missing_fields=["previous_record", "observation"])
-    page.route("**/staff/reviews?*", lambda r: r.fulfill(json={"items": [review], "size": 100, "total": 1}))
+    page.route("**/staff/reviews?*", lambda r: r.fulfill(json={"items": [review], "page": 1, "size": 100, "total": 1}))
     open_page("teacher")
     panel = page.get_by_role("article")
-    panel.get_by_text(review["reason"], exact=True).wait_for()
+    panel.get_by_text(SHOWN_REASON, exact=True).wait_for()
     assert panel.get_by_text("이 아이는 이전 확정 기록·오늘 관찰이 비어 있어요.", exact=True).is_visible()
     assert panel.get_by_role("button").all_text_contents() == ["검토 확인"]
     del review["missing_fields"]
     page.reload()
-    panel.get_by_text(review["reason"], exact=True).wait_for()
+    panel.get_by_text(SHOWN_REASON, exact=True).wait_for()
     assert "비어 있어요" not in panel.inner_text() and not page.get_by_text("빠진 칸 보기").count()
     assert not writes and review["reason"] not in str(writes)
 
