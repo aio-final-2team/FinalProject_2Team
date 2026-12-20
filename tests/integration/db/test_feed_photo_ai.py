@@ -55,6 +55,51 @@ def ambiguous(monkeypatch):
     monkeypatch.setattr(rules.faces, "detect", lambda data: [Face([20, 20, 130, 150], .99, embedding)])
 
 
+def enrollment_only(env):
+    if env[0] == "mock":
+        for row in gallery(env):
+            store.state().face_gallery.pop(row["id"])
+        key = uuid4()
+        store.state().face_gallery[key] = dict(id=key, org_id=seed.ORG, child_id=seed.CHILD,
+            source="enrollment", source_face_id=None, embedding=rules.pack(VECTORS[0]))
+    else:
+        with transaction() as connection:
+            connection.execute(text("DELETE FROM face_gallery WHERE child_id=:child"), {"child": seed.CHILD})
+            connection.execute(text("""INSERT INTO face_gallery(org_id,child_id,source,embedding)
+                VALUES (:org,:child,'enrollment',:emb)"""),
+                {"org": seed.ORG, "child": seed.CHILD, "emb": rules.pack(VECTORS[0])})
+    assert {row["source"] for row in gallery(env)} == {"enrollment"}
+
+
+@pytest.mark.parametrize("similarity", [1., .35], ids=["auto", "candidate"])
+def test_feed_photo_enrollment_never_tags_or_notifies(feed_env, monkeypatch, similarity):
+    enrollment_only(feed_env)
+    embedding = similarity * VECTORS[0] + np.sqrt(1 - similarity**2) * VECTORS[3]
+    monkeypatch.setattr(rules.faces, "detect", lambda data: [Face([20, 20, 130, 150], .99, embedding)])
+    photo = upload(feed_env)[0]
+    rows = face_rows(feed_env, photo["id"])
+    assert len(rows) == 1
+    assert rows[0]["child_id"] is None
+    assert rows[0]["decision"] == "unknown" and rows[0]["candidates"] == []
+    assert rows[0]["embedding"] is None
+    album = feed_env[1].get(ROOT + "/albums", params={"child_id": str(seed.CHILD)},
+                           headers=auth(seed.PARENT)).json()
+    assert photo["id"] not in {p["id"] for p in album["items"]}
+    assert review(feed_env, photo).json() == []
+    notices = feed_env[1].get(BASE + "/notifications", headers=auth(seed.PARENT)).json()["items"]
+    assert not any(n["kind"] == "photo_face_candidate" and n["subject_id"] == photo["id"] for n in notices)
+
+
+def test_class_photo_enrollment_still_tags_before_teacher_publish(feed_env):
+    enrollment_only(feed_env)
+    photo = photo_tests.created(feed_env)
+    assert photo["faces"][0]["decision"] == "auto"
+    assert photo["faces"][0]["child_id"] == str(seed.CHILD)
+    assert feed_env[1].get(BASE + "/class-photos", headers=auth(seed.PARENT)).json() == {"items": []}
+    assert photo_tests.publish(feed_env, [photo["id"]]).status_code == 200
+    assert feed_env[1].get(photo["file_url"], headers=auth(seed.PARENT)).status_code == 200
+
+
 def test_feed_photo_auto_tags_groups_blur_and_manual_priority(feed_env, monkeypatch):
     monkeypatch.setattr(rules.quality, "blur_score", lambda data: 80)
     photos = upload(feed_env, count=2)
