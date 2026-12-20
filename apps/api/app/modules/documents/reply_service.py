@@ -73,8 +73,9 @@ def legacy_answer(req, forecast=None):
     # 비교판 tools._bind와 같은 명시적 의존성 주입이다. 공유 모듈의 전역은 바꾸지 않는다.
     draft = feature("문의 답변 초안")(bind(unwrap(writing.draft_answer), OpenAIModel=factory))
     # 기록 래퍼 바깥을 복제하면 실제 함수의 검색 모델은 바뀌지 않는다. 본체에 주입한 뒤 같은 기록을 감싼다.
+    # writer·checker가 빠져 본체가 writing.OpenAIModel로 넘어가도 같은 이름 가림 모델을 쓴다.
     scoped = draft_run("reply", "request")(bind(unwrap(answer.answer_for_request), writing=SimpleNamespace(
-        draft_answer=draft, gather_on=writing.gather_on, fallback=writing.fallback)))
+        draft_answer=draft, gather_on=writing.gather_on, fallback=writing.fallback, OpenAIModel=factory)))
     return scoped(req, writer=factory("DOCUMENT"), checker=factory("CHECKER"), forecast=forecast)
 
 

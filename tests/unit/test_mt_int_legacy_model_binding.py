@@ -9,8 +9,9 @@ from app.modules.documents import answer, reply_service
 from app.modules.requests import supervisor
 
 
+@pytest.mark.parametrize("writer", ["given", "missing"])
 @pytest.mark.parametrize("gather", ["fixed", "agent"])
-def test_decorated_legacy_answer_binds_every_model_without_changing_globals(monkeypatch, gather):
+def test_decorated_legacy_answer_binds_every_model_without_changing_globals(monkeypatch, gather, writer):
     from app.modules.documents.tools import RequestToolbox
 
     question = "[TEST] 하늘이가 노을에게 준비물을 알려 주나요?"
@@ -46,7 +47,15 @@ def test_decorated_legacy_answer_binds_every_model_without_changing_globals(monk
     req = dict(type="inquiry", requester_id="parent", org_id="org", classroom_id="room", child_id=None,
                body=question)
 
-    result = reply_service.legacy_answer(req)
+    if writer == "missing":
+        # [TEST] 기록 래퍼 안쪽의 주입된 본체를 writer·checker 없이 불러 기본 모델 경로를 시험해요.
+        bound = []
+        monkeypatch.setattr(reply_service, "draft_run", lambda *_: lambda func: bound.append(func) or func)
+        reply_service.legacy_answer(req)
+        calls.clear()
+        result = bound[-1](req, forecast=None)
+    else:
+        result = reply_service.legacy_answer(req)
 
     assert result["check_result"]["passed"]
     assert result["text"] == content and result["evidence"][0]["quote"] == content
