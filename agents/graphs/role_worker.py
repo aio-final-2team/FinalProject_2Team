@@ -105,8 +105,7 @@ def _slot_quotes(items, fragments, today):
             if any(m.start() < edge < m.end() for pattern in (_FULL_KO, _ISO, MONTH_DAY)
                    for m in pattern.finditer(part) for edge in (start, start + len(quote))):
                 return {}
-            # 날짜만 인용해도 같은 항목의 서로 다른 희망 시각은 보존한다.
-            quoted[item] = _preference(part, today) | fields
+            quoted[item] = fields
         else:
             return {}
     return quoted if any(quoted.values()) else {}
