@@ -1,0 +1,1 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="0" skipped="0" tests="1" time="0.552" timestamp="2026-12-02T19:20:12.714683+09:00" hostname="DESKTOP-AV6JD3E"><testcase classname="" name="test_baseline_v1_detects_commit_hash_and_dirty_tree" time="0.445" /></testsuite></testsuites>

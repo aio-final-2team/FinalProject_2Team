@@ -1,0 +1,16 @@
+{
+  "version": 2,
+  "retry": {
+    "max_retries": 4,
+    "delays": [2, 4, 8, 16],
+    "jitter": 0.3,
+    "cap": 30,
+    "seed": 10736,
+    "window": 20,
+    "threshold": 0.1,
+    "cooldown": 120
+  },
+  "decision": "v2",
+  "bootstrap": {"samples": 10000, "seed": 10736},
+  "review": {"fraction": 0.2, "seed": 10736}
+}

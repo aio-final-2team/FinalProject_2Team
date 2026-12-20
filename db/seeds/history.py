@@ -590,6 +590,10 @@ def seed_history(connection, *, on=None, write_media=True, relative_requests=Fal
     now = datetime.now(KST)
     now = datetime.combine(on, now.timetz()) if on else now  # 기준일을 주면 '지금'도 그날로 봐요.
     on = now.date()
+    from db.seeds.fill import seed_guardians
+    from db.seeds.care_notes import seed_care_notes
+    seed_guardians(connection)
+    seed_care_notes(connection)
     days = school_days(on, len(NOTES))
     seed_class_photos(connection, days, write_media)
     seed_notes(connection, days)
