@@ -39,25 +39,30 @@ FIELDS = (
 def _convert(transform):
     keyring()  # 빈 표에서도 키 누락은 실패해요.
     connection = op.get_bind()
-    for table, column in FIELDS:
+    tables = {table: [col for name, col in FIELDS if name == table] for table, _ in FIELDS}
+    for table, columns in tables.items():
         keys = ("card_id", "chunk_id") if table == "card_evidence" else ("id",)
         last = None
+        nonnull = " OR ".join(f'"{col}" IS NOT NULL' for col in columns)
         while True:
-            predicate = ("WHERE (" + ",".join(keys) + ")>(" +
+            predicate = (" AND (" + ",".join(keys) + ")>(" +
                          ",".join(f":last{i}" for i in range(len(keys))) + ")") if last else ""
-            rows = connection.execute(text(f'SELECT {",".join(keys)},"{column}" FROM "{table}" '
-                f'{predicate} ORDER BY {",".join(keys)} LIMIT 500 FOR UPDATE'),
+            selected = ",".join(f'"{col}"' for col in (*keys, *columns))
+            rows = connection.execute(text(f'SELECT {selected} FROM "{table}" '
+                f'WHERE ({nonnull}){predicate} ORDER BY {",".join(keys)} LIMIT 500 FOR UPDATE'),
                 {f"last{i}": last[key] for i, key in enumerate(keys)} if last else {}).mappings().all()
             if not rows:
                 break
-            connection.execute(text(f'UPDATE "{table}" SET "{column}"=:value WHERE ' +
+            assignments = ",".join(f'"{col}"=:{col}' for col in columns)
+            connection.execute(text(f'UPDATE "{table}" SET {assignments} WHERE ' +
                 " AND ".join(f"{key}=:{key}" for key in keys)),
-                [{**{key: row[key] for key in keys}, "value": transform(row[column], field=f"{table}.{column}")}
-                 for row in rows])
+                [{**{key: row[key] for key in keys}, **{
+                    col: transform(row[col], field=f"{table}.{col}") if row[col] is not None else None
+                    for col in columns}} for row in rows])
             last = rows[-1]
 
 
-# API의 원문 길이 검증은 그대로 유지해요. DB 검사도 예전 평문과 새 암호문을 구별해요.
+# downgrade에서 복원할 원래 평문 제약이에요. 원문 검증은 앱·API가 맡아요.
 CHECKS = (
     ("daily_records", "body", "char_length(body) <= 500"),
     ("feed_posts", "body", "char_length(body) BETWEEN 1 AND 2000 AND btrim(body) <> ''"),
@@ -67,22 +72,21 @@ CHECKS = (
 )
 
 
-def _checks(encrypted):
-    for table, column, predicate in CHECKS:
-        name = f"{table}_{column}_check"
-        op.execute(f'ALTER TABLE "{table}" DROP CONSTRAINT "{name}"')
-        if encrypted:
-            predicate = f"({predicate}) OR starts_with({column}, 'enc:v1:')"
-        op.execute(f'ALTER TABLE "{table}" ADD CONSTRAINT "{name}" CHECK ({predicate})')
-
-
 def upgrade():
     keyring()
-    _checks(True)
+    for table, column, _ in CHECKS:
+        op.drop_constraint(f"{table}_{column}_check", table, type_="check")
+    # 0052 카탈로그의 이 22개 컬럼에는 비NULL DEFAULT가 없어요(회귀 시험으로 고정).
     _convert(encrypt)
+    for table, column in FIELDS:
+        op.create_check_constraint(f"{table}_{column}_pii_check", table,
+            f"{column} IS NULL OR {column} ~ '^enc:v1:[^:]+:.+$'")
 
 
 def downgrade():
     keyring()
+    for table, column in FIELDS:
+        op.drop_constraint(f"{table}_{column}_pii_check", table, type_="check")
     _convert(decrypt)
-    _checks(False)
+    for table, column, predicate in CHECKS:
+        op.create_check_constraint(f"{table}_{column}_check", table, predicate)

@@ -236,13 +236,13 @@ class Ports:
     def _tones(self):
         return self._rows("""SELECT kind,content FROM design_a.memories WHERE org_id=:org AND owner_id=:teacher
             AND kind='tone' AND deleted_at IS NULL AND confirm_status='confirmed'
-            ORDER BY created_at DESC,id DESC LIMIT :limit""", limit=TONE_READ_LIMIT)
+            ORDER BY created_at DESC,id DESC LIMIT :limit""", reads=("memories.content",), limit=TONE_READ_LIMIT)
 
     def _child_notes(self, child):
         rows = self._rows("""SELECT kind,content,structured->>'category' AS category FROM design_a.memories
             WHERE org_id=:org AND child_id=:target AND kind='care_note' AND confirm_status='confirmed'
             AND deleted_at IS NULL AND NOT (structured ? 'superseded_by') ORDER BY created_at DESC,id DESC""",
-                          target=child)
+                          reads=("memories.content",), target=child)
         return prioritized_child_notes((r["kind"], r["content"], r["category"]) for r in rows)
 
     def _prior_answer(self):

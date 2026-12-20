@@ -129,7 +129,7 @@ def write_row(row, table, *columns):
 
 
 def field_spec(field):
-    return next(item for item in FIELDS if item.name == field)
+    return _BY_NAME[field]
 
 
 def json_value(value, spec, *, decrypting=False):
@@ -142,6 +142,9 @@ def json_value(value, spec, *, decrypting=False):
     if any(not key or key[0] != '!' for key in spec.json_keys if key != '*'):
         raise ValueError('JSON 공개 경로는 !로 시작해야 해요')
 
+    if any(any(not part or part == '__pii__' for part in path) for path in public):
+        raise ValueError('비어 있거나 예약된 JSON 공개 경로예요')
+
     def walk(node, paths):
         if any(not path for path in paths):
             return node
@@ -150,7 +153,7 @@ def json_value(value, spec, *, decrypting=False):
         if isinstance(node, list):
             return [walk(item, [p[1:] for p in paths if p[0] == '*']) for item in node]
         if isinstance(node, dict):
-            allowed = {key: [p[1:] for p in paths if p[0] == key] for key in node}
+            allowed = {key: [p[1:] for p in paths if p[0] == key and p[0] != '*'] for key in node}
             result = {key: walk(item, allowed[key]) for key, item in node.items() if allowed[key]}
             if decrypting:
                 extra = set(node) - set(result) - {'__pii__'}
@@ -210,11 +213,15 @@ def codec_row(row, table=None, *, decrypting=False, **aliases):
     if row is None:
         return None
     result = dict(row)
-    fields = {item.column: item.name for item in FIELDS if item.table == table and not item.index_only}
+    fields = _READ_FIELDS.get(table, {})
     convert = decode_value if decrypting else encode_value
     for column, field in (fields | aliases).items():
         if column in result:
-            result[column] = convert(result[column], field)
+            value = result[column]
+            result[column] = convert(value, field)
+            spec = field_spec(field)
+            if not decrypting and spec.index_column and not spec.index_only:
+                result[spec.index_column] = index_value(value, field)
     return result
 
 
@@ -242,6 +249,8 @@ def pii_text(statement, *, reads=(), writes=None, defaults=None):
 
     입력은 평문, 반환도 평문이고 DB 원문만 암호문이에요. 평문 반환 fallback은 없어요.
     """
+    if not set(defaults or {}) <= set(writes or {}):
+        raise ValueError('기본값도 암호화 쓰기 필드로 지정해야 해요')
     query = text(statement)
     for name, field in (writes or {}).items():
         query = query.bindparams(bindparam(name, type_=_PiiText(field)))
@@ -252,6 +261,9 @@ def pii_text(statement, *, reads=(), writes=None, defaults=None):
         for item in reads:
             alias, separator, field = item.partition('=')
             field = field if separator else alias
-            columns[alias if separator else field.split('.')[1]] = _PiiText(field)
+            column = alias if separator else field.split('.')[1]
+            if column in columns:
+                raise ValueError('반환 컬럼 이름이 겹쳐요')
+            columns[column] = _PiiText(field)
         query = query.columns(**columns)
     return query

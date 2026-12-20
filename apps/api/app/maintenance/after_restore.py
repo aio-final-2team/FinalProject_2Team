@@ -54,6 +54,9 @@ def export(connection, since):
 
 
 def apply(connection, data):
+    revisions = connection.scalars(text("SELECT version_num FROM alembic_version")).all()
+    if len(revisions) != 1 or not revisions[0].isdigit() or int(revisions[0]) < 53:
+        raise RuntimeError("복원 재적용 전에 0053 이상으로 마이그레이션해 주세요")
     from app.maintenance.purge_org import delete_in
     from app.modules.accounts.accounts import withdraw_in
     from app.modules.feed.feed import erase

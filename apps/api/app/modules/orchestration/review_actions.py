@@ -103,11 +103,11 @@ def view(user, row):
                 target={k: row.get(k) for k in ReviewTarget.model_fields}, allowed_actions=actions(user, row))
 
 
-def page_of(user, rooms, rows, kind, classroom_id, page, size):
+def page_of(user, rooms, rows, kind, classroom_id, page, size, *, read=lambda row: row):
     matches = [r for r in rows if visible(user, rooms, r) and active(r)
                and (not kind or r["kind"] == kind) and (not classroom_id or r["classroom_id"] == classroom_id)]
     return dict(total=len(matches), page=page, size=size,
-                items=[view(user, r) for r in matches[(page-1)*size:page*size]])
+                items=[view(user, read(r)) for r in matches[(page-1)*size:page*size]])
 
 
 def validate(user, row, body):
@@ -184,7 +184,6 @@ def listing(user, kind, classroom_id, page, size):
             ORDER BY r.created_at DESC,r.id DESC
         """), dict(org=user.org_id, director=user.role == "director", rooms=rooms,
                    kind=kind, room=classroom_id)).mappings()
-        rows = [_read_holds(r) for r in rows]
         candidates = [r for r in rows if visible(user, rooms, r)
                       and not r["stale"] and (not r["card_id"] or r["holds"] or r["status"] == "on_hold")
                       and _current_target(conn, r)]
@@ -208,7 +207,7 @@ def listing(user, kind, classroom_id, page, size):
 
         prepared = map(prepare, candidates)
         return missing_fields.with_preparation_fields(conn, user, candidates, page_of(
-            user, rooms, prepared, kind, classroom_id, page, size))
+            user, rooms, prepared, kind, classroom_id, page, size, read=_read_holds))
 
 
 def _one(conn, user, review_id, lock=False):

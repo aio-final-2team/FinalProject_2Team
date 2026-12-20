@@ -138,7 +138,7 @@ CREATE TABLE daily_records (
             classroom_id uuid NOT NULL,
             child_id uuid NOT NULL,
             note_date date NOT NULL,
-            body text NOT NULL CHECK ((char_length(body) <= 500) OR starts_with(body, 'enc:v1:')),
+            body text NOT NULL CHECK (char_length(body) <= 500),
             author_id uuid NOT NULL,
             created_at timestamptz NOT NULL DEFAULT now(),
             deleted_at timestamptz,
@@ -920,7 +920,7 @@ CREATE TABLE feed_posts (
     classroom_id  uuid,
     lane          text NOT NULL CHECK (lane IN ('class', 'org')),
     author_id     uuid NOT NULL,
-    body          text NOT NULL CHECK ((char_length(body) BETWEEN 1 AND 2000 AND btrim(body) <> '') OR starts_with(body, 'enc:v1:')),
+    body          text NOT NULL CHECK (char_length(body) BETWEEN 1 AND 2000 AND btrim(body) <> ''),
     status        text NOT NULL DEFAULT 'published' CHECK (status IN ('published', 'hidden')),
     created_at    timestamptz NOT NULL DEFAULT now(),
     deleted_at    timestamptz,
@@ -1009,7 +1009,7 @@ CREATE TABLE feed_comments (
     org_id uuid NOT NULL REFERENCES organizations(id),
     post_id uuid NOT NULL REFERENCES feed_posts(id) ON DELETE CASCADE,
     author_id uuid NOT NULL,
-    body text NOT NULL CHECK ((char_length(body) BETWEEN 1 AND 1000 AND btrim(body) <> '') OR starts_with(body, 'enc:v1:')),
+    body text NOT NULL CHECK (char_length(body) BETWEEN 1 AND 1000 AND btrim(body) <> ''),
     created_at timestamptz NOT NULL DEFAULT now(),
     deleted_at timestamptz,
     FOREIGN KEY (author_id,org_id) REFERENCES users(id,org_id) ON DELETE CASCADE
@@ -1096,8 +1096,8 @@ CREATE TABLE class_meetups (
     org_id uuid NOT NULL,
     classroom_id uuid NOT NULL,
     organizer_id uuid NOT NULL,
-    title text NOT NULL CHECK ((char_length(title) BETWEEN 1 AND 100 AND btrim(title) <> '') OR starts_with(title, 'enc:v1:')),
-    place text NOT NULL CHECK ((char_length(place) BETWEEN 1 AND 300 AND btrim(place) <> '') OR starts_with(place, 'enc:v1:')),
+    title text NOT NULL CHECK (char_length(title) BETWEEN 1 AND 100 AND btrim(title) <> ''),
+    place text NOT NULL CHECK (char_length(place) BETWEEN 1 AND 300 AND btrim(place) <> ''),
     status text NOT NULL DEFAULT 'open' CHECK (status IN ('open','fixed','cancelled')),
     fixed_slot_id uuid,
     created_at timestamptz NOT NULL DEFAULT now(),
@@ -1476,3 +1476,32 @@ ALTER TABLE accounts ADD CONSTRAINT accounts_display_name_check CHECK (display_n
 ALTER TABLE users ADD CONSTRAINT users_display_name_check CHECK (display_name IS NULL OR display_name ~ '^enc:v1:[^:]+:.+$');
 ALTER TABLE children ADD CONSTRAINT children_display_name_check CHECK (display_name IS NULL OR display_name ~ '^enc:v1:[^:]+:.+$');
 ALTER TABLE children ADD CONSTRAINT children_birth_date_check CHECK (birth_date IS NULL OR birth_date ~ '^enc:v1:[^:]+:.+$');
+
+-- 0053: 본문은 22컬럼 모두 암호문 형식만 허용해요.
+ALTER TABLE daily_records DROP CONSTRAINT daily_records_body_check;
+ALTER TABLE feed_posts DROP CONSTRAINT feed_posts_body_check;
+ALTER TABLE feed_comments DROP CONSTRAINT feed_comments_body_check;
+ALTER TABLE class_meetups DROP CONSTRAINT class_meetups_title_check;
+ALTER TABLE class_meetups DROP CONSTRAINT class_meetups_place_check;
+ALTER TABLE requests ADD CONSTRAINT requests_title_pii_check CHECK (title IS NULL OR title ~ '^enc:v1:[^:]+:.+$');
+ALTER TABLE requests ADD CONSTRAINT requests_body_pii_check CHECK (body IS NULL OR body ~ '^enc:v1:[^:]+:.+$');
+ALTER TABLE request_messages ADD CONSTRAINT request_messages_body_pii_check CHECK (body IS NULL OR body ~ '^enc:v1:[^:]+:.+$');
+ALTER TABLE card_evidence ADD CONSTRAINT card_evidence_quote_pii_check CHECK (quote IS NULL OR quote ~ '^enc:v1:[^:]+:.+$');
+ALTER TABLE approvals ADD CONSTRAINT approvals_reason_text_pii_check CHECK (reason_text IS NULL OR reason_text ~ '^enc:v1:[^:]+:.+$');
+ALTER TABLE notifications ADD CONSTRAINT notifications_title_pii_check CHECK (title IS NULL OR title ~ '^enc:v1:[^:]+:.+$');
+ALTER TABLE notifications ADD CONSTRAINT notifications_body_pii_check CHECK (body IS NULL OR body ~ '^enc:v1:[^:]+:.+$');
+ALTER TABLE daily_note_inputs ADD CONSTRAINT daily_note_inputs_activities_pii_check CHECK (activities IS NULL OR activities ~ '^enc:v1:[^:]+:.+$');
+ALTER TABLE daily_note_inputs ADD CONSTRAINT daily_note_inputs_supplies_pii_check CHECK (supplies IS NULL OR supplies ~ '^enc:v1:[^:]+:.+$');
+ALTER TABLE daily_records ADD CONSTRAINT daily_records_body_pii_check CHECK (body IS NULL OR body ~ '^enc:v1:[^:]+:.+$');
+ALTER TABLE memories ADD CONSTRAINT memories_content_pii_check CHECK (content IS NULL OR content ~ '^enc:v1:[^:]+:.+$');
+ALTER TABLE memory_rules ADD CONSTRAINT memory_rules_rule_text_pii_check CHECK (rule_text IS NULL OR rule_text ~ '^enc:v1:[^:]+:.+$');
+ALTER TABLE consultation_bookings ADD CONSTRAINT consultation_bookings_video_room_pii_check CHECK (video_room IS NULL OR video_room ~ '^enc:v1:[^:]+:.+$');
+ALTER TABLE consultation_notes ADD CONSTRAINT consultation_notes_failure_reason_pii_check CHECK (failure_reason IS NULL OR failure_reason ~ '^enc:v1:[^:]+:.+$');
+ALTER TABLE class_meetups ADD CONSTRAINT class_meetups_title_pii_check CHECK (title IS NULL OR title ~ '^enc:v1:[^:]+:.+$');
+ALTER TABLE class_meetups ADD CONSTRAINT class_meetups_place_pii_check CHECK (place IS NULL OR place ~ '^enc:v1:[^:]+:.+$');
+ALTER TABLE feed_posts ADD CONSTRAINT feed_posts_body_pii_check CHECK (body IS NULL OR body ~ '^enc:v1:[^:]+:.+$');
+ALTER TABLE feed_comments ADD CONSTRAINT feed_comments_body_pii_check CHECK (body IS NULL OR body ~ '^enc:v1:[^:]+:.+$');
+ALTER TABLE documents ADD CONSTRAINT documents_title_pii_check CHECK (title IS NULL OR title ~ '^enc:v1:[^:]+:.+$');
+ALTER TABLE documents ADD CONSTRAINT documents_source_url_pii_check CHECK (source_url IS NULL OR source_url ~ '^enc:v1:[^:]+:.+$');
+ALTER TABLE document_chunks ADD CONSTRAINT document_chunks_location_pii_check CHECK (location IS NULL OR location ~ '^enc:v1:[^:]+:.+$');
+ALTER TABLE agent_holds ADD CONSTRAINT agent_holds_reason_pii_check CHECK (reason IS NULL OR reason ~ '^enc:v1:[^:]+:.+$');

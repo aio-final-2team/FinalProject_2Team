@@ -181,11 +181,7 @@ def menu_line(connection, day):
     rows = [row for row in rows if '식단표' in row['title']]
     if not rows:
         return None
-    # 복호화 뒤 제목을 비교해요. 같은 거리의 제목 순서는 기존 PG collation을 유지해요.
-    chosen = connection.scalar(text("""SELECT i FROM unnest(CAST(:titles AS text[]), CAST(:distances AS int[]))
-        WITH ORDINALITY AS t(title,distance,i) ORDER BY distance,title LIMIT 1"""),
-        {"titles": [row["title"] for row in rows], "distances": [row["distance"] for row in rows]})
-    row = rows[chosen-1]
+    row = min(rows, key=lambda row: (row["distance"], row["title"]))
     return row and {"key": "meal", "label": "식사", "value": meal_text(row["content"], day.isoformat()),
                     "source": {"type": "document", "document_id": str(row["id"]), "document_title": row["title"]}}
 
