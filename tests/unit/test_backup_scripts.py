@@ -72,7 +72,7 @@ def test_restore_stops_at_the_failing_step(tmp_path):
     backup = backup_folder(tmp_path / "backups" / "20261123T050000Z")
     result, calls = run(tmp_path, "restore.sh", backup, tmp_path / "server.env", "--yes", fail=" stop ")
     assert result.returncode == 42
-    assert "after_restore export --since 2026-11-23T05:00:00Z" in calls and "stop api" in calls
+    assert "after_restore export" not in calls and "stop api" in calls
     assert "DROP DATABASE" not in calls and " start " not in calls
 
 
@@ -87,7 +87,7 @@ def test_restore_stops_when_current_db_is_unreadable_unless_skip_export(tmp_path
     assert result.returncode == 42 and "stop api" in calls
     assert "alembic_version" not in calls and "after_restore" not in calls
     dry_run = run(tmp_path, "restore.sh", backup, tmp_path / "server.env", SKIP_EXPORT="1")[0].stdout
-    assert "== 1. 지금 DB에서 백업 뒤 변경 뽑기 (SKIP_EXPORT=1이라 건너뜀)" in dry_run
+    assert "== 2. 지금 DB에서 백업 뒤 변경 뽑기 (SKIP_EXPORT=1이라 건너뜀)" in dry_run
 
 
 def test_restore_refuses_a_missing_reapply_file_before_touching_anything(tmp_path):
