@@ -1,5 +1,6 @@
 """T27-a: 저장 경계·동시 접수/확인·실패 인계·카드 누락 점검을 실제 PG로 확인해요."""
 
+from db.seeds.pii import seed_event_write
 from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import replace
 from datetime import datetime, timedelta
@@ -10,6 +11,8 @@ import pytest
 from fastapi import BackgroundTasks
 from db.seeds.pii import seed_text
 from app.core.pii_fields import codec_row
+import json
+
 from sqlalchemy import text
 
 from app.core import config, users
@@ -436,10 +439,10 @@ def test_expiry_read_once_and_private_hold_reason_is_hidden(db_client, parent, s
     with seeded_db.begin() as connection:
         connection.execute(text("UPDATE requests SET status='on_hold' WHERE id=:id"), {"id": rid})
         connection.execute(text("UPDATE cards SET status='on_hold',hold_until=CURRENT_DATE WHERE request_id=:id"), {"id": rid})
-        connection.execute(text("""
-            INSERT INTO events (org_id,request_id,actor_type,action,detail)
-            VALUES (:org,:id,'system','held','{"reason_text":"[TEST] 내부 보류 이유"}')
-        """), {"org": seed.ORG, "id": rid})
+        seed_event_write(connection, """
+            INSERT INTO events (org_id,request_id,actor_type,action,detail,secure_detail)
+            VALUES (:org,:id,'system','held',CAST(:detail AS jsonb),:secure_detail)
+        """, {"org": seed.ORG, "id": rid, "detail": json.dumps({"reason_text": "[TEST] 내부 보류 이유"})})
     for _ in range(2):
         response = db_client.get("/api/v1/requests?status=awaiting_review", headers=parent)
         assert rid in [row["id"] for row in response.json()["items"]]

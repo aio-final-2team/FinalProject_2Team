@@ -1,5 +1,6 @@
 """[제안] 교직원 질문의 mock·DB 계약과 가짜 모델 입력을 확인해요."""
 
+from db.seeds.pii import seed_event_query
 import json
 from datetime import date
 from hashlib import sha256
@@ -101,7 +102,8 @@ def test_staff_ask_answer_masking_and_events_only(client, teacher, director, sta
         events = [e.__dict__ for e in store.state().events if e.detail.get("tool") == "staff_ask"]
     else:
         with transaction() as c:
-            events = c.execute(text("SELECT * FROM events WHERE detail->>'tool'='staff_ask'")).mappings().all()
+            events = c.execute(seed_event_query(c, """SELECT id,org_id,request_id,card_id,actor_type,actor_id,agent_name,action,from_status,to_status,jsonb_build_object('detail',detail,'secure_detail',secure_detail) AS detail,created_at,daily_note_id FROM events WHERE agent_name='document'""")).mappings().all()
+    events = [e for e in events if e["detail"].get("tool") == "staff_ask"]
     assert len(events) == 2 and {e["actor_id"] for e in events} == {seed.TEACHER, seed.DIRECTOR}
     expected_detail = {"tool": "staff_ask", "evidence_count": 1, "trace_id": "[TEST]-ask"}
     if staff_ask_backend == "db":
@@ -202,7 +204,8 @@ def test_staff_ask_model_failure_is_503_and_recorded(client, teacher, staff_ask_
         events = [e.__dict__ for e in store.state().events if e.detail.get("tool") == "staff_ask"]
     else:
         with transaction() as c:
-            events = c.execute(text("SELECT * FROM events WHERE detail->>'tool'='staff_ask'")).mappings().all()
+            events = c.execute(seed_event_query(c, """SELECT id,org_id,request_id,card_id,actor_type,actor_id,agent_name,action,from_status,to_status,jsonb_build_object('detail',detail,'secure_detail',secure_detail) AS detail,created_at,daily_note_id FROM events WHERE agent_name='document'""")).mappings().all()
+    events = [e for e in events if e["detail"].get("tool") == "staff_ask"]
     assert len(events) == 6
     assert {e["detail"]["trace_id"] for e in events} == {f"[TEST]-staff-ask-failed-{i}" for i in range(6)}
     assert all(e["action"] == "tool_failed" and e["agent_name"] == "document" and e["actor_id"] == seed.TEACHER

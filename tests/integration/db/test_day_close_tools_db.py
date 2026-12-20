@@ -1,5 +1,6 @@
 """실제 DB 계약에서 오늘 마무리 도구가 기존 일과 함수를 감싼다."""
 
+from db.seeds.pii import seed_event_query
 from db.seeds.pii import seed_text
 
 
@@ -165,8 +166,8 @@ def test_real_toolbox_graph_calls_suggestion_without_openai_then_pauses_and_star
     with seeded_db.connect() as connection:
         assert connection.scalar(text("SELECT count(*) FROM daily_note_inputs WHERE org_id=:org AND classroom_id=:class AND note_date=:day"),
                                  {"org": seed.ORG, "class": seed.CLASS_STAR, "day": note_date}) == 1
-        events = list(connection.execute(text("""
-            SELECT action,detail FROM events WHERE agent_name='day_close' AND actor_id=:teacher ORDER BY id
+        events = list(connection.execute(seed_event_query(connection, """
+            SELECT action,jsonb_build_object('detail',detail,'secure_detail',secure_detail) AS detail FROM events WHERE agent_name='day_close' AND actor_id=:teacher ORDER BY id
         """), {"teacher": seed.TEACHER}).mappings())
     relevant = [event for event in events if event["detail"].get("date") == note_date.isoformat()]
     assert len(relevant) == 4

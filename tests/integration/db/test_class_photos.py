@@ -1,5 +1,6 @@
 """[TEST] 교사 사진 정리의 같은 HTTP 계약을 mock·임시 DB에서 검사해요."""
 
+from db.seeds.pii import seed_event_query
 from db.seeds.pii import seed_text
 
 
@@ -176,7 +177,7 @@ def test_class_photo_correction_removes_confirmed_training_and_family_access(pho
         events = [e.detail for e in store.state().events if e.action == "class_photo_face_decided"]
     else:
         with transaction() as connection:
-            events = list(connection.scalars(text("SELECT detail FROM events WHERE action='class_photo_face_decided' ORDER BY id")))
+            events = list(connection.scalars(seed_event_query(connection, """SELECT jsonb_build_object('detail',detail,'secure_detail',secure_detail) AS detail FROM events WHERE action='class_photo_face_decided' ORDER BY id""")))
     assert events[-1]["before"] == str(seed.CHILD) and events[-1]["child_id"] is None
 
 

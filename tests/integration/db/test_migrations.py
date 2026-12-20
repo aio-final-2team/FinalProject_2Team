@@ -1,5 +1,7 @@
 """마이그레이션 head 카탈로그·설계 DDL 대조·up/down/up·시드·트랜잭션."""
 
+from db.seeds.pii import seed_event_query
+from db.seeds.pii import seed_event_write
 from db.seeds.pii import seed_text
 
 
@@ -28,9 +30,9 @@ from db.seeds.demo import seed_demo
 ROOT = Path(__file__).resolve().parents[3]
 CATALOG_0037 = {"tables": 61, "views": 2, "triggers": 2, "foreign_keys": 137, "columns": 582}
 CATALOG_0038 = CATALOG_0037 | {"foreign_keys": 138, "columns": 583}
-HEAD_REVISION = "0054"
+HEAD_REVISION = "0055"
 # 0044: 정정 후보 1표·5열·2FK, 0039: 기록 4표·58열·8FK, 0046: 2열·1FK.
-HEAD_CATALOG = CATALOG_0038 | {"tables": 66, "triggers": 4, "foreign_keys": 149, "columns": 653}
+HEAD_CATALOG = CATALOG_0038 | {"tables": 66, "triggers": 4, "foreign_keys": 149, "columns": 654}
 
 
 def catalog(connection):
@@ -143,10 +145,10 @@ def test_withdrawal_0035_backfill_and_round_trip(seeded_db, alembic_config):
     with seeded_db.begin() as connection:
         for child, withdrawn, days in ((seed.CHILD, True, 1), (seed.CHILD, True, 0),
                                        (seed.CHILD, False, -1), (seed.demo_id("503"), False, 0)):
-            connection.execute(text("""
-                INSERT INTO events(org_id,actor_type,action,detail,created_at)
-                VALUES (:org,'system','photo_scope_changed',CAST(:detail AS jsonb),:at)
-            """), {"org": seed.ORG, "detail": json.dumps({"child_id": str(child), "withdrawn": withdrawn}),
+            seed_event_write(connection, """
+                INSERT INTO events(org_id,actor_type,action,detail,secure_detail,created_at)
+                VALUES (:org,'system','photo_scope_changed',CAST(:detail AS jsonb),:secure_detail,:at)
+            """, {"org": seed.ORG, "detail": json.dumps({"child_id": str(child), "withdrawn": withdrawn}),
                    "at": first + timedelta(days=days)})
     for attempt in range(2):
         command.upgrade(alembic_config, "0035")
@@ -329,11 +331,11 @@ def test_0012_care_backfill_and_downgrade_remove_only_new_events_and_notificatio
                    "key": f"[TEST] care-backfill-{index}", "kind": kind})
             requests[request_id] = fields if kind in ("medication", "pickup") else {}
             detail = {**fields, "trace_id": f"[TEST] receipt-{index}"}
-            row = dict(connection.execute(text("""
-                INSERT INTO events (org_id,request_id,actor_type,actor_id,action,to_status,detail)
-                VALUES (:org,:request,'user',:parent,'created','received',CAST(:detail AS jsonb)) RETURNING *
-            """), {"org": seed.ORG, "request": request_id, "parent": seed.PARENT,
-                   "detail": json.dumps(detail, ensure_ascii=False)}).mappings().one())
+            row = dict(seed_event_write(connection, """
+                INSERT INTO events (org_id,request_id,actor_type,actor_id,action,to_status,detail,secure_detail)
+                VALUES (:org,:request,'user',:parent,'created','received',CAST(:detail AS jsonb),:secure_detail) RETURNING id,org_id,request_id,card_id,actor_type,actor_id,agent_name,action,from_status,to_status,jsonb_build_object('detail',detail,'secure_detail',secure_detail) AS detail,created_at,daily_note_id
+            """, {"org": seed.ORG, "request": request_id, "parent": seed.PARENT,
+                   "detail": json.dumps(detail, ensure_ascii=False)}, returning=True).mappings().one())
             receipts[row["id"]] = row
         # 추가 글·교직원 확인 이력의 값은 접수 입력이 아니므로 그대로 남아요.
         untouched = dict(connection.execute(text("""
@@ -360,13 +362,13 @@ def test_0012_care_backfill_and_downgrade_remove_only_new_events_and_notificatio
                                        {"ids": list(requests)}).all()) == requests
         assert connection.scalar(seed_text(connection, "SELECT care_detail FROM requests WHERE id=:id", reads=('requests.care_detail',)), {"id": no_receipt}) == {}
         for event_id, before in receipts.items():
-            after = dict(connection.execute(text("SELECT * FROM events WHERE id=:id"), {"id": event_id}).mappings().one())
+            after = dict(connection.execute(seed_event_query(connection, """SELECT id,org_id,request_id,card_id,actor_type,actor_id,agent_name,action,from_status,to_status,jsonb_build_object('detail',detail,'secure_detail',secure_detail) AS detail,created_at,daily_note_id FROM events WHERE id=:id"""), {"id": event_id}).mappings().one())
             fields = requests[before["request_id"]]
             expected = {"trace_id": before["detail"]["trace_id"], "fields": sorted(fields)}
             if before["request_id"] == list(requests)[-1]:
                 expected = before["detail"]  # 일반 문의는 백필·이력 정리 대상이 아니에요.
             assert after == {**before, "detail": expected}
-        assert dict(connection.execute(text("SELECT * FROM events WHERE id=:id"),
+        assert dict(connection.execute(seed_event_query(connection, """SELECT id,org_id,request_id,card_id,actor_type,actor_id,agent_name,action,from_status,to_status,jsonb_build_object('detail',detail,'secure_detail',secure_detail) AS detail,created_at,daily_note_id FROM events WHERE id=:id"""),
                                        {"id": untouched["id"]}).mappings().one()) == untouched
         with pytest.raises(IntegrityError) as error, connection.begin_nested():
             connection.execute(text("UPDATE requests SET care_detail=NULL WHERE id=:id"), {"id": no_receipt})
@@ -383,7 +385,7 @@ def test_0012_care_backfill_and_downgrade_remove_only_new_events_and_notificatio
             with pytest.raises(IntegrityError) as error, connection.begin_nested():
                 connection.execute(text(f"UPDATE {table} SET {column}='[TEST] invalid'"))
             assert error.value.orig.diag.constraint_name == f"{table}_{column}_check"
-        events_before = connection.execute(text("SELECT * FROM events ORDER BY id")).mappings().all()
+        events_before = connection.execute(seed_event_query(connection, """SELECT id,org_id,request_id,card_id,actor_type,actor_id,agent_name,action,from_status,to_status,jsonb_build_object('detail',detail,'secure_detail',secure_detail) AS detail,created_at,daily_note_id FROM events ORDER BY id""")).mappings().all()
         notifications_before = connection.execute(seed_text(connection, "SELECT * FROM notifications ORDER BY id", reads=('notifications.title', 'notifications.body'))).mappings().all()
     old_events = [e for e in events_before if e["action"] not in new_actions]
     old_notifications = [n for n in notifications_before if n["kind"] not in new_kinds]
@@ -396,7 +398,7 @@ def test_0012_care_backfill_and_downgrade_remove_only_new_events_and_notificatio
         """)) == 0
         for before in old_events:
             expected = receipts.get(before["id"], before)
-            assert dict(connection.execute(text("SELECT * FROM events WHERE id=:id"),
+            assert dict(connection.execute(seed_event_query(connection, """SELECT id,org_id,request_id,card_id,actor_type,actor_id,agent_name,action,from_status,to_status,jsonb_build_object('detail',detail,'secure_detail',secure_detail) AS detail,created_at,daily_note_id FROM events WHERE id=:id"""),
                                            {"id": before["id"]}).mappings().one()) == expected
         assert connection.scalar(text("SELECT count(*) FROM events")) == len(old_events)
         assert connection.scalar(text("SELECT count(*) FROM events WHERE action=ANY(:values)"),
@@ -412,7 +414,7 @@ def test_0012_care_backfill_and_downgrade_remove_only_new_events_and_notificatio
 
     command.upgrade(alembic_config, "head")
     with seeded_db.begin() as connection:
-        assert connection.execute(text("SELECT * FROM events ORDER BY id")).mappings().all() == old_events
+        assert connection.execute(seed_event_query(connection, """SELECT id,org_id,request_id,card_id,actor_type,actor_id,agent_name,action,from_status,to_status,jsonb_build_object('detail',detail,'secure_detail',secure_detail) AS detail,created_at,daily_note_id FROM events ORDER BY id""")).mappings().all() == old_events
         assert connection.execute(seed_text(connection, "SELECT * FROM notifications ORDER BY id", reads=('notifications.title', 'notifications.body'))).mappings().all() == old_notifications
         assert connection.scalar(text("SELECT bool_and(convalidated) FROM pg_constraint "
                                       "WHERE conname IN ('events_action_check','notifications_kind_check')")) is True
@@ -532,23 +534,23 @@ def test_0015_note_correction_backfill_constraints_and_round_trip(seeded_db, ale
                                    {"id": before["id"], "version": value})
             assert error.value.orig.sqlstate == state
         connection.execute(text("UPDATE daily_notes SET version=2,corrected_at=now() WHERE id=:id"), {"id": before["id"]})
-        event_id = connection.scalar(text("""
-            INSERT INTO events (org_id,daily_note_id,actor_type,actor_id,action,from_status,to_status,detail)
+        event_id = seed_event_write(connection, """
+            INSERT INTO events (org_id,daily_note_id,actor_type,actor_id,action,from_status,to_status,detail,secure_detail)
             VALUES (:org,:note,'user',:teacher,'daily_note_corrected','sent','sent',
-                    CAST(:detail AS jsonb)) RETURNING id
-        """), {"org": seed.ORG, "note": before["id"], "teacher": seed.TEACHER,
-               "detail": json.dumps({"reason_text": "[TEST] 정정", "version": 2})})
-        event = dict(connection.execute(text("SELECT * FROM events WHERE id=:id"), {"id": event_id}).mappings().one())
+                    CAST(:detail AS jsonb),:secure_detail) RETURNING id
+        """, {"org": seed.ORG, "note": before["id"], "teacher": seed.TEACHER,
+               "detail": json.dumps({"reason_text": "[TEST] 정정", "version": 2})}).scalar()
+        event = dict(connection.execute(seed_event_query(connection, """SELECT id,org_id,request_id,card_id,actor_type,actor_id,agent_name,action,from_status,to_status,jsonb_build_object('detail',detail,'secure_detail',secure_detail) AS detail,created_at,daily_note_id FROM events WHERE id=:id"""), {"id": event_id}).mappings().one())
     command.downgrade(alembic_config, "0014")
     assert schema_dump() == old_dump
     with seeded_db.connect() as connection:
         assert dict(connection.execute(seed_text(connection, "SELECT * FROM daily_notes WHERE id=:id", reads=('daily_notes.ai_original', 'daily_notes.content', 'daily_notes.open_checks')),
                                        {"id": before["id"]}).mappings().one()) == before
-        assert dict(connection.execute(text("SELECT * FROM events WHERE id=:id"), {"id": event_id}).mappings().one()) == event
+        assert dict(connection.execute(seed_event_query(connection, """SELECT id,org_id,request_id,card_id,actor_type,actor_id,agent_name,action,from_status,to_status,jsonb_build_object('detail',detail,'secure_detail',secure_detail) AS detail,created_at,daily_note_id FROM events WHERE id=:id"""), {"id": event_id}).mappings().one()) == event
     command.upgrade(alembic_config, "head")
     with seeded_db.begin() as connection:
         assert dict(catalog(connection)) == HEAD_CATALOG
-        assert dict(connection.execute(text("SELECT * FROM events WHERE id=:id"), {"id": event_id}).mappings().one()) == event
+        assert dict(connection.execute(seed_event_query(connection, """SELECT id,org_id,request_id,card_id,actor_type,actor_id,agent_name,action,from_status,to_status,jsonb_build_object('detail',detail,'secure_detail',secure_detail) AS detail,created_at,daily_note_id FROM events WHERE id=:id"""), {"id": event_id}).mappings().one()) == event
         # 보존 확인을 마친 이 시험의 0012 이력은 정리해 다음 base 왕복 시험과 격리해요.
         connection.execute(text("DELETE FROM events WHERE id=:id"), {"id": event_id})
 

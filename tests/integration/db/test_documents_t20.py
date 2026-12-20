@@ -1,5 +1,6 @@
 """T20 자료 창고(DB): 원 자료 적재, 낱말 검색, 자료 올리기·충돌 표시·새 판·실패를 검사해요."""
 
+from app.core.pii_fields import event_value
 from datetime import date
 import hashlib
 from types import SimpleNamespace
@@ -67,10 +68,7 @@ def test_injected_document_chunk_is_marked_and_not_searched(db_client, teacher, 
     assert response.status_code == 202, response.text
     document_id = response.json()["document"]["id"]
     with seeded_db.begin() as connection:
-        marked = connection.scalar(text("""
-            SELECT detail->'suspicious_chunk_indexes' FROM events
-            WHERE action='checked' AND detail->>'document_id'=:id ORDER BY id DESC LIMIT 1
-        """), {"id": document_id})
+        marked = event_value(connection, 'suspicious_chunk_indexes', "action='checked' AND detail->>'document_id'=:id ORDER BY id DESC LIMIT 1", {"id": document_id})
         stored = connection.scalars(text("SELECT content FROM document_chunks WHERE document_id=:id ORDER BY chunk_index"),
                                     {"id": document_id}).all()
     assert marked and any("AI는" in part for part in stored)

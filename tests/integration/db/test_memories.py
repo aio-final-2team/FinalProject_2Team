@@ -1,6 +1,7 @@
 """기억 제안의 동시 임계값·결정 원자성·승인 전 상담 적용 금지를 검증해요."""
 
-from db.seeds.pii import seed_text
+from db.seeds.pii import seed_event_query
+from db.seeds.pii import fixture_event_rows, seed_text
 
 
 from concurrent.futures import ThreadPoolExecutor
@@ -173,7 +174,7 @@ def test_rule_notification_off_hours_and_duplicate_event_replay(db_client, seede
         assert reject(db_client, cid).status_code == 200
     with seeded_db.begin() as connection:
         card = dict(connection.execute(seed_text(connection, "SELECT * FROM cards WHERE kind='rule_proposal'", reads=('cards.check_result', 'cards.draft'))).mappings().one())
-        event = dict(connection.execute(text("SELECT * FROM events WHERE card_id=:id AND action='created'"),
+        event = dict(connection.execute(seed_event_query(connection, """SELECT id,org_id,request_id,card_id,actor_type,actor_id,agent_name,action,from_status,to_status,jsonb_build_object('detail',detail,'secure_detail',secure_detail) AS detail,created_at,daily_note_id FROM events WHERE card_id=:id AND action='created'"""),
                                         {"id": card["id"]}).mappings().one())
         connection.execute(text("DELETE FROM notifications WHERE card_id=:id"), {"id": card["id"]})
         event["created_at"] = datetime(2026, 11, 20, 20, tzinfo=KST)  # 금요일 퇴근 뒤
@@ -251,8 +252,7 @@ def test_ai_rule_judges_sameness_and_model_failure_uses_fixed_fallback(db_client
         texts = connection.scalars(seed_text(connection, "SELECT rule_text FROM memory_rules WHERE reason_code=:code", reads=('memory_rules.rule_text',)),
                                    {"code": code}).all()
         assert texts == ([] if expected is None else [REJECTION_RULE_TEXTS[code] if expected == "fallback" else expected])
-        assert connection.scalar(text("""SELECT count(*) FROM events WHERE action='tool_failed'
-                                         AND detail->>'tool'='suggest_rule'""")) == (1 if failed else 0)
+        assert sum(row["detail"].get('tool') == 'suggest_rule' for row in fixture_event_rows(connection, "action='tool_failed'")) == (1 if failed else 0)
 
 
 def test_rule_suggestion_model_runs_after_the_rejection_commits(db_client, seeded_db, monkeypatch):

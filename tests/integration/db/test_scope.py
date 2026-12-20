@@ -1,5 +1,6 @@
 """T24: 실제 관계·기간·재배정과 HTTP 404 뒤에도 남는 권한 거부 이력."""
 
+from db.seeds.pii import seed_event_query
 from db.seeds.pii import seed_text
 
 
@@ -85,7 +86,7 @@ def test_http_foreign_scope_is_404_and_commits_audit(db_client, records, seeded_
     assert response.headers["X-Request-ID"] == "scope-trace"
     # 새 연결에서 읽어 404 예외 뒤에도 커밋됐음을 확인한다.
     with seeded_db.connect() as connection:
-        event = connection.execute(text("SELECT * FROM events ORDER BY id DESC LIMIT 1")).mappings().one()
+        event = connection.execute(seed_event_query(connection, """SELECT id,org_id,request_id,card_id,actor_type,actor_id,agent_name,action,from_status,to_status,jsonb_build_object('detail',detail,'secure_detail',secure_detail) AS detail,created_at,daily_note_id FROM events ORDER BY id DESC LIMIT 1""")).mappings().one()
     assert event["action"] == "permission_denied" and event["actor_type"] == "user"
     assert event["actor_id"] == user.id and event["org_id"] == user.org_id
     assert event["detail"]["trace_id"] == "scope-trace"

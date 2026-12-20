@@ -6,6 +6,7 @@ from hashlib import sha256
 
 import pytest
 from app.core.pii_fields import pii_json
+from db.seeds.pii import seed_event_query
 from sqlalchemy import text
 
 from app.core import config, media
@@ -36,9 +37,9 @@ def lived(seeded_db, monkeypatch, tmp_path):
     return tmp_path
 
 
-def rows(sql, *, reads=(), **values):
+def rows(sql, *, reads=(), event=False, **values):
     with transaction() as connection:
-        return [dict(row) for row in connection.execute(pii_json(sql, reads=reads), {"org": seed.ORG, **values}).mappings()]
+        return [dict(row) for row in connection.execute(seed_event_query(connection, sql) if event else pii_json(sql, reads=reads), {"org": seed.ORG, **values}).mappings()]
 
 
 def snapshot():
@@ -130,8 +131,9 @@ def test_relative_requests_keep_todays_medication_open_and_finish_past_care(live
     assert len(past) >= 12 and {req["status"] for req in past} == {"completed"}
     assert all(req["created_at"].astimezone(KST).weekday() < 5 for req in care)
     assert max(req["created_at"] for req in care) - min(req["created_at"] for req in care) > timedelta(days=9)
-    done = rows("""SELECT detail FROM events WHERE org_id=:org AND request_id=ANY(:ids)
-        AND detail->>'care_decision'='complete'""", ids=[req["id"] for req in past])
+    done = [row for row in rows("""SELECT jsonb_build_object('detail',detail,'secure_detail',secure_detail) AS detail
+        FROM events WHERE org_id=:org AND request_id=ANY(:ids)""", event=True, ids=[req["id"] for req in past])
+        if row['detail'].get('care_decision') == 'complete']
     assert len(done) == len(past) and all(row["detail"]["result_line"] for row in done)
     inbox = {(row["type"], row["status"], row["risk_level"]) for row in rows(
         "SELECT type,status,risk_level FROM requests WHERE org_id=:org AND client_request_id LIKE 'history:%'")}

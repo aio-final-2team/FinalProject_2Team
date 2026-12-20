@@ -1,5 +1,6 @@
 """[TEST] 활동 묶음 초안·사진 검사·재생성을 mock·DB 같은 HTTP로 확인해요."""
 
+from db.seeds.pii import seed_event_query
 from datetime import date, timedelta
 from dataclasses import replace
 from io import BytesIO
@@ -184,7 +185,7 @@ def suggestion_events(mode):
     if mode == "mock":
         return [e.detail for e in store.state().events if e.action == "note_activities_suggested"]
     with transaction() as connection:
-        return list(connection.scalars(text("SELECT detail FROM events WHERE action='note_activities_suggested'")))
+        return list(connection.scalars(seed_event_query(connection, """SELECT jsonb_build_object('detail',detail,'secure_detail',secure_detail) AS detail FROM events WHERE action='note_activities_suggested'""")))
 
 
 def model_answer(ids, **changes):

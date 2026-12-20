@@ -1,5 +1,6 @@
 """T46 팀 확인 전 초안: 보호자 요청부터 실제 확인·완료와 알림장까지 두 모드로 검사해요."""
 
+from db.seeds.pii import seed_event_query
 from db.seeds.pii import fixture_json_rewrite, seed_text
 
 
@@ -50,7 +51,7 @@ def events(mode, rid):
     if mode == "mock":
         return [e.__dict__ for e in store.events_of(UUID(rid))]
     with transaction() as connection:
-        return [dict(e) for e in connection.execute(text("SELECT * FROM events WHERE request_id=:id ORDER BY id"),
+        return [dict(e) for e in connection.execute(seed_event_query(connection, """SELECT id,org_id,request_id,card_id,actor_type,actor_id,agent_name,action,from_status,to_status,jsonb_build_object('detail',detail,'secure_detail',secure_detail) AS detail,created_at,daily_note_id FROM events WHERE request_id=:id ORDER BY id"""),
                                                    {"id": rid}).mappings()]
 
 

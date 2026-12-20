@@ -4,6 +4,7 @@ import os
 from dataclasses import replace
 
 import pytest
+from db.seeds.pii import fixture_event_rows
 from sqlalchemy import text
 
 from app import backend
@@ -52,8 +53,7 @@ def test_profile_photo_follows_child_scope(media_root, db_client, seeded_db):
     assert photo(db_client, seed.CHILD, seed.TEACHER_OTHER).status_code == 404
     assert db_client.get(f"{BASE}/children/{seed.CHILD}/profile-photo").status_code == 401
     with seeded_db.connect() as connection:
-        assert connection.scalar(text("SELECT count(*) FROM events WHERE action='permission_denied' "
-                                      "AND detail->>'resource'='child'")) == 2
+        assert sum(row["detail"].get('resource') == 'child' for row in fixture_event_rows(connection, "action='permission_denied'")) == 2
 
 
 def test_withdraw_removes_profile_photo_and_seed_keeps_it_removed(media_root, db_client, seeded_db):

@@ -1,5 +1,6 @@
 """Celery eager 모드에서 실제 DB 입구·중복 실행·주기 복구를 확인해요."""
 
+from db.seeds.pii import seed_event_query
 from db.seeds.pii import fixture_json_rewrite, seed_text
 
 
@@ -11,6 +12,7 @@ import anyio
 from fastapi import BackgroundTasks
 from fastapi.testclient import TestClient
 import pytest
+from db.seeds.pii import fixture_event_rows
 from sqlalchemy import text
 
 from app import main, worker
@@ -66,7 +68,7 @@ def test_bus_auto_end_task_only_ends_idle_runs_and_is_repeatable(eager_worker, m
         assert dict(c.execute(text("SELECT id,status FROM bus_runs")).all()) == {old["id"]: "ended", fresh["id"]: "running"}
         assert c.scalar(text("SELECT count(*) FROM bus_positions WHERE run_id=:id"), {"id": old["id"]}) == 0
         assert c.scalar(text("SELECT ended_at FROM bus_runs WHERE id=:id"), {"id": old["id"]}) == clock[0]
-        assert c.scalars(text("SELECT detail FROM events WHERE action='completed' AND detail ? 'run_id'")).all() == [
+        assert c.scalars(seed_event_query(c, """SELECT jsonb_build_object('detail',detail,'secure_detail',secure_detail) AS detail FROM events WHERE action='completed' AND detail ? 'run_id'""")).all() == [
             {"run_id": str(old["id"]), "reason": "idle"}]
     monkeypatch.setattr(worker, "settings", replace(worker.settings, run_in="api"))
     clock[0] += timedelta(minutes=2)
@@ -113,10 +115,8 @@ def test_broker_failure_marks_note_failed_and_teacher_regenerates_while_request_
     with eager_worker.begin() as connection:
         connection.execute(text("UPDATE requests SET created_at=now()-interval '6 minutes' WHERE id=:id"), {"id": request_id})
         assert connection.scalar(text("SELECT draft_status FROM daily_note_inputs WHERE id=:id"), {"id": input_id}) == "failed"
-        assert connection.execute(text("""
-            SELECT e.action,e.detail->>'detected_failure' FROM events e JOIN cards c ON c.id=e.card_id
-            WHERE c.subject_type='daily_note_batch' AND c.subject_id=:id
-        """), {"id": input_id}).all() == [("tool_failed", "queue_error")]
+        assert [(row['action'], row['detail'].get('detected_failure')) for row in fixture_event_rows(connection,
+            "card_id IN (SELECT id FROM cards WHERE subject_type='daily_note_batch' AND subject_id=:id)", {"id": input_id})] == [("tool_failed", "queue_error")]
     worker.sweep.delay().get()
     worker.sweep.delay().get()
     with eager_worker.connect() as connection:

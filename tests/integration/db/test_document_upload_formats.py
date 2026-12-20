@@ -1,5 +1,6 @@
 """C1 DB 적재: 추출한 글의 저장·실패 이력·기존 충돌 검사를 확인한다."""
 
+from db.seeds.pii import seed_event_query
 import pytest
 from db.seeds.pii import seed_text
 from sqlalchemy import text
@@ -47,7 +48,7 @@ def test_document_upload_formats_failure_events(db_client, teacher, seeded_db):
         assert response.status_code == 202 and doc["ingest_status"] == "failed" and doc["chunk_count"] == 0
         assert doc["error"] == {"code": "UPSTREAM_UNAVAILABLE", "message": message}
         with seeded_db.connect() as connection:
-            detail = connection.scalar(text("SELECT detail FROM events WHERE action='tool_failed' AND detail->>'document_id'=:id"),
+            detail = connection.scalar(seed_event_query(connection, """SELECT jsonb_build_object('detail',detail,'secure_detail',secure_detail) AS detail FROM events WHERE action='tool_failed' AND detail->>'document_id'=:id"""),
                                        {"id": doc["id"]})
         assert {key: detail[key] for key in ("code", "message")} == doc["error"]
 

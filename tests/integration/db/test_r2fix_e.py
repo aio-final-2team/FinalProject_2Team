@@ -1,5 +1,6 @@
 """[TEST] 공통 순회의 실패 격리와 사람의 재점검 요청 처리."""
 
+from db.seeds.pii import fixture_event_rows
 from datetime import datetime, timedelta
 from unittest.mock import Mock
 
@@ -145,9 +146,6 @@ def test_consult_prep_recheck_tracks_each_attempt(seeded_db, booked, monkeypatch
         assert entry.sweep(now + timedelta(minutes=6 * (attempt - 1)), "api") == 1
         assert prepare.call_count == attempt
     with seeded_db.connect() as conn:
-        assert conn.execute(text("""
-            SELECT e.action,e.detail->'attempt',e.detail->>'handoff_reason'
-            FROM events e JOIN agent_dispatch d ON e.detail->>'dispatch_id'=d.id::text
-            WHERE d.incident_id=:id AND d.work_type='consult_prep'
-              AND (e.action='agent_requeued' OR e.detail ? 'handoff_reason') ORDER BY e.id
-        """), dict(id=bid)).all() == [("agent_requeued", 2, None), ("agent_requeued", 3, None)]
+        assert [(row['action'], row['detail'].get('attempt'), row['detail'].get('handoff_reason'))
+                for row in fixture_event_rows(conn, "detail->>'dispatch_id' IN (SELECT id::text FROM agent_dispatch WHERE incident_id=:id AND work_type='consult_prep') ORDER BY id", dict(id=bid))
+                if row['action'] == 'agent_requeued' or 'handoff_reason' in row['detail']] == [("agent_requeued", 2, None), ("agent_requeued", 3, None)]

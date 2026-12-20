@@ -1,5 +1,6 @@
 """[제안] 0016은 표만 채비하고 시드는 최초 기록을 유지해요."""
 
+from db.seeds.pii import seed_event_query
 from uuid import uuid4
 
 import pytest
@@ -41,11 +42,11 @@ def test_0016_round_trip_constraints_seed_idempotency_and_event_retention(seeded
                 """), {"org": org, "user": seed.PARENT, "item": item, "version": first[0]["terms_version"]})
             assert error.value.orig.sqlstate == state
         record(connection, users.get_user(seed.PARENT), "consent_agreed", terms_version=first[0]["terms_version"])
-        event = dict(connection.execute(text("SELECT * FROM events WHERE action='consent_agreed'")).mappings().one())
+        event = dict(connection.execute(seed_event_query(connection, """SELECT id,org_id,request_id,card_id,actor_type,actor_id,agent_name,action,from_status,to_status,jsonb_build_object('detail',detail,'secure_detail',secure_detail) AS detail,created_at,daily_note_id FROM events WHERE action='consent_agreed'""")).mappings().one())
     command.downgrade(alembic_config, "0015")
     with seeded_db.connect() as connection:
         assert connection.scalar(text("SELECT to_regclass('public.user_consents')")) is None
-        assert dict(connection.execute(text("SELECT * FROM events WHERE id=:id"), {"id": event["id"]}).mappings().one()) == event
+        assert dict(connection.execute(seed_event_query(connection, """SELECT id,org_id,request_id,card_id,actor_type,actor_id,agent_name,action,from_status,to_status,jsonb_build_object('detail',detail,'secure_detail',secure_detail) AS detail,created_at,daily_note_id FROM events WHERE id=:id"""), {"id": event["id"]}).mappings().one()) == event
     command.upgrade(alembic_config, "head")
     with seeded_db.begin() as connection:
         assert connection.scalar(text("SELECT count(*) FROM user_consents")) == 0

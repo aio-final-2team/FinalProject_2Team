@@ -1,5 +1,6 @@
 """결정의 원자성·DB 제약·받은함 뷰와 교직원 상세의 읽기 경계를 확인해요."""
 
+from db.seeds.pii import seed_event_query
 from db.seeds.pii import seed_text
 
 
@@ -171,7 +172,7 @@ def test_automatic_hold_expiry_on_list_is_once_and_no_human_approval(db_client, 
         ).one() == ("pending", 3, None)
         assert connection.scalar(text("SELECT count(*) FROM approvals WHERE card_id=:id"), {"id": cid}) == 1
         events = (
-            connection.execute(text("SELECT * FROM events WHERE request_id=:id AND action='resumed'"), {"id": rid})
+            connection.execute(seed_event_query(connection, """SELECT id,org_id,request_id,card_id,actor_type,actor_id,agent_name,action,from_status,to_status,jsonb_build_object('detail',detail,'secure_detail',secure_detail) AS detail,created_at,daily_note_id FROM events WHERE request_id=:id AND action='resumed'"""), {"id": rid})
             .mappings()
             .all()
         )

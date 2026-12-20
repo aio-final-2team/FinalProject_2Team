@@ -1,5 +1,6 @@
 """T26: 실제 PG의 발송 잠금·재시도·중복·노출·근무 시각을 확인해요."""
 
+from db.seeds.pii import seed_event_query
 from db.seeds.pii import seed_text
 
 
@@ -66,7 +67,7 @@ def test_failures_back_off_then_stop_at_three_without_hiding_or_erasing_read_tim
     assert delivery.deliver_pending(NOW+timedelta(days=1)) == 0
     assert notice(seeded_db, nid)["attempts"] == 3
     with seeded_db.connect() as connection:
-        failures = connection.scalars(text("SELECT detail FROM events WHERE detail->>'notification_id'=:id ORDER BY id"),
+        failures = connection.scalars(seed_event_query(connection, """SELECT jsonb_build_object('detail',detail,'secure_detail',secure_detail) AS detail FROM events WHERE detail->>'notification_id'=:id ORDER BY id"""),
                                       {"id": str(nid)}).all()
         assert failures == [{"notification_id": nid, "code": "DELIVERY_FAILED", "attempts": n} for n in (1, 2, 3)]
 

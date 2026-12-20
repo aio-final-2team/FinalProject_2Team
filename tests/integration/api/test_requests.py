@@ -1,5 +1,6 @@
 """요청 만들기·상세(API 설계 문서 3.1·3.2)와 공통 규칙(1.3·1.4)."""
 
+from db.seeds.pii import seed_event_query
 from db.seeds.pii import seed_text
 
 
@@ -66,8 +67,8 @@ def audit(request_backend, request_id, action):
     if request_backend == "mock":
         return [e.__dict__ for e in store.events_of(UUID(request_id)) if e.action == action]
     with transaction() as connection:
-        return [dict(e) for e in connection.execute(text("""
-            SELECT * FROM events WHERE request_id=:id AND action=:action ORDER BY id
+        return [dict(e) for e in connection.execute(seed_event_query(connection, """
+            SELECT id,org_id,request_id,card_id,actor_type,actor_id,agent_name,action,from_status,to_status,jsonb_build_object('detail',detail,'secure_detail',secure_detail) AS detail,created_at,daily_note_id FROM events WHERE request_id=:id AND action=:action ORDER BY id
         """), {"id": request_id, "action": action}).mappings()]
 
 

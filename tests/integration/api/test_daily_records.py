@@ -1,5 +1,6 @@
 """56~58번과 API 22의 메모 우선순위를 모의·임시 PG에서 대조해요."""
 
+from db.seeds.pii import seed_event_query
 from datetime import timedelta
 from uuid import UUID, uuid4
 
@@ -106,7 +107,7 @@ def test_daily_records_scope_denials_and_current_teacher_delete(client, teacher,
     err(client.delete(BASE+f"/records/{row['id']}", headers=teacher_other), 404, "NOT_FOUND")
     if daily_records_backend == "db":
         with transaction() as connection:
-            events = connection.execute(text("SELECT * FROM events WHERE action='permission_denied'")).mappings().all()
+            events = connection.execute(seed_event_query(connection, """SELECT id,org_id,request_id,card_id,actor_type,actor_id,agent_name,action,from_status,to_status,jsonb_build_object('detail',detail,'secure_detail',secure_detail) AS detail,created_at,daily_note_id FROM events WHERE action='permission_denied'""")).mappings().all()
             connection.execute(text("""INSERT INTO classroom_staff(org_id,classroom_id,user_id)
                 VALUES (:org,:class,:user)"""), {"org": seed.ORG, "class": seed.CLASS_STAR, "user": seed.TEACHER_OTHER})
     else:

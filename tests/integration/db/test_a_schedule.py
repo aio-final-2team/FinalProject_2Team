@@ -1,6 +1,6 @@
 """[TEST] 스케줄의 원문 대조, 정정 중복 방지와 담임 전용 기록."""
 
-from db.seeds.pii import seed_text
+from db.seeds.pii import fixture_event_rows, seed_text
 
 
 from concurrent.futures import ThreadPoolExecutor
@@ -188,7 +188,7 @@ def test_only_recording_to_draft_then_human_confirmation(seeded_db, booked, reco
     script = analysis.registered((analysis.FIXTURES / "consult-01.mp3").read_bytes())
     assert transcripts == [mask_sensitive("\n".join(f"{role}: {line}" for role, line in script["lines"]))]
     with seeded_db.connect() as conn:
-        assert not conn.scalar(text("SELECT count(*) FROM events WHERE detail ? 'transcript'"))
+        assert not sum('transcript' in row["detail"] for row in fixture_event_rows(conn, 'TRUE'))
     assert review["consultation_note_id"] == key and review["payload"] == {} and review["card_id"] is None
     note = core.detail(teacher, bid)
     assert note["status"] == "draft" and not note["confirmed_at"]
