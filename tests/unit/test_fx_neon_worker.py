@@ -2,14 +2,11 @@
 from datetime import timedelta
 from unittest.mock import Mock, patch
 
-import pytest
-
 from agents.graphs.role_worker import _slot_quotes
 from app.modules.orchestration.interfaces import WorkItem
 from tests.unit.test_a_dispatch import EVENT, p as p, run
 
 
-@pytest.mark.xfail(strict=True, reason="네온 10: 날짜만 인용해도 원문 시각을 보존하는 기존 계약과 충돌")
 def test_quote_excludes_old_weekday_and_background_time():
     day = EVENT.scope.today + timedelta(days=1)
     item = WorkItem(1, "consultation", (0, 100))
