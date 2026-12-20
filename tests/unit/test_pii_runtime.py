@@ -36,22 +36,46 @@ def test_uuid_cli_error_is_fixed_before_any_db_access(module):
 
 
 @pytest.mark.parametrize('server', [False, True])
-def test_worker_container_config_contains_only_runtime_credentials(server):
-    args = ['docker', 'compose', '--env-file', '/dev/null', '-f', 'compose.yaml']
+def test_worker_container_config_contains_only_runtime_credentials(server, tmp_path):
+    # API에 새 업무 설정·관리 주소가 추가되어도 상속과 자격 차단이 함께 유지된다.
+    compose = tmp_path / 'compose.yaml'
+    compose.write_text((ROOT / 'compose.yaml').read_text().replace('environment: &api-environment',
+        'environment: &api-environment\n      FUTURE_WORK_SETTING: test-only-shared-setting\n'
+        '      DB_BACKUP_URL: ${DB_BACKUP_URL:-}\n      DB_SUPPORT_URL: ${DB_SUPPORT_URL:-}'))
+    args = ['docker', 'compose', '--env-file', '/dev/null', '--project-directory', str(ROOT), '-f', str(compose)]
     if server:
         args += ['-f', 'infra/team-server/compose.server.yaml']
     result = subprocess.run(args + ['--profile', 'worker', 'config', '--format', 'json'], cwd=ROOT,
         env={**os.environ, 'JWT_SECRET': 'test-only-' * 5, 'CORS_ORIGINS': 'http://localhost',
              'POSTGRES_PASSWORD': 'test-only', 'VITE_API_BASE_URL': 'http://localhost',
-             'DB_APP_URL': 'app-url', 'DB_BUS_URL': 'bus-url',
+             'DATA_BACKEND': 'mock',
+             'DB_APP_URL': 'postgresql://yuchion_app:test-only@db/app',
+             'DB_BUS_URL': 'postgresql://yuchion_bus:test-only@db/app',
              **{name: MARKER for name in ['DB_BOOTSTRAP_URL', 'DB_MIGRATION_URL',
                 'DB_APP_PASSWORD', 'DB_BUS_PASSWORD', 'DB_MIGRATION_PASSWORD',
-                'DB_BACKUP_PASSWORD', 'DB_SUPPORT_PASSWORD', 'DATABASE_URL']}},
+                'DB_BACKUP_PASSWORD', 'DB_SUPPORT_PASSWORD', 'DB_BACKUP_URL', 'DB_SUPPORT_URL', 'DATABASE_URL']}},
         capture_output=True, text=True, check=True)
-    env = json.loads(result.stdout)['services']['worker']['environment']
-    assert env['DB_APP_URL'] == 'app-url' and env['DB_BUS_URL'] == 'bus-url'
+    services = json.loads(result.stdout)['services']
+    env = services['worker']['environment']
+    assert env['FUTURE_WORK_SETTING'] == 'test-only-shared-setting'
+    assert services['api']['environment']['DB_BACKUP_URL'] == MARKER
+    assert services['api']['environment']['DB_SUPPORT_URL'] == MARKER
+    assert env['DB_APP_URL'].startswith('postgresql://yuchion_app:')
+    assert env['DB_BUS_URL'].startswith('postgresql://yuchion_bus:')
     assert MARKER not in json.dumps(env)
-    assert not any((name.startswith('DB_') and name.endswith('_PASSWORD')) or name in {'DB_MIGRATION_URL', 'DB_BOOTSTRAP_URL'} for name in env)
+    assert all(value == '' for name, value in env.items() if
+        (name.startswith('DB_') and name.endswith('_PASSWORD')) or
+        name in {'DB_MIGRATION_URL', 'DB_BOOTSTRAP_URL', 'DB_BACKUP_URL', 'DB_SUPPORT_URL'})
+
+    # 렌더된 환경만 전달해 설정·worker를 실제 import한다. DB/브로커 접속은 없다.
+    result = subprocess.run([sys.executable, '-c',
+        "from app import worker; from app.core.db import database_url; "
+        "assert worker.settings.data_backend == 'mock'; "
+        "assert database_url().username == 'yuchion_app'; "
+        "assert database_url('bus').username == 'yuchion_bus'"],
+        cwd=ROOT, env={**env, 'PYTHONPATH': str(ROOT / 'apps/api') + ':' + str(ROOT)},
+        capture_output=True, text=True, timeout=40)
+    assert result.returncode == 0, result.stderr
 
 
 def test_production_disables_llm_direct_trace_and_graph_error_metadata():

@@ -111,7 +111,7 @@ def test_compose_separates_api_bootstrap_worker_and_beat_credentials():
     api, worker, beat = (services[name]["environment"] for name in ("api", "worker", "beat"))
     assert api["DB_BOOTSTRAP_URL"] == "bootstrap"
     assert worker["DB_APP_URL"] == "app" and worker["DB_BUS_URL"] == "bus"
-    assert not {"DB_MIGRATION_URL", "DB_BOOTSTRAP_URL", "DB_APP_PASSWORD", "DB_BACKUP_PASSWORD", "DB_SUPPORT_PASSWORD"} & worker.keys()
+    assert not any(worker.get(key) for key in ("DB_MIGRATION_URL", "DB_BOOTSTRAP_URL", "DB_APP_PASSWORD", "DB_BACKUP_PASSWORD", "DB_SUPPORT_PASSWORD"))
     beat_keys = yaml.safe_load((ROOT / "compose.yaml").read_text())["services"]["beat"]["environment"].keys()
     assert set(beat) == set(beat_keys)
 
@@ -127,3 +127,18 @@ def test_worker_drops_bootstrap_credentials_on_initialization(monkeypatch):
     discard_bootstrap_credentials()
     assert not any(os.getenv(name) for name in names)
     assert os.environ["DB_APP_URL"] == "app" and os.environ["DB_BUS_URL"] == "bus"
+
+
+@pytest.mark.parametrize("production", [False, True])
+@pytest.mark.parametrize("role", ["migration", "backup", "support"])
+def test_empty_admin_urls_are_absent_and_do_not_reuse_runtime_credentials(monkeypatch, production, role):
+    monkeypatch.setenv("APP_ENV", "production" if production else "development")
+    monkeypatch.setenv("DATABASE_URL", "")
+    monkeypatch.setenv("DB_APP_URL", "postgresql://yuchion_app:test-only@db/app")
+    monkeypatch.setenv("DB_BUS_URL", "postgresql://yuchion_bus:test-only@db/app")
+    monkeypatch.setenv("DB_BOOTSTRAP_URL", "")
+    monkeypatch.setenv(f"DB_{role.upper()}_URL", "")
+    assert db.database_url().username == "yuchion_app"
+    assert db.database_url("bus").username == "yuchion_bus"
+    with pytest.raises(ValueError, match=f"DB_{role.upper()}_URL"):
+        db.database_url(role)
