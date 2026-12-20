@@ -86,7 +86,6 @@ def populate():
         data = seed.feed_photo(photo_id)
         metadata = media.inspect(data)
         name = f"mock/{photo_id}.{metadata['extension']}"
-        if not media.path(name).exists():
-            media.save(data, metadata, field="media.feed_photo", file_id=photo_id, mock=True)
+        media.save(data, metadata, field="media.feed_photo", file_id=photo_id, mock=True)
         state.feed_photos[photo_id] = {"id": photo_id, "post_id": post_id, "org_id": seed.ORG, **metadata,
                                        "storage_path": name, "child_ids": tags, "created_at": seed.FEED_CREATED_AT}

@@ -146,6 +146,8 @@ def run(video_id):
                 temporary.append(image)
             rendered = Path(folder) / "video.mp4"
             encode(temporary, rendered)
+            for image in temporary:
+                image.unlink()
             data = rendered.read_bytes()
         output = media.path(name)
         media.write(name, data, field="media.growth_video")

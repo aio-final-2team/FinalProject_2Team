@@ -20,10 +20,10 @@ from app.modules.photos import audit, ports, review
 from app.modules.photos.ports import context as context, lock_org
 
 
-def check_access(user, classroom_id):
+def check_access(user, classroom_id, *, connection=None):
     if user.role not in ("teacher", "director"):
         raise ApiError(403, "FORBIDDEN_ROLE")
-    scope.classroom_in_scope(user, classroom_id)
+    scope.classroom_in_scope(user, classroom_id, connection=connection)
 
 
 def checked(connection, user, photo_id, *, teacher=False):
@@ -32,7 +32,7 @@ def checked(connection, user, photo_id, *, teacher=False):
     if row is None:
         raise ApiError(404, "NOT_FOUND")
     if teacher or user.role != "parent":
-        check_access(user, row["classroom_id"])
+        check_access(user, row["classroom_id"], connection=connection)
     return dict(row)
 
 
@@ -83,13 +83,13 @@ def create(user, classroom_id, taken_on, uploads):
     return [rules.photo_view(p) for p in photos]
 
 
-def _authorize(connection, photo):
-    uploader = users.get_member(photo["uploaded_by"])
+def _authorize(connection, photo, user=None):
+    uploader = users.get_member(user.id if user else photo["uploaded_by"], connection=connection)
     if not uploader or not uploader.is_active or uploader.org_id != photo["org_id"]:
         raise PermissionError("업로더 권한이 만료됐어요")
-    check_access(uploader, photo["classroom_id"])
+    check_access(uploader, photo["classroom_id"], connection=connection)
     children, consented, check = ports.consent(connection, photo["org_id"])
-    if _active(connection, photo["id"]) and not check(photo).ai_allowed:
+    if _active(connection, photo["id"]) and not check(dict(photo, uploaded_by=uploader.id)).ai_allowed:
         raise ApiError(403, "CONSENT_REQUIRED")
     return children, consented
 
@@ -174,9 +174,8 @@ def reread(user, photo_id, face_id, child_id):
     """특징값을 남기지 않은 얼굴이면 사진에서 그 얼굴만 다시 읽어요. 무거운 일이라 원 잠금 밖에서 해요."""
     with transaction() as connection:
         photo = checked(connection, user, photo_id, teacher=True)
-        children, consented = context(connection, user.org_id)
+        children, consented = _authorize(connection, photo, user)
         rules.check_child(child_id, photo, children, consented)
-        _authorize(connection, photo)
         face = next((f for f in faces_of(connection, user.org_id, [photo_id]) if f["id"] == face_id), None)
     if face is None or face["embedding"] is not None or rules.erased(face):
         record_reread(skip="missing" if face is None else "erased" if rules.erased(face) else "existing")
@@ -196,7 +195,7 @@ def assign(user, photo_id, face_id, child_id):
         active = _active(connection, photo_id)
         if active:
             children, consented, check = ports.consent(connection, user.org_id)
-            if child_id is not None and not check(photo).ai_allowed:
+            if child_id is not None and not check(dict(photo, uploaded_by=user.id)).ai_allowed:
                 raise ApiError(403, "CONSENT_REQUIRED")
         else:
             children, consented = context(connection, user.org_id)

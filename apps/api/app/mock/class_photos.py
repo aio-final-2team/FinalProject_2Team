@@ -57,9 +57,9 @@ def create(user, classroom_id, taken_on, uploads):
         return [rules.photo_view(p) for p in photos]
 
 
-def _authorize(photo):
+def _authorize(photo, user=None):
     from app.mock import consents
-    user = store.get_member(photo["uploaded_by"])
+    user = store.get_member(user.id if user else photo["uploaded_by"])
     if not user or not user.is_active or user.org_id != photo["org_id"]:
         raise PermissionError("업로더 권한이 만료됐어요")
     check_access(user, photo["classroom_id"])
@@ -85,6 +85,7 @@ def run(photo_id):
         try:
             children, consented = _authorize(photo)
         except (ApiError, PermissionError):
+            # DB와 같이 processing을 유지해 권한 회복 뒤 다시 정리할 수 있어요.
             return
         gallery = [g for g in state.face_gallery.values() if g["org_id"] == photo["org_id"]]
         try:
@@ -110,7 +111,7 @@ def assign(user, photo_id, face_id, child_id):
         children, consented = context(user.org_id)
         rules.check_child(child_id, photo, children, consented)
         if child_id is not None:
-            _authorize(photo)
+            _authorize(photo, user)
         rows = faces_of(photo_id)
         face = next((f for f in rows if f["id"] == face_id), None)
         if face is None:

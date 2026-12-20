@@ -1,5 +1,7 @@
 """[제안] 동의와 이력을 같은 트랜잭션에서 저장해요."""
 
+from contextlib import nullcontext
+
 from sqlalchemy import text
 
 from app.core.pii_fields import read_rows, read_value
@@ -47,11 +49,20 @@ def agree(user, items, terms_version):
         return _get(connection, user)
 
 
-def classroom(user, classroom_id):
-    with transaction() as connection:
+def classroom(user, classroom_id, *, connection=None):
+    shared = connection is not None
+    with (transaction() if connection is None else nullcontext(connection)) as connection:
         org = connection.scalar(text("SELECT org_id FROM classrooms WHERE id=:id AND org_id=:org"),
                                 {"id": classroom_id, "org": user.org_id})
-        rules.check_classroom(user, classroom_id, org)
+        from app.core import scope
+        from app.core.errors import ApiError
+        if not shared:
+            rules.check_classroom(user, classroom_id, org)
+        else:
+            if org != user.org_id:
+                raise ApiError(404, "NOT_FOUND")
+            if not scope._classroom(connection, user, classroom_id):
+                raise ApiError(403, "FORBIDDEN_ROLE")
         completed = set(connection.scalars(text("""
             SELECT u.id FROM users u JOIN user_consents s ON (s.user_id,s.org_id)=(u.id,u.org_id)
             WHERE u.org_id=:org AND u.role='parent' AND s.terms_version=:version AND s.item=ANY(:items)

@@ -44,5 +44,8 @@ class SensitiveRoute(APIRoute):
         handler = super().get_route_handler()
 
         async def sensitive(request):
-            return await handler(SensitiveRequest(request.scope, request.receive))
+            protected = SensitiveRequest(request.scope, request.receive, request._send)
+            if hasattr(request, "_body"):
+                protected._body = request._body
+            return await handler(protected)
         return sensitive

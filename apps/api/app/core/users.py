@@ -1,5 +1,6 @@
 """DB 계정과 내 정보. 표 정의는 DDL에만 두고 SQL 결과를 읽는다."""
 
+from contextlib import nullcontext
 from dataclasses import dataclass
 from datetime import date, datetime
 from secrets import token_urlsafe
@@ -57,9 +58,9 @@ def _user(row):
 MEMBER_COLUMNS = "id,org_id,role,display_name,token_version,is_active,account_id"
 
 
-def get_member(user_id: UUID) -> User | None:
+def get_member(user_id: UUID, *, connection=None) -> User | None:
     """명부·권한용 조회는 로그인 ID와 비밀번호 해시를 읽지 않아요."""
-    with _transaction() as connection:
+    with (_transaction() if connection is None else nullcontext(connection)) as connection:
         return _user(connection.execute(text(f"SELECT {MEMBER_COLUMNS} FROM users WHERE id=:id"),
                                         {"id": user_id}).mappings().one_or_none())
 

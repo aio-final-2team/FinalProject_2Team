@@ -27,6 +27,7 @@ def claim(note_id):
         note = next((n for n in store.state().consultation_notes.values() if n["id"] == note_id), None)
         if note is None or note["status"] != "pending":
             return None
+        # DB와 같이 권한 회복 전 pending 유지, 5분 후 재업로드·7일 만료 정책이에요.
         authorize(note)
         note.update(status="processing", updated_at=datetime.now(KST))
         return deepcopy(note)
