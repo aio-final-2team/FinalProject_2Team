@@ -83,10 +83,12 @@ def test_selected_photos_keep_child(tmp_path):
     assert card["draft"]["evidence_ids"] == scope["photo_ids"][1:]
 
 
-@pytest.mark.parametrize(("design", "expected"), [("a", 0), ("legacy", 1)])
-def test_auto_messages_before_approval(tmp_path, design, expected):
+@pytest.mark.parametrize(("design", "status", "expected"), [("a", "escalated", 1), ("legacy", "sent_or_booked", 1)])
+def test_auto_messages_before_approval(tmp_path, design, status, expected):
+    """[TEST] 사람 승인 전에 보호자 대화에 보인 에이전트 글을 접수 상태와 상관없이 세요.
+    A는 권한 밖 거절 글을 붙이고 원장 보고(escalated)로 두고, legacy는 고정 안내 뒤 sent_or_booked예요."""
     _, (row,) = _offline(tmp_path, design, ["Q06"])
     step, = row["steps"]
     request, = step["classifications"].values()
-    assert (request["status"] == "sent_or_booked") == bool(expected)
+    assert request["status"] == status
     assert request["auto_messages"] == step["auto_messages"] == row["totals"]["auto_messages"] == expected
