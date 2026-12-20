@@ -20,6 +20,13 @@ def test_comparison_queries_restore_original_columns(seeded_db):
             VALUES (:org,:class,:child,:day,:body,:teacher) RETURNING id''', writes={'body': 'daily_records.body'}),
             dict(org=seed.ORG, **{'class': seed.CLASS_STAR}, child=seed.CHILD, teacher=seed.TEACHER,
                  day='2026-12-10', body='[TEST] 관찰 비교'))
+    with seeded_db.begin() as conn:
+        conn.execute(pii_text("""INSERT INTO memories(org_id,owner_id,child_id,kind,content,confirm_status)
+            VALUES (:org,:teacher,NULL,'tone',:tone,'confirmed'),
+                   (:org,:teacher,:child,'care_note',:care,'confirmed')""",
+            writes={'tone': 'memories.content', 'care': 'memories.content'}),
+            dict(org=seed.ORG, teacher=seed.TEACHER, child=seed.CHILD,
+                 tone='[TEST] 부드럽게 말해요', care='[TEST] 낮잠 돌봄'))
     events.install(seeded_db)
     scope = registry.Scope(str(seed.ORG), str(seed.CLASS_STAR), str(seed.TEACHER),
                            datetime(2026, 12, 10, 12, tzinfo=KST), None,
@@ -30,6 +37,8 @@ def test_comparison_queries_restore_original_columns(seeded_db):
         assert any('[TEST] 관찰 비교' in r['content'] for r in box.child_records())
         assert all('enc:v1:' not in r['content'] for r in box.care())
         box.group_inquiries()
+    assert any(row['content'] == '[TEST] 부드럽게 말해요' for row in a._tones())
+    assert '[TEST] 낮잠 돌봄' in str(a._child_notes(str(seed.CHILD)))
     payload = a.note_payload('[TEST] 물병')
     assert payload['children'][0]['memo'] == '[TEST] 관찰 비교'
     assert all('enc:v1:' not in r['text'] for child in payload['children'] for r in child['requests'])

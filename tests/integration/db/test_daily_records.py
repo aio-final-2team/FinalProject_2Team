@@ -26,7 +26,8 @@ def test_daily_records_revision_round_trip(seeded_db, alembic_config):
     command.upgrade(alembic_config, "head")
 
 
-def test_daily_records_body_check_and_org_foreign_keys(seeded_db):
+def test_daily_records_body_check_and_org_foreign_keys(seeded_db, alembic_config):
+    command.downgrade(alembic_config, "0052")
     with seeded_db.begin() as connection:
         values = {"org": seed.ORG, "class": seed.CLASS_STAR, "child": seed.CHILD, "author": seed.TEACHER, "body": "가"*500}
         sql = seed_text(connection, """INSERT INTO daily_records(org_id,classroom_id,child_id,note_date,body,author_id)
@@ -38,6 +39,8 @@ def test_daily_records_body_check_and_org_foreign_keys(seeded_db):
             with pytest.raises(IntegrityError) as error, connection.begin_nested():
                 connection.execute(text(str(sql)), {**values, **changes})
             assert error.value.orig.sqlstate == state
+
+    command.upgrade(alembic_config, "head")
 
 
 def test_daily_records_demo_seed_dates_and_replay_preserve_deletion(seeded_db, monkeypatch):

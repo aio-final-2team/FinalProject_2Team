@@ -882,7 +882,7 @@ def test_0027_feed_engagement_migration_constraints_cascades_and_roundtrip(seede
     command.downgrade(alembic_config, "0026")
     seeded_db.dispose()
     previous = schema_dump()
-    command.upgrade(alembic_config, "head")
+    command.upgrade(alembic_config, "0052")
     with seeded_db.begin() as connection:
         args = {"org": seed.NEIGHBORHOOD_ORG, "post": seed.demo_id("e05"), "user": seed.NEIGHBORHOOD_PARENT}
         like = text("INSERT INTO feed_likes(org_id,post_id,user_id) VALUES (:org,:post,:user)")

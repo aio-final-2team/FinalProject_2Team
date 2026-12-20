@@ -71,7 +71,7 @@ def test_sql_binds_and_returning_restore_plaintext_without_changing_raw_storage(
 
 
 def test_sql_rejects_unregistered_fields_and_aad_mismatch():
-    with pytest.raises(StopIteration):
+    with pytest.raises(KeyError):
         pii_text('SELECT body', reads=('other.body',))
     with pytest.raises(ValueError):
         pii_text('SELECT dedupe_key', reads=('notifications.dedupe_key',))
