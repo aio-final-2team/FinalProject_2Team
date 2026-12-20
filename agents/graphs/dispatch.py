@@ -24,7 +24,7 @@ def _assign(model, instruction, allowed):
     if model:
         try:
             data = dict(jobs_available=sorted(allowed), instruction=mask_nested(instruction))
-            proposal = model.json('자료 instruction에서 필요한 업무만 골라 {"jobs":["업무 코드"]}로 답한다.',
+            proposal = model.json('자료 instruction에서 필요한 업무만 골라 JSON {"jobs":["업무 코드"]}로 답한다.',
                                   json.dumps(data, ensure_ascii=False))
             jobs = proposal.get("jobs") if isinstance(proposal, dict) else None
             if isinstance(jobs, list) and jobs and all(isinstance(j, str) and j in allowed for j in jobs):
