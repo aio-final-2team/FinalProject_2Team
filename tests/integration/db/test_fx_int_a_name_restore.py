@@ -59,7 +59,7 @@ def test_reply_restores_before_validation_and_approval_or_holds(db_client, seede
     monkeypatch.setattr(writing, "OpenAIModel", Model)
     monkeypatch.setattr(supervisor, "OpenAIModel", Model)
     monkeypatch.setattr(reply._Model, "json", lambda self, system, user: Model(self.role).json(system, user))
-    monkeypatch.setattr(answer, "references", lambda _: {})
+    monkeypatch.setattr(answer, "references", lambda req, **_: {})
     monkeypatch.setattr(agent_stub, "prefetch_public", lambda *a, **kw: {})
     with seeded_db.begin() as conn:
         if design == "a":
@@ -124,7 +124,7 @@ def test_related_questions_are_masked_at_actual_answer_model_boundary(seeded_db,
             chunk_id=data["chunks"][0]["chunk_id"], quote=data["chunks"][0]["content"])])
 
     monkeypatch.setattr(reply._Model, "json", respond)
-    monkeypatch.setattr(answer, "references", lambda _: {})
+    monkeypatch.setattr(answer, "references", lambda req, **_: {})
     event = Incident(seed.ORG, rid, "request", rid, version, "inquiry", PARENT, "[TEST]")
     token = writing.related_questions.set((related,))
     try:
