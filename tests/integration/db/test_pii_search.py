@@ -59,7 +59,8 @@ def test_0056_rebuilds_every_vector_and_restores_original_text(seeded_db, alembi
         before = list(conn.execute(text('SELECT id,content FROM document_chunks ORDER BY id')))
     fake_vectors.clear()
     command.upgrade(alembic_config, 'head')
-    assert len(fake_vectors) == len(before)
+    assert fake_vectors[0] == '0056 model readiness'
+    assert len(fake_vectors) == len(before) + 1
     assert all('010-0000-4321' not in v for v in fake_vectors)
     with seeded_db.connect() as conn:
         restored = [(r.id, decrypt(r.content, field='document_chunks.content')) for r in conn.execute(text('SELECT id,content FROM document_chunks ORDER BY id'))]

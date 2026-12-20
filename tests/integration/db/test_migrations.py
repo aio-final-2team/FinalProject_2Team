@@ -38,6 +38,7 @@ HEAD_CATALOG = CATALOG_0038 | {"tables": 66, "triggers": 4, "foreign_keys": 149,
 @pytest.fixture(autouse=True)
 def migration_vectors(monkeypatch):
     from app.modules.documents import embedding
+    monkeypatch.setattr(embedding, 'enabled', lambda: True)
     monkeypatch.setattr(embedding, 'embed', lambda texts: [[1.0]+[0.0]*1023 for _ in texts])
 
 

@@ -49,7 +49,12 @@ def seeded_db(db_engine, alembic_config):
     from sqlalchemy import text
     from db.seeds.demo import seed_demo
 
-    command.upgrade(alembic_config, "head")
+    # 시험 DB 최초 스키마 준비의 모델 사전검사는 시험 전용 벡터로 수행해요.
+    from app.modules.documents import embedding
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(embedding, 'enabled', lambda: True)
+        patch.setattr(embedding, 'embed', lambda values: [[1.0]+[0.0]*1023 for _ in values])
+        command.upgrade(alembic_config, "head")
     with db_engine.begin() as connection:
         connection.execute(text("TRUNCATE organizations, purged_orgs CASCADE"))
         seed_demo(connection)
@@ -65,4 +70,5 @@ def seeded_db(db_engine, alembic_config):
 def pii_migration_vectors(monkeypatch):
     """이전 DB 판을 준비·복원하는 시험만 명시해서 사용하는 시험 전용 임베딩이에요."""
     from app.modules.documents import embedding
+    monkeypatch.setattr(embedding, 'enabled', lambda: True)
     monkeypatch.setattr(embedding, 'embed', lambda texts: [[1.0]+[0.0]*1023 for _ in texts])
