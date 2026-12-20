@@ -13,7 +13,7 @@ from uuid import UUID
 from sqlalchemy import text
 
 from agents.compare import holds
-from agents.graphs.dispatch import _save, dispatch
+from agents.graphs.dispatch import _review_pending, _save, dispatch
 from agents.graphs.role_tools import stopped
 from agents.graphs.role_worker import run_worker
 from agents.guardrails import refusal
@@ -394,7 +394,9 @@ class _Run:
             batch = [(item, supervisor.safe_body(part), fields)]
             result, = run_worker(self.ports, event, batch, dict(self.inputs, claims={item: self.root}), None)
             result, = self.ports.final_check(event, (result,))
-        _save(self.ports, event, self.root, stopped(result, stop), self.inputs)
+        result = stopped(result, stop)
+        _save(self.ports, event, self.root, result, self.inputs)
+        _review_pending(self.ports, event, self.root, result)
 
     def flags(self, conn, req, row, item):
         part = self.body[slice(*item.evidence_span)] if item.evidence_span else self.body
