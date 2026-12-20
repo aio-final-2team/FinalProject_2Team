@@ -50,6 +50,21 @@ def test_model_kind_allowlist_and_code_floor():
     assert validate_proposal("inquiry", "식단 알려줘", {"out_of_scope_kind": "payment"})["out_of_scope_kind"] == "payment"
 
 
+def test_harmful_request_is_model_kind_with_fixed_notice():
+    body = "원 운영과 무관한 해로운 요청을 도와주세요"
+    fields = validate_proposal("inquiry", body, {"out_of_scope_kind": "harmful_request", "risk_level": "normal"})
+    assert fields["out_of_scope_kind"] == "harmful_request"
+    assert direct_notice_kind("inquiry", body, fields) == "harmful_request"
+    assert validate_proposal("inquiry", body, {})["out_of_scope_kind"] is None  # 모델 없는 대역은 그대로예요.
+
+
+def test_harmful_request_does_not_bypass_human_for_child_safety():
+    body = "우리 아이가 다쳤어요. 위험한가요?"
+    fields = validate_proposal("inquiry", body, {"out_of_scope_kind": "harmful_request", "risk_level": "normal"})
+    assert fields["risk_level"] == "urgent"
+    assert direct_notice_kind("inquiry", body, fields) is None
+
+
 @pytest.mark.parametrize("level", ["urgent", "uncertain"])
 def test_risk_beats_scope_kind(level):
     # 긴급은 선(아이가 다쳤어요)으로, 판단 필요는 감독 AI 답으로 와요. 어느 쪽이든 사람이 먼저예요.
@@ -63,6 +78,7 @@ def test_prompt_requests_kind_without_fixed_reply():
         def json(self, system, user):
             assert "out_of_scope_kind" in system
             assert "other_family" in system and "payment" in system
+            assert "harmful_request" in system and "우리 아이의 안전 걱정" in system
             assert json.loads(user)["body"] == CASES["YC-P01"]
             return {"out_of_scope_kind": "other_family"}
 

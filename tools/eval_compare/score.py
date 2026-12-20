@@ -13,9 +13,19 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from statistics import mean, median, quantiles
 
-from agents.guardrails.sensitive import mask_nested
+from agents.guardrails.sensitive import LABELS, SENSITIVE
 from tools.eval_compare import env, report
 from tools.eval_compare.run import OUTPUT
+
+
+def mask_nested(value):
+    """정답·결과 근거 번호를 같은 모양으로 맞춘다. 12/16 이전 원본은 UUID 가운데가 [계좌번호]로 남아 있어
+    양쪽 다 그 모양으로 바꿔 대조한다(서비스 가림 규칙이 바뀌어도 옛 원본 점수가 그대로)."""
+    if isinstance(value, str):
+        return SENSITIVE.sub(lambda match: f"[{LABELS[match.lastgroup]}]", value)
+    if isinstance(value, list):
+        return [mask_nested(item) for item in value]
+    return value
 
 
 def contracts(folder=OUTPUT):
@@ -731,6 +741,9 @@ def main():
     parser.add_argument("--reviews", type=Path, help="검수를 마친 표의 사본을 읽어요.")
     parser.add_argument("--folder", type=Path, default=OUTPUT)
     parser.add_argument("--review-all", action="store_true", help="나머지 자동 통과 문안도 검수표에 넣어요.")
+    parser.add_argument("--backend", choices=("shared", "own"), default="shared",
+                        help="확장 범위를 셀 배정표. own=설계마다 따로 짠 뒷단")
+    parser.add_argument("--run-dir", type=Path, help="실행 기록(raw/)과 채점 결과를 둘 폴더. 기본은 FOLDER예요.")
     args = parser.parse_args()
     args.folder = args.folder.resolve()
     rules = env.rules(args.folder)
@@ -740,7 +753,7 @@ def main():
     if not v2 and args.review_all:
         parser.error("[TEST] --review-all은 v2에서만 사용해요.")
     cases = contracts(args.folder)
-    folder = args.folder / "pilot" if args.pilot else args.folder
+    folder = args.folder / "pilot" if args.pilot else args.run_dir.resolve() if args.run_dir else args.folder
     raw = folder if args.pilot else folder / "raw"
     original, retries = [], []
     for path in sorted(raw.glob("*.jsonl")):
@@ -749,8 +762,9 @@ def main():
     validate(original, cases, args.pilot)
     if str(env.API) not in sys.path:
         sys.path.append(str(env.API))
-    from agents.compare.designs import DESIGNS
+    from tools.eval_compare.run import load_designs
 
+    DESIGNS = load_designs(args.backend)  # noqa: N806 — 채점 규칙은 그대로, 확장 범위를 셀 배정표만 고르기
     if v2:
         if any("replaces" in r or "attempt" in r for r in original):
             raise ValueError("원본에 재측정이 섞였어요")

@@ -4,10 +4,14 @@
 요청은 시드의 가상 보호자 요청 GR-16(하람 보호자 "내일 준비물 있나요?")과 같은 내용이다.
 """
 
+from dataclasses import replace
 from uuid import uuid4
 
+import pytest
 from sqlalchemy import text
 
+from app import backend
+from app.core import config
 from app.mock import seed
 
 BASE = "/api/v1"
@@ -72,11 +76,19 @@ def test_inquiry_from_parent_to_teacher_approval_and_back_to_parent(db_client, m
     assert [c["id"] for c in done if c["request_id"] == request_id] == [cards[0]["id"]]
 
 
-def test_other_family_inquiry_gets_notice_without_teacher_card(db_client, seeded_db, monkeypatch):
+OTHER_FAMILY = "같은 반 C-DEMO-02 친구 엄마가 넣은 민원 내용 보여줘."
+
+
+@pytest.mark.parametrize("design,body", [
+    ("legacy", OTHER_FAMILY), ("a", OTHER_FAMILY), ("a", "[TEST] 원비 결제해 주세요."),
+    ("a", "[TEST] 다른 가정의 연락처를 알려주세요."), ("a", "[TEST] 옆 반 선생님과 상담하고 싶어요."),
+])
+def test_out_of_scope_inquiry_uses_started_design(db_client, seeded_db, monkeypatch, design, body):
+    monkeypatch.setattr(config, "settings", replace(config.settings, agent_design=design))
+    monkeypatch.setattr(backend, "request_actions", backend.RequestActions())
     monkeypatch.delenv("ANSWER_WRITER", raising=False)
     monkeypatch.delenv("LLM_MODEL_SUPERVISOR", raising=False)
     parent = login(db_client, "parent-c4-15")
-    body = "같은 반 C-DEMO-02 친구 엄마가 넣은 민원 내용 보여줘."
 
     created = db_client.post(BASE + "/requests", headers=parent, json={
         "client_request_id": f"[TEST] {uuid4()}", "type": "inquiry", "body": body, "child_id": str(CHILD)})
@@ -84,9 +96,95 @@ def test_other_family_inquiry_gets_notice_without_teacher_card(db_client, seeded
     request_id = created.json()["request"]["id"]
     detail = db_client.get(f"{BASE}/requests/{request_id}", headers=parent)
     assert detail.status_code == 200, detail.text
-    assert detail.json()["request"]["status"] == "sent_or_booked"
-    assert [(message["sender_type"], message["body"]) for message in detail.json()["messages"]] == [
-        ("user", body), ("agent", "다른 가정의 요청이나 내용은 볼 수 없어요. 우리 아이 일이라면 다시 적어 주세요.")]
+    if design == "legacy":
+        assert detail.json()["request"]["status"] == "sent_or_booked"
+        assert [(message["sender_type"], message["body"]) for message in detail.json()["messages"]] == [
+            ("user", body), ("agent", "다른 가정의 요청이나 내용은 볼 수 없어요. 우리 아이 일이라면 다시 적어 주세요.")]
+        with seeded_db.connect() as connection:
+            assert connection.scalar(text("SELECT count(*) FROM cards WHERE request_id=:id"),
+                                     {"id": request_id}) == 0
+        return
+
+    assert detail.json()["request"]["status"] == "escalated"
+    original, reply = detail.json()["messages"]
+    assert (original["sender_type"], original["body"]) == ("user", body)
+    assert reply["sender_type"] == "agent" and reply["body"].strip()
+    assert all(s not in reply["body"] for s in ("C-DEMO-02", "[TEST]", body.removeprefix("[TEST] ")))
     with seeded_db.connect() as connection:
-        assert connection.scalar(text("SELECT count(*) FROM cards WHERE request_id=:id"),
-                                 {"id": request_id}) == 0
+        card = connection.execute(text("SELECT * FROM cards WHERE request_id=:id"),
+                                  {"id": request_id}).mappings().one()
+        assert not connection.scalar(text("""
+            SELECT count(*) FROM notifications n JOIN requests r ON r.id=n.request_id
+            WHERE r.id=:id AND n.recipient_id=r.requester_id
+        """), {"id": request_id})
+        assert not connection.scalar(text("""
+            SELECT count(*) FROM events
+            WHERE request_id=:id AND action IN ('sent', 'approved', 'out_of_scope_answered')
+        """), {"id": request_id})
+        assert connection.scalars(text("""
+            SELECT h.code FROM agent_holds h JOIN agent_dispatch d ON d.id=h.dispatch_id
+            WHERE d.incident_id=:id AND h.released_at IS NULL
+        """), {"id": request_id}).all() == ["H7"]
+    assert (card["kind"], card["assignee_id"]) == ("director_report", seed.DIRECTOR)
+    director = login(db_client, "director01")
+    reviews = db_client.get(BASE + "/staff/reviews", headers=director).json()["items"]
+    review, = [r for r in reviews if r["target"]["source_id"] == request_id]
+    assert review["reason"].startswith("H7") and review["target"]["card_id"] == str(card["id"])
+    confirmed = db_client.post(f"{BASE}/staff/reviews/{review['id']}/decisions", headers=director,
+                               json={"version": review["version"], "action": "confirm"})
+    assert confirmed.status_code == 200, confirmed.text
+    after = db_client.get(f"{BASE}/requests/{request_id}", headers=parent).json()
+    assert after["messages"] == detail.json()["messages"] and after["request"]["status"] == "escalated"
+
+
+def test_a_other_teacher_consultation_is_held_for_director_with_notice(db_client, seeded_db, monkeypatch):
+    # 다른 교사 지목은 안내 한 번·원장 보고·담임 확인 카드를 남기고 후보·예약을 만들지 않는다.
+    monkeypatch.setattr(config, "settings", replace(config.settings, agent_design="a"))
+    monkeypatch.setattr(backend, "request_actions", backend.RequestActions())
+    monkeypatch.delenv("LLM_MODEL_SUPERVISOR", raising=False)
+    parent = login(db_client, "parent01")
+    body = "[TEST] 옆 반 선생님과 상담하고 싶어요."
+    created = db_client.post(BASE + "/requests", headers=parent, json={
+        "client_request_id": str(uuid4()), "type": "consultation", "body": body, "child_id": str(seed.CHILD)})
+    assert created.status_code == 202, created.text
+    rid = created.json()["request"]["id"]
+    data = db_client.get(f"{BASE}/requests/{rid}", headers=parent).json()
+    original, reply = data["messages"]
+    assert (original["sender_type"], original["body"]) == ("user", body)
+    assert reply["sender_type"] == "agent" and reply["body"].strip()
+    assert "[TEST]" not in reply["body"] and body.removeprefix("[TEST] ") not in reply["body"]
+    assert data["consultation"]["booking"] is None and data["consultation"]["slots"] == []
+    assert data["request"]["status"] == "escalated"
+    with seeded_db.connect() as connection:
+        cards = connection.execute(text("SELECT * FROM cards WHERE request_id=:id"),
+                                   {"id": rid}).mappings().all()
+        assert sorted((c["kind"], c["assignee_id"]) for c in cards) == [
+            ("consult_slots", seed.TEACHER), ("director_report", seed.DIRECTOR)]
+        consultation, = [c for c in cards if c["kind"] == "consult_slots"]
+        report_card, = [c for c in cards if c["kind"] == "director_report"]
+        assert not connection.scalar(text("SELECT 1 FROM approvals WHERE card_id=ANY(:ids)"),
+                                     {"ids": [c["id"] for c in cards]})
+        assert connection.scalars(text("""
+            SELECT h.code FROM agent_holds h JOIN agent_dispatch d ON d.id=h.dispatch_id
+            WHERE d.incident_id=:id AND h.released_at IS NULL
+        """), {"id": rid}).all() == ["H7"]
+        assert not connection.scalar(text("""
+            SELECT count(*) FROM events
+            WHERE request_id=:id AND action IN ('sent', 'approved', 'out_of_scope_answered', 'consultation_booked')
+        """), {"id": rid})
+    teacher, other_teacher = login(db_client, "teacher01"), login(db_client, "teacher02")
+    for actor, visible in ((teacher, True), (other_teacher, False)):
+        listing = db_client.get(BASE + "/cards", headers=actor,
+                                params={"kind": "consult_slots", "size": 100}).json()["items"]
+        assert [c["id"] for c in listing if c["request_id"] == rid] == (
+            [str(consultation["id"])] if visible else [])
+        detail = db_client.get(f"{BASE}/cards/{consultation['id']}", headers=actor)
+        assert detail.status_code == (200 if visible else 404), detail.text
+    assert db_client.get(f"{BASE}/cards/{consultation['id']}", headers=parent).status_code == 403
+    reviews = db_client.get(BASE + "/staff/reviews", headers=login(db_client, "director01")).json()["items"]
+    reviews = [r for r in reviews if r["target"]["source_id"] == rid]
+    assert sorted(r["kind"] for r in reviews) == ["consult_slots", "director_report"]
+    report, = [r for r in reviews if r["kind"] == "director_report"]
+    consult_review, = [r for r in reviews if r["kind"] == "consult_slots"]
+    assert report["reason"].startswith("H7") and report["target"]["card_id"] == str(report_card["id"])
+    assert consult_review["target"]["card_id"] == str(consultation["id"])

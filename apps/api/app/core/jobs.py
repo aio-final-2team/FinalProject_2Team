@@ -34,6 +34,7 @@ def run_api_maintenance():
                 return
             # 이 연결은 잠금만 쥐어요. 단계마다 자기 트랜잭션을 따로 열어서, 한 단계 실패가 다른 단계에 번지지 않아요.
             from app.core.consultation_notes import expire_unconfirmed
+            from app.maintenance.purge_withdrawn import purge_due
             from app.modules.photos.class_photos import pending, run
             from app.modules.requests.care_read import sweep_unread_care
             isolated_step("expired_requests", sweep_expired_requests)
@@ -42,6 +43,7 @@ def run_api_maintenance():
             for photo_id in isolated_step("class_photos", pending) or []:
                 run(photo_id)
             isolated_step("consultation_drafts", expire_unconfirmed)
+            isolated_step("withdrawn_children", purge_due)
     except Exception as error:
         log.error("API 주기 점검 실패 error_type=%s", type(error).__name__)
 
@@ -58,8 +60,8 @@ def check_broker():
 
 
 def publish(job, object_id):
-    from app.worker import daily_note_drafts, request_agent, request_redraft, class_photo, growth_video, consultation_note
-    task = {"daily_note": daily_note_drafts, "request": request_agent, "redraft": request_redraft,
+    from app.worker import agent_dispatch, daily_note_drafts, request_agent, request_redraft, class_photo, growth_video, consultation_note
+    task = {"agent_dispatch": agent_dispatch, "daily_note": daily_note_drafts, "request": request_agent, "redraft": request_redraft,
             "class_photo": class_photo, "growth_video": growth_video, "consultation_note": consultation_note}[job]
     try:
         task.apply_async(args=[str(object_id)], retry=False)
@@ -86,7 +88,24 @@ def dispatch(job, object_id, background_tasks):
         from app.modules.requests.runner import run_request
         from app.modules.photos.class_photos import run as run_class_photo
         from app.core.growth_videos import run as run_growth_video
-        from app.core.consultation_notes import run as run_consultation_note
         background_tasks.add_task({"daily_note": run_daily_note_drafts, "request": run_request,
                                    "redraft": redraft_request, "class_photo": run_class_photo, "growth_video": run_growth_video,
                                    "consultation_note": run_consultation_note}[job], object_id)
+
+
+def run_consultation_note(note_id):
+    from app.core.consultation_notes import run
+    from app.modules.orchestration import entry
+
+    if settings.data_backend == "mock" or not entry.run_source("consult_summary", note_id):
+        run(note_id)
+
+
+def dispatch_if_a(request_id, background_tasks):
+    from app.core.db import transaction
+    from app.modules.orchestration import store
+
+    with transaction() as conn:
+        design = store.started_design(conn, "request", request_id)
+    if design == "a":
+        dispatch("request", request_id, background_tasks)

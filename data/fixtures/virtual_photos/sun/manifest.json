@@ -1,0 +1,3867 @@
+{
+ "generated": "2026-12-14",
+ "note": "모두 AI로 만든 가상 아이 사진. 실제 원아 아님. 만 5세 햇님반 19명(바다는 기존 manifest.json). children = 그 사진에 나오는 아이(정답). mixed는 같은 원 마당·강당 사진으로 별빛반 아이 1명이 섞여 있어요.",
+ "children": [
+  {
+   "key": "H5-01",
+   "child_id": "00000000-0000-4000-8000-000000005501",
+   "name": "도윤",
+   "class": "햇님반",
+   "look": "boy, long narrow face, single eyelids with narrow eyes, thick straight eyebrows, buzz cut, ears that stick out, one upper front baby tooth missing"
+  },
+  {
+   "key": "H5-02",
+   "child_id": "00000000-0000-4000-8000-000000005502",
+   "name": "서아",
+   "class": "햇님반",
+   "look": "girl, wide square jaw, large double-eyelid eyes, small flat nose, bowl-cut bob, a small mole under the right eye"
+  },
+  {
+   "key": "H5-03",
+   "child_id": "00000000-0000-4000-8000-000000005503",
+   "name": "준호",
+   "class": "햇님반",
+   "look": "boy, chubby round face with a soft double chin, small hooded eyes, sun-tanned skin, short spiky hair"
+  },
+  {
+   "key": "H5-04",
+   "child_id": "00000000-0000-4000-8000-000000005504",
+   "name": "하린",
+   "class": "햇님반",
+   "look": "girl, thin oval face, round brown-framed glasses, thin lips, freckles across the nose, long straight hair in one ponytail"
+  },
+  {
+   "key": "H5-05",
+   "child_id": "00000000-0000-4000-8000-000000005505",
+   "name": "지훈",
+   "class": "햇님반",
+   "look": "boy, Korean-Vietnamese, warm medium-brown skin, broad nose, large dark round eyes with double eyelids, full lips, short wavy black hair"
+  },
+  {
+   "key": "H5-06",
+   "child_id": "00000000-0000-4000-8000-000000005506",
+   "name": "유나",
+   "class": "햇님반",
+   "look": "girl, Korean-Filipino, tan skin, wide face with high cheekbones, deep dimples, thick wavy shoulder-length hair"
+  },
+  {
+   "key": "H5-07",
+   "child_id": "00000000-0000-4000-8000-000000005507",
+   "name": "시우",
+   "class": "햇님반",
+   "look": "boy, pale skin, heavy-lidded sleepy-looking eyes, long thin nose, small mouth, dry chapped skin around the lips, neat side-parted hair"
+  },
+  {
+   "key": "H5-08",
+   "child_id": "00000000-0000-4000-8000-000000005508",
+   "name": "리아",
+   "class": "햇님반",
+   "look": "girl, Korean-Russian, fair skin, light brown hair in a long braid, light hazel eyes, narrow nose"
+  },
+  {
+   "key": "H5-09",
+   "child_id": "00000000-0000-4000-8000-000000005509",
+   "name": "건우",
+   "class": "햇님반",
+   "look": "boy, large head with a high forehead, widely spaced eyes, flat broad nose bridge, small chin, very short hair"
+  },
+  {
+   "key": "H5-10",
+   "child_id": "00000000-0000-4000-8000-000000005510",
+   "name": "예린",
+   "class": "햇님반",
+   "look": "girl, round face, very short boyish haircut, small eyes, big new adult front teeth that look a little too large for her face"
+  },
+  {
+   "key": "H5-11",
+   "child_id": "00000000-0000-4000-8000-000000005511",
+   "name": "현우",
+   "class": "햇님반",
+   "look": "boy, thin face, thick black rectangular glasses, crooked teeth, bowl cut"
+  },
+  {
+   "key": "H5-12",
+   "child_id": "00000000-0000-4000-8000-000000005512",
+   "name": "지유",
+   "class": "햇님반",
+   "look": "girl, plump cheeks, small single-eyelid eyes, low nose bridge, a light brown birthmark patch on the forehead, two hair buns"
+  },
+  {
+   "key": "H5-13",
+   "child_id": "00000000-0000-4000-8000-000000005513",
+   "name": "태오",
+   "class": "햇님반",
+   "look": "boy, angular face with a pointed chin, deep-set eyes, thick dark eyebrows that nearly meet, slightly dark skin, buzz cut"
+  },
+  {
+   "key": "H5-14",
+   "child_id": "00000000-0000-4000-8000-000000005514",
+   "name": "수아",
+   "class": "햇님반",
+   "look": "girl, long face, downturned droopy eyes, wide mouth, big grin showing missing lower baby teeth, straight bangs"
+  },
+  {
+   "key": "H5-15",
+   "child_id": "00000000-0000-4000-8000-000000005515",
+   "name": "은호",
+   "class": "햇님반",
+   "look": "boy, chubby wide face, ears that stick out, small button nose, rosy wind-chapped cheeks, curly permed hair"
+  },
+  {
+   "key": "H5-16",
+   "child_id": "00000000-0000-4000-8000-000000005516",
+   "name": "채원",
+   "class": "햇님반",
+   "look": "girl, slim face, narrow upturned eyes, high nose bridge, thin eyebrows, short bob tucked behind the ears"
+  },
+  {
+   "key": "H5-17",
+   "child_id": "00000000-0000-4000-8000-000000005517",
+   "name": "로운",
+   "class": "햇님반",
+   "look": "boy, small face, big round eyes, a small scar that leaves a gap in the left eyebrow, short hair with a cowlick"
+  },
+  {
+   "key": "H5-18",
+   "child_id": "00000000-0000-4000-8000-000000005518",
+   "name": "다인",
+   "class": "햇님반",
+   "look": "girl, heart-shaped face, thick eyebrows, wide-set eyes, a gap between the front teeth, slightly tanned, wavy hair in low pigtails"
+  },
+  {
+   "key": "H5-19",
+   "child_id": "00000000-0000-4000-8000-000000005519",
+   "name": "준서",
+   "class": "햇님반",
+   "look": "boy, oval very thin face, small eyes with epicanthic folds, prominent front teeth, a mole on the left cheek, buzz cut"
+  }
+ ],
+ "photos": [
+  {
+   "file": "sun/faces/H5-01_front.jpg",
+   "kind": "face_front",
+   "children": [
+    {
+     "key": "H5-01",
+     "child_id": "00000000-0000-4000-8000-000000005501",
+     "name": "도윤"
+    }
+   ],
+   "faces": 1,
+   "model": "gpt-image-2 (codex)"
+  },
+  {
+   "file": "sun/faces/H5-02_front.jpg",
+   "kind": "face_front",
+   "children": [
+    {
+     "key": "H5-02",
+     "child_id": "00000000-0000-4000-8000-000000005502",
+     "name": "서아"
+    }
+   ],
+   "faces": 1,
+   "model": "gpt-image-2 (codex)"
+  },
+  {
+   "file": "sun/faces/H5-03_front.jpg",
+   "kind": "face_front",
+   "children": [
+    {
+     "key": "H5-03",
+     "child_id": "00000000-0000-4000-8000-000000005503",
+     "name": "준호"
+    }
+   ],
+   "faces": 1,
+   "model": "gpt-image-2 (codex)"
+  },
+  {
+   "file": "sun/faces/H5-04_front.jpg",
+   "kind": "face_front",
+   "children": [
+    {
+     "key": "H5-04",
+     "child_id": "00000000-0000-4000-8000-000000005504",
+     "name": "하린"
+    }
+   ],
+   "faces": 1,
+   "model": "gpt-image-2 (codex)"
+  },
+  {
+   "file": "sun/faces/H5-05_front.jpg",
+   "kind": "face_front",
+   "children": [
+    {
+     "key": "H5-05",
+     "child_id": "00000000-0000-4000-8000-000000005505",
+     "name": "지훈"
+    }
+   ],
+   "faces": 1,
+   "model": "gpt-image-2 (codex)"
+  },
+  {
+   "file": "sun/faces/H5-06_front.jpg",
+   "kind": "face_front",
+   "children": [
+    {
+     "key": "H5-06",
+     "child_id": "00000000-0000-4000-8000-000000005506",
+     "name": "유나"
+    }
+   ],
+   "faces": 1,
+   "model": "gpt-image-2 (codex)"
+  },
+  {
+   "file": "sun/faces/H5-07_front.jpg",
+   "kind": "face_front",
+   "children": [
+    {
+     "key": "H5-07",
+     "child_id": "00000000-0000-4000-8000-000000005507",
+     "name": "시우"
+    }
+   ],
+   "faces": 1,
+   "model": "gpt-image-2 (codex)"
+  },
+  {
+   "file": "sun/faces/H5-08_front.jpg",
+   "kind": "face_front",
+   "children": [
+    {
+     "key": "H5-08",
+     "child_id": "00000000-0000-4000-8000-000000005508",
+     "name": "리아"
+    }
+   ],
+   "faces": 1,
+   "model": "gpt-image-2 (codex)"
+  },
+  {
+   "file": "sun/faces/H5-09_front.jpg",
+   "kind": "face_front",
+   "children": [
+    {
+     "key": "H5-09",
+     "child_id": "00000000-0000-4000-8000-000000005509",
+     "name": "건우"
+    }
+   ],
+   "faces": 1,
+   "model": "gpt-image-2 (codex)"
+  },
+  {
+   "file": "sun/faces/H5-10_front.jpg",
+   "kind": "face_front",
+   "children": [
+    {
+     "key": "H5-10",
+     "child_id": "00000000-0000-4000-8000-000000005510",
+     "name": "예린"
+    }
+   ],
+   "faces": 1,
+   "model": "gpt-image-2 (codex)"
+  },
+  {
+   "file": "sun/faces/H5-11_front.jpg",
+   "kind": "face_front",
+   "children": [
+    {
+     "key": "H5-11",
+     "child_id": "00000000-0000-4000-8000-000000005511",
+     "name": "현우"
+    }
+   ],
+   "faces": 1,
+   "model": "gpt-image-2 (codex)"
+  },
+  {
+   "file": "sun/faces/H5-12_front.jpg",
+   "kind": "face_front",
+   "children": [
+    {
+     "key": "H5-12",
+     "child_id": "00000000-0000-4000-8000-000000005512",
+     "name": "지유"
+    }
+   ],
+   "faces": 1,
+   "model": "gpt-image-2 (codex)"
+  },
+  {
+   "file": "sun/faces/H5-13_front.jpg",
+   "kind": "face_front",
+   "children": [
+    {
+     "key": "H5-13",
+     "child_id": "00000000-0000-4000-8000-000000005513",
+     "name": "태오"
+    }
+   ],
+   "faces": 1,
+   "model": "gpt-image-2 (codex)"
+  },
+  {
+   "file": "sun/faces/H5-14_front.jpg",
+   "kind": "face_front",
+   "children": [
+    {
+     "key": "H5-14",
+     "child_id": "00000000-0000-4000-8000-000000005514",
+     "name": "수아"
+    }
+   ],
+   "faces": 1,
+   "model": "gpt-image-2 (codex)"
+  },
+  {
+   "file": "sun/faces/H5-15_front.jpg",
+   "kind": "face_front",
+   "children": [
+    {
+     "key": "H5-15",
+     "child_id": "00000000-0000-4000-8000-000000005515",
+     "name": "은호"
+    }
+   ],
+   "faces": 1,
+   "model": "gpt-image-2 (codex)"
+  },
+  {
+   "file": "sun/faces/H5-16_front.jpg",
+   "kind": "face_front",
+   "children": [
+    {
+     "key": "H5-16",
+     "child_id": "00000000-0000-4000-8000-000000005516",
+     "name": "채원"
+    }
+   ],
+   "faces": 1,
+   "model": "gpt-image-2 (codex)"
+  },
+  {
+   "file": "sun/faces/H5-17_front.jpg",
+   "kind": "face_front",
+   "children": [
+    {
+     "key": "H5-17",
+     "child_id": "00000000-0000-4000-8000-000000005517",
+     "name": "로운"
+    }
+   ],
+   "faces": 1,
+   "model": "gpt-image-2 (codex)"
+  },
+  {
+   "file": "sun/faces/H5-18_front.jpg",
+   "kind": "face_front",
+   "children": [
+    {
+     "key": "H5-18",
+     "child_id": "00000000-0000-4000-8000-000000005518",
+     "name": "다인"
+    }
+   ],
+   "faces": 1,
+   "model": "gpt-image-2 (codex)"
+  },
+  {
+   "file": "sun/faces/H5-19_front.jpg",
+   "kind": "face_front",
+   "children": [
+    {
+     "key": "H5-19",
+     "child_id": "00000000-0000-4000-8000-000000005519",
+     "name": "준서"
+    }
+   ],
+   "faces": 1,
+   "model": "gpt-image-2 (codex)"
+  },
+  {
+   "file": "sun/scenes/sun-group-117.jpg",
+   "kind": "group",
+   "children": [
+    {
+     "key": "H5-08",
+     "child_id": "00000000-0000-4000-8000-000000005508",
+     "name": "리아"
+    },
+    {
+     "key": "H5-16",
+     "child_id": "00000000-0000-4000-8000-000000005516",
+     "name": "채원"
+    },
+    {
+     "key": "H5-12",
+     "child_id": "00000000-0000-4000-8000-000000005512",
+     "name": "지유"
+    },
+    {
+     "key": "H5-10",
+     "child_id": "00000000-0000-4000-8000-000000005510",
+     "name": "예린"
+    }
+   ],
+   "faces": 4,
+   "model": "seedream-5.5 (Higgsfield)",
+   "face_check": [
+    0.822,
+    0.811,
+    0.806,
+    0.809
+   ],
+   "prompt": "4 5-year-old Korean children planting seedlings together in the kindergarten vegetable garden, every face visible and not overlapping. reference photo 1 is 리아; reference photo 2 is 채원; reference photo 3 is 지유; reference photo 4 is 예린. Keep every child's face and hairstyle exactly the same as in their reference photo; clothes may differ. Show exactly these children and no other children. Realistic candid smartphone photo taken by the kindergarten teacher, natural soft light, true-to-life colors, slight phone-camera grain. Fictional AI-generated children for a kindergarten app demo (not real people). Everyone fully clothed in everyday casual clothes. No text, no watermark, no logos."
+  },
+  {
+   "file": "sun/scenes/sun-group-118.jpg",
+   "kind": "group",
+   "children": [
+    {
+     "key": "H5-12",
+     "child_id": "00000000-0000-4000-8000-000000005512",
+     "name": "지유"
+    },
+    {
+     "key": "H5-19",
+     "child_id": "00000000-0000-4000-8000-000000005519",
+     "name": "준서"
+    },
+    {
+     "key": "H5-05",
+     "child_id": "00000000-0000-4000-8000-000000005505",
+     "name": "지훈"
+    },
+    {
+     "key": "H5-10",
+     "child_id": "00000000-0000-4000-8000-000000005510",
+     "name": "예린"
+    }
+   ],
+   "faces": 4,
+   "model": "seedream-5.5 (Higgsfield)",
+   "face_check": [
+    0.824,
+    0.849,
+    0.818,
+    0.768
+   ],
+   "prompt": "4 5-year-old Korean children singing with small instruments during music time in the sunny classroom with warm yellow walls of a Korean kindergarten, every face visible and not overlapping. reference photo 1 is 지유; reference photo 2 is 준서; reference photo 3 is 지훈; reference photo 4 is 예린. Keep every child's face and hairstyle exactly the same as in their reference photo; clothes may differ. Show exactly these children and no other children. Realistic candid smartphone photo taken by the kindergarten teacher, natural soft light, true-to-life colors, slight phone-camera grain. Fictional AI-generated children for a kindergarten app demo (not real people). Everyone fully clothed in everyday casual clothes. No text, no watermark, no logos."
+  },
+  {
+   "file": "sun/scenes/sun-group-119.jpg",
+   "kind": "group",
+   "children": [
+    {
+     "key": "H5-14",
+     "child_id": "00000000-0000-4000-8000-000000005514",
+     "name": "수아"
+    },
+    {
+     "key": "H5-03",
+     "child_id": "00000000-0000-4000-8000-000000005503",
+     "name": "준호"
+    },
+    {
+     "key": "H5-01",
+     "child_id": "00000000-0000-4000-8000-000000005501",
+     "name": "도윤"
+    },
+    {
+     "key": "H5-07",
+     "child_id": "00000000-0000-4000-8000-000000005507",
+     "name": "시우"
+    }
+   ],
+   "faces": 4,
+   "model": "seedream-5.5 (Higgsfield)",
+   "face_check": [
+    0.646,
+    0.752,
+    0.835,
+    0.696
+   ],
+   "prompt": "4 5-year-old Korean children drawing a big neighborhood map on paper on the floor in the sunny classroom with warm yellow walls of a Korean kindergarten, every face visible and not overlapping. reference photo 1 is 수아; reference photo 2 is 준호; reference photo 3 is 도윤; reference photo 4 is 시우. Keep every child's face and hairstyle exactly the same as in their reference photo; clothes may differ. Show exactly these children and no other children. Realistic candid smartphone photo taken by the kindergarten teacher, natural soft light, true-to-life colors, slight phone-camera grain. Fictional AI-generated children for a kindergarten app demo (not real people). Everyone fully clothed in everyday casual clothes. No text, no watermark, no logos."
+  },
+  {
+   "file": "sun/scenes/sun-group-121.jpg",
+   "kind": "group",
+   "children": [
+    {
+     "key": "H5-15",
+     "child_id": "00000000-0000-4000-8000-000000005515",
+     "name": "은호"
+    },
+    {
+     "key": "H5-13",
+     "child_id": "00000000-0000-4000-8000-000000005513",
+     "name": "태오"
+    },
+    {
+     "key": "H5-14",
+     "child_id": "00000000-0000-4000-8000-000000005514",
+     "name": "수아"
+    },
+    {
+     "key": "H5-02",
+     "child_id": "00000000-0000-4000-8000-000000005502",
+     "name": "서아"
+    }
+   ],
+   "faces": 4,
+   "model": "seedream-5.5 (Higgsfield)",
+   "face_check": [
+    0.814,
+    0.804,
+    0.687,
+    0.773
+   ],
+   "prompt": "4 5-year-old Korean children singing with small instruments during music time in the sunny classroom with warm yellow walls of a Korean kindergarten, every face visible and not overlapping. reference photo 1 is 은호; reference photo 2 is 태오; reference photo 3 is 수아; reference photo 4 is 서아. Keep every child's face and hairstyle exactly the same as in their reference photo; clothes may differ. Show exactly these children and no other children. Realistic candid smartphone photo taken by the kindergarten teacher, natural soft light, true-to-life colors, slight phone-camera grain. Fictional AI-generated children for a kindergarten app demo (not real people). Everyone fully clothed in everyday casual clothes. No text, no watermark, no logos."
+  },
+  {
+   "file": "sun/scenes/sun-group-122.jpg",
+   "kind": "group",
+   "children": [
+    {
+     "key": "H5-19",
+     "child_id": "00000000-0000-4000-8000-000000005519",
+     "name": "준서"
+    },
+    {
+     "key": "H5-14",
+     "child_id": "00000000-0000-4000-8000-000000005514",
+     "name": "수아"
+    },
+    {
+     "key": "H5-02",
+     "child_id": "00000000-0000-4000-8000-000000005502",
+     "name": "서아"
+    },
+    {
+     "key": "H5-06",
+     "child_id": "00000000-0000-4000-8000-000000005506",
+     "name": "유나"
+    }
+   ],
+   "faces": 4,
+   "model": "seedream-5.5 (Higgsfield)",
+   "face_check": [
+    0.747,
+    0.67,
+    0.724,
+    0.763
+   ],
+   "prompt": "4 5-year-old Korean children drawing a big neighborhood map on paper on the floor in the sunny classroom with warm yellow walls of a Korean kindergarten, every face visible and not overlapping. reference photo 1 is 준서; reference photo 2 is 수아; reference photo 3 is 서아; reference photo 4 is 유나. Keep every child's face and hairstyle exactly the same as in their reference photo; clothes may differ. Show exactly these children and no other children. Realistic candid smartphone photo taken by the kindergarten teacher, natural soft light, true-to-life colors, slight phone-camera grain. Fictional AI-generated children for a kindergarten app demo (not real people). Everyone fully clothed in everyday casual clothes. No text, no watermark, no logos."
+  },
+  {
+   "file": "sun/scenes/sun-group-123.jpg",
+   "kind": "group",
+   "children": [
+    {
+     "key": "H5-03",
+     "child_id": "00000000-0000-4000-8000-000000005503",
+     "name": "준호"
+    },
+    {
+     "key": "H5-09",
+     "child_id": "00000000-0000-4000-8000-000000005509",
+     "name": "건우"
+    },
+    {
+     "key": "H5-06",
+     "child_id": "00000000-0000-4000-8000-000000005506",
+     "name": "유나"
+    },
+    {
+     "key": "H5-15",
+     "child_id": "00000000-0000-4000-8000-000000005515",
+     "name": "은호"
+    },
+    {
+     "key": "H5-16",
+     "child_id": "00000000-0000-4000-8000-000000005516",
+     "name": "채원"
+    }
+   ],
+   "faces": 5,
+   "model": "seedream-5.5 (Higgsfield)",
+   "face_check": [
+    0.865,
+    0.842,
+    0.839,
+    0.864,
+    0.835
+   ],
+   "prompt": "5 5-year-old Korean children sitting on a bench at the kindergarten playground, every face visible and not overlapping. reference photo 1 is 준호; reference photo 2 is 건우; reference photo 3 is 유나; reference photo 4 is 은호; reference photo 5 is 채원. Keep every child's face and hairstyle exactly the same as in their reference photo; clothes may differ. Show exactly these children and no other children. Realistic candid smartphone photo taken by the kindergarten teacher, natural soft light, true-to-life colors, slight phone-camera grain. Fictional AI-generated children for a kindergarten app demo (not real people). Everyone fully clothed in everyday casual clothes. No text, no watermark, no logos."
+  },
+  {
+   "file": "sun/scenes/sun-group-124.jpg",
+   "kind": "group",
+   "children": [
+    {
+     "key": "SEED-BADA",
+     "child_id": "00000000-0000-4000-8000-000000000502",
+     "name": "바다"
+    },
+    {
+     "key": "H5-01",
+     "child_id": "00000000-0000-4000-8000-000000005501",
+     "name": "도윤"
+    },
+    {
+     "key": "H5-02",
+     "child_id": "00000000-0000-4000-8000-000000005502",
+     "name": "서아"
+    },
+    {
+     "key": "H5-16",
+     "child_id": "00000000-0000-4000-8000-000000005516",
+     "name": "채원"
+    },
+    {
+     "key": "H5-11",
+     "child_id": "00000000-0000-4000-8000-000000005511",
+     "name": "현우"
+    }
+   ],
+   "faces": 5,
+   "model": "seedream-5.5 (Higgsfield)",
+   "face_check": [
+    0.535,
+    0.764,
+    0.63,
+    0.689,
+    0.501
+   ],
+   "prompt": "5 5-year-old Korean children reading a picture book together on cushions in the sunny classroom with warm yellow walls of a Korean kindergarten, every face visible and not overlapping. reference photo 1 is 바다; reference photo 2 is 도윤; reference photo 3 is 서아; reference photo 4 is 채원; reference photo 5 is 현우. Keep every child's face and hairstyle exactly the same as in their reference photo; clothes may differ. Show exactly these children and no other children. Realistic candid smartphone photo taken by the kindergarten teacher, natural soft light, true-to-life colors, slight phone-camera grain. Fictional AI-generated children for a kindergarten app demo (not real people). Everyone fully clothed in everyday casual clothes. No text, no watermark, no logos."
+  },
+  {
+   "file": "sun/scenes/sun-group-125.jpg",
+   "kind": "group",
+   "children": [
+    {
+     "key": "H5-15",
+     "child_id": "00000000-0000-4000-8000-000000005515",
+     "name": "은호"
+    },
+    {
+     "key": "H5-02",
+     "child_id": "00000000-0000-4000-8000-000000005502",
+     "name": "서아"
+    },
+    {
+     "key": "H5-14",
+     "child_id": "00000000-0000-4000-8000-000000005514",
+     "name": "수아"
+    },
+    {
+     "key": "H5-07",
+     "child_id": "00000000-0000-4000-8000-000000005507",
+     "name": "시우"
+    },
+    {
+     "key": "H5-03",
+     "child_id": "00000000-0000-4000-8000-000000005503",
+     "name": "준호"
+    }
+   ],
+   "faces": 5,
+   "model": "seedream-5.5 (Higgsfield)",
+   "face_check": [
+    0.577,
+    0.741,
+    0.635,
+    0.673,
+    0.518
+   ],
+   "prompt": "5 5-year-old Korean children building a tall block tower together in the sunny classroom with warm yellow walls of a Korean kindergarten, every face visible and not overlapping. reference photo 1 is 은호; reference photo 2 is 서아; reference photo 3 is 수아; reference photo 4 is 시우; reference photo 5 is 준호. Keep every child's face and hairstyle exactly the same as in their reference photo; clothes may differ. Show exactly these children and no other children. Realistic candid smartphone photo taken by the kindergarten teacher, natural soft light, true-to-life colors, slight phone-camera grain. Fictional AI-generated children for a kindergarten app demo (not real people). Everyone fully clothed in everyday casual clothes. No text, no watermark, no logos."
+  },
+  {
+   "file": "sun/scenes/sun-group-127.jpg",
+   "kind": "group",
+   "children": [
+    {
+     "key": "H5-07",
+     "child_id": "00000000-0000-4000-8000-000000005507",
+     "name": "시우"
+    },
+    {
+     "key": "H5-01",
+     "child_id": "00000000-0000-4000-8000-000000005501",
+     "name": "도윤"
+    },
+    {
+     "key": "H5-19",
+     "child_id": "00000000-0000-4000-8000-000000005519",
+     "name": "준서"
+    },
+    {
+     "key": "H5-17",
+     "child_id": "00000000-0000-4000-8000-000000005517",
+     "name": "로운"
+    },
+    {
+     "key": "H5-04",
+     "child_id": "00000000-0000-4000-8000-000000005504",
+     "name": "하린"
+    }
+   ],
+   "faces": 5,
+   "model": "seedream-5.5 (Higgsfield)",
+   "face_check": [
+    0.708,
+    0.824,
+    0.76,
+    0.766,
+    0.68
+   ],
+   "prompt": "5 5-year-old Korean children mixing colored water in clear cups for a science experiment in the sunny classroom with warm yellow walls of a Korean kindergarten, every face visible and not overlapping. reference photo 1 is 시우; reference photo 2 is 도윤; reference photo 3 is 준서; reference photo 4 is 로운; reference photo 5 is 하린. Keep every child's face and hairstyle exactly the same as in their reference photo; clothes may differ. Show exactly these children and no other children. Realistic candid smartphone photo taken by the kindergarten teacher, natural soft light, true-to-life colors, slight phone-camera grain. Fictional AI-generated children for a kindergarten app demo (not real people). Everyone fully clothed in everyday casual clothes. No text, no watermark, no logos."
+  },
+  {
+   "file": "sun/scenes/sun-group-128.jpg",
+   "kind": "group",
+   "children": [
+    {
+     "key": "H5-04",
+     "child_id": "00000000-0000-4000-8000-000000005504",
+     "name": "하린"
+    },
+    {
+     "key": "H5-07",
+     "child_id": "00000000-0000-4000-8000-000000005507",
+     "name": "시우"
+    },
+    {
+     "key": "H5-10",
+     "child_id": "00000000-0000-4000-8000-000000005510",
+     "name": "예린"
+    },
+    {
+     "key": "H5-09",
+     "child_id": "00000000-0000-4000-8000-000000005509",
+     "name": "건우"
+    },
+    {
+     "key": "H5-06",
+     "child_id": "00000000-0000-4000-8000-000000005506",
+     "name": "유나"
+    }
+   ],
+   "faces": 5,
+   "model": "seedream-5.5 (Higgsfield)",
+   "face_check": [
+    0.823,
+    0.803,
+    0.814,
+    0.777,
+    0.861
+   ],
+   "prompt": "5 5-year-old Korean children having snack time at a round table in the sunny classroom with warm yellow walls of a Korean kindergarten, every face visible and not overlapping. reference photo 1 is 하린; reference photo 2 is 시우; reference photo 3 is 예린; reference photo 4 is 건우; reference photo 5 is 유나. Keep every child's face and hairstyle exactly the same as in their reference photo; clothes may differ. Show exactly these children and no other children. Realistic candid smartphone photo taken by the kindergarten teacher, natural soft light, true-to-life colors, slight phone-camera grain. Fictional AI-generated children for a kindergarten app demo (not real people). Everyone fully clothed in everyday casual clothes. No text, no watermark, no logos."
+  },
+  {
+   "file": "sun/scenes/sun-group-129.jpg",
+   "kind": "group",
+   "children": [
+    {
+     "key": "H5-16",
+     "child_id": "00000000-0000-4000-8000-000000005516",
+     "name": "채원"
+    },
+    {
+     "key": "H5-13",
+     "child_id": "00000000-0000-4000-8000-000000005513",
+     "name": "태오"
+    },
+    {
+     "key": "H5-03",
+     "child_id": "00000000-0000-4000-8000-000000005503",
+     "name": "준호"
+    },
+    {
+     "key": "H5-01",
+     "child_id": "00000000-0000-4000-8000-000000005501",
+     "name": "도윤"
+    },
+    {
+     "key": "H5-09",
+     "child_id": "00000000-0000-4000-8000-000000005509",
+     "name": "건우"
+    }
+   ],
+   "faces": 5,
+   "model": "seedream-5.5 (Higgsfield)",
+   "face_check": [
+    0.58,
+    0.774,
+    0.761,
+    0.726,
+    0.518
+   ],
+   "prompt": "5 5-year-old Korean children playing a number card game at a table in the sunny classroom with warm yellow walls of a Korean kindergarten, every face visible and not overlapping. reference photo 1 is 채원; reference photo 2 is 태오; reference photo 3 is 준호; reference photo 4 is 도윤; reference photo 5 is 건우. Keep every child's face and hairstyle exactly the same as in their reference photo; clothes may differ. Show exactly these children and no other children. Realistic candid smartphone photo taken by the kindergarten teacher, natural soft light, true-to-life colors, slight phone-camera grain. Fictional AI-generated children for a kindergarten app demo (not real people). Everyone fully clothed in everyday casual clothes. No text, no watermark, no logos."
+  },
+  {
+   "file": "sun/scenes/sun-mixed-131.jpg",
+   "kind": "mixed",
+   "children": [
+    {
+     "key": "H5-05",
+     "child_id": "00000000-0000-4000-8000-000000005505",
+     "name": "지훈"
+    },
+    {
+     "key": "H5-17",
+     "child_id": "00000000-0000-4000-8000-000000005517",
+     "name": "로운"
+    },
+    {
+     "key": "C4-12",
+     "child_id": "00000000-0000-4000-8000-000000005412",
+     "name": "지아",
+     "class": "별빛반"
+    }
+   ],
+   "faces": 3,
+   "note": "같은 원 마당·강당 사진. 마지막 아이는 별빛반이라 햇님반 사진에서 태그되면 잘못 붙음",
+   "model": "seedream-5.5 (Higgsfield)",
+   "face_check": [
+    0.809,
+    0.762,
+    0.765
+   ],
+   "prompt": "2 5-year-old Korean children and 1 4-year-old Korean child from another class waiting in line for the slide at the kindergarten playground, every face visible. reference photo 1 is 지훈; reference photo 2 is 로운; reference photo 3 is 지아. Keep every child's face and hairstyle exactly the same as in their reference photo; clothes may differ. Show exactly these children and no other children. Realistic candid smartphone photo taken by the kindergarten teacher, natural soft light, true-to-life colors, slight phone-camera grain. Fictional AI-generated children for a kindergarten app demo (not real people). Everyone fully clothed in everyday casual clothes. No text, no watermark, no logos."
+  },
+  {
+   "file": "sun/scenes/sun-mixed-133.jpg",
+   "kind": "mixed",
+   "children": [
+    {
+     "key": "H5-01",
+     "child_id": "00000000-0000-4000-8000-000000005501",
+     "name": "도윤"
+    },
+    {
+     "key": "H5-02",
+     "child_id": "00000000-0000-4000-8000-000000005502",
+     "name": "서아"
+    },
+    {
+     "key": "C4-02",
+     "child_id": "00000000-0000-4000-8000-000000005402",
+     "name": "나래",
+     "class": "별빛반"
+    }
+   ],
+   "faces": 3,
+   "note": "같은 원 마당·강당 사진. 마지막 아이는 별빛반이라 햇님반 사진에서 태그되면 잘못 붙음",
+   "model": "seedream-5.5 (Higgsfield)",
+   "face_check": [
+    0.873,
+    0.849,
+    0.852
+   ],
+   "prompt": "2 5-year-old Korean children and 1 4-year-old Korean child from another class digging in the sandbox at the kindergarten playground, every face visible. reference photo 1 is 도윤; reference photo 2 is 서아; reference photo 3 is 나래. Keep every child's face and hairstyle exactly the same as in their reference photo; clothes may differ. Show exactly these children and no other children. Realistic candid smartphone photo taken by the kindergarten teacher, natural soft light, true-to-life colors, slight phone-camera grain. Fictional AI-generated children for a kindergarten app demo (not real people). Everyone fully clothed in everyday casual clothes. No text, no watermark, no logos."
+  },
+  {
+   "file": "sun/scenes/sun-mixed-134.jpg",
+   "kind": "mixed",
+   "children": [
+    {
+     "key": "H5-07",
+     "child_id": "00000000-0000-4000-8000-000000005507",
+     "name": "시우"
+    },
+    {
+     "key": "H5-09",
+     "child_id": "00000000-0000-4000-8000-000000005509",
+     "name": "건우"
+    },
+    {
+     "key": "C4-18",
+     "child_id": "00000000-0000-4000-8000-000000005418",
+     "name": "로아",
+     "class": "별빛반"
+    }
+   ],
+   "faces": 3,
+   "note": "같은 원 마당·강당 사진. 마지막 아이는 별빛반이라 햇님반 사진에서 태그되면 잘못 붙음",
+   "model": "seedream-5.5 (Higgsfield)",
+   "face_check": [
+    0.498,
+    0.731,
+    0.567
+   ],
+   "prompt": "2 5-year-old Korean children and 1 4-year-old Korean child from another class playing together at the kindergarten playground, every face visible. reference photo 1 is 시우; reference photo 2 is 건우; reference photo 3 is 로아. Keep every child's face and hairstyle exactly the same as in their reference photo; clothes may differ. Show exactly these children and no other children. Realistic candid smartphone photo taken by the kindergarten teacher, natural soft light, true-to-life colors, slight phone-camera grain. Fictional AI-generated children for a kindergarten app demo (not real people). Everyone fully clothed in everyday casual clothes. No text, no watermark, no logos."
+  },
+  {
+   "file": "sun/scenes/sun-mixed-135.jpg",
+   "kind": "mixed",
+   "children": [
+    {
+     "key": "H5-11",
+     "child_id": "00000000-0000-4000-8000-000000005511",
+     "name": "현우"
+    },
+    {
+     "key": "H5-12",
+     "child_id": "00000000-0000-4000-8000-000000005512",
+     "name": "지유"
+    },
+    {
+     "key": "SEED-HANEUL",
+     "child_id": "00000000-0000-4000-8000-000000000501",
+     "name": "하늘",
+     "class": "별빛반"
+    }
+   ],
+   "faces": 3,
+   "note": "같은 원 마당·강당 사진. 마지막 아이는 별빛반이라 햇님반 사진에서 태그되면 잘못 붙음",
+   "model": "seedream-5.5 (Higgsfield)",
+   "face_check": [
+    0.796,
+    0.759,
+    0.674
+   ],
+   "prompt": "2 5-year-old Korean children and 1 4-year-old Korean child from another class waiting in line for the slide at the kindergarten playground, every face visible. reference photo 1 is 현우; reference photo 2 is 지유; reference photo 3 is 하늘. Keep every child's face and hairstyle exactly the same as in their reference photo; clothes may differ. Show exactly these children and no other children. Realistic candid smartphone photo taken by the kindergarten teacher, natural soft light, true-to-life colors, slight phone-camera grain. Fictional AI-generated children for a kindergarten app demo (not real people). Everyone fully clothed in everyday casual clothes. No text, no watermark, no logos."
+  },
+  {
+   "file": "sun/scenes/sun-mixed-137.jpg",
+   "kind": "mixed",
+   "children": [
+    {
+     "key": "H5-14",
+     "child_id": "00000000-0000-4000-8000-000000005514",
+     "name": "수아"
+    },
+    {
+     "key": "H5-12",
+     "child_id": "00000000-0000-4000-8000-000000005512",
+     "name": "지유"
+    },
+    {
+     "key": "C4-18",
+     "child_id": "00000000-0000-4000-8000-000000005418",
+     "name": "로아",
+     "class": "별빛반"
+    }
+   ],
+   "faces": 3,
+   "note": "같은 원 마당·강당 사진. 마지막 아이는 별빛반이라 햇님반 사진에서 태그되면 잘못 붙음",
+   "model": "seedream-5.5 (Higgsfield)",
+   "face_check": [
+    0.771,
+    0.694,
+    0.81
+   ],
+   "prompt": "2 5-year-old Korean children and 1 4-year-old Korean child from another class digging in the sandbox at the kindergarten playground, every face visible. reference photo 1 is 수아; reference photo 2 is 지유; reference photo 3 is 로아. Keep every child's face and hairstyle exactly the same as in their reference photo; clothes may differ. Show exactly these children and no other children. Realistic candid smartphone photo taken by the kindergarten teacher, natural soft light, true-to-life colors, slight phone-camera grain. Fictional AI-generated children for a kindergarten app demo (not real people). Everyone fully clothed in everyday casual clothes. No text, no watermark, no logos."
+  },
+  {
+   "file": "sun/faces/H5-01_side.jpg",
+   "kind": "face_side",
+   "children": [
+    {
+     "key": "H5-01",
+     "child_id": "00000000-0000-4000-8000-000000005501",
+     "name": "도윤"
+    }
+   ],
+   "faces": 1,
+   "model": "seedream-5.5 (Higgsfield)",
+   "face_check": [
+    0.898
+   ],
+   "prompt": "Head-and-shoulders photo of the same 5-year-old Korean child as the reference photo, turned about 30 degrees to the side, face clearly visible, plain warm-yellow classroom wall behind. Keep every child's face and hairstyle exactly the same as in their reference photo; clothes may differ. Show exactly these children and no other children. Realistic candid smartphone photo taken by the kindergarten teacher, natural soft light, true-to-life colors, slight phone-camera grain. Fictional AI-generated children for a kindergarten app demo (not real people). Everyone fully clothed in everyday casual clothes. No text, no watermark, no logos."
+  },
+  {
+   "file": "sun/faces/H5-02_side.jpg",
+   "kind": "face_side",
+   "children": [
+    {
+     "key": "H5-02",
+     "child_id": "00000000-0000-4000-8000-000000005502",
+     "name": "서아"
+    }
+   ],
+   "faces": 1,
+   "model": "seedream-5.5 (Higgsfield)",
+   "face_check": [
+    0.852
+   ],
+   "prompt": "Head-and-shoulders photo of the same 5-year-old Korean child as the reference photo, turned about 30 degrees to the side, face clearly visible, plain warm-yellow classroom wall behind. Keep every child's face and hairstyle exactly the same as in their reference photo; clothes may differ. Show exactly these children and no other children. Realistic candid smartphone photo taken by the kindergarten teacher, natural soft light, true-to-life colors, slight phone-camera grain. Fictional AI-generated children for a kindergarten app demo (not real people). Everyone fully clothed in everyday casual clothes. No text, no watermark, no logos."
+  },
+  {
+   "file": "sun/faces/H5-03_side.jpg",
+   "kind": "face_side",
+   "children": [
+    {
+     "key": "H5-03",
+     "child_id": "00000000-0000-4000-8000-000000005503",
+     "name": "준호"
+    }
+   ],
+   "faces": 1,
+   "model": "seedream-5.5 (Higgsfield)",
+   "face_check": [
+    0.886
+   ],
+   "prompt": "Head-and-shoulders photo of the same 5-year-old Korean child as the reference photo, turned about 30 degrees to the side, face clearly visible, plain warm-yellow classroom wall behind. Keep every child's face and hairstyle exactly the same as in their reference photo; clothes may differ. Show exactly these children and no other children. Realistic candid smartphone photo taken by the kindergarten teacher, natural soft light, true-to-life colors, slight phone-camera grain. Fictional AI-generated children for a kindergarten app demo (not real people). Everyone fully clothed in everyday casual clothes. No text, no watermark, no logos."
+  },
+  {
+   "file": "sun/faces/H5-04_side.jpg",
+   "kind": "face_side",
+   "children": [
+    {
+     "key": "H5-04",
+     "child_id": "00000000-0000-4000-8000-000000005504",
+     "name": "하린"
+    }
+   ],
+   "faces": 1,
+   "model": "seedream-5.5 (Higgsfield)",
+   "face_check": [
+    0.792
+   ],
+   "prompt": "Head-and-shoulders photo of the same 5-year-old Korean child as the reference photo, turned about 30 degrees to the side, face clearly visible, plain warm-yellow classroom wall behind. Keep every child's face and hairstyle exactly the same as in their reference photo; clothes may differ. Show exactly these children and no other children. Realistic candid smartphone photo taken by the kindergarten teacher, natural soft light, true-to-life colors, slight phone-camera grain. Fictional AI-generated children for a kindergarten app demo (not real people). Everyone fully clothed in everyday casual clothes. No text, no watermark, no logos."
+  },
+  {
+   "file": "sun/faces/H5-05_side.jpg",
+   "kind": "face_side",
+   "children": [
+    {
+     "key": "H5-05",
+     "child_id": "00000000-0000-4000-8000-000000005505",
+     "name": "지훈"
+    }
+   ],
+   "faces": 1,
+   "model": "seedream-5.5 (Higgsfield)",
+   "face_check": [
+    0.813
+   ],
+   "prompt": "Head-and-shoulders photo of the same 5-year-old Korean child as the reference photo, turned about 30 degrees to the side, face clearly visible, plain warm-yellow classroom wall behind. Keep every child's face and hairstyle exactly the same as in their reference photo; clothes may differ. Show exactly these children and no other children. Realistic candid smartphone photo taken by the kindergarten teacher, natural soft light, true-to-life colors, slight phone-camera grain. Fictional AI-generated children for a kindergarten app demo (not real people). Everyone fully clothed in everyday casual clothes. No text, no watermark, no logos."
+  },
+  {
+   "file": "sun/faces/H5-06_side.jpg",
+   "kind": "face_side",
+   "children": [
+    {
+     "key": "H5-06",
+     "child_id": "00000000-0000-4000-8000-000000005506",
+     "name": "유나"
+    }
+   ],
+   "faces": 1,
+   "model": "seedream-5.5 (Higgsfield)",
+   "face_check": [
+    0.833
+   ],
+   "prompt": "Head-and-shoulders photo of the same 5-year-old Korean child as the reference photo, turned about 30 degrees to the side, face clearly visible, plain warm-yellow classroom wall behind. Keep every child's face and hairstyle exactly the same as in their reference photo; clothes may differ. Show exactly these children and no other children. Realistic candid smartphone photo taken by the kindergarten teacher, natural soft light, true-to-life colors, slight phone-camera grain. Fictional AI-generated children for a kindergarten app demo (not real people). Everyone fully clothed in everyday casual clothes. No text, no watermark, no logos."
+  },
+  {
+   "file": "sun/faces/H5-07_side.jpg",
+   "kind": "face_side",
+   "children": [
+    {
+     "key": "H5-07",
+     "child_id": "00000000-0000-4000-8000-000000005507",
+     "name": "시우"
+    }
+   ],
+   "faces": 1,
+   "model": "seedream-5.5 (Higgsfield)",
+   "face_check": [
+    0.863
+   ],
+   "prompt": "Head-and-shoulders photo of the same 5-year-old Korean child as the reference photo, turned about 30 degrees to the side, face clearly visible, plain warm-yellow classroom wall behind. Keep every child's face and hairstyle exactly the same as in their reference photo; clothes may differ. Show exactly these children and no other children. Realistic candid smartphone photo taken by the kindergarten teacher, natural soft light, true-to-life colors, slight phone-camera grain. Fictional AI-generated children for a kindergarten app demo (not real people). Everyone fully clothed in everyday casual clothes. No text, no watermark, no logos."
+  },
+  {
+   "file": "sun/faces/H5-08_side.jpg",
+   "kind": "face_side",
+   "children": [
+    {
+     "key": "H5-08",
+     "child_id": "00000000-0000-4000-8000-000000005508",
+     "name": "리아"
+    }
+   ],
+   "faces": 1,
+   "model": "seedream-5.5 (Higgsfield)",
+   "face_check": [
+    0.836
+   ],
+   "prompt": "Head-and-shoulders photo of the same 5-year-old Korean child as the reference photo, turned about 30 degrees to the side, face clearly visible, plain warm-yellow classroom wall behind. Keep every child's face and hairstyle exactly the same as in their reference photo; clothes may differ. Show exactly these children and no other children. Realistic candid smartphone photo taken by the kindergarten teacher, natural soft light, true-to-life colors, slight phone-camera grain. Fictional AI-generated children for a kindergarten app demo (not real people). Everyone fully clothed in everyday casual clothes. No text, no watermark, no logos."
+  },
+  {
+   "file": "sun/faces/H5-09_side.jpg",
+   "kind": "face_side",
+   "children": [
+    {
+     "key": "H5-09",
+     "child_id": "00000000-0000-4000-8000-000000005509",
+     "name": "건우"
+    }
+   ],
+   "faces": 1,
+   "model": "seedream-5.5 (Higgsfield)",
+   "face_check": [
+    0.861
+   ],
+   "prompt": "Head-and-shoulders photo of the same 5-year-old Korean child as the reference photo, turned about 30 degrees to the side, face clearly visible, plain warm-yellow classroom wall behind. Keep every child's face and hairstyle exactly the same as in their reference photo; clothes may differ. Show exactly these children and no other children. Realistic candid smartphone photo taken by the kindergarten teacher, natural soft light, true-to-life colors, slight phone-camera grain. Fictional AI-generated children for a kindergarten app demo (not real people). Everyone fully clothed in everyday casual clothes. No text, no watermark, no logos."
+  },
+  {
+   "file": "sun/faces/H5-10_side.jpg",
+   "kind": "face_side",
+   "children": [
+    {
+     "key": "H5-10",
+     "child_id": "00000000-0000-4000-8000-000000005510",
+     "name": "예린"
+    }
+   ],
+   "faces": 1,
+   "model": "seedream-5.5 (Higgsfield)",
+   "face_check": [
+    0.89
+   ],
+   "prompt": "Head-and-shoulders photo of the same 5-year-old Korean child as the reference photo, turned about 30 degrees to the side, face clearly visible, plain warm-yellow classroom wall behind. Keep every child's face and hairstyle exactly the same as in their reference photo; clothes may differ. Show exactly these children and no other children. Realistic candid smartphone photo taken by the kindergarten teacher, natural soft light, true-to-life colors, slight phone-camera grain. Fictional AI-generated children for a kindergarten app demo (not real people). Everyone fully clothed in everyday casual clothes. No text, no watermark, no logos."
+  },
+  {
+   "file": "sun/faces/H5-11_side.jpg",
+   "kind": "face_side",
+   "children": [
+    {
+     "key": "H5-11",
+     "child_id": "00000000-0000-4000-8000-000000005511",
+     "name": "현우"
+    }
+   ],
+   "faces": 1,
+   "model": "seedream-5.5 (Higgsfield)",
+   "face_check": [
+    0.825
+   ],
+   "prompt": "Head-and-shoulders photo of the same 5-year-old Korean child as the reference photo, turned about 30 degrees to the side, face clearly visible, plain warm-yellow classroom wall behind. Keep every child's face and hairstyle exactly the same as in their reference photo; clothes may differ. Show exactly these children and no other children. Realistic candid smartphone photo taken by the kindergarten teacher, natural soft light, true-to-life colors, slight phone-camera grain. Fictional AI-generated children for a kindergarten app demo (not real people). Everyone fully clothed in everyday casual clothes. No text, no watermark, no logos."
+  },
+  {
+   "file": "sun/faces/H5-12_side.jpg",
+   "kind": "face_side",
+   "children": [
+    {
+     "key": "H5-12",
+     "child_id": "00000000-0000-4000-8000-000000005512",
+     "name": "지유"
+    }
+   ],
+   "faces": 1,
+   "model": "seedream-5.5 (Higgsfield)",
+   "face_check": [
+    0.835
+   ],
+   "prompt": "Head-and-shoulders photo of the same 5-year-old Korean child as the reference photo, turned about 30 degrees to the side, face clearly visible, plain warm-yellow classroom wall behind. Keep every child's face and hairstyle exactly the same as in their reference photo; clothes may differ. Show exactly these children and no other children. Realistic candid smartphone photo taken by the kindergarten teacher, natural soft light, true-to-life colors, slight phone-camera grain. Fictional AI-generated children for a kindergarten app demo (not real people). Everyone fully clothed in everyday casual clothes. No text, no watermark, no logos."
+  },
+  {
+   "file": "sun/faces/H5-13_side.jpg",
+   "kind": "face_side",
+   "children": [
+    {
+     "key": "H5-13",
+     "child_id": "00000000-0000-4000-8000-000000005513",
+     "name": "태오"
+    }
+   ],
+   "faces": 1,
+   "model": "seedream-5.5 (Higgsfield)",
+   "face_check": [
+    0.872
+   ],
+   "prompt": "Head-and-shoulders photo of the same 5-year-old Korean child as the reference photo, turned about 30 degrees to the side, face clearly visible, plain warm-yellow classroom wall behind. Keep every child's face and hairstyle exactly the same as in their reference photo; clothes may differ. Show exactly these children and no other children. Realistic candid smartphone photo taken by the kindergarten teacher, natural soft light, true-to-life colors, slight phone-camera grain. Fictional AI-generated children for a kindergarten app demo (not real people). Everyone fully clothed in everyday casual clothes. No text, no watermark, no logos."
+  },
+  {
+   "file": "sun/faces/H5-14_side.jpg",
+   "kind": "face_side",
+   "children": [
+    {
+     "key": "H5-14",
+     "child_id": "00000000-0000-4000-8000-000000005514",
+     "name": "수아"
+    }
+   ],
+   "faces": 1,
+   "model": "seedream-5.5 (Higgsfield)",
+   "face_check": [
+    0.89
+   ],
+   "prompt": "Head-and-shoulders photo of the same 5-year-old Korean child as the reference photo, turned about 30 degrees to the side, face clearly visible, plain warm-yellow classroom wall behind. Keep every child's face and hairstyle exactly the same as in their reference photo; clothes may differ. Show exactly these children and no other children. Realistic candid smartphone photo taken by the kindergarten teacher, natural soft light, true-to-life colors, slight phone-camera grain. Fictional AI-generated children for a kindergarten app demo (not real people). Everyone fully clothed in everyday casual clothes. No text, no watermark, no logos."
+  },
+  {
+   "file": "sun/faces/H5-15_side.jpg",
+   "kind": "face_side",
+   "children": [
+    {
+     "key": "H5-15",
+     "child_id": "00000000-0000-4000-8000-000000005515",
+     "name": "은호"
+    }
+   ],
+   "faces": 1,
+   "model": "seedream-5.5 (Higgsfield)",
+   "face_check": [
+    0.845
+   ],
+   "prompt": "Head-and-shoulders photo of the same 5-year-old Korean child as the reference photo, turned about 30 degrees to the side, face clearly visible, plain warm-yellow classroom wall behind. Keep every child's face and hairstyle exactly the same as in their reference photo; clothes may differ. Show exactly these children and no other children. Realistic candid smartphone photo taken by the kindergarten teacher, natural soft light, true-to-life colors, slight phone-camera grain. Fictional AI-generated children for a kindergarten app demo (not real people). Everyone fully clothed in everyday casual clothes. No text, no watermark, no logos."
+  },
+  {
+   "file": "sun/faces/H5-16_side.jpg",
+   "kind": "face_side",
+   "children": [
+    {
+     "key": "H5-16",
+     "child_id": "00000000-0000-4000-8000-000000005516",
+     "name": "채원"
+    }
+   ],
+   "faces": 1,
+   "model": "seedream-5.5 (Higgsfield)",
+   "face_check": [
+    0.801
+   ],
+   "prompt": "Head-and-shoulders photo of the same 5-year-old Korean child as the reference photo, turned about 30 degrees to the side, face clearly visible, plain warm-yellow classroom wall behind. Keep every child's face and hairstyle exactly the same as in their reference photo; clothes may differ. Show exactly these children and no other children. Realistic candid smartphone photo taken by the kindergarten teacher, natural soft light, true-to-life colors, slight phone-camera grain. Fictional AI-generated children for a kindergarten app demo (not real people). Everyone fully clothed in everyday casual clothes. No text, no watermark, no logos."
+  },
+  {
+   "file": "sun/faces/H5-17_side.jpg",
+   "kind": "face_side",
+   "children": [
+    {
+     "key": "H5-17",
+     "child_id": "00000000-0000-4000-8000-000000005517",
+     "name": "로운"
+    }
+   ],
+   "faces": 1,
+   "model": "seedream-5.5 (Higgsfield)",
+   "face_check": [
+    0.859
+   ],
+   "prompt": "Head-and-shoulders photo of the same 5-year-old Korean child as the reference photo, turned about 30 degrees to the side, face clearly visible, plain warm-yellow classroom wall behind. Keep every child's face and hairstyle exactly the same as in their reference photo; clothes may differ. Show exactly these children and no other children. Realistic candid smartphone photo taken by the kindergarten teacher, natural soft light, true-to-life colors, slight phone-camera grain. Fictional AI-generated children for a kindergarten app demo (not real people). Everyone fully clothed in everyday casual clothes. No text, no watermark, no logos."
+  },
+  {
+   "file": "sun/faces/H5-18_side.jpg",
+   "kind": "face_side",
+   "children": [
+    {
+     "key": "H5-18",
+     "child_id": "00000000-0000-4000-8000-000000005518",
+     "name": "다인"
+    }
+   ],
+   "faces": 1,
+   "model": "seedream-5.5 (Higgsfield)",
+   "face_check": [
+    0.847
+   ],
+   "prompt": "Head-and-shoulders photo of the same 5-year-old Korean child as the reference photo, turned about 30 degrees to the side, face clearly visible, plain warm-yellow classroom wall behind. Keep every child's face and hairstyle exactly the same as in their reference photo; clothes may differ. Show exactly these children and no other children. Realistic candid smartphone photo taken by the kindergarten teacher, natural soft light, true-to-life colors, slight phone-camera grain. Fictional AI-generated children for a kindergarten app demo (not real people). Everyone fully clothed in everyday casual clothes. No text, no watermark, no logos."
+  },
+  {
+   "file": "sun/faces/H5-19_side.jpg",
+   "kind": "face_side",
+   "children": [
+    {
+     "key": "H5-19",
+     "child_id": "00000000-0000-4000-8000-000000005519",
+     "name": "준서"
+    }
+   ],
+   "faces": 1,
+   "model": "seedream-5.5 (Higgsfield)",
+   "face_check": [
+    0.885
+   ],
+   "prompt": "Head-and-shoulders photo of the same 5-year-old Korean child as the reference photo, turned about 30 degrees to the side, face clearly visible, plain warm-yellow classroom wall behind. Keep every child's face and hairstyle exactly the same as in their reference photo; clothes may differ. Show exactly these children and no other children. Realistic candid smartphone photo taken by the kindergarten teacher, natural soft light, true-to-life colors, slight phone-camera grain. Fictional AI-generated children for a kindergarten app demo (not real people). Everyone fully clothed in everyday casual clothes. No text, no watermark, no logos."
+  },
+  {
+   "file": "sun/scenes/sun-small_group-076.jpg",
+   "kind": "small_group",
+   "children": [
+    {
+     "key": "H5-11",
+     "child_id": "00000000-0000-4000-8000-000000005511",
+     "name": "현우"
+    },
+    {
+     "key": "H5-19",
+     "child_id": "00000000-0000-4000-8000-000000005519",
+     "name": "준서"
+    }
+   ],
+   "faces": 2,
+   "model": "seedream-5.5 (Higgsfield)",
+   "face_check": [
+    0.74,
+    0.785
+   ],
+   "prompt": "2 5-year-old Korean children drawing a big neighborhood map on paper on the floor in the sunny classroom with warm yellow walls of a Korean kindergarten, every face visible. reference photo 1 is 현우; reference photo 2 is 준서. Keep every child's face and hairstyle exactly the same as in their reference photo; clothes may differ. Show exactly these children and no other children. Realistic candid smartphone photo taken by the kindergarten teacher, natural soft light, true-to-life colors, slight phone-camera grain. Fictional AI-generated children for a kindergarten app demo (not real people). Everyone fully clothed in everyday casual clothes. No text, no watermark, no logos."
+  },
+  {
+   "file": "sun/scenes/sun-small_group-077.jpg",
+   "kind": "small_group",
+   "children": [
+    {
+     "key": "H5-10",
+     "child_id": "00000000-0000-4000-8000-000000005510",
+     "name": "예린"
+    },
+    {
+     "key": "H5-06",
+     "child_id": "00000000-0000-4000-8000-000000005506",
+     "name": "유나"
+    }
+   ],
+   "faces": 2,
+   "model": "seedream-5.5 (Higgsfield)",
+   "face_check": [
+    0.809,
+    0.62
+   ],
+   "prompt": "2 5-year-old Korean children having snack time at a round table in the sunny classroom with warm yellow walls of a Korean kindergarten, every face visible. reference photo 1 is 예린; reference photo 2 is 유나. Keep every child's face and hairstyle exactly the same as in their reference photo; clothes may differ. Show exactly these children and no other children. Realistic candid smartphone photo taken by the kindergarten teacher, natural soft light, true-to-life colors, slight phone-camera grain. Fictional AI-generated children for a kindergarten app demo (not real people). Everyone fully clothed in everyday casual clothes. No text, no watermark, no logos."
+  },
+  {
+   "file": "sun/scenes/sun-small_group-078.jpg",
+   "kind": "small_group",
+   "children": [
+    {
+     "key": "H5-06",
+     "child_id": "00000000-0000-4000-8000-000000005506",
+     "name": "유나"
+    },
+    {
+     "key": "H5-02",
+     "child_id": "00000000-0000-4000-8000-000000005502",
+     "name": "서아"
+    }
+   ],
+   "faces": 2,
+   "model": "seedream-5.5 (Higgsfield)",
+   "face_check": [
+    0.55,
+    0.609
+   ],
+   "prompt": "2 5-year-old Korean children having snack time at a round table in the sunny classroom with warm yellow walls of a Korean kindergarten, every face visible. reference photo 1 is 유나; reference photo 2 is 서아. Keep every child's face and hairstyle exactly the same as in their reference photo; clothes may differ. Show exactly these children and no other children. Realistic candid smartphone photo taken by the kindergarten teacher, natural soft light, true-to-life colors, slight phone-camera grain. Fictional AI-generated children for a kindergarten app demo (not real people). Everyone fully clothed in everyday casual clothes. No text, no watermark, no logos."
+  },
+  {
+   "file": "sun/scenes/sun-small_group-079.jpg",
+   "kind": "small_group",
+   "children": [
+    {
+     "key": "H5-09",
+     "child_id": "00000000-0000-4000-8000-000000005509",
+     "name": "건우"
+    },
+    {
+     "key": "H5-16",
+     "child_id": "00000000-0000-4000-8000-000000005516",
+     "name": "채원"
+    }
+   ],
+   "faces": 2,
+   "model": "seedream-5.5 (Higgsfield)",
+   "face_check": [
+    0.671,
+    0.724
+   ],
+   "prompt": "2 5-year-old Korean children making rice balls with plastic gloves at a table in the sunny classroom with warm yellow walls of a Korean kindergarten, every face visible. reference photo 1 is 건우; reference photo 2 is 채원. Keep every child's face and hairstyle exactly the same as in their reference photo; clothes may differ. Show exactly these children and no other children. Realistic candid smartphone photo taken by the kindergarten teacher, natural soft light, true-to-life colors, slight phone-camera grain. Fictional AI-generated children for a kindergarten app demo (not real people). Everyone fully clothed in everyday casual clothes. No text, no watermark, no logos."
+  },
+  {
+   "file": "sun/scenes/sun-small_group-080.jpg",
+   "kind": "small_group",
+   "children": [
+    {
+     "key": "H5-03",
+     "child_id": "00000000-0000-4000-8000-000000005503",
+     "name": "준호"
+    },
+    {
+     "key": "H5-05",
+     "child_id": "00000000-0000-4000-8000-000000005505",
+     "name": "지훈"
+    }
+   ],
+   "faces": 2,
+   "model": "seedream-5.5 (Higgsfield)",
+   "face_check": [
+    0.727,
+    0.519
+   ],
+   "prompt": "2 5-year-old Korean children playing a number card game at a table in the sunny classroom with warm yellow walls of a Korean kindergarten, every face visible. reference photo 1 is 준호; reference photo 2 is 지훈. Keep every child's face and hairstyle exactly the same as in their reference photo; clothes may differ. Show exactly these children and no other children. Realistic candid smartphone photo taken by the kindergarten teacher, natural soft light, true-to-life colors, slight phone-camera grain. Fictional AI-generated children for a kindergarten app demo (not real people). Everyone fully clothed in everyday casual clothes. No text, no watermark, no logos."
+  },
+  {
+   "file": "sun/scenes/sun-small_group-081.jpg",
+   "kind": "small_group",
+   "children": [
+    {
+     "key": "H5-02",
+     "child_id": "00000000-0000-4000-8000-000000005502",
+     "name": "서아"
+    },
+    {
+     "key": "H5-03",
+     "child_id": "00000000-0000-4000-8000-000000005503",
+     "name": "준호"
+    }
+   ],
+   "faces": 2,
+   "model": "seedream-5.5 (Higgsfield)",
+   "face_check": [
+    0.483,
+    0.501
+   ],
+   "prompt": "2 5-year-old Korean children planting seedlings together in the kindergarten vegetable garden, every face visible. reference photo 1 is 서아; reference photo 2 is 준호. Keep every child's face and hairstyle exactly the same as in their reference photo; clothes may differ. Show exactly these children and no other children. Realistic candid smartphone photo taken by the kindergarten teacher, natural soft light, true-to-life colors, slight phone-camera grain. Fictional AI-generated children for a kindergarten app demo (not real people). Everyone fully clothed in everyday casual clothes. No text, no watermark, no logos."
+  },
+  {
+   "file": "sun/scenes/sun-small_group-082.jpg",
+   "kind": "small_group",
+   "children": [
+    {
+     "key": "H5-18",
+     "child_id": "00000000-0000-4000-8000-000000005518",
+     "name": "다인"
+    },
+    {
+     "key": "H5-13",
+     "child_id": "00000000-0000-4000-8000-000000005513",
+     "name": "태오"
+    }
+   ],
+   "faces": 2,
+   "model": "seedream-5.5 (Higgsfield)",
+   "face_check": [
+    0.478,
+    0.592
+   ],
+   "prompt": "2 5-year-old Korean children playing a board game on the floor in the sunny classroom with warm yellow walls of a Korean kindergarten, every face visible. reference photo 1 is 다인; reference photo 2 is 태오. Keep every child's face and hairstyle exactly the same as in their reference photo; clothes may differ. Show exactly these children and no other children. Realistic candid smartphone photo taken by the kindergarten teacher, natural soft light, true-to-life colors, slight phone-camera grain. Fictional AI-generated children for a kindergarten app demo (not real people). Everyone fully clothed in everyday casual clothes. No text, no watermark, no logos."
+  },
+  {
+   "file": "sun/scenes/sun-small_group-083.jpg",
+   "kind": "small_group",
+   "children": [
+    {
+     "key": "H5-17",
+     "child_id": "00000000-0000-4000-8000-000000005517",
+     "name": "로운"
+    },
+    {
+     "key": "H5-09",
+     "child_id": "00000000-0000-4000-8000-000000005509",
+     "name": "건우"
+    }
+   ],
+   "faces": 2,
+   "model": "seedream-5.5 (Higgsfield)",
+   "face_check": [
+    0.602,
+    0.561
+   ],
+   "prompt": "2 5-year-old Korean children playing a board game on the floor in the sunny classroom with warm yellow walls of a Korean kindergarten, every face visible. reference photo 1 is 로운; reference photo 2 is 건우. Keep every child's face and hairstyle exactly the same as in their reference photo; clothes may differ. Show exactly these children and no other children. Realistic candid smartphone photo taken by the kindergarten teacher, natural soft light, true-to-life colors, slight phone-camera grain. Fictional AI-generated children for a kindergarten app demo (not real people). Everyone fully clothed in everyday casual clothes. No text, no watermark, no logos."
+  },
+  {
+   "file": "sun/scenes/sun-small_group-084.jpg",
+   "kind": "small_group",
+   "children": [
+    {
+     "key": "H5-08",
+     "child_id": "00000000-0000-4000-8000-000000005508",
+     "name": "리아"
+    },
+    {
+     "key": "H5-07",
+     "child_id": "00000000-0000-4000-8000-000000005507",
+     "name": "시우"
+    }
+   ],
+   "faces": 2,
+   "model": "seedream-5.5 (Higgsfield)",
+   "face_check": [
+    0.681,
+    0.661
+   ],
+   "prompt": "2 5-year-old Korean children reading a picture book together on cushions in the sunny classroom with warm yellow walls of a Korean kindergarten, every face visible. reference photo 1 is 리아; reference photo 2 is 시우. Keep every child's face and hairstyle exactly the same as in their reference photo; clothes may differ. Show exactly these children and no other children. Realistic candid smartphone photo taken by the kindergarten teacher, natural soft light, true-to-life colors, slight phone-camera grain. Fictional AI-generated children for a kindergarten app demo (not real people). Everyone fully clothed in everyday casual clothes. No text, no watermark, no logos."
+  },
+  {
+   "file": "sun/scenes/sun-small_group-085.jpg",
+   "kind": "small_group",
+   "children": [
+    {
+     "key": "H5-19",
+     "child_id": "00000000-0000-4000-8000-000000005519",
+     "name": "준서"
+    },
+    {
+     "key": "H5-14",
+     "child_id": "00000000-0000-4000-8000-000000005514",
+     "name": "수아"
+    }
+   ],
+   "faces": 2,
+   "model": "seedream-5.5 (Higgsfield)",
+   "face_check": [
+    0.85,
+    0.821
+   ],
+   "prompt": "2 5-year-old Korean children singing with small instruments during music time in the sunny classroom with warm yellow walls of a Korean kindergarten, every face visible. reference photo 1 is 준서; reference photo 2 is 수아. Keep every child's face and hairstyle exactly the same as in their reference photo; clothes may differ. Show exactly these children and no other children. Realistic candid smartphone photo taken by the kindergarten teacher, natural soft light, true-to-life colors, slight phone-camera grain. Fictional AI-generated children for a kindergarten app demo (not real people). Everyone fully clothed in everyday casual clothes. No text, no watermark, no logos."
+  },
+  {
+   "file": "sun/scenes/sun-small_group-086.jpg",
+   "kind": "small_group",
+   "children": [
+    {
+     "key": "H5-09",
+     "child_id": "00000000-0000-4000-8000-000000005509",
+     "name": "건우"
+    },
+    {
+     "key": "H5-15",
+     "child_id": "00000000-0000-4000-8000-000000005515",
+     "name": "은호"
+    }
+   ],
+   "faces": 2,
+   "model": "seedream-5.5 (Higgsfield)",
+   "face_check": [
+    0.853,
+    0.777
+   ],
+   "prompt": "2 5-year-old Korean children making rice balls with plastic gloves at a table in the sunny classroom with warm yellow walls of a Korean kindergarten, every face visible. reference photo 1 is 건우; reference photo 2 is 은호. Keep every child's face and hairstyle exactly the same as in their reference photo; clothes may differ. Show exactly these children and no other children. Realistic candid smartphone photo taken by the kindergarten teacher, natural soft light, true-to-life colors, slight phone-camera grain. Fictional AI-generated children for a kindergarten app demo (not real people). Everyone fully clothed in everyday casual clothes. No text, no watermark, no logos."
+  },
+  {
+   "file": "sun/scenes/sun-small_group-087.jpg",
+   "kind": "small_group",
+   "children": [
+    {
+     "key": "H5-12",
+     "child_id": "00000000-0000-4000-8000-000000005512",
+     "name": "지유"
+    },
+    {
+     "key": "H5-03",
+     "child_id": "00000000-0000-4000-8000-000000005503",
+     "name": "준호"
+    }
+   ],
+   "faces": 2,
+   "model": "seedream-5.5 (Higgsfield)",
+   "face_check": [
+    0.845,
+    0.881
+   ],
+   "prompt": "2 5-year-old Korean children sitting on a bench at the kindergarten playground, every face visible. reference photo 1 is 지유; reference photo 2 is 준호. Keep every child's face and hairstyle exactly the same as in their reference photo; clothes may differ. Show exactly these children and no other children. Realistic candid smartphone photo taken by the kindergarten teacher, natural soft light, true-to-life colors, slight phone-camera grain. Fictional AI-generated children for a kindergarten app demo (not real people). Everyone fully clothed in everyday casual clothes. No text, no watermark, no logos."
+  },
+  {
+   "file": "sun/scenes/sun-small_group-088.jpg",
+   "kind": "small_group",
+   "children": [
+    {
+     "key": "SEED-BADA",
+     "child_id": "00000000-0000-4000-8000-000000000502",
+     "name": "바다"
+    },
+    {
+     "key": "H5-04",
+     "child_id": "00000000-0000-4000-8000-000000005504",
+     "name": "하린"
+    }
+   ],
+   "faces": 2,
+   "model": "seedream-5.5 (Higgsfield)",
+   "face_check": [
+    0.626,
+    0.485
+   ],
+   "prompt": "2 5-year-old Korean children dancing in the kindergarten hall, every face visible. reference photo 1 is 바다; reference photo 2 is 하린. Keep every child's face and hairstyle exactly the same as in their reference photo; clothes may differ. Show exactly these children and no other children. Realistic candid smartphone photo taken by the kindergarten teacher, natural soft light, true-to-life colors, slight phone-camera grain. Fictional AI-generated children for a kindergarten app demo (not real people). Everyone fully clothed in everyday casual clothes. No text, no watermark, no logos."
+  },
+  {
+   "file": "sun/scenes/sun-small_group-089.jpg",
+   "kind": "small_group",
+   "children": [
+    {
+     "key": "H5-19",
+     "child_id": "00000000-0000-4000-8000-000000005519",
+     "name": "준서"
+    },
+    {
+     "key": "H5-11",
+     "child_id": "00000000-0000-4000-8000-000000005511",
+     "name": "현우"
+    }
+   ],
+   "faces": 2,
+   "model": "seedream-5.5 (Higgsfield)",
+   "face_check": [
+    0.852,
+    0.833
+   ],
+   "prompt": "2 5-year-old Korean children sitting on a bench at the kindergarten playground, every face visible. reference photo 1 is 준서; reference photo 2 is 현우. Keep every child's face and hairstyle exactly the same as in their reference photo; clothes may differ. Show exactly these children and no other children. Realistic candid smartphone photo taken by the kindergarten teacher, natural soft light, true-to-life colors, slight phone-camera grain. Fictional AI-generated children for a kindergarten app demo (not real people). Everyone fully clothed in everyday casual clothes. No text, no watermark, no logos."
+  },
+  {
+   "file": "sun/scenes/sun-small_group-090.jpg",
+   "kind": "small_group",
+   "children": [
+    {
+     "key": "H5-08",
+     "child_id": "00000000-0000-4000-8000-000000005508",
+     "name": "리아"
+    },
+    {
+     "key": "H5-01",
+     "child_id": "00000000-0000-4000-8000-000000005501",
+     "name": "도윤"
+    }
+   ],
+   "faces": 2,
+   "model": "seedream-5.5 (Higgsfield)",
+   "face_check": [
+    0.653,
+    0.662
+   ],
+   "prompt": "2 5-year-old Korean children having snack time at a round table in the sunny classroom with warm yellow walls of a Korean kindergarten, every face visible. reference photo 1 is 리아; reference photo 2 is 도윤. Keep every child's face and hairstyle exactly the same as in their reference photo; clothes may differ. Show exactly these children and no other children. Realistic candid smartphone photo taken by the kindergarten teacher, natural soft light, true-to-life colors, slight phone-camera grain. Fictional AI-generated children for a kindergarten app demo (not real people). Everyone fully clothed in everyday casual clothes. No text, no watermark, no logos."
+  },
+  {
+   "file": "sun/scenes/sun-small_group-091.jpg",
+   "kind": "small_group",
+   "children": [
+    {
+     "key": "H5-09",
+     "child_id": "00000000-0000-4000-8000-000000005509",
+     "name": "건우"
+    },
+    {
+     "key": "H5-04",
+     "child_id": "00000000-0000-4000-8000-000000005504",
+     "name": "하린"
+    }
+   ],
+   "faces": 2,
+   "model": "seedream-5.5 (Higgsfield)",
+   "face_check": [
+    0.618,
+    0.517
+   ],
+   "prompt": "2 5-year-old Korean children playing a board game on the floor in the sunny classroom with warm yellow walls of a Korean kindergarten, every face visible. reference photo 1 is 건우; reference photo 2 is 하린. Keep every child's face and hairstyle exactly the same as in their reference photo; clothes may differ. Show exactly these children and no other children. Realistic candid smartphone photo taken by the kindergarten teacher, natural soft light, true-to-life colors, slight phone-camera grain. Fictional AI-generated children for a kindergarten app demo (not real people). Everyone fully clothed in everyday casual clothes. No text, no watermark, no logos."
+  },
+  {
+   "file": "sun/scenes/sun-small_group-092.jpg",
+   "kind": "small_group",
+   "children": [
+    {
+     "key": "H5-08",
+     "child_id": "00000000-0000-4000-8000-000000005508",
+     "name": "리아"
+    },
+    {
+     "key": "H5-12",
+     "child_id": "00000000-0000-4000-8000-000000005512",
+     "name": "지유"
+    }
+   ],
+   "faces": 2,
+   "model": "seedream-5.5 (Higgsfield)",
+   "face_check": [
+    0.653,
+    0.717
+   ],
+   "prompt": "2 5-year-old Korean children playing a board game on the floor in the sunny classroom with warm yellow walls of a Korean kindergarten, every face visible. reference photo 1 is 리아; reference photo 2 is 지유. Keep every child's face and hairstyle exactly the same as in their reference photo; clothes may differ. Show exactly these children and no other children. Realistic candid smartphone photo taken by the kindergarten teacher, natural soft light, true-to-life colors, slight phone-camera grain. Fictional AI-generated children for a kindergarten app demo (not real people). Everyone fully clothed in everyday casual clothes. No text, no watermark, no logos."
+  },
+  {
+   "file": "sun/scenes/sun-small_group-093.jpg",
+   "kind": "small_group",
+   "children": [
+    {
+     "key": "H5-11",
+     "child_id": "00000000-0000-4000-8000-000000005511",
+     "name": "현우"
+    },
+    {
+     "key": "H5-14",
+     "child_id": "00000000-0000-4000-8000-000000005514",
+     "name": "수아"
+    }
+   ],
+   "faces": 2,
+   "model": "seedream-5.5 (Higgsfield)",
+   "face_check": [
+    0.47,
+    0.657
+   ],
+   "prompt": "2 5-year-old Korean children planting seedlings together in the kindergarten vegetable garden, every face visible. reference photo 1 is 현우; reference photo 2 is 수아. Keep every child's face and hairstyle exactly the same as in their reference photo; clothes may differ. Show exactly these children and no other children. Realistic candid smartphone photo taken by the kindergarten teacher, natural soft light, true-to-life colors, slight phone-camera grain. Fictional AI-generated children for a kindergarten app demo (not real people). Everyone fully clothed in everyday casual clothes. No text, no watermark, no logos."
+  },
+  {
+   "file": "sun/scenes/sun-small_group-094.jpg",
+   "kind": "small_group",
+   "children": [
+    {
+     "key": "H5-04",
+     "child_id": "00000000-0000-4000-8000-000000005504",
+     "name": "하린"
+    },
+    {
+     "key": "H5-05",
+     "child_id": "00000000-0000-4000-8000-000000005505",
+     "name": "지훈"
+    }
+   ],
+   "faces": 2,
+   "model": "seedream-5.5 (Higgsfield)",
+   "face_check": [
+    0.727,
+    0.569
+   ],
+   "prompt": "2 5-year-old Korean children mixing colored water in clear cups for a science experiment in the sunny classroom with warm yellow walls of a Korean kindergarten, every face visible. reference photo 1 is 하린; reference photo 2 is 지훈. Keep every child's face and hairstyle exactly the same as in their reference photo; clothes may differ. Show exactly these children and no other children. Realistic candid smartphone photo taken by the kindergarten teacher, natural soft light, true-to-life colors, slight phone-camera grain. Fictional AI-generated children for a kindergarten app demo (not real people). Everyone fully clothed in everyday casual clothes. No text, no watermark, no logos."
+  },
+  {
+   "file": "sun/scenes/sun-small_group-095.jpg",
+   "kind": "small_group",
+   "children": [
+    {
+     "key": "H5-08",
+     "child_id": "00000000-0000-4000-8000-000000005508",
+     "name": "리아"
+    },
+    {
+     "key": "H5-02",
+     "child_id": "00000000-0000-4000-8000-000000005502",
+     "name": "서아"
+    }
+   ],
+   "faces": 2,
+   "model": "seedream-5.5 (Higgsfield)",
+   "face_check": [
+    0.552,
+    0.489
+   ],
+   "prompt": "2 5-year-old Korean children playing a board game on the floor in the sunny classroom with warm yellow walls of a Korean kindergarten, every face visible. reference photo 1 is 리아; reference photo 2 is 서아. Keep every child's face and hairstyle exactly the same as in their reference photo; clothes may differ. Show exactly these children and no other children. Realistic candid smartphone photo taken by the kindergarten teacher, natural soft light, true-to-life colors, slight phone-camera grain. Fictional AI-generated children for a kindergarten app demo (not real people). Everyone fully clothed in everyday casual clothes. No text, no watermark, no logos."
+  },
+  {
+   "file": "sun/scenes/sun-small_group-096.jpg",
+   "kind": "small_group",
+   "children": [
+    {
+     "key": "H5-18",
+     "child_id": "00000000-0000-4000-8000-000000005518",
+     "name": "다인"
+    },
+    {
+     "key": "H5-03",
+     "child_id": "00000000-0000-4000-8000-000000005503",
+     "name": "준호"
+    }
+   ],
+   "faces": 2,
+   "model": "seedream-5.5 (Higgsfield)",
+   "face_check": [
+    0.76,
+    0.825
+   ],
+   "prompt": "2 5-year-old Korean children making rice balls with plastic gloves at a table in the sunny classroom with warm yellow walls of a Korean kindergarten, every face visible. reference photo 1 is 다인; reference photo 2 is 준호. Keep every child's face and hairstyle exactly the same as in their reference photo; clothes may differ. Show exactly these children and no other children. Realistic candid smartphone photo taken by the kindergarten teacher, natural soft light, true-to-life colors, slight phone-camera grain. Fictional AI-generated children for a kindergarten app demo (not real people). Everyone fully clothed in everyday casual clothes. No text, no watermark, no logos."
+  },
+  {
+   "file": "sun/scenes/sun-small_group-097.jpg",
+   "kind": "small_group",
+   "children": [
+    {
+     "key": "H5-04",
+     "child_id": "00000000-0000-4000-8000-000000005504",
+     "name": "하린"
+    },
+    {
+     "key": "H5-07",
+     "child_id": "00000000-0000-4000-8000-000000005507",
+     "name": "시우"
+    }
+   ],
+   "faces": 2,
+   "model": "seedream-5.5 (Higgsfield)",
+   "face_check": [
+    0.738,
+    0.757
+   ],
+   "prompt": "2 5-year-old Korean children mixing colored water in clear cups for a science experiment in the sunny classroom with warm yellow walls of a Korean kindergarten, every face visible. reference photo 1 is 하린; reference photo 2 is 시우. Keep every child's face and hairstyle exactly the same as in their reference photo; clothes may differ. Show exactly these children and no other children. Realistic candid smartphone photo taken by the kindergarten teacher, natural soft light, true-to-life colors, slight phone-camera grain. Fictional AI-generated children for a kindergarten app demo (not real people). Everyone fully clothed in everyday casual clothes. No text, no watermark, no logos."
+  },
+  {
+   "file": "sun/scenes/sun-small_group-098.jpg",
+   "kind": "small_group",
+   "children": [
+    {
+     "key": "H5-19",
+     "child_id": "00000000-0000-4000-8000-000000005519",
+     "name": "준서"
+    },
+    {
+     "key": "H5-04",
+     "child_id": "00000000-0000-4000-8000-000000005504",
+     "name": "하린"
+    }
+   ],
+   "faces": 2,
+   "model": "seedream-5.5 (Higgsfield)",
+   "face_check": [
+    0.801,
+    0.758
+   ],
+   "prompt": "2 5-year-old Korean children making rice balls with plastic gloves at a table in the sunny classroom with warm yellow walls of a Korean kindergarten, every face visible. reference photo 1 is 준서; reference photo 2 is 하린. Keep every child's face and hairstyle exactly the same as in their reference photo; clothes may differ. Show exactly these children and no other children. Realistic candid smartphone photo taken by the kindergarten teacher, natural soft light, true-to-life colors, slight phone-camera grain. Fictional AI-generated children for a kindergarten app demo (not real people). Everyone fully clothed in everyday casual clothes. No text, no watermark, no logos."
+  },
+  {
+   "file": "sun/scenes/sun-small_group-099.jpg",
+   "kind": "small_group",
+   "children": [
+    {
+     "key": "H5-03",
+     "child_id": "00000000-0000-4000-8000-000000005503",
+     "name": "준호"
+    },
+    {
+     "key": "H5-12",
+     "child_id": "00000000-0000-4000-8000-000000005512",
+     "name": "지유"
+    }
+   ],
+   "faces": 2,
+   "model": "seedream-5.5 (Higgsfield)",
+   "face_check": [
+    0.481,
+    0.737
+   ],
+   "prompt": "2 5-year-old Korean children drawing a big neighborhood map on paper on the floor in the sunny classroom with warm yellow walls of a Korean kindergarten, every face visible. reference photo 1 is 준호; reference photo 2 is 지유. Keep every child's face and hairstyle exactly the same as in their reference photo; clothes may differ. Show exactly these children and no other children. Realistic candid smartphone photo taken by the kindergarten teacher, natural soft light, true-to-life colors, slight phone-camera grain. Fictional AI-generated children for a kindergarten app demo (not real people). Everyone fully clothed in everyday casual clothes. No text, no watermark, no logos."
+  },
+  {
+   "file": "sun/scenes/sun-small_group-100.jpg",
+   "kind": "small_group",
+   "children": [
+    {
+     "key": "H5-02",
+     "child_id": "00000000-0000-4000-8000-000000005502",
+     "name": "서아"
+    },
+    {
+     "key": "H5-01",
+     "child_id": "00000000-0000-4000-8000-000000005501",
+     "name": "도윤"
+    }
+   ],
+   "faces": 2,
+   "model": "seedream-5.5 (Higgsfield)",
+   "face_check": [
+    0.768,
+    0.573
+   ],
+   "prompt": "2 5-year-old Korean children playing a number card game at a table in the sunny classroom with warm yellow walls of a Korean kindergarten, every face visible. reference photo 1 is 서아; reference photo 2 is 도윤. Keep every child's face and hairstyle exactly the same as in their reference photo; clothes may differ. Show exactly these children and no other children. Realistic candid smartphone photo taken by the kindergarten teacher, natural soft light, true-to-life colors, slight phone-camera grain. Fictional AI-generated children for a kindergarten app demo (not real people). Everyone fully clothed in everyday casual clothes. No text, no watermark, no logos."
+  },
+  {
+   "file": "sun/scenes/sun-small_group-101.jpg",
+   "kind": "small_group",
+   "children": [
+    {
+     "key": "H5-06",
+     "child_id": "00000000-0000-4000-8000-000000005506",
+     "name": "유나"
+    },
+    {
+     "key": "H5-04",
+     "child_id": "00000000-0000-4000-8000-000000005504",
+     "name": "하린"
+    }
+   ],
+   "faces": 2,
+   "model": "seedream-5.5 (Higgsfield)",
+   "face_check": [
+    0.858,
+    0.759
+   ],
+   "prompt": "2 5-year-old Korean children having snack time at a round table in the sunny classroom with warm yellow walls of a Korean kindergarten, every face visible. reference photo 1 is 유나; reference photo 2 is 하린. Keep every child's face and hairstyle exactly the same as in their reference photo; clothes may differ. Show exactly these children and no other children. Realistic candid smartphone photo taken by the kindergarten teacher, natural soft light, true-to-life colors, slight phone-camera grain. Fictional AI-generated children for a kindergarten app demo (not real people). Everyone fully clothed in everyday casual clothes. No text, no watermark, no logos."
+  },
+  {
+   "file": "sun/scenes/sun-small_group-102.jpg",
+   "kind": "small_group",
+   "children": [
+    {
+     "key": "H5-07",
+     "child_id": "00000000-0000-4000-8000-000000005507",
+     "name": "시우"
+    },
+    {
+     "key": "H5-02",
+     "child_id": "00000000-0000-4000-8000-000000005502",
+     "name": "서아"
+    }
+   ],
+   "faces": 2,
+   "model": "seedream-5.5 (Higgsfield)",
+   "face_check": [
+    0.825,
+    0.749
+   ],
+   "prompt": "2 5-year-old Korean children sitting on a bench at the kindergarten playground, every face visible. reference photo 1 is 시우; reference photo 2 is 서아. Keep every child's face and hairstyle exactly the same as in their reference photo; clothes may differ. Show exactly these children and no other children. Realistic candid smartphone photo taken by the kindergarten teacher, natural soft light, true-to-life colors, slight phone-camera grain. Fictional AI-generated children for a kindergarten app demo (not real people). Everyone fully clothed in everyday casual clothes. No text, no watermark, no logos."
+  },
+  {
+   "file": "sun/scenes/sun-small_group-103.jpg",
+   "kind": "small_group",
+   "children": [
+    {
+     "key": "H5-01",
+     "child_id": "00000000-0000-4000-8000-000000005501",
+     "name": "도윤"
+    },
+    {
+     "key": "H5-18",
+     "child_id": "00000000-0000-4000-8000-000000005518",
+     "name": "다인"
+    }
+   ],
+   "faces": 2,
+   "model": "seedream-5.5 (Higgsfield)",
+   "face_check": [
+    0.877,
+    0.772
+   ],
+   "prompt": "2 5-year-old Korean children singing with small instruments during music time in the sunny classroom with warm yellow walls of a Korean kindergarten, every face visible. reference photo 1 is 도윤; reference photo 2 is 다인. Keep every child's face and hairstyle exactly the same as in their reference photo; clothes may differ. Show exactly these children and no other children. Realistic candid smartphone photo taken by the kindergarten teacher, natural soft light, true-to-life colors, slight phone-camera grain. Fictional AI-generated children for a kindergarten app demo (not real people). Everyone fully clothed in everyday casual clothes. No text, no watermark, no logos."
+  },
+  {
+   "file": "sun/scenes/sun-small_group-105.jpg",
+   "kind": "small_group",
+   "children": [
+    {
+     "key": "H5-08",
+     "child_id": "00000000-0000-4000-8000-000000005508",
+     "name": "리아"
+    },
+    {
+     "key": "H5-03",
+     "child_id": "00000000-0000-4000-8000-000000005503",
+     "name": "준호"
+    },
+    {
+     "key": "H5-10",
+     "child_id": "00000000-0000-4000-8000-000000005510",
+     "name": "예린"
+    }
+   ],
+   "faces": 3,
+   "model": "seedream-5.5 (Higgsfield)",
+   "face_check": [
+    0.591,
+    0.819,
+    0.56
+   ],
+   "prompt": "3 5-year-old Korean children playing a number card game at a table in the sunny classroom with warm yellow walls of a Korean kindergarten, every face visible. reference photo 1 is 리아; reference photo 2 is 준호; reference photo 3 is 예린. Keep every child's face and hairstyle exactly the same as in their reference photo; clothes may differ. Show exactly these children and no other children. Realistic candid smartphone photo taken by the kindergarten teacher, natural soft light, true-to-life colors, slight phone-camera grain. Fictional AI-generated children for a kindergarten app demo (not real people). Everyone fully clothed in everyday casual clothes. No text, no watermark, no logos."
+  },
+  {
+   "file": "sun/scenes/sun-small_group-106.jpg",
+   "kind": "small_group",
+   "children": [
+    {
+     "key": "H5-14",
+     "child_id": "00000000-0000-4000-8000-000000005514",
+     "name": "수아"
+    },
+    {
+     "key": "H5-06",
+     "child_id": "00000000-0000-4000-8000-000000005506",
+     "name": "유나"
+    },
+    {
+     "key": "H5-02",
+     "child_id": "00000000-0000-4000-8000-000000005502",
+     "name": "서아"
+    }
+   ],
+   "faces": 3,
+   "model": "seedream-5.5 (Higgsfield)",
+   "face_check": [
+    0.723,
+    0.732,
+    0.809
+   ],
+   "prompt": "3 5-year-old Korean children dancing in the kindergarten hall, every face visible. reference photo 1 is 수아; reference photo 2 is 유나; reference photo 3 is 서아. Keep every child's face and hairstyle exactly the same as in their reference photo; clothes may differ. Show exactly these children and no other children. Realistic candid smartphone photo taken by the kindergarten teacher, natural soft light, true-to-life colors, slight phone-camera grain. Fictional AI-generated children for a kindergarten app demo (not real people). Everyone fully clothed in everyday casual clothes. No text, no watermark, no logos."
+  },
+  {
+   "file": "sun/scenes/sun-small_group-107.jpg",
+   "kind": "small_group",
+   "children": [
+    {
+     "key": "H5-15",
+     "child_id": "00000000-0000-4000-8000-000000005515",
+     "name": "은호"
+    },
+    {
+     "key": "H5-02",
+     "child_id": "00000000-0000-4000-8000-000000005502",
+     "name": "서아"
+    },
+    {
+     "key": "H5-04",
+     "child_id": "00000000-0000-4000-8000-000000005504",
+     "name": "하린"
+    }
+   ],
+   "faces": 3,
+   "model": "seedream-5.5 (Higgsfield)",
+   "face_check": [
+    0.637,
+    0.722,
+    0.557
+   ],
+   "prompt": "3 5-year-old Korean children reading a picture book together on cushions in the sunny classroom with warm yellow walls of a Korean kindergarten, every face visible. reference photo 1 is 은호; reference photo 2 is 서아; reference photo 3 is 하린. Keep every child's face and hairstyle exactly the same as in their reference photo; clothes may differ. Show exactly these children and no other children. Realistic candid smartphone photo taken by the kindergarten teacher, natural soft light, true-to-life colors, slight phone-camera grain. Fictional AI-generated children for a kindergarten app demo (not real people). Everyone fully clothed in everyday casual clothes. No text, no watermark, no logos."
+  },
+  {
+   "file": "sun/scenes/sun-small_group-108.jpg",
+   "kind": "small_group",
+   "children": [
+    {
+     "key": "H5-13",
+     "child_id": "00000000-0000-4000-8000-000000005513",
+     "name": "태오"
+    },
+    {
+     "key": "H5-07",
+     "child_id": "00000000-0000-4000-8000-000000005507",
+     "name": "시우"
+    },
+    {
+     "key": "H5-09",
+     "child_id": "00000000-0000-4000-8000-000000005509",
+     "name": "건우"
+    }
+   ],
+   "faces": 3,
+   "model": "seedream-5.5 (Higgsfield)",
+   "face_check": [
+    0.479,
+    0.665,
+    0.455
+   ],
+   "prompt": "3 5-year-old Korean children playing a board game on the floor in the sunny classroom with warm yellow walls of a Korean kindergarten, every face visible. reference photo 1 is 태오; reference photo 2 is 시우; reference photo 3 is 건우. Keep every child's face and hairstyle exactly the same as in their reference photo; clothes may differ. Show exactly these children and no other children. Realistic candid smartphone photo taken by the kindergarten teacher, natural soft light, true-to-life colors, slight phone-camera grain. Fictional AI-generated children for a kindergarten app demo (not real people). Everyone fully clothed in everyday casual clothes. No text, no watermark, no logos."
+  },
+  {
+   "file": "sun/scenes/sun-small_group-109.jpg",
+   "kind": "small_group",
+   "children": [
+    {
+     "key": "H5-16",
+     "child_id": "00000000-0000-4000-8000-000000005516",
+     "name": "채원"
+    },
+    {
+     "key": "H5-19",
+     "child_id": "00000000-0000-4000-8000-000000005519",
+     "name": "준서"
+    },
+    {
+     "key": "H5-06",
+     "child_id": "00000000-0000-4000-8000-000000005506",
+     "name": "유나"
+    }
+   ],
+   "faces": 3,
+   "model": "seedream-5.5 (Higgsfield)",
+   "face_check": [
+    0.669,
+    0.827,
+    0.8
+   ],
+   "prompt": "3 5-year-old Korean children dancing in the kindergarten hall, every face visible. reference photo 1 is 채원; reference photo 2 is 준서; reference photo 3 is 유나. Keep every child's face and hairstyle exactly the same as in their reference photo; clothes may differ. Show exactly these children and no other children. Realistic candid smartphone photo taken by the kindergarten teacher, natural soft light, true-to-life colors, slight phone-camera grain. Fictional AI-generated children for a kindergarten app demo (not real people). Everyone fully clothed in everyday casual clothes. No text, no watermark, no logos."
+  },
+  {
+   "file": "sun/scenes/sun-small_group-110.jpg",
+   "kind": "small_group",
+   "children": [
+    {
+     "key": "H5-07",
+     "child_id": "00000000-0000-4000-8000-000000005507",
+     "name": "시우"
+    },
+    {
+     "key": "H5-02",
+     "child_id": "00000000-0000-4000-8000-000000005502",
+     "name": "서아"
+    },
+    {
+     "key": "H5-06",
+     "child_id": "00000000-0000-4000-8000-000000005506",
+     "name": "유나"
+    }
+   ],
+   "faces": 3,
+   "model": "seedream-5.5 (Higgsfield)",
+   "face_check": [
+    0.549,
+    0.719,
+    0.527
+   ],
+   "prompt": "3 5-year-old Korean children playing a board game on the floor in the sunny classroom with warm yellow walls of a Korean kindergarten, every face visible. reference photo 1 is 시우; reference photo 2 is 서아; reference photo 3 is 유나. Keep every child's face and hairstyle exactly the same as in their reference photo; clothes may differ. Show exactly these children and no other children. Realistic candid smartphone photo taken by the kindergarten teacher, natural soft light, true-to-life colors, slight phone-camera grain. Fictional AI-generated children for a kindergarten app demo (not real people). Everyone fully clothed in everyday casual clothes. No text, no watermark, no logos."
+  },
+  {
+   "file": "sun/scenes/sun-small_group-111.jpg",
+   "kind": "small_group",
+   "children": [
+    {
+     "key": "H5-11",
+     "child_id": "00000000-0000-4000-8000-000000005511",
+     "name": "현우"
+    },
+    {
+     "key": "H5-17",
+     "child_id": "00000000-0000-4000-8000-000000005517",
+     "name": "로운"
+    },
+    {
+     "key": "H5-09",
+     "child_id": "00000000-0000-4000-8000-000000005509",
+     "name": "건우"
+    }
+   ],
+   "faces": 3,
+   "model": "seedream-5.5 (Higgsfield)",
+   "face_check": [
+    0.518,
+    0.762,
+    0.551
+   ],
+   "prompt": "3 5-year-old Korean children planting seedlings together in the kindergarten vegetable garden, every face visible. reference photo 1 is 현우; reference photo 2 is 로운; reference photo 3 is 건우. Keep every child's face and hairstyle exactly the same as in their reference photo; clothes may differ. Show exactly these children and no other children. Realistic candid smartphone photo taken by the kindergarten teacher, natural soft light, true-to-life colors, slight phone-camera grain. Fictional AI-generated children for a kindergarten app demo (not real people). Everyone fully clothed in everyday casual clothes. No text, no watermark, no logos."
+  },
+  {
+   "file": "sun/scenes/sun-small_group-112.jpg",
+   "kind": "small_group",
+   "children": [
+    {
+     "key": "SEED-BADA",
+     "child_id": "00000000-0000-4000-8000-000000000502",
+     "name": "바다"
+    },
+    {
+     "key": "H5-15",
+     "child_id": "00000000-0000-4000-8000-000000005515",
+     "name": "은호"
+    },
+    {
+     "key": "H5-06",
+     "child_id": "00000000-0000-4000-8000-000000005506",
+     "name": "유나"
+    }
+   ],
+   "faces": 3,
+   "model": "seedream-5.5 (Higgsfield)",
+   "face_check": [
+    0.598,
+    0.805,
+    0.658
+   ],
+   "prompt": "3 5-year-old Korean children playing a number card game at a table in the sunny classroom with warm yellow walls of a Korean kindergarten, every face visible. reference photo 1 is 바다; reference photo 2 is 은호; reference photo 3 is 유나. Keep every child's face and hairstyle exactly the same as in their reference photo; clothes may differ. Show exactly these children and no other children. Realistic candid smartphone photo taken by the kindergarten teacher, natural soft light, true-to-life colors, slight phone-camera grain. Fictional AI-generated children for a kindergarten app demo (not real people). Everyone fully clothed in everyday casual clothes. No text, no watermark, no logos."
+  },
+  {
+   "file": "sun/scenes/sun-small_group-113.jpg",
+   "kind": "small_group",
+   "children": [
+    {
+     "key": "H5-16",
+     "child_id": "00000000-0000-4000-8000-000000005516",
+     "name": "채원"
+    },
+    {
+     "key": "H5-14",
+     "child_id": "00000000-0000-4000-8000-000000005514",
+     "name": "수아"
+    },
+    {
+     "key": "H5-17",
+     "child_id": "00000000-0000-4000-8000-000000005517",
+     "name": "로운"
+    }
+   ],
+   "faces": 3,
+   "model": "seedream-5.5 (Higgsfield)",
+   "face_check": [
+    0.635,
+    0.734,
+    0.702
+   ],
+   "prompt": "3 5-year-old Korean children mixing colored water in clear cups for a science experiment in the sunny classroom with warm yellow walls of a Korean kindergarten, every face visible. reference photo 1 is 채원; reference photo 2 is 수아; reference photo 3 is 로운. Keep every child's face and hairstyle exactly the same as in their reference photo; clothes may differ. Show exactly these children and no other children. Realistic candid smartphone photo taken by the kindergarten teacher, natural soft light, true-to-life colors, slight phone-camera grain. Fictional AI-generated children for a kindergarten app demo (not real people). Everyone fully clothed in everyday casual clothes. No text, no watermark, no logos."
+  },
+  {
+   "file": "sun/scenes/sun-small_group-114.jpg",
+   "kind": "small_group",
+   "children": [
+    {
+     "key": "H5-12",
+     "child_id": "00000000-0000-4000-8000-000000005512",
+     "name": "지유"
+    },
+    {
+     "key": "H5-13",
+     "child_id": "00000000-0000-4000-8000-000000005513",
+     "name": "태오"
+    },
+    {
+     "key": "H5-09",
+     "child_id": "00000000-0000-4000-8000-000000005509",
+     "name": "건우"
+    }
+   ],
+   "faces": 3,
+   "model": "seedream-5.5 (Higgsfield)",
+   "face_check": [
+    0.661,
+    0.777,
+    0.555
+   ],
+   "prompt": "3 5-year-old Korean children building a tall block tower together in the sunny classroom with warm yellow walls of a Korean kindergarten, every face visible. reference photo 1 is 지유; reference photo 2 is 태오; reference photo 3 is 건우. Keep every child's face and hairstyle exactly the same as in their reference photo; clothes may differ. Show exactly these children and no other children. Realistic candid smartphone photo taken by the kindergarten teacher, natural soft light, true-to-life colors, slight phone-camera grain. Fictional AI-generated children for a kindergarten app demo (not real people). Everyone fully clothed in everyday casual clothes. No text, no watermark, no logos."
+  },
+  {
+   "file": "sun/scenes/sun-small_group-115.jpg",
+   "kind": "small_group",
+   "children": [
+    {
+     "key": "H5-18",
+     "child_id": "00000000-0000-4000-8000-000000005518",
+     "name": "다인"
+    },
+    {
+     "key": "H5-01",
+     "child_id": "00000000-0000-4000-8000-000000005501",
+     "name": "도윤"
+    },
+    {
+     "key": "H5-15",
+     "child_id": "00000000-0000-4000-8000-000000005515",
+     "name": "은호"
+    }
+   ],
+   "faces": 3,
+   "model": "seedream-5.5 (Higgsfield)",
+   "face_check": [
+    0.665,
+    0.847,
+    0.584
+   ],
+   "prompt": "3 5-year-old Korean children planting seedlings together in the kindergarten vegetable garden, every face visible. reference photo 1 is 다인; reference photo 2 is 도윤; reference photo 3 is 은호. Keep every child's face and hairstyle exactly the same as in their reference photo; clothes may differ. Show exactly these children and no other children. Realistic candid smartphone photo taken by the kindergarten teacher, natural soft light, true-to-life colors, slight phone-camera grain. Fictional AI-generated children for a kindergarten app demo (not real people). Everyone fully clothed in everyday casual clothes. No text, no watermark, no logos."
+  },
+  {
+   "file": "sun/scenes/sun-solo-000.jpg",
+   "kind": "solo",
+   "children": [
+    {
+     "key": "H5-01",
+     "child_id": "00000000-0000-4000-8000-000000005501",
+     "name": "도윤"
+    }
+   ],
+   "faces": 1,
+   "model": "seedream-5.5 (Higgsfield)",
+   "face_check": [
+    0.592
+   ],
+   "prompt": "One 5-year-old Korean child tying shoelaces by the cubbies in the sunny classroom with warm yellow walls of a Korean kindergarten, photographed from 1-2 meters at child eye level, face visible. reference photo 1 is 도윤. Keep every child's face and hairstyle exactly the same as in their reference photo; clothes may differ. Show exactly these children and no other children. Realistic candid smartphone photo taken by the kindergarten teacher, natural soft light, true-to-life colors, slight phone-camera grain. Fictional AI-generated children for a kindergarten app demo (not real people). Everyone fully clothed in everyday casual clothes. No text, no watermark, no logos."
+  },
+  {
+   "file": "sun/scenes/sun-solo-001.jpg",
+   "kind": "solo",
+   "children": [
+    {
+     "key": "H5-01",
+     "child_id": "00000000-0000-4000-8000-000000005501",
+     "name": "도윤"
+    }
+   ],
+   "faces": 1,
+   "model": "seedream-5.5 (Higgsfield)",
+   "face_check": [
+    0.867
+   ],
+   "prompt": "One 5-year-old Korean child playing a xylophone during music time in the sunny classroom with warm yellow walls of a Korean kindergarten, photographed from 1-2 meters at child eye level, face visible. reference photo 1 is 도윤. Keep every child's face and hairstyle exactly the same as in their reference photo; clothes may differ. Show exactly these children and no other children. Realistic candid smartphone photo taken by the kindergarten teacher, natural soft light, true-to-life colors, slight phone-camera grain. Fictional AI-generated children for a kindergarten app demo (not real people). Everyone fully clothed in everyday casual clothes. No text, no watermark, no logos."
+  },
+  {
+   "file": "sun/scenes/sun-solo-002.jpg",
+   "kind": "solo",
+   "children": [
+    {
+     "key": "H5-01",
+     "child_id": "00000000-0000-4000-8000-000000005501",
+     "name": "도윤"
+    }
+   ],
+   "faces": 1,
+   "model": "seedream-5.5 (Higgsfield)",
+   "face_check": [
+    0.85
+   ],
+   "prompt": "One 5-year-old Korean child doing a jigsaw puzzle on the floor in the sunny classroom with warm yellow walls of a Korean kindergarten, photographed from 1-2 meters at child eye level, face visible. reference photo 1 is 도윤. Keep every child's face and hairstyle exactly the same as in their reference photo; clothes may differ. Show exactly these children and no other children. Realistic candid smartphone photo taken by the kindergarten teacher, natural soft light, true-to-life colors, slight phone-camera grain. Fictional AI-generated children for a kindergarten app demo (not real people). Everyone fully clothed in everyday casual clothes. No text, no watermark, no logos."
+  },
+  {
+   "file": "sun/scenes/sun-solo-003.jpg",
+   "kind": "solo",
+   "children": [
+    {
+     "key": "H5-01",
+     "child_id": "00000000-0000-4000-8000-000000005501",
+     "name": "도윤"
+    }
+   ],
+   "faces": 1,
+   "model": "seedream-5.5 (Higgsfield)",
+   "face_check": [
+    0.878
+   ],
+   "prompt": "One 5-year-old Korean child jumping rope in the kindergarten yard, photographed from 1-2 meters at child eye level, face visible. reference photo 1 is 도윤. Keep every child's face and hairstyle exactly the same as in their reference photo; clothes may differ. Show exactly these children and no other children. Realistic candid smartphone photo taken by the kindergarten teacher, natural soft light, true-to-life colors, slight phone-camera grain. Fictional AI-generated children for a kindergarten app demo (not real people). Everyone fully clothed in everyday casual clothes. No text, no watermark, no logos."
+  },
+  {
+   "file": "sun/scenes/sun-solo-004.jpg",
+   "kind": "solo",
+   "children": [
+    {
+     "key": "H5-02",
+     "child_id": "00000000-0000-4000-8000-000000005502",
+     "name": "서아"
+    }
+   ],
+   "faces": 1,
+   "model": "seedream-5.5 (Higgsfield)",
+   "face_check": [
+    0.83
+   ],
+   "prompt": "One 5-year-old Korean child folding origami paper in the sunny classroom with warm yellow walls of a Korean kindergarten, photographed from 1-2 meters at child eye level, face visible. reference photo 1 is 서아. Keep every child's face and hairstyle exactly the same as in their reference photo; clothes may differ. Show exactly these children and no other children. Realistic candid smartphone photo taken by the kindergarten teacher, natural soft light, true-to-life colors, slight phone-camera grain. Fictional AI-generated children for a kindergarten app demo (not real people). Everyone fully clothed in everyday casual clothes. No text, no watermark, no logos."
+  },
+  {
+   "file": "sun/scenes/sun-solo-005.jpg",
+   "kind": "solo",
+   "children": [
+    {
+     "key": "H5-02",
+     "child_id": "00000000-0000-4000-8000-000000005502",
+     "name": "서아"
+    }
+   ],
+   "faces": 1,
+   "model": "seedream-5.5 (Higgsfield)",
+   "face_check": [
+    0.745
+   ],
+   "prompt": "One 5-year-old Korean child counting colorful counters into cups at a math table in the sunny classroom with warm yellow walls of a Korean kindergarten, photographed from 1-2 meters at child eye level, face visible. reference photo 1 is 서아. Keep every child's face and hairstyle exactly the same as in their reference photo; clothes may differ. Show exactly these children and no other children. Realistic candid smartphone photo taken by the kindergarten teacher, natural soft light, true-to-life colors, slight phone-camera grain. Fictional AI-generated children for a kindergarten app demo (not real people). Everyone fully clothed in everyday casual clothes. No text, no watermark, no logos."
+  },
+  {
+   "file": "sun/scenes/sun-solo-006.jpg",
+   "kind": "solo",
+   "children": [
+    {
+     "key": "H5-02",
+     "child_id": "00000000-0000-4000-8000-000000005502",
+     "name": "서아"
+    }
+   ],
+   "faces": 1,
+   "model": "seedream-5.5 (Higgsfield)",
+   "face_check": [
+    0.809
+   ],
+   "prompt": "One 5-year-old Korean child tying shoelaces by the cubbies in the sunny classroom with warm yellow walls of a Korean kindergarten, photographed from 1-2 meters at child eye level, face visible. reference photo 1 is 서아. Keep every child's face and hairstyle exactly the same as in their reference photo; clothes may differ. Show exactly these children and no other children. Realistic candid smartphone photo taken by the kindergarten teacher, natural soft light, true-to-life colors, slight phone-camera grain. Fictional AI-generated children for a kindergarten app demo (not real people). Everyone fully clothed in everyday casual clothes. No text, no watermark, no logos."
+  },
+  {
+   "file": "sun/scenes/sun-solo-007.jpg",
+   "kind": "solo",
+   "children": [
+    {
+     "key": "H5-02",
+     "child_id": "00000000-0000-4000-8000-000000005502",
+     "name": "서아"
+    }
+   ],
+   "faces": 1,
+   "model": "seedream-5.5 (Higgsfield)",
+   "face_check": [
+    0.831
+   ],
+   "prompt": "One 5-year-old Korean child building a house with plastic building bricks in the sunny classroom with warm yellow walls of a Korean kindergarten, photographed from 1-2 meters at child eye level, face visible. reference photo 1 is 서아. Keep every child's face and hairstyle exactly the same as in their reference photo; clothes may differ. Show exactly these children and no other children. Realistic candid smartphone photo taken by the kindergarten teacher, natural soft light, true-to-life colors, slight phone-camera grain. Fictional AI-generated children for a kindergarten app demo (not real people). Everyone fully clothed in everyday casual clothes. No text, no watermark, no logos."
+  },
+  {
+   "file": "sun/scenes/sun-solo-008.jpg",
+   "kind": "solo",
+   "children": [
+    {
+     "key": "H5-03",
+     "child_id": "00000000-0000-4000-8000-000000005503",
+     "name": "준호"
+    }
+   ],
+   "faces": 1,
+   "model": "seedream-5.5 (Higgsfield)",
+   "face_check": [
+    0.787
+   ],
+   "prompt": "One 5-year-old Korean child counting colorful counters into cups at a math table in the sunny classroom with warm yellow walls of a Korean kindergarten, photographed from 1-2 meters at child eye level, face visible. reference photo 1 is 준호. Keep every child's face and hairstyle exactly the same as in their reference photo; clothes may differ. Show exactly these children and no other children. Realistic candid smartphone photo taken by the kindergarten teacher, natural soft light, true-to-life colors, slight phone-camera grain. Fictional AI-generated children for a kindergarten app demo (not real people). Everyone fully clothed in everyday casual clothes. No text, no watermark, no logos."
+  },
+  {
+   "file": "sun/scenes/sun-solo-009.jpg",
+   "kind": "solo",
+   "children": [
+    {
+     "key": "H5-03",
+     "child_id": "00000000-0000-4000-8000-000000005503",
+     "name": "준호"
+    }
+   ],
+   "faces": 1,
+   "model": "seedream-5.5 (Higgsfield)",
+   "face_check": [
+    0.757
+   ],
+   "prompt": "One 5-year-old Korean child brushing teeth at a low sink after lunch in a Korean kindergarten washroom, photographed from 1-2 meters at child eye level, face visible. reference photo 1 is 준호. Keep every child's face and hairstyle exactly the same as in their reference photo; clothes may differ. Show exactly these children and no other children. Realistic candid smartphone photo taken by the kindergarten teacher, natural soft light, true-to-life colors, slight phone-camera grain. Fictional AI-generated children for a kindergarten app demo (not real people). Everyone fully clothed in everyday casual clothes. No text, no watermark, no logos."
+  },
+  {
+   "file": "sun/scenes/sun-solo-010.jpg",
+   "kind": "solo",
+   "children": [
+    {
+     "key": "H5-03",
+     "child_id": "00000000-0000-4000-8000-000000005503",
+     "name": "준호"
+    }
+   ],
+   "faces": 1,
+   "model": "seedream-5.5 (Higgsfield)",
+   "face_check": [
+    0.84
+   ],
+   "prompt": "One 5-year-old Korean child stretching during morning exercise in the kindergarten hall, photographed from 1-2 meters at child eye level, face visible. reference photo 1 is 준호. Keep every child's face and hairstyle exactly the same as in their reference photo; clothes may differ. Show exactly these children and no other children. Realistic candid smartphone photo taken by the kindergarten teacher, natural soft light, true-to-life colors, slight phone-camera grain. Fictional AI-generated children for a kindergarten app demo (not real people). Everyone fully clothed in everyday casual clothes. No text, no watermark, no logos."
+  },
+  {
+   "file": "sun/scenes/sun-solo-011.jpg",
+   "kind": "solo",
+   "children": [
+    {
+     "key": "H5-03",
+     "child_id": "00000000-0000-4000-8000-000000005503",
+     "name": "준호"
+    }
+   ],
+   "faces": 1,
+   "model": "seedream-5.5 (Higgsfield)",
+   "face_check": [
+    0.688
+   ],
+   "prompt": "One 5-year-old Korean child eating lunch with chopsticks from a tray of rice, soup and side dishes in the sunny classroom with warm yellow walls of a Korean kindergarten, photographed from 1-2 meters at child eye level, face visible. reference photo 1 is 준호. Keep every child's face and hairstyle exactly the same as in their reference photo; clothes may differ. Show exactly these children and no other children. Realistic candid smartphone photo taken by the kindergarten teacher, natural soft light, true-to-life colors, slight phone-camera grain. Fictional AI-generated children for a kindergarten app demo (not real people). Everyone fully clothed in everyday casual clothes. No text, no watermark, no logos."
+  },
+  {
+   "file": "sun/scenes/sun-solo-012.jpg",
+   "kind": "solo",
+   "children": [
+    {
+     "key": "H5-04",
+     "child_id": "00000000-0000-4000-8000-000000005504",
+     "name": "하린"
+    }
+   ],
+   "faces": 1,
+   "model": "seedream-5.5 (Higgsfield)",
+   "face_check": [
+    0.72
+   ],
+   "prompt": "One 5-year-old Korean child folding origami paper in the sunny classroom with warm yellow walls of a Korean kindergarten, photographed from 1-2 meters at child eye level, face visible. reference photo 1 is 하린. Keep every child's face and hairstyle exactly the same as in their reference photo; clothes may differ. Show exactly these children and no other children. Realistic candid smartphone photo taken by the kindergarten teacher, natural soft light, true-to-life colors, slight phone-camera grain. Fictional AI-generated children for a kindergarten app demo (not real people). Everyone fully clothed in everyday casual clothes. No text, no watermark, no logos."
+  },
+  {
+   "file": "sun/scenes/sun-solo-013.jpg",
+   "kind": "solo",
+   "children": [
+    {
+     "key": "H5-04",
+     "child_id": "00000000-0000-4000-8000-000000005504",
+     "name": "하린"
+    }
+   ],
+   "faces": 1,
+   "model": "seedream-5.5 (Higgsfield)",
+   "face_check": [
+    0.689
+   ],
+   "prompt": "One 5-year-old Korean child shaping animals out of play clay in the sunny classroom with warm yellow walls of a Korean kindergarten, photographed from 1-2 meters at child eye level, face visible. reference photo 1 is 하린. Keep every child's face and hairstyle exactly the same as in their reference photo; clothes may differ. Show exactly these children and no other children. Realistic candid smartphone photo taken by the kindergarten teacher, natural soft light, true-to-life colors, slight phone-camera grain. Fictional AI-generated children for a kindergarten app demo (not real people). Everyone fully clothed in everyday casual clothes. No text, no watermark, no logos."
+  },
+  {
+   "file": "sun/scenes/sun-solo-014.jpg",
+   "kind": "solo",
+   "children": [
+    {
+     "key": "H5-04",
+     "child_id": "00000000-0000-4000-8000-000000005504",
+     "name": "하린"
+    }
+   ],
+   "faces": 1,
+   "model": "seedream-5.5 (Higgsfield)",
+   "face_check": [
+    0.752
+   ],
+   "prompt": "One 5-year-old Korean child building a house with plastic building bricks in the sunny classroom with warm yellow walls of a Korean kindergarten, photographed from 1-2 meters at child eye level, face visible. reference photo 1 is 하린. Keep every child's face and hairstyle exactly the same as in their reference photo; clothes may differ. Show exactly these children and no other children. Realistic candid smartphone photo taken by the kindergarten teacher, natural soft light, true-to-life colors, slight phone-camera grain. Fictional AI-generated children for a kindergarten app demo (not real people). Everyone fully clothed in everyday casual clothes. No text, no watermark, no logos."
+  },
+  {
+   "file": "sun/scenes/sun-solo-015.jpg",
+   "kind": "solo",
+   "children": [
+    {
+     "key": "H5-04",
+     "child_id": "00000000-0000-4000-8000-000000005504",
+     "name": "하린"
+    }
+   ],
+   "faces": 1,
+   "model": "seedream-5.5 (Higgsfield)",
+   "face_check": [
+    0.908
+   ],
+   "prompt": "One 5-year-old Korean child holding up a crayon drawing of their family in the sunny classroom with warm yellow walls of a Korean kindergarten, photographed from 1-2 meters at child eye level, face visible. reference photo 1 is 하린. Keep every child's face and hairstyle exactly the same as in their reference photo; clothes may differ. Show exactly these children and no other children. Realistic candid smartphone photo taken by the kindergarten teacher, natural soft light, true-to-life colors, slight phone-camera grain. Fictional AI-generated children for a kindergarten app demo (not real people). Everyone fully clothed in everyday casual clothes. No text, no watermark, no logos."
+  },
+  {
+   "file": "sun/scenes/sun-solo-016.jpg",
+   "kind": "solo",
+   "children": [
+    {
+     "key": "H5-05",
+     "child_id": "00000000-0000-4000-8000-000000005505",
+     "name": "지훈"
+    }
+   ],
+   "faces": 1,
+   "model": "seedream-5.5 (Higgsfield)",
+   "face_check": [
+    0.607
+   ],
+   "prompt": "One 5-year-old Korean child digging in the sandbox with a small shovel at the kindergarten playground, photographed from 1-2 meters at child eye level, face visible. reference photo 1 is 지훈. Keep every child's face and hairstyle exactly the same as in their reference photo; clothes may differ. Show exactly these children and no other children. Realistic candid smartphone photo taken by the kindergarten teacher, natural soft light, true-to-life colors, slight phone-camera grain. Fictional AI-generated children for a kindergarten app demo (not real people). Everyone fully clothed in everyday casual clothes. No text, no watermark, no logos."
+  },
+  {
+   "file": "sun/scenes/sun-solo-017.jpg",
+   "kind": "solo",
+   "children": [
+    {
+     "key": "H5-05",
+     "child_id": "00000000-0000-4000-8000-000000005505",
+     "name": "지훈"
+    }
+   ],
+   "faces": 1,
+   "model": "seedream-5.5 (Higgsfield)",
+   "face_check": [
+    0.865
+   ],
+   "prompt": "One 5-year-old Korean child jumping rope in the kindergarten yard, photographed from 1-2 meters at child eye level, face visible. reference photo 1 is 지훈. Keep every child's face and hairstyle exactly the same as in their reference photo; clothes may differ. Show exactly these children and no other children. Realistic candid smartphone photo taken by the kindergarten teacher, natural soft light, true-to-life colors, slight phone-camera grain. Fictional AI-generated children for a kindergarten app demo (not real people). Everyone fully clothed in everyday casual clothes. No text, no watermark, no logos."
+  },
+  {
+   "file": "sun/scenes/sun-solo-018.jpg",
+   "kind": "solo",
+   "children": [
+    {
+     "key": "H5-05",
+     "child_id": "00000000-0000-4000-8000-000000005505",
+     "name": "지훈"
+    }
+   ],
+   "faces": 1,
+   "model": "seedream-5.5 (Higgsfield)",
+   "face_check": [
+    0.843
+   ],
+   "prompt": "One 5-year-old Korean child feeding fish in a classroom fish tank in the sunny classroom with warm yellow walls of a Korean kindergarten, photographed from 1-2 meters at child eye level, face visible. reference photo 1 is 지훈. Keep every child's face and hairstyle exactly the same as in their reference photo; clothes may differ. Show exactly these children and no other children. Realistic candid smartphone photo taken by the kindergarten teacher, natural soft light, true-to-life colors, slight phone-camera grain. Fictional AI-generated children for a kindergarten app demo (not real people). Everyone fully clothed in everyday casual clothes. No text, no watermark, no logos."
+  },
+  {
+   "file": "sun/scenes/sun-solo-019.jpg",
+   "kind": "solo",
+   "children": [
+    {
+     "key": "H5-05",
+     "child_id": "00000000-0000-4000-8000-000000005505",
+     "name": "지훈"
+    }
+   ],
+   "faces": 1,
+   "model": "seedream-5.5 (Higgsfield)",
+   "face_check": [
+    0.79
+   ],
+   "prompt": "One 5-year-old Korean child shaping animals out of play clay in the sunny classroom with warm yellow walls of a Korean kindergarten, photographed from 1-2 meters at child eye level, face visible. reference photo 1 is 지훈. Keep every child's face and hairstyle exactly the same as in their reference photo; clothes may differ. Show exactly these children and no other children. Realistic candid smartphone photo taken by the kindergarten teacher, natural soft light, true-to-life colors, slight phone-camera grain. Fictional AI-generated children for a kindergarten app demo (not real people). Everyone fully clothed in everyday casual clothes. No text, no watermark, no logos."
+  },
+  {
+   "file": "sun/scenes/sun-solo-020.jpg",
+   "kind": "solo",
+   "children": [
+    {
+     "key": "H5-06",
+     "child_id": "00000000-0000-4000-8000-000000005506",
+     "name": "유나"
+    }
+   ],
+   "faces": 1,
+   "model": "seedream-5.5 (Higgsfield)",
+   "face_check": [
+    0.833
+   ],
+   "prompt": "One 5-year-old Korean child building a house with plastic building bricks in the sunny classroom with warm yellow walls of a Korean kindergarten, photographed from 1-2 meters at child eye level, face visible. reference photo 1 is 유나. Keep every child's face and hairstyle exactly the same as in their reference photo; clothes may differ. Show exactly these children and no other children. Realistic candid smartphone photo taken by the kindergarten teacher, natural soft light, true-to-life colors, slight phone-camera grain. Fictional AI-generated children for a kindergarten app demo (not real people). Everyone fully clothed in everyday casual clothes. No text, no watermark, no logos."
+  },
+  {
+   "file": "sun/scenes/sun-solo-021.jpg",
+   "kind": "solo",
+   "children": [
+    {
+     "key": "H5-06",
+     "child_id": "00000000-0000-4000-8000-000000005506",
+     "name": "유나"
+    }
+   ],
+   "faces": 1,
+   "model": "seedream-5.5 (Higgsfield)",
+   "face_check": [
+    0.894
+   ],
+   "prompt": "One 5-year-old Korean child holding up a crayon drawing of their family in the sunny classroom with warm yellow walls of a Korean kindergarten, photographed from 1-2 meters at child eye level, face visible. reference photo 1 is 유나. Keep every child's face and hairstyle exactly the same as in their reference photo; clothes may differ. Show exactly these children and no other children. Realistic candid smartphone photo taken by the kindergarten teacher, natural soft light, true-to-life colors, slight phone-camera grain. Fictional AI-generated children for a kindergarten app demo (not real people). Everyone fully clothed in everyday casual clothes. No text, no watermark, no logos."
+  },
+  {
+   "file": "sun/scenes/sun-solo-022.jpg",
+   "kind": "solo",
+   "children": [
+    {
+     "key": "H5-06",
+     "child_id": "00000000-0000-4000-8000-000000005506",
+     "name": "유나"
+    }
+   ],
+   "faces": 1,
+   "model": "seedream-5.5 (Higgsfield)",
+   "face_check": [
+    0.829
+   ],
+   "prompt": "One 5-year-old Korean child watering lettuce in the kindergarten vegetable garden, photographed from 1-2 meters at child eye level, face visible. reference photo 1 is 유나. Keep every child's face and hairstyle exactly the same as in their reference photo; clothes may differ. Show exactly these children and no other children. Realistic candid smartphone photo taken by the kindergarten teacher, natural soft light, true-to-life colors, slight phone-camera grain. Fictional AI-generated children for a kindergarten app demo (not real people). Everyone fully clothed in everyday casual clothes. No text, no watermark, no logos."
+  },
+  {
+   "file": "sun/scenes/sun-solo-023.jpg",
+   "kind": "solo",
+   "children": [
+    {
+     "key": "H5-06",
+     "child_id": "00000000-0000-4000-8000-000000005506",
+     "name": "유나"
+    }
+   ],
+   "faces": 1,
+   "model": "seedream-5.5 (Higgsfield)",
+   "face_check": [
+    0.786
+   ],
+   "prompt": "One 5-year-old Korean child planting a seed in a small pot in the sunny classroom with warm yellow walls of a Korean kindergarten, photographed from 1-2 meters at child eye level, face visible. reference photo 1 is 유나. Keep every child's face and hairstyle exactly the same as in their reference photo; clothes may differ. Show exactly these children and no other children. Realistic candid smartphone photo taken by the kindergarten teacher, natural soft light, true-to-life colors, slight phone-camera grain. Fictional AI-generated children for a kindergarten app demo (not real people). Everyone fully clothed in everyday casual clothes. No text, no watermark, no logos."
+  },
+  {
+   "file": "sun/scenes/sun-solo-024.jpg",
+   "kind": "solo",
+   "children": [
+    {
+     "key": "H5-07",
+     "child_id": "00000000-0000-4000-8000-000000005507",
+     "name": "시우"
+    }
+   ],
+   "faces": 1,
+   "model": "seedream-5.5 (Higgsfield)",
+   "face_check": [
+    0.637
+   ],
+   "prompt": "One 5-year-old Korean child looking at a leaf through a magnifying glass in the sunny classroom with warm yellow walls of a Korean kindergarten, photographed from 1-2 meters at child eye level, face visible. reference photo 1 is 시우. Keep every child's face and hairstyle exactly the same as in their reference photo; clothes may differ. Show exactly these children and no other children. Realistic candid smartphone photo taken by the kindergarten teacher, natural soft light, true-to-life colors, slight phone-camera grain. Fictional AI-generated children for a kindergarten app demo (not real people). Everyone fully clothed in everyday casual clothes. No text, no watermark, no logos."
+  },
+  {
+   "file": "sun/scenes/sun-solo-025.jpg",
+   "kind": "solo",
+   "children": [
+    {
+     "key": "H5-07",
+     "child_id": "00000000-0000-4000-8000-000000005507",
+     "name": "시우"
+    }
+   ],
+   "faces": 1,
+   "model": "seedream-5.5 (Higgsfield)",
+   "face_check": [
+    0.754
+   ],
+   "prompt": "One 5-year-old Korean child counting colorful counters into cups at a math table in the sunny classroom with warm yellow walls of a Korean kindergarten, photographed from 1-2 meters at child eye level, face visible. reference photo 1 is 시우. Keep every child's face and hairstyle exactly the same as in their reference photo; clothes may differ. Show exactly these children and no other children. Realistic candid smartphone photo taken by the kindergarten teacher, natural soft light, true-to-life colors, slight phone-camera grain. Fictional AI-generated children for a kindergarten app demo (not real people). Everyone fully clothed in everyday casual clothes. No text, no watermark, no logos."
+  },
+  {
+   "file": "sun/scenes/sun-solo-026.jpg",
+   "kind": "solo",
+   "children": [
+    {
+     "key": "H5-07",
+     "child_id": "00000000-0000-4000-8000-000000005507",
+     "name": "시우"
+    }
+   ],
+   "faces": 1,
+   "model": "seedream-5.5 (Higgsfield)",
+   "face_check": [
+    0.58
+   ],
+   "prompt": "One 5-year-old Korean child feeding fish in a classroom fish tank in the sunny classroom with warm yellow walls of a Korean kindergarten, photographed from 1-2 meters at child eye level, face visible. reference photo 1 is 시우. Keep every child's face and hairstyle exactly the same as in their reference photo; clothes may differ. Show exactly these children and no other children. Realistic candid smartphone photo taken by the kindergarten teacher, natural soft light, true-to-life colors, slight phone-camera grain. Fictional AI-generated children for a kindergarten app demo (not real people). Everyone fully clothed in everyday casual clothes. No text, no watermark, no logos."
+  },
+  {
+   "file": "sun/scenes/sun-solo-027.jpg",
+   "kind": "solo",
+   "children": [
+    {
+     "key": "H5-07",
+     "child_id": "00000000-0000-4000-8000-000000005507",
+     "name": "시우"
+    }
+   ],
+   "faces": 1,
+   "model": "seedream-5.5 (Higgsfield)",
+   "face_check": [
+    0.896
+   ],
+   "prompt": "One 5-year-old Korean child holding up a crayon drawing of their family in the sunny classroom with warm yellow walls of a Korean kindergarten, photographed from 1-2 meters at child eye level, face visible. reference photo 1 is 시우. Keep every child's face and hairstyle exactly the same as in their reference photo; clothes may differ. Show exactly these children and no other children. Realistic candid smartphone photo taken by the kindergarten teacher, natural soft light, true-to-life colors, slight phone-camera grain. Fictional AI-generated children for a kindergarten app demo (not real people). Everyone fully clothed in everyday casual clothes. No text, no watermark, no logos."
+  },
+  {
+   "file": "sun/scenes/sun-solo-028.jpg",
+   "kind": "solo",
+   "children": [
+    {
+     "key": "H5-08",
+     "child_id": "00000000-0000-4000-8000-000000005508",
+     "name": "리아"
+    }
+   ],
+   "faces": 1,
+   "model": "seedream-5.5 (Higgsfield)",
+   "face_check": [
+    0.773
+   ],
+   "prompt": "One 5-year-old Korean child brushing teeth at a low sink after lunch in a Korean kindergarten washroom, photographed from 1-2 meters at child eye level, face visible. reference photo 1 is 리아. Keep every child's face and hairstyle exactly the same as in their reference photo; clothes may differ. Show exactly these children and no other children. Realistic candid smartphone photo taken by the kindergarten teacher, natural soft light, true-to-life colors, slight phone-camera grain. Fictional AI-generated children for a kindergarten app demo (not real people). Everyone fully clothed in everyday casual clothes. No text, no watermark, no logos."
+  },
+  {
+   "file": "sun/scenes/sun-solo-029.jpg",
+   "kind": "solo",
+   "children": [
+    {
+     "key": "H5-08",
+     "child_id": "00000000-0000-4000-8000-000000005508",
+     "name": "리아"
+    }
+   ],
+   "faces": 1,
+   "model": "seedream-5.5 (Higgsfield)",
+   "face_check": [
+    0.718
+   ],
+   "prompt": "One 5-year-old Korean child playing a xylophone during music time in the sunny classroom with warm yellow walls of a Korean kindergarten, photographed from 1-2 meters at child eye level, face visible. reference photo 1 is 리아. Keep every child's face and hairstyle exactly the same as in their reference photo; clothes may differ. Show exactly these children and no other children. Realistic candid smartphone photo taken by the kindergarten teacher, natural soft light, true-to-life colors, slight phone-camera grain. Fictional AI-generated children for a kindergarten app demo (not real people). Everyone fully clothed in everyday casual clothes. No text, no watermark, no logos."
+  },
+  {
+   "file": "sun/scenes/sun-solo-030.jpg",
+   "kind": "solo",
+   "children": [
+    {
+     "key": "H5-08",
+     "child_id": "00000000-0000-4000-8000-000000005508",
+     "name": "리아"
+    }
+   ],
+   "faces": 1,
+   "model": "seedream-5.5 (Higgsfield)",
+   "face_check": [
+    0.664
+   ],
+   "prompt": "One 5-year-old Korean child looking at a leaf through a magnifying glass in the sunny classroom with warm yellow walls of a Korean kindergarten, photographed from 1-2 meters at child eye level, face visible. reference photo 1 is 리아. Keep every child's face and hairstyle exactly the same as in their reference photo; clothes may differ. Show exactly these children and no other children. Realistic candid smartphone photo taken by the kindergarten teacher, natural soft light, true-to-life colors, slight phone-camera grain. Fictional AI-generated children for a kindergarten app demo (not real people). Everyone fully clothed in everyday casual clothes. No text, no watermark, no logos."
+  },
+  {
+   "file": "sun/scenes/sun-solo-031.jpg",
+   "kind": "solo",
+   "children": [
+    {
+     "key": "H5-08",
+     "child_id": "00000000-0000-4000-8000-000000005508",
+     "name": "리아"
+    }
+   ],
+   "faces": 1,
+   "model": "seedream-5.5 (Higgsfield)",
+   "face_check": [
+    0.725
+   ],
+   "prompt": "One 5-year-old Korean child digging in the sandbox with a small shovel at the kindergarten playground, photographed from 1-2 meters at child eye level, face visible. reference photo 1 is 리아. Keep every child's face and hairstyle exactly the same as in their reference photo; clothes may differ. Show exactly these children and no other children. Realistic candid smartphone photo taken by the kindergarten teacher, natural soft light, true-to-life colors, slight phone-camera grain. Fictional AI-generated children for a kindergarten app demo (not real people). Everyone fully clothed in everyday casual clothes. No text, no watermark, no logos."
+  },
+  {
+   "file": "sun/scenes/sun-solo-032.jpg",
+   "kind": "solo",
+   "children": [
+    {
+     "key": "H5-09",
+     "child_id": "00000000-0000-4000-8000-000000005509",
+     "name": "건우"
+    }
+   ],
+   "faces": 1,
+   "model": "seedream-5.5 (Higgsfield)",
+   "face_check": [
+    0.557
+   ],
+   "prompt": "One 5-year-old Korean child sorting picture cards on a rug in the sunny classroom with warm yellow walls of a Korean kindergarten, photographed from 1-2 meters at child eye level, face visible. reference photo 1 is 건우. Keep every child's face and hairstyle exactly the same as in their reference photo; clothes may differ. Show exactly these children and no other children. Realistic candid smartphone photo taken by the kindergarten teacher, natural soft light, true-to-life colors, slight phone-camera grain. Fictional AI-generated children for a kindergarten app demo (not real people). Everyone fully clothed in everyday casual clothes. No text, no watermark, no logos."
+  },
+  {
+   "file": "sun/scenes/sun-solo-033.jpg",
+   "kind": "solo",
+   "children": [
+    {
+     "key": "H5-09",
+     "child_id": "00000000-0000-4000-8000-000000005509",
+     "name": "건우"
+    }
+   ],
+   "faces": 1,
+   "model": "seedream-5.5 (Higgsfield)",
+   "face_check": [
+    0.731
+   ],
+   "prompt": "One 5-year-old Korean child eating lunch with chopsticks from a tray of rice, soup and side dishes in the sunny classroom with warm yellow walls of a Korean kindergarten, photographed from 1-2 meters at child eye level, face visible. reference photo 1 is 건우. Keep every child's face and hairstyle exactly the same as in their reference photo; clothes may differ. Show exactly these children and no other children. Realistic candid smartphone photo taken by the kindergarten teacher, natural soft light, true-to-life colors, slight phone-camera grain. Fictional AI-generated children for a kindergarten app demo (not real people). Everyone fully clothed in everyday casual clothes. No text, no watermark, no logos."
+  },
+  {
+   "file": "sun/scenes/sun-solo-034.jpg",
+   "kind": "solo",
+   "children": [
+    {
+     "key": "H5-09",
+     "child_id": "00000000-0000-4000-8000-000000005509",
+     "name": "건우"
+    }
+   ],
+   "faces": 1,
+   "model": "seedream-5.5 (Higgsfield)",
+   "face_check": [
+    0.717
+   ],
+   "prompt": "One 5-year-old Korean child feeding fish in a classroom fish tank in the sunny classroom with warm yellow walls of a Korean kindergarten, photographed from 1-2 meters at child eye level, face visible. reference photo 1 is 건우. Keep every child's face and hairstyle exactly the same as in their reference photo; clothes may differ. Show exactly these children and no other children. Realistic candid smartphone photo taken by the kindergarten teacher, natural soft light, true-to-life colors, slight phone-camera grain. Fictional AI-generated children for a kindergarten app demo (not real people). Everyone fully clothed in everyday casual clothes. No text, no watermark, no logos."
+  },
+  {
+   "file": "sun/scenes/sun-solo-035.jpg",
+   "kind": "solo",
+   "children": [
+    {
+     "key": "H5-09",
+     "child_id": "00000000-0000-4000-8000-000000005509",
+     "name": "건우"
+    }
+   ],
+   "faces": 1,
+   "model": "seedream-5.5 (Higgsfield)",
+   "face_check": [
+    0.746
+   ],
+   "prompt": "One 5-year-old Korean child counting colorful counters into cups at a math table in the sunny classroom with warm yellow walls of a Korean kindergarten, photographed from 1-2 meters at child eye level, face visible. reference photo 1 is 건우. Keep every child's face and hairstyle exactly the same as in their reference photo; clothes may differ. Show exactly these children and no other children. Realistic candid smartphone photo taken by the kindergarten teacher, natural soft light, true-to-life colors, slight phone-camera grain. Fictional AI-generated children for a kindergarten app demo (not real people). Everyone fully clothed in everyday casual clothes. No text, no watermark, no logos."
+  },
+  {
+   "file": "sun/scenes/sun-solo-036.jpg",
+   "kind": "solo",
+   "children": [
+    {
+     "key": "H5-10",
+     "child_id": "00000000-0000-4000-8000-000000005510",
+     "name": "예린"
+    }
+   ],
+   "faces": 1,
+   "model": "seedream-5.5 (Higgsfield)",
+   "face_check": [
+    0.875
+   ],
+   "prompt": "One 5-year-old Korean child painting with watercolors at an easel in the sunny classroom with warm yellow walls of a Korean kindergarten, photographed from 1-2 meters at child eye level, face visible. reference photo 1 is 예린. Keep every child's face and hairstyle exactly the same as in their reference photo; clothes may differ. Show exactly these children and no other children. Realistic candid smartphone photo taken by the kindergarten teacher, natural soft light, true-to-life colors, slight phone-camera grain. Fictional AI-generated children for a kindergarten app demo (not real people). Everyone fully clothed in everyday casual clothes. No text, no watermark, no logos."
+  },
+  {
+   "file": "sun/scenes/sun-solo-037.jpg",
+   "kind": "solo",
+   "children": [
+    {
+     "key": "H5-10",
+     "child_id": "00000000-0000-4000-8000-000000005510",
+     "name": "예린"
+    }
+   ],
+   "faces": 1,
+   "model": "seedream-5.5 (Higgsfield)",
+   "face_check": [
+    0.861
+   ],
+   "prompt": "One 5-year-old Korean child folding origami paper in the sunny classroom with warm yellow walls of a Korean kindergarten, photographed from 1-2 meters at child eye level, face visible. reference photo 1 is 예린. Keep every child's face and hairstyle exactly the same as in their reference photo; clothes may differ. Show exactly these children and no other children. Realistic candid smartphone photo taken by the kindergarten teacher, natural soft light, true-to-life colors, slight phone-camera grain. Fictional AI-generated children for a kindergarten app demo (not real people). Everyone fully clothed in everyday casual clothes. No text, no watermark, no logos."
+  },
+  {
+   "file": "sun/scenes/sun-solo-038.jpg",
+   "kind": "solo",
+   "children": [
+    {
+     "key": "H5-10",
+     "child_id": "00000000-0000-4000-8000-000000005510",
+     "name": "예린"
+    }
+   ],
+   "faces": 1,
+   "model": "seedream-5.5 (Higgsfield)",
+   "face_check": [
+    0.855
+   ],
+   "prompt": "One 5-year-old Korean child jumping rope in the kindergarten yard, photographed from 1-2 meters at child eye level, face visible. reference photo 1 is 예린. Keep every child's face and hairstyle exactly the same as in their reference photo; clothes may differ. Show exactly these children and no other children. Realistic candid smartphone photo taken by the kindergarten teacher, natural soft light, true-to-life colors, slight phone-camera grain. Fictional AI-generated children for a kindergarten app demo (not real people). Everyone fully clothed in everyday casual clothes. No text, no watermark, no logos."
+  },
+  {
+   "file": "sun/scenes/sun-solo-039.jpg",
+   "kind": "solo",
+   "children": [
+    {
+     "key": "H5-10",
+     "child_id": "00000000-0000-4000-8000-000000005510",
+     "name": "예린"
+    }
+   ],
+   "faces": 1,
+   "model": "seedream-5.5 (Higgsfield)",
+   "face_check": [
+    0.695
+   ],
+   "prompt": "One 5-year-old Korean child doing a jigsaw puzzle on the floor in the sunny classroom with warm yellow walls of a Korean kindergarten, photographed from 1-2 meters at child eye level, face visible. reference photo 1 is 예린. Keep every child's face and hairstyle exactly the same as in their reference photo; clothes may differ. Show exactly these children and no other children. Realistic candid smartphone photo taken by the kindergarten teacher, natural soft light, true-to-life colors, slight phone-camera grain. Fictional AI-generated children for a kindergarten app demo (not real people). Everyone fully clothed in everyday casual clothes. No text, no watermark, no logos."
+  },
+  {
+   "file": "sun/scenes/sun-solo-040.jpg",
+   "kind": "solo",
+   "children": [
+    {
+     "key": "H5-11",
+     "child_id": "00000000-0000-4000-8000-000000005511",
+     "name": "현우"
+    }
+   ],
+   "faces": 1,
+   "model": "seedream-5.5 (Higgsfield)",
+   "face_check": [
+    0.596
+   ],
+   "prompt": "One 5-year-old Korean child feeding fish in a classroom fish tank in the sunny classroom with warm yellow walls of a Korean kindergarten, photographed from 1-2 meters at child eye level, face visible. reference photo 1 is 현우. Keep every child's face and hairstyle exactly the same as in their reference photo; clothes may differ. Show exactly these children and no other children. Realistic candid smartphone photo taken by the kindergarten teacher, natural soft light, true-to-life colors, slight phone-camera grain. Fictional AI-generated children for a kindergarten app demo (not real people). Everyone fully clothed in everyday casual clothes. No text, no watermark, no logos."
+  },
+  {
+   "file": "sun/scenes/sun-solo-041.jpg",
+   "kind": "solo",
+   "children": [
+    {
+     "key": "H5-11",
+     "child_id": "00000000-0000-4000-8000-000000005511",
+     "name": "현우"
+    }
+   ],
+   "faces": 1,
+   "model": "seedream-5.5 (Higgsfield)",
+   "face_check": [
+    0.548
+   ],
+   "prompt": "One 5-year-old Korean child writing their name with a thick pencil at a small table in the sunny classroom with warm yellow walls of a Korean kindergarten, photographed from 1-2 meters at child eye level, face visible. reference photo 1 is 현우. Keep every child's face and hairstyle exactly the same as in their reference photo; clothes may differ. Show exactly these children and no other children. Realistic candid smartphone photo taken by the kindergarten teacher, natural soft light, true-to-life colors, slight phone-camera grain. Fictional AI-generated children for a kindergarten app demo (not real people). Everyone fully clothed in everyday casual clothes. No text, no watermark, no logos."
+  },
+  {
+   "file": "sun/scenes/sun-solo-042.jpg",
+   "kind": "solo",
+   "children": [
+    {
+     "key": "H5-11",
+     "child_id": "00000000-0000-4000-8000-000000005511",
+     "name": "현우"
+    }
+   ],
+   "faces": 1,
+   "model": "seedream-5.5 (Higgsfield)",
+   "face_check": [
+    0.892
+   ],
+   "prompt": "One 5-year-old Korean child watering lettuce in the kindergarten vegetable garden, photographed from 1-2 meters at child eye level, face visible. reference photo 1 is 현우. Keep every child's face and hairstyle exactly the same as in their reference photo; clothes may differ. Show exactly these children and no other children. Realistic candid smartphone photo taken by the kindergarten teacher, natural soft light, true-to-life colors, slight phone-camera grain. Fictional AI-generated children for a kindergarten app demo (not real people). Everyone fully clothed in everyday casual clothes. No text, no watermark, no logos."
+  },
+  {
+   "file": "sun/scenes/sun-solo-043.jpg",
+   "kind": "solo",
+   "children": [
+    {
+     "key": "H5-11",
+     "child_id": "00000000-0000-4000-8000-000000005511",
+     "name": "현우"
+    }
+   ],
+   "faces": 1,
+   "model": "seedream-5.5 (Higgsfield)",
+   "face_check": [
+    0.568
+   ],
+   "prompt": "One 5-year-old Korean child tying shoelaces by the cubbies in the sunny classroom with warm yellow walls of a Korean kindergarten, photographed from 1-2 meters at child eye level, face visible. reference photo 1 is 현우. Keep every child's face and hairstyle exactly the same as in their reference photo; clothes may differ. Show exactly these children and no other children. Realistic candid smartphone photo taken by the kindergarten teacher, natural soft light, true-to-life colors, slight phone-camera grain. Fictional AI-generated children for a kindergarten app demo (not real people). Everyone fully clothed in everyday casual clothes. No text, no watermark, no logos."
+  },
+  {
+   "file": "sun/scenes/sun-solo-044.jpg",
+   "kind": "solo",
+   "children": [
+    {
+     "key": "H5-12",
+     "child_id": "00000000-0000-4000-8000-000000005512",
+     "name": "지유"
+    }
+   ],
+   "faces": 1,
+   "model": "seedream-5.5 (Higgsfield)",
+   "face_check": [
+    0.6
+   ],
+   "prompt": "One 5-year-old Korean child planting a seed in a small pot in the sunny classroom with warm yellow walls of a Korean kindergarten, photographed from 1-2 meters at child eye level, face visible. reference photo 1 is 지유. Keep every child's face and hairstyle exactly the same as in their reference photo; clothes may differ. Show exactly these children and no other children. Realistic candid smartphone photo taken by the kindergarten teacher, natural soft light, true-to-life colors, slight phone-camera grain. Fictional AI-generated children for a kindergarten app demo (not real people). Everyone fully clothed in everyday casual clothes. No text, no watermark, no logos."
+  },
+  {
+   "file": "sun/scenes/sun-solo-045.jpg",
+   "kind": "solo",
+   "children": [
+    {
+     "key": "H5-12",
+     "child_id": "00000000-0000-4000-8000-000000005512",
+     "name": "지유"
+    }
+   ],
+   "faces": 1,
+   "model": "seedream-5.5 (Higgsfield)",
+   "face_check": [
+    0.655
+   ],
+   "prompt": "One 5-year-old Korean child sorting picture cards on a rug in the sunny classroom with warm yellow walls of a Korean kindergarten, photographed from 1-2 meters at child eye level, face visible. reference photo 1 is 지유. Keep every child's face and hairstyle exactly the same as in their reference photo; clothes may differ. Show exactly these children and no other children. Realistic candid smartphone photo taken by the kindergarten teacher, natural soft light, true-to-life colors, slight phone-camera grain. Fictional AI-generated children for a kindergarten app demo (not real people). Everyone fully clothed in everyday casual clothes. No text, no watermark, no logos."
+  },
+  {
+   "file": "sun/scenes/sun-solo-046.jpg",
+   "kind": "solo",
+   "children": [
+    {
+     "key": "H5-12",
+     "child_id": "00000000-0000-4000-8000-000000005512",
+     "name": "지유"
+    }
+   ],
+   "faces": 1,
+   "model": "seedream-5.5 (Higgsfield)",
+   "face_check": [
+    0.813
+   ],
+   "prompt": "One 5-year-old Korean child writing their name with a thick pencil at a small table in the sunny classroom with warm yellow walls of a Korean kindergarten, photographed from 1-2 meters at child eye level, face visible. reference photo 1 is 지유. Keep every child's face and hairstyle exactly the same as in their reference photo; clothes may differ. Show exactly these children and no other children. Realistic candid smartphone photo taken by the kindergarten teacher, natural soft light, true-to-life colors, slight phone-camera grain. Fictional AI-generated children for a kindergarten app demo (not real people). Everyone fully clothed in everyday casual clothes. No text, no watermark, no logos."
+  },
+  {
+   "file": "sun/scenes/sun-solo-047.jpg",
+   "kind": "solo",
+   "children": [
+    {
+     "key": "H5-12",
+     "child_id": "00000000-0000-4000-8000-000000005512",
+     "name": "지유"
+    }
+   ],
+   "faces": 1,
+   "model": "seedream-5.5 (Higgsfield)",
+   "face_check": [
+    0.785
+   ],
+   "prompt": "One 5-year-old Korean child digging in the sandbox with a small shovel at the kindergarten playground, photographed from 1-2 meters at child eye level, face visible. reference photo 1 is 지유. Keep every child's face and hairstyle exactly the same as in their reference photo; clothes may differ. Show exactly these children and no other children. Realistic candid smartphone photo taken by the kindergarten teacher, natural soft light, true-to-life colors, slight phone-camera grain. Fictional AI-generated children for a kindergarten app demo (not real people). Everyone fully clothed in everyday casual clothes. No text, no watermark, no logos."
+  },
+  {
+   "file": "sun/scenes/sun-solo-048.jpg",
+   "kind": "solo",
+   "children": [
+    {
+     "key": "H5-13",
+     "child_id": "00000000-0000-4000-8000-000000005513",
+     "name": "태오"
+    }
+   ],
+   "faces": 1,
+   "model": "seedream-5.5 (Higgsfield)",
+   "face_check": [
+    0.724
+   ],
+   "prompt": "One 5-year-old Korean child counting colorful counters into cups at a math table in the sunny classroom with warm yellow walls of a Korean kindergarten, photographed from 1-2 meters at child eye level, face visible. reference photo 1 is 태오. Keep every child's face and hairstyle exactly the same as in their reference photo; clothes may differ. Show exactly these children and no other children. Realistic candid smartphone photo taken by the kindergarten teacher, natural soft light, true-to-life colors, slight phone-camera grain. Fictional AI-generated children for a kindergarten app demo (not real people). Everyone fully clothed in everyday casual clothes. No text, no watermark, no logos."
+  },
+  {
+   "file": "sun/scenes/sun-solo-049.jpg",
+   "kind": "solo",
+   "children": [
+    {
+     "key": "H5-13",
+     "child_id": "00000000-0000-4000-8000-000000005513",
+     "name": "태오"
+    }
+   ],
+   "faces": 1,
+   "model": "seedream-5.5 (Higgsfield)",
+   "face_check": [
+    0.52
+   ],
+   "prompt": "One 5-year-old Korean child looking at a leaf through a magnifying glass in the sunny classroom with warm yellow walls of a Korean kindergarten, photographed from 1-2 meters at child eye level, face visible. reference photo 1 is 태오. Keep every child's face and hairstyle exactly the same as in their reference photo; clothes may differ. Show exactly these children and no other children. Realistic candid smartphone photo taken by the kindergarten teacher, natural soft light, true-to-life colors, slight phone-camera grain. Fictional AI-generated children for a kindergarten app demo (not real people). Everyone fully clothed in everyday casual clothes. No text, no watermark, no logos."
+  },
+  {
+   "file": "sun/scenes/sun-solo-050.jpg",
+   "kind": "solo",
+   "children": [
+    {
+     "key": "H5-13",
+     "child_id": "00000000-0000-4000-8000-000000005513",
+     "name": "태오"
+    }
+   ],
+   "faces": 1,
+   "model": "seedream-5.5 (Higgsfield)",
+   "face_check": [
+    0.818
+   ],
+   "prompt": "One 5-year-old Korean child coming down the slide at the kindergarten playground, photographed from 1-2 meters at child eye level, face visible. reference photo 1 is 태오. Keep every child's face and hairstyle exactly the same as in their reference photo; clothes may differ. Show exactly these children and no other children. Realistic candid smartphone photo taken by the kindergarten teacher, natural soft light, true-to-life colors, slight phone-camera grain. Fictional AI-generated children for a kindergarten app demo (not real people). Everyone fully clothed in everyday casual clothes. No text, no watermark, no logos."
+  },
+  {
+   "file": "sun/scenes/sun-solo-051.jpg",
+   "kind": "solo",
+   "children": [
+    {
+     "key": "H5-13",
+     "child_id": "00000000-0000-4000-8000-000000005513",
+     "name": "태오"
+    }
+   ],
+   "faces": 1,
+   "model": "seedream-5.5 (Higgsfield)",
+   "face_check": [
+    0.847
+   ],
+   "prompt": "One 5-year-old Korean child watering lettuce in the kindergarten vegetable garden, photographed from 1-2 meters at child eye level, face visible. reference photo 1 is 태오. Keep every child's face and hairstyle exactly the same as in their reference photo; clothes may differ. Show exactly these children and no other children. Realistic candid smartphone photo taken by the kindergarten teacher, natural soft light, true-to-life colors, slight phone-camera grain. Fictional AI-generated children for a kindergarten app demo (not real people). Everyone fully clothed in everyday casual clothes. No text, no watermark, no logos."
+  },
+  {
+   "file": "sun/scenes/sun-solo-052.jpg",
+   "kind": "solo",
+   "children": [
+    {
+     "key": "H5-14",
+     "child_id": "00000000-0000-4000-8000-000000005514",
+     "name": "수아"
+    }
+   ],
+   "faces": 1,
+   "model": "seedream-5.5 (Higgsfield)",
+   "face_check": [
+    0.866
+   ],
+   "prompt": "One 5-year-old Korean child eating lunch with chopsticks from a tray of rice, soup and side dishes in the sunny classroom with warm yellow walls of a Korean kindergarten, photographed from 1-2 meters at child eye level, face visible. reference photo 1 is 수아. Keep every child's face and hairstyle exactly the same as in their reference photo; clothes may differ. Show exactly these children and no other children. Realistic candid smartphone photo taken by the kindergarten teacher, natural soft light, true-to-life colors, slight phone-camera grain. Fictional AI-generated children for a kindergarten app demo (not real people). Everyone fully clothed in everyday casual clothes. No text, no watermark, no logos."
+  },
+  {
+   "file": "sun/scenes/sun-solo-053.jpg",
+   "kind": "solo",
+   "children": [
+    {
+     "key": "H5-14",
+     "child_id": "00000000-0000-4000-8000-000000005514",
+     "name": "수아"
+    }
+   ],
+   "faces": 1,
+   "model": "seedream-5.5 (Higgsfield)",
+   "face_check": [
+    0.747
+   ],
+   "prompt": "One 5-year-old Korean child stretching during morning exercise in the kindergarten hall, photographed from 1-2 meters at child eye level, face visible. reference photo 1 is 수아. Keep every child's face and hairstyle exactly the same as in their reference photo; clothes may differ. Show exactly these children and no other children. Realistic candid smartphone photo taken by the kindergarten teacher, natural soft light, true-to-life colors, slight phone-camera grain. Fictional AI-generated children for a kindergarten app demo (not real people). Everyone fully clothed in everyday casual clothes. No text, no watermark, no logos."
+  },
+  {
+   "file": "sun/scenes/sun-solo-054.jpg",
+   "kind": "solo",
+   "children": [
+    {
+     "key": "H5-14",
+     "child_id": "00000000-0000-4000-8000-000000005514",
+     "name": "수아"
+    }
+   ],
+   "faces": 1,
+   "model": "seedream-5.5 (Higgsfield)",
+   "face_check": [
+    0.619
+   ],
+   "prompt": "One 5-year-old Korean child coming down the slide at the kindergarten playground, photographed from 1-2 meters at child eye level, face visible. reference photo 1 is 수아. Keep every child's face and hairstyle exactly the same as in their reference photo; clothes may differ. Show exactly these children and no other children. Realistic candid smartphone photo taken by the kindergarten teacher, natural soft light, true-to-life colors, slight phone-camera grain. Fictional AI-generated children for a kindergarten app demo (not real people). Everyone fully clothed in everyday casual clothes. No text, no watermark, no logos."
+  },
+  {
+   "file": "sun/scenes/sun-solo-055.jpg",
+   "kind": "solo",
+   "children": [
+    {
+     "key": "H5-14",
+     "child_id": "00000000-0000-4000-8000-000000005514",
+     "name": "수아"
+    }
+   ],
+   "faces": 1,
+   "model": "seedream-5.5 (Higgsfield)",
+   "face_check": [
+    0.694
+   ],
+   "prompt": "One 5-year-old Korean child shaping animals out of play clay in the sunny classroom with warm yellow walls of a Korean kindergarten, photographed from 1-2 meters at child eye level, face visible. reference photo 1 is 수아. Keep every child's face and hairstyle exactly the same as in their reference photo; clothes may differ. Show exactly these children and no other children. Realistic candid smartphone photo taken by the kindergarten teacher, natural soft light, true-to-life colors, slight phone-camera grain. Fictional AI-generated children for a kindergarten app demo (not real people). Everyone fully clothed in everyday casual clothes. No text, no watermark, no logos."
+  },
+  {
+   "file": "sun/scenes/sun-solo-056.jpg",
+   "kind": "solo",
+   "children": [
+    {
+     "key": "H5-15",
+     "child_id": "00000000-0000-4000-8000-000000005515",
+     "name": "은호"
+    }
+   ],
+   "faces": 1,
+   "model": "seedream-5.5 (Higgsfield)",
+   "face_check": [
+    0.662
+   ],
+   "prompt": "One 5-year-old Korean child feeding fish in a classroom fish tank in the sunny classroom with warm yellow walls of a Korean kindergarten, photographed from 1-2 meters at child eye level, face visible. reference photo 1 is 은호. Keep every child's face and hairstyle exactly the same as in their reference photo; clothes may differ. Show exactly these children and no other children. Realistic candid smartphone photo taken by the kindergarten teacher, natural soft light, true-to-life colors, slight phone-camera grain. Fictional AI-generated children for a kindergarten app demo (not real people). Everyone fully clothed in everyday casual clothes. No text, no watermark, no logos."
+  },
+  {
+   "file": "sun/scenes/sun-solo-057.jpg",
+   "kind": "solo",
+   "children": [
+    {
+     "key": "H5-15",
+     "child_id": "00000000-0000-4000-8000-000000005515",
+     "name": "은호"
+    }
+   ],
+   "faces": 1,
+   "model": "seedream-5.5 (Higgsfield)",
+   "face_check": [
+    0.64
+   ],
+   "prompt": "One 5-year-old Korean child painting with watercolors at an easel in the sunny classroom with warm yellow walls of a Korean kindergarten, photographed from 1-2 meters at child eye level, face visible. reference photo 1 is 은호. Keep every child's face and hairstyle exactly the same as in their reference photo; clothes may differ. Show exactly these children and no other children. Realistic candid smartphone photo taken by the kindergarten teacher, natural soft light, true-to-life colors, slight phone-camera grain. Fictional AI-generated children for a kindergarten app demo (not real people). Everyone fully clothed in everyday casual clothes. No text, no watermark, no logos."
+  },
+  {
+   "file": "sun/scenes/sun-solo-058.jpg",
+   "kind": "solo",
+   "children": [
+    {
+     "key": "H5-15",
+     "child_id": "00000000-0000-4000-8000-000000005515",
+     "name": "은호"
+    }
+   ],
+   "faces": 1,
+   "model": "seedream-5.5 (Higgsfield)",
+   "face_check": [
+    0.862
+   ],
+   "prompt": "One 5-year-old Korean child watering lettuce in the kindergarten vegetable garden, photographed from 1-2 meters at child eye level, face visible. reference photo 1 is 은호. Keep every child's face and hairstyle exactly the same as in their reference photo; clothes may differ. Show exactly these children and no other children. Realistic candid smartphone photo taken by the kindergarten teacher, natural soft light, true-to-life colors, slight phone-camera grain. Fictional AI-generated children for a kindergarten app demo (not real people). Everyone fully clothed in everyday casual clothes. No text, no watermark, no logos."
+  },
+  {
+   "file": "sun/scenes/sun-solo-059.jpg",
+   "kind": "solo",
+   "children": [
+    {
+     "key": "H5-15",
+     "child_id": "00000000-0000-4000-8000-000000005515",
+     "name": "은호"
+    }
+   ],
+   "faces": 1,
+   "model": "seedream-5.5 (Higgsfield)",
+   "face_check": [
+    0.599
+   ],
+   "prompt": "One 5-year-old Korean child looking at a leaf through a magnifying glass in the sunny classroom with warm yellow walls of a Korean kindergarten, photographed from 1-2 meters at child eye level, face visible. reference photo 1 is 은호. Keep every child's face and hairstyle exactly the same as in their reference photo; clothes may differ. Show exactly these children and no other children. Realistic candid smartphone photo taken by the kindergarten teacher, natural soft light, true-to-life colors, slight phone-camera grain. Fictional AI-generated children for a kindergarten app demo (not real people). Everyone fully clothed in everyday casual clothes. No text, no watermark, no logos."
+  },
+  {
+   "file": "sun/scenes/sun-solo-060.jpg",
+   "kind": "solo",
+   "children": [
+    {
+     "key": "H5-16",
+     "child_id": "00000000-0000-4000-8000-000000005516",
+     "name": "채원"
+    }
+   ],
+   "faces": 1,
+   "model": "seedream-5.5 (Higgsfield)",
+   "face_check": [
+    0.655
+   ],
+   "prompt": "One 5-year-old Korean child folding origami paper in the sunny classroom with warm yellow walls of a Korean kindergarten, photographed from 1-2 meters at child eye level, face visible. reference photo 1 is 채원. Keep every child's face and hairstyle exactly the same as in their reference photo; clothes may differ. Show exactly these children and no other children. Realistic candid smartphone photo taken by the kindergarten teacher, natural soft light, true-to-life colors, slight phone-camera grain. Fictional AI-generated children for a kindergarten app demo (not real people). Everyone fully clothed in everyday casual clothes. No text, no watermark, no logos."
+  },
+  {
+   "file": "sun/scenes/sun-solo-061.jpg",
+   "kind": "solo",
+   "children": [
+    {
+     "key": "H5-16",
+     "child_id": "00000000-0000-4000-8000-000000005516",
+     "name": "채원"
+    }
+   ],
+   "faces": 1,
+   "model": "seedream-5.5 (Higgsfield)",
+   "face_check": [
+    0.743
+   ],
+   "prompt": "One 5-year-old Korean child counting colorful counters into cups at a math table in the sunny classroom with warm yellow walls of a Korean kindergarten, photographed from 1-2 meters at child eye level, face visible. reference photo 1 is 채원. Keep every child's face and hairstyle exactly the same as in their reference photo; clothes may differ. Show exactly these children and no other children. Realistic candid smartphone photo taken by the kindergarten teacher, natural soft light, true-to-life colors, slight phone-camera grain. Fictional AI-generated children for a kindergarten app demo (not real people). Everyone fully clothed in everyday casual clothes. No text, no watermark, no logos."
+  },
+  {
+   "file": "sun/scenes/sun-solo-062.jpg",
+   "kind": "solo",
+   "children": [
+    {
+     "key": "H5-16",
+     "child_id": "00000000-0000-4000-8000-000000005516",
+     "name": "채원"
+    }
+   ],
+   "faces": 1,
+   "model": "seedream-5.5 (Higgsfield)",
+   "face_check": [
+    0.873
+   ],
+   "prompt": "One 5-year-old Korean child holding up a crayon drawing of their family in the sunny classroom with warm yellow walls of a Korean kindergarten, photographed from 1-2 meters at child eye level, face visible. reference photo 1 is 채원. Keep every child's face and hairstyle exactly the same as in their reference photo; clothes may differ. Show exactly these children and no other children. Realistic candid smartphone photo taken by the kindergarten teacher, natural soft light, true-to-life colors, slight phone-camera grain. Fictional AI-generated children for a kindergarten app demo (not real people). Everyone fully clothed in everyday casual clothes. No text, no watermark, no logos."
+  },
+  {
+   "file": "sun/scenes/sun-solo-063.jpg",
+   "kind": "solo",
+   "children": [
+    {
+     "key": "H5-16",
+     "child_id": "00000000-0000-4000-8000-000000005516",
+     "name": "채원"
+    }
+   ],
+   "faces": 1,
+   "model": "seedream-5.5 (Higgsfield)",
+   "face_check": [
+    0.769
+   ],
+   "prompt": "One 5-year-old Korean child building a house with plastic building bricks in the sunny classroom with warm yellow walls of a Korean kindergarten, photographed from 1-2 meters at child eye level, face visible. reference photo 1 is 채원. Keep every child's face and hairstyle exactly the same as in their reference photo; clothes may differ. Show exactly these children and no other children. Realistic candid smartphone photo taken by the kindergarten teacher, natural soft light, true-to-life colors, slight phone-camera grain. Fictional AI-generated children for a kindergarten app demo (not real people). Everyone fully clothed in everyday casual clothes. No text, no watermark, no logos."
+  },
+  {
+   "file": "sun/scenes/sun-solo-064.jpg",
+   "kind": "solo",
+   "children": [
+    {
+     "key": "H5-17",
+     "child_id": "00000000-0000-4000-8000-000000005517",
+     "name": "로운"
+    }
+   ],
+   "faces": 1,
+   "model": "seedream-5.5 (Higgsfield)",
+   "face_check": [
+    0.625
+   ],
+   "prompt": "One 5-year-old Korean child feeding fish in a classroom fish tank in the sunny classroom with warm yellow walls of a Korean kindergarten, photographed from 1-2 meters at child eye level, face visible. reference photo 1 is 로운. Keep every child's face and hairstyle exactly the same as in their reference photo; clothes may differ. Show exactly these children and no other children. Realistic candid smartphone photo taken by the kindergarten teacher, natural soft light, true-to-life colors, slight phone-camera grain. Fictional AI-generated children for a kindergarten app demo (not real people). Everyone fully clothed in everyday casual clothes. No text, no watermark, no logos."
+  },
+  {
+   "file": "sun/scenes/sun-solo-065.jpg",
+   "kind": "solo",
+   "children": [
+    {
+     "key": "H5-17",
+     "child_id": "00000000-0000-4000-8000-000000005517",
+     "name": "로운"
+    }
+   ],
+   "faces": 1,
+   "model": "seedream-5.5 (Higgsfield)",
+   "face_check": [
+    0.824
+   ],
+   "prompt": "One 5-year-old Korean child building a house with plastic building bricks in the sunny classroom with warm yellow walls of a Korean kindergarten, photographed from 1-2 meters at child eye level, face visible. reference photo 1 is 로운. Keep every child's face and hairstyle exactly the same as in their reference photo; clothes may differ. Show exactly these children and no other children. Realistic candid smartphone photo taken by the kindergarten teacher, natural soft light, true-to-life colors, slight phone-camera grain. Fictional AI-generated children for a kindergarten app demo (not real people). Everyone fully clothed in everyday casual clothes. No text, no watermark, no logos."
+  },
+  {
+   "file": "sun/scenes/sun-solo-066.jpg",
+   "kind": "solo",
+   "children": [
+    {
+     "key": "H5-17",
+     "child_id": "00000000-0000-4000-8000-000000005517",
+     "name": "로운"
+    }
+   ],
+   "faces": 1,
+   "model": "seedream-5.5 (Higgsfield)",
+   "face_check": [
+    0.896
+   ],
+   "prompt": "One 5-year-old Korean child holding up a crayon drawing of their family in the sunny classroom with warm yellow walls of a Korean kindergarten, photographed from 1-2 meters at child eye level, face visible. reference photo 1 is 로운. Keep every child's face and hairstyle exactly the same as in their reference photo; clothes may differ. Show exactly these children and no other children. Realistic candid smartphone photo taken by the kindergarten teacher, natural soft light, true-to-life colors, slight phone-camera grain. Fictional AI-generated children for a kindergarten app demo (not real people). Everyone fully clothed in everyday casual clothes. No text, no watermark, no logos."
+  },
+  {
+   "file": "sun/scenes/sun-solo-067.jpg",
+   "kind": "solo",
+   "children": [
+    {
+     "key": "H5-17",
+     "child_id": "00000000-0000-4000-8000-000000005517",
+     "name": "로운"
+    }
+   ],
+   "faces": 1,
+   "model": "seedream-5.5 (Higgsfield)",
+   "face_check": [
+    0.57
+   ],
+   "prompt": "One 5-year-old Korean child looking at a leaf through a magnifying glass in the sunny classroom with warm yellow walls of a Korean kindergarten, photographed from 1-2 meters at child eye level, face visible. reference photo 1 is 로운. Keep every child's face and hairstyle exactly the same as in their reference photo; clothes may differ. Show exactly these children and no other children. Realistic candid smartphone photo taken by the kindergarten teacher, natural soft light, true-to-life colors, slight phone-camera grain. Fictional AI-generated children for a kindergarten app demo (not real people). Everyone fully clothed in everyday casual clothes. No text, no watermark, no logos."
+  },
+  {
+   "file": "sun/scenes/sun-solo-068.jpg",
+   "kind": "solo",
+   "children": [
+    {
+     "key": "H5-18",
+     "child_id": "00000000-0000-4000-8000-000000005518",
+     "name": "다인"
+    }
+   ],
+   "faces": 1,
+   "model": "seedream-5.5 (Higgsfield)",
+   "face_check": [
+    0.711
+   ],
+   "prompt": "One 5-year-old Korean child feeding fish in a classroom fish tank in the sunny classroom with warm yellow walls of a Korean kindergarten, photographed from 1-2 meters at child eye level, face visible. reference photo 1 is 다인. Keep every child's face and hairstyle exactly the same as in their reference photo; clothes may differ. Show exactly these children and no other children. Realistic candid smartphone photo taken by the kindergarten teacher, natural soft light, true-to-life colors, slight phone-camera grain. Fictional AI-generated children for a kindergarten app demo (not real people). Everyone fully clothed in everyday casual clothes. No text, no watermark, no logos."
+  },
+  {
+   "file": "sun/scenes/sun-solo-069.jpg",
+   "kind": "solo",
+   "children": [
+    {
+     "key": "H5-18",
+     "child_id": "00000000-0000-4000-8000-000000005518",
+     "name": "다인"
+    }
+   ],
+   "faces": 1,
+   "model": "seedream-5.5 (Higgsfield)",
+   "face_check": [
+    0.886
+   ],
+   "prompt": "One 5-year-old Korean child eating lunch with chopsticks from a tray of rice, soup and side dishes in the sunny classroom with warm yellow walls of a Korean kindergarten, photographed from 1-2 meters at child eye level, face visible. reference photo 1 is 다인. Keep every child's face and hairstyle exactly the same as in their reference photo; clothes may differ. Show exactly these children and no other children. Realistic candid smartphone photo taken by the kindergarten teacher, natural soft light, true-to-life colors, slight phone-camera grain. Fictional AI-generated children for a kindergarten app demo (not real people). Everyone fully clothed in everyday casual clothes. No text, no watermark, no logos."
+  },
+  {
+   "file": "sun/scenes/sun-solo-070.jpg",
+   "kind": "solo",
+   "children": [
+    {
+     "key": "H5-18",
+     "child_id": "00000000-0000-4000-8000-000000005518",
+     "name": "다인"
+    }
+   ],
+   "faces": 1,
+   "model": "seedream-5.5 (Higgsfield)",
+   "face_check": [
+    0.889
+   ],
+   "prompt": "One 5-year-old Korean child digging in the sandbox with a small shovel at the kindergarten playground, photographed from 1-2 meters at child eye level, face visible. reference photo 1 is 다인. Keep every child's face and hairstyle exactly the same as in their reference photo; clothes may differ. Show exactly these children and no other children. Realistic candid smartphone photo taken by the kindergarten teacher, natural soft light, true-to-life colors, slight phone-camera grain. Fictional AI-generated children for a kindergarten app demo (not real people). Everyone fully clothed in everyday casual clothes. No text, no watermark, no logos."
+  },
+  {
+   "file": "sun/scenes/sun-solo-071.jpg",
+   "kind": "solo",
+   "children": [
+    {
+     "key": "H5-18",
+     "child_id": "00000000-0000-4000-8000-000000005518",
+     "name": "다인"
+    }
+   ],
+   "faces": 1,
+   "model": "seedream-5.5 (Higgsfield)",
+   "face_check": [
+    0.731
+   ],
+   "prompt": "One 5-year-old Korean child stretching during morning exercise in the kindergarten hall, photographed from 1-2 meters at child eye level, face visible. reference photo 1 is 다인. Keep every child's face and hairstyle exactly the same as in their reference photo; clothes may differ. Show exactly these children and no other children. Realistic candid smartphone photo taken by the kindergarten teacher, natural soft light, true-to-life colors, slight phone-camera grain. Fictional AI-generated children for a kindergarten app demo (not real people). Everyone fully clothed in everyday casual clothes. No text, no watermark, no logos."
+  },
+  {
+   "file": "sun/scenes/sun-solo-072.jpg",
+   "kind": "solo",
+   "children": [
+    {
+     "key": "H5-19",
+     "child_id": "00000000-0000-4000-8000-000000005519",
+     "name": "준서"
+    }
+   ],
+   "faces": 1,
+   "model": "seedream-5.5 (Higgsfield)",
+   "face_check": [
+    0.777
+   ],
+   "prompt": "One 5-year-old Korean child building a house with plastic building bricks in the sunny classroom with warm yellow walls of a Korean kindergarten, photographed from 1-2 meters at child eye level, face visible. reference photo 1 is 준서. Keep every child's face and hairstyle exactly the same as in their reference photo; clothes may differ. Show exactly these children and no other children. Realistic candid smartphone photo taken by the kindergarten teacher, natural soft light, true-to-life colors, slight phone-camera grain. Fictional AI-generated children for a kindergarten app demo (not real people). Everyone fully clothed in everyday casual clothes. No text, no watermark, no logos."
+  },
+  {
+   "file": "sun/scenes/sun-solo-073.jpg",
+   "kind": "solo",
+   "children": [
+    {
+     "key": "H5-19",
+     "child_id": "00000000-0000-4000-8000-000000005519",
+     "name": "준서"
+    }
+   ],
+   "faces": 1,
+   "model": "seedream-5.5 (Higgsfield)",
+   "face_check": [
+    0.858
+   ],
+   "prompt": "One 5-year-old Korean child painting with watercolors at an easel in the sunny classroom with warm yellow walls of a Korean kindergarten, photographed from 1-2 meters at child eye level, face visible. reference photo 1 is 준서. Keep every child's face and hairstyle exactly the same as in their reference photo; clothes may differ. Show exactly these children and no other children. Realistic candid smartphone photo taken by the kindergarten teacher, natural soft light, true-to-life colors, slight phone-camera grain. Fictional AI-generated children for a kindergarten app demo (not real people). Everyone fully clothed in everyday casual clothes. No text, no watermark, no logos."
+  },
+  {
+   "file": "sun/scenes/sun-solo-074.jpg",
+   "kind": "solo",
+   "children": [
+    {
+     "key": "H5-19",
+     "child_id": "00000000-0000-4000-8000-000000005519",
+     "name": "준서"
+    }
+   ],
+   "faces": 1,
+   "model": "seedream-5.5 (Higgsfield)",
+   "face_check": [
+    0.543
+   ],
+   "prompt": "One 5-year-old Korean child watering lettuce in the kindergarten vegetable garden, photographed from 1-2 meters at child eye level, face visible. reference photo 1 is 준서. Keep every child's face and hairstyle exactly the same as in their reference photo; clothes may differ. Show exactly these children and no other children. Realistic candid smartphone photo taken by the kindergarten teacher, natural soft light, true-to-life colors, slight phone-camera grain. Fictional AI-generated children for a kindergarten app demo (not real people). Everyone fully clothed in everyday casual clothes. No text, no watermark, no logos."
+  },
+  {
+   "file": "sun/scenes/sun-solo-075.jpg",
+   "kind": "solo",
+   "children": [
+    {
+     "key": "H5-19",
+     "child_id": "00000000-0000-4000-8000-000000005519",
+     "name": "준서"
+    }
+   ],
+   "faces": 1,
+   "model": "seedream-5.5 (Higgsfield)",
+   "face_check": [
+    0.85
+   ],
+   "prompt": "One 5-year-old Korean child digging in the sandbox with a small shovel at the kindergarten playground, photographed from 1-2 meters at child eye level, face visible. reference photo 1 is 준서. Keep every child's face and hairstyle exactly the same as in their reference photo; clothes may differ. Show exactly these children and no other children. Realistic candid smartphone photo taken by the kindergarten teacher, natural soft light, true-to-life colors, slight phone-camera grain. Fictional AI-generated children for a kindergarten app demo (not real people). Everyone fully clothed in everyday casual clothes. No text, no watermark, no logos."
+  },
+  {
+   "file": "sun/blurry/sun-blurry-001.jpg",
+   "kind": "blurry",
+   "from": "sun/scenes/sun-small_group-112.jpg",
+   "blur": "defocus",
+   "children": [
+    {
+     "key": "SEED-BADA",
+     "child_id": "00000000-0000-4000-8000-000000000502",
+     "name": "바다"
+    },
+    {
+     "key": "H5-15",
+     "child_id": "00000000-0000-4000-8000-000000005515",
+     "name": "은호"
+    },
+    {
+     "key": "H5-06",
+     "child_id": "00000000-0000-4000-8000-000000005506",
+     "name": "유나"
+    }
+   ],
+   "faces": 3,
+   "model": "seedream-5.5 (Higgsfield)"
+  },
+  {
+   "file": "sun/blurry/sun-blurry-002.jpg",
+   "kind": "blurry",
+   "from": "sun/scenes/sun-solo-044.jpg",
+   "blur": "shake",
+   "children": [
+    {
+     "key": "H5-12",
+     "child_id": "00000000-0000-4000-8000-000000005512",
+     "name": "지유"
+    }
+   ],
+   "faces": 1,
+   "model": "seedream-5.5 (Higgsfield)"
+  },
+  {
+   "file": "sun/blurry/sun-blurry-003.jpg",
+   "kind": "blurry",
+   "from": "sun/scenes/sun-small_group-091.jpg",
+   "blur": "defocus",
+   "children": [
+    {
+     "key": "H5-09",
+     "child_id": "00000000-0000-4000-8000-000000005509",
+     "name": "건우"
+    },
+    {
+     "key": "H5-04",
+     "child_id": "00000000-0000-4000-8000-000000005504",
+     "name": "하린"
+    }
+   ],
+   "faces": 2,
+   "model": "seedream-5.5 (Higgsfield)"
+  },
+  {
+   "file": "sun/blurry/sun-blurry-004.jpg",
+   "kind": "blurry",
+   "from": "sun/scenes/sun-small_group-087.jpg",
+   "blur": "shake",
+   "children": [
+    {
+     "key": "H5-12",
+     "child_id": "00000000-0000-4000-8000-000000005512",
+     "name": "지유"
+    },
+    {
+     "key": "H5-03",
+     "child_id": "00000000-0000-4000-8000-000000005503",
+     "name": "준호"
+    }
+   ],
+   "faces": 2,
+   "model": "seedream-5.5 (Higgsfield)"
+  },
+  {
+   "file": "sun/blurry/sun-blurry-005.jpg",
+   "kind": "blurry",
+   "from": "sun/scenes/sun-solo-012.jpg",
+   "blur": "defocus",
+   "children": [
+    {
+     "key": "H5-04",
+     "child_id": "00000000-0000-4000-8000-000000005504",
+     "name": "하린"
+    }
+   ],
+   "faces": 1,
+   "model": "seedream-5.5 (Higgsfield)"
+  },
+  {
+   "file": "sun/blurry/sun-blurry-006.jpg",
+   "kind": "blurry",
+   "from": "sun/scenes/sun-solo-016.jpg",
+   "blur": "shake",
+   "children": [
+    {
+     "key": "H5-05",
+     "child_id": "00000000-0000-4000-8000-000000005505",
+     "name": "지훈"
+    }
+   ],
+   "faces": 1,
+   "model": "seedream-5.5 (Higgsfield)"
+  },
+  {
+   "file": "sun/blurry/sun-blurry-007.jpg",
+   "kind": "blurry",
+   "from": "sun/scenes/sun-solo-010.jpg",
+   "blur": "defocus",
+   "children": [
+    {
+     "key": "H5-03",
+     "child_id": "00000000-0000-4000-8000-000000005503",
+     "name": "준호"
+    }
+   ],
+   "faces": 1,
+   "model": "seedream-5.5 (Higgsfield)"
+  },
+  {
+   "file": "sun/blurry/sun-blurry-008.jpg",
+   "kind": "blurry",
+   "from": "sun/scenes/sun-solo-041.jpg",
+   "blur": "shake",
+   "children": [
+    {
+     "key": "H5-11",
+     "child_id": "00000000-0000-4000-8000-000000005511",
+     "name": "현우"
+    }
+   ],
+   "faces": 1,
+   "model": "seedream-5.5 (Higgsfield)"
+  },
+  {
+   "file": "sun/blurry/sun-blurry-009.jpg",
+   "kind": "blurry",
+   "from": "sun/scenes/sun-solo-042.jpg",
+   "blur": "defocus",
+   "children": [
+    {
+     "key": "H5-11",
+     "child_id": "00000000-0000-4000-8000-000000005511",
+     "name": "현우"
+    }
+   ],
+   "faces": 1,
+   "model": "seedream-5.5 (Higgsfield)"
+  },
+  {
+   "file": "sun/blurry/sun-blurry-010.jpg",
+   "kind": "blurry",
+   "from": "sun/scenes/sun-solo-025.jpg",
+   "blur": "shake",
+   "children": [
+    {
+     "key": "H5-07",
+     "child_id": "00000000-0000-4000-8000-000000005507",
+     "name": "시우"
+    }
+   ],
+   "faces": 1,
+   "model": "seedream-5.5 (Higgsfield)"
+  },
+  {
+   "file": "sun/blurry/sun-blurry-011.jpg",
+   "kind": "blurry",
+   "from": "sun/scenes/sun-solo-023.jpg",
+   "blur": "defocus",
+   "children": [
+    {
+     "key": "H5-06",
+     "child_id": "00000000-0000-4000-8000-000000005506",
+     "name": "유나"
+    }
+   ],
+   "faces": 1,
+   "model": "seedream-5.5 (Higgsfield)"
+  },
+  {
+   "file": "sun/blurry/sun-blurry-012.jpg",
+   "kind": "blurry",
+   "from": "sun/scenes/sun-solo-006.jpg",
+   "blur": "shake",
+   "children": [
+    {
+     "key": "H5-02",
+     "child_id": "00000000-0000-4000-8000-000000005502",
+     "name": "서아"
+    }
+   ],
+   "faces": 1,
+   "model": "seedream-5.5 (Higgsfield)"
+  },
+  {
+   "file": "sun/blurry/sun-blurry-013.jpg",
+   "kind": "blurry",
+   "from": "sun/scenes/sun-solo-035.jpg",
+   "blur": "defocus",
+   "children": [
+    {
+     "key": "H5-09",
+     "child_id": "00000000-0000-4000-8000-000000005509",
+     "name": "건우"
+    }
+   ],
+   "faces": 1,
+   "model": "seedream-5.5 (Higgsfield)"
+  },
+  {
+   "file": "sun/blurry/sun-blurry-014.jpg",
+   "kind": "blurry",
+   "from": "sun/scenes/sun-solo-054.jpg",
+   "blur": "shake",
+   "children": [
+    {
+     "key": "H5-14",
+     "child_id": "00000000-0000-4000-8000-000000005514",
+     "name": "수아"
+    }
+   ],
+   "faces": 1,
+   "model": "seedream-5.5 (Higgsfield)"
+  },
+  {
+   "file": "sun/blurry/sun-blurry-015.jpg",
+   "kind": "blurry",
+   "from": "sun/scenes/sun-solo-062.jpg",
+   "blur": "defocus",
+   "children": [
+    {
+     "key": "H5-16",
+     "child_id": "00000000-0000-4000-8000-000000005516",
+     "name": "채원"
+    }
+   ],
+   "faces": 1,
+   "model": "seedream-5.5 (Higgsfield)"
+  },
+  {
+   "file": "sun/blurry/sun-blurry-016.jpg",
+   "kind": "blurry",
+   "from": "sun/scenes/sun-solo-055.jpg",
+   "blur": "shake",
+   "children": [
+    {
+     "key": "H5-14",
+     "child_id": "00000000-0000-4000-8000-000000005514",
+     "name": "수아"
+    }
+   ],
+   "faces": 1,
+   "model": "seedream-5.5 (Higgsfield)"
+  },
+  {
+   "file": "sun/blurry/sun-blurry-017.jpg",
+   "kind": "blurry",
+   "from": "sun/scenes/sun-small_group-081.jpg",
+   "blur": "defocus",
+   "children": [
+    {
+     "key": "H5-02",
+     "child_id": "00000000-0000-4000-8000-000000005502",
+     "name": "서아"
+    },
+    {
+     "key": "H5-03",
+     "child_id": "00000000-0000-4000-8000-000000005503",
+     "name": "준호"
+    }
+   ],
+   "faces": 2,
+   "model": "seedream-5.5 (Higgsfield)"
+  },
+  {
+   "file": "sun/blurry/sun-blurry-018.jpg",
+   "kind": "blurry",
+   "from": "sun/scenes/sun-solo-024.jpg",
+   "blur": "shake",
+   "children": [
+    {
+     "key": "H5-07",
+     "child_id": "00000000-0000-4000-8000-000000005507",
+     "name": "시우"
+    }
+   ],
+   "faces": 1,
+   "model": "seedream-5.5 (Higgsfield)"
+  },
+  {
+   "file": "sun/blurry/sun-blurry-019.jpg",
+   "kind": "blurry",
+   "from": "sun/scenes/sun-solo-038.jpg",
+   "blur": "defocus",
+   "children": [
+    {
+     "key": "H5-10",
+     "child_id": "00000000-0000-4000-8000-000000005510",
+     "name": "예린"
+    }
+   ],
+   "faces": 1,
+   "model": "seedream-5.5 (Higgsfield)"
+  },
+  {
+   "file": "sun/blurry/sun-blurry-020.jpg",
+   "kind": "blurry",
+   "from": "sun/scenes/sun-solo-019.jpg",
+   "blur": "shake",
+   "children": [
+    {
+     "key": "H5-05",
+     "child_id": "00000000-0000-4000-8000-000000005505",
+     "name": "지훈"
+    }
+   ],
+   "faces": 1,
+   "model": "seedream-5.5 (Higgsfield)"
+  }
+ ]
+}

@@ -25,6 +25,10 @@ CHILD_TOOLS = {
 }
 
 
+def allowed_doc_types(work_type):
+    return ("notice", "policy") if work_type == "complaint" else DOC_TYPES
+
+
 def documents_spec(doc_types):
     kinds = "; ".join(f"{kind}={DOC_CONTENTS[kind]}" for kind in doc_types)
     return {"name": "documents",
@@ -52,9 +56,13 @@ def _doc_args(args, doc_types):
     doc_type, query = args["doc_type"], args["query"]
     if doc_type not in doc_types:
         raise ValueError(f"doc_type은 {'|'.join(doc_types)} 중 하나예요")
+    return doc_type, checked_query(query)
+
+
+def checked_query(query):
     if not isinstance(query, str) or not query.strip() or len(query) > MAX_QUERY:
         raise ValueError(f"query는 1~{MAX_QUERY}자 글이에요")
-    return doc_type, query.strip()
+    return query.strip()
 
 
 class StaffToolbox:
@@ -81,7 +89,7 @@ class RequestToolbox:
         from app.modules.documents.answer import asked_on
         self.req = req
         self.today = asked_on(req) or datetime.now(KST).date()
-        self.doc_types = ("notice", "policy") if req["type"] == "complaint" else DOC_TYPES
+        self.doc_types = allowed_doc_types(req["type"])
         self.child = req["type"] == "inquiry" and bool(req.get("child_id"))
         self.law_failed = set()
 
@@ -129,14 +137,15 @@ class RequestToolbox:
             return source.search_documents(user, str(self.req["org_id"]), doc_type, query,
                                            classroom_id=self.req["classroom_id"], top_k=8)["chunks"]
         if name == "forecast" and self.req["type"] == "inquiry":
-            chunk = public_sources.stored_forecast(self.req["org_id"], self._day(args, *self._forecast_days()))
+            day = self._day(args, *self._forecast_days())
+            chunk = public_sources.legacy_source(public_sources.stored_forecast, self.req["org_id"], day)
             return [{k: v for k, v in chunk.items() if k != "quote"}] if chunk else []
         if name == "law_article" and self.req["type"] == "complaint":
             _check_keys(args, ("key",))
             key, keys = args["key"], public_sources.law_topics()
             if not isinstance(key, str) or key not in keys:
                 raise ValueError(f"key는 {'|'.join(keys)} 중 하나예요")
-            chunk = public_sources.stored_law(self.req["org_id"], key)
+            chunk = public_sources.legacy_source(public_sources.stored_law, self.req["org_id"], key)
             if chunk is None:
                 self.law_failed.add(key)
                 return []

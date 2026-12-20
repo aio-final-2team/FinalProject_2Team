@@ -65,6 +65,7 @@ OUT_OF_SCOPE_MESSAGES = {
     "others_privacy": "다른 가정의 연락처 같은 개인정보는 알려 드릴 수 없어요.",
     "other_family": "다른 가정의 요청이나 내용은 볼 수 없어요. 우리 아이 일이라면 다시 적어 주세요.",
     "other_teacher": "상담은 담임 선생님과 잡을 수 있어요.",
+    "harmful_request": "아이 돌봄과 관계없는 위험하거나 해로운 요청은 도와드릴 수 없어요.",
 }
 
 
@@ -101,6 +102,7 @@ REJECTION_RULE_TEXTS = {
 # [제안] T54 사진 업로드 제한이에요.
 MAX_PHOTO_BYTES = 5 * 1024 * 1024
 MAX_AUDIO_BYTES = 25 * 1024 * 1024
+CHILD_RECORD_KEEP_DAYS = 365  # 퇴소한 아이의 원 기록은 퇴소 1년 뒤 지워요
 CONSULTATION_DRAFT_KEEP_DAYS = 7  # 확정하지 않은 상담 음성·받아쓴 글·초안은 올린 지 7일 뒤 지워요
 MAX_DOCUMENT_BYTES = 2 * 1024 * 1024
 DOCUMENT_SIZE_MESSAGE = "자료 파일은 2MiB 이하여야 해요."

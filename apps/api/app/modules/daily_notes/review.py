@@ -1,0 +1,244 @@
+"""마감 사건은 입력 ID와 교사 재생성 순번으로 식별한다. 검토에는 알림장 참조만 남긴다."""
+
+import json
+from dataclasses import replace
+from datetime import date, datetime, timedelta
+from uuid import UUID
+
+from sqlalchemy import text
+from sqlalchemy.engine import Connection
+
+from agents import dates
+from agents.compare.design_a.ports import DATE, event_check
+from agents.graphs.daily_note import NO_SUPPLIES, meal_text
+from app.core import users
+from app.core.errors import ApiError
+from app.core.request_id import active_trace_id
+from app.core.schedule import KST, working_day
+from app.modules.cards import commands
+from app.modules.daily_notes.events import run_state
+from app.modules.documents import ports as documents
+from app.modules.documents.tools import MAX_QUERY
+from app.modules.orchestration import store
+from app.modules.orchestration.interfaces import CardDraft, Hold, HoldCode, Incident, RoleResult, WorkItem
+from app.modules.orchestration.scope import build_scope
+
+
+def active(conn, input_id):
+    return store.started_design(conn, "daily_note", input_id) == "a"
+
+
+def user_scope(conn, user, classroom_id, child_id=None):
+    actor = users.get_user(user.id)
+    if not actor or not actor.is_active or actor.role != user.role or actor.org_id != user.org_id:
+        raise ApiError(403, "FORBIDDEN_ROLE")
+    return build_scope(conn, user.org_id, actor, classroom_id=classroom_id, child_id=child_id)
+
+
+def enqueue(conn, entry, version=1):
+    org, key = entry["org_id"], entry["id"]
+    teacher = users.get_user(entry["author_id"])
+    if not teacher or teacher.role != "teacher":
+        raise PermissionError("담임을 확인해 주세요")
+    scope = build_scope(conn, org, teacher, classroom_id=entry["classroom_id"])
+    event = Incident(org, key, "daily_note", key, version, None, scope, active_trace_id.get() or str(key))
+    return event, store.enqueue(conn, org, event)
+
+
+def create_batch(conn, entry):
+    event, key = enqueue(conn, entry)
+    # shortcut: 09가 분류 전 묶음 생성 명령을 공개하면 내부 생성 함수 대신 사용한다.
+    item = dict(store.get_dispatch(conn, event.org_id, key), work_type="daily_note")
+    commands._create(conn, event.org_id, item, None, dict(status="pending", assignee_id=entry["author_id"]),
+                     CardDraft("daily_note", "daily_note", {}))
+
+
+def batch(conn, input_id):
+    if active(conn, input_id):
+        org, key = conn.execute(text("""
+            SELECT org_id,card_id FROM events WHERE action='tool_called' AND card_id IS NOT NULL
+              AND detail->>'incident_id'=:id ORDER BY id DESC LIMIT 1
+        """), dict(id=str(input_id))).one()
+    else:
+        org, key = conn.execute(text("""
+            SELECT org_id,id FROM cards WHERE subject_type='daily_note_batch' AND subject_id=:id
+        """), dict(id=input_id)).one()
+    card = commands.get_card(conn, org, key, lock=True)
+    if card["subject_type"] != "daily_note_batch" or str(card["subject_id"]) != str(input_id):
+        raise ValueError("마감 입력과 카드가 달라요")
+    return card
+
+
+def release_supplies(conn, user, input_id):
+    version = run_state(conn, input_id)["input_version"]
+    holds = conn.scalars(text("""
+        SELECT h.id FROM agent_dispatch d JOIN agent_holds h ON (h.org_id,h.dispatch_id)=(d.org_id,d.id)
+        WHERE d.org_id=:org AND d.incident_id=:input AND d.input_version=:version
+          AND d.source_kind='daily_note' AND d.work_type='daily_note'
+          AND h.code IN (:date, :gap) AND h.released_at IS NULL ORDER BY d.id,h.id
+    """), dict(org=user.org_id, input=input_id, version=version, date=HoldCode.DATE_CONFLICT, gap=HoldCode.ANSWER_GAP))
+    for hold_id in holds:
+        store.release_hold(conn, user.org_id, hold_id, user.id)
+
+
+def update_batch(conn, card, **fields):
+    draft = {**card["draft"], **fields}
+    commands.update_card(conn, card["org_id"], card["id"], card["version"], {"draft": draft})
+
+
+def menu(conn, scope, day):
+    # 검색 순위로 자르지 않고 해당 일자의 행이 있는 학부모 공개 식단을 먼저 고른다.
+    chunks = {}
+    for row in documents._chunks(conn, scope.org_id, replace(scope, today=day), ["menu"]):
+        chunks.setdefault(row["document_id"], []).append(row["content"])
+    candidates = {}
+    for key, lines in chunks.items():
+        doc = documents.document_row(conn, scope.org_id, key)
+        if not doc or doc["visibility"] not in ("parents", "all") or (doc["effective_from"] or day) > day:
+            continue
+        body = "\n".join(lines)
+        rank = (meal_text(body, str(day)) != body, doc["effective_from"] or date.min, doc["created_at"], key)
+        candidates[rank] = dict(document_id=key, title=doc["title"], text=body)
+    return candidates[max(candidates)] if candidates else None
+
+
+def supplies_check(conn, scope, day, supplies):
+    """날짜 표현을 뺀 안내 원문과 행사 날짜가 같은 줄에 있는지 확인한다."""
+    if supplies.strip() in NO_SUPPLIES:
+        return None
+    for line in supplies.splitlines():
+        if not line.strip():
+            continue
+        query = dates.RELATIVE.sub("", DATE.sub("", line)).strip()
+        if not query or len(query) > MAX_QUERY:
+            return Hold(HoldCode.ANSWER_GAP, "준비물 원문을 확인해 주세요.")
+        rows = documents.calendar(conn, scope.org_id, scope, "daily_note", query)
+        rows = [r for r in rows if query in r["content"] and (doc := documents.document_row(conn, scope.org_id, r["document_id"]))
+                and doc["visibility"] in ("parents", "all")]
+        facts = event_check(rows, query, day)
+        given = event_check([dict(id=0, source="daily_note", note_date=day, content=line)], query, day)
+        expected = {f["date"] for f in given["facts"]}
+        actual = {f["date"] for f in facts["facts"] if query in f["line"]}
+        if not actual and not facts["conflicts"]:
+            return Hold(HoldCode.ANSWER_GAP, "준비물 원문과 행사 날짜를 확인해 주세요.")
+        if facts["conflicts"] or given["conflicts"] or len(actual) != 1 or (expected and actual != expected):
+            return Hold(HoldCode.DATE_CONFLICT, "준비물 행사 날짜와 요일을 확인해 주세요.",
+                        tuple(r["id"] for r in rows))
+    return None
+
+
+def supplies_lines(conn, scope, day, supplies, *, lock=False):
+    """빈 입력은 다음 등원일의 확정 안내 원문으로 채우고 저장 때도 같은 조회를 쓴다."""
+    if supplies.strip():
+        hold = supplies_check(conn, scope, day, supplies)
+        return ([] if hold or supplies.strip() in NO_SUPPLIES else [dict(
+            key="supplies", label="준비물", value=supplies, source=dict(type="teacher_input"))]), hold
+    following = day + timedelta(days=1)
+    while not working_day(following):
+        following += timedelta(days=1)
+    grouped = {}
+    materials = documents.note_materials(conn, scope.org_id, scope, following, lock=lock)
+    sources = [dict(row, id=row["chunk_id"]) for row in materials]
+    for row in materials:
+        if row["source"] == "notice":
+            grouped.setdefault(row["document_id"], []).append(row)
+    lines = []
+    for key, chunks in grouped.items():
+        checked = [(row, [event_check([dict(row, id=row["chunk_id"])], line, following)
+                          for line in row["content"].splitlines() if DATE.search(line) and not line.startswith("#")])
+                   for row in chunks]
+        days = {f["date"] for _, checks in checked for check in checks for f in check["facts"]}
+        if str(following) not in days:
+            continue
+        selected = [row for row, checks in checked if len(days) == 1 or any(
+            f["date"] == str(following) for check in checks for f in check["facts"])]
+        conflicts = [check for row, checks in checked if row in selected for check in checks if check["conflicts"]]
+        for row in selected:
+            for line in row["content"].splitlines():
+                if DATE.search(line) and (query := DATE.sub("", line).strip()):
+                    facts = event_check(sources, query, following)
+                    conflicts.extend(facts["conflicts"])
+        if conflicts:
+            return [], Hold(HoldCode.DATE_CONFLICT, "준비물 행사 날짜와 요일을 확인해 주세요.",
+                            tuple(row["chunk_id"] for row in selected))
+        # 여러 행사가 든 문서는 해당 날짜의 절만, 한 행사 문서는 날짜 없는 준비 안내 절도 보존한다.
+        lines.append(dict(key="supplies", label="준비물", value="\n\n".join(r["content"] for r in selected),
+                          source=dict(type="document", document_id=str(key), document_title=chunks[0]["document_title"])))
+    return lines, None
+
+
+def save_note(conn: Connection, org_id: UUID, input_id: UUID, run_token: str, draft: CardDraft) -> UUID:
+    """입력 잠금 안에서 같은 실행·반만 허용하고 확인·발송·교사 편집본을 보존한다."""
+    if draft.kind != "daily_note" or not draft.child_id:
+        raise ValueError("아이별 알림장이 필요해요")
+    data = draft.payload
+    saved = conn.scalar(text("""
+        INSERT INTO daily_notes (org_id,input_id,child_id,note_date,status,content,open_checks,ai_original)
+        SELECT i.org_id,i.id,c.id,i.note_date,:status,CAST(:content AS jsonb),CAST(:checks AS jsonb),CAST(:original AS jsonb)
+        FROM daily_note_inputs i JOIN children c ON (c.org_id,c.classroom_id)=(i.org_id,i.classroom_id)
+        WHERE i.org_id=:org AND i.id=:input AND i.xmin::text=:token AND i.draft_status='running' AND c.id=:child
+        FOR UPDATE OF i
+        ON CONFLICT (child_id,note_date) DO UPDATE SET content=EXCLUDED.content,ai_original=EXCLUDED.ai_original,
+            open_checks=EXCLUDED.open_checks,status=EXCLUDED.status,version=daily_notes.version+1
+        WHERE daily_notes.input_id=EXCLUDED.input_id AND daily_notes.status IN ('draft','needs_check')
+          AND NOT EXISTS (SELECT FROM events WHERE daily_note_id=daily_notes.id AND action='daily_note_edited')
+        RETURNING id
+    """), dict(org=org_id, input=input_id, child=draft.child_id, token=run_token,
+               status="needs_check" if data["open_checks"] else "draft", content=json.dumps(data["content"]),
+               checks=json.dumps(data["open_checks"]), original=data["original"]))
+    if not saved:
+        raise ValueError("실행 또는 알림장 상태가 바뀌었어요")
+    return saved
+
+
+class NoteReview:
+    """작성기는 잠금 밖에서 실행한다. 감독은 같은 트랜잭션에서 검증된 결과만 적용한다."""
+
+    save_note = staticmethod(save_note)
+
+    def __init__(self, conn, entry, apply, hold):
+        self.conn, self.entry, self.apply, self.hold = conn, entry, apply, hold
+
+    def draft_daily_notes(self, incident: Incident, item: WorkItem, supplies: str = "") -> RoleResult:
+        if (item.work_type != "daily_note" or incident.source_kind != "daily_note" or supplies
+                or incident.source_id != self.entry["id"] or incident.org_id != self.entry["org_id"]
+                or incident.scope.teacher_id != self.entry["author_id"] or incident.scope.guardian_id):
+            raise PermissionError("마감 대상이 달라요")
+        if self.apply is None:
+            return RoleResult(item, holds=(self.hold,))
+        with self.conn.begin_nested():
+            self.apply()
+            refs = tuple(CardDraft("daily_note", "daily_note", {}, child, note) for child, note in self.conn.execute(
+                text("SELECT child_id,id FROM daily_notes WHERE input_id=:id AND org_id=:org ORDER BY child_id"),
+                dict(id=incident.source_id, org=incident.org_id)))
+        return RoleResult(item, refs, (self.hold,) if self.hold else ())
+
+    def save_review(self, conn, org_id, dispatch_id, draft, *, card_id=None):
+        # 일반 요청과 달리 모든 아이가 한 반 묶음 카드를 공유한다.
+        if draft.kind == "daily_note":
+            if self.card_id is None:
+                self.card_id = commands.save_card(conn, org_id, dispatch_id, draft)
+            card_id = self.card_id
+        return commands.save_review(conn, org_id, dispatch_id, draft, card_id=card_id)
+
+    def finish(self, version, inputs):
+        from app.modules.orchestration import entry
+
+        event, key = enqueue(self.conn, self.entry, version)
+        until = datetime.now(KST) + entry.INTERVAL
+        claim = store.claim(self.conn, event.org_id, key, until)
+        if not claim:
+            raise ValueError("이미 처리한 마감이에요")
+        self.card_id = None
+        result, = entry.run_claimed_review(self.conn, event, claim, lease_until=until, note_review=self,
+                                           inputs={"close_inputs": inputs} if inputs is not None else None)
+        if result.needs_info:
+            return result.needs_info[0]
+        if self.apply is not None and not result.cards:
+            raise ValueError("저장된 알림장이 없어요")
+
+
+def failed(conn, entry, reason):
+    """교사 재시도 때 지난 판이 다시 선점되지 않도록 해당 업무를 보류한다."""
+    version = run_state(conn, entry["id"])["input_version"]
+    NoteReview(conn, entry, None, Hold(HoldCode.TOOL_FAILURE, reason)).finish(version, None)
