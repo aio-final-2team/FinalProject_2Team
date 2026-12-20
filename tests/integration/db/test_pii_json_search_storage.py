@@ -27,14 +27,14 @@ def test_python_json_matches_postgres(seeded_db):
                 assert _jsonb_equal(left, right) == expected
 
 
-@pytest.mark.parametrize('mode', ['disabled', 'bad', 'empty', 'nan'])
+@pytest.mark.parametrize('mode', ['bad', 'empty', 'nan'])
 def test_preflight_fails_even_on_empty_tables(db_engine, alembic_config, monkeypatch, mode):
     command.upgrade(alembic_config, 'head')
     with db_engine.begin() as conn:
         conn.execute(text('TRUNCATE organizations CASCADE'))
     command.downgrade(alembic_config, '0055')
     with monkeypatch.context() as patch:
-        patch.setattr(embedding, 'enabled', lambda: mode != 'disabled')
+        patch.setattr(embedding, 'enabled', lambda: True)
         patch.setattr(embedding, 'embed', lambda values: {'bad': [[1.0]], 'empty': [], 'nan': [[float('nan')]*1024]}.get(mode, []))
         with pytest.raises(RuntimeError, match='0056 검색'):
             command.upgrade(alembic_config, 'head')
@@ -149,3 +149,73 @@ def test_later_embedding_batch_failure_rolls_back_all_rows(seeded_db, alembic_co
         assert list(conn.execute(text('SELECT * FROM document_chunks ORDER BY id'))) == before
         assert not conn.scalar(text("SELECT count(*) FROM information_schema.columns WHERE column_name='pii_search_restore'"))
     command.upgrade(alembic_config, 'head')
+
+
+@pytest.mark.parametrize('refill', [False, True])
+def test_disabled_model_seals_vectors_and_restores_or_refills(seeded_db, alembic_config, monkeypatch, refill):
+    from app.core.field_crypto import decrypt
+    from db.seeds.documents import seed_documents
+    from db.seeds.memories import seed_memories
+    with seeded_db.begin() as conn:
+        seed_documents(conn)
+        seed_memories(conn)
+    command.downgrade(alembic_config, '0055')
+    tables = (('document_chunks', 'embedding'), ('saved_answers', 'question_embedding'))
+    before = {}
+    with seeded_db.begin() as conn:
+        conn.execute(text("UPDATE document_chunks SET embedding=NULL,embedding_model=NULL,embedding_version='[TEST] no vector' WHERE id=(SELECT min(id) FROM document_chunks)"))
+        conn.execute(text("UPDATE document_chunks SET content='[TEST] 010-0000-4321'"))
+        conn.execute(text("UPDATE saved_answers SET question='[TEST] 010-0000-4321'"))
+        for table, vector in tables:
+            before[table] = list(conn.execute(text(f'SELECT id,{vector},embedding_model,embedding_version FROM {table} ORDER BY id')))
+            assert before[table]
+    with monkeypatch.context() as patch:
+        patch.setattr(embedding, 'enabled', lambda: False)
+        patch.setattr(embedding, 'embed', lambda values: pytest.fail('disabled model must not infer'))
+        command.upgrade(alembic_config, 'head')
+        with seeded_db.begin() as conn:
+            for table, vector in tables:
+                rows = list(conn.execute(text(f'SELECT id,{vector},embedding_model,embedding_version,pii_search_restore FROM {table} ORDER BY id')))
+                for row, old in zip(rows, before[table], strict=True):
+                    if old[1] is None:
+                        assert tuple(row[1:4]) == tuple(old[1:4])
+                        assert row[4] is None
+                    else:
+                        assert tuple(row[1:4]) == (None, None, None)
+                        assert row[4].startswith('enc:v1:')
+                        assert json.loads(decrypt(row[4], field=f'{table}.pii_search_restore')) == dict(vector=old[1], model=old[2], version=old[3])
+                for t, column in migration().FIELDS:
+                    if t == table:
+                        assert conn.scalar(text(f"SELECT count(*) FROM {table} WHERE {column} !~ '^enc:v1:[^:]+:.+$'")) == 0
+            assert embedding.fill_missing(conn) == 0
+    if refill:
+        seen = []
+        monkeypatch.setattr(embedding, 'embed', lambda values: seen.extend(values) or [[0.5]+[0.0]*1023 for _ in values])
+        with seeded_db.begin() as conn:
+            assert embedding.fill_missing(conn, limit=1) == 1
+            expected = sum(len(rows) for rows in before.values())
+            assert embedding.fill_missing(conn) == expected - 1
+            assert len(seen) == expected
+            assert all('010-0000-4321' not in value for value in seen)
+            for table, vector in tables:
+                assert conn.scalar(text(f'SELECT count(*) FROM {table} WHERE pii_search_restore IS NOT NULL')) == 0
+                before[table] = list(conn.execute(text(f'SELECT id,{vector},embedding_model,embedding_version FROM {table} ORDER BY id')))
+                assert all(row[1] is not None and row[2:] == (embedding.MODEL, embedding.VERSION) for row in before[table])
+    command.downgrade(alembic_config, '0055')
+    with seeded_db.connect() as conn:
+        for table, vector in tables:
+            assert list(conn.execute(text(f'SELECT id,{vector},embedding_model,embedding_version FROM {table} ORDER BY id'))) == before[table]
+        assert conn.scalar(text("SELECT is_nullable FROM information_schema.columns WHERE table_name='saved_answers' AND column_name='question_embedding'")) == 'NO'
+    command.upgrade(alembic_config, 'head')
+
+
+def test_disabled_model_upgrades_empty_tables(db_engine, alembic_config, monkeypatch):
+    command.upgrade(alembic_config, 'head')
+    with db_engine.begin() as conn:
+        conn.execute(text('TRUNCATE organizations CASCADE'))
+    command.downgrade(alembic_config, '0055')
+    monkeypatch.setattr(embedding, 'enabled', lambda: False)
+    monkeypatch.setattr(embedding, 'embed', lambda values: pytest.fail('disabled model must not infer'))
+    command.upgrade(alembic_config, 'head')
+    with db_engine.connect() as conn:
+        assert conn.scalar(text('SELECT version_num FROM alembic_version')) == '0056'
