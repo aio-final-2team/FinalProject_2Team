@@ -106,6 +106,10 @@ def test_encrypted_scripts_restore_database_media_and_reapply_deletions(seeded_d
     with seeded_db.begin() as connection:
         connection.execute(text("UPDATE organizations SET name='[TEST] changed' WHERE id=:org"), {"org": seed.ORG})
         connection.execute(text("UPDATE feed_posts SET deleted_at=now(),body='(지운 글)' WHERE id=:id"), {"id": post})
+        # export가 실제로 푸는 이력 안에 표지를 넣어 암호문 부재 검사가 빈 검사가 되지 않게 한다.
+        connection.execute(text("""INSERT INTO events(org_id,actor_type,action,detail)
+            VALUES (:org,'system','feed_post_deleted',CAST(:detail AS jsonb))"""),
+            {"org": seed.ORG, "detail": json.dumps({"post_id": str(post), "reason": marker})})
     photo.write_bytes(b"[TEST] changed")
     (media / "later.jpg").write_bytes(b"[TEST] later")
     # 틀린 키와 체크섬을 다시 계산한 변조도 서비스 중지·DB 삭제 전에 거부한다.
@@ -141,6 +145,16 @@ def test_encrypted_scripts_restore_database_media_and_reapply_deletions(seeded_d
     reapply, = folder.glob("reapply-*.json.gpg")
     assert reapply.stat().st_mode & 0o777 == 0o600
     assert str(post).encode() not in reapply.read_bytes()
+    assert marker.encode() not in reapply.read_bytes()
+    decrypted = subprocess.run(
+        ["bash", "-c", "source infra/backup/common.sh; backup_crypt decrypt"],
+        cwd=ROOT, env=environment, input=reapply.read_bytes(), capture_output=True, check=True).stdout
+    exported = json.loads(decrypted)
+    assert any(event["detail"].get("reason") == marker for event in exported["events"])
+    assert str(post) in {item["id"] for item in exported["posts_deleted"]}
+    # 복호화는 메모리에서만 하고 평문 JSON·중간 파일이 저장되지 않았는지 확인한다.
+    assert set(p.name for p in folder.iterdir()) == {*metadata["sha256"], "meta.json", reapply.name}
+    assert all(marker.encode() not in path.read_bytes() for path in folder.iterdir())
     assert not list(folder.glob("*.partial"))
     assert environment["BACKUP_KEY"] not in Path(environment["CALL_LOG"]).read_text()
     assert os.environ["DB_BACKUP_PASSWORD"] not in Path(environment["CALL_LOG"]).read_text()
