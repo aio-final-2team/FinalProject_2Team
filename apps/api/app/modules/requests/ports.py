@@ -1,10 +1,10 @@
 """접수 주인 조회. 감독이 만든 범위로 같은 원·반 안의 요청만 읽는다."""
 
+from app.core.pii_fields import read_event_detail, pii_json, pii_text
 from collections import defaultdict
 from datetime import date, timedelta
 from uuid import UUID
 
-from app.core.pii_fields import pii_json, pii_text
 from sqlalchemy import text
 from sqlalchemy.engine import Connection
 
@@ -62,7 +62,7 @@ def _rows(conn, org_id, scope, types, *, day=None, since=None):
         SELECT r.id,r.child_id,r.requester_id,r.type,r.body,r.status,r.created_at,r.topic_key,r.care_detail,
             CASE WHEN r.type IN ('medication','pickup') THEN COALESCE((
                 SELECT jsonb_agg(jsonb_build_object('action',e.action,'created_at',e.created_at,
-                    'detail',e.detail) ORDER BY e.id)
+                    'detail',jsonb_build_object('detail',e.detail,'secure_detail',e.secure_detail)) ORDER BY e.id)
                 FROM events e WHERE (e.org_id,e.request_id)=(r.org_id,r.id) AND e.card_id IS NULL
                   AND {visible_events('e')}
             ),'[]') END AS care_history
@@ -74,7 +74,8 @@ def _rows(conn, org_id, scope, types, *, day=None, since=None):
           AND created_at<=now() ORDER BY created_at,id
     """, reads=('requests.body', 'requests.care_detail')), dict(org=org_id, room=scope.classroom_id, child=scope.child_id, parent=scope.guardian_id,
                day=day, since=since, types=list(types))).mappings()
-    return [dict(row) for row in rows]
+    return [dict(row, care_history=[dict(event, detail=read_event_detail(event["detail"]))
+                                       for event in row["care_history"]] if row["care_history"] is not None else None) for row in rows]
 
 
 def legacy_care_requests(conn, req, day):

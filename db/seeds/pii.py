@@ -90,3 +90,33 @@ def fixture_json_rewrite(connection, field, where, params, transform):
         updated = transform(value, params)
         connection.execute(seed_text(connection, f'UPDATE {spec.table} SET {spec.column}=CAST(:value AS jsonb) WHERE id=:id',
                                      writes={'value': field}), dict(id=key, value=json.dumps(updated)))
+
+
+def seed_event_query(connection, statement, **kwargs):
+    from app.core.pii_fields import event_query
+    if int(connection.scalar(text('SELECT version_num FROM alembic_version'))) >= 55:
+        return event_query(statement, **kwargs)
+    return text(statement.replace("jsonb_build_object('detail',detail,'secure_detail',secure_detail) AS detail", "detail"))
+
+
+def seed_event_write(connection, statement, params, *, returning=False):
+    from app.core.pii_fields import event_write
+    if int(connection.scalar(text('SELECT version_num FROM alembic_version'))) >= 55:
+        return event_write(connection, statement, params, returning=returning)
+    old = statement.replace("jsonb_build_object('detail',detail,'secure_detail',secure_detail) AS detail", 'detail')
+    old = old.replace(',secure_detail', '').replace(',:secure_detail', '')
+    return connection.execute(text(old), params)
+
+
+def fixture_event_rows(connection, where='TRUE', params=None):
+    return [dict(row) for row in connection.execute(seed_event_query(connection,
+        "SELECT id,org_id,actor_id,action,actor_type,card_id,created_at,jsonb_build_object('detail',detail,'secure_detail',secure_detail) AS detail FROM events WHERE "+where), params or {}).mappings()]
+
+
+def fixture_event_remove_keys(connection, where, keys):
+    """과거 이력 준비의 JSON 키 삭제를 복원한 상세에 적용해요."""
+    from app.core.pii_fields import event_params
+    for row in fixture_event_rows(connection, where):
+        detail = {key: value for key, value in row['detail'].items() if key not in keys}
+        connection.execute(text('UPDATE events SET detail=CAST(:detail AS jsonb),secure_detail=:secure_detail WHERE id=:id'),
+                           event_params({'id': row['id'], 'detail': detail}))

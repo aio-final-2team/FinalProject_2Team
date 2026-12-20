@@ -1,8 +1,8 @@
 """검토 결정은 기존 checked 이력에 남긴다. 공개 카드와 작업자가 쓴 검토안은 건드리지 않는다."""
 
+from app.core.pii_fields import event_query, decode_value
 from uuid import UUID
 
-from app.core.pii_fields import decode_value
 from sqlalchemy import text
 
 from agents.guardrails.sensitive import mask_sensitive
@@ -141,11 +141,12 @@ def _history(conn, user, ids):
     history = {}
     if not ids:
         return history
-    for actor, detail in conn.execute(text("""
-        SELECT actor_id,detail FROM events WHERE org_id=:org AND actor_type='user' AND action='checked'
-          AND detail->>'review_id'=ANY(:ids) AND detail ? 'review_result' ORDER BY id
+    for actor, detail in conn.execute(event_query("""
+        SELECT actor_id,jsonb_build_object('detail',detail,'secure_detail',secure_detail) AS detail FROM events WHERE org_id=:org AND actor_type='user' AND action='checked'
+          AND detail->>'review_id'=ANY(:ids) ORDER BY id
     """), dict(org=user.org_id, ids=ids)):
-        history.setdefault(detail["review_id"], []).append((actor, detail))
+        if "review_result" in detail:
+            history.setdefault(detail["review_id"], []).append((actor, detail))
     return history
 
 

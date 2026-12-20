@@ -1,6 +1,6 @@
 """커밋된 A 배정만 실행한다. 분류와 각 항목은 독립된 선점·저장 단위다."""
 
-from app.core.pii_fields import pii_json
+from app.core.pii_fields import event_query, event_value, pii_json
 
 import logging
 import os
@@ -527,10 +527,7 @@ inquiry(문의), complaint(민원), consultation(면담), pickup(귀가), medica
         part = self.body[slice(*item.evidence_span)] if item.evidence_span else self.body
         if not req:
             return {}, part
-        flags = conn.scalar(text("""
-            SELECT detail->'flags' FROM events WHERE request_id=:rid AND action='assigned'
-            AND detail->>'dispatch_id'=:key AND detail ? 'flags'
-        """), dict(rid=req["id"], key=str(row["id"])))
+        flags = event_value(conn, 'flags', "request_id=:rid AND action='assigned'\n            AND detail->>'dispatch_id'=:key", dict(rid=req["id"], key=str(row["id"])), present=True)
         fields = supervisor.validate_proposal(item.work_type, part, {})
         fields.update(flags or {k: req[k] for k in ("risk_level", "urgency", "intent") if req[k]})
         if req["urgency"] == "urgent":
@@ -929,12 +926,13 @@ def sweep(now, mode):
             ORDER BY id FOR UPDATE SKIP LOCKED
         """), args).mappings():
             key, org = row["id"], row["org_id"]
-            last, requeued_before = conn.execute(text("""
-                SELECT max((detail->>'requeued_at')::timestamptz)
-                           FILTER (WHERE coalesce(detail->>'attempt','0')=:attempt), count(*) > 0
-                FROM events
-                WHERE org_id=:org AND action='agent_requeued' AND detail->>'dispatch_id'=:key
-            """), dict(org=org, key=str(key), attempt=str(row["attempt"]))).one()
+            details = list(conn.scalars(event_query("""SELECT jsonb_build_object('detail',detail,'secure_detail',secure_detail) AS detail
+                FROM events WHERE org_id=:org AND action='agent_requeued' AND detail->>'dispatch_id'=:key"""),
+                dict(org=org, key=str(key))))
+            requeued_before = bool(details)
+            times = [detail['requeued_at'] for detail in details
+                     if str(detail['attempt'] if detail.get('attempt') is not None else 0) == str(row['attempt']) and detail.get('requeued_at') is not None]
+            last = conn.scalar(text('SELECT max(at::timestamptz) FROM unnest(CAST(:times AS text[])) AS at'), {'times': times})
             if last and last > args["before"]:
                 continue
             if not last:

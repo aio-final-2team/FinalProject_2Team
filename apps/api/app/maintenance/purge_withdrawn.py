@@ -1,5 +1,6 @@
 """퇴소 365일 뒤 원 기록을 지워요. 명령줄에서는 --apply를 붙여야 실행해요."""
 
+from app.core.pii_fields import event_query, event_write
 import argparse
 import json
 import logging
@@ -45,12 +46,13 @@ def targets(connection, child_id, lock=False):
     ):
         key[table] = list(connection.scalars(text(
             f"SELECT id FROM {table} WHERE org_id=:org AND ({condition})" + (" FOR UPDATE" if lock else "")), key))
-    photos = list(connection.scalars(text("""
-        SELECT id FROM class_photos WHERE org_id=:org AND id IN (
-            SELECT CAST(jsonb_array_elements_text(detail->'solo_class_photo_ids') AS uuid)
-            FROM events WHERE org_id=:org AND action='photo_scope_changed'
-              AND detail->>'withdrawn'='true' AND detail->>'child_id'=CAST(:child AS text))
-    """ + (" FOR UPDATE" if lock else "")), key))
+    photos = [photo for detail in connection.scalars(event_query("""SELECT
+        jsonb_build_object('detail',detail,'secure_detail',secure_detail) AS detail FROM events
+        WHERE org_id=:org AND action='photo_scope_changed' AND detail->>'withdrawn'='true'
+          AND detail->>'child_id'=CAST(:child AS text)"""), key)
+        for photo in detail.get('solo_class_photo_ids', [])]
+    photos = list(connection.scalars(text("SELECT id FROM class_photos WHERE org_id=:org AND id=ANY(CAST(:photos AS uuid[]))" +
+                                         (" FOR UPDATE" if lock else "")), dict(key, photos=photos)))
     # 알림장 저장이 사진을 FOR SHARE로 잠가요. 위 잠금을 얻은 뒤 새로 참조를 확인해요.
     key["class_photos"] = list(connection.scalars(text("""
         SELECT p.id FROM class_photos p WHERE p.org_id=:org AND p.id=ANY(:photos)
@@ -139,8 +141,8 @@ def run(connection, child_id):
                     WHERE m->>'child_id' IS DISTINCT FROM CAST(:child AS text)), '[]')
                 WHERE org_id=:org AND child_memos @> jsonb_build_array(jsonb_build_object('child_id',CAST(:child AS text)))
             """), key)
-    connection.execute(text("""INSERT INTO events(org_id,actor_type,action,detail)
-        VALUES (:org,'system','child_records_purged',CAST(:detail AS jsonb))"""),
+    event_write(connection, """INSERT INTO events(org_id,actor_type,action,detail,secure_detail)
+        VALUES (:org,'system','child_records_purged',CAST(:detail AS jsonb),:secure_detail)""",
         {"org": key["org"], "detail": json.dumps({"child_id": str(child_id), "deleted": deleted,
             "due": counts, "remaining": row_counts(connection, sources, key)})})
     return names

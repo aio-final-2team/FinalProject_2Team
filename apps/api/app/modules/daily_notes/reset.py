@@ -1,5 +1,6 @@
 """QA 알림장 초기화. 입력 잠금부터 감사 기록까지 한 트랜잭션이에요."""
 
+from app.core.pii_fields import event_write
 import json
 
 from sqlalchemy import text
@@ -46,9 +47,9 @@ def reset(user, classroom_id, note_date):
             connection.execute(text(f"DELETE FROM {table} WHERE org_id=:org AND id=ANY(CAST(:{ids} AS uuid[]))"), values)
         detail = {"tool": "qa_daily_note_reset", "classroom_id": str(classroom_id),
                   "note_date": note_date.isoformat(), "deleted": deleted}
-        connection.execute(text("""
-            INSERT INTO events(org_id,actor_type,actor_id,action,detail)
-            VALUES (:org,'user',:actor,'tool_called',CAST(:detail AS jsonb))
-        """), {"org": user.org_id, "actor": user.id, "detail": json.dumps(detail)})
+        event_write(connection, """
+            INSERT INTO events(org_id,actor_type,actor_id,action,detail,secure_detail)
+            VALUES (:org,'user',:actor,'tool_called',CAST(:detail AS jsonb),:secure_detail)
+        """, {"org": user.org_id, "actor": user.id, "detail": json.dumps(detail)})
     return {"classroom_id": classroom_id, "note_date": note_date,
             "deleted": deleted, "unlinked_replies": unlinked}

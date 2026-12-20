@@ -1,6 +1,6 @@
 """오늘 마무리 진행 AI의 교사·반·날짜 범위 실제 도구함."""
 
-from app.core.pii_fields import pii_json
+from app.core.pii_fields import event_write, pii_json
 
 import json
 import logging
@@ -247,8 +247,8 @@ def _error(error):
 
 def _record_event(*, user, action, detail):
     with transaction() as connection:
-        connection.execute(text("""
-            INSERT INTO events(org_id,actor_type,actor_id,agent_name,action,detail)
-            VALUES (:org,'user',:actor,'day_close',:action,CAST(:detail AS jsonb))
-        """), {"org": user.org_id, "actor": user.id, "action": action,
+        event_write(connection, """
+            INSERT INTO events(org_id,actor_type,actor_id,agent_name,action,detail,secure_detail)
+            VALUES (:org,'user',:actor,'day_close',:action,CAST(:detail AS jsonb),:secure_detail)
+        """, {"org": user.org_id, "actor": user.id, "action": action,
                "detail": json.dumps(detail, ensure_ascii=False)})

@@ -7,7 +7,7 @@
 기록은 photo_scope_changed 이력 하나로 남긴다. detail.withdrawn과 지운 사진 ID가 들어가고, 복원 뒤 다시 적용이 이걸 찾는다.
 """
 
-from app.core.pii_fields import pii_json
+from app.core.pii_fields import event_write, pii_json
 
 import argparse
 import json
@@ -130,10 +130,10 @@ def run(connection, child_id, record=True, at=None):
                   "profile_photo_removed": bool(todo["profile_photo"])}
         detail["solo_class_photo_ids"] = solo_class
         detail["face_gallery_removed"] = todo["face_count"]
-        connection.execute(text("""
-            INSERT INTO events(org_id,actor_type,action,detail)
-            VALUES (:org,'system','photo_scope_changed',CAST(:detail AS jsonb))
-        """), {**key, "detail": json.dumps(detail)})
+        event_write(connection, """
+            INSERT INTO events(org_id,actor_type,action,detail,secure_detail)
+            VALUES (:org,'system','photo_scope_changed',CAST(:detail AS jsonb),:secure_detail)
+        """, {**key, "detail": json.dumps(detail)})
     return todo, video_files + [p["storage_path"] for p in todo["solo_photos"]] + ([todo["profile_photo"]] if todo["profile_photo"] else [])
 
 

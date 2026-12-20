@@ -5,6 +5,9 @@ queued를 한 실행만 가져간다. writer는 트랜잭션 밖에서 호출하
 """
 
 from app.modules.memories.records import draft_run, observed_model
+
+
+from app.core.pii_fields import event_query, event_write, patch_json, pii_json, pii_text, read_rows
 import json
 import logging
 from concurrent.futures import Future
@@ -216,30 +219,28 @@ def _validated(result, payload):
 
 def batch_event(connection, input_id, action, actor_type, *, actor_id=None, **detail):
     """반 묶음 카드에 incident 이력을 남긴다. 칸 이름은 Auto-Healing incident 기록을 따르고 메모 원문은 넣지 않는다."""
-    connection.execute(text("""
-        INSERT INTO events (org_id, card_id, actor_type, actor_id, action, detail)
-        SELECT org_id, id, :actor_type, :actor, :action, CAST(:detail AS jsonb) FROM cards
+    event_write(connection, """
+        INSERT INTO events (org_id, card_id, actor_type, actor_id, action, detail,secure_detail)
+        SELECT org_id, id, :actor_type, :actor, :action, CAST(:detail AS jsonb),:secure_detail FROM cards
         WHERE subject_type='daily_note_batch' AND subject_id=:id
-    """), {"id": input_id, "actor_type": actor_type, "actor": actor_id, "action": action,
+    """, {"id": input_id, "actor_type": actor_type, "actor": actor_id, "action": action,
            "detail": json.dumps({"incident_id": str(input_id), **detail})})
 
 
 def incident_state(connection, input_id):
     """(자동 재시도 횟수, 첫 실패 뒤 큐 대기를 뺀 ms). 현재 실행 대기는 호출자가 뺀다."""
-    return connection.execute(text("""
-        WITH history AS (
-            SELECT e.* FROM events e JOIN cards c ON (c.id,c.org_id)=(e.card_id,e.org_id)
-            WHERE c.subject_type='daily_note_batch' AND c.subject_id=:id
-        ), failure AS (
-            SELECT min(created_at) AS at FROM history
-            WHERE action='tool_failed' OR (action='drafted' AND (detail->>'draft_failed')::int>0)
-        )
-        SELECT count(*) FILTER (WHERE action='agent_requeued' AND actor_type='system'),
-               ((extract(epoch FROM clock_timestamp()-(SELECT at FROM failure))*1000)::bigint
-                 - coalesce(sum((detail->>'queue_wait_ms')::bigint)
-                     FILTER (WHERE created_at>(SELECT at FROM failure) AND action IN ('drafted','tool_failed')),0))::bigint
-        FROM history
-    """), {"id": input_id}).one()
+    rows = connection.execute(event_query("""SELECT e.action,e.actor_type,e.created_at,
+        jsonb_build_object('detail',e.detail,'secure_detail',e.secure_detail) AS detail
+        FROM events e JOIN cards c ON (c.id,c.org_id)=(e.card_id,e.org_id)
+        WHERE c.subject_type='daily_note_batch' AND c.subject_id=:id ORDER BY e.id"""), {"id": input_id}).mappings().all()
+    failures = [row['created_at'] for row in rows if row['action'] == 'tool_failed'
+                or (row['action'] == 'drafted' and int(row['detail'].get('draft_failed') or 0) > 0)]
+    first = min(failures, default=None)
+    # PG의 bigint 변환 반올림과 NULL 경과 시간을 그대로 유지해요.
+    elapsed = connection.scalar(text("SELECT (extract(epoch FROM clock_timestamp()-CAST(:at AS timestamptz))*1000)::bigint"), {'at': first})
+    waiting = sum(int(row['detail'].get('queue_wait_ms') or 0) for row in rows
+                  if first and row['created_at'] > first and row['action'] in ('drafted', 'tool_failed'))
+    return sum(row['action'] == 'agent_requeued' and row['actor_type'] == 'system' for row in rows), (elapsed-waiting if elapsed is not None else None)
 
 
 def requeued(connection, input_id, actor_type, actor_id=None):

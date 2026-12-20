@@ -1,9 +1,10 @@
 """모임 상태·참석·알림을 같은 트랜잭션에 저장해요."""
 
-from app.core.pii_fields import pii_text
+import json
+
+from app.core.pii_fields import event_write, pii_text, read_value
 from sqlalchemy import text
 
-from app.core.pii_fields import read_value
 from app.core import meetups as rules
 from app.core.db import transaction
 from app.core.errors import ApiError
@@ -76,10 +77,10 @@ def update(user, meetup_id, action, value=None):
                     meetup["fixed_slot_id"] = value
                 connection.execute(text("UPDATE class_meetups SET status=:status,fixed_slot_id=:fixed_slot_id WHERE id=:id"), meetup)
                 kind = "class_meetup_" + meetup["status"]
-                event = connection.execute(text("""
-                    INSERT INTO events(org_id,actor_type,actor_id,action,detail)
-                    VALUES (:org,'user',:user,:kind,jsonb_build_object('meetup_id',CAST(:id AS text))) RETURNING *
-                """), {"org": user.org_id, "user": user.id, "kind": kind, "id": meetup_id}).mappings().one()
+                event = event_write(connection, """
+                    INSERT INTO events(org_id,actor_type,actor_id,action,detail,secure_detail)
+                    VALUES (:org,'user',:user,:kind,CAST(:detail AS jsonb),:secure_detail) RETURNING id,org_id,request_id,card_id,actor_type,actor_id,agent_name,action,from_status,to_status,jsonb_build_object('detail',detail,'secure_detail',secure_detail) AS detail,created_at,daily_note_id
+                """, {"org": user.org_id, "user": user.id, "kind": kind, "id": meetup_id, "detail": json.dumps({"meetup_id": str(meetup_id)})}, returning=True).mappings().one()
                 for uid in connection.scalars(text("""
                     SELECT DISTINCT u.id FROM child_guardians g JOIN children c ON (c.id,c.org_id)=(g.child_id,g.org_id)
                     JOIN users u ON (u.id,u.org_id)=(g.user_id,g.org_id)

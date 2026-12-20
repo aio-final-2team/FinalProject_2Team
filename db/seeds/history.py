@@ -7,6 +7,7 @@ ID가 고정이라 다시 실행해도 늘지 않고, 이미 있는 행·지운 
 """
 
 
+from db.seeds.pii import seed_event_write
 import json
 from datetime import date, datetime, time, timedelta
 from functools import lru_cache
@@ -113,10 +114,10 @@ def notify(connection, recipient, kind, key, when, *, body=None, subject=None, s
 
 
 def log(connection, actor, action, when, **detail):
-    connection.execute(text("""
-        INSERT INTO events(org_id,actor_type,actor_id,action,detail,created_at)
-        VALUES (:org,:kind,:actor,:action,CAST(:detail AS jsonb),:when)
-    """), {"org": seed.ORG, "kind": "user" if actor else "system", "actor": actor, "action": action,
+    seed_event_write(connection, """
+        INSERT INTO events(org_id,actor_type,actor_id,action,detail,secure_detail,created_at)
+        VALUES (:org,:kind,:actor,:action,CAST(:detail AS jsonb),:secure_detail,:when)
+    """, {"org": seed.ORG, "kind": "user" if actor else "system", "actor": actor, "action": action,
            "detail": json.dumps({"is_virtual": True, **detail}), "when": when})
 
 
@@ -258,11 +259,11 @@ def seed_notes(connection, days):
                 :teacher,:confirmed,:sent,:written,:checked)
             ON CONFLICT (child_id,note_date) DO NOTHING
         """, writes={"content": 'daily_notes.content', "original": 'daily_notes.ai_original'}), [dict(row, original=row["content"]) for row in notes])
-        connection.execute(text("""
-            INSERT INTO events(org_id,daily_note_id,actor_type,actor_id,action,from_status,to_status,detail,created_at)
-            SELECT :org,:note,'user',:teacher,:action,:before,:after,'{"is_virtual": true}',:when
+        seed_event_write(connection, """
+            INSERT INTO events(org_id,daily_note_id,actor_type,actor_id,action,from_status,to_status,detail,secure_detail,created_at)
+            SELECT :org,:note,'user',:teacher,:action,:before,:after,CAST(:detail AS jsonb),:secure_detail,:when
             WHERE EXISTS (SELECT 1 FROM daily_notes WHERE id=:note)
-        """), events)
+        """, [dict(item, detail=json.dumps({"is_virtual": True})) for item in events])
     if notices:
         connection.execute(seed_text(connection, """
             INSERT INTO notifications(org_id,recipient_id,subject_type,subject_id,kind,title,dedupe_key,

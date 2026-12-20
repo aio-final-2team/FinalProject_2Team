@@ -1,11 +1,11 @@
 """받은함은 staff_inbox, 원장 현황은 director_overview에서 읽어요."""
 
+from app.core.pii_fields import event_query, pii_json, pii_text, read_row, read_rows
 from collections import Counter
 from datetime import datetime, timedelta
 
 from sqlalchemy import text
 
-from app.core.pii_fields import pii_json, pii_text, read_row, read_rows
 from app.api.labels import note_batch_label, staff_label
 from app.core import scope
 from app.core.care import request_intent
@@ -263,7 +263,7 @@ def detail(user, card_id):
         timeline = [
             dict(row)
             for row in connection.execute(
-                text(f"""SELECT * FROM events
+                event_query(f"""SELECT id,org_id,request_id,card_id,actor_type,actor_id,agent_name,action,from_status,to_status,jsonb_build_object('detail',detail,'secure_detail',secure_detail) AS detail,created_at,daily_note_id FROM events
             WHERE org_id=:org AND (request_id=:request OR card_id=:id) AND {visible_events()} ORDER BY id"""),
                 {"org": user.org_id, "request": card["request_id"], "id": card_id},
             ).mappings()
@@ -314,9 +314,7 @@ def overview(user):
         result["reassignments"] = [
             {"card_id": ev["card_id"], **ev["detail"], "at": ev["created_at"]}
             for ev in connection.execute(
-                text(
-                    "SELECT card_id,detail,created_at FROM events WHERE org_id=:org AND action='reassigned' ORDER BY id"
-                ),
+                event_query("""SELECT card_id,jsonb_build_object('detail',detail,'secure_detail',secure_detail) AS detail,created_at FROM events WHERE org_id=:org AND action='reassigned' ORDER BY id"""),
                 {"org": user.org_id},
             ).mappings()
         ]

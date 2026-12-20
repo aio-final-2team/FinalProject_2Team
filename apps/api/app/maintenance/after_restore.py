@@ -4,12 +4,12 @@ export: 복원하기 전, 지금 DB에서 백업 시각 뒤의 변경을 JSON으
 apply: 복원한 DB에 그 JSON을 적용한다. 두 번 돌려도 결과가 같다. 파일은 지우지 않으니 다음에 media_sweep을 돌린다.
 """
 
+from app.core.pii_fields import event_query, event_write, pii_json, pii_text
 import argparse
 import json
 import sys
 from datetime import datetime, timedelta, timezone
 
-from app.core.pii_fields import pii_json, pii_text
 from sqlalchemy import text
 
 from app.core.db import transaction
@@ -27,10 +27,10 @@ def rows(connection, sql, **params):
 
 def export(connection, since):
     start = since - MARGIN
-    events = rows(connection, """
-        SELECT id,org_id,actor_type,actor_id,agent_name,action,detail,created_at FROM events
+    events = [dict(row) for row in connection.execute(event_query("""
+        SELECT id,org_id,actor_type,actor_id,agent_name,action,jsonb_build_object('detail',detail,'secure_detail',secure_detail) AS detail,created_at FROM events
         WHERE created_at > :start AND action = ANY(:actions) ORDER BY id
-    """, start=start, actions=list(FEED_ACTIONS))
+    """), dict(start=start, actions=list(FEED_ACTIONS))).mappings()]
     return {
         "since": since.isoformat(), "exported_at": datetime.now(timezone.utc).isoformat(),
         "posts_deleted": rows(connection, "SELECT id,org_id,deleted_at FROM feed_posts WHERE deleted_at > :start "
@@ -104,13 +104,17 @@ def apply(connection, data):
             withdraw_in(connection, item["id"], check=False)
             count["accounts_withdrawn"] += 1
     # 같은 시각·내용의 이력이 있으면 넣지 않는다. 복원한 DB에 없는 사용자의 이력은 FK 때문에 건너뛴다.
-    run("events", """
-        INSERT INTO events(org_id,actor_type,actor_id,agent_name,action,detail,created_at)
-        SELECT :org_id,:actor_type,:actor_id,:agent_name,:action,CAST(:detail AS jsonb),:created_at
-        WHERE NOT EXISTS (SELECT 1 FROM events WHERE org_id=:org_id AND action=:action
-                          AND created_at=:created_at AND detail=CAST(:detail AS jsonb))
-          AND (CAST(:actor_id AS uuid) IS NULL OR EXISTS (SELECT 1 FROM users WHERE id=:actor_id AND org_id=:org_id))
-    """, [{**e, "detail": json.dumps(e["detail"])} for e in data["events"]])
+    count['events'] = 0
+    for item in data['events']:
+        params = dict(item, detail=json.dumps(item['detail']))
+        existing = connection.scalars(event_query("""SELECT jsonb_build_object('detail',detail,'secure_detail',secure_detail) AS detail
+            FROM events WHERE org_id=:org_id AND action=:action AND created_at=:created_at"""), params)
+        if any(connection.scalar(text('SELECT CAST(:left AS jsonb)=CAST(:right AS jsonb)'),
+                                 {'left': json.dumps(detail), 'right': params['detail']}) for detail in existing):
+            continue
+        count['events'] += event_write(connection, """INSERT INTO events(org_id,actor_type,actor_id,agent_name,action,detail,secure_detail,created_at)
+            SELECT :org_id,:actor_type,:actor_id,:agent_name,:action,CAST(:detail AS jsonb),:secure_detail,:created_at
+            WHERE CAST(:actor_id AS uuid) IS NULL OR EXISTS (SELECT 1 FROM users WHERE id=:actor_id AND org_id=:org_id)""", params).rowcount
     count["orgs_purged"] = 0
     for item in data.get("orgs_purged", []):
         org = item["org_id"]

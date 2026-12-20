@@ -4,13 +4,13 @@
 다른 기관 행은 읽지 않고, 그 행을 거부 이력의 FK로도 연결하지 않는다.
 """
 
+from app.core.pii_fields import event_write, pii_json, read_row
 import json
 from contextlib import nullcontext
 from datetime import datetime
 
 from sqlalchemy import text
 
-from app.core.pii_fields import pii_json, read_row
 from app.core.db import transaction
 from app.core.errors import ApiError
 from app.core.request_id import active_trace_id
@@ -22,10 +22,10 @@ def _checked(user, row, allowed, resource, resource_id, *, request_id=None, card
         return row
     # 호출 쪽 변경 트랜잭션과 별도로 기록한다. 이어지는 ApiError로 이력이 롤백되지 않는다.
     with transaction() as connection:
-        connection.execute(text("""
-            INSERT INTO events (org_id, request_id, card_id, actor_type, actor_id, action, detail)
-            VALUES (:org, :request_id, :card_id, 'user', :actor, 'permission_denied', CAST(:detail AS jsonb))
-        """), {"org": user.org_id, "actor": user.id,
+        event_write(connection, """
+            INSERT INTO events (org_id, request_id, card_id, actor_type, actor_id, action, detail,secure_detail)
+            VALUES (:org, :request_id, :card_id, 'user', :actor, 'permission_denied', CAST(:detail AS jsonb),:secure_detail)
+        """, {"org": user.org_id, "actor": user.id,
                "request_id": request_id if row is not None else None,
                "card_id": card_id if row is not None else None,
                "detail": json.dumps({"resource": resource, "resource_id": str(resource_id),

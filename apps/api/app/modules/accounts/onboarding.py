@@ -1,12 +1,12 @@
 """원 개설과 명단 변경을 기관 범위 안에서 원자적으로 저장해요."""
 
+from app.core.pii_fields import event_write, read_row, write_row
 import json
 from datetime import datetime
 
 from sqlalchemy import text
 
 from app.core.field_crypto import encrypt
-from app.core.pii_fields import read_row, write_row
 from app.core import onboarding as rules, scope
 from app.core.config import settings
 from app.core.db import transaction
@@ -32,10 +32,10 @@ def _directory(connection, directory_id):
 
 
 def _event(connection, user, action, **detail):
-    connection.execute(text("""
-        INSERT INTO events(org_id,actor_type,actor_id,action,detail)
-        VALUES (:org,'user',:user,:action,CAST(:detail AS jsonb))
-    """), {"org": user.org_id, "user": user.id, "action": action, "detail": json.dumps(detail, default=str)})
+    event_write(connection, """
+        INSERT INTO events(org_id,actor_type,actor_id,action,detail,secure_detail)
+        VALUES (:org,'user',:user,:action,CAST(:detail AS jsonb),:secure_detail)
+    """, {"org": user.org_id, "user": user.id, "action": action, "detail": json.dumps(detail, default=str)})
 
 
 def open_director(account, body):

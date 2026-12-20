@@ -1,8 +1,8 @@
 """T46 등록 인계자 조회·재검사와 교직원 실제 확인. 요청 행 잠금으로 직렬화해요."""
 
+from app.core.pii_fields import event_query, pii_json, read_rows
 from sqlalchemy import text
 
-from app.core.pii_fields import pii_json, read_rows
 from app.core import scope
 from app.core.care import care_view, check_decision, check_parent_change, request_intent, result_line, updated_detail
 from app.core.constants import UNREGISTERED_PICKUP_CHECK
@@ -15,8 +15,8 @@ from app.modules.requests.events import record, set_status
 
 
 def history(connection, req):
-    return connection.execute(text(f"""
-        SELECT action,to_status,detail,created_at FROM events
+    return connection.execute(event_query(f"""
+        SELECT action,to_status,jsonb_build_object('detail',detail,'secure_detail',secure_detail) AS detail,created_at FROM events
         WHERE request_id=:id AND org_id=:org AND card_id IS NULL AND {visible_events()} ORDER BY id
     """), {"id": req["id"], "org": req["org_id"]}).mappings().all()
 

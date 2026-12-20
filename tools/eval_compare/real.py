@@ -10,7 +10,7 @@ from time import perf_counter
 from unittest.mock import patch
 from uuid import UUID, uuid4
 
-from app.core.pii_fields import pii_json, pii_text
+from app.core.pii_fields import event_query, pii_json, pii_text
 from sqlalchemy import text
 
 from tools.eval_compare import env, run
@@ -378,9 +378,9 @@ def _legacy(job, event, s, step):
         if job == "request":
             req = _classification(conn, key)
             step["classifications"][str(key)] = req
-            step["fallbacks"].extend(conn.scalars(text("""
-                SELECT DISTINCT detail->>'handoff_reason' FROM events WHERE request_id=:id AND detail ? 'handoff_reason'
-            """), params))
+            step["fallbacks"].extend(dict.fromkeys(detail['handoff_reason'] for detail in conn.scalars(event_query("""
+                SELECT jsonb_build_object('detail',detail,'secure_detail',secure_detail) AS detail FROM events WHERE request_id=:id
+            """), params) if 'handoff_reason' in detail))
             status = req["status"]
             for r in conn.execute(pii_json("""
                 SELECT c.*,c.id AS card_id,q.child_id,q.classroom_id FROM cards c JOIN requests q ON q.id=c.request_id
@@ -539,11 +539,10 @@ def _measure(_, event, s, engine, factory, fail_tool):
         else:
             with db.transaction() as conn:
                 _read(conn, step, event, before, s.child_id, staff)
-                step["fallbacks"] = list(conn.scalars(text("""
-                    SELECT e.detail->>'handoff_reason' FROM events e JOIN agent_dispatch d
-                    ON d.id::text=e.detail->>'dispatch_id' WHERE e.detail ? 'handoff_reason'
-                    AND d.id<>ALL(CAST(:old AS uuid[]))
-                """), dict(old=before)))
+                step["fallbacks"] = [detail['handoff_reason'] for detail in conn.scalars(event_query("""
+                    SELECT jsonb_build_object('detail',e.detail,'secure_detail',e.secure_detail) AS detail FROM events e JOIN agent_dispatch d
+                    ON d.id::text=e.detail->>'dispatch_id' WHERE d.id<>ALL(CAST(:old AS uuid[]))
+                """), dict(old=before)) if 'handoff_reason' in detail]
             # 자유 지시는 접수 때 담당을 모른다. 04가 고른 담당이 하나면 그 이름으로 센다.
             roles = {d["actor"] for d in step["dispatches"]}
             chosen = next(iter(roles)) if len(roles) == 1 else "staff_instruction"

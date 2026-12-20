@@ -1,5 +1,6 @@
 """가상 기억·규칙·승인 답. demo → documents 뒤에 실행하며 기존 결정·삭제는 보존해요."""
 
+from db.seeds.pii import seed_event_write
 import json
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -75,10 +76,10 @@ def seed_memories(connection):
                                       ("approved", seed.TEACHER, values["sent"]),
                                       ("sent", seed.TEACHER, values["sent"]),
                                       ("completed", seed.TEACHER, values["sent"])):
-                connection.execute(text("""
-                    INSERT INTO events(org_id,request_id,card_id,actor_type,actor_id,action,detail,created_at)
-                    VALUES (:org,:request,:card,'user',:actor,:action,CAST(:detail AS jsonb),:at)
-                """), {**values, "actor": actor, "action": action, "at": at,
+                seed_event_write(connection, """
+                    INSERT INTO events(org_id,request_id,card_id,actor_type,actor_id,action,detail,secure_detail,created_at)
+                    VALUES (:org,:request,:card,'user',:actor,:action,CAST(:detail AS jsonb),:secure_detail,:at)
+                """, {**values, "actor": actor, "action": action, "at": at,
                        "detail": json.dumps({"is_virtual": True, "seed_key": answer["key"],
                                              "decision": values["decision"],
                                              "text": answer["answer"].removesuffix(" 궁금한 점은 언제든 알려 주세요.")

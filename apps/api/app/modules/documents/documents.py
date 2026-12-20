@@ -1,9 +1,9 @@
 """교직원 자료 목록. 기관·현재 담당 반을 먼저 거른 뒤 쪽을 나눠요."""
 
+from app.core.pii_fields import event_query, pii_text
 import hashlib
 from datetime import datetime
 
-from app.core.pii_fields import pii_text
 from sqlalchemy import text
 from sqlalchemy.exc import NoResultFound
 
@@ -66,15 +66,15 @@ def list_documents(user, page, size, sort):
         total = connection.scalar(text("SELECT count(*)" + conditions), values)
         if values["offset"] >= total:
             return {"items": [], "total": total, "page": page, "size": size}
-        rows = connection.execute(pii_text("""
+        rows = connection.execute(event_query(pii_text("""
             SELECT d.*,
                 ARRAY(SELECT dc.classroom_id FROM document_classrooms dc
                       WHERE (dc.document_id,dc.org_id)=(d.id,d.org_id) ORDER BY dc.classroom_id) AS classroom_ids,
                 (SELECT count(*) FROM document_chunks ch
                  WHERE (ch.document_id,ch.org_id)=(d.id,d.org_id)) AS chunk_count,
-                (SELECT e.detail FROM events e WHERE e.org_id=d.org_id AND e.action='tool_failed'
+                (SELECT jsonb_build_object('detail',e.detail,'secure_detail',e.secure_detail) FROM events e WHERE e.org_id=d.org_id AND e.action='tool_failed'
                  AND e.detail->>'document_id'=CAST(d.id AS text) ORDER BY e.id DESC LIMIT 1) AS job_error
-        """ + conditions + f" ORDER BY d.created_at {direction}, d.id {direction} LIMIT :limit OFFSET :offset", reads=('documents.title', 'documents.source_url')),
+        """ + conditions + f" ORDER BY d.created_at {direction}, d.id {direction} LIMIT :limit OFFSET :offset", reads=('documents.title', 'documents.source_url')), columns=('job_error',)),
                                   values).mappings().all()
     items = []
     for row in rows:

@@ -1,5 +1,6 @@
 """QA 서버의 사람별 원 초기화·요청 이력·배포 정보."""
 
+from app.core.pii_fields import event_query, event_write
 import json
 import os
 from pathlib import Path as FilePath
@@ -74,9 +75,8 @@ def reset(user: CurrentUser = Depends(current_user)):
         remove_signup_orphans(connection, account_ids)
         # shortcut: 사진·문서 파일은 남겨요. 디스크 정리가 필요해지면 별도 보존 정책으로 처리해요.
         seeded = populate(connection, org, source)
-        connection.execute(text("""INSERT INTO events(org_id,actor_type,actor_id,action,detail)
-            VALUES (:org,'user',:actor,'tool_called',CAST(:detail AS jsonb))"""),
-            {"org": user.org_id, "actor": user.id, "detail": json.dumps({"tool": "qa_sandbox_reset",
+        event_write(connection, """INSERT INTO events(org_id,actor_type,actor_id,action,detail,secure_detail)
+            VALUES (:org,'user',:actor,'tool_called',CAST(:detail AS jsonb),:secure_detail)""", {"org": user.org_id, "actor": user.id, "detail": json.dumps({"tool": "qa_sandbox_reset",
              "deleted": deleted, "trace_id": active_trace_id.get()})})
     return {"org_name": org["name"], "deleted": deleted, "seeded": seeded}
 
@@ -85,14 +85,15 @@ def reset(user: CurrentUser = Depends(current_user)):
 def traces(trace_id: Annotated[str, Path(min_length=1, max_length=128)], user: CurrentUser = Depends(current_user)):
     if settings.data_backend == "db":
         with transaction() as connection:
-            events = list(connection.execute(text("""SELECT created_at,action,actor_type,agent_name,
-                request_id,card_id,daily_note_id,detail FROM events
-                WHERE org_id=:org AND detail->>'trace_id'=:trace ORDER BY created_at,id"""),
+            events = list(connection.execute(event_query("""SELECT created_at,action,actor_type,agent_name,
+                request_id,card_id,daily_note_id,jsonb_build_object('detail',detail,'secure_detail',secure_detail) AS detail FROM events
+                WHERE org_id=:org ORDER BY created_at,id"""),
                 {"org": user.org_id, "trace": trace_id}).mappings())
     else:
         from app.mock import store
         events = sorted((vars(event) for event in store.state().events if event.org_id == user.org_id
                          and event.detail.get("trace_id") == trace_id), key=lambda event: event["created_at"])
+    events = [event for event in events if event["detail"].get("trace_id") == trace_id]
     return {"trace_id": trace_id, "events": events,
             "errors": [row for row in list(qa_errors) if row["trace_id"] == trace_id
                        and row["org_id"] == user.org_id]}

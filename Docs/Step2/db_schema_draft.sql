@@ -486,6 +486,7 @@ CREATE TABLE events (
     detail       jsonb NOT NULL DEFAULT '{}',   -- 비밀값·불필요한 개인정보는 넣지 않음
     created_at   timestamptz NOT NULL DEFAULT now(),
     daily_note_id uuid,                 -- 아이별 알림장 연결(v0.9)
+    secure_detail text,
     FOREIGN KEY (request_id, org_id) REFERENCES requests(id, org_id),
     FOREIGN KEY (card_id, org_id) REFERENCES cards(id, org_id),
     FOREIGN KEY (actor_id, org_id) REFERENCES users(id, org_id)

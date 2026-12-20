@@ -5,19 +5,20 @@
 판정 규칙은 DB 스키마 설계서 2.6 '초안 실패와 복구 기록'과 같다. 이력의 칸만 읽고 메모 원문은 읽지 않는다.
 """
 
+from app.core.pii_fields import event_query
 import argparse
 import os
 from collections import Counter
 from datetime import date, datetime, time, timedelta, timezone
 from statistics import mean, median
 
-from sqlalchemy import create_engine, text
+from sqlalchemy import create_engine
 
 KST = timezone(timedelta(hours=9))
 COLUMNS = ("incident_id", "detected_failure", "selected_strategy", "retry_count", "fallback_used",
            "recovery_status", "validation_result", "duration_ms", "trigger", "queue_wait_ms")
 EVENTS = """
-    SELECT e.id, e.created_at, e.card_id, c.subject_id AS input_id, e.action, e.actor_type, e.detail FROM events e
+    SELECT e.id, e.created_at, e.card_id, c.subject_id AS input_id, e.action, e.actor_type, jsonb_build_object('detail',e.detail,'secure_detail',e.secure_detail) AS detail FROM events e
     JOIN cards c ON (c.id, c.org_id) = (e.card_id, e.org_id)
     WHERE c.subject_type = 'daily_note_batch' AND e.action IN ('tool_failed', 'agent_requeued', 'drafted')
       AND e.created_at >= :since AND e.created_at < :until
@@ -28,8 +29,8 @@ EVENTS = """
 def child_recovery(connection, since, until, jobs):
     """draft_failed를 실제 기록한 아이만 추적한다. 교사 수정·확인은 AI 복구로 세지 않는다."""
     histories = {}
-    for row in connection.execute(text("""
-        SELECT n.input_id,n.child_id,e.created_at,e.to_status,e.detail FROM events e
+    for row in connection.execute(event_query("""
+        SELECT n.input_id,n.child_id,e.created_at,e.to_status,jsonb_build_object('detail',e.detail,'secure_detail',e.secure_detail) AS detail FROM events e
         JOIN daily_notes n ON (n.id,n.org_id)=(e.daily_note_id,e.org_id)
         WHERE e.action='daily_note_drafted' AND e.actor_type='agent'
           AND e.created_at>=:since AND e.created_at<:until ORDER BY e.created_at,e.id
@@ -77,7 +78,7 @@ def child_recovery(connection, since, until, jobs):
 
 def summarize(connection, since, until):
     jobs = {}
-    for row in connection.execute(text(EVENTS), {"since": since, "until": until}).mappings():
+    for row in connection.execute(event_query(EVENTS), {"since": since, "until": until}).mappings():
         jobs.setdefault(row["card_id"], []).append(row)
     incidents, handed_children = [], 0
     for events in jobs.values():

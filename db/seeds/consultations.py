@@ -1,5 +1,6 @@
 """상담 요청부터 확정·완료까지 이어진 가상 사례. 날짜는 최초 적재일 기준이에요."""
 
+from db.seeds.pii import seed_event_write
 import json
 from datetime import datetime, time, timedelta
 
@@ -97,13 +98,13 @@ def seed_case(connection, key, start, classroom, child, parent, teacher, *, done
         steps.append(("completed", "sent_or_booked", "completed", teacher))
     for minute, (action, before, after, actor) in enumerate(steps):
         at = values["end"] if action == "completed" else created + timedelta(minutes=minute)
-        event = connection.execute(text("""
-            INSERT INTO events(org_id,request_id,card_id,actor_type,actor_id,action,from_status,to_status,detail,created_at)
-            VALUES (:org,:request,:card,:actor_type,:actor,:action,:before,:after,CAST(:detail AS jsonb),:at)
-            RETURNING *
-        """), {**values, "actor_type": "user" if actor else "system", "actor": actor, "action": action,
+        event = seed_event_write(connection, """
+            INSERT INTO events(org_id,request_id,card_id,actor_type,actor_id,action,from_status,to_status,detail,secure_detail,created_at)
+            VALUES (:org,:request,:card,:actor_type,:actor,:action,:before,:after,CAST(:detail AS jsonb),:secure_detail,:at)
+            RETURNING id,org_id,request_id,card_id,actor_type,actor_id,agent_name,action,from_status,to_status,jsonb_build_object('detail',detail,'secure_detail',secure_detail) AS detail,created_at,daily_note_id
+        """, {**values, "actor_type": "user" if actor else "system", "actor": actor, "action": action,
                "before": before, "after": after, "at": at,
-               "detail": json.dumps({"is_virtual": True, "slot_id": slot_id})}).mappings().one()
+               "detail": json.dumps({"is_virtual": True, "slot_id": slot_id})}, returning=True).mappings().one()
         notify_event(connection, event, req, card)
         # 과거의 시연 알림은 이미 앱에 전달된 상태예요. 외부 발송은 하지 않아요.
         connection.execute(text("""

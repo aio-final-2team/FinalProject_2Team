@@ -1,5 +1,6 @@
 """상담 후보는 30분씩 계산해요. 후보·학부모 체크는 확정 예약이 아니에요."""
 
+from app.core.pii_fields import event_value
 from datetime import date, datetime, time, timedelta
 import json
 from math import ceil
@@ -259,10 +260,7 @@ def propose_slots(connection, req, card, teacher, round_no=None, *, preferred_ti
         return []
     rules = slot_rules(connection, req["org_id"], teacher)
     if preferred_times is None:
-        preferred_times = connection.scalar(text("""
-            SELECT detail->>'preferred_times' FROM events WHERE request_id=:id AND detail ? 'preferred_times'
-            ORDER BY id DESC LIMIT 1
-        """), {"id": req["id"]})
+        preferred_times = event_value(connection, 'preferred_times', 'request_id=:id\n            ORDER BY id DESC ', {"id": req["id"]}, present=True)
     if preferred_times is None:
         # 첫 후보는 상담 요청 글의 희망(예: '다음 주 오후 4시 이후')을 읽어요(T04 4.1 주제·방식·선호 시간).
         # 희망 시간이 없는 글이면 빠른 순서를 써요.

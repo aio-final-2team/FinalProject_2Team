@@ -1,5 +1,6 @@
 """카드 결정은 접수 → 연결 배정 → 카드 → 시간 자원 순으로 잠그고 한 번에 저장해요."""
 
+from app.core.pii_fields import event_value, patch_json, pii_json, read_row
 import json
 import logging
 from contextlib import contextmanager
@@ -236,10 +237,7 @@ def _refill(conn, req, card, count=3, *, replacement=False):
     from app.modules.consultations.slots import fallback_preference
 
     # 충돌·담당 변경 중에는 외부 모델을 부르지 않고 기존 시간 해석 대역을 쓴다.
-    preferred = conn.scalar(text("""
-        SELECT detail->>'preferred_times' FROM events WHERE request_id=:id AND detail ? 'preferred_times'
-        ORDER BY id DESC LIMIT 1
-    """), {"id": req["id"]}) or req["body"]
+    preferred = event_value(conn, 'preferred_times', 'request_id=:id\n        ORDER BY id DESC ', {"id": req["id"]}, present=True) or req["body"]
     now = datetime.now(KST)
     candidates = _slot_candidates(conn, req, teacher, now, fallback_preference(preferred, now), count)
     if replacement:

@@ -2,7 +2,7 @@
 
 from typing import get_args
 
-from app.core.pii_fields import pii_json, pii_text
+from app.core.pii_fields import event_value, event_query, pii_json, pii_text
 
 from sqlalchemy import text
 
@@ -255,10 +255,7 @@ def choices(user, request_id, body):
         if card is None:
             raise ApiError(409, "INVALID_TRANSITION")
         # 접수 잠금 안에서 같은 카드의 직전 희망을 대조해 동시 재전송도 한 번만 반영한다.
-        repeat = repropose and body.preferred_times == connection.scalar(text("""
-            SELECT detail->>'preferred_times' FROM events
-            WHERE request_id=:id AND card_id=:card ORDER BY id DESC LIMIT 1
-        """), dict(id=request_id, card=card["id"]))
+        repeat = repropose and body.preferred_times == event_value(connection, 'preferred_times', 'request_id=:id AND card_id=:card ORDER BY id DESC LIMIT 1', dict(id=request_id, card=card["id"]), present=False)
         teacher = card["assignee_id"]
         if repropose and not repeat:
             from agents.graphs.role_tools import slot_question
@@ -349,8 +346,8 @@ def detail(user, request_id):
         messages = ports.messages(connection, user.org_id, request_id)
         label = parent_label if user.role == "parent" else staff_label
         timeline = []
-        for event in connection.execute(text("""
-            SELECT to_status,detail,created_at FROM events WHERE request_id=:id AND org_id=:org AND to_status IS NOT NULL ORDER BY id
+        for event in connection.execute(event_query("""
+            SELECT to_status,jsonb_build_object('detail',detail,'secure_detail',secure_detail) AS detail,created_at FROM events WHERE request_id=:id AND org_id=:org AND to_status IS NOT NULL ORDER BY id
         """), values).mappings():
             name = label(event["to_status"], req["type"], req["assignee_id"], req["parent_confirmed_at"],
                          cancelled_by_parent=event["detail"].get("cancelled_by_parent", False))

@@ -1,5 +1,6 @@
 """초대·승인을 계정→초대→원아 순서로 잠그고 관련 알림과 함께 저장해요."""
 
+from app.core.pii_fields import event_write, read_row
 import json
 from datetime import datetime
 from types import SimpleNamespace
@@ -19,11 +20,11 @@ from app.modules.notifications.notifications import enqueue
 
 
 def _event(connection, org_id, actor_id, action, **detail):
-    return dict(connection.execute(text("""
-        INSERT INTO events(org_id,actor_type,actor_id,action,detail)
-        VALUES (:org,:type,:actor,:action,CAST(:detail AS jsonb)) RETURNING *
-    """), {"org": org_id, "type": "user" if actor_id else "system", "actor": actor_id,
-           "action": action, "detail": json.dumps(detail, default=str)}).mappings().one())
+    return dict(event_write(connection, """
+        INSERT INTO events(org_id,actor_type,actor_id,action,detail,secure_detail)
+        VALUES (:org,:type,:actor,:action,CAST(:detail AS jsonb),:secure_detail) RETURNING id,org_id,request_id,card_id,actor_type,actor_id,agent_name,action,from_status,to_status,jsonb_build_object('detail',detail,'secure_detail',secure_detail) AS detail,created_at,daily_note_id
+    """, {"org": org_id, "type": "user" if actor_id else "system", "actor": actor_id,
+           "action": action, "detail": json.dumps(detail, default=str)}, returning=True).mappings().one())
 
 
 def _child(connection, user, child_id):

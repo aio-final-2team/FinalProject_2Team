@@ -1,8 +1,9 @@
 """앱 안 알림만 발송 처리해요. 행 잠금과 발송 상태를 같은 트랜잭션에 두어요."""
 
+from app.core.pii_fields import event_write, pii_text, patch_json
+import json
 from datetime import datetime, timedelta
 
-from app.core.pii_fields import pii_text, patch_json
 from sqlalchemy import text
 
 from app.modules.notifications import guardian_delivery
@@ -18,15 +19,14 @@ RETRY_SECONDS = 60
 
 def _failure(connection, notification, code, attempts):
     guardian_delivery.record(connection, notification, "failed", attempts, code)
-    connection.execute(text("""
-        INSERT INTO events(org_id,request_id,card_id,daily_note_id,actor_type,action,detail)
+    event_write(connection, """
+        INSERT INTO events(org_id,request_id,card_id,daily_note_id,actor_type,action,detail,secure_detail)
         VALUES (:org,:request,:card,:note,'system','tool_failed',
-                jsonb_build_object('notification_id',CAST(:id AS bigint),'code',CAST(:code AS text),
-                                   'attempts',CAST(:attempts AS integer)))
-    """), {"org": notification["org_id"], "request": notification["request_id"],
+                CAST(:detail AS jsonb),:secure_detail)
+    """, {"org": notification["org_id"], "request": notification["request_id"],
            "card": notification["card_id"], "note": notification["subject_id"]
            if notification["subject_type"] == "daily_note" else None,
-           "id": notification["id"], "code": code, "attempts": attempts})
+           "detail": json.dumps({"notification_id": notification["id"], "code": code, "attempts": attempts})})
     if attempts >= MAX_ATTEMPTS or code == "RECIPIENT_UNAVAILABLE":
         patch_json(connection, 'cards.draft', 'id=:card AND org_id=:org',
                    {"card": notification["card_id"], "org": notification["org_id"]}, {'notify_failed': True})

@@ -91,6 +91,7 @@ FIELDS: tuple[PiiField, ...] = (
     PiiField("checkpoints", "metadata", 'json', json_keys=('*',)),
     PiiField("checkpoint_blobs", "blob", 'bytes'),
     PiiField("checkpoint_writes", "blob", 'bytes'),
+    PiiField("events", "secure_detail", "text"),
 )
 
 # 스키마는 프로세스 동안 고정이다. 행마다 SSOT 전체를 훑지 않는다.
@@ -368,3 +369,77 @@ def _connection_value(value):
         return True
     except ValueError:
         return False
+
+
+# 이력의 일반 상세는 명시한 연결 ID와 결과 코드만 공개해요.
+EVENT_IDS = frozenset("followup_request_id face_id request_id card_id daily_note_id input_id child_id classroom_id document_id chunk_id notification_id review_id dispatch_id incident_id message_id hold_id replaces post_id comment_id photo_id meetup_id run_id slot_id resource_id trace_id card_version draft_version review_version version".split())
+EVENT_CODES = {
+    "withdrawn": (True,),
+    "handoff_reason": ("ai_timeout", "ai_failed", "card_missing", "write_failed", "check_failed"),
+    "review_action": ("recheck", "release", "dismiss", "link"),
+    "outcome": ("superseded",),
+    "code": ("UPSTREAM_UNAVAILABLE", "DELIVERY_FAILED", "RECIPIENT_UNAVAILABLE"),
+}
+
+
+def split_event_detail(detail, *, ids=EVENT_IDS, codes=EVENT_CODES):
+    """모르는 키·중첩 객체·코드 자리에 들어온 자유 글은 전부 비공개로 옮겨요."""
+    if isinstance(detail, str):
+        detail = json.loads(detail)
+    if not isinstance(detail, dict):
+        raise ValueError('이력 상세는 객체여야 해요')
+    public, private = {}, {}
+    for key, value in detail.items():
+        allowed = key in ids and not isinstance(value, (dict, list)) and _connection_value(value)
+        allowed = allowed or (key == 'message_id' and isinstance(value, str) and value.isascii() and value.isdecimal())
+        allowed = allowed or (key in codes and type(value) is type(codes[key][0]) and value in codes[key])
+        (public if allowed else private)[key] = value
+    return public, private
+
+
+def event_write(connection, statement, params, *, returning=False):
+    """명시한 INSERT의 두 저장 칸을 같은 트랜잭션에서 써요. SQL을 해석하지 않아요."""
+    if isinstance(params, list):
+        values = [event_params(item) for item in params]
+    else:
+        values = event_params(params)
+    return connection.execute(event_query(statement) if returning else text(statement), values)
+
+
+def event_params(params):
+    public, private = split_event_detail(params['detail'])
+    return dict(params, detail=json.dumps(public, ensure_ascii=False, allow_nan=False),
+                secure_detail=encode_value(json.dumps(private, ensure_ascii=False, allow_nan=False), 'events.secure_detail'))
+
+
+def read_event_detail(value):
+    if value is None:
+        return None
+    if split_event_detail(value['detail'])[1]:
+        raise ValueError('일반 이력에 비공개 상세가 있어요')
+    private = json.loads(decode_value(value['secure_detail'], 'events.secure_detail')) if value['secure_detail'] is not None else {}
+    if not isinstance(private, dict) or private.keys() & value['detail'].keys():
+        raise ValueError('이력 상세의 키가 겹쳐요')
+    return {**value['detail'], **private}
+
+
+class _EventDetail(TypeDecorator):
+    impl = Text
+    cache_ok = True
+
+    def process_result_value(self, value, dialect):
+        return read_event_detail(json.loads(value) if isinstance(value, str) else value)
+
+
+def event_query(statement, *, columns=('detail',)):
+    types = {}
+    if hasattr(statement, 'selected_columns'):
+        types = {column.key: column.type for column in statement.selected_columns}
+        statement = statement.element
+    query = text(statement) if isinstance(statement, str) else statement
+    return query.columns(**(types | dict.fromkeys(columns, _EventDetail())))
+
+
+def event_value(connection, key, where, params, *, present=False):
+    rows = connection.scalars(event_query("SELECT jsonb_build_object('detail',detail,'secure_detail',secure_detail) AS detail FROM events WHERE "+where), params)
+    return next((value.get(key) for value in rows if not present or key in value), None)
