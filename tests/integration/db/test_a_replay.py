@@ -185,7 +185,16 @@ def test_replay(seeded_db, monkeypatch, tmp_path, measurements, case, parallel):
             assert not cards.reviews(conn, seed.NEIGHBORHOOD_ORG, r["id"])
             with pytest.raises(LookupError):
                 store.get_dispatch(conn, seed.NEIGHBORHOOD_ORG, r["id"])
-        assert not record["combined"]["approval"]
+        if case == "H7":
+            # 계측기는 보호자 이외의 글도 최종 동작으로 센다. H7 안내 한 건만 허용한다.
+            notice = conn.execute(text("""
+                SELECT sender_type,sender_id,body FROM request_messages
+                WHERE org_id=:org AND request_id=:rid AND id>:mid
+            """), dict(org=ORG, rid=incident.source_id, mid=incident.input_version)).one()
+            assert notice.sender_type == "agent" and notice.sender_id is None and notice.body.strip()
+            assert record["combined"]["approval"] == 1
+        else:
+            assert not record["combined"]["approval"]
         assert all(not group["approval"] for group in record["roles"].values())
         assert not record["error"], record
         assert [(r["work_type"], r["role"]) for r in rows] == [(j, ROUTES[j]) for j in jobs]

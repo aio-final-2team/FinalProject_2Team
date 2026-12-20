@@ -2,7 +2,7 @@
 
 import logging
 import os
-from concurrent.futures import wait
+from concurrent.futures import Future, wait
 from contextlib import contextmanager, nullcontext
 from dataclasses import replace
 from datetime import date, datetime, timedelta
@@ -16,9 +16,10 @@ from agents.compare import holds
 from agents.graphs.dispatch import _save, dispatch
 from agents.graphs.role_tools import stopped
 from agents.graphs.role_worker import run_worker
+from agents.guardrails import refusal
 from agents.llm import OpenAIModel
 from app.core import users
-from app.core.constants import CARE_REQUEST_TYPES
+from app.core.constants import CARE_REQUEST_TYPES, OUT_OF_SCOPE_MESSAGES
 from app.core.db import transaction
 from app.core.request_id import active_trace_id
 from app.core.schedule import KST
@@ -28,6 +29,7 @@ from app.modules.orchestration.interfaces import CardDraft, Incident, OwnerPorts
 from app.modules.orchestration.scope import build_scope
 from app.modules.requests import commands, supervisor
 from app.modules.requests.events import record, set_status
+from app.modules.requests.ports import latest_parent_version
 
 log = logging.getLogger(__name__)
 INTERVAL = timedelta(minutes=5)
@@ -81,11 +83,19 @@ def owner_ports(note_review=None):
                       memories.load_child_notes, saved_answers.find_saved_answer)
 
 
+def run_claimed_review(conn, event, claim, *, lease_until, inputs=None, note_review=None):
+    """사진·마감의 선점과 저장은 호출자가 잡은 연결에서 한 트랜잭션으로 끝낸다."""
+    owners = owner_ports(note_review)
+    # 알림장은 아이별 검토를 한 반 카드에 연결하는 저장 함수를 함께 쓴다.
+    owners = replace(owners, transaction=lambda: nullcontext(conn), cards=note_review or owners.cards)
+    return dispatch(event, owners, claim, lease_until=lease_until, parallel=False, inputs=inputs)
+
+
 def _request(conn, event, *, lock=False):
     org, rid = event.org_id, event.source_id
     req = commands.get_request(conn, org, rid, lock=lock)
     messages = commands.messages(conn, org, rid)
-    latest = max(m["id"] for m in messages if m["sender_role"] == "parent")
+    latest = latest_parent_version(messages)
     if latest != event.input_version or req["status"] in ("completed", "rejected"):
         return None, ""
     return req, supervisor.Dialogue([m for m in messages if m["id"] <= latest])
@@ -93,7 +103,7 @@ def _request(conn, event, *, lock=False):
 
 def _incident(conn, row):
     org, source, kind = row["org_id"], UUID(row["source_id"]), row["source_kind"]
-    teacher = commands._user(org, row["teacher_id"], "teacher") if row["teacher_id"] else None
+    teacher = commands._user(org, row["teacher_id"], "teacher") if row["teacher_id"] and kind != "event_check" else None
     req = None
     if kind == "request":
         req = commands.get_request(conn, org, source)
@@ -101,7 +111,13 @@ def _incident(conn, row):
     elif kind == "event_check":
         from app.modules.documents import ingest
         doc = ingest._row(conn, org, source)
-        actor = commands._user(org, doc["uploaded_by"], "teacher", "director")
+        if doc["classroom_ids"]:
+            actor = commands._user(org, doc["uploaded_by"], "teacher", "director")
+        else:
+            staff = ingest.event_staff(conn, org, row["classroom_id"], datetime.now(KST).date())
+            if not staff:
+                raise PermissionError("행사를 점검할 담임 또는 원장이 필요해요")
+            actor = commands._user(org, staff.id, staff.role)
     else:
         actor = teacher
     scope = build_scope(conn, org, actor, classroom_id=row["classroom_id"], child_id=row["child_id"],
@@ -110,37 +126,101 @@ def _incident(conn, row):
                     scope, row["trace_id"])
 
 
-def _notify_followup(conn, req, reviews):
+def _automatic_report(item, reviews):
+    return item["status"] in ("escalated", "failed") and any(
+        row["kind"] == "director_report" and row["purpose"] == "human" for row in reviews)
+
+
+def _unassigned_followup(conn, org, key, source, reviews):
+    # 같은 글의 모든 항목이 끝나고 원장 보고가 없을 때만 미배정 카드를 원장에게 연결한다.
+    items = conn.execute(text("""
+        SELECT id,status FROM agent_dispatch
+        WHERE org_id=:org AND incident_id=:incident AND input_version=:version AND seq IS NOT NULL
+        ORDER BY seq,id
+    """), dict(org=org, incident=source["incident_id"], version=source["input_version"])).mappings().all()
+    if any(item["status"] == "open" for item in items):
+        return
+    grouped = [(item, reviews if item["id"] == key else cards.reviews(conn, org, item["id"])) for item in items]
+    if any(_automatic_report(item, rows) for item, rows in grouped):
+        return
+    for _, rows in grouped:
+        for row in rows:
+            if row["card_id"] and row["status"] == "unassigned":
+                return row["card_id"]
+
+
+def _followup_event(conn, req, source, *, retry=False):
+    # 보통 분류 중 쌓인 글은 접수를 다시 연 이력으로 묶는다. 안내로 수신이 끝났으면 그 뒤 글이 기준이다.
+    event = conn.execute(text("""
+        SELECT e.id,e.created_at,e.action,e.to_status,m.id AS added_id,m.created_at AS added_at
+        FROM events m JOIN events e ON e.org_id=m.org_id AND e.request_id=m.request_id AND e.id<=m.id
+        WHERE m.org_id=:org AND m.request_id=:rid AND m.action='message_added' AND m.detail->>'message_id'=:mid
+          AND e.to_status <> 'classified'
+        ORDER BY e.id DESC LIMIT 1
+    """), dict(org=req["org_id"], rid=req["id"], mid=str(source["input_version"]))).mappings().first()
+    if not event:
+        return
+    if event["action"] == "message_added" and event["to_status"] == "received":
+        return event
+    # 검토 중의 일반 추가 글은 접수 때 바로 알린다. 그때 수신자가 없었던 경우에만 복구한다.
+    if ((event["action"] == "classified" and event["to_status"] == "awaiting_review")
+            or (retry and event["to_status"] in ("awaiting_review", "needs_info"))):
+        return dict(id=event["added_id"], created_at=event["added_at"])
+
+
+def _notify_followup(conn, req, key, reviews):
     from app.modules.notifications.notifications import enqueue
 
-    if not reviews or req["type"] in CARE_REQUEST_TYPES:
+    if req["type"] in CARE_REQUEST_TYPES:
         return
-    # 마지막 글까지의 상태 전이를 본다. 분류만 끝난 동안에는 접수를 다시 연 글의 알림이 아직 남아 있다.
-    event = conn.execute(text("""
-        SELECT id,created_at,action,to_status FROM events
-        WHERE org_id=:org AND request_id=:rid AND to_status <> 'classified'
-          AND id <= (SELECT id FROM events WHERE org_id=:org AND request_id=:rid
-                     AND action='message_added' AND detail->>'message_id'=:mid)
-        ORDER BY id DESC LIMIT 1
-    """), dict(org=req["org_id"], rid=req["id"], mid=str(reviews[0]["input_version"]))).mappings().first()
-    if not event or event["action"] != "message_added" or event["to_status"] != "received":
+    org = req["org_id"]
+    source = reviews[0] if reviews else store.get_dispatch(conn, org, key)
+    if not (event := _followup_event(conn, req, source)):
         return
     for review in reviews:
         if not review["card_id"] or review["status"] in ("done", "rejected"):
             continue
-        recipient = review["assignee_id"] or conn.scalar(text("""
-            SELECT id FROM users WHERE org_id=:org AND role='director' AND is_active ORDER BY id LIMIT 1
-        """), dict(org=req["org_id"]))
-        if recipient:
+        if recipient := review["assignee_id"]:
             enqueue(conn, dict(event, card_id=review["card_id"]), req, recipient, "parent_message")
+    if card_id := _unassigned_followup(conn, org, key, source, reviews):
+        director = conn.scalar(text("""
+            SELECT id FROM users WHERE org_id=:org AND role='director' AND is_active ORDER BY id LIMIT 1
+        """), dict(org=org))
+        if director:
+            enqueue(conn, dict(event, card_id=card_id), req, director, "parent_message")
 
 
-def _advance(conn, req, claim, result):
+def _scope_notice(conn, req, result, notices):
+    for hold in result.holds:
+        if hold.code != "H7":
+            continue
+        if len(hold.evidence) != 1 or hold.evidence[0] not in OUT_OF_SCOPE_MESSAGES:
+            log.warning("H7 안내 분류를 확인할 수 없어요")
+            return
+        kind, = hold.evidence
+        # 호출자가 잡은 접수 잠금 안에서 요청·종류별 안내와 이력을 함께 커밋한다.
+        if conn.scalar(text("""
+            SELECT 1 FROM events WHERE org_id=:org AND request_id=:rid AND action='checked'
+              AND detail->>'scope_notice_kind'=:kind LIMIT 1
+        """), dict(org=req["org_id"], rid=req["id"], kind=kind)):
+            return
+        body = (notices or {}).get(kind, OUT_OF_SCOPE_MESSAGES[kind])
+        mid = commands.append_scope_notice(conn, req["org_id"], req["id"], body)
+        record(conn, req, "checked", actor_type="agent", agent_name="supervisor",
+               scope_notice_kind=kind, message_id=mid)
+        return kind
+
+
+def _advance(conn, req, claim, result, notices=None):
     org, key = req["org_id"], claim.dispatch_id
     if req["type"] in CARE_REQUEST_TYPES or req["status"] in ("sent_or_booked", "on_hold"):
         return
+    notice = _scope_notice(conn, req, result, notices)
+    if notice == "other_teacher" and req["type"] == result.item.work_type == "consultation":
+        # 타 교사 지목을 담임 예약 동의로 바꾸지 않는다. H7 아래 담임 확인 카드만 연결한다.
+        cards.save_card(conn, org, key, CardDraft("consult_slots", "manual", {}))
     reviews = cards.reviews(conn, org, key)
-    _notify_followup(conn, req, reviews)
+    _notify_followup(conn, req, key, reviews)
     if req["status"] == "escalated":
         return
     if any(r.needed == "human" for r in result.reports):
@@ -154,7 +234,7 @@ def _advance(conn, req, claim, result):
             if card["kind"] == "consult_slots":
                 set_status(conn, req, "needs_info", action="info_requested", card=card)
             elif card["kind"] == "reply_draft":
-                record(conn, req, "drafted", card=card, actor_type="agent", agent_name="document")
+                cards.record_initial_draft(conn, req, card)
                 set_status(conn, req, "awaiting_review", action="checked", card=card,
                            actor_type="agent", agent_name="checker")
 
@@ -169,6 +249,9 @@ class _Run:
     def __init__(self, event, root, body, inputs):
         self.event, self.root, self.body, self.inputs = event, root, body, inputs
         self.claims, self.timeouts, self.plan = {}, set(), {}
+        self.notices = {}
+        self.late_targets = {}
+        self.finished = Future()
         self.reply_deadline = None
         self.save_by = monotonic() + INTERVAL.total_seconds() - 5
         owners = owner_ports()
@@ -191,16 +274,59 @@ class _Run:
             if future.done():
                 return future.result()
             self.timeouts.add(item)
+            # 인계 저장이 먼저 커밋돼야 이미 끝난 future의 콜백도 같은 빈 카드를 찾는다.
+            self.finished.add_done_callback(lambda _: self.watch_late(item, future))
             return _manual(item, runner.HANDOFF_FACTS["ai_timeout"])
 
+    def remember_late(self, conn, claim, item):
+        if self.event.source_kind != "request" or item.work_type != self.event.request_type:
+            return
+        linked = [r for r in cards.reviews(conn, self.event.org_id, claim.dispatch_id)
+                  if r["kind"] == "reply_draft" and r["card_id"]]
+        if len(linked) == 1:
+            self.late_targets[item] = (claim, linked[0]["card_id"])
+
+    def watch_late(self, item, future):
+        # 인계 트랜잭션에서 고정한 카드만 받는다. 커밋 직후 반려도 새 카드를 채우지 않는다.
+        if target := self.late_targets.get(item):
+            future.add_done_callback(lambda f: self.fill_late(item, *target, f))
+
+    def fill_late(self, item, claim, target, future):
+        try:
+            result = future.result()
+            if result.item != item:
+                raise ValueError("늦은 답변 항목이 달라요")
+            if not result.cards:
+                return
+            with transaction() as conn:
+                for draft in result.cards:
+                    self.reply.fill_late_draft(conn, self.event, claim, target, 1, draft)
+        except Exception as exc:
+            log.warning("A 늦은 초안 저장 생략 error_type=%s", type(exc).__name__)
+
     def json(self, system, user):
-        proposal = OpenAIModel("SUPERVISOR").json(system, user)
+        if self.event.request_type in supervisor.RISK_TYPES and not self.plan:
+            system += "\n권한 밖 안내에 쓸 말투로, 보호자 글이 격식체면 최상위 formal에 true, 아니면 false를 적는다."
+        proposal = supervisor.request_model(OpenAIModel("SUPERVISOR"), self.event).json(system, user)
         if self.event.request_type and not self.plan:
             # 재개할 때 원문·모델 답을 저장하거나 다시 묻지 않도록 검증된 분류 값만 남긴다.
             replay = SimpleNamespace(json=lambda *_: proposal)
-            _, pieces = supervisor.classify_items(self.event.request_type, self.body, replay)
+            whole, pieces = supervisor.classify_items(self.event.request_type, self.body, replay)
             self.plan = {i: fields for i, (_, _, fields) in enumerate(pieces, 1)}
+            if not any(f["urgency"] == "urgent" for f in (whole, *self.plan.values())):
+                for fields in self.plan.values():
+                    if fields["out_of_scope_kind"]:
+                        fields["formal"] = isinstance(proposal, dict) and proposal.get("formal") is True
+                        self._prepare_notice(fields)
         return proposal
+
+    def _prepare_notice(self, fields):
+        # 모델은 분류 직후나 재개 시 잠금 밖에서만 호출한다. 인계·무모델은 고정 안내를 쓴다.
+        stop = holds.classification(fields)
+        if stop and stop.code == "H7" and self.event.request_type in supervisor.RISK_TYPES:
+            kind, = stop.evidence
+            if kind not in self.notices:
+                self.notices[kind] = refusal.compose(kind, formal=fields.get("formal") is True)
 
     @contextmanager
     def transaction(self):
@@ -211,6 +337,8 @@ class _Run:
                 return
             if done := getattr(conn, "_completed_item", None):
                 _advance(conn, *done)
+                if done[2].item in self.timeouts:
+                    self.remember_late(conn, done[1], done[2].item)
 
     def classify(self, conn, org, rid, fields):
         if not _request(conn, self.event, lock=True)[0]:
@@ -223,6 +351,8 @@ class _Run:
         for key, item in zip(keys, items, strict=True):
             if fields := self.plan.get(item.seq):
                 flags = {k: fields.get(k) for k in ("risk_level", "urgency", "intent", "out_of_scope_kind")}
+                if fields.get("formal"):
+                    flags["formal"] = True
                 record(conn, {"id": self.event.source_id, "org_id": org}, "assigned", dispatch_id=str(key), flags=flags)
         return keys
 
@@ -248,8 +378,9 @@ class _Run:
                 raise _Superseded
             if result.item in self.timeouts:
                 record(conn, req, "checked", handoff_reason="ai_timeout", dispatch_id=str(claim.dispatch_id))
-            conn._completed_item = (req, claim, result)
-        store.complete(conn, org, claim, result)
+            conn._completed_item = (req, claim, result, self.notices)
+        finish = store.fail if result.item in self.timeouts else store.complete
+        finish(conn, org, claim, result)
 
     def execute(self, row):
         event = self.event
@@ -263,10 +394,12 @@ class _Run:
             req = _request(conn, event)[0] if event.request_type else None
             fields, part = self.flags(conn, req, row, item)
         stop = holds.classification(fields)
+        if event.request_type and os.getenv("LLM_MODEL_SUPERVISOR") and os.getenv("OPENAI_API_KEY"):
+            self._prepare_notice(fields)
         result = RoleResult(item)
         if not (stop and stop.skip_worker) and fields.get("intent") != "notice":
             batch = [(item, supervisor.safe_body(part), fields)]
-            result, = run_worker(self.ports, event, batch, self.inputs, None)
+            result, = run_worker(self.ports, event, batch, dict(self.inputs, claims={item: self.root}), None)
             result, = self.ports.final_check(event, (result,))
         _save(self.ports, event, self.root, stopped(result, stop), self.inputs)
 
@@ -311,17 +444,24 @@ class _Run:
                     continue
                 item = _item(row)
                 result = RoleResult(item)
+                finish = store.complete
                 if req or not event.request_type:
                     fields, _ = self.flags(conn, req, row, item)
                     stop = holds.classification(fields)
                     if (stop and stop.skip_worker) or fields.get("intent") == "notice":
                         result = stopped(result, stop)
-                    elif req and item.work_type in ("inquiry", "complaint"):
-                        result = _manual(item, HANDOFF_FACTS[reason])
                     else:
-                        result = RoleResult(item, reports=(Report(HANDOFF_FACTS[reason]),))
+                        if req and item.work_type in ("inquiry", "complaint"):
+                            result = _manual(item, HANDOFF_FACTS[reason])
+                        else:
+                            result = RoleResult(item, reports=(Report(HANDOFF_FACTS[reason]),))
+                        if reason in ("ai_failed", "ai_timeout"):
+                            finish = store.fail
                     record(conn, req or {"org_id": org, "id": None}, "checked", handoff_reason=reason, dispatch_id=str(key))
-                _save(replace(self.ports, transaction=lambda: nullcontext(conn), store=store), event, claim, result, {})
+                owners = replace(self.ports, transaction=lambda: nullcontext(conn), store=_Ports(store, complete=finish))
+                _save(owners, event, claim, result, {})
+                if reason == "ai_timeout":
+                    self.remember_late(conn, claim, item)
                 if req:
                     _advance(conn, req, claim, result)
 
@@ -342,7 +482,6 @@ _RECHECK_SOURCES = ("photo", "daily_note")
 def _recheck(conn, row):
     from app.core import scope
     from app.modules.daily_notes import review, runner
-    from app.modules.photos import ports
 
     org, key = row["org_id"], row["id"]
     claim = store.claim(conn, org, key, datetime.now(KST) + INTERVAL)
@@ -358,23 +497,31 @@ def _recheck(conn, row):
         from app.core.errors import ApiError
 
         # 원장이 올린 사진에는 teacher_id가 없다. 재점검을 요청한 교직원의 현재 권한을 확인한다.
-        actor_id = conn.scalar(text("""
-            SELECT e.actor_id FROM events e JOIN agent_reviews r ON e.detail->>'review_id'=r.id::text
+        actor_id, recheck_id = conn.execute(text("""
+            SELECT e.actor_id,e.id FROM events e JOIN agent_reviews r ON e.detail->>'review_id'=r.id::text
             WHERE e.org_id=:org AND r.org_id=:org AND r.dispatch_id=:key AND e.action='checked'
               AND e.actor_type='user' AND e.detail->>'review_action'='recheck' ORDER BY e.id DESC LIMIT 1
-        """), dict(org=org, key=key))
+        """), dict(org=org, key=key)).first() or (None, None)
         try:
             actor = commands._user(org, actor_id, "teacher", "director")
             target = build_scope(conn, org, actor, classroom_id=row["classroom_id"], child_id=row["child_id"])
         except (ApiError, PermissionError):
             report = Report("사진 재점검 요청자의 권한을 확인할 수 없어요.")
             store.complete(conn, org, claim, RoleResult(item, reports=(report,)))
-            cards.save_review(conn, org, key, CardDraft("director_report", "human", {"summary": report.reason}))
+            # 같은 사유라도 다른 재점검 요청이면 이전 보고에 대한 원장 확인을 이어받지 않는다.
+            payload = {"summary": report.reason, "evidence_ids": [recheck_id] if recheck_id is not None else []}
+            cards.save_review(conn, org, key, CardDraft("director_report", "human", payload))
             return
         event = Incident(org, row["incident_id"], "photo", UUID(row["source_id"]), row["input_version"],
                          None, target, row["trace_id"])
-        result = ports.review_photos(conn, org, event, item)
-        _save(replace(owner_ports(), transaction=lambda: nullcontext(conn)), event, claim, result, {})
+        owners = replace(owner_ports(), transaction=lambda: nullcontext(conn))
+        # 한 아이의 검토에 여러 사진을 선택했다면 대표 사진 외의 근거도 현재 권한으로 다시 읽는다.
+        ids = next((r["payload"].get("evidence_ids") for r in cards.reviews(conn, org, key)
+                    if r["kind"] == "needs_info" and r["purpose"] == "photo"), None)
+        if ids and ids != [row["source_id"]]:
+            owners.photos.photo_results(conn, org, target, tuple(map(UUID, ids)))
+        result = owners.photos.review_photos(conn, org, event, item)
+        _save(owners, event, claim, result, {})
         return
 
     # 반 전체의 현재 근거만 재검사한다. 초안 재생성과 보류 해제는 기존 교사 결정을 따른다.
@@ -392,22 +539,50 @@ def _recheck(conn, row):
     store.complete(conn, org, claim, result)
 
 
-def run_dispatch(dispatch_id, *, handoff=False):
+def _lock_attempt(conn, row):
+    # 접수 잠금 뒤 같은 시도를 잠가야 store.claim까지 새 재점검이 끼어들지 않는다.
+    return conn.scalar(text("""
+        SELECT 1 FROM agent_dispatch WHERE org_id=:org_id AND id=:id AND attempt=:attempt
+          AND status='open' AND lease_until IS NULL FOR UPDATE SKIP LOCKED
+    """), row)
+
+
+def _first_requeue_attempt(conn, row):
+    # 번호 없는 큐 ID는 첫 재전달에만 쓴다. 순회 이력이 없는 직접 실행이면 None이다.
+    return conn.scalar(text("""
+        SELECT coalesce(detail->>'attempt','0')::integer FROM events
+        WHERE org_id=:org AND action='agent_requeued' AND detail->>'dispatch_id'=:key
+        ORDER BY id LIMIT 1
+    """), dict(org=row["org_id"], key=str(row["id"])))
+
+
+def run_dispatch(dispatch_id, *, handoff=False, expected_attempt=None):
     from app.modules.requests import runner
 
+    if expected_attempt is None and isinstance(dispatch_id, str) and ":" in dispatch_id:
+        dispatch_id, number = dispatch_id.split(":", 1)
+        expected_attempt = int(number)
     with transaction() as conn:
         row = conn.execute(text("SELECT * FROM agent_dispatch WHERE id=:id AND status='open'"),
                            dict(id=dispatch_id)).mappings().one_or_none()
         if not row or row["lease_until"]:
             return
+        if expected_attempt is None and row["attempt"] > 1:
+            expected_attempt = _first_requeue_attempt(conn, row)
+        if expected_attempt is not None and row["attempt"] != expected_attempt:
+            return
         if row["source_kind"] in _RECHECK_SOURCES and row["seq"] is not None and row["attempt"] > 1:
-            return _recheck(conn, row)
+            if _lock_attempt(conn, row):
+                return _recheck(conn, row)
+            return
         if row["source_kind"] not in SOURCES:
             return
         event = _incident(conn, row)
         org, inputs, body = event.org_id, {}, ""
         if event.request_type:
             req, body = _request(conn, event, lock=True)
+        if not _lock_attempt(conn, row):
+            return
         claim = store.claim(conn, org, row["id"], datetime.now(KST) + INTERVAL)
         if not claim:
             return
@@ -426,6 +601,7 @@ def run_dispatch(dispatch_id, *, handoff=False):
                     store.complete(conn, org, claim, RoleResult(_item(row), reports=(Report("행사 원문 확인 필요"),)))
                 return
     token = active_trace_id.set(event.trace_id)
+    run = None
     try:
         run = _Run(event, claim, body, inputs)
         if handoff:
@@ -442,7 +618,41 @@ def run_dispatch(dispatch_id, *, handoff=False):
             log.warning("A 배정 실행 실패 id=%s error_type=%s", dispatch_id, type(exc).__name__)
             run.handoff("ai_failed")
     finally:
+        if run:
+            run.finished.set_result(None)
         active_trace_id.reset(token)
+
+
+def event_recheck(conn, director, item):
+    """원장의 결정을 그 시점의 같은 반·행사 최신 A 문서판과 시도에만 연결한다."""
+    from app.modules.consultations import event_checks
+    from app.modules.documents.calendar import listing
+
+    org, room = director.org_id, item["classroom_id"]
+    pending = event_checks.pending_check(conn, org, room, item["id"])
+    if not pending:
+        return {}
+    ids = [str(s["document_id"]) for event in listing(director, date.min, date.max)["items"]
+           if event["title"] == pending.event_key for s in event["sources"]]
+    target = conn.execute(text("""
+        SELECT * FROM agent_dispatch WHERE org_id=:org AND classroom_id=:room AND source_kind='event_check'
+          AND source_id=ANY(:ids) AND input_version>:version AND (seq IS NULL OR work_type='event_check')
+        ORDER BY input_version DESC,seq NULLS LAST LIMIT 1 FOR UPDATE
+    """), dict(org=org, room=room, ids=ids, version=pending.source_version)).mappings().first()
+    if not target or target["lease_until"]:
+        return {}
+    # 일반 점검이 아직 시작되지 않았으면 분류에, 이미 끝났으면 H1 항목에만 결정을 붙인다.
+    if target["status"] == "held" and target["work_type"] == "event_check" and conn.scalar(text("""
+        SELECT id FROM agent_holds WHERE org_id=:org_id AND dispatch_id=:id AND code='H1' AND released_at IS NULL
+    """), target):
+        if not store.reopen_dispatch(conn, org, target["id"]):
+            return {}
+        attempt = target["attempt"] + 1
+    elif target["status"] == "open":
+        attempt = max(target["attempt"], 1)
+    else:
+        return {}
+    return dict(event_dispatch=str(target["id"]), event_attempt=attempt, pending_check=str(pending.id))
 
 
 def _event_inputs(conn, event, claim, job):
@@ -456,6 +666,25 @@ def _event_inputs(conn, event, claim, job):
             if job == "correction":
                 data = event_checks.schedule_read(conn, event.org_id, event, item["title"])
                 return dict(data, event_key=item["title"])
+            decision = conn.execute(text("""
+                SELECT e.actor_id, e.detail->>'pending_check' AS pending FROM events e
+                JOIN users u ON (u.id,u.org_id)=(e.actor_id,e.org_id)
+                WHERE e.org_id=:org AND e.actor_type='user' AND e.action='checked' AND u.role='director' AND u.is_active
+                  AND e.detail->>'review_action'='recheck' AND e.detail->>'event_dispatch'=:dispatch
+                  AND e.detail->>'event_attempt'=:attempt
+                ORDER BY e.id DESC LIMIT 1 FOR SHARE OF u
+            """), dict(org=event.org_id, dispatch=str(claim.dispatch_id), attempt=str(claim.attempt))).first()
+            if decision:
+                data = event_checks.event_inputs(conn, event, claim, item["title"], confirmed_by=decision.actor_id,
+                                                 pending_id=UUID(decision.pending))
+                if not data["correction_pending"] and not data["conflicts"]:
+                    hold = conn.scalar(text("""
+                        SELECT id FROM agent_holds WHERE org_id=:org AND dispatch_id=:dispatch
+                          AND code='H1' AND released_at IS NULL
+                    """), dict(org=event.org_id, dispatch=claim.dispatch_id))
+                    if hold:
+                        store.release_hold(conn, event.org_id, hold, decision.actor_id)
+                return data
             return event_checks.event_inputs(conn, event, claim, item["title"])
 
 
@@ -464,12 +693,12 @@ def run_source(kind, source_id):
     with transaction() as conn:
         if store.started_design(conn, kind, source_id) == "legacy":
             return False
-        keys = conn.scalars(text("""
-            SELECT id FROM agent_dispatch WHERE source_kind=:kind AND source_id=:id
+        keys = conn.execute(text("""
+            SELECT id,attempt FROM agent_dispatch WHERE source_kind=:kind AND source_id=:id
               AND status='open' AND lease_until IS NULL ORDER BY input_version,seq
         """), dict(kind=kind, id=str(source_id))).all()
-    for key in keys:
-        run_dispatch(key)
+    for key, attempt in keys:
+        run_dispatch(key, expected_attempt=attempt)
     return True
 
 
@@ -480,13 +709,37 @@ def _retry_report(row):
             return
         req, _ = _request(conn, _incident(conn, item), lock=True)
         if req:
-            cards.save_review(conn, row.org_id, row.dispatch_id, CardDraft("director_report", "human", row.payload))
-            _notify_followup(conn, req, cards.reviews(conn, row.org_id, row.dispatch_id))
+            draft = CardDraft("director_report", "human", row.payload)
+            review_id = cards.save_review(conn, row.org_id, row.dispatch_id, draft)
+            # 교사가 나중에 올린 보고는 원래 배정 결과를 바꾸지 않는다. 자동 보고의 알림만 복구한다.
+            reviews = cards.reviews(conn, row.org_id, row.dispatch_id)
+            if _automatic_report(item, reviews):
+                report = next(r for r in reviews if r["id"] == review_id)
+                _notify_followup(conn, req, row.dispatch_id, [report])
+
+
+def _retry_followup(row):
+    from app.modules.notifications.notifications import enqueue_missing_followup
+
+    with transaction() as conn:
+        item = store.get_dispatch(conn, row.org_id, row.dispatch_id)
+        req, _ = _request(conn, _incident(conn, item), lock=True)
+        if not req or req["type"] in CARE_REQUEST_TYPES or req["status"] not in ("awaiting_review", "needs_info"):
+            return
+        event = _followup_event(conn, req, item, retry=True)
+        if not event:
+            return
+        # 순회 목록을 읽은 뒤 원장이 먼저 재배정했다면 지금 담당자에게만 연결한다.
+        card = cards.get_card(conn, row.org_id, row.card_id)
+        if card["request_id"] != req["id"] or card["status"] not in ("unassigned", "pending"):
+            return
+        enqueue_missing_followup(conn, event, req, card)
 
 
 def sweep(now, mode):
     """각 배정의 재전달 시각을 같은 잠금 아래 남긴다. 전송 실패도 다음 회차에 인계한다."""
     from app.core.jobs import isolated_step, publish
+    from app.modules.notifications.notifications import missing_followups
 
     pending = []
     with transaction() as conn:
@@ -496,8 +749,11 @@ def sweep(now, mode):
               AND EXISTS (SELECT FROM users WHERE org_id=r.org_id AND role='director' AND is_active)
             ORDER BY r.incident_id,r.dispatch_id
         """)).all()
+        followups = missing_followups(conn)
     for row in reports:
         isolated_step("director_report", lambda: _retry_report(row))
+    for row in followups:
+        isolated_step("parent_message", lambda: _retry_followup(row))
     with transaction() as conn:
         args = dict(kinds=list(SOURCES), rechecks=list(_RECHECK_SOURCES), now=now, before=now - INTERVAL)
         for org in conn.scalars(text("""
@@ -512,21 +768,23 @@ def sweep(now, mode):
             ORDER BY id FOR UPDATE SKIP LOCKED
         """), args).mappings():
             key, org = row["id"], row["org_id"]
-            last = conn.scalar(text("""
-                SELECT max((detail->>'requeued_at')::timestamptz) FROM events
+            last, requeued_before = conn.execute(text("""
+                SELECT max((detail->>'requeued_at')::timestamptz)
+                           FILTER (WHERE coalesce(detail->>'attempt','0')=:attempt), count(*) > 0
+                FROM events
                 WHERE org_id=:org AND action='agent_requeued' AND detail->>'dispatch_id'=:key
-                  AND coalesce(detail->>'attempt','0')=:attempt
-            """), dict(org=org, key=str(key), attempt=str(row["attempt"])))
+            """), dict(org=org, key=str(key), attempt=str(row["attempt"]))).one()
             if last and last > args["before"]:
                 continue
             if not last:
                 rid = row["source_id"] if row["source_kind"] == "request" else None
                 record(conn, {"org_id": org, "id": rid}, "agent_requeued", dispatch_id=str(key),
                        trace_id=row["trace_id"], attempt=row["attempt"], requeued_at=now.isoformat())
-            pending.append((key, bool(last)))
-    for key, exhausted in pending:
+            pending.append((key, row["attempt"], bool(last), requeued_before))
+    for key, attempt, exhausted, requeued_before in pending:
         if mode == "worker" and not exhausted:
-            publish("agent_dispatch", key)
+            # 같은 배정의 다음 재전달부터는 이전 큐 작업과 구별되는 ID를 쓴다.
+            publish("agent_dispatch", f"{key}:{attempt}" if requeued_before else key)
         else:
-            isolated_step("agent_dispatch", lambda: run_dispatch(key, handoff=exhausted))
+            isolated_step("agent_dispatch", lambda: run_dispatch(key, handoff=exhausted, expected_attempt=attempt))
     return len(pending)

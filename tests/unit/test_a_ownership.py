@@ -31,27 +31,13 @@ EXCLUDED = {
 SQL_EXCEPTIONS = {
     ("requests/agent_stub.py", "new_card"): "legacy thread 연결 또는 알림 없는 원장 카드 생성",
     ("documents/answer.py", "save_legacy_metadata"): "legacy 답변의 편집판을 유지하며 검사 결과 저장",
-    ("daily_notes/notes.py", "draft"): "기존 반 카드 생성, A는 review.create_batch 사용",
-    ("daily_notes/notes.py", "regenerate"): "기존 재생성 시각 저장, A는 review.enqueue 사용",
     ("daily_notes/notes.py", "send"): "기존 발송 때 묶음 카드 닫기(develop 그대로), A는 cards.touch 사용",
-    ("daily_notes/runner.py", "requeued"): "기존 재시도 시각 저장, A 배정이 없을 때만 실행",
-    ("daily_notes/runner.py", "run_daily_note_drafts"): "기존 대기 시간·시작 시각과 검증 결과를 legacy 카드에 저장",
-    ("documents/public_sources.py", "_legacy_law"): "기존 법령 근거 추가와 미확인 표시, scope 없는 옛 회신 전용",
-    ("requests/requests.py", "_expire"): "develop부터 공유하는 기한 보류 복귀와 판 증가",
-    ("requests/requests.py", "parent_message"): "기존 회신 재개, A는 추가 글 배정 후 먼저 반환",
 }
 # 같은 함수에 다른 표나 추가 쓰기가 들어와도 잡도록, 확인한 명령만 한 번씩 소진한다.
 SQL_WRITES = {
     ("requests/agent_stub.py", "new_card"): [("insert", "cards")],
     ("documents/answer.py", "save_legacy_metadata"): [("update", "cards")],
-    ("daily_notes/notes.py", "draft"): [("insert", "cards")],
-    ("daily_notes/notes.py", "regenerate"): [("update", "cards")],
     ("daily_notes/notes.py", "send"): [("update", "cards")],
-    ("daily_notes/runner.py", "requeued"): [("update", "cards")],
-    ("daily_notes/runner.py", "run_daily_note_drafts"): [("update", "cards")] * 2,
-    ("documents/public_sources.py", "_legacy_law"): [("insert", "card_evidence"), ("update", "cards")],
-    ("requests/requests.py", "_expire"): [("update", "cards")],
-    ("requests/requests.py", "parent_message"): [("update", "cards")],
 }
 PURE_IMPORTS = {
     ("consultations/event_checks.py", "app.modules.documents.conflicts.normalize_label"): "행사명 문자열 정리",
@@ -83,14 +69,75 @@ def sources():
             yield name, path.read_text()
 
 
+def sql_words(sql):
+    """주석은 경계로, 값은 빈 토큰으로 두고 인용하지 않은 낱말만 정규화한다."""
+    i = 0
+    while i < len(sql):
+        char = sql[i]
+        if char.isspace():
+            i += 1
+        elif sql.startswith("--", i):
+            end = sql.find("\n", i + 2)
+            i = len(sql) if end < 0 else end + 1
+        elif sql.startswith("/*", i):
+            depth, i = 1, i + 2
+            while i < len(sql) and depth:
+                if sql.startswith("/*", i):
+                    depth, i = depth + 1, i + 2
+                elif sql.startswith("*/", i):
+                    depth, i = depth - 1, i + 2
+                else:
+                    i += 1
+        elif char in "\"'":
+            end = i + 1
+            escaped = char == "'" and sql[max(0, i-1):i].lower() == "e" and (
+                i < 2 or not (sql[i-2].isalnum() or sql[i-2] in "_$"))
+            while end < len(sql):
+                if escaped and sql[end] == "\\":
+                    end += 2
+                elif sql[end] == char:
+                    if sql[end:end+2] != char * 2:
+                        break
+                    end += 2
+                else:
+                    end += 1
+            yield '"' + sql[i+1:end].replace('""', '"') + '"' if char == '"' else ""
+            i = end + 1
+        elif char == "$" and (end := sql.find("$", i + 1)) >= 0 and (
+                end == i + 1 or sql[i+1:end].isidentifier()):
+            delimiter = sql[i:end+1]
+            end = sql.find(delimiter, end + 1)
+            yield ""
+            i = len(sql) if end < 0 else end + len(delimiter)
+        elif char.isalnum() or char == "_":
+            end = i + 1
+            while end < len(sql) and (sql[end].isalnum() or sql[end] in "_$"):
+                end += 1
+            yield sql[i:end].lower()
+            i = end
+        else:
+            yield char
+            i += 1
+
+
 def writes(sql):
     # shortcut: 정적 SQL 리터럴 대상. 표 이름을 동적으로 조립하는 명령이 생기면 생성기에서도 검사한다.
-    words = sql.lower().replace('"', '').replace("public.", "").replace("(", " ").replace(";", " ").split()
-    for i, word in enumerate(words):
-        if word in TABLE and i and words[i-1] == "update":
-            yield "update", word
-        elif word in TABLE and i >= 2 and words[i-2:i] in (["insert", "into"], ["delete", "from"]):
-            yield words[i-2], word
+    words = list(sql_words(sql)) + [""] * 4
+    for i, verb in enumerate(words[:-4]):
+        target = i + 1
+        if verb in ("insert", "delete") and words[target] == ("into" if verb == "insert" else "from"):
+            target += 1
+        elif verb != "update":
+            continue
+        if verb != "insert" and words[target] == "only":
+            target += 1
+            if words[target] == "(":
+                target += 1
+        if words[target].removeprefix('"').removesuffix('"') == "public" and words[target+1] == ".":
+            target += 2
+        table = words[target].removeprefix('"').removesuffix('"')
+        if table in TABLE and words[target+1] != ".":
+            yield verb, table
 
 
 def scoped_nodes(node, scope="", parent=None):
@@ -127,9 +174,9 @@ def test_sql_owners():
 
 def test_unlisted_write():
     path = "daily_notes/notes.py"
-    source = """def draft():
-    execute("INSERT INTO cards(id) VALUES (1)")
-    execute("INSERT INTO cards(id) VALUES (2)")
+    source = """def send():
+    execute("UPDATE cards SET status='approved'")
+    execute("UPDATE cards SET status='approved'")
     def other():
         execute("INSERT INTO cards(id) VALUES (3)")
 
@@ -137,8 +184,8 @@ async def new_job():
     execute("INSERT INTO cards(id) VALUES (4)")
 """
     assert list(sql_violations(path, source)) == [
-        (path, "draft", 3, "insert", "cards"),
-        (path, "draft.other", 5, "insert", "cards"),
+        (path, "send", 3, "update", "cards"),
+        (path, "send.other", 5, "insert", "cards"),
         (path, "new_job", 8, "insert", "cards"),
     ]
 
@@ -174,9 +221,6 @@ def test_role_imports():
     # shortcut: 같은 기능의 포트가 생기면 해당 호출을 이관하고 아래 위반 기록도 함께 지운다.
     # DB 참조는 계속 위반으로 검출한다. 모듈 하나에 호출을 더해도 목록이 달라진다.
     violations = [v for name, source in sources() for v in role_violations(name, source)]
-    assert sorted(violations) == [
-        ("daily_notes/notes.py", "app.modules.photos.class_photos", (("suggest_activities", "checked"),)),
-        ("meetups/meetups.py", "app.modules.documents.calendar", (("create", "listing"),)),
-    ]
+    assert sorted(violations) == []
     if violations:
         warnings.warn("[TEST] 대체 포트가 없는 담당 간 직접 DB 참조\n" + "\n".join(map(str, violations)), stacklevel=1)

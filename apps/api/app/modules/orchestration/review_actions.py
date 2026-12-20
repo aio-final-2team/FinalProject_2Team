@@ -10,7 +10,7 @@ from app.core import scope, users
 from app.core.constants import CARE_REQUEST_TYPES
 from app.core.db import transaction
 from app.core.errors import ApiError
-from app.modules.consultations import preparation
+from app.modules.consultations import notes, preparation
 from app.modules.orchestration import store
 from app.modules.requests import commands, events
 
@@ -28,16 +28,19 @@ def visible(user, rooms, row):
     return user.role == "director" or teacher
 
 
-def _current_target(conn, row):
+def _current_target(conn, row, *, lock=False):
     recording_report = row["work_type"] == "consult_summary" and row["kind"] == "director_report"
     if not recording_report and (row["work_type"] != "consult_prep" or not row["child_id"]):
         return True
     try:
         source_id = UUID(row["source_id"])
         if recording_report:
-            booking_id = conn.scalar(text("""
-                SELECT booking_id FROM consultation_notes WHERE org_id=:org AND id=:note AND created_by=:teacher
-            """), dict(org=row["org_id"], note=source_id, teacher=row["assignee_id"]))
+            # 결정이 끝날 때까지 반 이동과 직렬화한다. 목록 조회는 잠그지 않는다.
+            if lock and not conn.scalar(text("""
+                SELECT id FROM children WHERE org_id=:org AND id=:child AND classroom_id=:room FOR SHARE
+            """), dict(org=row["org_id"], child=row["child_id"], room=row["classroom_id"])):
+                return False
+            booking_id = notes.recording_booking(conn, row["org_id"], source_id, row["assignee_id"], lock=lock)
             if booking_id is None:
                 return False
         else:
@@ -177,7 +180,15 @@ def listing(user, kind, classroom_id, page, size):
             key = row["source_kind"], row["source_id"]
             if key not in requests:
                 requests[key] = _request(conn, row)
-            return _prepare(dict(row), history.get(str(row["id"]), []), requests[key])
+            result = _prepare(dict(row), history.get(str(row["id"]), []), requests[key])
+            if active(result) and row["child_id"] and row["work_type"] == row["purpose"] == "consult_prep":
+                try:
+                    memo = preparation.private_memo(conn, user.org_id, users.get_user(user.id), UUID(row["source_id"]))
+                except (ApiError, PermissionError, LookupError, ValueError):
+                    result["stale"] = True
+                else:
+                    result["payload"] = dict(row["payload"], summary=preparation.memo_reason(memo))
+            return result
 
         prepared = map(prepare, candidates)
         return page_of(user, rooms, prepared, kind, classroom_id, page, size)
@@ -189,7 +200,7 @@ def _one(conn, user, review_id, lock=False):
     if not row:
         raise ApiError(404, "NOT_FOUND")
     scope.classroom_in_scope(user, row["classroom_id"], connection=conn)
-    if not visible(user, (row["classroom_id"],), row) or not _current_target(conn, row):
+    if not visible(user, (row["classroom_id"],), row) or not _current_target(conn, row, lock=lock):
         raise ApiError(404, "NOT_FOUND")
     return dict(row)
 
@@ -213,18 +224,24 @@ def decide(user, review_id, body):
         draft_version = row["version"]
         validate(user, _prepare(row, decisions, req), body)
         linked = None
+        recheck = {}
         if body.action == "create_followup":
             try:
                 linked = commands.create_followup(conn, user.org_id, item["id"], confirmed_by=user.id)
             except PermissionError:
                 raise ApiError(404, "NOT_FOUND") from None
         elif body.action == "recheck":
-            if not store.reopen_dispatch(conn, user.org_id, item["id"]):
+            if (item["source_kind"] == item["work_type"] == "event_check" and "H1" in row["holds"]
+                    and row["kind"] == "director_report" and user.role == "director"):
+                from app.modules.orchestration.entry import event_recheck
+
+                recheck = event_recheck(conn, user, item)
+            elif not store.reopen_dispatch(conn, user.org_id, item["id"]):
                 raise ApiError(409, "INVALID_TRANSITION")
         elif can_release_risk(user, row):
             store.release_hold(conn, user.org_id, UUID(row["holds"]["H6"]["id"]), user.id)
         result = ReviewResult(id=review_id, version=body.version+1, action=body.action, followup_request_id=linked)
         events.record(conn, req or dict(org_id=user.org_id, id=None), "checked", actor_type="user", actor_id=user.id,
                       review_id=str(review_id), review_version=body.version, draft_version=draft_version,
-                      review_action=body.action, review_result=result.model_dump(mode="json"))
+                      review_action=body.action, review_result=result.model_dump(mode="json"), **recheck)
         return result

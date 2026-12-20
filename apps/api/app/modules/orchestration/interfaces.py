@@ -2,7 +2,7 @@
 
 from collections.abc import Callable
 from contextlib import AbstractContextManager
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date, datetime
 from enum import StrEnum
 from typing import Literal, Protocol
@@ -47,6 +47,7 @@ class WorkItem:
     seq: int
     work_type: WorkType
     evidence_span: tuple[int, int] | None = None  # 원문 문자 위치 [시작, 끝). 시스템 사건은 생략
+    claim: "Claim | None" = field(default=None, compare=False, repr=False)  # 서버 실행 정보, 항목의 식별자는 그대로
 
     def __post_init__(self):
         if self.work_type not in ROUTES:

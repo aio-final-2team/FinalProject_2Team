@@ -12,7 +12,6 @@ from sqlalchemy import text
 
 from agents.graphs.dispatch import _save
 from app.core import config, consultation_notes as core, users
-from app.core.errors import ApiError
 from app.mock import seed
 from app.modules.cards import commands as cards
 from app.modules.consultations import commands as schedule, event_checks as checks, ports, preparation
@@ -85,8 +84,6 @@ def test_director_can_recheck_after_committed_check(seeded_db):
         assert conn.scalar(text("SELECT resolved_at FROM event_checks WHERE id=:id"), dict(id=pending)) is None
         root = store.enqueue(conn, ORG, event)
         claim = store.claim(conn, ORG, root, deadline(conn))
-        if claim is None and store.get_dispatch(conn, ORG, root)["status"] == "done":
-            pytest.xfail("[TEST] 일반 점검을 커밋한 문서판은 원장 재점검 선점을 받지 못한다")
         data = checks.event_inputs(conn, event, claim, EVENT, confirmed_by=seed.DIRECTOR)
         assert data["facts"] and not data["correction_pending"]
         assert conn.scalar(text("SELECT resolved_at FROM event_checks WHERE id=:id"), dict(id=pending))
@@ -106,12 +103,7 @@ def test_org_notice_checks_both_rooms(seeded_db, monkeypatch):
             target = Scope(ORG, row["classroom_id"], doc["uploaded_by"], TODAY)
             event = Incident(ORG, row["incident_id"], "event_check", doc["id"], row["input_version"], None, target, "[TEST]")
             claim = store.claim(conn, ORG, row["id"], deadline(conn))
-            try:
-                data = checks.event_inputs(conn, event, claim, EVENT)
-            except ApiError as error:
-                if row["classroom_id"] == seed.CLASS_SUN and error.code == "NOT_FOUND":
-                    pytest.xfail("[TEST] 다른 반 행사 점검을 업로더 권한으로 실행한다")
-                raise
+            data = checks.event_inputs(conn, event, claim, EVENT)
             assert data["facts"]
 
 
@@ -200,6 +192,4 @@ def test_expired_care_worker_cannot_write_after_reclaim(db_client, seeded_db, ag
     assert failed.value.subgroup(ValueError) and "유효한 선점" in str(failed.value.exceptions[0])
     with seeded_db.connect() as conn:
         detail = conn.scalar(text("SELECT care_detail FROM requests WHERE id=:id"), dict(id=rid))
-        if detail.get("pickup_relation") == "할머니":
-            pytest.xfail("[TEST] 돌봄 함수가 실행자의 선점 번호를 받지 못해 만료된 시도의 값이 남는다")
         assert not detail.get("pickup_relation")

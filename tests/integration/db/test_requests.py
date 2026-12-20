@@ -88,7 +88,7 @@ def test_out_of_scope_dispatch_uses_design_at_intake(seeded_db, monkeypatch, des
     agent_stub.run_request(req["id"])
     assert rows(seeded_db, "requests", req["id"])[0]["status"] == ("escalated" if design == "a" else "sent_or_booked")
     messages = rows(seeded_db, "request_messages", req["id"])
-    assert [m["sender_type"] for m in messages] == (["user"] if design == "a" else ["user", "agent"])
+    assert [m["sender_type"] for m in messages] == ["user", "agent"]
 
 
 @pytest.mark.parametrize("prepared", [False, True])

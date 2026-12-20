@@ -46,7 +46,7 @@ def _lock_items(conn, card, req, decision):
     inputs = [m["id"] for m in intake.messages(conn, org, req["id"]) if m["sender_role"] == "parent"] if req else []
     for key in ids:
         item = store.get_dispatch(conn, org, key, lock=True)
-        if item["status"] in ("open", "failed") or (req and ports.request_id(item) != req["id"]):
+        if item["status"] == "open" or (req and ports.request_id(item) != req["id"]):
             raise ApiError(409, "INVALID_TRANSITION")
         # 후속 접수는 첫 글이 원 배정의 입력이고, 그 뒤 글은 후속 접수 자체의 새 판이다.
         if inputs and inputs[-1] != (inputs[0] if item["followup_request_id"] else item["input_version"]):
@@ -616,7 +616,10 @@ def _reply_for_report(connection, req, card):
         SELECT * FROM cards WHERE request_id=:id AND kind=ANY(:kinds)
           AND status IN ('pending','in_review','unassigned') ORDER BY created_at DESC,id DESC
     """), dict(id=req["id"], kinds=kinds)).mappings()
-    reply = next((r for r in candidates if not card["links"] or _related(connection, card, r["id"])), None)
+    # A의 빈 상담 확인 카드는 수동 회신을 대신하지 않는다. 실제 후보나 회신이 있을 때만 재사용한다.
+    reply = next((r for r in candidates if not card["links"] or (
+        _related(connection, card, r["id"]) and (r["kind"] == "reply_draft"
+        or schedule._active(connection, req["org_id"], r["id"])))), None)
     if reply or not card["links"] or req["type"] not in (*RECLASSIFY_TYPES, "consultation"):
         return reply
     # 긴급 건은 담당 호출 없이 보고만 올라온다. 지시 뒤 사람이 직접 작성할 빈 카드만 연다.

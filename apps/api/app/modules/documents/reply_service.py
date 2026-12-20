@@ -49,9 +49,33 @@ class _Model(OpenAIModel):
             raise RuntimeError("답변 모델 오류") from error
 
 
+def legacy_answer(req, forecast=None):
+    """기존 legacy 검색·인용·재작성은 그대로 실행하고 모델 의존성만 요청별로 가린다."""
+    from inspect import unwrap
+    from types import FunctionType, SimpleNamespace
+    from agents.llm import feature
+
+    def bind(func, **dependencies):
+        local = FunctionType(func.__code__, func.__globals__ | dependencies, func.__name__,
+                             func.__defaults__, func.__closure__)
+        local.__kwdefaults__ = func.__kwdefaults__
+        return local
+
+    names = supervisor.request_names(req)
+    who = answer.request_who(req)
+    def factory(role):
+        return supervisor.RequestModel(writing.OpenAIModel(role), names, protected=(who.get("child"),))
+    # 비교판 tools._bind와 같은 명시적 의존성 주입이다. 공유 모듈의 전역은 바꾸지 않는다.
+    draft = feature("문의 답변 초안")(bind(unwrap(writing.draft_answer), OpenAIModel=factory))
+    scoped = bind(answer.answer_for_request, writing=SimpleNamespace(
+        draft_answer=draft, gather_on=writing.gather_on, fallback=writing.fallback))
+    return scoped(req, writer=factory("DOCUMENT"), checker=factory("CHECKER"), forecast=forecast)
+
+
 def current_input(conn, req, version):
     rows = requests.messages(conn, req["org_id"], req["id"])
-    return bool(rows and rows[-1]["id"] == version and rows[-1]["sender_role"] == "parent")
+    latest = requests.latest_parent_version(rows)
+    return latest is not None and latest == version
 
 
 def request_input(conn, incident):
@@ -68,7 +92,8 @@ def request_input(conn, incident):
     teacher = users.get_user(scope.teacher_id) if scope.teacher_id else None
     if not parent or parent.role != "parent" or (scope.teacher_id and not teacher):
         raise PermissionError("보호자와 담임을 확인해 주세요")
-    build_scope(conn, org, parent, classroom_id=scope.classroom_id, child_id=scope.child_id, teacher=teacher)
+    build_scope(conn, org, parent, classroom_id=scope.classroom_id, child_id=scope.child_id,
+                teacher=teacher, request_id=rid)
     body, rows = redraft.conversation(conn, req, input_version=incident.input_version)
     if len(rows) > 1:
         req["previous_text"] = next((r["body"] for r in reversed(rows)
@@ -76,7 +101,7 @@ def request_input(conn, incident):
     return dict(req, body=body, created_at=rows[-1]["created_at"], teacher_id=scope.teacher_id)
 
 
-def _personal(conn, scope, sources):
+def _personal(conn, scope, sources, *, lock=False):
     """도구가 돌려준 개인 근거는 날짜와 참조 ID만 사용해 주인에게 다시 읽는다."""
     readers = {"daily_note": notes.daily_notes, "daily_record": notes.child_records, "care_request": notes.care}
     groups = {}
@@ -87,7 +112,8 @@ def _personal(conn, scope, sources):
             groups.setdefault((kind, date.fromisoformat(source[day])), set()).add(source[key])
     for (kind, day), ids in groups.items():
         key = writing.PERSONAL[kind][0]
-        for chunk in readers[kind](conn, scope.org_id, scope, day):
+        options = {"lock": True} if lock and kind == "daily_record" else {}
+        for chunk in readers[kind](conn, scope.org_id, scope, day, **options):
             if chunk[key] in ids:
                 yield chunk
 
@@ -111,7 +137,7 @@ def _candidates(conn, scope, req, sources):
 
     # 검색·달력 조각의 실제 종류와 본문은 등록된 자료에서만 가져온다.
     scores = {}
-    public = ("law",) if job == "complaint" else ("public_data",)
+    public = ("law",) if job == "complaint" else ("law", "public_data")
     for source in sources:
         ref = source.get("chunk_id", source.get("id"))
         if source.get("doc_type") in public:
@@ -132,7 +158,7 @@ def _verify(conn, scope, job, evidence):
     if personal:
         if job != "inquiry":
             raise PermissionError("민원에는 개인 근거를 쓸 수 없어요")
-        chunks = {writing._evidence_key(c): c for c in _personal(conn, scope, personal)}
+        chunks = {writing._evidence_key(c): c for c in _personal(conn, scope, personal, lock=True)}
         citations, valid = writing._verified_evidence(personal, chunks, strict=True)
         if not valid:
             raise ValueError("개인 근거가 달라졌어요")
@@ -181,14 +207,18 @@ def draft_answer(incident: Incident, item: WorkItem, sources: list[dict]) -> Rol
             if item.evidence_span[1] > len(body):
                 raise ValueError("질문 범위가 달라요")
             body = body[slice(*item.evidence_span)]
+        names = ports.other_child_names(conn, req)
         req.update(body=body, type=job)
-        candidates = _candidates(conn, scope, req, sources)
+        candidates = _candidates(conn, scope, dict(req, body=supervisor.mask_request_names(body, names)), sources)
 
     from agents.guardrails.sensitive import mask_nested
 
-    result = writing.write_answer(body, mask_nested(candidates), _Model("DOCUMENT"), _Model("CHECKER"),
-                                  **answer.references(req), today=answer.asked_on(req),
-                                  who=answer.request_who(req), reply_card=True)
+    who = answer.request_who(req)
+    def model(role):
+        return supervisor.RequestModel(_Model(role), names, protected=(who.get("child"),))
+
+    result = writing.write_answer(body, mask_nested(candidates), model("DOCUMENT"), model("CHECKER"),
+                                  **answer.references(req), today=answer.asked_on(req), who=who, reply_card=True)
     with transaction() as conn:
         current = requests.get_request(conn, scope.org_id, req["id"], lock=True)
         if (not current_input(conn, current, incident.input_version) or current["intent"] == "notice"
@@ -207,7 +237,7 @@ def draft_answer(incident: Incident, item: WorkItem, sources: list[dict]) -> Rol
     return stopped(RoleResult(item, cards=(draft,)), answer_gap(payload))
 
 
-def empty_target(conn, req, expected, *, reopened=False):
+def empty_target(conn, req, expected, *, reopened=False, dispatch_id=None):
     """요청 → 카드 순으로 잠금. 새 글로 열렸거나 시간 초과로 비어 있는 같은 편집판만 받는다."""
     org, rid = req["org_id"], req["id"]
     current = requests.get_request(conn, org, rid, lock=True)
@@ -220,9 +250,10 @@ def empty_target(conn, req, expected, *, reopened=False):
     if reopened:
         return card if redraft._reopened(card) else None
     if card["version"] == 1 and conn.scalar(text("""
-        SELECT EXISTS (SELECT FROM events WHERE org_id=:org AND request_id=:rid AND card_id=:cid
+        SELECT EXISTS (SELECT FROM events WHERE org_id=:org AND request_id=:rid
+                       AND (card_id=:cid OR detail->>'dispatch_id'=:dispatch)
                        AND detail->>'handoff_reason'='ai_timeout')
-    """), dict(org=org, rid=rid, cid=card["id"])):
+    """), dict(org=org, rid=rid, cid=card["id"], dispatch=str(dispatch_id) if dispatch_id else None)):
         return card
 
 
@@ -253,15 +284,16 @@ def fill_late_draft(conn, incident, claim, card_id, version, draft):
         return False
     dispatch_id = claim.dispatch_id
     item = store.get_dispatch(conn, org, dispatch_id, lock=True)
-    if item["attempt"] != claim.attempt or item["status"] not in ("done", "held"):
+    if item["attempt"] != claim.attempt or item["status"] not in ("done", "held", "failed"):
         return False
     if (item["incident_id"], item["source_kind"], item["source_id"], item["input_version"], item["work_type"]) != (
             incident.incident_id, "request", str(rid), incident.input_version, req["type"]):
         return False
     linked = [r for r in cards.reviews(conn, org, dispatch_id) if r["kind"] == "reply_draft"]
-    if len(linked) != 1 or linked[0]["card_id"] != card_id or linked[0]["purpose"] != draft.purpose:
+    if (draft.purpose != item["work_type"] or len(linked) != 1 or linked[0]["card_id"] != card_id
+            or linked[0]["purpose"] not in (draft.purpose, "manual")):
         return False
-    card = empty_target(conn, req, dict(id=card_id, version=version))
+    card = empty_target(conn, req, dict(id=card_id, version=version), dispatch_id=dispatch_id)
     if not card:
         return False
     request_input(conn, incident)

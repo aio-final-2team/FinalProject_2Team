@@ -1,6 +1,6 @@
-"""아이 한 명의 하루 근거만 읽는다. 관찰은 교사가 검토할 초안에만 사용한다."""
+"""아이 한 명의 허용된 날짜 근거를 읽는다. 관찰은 교사가 검토할 초안에만 사용한다."""
 
-from datetime import date
+from datetime import date, timedelta
 from uuid import UUID
 
 from sqlalchemy import text
@@ -49,14 +49,27 @@ def _masked(conn, target, chunks):
     return result
 
 
-def child_records(conn: Connection, org_id: UUID, scope: Scope, day: date) -> list[dict]:
+def child_records(conn: Connection, org_id: UUID, scope: Scope, day: date, *, lock: bool = False) -> list[dict]:
+    """저장 재검증은 호출자의 커밋·롤백까지 관찰 수정과 삭제를 막는다."""
     target = _target(conn, org_id, scope, day)
+    return _record_range(conn, target, day, limit=3, lock=lock)
+
+
+def record_history(conn: Connection, org_id: UUID, scope: Scope) -> list[dict]:
+    """상담 비교용 관찰은 허용된 14일 안에서 건수로 자르지 않는다."""
+    since = scope.today - timedelta(days=DAYS_BEFORE)
+    target = _target(conn, org_id, scope, since)
+    return _record_range(conn, dict(target, day=scope.today), since)
+
+
+def _record_range(conn, target, since, *, limit=None, lock=False):
     rows = conn.execute(text("""
-        SELECT id,body FROM daily_records
-        WHERE org_id=:org AND classroom_id=:room AND child_id=:child AND note_date=:day AND deleted_at IS NULL
-        ORDER BY created_at DESC,id LIMIT 3
-    """), target)
-    return _masked(conn, target, [record_chunk(r.id, day, r.body) for r in rows])
+        SELECT id,note_date,body FROM daily_records
+        WHERE org_id=:org AND classroom_id=:room AND child_id=:child
+          AND note_date BETWEEN :since AND :day AND deleted_at IS NULL
+        ORDER BY note_date DESC,created_at DESC,id LIMIT :limit
+    """ + (" FOR SHARE" if lock else "")), dict(target, since=since, limit=limit))
+    return _masked(conn, target, [record_chunk(r.id, r.note_date, r.body) for r in rows])
 
 
 def daily_notes(conn: Connection, org_id: UUID, scope: Scope, day: date) -> list[dict]:
