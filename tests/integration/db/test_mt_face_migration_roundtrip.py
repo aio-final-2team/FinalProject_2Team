@@ -10,6 +10,7 @@ from tests.integration.db.test_mt_face_enrollment import client as client, enrol
 
 
 def test_develop_and_enrollment_upgrade_downgrade_upgrade(db_engine, alembic_config):
+    command.downgrade(alembic_config, "base")
     command.upgrade(alembic_config, "0035")
     develop_schema = schema_dump()
     command.upgrade(alembic_config, "head")
