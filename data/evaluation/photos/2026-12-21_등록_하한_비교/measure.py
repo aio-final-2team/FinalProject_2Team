@@ -171,11 +171,9 @@ def measure(client, engine, shots_dir, output, insight_site=None):
                        and by_key[f"20/{d}"][k]["status"] != "ready"] for d in (4, 3)}
     average = {k: sum(v["common"][k] for v in isolated.values()) / 4 for k in baseline}
     delta = {k: average[k] - baseline[k] for k in baseline}
-    # 장면 손실이 2건을 넘거나 흐림 적중·오탐 건수가 나빠지면 현재 기준을 유지해요.
-    retain = delta["scene_hit"] < -2 or delta["blur_hit"] < 0 or delta["wrong"] > 0
     artifact = dict(baseline_assert=True, common_baseline_assert=True, common_keys=sorted(COMMON),
                     policies=policies, isolated=isolated, isolated_average=average,
-                    isolated_delta=delta, retain_current=retain, rescued_by_images=rescued, variant_diff=diffs)
+                    isolated_delta=delta, rescued_by_images=rescued, variant_diff=diffs)
     serialized = json.dumps(artifact, ensure_ascii=False, indent=2) + "\n"
     for private in ("embedding", "base64", "data:image", "[TEST]-private", ".jpg", str(shots_dir)):
         assert private not in serialized
