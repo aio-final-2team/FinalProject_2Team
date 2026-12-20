@@ -163,13 +163,15 @@ def _slot_args(pref, today, args):
 
 
 def run_worker(ports, incident, assignments, inputs, model):
-    budget = min(24, 8 * len(assignments))
+    budget = 8 if model is None else min(24, 8 * len(assignments))
     steps = iter(range(1, budget + 1))
     # 원문 인용은 로컬에서 검증하고 모델·도구로 내보낼 때만 이름을 가린다.
     names = inputs.get("model_names", ())
     preferences = inputs.get("slot_preferences", {})
     offered = {}
     for item, body, context in assignments:
+        if model is None:
+            steps = iter(range(1, budget + 1))
         slot_day, covered = None, False
         box = Toolbox(ports, incident, item, inputs)
         job, history = item.work_type, []
@@ -182,7 +184,7 @@ def run_worker(ports, incident, assignments, inputs, model):
             from app.modules.documents.tools import MAX_QUERY, allowed_doc_types
 
             kinds = allowed_doc_types(job)
-            if (len(kinds) + 1) * len(assignments) <= budget:
+            if len(kinds) + 1 <= budget:
                 query = " ".join((*related, body)).strip()[-MAX_QUERY:]
                 reads = [("documents", dict(doc_type=kind, query=query)) for kind in kinds]
         tools = {name: _ARGUMENTS.get(name, ()) for name in ROLE_TOOLS[ROUTES[job]]}

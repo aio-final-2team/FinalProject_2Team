@@ -122,7 +122,7 @@ def _save(ports, event, claim, result, inputs):
             public = item.work_type == event.request_type and draft.kind in ("reply_draft", "consult_slots")
             card = ports.cards.save_card(*args, draft) if public else None
             ports.cards.save_review(*args, draft, card_id=card)
-        if (drafts and event.source_kind == "request" and inputs.get("handoff_item") == item
+        if (drafts and event.source_kind == "request" and item.work_type != event.request_type
                 and req.get("status") == "classified"):
             # 내부안만 있어도 검토 대기다. 공개 카드가 없어 접수 스트림이 분류 중에 머물지 않게 한다.
             from app.modules.requests.events import set_status

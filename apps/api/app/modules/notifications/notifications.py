@@ -31,10 +31,30 @@ def enqueue(connection, event, req, recipient_id, kind, body=None, *, dedupe_key
                                     user_id=recipient_id, connection=connection)})
 
 
+def followup_event(conn, req, source, *, retry=False):
+    # 보통 분류 중 쌓인 글은 접수를 다시 연 이력으로 묶는다. 안내로 수신이 끝났으면 그 뒤 글이 기준이다.
+    event = conn.execute(text("""
+        SELECT e.id,e.created_at,e.action,e.to_status,m.id AS added_id,m.created_at AS added_at
+        FROM events m JOIN events e ON e.org_id=m.org_id AND e.request_id=m.request_id AND e.id<=m.id
+        WHERE m.org_id=:org AND m.request_id=:rid AND m.action='message_added' AND m.detail->>'message_id'=:mid
+          AND e.to_status <> 'classified'
+        ORDER BY e.id DESC LIMIT 1
+    """), dict(org=req["org_id"], rid=req["id"], mid=str(source["input_version"]))).mappings().first()
+    if not event:
+        return
+    if event["action"] == "message_added" and event["to_status"] == "received":
+        return event
+    # 검토 중의 일반 추가 글은 접수 때 바로 알린다. 그때 수신자가 없었던 경우에만 복구한다.
+    if ((event["action"] == "classified" and event["to_status"] == "awaiting_review")
+            or (retry and event["to_status"] in ("awaiting_review", "needs_info"))):
+        return dict(id=event["added_id"], created_at=event["added_at"])
+
+
 def missing_followups(connection):
     """담임 없이 접수한 추가 글 중 아직 알리지 못한 판마다 열린 카드 하나만 찾는다."""
-    return connection.execute(text("""
-        SELECT DISTINCT ON (r.org_id,r.incident_id,r.input_version) r.org_id,r.dispatch_id,r.card_id
+    rows = connection.execute(text("""
+        SELECT DISTINCT ON (r.org_id,r.incident_id,r.input_version)
+          r.org_id,r.dispatch_id,r.card_id,r.incident_id,r.input_version
         FROM agent_reviews r JOIN agent_dispatch d ON (d.org_id,d.id)=(r.org_id,r.dispatch_id)
         JOIN events m ON m.org_id=r.org_id AND m.request_id=r.incident_id AND m.action='message_added'
           AND m.detail->>'message_id'=r.input_version::text
@@ -45,19 +65,27 @@ def missing_followups(connection):
           AND NOT EXISTS (
               SELECT FROM agent_dispatch s WHERE s.org_id=r.org_id AND s.incident_id=r.incident_id
                 AND s.input_version=r.input_version AND s.status IN ('open','escalated'))
-          AND NOT EXISTS (
-              SELECT FROM notifications n WHERE n.org_id=r.org_id AND n.request_id=r.incident_id
-                AND n.kind='parent_message' AND n.dedupe_key='event:'||m.id||':'||n.recipient_id)
         ORDER BY r.org_id,r.incident_id,r.input_version,r.assignee_id IS NULL,r.seq,r.created_at,r.id
     """)).all()
+    pending = []
+    for row in rows:
+        req = dict(org_id=row.org_id, id=row.incident_id)
+        event = followup_event(connection, req, dict(input_version=row.input_version), retry=True)
+        if event and not _followup_notified(connection, req, event):
+            pending.append(row)
+    return pending
+
+
+def _followup_notified(connection, req, event):
+    return connection.scalar(text("""
+        SELECT EXISTS (SELECT FROM notifications WHERE org_id=:org AND request_id=:rid
+          AND kind='parent_message' AND dedupe_key='event:'||:event||':'||recipient_id)
+    """), dict(org=req["org_id"], rid=req["id"], event=event["id"]))
 
 
 def enqueue_missing_followup(connection, event, req, card):
     # 접수 잠금 안에서 묶인 글의 원래 이력 번호로 재확인한다. 재배정·동시 순회로 수신자가 바뀔 수 있다.
-    if connection.scalar(text("""
-        SELECT EXISTS (SELECT FROM notifications WHERE org_id=:org AND request_id=:rid
-          AND kind='parent_message' AND dedupe_key='event:'||:event||':'||recipient_id)
-    """), dict(org=req["org_id"], rid=req["id"], event=event["id"])):
+    if _followup_notified(connection, req, event):
         return
     recipient = connection.scalar(text("""
         SELECT id FROM users WHERE org_id=:org AND is_active AND
