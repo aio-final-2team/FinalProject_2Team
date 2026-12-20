@@ -45,7 +45,7 @@ def embed(texts: list[str]) -> list[list[float]]:
         return []
 
 
-def masked(connection, org_id, value):
+def masker(connection, org_id):
     """벡터 입력만 원 범위의 아이·구성원·계정 이름과 연락처 형식을 가려요."""
     from app.core.field_crypto import decrypt
     from app.core.memory_rules import mask_child_names
@@ -58,7 +58,11 @@ def masked(connection, org_id, value):
         SELECT a.display_name FROM accounts a WHERE EXISTS(
             SELECT 1 FROM users u WHERE u.account_id=a.id AND u.org_id=:org)
     """), {'org': org_id}))
-    return mask_sensitive(mask_child_names(value, names))
+    return lambda value: mask_sensitive(mask_child_names(value, names))
+
+
+def masked(connection, org_id, value):
+    return masker(connection, org_id)(value)
 
 
 def fill_missing(connection, limit=None) -> int:
@@ -70,7 +74,8 @@ def fill_missing(connection, limit=None) -> int:
     """, reads=('document_chunks.content',)), {"limit": limit if limit is not None else 2147483647}).mappings().all()
     if not rows:
         return 0
-    vectors = embed([masked(connection, row["org_id"], row["content"]) for row in rows])
+    masks = {org: masker(connection, org) for org in {row["org_id"] for row in rows}}
+    vectors = embed([masks[row["org_id"]](row["content"]) for row in rows])
     if len(vectors) != len(rows) or any(len(vector) != 1024 for vector in vectors):
         return 0
     for row, vector in zip(rows, vectors):

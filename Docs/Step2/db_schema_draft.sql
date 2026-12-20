@@ -1507,3 +1507,7 @@ ALTER TABLE documents ADD CONSTRAINT documents_title_pii_check CHECK (title IS N
 ALTER TABLE documents ADD CONSTRAINT documents_source_url_pii_check CHECK (source_url IS NULL OR source_url ~ '^enc:v1:[^:]+:.+$');
 ALTER TABLE document_chunks ADD CONSTRAINT document_chunks_location_pii_check CHECK (location IS NULL OR location ~ '^enc:v1:[^:]+:.+$');
 ALTER TABLE agent_holds ADD CONSTRAINT agent_holds_reason_pii_check CHECK (reason IS NULL OR reason ~ '^enc:v1:[^:]+:.+$');
+
+-- 0056: 이전 벡터·모델·판을 컬럼별 암호문으로 보관해요.
+ALTER TABLE document_chunks ADD COLUMN pii_search_restore text;
+ALTER TABLE saved_answers ADD COLUMN pii_search_restore text;

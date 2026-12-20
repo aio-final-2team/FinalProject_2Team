@@ -95,6 +95,8 @@ FIELDS: tuple[PiiField, ...] = (
     PiiField("document_chunks", "content", "text"),
     PiiField("saved_answers", "question", "text"),
     PiiField("saved_answers", "answer", "text"),
+    PiiField("document_chunks", "pii_search_restore", "text"),
+    PiiField("saved_answers", "pii_search_restore", "text"),
 )
 
 # 스키마는 프로세스 동안 고정이다. 행마다 SSOT 전체를 훑지 않는다.
