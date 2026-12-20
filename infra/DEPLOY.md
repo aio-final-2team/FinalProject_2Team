@@ -277,7 +277,13 @@ curl -s -o /dev/null -w '%{http_code} %{time_total}s\n' -H "Authorization: Beare
 | `LANGSMITH_TRACING`·`LANGSMITH_API_KEY` | `true`와 키(11/25부터) | 추적 없음. 기능은 그대로 돌아요 |
 | `LANGSMITH_RUNS_ENDPOINTS` | 배포에서는 비움. 계정 복제는 개발 환경의 가상 자료에서만 사용 | 배포에서는 기본 대상 한 곳에만 기록해요. 값을 넣으면 추적을 꺼요 |
 
-값을 바꾼 뒤에는 5-4처럼 api·worker만 다시 만들고 `printenv`로 들어갔는지 봐요. 그다음 학부모 계정으로 문의·권한 밖 요청·위험 민원·상담을 한 건씩 넣어 카드와 원장 보고가 생기는지 확인하고, 확인용 요청은 지워요.
+값을 바꾼 뒤에는 5-4처럼 api·worker만 다시 만들고, 비밀값은 출력하지 않고 존재·길이 조건만 확인해요. 비민감 모델 선택값을 보는 `printenv ANSWER_WRITER`와 달리 키·비밀번호에는 아래 검사를 써요.
+
+```bash
+"${compose[@]}" exec -T api python -c 'import os; required = {"OPENAI_API_KEY": 1, "JITSI_APP_SECRET": 32, "JWT_SECRET": 32}; assert all(len(os.getenv(n, "")) >= size for n, size in required.items()), "비밀 설정 누락"; print("비밀 설정 있음·길이 조건 충족")'
+```
+
+그다음 학부모 계정으로 문의·권한 밖 요청·위험 민원·상담을 한 건씩 넣어 카드와 원장 보고가 생기는지 확인하고, 확인용 요청은 지워요.
 
 배포 환경은 예외 원문·metadata까지 모든 추적 경로의 보호가 검증될 때까지 추적을 끄고 `PII_TRACING_DISABLED` 경고를 한 번 남겨요. 입력·출력 숨김이 true여도 추적을 켜지 않으며 앱은 계속 실행해요. 아래 내용 기록 설명은 숨김을 푼 개발 환경의 가상 자료에만 해당해요. 문의·민원 글은 모델에 보내기 전에 민감한 내용을 가리므로 추적에도 가린 글이 남고, 알림장은 선생님 메모가 그대로 남아요. 요청 그래프 단계에는 요청·카드 ID만 남아요. 추적은 기능별로 한 묶음이에요: `요청 처리`(요청 하나의 분류·답변·검사·승인 대기), `알림장 초안`(반 하나의 아이 전체 작성·검사), `문의 답변 초안`. 묶음 안의 모델 호출은 `역할:모델`(예: `SUPERVISOR:gpt-6-luna`) 이름으로 보여요. 사진 활동 제안은 별도 규칙으로 기능 이름만 남겨요(5-7).
 

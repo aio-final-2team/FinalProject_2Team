@@ -44,7 +44,21 @@ backup_crypt() (
     if [[ "$1" == encrypt ]]; then
         gpg "${options[@]}" --symmetric --cipher-algo AES256 --compress-algo none --force-mdc 3<<< "$BACKUP_KEY"
     else
-        gpg "${options[@]}" --decrypt 3<<< "$BACKUP_KEY"
+        gpg "${options[@]}" --status-fd 4 --decrypt 3<<< "$BACKUP_KEY" 4>"$crypto_home/status" || exit $?
+        # 종료 코드만으로는 비암호화 OpenPGP도 통과한다. 대칭 AES256과 무결성 완료를 함께 요구한다.
+        python3 - "$crypto_home/status" <<'PY'
+from pathlib import Path
+import sys
+
+status = [line.split()[1:] for line in Path(sys.argv[1]).read_text().splitlines()
+          if line.startswith("[GNUPG:] ")]
+tags = {row[0] for row in status if row}
+info = [row[1:] for row in status if row and row[0] == "DECRYPTION_INFO"]
+valid = len(info) == 1 and len(info[0]) >= 3 and info[0][1] == "9"
+valid = valid and ("GOODMDC" in tags or info[0][2] in {"1", "2", "3"})
+if not valid or not {"NEED_PASSPHRASE_SYM", "DECRYPTION_OKAY"} <= tags:
+    sys.exit("인증된 대칭 암호화 백업이 필요해요.")
+PY
     fi
 )
 

@@ -46,17 +46,17 @@ SKIP_EXPORT=1 infra/backup/restore.sh backups/<시각> --yes   # 지금 DB를 �
 ```
 
 복원을 시작하기 전에 암호문 sha256·GPG 무결성·gzip/tar 형식을 끝까지 확인해요. 잘못된 키나 변조가 있으면
-서비스를 멈추거나 DB·미디어를 지우기 전에 실패해요. `REAPPLY_FILE`도 먼저 복호화·JSON 검사를 해요.
+서비스를 멈추거나 DB·미디어를 지우기 전에 실패해요. `REAPPLY_FILE`도 먼저 복호화하고 버전·필수 목록·행 자료형·UUID·양의 bigint ID·시간대 있는 시각을 검사해요. 대칭 복호화 성공과 MDC/AEAD 무결성 상태가 없는 OpenPGP 입력은 거부해요.
 그다음 아래 순서대로 진행하며 어느 단계든 실패하면 멈춰요. 할 일만 보는 실행도 같은 사전 검사를 해요.
 
-1. 지금 DB에서 백업 시각 이후의 변경을 뽑아 같은 키로 암호화하고 `backups/<시각>/reapply-<지금 시각>.json.gpg`에 600으로 저장해요. 지금 DB를 읽을 수 없으면 멈춰요. 이 기록 없이 복원하면 백업 뒤에 지운 글과 기억이 다시 열려요. DB를 통째로 잃어서 기록이 없을 때만 `SKIP_EXPORT=1`을 붙여 건너뛰어요.
-2. 실행 중인 api, worker, beat를 멈춰요. 웹과 DB는 그대로 둬요.
+1. 실행 중인 api·worker·beat 목록을 기록하고 멈춰 쓰기를 정지해요. 웹과 DB는 그대로 둬요. 외부 DB 쓰기 도구·예약 배포도 운영자가 먼저 멈춰야 해요.
+2. 정지한 시점의 삭제 이력을 한 읽기 스냅샷으로 뽑아 `reapply-<지금 시각>.json.gpg`에 600으로 저장하고 구조까지 검증해요. 현재 DB 접속은 서비스 중지 전에 미리 확인해요. DB를 통째로 잃어서 기록이 없을 때만 `SKIP_EXPORT=1`로 건너뛰어요.
 3. DB를 지우고 덤프로 다시 만들어요. 사진 볼륨도 비운 뒤 백업 파일로 채워요.
-4. 마이그레이션을 올린 다음, 1단계에서 뽑아 둔 변경을 복원한 DB에 다시 적용해요.
+4. 마이그레이션을 올린 다음, 2단계에서 뽑아 둔 변경을 복원한 DB에 다시 적용해요.
 5. 고아 사진 파일을 지워요.
-6. 2단계에서 멈춘 서비스를 다시 켜요.
+6. 1단계에서 기록한 서비스만 다시 켜요. 원래 멈춰 있던 서비스는 켜지 않아요.
 
-1단계를 마친 뒤에 실패했다면 다시 실행할 때 `REAPPLY_FILE=<1에서 만든 파일>`을 지정해 주세요. 그래야 복원하다 만 DB에서 변경을 다시 뽑지 않아요.
+어느 단계든 실패하면 자동 재기동하지 않아요. 2단계를 마친 뒤 실패했다면 `REAPPLY_FILE=<2에서 만든 파일>`을 지정해 다시 실행해요. 이미 멈춘 서비스는 재시도의 기록에 없으므로 복원·검사 성공 뒤 필요한 서비스만 직접 켜요.
 
 ## 복원 뒤 다시 적용
 
@@ -68,12 +68,13 @@ set -o pipefail
 umask 077
 source infra/backup/common.sh
 backup_key_check
-# 복원하기 전, 지금 DB에서: 평문을 디스크에 쓰지 않아요.
-compose exec -T api python -m app.maintenance.after_restore export --since <meta.json의 created_at> \
+# 외부 쓰기도 막고 api·worker·beat를 멈춘 뒤 실행해요. 평문을 디스크에 쓰지 않아요.
+compose stop api worker beat
+compose run --rm --no-deps -T --entrypoint python api -m app.maintenance.after_restore export --since <meta.json의 created_at> \
   | backup_crypt encrypt > reapply.json.gpg
 # 복원한 DB에서: 인증 검사를 먼저 끝내고, 다시 풀어 적용해요.
-backup_crypt decrypt < reapply.json.gpg > /dev/null
-backup_crypt decrypt < reapply.json.gpg | compose exec -T api python -m app.maintenance.after_restore apply -
+backup_crypt decrypt < reapply.json.gpg | python3 apps/api/app/maintenance/reapply_schema.py
+backup_crypt decrypt < reapply.json.gpg | compose run --rm --no-deps -T --entrypoint python api -m app.maintenance.after_restore apply -
 ```
 
 | 되살아나는 것 | export가 찾는 곳 |
@@ -85,6 +86,7 @@ backup_crypt decrypt < reapply.json.gpg | compose exec -T api python -m app.main
 | 피드 이력 행 | 위 세 종류의 이력 행 그대로 |
 
 이력에 찍히는 시각은 트랜잭션이 시작된 시각이에요. 백업 직전에 시작해서 덤프 뒤에 커밋된 변경까지 잡아야 하니까, 백업 시각보다 10분 앞부터 살펴봐요.
+새 export는 `version=1`을 넣어요. 버전 없는 옛 파일도 읽고, 옛 파일의 선택 목록(`comments_deleted`·`records_deleted`·`accounts_withdrawn`·`orgs_purged`) 생략을 허용해요.
 `apply`는 이미 닫힌 행을 건너뛰고, 시각과 내용이 같은 이력도 다시 넣지 않아요. 두 번 실행해도 결과가 같은 건 그래서예요. 옛 공개 범위 이력은 보존하지만 사진 권한에는 쓰지 않고, 옛 JSON의 photo_scopes도 다시 적용하지 않아요.
 복원한 DB에 없는 글, 아이, 기억은 건너뛰어요. 퇴소는 이력을 남기지 않고 같은 작업을 다시 돌린 뒤, 이력에는 원래 행을 그대로 넣어요.
 이 단계에서는 파일을 지우지 않으니, 이어서 사진 정리를 돌려 주세요.

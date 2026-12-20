@@ -14,7 +14,7 @@ for arg in "$@"; do
     if [[ "$arg" == --yes ]]; then yes=1; else args+=("$arg"); fi
 done
 if (( ${#args[@]} < 1 || ${#args[@]} > 2 )); then
-    echo "사용법: restore.sh <백업 폴더> [환경 파일] [--yes]  (REAPPLY_FILE로 이미 뽑은 JSON을 쓰고, SKIP_EXPORT=1로 1단계를 건너뛰어요)" >&2
+    echo "사용법: restore.sh <백업 폴더> [환경 파일] [--yes]  (REAPPLY_FILE로 이미 뽑은 JSON을 쓰고, SKIP_EXPORT=1로 2단계를 건너뛰어요)" >&2
     exit 2
 fi
 backup=${args[0]%/}
@@ -36,7 +36,7 @@ reapply=${REAPPLY_FILE:-$backup/reapply-$(date -u +%Y%m%dT%H%M%SZ).json.gpg}
 backup_crypt decrypt < "$backup/db.sql.gz.gpg" | gzip -t
 backup_crypt decrypt < "$backup/media.tar.gz.gpg" | tar -tzf - >/dev/null
 if [[ -n "${REAPPLY_FILE:-}" ]]; then
-    backup_crypt decrypt < "$reapply" | python3 -c 'import json, sys; json.load(sys.stdin)'
+    backup_crypt decrypt < "$reapply" | python3 apps/api/app/maintenance/reapply_schema.py
     if (( yes )); then chmod 600 "$reapply"; fi
 fi
 running=()
@@ -53,25 +53,29 @@ export_changes() {
     elif [[ "${SKIP_EXPORT:-}" == 1 ]]; then
         reapply=
         echo "SKIP_EXPORT=1이라 건너뛰어요. 백업 뒤에 지운 글·기억은 다시 닫히지 않아요." >&2
-    elif db_sh 'psql -At -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT 1 FROM alembic_version"' >/dev/null 2>&1; then
+    else
         local partial
         partial=$(mktemp "$reapply.XXXXXX.partial")
         if ! "${maint[@]}" app.maintenance.after_restore export --since "$since" | backup_crypt encrypt > "$partial"; then
             rm -f "$partial"
             return 1
         fi
+        if ! backup_crypt decrypt < "$partial" | python3 apps/api/app/maintenance/reapply_schema.py; then
+            rm -f "$partial"
+            return 1
+        fi
         chmod 600 "$partial"
         mv "$partial" "$reapply"
         echo "뽑았어요."
-    else
-        echo "지금 DB를 읽을 수 없어 멈춰요. 이대로 복원하면 백업 뒤에 지운 글·기억이 다시 열려요." >&2
-        echo "DB가 잠깐 안 뜬 거면 db를 살린 뒤 다시 돌려요. DB를 통째로 잃었으면 SKIP_EXPORT=1을 붙여요." >&2
-        exit 1
     fi
 }
 
 stop_services() {
-    mapfile -t running < <("${compose[@]}" ps --services --status running | grep -xE 'api|worker|beat' || true)
+    local services service
+    services=$("${compose[@]}" ps --services --status running)
+    while read -r service; do
+        case "$service" in api|worker|beat) running+=("$service");; esac
+    done <<< "$services"
     if (( ${#running[@]} )); then "${compose[@]}" stop "${running[@]}"; fi
 }
 
@@ -107,11 +111,15 @@ reapply_changes() {
 }
 
 echo "백업을 확인했어요."
+if (( yes )) && [[ -z "${REAPPLY_FILE:-}" && "${SKIP_EXPORT:-}" != 1 ]]; then
+    db_sh 'psql -At -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT 1 FROM alembic_version"' >/dev/null 2>&1 \
+        || { echo "지금 DB를 읽을 수 없어 멈춰요. DB를 잃었을 때만 SKIP_EXPORT=1을 써요." >&2; exit 1; }
+fi
 if [[ "${SKIP_EXPORT:-}" == 1 ]]; then export_note="SKIP_EXPORT=1이라 건너뜀"; else export_note="못 읽으면 멈춤, SKIP_EXPORT=1이면 건너뜀"; fi
-step "1. 지금 DB에서 백업 뒤 변경 뽑기 ($export_note)" export_changes
-step "2. api·worker·beat 멈춤" stop_services
+step "1. 실행 중 서비스 기록·api·worker·beat 쓰기 정지" stop_services
+step "2. 지금 DB에서 백업 뒤 변경 뽑기 ($export_note)" export_changes
 step "3. DB와 사진 볼륨 복원" restore_data
 step "4. 마이그레이션과 복원 뒤 다시 적용" reapply_changes
 step "5. 고아 사진 파일 정리" "${maint[@]}" app.maintenance.media_sweep --apply --min-age 0
-step "6. 2단계에서 멈춘 서비스 다시 켬" start_services
+step "6. 1단계에서 멈춘 서비스 다시 켬" start_services
 if (( ! yes )); then echo "할 일만 보였어요. 실행하려면 --yes를 붙여요."; fi

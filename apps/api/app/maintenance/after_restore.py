@@ -15,8 +15,8 @@ from sqlalchemy import text
 from app.core.db import transaction
 from app.core.feed import ERASED
 from app.maintenance import withdraw_child
+from app.maintenance.reapply_schema import FEED_ACTIONS, validate
 
-FEED_ACTIONS = ("feed_post_deleted", "feed_post_hidden", "photo_scope_changed", "feed_comment_deleted")
 # 이력 시각은 트랜잭션 시작 시각이다. 백업 직전에 시작해 덤프 뒤에 커밋된 변경도 잡도록 앞을 넉넉히 본다.
 MARGIN = timedelta(minutes=10)
 
@@ -32,6 +32,7 @@ def export(connection, since):
         WHERE created_at > :start AND action = ANY(:actions) ORDER BY id
     """), dict(start=start, actions=list(FEED_ACTIONS))).mappings()]
     return {
+        "version": 1,
         "since": since.isoformat(), "exported_at": datetime.now(timezone.utc).isoformat(),
         "posts_deleted": rows(connection, "SELECT id,org_id,deleted_at FROM feed_posts WHERE deleted_at > :start "
                                           "ORDER BY deleted_at,id", start=start),
@@ -65,6 +66,7 @@ def _jsonb_equal(left, right):
 
 
 def apply(connection, data):
+    validate(data)
     revisions = connection.scalars(text("SELECT version_num FROM alembic_version")).all()
     if len(revisions) != 1 or not revisions[0].isdigit() or int(revisions[0]) < 53:
         raise RuntimeError("복원 재적용 전에 0053 이상으로 마이그레이션해 주세요")
@@ -155,6 +157,7 @@ def main(argv=None):
     args = parser.parse_args(argv)
     if args.command == "export":
         with transaction() as connection:
+            connection.exec_driver_sql("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
             json.dump(export(connection, args.since), sys.stdout, ensure_ascii=False, indent=1, default=str)
         print()
         return
