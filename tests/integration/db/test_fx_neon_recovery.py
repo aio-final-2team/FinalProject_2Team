@@ -6,11 +6,12 @@ from unittest.mock import patch
 import pytest
 from sqlalchemy import text
 
+from app.core.constants import OUT_OF_SCOPE_MESSAGES
 from app.core.schedule import KST
 from app.mock import seed
 from app.modules.orchestration import entry, store
 from app.modules.requests import commands
-from tests.integration.db.test_a_reply import start, run
+from tests.integration.db.test_a_reply import QUESTION, start, run
 from tests.integration.db.test_fx_fail_replies import split
 from tests.integration.db.test_fx_ntf_followup import set_active
 from tests.integration.db.test_pr2fix_int import evidence as evidence
@@ -109,3 +110,61 @@ def test_coalesced_followup_is_not_selected_again(seeded_db, reported):
     assert len(parent_notices(seeded_db, rid)) == 1
     with seeded_db.connect() as conn:
         assert not [r for r in missing_followups(conn) if r.org_id == seed.ORG]
+
+
+def test_normal_mixed_request_notifies_only_public_card(seeded_db, evidence):
+    appointment = "[TEST] 내일 담임과 만나고 싶어요."
+    body = f"{appointment} {QUESTION}"
+    classifier = SimpleNamespace(json=lambda *_: dict(items=[
+        dict(work_type="consultation", quote=appointment, intent="ask"),
+        dict(work_type="inquiry", quote=QUESTION, intent="ask"),
+    ]))
+    with seeded_db.begin() as conn:
+        rid = start(conn, body=body)
+    results = run(seeded_db, rid, classifier)
+    assert [r.item.work_type for r in results] == ["consultation", "inquiry"]
+    assert not any(r.reports or r.holds for r in results)
+    reply, = cards_of(seeded_db, rid)
+    assert reply["kind"] == "reply_draft" and reply["assignee_id"] == seed.TEACHER
+    with seeded_db.connect() as conn:
+        notices = conn.execute(text("""
+            SELECT kind,card_id FROM notifications
+            WHERE request_id=:id AND recipient_id=:teacher AND kind='new_card' ORDER BY created_at,id
+        """), dict(id=rid, teacher=seed.TEACHER)).all()
+        assert notices == [("new_card", reply["id"])]
+        assert commands.get_request(conn, seed.ORG, rid)["status"] == "awaiting_review"
+        assert [m["body"] for m in commands.messages(conn, seed.ORG, rid)] == [body]
+        review, = conn.execute(text("""
+            SELECT card_id,status FROM agent_reviews WHERE incident_id=:id AND kind='consult_slots'
+        """), dict(id=rid)).all()
+        assert review == (None, "pending")
+
+
+def test_same_input_scope_fragments_share_confirmation(seeded_db, monkeypatch):
+    first = "[TEST] 옆 반 선생님과 상담하고 싶어요."
+    second = "다른 반 선생님과도 상담하고 싶어요."
+    body = f"{first} {second}"
+    fields = dict(work_type="consultation", out_of_scope_kind="other_teacher", intent="ask")
+    classifier = SimpleNamespace(json=lambda *_: dict(out_of_scope_kind="other_teacher", items=[
+        dict(fields, quote=first), dict(fields, quote=second),
+    ]))
+    monkeypatch.setattr(entry.refusal, "compose", lambda kind, **_: OUT_OF_SCOPE_MESSAGES[kind])
+    with seeded_db.begin() as conn:
+        rid = start(conn, kind="consultation", body=body)
+    results = run(seeded_db, rid, classifier)
+    assert len(results) == 2 and all(r.holds[0].code == "H7" for r in results)
+    confirmations = [c for c in cards_of(seeded_db, rid) if c["kind"] == "consult_slots"]
+    assert len(confirmations) == 1
+    card, = confirmations
+    assert card["draft"] == {} and card["assignee_id"] == seed.TEACHER
+    with seeded_db.connect() as conn:
+        reviews = conn.execute(text("""
+            SELECT card_id,input_version FROM agent_reviews
+            WHERE incident_id=:id AND kind='consult_slots' AND purpose='manual' ORDER BY seq
+        """), dict(id=rid)).all()
+        messages = commands.messages(conn, seed.ORG, rid)
+        assert reviews == [(card["id"], messages[0]["id"])] * 2
+        assert [m["body"] for m in messages] == [body, OUT_OF_SCOPE_MESSAGES["other_teacher"]]
+        assert not conn.scalar(text("""
+            SELECT count(*) FROM notifications WHERE request_id=:id AND recipient_id=:parent
+        """), dict(id=rid, parent=seed.PARENT))
