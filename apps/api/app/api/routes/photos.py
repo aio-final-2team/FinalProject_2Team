@@ -6,6 +6,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query
 from fastapi.responses import StreamingResponse
+from starlette.concurrency import run_in_threadpool
 
 from app import backend
 from app.api.schemas.common import errors
@@ -29,7 +30,7 @@ class OpenFileResponse(StreamingResponse):
         try:
             await super().__call__(scope, receive, send)
         finally:
-            self.handle.close()
+            await run_in_threadpool(self.handle.close)
 
 
 def _open(found):

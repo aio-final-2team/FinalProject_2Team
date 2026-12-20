@@ -194,7 +194,7 @@ class OpenPhotoResponse(StreamingResponse):
         try:
             await super().__call__(scope, receive, send)
         finally:
-            self.handle.close()
+            await run_in_threadpool(self.handle.close)
 
 
 @router.get("/photos/{photo_id}/file", responses={200: {"content": {

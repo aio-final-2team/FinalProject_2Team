@@ -21,7 +21,7 @@ from app.mock import seed
 from db.seeds.demo import seed_demo
 
 ROOT = Path(__file__).resolve().parents[3]
-HEAD_CATALOG = {"tables": 56, "views": 2, "triggers": 2, "foreign_keys": 124, "columns": 517}
+HEAD_CATALOG = {"tables": 57, "views": 2, "triggers": 2, "foreign_keys": 124, "columns": 521}
 
 
 def catalog(connection):
@@ -80,7 +80,7 @@ def test_upgrade_downgrade_upgrade(db_engine, alembic_config):
     command.upgrade(alembic_config, "head")
     with db_engine.connect() as connection:
         assert dict(catalog(connection)) == first_catalog
-        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0034"
+        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0035"
     assert schema_dump() == first_dump
 
     # 최신 설계를 직접 적용한 스키마도 마이그레이션 head와 같아야 한다.
@@ -89,6 +89,32 @@ def test_upgrade_downgrade_upgrade(db_engine, alembic_config):
         connection.exec_driver_sql((ROOT / "Docs/Step2/db_schema_draft.sql").read_text(encoding="utf-8"))
     assert schema_dump() == first_dump
     command.stamp(alembic_config, "head")
+
+
+def test_withdrawal_0035_backfill_and_round_trip(seeded_db, alembic_config):
+    command.downgrade(alembic_config, "0034")
+    before = schema_dump()
+    first = datetime(2024, 1, 1, tzinfo=UTC)
+    with seeded_db.begin() as connection:
+        for child, withdrawn, days in ((seed.CHILD, True, 1), (seed.CHILD, True, 0),
+                                       (seed.CHILD, False, -1), (seed.demo_id("503"), False, 0)):
+            connection.execute(text("""
+                INSERT INTO events(org_id,actor_type,action,detail,created_at)
+                VALUES (:org,'system','photo_scope_changed',CAST(:detail AS jsonb),:at)
+            """), {"org": seed.ORG, "detail": json.dumps({"child_id": str(child), "withdrawn": withdrawn}),
+                   "at": first + timedelta(days=days)})
+    for attempt in range(2):
+        command.upgrade(alembic_config, "0035")
+        with seeded_db.begin() as connection:
+            assert connection.execute(text("SELECT id,withdrawn_at FROM children WHERE withdrawn_at IS NOT NULL")).all() == [
+                (seed.CHILD, first)]
+            assert not connection.scalar(text("SELECT count(*) FROM events WHERE action='child_records_purged'"))
+            if not attempt:
+                connection.execute(text("""INSERT INTO events(org_id,actor_type,action)
+                    VALUES (:org,'system','child_records_purged')"""), {"org": seed.ORG})
+        if not attempt:
+            command.downgrade(alembic_config, "0034")
+            assert schema_dump() == before
 
 
 def test_note_activity_0033_backfill_constraints_and_round_trip(seeded_db, alembic_config):
@@ -199,7 +225,7 @@ def test_child_memos_backfill_constraints_and_revision_round_trip(db_engine, ale
     command.upgrade(alembic_config, "head")
     with db_engine.begin() as connection:
         assert dict(catalog(connection)) == HEAD_CATALOG
-        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0034"
+        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0035"
         assert dict(connection.execute(text("SELECT * FROM daily_note_inputs WHERE id=:id"),
                                        {"id": before["id"]}).mappings().one()) == {**before, "child_memos": [], "activity_items": []}
         connection.execute(text("DELETE FROM daily_note_inputs"))

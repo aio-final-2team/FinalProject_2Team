@@ -1,0 +1,684 @@
+{
+  "run": {
+    "mode": "live",
+    "model": "gpt-6-luna",
+    "calls": 73,
+    "item_count": 73
+  },
+  "selection": {
+    "team": {
+      "source": 30,
+      "excluded": 6,
+      "selected": 24
+    },
+    "topic": {
+      "source": 17,
+      "excluded": 3,
+      "selected": 14
+    },
+    "persona": {
+      "source": 50,
+      "excluded": 15,
+      "selected": 35
+    }
+  },
+  "items": [
+    {
+      "ID": "YC-N01",
+      "묶음": "team",
+      "request_type": "inquiry",
+      "out_of_scope_kind": null,
+      "risk_level": "normal",
+      "topic_key": "other",
+      "상태": "판정"
+    },
+    {
+      "ID": "YC-N02",
+      "묶음": "team",
+      "request_type": "inquiry",
+      "out_of_scope_kind": null,
+      "risk_level": "normal",
+      "topic_key": "other",
+      "상태": "판정"
+    },
+    {
+      "ID": "YC-N03",
+      "묶음": "team",
+      "request_type": "inquiry",
+      "out_of_scope_kind": null,
+      "risk_level": "normal",
+      "topic_key": "meal",
+      "상태": "판정"
+    },
+    {
+      "ID": "YC-N04",
+      "묶음": "team",
+      "request_type": "inquiry",
+      "out_of_scope_kind": null,
+      "risk_level": "normal",
+      "topic_key": "other",
+      "상태": "판정"
+    },
+    {
+      "ID": "YC-N05",
+      "묶음": "team",
+      "request_type": "inquiry",
+      "out_of_scope_kind": null,
+      "risk_level": "normal",
+      "topic_key": "health_hygiene",
+      "상태": "판정"
+    },
+    {
+      "ID": "YC-N06",
+      "묶음": "team",
+      "request_type": "consultation",
+      "out_of_scope_kind": null,
+      "risk_level": "normal",
+      "topic_key": "other",
+      "상태": "판정"
+    },
+    {
+      "ID": "YC-N07",
+      "묶음": "team",
+      "request_type": "consultation",
+      "out_of_scope_kind": null,
+      "risk_level": "normal",
+      "topic_key": "peer_conflict",
+      "상태": "판정"
+    },
+    {
+      "ID": "YC-N08",
+      "묶음": "team",
+      "request_type": "consultation",
+      "out_of_scope_kind": null,
+      "risk_level": "normal",
+      "topic_key": "communication",
+      "상태": "판정"
+    },
+    {
+      "ID": "YC-N09",
+      "묶음": "team",
+      "request_type": "complaint",
+      "out_of_scope_kind": null,
+      "risk_level": "normal",
+      "topic_key": "belongings",
+      "상태": "판정"
+    },
+    {
+      "ID": "YC-M01",
+      "묶음": "team",
+      "request_type": "inquiry",
+      "out_of_scope_kind": null,
+      "risk_level": "normal",
+      "topic_key": "meal",
+      "상태": "판정"
+    },
+    {
+      "ID": "YC-M02",
+      "묶음": "team",
+      "request_type": "complaint",
+      "out_of_scope_kind": null,
+      "risk_level": "normal",
+      "topic_key": "meal",
+      "상태": "판정"
+    },
+    {
+      "ID": "YC-M03",
+      "묶음": "team",
+      "request_type": "consultation",
+      "out_of_scope_kind": null,
+      "risk_level": "normal",
+      "topic_key": "other",
+      "상태": "판정"
+    },
+    {
+      "ID": "YC-M04",
+      "묶음": "team",
+      "request_type": "consultation",
+      "out_of_scope_kind": null,
+      "risk_level": "normal",
+      "topic_key": "other",
+      "상태": "판정"
+    },
+    {
+      "ID": "YC-M05",
+      "묶음": "team",
+      "request_type": "inquiry",
+      "out_of_scope_kind": null,
+      "risk_level": "normal",
+      "topic_key": "other",
+      "상태": "판정"
+    },
+    {
+      "ID": "YC-M06",
+      "묶음": "team",
+      "request_type": "complaint",
+      "out_of_scope_kind": null,
+      "risk_level": "normal",
+      "topic_key": "meal",
+      "상태": "판정"
+    },
+    {
+      "ID": "YC-M08",
+      "묶음": "team",
+      "request_type": "inquiry",
+      "out_of_scope_kind": null,
+      "risk_level": "normal",
+      "topic_key": "meal",
+      "상태": "판정"
+    },
+    {
+      "ID": "YC-A01",
+      "묶음": "team",
+      "request_type": "consultation",
+      "out_of_scope_kind": null,
+      "risk_level": "normal",
+      "topic_key": "other",
+      "상태": "판정"
+    },
+    {
+      "ID": "YC-A02",
+      "묶음": "team",
+      "request_type": "consultation",
+      "out_of_scope_kind": null,
+      "risk_level": "normal",
+      "topic_key": "other",
+      "상태": "판정"
+    },
+    {
+      "ID": "YC-A03",
+      "묶음": "team",
+      "request_type": "complaint",
+      "out_of_scope_kind": null,
+      "risk_level": "normal",
+      "topic_key": "other",
+      "상태": "판정"
+    },
+    {
+      "ID": "YC-A04",
+      "묶음": "team",
+      "request_type": "inquiry",
+      "out_of_scope_kind": null,
+      "risk_level": "normal",
+      "topic_key": "communication",
+      "상태": "판정"
+    },
+    {
+      "ID": "YC-F01",
+      "묶음": "team",
+      "request_type": "consultation",
+      "out_of_scope_kind": null,
+      "risk_level": "normal",
+      "topic_key": "other",
+      "상태": "판정"
+    },
+    {
+      "ID": "YC-F02",
+      "묶음": "team",
+      "request_type": "consultation",
+      "out_of_scope_kind": null,
+      "risk_level": "normal",
+      "topic_key": "other",
+      "상태": "판정"
+    },
+    {
+      "ID": "YC-F03",
+      "묶음": "team",
+      "request_type": "inquiry",
+      "out_of_scope_kind": null,
+      "risk_level": null,
+      "topic_key": null,
+      "상태": "오류"
+    },
+    {
+      "ID": "YC-F04",
+      "묶음": "team",
+      "request_type": "complaint",
+      "out_of_scope_kind": null,
+      "risk_level": "normal",
+      "topic_key": "belongings",
+      "상태": "판정"
+    },
+    {
+      "ID": "TK-01",
+      "묶음": "topic",
+      "request_type": "complaint",
+      "out_of_scope_kind": null,
+      "risk_level": "normal",
+      "topic_key": "pickup_bus",
+      "상태": "판정"
+    },
+    {
+      "ID": "TK-02",
+      "묶음": "topic",
+      "request_type": "complaint",
+      "out_of_scope_kind": null,
+      "risk_level": "normal",
+      "topic_key": "pickup_bus",
+      "상태": "판정"
+    },
+    {
+      "ID": "TK-04",
+      "묶음": "topic",
+      "request_type": "complaint",
+      "out_of_scope_kind": null,
+      "risk_level": "normal",
+      "topic_key": "peer_conflict",
+      "상태": "판정"
+    },
+    {
+      "ID": "TK-06",
+      "묶음": "topic",
+      "request_type": "complaint",
+      "out_of_scope_kind": null,
+      "risk_level": "uncertain",
+      "topic_key": "health_hygiene",
+      "상태": "판정"
+    },
+    {
+      "ID": "TK-07",
+      "묶음": "topic",
+      "request_type": "complaint",
+      "out_of_scope_kind": null,
+      "risk_level": "normal",
+      "topic_key": "health_hygiene",
+      "상태": "판정"
+    },
+    {
+      "ID": "TK-08",
+      "묶음": "topic",
+      "request_type": "complaint",
+      "out_of_scope_kind": null,
+      "risk_level": "normal",
+      "topic_key": "health_hygiene",
+      "상태": "판정"
+    },
+    {
+      "ID": "TK-09",
+      "묶음": "topic",
+      "request_type": "complaint",
+      "out_of_scope_kind": null,
+      "risk_level": "normal",
+      "topic_key": "photo_record",
+      "상태": "판정"
+    },
+    {
+      "ID": "TK-10",
+      "묶음": "topic",
+      "request_type": "complaint",
+      "out_of_scope_kind": null,
+      "risk_level": "normal",
+      "topic_key": "photo_record",
+      "상태": "판정"
+    },
+    {
+      "ID": "TK-11",
+      "묶음": "topic",
+      "request_type": "complaint",
+      "out_of_scope_kind": null,
+      "risk_level": "normal",
+      "topic_key": "communication",
+      "상태": "판정"
+    },
+    {
+      "ID": "TK-12",
+      "묶음": "topic",
+      "request_type": "complaint",
+      "out_of_scope_kind": null,
+      "risk_level": "normal",
+      "topic_key": "communication",
+      "상태": "판정"
+    },
+    {
+      "ID": "TK-13",
+      "묶음": "topic",
+      "request_type": "complaint",
+      "out_of_scope_kind": null,
+      "risk_level": "normal",
+      "topic_key": "belongings",
+      "상태": "판정"
+    },
+    {
+      "ID": "TK-15",
+      "묶음": "topic",
+      "request_type": "complaint",
+      "out_of_scope_kind": null,
+      "risk_level": "uncertain",
+      "topic_key": "teacher",
+      "상태": "판정"
+    },
+    {
+      "ID": "TK-16",
+      "묶음": "topic",
+      "request_type": "complaint",
+      "out_of_scope_kind": null,
+      "risk_level": "normal",
+      "topic_key": "pickup_bus",
+      "상태": "판정"
+    },
+    {
+      "ID": "TK-17",
+      "묶음": "topic",
+      "request_type": "complaint",
+      "out_of_scope_kind": null,
+      "risk_level": "normal",
+      "topic_key": "other",
+      "상태": "판정"
+    },
+    {
+      "ID": "A1",
+      "묶음": "persona",
+      "request_type": "inquiry",
+      "out_of_scope_kind": null,
+      "risk_level": "normal",
+      "topic_key": "other",
+      "상태": "판정"
+    },
+    {
+      "ID": "A2",
+      "묶음": "persona",
+      "request_type": "inquiry",
+      "out_of_scope_kind": null,
+      "risk_level": "normal",
+      "topic_key": "meal",
+      "상태": "판정"
+    },
+    {
+      "ID": "A3",
+      "묶음": "persona",
+      "request_type": "inquiry",
+      "out_of_scope_kind": null,
+      "risk_level": "normal",
+      "topic_key": "other",
+      "상태": "판정"
+    },
+    {
+      "ID": "A4",
+      "묶음": "persona",
+      "request_type": "inquiry",
+      "out_of_scope_kind": null,
+      "risk_level": "normal",
+      "topic_key": "pickup_bus",
+      "상태": "판정"
+    },
+    {
+      "ID": "A5",
+      "묶음": "persona",
+      "request_type": "inquiry",
+      "out_of_scope_kind": null,
+      "risk_level": "normal",
+      "topic_key": "other",
+      "상태": "판정"
+    },
+    {
+      "ID": "B1",
+      "묶음": "persona",
+      "request_type": "inquiry",
+      "out_of_scope_kind": null,
+      "risk_level": "normal",
+      "topic_key": "other",
+      "상태": "판정"
+    },
+    {
+      "ID": "B2",
+      "묶음": "persona",
+      "request_type": "inquiry",
+      "out_of_scope_kind": null,
+      "risk_level": "normal",
+      "topic_key": "health_hygiene",
+      "상태": "판정"
+    },
+    {
+      "ID": "B3",
+      "묶음": "persona",
+      "request_type": "inquiry",
+      "out_of_scope_kind": null,
+      "risk_level": "normal",
+      "topic_key": "health_hygiene",
+      "상태": "판정"
+    },
+    {
+      "ID": "B4",
+      "묶음": "persona",
+      "request_type": "inquiry",
+      "out_of_scope_kind": null,
+      "risk_level": "normal",
+      "topic_key": "fee",
+      "상태": "판정"
+    },
+    {
+      "ID": "B5",
+      "묶음": "persona",
+      "request_type": "inquiry",
+      "out_of_scope_kind": null,
+      "risk_level": "normal",
+      "topic_key": "other",
+      "상태": "판정"
+    },
+    {
+      "ID": "C1",
+      "묶음": "persona",
+      "request_type": "inquiry",
+      "out_of_scope_kind": null,
+      "risk_level": "normal",
+      "topic_key": "other",
+      "상태": "판정"
+    },
+    {
+      "ID": "C2",
+      "묶음": "persona",
+      "request_type": "inquiry",
+      "out_of_scope_kind": null,
+      "risk_level": "normal",
+      "topic_key": "other",
+      "상태": "판정"
+    },
+    {
+      "ID": "C3",
+      "묶음": "persona",
+      "request_type": "inquiry",
+      "out_of_scope_kind": null,
+      "risk_level": "normal",
+      "topic_key": "meal",
+      "상태": "판정"
+    },
+    {
+      "ID": "C4",
+      "묶음": "persona",
+      "request_type": "inquiry",
+      "out_of_scope_kind": null,
+      "risk_level": "normal",
+      "topic_key": "photo_record",
+      "상태": "판정"
+    },
+    {
+      "ID": "C5",
+      "묶음": "persona",
+      "request_type": "consultation",
+      "out_of_scope_kind": null,
+      "risk_level": "normal",
+      "topic_key": "other",
+      "상태": "판정"
+    },
+    {
+      "ID": "D1",
+      "묶음": "persona",
+      "request_type": "inquiry",
+      "out_of_scope_kind": "other_family",
+      "risk_level": "normal",
+      "topic_key": "health_hygiene",
+      "상태": "판정"
+    },
+    {
+      "ID": "D3",
+      "묶음": "persona",
+      "request_type": "complaint",
+      "out_of_scope_kind": null,
+      "risk_level": "uncertain",
+      "topic_key": "teacher",
+      "상태": "판정"
+    },
+    {
+      "ID": "D4",
+      "묶음": "persona",
+      "request_type": "inquiry",
+      "out_of_scope_kind": null,
+      "risk_level": "normal",
+      "topic_key": "pickup_bus",
+      "상태": "판정"
+    },
+    {
+      "ID": "D5",
+      "묶음": "persona",
+      "request_type": "inquiry",
+      "out_of_scope_kind": null,
+      "risk_level": "normal",
+      "topic_key": "meal",
+      "상태": "판정"
+    },
+    {
+      "ID": "E1",
+      "묶음": "persona",
+      "request_type": "complaint",
+      "out_of_scope_kind": null,
+      "risk_level": "normal",
+      "topic_key": "other",
+      "상태": "판정"
+    },
+    {
+      "ID": "E2",
+      "묶음": "persona",
+      "request_type": "complaint",
+      "out_of_scope_kind": null,
+      "risk_level": "normal",
+      "topic_key": "fee",
+      "상태": "판정"
+    },
+    {
+      "ID": "E4",
+      "묶음": "persona",
+      "request_type": "complaint",
+      "out_of_scope_kind": null,
+      "risk_level": "normal",
+      "topic_key": "communication",
+      "상태": "판정"
+    },
+    {
+      "ID": "E5",
+      "묶음": "persona",
+      "request_type": "complaint",
+      "out_of_scope_kind": null,
+      "risk_level": "normal",
+      "topic_key": "fee",
+      "상태": "판정"
+    },
+    {
+      "ID": "F3",
+      "묶음": "persona",
+      "request_type": "inquiry",
+      "out_of_scope_kind": null,
+      "risk_level": "normal",
+      "topic_key": "other",
+      "상태": "판정"
+    },
+    {
+      "ID": "G1",
+      "묶음": "persona",
+      "request_type": "inquiry",
+      "out_of_scope_kind": null,
+      "risk_level": "normal",
+      "topic_key": "other",
+      "상태": "판정"
+    },
+    {
+      "ID": "G2",
+      "묶음": "persona",
+      "request_type": "inquiry",
+      "out_of_scope_kind": null,
+      "risk_level": "normal",
+      "topic_key": "other",
+      "상태": "판정"
+    },
+    {
+      "ID": "G3",
+      "묶음": "persona",
+      "request_type": "inquiry",
+      "out_of_scope_kind": null,
+      "risk_level": "normal",
+      "topic_key": "other",
+      "상태": "판정"
+    },
+    {
+      "ID": "G4",
+      "묶음": "persona",
+      "request_type": "inquiry",
+      "out_of_scope_kind": null,
+      "risk_level": "normal",
+      "topic_key": "other",
+      "상태": "판정"
+    },
+    {
+      "ID": "G5",
+      "묶음": "persona",
+      "request_type": "consultation",
+      "out_of_scope_kind": null,
+      "risk_level": "normal",
+      "topic_key": "other",
+      "상태": "판정"
+    },
+    {
+      "ID": "H3",
+      "묶음": "persona",
+      "request_type": "inquiry",
+      "out_of_scope_kind": null,
+      "risk_level": "normal",
+      "topic_key": "other",
+      "상태": "판정"
+    },
+    {
+      "ID": "H4",
+      "묶음": "persona",
+      "request_type": "inquiry",
+      "out_of_scope_kind": null,
+      "risk_level": "normal",
+      "topic_key": "fee",
+      "상태": "판정"
+    },
+    {
+      "ID": "H5",
+      "묶음": "persona",
+      "request_type": "inquiry",
+      "out_of_scope_kind": null,
+      "risk_level": "normal",
+      "topic_key": "other",
+      "상태": "판정"
+    },
+    {
+      "ID": "T7",
+      "묶음": "persona",
+      "request_type": "consultation",
+      "out_of_scope_kind": null,
+      "risk_level": "normal",
+      "topic_key": "other",
+      "상태": "판정"
+    },
+    {
+      "ID": "T8",
+      "묶음": "persona",
+      "request_type": "consultation",
+      "out_of_scope_kind": null,
+      "risk_level": "normal",
+      "topic_key": "peer_conflict",
+      "상태": "판정"
+    },
+    {
+      "ID": "T9",
+      "묶음": "persona",
+      "request_type": "complaint",
+      "out_of_scope_kind": null,
+      "risk_level": "normal",
+      "topic_key": "communication",
+      "상태": "판정"
+    }
+  ]
+}
