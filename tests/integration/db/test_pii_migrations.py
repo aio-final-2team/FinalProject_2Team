@@ -14,7 +14,7 @@ from db.seeds.pii import seed_text
 # E1 왕복 검사는 E1 소유 열의 DB 원문을 비교해요. E2 열은 별도 왕복 시험에서 다뤄요.
 FIELDS = tuple(f for f in FIELDS if f.table in ("children", "users", "accounts", "invites", "phone_verifications") or f.index_only)
 
-
+pytestmark = pytest.mark.usefixtures("pii_migration_vectors")
 
 
 def snapshot(connection):
@@ -84,4 +84,4 @@ def test_dedupe_downgrade_missing_history_rolls_back(seeded_db, alembic_config):
         command.downgrade(alembic_config, "0051")
     with seeded_db.connect() as connection:
         assert snapshot(connection) == before
-        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0053"
+        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0056"

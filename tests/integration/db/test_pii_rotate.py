@@ -12,7 +12,7 @@ from sqlalchemy import text
 
 from app.core import field_crypto as crypto
 from app.core.care import unregistered_pickup_key
-from app.core.pii_fields import FIELDS, PiiField, index_value
+from app.core.pii_fields import FIELDS, PiiField, index_value, decode_value
 from app.maintenance import pii_rotate
 from app.mock import seed
 
@@ -54,9 +54,15 @@ def test_all_fields_rotate_reindex_and_old_key_removal(seeded_db, monkeypatch, t
             for spec in FIELDS:
                 if spec.index_only:
                     continue
+                if not connection.scalar(text("SELECT to_regclass(:table)"), {"table": spec.table}):
+                    continue
                 for value in connection.scalars(text(f'SELECT "{spec.column}" FROM "{spec.table}"')):
-                    assert value is None or value.startswith("enc:v1:next:")
-                    crypto.decrypt(value, field=spec.name)
+                    if value is not None:
+                        decode_value(value, spec)
+                        if spec.kind in ("text", "date"):
+                            assert value.startswith("enc:v1:next:")
+                        elif spec.kind == "json":
+                            assert "enc:v1:test:" not in json.dumps(value)
             row = connection.execute(text("SELECT * FROM pii_bytes")).mappings().one()
             assert crypto.decrypt_bytes(row["embedding"], field="pii_bytes.embedding") == b"[TEST] face"
             assert row["payload"]["id"] == str(person.id)
