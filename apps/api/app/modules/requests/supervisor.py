@@ -92,7 +92,7 @@ def classify_items(kind, body, model):
             return model.json(system + """
 추가로 items에 질문별 객체를 원문 순서로 넣는다. 각 객체에 위 분류 칸과 work_type, quote를 쓴다.
 quote는 공백 외에 빠지는 부분 없이 원문 그대로 나눈다. 같은 문의의 두 질문도 나눈다.
-선택 유형은 반드시 유지하고 문의와 상담을 모두 명시한 경우만 inquiry와 consultation을 함께 쓴다.""", user)
+선택 유형은 반드시 유지하되, 상담이라는 낱말이 없어도 직접 만나 이야기 나누자는 요청은 consultation 항목으로 따로 나누고 함께 있는 문의는 inquiry로 남긴다.""", user)
 
     def checked(job, text, data):
         fields = validate_proposal(job, text, data)
