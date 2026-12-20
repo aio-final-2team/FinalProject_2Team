@@ -1,12 +1,17 @@
 """[TEST] 회신 저장과 관찰 삭제를 별도 연결에서 실제로 경합시켜요."""
 
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import replace
+from datetime import datetime
+from types import SimpleNamespace
 from time import monotonic, sleep
 
 import pytest
 from sqlalchemy import text
 
+from app.core.schedule import KST
 from app.mock import seed
+from app.modules.orchestration import scope
 from app.modules.cards import commands as cards
 from app.modules.daily_notes import ports as notes
 from app.modules.daily_records import records
@@ -19,7 +24,15 @@ QUOTE = "같이 그림을 그렸어요"
 
 
 @pytest.fixture
-def observation(seeded_db):
+def observation_clock(monkeypatch):
+    at = datetime.now(KST)
+    monkeypatch.setattr(scope, "datetime", SimpleNamespace(now=lambda tz: at.astimezone(tz)))
+    monkeypatch.setitem(globals(), "PARENT", replace(PARENT, today=at.date()))
+    return at
+
+
+@pytest.fixture
+def observation(seeded_db, observation_clock):
     with seeded_db.begin() as conn:
         return conn.scalar(text("""
             INSERT INTO daily_records(org_id,classroom_id,child_id,note_date,body,author_id)
@@ -39,9 +52,12 @@ def wait_for_blocker(conn, pid, future):
     return False
 
 
-def test_erasure_waits_until_reply_and_review_commit(seeded_db, observation, monkeypatch):
+def test_erasure_waits_until_reply_and_review_commit(seeded_db, observation, monkeypatch, observation_clock):
     with seeded_db.begin() as conn:
         rid = flow.start(conn, body="[TEST] 오늘 친구랑 잘 지냈나요?")
+        # 오늘 질문의 입력 시각도 관찰과 같은 한 번 잡은 시계로 준비해요.
+        conn.execute(text("UPDATE request_messages SET created_at=:at WHERE request_id=:rid"),
+                     dict(at=observation_clock, rid=rid))
     flow.model(monkeypatch, lambda data: dict(text=QUOTE, evidence=[
         dict(chunk_id=None, source="daily_record", record_id=str(observation), quote=QUOTE)]))
     save = cards.save_card
