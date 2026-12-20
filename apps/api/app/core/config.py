@@ -115,6 +115,8 @@ def load_settings() -> Settings:
     if backend == "db":
         from app.core.field_crypto import keyring
         keyring()
+        from app.core.sensitive_temp import directory
+        directory()
     origins = os.getenv("CORS_ORIGINS", "http://localhost:5173")
     hours = os.getenv("WORK_HOURS", "09:00-18:00").strip()
     if not re.fullmatch(r"\d{2}:\d{2}-\d{2}:\d{2}", hours):

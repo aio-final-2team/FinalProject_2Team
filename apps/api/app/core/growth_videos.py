@@ -7,6 +7,7 @@ import logging
 import subprocess
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from app.core.sensitive_temp import directory
 from uuid import UUID, uuid4
 
 import imageio_ffmpeg
@@ -137,7 +138,7 @@ def run(video_id):
             row["status"] = "running"
             videos.save(row)
         name = ("mock/" if backend.growth_videos.__name__.startswith("app.mock.") else "") + f"videos/{uuid4()}.mp4"
-        with TemporaryDirectory(prefix="yc-video-") as folder:
+        with TemporaryDirectory(prefix="yc-video-", dir=directory()) as folder:
             temporary = []
             for index, source in enumerate(paths):
                 image = Path(folder) / f"{index}{source.suffix}"

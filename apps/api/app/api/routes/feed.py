@@ -26,7 +26,9 @@ from app.core.features import optional_feature
 from app.core.consents import require_complete
 from app.modules.photos import audit
 
-router = APIRouter(tags=["[제안] 피드·앨범"])
+from app.core.sensitive_upload import SensitiveRoute
+
+router = APIRouter(route_class=SensitiveRoute, tags=["[제안] 피드·앨범"])
 Sort = Literal["-created_at", "created_at"]
 UPLOAD_DOC = {"requestBody": {"required": True, "content": {
     "multipart/form-data": {"schema": PostUpload.model_json_schema()}}}}
@@ -56,7 +58,7 @@ async def create_post(request, user, lane, target_id):
             raise MultiPartException("Upload body too large")
         return message
 
-    limited = Request(request.scope, receive)
+    limited = type(request)(request.scope, receive)
     try:
         async with limited.form(max_files=MAX_PHOTOS, max_fields=2) as form:
             audit.files(request, form.getlist("files"))

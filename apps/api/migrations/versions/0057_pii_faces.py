@@ -1,12 +1,14 @@
 """얼굴 특징값을 컬럼별 AAD로 암호화하고 원본 길이를 검증해요."""
 
+import os
+
 from alembic import op
 from sqlalchemy import text
 
 from app.core.field_crypto import decrypt_bytes, encrypt_bytes, keyring
 
 revision = "0057"
-down_revision = "0037"
+down_revision = "0052"
 branch_labels = None
 depends_on = None
 
@@ -22,23 +24,35 @@ ENCRYPTED_CHECK = """CASE
 
 
 def convert(encrypting):
+    if not all(os.getenv(name) for name in ("PII_KEYS", "PII_ACTIVE_KEY", "PII_INDEX_KEY")):
+        raise RuntimeError("변환에는 명시한 개인정보 키 세 개가 필요해요")
     keyring()  # 빈 DB에서도 세 키 환경 변수가 없으면 실패해요.
     connection = op.get_bind()
     connection.execute(text("LOCK TABLE class_photo_faces, face_gallery IN ACCESS EXCLUSIVE MODE"))
     for table, column in FIELDS:
         constraint = f"{table}_{column}_check"
         op.drop_constraint(constraint, table, type_="check")
-        for row in connection.execute(text(f'SELECT id,"{column}" FROM "{table}" WHERE "{column}" IS NOT NULL')).mappings():
-            value = bytes(row[column])
-            field = f"{table}.{column}"
-            if not encrypting:
-                value = decrypt_bytes(value, field=field)
-            if len(value) != 2048:
-                raise ValueError("얼굴 특징값은 512차원 float32여야 해요")
-            if encrypting:
-                value = encrypt_bytes(value, field=field)
-            connection.execute(text(f'UPDATE "{table}" SET "{column}"=:value WHERE id=:id'),
-                               dict(value=value, id=row["id"]))
+        last = None
+        while True:
+            rows = connection.execute(text(
+                f'SELECT id,"{column}" FROM "{table}" WHERE "{column}" IS NOT NULL '
+                + ('AND id>:last ' if last is not None else '') + 'ORDER BY id LIMIT 500'),
+                {"last": last} if last is not None else {}).mappings().all()
+            if not rows:
+                break
+            updates = []
+            for row in rows:
+                value = bytes(row[column])
+                field = f"{table}.{column}"
+                if not encrypting:
+                    value = decrypt_bytes(value, field=field)
+                if len(value) != 2048:
+                    raise ValueError("얼굴 특징값은 512차원 float32여야 해요")
+                if encrypting:
+                    value = encrypt_bytes(value, field=field)
+                updates.append(dict(value=value, id=row["id"]))
+            connection.execute(text(f'UPDATE "{table}" SET "{column}"=:value WHERE id=:id'), updates)
+            last = rows[-1]["id"]
         op.create_check_constraint(constraint, table, ENCRYPTED_CHECK if encrypting else "octet_length(embedding)=2048")
 
 

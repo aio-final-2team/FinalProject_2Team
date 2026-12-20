@@ -6,7 +6,7 @@ import logging
 from agents.photos.org_model import forget
 from agents.photos.quality import BLUR_THRESHOLD
 from app.core import class_photos as rules, config, media, note_activities
-from app.core.constants import CONSENT_VERSION
+from app.core.constants import CONSENT_VERSION, PHOTO_AI_CONSENTS
 from app.core.errors import ApiError
 from app.mock import store
 from app.mock.feed import record
@@ -57,11 +57,31 @@ def create(user, classroom_id, taken_on, uploads):
         return [rules.photo_view(p) for p in photos]
 
 
+def _authorize(photo):
+    from app.mock import consents
+    user = store.get_member(photo["uploaded_by"])
+    if not user or not user.is_active or user.org_id != photo["org_id"]:
+        raise PermissionError("업로더 권한이 만료됐어요")
+    check_access(user, photo["classroom_id"])
+    state = store.state()
+    agreed = {uid for uid, guardian in state.users.items() if guardian.org_id == user.org_id
+              and PHOTO_AI_CONSENTS <= consents._agreed(guardian).keys()}
+    if not consents.get(user)["complete"] or any(
+            c.guardian_ids and not agreed.intersection(c.guardian_ids) for c in state.children.values()
+            if c.org_id == user.org_id and c.classroom_id == photo["classroom_id"]):
+        raise ApiError(403, "CONSENT_REQUIRED")
+
+
+
 def run(photo_id):
     with store._lock:
         state = store.state()
         photo = state.class_photos.get(photo_id)
         if photo is None or photo["status"] != "processing":
+            return
+        try:
+            _authorize(photo)
+        except (ApiError, PermissionError):
             return
         children, consented = context(photo["org_id"])
         gallery = [g for g in state.face_gallery.values() if g["org_id"] == photo["org_id"]]
@@ -87,6 +107,8 @@ def assign(user, photo_id, face_id, child_id):
         photo = checked(user, photo_id, teacher=True)
         children, consented = context(user.org_id)
         rules.check_child(child_id, photo, children, consented)
+        if child_id is not None:
+            _authorize(photo)
         rows = faces_of(photo_id)
         face = next((f for f in rows if f["id"] == face_id), None)
         if face is None:

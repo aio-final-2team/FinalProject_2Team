@@ -13,7 +13,7 @@ from sqlalchemy.engine import Connection
 from app.core.pii_fields import read_row
 from agents.photos.quality import BLUR_THRESHOLD
 from app.core import class_photos as rules, config, consents, users
-from app.core.constants import CONSENT_VERSION
+from app.core.constants import CONSENT_VERSION, PHOTO_AI_CONSENTS
 from app.core.errors import ApiError
 from app.modules.orchestration import store
 from app.modules.orchestration.interfaces import Incident, RoleResult, Scope, WorkItem
@@ -51,7 +51,7 @@ def consent(conn, org_id):
     """), dict(org=org_id, version=CONSENT_VERSION)):
         agreed[uid][item] = at
     staff = {uid for uid, items in agreed.items() if consents.view("teacher", items)["complete"]}
-    guardians = {uid for uid, items in agreed.items() if {"ai_processing", "child_info", "child_face"} <= items.keys()}
+    guardians = {uid for uid, items in agreed.items() if PHOTO_AI_CONSENTS <= items.keys()}
     ai = {cid for cid, c in children.items()
           if consents.child_view(cid, c["display_name"], c["guardian_ids"], guardians)["complete"]}
 

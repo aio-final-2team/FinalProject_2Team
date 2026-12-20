@@ -3,6 +3,7 @@
 from datetime import datetime, timedelta
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from app.core.sensitive_temp import directory
 from uuid import UUID, uuid4
 
 from agents import consultations as analysis
@@ -106,7 +107,7 @@ def update(user, booking_id, body):
 def analyze(note, *, check_injection=False):
     """담임이 올린 음성 한 건만 사용한다. 저장소 잠금 밖에서 호출한다."""
     stub = settings.consultation_analyzer == "stub"
-    with TemporaryDirectory(prefix="yc-audio-") as folder:
+    with TemporaryDirectory(prefix="yc-audio-", dir=directory()) as folder:
         audio = Path(folder) / ("audio" + Path(note["audio_path"]).suffix)
         audio.write_bytes(media.read(note["audio_path"], field="media.consultation_audio"))
         with audit.model_run(note, "transcribe"):

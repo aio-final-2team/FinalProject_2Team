@@ -12,7 +12,9 @@ from app.core.access_log import mark
 from app.core.auth import CurrentUser, current_user
 from app.core.constants import MAX_AUDIO_BYTES
 
-router = APIRouter(tags=["상담 기록"])
+from app.core.sensitive_upload import SensitiveRoute
+
+router = APIRouter(route_class=SensitiveRoute, tags=["상담 기록"])
 
 
 @router.post("/consultations/{booking_id}/recordings", status_code=202, response_model=ConsultationNoteOut,

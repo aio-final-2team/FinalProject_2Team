@@ -45,6 +45,8 @@ def validate(data, field):
 
 
 def convert(action, known):
+    if not all(os.getenv(name) for name in ("PII_KEYS", "PII_ACTIVE_KEY", "PII_INDEX_KEY")):
+        raise RuntimeError("변환에는 명시한 개인정보 키 세 개가 필요해요")
     keyring()  # 빈 저장소에서도 키가 없으면 실패한다.
     root = Path(media.settings.media_dir).resolve()
     counts = dict(converted=0, skipped=0, failed=0)
@@ -74,6 +76,9 @@ def convert(action, known):
             if action == "encrypt" and encrypted:
                 counts["skipped"] += 1  # 인증과 종류 검사를 통과한 암호문만 재실행에서 건너뛴다.
                 continue
+            if action == "decrypt" and not encrypted:
+                counts["skipped"] += 1  # 검증한 평문만 되돌리기 재개에서 건너뛰어요.
+                continue
             if action != "encrypt" and not encrypted:
                 raise ValueError("암호화된 파일이 필요해요")
             output = plain if action == "decrypt" else encrypt_bytes(plain, field=field)
@@ -91,6 +96,8 @@ def main(argv=None):
     parser.add_argument("action", choices=("encrypt", "decrypt", "rotate"))
     args = parser.parse_args(argv)
     try:
+        if not all(os.getenv(name) for name in ("PII_KEYS", "PII_ACTIVE_KEY", "PII_INDEX_KEY")):
+            raise RuntimeError("변환에는 명시한 개인정보 키 세 개가 필요해요")
         keyring()
         with transaction() as connection:
             known = references(connection)

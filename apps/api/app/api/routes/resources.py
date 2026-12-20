@@ -20,12 +20,14 @@ from app.core.constants import DOCUMENT_SIZE_MESSAGE, MAX_DOCUMENT_BYTES
 from app.core.errors import ApiError
 from app.core.features import optional_feature
 from app.core.note_activities import ActivitySuggestIn, ActivitySuggestions
+from app.core.sensitive_upload import SensitiveRoute
 from app import backend
 
 # 자료 쓰기·상세도 DB 모드에서 연결했어요(T20). 두 모드 모두 역할만 확인하고 backend.documents를 그때그때 불러요.
 require_roles = note_roles
 
-router = APIRouter(tags=["알림장·자료"])
+
+router = APIRouter(route_class=SensitiveRoute, tags=["알림장·자료"])
 Sort = Literal["-created_at", "created_at"]
 
 

@@ -152,6 +152,8 @@ services:
     restart: unless-stopped
     profiles: [worker]
     environment: *api-environment
+    tmpfs:
+      - /run/yc-tmp:rw,noexec,nosuid,nodev,size=512m,mode=1777
     entrypoint: ["celery"]
     command: ["-A", "app.worker:celery_app", "beat", "--schedule=/tmp/yuchion-celerybeat", "--loglevel=INFO"]
     depends_on:
