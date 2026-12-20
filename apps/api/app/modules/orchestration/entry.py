@@ -150,14 +150,14 @@ def _unassigned_followup(conn, org, key, source, reviews):
                 return row["card_id"]
 
 
-def _notify_followup(conn, req, key, reviews):
+def _notify_followup(conn, req, key, reviews, *, retry=False):
     from app.modules.notifications.notifications import enqueue
 
     if req["type"] in CARE_REQUEST_TYPES:
         return
     org = req["org_id"]
     source = reviews[0] if reviews else store.get_dispatch(conn, org, key)
-    if not (event := _followup_event(conn, req, source)):
+    if not (event := _followup_event(conn, req, source, retry=retry)):
         return
     for review in reviews:
         if not review["card_id"] or review["status"] in ("done", "rejected"):
@@ -697,7 +697,7 @@ def _retry_report(row):
             reviews = cards.reviews(conn, row.org_id, row.dispatch_id)
             if _automatic_report(item, reviews):
                 report = next(r for r in reviews if r["id"] == review_id)
-                _notify_followup(conn, req, row.dispatch_id, [report])
+                _notify_followup(conn, req, row.dispatch_id, [report], retry=True)
 
 
 def _retry_followup(row):
