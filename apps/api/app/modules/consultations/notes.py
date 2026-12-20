@@ -9,10 +9,10 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.engine import Connection
 
+from app.core.db import transaction
 from app.api.schemas.consultation_notes import ConsultationContent
 from app.core import config
 from app.core.constants import CONSULTATION_DRAFT_KEEP_DAYS
-from app.core.db import transaction
 from app.modules.consultations.video import _booking
 from app.modules.orchestration import store
 
@@ -65,6 +65,16 @@ def finish(note_id, *, pending=False, **changes):
             WHERE id=:id AND status=:previous
         """), {"id": note_id, "previous": "pending" if pending else "processing",
                **{k: json.dumps(v, ensure_ascii=False) if k in JSON_FIELDS and v is not None else v for k, v in changes.items()}})
+
+
+def recording_booking(conn: Connection, org_id: UUID, note_id: UUID, teacher_id: UUID, *, lock=False) -> UUID | None:
+    """장애 보고의 원본이 유효한 동안만 예약 ID를 돌려준다. 결정 중인 원본은 만료 정리가 건너뛴다."""
+    sql = """
+        SELECT booking_id FROM consultation_notes WHERE org_id=:org AND id=:note AND created_by=:teacher
+          AND (status='confirmed' OR created_at >= clock_timestamp()-:keep)
+    """
+    return conn.scalar(text(sql + (" FOR SHARE" if lock else "")),
+                       dict(org=org_id, note=note_id, teacher=teacher_id, keep=KEEP))
 
 
 def recording(conn, org_id, note_id, teacher_id):

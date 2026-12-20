@@ -1,0 +1,116 @@
+{
+  "failed": {
+    "child_id": "a",
+    "content": {
+      "items": [
+        {
+          "key": "day",
+          "label": "오늘 하루",
+          "value": "재롱잔치 노래를 배웠어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "meal",
+          "label": "식사",
+          "value": "점심: 카레라이스",
+          "source": {
+            "type": "document",
+            "document_id": "doc-menu",
+            "document_title": "11월 3주 식단표"
+          }
+        }
+      ]
+    },
+    "open_checks": [
+      {
+        "id": "c1",
+        "item_key": "child",
+        "kind": "draft_failed",
+        "problem": "이 아이 초안을 만들지 못했어요.",
+        "action": "다시 만들거나 직접 써 주세요.",
+        "sentence": null
+      }
+    ],
+    "end": "handoff",
+    "trace": [
+      {
+        "step": "write",
+        "result": "failed",
+        "error": "RuntimeError"
+      },
+      {
+        "step": "end",
+        "result": "handoff"
+      }
+    ],
+    "handoff_reason": "draft_failed"
+  },
+  "healthy": {
+    "child_id": "b",
+    "content": {
+      "items": [
+        {
+          "key": "day",
+          "label": "오늘 하루",
+          "value": "재롱잔치 노래를 배웠어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "색종이를 접었고 내일 앞치마를 챙겨야 해요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "meal",
+          "label": "식사",
+          "value": "점심: 카레라이스",
+          "source": {
+            "type": "document",
+            "document_id": "doc-menu",
+            "document_title": "11월 3주 식단표"
+          }
+        }
+      ]
+    },
+    "open_checks": [],
+    "end": "done",
+    "trace": [
+      {
+        "step": "write",
+        "attempt": 0,
+        "result": "ok",
+        "lines": [
+          {
+            "key": "child",
+            "value": "색종이를 접었고 내일 앞치마를 챙겨야 해요.",
+            "request_id": null
+          }
+        ]
+      },
+      {
+        "step": "check",
+        "attempt": 0,
+        "result": "ok",
+        "kinds": [],
+        "memo_left_out": false,
+        "memo_has_other": true,
+        "repeats_child": 0,
+        "checks": []
+      },
+      {
+        "step": "end",
+        "result": "done"
+      }
+    ]
+  },
+  "exception_message_logged": false,
+  "care_retained": false,
+  "sensitive_retained": false
+}

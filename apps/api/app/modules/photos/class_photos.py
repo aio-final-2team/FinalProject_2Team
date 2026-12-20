@@ -2,6 +2,8 @@
 
 import json
 import logging
+from math import isfinite
+from uuid import UUID
 
 from sqlalchemy import text
 
@@ -30,6 +32,24 @@ def checked(connection, user, photo_id, *, teacher=False):
     if teacher or user.role != "parent":
         check_access(user, row["classroom_id"])
     return dict(row)
+
+
+def _validate_analysis(photo, children, consented, score, faces):
+    if not isfinite(score) or score < 0:
+        raise ValueError("사진 품질 점수를 확인해 주세요.")
+    for face in faces:
+        if (face["org_id"], face["photo_id"]) != (photo["org_id"], photo["id"]):
+            raise PermissionError("다른 원 또는 사진의 얼굴이에요.")
+        rules.check_child(face["child_id"], photo, children, consented)
+        for candidate in face["candidates"]:
+            rules.check_child(UUID(str(candidate["child_id"])), photo, children, consented)
+        if (face["decision"] == "auto") != (face["child_id"] is not None):
+            raise ValueError("얼굴 판정과 아이가 일치하지 않아요.")
+        rules.kept(face)
+
+
+def _active(connection, photo_id):
+    return store.started_design(connection, "photo", photo_id) == "a"
 
 
 def faces_of(connection, org_id, ids):
@@ -61,10 +81,6 @@ def create(user, classroom_id, taken_on, uploads):
     return [rules.photo_view(p) for p in photos]
 
 
-def _active(connection, photo_id):
-    return store.started_design(connection, "photo", photo_id) == "a"
-
-
 def run(photo_id):
     try:
         with transaction() as connection:
@@ -72,36 +88,33 @@ def run(photo_id):
                                        {"id": photo_id}).mappings().one_or_none()
             if photo is None or photo["status"] != "processing":
                 return
-            org = photo["org_id"]
+            digest, original_org = photo["sha256"], photo["org_id"]
             active = _active(connection, photo_id)
             if active:
-                _, _, check = ports.consent(connection, org)
+                _, _, check = ports.consent(connection, photo["org_id"])
                 if not check(photo).ai_allowed:
                     return
         # 얼굴 찾기(가장 무거운 일)는 원 잠금 밖에서 해요. 20장을 정리하는 동안에도 같은 원의 아이 지정·사진 보내기가 기다리지 않아요.
         detected = rules.detect(media.path(photo["storage_path"]).read_bytes())
         with transaction() as connection:
+            org = photo["org_id"]
+            lock_org(connection, org)
+            # 그새 지워졌거나(QA 초기화) 다른 실행이 먼저 끝냈으면 그대로 둬요
+            photo = connection.execute(text("SELECT * FROM class_photos WHERE id=:id FOR UPDATE"),
+                                       {"id": photo_id}).mappings().one_or_none()
+            if photo is None or photo["status"] != "processing":
+                return
             if active:
-                current = ports.processing(connection, org, photo_id)
-                if not current or current["sha256"] != photo["sha256"]:
-                    return
                 children, consented, check = ports.consent(connection, org)
-                if not check(current).ai_allowed:
+                if photo["org_id"] != original_org or photo["sha256"] != digest or not check(photo).ai_allowed:
                     return
             else:
-                lock_org(connection, org)
-                # 그새 지워졌거나(QA 초기화) 다른 실행이 먼저 끝냈으면 그대로 둬요
-                current = connection.execute(text("SELECT * FROM class_photos WHERE id=:id FOR UPDATE"),
-                                           {"id": photo_id}).mappings().one_or_none()
-                if current is None or current["status"] != "processing":
-                    return
                 children, consented = context(connection, org)
             gallery = connection.execute(text("SELECT * FROM face_gallery WHERE org_id=:org ORDER BY id"),
                                          {"org": org}).mappings().all()
-            score, faces = rules.analyze(current, None, gallery, children, consented, detected=detected)
+            score, faces = rules.analyze(photo, None, gallery, children, consented, detected=detected)
             if active:
-                ports._save(connection, current, children, consented, score, faces)
-                return
+                _validate_analysis(photo, children, consented, score, faces)
             for face in faces:
                 connection.execute(text("""INSERT INTO class_photo_faces
                     (id,org_id,photo_id,box,det,embedding,decision,candidates,child_id)
@@ -109,6 +122,8 @@ def run(photo_id):
                 """), {**face, "box": json.dumps(face["box"]), "candidates": json.dumps(face["candidates"])})
             connection.execute(text("UPDATE class_photos SET blur_score=:score,status=:status WHERE id=:id"),
                                {"score": score, "status": "blurry" if score < BLUR_THRESHOLD else "ready", "id": photo_id})
+            if active:
+                review.finish(connection, photo, photo["uploaded_by"])
     except Exception as error:
         # processing을 유지해 주기 점검이 다시 전달할 수 있어요. 실패한 정리는 공개하지 않아요.
         logging.getLogger(__name__).error("사진 정리 실패 photo_id=%s error_type=%s", photo_id, type(error).__name__)

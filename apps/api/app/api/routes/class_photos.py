@@ -63,7 +63,7 @@ async def upload(classroom_id: UUID, taken_on: date, request: Request, backgroun
         if backend.class_photos.__name__.startswith("app.mock."):
             background_tasks.add_task(backend.class_photos.run, photo["id"])
         else:
-            jobs.dispatch("class_photo", photo["id"], background_tasks)
+            await run_in_threadpool(jobs.dispatch, "class_photo", photo["id"], background_tasks)
     return {"items": items}
 
 

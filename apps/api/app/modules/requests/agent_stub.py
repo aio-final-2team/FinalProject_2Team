@@ -11,7 +11,7 @@ from app.core.request_id import active_trace_id
 from app.modules.cards import commands as cards
 from app.modules.orchestration import store
 from app.modules.orchestration.interfaces import CardDraft
-from app.modules.requests import commands
+from app.modules.requests import commands, supervisor
 from app.modules.requests.commands import homeroom_teacher as homeroom_teacher
 from app.core.db import transaction
 from app.core.request_rules import direct_notice_kind
@@ -20,7 +20,7 @@ from app.core.schedule import KST, due_at
 from app.modules.requests.complaints import REPEAT_REPORT_AT, repeat_count
 from app.modules.requests.events import record, set_status
 from app.modules.consultations.slots import propose_slots
-from app.modules.documents.answer import answer_for_request, asked_on, graph_enabled
+from app.modules.documents.answer import asked_on, graph_enabled
 from app.modules.documents.public_sources import attach_law_evidence, forecast_evidence, prefetch_public
 
 
@@ -93,7 +93,8 @@ def draft_outside_lock(initial, first, prefetched):
                 forecast = forecast_evidence(connection, initial["org_id"], day, forecast=fetched)
         except Exception:
             forecast = None
-    return answer_for_request(initial, forecast=forecast)
+    from app.modules.documents.reply_service import legacy_answer
+    return legacy_answer(initial, forecast=forecast)
 
 
 def _answer_fields(answer):
@@ -145,7 +146,7 @@ def run_request(request_id, prepared_answer=None, prepared_fields=None):
             return
     if initial["type"] not in ("inquiry", "consultation", "complaint"):
         return
-    proposal = prepared_fields if prepared_fields is not None else classify_request(initial["type"], initial["body"])
+    proposal = prepared_fields if prepared_fields is not None else supervisor.classify_scoped(initial, initial["body"], classify_request)
     # 법령·예보 공공 API(법령은 최악 약 20초)는 DB 연결을 잡기 전에 가져와 둔다(T52). 저장만 아래 트랜잭션에서 한다.
     first = prepared_fields if prepared_fields is not None else validate_proposal(initial["type"], initial["body"], proposal)
     notice = direct_notice_kind(initial["type"], initial["body"], first)

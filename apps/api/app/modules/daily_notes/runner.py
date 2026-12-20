@@ -17,7 +17,6 @@ from uuid import UUID, uuid4
 
 from sqlalchemy import text
 
-from agents.graphs.daily_note import common_lines
 from app.api.schemas.actions import NoteContent
 from app.api.schemas.views import OpenCheck
 from app.core import scope
@@ -27,13 +26,14 @@ from app.core.constants import NOTE_REQUEST_TYPES
 from app.core.db import transaction
 from app.core.note_activities import activity_evidence
 from app.core.schedule import KST
+from app.modules.cards import commands as card_commands
 from app.modules.daily_notes import review
 from app.modules.daily_notes.care_service import close_inputs
 from app.modules.daily_notes.events import edited_child_ids, record, run_state
 from app.modules.daily_notes.note_toolbox import NoteToolbox
 from app.modules.daily_notes.stub_writer import failed_child
 from app.modules.daily_records.records import with_record_memos
-from app.modules.orchestration.interfaces import CardDraft
+from app.modules.orchestration.interfaces import CardDraft, Hold, HoldCode
 from app.modules.requests import ports as requests_port
 
 log = logging.getLogger(__name__)
@@ -122,11 +122,13 @@ def _payload(connection, entry):
         requests, menu = _legacy_materials(connection, entry, values)
     memos = {m["child_id"]: m["memo"] for m in entry["child_memos"]}
     memos = with_record_memos(connection, entry, memos)
+    # 작성 대상 밖의 아이도 메모에 등장한다. 이 명부는 로컬 가림·검사에만 쓴다.
+    names = connection.scalars(text("SELECT DISTINCT display_name FROM children WHERE org_id=:org"), values).all()
     payload = {"input_id": entry["id"], "note_date": entry["note_date"], "classroom": dict(classroom),
             "memories": load_tones(connection, entry["org_id"], entry["author_id"]),
             "activities": entry["activities"], "supplies": entry["supplies"],
             "activity_items": activity_evidence(entry.get("activity_items", [])),
-            "roster_names": [c["display_name"] for c in children],
+            "roster_names": names,
             "children": [{"child_id": c["id"], "display_name": c["display_name"],
                           "memo": memos.get(str(c["id"]), ""),
                           "care_notes": load_child_notes(connection, entry["org_id"], c["id"], entry["author_id"]),
@@ -223,10 +225,7 @@ def incident_state(connection, input_id):
 def requeued(connection, input_id, actor_type, actor_id=None):
     trigger = "teacher_regenerate" if actor_type == "user" else "auto_retry"
     if not review.active(connection, input_id):
-        connection.execute(text("""
-            UPDATE cards SET draft=draft || jsonb_build_object('draft_trigger',CAST(:trigger AS text),'draft_queued_at',clock_timestamp())
-            WHERE subject_type='daily_note_batch' AND subject_id=:id
-        """), {"id": input_id, "trigger": trigger})
+        card_commands.requeue_legacy_note_batch(connection, input_id, trigger)
     batch_event(connection, input_id, "agent_requeued", actor_type, actor_id=actor_id,
                 selected_strategy="retry_by_teacher" if actor_type == "user" else "requeue_stale",
                 trigger=trigger, retry_count=incident_state(connection, input_id)[0] + int(actor_type == "system"))
@@ -311,18 +310,12 @@ def run_daily_note_drafts(input_id):
             metadata["queue_wait_ms"] = max(0, round(wait.total_seconds() * 1000))
             batch_event(connection, input_id, "tool_called", "agent", tool="draft_daily_notes")
         else:
-            metadata = connection.execute(text("""
-                UPDATE cards SET draft=draft || jsonb_build_object(
-                    'queue_wait_ms', greatest(0,round(extract(epoch FROM clock_timestamp()-
-                        coalesce((draft->>'draft_queued_at')::timestamptz,:queued_at))*1000)),
-                    'draft_started_at', clock_timestamp())
-                WHERE subject_type='daily_note_batch' AND subject_id=:id AND org_id=:org RETURNING draft
-            """), {"id": input_id, "org": entry["org_id"], "queued_at": entry["created_at"]}).scalar_one()
+            metadata = card_commands.start_legacy_note_batch(connection, entry["org_id"], input_id, entry["created_at"])
         retry_count, started = incident_state(connection, input_id)[0], monotonic()
     trigger, queue_wait_ms = metadata.get("draft_trigger", "initial"), metadata["queue_wait_ms"]
     try:
         with transaction() as connection:
-            target = hold = inputs = None
+            target = hold = inputs = prepared = None
             version = metadata.get("input_version", 1)
             if is_a:
                 event, _ = review.enqueue(connection, entry, version)
@@ -331,9 +324,9 @@ def run_daily_note_drafts(input_id):
             payload = _payload(connection, entry)
             if is_a:
                 inputs = close_inputs(payload)
-                hold = review.supplies_check(connection, target, entry["note_date"], payload["supplies"]) if any(inputs) else None
-                if hold:
-                    payload["supplies"] = ""
+                if any(inputs):
+                    prepared, hold = review.supplies_lines(connection, target, entry["note_date"], entry["supplies"])
+                    payload["supplies"] = "\n\n".join(line["value"] for line in prepared)
             confirmed = set(connection.scalars(text("""
                 SELECT child_id::text FROM daily_notes WHERE input_id=:id AND status IN ('ready','sent')
             """), {"id": input_id}))
@@ -365,10 +358,13 @@ def run_daily_note_drafts(input_id):
             if is_a and any(inputs):
                 inputs = close_inputs(latest)
                 if not hold and any(inputs):
-                    hold = review.supplies_check(connection, target, entry["note_date"], latest["supplies"])
+                    fresh, hold = review.supplies_lines(connection, target, entry["note_date"], entry["supplies"], lock=True)
+                    if prepared and not fresh and not hold:
+                        hold = Hold(HoldCode.ANSWER_GAP, "준비물 원문을 다시 확인해 주세요.")
+                    prepared = fresh
 
             def apply():
-                _save_rows(connection, entry, payload, latest, rows, counts, metadata, trigger, hold)
+                _save_rows(connection, entry, payload, latest, rows, counts, metadata, trigger, hold, prepared)
 
             if is_a:
                 reason = review.NoteReview(connection, entry, apply, hold).finish(version, inputs)
@@ -387,10 +383,7 @@ def run_daily_note_drafts(input_id):
             if is_a:
                 review.update_batch(connection, review.batch(connection, input_id), validation_result=outcome["validation_result"])
             else:
-                connection.execute(text("""
-                    UPDATE cards SET draft=draft || jsonb_build_object('validation_result',CAST(:validation AS text))
-                    WHERE subject_type='daily_note_batch' AND subject_id=:id
-                """), {"id": input_id, "validation": outcome["validation_result"]})
+                card_commands.merge_legacy_note_batch(connection, input_id, {"validation_result": outcome["validation_result"]})
             if failed_ms is not None:
                 outcome["recovery_status"] = ("recovered" if not counts["draft_failed"] else
                                               "fallback" if passed else "handed_off")
@@ -424,12 +417,11 @@ def run_daily_note_drafts(input_id):
                             validation_result="job_failed", recovery_status="pending" if trigger == "initial" else "handed_off")
 
 
-def _save_rows(connection, entry, payload, latest, rows, counts, metadata, trigger, hold):
+def _save_rows(connection, entry, payload, latest, rows, counts, metadata, trigger, hold, prepared=None):
     input_id = entry["id"]
     edited = edited_child_ids(connection, input_id)
     current_children = {c["child_id"]: c for c in latest["children"]}
     input_children = {c["child_id"]: c for c in payload["children"]}
-    supplies = common_lines(payload).get("supplies") if entry.get("target") and not hold else None
     for row in rows:
         previous = connection.execute(text("""
             SELECT * FROM daily_notes WHERE input_id=:input AND child_id=:child FOR UPDATE
@@ -455,8 +447,8 @@ def _save_rows(connection, entry, payload, latest, rows, counts, metadata, trigg
             # 작성기가 준비물 문구를 바꾸거나 추가해도 문서와 대조한 반 공통 줄만 허용한다.
             items = row["content"]["items"]
             items[:] = [line for line in items if line["key"] != "supplies"]
-            if supplies:
-                items.append(supplies)
+            if prepared and not hold:
+                items.extend(prepared)
             else:
                 checks = [c for c in checks if c["item_key"] != "supplies"]
             if hold:

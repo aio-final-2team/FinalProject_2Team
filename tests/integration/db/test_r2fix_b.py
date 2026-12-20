@@ -13,24 +13,32 @@ from app.modules.photos import class_photos
 from tests.integration.db.test_pr2fix_b import DAY, analyze, design, revoke, teacher as teacher, upload
 
 
-def test_day_close_ready_count_after_transfer(teacher, monkeypatch, seeded_db):
+def test_day_close_ready_count_can_exceed_sendable_count_after_transfer(teacher, monkeypatch, seeded_db):
     photo_ids = [upload(teacher) for _ in range(2)]
     for photo_id in photo_ids:
-        analyze(monkeypatch, teacher, photo_id, seed.CHILD)
+        face, = analyze(monkeypatch, teacher, photo_id, seed.CHILD)
+        class_photos.assign(teacher, photo_id, face["id"], seed.CHILD)
     box = DayCloseToolbox(teacher, seed.CLASS_STAR, DAY, None)
     assert box.snapshot()["ready_count"] == 2
+    assert box._ready_photo_ids() == photo_ids
     with seeded_db.begin() as conn:
-        conn.execute(text("UPDATE children SET classroom_id=:room WHERE id=:child"),
-                     dict(room=seed.CLASS_SUN, child=seed.CHILD))
+        assert conn.execute(text("UPDATE children SET classroom_id=:room WHERE id=:child"),
+                            dict(room=seed.CLASS_SUN, child=seed.CHILD)).rowcount == 1
     suggest = Mock(return_value={"activities": []})
     monkeypatch.setattr(notes, "suggest_activities", suggest)
-    ready = box._ready_photo_ids()
+    assert box.snapshot()["ready_count"] == 2
+    sendable = box._ready_photo_ids()
     result = box.call("suggest_activities")
-    assert box.snapshot()["ready_count"] == len(ready) == 2, result
-    assert ready == photo_ids
-    assert result["ok"], result
-    suggest.assert_called_once()
-    assert suggest.call_args.args[2].photo_ids == ready
+    if hasattr(rules, "can_send_to_ai"):
+        # 전송 동의를 검사하는 판에서는 교사가 확인한 얼굴도 현재 반에 속해야 해요.
+        assert sendable == []
+        assert not result["ok"] and result["error"]["code"] == "INVALID_STATE", result
+        suggest.assert_not_called()
+    else:
+        assert sendable == photo_ids
+        assert result["ok"], result
+        suggest.assert_called_once()
+        assert suggest.call_args.args[2].photo_ids == photo_ids
     design(monkeypatch, "a")
     assert box.snapshot()["ready_count"] == 0
     assert not box._ready_photo_ids()

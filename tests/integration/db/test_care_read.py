@@ -179,7 +179,7 @@ def test_a_care_quotes_only_empty_fields_and_keeps_review_private(db_client, see
         assert req["care_detail"]["medication_time"] == "점심 뒤"
         review = conn.execute(text("SELECT * FROM agent_reviews WHERE incident_id=:id"), dict(id=rid)).mappings().one()
         assert review["kind"] == "needs_info" and review["role"] == "note" and review["card_id"] is None
-        assert review["payload"] == {"text": "투약 요청을 돌봄 화면에서 확인해 주세요."}
+        assert review["payload"] == {"text": "투약 요청에서 투약 용량 칸이 비어 있어요. 돌봄 화면에서 확인해 주세요.", "evidence_ids": [rid]}
         assert not conn.scalar(text("SELECT count(*) FROM cards WHERE request_id=:id"), dict(id=rid))
 
 

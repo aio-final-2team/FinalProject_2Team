@@ -1,10 +1,8 @@
 """마감 사건은 입력 ID와 교사 재생성 순번으로 식별한다. 검토에는 알림장 참조만 남긴다."""
 
 import json
-from contextlib import nullcontext
 from dataclasses import replace
 from datetime import date, datetime, timedelta
-from types import SimpleNamespace
 from uuid import UUID
 
 from sqlalchemy import text
@@ -13,17 +11,16 @@ from sqlalchemy.engine import Connection
 from agents import dates
 from agents.compare.design_a.ports import DATE, event_check
 from agents.graphs.daily_note import NO_SUPPLIES, meal_text
-from agents.graphs.dispatch import dispatch
 from app.core import users
 from app.core.errors import ApiError
 from app.core.request_id import active_trace_id
-from app.core.schedule import KST
+from app.core.schedule import KST, working_day
 from app.modules.cards import commands
 from app.modules.daily_notes.events import run_state
 from app.modules.documents import ports as documents
 from app.modules.documents.tools import MAX_QUERY
 from app.modules.orchestration import store
-from app.modules.orchestration.interfaces import CardDraft, Hold, HoldCode, Incident, RoleResult, WorkItem, final_check
+from app.modules.orchestration.interfaces import CardDraft, Hold, HoldCode, Incident, RoleResult, WorkItem
 from app.modules.orchestration.scope import build_scope
 
 
@@ -130,6 +127,46 @@ def supplies_check(conn, scope, day, supplies):
     return None
 
 
+def supplies_lines(conn, scope, day, supplies, *, lock=False):
+    """빈 입력은 다음 등원일의 확정 안내 원문으로 채우고 저장 때도 같은 조회를 쓴다."""
+    if supplies.strip():
+        hold = supplies_check(conn, scope, day, supplies)
+        return ([] if hold or supplies.strip() in NO_SUPPLIES else [dict(
+            key="supplies", label="준비물", value=supplies, source=dict(type="teacher_input"))]), hold
+    following = day + timedelta(days=1)
+    while not working_day(following):
+        following += timedelta(days=1)
+    grouped = {}
+    materials = documents.note_materials(conn, scope.org_id, scope, following, lock=lock)
+    sources = [dict(row, id=row["chunk_id"]) for row in materials]
+    for row in materials:
+        if row["source"] == "notice":
+            grouped.setdefault(row["document_id"], []).append(row)
+    lines = []
+    for key, chunks in grouped.items():
+        checked = [(row, [event_check([dict(row, id=row["chunk_id"])], line, following)
+                          for line in row["content"].splitlines() if DATE.search(line) and not line.startswith("#")])
+                   for row in chunks]
+        days = {f["date"] for _, checks in checked for check in checks for f in check["facts"]}
+        if str(following) not in days:
+            continue
+        selected = [row for row, checks in checked if len(days) == 1 or any(
+            f["date"] == str(following) for check in checks for f in check["facts"])]
+        conflicts = [check for row, checks in checked if row in selected for check in checks if check["conflicts"]]
+        for row in selected:
+            for line in row["content"].splitlines():
+                if DATE.search(line) and (query := DATE.sub("", line).strip()):
+                    facts = event_check(sources, query, following)
+                    conflicts.extend(facts["conflicts"])
+        if conflicts:
+            return [], Hold(HoldCode.DATE_CONFLICT, "준비물 행사 날짜와 요일을 확인해 주세요.",
+                            tuple(row["chunk_id"] for row in selected))
+        # 여러 행사가 든 문서는 해당 날짜의 절만, 한 행사 문서는 날짜 없는 준비 안내 절도 보존한다.
+        lines.append(dict(key="supplies", label="준비물", value="\n\n".join(r["content"] for r in selected),
+                          source=dict(type="document", document_id=str(key), document_title=chunks[0]["document_title"])))
+    return lines, None
+
+
 def save_note(conn: Connection, org_id: UUID, input_id: UUID, run_token: str, draft: CardDraft) -> UUID:
     """입력 잠금 안에서 같은 실행·반만 허용하고 확인·발송·교사 편집본을 보존한다."""
     if draft.kind != "daily_note" or not draft.child_id:
@@ -185,16 +222,16 @@ class NoteReview:
         return commands.save_review(conn, org_id, dispatch_id, draft, card_id=card_id)
 
     def finish(self, version, inputs):
+        from app.modules.orchestration import entry
+
         event, key = enqueue(self.conn, self.entry, version)
-        until = datetime.now(KST) + timedelta(minutes=5)
+        until = datetime.now(KST) + entry.INTERVAL
         claim = store.claim(self.conn, event.org_id, key, until)
         if not claim:
             raise ValueError("이미 처리한 마감이에요")
         self.card_id = None
-        owners = SimpleNamespace(transaction=lambda: nullcontext(self.conn), store=store, cards=self,
-                                 notes=self, final_check=final_check)
-        result, = dispatch(event, owners, claim, lease_until=until, parallel=False,
-                           inputs={"close_inputs": inputs} if inputs is not None else None)
+        result, = entry.run_claimed_review(self.conn, event, claim, lease_until=until, note_review=self,
+                                           inputs={"close_inputs": inputs} if inputs is not None else None)
         if result.needs_info:
             return result.needs_info[0]
         if self.apply is not None and not result.cards:
