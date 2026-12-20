@@ -1,0 +1,184 @@
+{"time": "20:28", "id": "sun-ref_side-138", "kind": "ref_side", "children": ["H5-01"], "attempt": 1, "result": "pass", "faces_found": 1, "faces_expected": 1, "cosine": [0.898]}
+{"time": "20:28", "id": "sun-ref_side-140", "kind": "ref_side", "children": ["H5-03"], "attempt": 1, "result": "pass", "faces_found": 1, "faces_expected": 1, "cosine": [0.886]}
+{"time": "20:28", "id": "sun-ref_side-139", "kind": "ref_side", "children": ["H5-02"], "attempt": 1, "result": "pass", "faces_found": 1, "faces_expected": 1, "cosine": [0.852]}
+{"time": "20:28", "id": "sun-ref_side-142", "kind": "ref_side", "children": ["H5-05"], "attempt": 1, "result": "pass", "faces_found": 1, "faces_expected": 1, "cosine": [0.813]}
+{"time": "20:28", "id": "sun-ref_side-141", "kind": "ref_side", "children": ["H5-04"], "attempt": 1, "result": "pass", "faces_found": 1, "faces_expected": 1, "cosine": [0.792]}
+{"time": "20:29", "id": "sun-ref_side-143", "kind": "ref_side", "children": ["H5-06"], "attempt": 1, "result": "pass", "faces_found": 1, "faces_expected": 1, "cosine": [0.833]}
+{"time": "20:29", "id": "sun-ref_side-144", "kind": "ref_side", "children": ["H5-07"], "attempt": 1, "result": "pass", "faces_found": 1, "faces_expected": 1, "cosine": [0.863]}
+{"time": "20:29", "id": "sun-ref_side-145", "kind": "ref_side", "children": ["H5-08"], "attempt": 1, "result": "pass", "faces_found": 1, "faces_expected": 1, "cosine": [0.836]}
+{"time": "20:29", "id": "sun-ref_side-146", "kind": "ref_side", "children": ["H5-09"], "attempt": 1, "result": "pass", "faces_found": 1, "faces_expected": 1, "cosine": [0.861]}
+{"time": "20:30", "id": "sun-ref_side-147", "kind": "ref_side", "children": ["H5-10"], "attempt": 1, "result": "pass", "faces_found": 1, "faces_expected": 1, "cosine": [0.89]}
+{"time": "20:30", "id": "sun-ref_side-148", "kind": "ref_side", "children": ["H5-11"], "attempt": 1, "result": "pass", "faces_found": 1, "faces_expected": 1, "cosine": [0.825]}
+{"time": "20:30", "id": "sun-ref_side-149", "kind": "ref_side", "children": ["H5-12"], "attempt": 1, "result": "pass", "faces_found": 1, "faces_expected": 1, "cosine": [0.835]}
+{"time": "20:30", "id": "sun-ref_side-150", "kind": "ref_side", "children": ["H5-13"], "attempt": 1, "result": "pass", "faces_found": 1, "faces_expected": 1, "cosine": [0.872]}
+{"time": "20:30", "id": "sun-ref_side-151", "kind": "ref_side", "children": ["H5-14"], "attempt": 1, "result": "pass", "faces_found": 1, "faces_expected": 1, "cosine": [0.89]}
+{"time": "20:31", "id": "sun-ref_side-152", "kind": "ref_side", "children": ["H5-15"], "attempt": 1, "result": "pass", "faces_found": 1, "faces_expected": 1, "cosine": [0.845]}
+{"time": "20:31", "id": "sun-ref_side-154", "kind": "ref_side", "children": ["H5-17"], "attempt": 1, "result": "pass", "faces_found": 1, "faces_expected": 1, "cosine": [0.859]}
+{"time": "20:31", "id": "sun-ref_side-153", "kind": "ref_side", "children": ["H5-16"], "attempt": 1, "result": "pass", "faces_found": 1, "faces_expected": 1, "cosine": [0.801]}
+{"time": "20:32", "id": "sun-ref_side-155", "kind": "ref_side", "children": ["H5-18"], "attempt": 1, "result": "pass", "faces_found": 1, "faces_expected": 1, "cosine": [0.847]}
+{"time": "20:32", "id": "sun-ref_side-156", "kind": "ref_side", "children": ["H5-19"], "attempt": 1, "result": "pass", "faces_found": 1, "faces_expected": 1, "cosine": [0.885]}
+{"time": "20:32", "id": "sun-group-116", "kind": "group", "children": ["H5-03", "H5-11", "H5-02", "H5-09"], "attempt": 1, "result": "fail", "faces_found": 4, "faces_expected": 4, "cosine": [0.768, 0.578, 0.229, 0.385]}
+{"time": "20:33", "id": "sun-group-117", "kind": "group", "children": ["H5-08", "H5-16", "H5-12", "H5-10"], "attempt": 1, "result": "pass", "faces_found": 4, "faces_expected": 4, "cosine": [0.822, 0.811, 0.806, 0.809]}
+{"time": "20:33", "id": "sun-group-118", "kind": "group", "children": ["H5-12", "H5-19", "H5-05", "H5-10"], "attempt": 1, "result": "pass", "faces_found": 4, "faces_expected": 4, "cosine": [0.824, 0.849, 0.818, 0.768]}
+{"time": "20:34", "id": "sun-group-119", "kind": "group", "children": ["H5-14", "H5-03", "H5-01", "H5-07"], "attempt": 1, "result": "pass", "faces_found": 4, "faces_expected": 4, "cosine": [0.646, 0.752, 0.835, 0.696]}
+{"time": "20:34", "id": "sun-group-120", "kind": "group", "children": ["H5-11", "H5-06", "H5-08", "H5-18"], "attempt": 1, "result": "fail", "faces_found": 4, "faces_expected": 4, "cosine": [0.286, 0.478, 0.574, 0.675]}
+{"time": "20:35", "id": "sun-group-116", "kind": "group", "children": ["H5-03", "H5-11", "H5-02", "H5-09"], "attempt": 2, "result": "fail", "faces_found": 4, "faces_expected": 4, "cosine": [0.499, 0.629, 0.679, 0.445]}
+{"time": "20:35", "id": "sun-group-121", "kind": "group", "children": ["H5-15", "H5-13", "H5-14", "H5-02"], "attempt": 1, "result": "pass", "faces_found": 4, "faces_expected": 4, "cosine": [0.814, 0.804, 0.687, 0.773]}
+{"time": "20:35", "id": "sun-group-120", "kind": "group", "children": ["H5-11", "H5-06", "H5-08", "H5-18"], "attempt": 2, "result": "fail", "faces_found": 4, "faces_expected": 4, "cosine": [0.571, 0.303, 0.615, 0.249]}
+{"time": "20:36", "id": "sun-group-116", "kind": "group", "children": ["H5-03", "H5-11", "H5-02", "H5-09"], "attempt": 3, "result": "fail", "faces_found": 3, "faces_expected": 4, "cosine": []}
+{"time": "20:36", "id": "sun-group-122", "kind": "group", "children": ["H5-19", "H5-14", "H5-02", "H5-06"], "attempt": 1, "result": "fail", "faces_found": 4, "faces_expected": 4, "cosine": [0.305, 0.774, 0.755, 0.788]}
+{"time": "20:36", "id": "sun-group-120", "kind": "group", "children": ["H5-11", "H5-06", "H5-08", "H5-18"], "attempt": 3, "result": "fail", "faces_found": 4, "faces_expected": 4, "cosine": [0.373, 0.643, 0.696, 0.367]}
+{"time": "20:37", "id": "sun-group-123", "kind": "group", "children": ["H5-03", "H5-09", "H5-06", "H5-15", "H5-16"], "attempt": 1, "result": "pass", "faces_found": 5, "faces_expected": 5, "cosine": [0.865, 0.842, 0.839, 0.864, 0.835]}
+{"time": "20:38", "id": "sun-group-124", "kind": "group", "children": ["SEED-BADA", "H5-01", "H5-02", "H5-16", "H5-11"], "attempt": 1, "result": "pass", "faces_found": 5, "faces_expected": 5, "cosine": [0.535, 0.764, 0.63, 0.689, 0.501]}
+{"time": "20:38", "id": "sun-group-122", "kind": "group", "children": ["H5-19", "H5-14", "H5-02", "H5-06"], "attempt": 2, "result": "fail", "faces_found": 4, "faces_expected": 4, "cosine": [0.424, 0.419, 0.568, 0.413]}
+{"time": "20:39", "id": "sun-group-126", "kind": "group", "children": ["H5-05", "H5-01", "H5-13", "H5-14", "H5-11"], "attempt": 1, "result": "fail", "faces_found": 5, "faces_expected": 5, "cosine": [0.368, 0.724, 0.701, 0.495, 0.203]}
+{"time": "20:39", "id": "sun-group-125", "kind": "group", "children": ["H5-15", "H5-02", "H5-14", "H5-07", "H5-03"], "attempt": 1, "result": "pass", "faces_found": 5, "faces_expected": 5, "cosine": [0.577, 0.741, 0.635, 0.673, 0.518]}
+{"time": "20:39", "id": "sun-group-122", "kind": "group", "children": ["H5-19", "H5-14", "H5-02", "H5-06"], "attempt": 3, "result": "pass", "faces_found": 4, "faces_expected": 4, "cosine": [0.747, 0.67, 0.724, 0.763]}
+{"time": "20:40", "id": "sun-group-126", "kind": "group", "children": ["H5-05", "H5-01", "H5-13", "H5-14", "H5-11"], "attempt": 2, "result": "fail", "faces_found": 5, "faces_expected": 5, "cosine": [0.672, 0.786, 0.541, 0.073, 0.377]}
+{"time": "20:40", "id": "sun-group-128", "kind": "group", "children": ["H5-04", "H5-07", "H5-10", "H5-09", "H5-06"], "attempt": 1, "result": "pass", "faces_found": 5, "faces_expected": 5, "cosine": [0.823, 0.803, 0.814, 0.777, 0.861]}
+{"time": "20:41", "id": "sun-group-127", "kind": "group", "children": ["H5-07", "H5-01", "H5-19", "H5-17", "H5-04"], "attempt": 1, "result": "pass", "faces_found": 5, "faces_expected": 5, "cosine": [0.708, 0.824, 0.76, 0.766, 0.68]}
+{"time": "20:41", "id": "sun-group-126", "kind": "group", "children": ["H5-05", "H5-01", "H5-13", "H5-14", "H5-11"], "attempt": 3, "result": "fail", "faces_found": 5, "faces_expected": 5, "cosine": [0.384, 0.759, 0.785, 0.617, 0.484]}
+{"time": "20:42", "id": "sun-group-129", "kind": "group", "children": ["H5-16", "H5-13", "H5-03", "H5-01", "H5-09"], "attempt": 1, "result": "fail", "faces_found": 5, "faces_expected": 5, "cosine": [0.466, 0.684, 0.799, 0.717, 0.383]}
+{"time": "20:42", "id": "sun-mixed-130", "kind": "mixed", "children": ["H5-15", "H5-04", "C4-09"], "attempt": 1, "result": "fail", "faces_found": 3, "faces_expected": 3, "cosine": [0.578, 0.612, 0.289]}
+{"time": "20:42", "id": "sun-mixed-131", "kind": "mixed", "children": ["H5-05", "H5-17", "C4-12"], "attempt": 1, "result": "pass", "faces_found": 3, "faces_expected": 3, "cosine": [0.809, 0.762, 0.765]}
+{"time": "20:43", "id": "sun-mixed-130", "kind": "mixed", "children": ["H5-15", "H5-04", "C4-09"], "attempt": 2, "result": "fail", "faces_found": 3, "faces_expected": 3, "cosine": [0.542, 0.605, 0.305]}
+{"time": "20:43", "id": "sun-mixed-132", "kind": "mixed", "children": ["H5-04", "H5-05", "C4-09"], "attempt": 1, "result": "fail", "faces_found": 3, "faces_expected": 3, "cosine": [0.563, 0.167, 0.396]}
+{"time": "20:43", "id": "sun-group-129", "kind": "group", "children": ["H5-16", "H5-13", "H5-03", "H5-01", "H5-09"], "attempt": 2, "result": "fail", "faces_found": 5, "faces_expected": 5, "cosine": [0.462, 0.547, 0.77, 0.695, 0.188]}
+{"time": "20:44", "id": "sun-mixed-130", "kind": "mixed", "children": ["H5-15", "H5-04", "C4-09"], "attempt": 3, "result": "fail", "faces_found": 3, "faces_expected": 3, "cosine": [0.596, 0.718, 0.368]}
+{"time": "20:44", "id": "sun-group-129", "kind": "group", "children": ["H5-16", "H5-13", "H5-03", "H5-01", "H5-09"], "attempt": 3, "result": "pass", "faces_found": 5, "faces_expected": 5, "cosine": [0.58, 0.774, 0.761, 0.726, 0.518]}
+{"time": "20:45", "id": "sun-mixed-133", "kind": "mixed", "children": ["H5-01", "H5-02", "C4-02"], "attempt": 1, "result": "pass", "faces_found": 3, "faces_expected": 3, "cosine": [0.873, 0.849, 0.852]}
+{"time": "20:45", "id": "sun-mixed-132", "kind": "mixed", "children": ["H5-04", "H5-05", "C4-09"], "attempt": 2, "result": "fail", "faces_found": 3, "faces_expected": 3, "cosine": [0.781, 0.727, 0.441]}
+{"time": "20:46", "id": "sun-mixed-134", "kind": "mixed", "children": ["H5-07", "H5-09", "C4-18"], "attempt": 1, "result": "fail", "faces_found": 3, "faces_expected": 3, "cosine": [0.581, 0.71, 0.431]}
+{"time": "20:46", "id": "sun-mixed-135", "kind": "mixed", "children": ["H5-11", "H5-12", "SEED-HANEUL"], "attempt": 1, "result": "pass", "faces_found": 3, "faces_expected": 3, "cosine": [0.796, 0.759, 0.674]}
+{"time": "20:46", "id": "sun-mixed-136", "kind": "mixed", "children": ["H5-02", "H5-16", "C4-15"], "attempt": 1, "result": "fail", "faces_found": 2, "faces_expected": 3, "cosine": []}
+{"time": "20:47", "id": "sun-mixed-134", "kind": "mixed", "children": ["H5-07", "H5-09", "C4-18"], "attempt": 2, "result": "pass", "faces_found": 3, "faces_expected": 3, "cosine": [0.498, 0.731, 0.567]}
+{"time": "20:48", "id": "sun-mixed-136", "kind": "mixed", "children": ["H5-02", "H5-16", "C4-15"], "attempt": 2, "result": "fail", "faces_found": 2, "faces_expected": 3, "cosine": []}
+{"time": "20:48", "id": "sun-mixed-137", "kind": "mixed", "children": ["H5-14", "H5-12", "C4-18"], "attempt": 1, "result": "pass", "faces_found": 3, "faces_expected": 3, "cosine": [0.771, 0.694, 0.81]}
+{"time": "20:49", "id": "sun-small_group-077", "kind": "small_group", "children": ["H5-10", "H5-06"], "attempt": 1, "result": "pass", "faces_found": 2, "faces_expected": 2, "cosine": [0.809, 0.62]}
+{"time": "20:49", "id": "sun-small_group-076", "kind": "small_group", "children": ["H5-11", "H5-19"], "attempt": 1, "result": "pass", "faces_found": 2, "faces_expected": 2, "cosine": [0.74, 0.785]}
+{"time": "20:49", "id": "sun-mixed-136", "kind": "mixed", "children": ["H5-02", "H5-16", "C4-15"], "attempt": 3, "result": "fail", "faces_found": 0, "faces_expected": 3, "cosine": []}
+{"time": "20:49", "id": "sun-small_group-079", "kind": "small_group", "children": ["H5-09", "H5-16"], "attempt": 1, "result": "pass", "faces_found": 2, "faces_expected": 2, "cosine": [0.671, 0.724]}
+{"time": "20:50", "id": "sun-small_group-080", "kind": "small_group", "children": ["H5-03", "H5-05"], "attempt": 1, "result": "pass", "faces_found": 2, "faces_expected": 2, "cosine": [0.727, 0.519]}
+{"time": "20:50", "id": "sun-small_group-078", "kind": "small_group", "children": ["H5-06", "H5-02"], "attempt": 1, "result": "fail", "faces_found": 4, "faces_expected": 2, "cosine": []}
+{"time": "20:50", "id": "sun-small_group-081", "kind": "small_group", "children": ["H5-02", "H5-03"], "attempt": 1, "result": "pass", "faces_found": 2, "faces_expected": 2, "cosine": [0.483, 0.501]}
+{"time": "20:50", "id": "sun-small_group-082", "kind": "small_group", "children": ["H5-18", "H5-13"], "attempt": 1, "result": "pass", "faces_found": 2, "faces_expected": 2, "cosine": [0.478, 0.592]}
+{"time": "20:51", "id": "sun-small_group-078", "kind": "small_group", "children": ["H5-06", "H5-02"], "attempt": 2, "result": "pass", "faces_found": 2, "faces_expected": 2, "cosine": [0.55, 0.609]}
+{"time": "20:51", "id": "sun-small_group-084", "kind": "small_group", "children": ["H5-08", "H5-07"], "attempt": 1, "result": "pass", "faces_found": 2, "faces_expected": 2, "cosine": [0.681, 0.661]}
+{"time": "20:51", "id": "sun-small_group-085", "kind": "small_group", "children": ["H5-19", "H5-14"], "attempt": 1, "result": "pass", "faces_found": 2, "faces_expected": 2, "cosine": [0.85, 0.821]}
+{"time": "20:52", "id": "sun-small_group-083", "kind": "small_group", "children": ["H5-17", "H5-09"], "attempt": 1, "result": "pass", "faces_found": 2, "faces_expected": 2, "cosine": [0.602, 0.561]}
+{"time": "20:52", "id": "sun-small_group-086", "kind": "small_group", "children": ["H5-09", "H5-15"], "attempt": 1, "result": "pass", "faces_found": 2, "faces_expected": 2, "cosine": [0.853, 0.777]}
+{"time": "20:52", "id": "sun-small_group-088", "kind": "small_group", "children": ["SEED-BADA", "H5-04"], "attempt": 1, "result": "pass", "faces_found": 2, "faces_expected": 2, "cosine": [0.626, 0.485]}
+{"time": "20:53", "id": "sun-small_group-087", "kind": "small_group", "children": ["H5-12", "H5-03"], "attempt": 1, "result": "pass", "faces_found": 2, "faces_expected": 2, "cosine": [0.845, 0.881]}
+{"time": "20:53", "id": "sun-small_group-089", "kind": "small_group", "children": ["H5-19", "H5-11"], "attempt": 1, "result": "pass", "faces_found": 2, "faces_expected": 2, "cosine": [0.852, 0.833]}
+{"time": "20:53", "id": "sun-small_group-090", "kind": "small_group", "children": ["H5-08", "H5-01"], "attempt": 1, "result": "pass", "faces_found": 2, "faces_expected": 2, "cosine": [0.653, 0.662]}
+{"time": "20:53", "id": "sun-small_group-091", "kind": "small_group", "children": ["H5-09", "H5-04"], "attempt": 1, "result": "pass", "faces_found": 2, "faces_expected": 2, "cosine": [0.618, 0.517]}
+{"time": "20:54", "id": "sun-small_group-092", "kind": "small_group", "children": ["H5-08", "H5-12"], "attempt": 1, "result": "pass", "faces_found": 2, "faces_expected": 2, "cosine": [0.653, 0.717]}
+{"time": "20:54", "id": "sun-small_group-093", "kind": "small_group", "children": ["H5-11", "H5-14"], "attempt": 1, "result": "fail", "faces_found": 2, "faces_expected": 2, "cosine": [0.45, 0.418]}
+{"time": "20:55", "id": "sun-small_group-095", "kind": "small_group", "children": ["H5-08", "H5-02"], "attempt": 1, "result": "pass", "faces_found": 2, "faces_expected": 2, "cosine": [0.552, 0.489]}
+{"time": "20:55", "id": "sun-small_group-093", "kind": "small_group", "children": ["H5-11", "H5-14"], "attempt": 2, "result": "pass", "faces_found": 2, "faces_expected": 2, "cosine": [0.47, 0.657]}
+{"time": "20:55", "id": "sun-small_group-096", "kind": "small_group", "children": ["H5-18", "H5-03"], "attempt": 1, "result": "pass", "faces_found": 2, "faces_expected": 2, "cosine": [0.76, 0.825]}
+{"time": "20:56", "id": "sun-small_group-094", "kind": "small_group", "children": ["H5-04", "H5-05"], "attempt": 1, "result": "pass", "faces_found": 2, "faces_expected": 2, "cosine": [0.727, 0.569]}
+{"time": "20:56", "id": "sun-small_group-097", "kind": "small_group", "children": ["H5-04", "H5-07"], "attempt": 1, "result": "pass", "faces_found": 2, "faces_expected": 2, "cosine": [0.738, 0.757]}
+{"time": "20:56", "id": "sun-small_group-098", "kind": "small_group", "children": ["H5-19", "H5-04"], "attempt": 1, "result": "pass", "faces_found": 2, "faces_expected": 2, "cosine": [0.801, 0.758]}
+{"time": "20:57", "id": "sun-small_group-099", "kind": "small_group", "children": ["H5-03", "H5-12"], "attempt": 1, "result": "pass", "faces_found": 2, "faces_expected": 2, "cosine": [0.481, 0.737]}
+{"time": "20:57", "id": "sun-small_group-100", "kind": "small_group", "children": ["H5-02", "H5-01"], "attempt": 1, "result": "pass", "faces_found": 2, "faces_expected": 2, "cosine": [0.768, 0.573]}
+{"time": "20:58", "id": "sun-small_group-102", "kind": "small_group", "children": ["H5-07", "H5-02"], "attempt": 1, "result": "pass", "faces_found": 2, "faces_expected": 2, "cosine": [0.825, 0.749]}
+{"time": "20:58", "id": "sun-small_group-103", "kind": "small_group", "children": ["H5-01", "H5-18"], "attempt": 1, "result": "pass", "faces_found": 2, "faces_expected": 2, "cosine": [0.877, 0.772]}
+{"time": "20:58", "id": "sun-small_group-101", "kind": "small_group", "children": ["H5-06", "H5-04"], "attempt": 1, "result": "pass", "faces_found": 2, "faces_expected": 2, "cosine": [0.858, 0.759]}
+{"time": "20:58", "id": "sun-small_group-104", "kind": "small_group", "children": ["SEED-BADA", "H5-04", "H5-09"], "attempt": 1, "result": "fail", "faces_found": 3, "faces_expected": 3, "cosine": [0.375, 0.552, 0.212]}
+{"time": "20:59", "id": "sun-small_group-105", "kind": "small_group", "children": ["H5-08", "H5-03", "H5-10"], "attempt": 1, "result": "pass", "faces_found": 3, "faces_expected": 3, "cosine": [0.591, 0.819, 0.56]}
+{"time": "20:59", "id": "sun-small_group-106", "kind": "small_group", "children": ["H5-14", "H5-06", "H5-02"], "attempt": 1, "result": "pass", "faces_found": 3, "faces_expected": 3, "cosine": [0.723, 0.732, 0.809]}
+{"time": "20:59", "id": "sun-small_group-107", "kind": "small_group", "children": ["H5-15", "H5-02", "H5-04"], "attempt": 1, "result": "pass", "faces_found": 3, "faces_expected": 3, "cosine": [0.637, 0.722, 0.557]}
+{"time": "21:00", "id": "sun-small_group-108", "kind": "small_group", "children": ["H5-13", "H5-07", "H5-09"], "attempt": 1, "result": "pass", "faces_found": 3, "faces_expected": 3, "cosine": [0.479, 0.665, 0.455]}
+{"time": "21:00", "id": "sun-small_group-104", "kind": "small_group", "children": ["SEED-BADA", "H5-04", "H5-09"], "attempt": 2, "result": "fail", "faces_found": 3, "faces_expected": 3, "cosine": [0.498, 0.667, 0.363]}
+{"time": "21:01", "id": "sun-small_group-109", "kind": "small_group", "children": ["H5-16", "H5-19", "H5-06"], "attempt": 1, "result": "pass", "faces_found": 3, "faces_expected": 3, "cosine": [0.669, 0.827, 0.8]}
+{"time": "21:01", "id": "sun-small_group-110", "kind": "small_group", "children": ["H5-07", "H5-02", "H5-06"], "attempt": 1, "result": "pass", "faces_found": 3, "faces_expected": 3, "cosine": [0.549, 0.719, 0.527]}
+{"time": "21:01", "id": "sun-small_group-104", "kind": "small_group", "children": ["SEED-BADA", "H5-04", "H5-09"], "attempt": 3, "result": "fail", "faces_found": 3, "faces_expected": 3, "cosine": [0.401, 0.684, 0.53]}
+{"time": "21:02", "id": "sun-small_group-111", "kind": "small_group", "children": ["H5-11", "H5-17", "H5-09"], "attempt": 1, "result": "pass", "faces_found": 3, "faces_expected": 3, "cosine": [0.518, 0.762, 0.551]}
+{"time": "21:03", "id": "sun-small_group-114", "kind": "small_group", "children": ["H5-12", "H5-13", "H5-09"], "attempt": 1, "result": "pass", "faces_found": 3, "faces_expected": 3, "cosine": [0.661, 0.777, 0.555]}
+{"time": "21:03", "id": "sun-small_group-113", "kind": "small_group", "children": ["H5-16", "H5-14", "H5-17"], "attempt": 1, "result": "pass", "faces_found": 3, "faces_expected": 3, "cosine": [0.635, 0.734, 0.702]}
+{"time": "21:03", "id": "sun-solo-000", "kind": "solo", "children": ["H5-01"], "attempt": 1, "result": "pass", "faces_found": 1, "faces_expected": 1, "cosine": [0.592]}
+{"time": "21:03", "id": "sun-small_group-115", "kind": "small_group", "children": ["H5-18", "H5-01", "H5-15"], "attempt": 1, "result": "pass", "faces_found": 3, "faces_expected": 3, "cosine": [0.665, 0.847, 0.584]}
+{"time": "21:04", "id": "sun-small_group-112", "kind": "small_group", "children": ["SEED-BADA", "H5-15", "H5-06"], "attempt": 1, "result": "pass", "faces_found": 3, "faces_expected": 3, "cosine": [0.598, 0.805, 0.658]}
+{"time": "21:04", "id": "sun-solo-001", "kind": "solo", "children": ["H5-01"], "attempt": 1, "result": "pass", "faces_found": 1, "faces_expected": 1, "cosine": [0.867]}
+{"time": "21:04", "id": "sun-solo-002", "kind": "solo", "children": ["H5-01"], "attempt": 1, "result": "pass", "faces_found": 1, "faces_expected": 1, "cosine": [0.85]}
+{"time": "21:05", "id": "sun-solo-004", "kind": "solo", "children": ["H5-02"], "attempt": 1, "result": "pass", "faces_found": 1, "faces_expected": 1, "cosine": [0.83]}
+{"time": "21:05", "id": "sun-solo-005", "kind": "solo", "children": ["H5-02"], "attempt": 1, "result": "pass", "faces_found": 1, "faces_expected": 1, "cosine": [0.745]}
+{"time": "21:05", "id": "sun-solo-003", "kind": "solo", "children": ["H5-01"], "attempt": 1, "result": "pass", "faces_found": 1, "faces_expected": 1, "cosine": [0.878]}
+{"time": "21:05", "id": "sun-solo-006", "kind": "solo", "children": ["H5-02"], "attempt": 1, "result": "pass", "faces_found": 1, "faces_expected": 1, "cosine": [0.809]}
+{"time": "21:05", "id": "sun-solo-007", "kind": "solo", "children": ["H5-02"], "attempt": 1, "result": "pass", "faces_found": 1, "faces_expected": 1, "cosine": [0.831]}
+{"time": "21:06", "id": "sun-solo-008", "kind": "solo", "children": ["H5-03"], "attempt": 1, "result": "pass", "faces_found": 1, "faces_expected": 1, "cosine": [0.787]}
+{"time": "21:06", "id": "sun-solo-010", "kind": "solo", "children": ["H5-03"], "attempt": 1, "result": "pass", "faces_found": 1, "faces_expected": 1, "cosine": [0.84]}
+{"time": "21:06", "id": "sun-solo-011", "kind": "solo", "children": ["H5-03"], "attempt": 1, "result": "pass", "faces_found": 1, "faces_expected": 1, "cosine": [0.688]}
+{"time": "21:06", "id": "sun-solo-009", "kind": "solo", "children": ["H5-03"], "attempt": 1, "result": "pass", "faces_found": 1, "faces_expected": 1, "cosine": [0.757]}
+{"time": "21:07", "id": "sun-solo-012", "kind": "solo", "children": ["H5-04"], "attempt": 1, "result": "pass", "faces_found": 1, "faces_expected": 1, "cosine": [0.72]}
+{"time": "21:07", "id": "sun-solo-013", "kind": "solo", "children": ["H5-04"], "attempt": 1, "result": "pass", "faces_found": 1, "faces_expected": 1, "cosine": [0.689]}
+{"time": "21:07", "id": "sun-solo-014", "kind": "solo", "children": ["H5-04"], "attempt": 1, "result": "pass", "faces_found": 1, "faces_expected": 1, "cosine": [0.752]}
+{"time": "21:08", "id": "sun-solo-015", "kind": "solo", "children": ["H5-04"], "attempt": 1, "result": "fail", "faces_found": 2, "faces_expected": 1, "cosine": []}
+{"time": "21:08", "id": "sun-solo-017", "kind": "solo", "children": ["H5-05"], "attempt": 1, "result": "pass", "faces_found": 1, "faces_expected": 1, "cosine": [0.865]}
+{"time": "21:08", "id": "sun-solo-016", "kind": "solo", "children": ["H5-05"], "attempt": 1, "result": "pass", "faces_found": 1, "faces_expected": 1, "cosine": [0.607]}
+{"time": "21:09", "id": "sun-solo-018", "kind": "solo", "children": ["H5-05"], "attempt": 1, "result": "pass", "faces_found": 1, "faces_expected": 1, "cosine": [0.843]}
+{"time": "21:09", "id": "sun-solo-019", "kind": "solo", "children": ["H5-05"], "attempt": 1, "result": "pass", "faces_found": 1, "faces_expected": 1, "cosine": [0.79]}
+{"time": "21:09", "id": "sun-solo-015", "kind": "solo", "children": ["H5-04"], "attempt": 2, "result": "pass", "faces_found": 1, "faces_expected": 1, "cosine": [0.908]}
+{"time": "21:09", "id": "sun-solo-020", "kind": "solo", "children": ["H5-06"], "attempt": 1, "result": "pass", "faces_found": 1, "faces_expected": 1, "cosine": [0.833]}
+{"time": "21:10", "id": "sun-solo-022", "kind": "solo", "children": ["H5-06"], "attempt": 1, "result": "pass", "faces_found": 1, "faces_expected": 1, "cosine": [0.829]}
+{"time": "21:10", "id": "sun-solo-021", "kind": "solo", "children": ["H5-06"], "attempt": 1, "result": "fail", "faces_found": 2, "faces_expected": 1, "cosine": []}
+{"time": "21:10", "id": "sun-solo-023", "kind": "solo", "children": ["H5-06"], "attempt": 1, "result": "pass", "faces_found": 1, "faces_expected": 1, "cosine": [0.786]}
+{"time": "21:10", "id": "sun-solo-024", "kind": "solo", "children": ["H5-07"], "attempt": 1, "result": "pass", "faces_found": 1, "faces_expected": 1, "cosine": [0.637]}
+{"time": "21:11", "id": "sun-solo-021", "kind": "solo", "children": ["H5-06"], "attempt": 2, "result": "pass", "faces_found": 1, "faces_expected": 1, "cosine": [0.894]}
+{"time": "21:11", "id": "sun-solo-025", "kind": "solo", "children": ["H5-07"], "attempt": 1, "result": "pass", "faces_found": 1, "faces_expected": 1, "cosine": [0.754]}
+{"time": "21:11", "id": "sun-solo-026", "kind": "solo", "children": ["H5-07"], "attempt": 1, "result": "pass", "faces_found": 1, "faces_expected": 1, "cosine": [0.58]}
+{"time": "21:12", "id": "sun-solo-027", "kind": "solo", "children": ["H5-07"], "attempt": 1, "result": "pass", "faces_found": 1, "faces_expected": 1, "cosine": [0.896]}
+{"time": "21:12", "id": "sun-solo-028", "kind": "solo", "children": ["H5-08"], "attempt": 1, "result": "pass", "faces_found": 1, "faces_expected": 1, "cosine": [0.773]}
+{"time": "21:13", "id": "sun-solo-029", "kind": "solo", "children": ["H5-08"], "attempt": 1, "result": "pass", "faces_found": 1, "faces_expected": 1, "cosine": [0.718]}
+{"time": "21:13", "id": "sun-solo-030", "kind": "solo", "children": ["H5-08"], "attempt": 1, "result": "pass", "faces_found": 1, "faces_expected": 1, "cosine": [0.664]}
+{"time": "21:13", "id": "sun-solo-031", "kind": "solo", "children": ["H5-08"], "attempt": 1, "result": "pass", "faces_found": 1, "faces_expected": 1, "cosine": [0.725]}
+{"time": "21:13", "id": "sun-solo-032", "kind": "solo", "children": ["H5-09"], "attempt": 1, "result": "pass", "faces_found": 1, "faces_expected": 1, "cosine": [0.557]}
+{"time": "21:13", "id": "sun-solo-033", "kind": "solo", "children": ["H5-09"], "attempt": 1, "result": "pass", "faces_found": 1, "faces_expected": 1, "cosine": [0.731]}
+{"time": "21:14", "id": "sun-solo-034", "kind": "solo", "children": ["H5-09"], "attempt": 1, "result": "fail", "faces_found": 2, "faces_expected": 1, "cosine": []}
+{"time": "21:14", "id": "sun-solo-035", "kind": "solo", "children": ["H5-09"], "attempt": 1, "result": "pass", "faces_found": 1, "faces_expected": 1, "cosine": [0.746]}
+{"time": "21:14", "id": "sun-solo-036", "kind": "solo", "children": ["H5-10"], "attempt": 1, "result": "pass", "faces_found": 1, "faces_expected": 1, "cosine": [0.875]}
+{"time": "21:14", "id": "sun-solo-034", "kind": "solo", "children": ["H5-09"], "attempt": 2, "result": "pass", "faces_found": 1, "faces_expected": 1, "cosine": [0.717]}
+{"time": "21:15", "id": "sun-solo-037", "kind": "solo", "children": ["H5-10"], "attempt": 1, "result": "pass", "faces_found": 1, "faces_expected": 1, "cosine": [0.861]}
+{"time": "21:15", "id": "sun-solo-039", "kind": "solo", "children": ["H5-10"], "attempt": 1, "result": "pass", "faces_found": 1, "faces_expected": 1, "cosine": [0.695]}
+{"time": "21:15", "id": "sun-solo-038", "kind": "solo", "children": ["H5-10"], "attempt": 1, "result": "pass", "faces_found": 1, "faces_expected": 1, "cosine": [0.855]}
+{"time": "21:16", "id": "sun-solo-042", "kind": "solo", "children": ["H5-11"], "attempt": 1, "result": "pass", "faces_found": 1, "faces_expected": 1, "cosine": [0.892]}
+{"time": "21:16", "id": "sun-solo-041", "kind": "solo", "children": ["H5-11"], "attempt": 1, "result": "pass", "faces_found": 1, "faces_expected": 1, "cosine": [0.548]}
+{"time": "21:16", "id": "sun-solo-043", "kind": "solo", "children": ["H5-11"], "attempt": 1, "result": "pass", "faces_found": 1, "faces_expected": 1, "cosine": [0.568]}
+{"time": "21:17", "id": "sun-solo-044", "kind": "solo", "children": ["H5-12"], "attempt": 1, "result": "fail", "faces_found": 3, "faces_expected": 1, "cosine": []}
+{"time": "21:17", "id": "sun-solo-040", "kind": "solo", "children": ["H5-11"], "attempt": 1, "result": "pass", "faces_found": 1, "faces_expected": 1, "cosine": [0.596]}
+{"time": "21:17", "id": "sun-solo-044", "kind": "solo", "children": ["H5-12"], "attempt": 2, "result": "pass", "faces_found": 1, "faces_expected": 1, "cosine": [0.6]}
+{"time": "21:17", "id": "sun-solo-045", "kind": "solo", "children": ["H5-12"], "attempt": 1, "result": "pass", "faces_found": 1, "faces_expected": 1, "cosine": [0.655]}
+{"time": "21:18", "id": "sun-solo-046", "kind": "solo", "children": ["H5-12"], "attempt": 1, "result": "pass", "faces_found": 1, "faces_expected": 1, "cosine": [0.813]}
+{"time": "21:18", "id": "sun-solo-047", "kind": "solo", "children": ["H5-12"], "attempt": 1, "result": "pass", "faces_found": 1, "faces_expected": 1, "cosine": [0.785]}
+{"time": "21:18", "id": "sun-solo-050", "kind": "solo", "children": ["H5-13"], "attempt": 1, "result": "pass", "faces_found": 1, "faces_expected": 1, "cosine": [0.818]}
+{"time": "21:19", "id": "sun-solo-049", "kind": "solo", "children": ["H5-13"], "attempt": 1, "result": "pass", "faces_found": 1, "faces_expected": 1, "cosine": [0.52]}
+{"time": "21:19", "id": "sun-solo-051", "kind": "solo", "children": ["H5-13"], "attempt": 1, "result": "pass", "faces_found": 1, "faces_expected": 1, "cosine": [0.847]}
+{"time": "21:20", "id": "sun-solo-052", "kind": "solo", "children": ["H5-14"], "attempt": 1, "result": "pass", "faces_found": 1, "faces_expected": 1, "cosine": [0.866]}
+{"time": "21:20", "id": "sun-solo-053", "kind": "solo", "children": ["H5-14"], "attempt": 1, "result": "pass", "faces_found": 1, "faces_expected": 1, "cosine": [0.747]}
+{"time": "21:21", "id": "sun-solo-055", "kind": "solo", "children": ["H5-14"], "attempt": 1, "result": "pass", "faces_found": 1, "faces_expected": 1, "cosine": [0.694]}
+{"time": "21:21", "id": "sun-solo-054", "kind": "solo", "children": ["H5-14"], "attempt": 1, "result": "pass", "faces_found": 1, "faces_expected": 1, "cosine": [0.619]}
+{"time": "21:21", "id": "sun-solo-056", "kind": "solo", "children": ["H5-15"], "attempt": 1, "result": "pass", "faces_found": 1, "faces_expected": 1, "cosine": [0.662]}
+{"time": "21:22", "id": "sun-solo-057", "kind": "solo", "children": ["H5-15"], "attempt": 1, "result": "pass", "faces_found": 1, "faces_expected": 1, "cosine": [0.64]}
+{"time": "21:22", "id": "sun-solo-059", "kind": "solo", "children": ["H5-15"], "attempt": 1, "result": "pass", "faces_found": 1, "faces_expected": 1, "cosine": [0.599]}
+{"time": "21:23", "id": "sun-solo-058", "kind": "solo", "children": ["H5-15"], "attempt": 1, "result": "pass", "faces_found": 1, "faces_expected": 1, "cosine": [0.862]}
+{"time": "21:23", "id": "sun-solo-060", "kind": "solo", "children": ["H5-16"], "attempt": 1, "result": "pass", "faces_found": 1, "faces_expected": 1, "cosine": [0.655]}
+{"time": "21:24", "id": "sun-solo-062", "kind": "solo", "children": ["H5-16"], "attempt": 1, "result": "fail", "faces_found": 2, "faces_expected": 1, "cosine": []}
+{"time": "21:24", "id": "sun-solo-061", "kind": "solo", "children": ["H5-16"], "attempt": 1, "result": "pass", "faces_found": 1, "faces_expected": 1, "cosine": [0.743]}
+{"time": "21:25", "id": "sun-solo-062", "kind": "solo", "children": ["H5-16"], "attempt": 2, "result": "fail", "faces_found": 3, "faces_expected": 1, "cosine": []}
+{"time": "21:25", "id": "sun-solo-048", "kind": "solo", "children": ["H5-13"], "attempt": 1, "result": "pass", "faces_found": 1, "faces_expected": 1, "cosine": [0.724]}
+{"time": "21:26", "id": "sun-solo-063", "kind": "solo", "children": ["H5-16"], "attempt": 1, "result": "pass", "faces_found": 1, "faces_expected": 1, "cosine": [0.769]}
+{"time": "21:26", "id": "sun-solo-064", "kind": "solo", "children": ["H5-17"], "attempt": 1, "result": "pass", "faces_found": 1, "faces_expected": 1, "cosine": [0.625]}
+{"time": "21:26", "id": "sun-solo-065", "kind": "solo", "children": ["H5-17"], "attempt": 1, "result": "pass", "faces_found": 1, "faces_expected": 1, "cosine": [0.824]}
+{"time": "21:27", "id": "sun-solo-062", "kind": "solo", "children": ["H5-16"], "attempt": 3, "result": "pass", "faces_found": 1, "faces_expected": 1, "cosine": [0.873]}
+{"time": "21:27", "id": "sun-solo-067", "kind": "solo", "children": ["H5-17"], "attempt": 1, "result": "pass", "faces_found": 1, "faces_expected": 1, "cosine": [0.57]}
+{"time": "21:28", "id": "sun-solo-068", "kind": "solo", "children": ["H5-18"], "attempt": 1, "result": "pass", "faces_found": 1, "faces_expected": 1, "cosine": [0.711]}
+{"time": "21:28", "id": "sun-solo-066", "kind": "solo", "children": ["H5-17"], "attempt": 1, "result": "fail", "faces_found": 2, "faces_expected": 1, "cosine": []}
+{"time": "21:28", "id": "sun-solo-069", "kind": "solo", "children": ["H5-18"], "attempt": 1, "result": "pass", "faces_found": 1, "faces_expected": 1, "cosine": [0.886]}
+{"time": "21:28", "id": "sun-solo-070", "kind": "solo", "children": ["H5-18"], "attempt": 1, "result": "pass", "faces_found": 1, "faces_expected": 1, "cosine": [0.889]}
+{"time": "21:29", "id": "sun-solo-066", "kind": "solo", "children": ["H5-17"], "attempt": 2, "result": "pass", "faces_found": 1, "faces_expected": 1, "cosine": [0.896]}
+{"time": "21:29", "id": "sun-solo-072", "kind": "solo", "children": ["H5-19"], "attempt": 1, "result": "pass", "faces_found": 1, "faces_expected": 1, "cosine": [0.777]}
+{"time": "21:29", "id": "sun-solo-073", "kind": "solo", "children": ["H5-19"], "attempt": 1, "result": "pass", "faces_found": 1, "faces_expected": 1, "cosine": [0.858]}
+{"time": "21:29", "id": "sun-solo-071", "kind": "solo", "children": ["H5-18"], "attempt": 1, "result": "pass", "faces_found": 1, "faces_expected": 1, "cosine": [0.731]}
+{"time": "21:30", "id": "sun-solo-074", "kind": "solo", "children": ["H5-19"], "attempt": 1, "result": "pass", "faces_found": 1, "faces_expected": 1, "cosine": [0.543]}
+{"time": "21:30", "id": "sun-solo-075", "kind": "solo", "children": ["H5-19"], "attempt": 1, "result": "pass", "faces_found": 1, "faces_expected": 1, "cosine": [0.85]}

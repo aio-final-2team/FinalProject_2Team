@@ -1,0 +1,16 @@
+{
+  "tag": "[TEST]",
+  "incident": "T58-INC-02",
+  "at": "2026-12-16T16:27:51.953+09:00",
+  "responses": [
+    {
+      "path": "requests/c78f8384-b47b-4df9-9320-045fc367f632",
+      "result": {
+        "http": 200,
+        "request_id": "c78f8384-b47b-4df9-9320-045fc367f632",
+        "status": "received",
+        "messages": 1
+      }
+    }
+  ]
+}
