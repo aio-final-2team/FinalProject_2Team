@@ -45,23 +45,10 @@ class NameModel:
             return Counter({mark: value.count(mark) for mark in ("⟪", "⟫", "○○")}) + Counter(re.findall(r"아이\d+", value))
 
         remaining = markers(original)
-        by_token = {token: name for name, token in tokens.items()}
-        # 긴 조사를 먼저 읽어 이랑을 이로 잘라 복원하지 않는다.
-        pattern = re.compile("(" + "|".join(re.escape(token) for token in by_token) + r")((?:으로|이랑|은|는|이|가|을|를|과|와|로|랑|아|야)?)")
-
-        def replacement(match):
-            name, particle = by_token[match[1]], match[2]
-            final = (ord(name[-1]) - 0xAC00) % 28 if "가" <= name[-1] <= "힣" else None
-            if particle and final is not None:
-                for consonant, vowel in (("은", "는"), ("이", "가"), ("을", "를"), ("과", "와"),
-                                         ("으로", "로"), ("이랑", "랑"), ("아", "야")):
-                    if particle in (consonant, vowel):
-                        particle = consonant if final and not (consonant == "으로" and final == 8) else vowel
-                        break
-            return name + particle
 
         def restore(value):
-            value = pattern.sub(replacement, value)
+            for name, token in tokens.items():
+                value = value.replace(token, name)
             # 각 반환 글에서 입력에 있던 표시 개수만 허용한다. 본문·인용은 각각 같은 원문을 쓸 수 있다.
             counts = markers(value)
             if counts - remaining:

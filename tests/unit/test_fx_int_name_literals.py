@@ -1,4 +1,4 @@
-"""[TEST] 원래 표시는 보존하고 새 손상과 복원 이름의 조사만 처리해요."""
+"""[TEST] 원래 표시는 보존하고 새 손상만 사람 확인으로 넘겨요."""
 import json
 from copy import deepcopy
 from types import SimpleNamespace
@@ -9,28 +9,20 @@ from agents.guardrails.child_names import NameModel
 from agents.llm import ModelError
 
 
-@pytest.mark.parametrize('name,wrong,right', [
-    ('지안', '와', '과'), ('지안', '는', '은'), ('지안', '가', '이'),
-    ('지아', '과', '와'), ('지아', '은', '는'), ('지아', '이', '가'),
-    ('지안', '를', '을'), ('지아', '을', '를'), ('지안', '로', '으로'),
-    ('하늘', '으로', '로'), ('지안', '랑', '이랑'), ('지아', '이랑', '랑'),
-    ('지안', '야', '아'), ('지아', '아', '야'),
-])
-def test_restored_name_corrects_only_attached_particle(name, wrong, right):
-    original = dict(body=f'[TEST] {name}에게 물었어요.', chunk_id=name)
+@pytest.mark.parametrize('suffix', ['가방', '과자', '이름', '와플', '과', '와', '는'])
+def test_restore_puts_back_the_name_and_keeps_the_following_text(suffix):
+    """[TEST] 되돌리기는 이름만 바꿔요. 뒤에 붙은 글자는 낱말이든 조사든 손대지 않아요(인용 원문 대조를 지켜요)."""
+    original = dict(body='[TEST] 노을에게 물었어요.', chunk_id='노을')
     before = deepcopy(original)
 
     def respond(system, user):
         data = json.loads(user)
-        assert name not in data['body']
-        assert data['chunk_id'] == name
+        assert '노을' not in data['body'] and data['chunk_id'] == '노을'
         token = data['body'].split()[1].split('에게')[0]
-        return dict(text=token + wrong + ' 놀아요. 지아과 일반 문장은 그대로.',
-                    quote=token + right, chunk_id=name)
+        return dict(text=token + suffix + ' 놀아요.', quote=token + suffix, chunk_id='노을')
 
-    result = NameModel(SimpleNamespace(json=respond), [name]).json('[TEST]', json.dumps(original))
-    assert result == dict(text=name + right + ' 놀아요. 지아과 일반 문장은 그대로.',
-                          quote=name + right, chunk_id=name)
+    result = NameModel(SimpleNamespace(json=respond), ['노을']).json('[TEST]', json.dumps(original))
+    assert result == dict(text='노을' + suffix + ' 놀아요.', quote='노을' + suffix, chunk_id='노을')
     assert original == before
 
 
