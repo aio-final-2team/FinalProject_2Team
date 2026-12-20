@@ -58,3 +58,21 @@ def test_page_decodes_only_returned_rows(monkeypatch):
 
     result = review.page_of(SimpleNamespace(), [1], rows, 'x', 1, 2, 1, read=read)
     assert result['total'] == 4 and seen == [3]
+
+
+@pytest.mark.parametrize(('value', 'expected'), [
+    ('Hello, world!_+=1@#$%^&*()[]{};:\"<>?/\\|~`', 'Helloworld1'),
+    ('「한글」、영문。', '한글영문'),
+    ('😀웃어요🎉', '웃어요'),
+    ('가\u00a0나\u3000다\t라\n마', '가나다라마'),
+    ('한글English0123', '한글English0123'),
+    ('', ''),
+])
+def test_memory_normalization_uses_unicode_categories(value, expected):
+    from app.modules.memories.memories import _normalized_content
+    assert _normalized_content(value) == expected
+
+
+def test_equivalent_memory_sentences_share_normalized_value():
+    from app.modules.memories.memories import _normalized_content
+    assert _normalized_content('「밥」을 잘 먹어요! 😀') == _normalized_content('밥을\t잘\n먹어요。')

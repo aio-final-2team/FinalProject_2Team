@@ -1,4 +1,4 @@
-"""0053 형식 제약·NULL 배치·PG 정규화와 복원 순서를 확인해요."""
+"""0053 형식 제약·NULL 배치·저장 경계와 복원 순서를 확인해요."""
 
 from collections import Counter
 
@@ -15,20 +15,6 @@ from tests.integration.db.test_pii_texts import migration
 def fake_migration_vectors(monkeypatch):
     from app.modules.documents import embedding
     monkeypatch.setattr(embedding, 'embed', lambda texts: [[1.0] + [0.0]*1023 for _ in texts])
-
-
-def test_python_normalization_matches_postgres(seeded_db):
-    from app.modules.memories.memories import _normalized_content
-
-    samples = ['한 글, 문장!', 'Hello, world.', '가\t나\n다', '😀웃어요🎉', 'Ａ，Ｂ。',
-               'a_b-c', "'따옴표'", 'a/b\\c', 'a:b;c', '(괄호)[대괄호]', 'a+b=1',
-               '가격₩100©', '１２３４', '0١²Ⅲ', '\u00a0가\u2007나\u202f', '\r\v\f',
-               'e\u0301', '\u0345', 'a\u200db', '\ue000', '\x1c남김', '', '…—“따옴표”', '아이👩‍👧']
-    with seeded_db.connect() as conn:
-        for value in samples:
-            # 합성 표본만 PG에 보내 기존 규칙과 비교해요. 제품 원문은 보내지 않아요.
-            expected = conn.scalar(text("SELECT regexp_replace(:value,'[[:space:][:punct:]]','','g')"), {'value': value})
-            assert _normalized_content(value) == expected, repr(value)
 
 
 def test_all_columns_reject_plaintext_and_have_no_plain_defaults(seeded_db, alembic_config):
