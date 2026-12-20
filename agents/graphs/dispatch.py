@@ -279,7 +279,8 @@ def dispatch(incident: Incident, ports: OwnerPorts, claim: Claim, *, lease_until
                     linked.update(r.item for _, r in parts)
             except Exception as exc:
                 errors.append(exc)
-    for item, result in results.items():
+    # 원 업무의 공개 카드를 먼저 저장해 반대 업무 내부안이 카드 없는 알림을 앞서 만들지 않게 한다.
+    for item, result in sorted(results.items(), key=lambda pair: pair[0].work_type != kind):
         if item in linked:
             continue
         try:
