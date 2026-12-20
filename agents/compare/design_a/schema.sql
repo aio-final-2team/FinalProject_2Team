@@ -1,4 +1,5 @@
 -- 사건 전용 복원 DB에서 한 번만 실행해요. LIKE는 public의 외래 키와 ID 시퀀스를 공유하지 않아요.
+-- 복사한 암호문은 원본 public 표.열 AAD를 유지해요. 새 본문은 pii_text로 저장해요.
 CREATE SCHEMA design_a;
 
 CREATE TABLE design_a.photos (LIKE public.class_photos INCLUDING DEFAULTS, PRIMARY KEY (id));

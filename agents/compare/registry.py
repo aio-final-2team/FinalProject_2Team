@@ -18,6 +18,7 @@ from agents.guardrails.sensitive import mask_nested
 from agents.llm import ModelError
 from app.api.schemas.actions import CardKind
 from app.core import class_photos
+from app.core.pii_fields import pii_text
 from app.core.calendar import clashing
 from app.core.memory_rules import mask_child_names
 from app.core.request_rules import classify
@@ -180,9 +181,9 @@ class Toolbox:
             self._authorize()
         return func(self, **values)
 
-    def _rows(self, sql, **params):
+    def _rows(self, sql, *, reads=(), **params):
         with self.engine.connect() as conn:
-            return [dict(r) for r in conn.execute(text(sql), self.params | params).mappings()]
+            return [dict(r) for r in conn.execute(pii_text(sql, reads=reads), self.params | params).mappings()]
 
     def _authorize(self):
         if self.checked:
@@ -238,7 +239,7 @@ class Toolbox:
         """오늘 또는 지난 14일 중 하루(YYYY-MM-DD)의 이 아이 관찰 기록을 찾아요."""
         day = self._child_day(date)
         rows = self._rows("""SELECT id,body FROM daily_records WHERE org_id=:org AND classroom_id=:class
-            AND child_id=:child AND note_date=:day AND deleted_at IS NULL ORDER BY created_at DESC,id LIMIT 3""", day=day)
+            AND child_id=:child AND note_date=:day AND deleted_at IS NULL ORDER BY created_at DESC,id LIMIT 3""", reads=('daily_records.body',), day=day)
         return self._collect([chunk for r in rows if (chunk := answer.record_chunk(r["id"], day, self._mask(r["body"])))])
 
     @tool
@@ -256,7 +257,7 @@ class Toolbox:
         day = self._child_day(date)
         rows = self._rows("""SELECT id,type,body,status FROM requests WHERE org_id=:org AND classroom_id=:class
             AND child_id=:child AND type IN ('medication','pickup') AND (created_at AT TIME ZONE 'Asia/Seoul')::date=:day
-            AND (CAST(:parent AS uuid) IS NULL OR requester_id=:parent) ORDER BY created_at DESC,id LIMIT 5""", day=day)
+            AND (CAST(:parent AS uuid) IS NULL OR requester_id=:parent) ORDER BY created_at DESC,id LIMIT 5""", reads=('requests.body',), day=day)
         return self._collect([dict(chunk_id=None, source="care_request", request_id=str(r["id"]), request_date=str(day),
                                    title=r["type"], content=f"{self._mask(r['body'])} (처리: {r['status']})", score=1.0)
                               for r in rows if r["body"] and not suspicious_chunk(r["body"])])
@@ -331,7 +332,7 @@ class Toolbox:
         rows = self._rows("""SELECT id,topic_key,body FROM requests WHERE org_id=:org AND classroom_id=:class
             AND type='inquiry' AND created_at BETWEEN :since AND :now
             AND (CAST(:child AS uuid) IS NULL OR child_id=:child)
-            AND (CAST(:parent AS uuid) IS NULL OR requester_id=:parent) ORDER BY created_at,id""",
+            AND (CAST(:parent AS uuid) IS NULL OR requester_id=:parent) ORDER BY created_at,id""", reads=('requests.body',),
                           since=self.s.now - timedelta(days=DAYS_BEFORE))
         return group_inquiries(rows)
 
