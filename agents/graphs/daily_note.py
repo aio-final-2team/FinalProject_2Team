@@ -123,9 +123,15 @@ def _roster(payload):
     return names if names is not None else [c["display_name"] for c in payload.get("children", [])]
 
 
+def _mask_roster(payload):
+    # 가림은 원 전체 이름(다른 반 아이도 메모에 나온다), 다른 아이 언급 검사는 반 명부(_roster)를 쓴다.
+    names = payload.get("mask_names")
+    return names if names is not None else _roster(payload)
+
+
 def mask_note_names(value, payload, child):
     """아이별로 글만 가린 사본을 만든다. 원문은 교사 확인에, 참조 ID는 출처 대조에 필요하다."""
-    others = [name for name in _roster(payload) if name != child["display_name"]]
+    others = [name for name in _mask_roster(payload) if name != child["display_name"]]
     if not others:
         return value
     from app.core.memory_rules import mask_child_names
@@ -147,7 +153,7 @@ class _ChildModel:
         self.model, self.payload, self.child = model, payload, child
 
     def ask(self, system, data):
-        return NameModel(self.model, _roster(self.payload), protected=(self.child["display_name"],)).json(
+        return NameModel(self.model, _mask_roster(self.payload), protected=(self.child["display_name"],)).json(
             system, json.dumps(data, ensure_ascii=False))
 
     def json(self, system, user):
