@@ -273,9 +273,11 @@ def screen_costs(client, endpoints, headers, source, *, iterations=1000, rounds=
             for group in inventory_item["groups"]:
                 rows, table, aliases = group["rows"], group["table"], group["aliases"]
                 if group.get("operation") == "decrypt":
-                    operation = lambda row: crypto.decrypt(row["value"], field=aliases["value"])
+                    def operation(row):
+                        return crypto.decrypt(row["value"], field=aliases["value"])
                 else:
-                    operation = lambda row: pii.read_row(row, table, **aliases)
+                    def operation(row):
+                        return pii.read_row(row, table, **aliases)
                 read = operation_cost(operation, rows,
                                       iterations=iterations, rounds=rounds)
                 copy = operation_cost(dict, rows, iterations=iterations, rounds=rounds)
