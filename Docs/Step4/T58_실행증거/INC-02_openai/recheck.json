@@ -1,0 +1,52 @@
+{
+  "tag": "[TEST]",
+  "incident": "T58-INC-02",
+  "at": "2026-12-16T16:29:13.070+09:00",
+  "responses": [
+    {
+      "path": "cards/a0f75c8c-50d5-4052-b620-5a39758ce11e",
+      "result": {
+        "http": 200,
+        "request_id": "c78f8384-b47b-4df9-9320-045fc367f632",
+        "status": "awaiting_review",
+        "messages": 1,
+        "card_id": "a0f75c8c-50d5-4052-b620-5a39758ce11e",
+        "kind": "reply_draft",
+        "card_status": "pending",
+        "version": 1,
+        "text_length": 0,
+        "evidence": 0,
+        "check_result": {
+          "issues": [
+            {
+              "field": "출처",
+              "problem": "AI가 답을 쓰는 중에 오류가 나서 끝내지 못했어요."
+            }
+          ],
+          "passed": false,
+          "attempt": 0
+        }
+      }
+    },
+    {
+      "path": "cards/f38c8de6-a803-492b-a9e9-84886b742152",
+      "result": {
+        "http": 200,
+        "request_id": "1f3f7dc9-10dc-4f6c-b38d-b467c1d242c9",
+        "status": "awaiting_review",
+        "messages": 1,
+        "card_id": "f38c8de6-a803-492b-a9e9-84886b742152",
+        "kind": "reply_draft",
+        "card_status": "pending",
+        "version": 1,
+        "text_length": 60,
+        "evidence": 1,
+        "check_result": {
+          "issues": [],
+          "passed": true,
+          "attempt": 1
+        }
+      }
+    }
+  ]
+}

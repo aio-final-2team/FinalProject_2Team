@@ -20,10 +20,11 @@ def seed_org_directory(connection):
             """), row)
 
 
-def seed_birth_dates(connection):
+def seed_birth_dates(connection, convert=lambda value: value):
     from app.mock import seed
     if not connection.scalar(text("""SELECT EXISTS(SELECT 1 FROM information_schema.columns
             WHERE table_schema='public' AND table_name='children' AND column_name='birth_date')""")):
         return
-    for row in seed.CHILDREN:
-        connection.execute(text("UPDATE children SET birth_date=:birth_date WHERE id=:id AND birth_date IS NULL"), row)
+    connection.execute(text("""
+        UPDATE children SET birth_date=:birth_date WHERE org_id=:org AND id=:id AND is_virtual AND birth_date IS NULL
+    """), [{"org": convert(seed.ORG), "id": convert(row["id"]), "birth_date": row["birth_date"]} for row in seed.CHILDREN])

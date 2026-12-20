@@ -1,0 +1,1 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="0" skipped="0" tests="1" time="0.730" timestamp="2026-12-02T19:20:07.757817+09:00" hostname="DESKTOP-AV6JD3E"><testcase classname="" name="test_nd09_controlled_omission_hands_off_without_content_credit" time="0.010" /></testsuite></testsuites>
