@@ -32,6 +32,7 @@ def test_keyless_mock_imports_main(tmp_path):
 
 @pytest.mark.parametrize("path", [None, "", "relative", "/no-such-pii-directory"])
 def test_invalid_tmpdir_never_falls_back(monkeypatch, path):
+    monkeypatch.setenv("APP_ENV", "production")
     if path is None:
         monkeypatch.delenv("TMPDIR", raising=False)
     else:
@@ -119,6 +120,8 @@ if [[ "$*" == *pii_media* && "$FAIL_MEDIA" == 1 ]]; then exit 42; fi
 @pytest.mark.parametrize("run_in", ["api", "worker"])
 def test_db_startup_refuses_missing_tmpdir(monkeypatch, run_in):
     from app.core.config import load_settings
+    monkeypatch.setenv("APP_ENV", "production")
+    monkeypatch.setenv("ALLOW_MOCK_SMS", "true")  # 시험용 가상 문자, 외부 발송 없음.
     monkeypatch.setenv("DATA_BACKEND", "db")
     monkeypatch.setenv("RUN_IN", run_in)
     monkeypatch.setenv("JWT_SECRET", "[TEST]" + "x" * 40)
