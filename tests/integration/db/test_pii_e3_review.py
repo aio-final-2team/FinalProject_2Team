@@ -16,7 +16,7 @@ from app.core.db import transaction
 from app.core.errors import ApiError
 from app.mock import seed, store
 from tests.integration.api.test_consultation_reminders import booking
-from tests.integration.db.test_class_photos import photo_env as photo_env, upload
+from tests.integration.db.test_class_photos import photo_env as photo_env, upload, listing
 from tests.integration.db.test_pii_media import encrypted_env as encrypted_env, request_engine
 
 
@@ -25,22 +25,23 @@ def revoke(mode, who, reason):
         if reason == "inactive":
             user = store.state().users[who]
             store.state().users[who] = replace(user, is_active=False)
-        elif reason == "consent":
-            store.state().consents.pop((seed.ORG, who, "ai_processing", CONSENT_VERSION), None)
+        elif reason in ("consent", "face"):
+            item = "child_face" if reason == "face" else "ai_processing"
+            store.state().consents.pop((seed.ORG, who, item, CONSENT_VERSION), None)
         else:
-            store.state().classroom_staff[seed.CLASS_STAR] = []
+            store.state().classroom_staff = [row for row in store.state().classroom_staff if row.user_id != who]
     else:
         with transaction() as conn:
             if reason == "inactive":
                 conn.execute(text("UPDATE users SET is_active=false WHERE id=:id"), dict(id=who))
-            elif reason == "consent":
-                conn.execute(text("DELETE FROM user_consents WHERE user_id=:id AND item='ai_processing'"), dict(id=who))
+            elif reason in ("consent", "face"):
+                conn.execute(text("DELETE FROM user_consents WHERE user_id=:id AND item=:item"),
+                             dict(id=who, item="child_face" if reason == "face" else "ai_processing"))
             else:
                 conn.execute(text("UPDATE classroom_staff SET valid_to=current_date-1 WHERE user_id=:id"), dict(id=who))
 
 
-@pytest.mark.parametrize("who,reason", [(seed.TEACHER, "inactive"), (seed.TEACHER, "consent"),
-                                        (seed.PARENT, "consent")])
+@pytest.mark.parametrize("who,reason", [(seed.TEACHER, "inactive"), (seed.TEACHER, "scope")])
 def test_legacy_photo_denied_before_decryption(photo_env, monkeypatch, who, reason):
     monkeypatch.setattr(config, "settings", replace(config.settings, agent_design="legacy"))
     repo = backend.class_photos
@@ -54,6 +55,44 @@ def test_legacy_photo_denied_before_decryption(photo_env, monkeypatch, who, reas
     monkeypatch.setattr(media, "read", lambda *a, **kw: calls.append(a))
     run(pid)
     assert calls == []
+
+
+@pytest.mark.parametrize("who,reason", [(seed.TEACHER, "consent"), (seed.PARENT, "consent"),
+                                        (seed.PARENT, "face")])
+def test_legacy_photo_reads_current_consent_before_decryption(photo_env, monkeypatch, who, reason):
+    monkeypatch.setattr(config, "settings", replace(config.settings, agent_design="legacy"))
+    repo = backend.class_photos
+    run = repo.run
+    monkeypatch.setattr(repo, "run", lambda _: None)
+    response = upload(photo_env)
+    assert response.status_code == 201, response.text
+    pid = UUID(response.json()["items"][0]["id"])
+    revoke(photo_env[0], who, reason)
+    events = []
+    original_context, original_read = repo.context, media.read
+    def context(*args):
+        result = original_context(*args)
+        events.append("consent")
+        return result
+    # DB의 consent는 ports.context를 통해 현재 동의 집합을 읽어요.
+    if photo_env[0] == "db":
+        from app.modules.photos import ports
+        monkeypatch.setattr(ports, "context", context)
+    else:
+        monkeypatch.setattr(repo, "context", context)
+    def read(*args, **kwargs):
+        assert events and events[0] == "consent"
+        events.append("decrypt")
+        return original_read(*args, **kwargs)
+    monkeypatch.setattr(media, "read", read)
+    run(pid)
+    assert "decrypt" in events
+    photo = next(p for p in listing(photo_env)["items"] if p["id"] == str(pid))
+    assert photo["status"] in ("ready", "blurry")
+    assert photo["faces"]
+    if reason == "face":
+        assert all(f["child_id"] != str(seed.CHILD) and
+                   all(c["child_id"] != str(seed.CHILD) for c in f["candidates"]) for f in photo["faces"])
 
 
 @pytest.mark.parametrize("who,reason", [(seed.TEACHER, "inactive"), (seed.TEACHER, "consent"),

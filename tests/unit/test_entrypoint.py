@@ -24,6 +24,7 @@ def test_startup_sequence_and_failure(tmp_path, backend, fail_step, seed_demo):
 case "$*" in
     -c*) step=settings ;;
     *alembic*) step=migrate ;;
+    *app.maintenance.pii_media*) step=media ;;
     *db.seeds.demo*) step=seed ;;
     *db.seeds.documents*) step=documents ;;
     *db.seeds.memories*) step=memories ;;
@@ -50,7 +51,7 @@ printf '%s\n' "$@" >> "$CALL_LOG"
                             cwd=ROOT, env=env, capture_output=True, text=True, check=False)
     expected = ["settings"]
     if backend == "db":
-        expected += ["migrate"]
+        expected += ["migrate", "media"]
         if seed_demo != "false":
             expected += ["seed", "documents", "memories", "history"]
     if fail_step:
