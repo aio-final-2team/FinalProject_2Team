@@ -67,10 +67,12 @@ def unit(value):
     return vector / length if vector.shape == (512,) and np.isfinite(vector).all() and length > 0 else None
 
 
-def extract(slots, images):
+def extract(slots, images, active=None):
     rows = []
     with _INFER_LOCK:
         for slot, data in zip(slots, images):
+            if active is not None and not active():
+                return 0, [], "cancelled"
             found = faces.detect(data)
             emb = unit(found[0].emb) if len(found) == 1 else None
             if emb is not None:
@@ -119,8 +121,20 @@ def operate(user, child_id, action="get"):
 
 def run(user, child_id, token, consent, slots, images):
     from app import backend
+
+    def active():
+        try:
+            with backend.face_enrollment.storage(user, child_id) as repo:
+                current = repo.latest()
+                return (repo.consent == consent and current is not None and current["id"] == token
+                        and view(current)["status"] == "processing")
+        except ApiError:
+            return False
+
     try:
-        used, embeddings, reason = extract(slots, images)
+        if not active():
+            return
+        used, embeddings, reason = extract(slots, images, active)
     except Exception as error:
         log.warning("face_enrollment_failed error_type=%s", type(error).__name__)
         used, embeddings, reason = 0, [], "detector_error"
