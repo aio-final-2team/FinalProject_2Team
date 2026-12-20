@@ -63,6 +63,8 @@ def test_all_fields_rotate_reindex_and_old_key_removal(seeded_db, monkeypatch, t
                             assert value.startswith("enc:v1:next:")
                         elif spec.kind == "json":
                             assert "enc:v1:test:" not in json.dumps(value)
+                        elif spec.kind == "bytes":
+                            assert bytes(value).startswith(crypto.FILE_MAGIC + b"\x04next")
             row = connection.execute(text("SELECT * FROM pii_bytes")).mappings().one()
             assert crypto.decrypt_bytes(row["embedding"], field="pii_bytes.embedding") == b"[TEST] face"
             assert row["payload"]["id"] == str(person.id)
