@@ -1,7 +1,6 @@
 """퇴소 365일 뒤 원 기록을 지워요. 명령줄에서는 --apply를 붙여야 실행해요."""
 
 from app.core.pii_fields import event_query, event_write
-from app.core.log_redact import redact_for_log
 from app.core.startup_errors import uuid_argument
 
 import argparse
@@ -164,7 +163,7 @@ def purge_due(child_id=None):
                 withdraw_child.remove_files(names)
                 count += 1
         except Exception as error:
-            log.error("퇴소 기록 삭제 실패 child_id=%s error_type=%s", child, type(error).__name__)
+            log.error("퇴소 기록 삭제 실패 child_id=%s error_type=%s", child, type(error).__name__, exc_info=(type(error), None, None))
     return count
 
 
@@ -180,7 +179,15 @@ def main(argv=None):
                 parser.error("해당 아이가 없거나 퇴소 뒤 보관 기간이 지나지 않았어요.")
             children = [args.child_id]
         if not args.apply:
-            print(redact_for_log({str(i): plan(connection, i) for i in children}))
+            counts, files = {}, 0
+            for child in children:
+                key = targets(connection, child)
+                for table, count in (plan(connection, child) or {}).items():
+                    counts[table] = counts.get(table, 0) + count
+                if key:
+                    for table, column in FILES.items():
+                        files += connection.scalar(text(f"SELECT count({column}) FROM {table} WHERE org_id=:org AND ({ROWS[table]})"), key)
+            print(json.dumps({"targets": len(children), "counts": counts, "files": files}))
             return
     count = purge_due(args.child_id)
     print(f"{count}명 기록을 지웠어요.")

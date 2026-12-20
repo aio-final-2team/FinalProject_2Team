@@ -296,7 +296,7 @@ def try_resume(card_id):
     try:
         return resume_request(card_id)
     except Exception as error:  # noqa: BLE001 - 주기 점검이 승인 기록으로 다시 전달한다
-        log.warning("요청 그래프 재개 실패 error_type=%s", type(error).__name__)
+        log.warning("요청 그래프 재개 실패 error_type=%s", type(error).__name__, exc_info=(type(error), None, None))
         return None
 
 

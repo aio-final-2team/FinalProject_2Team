@@ -165,5 +165,5 @@ def sweep_missing_cards(now):
         from app.modules.requests.graph_agent import sweep_approval_resumes
         sweep_approval_resumes()
     except Exception as error:  # noqa: BLE001 - 누락 카드 점검은 그래프 재전달 실패와 독립적으로 끝낸다
-        log.warning("승인 그래프 재전달 점검 실패 error_type=%s", type(error).__name__)
+        log.warning("승인 그래프 재전달 점검 실패 error_type=%s", type(error).__name__, exc_info=(type(error), None, None))
     return len(requeued) + handed_off + entry.sweep(now, settings.run_in)

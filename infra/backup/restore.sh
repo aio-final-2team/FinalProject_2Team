@@ -81,7 +81,13 @@ stop_services() {
 
 restore_db_sh() {
     local status=0
-    db_sh "$@" 2>/dev/null || status=$?
+    db_sh "$@" 2> >(python3 -c '
+import re, sys
+diagnostic = sys.stdin.read()
+codes = set(re.findall(r"(?:ERROR|FATAL):\s+([0-9A-Z]{5})(?:\s|$)", diagnostic))
+if diagnostic:
+    print("DB 진단 SQLSTATE=" + (",".join(sorted(codes)) or "unavailable"), file=sys.stderr)
+') || status=$?
     if (( status )); then
         echo "DB 복원에 실패했어요. DB 접속과 백업을 확인해 주세요." >&2
     fi
@@ -89,10 +95,11 @@ restore_db_sh() {
 }
 
 restore_data() {
-    restore_db_sh 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d postgres -c "DROP DATABASE IF EXISTS \"$POSTGRES_DB\" WITH (FORCE)" \
+    restore_db_sh 'psql -v VERBOSITY=sqlstate -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d postgres -c "DROP DATABASE IF EXISTS \"$POSTGRES_DB\" WITH (FORCE)" \
         -c "CREATE DATABASE \"$POSTGRES_DB\" OWNER \"$POSTGRES_USER\""'
+    "${maint[@]}" app.maintenance.bootstrap_roles
     backup_crypt decrypt < "$backup/db.sql.gz.gpg" | gunzip \
-        | restore_db_sh 'psql -q -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' >/dev/null
+        | restore_db_sh 'psql -q -v VERBOSITY=sqlstate -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' >/dev/null
     backup_crypt decrypt < "$backup/media.tar.gz.gpg" \
         | docker run --rm -i -v "$media_volume:/media" --entrypoint sh "$tool_image" \
             -c 'find /media -mindepth 1 -delete && tar -C /media -xzf -'
@@ -104,15 +111,16 @@ start_services() {
 
 reapply_changes() {
     # 복원한 덤프가 옛 판이어도 지금 코드의 표에 적용하도록 마이그레이션을 먼저 올린다.
-    "${compose[@]}" run --rm --no-deps -T --entrypoint python api -m alembic -c apps/api/alembic.ini upgrade head
+    "${maint[@]}" app.maintenance.bootstrap_roles --upgrade
     if [[ -n "$reapply" ]]; then
         backup_crypt decrypt < "$reapply" | "${maint[@]}" app.maintenance.after_restore apply -
     fi
 }
 
 echo "백업을 확인했어요."
+if (( yes )); then "${maint[@]}" app.maintenance.bootstrap_roles --check; fi
 if (( yes )) && [[ -z "${REAPPLY_FILE:-}" && "${SKIP_EXPORT:-}" != 1 ]]; then
-    db_sh 'psql -At -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT 1 FROM alembic_version"' >/dev/null 2>&1 \
+    restore_db_sh 'psql -v VERBOSITY=sqlstate -At -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT 1 FROM alembic_version"' >/dev/null \
         || { echo "지금 DB를 읽을 수 없어 멈춰요. DB를 잃었을 때만 SKIP_EXPORT=1을 써요." >&2; exit 1; }
 fi
 if [[ "${SKIP_EXPORT:-}" == 1 ]]; then export_note="SKIP_EXPORT=1이라 건너뜀"; else export_note="못 읽으면 멈춤, SKIP_EXPORT=1이면 건너뜀"; fi

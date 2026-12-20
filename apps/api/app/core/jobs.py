@@ -16,7 +16,7 @@ def isolated_step(name, run):
         return run()
     except Exception as error:
         log.error("주기 점검 단계 실패 step=%s error_type=%s", name, type(error).__name__,
-                  extra={"privacy_event": PrivacyEvent._value2member_map_.get(name)})
+                  extra={"privacy_event": PrivacyEvent._value2member_map_.get(name)}, exc_info=(type(error), None, None))
         return None
 
 
@@ -54,7 +54,7 @@ def run_api_maintenance():
             from app.modules.memories.records import maintenance
             maintenance()
     except Exception as error:
-        log.error("API 주기 점검 실패 error_type=%s", type(error).__name__)
+        log.error("API 주기 점검 실패 error_type=%s", type(error).__name__, exc_info=(type(error), None, None))
 
 
 def check_broker():
@@ -65,7 +65,7 @@ def check_broker():
             connection.ensure_connection(max_retries=0)
     except Exception as error:
         log.warning("워커 브로커 접속 실패: worker 프로필·CELERY_BROKER_URL을 확인해 주세요. error_type=%s",
-                    type(error).__name__)
+                    type(error).__name__, exc_info=(type(error), None, None))
 
 
 def publish(job, object_id):
@@ -76,7 +76,7 @@ def publish(job, object_id):
         task.apply_async(args=[str(object_id)], retry=False)
     except Exception as error:
         # 접수한 행은 유지해요. 요청은 주기 점검으로, 알림장은 실패 표시 뒤 담임의 다시 만들기로 복구해요.
-        log.error("작업 전달 실패 job=%s id=%s error_type=%s", job, object_id, type(error).__name__)
+        log.error("작업 전달 실패 job=%s id=%s error_type=%s", job, object_id, type(error).__name__, exc_info=(type(error), None, None))
         if job == "daily_note":
             from app.modules.daily_notes.runner import queue_failed
             queue_failed(object_id)

@@ -8,7 +8,6 @@
 """
 
 from app.core.pii_fields import event_write, pii_json
-from app.core.log_redact import redact_for_log
 from app.core.startup_errors import uuid_argument
 
 import argparse
@@ -164,7 +163,10 @@ def main(argv=None):
     todo = withdraw(args.child_id, args.apply)
     if todo is None:
         parser.exit(1, "그 아이가 없어요.\n")
-    print(redact_for_log(todo))
+    print(json.dumps({"targets": 1, "withdrawn_at": str(todo["withdrawn_at"]) if todo["withdrawn_at"] else None, "counts": {"child_guardians": len(todo["guardian_ids"]),
+        "face_gallery": todo["face_count"], "feed_photos": len(todo["solo_photos"]),
+        "memories": len(todo["memory_ids"]), "growth_videos": len(todo["growth_video_ids"])},
+        "files": len(todo["solo_photos"]) + bool(todo["profile_photo"]) + len(todo["growth_video_ids"])}))
     if not pending(todo):
         print("할 일이 없어요. 이미 퇴소 처리가 끝나 있어요.")
     else:

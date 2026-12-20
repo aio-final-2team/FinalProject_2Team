@@ -27,6 +27,8 @@ def database_url(role="app"):
     if url.drivername not in ("postgresql", "postgresql+psycopg"):
         raise ValueError("DATABASE_URL: PostgreSQL + psycopg 3만 써요.")
     bootstrap = role == "migration" and value == os.getenv("DB_BOOTSTRAP_URL")
+    if separated and not bootstrap and not url.password:
+        raise ValueError("DB 역할 URL에 비밀번호가 필요해요.")
     if separated and not bootstrap and url.username != ROLES[role]:
         raise ValueError(f"{setting}: {ROLES[role]} 계정이 필요해요.")
     return url.set(drivername="postgresql+psycopg")
@@ -49,8 +51,10 @@ def transaction():
 
 @lru_cache(maxsize=4)
 def role_engine(role):
+    if role == "app":
+        return get_engine()
     url = database_url(role)
-    if url == database_url():
+    if not os.getenv(f"DB_{role.upper()}_URL") and not os.getenv("DB_APP_URL") and os.getenv("APP_ENV", "").lower() not in ("prod", "production"):
         return get_engine()
     return create_engine(url, pool_pre_ping=True, hide_parameters=True,
                          connect_args={"options": "-c timezone=Asia/Seoul"})

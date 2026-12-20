@@ -72,7 +72,7 @@ def redraft_request(request_id):
     try:
         _redraft(request_id)
     except Exception as error:  # 다시 쓰기 실패는 빈 초안 그대로 둔다.
-        log.warning("새 글 초안 다시 쓰기 실패 error_type=%s", type(error).__name__)
+        log.warning("새 글 초안 다시 쓰기 실패 error_type=%s", type(error).__name__, exc_info=(type(error), None, None))
 
 
 def _redraft(request_id):

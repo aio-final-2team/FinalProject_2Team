@@ -10,7 +10,7 @@ from collections import deque
 from contextvars import ContextVar
 from datetime import datetime, timezone
 from pathlib import Path
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 from fastapi import Request
 from starlette.concurrency import run_in_threadpool
@@ -72,7 +72,7 @@ async def request_id_middleware(request: Request, call_next):
     trace_id = request.headers.get("X-Request-ID") or str(uuid4())
     request.state.trace_id = trace_id
     api_token = active_trace_id.set(trace_id)
-    log_token = server_trace_id.set(uuid4())
+    log_token = server_trace_id.set(uuid4() if request.headers.get("X-Request-ID") else UUID(trace_id))
     try:
         response = await call_next(request)
     except Exception as exc:

@@ -1,12 +1,11 @@
 """업무·운행·변환·백업·지원 DB 자격과 조회 범위를 분리한다."""
 
-import os
-
 from alembic import op
 from sqlalchemy import text
 from psycopg import sql
 
 from app.core.field_crypto import keyring
+from app.maintenance.bootstrap_roles import bootstrap, passwords_from_env
 
 revision = "0060"
 down_revision = "0037"
@@ -52,36 +51,9 @@ def reset_default_acls(c):
 def upgrade():
     # 역할 변경도 키·비밀번호가 없는 배포를 조용히 건너뛰지 않는다.
     keyring()
-    passwords = {role: os.environ[f"DB_{role.upper()}_PASSWORD"] for role in ROLES}
-    if any(not password for password in passwords.values()):
-        raise ValueError("DB 역할 비밀번호가 필요해요.")
+    passwords = passwords_from_env()
     c = op.get_bind()
-    # 첫 적용·0060 자체 되돌리기는 기존 관리자 자격으로 실행한다.
-    if not c.scalar(text("SELECT rolsuper FROM pg_roles WHERE rolname=current_user")):
-        raise RuntimeError("0060 최초 적용·되돌리기는 기존 DB 관리자 자격이 필요해요.")
-    for role, password in passwords.items():
-        name = "yuchion_" + role
-        existing = c.execute(text("SELECT rolsuper,rolcreaterole,rolcreatedb,rolreplication,rolbypassrls "
-                                  "FROM pg_roles WHERE rolname=:name"), {"name": name}).first()
-        if existing and any(existing):
-            raise RuntimeError("기존 DB 역할의 관리자 권한을 먼저 분리해 주세요.")
-        memberships = c.scalars(text("SELECT parent.rolname FROM pg_auth_members m "
-            "JOIN pg_roles member ON member.oid=m.member JOIN pg_roles parent ON parent.oid=m.roleid "
-            "WHERE member.rolname=:name"), {"name": name}).all()
-        if memberships:
-            raise RuntimeError("기존 DB 역할에 허용하지 않은 역할 상속이 있어요.")
-        if not existing:
-            execute("CREATE ROLE {}", name)
-        statement = sql.SQL("ALTER ROLE {} LOGIN INHERIT NOSUPERUSER NOCREATEROLE NOCREATEDB "
-                            "NOREPLICATION NOBYPASSRLS PASSWORD {}").format(sql.Identifier(name), sql.Literal(password))
-        # 비밀번호 SQL을 Alembic 로그에 남기지 않는다.
-        c.connection.driver_connection.execute(statement)
-
-    for role in ("app", "bus", "migration", "support"):
-        name = "yuchion_" + role
-        execute("ALTER ROLE {} SET log_min_error_statement='panic'", name)
-        execute("ALTER ROLE {} SET log_statement='none'", name)
-        execute("ALTER ROLE {} SET log_error_verbosity='terse'", name)
+    bootstrap(c, passwords)
 
     lock_tables(c)
     op.execute("CREATE SCHEMA pii_admin AUTHORIZATION yuchion_migration")
@@ -166,12 +138,22 @@ def upgrade():
     op.execute("GRANT SELECT,INSERT,UPDATE,DELETE ON bus_run_alerts TO yuchion_bus")
     op.execute("GRANT INSERT ON events TO yuchion_bus")  # 운행 이력만 추가
     op.execute("GRANT SELECT(id,org_id,card_id,created_at) ON events TO yuchion_bus")
-    op.execute("GRANT INSERT ON notifications TO yuchion_bus")
+    op.execute("GRANT USAGE ON SCHEMA pii_admin TO yuchion_bus")
+    op.execute("""CREATE FUNCTION pii_admin.enqueue_bus_notification(org uuid, recipient uuid, title text,
+        body text, key text, deliver timestamptz) RETURNS TABLE(id uuid,org_id uuid,deliver_after timestamptz) LANGUAGE sql SECURITY DEFINER
+        SET search_path=pg_catalog AS $$
+        INSERT INTO public.notifications(org_id,recipient_id,kind,title,body,dedupe_key,deliver_after)
+        VALUES (org,recipient,'bus_arriving',title,body,key,deliver) ON CONFLICT (dedupe_key) DO NOTHING
+        RETURNING notifications.id,notifications.org_id,notifications.deliver_after
+        $$""")
+    op.execute("ALTER FUNCTION pii_admin.enqueue_bus_notification(uuid,uuid,text,text,text,timestamptz) OWNER TO yuchion_migration")
+    op.execute("REVOKE ALL ON FUNCTION pii_admin.enqueue_bus_notification(uuid,uuid,text,text,text,timestamptz) FROM PUBLIC")
+    op.execute("GRANT EXECUTE ON FUNCTION pii_admin.enqueue_bus_notification(uuid,uuid,text,text,text,timestamptz) TO yuchion_bus")
     op.execute("GRANT USAGE,SELECT ON SEQUENCE events_id_seq,notifications_id_seq TO yuchion_bus")
     for table in LOCATION_TABLES:
         execute("REVOKE ALL ON TABLE {} FROM yuchion_app", table)
         execute("GRANT SELECT,INSERT,UPDATE,DELETE ON TABLE {} TO yuchion_bus", table)
-    op.execute("GRANT DELETE ON bus_positions,bus_runs TO yuchion_app")
+    op.execute("GRANT DELETE ON bus_runs TO yuchion_app")
     op.execute("GRANT SELECT(id,org_id,route_id,direction,status,started_at,ended_at,teacher_id) ON bus_runs TO yuchion_app")
     op.execute("REVOKE ALL ON SEQUENCE bus_positions_id_seq FROM yuchion_app")
     op.execute("GRANT USAGE,SELECT ON SEQUENCE bus_positions_id_seq TO yuchion_bus")
@@ -243,11 +225,18 @@ def downgrade():
     reset_default_acls(c)
     for role in ("app", "bus", "migration", "support"):
         for setting in ("log_min_error_statement", "log_statement", "log_error_verbosity"):
-            execute(f"ALTER ROLE {{}} RESET {setting}", "yuchion_" + role)
+            execute(f"ALTER ROLE {{}} IN DATABASE {{}} RESET {setting}", "yuchion_" + role, c.engine.url.database)
     op.execute("REVOKE ALL ON ALL TABLES IN SCHEMA public FROM yuchion_app,yuchion_bus,yuchion_backup,yuchion_support")
     op.execute("REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM yuchion_app,yuchion_bus,yuchion_backup,yuchion_support")
     revoke_column_privileges(c)
     for kind, name, owner in c.execute(text("SELECT * FROM pii_admin.owners ORDER BY kind='SEQUENCE',kind,name")):
+        c.exec_driver_sql(sql.SQL(f"ALTER {kind} {name} OWNER TO {{}}").format(sql.Identifier(owner)).as_string())
+    # 0060 뒤 준비된 체크포인트 등도 원 public 소유자로 돌린다.
+    owner = c.scalar(text("SELECT owner_name FROM pii_admin.owners WHERE kind='SCHEMA' AND name='public'"))
+    for kind, name in c.execute(text("""SELECT CASE relkind WHEN 'S' THEN 'SEQUENCE' WHEN 'v' THEN 'VIEW' ELSE 'TABLE' END,
+        format('%I.%I',n.nspname,t.relname) FROM pg_class t JOIN pg_namespace n ON n.oid=t.relnamespace
+        WHERE n.nspname='public' AND relkind IN ('r','p','S','v') AND relowner='yuchion_migration'::regrole
+        ORDER BY relkind='S'""")):
         c.exec_driver_sql(sql.SQL(f"ALTER {kind} {name} OWNER TO {{}}").format(sql.Identifier(owner)).as_string())
     op.execute("REVOKE ALL ON SCHEMA public FROM yuchion_app,yuchion_bus,yuchion_backup,yuchion_support")
     for statement in c.scalars(text("SELECT statement FROM pii_admin.acls")):

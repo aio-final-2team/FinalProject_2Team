@@ -51,7 +51,7 @@ SKIP_EXPORT=1 infra/backup/restore.sh backups/<시각> --yes   # 지금 DB를 �
 
 1. 실행 중인 api·worker·beat 목록을 기록하고 멈춰 쓰기를 정지해요. 웹과 DB는 그대로 둬요. 외부 DB 쓰기 도구·예약 배포도 운영자가 먼저 멈춰야 해요.
 2. 정지한 시점의 삭제 이력을 한 읽기 스냅샷으로 뽑아 `reapply-<지금 시각>.json.gpg`에 600으로 저장하고 구조까지 검증해요. 현재 DB 접속은 서비스 중지 전에 미리 확인해요. DB를 통째로 잃어서 기록이 없을 때만 `SKIP_EXPORT=1`로 건너뛰어요.
-3. DB를 지우고 덤프로 다시 만들어요. 사진 볼륨도 비운 뒤 백업 파일로 채워요.
+3. DB를 다시 만들고 `app.maintenance.bootstrap_roles`로 역할·비밀번호·현재 DB의 로그 설정을 준비한 뒤 덤프를 적재해요. 사진 볼륨도 비운 뒤 백업 파일로 채워요.
 4. 마이그레이션을 올린 다음, 2단계에서 뽑아 둔 변경을 복원한 DB에 다시 적용해요.
 5. 고아 사진 파일을 지워요.
 6. 1단계에서 기록한 서비스만 다시 켜요. 원래 멈춰 있던 서비스는 켜지 않아요.
@@ -94,7 +94,7 @@ backup_crypt decrypt < reapply.json.gpg | compose run --rm --no-deps -T --entryp
 ## 사진 정리 (고아 파일)
 
 ```sh
-compose exec -T api python -m app.maintenance.media_sweep            # 목록만 보여 줘요
+compose exec -T api python -m app.maintenance.media_sweep            # 총 개수만 보여 줘요
 compose exec -T api python -m app.maintenance.media_sweep --apply    # 지워요
 ```
 
@@ -114,3 +114,7 @@ DB 설계서의 '아이가 퇴소할 때'에 나오는 네 단계를 한 트랜�
 처리 기록은 `photo_scope_changed` 이력 한 줄로 남고, `detail`에 `withdrawn: true`와 지운 사진 ID가 들어가요. 이미 퇴소 처리가 끝난 아이에게 다시 돌려도 아무것도 바뀌지 않아요.
 
 데모 시드 아이를 퇴소 처리하면 `SEED_DEMO`가 켜진 API가 다시 떠도 되돌아오지 않아요. 시드가 `withdrawn` 이력이 있는 아이에게는 보호자 연결, 그 아이가 태그된 사진을 다시 넣지 않아서예요.
+
+새 DB 볼륨의 `SKIP_EXPORT=1` 복원도 `DB_BOOTSTRAP_URL`(현재 DB 이름의 슈퍼유저 주소)과 다섯 `DB_*_PASSWORD`가 필요해요. `--yes` 실행 전 관리자 접속·비밀번호를 검사하고, 덤프 적재 전에 역할을 멱등 준비해요. 복원 후 관리자 주소를 환경에서 제거해요. 이전 revision 백업의 마이그레이션도 이 관리자 자격으로 실행하므로 `0060`에서 역할 생성 권한 부족으로 중단되지 않아요. `0061` 모니터링 역할은 팀원이 만들고 같은 관리자 자격이 필요해요.
+
+관리 도구 미리보기는 ID·이름·경로 없이 대상 수·표별 행 수·파일 수를 출력해요. `media_sweep`은 총 고아 파일 수 한 줄만 출력해요. 복원 psql 실패는 입력·SQL 원문 없이 SQLSTATE와 고정 안내를 출력하고 종료 코드를 유지해요.

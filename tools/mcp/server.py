@@ -70,7 +70,7 @@ class Session:
     def invoke(self, name, args):
         start, trace_id = monotonic(), str(uuid4())
         trace = active_trace_id.set(trace_id)
-        log_trace = server_trace_id.set(uuid4())
+        log_trace = server_trace_id.set(UUID(trace_id))
         user = req = card_id = None
         writing = False
         try:
@@ -137,7 +137,8 @@ async def main():
     try:
         session = Session(os.environ.get("YUCHION_MCP_TOKEN", ""), os.environ.get("YUCHION_MCP_REQUEST_ID"))
     except ApiError as error:
-        log.error("MCP startup failed code=%s", error.code)
+        log.error("MCP startup failed code=%s", error.code, extra={"code": error.code},
+                  exc_info=(type(error), None, None))
         raise SystemExit(1) from None
     async with stdio_server() as (read, write):
         await session.server.run(read, write, session.server.create_initialization_options())

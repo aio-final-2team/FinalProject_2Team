@@ -184,14 +184,14 @@ def draft_daily_notes(payload: dict, writer: JsonModel | None = None, checker: J
                     toolbox = toolbox_for(child)
                 except Exception as error:  # noqa: BLE001 - 자료 연결 실패 시 고정 입력으로 초안을 쓴다
                     log.warning("알림장 자료 도구함 준비 실패 child_id=%s error_type=%s",
-                                child.get("child_id"), type(error).__name__)
+                                child.get("child_id"), type(error).__name__, exc_info=(type(error), None, None))
             note = draft_child(payload, child, common, names, writer, checker, toolbox=toolbox,
                                gather_model=gather_model)
         except Exception as error:  # noqa: BLE001 - 아이 하나의 예상 밖 오류가 반 전체를 막지 않게 한다
             frames = " > ".join(f"{frame.filename}:{frame.lineno}:{frame.name}"
                                 for frame in traceback.extract_tb(error.__traceback__))
             log.error("알림장 아이 초안 실패 child_id=%s error_type=%s frames=%s",
-                      child.get("child_id"), type(error).__name__, frames)
+                      child.get("child_id"), type(error).__name__, frames, exc_info=(type(error), None, None))
             trace = [{"step": "write", "result": "failed", "error": type(error).__name__}]
             try:
                 care = care_lines(child.get("requests") or [])

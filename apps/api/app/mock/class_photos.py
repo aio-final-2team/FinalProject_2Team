@@ -91,7 +91,7 @@ def run(photo_id):
         try:
             score, faces = rules.analyze(photo, media.read(photo["storage_path"], field="media.class_photo"), gallery, children, consented)
         except Exception as error:
-            logging.getLogger(__name__).error("사진 정리 실패 photo_id=%s error_type=%s", photo_id, type(error).__name__)
+            logging.getLogger(__name__).error("사진 정리 실패 photo_id=%s error_type=%s", photo_id, type(error).__name__, exc_info=(type(error), None, None))
             return
         state.class_photo_faces.update((f["id"], rules.stored_face(f)) for f in faces)
         photo.update(blur_score=score, status="blurry" if score < BLUR_THRESHOLD else "ready")

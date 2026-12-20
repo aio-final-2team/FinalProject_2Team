@@ -1,6 +1,5 @@
 """서비스를 그만둔 원 하나를 정리해요. --apply 없이 실행하면 지울 줄 수와 파일 수만 보여 줘요."""
 
-from app.core.log_redact import redact_for_log
 from app.core.startup_errors import uuid_argument
 
 import argparse
@@ -91,7 +90,8 @@ def main(argv=None):
     result = purge(args.org_id, args.apply)
     if result is None:
         parser.error("해당 원이 없어요.")
-    print(redact_for_log(result))
+    print(json.dumps({"targets": 1, "counts": result["counts"], "files": result["files"],
+        **({"at": result["at"]} if "at" in result else {})}))
 
 
 if __name__ == "__main__":

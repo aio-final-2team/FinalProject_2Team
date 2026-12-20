@@ -29,14 +29,17 @@ def protect_tracing():
     if os.getenv("APP_ENV", "development").lower() not in ("prod", "production"):
         return True
     # shortcut: error/metadata는 숨겨지지 않는다. 전송 보호가 생기면 명시적 허용 정책을 재검토한다.
-    enabled = os.getenv("LANGSMITH_PRODUCTION_TRACING", "").strip().lower() == "on"
-    from langsmith import run_trees, utils
-
+    enabled = (os.getenv("LANGSMITH_PRODUCTION_TRACING", "").strip().lower() == "on"
+               and bool(os.getenv("LANGSMITH_API_KEY", "").strip()))
     for prefix in ("LANGSMITH", "LANGCHAIN"):
+        for name in ("RUNS_ENDPOINTS", "ENDPOINT", "PROFILE", "CONFIG_FILE"):
+            os.environ.pop(f"{prefix}_{name}", None)
         for name in ("TRACING", "TRACING_V2"):
             os.environ[f"{prefix}_{name}"] = "true" if enabled else "false"
         for name in ("HIDE_INPUTS", "HIDE_OUTPUTS"):
             os.environ[f"{prefix}_{name}"] = "true"
+    from langsmith import run_trees, utils
+
     utils.get_env_var.cache_clear()
     run_trees.configure(client=None, enabled=enabled)
     if not _warned:

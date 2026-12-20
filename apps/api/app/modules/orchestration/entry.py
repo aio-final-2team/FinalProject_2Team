@@ -726,7 +726,7 @@ def run_dispatch(dispatch_id, *, handoff=False, expected_attempt=None, inputs=No
         try:
             future.result()
         except Exception as exc:
-            log.warning("A 배정 실행 실패 id=%s error_type=%s", dispatch_id, type(exc).__name__)
+            log.warning("A 배정 실행 실패 id=%s error_type=%s", dispatch_id, type(exc).__name__, exc_info=(type(exc), None, None))
             run.handoff("ai_failed")
     finally:
         if run:

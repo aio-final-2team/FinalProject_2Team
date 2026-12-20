@@ -100,7 +100,7 @@ def gather(question, toolbox, model=None, *, today=None, trace=None, who=None) -
                 summary.append({"tool": name, "args": args, "count": 0, "items": [], "error": str(error)})
                 continue
             except Exception as error:  # noqa: BLE001 - 자료 조회가 깨지면 고정 검색이 다시 시도해요
-                log.warning("자료 찾기 도구 실패 tool=%s error_type=%s", name, type(error).__name__)
+                log.warning("자료 찾기 도구 실패 tool=%s error_type=%s", name, type(error).__name__, exc_info=(type(error), None, None))
                 trace.append("gather:failed")
                 return gathered(toolbox, "reply", round_no, called, summary)
             trace.append(f"gather:{name}")

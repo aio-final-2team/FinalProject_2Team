@@ -3,6 +3,7 @@
 import ast
 import hashlib
 import logging
+import re
 import sys
 import threading
 from contextvars import ContextVar
@@ -32,18 +33,23 @@ def _templates(path):
         tree = ast.parse(source.read_text(encoding="utf-8"))
     except (OSError, SyntaxError, UnicodeError):
         return ()
-    return tuple((node.lineno, node.end_lineno, node.args[0].value)
-                 for node in ast.walk(tree) if isinstance(node, ast.Call) and node.args
-                 and isinstance(node.func, ast.Attribute)
-                 and node.func.attr in ("debug", "info", "warning", "error", "exception", "critical", "warn", "fatal")
-                 and isinstance(node.args[0], ast.Constant) and type(node.args[0].value) is str)
+    templates = []
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Call) or not isinstance(node.func, ast.Attribute):
+            continue
+        if node.func.attr not in ("debug", "info", "warning", "error", "exception", "critical", "warn", "fatal", "log"):
+            continue
+        index = 1 if node.func.attr == "log" else 0
+        if len(node.args) > index and isinstance(node.args[index], ast.Constant) and type(node.args[index].value) is str:
+            templates.append((node.lineno, node.end_lineno, node.args[index].value))
+    return tuple(templates)
 
 
 def _message(record):
     if type(record.msg) is str and any(start <= record.lineno <= end and record.msg == template
                                       for start, end, template in _templates(record.pathname)):
         # 값의 __str__·__repr__ 및 %d 같은 서식도 평가하지 않는다.
-        return record.msg if not record.args else record.msg.replace("%s", "[redacted]")
+        return record.msg if not record.args else re.sub(r"%(?:\([^)]+\))?[#0\- +]*(?:\d+|\*)?(?:\.(?:\d+|\*))?[hlL]?[diouxXeEfFgGcrsab]", "[redacted]", record.msg)
     return "[redacted]"
 
 
@@ -60,11 +66,11 @@ class PrivacyFilter(logging.Filter):
         with _metadata_lock:
             cached = _metadata.get(record)
             if cached is None:
-                error = (record.exc_info or sys.exc_info())[0]
+                error = record.exc_info[0] if record.exc_info else None
                 trace = server_trace_id.get() or uuid4()
                 event = hashlib.sha256(f"{record.pathname}:{record.lineno}".encode()).digest()[:6]
                 code = record.__dict__.get("privacy_event")
-                exception = (record.exc_info or sys.exc_info())[1]
+                exception = record.exc_info[1] if record.exc_info else None
                 diagnostic = ""
                 if isinstance(exception, StartupConfigurationError):
                     diagnostic = " ValueError: " + str(exception)
@@ -78,7 +84,7 @@ class PrivacyFilter(logging.Filter):
                           _message(record), diagnostic)
                 _metadata[record] = cached
         error, trace, event, code, message, diagnostic = cached
-        safe = logging.LogRecord("service", record.levelno, "[redacted]", 0,
+        safe = logging.LogRecord(record.name, record.levelno, "[redacted]", 0,
                                 message + " " + redact_for_log(None, error_type=error, trace_id=trace) + diagnostic, (), None)
         safe.created, safe.msecs, safe.relativeCreated = record.created, record.msecs, record.relativeCreated
         safe.funcName = safe.module = safe.filename = "[redacted]"
@@ -101,7 +107,8 @@ def _protect_handler(handler):
     if privacy_filter not in handler.filters:
         handler.addFilter(privacy_filter)
     # Uvicorn AccessFormatter는 원래 URL/주소 args를 요구하므로 안전한 공통 형식을 쓴다.
-    handler.setFormatter(logging.Formatter("%(levelname)s %(message)s"))
+    if handler.formatter is None or type(handler.formatter).__name__ in ("AccessFormatter", "TaskFormatter"):
+        handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(name)s %(message)s"))
 
 
 def install_log_redaction():

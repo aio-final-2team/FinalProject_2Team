@@ -135,7 +135,7 @@ def run(photo_id):
                 review.finish(connection, photo, photo["uploaded_by"])
     except Exception as error:
         # processing을 유지해 주기 점검이 다시 전달할 수 있어요. 실패한 정리는 공개하지 않아요.
-        logging.getLogger(__name__).error("사진 정리 실패 photo_id=%s error_type=%s", photo_id, type(error).__name__)
+        logging.getLogger(__name__).error("사진 정리 실패 photo_id=%s error_type=%s", photo_id, type(error).__name__, exc_info=(type(error), None, None))
         audit.failed(photo_id, error)
 
 
