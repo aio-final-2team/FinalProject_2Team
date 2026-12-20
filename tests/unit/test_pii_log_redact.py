@@ -112,19 +112,12 @@ print('[TEST] disabled=PASS')
     assert "disabled=PASS" in result.stdout
 
 
-def test_safe_production_tracing_sets_hiding_and_exact_destination():
-    result = run_python('''
-import app, os
-from langsmith import utils
-assert utils.tracing_is_enabled()
-for prefix in ('LANGSMITH', 'LANGCHAIN'):
-    assert os.environ[prefix + '_HIDE_INPUTS'] == 'true'
-    assert os.environ[prefix + '_HIDE_OUTPUTS'] == 'true'
-    assert os.environ[prefix + '_ENDPOINT'] == 'https://api.smith.langchain.com'
-print('[TEST] safe=PASS')
-''', APP_ENV="prod", LANGSMITH_TRACING="true", LANGSMITH_API_KEY="test-only-key")
+def test_production_tracing_stays_off_even_with_input_output_hiding():
+    result = run_python("import app; from langsmith import utils; assert not utils.tracing_is_enabled()",
+        APP_ENV="prod", LANGSMITH_TRACING="true", LANGSMITH_API_KEY="test-only-key",
+        LANGSMITH_HIDE_INPUTS="true", LANGSMITH_HIDE_OUTPUTS="true")
     assert result.returncode == 0, result.stderr
-    assert "PII_TRACING_DISABLED" not in result.stderr
+    assert result.stderr.count("PII_TRACING_DISABLED") == 1
 
 
 def test_cached_client_and_cached_environment_cannot_bypass_guard():

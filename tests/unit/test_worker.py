@@ -120,7 +120,8 @@ def test_worker_compose_shares_api_configuration_and_initializes_database_once()
                             env={**os.environ, "DATA_BACKEND": "db", "RUN_IN": "worker"}, check=True)
     services = json.loads(result.stdout)["services"]
     assert set(services) == {"api", "db", "web", "redis", "worker", "beat"}
-    assert services["worker"]["environment"] == services["api"]["environment"]
+    worker_keys = yaml.safe_load((ROOT / "compose.yaml").read_text())["services"]["worker"]["environment"].keys()
+    assert services["worker"]["environment"] == {key: services["api"]["environment"][key] for key in worker_keys}
     beat_keys = yaml.safe_load((ROOT / "compose.yaml").read_text())["services"]["beat"]["environment"].keys()
     assert services["beat"]["environment"] == {
         key: "beat" if key == "PROCESS_ROLE" else services["api"]["environment"][key] for key in beat_keys}

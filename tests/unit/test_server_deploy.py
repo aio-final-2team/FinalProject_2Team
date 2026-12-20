@@ -100,9 +100,12 @@ def test_server_compose_replaces_ports_and_preserves_database_volume(backend, ov
         assert services[name]["environment"]["DATA_BACKEND"] == (backend or "db")
         assert services[name]["image"] == image
         if name != "beat":
-            assert {key: services[name]["environment"][key] for key in expected} == expected
+            relevant = {key: value for key, value in expected.items() if name == "api" or key != "SEED_DEMO"}
+            assert {key: services[name]["environment"][key] for key in relevant} == relevant
     if worker_profile:
-        assert services["worker"]["environment"] == services["api"]["environment"]
+        worker_keys = yaml.safe_load((ROOT / "compose.yaml").read_text())["services"]["worker"]["environment"].keys()
+        assert services["worker"]["environment"] == {key: services["api"]["environment"][key]
+            for key in set(worker_keys) | {"APP_ENV", "ALLOW_MOCK_SMS", "DATABASE_URL"}}
         beat_keys = yaml.safe_load((ROOT / "compose.yaml").read_text())["services"]["beat"]["environment"].keys()
         beat_env = services["beat"]["environment"]
         assert set(beat_env) == set(beat_keys)

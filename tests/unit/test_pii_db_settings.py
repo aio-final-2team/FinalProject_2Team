@@ -111,8 +111,7 @@ def test_compose_separates_api_bootstrap_worker_and_beat_credentials():
     api, worker, beat = (services[name]["environment"] for name in ("api", "worker", "beat"))
     assert api["DB_BOOTSTRAP_URL"] == "bootstrap"
     assert worker["DB_APP_URL"] == "app" and worker["DB_BUS_URL"] == "bus"
-    # 공용 앵커는 팀 소유라 API·worker가 그대로 공유하고 beat만 분리한다.
-    assert worker["DB_MIGRATION_URL"] == "migration"
+    assert not {"DB_MIGRATION_URL", "DB_BOOTSTRAP_URL", "DB_APP_PASSWORD", "DB_BACKUP_PASSWORD", "DB_SUPPORT_PASSWORD"} & worker.keys()
     beat_keys = yaml.safe_load((ROOT / "compose.yaml").read_text())["services"]["beat"]["environment"].keys()
     assert set(beat) == set(beat_keys)
 
