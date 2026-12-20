@@ -94,7 +94,7 @@ def _save_reply_group(ports, event, parts):
     return False
 
 
-def _save(ports, event, claim, result, inputs, *, errors=()):
+def _save(ports, event, claim, result, inputs, errors=()):
     from app.core.constants import CARE_REQUEST_TYPES
 
     org, key, item = event.org_id, claim.dispatch_id, result.item
@@ -284,7 +284,7 @@ def dispatch(incident: Incident, ports: OwnerPorts, claim: Claim, *, lease_until
         if item in linked:
             continue
         try:
-            _save(ports, incident, claims[item], result, inputs, errors=errors)
+            _save(ports, incident, claims[item], result, inputs, errors)
         except Exception as exc:
             errors.append(exc)
     if errors:
