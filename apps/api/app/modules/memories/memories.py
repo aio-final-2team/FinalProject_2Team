@@ -1,4 +1,4 @@
-from functools import lru_cache
+import unicodedata
 import json
 import logging
 import os
@@ -483,24 +483,4 @@ def candidates_for_request(user, request_id):
 
 
 def _normalized_content(value):
-    # PG의 C.UTF-8 POSIX 분류를 앱에서 사용해 원문을 DB에 재전송하지 않아요.
-    punct, space, _locale = _posix_classes()
-    return ''.join(ch for ch in value if not (punct(ord(ch), _locale) or space(ord(ch), _locale)))
-
-
-@lru_cache(maxsize=1)
-def _posix_classes():
-    import ctypes
-    import locale
-
-    libc = ctypes.CDLL(None)
-    libc.newlocale.argtypes = [ctypes.c_int, ctypes.c_char_p, ctypes.c_void_p]
-    libc.newlocale.restype = ctypes.c_void_p
-    # locale_t는 프로세스 동안 유지해요. 전역 locale 변경은 하지 않아요.
-    loc = libc.newlocale(1 << locale.LC_CTYPE, b'C.UTF-8', None)
-    if not loc:
-        raise RuntimeError('기억 정규화에 C.UTF-8 locale이 필요해요')
-    for fn in (libc.iswpunct_l, libc.iswspace_l):
-        fn.argtypes = [ctypes.c_uint32, ctypes.c_void_p]
-        fn.restype = ctypes.c_int
-    return libc.iswpunct_l, libc.iswspace_l, loc
+    return ''.join(ch for ch in value if not (ch.isspace() or unicodedata.category(ch)[0] in 'PS'))
