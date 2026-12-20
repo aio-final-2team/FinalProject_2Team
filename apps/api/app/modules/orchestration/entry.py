@@ -200,7 +200,18 @@ def _advance(conn, req, claim, result, notices=None):
     notice = _scope_notice(conn, req, result, notices)
     if notice == "other_teacher" and req["type"] == result.item.work_type == "consultation":
         # 타 교사 지목을 담임 예약 동의로 바꾸지 않는다. H7 아래 담임 확인 카드만 연결한다.
-        cards.save_card(conn, org, key, CardDraft("consult_slots", "manual", {}))
+        draft = CardDraft("consult_slots", "manual", {})
+        # 접수 잠금 안에서 같은 입력의 H7 확인 카드를 공유하고 항목별 검토 연결은 남긴다.
+        confirmation = conn.scalar(text("""
+            SELECT r.card_id FROM agent_reviews r JOIN agent_dispatch d
+              ON (r.org_id,r.incident_id,r.input_version)=(d.org_id,d.incident_id,d.input_version)
+            WHERE d.org_id=:org AND d.id=:key AND r.kind='consult_slots' AND r.purpose='manual'
+              AND r.card_id IS NOT NULL ORDER BY r.seq,r.id LIMIT 1
+        """), dict(org=org, key=key))
+        if confirmation:
+            cards.save_review(conn, org, key, draft, card_id=confirmation)
+        else:
+            cards.save_card(conn, org, key, draft)
     reviews = cards.reviews(conn, org, key)
     _notify_followup(conn, req, key, reviews)
     if req["status"] == "escalated":
