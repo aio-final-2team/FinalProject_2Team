@@ -94,7 +94,7 @@ def _save_reply_group(ports, event, parts):
     return False
 
 
-def _save(ports, event, claim, result, inputs, errors=()):
+def _save(ports, event, claim, result, inputs):
     from app.core.constants import CARE_REQUEST_TYPES
 
     org, key, item = event.org_id, claim.dispatch_id, result.item
@@ -122,12 +122,6 @@ def _save(ports, event, claim, result, inputs, errors=()):
             public = item.work_type == event.request_type and draft.kind in ("reply_draft", "consult_slots")
             card = ports.cards.save_card(*args, draft) if public else None
             ports.cards.save_review(*args, draft, card_id=card)
-        if (drafts and not errors and event.source_kind == "request" and item.work_type != event.request_type
-                and req.get("status") == "classified"):
-            # 내부안만 있어도 검토 대기다. 공개 카드가 없어 접수 스트림이 분류 중에 머물지 않게 한다.
-            from app.modules.requests.events import set_status
-
-            set_status(conn, req, "awaiting_review", action="checked", dispatch_id=str(key))
         reasons = [mask_sensitive(r.reason) for r in result.reports if r.needed == "human"]
         if reasons:
             ports.cards.save_review(*args, CardDraft("director_report", "human", {"summary": " / ".join(reasons)}))
@@ -135,6 +129,21 @@ def _save(ports, event, claim, result, inputs, errors=()):
             payload = {"summary": " / ".join(mask_sensitive(h.reason) for h in review_holds),
                        "hold_codes": [h.code for h in review_holds]}
             ports.cards.save_review(*args, CardDraft("director_report", item.work_type, payload))
+
+
+def _review_pending(ports, event, claim, result):
+    """전체 저장이 성공한 뒤, 최신 입력의 내부안만 검토 대기로 전환한다."""
+    if (event.source_kind != "request" or result.item.work_type == event.request_type
+            or not (result.cards or result.needs_info)):
+        return
+    from app.modules.requests.events import set_status
+    from app.modules.requests.ports import latest_parent_version
+
+    with ports.transaction() as conn:
+        req = ports.requests.get_request(conn, event.org_id, event.source_id, lock=True)
+        if (req.get("status") == "classified"
+                and latest_parent_version(ports.requests.messages(conn, event.org_id, event.source_id)) == event.input_version):
+            set_status(conn, req, "awaiting_review", action="checked", dispatch_id=str(claim.dispatch_id))
 
 
 def dispatch(incident: Incident, ports: OwnerPorts, claim: Claim, *, lease_until: datetime, body="", parallel=True,
@@ -279,14 +288,16 @@ def dispatch(incident: Incident, ports: OwnerPorts, claim: Claim, *, lease_until
                     linked.update(r.item for _, r in parts)
             except Exception as exc:
                 errors.append(exc)
-    # 원 업무를 먼저 저장하고, 저장 오류가 있으면 내부안 전이는 오류 인계에 맡긴다.
+    # 원 업무의 공개 카드를 먼저 저장하고, 내부안 전이는 전체 저장 뒤로 미룬다.
     for item, result in sorted(results.items(), key=lambda pair: pair[0].work_type != kind):
         if item in linked:
             continue
         try:
-            _save(ports, incident, claims[item], result, inputs, errors)
+            _save(ports, incident, claims[item], result, inputs)
         except Exception as exc:
             errors.append(exc)
     if errors:
         raise ExceptionGroup("항목 저장 실패", errors)
+    for item, result in results.items():
+        _review_pending(ports, incident, claims[item], result)
     return tuple(results.values())
