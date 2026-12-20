@@ -63,6 +63,9 @@ def _authorize(photo):
     if not user or not user.is_active or user.org_id != photo["org_id"]:
         raise PermissionError("업로더 권한이 만료됐어요")
     check_access(user, photo["classroom_id"])
+    children, consented = context(photo["org_id"])
+    if config.settings.agent_design == "legacy":
+        return children, consented
     state = store.state()
     agreed = {uid for uid, guardian in state.users.items() if guardian.org_id == user.org_id
               and PHOTO_AI_CONSENTS <= consents._agreed(guardian).keys()}
@@ -70,7 +73,7 @@ def _authorize(photo):
             c.guardian_ids and not agreed.intersection(c.guardian_ids) for c in state.children.values()
             if c.org_id == user.org_id and c.classroom_id == photo["classroom_id"]):
         raise ApiError(403, "CONSENT_REQUIRED")
-
+    return children, consented
 
 
 def run(photo_id):
@@ -80,10 +83,9 @@ def run(photo_id):
         if photo is None or photo["status"] != "processing":
             return
         try:
-            _authorize(photo)
+            children, consented = _authorize(photo)
         except (ApiError, PermissionError):
             return
-        children, consented = context(photo["org_id"])
         gallery = [g for g in state.face_gallery.values() if g["org_id"] == photo["org_id"]]
         try:
             score, faces = rules.analyze(photo, media.read(photo["storage_path"], field="media.class_photo"), gallery, children, consented)

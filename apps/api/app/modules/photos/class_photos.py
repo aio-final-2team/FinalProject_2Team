@@ -89,7 +89,7 @@ def _authorize(connection, photo):
         raise PermissionError("업로더 권한이 만료됐어요")
     check_access(uploader, photo["classroom_id"])
     children, consented, check = ports.consent(connection, photo["org_id"])
-    if not check(photo).ai_allowed:
+    if _active(connection, photo["id"]) and not check(photo).ai_allowed:
         raise ApiError(403, "CONSENT_REQUIRED")
     return children, consented
 
