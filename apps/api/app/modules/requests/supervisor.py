@@ -14,7 +14,7 @@ TOPICS = {"safety", "meal", "teacher", "belongings", "fee", "pickup_bus", "peer_
 RISK_CATEGORIES = {"child_safety", "staff_attack", "legal_external", "privacy_leak"}
 LEVEL = {"normal": 0, "uncertain": 1, "urgent": 2}
 PROMPTS = Path(agents.llm.__file__).resolve().parent / "prompts"
-OUT_OF_SCOPE_KINDS = {"payment", "others_privacy", "other_family", "other_teacher"}
+OUT_OF_SCOPE_KINDS = {"payment", "others_privacy", "other_family", "other_teacher", "harmful_request"}
 INTENTS = {"notice", "ask"}
 RISK_REASON_MAX = 80  # 카드에 한 줄로 보이는 판단 필요 이유
 
