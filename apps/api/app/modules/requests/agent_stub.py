@@ -21,7 +21,7 @@ from app.core.schedule import KST, due_at
 from app.modules.requests.complaints import REPEAT_REPORT_AT, repeat_count
 from app.modules.requests.events import record, set_status
 from app.modules.consultations.slots import propose_slots
-from app.modules.documents.answer import answer_for_request, asked_on, graph_enabled
+from app.modules.documents.answer import asked_on, graph_enabled
 from app.modules.documents.public_sources import attach_law_evidence, forecast_evidence, prefetch_public
 
 
@@ -96,7 +96,8 @@ def draft_outside_lock(initial, first, prefetched):
                 forecast = forecast_evidence(connection, initial["org_id"], day, forecast=fetched)
         except Exception:
             forecast = None
-    return answer_for_request(initial, forecast=forecast)
+    from app.modules.documents.reply_service import legacy_answer
+    return legacy_answer(initial, forecast=forecast)
 
 
 def _answer_fields(answer):

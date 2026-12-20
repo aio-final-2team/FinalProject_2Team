@@ -347,7 +347,7 @@ items에 마지막 보호자 글의 업무마다 분류 칸과 work_type, quote�
 pickup(귀가), medication(투약)만 쓴다. 복합 글은 유형별로 묶고 단일 문의의 여러 질문은 따로 나눈다.
 귀가의 pickup_relation, pickup_time 또는 투약의 medication_name, medication_dose, medication_time을 그대로 인용한다."""
         with audit.incident_run(self.event, "supervisor"):
-            return OpenAIModel("SUPERVISOR").json(system, user)
+            return supervisor.request_model(OpenAIModel("SUPERVISOR"), self.event).json(system, user)
 
     def group_consultations(self, pieces, proposal):
         """한 상담의 연속된 요청·시간·대체 조건은 한 항목으로 묶어 상담 검토가 겹치지 않게 한다."""
@@ -507,7 +507,7 @@ pickup(귀가), medication(투약)만 쓴다. 복합 글은 유형별로 묶고 
             part = masked[slice(*item.evidence_span)] if item.evidence_span else masked
             if item.work_type == "consultation" and part != self.body:
                 self.ports = replace(self.ports, schedule=owner_ports(consult_body=part).schedule)
-            result, = run_worker(self.ports, event, [(item, part, fields)], self.inputs, None)
+            result, = run_worker(self.ports, event, [(item, part, fields)], dict(self.inputs, claims={item: self.root}), None)
             if "care_spans" in fields and result.needs_info:
                 facts = " ".join(part[a:b] for a, b in fields["care_spans"])
                 label = "귀가 인계자와 시각" if item.work_type == "pickup" else "투약명과 용량"

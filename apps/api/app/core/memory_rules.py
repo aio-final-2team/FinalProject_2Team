@@ -166,14 +166,15 @@ def checked_rule(reply, reason_code, names):
     return rule_text.strip(), {"reason_code": reason_code, **data}
 
 
-def mask_child_names(content, names):
+def mask_child_names(content, names, *, replacement="○○", protected=()):
     # 이름 앞의 한글과 뒤의 낱말을 구분하고, 조사·호칭은 원문에 남겨요.
-    names = sorted({name for name in names if name}, key=lambda name: (-len(name), name))
+    names = sorted({name for name in (*names, *protected) if name}, key=lambda name: (-len(name), name))
     if not names:
         return content
-    suffix = r"(?:이?(?:가|은|는|을|를|의|에게|한테|랑|와|과|도|만|아|야|님)|이네|이)?"
+    suffix = r"(?:이?(?:가|은|는|을|를|의|에게|한테|랑|와|과|도|만|아|야|님)|이네|이)?서?[은는도만]?"
     pattern = r"(?<![가-힣])(?:" + "|".join(map(re.escape, names)) + r")(?=" + suffix + r"(?:\W|$))"
-    return re.sub(pattern, "○○", content)
+    return re.sub(pattern, lambda m: m[0] if m[0] in protected else
+                  replacement(m) if callable(replacement) else replacement, content)
 
 
 def memory_page(items, saved, rules, kind, page, size, sort):

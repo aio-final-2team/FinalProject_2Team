@@ -85,9 +85,9 @@ def test_staff_ask_label_and_unmodified_answer(web):
     page.get_by_role("button", name="묻기", exact=True).click()
     page.get_by_text(answer, exact=True).wait_for()
     assert page.get_by_text("답변 에이전트", exact=True).is_visible()
-    assert page.get_by_role("link", name="질문하기").get_attribute("href") == "/teacher/ask"
+    assert page.get_by_role("link", name="AI에게 묻기").get_attribute("href") == "/teacher/ask"
     page.set_viewport_size({"width": 1280, "height": 800})
-    assert page.get_by_role("link", name="질문하기").get_attribute("href") == "/teacher/ask"
+    assert page.get_by_role("link", name="AI에게 묻기").get_attribute("href") == "/teacher/ask"
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
 
 

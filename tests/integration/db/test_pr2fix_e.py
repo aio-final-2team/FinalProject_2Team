@@ -192,6 +192,4 @@ def test_expired_care_worker_cannot_write_after_reclaim(db_client, seeded_db, ag
     assert failed.value.subgroup(ValueError) and "유효한 선점" in str(failed.value.exceptions[0])
     with seeded_db.connect() as conn:
         detail = conn.scalar(text("SELECT care_detail FROM requests WHERE id=:id"), dict(id=rid))
-        if detail.get("pickup_relation") == "할머니":
-            pytest.xfail("[TEST] 돌봄 함수가 실행자의 선점 번호를 받지 못해 만료된 시도의 값이 남는다")
         assert not detail.get("pickup_relation")

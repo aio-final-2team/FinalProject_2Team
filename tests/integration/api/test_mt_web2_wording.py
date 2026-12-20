@@ -84,15 +84,15 @@ def test_memory_menu_and_question_navigation(web, tmp_path):
     page, open_page, writes, _ = web
     page.set_viewport_size({"width": 390, "height": 844})
     open_page("teacher", "/teacher/ask")
-    assert page.get_by_role("heading", name="질문하기", exact=True).is_visible()
-    mobile = page.get_by_role("link", name="질문하기", exact=True)
+    assert page.get_by_role("heading", name="AI에게 묻기", exact=True).is_visible()
+    mobile = page.get_by_role("link", name="AI에게 묻기", exact=True)
     assert mobile.is_visible() and mobile.get_attribute("href") == "/teacher/ask"
     shot(page, tmp_path, "x3-question")
     page.get_by_role("button", name="내 정보", exact=True).click()
     page.get_by_role("button", name="유치온이 기억한 내용", exact=True).click()
     page.get_by_role("heading", name="유치온이 기억한 내용", exact=True).wait_for()
     page.set_viewport_size({"width": 1280, "height": 800})
-    desktop = page.get_by_role("link", name="질문하기", exact=True)
+    desktop = page.get_by_role("link", name="AI에게 묻기", exact=True)
     assert desktop.is_visible() and desktop.get_attribute("href") == "/teacher/ask"
     assert not writes
 

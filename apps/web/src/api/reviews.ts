@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSession } from "@/app/session";
-import { api, uuid } from "./client";
+import { cardHeading, type CardItem } from "./cards";
+import { api, ApiError } from "./client";
 import type { MissingField } from "@/domain/notes";
 import type { RequestType } from "./requests";
 
@@ -21,43 +22,131 @@ export type StaffReview = {
   };
   allowed_actions: ReviewAction[];
 };
-type ReviewList = { items: StaffReview[]; total: number; page: number; size: number };
+type Page<T> = { items: T[]; total: number; page: number; size: number };
 type Decision = { id: string; version: number; action: ReviewAction };
 type ReviewResult = Decision & { followup_request_id: string | null };
 const path = "/api/v1/staff/reviews";
 
-// 앞쪽이 전부 읽기 전용이어도 다음 쪽의 내 검토를 찾는다. 조회 중 순서가 바뀌면 같은 건은 한 번만 보인다.
-async function loadReviews(signal: AbortSignal) {
-  const reviews = new Map<string, StaffReview>();
-  for (let page = 1; ; page++) {
-    const result = await api<ReviewList>(`${path}?page=${page}&size=100`, {
-      signal: AbortSignal.any([signal, AbortSignal.timeout(20_000)]),
-    });
-    for (const item of result.items) reviews.set(item.id, item);
-    if (!result.items.length || page * result.size >= result.total) return [...reviews.values()];
+const MAX_PAGES = 100;
+
+// 구형 WebView에서도 화면을 떠나거나 한 쪽이 20초를 넘기면 요청을 끊는다.
+async function readPage<T>(url: string, signal: AbortSignal) {
+  const controller = new AbortController();
+  const abort = () => controller.abort();
+  if (signal.aborted) throw new DOMException("요청 취소", "AbortError");
+  signal.addEventListener("abort", abort);
+  const timer = window.setTimeout(abort, 20_000);
+  try {
+    return await api<Page<T>>(url, { signal: controller.signal });
+  } finally {
+    window.clearTimeout(timer);
+    signal.removeEventListener("abort", abort);
   }
 }
 
-export function useStaffReviews() {
+// 앞쪽에서 한 건이 빠지면 다음 쪽 첫 건을 놓친다. 총수가 바뀌면 한 번만 처음부터 읽는다.
+async function readAll<T extends { id: string }>(url: string, signal: AbortSignal, restart = true): Promise<T[]> {
+  const rows = new Map<string, T>();
+  let total: number | undefined;
+  let size: number | undefined;
+  for (let page = 1; page <= MAX_PAGES; page++) {
+    const data = await readPage<T>(`${url}page=${page}&size=100`, signal);
+    if (total !== undefined && total !== data.total) {
+      if (restart) return readAll<T>(url, signal, false);
+      break;
+    }
+    total = data.total;
+    size ??= data.size;
+    if (data.page !== page || data.size !== size || !Number.isSafeInteger(size) || size <= 0 || size > 100
+      || !Number.isSafeInteger(total) || total < 0 || total > size * MAX_PAGES
+      || data.items.length !== Math.min(size, total - rows.size)) break;
+    for (const item of data.items) {
+      if (!item.id) throw new ApiError(409, "목록의 항목을 확인하지 못했어요.");
+      rows.set(item.id, item);
+    }
+    if (rows.size !== Math.min(page * size, total)) break;
+    if (rows.size === total) return [...rows.values()];
+  }
+  throw new ApiError(409, "목록이 바뀌었어요. 다시 불러와 주세요.");
+}
+
+function useReviewKey() {
   const { user } = useSession();
-  const qc = useQueryClient();
-  const queryKey = ["staff", "reviews", user?.org_id, user?.id];
-  const list = useQuery({
-    queryKey,
-    queryFn: ({ signal }) => loadReviews(signal),
+  return ["staff", "reviews", user?.org_id, user?.id];
+}
+
+export function useReviewList(cardId?: string | false) {
+  const key = useReviewKey();
+  return useQuery({
+    queryKey: cardId ? ["cards", "detail", cardId, ...key] : key,
+    enabled: cardId !== false,
+    queryFn: ({ signal }) => readAll<StaffReview>(`${path}?`, signal),
+    retry: false,
     gcTime: 0,
     staleTime: 0,
-    refetchOnWindowFocus: false,
+    refetchOnWindowFocus: !!cardId,
   });
+}
+
+async function myConsultations(userId: string | undefined, signal: AbortSignal) {
+  if (!userId) return [];
+  const cards = await readAll<CardItem>("/api/v1/cards?assignee=me&kind=consult_slots&", signal);
+  return cards.filter((c) => c.kind === "consult_slots" && c.assignee?.id === userId);
+}
+
+// 검토 목록을 다시 읽을 때 담당도 다시 대조한다. 검토 한 건마다 상세를 요청하지 않는다.
+export function useReviewConsultations(enabled: boolean, updatedAt: number) {
+  const { user } = useSession();
+  return useQuery({
+    queryKey: ["cards", "review-consultations", user?.org_id, user?.id, updatedAt],
+    enabled: enabled && user?.role === "teacher",
+    gcTime: 0,
+    retry: false,
+    refetchOnWindowFocus: false,
+    queryFn: async ({ signal }) => {
+      const cards = await myConsultations(user?.id, signal);
+      return new Map(cards.map((card) => {
+        const heading = cardHeading(card);
+        return [card.id, { ...heading, choices: card.parent_choice_count }];
+      }));
+    },
+  });
+}
+
+// 카드 상세에는 담당이 없다. 검토함의 노출 여부로 담당을 추측하지 않는다.
+export function useMyConsultation(cardId?: string, version?: number) {
+  const { user } = useSession();
+  return useQuery({
+    queryKey: ["cards", "detail", cardId, "assignee", user?.org_id, user?.id, version],
+    enabled: !!cardId && user?.role === "teacher",
+    gcTime: 0,
+    staleTime: 0,
+    retry: false,
+    queryFn: async ({ signal }) => {
+      const cards = await myConsultations(user?.id, signal);
+      const mine = cards.find((c) => c.id === cardId);
+      if (mine && version !== undefined && mine.version !== version) throw new ApiError(409, "카드가 바뀌었어요.");
+      return mine?.parent_choice_count ?? null;
+    },
+  });
+}
+
+export function useStaffReviews() {
+  const qc = useQueryClient();
+  const queryKey = useReviewKey();
+  const list = useReviewList();
   const decide = useMutation({
-    mutationFn: ({ id, version, action }: Decision) =>
+    mutationFn: ({ id, version, action }: Decision & { consultCard?: string }) =>
       api<ReviewResult>(`${path}/${id}/decisions`, {
         method: "POST",
-        headers: { "Idempotency-Key": uuid() },
+        headers: { "Idempotency-Key": `review-${id}-${version}-${action}` },
         body: JSON.stringify({ version, action }),
       }),
     // 보류가 남은 건은 확인 후에도 목록에 남는다. 충돌이나 응답 유실 때도 재전송 없이 최신 판을 받는다.
-    onSettled: () => qc.invalidateQueries({ queryKey }),
+    onSettled: async (_, __, { consultCard }) => {
+      if (consultCard) await qc.invalidateQueries({ queryKey: ["cards", "detail", consultCard] });
+      await qc.invalidateQueries({ queryKey });
+    },
   });
   return { list, decide };
 }

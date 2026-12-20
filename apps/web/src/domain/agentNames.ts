@@ -9,5 +9,5 @@ export const AGENT = {
   memory: "메모리 에이전트",
 } as const;
 
-export const ASK_TITLE = "질문하기";
+export const ASK_TITLE = "AI에게 묻기";
 export const MEMORY_TITLE = "유치온이 기억한 내용";

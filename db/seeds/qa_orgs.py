@@ -20,10 +20,10 @@ from app.modules.documents import embedding
 from db.seeds.demo import seed_demo
 from db.seeds.documents import seed_documents
 from db.seeds.memories import seed_memories
-from db.seeds.care_notes import seed_care_notes
+from db.seeds.fill import fill_existing
 from db.seeds.consultations import seed_consultations
 from db.seeds.daily_records import seed_daily_records
-from db.seeds.history import photo_bytes, seed_history
+from db.seeds.history import CLASS_FILES, FEED_FILES, photo_bytes, seed_history
 from db.seeds.photos import seed_photos
 
 # FK 자식부터. 요청의 source_note_id 때문에 requests를 daily_notes보다 먼저 지워요.
@@ -86,7 +86,7 @@ def template(connection):
         connection.execute(text("SET LOCAL search_path=pg_temp,public"))
         # 명단은 공용이라 임시 원 견본에 복제하지 않아요. 실제 QA 원을 채운 뒤 각각 연결해요.
         seed_demo(connection, write_media=False, signup_data=False)
-        for seeder in (seed_documents, seed_memories, seed_care_notes, seed_consultations, seed_daily_records):
+        for seeder in (seed_documents, seed_memories, seed_consultations, seed_daily_records):
             seeder(connection)
         # 지난 2주 자료는 되돌린 날 기준으로 새로 만들어요. 보호자 요청 날짜도 오늘에 맞춰요.
         seed_history(connection, write_media=False, relative_requests=True)
@@ -108,7 +108,7 @@ def lock(connection, org):
                        {"key": f"qa-sandbox:{qa_id(org['tag'], seed.ORG)}"})
 
 
-def populate(connection, org, source):
+def copy_rows(connection, org, source, password_hash=None, *, generate_ids=False):
     tag = org["tag"]
     integer_base = (next(i for i, row in enumerate(QA_ORGS) if row["tag"] == tag) + 1) * 10**12
 
@@ -128,10 +128,10 @@ def populate(connection, org, source):
             return UUID_PATTERN.sub(lambda match: str(qa_id(tag, match[0])), value)
         return value
 
-    password_hash, fixed = PasswordHasher().hash(settings.qa_password), []
+    fixed = []
     for table in INSERT_ORDER:
         rows = []
-        for original in source[table]:
+        for original in source.get(table, []):
             row = convert(original)
             if table == "organizations":
                 row["name"] = org["name"]
@@ -159,17 +159,56 @@ def populate(connection, org, source):
             rows.append({"row": json.dumps(row, default=str)})
         if rows:
             conflict = "ON CONFLICT (id) DO NOTHING" if table == "organizations" else ""
-            connection.execute(text(f"INSERT INTO public.{table} OVERRIDING SYSTEM VALUE "
+            identity = "USER" if generate_ids else "SYSTEM"
+            connection.execute(text(f"INSERT INTO public.{table} OVERRIDING {identity} VALUE "
                 f"SELECT * FROM jsonb_populate_record(NULL::public.{table},CAST(:row AS jsonb)) "
                 f"{conflict}"), rows)
         if table == "class_meetup_slots" and fixed:
             connection.execute(text("UPDATE public.class_meetups SET status='fixed',fixed_slot_id=:slot WHERE id=:id"), fixed)
+
+
+def populate(connection, org, source):
+    tag = org["tag"]
+    password_hash = PasswordHasher().hash(settings.qa_password)
+    copy_rows(connection, org, source, password_hash)
     photos(connection, org)
     # 가입·초대 중간 상태는 계정이 원 밖 표라 견본 복사 대신 원마다 직접 넣어요.
     from db.seeds.signup_states import seed_signup_states
     seed_signup_states(connection, org, password_hash)
     return {table: connection.scalar(text(f"SELECT count(*) FROM public.{table} WHERE org_id=:org"),
             {"org": qa_id(tag, seed.ORG)}) for table in ("users", "children", "documents")}
+
+
+def fill_legacy_history(connection, org, source):
+    """지난 2주 자료 도입 전 QA 원에만 사진과 알림장을 한 번 복사해요. 지운 글·사진도 기존 자료로 세요."""
+    tag = org["tag"]
+    org_id = qa_id(tag, seed.ORG)
+    posts = {p["post_id"] for p in source["feed_photos"] if p["id"] in FEED_FILES}
+    if connection.scalar(text("""
+        SELECT EXISTS (SELECT 1 FROM feed_posts WHERE org_id=:org AND id=ANY(:posts))
+            OR EXISTS (SELECT 1 FROM class_photos WHERE org_id=:org AND id=ANY(:photos))
+            OR EXISTS (SELECT 1 FROM events WHERE org_id=:org AND detail->>'withdrawn'='true')
+    """), {"org": org_id, "posts": [qa_id(tag, key) for key in posts], "photos": [qa_id(tag, key) for key in CLASS_FILES]}):
+        return
+    roster = set(connection.execute(text("SELECT id,classroom_id FROM children WHERE org_id=:org AND is_virtual"),
+                                    {"org": org_id}))
+    if not all((qa_id(tag, c["id"]), qa_id(tag, c["classroom_id"])) in roster for c in seed.CHILDREN):
+        return
+    # 사람이 만든 초안이 하나라도 있으면 그 반·날짜는 통째로 제외해요. 기존 알림도 재발송하지 않아요.
+    used = set(connection.execute(text("SELECT classroom_id,note_date FROM daily_note_inputs WHERE org_id=:org"),
+                                  {"org": org_id}))
+    inputs = {i["id"]: i for i in source["daily_note_inputs"]
+              if (qa_id(tag, i["classroom_id"]), i["note_date"]) not in used}
+    notes = {n["id"]: n for n in source["daily_notes"] if n["input_id"] in inputs}
+    copy_rows(connection, org, {
+        "daily_note_inputs": inputs.values(), "daily_notes": notes.values(),
+        "cards": [c for c in source["cards"] if c["subject_type"] == "daily_note_batch" and c["subject_id"] in inputs],
+        "events": [e for e in source["events"] if e["daily_note_id"] in notes],
+        "feed_posts": [p for p in source["feed_posts"] if p["id"] in posts],
+        "feed_photos": [p for p in source["feed_photos"] if p["id"] in FEED_FILES],
+        "feed_photo_children": [r for r in source["feed_photo_children"] if r["photo_id"] in FEED_FILES],
+        "class_photos": source["class_photos"], "class_photo_faces": source["class_photo_faces"],
+    }, generate_ids=True)
 
 
 def photos(connection, org):
@@ -207,6 +246,7 @@ def seed_qa_orgs(connection):
                              {"id": qa_id(org["tag"], seed.ORG)}):
             photos(connection, org)
             consents(connection, org)
+            fill_existing(connection, org, qa_password=settings.qa_password)
             continue
         if source is None:
             source = template(connection)

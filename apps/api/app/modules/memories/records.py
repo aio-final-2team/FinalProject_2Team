@@ -180,12 +180,13 @@ def observe_input(body):
             _search.set((current[0], data['prior_answer'] is not None))
 
 
-def observed_model(model, feature="reply"):
+def observed_model(model, feature="reply", role=None):
+    """가림 모델을 감쌀 땐 role을 직접 넘긴다(가림 모델엔 role이 없다)."""
     class Observed:
         def json(self, system, user):
             observe_input(user)
-            role = "checker" if getattr(model, "role", "") == "CHECKER" else "writer"
-            with ai_run(feature, role):
+            role_name = role or ("checker" if getattr(model, "role", "") == "CHECKER" else "writer")
+            with ai_run(feature, role_name):
                 return model.json(system, user)
     return Observed()
 

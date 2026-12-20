@@ -115,7 +115,7 @@ def _redraft(request_id):
     prefetched = prefetch_public(req["type"], dialogue, req["topic_key"], today, with_forecast=False,
                                  risk_category=req["risk_category"])
     forecast = question_forecast(org, dialogue, today) if req["type"] == "inquiry" and not answer.writing.gather_on() else None
-    result = answer.answer_for_request({**req, "body": dialogue, "created_at": last_at}, forecast=forecast)
+    result = reply_service.legacy_answer({**req, "body": dialogue, "created_at": last_at}, forecast=forecast)
     with transaction() as conn:
         saved = reply_service.replace_reopened(conn, req, card, result)
         if saved and req["type"] == "complaint":

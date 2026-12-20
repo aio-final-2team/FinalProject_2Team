@@ -20,7 +20,7 @@ def incident_run(event, role):
 
 def classify(req, body, request_id=None, *, propose=None):
     with request_run(req, "supervisor", request_id):
-        proposal = (propose or supervisor.classify_request)(req["type"], body)
+        proposal = supervisor.classify_scoped(req, body, propose)
     fields = supervisor.validate_proposal(req["type"], body, proposal)
     return attributed(req["type"], fields, proposal)
 

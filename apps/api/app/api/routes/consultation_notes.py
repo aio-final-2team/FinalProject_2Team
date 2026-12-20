@@ -3,6 +3,7 @@
 from uuid import UUID
 
 from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, UploadFile
+from starlette.concurrency import run_in_threadpool
 
 from app.api.schemas.common import errors
 from app.api.schemas.consultation_notes import ConsultationNoteEdit, ConsultationNoteOut
@@ -22,11 +23,11 @@ async def recording(booking_id: UUID, background_tasks: BackgroundTasks,
                     user: CurrentUser = Depends(current_user)):
     try:
         data = await file[0].read(MAX_AUDIO_BYTES+1)
-        result = notes.upload(user, booking_id, data, virtual)
+        result = await run_in_threadpool(notes.upload, user, booking_id, data, virtual)
     finally:
         for audio in file:
             await audio.close()
-    jobs.dispatch("consultation_note", result["id"], background_tasks)
+    await run_in_threadpool(jobs.dispatch, "consultation_note", result["id"], background_tasks)
     return result
 
 

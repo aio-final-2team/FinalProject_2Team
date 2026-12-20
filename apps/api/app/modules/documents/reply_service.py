@@ -54,6 +54,29 @@ class _Model(OpenAIModel):
             raise RuntimeError("답변 모델 오류") from error
 
 
+def legacy_answer(req, forecast=None):
+    """기존 legacy 검색·인용·재작성은 그대로 실행하고 모델 의존성만 요청별로 가린다."""
+    from inspect import unwrap
+    from types import FunctionType, SimpleNamespace
+    from agents.llm import feature
+
+    def bind(func, **dependencies):
+        local = FunctionType(func.__code__, func.__globals__ | dependencies, func.__name__,
+                             func.__defaults__, func.__closure__)
+        local.__kwdefaults__ = func.__kwdefaults__
+        return local
+
+    names = supervisor.request_names(req)
+    who = answer.request_who(req)
+    def factory(role):
+        return supervisor.RequestModel(writing.OpenAIModel(role), names, protected=(who.get("child"),))
+    # 비교판 tools._bind와 같은 명시적 의존성 주입이다. 공유 모듈의 전역은 바꾸지 않는다.
+    draft = feature("문의 답변 초안")(bind(unwrap(writing.draft_answer), OpenAIModel=factory))
+    scoped = bind(answer.answer_for_request, writing=SimpleNamespace(
+        draft_answer=draft, gather_on=writing.gather_on, fallback=writing.fallback))
+    return scoped(req, writer=factory("DOCUMENT"), checker=factory("CHECKER"), forecast=forecast)
+
+
 def current_input(conn, req, version):
     rows = requests.messages(conn, req["org_id"], req["id"])
     latest = requests.latest_parent_version(rows)
@@ -74,7 +97,8 @@ def request_input(conn, incident):
     teacher = users.get_user(scope.teacher_id) if scope.teacher_id else None
     if not parent or parent.role != "parent" or (scope.teacher_id and not teacher):
         raise PermissionError("보호자와 담임을 확인해 주세요")
-    build_scope(conn, org, parent, classroom_id=scope.classroom_id, child_id=scope.child_id, teacher=teacher)
+    build_scope(conn, org, parent, classroom_id=scope.classroom_id, child_id=scope.child_id,
+                teacher=teacher, request_id=rid)
     body, rows = redraft.conversation(conn, req, input_version=incident.input_version)
     if len(rows) > 1:
         req["previous_text"] = next((r["body"] for r in reversed(rows)
@@ -82,7 +106,7 @@ def request_input(conn, incident):
     return dict(req, body=body, created_at=rows[-1]["created_at"], teacher_id=scope.teacher_id, _memory_dialogue=rows)
 
 
-def _personal(conn, scope, sources):
+def _personal(conn, scope, sources, *, lock=False):
     """도구가 돌려준 개인 근거는 날짜와 참조 ID만 사용해 주인에게 다시 읽는다."""
     readers = {"daily_note": notes.daily_notes, "daily_record": notes.child_records, "care_request": notes.care}
     groups = {}
@@ -93,7 +117,8 @@ def _personal(conn, scope, sources):
             groups.setdefault((kind, date.fromisoformat(source[day])), set()).add(source[key])
     for (kind, day), ids in groups.items():
         key = writing.PERSONAL[kind][0]
-        for chunk in readers[kind](conn, scope.org_id, scope, day):
+        options = {"lock": True} if lock and kind == "daily_record" else {}
+        for chunk in readers[kind](conn, scope.org_id, scope, day, **options):
             if chunk[key] in ids:
                 yield chunk
 
@@ -117,7 +142,7 @@ def _candidates(conn, scope, req, sources):
 
     # 검색·달력 조각의 실제 종류와 본문은 등록된 자료에서만 가져온다.
     scores = {}
-    public = ("law",) if job == "complaint" else ("public_data",)
+    public = ("law",) if job == "complaint" else ("law", "public_data")
     for source in sources:
         ref = source.get("chunk_id", source.get("id"))
         if source.get("doc_type") in public:
@@ -138,7 +163,7 @@ def _verify(conn, scope, job, evidence):
     if personal:
         if job != "inquiry":
             raise PermissionError("민원에는 개인 근거를 쓸 수 없어요")
-        chunks = {writing._evidence_key(c): c for c in _personal(conn, scope, personal)}
+        chunks = {writing._evidence_key(c): c for c in _personal(conn, scope, personal, lock=True)}
         citations, valid = writing._verified_evidence(personal, chunks, strict=True)
         if not valid:
             raise ValueError("개인 근거가 달라졌어요")
@@ -190,15 +215,22 @@ def draft_answer(incident: Incident, item: WorkItem, sources: list[dict]) -> Rol
             body = body[slice(*item.evidence_span)]
         body = dialogue_window(compact_dialogue(req, body))[1]
         dialogue_input(req, body)
+        names = ports.other_child_names(conn, req)
         req.update(body=body, type=job)
-        candidates = _candidates(conn, scope, req, sources)
+        candidates = _candidates(conn, scope, dict(req, body=supervisor.mask_request_names(body, names)), sources)
 
     from agents.guardrails.sensitive import mask_nested
 
+    who = answer.request_who(req)
+
+    def model(role):
+        return observed_model(supervisor.RequestModel(_Model(role), names, protected=(who.get("child"),)),
+                              role="checker" if role == "CHECKER" else "writer")
+
     with audit.incident_run(incident, "writer"):
-        result = writing.write_answer(body, mask_nested(candidates), observed_model(_Model("DOCUMENT")), observed_model(_Model("CHECKER")),
+        result = writing.write_answer(body, mask_nested(candidates), model("DOCUMENT"), model("CHECKER"),
                                       **answer.references(req, prompt_limits=True), today=answer.asked_on(req),
-                                      who=answer.request_who(req), reply_card=True)
+                                      who=who, reply_card=True)
     with transaction() as conn:
         current = requests.get_request(conn, scope.org_id, req["id"], lock=True)
         if (not current_input(conn, current, incident.input_version) or current["intent"] == "notice"

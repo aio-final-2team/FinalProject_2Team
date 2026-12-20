@@ -13,6 +13,7 @@ from app.modules.orchestration import flow_audit
 from app.core.request_rules import RECLASSIFY_TYPES
 from app.modules.orchestration.interfaces import Report, RoleResult
 from app.core.memory_context import dialogue_window
+from app.modules.requests.supervisor import RequestModel, mask_request_names
 
 ACTIONS = {
     "photo": ("photo_results",), "medication": ("care",), "pickup": ("care",),
@@ -166,6 +167,8 @@ def _slot_args(pref, today, args):
 def run_worker(ports, incident, assignments, inputs, model):
     budget = min(24, 8 * len(assignments))
     steps = iter(range(1, budget + 1))
+    # 원문 인용은 로컬에서 검증하고 모델·도구로 내보낼 때만 이름을 가린다.
+    names = inputs.get("model_names", ())
     preferences = inputs.get("slot_preferences", {})
     offered = {}
     used = 0
@@ -200,7 +203,8 @@ def run_worker(ports, incident, assignments, inputs, model):
                 else:
                     payload = dict(job=job, body=body, history=history, context=context, today=incident.scope.today,
                                    step=step, tools=tools, actions=ACTIONS[job])
-                    action = model.json(PROMPT, json.dumps(mask_nested(payload), ensure_ascii=False, default=str))
+                    action = RequestModel(model, names).json(
+                        PROMPT, json.dumps(mask_nested(payload), ensure_ascii=False, default=str))
                     if not isinstance(action, dict) or action.keys() - {"tool", "args"}:
                         raise ValueError("도구 호출 필요")
                     name, args = action.get("tool"), action.get("args", {})
@@ -221,7 +225,7 @@ def run_worker(ports, incident, assignments, inputs, model):
                 # 작성기의 별도 실행 스레드도 이 호출의 문맥만 복사한다.
                 token = related_questions.set(related if name == "draft_answer" else ())
                 try:
-                    value = box.call(name, args)
+                    value = box.call(name, mask_request_names(args, names) if name == "documents" else args)
                 finally:
                     related_questions.reset(token)
                 if isinstance(value, RoleResult):

@@ -1,0 +1,12 @@
+{
+  "source_commit": "dd61d0952749ee7963bde24220d1be5ede023033",
+  "signal": "Failed password",
+  "window_seconds": 60,
+  "threshold": 5,
+  "samples": [
+    {"ID": "LH-N01", "start": 820, "end": 829, "expected": "정상", "signal": "기준 시간 안에 비밀번호 인증 실패 5회 미만"},
+    {"ID": "LH-N02", "start": 837, "end": 846, "expected": "정상", "signal": "기준 시간 안에 비밀번호 인증 실패 5회 미만"},
+    {"ID": "LH-F01", "start": 1201, "end": 1240, "expected": "장애 후보", "signal": "60초 안에 비밀번호 인증 실패 5회 이상"},
+    {"ID": "LH-F02", "start": 1321, "end": 1360, "expected": "장애 후보", "signal": "60초 안에 비밀번호 인증 실패 5회 이상"}
+  ]
+}

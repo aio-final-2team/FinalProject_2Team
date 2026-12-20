@@ -168,7 +168,8 @@ def answer_for_request(req, writer=None, checker=None, forecast=None):
 
     try:
         with audit.request_run(req, "gather"):
-            return writing.draft_answer(req["body"], search, writer=observed_model(writer or writing.OpenAIModel("DOCUMENT")), checker=observed_model(checker or writing.OpenAIModel("CHECKER")), **references(req),
+            return writing.draft_answer(req["body"], search, writer=observed_model(writer or writing.OpenAIModel("DOCUMENT"), role="writer"),
+                                        checker=observed_model(checker or writing.OpenAIModel("CHECKER"), role="checker"), **references(req),
                                         today=asked_on(req), gather_tools=RequestToolbox(req), who=request_who(req),
                                         reply_card=True)
     except Exception:  # 모델·자료 오류가 카드 생성을 막지 않도록 한다

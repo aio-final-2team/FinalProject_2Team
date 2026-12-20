@@ -15,7 +15,7 @@ from app.core import config
 from app.core.db import database_url, transaction
 from app.core.schedule import KST
 from app.modules.orchestration import store
-from app.modules.requests import audit
+from app.modules.requests import audit, supervisor
 from app.modules.requests.agent_stub import run_request as prepare_request
 
 log = logging.getLogger(__name__)
@@ -48,8 +48,10 @@ class Gathered(list):
 
 
 def _request_context(request_id):
+    from app.modules.documents.ports import other_child_names
+
     with transaction() as connection:
-        return connection.execute(text("""
+        req = connection.execute(text("""
             SELECT r.id,r.type,r.body,r.org_id,r.classroom_id,r.requester_id,r.child_id,r.created_at,
                    (SELECT c.display_name FROM children c WHERE c.org_id=r.org_id AND c.id=r.child_id) AS child_name,
                    (SELECT s.user_id FROM classroom_staff s
@@ -61,6 +63,16 @@ def _request_context(request_id):
                     ORDER BY s.is_homeroom DESC,s.created_at,s.user_id LIMIT 1) AS teacher_id
             FROM requests r WHERE r.id=:id
         """), {"id": request_id, "today": datetime.now(KST).date()}).mappings().one()
+        return dict(req, model_names=other_child_names(connection, req))
+
+
+def _masked(req, role, observe=False):
+    """다른 아이 이름을 가린 모델. 기록은 가림 모델 바깥에서 감싼다."""
+    from agents.graphs import answer as answer_graph
+
+    model = supervisor.RequestModel(answer_graph.OpenAIModel(role), req.get("model_names", ()),
+                                    protected=(req.get("child_name"),))
+    return observed_model(model, role="checker" if role == "CHECKER" else "writer") if observe else model
 
 
 def _high_risk_request(request_id, *, body=None):
@@ -70,7 +82,6 @@ def _high_risk_request(request_id, *, body=None):
 
 
 def _search_request(request_id):
-    from agents.graphs import answer as answer_graph
     from agents.graphs.answer import PERSONAL, gather_on
     from agents.graphs.gather import gather
     from agents.graphs.search_audit import gathered
@@ -90,7 +101,7 @@ def _search_request(request_id):
     if gather_on():  # 자료 찾는 AI가 같은 요청 범위의 도구(예보·법령 포함)로 모으고, 못 모으면 아래 고정 검색 그대로
         tools = RequestToolbox(req)
         with audit.request_run(req, "gather", request_id):
-            found = gather(req["body"], tools, answer_graph.OpenAIModel("GATHER"), today=asked_on(req), who=request_who(req))
+            found = gather(req["body"], tools, _masked(req, "GATHER"), today=asked_on(req), who=request_who(req))
         if found:
             return Gathered(found, law_unchecked=tools.law_unchecked)
     # 고정 검색(대역)에서만 질문 낱말(event_day)로 예보를 가져와요. 외부 API는 트랜잭션 밖이에요.
@@ -161,13 +172,13 @@ def _write_request(state):
         payload["preferences"], payload["child_notes"] = [], []
     payload["untrusted_data_fields"] = ["question", "chunks", "memories", "prior_answer", "preferences", "child_notes"]
     with audit.request_run(req, "writer", state["request_id"]):
-        reply = answer_graph._ask_writer(observed_model(answer_graph.OpenAIModel("DOCUMENT")), prompt, payload, [])
+        reply = answer_graph._ask_writer(_masked(req, "DOCUMENT", observe=True), prompt, payload, [])
     if reply is None:  # 협업 그래프가 작성 실패(write_failed)로 받아 "AI가 답을 쓰지 못했어요"를 카드에 적어요
         raise answer_graph.ModelError("작성 AI가 답하지 못했어요")
     draft = answer_graph._verify(reply, chunks, [], req["body"])
     # 근거 없이 쓴 솔직한 답은 검사 AI가 지어낸 말이 없다고 볼 때만 카드에 실어요(문의 답변 그래프와 같은 함수).
     with audit.request_run(req, "checker", state["request_id"]):
-        draft = answer_graph.honest(draft, observed_model(answer_graph.OpenAIModel("CHECKER")), mask_sensitive(req["body"]), chunks,
+        draft = answer_graph.honest(draft, _masked(req, "CHECKER", observe=True), mask_sensitive(req["body"]), chunks,
                                     state.get("attempt", 0) + 1, [], asked_on(req), request_who(req))
     if isinstance(chunks, Gathered):  # 카드에서 법령을 낱말로 다시 붙이지 않고 AI가 인용한 조문만 근거로 둬요
         draft.update(gathered=True, **({"law_unchecked": True} if chunks.law_unchecked else {}))
@@ -183,7 +194,7 @@ def _check_request(state):
     if req["type"] == "inquiry" and not graph_enabled():
         return {"passed": True, "issues": []}
     with audit.request_run(req, "checker", state["request_id"]):
-        issues = answer_graph._review(observed_model(answer_graph.OpenAIModel("CHECKER")), mask_sensitive(req["body"]), state["draft"],
+        issues = answer_graph._review(_masked(req, "CHECKER", observe=True), mask_sensitive(req["body"]), state["draft"],
                                       state["parallel"]["chunks"], state.get("attempt", 0) + 1, [], asked_on(req),
                                       request_who(req))
     if issues is None:  # 협업 그래프가 검사 실패(check_failed)로 받아 초안을 남기고 "검사하지 못했어요."를 붙여요

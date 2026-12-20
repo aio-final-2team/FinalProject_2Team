@@ -193,7 +193,8 @@ def dispatch(incident: Incident, ports: OwnerPorts, claim: Claim, *, lease_until
 
     def execute(group):
         role, batch = group
-        return list(run_worker(ports, incident, batch, inputs, (workers or {}).get(role)))
+        worker_inputs = dict(inputs, claims={item: claims[item] for item, _, _ in batch})
+        return list(run_worker(ports, incident, batch, worker_inputs, (workers or {}).get(role)))
 
     with (ThreadPoolExecutor(max_workers=4) if parallel else nullcontext()) as pool:
         run_groups = pool.map if parallel else map
@@ -231,16 +232,15 @@ def dispatch(incident: Incident, ports: OwnerPorts, claim: Claim, *, lease_until
                         start = max(start, latest)
                     groups[ROUTES[item.work_type]].append((item, masked[start:end], fields))
                 if bundles and claim in pending and conn is not None:
-                    from app.core.memory_rules import mask_child_names
                     from app.modules.documents.ports import other_child_names
 
                     names = other_child_names(conn, dict(org_id=org, child_id=incident.scope.child_id))
                     related = {}
                     for group in bundles:
-                        texts = {i: mask_child_names(masked[slice(*i.evidence_span)], names) for i in group if i in claims}
+                        texts = {i: masked[slice(*i.evidence_span)] for i in group if i in claims}
                         for item in texts:
                             related[item] = tuple(t for i, t in texts.items() if i != item)
-                    inputs = dict(inputs, related=related)
+                    inputs = dict(inputs, related=related, model_names=names)
             pending = defaultdict(dict)
             for batch in run_groups(keep_trace(execute), groups.items()):
                 for result in batch:

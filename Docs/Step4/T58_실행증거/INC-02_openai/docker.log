@@ -1,0 +1,46 @@
+[TEST] T58-INC-02 api 2026-12-16T07:27:10.964310721Z INFO:     [masked] - "POST /api/v1/requests HTTP/1.1" 202 Accepted
+[TEST] T58-INC-02 worker 2026-12-16T07:27:10.978831030Z [2026-12-16 07:27:10,977: INFO/MainProcess] Task yuchion.request_agent[df434b8b-5372-43c2-9fc2-63fe5e00f364] received
+[TEST] T58-INC-02 api 2026-12-16T07:27:11.052994974Z INFO:     [masked] - "GET /api/v1/requests/c400415b-0b9f-4abb-a495-a73bc96b84e4 HTTP/1.1" 200 OK
+[TEST] T58-INC-02 fixture 2026-12-16T07:27:11.289292723Z [TEST] POST /v1/chat/completions 5 writer ok
+[TEST] T58-INC-02 fixture 2026-12-16T07:27:11.289347996Z [TEST] HTTP 200 5 writer
+[TEST] T58-INC-02 worker 2026-12-16T07:27:11.290671558Z [2026-12-16 07:27:11,290: INFO/MainProcess] HTTP Request: POST http://fixture:8080/v1/chat/completions "HTTP/1.0 200 OK"
+[TEST] T58-INC-02 worker 2026-12-16T07:27:11.336169583Z [2026-12-16 07:27:11,335: INFO/MainProcess] HTTP Request: POST http://fixture:8080/v1/chat/completions "HTTP/1.0 200 OK"
+[TEST] T58-INC-02 fixture 2026-12-16T07:27:11.336612798Z [TEST] POST /v1/chat/completions 6 checker ok
+[TEST] T58-INC-02 fixture 2026-12-16T07:27:11.336652500Z [TEST] HTTP 200 6 checker
+[TEST] T58-INC-02 worker 2026-12-16T07:27:11.467123587Z [2026-12-16 07:27:11,466: INFO/MainProcess] Task yuchion.request_agent[df434b8b-5372-43c2-9fc2-63fe5e00f364] succeeded in 0.48511333484202623s: None
+[TEST] T58-INC-02 api 2026-12-16T07:27:12.117470217Z INFO:     [masked] - "GET /api/v1/requests/c400415b-0b9f-4abb-a495-a73bc96b84e4 HTTP/1.1" 200 OK
+[TEST] T58-INC-02 fixture 2026-12-16T07:27:12.911474382Z [TEST] mode timeout
+[TEST] T58-INC-02 api 2026-12-16T07:27:13.079857208Z INFO:     [masked] - "POST /api/v1/requests HTTP/1.1" 202 Accepted
+[TEST] T58-INC-02 worker 2026-12-16T07:27:13.107603532Z [2026-12-16 07:27:13,101: INFO/MainProcess] Task yuchion.request_agent[36c3c77d-6598-4a2d-9066-a0ea1fcab559] received
+[TEST] T58-INC-02 api 2026-12-16T07:27:13.192687652Z INFO:     [masked] - "GET /api/v1/requests/c78f8384-b47b-4df9-9320-045fc367f632 HTTP/1.1" 200 OK
+[TEST] T58-INC-02 fixture 2026-12-16T07:27:13.413648546Z [TEST] POST /v1/chat/completions 7 writer timeout
+[TEST] T58-INC-02 fixture 2026-12-16T07:27:43.442767379Z [TEST] client disconnected without response 7
+[TEST] T58-INC-02 api 2026-12-16T07:27:43.462636296Z INFO:     [masked] - "GET /api/v1/requests/c78f8384-b47b-4df9-9320-045fc367f632 HTTP/1.1" 200 OK
+[TEST] T58-INC-02 fixture 2026-12-16T07:27:44.483808569Z [TEST] POST /v1/chat/completions 8 writer timeout
+[TEST] T58-INC-02 api 2026-12-16T07:27:44.522656539Z INFO:     [masked] - "GET /api/v1/requests/c78f8384-b47b-4df9-9320-045fc367f632 HTTP/1.1" 200 OK
+[TEST] T58-INC-02 api 2026-12-16T07:27:45.575191408Z INFO:     [masked] - "GET /api/v1/requests/c78f8384-b47b-4df9-9320-045fc367f632 HTTP/1.1" 200 OK
+[TEST] T58-INC-02 api 2026-12-16T07:27:50.995754615Z INFO:     [masked] - "GET /api/v1/requests/c78f8384-b47b-4df9-9320-045fc367f632 HTTP/1.1" 200 OK
+[TEST] T58-INC-02 api 2026-12-16T07:27:51.247966225Z INFO:     [masked] - "GET /api/v1/requests/c78f8384-b47b-4df9-9320-045fc367f632 HTTP/1.1" 200 OK
+[TEST] T58-INC-02 fixture 2026-12-16T07:28:14.508653786Z [TEST] client disconnected without response 8
+[TEST] T58-INC-02 api 2026-12-16T07:28:15.814604476Z INFO:     [masked] - "GET /api/v1/requests/c78f8384-b47b-4df9-9320-045fc367f632 HTTP/1.1" 200 OK
+[TEST] T58-INC-02 fixture 2026-12-16T07:28:16.555368967Z [TEST] POST /v1/chat/completions 9 writer timeout
+[TEST] T58-INC-02 api 2026-12-16T07:28:16.855891798Z INFO:     [masked] - "GET /api/v1/requests/c78f8384-b47b-4df9-9320-045fc367f632 HTTP/1.1" 200 OK
+[TEST] T58-INC-02 fixture 2026-12-16T07:28:46.583491667Z [TEST] client disconnected without response 9
+[TEST] T58-INC-02 api 2026-12-16T07:28:46.685192702Z INFO:     [masked] - "GET /api/v1/requests/c78f8384-b47b-4df9-9320-045fc367f632 HTTP/1.1" 200 OK
+[TEST] T58-INC-02 worker 2026-12-16T07:28:46.694026079Z [2026-12-16 07:28:46,693: INFO/MainProcess] Task yuchion.request_agent[36c3c77d-6598-4a2d-9066-a0ea1fcab559] succeeded in 93.58080460783094s: None
+[TEST] T58-INC-02 api 2026-12-16T07:28:47.739577031Z INFO:     [masked] - "GET /api/v1/requests/c78f8384-b47b-4df9-9320-045fc367f632 HTTP/1.1" 200 OK
+[TEST] T58-INC-02 api 2026-12-16T07:28:47.797403732Z INFO:     [masked] - "GET /api/v1/requests/c78f8384-b47b-4df9-9320-045fc367f632 HTTP/1.1" 200 OK
+[TEST] T58-INC-02 api 2026-12-16T07:28:48.480304515Z INFO:     [masked] - "POST /api/v1/cards/a0f75c8c-50d5-4052-b620-5a39758ce11e/decisions HTTP/1.1" 409 Conflict
+[TEST] T58-INC-02 fixture 2026-12-16T07:28:49.181187650Z [TEST] mode ok
+[TEST] T58-INC-02 api 2026-12-16T07:28:49.245631852Z INFO:     [masked] - "POST /api/v1/requests HTTP/1.1" 202 Accepted
+[TEST] T58-INC-02 worker 2026-12-16T07:28:49.259617499Z [2026-12-16 07:28:49,259: INFO/MainProcess] Task yuchion.request_agent[55902a77-bb27-426b-abaf-37a2a94791e7] received
+[TEST] T58-INC-02 api 2026-12-16T07:28:49.292108318Z INFO:     [masked] - "GET /api/v1/requests/1f3f7dc9-10dc-4f6c-b38d-b467c1d242c9 HTTP/1.1" 200 OK
+[TEST] T58-INC-02 fixture 2026-12-16T07:28:49.440886380Z [TEST] POST /v1/chat/completions 10 writer ok
+[TEST] T58-INC-02 fixture 2026-12-16T07:28:49.440916255Z [TEST] HTTP 200 10 writer
+[TEST] T58-INC-02 worker 2026-12-16T07:28:49.444447757Z [2026-12-16 07:28:49,441: INFO/MainProcess] HTTP Request: POST http://fixture:8080/v1/chat/completions "HTTP/1.0 200 OK"
+[TEST] T58-INC-02 worker 2026-12-16T07:28:49.493322662Z [2026-12-16 07:28:49,492: INFO/MainProcess] HTTP Request: POST http://fixture:8080/v1/chat/completions "HTTP/1.0 200 OK"
+[TEST] T58-INC-02 fixture 2026-12-16T07:28:49.493446231Z [TEST] POST /v1/chat/completions 11 checker ok
+[TEST] T58-INC-02 fixture 2026-12-16T07:28:49.493462014Z [TEST] HTTP 200 11 checker
+[TEST] T58-INC-02 worker 2026-12-16T07:28:49.593310734Z [2026-12-16 07:28:49,592: INFO/MainProcess] Task yuchion.request_agent[55902a77-bb27-426b-abaf-37a2a94791e7] succeeded in 0.33237680699676275s: None
+[TEST] T58-INC-02 api 2026-12-16T07:29:11.529679935Z INFO:     [masked] - "GET /api/v1/cards/a0f75c8c-50d5-4052-b620-5a39758ce11e HTTP/1.1" 200 OK
+[TEST] T58-INC-02 api 2026-12-16T07:29:11.764469279Z INFO:     [masked] - "GET /api/v1/cards/f38c8de6-a803-492b-a9e9-84886b742152 HTTP/1.1" 200 OK

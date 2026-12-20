@@ -52,6 +52,19 @@ def homeroom_teacher(conn, req, *, lock=False):
     """), req)
 
 
+def assigned_teacher(conn, req, *, lock=False):
+    """마지막 원장 재배정의 활성 교사를 우선하고, 없으면 현재 담임을 고른다."""
+    teacher = conn.scalar(text("""
+        SELECT u.id FROM users u
+        WHERE u.org_id=:org_id AND u.role='teacher' AND u.is_active AND u.id::text=(
+            SELECT detail->>'to' FROM events
+            WHERE org_id=:org_id AND request_id=:id AND action='reassigned'
+            ORDER BY id DESC LIMIT 1)
+        FOR SHARE
+    """), req)
+    return teacher if teacher else homeroom_teacher(conn, req, lock=lock)
+
+
 def _enqueue(conn, req, message_id, trace_id, teacher_id):
     org = req["org_id"]
     parent = _user(org, req["requester_id"], "parent")
@@ -146,7 +159,8 @@ def add_message(conn, req, user, body):
         WHERE org_id=:org AND id=:id
     """), dict(org=user.org_id, id=req["id"], reset=is_a))
     if is_a:
-        teacher = homeroom_teacher(conn, req)
+        teacher = assigned_teacher(conn, req)
+        req["assignee_id"] = teacher
         assign(conn, user.org_id, req["id"], teacher)
         _enqueue(conn, req, msg["id"], active_trace_id.get(), teacher)
     return msg | {"sender_role": user.role}, is_a
