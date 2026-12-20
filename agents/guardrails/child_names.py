@@ -1,6 +1,8 @@
 """이름별 자리표는 모델 호출 안에서만 쓰고 반환값을 검사 전에 복원한다."""
 
 import json
+import re
+from collections import Counter
 
 from agents.guardrails.sensitive import is_reference_key
 from agents.llm import ModelError
@@ -25,9 +27,10 @@ class NameModel:
     def json(self, system, user):
         from app.core.memory_rules import mask_child_names
 
+        if not any(n and n not in self.protected for n in self.names):
+            return self.model.json(system, user)
         data = json.loads(user)
         original = system + json.dumps(data, ensure_ascii=False)
-        literals = {"⟪" + part.split("⟫", 1)[0] + "⟫" for part in original.split("⟪")[1:] if "⟫" in part}
         tokens, index = {}, 1
         for name in sorted({n for n in self.names if n and n not in self.protected}):
             while f"아이{index}" in original:  # 괄호가 지워진 자리표도 입력과 구별되게
@@ -38,17 +41,35 @@ class NameModel:
         def mask(value):
             return mask_child_names(value, tokens, replacement=lambda m: tokens[m[0]], protected=self.protected)
 
+        def markers(value):
+            return Counter({mark: value.count(mark) for mark in ("⟪", "⟫", "○○")}) + Counter(re.findall(r"아이\d+", value))
+
+        remaining = markers(original)
+        by_token = {token: name for name, token in tokens.items()}
+        # 긴 조사를 먼저 읽어 이랑을 이로 잘라 복원하지 않는다.
+        pattern = re.compile("(" + "|".join(re.escape(token) for token in by_token) + r")((?:으로|이랑|은|는|이|가|을|를|과|와|로|랑|아|야)?)")
+
+        def replacement(match):
+            name, particle = by_token[match[1]], match[2]
+            final = (ord(name[-1]) - 0xAC00) % 28 if "가" <= name[-1] <= "힣" else None
+            if particle and final is not None:
+                for consonant, vowel in (("은", "는"), ("이", "가"), ("을", "를"), ("과", "와"),
+                                         ("으로", "로"), ("이랑", "랑"), ("아", "야")):
+                    if particle in (consonant, vowel):
+                        particle = consonant if final and not (consonant == "으로" and final == 8) else vowel
+                        break
+            return name + particle
+
         def restore(value):
-            for name, token in tokens.items():
-                value = value.replace(token, name)
-            # 입력에 있던 표시만 허용하고 새로 남은 손상은 기존 모델 오류 인계로 보낸다.
-            unchecked = value
-            for literal in literals:
-                unchecked = unchecked.replace(literal, "")
-            bare = [token[1:-1] for token in tokens.values()]
-            if any(marker in unchecked for marker in ("⟪", "⟫", "○○", *bare)):
+            value = pattern.sub(replacement, value)
+            # 각 반환 글에서 입력에 있던 표시 개수만 허용한다. 본문·인용은 각각 같은 원문을 쓸 수 있다.
+            counts = markers(value)
+            if counts - remaining:
                 raise ModelError("이름 자리표를 복원하지 못했어요")
             return value
 
-        result = self.model.json(mask(system), json.dumps(_text(data, mask), ensure_ascii=False))
+        masked_system, masked_data = mask(system), _text(data, mask)
+        if masked_system == system and masked_data == data:
+            return self.model.json(system, user)
+        result = self.model.json(masked_system, json.dumps(masked_data, ensure_ascii=False))
         return _text(result, restore)
