@@ -474,7 +474,7 @@ def _measure(_, event, s, engine, factory, fail_tool):
             from app.core import consultation_notes
             from app.modules.daily_notes import runner
             from app.modules.daily_notes.note_toolbox import NoteToolbox
-            from app.modules.documents import ingest
+            from app.modules.documents import ingest, reply_service
             from app.modules.documents.tools import RequestToolbox
             from app.modules.photos import class_photos
             from app.modules.requests import agent_stub
@@ -484,7 +484,7 @@ def _measure(_, event, s, engine, factory, fail_tool):
                     return track(actor, name, args, lambda: call(box, name, args))
                 inject(cls, "call", tool)
             for module, attr, name in (
-                (agent_stub, "answer_for_request", "draft_answer"), (agent_stub, "propose_slots", "consult_slots"),
+                (reply_service, "legacy_answer", "draft_answer"), (agent_stub, "propose_slots", "consult_slots"),
                 (consultation_notes, "analyze", "summarize_consultation"), (runner, "run_daily_note_drafts", "draft_daily_notes"),
                 (class_photos, "day", "photo_results"), (ingest, "run_ingest", "run_ingest"),
             ):

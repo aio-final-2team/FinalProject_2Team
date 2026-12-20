@@ -137,6 +137,8 @@ def rewrites():
                                          handoff=int(r["end"] == "handoff"))
     for path in Path("Docs/Step3/T38_증빙/cases").glob("*.json"):
         r = load(path)
+        if "writer" not in r:  # 알림장 재작성 사건이 아닌 증빙(투약·귀가 완료, 구조 시험)은 세지 않는다
+            continue
         n = len(r["writer"]) - 1
         end = (r.get("graph") or r["note"])["end"]
         counts["CARE", n].update(total=1, corrected=int(n > 0 and end == "done"), handoff=int(end == "handoff"),

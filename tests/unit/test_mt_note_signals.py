@@ -21,7 +21,7 @@ def test_untrusted_checker_fields_are_not_codes():
     data = Batch(dict(input_id=str(uuid4()), note_date="2026-11-30", activities=PRIVATE), uuid4())
     issues = []
     data.issues = issues.extend
-    found, _ = daily_note.review(Model(), data, dict(child_id=str(uuid4())), [])
+    found, _ = daily_note.review(Model(), data, dict(child_id=str(uuid4()), display_name="[TEST] 아이"), [])
     assert found[0]["problem"] == PRIVATE
     assert issues == ["sensitive", "safety_unassessed"] and PRIVATE not in str(issues)
 
