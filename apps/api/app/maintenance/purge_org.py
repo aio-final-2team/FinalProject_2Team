@@ -1,12 +1,12 @@
 """서비스를 그만둔 원 하나를 정리해요. --apply 없이 실행하면 지울 줄 수와 파일 수만 보여 줘요."""
 
 from app.core.log_redact import redact_for_log
+from app.core.startup_errors import uuid_argument
 
 import argparse
 import json
 import logging
 from datetime import datetime, timezone
-from uuid import UUID
 
 from sqlalchemy import text
 
@@ -85,7 +85,7 @@ def purge(org_id, apply=False):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("org_id", type=UUID)
+    parser.add_argument("org_id", type=uuid_argument)
     parser.add_argument("--apply", action="store_true")
     args = parser.parse_args(argv)
     result = purge(args.org_id, args.apply)

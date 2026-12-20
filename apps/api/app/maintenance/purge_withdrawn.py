@@ -2,12 +2,12 @@
 
 from app.core.pii_fields import event_query, event_write
 from app.core.log_redact import redact_for_log
+from app.core.startup_errors import uuid_argument
 
 import argparse
 import json
 import logging
 from datetime import timedelta
-from uuid import UUID
 
 from sqlalchemy import text
 
@@ -170,7 +170,7 @@ def purge_due(child_id=None):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("child_id", nargs="?", type=UUID)
+    parser.add_argument("child_id", nargs="?", type=uuid_argument)
     parser.add_argument("--apply", action="store_true")
     args = parser.parse_args(argv)
     with transaction() as connection:

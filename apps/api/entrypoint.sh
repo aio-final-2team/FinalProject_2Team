@@ -26,8 +26,10 @@ if [[ "${DATA_BACKEND:-mock}" == "db" ]]; then
     fi
 fi
 
-unset DB_PROCESS_ROLE DB_MIGRATION_URL DB_MIGRATION_PASSWORD DB_BOOTSTRAP_URL
-unset DB_APP_PASSWORD DB_BUS_PASSWORD DB_BACKUP_PASSWORD DB_SUPPORT_PASSWORD DB_BACKUP_URL DB_SUPPORT_URL
+# 역할 분리에서는 공용 관리자 주소도 남기지 않는다. 로컬 단일 DB 설정은 유지한다.
+if [[ -n "${DB_APP_URL:-}" ]]; then unset DATABASE_URL; fi
 
 # 종료 신호를 uvicorn에 바로 전달해요. API 프로세스는 하나만 띄워요.
-exec "$@"
+exec env -u DB_PROCESS_ROLE -u DB_MIGRATION_URL -u DB_MIGRATION_PASSWORD -u DB_BOOTSTRAP_URL \
+    -u DB_APP_PASSWORD -u DB_BUS_PASSWORD -u DB_BACKUP_PASSWORD -u DB_SUPPORT_PASSWORD \
+    -u DB_BACKUP_URL -u DB_SUPPORT_URL "$@"

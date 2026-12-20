@@ -40,6 +40,15 @@ def revoke_column_privileges(c):
         c.exec_driver_sql(f"REVOKE ALL ({columns}) ON TABLE {table} FROM "
                           "PUBLIC,yuchion_app,yuchion_bus,yuchion_backup,yuchion_support")
 
+def reset_default_acls(c):
+    for owner, namespace, objects in c.execute(text(
+            "SELECT DISTINCT name,namespace,objects FROM pii_admin.default_acls")):
+        scope = "" if namespace == 0 else " IN SCHEMA public"
+        execute(f"ALTER DEFAULT PRIVILEGES FOR ROLE {{}}{scope} REVOKE ALL ON {objects} "
+                "FROM PUBLIC,yuchion_bus,yuchion_support" +
+                (",yuchion_app,yuchion_backup" if namespace else ""), owner)
+
+
 def upgrade():
     # 역할 변경도 키·비밀번호가 없는 배포를 조용히 건너뛰지 않는다.
     keyring()
@@ -67,6 +76,12 @@ def upgrade():
                             "NOREPLICATION NOBYPASSRLS PASSWORD {}").format(sql.Identifier(name), sql.Literal(password))
         # 비밀번호 SQL을 Alembic 로그에 남기지 않는다.
         c.connection.driver_connection.execute(statement)
+
+    for role in ("app", "bus", "migration", "support"):
+        name = "yuchion_" + role
+        execute("ALTER ROLE {} SET log_min_error_statement='panic'", name)
+        execute("ALTER ROLE {} SET log_statement='none'", name)
+        execute("ALTER ROLE {} SET log_error_verbosity='terse'", name)
 
     lock_tables(c)
     op.execute("CREATE SCHEMA pii_admin AUTHORIZATION yuchion_migration")
@@ -102,22 +117,31 @@ def upgrade():
         FROM pii_admin.owners o JOIN pg_attribute col ON col.attrelid=to_regclass(o.name)
         CROSS JOIN LATERAL aclexplode(col.attacl) a WHERE o.kind IN ('TABLE','VIEW')
     """))
-    c.execute(text("""CREATE TABLE pii_admin.default_acls AS
-        SELECT format('ALTER DEFAULT PRIVILEGES FOR ROLE %I IN SCHEMA public GRANT %s ON %s TO %s%s',
-            pg_get_userbyid(d.defaclrole),a.privilege_type,
-            CASE d.defaclobjtype WHEN 'r' THEN 'TABLES' ELSE 'SEQUENCES' END,
-            quote_ident(pg_get_userbyid(a.grantee)),
-            CASE WHEN a.is_grantable THEN ' WITH GRANT OPTION' ELSE '' END) AS statement
-        FROM pg_default_acl d CROSS JOIN LATERAL aclexplode(d.defaclacl) a
-        WHERE d.defaclnamespace='public'::regnamespace AND d.defaclobjtype IN ('r','S')
-          AND pg_get_userbyid(d.defaclrole) IN (current_user,'yuchion_migration')
-          AND pg_get_userbyid(a.grantee) IN ('yuchion_app','yuchion_backup')
-    """))
     c.execute(text("""INSERT INTO pii_admin.owners
         SELECT 'FUNCTION',p.oid::regprocedure::text,pg_get_userbyid(proowner)
         FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='public'
           AND NOT EXISTS(SELECT 1 FROM pg_depend WHERE classid='pg_proc'::regclass AND objid=p.oid AND deptype='e')
     """))
+    # 생성자별 전역·public 기본 ACL을 함께 보존한다. 전역 GRANT는 스키마 REVOKE만으로 없어지지 않는다.
+    c.execute(text("""CREATE TABLE pii_admin.default_acls AS
+        WITH creators AS (
+            SELECT owner_name AS name FROM pii_admin.owners
+            UNION SELECT current_user UNION SELECT 'yuchion_migration'
+        ), scopes AS (SELECT 0::oid AS oid UNION SELECT 'public'::regnamespace::oid),
+        kinds(kind,objects) AS (VALUES ('r','TABLES'),('S','SEQUENCES'),('f','FUNCTIONS'))
+        SELECT creators.name,scopes.oid AS namespace,kinds.objects,
+            CASE WHEN a.grantee IS NOT NULL THEN format('ALTER DEFAULT PRIVILEGES FOR ROLE %I%s GRANT %s ON %s TO %s%s',creators.name,
+                CASE WHEN scopes.oid=0 THEN '' ELSE ' IN SCHEMA public' END,a.privilege_type,kinds.objects,
+                CASE a.grantee WHEN 0 THEN 'PUBLIC' ELSE quote_ident(pg_get_userbyid(a.grantee)) END,
+                CASE WHEN a.is_grantable THEN ' WITH GRANT OPTION' ELSE '' END) END AS statement
+        FROM creators CROSS JOIN scopes CROSS JOIN kinds
+        LEFT JOIN pg_default_acl d ON d.defaclrole=creators.name::regrole
+            AND d.defaclnamespace=scopes.oid AND d.defaclobjtype=kinds.kind::"char"
+        LEFT JOIN LATERAL aclexplode(NULLIF(COALESCE(d.defaclacl,
+            CASE WHEN scopes.oid=0 THEN acldefault((CASE kinds.kind WHEN 'S' THEN 's' ELSE kinds.kind END)::"char",creators.name::regrole)
+                 ELSE NULL END),'{}'::aclitem[])) a ON true
+    """))
+    reset_default_acls(c)
     for kind, name, _ in c.execute(text("SELECT * FROM pii_admin.owners ORDER BY kind='SEQUENCE',kind,name")):
         # 이름·종류는 PostgreSQL 카탈로그가 만든 식별자/함수 서명이다.
         c.exec_driver_sql(f"ALTER {kind} {name} OWNER TO yuchion_migration")
@@ -216,10 +240,10 @@ def downgrade():
         raise RuntimeError("0060 되돌리기는 기존 DB 관리자 자격이 필요해요.")
     lock_tables(c)
     op.execute("DROP SCHEMA support CASCADE")
-    for owner in {"yuchion_migration", c.scalar(text("SELECT current_user"))}:
-        for objects in ("TABLES", "SEQUENCES"):
-            execute(f"ALTER DEFAULT PRIVILEGES FOR ROLE {{}} IN SCHEMA public REVOKE ALL ON {objects} "
-                    "FROM yuchion_app,yuchion_backup", owner)
+    reset_default_acls(c)
+    for role in ("app", "bus", "migration", "support"):
+        for setting in ("log_min_error_statement", "log_statement", "log_error_verbosity"):
+            execute(f"ALTER ROLE {{}} RESET {setting}", "yuchion_" + role)
     op.execute("REVOKE ALL ON ALL TABLES IN SCHEMA public FROM yuchion_app,yuchion_bus,yuchion_backup,yuchion_support")
     op.execute("REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM yuchion_app,yuchion_bus,yuchion_backup,yuchion_support")
     revoke_column_privileges(c)
@@ -228,7 +252,7 @@ def downgrade():
     op.execute("REVOKE ALL ON SCHEMA public FROM yuchion_app,yuchion_bus,yuchion_backup,yuchion_support")
     for statement in c.scalars(text("SELECT statement FROM pii_admin.acls")):
         c.exec_driver_sql(statement)
-    for statement in c.scalars(text("SELECT statement FROM pii_admin.default_acls")):
+    for statement in c.scalars(text("SELECT statement FROM pii_admin.default_acls WHERE statement IS NOT NULL")):
         c.exec_driver_sql(statement)
     op.execute("DROP SCHEMA pii_admin CASCADE")
     # 로그인 역할은 클러스터 공용이라 다른 DB를 손대지 않고 현재 DB 권한만 회수한다.

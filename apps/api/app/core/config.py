@@ -55,11 +55,18 @@ class Settings:
     pii_index_key: str = field(default="", repr=False)
 
 
-def _retention_days(name, default):
+_retention_days(name, default):
     days = int(os.getenv(name, default))
     if days <= 0:
         raise ValueError(f"{name}: 0보다 큰 정수 필요")
     return days
+
+
+def _setting_value(name, convert, default):
+    try:
+        return convert(os.getenv(name, default))
+    except (ValueError, OverflowError):
+        raise ValueError(f"{name}: 설정 형식이 달라요.") from None
 
 
 def load_settings() -> Settings:
@@ -125,25 +132,25 @@ def load_settings() -> Settings:
     hours = os.getenv("WORK_HOURS", "09:00-18:00").strip()
     if not re.fullmatch(r"\d{2}:\d{2}-\d{2}:\d{2}", hours):
         raise StartupConfigurationError("WORK_HOURS: HH:MM-HH:MM 필요")
-    work_hours = tuple(time.fromisoformat(t) for t in hours.split("-"))
+    work_hours = _setting_value("WORK_HOURS", lambda value: tuple(time.fromisoformat(t) for t in value.strip().split("-")), "09:00-18:00")
     if work_hours[0] >= work_hours[1]:
         raise StartupConfigurationError("WORK_HOURS: 시작 < 끝 필요")
     categories = tuple(c.strip() for c in os.getenv("IMMEDIATE_RISK_CATEGORIES", "child_safety").split(","))
     if any(c not in ("child_safety", "staff_attack", "legal_external", "privacy_leak") for c in categories):
         raise StartupConfigurationError("IMMEDIATE_RISK_CATEGORIES: 긴급 위험 종류 필요")
-    writer_timeout = float(os.getenv("DAILY_NOTE_WRITER_TIMEOUT", "300"))
+    writer_timeout = _setting_value("DAILY_NOTE_WRITER_TIMEOUT", float, "300")
     if not isfinite(writer_timeout) or writer_timeout <= 0:
         raise StartupConfigurationError("DAILY_NOTE_WRITER_TIMEOUT: 0보다 큰 초 필요")
-    refresh_days = int(os.getenv("JWT_REFRESH_TTL_DAYS", "30"))
+    refresh_days = _setting_value("JWT_REFRESH_TTL_DAYS", int, "30")
     if refresh_days <= 0:
         raise StartupConfigurationError("JWT_REFRESH_TTL_DAYS: 0보다 큰 정수 필요")
     return Settings(
         jwt_secret=jwt_secret,
-        jwt_access_ttl_hours=int(os.getenv("JWT_ACCESS_TTL_HOURS", "12")),
+        jwt_access_ttl_hours=_setting_value("JWT_ACCESS_TTL_HOURS", int, "12"),
         jwt_refresh_ttl_days=refresh_days,
         cors_origins=tuple(o.strip() for o in origins.split(",") if o.strip()),
-        holidays=tuple(date.fromisoformat(d.strip()) for d in os.getenv("HOLIDAYS", "").split(",") if d.strip()),
-        mock_stream_delay_ms=max(0, int(os.getenv("MOCK_STREAM_DELAY_MS", "300"))),
+        holidays=_setting_value("HOLIDAYS", lambda value: tuple(date.fromisoformat(d.strip()) for d in value.split(",") if d.strip()), ""),
+        mock_stream_delay_ms=max(0, _setting_value("MOCK_STREAM_DELAY_MS", int, "300")),
         work_hours=work_hours, immediate_risk_categories=categories,
         media_dir=os.getenv("MEDIA_DIR", "var/media"),
         data_backend=backend,

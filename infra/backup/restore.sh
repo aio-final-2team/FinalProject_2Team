@@ -75,11 +75,20 @@ stop_services() {
     if (( ${#running[@]} )); then "${compose[@]}" stop "${running[@]}"; fi
 }
 
+restore_db_sh() {
+    local status=0
+    db_sh "$@" 2>/dev/null || status=$?
+    if (( status )); then
+        echo "DB 복원에 실패했어요. DB 접속과 백업을 확인해 주세요." >&2
+    fi
+    return "$status"
+}
+
 restore_data() {
-    db_sh 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d postgres -c "DROP DATABASE IF EXISTS \"$POSTGRES_DB\" WITH (FORCE)" \
+    restore_db_sh 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d postgres -c "DROP DATABASE IF EXISTS \"$POSTGRES_DB\" WITH (FORCE)" \
         -c "CREATE DATABASE \"$POSTGRES_DB\" OWNER \"$POSTGRES_USER\""'
     backup_crypt decrypt < "$backup/db.sql.gz.gpg" | gunzip \
-        | db_sh 'psql -q -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' >/dev/null
+        | restore_db_sh 'psql -q -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' >/dev/null
     backup_crypt decrypt < "$backup/media.tar.gz.gpg" \
         | docker run --rm -i -v "$media_volume:/media" --entrypoint sh "$tool_image" \
             -c 'find /media -mindepth 1 -delete && tar -C /media -xzf -'

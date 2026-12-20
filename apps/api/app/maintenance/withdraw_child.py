@@ -9,11 +9,11 @@
 
 from app.core.pii_fields import event_write, pii_json
 from app.core.log_redact import redact_for_log
+from app.core.startup_errors import uuid_argument
 
 import argparse
 import json
 import logging
-from uuid import UUID
 
 from sqlalchemy import text
 
@@ -158,7 +158,7 @@ def withdraw(child_id, apply=False):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description="아이 퇴소 관리 작업. 기본은 할 일만 출력해요.")
-    parser.add_argument("child_id", type=UUID)
+    parser.add_argument("child_id", type=uuid_argument)
     parser.add_argument("--apply", action="store_true", help="출력한 일을 실제로 해요")
     args = parser.parse_args(argv)
     todo = withdraw(args.child_id, args.apply)
