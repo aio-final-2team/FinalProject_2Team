@@ -274,7 +274,7 @@ def test_document_limits(monkeypatch):
                 _,peak=tracemalloc.get_traced_memory();tracemalloc.stop()
                 cases.append(dict(suffix=suffix,nominal_mib=ratio,upload_bytes=len(data),cap_mib=cap,
                     status=status,extracted_chars=size,peak_python_bytes=peak))
-    save('문의·민원-11',cases,{str(cap):dict(cases=10,rejected=sum(r['status']!='accepted' for r in cases if r['cap_mib']==cap),
+    save('문의·민원-19',cases,{str(cap):dict(cases=10,rejected=sum(r['status']!='accepted' for r in cases if r['cap_mib']==cap),
         max_peak_python_bytes=max(r['peak_python_bytes'] for r in cases if r['cap_mib']==cap)) for cap in (2,5)},
         limits='Python 추적 메모리이며 실제 원 자료의 분포·프로세스 전체 메모리·DB 적재를 측정하지 않아요. 영문 가상 파일과 저장 경계 대역을 사용했어요.')
 

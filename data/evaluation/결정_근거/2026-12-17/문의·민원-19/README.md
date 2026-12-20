@@ -30,7 +30,7 @@ A `ad2958df`의 Python 3.12 시험 환경에서 공용 시험 서버 래퍼와 �
 
 ```bash
 set -o pipefail
-bash data/evaluation/결정_근거/2026-12-17/문의·민원-11/run.sh "${SHARED_TESTDB_WRAPPER:?}" "$PWD"
+bash data/evaluation/결정_근거/2026-12-17/문의·민원-19/run.sh "${SHARED_TESTDB_WRAPPER:?}" "$PWD"
 ```
 
 </details>
