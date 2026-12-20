@@ -30,7 +30,7 @@ def snapshot():
 
 def measure(root, samples, warmup, *, cost_source=None):
     os.chdir(root)
-    sys.path[:0] = [str(root), str(root / "apps/api")]
+    sys.path[:0] = [str(root), str(root / "apps/api"), str(Path(__file__).resolve().parents[1])]
     from sqlalchemy.engine import make_url
     url = make_url(os.environ["TEST_DATABASE_URL"])
     if url.host not in ("127.0.0.1", "localhost") or url.port in (None, 5432) or not url.database.startswith("t_"):
@@ -40,12 +40,13 @@ def measure(root, samples, warmup, *, cost_source=None):
     from alembic import command
     from alembic.config import Config
     from fastapi.testclient import TestClient
-    from sqlalchemy import event, text
+    from sqlalchemy import event
     from app.core import db, users
     from app.core.auth import issue_token
     from app.mock import seed
     from db.seeds.demo import seed_demo
     from db.seeds.history import seed_notes
+    from db.seeds.performance import seed_inquiry_cards
     from datetime import date
     config = Config(str(root / "apps/api/alembic.ini"))
     command.upgrade(config, "head")
@@ -53,11 +54,7 @@ def measure(root, samples, warmup, *, cost_source=None):
         with db.transaction() as connection:
             seed_demo(connection, write_media=False, signup_data=False)
             seed_notes(connection, [date(2026, 12, 15)])
-            connection.execute(text("""INSERT INTO cards(id,org_id,request_id,kind,status,assignee_id,draft,due_at,created_at,updated_at)
-                SELECT md5('pii-perf:'||id::text)::uuid,org_id,id,'reply_draft','pending',:teacher,
-                  '{"body":"[TEST] 성능 시험 초안"}'::jsonb,'2026-12-18T09:00:00+09:00',
-                  '2026-12-15T09:00:00+09:00','2026-12-15T09:00:00+09:00'
-                FROM requests WHERE type='inquiry'"""), {"teacher": seed.TEACHER})
+            seed_inquiry_cards(connection, seed.TEACHER)
         teacher = users.get_user(seed.TEACHER)
         headers = {"Authorization": "Bearer " + issue_token(teacher)}
         from app.main import app
