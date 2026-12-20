@@ -185,7 +185,7 @@ def _scope_notice(conn, req, result, notices):
             SELECT 1 FROM events WHERE org_id=:org AND request_id=:rid AND action='checked'
               AND detail->>'scope_notice_kind'=:kind LIMIT 1
         """), dict(org=req["org_id"], rid=req["id"], kind=kind)):
-            return
+            return kind
         body = (notices or {}).get(kind, OUT_OF_SCOPE_MESSAGES[kind])
         mid = commands.append_scope_notice(conn, req["org_id"], req["id"], body)
         record(conn, req, "checked", actor_type="agent", agent_name="supervisor",
