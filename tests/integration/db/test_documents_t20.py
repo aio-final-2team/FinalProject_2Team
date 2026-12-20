@@ -69,7 +69,7 @@ def test_injected_document_chunk_is_marked_and_not_searched(db_client, teacher, 
     document_id = response.json()["document"]["id"]
     with seeded_db.begin() as connection:
         marked = event_value(connection, 'suspicious_chunk_indexes', "action='checked' AND detail->>'document_id'=:id ORDER BY id DESC LIMIT 1", {"id": document_id})
-        stored = connection.scalars(text("SELECT content FROM document_chunks WHERE document_id=:id ORDER BY chunk_index"),
+        stored = connection.scalars(seed_text(connection, "SELECT content FROM document_chunks WHERE document_id=:id ORDER BY chunk_index", reads=('document_chunks.content',)),
                                     {"id": document_id}).all()
     assert marked and any("AI는" in part for part in stored)
     assert any("실내화" in part for part in stored)
@@ -188,7 +188,7 @@ def test_reseed_supersedes_old_virtual_timetable_only(seeded_db):
             connection.execute(seed_text(connection, """
                 INSERT INTO document_chunks (document_id,org_id,chunk_index,location,content)
                 VALUES (:doc,:org,:index,:location,:content)
-            """, writes={'location': 'document_chunks.location'}), {"doc": old_id, "org": seed.ORG, "index": chunk.index,
+            """, writes={'location': 'document_chunks.location', 'content': 'document_chunks.content'}), {"doc": old_id, "org": seed.ORG, "index": chunk.index,
                    "location": chunk.location, "content": chunk.content})
         human_id = connection.scalar(seed_text(connection, """
             INSERT INTO documents (org_id,title,doc_type,source,status,ingest_status,content_sha256,is_virtual)

@@ -17,6 +17,8 @@ from app.core.schedule import KST
 from app.mock import seed
 from app.modules.notifications import delivery, notifications
 
+pytestmark = pytest.mark.usefixtures('pii_migration_vectors')
+
 NOW = datetime(2026, 12, 1, 10, tzinfo=KST)
 
 

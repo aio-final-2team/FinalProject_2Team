@@ -14,6 +14,8 @@ from app.modules.feed.feed import record
 from db.seeds.demo import seed_demo
 from tests.integration.db.test_migrations import schema_dump
 
+pytestmark = pytest.mark.usefixtures('pii_migration_vectors')
+
 
 def test_0016_round_trip_constraints_seed_idempotency_and_event_retention(seeded_db, alembic_config):
     command.downgrade(alembic_config, "0015")

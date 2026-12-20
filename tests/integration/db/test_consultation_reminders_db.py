@@ -17,6 +17,8 @@ from app.modules.consultations import reminders
 from app.modules.notifications import delivery
 from tests.integration.api.test_consultation_reminders import NOW, booking, user
 
+pytestmark = pytest.mark.usefixtures('pii_migration_vectors')
+
 
 @pytest.fixture
 def ctx(seeded_db):

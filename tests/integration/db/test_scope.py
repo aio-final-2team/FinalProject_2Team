@@ -290,10 +290,10 @@ def boundary_records(seeded_db, records):
                 INSERT INTO documents (id, org_id, title, doc_type, source, content_sha256)
                 VALUES (:id, :org, :_pii_title, 'notice', 'virtual', :sha)
             """, writes={'_pii_title': 'documents.title'}, defaults={'_pii_title': '[TEST] 경계 자료'}), {"id": document_id, "org": org, "sha": str(document_id)})
-            values[prefix + "chunk"] = connection.scalar(text("""
+            values[prefix + "chunk"] = connection.scalar(seed_text(connection, """
                 INSERT INTO document_chunks (document_id, org_id, chunk_index, content)
-                VALUES (:id, :org, 0, '[TEST] 근거') RETURNING id
-            """), {"id": document_id, "org": org})
+                VALUES (:id, :org, 0, :_pii_content) RETURNING id
+            """, writes={'_pii_content': 'document_chunks.content'}, defaults={'_pii_content': '[TEST] 근거'}), {"id": document_id, "org": org})
     return {**values, "local_org": seed.ORG, "local_class": seed.CLASS_STAR,
             "local_parent": seed.PARENT, "local_teacher": seed.TEACHER,
             "local_other_teacher": seed.TEACHER_OTHER, "local_room": seed.ROOM}

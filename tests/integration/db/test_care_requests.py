@@ -18,6 +18,8 @@ from app.main import app
 from app.mock import seed
 from app.modules.requests import events
 
+pytestmark = pytest.mark.usefixtures('pii_migration_vectors')
+
 
 BASE = "/api/v1"
 

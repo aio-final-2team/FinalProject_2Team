@@ -1,5 +1,7 @@
 """문의·상담에도 위험 등급이 저장되고, 위험한 문의는 자료 AI를 부르지 않고 사람에게 넘어가요."""
 
+import pytest
+
 from uuid import uuid4
 
 from alembic import command
@@ -10,6 +12,8 @@ from sqlalchemy import text
 from app.core.db import transaction
 from app.mock import seed
 from tests.integration.db.test_answer_t33 import Writer, create_card, setup_graph
+
+pytestmark = pytest.mark.usefixtures('pii_migration_vectors')
 
 
 def test_risky_inquiry_skips_answer_model_and_saves_risk(db_client, seeded_db, monkeypatch):

@@ -49,7 +49,7 @@ def add_doc(mode, content, target=None, org=seed.ORG, end=None, status="active")
                 effective_to,status,ingest_status,source) VALUES (:id,:org,:_pii_title,'notice','staff',:hash,
                 :start,:end,:status,'succeeded','virtual')""", writes={'_pii_title': 'documents.title'}, defaults={'_pii_title': '[TEST] 안내'}),
                 {"id": doc_id, "org": org, "hash": str(doc_id), "start": start, "end": end, "status": status})
-            c.execute(seed_text(c, "INSERT INTO document_chunks(org_id,document_id,chunk_index,location,content) VALUES (:org,:id,0,:_pii_location,:body)", writes={'_pii_location': 'document_chunks.location'}, defaults={'_pii_location': '[TEST] 준비'}),
+            c.execute(seed_text(c, "INSERT INTO document_chunks(org_id,document_id,chunk_index,location,content) VALUES (:org,:id,0,:_pii_location,:body)", writes={'_pii_location': 'document_chunks.location', 'body': 'document_chunks.content'}, defaults={'_pii_location': '[TEST] 준비'}),
                       {"org": org, "id": doc_id, "body": content})
             if target:
                 c.execute(text("INSERT INTO document_classrooms(org_id,document_id,classroom_id) VALUES (:org,:id,:class)"),

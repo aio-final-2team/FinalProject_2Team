@@ -27,7 +27,7 @@ def test_document_upload_formats_store_text_and_dedupe(db_client, teacher, seede
         assert response.status_code == 202 and doc["ingest_status"] == "succeeded" and doc["error"] is None
         detail = db_client.get(f"{BASE}/documents/{doc['id']}", headers=teacher).json()["document"]
         with seeded_db.connect() as connection:
-            stored = connection.scalars(text("SELECT content FROM document_chunks WHERE document_id=:id ORDER BY chunk_index"),
+            stored = connection.scalars(seed_text(connection, "SELECT content FROM document_chunks WHERE document_id=:id ORDER BY chunk_index", reads=('document_chunks.content',)),
                                         {"id": doc["id"]}).all()
         assert stored == [c["content"] for c in detail["chunks"]]
         assert "[TEST] picnic supplies" in stored[0] and "not body text" not in stored[0]

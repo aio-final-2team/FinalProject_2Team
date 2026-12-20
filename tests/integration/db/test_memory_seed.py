@@ -142,7 +142,7 @@ def test_fixture_privacy_counts_and_saved_answer_facts(memory_seed):
             JOIN card_evidence e ON e.card_id=a.source_card_id
             JOIN document_chunks c ON c.id=e.chunk_id AND c.document_id=s.document_id
             JOIN approvals ap ON ap.card_id=a.source_card_id
-        """, reads=('card_evidence.quote', 'approvals.edited_content'))).mappings().all()
+        """, reads=('card_evidence.quote', 'approvals.edited_content', 'document_chunks.content', 'saved_answers.question', 'saved_answers.answer'))).mappings().all()
         assert len(rows) == 30
         for row in rows:
             assert row["quote"] in row["content"]

@@ -204,7 +204,7 @@ def test_event_inquiry_cites_forecast(db_client, seeded_db, monkeypatch):
             "SELECT id,title,doc_type,source,effective_to FROM documents", reads=('documents.title',))).mappings()
             if row["title"] == f"기상청 단기예보 {tomorrow}")
         assert (doc["doc_type"], doc["source"], doc["effective_to"]) == ("public_data", "public_api", tomorrow)
-        assert connection.scalar(text("SELECT content FROM document_chunks WHERE document_id=:id"), {"id": doc["id"]}) == line
+        assert connection.scalar(seed_text(connection, "SELECT content FROM document_chunks WHERE document_id=:id", reads=('document_chunks.content',)), {"id": doc["id"]}) == line
 
 
 
@@ -290,8 +290,8 @@ def attach_law_document(seeded_db, card, title, source):
         """, writes={"title": 'documents.title'}), {"org": seed.ORG, "title": title, "source": source, "sha": uuid4().hex})
         chunk = connection.scalar(seed_text(connection, """
             INSERT INTO document_chunks (document_id,org_id,chunk_index,location,content)
-            VALUES (:doc,:org,0,:_pii_location,'요약') RETURNING id
-        """, writes={'_pii_location': 'document_chunks.location'}, defaults={'_pii_location': '1쪽'}), {"doc": doc, "org": seed.ORG})
+            VALUES (:doc,:org,0,:_pii_location,:_pii_content) RETURNING id
+        """, writes={'_pii_location': 'document_chunks.location', '_pii_content': 'document_chunks.content'}, defaults={'_pii_location': '1쪽', '_pii_content': '요약'}), {"doc": doc, "org": seed.ORG})
         connection.execute(seed_text(connection, """
             INSERT INTO card_evidence (card_id,org_id,chunk_id,quote,rank,score)
             VALUES (:card,:org,:chunk,:_pii_quote,9,1)

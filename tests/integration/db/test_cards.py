@@ -20,6 +20,8 @@ from app.core.auth import issue_token
 from app.core.schedule import KST
 from app.mock import seed
 
+pytestmark = pytest.mark.usefixtures('pii_migration_vectors')
+
 BASE = "/api/v1"
 
 

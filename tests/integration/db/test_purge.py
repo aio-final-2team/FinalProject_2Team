@@ -18,6 +18,8 @@ from app.core import media
 from app.maintenance import after_restore, purge_org, purge_withdrawn, withdraw_child
 from app.mock import seed
 
+pytestmark = pytest.mark.usefixtures('pii_migration_vectors')
+
 
 def test_purge_foreign_keys(seeded_db):
     expected = {
@@ -71,7 +73,7 @@ def records(c, files):
                          {**k, "account_name": encrypt("[TEST] 가입", field="accounts.display_name"),
                           "child_name": encrypt("[TEST] 아이", field="children.display_name"),
                           "empty": "", "body": "[TEST] 상담", "reply_text": "[TEST] 답장",
-                          "message": "[TEST] 대화", "label": "[TEST]", "record": "[TEST] 관찰"})
+                          "message": "[TEST] 대화", "label": "[TEST]", "record": "[TEST] 관찰", "question": "[TEST]", "answer": "[TEST] 승인"})
 
     k["input"] = c.execute(seed_text(c, """INSERT INTO daily_note_inputs(org_id,classroom_id,note_date,author_id,child_memos,activity_items,activities,supplies)
         VALUES (:org,:classroom,current_date,:teacher,CAST(:memos AS jsonb),CAST(:items AS jsonb),:activities,:supplies) RETURNING id""",
@@ -113,8 +115,8 @@ def records(c, files):
             VALUES (:org,:teacher,'care_note',:empty,:child,NULL),(:org,:teacher,'tone',:empty,NULL,:card)""",
             empty='memories.content')
         k["answer"] = sql("""INSERT INTO saved_answers(org_id,question,question_embedding,embedding_model,
-            answer,source_card_id,approved_by) VALUES (:org,'[TEST]',array_fill(1.0,ARRAY[1024])::vector,
-            '[TEST]','[TEST] 승인',:card,:teacher) RETURNING id""").scalar()
+            answer,source_card_id,approved_by) VALUES (:org,:question,array_fill(1.0,ARRAY[1024])::vector,
+            '[TEST]',:answer,:card,:teacher) RETURNING id""", question='saved_answers.question', answer='saved_answers.answer').scalar()
         sql("""INSERT INTO notifications(org_id,recipient_id,request_id,card_id,subject_type,subject_id,kind,title,dedupe_key)
             VALUES (:org,:teacher,:req,NULL,NULL,NULL,'new_card',:label,gen_random_uuid()),
                    (:org,:teacher,NULL,:card,NULL,NULL,'new_card',:label,gen_random_uuid()),
@@ -252,7 +254,7 @@ def test_purge_one_of_two_children(files, seeded_db, capsys, alembic_config):
                          keep).one() == (keep["req"], keep["card"], keep["note"])
         assert c.execute(seed_event_query(c, """SELECT jsonb_build_object('detail',detail,'secure_detail',secure_detail) AS detail FROM events WHERE action='child_records_purged'""")).one() == (
             {"child_id": str(old["child"]), "deleted": plan, "due": plan, "remaining": dict.fromkeys(plan, 0)},)
-        assert c.execute(text("SELECT answer,source_card_id FROM saved_answers WHERE id=:answer"),
+        assert c.execute(seed_text(c, "SELECT answer,source_card_id FROM saved_answers WHERE id=:answer", reads=('saved_answers.answer',)),
                          old).one() == ("[TEST] 승인", None)
         assert c.scalar(text("SELECT source_card_id FROM saved_answers WHERE id=:answer"), keep) == keep["card"]
         assert c.execute(text("SELECT previous_request_id FROM requests WHERE id=:req"), keep).one() == (None,)
@@ -279,7 +281,7 @@ def test_purge_one_of_two_children(files, seeded_db, capsys, alembic_config):
     # 삭제 뒤 판을 되돌려도 출처가 사라진 승인 답은 남아요.
     command.downgrade(alembic_config, "0034")
     with seeded_db.connect() as c:
-        assert c.execute(text("SELECT answer,source_card_id FROM saved_answers WHERE id=:answer"),
+        assert c.execute(seed_text(c, "SELECT answer,source_card_id FROM saved_answers WHERE id=:answer", reads=('saved_answers.answer',)),
                          old).one() == ("[TEST] 승인", None)
     command.upgrade(alembic_config, "head")
 

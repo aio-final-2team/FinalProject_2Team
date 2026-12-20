@@ -12,6 +12,8 @@ from app.mock import seed
 from db.seeds.demo import seed_demo
 from tests.integration.db.test_migrations import HEAD_CATALOG, HEAD_REVISION, catalog, schema_dump
 
+pytestmark = pytest.mark.usefixtures('pii_migration_vectors')
+
 
 def test_feed_revision_backfill_constraints_and_previous_revision_roundtrip(db_engine, alembic_config):
     command.downgrade(alembic_config, "base")

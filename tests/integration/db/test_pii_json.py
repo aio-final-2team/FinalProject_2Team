@@ -16,6 +16,8 @@ from app.core.pii_checkpoints import PiiPostgresSaver
 from app.core.pii_fields import FIELDS, decode_value, patch_json, pii_json, pii_text
 from app.mock import seed
 
+pytestmark = pytest.mark.usefixtures('pii_migration_vectors')
+
 ROOT = Path(__file__).resolve().parents[3]
 MARKER = '[TEST] 개인정보-새로운-메모'
 
@@ -232,7 +234,7 @@ def test_corrupt_json_downgrade_rolls_back_previous_columns(seeded_db, alembic_c
         with pytest.raises(ValueError,match='암호화되지'):
             command.downgrade(alembic_config,'0053')
         with seeded_db.connect() as conn:
-            assert conn.scalar(text('SELECT version_num FROM alembic_version')) == '0054'
+            assert conn.scalar(text('SELECT version_num FROM alembic_version')) == '0056'
             assert conn.scalar(text('SELECT care_detail FROM requests LIMIT 1')) == before
     finally:
         with seeded_db.begin() as conn:

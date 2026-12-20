@@ -1,5 +1,7 @@
 """[TEST] 모델은 가짜로 두고 커밋 뒤 추출·작성 입력·시드를 확인해요."""
 
+import pytest
+
 from db.seeds.pii import seed_text
 
 import json
@@ -16,6 +18,8 @@ from app.modules.daily_notes.runner import _payload
 from tests.integration.db.test_answer_t33 import create_card
 from tests.integration.db.test_memory_learning import approve
 from tests.integration.api.test_memory_parent import CARE, PREF
+
+pytestmark = pytest.mark.usefixtures('pii_migration_vectors')
 
 
 def test_memory_parent_after_commit_and_input_isolation(db_client, monkeypatch):

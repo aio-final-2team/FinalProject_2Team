@@ -29,6 +29,8 @@ from app.modules.orchestration.interfaces import Incident, Scope, WorkItem
 from app.modules.photos import ports, review
 from tests.integration.api.helpers import err
 
+pytestmark = pytest.mark.usefixtures('pii_migration_vectors')
+
 BASE = "/api/v1"
 ROOT = f"{BASE}/classrooms/{seed.CLASS_STAR}/class-photos"
 DAY = "2026-11-30"

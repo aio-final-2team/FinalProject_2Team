@@ -20,6 +20,8 @@ from db.seeds.consultations import seed_consultations
 from db.seeds.demo import seed_demo
 from tests.integration.db.test_migrations import CATALOG_0037, CATALOG_0038, HEAD_CATALOG, catalog, schema_dump
 
+pytestmark = pytest.mark.usefixtures('pii_migration_vectors')
+
 WORK = {"agent_dispatch", "agent_holds"}
 REVIEWS = {"agent_reviews", "event_checks"}
 

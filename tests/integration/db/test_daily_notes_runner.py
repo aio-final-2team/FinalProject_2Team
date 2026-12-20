@@ -521,13 +521,13 @@ def test_menu_with_that_days_row_wins_over_newer_preview(db_client, teacher, see
     with seeded_db.begin() as connection:
         connection.execute(text("UPDATE documents SET effective_from=:day WHERE id=:id"),
                            {"id": seed.MENU, "day": today - timedelta(days=3)})
-        connection.execute(text("UPDATE document_chunks SET content=:content WHERE document_id=:id"), {
+        connection.execute(seed_text(connection, "UPDATE document_chunks SET content=:content WHERE document_id=:id", writes={'content': 'document_chunks.content'}), {
             "id": seed.MENU, "content": f"| 날짜 | 점심 |\n| --- | --- |\n| {today:%m-%d}(오늘) | [TEST] 그날 점심 |"})
         preview = connection.scalar(seed_text(connection, """
             INSERT INTO documents (org_id,title,doc_type,source,effective_from,ingest_status,content_sha256)
             VALUES (:org,:_pii_title,'menu','virtual',:day,'succeeded','test-preview') RETURNING id
         """, writes={'_pii_title': 'documents.title'}, defaults={'_pii_title': '[TEST] 다음 주 식단 미리보기'}), {"org": seed.ORG, "day": today - timedelta(days=1)})
-        connection.execute(text("INSERT INTO document_chunks (document_id,org_id,chunk_index,content) VALUES (:id,:org,0,:content)"),
+        connection.execute(seed_text(connection, "INSERT INTO document_chunks (document_id,org_id,chunk_index,content) VALUES (:id,:org,0,:content)", writes={'content': 'document_chunks.content'}),
                            {"id": preview, "org": seed.ORG,
                             "content": f"| 날짜 | 점심 |\n| --- | --- |\n| {today + timedelta(days=7):%m-%d}(다음 주) | [TEST] 다음 주 점심 |"})
     draft(db_client, teacher)
@@ -640,9 +640,9 @@ def test_a_supplies_require_original_and_date(db_client, teacher, seeded_db, des
                 INSERT INTO documents(org_id,title,doc_type,source,visibility,ingest_status,content_sha256)
                 VALUES (:org,:_pii_title,'notice','virtual','parents','succeeded','test-supplies') RETURNING id
             """, writes={'_pii_title': 'documents.title'}, defaults={'_pii_title': '[TEST] 행사'}), dict(org=seed.ORG))
-            conn.execute(text("""
+            conn.execute(seed_text(conn, """
                 INSERT INTO document_chunks(document_id,org_id,chunk_index,content) VALUES (:doc,:org,0,:content)
-            """), dict(doc=doc, org=seed.ORG, content=f"{day} 별빛축제 수건"))
+            """, writes={'content': 'document_chunks.content'}), dict(doc=doc, org=seed.ORG, content=f"{day} 별빛축제 수건"))
     key = draft(db_client, teacher, supplies="내일 별빛축제 수건").json()["input_id"]
     listed = notes(db_client, teacher)
     assert len(listed) == 20

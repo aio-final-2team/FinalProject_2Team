@@ -30,9 +30,15 @@ from db.seeds.demo import seed_demo
 ROOT = Path(__file__).resolve().parents[3]
 CATALOG_0037 = {"tables": 61, "views": 2, "triggers": 2, "foreign_keys": 137, "columns": 582}
 CATALOG_0038 = CATALOG_0037 | {"foreign_keys": 138, "columns": 583}
-HEAD_REVISION = "0055"
+HEAD_REVISION = "0056"
 # 0044: 정정 후보 1표·5열·2FK, 0039: 기록 4표·58열·8FK, 0046: 2열·1FK.
 HEAD_CATALOG = CATALOG_0038 | {"tables": 66, "triggers": 4, "foreign_keys": 149, "columns": 654}
+
+
+@pytest.fixture(autouse=True)
+def migration_vectors(monkeypatch):
+    from app.modules.documents import embedding
+    monkeypatch.setattr(embedding, 'embed', lambda texts: [[1.0]+[0.0]*1023 for _ in texts])
 
 
 def catalog(connection):
@@ -613,7 +619,7 @@ def test_seed_twice_keeps_same_rows_and_password_hash(db_engine, alembic_config)
         assert all(requests[expected["id"]][key] == value for key, value in expected.items())
         assert requests[expected["id"]]["org_id"] == seed.ORG
     documents = {row["id"]: read_row(row, "documents") for row in first["documents"]}
-    chunks = {row["document_id"]: row["content"] for row in first["document_chunks"]}
+    chunks = {row["document_id"]: codec_row(row, "document_chunks", decrypting=True)["content"] for row in first["document_chunks"]}
     for document_id, title, kind, status, content in seed.DEMO_DOCUMENTS:
         assert (documents[document_id]["title"], documents[document_id]["doc_type"],
                 documents[document_id]["status"], chunks[document_id]) == (title, kind, status, content)

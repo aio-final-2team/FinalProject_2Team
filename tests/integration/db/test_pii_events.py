@@ -13,6 +13,8 @@ from app.core.field_crypto import keyring, reset_keyring
 from app.core.pii_fields import event_query, event_write, pii_text, split_event_detail
 from app.mock import seed
 
+pytestmark = pytest.mark.usefixtures('pii_migration_vectors')
+
 ROOT = Path(__file__).resolve().parents[3]
 MARKER = '[TEST] 이력-인계자-반려-정정-재배정'
 PACK = "jsonb_build_object('detail',detail,'secure_detail',secure_detail) AS detail"
@@ -68,7 +70,7 @@ def test_keys_required_even_without_events(db_engine, alembic_config, monkeypatc
         reset_keyring()
         keyring()
     with db_engine.connect() as conn:
-        assert conn.scalar(text('SELECT version_num FROM alembic_version')) == ('0054' if direction == 'upgrade' else '0055')
+        assert conn.scalar(text('SELECT version_num FROM alembic_version')) == ('0054' if direction == 'upgrade' else '0056')
     command.upgrade(alembic_config, 'head')
 
 
@@ -81,7 +83,7 @@ def test_corrupt_ciphertext_rolls_back_downgrade(seeded_db, alembic_config):
     with pytest.raises(Exception):
         command.downgrade(alembic_config, '0054')
     with seeded_db.connect() as conn:
-        assert conn.scalar(text('SELECT version_num FROM alembic_version')) == '0055'
+        assert conn.scalar(text('SELECT version_num FROM alembic_version')) == '0056'
         assert list(conn.execute(text('SELECT id,detail,secure_detail FROM events ORDER BY id'))) == before
 
 

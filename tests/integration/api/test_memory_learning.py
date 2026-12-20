@@ -66,7 +66,7 @@ def saved_case(client, parent, teacher, memory_backend, monkeypatch):
         with transaction() as connection:
             fixture_json_rewrite(connection, 'cards.draft', 'id=:id', {"id": cid, "flags": json.dumps({"no_evidence": False, "conflict": False})}, lambda value, values: dict(value, **json.loads(values["flags"])))
             connection.execute(text("DELETE FROM card_evidence WHERE card_id=:id"), {"id": cid})
-            chunk = connection.execute(text("SELECT org_id,id,content FROM document_chunks WHERE document_id=:doc LIMIT 1"),
+            chunk = connection.execute(seed_text(connection, "SELECT org_id,id,content FROM document_chunks WHERE document_id=:doc LIMIT 1", reads=('document_chunks.content',)),
                                        {"doc": seed.NOTICE}).mappings().one()
             connection.execute(seed_text(connection, """INSERT INTO card_evidence(card_id,org_id,chunk_id,rank,quote)
                 VALUES (:card,:org_id,:id,1,:content)""", writes={'content': 'card_evidence.quote'}),
@@ -100,7 +100,7 @@ def find(case, vector=VECTOR, **changes):
 def rows(case):
     if case.mode == "db":
         with transaction() as connection:
-            return [dict(r) for r in connection.execute(text("SELECT * FROM saved_answers")).mappings()]
+            return [dict(r) for r in connection.execute(seed_text(connection, "SELECT * FROM saved_answers", reads=('saved_answers.question', 'saved_answers.answer'))).mappings()]
     return list(store.state().saved_answers.values())
 
 

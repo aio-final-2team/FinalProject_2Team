@@ -51,7 +51,7 @@ def add(mode, content="- 행사: 2026-12-18", targets=(), location="2쪽 3항", 
             for target in targets:
                 connection.execute(text("INSERT INTO document_classrooms(org_id,document_id,classroom_id) VALUES (:org,:doc,:class)"),
                                    {"org": doc.org_id, "doc": doc.id, "class": target})
-            connection.execute(seed_text(connection, "INSERT INTO document_chunks(org_id,document_id,chunk_index,location,content) VALUES (:org,:doc,0,:loc,:content)", writes={'loc': 'document_chunks.location'}),
+            connection.execute(seed_text(connection, "INSERT INTO document_chunks(org_id,document_id,chunk_index,location,content) VALUES (:org,:doc,0,:loc,:content)", writes={'loc': 'document_chunks.location', 'content': 'document_chunks.content'}),
                                {"org": doc.org_id, "doc": doc.id, "loc": location, "content": content})
     return str(doc.id)
 

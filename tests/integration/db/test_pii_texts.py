@@ -12,6 +12,8 @@ from app.core.field_crypto import decrypt, keyring, reset_keyring
 from app.core.pii_fields import FIELDS, pii_text
 from app.mock import seed
 
+pytestmark = pytest.mark.usefixtures('pii_migration_vectors')
+
 ROOT = Path(__file__).resolve().parents[3]
 
 

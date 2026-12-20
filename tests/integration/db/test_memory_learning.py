@@ -136,7 +136,7 @@ def saved_draft(db_client, seeded_db, monkeypatch):
     monkeypatch.setattr(embedding, "enabled", lambda: True)
     monkeypatch.setattr(embedding, "embed", lambda texts: [[1.0] + [0.0] * 1023])
     with transaction() as connection:
-        chunk = connection.execute(text("SELECT id,content FROM document_chunks WHERE document_id=:id LIMIT 1"),
+        chunk = connection.execute(seed_text(connection, "SELECT id,content FROM document_chunks WHERE document_id=:id LIMIT 1", reads=('document_chunks.content',)),
                                    {"id": seed.NOTICE}).mappings().one()
     setup_graph(seeded_db, monkeypatch, {"text": "[TEST] 행사는 함께 참여해요.", "no_evidence": False, "conflict": False,
                                        "evidence": [{"chunk_id": chunk["id"], "quote": chunk["content"]}]})
@@ -189,7 +189,7 @@ def test_embedding_failure_keeps_approval_and_lookup_falls_back(db_client, seede
     card, _, _ = create_card(db_client, "[TEST] 준비물 알려 주세요")
     with transaction() as connection:
         fixture_json_rewrite(connection, 'cards.draft', 'id=:id', {"id": card["id"], "flags": json.dumps({"no_evidence": False})}, lambda value, values: dict(value, **json.loads(values["flags"])))
-        chunk = connection.execute(text("SELECT org_id,id,content FROM document_chunks WHERE document_id=:doc LIMIT 1"),
+        chunk = connection.execute(seed_text(connection, "SELECT org_id,id,content FROM document_chunks WHERE document_id=:doc LIMIT 1", reads=('document_chunks.content',)),
                                    {"doc": seed.NOTICE}).mappings().one()
         connection.execute(seed_text(connection, """INSERT INTO card_evidence(card_id,org_id,chunk_id,rank,quote)
             VALUES (:card,:org_id,:id,1,:content)""", writes={'content': 'card_evidence.quote'}),

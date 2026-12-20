@@ -59,3 +59,10 @@ def seeded_db(db_engine, alembic_config):
     with db_engine.begin() as connection:
         connection.execute(text("DROP TABLE IF EXISTS checkpoint_writes, checkpoint_blobs, checkpoints, "
                                 "checkpoint_migrations"))
+
+
+@pytest.fixture
+def pii_migration_vectors(monkeypatch):
+    """이전 DB 판을 준비·복원하는 시험만 명시해서 사용하는 시험 전용 임베딩이에요."""
+    from app.modules.documents import embedding
+    monkeypatch.setattr(embedding, 'embed', lambda texts: [[1.0]+[0.0]*1023 for _ in texts])

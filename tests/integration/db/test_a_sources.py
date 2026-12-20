@@ -1,6 +1,8 @@
 """[TEST] 문서 주인의 실제 조회·저장과 외부 도구 오류, 문서판별 배정 경계를 확인한다."""
 
 import json
+from db.seeds.pii import seed_text
+
 import sys
 from dataclasses import replace
 from datetime import datetime, timedelta
@@ -183,7 +185,7 @@ def test_public_miss_and_save(seeded_db, monkeypatch):
         for source in sources:
             first = ports.save_public_source(conn, ORG, source)
             assert first == ports.save_public_source(conn, ORG, source)
-            assert conn.scalar(text("SELECT content FROM document_chunks WHERE id=:id"), dict(id=first)) == source["content"]
+            assert conn.scalar(seed_text(conn, "SELECT content FROM document_chunks WHERE id=:id", reads=('document_chunks.content',)), dict(id=first)) == source["content"]
 
 
 @pytest.mark.parametrize("design,count", [("a", 2), ("legacy", 0)])

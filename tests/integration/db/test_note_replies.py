@@ -12,6 +12,8 @@ from app.core.field_crypto import encrypt
 from app.mock import seed
 from tests.integration.db.test_migrations import schema_dump
 
+pytestmark = pytest.mark.usefixtures('pii_migration_vectors')
+
 
 def test_note_replies_0019_round_trip_defaults_foreign_key_and_retention(seeded_db, alembic_config):
     command.downgrade(alembic_config, "0016")
