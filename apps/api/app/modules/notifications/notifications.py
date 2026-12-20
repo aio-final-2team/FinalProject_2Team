@@ -118,7 +118,22 @@ def notify_event(connection, event, req, card):
                     "care_confirmed" if to == "assigned" else "completed", parent_label(to, req["type"], req["assignee_id"]))
         return
     if action == "message_added":
-        if req["type"] == "consultation" and req["status"] in ("needs_info", "sent_or_booked"):
+        from app.modules.orchestration import store
+
+        if store.started_design(connection, "request", req["id"]) == "a":
+            if req["status"] not in ("awaiting_review", "on_hold", "escalated", "needs_info", "sent_or_booked"):
+                return
+            # 새 입력의 담당은 접수 주인이 이미 정했다. 옛 카드의 담당을 다시 고르지 않는다.
+            if not req["assignee_id"]:
+                return  # 미배정 알림은 새 카드가 생긴 뒤 기존 복구가 원장에게 연결한다.
+            card_id = connection.scalar(text("""
+                SELECT id FROM cards WHERE org_id=:org AND request_id=:id AND assignee_id=:teacher
+                  AND status NOT IN ('done','rejected') ORDER BY created_at,id LIMIT 1
+            """), dict(org=req["org_id"], id=req["id"], teacher=req["assignee_id"]))
+            if card_id is None and req["status"] == "awaiting_review" and req.get("intent") == "notice":
+                return
+            recipients = {req["assignee_id"]: card_id}
+        elif req["type"] == "consultation" and req["status"] in ("needs_info", "sent_or_booked"):
             recipients = {req["assignee_id"]: None} if req["assignee_id"] else {}
         elif req["status"] in ("awaiting_review", "on_hold", "escalated", "needs_info"):
             recipients = {row["assignee_id"]: row["id"] for row in connection.execute(text("""
@@ -131,8 +146,6 @@ def notify_event(connection, event, req, card):
         if not recipients:
             # A 안내에는 회신 카드가 없다. 다음 글의 카드가 정해질 때까지 원장 대체 알림을 미룬다.
             if req["status"] == "awaiting_review" and req.get("intent") == "notice":
-                from app.modules.orchestration import store
-
                 if store.started_design(connection, "request", req["id"]) == "a":
                     return
             director = connection.scalar(text(

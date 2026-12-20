@@ -32,7 +32,11 @@ def build_scope(conn: Connection, org_id: UUID, user: User, *, classroom_id: UUI
     if teacher is not None:
         if teacher.org_id != org_id or not teacher.is_active or teacher.role != "teacher":
             raise PermissionError("담당 교사를 확인할 수 없어요")
-        scope.classroom_in_scope(teacher, classroom_id, connection=conn)
+        if request_id is not None and req.get("assignee_id") == teacher.id:
+            # 원장이 다른 반 교사에게 넘긴 접수도 기존 카드 재배정 권한으로 확인한다.
+            scope.request_in_scope(teacher, request_id, connection=conn)
+        else:
+            scope.classroom_in_scope(teacher, classroom_id, connection=conn)
     elif user.role == "teacher":
         teacher = user
     return Scope(org_id, classroom_id, user.id, datetime.now(KST).date(),

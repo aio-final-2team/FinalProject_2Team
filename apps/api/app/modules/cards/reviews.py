@@ -99,7 +99,7 @@ def reserve(conn, org_id, dispatch_id, draft):
         from app.modules.requests import commands as intake
 
         # 검토를 확보하는 동안 끝난 교체까지 반영한다. link가 카드와 같은 담당·상태로 검토를 확정한다.
-        assignee = intake.homeroom_teacher(conn, req, lock=True)
+        assignee = intake.assigned_teacher(conn, req, lock=True)
         if assignee != req["assignee_id"]:
             intake.assign(conn, org_id, req["id"], assignee)
             req["assignee_id"] = assignee
