@@ -32,7 +32,7 @@ CATALOG_0037 = {"tables": 61, "views": 2, "triggers": 2, "foreign_keys": 137, "c
 CATALOG_0038 = CATALOG_0037 | {"foreign_keys": 138, "columns": 583}
 HEAD_REVISION = "0056"
 # 0044: 정정 후보 1표·5열·2FK, 0039: 기록 4표·58열·8FK, 0046: 2열·1FK.
-HEAD_CATALOG = CATALOG_0038 | {"tables": 66, "triggers": 4, "foreign_keys": 149, "columns": 654}
+HEAD_CATALOG = CATALOG_0038 | {"tables": 66, "triggers": 4, "foreign_keys": 149, "columns": 656}
 
 
 @pytest.fixture(autouse=True)
