@@ -2,6 +2,8 @@
 
 from io import BytesIO
 import json
+from itertools import cycle
+from math import cos, sin, tau
 
 from fastapi import BackgroundTasks
 from fastapi.testclient import TestClient
@@ -18,7 +20,18 @@ from app.core.db import transaction
 from app.mock import seed
 
 URL = f"/api/v1/children/{seed.CHILD}/face-enrollment"
-SLOTS = [{"slot": name, "yaw": 0.21, "pitch": -0.05} for name in
+
+
+def pose_slot(name):
+    if name == "center":
+        return {"slot": name, "yaw": 0., "pitch": 0.}
+    direction, size = name.split("-")
+    radius = .18 if size == "small" else .4
+    angle = int(direction) * tau / 12
+    return {"slot": name, "yaw": radius * cos(angle), "pitch": -radius * sin(angle)}
+
+
+SLOTS = [pose_slot(name) for name in
          ["center"] * 6 + [f"{i}-{size}" for i in range(12) for size in ("small", "large")]]
 UNIT = np.eye(512)
 MARKER = "[TEST] PRIVATE-CAPTURE"
@@ -66,6 +79,17 @@ def detect(embedding):
     return [faces.Face([0, 0, 100, 100], .99, embedding)]
 
 
+def diverse_detector(reference=UNIT[0]):
+    shots = []
+    for slot in SLOTS:
+        group = -1 if slot["slot"] == "center" else ((int(slot["slot"].split("-")[0]) + 1) % 12) // 3
+        offset = UNIT[100 + group] * .5 if group >= 0 else 0
+        emb = reference + offset
+        shots.append(detect(emb / np.linalg.norm(emb)))
+    found = cycle(shots)
+    return lambda _: next(found)
+
+
 @pytest.fixture
 def client(seeded_db, monkeypatch, caplog):
     from app.main import app
@@ -74,7 +98,7 @@ def client(seeded_db, monkeypatch, caplog):
                      {"child": seed.CHILD, "emb": pack(UNIT[0])})
         conn.execute(text("""INSERT INTO face_gallery(org_id,child_id,source,embedding)
             VALUES (:org,:child,'confirmed',:emb)"""), {"org": seed.ORG, "child": seed.CHILD, "emb": pack(UNIT[0])})
-    monkeypatch.setattr(faces, "detect", lambda data: detect(UNIT[0]))
+    monkeypatch.setattr(faces, "detect", diverse_detector())
     yield TestClient(app)
     org_model.forget(seed.ORG)
     with transaction() as conn:
@@ -92,7 +116,7 @@ def test_seven_directions_to_five_means_replace_and_delete(client, monkeypatch, 
     shots = [detect(UNIT[0])] * 6
     for i in range(12):
         if i in directions:
-            shots.extend(detect((UNIT[0] + UNIT[i + 1] * weight) / np.hypot(1, weight)) for weight in (.1, .3))
+            shots.extend(detect((UNIT[0] + UNIT[i + 1] * weight) / np.hypot(1, weight)) for weight in (.4, .6))
         else:
             shots.extend([[] if i == 2 else detect(UNIT[0]) * 2, detect(UNIT[30])])
     found = iter(shots)
@@ -117,7 +141,7 @@ def test_seven_directions_to_five_means_replace_and_delete(client, monkeypatch, 
                for d in details)
     assert MARKER not in json.dumps(details) + caplog.text
     assert "embedding" not in json.dumps(details) + caplog.text
-    monkeypatch.setattr(faces, "detect", lambda data: detect(UNIT[0]))
+    monkeypatch.setattr(faces, "detect", diverse_detector())
     assert upload(client).status_code == 202
     assert status(client)["used"] == 30
     assert len(enrolled()) == 5 and not first.keys() & enrolled().keys()
@@ -171,8 +195,9 @@ def test_failed_retry_keeps_previous_and_hides_input(client, monkeypatch, caplog
     # 19장만 남은 경우, 정면 없음, 기존 얼굴과 다름, 검출기 장애.
     def broken(_):
         raise RuntimeError(MARKER)
+    mismatch = diverse_detector(UNIT[1])
     for detector in (iter([detect(UNIT[0])] * 19 + [[]] * 11), iter([[]] * 6 + [detect(UNIT[0])] * 24),
-                     iter([detect(UNIT[1])] * 30), None):
+                     iter([mismatch(None) for _ in range(30)]), None):
         monkeypatch.setattr(faces, "detect", broken if detector is None else lambda data: next(detector))
         assert upload(client).status_code == 202
         view = status(client)

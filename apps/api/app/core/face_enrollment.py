@@ -3,6 +3,7 @@ from collections import Counter
 from datetime import datetime, timezone
 from io import BytesIO
 import logging
+from math import atan2, degrees, floor, hypot
 from threading import Lock
 
 import numpy as np
@@ -15,6 +16,7 @@ from app.core.errors import ApiError
 
 COUNT, MAX_BYTES, PROCESS_SECONDS = 30, 300 * 1024, 300
 OUTLIER_COSINE = .3
+DIRECTION_COSINE = .99
 SLOTS = Counter(["center"] * 6 + [f"{i}-{size}" for i in range(12) for size in ("small", "large")])
 _INFER_LOCK = Lock()
 log = logging.getLogger(__name__)
@@ -32,6 +34,21 @@ def validate(slots, images):
         slots = [Slot.model_validate(s).model_dump() for s in slots]
         if Counter(s["slot"] for s in slots) != SLOTS or len(images) != COUNT:
             raise ValueError()
+        centers = 0
+        for slot in slots:
+            x, y = slot["yaw"], slot["pitch"]
+            magnitude = hypot(x, y)
+            if slot["slot"] == "center":
+                # 첫 정면은 기준점을 만든 프레임일 수 있어요. 이후 정면만 상대 반경을 검사해요.
+                valid = abs(x) < .12 if centers == 0 else magnitude < .072
+                centers += 1
+            else:
+                angle = (degrees(atan2(-y, x)) + 360) % 360
+                bin_id = floor(angle / 30 + .5) % 12
+                size = "small" if magnitude < .25 else "large"
+                valid = .12 <= magnitude <= .7 and slot["slot"] == f"{bin_id}-{size}"
+            if not valid:
+                raise ValueError()
         for data in images:
             if not 0 < len(data) <= MAX_BYTES:
                 raise ValueError()
@@ -69,7 +86,10 @@ def extract(slots, images):
         groups.setdefault(group, []).append(emb)
     if len(groups) != 5:
         return len(good), [], "directions"
-    return len(good), [unit(np.mean(groups[g], axis=0)) for g in sorted(groups)], None
+    means = [unit(np.mean(groups[g], axis=0)) for g in sorted(groups)]
+    if any(float(a @ b) >= DIRECTION_COSINE for i, a in enumerate(means) for b in means[i + 1:]):
+        return len(good), [], "directions"
+    return len(good), means, None
 
 
 def view(event):

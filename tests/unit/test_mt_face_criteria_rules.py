@@ -20,7 +20,8 @@ def comparison():
 
 def rows(count, directions):
     vector = np.eye(1, 512)[0]
-    return [("center", vector)] * 6 + [(f"{3 * (i % directions)}-small", vector) for i in range(count - 6)]
+    return [("center", vector)] * 6 + [(f"{3 * (i % directions)}-small",
+            (vector + np.eye(1, 512, k=100 + i % directions)[0] * .5) / np.hypot(1, .5)) for i in range(count - 6)]
 
 
 def test_fifteen_images_and_three_direction_groups(comparison):

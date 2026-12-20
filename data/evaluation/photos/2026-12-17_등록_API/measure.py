@@ -4,6 +4,7 @@ from hashlib import sha256
 from io import BytesIO, StringIO
 import importlib.metadata
 import json
+from math import cos, sin, tau
 from pathlib import Path
 import runpy
 import sys
@@ -18,6 +19,16 @@ from app.mock import seed
 
 HERE = Path(__file__).resolve().parent
 OLD = HERE.parent / "2026-12-14_얼굴_등록_영상"
+
+
+def slot_metadata(slot):
+    """예전 영상 좌표 대신 슬롯 대표값으로 특징값 경로만 비교해요."""
+    if slot == "center":
+        return dict(slot=slot, yaw=0., pitch=0.)
+    direction, size = slot.split("-")
+    radius = .18 if size == "small" else .4
+    angle = int(direction) * tau / 12
+    return dict(slot=slot, yaw=radius * cos(angle), pitch=-radius * sin(angle))
 
 
 def measure(client, engine, shots_dir, output, insight_site=None):
@@ -49,13 +60,13 @@ def measure(client, engine, shots_dir, output, insight_site=None):
             data = (Path(shots_dir) / key / row["file"]).read_bytes()
             digest.update(key.encode() + row["file"].encode() + sha256(data).digest())
             slot = row["slot"].replace(":0", "-small").replace(":1", "-large")
-            slots.append({"slot": slot, "yaw": row["dx"], "pitch": row["dy"]})
+            slots.append(slot_metadata(slot))
             images.append(data)
         # 예전 영상은 30칸을 다 채우지 못했어요. 빠진 칸은 얼굴 없는 JPEG로 표시해요.
         # 얼굴 복제·다른 장면 추가 없이 기존 검출 표본을 그대로 유지해요.
         for slot in [f"{i}-{size}" for i in range(12) for size in ("small", "large")]:
             if slot not in {s["slot"] for s in slots}:
-                slots.append({"slot": slot, "yaw": 0., "pitch": 0.})
+                slots.append(slot_metadata(slot))
                 images.append(blank.getvalue())
         assert len(images) == 30
         url = f"/api/v1/children/{child}/face-enrollment"

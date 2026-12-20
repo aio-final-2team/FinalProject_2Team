@@ -11,12 +11,13 @@ from app.core.errors import ApiError
 
 def test_means_require_all_five_groups_and_twenty_valid_faces(monkeypatch):
     from app.core import face_enrollment as rules
-    from tests.integration.db.test_mt_face_enrollment import SLOTS, UNIT, detect
+    from tests.integration.db.test_mt_face_enrollment import SLOTS, UNIT, detect, diverse_detector
 
-    monkeypatch.setattr(faces, "detect", lambda _: detect(UNIT[0]))
+    monkeypatch.setattr(faces, "detect", diverse_detector())
     used, means, reason = rules.extract(SLOTS, [b""] * 30)
     assert used == 30 and len(means) == 5 and reason is None
-    assert all(np.allclose(emb, UNIT[0]) for emb in means)
+    assert np.allclose(means[0], UNIT[0])
+    assert all(float(a @ b) < rules.DIRECTION_COSINE for i, a in enumerate(means) for b in means[i + 1:])
     shots = iter([[] if s["slot"].split("-")[0] in {"11", "0", "1"} else detect(UNIT[0]) for s in SLOTS])
     monkeypatch.setattr(faces, "detect", lambda _: next(shots))
     assert rules.extract(SLOTS, [b""] * 30)[2] == "directions"
