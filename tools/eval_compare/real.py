@@ -376,7 +376,7 @@ def _measure(_, event, s, engine, factory, fail_tool):
             from app.core import consultation_notes
             from app.modules.daily_notes import runner
             from app.modules.daily_notes.note_toolbox import NoteToolbox
-            from app.modules.documents import ingest
+            from app.modules.documents import ingest, reply_service
             from app.modules.documents.tools import RequestToolbox
             from app.modules.photos import class_photos
             from app.modules.requests import agent_stub
@@ -386,7 +386,7 @@ def _measure(_, event, s, engine, factory, fail_tool):
                     return track(actor, name, args, lambda: call(box, name, args))
                 inject(cls, "call", tool)
             for module, attr, name in (
-                (agent_stub, "answer_for_request", "draft_answer"), (agent_stub, "propose_slots", "consult_slots"),
+                (reply_service, "legacy_answer", "draft_answer"), (agent_stub, "propose_slots", "consult_slots"),
                 (consultation_notes, "analyze", "summarize_consultation"), (runner, "run_daily_note_drafts", "draft_daily_notes"),
                 (class_photos, "day", "photo_results"), (ingest, "run_ingest", "run_ingest"),
             ):
@@ -430,9 +430,15 @@ def _measure(_, event, s, engine, factory, fail_tool):
                     ON d.id::text=e.detail->>'dispatch_id' WHERE e.detail ? 'handoff_reason'
                     AND d.id<>ALL(CAST(:old AS uuid[]))
                 """), dict(old=before)))
-    # 사람 선택은 별도 입력 단계다. 현재 접수에서 이미 발송 상태인 에이전트 안내만 센다.
-    step["auto_messages"] = sum(r["auto_messages"] for r in step["classifications"].values()
-                                if r["status"] == "sent_or_booked")
+        # 사람 선택 전 보호자 GET 대화에 보이는 에이전트 글만 같은 기준으로 센다.
+        from app.core import users
+        from app.modules.requests import requests
+
+        for key, request in step["classifications"].items():
+            guardian = users.get_user(UUID(s.guardian_id))
+            request["auto_messages"] = sum(message["sender_type"] == "agent"
+                                           for message in requests.detail(guardian, UUID(key))["messages"])
+        step["auto_messages"] = sum(r["auto_messages"] for r in step["classifications"].values())
     step.update(seconds=round(perf_counter()-start, 6), failure_count=len(step["failures"]), fallback_count=len(step["fallbacks"]))
     return json.loads(json.dumps(step, default=str))
 
