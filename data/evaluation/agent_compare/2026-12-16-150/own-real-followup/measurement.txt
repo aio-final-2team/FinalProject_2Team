@@ -1,0 +1,34 @@
+[TEST] yc-asw-26A-1217311 32797 ('0037', 0, 0, 214, 41)
+[TEST] Running as unit: ycasw26A-c2.service; invocation ID: 8e5fe573029944598c9a2fd429421e57
+[TEST] Running as unit: ycasw26A-c3.service; invocation ID: 13b1e19a68884895a8eec091c0816c48
+[TEST] Running as unit: ycasw26A-c1.service; invocation ID: d13ff1410269473ba4b9481882495902
+[TEST] Running as unit: ycasw26A-c4.service; invocation ID: a4abacc062004ca29293a79dc1820285
+[TEST] Finished with result: success
+[TEST] Main processes terminated with: code=exited/status=0
+[TEST] Service runtime: 13min 55.082s
+[TEST] CPU time consumed: 2min 24.356s
+[TEST] Memory peak: 2.6M
+[TEST] Memory swap peak: 0B
+[TEST] Finished with result: success
+[TEST] Main processes terminated with: code=exited/status=0
+[TEST] Service runtime: 14min 229ms
+[TEST] CPU time consumed: 1min 40.532s
+[TEST] Memory peak: 1.5M
+[TEST] Memory swap peak: 0B
+[TEST] Finished with result: success
+[TEST] Main processes terminated with: code=exited/status=0
+[TEST] Service runtime: 15min 13.339s
+[TEST] CPU time consumed: 2min 30.523s
+[TEST] Memory peak: 1.5M
+[TEST] Memory swap peak: 0B
+[TEST] Finished with result: success
+[TEST] Main processes terminated with: code=exited/status=0
+[TEST] Service runtime: 16min 27.482s
+[TEST] CPU time consumed: 2min 50.533s
+[TEST] Memory peak: 1.4M
+[TEST] Memory swap peak: 0B
+[TEST] a 1 75
+[TEST] a 2 76
+[TEST] a 3 75
+[TEST] a 4 76
+[TEST] yc-asw-26A-1217311 삭제 완료
