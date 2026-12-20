@@ -7,12 +7,12 @@ import hmac
 import json
 from pathlib import Path
 
-from sqlalchemy import MetaData, Table, select, text, tuple_
+from sqlalchemy import MetaData, Table, select, text, tuple_, inspect
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.core import field_crypto as crypto
 from app.core.db import transaction
-from app.core.pii_fields import FIELDS, index_value
+from app.core.pii_fields import FIELDS, index_value, decode_value, encode_value, event_query
 
 
 def _pickup_index(connection, row, previous_index_key, cache):
@@ -20,10 +20,11 @@ def _pickup_index(connection, row, previous_index_key, cache):
     request = (row["org_id"], row["request_id"])
     if request not in cache:
         candidates = {}
-        for snapshot in connection.scalars(text("""SELECT detail->'pickup_snapshot' FROM events
-            WHERE org_id=:org AND request_id=:request AND detail->>'unregistered_pickup'='true' ORDER BY id"""),
+        for detail in connection.scalars(event_query("""SELECT jsonb_build_object('detail',detail,'secure_detail',secure_detail) AS detail FROM events
+            WHERE org_id=:org AND request_id=:request ORDER BY id"""),
             {"org": request[0], "request": request[1]}):
-            if not isinstance(snapshot, dict):
+            snapshot = detail.get('pickup_snapshot')
+            if not detail.get('unregistered_pickup') or not isinstance(snapshot, dict):
                 continue
             identity = json.dumps([snapshot.get("pickup_name"), snapshot.get("pickup_relation")],
                                   ensure_ascii=False, separators=(",", ":"))
@@ -45,11 +46,13 @@ def _rotate(value, spec):
     if spec.kind == "bytes":
         return crypto.encrypt_bytes(crypto.decrypt_bytes(bytes(value), field=spec.name), field=spec.name)
     if spec.kind == "json":
+        if "*" in spec.json_keys:
+            return encode_value(decode_value(value, spec), spec)
         def walk(node):
             if isinstance(node, list):
                 return [walk(item) for item in node]
             if isinstance(node, dict):
-                return {key: crypto.rotate(item, field=spec.name) if key in spec.json_keys
+                return {key: crypto.rotate(item, field=spec.name) if key in spec.json_keys and isinstance(item, str)
                         else walk(item) for key, item in node.items()}
             return node
         return walk(value)
@@ -67,6 +70,9 @@ def rotate_database(connection, *, batch_size=500, reindex=False, previous_index
             error.pii_category, error.pii_target = "설정", spec.name
             raise error
     tables = sorted({spec.table for spec in FIELDS} | ({"events"} if reindex else set()))
+    # legacy 저장소는 최초 그래프 실행 때 생겨 아직 없을 수 있어요.
+    optional = {"checkpoints", "checkpoint_blobs", "checkpoint_writes"}
+    tables = [name for name in tables if name not in optional or inspect(connection).has_table(name)]
     quote = connection.dialect.identifier_preparer.quote_identifier
     # 운영 중 쓰기와 섞여 옛 검색키·새 검색키가 공존하지 않도록 같은 순서로 표를 잠가요.
     connection.execute(text("LOCK TABLE " + ",".join(quote(t) for t in tables) + " IN SHARE ROW EXCLUSIVE MODE"))
@@ -75,7 +81,7 @@ def rotate_database(connection, *, batch_size=500, reindex=False, previous_index
     counts = {"rotated": 0, "reindexed": 0}
     pickup_cache = {}
     for spec in FIELDS:
-        if spec.index_only and not reindex:
+        if spec.table not in reflected or (spec.index_only and not reindex):
             continue
         try:
             table, column = quote(spec.table), quote(spec.column)
@@ -104,7 +110,7 @@ def rotate_database(connection, *, batch_size=500, reindex=False, previous_index
                     params = {**{f"pk_{key.name}": row[key.name] for key in keys}, "value": json.dumps(updated) if spec.kind == "json" else updated}
                     assignment = f"{column}=" + ("CAST(:value AS jsonb)" if spec.kind == "json" else ":value")
                     if reindex and spec.index_column and not spec.index_only:
-                        params["index"] = index_value(crypto.decrypt(value, field=spec.name), spec.name)
+                        params["index"] = index_value(decode_value(value, spec), spec.name)
                         assignment += f",{quote(spec.index_column)}=:index"
                         counts["reindexed"] += value is not None
                     predicate = " AND ".join(f"{quote(key.name)}=:pk_{key.name}" for key in keys)

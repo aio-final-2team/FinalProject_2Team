@@ -107,15 +107,14 @@ _READ_FIELDS = {table: {item.column: item.name for item in items} for table, ite
 def index_value(value, field):
     """SSOT의 정규화 규칙으로 검색값을 만들어요. 카카오 ID는 대소문자를 보존해요."""
     spec = _BY_NAME[field]
-    normalize = normalize_phone if spec.normalize == "phone" else (str if spec.normalize == "exact" else normalize_text)
+    normalize = normalize_phone if spec.normalize == "phone" else (str if spec.normalize in ("exact", "identity") else normalize_text)
     return blind_index(value, field=field, normalize=normalize)
 
 
 def read_value(value, field):
     """SQL 별칭 대신 원본 표·열을 AAD로 쓰고 날짜는 date로 복원해요."""
     spec = _BY_NAME[field]
-    value = decrypt(value, field=field)
-    return date.fromisoformat(value) if value is not None and spec.kind == "date" else value
+    return decode_value(value, spec)
 
 
 def read_row(row, table=None, **aliases):
@@ -151,7 +150,7 @@ def write_row(row, table, *columns):
                 if isinstance(value, datetime):
                     raise ValueError("생일에는 시각 없는 날짜가 필요해요")
                 value = value.isoformat() if isinstance(value, date) else date.fromisoformat(value).isoformat()
-            result[item.column] = encrypt(value, field=item.name)
+            result[item.column] = encode_value(value, item)
             if item.index_column and not item.index_only:
                 result[item.index_column] = index_value(value, item.name)
     return result

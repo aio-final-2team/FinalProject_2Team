@@ -48,7 +48,8 @@ def convert(connection, decrypting=False):
         last = None
         while True:
             predicate = 'WHERE id>:last' if last is not None else ''
-            rows = connection.execute(text(f'SELECT * FROM {table} {predicate} ORDER BY id LIMIT 100 FOR UPDATE'),
+            columns = ','.join(['id', 'org_id', vector_column] + [c for t, c in FIELDS if t == table])
+            rows = connection.execute(text(f'SELECT {columns} FROM {table} {predicate} ORDER BY id LIMIT 100 FOR UPDATE'),
                                       {'last': last} if last is not None else {}).mappings().all()
             if not rows:
                 break

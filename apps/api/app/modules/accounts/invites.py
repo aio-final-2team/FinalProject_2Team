@@ -1,6 +1,5 @@
 """초대·승인을 계정→초대→원아 순서로 잠그고 관련 알림과 함께 저장해요."""
 
-from app.core.pii_fields import event_write, read_row
 import json
 from datetime import datetime
 from types import SimpleNamespace
@@ -9,7 +8,7 @@ from sqlalchemy import text
 
 from app.core import access_log, invites as rules, scope, signup, sms
 from app.core.field_crypto import encrypt
-from app.core.pii_fields import index_value, read_row, read_rows, write_row
+from app.core.pii_fields import event_write, index_value, read_row, read_rows, write_row
 from app.core.constants import SIGNUP_INVITE_MESSAGE
 from app.core.db import transaction
 from app.core.errors import ApiError
