@@ -1511,3 +1511,12 @@ ALTER TABLE agent_holds ADD CONSTRAINT agent_holds_reason_pii_check CHECK (reaso
 -- 0056: 이전 벡터·모델·판을 컬럼별 암호문으로 보관해요.
 ALTER TABLE document_chunks ADD COLUMN pii_search_restore text;
 ALTER TABLE saved_answers ADD COLUMN pii_search_restore text;
+
+-- 업무 글·검색 복원 자료는 암호문 형식만 저장해요.
+ALTER TABLE events ADD CONSTRAINT events_secure_detail_pii_check CHECK (secure_detail IS NULL OR secure_detail ~ '^enc:v1:[^:]+:.+$');
+ALTER TABLE document_chunks ADD CONSTRAINT document_chunks_content_pii_check CHECK (content IS NULL OR content ~ '^enc:v1:[^:]+:.+$');
+ALTER TABLE document_chunks ADD CONSTRAINT document_chunks_pii_search_restore_pii_check CHECK (pii_search_restore IS NULL OR pii_search_restore ~ '^enc:v1:[^:]+:.+$');
+ALTER TABLE saved_answers ADD CONSTRAINT saved_answers_question_pii_check CHECK (question IS NULL OR question ~ '^enc:v1:[^:]+:.+$');
+ALTER TABLE saved_answers ADD CONSTRAINT saved_answers_answer_pii_check CHECK (answer IS NULL OR answer ~ '^enc:v1:[^:]+:.+$');
+ALTER TABLE saved_answers ADD CONSTRAINT saved_answers_pii_search_restore_pii_check CHECK (pii_search_restore IS NULL OR pii_search_restore ~ '^enc:v1:[^:]+:.+$');
+ALTER TABLE event_checks ADD CONSTRAINT event_checks_event_key_pii_check CHECK (event_key IS NULL OR event_key ~ '^enc:v1:[^:]+:.+$');

@@ -104,7 +104,7 @@ def template(connection):
             original = originals.get(row.content)
             if original is not None:
                 connection.execute(text("""UPDATE pg_temp.document_chunks SET embedding=CAST(:embedding AS vector),
-                    embedding_model=:model,embedding_version=:version WHERE id=:id"""),
+                    embedding_model=:model,embedding_version=:version,pii_search_restore=NULL WHERE id=:id"""),
                     dict(id=row.id, embedding=original.embedding, model=original.embedding_model, version=original.embedding_version))
         # 같은 자료는 한 번만 채우고 다섯 원에 복사해요. 공개 표를 fill_missing에 넘기지 않아요.
         embedding.fill_missing(connection)

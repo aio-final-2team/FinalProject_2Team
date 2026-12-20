@@ -10,6 +10,7 @@ from app.modules.memories.records import draft_run, observed_model
 from app.core.pii_fields import event_query, event_write, patch_json, pii_json, pii_text, read_rows
 import json
 import logging
+import re
 from concurrent.futures import Future
 from dataclasses import replace
 from datetime import datetime, time, timedelta
@@ -115,9 +116,8 @@ def _legacy_materials(connection, entry, values):
         GROUP BY d.id ORDER BY d.effective_from DESC NULLS LAST, d.created_at DESC, d.id
     """, reads=('documents.title',)), values).mappings().all()
     menus = [dict(row, chunks=[decode_value(c, 'document_chunks.content') for c in row['chunks']]) for row in menus]
-    # PG 정규식 의미는 복원한 문단에 그대로 적용하고 동률의 기존 정렬을 유지해요.
-    matches = [connection.scalar(text("SELECT EXISTS(SELECT 1 FROM unnest(CAST(:chunks AS text[])) c WHERE c ~ ('\\|\\s*' || :mmdd || '([^0-9]|$)'))"),
-                                  dict(chunks=row['chunks'], mmdd=str(entry['note_date'])[5:10])) for row in menus]
+    pattern = re.compile(r'\|\s*' + re.escape(str(entry['note_date'])[5:10]) + r'([^0-9]|$)')
+    matches = [any(pattern.search(chunk) for chunk in row['chunks']) for row in menus]
     chosen = next((row for row, matches_day in zip(menus, matches) if matches_day), next(iter(menus), None))
     menu = dict(document_id=chosen['document_id'], title=chosen['title'], text='\n'.join(chosen['chunks'])) if chosen else None
     return requests, menu

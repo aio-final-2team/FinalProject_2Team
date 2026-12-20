@@ -348,9 +348,11 @@ def patch_json(connection, field, where, params, changes):
     if spec.kind != 'json':
         raise ValueError('JSON 객체만 병합해요')
     rows = connection.execute(pii_json(
-        f'SELECT id,{spec.column} FROM {spec.table} WHERE {where} FOR UPDATE', reads=(field,)), params).all()
+        f'SELECT id,{spec.column} FROM {spec.table} WHERE {where} ORDER BY id FOR UPDATE', reads=(field,)), params).all()
     saved = []
     for key, value in rows:
+        if not isinstance(value, dict):
+            raise ValueError('JSON 객체만 병합해요')
         patch = changes(value) if callable(changes) else changes
         merged = {**value, **patch}
         connection.execute(pii_json(f'UPDATE {spec.table} SET {spec.column}=CAST(:value AS jsonb) WHERE id=:id',

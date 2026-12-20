@@ -66,9 +66,11 @@ def upgrade():
     keyring()
     op.add_column('events', sa.Column('secure_detail', sa.Text(), nullable=True))
     convert(op.get_bind())
+    op.create_check_constraint('events_secure_detail_pii_check', 'events', "secure_detail IS NULL OR secure_detail ~ '^enc:v1:[^:]+:.+$'")
 
 
 def downgrade():
     keyring()
+    op.drop_constraint('events_secure_detail_pii_check', 'events', type_='check')
     convert(op.get_bind(), decrypting=True)
     op.drop_column('events', 'secure_detail')

@@ -8,6 +8,7 @@ ID가 고정이라 다시 실행해도 늘지 않고, 이미 있는 행·지운 
 
 from db.seeds.pii import seed_event_write
 import json
+import re
 from datetime import date, datetime, time, timedelta
 from functools import lru_cache
 from uuid import UUID, uuid5
@@ -179,8 +180,8 @@ def menu_line(connection, day):
           ON (ch.document_id,ch.org_id)=(d.id,d.org_id)
         WHERE d.org_id=:org AND d.doc_type='menu' AND d.status='active'
     """, reads=('documents.title', 'document_chunks.content')), {"org": seed.ORG, "mmdd": f"{day:%m-%d}", "day": day}).mappings().all()
-    rows = [row for row in rows if '식단표' in row['title'] and connection.scalar(text(r"SELECT :content ~ ('\|\s*' || :mmdd || '\(')"),
-        dict(content=row['content'], mmdd=f'{day:%m-%d}'))]
+    pattern = re.compile(r'\|\s*' + re.escape(f'{day:%m-%d}') + r'\(')
+    rows = [row for row in rows if '식단표' in row['title'] and pattern.search(row['content'])]
     if not rows:
         return None
     row = min(rows, key=lambda row: (row["distance"], row["title"]))

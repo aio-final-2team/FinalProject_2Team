@@ -4,6 +4,7 @@ from app.core.pii_fields import event_query, event_write
 import json
 import os
 from pathlib import Path as FilePath
+from uuid import UUID
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Path, Request
@@ -84,10 +85,15 @@ def reset(user: CurrentUser = Depends(current_user)):
 @router.get("/qa/traces/{trace_id}", response_model=TraceOut, responses=errors(401, 404, 422))
 def traces(trace_id: Annotated[str, Path(min_length=1, max_length=128)], user: CurrentUser = Depends(current_user)):
     if settings.data_backend == "db":
+        try:
+            UUID(trace_id)
+            predicate = " AND detail->>'trace_id'=:trace"
+        except ValueError:
+            predicate = ''  # shortcut: 비 UUID 추적값은 암호화돼 내용 검색 인덱스가 생길 때까지 원 범위를 읽어요.
         with transaction() as connection:
             events = list(connection.execute(event_query("""SELECT created_at,action,actor_type,agent_name,
                 request_id,card_id,daily_note_id,jsonb_build_object('detail',detail,'secure_detail',secure_detail) AS detail FROM events
-                WHERE org_id=:org ORDER BY created_at,id"""),
+                WHERE org_id=:org""" + predicate + " ORDER BY created_at,id"),
                 {"org": user.org_id, "trace": trace_id}).mappings())
     else:
         from app.mock import store

@@ -2,6 +2,7 @@
 
 import json
 import math
+import os
 import re
 
 from alembic import op
@@ -51,7 +52,10 @@ def masked(connection, org, value):
 
 
 def convert(connection, decrypting=False):
-    # 같은 트랜잭션의 행 잠금 아래 100행씩 처리해 중간 실패는 전체 롤백해요.
+    # 배치 크기와 무관하게 중간 실패는 전체 트랜잭션을 롤백해요.
+    batch = int(os.getenv("PII_SEARCH_BATCH_SIZE", "100"))
+    if batch < 1:
+        raise RuntimeError("PII_SEARCH_BATCH_SIZE는 양수여야 해요")
     masks = {}
     for table, content, vector_column in (('document_chunks', 'content', 'embedding'),
                                            ('saved_answers', 'question', 'question_embedding')):
@@ -59,14 +63,14 @@ def convert(connection, decrypting=False):
         while True:
             predicate = 'WHERE id>:last' if last is not None else ''
             columns = ','.join(['id', 'org_id', vector_column, 'embedding_model', 'embedding_version', RESTORE] + [c for t, c in FIELDS if t == table])
-            rows = connection.execute(text(f'SELECT {columns} FROM {table} {predicate} ORDER BY id LIMIT 100 FOR UPDATE'),
-                                      {'last': last} if last is not None else {}).mappings().all()
+            rows = connection.execute(text(f'SELECT {columns} FROM {table} {predicate} ORDER BY id LIMIT :batch FOR UPDATE'),
+                                      {'last': last, 'batch': batch}).mappings().all()
             if not rows:
                 break
             plain = [{**r, **{c: decrypt(r[c], field=f'{t}.{c}') if decrypting else r[c]
                       for t, c in FIELDS if t == table}} for r in rows]
-            # 이전 행은 보관한 벡터를 복원하고, 이후 새 행만 원문 정책으로 다시 만들어요.
-            selected = [r for r in plain if not decrypting or (r[RESTORE] is None and r[vector_column] is not None)]
+            # 되돌릴 때 보호 사본이 없는 행은 현재 벡터·메타데이터를 유지해요.
+            selected = [] if decrypting else plain
             if not decrypting:
                 for org in {r['org_id'] for r in selected}:
                     if org not in masks:
@@ -81,8 +85,9 @@ def convert(connection, decrypting=False):
             for r in plain:
                 values = {'id': r['id'], 'vector': json.dumps(by_id[r['id']]) if r['id'] in by_id else None,
                           'model': MODEL, 'version': LEGACY_VERSION if decrypting else VERSION}
-                if decrypting and r[RESTORE] is not None:
-                    values.update(json.loads(decrypt(r[RESTORE], field=f'{table}.{RESTORE}')))
+                if decrypting:
+                    values.update(json.loads(decrypt(r[RESTORE], field=f'{table}.{RESTORE}')) if r[RESTORE] is not None
+                                  else dict(vector=r[vector_column], model=r['embedding_model'], version=r['embedding_version']))
                 if not decrypting:
                     values['restore'] = encrypt(json.dumps(dict(vector=r[vector_column],
                         model=r['embedding_model'], version=r['embedding_version'])), field=f'{table}.{RESTORE}')
@@ -99,13 +104,29 @@ def convert(connection, decrypting=False):
 
 def upgrade():
     keyring()
+    if not embedding.enabled() or embedding.MODEL != MODEL:
+        raise RuntimeError('0056 검색 모델 환경이 준비되지 않았어요: EMBEDDING_MODEL=BAAI/bge-m3가 필요해요')
+    probe = embedding.embed(['0056 model readiness'])
+    if len(probe) != 1 or len(probe[0]) != 1024 or any(not math.isfinite(x) for x in probe[0]):
+        raise RuntimeError('0056 검색 벡터 사전 추론에 실패했어요: 모델·메모리를 확인해요')
     for table in ('document_chunks', 'saved_answers'):
         op.execute(f'ALTER TABLE {table} ADD COLUMN {RESTORE} text')
     convert(op.get_bind())
+    checks(True)
 
 
 def downgrade():
     keyring()
+    checks(False)
     convert(op.get_bind(), decrypting=True)
     for table in ('document_chunks', 'saved_answers'):
         op.execute(f'ALTER TABLE {table} DROP COLUMN {RESTORE}')
+
+
+def checks(adding):
+    for table, column in (*FIELDS, ('event_checks', 'event_key'), ('document_chunks', RESTORE), ('saved_answers', RESTORE)):
+        name = f'{table}_{column}_pii_check'
+        if adding:
+            op.create_check_constraint(name, table, f"{column} IS NULL OR {column} ~ '^enc:v1:[^:]+:.+$'")
+        else:
+            op.drop_constraint(name, table, type_='check')

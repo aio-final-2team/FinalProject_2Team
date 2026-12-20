@@ -64,19 +64,22 @@ def search_documents(user, kindergarten_id: str, doc_type: str, query: str, clas
         raise ApiError(422, "VALIDATION_FAILED")
     today = on_date or datetime.now(KST).date()
     with transaction() as connection:
-        vector = query_vector(query, connection=connection, org_id=user.org_id)
+        masked_query = embedding.masked(connection, user.org_id, query) if embedding.enabled() else None
+    vector = query_vector(query, masked_query=masked_query) if masked_query is not None else None
     with transaction() as connection:
         rows = active_chunks(connection, user.org_id, [doc_type], classroom_id, today,
                              guardian=user.id if user.role == "parent" else None, vector=vector)
     return {"chunks": rank(rows, query, today, top_k, allowed_chunk_ids)}
 
 
-def query_vector(query, *, strict=False, connection=None, org_id=None):
+def query_vector(query, *, strict=False, connection=None, org_id=None, masked_query=None):
     if not embedding.enabled():
         return None
-    if connection is None or org_id is None:
-        raise ValueError("검색 벡터에 원 범위가 필요해요")
-    vectors = embedding.embed([embedding.masked(connection, org_id, query)])
+    if masked_query is None:
+        if connection is None or org_id is None:
+            raise ValueError("검색 벡터에 원 범위가 필요해요")
+        masked_query = embedding.masked(connection, org_id, query)
+    vectors = embedding.embed([masked_query])
     if vectors and len(vectors[0]) == 1024:
         return "[" + ",".join(map(str, vectors[0])) + "]"
     if strict:

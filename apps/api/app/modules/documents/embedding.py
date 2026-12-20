@@ -81,7 +81,7 @@ def fill_missing(connection, limit=None) -> int:
     for row, vector in zip(rows, vectors):
         connection.execute(text("""
             UPDATE document_chunks SET embedding=CAST(:vector AS vector), embedding_model=:model,
-                embedding_version=:version WHERE id=:id AND embedding IS NULL
+                embedding_version=:version, pii_search_restore=NULL WHERE id=:id AND embedding IS NULL
         """), {"id": row["id"], "vector": "[" + ",".join(map(str, vector)) + "]",
                "model": MODEL, "version": VERSION})
     return len(rows)

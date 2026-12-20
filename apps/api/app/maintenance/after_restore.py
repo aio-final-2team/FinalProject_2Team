@@ -53,6 +53,17 @@ def export(connection, since):
     }
 
 
+def _jsonb_equal(left, right):
+    """JSONB처럼 객체 순서는 무시하고 bool은 숫자와 구별해요."""
+    if isinstance(left, bool) or isinstance(right, bool):
+        return type(left) is type(right) and left == right
+    if isinstance(left, dict) and isinstance(right, dict):
+        return left.keys() == right.keys() and all(_jsonb_equal(left[k], right[k]) for k in left)
+    if isinstance(left, list) and isinstance(right, list):
+        return len(left) == len(right) and all(_jsonb_equal(a, b) for a, b in zip(left, right))
+    return left == right
+
+
 def apply(connection, data):
     revisions = connection.scalars(text("SELECT version_num FROM alembic_version")).all()
     if len(revisions) != 1 or not revisions[0].isdigit() or int(revisions[0]) < 53:
@@ -109,8 +120,7 @@ def apply(connection, data):
         params = dict(item, detail=json.dumps(item['detail']))
         existing = connection.scalars(event_query("""SELECT jsonb_build_object('detail',detail,'secure_detail',secure_detail) AS detail
             FROM events WHERE org_id=:org_id AND action=:action AND created_at=:created_at"""), params)
-        if any(connection.scalar(text('SELECT CAST(:left AS jsonb)=CAST(:right AS jsonb)'),
-                                 {'left': json.dumps(detail), 'right': params['detail']}) for detail in existing):
+        if any(_jsonb_equal(detail, item['detail']) for detail in existing):
             continue
         count['events'] += event_write(connection, """INSERT INTO events(org_id,actor_type,actor_id,agent_name,action,detail,secure_detail,created_at)
             SELECT :org_id,:actor_type,:actor_id,:agent_name,:action,CAST(:detail AS jsonb),:secure_detail,:created_at

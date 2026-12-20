@@ -100,7 +100,7 @@ def recording(conn, org_id, note_id, teacher_id):
 
 
 def confirmed_summaries(conn, org_id, teacher_id, bookings):
-    return [content.get("summary") for content in conn.scalars(pii_json("""
+    return [(content or {}).get("summary") for content in conn.scalars(pii_json("""
         SELECT content FROM consultation_notes WHERE org_id=:org
           AND booking_id=ANY(CAST(:ids AS uuid[])) AND confirmed_by=:teacher AND status='confirmed'
         ORDER BY confirmed_at DESC

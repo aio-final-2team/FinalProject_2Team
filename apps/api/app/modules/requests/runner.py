@@ -134,7 +134,7 @@ def sweep_missing_cards(now):
               AND status IN ('received','classified','assigned') AND created_at<:now-interval '5 minutes'
               AND NOT EXISTS (SELECT 1 FROM cards c WHERE c.request_id=r.id)
             ORDER BY r.id FOR UPDATE OF r SKIP LOCKED
-        """, reads=('requests.title', 'requests.body', 'cards.check_result', 'cards.draft', 'requests.care_detail')), {"now": now}).mappings().all()
+        """, reads=('requests.title', 'requests.body', 'requests.care_detail')), {"now": now}).mappings().all()
         for row in rows:
             if store.started_design(connection, "request", row["id"]) == "a":
                 continue
