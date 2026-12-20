@@ -51,7 +51,7 @@ def masked(connection, org, value):
     return masker(connection, org)(value)
 
 
-def convert(connection, decrypting=False):
+def convert(connection, decrypting=False, *, reindex=True):
     # 배치 크기와 무관하게 중간 실패는 전체 트랜잭션을 롤백해요.
     batch = int(os.getenv("PII_SEARCH_BATCH_SIZE", "100"))
     if batch < 1:
@@ -70,7 +70,7 @@ def convert(connection, decrypting=False):
             plain = [{**r, **{c: decrypt(r[c], field=f'{t}.{c}') if decrypting else r[c]
                       for t, c in FIELDS if t == table}} for r in rows]
             # 되돌릴 때 보호 사본이 없는 행은 현재 벡터·메타데이터를 유지해요.
-            selected = [] if decrypting else plain
+            selected = plain if not decrypting and reindex else []
             if not decrypting:
                 for org in {r['org_id'] for r in selected}:
                     if org not in masks:
@@ -85,12 +85,17 @@ def convert(connection, decrypting=False):
             for r in plain:
                 values = {'id': r['id'], 'vector': json.dumps(by_id[r['id']]) if r['id'] in by_id else None,
                           'model': MODEL, 'version': LEGACY_VERSION if decrypting else VERSION}
+                if not decrypting and not reindex:
+                    values.update(vector=None, model=None, version=None)
+                    if r[vector_column] is None:
+                        values.update(vector=None, model=r['embedding_model'], version=r['embedding_version'])
                 if decrypting:
                     values.update(json.loads(decrypt(r[RESTORE], field=f'{table}.{RESTORE}')) if r[RESTORE] is not None
                                   else dict(vector=r[vector_column], model=r['embedding_model'], version=r['embedding_version']))
                 if not decrypting:
-                    values['restore'] = encrypt(json.dumps(dict(vector=r[vector_column],
+                    values['restore'] = (encrypt(json.dumps(dict(vector=r[vector_column],
                         model=r['embedding_model'], version=r['embedding_version'])), field=f'{table}.{RESTORE}')
+                        if reindex or r[vector_column] is not None else None)
                 assignments = [f'{vector_column}=CAST(:vector AS vector)', 'embedding_model=:model', 'embedding_version=:version']
                 if not decrypting:
                     assignments.append(f'{RESTORE}=:restore')
@@ -104,14 +109,18 @@ def convert(connection, decrypting=False):
 
 def upgrade():
     keyring()
-    if not embedding.enabled() or embedding.MODEL != MODEL:
-        raise RuntimeError('0056 검색 모델 환경이 준비되지 않았어요: EMBEDDING_MODEL=BAAI/bge-m3가 필요해요')
-    probe = embedding.embed(['0056 model readiness'])
-    if len(probe) != 1 or len(probe[0]) != 1024 or any(not math.isfinite(x) for x in probe[0]):
-        raise RuntimeError('0056 검색 벡터 사전 추론에 실패했어요: 모델·메모리를 확인해요')
+    reindex = embedding.enabled()
+    if reindex:
+        if embedding.MODEL != MODEL:
+            raise RuntimeError('0056 검색 모델 환경이 준비되지 않았어요: EMBEDDING_MODEL=BAAI/bge-m3가 필요해요')
+        probe = embedding.embed(['0056 model readiness'])
+        if len(probe) != 1 or len(probe[0]) != 1024 or any(not math.isfinite(x) for x in probe[0]):
+            raise RuntimeError('0056 검색 벡터 사전 추론에 실패했어요: 모델·메모리를 확인해요')
+    for column in ('question_embedding', 'embedding_model'):
+        op.alter_column('saved_answers', column, nullable=True)
     for table in ('document_chunks', 'saved_answers'):
         op.execute(f'ALTER TABLE {table} ADD COLUMN {RESTORE} text')
-    convert(op.get_bind())
+    convert(op.get_bind(), reindex=reindex)
     checks(True)
 
 
@@ -119,6 +128,8 @@ def downgrade():
     keyring()
     checks(False)
     convert(op.get_bind(), decrypting=True)
+    for column in ('question_embedding', 'embedding_model'):
+        op.alter_column('saved_answers', column, nullable=False)
     for table in ('document_chunks', 'saved_answers'):
         op.execute(f'ALTER TABLE {table} DROP COLUMN {RESTORE}')
 

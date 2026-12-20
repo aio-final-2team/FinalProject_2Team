@@ -1,4 +1,4 @@
-"""선택한 bge-m3 모델로 비어 있는 자료 조각의 벡터를 채운다."""
+"""선택한 bge-m3 모델로 비어 있는 자료 조각·승인 질문의 벡터를 채운다."""
 
 from app.core.pii_fields import pii_text
 
@@ -66,22 +66,28 @@ def masked(connection, org_id, value):
 
 
 def fill_missing(connection, limit=None) -> int:
-    """빈 조각만 채운다. 모델을 못 읽으면 자료는 그대로 둔다."""
+    """빈 문단·승인 질문 벡터만 채운다. 모델을 못 읽으면 자료는 그대로 둔다."""
     if not enabled():
         return 0
-    rows = connection.execute(pii_text("""
-        SELECT id, org_id, content FROM document_chunks WHERE embedding IS NULL ORDER BY id LIMIT :limit
-    """, reads=('document_chunks.content',)), {"limit": limit if limit is not None else 2147483647}).mappings().all()
-    if not rows:
-        return 0
-    masks = {org: masker(connection, org) for org in {row["org_id"] for row in rows}}
-    vectors = embed([masks[row["org_id"]](row["content"]) for row in rows])
-    if len(vectors) != len(rows) or any(len(vector) != 1024 for vector in vectors):
-        return 0
-    for row, vector in zip(rows, vectors):
-        connection.execute(text("""
-            UPDATE document_chunks SET embedding=CAST(:vector AS vector), embedding_model=:model,
-                embedding_version=:version, pii_search_restore=NULL WHERE id=:id AND embedding IS NULL
-        """), {"id": row["id"], "vector": "[" + ",".join(map(str, vector)) + "]",
-               "model": MODEL, "version": VERSION})
-    return len(rows)
+    filled, masks = 0, {}
+    for table, content, vector_column in (('document_chunks', 'content', 'embedding'),
+                                           ('saved_answers', 'question', 'question_embedding')):
+        rows = connection.execute(pii_text(f"""
+            SELECT id, org_id, {content} AS content FROM {table} WHERE {vector_column} IS NULL ORDER BY id LIMIT :limit
+        """, reads=(f'content={table}.{content}',)), {"limit": limit - filled if limit is not None else 2147483647}).mappings().all()
+        if not rows:
+            continue
+        for org in {row["org_id"] for row in rows}:
+            if org not in masks:
+                masks[org] = masker(connection, org)
+        vectors = embed([masks[row["org_id"]](row["content"]) for row in rows])
+        if len(vectors) != len(rows) or any(len(vector) != 1024 for vector in vectors):
+            continue
+        for row, vector in zip(rows, vectors):
+            connection.execute(text(f"""
+                UPDATE {table} SET {vector_column}=CAST(:vector AS vector), embedding_model=:model,
+                    embedding_version=:version, pii_search_restore=NULL WHERE id=:id AND {vector_column} IS NULL
+            """), {"id": row["id"], "vector": "[" + ",".join(map(str, vector)) + "]",
+                   "model": MODEL, "version": VERSION})
+        filled += len(rows)
+    return filled

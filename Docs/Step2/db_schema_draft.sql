@@ -666,8 +666,8 @@ CREATE TABLE saved_answers (
     org_id              uuid NOT NULL,
     classroom_id        uuid,              -- 없으면 원 전체에 쓰는 답
     question            text NOT NULL,
-    question_embedding  vector(1024) NOT NULL,
-    embedding_model     text NOT NULL,
+    question_embedding  vector(1024),
+    embedding_model     text,
     embedding_version   text,
     answer              text NOT NULL,
     source_card_id      uuid,              -- 0035: 원 기록 삭제 뒤에는 NULL
