@@ -541,9 +541,15 @@ def _measure(_, event, s, engine, factory, fail_tool):
             chosen = next(iter(roles)) if len(roles) == 1 else "staff_instruction"
             for call in step["calls"]:
                 call["actor"] = call["actor"] or chosen
-    # 사람 선택은 별도 입력 단계다. 현재 접수에서 이미 발송 상태인 에이전트 안내만 센다.
-    step["auto_messages"] = sum(r["auto_messages"] for r in step["classifications"].values()
-                                if r["status"] == "sent_or_booked")
+        # 사람 선택 전 보호자 GET 대화에 보이는 에이전트 글만 같은 기준으로 센다.
+        from app.core import users
+        from app.modules.requests import requests
+
+        for key, request in step["classifications"].items():
+            guardian = users.get_user(UUID(s.guardian_id))
+            request["auto_messages"] = sum(message["sender_type"] == "agent"
+                                           for message in requests.detail(guardian, UUID(key))["messages"])
+        step["auto_messages"] = sum(r["auto_messages"] for r in step["classifications"].values())
     step.update(seconds=round(perf_counter()-start, 6), failure_count=len(step["failures"]), fallback_count=len(step["fallbacks"]))
     return json.loads(json.dumps(step, default=str))
 
