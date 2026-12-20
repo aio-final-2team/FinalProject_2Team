@@ -343,8 +343,9 @@ class _Run:
                 system += "\n권한 밖 안내에 쓸 말투로, 보호자 글이 격식체면 최상위 formal에 true, 아니면 false를 적는다."
             system += """
 items에 마지막 보호자 글의 업무마다 분류 칸과 work_type, quote를 원문 순으로 넣는다. 공백 외에는 빠짐없이 그대로 나눈다.
-선택 유형을 유지하고 명시된 다른 업무도 각각 분리한다. inquiry(문의), complaint(민원), consultation(면담),
-pickup(귀가), medication(투약)만 쓴다. 복합 글은 유형별로 묶고 단일 문의의 여러 질문은 따로 나눈다.
+선택 유형을 유지하고 명시된 다른 업무도 각각 분리한다. 면담이라는 낱말이 없어도 직접 만나 이야기 나누자는 요청은
+consultation 항목으로 따로 나누고 함께 있는 문의는 inquiry로 남긴다.
+inquiry(문의), complaint(민원), consultation(면담), pickup(귀가), medication(투약)만 쓴다. 복합 글은 유형별로 묶고 단일 문의의 여러 질문은 따로 나눈다.
 귀가의 pickup_relation, pickup_time 또는 투약의 medication_name, medication_dose, medication_time을 그대로 인용한다."""
         with audit.incident_run(self.event, "supervisor"):
             return supervisor.request_model(OpenAIModel("SUPERVISOR"), self.event).json(system, user)
