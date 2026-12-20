@@ -8,7 +8,7 @@ import pytest
 from agents.graphs.answer import write_answer
 from agents.graphs.dispatch import dispatch
 from app.modules.orchestration.interfaces import CardDraft, Claim, RoleResult
-from app.modules.requests.supervisor import safe_body
+from app.modules.requests.supervisor import RequestModel, safe_body
 from tests.unit.test_answer_graph import CHUNK, Checker, Writer
 from tests.unit.test_fx_fail_care_plan import EVENT, RID, ports as ports
 
@@ -61,7 +61,9 @@ def test_sibling_names_and_phone_are_masked_before_use(ports):
 
     def draft(event, item, rows):
         if item.seq == 2:
-            write_answer(NEXT, [CHUNK], writer, Checker(), reply_card=True)
+            # 실제 reply_service처럼 모델 호출 경계를 적용한 서비스 대역이에요.
+            write_answer(NEXT, [CHUNK], RequestModel(writer, ["참새"]),
+                         RequestModel(Checker(), ["참새"]), reply_card=True)
         return RoleResult(item, (CardDraft("reply_draft", "inquiry", {}),))
 
     ports.reply.draft_answer.side_effect = draft

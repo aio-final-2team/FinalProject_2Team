@@ -49,9 +49,10 @@ def _masked(conn, target, chunks):
     return result
 
 
-def child_records(conn: Connection, org_id: UUID, scope: Scope, day: date) -> list[dict]:
+def child_records(conn: Connection, org_id: UUID, scope: Scope, day: date, *, lock: bool = False) -> list[dict]:
+    """저장 재검증은 호출자의 커밋·롤백까지 관찰 수정과 삭제를 막는다."""
     target = _target(conn, org_id, scope, day)
-    return _record_range(conn, target, day, limit=3)
+    return _record_range(conn, target, day, limit=3, lock=lock)
 
 
 def record_history(conn: Connection, org_id: UUID, scope: Scope) -> list[dict]:
@@ -61,13 +62,13 @@ def record_history(conn: Connection, org_id: UUID, scope: Scope) -> list[dict]:
     return _record_range(conn, dict(target, day=scope.today), since)
 
 
-def _record_range(conn, target, since, *, limit=None):
+def _record_range(conn, target, since, *, limit=None, lock=False):
     rows = conn.execute(text("""
         SELECT id,note_date,body FROM daily_records
         WHERE org_id=:org AND classroom_id=:room AND child_id=:child
           AND note_date BETWEEN :since AND :day AND deleted_at IS NULL
         ORDER BY note_date DESC,created_at DESC,id LIMIT :limit
-    """), dict(target, since=since, limit=limit))
+    """ + (" FOR SHARE" if lock else "")), dict(target, since=since, limit=limit))
     return _masked(conn, target, [record_chunk(r.id, r.note_date, r.body) for r in rows])
 
 

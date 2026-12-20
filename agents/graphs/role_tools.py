@@ -312,7 +312,8 @@ class Toolbox:
                 rows = p.photos.photo_results(*scope, data.get("photo_ids", (event.source_id,)))
                 return stopped(p.photos.review_photos(conn, org, event, item), holds.photo_consent(rows))
             if name == "care" and job in ("medication", "pickup"):
-                return _care_review(p, conn, event, item, data.get("care_gaps"))
+                return _care_review(p, conn, event, replace(item, claim=data.get("claims", {}).get(item)),
+                                    data.get("care_gaps"))
             if name == "consult_slots":
                 if not in_slot_window(s.today, day):
                     raise ValueError("상담 범위 밖")

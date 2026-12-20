@@ -55,6 +55,23 @@ def calendar(conn: Connection, org_id: UUID, scope: Scope, work_type: WorkType, 
             for row in _chunks(conn, org_id, scope, types) if all(w in row["content"] for w in words)]
 
 
+def calendar_items(user, start: date, end: date) -> list[dict]:
+    """모임 후보에서 제외할 일정은 사용자 달력과 같은 범위로 읽는다."""
+    from app.modules.documents.calendar import listing
+
+    return listing(user, start, end)["items"]
+
+
+def note_materials(conn: Connection, org_id: UUID, scope: Scope, day: date, *, lock=False) -> list[dict]:
+    """마감 안내와 일정 대조는 적용 반·기간에 맞는 학부모 공개 확정 원문만 읽는다."""
+    from dataclasses import replace
+
+    rows = _chunks(conn, org_id, replace(scope, today=day), ["notice", "schedule"], lock=lock)
+    docs = {r["document_id"]: document_row(conn, org_id, r["document_id"]) for r in rows}
+    return [r for r in rows if (doc := docs[r["document_id"]]) and doc["visibility"] in ("parents", "all")
+            and (doc["effective_from"] or day) <= day]
+
+
 def forecast(scope: Scope, day: date) -> dict | None:
     if not 0 <= (day - scope.today).days <= public_sources.FORECAST_DAYS:
         raise ValueError("예보 범위 밖")

@@ -1,0 +1,34 @@
+{
+  "tag": "[TEST]",
+  "incident": "T58-INC-01",
+  "observations": [
+    {
+      "at": "2026-12-16T16:31:41.109+09:00",
+      "step": "detail",
+      "http": 200,
+      "id": "3180935c-7b6b-4647-b087-19039479004c",
+      "status": "received",
+      "messages": 1
+    },
+    {
+      "at": "2026-12-16T16:31:42.306+09:00",
+      "step": "sql",
+      "id": "3180935c-7b6b-4647-b087-19039479004c",
+      "status": "received",
+      "created": "2026-12-16T07:26:46.818023+00:00",
+      "requests": 1,
+      "messages": 1,
+      "replies": 0,
+      "approvals": 0,
+      "notifications": [],
+      "events": [
+        {
+          "at": "2026-12-16T07:26:46.818023+00:00",
+          "action": "created",
+          "reason": null
+        }
+      ],
+      "cards": []
+    }
+  ]
+}
