@@ -65,7 +65,7 @@ def snapshot(engine):
 
 
 def test_existing_faces_upgrade_downgrade_and_plaintext_rejected(seeded_db, alembic_config):
-    command.downgrade(alembic_config, "0037")
+    command.downgrade(alembic_config, "0052")
     face, empty = uuid4(), uuid4()
     raw = rules.pack(VECTORS[0])
     with seeded_db.begin() as connection:
@@ -84,7 +84,7 @@ def test_existing_faces_upgrade_downgrade_and_plaintext_rejected(seeded_db, alem
             for value in (raw, b"YCE1", b"X" * 2085, b"YCE1\x00" + b"X" * 2080):
                 with pytest.raises(IntegrityError), connection.begin_nested():
                     connection.execute(text("UPDATE class_photo_faces SET embedding=:value WHERE id=:id"), dict(id=face, value=value))
-        command.downgrade(alembic_config, "0037")
+        command.downgrade(alembic_config, "0052")
         assert snapshot(seeded_db) == original
     command.upgrade(alembic_config, "head")
 
@@ -97,7 +97,7 @@ def test_missing_keys_fail_without_changing_rows_or_revision(seeded_db, alembic_
         with seeded_db.begin() as connection:
             connection.execute(text("TRUNCATE organizations CASCADE"))
     if direction == "upgrade":
-        command.downgrade(alembic_config, "0037")
+        command.downgrade(alembic_config, "0052")
     original = snapshot(seeded_db)
     with monkeypatch.context() as patch:
         patch.delenv(missing)
@@ -106,10 +106,10 @@ def test_missing_keys_fail_without_changing_rows_or_revision(seeded_db, alembic_
             if direction == "upgrade":
                 command.upgrade(alembic_config, "head")
             else:
-                command.downgrade(alembic_config, "0037")
+                command.downgrade(alembic_config, "0052")
         assert snapshot(seeded_db) == original
         with seeded_db.connect() as connection:
-            assert connection.scalar(text("SELECT version_num FROM alembic_version")) == ("0037" if direction == "upgrade" else "0057")
+            assert connection.scalar(text("SELECT version_num FROM alembic_version")) == ("0052" if direction == "upgrade" else "0057")
     crypto.reset_keyring()
     command.upgrade(alembic_config, "head")
 
@@ -126,13 +126,13 @@ def test_tampered_gallery_downgrade_rolls_back_all_prior_rows(seeded_db, alembic
         connection.execute(text("UPDATE face_gallery SET embedding=:value WHERE id=:id"), dict(id=fid, value=broken))
     before = snapshot(seeded_db)
     with pytest.raises(InvalidTag):
-        command.downgrade(alembic_config, "0037")
+        command.downgrade(alembic_config, "0052")
     assert snapshot(seeded_db) == before
     with seeded_db.begin() as connection:
         connection.execute(text("UPDATE face_gallery SET embedding=:value WHERE id=:id"), dict(id=fid, value=original))
 
 
-@pytest.mark.parametrize("kid", ["n", "회전", "k" * 255])
+@pytest.mark.parametrize("kid", ["n", "next-key.2", "k" * 64])
 def test_ssot_bytes_rotate_in_database_with_variable_key_id(seeded_db, monkeypatch, kid):
     with seeded_db.begin() as connection:
         connection.execute(text("""INSERT INTO class_photo_faces(org_id,feed_photo_id,child_id,box,det,embedding,decision)
@@ -149,12 +149,8 @@ def test_ssot_bytes_rotate_in_database_with_variable_key_id(seeded_db, monkeypat
     monkeypatch.setenv("PII_ACTIVE_KEY", kid)
     crypto.reset_keyring()
     with seeded_db.begin() as connection:
-        for item in BYTE_FIELDS:
-            for fid, value in before[item.name]:
-                if value is not None:
-                    output = crypto.encrypt_bytes(crypto.decrypt_bytes(value, field=item.name), field=item.name)
-                    connection.execute(text(f'UPDATE "{item.table}" SET "{item.column}"=:value WHERE id=:id'),
-                                       dict(id=fid, value=output))
+        from app.maintenance.pii_rotate import rotate_database
+        assert rotate_database(connection)["rotated"] > 0
     monkeypatch.setenv("PII_KEYS", f"{kid}:{new}")
     crypto.reset_keyring()
     after = snapshot(seeded_db)

@@ -14,6 +14,16 @@ from app.core.auth import issue_token
 from app.core.pii_fields import FIELDS, write_row
 from app.mock import seed
 
+from app.core import field_crypto as crypto
+from app.core.db import transaction
+from app.core.pii_fields import MEDIA_FIELDS
+from tests.integration.db.test_class_photos import photo_env as photo_env
+from tests.integration.db.test_pii_media import (
+    encrypted_env as encrypted_env,
+    test_all_media_writers_downloads_and_denied_reads as run_media_flow,
+)
+
+
 BASE = '/api/v1'
 E1_MARKERS = ("평문검사-홍길동", "평문검사-원아", "평문검사-인계자", "010-0000-4321", "01000004321", "2021-02-17",
               "평문검사-카카오", "평문검사-늦은인계자")
@@ -242,14 +252,6 @@ def test_pending_copy_ratchet_rejects_new_and_removed_leaks(monkeypatch):
     monkeypatch.setattr(sys.modules[__name__], "PENDING_COPIES", {})
     assert_pending_copies({}, {})
 
-from app.core import field_crypto as crypto
-from app.core.db import transaction
-from app.core.pii_fields import MEDIA_FIELDS
-from tests.integration.db.test_class_photos import photo_env as photo_env
-from tests.integration.db.test_pii_media import (
-    encrypted_env as encrypted_env,
-    test_all_media_writers_downloads_and_denied_reads as run_media_flow,
-)
 
 
 def scan_media(root):

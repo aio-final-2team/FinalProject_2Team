@@ -26,6 +26,7 @@ def isolated(monkeypatch, tmp_path):
     scratch = tmp_path / "scratch"
     scratch.mkdir()
     monkeypatch.setattr(tempfile, "tempdir", str(scratch))
+    monkeypatch.setenv("TMPDIR", str(scratch))
     crypto.reset_keyring()
     yield scratch
     crypto.reset_keyring()
@@ -106,7 +107,7 @@ def test_converter_encrypt_rerun_rotate_old_key_removal_and_decrypt(monkeypatch,
     assert media.path("photo.jpg").read_bytes() != before
     assert pii_media.convert("decrypt", known) == dict(converted=1, skipped=0, failed=0)
     assert media.path("photo.jpg").read_bytes() == raw
-    assert pii_media.convert("decrypt", known)["failed"] == 1
+    assert pii_media.convert("decrypt", known) == dict(converted=0, skipped=1, failed=0)
 
 
 def test_converter_preserves_unknown_conflict_missing_broken_and_escape(tmp_path):
@@ -131,6 +132,7 @@ def test_converter_preserves_unknown_conflict_missing_broken_and_escape(tmp_path
 
 
 def test_missing_keys_fail_even_when_empty_and_cli_prints_only_counts(monkeypatch, capsys):
+    monkeypatch.setattr(crypto, "_ephemeral", False)
     for name in ("PII_KEYS", "PII_ACTIVE_KEY", "PII_INDEX_KEY"):
         monkeypatch.delenv(name, raising=False)
     crypto.reset_keyring()

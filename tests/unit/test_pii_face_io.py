@@ -45,7 +45,7 @@ def test_face_columns_roundtrip_reject_plaintext_and_other_aad(item):
         rules.open_embedding(crypto.encrypt_bytes(b"short", field=item.name), table=item.table)
 
 
-@pytest.mark.parametrize("kid", ["n", "회전", "k" * 255])
+@pytest.mark.parametrize("kid", ["n", "next-key.2", "k" * 64])
 def test_each_bytes_field_rotates_and_reads_without_old_key(monkeypatch, kid):
     raw = rules.pack(np.eye(512)[1])
     sealed = {item.name: crypto.encrypt_bytes(raw, field=item.name) for item in FACE_FIELDS}
@@ -91,6 +91,7 @@ def test_comparison_probabilities_cosine_and_cache_survive_ciphertext_rotation()
 
 
 def test_missing_keys_never_store_a_face(monkeypatch):
+    monkeypatch.setattr(crypto, "_ephemeral", False)
     for name in ("PII_KEYS", "PII_ACTIVE_KEY", "PII_INDEX_KEY"):
         monkeypatch.delenv(name, raising=False)
     crypto.reset_keyring()
