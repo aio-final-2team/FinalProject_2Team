@@ -168,3 +168,57 @@ def test_same_input_scope_fragments_share_confirmation(seeded_db, monkeypatch):
         assert not conn.scalar(text("""
             SELECT count(*) FROM notifications WHERE request_id=:id AND recipient_id=:parent
         """), dict(id=rid, parent=seed.PARENT))
+
+
+@pytest.mark.parametrize("failed_kind", ["inquiry", "consultation"])
+def test_one_save_failure_full_runtime(seeded_db, evidence, failed_kind):
+    """[TEST] 한 항목 저장 실패는 내부 검토를 보존하고 오류 인계만 알린다."""
+    from tests.integration.db.test_a_intake import dispatches
+
+    appointment = "[TEST] 내일 담임과 만나고 싶어요."
+    body = f"{appointment} {QUESTION}"
+    classifier = SimpleNamespace(json=lambda *_: dict(items=[
+        dict(work_type="consultation", quote=appointment, intent="ask"),
+        dict(work_type="inquiry", quote=QUESTION, intent="ask"),
+    ]))
+    with seeded_db.begin() as conn:
+        rid = start(conn, body=body)
+        root = next(r for r in dispatches(conn, rid) if r["seq"] is None)
+    original = entry._Run.complete
+    failures = []
+
+    def fail_once(self, conn, org, claim, result):
+        if result.item.work_type == failed_kind and not failures:
+            failures.append(result.item)
+            raise ConnectionError("[TEST] one item save fails")
+        return original(self, conn, org, claim, result)
+
+    with patch.dict("os.environ", LLM_MODEL_SUPERVISOR="test", OPENAI_API_KEY="test"), \
+            patch.object(entry, "OpenAIModel", return_value=classifier), \
+            patch.object(entry._Run, "complete", fail_once):
+        entry.run_dispatch(root["id"])
+    with seeded_db.connect() as conn:
+        notices = conn.execute(text("""
+            SELECT kind,card_id FROM notifications
+            WHERE request_id=:id AND recipient_id=:teacher AND kind='new_card' ORDER BY created_at,id
+        """), dict(id=rid, teacher=seed.TEACHER)).all()
+        public, = [c for c in cards_of(seeded_db, rid) if c["kind"] == "reply_draft"]
+        assert notices == [("new_card", public["id"])]
+        rows = [r for r in dispatches(conn, rid) if r["seq"] is not None]
+        assert len(failures) == 1 and len(rows) == 2
+        assert {r["work_type"]: r["status"] for r in rows} == {
+            "inquiry": "failed" if failed_kind == "inquiry" else "done",
+            "consultation": "failed" if failed_kind == "consultation" else "done",
+        }
+        if failed_kind == "consultation":
+            assert any(c["kind"] == "director_report" for c in cards_of(seeded_db, rid))
+        assert [m["body"] for m in commands.messages(conn, seed.ORG, rid)] == [body]
+        assert not conn.scalar(text("""
+            SELECT count(*) FROM notifications WHERE request_id=:id AND recipient_id=:parent
+        """), dict(id=rid, parent=seed.PARENT))
+        if failed_kind == "inquiry":
+            assert public["draft"] == {}
+            assert conn.execute(text("""
+                SELECT card_id,status FROM agent_reviews
+                WHERE incident_id=:id AND kind='consult_slots'
+            """), dict(id=rid)).all() == [(None, "pending")]
