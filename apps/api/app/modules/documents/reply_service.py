@@ -92,7 +92,8 @@ def request_input(conn, incident):
     teacher = users.get_user(scope.teacher_id) if scope.teacher_id else None
     if not parent or parent.role != "parent" or (scope.teacher_id and not teacher):
         raise PermissionError("보호자와 담임을 확인해 주세요")
-    build_scope(conn, org, parent, classroom_id=scope.classroom_id, child_id=scope.child_id, teacher=teacher)
+    build_scope(conn, org, parent, classroom_id=scope.classroom_id, child_id=scope.child_id,
+                teacher=teacher, request_id=rid)
     body, rows = redraft.conversation(conn, req, input_version=incident.input_version)
     if len(rows) > 1:
         req["previous_text"] = next((r["body"] for r in reversed(rows)
