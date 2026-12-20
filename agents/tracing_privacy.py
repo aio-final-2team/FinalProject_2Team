@@ -1,4 +1,4 @@
-"""배포에서는 예외·메타데이터의 전송 보호가 검증될 때까지 추적을 끈다."""
+"""배포 추적은 명시적으로 허용할 때만 켜고 입출력은 숨긴다."""
 
 import logging
 import os
@@ -8,6 +8,7 @@ from enum import Enum
 
 class PrivacyEvent(Enum):
     TRACING_DISABLED = "PII_TRACING_DISABLED"
+    TRACING_ENABLED = "PII_TRACING_ENABLED"
     EXPIRED_REQUESTS = "expired_requests"
     MISSING_CARDS = "missing_cards"
     UNREAD_CARE = "unread_care"
@@ -27,16 +28,23 @@ def protect_tracing():
     global _warned
     if os.getenv("APP_ENV", "development").lower() not in ("prod", "production"):
         return True
-    # 설치 SDK의 숨김 설정은 error/metadata를 보호하지 않는다.
-    # 모든 production 추적 경로를 닫고, 검증된 전송 계층이 생길 때만 다시 허용한다.
+    # shortcut: error/metadata는 숨겨지지 않는다. 전송 보호가 생기면 명시적 허용 정책을 재검토한다.
+    enabled = os.getenv("LANGSMITH_PRODUCTION_TRACING", "").strip().lower() == "on"
     from langsmith import run_trees, utils
 
     for prefix in ("LANGSMITH", "LANGCHAIN"):
         for name in ("TRACING", "TRACING_V2"):
-            os.environ[f"{prefix}_{name}"] = "false"
+            os.environ[f"{prefix}_{name}"] = "true" if enabled else "false"
+        for name in ("HIDE_INPUTS", "HIDE_OUTPUTS"):
+            os.environ[f"{prefix}_{name}"] = "true"
     utils.get_env_var.cache_clear()
-    run_trees.configure(enabled=False)
+    run_trees.configure(client=None, enabled=enabled)
     if not _warned:
-        logging.getLogger(__name__).warning("PII_TRACING_DISABLED", extra={"privacy_event": PrivacyEvent.TRACING_DISABLED})
+        if enabled:
+            logging.getLogger(__name__).warning(
+                "PII_TRACING_ENABLED: 예외 원문·metadata가 외부 LangSmith로 전송될 수 있어요. 입출력은 숨겨요.",
+                extra={"privacy_event": PrivacyEvent.TRACING_ENABLED})
+        else:
+            logging.getLogger(__name__).warning("PII_TRACING_DISABLED", extra={"privacy_event": PrivacyEvent.TRACING_DISABLED})
         _warned = True
-    return False
+    return enabled

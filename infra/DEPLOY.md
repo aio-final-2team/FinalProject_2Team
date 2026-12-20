@@ -113,9 +113,9 @@
 | `LLM_MODEL_SUPERVISOR` | 감독 AI 모델 | **비우면 감독 모델을 부르지 않고 낱말 규칙만 봐요.** 켜려면 모델 이름을 적어요. 5-5 | 서버 `.env.server` |
 | `EMBEDDING_MODEL`·`INSTALL_EMBEDDING` | 자료 검색 임베딩 | `BAAI/bge-m3`와 빌드 인자 `INSTALL_EMBEDDING=1`. 5-5 | 서버 `.env.server` |
 | `LAW_GO_KR_OC` | 법령 조문 조회 | 법제처 OPEN API 신청 ID. 비우면 법령 근거를 붙이지 않아요 | 서버 `.env.server` |
-| `LANGSMITH_API_KEY`·`LANGSMITH_TRACING` | LangSmith 추적 | 개발 환경에서 키와 `true`를 넣으면 그래프 단계와 모델 호출이 남아요(5-5). 배포에서는 추적을 꺼요. 사진 활동 제안은 기능 이름만 남기고 이미지·본문·응답을 남기지 않아요(5-7) | 서버 `.env.server` |
-| `LANGSMITH_HIDE_INPUTS`·`LANGSMITH_HIDE_OUTPUTS` | LangSmith에 보낸 글·받은 답을 남길지 | 기본 `true`(글 내용은 안 보내고 언제 불렀는지만 남김). APP_ENV=production/prod에서는 두 값과 무관하게 추적을 꺼요. 개발 환경의 가상 자료에서만 false를 허용해요 | 서버 `.env.server` |
-| `LANGSMITH_RUNS_ENDPOINTS` | 같은 추적을 여러 계정에 | 개발 환경의 가상 자료에서만 복제해요. APP_ENV=production/prod에서는 추적을 켜지 않아요. `[{"api_url":…,"api_key":…}, …]` JSON 배열을 작은따옴표로 감싸고 **원래 키도 배열에 넣어요**. 비우면 `LANGSMITH_API_KEY` 한 계정에만 쌓여요. `LANGSMITH_ENDPOINT`와 같이 두면 오류예요 | 서버 `.env.server` |
+| `LANGSMITH_API_KEY`·`LANGSMITH_TRACING`·`LANGSMITH_PRODUCTION_TRACING` | LangSmith 추적 | 개발 환경에서 키와 `LANGSMITH_TRACING=true`를 넣으면 그래프 단계와 모델 호출이 남아요(5-5). production/prod는 기본 꺼짐이며 `LANGSMITH_PRODUCTION_TRACING=on`과 키로 켜요. 입출력은 숨기지만 예외 원문·metadata가 외부로 갈 수 있어요. 사진 활동 제안은 기능 이름만 남겨요(5-7) | 서버 `.env.server` |
+| `LANGSMITH_HIDE_INPUTS`·`LANGSMITH_HIDE_OUTPUTS` | LangSmith에 보낸 글·받은 답을 남길지 | 기본 `true`. production/prod에서 추적을 켜도 두 값은 `true`로 강제해요. 개발 환경의 가상 자료에서만 false를 허용해요 | 서버 `.env.server` |
+| `LANGSMITH_RUNS_ENDPOINTS` | 같은 추적을 여러 계정에 | 개발 환경의 가상 자료에서만 복제해요. 배포에서는 비워요. `[{"api_url":…,"api_key":…}, …]` JSON 배열을 작은따옴표로 감싸고 **원래 키도 배열에 넣어요**. 비우면 `LANGSMITH_API_KEY` 한 계정에만 쌓여요. `LANGSMITH_ENDPOINT`와 같이 두면 오류예요 | 서버 `.env.server` |
 
 > ⚠️ `VITE_API_BASE_URL`은 **빌드할 때 결과물에 박힙니다.** 값을 바꾸면 컨테이너 재시작이 아니라 `web` 이미지를 다시 빌드해야 하고, 앱(APK/IPA)도 다시 빌드해야 합니다. 기본값 `http://localhost:8000`으로 빌드하면 브라우저·폰에서 API 호출이 실패합니다.
 
@@ -274,8 +274,8 @@ curl -s -o /dev/null -w '%{http_code} %{time_total}s\n' -H "Authorization: Beare
 | `VIDEO_PROVIDER` | `jitsi` | 화상 상담 접속 주소가 앱 안 모의 주소예요(실제 화상 방 없음) |
 | `JITSI_URL`·`JITSI_APP_ID`·`JITSI_APP_SECRET` | 우리 서버 Jitsi 주소·앱 ID·비밀값(팀 금고) — [infra/jitsi](jitsi/README.md) | 입장권 없는 공개 Jitsi로 가요. 방 이름을 아는 사람이 들어올 수 있고, 담임이 구글 로그인을 해야 방이 열려요 |
 | `CONSULTATION_ANALYZER` | `openai`(받아쓰기 `LLM_MODEL_TRANSCRIBE` 기본 `gpt-4o-mini-transcribe`) | 상담 음성 분석이 고정 가상 음성 두 개에만 정해진 대본·요약을 돌려줘요 |
-| `LANGSMITH_TRACING`·`LANGSMITH_API_KEY` | `true`와 키(11/25부터) | 추적 없음. 기능은 그대로 돌아요 |
-| `LANGSMITH_RUNS_ENDPOINTS` | 배포에서는 비움. 계정 복제는 개발 환경의 가상 자료에서만 사용 | 배포에서는 기본 대상 한 곳에만 기록해요. 값을 넣으면 추적을 꺼요 |
+| `LANGSMITH_TRACING`·`LANGSMITH_API_KEY` | 개발은 `true`와 키, production/prod는 `LANGSMITH_PRODUCTION_TRACING=on`과 키 | 추적 없음. 기능은 그대로 돌아요 |
+| `LANGSMITH_RUNS_ENDPOINTS` | 배포에서는 비움. 계정 복제는 개발 환경의 가상 자료에서만 사용 | 명시적으로 켠 배포 추적은 기본 대상 한 곳에 기록해요 |
 
 값을 바꾼 뒤에는 5-4처럼 api·worker만 다시 만들고, 비밀값은 출력하지 않고 존재·길이 조건만 확인해요. 비민감 모델 선택값을 보는 `printenv ANSWER_WRITER`와 달리 키·비밀번호에는 아래 검사를 써요.
 
@@ -285,7 +285,7 @@ curl -s -o /dev/null -w '%{http_code} %{time_total}s\n' -H "Authorization: Beare
 
 그다음 학부모 계정으로 문의·권한 밖 요청·위험 민원·상담을 한 건씩 넣어 카드와 원장 보고가 생기는지 확인하고, 확인용 요청은 지워요.
 
-배포 환경은 예외 원문·metadata까지 모든 추적 경로의 보호가 검증될 때까지 추적을 끄고 `PII_TRACING_DISABLED` 경고를 한 번 남겨요. 입력·출력 숨김이 true여도 추적을 켜지 않으며 앱은 계속 실행해요. 아래 내용 기록 설명은 숨김을 푼 개발 환경의 가상 자료에만 해당해요. 문의·민원 글은 모델에 보내기 전에 민감한 내용을 가리므로 추적에도 가린 글이 남고, 알림장은 선생님 메모가 그대로 남아요. 요청 그래프 단계에는 요청·카드 ID만 남아요. 추적은 기능별로 한 묶음이에요: `요청 처리`(요청 하나의 분류·답변·검사·승인 대기), `알림장 초안`(반 하나의 아이 전체 작성·검사), `문의 답변 초안`. 묶음 안의 모델 호출은 `역할:모델`(예: `SUPERVISOR:gpt-6-luna`) 이름으로 보여요. 사진 활동 제안은 별도 규칙으로 기능 이름만 남겨요(5-7).
+배포 환경은 기본으로 추적을 끄고 `PII_TRACING_DISABLED` 경고를 한 번 남겨요. 평가 실행·장애 분석에 쓰려면 `LANGSMITH_PRODUCTION_TRACING=on`과 `LANGSMITH_API_KEY`를 설정하고 API·worker를 재생성해요. 입출력 숨김은 강제하지만 **예외 원문·metadata는 외부로 전송될 수 있으며**, 시작 때 `PII_TRACING_ENABLED` 경고를 한 번 남겨요. 아래 내용 기록 설명은 숨김을 푼 개발 환경의 가상 자료에만 해당해요. 문의·민원 글은 모델에 보내기 전에 민감한 내용을 가리므로 추적에도 가린 글이 남고, 알림장은 선생님 메모가 그대로 남아요. 요청 그래프 단계에는 요청·카드 ID만 남아요. 추적은 기능별로 한 묶음이에요: `요청 처리`(요청 하나의 분류·답변·검사·승인 대기), `알림장 초안`(반 하나의 아이 전체 작성·검사), `문의 답변 초안`. 묶음 안의 모델 호출은 `역할:모델`(예: `SUPERVISOR:gpt-6-luna`) 이름으로 보여요. 사진 활동 제안은 별도 규칙으로 기능 이름만 남겨요(5-7).
 
 임베딩은 이미지에 패키지가 있어야 해요. `.env.server`에 `INSTALL_EMBEDDING=1`과 `EMBEDDING_MODEL=BAAI/bge-m3`를 넣고 api 이미지를 다시 빌드한 뒤, 빈 조각의 벡터를 채워요. 모델은 api와 worker가 각각 한 번씩 메모리에 읽어요(프로세스마다 약 2GB).
 

@@ -88,7 +88,7 @@ services:
       LLM_MODEL_CODE: ${LLM_MODEL_CODE:-}
       LANGSMITH_API_KEY: ${LANGSMITH_API_KEY:-}
       LANGSMITH_TRACING: ${LANGSMITH_TRACING:-}
-      # production/prod에서는 예외·메타데이터 보호가 검증될 때까지 추적을 꺼요.
+      LANGSMITH_PRODUCTION_TRACING: ${LANGSMITH_PRODUCTION_TRACING:-off} # on이면 입출력 숨김 강제, 예외·metadata 전송 가능.
       LANGSMITH_HIDE_INPUTS: ${LANGSMITH_HIDE_INPUTS:-true}
       LANGSMITH_HIDE_OUTPUTS: ${LANGSMITH_HIDE_OUTPUTS:-true}
       LANGSMITH_RUNS_ENDPOINTS: ${LANGSMITH_RUNS_ENDPOINTS:-} # 비우면 위 키 한 계정에만 쌓여요.
