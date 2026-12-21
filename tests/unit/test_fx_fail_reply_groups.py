@@ -7,6 +7,7 @@ import pytest
 
 from agents.graphs.answer import write_answer
 from agents.graphs.dispatch import dispatch
+from app.core.field_crypto import encrypt
 from app.modules.orchestration.interfaces import CardDraft, Claim, RoleResult
 from app.modules.requests.supervisor import RequestModel, safe_body
 from tests.unit.test_answer_graph import CHUNK, Checker, Writer
@@ -55,7 +56,7 @@ def test_context_is_local_and_restored_on_error(ports, barrier):
 
 def test_sibling_names_and_phone_are_masked_before_use(ports):
     conn = Mock()
-    conn.execute.return_value.all.return_value = [("참새", False)]
+    conn.execute.return_value.all.return_value = [(encrypt("참새", field="children.display_name"), False)]
     ports.transaction.side_effect = lambda: nullcontext(conn)
     writer = Writer(ANSWER)
 

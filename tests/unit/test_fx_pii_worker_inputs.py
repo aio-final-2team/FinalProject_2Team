@@ -7,6 +7,7 @@ from unittest.mock import Mock
 import pytest
 
 from agents.graphs.dispatch import dispatch
+from app.core.field_crypto import encrypt
 from app.modules.orchestration.interfaces import Claim
 from tests.unit.test_fx_fail_care_plan import EVENT, RID, ports as ports
 
@@ -14,7 +15,7 @@ from tests.unit.test_fx_fail_care_plan import EVENT, RID, ports as ports
 @pytest.mark.parametrize("mode", ["model", "fixed", "verified_read"])
 def test_group_body_and_search_names_stay_local(ports, mode):
     conn = Mock()
-    conn.execute.return_value.all.return_value = [("참새", False)]
+    conn.execute.return_value.all.return_value = [(encrypt("참새", field="children.display_name"), False)]
     ports.transaction.side_effect = lambda: nullcontext(conn)
     pieces = ("[TEST] 참새와 겨울방학에 만나요.", "시작하는 날은요?")
     body = " ".join(pieces)
