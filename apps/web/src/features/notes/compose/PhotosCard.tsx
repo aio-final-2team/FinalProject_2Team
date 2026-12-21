@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { useClassPhotos } from "@/api/classPhotos";
+import { PhotoProcessing } from "@/components/PhotoProcessing";
 import { AuthPhoto } from "@/components/AuthPhoto";
 import { Icon } from "@/components/Icon";
 import { Sheet } from "@/components/Sheet";
@@ -59,7 +60,7 @@ export function PhotosCard({ cid, date, picked, onPick, cover, onCover, families
                     className={`relative block aspect-square w-full overflow-hidden rounded-xl transition-[transform,box-shadow] duration-200 active:scale-[.97] ${isCover ? "ring-[3px] ring-inset ring-accent" : ""}`}
                   >
                     <AuthPhoto photo={p} alt="" className={`size-full ${p.status === "blurry" ? "grayscale" : ""}`}>
-                      {p.status === "processing" && <span className="absolute inset-0 grid place-items-center bg-ink/45 text-caption font-bold text-card">정리 중</span>}
+                      {p.status === "processing" && <PhotoProcessing />}
                     </AuthPhoto>
                     {/* 대표로 고르는 순간 '대표' 표시가 튀어 오른다(나타날 때만, 기초규칙 5장) */}
                     {isCover && <span className="absolute left-1 top-1 rounded-[6px] bg-accent px-1.5 text-caption font-bold text-on-accent">대표</span>}
