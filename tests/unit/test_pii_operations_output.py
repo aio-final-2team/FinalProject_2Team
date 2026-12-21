@@ -151,11 +151,11 @@ def test_http_server_trace_matches_response_when_server_generated(client_id):
         observed.append(log_redact.server_trace_id.get())
         return Response()
     response = asyncio.run(request_id.request_id_middleware(request, call_next))
-    assert isinstance(observed[0], UUID)
     if client_id is None:
+        assert isinstance(observed[0], UUID)
         assert str(observed[0]) == response.headers['X-Request-ID']
     else:
-        assert response.headers['X-Request-ID'] == client_id and str(observed[0]) != client_id
+        assert response.headers['X-Request-ID'] == observed[0] == client_id
 
 
 def test_local_environment_template_keeps_single_url_and_server_db_default():

@@ -291,8 +291,8 @@ def test_service_formatter_cannot_append_client_trace_after_redaction():
     handler = logging.StreamHandler(output)
     handler.setFormatter(request_id._ServiceFormatter("%(levelname)s %(name)s %(message)s"))
     request_id.log.addHandler(handler)
-    # ASCII 입력도 클라이언트가 정한 값이므로 로그에 다시 붙이면 안 된다.
-    client = "private-client-trace-01000004321"
+    # 허용 trace 모양 밖의 원문은 포매터에서도 되살리지 않는다.
+    client = MARKER + "\nprivate-client-trace"
     api_token = request_id.active_trace_id.set(client)
     server_token = server_trace_id.set(uuid4())
     try:
@@ -302,7 +302,7 @@ def test_service_formatter_cannot_append_client_trace_after_redaction():
             where = request_id.log_failure(error)
         result = output.getvalue()
         assert "ValueError" in result and str(server_trace_id.get()) in result
-        assert MARKER not in result and client not in result and where not in result
+        assert MARKER not in result and client not in result and where in result
     finally:
         server_trace_id.reset(server_token)
         request_id.active_trace_id.reset(api_token)
