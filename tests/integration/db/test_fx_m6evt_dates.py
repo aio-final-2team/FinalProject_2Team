@@ -17,9 +17,11 @@ from tests.integration.db.test_pr2fix_int import design_a as design_a
 def alerts(db, doc):
     with db.connect() as conn:
         return conn.execute(text("""
-            SELECT recipient_id,kind,body FROM notifications
-            WHERE body LIKE :doc ORDER BY id
-        """), dict(doc=f"%{doc['id']}%")).all()
+            SELECT n.recipient_id,n.kind,n.body FROM notifications n
+            WHERE EXISTS (SELECT FROM agent_dispatch d WHERE d.source_kind='event_check' AND d.source_id=:doc
+                          AND n.dedupe_key LIKE 'event_check:' || d.incident_id || ':%')
+            ORDER BY n.id
+        """), dict(doc=str(doc["id"]))).all()
 
 
 @pytest.mark.parametrize("new_day", ["2026-12-24", "2027-01-25"])

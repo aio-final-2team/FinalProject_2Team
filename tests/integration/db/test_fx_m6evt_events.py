@@ -82,7 +82,8 @@ def test_missing_input_asks_class_teacher_once(seeded_db, body, names):
     with seeded_db.connect() as conn:
         alert, = conn.execute(text("SELECT recipient_id,body FROM notifications WHERE kind='needs_info'")).all()
         assert alert.recipient_id == seed.TEACHER and "행사" in alert.body and "확인" in alert.body
-        assert str(doc["id"]) in alert.body and "아직" not in alert.body
+        assert f"문서 ‘{doc['title']}’" in alert.body and str(doc["id"]) not in alert.body
+        assert "아직" not in alert.body
 
 
 def test_each_conflict_has_its_own_correction_and_recheck(seeded_db):
@@ -95,6 +96,11 @@ def test_each_conflict_has_its_own_correction_and_recheck(seeded_db):
     assert checks["별빛체험"].code is None
     expected = {"하늘체험", "바다체험"}
     assert {k for k, v in checks.items() if v.code == "H1" and v.review_id and v.status == "held"} == expected
+    with seeded_db.connect() as conn:
+        alerts = conn.execute(text("SELECT body FROM notifications WHERE kind='needs_info'")).scalars().all()
+    conflicts = [b for b in alerts if "충돌" in b]
+    assert len(conflicts) == 2 and all(b.endswith(f"문서 ‘{doc['title']}’") for b in conflicts)
+    assert not any(str(doc["id"]) in b for b in alerts)
     fixes = [r for r in items if r.work_type == "correction"]
     assert len(fixes) == 2
     assert {tuple(r.payload["evidence_ids"]) for r in fixes} == {(checks[k].facts[0]["id"],) for k in expected}
@@ -116,7 +122,7 @@ def test_measured_sections_and_undated_section(seeded_db):
     assert len([r for r in items if r.code == "H3"]) == 2
     with seeded_db.connect() as conn:
         alert, = conn.execute(text("SELECT body FROM notifications WHERE kind='needs_info'")).scalars().all()
-        assert str(doc["id"]) in alert
+        assert "B3-NT-04.md" in alert and str(doc["id"]) not in alert
 
 
 def test_rehearsal_conflict_does_not_hold_the_performance(seeded_db):
