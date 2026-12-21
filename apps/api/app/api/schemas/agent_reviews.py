@@ -34,6 +34,12 @@ class ReviewTarget(BaseModel):
     consultation_note_id: UUID | None
 
 
+class EventReview(BaseModel):
+    document_id: UUID | None
+    document_title: str
+    conflicts: list[dict]
+
+
 class StaffReview(BaseModel):
     id: UUID
     version: int
@@ -41,6 +47,9 @@ class StaffReview(BaseModel):
     reason: str
     target: ReviewTarget
     allowed_actions: list[ReviewAction]
+    child_name: str | None = None
+    request_preview: str | None = None
+    event_check: EventReview | None = None
 
 
 class ReviewList(Page):

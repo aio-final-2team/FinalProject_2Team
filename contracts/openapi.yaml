@@ -9625,6 +9625,29 @@ components:
       - total
       - started_at
       title: EvalView
+    EventReview:
+      properties:
+        document_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Document Id
+        document_title:
+          type: string
+          title: Document Title
+        conflicts:
+          items:
+            additionalProperties: true
+            type: object
+          type: array
+          title: Conflicts
+      type: object
+      required:
+      - document_id
+      - document_title
+      - conflicts
+      title: EventReview
     EventView:
       properties:
         id:
@@ -13722,6 +13745,20 @@ components:
             - create_followup
           type: array
           title: Allowed Actions
+        child_name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Child Name
+        request_preview:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Request Preview
+        event_check:
+          anyOf:
+          - $ref: '#/components/schemas/EventReview'
+          - type: 'null'
       type: object
       required:
       - id
