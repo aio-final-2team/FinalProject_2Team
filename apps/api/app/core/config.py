@@ -42,9 +42,13 @@ class Settings:
     kakao_rest_api_key: str = field(default="", repr=False)
     kakao_client_secret: str = field(default="", repr=False)
     kakao_redirect_uris: tuple[str, ...] = ()
+    agent_design: str = "legacy"
 
 
 def load_settings() -> Settings:
+    agent_design = os.getenv("AGENT_DESIGN", "legacy")
+    if agent_design not in ("a", "legacy"):
+        raise ValueError("AGENT_DESIGN: a 또는 legacy 필요")
     optional_features = os.getenv("OPTIONAL_FEATURES", "true")
     if optional_features not in ("true", "false"):
         raise ValueError("OPTIONAL_FEATURES: true 또는 false 필요")
@@ -117,6 +121,7 @@ def load_settings() -> Settings:
         work_hours=work_hours, immediate_risk_categories=categories,
         media_dir=os.getenv("MEDIA_DIR", "var/media"),
         data_backend=backend,
+        agent_design=agent_design,
         video_provider=video_provider,
         jitsi_url=jitsi_url, jitsi_app_id=jitsi_app_id, jitsi_app_secret=jitsi_app_secret,
         consultation_analyzer=consultation_analyzer,

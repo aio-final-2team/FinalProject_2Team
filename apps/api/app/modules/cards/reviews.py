@@ -1,0 +1,153 @@
+"""배정의 논리 검토를 먼저 확보하고 같은 트랜잭션에서 실제 카드와 연결한다."""
+
+import json
+from uuid import UUID
+
+from sqlalchemy import text
+from sqlalchemy.engine import Connection
+
+from agents.graphs.role_policy import WRITE_KINDS
+from agents.guardrails.sensitive import mask_nested
+from app.core import scope, users
+from app.core.errors import ApiError
+from app.modules.cards import ports
+from app.modules.orchestration.interfaces import CardDraft
+
+
+def reviews(conn: Connection, org_id: UUID, dispatch_id: UUID) -> list[dict]:
+    return [dict(row) for row in conn.execute(text("""
+        SELECT * FROM agent_reviews WHERE org_id=:org AND dispatch_id=:id ORDER BY created_at,id
+    """), dict(org=org_id, id=dispatch_id)).mappings()]
+
+
+def public_kind(item, kind):
+    return "reply_draft" if item["work_type"] == "consultation" and kind == "needs_info" else kind
+
+
+def review_payload(kind, payload):
+    if kind in ("consult_summary", "daily_note"):
+        return {}
+    # 원문·대본·얼굴 분석 자료와 중첩 객체를 공용 검토표로 옮기지 않는다.
+    result = {k: payload[k] for k in ("text", "reason", "summary", "event_key") if isinstance(payload.get(k), str)}
+    ids = payload.get("evidence_ids")
+    if isinstance(ids, list) and all(type(i) in (int, str) for i in ids):
+        result["evidence_ids"] = ids
+    return mask_nested(result)
+
+
+def _target(conn, org_id, dispatch_id):
+    initial = ports.dispatch(conn, org_id, dispatch_id)
+    rid = ports.request_id(initial)
+    req = ports.request(conn, org_id, rid, lock=True) if rid else None
+    item = ports.dispatch(conn, org_id, dispatch_id, lock=True)
+    if item["org_id"] != org_id or item["seq"] is None or ports.request_id(item) != rid:
+        raise ApiError(409, "INVALID_TRANSITION")
+    if req and (req["org_id"], req["classroom_id"], req["child_id"]) != (
+            org_id, item["classroom_id"], item["child_id"]):
+        raise ApiError(404, "NOT_FOUND")
+    return item, req
+
+
+def _references(conn, item, draft, child):
+    if draft.kind not in WRITE_KINDS[item["work_type"]] and draft.kind != "director_report":
+        raise ApiError(409, "INVALID_TRANSITION")
+    if child != item["child_id"] and (item["child_id"] or draft.kind != "daily_note"):
+        raise ApiError(404, "NOT_FOUND")
+    if (draft.kind == "consult_summary") != bool(draft.consultation_note_id):
+        raise ApiError(409, "INVALID_TRANSITION")
+    if draft.consultation_note_id and (not item["teacher_id"] or str(draft.consultation_note_id) != str(item["source_id"])):
+        raise ApiError(404, "NOT_FOUND")
+    if draft.daily_note_id or draft.kind == "daily_note":
+        teacher = users.get_user(item["teacher_id"])
+        if draft.kind != "daily_note" or not teacher or not teacher.is_active or teacher.org_id != item["org_id"]:
+            raise ApiError(404, "NOT_FOUND")
+        batch = scope.note_input_in_scope(teacher, UUID(str(item["source_id"])), connection=conn)
+        if batch["classroom_id"] != item["classroom_id"] or bool(child) != bool(draft.daily_note_id):
+            raise ApiError(404, "NOT_FOUND")
+        if child:
+            note = scope.note_in_scope(teacher, draft.daily_note_id, connection=conn)
+            if (note["input_id"], note["child_id"]) != (batch["id"], child):
+                raise ApiError(404, "NOT_FOUND")
+
+
+def reserve(conn, org_id, dispatch_id, draft):
+    if not isinstance(draft.payload, dict) or not isinstance(draft.purpose, str) or not draft.purpose.strip():
+        raise ApiError(422, "VALIDATION_FAILED")
+    item, req = _target(conn, org_id, dispatch_id)
+    child = draft.child_id or item["child_id"]
+    _references(conn, item, draft, child)
+    assignee = item["teacher_id"]
+    if draft.kind == "director_report" and item["work_type"] != "consult_prep":
+        assignee = conn.scalar(text("""
+            SELECT id FROM users WHERE org_id=:org AND role='director' AND is_active ORDER BY id LIMIT 1 FOR SHARE
+        """), dict(org=org_id))
+    values = dict(item, child=child, kind=draft.kind, purpose=draft.purpose, assignee=assignee,
+                  state="pending" if assignee else "unassigned", daily=draft.daily_note_id,
+                  consultation=draft.consultation_note_id, payload=json.dumps(review_payload(draft.kind, draft.payload)))
+    row = conn.execute(text("""
+        INSERT INTO agent_reviews (org_id,dispatch_id,incident_id,input_version,seq,classroom_id,child_id,role,
+                                   assignee_id,kind,purpose,status,payload,daily_note_id,consultation_note_id)
+        VALUES (:org_id,:id,:incident_id,:input_version,:seq,:classroom_id,:child,:role,:assignee,:kind,:purpose,
+                :state,CAST(:payload AS jsonb),:daily,:consultation)
+        ON CONFLICT DO NOTHING RETURNING *
+    """), values).mappings().one_or_none()
+    if row:
+        return item, req, row
+    row = conn.execute(text("""
+        SELECT * FROM agent_reviews WHERE org_id=:org_id AND dispatch_id=:id AND kind=:kind AND purpose=:purpose
+          AND child_id IS NOT DISTINCT FROM CAST(:child AS uuid)
+    """), values).mappings().one_or_none()
+    if not row:
+        raise ApiError(409, "INVALID_TRANSITION")
+    card = ports.get_card(conn, org_id, row["card_id"], lock=True) if row["card_id"] else None
+    # 사람 결정과 같은 카드 → 검토 순서로 잠근 뒤 처음 읽은 연결을 대조한다.
+    locked = conn.execute(text("""
+        SELECT * FROM agent_reviews WHERE org_id=:org AND id=:id FOR NO KEY UPDATE
+    """), dict(org=org_id, id=row["id"])).mappings().one()
+    if locked["card_id"] != row["card_id"]:
+        raise ApiError(409, "INVALID_TRANSITION")
+    row = locked
+    if (card or row)["status"] == "rejected" or (row["status"] == "unassigned" and assignee and not card):
+        row = conn.execute(text("""
+            UPDATE agent_reviews SET status=:state,assignee_id=:assignee,payload=CAST(:payload AS jsonb),
+                daily_note_id=:daily,consultation_note_id=:consultation,card_id=NULL,
+                version=version+1,updated_at=clock_timestamp() WHERE org_id=:org_id AND id=:review RETURNING *
+        """), dict(values, review=row["id"])).mappings().one()
+    elif (row["daily_note_id"], row["consultation_note_id"]) != (draft.daily_note_id, draft.consultation_note_id):
+        raise ApiError(409, "INVALID_TRANSITION")
+    return item, req, row
+
+
+def link(conn, org_id, row, card):
+    if row["card_id"] == card["id"]:
+        return
+    if row["card_id"] or row["status"] not in ("pending", "unassigned") or card["status"] in ("rejected", "done", "approved"):
+        raise ApiError(409, "INVALID_TRANSITION")
+    conn.execute(text("""
+        UPDATE agent_reviews SET card_id=:card,assignee_id=:owner,status=:status,updated_at=clock_timestamp()
+        WHERE org_id=:org AND id=:id
+    """), dict(org=org_id, id=row["id"], card=card["id"], owner=card["assignee_id"], status=card["status"]))
+
+
+def save_review(conn: Connection, org_id: UUID, dispatch_id: UUID, draft: CardDraft,
+                *, card_id: UUID | None = None) -> UUID:
+    with conn.begin_nested():
+        item, req, row = reserve(conn, org_id, dispatch_id, draft)
+        if card_id:
+            card = ports.get_card(conn, org_id, card_id, lock=True)
+            if draft.kind == "daily_note":
+                matches = card["subject_type"] == "daily_note_batch" and str(card["subject_id"]) == str(item["source_id"])
+            else:
+                matches = req and req["id"] == card["request_id"]
+                matches = matches and (draft.kind == "director_report" or item["work_type"] == req["type"])
+            if not matches or card["kind"] != public_kind(item, draft.kind):
+                raise ApiError(404, "NOT_FOUND")
+            link(conn, org_id, row, card)
+        elif req and not row["card_id"] and (
+            (draft.kind == "needs_info" and item["work_type"] == req["type"] == "consultation")
+            or (draft.kind == "director_report" and draft.purpose == "human" and row["assignee_id"])
+        ):
+            from app.modules.cards.commands import _create
+
+            link(conn, org_id, row, _create(conn, org_id, item, req, row, draft))
+        return row["id"]
