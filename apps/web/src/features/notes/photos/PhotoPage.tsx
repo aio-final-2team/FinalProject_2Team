@@ -13,6 +13,7 @@ import { Icon } from "@/components/Icon";
 import { Sheet } from "@/components/Sheet";
 import { useToast } from "@/components/Toast";
 import { todayKST } from "@/domain/notes";
+import { uploadError } from "./uploadError";
 import { FaceSheet } from "../compose/FaceSheet";
 
 const MAX_FILES = 20;
@@ -92,7 +93,7 @@ export function PhotoPage() {
     }
     setMsg("");
     setTab("upload"); /* 아이 확인 탭에서 올려도 올리기 탭에서 정리되는 모습을 본다 */
-    upload.mutate(files, { onError: (e) => setMsg(e instanceof ApiError ? e.message : "사진을 올리지 못했어요. 다시 시도해 주세요.") });
+    upload.mutate(files, { onError: (e) => setMsg(uploadError(e)) });
   };
   const send = () => {
     if (busy.current || !chosen.length || !publishChecked) return;
