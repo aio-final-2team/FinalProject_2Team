@@ -113,6 +113,11 @@ def supplies_check(conn, scope, day, supplies):
     return teacher_supplies_check(day, supplies, lookup)
 
 
+# 준비물 문장에 흔히 붙는 부탁 말·흔한 명사는 같은 행사인지 가르는 데 쓰지 않아요.
+SUPPLY_COMMON = frozenset({"주세", "보내", "가져", "가져와", "챙겨", "챙겨와", "준비", "준비해", "넣어", "입혀", "신겨",
+                           "부탁", "이름", "행사", "활동", "준비물", "오늘", "내일"})
+
+
 def teacher_supplies_check(day, supplies, lookup):
     """교사 원문을 보존하고 대조할 문서와 날짜가 부딪힐 때만 확인해요."""
     if supplies.strip() in NO_SUPPLIES:
@@ -126,14 +131,16 @@ def teacher_supplies_check(day, supplies, lookup):
         rows = lookup(query)
         checks = [event_check([dict(row, content=part)], " ".join(shared), day)
                   for row in rows for part in row["content"].splitlines()
-                  if (shared := [word for word in documents.query_terms(query) if word in part])]
+                  if (shared := [word for word in documents.query_terms(query)
+                                 if word not in SUPPLY_COMMON and word in part])]
         facts = {key: [fact for check in checks for fact in check[key]] for key in ("facts", "conflicts")}
         given = event_check([dict(id=0, source="daily_note", note_date=day, content=line)], query, day)
         expected = {f["date"] for f in given["facts"]}
         actual = {f["date"] for f in facts["facts"]}
         if not actual and not facts["conflicts"]:
             continue
-        if facts["conflicts"] or given["conflicts"] or len(actual) != 1 or (expected and actual != expected):
+        # 날짜를 쓴 문장은 같은 행사 줄 중 그 날짜가 있으면 맞아요. 날짜가 없으면 행사 날짜가 하나여야 해요.
+        if facts["conflicts"] or given["conflicts"] or (not expected & actual if expected else len(actual) != 1):
             return Hold(HoldCode.DATE_CONFLICT, "준비물 행사 날짜와 요일을 확인해 주세요.",
                         tuple(r["id"] for r in rows))
     return None
