@@ -28,9 +28,10 @@ export const useMealPhotos = (from: string, to: string) =>
   useQuery({ queryKey: ["meal-photos", from, to], queryFn: () => api<{ items: MealPhoto[] }>(`/api/v1/meal-photos?from=${from}&to=${to}`).then((r) => r.items), staleTime: 60 * 60_000 });
 
 /** 급식 참고 사진 한 장. 사진이 없거나 못 받으면 빈 칸(회색)으로 둔다 */
-export function MealImg({ photo, style, alt }: { photo?: MealPhoto; style: React.CSSProperties; alt: string }) {
+export function MealImg({ photo, style, alt, className }: { photo?: MealPhoto; style: React.CSSProperties; alt: string; className?: string }) {
   const q = usePhotoUrl(photo?.file_url ?? "");
-  return q.data ? <img src={q.data} alt={alt} style={{ objectFit: "cover", display: "block", ...style }} /> : <span aria-hidden style={{ display: "block", background: "var(--fill2)", ...style }} />;
+  /* 원본 전체가 보이게(12/21): 높이를 안 주면 원래 비율 그대로. 높이를 준 칸(작은 썸네일)만 contain */
+  return q.data ? <img src={q.data} alt={alt} className={className} style={{ objectFit: "contain", display: "block", ...style }} /> : <span aria-hidden className={className} style={{ display: "block", background: "var(--fill2)", ...style }} />;
 }
 
 /** 아이 동그라미(v2 .av 모양). 프로필 사진이 있으면 사진, 없으면 이름 첫 글자 */
@@ -77,17 +78,20 @@ const DOW = ["일", "월", "화", "수", "목", "금", "토"];
 export const dayLong = (iso: string) => { const d = new Date(`${iso}T00:00:00Z`); return `${d.getUTCMonth() + 1}월 ${d.getUTCDate()}일 ${DOW[d.getUTCDay()]}요일`; };
 export const dayShort = (iso: string) => `${DOW[new Date(`${iso}T00:00:00Z`).getUTCDay()]}요일`;
 
-/** 온 캐릭터 한 줄: 어느 AI가 무엇을 했는지(12/18: 맨 위 확인할 것 한 줄, 과정은 아래 접기). 색은 늘 연보라 하나, 확인 필요는 "확인할 것"만 굵게(12/18 성주: 보라 하나, 버터색 금지) */
-export function AiLine({ who, children, tone }: { who: string; children: React.ReactNode; tone?: "warn" }) {
+/** 온 캐릭터 한 줄: 어느 AI가 무엇을 했는지(12/18: 맨 위 확인할 것 한 줄, 과정은 아래 접기). 색은 늘 연보라 하나(12/18 성주: 보라 하나, 버터색 금지). "확인할 것" 머리말은 쓰지 않는다(12/21 성주). tone은 남겨 두되 모양은 같다 */
+export function AiLine({ who, children }: { who: string; children: React.ReactNode; tone?: "warn" }) {
   return (
     <p className="ai">
       <img src="/v2/on.svg" alt="" />
-      <span><b>{who}</b> · {tone === "warn" && <strong style={{ color: "var(--ink)", fontWeight: 700 }}>확인할 것 </strong>}{children}</span>
+      <span><b>{who}</b> · {children}</span>
     </p>
   );
 }
 
-export type Evidence = { document_title: string; location?: string | null; effective_from?: string | null; quote: string };
+/** 근거 두 모양을 함께 받는다: 카드 상세 EvidenceView(document_title·effective_from·quote), /staff/ask StaffEvidence(title·effective_date, 인용 없음) */
+export type Evidence = { document_id?: string; document_title?: string; title?: string; location?: string | null; effective_from?: string | null; effective_date?: string | null; quote?: string | null };
+const evTitle = (e: Evidence) => e.document_title ?? e.title ?? "원 자료";
+const evDate = (e: Evidence) => e.effective_from ?? e.effective_date ?? null;
 /** 근거 칩: 누르면 원 자료의 그 부분이 아래 시트로 열린다(노션 AI·Perplexity 출처 미리보기) */
 export function EvidenceChips({ items }: { items: Evidence[] }) {
   const [open, setOpen] = useState<Evidence | null>(null);
@@ -97,7 +101,7 @@ export function EvidenceChips({ items }: { items: Evidence[] }) {
       <div className="chips">
         {items.map((e, i) => (
           <button key={i} type="button" className="chip" onClick={() => setOpen(e)} style={{ cursor: "pointer" }}>
-            {e.document_title.length > 16 ? `${e.document_title.slice(0, 16)}…` : e.document_title}{e.location ? ` · ${e.location}` : ""}
+            {evTitle(e).length > 16 ? `${evTitle(e).slice(0, 16)}…` : evTitle(e)}{e.location ? ` · ${e.location}` : ""}
           </button>
         ))}
       </div>
@@ -107,13 +111,30 @@ export function EvidenceChips({ items }: { items: Evidence[] }) {
           <div className="sheet" role="dialog" aria-label="근거 자료" style={{ position: "fixed", zIndex: 41 }}>
             <span className="grab" />
             <p className="cap">근거 자료</p>
-            <p className="hl">{open.document_title}</p>
-            <p className="cap num">{[open.location, open.effective_from && `${open.effective_from} 시행`].filter(Boolean).join(" · ")}</p>
-            <blockquote style={{ margin: 0, padding: "12px 14px", borderRadius: 12, background: "var(--fill)", fontSize: 15, lineHeight: 1.55, color: "var(--ink)" }}>{open.quote}</blockquote>
+            <p className="hl">{evTitle(open)}</p>
+            <p className="cap num">{[open.location, evDate(open) && `${evDate(open)} 시행`].filter(Boolean).join(" · ")}</p>
+            {open.quote && <blockquote style={{ margin: 0, padding: "12px 14px", borderRadius: 12, background: "var(--fill)", fontSize: 15, lineHeight: 1.55, color: "var(--ink)" }}>{open.quote}</blockquote>}
             <button type="button" className="btn gray" onClick={() => setOpen(null)}>닫기</button>
           </div>
         </>
       )}
     </>
+  );
+}
+
+/** 고치기: 글이 있던 자리에서 바로 고친다(모든 화면 공통). 누르면 바로 입력할 수 있게 커서를 끝에 두고, 글 길이만큼 늘어난다 */
+export function EditField({ value, onChange, label, max = 500, small }: { value: string; onChange: (v: string) => void; label: string; max?: number; small?: boolean }) {
+  const fit = (el: HTMLTextAreaElement | null) => { if (el) { el.style.height = "auto"; el.style.height = `${el.scrollHeight + 2}px`; } };
+  return (
+    <textarea
+      className="field edit-field"
+      aria-label={label}
+      maxLength={max}
+      value={value}
+      rows={2}
+      ref={(el) => { fit(el); if (el && document.activeElement !== el && !el.dataset.f) { el.dataset.f = "1"; el.focus(); el.setSelectionRange(el.value.length, el.value.length); } }}
+      onChange={(e) => { onChange(e.target.value); fit(e.target); }}
+      style={{ width: "100%", padding: "10px 12px", borderRadius: 12, font: "inherit", fontSize: small ? 13 : 15, lineHeight: 1.6, background: "var(--card)", boxShadow: "inset 0 0 0 2px var(--blue)", border: 0, outline: "none", resize: "none", overflow: "hidden" }}
+    />
   );
 }

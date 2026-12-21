@@ -80,11 +80,11 @@ export function MealsV2() {
         )}
         {day ? (
           <section className="card" style={{ padding: 0, overflow: "hidden", gap: 0 }}>
-            <div style={{ position: "relative" }}>
-              <MealImg photo={photo} alt={`${dayShort(day.date)} 점심 참고 사진`} style={{ width: "100%", aspectRatio: "16 / 10", maxHeight: 260 }} />
-              {photo && <span className="chip" style={{ position: "absolute", left: 10, bottom: 10, background: "rgba(255,255,255,.92)" }}>참고 사진</span>}
-            </div>
             <div style={{ padding: 16, display: "flex", flexDirection: "column", gap: 12 }}>
+              {photo && <div style={{ position: "relative", alignSelf: "flex-start", maxWidth: "100%" }}>
+                <MealImg photo={photo} alt={`${dayShort(day.date)} 점심 참고 사진`} className="pic" style={{}} />
+                <span className="chip" style={{ position: "absolute", left: 8, bottom: 8, background: "rgba(255,255,255,.92)" }}>참고 사진</span>
+              </div>}
               <div className="sh"><h2>{day.date === today ? "오늘 점심" : `${dayLong(day.date).replace(/^\d+월 /, "")} 점심`}</h2></div>
               <ul style={{ display: "flex", flexDirection: "column", gap: 8, margin: 0, padding: 0, listStyle: "none" }}>
                 {dishes.map((d) => (

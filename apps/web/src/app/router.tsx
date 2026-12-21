@@ -50,6 +50,8 @@ import AskV2 from "@/v2/live/AskV2";
 import InboxV2 from "@/v2/live/InboxV2";
 import ThreadV2 from "@/v2/live/ThreadV2";
 import FacesV2 from "@/v2/live/FacesV2";
+import NoteCheckV2 from "@/v2/live/NoteCheckV2";
+import NotesFlowV2, { SentV2 } from "@/v2/live/NotesFlowV2";
 import { BusyV2, CalendarV2, ConsentsV2, JoinV2, MealsV2, MeV2, MemoryV2, NotificationsV2, NotifySettingsV2 } from "@/v2/live/MoreV2";
 import { PastList, SentList, SentOne } from "@/v2/live/SentNotesV2";
 import { ParentBusPage, ParentConsultationsPage } from "@/features/parent/ParentFeaturePages";
@@ -100,19 +102,19 @@ export const router = createBrowserRouter([
       { path: "old/photos", element: <PhotoPage /> },
       { path: "old/ask", element: <AskPage /> },
       { path: "all", element: <V2Screen name="V2T22All" /> },
-      { path: "records", element: <V2Screen name="V2T03Record" /> },
+      { path: "records", element: <RecordsPage /> },
       { path: "notifications", element: <V2Frame><NotificationsV2 /></V2Frame> },
       { path: "old/notifications", element: <TeacherNotifications /> },
-      { path: "notes", element: <V2Screen name="V2T05Source" /> },
-      { path: "notes/activity", element: <V2Screen name="V2T06Activity" /> },
-      { path: "notes/check", element: <V2Screen name="V2T07Check" /> },
-      { path: "notes/send", element: <V2Screen name="V2T08Send" /> },
-      { path: "notes/sent", element: <V2Screen name="V2T05Sent" /> },
+      { path: "notes", element: <V2Frame><NotesFlowV2 /></V2Frame> },
+      { path: "notes/activity", element: <Navigate to="/teacher/notes" replace /> },
+      { path: "notes/check", element: <V2Frame><NoteCheckV2 /></V2Frame> },
+      { path: "notes/send", element: <Navigate to="/teacher/notes/check" replace /> },
+      { path: "notes/sent", element: <V2Frame><SentV2 /></V2Frame> },
       { path: "notes/history", element: <V2Frame><SentList /></V2Frame> },
       { path: "notes/history/:childId", element: <V2Frame><SentOne /></V2Frame> },
       { path: "notes/past", element: <V2Frame><PastList /></V2Frame> },
-      { path: "photos", element: <V2Screen name="V2T10Photos" /> },
-      { path: "photos/new", element: <V2Screen name="V2T09Pick" /> },
+      { path: "photos", element: <PhotoPage /> },
+      { path: "photos/new", element: <Navigate to="/teacher/photos" replace /> },
       { path: "photos/tidy", element: <V2Screen name="V2T09Tidy" /> },
       { path: "photos/tag", element: <V2Screen name="V2T09Tag" /> },
       { path: "photos/post", element: <V2Screen name="V2T09Post" /> },

@@ -42,7 +42,7 @@ export default function FacesV2() {
           <>
             <AiLine who="사진 AI">누구인지 확실하지 않아서 붙이지 않았어요. 후보 {cur.candidates.length}명 중에서 골라 주세요.</AiLine>
             <section className="card" style={{ padding: 0, overflow: "hidden", gap: 0 }}>
-              {img.data ? <img src={img.data} alt="확인할 사진" style={{ width: "100%", aspectRatio: "4 / 3", objectFit: "cover", display: "block" }} /> : <span style={{ display: "block", aspectRatio: "4 / 3", background: "var(--fill2)" }} />}
+              <div style={{ padding: "16px 16px 0" }}>{img.data ? <img src={img.data} alt="확인할 사진" className="pic lg mid" /> : <span className="pic" />}</div>
               <div className="list" style={{ padding: "4px 16px" }}>
                 {cur.candidates.map((c) => (
                   <button key={c.child_id} type="button" className="li" style={{ width: "100%", textAlign: "left" }} onClick={() => assign(c.child_id)}>

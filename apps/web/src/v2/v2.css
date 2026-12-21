@@ -1,6 +1,7 @@
 /* 캔버스 v2(claude.ai 아티팩트 WigQXqdXRWLDjXS77qqyDP) v2.css를 .v2 안으로 가둔 사본. 12/18 성주: 캔버스에 최대한 맞추기. 기존 앱 스타일과 섞이지 않게 /t2 화면에서만 쓴다 */
 .v2{--page:#EEF2FD;--card:#FFFFFF;--ink:#0B1F3A;--ink2:#4E5B74;--ink3:#8994AB;
---sep:rgba(11,31,58,.09);--fill:#F1F4FA;--fill2:#E6EBF6;
+--sep:rgba(11,31,58,.09);/* 면 색 규칙(12/21): 바탕(--page) 위에는 흰 면(--card)만 놓는다. 회색 상자(--fill·--fill2)는 흰 카드·시트 안에서만. 보조 버튼은 --btn2 */
+--fill:#F1F4FA;--fill2:#E6EBF6;--btn2:#DCE3FA;
 --blue:#2F5BEA;--blue-ink:#2449C9;--tint:rgba(47,91,234,.11);--ring:#A9BCF7;
 --mint:#34C79A;--ok:#127A5C;--mint-tint:rgba(52,199,154,.15);
 --lav:#5A4FD8;--lav-tint:rgba(90,79,216,.09);--navy:#0B1F3A;
@@ -100,8 +101,9 @@
 .v2 .chips{display:flex;gap:6px;flex-wrap:wrap}
 .v2 .pill{display:inline-flex;align-items:center;height:36px;padding:0 14px;border-radius:18px;background:var(--card);box-shadow:inset 0 0 0 1px var(--sep);font-size:14px;font-weight:600;white-space:nowrap}
 .v2 .pill.on{background:var(--ink);color:#fff;box-shadow:none}
-.v2 .btn{height:44px;border-radius:12px;background:var(--tint);color:var(--blue-ink);font-weight:700;font-size:15px;display:flex;align-items:center;justify-content:center;gap:6px;padding:0 14px}
-.v2 .btn.gray{background:var(--fill);color:var(--ink)}
+.v2 .btn{height:44px;border-radius:12px;background:var(--btn2);color:var(--blue-ink);font-weight:700;font-size:15px;display:flex;align-items:center;justify-content:center;gap:6px;padding:0 14px}
+/* 보조 버튼(12/21): 회색은 바탕과 섞여 경계가 안 보여서, 연한 파랑 바탕 + 파랑 글씨 하나로 */
+.v2 .btn.gray{background:var(--btn2);color:var(--blue-ink)}
 .v2 .btn.sm{height:36px;font-size:14px;border-radius:10px;padding:0 12px}
 .v2 .btn.pri{background:var(--blue);color:#fff}
 .v2 .btn.f1{flex:1}
@@ -142,6 +144,13 @@
 .v2 .three .hot{background:var(--tint)}
 .v2 .three .hot b,.v2 .three .hot span{color:var(--blue-ink)}
 .v2 .ph{display:block;width:100%;object-fit:cover;background:var(--fill2)}
+/* 사진 한 장 보기(12/21): 원본 비율 그대로, 정한 높이·폭 안으로만 줄인다. 자르지 않고 빈 바탕(레터박스)도 없다.
+   글과 같은 왼쪽 선에 맞춰 놓는다. 사진이 주인공인 화면(얼굴 확인)만 .mid로 가운데 */
+.v2 .pic{display:block;width:auto;height:auto;max-width:100%;max-height:220px;border-radius:12px;align-self:flex-start;object-fit:contain} /* 세로 칸(flex) 안에서 폭으로 늘어나지 않게 */
+.v2 .pic.sm{max-height:160px}
+.v2 .pic.lg{max-height:280px}
+.v2 .pic.mid{margin-inline:auto;align-self:center}
+.v2 span.pic{width:100%;height:160px;background:var(--fill)}
 .v2 .g3{display:grid;grid-template-columns:repeat(3,1fr);gap:2px}
 .v2 .g3 .ph,.v2 .g4 .ph{aspect-ratio:1/1;height:auto}
 .v2 .g4{display:grid;grid-template-columns:repeat(4,1fr);gap:2px}
@@ -171,7 +180,7 @@
 .v2 .ring{padding:2px;border-radius:50%;background:var(--blue)}
 .v2 .ring>.av{box-shadow:0 0 0 2px #fff}
 .v2 .scrim{position:absolute;inset:0;background:rgba(11,31,58,.38)}
-.v2 .sheet{position:absolute;left:0;right:0;bottom:0;background:var(--page);border-radius:22px 22px 0 0;padding:8px 16px 34px;display:flex;flex-direction:column;gap:12px;box-shadow:0 -10px 30px rgba(11,31,58,.18)}
+.v2 .sheet{position:absolute;left:0;right:0;bottom:0;background:var(--card);border-radius:22px 22px 0 0;padding:8px 16px 34px;display:flex;flex-direction:column;gap:12px;box-shadow:0 -10px 30px rgba(11,31,58,.18)}
 .v2 .grab{width:36px;height:5px;border-radius:3px;background:#C3CCDF;margin:0 auto 4px}
 .v2 .seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;background:var(--fill2);border-radius:10px;padding:2px}
 .v2 .seg span,.v2 .seg button{height:32px;border-radius:8px;display:grid;place-items:center;font-size:14px;font-weight:600;color:var(--ink2)}
@@ -198,7 +207,7 @@
 .v2 .bar i{display:block;height:100%;background:var(--mint);border-radius:4px}
 .v2 .radio{width:22px;height:22px;border-radius:50%;box-shadow:inset 0 0 0 2px #C3CCDF;flex:none}
 .v2 .radio.on{box-shadow:inset 0 0 0 7px var(--blue)}
-.v2 .srch{display:flex;align-items:center;gap:8px;height:40px;border-radius:12px;background:var(--fill2);padding:0 12px;color:var(--ink2);font-size:15px}
+.v2 .srch{display:flex;align-items:center;gap:8px;height:40px;border-radius:12px;background:var(--card);padding:0 12px;color:var(--ink2);font-size:15px}
 .v2 .main>*{flex-shrink:0}
 .v2 .srch{flex:none}
 .v2{background:var(--page);min-height:100dvh}
@@ -284,8 +293,8 @@ html.v2-on button[aria-label$="모드로 바꾸기"]{display:none}
 .v2 .under button.on::after{content:"";position:absolute;left:0;right:0;bottom:-.5px;height:2px;background:var(--ink);border-radius:2px}
 
 /* 다크(12/18 성주: 전체 > 화면 모드). 색 이름은 그대로 두고 값만 바꾼다. 기기 설정 다크 + 직접 고른 다크 둘 다 */
-:root[data-theme="dark"] .v2{--page:#0B1220;--card:#161F31;--ink:#EEF2FA;--ink2:#AEB8CC;--ink3:#7D88A1;--sep:rgba(255,255,255,.1);--fill:#1E2839;--fill2:#28334A;--blue:#5B82F5;--blue-ink:#A9BEFF;--tint:rgba(91,130,245,.2);--ring:#3F5FC0;--mint:#34C79A;--ok:#4BD3A6;--mint-tint:rgba(52,199,154,.18);--lav:#ABA4FF;--lav-tint:rgba(171,164,255,.14);--navy:#22304F;--shadow:none}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .v2{--page:#0B1220;--card:#161F31;--ink:#EEF2FA;--ink2:#AEB8CC;--ink3:#7D88A1;--sep:rgba(255,255,255,.1);--fill:#1E2839;--fill2:#28334A;--blue:#5B82F5;--blue-ink:#A9BEFF;--tint:rgba(91,130,245,.2);--ring:#3F5FC0;--mint:#34C79A;--ok:#4BD3A6;--mint-tint:rgba(52,199,154,.18);--lav:#ABA4FF;--lav-tint:rgba(171,164,255,.14);--navy:#22304F;--shadow:none}}
+:root[data-theme="dark"] .v2{--btn2:rgba(91,130,245,.22);--page:#0B1220;--card:#161F31;--ink:#EEF2FA;--ink2:#AEB8CC;--ink3:#7D88A1;--sep:rgba(255,255,255,.1);--fill:#1E2839;--fill2:#28334A;--blue:#5B82F5;--blue-ink:#A9BEFF;--tint:rgba(91,130,245,.2);--ring:#3F5FC0;--mint:#34C79A;--ok:#4BD3A6;--mint-tint:rgba(52,199,154,.18);--lav:#ABA4FF;--lav-tint:rgba(171,164,255,.14);--navy:#22304F;--shadow:none}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .v2{--btn2:rgba(91,130,245,.22);--page:#0B1220;--card:#161F31;--ink:#EEF2FA;--ink2:#AEB8CC;--ink3:#7D88A1;--sep:rgba(255,255,255,.1);--fill:#1E2839;--fill2:#28334A;--blue:#5B82F5;--blue-ink:#A9BEFF;--tint:rgba(91,130,245,.2);--ring:#3F5FC0;--mint:#34C79A;--ok:#4BD3A6;--mint-tint:rgba(52,199,154,.18);--lav:#ABA4FF;--lav-tint:rgba(171,164,255,.14);--navy:#22304F;--shadow:none}}
 /* 화면 모드는 전체 > 화면 모드에서 바꾼다. v2 화면에서는 떠 있는 전환 버튼을 숨긴다 */
 html.v2-on [data-theme-toggle]{display:none}
 :root[data-theme="dark"] .v2 .bbar{background:rgba(11,18,32,.86)}

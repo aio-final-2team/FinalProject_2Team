@@ -73,7 +73,7 @@ const card = (id: string, request_type: string, title: string, child: string, ex
   id, kind: "reply", status: "awaiting_review", status_label: "확인 필요", version: 1, request_id: `r-${id}`, request_type, title,
   urgency: null, risk_level: null, risk_category: null, is_urgent: false, repeat_count: null, check: { passed: true, issue_count: 0 },
   parent_choice_count: null, classroom: { id: CLASS, name: "별빛반" }, assignee: null, due_at: null, is_delayed: false, hold_until: null,
-  child_name: child, requester_name: `${child} 엄마`, ...extra,
+  child_id: NAMES.includes(child) ? C(NAMES.indexOf(child) + 1) : null, child_name: child, requester_name: `${child} 엄마`, ...extra,
 });
 const CARD_ITEMS: Record<string, unknown[]> = {
   needs_review: [
@@ -89,11 +89,71 @@ const cards = (path: string) => {
   const items = CARD_ITEMS[f] ?? [];
   return { total: items.length, page: 1, size: 100, items, counts: { unassigned: 0, needs_review: 3, uncertain: 0, on_hold: 0, in_progress: 2, done: 2 }, type_counts: {} };
 };
-const NOTES = CHILDREN.map((c, i) => ({ id: `n${i + 1}`, child_id: c.id, note_date: DAY, status: i === 0 ? "needs_check" : "ready", content: { items: [] }, open_checks: i === 0 ? [{ id: "oc1", item_key: "request", kind: "care", problem: "\"먹일 예정이에요\"라고 적혀 있는데 12:04 투약 완료 기록이 있어요.", action: "\"먹였어요\"로 바꾸기", sentence: "감기 시럽 3ml를 점심 먹은 뒤 먹였어요.", request_id: null }] : [], confirmed_at: null, sent_at: null, replies: [] as unknown[], photos: [], version: 1 }));
+/* 보호자 답장(NoteReply: request_id·body·status·created_at). status는 팀 API 요청 상태값. 문의가 섞인 답장은 받은함 카드로도 간다 */
+const REPLY_BODY = ["오늘 블록 놀이 사진 보니 정말 즐거워 보이네요. 감사합니다!", "약 챙겨 주셔서 감사해요. 저녁에도 한 번 더 먹일게요.", "내일 체육복 꼭 챙겨 보낼게요. 혹시 운동화도 필요할까요?", "요즘 집에서도 그림 그리기를 좋아해요. 늘 고맙습니다."];
+/* 지난 알림장 아이별 줄(서버 key "child", label "아이 메모"). 일부 아이만 */
+const PAST_STORY = ["가장 큰 잎을 찾아 친구에게 보여 주며 크기를 견주어 봤어요.", "낙엽을 밟을 때 나는 소리가 재미있다며 여러 번 걸어 봤어요.", "모은 잎을 색깔별로 나누어 줄을 세웠어요.", "작은 잎을 손바닥에 올려 두고 오래 들여다봤어요."];
+const REPLY = (i: number, created_at: string, status: string, key = "t") => ({ request_id: `r-${key}-${i}`, body: REPLY_BODY[i % REPLY_BODY.length], status, created_at });
+const NOTES = CHILDREN.map((c, i) => ({ id: `n${i + 1}`, child_id: c.id, note_date: DAY, status: i === 0 ? "needs_check" : "ready", content: { items: i === 0 ? [{ key: "day", label: "오늘 하루", value: "색깔 블록을 높이 쌓아 탑을 만들었어요. 큰 블록을 아래에 두는 방법을 친구들과 찾아봤어요.", source: { type: "teacher_input" } }, { key: "medication", label: "투약", value: "감기 시럽 3ml를 점심 먹은 뒤 먹일 예정이에요.", source: { type: "request" } }] : [] }, open_checks: i === 0 ? [{ id: "oc1", item_key: "request", kind: "care", problem: "\"먹일 예정이에요\"라고 적혀 있는데 12:04 투약 완료 기록이 있어요.", action: "\"먹였어요\"로 바꾸기", sentence: "감기 시럽 3ml를 점심 먹은 뒤 먹였어요.", request_id: null }] : [], confirmed_at: null, sent_at: null, replies: [] as unknown[], photos: [], version: 1 }));
 /* 지난 날짜 알림장: API 그대로 status sent + sent_at, 보호자 답장(replies) 몇 개 */
+/* 알림장 흐름 목데이터 상태(오늘): none(초안 전) → made(초안 있음, 확인 단계) → sent. 주소에 ?notes=new 를 붙이면 처음(자료)부터 */
+const NKEY = "yuchion.mock.notes";
+type NState = "none" | "made" | "sent";
+const nstate = (): NState => {
+  try {
+    const u = new URL(location.href);
+    if (u.searchParams.get("notes") === "new") {
+      sessionStorage.setItem(NKEY, "none"); sessionStorage.removeItem(`${NKEY}.resolved`); sessionStorage.removeItem(`${NKEY}.day`); sessionStorage.removeItem(`${NKEY}.sup`); Object.keys(sessionStorage).filter((k) => k.startsWith(`${NKEY}.edit.`)).forEach((k) => sessionStorage.removeItem(k)); sessionStorage.removeItem(`yuchion.v2.noteSup.${DAY}`); sessionStorage.removeItem(`yuchion.v2.notePick.${DAY}`);
+      u.searchParams.delete("notes"); history.replaceState(history.state, "", u.pathname + u.search + u.hash); // 한 번만 처음으로
+    }
+    return (sessionStorage.getItem(NKEY) as NState | null) ?? "made";
+  } catch { return "made"; }
+};
+const setN = (v: NState) => { try { sessionStorage.setItem(NKEY, v); } catch { /* 목데이터 */ } };
+const resolvedIds = (): string[] => { try { return JSON.parse(sessionStorage.getItem(`${NKEY}.resolved`) ?? "[]"); } catch { return []; } };
+/* 준비물 줄(develop review.supplies_lines): 비우면 다음 등원일(12/22) 확정 가정통신문 원문, "없음"이면 줄 없음, 쓰면 선생님 글 */
+const polishSup = (v: string) => {
+  if (/[요다]\.?$/.test(v)) return v;
+  const last = v.charCodeAt(v.length - 1);
+  const josa = last >= 0xac00 && last <= 0xd7a3 && (last - 0xac00) % 28 ? "을" : "를";
+  return `${v}${josa} 준비해 주세요.`;
+};
+const supLine = () => {
+  const v = (() => { try { return sessionStorage.getItem(`${NKEY}.sup`) ?? ""; } catch { return ""; } })().trim();
+  if (v === "없음") return [];
+  /* 짧게 쓴 준비물을 보호자에게 보낼 문장으로 다듬은 모습(12/21 성주 결정). 현 서버는 쓴 그대로 넣는다 → 서버 연결 때 필요한 것 */
+  if (v) return [{ key: "supplies", label: "준비물", value: polishSup(v), source: { type: "teacher_input" as const } }];
+  /* 12/21 A안(서버 변경 요청 중): 비우면 다음 등원일 통신문에서 '준비물만' 뽑는다. 12/22 문단은 생일잔치 공지이고 "준비물 없이"라 줄을 넣지 않는다. 공지는 공지사항에만 */
+  return [];
+};
+const todayNotes = () => {
+  const st = nstate();
+  if (st === "none") return [];
+  const done = resolvedIds();
+  return NOTES.map((n, i) => {
+    const ok = done.includes(n.id) || n.status !== "needs_check";
+    const dayText = (() => { try { return sessionStorage.getItem(`${NKEY}.day`); } catch { return null; } })();
+    const edited = (() => { try { return JSON.parse(sessionStorage.getItem(`${NKEY}.edit.${n.id}`) ?? "null") as { key: string; value: string }[] | null; } catch { return null; } })();
+    const base = { ...n, input_id: "in-1", content: { items: [...n.content.items.map((l) => ({ ...l, value: edited?.find((e) => e.key === l.key)?.value ?? l.value })).filter((l) => l.key !== "supplies").map((l) => (l.key === "day" && dayText ? { ...l, value: dayText } : l)), ...supLine()] }, status: ok ? "ready" : n.status, open_checks: ok ? [] : n.open_checks, photos: [{ photo_id: "cp-001", file_url: "/api/v1/class-photos/cp-001/file", caption: "블록으로 탑 쌓기" }] };
+    return st === "sent" ? { ...base, status: "sent", confirmed_at: at("16:40"), sent_at: at("16:47"), replies: i % 7 === 2 ? [REPLY(i, at(i === 2 ? "17:10" : "17:32"), i === 2 ? "awaiting_review" : "completed")] : [] } : base;
+  });
+};
+/* 자료 단계: 오늘 관찰 기록(API: GET /classrooms/{id}/records → DailyRecordsOut). 17명에게 남김, 3명은 기록 없음 */
+const REC_KEY = "yuchion.mock.records";
+const newRecs = (): unknown[] => { try { return JSON.parse(sessionStorage.getItem(REC_KEY) ?? "[]"); } catch { return []; } };
+const RECORDS = () => [...newRecs(), ...RECORDS0()];
+const RECORDS0 = () => CHILDREN.slice(0, 17).flatMap((c, i) => (i % 2 ? [0] : [0, 1]).map((j) => ({ id: `rec-${i}-${j}`, child_id: c.id, classroom_id: CLASS, note_date: DAY, author_id: "t1", body: j ? "친구에게 낙엽을 나눠 줬어요." : "낙엽 크기를 비교하며 이야기했어요.", created_at: at(j ? "11:20" : "10:40") })));
+/* 활동 후보(API: POST /classrooms/{id}/note-activities/suggest → ActivitySuggestions). 사진은 반 사진(cp-*) 그대로 */
+const SUGGEST = { activities: [
+  { title: "블록으로 탑 쌓기", text: "색깔 블록을 높이 쌓아 탑을 만들었어요. 무너지지 않게 큰 블록을 아래에 두는 방법을 친구들과 찾아봤어요.", photo_ids: ["cp-001", "cp-017"], cover_photo_id: "cp-001", sources: ["photo"], confirmed: false, check_note: null },
+  { title: "텃밭에 물 주기", text: "바깥놀이 시간에 물뿌리개로 텃밭 꽃에 물을 주었어요. 흙이 젖어 색이 바뀌는 것을 살펴봤어요.", photo_ids: ["cp-009"], cover_photo_id: "cp-009", sources: ["photo"], confirmed: false, check_note: null },
+  { title: "그림 그리기", text: "좋아하는 것을 떠올려 크레파스로 그림을 그리고 친구에게 소개했어요.", photo_ids: ["cp-013"], cover_photo_id: "cp-013", sources: ["photo"], confirmed: false, check_note: null },
+  { title: "탬버린 연주", text: "노래에 맞춰 탬버린을 흔들며 박자를 느껴 봤어요.", photo_ids: ["cp-005"], cover_photo_id: "cp-005", sources: ["photo"], confirmed: false, check_note: null },
+], unused_photo_ids: [] };
+let draftPolls = 0;
 const notesOn = (date: string) =>
-  date >= DAY ? NOTES : CHILDREN.map((c, i) => ({ id: `n-${date}-${i}`, child_id: c.id, note_date: date, status: "sent", content: { items: [] }, open_checks: [], confirmed_at: `${date}T07:40:00Z`, sent_at: `${date}T07:47:00Z`, version: 1, photos: [],
-    replies: i % 6 === 1 ? [{ request_id: `r-${date}-${i}`, body: "오늘도 고맙습니다.", status: "answered", created_at: `${date}T10:20:00Z` }] : [] }));
+  date === DAY ? todayNotes() : date > DAY ? [] : CHILDREN.map((c, i) => ({ id: `n-${date}-${i}`, child_id: c.id, note_date: date, status: "sent", content: { items: [{ key: "day", label: "오늘 하루", value: "바깥놀이에서 낙엽을 모아 크기 순서대로 늘어놓았어요.", source: { type: "teacher_input" } }, { key: "supplies", label: "준비물", value: "내일 체육복을 준비해 주세요.", source: { type: "document" } }, ...(i % 3 === 0 ? [{ key: "child", label: "아이 메모", value: PAST_STORY[i % PAST_STORY.length], source: { type: "teacher_input" } }] : [])] }, open_checks: [], confirmed_at: `${date}T07:40:00Z`, sent_at: `${date}T07:47:00Z`, version: 1, photos: [],
+    replies: i % 6 === 1 ? [REPLY(i, `${date}T10:20:00Z`, "completed", date)] : [] }));
 
 type Route = [RegExp, (path: string) => unknown];
 const GET: Route[] = [
@@ -122,6 +182,39 @@ export function mockApi(path: string, init?: RequestInit): unknown {
   if (!MOCK_ON || path.startsWith("/api/v1/auth/") || path === "/api/v1/me") return undefined;
   const method = (init?.method ?? "GET").toUpperCase();
   if (method === "POST" && path.startsWith("/api/v1/staff/ask")) return ask(init);
+  /* 반 사진 올리기(POST /classrooms/{id}/class-photos, files): 고른 파일을 이 탭 안에서만 보여 준다(새로고침하면 사라짐) */
+  if (method === "POST" && /\/classrooms\/[^/]+\/class-photos(\?|$)/.test(path) && init?.body instanceof FormData) {
+    for (const f of init.body.getAll("files")) if (f instanceof File) UPLOADED.push({ id: `up-${String(UPLOADED.length + 1).padStart(3, "0")}`, url: URL.createObjectURL(f), type: f.type, size: f.size });
+    return { items: [] };
+  }
+  /* 관찰 기록 남기기(POST /classrooms/{id}/records, DailyRecordIn): 목록에 바로 더한다 */
+  if (method === "POST" && /\/classrooms\/[^/]+\/records/.test(path)) {
+    const b = JSON.parse(String(init?.body ?? "{}")) as { child_id: string; body: string; note_date?: string };
+    const rec = { id: `rec-new-${Date.now()}`, child_id: b.child_id, classroom_id: CLASS, note_date: b.note_date ?? DAY, author_id: "t1", body: b.body, created_at: new Date().toISOString() };
+    try { sessionStorage.setItem(REC_KEY, JSON.stringify([...newRecs(), rec])); } catch { /* 목데이터 */ }
+    return rec;
+  }
+  if (method === "POST" && /\/note-activities\/suggest/.test(path)) return structuredClone(SUGGEST);
+  if (method === "POST" && (path === "/api/v1/daily-notes/drafts" || path.endsWith("/regenerate"))) { try { sessionStorage.setItem(`${NKEY}.sup`, String(JSON.parse(String(init?.body ?? "{}")).supplies ?? "")); } catch { /* 목데이터 */ } }
+  if (method === "POST" && path === "/api/v1/daily-notes/drafts") { try { sessionStorage.setItem(`${NKEY}.day`, ((JSON.parse(String(init?.body ?? "{}")).activity_items ?? []) as { text: string }[]).map((x) => x.text).join(" ")); } catch { /* 목데이터 */ } setN("made"); draftPolls = 0; return { input_id: "in-1", draft_status: "running", error: null }; }
+  if (method === "POST" && /^\/api\/v1\/daily-notes\/drafts\/[^/]+\/regenerate$/.test(path)) {
+    /* 활동을 다시 고른 경우: 새 활동 문장으로 초안을 다시 쓴다. 확인한 아이를 어떻게 할지는 서버와 정해야 해서 목데이터는 그대로 둔다 */
+    const body = JSON.parse(String(init?.body ?? "{}")) as { activity_items?: { text: string }[] };
+    try { sessionStorage.setItem(`${NKEY}.day`, (body.activity_items ?? []).map((a) => a.text).join(" ")); } catch { /* 목데이터 */ }
+    setN("made"); draftPolls = 0;
+    return { input_id: path.split("/")[5], draft_status: "running", error: null, kept_edited: 0 };
+  }
+  if (method === "GET" && path.startsWith("/api/v1/daily-notes/drafts/")) return { input_id: "in-1", draft_status: ++draftPolls >= 3 ? "succeeded" : "running", error: null };
+  if (method === "POST" && path === "/api/v1/daily-notes/send") { setN("sent"); return { sent_count: CHILDREN.length }; }
+  if (method === "PATCH" && /^\/api\/v1\/daily-notes\/n\d+$/.test(path)) {
+    const id = path.split("/").pop()!;
+    try { sessionStorage.setItem(`${NKEY}.resolved`, JSON.stringify([...new Set([...resolvedIds(), id])])); } catch { /* 목데이터 */ }
+    /* 고친 문장(content)을 보냈으면 그 알림장 줄을 바꿔 둔다 */
+    const body = JSON.parse(String(init?.body ?? "{}")) as { content?: { items: { key: string; value: string }[] } };
+    if (body.content) try { sessionStorage.setItem(`${NKEY}.edit.${id}`, JSON.stringify(body.content.items)); } catch { /* 목데이터 */ }
+    return { note: todayNotes().find((n) => n.id === id) };
+  }
+  if (method === "GET" && /\/classrooms\/[^/]+\/records/.test(path)) return { items: RECORDS() };
   if (method !== "GET") return {}; // 시연 중 저장·삭제가 팀 서버에 가지 않게
   for (const [re, make] of GET) if (re.test(path)) return structuredClone(make(path));
   return undefined;
@@ -159,6 +252,8 @@ export function mockFile(path: string): string | undefined {
   if (!MOCK_ON) return undefined;
   const meal = path.match(/^\/api\/v1\/meal-photos\/(\d{4}-\d{2}-\d{2})\/file/);
   if (meal) return Object.entries(MEAL_URL).find(([k]) => k.endsWith(`/${meal[1]}.webp`))?.[1];
+  const up = path.match(/^\/api\/v1\/class-photos\/(up-\d{3})\/file/);
+  if (up) return UPLOADED.find((u) => u.id === up[1])?.url;
   const cp = path.match(/^\/api\/v1\/class-photos\/cp-(\d{3})\/file/);
   if (cp) return Object.entries(SCENE_URL).find(([k]) => k.endsWith(`solo-${cp[1]}.jpg`))?.[1];
   const face = path.match(/^\/api\/v1\/children\/([0-9a-f-]+)\/profile-photo/);
@@ -227,15 +322,17 @@ const cardDetail = (path: string) => {
     request: { id: `r-${id}`, type: c.request_type, child_name: c.child_name, body: d.body, created_at: at("10:12") },
     messages: [{ id: 1, sender_type: "parent", sender_role: "guardian", body: d.body, created_at: at("10:12") }],
     evidence: d.evidence, warnings: [], parent_choices: [], rule: null, director_instruction: null,
-    timeline: [{ action: "created", at: at("10:12") }, { action: "classified", at: at("10:12") }, { action: "drafted", at: at("10:13") }, ...(d.check ? [{ action: "checked", at: at("10:13") }] : [])],
+    timeline: [["created", "parent", null, "10:12"], ["classified", "agent", "답변 AI", "10:12"], ["drafted", "agent", "답변 AI", "10:13"], ...(d.check ? [["checked", "agent", "답변 AI", "10:13"]] : [])].map(([action, actor_type, agent_name, t], i) => ({ id: i + 1, action, actor_type, agent_name, request_id: null, card_id: null, actor_id: null, from_status: null, to_status: null, detail: {}, created_at: at(t as string) })), // API EventView
   };
 };
 
 /* 오늘 반 사진 얼굴 확인(API: 반 사진 하루치 PhotoDay). 사진은 팀 시드 virtual_photos/scenes 혼자 나온 장면 */
 const SCENE_URL = import.meta.glob("../../../../data/fixtures/virtual_photos/scenes/solo-{001,005,009,013,017}.jpg", { query: "?url", import: "default", eager: true }) as Record<string, string>;
 const SCENES = [["001", 3], ["005", 4], ["009", 5], ["013", 6], ["017", 7]] as const; /* [파일, KIDS 순번(가온=3 …)] */
+const UPLOADED: { id: string; url: string; type: string; size: number }[] = [];
 const photoDay = () => ({
-  items: SCENES.map(([f]) => ({ id: `cp-${f}`, classroom_id: CLASS, taken_on: DAY, status: "review", media_type: "image/jpeg", size_bytes: 120000, blur_score: null, file_url: `/api/v1/class-photos/cp-${f}/file` })),
+  items: [...SCENES.map(([f]) => ({ id: `cp-${f}`, classroom_id: CLASS, taken_on: DAY, status: "review", faces: [], media_type: "image/jpeg", size_bytes: 120000, blur_score: null, file_url: `/api/v1/class-photos/cp-${f}/file` })),
+    ...UPLOADED.map((u) => ({ id: u.id, classroom_id: CLASS, taken_on: DAY, status: "ready", faces: [], media_type: u.type, size_bytes: u.size, blur_score: null, file_url: `/api/v1/class-photos/${u.id}/file` }))],
   children: [], blurry: [], unclassified: [],
   /* 서버(agents/photos/decide.py)는 자신 있는 얼굴은 자동으로 붙이고(auto), 애매한 얼굴만 후보와 함께 review(decision "ambiguous")로 보낸다 */
   review: SCENES.map(([f, k], i) => ({ id: `face-${f}`, photo_id: `cp-${f}`, box: [0.3, 0.15, 0.4, 0.45], det: 0.97, decision: "ambiguous", child_id: null, decided_by: null, decided_at: null,
@@ -253,8 +350,10 @@ const ASK: Record<string, { answer: string; evidence: ReturnType<typeof EV>[] }>
   "겨울방학 언제야?": { answer: "자료마다 날짜가 달라요. 겨울방학 안내는 12/24, 2학기 학사 일정표는 12/26 시작으로 적혀 있어요. 어느 날이 맞는지 원에 확인해 주세요.",
     evidence: [EV("겨울방학 안내", "1쪽", "겨울방학: 2026년 12월 24일(목) ~ 2027년 1월 3일(일)", "2026-11-02"), EV("2학기 학사 일정표", "1쪽", "| 2026-12-26(토) ~ 2027-01-03(일) | 겨울방학 | 전체 |", "2026-09-01")] },
 };
+/* /staff/ask 근거는 StaffEvidence 모양(document_id·title·location·effective_date, 인용 없음) */
+const staffEv = (e: ReturnType<typeof EV>, i: number) => ({ document_id: `doc-ask-${i}`, title: e.document_title, location: e.location, effective_date: e.effective_from });
 const ask = (init?: RequestInit) => {
   const q = String((JSON.parse(String(init?.body ?? "{}")) as { question?: string }).question ?? "").trim();
   const a = ASK[q];
-  return a ? { ...a, conflict: q.includes("겨울방학") } : { answer: "찾은 자료가 없어요. 원 자료에 없는 내용이라 답하지 않았어요.", evidence: [], conflict: false };
+  return a ? { answer: a.answer, evidence: a.evidence.map(staffEv), conflict: q.includes("겨울방학") } : { answer: "찾은 자료가 없어요. 원 자료에 없는 내용이라 답하지 않았어요.", evidence: [], conflict: false };
 };

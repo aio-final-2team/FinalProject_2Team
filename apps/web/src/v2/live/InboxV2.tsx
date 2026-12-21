@@ -1,85 +1,99 @@
 import { useState } from "react";
 import { Link } from "react-router";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { api } from "@/api/client";
 import { Chev } from "./Icons";
 import { Face, useKidPhotos } from "./media";
 
 /**
- * 받은함(v2). 12/18 성주: 한 줄 = 아이 이름 · 종류(문의/상담/민원) · 요약 · 처리 일정 + 상태 하나, 오른쪽 '>'.
- * 기한·보낸 분은 쓰지 않는다. 들어가면 답변 AI가 안내한다(받은함 안 화면). 목데이터.
+ * 받은함(v2). 12/18 성주: 한 줄 = 아이 이름 · 종류(문의/상담/민원) · 요약 + 상태 하나, 오른쪽 '>'. 기한·보낸 분은 쓰지 않는다.
+ * 데이터: GET /cards?filter=needs_review|in_progress|done (CardItem). 긴급(is_urgent)이 맨 위. 20건씩, 'N건 더 보기'.
  */
-type Kind = "문의" | "상담" | "민원";
-type Item = { id: string; child: string; kind: Kind; summary: string; when: string; status: string; tone: "now" | "ok" | "wait" | "done"; urgent?: boolean };
-const DATA: Record<"need" | "doing" | "done", Item[]> = {
-  need: [
-    { id: "k1", child: "건우", kind: "민원", summary: "무릎 다친 일 설명 요청", when: "오늘 하원 전 연락", status: "확인 필요", tone: "now", urgent: true },
-    { id: "k2", child: "하윤", kind: "문의", summary: "내일 준비물", when: "오늘 17:00 전 답장", status: "확인 필요", tone: "now" },
-    { id: "k5", child: "서아", kind: "상담", summary: "낮잠 습관 상담 신청", when: "상담 시간 정하기", status: "확인 필요", tone: "now" },
-  ],
-  doing: [
-    { id: "k3", child: "서준", kind: "상담", summary: "친구 관계 이야기", when: "오늘 16:00 화상 상담", status: "확정", tone: "ok" },
-    { id: "k4", child: "지호", kind: "문의", summary: "낮잠 이불 교체", when: "내일 등원 때 전달", status: "진행 중", tone: "wait" },
-  ],
-  done: [
-    { id: "k6", child: "도윤", kind: "문의", summary: "체육복 입고 등원하는 날", when: "어제 18:10 답장함", status: "끝남", tone: "done" },
-    { id: "k7", child: "아린", kind: "상담", summary: "편식 상담", when: "12월 9일 상담함", status: "끝남", tone: "done" },
-  ],
+type CardItem = { id: string; status: string; status_label: string; child_name: string | null; request_type: string | null; title: string; is_urgent: boolean };
+type CardList = { items: CardItem[]; total: number; counts?: Record<string, number> };
+const KIND: Record<string, { label: string; style?: React.CSSProperties }> = {
+  inquiry: { label: "문의" },
+  consult: { label: "상담", style: { background: "var(--lav-tint)", color: "var(--lav)" } },
+  consultation: { label: "상담", style: { background: "var(--lav-tint)", color: "var(--lav)" } },
+  complaint: { label: "민원", style: { background: "#FDECEC", color: "#B42318" } },
 };
 const TABS = [
-  { k: "need" as const, label: "확인 필요" },
-  { k: "doing" as const, label: "진행 중" },
-  { k: "done" as const, label: "끝남" },
-];
-const TONE = { now: { color: "var(--blue)" }, ok: { color: "var(--ok)" }, wait: { color: "var(--ink2)" }, done: { color: "var(--ink3)" } };
+  { k: "needs_review", label: "확인 필요", tone: { color: "var(--blue)" } },
+  { k: "in_progress", label: "진행 중", tone: { color: "var(--ink2)" } },
+  { k: "done", label: "끝남", tone: { color: "var(--ink3)" } },
+] as const;
+type Tab = (typeof TABS)[number]["k"];
+const PAGE = 20;
+const EMPTY: Record<Tab, [string, string]> = {
+  needs_review: ["확인할 글이 없어요", "새 문의가 오면 답변 AI가 초안을 써서 여기에 올려요."],
+  in_progress: ["진행 중인 글이 없어요", ""],
+  done: ["끝난 글이 없어요", ""],
+};
 
 export default function InboxV2() {
-  const [tab, setTab] = useState<"need" | "doing" | "done">("need");
-  const list = DATA[tab];
+  const [tab, setTab] = useState<Tab>("needs_review");
+  const [size, setSize] = useState(PAGE);
+  const q = useQuery({ queryKey: ["v2-inbox", tab, size], queryFn: () => api<CardList>(`/api/v1/cards?filter=${tab}&size=${size}`), placeholderData: keepPreviousData });
+  const list = [...(q.data?.items ?? [])].sort((x, y) => Number(y.is_urgent) - Number(x.is_urgent));
   const photoOf = useKidPhotos();
+  const tone = TABS.find((t) => t.k === tab)!.tone;
+  const total = q.data?.total ?? 0;
   return (
     <>
       <header className="hd"><div className="f1"><h1>받은함</h1><p className="sub">보호자 문의 · 상담 · 민원</p></div></header>
       <div className="under" role="tablist">
         {TABS.map((t) => (
-          <button key={t.k} type="button" role="tab" aria-selected={tab === t.k} className={tab === t.k ? "on" : ""} onClick={() => setTab(t.k)}>
-            {t.label} <b className="num">{DATA[t.k].length}</b>
+          <button key={t.k} type="button" role="tab" aria-selected={tab === t.k} className={tab === t.k ? "on" : ""} onClick={() => { setTab(t.k); setSize(PAGE); }}>
+            {t.label} {q.data?.counts?.[t.k] != null && <b className="num">{q.data.counts[t.k]}</b>}
           </button>
         ))}
       </div>
       <main className="main" style={{ paddingTop: 14 }}>
-        <section className="card flush"><div className="list">
-          {list.map((i) => (
-            <Link key={i.id} to={`/teacher/inbox/${i.id}`} className="li" style={{ alignItems: "flex-start", paddingBlock: 12 }}>
-              <span style={{ marginTop: 2 }}><Face name={i.child} photo={photoOf(i.child)} /></span>
-              <div className="f1" style={{ minWidth: 0 }}>
-                <p className="t" style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                  {i.child}
-                  <span className="chip" style={i.kind === "민원" ? { background: "#FDECEC", color: "#B42318" } : i.kind === "상담" ? { background: "var(--lav-tint)", color: "var(--lav)" } : undefined}>{i.kind}</span>
-                </p>
-                <p className="m" style={{ color: "var(--ink)", fontSize: 14, marginTop: 4 }}>{i.summary}</p>
-                <p className="m num" style={{ marginTop: 2 }}>{i.when}</p>
-              </div>
-              <span style={{ fontSize: 13, fontWeight: 700, whiteSpace: "nowrap", marginTop: 3, ...TONE[i.tone] }}>{i.status}</span>
-              <span className="chev" style={{ marginTop: 2 }}><Chev /></span>
-            </Link>
-          ))}
-        </div></section>
-        {tab === "need" && (
-          <details className="card">
-            <summary className="sh" style={{ listStyle: "none", cursor: "pointer" }}><h2 style={{ fontSize: 15, color: "var(--ink2)" }}>답변 AI가 바로 답한 문의 2</h2><span className="chev"><Chev /></span></summary>
+        {q.isError ? (
+          <Empty title="받은함을 불러오지 못했어요" sub="잠시 뒤 다시 열어 주세요." />
+        ) : !q.isLoading && !list.length ? (
+          <Empty title={EMPTY[tab][0]} sub={EMPTY[tab][1]} />
+        ) : (
+          <section className="card flush">
             <div className="list">
-              <Row child="수아" summary="12월 원 일정" />
-              <Row child="이안" summary="이번 주 식단" />
+              {list.map((i) => {
+                const k = KIND[i.request_type ?? ""] ?? KIND.inquiry;
+                const name = i.child_name ?? "";
+                return (
+                  <Link key={i.id} to={`/teacher/inbox/${i.id}`} className="li" style={{ alignItems: "flex-start", paddingBlock: 12 }}>
+                    <span style={{ marginTop: 2 }}><Face name={name || "?"} photo={photoOf(name)} /></span>
+                    <div className="f1" style={{ minWidth: 0 }}>
+                      <p className="t" style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                        {name}
+                        {i.is_urgent ? <span style={{ background: "#FF8086", color: "var(--navy)", borderRadius: 999, padding: "1px 7px", fontSize: 11, fontWeight: 800 }}>긴급</span> : <span className="chip" style={k.style}>{k.label}</span>}
+                      </p>
+                      <p className="m" style={{ color: "var(--ink)", fontSize: 14, marginTop: 4, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{i.title}</p>
+                    </div>
+                    <span style={{ fontSize: 13, fontWeight: 700, whiteSpace: "nowrap", marginTop: 3, ...tone }}>{i.status_label}</span>
+                    <span className="chev" style={{ marginTop: 2 }}><Chev /></span>
+                  </Link>
+                );
+              })}
             </div>
-            <p className="cap">원 자료로 답한 문의예요. 선생님 확인 없이 갔어요.</p>
-          </details>
+            {total > list.length && (
+              <button type="button" className="li" style={{ justifyContent: "center", color: "var(--blue)", fontWeight: 700, width: "100%" }} onClick={() => setSize((v) => v + PAGE)}>
+                {Math.min(PAGE, total - list.length)}건 더 보기
+              </button>
+            )}
+          </section>
         )}
       </main>
     </>
   );
 }
 
-function Row({ child, summary }: { child: string; summary: string }) {
+/** 빈 화면 공통(12/18 설계 7번): 온 캐릭터, 굵은 한 줄, 다음에 생길 일 한 줄 */
+export function Empty({ title, sub }: { title: string; sub?: string }) {
   return (
-    <div className="li"><div className="f1"><p className="t" style={{ display: "flex", gap: 6, alignItems: "center" }}>{child}<span className="chip">문의</span></p><p className="m">{summary}</p></div><span style={{ fontSize: 13, fontWeight: 700, color: "var(--ink3)" }}>끝남</span></div>
+    <section className="card" style={{ alignItems: "center", textAlign: "center", padding: "28px 20px", gap: 8 }}>
+      <img src="/v2/on.svg" alt="" style={{ width: 44, height: 44 }} />
+      <p className="hl">{title}</p>
+      {sub && <p className="fn">{sub}</p>}
+    </section>
   );
 }

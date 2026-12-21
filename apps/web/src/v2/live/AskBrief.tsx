@@ -4,7 +4,7 @@ import { useQueries, useQuery } from "@tanstack/react-query";
 import { api } from "@/api/client";
 import { usePhotoUrl } from "@/api/feed";
 import { Chev } from "./Icons";
-import { EvidenceChips, Face, thisWeek, useClassId, useKids, type Evidence } from "./media";
+import { EditField, EvidenceChips, Face, thisWeek, useClassId, useKids, type Evidence } from "./media";
 
 /**
  * AI에게 묻기 첫 말: 각 AI가 준비해 둔 일을 먼저 볼 순서대로 한 줄씩(12/18 성주: 카드 대신 목록, 한 번에 하나만 펼침).
@@ -45,9 +45,9 @@ export function AskBrief() {
   ].filter((r) => !done[r.key]);
   const loading = cards.isLoading || notes.isLoading;
   return (
-    <div className="row" style={{ gap: 8, alignItems: "flex-start" }}>
-      <img src="/v2/on.svg" alt="" style={{ width: 28, height: 28, marginTop: 2 }} />
-      <div className="bub ans" style={{ maxWidth: "100%", flex: 1, display: "flex", flexDirection: "column", gap: 4 }}>
+    <div className="row" style={{ gap: 8, alignItems: "flex-start", width: "100%", minWidth: 0 }}>
+      <img src="/v2/on.svg" alt="" style={{ width: 28, height: 28, marginTop: 2, flex: "none" }} />
+      <div className="bub ans" style={{ maxWidth: "100%", flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 4 }}>
         <span>{loading ? "확인할 일을 모으는 중이에요…" : rows.length ? "먼저 볼 순서대로 정리했어요." : "지금 확인할 일은 없어요."}</span>
         {rows.map((r, i) => {
           const on = open === r.key;
@@ -87,9 +87,9 @@ function ReplyBody({ id, onDone }: { id: string; onDone: () => void }) {
   };
   return (
     <>
-      {edit === null ? <p style={{ fontSize: 13, lineHeight: 1.55 }}>{d.card.draft.text}</p> : <textarea value={edit} onChange={(e) => setEdit(e.target.value)} rows={4} style={{ font: "inherit", fontSize: 13, width: "100%", border: 0, borderRadius: 8, padding: 8, background: "var(--card)", resize: "vertical" }} />}
+      {edit === null ? <p style={{ fontSize: 13, lineHeight: 1.55 }}>{d.card.draft.text}</p> : <EditField label="답장" max={2000} small value={edit} onChange={setEdit} />}
       <EvidenceChips items={d.evidence} />
-      <Btns left={edit === null ? <button type="button" className="btn gray f1" style={smg} onClick={() => setEdit(d.card.draft.text ?? "")}>고치기</button> : <button type="button" className="btn gray f1" style={smg} onClick={() => setEdit(null)}>고치기 취소</button>}
+      <Btns left={edit === null ? <button type="button" className="btn gray f1" style={smg} onClick={() => setEdit(d.card.draft.text ?? "")}>고치기</button> : <button type="button" className="btn gray f1" style={smg} onClick={() => setEdit(null)}>취소</button>}
         right={<button type="button" className="btn pri" style={{ ...sm, flex: 2 }} onClick={send}>{edit !== null ? "고친 대로 보내기" : "이대로 보내기"}</button>} />
     </>
   );
@@ -121,7 +121,7 @@ function FaceBody({ review, file, name, photo, kids, onDone }: { review: Review;
   const pick = other ? kids.filter((k) => !review.candidates.some((c) => c.child_id === k)) : review.candidates.map((c) => c.child_id);
   return (
     <>
-      {img.data ? <img src={img.data} alt="확인할 얼굴이 있는 사진" style={{ width: "100%", aspectRatio: "16 / 9", objectFit: "cover", borderRadius: 10 }} /> : <span style={{ aspectRatio: "16 / 9", background: "var(--fill2)", borderRadius: 10 }} />}
+      {img.data ? <img src={img.data} alt="확인할 얼굴이 있는 사진" className="pic sm" /> : <span className="pic sm" />}
       <p className="fn">누구인지 확실하지 않아서 붙이지 않았어요.</p>
       <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
         {pick.map((id) => (

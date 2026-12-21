@@ -1,6 +1,6 @@
 
 import { useMemo, useRef, useState } from "react";
-import { useLocation, useNavigate } from "react-router";
+import { useLocation, useNavigate, useSearchParams } from "react-router";
 import { useNotes } from "@/api/notes";
 import { useQueries } from "@tanstack/react-query";
 import { api } from "@/api/client";
@@ -24,6 +24,8 @@ import { useRecords } from "./store";
  * 알림장에서 직접 추가하도록 안내한다.
  */
 export function RecordsPage() {
+  const [params] = useSearchParams();
+  const fromNotes = params.get("return") === "notes";
   const { user } = useSession();
   const cid = user?.classroom_ids[0];
   const date = todayKST();
@@ -55,7 +57,7 @@ export function RecordsPage() {
 
   return (
     <div className="mx-auto max-w-[680px] px-4 pb-32 lg:pb-10">
-      <ScreenTop back={nb ? undefined : { to: "/teacher/home", label: "홈" }} title={nb?.title ?? "관찰 기록"} sub={`${dateLabel(date)} · 수업 중 기억해 둘 내용을 짧게 남겨 주세요`} />
+      <ScreenTop back={nb ? undefined : fromNotes ? { to: "/teacher/notes", label: "알림장으로" } : { to: "/teacher/home", label: "홈" }} title={nb?.title ?? "관찰 기록"} sub={`${dateLabel(date)} · 수업 중 기억해 둘 내용을 짧게 남겨 주세요`} />
       {nb?.top}
 
       <div className="mt-4 rounded-[22px] bg-card p-4 shadow-card">
@@ -66,7 +68,7 @@ export function RecordsPage() {
         <div className="mt-2 flex gap-[3px]" aria-hidden>
           {all.map((k, i) => <i key={k.id} className={`h-1.5 flex-1 rounded-full ${i < recordedKids.length ? "bg-[var(--home-mint,#6fcfb0)]" : "bg-fill"}`} />)}
         </div>
-        <p className="mt-2 text-caption text-ink2">관찰 기록은 알림장 초안을 만들 때 아이별 내용으로 반영돼요. 보호자에게 바로 보이지 않아요.</p>
+        <p className="mt-2 text-caption text-ink2">짧게 적어도 알림장 AI가 아이별 문장으로 다듬어요. 관찰 기록은 알림장 초안을 만들 때 아이별 내용으로 반영돼요. 보호자에게 바로 보이지 않아요.</p>
       </div>
 
 
