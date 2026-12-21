@@ -1,4 +1,3 @@
-import { mockApi, mockFile } from "@/mocks/teacherMock";
 const BASE = import.meta.env.VITE_API_BASE_URL ?? "";
 const TOKEN_KEY = "yuchion.token";
 /** 로그인 유지(#444): 30일 재발급 토큰. 탭·앱을 닫아도 남도록 localStorage에 둔다 */
@@ -103,9 +102,6 @@ export function refreshSession(): Promise<Refreshed | null> {
 }
 
 export async function api<T>(path: string, init?: RequestInit, retried = false): Promise<T> {
-  /* 시연용 목데이터(src/mocks/teacherMock.ts, ?mock=1로 켬). 맡지 않는 주소는 그대로 서버로 */
-  const mocked = mockApi(path, init);
-  if (mocked !== undefined) return mocked as T;
   const token = getToken();
   const res = await fetch(`${BASE}${path}`, {
     ...init,
@@ -146,8 +142,6 @@ export async function api<T>(path: string, init?: RequestInit, retried = false):
 
 /** 사진 파일은 로그인 토큰이 있어야 받을 수 있어 <img src>에 주소만 넣으면 안 보인다. 토큰을 붙여 받은 뒤 임시 주소로 바꾼다 */
 export async function fetchBlobUrl(path: string, retried = false): Promise<string> {
-  const mocked = mockFile(path);
-  if (mocked) return mocked;
   const token = getToken();
   const res = await fetch(`${BASE}${path}`, { headers: token ? { Authorization: `Bearer ${token}` } : {}, signal: AbortSignal.timeout(30_000) });
   if (res.status === 401 && token) {

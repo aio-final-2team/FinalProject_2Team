@@ -11,7 +11,7 @@ import { useSession } from "@/app/session";
 /**
  * v2 화면이 쓰는 사진·식단 연결부. 팀 서버 API 그대로 부른다:
  * 식단표 = 자료(API 29) 본문 표, 급식 참고 사진 = API 76(목록)·77(파일), 아이 사진 = 아이 정보의 profile_photo(API 75).
- * 지금은 목데이터(teacherMock)가 같은 길로 팀 저장소 시드(data/fixtures/kg-demo-01)를 돌려준다. 연결할 때 화면은 안 바꾼다.
+ * 12/21 목데이터를 지우고 팀 서버 응답을 그대로 쓴다(Docker 빌드가 apps/web 밖 시드 파일을 읽지 못해서).
  */
 export function useWeekMenu(from: string, to: string) {
   const docs = useDocuments();
