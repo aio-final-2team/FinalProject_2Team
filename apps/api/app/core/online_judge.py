@@ -226,9 +226,9 @@ def sweep(*, model=None):
                         _notify(conn, dict(row, id=saved))
                         count += 1
                 except Exception as error:
-                    log.warning('quality_scoring_failed error_type=%s', type(error).__name__)
+                    log.warning('quality_scoring_failed error_type=%s', type(error).__name__, exc_info=(type(error), None, None))
     except Exception as error:
-        log.warning('quality_scoring_failed error_type=%s', type(error).__name__)
+        log.warning('quality_scoring_failed error_type=%s', type(error).__name__, exc_info=(type(error), None, None))
         return 0
     return count
 

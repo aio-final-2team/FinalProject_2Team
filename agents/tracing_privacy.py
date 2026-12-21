@@ -10,6 +10,8 @@ class PrivacyEvent(Enum):
     TRACING_DISABLED = "PII_TRACING_DISABLED"
     TRACING_ENABLED = "PII_TRACING_ENABLED"
     EXPIRED_REQUESTS = "expired_requests"
+    EXPIRED_LOGS = "expired_logs"
+    QUALITY_SCORING = "quality_scoring"
     MISSING_CARDS = "missing_cards"
     UNREAD_CARE = "unread_care"
     CLASS_PHOTOS = "class_photos"

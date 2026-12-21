@@ -54,7 +54,7 @@ celery_app.conf.update(
 @before_task_publish.connect
 def stamp(sender, headers, **kwargs):
     if sender and sender.startswith("yuchion.") and sender != daily_note_drafts.name:
-        headers["published_at"] = time()
+        headers["published_at"] = time() if os.getenv("PROCESS_ROLE") == "beat" else jobs.time()
 
 
 @task_prerun.connect
@@ -65,6 +65,8 @@ def measure_queue(task, **kwargs):
         info = req.delivery_info or {}
         jobs.queue_wait(info.get("routing_key"), task.name.split(".")[-1], sent,
                         req.retries + 1, bool(info.get("redelivered")))
+
+
 @after_setup_logger.connect
 @after_setup_task_logger.connect
 def protect_worker_logs(**kwargs):

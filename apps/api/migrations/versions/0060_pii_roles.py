@@ -140,7 +140,7 @@ def upgrade():
     op.execute("GRANT SELECT(id,org_id,card_id,created_at) ON events TO yuchion_bus")
     op.execute("GRANT USAGE ON SCHEMA pii_admin TO yuchion_bus")
     op.execute("""CREATE FUNCTION pii_admin.enqueue_bus_notification(org uuid, recipient uuid, title text,
-        body text, key text, deliver timestamptz) RETURNS TABLE(id uuid,org_id uuid,deliver_after timestamptz) LANGUAGE sql SECURITY DEFINER
+        body text, key text, deliver timestamptz) RETURNS TABLE(id bigint,org_id uuid,deliver_after timestamptz) LANGUAGE sql SECURITY DEFINER
         SET search_path=pg_catalog AS $$
         INSERT INTO public.notifications(org_id,recipient_id,kind,title,body,dedupe_key,deliver_after)
         VALUES (org,recipient,'bus_arriving',title,body,key,deliver) ON CONFLICT (dedupe_key) DO NOTHING
@@ -149,6 +149,18 @@ def upgrade():
     op.execute("ALTER FUNCTION pii_admin.enqueue_bus_notification(uuid,uuid,text,text,text,timestamptz) OWNER TO yuchion_migration")
     op.execute("REVOKE ALL ON FUNCTION pii_admin.enqueue_bus_notification(uuid,uuid,text,text,text,timestamptz) FROM PUBLIC")
     op.execute("GRANT EXECUTE ON FUNCTION pii_admin.enqueue_bus_notification(uuid,uuid,text,text,text,timestamptz) TO yuchion_bus")
+    op.execute("""CREATE FUNCTION pii_admin.missing_bus_alerts(org uuid, route uuid, direction text, run uuid)
+        RETURNS bigint LANGUAGE sql SECURITY DEFINER SET search_path=pg_catalog AS $$
+        SELECT count(*) FROM public.bus_stop_children a JOIN public.bus_stops s ON s.id=a.stop_id
+        JOIN public.child_guardians g ON g.child_id=a.child_id AND g.org_id=org
+        JOIN public.users u ON u.id=g.user_id AND u.org_id=g.org_id AND u.role='parent' AND u.is_active
+        WHERE s.route_id=route AND a.direction=missing_bus_alerts.direction AND NOT EXISTS (
+            SELECT FROM public.notifications n WHERE n.org_id=org
+              AND n.dedupe_key=concat('bus:',CAST(run AS text),':',a.child_id,':',u.id))
+        $$""")
+    op.execute("ALTER FUNCTION pii_admin.missing_bus_alerts(uuid,uuid,text,uuid) OWNER TO yuchion_migration")
+    op.execute("REVOKE ALL ON FUNCTION pii_admin.missing_bus_alerts(uuid,uuid,text,uuid) FROM PUBLIC")
+    op.execute("GRANT EXECUTE ON FUNCTION pii_admin.missing_bus_alerts(uuid,uuid,text,uuid) TO yuchion_bus")
     op.execute("GRANT USAGE,SELECT ON SEQUENCE events_id_seq,notifications_id_seq TO yuchion_bus")
     for table in LOCATION_TABLES:
         execute("REVOKE ALL ON TABLE {} FROM yuchion_app", table)

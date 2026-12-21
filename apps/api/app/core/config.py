@@ -55,10 +55,10 @@ class Settings:
     pii_index_key: str = field(default="", repr=False)
 
 
-def _retention_days(name, default):
-    days = int(os.getenv(name, default))
+def _positive_days(value):
+    days = int(value)
     if days <= 0:
-        raise ValueError(f"{name}: 0보다 큰 정수 필요")
+        raise ValueError("0보다 큰 정수 필요")
     return days
 
 
@@ -73,7 +73,7 @@ def _setting_value(name, convert, default, error_message):
 def load_settings() -> Settings:
     log_detail = os.getenv("LOG_DETAIL", Settings.log_detail)
     if log_detail not in ("basic", "debug"):
-        raise ValueError("LOG_DETAIL: basic 또는 debug 필요")
+        raise StartupConfigurationError("LOG_DETAIL: basic 또는 debug 필요")
     protect_tracing()
     agent_design = os.getenv("AGENT_DESIGN", "legacy")
     if agent_design not in ("a", "legacy"):
@@ -126,7 +126,10 @@ def load_settings() -> Settings:
         raise StartupConfigurationError("JWT_SECRET: DB·배포 모드에서는 예시·기본값이 아닌 32바이트 이상 키 필요")
     if backend == "db":
         from app.core.field_crypto import keyring
-        keyring()
+        try:
+            keyring()
+        except RuntimeError:
+            raise StartupConfigurationError("PII_KEYS·PII_ACTIVE_KEY·PII_INDEX_KEY: 키 설정을 확인해 주세요.") from None
         from app.core.sensitive_temp import directory
         directory()
     origins = os.getenv("CORS_ORIGINS", "http://localhost:5173")
@@ -157,8 +160,8 @@ def load_settings() -> Settings:
         data_backend=backend,
         agent_design=agent_design,
         log_detail=log_detail,
-        ai_run_retention_days=_retention_days("AI_RUN_RETENTION_DAYS", Settings.ai_run_retention_days),
-        access_log_retention_days=_retention_days("ACCESS_LOG_RETENTION_DAYS", Settings.access_log_retention_days),
+        ai_run_retention_days=_setting_value("AI_RUN_RETENTION_DAYS", _positive_days, Settings.ai_run_retention_days, "AI_RUN_RETENTION_DAYS: 0보다 큰 정수 필요"),
+        access_log_retention_days=_setting_value("ACCESS_LOG_RETENTION_DAYS", _positive_days, Settings.access_log_retention_days, "ACCESS_LOG_RETENTION_DAYS: 0보다 큰 정수 필요"),
         pii_keys=os.getenv("PII_KEYS", ""),
         pii_active_key=os.getenv("PII_ACTIVE_KEY", ""),
         pii_index_key=os.getenv("PII_INDEX_KEY", ""),

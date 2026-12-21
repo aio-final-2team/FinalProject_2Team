@@ -33,6 +33,8 @@ def _log_trace():
 
 class _ServiceFormatter(logging.Formatter):
     def format(self, record):
+        if record.pathname == "[redacted]":
+            return super().format(record)
         if record.name.partition(".")[0] not in SERVICE_LOGGERS or getattr(record, "has_location", False):
             return super().format(record)
         if record.exc_info:
@@ -61,7 +63,7 @@ def log_failure(exc, service=None):
     where = f"{Path(tb.tb_frame.f_code.co_filename).name}:{tb.tb_lineno}"
     log.log(logging.WARNING if service else logging.ERROR,
             "error_type=%s where=%s trace_id=%s service=%s", type(exc).__name__, where,
-            _log_trace(), service or "api", extra={"has_location": True})
+            _log_trace(), service or "api", extra={"has_location": True}, exc_info=(type(exc), None, None))
     return where
 
 
@@ -74,19 +76,20 @@ async def request_id_middleware(request: Request, call_next):
     api_token = active_trace_id.set(trace_id)
     log_token = server_trace_id.set(uuid4() if request.headers.get("X-Request-ID") else UUID(trace_id))
     try:
-        response = await call_next(request)
-    except Exception as exc:
-        where = log_failure(exc)
-        if settings.qa_tools:
-            qa_errors.append({"trace_id": trace_id, "org_id": getattr(request.state, "qa_org_id", None),
-                              "at": datetime.now(timezone.utc), "method": request.method, "path": request.url.path,
-                              "status": 500, "error_type": type(exc).__name__, "where": where})
-        response = error_response(request, 500, "INTERNAL_ERROR")
+        try:
+            response = await call_next(request)
+        except Exception as exc:
+            where = log_failure(exc)
+            if settings.qa_tools:
+                qa_errors.append({"trace_id": trace_id, "org_id": getattr(request.state, "qa_org_id", None),
+                                  "at": datetime.now(timezone.utc), "method": request.method, "path": request.url.path,
+                                  "status": 500, "error_type": type(exc).__name__, "where": where})
+            response = error_response(request, 500, "INTERNAL_ERROR")
+        if settings.data_backend == "db":
+            await run_in_threadpool(access_log.finish, request, response.status_code)
+        response.headers["X-Request-ID"] = trace_id
+        return response
     finally:
+        access_log.pending.reset(token)
         active_trace_id.reset(api_token)
         server_trace_id.reset(log_token)
-    if settings.data_backend == "db":
-        await run_in_threadpool(access_log.finish, request, response.status_code)
-    access_log.pending.reset(token)
-    response.headers["X-Request-ID"] = trace_id
-    return response

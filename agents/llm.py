@@ -22,8 +22,9 @@ from pathlib import Path
 from time import perf_counter
 from typing import Protocol
 
-log = logging.getLogger(__name__)
 from agents.tracing_privacy import protect_tracing
+
+log = logging.getLogger(__name__)
 
 TIMEOUT_SECONDS = 30.0
 RETRY_DELAYS = (1.0, 2.0)
@@ -157,7 +158,7 @@ class _Call:
             completion = getattr(usage, "completion_tokens", None) or getattr(usage, "output_tokens", 0)
             return prompt or 0, completion or 0
         except Exception as error:
-            log.warning("AI 토큰 확인 실패 error_type=%s", type(error).__name__)
+            log.warning("AI 토큰 확인 실패 error_type=%s", type(error).__name__, exc_info=(type(error), None, None))
             return 0, 0
 
 
@@ -190,7 +191,7 @@ def model_call(model, role, *, system="", user="", audio=None):
                    prompt_tokens=prompt, completion_tokens=completion, input_chars=size, output_text=call.output,
                    outcome="failed" if error_type else "ok", error_type=error_type or call.last_retry_error)
         except Exception as error:  # API 패키지가 없는 별도 실행이나 계측 오류도 모델 결과를 덮지 않는다.
-            log.warning("AI 기록 실패 error_type=%s", type(error).__name__)
+            log.warning("AI 기록 실패 error_type=%s", type(error).__name__, exc_info=(type(error), None, None))
 
 
 class OpenAIModel:
