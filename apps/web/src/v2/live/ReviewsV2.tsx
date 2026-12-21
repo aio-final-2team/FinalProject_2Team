@@ -45,7 +45,7 @@ export default function ReviewsV2() {
                 </button>
                 {on && (
                   <div style={{ display: "flex", flexDirection: "column", gap: 10, padding: "0 16px 14px" }}>
-                    {go && <Link to={go.to} style={{ color: "var(--blue)", fontWeight: 700, fontSize: 14 }}>{go.label} ›</Link>}
+                    {go && <Link to={go.to.startsWith("/teacher/inbox/") ? `${go.to}${go.to.includes("?") ? "&" : "?"}from=ai` : go.to} style={{ color: "var(--blue)", fontWeight: 700, fontSize: 14 }}>{go.label} ›</Link>}
                     {r.allowed_actions.length ? (
                       <div style={{ display: "flex", gap: 8 }}>
                         {r.allowed_actions.filter((a) => Object.hasOwn(ACTION, a)).map((a, i) => (

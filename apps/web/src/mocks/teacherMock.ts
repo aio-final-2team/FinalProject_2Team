@@ -250,6 +250,7 @@ export function mockApi(path: string, init?: RequestInit): unknown {
   if (!MOCK_ON || path.startsWith("/api/v1/auth/") || path === "/api/v1/me") return undefined;
   const method = (init?.method ?? "GET").toUpperCase();
   if (method === "POST" && path.startsWith("/api/v1/staff/ask")) return ask(init);
+  if (method === "POST" && /^\/api\/v1\/cards\/[^/]+\/(bookings|decisions)$/.test(path)) return { ok: true };
   /* 검토함(GET /staff/reviews, POST /staff/reviews/{id}/decisions): AI가 사람 확인을 넘긴 항목. 확인하면 목록에서 빠진다 */
   if (path.startsWith("/api/v1/staff/reviews")) {
     const m = path.match(/staff\/reviews\/([^/]+)\/decisions/);
@@ -440,10 +441,11 @@ const cardDetail = (path: string) => {
   const c = all.find((x) => x.id === id) ?? all[1];
   const d = DETAIL[id] ?? (id === "k8" ? { summary: "알림장 답장", body: REPLY_BODY[2], draft: "문의해 주셔서 감사합니다. 준비물을 확인해 안내드릴게요.", check: null, evidence: [] } : null) ?? { summary: (c as unknown as { title: string }).title, body: "확인 부탁드려요.", draft: "", check: null, evidence: [] };
   return {
-    card: { id, status: c.status, version: 1, kind: "reply", summary: d.summary, draft: { text: d.draft, ...(d.risk ? { risk_reason: d.risk } : {}) }, check_result: d.check, check_attempts: d.check ? 1 : 0, status_label: c.status_label, note_batch: null },
+    card: { id, status: c.status, version: 1, kind: id === "k3" ? "consult_slots" : "reply", summary: d.summary, draft: { text: d.draft, ...(d.risk ? { risk_reason: d.risk } : {}) }, check_result: d.check, check_attempts: d.check ? 1 : 0, status_label: c.status_label, note_batch: null },
     request: { id: id === "k8" ? "r-t-2" : `r-${id}`, type: c.request_type, child_name: c.child_name, body: d.body, created_at: at("10:12") },
     messages: [{ id: 1, sender_type: "parent", sender_role: "guardian", body: d.body, created_at: at("10:12") }],
-    evidence: d.evidence, warnings: [], parent_choices: [], rule: null, director_instruction: null,
+    evidence: d.evidence, warnings: [], rule: null, director_instruction: null,
+    parent_choices: id === "k3" ? [{ slot_id: 31, period: { start: `${DAY}T16:00:00+09:00`, end: `${DAY}T16:30:00+09:00` }, room: "화상", chosen_at: at("10:12"), hold_expires_at: at("18:00") }, { slot_id: 32, period: { start: `${DAY}T17:00:00+09:00`, end: `${DAY}T17:30:00+09:00` }, room: "대면 · 별빛반", chosen_at: at("10:12"), hold_expires_at: at("18:00") }] : [],
     timeline: [["created", "parent", null, "10:12"], ["classified", "agent", "답변 AI", "10:12"], ["drafted", "agent", "답변 AI", "10:13"], ...(d.check ? [["checked", "agent", "답변 AI", "10:13"]] : [])].map(([action, actor_type, agent_name, t], i) => ({ id: i + 1, action, actor_type, agent_name, request_id: null, card_id: null, actor_id: null, from_status: null, to_status: null, detail: {}, created_at: at(t as string) })), // API EventView
   };
 };
