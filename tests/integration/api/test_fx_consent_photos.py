@@ -11,7 +11,7 @@ from app.core import class_photos as rules, config, note_activities
 from app.mock import seed
 from tests.integration.api.helpers import BASE, err
 from tests.integration.api.test_note_activities import model_answer, suggest
-from tests.integration.db.test_class_photos import DAY, auth, created, listing, photo_env as photo_env, publish
+from tests.integration.db.test_class_photos import DAY, assign, auth, created, listing, photo_env as photo_env, publish, revoke
 from tests.integration.db.test_day_close_tools_db import tool
 
 
@@ -120,3 +120,20 @@ def test_suggest_all_blocked_returns_reasons_without_ai(photo_env, calls, monkey
     assert data["skipped_photos"] == [{"photo_id": key, "reason":
         "얼굴을 찾지 못했어요. 사진에 아이가 없음을 확인하거나 다른 사진을 골라 주세요."}]
     assert calls == []
+
+
+@pytest.mark.parametrize("item", ["ai_processing", "child_info", "child_face"])
+def test_suggest_keeps_revoked_consent_photo_out_of_ai(photo_env, calls, monkeypatch, item):
+    """예전 A 앞단 필터가 빼던 동의 철회 사진은 최종 동의 검사에서도 AI 요청에 들어가지 않아요."""
+    if photo_env[0] != "db":
+        pytest.skip("동의 철회는 DB 판에서 확인해요")
+    monkeypatch.setattr(config, "settings", replace(config.settings, agent_design="a"))
+    photo = created(photo_env)
+    assert assign(photo_env, photo, seed.CHILD).status_code == 200
+    key = photo["id"]
+    assert suggest(photo_env[1], auth(), [key], note_date=DAY).json()["skipped_photo_count"] == 0
+    assert calls == [[key]]
+    revoke(item)
+    data = suggest(photo_env[1], auth(), [key], note_date=DAY).json()
+    assert data["skipped_photo_count"] == 1 and data["activities"] == []
+    assert calls == [[key]]

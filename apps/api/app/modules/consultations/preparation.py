@@ -138,9 +138,7 @@ def summarize_consultation(incident: Incident, item: WorkItem) -> RoleResult:
         if not _same_target(conn, org, booking, scope):
             raise PermissionError("녹취 대상이 달라요")
         # 업로드 뒤 보호자가 동의를 거둘 수 있어 모델에 보내기 직전에 지금 동의를 다시 읽어요.
-        request_id = conn.scalar(text("SELECT request_id FROM consultation_bookings WHERE id=:id AND org_id=:org"),
-                                 dict(id=booking, org=org))
-        problem = consultation_notes.consent_problem(notes.guardian(conn, org, request_id),
+        problem = consultation_notes.consent_problem(notes.booking_guardian(conn, org, booking),
                                                      lambda user: consents._get(conn, user)["complete"])
     if note["status"] == "pending":
         if problem:

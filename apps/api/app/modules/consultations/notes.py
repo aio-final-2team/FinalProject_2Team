@@ -36,6 +36,18 @@ def guardian(connection, org_id, request_id):
     return SimpleNamespace(**row) if row is not None else None
 
 
+def booking_guardian(connection, org_id, booking_id):
+    request_id = connection.scalar(text("SELECT request_id FROM consultation_bookings WHERE id=:id AND org_id=:org"),
+                                   {"id": booking_id, "org": org_id})
+    return guardian(connection, org_id, request_id)
+
+
+def guardian_of(note):
+    """분석 직전에 상담을 요청한 보호자가 지금 AI 처리에 동의했으면 그 보호자를 돌려줘요."""
+    with transaction() as connection:
+        return booking_guardian(connection, note["org_id"], note["booking_id"])
+
+
 @contextmanager
 def edit(user, booking_id, *, for_upload=False):
     with transaction() as connection:

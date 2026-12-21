@@ -128,6 +128,11 @@ def run(note_id):
     note = repo.claim(UUID(str(note_id)))
     if note is None:
         return
+    # 업로드 뒤 보호자가 동의를 거둘 수 있어 모델에 보내기 직전에 지금 동의를 다시 읽어요.
+    problem = consent_problem(repo.guardian_of(note), complete)
+    if problem:
+        repo.finish(note["id"], status="failed", ai_original=None, content=None, failure_reason=problem)
+        return
     try:
         repo.finish(note["id"], status="draft", **analyze(note), failure_reason=None)
     except Exception as error:
