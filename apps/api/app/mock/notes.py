@@ -6,7 +6,7 @@ from uuid import uuid4
 
 from app.core.photos import profile_view
 from app.core.errors import ApiError
-from app.core.note_content import validate_content
+from app.core.note_content import restore_supplies, validate_content
 from app.core.consents import require_complete
 from app.core.care import note_content, sync_request_note
 from app.core.constants import CARE_REQUEST_TYPES, LATE_NOTE_REQUEST_NOTICE, NOTE_REQUEST_TYPES
@@ -314,6 +314,9 @@ def patch(user, note_id, body):
         if body.content is not None:
             _check_sources(user, body.content, note.child_id)
             note.content = body.content.model_dump(exclude_none=True)
+        note.content = restore_supplies(note.content, note.open_checks, body.resolved_checks)
+        validate_content(note.content)
+        if body.content is not None or note.content != previous_content:
             note.version += 1
         note.open_checks = remaining
         note.status = "needs_check" if remaining else "draft"

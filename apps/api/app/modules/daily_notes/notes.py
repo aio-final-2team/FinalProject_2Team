@@ -13,7 +13,7 @@ from app.core.config import settings
 from app.core.db import transaction
 from app.core.photos import profile_view
 from app.core.errors import ApiError
-from app.core.note_content import validate_content
+from app.core.note_content import restore_supplies, validate_content
 from app.core.consents import require_complete
 from app.core.care import note_content, sync_request_note
 from app.core.constants import LATE_NOTE_REQUEST_NOTICE, NOTE_REQUEST_TYPES, notification_title
@@ -413,13 +413,16 @@ def patch(user, note_id, body):
         remaining = [c for c in note["open_checks"] if c["id"] not in body.resolved_checks]
         if body.confirm and remaining:
             raise ApiError(409, "INVALID_TRANSITION", open_checks=remaining)
+        content = restore_supplies(
+            body.content.model_dump(mode="json", exclude_none=True) if body.content is not None else note["content"],
+            note["open_checks"], body.resolved_checks)
+        validate_content(content)
         updated = connection.execute(text("""
             UPDATE daily_notes SET content=CAST(:content AS jsonb), open_checks=CAST(:checks AS jsonb),
                 status=:status, confirmed_by=:actor, confirmed_at=:at, version=version+:increment
             WHERE id=:id AND org_id=:org RETURNING *
-        """), {"id": note_id, "org": user.org_id, "checks": json.dumps(remaining), "increment": int(body.content is not None),
-               "content": json.dumps(body.content.model_dump(mode="json", exclude_none=True)
-                                     if body.content is not None else note["content"]),
+        """), {"id": note_id, "org": user.org_id, "checks": json.dumps(remaining), "increment": int(body.content is not None or content != note["content"]),
+               "content": json.dumps(content),
                "status": "ready" if body.confirm else ("needs_check" if remaining else "draft"),
                "actor": user.id if body.confirm else None, "at": datetime.now(KST) if body.confirm else None}).mappings().one()
         if updated["content"] != note["content"]:

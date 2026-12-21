@@ -10,3 +10,16 @@ def validate_content(content):
         NoteContent.model_validate(content)
     except ValidationError:
         raise ApiError(422, "VALIDATION_FAILED", field="content") from None
+
+
+def restore_supplies(content, checks, resolved):
+    """교사가 확인한 준비물 원문은 직접 편집한 본문을 우선해 복원해요."""
+    if any(line["key"] == "supplies" for line in content["items"]):
+        return content
+    sentences = [check["sentence"] for check in checks if check["id"] in resolved
+                 and check["item_key"] == "supplies" and check["kind"] == "date_check"
+                 and check.get("sentence", "").strip()]
+    if not sentences:
+        return content
+    return {**content, "items": [*content["items"], dict(
+        key="supplies", label="준비물", value="\n".join(sentences), source=dict(type="teacher_input"))]}
