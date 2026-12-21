@@ -1,0 +1,54 @@
+"""[TEST] 근거가 없는 회신도 사람이 고친 답은 보내고 원장 보고는 열어요."""
+import pytest
+from sqlalchemy import text
+
+from app.mock import seed
+from app.modules.orchestration import store
+from app.modules.orchestration.interfaces import Hold, HoldCode
+from tests.integration.db.test_a_decisions import ORG, decide, prepare
+from tests.integration.db.test_cards import BASE, auth
+
+
+def held(engine, kind="inquiry", code=HoldCode.ANSWER_GAP):
+    rid, (cid,), (key,) = prepare(engine, kind)
+    with engine.begin() as conn:
+        hid = store.add_hold(conn, ORG, key, Hold(code, "[TEST] 근거 없음"))
+    return rid, cid, hid
+
+
+def test_manual_reply_releases_gap_and_parent_sees_sent_reply(db_client, seeded_db):
+    rid, cid, hid = held(seeded_db)
+    answer = "[TEST] 선생님이 직접 확인한 답이에요."
+    response = decide(db_client, cid, "edit_approve", edited_content={"text": answer})
+    assert response.status_code == 200, response.text
+    assert response.json()["request"]["status"] == "sent_or_booked"
+    detail = db_client.get(f"{BASE}/requests/{rid}", headers=auth(seed.PARENT)).json()
+    assert detail["messages"][-1]["body"] == answer
+    with seeded_db.connect() as conn:
+        assert conn.scalar(text("SELECT released_by FROM agent_holds WHERE id=:id"), dict(id=hid)) == seed.TEACHER
+
+
+def test_gap_does_not_block_escalation(db_client, seeded_db):
+    _, cid, _ = held(seeded_db, "complaint")
+    response = decide(db_client, cid, "escalate")
+    assert response.status_code == 200, response.text
+    assert response.json()["request"]["status"] == "escalated"
+    assert response.json()["next_card_id"]
+
+
+@pytest.mark.parametrize("code", [HoldCode.DATE_CONFLICT, HoldCode.TOOL_FAILURE,
+                                  HoldCode.PHOTO_CONSENT, HoldCode.EMPTY_CLOSE])
+@pytest.mark.parametrize("choice", ["edit_approve", "escalate"])
+def test_other_holds_still_block(db_client, seeded_db, code, choice):
+    _, cid, _ = held(seeded_db, code=code)
+    response = decide(db_client, cid, choice, edited_content={"text": "[TEST] 직접 쓴 답"})
+    assert response.status_code == 409
+
+
+@pytest.mark.parametrize("choice,content", [("approve", None), ("edit_approve", {"text": "[TEST] 답 0"})])
+def test_unchanged_reply_keeps_gap(db_client, seeded_db, choice, content):
+    _, cid, hid = held(seeded_db)
+    response = decide(db_client, cid, choice, edited_content=content)
+    assert response.status_code == 409
+    with seeded_db.connect() as conn:
+        assert conn.scalar(text("SELECT released_at FROM agent_holds WHERE id=:id"), dict(id=hid)) is None

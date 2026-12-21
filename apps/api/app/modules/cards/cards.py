@@ -56,7 +56,8 @@ def _lock_items(conn, card, req, decision):
         SELECT id,code FROM agent_holds WHERE org_id=:org AND dispatch_id=ANY(:ids) AND released_at IS NULL
     """), dict(org=org, ids=ids)).all()
     releasable = {"reclassify": HoldCode.RISK, "instruct": HoldCode.OUT_OF_SCOPE}
-    if any(h.code != releasable.get(decision) for h in holds):
+    if any(h.code != releasable.get(decision)
+           and not (h.code == HoldCode.ANSWER_GAP and decision in ("edit_approve", "escalate")) for h in holds):
         raise ApiError(409, "INVALID_TRANSITION")
     return [dict(row) for row in links], [h.id for h in holds]
 
@@ -336,6 +337,11 @@ def decide(user, card_id, body, background_tasks=None):
                 and content["text"].strip() == str((card["draft"] or {}).get("text") or "").strip())
         ):  # 화면은 글이 있으면 늘 edit_approve로 보내서, 안 고친 글도 여기서 막아야 한다(영민 리뷰 12/04)
             raise ApiError(409, "INVALID_TRANSITION")
+        if choice == "edit_approve" and card["risk_holds"]:
+            if content["text"].strip() == str((card["draft"] or {}).get("text") or "").strip():
+                raise ApiError(409, "INVALID_TRANSITION")
+            for hold in card["risk_holds"]:
+                store.release_hold(connection, user.org_id, hold, user.id)
         approval(connection, card, user, choice, body.reason_code, body.reason_text, body.edited_content)
         rule_after_commit = None
         if choice in ("reject", "dismiss"):
