@@ -1,6 +1,8 @@
 """요청 이력과 같은 트랜잭션에서 앱 안 알림을 저장해요. 발송은 워커에서 해요."""
 
 from app.core.pii_fields import pii_text
+import os
+
 from sqlalchemy import text
 
 from app.api.labels import parent_label
@@ -19,13 +21,17 @@ def enqueue(connection, event, req, recipient_id, kind, body=None, *, dedupe_key
                                    {"id": recipient_id, "org": org_id}).mappings().one_or_none()
     if recipient is None:
         return
-    created = connection.execute(pii_text("""
+    statement = pii_text("""
         INSERT INTO notifications (org_id,recipient_id,request_id,card_id,kind,title,body,dedupe_key,deliver_after,
                                    subject_type,subject_id)
         VALUES (:org,:recipient,:request,:card,:kind,:title,:body,:key,:deliver,
                 CASE WHEN CAST(:subject AS uuid) IS NULL THEN NULL ELSE :subject_type END,:subject)
         ON CONFLICT (dedupe_key) DO NOTHING RETURNING id,org_id,deliver_after
-    """, writes={'title': 'notifications.title', 'body': 'notifications.body'}), {"org": org_id, "recipient": recipient_id, "request": req["id"] if req else None, "card": event["card_id"],
+    """, writes={"title": "notifications.title", "body": "notifications.body"})
+    if kind == "bus_arriving" and os.getenv("DB_APP_URL"):
+        statement = pii_text("SELECT * FROM pii_admin.enqueue_bus_notification(:org,:recipient,:title,:body,:key,:deliver)",
+                             writes={"title": "notifications.title", "body": "notifications.body"})
+    created = connection.execute(statement, {"org": org_id, "recipient": recipient_id, "request": req["id"] if req else None, "card": event["card_id"],
            "kind": kind, "title": notification_title(kind, req.get("type") if req else None), "body": body,
            "key": dedupe_key or f"event:{event['id']}:{recipient_id}", "subject": subject_id, "subject_type": subject_type,
            "deliver": deliver_after(event["created_at"], recipient["role"], req["risk_level"] if req else None,

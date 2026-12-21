@@ -223,7 +223,7 @@ def test_unexpected_child_error_does_not_stop_other_children_or_leak_details(wor
     assert "010-1234-5678" not in json.dumps(first, ensure_ascii=False)
     assert first["trace"][0]["error"] == "ValueError"
     assert second["end"] == "done" and "child" in keys(second)
-    assert "ValueError" in caplog.text and "child_id=a" in caplog.text
+    assert "ValueError" in caplog.text and "child_id=a" not in caplog.text
     assert "010-1234-5678" not in caplog.text
 
 

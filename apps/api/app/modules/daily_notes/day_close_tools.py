@@ -149,7 +149,7 @@ class DayCloseToolbox:
         try:
             _record_event(user=self.user, action=action, detail=detail)
         except Exception as error:  # noqa: BLE001 - 이력 실패가 업무 처리를 되돌리면 안 된다
-            log.warning("day close event write failed error_type=%s", type(error).__name__)
+            log.warning("day close event write failed error_type=%s", type(error).__name__, exc_info=(type(error), None, None))
         return result
 
     def _ready_photo_ids(self):

@@ -161,7 +161,7 @@ def run(video_id):
                     finished = True
         kept = finished
     except Exception as error:
-        log.error("영상 만들기 실패 id=%s error_type=%s", video_id, type(error).__name__)
+        log.error("영상 만들기 실패 id=%s error_type=%s", video_id, type(error).__name__, exc_info=(type(error), None, None))
         queue_failed(video_id)
     finally:
         if output is not None and not kept:

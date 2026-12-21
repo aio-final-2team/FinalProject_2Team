@@ -136,7 +136,7 @@ def run(user, child_id, token, consent, slots, images):
             return
         used, embeddings, reason = extract(slots, images, active)
     except Exception as error:
-        log.warning("face_enrollment_failed error_type=%s", type(error).__name__)
+        log.warning("face_enrollment_failed error_type=%s", type(error).__name__, exc_info=(type(error), None, None))
         used, embeddings, reason = 0, [], "detector_error"
     try:
         with backend.face_enrollment.storage(user, child_id) as repo:
@@ -152,4 +152,4 @@ def run(user, child_id, token, consent, slots, images):
     except ApiError:
         return
     except Exception as error:
-        log.warning("face_enrollment_save_failed error_type=%s", type(error).__name__)
+        log.warning("face_enrollment_save_failed error_type=%s", type(error).__name__, exc_info=(type(error), None, None))

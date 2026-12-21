@@ -21,6 +21,8 @@ async def periodic_maintenance():
 
 @asynccontextmanager
 async def lifespan(app):
+    from app.core.log_redact import install_log_redaction
+    install_log_redaction()
     if settings.data_backend == "mock":
         yield
         return

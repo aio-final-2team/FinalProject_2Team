@@ -1,6 +1,7 @@
 """운행 종료 시 마지막 도착 전 예측과 실제 생성된 보호자 알림을 대조한다."""
 
 import logging
+import os
 from collections import Counter
 from datetime import datetime
 
@@ -40,12 +41,15 @@ def finished(conn, run):
     if run["status"] != "ended" or "_errors" not in run:
         return
     with conn.begin_nested():
-        missing = conn.scalar(text("""
+        statement = text("""
             SELECT count(*) FROM bus_stop_children a JOIN bus_stops s ON s.id=a.stop_id
             JOIN child_guardians g ON g.child_id=a.child_id AND g.org_id=:org_id
             JOIN users u ON u.id=g.user_id AND u.org_id=g.org_id AND u.role='parent' AND u.is_active
             WHERE s.route_id=:route_id AND a.direction=:direction AND NOT EXISTS (
                 SELECT FROM notifications n WHERE n.org_id=:org_id
                   AND n.dedupe_key=concat('bus:',CAST(:id AS text),':',a.child_id,':',u.id))
-        """), run)
+        """)
+        if os.getenv("DB_APP_URL"):
+            statement = text("SELECT pii_admin.missing_bus_alerts(:org_id,:route_id,:direction,:id)")
+        missing = conn.scalar(statement, run)
     logging.getLogger(__name__).info("run_id=%s eta_error_band=%s missing_alert_count=%d", run["id"], run["_errors"], missing)

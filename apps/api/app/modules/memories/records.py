@@ -107,7 +107,7 @@ def draft_run(feature, target_type):
                         row = conn.execute(text(f'SELECT * FROM {table} WHERE id=:id'), dict(id=key)).mappings().one_or_none()
                         meta = dict(row) if row else None
                 except Exception as error:
-                    log.warning('기록 실패 step=draft_context error_type=%s', type(error).__name__)
+                    log.warning('기록 실패 step=draft_context error_type=%s', type(error).__name__, exc_info=(type(error), None, None))
                     meta = None
                 if meta is None:
                     return fn(first, *args, **kwargs)

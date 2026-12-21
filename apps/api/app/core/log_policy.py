@@ -77,7 +77,7 @@ def best_effort(fn):
             try:
                 return fn(*args, **kwargs)
             except Exception as error:
-                logging.getLogger(fn.__module__).warning("기록 실패 step=%s error_type=%s", fn.__name__, type(error).__name__)
+                logging.getLogger(fn.__module__).warning("기록 실패 step=%s error_type=%s", fn.__name__, type(error).__name__, exc_info=(type(error), None, None))
     return guarded
 
 

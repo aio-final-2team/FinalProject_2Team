@@ -1,14 +1,17 @@
 """백업 뒤에 지운 글·댓글·기억·관찰 기록, 퇴소, 탈퇴가 덤프 복원으로 되살아나고, after_restore로 다시 닫히는지 본다."""
 
 import json
+import gzip
+import io
 import os
 import tarfile
 import subprocess
 from dataclasses import replace
+from pathlib import Path
 
-import pytest
 from db.seeds.pii import seed_text
 from sqlalchemy import text
+from sqlalchemy.engine import make_url
 
 from app.core.field_crypto import encrypt
 from app.core.pii_fields import read_value, write_row
@@ -17,16 +20,31 @@ from app.core import media, users
 from app.core.auth import issue_token
 from app.maintenance import after_restore, withdraw_child
 from app.modules.accounts import accounts as db_accounts
+from app.modules.daily_records import records as db_records
+from app.modules.memories import memories as db_memories
 from app.mock import seed
 from app.modules.feed import feed as db_feed
 
 BASE = "/api/v1"
 NOEUL, NOEUL_PHOTO = seed.demo_id("503"), seed.demo_id("f01")   # 백업 뒤에 퇴소하는 아이와 그 아이만 찍힌 사진
+ROOT = Path(__file__).resolve().parents[3]
+
+
+def crypt(data, mode):
+    return subprocess.run(["bash", "-c", 'source infra/backup/common.sh; backup_crypt "$1"', "bash", mode],
+                          cwd=ROOT, input=data, capture_output=True, check=True).stdout
 
 
 def psql(container, *args, **kwargs):
-    return subprocess.run(["docker", "exec", "-i", container, *args], text=True, capture_output=True,
-                          check=True, **kwargs).stdout
+    env = os.environ.copy()
+    if container:
+        command = ["docker", "exec", "-i", container, *args]
+    else:
+        url = make_url(os.environ["TEST_DATABASE_URL"])
+        assert url.port != 5432 and (url.database or "").startswith("t_"), "실행별 시험 DB만 복원해요."
+        env.update(PGHOST=url.host, PGPORT=str(url.port), PGUSER=url.username, PGPASSWORD=url.password)
+        command = [url.database if arg == "yuchion_test" else arg for arg in args]
+    return subprocess.run(command, env=env, text=True, capture_output=True, check=True, **kwargs).stdout
 
 
 def state(engine, post_id, memory_id, extra=None):
@@ -36,12 +54,12 @@ def state(engine, post_id, memory_id, extra=None):
 
         more = {} if extra is None else {
             # 지운 글은 글 내용·사진 행·얼굴 행까지 없어져야 한다.
-            "post_body": one("SELECT body FROM feed_posts WHERE id=:id", id=post_id),
+            "post_body": read_value(one("SELECT body FROM feed_posts WHERE id=:id", id=post_id), "feed_posts.body"),
             "post_photos": one("SELECT count(*) FROM feed_photos WHERE post_id=:id", id=post_id),
-            "comment": one("SELECT body FROM feed_comments WHERE id=:id", id=extra["comment"]),
-            "record": one("SELECT body FROM daily_records WHERE id=:id", id=extra["record"]),
+            "comment": read_value(one("SELECT body FROM feed_comments WHERE id=:id", id=extra["comment"]), "feed_comments.body"),
+            "record": read_value(one("SELECT body FROM daily_records WHERE id=:id", id=extra["record"]), "daily_records.body"),
             "account_phone": read_value(one("SELECT phone FROM accounts WHERE id=:id", id=extra["account"]), "accounts.phone"),
-            "account_memory": one("SELECT content FROM memories WHERE id=:id", id=extra["account_memory"]),
+            "account_memory": read_value(one("SELECT content FROM memories WHERE id=:id", id=extra["account_memory"]), "memories.content"),
             "account_rules": one("SELECT count(*) FROM memory_rules WHERE owner_id=:id", id=seed.TEACHER_AIDE),
         }
         return more | {
@@ -61,11 +79,12 @@ def state(engine, post_id, memory_id, extra=None):
 def test_dump_restore_revives_later_deletions_until_after_restore_applies_them(db_client, seeded_db, monkeypatch,
                                                                                  tmp_path):
     container = os.getenv("TEST_DB_CONTAINER")
-    if not container:
-        pytest.skip("tools/test_db.sh의 임시 컨테이너에서만 덤프·복원을 시험해요.")
     media_dir = tmp_path / "media"
     monkeypatch.setattr(media, "settings", replace(media.settings, media_dir=str(media_dir)))
     monkeypatch.setattr(backend, "feed", db_feed)
+    # 공용 HTTP 시험은 mock 기동이므로 이 시험의 DB 자료를 읽는 영역만 명시한다.
+    monkeypatch.setattr(backend, "memories", db_memories)
+    monkeypatch.setattr(backend, "daily_records", db_records)
     parent = {"Authorization": "Bearer " + issue_token(users.get_user(seed.PARENT))}
     teacher = {"Authorization": "Bearer " + issue_token(users.get_user(seed.TEACHER))}
     response = db_client.post(f"{BASE}/classrooms/{seed.CLASS_STAR}/posts", headers=parent,
@@ -94,10 +113,14 @@ def test_dump_restore_revives_later_deletions_until_after_restore_applies_them(d
         """, writes={'_pii_content': 'memories.content'}, defaults={'_pii_content': '[TEST] 탈퇴하면 지울 기억'}), {"org": seed.ORG, "owner": seed.TEACHER_AIDE})
         since = connection.scalar(text("SELECT now()"))
     dump = psql(container, "pg_dump", "-U", "yuchion", "-d", "yuchion_test")
+    dump_file = tmp_path / "db.sql.gz.gpg"
+    dump_file.write_bytes(crypt(gzip.compress(dump.encode()), "encrypt"))
     # DB와 함께 사진도 백업한다. 복원 뒤 파일이 실제로 있어도 API가 다시 막아야 한다.
-    archive = tmp_path / "media.tar.gz"
-    with tarfile.open(archive, "w:gz") as backup:
+    archive = tmp_path / "media.tar.gz.gpg"
+    archive_data = io.BytesIO()
+    with tarfile.open(fileobj=archive_data, mode="w:gz") as backup:
         backup.add(media_dir, arcname=".")
+    archive.write_bytes(crypt(archive_data.getvalue(), "encrypt"))
     meta = tmp_path / "meta.json"
     meta.write_text(json.dumps({"created_at": since.isoformat()}))
     backed_up = state(seeded_db, post["id"], memory, extra)
@@ -116,6 +139,9 @@ def test_dump_restore_revives_later_deletions_until_after_restore_applies_them(d
         # 실제 절차처럼 JSON 파일을 거친 값으로 적용한다.
         since = after_restore.parse_since(json.loads(meta.read_text())["created_at"])
         exported = json.loads(json.dumps(after_restore.export(connection, since), default=str))
+    reapply_file = tmp_path / "reapply.json.gpg"
+    reapply_file.write_bytes(crypt(json.dumps(exported).encode(), "encrypt"))
+    reapply_file.chmod(0o600)
     assert [p["id"] for p in exported["posts_deleted"]] == [post["id"]]
     assert sorted(m["id"] for m in exported["memories_deleted"]) == sorted([memory, extra["account_memory"]])
     assert [c["child_id"] for c in exported["withdrawn_children"]] == [str(NOEUL)]
@@ -125,11 +151,13 @@ def test_dump_restore_revives_later_deletions_until_after_restore_applies_them(d
 
     seeded_db.dispose()
     psql(container, "psql", "-v", "ON_ERROR_STOP=1", "-U", "yuchion", "-d", "yuchion_test",
-         "-c", "DROP SCHEMA public CASCADE; CREATE SCHEMA public;")
-    psql(container, "psql", "-v", "ON_ERROR_STOP=1", "-U", "yuchion", "-d", "yuchion_test", input=dump)
+         "-c", "DROP SCHEMA support CASCADE; DROP SCHEMA pii_admin CASCADE; DROP SCHEMA public CASCADE; CREATE SCHEMA public;")
+    psql(container, "psql", "-v", "ON_ERROR_STOP=1", "-U", "yuchion", "-d", "yuchion_test",
+         input=gzip.decompress(crypt(dump_file.read_bytes(), "decrypt")).decode())
     seeded_db.dispose()
-    with tarfile.open(archive) as backup:
+    with tarfile.open(fileobj=io.BytesIO(crypt(archive.read_bytes(), "decrypt"))) as backup:
         backup.extractall(media_dir, filter="data")
+    exported = json.loads(crypt(reapply_file.read_bytes(), "decrypt"))
     # 복원하면 글·사진 파일·기억·보호자 연결이 다시 살아난다.
     assert state(seeded_db, post["id"], memory, extra) == backed_up
     assert db_client.get(f"{BASE}/posts/{post['id']}", headers=parent).json()["post"]["body"] == "[TEST] 지울 글"

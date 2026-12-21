@@ -169,7 +169,7 @@ def _resume_graph_after_commit(card, background_tasks=None):
         from app.modules.requests.graph_agent import try_resume
         try_resume(card["id"])
     except Exception as error:  # noqa: BLE001 - 승인 커밋은 유지하고 주기 점검에서 다시 전달한다
-        log.warning("승인 뒤 그래프 전달 실패 error_type=%s", type(error).__name__)
+        log.warning("승인 뒤 그래프 전달 실패 error_type=%s", type(error).__name__, exc_info=(type(error), None, None))
 
 
 def report(connection, req, source):

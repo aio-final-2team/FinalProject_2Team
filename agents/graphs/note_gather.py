@@ -22,7 +22,7 @@ def gather(child_name, note_date, teacher_memo, toolbox, model=None, *, trace=No
     try:
         specs = toolbox.specs()
     except Exception as error:  # noqa: BLE001 - 도구 목록 오류도 고정 입력으로 돌아간다
-        log.warning("알림장 자료 도구 목록 실패 error_type=%s", type(error).__name__)
+        log.warning("알림장 자료 도구 목록 실패 error_type=%s", type(error).__name__, exc_info=(type(error), None, None))
         trace.append({"step": "gather", "tools": [], "count": 0, "result": "failed",
                       "reason": "specs_error"})
         return gathered(toolbox, "daily_note", 0, (), ())
@@ -73,7 +73,7 @@ def gather(child_name, note_date, teacher_memo, toolbox, model=None, *, trace=No
                 summary.append({"tool": name, "args": args, "error": str(error)})
                 continue
             except Exception as error:  # noqa: BLE001 - 도구 오류는 고정 입력 흐름으로 돌아간다
-                log.warning("알림장 자료 찾기 실패 tool=%s error_type=%s", name, type(error).__name__)
+                log.warning("알림장 자료 찾기 실패 tool=%s error_type=%s", name, type(error).__name__, exc_info=(type(error), None, None))
                 trace.append({"step": "gather", "tools": tools_used, "count": len(found), "result": "failed",
                               "reason": f"tool_error:{type(error).__name__}"})
                 return gathered(toolbox, "daily_note", round_no, seen, summary)

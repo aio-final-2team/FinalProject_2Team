@@ -80,13 +80,11 @@ def sweep(apply=False, min_age=600):
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description="고아 사진 파일 점검. 기본은 목록만 출력해요.")
+    parser = argparse.ArgumentParser(description="고아 사진 파일 점검. 기본은 개수만 출력해요.")
     parser.add_argument("--apply", action="store_true", help="찾은 고아 파일을 실제로 지워요")
     parser.add_argument("--min-age", type=int, default=600, help="이 초보다 최근에 생긴 파일은 건너뛰어요")
     args = parser.parse_args(argv)
     found = sweep(args.apply, args.min_age)
-    for name in found:
-        print(name)
     print(f"고아 파일 {len(found)}개" + (" 지움" if args.apply else " (지우려면 --apply)"))
 
 

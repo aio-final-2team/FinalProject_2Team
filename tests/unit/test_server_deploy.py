@@ -7,6 +7,7 @@ import shutil
 import subprocess
 
 import pytest
+import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -98,5 +99,18 @@ def test_server_compose_replaces_ports_and_preserves_database_volume(backend, ov
     for name in (["api", "worker", "beat"] if worker_profile else ["api"]):
         assert services[name]["environment"]["DATA_BACKEND"] == (backend or "db")
         assert services[name]["image"] == image
-        assert {key: services[name]["environment"][key] for key in expected} == expected
+        if name != "beat":
+            relevant = {key: value for key, value in expected.items() if name == "api" or key != "SEED_DEMO"}
+            assert {key: services[name]["environment"][key] for key in relevant} == relevant
+    if worker_profile:
+        worker_env = yaml.safe_load((ROOT / "compose.yaml").read_text())["services"]["worker"]["environment"]
+        assert services["worker"]["environment"] == {
+            key: "" if worker_env.get(key) == "" and key != "DATABASE_URL" else services["api"]["environment"][key]
+            for key in set(worker_env) | {"APP_ENV", "ALLOW_MOCK_SMS"}}
+        beat_keys = yaml.safe_load((ROOT / "compose.yaml").read_text())["services"]["beat"]["environment"].keys()
+        beat_env = services["beat"]["environment"]
+        assert set(beat_env) == set(beat_keys)
+        assert beat_env["PROCESS_ROLE"] == "beat"
+        assert beat_env["RUN_IN"] == (env.get("RUN_IN") or "worker")
+        assert beat_env["CELERY_BROKER_URL"] == services["api"]["environment"]["CELERY_BROKER_URL"]
     assert services["web"]["depends_on"]["api"]["condition"] == "service_healthy"

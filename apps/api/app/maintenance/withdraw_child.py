@@ -8,11 +8,11 @@
 """
 
 from app.core.pii_fields import event_write, pii_json
+from app.core.startup_errors import uuid_argument
 
 import argparse
 import json
 import logging
-from uuid import UUID
 
 from sqlalchemy import text
 
@@ -157,13 +157,16 @@ def withdraw(child_id, apply=False):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description="아이 퇴소 관리 작업. 기본은 할 일만 출력해요.")
-    parser.add_argument("child_id", type=UUID)
+    parser.add_argument("child_id", type=uuid_argument)
     parser.add_argument("--apply", action="store_true", help="출력한 일을 실제로 해요")
     args = parser.parse_args(argv)
     todo = withdraw(args.child_id, args.apply)
     if todo is None:
         parser.exit(1, "그 아이가 없어요.\n")
-    print(json.dumps(todo, ensure_ascii=False, indent=2, default=str))
+    print(json.dumps({"targets": 1, "withdrawn_at": str(todo["withdrawn_at"]) if todo["withdrawn_at"] else None, "counts": {"child_guardians": len(todo["guardian_ids"]),
+        "face_gallery": todo["face_count"], "feed_photos": len(todo["solo_photos"]),
+        "memories": len(todo["memory_ids"]), "growth_videos": len(todo["growth_video_ids"])},
+        "files": len(todo["solo_photos"]) + bool(todo["profile_photo"]) + len(todo["growth_video_ids"])}))
     if not pending(todo):
         print("할 일이 없어요. 이미 퇴소 처리가 끝나 있어요.")
     else:

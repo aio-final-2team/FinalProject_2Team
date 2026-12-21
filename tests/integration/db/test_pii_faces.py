@@ -109,7 +109,7 @@ def test_missing_keys_fail_without_changing_rows_or_revision(seeded_db, alembic_
                 command.downgrade(alembic_config, "0056")
         assert snapshot(seeded_db) == original
         with seeded_db.connect() as connection:
-            assert connection.scalar(text("SELECT version_num FROM alembic_version")) == ("0056" if direction == "upgrade" else "0057")
+            assert connection.scalar(text("SELECT version_num FROM alembic_version")) == ("0056" if direction == "upgrade" else "0060")
     crypto.reset_keyring()
     command.upgrade(alembic_config, "head")
 

@@ -385,7 +385,7 @@ def run_ingest(document_id, data: bytes, replaces, *, prior_type=None):
                 _enqueue_checks(connection, row, version)
     except Exception as error:  # noqa: BLE001 - 어떤 실패든 화면에 failed로 보이게 한다
         message = str(error) if isinstance(error, DocumentFormatError) else "자료를 읽지 못했어요."
-        log.warning("자료 적재 실패 %s: %s", document_id, type(error).__name__)
+        log.warning("자료 적재 실패 %s: %s", document_id, type(error).__name__, exc_info=(type(error), None, None))
         with transaction() as connection:
             connection.execute(text("UPDATE documents SET ingest_status='failed' WHERE id=:id AND ingest_status='running'"),
                                {"id": document_id})

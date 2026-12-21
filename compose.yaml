@@ -43,6 +43,15 @@ services:
       ANSWER_WRITER: ${ANSWER_WRITER:-stub}
       ANSWER_GATHER: ${ANSWER_GATHER:-agent}
       DATABASE_URL: ${DATABASE_URL:-postgresql://yuchion:yuchion-local@db:5432/yuchion}
+      DB_APP_URL: ${DB_APP_URL:-}
+      DB_BUS_URL: ${DB_BUS_URL:-}
+      DB_MIGRATION_URL: ${DB_MIGRATION_URL:-}
+      DB_BOOTSTRAP_URL: ${DB_BOOTSTRAP_URL:-}
+      DB_APP_PASSWORD: ${DB_APP_PASSWORD:-}
+      DB_BUS_PASSWORD: ${DB_BUS_PASSWORD:-}
+      DB_MIGRATION_PASSWORD: ${DB_MIGRATION_PASSWORD:-}
+      DB_BACKUP_PASSWORD: ${DB_BACKUP_PASSWORD:-}
+      DB_SUPPORT_PASSWORD: ${DB_SUPPORT_PASSWORD:-}
       JWT_SECRET: ${JWT_SECRET:-local-dev-only-change-me-32-bytes-min}
       JWT_ACCESS_TTL_HOURS: ${JWT_ACCESS_TTL_HOURS:-12}
       JWT_REFRESH_TTL_DAYS: ${JWT_REFRESH_TTL_DAYS:-30}
@@ -79,7 +88,7 @@ services:
       LLM_MODEL_CODE: ${LLM_MODEL_CODE:-}
       LANGSMITH_API_KEY: ${LANGSMITH_API_KEY:-}
       LANGSMITH_TRACING: ${LANGSMITH_TRACING:-}
-      # 글 내용은 LangSmith로 보내지 않아요. 가상 자료만 있는 서버에서만 false로 켜요.
+      LANGSMITH_PRODUCTION_TRACING: ${LANGSMITH_PRODUCTION_TRACING:-off} # on이면 입출력 숨김 강제, 예외·metadata 전송 가능.
       LANGSMITH_HIDE_INPUTS: ${LANGSMITH_HIDE_INPUTS:-true}
       LANGSMITH_HIDE_OUTPUTS: ${LANGSMITH_HIDE_OUTPUTS:-true}
       LANGSMITH_RUNS_ENDPOINTS: ${LANGSMITH_RUNS_ENDPOINTS:-} # 비우면 위 키 한 계정에만 쌓여요.
@@ -123,7 +132,21 @@ services:
     pull_policy: never
     restart: unless-stopped
     profiles: [worker]
-    environment: *api-environment
+    environment:
+      <<: *api-environment
+      # 업무 설정은 함께 받고, 기동·관리 자격은 빈 값으로 덮어요.
+      DATABASE_URL: ""
+      DB_MIGRATION_URL: ""
+      DB_BOOTSTRAP_URL: ""
+      DB_APP_PASSWORD: ""
+      DB_BUS_PASSWORD: ""
+      DB_MIGRATION_PASSWORD: ""
+      DB_BACKUP_PASSWORD: ""
+      DB_SUPPORT_PASSWORD: ""
+      DB_BACKUP_URL: ""
+      DB_SUPPORT_URL: ""
+      SEED_DEMO: ""
+
     # 올린 사진·영상 파일은 API가 저장하고 일꾼이 읽어요. 같은 저장소를 붙여야 사진 정리가 돼요.
     tmpfs:
       - /run/yc-tmp:rw,noexec,nosuid,nodev,size=512m,mode=1777
@@ -151,7 +174,16 @@ services:
     pull_policy: never
     restart: unless-stopped
     profiles: [worker]
-    environment: *api-environment
+    environment:
+      PROCESS_ROLE: beat
+      DATA_BACKEND: ${DATA_BACKEND:-mock}
+      RUN_IN: ${RUN_IN:-api}
+      CELERY_BROKER_URL: ${CELERY_BROKER_URL:-redis://redis:6379/0}
+      LOG_DETAIL: ${LOG_DETAIL:-basic}
+      AI_RUN_RETENTION_DAYS: ${AI_RUN_RETENTION_DAYS:-30}
+      ACCESS_LOG_RETENTION_DAYS: ${ACCESS_LOG_RETENTION_DAYS:-730}
+      QUALITY_SCORING: ${QUALITY_SCORING:-off}
+      LLM_MODEL_QUALITY: ${LLM_MODEL_QUALITY:-}
     tmpfs:
       - /run/yc-tmp:rw,noexec,nosuid,nodev,size=512m,mode=1777
     entrypoint: ["celery"]
@@ -188,6 +220,7 @@ services:
       POSTGRES_DB: ${POSTGRES_DB:-yuchion}
       POSTGRES_USER: ${POSTGRES_USER:-yuchion}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-yuchion-local}
+      DB_BACKUP_URL: ${DB_BACKUP_URL:-}
     ports:
       - "127.0.0.1:${POSTGRES_PORT:-15432}:5432"
     volumes:

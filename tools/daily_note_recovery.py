@@ -6,6 +6,7 @@
 """
 
 from app.core.pii_fields import event_query
+
 import argparse
 import os
 from collections import Counter
@@ -130,7 +131,7 @@ def main():
     args = parser.parse_args()
     if not args.db_url:
         parser.error("--db-url이나 DATABASE_URL이 필요해요.")
-    with create_engine(args.db_url).connect() as connection:
+    with create_engine(args.db_url, hide_parameters=True).connect() as connection:
         result = summarize(connection, datetime.combine(args.since, time.min, KST),
                            datetime.combine(args.until + timedelta(days=1), time.min, KST))
     rate, detection, duration = result["recovery_rate"], result["detection_ms"], result["duration_ms"]
@@ -149,14 +150,14 @@ def main():
         print(f"| {name} | {sum(c.values())} | " + " | ".join(str(c.get(k, 0)) for k in statuses) + " |")
     print("\n| " + " | ".join(COLUMNS) + " |\n|" + " --- |" * len(COLUMNS))
     for incident in result["incidents"]:
-        print("| " + " | ".join("-" if incident[c] is None else str(incident[c]) for c in COLUMNS) + " |")
+        print("| " + " | ".join("-" if incident[c] is None else ("[redacted]" if c == "incident_id" else str(incident[c])) for c in COLUMNS) + " |")
     children = result["child_recovery"]
     print("\n아이별 draft_failed 복구(교사 다시 만들기 포함; 자동 경로는 별도):")
     print(f"대상 {children['targets']} · 검사 통과 {children['recovered']} · 사람 이관 {children['handed_off']} · 과거 측정 불가 {children['unmeasurable']}")
     print(f"자동 경로 대상 {children['automatic_targets']} · 자동 복구율 {children['automatic_recovery_rate']} · 시간(ms) {children['duration_ms']}")
     print("\n| input_id | child_id | trigger | recovery_status | failed_at | recovered_at | duration_ms |\n| --- | --- | --- | --- | --- | --- | --- |")
     for child in children["children"]:
-        print("| " + " | ".join("-" if value is None else str(value) for value in child.values()) + " |")
+        print("| " + " | ".join("-" if value is None else ("[redacted]" if key in ("input_id", "child_id") else str(value)) for key, value in child.items()) + " |")
 
 
 if __name__ == "__main__":

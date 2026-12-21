@@ -64,11 +64,16 @@ def rehearse(client, login_id, password, note_date, parent_login="parent01", wai
         response = client.request(method, API + path, headers={"Authorization": f"Bearer {token}"} if token else {},
                                   **kwargs)
         if response.status_code not in expect:
-            raise Failed(f"{method} {path} → {response.status_code}: {response.text[:300]}")
+            raise Failed(f"API 요청 실패: HTTP {response.status_code}")
         return response.json()
 
     def say(step, text):
         out(f"[{step}] {PLAN[step - 1][0]} — {text}")
+
+    def status(value):
+        allowed = (*STATUSES, "queued", "running", "succeeded", "failed",
+                   "unassigned", "pending", "in_review", "on_hold", "approved", "rejected", "done")
+        return value if value in allowed else "unknown"
 
     def checks(rows):
         return {names[n["child_id"]]: sorted(c["kind"] for c in n["open_checks"]) for n in rows if n["open_checks"]}
@@ -78,32 +83,32 @@ def rehearse(client, login_id, password, note_date, parent_login="parent01", wai
 
     def card(done=False):
         rows = call("GET", "/cards", (200,), token, params={"kind": "daily_note", **({"filter": "done"} if done else {})})
-        return ", ".join(sorted(c["status"] for c in rows["items"])) or "없음"
+        return ", ".join(sorted(status(c["status"]) for c in rows["items"])) or "없음"
 
     login = call("POST", "/auth/login", (200,), None, json={"login_id": login_id, "password": password})
     token, classroom = login["access_token"], login["user"]["classroom_ids"][0]
     names = {c["id"]: c["display_name"] for c in call("GET", f"/classrooms/{classroom}/children", (200,), token)["items"]}
-    say(1, f"{login['user']['display_name']}, 반 아이 {len(names)}명")
+    say(1, f"담임 로그인 완료, 반 아이 {len(names)}명")
 
     body = demo_input(classroom, note_date)
     response = client.post(API + "/daily-notes/drafts", json=body, headers={"Authorization": f"Bearer {token}"})
     if response.status_code == 200:
         raise Failed("이 반·날짜의 작업이 이미 있어요. 리허설은 알림장이 없는 날짜에서 시작해요(새 DB나 다음 날).")
     if response.status_code != 202:
-        raise Failed(f"POST /daily-notes/drafts → {response.status_code}: {response.text[:300]}")
+        raise Failed(f"초안 접수 실패: HTTP {response.status_code}")
     job = response.json()
-    say(2, f"202, draft_status={job['draft_status']}, 메모 {len(body['child_memos'])}명")
+    say(2, f"202, draft_status={status(job['draft_status'])}, 메모 {len(body['child_memos'])}명")
 
     started = time.monotonic()
     while job["draft_status"] in ("queued", "running"):
         if time.monotonic() - started > wait:
-            raise Failed(f"{wait:.0f}초 안에 초안 작업이 끝나지 않았어요(draft_status={job['draft_status']}).")
+            raise Failed("제한 시간 안에 초안 작업이 끝나지 않았어요.")
         time.sleep(1)
         job = call("GET", f"/daily-notes/drafts/{job['input_id']}", (200,), token)
-    say(3, f"draft_status={job['draft_status']}")
+    say(3, f"draft_status={status(job['draft_status'])}")
     out(f"    (걸린 시간 {time.monotonic() - started:.0f}초)")
     if job["draft_status"] != "succeeded":
-        raise Failed(f"초안 작업이 실패했어요: {job['error']}")
+        raise Failed("초안 작업이 실패했어요.")
 
     notes = call("GET", "/daily-notes", (200,), token,
                  params={"classroom_id": classroom, "date": note_date, "size": 100, "sort": "created_at"})["items"]
@@ -111,38 +116,38 @@ def rehearse(client, login_id, password, note_date, parent_login="parent01", wai
     flagged = checks(notes)
     counts = Counter(n["status"] for n in notes)
     say(4, f"{len(notes)}명 ({', '.join(f'{s} {counts[s]}' for s in STATUSES if counts[s])}), "
-           f"확인 항목: {flagged}, 확인 카드 {card()}")
+           f"확인 대상 {len(flagged)}명, 확인 카드 {card()}")
     if BLOCKED_CHILD not in flagged:
-        raise Failed(f"{BLOCKED_CHILD}에게 확인 항목이 없어 발송 막힘 장면을 만들 수 없어요.")
+        raise Failed("확인 대상에게 항목이 없어 발송 막힘 장면을 만들 수 없어요.")
 
     note = by_name[EDIT_CHILD]
     lines = [line for line in note["content"]["items"] if line["key"] != "child"]
     lines.insert(1, {"key": "child", "label": "아이 메모", "value": EDITED_LINE, "source": {"type": "teacher_input"}})
     edited = patch(note, content={"items": lines}, resolved_checks=[c["id"] for c in note["open_checks"]])
-    say(5, f"{EDIT_CHILD} {note['status']} → {edited['status']} → {patch(note, confirm=True)['status']}")
+    say(5, f"편집 대상 {status(note['status'])} → {status(edited['status'])} → {status(patch(note, confirm=True)['status'])}")
 
     resolved = []
     for name, note in by_name.items():
         if name not in (EDIT_CHILD, BLOCKED_CHILD):
             patch(note, resolved_checks=[c["id"] for c in note["open_checks"]], confirm=True)
             resolved += [name] if note["open_checks"] else []
-    say(6, f"{len(by_name) - 2}명 ready, 그중 항목을 해결한 아이: {', '.join(resolved) or '없음'}")
+    say(6, f"{len(by_name) - 2}명 ready, 그중 항목을 해결한 아이 {len(resolved)}명")
 
     error = call("POST", "/daily-notes/send", (409,), token, json={"classroom_id": classroom, "note_date": note_date})
     blocked = {names[n["child_id"]]: sorted(c["kind"] for c in n["open_checks"])
                for n in error["error"]["details"]["blocked"]}
-    say(7, f"409 {error['error']['code']}, 막힌 아이: {blocked}")
+    say(7, f"409 NOTE_BATCH_BLOCKED, 막힌 아이 {len(blocked)}명")
     if list(blocked) != [BLOCKED_CHILD]:
-        raise Failed(f"{BLOCKED_CHILD} 한 명만 막혀야 하는데 {blocked}예요.")
+        raise Failed("확인 대상 한 명만 막혀야 해요.")
 
     note = by_name[BLOCKED_CHILD]
     checked = patch(note, resolved_checks=[c["id"] for c in note["open_checks"]])
     still = call("POST", "/daily-notes/send", (409,), token,
                  json={"classroom_id": classroom, "note_date": note_date})["error"]["details"]["blocked"]
     if [(names[n["child_id"]], n["open_checks"]) for n in still] != [(BLOCKED_CHILD, [])]:
-        raise Failed(f"확인 전 {BLOCKED_CHILD}만 막혀야 하는데 {still}예요.")
-    say(8, f"{BLOCKED_CHILD} {note['status']} → {checked['status']}(이때 보내도 409, 남은 항목 0개) → "
-           f"{patch(note, confirm=True)['status']}")
+        raise Failed("확인 전 대상 한 명만 막혀야 해요.")
+    say(8, f"확인 대상 {status(note['status'])} → {status(checked['status'])}(이때 보내도 409, 남은 항목 0개) → "
+           f"{status(patch(note, confirm=True)['status'])}")
 
     sent = call("POST", "/daily-notes/send", (200,), token, json={"classroom_id": classroom, "note_date": note_date})
     say(9, f"200, sent_count={sent['sent_count']}, 확인 카드 {card(done=True)}")
@@ -151,8 +156,8 @@ def rehearse(client, login_id, password, note_date, parent_login="parent01", wai
     seen = call("GET", "/daily-notes", (200,), parent["access_token"], params={"date": note_date})["items"]
     alerts = call("GET", "/notifications", (200,), parent["access_token"])["items"]
     child_lines = [line["value"] for n in seen for line in n["content"]["items"] if line["key"] == "child"]
-    say(10, f"{parent['user']['display_name']}: 알림장 {[(names[n['child_id']], n['status']) for n in seen]}, "
-            f"아이 메모 줄 {child_lines}, 오늘 알림장 알림 {sum(a['kind'] == 'note_sent' for a in alerts)}건")
+    say(10, f"보호자 확인: 알림장 {len(seen)}건, "
+            f"오늘 알림장 알림 {sum(a['kind'] == 'note_sent' for a in alerts)}건")
     return {"flagged": flagged, "blocked": blocked, "sent_count": sent["sent_count"],
             "parent_notes": [(names[n["child_id"]], n["status"]) for n in seen], "parent_child_lines": child_lines}
 
@@ -170,7 +175,7 @@ def main():
     args = parser.parse_args()
     host = httpx.URL(args.base_url).host
     if not args.dry_run and host not in ("localhost", "127.0.0.1") and not args.remote_ok:
-        print(f"{host}에서 그날 반 알림장을 실제로 만들고 보내요. 시연 당일이 아닌지 확인하고 --remote-ok를 붙여 주세요.",
+        print("원격 서버에서 그날 반 알림장을 실제로 만들고 보내요. 시연 당일이 아닌지 확인하고 --remote-ok를 붙여 주세요.",
               file=sys.stderr)
         return 2
     if args.dry_run:
@@ -180,8 +185,8 @@ def main():
     with httpx.Client(base_url=args.base_url, timeout=30) as client:
         try:
             rehearse(client, args.login, args.password, args.date, args.parent_login, args.wait)
-        except Failed as error:
-            print(f"리허설 중단: {error}", file=sys.stderr)
+        except Failed:
+            print("리허설 중단: 요청 상태와 설정을 확인해 주세요.", file=sys.stderr)
             return 1
     return 0
 

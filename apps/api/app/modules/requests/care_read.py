@@ -99,7 +99,7 @@ def read_care(request_id, model=None):
     try:  # 모델은 요청 행 잠금 밖에서 불러요
         values = propose(req["type"], req["body"], fields, model or OpenAIModel("SUPERVISOR"))
     except ModelError as error:
-        log.warning("투약·귀가 글 읽기 실패 error_type=%s", type(error).__name__)
+        log.warning("투약·귀가 글 읽기 실패 error_type=%s", type(error).__name__, exc_info=(type(error), None, None))
         return False  # 이력을 남기지 않아 주기 점검이 다시 읽어요
     with transaction() as connection:
         row = connection.execute(pii_json("SELECT * FROM requests WHERE id=:id FOR NO KEY UPDATE", reads=('requests.title', 'requests.body', 'requests.care_detail')),

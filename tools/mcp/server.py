@@ -19,6 +19,7 @@ from tools.mcp import tools as mcp_tools
 from app.core.auth import user_from_token
 from app.core.errors import ApiError, DEFAULT_MESSAGES
 from app.core.request_id import active_trace_id
+from app.core.log_redact import server_trace_id
 from app.modules.documents.tools import DOC_TYPES, MAX_QUERY
 from app.modules.requests.supervisor import TOPICS
 
@@ -69,6 +70,7 @@ class Session:
     def invoke(self, name, args):
         start, trace_id = monotonic(), str(uuid4())
         trace = active_trace_id.set(trace_id)
+        log_trace = server_trace_id.set(UUID(trace_id))
         user = req = card_id = None
         writing = False
         try:
@@ -119,6 +121,7 @@ class Session:
             log.exception("MCP history failed trace_id=%s", trace_id)
         finally:
             active_trace_id.reset(trace)
+            server_trace_id.reset(log_trace)
         return types.CallToolResult(content=[types.TextContent(type="text", text=json.dumps(body, ensure_ascii=False))],
                                     is_error=not body["ok"])
 
@@ -134,7 +137,8 @@ async def main():
     try:
         session = Session(os.environ.get("YUCHION_MCP_TOKEN", ""), os.environ.get("YUCHION_MCP_REQUEST_ID"))
     except ApiError as error:
-        log.error("MCP startup failed code=%s", error.code)
+        log.error("MCP startup failed code=%s", error.code, extra={"code": error.code},
+                  exc_info=(type(error), None, None))
         raise SystemExit(1) from None
     async with stdio_server() as (read, write):
         await session.server.run(read, write, session.server.create_initialization_options())
