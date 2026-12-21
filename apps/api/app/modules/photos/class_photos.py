@@ -150,7 +150,6 @@ def _candidates(connection, photo_id):
 
 
 def run(photo_id):
-    start = datetime.now(UTC)
     try:
         with transaction() as connection:
             # 선택한 사진의 잠금을 유지한 채 같은 연결에서 각 단계를 실행해요.
@@ -172,6 +171,8 @@ def run(photo_id):
 
 
 def _run(photo_id, transaction):
+    # 사진마다 분석을 시작한 때예요. 올린 뒤 기다린 시간을 이 사진 기준으로 재요.
+    start = datetime.now(UTC)
     try:
         with transaction() as connection:
             photo = connection.execute(text("SELECT * FROM class_photos WHERE id=:id"),
