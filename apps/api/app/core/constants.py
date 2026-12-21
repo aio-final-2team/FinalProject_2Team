@@ -1,7 +1,5 @@
 """모의·DB 백엔드가 함께 쓰는 알림 문구와 요청 유형이에요."""
 
-from app.core.schedule import KST
-
 CONSENT_VERSION = "2026-12-12"
 # 만 14세 미만 아이의 보호자 동의는 확인까지 해야 해서, 동의 표시를 확인했다고 문자로 알려요(시행령 제17조의2①1호).
 CONSENT_CONFIRM_MESSAGE = "[유치온] 자녀 개인정보 처리에 동의하신 것을 확인했어요. 동의 내용은 앱의 동의 화면에서 볼 수 있어요."
@@ -44,6 +42,7 @@ def notification_title(kind, request_type=None):
 
 
 def consultation_booking_body(start, end):
+    from app.core.schedule import KST
     return f"{start.astimezone(KST):%Y-%m-%d %H:%M}~{end.astimezone(KST):%H:%M}"
 
 

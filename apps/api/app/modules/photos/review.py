@@ -1,7 +1,6 @@
 """사진별 점검 결과를 한 장으로 묶는다. 검토·보류·사람 보고 저장은 감독이 맡는다."""
 
 from datetime import datetime
-import json
 from uuid import UUID
 
 from sqlalchemy import text
@@ -9,6 +8,7 @@ from sqlalchemy.engine import Connection
 
 from agents.compare.holds import photo_consent
 from agents.graphs.role_tools import stopped
+from app.core.pii_fields import event_query
 from app.core.request_id import active_trace_id
 from app.core.schedule import KST
 from app.core.users import get_member
@@ -77,10 +77,12 @@ def _upload_batch(conn, photo):
     # 명시한 원본은 서버가 선택한 범위다. 그 밖에는 업로드 이력의 목록만 묶는다.
     if "photo_ids" in photo or photo.get("child_id"):
         return photo, ()
-    ids = conn.scalar(text("""
-        SELECT detail->'photo_ids' FROM events WHERE org_id=:org AND action='class_photo_uploaded'
-          AND detail->'photo_ids' @> CAST(:photo AS jsonb) ORDER BY id LIMIT 1
-    """), dict(org=photo["org_id"], photo=json.dumps([str(photo["id"])])))
+    details = conn.scalars(event_query("""
+        SELECT jsonb_build_object('detail',detail,'secure_detail',secure_detail) AS detail FROM events
+        WHERE org_id=:org AND action='class_photo_uploaded' ORDER BY id
+    """), dict(org=photo["org_id"]))
+    ids = next((d['photo_ids'] for d in details if isinstance(d.get('photo_ids'), list)
+                and str(photo['id']) in d['photo_ids']), None)
     if not ids or len(ids) == 1:
         return photo, ()
     ids = tuple(map(UUID, ids))
