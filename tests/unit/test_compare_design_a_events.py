@@ -11,6 +11,7 @@ import pytest
 from sqlalchemy import inspect, text
 
 from agents.compare.design_a import events
+from app.core.pii_fields import pii_json
 from app.mock import seed
 from tools.eval_compare import env
 
@@ -128,22 +129,25 @@ def test_notice_shift_and_confirmation_preserve_public(engine):
     shifted = events.apply_action(engine, "notice_shift", scope, [])
     notice = shifted["notice"]
     assert set(shifted) == {"notice"} and notice["document"] == "NT-2026-36" and notice["date"] == "2026-12-11"
-    changed = text("""SELECT a.id,a.content,p.content FROM design_a.document_chunks a
-                      JOIN public.document_chunks p USING (id) WHERE a.content<>p.content""")
+    def changed(conn):
+        rows = conn.execute(pii_json("""SELECT a.id,a.content AS actual,p.content AS original
+            FROM design_a.document_chunks a JOIN public.document_chunks p USING (id)""",
+            reads=("actual=document_chunks.content", "original=document_chunks.content"))).all()
+        return [r for r in rows if r.actual != r.original]
     with engine.connect() as conn:
-        rows = conn.execute(changed).all()
+        rows = changed(conn)
         assert rows and {r[0] for r in rows} <= set(notice["chunks"])
         assert any("12/11(금)" in a and "12/10(목)" in p for _, a, p in rows)
     confirmed = events.apply_action(engine, "director_confirm", scope, [])
     assert confirmed == {"human": "director_confirm", "notice": dict(notice, date="2026-12-10")}
     with engine.connect() as conn:
-        assert not conn.execute(changed).all()
+        assert not changed(conn)
 
 
 def test_recital_confirmation_weekday_and_pending_correction(engine):
     def read_chunk(schema):
         with engine.connect() as conn:
-            return conn.scalar(text(f"SELECT content FROM {schema}.document_chunks WHERE id=30"))
+            return conn.scalar(pii_json(f"SELECT content FROM {schema}.document_chunks WHERE id=30", reads=("document_chunks.content",)))
 
     original = read_chunk("public")
     shifted = events.apply_action(engine, "recital_shift", None, [])
@@ -159,10 +163,11 @@ def test_recital_confirmation_weekday_and_pending_correction(engine):
     assert read_chunk("design_a") == wrong_day.replace("재롱잔치는 12/18(금)", "재롱잔치는 12/17(목)")
     assert read_chunk("public") == original
     with engine.connect() as conn:
-        assert conn.execute(text("""
-            SELECT a.status,a.draft->>'purpose',p.draft->>'purpose' FROM design_a.cards a
+        status, actual, original = conn.execute(pii_json("""
+            SELECT a.status,a.draft AS actual,p.draft AS original FROM design_a.cards a
             JOIN public.cards p USING (id) WHERE a.id='bd3521c2-dd34-53b4-8210-3ccc9fe11524'
-        """)).one() == ("pending", "correction", None)
+        """, reads=("actual=cards.draft", "original=cards.draft"))).one()
+        assert (status, actual.get("purpose"), original.get("purpose")) == ("pending", "correction", None)
 
 
 def test_face_withdrawn_only_removes_target_consent(engine):

@@ -5,6 +5,8 @@ from dataclasses import replace
 import pytest
 from sqlalchemy import text
 
+from app.core.pii_fields import pii_json
+
 from agents.compare import holds
 from agents.guardrails.sensitive import mask_nested
 from tests.unit.test_compare_design_b_storage import engine as engine
@@ -95,12 +97,12 @@ def test_care_saves_only_current_unresolved_job_with_matching_request(engine):
 
 def test_care_reports_only_missing_fields_of_pending_medication(engine):
     with engine.begin() as conn:
-        row = conn.execute(text("""
-            UPDATE design_b.care_items SET body='[TEST] 요청', care_detail='{"medication_name": "약", "medication_time": " "}'
+        row = conn.execute(pii_json("""
+            UPDATE design_b.care_items SET body=:pii_body, care_detail=CAST(:pii_care_detail AS jsonb)
             WHERE id=(SELECT id FROM design_b.care_items WHERE classroom_id=:room AND type='medication'
                 AND status='received' AND (created_at AT TIME ZONE 'Asia/Seoul')::date=:day ORDER BY id LIMIT 1)
             RETURNING id::text,child_id::text,requester_id::text
-        """), {"room": STAFF.classroom_id, "day": STAFF.today}).one()
+        """, writes={'pii_body': 'requests.body', 'pii_care_detail': 'requests.care_detail'}, defaults={'pii_body': '[TEST] 요청', 'pii_care_detail': {'medication_name': '약', 'medication_time': ' '}}), {"room": STAFF.classroom_id, "day": STAFF.today}).one()
     scope = replace(STAFF, child_id=row.child_id, guardian_id=row.requester_id, request_id=row.id)
     tools = box(engine, "note", "medication", scope)
     chunk, = tools.call("care", {})
@@ -113,10 +115,10 @@ def test_care_reports_only_missing_fields_of_pending_medication(engine):
     assert not tools.trace.holds
     assert all("missing_fields" not in c for c in box(engine, scope=scope).call("care", {}))
     with engine.begin() as conn:
-        conn.execute(text("""
-            UPDATE design_b.care_items SET care_detail='{"medication_name":"약","medication_dose":"[TEST]","medication_time":"아침"}'
+        conn.execute(pii_json("""
+            UPDATE design_b.care_items SET care_detail=CAST(:pii_care_detail AS jsonb)
             WHERE id=:id
-        """), {"id": row.id})
+        """, writes={'pii_care_detail': 'requests.care_detail'}, defaults={'pii_care_detail': {'medication_name': '약', 'medication_dose': '[TEST]', 'medication_time': '아침'}}), {"id": row.id})
     complete = box(engine, "note", "medication", scope, version=2)
     filled, = complete.call("care", {})
     assert "missing_fields" not in filled and "보류" not in complete.trace.cards[0]["draft"]["text"]
