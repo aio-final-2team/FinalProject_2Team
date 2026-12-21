@@ -103,7 +103,18 @@ def menu(conn, scope, day):
 
 
 def supplies_check(conn, scope, day, supplies):
-    """날짜 표현을 뺀 안내 원문과 행사 날짜가 같은 줄에 있는지 확인한다."""
+    def lookup(query):
+        rows = [r for r in documents._chunks(conn, scope.org_id, scope, ["notice", "schedule"])
+                if (doc := documents.document_row(conn, scope.org_id, r["document_id"]))
+                and doc["visibility"] in ("parents", "all")]
+        ranked = documents.rank_chunks(rows, query, day, len(rows))
+        selected = {r["chunk_id"] for r in ranked if r["score"] == ranked[0]["score"]}
+        return [dict(r, id=r["chunk_id"]) for r in rows if r["chunk_id"] in selected]
+    return teacher_supplies_check(day, supplies, lookup)
+
+
+def teacher_supplies_check(day, supplies, lookup):
+    """교사 원문을 보존하고 대조할 문서와 날짜가 부딪힐 때만 확인해요."""
     if supplies.strip() in NO_SUPPLIES:
         return None
     for line in supplies.splitlines():
@@ -111,16 +122,17 @@ def supplies_check(conn, scope, day, supplies):
             continue
         query = dates.RELATIVE.sub("", DATE.sub("", line)).strip()
         if not query or len(query) > MAX_QUERY:
-            return Hold(HoldCode.ANSWER_GAP, "준비물 원문을 확인해 주세요.")
-        rows = documents.calendar(conn, scope.org_id, scope, "daily_note", query)
-        rows = [r for r in rows if query in r["content"] and (doc := documents.document_row(conn, scope.org_id, r["document_id"]))
-                and doc["visibility"] in ("parents", "all")]
-        facts = event_check(rows, query, day)
+            continue
+        rows = lookup(query)
+        checks = [event_check([dict(row, content=part)], " ".join(shared), day)
+                  for row in rows for part in row["content"].splitlines()
+                  if (shared := [word for word in documents.query_terms(query) if word in part])]
+        facts = {key: [fact for check in checks for fact in check[key]] for key in ("facts", "conflicts")}
         given = event_check([dict(id=0, source="daily_note", note_date=day, content=line)], query, day)
         expected = {f["date"] for f in given["facts"]}
-        actual = {f["date"] for f in facts["facts"] if query in f["line"]}
+        actual = {f["date"] for f in facts["facts"]}
         if not actual and not facts["conflicts"]:
-            return Hold(HoldCode.ANSWER_GAP, "준비물 원문과 행사 날짜를 확인해 주세요.")
+            continue
         if facts["conflicts"] or given["conflicts"] or len(actual) != 1 or (expected and actual != expected):
             return Hold(HoldCode.DATE_CONFLICT, "준비물 행사 날짜와 요일을 확인해 주세요.",
                         tuple(r["id"] for r in rows))
@@ -129,9 +141,11 @@ def supplies_check(conn, scope, day, supplies):
 
 def supplies_lines(conn, scope, day, supplies, *, lock=False):
     """빈 입력은 다음 등원일의 확정 안내 원문으로 채우고 저장 때도 같은 조회를 쓴다."""
+    if supplies.strip() in NO_SUPPLIES and supplies.strip():
+        return [], None
     if supplies.strip():
         hold = supplies_check(conn, scope, day, supplies)
-        return ([] if hold or supplies.strip() in NO_SUPPLIES else [dict(
+        return ([] if hold else [dict(
             key="supplies", label="준비물", value=supplies, source=dict(type="teacher_input"))]), hold
     following = day + timedelta(days=1)
     while not working_day(following):

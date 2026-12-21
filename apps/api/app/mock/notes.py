@@ -235,13 +235,34 @@ def _generate(entry, children, *, regenerated_by=None):
                "memories": load_tones(entry.org_id, entry.author_id),
                "roster_names": [c.display_name for c in children], "children": [],
                "menu": {"document_id": menu.id, "title": menu.title, "text": meal}}
-    for index, child in enumerate(children):
+    from app.modules.daily_notes.review import teacher_supplies_check
+    from app.modules.documents import ports as documents
+
+    def lookup(query):
+        state = store.state()
+        rows = [dict(id=c.id, chunk_id=c.id, document_id=c.document_id, source=doc.doc_type, content=c.content,
+                     document_title=doc.title, location=c.location, effective_from=doc.effective_from, vector_score=None)
+                for c in state.chunks.values() if (doc := state.documents[c.document_id])
+                and doc.org_id == entry.org_id and doc.doc_type in ("notice", "schedule")
+                and doc.status == "active" and doc.ingest_status == "succeeded"
+                and doc.visibility in ("parents", "all")
+                and (doc.effective_to is None or entry.note_date <= doc.effective_to)
+                and (not (rooms := state.document_classrooms.get(doc.id)) or entry.classroom_id in rooms)
+                ]
+        ranked = documents.rank_chunks(rows, query, entry.note_date, len(rows))
+        selected = {r["chunk_id"] for r in ranked if r["score"] == ranked[0]["score"]}
+        return [row for row in rows if row["id"] in selected]
+
+    hold = teacher_supplies_check(entry.note_date, entry.supplies, lookup)
+    for child in children:
         existing = next((n for n in store.state().notes.values() if n.input_id == entry.id and n.child_id == child.id), None)
         if existing is not None and (existing.status in ("ready", "sent") or _edited(existing)):
             continue
         checks = [{"id": "c1", "item_key": "supplies", "kind": "date_check",
-                   "problem": "준비물 날짜를 확인해 주세요", "sentence": entry.supplies}] if index == 0 else []
+                   "problem": "준비물 날짜를 확인해 주세요", "sentence": entry.supplies}] if hold else []
         content = common_content(payload)
+        if hold:
+            content["items"] = [line for line in content["items"] if line["key"] != "supplies"]
         memo = memos.get(child.id, "")
         if memo.strip():
             content["items"].append({"key": "child", "label": "아이 메모", "value": memo,
@@ -314,7 +335,8 @@ def patch(user, note_id, body):
         if body.content is not None:
             _check_sources(user, body.content, note.child_id)
             note.content = body.content.model_dump(exclude_none=True)
-        note.content = restore_supplies(note.content, note.open_checks, body.resolved_checks)
+        note.content = restore_supplies(
+            note.content, note.open_checks, body.resolved_checks, store.state().note_inputs[note.input_id].supplies)
         validate_content(note.content)
         if body.content is not None or note.content != previous_content:
             note.version += 1
@@ -345,7 +367,8 @@ def correct(user, note_id, body):
         if note.version != body.version:
             raise ApiError(409, "CARD_VERSION_CONFLICT", current_version=note.version)
         _check_sources(user, body.content, note.child_id)
-        note.content = body.content.model_dump(exclude_none=True)
+        note.content = restore_supplies(body.content.model_dump(exclude_none=True), [], [],
+                                        store.state().note_inputs[note.input_id].supplies)
         note.corrected_at = store.now()
         note.version += 1
         record(note, "daily_note_corrected", actor_id=user.id, from_status="sent",
@@ -414,6 +437,9 @@ def send(user, body):
         if blocked:
             raise ApiError(409, "NOTE_BATCH_BLOCKED", blocked=blocked)
         for note in selected:
+            validate_content(note.content)
+        for note in selected:
+            note.content = restore_supplies(note.content, note.open_checks, [], entry.supplies)
             validate_content(note.content)
         for note in selected:
             note.status, note.sent_at = "sent", store.now()

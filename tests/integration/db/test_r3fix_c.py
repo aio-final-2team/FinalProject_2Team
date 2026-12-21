@@ -13,6 +13,7 @@ from app.modules.orchestration import entry
 from app.modules.photos import ports
 from tests.integration.db.test_cards import BASE, auth
 from tests.integration.db.test_daily_notes_runner import batch, draft, notes
+from tests.integration.db.test_fx_qa24_fixtures import conflicting_supplies_notice
 from tests.integration.db.test_pr2fix_b import analyze, design, teacher as teacher, upload
 from tests.integration.db.test_pr2fix_int import design_a as design_a
 from tests.integration.db.test_r2fix_e import recheck, reviews_for
@@ -21,9 +22,10 @@ from tests.integration.db.test_r2fix_e import recheck, reviews_for
 def test_sent_batch_recheck_does_not_reopen_supplies_hold(db_client, seeded_db):
     teacher = users.get_user(seed.TEACHER)
     headers = auth(teacher.id)
+    conflicting_supplies_notice(seeded_db)
     key = draft(db_client, headers, supplies="내일 별빛축제 수건").json()["input_id"]
     rows = reviews_for(teacher, key)
-    assert len(rows) == 20 and all("H3" in row["reason"] for row in rows)
+    assert len(rows) == 20 and all("H1" in row["reason"] for row in rows)
     recheck(teacher, rows[0])
     for note in notes(db_client, headers):
         response = db_client.patch(f"{BASE}/daily-notes/{note['id']}", headers=headers, json={

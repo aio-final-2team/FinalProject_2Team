@@ -415,7 +415,8 @@ def patch(user, note_id, body):
             raise ApiError(409, "INVALID_TRANSITION", open_checks=remaining)
         content = restore_supplies(
             body.content.model_dump(mode="json", exclude_none=True) if body.content is not None else note["content"],
-            note["open_checks"], body.resolved_checks)
+            note["open_checks"], body.resolved_checks, connection.scalar(text(
+                "SELECT supplies FROM daily_note_inputs WHERE id=:id"), {"id": note["input_id"]}))
         validate_content(content)
         updated = connection.execute(text("""
             UPDATE daily_notes SET content=CAST(:content AS jsonb), open_checks=CAST(:checks AS jsonb),
@@ -469,7 +470,9 @@ def correct(user, note_id, body):
             UPDATE daily_notes SET content=CAST(:content AS jsonb), corrected_at=:now, version=version+1
             WHERE id=:id AND org_id=:org RETURNING *
         """), {"id": note_id, "org": user.org_id, "now": now,
-               "content": json.dumps(body.content.model_dump(mode="json", exclude_none=True))}).mappings().one()
+               "content": json.dumps(restore_supplies(body.content.model_dump(mode="json", exclude_none=True), [], [],
+                   connection.scalar(text("SELECT supplies FROM daily_note_inputs WHERE id=:id"),
+                                     {"id": note["input_id"]})))}).mappings().one()
         record(connection, updated, "daily_note_corrected", actor_id=user.id, from_status="sent",
                reason_text=body.reason_text, version=updated["version"])
         _notify_guardians(connection, updated, "note_corrected",
@@ -500,10 +503,14 @@ def send(user, body):
             raise ApiError(409, "NOTE_BATCH_BLOCKED", blocked=blocked)
         for note in selected:
             validate_content(note["content"])
+        selected = [{**n, "content": restore_supplies(n["content"], n["open_checks"], [], entry["supplies"])}
+                    for n in selected]
+        for note in selected:
+            validate_content(note["content"])
         now = datetime.now(KST)
         for note in selected:
-            connection.execute(text("UPDATE daily_notes SET status='sent', sent_at=:now WHERE id=:id AND org_id=:org"),
-                               {"id": note["id"], "org": user.org_id, "now": now})
+            connection.execute(text("UPDATE daily_notes SET status='sent', sent_at=:now,content=CAST(:content AS jsonb) WHERE id=:id AND org_id=:org"),
+                               {"id": note["id"], "org": user.org_id, "now": now, "content": json.dumps(note["content"])})
             record(connection, {**note, "status": "sent"}, "daily_note_sent", actor_id=user.id, from_status="ready")
             _notify_guardians(connection, note, "note_sent", f"daily_note:{note['id']}", now)
         if not any(c["status"] != "sent" for c in batch_view(connection, entry["id"], user.org_id)["children"]):
