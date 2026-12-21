@@ -84,10 +84,10 @@ def _insert_message(conn, req, sender_id, body):
 
 def append_scope_notice(conn: Connection, org_id: UUID, request_id: UUID, body: str) -> int:
     """감독이 접수 잠금과 H7 선점을 확인한 뒤 보류·원장 보고와 함께 안내를 저장한다."""
-    return conn.execute(text("""
+    return conn.execute(pii_text("""
         INSERT INTO request_messages (org_id,request_id,sender_type,body)
         VALUES (:org,:rid,'agent',:body) RETURNING id
-    """), dict(org=org_id, rid=request_id, body=body)).scalar_one()
+    """, writes={"body": "request_messages.body"}), dict(org=org_id, rid=request_id, body=body)).scalar_one()
 
 
 def intake(conn, user, *, client_request_id, type, body, child_id, trace_id, design, previous_request_id=None,

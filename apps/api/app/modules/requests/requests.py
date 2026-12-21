@@ -1,6 +1,5 @@
 """학부모 요청·대화·확인. 범위 검사와 SQL 변경을 같은 트랜잭션에서 해요."""
 
-import json
 from typing import get_args
 
 from app.core.pii_fields import pii_text

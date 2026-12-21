@@ -231,12 +231,12 @@ def resume_expired_hold(conn, card):
 
 def append_legacy_law(conn, card, evidence):
     """기존 인용 순서와 편집판을 유지하고 새 조문만 뒤에 붙인다."""
-    conn.execute(text("""
+    conn.execute(pii_text("""
         INSERT INTO card_evidence(card_id, org_id, chunk_id, rank, score, quote)
         SELECT :card, :org, :chunk, coalesce(max(rank), 0) + 1, :score, :quote
         FROM card_evidence WHERE org_id=:org AND card_id=:card
         ON CONFLICT (card_id, chunk_id) DO NOTHING
-    """), dict(card=card["id"], org=card["org_id"], chunk=evidence["chunk_id"],
+    """, writes={"quote": "card_evidence.quote"}), dict(card=card["id"], org=card["org_id"], chunk=evidence["chunk_id"],
                score=evidence["score"], quote=evidence["quote"]))
 
 
