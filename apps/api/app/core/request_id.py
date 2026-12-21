@@ -1,6 +1,6 @@
 """X-Request-ID 미들웨어(API 설계 문서 1.3).
 
-화면이 보낸 값이 있으면 그대로, 없으면 서버가 만든다. 응답 헤더와 오류의 trace_id에 같은 값을 쓴다.
+영문·숫자·하이픈 8~64자의 요청 ID는 유지하고 나머지는 서버 UUID로 바꿔 응답 헤더와 오류에 함께 쓴다.
 처리 못 한 예외도 여기서 500 INTERNAL_ERROR 형식으로 바꿔 헤더를 붙인다.
 """
 
@@ -17,8 +17,8 @@ from starlette.concurrency import run_in_threadpool
 
 from app.core.errors import error_response
 from app.core.config import settings
-from app.core.log_policy import identifier, is_debug
-from app.core.log_redact import server_trace_id
+from app.core.log_policy import is_debug
+from app.core.log_redact import server_trace_id, valid_trace
 
 active_trace_id = ContextVar("trace_id", default=None)
 log = logging.getLogger("yuchion.api")
@@ -28,12 +28,12 @@ qa_errors = deque(maxlen=500)
 
 
 def _log_trace():
-    return identifier(active_trace_id.get()) or "-"
+    return valid_trace(active_trace_id.get()) or str(server_trace_id.get() or uuid4())
 
 
 class _ServiceFormatter(logging.Formatter):
     def format(self, record):
-        if record.pathname == "[redacted]":
+        if getattr(record, "_pii_redacted", False):
             return super().format(record)
         if record.name.partition(".")[0] not in SERVICE_LOGGERS or getattr(record, "has_location", False):
             return super().format(record)
@@ -71,10 +71,10 @@ async def request_id_middleware(request: Request, call_next):
     from app.core import access_log
 
     token = access_log.pending.set({})
-    trace_id = request.headers.get("X-Request-ID") or str(uuid4())
+    trace_id = valid_trace(request.headers.get("X-Request-ID")) or str(uuid4())
     request.state.trace_id = trace_id
     api_token = active_trace_id.set(trace_id)
-    log_token = server_trace_id.set(uuid4() if request.headers.get("X-Request-ID") else UUID(trace_id))
+    log_token = server_trace_id.set(valid_trace(request.headers.get("X-Request-ID")) or UUID(trace_id))
     try:
         try:
             response = await call_next(request)

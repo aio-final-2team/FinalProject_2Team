@@ -179,6 +179,11 @@ services:
       DATA_BACKEND: ${DATA_BACKEND:-mock}
       RUN_IN: ${RUN_IN:-api}
       CELERY_BROKER_URL: ${CELERY_BROKER_URL:-redis://redis:6379/0}
+      LOG_DETAIL: ${LOG_DETAIL:-basic}
+      AI_RUN_RETENTION_DAYS: ${AI_RUN_RETENTION_DAYS:-30}
+      ACCESS_LOG_RETENTION_DAYS: ${ACCESS_LOG_RETENTION_DAYS:-730}
+      QUALITY_SCORING: ${QUALITY_SCORING:-off}
+      LLM_MODEL_QUALITY: ${LLM_MODEL_QUALITY:-}
     tmpfs:
       - /run/yc-tmp:rw,noexec,nosuid,nodev,size=512m,mode=1777
     entrypoint: ["celery"]
