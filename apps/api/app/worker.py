@@ -59,11 +59,18 @@ def request_agent(request_id):
         run_request(request_id)
 
 
+@celery_app.task(name="yuchion.agent_dispatch")
+def agent_dispatch(dispatch_id):
+    if enabled():
+        from app.modules.orchestration.entry import run_dispatch
+        run_dispatch(dispatch_id)
+
+
 @celery_app.task(name="yuchion.consultation_note")
 def consultation_note(note_id):
     if enabled():
-        from app.core.consultation_notes import run
-        run(note_id)
+        from app.core.jobs import run_consultation_note
+        run_consultation_note(note_id)
 
 
 @celery_app.task(name="yuchion.request_redraft")

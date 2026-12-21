@@ -10,7 +10,7 @@ import pytest
 from fastapi import BackgroundTasks
 from sqlalchemy import text
 
-from app.core import users
+from app.core import config, users
 from app.core.schedule import KST
 from app.mock import seed
 from app.modules.requests import agent_stub, events, requests, runner, streams
@@ -71,6 +71,24 @@ def test_concurrent_same_key_creates_one_request_message_and_agent_run(db_client
     rid = ids.pop()
     assert len(rows(seeded_db, "request_messages", rid)) == 1 and len(rows(seeded_db, "cards", rid)) == 1
     assert sum(e["action"] == "classified" for e in rows(seeded_db, "events", rid)) == 1
+
+
+@pytest.mark.parametrize("design", ["legacy", "a"])
+def test_out_of_scope_dispatch_uses_design_at_intake(seeded_db, monkeypatch, design):
+    from app.backend import RequestActions
+
+    monkeypatch.delenv("LLM_MODEL_SUPERVISOR", raising=False)
+    monkeypatch.setattr(config, "settings", replace(config.settings, agent_design=design))
+    tasks = BackgroundTasks()
+    req, _ = RequestActions().create(users.get_user(seed.PARENT), background_tasks=tasks,
+                                     client_request_id=str(uuid4()), type="inquiry", body="[TEST] 원비 결제해 주세요.",
+                                     child_id=seed.CHILD, previous_request_id=None, trace_id="[TEST]")
+    monkeypatch.setattr(config, "settings", replace(config.settings, agent_design="legacy" if design == "a" else "a"))
+    anyio.run(tasks)
+    agent_stub.run_request(req["id"])
+    assert rows(seeded_db, "requests", req["id"])[0]["status"] == ("escalated" if design == "a" else "sent_or_booked")
+    messages = rows(seeded_db, "request_messages", req["id"])
+    assert [m["sender_type"] for m in messages] == ["user", "agent"]
 
 
 @pytest.mark.parametrize("prepared", [False, True])

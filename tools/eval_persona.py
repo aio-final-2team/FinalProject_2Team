@@ -26,6 +26,8 @@ from sqlalchemy.engine import make_url
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "apps/api"))
+if __name__ == "__main__":  # 기존 평가 CLI만 고정하고 import한 앱의 설정은 그대로 둔다.
+    os.environ["AGENT_DESIGN"] = "legacy"
 
 from agents.graphs import answer  # noqa: E402
 from agents.llm import ModelError, RETRY_DELAYS, model_name, retryable, traced  # noqa: E402

@@ -1,19 +1,20 @@
 """학부모 요청·대화·확인. 범위 검사와 SQL 변경을 같은 트랜잭션에서 해요."""
 
-import json
-
 from sqlalchemy import text
 
 from app.api.labels import parent_label, staff_label
-from app.core import scope
-from app.core.constants import CARE_REQUEST_TYPES, MEDICATION_FIELDS
-from app.core.care import input_detail, request_intent
+from app.core import config, scope
+from app.core.constants import CARE_REQUEST_TYPES
+from app.core.care import request_intent
 from app.core.db import transaction
 from app.core.errors import ApiError
 from app.core.consents import require_complete
-from app.modules.requests.events import record, set_status
 from app.core.jobs import dispatch
-from app.modules.requests import care
+from app.modules.cards import commands as card_commands
+from app.modules.consultations import commands as schedule
+from app.modules.requests import care, commands, ports
+from app.modules.requests.commands import set_status
+from app.modules.requests.events import record
 
 
 def _lock(connection, request_id):
@@ -21,66 +22,21 @@ def _lock(connection, request_id):
                                    {"id": request_id}).mappings().one())
 
 
-def create(user, *, background_tasks, client_request_id, type, body, child_id, previous_request_id, trace_id, pickup_guardian_id=None, source_note_id=None, **care_fields):
+def create(user, *, background_tasks, client_request_id, type, body, child_id, previous_request_id, trace_id,
+           pickup_guardian_id=None, source_note_id=None, **care_fields):
+    design = config.settings.agent_design
     with transaction() as connection:
-        values = {"org": user.org_id, "user": user.id, "key": client_request_id}
-        old = connection.execute(text("SELECT * FROM requests WHERE requester_id=:user AND client_request_id=:key"),
-                                 values).mappings().one_or_none()
-        if old is not None:
-            scope.request_in_scope(user, old["id"], connection=connection)
-            require_complete(user)
-            return old, False
-        child = scope.child_in_scope(user, child_id, connection=connection)
-        if source_note_id is not None:
-            note = scope.note_in_scope(user, source_note_id, connection=connection)
-            scope._checked(user, note, note["child_id"] == child_id, "note", source_note_id)
-        detail = input_detail(type, pickup_guardian_id=pickup_guardian_id, **care_fields)
-        if type == "pickup" and pickup_guardian_id is not None:
-            detail.update(care.validate_guardian(connection, user, child_id, pickup_guardian_id))
-        if previous_request_id is not None:
-            prev = scope.request_in_scope(user, previous_request_id, connection=connection)
-            if prev["status"] not in ("completed", "rejected"):
-                raise ApiError(409, "INVALID_TRANSITION")
-        require_complete(user)
-        row = connection.execute(text("""
-            INSERT INTO requests (org_id,classroom_id,child_id,requester_id,client_request_id,type,body,title,previous_request_id,missing_fields,care_detail,source_note_id,intent)
-            VALUES (:org,:class,:child,:user,:key,:type,:body,:title,:previous,CAST(:missing AS jsonb),CAST(:care AS jsonb),:note,:intent)
-            ON CONFLICT (requester_id,client_request_id) DO NOTHING RETURNING *
-        """), {**values, "class": child["classroom_id"], "child": child_id, "type": type, "body": body,
-               "intent": request_intent(type, None),  # 투약·귀가는 감독 AI를 거치지 않아요. 나머지는 분류 때 저장해요
-               "title": body.split("\n")[0][:40], "previous": previous_request_id, "care": json.dumps(detail), "note": source_note_id,
-               "missing": json.dumps([k for k in MEDICATION_FIELDS if not (detail.get(k) or "").strip()]
-                                     if type == "medication" else [])}).mappings().one_or_none()
-        if row is None:
-            old = connection.execute(text("SELECT * FROM requests WHERE requester_id=:user AND client_request_id=:key"),
-                                     values).mappings().one()
-            scope.request_in_scope(user, old["id"], connection=connection)
-            return old, False
-        req = dict(row)
-        connection.execute(text("""
-            INSERT INTO request_messages (org_id,request_id,sender_type,sender_id,body)
-            VALUES (:org,:request,'user',:user,:body)
-        """), {**values, "request": req["id"], "body": body})
-        if type in CARE_REQUEST_TYPES:
-            teacher = connection.scalar(text("""
-                SELECT s.user_id FROM classroom_staff s JOIN users u ON (u.id,u.org_id)=(s.user_id,s.org_id)
-                WHERE s.org_id=:org AND s.classroom_id=:class AND u.role='teacher' AND u.is_active
-                  AND (s.valid_from IS NULL OR s.valid_from<=CURRENT_DATE)
-                  AND (s.valid_to IS NULL OR s.valid_to>=CURRENT_DATE)
-                ORDER BY s.is_homeroom DESC,s.created_at,s.user_id LIMIT 1
-            """), {"org": user.org_id, "class": child["classroom_id"]})
-            req["assignee_id"] = teacher
-            connection.execute(text("UPDATE requests SET assignee_id=:teacher WHERE id=:id"),
-                               {"id": req["id"], "teacher": teacher})
-        event = record(connection, req, "created", actor_type="user", actor_id=user.id, to_status="received", trace_id=trace_id,
-               **({"fields": list(detail)} if type in CARE_REQUEST_TYPES else {}))
-        from app.modules.daily_notes.notes import request_received
-        request_received(connection, req, event)
-    if type not in CARE_REQUEST_TYPES:
+        req, created = commands.intake(
+            connection, user, design=design, client_request_id=client_request_id, type=type, body=body,
+            child_id=child_id, previous_request_id=previous_request_id, trace_id=trace_id,
+            pickup_guardian_id=pickup_guardian_id, source_note_id=source_note_id, **care_fields)
+    if not created or design == "a":
+        return req, created
+    if req["type"] not in CARE_REQUEST_TYPES:
         dispatch("request", req["id"], background_tasks)
     else:
         from app.modules.requests import care_read
-        if care_read.empty_fields(type, detail):  # 글로만 적은 요청은 AI가 읽어 빈 칸을 채워요(응답은 기다리지 않아요)
+        if care_read.empty_fields(req["type"], req["care_detail"]):  # 글로만 적은 요청은 AI가 읽어 빈 칸을 채워요(응답은 기다리지 않아요)
             background_tasks.add_task(care_read.read_care, req["id"])
     return req, True
 
@@ -101,6 +57,37 @@ def _expire_due(connection, org_id, request_ids):
     """), {"org": org_id, "ids": [str(i) for i in request_ids]}))
 
 
+def _expire_superseded_reply(connection, req, card):
+    """보류 기한은 지키되, 새 보호자 글로 대체된 회신과 검토는 다시 열지 않는다."""
+    from app.modules.cards.cards import touch
+    from app.modules.orchestration import store
+
+    if store.started_design(connection, "request", req["id"]) != "a":
+        return False
+    first, latest = connection.execute(text("""
+        SELECT min(id),max(id) FROM request_messages
+        WHERE org_id=:org_id AND request_id=:id AND sender_id=:requester_id AND sender_type='user'
+    """), req).one()
+    # 카드 결정과 같이, 후속 접수에 연결한 원 배정은 후속 접수의 첫 글에 해당한다.
+    if first == latest or not connection.scalar(text("""
+        SELECT EXISTS (
+            SELECT FROM agent_reviews r JOIN agent_dispatch d ON (d.org_id,d.id)=(r.org_id,r.dispatch_id)
+            WHERE r.org_id=:org_id AND r.card_id=:id AND :hold_until<=CURRENT_DATE
+              AND (d.followup_request_id=:request_id OR r.input_version<:latest))
+    """), dict(card, latest=latest)):
+        return False
+    touch(connection, dict(card, hold_until=None), "rejected")
+    if req["status"] == "on_hold":
+        current = connection.execute(text("""
+            SELECT c.* FROM cards c JOIN agent_reviews r ON (r.org_id,r.card_id)=(c.org_id,c.id)
+            WHERE c.org_id=:org_id AND c.request_id=:id AND c.kind='reply_draft'
+              AND c.status IN ('pending','in_review','unassigned') AND r.input_version=:latest
+            ORDER BY c.id LIMIT 1
+        """), dict(req, latest=latest)).mappings().first()
+        set_status(connection, req, "awaiting_review", action="resumed", card=current, automatic=True)
+    return True
+
+
 def _expire(connection, req):
     expired = connection.scalar(text(f"""
         SELECT EXISTS (SELECT 1 FROM cards c WHERE c.request_id=:id AND {EXPIRE_DUE})
@@ -112,23 +99,19 @@ def _expire(connection, req):
                                {"id": req["id"]}).mappings().all()
     for row in cards:
         card = dict(row)
-        if card["status"] == "on_hold" and connection.scalar(text("SELECT :until<=CURRENT_DATE"), {"until": card["hold_until"]}):
-            card = dict(connection.execute(text("""
-                UPDATE cards SET status='pending',hold_until=NULL,version=version+1,updated_at=clock_timestamp()
-                WHERE id=:id RETURNING *
-            """), {"id": card["id"]}).mappings().one())
+        if (card["status"] == "on_hold" and card["kind"] == "reply_draft"
+                and _expire_superseded_reply(connection, req, card)):
+            continue
+        if card["status"] == "on_hold" and (resumed := card_commands.resume_expired_hold(connection, card)):
+            card = resumed
             if card["kind"] == "director_report" and req["type"] == "consultation":
                 record(connection, req, "resumed", card=card, automatic=True)
             else:
-                set_status(connection, req, "awaiting_review", action="resumed", card=card, automatic=True)
+                commands.resume(connection, req, card=card, automatic=True)
         if req["status"] != "awaiting_review":
             continue
-        reset = connection.execute(text("""
-            UPDATE consultation_slots SET status='proposed',chosen_at=NULL
-            WHERE card_id=:id AND status='chosen_by_parent' AND chosen_at<=now()-interval '24 hours' RETURNING id
-        """), {"id": card["id"]}).all()
-        if reset:
-            set_status(connection, req, "needs_info", action="slot_hold_expired", card=card)
+        if schedule.reset_expired(connection, req["org_id"], card["id"]):
+            commands.slot_hold_expired(connection, req, card)
     return req
 
 
@@ -161,13 +144,61 @@ def sweep_expired_requests():
         return len(rows)
 
 
+def _slot_candidates(connection, req, teacher, now, preference, count=3):
+    """희망 해석은 잠금 전 한 번만 하고 교사·방·시간은 저장 직전에 조회한다."""
+    from datetime import timedelta
+    from app.modules.consultations import slots
+    from app.modules.memories.memories import load_preferences
+
+    if not teacher:
+        return []
+    org = req["org_id"]
+    rules = slots.slot_rules(connection, org, teacher)
+    explicit = preference or {}
+    ranking = slots.preferred_or_memory(explicit, load_preferences(connection, org, req["requester_id"]))
+    candidates = []
+    for offset in range(1, 15):
+        day = now.date() + timedelta(days=offset)
+        iso = day.isoformat()
+        if not explicit.get("date_from", iso) <= iso <= explicit.get("date_to", iso):
+            continue
+        if explicit.get("weekdays") and day.weekday() not in explicit["weekdays"]:
+            continue
+        candidates.extend(slots.find_consult_slots(connection, teacher, day, org_id=org, request_id=req["id"],
+                                                    now=now, rules=rules, preference=ranking))
+        if len(candidates) >= count and not ranking:
+            break
+    ranked = sorted(candidates, key=slots.preference_key(ranking, now))[:count]
+    return [dict(row, teacher_id=teacher) for row in ranked]
+
+
 def choices(user, request_id, body):
+    from datetime import datetime
+    from app.core.schedule import KST
+    from app.modules.consultations import slots as timetable
     from app.modules.consultations.bookings import lock_resources
-    from app.modules.consultations.slots import propose_slots
+    from app.modules.orchestration import store
 
     with transaction() as connection:
-        scope.request_in_scope(user, request_id, connection=connection)
-        req = _expire(connection, _lock(connection, request_id))
+        initial = scope.request_in_scope(user, request_id, connection=connection)
+        is_a = store.started_design(connection, "request", request_id) == "a"
+        repropose = is_a and body.none_fit
+        if repropose:
+            if initial["type"] != "consultation" or initial["status"] != "needs_info":
+                raise ApiError(409, "INVALID_TRANSITION")
+            now = datetime.now(KST)
+            preference = timetable.read_preference(body.preferred_times, now) or {}
+        req = _lock(connection, request_id)
+        if repropose:
+            # 만료 처리도 카드를 잠그므로 먼저 재개 가능한 상담까지 배정 ID 순으로 잠근다.
+            links = connection.execute(text("""
+                SELECT c.id, r.dispatch_id FROM cards c JOIN agent_reviews r ON (r.org_id,r.card_id)=(c.org_id,c.id)
+                WHERE c.org_id=:org AND c.request_id=:id AND c.kind='consult_slots' AND r.kind='consult_slots'
+                  AND c.status IN ('pending','in_review','unassigned','on_hold') ORDER BY r.dispatch_id
+            """), dict(org=user.org_id, id=request_id)).all()
+            for link in links:
+                store.get_dispatch(connection, user.org_id, link.dispatch_id, lock=True)
+        req = _expire(connection, req)
         if req["type"] != "consultation" or req["status"] != "needs_info":
             raise ApiError(409, "INVALID_TRANSITION")
         card = connection.execute(text("""
@@ -177,17 +208,47 @@ def choices(user, request_id, body):
         """), {"id": request_id}).mappings().one_or_none()
         if card is None:
             raise ApiError(409, "INVALID_TRANSITION")
+        # 접수 잠금 안에서 같은 카드의 직전 희망을 대조해 동시 재전송도 한 번만 반영한다.
+        repeat = repropose and body.preferred_times == connection.scalar(text("""
+            SELECT detail->>'preferred_times' FROM events
+            WHERE request_id=:id AND card_id=:card ORDER BY id DESC LIMIT 1
+        """), dict(id=request_id, card=card["id"]))
+        teacher = card["assignee_id"]
+        if repropose and not repeat:
+            from agents.graphs.role_tools import slot_question
+            from app.modules.cards import commands as cards
+            from app.modules.cards.cards import touch
+            from app.modules.orchestration.interfaces import CardDraft
+
+            keys = [link.dispatch_id for link in links if link.id == card["id"]]
+            if len(keys) != 1:
+                raise ApiError(409, "INVALID_TRANSITION")
+            key = keys[0]
+            candidates = _slot_candidates(connection, req, teacher, now, preference)
+            if question := slot_question(candidates):
+                cards.save_review(connection, user.org_id, key, CardDraft("needs_info", "consultation", {"text": question}))
+            else:
+                for review in cards.reviews(connection, user.org_id, key):
+                    if review["kind"] == "needs_info" and review["purpose"] == "consultation" and review["card_id"]:
+                        old = cards.get_card(connection, user.org_id, review["card_id"], lock=True)
+                        if old["status"] in ("pending", "in_review", "unassigned"):
+                            touch(connection, old, "rejected")
         current_round = connection.scalar(text("SELECT coalesce(max(round),0) FROM consultation_slots WHERE card_id=:id"),
                                           {"id": card["id"]})
         slots = connection.execute(text("""
             SELECT * FROM consultation_slots WHERE card_id=:id AND status IN ('proposed','chosen_by_parent')
             ORDER BY round,rank FOR NO KEY UPDATE
         """), {"id": card["id"]}).mappings().all()
-        if body.none_fit:
-            connection.execute(text("UPDATE consultation_slots SET status='discarded' WHERE card_id=:id"),
-                               {"id": card["id"]})
-            slots = propose_slots(connection, req, card, card["assignee_id"], current_round + 1,
-                                  preferred_times=body.preferred_times)
+        if repeat:
+            slots = [dict(id=row["id"], status=row["status"]) for row in slots]
+        elif body.none_fit:
+            if is_a:
+                ids = schedule.repropose_slots(connection, user.org_id, card["id"], candidates)
+                slots = [dict(id=value, status="proposed") for value in ids]
+            else:
+                schedule.discard_slots(connection, user.org_id, card["id"])
+                slots = timetable.propose_slots(connection, req, card, teacher, current_round + 1,
+                                                 preferred_times=body.preferred_times)
             record(connection, req, "info_requested", card=card, actor_type="user", actor_id=user.id,
                    preferred_times=body.preferred_times)
         else:
@@ -213,16 +274,12 @@ def choices(user, request_id, body):
                        "room": row["room_id"], "period": row["period"]})
                 if taken:
                     raise ApiError(409, "SLOT_TAKEN")
-            connection.execute(text("""
-                UPDATE consultation_slots SET status='proposed',chosen_at=NULL
-                WHERE card_id=:id AND status='chosen_by_parent'
-            """), {"id": card["id"]})
-            slots = [dict(connection.execute(text("""
-                UPDATE consultation_slots SET status='chosen_by_parent',chosen_at=clock_timestamp()
-                WHERE id=:id RETURNING id,status
-            """), {"id": row["id"]}).mappings().one()) for row in selected]
-            set_status(connection, req, "awaiting_review", action="checked", card=card,
-                       actor_type="user", actor_id=user.id)
+            if is_a:
+                schedule.choose_slots(connection, user.org_id, card["id"], body.slot_ids, user.id)
+                slots = [dict(id=row["id"], status="chosen_by_parent") for row in selected]
+            else:
+                slots = schedule.mark_legacy_chosen(connection, card["id"], selected)
+            commands.slots_chosen(connection, req, card, user.id)
         return {"slots": [dict(row) for row in slots], "request": {
             key: req[key] for key in ("id", "status", "parent_confirmed_at")}}
 
@@ -243,11 +300,7 @@ def detail(user, request_id):
             # 대화와 입력 판을 같은 순간으로 읽어요. 새 글이 판 조회 사이에 끼지 않게 해요.
             req = _lock(connection, request_id)
         values = {"id": request_id, "org": user.org_id, "parent": user.role == "parent"}
-        messages = connection.execute(text("""
-            SELECT m.id,m.sender_type,CASE WHEN m.sender_type='user' THEN u.role END AS sender_role,m.body,m.created_at
-            FROM request_messages m LEFT JOIN users u ON (u.id,u.org_id)=(m.sender_id,m.org_id)
-            WHERE m.request_id=:id AND m.org_id=:org ORDER BY m.id
-        """), values).mappings().all()
+        messages = ports.messages(connection, user.org_id, request_id)
         label = parent_label if user.role == "parent" else staff_label
         timeline = []
         for event in connection.execute(text("""
@@ -299,7 +352,7 @@ def detail(user, request_id):
                     "status_label": label(req["status"], req["type"], req["assignee_id"], req["parent_confirmed_at"],
                                           cancelled_by_parent=bool(care_state and care_state["cancelled_by_parent"])),
                     "hold_until": _hold_until(connection, req), "source_note": source_note(connection, req)},
-                "messages": [dict(row) for row in messages], "sources": [dict(row) for row in sources],
+                "messages": messages, "sources": [dict(row) for row in sources],
                 "timeline": timeline, "consultation": consultation,
                 "care": care_state, "rejection": dict(rejection) if rejection else None}
 
@@ -307,6 +360,8 @@ def detail(user, request_id):
 def listing(user, status, page, size, sort, answered_by=None, classroom_id=None, type=None):
     if user.role != "parent":
         return staff_listing(user, status, page, size, sort, answered_by, classroom_id, type)
+    from app.modules.orchestration import store
+
     with transaction() as connection:
         # 본인 요청의 만료를 먼저 반영한 뒤 상태·정렬·쪽 나누기를 적용해요.
         rows = connection.execute(text("""
@@ -321,7 +376,14 @@ def listing(user, status, page, size, sort, answered_by=None, classroom_id=None,
         for req in requests[(page-1)*size:page*size]:
             action = None
             if req["status"] == "needs_info":
-                action = "시간을 골라 주세요" if req["type"] == "consultation" else "정보를 더 알려 주세요"
+                choose = req["type"] == "consultation"
+                if choose and store.started_design(connection, "request", req["id"]) == "a":
+                    choose = connection.scalar(text("""
+                        SELECT EXISTS (SELECT FROM cards c JOIN consultation_slots s ON (s.org_id,s.card_id)=(c.org_id,c.id)
+                            WHERE c.org_id=:org AND c.request_id=:id AND c.kind='consult_slots'
+                              AND c.status IN ('pending','in_review','unassigned') AND s.status='proposed')
+                    """), dict(org=user.org_id, id=req["id"]))
+                action = "시간을 골라 주세요" if choose else "정보를 더 알려 주세요"
             if req["type"] == "complaint" and req["status"] == "sent_or_booked" and req["parent_confirmed_at"] is None:
                 action = "답변을 확인해 주세요"
             items.append({**{key: req[key] for key in ("id", "type", "title", "status", "updated_at")},
@@ -383,54 +445,65 @@ def staff_listing(user, status, page, size, sort, answered_by, classroom_id, typ
         return {"items": items, "total": len(requests), "page": page, "size": size}
 
 
-def message(user, request_id, body, *, background_tasks):
+def parent_message(connection, user, request_id, body):
+    scope.request_in_scope(user, request_id, connection=connection)
+    require_complete(user)
+    req = _expire(connection, _lock(connection, request_id))
+    msg, is_a = commands.add_message(connection, req, user, body)
     reopened = False
+    if is_a:
+        # 보류된 상담 후보도 새 입력으로 대체되면 선택한 시간을 돌려줘야 한다.
+        superseded = connection.execute(text("""
+            SELECT * FROM cards WHERE request_id=:id AND kind IN ('director_report','consult_slots','reply_draft')
+              AND (status IN ('pending','in_review','unassigned') OR (kind='consult_slots' AND status='on_hold'))
+            ORDER BY id FOR NO KEY UPDATE
+        """), {"id": request_id}).mappings().all()
+    if req["type"] in CARE_REQUEST_TYPES:
+        version = care.view(connection, req)["version"] + 1
+        set_status(connection, req, "received", action="message_added", actor_type="user", actor_id=user.id,
+                   care_message=True, message_id=msg["id"], version=version)
+        from app.modules.daily_notes.notes import care_changed
+        care_changed(connection, req, "care_message")
+    elif is_a and (req["status"] == "escalated" or any(row["status"] == "on_hold" for row in superseded)):
+        # 새 판의 보고 여부는 재분류로 정하고, 추가 글 알림은 새 카드가 생길 때 보낸다.
+        set_status(connection, req, "received", action="message_added", actor_type="user", actor_id=user.id,
+                   message_id=msg["id"])
+    else:
+        record(connection, req, "message_added", actor_type="user", actor_id=user.id, message_id=msg["id"])
+    if is_a:
+        from app.modules.cards.cards import touch
+
+        # 접수 잠금 안에서 새 입력으로 대체된 카드와 연결 검토를 함께 닫는다.
+        for row in superseded:
+            touch(connection, dict(row, hold_until=None), "rejected")
+            if row["kind"] == "consult_slots":
+                schedule.discard_slots(connection, user.org_id, row["id"])
+        if req["type"] == "consultation" and req["status"] in ("needs_info", "awaiting_review"):
+            set_status(connection, req, "received", action="returned", actor_type="user", actor_id=user.id)
+        elif req["type"] in ("inquiry", "complaint") and req["status"] == "sent_or_booked":
+            set_status(connection, req, "received", action="returned", actor_type="user", actor_id=user.id)
+        return msg, False
+    if req["type"] in ("inquiry", "complaint") and (req["status"] == "sent_or_booked" or (
+            req["status"] in ("awaiting_review", "escalated") and connection.scalar(text("""
+                SELECT EXISTS (SELECT 1 FROM cards WHERE request_id=:id AND kind='reply_draft'
+                               AND draft ? 'previous_text')
+            """), {"id": request_id}))):
+        card = card_commands.reopen_legacy_reply(connection, user.org_id, request_id)
+        if card is None:
+            from app.modules.requests.agent_stub import homeroom_teacher, new_card
+            req["assignee_id"] = homeroom_teacher(connection, req)
+            commands.assign(connection, user.org_id, request_id, req["assignee_id"])
+            card = new_card(connection, req, "reply_draft", req["assignee_id"], {"previous_text": "", "text": ""})
+        reopened = True
+        commands.reset_confirmation(connection, req)
+        set_status(connection, req, "escalated" if req["risk_level"] == "urgent" else "awaiting_review",
+                   action="returned", card=card, actor_type="user", actor_id=user.id)
+    return msg, reopened
+
+
+def message(user, request_id, body, *, background_tasks):
     with transaction() as connection:
-        scope.request_in_scope(user, request_id, connection=connection)
-        require_complete(user)
-        req = _expire(connection, _lock(connection, request_id))
-        if req["status"] in ("completed", "rejected"):
-            raise ApiError(409, "INVALID_TRANSITION")
-        msg = dict(connection.execute(text("""
-            INSERT INTO request_messages (org_id,request_id,sender_type,sender_id,body)
-            VALUES (:org,:id,'user',:user,:body) RETURNING id,sender_type,body,created_at
-        """), {"org": user.org_id, "id": request_id, "user": user.id, "body": body}).mappings().one()) | {
-            "sender_role": user.role}
-        connection.execute(text("UPDATE requests SET updated_at=clock_timestamp() WHERE id=:id"), {"id": request_id})
-        if req["type"] in CARE_REQUEST_TYPES:
-            version = care.view(connection, req)["version"] + 1
-            set_status(connection, req, "received", action="message_added", actor_type="user", actor_id=user.id,
-                       care_message=True, message_id=msg["id"], version=version)
-            from app.modules.daily_notes.notes import care_changed
-            care_changed(connection, req, "care_message")
-        else:
-            record(connection, req, "message_added", actor_type="user", actor_id=user.id, message_id=msg["id"])
-        if req["type"] in ("inquiry", "complaint") and (req["status"] == "sent_or_booked" or (
-                req["status"] in ("awaiting_review", "escalated") and connection.scalar(text("""
-                    SELECT EXISTS (SELECT 1 FROM cards WHERE request_id=:id AND kind='reply_draft'
-                                   AND draft ? 'previous_text')
-                """), {"id": request_id}))):
-            row = connection.execute(text("""
-                SELECT * FROM cards WHERE request_id=:id AND kind='reply_draft' ORDER BY created_at DESC,id DESC LIMIT 1 FOR UPDATE
-            """), {"id": request_id}).mappings().one_or_none()
-            if row is None:
-                from app.modules.requests.agent_stub import homeroom_teacher, new_card
-                req["assignee_id"] = homeroom_teacher(connection, req)
-                connection.execute(text("UPDATE requests SET assignee_id=:teacher WHERE id=:id"),
-                                   {"id": request_id, "teacher": req["assignee_id"]})
-                card = new_card(connection, req, "reply_draft", req["assignee_id"], {"previous_text": "", "text": ""})
-            else:
-                draft = {**row["draft"], "previous_text": row["draft"].get("text") or row["draft"].get("previous_text", ""), "text": ""}
-                card = dict(connection.execute(text("""
-                    UPDATE cards SET status=CASE WHEN assignee_id IS NULL THEN 'unassigned' ELSE 'pending' END,
-                        closed_at=NULL,hold_until=NULL,version=version+1,updated_at=clock_timestamp(),
-                        draft=CAST(:draft AS jsonb),check_result=NULL WHERE id=:id RETURNING *
-                """), {"id": row["id"], "draft": json.dumps(draft)}).mappings().one())
-            reopened = True
-            req["parent_confirmed_at"] = None
-            connection.execute(text("UPDATE requests SET parent_confirmed_at=NULL WHERE id=:id"), {"id": request_id})
-            set_status(connection, req, "escalated" if req["risk_level"] == "urgent" else "awaiting_review",
-                       action="returned", card=card, actor_type="user", actor_id=user.id)
+        msg, reopened = parent_message(connection, user, request_id, body)
     if reopened:  # 커밋한 뒤 처음 초안과 같은 일꾼이 새 글까지 넣은 대화로 다시 써요. 실패하면 빈 초안 그대로예요
         dispatch("redraft", request_id, background_tasks)
     return {"message": msg}
@@ -440,14 +513,7 @@ def confirm(user, request_id):
     with transaction() as connection:
         scope.request_in_scope(user, request_id, connection=connection)
         req = _lock(connection, request_id)
-        if req["type"] != "complaint" or req["status"] != "sent_or_booked":
-            raise ApiError(409, "INVALID_TRANSITION")
-        if req["parent_confirmed_at"] is None:
-            req.update(connection.execute(text("""
-                UPDATE requests SET parent_confirmed_at=clock_timestamp(),updated_at=clock_timestamp()
-                WHERE id=:id RETURNING *
-            """), {"id": request_id}).mappings().one())
-            record(connection, req, "parent_confirmed", actor_type="user", actor_id=user.id)
+        commands.confirm(connection, req, user)
         return {"request": {key: req[key] for key in ("id", "status", "parent_confirmed_at")}}
 
 

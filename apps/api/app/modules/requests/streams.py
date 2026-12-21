@@ -30,13 +30,14 @@ def stream_request(user, request_id):
         with transaction() as connection:
             req = scope.request_in_scope(user, request_id, connection=connection)
             rows = connection.execute(text("""
-                SELECT id,action,card_id,agent_name,to_status,created_at FROM events
+                SELECT id,action,card_id,agent_name,to_status,created_at,detail->>'hold_id' AS hold_id FROM events
                 WHERE request_id=:id AND org_id=:org AND id>:cursor ORDER BY id
             """), {"id": request_id, "org": user.org_id, "cursor": cursor}).mappings().all()
             return req, rows
 
     async def events():
         cursor, deadline = 0, time.monotonic() + MAX_SECONDS
+        holds = set()
         while True:
             try:
                 req, rows = await anyio.to_thread.run_sync(read, cursor)
@@ -50,6 +51,11 @@ def stream_request(user, request_id):
                 return
             for row in rows:
                 cursor = row["id"]
+                if row["hold_id"]:
+                    if row["action"] == "held":
+                        holds.add(row["hold_id"])
+                    elif row["action"] == "resumed":
+                        holds.discard(row["hold_id"])
                 stage = None
                 if row["action"] == "created" and row["card_id"] is None and row["to_status"] == "received":
                     stage = "classifying"
@@ -61,7 +67,7 @@ def stream_request(user, request_id):
                     stage = "checking"
                 if stage:
                     yield _encode("stage", {"stage": stage, "at": row["created_at"]})
-            if req["status"] not in ("received", "classified", "assigned"):
+            if holds or req["status"] not in ("received", "classified", "assigned"):
                 yield _encode("done", {"request_status": req["status"]})
                 return
             if time.monotonic() >= deadline:

@@ -38,6 +38,7 @@ def targets(connection, child_id, lock=False):
     for table, condition in (
         ("daily_notes", "child_id=:child"),
         ("requests", "child_id=:child OR source_note_id=ANY(:daily_notes)"),
+        ("agent_dispatch", "child_id=:child OR followup_request_id=ANY(:requests)"),
         ("cards", "request_id=ANY(:requests)"),
         ("consultation_bookings", "request_id=ANY(:requests)"),
     ):
@@ -64,6 +65,11 @@ def targets(connection, child_id, lock=False):
 # 미리보기와 실행에 같은 조건을 써요. 카드와 함께 지워지는 두 표는 줄 수만 세요.
 CASCADE = ("card_evidence", "consultation_slots")
 ROWS = {
+    "agent_holds": "dispatch_id=ANY(:agent_dispatch)",
+    # 반 단위 배정에서는 퇴소한 아이의 검토만 지워요.
+    "agent_reviews": "child_id=:child OR dispatch_id=ANY(:agent_dispatch)",
+    "event_checks": "dispatch_id=ANY(:agent_dispatch)",
+    "agent_dispatch": "id=ANY(:agent_dispatch)",
     "memories": "source_card_id=ANY(:cards) OR child_id=:child",
     "notifications": "request_id=ANY(:requests) OR card_id=ANY(:cards) OR "
                      "(subject_type='daily_note' AND subject_id=ANY(:daily_notes))",

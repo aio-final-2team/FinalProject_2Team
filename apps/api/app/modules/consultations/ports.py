@@ -1,0 +1,69 @@
+"""스케줄 조회 전용. 모델이 읽은 선호는 정렬에만 쓰고, 저장 명령에서는 해석하지 않는다."""
+
+from datetime import date, datetime, timedelta
+from uuid import UUID
+
+from sqlalchemy import text
+from sqlalchemy.engine import Connection
+
+from app.core.schedule import KST
+from app.modules.consultations import slots
+from app.modules.memories.memories import load_preferences
+from app.modules.orchestration.interfaces import Scope
+
+
+def consult_slots(conn: Connection, org_id: UUID, scope: Scope, day: date, request_id: UUID) -> list[dict]:
+    from app.modules.requests.ports import get_request, messages
+
+    if scope.org_id != org_id or not scope.child_id or not scope.today <= day <= scope.today + timedelta(days=14):
+        raise PermissionError("상담 조회 범위 밖")
+    req = get_request(conn, org_id, request_id)
+    if ((req["classroom_id"], req["child_id"]) != (scope.classroom_id, scope.child_id)
+            or (scope.guardian_id and req["requester_id"] != scope.guardian_id)
+            or (req["assignee_id"] and req["assignee_id"] != scope.teacher_id)):
+        raise PermissionError("상담 대상 불일치")
+    if not scope.teacher_id:
+        return []
+    body = next((m["body"] for m in reversed(messages(conn, org_id, request_id))
+                 if m["sender_role"] == "parent"), req["body"])
+    return available(conn, org_id, req, scope.teacher_id, day, body)
+
+
+def available(conn, org_id, req, teacher, day, preferred_times):
+    """재제안도 잠그기 전에 희망일과 글을 받아 같은 방식으로 조회한다."""
+    from app.modules.cards.ports import get_card
+
+    if req["org_id"] != org_id:
+        raise PermissionError("다른 원의 상담")
+    now = datetime.now(KST)
+    explicit = slots.read_preference(preferred_times, now) or {}
+    # 날짜가 명시된 요청에 모델이 다른 날을 넘겨도 그날의 후보를 내지 않는다.
+    if (day.isoformat() < explicit.get("date_from", day.isoformat())
+            or day.isoformat() > explicit.get("date_to", day.isoformat())
+            or (explicit.get("weekdays") and day.weekday() not in explicit["weekdays"])):
+        return []
+    preference = slots.preferred_or_memory(explicit, load_preferences(conn, org_id, req["requester_id"]))
+    # shortcut: 09에 요청별 전체 카드 ID 일괄 조회가 생기면 아래 개별 조회를 대체한다.
+    ids = conn.scalars(text("""
+        SELECT DISTINCT card_id FROM consultation_slots WHERE org_id=:org
+          AND period && tstzrange(:start,:end,'[)')
+    """), {"org": org_id, "start": datetime.combine(day, datetime.min.time(), KST),
+           "end": datetime.combine(day + timedelta(days=1), datetime.min.time(), KST)}).all()
+    excluded = [cid for cid in ids if get_card(conn, org_id, cid)["request_id"] == req["id"]]
+    rows = slots.find_consult_slots(conn, teacher, day, org_id=org_id, now=now, preference=preference,
+                                    rules=slots.slot_rules(conn, org_id, teacher), exclude_cards=excluded)
+    return [dict(row, teacher_id=teacher) for row in rows]
+
+
+def consult_history(conn: Connection, org_id: UUID, scope: Scope) -> list[dict]:
+    """담당 교사와 아이의 예약 최대 다섯 건. 비공개 기록·화상 주소는 노출하지 않는다."""
+    from app.modules.requests.ports import consult_requests
+
+    if scope.org_id != org_id or not scope.child_id or not scope.teacher_id:
+        raise PermissionError("상담 이력 범위 밖")
+    requests = [r["id"] for r in consult_requests(conn, org_id, scope)]
+    return [dict(row) for row in conn.execute(text("""
+        SELECT id,request_id,lower(period) AS start,upper(period) AS end,status,expected_end_at
+        FROM consultation_bookings WHERE org_id=:org AND teacher_id=:teacher AND request_id=ANY(CAST(:ids AS uuid[]))
+        ORDER BY lower(period) DESC,id LIMIT 5
+    """), {"org": org_id, "teacher": scope.teacher_id, "ids": requests}).mappings()]

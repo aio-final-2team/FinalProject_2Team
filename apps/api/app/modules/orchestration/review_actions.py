@@ -1,0 +1,247 @@
+"""검토 결정은 기존 checked 이력에 남긴다. 공개 카드와 작업자가 쓴 검토안은 건드리지 않는다."""
+
+from uuid import UUID
+
+from sqlalchemy import text
+
+from agents.guardrails.sensitive import mask_sensitive
+from app.api.schemas.agent_reviews import ReviewResult, ReviewTarget
+from app.core import scope, users
+from app.core.constants import CARE_REQUEST_TYPES
+from app.core.db import transaction
+from app.core.errors import ApiError
+from app.modules.consultations import notes, preparation
+from app.modules.orchestration import store
+from app.modules.requests import commands, events
+
+_PRIVATE = ("consult_prep", "consult_summary")
+
+
+def visible(user, rooms, row):
+    if row["org_id"] != user.org_id:
+        return False
+    teacher = user.role == "teacher" and row["classroom_id"] in rooms
+    if row["purpose"] in _PRIVATE or row["kind"] == "consult_summary" or row["work_type"] in _PRIVATE:
+        return teacher and row["assignee_id"] == user.id
+    if row["kind"] == "director_report":
+        return user.role == "director" and row["assignee_id"] in (None, user.id)
+    return user.role == "director" or teacher
+
+
+def _current_target(conn, row, *, lock=False):
+    recording_report = row["work_type"] == "consult_summary" and row["kind"] == "director_report"
+    if not recording_report and (row["work_type"] != "consult_prep" or not row["child_id"]):
+        return True
+    try:
+        source_id = UUID(row["source_id"])
+        if recording_report:
+            # 결정이 끝날 때까지 반 이동과 직렬화한다. 목록 조회는 잠그지 않는다.
+            if lock and not conn.scalar(text("""
+                SELECT id FROM children WHERE org_id=:org AND id=:child AND classroom_id=:room FOR SHARE
+            """), dict(org=row["org_id"], child=row["child_id"], room=row["classroom_id"])):
+                return False
+            booking_id = notes.recording_booking(conn, row["org_id"], source_id, row["assignee_id"], lock=lock)
+            if booking_id is None:
+                return False
+        else:
+            booking_id = source_id
+        current = preparation._scope(conn, row["org_id"], booking_id)
+    except (ApiError, PermissionError, LookupError, ValueError):
+        return False
+    return (current.teacher_id, current.classroom_id, current.child_id) == (
+        row["assignee_id"], row["classroom_id"], row["child_id"])
+
+
+def actions(user, row):
+    if row["dispatch_status"] == "open":
+        return []
+    if row["status"] == "unassigned":
+        return ["recheck"] if user.role == "director" else []
+    if row["assignee_id"] and row["assignee_id"] != user.id:
+        return []
+    result = ["recheck"] if row["confirmed"] else ["confirm", "recheck"]
+    if (user.role == "teacher" and not row["holds"] and not row["card_id"] and not row["followup_request_id"]
+            and row["kind"] != "director_report" and {row["request_type"], row["work_type"]} == {"inquiry", "consultation"}):
+        result.append("create_followup")
+    return result
+
+
+def can_release_risk(user, row):
+    return (user.role == "teacher" and row["assignee_id"] == user.id and set(row["holds"]) == {"H6"}
+            and row["request_type"] == row["work_type"] and row["work_type"] in ("consultation", *CARE_REQUEST_TYPES))
+
+
+def active(row):
+    if row["status"] not in ("pending", "in_review", "unassigned", "on_hold") or row["stale"]:
+        return False
+    if row["holds"]:
+        return True
+    return not row["confirmed"] and (not row["card_id"] or row["status"] == "on_hold")
+
+
+def view(user, row):
+    payload = row["payload"]
+    if row["kind"] == "director_report":
+        reason = payload.get("summary") or "보고 확인이 필요해요"
+        if row["holds"]:
+            reason = f"{', '.join(row['holds'])} · {reason}"
+    else:
+        reason = " / ".join(f"{code} · {h['reason']}" for code, h in row["holds"].items())
+        reason = reason or payload.get("reason") or payload.get("text") or payload.get("summary") or "확인이 필요해요"
+    return dict(id=row["id"], version=row["version"], kind=row["kind"], reason=mask_sensitive(reason),
+                target={k: row.get(k) for k in ReviewTarget.model_fields}, allowed_actions=actions(user, row))
+
+
+def page_of(user, rooms, rows, kind, classroom_id, page, size):
+    matches = [r for r in rows if visible(user, rooms, r) and active(r)
+               and (not kind or r["kind"] == kind) and (not classroom_id or r["classroom_id"] == classroom_id)]
+    return dict(total=len(matches), page=page, size=size,
+                items=[view(user, r) for r in matches[(page-1)*size:page*size]])
+
+
+def validate(user, row, body):
+    if body.version != row["version"] or row["stale"]:
+        raise ApiError(409, "CARD_VERSION_CONFLICT", current_version=row["version"])
+    if not active(row):
+        raise ApiError(409, "INVALID_TRANSITION")
+    if row["assignee_id"] and row["assignee_id"] != user.id:
+        raise ApiError(403, "FORBIDDEN_ROLE")
+    if body.action not in actions(user, row):
+        raise ApiError(409, "INVALID_TRANSITION")
+
+
+# 검토안 편집과 사람 결정을 각각 한 판씩 센다. 새 편집판에는 이전 확인을 적용하지 않는다.
+_ROWS = """
+    SELECT r.*, d.source_kind,d.source_id,d.work_type,d.status AS dispatch_status,d.followup_request_id,
+           EXISTS (SELECT FROM agent_dispatch n WHERE n.org_id=d.org_id AND n.classroom_id=d.classroom_id
+                   AND n.source_kind=d.source_kind AND n.source_id=d.source_id AND n.input_version>d.input_version) AS stale,
+           (SELECT coalesce(jsonb_object_agg(h.code,jsonb_build_object('id',h.id,'reason',h.reason) ORDER BY h.code),
+                            '{}'::jsonb) FROM agent_holds h
+            WHERE h.org_id=r.org_id AND h.dispatch_id=d.id AND h.released_at IS NULL) AS holds
+    FROM agent_reviews r JOIN agent_dispatch d ON (r.org_id,r.dispatch_id)=(d.org_id,d.id)
+    WHERE r.org_id=:org AND (r.kind<>'consult_summary' OR r.consultation_note_id IS NOT NULL)
+"""
+
+
+def _history(conn, user, ids):
+    history = {}
+    if not ids:
+        return history
+    for actor, detail in conn.execute(text("""
+        SELECT actor_id,detail FROM events WHERE org_id=:org AND actor_type='user' AND action='checked'
+          AND detail->>'review_id'=ANY(:ids) AND detail ? 'review_result' ORDER BY id
+    """), dict(org=user.org_id, ids=ids)):
+        history.setdefault(detail["review_id"], []).append((actor, detail))
+    return history
+
+
+def _prepare(row, decisions, req):
+    row["request_type"] = req["type"] if req else None
+    if row["source_kind"] == "request" and not req:
+        row["stale"] = True
+    if req and (req["classroom_id"] != row["classroom_id"] or req["child_id"] != row["child_id"]
+                or req["status"] in ("completed", "rejected")
+                or (req["type"] in CARE_REQUEST_TYPES and req["status"] != "received")):
+        row["stale"] = True
+    last = decisions[-1][1] if decisions else {}
+    row["confirmed"] = last.get("draft_version") == row["version"] and last["review_action"] != "recheck"
+    row["version"] += len(decisions)
+    return row
+
+
+def _request(conn, row, lock=False):
+    if row["source_kind"] == "request":
+        try:
+            return commands.get_request(conn, row["org_id"], UUID(row["source_id"]), lock=lock)
+        except LookupError:
+            if lock:
+                raise ApiError(404, "NOT_FOUND") from None
+
+
+def listing(user, kind, classroom_id, page, size):
+    rooms = users.classroom_ids_of(user.id)
+    with transaction() as conn:
+        rows = conn.execute(text(_ROWS + """
+            AND r.status IN ('pending','in_review','unassigned','on_hold')
+            AND (CAST(:kind AS text) IS NULL OR r.kind=:kind)
+            AND (CAST(:room AS uuid) IS NULL OR r.classroom_id=:room)
+            AND (:director OR r.classroom_id=ANY(:rooms))
+            ORDER BY r.created_at DESC,r.id DESC
+        """), dict(org=user.org_id, director=user.role == "director", rooms=rooms,
+                   kind=kind, room=classroom_id)).mappings()
+        candidates = [r for r in rows if visible(user, rooms, r)
+                      and not r["stale"] and (not r["card_id"] or r["holds"] or r["status"] == "on_hold")
+                      and _current_target(conn, r)]
+        history = _history(conn, user, [str(r["id"]) for r in candidates])
+        # shortcut: 접수 주인에 여러 ID 조회가 생기면 원본별 단건 조회를 교체한다.
+        requests = {}
+
+        def prepare(row):
+            key = row["source_kind"], row["source_id"]
+            if key not in requests:
+                requests[key] = _request(conn, row)
+            result = _prepare(dict(row), history.get(str(row["id"]), []), requests[key])
+            if active(result) and row["child_id"] and row["work_type"] == row["purpose"] == "consult_prep":
+                try:
+                    memo = preparation.private_memo(conn, user.org_id, users.get_user(user.id), UUID(row["source_id"]))
+                except (ApiError, PermissionError, LookupError, ValueError):
+                    result["stale"] = True
+                else:
+                    result["payload"] = dict(row["payload"], summary=preparation.memo_reason(memo))
+            return result
+
+        prepared = map(prepare, candidates)
+        return page_of(user, rooms, prepared, kind, classroom_id, page, size)
+
+
+def _one(conn, user, review_id, lock=False):
+    sql = _ROWS + " AND r.id=:id" + (" FOR NO KEY UPDATE OF r" if lock else "")
+    row = conn.execute(text(sql), dict(org=user.org_id, id=review_id)).mappings().one_or_none()
+    if not row:
+        raise ApiError(404, "NOT_FOUND")
+    scope.classroom_in_scope(user, row["classroom_id"], connection=conn)
+    if not visible(user, (row["classroom_id"],), row) or not _current_target(conn, row, lock=lock):
+        raise ApiError(404, "NOT_FOUND")
+    return dict(row)
+
+
+def decide(user, review_id, body):
+    with transaction() as conn:
+        initial = _one(conn, user, review_id)
+        req = _request(conn, initial, lock=True)
+        item = store.get_dispatch(conn, user.org_id, initial["dispatch_id"], lock=True)
+        row = _one(conn, user, review_id, lock=True)
+        if not conn.scalar(text("""
+            SELECT is_active FROM users WHERE id=:id AND org_id=:org AND role=:role FOR SHARE
+        """), dict(id=user.id, org=user.org_id, role=user.role)):
+            raise ApiError(403, "FORBIDDEN_ROLE")
+        if row["dispatch_id"] != item["id"]:
+            raise ApiError(409, "INVALID_TRANSITION")
+        decisions = _history(conn, user, [str(review_id)]).get(str(review_id), [])
+        for actor, detail in decisions:
+            if actor == user.id and detail["review_version"] == body.version and detail["review_action"] == body.action:
+                return detail["review_result"]
+        draft_version = row["version"]
+        validate(user, _prepare(row, decisions, req), body)
+        linked = None
+        recheck = {}
+        if body.action == "create_followup":
+            try:
+                linked = commands.create_followup(conn, user.org_id, item["id"], confirmed_by=user.id)
+            except PermissionError:
+                raise ApiError(404, "NOT_FOUND") from None
+        elif body.action == "recheck":
+            if (item["source_kind"] == item["work_type"] == "event_check" and "H1" in row["holds"]
+                    and row["kind"] == "director_report" and user.role == "director"):
+                from app.modules.orchestration.entry import event_recheck
+
+                recheck = event_recheck(conn, user, item)
+            elif not store.reopen_dispatch(conn, user.org_id, item["id"]):
+                raise ApiError(409, "INVALID_TRANSITION")
+        elif can_release_risk(user, row):
+            store.release_hold(conn, user.org_id, UUID(row["holds"]["H6"]["id"]), user.id)
+        result = ReviewResult(id=review_id, version=body.version+1, action=body.action, followup_request_id=linked)
+        events.record(conn, req or dict(org_id=user.org_id, id=None), "checked", actor_type="user", actor_id=user.id,
+                      review_id=str(review_id), review_version=body.version, draft_version=draft_version,
+                      review_action=body.action, review_result=result.model_dump(mode="json"), **recheck)
+        return result

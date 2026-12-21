@@ -11,26 +11,33 @@ from sqlalchemy import text
 from app.core import media
 from app.maintenance import after_restore, purge_org, purge_withdrawn, withdraw_child
 from app.mock import seed
-from db.seeds.qa_orgs import DELETE_ORDER
 
 
 def test_purge_foreign_keys(seeded_db):
     expected = {
-        "children": "bus_run_alerts bus_stop_children child_guardians class_photo_faces daily_notes daily_records "
+        "children": "agent_dispatch agent_reviews bus_run_alerts bus_stop_children child_guardians "
+                    "class_photo_faces daily_notes daily_records "
                     "face_gallery feed_photo_children growth_videos invites join_requests memories requests",
-        "requests": "cards consultation_bookings events notifications request_messages requests.previous_request_id",
-        "cards": "approvals card_evidence consultation_slots events memories.source_card_id notifications saved_answers.source_card_id",
-        "daily_notes": "events requests.source_note_id",
+        "requests": "agent_dispatch.followup_request_id cards consultation_bookings events notifications "
+                    "request_messages requests.previous_request_id",
+        "cards": "agent_reviews approvals card_evidence consultation_slots events memories.source_card_id "
+                 "notifications saved_answers.source_card_id",
+        "daily_notes": "agent_reviews events requests.source_note_id",
         "consultation_bookings": "consultation_notes",
+        "consultation_notes": "agent_reviews",
     }
     fields = {"children": "child_id", "requests": "request_id", "cards": "card_id",
-              "daily_notes": "daily_note_id", "consultation_bookings": "booking_id"}
+              "daily_notes": "daily_note_id", "consultation_bookings": "booking_id",
+              "consultation_notes": "consultation_note_id"}
     keys = []
     for parent, children in expected.items():
         for child in children.split():
             table, _, field = child.partition(".")
-            cascade = " ON DELETE CASCADE" if table in ("card_evidence", "consultation_slots") else ""
-            keys.append((table, f"FOREIGN KEY ({field or fields[parent]}, org_id) REFERENCES {parent}(id, org_id){cascade}"))
+            field = field or fields[parent]
+            action = " ON DELETE CASCADE" if table in ("card_evidence", "consultation_slots") else ""
+            if table == "agent_reviews" and parent in ("cards", "daily_notes", "consultation_notes"):
+                action = f" ON DELETE SET NULL ({field})"
+            keys.append((table, f"FOREIGN KEY ({field}, org_id) REFERENCES {parent}(id, org_id){action}"))
     with seeded_db.connect() as c:
         actual = c.execute(text("""
             SELECT conrelid::regclass::text,pg_get_constraintdef(oid) FROM pg_constraint
@@ -126,7 +133,61 @@ def records(c, files):
 
 def snapshot(c, org):
     return {t: sorted(c.scalars(text(f"SELECT to_jsonb(r)::text FROM {t} r WHERE org_id=:org"), {"org": org}))
-            for t in DELETE_ORDER}
+            for t in purge_org.DELETE_ORDER}
+
+
+def agent_records(c, old):
+    key = dict(old, direct=uuid4(), linked=uuid4(), batch=uuid4(), event_work=uuid4())
+    c.execute(text("""
+        INSERT INTO agent_dispatch(id,org_id,incident_id,input_version,seq,work_type,role,source_kind,
+                                   source_id,classroom_id,child_id,followup_request_id,trace_id) VALUES
+        (:direct,:org,:req,1,1,'consultation','schedule','request',:req,:classroom,:child,NULL,'[TEST]'),
+        (:linked,:org,:req,1,2,'inquiry','reply','request',:req,:classroom,NULL,:reply,'[TEST]'),
+        (:batch,:org,:input,1,1,'daily_note','note','daily_note_input',:input,:classroom,NULL,NULL,'[TEST]'),
+        (:event_work,:org,gen_random_uuid(),1,1,'event_check','schedule','event','trip',:classroom,NULL,NULL,'[TEST]')
+    """), key)
+    c.execute(text("""INSERT INTO agent_holds(org_id,dispatch_id,code,reason) VALUES
+        (:org,:direct,'H2','[TEST]'),(:org,:linked,'H3','[TEST]')"""), key)
+    c.execute(text("""
+        INSERT INTO agent_reviews(org_id,dispatch_id,incident_id,input_version,seq,classroom_id,child_id,
+                                  role,kind,purpose,card_id,daily_note_id) VALUES
+        (:org,:direct,:req,1,1,:classroom,:child,'schedule','consult_slots','slots',:card,NULL),
+        (:org,:linked,:req,1,2,:classroom,NULL,'reply','reply_draft','reply',NULL,NULL),
+        (:org,:batch,:input,1,1,:classroom,:child,'note','daily_note','draft',NULL,:note)
+    """), key)
+    c.execute(text("""INSERT INTO event_checks(org_id,dispatch_id,classroom_id,event_key,facts,conflicts,source_version)
+        VALUES (:org,:event_work,:classroom,'trip','[]','[]',1)"""), key)
+    return key
+
+
+def test_purge_withdrawn_agent_records(files, seeded_db):
+    with seeded_db.begin() as c:
+        old, _ = records(c, files)
+        key = agent_records(c, old)
+        c.execute(text("UPDATE children SET withdrawn_at=now()-interval '366 days' WHERE id=:child"), key)
+        plan = purge_withdrawn.plan(c, old["child"])
+        assert plan["agent_holds"] == plan["agent_dispatch"] == 2
+        assert plan["agent_reviews"] == 3 and plan["event_checks"] == 0
+    assert purge_withdrawn.purge_due() == 1
+    with seeded_db.connect() as c:
+        assert not c.scalar(text("SELECT id FROM children WHERE id=:child"), key)
+        assert not c.scalar(text("SELECT id FROM agent_holds WHERE org_id=:org"), key)
+        assert not c.scalar(text("SELECT id FROM agent_reviews WHERE org_id=:org"), key)
+        assert set(c.scalars(text("SELECT id FROM agent_dispatch WHERE org_id=:org"), key)) == {
+            key["batch"], key["event_work"]}
+        assert c.scalars(text("SELECT dispatch_id FROM event_checks WHERE org_id=:org"), key).all() == [key["event_work"]]
+
+
+def test_purge_org_agent_records(files, seeded_db):
+    with seeded_db.begin() as c:
+        old, _ = records(c, files)
+        agent_records(c, old)
+    preview = purge_org.purge(seed.ORG)["counts"]
+    assert purge_org.purge(seed.ORG, apply=True)["counts"] == preview
+    with seeded_db.connect() as c:
+        for table in ("agent_holds", "agent_reviews", "event_checks", "agent_dispatch"):
+            assert preview[table] > 0
+            assert not c.scalar(text(f"SELECT count(*) FROM {table} WHERE org_id=:org"), old)
 
 
 def test_purge_one_of_two_children(files, seeded_db, capsys, alembic_config):
@@ -146,7 +207,8 @@ def test_purge_one_of_two_children(files, seeded_db, capsys, alembic_config):
         assert purge_withdrawn.due(c, c.scalar(text("SELECT now()"))) == [old["child"]]
         plan = purge_withdrawn.plan(c, old["child"])
         assert plan["requests"] == plan["memories"] == 2 and plan["notifications"] == 3
-        assert {t for t, n in plan.items() if not n} == {"class_photo_faces", "class_photos"}
+        assert {t for t, n in plan.items() if not n} == {
+            "class_photo_faces", "class_photos", "agent_holds", "agent_reviews", "event_checks", "agent_dispatch"}
 
     for child in (keep["child"], seed.CHILD):
         with pytest.raises(SystemExit) as error:
