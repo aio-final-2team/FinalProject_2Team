@@ -80,3 +80,24 @@ def test_teacher_original_survives_edit_regeneration_and_send(client, teacher, p
     parent_note = next(n for n in client.get(BASE + "/daily-notes", headers=parent,
         params={"date": batch()["note_date"]}).json()["items"] if n["id"] == target["id"])
     assert next(line["value"] for line in parent_note["content"]["items"] if line["key"] == "supplies") == sentence
+
+
+def test_blank_supplies_uses_only_next_event_body(client, teacher, note_backend, monkeypatch):  # noqa: F811
+    from dataclasses import replace
+    from app.core import config
+    monkeypatch.setattr(config, "settings", replace(config.settings, agent_design="a"))
+    from datetime import timedelta
+    from app.core.schedule import KST
+    from datetime import datetime
+    from app.modules.daily_notes.review import next_attendance
+    from tests.integration.api.test_resources import upload
+    following = next_attendance(datetime.now(KST).date())
+    past = following - timedelta(days=10)
+    expected = f"{following.month}/{following.day} 공방 — [TEST] 개인 물통"
+    body = f"## 1쪽 주요 일정\n{past.month}/{past.day} 지난 상담\n## 2쪽 행사 준비\n{expected}\n## 3쪽 이전 행사\n{past.month}/{past.day} 상담 마감"
+    assert upload(client, teacher, content=body.encode()).status_code == 202
+    assert draft(client, teacher, supplies="").status_code == 202
+    for note in note_list(client, teacher).json()["items"]:
+        assert not any(c["item_key"] == "supplies" for c in note["open_checks"])
+        body = "\n".join(line["value"] for line in note["content"]["items"] if line["key"] == "supplies")
+        assert expected in body and "#" not in body and "상담" not in body
