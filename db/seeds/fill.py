@@ -8,6 +8,7 @@ from app.core.config import settings
 from app.core.consents import required_items
 from app.core.constants import CONSENT_VERSION
 from app.core.db import transaction
+from app.core.pii_fields import read_value, write_row
 from app.core.qa_orgs import QA_ORGS, qa_id
 from app.mock import seed
 from db.seeds.care_notes import seed_care_notes
@@ -24,9 +25,14 @@ def seed_guardians(connection, convert=lambda value: value, prefix="", password=
         args = {"org": convert(seed.ORG), "child": convert(child["id"]), "name": child["display_name"],
                 "user": convert(uuid5(child["id"], "guardian")), "login": prefix + "parent-" + child["id"].hex[-4:],
                 "hash": PasswordHasher().hash(password), "version": CONSENT_VERSION}
+        stored_name = connection.scalar(text("SELECT display_name FROM children WHERE org_id=:org AND id=:child AND is_virtual"), args)
+        if stored_name is None or read_value(stored_name, "children.display_name") != child["display_name"]:
+            continue
+        args["name"] = stored_name
+        args["guardian_name"] = write_row({"display_name": child["display_name"] + " 보호자"}, "users")["display_name"]
         if connection.scalar(text("""
             INSERT INTO users(id,org_id,role,login_id,display_name,password_hash)
-            SELECT :user,:org,'parent',:login,display_name || ' 보호자',:hash FROM children
+            SELECT :user,:org,'parent',:login,:guardian_name,:hash FROM children
             WHERE org_id=:org AND id=:child AND is_virtual AND display_name=:name
               AND NOT EXISTS (SELECT 1 FROM child_guardians WHERE org_id=:org AND child_id=:child)
               AND NOT EXISTS (SELECT 1 FROM events WHERE org_id=:org AND action='photo_scope_changed'
