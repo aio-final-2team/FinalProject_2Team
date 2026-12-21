@@ -25,7 +25,7 @@ ENCRYPTED_CHECK = """CASE
 
 def convert(encrypting):
     if not all(os.getenv(name) for name in ("PII_KEYS", "PII_ACTIVE_KEY", "PII_INDEX_KEY")):
-        raise RuntimeError("변환에는 명시한 개인정보 키 세 개가 필요해요")
+        raise RuntimeError("PII_KEYS·PII_ACTIVE_KEY·PII_INDEX_KEY가 필요해요")
     keyring()  # 빈 DB에서도 세 키 환경 변수가 없으면 실패해요.
     connection = op.get_bind()
     connection.execute(text("LOCK TABLE class_photo_faces, face_gallery IN ACCESS EXCLUSIVE MODE"))

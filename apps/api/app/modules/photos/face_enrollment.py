@@ -6,7 +6,7 @@ from sqlalchemy import text
 from app.core.pii_fields import event_query
 
 from agents.photos.org_model import forget
-from app.core.class_photos import pack, unpack
+from app.core.class_photos import open_embedding, pack, seal_embedding, unpack
 from app.core.constants import CONSENT_VERSION
 from app.core.db import transaction
 from app.core.errors import ApiError
@@ -53,7 +53,7 @@ class Repository:
                       used=used, total=0 if status == "none" else 30, reason=reason)["id"]
 
     def gallery(self):
-        return [unpack(v) for v in self.conn.scalars(text(
+        return [unpack(open_embedding(v, table="face_gallery")) for v in self.conn.scalars(text(
             "SELECT embedding FROM face_gallery WHERE org_id=:org AND child_id=:child"), self.key)]
 
     def replace(self, embeddings):
@@ -61,7 +61,7 @@ class Repository:
         self.conn.execute(text("DELETE FROM face_gallery WHERE org_id=:org AND child_id=:child AND source='enrollment'"), self.key)
         if embeddings:
             self.conn.execute(text("""INSERT INTO face_gallery(org_id,child_id,source,embedding)
-                VALUES (:org,:child,'enrollment',:embedding)"""), [{**self.key, "embedding": pack(v)} for v in embeddings])
+                VALUES (:org,:child,'enrollment',:embedding)"""), [{**self.key, "embedding": seal_embedding(pack(v), table="face_gallery")} for v in embeddings])
 
 
 @contextmanager
