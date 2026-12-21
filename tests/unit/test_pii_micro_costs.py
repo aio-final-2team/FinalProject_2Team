@@ -53,14 +53,15 @@ def test_inventory_counts_auth_endpoint_aliases_and_nulls_and_restores_hooks():
     class Client:
         def get(self, path, headers):
             async def request():
-                await dependencies.run_in_threadpool(pii.read_row, stored, "users")
-                await routing.run_in_threadpool(pii.read_row, {"child": child, "requester": None},
-                                               child="children.display_name", requester="users.display_name")
+                assert await dependencies.run_in_threadpool(pii.read_row, stored, "users") == {"display_name": "[TEST] 교사"}
+                assert await routing.run_in_threadpool(pii.read_row, {"child": child, "requester": None},
+                    child="children.display_name", requester="users.display_name") == {"child": "[TEST] 아이", "requester": None}
             asyncio.run(request())
             return SimpleNamespace(raise_for_status=lambda: None, json=lambda: {"items": [1]}, content=b"[TEST]")
 
     result = pii_perf.row_inventory(Client(), {"sample": "/sample"}, {})["sample"]
-    assert result["calls"] == {"decrypt": 3, "decrypt_nonnull": 2}
+    # E2b의 read_value → decode_value는 NULL을 decrypt 호출 전에 그대로 반환해요.
+    assert result["calls"] == {"decrypt": 2, "decrypt_nonnull": 2}
     assert sum(len(group["rows"]) for group in result["groups"]) == 2
     assert result["groups"][1]["fields"] == {"child": "children.display_name", "requester": "users.display_name"}
     assert (routing.run_in_threadpool, dependencies.run_in_threadpool) == original
