@@ -2686,6 +2686,65 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: Unprocessable Entity
+  /api/v1/staff/insights/edits:
+    get:
+      tags:
+      - 교직원 통계
+      summary: Edits
+      description: since는 한국 시각 시작일(포함). org_reactions는 반 필터와 관계없이 원 전체의 반응이다.
+      operationId: edits_api_v1_staff_insights_edits_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: since
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          title: Since
+      - name: classroom_id
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Classroom Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Insights'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not Found
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unprocessable Entity
   /api/v1/notifications:
     get:
       tags:
@@ -2938,6 +2997,170 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
       security:
       - HTTPBearer: []
+  /api/v1/daily-notes/close:
+    post:
+      tags:
+      - 알림장·자료
+      summary: Close Notes
+      description: A 전용 빈 마감 신호. child_id를 생략하면 반 전체를 마감하며 같은 신호는 200으로 답해요.
+      operationId: close_notes_api_v1_daily_notes_close_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NoteCloseIn'
+        required: true
+      responses:
+        '202':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DraftResponse'
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DraftResponse'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Not Found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Unprocessable Entity
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      security:
+      - HTTPBearer: []
+  /api/v1/daily-notes/revisions:
+    post:
+      tags:
+      - 알림장·자료
+      summary: Propose Note Revision
+      description: A 전용 활동 접수. 이미 발송한 날이면 비공개 정정 후보만 만들며 발송본은 바꾸지 않아요.
+      operationId: propose_note_revision_api_v1_daily_notes_revisions_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NoteRevisionIn'
+        required: true
+      responses:
+        '202':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DraftResponse'
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DraftResponse'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Not Found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Unprocessable Entity
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      security:
+      - HTTPBearer: []
+  /api/v1/daily-notes/revisions/{review_id}:
+    get:
+      tags:
+      - 알림장·자료
+      summary: Note Revision
+      description: 담당 교사만 최신 근거로 정정 후보를 읽어요. 설정을 끈 뒤에도 기존 후보는 조회할 수 있어요.
+      operationId: note_revision_api_v1_daily_notes_revisions__review_id__get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: review_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Review Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NoteRevisionResponse'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not Found
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unprocessable Entity
   /api/v1/daily-notes/drafts/{input_id}:
     get:
       tags:
@@ -3677,6 +3900,100 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/DocumentDetailResponse'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not Found
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unprocessable Entity
+  /api/v1/daily-notes/drafts/{input_id}/delivery:
+    get:
+      tags:
+      - 알림장·자료
+      summary: Note Delivery Status
+      operationId: note_delivery_status_api_v1_daily_notes_drafts__input_id__delivery_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: input_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Input Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NoteDelivery'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not Found
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unprocessable Entity
+  /api/v1/daily-notes/drafts/{input_id}/delivery/retry:
+    post:
+      tags:
+      - 알림장·자료
+      summary: Retry Note Delivery
+      operationId: retry_note_delivery_api_v1_daily_notes_drafts__input_id__delivery_retry_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: input_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Input Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NoteRetry'
         '401':
           content:
             application/json:
@@ -9544,6 +9861,64 @@ components:
       - input_id
       - draft_status
       title: DraftResponse
+    EditGroup:
+      properties:
+        week:
+          type: string
+          format: date
+          title: Week
+        feature:
+          type: string
+          enum:
+          - daily_note
+          - reply
+          - consultation_note
+          title: Feature
+        classroom_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Classroom Id
+        teacher_id:
+          type: string
+          format: uuid
+          title: Teacher Id
+        count:
+          type: integer
+          title: Count
+        unchanged_rate:
+          type: number
+          title: Unchanged Rate
+        avg_edit_distance:
+          type: number
+          title: Avg Edit Distance
+        avg_edit_ratio:
+          type: number
+          title: Avg Edit Ratio
+        median_seconds_draft_to_confirm:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Median Seconds Draft To Confirm
+        median_seconds_confirm_to_send:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Median Seconds Confirm To Send
+      type: object
+      required:
+      - week
+      - feature
+      - classroom_id
+      - teacher_id
+      - count
+      - unchanged_rate
+      - avg_edit_distance
+      - avg_edit_ratio
+      - median_seconds_draft_to_confirm
+      - median_seconds_confirm_to_send
+      title: EditGroup
     Engagement:
       properties:
         like_count:
@@ -9888,6 +10263,28 @@ components:
       required:
       - status
       title: HidePost
+    Insights:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/EditGroup'
+          type: array
+          title: Items
+        org_reactions:
+          additionalProperties:
+            $ref: '#/components/schemas/Reactions'
+          propertyNames:
+            enum:
+            - daily_note
+            - reply
+            - consultation_note
+          type: object
+          title: Org Reactions
+      type: object
+      required:
+      - items
+      - org_reactions
+      title: Insights
     InstructionIn:
       properties:
         version:
@@ -11010,6 +11407,28 @@ components:
       - draft_status
       - children
       title: NoteBatchView
+    NoteCloseIn:
+      properties:
+        classroom_id:
+          type: string
+          format: uuid
+          title: Classroom Id
+        note_date:
+          type: string
+          format: date
+          title: Note Date
+        child_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Child Id
+      additionalProperties: false
+      type: object
+      required:
+      - classroom_id
+      - note_date
+      title: NoteCloseIn
     NoteContent:
       properties:
         items:
@@ -11053,6 +11472,23 @@ components:
       - content
       - reason_text
       title: NoteCorrectIn
+    NoteDelivery:
+      properties:
+        failed_count:
+          type: integer
+          title: Failed Count
+        pending_count:
+          type: integer
+          title: Pending Count
+        retryable_count:
+          type: integer
+          title: Retryable Count
+      type: object
+      required:
+      - failed_count
+      - pending_count
+      - retryable_count
+      title: NoteDelivery
     NoteDraftIn:
       properties:
         classroom_id:
@@ -11184,6 +11620,21 @@ components:
             $ref: '#/components/schemas/NoteListItem'
           type: array
           title: Items
+        missing_fields:
+          additionalProperties:
+            items:
+              type: string
+              enum:
+              - activity
+              - observation
+              - care
+              - photo
+            type: array
+          propertyNames:
+            format: uuid
+          type: object
+          title: Missing Fields
+          description: A 마감의 아이별 빈 입력 코드(담임만). 안내이며 발송을 막지 않아요
         pending_medication_count:
           anyOf:
           - type: integer
@@ -11416,6 +11867,77 @@ components:
       required:
       - note
       title: NoteResponse
+    NoteRetry:
+      properties:
+        requeued_count:
+          type: integer
+          title: Requeued Count
+      type: object
+      required:
+      - requeued_count
+      title: NoteRetry
+    NoteRevisionIn:
+      properties:
+        classroom_id:
+          type: string
+          format: uuid
+          title: Classroom Id
+        note_date:
+          type: string
+          format: date
+          title: Note Date
+        activities:
+          anyOf:
+          - type: string
+            maxLength: 2000
+            minLength: 1
+          - type: 'null'
+          title: Activities
+        activity_items:
+          items:
+            $ref: '#/components/schemas/ActivityItem'
+          type: array
+          maxItems: 6
+          title: Activity Items
+        supplies:
+          type: string
+          maxLength: 2000
+          title: Supplies
+        child_memos:
+          items:
+            $ref: '#/components/schemas/ChildMemoIn'
+          type: array
+          title: Child Memos
+        child_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Child Id
+      type: object
+      required:
+      - classroom_id
+      - note_date
+      - supplies
+      title: NoteRevisionIn
+    NoteRevisionResponse:
+      properties:
+        version:
+          type: integer
+          minimum: 1.0
+          title: Version
+        daily_note_id:
+          type: string
+          format: uuid
+          title: Daily Note Id
+        content:
+          $ref: '#/components/schemas/NoteContent'
+      type: object
+      required:
+      - version
+      - daily_note_id
+      - content
+      title: NoteRevisionResponse
     NoteSource:
       properties:
         type:
@@ -12228,6 +12750,23 @@ components:
       required:
       - attendance
       title: RSVPIn
+    Reactions:
+      properties:
+        views:
+          type: integer
+          title: Views
+        followups:
+          type: integer
+          title: Followups
+        reinquiries:
+          type: integer
+          title: Reinquiries
+      type: object
+      required:
+      - views
+      - followups
+      - reinquiries
+      title: Reactions
     ReassignIn:
       properties:
         assignee_id:
@@ -12813,6 +13352,29 @@ components:
           - recheck
           - create_followup
           title: Action
+        reason_code:
+          anyOf:
+          - type: string
+            enum:
+            - wrong_fact
+            - tone
+            - missing_info
+            - privacy
+            - policy
+            - slot_unavailable
+            - room_unavailable
+            - other
+          - type: string
+            const: admin_referral
+          - type: 'null'
+          title: Reason Code
+        reason_text:
+          anyOf:
+          - type: string
+            maxLength: 500
+            minLength: 1
+          - type: 'null'
+          title: Reason Text
       additionalProperties: false
       type: object
       required:
@@ -13722,6 +14284,15 @@ components:
             - create_followup
           type: array
           title: Allowed Actions
+        missing_fields:
+          items:
+            type: string
+            enum:
+            - previous_record
+            - observation
+          type: array
+          title: Missing Fields
+          description: 상담 준비의 빈 입력 코드(현재 예약 담임만). 원문은 포함하지 않아요
       type: object
       required:
       - id

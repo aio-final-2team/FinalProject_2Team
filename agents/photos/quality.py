@@ -5,6 +5,8 @@ from io import BytesIO
 import numpy as np
 from PIL import Image, ImageFilter, ImageStat
 
+from agents.photos import audit
+
 BLUR_THRESHOLD = 130
 SIMILAR_DISTANCE = 6
 
@@ -32,4 +34,4 @@ def similar_groups(images):
         touching = [group for group in groups if any((value ^ hashes[j]).bit_count() <= SIMILAR_DISTANCE for j in group)]
         merged = [index] + [j for group in touching for j in group]
         groups = [group for group in groups if group not in touching] + [sorted(merged)]
-    return sorted(groups, key=lambda group: group[0])
+    return audit.Groups(sorted(groups, key=lambda group: group[0]), hashes)

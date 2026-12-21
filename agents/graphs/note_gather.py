@@ -6,6 +6,7 @@ from pathlib import Path
 
 from agents.guardrails.injection import suspicious_chunk
 from agents.guardrails.sensitive import mask_nested, mask_sensitive
+from agents.graphs.search_audit import gathered
 from agents.llm import OpenAIModel
 
 MAX_ROUNDS = 2
@@ -24,7 +25,7 @@ def gather(child_name, note_date, teacher_memo, toolbox, model=None, *, trace=No
         log.warning("알림장 자료 도구 목록 실패 error_type=%s", type(error).__name__)
         trace.append({"step": "gather", "tools": [], "count": 0, "result": "failed",
                       "reason": "specs_error"})
-        return None
+        return gathered(toolbox, "daily_note", 0, (), ())
     allowed = {spec["name"] for spec in specs}
     seen, found, summary, tools_used = set(), [], [], []
     system = PROMPT.read_text(encoding="utf-8")
@@ -38,7 +39,7 @@ def gather(child_name, note_date, teacher_memo, toolbox, model=None, *, trace=No
         except Exception as error:  # noqa: BLE001 - 모델 원문 대신 오류 종류만 기록한다
             trace.append({"step": "gather", "tools": tools_used, "count": len(found), "result": "failed",
                           "reason": f"model_error:{type(error).__name__}"})
-            return None
+            return gathered(toolbox, "daily_note", round_no, seen, summary)
         calls = answer.get("calls") if isinstance(answer, dict) else None
         if not isinstance(calls, list) or any(
                 not isinstance(call, dict) or not isinstance(call.get("tool"), str) for call in calls):
@@ -53,7 +54,7 @@ def gather(child_name, note_date, teacher_memo, toolbox, model=None, *, trace=No
         if reason:
             trace.append({"step": "gather", "tools": tools_used, "count": len(found), "result": "failed",
                           "reason": reason})
-            return None
+            return gathered(toolbox, "daily_note", round_no, seen, summary)
         for call in calls[:MAX_CALLS]:
             name, args = call["tool"], call.get("args")
             if args is None or args == "":
@@ -75,7 +76,7 @@ def gather(child_name, note_date, teacher_memo, toolbox, model=None, *, trace=No
                 log.warning("알림장 자료 찾기 실패 tool=%s error_type=%s", name, type(error).__name__)
                 trace.append({"step": "gather", "tools": tools_used, "count": len(found), "result": "failed",
                               "reason": f"tool_error:{type(error).__name__}"})
-                return None
+                return gathered(toolbox, "daily_note", round_no, seen, summary)
             tools_used.append(name)
             safe = [chunk for chunk in chunks if not suspicious_chunk(str(chunk.get("content", "")))]
             found.extend(safe)
@@ -87,7 +88,7 @@ def gather(child_name, note_date, teacher_memo, toolbox, model=None, *, trace=No
         if not calls or answer.get("done") is True:
             break
     trace.append({"step": "gather", "tools": tools_used, "count": len(found)})
-    return mask_nested(found)
+    return gathered(toolbox, "daily_note", round_no, seen, summary, mask_nested(found))
 
 
 class FixtureToolbox:

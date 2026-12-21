@@ -1,6 +1,6 @@
--- 유치온 DB 스키마 초안 (T09) · 문서 버전 v0.42 (A 배정·보류·검토·행사 점검 0036·0037 반영)
+-- 유치온 DB 스키마 초안 (T09) · 문서 버전 v0.44 (0047 기록·감사 사슬 반영)
 -- 설계서: Docs/Step2/DB_스키마_설계서.md
--- 이 파일은 최종 설계 모양이다. 실제 적용은 apps/api/migrations의 0001~0037을 차례로 적용한다.
+-- 이 파일은 최종 설계 모양이다. 실제 적용은 apps/api/migrations의 0001~0038 → 0044 → 0039 → 0040 → 0041 → 0046 → 0047을 차례로 적용한다.
 -- 대상: PostgreSQL 16 + pgvector 0.8 (compose.yaml의 pgvector/pgvector:pg16). Supabase는 쓰지 않는다(설계서 5.1)
 -- 기관 경계: 기관에 속한 표끼리는 (id, org_id) 짝으로 참조한다. 동네 글의 반응은 글 ID와 반응한 사람의 원을 따로 잇는다
 
@@ -232,7 +232,6 @@ CREATE TABLE requests (
     risk_level       text CHECK (risk_level IN ('normal', 'urgent', 'uncertain')),  -- 문의·상담·민원 위험 등급: 일반·긴급·판단 필요(기획서 FR-03, T04 2.3)
     risk_category    text CHECK (risk_category IN ('child_safety', 'staff_attack',
                                                    'legal_external', 'privacy_leak')),  -- 긴급 4가지
-    risk_confidence  real CHECK (risk_confidence BETWEEN 0 AND 1),  -- 기준값은 T06 평가로 정함
     topic_key        text,                 -- 감독 AI가 정해진 주제 10개 + 'other'(계약표 6장 ②, T10 회의 11/18)에서 고른 민원 주제. 같은 주제 반복 횟수 계산용('other'는 안 셈)
     parent_confirmed_at timestamptz,       -- 민원 회신에 학부모가 '확인했어요'를 누른 시각(T04 합의 2)
     missing_fields   jsonb NOT NULL DEFAULT '[]',
@@ -244,6 +243,14 @@ CREATE TABLE requests (
     care_detail      jsonb NOT NULL DEFAULT '{}',  -- 투약·귀가 입력. 접수 이력에는 값 대신 fields 목록만 남김(0012)
     source_note_id   uuid,                 -- 답장 원문 알림장(0019), 아래에서 기관 짝 FK 연결
     intent           text CHECK (intent IN ('notice', 'ask')),  -- 감독 AI의 문의 알림/부탁 분류(0022). 투약·귀가는 조회 때 늘 'ask'
+    risk_reason      jsonb CONSTRAINT requests_check4 CHECK (risk_reason IS NULL OR (
+                         risk_level = 'uncertain'
+                         AND jsonb_typeof(risk_reason->'chars') = 'number'
+                         AND (risk_reason->>'chars')::integer BETWEEN 1 AND 80
+                         AND length(risk_reason->>'sha') = 64
+                         AND translate(risk_reason->>'sha', '0123456789abcdef', '') = ''
+                         AND risk_reason = jsonb_build_object('chars', risk_reason->'chars', 'sha', risk_reason->>'sha')
+                     ) IS TRUE),          -- 판단 필요일 때만 사유 지문 {chars, sha}. 원문 저장 안 함
     FOREIGN KEY (classroom_id, org_id) REFERENCES classrooms(id, org_id),
     FOREIGN KEY (child_id, org_id) REFERENCES children(id, org_id),
     FOREIGN KEY (requester_id, org_id) REFERENCES users(id, org_id),
@@ -463,22 +470,16 @@ CREATE TABLE events (
     agent_name   text,                     -- 감독·자료·기억·검사 AI 등
     action       text NOT NULL
                  CHECK (action IN ('created', 'classified', 'info_requested', 'assigned',
-                                   'reassigned', 'drafted', 'checked', 'returned',
-                                   'approved', 'rejected', 'held', 'resumed', 'escalated', 'instructed',
-                                   'sent', 'booked', 'completed', 'tool_called',
-                                   'tool_failed', 'permission_denied',
-                                   'parent_confirmed', 'risk_reclassified', 'dismissed',
-                                   'answered_from_saved', 'slot_hold_expired',
-                                   'daily_note_drafted', 'daily_note_edited', 'daily_note_confirmed', 'daily_note_sent', 'agent_requeued',
-                                   'consultation_delay_reported', 'consultation_reminded',
-                                   'feed_post_created', 'feed_post_deleted', 'feed_post_hidden', 'photo_scope_changed',
-                                   'message_added', 'out_of_scope_answered', 'cancelled', 'care_updated',
-                                   'daily_note_corrected', 'slot_conflict_reproposed', 'report_acknowledged', 'consent_agreed',
-                                   'consultation_mode_changed', 'consultation_joined',
-                                   'neighborhood_shared', 'neighborhood_unshared',
-                                   'feed_liked', 'feed_unliked', 'feed_comment_created', 'feed_comment_deleted',
-                                   'class_photo_uploaded', 'class_photo_face_decided', 'class_photo_published', 'feed_face_decided',
-                                    'class_meetup_created', 'class_meetup_rsvped', 'class_meetup_fixed', 'class_meetup_cancelled', 'bus_arriving','director_verified','invite_created','invite_revoked','invite_used','join_requested','join_approved','join_rejected','member_withdrawn','classroom_created','classroom_staff_assigned','child_registered','child_updated','note_activities_suggested','child_records_purged')),
+    'reassigned', 'drafted', 'checked', 'returned', 'approved', 'rejected', 'held', 'resumed',
+    'escalated', 'instructed', 'sent', 'booked', 'completed', 'tool_called', 'tool_failed',
+    'permission_denied', 'parent_confirmed', 'risk_reclassified', 'dismissed',
+    'answered_from_saved', 'slot_hold_expired', 'daily_note_drafted', 'daily_note_edited',
+    'daily_note_confirmed', 'daily_note_sent', 'agent_requeued', 'consultation_delay_reported',
+    'consultation_reminded', 'feed_post_created', 'feed_post_deleted', 'feed_post_hidden', 'photo_scope_changed',
+    'message_added', 'out_of_scope_answered', 'cancelled', 'care_updated',
+    'daily_note_corrected', 'slot_conflict_reproposed', 'report_acknowledged', 'consent_agreed', 'consultation_mode_changed', 'consultation_joined', 'neighborhood_shared', 'neighborhood_unshared', 'feed_liked', 'feed_unliked', 'feed_comment_created', 'feed_comment_deleted', 'class_photo_uploaded', 'class_photo_face_decided', 'class_photo_published', 'feed_face_decided','class_meetup_created','class_meetup_rsvped','class_meetup_fixed','class_meetup_cancelled','bus_arriving','director_verified','invite_created','invite_revoked','invite_used',
+    'join_requested','join_approved','join_rejected','member_withdrawn',
+    'classroom_created','classroom_staff_assigned','child_registered','child_updated','note_activities_suggested','child_records_purged','daily_note_regenerated','daily_note_check_resolved','memory_deleted','saved_answer_selected','saved_answer_approved','consultation_note_uploaded','consultation_note_edited','consultation_note_confirmed','notification_deferred','dispatch_recovered','review_redrafted')),
     -- 시스템이 한 일(보류 예정일 자동 재개, 상담 시간 잡아 두기 풀림)은 actor_type = 'system', actor_id = NULL
     from_status  text,
     to_status    text,
@@ -581,7 +582,7 @@ ALTER TABLE consultation_bookings ADD CONSTRAINT consultation_bookings_id_org_ke
 CREATE TABLE consultation_notes (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     org_id uuid NOT NULL,
-    booking_id uuid NOT NULL UNIQUE,
+    booking_id uuid UNIQUE,
     created_by uuid NOT NULL,
     status text NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','processing','draft','confirmed','failed')),
     audio_path text,
@@ -592,15 +593,23 @@ CREATE TABLE consultation_notes (
     updated_at timestamptz NOT NULL DEFAULT now(),
     confirmed_at timestamptz,
     confirmed_by uuid,
+    dispatch_id uuid UNIQUE,             -- 0038: 예약 없는 담임 대본의 원래 배정
+    drafted_at timestamptz,              -- 0046: 초안부터 확인까지의 시간
     FOREIGN KEY (booking_id,org_id) REFERENCES consultation_bookings(id,org_id),
     FOREIGN KEY (created_by,org_id) REFERENCES users(id,org_id),
     FOREIGN KEY (confirmed_by,org_id) REFERENCES users(id,org_id),
     CONSTRAINT consultation_notes_state_check CHECK (
+        (booking_id IS NOT NULL AND dispatch_id IS NULL AND (
         (status IN ('pending','processing') AND audio_path IS NOT NULL AND content IS NULL AND ai_original IS NULL)
         OR (status='failed' AND audio_path IS NOT NULL AND failure_reason IS NOT NULL AND content IS NULL)
         OR (status='draft' AND audio_path IS NOT NULL AND content IS NOT NULL AND ai_original IS NOT NULL AND jsonb_typeof(content)='object' AND jsonb_typeof(ai_original)='object')
         OR (status='confirmed' AND content IS NOT NULL AND ai_original IS NOT NULL AND jsonb_typeof(content)='object' AND jsonb_typeof(ai_original)='object'
-            AND confirmed_at IS NOT NULL AND confirmed_by IS NOT NULL)
+            AND confirmed_at IS NOT NULL AND confirmed_by IS NOT NULL)))
+        OR (booking_id IS NULL AND dispatch_id IS NOT NULL AND audio_path IS NULL AND status='draft'
+            AND confirmed_at IS NULL AND confirmed_by IS NULL AND content IS NOT NULL
+            AND jsonb_typeof(content)='object' AND ai_original IS NOT NULL
+            AND ai_original->'content' IS NOT DISTINCT FROM content
+            AND coalesce(btrim(ai_original->>'transcript'),'') <> '')
     )
 );
 
@@ -1296,7 +1305,114 @@ CREATE TABLE event_checks (
     source_version bigint NOT NULL CHECK (source_version > 0),
     created_at timestamptz NOT NULL DEFAULT now(),
     resolved_at timestamptz,
+    resolved_by uuid,                   -- 0046: 해결한 사람
+    FOREIGN KEY (resolved_by,org_id) REFERENCES users(id,org_id) ON DELETE SET NULL (resolved_by),
+    CHECK (resolved_by IS NULL OR resolved_at IS NOT NULL),
     FOREIGN KEY (dispatch_id, org_id, classroom_id) REFERENCES agent_dispatch(id, org_id, classroom_id)
 );
 CREATE UNIQUE INDEX event_checks_open_idx ON event_checks (org_id, classroom_id, event_key)
     WHERE has_conflict AND resolved_at IS NULL;
+
+-- 0038_consultation_transcripts: 원래 배정을 지우면 비공개 대본 초안도 지운다.
+ALTER TABLE consultation_notes ADD FOREIGN KEY (dispatch_id,org_id)
+    REFERENCES agent_dispatch(id,org_id) ON DELETE CASCADE;
+
+-- 0044_daily_note_revisions: 발송본은 보존하고 비공개 정정 후보만 보관한다.
+CREATE TABLE daily_note_revisions (
+    review_id uuid PRIMARY KEY REFERENCES agent_reviews(id) ON DELETE CASCADE,
+    org_id uuid NOT NULL,
+    note_id uuid NOT NULL,
+    version integer NOT NULL CHECK (version > 0),
+    activities text NOT NULL CHECK (btrim(activities) <> ''),
+    FOREIGN KEY (note_id,org_id) REFERENCES daily_notes(id,org_id) ON DELETE CASCADE
+);
+
+-- 0039_service_logs: 원문 없는 AI 호출·접근 기록과 이미 보낸 알림장 판.
+
+CREATE TABLE ai_runs (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    org_id uuid REFERENCES organizations(id),
+    child_id uuid,
+    feature text NOT NULL,
+    role text NOT NULL,
+    model text NOT NULL,
+    prompt_version text,
+    price_version text NOT NULL DEFAULT 'unconfigured',
+    retry_stats jsonb NOT NULL DEFAULT '{}' CHECK (jsonb_typeof(retry_stats)='object'),
+    prompt_tokens integer NOT NULL DEFAULT 0 CHECK (prompt_tokens >= 0),
+    completion_tokens integer NOT NULL DEFAULT 0 CHECK (completion_tokens >= 0),
+    latency_ms integer NOT NULL DEFAULT 0 CHECK (latency_ms >= 0),
+    retries integer NOT NULL DEFAULT 0 CHECK (retries >= 0),
+    outcome text NOT NULL CHECK (outcome IN ('ok','failed','fallback')),
+    error_type text,
+    check_issue_codes jsonb NOT NULL DEFAULT '{}' CHECK (jsonb_typeof(check_issue_codes)='object'),
+    memory_ids jsonb NOT NULL DEFAULT '[]' CHECK (jsonb_typeof(memory_ids)='array'),
+    rule_ids jsonb NOT NULL DEFAULT '[]' CHECK (jsonb_typeof(rule_ids)='array'),
+    input_chars integer NOT NULL DEFAULT 0 CHECK (input_chars >= 0),
+    output_chars integer NOT NULL DEFAULT 0 CHECK (output_chars >= 0),
+    output_sha text,
+    target_type text,
+    target_id text,
+    trace_id text,
+    detail jsonb CHECK (jsonb_typeof(detail)='object'),
+    created_at timestamptz NOT NULL DEFAULT now(),
+    UNIQUE (id, org_id),
+    CHECK (child_id IS NULL OR org_id IS NOT NULL),
+    FOREIGN KEY (child_id, org_id) REFERENCES children(id, org_id)
+);
+CREATE INDEX ai_runs_created_idx ON ai_runs (created_at);
+CREATE INDEX ai_runs_child_idx ON ai_runs (org_id, child_id);
+CREATE INDEX ai_runs_target_idx ON ai_runs (org_id, target_type, target_id, created_at);
+
+CREATE TABLE access_logs (
+    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    org_id uuid REFERENCES organizations(id),
+    user_id uuid,
+    role text,
+    action text NOT NULL,
+    resource_type text NOT NULL,
+    resource_id text,
+    result text NOT NULL DEFAULT 'ok',
+    trace_id text,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    CHECK (user_id IS NULL OR org_id IS NOT NULL),
+    FOREIGN KEY (user_id, org_id) REFERENCES users(id, org_id) ON DELETE SET NULL (user_id)
+);
+CREATE INDEX access_logs_created_idx ON access_logs (created_at);
+CREATE INDEX access_logs_resource_idx ON access_logs (org_id, resource_type, created_at);
+
+CREATE TABLE daily_note_sent_versions (
+    org_id uuid NOT NULL,
+    note_id uuid NOT NULL,
+    version integer NOT NULL CHECK (version > 0),
+    content jsonb NOT NULL CHECK (jsonb_typeof(content)='object'),
+    sent_at timestamptz NOT NULL,
+    corrected_reason text,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (note_id, version),
+    FOREIGN KEY (note_id, org_id) REFERENCES daily_notes(id, org_id) ON DELETE CASCADE
+);
+CREATE INDEX daily_note_sent_versions_org_idx ON daily_note_sent_versions (org_id);
+
+CREATE TABLE ai_eval_scores (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    ai_run_id uuid,
+    org_id uuid NOT NULL REFERENCES organizations(id),
+    child_id uuid,
+    feature text NOT NULL,
+    target_type text NOT NULL,
+    target_id text NOT NULL,
+    judge_model text NOT NULL,
+    rubric_version text NOT NULL,
+    score numeric NOT NULL,
+    criteria jsonb NOT NULL DEFAULT '{}' CHECK (jsonb_typeof(criteria)='object'),
+    human_sample boolean NOT NULL DEFAULT false,
+    human_label text,
+    human_note_chars integer CHECK (human_note_chars >= 0),
+    created_at timestamptz NOT NULL DEFAULT now(),
+    FOREIGN KEY (child_id, org_id) REFERENCES children(id, org_id),
+    FOREIGN KEY (ai_run_id, org_id) REFERENCES ai_runs(id, org_id) ON DELETE SET NULL (ai_run_id)
+);
+CREATE INDEX ai_eval_scores_run_idx ON ai_eval_scores (ai_run_id);
+CREATE INDEX ai_eval_scores_created_idx ON ai_eval_scores (created_at);
+CREATE INDEX ai_eval_scores_feature_idx ON ai_eval_scores (org_id, feature, created_at);

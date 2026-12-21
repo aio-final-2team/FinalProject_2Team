@@ -7,6 +7,7 @@ from app.core.care import unregistered_pickup_key
 from app.core.constants import (CARE_REQUEST_TYPES, CARE_MESSAGE_NOTICE, CARE_UPDATED_NOTICE, UNREGISTERED_PICKUP_CHECK,
                                 consultation_booking_body, notification_title, rejection_body)
 from app.core.schedule import deliver_after
+from app.modules.notifications import audit
 
 
 
@@ -17,18 +18,19 @@ def enqueue(connection, event, req, recipient_id, kind, body=None, *, dedupe_key
                                    {"id": recipient_id, "org": org_id}).mappings().one_or_none()
     if recipient is None:
         return
-    connection.execute(text("""
+    created = connection.execute(text("""
         INSERT INTO notifications (org_id,recipient_id,request_id,card_id,kind,title,body,dedupe_key,deliver_after,
                                    subject_type,subject_id)
         VALUES (:org,:recipient,:request,:card,:kind,:title,:body,:key,:deliver,
                 CASE WHEN CAST(:subject AS uuid) IS NULL THEN NULL ELSE :subject_type END,:subject)
-        ON CONFLICT (dedupe_key) DO NOTHING
+        ON CONFLICT (dedupe_key) DO NOTHING RETURNING id,org_id,deliver_after
     """), {"org": org_id, "recipient": recipient_id, "request": req["id"] if req else None, "card": event["card_id"],
            "kind": kind, "title": notification_title(kind, req.get("type") if req else None), "body": body,
            "key": dedupe_key or f"event:{event['id']}:{recipient_id}", "subject": subject_id, "subject_type": subject_type,
            "deliver": deliver_after(event["created_at"], recipient["role"], req["risk_level"] if req else None,
                                     req["risk_category"] if req else None, request_type=req.get("type") if req else None,
-                                    user_id=recipient_id, connection=connection)})
+                                    user_id=recipient_id, connection=connection)}).mappings().one_or_none()
+    audit.deferred(connection, created, event["created_at"])
 
 
 def followup_event(conn, req, source, *, retry=False):
@@ -97,6 +99,8 @@ def enqueue_missing_followup(connection, event, req, card):
 
 
 def notify_event(connection, event, req, card):
+    if event["detail"].get("record_only"):
+        return
     if event["action"] == "reassigned":
         enqueue(connection, event, req, card["assignee_id"], "reassigned")
         return
@@ -239,12 +243,21 @@ def notify_event(connection, event, req, card):
                     "hold_resumed" if automatic else "new_card")
 
 
+# 예약 뒤에 담임이 바뀌어도 발송·목록·읽음에서 같은 반 범위를 확인한다.
+CALENDAR_ACCESS = """(n.dedupe_key NOT LIKE 'calendar:%' OR EXISTS (
+    SELECT 1 FROM users t LEFT JOIN classroom_staff s ON (s.org_id,s.user_id)=(t.org_id,t.id)
+      AND (s.valid_from IS NULL OR s.valid_from<=CURRENT_DATE) AND (s.valid_to IS NULL OR s.valid_to>=CURRENT_DATE)
+    WHERE (t.org_id,t.id)=(n.org_id,n.recipient_id) AND t.is_active AND t.role='teacher'
+      AND string_to_array(split_part(n.dedupe_key,':',2),',') && ARRAY['all',s.classroom_id::text]))"""
+
+
 def listing(user, page, size, sort):
     from app.core.db import transaction
     with transaction() as connection:
         # 발송·재시도 상태와 별개로 노출은 기존 계약의 deliver_after를 기준으로 해요.
-        rows = [dict(row) for row in connection.execute(text('''
-            SELECT * FROM notifications WHERE org_id=:org AND recipient_id=:user AND deliver_after<=now()
+        rows = [dict(row) for row in connection.execute(text(f'''
+            SELECT n.* FROM notifications n WHERE org_id=:org AND recipient_id=:user AND deliver_after<=now()
+              AND {CALENDAR_ACCESS}
             ORDER BY created_at,id
         '''), {'org': user.org_id, 'user': user.id}).mappings()]
         if sort.startswith('-'):
@@ -256,9 +269,10 @@ def read(user, notification_id):
     from app.core.db import transaction
     from app.core import scope
     with transaction() as connection:
-        row = connection.execute(text('''
-            UPDATE notifications SET read_at=coalesce(read_at,clock_timestamp())
-            WHERE id=:id AND org_id=:org AND recipient_id=:user AND deliver_after<=now() RETURNING *
+        row = connection.execute(text(f'''
+            UPDATE notifications n SET read_at=coalesce(read_at,clock_timestamp())
+            WHERE id=:id AND org_id=:org AND recipient_id=:user AND deliver_after<=now()
+              AND {CALENDAR_ACCESS} RETURNING *
         '''), {'id': notification_id, 'org': user.org_id, 'user': user.id}).mappings().one_or_none()
         if row is None:
             scope._checked(user, None, False, "notification", notification_id)

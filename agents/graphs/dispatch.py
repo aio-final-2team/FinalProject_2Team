@@ -14,6 +14,7 @@ from agents.graphs.role_worker import consultation_items, handoff_items, run_wor
 from agents.graphs.work_types import ROUTES
 from agents.guardrails.sensitive import mask_nested, mask_sensitive
 from agents.llm import ModelError, keep_trace
+from app.modules.orchestration import flow_audit
 from app.core.request_rules import RECLASSIFY_TYPES, RISK_TYPES
 from app.modules.orchestration.interfaces import CardDraft, Claim, Incident, OwnerPorts, Report, RoleResult, WorkItem
 from app.modules.requests.supervisor import classify_items, record_classification, safe_body
@@ -129,6 +130,7 @@ def _save(ports, event, claim, result, inputs):
             payload = {"summary": " / ".join(mask_sensitive(h.reason) for h in review_holds),
                        "hold_codes": [h.code for h in review_holds]}
             ports.cards.save_review(*args, CardDraft("director_report", item.work_type, payload))
+        ports.store.summarize(conn, org, event)
 
 
 def _review_pending(ports, event, claim, result):
@@ -230,6 +232,7 @@ def dispatch(incident: Incident, ports: OwnerPorts, claim: Claim, *, lease_until
                     if stop and stop.code == "H6" and stop.hold:
                         ports.store.add_hold(conn, org, key, result.holds[0])
                     if (stop and stop.skip_worker) or fields.get("intent") == "notice":
+                        results[item] = replace(result, audit=dict(result.audit, excluded=not stop or stop.code == "H7"))
                         skipped.add(item)
                         continue
                     start, end = item.evidence_span or (0, len(masked))
@@ -275,7 +278,7 @@ def dispatch(incident: Incident, ports: OwnerPorts, claim: Claim, *, lease_until
     # 영민님의 마지막 점검은 이 자리에 연결한다.
     if active:
         for result in ports.final_check(incident, active):
-            results[result.item] = result
+            results[result.item] = flow_audit.checked(result, ports.final_check)
     errors = []
     linked = set()
     for group in bundles:

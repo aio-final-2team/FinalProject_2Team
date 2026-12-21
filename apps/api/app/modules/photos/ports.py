@@ -188,13 +188,15 @@ def photo_results(conn: Connection, org_id: UUID, scope: Scope, photo_ids: tuple
     return _results(conn, org_id, scope, ids=photo_ids)
 
 
-def activity_photos(conn, user, scope, photo_ids):
+def activity_photos(conn, user, scope, photo_ids, record=None):
     """활동 제안에 쓸 수 있는 사진을 교사가 고른 순서대로 읽는다."""
     from app.modules.photos.class_photos import checked
 
     rows = photo_results(conn, user.org_id, scope, tuple(photo_ids))
     by_id = {r["id"]: checked(conn, user, r["id"]) for r in rows
              if config.settings.agent_design == "legacy" or (r["ai_allowed"] and not r["consent_missing"])}
+    if record:
+        record(rows, set(by_id))
     return [by_id[key] for key in photo_ids if key in by_id]
 
 

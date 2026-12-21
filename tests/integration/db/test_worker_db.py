@@ -82,20 +82,20 @@ def test_eager_note_request_and_regenerate_use_same_db_guards(eager_worker):
     with eager_worker.connect() as connection:
         assert connection.scalar(text("SELECT draft_status FROM daily_note_inputs WHERE id=:id"), {"id": input_id}) == "succeeded"
         assert connection.scalar(text("SELECT count(*) FROM daily_notes")) == 20
-        assert connection.scalar(text("SELECT count(*) FROM events WHERE daily_note_id IS NOT NULL")) == 20
+        assert connection.scalar(text("SELECT count(*) FROM events WHERE daily_note_id IS NOT NULL AND action='daily_note_drafted'")) == 20
         assert connection.scalar(text("SELECT count(*) FROM cards WHERE request_id=:id"), {"id": request_id}) == 1
     # 첫 dispatch 성공을 단정한 뒤 중복 전달도 확인해요.
     worker.daily_note_drafts.delay(str(input_id)).get()
     worker.request_agent.delay(str(request_id)).get()
     with eager_worker.connect() as connection:
-        assert connection.scalar(text("SELECT count(*) FROM events WHERE daily_note_id IS NOT NULL")) == 20
+        assert connection.scalar(text("SELECT count(*) FROM events WHERE daily_note_id IS NOT NULL AND action='daily_note_drafted'")) == 20
         assert connection.scalar(text("SELECT count(*) FROM cards WHERE request_id=:id"), {"id": request_id}) == 1
     again = BackgroundTasks()
     assert notes.regenerate(users.get_user(seed.TEACHER), input_id, again)["draft_status"] == "queued"
     anyio.run(again)
     with eager_worker.connect() as connection:
         assert connection.scalar(text("SELECT count(*) FROM daily_notes")) == 20
-        assert connection.scalar(text("SELECT count(*) FROM events WHERE daily_note_id IS NOT NULL")) == 40
+        assert connection.scalar(text("SELECT count(*) FROM events WHERE daily_note_id IS NOT NULL AND action='daily_note_drafted'")) == 40
 
 
 def test_broker_failure_marks_note_failed_and_teacher_regenerates_while_request_sweep_recovers(eager_worker, monkeypatch):

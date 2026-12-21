@@ -59,9 +59,15 @@ def login(client, tag="sj", role="teacher01"):
 
 
 def snapshot(org):
+    # access_logs는 이 시험이 보내는 읽기·초기화 요청 자신이 남기는 서비스 기록이라 견본·복원 비교에서 빼요.
     with transaction() as connection:
         return {table: sorted([dict(row) for row in connection.execute(text(f"SELECT * FROM {table} WHERE org_id=:org"),
-                {"org": org}).mappings()], key=lambda row: str(sorted(row.items()))) for table in qa_orgs.DELETE_ORDER}
+                {"org": org}).mappings()], key=lambda row: str(sorted(row.items())))
+                for table in qa_orgs.DELETE_ORDER if table != "access_logs"}
+
+
+def counted(deleted):
+    return {table: count for table, count in deleted.items() if table != "access_logs"}
 
 
 def create(client, headers, tag="sj", trace=None):
@@ -92,7 +98,9 @@ def test_five_orgs_match_seed_and_second_boot_preserves_edits(client, qa_db):
         assert len(current_rooms) == 1 and rooms.isdisjoint(current_rooms)
         rooms.update(current_rooms)
         # QA 원에는 가입 중간 상태(초대 10·연결 요청 4·가입 계정 소속 3)가 더 있어요.
-        assert {t: len(rows) for t, rows in current.items()} == {t: len(rows) + SIGNUP_ROWS.get(t, 0) for t, rows in demo.items()}
+        # 근무 시간 밖에 시드한 알림은 보류 사건(0046)을 하나씩 더 남겨요. 시각에 따라 달라지는 사건은 세지 않아요.
+        stable = lambda rows: sum(r.get("action") != "notification_deferred" for r in rows)  # noqa: E731
+        assert {t: stable(rows) for t, rows in current.items()} == {t: stable(rows) + SIGNUP_ROWS.get(t, 0) for t, rows in demo.items()}
         assert {u["display_name"] for u in current["users"] if u["account_id"] is None} == {u["display_name"] for u in demo["users"]}
     with transaction() as connection:
         connection.execute(text("UPDATE children SET display_name='[TEST] 유지' WHERE id=:id"),
@@ -147,7 +155,7 @@ def test_reset_restores_all_tables_and_keeps_other_org_rows_and_token(client, qa
     assert response.status_code == 200, response.text
     body = response.json()
     assert body["org_name"] == "QA 성주 원"
-    assert body["deleted"] == {table: len(rows) for table, rows in before.items()}
+    assert counted(body["deleted"]) == {table: len(rows) for table, rows in before.items()}
     assert body["seeded"] == {table: len(initial[table]) for table in ("users", "children", "documents")}
     after = snapshot(org)
     assert {t: len(r) for t, r in after.items()} == {t: len(r) + (t == "events") for t, r in initial.items()}
@@ -197,7 +205,7 @@ def test_qa_reset_clears_fixed_meetup_rsvps_and_missed_reads(client, qa_db, monk
         assert snapshot(org) == before
     response = client.post(RESET, headers=headers)
     assert response.status_code == 200, response.text
-    assert response.json()["deleted"] == {t: len(rows) for t, rows in before.items()}
+    assert counted(response.json()["deleted"]) == {t: len(rows) for t, rows in before.items()}
     after = snapshot(org)
     # 시드 모임만 남고, QA 중에 만든 모임·참석·읽음은 사라져요.
     for table in ("class_meetups", "class_meetup_slots", "class_meetup_rsvps", "class_missed_reads"):
@@ -336,7 +344,7 @@ def test_info_is_public_allowlisted_and_reports_deployment(client, qa_db, monkey
     response = client.get(BASE + "/qa/info")
     assert response.status_code == 200
     info = response.json()
-    assert info["commit"] == "[TEST] abc123" and info["migration"] == "0037"
+    assert info["commit"] == "[TEST] abc123" and info["migration"] == "0047"
     assert info["deployed_at"] == "2026-11-27T12:00:00+09:00" and info["data_backend"] == "db"
     assert info["qa_orgs"] == list(QA_ORGS)
     assert not any(word in response.text.lower() for word in ("password", "secret", "key", "postgresql"))

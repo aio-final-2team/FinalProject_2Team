@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { Link, useLocation, useNavigate } from "react-router";
 import { ApiError } from "@/api/client";
 import { TYPE_LABEL } from "@/api/requests";
@@ -10,6 +11,7 @@ import { ScreenTop } from "@/components/ScreenTop";
 import { SkeletonRows, StateView } from "@/components/StateView";
 import { Pill } from "@/components/Tags";
 import { useToast } from "@/components/Toast";
+import { MissingHint, MissingNotes } from "@/features/notes/MissingFields";
 import { SHOW_OPTIONAL_FEATURES } from "@/config/features";
 
 type StaffRole = "teacher" | "director";
@@ -92,6 +94,7 @@ function ReviewDetail({ role, item, heading, busy, pending, onDecide }: {
       <h2 id="review-title" className="mt-3 text-title2 font-bold [overflow-wrap:anywhere]">{heading}</h2>
       {card && <p className="mt-3 break-keep text-body">받은함에서 학부모의 상담 요청과 시간 선택 여부를 확인해 주세요.</p>}
       <p className="mt-3 whitespace-pre-wrap text-callout leading-relaxed text-ink2 [overflow-wrap:anywhere]">{reasonText(item.reason)}</p>
+      {role === "teacher" && item.target.work_type === "consult_prep" && <MissingHint fields={item.missing_fields} consultation />}
       {link && (
         <Link className="mt-2 inline-flex min-h-11 items-center gap-1 text-callout font-semibold text-accent-ink" to={link.to}
           state={card ? { reviewCard: card } : undefined}>
@@ -125,6 +128,7 @@ function ReviewDetail({ role, item, heading, busy, pending, onDecide }: {
 
 export function ReviewsPage({ role }: { role: StaffRole }) {
   const { list, decide } = useStaffReviews();
+  const qc = useQueryClient();
   const { state } = useLocation();
   const toast = useToast();
   const navigate = useNavigate();
@@ -172,8 +176,13 @@ export function ReviewsPage({ role }: { role: StaffRole }) {
   return (
     <div className="mx-auto max-w-5xl px-4 pb-14 lg:px-8">
       <ScreenTop title="검토함" sub={list.isSuccess && `내가 확인할 항목 ${actionable.length}건 · 전체 ${rows.length}건`}
-        right={<Button variant="plain" icon="retry" disabled={busy} onClick={() => { decide.reset(); void list.refetch(); }}>다시 불러오기</Button>}
+        right={<Button variant="plain" icon="retry" disabled={busy} onClick={() => {
+          decide.reset();
+          void list.refetch();
+          if (role === "teacher") void qc.invalidateQueries({ queryKey: ["notes"] });
+        }}>다시 불러오기</Button>}
       />
+      {role === "teacher" && <MissingNotes />}
       <div ref={panel} tabIndex={-1} aria-busy={busy} className="mt-5 scroll-mt-5 outline-none">
         {nextCard && (
           <div className="mb-4 rounded-2xl bg-card p-5 shadow-card">

@@ -8,6 +8,7 @@ from sqlalchemy.engine import Connection
 
 from agents.graphs.role_policy import WRITE_KINDS
 from agents.guardrails.sensitive import mask_nested
+from app.modules.cards import audit as review_audit
 from app.core import scope, users
 from app.core.errors import ApiError
 from app.modules.cards import ports
@@ -127,6 +128,7 @@ def reserve(conn, org_id, dispatch_id, draft):
     changed_photo = (item["source_kind"] == "photo" and item["attempt"] > 1 and not card
                      and row["status"] in ("pending", "unassigned") and row["payload"] != payload)
     if changed_photo or (card or row)["status"] == "rejected" or (row["status"] == "unassigned" and assignee and not card):
+        review_audit.redraft(conn, req, row)
         row = conn.execute(text("""
             UPDATE agent_reviews SET status=:state,assignee_id=:assignee,payload=CAST(:payload AS jsonb),
                 daily_note_id=:daily,consultation_note_id=:consultation,card_id=NULL,

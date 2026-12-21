@@ -6,7 +6,7 @@ from types import SimpleNamespace
 
 from sqlalchemy import text
 
-from app.core import invites as rules, scope, signup, sms
+from app.core import access_log, invites as rules, scope, signup, sms
 from app.core.constants import SIGNUP_INVITE_MESSAGE
 from app.core.db import transaction
 from app.core.errors import ApiError
@@ -134,6 +134,8 @@ def join(account, body):
         if error:
             failures.append(signup.now())
             error = rules.rate_error(failures) or error
+            if error.code == "INVITE_INVALID" and invite and invite["expires_at"] <= signup.now():
+                access_log.mark(result="expired")
         elif invite["kind"] == "teacher":
             member_id = _membership(connection, account, invite["org_id"], "teacher")
             _used(connection, invite, account.id, member_id)

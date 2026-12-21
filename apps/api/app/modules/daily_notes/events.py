@@ -4,6 +4,7 @@ import json
 
 from sqlalchemy import text
 
+from app.core.log_policy import identifier
 from app.core.request_id import active_trace_id
 
 
@@ -16,14 +17,14 @@ def edited_child_ids(connection, input_id):
     """), {"input": input_id}))
 
 
-def record(connection, note, action, *, actor_id=None, from_status=None, **detail):
+def record(connection, note, action, /, *, actor_id=None, from_status=None, **detail):
     connection.execute(text("""
         INSERT INTO events (org_id, daily_note_id, actor_type, actor_id, action, from_status, to_status, detail)
         VALUES (:org, :note, :actor_type, :actor, :action, :from_status, :to_status, CAST(:detail AS jsonb))
     """), {"org": note["org_id"], "note": note["id"], "action": action,
            "actor_type": "user" if actor_id else "agent", "actor": actor_id,
            "from_status": from_status, "to_status": note["status"],
-           "detail": json.dumps({"trace_id": active_trace_id.get(), **detail})})
+           "detail": json.dumps({"trace_id": identifier(active_trace_id.get()), **detail})})
 
 
 def run_state(connection, input_id):

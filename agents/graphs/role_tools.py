@@ -8,6 +8,7 @@ from agents.graphs.role_policy import check_tool
 from agents.graphs.work_types import ROUTES
 from agents.guardrails.injection import suspicious_chunk
 from agents.guardrails.sensitive import mask_nested, mask_sensitive
+from app.modules.orchestration import flow_audit
 from app.core.constants import MEDICATION_FIELDS
 from app.modules.documents.tools import CHILD_TOOLS, DAYS_BEFORE, DOC_TYPES, MAX_QUERY, _doc_args
 from app.modules.orchestration.interfaces import CardDraft, Hold, HoldCode, Report, RoleResult
@@ -102,7 +103,8 @@ def stopped(result, stop):
     if not stop:
         return result
     hold = Hold(HoldCode(stop.code), stop.reason, stop.evidence)
-    return replace(result, holds=result.holds + ((hold,) if stop.hold and hold not in result.holds else ()),
+    return replace(result, audit=flow_audit.stopped(result, stop),
+                   holds=result.holds + ((hold,) if stop.hold and hold not in result.holds else ()),
                    reports=result.reports + ((Report(stop.reason),) if stop.escalate and
                                               not any(r.needed == "human" for r in result.reports) else ()),
                    needs_info=result.needs_info + ((stop.needs_info,) if stop.needs_info else ()))
@@ -346,7 +348,8 @@ class Toolbox:
             if name in ("child_records", "daily_notes", "care"):
                 if not s.child_id or not -DAYS_BEFORE <= offset <= 0:
                     raise ValueError("아이 또는 날짜 범위 밖")
-                if job == "inquiry":
+                if job == "inquiry" and event.source_kind == "request":
+                    # 보호자 문의의 개인 근거만 접수 판과 대조한다. 교직원 문의는 담임 범위로 직접 조회한다.
                     return _personal_refs(p, conn, event, name, day)
                 owner = p.requests if name == "care" else p.notes
                 return getattr(owner, name)(*scope, day)
