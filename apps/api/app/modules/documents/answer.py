@@ -7,7 +7,7 @@ from datetime import datetime, timedelta
 from types import SimpleNamespace
 
 from sqlalchemy import text
-from app.core.pii_fields import read_rows, read_value
+from app.core.pii_fields import read_value
 from app.core.db import transaction
 from app.core import config, users
 from app.core.constants import REJECTION_REASON_LABELS
@@ -91,10 +91,11 @@ def record_chunks(req, days):
 
 def other_child_names(connection, req):
     """기록·요청에 함께 적힌 다른 아이 이름은 이 학부모 초안·외부 모델로 넘기지 않아요(기억 저장과 같은 가림)."""
-    roster = read_rows(connection.execute(text("SELECT display_name,id=:child AS own FROM children WHERE org_id=:org"),
-                                {"org": req["org_id"], "child": req["child_id"]}).mappings(), "children")
-    own = {row["display_name"] for row in roster if row["own"]}
-    return [row["display_name"] for row in roster if not row["own"] and row["display_name"] not in own]
+    rows = connection.execute(text("SELECT display_name,id=:child AS own FROM children WHERE org_id=:org"),
+                              {"org": req["org_id"], "child": req["child_id"]}).all()
+    roster = [(read_value(name, "children.display_name"), is_own) for name, is_own in rows]
+    own = {name for name, is_own in roster if is_own}
+    return [name for name, is_own in roster if not is_own and name not in own]
 
 
 CARE_TITLES = {"medication": "투약 요청", "pickup": "귀가 요청"}
