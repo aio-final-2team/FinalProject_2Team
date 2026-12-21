@@ -297,10 +297,10 @@ def event_check_calendar(conn, org, target, source_id):
             and source["ingest_status"] == "succeeded" and source["doc_type"] in ("notice", "schedule")
             and (not source["classroom_ids"] or target.classroom_id in source["classroom_ids"])
             and (not source["effective_to"] or source["effective_to"] >= target.today)):
-        rows.extend(conn.execute(text("""
+        rows.extend(conn.execute(pii_text("""
             SELECT document_id,id AS chunk_id,location,content FROM document_chunks
             WHERE org_id=:org AND document_id=:id ORDER BY chunk_index
-        """), dict(org=org, id=source_id)).mappings())
+        """, reads=("document_chunks.location",)), dict(org=org, id=source_id)).mappings())
         rows = [dict(r, source=source["doc_type"], document_title=source["title"],
                      effective_from=source["effective_from"]) if r["document_id"] == source_id else r for r in rows]
     registered = (source["job_check"] or {}).get("conflicts", []) if source else []

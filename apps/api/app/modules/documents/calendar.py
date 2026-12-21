@@ -2,6 +2,8 @@
 
 from datetime import datetime
 
+from sqlalchemy import text
+
 from app.core.pii_fields import pii_text, decode_value
 
 from app.core.calendar import items, reminders
@@ -26,11 +28,11 @@ def sync_reminders(connection, org, documents):
           AND NOT (dedupe_key=ANY(:keys))
     """), dict(org=org, keys=list(plan)))
     if plan:
-        connection.execute(text("""
+        connection.execute(pii_text("""
             INSERT INTO notifications(org_id,recipient_id,kind,title,body,dedupe_key,deliver_after,next_attempt_at)
             VALUES (:org,:recipient_id,:kind,:title,:body,:dedupe_key,:deliver_after,:deliver_after)
             ON CONFLICT (dedupe_key) DO NOTHING
-        """), [dict(row, org=org) for row in plan.values()])
+        """, writes={"title": "notifications.title", "body": "notifications.body"}), [dict(row, org=org) for row in plan.values()])
 
 
 def listing(user, start, end):

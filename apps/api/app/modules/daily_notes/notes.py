@@ -233,7 +233,7 @@ def draft(user, body: NoteBatchIn, background_tasks, *, closing=False, child_id=
                 version = run_state(connection, entry["id"])["input_version"] + 1
                 entry = connection.execute(pii_text("""
                     UPDATE daily_note_inputs SET draft_status='queued' WHERE id=:id RETURNING *
-                """), dict(id=entry["id"])).mappings().one()
+                """, reads=('daily_note_inputs.activities', 'daily_note_inputs.supplies')), dict(id=entry["id"])).mappings().one()
                 requeued(connection, entry["id"], "user", user.id)
                 review.enqueue(connection, dict(entry, child_id=child_id), version)
                 created = True
@@ -245,7 +245,8 @@ def draft(user, body: NoteBatchIn, background_tasks, *, closing=False, child_id=
                 UPDATE daily_note_inputs SET activities=:activities, supplies=:supplies, draft_status='queued',
                     child_memos=CAST(:memos AS jsonb), activity_items=CAST(:items AS jsonb)
                 WHERE id=:id RETURNING *
-            """), dict(values, id=entry["id"])).mappings().one()
+            """, reads=("daily_note_inputs.activities", "daily_note_inputs.supplies"),
+                writes={"activities": "daily_note_inputs.activities", "supplies": "daily_note_inputs.supplies"}), dict(values, id=entry["id"])).mappings().one()
             requeued(connection, entry["id"], "user", user.id)
             review.enqueue(connection, entry, version)
             created = True

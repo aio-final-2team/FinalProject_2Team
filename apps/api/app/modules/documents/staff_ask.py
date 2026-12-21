@@ -1,6 +1,6 @@
 """[제안] 담당 범위 자료만 검색하고 요청·카드 없이 호출 이력을 남겨요."""
 
-from sqlalchemy import text
+from app.core.pii_fields import pii_text
 
 from app.core.ai_runs import ai_run
 from app.core.db import transaction
