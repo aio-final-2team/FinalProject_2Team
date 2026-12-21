@@ -29,6 +29,7 @@ def seed_care_notes(connection, convert=lambda value: value):
                     WHERE org_id=:org AND owner_id=:owner_id AND child_id=:child_id AND kind='care_note'
                       AND deleted_at IS NULL AND confirm_status<>'discarded'
                       AND structured @> '{"is_virtual": true}' AND nullif(trim(structured->>'category'),'') IS NULL
+                    FOR UPDATE
                 """, reads=('memories.content',)), args).mappings()
                 for item in candidates:
                     if item['content'] == row['content']:
