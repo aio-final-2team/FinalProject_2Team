@@ -91,6 +91,7 @@ def test_beat_import_and_schedule_load_with_only_compose_environment():
     env["PYTHONPATH"] = str(ROOT / "apps/api")
     result = subprocess.run([sys.executable, "-c", "from app import worker; from celery.beat import Scheduler; "
         "assert not worker.enabled(); assert worker.bus_auto_end() == 0; "
+        "headers = {}; worker.stamp('yuchion.sweep', headers); assert headers['published_at'] > 0; "
         "scheduler = Scheduler(worker.celery_app, lazy=True); scheduler.setup_schedule(); "
         "assert {entry.task for entry in scheduler.schedule.values()} == {"
         "'yuchion.sweep', 'yuchion.deliver_notifications', 'yuchion.consultation_reminders', "

@@ -282,3 +282,85 @@ def test_api_error_codes_survive_without_free_message_or_details(code, caplog):
     assert MARKER not in caplog.text
     if code != MARKER:
         assert "code=" + code in caplog.text
+
+
+def test_service_formatter_cannot_append_client_trace_after_redaction():
+    from app.core import request_id
+
+    output = io.StringIO()
+    handler = logging.StreamHandler(output)
+    handler.setFormatter(request_id._ServiceFormatter("%(levelname)s %(name)s %(message)s"))
+    request_id.log.addHandler(handler)
+    # ASCII 입력도 클라이언트가 정한 값이므로 로그에 다시 붙이면 안 된다.
+    client = "private-client-trace-01000004321"
+    api_token = request_id.active_trace_id.set(client)
+    server_token = server_trace_id.set(uuid4())
+    try:
+        try:
+            raise ValueError(MARKER)
+        except ValueError as error:
+            where = request_id.log_failure(error)
+        result = output.getvalue()
+        assert "ValueError" in result and str(server_trace_id.get()) in result
+        assert MARKER not in result and client not in result and where not in result
+    finally:
+        server_trace_id.reset(server_token)
+        request_id.active_trace_id.reset(api_token)
+        request_id.log.removeHandler(handler)
+
+
+@pytest.mark.parametrize("name", ["AI_RUN_RETENTION_DAYS", "ACCESS_LOG_RETENTION_DAYS"])
+def test_new_retention_setting_error_does_not_echo_input(monkeypatch, name):
+    from app.core.config import load_settings
+    from app.core.startup_errors import StartupConfigurationError
+
+    monkeypatch.setenv(name, MARKER)
+    with pytest.raises(StartupConfigurationError) as caught:
+        load_settings()
+    assert name in str(caught.value) and MARKER not in str(caught.value)
+
+
+def test_access_record_failure_restores_request_and_log_context(monkeypatch):
+    import asyncio
+    from dataclasses import replace
+    from types import SimpleNamespace
+
+    from app.core import access_log, request_id
+
+    original = (request_id.active_trace_id.get(), server_trace_id.get(), access_log.pending.get())
+    monkeypatch.setattr(request_id, "settings", replace(request_id.settings, data_backend="db"))
+
+    async def respond(request):
+        assert request_id.active_trace_id.get() == request.state.trace_id
+        assert isinstance(server_trace_id.get(), UUID)
+        return SimpleNamespace(status_code=200, headers={})
+
+    async def fail(*args):
+        raise RuntimeError(MARKER)
+
+    monkeypatch.setattr(request_id, "run_in_threadpool", fail)
+    request = SimpleNamespace(headers={"X-Request-ID": MARKER}, state=SimpleNamespace())
+    async def check():
+        with pytest.raises(RuntimeError):
+            await request_id.request_id_middleware(request, respond)
+        assert (request_id.active_trace_id.get(), server_trace_id.get(), access_log.pending.get()) == original
+
+    asyncio.run(check())
+
+
+
+def test_key_configuration_error_keeps_setting_names_without_original_message(monkeypatch):
+    from app.core import field_crypto
+    from app.core.config import load_settings
+    from app.core.startup_errors import StartupConfigurationError
+
+    monkeypatch.setenv("DATA_BACKEND", "db")
+    monkeypatch.setenv("JWT_SECRET", "[TEST]-startup-key-error-32-bytes-min")
+
+    def fail():
+        raise RuntimeError(MARKER)
+
+    monkeypatch.setattr(field_crypto, "keyring", fail)
+    with pytest.raises(StartupConfigurationError) as caught:
+        load_settings()
+    assert "PII_KEYS·PII_ACTIVE_KEY·PII_INDEX_KEY" in str(caught.value) and MARKER not in str(caught.value)

@@ -35,3 +35,28 @@ def test_bus_notification_is_encrypted_and_readable_through_app_api(roles, db_cl
     assert response.status_code == 200, response.text
     item = next(item for item in response.json()["items"] if str(item["id"]) == str(row["id"]))
     assert item["title"] == notification_title("bus_arriving") and item["body"] == body
+
+
+def test_bus_audit_counts_missing_alerts_without_raw_notification_access(roles, monkeypatch):
+    from dataclasses import replace
+    from types import SimpleNamespace
+
+    from app.core import config
+    from app.modules.bus import run_audit
+
+    monkeypatch.setattr(config, "settings", replace(config.settings, data_backend="db"))
+
+    monkeypatch.setenv("DB_APP_URL", roles["app"].url.render_as_string(hide_password=False))
+    with roles["app"].connect() as connection:
+        route = connection.scalar(text("SELECT id FROM bus_routes WHERE org_id=:org LIMIT 1"), {"org": seed.ORG})
+        expected = connection.scalar(text("""SELECT count(*) FROM bus_stop_children a
+            JOIN bus_stops s ON s.id=a.stop_id JOIN child_guardians g ON g.child_id=a.child_id AND g.org_id=:org
+            JOIN users u ON u.id=g.user_id AND u.org_id=g.org_id AND u.role='parent' AND u.is_active
+            WHERE s.route_id=:route AND a.direction='outbound'"""), {"org": seed.ORG, "route": route})
+    assert route is not None and expected > 0
+    calls = []
+    monkeypatch.setattr(run_audit, "logging", SimpleNamespace(getLogger=lambda _: SimpleNamespace(info=lambda *args: calls.append(args))))
+    run = dict(id=uuid4(), org_id=seed.ORG, route_id=route, direction="outbound", status="ended", _errors={})
+    with roles["bus"].begin() as connection:
+        run_audit.finished(connection, run)
+    assert len(calls) == 1 and calls[0][-1] == expected
