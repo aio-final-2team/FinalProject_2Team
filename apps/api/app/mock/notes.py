@@ -235,25 +235,31 @@ def _generate(entry, children, *, regenerated_by=None):
                "memories": load_tones(entry.org_id, entry.author_id),
                "roster_names": [c.display_name for c in children], "children": [],
                "menu": {"document_id": menu.id, "title": menu.title, "text": meal}}
-    from app.modules.daily_notes.review import teacher_supplies_check
+    from app.modules.daily_notes.review import teacher_supplies_check, next_attendance, notice_supplies
     from app.modules.documents import search
 
-    def lookup(query):
+    def lookup(query, day=entry.note_date):
         state = store.state()
         rows = [dict(id=c.id, chunk_id=c.id, document_id=c.document_id, source=doc.doc_type, content=c.content,
                      document_title=doc.title, location=c.location, effective_from=doc.effective_from, vector_score=None)
                 for c in state.chunks.values() if (doc := state.documents[c.document_id])
                 and doc.org_id == entry.org_id and doc.doc_type in ("notice", "schedule")
                 and doc.status == "active" and doc.ingest_status == "succeeded"
-                and doc.visibility in ("parents", "all")
-                and (doc.effective_to is None or entry.note_date <= doc.effective_to)
+                and doc.visibility in ("parents", "all") and (doc.effective_from is None or doc.effective_from <= day)
+                and (doc.effective_to is None or day <= doc.effective_to)
                 and (not (rooms := state.document_classrooms.get(doc.id)) or entry.classroom_id in rooms)
                 ]
-        ranked = search.rank(rows, query, entry.note_date, len(rows))
+        if not query:
+            return rows
+        ranked = search.rank(rows, query, day, len(rows))
         selected = {r["chunk_id"] for r in ranked if r["score"] == ranked[0]["score"]}
         return [row for row in rows if row["id"] in selected]
 
+    prepared = []
     hold = teacher_supplies_check(entry.note_date, entry.supplies, lookup)
+    if not entry.supplies.strip():
+        following = next_attendance(entry.note_date)
+        prepared, hold = notice_supplies(lookup("", following), following)
     for child in children:
         existing = next((n for n in store.state().notes.values() if n.input_id == entry.id and n.child_id == child.id), None)
         if existing is not None and (existing.status in ("ready", "sent") or _edited(existing)):
@@ -261,6 +267,8 @@ def _generate(entry, children, *, regenerated_by=None):
         checks = [{"id": "c1", "item_key": "supplies", "kind": "date_check",
                    "problem": "준비물 날짜를 확인해 주세요", "sentence": entry.supplies}] if hold else []
         content = common_content(payload)
+        if prepared:
+            content["items"][1:1] = prepared
         if hold:
             content["items"] = [line for line in content["items"] if line["key"] != "supplies"]
         memo = memos.get(child.id, "")

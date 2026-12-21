@@ -148,37 +148,43 @@ def supplies_lines(conn, scope, day, supplies, *, lock=False):
         hold = supplies_check(conn, scope, day, supplies)
         return ([] if hold else [dict(
             key="supplies", label="준비물", value=supplies, source=dict(type="teacher_input"))]), hold
+    following = next_attendance(day)
+    return notice_supplies(documents.note_materials(conn, scope.org_id, scope, following, lock=lock), following)
+
+
+def next_attendance(day):
     following = day + timedelta(days=1)
     while not working_day(following):
         following += timedelta(days=1)
+    return following
+
+
+def notice_supplies(materials, following):
     grouped = {}
-    materials = documents.note_materials(conn, scope.org_id, scope, following, lock=lock)
     sources = [dict(row, id=row["chunk_id"]) for row in materials]
     for row in materials:
         if row["source"] == "notice":
             grouped.setdefault(row["document_id"], []).append(row)
     lines = []
     for key, chunks in grouped.items():
-        checked = [(row, [event_check([dict(row, id=row["chunk_id"])], line, following)
-                          for line in row["content"].splitlines() if DATE.search(line) and not line.startswith("#")])
-                   for row in chunks]
-        days = {f["date"] for _, checks in checked for check in checks for f in check["facts"]}
-        if str(following) not in days:
-            continue
-        selected = [row for row, checks in checked if len(days) == 1 or any(
-            f["date"] == str(following) for check in checks for f in check["facts"])]
-        conflicts = [check for row, checks in checked if row in selected for check in checks if check["conflicts"]]
-        for row in selected:
+        selected, active = [], False
+        for row in chunks:
             for line in row["content"].splitlines():
-                if DATE.search(line) and (query := DATE.sub("", line).strip()):
-                    facts = event_check(sources, query, following)
-                    conflicts.extend(facts["conflicts"])
-        if conflicts:
-            return [], Hold(HoldCode.DATE_CONFLICT, "준비물 행사 날짜와 요일을 확인해 주세요.",
-                            tuple(row["chunk_id"] for row in selected))
-        # 여러 행사가 든 문서는 해당 날짜의 절만, 한 행사 문서는 날짜 없는 준비 안내 절도 보존한다.
-        lines.append(dict(key="supplies", label="준비물", value="\n\n".join(r["content"] for r in selected),
-                          source=dict(type="document", document_id=str(key), document_title=chunks[0]["document_title"])))
+                if not line.strip() or line.lstrip().startswith("#") or line.strip() == row["document_title"]:
+                    continue
+                facts = event_check([dict(row, id=row["chunk_id"])], line, following)
+                if facts["facts"] or facts["conflicts"]:
+                    active = any(f["date"] == str(following) for f in facts["facts"])
+                    if active:
+                        checked = event_check(sources, DATE.sub("", line).strip(), following)
+                        if checked["conflicts"]:
+                            return [], Hold(HoldCode.DATE_CONFLICT, "준비물 행사 날짜와 요일을 확인해 주세요.",
+                                            tuple(r["chunk_id"] for r in chunks))
+                if active:
+                    selected.append(line.strip())
+        if selected:
+            lines.append(dict(key="supplies", label="준비물", value="\n".join(selected),
+                              source=dict(type="document", document_id=str(key), document_title=chunks[0]["document_title"])))
     return lines, None
 
 
