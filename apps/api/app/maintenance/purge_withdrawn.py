@@ -10,6 +10,7 @@ from sqlalchemy import text
 
 from app.core.constants import CHILD_RECORD_KEEP_DAYS
 from app.core.db import transaction
+from app.core.log_policy import row_counts
 from app.maintenance import withdraw_child
 from app.modules.photos.class_photos import lock_org
 
@@ -38,6 +39,7 @@ def targets(connection, child_id, lock=False):
     for table, condition in (
         ("daily_notes", "child_id=:child"),
         ("requests", "child_id=:child OR source_note_id=ANY(:daily_notes)"),
+        ("agent_dispatch", "child_id=:child OR followup_request_id=ANY(:requests)"),
         ("cards", "request_id=ANY(:requests)"),
         ("consultation_bookings", "request_id=ANY(:requests)"),
     ):
@@ -64,6 +66,14 @@ def targets(connection, child_id, lock=False):
 # 미리보기와 실행에 같은 조건을 써요. 카드와 함께 지워지는 두 표는 줄 수만 세요.
 CASCADE = ("card_evidence", "consultation_slots")
 ROWS = {
+    "ai_eval_scores": "child_id=:child OR ai_run_id IN (SELECT id FROM ai_runs WHERE org_id=:org AND child_id=:child)",
+    "ai_runs": "child_id=:child",
+    "daily_note_sent_versions": "note_id=ANY(:daily_notes)",
+    "agent_holds": "dispatch_id=ANY(:agent_dispatch)",
+    # 반 단위 배정에서는 퇴소한 아이의 검토만 지워요.
+    "agent_reviews": "child_id=:child OR dispatch_id=ANY(:agent_dispatch)",
+    "event_checks": "dispatch_id=ANY(:agent_dispatch)",
+    "agent_dispatch": "id=ANY(:agent_dispatch)",
     "memories": "source_card_id=ANY(:cards) OR child_id=:child",
     "notifications": "request_id=ANY(:requests) OR card_id=ANY(:cards) OR "
                      "(subject_type='daily_note' AND subject_id=ANY(:daily_notes))",
@@ -106,6 +116,8 @@ def run(connection, child_id):
     connection.execute(text("""UPDATE saved_answers SET source_card_id=NULL
         WHERE org_id=:org AND source_card_id=ANY(:cards)"""), key)
 
+    sources = {t: f"{t} WHERE org_id=:org AND ({where})" for t, where in ROWS.items()}
+    counts = row_counts(connection, sources, key)
     deleted, names = {}, []
     for table, condition in ROWS.items():
         where = f"FROM {table} WHERE org_id=:org AND ({condition})"
@@ -129,7 +141,8 @@ def run(connection, child_id):
             """), key)
     connection.execute(text("""INSERT INTO events(org_id,actor_type,action,detail)
         VALUES (:org,'system','child_records_purged',CAST(:detail AS jsonb))"""),
-        {"org": key["org"], "detail": json.dumps({"child_id": str(child_id), "deleted": deleted})})
+        {"org": key["org"], "detail": json.dumps({"child_id": str(child_id), "deleted": deleted,
+            "due": counts, "remaining": row_counts(connection, sources, key)})})
     return names
 
 

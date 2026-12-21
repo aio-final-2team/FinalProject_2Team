@@ -1,6 +1,8 @@
 """모델 입력 가리기와 답변 초안 검사가 공유하는 민감정보 형식."""
 
+import logging
 import re
+from collections import Counter
 
 SENSITIVE = re.compile(
     r"(?P<phone>(?<!\d)01[016789][- .]?\d{3,4}[- .]?\d{4}(?!\d))"
@@ -9,17 +11,33 @@ SENSITIVE = re.compile(
     r"|(?P<email>[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,})"
 )
 
+# 참조 ID(UUID)는 숫자만 든 토막이 계좌번호 모양이어도 가리지 않는다. 앞뒤가 16진수·하이픈이면 UUID가 아니다.
+UUID = re.compile(r"((?<![0-9A-Fa-f-])[0-9A-Fa-f]{8}(?:-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}(?![0-9A-Fa-f-]))")
+
 LABELS = {"phone": "전화번호", "resident": "주민등록번호", "account": "계좌번호", "email": "이메일"}
 REFERENCE_IDS = {"id", "request_id", "note_id", "record_id", "chunk_id", "document_id", "child_id"}
 
 
 def mask_sensitive(text: str) -> str:
-    return SENSITIVE.sub(lambda match: f"[{LABELS[match.lastgroup]}]", text)
+    pieces = UUID.split(text)
+    counts = Counter()
+
+    def mask(match):
+        counts[match.lastgroup] += 1
+        return f"[{LABELS[match.lastgroup]}]"
+
+    result = "".join(piece if index % 2 else SENSITIVE.sub(mask, piece) for index, piece in enumerate(pieces))
+    if counts or len(pieces) > 1:
+        damage = Counter(pieces[1::2]) - Counter(UUID.findall(result))
+        logging.getLogger(__name__).info("replaced_count=%s reference_damage_count=%d", dict(counts), damage.total())
+    return result
 
 
 def is_reference_key(key) -> bool:
-    """참조 ID 칸(`id`, `*_id`)은 UUID가 계좌번호 모양에 걸리지 않게 그대로 둔다. 목록에 없는 새 ID 칸도 같다."""
-    return isinstance(key, str) and (key in REFERENCE_IDS or key == "id" or key.endswith("_id"))
+    """참조 ID 칸(`id`, `*_id`)과 ID 목록 칸(`ids`, `*_ids`)은 UUID가 계좌번호 모양에 걸리지 않게 그대로 둔다.
+    목록에 없는 새 ID 칸도 같다."""
+    return isinstance(key, str) and (key in REFERENCE_IDS or key in {"id", "ids"}
+                                     or key.endswith("_id") or key.endswith("_ids"))
 
 
 def mask_nested(value):

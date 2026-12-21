@@ -1,12 +1,11 @@
 """[제안] 담당 범위 자료만 검색하고 요청·카드 없이 호출 이력을 남겨요."""
 
-import json
-
 from sqlalchemy import text
 
+from app.core.ai_runs import ai_run
 from app.core.db import transaction
-from app.core.request_id import active_trace_id
 from app.core.staff_ask import respond
+from app.modules.documents.ask_audit import staff_question
 from app.modules.documents.documents import list_documents
 from app.modules.documents.search import search_documents
 
@@ -28,15 +27,8 @@ def ask(user, question, writer=None, checker=None):
 
     result = None
     try:
-        result = respond(question, search, sources, writer, checker)
+        with ai_run("request", "gather", org_id=user.org_id, target_type="staff_ask"):
+            result = respond(question, search, sources, writer, checker)
         return result
     finally:
-        with transaction() as connection:
-            connection.execute(text("""
-                INSERT INTO events(org_id,actor_type,actor_id,agent_name,action,detail)
-                VALUES (:org,'user',:actor,'document',:action,CAST(:detail AS jsonb))
-            """), {"org": user.org_id, "actor": user.id,
-                   "action": "tool_called" if result is not None else "tool_failed",
-                   "detail": json.dumps({"tool": "staff_ask", "evidence_count": len(result["evidence"]) if result else 0,
-                                         "trace_id": active_trace_id.get(),
-                                         **({"code": "UPSTREAM_UNAVAILABLE"} if result is None else {})})})
+        staff_question(user, question, result)

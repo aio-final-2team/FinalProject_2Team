@@ -1,11 +1,41 @@
 """교직원 자료 목록. 기관·현재 담당 반을 먼저 거른 뒤 쪽을 나눠요."""
 
+import hashlib
 from datetime import datetime
 
 from sqlalchemy import text
 
 from app.core.db import transaction
 from app.core.schedule import KST
+
+
+def store_public(connection, org_id, doc_type, title, source_url, fetched_at, location, text_body,
+                 effective_to=None):
+    """공공 자료 한 건을 documents와 조각 1개로 저장하고 chunk_id를 돌려준다. 같은 내용이면 같은 조각이다."""
+    if doc_type not in ("law", "public_data") or not text_body.strip():
+        raise ValueError("공공 자료 종류 또는 원문을 확인해 주세요")
+    digest = hashlib.sha256((title + text_body).encode("utf-8")).hexdigest()
+    params = {"org": org_id, "type": doc_type, "title": title, "url": source_url, "at": fetched_at,
+              "today": datetime.now(KST).date(), "to": effective_to, "sha": digest}
+    connection.execute(text("""
+        INSERT INTO documents (org_id,title,doc_type,visibility,source,source_url,api_called_at,effective_from,
+                               effective_to,status,ingest_status,content_sha256,is_virtual)
+        VALUES (:org,:title,:type,'all','public_api',:url,CAST(:at AS timestamptz),:today,:to,'active','succeeded',
+                :sha,false)
+        ON CONFLICT (org_id, content_sha256) DO NOTHING
+    """), params)
+    document = connection.execute(text("""
+        SELECT id FROM documents WHERE org_id=:org AND content_sha256=:sha AND source='public_api'
+          AND doc_type=:type AND title=:title AND status='active' AND ingest_status='succeeded'
+          AND (effective_to IS NULL OR effective_to>=:today)
+    """), params).scalar_one()
+    connection.execute(text("""
+        INSERT INTO document_chunks (document_id,org_id,chunk_index,location,content)
+        VALUES (:doc,:org,0,:location,:content) ON CONFLICT (document_id, chunk_index) DO NOTHING
+    """), {"doc": document, "org": org_id, "location": location, "content": text_body})
+    return connection.execute(text("""
+        SELECT id FROM document_chunks WHERE document_id=:doc AND chunk_index=0 AND content=:content
+    """), {"doc": document, "content": text_body}).scalar_one()
 
 
 def discard_failed(user, document_id):

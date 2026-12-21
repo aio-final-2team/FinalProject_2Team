@@ -3,6 +3,7 @@ import { Guard } from "@/features/common/Guard";
 import { RoleLayout } from "@/layouts/RoleLayout";
 import { ClassConsentsPage } from "@/features/consent/ClassConsentsPage";
 import { InboxPage } from "@/features/inbox/InboxPage";
+import { ReviewsPage } from "@/features/reviews/ReviewsPage";
 import { AiAnsweredPage } from "@/features/inbox/AiAnsweredPage";
 import { LoginPage } from "@/features/login/LoginPage";
 import { NoteDetail } from "@/features/notes/NoteDetail";
@@ -80,6 +81,7 @@ export const router = createBrowserRouter([
     children: [
       { index: true, element: <Navigate to="home" replace /> },
       { path: "home", element: <TeacherHome /> },
+      { path: "reviews", element: <ReviewsPage role="teacher" /> },
       { path: "records", element: <RecordsPage /> },
       { path: "notifications", element: <TeacherNotifications /> },
       { path: "notes", element: <NotebookPage /> },
@@ -115,6 +117,7 @@ export const router = createBrowserRouter([
     children: [
       { index: true, element: <Navigate to="overview" replace /> },
       { path: "overview", element: <OverviewPage /> },
+      { path: "reviews", element: <ReviewsPage role="director" /> },
       { path: "care", element: <CarePage role="director" /> },
       { path: "notifications", element: <TeacherNotifications role="director" /> },
       { path: "memory", element: <MemoryPage role="director" /> },

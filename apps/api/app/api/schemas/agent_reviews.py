@@ -1,0 +1,53 @@
+"""교직원 검토 전용 계약. 업무별 최종 결정은 기존 화면에서 받는다."""
+
+from typing import Literal
+from uuid import UUID
+
+from pydantic import Field
+
+from agents.graphs.role_policy import ReviewKind
+from agents.graphs.work_types import WorkType
+from app.api.schemas.actions import Reason
+from app.api.schemas.base import BaseModel
+from app.api.schemas.common import Page
+
+ReviewAction = Literal["confirm", "recheck", "create_followup"]
+
+
+class ReviewDecision(BaseModel, extra="forbid"):
+    version: int = Field(strict=True, ge=1)
+    action: ReviewAction
+    reason_code: Reason | Literal["admin_referral"] | None = None
+    reason_text: str | None = Field(default=None, min_length=1, max_length=500)
+
+
+class ReviewResult(BaseModel):
+    id: UUID
+    version: int
+    action: ReviewAction
+    followup_request_id: UUID | None
+
+
+class ReviewTarget(BaseModel):
+    work_type: WorkType
+    source_kind: str
+    source_id: str
+    card_id: UUID | None
+    daily_note_id: UUID | None
+    consultation_note_id: UUID | None
+
+
+class StaffReview(BaseModel):
+    id: UUID
+    version: int
+    kind: ReviewKind
+    reason: str
+    target: ReviewTarget
+    allowed_actions: list[ReviewAction]
+    missing_fields: list[Literal["previous_record", "observation"]] = Field(
+        default_factory=list, exclude_if=lambda value: not value,
+        description="상담 준비의 빈 입력 코드(현재 예약 담임만). 원문은 포함하지 않아요")
+
+
+class ReviewList(Page):
+    items: list[StaffReview]

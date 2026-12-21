@@ -111,12 +111,20 @@ def test_0013_escalated_reply_view_roundtrip_preserves_rows(db_client, seeded_db
         connection.execute(text("UPDATE requests SET risk_level=:risk,risk_category=:category WHERE id=:id"),
                            {"id": rid, "risk": risk, "category": "child_safety" if risk == "urgent" else None})
 
+    with seeded_db.connect() as connection:
+        renamed = connection.scalars(text("""SELECT id FROM events
+            WHERE action IN ('saved_answer_selected', 'notification_deferred')""")).all()
+
     def snapshot():
         with seeded_db.connect() as connection:
-            # 0012보다 뒤에 생긴 칸: source_note_id(0019)는 비어 있고, intent(0022)는 내리면 지워져 비교에서 빼요.
+            # 0019의 빈 FK는 복원하고, 0022의 intent와 0040에서 교체한 빈 위험 칸은 비교에서 빼요.
+            # 0041의 검색 기록과 0046의 알림 보류 사건은 내릴 때 옛 action(checked)으로 바뀌어 남아요.
+            # 0013의 업무 행 보존과 별도로 다루는 사건이라 처음 id로 비교에서 빼요.
             return {table: [{**({"source_note_id": None} if table == "requests" else {}),
-                             **{k: v for k, v in row.items() if k != "intent"}}
-                            for row in connection.execute(text(f"SELECT * FROM {table} ORDER BY id")).mappings()]
+                             **{k: v for k, v in row.items() if k not in ("intent", "risk_confidence", "risk_reason")}}
+                            for row in connection.execute(text(f"SELECT * FROM {table}" +
+                                (f" WHERE id NOT IN ({','.join(map(str, renamed)) or 'NULL'})" if table == "events" else "") +
+                                " ORDER BY id")).mappings()]
                     for table in ("requests", "cards", "approvals", "events", "notifications")}
 
     def buckets():
@@ -125,6 +133,8 @@ def test_0013_escalated_reply_view_roundtrip_preserves_rows(db_client, seeded_db
                                            {"id": rid}).all())
 
     before = snapshot()
+    with seeded_db.connect() as connection:
+        assert not connection.scalar(text("SELECT count(*) FROM requests WHERE risk_reason IS NOT NULL"))
     old_bucket = "uncertain" if risk == "uncertain" else "needs_review"
     expected = {UUID(cid): "in_progress", UUID(report_id): old_bucket}
     assert buckets() == expected
@@ -408,3 +418,75 @@ def test_permission_denied_event_commits_while_decision_holds_request_and_card_l
             release.set()
         response = approved.result(timeout=5)
     assert response.status_code == 200, response.text
+
+
+def test_legacy_graph_failure_replays_delivery_only(db_client, seeded_db, monkeypatch):
+    from dataclasses import replace
+    from app.core import config
+    from app.modules.requests import graph_agent
+
+    rid, cid = create(db_client, "inquiry")
+    monkeypatch.setattr(config, "settings", replace(config.settings, agent_design="a"))
+    with seeded_db.begin() as conn:
+        conn.execute(text("UPDATE cards SET graph_thread_id=:thread WHERE id=:id"),
+                     dict(thread=graph_agent.thread_id(rid), id=cid))
+    attempts = []
+
+    def fail(card_id):
+        attempts.append(str(card_id))
+        raise RuntimeError("[TEST] 전달 실패")
+
+    monkeypatch.setattr(graph_agent, "resume_request", fail)
+    url = f"{BASE}/cards/{cid}/decisions"
+    assert db_client.post(url, headers=auth(seed.TEACHER), json=dict(version=1, decision="approve")).status_code == 200
+    assert attempts == [cid]
+    graph_agent.sweep_approval_resumes()
+    assert attempts.count(cid) == 2
+    with seeded_db.connect() as conn:
+        assert conn.scalar(text("SELECT count(*) FROM approvals WHERE card_id=:id"), dict(id=cid)) == 1
+        assert conn.scalar(text("SELECT count(*) FROM request_messages WHERE request_id=:id AND sender_id=:user"),
+                           dict(id=rid, user=seed.TEACHER)) == 1
+
+
+def test_permission_rechecked_after_request_lock(db_client, seeded_db, monkeypatch):
+    from app.modules.cards import cards
+
+    rid, cid = create(db_client, "inquiry")
+    with seeded_db.begin() as conn:
+        conn.execute(text("UPDATE cards SET assignee_id=:teacher WHERE id=:cid"), dict(cid=cid, teacher=seed.TEACHER_OTHER))
+    original = cards._lock
+
+    def lock(conn, request_id):
+        # 첫 범위 확인과 요청 잠금 사이에 다른 반 선생님의 배정이 해제됐다.
+        with seeded_db.begin() as other:
+            other.execute(text("UPDATE cards SET assignee_id=:teacher WHERE id=:cid"), dict(cid=cid, teacher=seed.TEACHER))
+        return original(conn, request_id)
+
+    monkeypatch.setattr(cards, "_lock", lock)
+    response = db_client.post(f"{BASE}/cards/{cid}/decisions", headers=auth(seed.TEACHER_OTHER),
+                              json=dict(version=1, decision="hold", reason_text="[TEST] 보류",
+                                        hold_until=str(datetime.now(KST).date() + timedelta(days=1))))
+    assert response.status_code == 404, response.text
+    with seeded_db.connect() as conn:
+        assert conn.scalar(text("SELECT status FROM requests WHERE id=:rid"), dict(rid=rid)) == "awaiting_review"
+        assert not conn.scalar(text("SELECT count(*) FROM approvals WHERE card_id=:cid"), dict(cid=cid))
+
+
+def test_reassign_held_consultation_keeps_deadline_and_choices(db_client, seeded_db):
+    from tests.integration.db.test_consultations import prepare_chosen
+
+    rid, cid, slot = prepare_chosen(db_client)
+    until = datetime.now(KST).date() + timedelta(days=2)
+    held = db_client.post(f"{BASE}/cards/{cid}/decisions", headers=auth(seed.TEACHER),
+                          json=dict(version=1, decision="hold", reason_text="[TEST] 확인", hold_until=str(until)))
+    assert held.status_code == 200, held.text
+    result = db_client.post(f"{BASE}/cards/{cid}/reassign", headers=auth(seed.DIRECTOR),
+                            json=dict(assignee_id=str(seed.TEACHER_OTHER), reason="[TEST] 인계"))
+    assert result.status_code == 200, result.text
+    with seeded_db.connect() as conn:
+        assert conn.execute(text("SELECT version,status,hold_until FROM cards WHERE id=:id"),
+                            dict(id=cid)).one() == (3, "on_hold", until)
+        assert conn.scalar(text("SELECT status FROM requests WHERE id=:id"), dict(id=rid)) == "on_hold"
+        assert conn.execute(text("SELECT teacher_id,status FROM consultation_slots WHERE id=:id"),
+                            dict(id=slot["id"])).one() == (seed.TEACHER_OTHER, "chosen_by_parent")
+        assert not conn.scalar(text("SELECT count(*) FROM consultation_bookings WHERE request_id=:id"), dict(id=rid))

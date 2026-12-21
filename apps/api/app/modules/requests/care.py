@@ -1,7 +1,5 @@
 """T46 등록 인계자 조회·재검사와 교직원 실제 확인. 요청 행 잠금으로 직렬화해요."""
 
-import json
-
 from sqlalchemy import text
 
 from app.core import scope
@@ -9,15 +7,21 @@ from app.core.care import care_view, check_decision, check_parent_change, reques
 from app.core.constants import UNREGISTERED_PICKUP_CHECK
 from app.core.db import transaction
 from app.core.errors import ApiError
+from app.core.log_policy import visible_events
+from app.modules.daily_notes import audit
+from app.modules.requests import ports
 from app.modules.requests.events import record, set_status
 
 
-def view(connection, req):
-    rows = connection.execute(text("""
+def history(connection, req):
+    return connection.execute(text(f"""
         SELECT action,to_status,detail,created_at FROM events
-        WHERE request_id=:id AND org_id=:org AND card_id IS NULL ORDER BY id
+        WHERE request_id=:id AND org_id=:org AND card_id IS NULL AND {visible_events()} ORDER BY id
     """), {"id": req["id"], "org": req["org_id"]}).mappings().all()
-    return care_view(rows, req["type"], req["care_detail"])
+
+
+def view(connection, req):
+    return care_view(history(connection, req), req["type"], req["care_detail"])
 
 
 def _guardians(connection, org_id, child_id):
@@ -43,10 +47,11 @@ def validate_guardian(connection, user, child_id, guardian_id):
 
 
 def decision(user, request_id, body):
+    from app.modules.requests import commands
+
     with transaction() as connection:
         scope.request_in_scope(user, request_id, connection=connection)
-        req = dict(connection.execute(text("SELECT * FROM requests WHERE id=:id FOR NO KEY UPDATE"),
-                                      {"id": request_id}).mappings().one())
+        req = ports.get_request(connection, user.org_id, request_id, lock=True)
         current = view(connection, req)
         target = check_decision(req["type"], req["status"], current, body)
         snapshot = {}
@@ -55,13 +60,13 @@ def decision(user, request_id, body):
             if body.pickup_guardian_id is not None:
                 snapshot = validate_guardian(connection, user, req["child_id"], body.pickup_guardian_id)
         if target:
-            connection.execute(text("UPDATE requests SET assignee_id=:user WHERE id=:id"),
-                               {"id": request_id, "user": user.id})
+            commands.assign(connection, user.org_id, request_id, user.id)
             req["assignee_id"] = user.id
             action = {"confirm": "checked", "complete": "completed", "reject": "dismissed"}[body.decision]
             set_status(connection, req, target, action=action,
                        actor_type="user", actor_id=user.id, care_decision=body.decision,
                        version=current["version"], pickup_snapshot=snapshot,
+                       **audit.completion(req, current, body),
                        **({"reason_text": body.reason_text.strip()} if body.decision == "reject" else {}),
                        **({"result_line": result_line(req["type"], body.result_line)}
                           if body.decision == "complete" else {}))
@@ -78,8 +83,7 @@ def decision(user, request_id, body):
 def cancel(user, request_id):
     with transaction() as connection:
         scope.request_in_scope(user, request_id, connection=connection)
-        req = dict(connection.execute(text("SELECT * FROM requests WHERE id=:id FOR NO KEY UPDATE"),
-                                      {"id": request_id}).mappings().one())
+        req = ports.get_request(connection, user.org_id, request_id, lock=True)
         current = view(connection, req)
         check_parent_change(req["type"], req["status"], current)
         set_status(connection, req, "rejected", action="cancelled", actor_type="user", actor_id=user.id,
@@ -90,10 +94,11 @@ def cancel(user, request_id):
 
 
 def update(user, request_id, body):
+    from app.modules.requests import commands
+
     with transaction() as connection:
         scope.request_in_scope(user, request_id, connection=connection)
-        req = dict(connection.execute(text("SELECT * FROM requests WHERE id=:id FOR NO KEY UPDATE"),
-                                      {"id": request_id}).mappings().one())
+        req = ports.get_request(connection, user.org_id, request_id, lock=True)
         current = view(connection, req)
         check_parent_change(req["type"], req["status"], current, body.version)
         detail, fields = updated_detail(req["type"], req["care_detail"], body)
@@ -102,9 +107,7 @@ def update(user, request_id, body):
         identity = {k: v for k, v in detail.items() if k != "pickup_time"}
         changed_pickup = req["type"] == "pickup" and not detail.get("pickup_guardian_id") and any(
             v != req["care_detail"].get(k) for k, v in identity.items())
-        missing = care_view([], req["type"], detail)["missing_fields"]
-        connection.execute(text("UPDATE requests SET care_detail=CAST(:care AS jsonb),missing_fields=CAST(:missing AS jsonb) WHERE id=:id"),
-                           {"id": request_id, "care": json.dumps(detail), "missing": json.dumps(missing)})
+        commands.update_care(connection, user.org_id, request_id, current["version"], {"care_detail": detail})
         set_status(connection, req, "received", action="care_updated", actor_type="user", actor_id=user.id,
                    fields=fields, version=current["version"] + 1)
         if changed_pickup:

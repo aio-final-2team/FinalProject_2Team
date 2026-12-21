@@ -20,9 +20,11 @@ from datetime import date
 from pathlib import Path
 
 from agents.dates import date_facts
-from agents.guardrails.sensitive import mask_nested
+from agents.graphs import note_audit, note_gather
+from agents.guardrails.child_names import NameModel
+from agents.guardrails.sensitive import is_reference_key, mask_nested
 from agents.llm import JsonModel, ModelError, OpenAIModel, feature, keep_trace
-from agents.graphs.note_gather import gather as gather_note
+from agents.memory.usage import note_child
 
 PROMPTS = Path(__file__).resolve().parents[1] / "prompts"
 log = logging.getLogger(__name__)
@@ -105,6 +107,8 @@ JSON 하나로만 답한다. 문제가 없으면 checks는 빈 목록이다.
 - memo_has_other는 아이 메모에 오늘 투약·귀가 처리 외 내용이 있으면 true, 그것뿐이거나 메모가 비면 false다. 애매하면 true다.
 - kind는 화면에 띄울 행동 버튼 종류다. 위 다섯 값 가운데 하나만 쓴다.
 - 돌봄 요청 줄은 검사 입력에서 빠져 있다. 돌봄 외 요청 누락과 투약 줄의 사람 확인은 코드가 따로 남긴다.
+- 기록용 safety_omissions에는 메모에서 초안에 빠진 안전 사실마다 종류 코드(투약 medication, 알레르기 allergy, 사고 accident)만 배열로 낸다.
+  누락이 없으면 [], 판단할 수 없으면 null이다. 이 기록은 checks와 별개다.
 """
 
 
@@ -117,6 +121,50 @@ def concurrency() -> int:
     return max(1, int(os.getenv("NOTE_DRAFT_CONCURRENCY", "5")))
 
 
+def _roster(payload):
+    names = payload.get("roster_names")
+    return names if names is not None else [c["display_name"] for c in payload.get("children", [])]
+
+
+def _mask_roster(payload):
+    # 가림은 원 전체 이름(다른 반 아이도 메모에 나온다), 다른 아이 언급 검사는 반 명부(_roster)를 쓴다.
+    names = payload.get("mask_names")
+    return names if names is not None else _roster(payload)
+
+
+def mask_note_names(value, payload, child):
+    """아이별로 글만 가린 사본을 만든다. 원문은 교사 확인에, 참조 ID는 출처 대조에 필요하다."""
+    others = [name for name in _mask_roster(payload) if name != child["display_name"]]
+    if not others:
+        return value
+    from app.core.memory_rules import mask_child_names
+
+    def mask(item):
+        if isinstance(item, str):
+            return mask_child_names(item, others, protected=(child["display_name"],))
+        if isinstance(item, list):
+            return [mask(entry) for entry in item]
+        if isinstance(item, dict):
+            return {key: data if is_reference_key(key) else mask(data) for key, data in item.items()}
+        return item
+
+    return mask(value)
+
+
+class _ChildModel:
+    def __init__(self, model, payload, child):
+        self.model, self.payload, self.child = model, payload, child
+
+    def ask(self, system, data):
+        model = NameModel(self.model, _mask_roster(self.payload), protected=(self.child["display_name"],))
+        observe = getattr(self.model, "observed", None)  # 기록 모델은 가림 모델 바깥에서 감싼다
+        return (observe(model) if observe else model).json(system, json.dumps(data, ensure_ascii=False))
+
+    def json(self, system, user):
+        # 자료 찾기는 두 번째 호출에 도구 결과까지 넣어 JSON으로 전달한다.
+        return self.ask(system, json.loads(user))
+
+
 @feature("알림장 초안")
 def draft_daily_notes(payload: dict, writer: JsonModel | None = None, checker: JsonModel | None = None,
                       workers: int | None = None, toolbox_for=None, gather_model: JsonModel | None = None) -> list[dict]:
@@ -126,9 +174,7 @@ def draft_daily_notes(payload: dict, writer: JsonModel | None = None, checker: J
     """
     writer = writer or OpenAIModel("DOCUMENT")
     checker = checker or OpenAIModel("CHECKER")
-    names = payload.get("roster_names")
-    if names is None:
-        names = [child["display_name"] for child in payload["children"]]
+    names = _roster(payload)
     common = common_lines(payload)
     def run(child):
         try:
@@ -139,7 +185,7 @@ def draft_daily_notes(payload: dict, writer: JsonModel | None = None, checker: J
                 except Exception as error:  # noqa: BLE001 - 자료 연결 실패 시 고정 입력으로 초안을 쓴다
                     log.warning("알림장 자료 도구함 준비 실패 child_id=%s error_type=%s",
                                 child.get("child_id"), type(error).__name__)
-            return draft_child(payload, child, common, names, writer, checker, toolbox=toolbox,
+            note = draft_child(payload, child, common, names, writer, checker, toolbox=toolbox,
                                gather_model=gather_model)
         except Exception as error:  # noqa: BLE001 - 아이 하나의 예상 밖 오류가 반 전체를 막지 않게 한다
             frames = " > ".join(f"{frame.filename}:{frame.lineno}:{frame.name}"
@@ -153,9 +199,10 @@ def draft_daily_notes(payload: dict, writer: JsonModel | None = None, checker: J
             except Exception:  # noqa: BLE001 - 복구 실패 시에도 아이별 draft_failed는 돌려준다
                 care, checks = [], []
             checks.append(new_check("child", "draft_failed"))
-            return result(child, common, care, checks,
-                          trace, "handoff", "draft_failed")
+            note = result(child, common, care, checks, trace, "handoff", "draft_failed")
+        return note
 
+    run = note_audit.observe(run, payload)
     workers = workers or concurrency()
     if workers == 1:
         return [run(child) for child in payload["children"]]
@@ -164,7 +211,9 @@ def draft_daily_notes(payload: dict, writer: JsonModel | None = None, checker: J
 
 
 def common_lines(payload: dict) -> dict:
-    lines = {"day": {"key": "day", "label": "오늘 하루", "value": payload["activities"], "source": {"type": "teacher_input"}}}
+    lines = {}
+    if (payload["activities"] or "").strip():  # 내부 마감에는 아이 관찰·돌봄만 있을 수 있다.
+        lines["day"] = {"key": "day", "label": "오늘 하루", "value": payload["activities"], "source": {"type": "teacher_input"}}
     if (payload.get("supplies") or "").strip() not in NO_SUPPLIES:
         lines["supplies"] = {"key": "supplies", "label": "준비물", "value": payload["supplies"],
                              "source": {"type": "teacher_input"}}
@@ -191,13 +240,16 @@ def meal_text(text: str, note_date: str) -> str:
     return " / ".join(f"{name}: {value}" if name else value for name, value in zip(names, values) if value)
 
 
+@note_child
 def draft_child(payload, child, common, names, writer, checker, *, toolbox=None, gather_model=None) -> dict:
     memo = (child.get("memo") or "").strip()
     care = care_lines(child.get("requests") or [])
     trace: list[dict] = []  # 단계·결과 요약만 남긴다. 모델의 생각 원문은 남기지 않는다(T25 4칸)
-    gathered = (gather_note(child["display_name"], payload["note_date"], memo, toolbox, gather_model, trace=trace)
-                if toolbox else None)
-    found_data = gathered
+    found_data = None
+    if toolbox:
+        model = gather_model if gather_model is not None else note_gather.OpenAIModel("GATHER")
+        found_data = note_gather.gather(child["display_name"], payload["note_date"], memo, toolbox,
+                                        _ChildModel(model, payload, child), trace=trace)
     if not memo and not masked_requests(child) and not found_data:
         found = code_checks(care, child, names)
         trace.append({"step": "skip", "result": "AI가 쓸 메모·요청 없음"})
@@ -313,6 +365,7 @@ def care_lines(requests) -> list[dict]:
     return lines
 
 
+@note_audit.model("writer")
 def write(model: JsonModel, payload, child, issues, found_data=None) -> list[dict]:
     facts = date_facts(payload["note_date"], child.get("memo") or "", [],
                        masked(payload["activities"]), masked(payload.get("supplies") or ""))
@@ -328,11 +381,10 @@ def write(model: JsonModel, payload, child, issues, found_data=None) -> list[dic
     }
     if found_data is not None:
         user_data["found"] = found_data
-    user = json.dumps(user_data, ensure_ascii=False)
     system = section("common.md", "# 공통 규칙") + section("documents.md", "## 알림장 초안 쓰기") + WRITE_FORMAT
     if found_data is not None:
         system += GATHER_WRITE_FORMAT
-    answer = model.json(system, user)
+    answer = _ChildModel(model, payload, child).ask(system, user_data)
     if not isinstance(answer, dict):
         raise ModelError("초안 답이 객체가 아니에요", format=True)
     child_text = answer.get("child")
@@ -460,6 +512,7 @@ def memo_left_out(memo: str, own: list[dict], found: list[dict]) -> bool:
     return True
 
 
+@note_audit.model("checker")
 def review(model: JsonModel, payload, child, own, found_data=None) -> tuple[list[dict], bool]:
     note_date = payload["note_date"]
     weekday = "월화수목금토일"[date.fromisoformat(note_date).weekday()]
@@ -478,11 +531,10 @@ def review(model: JsonModel, payload, child, own, found_data=None) -> tuple[list
     }
     if found_data is not None:
         user_data["found"] = found_data
-    user = json.dumps(user_data, ensure_ascii=False)
     system = section("common.md", "# 공통 규칙") + section("checker.md", "## 알림장: 메모와 대조한다") + CHECK_FORMAT
     if found_data is not None:
         system += GATHER_CHECK_FORMAT
-    answer = model.json(system, user)
+    answer = _ChildModel(model, payload, child).ask(system, user_data)
     if not isinstance(answer, dict):
         raise ModelError("검사 답이 객체가 아니에요", format=True)
     checks = answer.get("checks")
@@ -504,6 +556,7 @@ def review(model: JsonModel, payload, child, own, found_data=None) -> tuple[list
             kind = GENERAL_KIND  # 모르는 행동 종류여도 AI가 짚은 문제는 살리고 일반 확인 버튼으로 띄운다
         found.append(new_check(check.get("item_key") or "child", kind, problem=problem,
                                sentence=clean(check.get("sentence")), action=clean(check.get("action"))))
+    note_audit.checked(payload, found, answer)
     memo_has_other = answer.get("memo_has_other")
     return found, memo_has_other if isinstance(memo_has_other, bool) else True
 
@@ -536,7 +589,7 @@ def unique(found: list[dict]) -> list[dict]:
 
 def result(child, common, own, found, trace=None, end="done", handoff_reason=None) -> dict:
     """handoff일 때만 인계 이유를 돌려준다. 현재 백엔드는 trace·end·handoff_reason을 저장하지 않는다."""
-    items = [common["day"], *own, *(common[k] for k in ("supplies", "meal") if k in common)]
+    items = ([common["day"]] if "day" in common else []) + own + [common[k] for k in ("supplies", "meal") if k in common]
     checks = [{"id": f"c{n}", **f} for n, f in enumerate(found, start=1)]
     output = {"child_id": child["child_id"], "content": {"items": items}, "open_checks": checks,
               "end": end, "trace": (trace or []) + [{"step": "end", "result": end}]}

@@ -1,3 +1,4 @@
+import { MEMORY_TITLE } from "@/domain/agentNames";
 import { useNavigate } from "react-router";
 import { useSession } from "@/app/session";
 import { SubButton } from "@/components/Dock";
@@ -12,7 +13,7 @@ export function MeSheet({ open, onClose }: { open: boolean; onClose: () => void 
   return (
     <Sheet open={open} onClose={onClose} title="내 정보">
       <p className="text-callout"><b>{user?.display_name}</b> · {role === "teacher" && user?.classrooms?.[0]?.name ? `${user.classrooms[0].name} 담임` : role ? ROLE_LABEL[role] : ""}</p>
-      {role && <SubButton tone="tint" className="h-[52px] w-full" onClick={() => { onClose(); nav(`/${role}/memory`); }}>내 AI 기억</SubButton>}
+      {role && <SubButton tone="tint" className="h-[52px] w-full" onClick={() => { onClose(); nav(`/${role}/memory`); }}>{MEMORY_TITLE}</SubButton>}
       {(role === "teacher" || role === "director") && (
         <>
           <SubButton tone="tint" className="h-[52px] w-full" onClick={() => { onClose(); nav(`/${role}/join-requests`); }}>보호자 연결 요청</SubButton>

@@ -42,9 +42,26 @@ class Settings:
     kakao_rest_api_key: str = field(default="", repr=False)
     kakao_client_secret: str = field(default="", repr=False)
     kakao_redirect_uris: tuple[str, ...] = ()
+    agent_design: str = "legacy"
+    log_detail: str = "basic"
+    ai_run_retention_days: int = 30
+    access_log_retention_days: int = 730
+
+
+def _retention_days(name, default):
+    days = int(os.getenv(name, default))
+    if days <= 0:
+        raise ValueError(f"{name}: 0보다 큰 정수 필요")
+    return days
 
 
 def load_settings() -> Settings:
+    log_detail = os.getenv("LOG_DETAIL", Settings.log_detail)
+    if log_detail not in ("basic", "debug"):
+        raise ValueError("LOG_DETAIL: basic 또는 debug 필요")
+    agent_design = os.getenv("AGENT_DESIGN", "legacy")
+    if agent_design not in ("a", "legacy"):
+        raise ValueError("AGENT_DESIGN: a 또는 legacy 필요")
     optional_features = os.getenv("OPTIONAL_FEATURES", "true")
     if optional_features not in ("true", "false"):
         raise ValueError("OPTIONAL_FEATURES: true 또는 false 필요")
@@ -117,6 +134,10 @@ def load_settings() -> Settings:
         work_hours=work_hours, immediate_risk_categories=categories,
         media_dir=os.getenv("MEDIA_DIR", "var/media"),
         data_backend=backend,
+        agent_design=agent_design,
+        log_detail=log_detail,
+        ai_run_retention_days=_retention_days("AI_RUN_RETENTION_DAYS", Settings.ai_run_retention_days),
+        access_log_retention_days=_retention_days("ACCESS_LOG_RETENTION_DAYS", Settings.access_log_retention_days),
         video_provider=video_provider,
         jitsi_url=jitsi_url, jitsi_app_id=jitsi_app_id, jitsi_app_secret=jitsi_app_secret,
         consultation_analyzer=consultation_analyzer,

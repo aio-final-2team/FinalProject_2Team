@@ -1,0 +1,203 @@
+"""예약·녹취 또는 담임 지시마다 한 번만 등록한다. 상세 메모는 담임이 열 때 조립한다."""
+
+import json
+from dataclasses import replace
+from datetime import timedelta
+from uuid import UUID
+
+from sqlalchemy import text
+from sqlalchemy.engine import Connection
+
+from agents import consultations
+from agents.guardrails.sensitive import mask_sensitive
+from app.api.schemas.consultation_notes import ConsultationContent
+from app.core import access_log, config, consultation_notes, users
+from app.core.db import transaction
+from app.core.schedule import KST
+from app.modules.consultations import commands, notes, ports
+from app.modules.consultations.notes import save_summary as save_summary
+from app.modules.daily_notes import ports as records
+from app.modules.orchestration import store
+from app.modules.orchestration.interfaces import CardDraft, Incident, RoleResult, WorkItem
+from app.modules.orchestration.scope import build_scope
+from app.modules.requests.ports import get_request
+from app.modules.requests import ports as requests
+
+
+def _scope(conn, org, booking_id, *, booking_only=False):
+    booking = conn.execute(text("""
+        SELECT request_id,teacher_id FROM consultation_bookings
+        WHERE org_id=:org AND id=:id AND status='confirmed'
+    """), dict(org=org, id=booking_id)).one_or_none()
+    if not booking and not booking_only:
+        # 담임 지시는 예약 대신 감독이 기록한 원래 배정으로 다시 검사한다.
+        from app.modules.orchestration.staff_instructions import preparation_scope
+        return preparation_scope(conn, org, booking_id)
+    teacher = users.get_user(booking.teacher_id) if booking else None
+    if not teacher or teacher.role != "teacher":
+        raise PermissionError("담임의 확정 예약이 필요해요")
+    req = get_request(conn, org, booking.request_id)
+    if req["type"] != "consultation" or not req["child_id"]:
+        raise PermissionError("상담 대상이 없어요")
+    return build_scope(conn, org, teacher, classroom_id=req["classroom_id"], child_id=req["child_id"])
+
+
+def _same_target(conn, org, booking_id, scope):
+    # 현재 담당 권한은 다시 검사하고, 사건의 기준일만 유지한다.
+    return replace(_scope(conn, org, booking_id, booking_only=True), today=scope.today) == scope
+
+
+def enqueue(conn, org_id, booking_id, *, note_id=None):
+    scope = _scope(conn, org_id, booking_id, booking_only=True)
+    kind = "consult_summary" if note_id else "consult_prep"
+    key = note_id or booking_id
+    incident = Incident(org_id, key, kind, key, 1, None, scope, str(key))
+    return store.enqueue(conn, org_id, incident)
+
+
+def book_slot(conn: Connection, org_id: UUID, request_id: UUID, slot_id: int, confirmed_by: UUID) -> UUID:
+    """A의 사람 예약 버튼에서 같은 트랜잭션에 준비를 등록한다."""
+    booking = commands.book_slot(conn, org_id, request_id, slot_id, confirmed_by)
+    # 원장 인계로 받은 예약 권한은 원래 반의 비공개 기록 열람권을 포함하지 않는다.
+    if get_request(conn, org_id, request_id)["classroom_id"] in users.classroom_ids_of(confirmed_by):
+        enqueue(conn, org_id, booking)
+    return booking
+
+
+def _check(incident, item, kind):
+    scope = incident.scope
+    if (item.work_type != kind or incident.source_kind != kind or incident.input_version != 1
+            or scope.guardian_id or not scope.teacher_id or scope.teacher_id != scope.actor_id):
+        raise PermissionError("담임 전용 상담 업무예요")
+
+
+@access_log.audit_memo
+def private_memo(conn, org_id, user, booking_id):
+    scope = _scope(conn, org_id, booking_id)
+    if not user or user.id != scope.teacher_id or user.org_id != org_id or user.role != "teacher" or not user.is_active:
+        raise PermissionError("예약 담임만 열 수 있어요")
+    return _memo(conn, org_id, scope, booking_id)
+
+
+def _memo(conn, org_id, scope, booking_id):
+    history = ports.consult_history(conn, org_id, scope)
+    if not any(b["id"] == booking_id for b in history):
+        current = conn.execute(text("""
+            SELECT id,request_id,lower(period) AS start,upper(period) AS end,status,expected_end_at
+            FROM consultation_bookings WHERE org_id=:org AND id=:id AND teacher_id=:teacher AND status='confirmed'
+        """), dict(org=org_id, id=booking_id, teacher=scope.teacher_id)).mappings().one_or_none()
+        # 담임 지시는 예약 없이 등록되므로 예약 기록이 있을 때만 맨 앞에 둔다.
+        if current:
+            history.insert(0, dict(current))
+    evidence = []
+    for booking in history:
+        key = booking["id"]
+        evidence.append(dict(source="consultation_booking", booking_id=str(key),
+                             title="상담 예약", status=booking["status"],
+                             content=f"{booking['start'].astimezone(KST).isoformat()} ~ "
+                                     f"{booking['end'].astimezone(KST).isoformat()} · {booking['status']}"
+                                     + (f" · 변경 종료 {booking['expected_end_at'].astimezone(KST).isoformat()}"
+                                        if booking["expected_end_at"] else "")))
+        if key != booking_id:
+            for summary in notes.confirmed_summaries(conn, org_id, scope.teacher_id, [key]):
+                if summary:
+                    evidence.append(dict(source="consultation_summary", booking_id=str(key),
+                                         title="이전 확정 상담", content=summary))
+        for message in requests.consult_messages(conn, org_id, booking["request_id"]):
+            if 0 <= (scope.today - message["created_at"].astimezone(KST).date()).days <= records.DAYS_BEFORE:
+                evidence.append(dict(source="consultation_message", request_id=str(booking["request_id"]),
+                                     message_id=str(message["id"]), title="상담 일정 대화",
+                                     content=f"{message['created_at'].astimezone(KST).isoformat()} · {message['body']}"))
+    observations = records.record_history(conn, org_id, scope)
+    evidence.extend(observations)
+    for offset in range(records.DAYS_BEFORE + 1):
+        evidence.extend(records.care(conn, org_id, scope, scope.today - timedelta(days=offset)))
+    evidence = records._masked(conn, dict(org=org_id, child=scope.child_id), evidence)
+    summaries = [e["content"] for e in evidence if e["source"] == "consultation_summary"]
+    return dict(summaries=summaries, observations=[r["content"] for r in observations], evidence=evidence,
+                since=str(scope.today - timedelta(days=records.DAYS_BEFORE)), until=str(scope.today))
+
+
+def memo_reason(memo):
+    """조회한 담임에게만 표시하며 공용 검토표에는 저장하지 않는다."""
+    lines = [f"상담 준비 · 관찰·돌봄 조회 {memo['since']} ~ {memo['until']}"]
+    for evidence in memo["evidence"]:
+        key = next(evidence[k] for k in ("message_id", "record_id", "booking_id", "request_id") if k in evidence)
+        lines.append(f"{evidence['title']} [{evidence['source']}:{key}] {evidence['content']}")
+    return "\n".join(lines)
+
+
+def consult_prep(incident: Incident, item: WorkItem) -> RoleResult:
+    _check(incident, item, "consult_prep")
+    with transaction() as conn:
+        scope = incident.scope
+        current = _scope(conn, incident.org_id, incident.source_id)
+        if replace(current, today=scope.today) != scope:
+            raise PermissionError("상담 준비 대상이 달라요")
+        return preparation_review(conn, incident, item)
+
+
+def preparation_review(conn, incident, item):
+    scope = incident.scope
+    memo = _memo(conn, incident.org_id, scope, incident.source_id)
+    today = sum(e["source"] == "daily_record" and e["record_date"] == str(scope.today) for e in memo["evidence"])
+    summary = f"상담 준비 · 이전 확정 기록 {len(memo['summaries'])}건 · 오늘 관찰 {today}건"
+    return RoleResult(item, (CardDraft("director_report", "consult_prep", {"summary": summary}, scope.child_id),))
+
+
+def text_draft(transcript, day, *, mock=False):
+    transcript = mask_sensitive(transcript)
+    content = consultations.summarize(transcript, stub=mock or config.settings.consultation_analyzer == "stub", day=day)
+    return dict(transcript=transcript, content=ConsultationContent.model_validate(content).model_dump(mode="json"))
+
+
+def save_text(conn, event, dispatch_id, draft):
+    conn.execute(text("""
+        INSERT INTO consultation_notes (id,org_id,dispatch_id,created_by,status,content,ai_original)
+        VALUES (:id,:org,:dispatch,:teacher,'draft',CAST(:content AS jsonb),CAST(:draft AS jsonb))
+    """), dict(id=event.source_id, org=event.org_id, dispatch=dispatch_id, teacher=event.scope.teacher_id,
+               content=json.dumps(draft["content"]), draft=json.dumps(draft)))
+
+
+def text_summary(conn, org, scope, key):
+    note = conn.execute(text("""
+        SELECT status,content FROM consultation_notes WHERE org_id=:org AND id=:id AND created_by=:teacher
+          AND booking_id IS NULL AND status='draft' AND created_at>=clock_timestamp()-:keep
+    """), dict(org=org, id=key, teacher=scope.teacher_id, keep=notes.KEEP)).mappings().one_or_none()
+    if not note:
+        raise PermissionError("상담 초안이 없어요")
+    return dict(note)
+
+
+def summary_review(incident, item):
+    return RoleResult(item, (CardDraft("consult_summary", "consult_summary", {}, incident.scope.child_id,
+                                       consultation_note_id=incident.source_id),))
+
+
+def summarize_consultation(incident: Incident, item: WorkItem) -> RoleResult:
+    _check(incident, item, "consult_summary")
+    org, key, scope = incident.org_id, incident.source_id, incident.scope
+    with transaction() as conn:
+        note = notes.recording(conn, org, key, scope.teacher_id)
+        booking = note["booking_id"]
+        if booking is None:
+            from app.modules.orchestration.staff_instructions import preparation_scope
+            current = preparation_scope(conn, org, key, "consult_summary")
+            if replace(current, today=scope.today) != scope:
+                raise PermissionError("상담 대상이 달라요")
+            return summary_review(incident, item)
+        if not _same_target(conn, org, booking, scope):
+            raise PermissionError("녹취 대상이 달라요")
+    if note["status"] == "pending":
+        try:
+            note.update(org_id=org, child_id=scope.child_id, trace_id=incident.trace_id)
+            draft = consultation_notes.analyze(note, check_injection=True)
+            with transaction() as conn:
+                if not _same_target(conn, org, booking, scope):
+                    raise PermissionError("담임이 바뀌었어요")
+                save_summary(conn, org, booking, dict(draft, id=key, created_by=scope.teacher_id))
+        except Exception as exc:
+            notes.finish(key, status="failed", ai_original=None, content=None,
+                         failure_reason=f"음성 분석 실패: {type(exc).__name__}. 음성을 다시 올려 주세요.")
+            raise
+    return summary_review(incident, item)

@@ -7,11 +7,12 @@
 from __future__ import annotations
 
 import threading
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date, datetime, time, timedelta
 from typing import Any
 from uuid import UUID, uuid4
 
+from app.core import config
 from app.core.errors import ApiError
 from app.core.consents import require_complete
 from app.core.constants import CARE_REQUEST_TYPES, OUT_OF_SCOPE_MESSAGES
@@ -105,6 +106,7 @@ class Request:
     updated_at: datetime = field(default_factory=lambda: now())
     closed_at: datetime | None = None
     intent: str | None = None  # 감독 AI의 알림/부탁 분류(0022). 투약·귀가는 접수 때 'ask'
+    started_design: str = field(default_factory=lambda: config.settings.agent_design)
 
 
 @dataclass
@@ -201,6 +203,7 @@ class _State:
         self.rooms = {r["id"]: Room(org_id=org, **r) for r in seed.ROOMS}
         self.requests: dict[UUID, Request] = {}
         self.messages: list[Message] = []
+        self.agent_reviews = {}
         self.cards: dict[UUID, Card] = {}
         self.slots: dict[int, Slot] = {}
         self.events: list[Event] = []
@@ -343,6 +346,20 @@ def add_event(req: Request | None, action: str, *, card: Card | None = None, act
     if ev.detail.get("trace_id") is None:
         ev.detail["trace_id"] = active_trace_id.get()
     _state.events.append(ev)
+    if (action == "message_added" and req and req.started_design == "a"
+            and req.type == "consultation" and req.status == "escalated"):
+        from app.mock.agent_reviews import consultation_correction
+
+        # message()의 잠금 안에서 이전 검토가 만료되는 동시에 새 입력 판을 처리한다.
+        if correction := consultation_correction(req, ev):
+            ev.from_status, ev.to_status = req.status, "received"
+            req.status = ev.to_status
+            proposal = _run_mock_ai(req, ev.detail["trace_id"], correction=correction)
+            if proposal and proposal.assignee_id:
+                from app.mock.notifications import create
+
+                create(replace(ev, card_id=proposal.id), proposal.assignee_id, "parent_message")
+            return ev
     from app.mock.notifications import notify_event
     notify_event(ev, req, card)
     return ev
@@ -399,8 +416,7 @@ def create_request(user, *, client_request_id: str, type: str, body: str, child_
                   **({"fields": list(detail)} if type in CARE_REQUEST_TYPES else {}))
         from app.mock.notes import request_received
         request_received(req, event)
-        if type not in CARE_REQUEST_TYPES:
-            _run_mock_ai(req, trace_id)
+        _run_mock_ai(req, trace_id)
         return req, True
 
 
@@ -415,28 +431,96 @@ def _mock_proposal(req: Request) -> dict:
     return _DEMO_JUDGMENTS.get(req.id, {})
 
 
-def _classify(req: Request) -> dict:
-    from app.modules.requests.supervisor import validate_proposal
-    fields = validate_proposal(req.type, req.body, _mock_proposal(req))
+def _classify(req: Request, correction: list[Message] | None = None) -> dict:
+    from app.modules.requests.supervisor import Dialogue, validate_proposal
+
+    source = replace(req, body=Dialogue([vars(m) for m in correction])) if correction else req
+    proposal = _mock_proposal(source)
+    if correction:
+        # 지난 지목은 새 글로 대체하되 이전 대화의 긴급 신호까지 지우지는 않는다.
+        latest = validate_proposal(req.type, correction[-1].body, proposal)
+        proposal = {**proposal, "out_of_scope_kind": latest["out_of_scope_kind"]}
+    if req.started_design == "a" and isinstance(proposal, dict) and proposal.get("items"):
+        from agents.compare.holds import classification
+        from agents.graphs.role_policy import WRITE_KINDS
+        from app.mock import agent_reviews
+        from app.modules.requests.requests import mixed_items
+
+        fields, items = mixed_items(req.type, source.body, proposal)
+        fields["mixed_urgent"] = fields["urgency"] == "urgent"
+        for job, span, flags in items:
+            if job == req.type and job not in CARE_REQUEST_TYPES:
+                fields["out_of_scope_kind"] = flags["out_of_scope_kind"]
+                continue
+            stop = classification(flags)
+            if not stop and flags["intent"] == "notice":
+                continue
+            report = stop and stop.escalate
+            owner = director_of(req.org_id) if report else homeroom_teacher(req.classroom_id)
+            kind = "director_report" if report else WRITE_KINDS[job][0]
+            key = agent_reviews.add(req.org_id, req.classroom_id, owner, kind, "human" if report else job,
+                                    job, "request", req.id, {"summary": stop.reason if stop else "추가 업무를 확인해 주세요."},
+                                    {stop.code: {"reason": stop.reason}} if stop and stop.hold else None)
+            _state.agent_reviews[key]["evidence_span"] = span
+    else:
+        fields = validate_proposal(req.type, source.body, proposal)
     for key in ("topic_key", "urgency", "risk_level", "risk_category", "intent"):
         setattr(req, key, fields.get(key))
     return fields
 
 
-def _run_mock_ai(req: Request, trace_id: str | None) -> None:
-    if req.type in CARE_REQUEST_TYPES:
+def _run_mock_ai(req: Request, trace_id: str | None, *, correction: list[Message] | None = None) -> Card | None:
+    if req.type in CARE_REQUEST_TYPES and req.started_design != "a":
         return
     from app.core.request_rules import direct_notice_kind
     from app.modules.requests.complaints import REPEAT_REPORT_AT
-    fields = _classify(req)
+    fields = _classify(req, correction)
+    if fields.get("mixed_urgent"):
+        from app.mock import agent_reviews
+        agent_reviews.add(req.org_id, req.classroom_id, director_of(req.org_id), "director_report", "human",
+                          req.type, "request", req.id, {"summary": "긴급"})
+        set_request_status(req, "escalated", action="assigned", actor_type="agent", agent_name="supervisor")
+        return
+    if req.type in CARE_REQUEST_TYPES:
+        return
     set_request_status(req, "classified", action="classified", actor_type="agent", agent_name="supervisor",
                        trace_id=trace_id)
     teacher = homeroom_teacher(req.classroom_id)
     req.assignee_id = teacher
+    if correction:
+        from agents.compare import holds
+        from app.mock.agent_reviews import report_human
+
+        stop = holds.classification(fields)
+        if stop and stop.code == "H6":
+            report_human(req, stop)
+            set_request_status(req, "escalated", action="assigned", actor_type="agent",
+                               agent_name="supervisor", trace_id=trace_id)
+            return
     set_request_status(req, "assigned", action="assigned", actor_type="agent", agent_name="supervisor",
                        trace_id=trace_id)
-    notice = direct_notice_kind(req.type, req.body, fields)
-    if notice:
+    if req.started_design == "a":
+        from agents.compare.holds import classification
+        stop = classification(fields)
+        notice = fields["out_of_scope_kind"] if stop and stop.code == "H7" else None
+        if notice:
+            from agents.guardrails.refusal import compose
+            from app.mock.agent_reviews import report_scope
+            report_scope(req, notice)
+            # 검토가 보호자 글의 판을 가리키도록 보고를 먼저 등록한다. mock은 외부 모델을 쓰지 않는다.
+            _state.messages.append(Message(id=_state.next_int(), request_id=req.id, sender_type="agent",
+                                           sender_id=None, body=compose(notice, enabled=False)))
+            if notice == "other_teacher" and req.type == "consultation":
+                _consultation_card(req, teacher)
+            if req.type != "inquiry":
+                set_request_status(req, "escalated", action="assigned", actor_type="agent",
+                                   agent_name="supervisor", trace_id=trace_id)
+                return
+        if req.type == "inquiry" and (notice or (req.intent == "notice" and req.risk_level == "normal")):
+            set_request_status(req, "awaiting_review", action="checked", actor_type="agent",
+                               agent_name="supervisor", trace_id=trace_id)
+            return
+    elif notice := direct_notice_kind(req.type, req.body, fields):
         _state.messages.append(Message(id=_state.next_int(), request_id=req.id, sender_type="agent",
                                        sender_id=None, body=OUT_OF_SCOPE_MESSAGES[notice]))
         if req.type == "inquiry":
@@ -447,8 +531,9 @@ def _run_mock_ai(req: Request, trace_id: str | None) -> None:
     high_risk = req.risk_level in ("urgent", "uncertain")
     reason = {"risk_reason": fields["risk_reason"]} if fields.get("risk_reason") else {}
     if req.type == "consultation":
-        card = _new_card(req, "consult_slots", teacher, draft=reason)
-        _propose_slots(card, teacher)
+        card = _consultation_card(req, teacher, reason)
+        if teacher or not correction:
+            _propose_slots(card, teacher, preferred_times=correction[-1].body if correction else None)
         set_request_status(req, "needs_info", action="info_requested", card=card, actor_type="agent",
                            agent_name="code", trace_id=trace_id)
         director = director_of(req.org_id)
@@ -456,7 +541,7 @@ def _run_mock_ai(req: Request, trace_id: str | None) -> None:
             # DB 백엔드와 같이 상담 흐름은 두고 원장 보고 카드와 알림만 더해요.
             report = _new_card(req, "director_report", director, draft={"summary": summary, **reason})
             add_event(req, "escalated", card=report, actor_type="agent", agent_name="supervisor", trace_id=trace_id, reason="risk")
-        return
+        return card if correction else None
     # 판단 필요도 초안을 써 두고(승인은 재분류 전까지 막혀요), 긴급만 초안 없이 넘겨요. DB 백엔드와 같아요.
     urgent = req.risk_level == "urgent"
     card = _new_card(req, "reply_draft", teacher, draft={
@@ -475,6 +560,20 @@ def _run_mock_ai(req: Request, trace_id: str | None) -> None:
         return
     set_request_status(req, "awaiting_review", action="checked", card=card, actor_type="agent",
                        agent_name="checker", trace_id=trace_id)
+
+
+def _consultation_card(req, teacher, draft=None):
+    if req.started_design == "a" and not slots_of_request(req.id):
+        card = next((c for c in cards_of(req.id) if c.kind == "consult_slots"
+                     and c.status in ("pending", "unassigned") and not c.draft), None)
+        if card:
+            unassigned = card.assignee_id is not None and teacher is None
+            card.assignee_id, card.status, card.draft = teacher, "pending" if teacher else "unassigned", draft or {}
+            card.version += 1
+            if unassigned:
+                add_event(req, "created", card=card, actor_type="agent", agent_name="supervisor")
+            return card
+    return _new_card(req, "consult_slots", teacher, draft=draft)
 
 
 def _new_card(req: Request, kind: str, assignee: UUID | None, draft: dict | None = None) -> Card:
