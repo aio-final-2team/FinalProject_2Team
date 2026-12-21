@@ -5,6 +5,7 @@ from dataclasses import replace
 
 import pytest
 from sqlalchemy import text
+from app.core.pii_fields import pii_json, event_query
 from app.core.pii_fields import pii_text
 
 from app.core import ai_runs, config, jobs, users
@@ -60,7 +61,7 @@ def test_removal_records_kind_age_and_reason(seeded_db, operation, reason):
         assert memories.expire_care_candidates() == 1
         assert memories.expire_care_candidates() == 0
     with seeded_db.connect() as c:
-        events = c.execute(text("SELECT action,detail,actor_id FROM events WHERE action='memory_deleted'")).all()
+        events = c.execute(event_query("SELECT action,jsonb_build_object('detail',detail,'secure_detail',secure_detail) AS detail,actor_id FROM events WHERE action='memory_deleted'")).all()
         assert len(events) == 1
         action, detail, actor = events[0]
         assert detail['kind'] == 'care_note' and detail['reason_code'] == reason and detail['age_days'] >= 15
@@ -84,16 +85,16 @@ def test_api_only_maintenance_expires_care(seeded_db, monkeypatch):
     jobs.run_api_maintenance()
     with seeded_db.connect() as c:
         assert c.scalar(text("SELECT count(*) FROM memories WHERE confirm_status='pending'")) == 0
-        assert PRIVATE not in str(c.scalars(text("SELECT detail FROM events")).all())
+        assert PRIVATE not in str(c.scalars(event_query("SELECT jsonb_build_object('detail',detail,'secure_detail',secure_detail) AS detail FROM events")).all())
 
 
 def test_failure_has_specific_code(seeded_db):
     with seeded_db.begin() as c:
         rid = start(c)
-        req = dict(c.execute(text('SELECT * FROM requests WHERE id=:id'), dict(id=rid)).mappings().one())
+        req = dict(c.execute(pii_json('SELECT * FROM requests WHERE id=:id', reads=('requests.title', 'requests.body', 'requests.care_detail')), dict(id=rid)).mappings().one())
     memories.memory_failed(None, 'extract_parent', req)
     with seeded_db.connect() as c:
-        detail = c.scalar(text("SELECT detail FROM events WHERE action='tool_failed'"))
+        detail = c.scalar(event_query("SELECT jsonb_build_object('detail',detail,'secure_detail',secure_detail) AS detail FROM events WHERE action='tool_failed'"))
     assert detail['code'] == 'SAVE_FAILED' and detail['failure_kind'] == 'MEMORY_EXTRACTION_FAILED'
     assert PRIVATE not in json.dumps(detail)
 
@@ -127,10 +128,10 @@ def test_actual_note_draft_transfers_used_ids_to_writer_thread(db_client, seeded
 def test_failure_kind_never_keeps_error_text(seeded_db, error, code):
     with seeded_db.begin() as c:
         rid = start(c)
-        req = dict(c.execute(text('SELECT * FROM requests WHERE id=:id'), dict(id=rid)).mappings().one())
+        req = dict(c.execute(pii_json('SELECT * FROM requests WHERE id=:id', reads=('requests.title', 'requests.body', 'requests.care_detail')), dict(id=rid)).mappings().one())
     memories.memory_failed(None, 'save_answer', req, error)
     with seeded_db.connect() as c:
-        detail = c.scalar(text("SELECT detail FROM events WHERE action='tool_failed'"))
+        detail = c.scalar(event_query("SELECT jsonb_build_object('detail',detail,'secure_detail',secure_detail) AS detail FROM events WHERE action='tool_failed'"))
     assert detail['code']=='SAVE_FAILED' and detail['failure_kind']==code and PRIVATE not in str(detail)
 
 
@@ -139,7 +140,7 @@ def test_tone_limit_also_records_deletion_without_erasing_original(seeded_db):
     with seeded_db.begin() as c:
         ids = [memory(c, 'tone') for _ in range(TONE_LIMIT+1)]
         memories.save_tones(c, users.get_user(seed.TEACHER), dict(id=None,version=1), [], [])
-        detail = c.scalar(text("SELECT detail FROM events WHERE action='memory_deleted'"))
+        detail = c.scalar(event_query("SELECT jsonb_build_object('detail',detail,'secure_detail',secure_detail) AS detail FROM events WHERE action='memory_deleted'"))
         assert detail['kind']=='tone' and detail['reason_code']=='tone_limit'
         assert c.scalar(pii_text('SELECT content FROM memories WHERE id=:id', reads=("memories.content",)), dict(id=ids[0])) == PRIVATE
         assert PRIVATE not in str(detail)

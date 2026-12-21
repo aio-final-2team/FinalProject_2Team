@@ -6,6 +6,7 @@ from uuid import uuid4
 
 import pytest
 from sqlalchemy import text
+from app.core.pii_fields import event_query
 
 from agents.graphs.dispatch import dispatch
 from app.core import config, users
@@ -31,7 +32,7 @@ def seeded_db(database):
 
 def history(engine, rid, action):
     with engine.connect() as conn:
-        rows = list(conn.scalars(text("""SELECT detail FROM events WHERE request_id=:id
+        rows = list(conn.scalars(event_query("""SELECT jsonb_build_object('detail',detail,'secure_detail',secure_detail) AS detail FROM events WHERE request_id=:id
                                           AND action=:act ORDER BY id"""), dict(id=rid, act=action)))
     assert PRIVATE not in str(rows)
     return rows

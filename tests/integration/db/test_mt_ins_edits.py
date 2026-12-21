@@ -7,8 +7,9 @@ from uuid import uuid4
 
 import pytest
 from sqlalchemy import text
+from app.core.pii_fields import event_write
+from app.core.pii_fields import pii_json
 
-from app.core.pii_fields import pii_text
 
 from app.core import config
 from app.core.log_policy import edit_metrics
@@ -23,8 +24,8 @@ HEADER = {"since": "2026-12-07"}
 
 
 def create_request(c):
-    return c.scalar(pii_text("""INSERT INTO requests(org_id,classroom_id,requester_id,client_request_id,type,body,status)
-        VALUES (:org,:room,:user,:key,'inquiry',:pii_body,'completed') RETURNING id""", writes={'pii_body': 'requests.body'}, defaults={'pii_body': '[TEST]'}),
+    return c.scalar(pii_json("""INSERT INTO requests(org_id,classroom_id,requester_id,client_request_id,type,body,status)
+        VALUES (:org,:room,:user,:key,'inquiry',:_pii_body,'completed') RETURNING id""", writes={'_pii_body': 'requests.body'}, defaults={'_pii_body': '[TEST]'}),
         dict(org=seed.ORG, room=seed.CLASS_STAR, user=seed.PARENT, key=str(uuid4())))
 
 
@@ -35,9 +36,8 @@ def event(c, at, distance=0, *, feature="daily_note", teacher=seed.TEACHER, org=
                         end + timedelta(seconds=2 * seconds) if end else None)
     detail = json.dumps(dict(feature=feature, edit=edit), ensure_ascii=False)
     assert PRIVATE not in detail
-    c.execute(text("""INSERT INTO events(org_id,actor_type,actor_id,request_id,action,detail,created_at)
-        VALUES (:org,'user',:actor,:req,:action,CAST(:detail AS jsonb),:at)"""),
-              dict(org=org, actor=teacher, req=request, action=action, detail=detail, at=at))
+    event_write(c, """INSERT INTO events(org_id,actor_type,actor_id,request_id,action,detail,secure_detail,created_at)
+        VALUES (:org,'user',:actor,:req,:action,CAST(:detail AS jsonb),:secure_detail,:at)""", dict(org=org, actor=teacher, req=request, action=action, detail=detail, at=at))
 
 
 @pytest.mark.parametrize("design,level", [("legacy", "basic"), ("a", "debug")])
@@ -133,9 +133,8 @@ def test_ambiguous_room_and_non_metrics(db_client, seeded_db):
         event(c, MONDAY, seconds=0)
         event(c, MONDAY, teacher=seed.PARENT)
         event(c, MONDAY, request=create_request(c), feature="reply")
-        c.execute(text("""INSERT INTO events(org_id,actor_type,actor_id,action,detail,created_at)
-            VALUES (:org,'user',:actor,'sent',CAST(:detail AS jsonb),:at)"""),
-                  dict(org=seed.ORG, actor=seed.TEACHER, at=MONDAY, detail=json.dumps({
+        event_write(c, """INSERT INTO events(org_id,actor_type,actor_id,action,detail,secure_detail,created_at)
+            VALUES (:org,'user',:actor,'sent',CAST(:detail AS jsonb),:secure_detail,:at)""", dict(org=seed.ORG, actor=seed.TEACHER, at=MONDAY, detail=json.dumps({
                       "feature": "reply", "edit": {"edit_distance": "bad", "edit_ratio": 0, "unchanged": True}})))
     response = db_client.get(URL, headers=auth(seed.DIRECTOR))
     assert response.status_code == 200

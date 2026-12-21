@@ -73,19 +73,30 @@ def test_agent_hook_supports_standalone_and_exposes_broken_api_imports(monkeypat
 def test_search_binding_uses_the_text_that_reaches_the_card(monkeypatch):
     import json
     from dataclasses import replace
-    from app.core import config, log_policy
+    from app.core import config, db, log_policy
+    from app.core.pii_fields import read_event_detail
+    from contextlib import contextmanager
     from app.modules.memories import records
     monkeypatch.setattr(config, 'settings', replace(config.settings, data_backend='db'))
     saved = []
-    monkeypatch.setattr(records, 'write', lambda sql, params: saved.append(params))
+    class Connection:
+        def scalar(self, sql, params):
+            return {}  # SQL 반환 codec이 복원한 기존 빈 상세예요.
+        def execute(self, sql, params=None):
+            if params is not None:
+                saved.append(params)
+    @contextmanager
+    def transaction():
+        yield Connection()
+    monkeypatch.setattr(db, 'transaction', transaction)
     token = records._search.set((1, True))
     try:
         records.bind_search(dict(text='대역 문장',no_evidence=True,honest_text='[TEST] 검사한 솔직한 답'))
     finally:
         records._search.reset(token)
-    detail = json.loads(saved[0]['extra'])
+    detail = read_event_detail(dict(detail=json.loads(saved[0]['detail']), secure_detail=saved[0]['secure_detail']))
     assert detail['draft_sha']==log_policy.fingerprint('[TEST] 검사한 솔직한 답')['sha']
-    assert '[TEST] 검사한 솔직한 답' not in saved[0]['extra']
+    assert '[TEST] 검사한 솔직한 답' not in json.dumps(saved[0], ensure_ascii=False)
 
 
 def test_shared_care_selection_keeps_default_shape_and_selected_ids():

@@ -8,8 +8,9 @@ from uuid import uuid4
 import pytest
 from fastapi import BackgroundTasks
 from sqlalchemy import text
+from app.core.pii_fields import event_write
+from app.core.pii_fields import pii_json
 
-from app.core.pii_fields import pii_text
 
 from app.api.schemas.actions import NoteBatchIn, NoteCorrectIn, NoteDraftIn
 from app.api.schemas.agent_reviews import ReviewDecision
@@ -40,7 +41,7 @@ def signal(user, activities=None, child=seed.CHILD, day=DAY, items=()):
 
 
 def record(conn, memo, child=seed.CHILD, *, day=DAY, deleted=False):
-    conn.execute(pii_text("""
+    conn.execute(pii_json("""
         INSERT INTO daily_records(org_id,classroom_id,child_id,note_date,body,author_id,deleted_at)
         VALUES (:org,:room,:child,:day,:memo,:teacher,:removed)
     """, writes={'memo': 'daily_records.body'}), dict(org=seed.ORG, room=ROOM, child=child, day=day, memo=memo, teacher=seed.TEACHER,
@@ -59,11 +60,11 @@ def test_missing_activity_then_teacher_input(db_client, teacher, seeded_db, monk
     key = signal(user)
     assert signal(user) == key
     with seeded_db.connect() as conn:
-        row = conn.execute(text("""
+        row = conn.execute(pii_json("""
             SELECT r.kind,r.child_id,r.payload,d.status,h.code FROM agent_reviews r
             JOIN agent_dispatch d ON r.dispatch_id=d.id JOIN agent_holds h ON h.dispatch_id=d.id
             WHERE r.incident_id=:id
-        """), dict(id=key)).one()
+        """, reads=('agent_reviews.payload',)), dict(id=key)).one()
         assert (row.kind, row.child_id, row.status, row.code) == ("needs_info", seed.CHILD, "held", "H5")
         assert "활동" in row.payload["text"] and "확인" in row.payload["text"]
         assert not conn.scalar(text("SELECT count(*) FROM daily_notes WHERE input_id=:id"), dict(id=key))
@@ -72,10 +73,10 @@ def test_missing_activity_then_teacher_input(db_client, teacher, seeded_db, monk
     assert signal(user, "다른 활동") == key
     assert not reviews_for(user, key)
     with seeded_db.connect() as conn:
-        row = conn.execute(text("""
+        row = conn.execute(pii_json("""
             SELECT n.status,n.content,r.input_version FROM daily_notes n JOIN agent_reviews r ON n.id=r.daily_note_id
             WHERE n.input_id=:id AND n.child_id=:child
-        """), dict(id=key, child=seed.CHILD)).one()
+        """, reads=('daily_notes.content',)), dict(id=key, child=seed.CHILD)).one()
         assert row.input_version == 2 and row.status != "sent"
         assert "파도" in str(row.content) and all(s not in str(row.content) for s in ("왕관", "털실", "다른 아이"))
         assert conn.scalar(text("SELECT count(*) FROM cards WHERE subject_id=:id"), dict(id=key)) == 1
@@ -92,9 +93,9 @@ def sent(db_client, seeded_db, teacher, monkeypatch):
 
 def originals(engine, key):
     with engine.connect() as conn:
-        return (conn.execute(text("SELECT * FROM daily_notes WHERE input_id=:key ORDER BY id"), dict(key=key)).all(),
-                conn.execute(text("SELECT * FROM daily_note_inputs WHERE id=:key"), dict(key=key)).one(),
-                conn.execute(text("SELECT * FROM cards WHERE subject_id=:key"), dict(key=key)).one(),
+        return (conn.execute(pii_json('SELECT * FROM daily_notes WHERE input_id=:key ORDER BY id', reads=('daily_notes.content', 'daily_notes.ai_original', 'daily_notes.open_checks')), dict(key=key)).all(),
+                conn.execute(pii_json('SELECT * FROM daily_note_inputs WHERE id=:key', reads=('daily_note_inputs.activities', 'daily_note_inputs.supplies', 'daily_note_inputs.child_memos', 'daily_note_inputs.activity_items')), dict(key=key)).one(),
+                conn.execute(pii_json('SELECT * FROM cards WHERE subject_id=:key', reads=('cards.draft', 'cards.check_result')), dict(key=key)).one(),
                 conn.scalar(text("SELECT count(*) FROM notifications")))
 
 
@@ -130,7 +131,7 @@ def test_class_correction_is_private_and_idempotent(sent, seeded_db):
     with pytest.raises(ApiError):
         notes.revision(user, one["id"])
     with seeded_db.connect() as conn:
-        assert "나뭇잎" in str(conn.scalar(text("SELECT content FROM daily_notes WHERE id=:id"), dict(id=note)))
+        assert "나뭇잎" in str(conn.scalar(pii_json('SELECT content FROM daily_notes WHERE id=:id', reads=('daily_notes.content',)), dict(id=note)))
 
 
 @pytest.mark.parametrize(("kind", "activity", "memo", "detail", "line", "request_id"), [
@@ -149,14 +150,14 @@ def test_revision_uses_current_evidence(sent, seeded_db, kind, activity, memo, d
         params = dict(id=request_id, org=seed.ORG, room=ROOM, child=seed.CHILD, parent=seed.PARENT, kind=kind,
                       data=json.dumps(detail), client=str(uuid4()), at=datetime.combine(DAY, datetime.min.time(), KST),
                       teacher=user.id, result=json.dumps(dict(care_decision="complete", result_line=line)))
-        conn.execute(pii_text("""
+        conn.execute(pii_json("""
             INSERT INTO requests(id,org_id,classroom_id,child_id,requester_id,client_request_id,type,title,body,care_detail,created_at)
-            VALUES (:id,:org,:room,:child,:parent,:client,:kind,:pii_title,:pii_body,CAST(:data AS jsonb),:at)
-        """, writes={'pii_title': 'requests.title', 'pii_body': 'requests.body'}, defaults={'pii_title': '[TEST]', 'pii_body': '[TEST]'}), params)
-        conn.execute(text("""
-            INSERT INTO events(org_id,request_id,actor_type,actor_id,action,detail)
-            VALUES (:org,:id,'user',:teacher,'completed',CAST(:result AS jsonb))
-        """), params)
+            VALUES (:id,:org,:room,:child,:parent,:client,:kind,:_pii_title,:_pii_body,CAST(:data AS jsonb),:at)
+        """, writes={'_pii_title': 'requests.title', '_pii_body': 'requests.body', 'data': 'requests.care_detail'}, defaults={'_pii_title': '[TEST]', '_pii_body': '[TEST]'}), params)
+        event_write(conn, """
+            INSERT INTO events(org_id,request_id,actor_type,actor_id,action,detail,secure_detail)
+            VALUES (:org,:id,'user',:teacher,'completed',CAST(:detail AS jsonb),:secure_detail)
+        """, dict(params, detail=(params)['result']))
     assert signal(user, activity) == key
     row, = reviews_for(user, key)
     assert row["target"]["daily_note_id"] == note
@@ -171,14 +172,14 @@ def test_revision_uses_current_evidence(sent, seeded_db, kind, activity, memo, d
         later = DAY + timedelta(days=7)
         with seeded_db.begin() as conn:
             record(conn, "손전등을 종이에 가까이 대며 그림자 크기를 비교했어요.", day=later)
-            conn.execute(pii_text("""
+            conn.execute(pii_json("""
                 INSERT INTO requests(id,org_id,classroom_id,child_id,requester_id,client_request_id,type,title,body,care_detail)
-                VALUES (:later,:org,:room,:child,:parent,:client,:kind,:pii_title,:pii_body,CAST(:data AS jsonb))
-            """, writes={'pii_title': 'requests.title', 'pii_body': 'requests.body'}, defaults={'pii_title': '[TEST]', 'pii_body': '[TEST]'}), dict(params, later="00000000-0000-4000-9150-00000006000c", client=str(uuid4()),
+                VALUES (:later,:org,:room,:child,:parent,:client,:kind,:_pii_title,:_pii_body,CAST(:data AS jsonb))
+            """, writes={'_pii_title': 'requests.title', '_pii_body': 'requests.body', 'data': 'requests.care_detail'}, defaults={'_pii_title': '[TEST]', '_pii_body': '[TEST]'}), dict(params, later="00000000-0000-4000-9150-00000006000c", client=str(uuid4()),
                        data=json.dumps(dict(pickup_name="김솔", pickup_relation="외삼촌", pickup_time="16:30"))))
         new = signal(user, "손전등 그림자", day=later)
         with seeded_db.connect() as conn:
-            content = str(conn.scalar(text("SELECT content FROM daily_notes WHERE input_id=:id AND child_id=:child"),
+            content = str(conn.scalar(pii_json('SELECT content FROM daily_notes WHERE input_id=:id AND child_id=:child', reads=('daily_notes.content',)),
                                       dict(id=new, child=seed.CHILD)))
         assert all(s in content for s in ("그림자", "크기", "외삼촌", "4시 30분", "요청", "00000000-0000-4000-9150-00000006000c"))
         assert all(s not in content for s in ("미로", "클립", "인계했", request_id))
@@ -284,7 +285,7 @@ def test_observation_only_can_be_completed_for_the_rest_of_the_class(db_client, 
     assert response.status_code == 202
     with seeded_db.connect() as conn:
         assert conn.scalar(text("SELECT count(*) FROM daily_notes WHERE input_id=:key"), dict(key=key)) == 20
-        assert conn.scalar(text("""
-            SELECT count(*) FROM daily_notes WHERE input_id=:key AND content::text LIKE '%열매%'
-        """), dict(key=key)) == 1
+        assert sum('열매' in str(content) for content in conn.scalars(pii_json("""
+            SELECT content FROM daily_notes WHERE input_id=:key
+        """, reads=("daily_notes.content",)), dict(key=key))) == 1
         assert not conn.scalar(text("SELECT count(*) FROM daily_notes WHERE input_id=:key AND status='sent'"), dict(key=key))

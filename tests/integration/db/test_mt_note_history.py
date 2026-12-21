@@ -6,8 +6,8 @@ from threading import Barrier
 
 import pytest
 from sqlalchemy import text
+from app.core.pii_fields import pii_json, event_query
 
-from app.core.pii_fields import pii_text
 
 from app.core import config
 from app.core.log_policy import edit_metrics, fingerprint
@@ -28,13 +28,13 @@ def note(request, db_client, teacher, monkeypatch, seeded_db):
     monkeypatch.setattr(config, "settings", replace(config.settings, agent_design=design, log_detail=detail))
     key = draft(db_client, teacher, activities=PRIVATE, supplies="").json()["input_id"]
     with seeded_db.connect() as conn:
-        return conn.execute(text("SELECT * FROM daily_notes WHERE input_id=:key AND child_id=:child"),
+        return conn.execute(pii_json('SELECT * FROM daily_notes WHERE input_id=:key AND child_id=:child', reads=('daily_notes.content', 'daily_notes.ai_original', 'daily_notes.open_checks')),
                             dict(key=key, child=seed.CHILD)).mappings().one()
 
 
 def history(conn, key, event):
-    rows = conn.execute(text("""
-        SELECT action,detail FROM events WHERE daily_note_id=:key AND coalesce(detail->>'event',action)=:event ORDER BY id
+    rows = conn.execute(event_query("""
+        SELECT action,jsonb_build_object('detail',detail,'secure_detail',secure_detail) AS detail FROM events WHERE daily_note_id=:key AND coalesce(detail->>'event',action)=:event ORDER BY id
     """), dict(key=key, event=event)).all()
     assert PRIVATE not in str(rows)
     return [row.detail for row in rows]
@@ -48,8 +48,8 @@ def test_edit_and_each_resolution(db_client, teacher, seeded_db, note):
     before = dict(items=items)
     after = dict(items=[LINE, dict(items[1], value=PRIVATE + " 수정"), items[2]])
     with seeded_db.begin() as conn:
-        conn.execute(text("""UPDATE daily_notes SET content=CAST(:content AS jsonb),open_checks=CAST(:checks AS jsonb),
-                             status='needs_check' WHERE id=:key"""),
+        conn.execute(pii_json("""UPDATE daily_notes SET content=CAST(:content AS jsonb),open_checks=CAST(:checks AS jsonb),
+                             status='needs_check' WHERE id=:key""", writes={'content': 'daily_notes.content', 'checks': 'daily_notes.open_checks'}),
                      dict(content=json.dumps(before), checks=json.dumps(checks), key=note.id))
     path = f"{BASE}/daily-notes/{note.id}"
     assert db_client.patch(path, headers=teacher, json=dict(content=after, resolved_checks=["0", "1", "2", "2"])).is_success
@@ -67,14 +67,14 @@ def test_edit_and_each_resolution(db_client, teacher, seeded_db, note):
 
 def test_regeneration_hashes_only_replaced_children(db_client, teacher, seeded_db, note):
     with seeded_db.begin() as conn:
-        conn.execute(pii_text("UPDATE daily_note_inputs SET activities=:body WHERE id=:key", writes={'body': 'daily_note_inputs.activities'}),
+        conn.execute(pii_json('UPDATE daily_note_inputs SET activities=:body WHERE id=:key', writes={'body': 'daily_note_inputs.activities'}),
                      dict(body=PRIVATE + " 새 판", key=note.input_id))
     other = next(n for n in notes(db_client, teacher) if n["id"] != str(note.id))
     assert db_client.patch(f"{BASE}/daily-notes/{other['id']}", headers=teacher, json={"content": {"items": [
         dict(LINE, value=PRIVATE + " 교사")]}}).is_success
     regenerate(db_client, teacher, note.input_id)
     with seeded_db.connect() as conn:
-        current = conn.scalar(text("SELECT ai_original FROM daily_notes WHERE id=:key"), dict(key=note.id))
+        current = conn.scalar(pii_json('SELECT ai_original FROM daily_notes WHERE id=:key', reads=('daily_notes.ai_original',)), dict(key=note.id))
         assert current != note.ai_original
         assert not history(conn, other["id"], "daily_note_regenerated")
         rows = history(conn, note.id, "daily_note_regenerated")
@@ -101,9 +101,9 @@ def test_sent_corrected_and_purged(db_client, teacher, seeded_db, note):
             SELECT e.created_at AS drafted_at,n.confirmed_at,n.sent_at FROM daily_notes n JOIN events e
             ON n.id=e.daily_note_id WHERE n.id=:key AND e.action='daily_note_drafted'
         """), dict(key=note.id)).mappings().one())
-        versions = conn.execute(text("""
+        versions = conn.execute(pii_json("""
             SELECT version,content,sent_at,corrected_reason FROM daily_note_sent_versions WHERE note_id=:key ORDER BY version
-        """), dict(key=note.id)).all()
+        """, reads=('daily_note_sent_versions.content',)), dict(key=note.id)).all()
         assert [(v.version, v.content) for v in versions] == [(note.version + 1, content), (note.version + 2, final)]
         assert versions[0].sent_at < versions[1].sent_at
         assert versions[0].corrected_reason is None and "기존 사유" not in versions[1].corrected_reason
@@ -130,7 +130,7 @@ def test_history_failure_does_not_lose_send(db_client, teacher, seeded_db, note,
     correction = dict(content={"items": [LINE]}, version=note.version, reason_text="기록 복구")
     assert db_client.post(f"{BASE}/daily-notes/{note.id}/correct", headers=teacher, json=correction).is_success
     with seeded_db.connect() as conn:
-        copies = conn.scalars(text("SELECT content FROM daily_note_sent_versions WHERE note_id=:id ORDER BY version"),
+        copies = conn.scalars(pii_json('SELECT content FROM daily_note_sent_versions WHERE note_id=:id ORDER BY version', reads=('daily_note_sent_versions.content',)),
                               dict(id=note.id)).all()
         assert copies == [note.content, correction["content"]]
         assert PRIVATE not in str(history(conn, note.id, "daily_note_corrected"))
@@ -149,7 +149,7 @@ def test_care_at_completion_and_send(db_client, teacher, seeded_db):
                            json={"content": target["content"]}).is_success
     confirm_and_send(db_client, teacher)
     with seeded_db.connect() as conn:
-        detail = conn.scalar(text("SELECT detail FROM events WHERE request_id=:id AND action='completed'"), dict(id=rid))
+        detail = conn.scalar(event_query("SELECT jsonb_build_object('detail',detail,'secure_detail',secure_detail) AS detail FROM events WHERE request_id=:id AND action='completed'"), dict(id=rid))
         assert PRIVATE not in str(detail)
         assert detail["missing_requested_time"] and detail["empty_result"] and detail["unexpected_time_count"] == 0
         sent, = history(conn, target["id"], "daily_note_sent")
@@ -158,7 +158,7 @@ def test_care_at_completion_and_send(db_client, teacher, seeded_db):
 
 def test_wrong_class_document_denial_survives_rollback(db_client, teacher, seeded_db, note):
     with seeded_db.begin() as conn:
-        doc = conn.scalar(pii_text("""INSERT INTO documents(org_id,title,doc_type,source,visibility,ingest_status,content_sha256)
+        doc = conn.scalar(pii_json("""INSERT INTO documents(org_id,title,doc_type,source,visibility,ingest_status,content_sha256)
             VALUES (:org,:title,'notice','virtual','parents','succeeded','test-denial') RETURNING id""", writes={'title': 'documents.title'}),
                           dict(org=seed.ORG, title=PRIVATE))
         conn.execute(text("INSERT INTO document_classrooms(org_id,document_id,classroom_id) VALUES (:org,:doc,:room)"),
@@ -184,7 +184,7 @@ def test_peak_counts_active_children(db_client, teacher, seeded_db, graph_models
     monkeypatch.setattr(daily_note, "draft_child", child)
     key = draft(db_client, teacher, activities=PRIVATE, supplies="").json()["input_id"]
     with seeded_db.connect() as conn:
-        detail = conn.scalar(text("SELECT detail FROM events WHERE action='drafted' AND detail->>'incident_id'=:id"),
+        detail = conn.scalar(event_query("SELECT jsonb_build_object('detail',detail,'secure_detail',secure_detail) AS detail FROM events WHERE action='drafted' AND detail->>'incident_id'=:id"),
                              dict(id=key))
         assert PRIVATE not in str(detail)
         assert detail["peak_active_writers"] == 2
@@ -201,12 +201,12 @@ def test_event_names_with_extended_constraint(seeded_db, db_client, teacher):
         conn.exec_driver_sql("ALTER TABLE events DROP CONSTRAINT events_action_check")
         conn.exec_driver_sql(f"""ALTER TABLE events ADD CONSTRAINT events_action_check
             CHECK (({rule}) OR action IN ('daily_note_regenerated','daily_note_check_resolved'))""")
-        row = conn.execute(text("SELECT * FROM daily_notes WHERE org_id=:org LIMIT 1"),
+        row = conn.execute(pii_json('SELECT * FROM daily_notes WHERE org_id=:org LIMIT 1', reads=('daily_notes.content', 'daily_notes.ai_original', 'daily_notes.open_checks')),
                            {"org": seed.ORG}).mappings().one()
         old = dict(row, open_checks=[dict(id="1", item_key="day", kind="sensitive", sentence=PRIVATE)])
         audit.regenerated(conn, old, row, json.dumps({"items": [LINE]}), "auto_retry")
         audit.resolved(conn, old, row, seed.TEACHER, ["1"])
-        rows = conn.execute(text("""SELECT action,detail FROM events WHERE daily_note_id=:key AND
+        rows = conn.execute(event_query("""SELECT action,jsonb_build_object('detail',detail,'secure_detail',secure_detail) AS detail FROM events WHERE daily_note_id=:key AND
             action IN ('daily_note_regenerated','daily_note_check_resolved') ORDER BY id"""), dict(key=row.id)).all()
         assert [r.action for r in rows] == ["daily_note_regenerated", "daily_note_check_resolved"]
         assert rows[0].detail["trigger"] == "auto_retry" and rows[1].detail["action"] == "keep"

@@ -109,6 +109,8 @@ def test_0054_round_trip_covers_every_json_field_and_old_legacy_rows(seeded_db):
         conn.execute(text("""INSERT INTO class_missed_reads(org_id,classroom_id,guardian_id,summary)
             VALUES (:org,:room,:parent,CAST(:summary AS jsonb)) ON CONFLICT (classroom_id,guardian_id) DO UPDATE SET summary=EXCLUDED.summary"""),
             {'org':seed.ORG,'room':seed.CLASS_STAR,'parent':seed.PARENT,'summary':json.dumps([MARKER]*3)})
+        conn.execute(text("""INSERT INTO daily_note_sent_versions(org_id,note_id,version,content,sent_at)
+            SELECT org_id,id,version,content,now() FROM daily_notes ON CONFLICT DO NOTHING"""))
         conn.execute(text("UPDATE daily_notes SET status='draft'"))
         for f in migration().FIELDS:
             if f.kind != 'json' or f.table == 'checkpoints':

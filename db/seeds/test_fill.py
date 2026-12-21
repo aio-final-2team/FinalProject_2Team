@@ -12,7 +12,6 @@ from app.core.consents import required_items
 from app.core.qa_orgs import QA_ORGS, qa_id
 from app.mock import seed
 from app.modules.documents import embedding
-from db.seeds.pii import seed_text
 from db.seeds import qa_orgs
 from db.seeds.care_notes import seed_care_notes
 from db.seeds.documents import seed_documents

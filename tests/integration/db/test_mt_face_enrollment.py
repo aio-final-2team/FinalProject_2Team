@@ -11,6 +11,7 @@ import numpy as np
 from PIL import Image
 import pytest
 from sqlalchemy import text
+from app.core.pii_fields import event_query
 
 from agents.photos import faces, org_model
 from app import backend
@@ -102,7 +103,7 @@ def client(seeded_db, monkeypatch, caplog):
     yield TestClient(app)
     org_model.forget(seed.ORG)
     with transaction() as conn:
-        details = conn.scalars(text("SELECT detail FROM events WHERE detail->>'feature'='face_enrollment'")).all()
+        details = conn.scalars(event_query("SELECT jsonb_build_object('detail',detail,'secure_detail',secure_detail) AS detail FROM events WHERE detail->>'feature'='face_enrollment'")).all()
     assert MARKER not in json.dumps(details) + caplog.text
     assert "embedding" not in json.dumps(details)
 
@@ -133,7 +134,7 @@ def test_seven_directions_to_five_means_replace_and_delete(client, monkeypatch, 
         expected = np.mean([shots[6 + 2 * i + j][0].emb for i in bins for j in (0, 1)], axis=0) if bins else UNIT[0]
         assert any(np.allclose(v, expected / np.linalg.norm(expected)) for v in first.values())
     with transaction() as conn:
-        details = conn.scalars(text("""SELECT detail FROM events WHERE detail->>'feature'='face_enrollment'
+        details = conn.scalars(event_query("""SELECT jsonb_build_object('detail',detail,'secure_detail',secure_detail) AS detail FROM events WHERE detail->>'feature'='face_enrollment'
                                       ORDER BY id""")).all()
     assert [d["status"] for d in details] == ["processing", "ready"]
     assert details[-1]["used"] == 20 and details[-1]["total"] == 30
@@ -205,7 +206,7 @@ def test_failed_retry_keeps_previous_and_hides_input(client, monkeypatch, caplog
         assert set(enrolled()) == previous
         assert MARKER not in caplog.text + json.dumps(view)
     with transaction() as conn:
-        details = conn.scalars(text("SELECT detail FROM events WHERE detail->>'feature'='face_enrollment'")).all()
+        details = conn.scalars(event_query("SELECT jsonb_build_object('detail',detail,'secure_detail',secure_detail) AS detail FROM events WHERE detail->>'feature'='face_enrollment'")).all()
     assert any(d.get("reason") == "mismatch" for d in details)
     assert MARKER not in json.dumps(details)
 

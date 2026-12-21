@@ -1,7 +1,7 @@
 """[TEST] 승인 답 검색 구간·실패·수정률을 같은 카드 판으로 연결해요."""
 import json
 
-from sqlalchemy import text
+from app.core.pii_fields import pii_json, event_query
 
 from app.mock import seed
 from app.modules.documents import embedding
@@ -12,7 +12,7 @@ from tests.integration.db.test_memory_learning import approve, saved_draft as sa
 
 def request(engine, rid):
     with engine.connect() as c:
-        return dict(c.execute(text('SELECT * FROM requests WHERE id=:id'), dict(id=rid)).mappings().one())
+        return dict(c.execute(pii_json('SELECT * FROM requests WHERE id=:id', reads=('requests.title', 'requests.body', 'requests.care_detail')), dict(id=rid)).mappings().one())
 
 
 def test_used_answer_approval_carries_similarity_and_edit(db_client, seeded_db, saved_draft, caplog):
@@ -22,7 +22,7 @@ def test_used_answer_approval_carries_similarity_and_edit(db_client, seeded_db, 
     assert 'design=legacy read_messages=1' in caplog.text
     assert '행사 안내 알려 주세요' not in caplog.text
     with seeded_db.connect() as c:
-        row = c.execute(text("SELECT card_id,detail FROM events WHERE action='saved_answer_approved' AND card_id=:id"),
+        row = c.execute(event_query("SELECT card_id,jsonb_build_object('detail',detail,'secure_detail',secure_detail) AS detail FROM events WHERE action='saved_answer_approved' AND card_id=:id"),
                         dict(id=next_card['id'])).one()
         assert row.card_id == next_card['id']
         assert row.detail['card_version'] == next_card['version']
@@ -40,7 +40,7 @@ def test_below_threshold_differs_from_search_failure(db_client, seeded_db, saved
     monkeypatch.setattr(embedding, 'embed', lambda _: (_ for _ in ()).throw(RuntimeError('원문비밀')))
     assert find_saved_answer(req) is None
     with seeded_db.connect() as c:
-        details = c.scalars(text("SELECT detail FROM events WHERE request_id=:id AND action='saved_answer_selected' ORDER BY id"), dict(id=card['request_id'])).all()
+        details = c.scalars(event_query("SELECT jsonb_build_object('detail',detail,'secure_detail',secure_detail) AS detail FROM events WHERE request_id=:id AND action='saved_answer_selected' ORDER BY id"), dict(id=card['request_id'])).all()
     assert details[-2]['outcome']=='below_threshold' and details[-2]['similarity_band']==0
     assert details[-1]['outcome']=='search_failed' and details[-1]['prior_answer_used'] is False
     assert '원문비밀' not in json.dumps(details, ensure_ascii=False)
