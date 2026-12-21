@@ -8,7 +8,7 @@ from app.core.field_crypto import keyring
 from app.maintenance.bootstrap_roles import bootstrap, passwords_from_env
 
 revision = "0060"
-down_revision = "0037"
+down_revision = "0057"
 branch_labels = depends_on = None
 
 ROLES = ("app", "bus", "migration", "backup", "support")

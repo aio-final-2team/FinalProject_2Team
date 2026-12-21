@@ -132,7 +132,7 @@ def copy_rows(connection, org, source, password_hash=None, *, generate_ids=False
 
     def convert(value, key=""):
         if isinstance(value, bytes):
-            return "\\x" + value.hex()
+            return value
         if isinstance(value, UUID):
             return str(qa_id(tag, value))
         if isinstance(value, dict):
@@ -174,7 +174,7 @@ def copy_rows(connection, org, source, password_hash=None, *, generate_ids=False
             if table == "face_gallery" and original["source_face_id"] is None:
                 from uuid import uuid5, NAMESPACE_URL
                 row["id"] = str(uuid5(NAMESPACE_URL, f"{row['org_id']}:{row['child_id']}:{row['source']}"))
-            rows.append({"row": json.dumps(codec_row(row, table), default=str)})
+            rows.append({"row": json.dumps(codec_row(row, table), default=lambda value: "\\x" + value.hex() if isinstance(value, bytes) else str(value))})
         if rows and os.getenv("DB_APP_URL") and os.getenv("DB_PROCESS_ROLE") != "migration" and table == "bus_runs":
             connection.execute(text("SELECT pii_admin.insert_qa_bus_run(CAST(:row AS jsonb))"), rows)
             continue

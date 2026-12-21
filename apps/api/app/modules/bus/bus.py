@@ -109,7 +109,7 @@ def update(user, run_id, body=None):
                     {"org": user.org_id, "run": run_id, "child": assignment["child_id"]})
                 if inserted is None:
                     continue
-                event = event_write(c, """INSERT INTO events(org_id,actor_type,action,detail,secure_detail) VALUES (:org,'system','bus_arriving',CAST(:detail AS jsonb),:secure_detail) RETURNING id,org_id,request_id,card_id,actor_type,actor_id,agent_name,action,from_status,to_status,jsonb_build_object('detail',detail,'secure_detail',secure_detail) AS detail,created_at,daily_note_id""", {"org": user.org_id, "run": run_id, "detail": json.dumps({"run_id": str(run_id)})}, returning=True).mappings().one()
+                event = event_write(c, """INSERT INTO events(org_id,actor_type,action,detail,secure_detail) VALUES (:org,'system','bus_arriving',CAST(:detail AS jsonb),:secure_detail) RETURNING id,org_id,card_id,created_at""", {"org": user.org_id, "run": run_id, "detail": json.dumps({"run_id": str(run_id)})}).mappings().one()
                 for uid in c.scalars(text("SELECT u.id FROM child_guardians g JOIN users u ON (u.id,u.org_id)=(g.user_id,g.org_id) "
                     "WHERE g.child_id=:child AND g.org_id=:org AND u.role='parent' AND u.is_active"),
                     {"child": inserted, "org": user.org_id}):
