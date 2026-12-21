@@ -271,7 +271,7 @@ def test_photo_video_audio_flow_leaves_no_plain_media_or_face_float_arrays(encry
     if encrypted_env.mode == "db":
         with transaction() as connection:
             for item in FIELDS:
-                if item.kind != "bytes":
+                if item.kind != "bytes" or item.table not in {"class_photo_faces", "face_gallery"}:
                     continue
                 values = list(connection.scalars(text(
                     f'SELECT "{item.column}" FROM "{item.table}" WHERE "{item.column}" IS NOT NULL')))

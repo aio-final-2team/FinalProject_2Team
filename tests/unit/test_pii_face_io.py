@@ -13,7 +13,7 @@ from agents.photos.faces import Face
 from app.core import class_photos as rules, field_crypto as crypto
 from app.core.pii_fields import FIELDS
 
-FACE_FIELDS = tuple(item for item in FIELDS if item.kind == "bytes")
+FACE_FIELDS = tuple(item for item in FIELDS if item.kind == "bytes" and item.table in {"class_photo_faces", "face_gallery"})
 
 
 @pytest.fixture(autouse=True)
@@ -97,3 +97,16 @@ def test_missing_keys_never_store_a_face(monkeypatch):
     crypto.reset_keyring()
     with pytest.raises(RuntimeError):
         rules.stored_face(dict(embedding=bytes(2048)))
+
+
+def test_database_json_verification_does_not_encrypt_again(monkeypatch):
+    from app.core import pii_fields
+    from app.maintenance.pii_rotate import _rotate
+
+    spec = pii_fields.PiiField("sample", "payload", "json", json_keys=("*",))
+    sealed = pii_fields.encode_value({"summary": "[TEST] 읽기 전용 검증"}, spec)
+    def no_encrypt(*args, **kwargs):
+        pytest.fail("[TEST] 읽기 전용 검증에서 새 암호문을 만들면 안 돼요")
+    monkeypatch.setattr(crypto, "encrypt", no_encrypt)
+    monkeypatch.setattr(pii_fields, "encrypt", no_encrypt)
+    assert _rotate(sealed, spec, verify=True) is None

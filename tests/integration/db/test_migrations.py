@@ -141,8 +141,8 @@ def test_upgrade_downgrade_upgrade(db_engine, alembic_config):
     command.downgrade(alembic_config, "base")
     with db_engine.begin() as connection:
         connection.exec_driver_sql((ROOT / "Docs/Step2/db_schema_draft.sql").read_text(encoding="utf-8"))
-    # E1 설계 DDL은 0052까지 적용됐어요. 얼굴 이전만 DB 준비에 더해요.
-    command.stamp(alembic_config, "0052")
+    # E2b 설계 DDL은 0056까지 적용됐어요. 얼굴 이전만 DB 준비에 더해요.
+    command.stamp(alembic_config, "0056")
     command.upgrade(alembic_config, "head")
     assert schema_dump() == first_dump
     command.stamp(alembic_config, "head")
