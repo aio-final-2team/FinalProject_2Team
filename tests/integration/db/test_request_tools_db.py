@@ -6,6 +6,7 @@ from datetime import datetime, timedelta
 from uuid import uuid4
 
 import pytest
+from db.seeds.pii import fixture_chunk, seed_text, copy_params
 from sqlalchemy import text
 
 from agents.llm import ModelError
@@ -55,11 +56,11 @@ def use_agent(monkeypatch, calls, pick, quote, gather_error=None):
 
 
 def card_evidence(connection, request_id):
-    return connection.execute(text("""
+    return connection.execute(seed_text(connection, """
         SELECT d.title, e.quote FROM card_evidence e JOIN cards c ON c.id=e.card_id
         JOIN document_chunks ch ON ch.id=e.chunk_id JOIN documents d ON d.id=ch.document_id
         WHERE c.request_id=:id AND c.kind='reply_draft' ORDER BY e.rank
-    """), {"id": request_id}).mappings().all()
+    """, reads=('documents.title', 'card_evidence.quote')), {"id": request_id}).mappings().all()
 
 
 def test_agent_forecast_tool_is_the_only_weather_call(db_client, seeded_db, monkeypatch):
@@ -127,11 +128,11 @@ def prepared_complaint(seeded_db, monkeypatch, body, fields, answer):
     FakeLaw.fail, FakeLaw.calls, FakeLaw.held = False, 0, []
     monkeypatch.setattr("tools.public_apis.law.LawClient", FakeLaw)
     with seeded_db.begin() as connection:
-        request_id = connection.scalar(text("""
+        request_id = connection.scalar(seed_text(connection, """
             INSERT INTO requests (org_id,classroom_id,child_id,requester_id,client_request_id,type,body,title)
-            VALUES (:org,:class,:child,:parent,:key,'complaint',:body,:body) RETURNING id
-        """), {"org": seed.ORG, "class": seed.CLASS_STAR, "child": seed.CHILD, "parent": seed.PARENT,
-               "key": str(uuid4()), "body": body})
+            VALUES (:org,:class,:child,:parent,:key,'complaint',:body,:_fixture_title) RETURNING id
+        """, writes={'body': 'requests.body', '_fixture_title': 'requests.title'}), copy_params({"org": seed.ORG, "class": seed.CLASS_STAR, "child": seed.CHILD, "parent": seed.PARENT,
+               "key": str(uuid4()), "body": body}, _fixture_title='body'))
     check = {"passed": True, "issues": [], "attempt": 1}
     agent_stub.run_request(request_id, prepared_answer={"text": "[TEST] 확인할게요.", "evidence": [], "no_evidence": False,
                                                         "conflict": False, "check_result": check, **answer},
@@ -164,10 +165,7 @@ def test_agent_draft_skips_keyword_law_but_keeps_child_safety_line(db_client, se
 def sent_inquiry(db_client, seeded_db, monkeypatch):
     with seeded_db.begin() as connection:
         seed_documents(connection)
-        chunk = connection.scalar(text("""
-            SELECT ch.id FROM document_chunks ch JOIN documents d ON d.id=ch.document_id
-            WHERE d.title='겨울방학 안내' AND ch.location='1쪽 겨울방학 기간'
-        """))
+        chunk = fixture_chunk(connection, '겨울방학 안내', location='1쪽 겨울방학 기간')["id"]
     setup_graph(seeded_db, monkeypatch, {"text": "[TEST] 겨울방학은 12월 24일부터예요.", "no_evidence": False,
                                          "conflict": False, "evidence": [{"chunk_id": chunk, "quote": "12월 24일"}]})
     card, _, _ = create_card(db_client, "겨울방학 언제부터인가요?")
@@ -249,11 +247,11 @@ class DayWeather(FakeWeather):
 def yesterday_rain(seeded_db):
     """어제 들어온 "내일 비 오나요?"를 오늘 처리하는 요청이에요."""
     with seeded_db.begin() as connection:
-        return connection.scalar(text("""
+        return connection.scalar(seed_text(connection, """
             INSERT INTO requests (org_id,classroom_id,child_id,requester_id,client_request_id,type,body,title,created_at)
-            VALUES (:org,:class,:child,:parent,:key,'inquiry',:body,:body,:at) RETURNING id
-        """), {"org": seed.ORG, "class": seed.CLASS_STAR, "child": seed.CHILD, "parent": seed.PARENT,
-               "key": str(uuid4()), "body": RAIN, "at": datetime.now(KST) - timedelta(days=1)})
+            VALUES (:org,:class,:child,:parent,:key,'inquiry',:body,:_fixture_title,:at) RETURNING id
+        """, writes={'body': 'requests.body', '_fixture_title': 'requests.title'}), copy_params({"org": seed.ORG, "class": seed.CLASS_STAR, "child": seed.CHILD, "parent": seed.PARENT,
+               "key": str(uuid4()), "body": RAIN, "at": datetime.now(KST) - timedelta(days=1)}, _fixture_title='body'))
 
 
 @pytest.mark.parametrize("path", ["agent_fallback", "fixed", "collab_graph"])

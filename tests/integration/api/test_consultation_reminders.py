@@ -5,6 +5,7 @@ from types import SimpleNamespace
 from uuid import uuid4
 
 import pytest
+from db.seeds.pii import seed_text
 from sqlalchemy import text
 
 from app import backend
@@ -53,10 +54,10 @@ def booking(ctx, start=NOW-timedelta(minutes=20), *, teacher=seed.TEACHER, room=
     else:
         with ctx.engine.begin() as c:
             room = room or c.scalar(text("SELECT id FROM rooms WHERE org_id=:org LIMIT 1"), {"org": seed.ORG})
-            c.execute(text("""
+            c.execute(seed_text(c, """
                 INSERT INTO requests(id,org_id,classroom_id,child_id,requester_id,client_request_id,type,body,status)
-                VALUES (:id,:org,:class,:child,:parent,:key,'consultation','[TEST] 상담','sent_or_booked')
-            """), {"id": rid, "org": seed.ORG, "class": seed.CLASS_STAR, "child": seed.CHILD,
+                VALUES (:id,:org,:class,:child,:parent,:key,'consultation',:_pii_body,'sent_or_booked')
+            """, writes={'_pii_body': 'requests.body'}, defaults={'_pii_body': '[TEST] 상담'}), {"id": rid, "org": seed.ORG, "class": seed.CLASS_STAR, "child": seed.CHILD,
                    "parent": seed.PARENT, "key": str(rid)})
             c.execute(text("""
                 INSERT INTO consultation_bookings(id,org_id,request_id,teacher_id,room_id,period,confirmed_by,status)
@@ -74,7 +75,7 @@ def notices(ctx):
     if ctx.engine is None:
         return [n.__dict__ for n in store.state().notifications.values() if n.kind.startswith("consultation_")]
     with ctx.engine.connect() as c:
-        return [dict(n) for n in c.execute(text("SELECT * FROM notifications WHERE kind LIKE 'consultation_%'" )).mappings()]
+        return [dict(n) for n in c.execute(seed_text(c, "SELECT * FROM notifications WHERE kind LIKE 'consultation_%'" , reads=('notifications.title', 'notifications.body'))).mappings()]
 
 
 def test_ending_window_boundary_late_tick_and_repeat(reminders):

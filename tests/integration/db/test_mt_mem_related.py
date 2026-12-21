@@ -11,6 +11,8 @@ import pytest
 
 from sqlalchemy import text
 
+from app.core.pii_fields import pii_text
+
 from agents.graphs import daily_note
 from app.core import ai_runs, config, users
 from app.core.constants import CARE_NOTE_CATEGORIES
@@ -27,10 +29,10 @@ KINDS = ["preference", "care_note"]
 
 
 def insert(conn, content, rank, kind="care_note", category=None, **overrides):
-    return conn.scalar(text("""INSERT INTO memories
+    return conn.scalar(pii_text("""INSERT INTO memories
         (org_id,owner_id,child_id,kind,content,structured,confirm_status,created_at)
         VALUES (:org,:owner,:child,:kind,:content,CAST(:data AS jsonb),:status,
-                now()-:rank*interval '1 day') RETURNING id"""),
+                now()-:rank*interval '1 day') RETURNING id""", writes={'content': 'memories.content'}),
         dict(dict(org=seed.ORG, owner=seed.PARENT, child=seed.CHILD if kind == "care_note" else None,
              kind=kind, content=content, data=json.dumps({"category": category} if category else {}),
              status="confirmed", rank=rank), **overrides))
@@ -183,12 +185,12 @@ def test_old_replacement_reaches_model_after_setting_flip_and_waits_for_confirma
     with seeded_db.connect() as conn:
         new = conn.execute(text("SELECT * FROM memories WHERE confirm_status='pending'")).mappings().one()
         assert new["structured"]["replaces"] == old
-        assert conn.scalar(text("SELECT content FROM memories WHERE id=:id"), dict(id=old)) == before
+        assert conn.scalar(pii_text("SELECT content FROM memories WHERE id=:id", reads=('memories.content',)), dict(id=old)) == before
     memories.confirm(users.get_user(seed.PARENT), new["id"], "remember")
     with seeded_db.connect() as conn:
         selected = memories.load_child_notes(conn, seed.ORG, seed.CHILD, seed.PARENT,
                                              query="평소 낮잠", prompt_limits=True)
         assert [r["content"] for r in selected] == [after]
-        assert conn.scalar(text("SELECT content FROM memories WHERE id=:id"), dict(id=old)) == before
+        assert conn.scalar(pii_text("SELECT content FROM memories WHERE id=:id", reads=('memories.content',)), dict(id=old)) == before
         detail = str(conn.scalars(text("SELECT detail FROM events")).all())
         assert before not in detail and after not in detail

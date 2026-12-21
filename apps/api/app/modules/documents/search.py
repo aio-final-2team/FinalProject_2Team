@@ -15,6 +15,7 @@ import re
 from datetime import date, datetime
 from uuid import UUID
 
+from app.core.pii_fields import pii_text
 from sqlalchemy import text
 
 from app.core.db import transaction
@@ -122,7 +123,7 @@ def active_chunks(connection, org_id, types, classroom_id, today, *, guardian=No
     """
     params = dict(ids=ids, org=org_id, types=list(types), today=today, parent=parent, allowed_classes=allowed_classes,
                   classroom=str(classroom_id) if classroom_id else None, vector=vector, version=embedding.VERSION)
-    rows = connection.execute(text(sql + (" FOR SHARE OF d, ch" if lock else "")), params).mappings().all()
+    rows = connection.execute(pii_text(sql + (" FOR SHARE OF d, ch" if lock else ""), reads=('document_title=documents.title', 'document_chunks.location')), params).mappings().all()
     return [row for row in rows if not suspicious_chunk(row["content"])]
 
 

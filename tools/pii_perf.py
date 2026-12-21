@@ -190,6 +190,17 @@ def row_inventory(client, endpoints, headers):
             calls[name] += 1
             if frame.f_locals.get("token" if name == "decrypt" else "value") is not None:
                 calls[name + "_nonnull"] += 1
+        if frame.f_code == crypto.decrypt.__code__:
+            caller = frame.f_back
+            while caller is not None and caller.f_code != pii.read_row.__code__:
+                caller = caller.f_back
+            if caller is None:  # read_row는 아래에서 행 전체를 한 번만 모아요.
+                field, value = frame.f_locals["field"], frame.f_locals["token"]
+                shape = ("value_cell", field, value is None)
+                group = groups.setdefault(shape, {"table": None, "aliases": {"value": field},
+                    "fields": {"value": field}, "source": ("value_codec", 0, frame.f_back.f_code.co_name),
+                    "operation": "decrypt", "rows": []})
+                group["rows"].append({"value": value})
         if frame.f_code != pii.read_row.__code__ or frame.f_locals["row"] is None:
             return
         local = frame.f_locals
@@ -234,7 +245,7 @@ def row_inventory(client, endpoints, headers):
 
 def screen_costs(client, endpoints, headers, source, *, iterations=1000, rounds=5):
     from sqlalchemy import event
-    from app.core import db, pii_fields as pii
+    from app.core import db, field_crypto as crypto, pii_fields as pii
 
     raw_http = source.read_bytes()
     http = json.loads(raw_http)
@@ -261,7 +272,13 @@ def screen_costs(client, endpoints, headers, source, *, iterations=1000, rounds=
             groups = []
             for group in inventory_item["groups"]:
                 rows, table, aliases = group["rows"], group["table"], group["aliases"]
-                read = operation_cost(lambda row: pii.read_row(row, table, **aliases), rows,
+                if group.get("operation") == "decrypt":
+                    def operation(row):
+                        return crypto.decrypt(row["value"], field=aliases["value"])
+                else:
+                    def operation(row):
+                        return pii.read_row(row, table, **aliases)
+                read = operation_cost(operation, rows,
                                       iterations=iterations, rounds=rounds)
                 copy = operation_cost(dict, rows, iterations=iterations, rounds=rounds)
                 nonnull = sum(row[key] is not None for row in rows for key in group["fields"])

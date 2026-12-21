@@ -3,6 +3,7 @@
 import json
 from datetime import datetime
 
+from app.core.pii_fields import pii_text
 from sqlalchemy import text
 
 from agents.graphs.answer import WRITE_FAILED, card_text
@@ -137,9 +138,9 @@ def run_request(request_id, prepared_answer=None, prepared_fields=None):
     with transaction() as connection:
         if store.started_design(connection, "request", request_id) == "a":
             return
-        initial = connection.execute(text("""
+        initial = connection.execute(pii_text("""
             SELECT id,type,body,status,org_id,classroom_id,requester_id,child_id,created_at FROM requests WHERE id=:id
-        """), {"id": request_id}).mappings().one_or_none()
+        """, reads=('requests.body',)), {"id": request_id}).mappings().one_or_none()
         if initial is None or initial["status"] not in ("received", "classified", "assigned", "needs_info"):
             return
         has_card = connection.scalar(text("SELECT EXISTS (SELECT 1 FROM cards WHERE request_id=:id)"),
@@ -159,7 +160,7 @@ def run_request(request_id, prepared_answer=None, prepared_fields=None):
     drafted = None if notice else (prepared_answer if prepared_answer is not None
                                   else draft_outside_lock(initial, first, prefetched))
     with transaction() as connection:
-        row = connection.execute(text("SELECT * FROM requests WHERE id=:id FOR UPDATE"),
+        row = connection.execute(pii_text("SELECT * FROM requests WHERE id=:id FOR UPDATE", reads=('requests.title', 'requests.body')),
                                  {"id": request_id}).mappings().one_or_none()
         if (row is not None and row["status"] == "awaiting_review" and row["body"] == initial["body"]
                 and row["type"] in ("inquiry", "complaint")):
@@ -188,10 +189,10 @@ def run_request(request_id, prepared_answer=None, prepared_fields=None):
         set_status(connection, req, "assigned", action="assigned", actor_type="agent", agent_name="supervisor",
                    notice_kind=notice, handed_off=bool(notice and req["type"] == "consultation" and teacher))
         if notice:
-            connection.execute(text("""
+            connection.execute(pii_text("""
                 INSERT INTO request_messages (org_id,request_id,sender_type,body)
                 VALUES (:org,:request,'agent',:body)
-            """), {"org": req["org_id"], "request": request_id, "body": OUT_OF_SCOPE_MESSAGES[notice]})
+            """, writes={'body': 'request_messages.body'}), {"org": req["org_id"], "request": request_id, "body": OUT_OF_SCOPE_MESSAGES[notice]})
             if req["type"] == "inquiry":
                 set_status(connection, req, "sent_or_booked", action="out_of_scope_answered", kind=notice, **flow_audit.legacy(False),
                            actor_type="agent", agent_name="supervisor")

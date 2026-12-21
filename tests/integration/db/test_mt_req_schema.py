@@ -5,6 +5,7 @@ from uuid import uuid4
 
 import pytest
 from alembic import command
+from app.core.pii_fields import pii_text, codec_row
 from sqlalchemy import inspect, text
 from sqlalchemy.exc import IntegrityError
 
@@ -51,14 +52,15 @@ def test_risk_schema_round_trip(seeded_db, alembic_config):
 def test_historical_downgrade_preserves_common_request_fields(seeded_db, alembic_config):
     def rows():
         with seeded_db.connect() as conn:
-            return [dict(row) for row in conn.execute(text("SELECT * FROM requests ORDER BY id")).mappings()]
+            encrypted = int(conn.scalar(text("SELECT version_num FROM alembic_version"))) >= 53
+            return [codec_row(row, "requests", decrypting=True) if encrypted else dict(row) for row in conn.execute(text("SELECT * FROM requests ORDER BY id")).mappings()]
 
     with seeded_db.begin() as conn:
         for risk in ("normal", "urgent", "uncertain"):
-            conn.execute(text("""
+            conn.execute(pii_text("""
                 INSERT INTO requests(org_id,requester_id,client_request_id,type,body,risk_level,risk_category)
                 VALUES (:org,:actor,:key,'inquiry',:body,:risk,:category)
-            """), dict(org=seed.ORG, actor=seed.PARENT, key=str(uuid4()), body=PRIVATE, risk=risk,
+            """, writes={'body': 'requests.body'}), dict(org=seed.ORG, actor=seed.PARENT, key=str(uuid4()), body=PRIVATE, risk=risk,
                        category="child_safety" if risk == "urgent" else None))
     before = rows()
     assert all(row["risk_reason"] is None for row in before)

@@ -4,6 +4,7 @@ from uuid import uuid4
 
 from alembic import command
 from alembic.script import ScriptDirectory
+from db.seeds.pii import seed_text
 from sqlalchemy import text
 
 from app.core.db import transaction
@@ -17,7 +18,7 @@ def test_risky_inquiry_skips_answer_model_and_saves_risk(db_client, seeded_db, m
     assert Writer.calls == []  # 자료·검사 AI 모두 안 불렀어요
     assert not card["draft"].get("text") and card["check_result"] is None and evidence == [] and messages == 1
     with transaction() as connection:
-        req = connection.execute(text("SELECT * FROM requests WHERE id=:id"), {"id": card["request_id"]}).mappings().one()
+        req = connection.execute(seed_text(connection, "SELECT * FROM requests WHERE id=:id", reads=('requests.title', 'requests.body')), {"id": card["request_id"]}).mappings().one()
         kinds = connection.scalars(text("SELECT kind FROM cards WHERE request_id=:id ORDER BY kind"),
                                    {"id": card["request_id"]}).all()
     assert (req["type"], req["status"], req["risk_level"], req["risk_category"]) == (
@@ -29,11 +30,11 @@ def test_0011_round_trip_keeps_complaint_risk_and_clears_other_types(seeded_db, 
     rows = {kind: uuid4() for kind in ("inquiry", "consultation", "complaint")}
     with seeded_db.begin() as connection:
         for kind, request_id in rows.items():
-            connection.execute(text("""
+            connection.execute(seed_text(connection, """
                 INSERT INTO requests (id,org_id,classroom_id,child_id,requester_id,client_request_id,type,body,
                                       risk_level,risk_category)
-                VALUES (:id,:org,:class,:child,:parent,:key,:type,'[TEST] 위험 등급','urgent','child_safety')
-            """), {"id": request_id, "org": seed.ORG, "class": seed.CLASS_STAR, "child": seed.CHILD,
+                VALUES (:id,:org,:class,:child,:parent,:key,:type,:_pii_body,'urgent','child_safety')
+            """, writes={'_pii_body': 'requests.body'}, defaults={'_pii_body': '[TEST] 위험 등급'}), {"id": request_id, "org": seed.ORG, "class": seed.CLASS_STAR, "child": seed.CHILD,
                    "parent": seed.PARENT, "key": f"test-0011-{kind}", "type": kind})
     command.downgrade(alembic_config, "0010")
     with seeded_db.connect() as connection:

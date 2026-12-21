@@ -10,6 +10,7 @@ from threading import Event
 import pytest
 from fastapi import BackgroundTasks
 from fastapi.testclient import TestClient
+from db.seeds.pii import seed_text
 from sqlalchemy import text
 
 from app.core.auth import issue_token
@@ -332,7 +333,7 @@ def test_background_claims_running_and_deduplicates_concurrent_input(db_client, 
         try:
             assert started.wait(15)
             with seeded_db.connect() as connection:
-                entry = connection.execute(text("SELECT * FROM daily_note_inputs")).mappings().one()
+                entry = connection.execute(seed_text(connection, "SELECT * FROM daily_note_inputs", reads=('daily_note_inputs.activities', 'daily_note_inputs.supplies'))).mappings().one()
                 assert entry["draft_status"] == "running"
                 assert connection.scalar(text("SELECT count(*) FROM daily_notes")) == 0
             duplicate = draft(db_client, teacher, activities="중복 입력")
@@ -523,10 +524,10 @@ def test_menu_with_that_days_row_wins_over_newer_preview(db_client, teacher, see
                            {"id": seed.MENU, "day": today - timedelta(days=3)})
         connection.execute(text("UPDATE document_chunks SET content=:content WHERE document_id=:id"), {
             "id": seed.MENU, "content": f"| 날짜 | 점심 |\n| --- | --- |\n| {today:%m-%d}(오늘) | [TEST] 그날 점심 |"})
-        preview = connection.scalar(text("""
+        preview = connection.scalar(seed_text(connection, """
             INSERT INTO documents (org_id,title,doc_type,source,effective_from,ingest_status,content_sha256)
-            VALUES (:org,'[TEST] 다음 주 식단 미리보기','menu','virtual',:day,'succeeded','test-preview') RETURNING id
-        """), {"org": seed.ORG, "day": today - timedelta(days=1)})
+            VALUES (:org,:_pii_title,'menu','virtual',:day,'succeeded','test-preview') RETURNING id
+        """, writes={'_pii_title': 'documents.title'}, defaults={'_pii_title': '[TEST] 다음 주 식단 미리보기'}), {"org": seed.ORG, "day": today - timedelta(days=1)})
         connection.execute(text("INSERT INTO document_chunks (document_id,org_id,chunk_index,content) VALUES (:id,:org,0,:content)"),
                            {"id": preview, "org": seed.ORG,
                             "content": f"| 날짜 | 점심 |\n| --- | --- |\n| {today + timedelta(days=7):%m-%d}(다음 주) | [TEST] 다음 주 점심 |"})
@@ -636,10 +637,10 @@ def test_a_supplies_require_original_and_date(db_client, teacher, seeded_db, des
     if document_day:
         day = datetime.now(KST).date() + timedelta(days=document_day)
         with seeded_db.begin() as conn:
-            doc = conn.scalar(text("""
+            doc = conn.scalar(seed_text(conn, """
                 INSERT INTO documents(org_id,title,doc_type,source,visibility,ingest_status,content_sha256)
-                VALUES (:org,'[TEST] 행사','notice','virtual','parents','succeeded','test-supplies') RETURNING id
-            """), dict(org=seed.ORG))
+                VALUES (:org,:_pii_title,'notice','virtual','parents','succeeded','test-supplies') RETURNING id
+            """, writes={'_pii_title': 'documents.title'}, defaults={'_pii_title': '[TEST] 행사'}), dict(org=seed.ORG))
             conn.execute(text("""
                 INSERT INTO document_chunks(document_id,org_id,chunk_index,content) VALUES (:doc,:org,0,:content)
             """), dict(doc=doc, org=seed.ORG, content=f"{day} 별빛축제 수건"))

@@ -7,6 +7,8 @@ import json
 import pytest
 from sqlalchemy import text
 
+from app.core.pii_fields import pii_text
+
 from agents import llm
 from app.core import config, users
 from app.core.schedule import KST, working_day
@@ -109,10 +111,10 @@ def test_record_citation_checked_again_at_save(instruction, db_client, seeded_db
     monkeypatch.setenv("ANSWER_GATHER", "agent")
     day = datetime.now(KST).date()
     with seeded_db.begin() as conn:
-        record = conn.scalar(text("""
+        record = conn.scalar(pii_text("""
             INSERT INTO daily_records(org_id,classroom_id,child_id,note_date,body,author_id)
-            VALUES (:org,:room,:child,:day,'[TEST] 달팽이를 빚었어요',:author) RETURNING id
-        """), dict(org=seed.ORG, room=seed.CLASS_STAR, child=seed.CHILD, day=day, author=seed.TEACHER))
+            VALUES (:org,:room,:child,:day,:pii_value,:author) RETURNING id
+        """, writes={'pii_value': 'daily_records.body'}, defaults={'pii_value': '[TEST] 달팽이를 빚었어요'}), dict(org=seed.ORG, room=seed.CLASS_STAR, child=seed.CHILD, day=day, author=seed.TEACHER))
 
     def model(self, system, user):
         if self.role == "SUPERVISOR":

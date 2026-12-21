@@ -7,6 +7,8 @@ from uuid import uuid4
 import pytest
 from alembic import command
 from alembic.config import Config
+from db.seeds.pii import seed_text
+from app.core.pii_fields import codec_row
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 
@@ -29,7 +31,7 @@ def reader(table):
                            dict(id=key, org=org_id)).mappings().one_or_none()
         if not row:
             raise ApiError(404, "NOT_FOUND")
-        return dict(row)
+        return codec_row(row, table, decrypting=True)
     return read
 
 
@@ -55,10 +57,10 @@ def assign(conn, work="inquiry", source="request", key=None, child=seed.CHILD):
     args = dict(org=ORG, room=seed.CLASS_STAR, teacher=seed.TEACHER, incident=uuid4(), child=child,
                 source=source, work=work, role=ROUTES[work], parent=seed.PARENT)
     if key is None:
-        key = conn.scalar(text("""
+        key = conn.scalar(seed_text(conn, """
             INSERT INTO requests(org_id,classroom_id,child_id,requester_id,client_request_id,type,body)
-            VALUES (:org,:room,:child,:parent,gen_random_uuid()::text,:work,'[TEST]') RETURNING id
-        """), args)
+            VALUES (:org,:room,:child,:parent,gen_random_uuid()::text,:work,:_pii_body) RETURNING id
+        """, writes={'_pii_body': 'requests.body'}, defaults={'_pii_body': '[TEST]'}), args)
     return conn.scalar(text("""
         INSERT INTO agent_dispatch(org_id,incident_id,input_version,seq,work_type,role,source_kind,source_id,
                                    classroom_id,teacher_id,child_id,trace_id)
@@ -104,7 +106,7 @@ def test_draft_and_ranked_evidence_rollback(conn):
     with pytest.raises(IntegrityError) as exc:
         cards.update_card(conn, ORG, cid, 2, changes)
     assert exc.value.orig.sqlstate == "23503" and cards.get_card(conn, ORG, cid) == before
-    query = text("SELECT chunk_id,rank,quote FROM card_evidence WHERE card_id=:id ORDER BY rank")
+    query = seed_text(conn, "SELECT chunk_id,rank,quote FROM card_evidence WHERE card_id=:id ORDER BY rank", reads=('card_evidence.quote',))
     assert conn.execute(query, dict(id=cid)).all() == [(a, 1, "[TEST]")]
     changes["evidence"] = [{"chunk_id": b}, {"chunk_id": str(b)}, old]
     cards.update_card(conn, ORG, cid, 2, changes)

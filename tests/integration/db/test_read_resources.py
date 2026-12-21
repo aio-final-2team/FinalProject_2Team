@@ -3,6 +3,7 @@
 from datetime import datetime
 
 import pytest
+from db.seeds.pii import seed_text
 from sqlalchemy import text
 
 from app.mock import seed
@@ -25,12 +26,12 @@ def test_request_detail_reads_full_conversation_without_mutation(db_client, teac
                            {**values, "at": at})
         connection.execute(text("UPDATE request_messages SET created_at=:at WHERE request_id=:id"),
                            {**values, "at": at})
-        connection.execute(text("""
+        connection.execute(seed_text(connection, """
             INSERT INTO request_messages (org_id,request_id,sender_type,sender_id,body)
-            VALUES (:org,:id,'user',:teacher,'[TEST] 교직원'),
-                   (:org,:id,'agent',NULL,'[TEST] 공개 대화'),
-                   (:org,:id,'user',:parent,'[TEST] 보호자 추가 대화')
-        """), values)
+            VALUES (:org,:id,'user',:teacher,:_pii_body),
+                   (:org,:id,'agent',NULL,:_fixture_body1),
+                   (:org,:id,'user',:parent,:_fixture_body2)
+        """, writes={'_pii_body': 'request_messages.body', '_fixture_body1': 'request_messages.body', '_fixture_body2': 'request_messages.body'}, defaults={'_pii_body': '[TEST] 교직원', '_fixture_body1': '[TEST] 공개 대화', '_fixture_body2': '[TEST] 보호자 추가 대화'}), values)
         before = connection.scalar(text("SELECT count(*) FROM events"))
     for _ in range(2):
         response = db_client.get(f"/api/v1/requests/{seed.REQUEST_COUGH}", headers=teacher)
@@ -51,13 +52,13 @@ def test_seed_backfills_legacy_request_once_and_preserves_existing_content(seede
     with seeded_db.begin() as connection:
         connection.execute(text("DELETE FROM request_messages WHERE request_id=:id"), {"id": seed.REQUEST_COUGH})
         connection.execute(text("UPDATE requests SET title=NULL WHERE id=:id"), {"id": seed.REQUEST_COUGH})
-        connection.execute(text("UPDATE requests SET title='[TEST] 교사가 고친 제목' WHERE id=:id"),
+        connection.execute(seed_text(connection, "UPDATE requests SET title=:_pii_title WHERE id=:id", writes={'_pii_title': 'requests.title'}, defaults={'_pii_title': '[TEST] 교사가 고친 제목'}),
                            {"id": seed.REQUEST_PICKUP})
         seed_demo(connection)
         seed_demo(connection)
-        assert connection.scalar(text("SELECT title FROM requests WHERE id=:id"), {"id": seed.REQUEST_COUGH}) == "기침해요"
-        assert connection.scalar(text("SELECT title FROM requests WHERE id=:id"), {"id": seed.REQUEST_PICKUP}) == "[TEST] 교사가 고친 제목"
-        messages = connection.execute(text("SELECT * FROM request_messages WHERE request_id=:id"),
+        assert connection.scalar(seed_text(connection, "SELECT title FROM requests WHERE id=:id", reads=('requests.title',)), {"id": seed.REQUEST_COUGH}) == "기침해요"
+        assert connection.scalar(seed_text(connection, "SELECT title FROM requests WHERE id=:id", reads=('requests.title',)), {"id": seed.REQUEST_PICKUP}) == "[TEST] 교사가 고친 제목"
+        messages = connection.execute(seed_text(connection, "SELECT * FROM request_messages WHERE request_id=:id", reads=('request_messages.body',)),
                                       {"id": seed.REQUEST_COUGH}).mappings().all()
         assert len(messages) == 1 and messages[0]["body"] == "기침해요"
         assert connection.scalar(text("SELECT count(*) FROM request_messages")) == len(seed.DEMO_NOTE_REQUESTS)

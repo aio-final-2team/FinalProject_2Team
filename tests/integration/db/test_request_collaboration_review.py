@@ -4,6 +4,7 @@ from dataclasses import replace
 from uuid import uuid4
 
 import pytest
+from db.seeds.pii import seed_text
 from sqlalchemy import text
 
 from app import backend
@@ -95,10 +96,10 @@ def test_forecast_is_cited_and_fetched_once(db_client, seeded_db, monkeypatch):
     with seeded_db.connect() as connection:
         card = connection.execute(text("SELECT * FROM cards WHERE request_id=:id"),
                                   {"id": request_id}).mappings().one()
-        titles = connection.scalars(text("""
+        titles = connection.scalars(seed_text(connection, """
             SELECT d.title FROM card_evidence e JOIN document_chunks ch ON ch.id=e.chunk_id
             JOIN documents d ON d.id=ch.document_id WHERE e.card_id=:card
-        """), {"card": card["id"]}).all()
+        """, reads=('documents.title',)), {"card": card["id"]}).all()
     assert card["draft"]["text"] == "[TEST] 예보를 확인해 주세요."
     assert any(title.startswith("기상청 단기예보") for title in titles)
     assert FakeWeather.calls == 1 and ForecastModel.calls == ["DOCUMENT", "CHECKER"]
@@ -124,10 +125,10 @@ def test_memory_failure_keeps_inquiry_draft(db_client, seeded_db, monkeypatch):
 
 def test_context_excludes_inactive_and_out_of_period_teacher(seeded_db):
     with seeded_db.begin() as connection:
-        request_id = connection.scalar(text("""
+        request_id = connection.scalar(seed_text(connection, """
             INSERT INTO requests(org_id,classroom_id,child_id,requester_id,client_request_id,type,body,title)
-            VALUES (:org,:class,:child,:parent,:key,'inquiry','[TEST] 담임','[TEST] 담임') RETURNING id
-        """), {"org": seed.ORG, "class": seed.CLASS_STAR, "child": seed.CHILD,
+            VALUES (:org,:class,:child,:parent,:key,'inquiry',:_pii_body,:_pii_title) RETURNING id
+        """, writes={'_pii_body': 'requests.body', '_pii_title': 'requests.title'}, defaults={'_pii_body': '[TEST] 담임', '_pii_title': '[TEST] 담임'}), {"org": seed.ORG, "class": seed.CLASS_STAR, "child": seed.CHILD,
                "parent": seed.PARENT, "key": str(uuid4())})
         connection.execute(text("UPDATE classroom_staff SET valid_to=CURRENT_DATE-1 WHERE user_id=:teacher"),
                            {"teacher": seed.TEACHER})

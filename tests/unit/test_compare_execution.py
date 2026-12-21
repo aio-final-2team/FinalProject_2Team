@@ -11,6 +11,8 @@ from unittest.mock import MagicMock
 import pytest
 
 from agents import llm
+from app.core.field_crypto import is_encrypted
+from app.core.pii_fields import codec_row
 from db.seeds import documents
 from tools.eval_compare import env, merge, rerun, run, seed_extra
 
@@ -152,6 +154,9 @@ def test_seed_order_defaults_and_transcripts(tmp_path, monkeypatch):
     documents.seed_vectors.assert_called_once_with(conn)
     queries = [(str(sql), json.loads(args["data"])) for (sql, args), _ in conn.execute.call_args_list]
     assert [sql.split()[2] for sql, _ in queries] == ["requests", "cards"] * 2
+    assert all(is_encrypted(data["body"]) for _, data in queries[::2])
+    # SQL 바인딩은 저장 형식이에요. 시드 순서·내용은 원래 컬럼으로 복원해 비교해요.
+    queries = [(sql, codec_row(data, sql.split()[2], decrypting=True)) for sql, data in queries]
     assert [data["body"] for _, data in queries[::2]] == ["2", "10"]
     assert queries[1][1]["draft"] == {"ok": True}
     assert env.transcripts(tmp_path)["script-2"] == "교사: 안녕하세요"

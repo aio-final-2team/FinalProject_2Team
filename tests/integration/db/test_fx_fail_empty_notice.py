@@ -5,6 +5,8 @@ import json
 import pytest
 from sqlalchemy import text
 
+from app.core.pii_fields import pii_text
+
 from app.modules.documents import reply_service
 from tests.integration.db.test_a_reply import run, start
 from tests.integration.db.test_a_sources import EVENT, TODAY, upload
@@ -87,4 +89,4 @@ def test_no_record_does_not_block_an_independent_fact(seeded_db, monkeypatch):
         card = stored(conn, rid)
         assert card["check_result"]["passed"]
         assert KNOWN in card["draft"]["text"] and "오늘 관찰 내용" in card["draft"]["text"]
-        assert conn.scalar(text("SELECT quote FROM card_evidence WHERE card_id=:id"), dict(id=card["id"])) == KNOWN
+        assert conn.scalar(pii_text("SELECT quote FROM card_evidence WHERE card_id=:id", reads=('card_evidence.quote',)), dict(id=card["id"])) == KNOWN

@@ -2,6 +2,7 @@
 
 import json
 
+from app.core.pii_fields import pii_text
 from sqlalchemy import text
 
 from app.core.request_id import active_trace_id
@@ -25,9 +26,9 @@ def record(connection, req, action, *, card=None, actor_type="system", actor_id=
 
 def set_status(connection, req, to_status, *, action, **event_kw):
     old = req["status"]
-    req.update(connection.execute(text("""
+    req.update(connection.execute(pii_text("""
         UPDATE requests SET status=:status,updated_at=clock_timestamp(),
             closed_at=CASE WHEN :status IN ('completed','rejected') THEN clock_timestamp() ELSE closed_at END
         WHERE id=:id AND org_id=:org RETURNING *
-    """), {"id": req["id"], "org": req["org_id"], "status": to_status}).mappings().one())
+    """, reads=('requests.title', 'requests.body')), {"id": req["id"], "org": req["org_id"], "status": to_status}).mappings().one())
     return record(connection, req, action, from_status=old, to_status=to_status, **event_kw)

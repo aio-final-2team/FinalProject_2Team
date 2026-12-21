@@ -5,6 +5,8 @@ from datetime import timedelta
 import pytest
 from sqlalchemy import text
 
+from app.core.pii_fields import pii_text
+
 from app.core import config, users
 from app.mock import seed
 from app.modules.documents import calendar, ingest, ports
@@ -16,10 +18,10 @@ from tests.integration.db.test_pr2fix_int import design_a as design_a
 
 def alerts(db, doc):
     with db.connect() as conn:
-        return conn.execute(text("""
-            SELECT recipient_id,kind,body FROM notifications
-            WHERE body LIKE :doc ORDER BY id
-        """), dict(doc=f"%{doc['id']}%")).all()
+        items = conn.execute(pii_text("""
+            SELECT recipient_id,kind,body FROM notifications ORDER BY id
+        """, reads=("notifications.body",))).all()
+        return [row for row in items if row.body is not None and str(doc["id"]) in row.body]
 
 
 @pytest.mark.parametrize("new_day", ["2026-12-24", "2027-01-25"])

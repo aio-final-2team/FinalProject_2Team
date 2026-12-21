@@ -8,6 +8,8 @@ from threading import Barrier
 import pytest
 from sqlalchemy import event, text
 
+from app.core.pii_fields import pii_text
+
 from app.api.schemas.notification_settings import NotificationSettings
 from app.core import config, schedule, users
 from app.core.errors import ApiError
@@ -49,10 +51,11 @@ def upload(day, old=None, *, name="숲소풍", room=seed.CLASS_STAR, kind="sched
 
 def reminders(db, name="숲소풍"):
     with db.connect() as conn:
-        return conn.execute(text("""
+        rows = conn.execute(pii_text("""
             SELECT id,recipient_id,body,deliver_after,status,dedupe_key FROM notifications
-            WHERE body LIKE :name ORDER BY deliver_after,id
-        """), dict(name=f"%{name}%")).mappings().all()
+            ORDER BY deliver_after,id
+        """, reads=("notifications.body",))).mappings().all()
+        return [row for row in rows if row["body"] is not None and name in row["body"]]
 
 
 @pytest.mark.parametrize("design", ["a", "legacy"], indirect=True)
@@ -111,7 +114,8 @@ def test_pending_conflict_and_rollback_keep_the_old_plan(seeded_db, monkeypatch)
     staged = []
 
     def fail(connection, row, version):
-        staged.append(connection.scalar(text("SELECT count(*) FROM notifications WHERE body LIKE '%2032-12-20%'")))
+        staged.append(sum(body is not None and "2032-12-20" in body for body in connection.scalars(
+            pii_text("SELECT body FROM notifications", reads=("notifications.body",)))))
         raise RuntimeError("[TEST] 배정 실패")
 
     monkeypatch.setattr(ingest, "_enqueue_checks", fail)

@@ -6,6 +6,7 @@ from datetime import timedelta
 import json
 from uuid import UUID
 
+from app.core.pii_fields import pii_text, codec_row
 from sqlalchemy import text
 from sqlalchemy.engine import Connection
 
@@ -26,7 +27,7 @@ KEEP = timedelta(days=CONSULTATION_DRAFT_KEEP_DAYS)
 def edit(user, booking_id):
     with transaction() as connection:
         booking = _booking(connection, user, booking_id)
-        row = connection.execute(text("SELECT * FROM consultation_notes WHERE booking_id=:id FOR UPDATE"),
+        row = connection.execute(pii_text("SELECT * FROM consultation_notes WHERE booking_id=:id FOR UPDATE", reads=('consultation_notes.failure_reason',)),
                                  {"id": booking_id}).mappings().one_or_none()
         original = dict(row) if row else None
         box = {"note": deepcopy(original)}
@@ -38,7 +39,7 @@ def edit(user, booking_id):
             updates = ",".join(f"{f}=excluded.{f}" for f in fields if f != "booking_id")
             connection.execute(text(f"INSERT INTO consultation_notes ({','.join(fields)}) VALUES ({','.join(values)}) "
                                     f"ON CONFLICT (booking_id) DO UPDATE SET {updates}"),
-                               {k: json.dumps(v, ensure_ascii=False) if k in JSON_FIELDS and v is not None else v for k, v in note.items()})
+                               {k: json.dumps(v, ensure_ascii=False) if k in JSON_FIELDS and v is not None else v for k, v in codec_row(note, "consultation_notes").items()})
             audit.note_changed(connection, user, booking, original, note)
 
             if config.settings.agent_design == "a" and note["status"] == "pending" and (
@@ -51,8 +52,8 @@ def claim(note_id):
     with transaction() as connection:
         if store.started_design(connection, "consult_summary", note_id) == "a":
             return None  # 재전달도 감독 선점 경로만 쓴다.
-        row = connection.execute(text("UPDATE consultation_notes SET status='processing',updated_at=now() "
-                                      "WHERE id=:id AND status='pending' RETURNING *"),
+        row = connection.execute(pii_text("UPDATE consultation_notes SET status='processing',updated_at=now() "
+                                      "WHERE id=:id AND status='pending' RETURNING *", reads=('consultation_notes.failure_reason',)),
                                  {"id": note_id}).mappings().one_or_none()
         return dict(row, child_id=audit.legacy_child(connection, row)) if row else None
 
@@ -61,12 +62,12 @@ def finish(note_id, *, pending=False, **changes):
     with transaction() as connection:
         if pending and store.started_design(connection, "consult_summary", note_id) == "a":
             return
-        connection.execute(text("""
+        connection.execute(pii_text("""
             UPDATE consultation_notes SET status=:status,ai_original=CAST(:ai_original AS jsonb),
               drafted_at=CASE WHEN :status='draft' THEN now() END,
               content=CAST(:content AS jsonb),failure_reason=:failure_reason,updated_at=now()
             WHERE id=:id AND status=:previous
-        """), {"id": note_id, "previous": "pending" if pending else "processing",
+        """, writes={'failure_reason': 'consultation_notes.failure_reason'}), {"id": note_id, "previous": "pending" if pending else "processing",
                **{k: json.dumps(v, ensure_ascii=False) if k in JSON_FIELDS and v is not None else v for k, v in changes.items()}})
 
 

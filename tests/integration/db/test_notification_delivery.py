@@ -6,6 +6,7 @@ from threading import Event
 
 from alembic import command
 import pytest
+from db.seeds.pii import seed_text
 from sqlalchemy import text
 
 from app.core import users
@@ -18,15 +19,15 @@ NOW = datetime(2026, 12, 1, 10, tzinfo=KST)
 
 def insert(engine, key="[TEST] notice", recipient=seed.PARENT, after=NOW, status="pending"):
     with engine.begin() as connection:
-        return connection.scalar(text("""
+        return connection.scalar(seed_text(connection, """
             INSERT INTO notifications(org_id,recipient_id,kind,title,dedupe_key,deliver_after,next_attempt_at,status)
-            VALUES (:org,:user,'new_card','[TEST] 알림',:key,:after,:after,:status) RETURNING id
-        """), {"org": seed.ORG, "user": recipient, "key": key, "after": after, "status": status})
+            VALUES (:org,:user,'new_card',:_pii_title,:key,:after,:after,:status) RETURNING id
+        """, writes={'_pii_title': 'notifications.title'}, defaults={'_pii_title': '[TEST] 알림'}), {"org": seed.ORG, "user": recipient, "key": key, "after": after, "status": status})
 
 
 def notice(engine, notification_id):
     with engine.connect() as connection:
-        return dict(connection.execute(text("SELECT * FROM notifications WHERE id=:id"),
+        return dict(connection.execute(seed_text(connection, "SELECT * FROM notifications WHERE id=:id", reads=('notifications.title', 'notifications.body')),
                                        {"id": notification_id}).mappings().one())
 
 
@@ -166,12 +167,12 @@ def test_concurrent_delivery_locks_each_notification_once(seeded_db, monkeypatch
 def test_event_dedupe_and_work_hours(recipient, risk, category, immediate, seeded_db):
     outside = datetime(2026, 12, 4, 18, tzinfo=KST)
     with seeded_db.begin() as connection:
-        req = dict(connection.execute(text("SELECT * FROM requests WHERE id=:id"),
+        req = dict(connection.execute(seed_text(connection, "SELECT * FROM requests WHERE id=:id", reads=('requests.title', 'requests.body')),
                                       {"id": seed.REQUEST_COUGH}).mappings().one())
         event = {"id": 123456, "card_id": None, "created_at": outside}
         for _ in range(2):
             notifications.enqueue(connection, event, {**req, "risk_level": risk, "risk_category": category}, recipient, "new_card")
-        row = connection.execute(text("SELECT * FROM notifications WHERE dedupe_key=:key"),
+        row = connection.execute(seed_text(connection, "SELECT * FROM notifications WHERE dedupe_key=:key", reads=('notifications.title', 'notifications.body')),
                                  {"key": f"event:{event['id']}:{recipient}"}).mappings().one()
         assert row["deliver_after"] == (outside if immediate else datetime(2026, 12, 7, 9, tzinfo=KST))
     assert delivery.deliver_pending(outside-timedelta(seconds=1)) == 0
@@ -213,10 +214,10 @@ def test_backoff_crossing_closing_time_waits_until_next_workday(seeded_db, monke
 def test_retry_column_backfills_existing_notification_and_round_trips(seeded_db, alembic_config):
     command.downgrade(alembic_config, "0004")
     with seeded_db.begin() as connection:
-        old = dict(connection.execute(text("""
+        old = dict(connection.execute(seed_text(connection, """
             INSERT INTO notifications(org_id,recipient_id,kind,title,dedupe_key)
-            VALUES (:org,:user,'new_card','[TEST] 이전 알림','[TEST] migration') RETURNING *
-        """), {"org": seed.ORG, "user": seed.PARENT}).mappings().one())
+            VALUES (:org,:user,'new_card',:_pii_title,'[TEST] migration') RETURNING *
+        """, reads=('notifications.title', 'notifications.body'), writes={'_pii_title': 'notifications.title'}, defaults={'_pii_title': '[TEST] 이전 알림'}), {"org": seed.ORG, "user": seed.PARENT}).mappings().one())
     command.upgrade(alembic_config, "head")
     row = notice(seeded_db, old["id"])
     assert row.pop("next_attempt_at") is not None and row == old

@@ -9,6 +9,8 @@ from time import perf_counter_ns
 
 from sqlalchemy import text
 
+from app.core.pii_fields import pii_text
+
 from agents.graphs import daily_note
 from app.core.constants import CARE_NOTE_CATEGORIES, REJECTION_REASON_LABELS
 from app.mock import seed
@@ -28,28 +30,29 @@ def grow(conn, rid, previous, size):
     params = dict(org=ORG, child=seed.CHILD, teacher=seed.TEACHER, parent=seed.PARENT,
                   lo=previous + 1, hi=size, categories=list(CARE_NOTE_CATEGORIES), codes=list(REJECTION_REASON_LABELS),
                   rid=rid, marker=MARKER, message=MESSAGE)
-    conn.execute(text("""
-        INSERT INTO memories(org_id, owner_id, child_id, kind, content, structured)
-        SELECT :org, CASE WHEN k='tone' THEN CAST(:teacher AS uuid) ELSE CAST(:parent AS uuid) END,
-            CASE WHEN k='care_note' THEN CAST(:child AS uuid) END, k,
-            :marker || ' ' || k || ' ' || lpad(i::text, 4, '0'),
-            CASE WHEN k='care_note' THEN jsonb_build_object('category',
-                (CAST(:categories AS text[]))[1+(i-1)%cardinality(CAST(:categories AS text[]))]) ELSE '{}'::jsonb END
-        FROM generate_series(CAST(:lo AS int),CAST(:hi AS int)) i CROSS JOIN unnest(ARRAY['tone','preference','care_note']) k ORDER BY i
-    """), params)
-    conn.execute(text("""
-        INSERT INTO memory_rules(org_id, owner_id, reason_code, rule_text, rule_json, status, created_at)
-        SELECT :org, :teacher, coalesce((CAST(:codes AS text[]))[i], 'test_' || i),
-            :marker || ' 규칙 ' || lpad(i::text, 4, '0'), '{}', 'active', now()+i*interval '1 microsecond'
-        FROM generate_series(CAST(:lo AS int),CAST(:hi AS int)) i
-    """), params)
-    return conn.scalar(text("""
+    conn.execute(pii_text("""
+        INSERT INTO memories(org_id,owner_id,child_id,kind,content,structured)
+        VALUES (:org,:owner,:child,:kind,:content,CAST(:structured AS jsonb))
+    """, writes={"content": "memories.content"}), [dict(
+        org=ORG, owner=seed.TEACHER if kind == 'tone' else seed.PARENT,
+        child=seed.CHILD if kind == 'care_note' else None, kind=kind,
+        content=f"{MARKER} {kind} {i:04d}", structured=json.dumps(
+            {"category": CARE_NOTE_CATEGORIES[(i-1) % len(CARE_NOTE_CATEGORIES)]} if kind == 'care_note' else {}))
+        for i in range(previous + 1, size + 1) for kind in ('tone', 'preference', 'care_note')])
+    codes = list(REJECTION_REASON_LABELS)
+    conn.execute(pii_text("""
+        INSERT INTO memory_rules(org_id,owner_id,reason_code,rule_text,rule_json,status,created_at)
+        VALUES (:org,:teacher,:code,:content,'{}','active',now()+:position*interval '1 microsecond')
+    """, writes={"content": "memory_rules.rule_text"}), [dict(
+        org=ORG, teacher=seed.TEACHER, code=codes[i-1] if i <= len(codes) else f"test_{i}",
+        content=f"{MARKER} 규칙 {i:04d}", position=i) for i in range(previous + 1, size + 1)])
+    return conn.scalar(pii_text("""
         WITH added AS (
             INSERT INTO request_messages(org_id, request_id, sender_type, sender_id, body)
             SELECT :org, :rid, 'user', :parent, :message FROM generate_series(greatest(CAST(:lo AS int),2),CAST(:hi AS int))
             RETURNING id
         ) SELECT max(id) FROM added
-    """), params)
+    """, writes={"message": "request_messages.body"}), params)
 
 
 class Meter:

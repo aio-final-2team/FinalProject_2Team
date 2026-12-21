@@ -5,6 +5,8 @@ import json
 import pytest
 from sqlalchemy import text
 
+from app.core.pii_fields import pii_text
+
 from app.modules.cards import commands as cards
 from app.modules.documents import reply_service
 from app.modules.requests import commands
@@ -73,7 +75,7 @@ def test_one_send_preserves_both_reviews_and_citations(db_client, seeded_db, mon
         card = cards.get_card(conn, ORG, rows[0].card_id)
         assert card["status"] == "pending" and card["check_result"]["passed"]
         assert card["draft"]["text"].splitlines() == ([COLOR] if same else [COLOR, DEADLINE])
-        quotes = conn.scalars(text("SELECT quote FROM card_evidence WHERE card_id=:id ORDER BY rank"),
+        quotes = conn.scalars(pii_text("SELECT quote FROM card_evidence WHERE card_id=:id ORDER BY rank", reads=('card_evidence.quote',)),
                               dict(id=card["id"])).all()
         assert len(quotes) == (1 if one_source else 2)
         assert "\n".join(quotes).splitlines() == ([COLOR] if same else [COLOR, DEADLINE])
@@ -111,7 +113,7 @@ def test_personal_and_document_reads_remain_per_question(seeded_db, monkeypatch)
         assert one.card_id == two.card_id and two.payload["evidence_ids"] == [str(record)]
         card = cards.get_card(conn, ORG, one.card_id)
         assert card["draft"]["record_evidence"][0]["record_id"] == str(record)
-        assert conn.scalar(text("SELECT quote FROM card_evidence WHERE card_id=:id"), dict(id=one.card_id)) == COLOR
+        assert conn.scalar(pii_text("SELECT quote FROM card_evidence WHERE card_id=:id", reads=('card_evidence.quote',)), dict(id=one.card_id)) == COLOR
 
 
 @pytest.mark.parametrize("mode", ["partial", "gap", "uncertain", "denied", "urgent", "failure", "notice"])

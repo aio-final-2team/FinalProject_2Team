@@ -8,6 +8,7 @@ import json
 from contextlib import nullcontext
 from datetime import datetime
 
+from app.core.pii_fields import pii_text
 from sqlalchemy import text
 
 from app.core.pii_fields import read_row
@@ -74,7 +75,7 @@ def child_in_scope(user, child_id, *, connection=None):
 
 def request_in_scope(user, request_id, *, connection=None):
     with (transaction() if connection is None else nullcontext(connection)) as connection:
-        row = connection.execute(text("SELECT * FROM requests WHERE id=:id AND org_id=:org"),
+        row = connection.execute(pii_text("SELECT * FROM requests WHERE id=:id AND org_id=:org", reads=('requests.title', 'requests.body')),
                                  {"id": request_id, "org": user.org_id}).mappings().one_or_none()
         allowed = False
         if row is not None:
@@ -119,7 +120,7 @@ def note_input_in_scope(user, input_id, *, connection=None):
     if user.role not in ("teacher", "director"):
         raise ApiError(403, "FORBIDDEN_ROLE")
     with (transaction() if connection is None else nullcontext(connection)) as connection:
-        row = connection.execute(text("SELECT * FROM daily_note_inputs WHERE id=:id AND org_id=:org"),
+        row = connection.execute(pii_text("SELECT * FROM daily_note_inputs WHERE id=:id AND org_id=:org", reads=('daily_note_inputs.activities', 'daily_note_inputs.supplies')),
                                  {"id": input_id, "org": user.org_id}).mappings().one_or_none()
         allowed = row is not None and _classroom(connection, user, row["classroom_id"])
     return _checked(user, row, allowed, "note_input", input_id)

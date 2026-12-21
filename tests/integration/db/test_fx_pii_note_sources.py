@@ -5,6 +5,8 @@ from dataclasses import replace
 import pytest
 from sqlalchemy import text
 
+from app.core.pii_fields import pii_text
+
 from app.core import config
 from app.mock import seed
 from tests.integration.db.test_daily_notes_runner import BASE, draft, notes, teacher as teacher
@@ -19,10 +21,10 @@ def test_document_must_cover_child_classroom(db_client, seeded_db, teacher, monk
         conn.execute(text("""
             INSERT INTO classroom_staff(org_id,classroom_id,user_id) VALUES (:org,:room,:teacher)
         """), dict(org=seed.ORG, room=seed.CLASS_SUN, teacher=seed.TEACHER))
-        doc = conn.scalar(text("""
+        doc = conn.scalar(pii_text("""
             INSERT INTO documents(org_id,title,doc_type,source,visibility,ingest_status,content_sha256)
-            VALUES (:org,'[TEST] 안내','notice','virtual','parents','succeeded','test-note-scope') RETURNING id
-        """), dict(org=seed.ORG))
+            VALUES (:org,:pii_value,'notice','virtual','parents','succeeded','test-note-scope') RETURNING id
+        """, writes={'pii_value': 'documents.title'}, defaults={'pii_value': '[TEST] 안내'}), dict(org=seed.ORG))
 
     def include(room):
         with seeded_db.begin() as conn:

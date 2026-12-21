@@ -10,6 +10,7 @@ import argparse
 from datetime import datetime
 
 from argon2 import PasswordHasher
+from db.seeds.pii import seed_text
 from sqlalchemy import text
 
 
@@ -94,30 +95,34 @@ def seed_demo(connection, *, refresh_note_requests=False, write_media=True, sign
         """), {**room, "org_id": seed.ORG})
     seed_busy_blocks(connection)
     for document_id, title, kind, status, content in seed.DEMO_DOCUMENTS:
-        connection.execute(text("""
+        connection.execute(seed_text(connection, """
             INSERT INTO documents (id,org_id,title,doc_type,source,status,ingest_status,content_sha256)
             VALUES (:id,:org,:title,:kind,'virtual',:status,'succeeded',:sha) ON CONFLICT DO NOTHING
-        """), {"id": document_id, "org": seed.ORG, "title": title, "kind": kind,
+        """, writes={'title': 'documents.title'}), {"id": document_id, "org": seed.ORG, "title": title, "kind": kind,
                "status": status, "sha": f"demo:{document_id}"})
         connection.execute(text("""
             INSERT INTO document_chunks (document_id,org_id,chunk_index,content)
             VALUES (:id,:org,0,:content) ON CONFLICT DO NOTHING
         """), {"id": document_id, "org": seed.ORG, "content": content})
     for request in seed.DEMO_NOTE_REQUESTS:
-        connection.execute(text("""
+        connection.execute(seed_text(connection, """
             INSERT INTO requests (id,org_id,classroom_id,child_id,requester_id,client_request_id,type,title,body,created_at)
-            VALUES (:id,:org,:class,:child_id,:requester_id,:key,:type,:body,:body,:now)
+            VALUES (:id,:org,:class,:child_id,:requester_id,:key,:type,:title,:body,:now)
             ON CONFLICT (id) DO UPDATE SET title=coalesce(requests.title, EXCLUDED.title)
-        """), {**request, "org": seed.ORG, "class": seed.CLASS_STAR, "key": f"demo:{request['id']}",
+        """, writes={'body': 'requests.body', 'title': 'requests.title'}), {**request, "title": request["body"], "org": seed.ORG, "class": seed.CLASS_STAR, "key": f"demo:{request['id']}",
                "now": request.get("created_at", datetime.now(KST))})
         # 이전 데모 DB에도 첫 보호자 메시지를 한 번만 채워요. 이미 있는 대화는 덮어쓰지 않아요.
-        connection.execute(text("""
-            INSERT INTO request_messages (request_id,org_id,sender_type,sender_id,body,created_at)
-            SELECT r.id,r.org_id,'user',r.requester_id,r.body,r.created_at FROM requests r
+        message_values = connection.execute(seed_text(connection, """
+            SELECT r.id,r.org_id,r.requester_id,r.body,r.created_at FROM requests r
             WHERE r.id=:id AND r.org_id=:org AND NOT EXISTS (
                 SELECT 1 FROM request_messages m WHERE (m.request_id,m.org_id)=(r.id,r.org_id)
                   AND m.sender_type='user' AND m.sender_id=r.requester_id)
-        """), {"id": request["id"], "org": seed.ORG})
+        """, reads=('requests.body',)), {"id": request["id"], "org": seed.ORG}).mappings().all()
+        for msg in message_values:
+            connection.execute(seed_text(connection, """
+                INSERT INTO request_messages(request_id,org_id,sender_type,sender_id,body,created_at)
+                VALUES (:id,:org_id,'user',:requester_id,:body,:created_at)
+            """, writes={'body': 'request_messages.body'}), dict(msg))
     if refresh_note_requests:
         now = datetime.now(KST)
         latest = max(r["created_at"].astimezone(KST).date() for r in seed.DEMO_NOTE_REQUESTS if "created_at" in r)
@@ -172,10 +177,10 @@ def seed_feed(connection, withdrawn=frozenset(), *, write_media=True):
         if post.get("share_neighborhood") and not has_neighborhood:
             continue
         columns, values = (",share_neighborhood", ",:share_neighborhood") if has_neighborhood else ("", "")
-        connection.scalar(text(f"""
+        connection.scalar(seed_text(connection, f"""
             INSERT INTO feed_posts(id,org_id,lane,classroom_id,author_id,body,created_at{columns})
             VALUES (:id,:org,:lane,:classroom_id,:author_id,:body,:now{values}) ON CONFLICT DO NOTHING RETURNING id
-        """), {"share_neighborhood": False, **post, "org": seed.ORG, "now": seed.FEED_CREATED_AT})
+        """, writes={'body': 'feed_posts.body'}), {"share_neighborhood": False, **post, "org": seed.ORG, "now": seed.FEED_CREATED_AT})
     legacy_sha = media.inspect(seed.feed_png())["sha256"]
     for photo_id, post_id, tags in seed.FEED_PHOTOS:
         # 작성자가 지운 시드 글과 퇴소한 아이가 태그된 사진은 기동 때도 복원하지 않아요.

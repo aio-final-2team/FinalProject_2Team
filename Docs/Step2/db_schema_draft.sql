@@ -1,6 +1,6 @@
 -- 유치온 DB 스키마 초안 (T09) · 문서 버전 v0.48 (0047 기록·감사 사슬과 얼굴 등록 0049·이름 생일 암호화 0050 반영)
 -- 설계서: Docs/Step2/DB_스키마_설계서.md
--- 이 파일은 최종 설계 모양이에요. 실제 적용은 apps/api/migrations의 0001~0038 → 0044 → 0039 → 0040 → 0041 → 0046 → 0047 → 0049 → 0050 → 0051 → 0052를 차례로 적용해요.
+-- 이 파일은 최종 설계 모양이에요. 실제 적용은 apps/api/migrations의 0001~0038 → 0044 → 0039 → 0040 → 0041 → 0046 → 0047 → 0049 → 0050 → 0051 → 0052 → 0053을 차례로 적용해요.
 -- 대상: PostgreSQL 16 + pgvector 0.8 (compose.yaml의 pgvector/pgvector:pg16). Supabase는 쓰지 않는다(설계서 5.1)
 -- 기관 경계: 기관에 속한 표끼리는 (id, org_id) 짝으로 참조한다. 동네 글의 반응은 글 ID와 반응한 사람의 원을 따로 잇는다
 
@@ -1476,3 +1476,32 @@ ALTER TABLE accounts ADD CONSTRAINT accounts_display_name_check CHECK (display_n
 ALTER TABLE users ADD CONSTRAINT users_display_name_check CHECK (display_name IS NULL OR display_name ~ '^enc:v1:[^:]+:.+$');
 ALTER TABLE children ADD CONSTRAINT children_display_name_check CHECK (display_name IS NULL OR display_name ~ '^enc:v1:[^:]+:.+$');
 ALTER TABLE children ADD CONSTRAINT children_birth_date_check CHECK (birth_date IS NULL OR birth_date ~ '^enc:v1:[^:]+:.+$');
+
+-- 0053: 본문은 22컬럼 모두 암호문 형식만 허용해요.
+ALTER TABLE daily_records DROP CONSTRAINT daily_records_body_check;
+ALTER TABLE feed_posts DROP CONSTRAINT feed_posts_body_check;
+ALTER TABLE feed_comments DROP CONSTRAINT feed_comments_body_check;
+ALTER TABLE class_meetups DROP CONSTRAINT class_meetups_title_check;
+ALTER TABLE class_meetups DROP CONSTRAINT class_meetups_place_check;
+ALTER TABLE requests ADD CONSTRAINT requests_title_pii_check CHECK (title IS NULL OR title ~ '^enc:v1:[^:]+:.+$');
+ALTER TABLE requests ADD CONSTRAINT requests_body_pii_check CHECK (body IS NULL OR body ~ '^enc:v1:[^:]+:.+$');
+ALTER TABLE request_messages ADD CONSTRAINT request_messages_body_pii_check CHECK (body IS NULL OR body ~ '^enc:v1:[^:]+:.+$');
+ALTER TABLE card_evidence ADD CONSTRAINT card_evidence_quote_pii_check CHECK (quote IS NULL OR quote ~ '^enc:v1:[^:]+:.+$');
+ALTER TABLE approvals ADD CONSTRAINT approvals_reason_text_pii_check CHECK (reason_text IS NULL OR reason_text ~ '^enc:v1:[^:]+:.+$');
+ALTER TABLE notifications ADD CONSTRAINT notifications_title_pii_check CHECK (title IS NULL OR title ~ '^enc:v1:[^:]+:.+$');
+ALTER TABLE notifications ADD CONSTRAINT notifications_body_pii_check CHECK (body IS NULL OR body ~ '^enc:v1:[^:]+:.+$');
+ALTER TABLE daily_note_inputs ADD CONSTRAINT daily_note_inputs_activities_pii_check CHECK (activities IS NULL OR activities ~ '^enc:v1:[^:]+:.+$');
+ALTER TABLE daily_note_inputs ADD CONSTRAINT daily_note_inputs_supplies_pii_check CHECK (supplies IS NULL OR supplies ~ '^enc:v1:[^:]+:.+$');
+ALTER TABLE daily_records ADD CONSTRAINT daily_records_body_pii_check CHECK (body IS NULL OR body ~ '^enc:v1:[^:]+:.+$');
+ALTER TABLE memories ADD CONSTRAINT memories_content_pii_check CHECK (content IS NULL OR content ~ '^enc:v1:[^:]+:.+$');
+ALTER TABLE memory_rules ADD CONSTRAINT memory_rules_rule_text_pii_check CHECK (rule_text IS NULL OR rule_text ~ '^enc:v1:[^:]+:.+$');
+ALTER TABLE consultation_bookings ADD CONSTRAINT consultation_bookings_video_room_pii_check CHECK (video_room IS NULL OR video_room ~ '^enc:v1:[^:]+:.+$');
+ALTER TABLE consultation_notes ADD CONSTRAINT consultation_notes_failure_reason_pii_check CHECK (failure_reason IS NULL OR failure_reason ~ '^enc:v1:[^:]+:.+$');
+ALTER TABLE class_meetups ADD CONSTRAINT class_meetups_title_pii_check CHECK (title IS NULL OR title ~ '^enc:v1:[^:]+:.+$');
+ALTER TABLE class_meetups ADD CONSTRAINT class_meetups_place_pii_check CHECK (place IS NULL OR place ~ '^enc:v1:[^:]+:.+$');
+ALTER TABLE feed_posts ADD CONSTRAINT feed_posts_body_pii_check CHECK (body IS NULL OR body ~ '^enc:v1:[^:]+:.+$');
+ALTER TABLE feed_comments ADD CONSTRAINT feed_comments_body_pii_check CHECK (body IS NULL OR body ~ '^enc:v1:[^:]+:.+$');
+ALTER TABLE documents ADD CONSTRAINT documents_title_pii_check CHECK (title IS NULL OR title ~ '^enc:v1:[^:]+:.+$');
+ALTER TABLE documents ADD CONSTRAINT documents_source_url_pii_check CHECK (source_url IS NULL OR source_url ~ '^enc:v1:[^:]+:.+$');
+ALTER TABLE document_chunks ADD CONSTRAINT document_chunks_location_pii_check CHECK (location IS NULL OR location ~ '^enc:v1:[^:]+:.+$');
+ALTER TABLE agent_holds ADD CONSTRAINT agent_holds_reason_pii_check CHECK (reason IS NULL OR reason ~ '^enc:v1:[^:]+:.+$');

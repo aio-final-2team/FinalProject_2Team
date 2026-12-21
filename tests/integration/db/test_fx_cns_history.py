@@ -9,6 +9,8 @@ from uuid import UUID, uuid4
 import pytest
 from sqlalchemy import text
 
+from app.core.pii_fields import pii_text
+
 from app.core.schedule import KST
 from app.core.errors import ApiError
 from app.core import users
@@ -60,7 +62,7 @@ def test_same_thirty_comparison_records_have_no_omissions(db_engine, monkeypatch
                 fixtures.extend((child, lag, line, None) for line in
                                 ["책을 읽었어요.", "블록을 쌓았어요.", "공을 던졌어요."])
             for j, (kid, age, body, deleted) in enumerate(fixtures):
-                conn.execute(text("INSERT INTO daily_records VALUES(:o,:r,:k,:d,:j,:b,:j,:deleted)"),
+                conn.execute(pii_text("INSERT INTO daily_records VALUES(:o,:r,:k,:d,:j,:b,:j,:deleted)", writes={'b': 'daily_records.body'}),
                              dict(o=org, r=room, k=kid, d=day - timedelta(days=age),
                                   j=i * 10 + j, b=body, deleted=deleted))
             monkeypatch.setattr(prep, "_scope", lambda *a: scope)
@@ -87,8 +89,8 @@ def test_range_keeps_date_boundaries_and_legacy_daily_limit(seeded_db, monkeypat
     scope = Scope(seed.ORG, seed.CLASS_STAR, seed.TEACHER, day, seed.TEACHER, seed.CHILD)
     with seeded_db.begin() as conn:
         for lag in (0, 0, 0, 0, 2, 14, 15, -1):
-            conn.execute(text("""INSERT INTO daily_records(org_id,classroom_id,child_id,note_date,body,author_id)
-                VALUES (:org,:room,:child,:day,:body,:teacher)"""),
+            conn.execute(pii_text("""INSERT INTO daily_records(org_id,classroom_id,child_id,note_date,body,author_id)
+                VALUES (:org,:room,:child,:day,:body,:teacher)""", writes={'body': 'daily_records.body'}),
                 dict(org=seed.ORG, room=seed.CLASS_STAR, child=seed.CHILD,
                      day=day - timedelta(days=lag), body=f"[TEST] {lag}일 전 관찰", teacher=seed.TEACHER))
         chunks = prep.records.record_history(conn, seed.ORG, scope)

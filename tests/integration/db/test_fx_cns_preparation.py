@@ -8,6 +8,8 @@ from uuid import uuid4
 import pytest
 from sqlalchemy import text
 
+from app.core.pii_fields import pii_text
+
 from app.core import users
 from app.core.schedule import KST
 from app.mock import seed
@@ -31,17 +33,17 @@ def test_private_evidence_reaches_only_current_booking_teacher(db_client, seeded
             ai_original,confirmed_at,confirmed_by) VALUES (:org,:bid,:teacher,'confirmed',
             '{"summary":"[TEST] 이전 식사 상담"}','{}',now(),:teacher)"""),
             dict(org=seed.ORG, bid=prior, teacher=teacher.id))
-        message = conn.scalar(text("""INSERT INTO request_messages(org_id,request_id,sender_type,sender_id,body)
-            VALUES (:org,:req,'user',:parent,'[TEST] 16시에서 17시로 변경할 수 있나요?') RETURNING id"""),
+        message = conn.scalar(pii_text("""INSERT INTO request_messages(org_id,request_id,sender_type,sender_id,body)
+            VALUES (:org,:req,'user',:parent,:pii_value) RETURNING id""", writes={'pii_value': 'request_messages.body'}, defaults={'pii_value': '[TEST] 16시에서 17시로 변경할 수 있나요?'}),
             dict(org=seed.ORG, req=req, parent=seed.PARENT))
         care = uuid4()
-        conn.execute(text("""INSERT INTO requests(id,org_id,classroom_id,child_id,requester_id,client_request_id,
+        conn.execute(pii_text("""INSERT INTO requests(id,org_id,classroom_id,child_id,requester_id,client_request_id,
             type,body,status,created_at) VALUES (:id,:org,:room,:child,:parent,:key,'pickup',
-            '[TEST] 16시 귀가 신청','received',:now)"""),
+            :pii_value,'received',:now)""", writes={'pii_value': 'requests.body'}, defaults={'pii_value': '[TEST] 16시 귀가 신청'}),
             dict(id=care, org=seed.ORG, room=seed.CLASS_STAR, child=seed.CHILD,
                  parent=seed.PARENT, key=str(care), now=now - timedelta(days=2)))
-        record = conn.scalar(text("""INSERT INTO daily_records(org_id,classroom_id,child_id,note_date,body,author_id)
-            VALUES (:org,:room,:child,:day,'[TEST] 채소를 맛봄 010-1234-5678',:teacher) RETURNING id"""),
+        record = conn.scalar(pii_text("""INSERT INTO daily_records(org_id,classroom_id,child_id,note_date,body,author_id)
+            VALUES (:org,:room,:child,:day,:pii_value,:teacher) RETURNING id""", writes={'pii_value': 'daily_records.body'}, defaults={'pii_value': '[TEST] 채소를 맛봄 010-1234-5678'}),
             dict(org=seed.ORG, room=seed.CLASS_STAR, child=seed.CHILD,
                  day=now.date() - timedelta(days=2), teacher=teacher.id))
         memo = prep.private_memo(conn, seed.ORG, teacher, bid)
@@ -76,7 +78,7 @@ def test_private_evidence_reaches_only_current_booking_teacher(db_client, seeded
     with seeded_db.begin() as conn:
         assert "채소를 맛봄" not in str(conn.execute(text("SELECT payload FROM agent_reviews")).all())
         assert "채소를 맛봄" not in str(conn.execute(text("SELECT detail FROM events")).all())
-        conn.execute(text("UPDATE daily_records SET deleted_at=now(),body='' WHERE id=:id"), dict(id=record))
+        conn.execute(pii_text('UPDATE daily_records SET deleted_at=now(),body=:pii_empty WHERE id=:id', writes={'pii_empty': 'daily_records.body'}, defaults={'pii_empty': ''}), dict(id=record))
     response = db_client.get(URL, headers=auth(teacher.id))
     assert response.status_code == 200 and "채소를 맛봄" not in response.text
     with seeded_db.begin() as conn:

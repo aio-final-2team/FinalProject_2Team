@@ -5,6 +5,7 @@ from datetime import date, timedelta
 from hashlib import sha256
 
 import pytest
+from app.core.pii_fields import pii_text
 from sqlalchemy import text
 
 from app.core import config, media
@@ -35,9 +36,9 @@ def lived(seeded_db, monkeypatch, tmp_path):
     return tmp_path
 
 
-def rows(sql, **values):
+def rows(sql, *, reads=(), **values):
     with transaction() as connection:
-        return [dict(row) for row in connection.execute(text(sql), {"org": seed.ORG, **values}).mappings()]
+        return [dict(row) for row in connection.execute(pii_text(sql, reads=reads), {"org": seed.ORG, **values}).mappings()]
 
 
 def snapshot():
@@ -96,7 +97,7 @@ def test_every_child_has_three_feed_photos_so_growth_video_can_start(lived):
                 for photo in feed.album(user, lane, target, child, 1, 12, "-created_at")["items"]}
         assert len(seen) >= 3
     sun_posts = rows("SELECT * FROM feed_posts WHERE org_id=:org AND lane='class' AND classroom_id=:class",
-                     **{"class": seed.CLASS_SUN})
+                     **{"class": seed.CLASS_SUN}, reads=('feed_posts.body',))
     assert len(sun_posts) >= 2  # 다른 반 글이 섞이는지 볼 햇님반 글
 
 
@@ -118,13 +119,13 @@ def test_class_photos_have_real_files_faces_and_mixed_states(lived):
 
 
 def test_relative_requests_keep_todays_medication_open_and_finish_past_care(lived):
-    jia = rows("SELECT * FROM requests WHERE org_id=:org AND id=:id", id=JIA_MEDICATION)[0]
+    jia = rows("SELECT * FROM requests WHERE org_id=:org AND id=:id", id=JIA_MEDICATION, reads=('requests.title', 'requests.body'))[0]
     assert jia["created_at"].astimezone(KST).date() == ON and jia["status"] == "received"
     with transaction() as connection:
         assert pending_medications(connection, seed.ORG, ON, seed.CLASS_STAR) >= 2
     # 날짜 없는 예시 요청(노을 귀가)은 시드를 실제로 돌린 시각에 생겨서 여기서는 빼요.
     care = rows("SELECT * FROM requests WHERE org_id=:org AND type IN ('medication','pickup') AND id<>:skip",
-                skip=seed.REQUEST_PICKUP)
+                skip=seed.REQUEST_PICKUP, reads=('requests.title', 'requests.body'))
     past = [req for req in care if req["created_at"].astimezone(KST).date() < ON]
     assert len(past) >= 12 and {req["status"] for req in past} == {"completed"}
     assert all(req["created_at"].astimezone(KST).weekday() < 5 for req in care)
@@ -148,7 +149,7 @@ def test_demo_org_keeps_fixture_request_dates_and_weekend_run_works(seeded_db, m
     saturday = date(2026, 12, 5)
     with transaction() as connection:
         history.seed_history(connection, on=saturday)
-    jia = rows("SELECT * FROM requests WHERE org_id=:org AND id=:id", id=JIA_MEDICATION)[0]
+    jia = rows("SELECT * FROM requests WHERE org_id=:org AND id=:id", id=JIA_MEDICATION, reads=('requests.title', 'requests.body'))[0]
     assert jia["created_at"].astimezone(KST).date() == date(2026, 11, 20) and jia["status"] == "received"
     days = {row["note_date"] for row in rows("SELECT note_date FROM daily_note_inputs WHERE org_id=:org")}
     assert max(days) == date(2026, 12, 4) and all(day.weekday() < 5 for day in days)
@@ -159,7 +160,7 @@ def test_demo_org_keeps_fixture_request_dates_and_weekend_run_works(seeded_db, m
 
 def test_consultations_meetups_and_bus_runs(lived):
     bookings = rows("""SELECT b.*,lower(b.period) AS start,n.status AS note_status,n.audio_path
-        FROM consultation_bookings b LEFT JOIN consultation_notes n ON n.booking_id=b.id WHERE b.org_id=:org""")
+        FROM consultation_bookings b LEFT JOIN consultation_notes n ON n.booking_id=b.id WHERE b.org_id=:org""", reads=('consultation_bookings.video_room',))
     past = [b for b in bookings if b["start"].astimezone(KST).date() < ON]
     ahead = [b for b in bookings if b["start"].astimezone(KST).date() >= ON]
     assert len(past) == 6 and {b["status"] for b in past} == {"done"}
@@ -167,7 +168,7 @@ def test_consultations_meetups_and_bus_runs(lived):
     assert len(ahead) == 4 and [b["mode"] for b in ahead].count("video") == 1
     meetups = rows("""SELECT m.*,ARRAY(SELECT start_at FROM class_meetup_slots s WHERE s.meetup_id=m.id) AS starts,
         (SELECT count(*) FROM class_meetup_rsvps r WHERE r.meetup_id=m.id AND r.attendance='yes') AS yes
-        FROM class_meetups m WHERE m.org_id=:org""")
+        FROM class_meetups m WHERE m.org_id=:org""", reads=('class_meetups.title', 'class_meetups.place'))
     assert sorted(m["status"] for m in meetups) == ["fixed", "open", "open"] and all(m["yes"] for m in meetups)
     event = history.event_day(ON)
     assert event == date(2026, 12, 11)  # 원 일정표의 재롱잔치 총연습

@@ -7,6 +7,7 @@ from datetime import datetime, time, timedelta
 from types import SimpleNamespace
 
 import pytest
+from db.seeds.pii import seed_text
 from sqlalchemy import text
 
 from app.core.schedule import KST
@@ -31,7 +32,7 @@ def test_demo_cli_seeds_consultations_with_linked_requests_cards_slots_and_notif
                             env={**os.environ, "PYTHONPATH": "apps/api"}, capture_output=True, text=True, check=True)
     assert "가상 원 시드 완료" in result.stdout
     with seeded_db.connect() as c:
-        rows = c.execute(text("""
+        rows = c.execute(seed_text(c, """
             SELECT b.*,r.status AS request_status,r.closed_at,r.classroom_id,r.child_id,r.requester_id,r.assignee_id,
                    c.kind,c.status AS card_status,c.closed_at AS card_closed_at,c.version,
                    s.status AS slot_status,s.chosen_at,s.period AS slot_period,s.teacher_id AS slot_teacher,s.room_id AS slot_room,
@@ -39,7 +40,7 @@ def test_demo_cli_seeds_consultations_with_linked_requests_cards_slots_and_notif
             FROM consultation_bookings b JOIN requests r ON r.id=b.request_id
             JOIN cards c ON c.request_id=r.id JOIN consultation_slots s ON s.id=b.slot_id AND s.card_id=c.id
             JOIN approvals a ON a.card_id=c.id ORDER BY r.id
-        """)).mappings().all()
+        """, reads=('consultation_bookings.video_room',))).mappings().all()
         assert len(rows) == 3
         for row, offset, teacher, classroom, parent, child in zip(
             rows, (0, 1, -1), (seed.TEACHER, seed.TEACHER_OTHER, seed.TEACHER),
@@ -66,9 +67,9 @@ def test_demo_cli_seeds_consultations_with_linked_requests_cards_slots_and_notif
             assert c.scalars(text("SELECT action FROM events WHERE request_id=:id ORDER BY id"), values).all() == [
                 "created", "classified", "info_requested", "checked", "approved", "booked",
             ] + (["completed"] if offset < 0 else [])
-            notice = c.execute(text("""
+            notice = c.execute(seed_text(c, """
                 SELECT * FROM notifications WHERE request_id=:id AND kind='consultation_booked'
-            """), values).mappings().one()
+            """, reads=('notifications.title', 'notifications.body')), values).mappings().one()
             assert notice["recipient_id"] == parent and notice["status"] == "sent" and notice["sent_at"]
             assert start.strftime("%Y-%m-%d") in notice["body"] and "15:00~15:30" in notice["body"]
         assert c.scalar(text("""
@@ -128,7 +129,7 @@ def test_consultation_seed_supports_delay_report_and_ending_ten_minutes_before_r
     assert delivery.deliver_pending(tick) == 1
     assert delivery.deliver_pending(tick) == 0
     with seeded_db.connect() as c:
-        row = c.execute(text("SELECT * FROM notifications WHERE kind='consultation_ending'")).mappings().one()
+        row = c.execute(seed_text(c, "SELECT * FROM notifications WHERE kind='consultation_ending'", reads=('notifications.title', 'notifications.body'))).mappings().one()
         assert row["request_id"] == REQUEST_IDS[0] and row["recipient_id"] == seed.TEACHER
         assert row["status"] == "sent" and row["sent_at"] == tick and "16:00" in row["body"]
         assert c.scalar(text("SELECT count(*) FROM events WHERE action='consultation_delay_reported'")) == 1

@@ -12,6 +12,7 @@ from uuid import UUID, uuid4
 
 from PIL import Image
 import pytest
+from db.seeds.pii import seed_text
 from sqlalchemy import text
 
 from agents import llm
@@ -38,7 +39,7 @@ def inputs(mode):
     if mode == "mock":
         return [{**entry.__dict__} for entry in store.state().note_inputs.values()]
     with transaction() as connection:
-        return [dict(r) for r in connection.execute(text("SELECT * FROM daily_note_inputs")).mappings()]
+        return [dict(r) for r in connection.execute(seed_text(connection, "SELECT * FROM daily_note_inputs", reads=('daily_note_inputs.activities', 'daily_note_inputs.supplies'))).mappings()]
 
 
 def photo(mode, *, classroom_id=seed.CLASS_STAR, org_id=seed.ORG, taken_on=None, status="ready"):
@@ -376,8 +377,8 @@ def test_note_activity_suggest_openai_resizes_strips_metadata_masks_text_and_fil
                 (seed.CLASS_STAR, seed.CHILD, store.now().date(), "[TEST] 삭제된 비밀 기록", store.now()),
                 (seed.CLASS_STAR, seed.CHILD, date(2020, 1, 1), "[TEST] 다른 날짜 비밀 기록", None),
                 (seed.CLASS_SUN, seed.CHILD_OTHER, store.now().date(), "[TEST] 다른 반 비밀 기록", None)]:
-                connection.execute(text("""INSERT INTO daily_records(org_id,classroom_id,child_id,note_date,body,author_id,deleted_at)
-                    VALUES (:org,:class,:child,:day,:body,:author,:deleted)"""),
+                connection.execute(seed_text(connection, """INSERT INTO daily_records(org_id,classroom_id,child_id,note_date,body,author_id,deleted_at)
+                    VALUES (:org,:class,:child,:day,:body,:author,:deleted)""", writes={'body': 'daily_records.body'}),
                     {"org": seed.ORG, "class": classroom, "child": child, "day": day, "body": body,
                      "author": seed.TEACHER, "deleted": deleted})
     response = suggest(client, teacher, ids, teacher_text=record_body)

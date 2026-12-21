@@ -6,6 +6,7 @@ from datetime import timedelta
 from uuid import UUID, uuid4
 
 import pytest
+from db.seeds.pii import seed_text
 from sqlalchemy import text
 from app.core.field_crypto import encrypt
 
@@ -161,7 +162,7 @@ def test_regenerate_updates_last_ai_original_then_teacher_edit_keeps_it(client, 
     else:
         from app.core.db import transaction
         with transaction() as connection:
-            connection.execute(text("UPDATE daily_note_inputs SET activities='[TEST] 새 AI 초안' WHERE id=:id"),
+            connection.execute(seed_text(connection, "UPDATE daily_note_inputs SET activities=:_pii_activities WHERE id=:id", writes={'_pii_activities': 'daily_note_inputs.activities'}, defaults={'_pii_activities': '[TEST] 새 AI 초안'}),
                                {"id": input_id})
     assert regenerate(client, teacher, input_id).json()["kept_edited"] == 0
     after = next(n for n in note_list(client, teacher).json()["items"] if n["id"] == before["id"])
@@ -199,7 +200,7 @@ def test_regenerate_refreshes_request_only_changes_but_keeps_restored_edit_histo
     else:
         from app.core.db import transaction
         with transaction() as connection:
-            connection.execute(text("UPDATE daily_note_inputs SET activities='[TEST] 요청 뒤 새 활동' WHERE id=:id"),
+            connection.execute(seed_text(connection, "UPDATE daily_note_inputs SET activities=:_pii_activities WHERE id=:id", writes={'_pii_activities': 'daily_note_inputs.activities'}, defaults={'_pii_activities': '[TEST] 요청 뒤 새 활동'}),
                                {"id": input_id})
     assert regenerate(client, teacher, input_id).json()["kept_edited"] == int(restored)
     after = stored(note_flow_backend, target["id"])
@@ -302,10 +303,10 @@ def memory_ids(note_backend):
         else:
             from app.core.db import transaction
             with transaction() as connection:
-                mid = connection.scalar(text("""
+                mid = connection.scalar(seed_text(connection, """
                     INSERT INTO memories (org_id,owner_id,kind,content,created_at)
                     VALUES (:org,:owner,:kind,:content,:at) RETURNING id
-                """), {"org": seed.ORG, "owner": owner, "kind": kind, "content": content, "at": at})
+                """, writes={'content': 'memories.content'}), {"org": seed.ORG, "owner": owner, "kind": kind, "content": content, "at": at})
         ids.append(mid)
     other_org, other_user = uuid4(), uuid4()
     if note_backend == "mock":
@@ -320,10 +321,10 @@ def memory_ids(note_backend):
                 INSERT INTO users (id,org_id,role,login_id,password_hash,display_name)
                 SELECT :id,:org,'teacher',:login,password_hash,:_pii_name FROM users WHERE id=:source
             """), {"id": other_user, "org": other_org, "login": f"test-{other_user}", "source": seed.TEACHER, "_pii_name": encrypt("[TEST] 다른 기관 담임", field="users.display_name")})
-            mid = connection.scalar(text("""
+            mid = connection.scalar(seed_text(connection, """
                 INSERT INTO memories (org_id,owner_id,kind,content)
-                VALUES (:org,:owner,'tone','[TEST] 다른 기관') RETURNING id
-            """), {"org": other_org, "owner": other_user})
+                VALUES (:org,:owner,'tone',:_pii_content) RETURNING id
+            """, writes={'_pii_content': 'memories.content'}, defaults={'_pii_content': '[TEST] 다른 기관'}), {"org": other_org, "owner": other_user})
     ids.append(mid)
     return ids
 

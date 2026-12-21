@@ -7,6 +7,7 @@ from threading import Event
 
 import pytest
 from fastapi import BackgroundTasks
+from db.seeds.pii import seed_text
 from sqlalchemy import text
 
 from app.core import users
@@ -199,7 +200,7 @@ def test_regenerate_refreshes_child_with_only_late_pickup_request(db_client, tea
         assert connection.scalar(text("SELECT content<>ai_original FROM daily_notes WHERE id=:id"), {"id": target["id"]})
         assert connection.scalar(text("SELECT count(*) FROM events WHERE daily_note_id=:id AND action='daily_note_edited'"),
                                  {"id": target["id"]}) == 0
-        connection.execute(text("UPDATE daily_note_inputs SET activities='[TEST] 요청 뒤 새 활동' WHERE id=:id"),
+        connection.execute(seed_text(connection, "UPDATE daily_note_inputs SET activities=:_pii_activities WHERE id=:id", writes={'_pii_activities': 'daily_note_inputs.activities'}, defaults={'_pii_activities': '[TEST] 요청 뒤 새 활동'}),
                            {"id": input_id})
     response = db_client.post(f"{BASE}/daily-notes/drafts/{input_id}/regenerate", headers=teacher)
     assert response.status_code == 202 and response.json()["kept_edited"] == 0

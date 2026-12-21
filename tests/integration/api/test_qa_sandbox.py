@@ -1,6 +1,6 @@
 """[TEST] QA 원의 격리·재시드·트랜잭션과 안전한 진단 계약."""
 
-from app.core.pii_fields import read_row
+from app.core.pii_fields import codec_row
 from app.core.field_crypto import encrypt
 from app.core.pii_fields import index_value, read_value, write_row
 
@@ -11,6 +11,7 @@ from uuid import uuid4
 
 import pytest
 from fastapi import Depends
+from db.seeds.pii import seed_text
 from sqlalchemy import text
 
 from app import backend
@@ -65,7 +66,7 @@ def login(client, tag="sj", role="teacher01"):
 def snapshot(org):
     # access_logs는 이 시험이 보내는 읽기·초기화 요청 자신이 남기는 서비스 기록이라 견본·복원 비교에서 빼요.
     with transaction() as connection:
-        return {table: sorted([read_row(row, table if table in ("users", "children") else None) for row in connection.execute(text(f"SELECT * FROM {table} WHERE org_id=:org"),
+        return {table: sorted([codec_row(row, table, decrypting=True) if table not in ("invites", "phone_verifications", "accounts") else dict(row) for row in connection.execute(text(f"SELECT * FROM {table} WHERE org_id=:org"),
                 {"org": org}).mappings()], key=lambda row: str(sorted(row.items())))
                 for table in qa_orgs.DELETE_ORDER if table != "access_logs"}
 
@@ -347,7 +348,7 @@ def test_info_is_public_allowlisted_and_reports_deployment(client, qa_db, monkey
     response = client.get(BASE + "/qa/info")
     assert response.status_code == 200
     info = response.json()
-    assert info["commit"] == "[TEST] abc123" and info["migration"] == "0052"
+    assert info["commit"] == "[TEST] abc123" and info["migration"] == "0053"
     assert info["deployed_at"] == "2026-11-27T12:00:00+09:00" and info["data_backend"] == "db"
     assert info["qa_orgs"] == list(QA_ORGS)
     assert not any(word in response.text.lower() for word in ("password", "secret", "key", "postgresql"))
@@ -396,10 +397,10 @@ def test_feed_reactions_qa_reset_cleans_cross_org_references_and_keeps_other_pai
             args = {"org": qa_id(tag, seed.NEIGHBORHOOD_ORG), "post": qa_id(tag, seed.demo_id("e05")),
                     "user": qa_id(tag, seed.NEIGHBORHOOD_PARENT)}
             connection.execute(text("INSERT INTO feed_likes(org_id,post_id,user_id) VALUES (:org,:post,:user)"), args)
-            connection.execute(text("INSERT INTO feed_comments(org_id,post_id,author_id,body) VALUES (:org,:post,:user,'[TEST] 이웃 댓글')"), args)
+            connection.execute(seed_text(connection, "INSERT INTO feed_comments(org_id,post_id,author_id,body) VALUES (:org,:post,:user,:_pii_body)", writes={'_pii_body': 'feed_comments.body'}, defaults={'_pii_body': '[TEST] 이웃 댓글'}), args)
             own = {"org": qa_id(tag, seed.ORG), "post": qa_id(tag, seed.demo_id("e06")), "user": qa_id(tag, seed.PARENT)}
             connection.execute(text("INSERT INTO feed_likes(org_id,post_id,user_id) VALUES (:org,:post,:user)"), own)
-            connection.execute(text("INSERT INTO feed_comments(org_id,post_id,author_id,body) VALUES (:org,:post,:user,'[TEST] 본원 댓글')"), own)
+            connection.execute(seed_text(connection, "INSERT INTO feed_comments(org_id,post_id,author_id,body) VALUES (:org,:post,:user,:_pii_body)", writes={'_pii_body': 'feed_comments.body'}, defaults={'_pii_body': '[TEST] 본원 댓글'}), own)
     others = {org: snapshot(org) for org in (qa_id("ym", seed.ORG), qa_id("ym", seed.NEIGHBORHOOD_ORG))}
     response = client.post(RESET, headers=login(client, role="parent01"))
     assert response.status_code == 200, response.text

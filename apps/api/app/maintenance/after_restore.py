@@ -9,6 +9,7 @@ import json
 import sys
 from datetime import datetime, timedelta, timezone
 
+from app.core.pii_fields import pii_text
 from sqlalchemy import text
 
 from app.core.db import transaction
@@ -53,6 +54,9 @@ def export(connection, since):
 
 
 def apply(connection, data):
+    revisions = connection.scalars(text("SELECT version_num FROM alembic_version")).all()
+    if len(revisions) != 1 or not revisions[0].isdigit() or int(revisions[0]) < 53:
+        raise RuntimeError("복원 재적용 전에 0053 이상으로 마이그레이션해 주세요")
     from app.maintenance.purge_org import delete_in
     from app.modules.accounts.accounts import withdraw_in
     from app.modules.feed.feed import erase
@@ -61,7 +65,7 @@ def apply(connection, data):
     count = {}
 
     def run(name, sql, items):
-        count[name] = sum(connection.execute(text(sql), item).rowcount for item in items)
+        count[name] = sum(connection.execute(text(sql) if isinstance(sql, str) else sql, item).rowcount for item in items)
 
     # 지운 글은 지운 시각만 되돌리지 않고 글 내용·댓글·사진 행·얼굴 자료까지 다시 지워요.
     count["posts_deleted"] = 0
@@ -84,14 +88,16 @@ def apply(connection, data):
         at = times.get(item["child_id"], item.get("at"))
         todo, _ = withdraw_child.run(connection, item["child_id"], record=False, at=at)
         count["withdrawn_children"] += todo is not None and withdraw_child.pending(todo)
-    run("memories_deleted", "UPDATE memories SET deleted_at=:deleted_at,content='',structured='{}'::jsonb "
-                            "WHERE id=:id AND org_id=:org_id AND deleted_at IS NULL", data["memories_deleted"])
-    # 아래 셋은 예전에 뽑은 JSON에는 없어요.
-    run("comments_deleted", "UPDATE feed_comments SET deleted_at=:deleted_at,body=:gone "
+    run("memories_deleted", pii_text("UPDATE memories SET deleted_at=:deleted_at,content=:empty,structured='{}'::jsonb "
                             "WHERE id=:id AND org_id=:org_id AND deleted_at IS NULL",
+                            writes={"empty": "memories.content"}, defaults={"empty": ""}), data["memories_deleted"])
+    # 아래 셋은 예전에 뽑은 JSON에는 없어요.
+    run("comments_deleted", pii_text("UPDATE feed_comments SET deleted_at=:deleted_at,body=:gone "
+                            "WHERE id=:id AND org_id=:org_id AND deleted_at IS NULL", writes={"gone": "feed_comments.body"}),
         [{**item, "gone": ERASED} for item in data.get("comments_deleted", [])])
-    run("records_deleted", "UPDATE daily_records SET deleted_at=:deleted_at,body='' "
-                           "WHERE id=:id AND org_id=:org_id AND deleted_at IS NULL", data.get("records_deleted", []))
+    run("records_deleted", pii_text("UPDATE daily_records SET deleted_at=:deleted_at,body=:empty "
+                           "WHERE id=:id AND org_id=:org_id AND deleted_at IS NULL",
+                           writes={"empty": "daily_records.body"}, defaults={"empty": ""}), data.get("records_deleted", []))
     # 탈퇴는 같은 작업을 본인 확인 없이 다시 돌려요. 남은 파일은 media_sweep이 정리해요.
     count["accounts_withdrawn"] = 0
     for item in data.get("accounts_withdrawn", []):

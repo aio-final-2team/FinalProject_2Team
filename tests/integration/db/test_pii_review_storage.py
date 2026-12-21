@@ -18,6 +18,7 @@ from app.core.care import unregistered_pickup_key
 from app.core.pii_fields import PiiField
 from app.maintenance import pii_rotate
 from app.mock import seed
+from db.seeds.pii import seed_text
 
 
 def test_default_mock_with_empty_keys_keeps_one_director_warning():
@@ -59,14 +60,14 @@ def test_head_restart_requires_all_keys(seeded_db, process):
     args = (["bash", "apps/api/entrypoint.sh", sys.executable, "-c", "print('[TEST] READY')"] if process == "api"
             else [sys.executable, "-m", "celery", "-A", "app.worker:celery_app", process, "--help"])
     with seeded_db.connect() as connection:
-        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0052"
+        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0053"
     ready = subprocess.run(args, env=env, capture_output=True, text=True)
     assert ready.returncode == 0, ready.stderr
     for missing in ("PII_KEYS", "PII_ACTIVE_KEY", "PII_INDEX_KEY"):
         result = subprocess.run(args, env={**env, missing: ""}, capture_output=True, text=True)
         assert result.returncode != 0 and "PII_KEYS·PII_ACTIVE_KEY·PII_INDEX_KEY" in result.stderr
     with seeded_db.connect() as connection:
-        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0052"
+        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0053"
 
 
 def test_rotation_preserves_sql_null_and_json_null(seeded_db, monkeypatch):
@@ -129,10 +130,10 @@ def test_history_once_per_request_and_invalid_snapshot_fails_closed(seeded_db, a
                                {"org": req["org_id"], "request": req["id"],
                                 "detail": json.dumps({"unregistered_pickup": True, "pickup_snapshot": snapshot})})
             if isinstance(snapshot, dict):
-                connection.execute(text("INSERT INTO notifications(org_id,request_id,recipient_id,kind,title,dedupe_key) "
-                                        "VALUES (:org,:request,:user,'care_requested','[TEST]',:key)"),
+                connection.execute(seed_text(connection, "INSERT INTO notifications(org_id,request_id,recipient_id,kind,title,dedupe_key) "
+                                        "VALUES (:org,:request,:user,'care_requested',:title,:key)", writes={"title": "notifications.title"}),
                                    {"org": req["org_id"], "request": req["id"], "user": req["requester_id"],
-                                    "key": unregistered_pickup_key(req["id"], snapshot)})
+                                    "title": "[TEST]", "key": unregistered_pickup_key(req["id"], snapshot)})
     queries, locks = [], []
 
     def inspect_sql(connection, cursor, statement, params, context, many):
@@ -168,8 +169,8 @@ def test_history_once_per_request_and_invalid_snapshot_fails_closed(seeded_db, a
 def test_prefix_matching_is_literal_and_unknown_index_only_is_rejected(seeded_db, alembic_config, monkeypatch):
     key = "unregisteredXpickup:[TEST] unchanged"
     with seeded_db.begin() as connection:
-        connection.execute(text("INSERT INTO notifications(org_id,recipient_id,kind,title,dedupe_key) "
-                                "SELECT org_id,id,'care_requested','[TEST]',:key FROM users LIMIT 1"), {"key": key})
+        connection.execute(seed_text(connection, "INSERT INTO notifications(org_id,recipient_id,kind,title,dedupe_key) "
+                                "SELECT org_id,id,'care_requested',:title,:key FROM users LIMIT 1", writes={"title": "notifications.title"}), {"title": "[TEST]", "key": key})
     command.downgrade(alembic_config, "0051")
     command.upgrade(alembic_config, "head")
     with seeded_db.begin() as connection:

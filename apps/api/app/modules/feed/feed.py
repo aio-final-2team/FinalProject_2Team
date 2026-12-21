@@ -4,6 +4,7 @@ import json
 import logging
 from uuid import uuid4
 
+from app.core.pii_fields import pii_text
 from sqlalchemy import text
 
 from app.core.pii_fields import read_row
@@ -68,8 +69,8 @@ def guardian_check(user, child_id):
 
 
 def checked(connection, user, post_id, *, lock=False, include_hidden=False, deleting=False):
-    row = connection.execute(text("SELECT * FROM feed_posts WHERE id=:id AND org_id=:org" +
-                                  (" FOR UPDATE" if lock else "")), {"id": post_id, "org": user.org_id}).mappings().one_or_none()
+    row = connection.execute(pii_text("SELECT * FROM feed_posts WHERE id=:id AND org_id=:org" +
+                                  (" FOR UPDATE" if lock else ""), reads=('feed_posts.body',)), {"id": post_id, "org": user.org_id}).mappings().one_or_none()
     if row is None:
         deny(user, post_id, 404)
     post = dict(row)
@@ -126,9 +127,9 @@ def interaction_post(connection, user, post_id, lock=False):
     region = connection.scalar(text("SELECT region FROM organizations WHERE id=:org"), {"org": user.org_id})
     post = None
     if config.settings.optional_features and user.role == "parent" and region and region.strip():
-        post = connection.execute(text("SELECT p.* " + NEIGHBORHOOD_SOURCE + """
+        post = connection.execute(pii_text("SELECT p.* " + NEIGHBORHOOD_SOURCE + """
             AND p.id=:post AND EXISTS(SELECT 1 FROM child_guardians WHERE org_id=:org AND user_id=:user)
-        """ + (" FOR UPDATE OF p" if lock else "")),
+        """ + (" FOR UPDATE OF p" if lock else ""), reads=('feed_posts.body',)),
             {"org": user.org_id, "region": region, "post": post_id, "user": user.id}).mappings().one_or_none()
     if post is None:
         deny(user, post_id, 404)
@@ -159,7 +160,7 @@ def comments(user, post_id, page, size):
         args = {"post": post_id, "size": size, "offset": min((page-1)*size, 2**63-1)}
         source = "FROM feed_comments WHERE post_id=:post AND deleted_at IS NULL"
         total = connection.scalar(text("SELECT count(*) " + source), args)
-        rows = connection.execute(text("SELECT * " + source + " ORDER BY created_at,id LIMIT :size OFFSET :offset"), args)
+        rows = connection.execute(pii_text("SELECT * " + source + " ORDER BY created_at,id LIMIT :size OFFSET :offset", reads=('feed_comments.body',)), args)
         return {"items": [comment_view(connection, user, post, r) for r in rows.mappings()],
                 "total": total, "page": page, "size": size}
 
@@ -167,8 +168,8 @@ def comments(user, post_id, page, size):
 def comment(user, post_id, body):
     with transaction() as connection:
         post = interaction_post(connection, user, post_id, lock=True)
-        row = connection.execute(text("""INSERT INTO feed_comments(org_id,post_id,author_id,body)
-            VALUES (:org,:post,:author,:body) RETURNING *"""),
+        row = connection.execute(pii_text("""INSERT INTO feed_comments(org_id,post_id,author_id,body)
+            VALUES (:org,:post,:author,:body) RETURNING *""", reads=('feed_comments.body',), writes={'body': 'feed_comments.body'}),
             {"org": user.org_id, "post": post_id, "author": user.id, "body": body}).mappings().one()
         record(connection, user, "feed_comment_created", post_id=str(post_id), comment_id=str(row["id"]))
         if post["author_id"] != user.id:
@@ -180,14 +181,14 @@ def comment(user, post_id, body):
 
 def delete_comment(user, comment_id):
     with transaction() as connection:
-        row = connection.execute(text("SELECT * FROM feed_comments WHERE id=:id AND deleted_at IS NULL"),
+        row = connection.execute(pii_text("SELECT * FROM feed_comments WHERE id=:id AND deleted_at IS NULL", reads=('feed_comments.body',)),
                                  {"id": comment_id}).mappings().one_or_none()
         if row is None:
             deny(user, comment_id, 404)
         post = interaction_post(connection, user, row["post_id"], lock=True)
         if not rules.can_delete_comment(user, post, row):
             deny(user, comment_id)
-        if connection.execute(text("UPDATE feed_comments SET deleted_at=now(),body=:gone WHERE id=:id AND deleted_at IS NULL"),
+        if connection.execute(pii_text("UPDATE feed_comments SET deleted_at=now(),body=:gone WHERE id=:id AND deleted_at IS NULL", writes={'gone': 'feed_comments.body'}),
                               {"id": comment_id, "gone": rules.ERASED}).rowcount:
             record(connection, user, "feed_comment_deleted", post_id=str(post["id"]), comment_id=str(comment_id))
 
@@ -196,10 +197,10 @@ def posts(connection, user, lane, target_id, *, page=None, size=None, sort="-cre
     order = "DESC" if sort.startswith("-") else "ASC"
     # PostgreSQL OFFSET은 bigint예요. 그보다 큰 페이지도 기존처럼 빈 목록으로 답해요.
     offset = min((page - 1) * size, 2**63 - 1) if page is not None else 0
-    return [dict(p) for p in connection.execute(text("""
+    return [dict(p) for p in connection.execute(pii_text("""
         SELECT * FROM feed_posts WHERE org_id=:org AND lane=:lane AND status='published' AND deleted_at IS NULL
           AND (:lane='org' OR classroom_id=:target)
-    """ + f" ORDER BY created_at {order}, id {order}" + (" LIMIT :size OFFSET :offset" if page is not None else "")),
+    """ + f" ORDER BY created_at {order}, id {order}" + (" LIMIT :size OFFSET :offset" if page is not None else ""), reads=('feed_posts.body',)),
         {"org": user.org_id, "lane": lane, "target": target_id, "size": size, "offset": offset}).mappings()]
 
 
@@ -234,8 +235,8 @@ def neighborhood(user, page, size, sort):
         args = {"org": user.org_id, "region": region, "size": size, "offset": min((page-1)*size, 2**63-1)}
         total = connection.scalar(text("SELECT count(*) " + NEIGHBORHOOD_SOURCE), args)
         order = "DESC" if sort.startswith("-") else "ASC"
-        rows = list(connection.execute(text("SELECT p.id,p.body,p.created_at,o.name " + NEIGHBORHOOD_SOURCE +
-            f" ORDER BY p.created_at {order},p.id {order} LIMIT :size OFFSET :offset"), args).mappings())
+        rows = list(connection.execute(pii_text("SELECT p.id,p.body,p.created_at,o.name " + NEIGHBORHOOD_SOURCE +
+            f" ORDER BY p.created_at {order},p.id {order} LIMIT :size OFFSET :offset", reads=('feed_posts.body',)), args).mappings())
         grouped = {p["id"]: [] for p in rows}
         for photo in neighborhood_photos(connection, list(grouped)):
             grouped[photo["post_id"]].append(photo)
@@ -273,10 +274,10 @@ def create(user, lane, target_id, body, uploads):
             gallery = connection.execute(text("SELECT * FROM face_gallery WHERE org_id=:org "
                                               "AND source IS DISTINCT FROM 'enrollment' ORDER BY id"),
                                          {"org": user.org_id}).mappings().all()
-            post = dict(connection.execute(text("""
+            post = dict(connection.execute(pii_text("""
                 INSERT INTO feed_posts(org_id,lane,classroom_id,author_id,body)
                 VALUES (:org,:lane,:class,:author,:body) RETURNING *
-            """), {"org": user.org_id, "lane": lane, "class": target_id if lane == "class" else None,
+            """, reads=('feed_posts.body',), writes={'body': 'feed_posts.body'}), {"org": user.org_id, "lane": lane, "class": target_id if lane == "class" else None,
                    "author": user.id, "body": body}).mappings().one())
             added = []
             for (data, metadata, tags), found in zip(uploads, detected):
@@ -425,10 +426,10 @@ def erase(connection, org_id, post_id, deleted_at=None):
     """지운 글은 글 내용·댓글·좋아요·사진 행을 지워요. 사진 행이 지워지면 거기서 찾은 얼굴 자료도 같이 지워져요(FK).
     누가 언제 지웠는지만 남고, 지울 사진 파일 이름을 돌려줘요."""
     key = {"id": post_id, "org": org_id, "gone": rules.ERASED, "at": deleted_at}
-    connection.execute(text("""UPDATE feed_posts SET deleted_at=coalesce(deleted_at,CAST(:at AS timestamptz),now()),body=:gone
-        WHERE id=:id AND org_id=:org"""), key)
-    connection.execute(text("""UPDATE feed_comments SET deleted_at=coalesce(deleted_at,now()),body=:gone
-        WHERE post_id=:id AND org_id=:org"""), key)
+    connection.execute(pii_text("""UPDATE feed_posts SET deleted_at=coalesce(deleted_at,CAST(:at AS timestamptz),now()),body=:gone
+        WHERE id=:id AND org_id=:org""", writes={'gone': 'feed_posts.body'}), key)
+    connection.execute(pii_text("""UPDATE feed_comments SET deleted_at=coalesce(deleted_at,now()),body=:gone
+        WHERE post_id=:id AND org_id=:org""", writes={'gone': 'feed_comments.body'}), key)
     connection.execute(text("DELETE FROM feed_likes WHERE post_id=:id AND org_id=:org"), key)
     connection.execute(text("""DELETE FROM feed_photo_children WHERE org_id=:org
         AND photo_id IN (SELECT id FROM feed_photos WHERE post_id=:id AND org_id=:org)"""), key)

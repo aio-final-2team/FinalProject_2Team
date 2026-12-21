@@ -5,6 +5,7 @@ import logging
 from contextlib import contextmanager
 from copy import deepcopy
 
+from app.core.pii_fields import pii_text
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 
@@ -134,10 +135,10 @@ def touch(connection, card, status=None):
 
 def approval(connection, card, user, decision, reason_code=None, reason_text=None, edited_content=None):
     connection.execute(
-        text("""
+        pii_text("""
         INSERT INTO approvals (card_id,org_id,card_version,decided_by,decision,reason_code,reason_text,edited_content)
         VALUES (:id,:org,:v,:user,:decision,:code,:reason,CAST(:edited AS jsonb))
-    """),
+    """, writes={'reason': 'approvals.reason_text'}),
         {
             "id": card["id"],
             "org": card["org_id"],
@@ -441,9 +442,9 @@ def decide(user, card_id, body, background_tasks=None):
 def rule_decision(user, rule_id, body):
     with transaction() as connection:
         values = {"id": rule_id, "org": user.org_id, "owner": user.id}
-        rule = connection.execute(text("""
+        rule = connection.execute(pii_text("""
             SELECT * FROM memory_rules WHERE id=:id AND org_id=:org AND owner_id=:owner
-        """), values).mappings().one_or_none()
+        """, reads=('memory_rules.rule_text',)), values).mappings().one_or_none()
         scope._checked(user, rule, rule is not None, "memory_rule", rule_id)
         connection.execute(text("SELECT pg_advisory_xact_lock(hashtextextended(:key,0))"),
                            {"key": f"memory-rule:{user.org_id}:{user.id}:{rule['reason_code']}"})
@@ -452,9 +453,9 @@ def rule_decision(user, rule_id, body):
             SELECT * FROM cards WHERE subject_type='memory_rule' AND subject_id=:id AND org_id=:org
               AND kind='rule_proposal' ORDER BY created_at,id LIMIT 1 FOR NO KEY UPDATE
         """), values).mappings().one_or_none()
-        rule = connection.execute(text("""
+        rule = connection.execute(pii_text("""
             SELECT * FROM memory_rules WHERE id=:id AND org_id=:org AND owner_id=:owner FOR NO KEY UPDATE
-        """), values).mappings().one()
+        """, reads=('memory_rules.rule_text',)), values).mappings().one()
         if body.decision == "off":
             # FR-20: 켜 둔 규칙만 끈다. 같은 거절이 다시 세 번 쌓이면 새 제안 카드로 묻는다.
             if rule["status"] != "active":

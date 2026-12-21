@@ -5,6 +5,8 @@ from uuid import uuid4
 import pytest
 from sqlalchemy import text
 
+from app.core.pii_fields import pii_text
+
 from app.core import users
 from app.mock import seed
 from app.modules.cards import commands as cards
@@ -41,9 +43,9 @@ def test_legacy_law_appends_once_and_isolates_failed_insert(seeded_db, monkeypat
         evidence["chunk_id"] = -1  # 없는 조각의 FK 오류는 저장점 안에서만 취소한다.
         public_sources.attach_law_evidence(conn, card, req)
         assert cards.get_card(conn, seed.ORG, card["id"]) == dict(card, draft=dict(card["draft"], law_unchecked=True))
-        assert conn.execute(text("""
+        assert conn.execute(pii_text("""
             SELECT rank,quote,score FROM card_evidence WHERE card_id=:id ORDER BY rank
-        """), card).all() == [(1, "기존", 1.0), (2, "추가", 1.0)]
+        """, reads=('card_evidence.quote',)), card).all() == [(1, "기존", 1.0), (2, "추가", 1.0)]
 
 
 @pytest.mark.parametrize("design,kind,status", [

@@ -5,6 +5,7 @@ from unittest.mock import Mock
 
 import anyio
 import pytest
+from db.seeds.pii import seed_text
 from sqlalchemy import text
 
 from app.core import consultation_notes as core
@@ -114,7 +115,7 @@ def test_recheck_replaces_gap_with_evidence(db_client, seeded_db, monkeypatch, o
     assert saved["draft"]["text"] == "물통을 준비해 주세요."
     assert saved["version"] == 2 and saved["check_result"]["passed"]
     with seeded_db.connect() as conn:
-        assert conn.scalar(text("SELECT quote FROM card_evidence WHERE card_id=:id"), dict(id=card["id"])) == QUOTE
+        assert conn.scalar(seed_text(conn, "SELECT quote FROM card_evidence WHERE card_id=:id", reads=('card_evidence.quote',)), dict(id=card["id"])) == QUOTE
         assert conn.scalar(text("SELECT status FROM agent_dispatch WHERE id=:id"), dict(id=dispatch_id)) == "done"
         assert conn.scalar(text("SELECT released_by FROM agent_holds WHERE dispatch_id=:id AND code='H3'"),
                            dict(id=dispatch_id)) == seed.TEACHER

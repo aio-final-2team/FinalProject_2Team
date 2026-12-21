@@ -4,6 +4,7 @@ import json
 import re
 from unittest.mock import patch
 
+from app.core.pii_fields import codec_row
 from sqlalchemy import text
 
 # daily_notes → requests → cards → slots → bookings 순으로 외래 키를 만족해요.
@@ -52,7 +53,7 @@ def insert_rows(conn, rows):
             conn.execute(text(f"""
                 INSERT INTO {table} ({columns}) OVERRIDING SYSTEM VALUE
                 SELECT {columns} FROM jsonb_populate_record(NULL::{table}, CAST(:data AS jsonb))
-            """), {"data": json.dumps(row, ensure_ascii=False)})
+            """), {"data": json.dumps(codec_row(row, table), ensure_ascii=False)})
 
 
 def apply(conn, folder):

@@ -3,6 +3,7 @@ import json
 from datetime import datetime, timedelta
 from uuid import uuid4
 import pytest
+from db.seeds.pii import seed_text, copy_params
 from sqlalchemy import text
 from app.core.schedule import KST
 from app.core.db import transaction
@@ -23,9 +24,9 @@ def add_note(mode,offset,child_id=seed.CHILD, status='sent'):
     nid=uuid4()
     if mode=='db':
         with transaction() as c:
-            iid=c.scalar(text("""INSERT INTO daily_note_inputs(org_id,classroom_id,note_date,author_id,activities,draft_status)
-                VALUES (:org,:class,:day,:teacher,'[TEST] 놀이','succeeded') ON CONFLICT (classroom_id,note_date)
-                DO UPDATE SET activities=EXCLUDED.activities RETURNING id"""),
+            iid=c.scalar(seed_text(c, """INSERT INTO daily_note_inputs(org_id,classroom_id,note_date,author_id,activities,draft_status)
+                VALUES (:org,:class,:day,:teacher,:_pii_activities,'succeeded') ON CONFLICT (classroom_id,note_date)
+                DO UPDATE SET activities=EXCLUDED.activities RETURNING id""", writes={'_pii_activities': 'daily_note_inputs.activities'}, defaults={'_pii_activities': '[TEST] 놀이'}),
                 {'org':seed.ORG,'class':child['classroom_id'],'day':day,'teacher':note_teacher})
             c.execute(text("""INSERT INTO cards(org_id,kind,status,assignee_id,subject_type,subject_id,draft)
                 SELECT :org,'daily_note','done',:teacher,'daily_note_batch',:input,'{}'::jsonb
@@ -113,8 +114,8 @@ def test_memory_note_reaches_checker_and_card_but_never_saved_answer(client,pare
 def add_record(offset,child_id=seed.CHILD,body='[TEST] 친구와 블록을 나누어 쌓았어요.',deleted=False):
     child=next(c for c in seed.CHILDREN if c['id']==child_id)
     with transaction() as c:
-        return str(c.scalar(text("""INSERT INTO daily_records(org_id,classroom_id,child_id,note_date,body,author_id,deleted_at)
-            VALUES (:org,:class,:child,:day,:body,:teacher,CASE WHEN :deleted THEN now() END) RETURNING id"""),
+        return str(c.scalar(seed_text(c, """INSERT INTO daily_records(org_id,classroom_id,child_id,note_date,body,author_id,deleted_at)
+            VALUES (:org,:class,:child,:day,:body,:teacher,CASE WHEN :deleted THEN now() END) RETURNING id""", writes={'body': 'daily_records.body'}),
             {'org':seed.ORG,'class':child['classroom_id'],'child':child_id,'body':body,'deleted':deleted,
              'day':datetime.now(KST).date()-timedelta(days=offset),
              'teacher':seed.TEACHER if child['classroom_id']==seed.CLASS_STAR else seed.TEACHER_OTHER}))
@@ -183,10 +184,10 @@ def test_record_reaches_teacher_card_but_never_saved_answer(client,parent,teache
 def add_care(child_id=seed.CHILD,kind='medication',body='[TEST] 점심 먹고 시럽 먹여 주세요.',status='received',days_ago=0):
     child=next(c for c in seed.CHILDREN if c['id']==child_id)
     with transaction() as c:
-        return str(c.scalar(text("""INSERT INTO requests(org_id,classroom_id,child_id,requester_id,client_request_id,type,title,body,status,created_at)
-            VALUES (:org,:class,:child,:parent,:key,:type,:body,:body,:status,:at) RETURNING id"""),
-            {'org':seed.ORG,'class':child['classroom_id'],'child':child_id,'parent':child['guardian_ids'][0],'key':str(uuid4()),
-             'type':kind,'body':body,'status':status,'at':datetime.now(KST)-timedelta(days=days_ago)}))
+        return str(c.scalar(seed_text(c, """INSERT INTO requests(org_id,classroom_id,child_id,requester_id,client_request_id,type,title,body,status,created_at)
+            VALUES (:org,:class,:child,:parent,:key,:type,:_fixture_title,:body,:status,:at) RETURNING id""", writes={'body': 'requests.body', '_fixture_title': 'requests.title'}),
+            copy_params({'org':seed.ORG,'class':child['classroom_id'],'child':child_id,'parent':child['guardian_ids'][0],'key':str(uuid4()),
+             'type':kind,'body':body,'status':status,'at':datetime.now(KST)-timedelta(days=days_ago)}, _fixture_title='body')))
 
 
 def toolbox(**changes):

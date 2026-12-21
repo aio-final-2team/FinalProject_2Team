@@ -4,6 +4,7 @@ import json
 from uuid import uuid4
 
 import pytest
+from db.seeds.pii import fixture_chunk, seed_text, copy_params
 from sqlalchemy import text
 
 from agents.llm import ModelError
@@ -55,10 +56,10 @@ def create_card(db_client, body):
     with transaction() as connection:
         card = connection.execute(text("SELECT * FROM cards WHERE request_id=:id AND kind='reply_draft'"),
                                   {"id": request_id}).mappings().one()
-        evidence = connection.execute(text("""
+        evidence = connection.execute(seed_text(connection, """
             SELECT e.quote, e.score, ch.location FROM card_evidence e JOIN document_chunks ch ON ch.id=e.chunk_id
             WHERE e.card_id=:id
-        """), {"id": card["id"]}).mappings().all()
+        """, reads=('card_evidence.quote', 'document_chunks.location')), {"id": card["id"]}).mappings().all()
         messages = connection.scalar(text("SELECT count(*) FROM request_messages WHERE request_id=:id"),
                                      {"id": request_id})
     return card, evidence, messages
@@ -67,10 +68,7 @@ def create_card(db_client, body):
 def test_answer_evidence_card(db_client, seeded_db, monkeypatch):
     with seeded_db.begin() as connection:
         seed_documents(connection)
-        chunk = connection.execute(text("""
-            SELECT ch.id, ch.content FROM document_chunks ch JOIN documents d ON d.id=ch.document_id
-            WHERE d.title='겨울방학 안내' AND ch.location='1쪽 겨울방학 기간'
-        """)).mappings().one()
+        chunk = fixture_chunk(connection, '겨울방학 안내', location='1쪽 겨울방학 기간')
     quote = "12월 24일"
     assert quote in chunk["content"]
     setup_graph(seeded_db, monkeypatch, {"text": "겨울방학은 12월 24일부터예요.",
@@ -91,7 +89,7 @@ def test_parent_original_is_stored_but_model_question_is_masked(db_client, seede
     body = "겨울방학 언제부터인가요? 연락처 010-1234-5678"
     card, _, _ = create_card(db_client, body)
     with transaction() as connection:
-        stored = connection.scalar(text("SELECT body FROM requests WHERE id=:id"), {"id": card["request_id"]})
+        stored = connection.scalar(seed_text(connection, "SELECT body FROM requests WHERE id=:id", reads=('requests.body',)), {"id": card["request_id"]})
     assert stored == body
     assert Writer.calls
     assert all("010-1234-5678" not in sent for _, sent in Writer.calls)
@@ -101,10 +99,7 @@ def test_parent_original_is_stored_but_model_question_is_masked(db_client, seede
 def test_duplicate_citation_saves_one_evidence_row(db_client, seeded_db, monkeypatch):
     with seeded_db.begin() as connection:
         seed_documents(connection)
-        chunk = connection.execute(text("""
-            SELECT ch.id FROM document_chunks ch JOIN documents d ON d.id=ch.document_id
-            WHERE d.title='겨울방학 안내' AND ch.location='1쪽 겨울방학 기간'
-        """)).mappings().one()
+        chunk = fixture_chunk(connection, '겨울방학 안내', location='1쪽 겨울방학 기간')
     setup_graph(seeded_db, monkeypatch, {"text": "겨울방학은 12월 24일부터예요.",
         "evidence": [{"chunk_id": chunk["id"], "quote": "12월 24일"},
                      {"chunk_id": chunk["id"], "quote": "12월 24일"}], "no_evidence": False, "conflict": False})
@@ -124,12 +119,12 @@ def test_graph_card_adapter_preserves_check_and_merges_duplicate_chunks(
     with seeded_db.begin() as connection:
         chunks = connection.scalars(text("SELECT id FROM document_chunks ORDER BY id LIMIT 2")).all()
         assert len(chunks) == 2
-        request_id = connection.scalar(text("""
+        request_id = connection.scalar(seed_text(connection, """
             INSERT INTO requests(org_id,classroom_id,child_id,requester_id,client_request_id,type,body,title)
-            VALUES (:org,:class,:child,:parent,:key,:type,:body,:body) RETURNING id
-        """), {"org": seed.ORG, "class": seed.CLASS_STAR, "child": seed.CHILD,
+            VALUES (:org,:class,:child,:parent,:key,:type,:body,:_fixture_title) RETURNING id
+        """, writes={'body': 'requests.body', '_fixture_title': 'requests.title'}), copy_params({"org": seed.ORG, "class": seed.CLASS_STAR, "child": seed.CHILD,
                "parent": seed.PARENT, "key": str(uuid4()), "type": request_type,
-               "body": "[TEST] 준비물 안내를 확인해 주세요."})
+               "body": "[TEST] 준비물 안내를 확인해 주세요."}, _fixture_title='body'))
     check = {"passed": result_kind in ("passed", "partial"), "attempt": 3, "memory_unavailable": True,
              "issues": [] if result_kind == "passed" else [{"field": "출처", "problem": "[TEST] 출처 확인 필요"}]}
     answer = {"text": "[TEST] 그래프 초안", "no_evidence": False, "conflict": False, "check_result": check,
@@ -147,9 +142,9 @@ def test_graph_card_adapter_preserves_check_and_merges_duplicate_chunks(
                             classify(request_type, "[TEST] 준비물 안내를 확인해 주세요."))
     with seeded_db.connect() as connection:
         card = connection.execute(text("SELECT * FROM cards WHERE id=:id"), {"id": card_id}).mappings().one()
-        evidence = connection.execute(text("""
+        evidence = connection.execute(seed_text(connection, """
             SELECT chunk_id,rank,quote,score FROM card_evidence WHERE card_id=:id ORDER BY rank
-        """), {"id": card_id}).mappings().all()
+        """, reads=('card_evidence.quote',)), {"id": card_id}).mappings().all()
         assert connection.scalar(text("SELECT status FROM requests WHERE id=:id"),
                                  {"id": request_id}) == "awaiting_review"
     assert card["graph_thread_id"] == f"request:{request_id}"
@@ -186,7 +181,7 @@ def assert_empty_draft_card(db_client, card, draft_text=""):
         "edited_content": {"text": "선생님이 직접 확인해서 안내드려요."}})
     assert sent.status_code == 200, sent.text
     with transaction() as connection:
-        bodies = connection.scalars(text("SELECT body FROM request_messages WHERE request_id=:id ORDER BY created_at,id"),
+        bodies = connection.scalars(seed_text(connection, "SELECT body FROM request_messages WHERE request_id=:id ORDER BY created_at,id", reads=('request_messages.body',)),
                                     {"id": card["request_id"]}).all()
     assert bodies[-1] == "선생님이 직접 확인해서 안내드려요."
     assert not any("자료에서 확인되지 않아" in body for body in bodies)
@@ -215,7 +210,7 @@ def test_unverified_document_name_is_saved_only_in_draft_teacher_note(db_client,
     setup_graph(seeded_db, monkeypatch, {"text": "[TEST] 선생님이 확인한 뒤 알려 드릴게요.",
         "evidence": [], "no_evidence": True, "conflict": False, "teacher_note": note})
     with seeded_db.connect() as connection:
-        assert connection.scalar(text("SELECT count(*) FROM documents WHERE title=:title"), {"title": title}) == 0
+        assert sum(value == title for value in connection.scalars(seed_text(connection, "SELECT title FROM documents", reads=("documents.title",)))) == 0
     card, _, _ = create_card(db_client, "겨울방학 소풍 준비물이 뭐예요?")
     assert title not in json.dumps(card["check_result"], ensure_ascii=False)
     assert card["check_result"]["issues"] == [{"field": "출처", "problem": "자료에서 근거를 찾지 못했어요."}]
@@ -225,10 +220,7 @@ def test_unverified_document_name_is_saved_only_in_draft_teacher_note(db_client,
 def test_conflict_card_has_no_draft_text(db_client, seeded_db, monkeypatch):
     with seeded_db.begin() as connection:
         seed_documents(connection)
-        chunk = connection.execute(text("""
-            SELECT ch.id FROM document_chunks ch JOIN documents d ON d.id=ch.document_id
-            WHERE d.title='겨울방학 안내' AND ch.location='1쪽 겨울방학 기간'
-        """)).mappings().one()
+        chunk = fixture_chunk(connection, '겨울방학 안내', location='1쪽 겨울방학 기간')
     setup_graph(seeded_db, monkeypatch, {"text": "12월 24일 또는 26일", "no_evidence": False, "conflict": True,
         "evidence": [{"chunk_id": chunk["id"], "quote": "12월 24일"}]})
     card, _, messages = create_card(db_client, "겨울방학 언제부터인가요?")
@@ -255,9 +247,8 @@ def test_hybrid_score_uses_matching_vector(seeded_db, monkeypatch):
     with seeded_db.begin() as connection:
         connection.execute(text("""
             UPDATE document_chunks SET embedding=CAST(:vector AS vector), embedding_version=:version
-            WHERE id=(SELECT ch.id FROM document_chunks ch JOIN documents d ON d.id=ch.document_id
-                      WHERE d.title='겨울방학 안내' AND ch.location='1쪽 겨울방학 기간' LIMIT 1)
-        """), {"vector": "[" + ",".join(["1"] + ["0"] * 1023) + "]", "version": embedding.VERSION})
+            WHERE id=:chunk
+        """), {"vector": "[" + ",".join(["1"] + ["0"] * 1023) + "]", "version": embedding.VERSION, "chunk": fixture_chunk(connection, "겨울방학 안내", "1쪽 겨울방학 기간")["id"]})
     user = SimpleNamespace(id=seed.PARENT, org_id=seed.ORG, role="parent")
     result = search_documents(user, str(seed.ORG), "notice", "겨울방학", classroom_id=seed.CLASS_STAR)["chunks"]
     assert result and result[0]["score"] > 0.5
@@ -273,11 +264,11 @@ def test_next_day_processing_reads_today_as_the_day_asked(seeded_db, monkeypatch
     setup_graph(seeded_db, monkeypatch, {"text": "추측", "evidence": [], "no_evidence": True, "conflict": False})
     asked = datetime.now(KST) - timedelta(days=1)
     with seeded_db.begin() as connection:
-        request_id = connection.scalar(text("""
+        request_id = connection.scalar(seed_text(connection, """
             INSERT INTO requests (org_id,classroom_id,child_id,requester_id,client_request_id,type,body,title,created_at)
-            VALUES (:org,:class,:child,:parent,:key,'inquiry',:body,:body,:at) RETURNING id
-        """), {"org": seed.ORG, "class": seed.CLASS_STAR, "child": seed.CHILD, "parent": seed.PARENT,
-               "key": str(uuid4()), "body": "[TEST] 내일 준비물 있나요?", "at": asked})
+            VALUES (:org,:class,:child,:parent,:key,'inquiry',:body,:_fixture_title,:at) RETURNING id
+        """, writes={'body': 'requests.body', '_fixture_title': 'requests.title'}), copy_params({"org": seed.ORG, "class": seed.CLASS_STAR, "child": seed.CHILD, "parent": seed.PARENT,
+               "key": str(uuid4()), "body": "[TEST] 내일 준비물 있나요?", "at": asked}, _fixture_title='body'))
     agent_stub.run_request(request_id)
     payloads = [json.loads(user) for role, user in Writer.calls if role != "CHECKER"]
     assert payloads and all(p.get("today") == day_label(asked.date()) for p in payloads if "today" in p)
@@ -288,10 +279,7 @@ def test_check_limit_card_keeps_draft_and_only_edited_text_goes_out(db_client, s
     """검사 AI가 세 번 다 돌려보내도 담임 카드에 초안이 남고, 그대로 승인은 막히고 고친 글만 나가요."""
     with seeded_db.begin() as connection:
         seed_documents(connection)
-        chunk = connection.scalar(text("""
-            SELECT ch.id FROM document_chunks ch JOIN documents d ON d.id=ch.document_id
-            WHERE d.title='겨울방학 안내' AND ch.location='1쪽 겨울방학 기간'
-        """))
+        chunk = fixture_chunk(connection, '겨울방학 안내', location='1쪽 겨울방학 기간')["id"]
     setup_graph(seeded_db, monkeypatch, {"text": "[TEST] 겨울방학은 12월 24일부터예요.", "no_evidence": False,
                                          "conflict": False, "evidence": [{"chunk_id": chunk, "quote": "12월 24일"}]})
     issue = {"field": "날짜", "problem": "[TEST] 끝나는 날이 빠졌어요."}

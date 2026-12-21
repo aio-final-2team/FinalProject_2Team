@@ -11,6 +11,7 @@ import re
 from itertools import islice
 from pathlib import Path
 
+from app.core.pii_fields import pii_text
 from sqlalchemy import text
 
 import agents.llm
@@ -86,7 +87,7 @@ def read_care(request_id, model=None):
     if model is None and not os.getenv("LLM_MODEL_SUPERVISOR"):
         return False
     with transaction() as connection:
-        req = connection.execute(text("SELECT id,type,body,status,care_detail FROM requests WHERE id=:id"),
+        req = connection.execute(pii_text("SELECT id,type,body,status,care_detail FROM requests WHERE id=:id", reads=('requests.body',)),
                                  {"id": request_id}).mappings().one_or_none()
         if req is None or req["type"] not in CARE_REQUEST_TYPES or req["status"] not in ("received", "assigned"):
             return False
@@ -101,7 +102,7 @@ def read_care(request_id, model=None):
         log.warning("투약·귀가 글 읽기 실패 error_type=%s", type(error).__name__)
         return False  # 이력을 남기지 않아 주기 점검이 다시 읽어요
     with transaction() as connection:
-        row = connection.execute(text("SELECT * FROM requests WHERE id=:id FOR NO KEY UPDATE"),
+        row = connection.execute(pii_text("SELECT * FROM requests WHERE id=:id FOR NO KEY UPDATE", reads=('requests.title', 'requests.body')),
                                  {"id": request_id}).mappings().one_or_none()
         # 그새 지워졌거나(QA 초기화·탈퇴) 보호자가 고쳤거나 처리가 끝났으면 건드리지 않아요. 사람이 넣은 값이 먼저예요.
         if row is None or row["care_detail"] != req["care_detail"] or row["status"] not in ("received", "assigned"):

@@ -4,6 +4,7 @@ import json
 from hashlib import sha256
 from uuid import UUID, uuid4
 
+from app.core.pii_fields import pii_text
 from sqlalchemy import text
 from sqlalchemy.engine import Connection
 
@@ -75,18 +76,18 @@ def _enqueue(conn, req, message_id, trace_id, teacher_id):
 
 
 def _insert_message(conn, req, sender_id, body):
-    return dict(conn.execute(text("""
+    return dict(conn.execute(pii_text("""
         INSERT INTO request_messages (org_id,request_id,sender_type,sender_id,body)
         VALUES (:org,:id,'user',:user,:body) RETURNING id,sender_type,body,created_at
-    """), dict(org=req["org_id"], id=req["id"], user=sender_id, body=body)).mappings().one())
+    """, reads=('request_messages.body',), writes={'body': 'request_messages.body'}), dict(org=req["org_id"], id=req["id"], user=sender_id, body=body)).mappings().one())
 
 
 def append_scope_notice(conn: Connection, org_id: UUID, request_id: UUID, body: str) -> int:
     """감독이 접수 잠금과 H7 선점을 확인한 뒤 보류·원장 보고와 함께 안내를 저장한다."""
-    return conn.execute(text("""
+    return conn.execute(pii_text("""
         INSERT INTO request_messages (org_id,request_id,sender_type,body)
         VALUES (:org,:rid,'agent',:body) RETURNING id
-    """), dict(org=org_id, rid=request_id, body=body)).scalar_one()
+    """, writes={"body": "request_messages.body"}), dict(org=org_id, rid=request_id, body=body)).scalar_one()
 
 
 def intake(conn, user, *, client_request_id, type, body, child_id, trace_id, design, previous_request_id=None,
@@ -94,7 +95,7 @@ def intake(conn, user, *, client_request_id, type, body, child_id, trace_id, des
     from app.modules.daily_notes.notes import request_received
 
     values = {"org": user.org_id, "user": user.id, "key": client_request_id}
-    existing = text("SELECT * FROM requests WHERE requester_id=:user AND client_request_id=:key")
+    existing = pii_text("SELECT * FROM requests WHERE requester_id=:user AND client_request_id=:key", reads=('requests.title', 'requests.body'))
     old = conn.execute(existing, values).mappings().one_or_none()
     if old is not None:
         scope.request_in_scope(user, old["id"], connection=conn)
@@ -113,12 +114,12 @@ def intake(conn, user, *, client_request_id, type, body, child_id, trace_id, des
             raise ApiError(409, "INVALID_TRANSITION")
     require_complete(user)
     missing = care_view([], type, detail)["missing_fields"] if type in CARE_REQUEST_TYPES else []
-    row = conn.execute(text("""
+    row = conn.execute(pii_text("""
         INSERT INTO requests (org_id,classroom_id,child_id,requester_id,client_request_id,type,body,title,
                               previous_request_id,missing_fields,care_detail,source_note_id,intent)
         VALUES (:org,:class,:child,:user,:key,:type,:body,:title,:previous,CAST(:missing AS jsonb),CAST(:care AS jsonb),:note,:intent)
         ON CONFLICT (requester_id,client_request_id) DO NOTHING RETURNING *
-    """), {**values, "class": child["classroom_id"], "child": child_id, "type": type, "body": body,
+    """, reads=('requests.title', 'requests.body'), writes={'body': 'requests.body', 'title': 'requests.title'}), {**values, "class": child["classroom_id"], "child": child_id, "type": type, "body": body,
            "intent": request_intent(type, None), "title": body.split("\n")[0][:40], "previous": previous_request_id,
            "care": json.dumps(detail), "note": source_note_id, "missing": json.dumps(missing)}).mappings().one_or_none()
     if row is None:
@@ -263,10 +264,10 @@ def confirm(conn, req, user):
     if req["type"] != "complaint" or req["status"] != "sent_or_booked":
         raise ApiError(409, "INVALID_TRANSITION")
     if req["parent_confirmed_at"] is None:
-        req.update(conn.execute(text("""
+        req.update(conn.execute(pii_text("""
             UPDATE requests SET parent_confirmed_at=clock_timestamp(),updated_at=clock_timestamp()
             WHERE org_id=:org_id AND id=:id RETURNING *
-        """), req).mappings().one())
+        """, reads=('requests.title', 'requests.body')), req).mappings().one())
         record(conn, req, "parent_confirmed", actor_type="user", actor_id=user.id)
 
 

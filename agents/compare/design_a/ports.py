@@ -8,14 +8,12 @@ from datetime import date, datetime, timedelta
 from math import ceil
 from typing import Literal, Protocol
 
-from sqlalchemy import text
-
-from app.core.pii_fields import read_rows
 from agents import dates
 from agents.graphs import answer
 from agents.guardrails.injection import suspicious_chunk
 from agents.guardrails.sensitive import mask_sensitive
 from app.core import class_photos
+from app.core.pii_fields import pii_text, read_rows
 from app.core.calendar import clashing
 from app.core.care import care_view
 from app.core.config import settings
@@ -145,9 +143,9 @@ class Ports:
         self.found, self.memory, self.candidates = [], {}, []
         self._authorize()
 
-    def _rows(self, sql, **params):
+    def _rows(self, sql, *, reads=(), **params):
         with self.engine.connect() as conn:
-            return [dict(r) for r in conn.execute(text(sql), self.params | params).mappings()]
+            return [dict(r) for r in conn.execute(pii_text(sql, reads=reads), self.params | params).mappings()]
 
     def _authorize(self):
         rows = self._rows("""
@@ -179,7 +177,7 @@ class Ports:
                 OR EXISTS (SELECT 1 FROM design_a.document_classrooms dc WHERE dc.document_id=d.id AND dc.org_id=:org
                            AND dc.classroom_id=:class))
             ORDER BY c.id
-        """, types=types, vector=vector, version=embedding.VERSION)
+        """, reads=('document_title=documents.title', 'document_chunks.location'), types=types, vector=vector, version=embedding.VERSION)
 
     def documents(self, doc_type: Literal["notice", "schedule", "menu", "policy"], query: str):
         """통신문·일정·식단·규정 중 하나에서 근거를 최대 8개 찾아요. 대상 이름의 핵심어 한 낱말로 검색하고 원문에서 대상을 확인하세요."""
@@ -238,13 +236,13 @@ class Ports:
     def _tones(self):
         return self._rows("""SELECT kind,content FROM design_a.memories WHERE org_id=:org AND owner_id=:teacher
             AND kind='tone' AND deleted_at IS NULL AND confirm_status='confirmed'
-            ORDER BY created_at DESC,id DESC LIMIT :limit""", limit=TONE_READ_LIMIT)
+            ORDER BY created_at DESC,id DESC LIMIT :limit""", reads=("memories.content",), limit=TONE_READ_LIMIT)
 
     def _child_notes(self, child):
         rows = self._rows("""SELECT kind,content,structured->>'category' AS category FROM design_a.memories
             WHERE org_id=:org AND child_id=:target AND kind='care_note' AND confirm_status='confirmed'
             AND deleted_at IS NULL AND NOT (structured ? 'superseded_by') ORDER BY created_at DESC,id DESC""",
-                          target=child)
+                          reads=("memories.content",), target=child)
         return prioritized_child_notes((r["kind"], r["content"], r["category"]) for r in rows)
 
     def _prior_answer(self):
@@ -334,7 +332,7 @@ class Ports:
         """오늘 또는 지난 14일 중 하루(YYYY-MM-DD)의 이 아이 관찰 기록을 찾아요."""
         day = self._child_day(date)
         rows = self._rows("""SELECT id,body FROM design_a.daily_records WHERE org_id=:org AND classroom_id=:class
-            AND child_id=:child AND note_date=:day AND deleted_at IS NULL ORDER BY created_at DESC,id LIMIT 3""", day=day)
+            AND child_id=:child AND note_date=:day AND deleted_at IS NULL ORDER BY created_at DESC,id LIMIT 3""", reads=('daily_records.body',), day=day)
         return self._collect([chunk for r in rows if (chunk := answer.record_chunk(r["id"], day, self._mask(r["body"])))])
 
     def daily_notes(self, date: str = ""):
@@ -354,7 +352,7 @@ class Ports:
             FROM design_a.care_requests WHERE org_id=:org AND classroom_id=:class
             AND child_id=:child AND type IN ('medication','pickup') AND (created_at AT TIME ZONE 'Asia/Seoul')::date=:day
             AND (CAST(:parent AS uuid) IS NULL OR requester_id=:parent)
-            AND created_at<=:now ORDER BY created_at DESC,id""", day=day)
+            AND created_at<=:now ORDER BY created_at DESC,id""", reads=('requests.body',), day=day)
         rows = [r for r in rows if r["body"] and not suspicious_chunk(r["body"])]
         if self.job in ("medication", "pickup") and day == self.s.today and hasattr(self, "dispatch"):
             care_review(self, rows)
@@ -382,7 +380,7 @@ class Ports:
         rows = self._rows("""SELECT id,topic_key,body FROM design_a.inquiries WHERE org_id=:org AND classroom_id=:class
             AND type='inquiry' AND created_at BETWEEN :since AND :now
             AND (CAST(:child AS uuid) IS NULL OR child_id=:child)
-            AND (CAST(:parent AS uuid) IS NULL OR requester_id=:parent) ORDER BY created_at,id""",
+            AND (CAST(:parent AS uuid) IS NULL OR requester_id=:parent) ORDER BY created_at,id""", reads=('requests.body',),
                           since=self.s.now - timedelta(days=DAYS_BEFORE))
         return group_inquiries(rows)
 
@@ -512,13 +510,16 @@ class Ports:
               AND EXISTS (SELECT 1 FROM public.child_guardians g
                           WHERE (g.child_id,g.org_id,g.user_id)=(r.child_id,r.org_id,r.requester_id))
             ORDER BY r.created_at,r.id
-        """):
+        """, reads=('text=requests.body',)):
             care = care_view(r.pop("care_history"), r["type"], r.pop("care_detail"))
             requests[r.pop("child_id")].append(dict(r, care=care, result_line=care["result_line"]))
-        memos = self._rows("""SELECT child_id,string_agg(body,E'\n' ORDER BY created_at,id) AS memo
+        memos = self._rows("""SELECT child_id,body
             FROM design_a.daily_records WHERE org_id=:org AND classroom_id=:class AND note_date=:today
-            AND (CAST(:child AS uuid) IS NULL OR child_id=:child) AND deleted_at IS NULL GROUP BY child_id""")
-        by_child = {r["child_id"]: r["memo"] for r in memos}
+            AND (CAST(:child AS uuid) IS NULL OR child_id=:child) AND deleted_at IS NULL ORDER BY created_at,id""", reads=("daily_records.body",))
+        by_child = defaultdict(list)
+        for row in memos:
+            by_child[row["child_id"]].append(row["body"])
+        by_child = {child: "\n".join(lines) for child, lines in by_child.items()}
         children = [dict(c, memo=by_child.get(cid, ""), care_notes=self._child_notes(cid), requests=requests[cid])
                     for c in roster for cid in (c["child_id"],) if not s.child_id or str(cid) == str(s.child_id)]
         menu = self._rows(r"""
@@ -532,7 +533,7 @@ class Ports:
                            AND dc.classroom_id=:class))
             GROUP BY d.id ORDER BY bool_or(c.content ~ ('\|\s*' || :mmdd || '([^0-9]|$)')) DESC,
                  d.effective_from DESC NULLS LAST,d.created_at DESC,d.id LIMIT 1
-        """, mmdd=str(s.today)[5:])
+        """, reads=("documents.title",), mmdd=str(s.today)[5:])
         payload = dict(input_id=self.event.id, note_date=s.today, classroom=classroom, memories=self._tones(),
                        activities=s.activities, supplies=supplies, activity_items=activity_evidence(s.activity_items),
                        roster_names=[c["display_name"] for c in roster], children=children, menu=menu[0] if menu else None)

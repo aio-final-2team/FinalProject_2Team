@@ -7,6 +7,7 @@ import subprocess
 from dataclasses import replace
 
 import pytest
+from db.seeds.pii import seed_text
 from sqlalchemy import text
 
 from app.core.field_crypto import encrypt
@@ -46,7 +47,7 @@ def state(engine, post_id, memory_id, extra=None):
         return more | {
             "post_deleted": connection.scalar(text("SELECT deleted_at IS NOT NULL FROM feed_posts WHERE id=:id"),
                                               {"id": post_id}),
-            "memory": connection.scalar(text("SELECT content FROM memories WHERE id=:id"), {"id": memory_id}),
+            "memory": connection.scalar(seed_text(connection, "SELECT content FROM memories WHERE id=:id", reads=('memories.content',)), {"id": memory_id}),
             "noeul_guardians": connection.scalar(text("SELECT count(*) FROM child_guardians WHERE child_id=:id"),
                                                  {"id": NOEUL}),
             "noeul_photo": connection.scalar(text("SELECT count(*) FROM feed_photos WHERE id=:id"), {"id": NOEUL_PHOTO}),
@@ -72,25 +73,25 @@ def test_dump_restore_revives_later_deletions_until_after_restore_applies_them(d
                               data={"body": "[TEST] 지울 글", "child_ids": "[[]]"})
     post = response.json()["post"]
     with seeded_db.begin() as connection:
-        memory = connection.scalar(text("""
-            INSERT INTO memories(org_id,owner_id,kind,content) VALUES (:org,:owner,'tone','[TEST] 지울 기억') RETURNING id
-        """), {"org": seed.ORG, "owner": seed.TEACHER})
+        memory = connection.scalar(seed_text(connection, """
+            INSERT INTO memories(org_id,owner_id,kind,content) VALUES (:org,:owner,'tone',:_pii_content) RETURNING id
+        """, writes={'_pii_content': 'memories.content'}, defaults={'_pii_content': '[TEST] 지울 기억'}), {"org": seed.ORG, "owner": seed.TEACHER})
         # 백업 뒤에 지울 것들: 남는 글의 댓글, 관찰 기록, 탈퇴할 계정과 그 사람의 기억.
-        kept_post = connection.scalar(text("""INSERT INTO feed_posts(org_id,lane,author_id,body,status)
-            VALUES (:org,'org',:author,'[TEST] 남는 글','published') RETURNING id"""), {"org": seed.ORG, "author": seed.PARENT})
-        extra = {"comment": connection.scalar(text("""INSERT INTO feed_comments(org_id,post_id,author_id,body)
-            VALUES (:org,:post,:author,'[TEST] 지울 댓글') RETURNING id"""),
+        kept_post = connection.scalar(seed_text(connection, """INSERT INTO feed_posts(org_id,lane,author_id,body,status)
+            VALUES (:org,'org',:author,:_pii_body,'published') RETURNING id""", writes={'_pii_body': 'feed_posts.body'}, defaults={'_pii_body': '[TEST] 남는 글'}), {"org": seed.ORG, "author": seed.PARENT})
+        extra = {"comment": connection.scalar(seed_text(connection, """INSERT INTO feed_comments(org_id,post_id,author_id,body)
+            VALUES (:org,:post,:author,:_pii_body) RETURNING id""", writes={'_pii_body': 'feed_comments.body'}, defaults={'_pii_body': '[TEST] 지울 댓글'}),
             {"org": seed.ORG, "post": kept_post, "author": seed.PARENT})}
-        extra["record"] = connection.scalar(text("""INSERT INTO daily_records(org_id,classroom_id,child_id,note_date,body,author_id)
-            VALUES (:org,:class,:child,current_date,'[TEST] 지울 관찰 기록',:author) RETURNING id"""),
+        extra["record"] = connection.scalar(seed_text(connection, """INSERT INTO daily_records(org_id,classroom_id,child_id,note_date,body,author_id)
+            VALUES (:org,:class,:child,current_date,:_pii_body,:author) RETURNING id""", writes={'_pii_body': 'daily_records.body'}, defaults={'_pii_body': '[TEST] 지울 관찰 기록'}),
             {"org": seed.ORG, "class": seed.CLASS_STAR, "child": seed.CHILD, "author": seed.TEACHER})
         extra["account"] = connection.scalar(text("""INSERT INTO accounts(phone,phone_index,phone_verified_at,display_name,kakao_id,kakao_id_index)
             VALUES (:phone,:phone_index,now(),:_pii_name,:kakao_id,:kakao_id_index) RETURNING id"""), {'_pii_name': encrypt('[TEST] 탈퇴할 사람', field='accounts.display_name'), **write_row({'phone': '01099990001', 'kakao_id': '[TEST] restore'}, 'accounts')})
         connection.execute(text("UPDATE users SET account_id=:account WHERE id=:user"),
                            {"account": extra["account"], "user": seed.TEACHER_AIDE})
-        extra["account_memory"] = connection.scalar(text("""
-            INSERT INTO memories(org_id,owner_id,kind,content) VALUES (:org,:owner,'tone','[TEST] 탈퇴하면 지울 기억') RETURNING id
-        """), {"org": seed.ORG, "owner": seed.TEACHER_AIDE})
+        extra["account_memory"] = connection.scalar(seed_text(connection, """
+            INSERT INTO memories(org_id,owner_id,kind,content) VALUES (:org,:owner,'tone',:_pii_content) RETURNING id
+        """, writes={'_pii_content': 'memories.content'}, defaults={'_pii_content': '[TEST] 탈퇴하면 지울 기억'}), {"org": seed.ORG, "owner": seed.TEACHER_AIDE})
         since = connection.scalar(text("SELECT now()"))
     dump = psql(container, "pg_dump", "-U", "yuchion", "-d", "yuchion_test")
     # DB와 함께 사진도 백업한다. 복원 뒤 파일이 실제로 있어도 API가 다시 막아야 한다.

@@ -6,6 +6,8 @@ from time import monotonic, sleep
 import pytest
 from sqlalchemy import text
 
+from app.core.pii_fields import pii_text
+
 from app.mock import seed
 from app.modules.cards import commands as cards
 from app.modules.daily_notes import ports as notes
@@ -21,10 +23,10 @@ QUOTE = "같이 그림을 그렸어요"
 @pytest.fixture
 def observation(seeded_db):
     with seeded_db.begin() as conn:
-        return conn.scalar(text("""
+        return conn.scalar(pii_text("""
             INSERT INTO daily_records(org_id,classroom_id,child_id,note_date,body,author_id)
             VALUES (:org,:room,:child,:day,:body,:teacher) RETURNING id
-        """), dict(org=ORG, room=PARENT.classroom_id, child=seed.CHILD, day=PARENT.today,
+        """, writes={'body': 'daily_records.body'}), dict(org=ORG, room=PARENT.classroom_id, child=seed.CHILD, day=PARENT.today,
                    body=f"[TEST] {QUOTE}", teacher=seed.TEACHER))
 
 
@@ -80,7 +82,7 @@ def test_erasure_waits_until_reply_and_review_commit(seeded_db, observation, mon
     assert card["draft"]["record_evidence"][0]["record_id"] == str(observation)
     assert card["check_result"]["passed"] and card["status"] == "pending"
     with seeded_db.connect() as conn:
-        assert conn.execute(text("SELECT body,deleted_at IS NOT NULL FROM daily_records WHERE id=:id"),
+        assert conn.execute(pii_text("SELECT body,deleted_at IS NOT NULL FROM daily_records WHERE id=:id", reads=('daily_records.body',)),
                             dict(id=observation)).one() == ("", True)
 
 

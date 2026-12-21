@@ -3,7 +3,9 @@
 import hashlib
 from datetime import datetime
 
+from app.core.pii_fields import pii_text
 from sqlalchemy import text
+from sqlalchemy.exc import NoResultFound
 
 from app.core.db import transaction
 from app.core.schedule import KST
@@ -17,22 +19,25 @@ def store_public(connection, org_id, doc_type, title, source_url, fetched_at, lo
     digest = hashlib.sha256((title + text_body).encode("utf-8")).hexdigest()
     params = {"org": org_id, "type": doc_type, "title": title, "url": source_url, "at": fetched_at,
               "today": datetime.now(KST).date(), "to": effective_to, "sha": digest}
-    connection.execute(text("""
+    connection.execute(pii_text("""
         INSERT INTO documents (org_id,title,doc_type,visibility,source,source_url,api_called_at,effective_from,
                                effective_to,status,ingest_status,content_sha256,is_virtual)
         VALUES (:org,:title,:type,'all','public_api',:url,CAST(:at AS timestamptz),:today,:to,'active','succeeded',
                 :sha,false)
         ON CONFLICT (org_id, content_sha256) DO NOTHING
-    """), params)
-    document = connection.execute(text("""
-        SELECT id FROM documents WHERE org_id=:org AND content_sha256=:sha AND source='public_api'
-          AND doc_type=:type AND title=:title AND status='active' AND ingest_status='succeeded'
+    """, writes={'title': 'documents.title', 'url': 'documents.source_url'}), params)
+    document = connection.execute(pii_text("""
+        SELECT id,title FROM documents WHERE org_id=:org AND content_sha256=:sha AND source='public_api'
+          AND doc_type=:type AND status='active' AND ingest_status='succeeded'
           AND (effective_to IS NULL OR effective_to>=:today)
-    """), params).scalar_one()
-    connection.execute(text("""
+    """, reads=("documents.title",)), params).mappings().one()
+    if document["title"] != title:
+        raise NoResultFound("저장한 자료 제목이 달라요")
+    document = document["id"]
+    connection.execute(pii_text("""
         INSERT INTO document_chunks (document_id,org_id,chunk_index,location,content)
         VALUES (:doc,:org,0,:location,:content) ON CONFLICT (document_id, chunk_index) DO NOTHING
-    """), {"doc": document, "org": org_id, "location": location, "content": text_body})
+    """, writes={'location': 'document_chunks.location'}), {"doc": document, "org": org_id, "location": location, "content": text_body})
     return connection.execute(text("""
         SELECT id FROM document_chunks WHERE document_id=:doc AND chunk_index=0 AND content=:content
     """), {"doc": document, "content": text_body}).scalar_one()
@@ -61,7 +66,7 @@ def list_documents(user, page, size, sort):
         total = connection.scalar(text("SELECT count(*)" + conditions), values)
         if values["offset"] >= total:
             return {"items": [], "total": total, "page": page, "size": size}
-        rows = connection.execute(text("""
+        rows = connection.execute(pii_text("""
             SELECT d.*,
                 ARRAY(SELECT dc.classroom_id FROM document_classrooms dc
                       WHERE (dc.document_id,dc.org_id)=(d.id,d.org_id) ORDER BY dc.classroom_id) AS classroom_ids,
@@ -69,7 +74,7 @@ def list_documents(user, page, size, sort):
                  WHERE (ch.document_id,ch.org_id)=(d.id,d.org_id)) AS chunk_count,
                 (SELECT e.detail FROM events e WHERE e.org_id=d.org_id AND e.action='tool_failed'
                  AND e.detail->>'document_id'=CAST(d.id AS text) ORDER BY e.id DESC LIMIT 1) AS job_error
-        """ + conditions + f" ORDER BY d.created_at {direction}, d.id {direction} LIMIT :limit OFFSET :offset"),
+        """ + conditions + f" ORDER BY d.created_at {direction}, d.id {direction} LIMIT :limit OFFSET :offset", reads=('documents.title', 'documents.source_url')),
                                   values).mappings().all()
     items = []
     for row in rows:

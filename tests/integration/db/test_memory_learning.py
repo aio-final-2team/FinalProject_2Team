@@ -5,6 +5,7 @@ from datetime import datetime
 from types import SimpleNamespace
 
 import pytest
+from db.seeds.pii import seed_text
 from sqlalchemy import text
 
 from app.core.field_crypto import encrypt
@@ -47,8 +48,8 @@ def install_memory(monkeypatch, result):
             # 새 연결로 봐도 이미 승인과 발송이 커밋돼 있어야 해요.
             with transaction() as connection:
                 assert connection.scalar(text("SELECT count(*) FROM approvals")) >= 1
-                assert connection.scalar(text("SELECT count(*) FROM request_messages WHERE body=:body"),
-                                         {"body": value["edited"]}) >= 1
+                assert sum(body == value["edited"] for body in connection.scalars(seed_text(connection,
+                    "SELECT body FROM request_messages", reads=("request_messages.body",)))) >= 1
             if isinstance(result, Exception):
                 raise result
             return result
@@ -188,14 +189,16 @@ def test_embedding_failure_keeps_approval_and_lookup_falls_back(db_client, seede
     with transaction() as connection:
         connection.execute(text("UPDATE cards SET draft=draft || CAST(:flags AS jsonb) WHERE id=:id"),
                            {"id": card["id"], "flags": json.dumps({"no_evidence": False})})
-        connection.execute(text("""INSERT INTO card_evidence(card_id,org_id,chunk_id,rank,quote)
-            SELECT :card,org_id,id,1,content FROM document_chunks WHERE document_id=:doc LIMIT 1"""),
-                           {"card": card["id"], "doc": seed.NOTICE})
+        chunk = connection.execute(text("SELECT org_id,id,content FROM document_chunks WHERE document_id=:doc LIMIT 1"),
+                                   {"doc": seed.NOTICE}).mappings().one()
+        connection.execute(seed_text(connection, """INSERT INTO card_evidence(card_id,org_id,chunk_id,rank,quote)
+            VALUES (:card,:org_id,:id,1,:content)""", writes={'content': 'card_evidence.quote'}),
+                           dict(chunk, card=card["id"]))
     approve(db_client, card)
     with transaction() as connection:
         assert connection.scalar(text("SELECT count(*) FROM saved_answers")) == 0
         assert connection.scalar(text("SELECT count(*) FROM events WHERE agent_name='memory' AND action='tool_failed'")) == 1
-        req = dict(connection.execute(text("SELECT * FROM requests WHERE id=:id"), {"id": card["request_id"]}).mappings().one())
+        req = dict(connection.execute(seed_text(connection, "SELECT * FROM requests WHERE id=:id", reads=('requests.title', 'requests.body')), {"id": card["request_id"]}).mappings().one())
     assert find_saved_answer(req) is None
 
 
@@ -205,10 +208,10 @@ def test_active_answer_rule_reaches_answer_writer_but_slot_rule_does_not(db_clie
         for code, rule_text, status in (("tone", "[TEST] 답 끝에 연락 방법을 붙여요", "active"),
                                         ("slot_unavailable", "[TEST] 상담은 14시 이후", "active"),
                                         ("privacy", "[TEST] 아직 안 켠 규칙", "proposed")):
-            connection.execute(text("""
+            connection.execute(seed_text(connection, """
                 INSERT INTO memory_rules (org_id,owner_id,reason_code,rule_text,rule_json,status)
                 VALUES (:org,:owner,:code,:text,CAST(:json AS jsonb),:status)
-            """), {"org": seed.ORG, "owner": seed.TEACHER, "code": code, "text": rule_text,
+            """, writes={'text': 'memory_rules.rule_text'}), {"org": seed.ORG, "owner": seed.TEACHER, "code": code, "text": rule_text,
                    "json": json.dumps({"reason_code": code}), "status": status})
     card, _, _ = create_card(db_client, "[TEST] 준비물 알려 주세요")
     assert graph_agent._load_request_memory(card["request_id"]) == [

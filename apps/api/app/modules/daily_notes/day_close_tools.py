@@ -6,6 +6,7 @@ from datetime import datetime
 from time import monotonic
 from uuid import uuid4
 
+from app.core.pii_fields import pii_text
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
@@ -86,10 +87,10 @@ class DayCloseToolbox:
             for row in note_rows:
                 counts[row["status"]] = counts.get(row["status"], 0) + 1
                 failed_count += sum(check.get("kind") == "draft_failed" for check in row["open_checks"])
-            entry = connection.execute(text("""
+            entry = connection.execute(pii_text("""
                 SELECT id,draft_status,child_memos,activity_items,activities FROM daily_note_inputs
                 WHERE org_id=:org AND classroom_id=:class AND note_date=:day
-            """), {"org": self.user.org_id, "class": self.classroom_id, "day": self.date}).mappings().one_or_none()
+            """, reads=('daily_note_inputs.activities',)), {"org": self.user.org_id, "class": self.classroom_id, "day": self.date}).mappings().one_or_none()
             children = connection.scalar(text("""
                 SELECT count(*) FROM children WHERE org_id=:org AND classroom_id=:class
             """), {"org": self.user.org_id, "class": self.classroom_id})

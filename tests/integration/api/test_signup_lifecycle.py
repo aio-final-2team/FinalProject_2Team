@@ -9,6 +9,7 @@ from uuid import UUID, uuid4
 
 import jwt
 import pytest
+from db.seeds.pii import seed_text
 from sqlalchemy import text
 
 from agents.photos import org_model
@@ -78,10 +79,10 @@ def remember(mode, org_id, owner_id):
         return
     with transaction() as connection:
         key = {"org": org_id, "owner": owner_id}
-        connection.execute(text("""INSERT INTO memories(org_id,owner_id,kind,content)
-            VALUES (:org,:owner,'tone','[TEST] 탈퇴하면 지울 말투')"""), key)
-        connection.execute(text("""INSERT INTO memory_rules(org_id,owner_id,reason_code,rule_text,rule_json)
-            VALUES (:org,:owner,'slot_unavailable','[TEST] 탈퇴하면 지울 규칙','{"after":"14:00"}')"""), key)
+        connection.execute(seed_text(connection, """INSERT INTO memories(org_id,owner_id,kind,content)
+            VALUES (:org,:owner,'tone',:_pii_content)""", writes={'_pii_content': 'memories.content'}, defaults={'_pii_content': '[TEST] 탈퇴하면 지울 말투'}), key)
+        connection.execute(seed_text(connection, """INSERT INTO memory_rules(org_id,owner_id,reason_code,rule_text,rule_json)
+            VALUES (:org,:owner,'slot_unavailable',:_pii_rule_text,'{"after":"14:00"}')""", writes={'_pii_rule_text': 'memory_rules.rule_text'}, defaults={'_pii_rule_text': '[TEST] 탈퇴하면 지울 규칙'}), key)
 
 
 def test_signup_lifecycle_kakao_signup_login_link_unlink_and_competing_accounts(client, lifecycle_backend):
@@ -351,8 +352,8 @@ def test_signup_lifecycle_withdraw_content_and_preserve_org_records(
         state.notes[note_id] = Note(note_id, seed.ORG, input_id, seed.CHILD, date.today(), {"day": "[TEST] 원 기록"})
     else:
         with transaction() as connection:
-            connection.execute(text("""INSERT INTO daily_note_inputs(id,org_id,classroom_id,note_date,author_id,activities)
-                VALUES (:id,:org,:class,:day,:user,'[TEST] 활동')"""),
+            connection.execute(seed_text(connection, """INSERT INTO daily_note_inputs(id,org_id,classroom_id,note_date,author_id,activities)
+                VALUES (:id,:org,:class,:day,:user,:_pii_activities)""", writes={'_pii_activities': 'daily_note_inputs.activities'}, defaults={'_pii_activities': '[TEST] 활동'}),
                 {"id": input_id, "org": seed.ORG, "class": seed.CLASS_STAR, "day": date.today(), "user": seed.PARENT})
             connection.execute(text("""INSERT INTO daily_notes(id,org_id,input_id,child_id,note_date,content)
                 VALUES (:id,:org,:input,:child,:day,'{"day":"[TEST] 원 기록"}')"""),

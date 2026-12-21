@@ -1,6 +1,7 @@
 """C1 DB 적재: 추출한 글의 저장·실패 이력·기존 충돌 검사를 확인한다."""
 
 import pytest
+from db.seeds.pii import seed_text
 from sqlalchemy import text
 
 from app.core.constants import MAX_DOCUMENT_BYTES
@@ -61,7 +62,7 @@ def test_document_upload_formats_archive_total_limit(db_client, teacher, seeded_
         assert doc["error"] == {"code": "UPSTREAM_UNAVAILABLE", "message": "자료 파일은 2MiB 이하여야 해요."}
     err(upload(db_client, teacher, "large.pdf", b"a" * (MAX_DOCUMENT_BYTES + 1)), 413, "VALIDATION_FAILED")
     with seeded_db.connect() as connection:
-        assert connection.scalar(text("SELECT count(*) FROM documents WHERE title='large.pdf'")) == 0
+        assert sum(value == "large.pdf" for value in connection.scalars(seed_text(connection, "SELECT title FROM documents", reads=("documents.title",)))) == 0
 
 
 def test_document_upload_formats_reuse_conflict_parsing(db_client, teacher):

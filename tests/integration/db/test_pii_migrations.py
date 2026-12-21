@@ -9,6 +9,12 @@ from sqlalchemy import text
 from app.core import field_crypto as crypto
 from app.core.care import unregistered_pickup_key
 from app.core.pii_fields import FIELDS
+from db.seeds.pii import seed_text
+
+# E1 왕복 검사는 E1 소유 열의 DB 원문을 비교해요. E2 열은 별도 왕복 시험에서 다뤄요.
+FIELDS = tuple(f for f in FIELDS if f.table in ("children", "users", "accounts", "invites", "phone_verifications") or f.index_only)
+
+
 
 
 def snapshot(connection):
@@ -40,10 +46,10 @@ def test_plaintext_upgrade_downgrade_and_preserved_deduplication(seeded_db, alem
                     assert value is None or value.startswith("enc:v1:")
         assert connection.scalar(text("SELECT count(*) FROM notifications WHERE dedupe_key LIKE 'unregistered_pickup:h1:%'")) == 501
         # 이미 있던 키로 재시도해도 같은 UNIQUE가 두 번째 알림을 막아요.
-        result = connection.execute(text("""INSERT INTO notifications(org_id,request_id,recipient_id,kind,title,dedupe_key)
-            VALUES (:org,:request,:user,'care_requested','[TEST]',:key) ON CONFLICT(dedupe_key) DO NOTHING"""),
+        result = connection.execute(seed_text(connection, """INSERT INTO notifications(org_id,request_id,recipient_id,kind,title,dedupe_key)
+            VALUES (:org,:request,:user,'care_requested',:title,:key) ON CONFLICT(dedupe_key) DO NOTHING""", writes={"title": "notifications.title"}),
             {"org": req["org_id"], "request": req["id"], "user": req["requester_id"],
-             "key": unregistered_pickup_key(req["id"], identities[0])})
+             "title": "[TEST]", "key": unregistered_pickup_key(req["id"], identities[0])})
         assert result.rowcount == 0
     command.downgrade(alembic_config, "0049")
     with seeded_db.connect() as connection:
@@ -71,11 +77,11 @@ def test_each_upgrade_requires_keys(seeded_db, alembic_config, monkeypatch, revi
 def test_dedupe_downgrade_missing_history_rolls_back(seeded_db, alembic_config):
     with seeded_db.begin() as connection:
         connection.execute(text("""INSERT INTO notifications(org_id,recipient_id,kind,title,dedupe_key)
-            SELECT org_id,id,'care_requested','[TEST]',:key FROM users LIMIT 1"""),
-            {"key": "unregistered_pickup:h1:" + "0" * 64})
+            SELECT org_id,id,'care_requested',:title,:key FROM users LIMIT 1"""),
+            {"title": crypto.encrypt("[TEST]", field="notifications.title"), "key": "unregistered_pickup:h1:" + "0" * 64})
         before = snapshot(connection)
     with pytest.raises(RuntimeError, match="원본 이력"):
         command.downgrade(alembic_config, "0051")
     with seeded_db.connect() as connection:
         assert snapshot(connection) == before
-        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0052"
+        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0053"

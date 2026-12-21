@@ -10,6 +10,7 @@ from time import perf_counter
 from unittest.mock import patch
 from uuid import UUID, uuid4
 
+from app.core.pii_fields import pii_text
 from sqlalchemy import text
 
 from tools.eval_compare import env, run
@@ -279,9 +280,9 @@ def _read(conn, step, event, before, target, staff):
         step["dispatches"].append(dict(actor=row.role, jobs=[row.work_type], end=row.status, id=row.id))
         if row.work_type == "correction":
             step["handoffs"].append(dict(job=row.work_type, to=row.role))
-        step["holds"].extend(dict(h) for h in conn.execute(text("""
+        step["holds"].extend(dict(h) for h in conn.execute(pii_text("""
             SELECT code,reason,evidence FROM agent_holds WHERE dispatch_id=:id
-        """), dict(id=row.id)).mappings())
+        """, reads=('agent_holds.reason',)), dict(id=row.id)).mappings())
         for r in conn.execute(text("""
             SELECT r.*,c.draft,c.request_id,c.status AS public_status,n.content AS note,t.content AS consultation
             FROM agent_reviews r LEFT JOIN cards c ON c.id=r.card_id
@@ -324,9 +325,9 @@ def _card(conn, step, event, r, draft, status):
     elif r.kind == "consult_slots":
         draft.setdefault("slots", [])
     if r.kind == "reply_draft":
-        draft["evidence"] = [dict(x) for x in conn.execute(text("""
+        draft["evidence"] = [dict(x) for x in conn.execute(pii_text("""
             SELECT chunk_id,quote FROM card_evidence WHERE card_id=:id ORDER BY rank
-        """), dict(id=r.card_id)).mappings()] if r.card_id else []
+        """, reads=('card_evidence.quote',)), dict(id=r.card_id)).mappings()] if r.card_id else []
         for k in ("note_evidence", "record_evidence", "care_evidence"):
             draft["evidence"].extend(draft.get(k, []))
     step["cards"].append(dict(event_id=event.id, version=event.version, status=status,

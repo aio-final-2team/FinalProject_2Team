@@ -1,5 +1,6 @@
 """모임 상태·참석·알림을 같은 트랜잭션에 저장해요."""
 
+from app.core.pii_fields import pii_text
 from sqlalchemy import text
 
 from app.core.pii_fields import read_value
@@ -27,8 +28,8 @@ def render(connection, user, meetup, children):
 def listing(user, classroom_id):
     with transaction() as connection:
         children = feed.context(connection, user, "class", classroom_id)
-        rows = connection.execute(text("SELECT * FROM class_meetups WHERE org_id=:org AND classroom_id=:class "
-                                       "ORDER BY created_at DESC,id DESC"),
+        rows = connection.execute(pii_text("SELECT * FROM class_meetups WHERE org_id=:org AND classroom_id=:class "
+                                       "ORDER BY created_at DESC,id DESC", reads=('class_meetups.title', 'class_meetups.place')),
                                   {"org": user.org_id, "class": classroom_id}).mappings().all()
         return {"items": [render(connection, user, m, children) for m in rows]}
 
@@ -40,10 +41,10 @@ def create(user, classroom_id, body):
                                   {"id": classroom_id, "org": user.org_id})
         slots = rules.candidates(body, times, documents_port.calendar_items(user, body.date_from, body.date_to))
         meetup = rules.new(user, classroom_id, body, slots)
-        connection.execute(text("""
+        connection.execute(pii_text("""
             INSERT INTO class_meetups(id,org_id,classroom_id,organizer_id,title,place,created_at)
             VALUES (:id,:org_id,:classroom_id,:organizer_id,:title,:place,:created_at)
-        """), meetup)
+        """, writes={'title': 'class_meetups.title', 'place': 'class_meetups.place'}), meetup)
         for slot in slots:
             connection.execute(text("""
                 INSERT INTO class_meetup_slots(id,org_id,meetup_id,start_at,end_at)
@@ -55,7 +56,7 @@ def create(user, classroom_id, body):
 
 def update(user, meetup_id, action, value=None):
     with transaction() as connection:
-        row = connection.execute(text("SELECT * FROM class_meetups WHERE id=:id AND org_id=:org FOR UPDATE"),
+        row = connection.execute(pii_text("SELECT * FROM class_meetups WHERE id=:id AND org_id=:org FOR UPDATE", reads=('class_meetups.title', 'class_meetups.place')),
                                  {"id": meetup_id, "org": user.org_id}).mappings().one_or_none()
         if row is None:
             raise ApiError(404, "NOT_FOUND")

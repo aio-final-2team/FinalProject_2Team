@@ -7,6 +7,7 @@ from unittest.mock import Mock
 import anyio
 import pytest
 from fastapi import BackgroundTasks
+from db.seeds.pii import seed_text
 from sqlalchemy import text
 
 from agents import consultations
@@ -55,7 +56,7 @@ def test_reply_approval(db_client, seeded_db, evidence):
     with seeded_db.connect() as conn:
         assert commands.get_request(conn, seed.ORG, rid)["status"] == "awaiting_review"
         assert len(commands.messages(conn, seed.ORG, rid)) == 1
-        assert conn.scalar(text("SELECT quote FROM card_evidence WHERE card_id=:id"), dict(id=card["id"])) == QUOTE
+        assert conn.scalar(seed_text(conn, "SELECT quote FROM card_evidence WHERE card_id=:id", reads=('card_evidence.quote',)), dict(id=card["id"])) == QUOTE
     response = decide(db_client, card["id"])
     assert response.status_code == 200, response.text
     assert response.json()["request"]["status"] == "sent_or_booked"

@@ -5,6 +5,7 @@ from datetime import timedelta
 from uuid import UUID, uuid4
 
 import pytest
+from db.seeds.pii import seed_text
 from sqlalchemy import text
 
 from app import backend
@@ -362,9 +363,9 @@ def test_deleted_memory_erases_content_and_structured_but_keeps_audit_row(
         assert row.content == "" and row.structured == {} and row.deleted_at and row.source_card_id
     else:
         with transaction() as connection:
-            content, structured, deleted_at, source = connection.execute(text("""
+            content, structured, deleted_at, source = connection.execute(seed_text(connection, """
                 SELECT content,structured,deleted_at,source_card_id FROM memories WHERE id=:id
-            """), {"id": memory_id}).one()
+            """, reads=('memories.content',)), {"id": memory_id}).one()
             assert content == "" and structured == {} and deleted_at and source
 
 
@@ -428,7 +429,7 @@ def test_rule_proposal_notifies_owner_once_with_work_hours_delay(client, parent,
         rows = [n.__dict__ for n in store.state().notifications.values() if str(n.card_id) == cid]
     else:
         with transaction() as connection:
-            rows = [dict(row) for row in connection.execute(text("SELECT * FROM notifications WHERE card_id=:id"),
+            rows = [dict(row) for row in connection.execute(seed_text(connection, "SELECT * FROM notifications WHERE card_id=:id", reads=('notifications.title', 'notifications.body')),
                                                             {"id": cid}).mappings()]
     assert len(rows) == 1 and rows[0]["recipient_id"] == seed.TEACHER and rows[0]["kind"] == "new_card"
     assert rows[0]["request_id"] is None

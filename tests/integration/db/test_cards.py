@@ -6,6 +6,8 @@ from uuid import UUID, uuid4
 
 import pytest
 from alembic import command
+from db.seeds.pii import seed_text
+from app.core.pii_fields import codec_row
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 
@@ -40,11 +42,11 @@ def test_approvals_trigger_and_unique_constraint_block_invalid_direct_sql(db_cli
         VALUES (:org,:card,1,:user,'complete',:reason)"""
     with seeded_db.begin() as connection:
         with pytest.raises(IntegrityError) as failure, connection.begin_nested():
-            connection.execute(text(statement), {**values, "reason": None})
+            connection.execute(seed_text(connection, statement, writes={'reason': 'approvals.reason_text'}), {**values, "reason": None})
         assert failure.value.orig.sqlstate == "23514"
-        connection.execute(text(statement), {**values, "reason": "[TEST] 전화 설명"})
+        connection.execute(seed_text(connection, statement, writes={'reason': 'approvals.reason_text'}), {**values, "reason": "[TEST] 전화 설명"})
         with pytest.raises(IntegrityError) as failure, connection.begin_nested():
-            connection.execute(text(statement), {**values, "reason": "[TEST] 재시도"})
+            connection.execute(seed_text(connection, statement, writes={'reason': 'approvals.reason_text'}), {**values, "reason": "[TEST] 재시도"})
         assert failure.value.orig.sqlstate == "23505"
         assert failure.value.orig.diag.constraint_name == "approvals_card_id_card_version_key"
 
@@ -117,11 +119,12 @@ def test_0013_escalated_reply_view_roundtrip_preserves_rows(db_client, seeded_db
 
     def snapshot():
         with seeded_db.connect() as connection:
+            encrypted = int(connection.scalar(text("SELECT version_num FROM alembic_version"))) >= 53
             # 0019의 빈 FK는 복원하고, 0022의 intent와 0040에서 교체한 빈 위험 칸은 비교에서 빼요.
             # 0041의 검색 기록과 0046의 알림 보류 사건은 내릴 때 옛 action(checked)으로 바뀌어 남아요.
             # 0013의 업무 행 보존과 별도로 다루는 사건이라 처음 id로 비교에서 빼요.
             return {table: [{**({"source_note_id": None} if table == "requests" else {}),
-                             **{k: v for k, v in row.items() if k not in ("intent", "risk_confidence", "risk_reason")}}
+                             **{k: v for k, v in (codec_row(row, table, decrypting=True) if encrypted else dict(row)).items() if k not in ("intent", "risk_confidence", "risk_reason")}}
                             for row in connection.execute(text(f"SELECT * FROM {table}" +
                                 (f" WHERE id NOT IN ({','.join(map(str, renamed)) or 'NULL'})" if table == "events" else "") +
                                 " ORDER BY id")).mappings()]
@@ -203,8 +206,8 @@ def test_upcoming_document_evidence_is_current(db_client, seeded_db):
                            {"doc": seed.NOTICE})
         connection.execute(text("DELETE FROM card_evidence WHERE card_id=:card"), {"card": cid})
         connection.execute(
-            text("""INSERT INTO card_evidence (card_id,org_id,chunk_id,rank,quote)
-            SELECT :card,org_id,id,1,'[TEST] 다음 달 안내 인용' FROM document_chunks WHERE document_id=:doc"""),
+            seed_text(connection, """INSERT INTO card_evidence (card_id,org_id,chunk_id,rank,quote)
+            SELECT :card,org_id,id,1,:_pii_quote FROM document_chunks WHERE document_id=:doc""", writes={'_pii_quote': 'card_evidence.quote'}, defaults={'_pii_quote': '[TEST] 다음 달 안내 인용'}),
             {"card": cid, "doc": seed.NOTICE},
         )
     response = db_client.get(f"{BASE}/cards/{cid}", headers=auth(seed.TEACHER))
@@ -218,8 +221,8 @@ def test_evidence_staleness_warnings_and_parent_sources(db_client, seeded_db):
     rid, cid = create(db_client, "inquiry")
     with seeded_db.begin() as connection:
         connection.execute(
-            text("""INSERT INTO card_evidence (card_id,org_id,chunk_id,rank,quote)
-            SELECT :card,org_id,id,1,'[TEST] 옛 자료 인용' FROM document_chunks WHERE document_id=:doc"""),
+            seed_text(connection, """INSERT INTO card_evidence (card_id,org_id,chunk_id,rank,quote)
+            SELECT :card,org_id,id,1,:_pii_quote FROM document_chunks WHERE document_id=:doc""", writes={'_pii_quote': 'card_evidence.quote'}, defaults={'_pii_quote': '[TEST] 옛 자료 인용'}),
             {"card": cid, "doc": seed.OLD_NOTICE},
         )
         connection.execute(
@@ -253,8 +256,8 @@ def test_unassigned_card_reassign_and_cards_without_request(db_client, seeded_db
         connection.execute(text("UPDATE classroom_staff SET valid_from=:start WHERE classroom_id=:id"),
                            {"id": seed.CLASS_STAR, "start": datetime.now(KST).date()+timedelta(days=1)})
         rid = connection.scalar(
-            text("""INSERT INTO requests (org_id,classroom_id,child_id,requester_id,client_request_id,type,body,created_at)
-            VALUES (:org,:class,:child,:parent,:key,'inquiry','[TEST] 누락',now()-interval '10 minutes') RETURNING id"""),
+            seed_text(connection, """INSERT INTO requests (org_id,classroom_id,child_id,requester_id,client_request_id,type,body,created_at)
+            VALUES (:org,:class,:child,:parent,:key,'inquiry',:_pii_body,now()-interval '10 minutes') RETURNING id""", writes={'_pii_body': 'requests.body'}, defaults={'_pii_body': '[TEST] 누락'}),
             {
                 "org": seed.ORG,
                 "class": seed.CLASS_STAR,

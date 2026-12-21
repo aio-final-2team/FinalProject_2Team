@@ -1,3 +1,4 @@
+import unicodedata
 import json
 import logging
 import os
@@ -6,6 +7,8 @@ from pathlib import Path
 
 import agents
 
+from app.core.field_crypto import encrypt
+from app.core.pii_fields import pii_text
 from sqlalchemy import text
 
 from app.core.pii_fields import read_rows, read_value
@@ -43,10 +46,10 @@ VISIBLE_MEMORY = """m.org_id=:org AND m.deleted_at IS NULL AND (
 
 
 def load_tones(connection, org_id, owner_id, *, prompt_limits=False):
-    rows = list(connection.execute(text("""
+    rows = list(connection.execute(pii_text("""
         SELECT id,kind,content,created_at FROM memories WHERE org_id=:org AND owner_id=:owner
           AND kind='tone' AND deleted_at IS NULL AND confirm_status='confirmed' ORDER BY created_at DESC,id DESC LIMIT :limit
-    """), {"org": org_id, "owner": owner_id, "limit": TONE_READ_LIMIT}).mappings())
+    """, reads=('memories.content',)), {"org": org_id, "owner": owner_id, "limit": TONE_READ_LIMIT}).mappings())
     projected = prompt_policy.tones(rows, prompt_limits)
     records.read_memories([{k:v for k,v in r.items() if k != "created_at"} for r in rows], tone_count=len(projected))
     return [{k:v for k,v in r.items() if k in ("kind","content")} for r in projected]
@@ -55,13 +58,17 @@ def load_tones(connection, org_id, owner_id, *, prompt_limits=False):
 def save_tones(connection, user, card, candidates, names):
     connection.execute(text("SELECT pg_advisory_xact_lock(hashtextextended(:key,0))"),
                        {"key": f"tone:{user.org_id}:{user.id}"})
+    existing = set(connection.scalars(pii_text("""SELECT content FROM memories
+        WHERE org_id=:org AND owner_id=:owner AND kind='tone' AND deleted_at IS NULL
+    """, reads=('memories.content',)), {"org": user.org_id, "owner": user.id}))
     for content in tone_contents(candidates, names):
-        connection.execute(text("""
+        if content in existing:
+            continue
+        existing.add(content)
+        connection.execute(pii_text("""
             INSERT INTO memories(org_id,owner_id,kind,content,structured,source_card_id)
             SELECT :org,:owner,'tone',:content,CAST(:data AS jsonb),:card
-            WHERE NOT EXISTS (SELECT 1 FROM memories WHERE org_id=:org AND owner_id=:owner
-                              AND kind='tone' AND deleted_at IS NULL AND content=:content)
-        """), {"org": user.org_id, "owner": user.id, "content": content, "card": card["id"],
+        """, writes={'content': 'memories.content'}), {"org": user.org_id, "owner": user.id, "content": content, "card": card["id"],
                "data": json.dumps({"source": "edit_approve", "card_version": card["version"]})})
     removed = connection.execute(text("""
         UPDATE memories SET deleted_at=now() WHERE org_id=:org AND owner_id=:owner AND id IN (
@@ -113,15 +120,15 @@ def after_approval(user, card, req, decision, content):
 
 
 def load_preferences(connection, org_id, owner_id):
-    return records.read_memories(connection.execute(text(f"""
+    return records.read_memories(connection.execute(pii_text(f"""
         SELECT id,kind,content,structured FROM memories m WHERE org_id=:org AND owner_id=:owner
           AND kind='preference' AND child_id IS NULL AND confirm_status='confirmed' AND {CURRENT_MEMORY}
         ORDER BY created_at DESC,id DESC LIMIT 5
-    """), {"org": org_id, "owner": owner_id}).mappings())
+    """, reads=('memories.content',)), {"org": org_id, "owner": owner_id}).mappings())
 
 
 def load_child_notes(connection, org_id, child_id, reader_id, *, prompt_limits=False, query=""):
-    rows = connection.execute(text(f"""
+    rows = connection.execute(pii_text(f"""
         SELECT m.kind,m.content,m.structured->>'category' AS category,m.id
         FROM memories m JOIN children c ON (c.id,c.org_id)=(m.child_id,m.org_id)
         WHERE m.org_id=:org AND m.child_id=:child AND m.kind='care_note'
@@ -132,7 +139,7 @@ def load_child_notes(connection, org_id, child_id, reader_id, *, prompt_limits=F
                 AND u.role='teacher' AND u.is_active AND (s.valid_from IS NULL OR s.valid_from<=:today)
                 AND (s.valid_to IS NULL OR s.valid_to>=:today)))
         ORDER BY m.created_at DESC,m.id DESC
-    """), {"org": org_id, "child": child_id, "reader": reader_id, "today": datetime.now(KST).date()})
+    """, reads=('memories.content',)), {"org": org_id, "child": child_id, "reader": reader_id, "today": datetime.now(KST).date()})
     return records.read_memories(rows.mappings(), care=True, child_id=child_id, query=query, prompt_limits=prompt_limits)
 
 
@@ -146,14 +153,14 @@ def _existing(connection, req, names, kinds):
     from app.modules.orchestration.store import started_design
     query = req.get("body", "") if req.get("id") and started_design(connection, "request", req["id"]) == "a" else ""
     query = mask_sensitive(mask_child_names(query, names))
-    rows = connection.execute(text(f"""
+    rows = connection.execute(pii_text(f"""
         SELECT m.id,m.kind,m.content FROM memories m
         WHERE m.org_id=:org AND m.owner_id=:owner AND {CURRENT_MEMORY}
           AND EXISTS (SELECT 1 FROM child_guardians WHERE (org_id,child_id,user_id)=(:org,:child,:owner))
           AND ((m.kind='preference' AND m.child_id IS NULL AND m.confirm_status='confirmed')
             OR (:care AND m.kind='care_note' AND m.child_id=:child))
         ORDER BY m.created_at DESC,m.id DESC LIMIT :limit
-    """), {"org": req["org_id"], "owner": req["requester_id"], "child": req["child_id"], "care": "care_note" in kinds,
+    """, reads=('memories.content',)), {"org": req["org_id"], "owner": req["requester_id"], "child": req["child_id"], "care": "care_note" in kinds,
            "limit": None if query.strip() else MEMORY_REPLACEMENT_READ_LIMIT})
     visible = [dict(id=mid, kind=kind, content=mask_sensitive(mask_child_names(content, names))) for mid, kind, content in rows]
     return related_first(visible, query, content=lambda row: row["content"])[:MEMORY_REPLACEMENT_READ_LIMIT]
@@ -191,20 +198,24 @@ def save_parent_candidates(connection, req, candidates, names, existing=()):
         if child and old and connection.scalar(text(
                 f"SELECT id FROM memories m WHERE m.id=:replaces AND {SAME_MEMORY} FOR UPDATE"), params):
             data["replaces"] = old
-        memory_id = connection.scalar(text(f"""
+        existing_contents = connection.scalars(pii_text(f"SELECT content FROM memories m WHERE {SAME_MEMORY}",
+                                            reads=('memories.content',)), params)
+        normalized = _normalized_content(item["content"])
+        if any(_normalized_content(value) == normalized for value in existing_contents):
+            continue
+        memory_id = connection.scalar(pii_text("""
             INSERT INTO memories(org_id,owner_id,kind,content,structured,child_id,confirm_status)
-            SELECT :org,:owner,:kind,:content,CAST(:data AS jsonb),:child,:status
-            WHERE NOT EXISTS (SELECT 1 FROM memories m WHERE {SAME_MEMORY}
-                AND regexp_replace(content,'[[:space:][:punct:]]','','g')=regexp_replace(:content,'[[:space:][:punct:]]','','g')) RETURNING id
-        """), {**params, "data": json.dumps(data), "status": "pending" if child else "confirmed"})
+            VALUES (:org,:owner,:kind,:content,CAST(:data AS jsonb),:child,:status) RETURNING id
+        """, writes={'content': 'memories.content'}),
+            {**params, "data": json.dumps(data), "status": "pending" if child else "confirmed"})
         if memory_id and old and not child:
             _supersede(connection, old, memory_id)
         if child and memory_id:
-            connection.execute(text("""
+            connection.execute(pii_text("""
                 INSERT INTO notifications(org_id,recipient_id,request_id,kind,title,body,dedupe_key)
-                VALUES (:org,:owner,:request,'memory_candidate','이 내용을 기억해 둘까요?',
-                        '요청 상세에서 돌봄 메모를 확인해 주세요.',:key) ON CONFLICT (dedupe_key) DO NOTHING
-            """), {"org": req["org_id"], "owner": req["requester_id"], "request": req["id"],
+                VALUES (:org,:owner,:request,'memory_candidate',:_pii_title,
+                        :_pii_body,:key) ON CONFLICT (dedupe_key) DO NOTHING
+            """, writes={'_pii_title': 'notifications.title', '_pii_body': 'notifications.body'}, defaults={'_pii_title': '이 내용을 기억해 둘까요?', '_pii_body': '요청 상세에서 돌봄 메모를 확인해 주세요.'}), {"org": req["org_id"], "owner": req["requester_id"], "request": req["id"],
                    "key": f"memory_candidate:{memory_id}"})
 
 
@@ -213,7 +224,7 @@ def after_request(request_id):
     req = None
     try:
         with transaction() as connection:
-            req = dict(connection.execute(text("SELECT * FROM requests WHERE id=:id"), {"id": request_id}).mappings().one())
+            req = dict(connection.execute(pii_text("SELECT * FROM requests WHERE id=:id", reads=('requests.title', 'requests.body')), {"id": request_id}).mappings().one())
             if req["status"] not in ("sent_or_booked", "completed"):
                 return
             # 국외 AI 전송에 동의하지 않은 보호자의 글은 기억 추출 모델에 보내지 않고 대역으로도 기억하지 않아요.
@@ -246,7 +257,7 @@ def after_request(request_id):
 
 def rejections_since_decision(connection, org_id, owner_id, reason_code):
     """최근 90일 안에, 마지막 거절·끄기 결정 뒤 쌓인 같은 이유 기억 글이에요. 최근 것부터예요."""
-    return list(connection.scalars(text("""
+    return list(connection.scalars(pii_text("""
         SELECT content FROM memories WHERE org_id=:org AND owner_id=:owner
           AND kind='rejection_reason' AND reason_code=:code AND deleted_at IS NULL
           AND created_at>now()-make_interval(days => :days)
@@ -254,7 +265,7 @@ def rejections_since_decision(connection, org_id, owner_id, reason_code):
             SELECT max(decided_at) FROM memory_rules WHERE org_id=:org AND owner_id=:owner
               AND reason_code=:code AND status IN ('declined','off')), '-infinity'::timestamptz)
         ORDER BY created_at DESC,id DESC
-    """), {"org": org_id, "owner": owner_id, "code": reason_code, "days": REJECTION_RULE_WINDOW_DAYS}))
+    """, reads=('memories.content',)), {"org": org_id, "owner": owner_id, "code": reason_code, "days": REJECTION_RULE_WINDOW_DAYS}))
 
 
 def open_rule(connection, org_id, owner_id, reason_code):
@@ -266,14 +277,14 @@ def open_rule(connection, org_id, owner_id, reason_code):
 
 def active_rules(connection, org_id, owner_id, reason_codes=None, *, prompt_limits=False):
     """담임이 켠 규칙만 [{id, reason_code, rule_text, rule_json}]로 돌려줘요. 제안·거절·끈 규칙은 읽지 않아요."""
-    return records.read_rules(connection.execute(text("""
+    return records.read_rules(connection.execute(pii_text("""
         SELECT id,reason_code,rule_text,rule_json FROM (
         SELECT id,reason_code,rule_text,rule_json,created_at FROM memory_rules
         WHERE org_id=:org AND owner_id=:owner AND status='active'
           AND (CAST(:codes AS text[]) IS NULL OR reason_code=ANY(CAST(:codes AS text[])))
         ORDER BY created_at DESC,id DESC LIMIT :limit
         ) selected ORDER BY created_at,id
-    """), {"org": org_id, "owner": owner_id, "codes": list(reason_codes) if reason_codes else None,
+    """, reads=('memory_rules.rule_text',)), {"org": org_id, "owner": owner_id, "codes": list(reason_codes) if reason_codes else None,
            "limit": ACTIVE_RULE_READ_LIMIT if prompt_limits else None}).mappings())
 
 
@@ -297,11 +308,11 @@ def propose_rule(connection, owner_id, reason_code, rule_text, rule_json, *, org
         return existing
     if len(rejections_since_decision(connection, org_id, owner_id, reason_code)) < REJECTION_RULE_THRESHOLD:
         return None
-    rule_id = connection.scalar(text("""
+    rule_id = connection.scalar(pii_text("""
         INSERT INTO memory_rules (org_id,owner_id,reason_code,rule_text,rule_json)
         VALUES (:org,:owner,:code,:text,CAST(:json AS jsonb))
         ON CONFLICT (owner_id,reason_code) WHERE status IN ('proposed','active') DO NOTHING RETURNING id
-    """), {"org": org_id, "owner": owner_id, "code": reason_code, "text": rule_text,
+    """, writes={'text': 'memory_rules.rule_text'}), {"org": org_id, "owner": owner_id, "code": reason_code, "text": rule_text,
            "json": json.dumps(rule_json)})
     if rule_id is None:
         return open_rule(connection, org_id, owner_id, reason_code)
@@ -323,10 +334,10 @@ def remember_rejection(connection, user, card, decision, reason_code, reason_tex
                        {"key": f"memory-rule:{user.org_id}:{user.id}:{reason_code}"})
     names = _rejection_names(connection, user, card)
     content = mask_child_names(reason_text or "거절 이유: " + reason_code, names)
-    connection.execute(text("""
+    connection.execute(pii_text("""
         INSERT INTO memories (org_id,owner_id,kind,reason_code,content,structured,source_card_id,created_at)
         VALUES (:org,:owner,'rejection_reason',:code,:content,CAST(:structured AS jsonb),:card,clock_timestamp())
-    """), {"org": user.org_id, "owner": user.id, "code": reason_code,
+    """, writes={'content': 'memories.content'}), {"org": user.org_id, "owner": user.id, "code": reason_code,
            "content": content,
            "structured": json.dumps({"decision": decision, "card_version": card["version"]}), "card": card["id"]})
     if _rule_texts(connection, user, reason_code) is None:
@@ -399,29 +410,29 @@ def _save_proposal(connection, user, card, reason_code, proposal):
 def list_memories(user, kind, page, size, sort):
     values = {"org": user.org_id, "owner": user.id, "parent": user.role == "parent"}
     with transaction() as connection:
-        items = read_rows(connection.execute(text("""
+        items = read_rows(connection.execute(pii_text("""
             SELECT m.id,m.kind,m.reason_code,m.content,m.structured,m.created_at,m.child_id,
                    c.display_name AS child_name,m.confirm_status,m.confirmed_at
             FROM memories m LEFT JOIN children c ON (c.id,c.org_id)=(m.child_id,m.org_id) WHERE
-        """ + VISIBLE_MEMORY), values).mappings(), child_name="children.display_name")
+        """ + VISIBLE_MEMORY, reads=('memories.content',)), values).mappings(), child_name="children.display_name")
         saved, rules = [], []
         if user.role == "teacher":
             saved = [dict(row) for row in connection.execute(text("""
                 SELECT id,question,answer,status,created_at AS approved_at FROM saved_answers
                 WHERE org_id=:org AND approved_by=:owner ORDER BY created_at DESC,id
             """), values).mappings()]
-            rules = [dict(row) for row in connection.execute(text("""
+            rules = [dict(row) for row in connection.execute(pii_text("""
                 SELECT id,reason_code,rule_text,rule_json,status,created_at FROM memory_rules
                 WHERE org_id=:org AND owner_id=:owner ORDER BY created_at DESC,id
-            """), values).mappings()]
+            """, reads=('memory_rules.rule_text',)), values).mappings()]
     return memory_page(items, saved, rules, kind, page, size, sort)
 
 
 def delete(user, memory_id):
     with transaction() as connection:
-        row = connection.execute(text("""
-            UPDATE memories m SET deleted_at=now(),content='',structured='{}'::jsonb
-            WHERE m.id=:id AND """ + VISIBLE_MEMORY + " RETURNING id,org_id,kind,created_at"),
+        row = connection.execute(pii_text("""
+            UPDATE memories m SET deleted_at=now(),content=:_pii_content,structured='{}'::jsonb
+            WHERE m.id=:id AND """ + VISIBLE_MEMORY + " RETURNING id,org_id,kind,created_at", writes={'_pii_content': 'memories.content'}, defaults={'_pii_content': ''}),
             {"id": memory_id, "org": user.org_id, "owner": user.id, "parent": user.role == "parent"}).mappings().one_or_none()
         scope._checked(user, row, row is not None, "memory", memory_id)
         records.deleted(connection, row, "manual", user)
@@ -429,7 +440,7 @@ def delete(user, memory_id):
 
 def confirm(user, memory_id, decision):
     with transaction() as connection:
-        row = connection.execute(text("SELECT m.* FROM memories m WHERE m.id=:id AND " + VISIBLE_MEMORY + " FOR UPDATE"),
+        row = connection.execute(pii_text("SELECT m.* FROM memories m WHERE m.id=:id AND " + VISIBLE_MEMORY + " FOR UPDATE", reads=('memories.content',)),
                                  {"id": memory_id, "org": user.org_id, "owner": user.id, "parent": user.role == "parent"}).mappings().one_or_none()
         scope._checked(user, row, row is not None and row["kind"] == "care_note" and user.role == "parent",
                        "memory", memory_id)
@@ -439,12 +450,12 @@ def confirm(user, memory_id, decision):
             _supersede(connection, row["structured"]["replaces"], memory_id)
         if decision != "remember":
             records.deleted(connection, row, "manual", user)
-        return dict(connection.execute(text("""
+        return dict(connection.execute(pii_text("""
             UPDATE memories SET confirm_status=:status,confirmed_at=CASE WHEN :remember THEN now() END,
-                content=CASE WHEN :remember THEN content ELSE '' END,
+                content=CASE WHEN :remember THEN content ELSE :empty END,
                 structured=CASE WHEN :remember THEN structured ELSE '{}'::jsonb END
             WHERE id=:id RETURNING id,confirm_status,confirmed_at
-        """), {"id": memory_id, "status": "confirmed" if decision == "remember" else "discarded",
+        """, writes={"empty": "memories.content"}, defaults={"empty": ""}), {"id": memory_id, "status": "confirmed" if decision == "remember" else "discarded",
                "remember": decision == "remember"}).mappings().one())
 
 
@@ -455,17 +466,21 @@ def expire_care_candidates():
         return expire_rows(connection, "care_note", "memories m", """
             m.kind='care_note' AND m.confirm_status='pending' AND m.deleted_at IS NULL
             AND m.created_at<=now()-make_interval(days => :days)
-        """, {"days": CARE_CANDIDATE_KEEP_DAYS},
-            "UPDATE memories m SET confirm_status='discarded',confirmed_at=NULL,content='',structured='{}'::jsonb")
+        """, {"days": CARE_CANDIDATE_KEEP_DAYS, "empty": encrypt("", field="memories.content")},
+            "UPDATE memories m SET confirm_status='discarded',confirmed_at=NULL,content=:empty,structured='{}'::jsonb")
 
 
 def candidates_for_request(user, request_id):
     if user.role != "parent":
         return []
     with transaction() as connection:
-        return read_rows(connection.execute(text("""
+        return read_rows(connection.execute(pii_text("""
             SELECT m.id,c.display_name AS child_name,m.content FROM memories m
             JOIN children c ON (c.id,c.org_id)=(m.child_id,m.org_id)
             WHERE m.kind='care_note' AND m.confirm_status='pending' AND m.structured->>'request_id'=:request
-              AND """ + CURRENT_MEMORY + " AND " + VISIBLE_MEMORY),
+              AND """ + CURRENT_MEMORY + " AND " + VISIBLE_MEMORY, reads=('memories.content',)),
             {"request": str(request_id), "org": user.org_id, "owner": user.id, "parent": True}).mappings(), child_name="children.display_name")
+
+
+def _normalized_content(value):
+    return ''.join(ch for ch in value if not (ch.isspace() or unicodedata.category(ch)[0] in 'PS'))

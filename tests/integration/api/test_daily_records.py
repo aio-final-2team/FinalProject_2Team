@@ -4,6 +4,7 @@ from datetime import timedelta
 from uuid import UUID, uuid4
 
 import pytest
+from db.seeds.pii import seed_text
 from sqlalchemy import text
 
 from app import backend
@@ -51,7 +52,7 @@ def test_daily_records_crud_child_time_order_and_soft_delete(client, teacher, di
     assert client.get(URL, headers=teacher, params=query).json()["items"] == [last, other]
     if daily_records_backend == "db":
         with transaction() as connection:
-            row = connection.execute(text("SELECT * FROM daily_records WHERE id=:id"),
+            row = connection.execute(seed_text(connection, "SELECT * FROM daily_records WHERE id=:id", reads=('daily_records.body',)),
                                      {"id": first["id"]}).mappings().one()
     else:
         row = store.state().daily_records[UUID(first["id"])]

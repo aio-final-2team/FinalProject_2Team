@@ -9,6 +9,8 @@ from functools import wraps
 from uuid import UUID
 
 from sqlalchemy import text
+
+from app.core.pii_fields import pii_text
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.core.ai_runs import ai_run, note_used
@@ -159,10 +161,14 @@ def supplied(req, memories):
         values = dict(org=req['org_id'], owner=teacher, tones=[r['content'] for r in memories if r['kind']=='tone'],
                       rules=[r['content'] for r in memories if r['kind']=='rule'],
                       codes=list(REJECTION_REASON_LABELS.keys()-{'slot_unavailable','room_unavailable'}))
-        ids = conn.scalars(text("""SELECT id FROM memories WHERE org_id=:org AND owner_id=:owner
-            AND kind='tone' AND content=ANY(:tones) AND deleted_at IS NULL"""), values).all()
-        rules = conn.scalars(text("""SELECT id FROM memory_rules WHERE org_id=:org AND owner_id=:owner
-            AND status='active' AND reason_code=ANY(:codes) AND rule_text=ANY(:rules)"""), values).all()
+        ids = [mid for mid, content in conn.execute(pii_text("""SELECT id,content FROM memories
+            WHERE org_id=:org AND owner_id=:owner AND kind='tone' AND deleted_at IS NULL
+            """, reads=("memories.content",)), {k: values[k] for k in ("org", "owner")})
+               if content in values["tones"]]
+        rules = [rid for rid, content in conn.execute(pii_text("""SELECT id,rule_text FROM memory_rules
+            WHERE org_id=:org AND owner_id=:owner AND status='active' AND reason_code=ANY(:codes)
+            """, reads=("memory_rules.rule_text",)), {k: values[k] for k in ("org", "owner", "codes")})
+                 if content in values["rules"]]
     note_used(ids, rules)
 
 

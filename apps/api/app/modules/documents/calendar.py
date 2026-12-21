@@ -4,6 +4,8 @@ from datetime import datetime
 
 from sqlalchemy import text
 
+from app.core.pii_fields import pii_text, decode_value
+
 from app.core.calendar import items, reminders
 from app.core.db import transaction
 from app.core.schedule import KST
@@ -26,16 +28,16 @@ def sync_reminders(connection, org, documents):
           AND NOT (dedupe_key=ANY(:keys))
     """), dict(org=org, keys=list(plan)))
     if plan:
-        connection.execute(text("""
+        connection.execute(pii_text("""
             INSERT INTO notifications(org_id,recipient_id,kind,title,body,dedupe_key,deliver_after,next_attempt_at)
             VALUES (:org,:recipient_id,:kind,:title,:body,:dedupe_key,:deliver_after,:deliver_after)
             ON CONFLICT (dedupe_key) DO NOTHING
-        """), [dict(row, org=org) for row in plan.values()])
+        """, writes={"title": "notifications.title", "body": "notifications.body"}), [dict(row, org=org) for row in plan.values()])
 
 
 def listing(user, start, end):
     with transaction() as connection:
-        rows = connection.execute(text("""
+        rows = connection.execute(pii_text("""
             SELECT d.*, ARRAY(SELECT dc.classroom_id FROM document_classrooms dc
                              WHERE (dc.document_id,dc.org_id)=(d.id,d.org_id)) AS classroom_ids,
                    coalesce((SELECT jsonb_agg(jsonb_build_object('chunk_index',ch.chunk_index,
@@ -43,5 +45,7 @@ def listing(user, start, end):
                        FROM document_chunks ch WHERE (ch.document_id,ch.org_id)=(d.id,d.org_id)), '[]') AS chunks
             FROM documents d WHERE d.org_id=:org AND d.status='active' AND d.ingest_status='succeeded'
               AND d.doc_type IN ('schedule','notice') ORDER BY d.id
-        """), {"org": user.org_id}).mappings().all()
+        """, reads=('documents.title', 'documents.source_url')), {"org": user.org_id}).mappings().all()
+        rows = [dict(row) | {"chunks": [dict(chunk) | {"location": decode_value(chunk["location"], "document_chunks.location")}
+                                       for chunk in row["chunks"]]} for row in rows]
         return items(user, rows, start, end)

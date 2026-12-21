@@ -6,6 +6,7 @@ from datetime import date, timedelta
 from uuid import UUID, uuid4
 
 import pytest
+from db.seeds.pii import seed_text
 from sqlalchemy import text
 
 from app.core.field_crypto import encrypt
@@ -721,7 +722,7 @@ def test_batch_atomic_patch_and_parent_visibility(client, teacher, parent, paren
     if note_backend == "db":
         from app.core.db import transaction
         with transaction() as connection:
-            notifications = connection.execute(text("SELECT * FROM notifications WHERE kind='note_sent'")).mappings().all()
+            notifications = connection.execute(seed_text(connection, "SELECT * FROM notifications WHERE kind='note_sent'", reads=('notifications.title', 'notifications.body'))).mappings().all()
             expected = {guardian for child in seed.CHILDREN if child["classroom_id"] == seed.CLASS_STAR
                         for guardian in child["guardian_ids"]}
             assert len(notifications) == 18 and len({n["dedupe_key"] for n in notifications}) == 18

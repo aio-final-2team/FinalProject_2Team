@@ -3,6 +3,7 @@
 from datetime import date, timedelta
 from uuid import UUID
 
+from app.core.pii_fields import pii_text
 from sqlalchemy import text
 from sqlalchemy.engine import Connection
 
@@ -63,12 +64,12 @@ def record_history(conn: Connection, org_id: UUID, scope: Scope) -> list[dict]:
 
 
 def _record_range(conn, target, since, *, limit=None, lock=False):
-    rows = conn.execute(text("""
+    rows = conn.execute(pii_text("""
         SELECT id,note_date,body FROM daily_records
         WHERE org_id=:org AND classroom_id=:room AND child_id=:child
           AND note_date BETWEEN :since AND :day AND deleted_at IS NULL
         ORDER BY note_date DESC,created_at DESC,id LIMIT :limit
-    """ + (" FOR SHARE" if lock else "")), dict(target, since=since, limit=limit))
+    """ + (" FOR SHARE" if lock else ""), reads=("daily_records.body",)), dict(target, since=since, limit=limit))
     return _masked(conn, target, [record_chunk(r.id, r.note_date, r.body) for r in rows])
 
 
@@ -120,7 +121,7 @@ def legacy_care(conn, req, days):
 def legacy_records(connection, req, days):
     from app.modules.documents.ports import other_child_names
 
-    rows = connection.execute(text("""
+    rows = connection.execute(pii_text("""
         SELECT id,note_date,body FROM (
             SELECT r.id,r.note_date,r.body,r.created_at,
                    row_number() OVER (PARTITION BY r.note_date ORDER BY r.created_at DESC,r.id) AS n
@@ -129,7 +130,7 @@ def legacy_records(connection, req, days):
               AND r.note_date=ANY(CAST(:days AS date[]))
               AND EXISTS (SELECT 1 FROM child_guardians g WHERE (g.org_id,g.child_id,g.user_id)=(:org,:child,:parent))
         ) picked WHERE n<=3 ORDER BY note_date DESC,created_at DESC,id
-    """), {"org": req["org_id"], "child": req["child_id"], "parent": req["requester_id"],
+    """, reads=('daily_records.body',)), {"org": req["org_id"], "child": req["child_id"], "parent": req["requester_id"],
            "days": sorted(days)}).mappings().all()
     others = other_child_names(connection, req) if rows else []
     return [chunk for row in rows

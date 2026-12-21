@@ -21,5 +21,6 @@ def test_dedupe_identity_is_exact_and_request_scoped():
 
 def test_generic_storage_helpers_preserve_one_way_keys():
     row = {"dedupe_key": unregistered_pickup_key(uuid4(), {}), "body": "[TEST]"}
-    assert read_row(row, "notifications") == row
-    assert write_row(row, "notifications") == row
+    stored = write_row(row, "notifications")
+    assert read_row(stored, "notifications") == row
+    assert stored["dedupe_key"] == row["dedupe_key"]

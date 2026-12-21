@@ -11,6 +11,7 @@ from app.core.consents import required_items
 from app.core.qa_orgs import QA_ORGS, qa_id
 from app.mock import seed
 from app.modules.documents import embedding
+from db.seeds.pii import seed_text
 from db.seeds import qa_orgs
 from db.seeds.care_notes import seed_care_notes
 from db.seeds.documents import seed_documents
@@ -40,10 +41,10 @@ def test_care_category_and_replay_preserve_decisions(seeded_db):
         assert c.scalar(text("SELECT count(*) FROM memories WHERE NOT structured ? 'category'")) == 15
         c.execute(text("UPDATE memories SET structured=jsonb_set(structured,'{category}','\"건강\"') "
                        "WHERE owner_id=:owner AND structured ? 'category'"), {"owner": seed.PARENT})
-        c.execute(text("UPDATE memories SET content='', structured='{}', deleted_at=now() WHERE owner_id=:owner"),
+        c.execute(seed_text(c, "UPDATE memories SET content=:empty, structured='{}', deleted_at=now() WHERE owner_id=:owner", writes={"empty": "memories.content"}, defaults={"empty": ""}),
                   {"owner": seed.PARENT_OTHER})
-        c.execute(text("UPDATE memories SET content='', structured='{}', confirm_status='discarded' "
-                       "WHERE confirm_status='pending' AND deleted_at IS NULL"))
+        c.execute(seed_text(c, "UPDATE memories SET content=:empty, structured='{}', confirm_status='discarded' "
+                       "WHERE confirm_status='pending' AND deleted_at IS NULL", writes={"empty": "memories.content"}, defaults={"empty": ""}))
         before = c.execute(text("SELECT * FROM memories ORDER BY id")).all()
         seed_care_notes(c)
         assert c.execute(text("SELECT * FROM memories ORDER BY id")).all() == before

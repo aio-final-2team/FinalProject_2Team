@@ -4,6 +4,7 @@ from uuid import UUID, uuid4
 
 import numpy as np
 import pytest
+from db.seeds.pii import seed_text
 from sqlalchemy import text
 
 from app.core.field_crypto import encrypt
@@ -291,6 +292,6 @@ def test_feed_post_delete_erases_body_photo_rows_and_face_data(feed_env, monkeyp
         assert state.feed_posts[post_id]["body"] == "(지운 글)" and UUID(photo["id"]) not in state.feed_photos
     else:
         with transaction() as connection:
-            assert connection.scalar(text("SELECT body FROM feed_posts WHERE id=:id"), {"id": post_id}) == "(지운 글)"
+            assert connection.scalar(seed_text(connection, "SELECT body FROM feed_posts WHERE id=:id", reads=('feed_posts.body',)), {"id": post_id}) == "(지운 글)"
             assert connection.scalar(text("SELECT count(*) FROM feed_photos WHERE post_id=:id"), {"id": post_id}) == 0
     assert feed_env[1].get(photo["file_url"], headers=auth(seed.PARENT)).status_code == 404

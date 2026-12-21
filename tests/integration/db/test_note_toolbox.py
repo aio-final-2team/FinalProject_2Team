@@ -7,6 +7,7 @@ from uuid import uuid4
 
 import pytest
 from pydantic import ValidationError
+from db.seeds.pii import seed_text
 from sqlalchemy import text
 
 from agents import llm
@@ -126,9 +127,9 @@ def test_note_toolbox_activity_link_uses_first_item_and_cover(photos):
 def test_note_toolbox_does_not_read_activity_from_another_input(photos, seeded_db):
     photo_id = photos()
     with seeded_db.begin() as connection:
-        connection.execute(text("""INSERT INTO daily_note_inputs
+        connection.execute(seed_text(connection, """INSERT INTO daily_note_inputs
             (org_id,classroom_id,note_date,activities,author_id,activity_items)
-            VALUES (:org,:class,:day,'[TEST] 다른 날짜 입력',:author,CAST(:items AS jsonb))"""),
+            VALUES (:org,:class,:day,:_pii_activities,:author,CAST(:items AS jsonb))""", writes={'_pii_activities': 'daily_note_inputs.activities'}, defaults={'_pii_activities': '[TEST] 다른 날짜 입력'}),
             {"org": seed.ORG, "class": seed.CLASS_STAR, "day": DAY - timedelta(days=1),
              "author": seed.TEACHER, "items": json.dumps([activity(photo_id)])})
     assert toolbox([]).call("child_photos", {}) == []

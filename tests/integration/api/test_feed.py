@@ -11,6 +11,8 @@ from types import SimpleNamespace
 from uuid import UUID, uuid4
 
 import pytest
+from db.seeds.pii import seed_text
+from app.core.pii_fields import codec_row
 from sqlalchemy import text
 
 from app.core.field_crypto import encrypt
@@ -1029,7 +1031,7 @@ def test_feed_comment_delete_is_author_or_posts_director_only(client, parent, pa
             assert gone["deleted_at"] and gone["body"] == "(지운 글)"  # 지운 댓글은 내용을 남기지 않는다
         else:
             with transaction() as connection:
-                gone = connection.execute(text("SELECT deleted_at,body FROM feed_comments WHERE id=:id"),
+                gone = connection.execute(seed_text(connection, "SELECT deleted_at,body FROM feed_comments WHERE id=:id", reads=('feed_comments.body',)),
                                           {"id": c["id"]}).one()
                 assert gone.deleted_at and gone.body == "(지운 글)"
     foreign = post(client, peer, root=f"{BASE}/organizations/{seed.NEIGHBORHOOD_ORG}")
@@ -1229,7 +1231,7 @@ def test_meetup_organizer_fix_cancel_and_notifications_once(client, parent, pare
         notes = [n.__dict__ for n in store.state().notifications.values() if n.kind.startswith("class_meetup_")]
     else:
         with transaction() as connection:
-            notes = connection.execute(text("SELECT * FROM notifications WHERE kind LIKE 'class_meetup_%'")).mappings().all()
+            notes = connection.execute(seed_text(connection, "SELECT * FROM notifications WHERE kind LIKE 'class_meetup_%'", reads=('notifications.title', 'notifications.body'))).mappings().all()
     recipients = {uid for c in seed.CHILDREN if c["classroom_id"] == seed.CLASS_STAR for uid in c["guardian_ids"]}
     assert len(notes) == 2 * len(recipients) and {n["recipient_id"] for n in notes} == recipients
     assert len({n["dedupe_key"] for n in notes}) == len(notes)
@@ -1272,7 +1274,7 @@ def missed_post(mode, body="[TEST] 하늘이 준비물", **changes):
     else:
         with transaction() as connection:
             connection.execute(text("INSERT INTO feed_posts (" + ",".join(row) + ") VALUES (" +
-                                    ",".join(":" + k for k in row) + ")"), row)
+                                    ",".join(":" + k for k in row) + ")"), codec_row(row, "feed_posts"))
     return row
 
 

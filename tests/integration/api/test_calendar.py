@@ -5,6 +5,8 @@ from datetime import date
 from uuid import uuid4
 
 import pytest
+from db.seeds.pii import seed_text
+from app.core.pii_fields import codec_row
 from sqlalchemy import text
 
 from app import backend
@@ -44,11 +46,11 @@ def add(mode, content="- 행사: 2026-12-18", targets=(), location="2쪽 3항", 
             if doc.org_id != seed.ORG:
                 connection.execute(text("INSERT INTO organizations(id,name) VALUES (:org,'[TEST] 외부')"), {"org": doc.org_id})
             connection.execute(text("INSERT INTO documents (" + ",".join(values) + ") VALUES (" +
-                                    ",".join(":" + k for k in values) + ")"), values)
+                                    ",".join(":" + k for k in values) + ")"), codec_row(values, "documents"))
             for target in targets:
                 connection.execute(text("INSERT INTO document_classrooms(org_id,document_id,classroom_id) VALUES (:org,:doc,:class)"),
                                    {"org": doc.org_id, "doc": doc.id, "class": target})
-            connection.execute(text("INSERT INTO document_chunks(org_id,document_id,chunk_index,location,content) VALUES (:org,:doc,0,:loc,:content)"),
+            connection.execute(seed_text(connection, "INSERT INTO document_chunks(org_id,document_id,chunk_index,location,content) VALUES (:org,:doc,0,:loc,:content)", writes={'loc': 'document_chunks.location'}),
                                {"org": doc.org_id, "doc": doc.id, "loc": location, "content": content})
     return str(doc.id)
 

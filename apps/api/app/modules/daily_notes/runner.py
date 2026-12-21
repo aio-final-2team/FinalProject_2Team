@@ -16,6 +16,7 @@ from time import monotonic
 from typing import get_args
 from uuid import UUID, uuid4
 
+from app.core.pii_fields import pii_text
 from sqlalchemy import text
 
 from app.core.pii_fields import read_rows
@@ -87,7 +88,7 @@ def care_requests(connection, target, day):
 def _legacy_materials(connection, entry, values):
     start = datetime.combine(entry["note_date"], time.min, KST)
     # 구조화 입력은 requests.care_detail, 확인·완료·취소·거절은 요청 이력에서 읽어요.
-    requests = connection.execute(text("""
+    requests = connection.execute(pii_text("""
         SELECT r.id AS request_id, r.id, r.org_id, r.child_id, r.type, r.body AS text, r.care_detail
         FROM requests r
         WHERE r.org_id=:org AND r.classroom_id=:class AND r.type=ANY(CAST(:types AS text[]))
@@ -95,9 +96,9 @@ def _legacy_materials(connection, entry, values):
           AND EXISTS (SELECT 1 FROM child_guardians g
                       WHERE (g.child_id,g.org_id,g.user_id)=(r.child_id,r.org_id,r.requester_id))
         ORDER BY r.created_at, r.id
-    """), {**values, "types": list(NOTE_REQUEST_TYPES), "start": start, "end": start + timedelta(days=1)}).mappings().all()
+    """, reads=('text=requests.body',)), {**values, "types": list(NOTE_REQUEST_TYPES), "start": start, "end": start + timedelta(days=1)}).mappings().all()
     # 식단표는 다음 주 것을 미리 올려 두므로, 가장 늦게 적용된 식단보다 그날 줄(| MM-DD)이 있는 식단을 먼저 고른다.
-    menu = connection.execute(text("""
+    menu = connection.execute(pii_text("""
         SELECT d.id AS document_id, d.title,
                string_agg(c.content, E'\n' ORDER BY c.chunk_index) AS text
         FROM documents d JOIN document_chunks c ON (c.document_id,c.org_id)=(d.id,d.org_id)
@@ -111,7 +112,7 @@ def _legacy_materials(connection, entry, values):
         GROUP BY d.id
         ORDER BY bool_or(c.content ~ ('\\|\\s*' || :mmdd || '([^0-9]|$)')) DESC,
                  d.effective_from DESC NULLS LAST, d.created_at DESC, d.id LIMIT 1
-    """), {**values, "mmdd": str(entry["note_date"])[5:10]}).mappings().one_or_none()
+    """, reads=('documents.title',)), {**values, "mmdd": str(entry["note_date"])[5:10]}).mappings().one_or_none()
     return requests, menu
 
 
@@ -253,9 +254,9 @@ def requeued(connection, input_id, actor_type, actor_id=None):
 
 def queue_failed(input_id):
     with transaction() as connection:
-        failed = connection.execute(text("""
+        failed = connection.execute(pii_text("""
             UPDATE daily_note_inputs SET draft_status='failed' WHERE id=:id AND draft_status='queued' RETURNING *
-        """), {"id": input_id}).mappings().one_or_none()
+        """, reads=('daily_note_inputs.activities', 'daily_note_inputs.supplies')), {"id": input_id}).mappings().one_or_none()
         if failed is not None:
             if review.active(connection, input_id):
                 trigger = run_state(connection, input_id).get("draft_trigger", "initial")
@@ -319,10 +320,10 @@ def _write(payload, run_token, *, toolbox_for):
 @draft_run("daily_note", "daily_note_input")
 def run_daily_note_drafts(input_id):
     with transaction() as connection:
-        entry = connection.execute(text("""
+        entry = connection.execute(pii_text("""
             UPDATE daily_note_inputs SET draft_status='running' WHERE id=:id AND draft_status='queued'
             RETURNING *, xmin::text AS run_token
-        """), {"id": input_id}).mappings().one_or_none()
+        """, reads=('daily_note_inputs.activities', 'daily_note_inputs.supplies')), {"id": input_id}).mappings().one_or_none()
         if entry is None:
             return
         is_a = review.active(connection, input_id)

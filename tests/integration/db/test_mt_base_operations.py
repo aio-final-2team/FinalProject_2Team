@@ -8,6 +8,8 @@ from pathlib import Path
 
 import pytest
 from sqlalchemy import text
+
+from app.core.pii_fields import pii_text
 from app.core.field_crypto import encrypt
 
 from agents import llm
@@ -76,8 +78,8 @@ def test_due_deleted_remaining(seeded_db, caplog):
         ids = dict(org=seed.ORG, teacher=seed.TEACHER, room=seed.CLASS_STAR, body=INPUT)
         child = c.scalar(text("""INSERT INTO children(org_id,classroom_id,display_name,withdrawn_at)
             VALUES (:org,:room,:pii_name,now()-interval '366 days') RETURNING id"""), dict(ids, pii_name=encrypt(INPUT, field='children.display_name')))
-        c.execute(text("""INSERT INTO memories(org_id,owner_id,kind,content,confirm_status,created_at)
-            VALUES (:org,:teacher,'care_note',:body,'pending',now()-interval '15 days')"""), ids)
+        c.execute(pii_text("""INSERT INTO memories(org_id,owner_id,kind,content,confirm_status,created_at)
+            VALUES (:org,:teacher,'care_note',:body,'pending',now()-interval '15 days')""", writes={'body': 'memories.content'}), ids)
         c.execute(text("""INSERT INTO access_logs(action,resource_type,created_at)
             VALUES ('view','daily_note',now()-interval '731 days')"""))
     assert memories.expire_care_candidates() == 1

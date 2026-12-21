@@ -7,6 +7,8 @@ from uuid import uuid4
 import pytest
 from sqlalchemy import text
 
+from app.core.pii_fields import pii_text
+
 from agents.graphs.answer import WEEKDAYS
 from app.mock import seed
 from app.modules.daily_notes import ports as notes
@@ -58,7 +60,7 @@ def test_sent_note_observation_and_notice_without_care(seeded_db, monkeypatch):
         card = stored(conn, rid)
         assert card["draft"]["note_evidence"][0]["note_date"] == str(DAY)
         assert card["draft"]["record_evidence"][0]["record_date"] == str(record_day)
-        assert conn.scalar(text("SELECT quote FROM card_evidence WHERE card_id=:id"), dict(id=card["id"])) == "준비물은 물통"
+        assert conn.scalar(pii_text("SELECT quote FROM card_evidence WHERE card_id=:id", reads=('card_evidence.quote',)), dict(id=card["id"])) == "준비물은 물통"
 
 
 @pytest.mark.parametrize("planned", [True, False])

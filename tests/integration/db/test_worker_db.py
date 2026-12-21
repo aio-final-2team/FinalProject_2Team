@@ -8,6 +8,7 @@ import anyio
 from fastapi import BackgroundTasks
 from fastapi.testclient import TestClient
 import pytest
+from db.seeds.pii import seed_text
 from sqlalchemy import text
 
 from app import main, worker
@@ -230,14 +231,14 @@ def test_queued_request_is_republished_once_then_handed_off_after_five_more_minu
 def test_eager_notification_task_marks_only_app_rows_sent(eager_worker):
     now = datetime.now(KST)
     with eager_worker.begin() as connection:
-        connection.execute(text("""
+        connection.execute(seed_text(connection, """
             INSERT INTO notifications(org_id,recipient_id,kind,title,dedupe_key,deliver_after,next_attempt_at)
-            VALUES (:org,:user,'new_card','[TEST] 알림','worker-notice',:now,:now)
-        """), {"org": seed.ORG, "user": seed.PARENT, "now": now})
+            VALUES (:org,:user,'new_card',:_pii_title,'worker-notice',:now,:now)
+        """, writes={'_pii_title': 'notifications.title'}, defaults={'_pii_title': '[TEST] 알림'}), {"org": seed.ORG, "user": seed.PARENT, "now": now})
     assert worker.deliver_notifications.delay().get() == 1
     assert worker.deliver_notifications.delay().get() == 0
     with eager_worker.connect() as connection:
-        row = connection.execute(text("SELECT * FROM notifications WHERE dedupe_key='worker-notice'")).mappings().one()
+        row = connection.execute(seed_text(connection, "SELECT * FROM notifications WHERE dedupe_key='worker-notice'", reads=('notifications.title', 'notifications.body'))).mappings().one()
         assert row["status"] == "sent" and row["attempts"] == 1 and row["sent_at"] is not None
 
 

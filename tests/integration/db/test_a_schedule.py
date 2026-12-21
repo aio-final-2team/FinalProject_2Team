@@ -7,6 +7,7 @@ from types import SimpleNamespace
 from uuid import uuid5
 
 import pytest
+from db.seeds.pii import seed_text
 from sqlalchemy import text
 
 from agents import consultations as analysis
@@ -139,10 +140,10 @@ def run(engine, kind, source):
 def test_private_preparation_only_for_booking_teacher(seeded_db, booked):
     bid, teacher = booked
     with seeded_db.begin() as conn:
-        conn.execute(text("""
+        conn.execute(seed_text(conn, """
             INSERT INTO daily_records(org_id,classroom_id,child_id,note_date,body,author_id)
-            VALUES (:org,:room,:child,:day,'[TEST] 비공개 관찰',:author)
-        """), dict(org=ORG, room=ROOM, child=seed.CHILD, day=TODAY, author=teacher.id))
+            VALUES (:org,:room,:child,:day,:_pii_body,:author)
+        """, writes={'_pii_body': 'daily_records.body'}, defaults={'_pii_body': '[TEST] 비공개 관찰'}), dict(org=ORG, room=ROOM, child=seed.CHILD, day=TODAY, author=teacher.id))
         assert preparation.enqueue(conn, ORG, bid) == preparation.enqueue(conn, ORG, bid)
         assert preparation.private_memo(conn, ORG, teacher, bid)["observations"] == ["[TEST] 비공개 관찰"]
         for user in (seed.DIRECTOR, seed.TEACHER_OTHER):

@@ -5,6 +5,7 @@ from concurrent.futures import ThreadPoolExecutor
 from uuid import UUID, uuid4
 
 import pytest
+from db.seeds.pii import seed_text
 from sqlalchemy import text
 
 from app.core.field_crypto import encrypt
@@ -76,7 +77,7 @@ def test_note_replies_reuse_create_and_follow_card_approval(client, teacher, par
         notices = [n for n in store.state().notifications.values() if str(n.request_id) == rid]
     else:
         with transaction() as connection:
-            notices = connection.execute(text("SELECT * FROM notifications WHERE request_id=:id"), {"id": rid}).all()
+            notices = connection.execute(seed_text(connection, "SELECT * FROM notifications WHERE request_id=:id", reads=('notifications.title', 'notifications.body')), {"id": rid}).all()
     assert notices
     approved = decision(client, teacher, card["id"], "edit_approve", card["version"],
                         edited_content={"text": "[TEST] 내일 준비물은 수건이에요."})

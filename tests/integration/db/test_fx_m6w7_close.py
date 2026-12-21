@@ -9,6 +9,8 @@ import pytest
 from fastapi import BackgroundTasks
 from sqlalchemy import text
 
+from app.core.pii_fields import pii_text
+
 from app.api.schemas.actions import NoteBatchIn, NoteCorrectIn, NoteDraftIn
 from app.api.schemas.agent_reviews import ReviewDecision
 from app.core import users
@@ -38,10 +40,10 @@ def signal(user, activities=None, child=seed.CHILD, day=DAY, items=()):
 
 
 def record(conn, memo, child=seed.CHILD, *, day=DAY, deleted=False):
-    conn.execute(text("""
+    conn.execute(pii_text("""
         INSERT INTO daily_records(org_id,classroom_id,child_id,note_date,body,author_id,deleted_at)
         VALUES (:org,:room,:child,:day,:memo,:teacher,:removed)
-    """), dict(org=seed.ORG, room=ROOM, child=child, day=day, memo=memo, teacher=seed.TEACHER,
+    """, writes={'memo': 'daily_records.body'}), dict(org=seed.ORG, room=ROOM, child=child, day=day, memo=memo, teacher=seed.TEACHER,
                removed=datetime.now(KST) if deleted else None))
 
 
@@ -147,10 +149,10 @@ def test_revision_uses_current_evidence(sent, seeded_db, kind, activity, memo, d
         params = dict(id=request_id, org=seed.ORG, room=ROOM, child=seed.CHILD, parent=seed.PARENT, kind=kind,
                       data=json.dumps(detail), client=str(uuid4()), at=datetime.combine(DAY, datetime.min.time(), KST),
                       teacher=user.id, result=json.dumps(dict(care_decision="complete", result_line=line)))
-        conn.execute(text("""
+        conn.execute(pii_text("""
             INSERT INTO requests(id,org_id,classroom_id,child_id,requester_id,client_request_id,type,title,body,care_detail,created_at)
-            VALUES (:id,:org,:room,:child,:parent,:client,:kind,'[TEST]','[TEST]',CAST(:data AS jsonb),:at)
-        """), params)
+            VALUES (:id,:org,:room,:child,:parent,:client,:kind,:pii_title,:pii_body,CAST(:data AS jsonb),:at)
+        """, writes={'pii_title': 'requests.title', 'pii_body': 'requests.body'}, defaults={'pii_title': '[TEST]', 'pii_body': '[TEST]'}), params)
         conn.execute(text("""
             INSERT INTO events(org_id,request_id,actor_type,actor_id,action,detail)
             VALUES (:org,:id,'user',:teacher,'completed',CAST(:result AS jsonb))
@@ -169,10 +171,10 @@ def test_revision_uses_current_evidence(sent, seeded_db, kind, activity, memo, d
         later = DAY + timedelta(days=7)
         with seeded_db.begin() as conn:
             record(conn, "손전등을 종이에 가까이 대며 그림자 크기를 비교했어요.", day=later)
-            conn.execute(text("""
+            conn.execute(pii_text("""
                 INSERT INTO requests(id,org_id,classroom_id,child_id,requester_id,client_request_id,type,title,body,care_detail)
-                VALUES (:later,:org,:room,:child,:parent,:client,:kind,'[TEST]','[TEST]',CAST(:data AS jsonb))
-            """), dict(params, later="00000000-0000-4000-9150-00000006000c", client=str(uuid4()),
+                VALUES (:later,:org,:room,:child,:parent,:client,:kind,:pii_title,:pii_body,CAST(:data AS jsonb))
+            """, writes={'pii_title': 'requests.title', 'pii_body': 'requests.body'}, defaults={'pii_title': '[TEST]', 'pii_body': '[TEST]'}), dict(params, later="00000000-0000-4000-9150-00000006000c", client=str(uuid4()),
                        data=json.dumps(dict(pickup_name="김솔", pickup_relation="외삼촌", pickup_time="16:30"))))
         new = signal(user, "손전등 그림자", day=later)
         with seeded_db.connect() as conn:

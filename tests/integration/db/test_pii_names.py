@@ -1,5 +1,7 @@
 """이름·생일의 저장 경계와 기존 화면 값, 옛 행의 왕복을 검사해요."""
 
+from db.seeds.pii import seed_text
+
 from datetime import date
 
 import pytest
@@ -10,7 +12,7 @@ from sqlalchemy import text
 from app import backend
 from app.core import field_crypto, users
 from app.core.auth import issue_token
-from app.core.pii_fields import FIELDS, read_row, read_value
+from app.core.pii_fields import pii_text, FIELDS, read_row, read_value
 from app.mock import seed
 from app.modules.accounts import accounts, invites, onboarding
 from app.modules.daily_notes import notes
@@ -101,9 +103,9 @@ def test_daily_note_batch_and_masking_use_decrypted_names(seeded_db):
     from app.modules.documents.answer import other_child_names
     from app.modules.memories.saved_answers import masked
     with seeded_db.begin() as connection:
-        entry = connection.execute(text("""INSERT INTO daily_note_inputs
+        entry = connection.execute(seed_text(connection, """INSERT INTO daily_note_inputs
             (org_id,classroom_id,note_date,author_id,activities,supplies,child_memos)
-            VALUES (:org,:room,current_date,:teacher,'놀이','','[]') RETURNING *"""),
+            VALUES (:org,:room,current_date,:teacher,:activities,:supplies,'[]') RETURNING *""", reads=('daily_note_inputs.activities', 'daily_note_inputs.supplies'), writes={'activities': 'daily_note_inputs.activities', 'supplies': 'daily_note_inputs.supplies'}, defaults={'activities': '놀이', 'supplies': ''}),
             {"org": seed.ORG, "room": seed.CLASS_STAR, "teacher": seed.TEACHER}).mappings().one()
         batch = notes.batch_view(connection, entry["id"], seed.ORG)
         names = [c["display_name"] for c in batch["children"]]
@@ -118,9 +120,9 @@ def test_daily_note_batch_and_masking_use_decrypted_names(seeded_db):
 
 def test_daily_note_list_json_is_unchanged(client, seeded_db):
     with seeded_db.begin() as connection:
-        entry_id = connection.scalar(text("""INSERT INTO daily_note_inputs
+        entry_id = connection.scalar(pii_text("""INSERT INTO daily_note_inputs
             (org_id,classroom_id,note_date,author_id,activities)
-            VALUES (:org,:room,'2030-01-01',:teacher,'놀이') RETURNING id"""),
+            VALUES (:org,:room,'2030-01-01',:teacher,:pii_activity) RETURNING id""", writes={'pii_activity': 'daily_note_inputs.activities'}, defaults={'pii_activity': '놀이'}),
             {"org": seed.ORG, "room": seed.CLASS_STAR, "teacher": seed.TEACHER})
         note_id = connection.scalar(text("""INSERT INTO daily_notes(org_id,input_id,child_id,note_date,content)
             VALUES (:org,:input,:child,'2030-01-01','{"items":[]}') RETURNING id"""),
@@ -189,7 +191,7 @@ def test_template_upgrade_uses_supplied_connection(seeded_db, alembic_config, mo
             command.downgrade(alembic_config, "0049")
             connection.execute(text("SET LOCAL DateStyle TO 'SQL, DMY'"))
             command.upgrade(alembic_config, "head")
-            assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0052"
+            assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0053"
             birthday = connection.scalar(text("SELECT birth_date FROM children WHERE id=:id"), {"id": seed.CHILD})
             assert read_value(birthday, "children.birth_date") == seed.CHILDREN[0]["birth_date"]
             connection.execute(text("SET LOCAL DateStyle TO 'ISO, MDY'"))

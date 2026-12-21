@@ -4,6 +4,7 @@ import logging
 from datetime import timedelta
 from types import SimpleNamespace
 
+from app.core.pii_fields import pii_text
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 
@@ -138,8 +139,8 @@ def withdraw_in(connection, account_id, password=None, *, check=True):
     for member in members:
         names.extend(_delete_content(connection, member))
     # 기억해 둔 정보(말투·돌봄 메모·거절 이유)와 내 응대 규칙도 탈퇴와 함께 지워요. 규칙 제안 카드에 적힌 규칙 글도 비워요.
-    connection.execute(text(f"""UPDATE memories SET deleted_at=now(),content='',structured='{{}}'::jsonb
-        WHERE owner_id IN {mine} AND deleted_at IS NULL"""), key)
+    connection.execute(pii_text(f"""UPDATE memories SET deleted_at=now(),content=:_pii_content,structured='{{}}'::jsonb
+        WHERE owner_id IN {mine} AND deleted_at IS NULL""", writes={'_pii_content': 'memories.content'}, defaults={'_pii_content': ''}), key)
     connection.execute(text(f"""UPDATE cards SET draft=jsonb_build_object('summary','')
         WHERE kind='rule_proposal' AND assignee_id IN {mine}"""), key)
     connection.execute(text(f"DELETE FROM memory_rules WHERE owner_id IN {mine}"), key)

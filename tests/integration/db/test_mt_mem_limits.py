@@ -4,6 +4,9 @@ from collections import Counter
 
 from sqlalchemy import text
 
+import json
+from app.core.pii_fields import pii_text
+
 from app.core.constants import CARE_NOTE_CATEGORIES, REJECTION_REASON_LABELS
 from app.mock import seed
 from app.modules.daily_notes import runner
@@ -31,13 +34,13 @@ def test_categories_do_not_crowd_out_each_other_or_general_notes(seeded_db):
     with seeded_db.begin() as conn:
         rid = start(conn, body=MESSAGE)
         grow(conn, rid, 0, 100)
-        conn.execute(text("""
+        conn.execute(pii_text("""
             INSERT INTO memories(org_id,owner_id,child_id,kind,content,structured,confirm_status)
-            SELECT :org,:owner,:child,'care_note',:marker || i,
-                CASE WHEN i <= 10 THEN '{}'::jsonb ELSE jsonb_build_object('category','귀가') END,
-                CASE WHEN i=21 THEN 'pending' ELSE 'confirmed' END
-            FROM generate_series(1,21) i ORDER BY i
-        """), dict(org=ORG, owner=seed.PARENT, child=seed.CHILD, marker=MARKER))
+            VALUES (:org,:owner,:child,'care_note',:content,CAST(:structured AS jsonb),:status)
+        """, writes={"content": "memories.content"}), [dict(
+            org=ORG, owner=seed.PARENT, child=seed.CHILD, content=MARKER + str(i),
+            structured=json.dumps({} if i <= 10 else {"category": "귀가"}),
+            status="pending" if i == 21 else "confirmed") for i in range(1, 22)])
         entry = note_entry()
 
         def notes():

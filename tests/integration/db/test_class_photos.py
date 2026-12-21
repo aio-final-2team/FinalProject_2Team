@@ -10,6 +10,7 @@ import numpy as np
 from fastapi.testclient import TestClient
 from PIL import Image
 import pytest
+from db.seeds.pii import seed_text
 from sqlalchemy import text
 
 from app.core.field_crypto import encrypt
@@ -398,8 +399,8 @@ def test_0028_class_photo_migration_roundtrip_constraints_and_seed_isolation(db_
         for action in preserved:
             connection.execute(text("INSERT INTO events(org_id,actor_type,action) VALUES (:org,'system',:action)"),
                                {"org": seed.ORG, "action": action})
-        notice = connection.scalar(text("INSERT INTO notifications(org_id,recipient_id,kind,title,subject_type,subject_id,dedupe_key) "
-            "VALUES (:org,:user,'feed_comment','[TEST] 댓글','feed_post',:post,'[TEST] preserve-comment') RETURNING id"),
+        notice = connection.scalar(seed_text(connection, "INSERT INTO notifications(org_id,recipient_id,kind,title,subject_type,subject_id,dedupe_key) "
+            "VALUES (:org,:user,'feed_comment',:_pii_title,'feed_post',:post,'[TEST] preserve-comment') RETURNING id", writes={'_pii_title': 'notifications.title'}, defaults={'_pii_title': '[TEST] 댓글'}),
             {"org": seed.ORG, "user": seed.PARENT, "post": seed.demo_id("e05")})
     command.downgrade(alembic_config, "0027")
     assert schema_dump() == before

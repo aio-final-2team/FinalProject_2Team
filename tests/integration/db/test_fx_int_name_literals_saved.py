@@ -6,6 +6,8 @@ from uuid import uuid4
 import pytest
 from sqlalchemy import text
 
+from app.core.pii_fields import pii_text
+
 from tests.integration.db.test_daily_note_graph_writer import echo_writer, graph_models as graph_models, teacher as teacher
 from tests.integration.db.test_daily_notes_runner import BASE, draft, notes
 from tests.integration.db.test_a_reply import run, start
@@ -84,7 +86,7 @@ def test_reply_keeps_teacher_literal_in_saved_output(db_client, seeded_db, monke
     assert card['draft']['text'] == content
     assert card['check_result']['passed'], card
     with seeded_db.connect() as conn:
-        quote = conn.scalar(text('SELECT quote FROM card_evidence WHERE card_id=:id'), dict(id=card['id']))
+        quote = conn.scalar(pii_text('SELECT quote FROM card_evidence WHERE card_id=:id', reads=('card_evidence.quote',)), dict(id=card['id']))
         assert quote == content
         assert not [m for m in commands.messages(conn, seed.ORG, rid) if m['sender_role'] == 'teacher']
     approved = db_client.post(f"{BASE}/cards/{card['id']}/decisions", headers=auth(seed.TEACHER),
