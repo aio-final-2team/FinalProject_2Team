@@ -111,6 +111,127 @@ def gallery(env, child=seed.CHILD):
                                                    {"child": child}).mappings()]
 
 
+def change_face(env, photo, **changes):
+    face_id = UUID(photo["faces"][0]["id"])
+    if env[0] == "mock":
+        store.state().class_photo_faces[face_id].update(changes)
+    else:
+        columns = [f"{key}=:swap_{key}" for key in changes]
+        values = {f"swap_{key}": value for key, value in changes.items()} | {"id": face_id}
+        if "candidates" in changes:
+            columns = [c.replace(":swap_candidates", "CAST(:swap_candidates AS jsonb)") for c in columns]
+            values["swap_candidates"] = json.dumps(changes["candidates"])
+        with transaction() as conn:
+            conn.execute(text(f"UPDATE class_photo_faces SET {','.join(columns)} WHERE id=:id"), values)
+
+
+def complete_photo_roster(env):
+    if env[0] == "mock":
+        for child in store.state().children.values():
+            if child.classroom_id == seed.CLASS_STAR and not child.guardian_ids:
+                child.guardian_ids.append(seed.PARENT_OTHER)
+    else:
+        with transaction() as conn:
+            conn.execute(text("""INSERT INTO child_guardians(org_id,child_id,user_id,relation)
+                SELECT org_id,id,:parent,'other' FROM children c WHERE classroom_id=:room
+                AND NOT EXISTS (SELECT FROM child_guardians g WHERE g.child_id=c.id)"""),
+                dict(parent=seed.PARENT_OTHER, room=seed.CLASS_STAR))
+
+
+def remove_photo_reference(env, child=OTHER):
+    if env[0] == "mock":
+        state = store.state()
+        state.face_gallery = {key: g for key, g in state.face_gallery.items() if g["child_id"] != child}
+    else:
+        with transaction() as conn:
+            conn.execute(text("DELETE FROM face_gallery WHERE child_id=:child"), dict(child=child))
+
+
+def blocked_faces(env, photo):
+    response = publish(env, [photo["id"]])
+    err(response, 409, "INVALID_TRANSITION")
+    faces = response.json()["error"]["details"]["faces"]
+    assert [(f["photo_id"], f["face_id"]) for f in faces] == [(photo["id"], photo["faces"][0]["id"])]
+    return faces
+
+
+def test_publish_review_missing_reference_tag_and_candidate(photo_env):
+    complete_photo_roster(photo_env)
+    photos = [created(photo_env), created(photo_env)]
+    remove_photo_reference(photo_env)
+    change_face(photo_env, photos[0], child_id=OTHER)
+    assert blocked_faces(photo_env, photos[0])[0]["reason"] == "FACE_REFERENCE_MISSING"
+    change_face(photo_env, photos[1], child_id=None, decision="ambiguous",
+                candidates=[dict(child_id=str(seed.CHILD), percent=44)])
+    if photo_env[0] == "mock":
+        store.state().consents.pop((seed.ORG, seed.PARENT, "child_face", CONSENT_VERSION))
+    else:
+        revoke("child_face")
+    assert blocked_faces(photo_env, photos[1])[0]["reason"] == "FACE_REFERENCE_MISSING"
+
+
+def test_publish_review_ambiguous_and_incomplete_automatic_tags(photo_env):
+    complete_photo_roster(photo_env)
+    ambiguous, automatic = created(photo_env), created(photo_env)
+    change_face(photo_env, ambiguous, child_id=None, decision="ambiguous",
+                candidates=[dict(child_id=str(seed.CHILD), percent=44)])
+    assert blocked_faces(photo_env, ambiguous)[0]["reason"] == "FACE_AUTO_UNCERTAIN"
+    change_face(photo_env, automatic, candidates=[])
+    remove_photo_reference(photo_env)
+    assert blocked_faces(photo_env, automatic)[0]["reason"] == "FACE_AUTO_UNCERTAIN"
+
+
+def test_publish_review_only_class_teacher_assignment_clears_check(photo_env):
+    photo = created(photo_env)
+    for actor in (seed.TEACHER_OTHER, seed.DIRECTOR):
+        change_face(photo_env, photo, decided_by=actor)
+        blocked_faces(photo_env, photo)
+    assert assign(photo_env, photo, seed.CHILD).status_code == 200
+    assert publish(photo_env, [photo["id"]]).status_code == 200
+    change_face(photo_env, photo, decided_by=None)
+    assert publish(photo_env, [photo["id"]]).status_code == 200
+    unknown = created(photo_env)
+    assert assign(photo_env, unknown, None).status_code == 200
+    assert publish(photo_env, [unknown["id"]]).status_code == 200
+
+
+def test_publish_review_trusted_automatic_and_no_faces_still_publish(photo_env, monkeypatch):
+    complete_photo_roster(photo_env)
+    photo = created(photo_env)
+    if photo_env[0] == "mock":
+        store.state().consents.pop((seed.ORG, seed.PARENT, "ai_processing", CONSENT_VERSION))
+    else:
+        revoke("ai_processing")
+    assert publish(photo_env, [photo["id"]]).status_code == 200
+    monkeypatch.setattr(rules.faces, "detect", lambda data: [])
+    empty = created(photo_env)
+    assert empty["faces"] == []
+    assert publish(photo_env, [empty["id"]]).status_code == 200
+
+
+def test_publish_review_wrong_child_never_appears_in_parent_album(photo_env):
+    photo = created(photo_env)
+    change_face(photo_env, photo, child_id=OTHER)
+    blocked_faces(photo_env, photo)
+    client = photo_env[1]
+    assert client.get(BASE + "/class-photos", headers=auth(seed.PARENT_OTHER)).json() == {"items": []}
+    assert assign(photo_env, photo, seed.CHILD).status_code == 200
+    assert publish(photo_env, [photo["id"]]).status_code == 200
+    assert client.get(BASE + "/class-photos", headers=auth(seed.PARENT_OTHER)).json() == {"items": []}
+    assert [p["id"] for p in client.get(BASE + "/class-photos", headers=auth(seed.PARENT)).json()["items"]] == [photo["id"]]
+
+
+def test_publish_review_mixed_batch_is_atomic_and_can_exclude_blocked(photo_env):
+    safe, unsafe, second = created(photo_env), created(photo_env), created(photo_env)
+    assert assign(photo_env, safe, seed.CHILD).status_code == 200
+    response = publish(photo_env, [safe["id"], unsafe["id"], second["id"]])
+    err(response, 409, "INVALID_TRANSITION")
+    assert {f["photo_id"] for f in response.json()["error"]["details"]["faces"]} == {unsafe["id"], second["id"]}
+    assert all(p["status"] != "published" for p in listing(photo_env)["items"])
+    assert publish(photo_env, [safe["id"]]).status_code == 200
+    blocked_faces(photo_env, unsafe)
+
+
 def test_class_photo_upload_runs_and_groups_before_teacher_publish(photo_env):
     response = upload(photo_env)
     assert response.status_code == 201 and response.json()["items"][0]["status"] == "processing"
@@ -186,6 +307,9 @@ def test_class_photo_parent_gets_original_with_other_and_unknown_faces(photo_env
     photo = next(p for p in listing(photo_env)["items"] if p["id"] == response.json()["items"][0]["id"])
     own_face = next(f for f in photo["faces"] if f["child_id"] == str(seed.CHILD))
     assert assign(photo_env, {**photo, "faces": [own_face]}, OTHER).status_code == 409
+    for face in photo["faces"]:
+        if face["child_id"]:
+            assert assign(photo_env, {**photo, "faces": [face]}, face["child_id"]).status_code == 200
     assert publish(photo_env, [photo["id"]], actor=seed.DIRECTOR).status_code == 200
     response = photo_env[1].get(photo["file_url"], headers=auth(seed.PARENT))
     assert response.status_code == 200 and response.headers["cache-control"] == "private, no-store"
@@ -253,6 +377,7 @@ def test_class_photo_upload_checks_entire_batch_and_twenty_photo_limit(photo_env
 
 def test_class_photo_publish_is_atomic_and_wrong_day_is_not_visible(photo_env):
     photo = created(photo_env)
+    assert assign(photo_env, photo, seed.CHILD).status_code == 200
     assert publish(photo_env, [photo["id"], str(uuid4())]).status_code == 404
     assert listing(photo_env)["items"][0]["status"] != "published"
     assert publish(photo_env, [photo["id"]], day="2026-11-29").status_code == 404
@@ -534,6 +659,7 @@ class TestPhotoReview:
         assert stored_embedding(photo_env, photo["faces"][0]["id"]) is None
 
     def test_h4_rechecks_published_face_and_reports_once(self, photo_env):
+        complete_photo_roster(photo_env)
         photo = created(photo_env)
         assert publish(photo_env, [photo["id"]]).status_code == 200
         revoke("child_face")
@@ -622,6 +748,8 @@ def test_revoked_group_member_blocks_publish_list_and_original(photo_env, monkey
     monkeypatch.setattr(rules.faces, "detect", lambda data: [
         Face([0, 0, 20, 20], .99, VECTORS[0]), Face([30, 0, 50, 20], .99, VECTORS[1])])
     shared, pending = created(photo_env), created(photo_env)
+    for face in shared["faces"]:
+        assert assign(photo_env, {**shared, "faces": [face]}, face["child_id"]).status_code == 200
     assert publish(photo_env, [shared["id"]]).status_code == 200
     client = photo_env[1]
     assert client.get(shared["file_url"], headers=auth(seed.PARENT_OTHER)).status_code == 200
