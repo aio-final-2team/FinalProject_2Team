@@ -28,7 +28,6 @@ services:
       ANSWER_WRITER: ${ANSWER_WRITER:-stub}
       ANSWER_GATHER: ${ANSWER_GATHER:-agent}
       DATABASE_URL: ${DATABASE_URL:-postgresql://yuchion:yuchion-local@db:5432/yuchion}
-      POSTGRES_MONITOR_PASSWORD: ${POSTGRES_MONITOR_PASSWORD:-}
       JWT_SECRET: ${JWT_SECRET:-local-dev-only-change-me-32-bytes-min}
       JWT_ACCESS_TTL_HOURS: ${JWT_ACCESS_TTL_HOURS:-12}
       JWT_REFRESH_TTL_DAYS: ${JWT_REFRESH_TTL_DAYS:-30}
@@ -160,7 +159,7 @@ services:
     command:
       - postgres
       - -c
-      - shared_preload_libraries=pg_stat_statements,auto_explain
+      - shared_preload_libraries=pg_stat_statements
       - -c
       - log_min_duration_statement=500ms
       - -c
@@ -171,10 +170,6 @@ services:
       - log_lock_waits=on
       - -c
       - log_temp_files=0
-      - -c
-      - auto_explain.log_min_duration=1s
-      - -c
-      - auto_explain.log_parameter_max_length=0
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-yuchion}
       POSTGRES_USER: ${POSTGRES_USER:-yuchion}
