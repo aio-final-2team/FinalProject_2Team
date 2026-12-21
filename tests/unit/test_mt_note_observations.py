@@ -22,9 +22,18 @@ def test_detection_and_current_class_filter(monkeypatch, caplog):
         def probabilities(self, embedding):
             return {a: .55, b: .45}
     monkeypatch.setattr(decide, "get_model", lambda *args: Model())
-    assert decide.decide(found, uuid4(), {b: [[.5, .5]]}, [b], [a, b])[0]["child_id"] == b
+    # [TEST] 원 전체 1등(a)이 다른 반이면 반 안에서 다시 나누지 않고 자동으로도 붙이지 않아요.
+    assert decide.decide(found, uuid4(), {b: [[.5, .5]]}, [b], [a, b])[0]["child_id"] is None
     assert any("recalculated=False" in m and "compared_count=1" in m and "top1_mismatch_count=1" in m
                for m in caplog.messages)
+    caplog.clear()
+    # [TEST] 1등이 반 안이면 반 아이끼리 다시 나눈 값으로 붙이고 재계산으로 남겨요.
+    class Inside:
+        def probabilities(self, embedding):
+            return {a: .45, b: .55}
+    monkeypatch.setattr(decide, "get_model", lambda *args: Inside())
+    assert decide.decide(found, uuid4(), {b: [[.5, .5]]}, [b], [a, b])[0]["child_id"] == b
+    assert any("recalculated=True" in m and "top1_mismatch_count=0" in m for m in caplog.messages)
     assert PRIVATE not in caplog.text
 
 
