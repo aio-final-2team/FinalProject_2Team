@@ -7,7 +7,7 @@ from datetime import datetime, timedelta
 from types import SimpleNamespace
 
 from sqlalchemy import text
-from app.core.pii_fields import pii_json, read_rows, read_value
+from app.core.pii_fields import pii_json, read_value
 from app.core.db import transaction
 from app.core import config, users
 from app.core.constants import REJECTION_REASON_LABELS
