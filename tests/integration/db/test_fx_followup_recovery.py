@@ -11,7 +11,7 @@ from app.core.schedule import KST
 from app.mock import seed
 from app.modules.orchestration import entry, store
 from app.modules.requests import commands
-from tests.integration.db.test_a_reply import QUESTION, start, run
+from tests.integration.db.test_a_reply import QUESTION, run, run_all, start
 from tests.integration.db.test_fx_fail_replies import split
 from tests.integration.db.test_fx_ntf_followup import set_active
 from tests.integration.db.test_pr2fix_int import evidence as evidence
@@ -121,9 +121,16 @@ def test_normal_mixed_request_notifies_only_public_card(seeded_db, evidence):
     ]))
     with seeded_db.begin() as conn:
         rid = start(conn, body=body)
-    results = run(seeded_db, rid, classifier)
-    assert [r.item.work_type for r in results] == ["consultation", "inquiry"]
-    assert not any(r.reports or r.holds for r in results)
+    run_all(seeded_db, rid, classifier)
+    with seeded_db.connect() as conn:
+        # 항목마다 따로 실행되고, 어느 항목도 사람 보고나 보류로 끝나지 않는다.
+        items = conn.execute(text("""
+            SELECT d.work_type,d.status,
+                   (SELECT count(*) FROM agent_holds h WHERE h.dispatch_id=d.id AND h.released_at IS NULL) AS holds
+            FROM agent_dispatch d WHERE d.incident_id=:id AND d.seq IS NOT NULL ORDER BY d.seq
+        """), dict(id=rid)).all()
+    assert [i.work_type for i in items] == ["consultation", "inquiry"]
+    assert all(i.status != "escalated" and not i.holds for i in items)
     reply, = cards_of(seeded_db, rid)
     assert reply["kind"] == "reply_draft" and reply["assignee_id"] == seed.TEACHER
     with seeded_db.connect() as conn:
