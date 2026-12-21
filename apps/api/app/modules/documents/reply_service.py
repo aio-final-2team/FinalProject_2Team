@@ -212,7 +212,7 @@ def draft_answer(incident: Incident, item: WorkItem, sources: list[dict]) -> Rol
         masked = dict(req, body=supervisor.mask_request_names(body, names))
         # 담당이 모은 근거가 없으면 legacy처럼 자료 찾는 AI가 검색어(날짜 포함)를 정한다. 모델은 트랜잭션 밖에서 부른다.
         gather_first = not sources and writing.gather_on()
-        candidates = None if gather_first else _candidates(conn, scope, masked, sources)
+        candidates = _candidates(conn, scope, masked, sources)
 
     from agents.guardrails.sensitive import mask_nested
 
@@ -223,12 +223,13 @@ def draft_answer(incident: Incident, item: WorkItem, sources: list[dict]) -> Rol
     if gather_first:
         from agents.graphs.gather import gather
 
-        # 못 모으면(None·빈 목록) 아래에서 질문 원문 고정 검색으로 간다. 모은 조각은 등록 자료에서 다시 읽는다.
+        # 원문 검색의 자료 종류를 보존하고, AI가 좁혀 찾은 조각을 등록 자료에서 다시 읽어 함께 담는다.
         found = gather(masked["body"], tools.RequestToolbox(masked),
                        supervisor.RequestModel(OpenAIModel("GATHER"), names, protected=(who.get("child"),)),
                        today=answer.asked_on(req), who=who)
-        with transaction() as conn:
-            candidates = _candidates(conn, scope, masked, found or [])
+        if found:
+            with transaction() as conn:
+                candidates = pick_candidates([_candidates(conn, scope, masked, found), candidates])
 
     result = writing.write_answer(body, mask_nested(candidates), model("DOCUMENT"), model("CHECKER"),
                                   **answer.references(req), today=answer.asked_on(req), who=who, reply_card=True)
