@@ -6,38 +6,38 @@
 <a id="latest-models"></a>
 
 
-  
+
 
 
 <a id="text-tokens"></a>
-    
+
 
 Flagship models
 
 
-    
+
 
 
 For models and service tiers with **Long** rates, use **Short** for requests with up to 272,000 input tokens, including cached input. Above 272,000 input tokens, Long rates apply to all input and output tokens in that request.
 
-    
 
 
-  
 
-  
+
+
+
 Speed
 
-  
+
 
     Prices per 1M tokens.
 
-  
+
 
 Standard
 
 
-      
+
 ### Standard pricing data
 
 | Model | Short context input | Short context output | Short context cached input | Short context 30m write | Short context 12h write | Long context input | Long context output | Long context cached input | Long context 30m write | Long context 12h write |
@@ -72,22 +72,22 @@ Standard
 
 
 <a id="background-completion-windows"></a>
-      
+
 
 
 For GPT‑6.3 Astra, GPT‑6.2 Astra, GPT‑6.2 Sol, GPT‑6.1 Terra, and GPT‑6 Luna, model token rates for [eligible background requests](https://developers.openai.com/api/docs/guides/background.md#use-discounted-completion-windows) are 30% below Standard for the 2‑hour completion window and 40% below Standard for the 8‑hour completion window.
 
-      
 
-    
 
-    
 
-      
+
+
+
+
 Fast
 
 
-      
+
 ### Fast pricing data
 
 | Model | Short context input | Short context output | Short context cached input | Short context 30m write | Short context 12h write | Long context input | Long context output | Long context cached input | Long context 30m write | Long context 12h write |
@@ -116,21 +116,21 @@ Fast
 | gpt-4o | $4.25 | $17.00 | $2.125 |
 | gpt-4o-mini | $0.25 | $1.00 | $0.125 |
 
-      
+
 
 
 Priority processing was renamed Fast mode on July 30, 2026.
 
-      
 
-    
 
-    
 
-      
+
+
+
+
 Ultrafast
 
-      
+
 ### Ultrafast pricing data
 
 | Model | Short context input | Short context output | Short context cached input | Short context 30m write | Short context 12h write | Long context input | Long context output | Long context cached input | Long context 30m write | Long context 12h write |
@@ -141,29 +141,29 @@ Ultrafast
 | gpt-6.1-sol | $12.00 | $60.00 | $0.60 | $15.00 | $30.00 | $24.00 | $90.00 | $1.20 | $30.00 | $60.00 |
 
 
-      
+
 
 
 Promotional Ultrafast pricing for GPT-6.2 Astra and Sol ends February 28, 2027 (Pacific time). Starting March 1, Ultrafast costs 6× the Standard rate for these models.
 
-      
 
-    
 
-    
 
-      
+
+
+
+
 Batch
 
-      
+
 
 
 For GPT‑6.3 Astra, GPT‑6.2 Astra, and GPT‑6.2 Sol, these rates apply only to the Batch API. These models don’t support Flex processing.
 
-      
 
 
-      
+
+
 ### Batch pricing data
 
 #### Batch
@@ -223,12 +223,12 @@ For GPT‑6.3 Astra, GPT‑6.2 Astra, and GPT‑6.2 Sol, these rates apply only 
 | gpt-5.1 | $0.625 | $5.00 | $0.0625 |
 
 
-  
+
 
 
 Regional processing (data residency) adds 10% for models released on or after March 5, 2026. FedRAMP adds 10%. For GPT‑6.3 Astra, the total premium is 10% when both apply. [Private Inference](https://openai.com/business/private-intelligence/) (alpha) adds 40% to standard token rates and uses confidential computing to help protect prompts and responses during processing.
 
-  
+
 
 
 
@@ -237,39 +237,39 @@ Regional processing (data residency) adds 10% for models released on or after Ma
 
 
 <a id="image-tokens"></a>
-  
+
 
 Multimodal models
 
 
-  
+
 Prices per 1M tokens unless noted.
 
 
 
 
 
-  
+
 
 
 <a id="image-generation"></a>
-    
+
 
 Images
 
 
-  
 
 
-  
+
+
 Speed
 
-  
+
 
 Standard
 
 
-      
+
 ### Grouped Pricing Table data
 
 | Model | Modality | Input | Output | Cached input |
@@ -287,15 +287,15 @@ Standard
 
 Cached input rates for GPT Image 2 and GPT-Image-2.5 only apply to images generated with the Responses API. [Learn more](https://developers.openai.com/api/docs/guides/image-generation.md#cached-input-pricing).
 
-    
 
-    
 
-      
+
+
+
 Batch
 
 
-      
+
 ### Grouped Pricing Table data
 
 | Model | Modality | Input | Output | Cached input |
@@ -329,7 +329,7 @@ OpenAI bills image generation API usage separately from your ChatGPT subscriptio
 
 
 <a id="audio"></a>
-  
+
 
 Audio
 
@@ -340,7 +340,7 @@ Audio
 
 
 <a id="live-session-duration"></a>
-  
+
 
 GPT-Live
 
@@ -366,7 +366,7 @@ GPT-Live bills voice sessions per second. To [estimate the total cost](https://d
 
 
 <a id="audio-tokens"></a>
-  
+
 
 GPT-Realtime
 
@@ -402,7 +402,7 @@ GPT-Realtime
   <a id="other-audio-models"></a>
 
 <a id="transcription-and-speech"></a>
-  
+
 
 Speech and transcription
 
@@ -443,12 +443,12 @@ Speech and transcription
 
 
 <a id="audio-perception"></a>
-  
+
 
 
 
 <a id="audio-understanding"></a>
-  
+
 
 Audio understanding
 
@@ -471,31 +471,31 @@ Audio understanding
 
 
 
-  
+
 
 
 <a id="specialized-models"></a>
-    
+
 
 Specialized models
 
 
-  
 
-  
+
+
 Speed
 
-  
+
 
     Prices per 1M tokens.
 
 
-  
+
 
 Standard
 
 
-      
+
 ### Grouped Pricing Table data
 
 | Category | Model | Input | Output | Cached input | 30m write | 12h write |
@@ -540,15 +540,15 @@ Standard
 
 For GPT-6 Astra for Law, GPT-6.2 Astra for Law, GPT-6 Rosalind, and the Healthcare model configurations listed here, promotional pricing is available at least through December 31, 2026. Regional processing (data residency) endpoints are charged a 10% uplift for models released on or after March 5, 2026. For standalone FedRAMP endpoints, GPT-6 Rosalind rates are 10% above the corresponding global rates.
 
-    
 
-    
 
-      
+
+
+
 Fast
 
 
-      
+
 ### Grouped Pricing Table data
 
 | Category | Model | Input | Output | Cached input |
@@ -578,7 +578,7 @@ Regional processing (data residency) endpoints are charged a 10% uplift for mode
 
 
 <a id="built-in-tools"></a>
-  
+
 
 Tools
 
@@ -621,12 +621,12 @@ Eligible container sessions will be billed by the minute, with a 5-minute minimu
 
 
 <a id="cloud-platforms"></a>
-  
+
 
 Cloud platforms
 
 
-  
+
 OpenAI models on Amazon Bedrock, Google Cloud Vertex AI, and Microsoft Azure are billed through those services.
 
 
@@ -642,39 +642,39 @@ OpenAI models on Amazon Bedrock, Google Cloud Vertex AI, and Microsoft Azure are
 
 
 
-  
+
 
 
 <a id="fine-tuning"></a>
-    
+
 
 Fine-tuning
 
 
-    
+
 Prices per 1M tokens.
 
-  
 
-  
+
+
 
 
 Fine-tuning is closed to new users. Starting December 15, 2026, you can't submit new self-serve fine-tuning jobs.
 Fine-tuned models remain available for inference until their base models shut down.
 [Deprecation timeline](https://developers.openai.com/api/docs/deprecations.md#update-to-openais-self-serve-fine-tuning).
 
-  
 
 
-  
+
+
 Speed
 
-  
+
 
 Standard
 
 
-      
+
 ### Pricing Table data
 
 | Model | Training | Input | Output | Cached input |
@@ -684,15 +684,15 @@ Standard
 | gpt-4o-2024-08-06 | $25.00 | $3.75 | $15.00 | $1.875 |
 | gpt-4o-mini-2024-07-18 | $3.00 | $0.30 | $1.20 | $0.15 |
 
-    
 
-    
 
-      
+
+
+
 Batch
 
 
-      
+
 ### Pricing Table data
 
 | Model | Training | Input | Output | Cached input |
