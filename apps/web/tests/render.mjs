@@ -11,7 +11,7 @@ export async function fixture(source, mocks = {}) {
         namespace !== 'fixture' && path in mocks ? { path, namespace: 'fixture' } : undefined);
       b.onResolve({ filter: /^\./ }, ({ path, importer, namespace }) => {
         if (namespace === 'fixture' || !importer) return;
-        const key = '@/'+relative(resolve('src'), resolve(dirname(importer), path));
+        const key = '@/'+relative(resolve('src'), resolve(dirname(importer), path)).replaceAll('\\', '/');
         if (key in mocks) return { path: key, namespace: 'fixture' };
       });
       b.onResolve({ filter: /^@\// }, ({ path }) => path in mocks
