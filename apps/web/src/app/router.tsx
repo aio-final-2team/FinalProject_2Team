@@ -4,6 +4,7 @@ import { Guard } from "@/features/common/Guard";
 import { RoleLayout } from "@/layouts/RoleLayout";
 import { ClassConsentsPage } from "@/features/consent/ClassConsentsPage";
 import { InboxPage } from "@/features/inbox/InboxPage";
+import { ReviewsPage } from "@/features/reviews/ReviewsPage";
 import { AiAnsweredPage } from "@/features/inbox/AiAnsweredPage";
 import { LoginPage } from "@/features/login/LoginPage";
 import { NoteDetail } from "@/features/notes/NoteDetail";
@@ -122,12 +123,13 @@ export const router = createBrowserRouter([
       { path: "notes/history", element: <V2Frame><SentList /></V2Frame> },
       { path: "notes/history/:childId", element: <V2Frame><SentOne /></V2Frame> },
       { path: "notes/past", element: <V2Frame><PastList /></V2Frame> },
-      { path: "photos", element: <V2Frame><PhotosV2 /></V2Frame> }, /* 12/21 v2 오늘 사진(팀 기존 화면은 old/photos) */
+      { path: "photos", element: SHOW_OPTIONAL_FEATURES ? <V2Frame><PhotosV2 /></V2Frame> : <Navigate to="/teacher/notes" replace /> }, /* 12/21 v2 오늘 사진(팀 기존 화면은 old/photos) */
       { path: "photos/new", element: <Navigate to="/teacher/photos" replace /> },
       { path: "photos/tidy", element: <V2Screen name="V2T09Tidy" /> },
       { path: "photos/tag", element: <V2Screen name="V2T09Tag" /> },
       { path: "photos/post", element: <V2Screen name="V2T09Post" /> },
       { path: "photos/view", element: <V2Screen name="V2T10Viewer" /> },
+      { path: "reviews", element: <ReviewsPage role="teacher" /> }, /* develop 검토함. v2에서는 전체 안에서 들어감 */
       { path: "notes/:noteId", element: <NoteDetail /> },
       { path: "soon/:key", element: <SoonPage /> },
       { path: "class", element: <V2Frame><MealsV2 /></V2Frame> },
@@ -171,6 +173,7 @@ export const router = createBrowserRouter([
     children: [
       { index: true, element: <Navigate to="overview" replace /> },
       { path: "overview", element: <OverviewPage /> },
+      { path: "reviews", element: <ReviewsPage role="director" /> },
       { path: "care", element: <CarePage role="director" /> },
       { path: "notifications", element: <TeacherNotifications role="director" /> },
       { path: "memory", element: <MemoryPage role="director" /> },

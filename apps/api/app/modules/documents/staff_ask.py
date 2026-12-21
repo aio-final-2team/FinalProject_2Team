@@ -4,6 +4,7 @@ import json
 
 from sqlalchemy import text
 
+from app.core import config
 from app.core.db import transaction
 from app.core.request_id import active_trace_id
 from app.core.staff_ask import respond
@@ -25,6 +26,9 @@ def ask(user, question, writer=None, checker=None):
 
     def search(kind, query):
         return search_documents(user, str(user.org_id), kind, query, top_k=8, allowed_chunk_ids=sources)["chunks"]
+
+    if config.settings.agent_design == "a":
+        return respond(question, search, sources, writer, checker)
 
     result = None
     try:
