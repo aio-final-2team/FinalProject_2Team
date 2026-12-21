@@ -4,12 +4,21 @@ from dataclasses import replace
 from datetime import datetime, timedelta
 from threading import Event
 
+from fastapi import BackgroundTasks
 from sqlalchemy import text
+
+from app.api.schemas.actions import NoteDraftIn
+from app.core import config, users
+from app.core.auth import issue_token
+from app.modules.daily_notes import notes as db_notes
+from app.modules.daily_notes.day_close_tools import DayCloseToolbox
 
 from app.core.schedule import KST
 from app.mock import seed
 from app.modules.daily_notes import runner, stub_writer
-from tests.integration.db.test_daily_notes_runner import BASE, draft, set_writer, teacher as teacher
+from tests.integration.db.test_daily_notes_runner import (
+    BASE, batch, design_a as design_a, draft, notes, set_writer, teacher as teacher,
+)
 from tools.daily_note_recovery import summarize
 
 
@@ -207,3 +216,122 @@ def test_legacy_all_template_history_counts_failure_without_inventing_child_reco
         connection.execute(text("UPDATE events SET detail=detail-'recovery_status' WHERE action='drafted'"))
     assert summary(seeded_db)["recovered"] == 1
     assert summary(seeded_db)["child_recovery"]["recovered"] == 0
+
+
+def test_a_empty_close_and_regenerate_hold_each_version(db_client, teacher, seeded_db, design_a, monkeypatch):
+    day = datetime.now(KST).date() - timedelta(days=365)
+    assert draft(db_client, teacher, activities=" ", note_date=str(day)).status_code == 422
+    body = NoteDraftIn(classroom_id=seed.CLASS_STAR, note_date=day, activities="[TEST] 활동", supplies="")
+    queued, _ = db_notes.draft(users.get_user(seed.TEACHER), body, BackgroundTasks())
+    key = queued["input_id"]
+    with seeded_db.begin() as conn:
+        conn.execute(text("UPDATE daily_note_inputs SET activities=NULL WHERE id=:id"), dict(id=key))
+    monkeypatch.setattr(runner, "_write", lambda *a, **kw: (_ for _ in ()).throw(AssertionError()))
+    runner.run_daily_note_drafts(key)
+    path = f"{BASE}/daily-notes/drafts/{key}"
+    for version in (1, 2):
+        if version == 2:
+            assert db_client.post(path + "/regenerate", headers=teacher).json()["kept_edited"] == 0
+        status = db_client.get(path, headers=teacher).json()
+        assert status["draft_status"] == "failed" and "활동" in status["error"]["message"]
+        with seeded_db.connect() as conn:
+            assert conn.execute(text("""
+                SELECT d.status,h.code,r.kind FROM agent_dispatch d JOIN agent_holds h ON h.dispatch_id=d.id
+                JOIN agent_reviews r ON r.dispatch_id=d.id WHERE d.incident_id=:id AND d.input_version=:version
+            """), dict(id=key, version=version)).one() == ("held", "H5", "needs_info")
+            assert not conn.scalar(text("SELECT count(*) FROM daily_notes WHERE input_id=:id"), dict(id=key))
+
+
+def test_a_restart_reuses_version_after_switch_off(seeded_db, design_a, monkeypatch):
+    user = users.get_user(seed.TEACHER)
+    day = datetime.now(KST).date()
+    body = NoteDraftIn(classroom_id=seed.CLASS_STAR, note_date=day, activities="[TEST] 놀이", supplies="")
+    result, _ = db_notes.draft(user, body, BackgroundTasks())
+    key = result["input_id"]
+    with seeded_db.begin() as conn:
+        conn.execute(text("UPDATE daily_note_inputs SET draft_status='running' WHERE id=:id"), dict(id=key))
+    monkeypatch.setattr(config, "settings", replace(config.settings, agent_design="legacy"))
+    assert runner.requeue_daily_note_drafts() == [key]
+    runner.run_daily_note_drafts(key)
+    runner.run_daily_note_drafts(key)
+    with seeded_db.connect() as conn:
+        assert conn.execute(text("""
+            SELECT input_version,status,count(*) FROM agent_dispatch WHERE incident_id=:id GROUP BY 1,2
+        """), dict(id=key)).all() == [(1, "done", 2)]
+        assert conn.scalar(text("SELECT count(*) FROM agent_reviews WHERE incident_id=:id"), dict(id=key)) == 20
+        assert conn.scalar(text("SELECT count(*) FROM cards WHERE subject_id=:id"), dict(id=key)) == 1
+    assert not DayCloseToolbox(user, seed.CLASS_STAR, day, BackgroundTasks()).call("regenerate_drafts")["ok"]
+
+
+def test_a_regenerate_preserves_edit_and_ready_then_only_teacher_sends(db_client, teacher, seeded_db, design_a):
+    key = draft(db_client, teacher, supplies="").json()["input_id"]
+    path = f"{BASE}/daily-notes/drafts/{key}/regenerate"
+    first, second = notes(db_client, teacher)[:2]
+    first["content"]["items"][0]["value"] = "[TEST] 교사가 쓴 문장"
+    for note in (first, second):
+        assert db_client.patch(f"{BASE}/daily-notes/{note['id']}", headers=teacher, json={
+            "content": note["content"], "confirm": note is second,
+            "resolved_checks": [c["id"] for c in note["open_checks"]]}).status_code == 200
+    assert db_client.post(path, headers=teacher).json()["kept_edited"] == 1
+    listed = {n["id"]: n for n in notes(db_client, teacher)}
+    assert listed[first["id"]]["content"] == first["content"] and listed[second["id"]]["status"] == "ready"
+    for note in listed.values():
+        assert note["status"] != "sent"
+        if note["status"] != "ready":
+            assert db_client.patch(f"{BASE}/daily-notes/{note['id']}", headers=teacher, json={
+                "confirm": True, "resolved_checks": [c["id"] for c in note["open_checks"]]}).status_code == 200
+    assert db_client.post(BASE + "/daily-notes/send", headers=teacher, json=batch()).json()["sent_count"] == 20
+    assert db_client.post(path, headers=teacher).status_code == 409
+    parent = {"Authorization": "Bearer " + issue_token(users.get_user(seed.PARENT))}
+    sent = next(n for n in listed.values() if n["child_id"] == str(seed.CHILD))
+    reply = db_client.post(f"{BASE}/daily-notes/{sent['id']}/replies", headers=parent, json={"body": "[TEST] 원본 답장"})
+    refreshed = next(n for n in notes(db_client, teacher) if n["id"] == sent["id"])
+    assert refreshed["replies"][0]["request_id"] == reply.json()["request_id"]
+    assert refreshed["replies"][0]["body"] == "[TEST] 원본 답장"
+    with seeded_db.connect() as conn:
+        assert conn.execute(text("SELECT status FROM cards WHERE subject_id=:id"), dict(id=key)).one() == ("done",)
+        assert conn.scalar(text("SELECT count(*) FROM agent_reviews WHERE incident_id=:id"), dict(id=key)) == 40
+
+
+def test_a_writer_failure_is_held_and_recovered_by_teacher(db_client, teacher, seeded_db, design_a, monkeypatch):
+    key = draft(db_client, teacher, activities="[실패]", supplies="").json()["input_id"]
+    with seeded_db.connect() as conn:
+        assert conn.scalar(text("SELECT draft_status FROM daily_note_inputs WHERE id=:id"), dict(id=key)) == "failed"
+        assert conn.scalar(text("""
+            SELECT h.code FROM agent_holds h JOIN agent_dispatch d ON d.id=h.dispatch_id
+            WHERE d.incident_id=:id AND d.status='held'
+        """), dict(id=key)) == "H2"
+    set_writer(monkeypatch, lambda payload: clean_drafts(dict(payload, activities="[TEST] 복구")))
+    assert db_client.post(f"{BASE}/daily-notes/drafts/{key}/regenerate", headers=teacher).status_code == 202
+    assert len(notes(db_client, teacher)) == 20 and summary(seeded_db)["recovered"] == 1
+
+
+def test_a_last_observation_removed_during_write_holds_close(seeded_db, design_a, monkeypatch):
+    from app.modules.daily_records.records import erase
+
+    day = datetime.now(KST).date() - timedelta(days=365)
+    body = NoteDraftIn(classroom_id=seed.CLASS_STAR, note_date=day, activities="[TEST] 활동", supplies="")
+    result, _ = db_notes.draft(users.get_user(seed.TEACHER), body, BackgroundTasks())
+    key = result["input_id"]
+    with seeded_db.begin() as conn:
+        conn.execute(text("UPDATE daily_note_inputs SET activities=' ' WHERE id=:id"), dict(id=key))
+        record = conn.scalar(text("""
+            INSERT INTO daily_records(org_id,classroom_id,child_id,note_date,body,author_id)
+            VALUES (:org,:room,:child,:day,'[TEST] 관찰',:teacher) RETURNING id
+        """), dict(org=seed.ORG, room=seed.CLASS_STAR, child=seed.CHILD, day=day, teacher=seed.TEACHER))
+
+    def write(payload):
+        with seeded_db.begin() as conn:
+            assert erase(conn, seed.ORG, record) == 1
+        return stub_writer.write(payload)
+
+    set_writer(monkeypatch, write)
+    runner.run_daily_note_drafts(key)
+    with seeded_db.connect() as conn:
+        assert conn.scalar(text("SELECT draft_status FROM daily_note_inputs WHERE id=:id"), dict(id=key)) == "failed"
+        assert conn.scalar(text("SELECT deleted_at IS NOT NULL FROM daily_records WHERE id=:id"), dict(id=record))
+        assert conn.scalar(text("SELECT count(*) FROM daily_notes WHERE input_id=:id"), dict(id=key)) == 0
+        assert conn.execute(text("""
+            SELECT h.code,r.kind FROM agent_holds h JOIN agent_reviews r ON r.dispatch_id=h.dispatch_id
+            WHERE r.incident_id=:id
+        """), dict(id=key)).one() == ("H5", "needs_info")

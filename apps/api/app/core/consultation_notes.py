@@ -4,6 +4,7 @@ from datetime import datetime, timedelta
 from uuid import UUID, uuid4
 
 from agents import consultations as analysis
+from agents.guardrails.injection import suspicious_chunk
 from agents.guardrails.sensitive import mask_sensitive
 from app.api.schemas.consultation_notes import ConsultationContent, ConsultationNoteOut
 from app.core import media
@@ -99,20 +100,26 @@ def update(user, booking_id, body):
     return result
 
 
+def analyze(note, *, check_injection=False):
+    """담임이 올린 음성 한 건만 사용한다. 저장소 잠금 밖에서 호출한다."""
+    stub = settings.consultation_analyzer == "stub"
+    transcript = mask_sensitive(analysis.transcribe(media.path(note["audio_path"]), stub=stub))
+    if not transcript.strip():
+        raise ValueError("빈 받아쓰기예요.")
+    if check_injection and suspicious_chunk(transcript):
+        raise ValueError("대본 확인이 필요해요.")
+    content = ConsultationContent.model_validate(analysis.summarize(
+        transcript, stub=stub, day=note["created_at"].astimezone(KST).date())).model_dump(mode="json")
+    return dict(ai_original={"transcript": transcript, "content": content}, content=content)
+
+
 def run(note_id):
     repo = _repo()
     note = repo.claim(UUID(str(note_id)))
     if note is None:
         return
     try:
-        stub = settings.consultation_analyzer == "stub"
-        transcript = mask_sensitive(analysis.transcribe(media.path(note["audio_path"]), stub=stub))
-        if not transcript.strip():
-            raise ValueError("빈 받아쓰기예요.")
-        content = ConsultationContent.model_validate(analysis.summarize(
-            transcript, stub=stub, day=note["created_at"].astimezone(KST).date())).model_dump(mode="json")
-        repo.finish(note["id"], status="draft", ai_original={"transcript": transcript, "content": content},
-                    content=content, failure_reason=None)
+        repo.finish(note["id"], status="draft", **analyze(note), failure_reason=None)
     except Exception as error:
         # 모델·파일 오류 본문에는 대화나 키가 들어갈 수 있어 종류만 남겨요.
         repo.finish(note["id"], status="failed", ai_original=None, content=None,
