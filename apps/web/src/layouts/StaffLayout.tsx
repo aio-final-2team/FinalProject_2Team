@@ -4,6 +4,7 @@ import { MeSheet } from "@/components/MeSheet";
 import { TabBar, tabOn } from "@/components/TabBar";
 import { useCards } from "@/api/cards";
 import { useNotes } from "@/api/notes";
+import { useReviewList } from "@/api/reviews";
 import { todayKST } from "@/domain/notes";
 import { useSession } from "@/app/session";
 import { MainLogo, SymbolMark } from "@/components/Brand";
@@ -20,6 +21,8 @@ export function StaffLayout({ role }: { role: Exclude<Role, "parent"> }) {
   const { data } = useCards("review");
   const notes = useNotes(role === "teacher" ? user?.classroom_ids[0] : undefined, todayKST());
   const review = data?.counts.review ?? 0;
+  /* 12/21 선생님 받은함 숫자 = 보호자 글 확인 필요 + AI 요청(검토함) */
+  const aiCheck = useReviewList(role === "teacher" ? undefined : false).data?.filter((r) => r.allowed_actions.length).length ?? 0;
   const noteLeft = notes.data?.filter((n) => n.status === "needs_check").length ?? 0;
   const base = `/${role}`;
   /* 11/27까지 교사 탭은 홈 · 알림장 (문의는 따로, 11/20 제안) */
@@ -28,7 +31,7 @@ export function StaffLayout({ role }: { role: Exclude<Role, "parent"> }) {
       ? [
           { to: `${base}/home`, icon: "home", label: "홈", count: 0, also: [`${base}/care`, `${base}/child`, `${base}/records`, `${base}/photos`, `${base}/notifications`, `${base}/soon`] },
           { to: `${base}/notes`, icon: "document", label: "알림장", count: noteLeft },
-          { to: `${base}/inbox`, icon: "inbox", label: "받은함", count: review },
+          { to: `${base}/inbox`, icon: "inbox", label: "받은함", count: review + aiCheck },
           /* 12/18 성주: 선생님은 '내 정보' 자리에 전체(캔버스 v2). 내 정보·로그아웃은 전체 안에서 */
           { to: `${base}/all`, icon: "grid", label: "전체", count: 0, also: [`${base}/calendar`, `${base}/busy`, `${base}/class-consents`, `${base}/join-requests`, `${base}/me`, `${base}/notify-settings`, `${base}/class`, `${base}/feed`, `${base}/memory`] },
         ]

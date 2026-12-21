@@ -237,11 +237,25 @@ const GET: Route[] = [
   [/^\/api\/v1\/daily-notes\?/, (p: string) => { const items = notesOn(new URL(p, "http://x").searchParams.get("date") ?? DAY); return { items, total: items.length, page: 1, size: 100 }; }],
 ];
 
+const rv = (id: string, kind: string, reason: string, work: string, t: Partial<Record<"card_id" | "daily_note_id", string>> = {}, actions = ["confirm", "recheck"]) =>
+  ({ id, version: 1, kind, reason, target: { work_type: work, source_kind: t.card_id ? "request" : work, source_id: id, card_id: t.card_id ?? null, daily_note_id: t.daily_note_id ?? null, consultation_note_id: null }, allowed_actions: actions });
+const REVIEWS = [
+  rv("rv1", "reply_draft", "H3", "inquiry", { card_id: "k2" }),
+  rv("rv2", "needs_info", "H1", "event_check", {}, ["confirm", "recheck", "create_followup"]),
+  rv("rv3", "needs_info", "H4", "photo"),
+];
+
 /** 목데이터 응답. 맡지 않는 주소면 undefined → 원래대로 서버에 묻는다 */
 export function mockApi(path: string, init?: RequestInit): unknown {
   if (!MOCK_ON || path.startsWith("/api/v1/auth/") || path === "/api/v1/me") return undefined;
   const method = (init?.method ?? "GET").toUpperCase();
   if (method === "POST" && path.startsWith("/api/v1/staff/ask")) return ask(init);
+  /* 검토함(GET /staff/reviews, POST /staff/reviews/{id}/decisions): AI가 사람 확인을 넘긴 항목. 확인하면 목록에서 빠진다 */
+  if (path.startsWith("/api/v1/staff/reviews")) {
+    const m = path.match(/staff\/reviews\/([^/]+)\/decisions/);
+    if (method === "POST" && m) { const i = REVIEWS.findIndex((r) => r.id === m[1]); const r = REVIEWS.splice(i, 1)[0]; return { id: m[1], version: (r?.version ?? 1) + 1, action: JSON.parse(String(init?.body ?? "{}")).action, followup_request_id: null }; }
+    if (method === "GET") return { items: REVIEWS, total: REVIEWS.length, page: 1, size: 100 };
+  }
   /* 반 사진 올리기(POST /classrooms/{id}/class-photos, files): 고른 파일을 이 탭 안에서만 보여 준다(새로고침하면 사라짐) */
   if (method === "POST" && /\/classrooms\/[^/]+\/class-photos(\?|$)/.test(path) && init?.body instanceof FormData) {
     for (const f of init.body.getAll("files")) if (f instanceof File) UPLOADED.push({ id: `up-${String(UPLOADED.length + 1).padStart(3, "0")}`, url: URL.createObjectURL(f), type: f.type, size: f.size });

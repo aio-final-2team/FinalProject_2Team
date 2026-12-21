@@ -1,5 +1,7 @@
 import { useState } from "react";
-import { Link } from "react-router";
+import { Link, useSearchParams } from "react-router";
+import { useReviewList } from "@/api/reviews";
+import ReviewsV2 from "./ReviewsV2";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { api } from "@/api/client";
 import { Chev } from "./Icons";
@@ -32,6 +34,11 @@ const EMPTY: Record<Tab, [string, string]> = {
 };
 
 export default function InboxV2() {
+  /* 12/21: 받은함 = [보호자 요청](보호자가 보낸 글) | [AI 요청](AI가 사람 확인을 넘긴 것, 팀 검토함과 같은 데이터) */
+  const [sp, setSp] = useSearchParams();
+  const ai = sp.get("tab") === "ai";
+  const reviews = useReviewList();
+  const aiN = reviews.data?.filter((r) => r.allowed_actions.length).length ?? 0;
   const [tab, setTab] = useState<Tab>("needs_review");
   const [size, setSize] = useState(PAGE);
   const q = useQuery({ queryKey: ["v2-inbox", tab, size], queryFn: () => api<CardList>(`/api/v1/cards?filter=${tab}&size=${size}`), placeholderData: keepPreviousData });
@@ -41,7 +48,21 @@ export default function InboxV2() {
   const total = q.data?.total ?? 0;
   return (
     <>
-      <header className="hd"><div className="f1"><h1>받은함</h1><p className="sub">보호자 문의 · 상담 · 민원</p></div><div className="acts"><AddButton /></div></header>
+      <header className="hd"><div className="f1"><h1>받은함</h1></div><div className="acts"><AddButton /></div></header>
+      <div style={{ padding: "0 16px 10px" }}>
+        <div role="tablist" aria-label="받은함 종류" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 4, padding: 4, borderRadius: 14, background: "var(--fill2)" }}>
+          {([["", "보호자 요청", q.data?.counts?.needs_review], ["ai", "AI 요청", aiN]] as const).map(([k, label, n]) => {
+            const on = ai === !!k;
+            return (
+              <button key={label} type="button" role="tab" aria-selected={on} onClick={() => setSp(k ? { tab: k } : {}, { replace: true })}
+                style={{ padding: "8px 0", borderRadius: 10, background: on ? "var(--card)" : "transparent", boxShadow: on ? "var(--shadow)" : "none", color: "var(--ink)", fontSize: 14, fontWeight: 700 }}>
+                {label}{n ? <b className="num" style={{ marginLeft: 6, color: "var(--blue)" }}>{n}</b> : null}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+      {ai ? <main className="main" style={{ paddingTop: 4 }}><ReviewsV2 /></main> : <>
       <div className="under" role="tablist">
         {TABS.map((t) => (
           <button key={t.k} type="button" role="tab" aria-selected={tab === t.k} className={tab === t.k ? "on" : ""} onClick={() => { setTab(t.k); setSize(PAGE); }}>
@@ -84,6 +105,7 @@ export default function InboxV2() {
           </section>
         )}
       </main>
+      </>}
     </>
   );
 }

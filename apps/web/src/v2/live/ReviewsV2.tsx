@@ -1,0 +1,67 @@
+import { useState } from "react";
+import { Link } from "react-router";
+import { useStaffReviews, type ReviewAction, type StaffReview } from "@/api/reviews";
+import { ACTION, original, reasonText, title } from "@/features/reviews/ReviewsPage";
+import { Chev } from "./Icons";
+import { Empty } from "./InboxV2";
+
+/**
+ * 받은함 'AI 요청' 탭(12/21 성주: 검토함을 받은함 안으로). 데이터·버튼은 팀 검토함과 같다(GET /staff/reviews, POST decisions).
+ * 받은함 '보호자 요청' 탭 = 보호자가 보낸 것, 'AI 요청' 탭 = AI가 사람 확인을 넘긴 것. 여기서 누르는 버튼은 보호자에게 아무것도 보내지 않는다.
+ * 한 줄 = 업무 · 사유. 누르면 펼쳐져 원래 화면 바로가기와 확인 버튼이 나온다(한 번에 하나만).
+ */
+export default function ReviewsV2() {
+  const { list, decide } = useStaffReviews();
+  const [open, setOpen] = useState<string>();
+  const [done, setDone] = useState<string>();
+  const rows = [...(list.data ?? [])].sort((a, b) => Number(!!b.allowed_actions.length) - Number(!!a.allowed_actions.length));
+
+  function act(r: StaffReview, action: ReviewAction) {
+    decide.mutate({ id: r.id, version: r.version, action, consultCard: r.kind === "consult_slots" ? r.target.card_id ?? undefined : undefined }, {
+      onSuccess: () => { setDone(ACTION[action].done); setOpen(undefined); },
+      onError: () => setDone("처리하지 못했어요. 다시 불러온 뒤 확인해 주세요."),
+    });
+  }
+
+  if (list.isError) return <Empty title="AI 요청을 불러오지 못했어요" sub="잠시 뒤 다시 열어 주세요." />;
+  if (list.isSuccess && !rows.length) return <Empty title="AI 요청이 없어요" sub={done} />;
+  return (
+    <>
+      {done && <p className="fn" role="status" style={{ padding: "0 4px 8px" }}>{done}</p>}
+      <section className="card flush">
+        <div className="list">
+          {rows.map((r) => {
+            const on = open === r.id;
+            const go = original("teacher", r);
+            return (
+              <div key={r.id}>
+                <button type="button" className="li" aria-expanded={on} onClick={() => setOpen(on ? undefined : r.id)} style={{ width: "100%", alignItems: "flex-start", paddingBlock: 12, textAlign: "left" }}>
+                  <div className="f1" style={{ minWidth: 0 }}>
+                    <p className="t">{title(r, undefined)}</p>
+                    <p className="m" style={{ color: "var(--ink)", fontSize: 14, marginTop: 4 }}>{reasonText(r.reason)}</p>
+                  </div>
+                  {!r.allowed_actions.length && <span style={{ fontSize: 13, fontWeight: 700, color: "var(--ink3)", whiteSpace: "nowrap", marginTop: 3 }}>다른 담당</span>}
+                  <span className="chev" style={{ marginTop: 2, transform: on ? "rotate(90deg)" : undefined }}><Chev /></span>
+                </button>
+                {on && (
+                  <div style={{ display: "flex", flexDirection: "column", gap: 10, padding: "0 16px 14px" }}>
+                    {go && <Link to={go.to} style={{ color: "var(--blue)", fontWeight: 700, fontSize: 14 }}>{go.label} ›</Link>}
+                    {r.allowed_actions.length ? (
+                      <div style={{ display: "flex", gap: 8 }}>
+                        {r.allowed_actions.filter((a) => Object.hasOwn(ACTION, a)).map((a, i) => (
+                          <button key={a} type="button" className={`btn sm f1 ${i === 0 ? "pri" : "gray"}`} disabled={decide.isPending || list.isFetching} onClick={() => act(r, a)}>
+                            {a === "create_followup" ? "후속 요청" : ACTION[a].label}
+                          </button>
+                        ))}
+                      </div>
+                    ) : <p className="fn">다른 담당자가 확인할 차례예요.</p>}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      </section>
+    </>
+  );
+}

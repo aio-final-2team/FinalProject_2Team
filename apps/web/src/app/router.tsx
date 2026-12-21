@@ -129,7 +129,8 @@ export const router = createBrowserRouter([
       { path: "photos/tag", element: <V2Screen name="V2T09Tag" /> },
       { path: "photos/post", element: <V2Screen name="V2T09Post" /> },
       { path: "photos/view", element: <V2Screen name="V2T10Viewer" /> },
-      { path: "reviews", element: <ReviewsPage role="teacher" /> }, /* develop 검토함. v2에서는 전체 안에서 들어감 */
+      { path: "reviews", element: <Navigate to="/teacher/inbox?tab=ai" replace /> }, /* 12/21 검토함은 받은함 'AI 요청' 탭으로(팀 화면은 old/reviews) */
+      { path: "old/reviews", element: <ReviewsPage role="teacher" /> },
       { path: "notes/:noteId", element: <NoteDetail /> },
       { path: "soon/:key", element: <SoonPage /> },
       { path: "class", element: <V2Frame><MealsV2 /></V2Frame> },
