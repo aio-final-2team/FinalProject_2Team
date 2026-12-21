@@ -148,18 +148,20 @@ def test_ssot_bytes_rotate_in_database_with_variable_key_id(seeded_db, monkeypat
     monkeypatch.setenv("PII_KEYS", f"{ring.active}:{old},{kid}:{new}")
     monkeypatch.setenv("PII_ACTIVE_KEY", kid)
     crypto.reset_keyring()
-    with seeded_db.begin() as connection:
+    # 다른 원의 공통 자료까지 회전하므로 같은 연결에서 검사하고 끝에 롤백해요.
+    with seeded_db.connect() as connection:
         from app.maintenance.pii_rotate import rotate_database
         assert rotate_database(connection)["rotated"] > 0
-    monkeypatch.setenv("PII_KEYS", f"{kid}:{new}")
-    crypto.reset_keyring()
-    after = snapshot(seeded_db)
-    for item in BYTE_FIELDS:
-        assert [(fid, rules.open_embedding(value, table=item.table)) for fid, value in after[item.name]] == expected[item.name]
-        for _, value in after[item.name]:
-            if value is not None:
-                assert len(value) == 2081 + len(kid.encode())
-                assert len(crypto.decrypt_bytes(value, field=item.name)) == 2048
+        monkeypatch.setenv("PII_KEYS", f"{kid}:{new}")
+        crypto.reset_keyring()
+        after = {item.name: connection.execute(text(
+            f'SELECT id,"{item.column}" FROM "{item.table}" ORDER BY id')).all() for item in BYTE_FIELDS}
+        for item in BYTE_FIELDS:
+            assert [(fid, rules.open_embedding(value, table=item.table)) for fid, value in after[item.name]] == expected[item.name]
+            for _, value in after[item.name]:
+                if value is not None:
+                    assert len(value) == 2081 + len(kid.encode())
+                    assert len(crypto.decrypt_bytes(value, field=item.name)) == 2048
 
 
 

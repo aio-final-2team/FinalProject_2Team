@@ -16,7 +16,7 @@ from app.core.pii_fields import event_query
 from agents.photos import faces, org_model
 from app import backend
 from app.core.auth import issue_token
-from app.core.class_photos import pack, unpack
+from app.core.class_photos import open_embedding, pack, seal_embedding, unpack
 from app.core.db import transaction
 from app.mock import seed
 
@@ -67,7 +67,7 @@ def gallery():
 
 
 def enrolled():
-    return {g.id: unpack(g.embedding) for g in gallery() if g.source == "enrollment"}
+    return {g.id: unpack(open_embedding(g.embedding, table="face_gallery")) for g in gallery() if g.source == "enrollment"}
 
 
 def revoke():
@@ -96,9 +96,9 @@ def client(seeded_db, monkeypatch, caplog):
     from app.main import app
     with transaction() as conn:
         conn.execute(text("UPDATE face_gallery SET embedding=:emb WHERE child_id=:child"),
-                     {"child": seed.CHILD, "emb": pack(UNIT[0])})
+                     {"child": seed.CHILD, "emb": seal_embedding(pack(UNIT[0]), table="face_gallery")})
         conn.execute(text("""INSERT INTO face_gallery(org_id,child_id,source,embedding)
-            VALUES (:org,:child,'confirmed',:emb)"""), {"org": seed.ORG, "child": seed.CHILD, "emb": pack(UNIT[0])})
+            VALUES (:org,:child,'confirmed',:emb)"""), {"org": seed.ORG, "child": seed.CHILD, "emb": seal_embedding(pack(UNIT[0]), table="face_gallery")})
     monkeypatch.setattr(faces, "detect", diverse_detector())
     yield TestClient(app)
     org_model.forget(seed.ORG)

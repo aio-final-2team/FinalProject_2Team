@@ -84,4 +84,4 @@ def test_dedupe_downgrade_missing_history_rolls_back(seeded_db, alembic_config):
         command.downgrade(alembic_config, "0051")
     with seeded_db.connect() as connection:
         assert snapshot(connection) == before
-        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0056"
+        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0057"

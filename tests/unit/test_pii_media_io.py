@@ -223,7 +223,7 @@ def test_audio_transcription_gets_plain_bytes_and_cleans_on_sdk_failure(monkeypa
     monkeypatch.setattr(notes.analysis, "transcribe", transcribe)
     monkeypatch.setattr(notes.analysis, "summarize", lambda *args, **kw: dict(
         summary="[TEST] 상담", parent_concerns=[], agreed_actions=[], sensitive_mentions=[], follow_up_date=None))
-    note = dict(audio_path=name, created_at=datetime.now(KST))
+    note = dict(id=uuid4(), audio_path=name, created_at=datetime.now(KST))
     if fail:
         with pytest.raises(ConnectionError):
             notes.analyze(note)
