@@ -13,7 +13,7 @@ from sqlalchemy import text
 from app import backend
 from app.core import field_crypto, users
 from app.core.auth import issue_token
-from app.core.pii_fields import pii_text, FIELDS, read_row, read_value
+from app.core.pii_fields import FIELDS, read_row, read_value
 from app.mock import seed
 from app.modules.accounts import accounts, invites, onboarding
 from app.modules.daily_notes import notes
