@@ -89,6 +89,9 @@ function ReviewDetail({ role, item, heading, busy, pending, onDecide }: {
 }) {
   const link = original(role, item);
   const card = consultCard(role, item);
+  const actions: ReviewAction[] = item.allowed_actions.includes("create_followup")
+    ? ["create_followup", ...item.allowed_actions.filter((action) => action !== "create_followup")]
+    : item.allowed_actions;
   return (
     <article aria-labelledby="review-title" className="min-w-0 rounded-2xl bg-card p-5 shadow-card lg:sticky lg:top-6 lg:col-start-2 lg:p-6">
       <Pill tone={item.allowed_actions.length ? "action" : "wait"}>{item.allowed_actions.length ? "내가 확인할 항목" : "읽기 전용"}</Pill>
@@ -116,13 +119,16 @@ function ReviewDetail({ role, item, heading, busy, pending, onDecide }: {
               {card ? "학부모가 시간을 고르면 검토를 마친 뒤 받은함에서 확정할 수 있어요." : "검토만으로는 발송이나 확정이 되지 않아요."}
             </p>
             <div className="flex flex-wrap gap-2">
-              {item.allowed_actions.map((action, i) => Object.hasOwn(ACTION, action) && (
+              {actions.map((action, i) => Object.hasOwn(ACTION, action) && (
                 <Button key={action} className="grow" variant={i === 0 ? "primary" : "tinted"} loading={pending === action}
                   disabled={busy} onClick={() => onDecide(action)}>
                   {ACTION[action].label}
                 </Button>
               ))}
             </div>
+            {item.allowed_actions.includes("create_followup") && (
+              <p className="mt-2 break-keep text-footnote text-ink2">확인만 하면 후속 요청은 만들 수 없어요</p>
+            )}
             {item.allowed_actions.includes("recheck") && (
               <p className="mt-2 break-keep text-footnote text-ink2">재점검을 누르면 이 업무가 다시 처리 대기 상태로 돌아가요.</p>
             )}

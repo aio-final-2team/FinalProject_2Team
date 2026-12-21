@@ -31,3 +31,19 @@ def test_event_report_explains_conflicts_and_links_materials(scene):
     assert detail.get_by_text("2026-12-25: 통신문에는 목요일, 실제는 금요일이에요.", exact=True).is_visible()
     assert detail.get_by_text("일정 자료의 날짜가 달라요: 2026-12-25 · 2026-12-26", exact=True).is_visible()
     assert detail.get_by_role("link", name="원 자료에서 확인하기").get_attribute("href") == "/director/overview"
+
+
+@pytest.mark.parametrize("width", [390, 1280])
+def test_followup_is_primary_before_confirm(scene, width):
+    page, start, reviews, *_ = scene
+    page.set_viewport_size({"width": width, "height": 844})
+    row = review(card=None, reason="검토해 주세요")
+    row["allowed_actions"] = ["confirm", "recheck", "create_followup"]
+    reviews.append(row)
+    start("teacher")
+    detail = page.get_by_role("article")
+    buttons = detail.get_by_role("button")
+    assert buttons.all_text_contents() == ["후속 요청 만들기", "검토 확인", "재점검"]
+    assert "bg-accent" in buttons.first.get_attribute("class")
+    assert detail.get_by_text("확인만 하면 후속 요청은 만들 수 없어요", exact=True).is_visible()
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
