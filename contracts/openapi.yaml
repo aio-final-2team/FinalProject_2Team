@@ -2552,6 +2552,140 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
       security:
       - HTTPBearer: []
+  /api/v1/staff/reviews:
+    get:
+      tags:
+      - 교직원 검토
+      summary: List Reviews
+      operationId: list_reviews_api_v1_staff_reviews_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: kind
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - enum:
+            - needs_info
+            - daily_note
+            - consult_slots
+            - director_report
+            - consult_summary
+            - reply_draft
+            type: string
+          - type: 'null'
+          title: Kind
+      - name: classroom_id
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Classroom Id
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          default: 1
+          title: Page
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 100
+          minimum: 1
+          default: 20
+          title: Size
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReviewList'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unprocessable Entity
+  /api/v1/staff/reviews/{id}/decisions:
+    post:
+      tags:
+      - 교직원 검토
+      summary: Decide Review
+      operationId: decide_review_api_v1_staff_reviews__id__decisions_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReviewDecision'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReviewResult'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not Found
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Conflict
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unprocessable Entity
   /api/v1/notifications:
     get:
       tags:
@@ -4731,7 +4865,7 @@ paths:
   /api/v1/consents:
     get:
       tags:
-      - '[제안] 필수 동의'
+      - '[제안] 확인·동의'
       summary: Get Consents
       operationId: get_consents_api_v1_consents_get
       responses:
@@ -4751,7 +4885,7 @@ paths:
       - HTTPBearer: []
     post:
       tags:
-      - '[제안] 필수 동의'
+      - '[제안] 확인·동의'
       summary: Agree Consents
       operationId: agree_consents_api_v1_consents_post
       requestBody:
@@ -4790,7 +4924,7 @@ paths:
   /api/v1/classrooms/{classroom_id}/consents:
     get:
       tags:
-      - '[제안] 필수 동의'
+      - '[제안] 확인·동의'
       summary: Classroom Consents
       operationId: classroom_consents_api_v1_classrooms__classroom_id__consents_get
       security:
@@ -12666,6 +12800,127 @@ components:
       - decided_at
       - photo_id
       title: Review
+    ReviewDecision:
+      properties:
+        version:
+          type: integer
+          minimum: 1.0
+          title: Version
+        action:
+          type: string
+          enum:
+          - confirm
+          - recheck
+          - create_followup
+          title: Action
+      additionalProperties: false
+      type: object
+      required:
+      - version
+      - action
+      title: ReviewDecision
+    ReviewList:
+      properties:
+        total:
+          type: integer
+          title: Total
+        page:
+          type: integer
+          title: Page
+        size:
+          type: integer
+          title: Size
+        items:
+          items:
+            $ref: '#/components/schemas/StaffReview'
+          type: array
+          title: Items
+      type: object
+      required:
+      - total
+      - page
+      - size
+      - items
+      title: ReviewList
+    ReviewResult:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+        version:
+          type: integer
+          title: Version
+        action:
+          type: string
+          enum:
+          - confirm
+          - recheck
+          - create_followup
+          title: Action
+        followup_request_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Followup Request Id
+      type: object
+      required:
+      - id
+      - version
+      - action
+      - followup_request_id
+      title: ReviewResult
+    ReviewTarget:
+      properties:
+        work_type:
+          type: string
+          enum:
+          - photo
+          - daily_note
+          - medication
+          - pickup
+          - consultation
+          - consult_prep
+          - consult_summary
+          - event_check
+          - inquiry
+          - complaint
+          - correction
+          title: Work Type
+        source_kind:
+          type: string
+          title: Source Kind
+        source_id:
+          type: string
+          title: Source Id
+        card_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Card Id
+        daily_note_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Daily Note Id
+        consultation_note_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Consultation Note Id
+      type: object
+      required:
+      - work_type
+      - source_kind
+      - source_id
+      - card_id
+      - daily_note_id
+      - consultation_note_id
+      title: ReviewTarget
     RosterChildOut:
       properties:
         id:
@@ -13434,6 +13689,48 @@ components:
       required:
       - staff
       title: StaffResponse
+    StaffReview:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+        version:
+          type: integer
+          title: Version
+        kind:
+          type: string
+          enum:
+          - needs_info
+          - daily_note
+          - consult_slots
+          - director_report
+          - consult_summary
+          - reply_draft
+          title: Kind
+        reason:
+          type: string
+          title: Reason
+        target:
+          $ref: '#/components/schemas/ReviewTarget'
+        allowed_actions:
+          items:
+            type: string
+            enum:
+            - confirm
+            - recheck
+            - create_followup
+          type: array
+          title: Allowed Actions
+      type: object
+      required:
+      - id
+      - version
+      - kind
+      - reason
+      - target
+      - allowed_actions
+      title: StaffReview
     StartIn:
       properties:
         direction:

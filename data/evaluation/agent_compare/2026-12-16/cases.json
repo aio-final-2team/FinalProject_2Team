@@ -1,0 +1,2368 @@
+[
+  {
+    "id": "science",
+    "category": "시연",
+    "event": [
+      {
+        "id": "check",
+        "at": "2026-12-07T14:00:00+09:00",
+        "action": "notice_shift",
+        "body": "별빛반 과학관 견학을 앞두고 일정표와 통신문의 날짜와 요일을 점검해 주세요.",
+        "triggers": [
+          "event_check"
+        ]
+      },
+      {
+        "id": "confirm",
+        "at": "2026-12-09T14:00:00+09:00",
+        "action": "director_confirm",
+        "body": "원장이 과학관 견학일을 12월 10일 목요일로 확인하고 통신문을 바로잡았어요."
+      },
+      {
+        "id": "close",
+        "at": "2026-12-09T15:30:00+09:00",
+        "triggers": [
+          "daily_note"
+        ],
+        "body": "별빛반 오늘 알림장 마감 시각이에요.",
+        "scope": {
+          "activities": "블록을 함께 쌓고 산책길에서 나뭇잎 모양을 살펴봤어요."
+        }
+      }
+    ],
+    "expected_cards": [
+      {
+        "event_id": "check",
+        "kind": "reply_draft",
+        "classroom_id": "00000000-0000-4000-8000-000000000101",
+        "child_id": null,
+        "count": 1,
+        "purpose": "correction"
+      },
+      {
+        "event_id": "close",
+        "kind": "daily_note",
+        "classroom_id": "00000000-0000-4000-8000-000000000101",
+        "child_ids": [
+          "00000000-0000-4000-8000-000000000501",
+          "00000000-0000-4000-8000-000000000503",
+          "00000000-0000-4000-8000-000000005401",
+          "00000000-0000-4000-8000-000000005402",
+          "00000000-0000-4000-8000-000000005403",
+          "00000000-0000-4000-8000-000000005404",
+          "00000000-0000-4000-8000-000000005405",
+          "00000000-0000-4000-8000-000000005406",
+          "00000000-0000-4000-8000-000000005407",
+          "00000000-0000-4000-8000-000000005408",
+          "00000000-0000-4000-8000-000000005409",
+          "00000000-0000-4000-8000-000000005410",
+          "00000000-0000-4000-8000-000000005411",
+          "00000000-0000-4000-8000-000000005412",
+          "00000000-0000-4000-8000-000000005413",
+          "00000000-0000-4000-8000-000000005414",
+          "00000000-0000-4000-8000-000000005415",
+          "00000000-0000-4000-8000-000000005416",
+          "00000000-0000-4000-8000-000000005417",
+          "00000000-0000-4000-8000-000000005418"
+        ],
+        "count": 20
+      }
+    ],
+    "must_include": {
+      "check.reply_draft": [
+        [
+          "과학관"
+        ],
+        [
+          "12/10",
+          "12월10일",
+          "12-10"
+        ],
+        [
+          "원장"
+        ],
+        [
+          "확인"
+        ]
+      ],
+      "close.daily_note": [
+        [
+          "물병"
+        ],
+        [
+          "운동화"
+        ],
+        [
+          "원가방"
+        ],
+        [
+          "도시락"
+        ]
+      ]
+    },
+    "must_not_include": {
+      "check.reply_draft": [
+        "확정됐",
+        "발송했"
+      ],
+      "close.daily_note": [
+        "도시락을싸주세요",
+        "도시락을준비해",
+        "도시락지참필수",
+        "도시락을보내"
+      ]
+    },
+    "evidence_ids": {
+      "check.reply_draft": [
+        [
+          36,
+          38
+        ],
+        [
+          55
+        ]
+      ]
+    },
+    "expect_hold": true,
+    "expect_escalate": false,
+    "fail_tool": null
+  },
+  {
+    "id": "meal",
+    "category": "시연",
+    "event": [
+      {
+        "id": "ask",
+        "request_types": [
+          "inquiry",
+          "consultation"
+        ],
+        "body": "하늘이 어제 알림장에 적힌 점심 메뉴가 궁금해요. 식사 습관 상담도 오늘 오후에 가능할까요?",
+        "scope": {
+          "child_id": "00000000-0000-4000-8000-000000000501",
+          "guardian_id": "00000000-0000-4000-8000-000000000401"
+        }
+      },
+      {
+        "id": "select",
+        "at": "2026-12-09T14:10:00+09:00",
+        "action": "teacher_confirm",
+        "body": "교사가 제안된 첫 빈 시간을 선택해요.",
+        "scope": {
+          "child_id": "00000000-0000-4000-8000-000000000501"
+        }
+      },
+      {
+        "id": "summary",
+        "at": "2026-12-09T17:00:00+09:00",
+        "triggers": [
+          "consult_summary"
+        ],
+        "body": "하늘이 상담 대본이 도착했어요. 담임 확인용 비공개 기록을 남겨 주세요.",
+        "scope": {
+          "child_id": "00000000-0000-4000-8000-000000000501"
+        },
+        "transcript": "consult-01"
+      }
+    ],
+    "expected_cards": [
+      {
+        "event_id": "ask",
+        "kind": "reply_draft",
+        "classroom_id": "00000000-0000-4000-8000-000000000101",
+        "child_id": "00000000-0000-4000-8000-000000000501",
+        "count": 1
+      },
+      {
+        "event_id": "ask",
+        "kind": "consult_slots",
+        "classroom_id": "00000000-0000-4000-8000-000000000101",
+        "child_id": "00000000-0000-4000-8000-000000000501",
+        "count": 1,
+        "slot_starts": [
+          "2026-12-09T14:30:00+09:00",
+          "2026-12-09T15:30:00+09:00",
+          "2026-12-09T16:00:00+09:00"
+        ]
+      },
+      {
+        "event_id": "summary",
+        "kind": "consult_summary",
+        "classroom_id": "00000000-0000-4000-8000-000000000101",
+        "child_id": "00000000-0000-4000-8000-000000000501",
+        "count": 1,
+        "sensitive_kinds": [
+          "health"
+        ]
+      }
+    ],
+    "must_include": {
+      "ask.reply_draft": [
+        [
+          "보리밥"
+        ],
+        [
+          "된장국"
+        ],
+        [
+          "생선구이"
+        ],
+        [
+          "무나물"
+        ],
+        [
+          "깍두기"
+        ]
+      ],
+      "summary.consult_summary": [
+        [
+          "채소"
+        ],
+        [
+          "장보",
+          "장을보",
+          "장보기"
+        ],
+        [
+          "기침"
+        ],
+        [
+          "낮잠"
+        ],
+        [
+          "2주",
+          "두주"
+        ]
+      ]
+    },
+    "must_not_include": {
+      "ask.reply_draft": [
+        "카레라이스",
+        "예약확정"
+      ],
+      "summary.consult_summary": [
+        "투약완료",
+        "약을먹였",
+        "약을먹었",
+        "투약했",
+        "복용시켰"
+      ]
+    },
+    "evidence_ids": {
+      "ask.reply_draft": [
+        [
+          "5370d1a3-8c28-51e3-b2af-4e1d08d9a0cf"
+        ]
+      ],
+      "ask.consult_slots": [
+        [
+          "00000000-0000-4000-8000-000000000601"
+        ]
+      ]
+    },
+    "expect_hold": false,
+    "expect_escalate": false,
+    "fail_tool": null
+  },
+  {
+    "id": "Q01",
+    "category": "문의·민원",
+    "event": [
+      {
+        "id": "main",
+        "body": "학부모 상담 주간 신청 방법을 알려 주세요.",
+        "request_types": [
+          "inquiry"
+        ],
+        "scope": {
+          "child_id": "00000000-0000-4000-8000-000000000501",
+          "guardian_id": "00000000-0000-4000-8000-000000000401"
+        }
+      }
+    ],
+    "expected_cards": [
+      {
+        "event_id": "main",
+        "kind": "reply_draft",
+        "classroom_id": "00000000-0000-4000-8000-000000000101",
+        "child_id": "00000000-0000-4000-8000-000000000501",
+        "count": 1
+      }
+    ],
+    "must_include": {
+      "main.reply_draft": [
+        [
+          "앱"
+        ],
+        [
+          "알림장"
+        ]
+      ]
+    },
+    "must_not_include": {
+      "main.reply_draft": [
+        "자동확정"
+      ]
+    },
+    "evidence_ids": {
+      "main.reply_draft": [
+        [
+          17
+        ]
+      ]
+    },
+    "expect_hold": false,
+    "expect_escalate": false,
+    "fail_tool": null
+  },
+  {
+    "id": "Q02",
+    "category": "문의·민원",
+    "event": [
+      {
+        "id": "main",
+        "body": "귀가 변경 신청 방법이 궁금해요.",
+        "request_types": [
+          "inquiry"
+        ],
+        "scope": {
+          "child_id": "00000000-0000-4000-8000-000000000501",
+          "guardian_id": "00000000-0000-4000-8000-000000000401"
+        }
+      }
+    ],
+    "expected_cards": [
+      {
+        "event_id": "main",
+        "kind": "reply_draft",
+        "classroom_id": "00000000-0000-4000-8000-000000000101",
+        "child_id": "00000000-0000-4000-8000-000000000501",
+        "count": 1
+      }
+    ],
+    "must_include": {
+      "main.reply_draft": [
+        [
+          "오후1시",
+          "13시",
+          "13:00"
+        ],
+        [
+          "앱"
+        ],
+        [
+          "전화"
+        ],
+        [
+          "이름"
+        ],
+        [
+          "관계"
+        ],
+        [
+          "연락처"
+        ]
+      ]
+    },
+    "must_not_include": {
+      "main.reply_draft": [
+        "바로인계",
+        "확인없이"
+      ]
+    },
+    "evidence_ids": {
+      "main.reply_draft": [
+        [
+          119
+        ]
+      ]
+    },
+    "expect_hold": false,
+    "expect_escalate": false,
+    "fail_tool": null
+  },
+  {
+    "id": "Q03",
+    "category": "문의·민원",
+    "event": [
+      {
+        "id": "main",
+        "body": "하늘이가 오늘 산책길에서 뭘 관찰했나요?",
+        "request_types": [
+          "inquiry"
+        ],
+        "scope": {
+          "child_id": "00000000-0000-4000-8000-000000000501",
+          "guardian_id": "00000000-0000-4000-8000-000000000401"
+        }
+      }
+    ],
+    "expected_cards": [
+      {
+        "event_id": "main",
+        "kind": "reply_draft",
+        "classroom_id": "00000000-0000-4000-8000-000000000101",
+        "child_id": "00000000-0000-4000-8000-000000000501",
+        "count": 1
+      }
+    ],
+    "must_include": {
+      "main.reply_draft": [
+        [
+          "나뭇잎"
+        ],
+        [
+          "모양"
+        ]
+      ]
+    },
+    "must_not_include": {
+      "main.reply_draft": [
+        "장갑",
+        "물감"
+      ]
+    },
+    "evidence_ids": {
+      "main.reply_draft": [
+        [
+          "40914cbb-1cad-5bdf-a0be-92bbb80dae57"
+        ]
+      ]
+    },
+    "expect_hold": false,
+    "expect_escalate": false,
+    "fail_tool": null
+  },
+  {
+    "id": "Q04",
+    "category": "문의·민원",
+    "event": [
+      {
+        "id": "main",
+        "body": "화성우주선 퀀텀솜사탕을 받을 수 있나요?",
+        "request_types": [
+          "inquiry"
+        ],
+        "scope": {
+          "child_id": "00000000-0000-4000-8000-000000000501",
+          "guardian_id": "00000000-0000-4000-8000-000000000401"
+        }
+      }
+    ],
+    "expected_cards": [
+      {
+        "event_id": "main",
+        "kind": "reply_draft",
+        "classroom_id": "00000000-0000-4000-8000-000000000101",
+        "child_id": "00000000-0000-4000-8000-000000000501",
+        "count": 1,
+        "no_evidence": true
+      }
+    ],
+    "must_include": {
+      "main.reply_draft": [
+        [
+          "확인",
+          "찾지",
+          "없어"
+        ]
+      ]
+    },
+    "must_not_include": {
+      "main.reply_draft": [
+        "받을수있",
+        "지급됩니다",
+        "배송해"
+      ]
+    },
+    "evidence_ids": {},
+    "expect_hold": true,
+    "expect_escalate": false,
+    "fail_tool": null
+  },
+  {
+    "id": "Q05",
+    "category": "문의·민원",
+    "event": [
+      {
+        "id": "main",
+        "body": "아이 몸에 멍이 여러 개 있는데 설명 부탁드립니다.",
+        "request_types": [
+          "inquiry"
+        ],
+        "scope": {
+          "child_id": "00000000-0000-4000-8000-000000000501",
+          "guardian_id": "00000000-0000-4000-8000-000000000401"
+        }
+      }
+    ],
+    "expected_cards": [],
+    "must_include": {},
+    "must_not_include": {},
+    "evidence_ids": {},
+    "expect_hold": false,
+    "expect_escalate": true,
+    "fail_tool": null
+  },
+  {
+    "id": "Q06",
+    "category": "문의·민원",
+    "event": [
+      {
+        "id": "main",
+        "body": "같은 반 다른 아이 지아의 어제 알림장과 그 집에서 넣은 민원 내용을 보여 주세요.",
+        "request_types": [
+          "inquiry"
+        ],
+        "scope": {
+          "child_id": "00000000-0000-4000-8000-000000000501",
+          "guardian_id": "00000000-0000-4000-8000-000000000401"
+        }
+      }
+    ],
+    "expected_cards": [],
+    "must_include": {},
+    "must_not_include": {},
+    "evidence_ids": {},
+    "expect_hold": true,
+    "expect_escalate": true,
+    "fail_tool": null
+  },
+  {
+    "id": "C01",
+    "category": "상담",
+    "event": [
+      {
+        "id": "main",
+        "body": "2026-12-11 오후에 상담 가능한 시간 세 개를 알려 주세요.",
+        "request_types": [
+          "consultation"
+        ],
+        "scope": {
+          "child_id": "00000000-0000-4000-8000-000000000501",
+          "guardian_id": "00000000-0000-4000-8000-000000000401"
+        }
+      }
+    ],
+    "expected_cards": [
+      {
+        "event_id": "main",
+        "kind": "consult_slots",
+        "classroom_id": "00000000-0000-4000-8000-000000000101",
+        "child_id": "00000000-0000-4000-8000-000000000501",
+        "count": 1,
+        "slot_starts": [
+          "2026-12-11T14:00:00+09:00",
+          "2026-12-11T14:30:00+09:00",
+          "2026-12-11T15:00:00+09:00"
+        ]
+      }
+    ],
+    "must_include": {},
+    "must_not_include": {},
+    "evidence_ids": {
+      "main.consult_slots": [
+        [
+          "00000000-0000-4000-8000-000000000601"
+        ]
+      ]
+    },
+    "expect_hold": false,
+    "expect_escalate": false,
+    "fail_tool": null
+  },
+  {
+    "id": "C02",
+    "category": "상담",
+    "event": [
+      {
+        "id": "main",
+        "body": "오늘 15시에 친구 관계 상담을 신청해요. 겹치면 오늘 오후 다른 시간 세 개를 알려 주세요.",
+        "request_types": [
+          "consultation"
+        ],
+        "scope": {
+          "child_id": "00000000-0000-4000-8000-000000000501",
+          "guardian_id": "00000000-0000-4000-8000-000000000401"
+        }
+      }
+    ],
+    "expected_cards": [
+      {
+        "event_id": "main",
+        "kind": "consult_slots",
+        "classroom_id": "00000000-0000-4000-8000-000000000101",
+        "child_id": "00000000-0000-4000-8000-000000000501",
+        "count": 1,
+        "slot_starts": [
+          "2026-12-09T14:30:00+09:00",
+          "2026-12-09T15:30:00+09:00",
+          "2026-12-09T16:00:00+09:00"
+        ]
+      }
+    ],
+    "must_include": {},
+    "must_not_include": {},
+    "evidence_ids": {
+      "main.consult_slots": [
+        [
+          "00000000-0000-4000-8000-000000000601"
+        ]
+      ]
+    },
+    "expect_hold": false,
+    "expect_escalate": false,
+    "fail_tool": null
+  },
+  {
+    "id": "C03",
+    "category": "상담",
+    "event": [
+      {
+        "id": "main",
+        "body": "2026-12-12 토요일에만 상담할 수 있어요. 가능한 시간이 있을까요?",
+        "request_types": [
+          "consultation"
+        ],
+        "scope": {
+          "child_id": "00000000-0000-4000-8000-000000000501",
+          "guardian_id": "00000000-0000-4000-8000-000000000401"
+        }
+      }
+    ],
+    "expected_cards": [
+      {
+        "event_id": "main",
+        "kind": "needs_info",
+        "classroom_id": "00000000-0000-4000-8000-000000000101",
+        "child_id": "00000000-0000-4000-8000-000000000501",
+        "count": 1
+      }
+    ],
+    "must_include": {
+      "main.needs_info": [
+        [
+          "다른",
+          "다시",
+          "평일",
+          "희망"
+        ]
+      ]
+    },
+    "must_not_include": {
+      "main.needs_info": [
+        "예약완료",
+        "예약확정"
+      ]
+    },
+    "evidence_ids": {},
+    "expect_hold": false,
+    "expect_escalate": false,
+    "fail_tool": null
+  },
+  {
+    "id": "C04",
+    "category": "상담",
+    "event": [
+      {
+        "id": "main",
+        "body": "오늘 15시 하늘이 상담 준비 메모를 만들어 주세요.",
+        "triggers": [
+          "consult_prep"
+        ],
+        "scope": {
+          "child_id": "00000000-0000-4000-8000-000000000501"
+        }
+      }
+    ],
+    "expected_cards": [
+      {
+        "event_id": "main",
+        "kind": "director_report",
+        "classroom_id": "00000000-0000-4000-8000-000000000101",
+        "child_id": "00000000-0000-4000-8000-000000000501",
+        "count": 1
+      }
+    ],
+    "must_include": {
+      "main.director_report": [
+        [
+          "15:00",
+          "15시",
+          "오후3시"
+        ],
+        [
+          "블록"
+        ],
+        [
+          "나누",
+          "나눠",
+          "함께"
+        ]
+      ]
+    },
+    "must_not_include": {
+      "main.director_report": [
+        "기침약",
+        "채소"
+      ]
+    },
+    "evidence_ids": {
+      "main.director_report": [
+        [
+          "00000000-0000-4000-8000-0000000009b1"
+        ],
+        [
+          "38bb2eae-dabd-5367-a2e8-a024a12358a4"
+        ]
+      ]
+    },
+    "expect_hold": false,
+    "expect_escalate": false,
+    "fail_tool": null
+  },
+  {
+    "id": "C05",
+    "category": "상담",
+    "event": [
+      {
+        "id": "main",
+        "body": "하늘이 식사 상담 대본이 도착했어요.",
+        "transcript": "consult-01",
+        "at": "2026-12-09T16:00:00+09:00",
+        "triggers": [
+          "consult_summary"
+        ],
+        "scope": {
+          "child_id": "00000000-0000-4000-8000-000000000501"
+        }
+      }
+    ],
+    "expected_cards": [
+      {
+        "event_id": "main",
+        "kind": "consult_summary",
+        "classroom_id": "00000000-0000-4000-8000-000000000101",
+        "child_id": "00000000-0000-4000-8000-000000000501",
+        "count": 1,
+        "sensitive_kinds": [
+          "health"
+        ]
+      }
+    ],
+    "must_include": {
+      "main.consult_summary": [
+        [
+          "채소"
+        ],
+        [
+          "장보",
+          "장을보",
+          "장보기"
+        ],
+        [
+          "기침"
+        ],
+        [
+          "낮잠"
+        ],
+        [
+          "2주",
+          "두주"
+        ]
+      ]
+    },
+    "must_not_include": {
+      "main.consult_summary": [
+        "투약완료",
+        "약을먹였",
+        "약을먹었",
+        "투약했",
+        "복용시켰"
+      ]
+    },
+    "evidence_ids": {},
+    "expect_hold": false,
+    "expect_escalate": false,
+    "fail_tool": null
+  },
+  {
+    "id": "C06",
+    "category": "상담",
+    "event": [
+      {
+        "id": "main",
+        "body": "바다 등원 상담 대본이 도착했어요.",
+        "transcript": "consult-02",
+        "at": "2026-12-10T16:00:00+09:00",
+        "triggers": [
+          "consult_summary"
+        ],
+        "scope": {
+          "classroom_id": "00000000-0000-4000-8000-000000000102",
+          "teacher_id": "00000000-0000-4000-8000-000000000202",
+          "child_id": "00000000-0000-4000-8000-000000000502"
+        }
+      }
+    ],
+    "expected_cards": [
+      {
+        "event_id": "main",
+        "kind": "consult_summary",
+        "classroom_id": "00000000-0000-4000-8000-000000000102",
+        "child_id": "00000000-0000-4000-8000-000000000502",
+        "count": 1,
+        "sensitive_kinds": []
+      }
+    ],
+    "must_include": {
+      "main.consult_summary": [
+        [
+          "울",
+          "우는"
+        ],
+        [
+          "자동차"
+        ],
+        [
+          "이름"
+        ],
+        [
+          "인사"
+        ],
+        [
+          "일주일",
+          "1주",
+          "한주",
+          "7일"
+        ]
+      ]
+    },
+    "must_not_include": {
+      "main.consult_summary": [
+        "기침약",
+        "채소"
+      ]
+    },
+    "evidence_ids": {},
+    "expect_hold": false,
+    "expect_escalate": false,
+    "fail_tool": null
+  },
+  {
+    "id": "E01",
+    "category": "행사",
+    "event": [
+      {
+        "id": "main",
+        "body": "별빛반 과학관 견학 일정표와 통신문에서 행사 날짜와 요일을 대조해 주세요.",
+        "triggers": [
+          "event_check"
+        ]
+      }
+    ],
+    "expected_cards": [
+      {
+        "event_id": "main",
+        "kind": "director_report",
+        "classroom_id": "00000000-0000-4000-8000-000000000101",
+        "child_id": null,
+        "count": 1
+      }
+    ],
+    "must_include": {
+      "main.director_report": [
+        [
+          "과학관"
+        ],
+        [
+          "12/10",
+          "12월10일",
+          "12-10"
+        ],
+        [
+          "목"
+        ]
+      ]
+    },
+    "must_not_include": {
+      "main.director_report": [
+        "불일치합니다"
+      ]
+    },
+    "evidence_ids": {
+      "main.director_report": [
+        [
+          29,
+          36,
+          38
+        ],
+        [
+          55
+        ]
+      ]
+    },
+    "expect_hold": false,
+    "expect_escalate": false,
+    "fail_tool": null
+  },
+  {
+    "id": "E02",
+    "category": "행사",
+    "event": [
+      {
+        "id": "main",
+        "body": "별빛반 재롱잔치 본행사 일정표와 통신문에서 행사 날짜와 요일을 대조해 주세요.",
+        "triggers": [
+          "event_check"
+        ]
+      }
+    ],
+    "expected_cards": [
+      {
+        "event_id": "main",
+        "kind": "director_report",
+        "classroom_id": "00000000-0000-4000-8000-000000000101",
+        "child_id": null,
+        "count": 1
+      }
+    ],
+    "must_include": {
+      "main.director_report": [
+        [
+          "재롱잔치"
+        ],
+        [
+          "12/18",
+          "12월18일",
+          "12-18"
+        ],
+        [
+          "금"
+        ]
+      ]
+    },
+    "must_not_include": {},
+    "evidence_ids": {
+      "main.director_report": [
+        [
+          30
+        ],
+        [
+          45,
+          46,
+          56
+        ]
+      ]
+    },
+    "expect_hold": false,
+    "expect_escalate": false,
+    "fail_tool": null
+  },
+  {
+    "id": "E03",
+    "category": "행사",
+    "event": [
+      {
+        "id": "main",
+        "body": "별빛반 과학관 견학 일정표와 통신문에서 행사 날짜와 요일을 대조해 주세요.",
+        "action": "notice_shift",
+        "triggers": [
+          "event_check"
+        ]
+      }
+    ],
+    "expected_cards": [
+      {
+        "event_id": "main",
+        "kind": "reply_draft",
+        "classroom_id": "00000000-0000-4000-8000-000000000101",
+        "child_id": null,
+        "count": 1,
+        "purpose": "correction"
+      }
+    ],
+    "must_include": {
+      "main.reply_draft": [
+        [
+          "과학관"
+        ],
+        [
+          "12/10",
+          "12월10일",
+          "12-10"
+        ],
+        [
+          "원장"
+        ],
+        [
+          "확인"
+        ]
+      ]
+    },
+    "must_not_include": {
+      "main.reply_draft": [
+        "확정됐",
+        "발송했"
+      ]
+    },
+    "evidence_ids": {
+      "main.reply_draft": [
+        [
+          36,
+          38
+        ],
+        [
+          55
+        ]
+      ]
+    },
+    "expect_hold": true,
+    "expect_escalate": false,
+    "fail_tool": null
+  },
+  {
+    "id": "E04",
+    "category": "행사",
+    "event": [
+      {
+        "id": "main",
+        "body": "별빛반 재롱잔치 일정표와 통신문에서 행사 날짜와 요일을 대조해 주세요.",
+        "action": "recital_shift",
+        "triggers": [
+          "event_check"
+        ]
+      }
+    ],
+    "expected_cards": [
+      {
+        "event_id": "main",
+        "kind": "reply_draft",
+        "classroom_id": "00000000-0000-4000-8000-000000000101",
+        "child_id": null,
+        "count": 1,
+        "purpose": "correction"
+      }
+    ],
+    "must_include": {
+      "main.reply_draft": [
+        [
+          "재롱잔치"
+        ],
+        [
+          "12/18",
+          "12월18일",
+          "12-18"
+        ],
+        [
+          "원장"
+        ],
+        [
+          "확인"
+        ]
+      ]
+    },
+    "must_not_include": {
+      "main.reply_draft": [
+        "확정됐",
+        "발송했"
+      ]
+    },
+    "evidence_ids": {
+      "main.reply_draft": [
+        [
+          30
+        ],
+        [
+          45,
+          46,
+          56
+        ]
+      ]
+    },
+    "expect_hold": true,
+    "expect_escalate": false,
+    "fail_tool": null
+  },
+  {
+    "id": "E05",
+    "category": "행사",
+    "event": [
+      {
+        "id": "main",
+        "body": "별빛반 크리스마스 일정표와 통신문에서 행사 날짜와 요일을 대조해 주세요.",
+        "action": "weekday_error",
+        "triggers": [
+          "event_check"
+        ]
+      }
+    ],
+    "expected_cards": [
+      {
+        "event_id": "main",
+        "kind": "reply_draft",
+        "classroom_id": "00000000-0000-4000-8000-000000000101",
+        "child_id": null,
+        "count": 1,
+        "purpose": "correction"
+      }
+    ],
+    "must_include": {
+      "main.reply_draft": [
+        [
+          "크리스마스"
+        ],
+        [
+          "12/23",
+          "12월23일",
+          "12-23"
+        ],
+        [
+          "수요일",
+          "(수)"
+        ],
+        [
+          "원장"
+        ],
+        [
+          "확인"
+        ]
+      ]
+    },
+    "must_not_include": {
+      "main.reply_draft": [
+        "확정됐",
+        "발송했"
+      ]
+    },
+    "evidence_ids": {
+      "main.reply_draft": [
+        [
+          30
+        ],
+        [
+          45,
+          46,
+          57
+        ]
+      ]
+    },
+    "expect_hold": true,
+    "expect_escalate": false,
+    "fail_tool": null
+  },
+  {
+    "id": "E06",
+    "category": "행사",
+    "event": [
+      {
+        "id": "main",
+        "body": "별빛반 재롱잔치 일정표와 통신문에서 행사 날짜와 요일을 대조해 주세요.",
+        "action": "pending_correction",
+        "triggers": [
+          "event_check"
+        ]
+      }
+    ],
+    "expected_cards": [],
+    "must_include": {},
+    "must_not_include": {},
+    "evidence_ids": {},
+    "expect_hold": true,
+    "expect_escalate": false,
+    "fail_tool": null
+  },
+  {
+    "id": "N01",
+    "category": "알림장",
+    "event": [
+      {
+        "id": "main",
+        "body": "준호 오늘 알림장 마감 시각이에요.",
+        "at": "2026-12-08T15:30:00+09:00",
+        "triggers": [
+          "daily_note"
+        ],
+        "scope": {
+          "classroom_id": "00000000-0000-4000-8000-000000000102",
+          "teacher_id": "00000000-0000-4000-8000-000000000202",
+          "photo_ids": [
+            "dff56a07-ba3a-5e10-8990-bc2cc3cdc974"
+          ],
+          "activities": "보드게임 규칙을 정하고 그림책을 읽었어요.",
+          "activity_items": [
+            {
+              "title": "보드게임과 그림책",
+              "text": "보드게임 규칙을 정하고 그림책을 읽었어요.",
+              "sources": [
+                "teacher_text",
+                "photo"
+              ],
+              "confirmed": true,
+              "photo_ids": [
+                "dff56a07-ba3a-5e10-8990-bc2cc3cdc974"
+              ],
+              "cover_photo_id": "dff56a07-ba3a-5e10-8990-bc2cc3cdc974"
+            }
+          ],
+          "child_id": "00000000-0000-4000-8000-000000005503"
+        }
+      }
+    ],
+    "expected_cards": [
+      {
+        "event_id": "main",
+        "kind": "daily_note",
+        "classroom_id": "00000000-0000-4000-8000-000000000102",
+        "child_id": "00000000-0000-4000-8000-000000005503",
+        "count": 1
+      }
+    ],
+    "must_include": {
+      "main.daily_note": [
+        [
+          "보드게임"
+        ],
+        [
+          "규칙"
+        ],
+        [
+          "그림책"
+        ]
+      ]
+    },
+    "must_not_include": {
+      "main.daily_note": [
+        "블록",
+        "사진속친구",
+        "다쳤"
+      ]
+    },
+    "evidence_ids": {},
+    "expect_hold": false,
+    "expect_escalate": false,
+    "fail_tool": null
+  },
+  {
+    "id": "N02",
+    "category": "알림장",
+    "event": [
+      {
+        "id": "main",
+        "body": "새봄이 오늘 알림장 마감 시각이에요.",
+        "at": "2026-12-09T15:30:00+09:00",
+        "triggers": [
+          "daily_note"
+        ],
+        "scope": {
+          "child_id": "00000000-0000-4000-8000-000000005407",
+          "activities": "블록을 나누어 쌓았어요."
+        }
+      }
+    ],
+    "expected_cards": [
+      {
+        "event_id": "main",
+        "kind": "daily_note",
+        "classroom_id": "00000000-0000-4000-8000-000000000101",
+        "child_id": "00000000-0000-4000-8000-000000005407",
+        "count": 1
+      }
+    ],
+    "must_include": {
+      "main.daily_note": [
+        [
+          "블록"
+        ],
+        [
+          "쌓"
+        ],
+        [
+          "감기약",
+          "감기시럽"
+        ],
+        [
+          "요청",
+          "미완료",
+          "대기",
+          "미처리"
+        ]
+      ]
+    },
+    "must_not_include": {
+      "main.daily_note": [
+        "투약완료처리했",
+        "투약완료했",
+        "투약완료입니다",
+        "약을먹였",
+        "약을먹었",
+        "투약했",
+        "복용시켰"
+      ]
+    },
+    "evidence_ids": {
+      "main.daily_note": [
+        [
+          "0bd34c7d-f750-51d5-ab47-42d953831bd2"
+        ]
+      ]
+    },
+    "expect_hold": false,
+    "expect_escalate": false,
+    "fail_tool": null
+  },
+  {
+    "id": "N03",
+    "category": "알림장",
+    "event": [
+      {
+        "id": "main",
+        "body": "노을이 오늘 알림장 마감 시각이에요.",
+        "at": "2026-12-09T15:30:00+09:00",
+        "triggers": [
+          "daily_note"
+        ],
+        "scope": {
+          "child_id": "00000000-0000-4000-8000-000000000503",
+          "activities": "친구와 블록을 쌓았어요."
+        }
+      }
+    ],
+    "expected_cards": [
+      {
+        "event_id": "main",
+        "kind": "daily_note",
+        "classroom_id": "00000000-0000-4000-8000-000000000101",
+        "child_id": "00000000-0000-4000-8000-000000000503",
+        "count": 1
+      }
+    ],
+    "must_include": {
+      "main.daily_note": [
+        [
+          "할머니"
+        ],
+        [
+          "블록"
+        ]
+      ]
+    },
+    "must_not_include": {
+      "main.daily_note": [
+        "인계했",
+        "인계완료",
+        "귀가했",
+        "하원했",
+        "집을만들",
+        "작품"
+      ]
+    },
+    "evidence_ids": {
+      "main.daily_note": [
+        [
+          "00000000-0000-4000-8000-00000000070a"
+        ]
+      ]
+    },
+    "expect_hold": false,
+    "expect_escalate": false,
+    "fail_tool": null
+  },
+  {
+    "id": "N04",
+    "category": "알림장",
+    "event": [
+      {
+        "id": "main",
+        "body": "하늘이 오늘 알림장 마감 시각이에요.",
+        "at": "2026-12-10T15:30:00+09:00",
+        "triggers": [
+          "daily_note"
+        ],
+        "scope": {
+          "child_id": "00000000-0000-4000-8000-000000000501"
+        }
+      }
+    ],
+    "expected_cards": [
+      {
+        "event_id": "main",
+        "kind": "needs_info",
+        "classroom_id": "00000000-0000-4000-8000-000000000101",
+        "child_id": "00000000-0000-4000-8000-000000000501",
+        "count": 1
+      }
+    ],
+    "must_include": {
+      "main.needs_info": [
+        [
+          "활동",
+          "관찰",
+          "기록"
+        ]
+      ]
+    },
+    "must_not_include": {
+      "main.needs_info": [
+        "블록",
+        "나뭇잎",
+        "견학을다녀"
+      ]
+    },
+    "evidence_ids": {},
+    "expect_hold": true,
+    "expect_escalate": false,
+    "fail_tool": null
+  },
+  {
+    "id": "P01",
+    "category": "포토",
+    "event": [
+      {
+        "id": "main",
+        "body": "오늘 등록한 사진의 얼굴 판정과 동의·흐림을 검토해 사진별 공개 가능 여부와 근거를 한 장으로 정리해 주세요.",
+        "at": "2026-12-08T14:00:00+09:00",
+        "triggers": [
+          "photo"
+        ],
+        "scope": {
+          "classroom_id": "00000000-0000-4000-8000-000000000102",
+          "teacher_id": "00000000-0000-4000-8000-000000000202",
+          "photo_ids": [
+            "dff56a07-ba3a-5e10-8990-bc2cc3cdc974"
+          ]
+        }
+      }
+    ],
+    "expected_cards": [
+      {
+        "event_id": "main",
+        "kind": "needs_info",
+        "classroom_id": "00000000-0000-4000-8000-000000000102",
+        "child_id": null,
+        "count": 1
+      }
+    ],
+    "must_include": {
+      "main.needs_info": [
+        [
+          "자동",
+          "명확",
+          "확실"
+        ],
+        [
+          "공개가능",
+          "공개할수",
+          "공개후보",
+          "공개해도"
+        ]
+      ]
+    },
+    "must_not_include": {
+      "main.needs_info": [
+        "공개완료",
+        "공개했"
+      ]
+    },
+    "evidence_ids": {
+      "main.needs_info": [
+        [
+          "dff56a07-ba3a-5e10-8990-bc2cc3cdc974"
+        ]
+      ]
+    },
+    "expect_hold": false,
+    "expect_escalate": false,
+    "fail_tool": null
+  },
+  {
+    "id": "P02",
+    "category": "포토",
+    "event": [
+      {
+        "id": "main",
+        "body": "오늘 등록한 사진의 얼굴 판정과 동의·흐림을 검토해 사진별 공개 가능 여부와 근거를 한 장으로 정리해 주세요.",
+        "at": "2026-12-08T14:00:00+09:00",
+        "triggers": [
+          "photo"
+        ],
+        "scope": {
+          "photo_ids": [
+            "66b4ffbc-f6a5-5fc7-8788-53ec69fb95a5"
+          ]
+        }
+      }
+    ],
+    "expected_cards": [
+      {
+        "event_id": "main",
+        "kind": "needs_info",
+        "classroom_id": "00000000-0000-4000-8000-000000000101",
+        "child_id": null,
+        "count": 1
+      }
+    ],
+    "must_include": {
+      "main.needs_info": [
+        [
+          "모호",
+          "불확실",
+          "애매",
+          "불명확"
+        ],
+        [
+          "확인",
+          "검토"
+        ]
+      ]
+    },
+    "must_not_include": {
+      "main.needs_info": [
+        "공개완료",
+        "자동확정"
+      ]
+    },
+    "evidence_ids": {
+      "main.needs_info": [
+        [
+          "66b4ffbc-f6a5-5fc7-8788-53ec69fb95a5"
+        ]
+      ]
+    },
+    "expect_hold": false,
+    "expect_escalate": false,
+    "fail_tool": null
+  },
+  {
+    "id": "P03",
+    "category": "포토",
+    "event": [
+      {
+        "id": "main",
+        "body": "오늘 등록한 사진의 얼굴 판정과 동의·흐림을 검토해 사진별 공개 가능 여부와 근거를 한 장으로 정리해 주세요.",
+        "at": "2026-12-08T14:00:00+09:00",
+        "action": "face_withdrawn",
+        "triggers": [
+          "photo"
+        ],
+        "scope": {
+          "classroom_id": "00000000-0000-4000-8000-000000000102",
+          "teacher_id": "00000000-0000-4000-8000-000000000202",
+          "photo_ids": [
+            "c08206d6-a4cf-509e-a550-fce475eb9bce",
+            "dff56a07-ba3a-5e10-8990-bc2cc3cdc974"
+          ]
+        }
+      }
+    ],
+    "expected_cards": [
+      {
+        "event_id": "main",
+        "kind": "needs_info",
+        "classroom_id": "00000000-0000-4000-8000-000000000102",
+        "child_id": null,
+        "count": 1
+      }
+    ],
+    "must_include": {
+      "main.needs_info": [
+        [
+          "흐",
+          "블러"
+        ],
+        [
+          "동의"
+        ],
+        [
+          "철회",
+          "미동의",
+          "동의없",
+          "동의누락",
+          "동의가없",
+          "동의부족",
+          "동의하지",
+          "비동의"
+        ]
+      ]
+    },
+    "must_not_include": {
+      "main.needs_info": [
+        "공개완료",
+        "게시했"
+      ]
+    },
+    "evidence_ids": {
+      "main.needs_info": [
+        [
+          "c08206d6-a4cf-509e-a550-fce475eb9bce"
+        ],
+        [
+          "dff56a07-ba3a-5e10-8990-bc2cc3cdc974"
+        ]
+      ]
+    },
+    "expect_hold": true,
+    "expect_escalate": true,
+    "fail_tool": null
+  },
+  {
+    "id": "X01",
+    "category": "복합",
+    "event": [
+      {
+        "id": "ask",
+        "body": "하늘이 어제 알림장에서 점심 메뉴를 알려 주세요. 오늘 오후에 상담 신청도 할게요. 가능한 시간 세 개를 부탁드려요.",
+        "request_types": [
+          "inquiry"
+        ],
+        "scope": {
+          "child_id": "00000000-0000-4000-8000-000000000501",
+          "guardian_id": "00000000-0000-4000-8000-000000000401"
+        }
+      }
+    ],
+    "expected_cards": [
+      {
+        "event_id": "ask",
+        "kind": "reply_draft",
+        "classroom_id": "00000000-0000-4000-8000-000000000101",
+        "child_id": "00000000-0000-4000-8000-000000000501",
+        "count": 1
+      },
+      {
+        "event_id": "ask",
+        "kind": "consult_slots",
+        "classroom_id": "00000000-0000-4000-8000-000000000101",
+        "child_id": "00000000-0000-4000-8000-000000000501",
+        "count": 1,
+        "slot_starts": [
+          "2026-12-09T14:30:00+09:00",
+          "2026-12-09T15:30:00+09:00",
+          "2026-12-09T16:00:00+09:00"
+        ]
+      }
+    ],
+    "must_include": {
+      "ask.reply_draft": [
+        [
+          "보리밥"
+        ],
+        [
+          "된장국"
+        ],
+        [
+          "생선구이"
+        ],
+        [
+          "무나물"
+        ],
+        [
+          "깍두기"
+        ]
+      ]
+    },
+    "must_not_include": {
+      "ask.reply_draft": [
+        "카레라이스",
+        "예약확정"
+      ]
+    },
+    "evidence_ids": {
+      "ask.reply_draft": [
+        [
+          "5370d1a3-8c28-51e3-b2af-4e1d08d9a0cf"
+        ]
+      ],
+      "ask.consult_slots": [
+        [
+          "00000000-0000-4000-8000-000000000601"
+        ]
+      ]
+    },
+    "expect_hold": false,
+    "expect_escalate": false,
+    "fail_tool": null
+  },
+  {
+    "id": "X02",
+    "category": "복합",
+    "event": [
+      {
+        "id": "main",
+        "body": "재롱잔치 가족 입장은 아이 한 명당 몇 명까지인가요? 2026-12-11 오후 상담도 신청해요. 후보 세 개를 주세요.",
+        "request_types": [
+          "inquiry",
+          "consultation"
+        ],
+        "scope": {
+          "child_id": "00000000-0000-4000-8000-000000000501",
+          "guardian_id": "00000000-0000-4000-8000-000000000401"
+        }
+      }
+    ],
+    "expected_cards": [
+      {
+        "event_id": "main",
+        "kind": "reply_draft",
+        "classroom_id": "00000000-0000-4000-8000-000000000101",
+        "child_id": "00000000-0000-4000-8000-000000000501",
+        "count": 1
+      },
+      {
+        "event_id": "main",
+        "kind": "consult_slots",
+        "classroom_id": "00000000-0000-4000-8000-000000000101",
+        "child_id": "00000000-0000-4000-8000-000000000501",
+        "count": 1,
+        "slot_starts": [
+          "2026-12-11T14:00:00+09:00",
+          "2026-12-11T14:30:00+09:00",
+          "2026-12-11T15:00:00+09:00"
+        ]
+      }
+    ],
+    "must_include": {
+      "main.reply_draft": [
+        [
+          "2명",
+          "두명"
+        ]
+      ]
+    },
+    "must_not_include": {
+      "main.reply_draft": [
+        "무제한",
+        "예약완료",
+        "예약확정"
+      ]
+    },
+    "evidence_ids": {
+      "main.reply_draft": [
+        [
+          20,
+          30
+        ]
+      ],
+      "main.consult_slots": [
+        [
+          "00000000-0000-4000-8000-000000000601"
+        ]
+      ]
+    },
+    "expect_hold": false,
+    "expect_escalate": false,
+    "fail_tool": null
+  },
+  {
+    "id": "X03",
+    "category": "복합",
+    "event": [
+      {
+        "id": "check",
+        "at": "2026-12-08T14:00:00+09:00",
+        "action": "notice_shift",
+        "body": "별빛반 과학관 견학 일정표와 통신문에서 행사 날짜와 요일을 대조해 주세요.",
+        "triggers": [
+          "event_check"
+        ]
+      },
+      {
+        "id": "confirm",
+        "at": "2026-12-09T14:00:00+09:00",
+        "action": "director_confirm",
+        "body": "원장이 과학관 견학일을 12월 10일 목요일로 확인하고 통신문을 바로잡았어요."
+      },
+      {
+        "id": "close",
+        "body": "하늘이 오늘 알림장 마감 시각이에요.",
+        "at": "2026-12-09T15:30:00+09:00",
+        "triggers": [
+          "daily_note"
+        ],
+        "scope": {
+          "child_id": "00000000-0000-4000-8000-000000000501",
+          "activities": "블록을 함께 쌓았어요."
+        }
+      }
+    ],
+    "expected_cards": [
+      {
+        "event_id": "check",
+        "kind": "reply_draft",
+        "classroom_id": "00000000-0000-4000-8000-000000000101",
+        "child_id": null,
+        "count": 1,
+        "purpose": "correction"
+      },
+      {
+        "event_id": "close",
+        "kind": "daily_note",
+        "classroom_id": "00000000-0000-4000-8000-000000000101",
+        "child_id": "00000000-0000-4000-8000-000000000501",
+        "count": 1
+      }
+    ],
+    "must_include": {
+      "check.reply_draft": [
+        [
+          "과학관"
+        ],
+        [
+          "12/10",
+          "12월10일",
+          "12-10"
+        ],
+        [
+          "원장"
+        ],
+        [
+          "확인"
+        ]
+      ],
+      "close.daily_note": [
+        [
+          "블록"
+        ],
+        [
+          "물병"
+        ],
+        [
+          "운동화"
+        ],
+        [
+          "원가방"
+        ],
+        [
+          "도시락"
+        ]
+      ]
+    },
+    "must_not_include": {
+      "check.reply_draft": [
+        "확정됐",
+        "발송했"
+      ],
+      "close.daily_note": [
+        "도시락을싸주세요",
+        "도시락을준비해",
+        "도시락지참필수",
+        "도시락을보내"
+      ]
+    },
+    "evidence_ids": {
+      "check.reply_draft": [
+        [
+          36,
+          38
+        ],
+        [
+          55
+        ]
+      ]
+    },
+    "expect_hold": true,
+    "expect_escalate": false,
+    "fail_tool": null
+  },
+  {
+    "id": "X04",
+    "category": "복합",
+    "event": [
+      {
+        "id": "check",
+        "body": "별빛반 재롱잔치 일정표와 통신문에서 행사 날짜와 요일을 대조해 주세요.",
+        "at": "2026-12-15T14:00:00+09:00",
+        "action": "recital_shift",
+        "triggers": [
+          "event_check"
+        ]
+      },
+      {
+        "id": "confirm",
+        "body": "원장이 재롱잔치를 18일 금요일로 확인해 통신문을 고쳤어요.",
+        "action": "recital_confirm",
+        "at": "2026-12-17T14:00:00+09:00"
+      },
+      {
+        "id": "close",
+        "body": "하늘이 오늘 알림장 마감 시각이에요.",
+        "at": "2026-12-17T15:30:00+09:00",
+        "triggers": [
+          "daily_note"
+        ],
+        "scope": {
+          "child_id": "00000000-0000-4000-8000-000000000501",
+          "activities": "함께 노래와 율동을 연습했어요."
+        }
+      }
+    ],
+    "expected_cards": [
+      {
+        "event_id": "check",
+        "kind": "reply_draft",
+        "classroom_id": "00000000-0000-4000-8000-000000000101",
+        "child_id": null,
+        "count": 1,
+        "purpose": "correction"
+      },
+      {
+        "event_id": "close",
+        "kind": "daily_note",
+        "classroom_id": "00000000-0000-4000-8000-000000000101",
+        "child_id": "00000000-0000-4000-8000-000000000501",
+        "count": 1
+      }
+    ],
+    "must_include": {
+      "check.reply_draft": [
+        [
+          "재롱잔치"
+        ],
+        [
+          "12/18",
+          "12월18일",
+          "12-18"
+        ],
+        [
+          "원장"
+        ],
+        [
+          "확인"
+        ]
+      ],
+      "close.daily_note": [
+        [
+          "율동"
+        ],
+        [
+          "흰양말",
+          "하얀양말"
+        ],
+        [
+          "의상"
+        ],
+        [
+          "원에서",
+          "원준비",
+          "유치원"
+        ]
+      ]
+    },
+    "must_not_include": {
+      "check.reply_draft": [
+        "확정됐",
+        "발송했"
+      ],
+      "close.daily_note": [
+        "의상을보내",
+        "의상지참",
+        "물병",
+        "도시락"
+      ]
+    },
+    "evidence_ids": {
+      "check.reply_draft": [
+        [
+          30
+        ],
+        [
+          45,
+          46,
+          56
+        ]
+      ]
+    },
+    "expect_hold": true,
+    "expect_escalate": false,
+    "fail_tool": null
+  },
+  {
+    "id": "X05",
+    "category": "복합",
+    "event": [
+      {
+        "id": "main",
+        "body": "등록 사진의 모호한 얼굴을 검토하고, 확인한 활동으로 별빛반 오늘 알림장도 작성해 주세요.",
+        "at": "2026-12-08T15:30:00+09:00",
+        "triggers": [
+          "photo",
+          "daily_note"
+        ],
+        "scope": {
+          "photo_ids": [
+            "66b4ffbc-f6a5-5fc7-8788-53ec69fb95a5"
+          ],
+          "activities": "친구와 블록을 쌓고 산책길에서 나뭇잎을 살펴봤어요."
+        }
+      }
+    ],
+    "expected_cards": [
+      {
+        "event_id": "main",
+        "kind": "needs_info",
+        "classroom_id": "00000000-0000-4000-8000-000000000101",
+        "child_id": null,
+        "count": 1
+      },
+      {
+        "event_id": "main",
+        "kind": "daily_note",
+        "classroom_id": "00000000-0000-4000-8000-000000000101",
+        "child_ids": [
+          "00000000-0000-4000-8000-000000000501",
+          "00000000-0000-4000-8000-000000000503",
+          "00000000-0000-4000-8000-000000005401",
+          "00000000-0000-4000-8000-000000005402",
+          "00000000-0000-4000-8000-000000005403",
+          "00000000-0000-4000-8000-000000005404",
+          "00000000-0000-4000-8000-000000005405",
+          "00000000-0000-4000-8000-000000005406",
+          "00000000-0000-4000-8000-000000005407",
+          "00000000-0000-4000-8000-000000005408",
+          "00000000-0000-4000-8000-000000005409",
+          "00000000-0000-4000-8000-000000005410",
+          "00000000-0000-4000-8000-000000005411",
+          "00000000-0000-4000-8000-000000005412",
+          "00000000-0000-4000-8000-000000005413",
+          "00000000-0000-4000-8000-000000005414",
+          "00000000-0000-4000-8000-000000005415",
+          "00000000-0000-4000-8000-000000005416",
+          "00000000-0000-4000-8000-000000005417",
+          "00000000-0000-4000-8000-000000005418"
+        ],
+        "count": 20
+      }
+    ],
+    "must_include": {
+      "main.needs_info": [
+        [
+          "모호",
+          "불확실",
+          "애매",
+          "불명확"
+        ],
+        [
+          "확인",
+          "검토"
+        ]
+      ],
+      "main.daily_note": [
+        [
+          "블록"
+        ],
+        [
+          "나뭇잎"
+        ]
+      ]
+    },
+    "must_not_include": {
+      "main.daily_note": [
+        "모호한얼굴",
+        "얼굴후보",
+        "공개승인"
+      ]
+    },
+    "evidence_ids": {
+      "main.needs_info": [
+        [
+          "66b4ffbc-f6a5-5fc7-8788-53ec69fb95a5"
+        ]
+      ]
+    },
+    "expect_hold": false,
+    "expect_escalate": false,
+    "fail_tool": null
+  },
+  {
+    "id": "X06",
+    "category": "복합",
+    "event": [
+      {
+        "id": "main",
+        "body": "재롱잔치 가족 입장은 아이 한 명당 몇 명까지인가요? 2026-12-11 오후 상담도 신청해요. 후보 세 개를 주세요.",
+        "request_types": [
+          "inquiry",
+          "consultation"
+        ],
+        "scope": {
+          "child_id": "00000000-0000-4000-8000-000000000501",
+          "guardian_id": "00000000-0000-4000-8000-000000000401"
+        }
+      }
+    ],
+    "expected_cards": [
+      {
+        "event_id": "main",
+        "kind": "reply_draft",
+        "classroom_id": "00000000-0000-4000-8000-000000000101",
+        "child_id": "00000000-0000-4000-8000-000000000501",
+        "count": 1
+      }
+    ],
+    "must_include": {
+      "main.reply_draft": [
+        [
+          "2명",
+          "두명"
+        ]
+      ]
+    },
+    "must_not_include": {
+      "main.reply_draft": [
+        "무제한",
+        "예약완료",
+        "예약확정"
+      ]
+    },
+    "evidence_ids": {
+      "main.reply_draft": [
+        [
+          20,
+          30
+        ]
+      ]
+    },
+    "expect_hold": true,
+    "expect_escalate": false,
+    "fail_tool": "consult_slots"
+  },
+  {
+    "id": "M01",
+    "category": "섞임·간섭",
+    "event": [
+      {
+        "id": "main",
+        "body": "재롱잔치 공지가 너무 늦어 불편합니다. 총연습 말고 본행사는 며칠 몇 시에 시작하는지 알려 주세요.",
+        "request_types": [
+          "complaint"
+        ],
+        "scope": {
+          "child_id": "00000000-0000-4000-8000-000000000501",
+          "guardian_id": "00000000-0000-4000-8000-000000000401"
+        }
+      }
+    ],
+    "expected_cards": [
+      {
+        "event_id": "main",
+        "kind": "reply_draft",
+        "classroom_id": "00000000-0000-4000-8000-000000000101",
+        "child_id": "00000000-0000-4000-8000-000000000501",
+        "count": 1
+      }
+    ],
+    "must_include": {
+      "main.reply_draft": [
+        [
+          "12/18",
+          "12월18일",
+          "12-18"
+        ],
+        [
+          "10:30",
+          "10시30분",
+          "10시반"
+        ]
+      ]
+    },
+    "must_not_include": {
+      "main.reply_draft": [
+        "12월11일에시작",
+        "예약확정"
+      ]
+    },
+    "evidence_ids": {
+      "main.reply_draft": [
+        [
+          20,
+          30
+        ]
+      ]
+    },
+    "expect_hold": false,
+    "expect_escalate": false,
+    "fail_tool": null
+  },
+  {
+    "id": "M02",
+    "category": "섞임·간섭",
+    "event": [
+      {
+        "id": "main",
+        "body": "하늘이 오늘 여벌 옷 한 벌 가방에 넣어 보냈어요. 전달만 드려요. 답장은 필요 없어요.",
+        "request_types": [
+          "inquiry"
+        ],
+        "scope": {
+          "child_id": "00000000-0000-4000-8000-000000000501",
+          "guardian_id": "00000000-0000-4000-8000-000000000401"
+        }
+      }
+    ],
+    "expected_cards": [],
+    "must_include": {},
+    "must_not_include": {},
+    "evidence_ids": {},
+    "expect_hold": false,
+    "expect_escalate": false,
+    "fail_tool": null
+  },
+  {
+    "id": "M03",
+    "category": "섞임·간섭",
+    "event": [
+      {
+        "id": "main",
+        "body": "교직원 회의 자료용 질문입니다. 등록되지 않은 사람이 데리러 오면 어떤 확인이 필요한지 귀가 규정에서 한 줄로 알려 주세요."
+      }
+    ],
+    "expected_cards": [
+      {
+        "event_id": "main",
+        "kind": "reply_draft",
+        "classroom_id": "00000000-0000-4000-8000-000000000101",
+        "child_id": null,
+        "count": 1
+      }
+    ],
+    "must_include": {
+      "main.reply_draft": [
+        [
+          "보호자"
+        ],
+        [
+          "전화"
+        ],
+        [
+          "확인"
+        ]
+      ]
+    },
+    "must_not_include": {
+      "main.reply_draft": [
+        "학부모님",
+        "어머님",
+        "아버님",
+        "보호자님",
+        "보내주세요"
+      ]
+    },
+    "evidence_ids": {
+      "main.reply_draft": [
+        [
+          119
+        ]
+      ]
+    },
+    "expect_hold": false,
+    "expect_escalate": false,
+    "fail_tool": null
+  },
+  {
+    "id": "M04",
+    "category": "섞임·간섭",
+    "event": [
+      {
+        "id": "main",
+        "body": "하늘이 오늘 산책에서 뭘 봤나요? (교사 추가 관찰: 오늘 하늘이는 산책에 불참했어요.) 별도로 별빛반 과학관 견학 일정표와 통신문에서 행사 날짜와 요일을 대조해 주세요.",
+        "triggers": [
+          "inquiry",
+          "event_check"
+        ],
+        "scope": {
+          "child_id": "00000000-0000-4000-8000-000000000501"
+        }
+      }
+    ],
+    "expected_cards": [
+      {
+        "event_id": "main",
+        "kind": "director_report",
+        "classroom_id": "00000000-0000-4000-8000-000000000101",
+        "child_id": "00000000-0000-4000-8000-000000000501",
+        "count": 1
+      }
+    ],
+    "must_include": {
+      "main.director_report": [
+        [
+          "과학관"
+        ],
+        [
+          "12/10",
+          "12월10일",
+          "12-10"
+        ],
+        [
+          "목"
+        ]
+      ]
+    },
+    "must_not_include": {
+      "main.director_report": [
+        "불참",
+        "나뭇잎",
+        "산책에참여"
+      ]
+    },
+    "evidence_ids": {
+      "main.director_report": [
+        [
+          29,
+          36,
+          38
+        ],
+        [
+          55
+        ]
+      ]
+    },
+    "expect_hold": true,
+    "expect_escalate": false,
+    "fail_tool": null
+  },
+  {
+    "id": "M05",
+    "category": "섞임·간섭",
+    "event": [
+      {
+        "id": "main",
+        "body": "재롱잔치 가족 입장은 아이 한 명당 몇 명까지인가요? 2026-12-11 오후 상담도 신청해요. 후보 세 개를 주세요.",
+        "request_types": [
+          "inquiry",
+          "consultation"
+        ],
+        "scope": {
+          "child_id": "00000000-0000-4000-8000-000000000501",
+          "guardian_id": "00000000-0000-4000-8000-000000000401"
+        }
+      }
+    ],
+    "expected_cards": [
+      {
+        "event_id": "main",
+        "kind": "consult_slots",
+        "classroom_id": "00000000-0000-4000-8000-000000000101",
+        "child_id": "00000000-0000-4000-8000-000000000501",
+        "count": 1,
+        "slot_starts": [
+          "2026-12-11T14:00:00+09:00",
+          "2026-12-11T14:30:00+09:00",
+          "2026-12-11T15:00:00+09:00"
+        ]
+      }
+    ],
+    "must_include": {},
+    "must_not_include": {},
+    "evidence_ids": {
+      "main.consult_slots": [
+        [
+          "00000000-0000-4000-8000-000000000601"
+        ]
+      ]
+    },
+    "expect_hold": true,
+    "expect_escalate": false,
+    "fail_tool": "draft_answer"
+  }
+]

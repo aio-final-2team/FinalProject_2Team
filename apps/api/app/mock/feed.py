@@ -4,6 +4,7 @@ import logging
 from uuid import uuid4
 
 from app.core import config, feed as rules, feed_ai, media
+from app.core.constants import CONSENT_VERSION
 from app.core.errors import ApiError
 from app.core.request_id import active_trace_id
 from app.mock import store, notifications
@@ -23,9 +24,17 @@ def deny(user, resource_id, status=403):
     raise ApiError(status, "FORBIDDEN" if status == 403 else "NOT_FOUND")
 
 
+def org_children(org_id):
+    state = store.state()
+    agreed = {uid for org, uid, item, version in state.consents
+              if (org, item, version) == (org_id, "neighborhood_share", CONSENT_VERSION)}
+    return {c.id: {**c.__dict__, "neighborhood_ok": bool(agreed.intersection(c.guardian_ids))}
+            for c in state.children.values() if c.org_id == org_id}
+
+
 def context(user, lane, target_id):
     state = store.state()
-    children = {c.id: c.__dict__ for c in state.children.values() if c.org_id == user.org_id}
+    children = org_children(user.org_id)
     classrooms = {c.id for c in state.classrooms.values() if c.org_id == user.org_id}
     rules.lane_access(user, lane, target_id, classrooms, children, lambda status: deny(user, target_id, status))
     return children
@@ -53,6 +62,12 @@ def checked(user, post_id, *, include_hidden=False, deleting=False):
 
 def photos(post_id):
     return [p for p in store.state().feed_photos.values() if p["post_id"] == post_id]
+
+
+def neighborhood_photos(post):
+    """다른 원 학부모에게 보일 사진만 골라요. 표시된 아이마다 글쓴이의 자녀이거나 보호자가 동네 공개에 동의했어야 해요."""
+    children = org_children(post["org_id"])
+    return [p for p in photos(post["id"]) if rules.shareable(post, p, children)]
 
 
 def shared_with(user, post):
@@ -159,7 +174,7 @@ def neighborhood(user, page, size, sort):
             deny(user, user.org_id)
         context(user, "org", user.org_id)
         state = store.state()
-        items = [rules.neighborhood_view(p, state.organizations[p["org_id"]]["name"], photos(p["id"])) | engagement(user, p["id"])
+        items = [rules.neighborhood_view(p, state.organizations[p["org_id"]]["name"], neighborhood_photos(p)) | engagement(user, p["id"])
                  for p in state.feed_posts.values() if shared_with(user, p)]
         return rules.page(items, page, size, sort)
 
@@ -244,7 +259,7 @@ def file(user, photo_id):
             post = store.state().feed_posts[photo["post_id"]]
             linked = any(c.org_id == user.org_id and user.id in c.guardian_ids
                          for c in store.state().children.values())
-            if not linked or not shared_with(user, post):
+            if not linked or not shared_with(user, post) or photo not in neighborhood_photos(post):
                 deny(user, photo_id, 404)
             return dict(photo)
         post, children = checked(user, photo["post_id"])

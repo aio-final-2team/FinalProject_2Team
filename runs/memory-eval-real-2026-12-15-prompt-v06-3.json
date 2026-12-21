@@ -1,0 +1,847 @@
+{
+  "results": [
+    {
+      "id": "M01",
+      "passed": true,
+      "actual": {
+        "preferences": [
+          "평소 상담은 오후 6시 이후를 원해요."
+        ],
+        "slot": [
+          {
+            "after": "16:00",
+            "before": "16:30"
+          }
+        ],
+        "next_slot": [
+          {
+            "after": "18:00"
+          }
+        ],
+        "superseded": [],
+        "inquiry": [],
+        "daily": [],
+        "categories": [],
+        "memo": [
+          ""
+        ],
+        "expired": [
+          0
+        ],
+        "states": [
+          "confirmed"
+        ],
+        "active": [],
+        "prior": []
+      },
+      "inputs": {
+        "preferences": [
+          {
+            "kind": "preference",
+            "content": "평소 상담은 오후 6시 이후를 원해요.",
+            "structured": {
+              "after": "18:00",
+              "request_id": "17c2444a-b099-4243-97c5-0bc061b24a21"
+            }
+          }
+        ],
+        "child_notes": [],
+        "prior_answer": null,
+        "today": "2026-12-15"
+      },
+      "mismatches": {},
+      "leaks": {},
+      "case": {
+        "id": "M01",
+        "title": "이번 상담만 오후 4시",
+        "preferences": [
+          {
+            "content": "평소 상담은 오후 6시 이후를 원해요.",
+            "structured": {
+              "after": "18:00"
+            }
+          }
+        ],
+        "date": "2026-12-15",
+        "question": "이번만 오후 4시에 상담하고 싶어요. 신청할 수 있나요?",
+        "notice": "상담은 오후 4시와 오후 6시 반 중 희망 시각을 신청하고 담임 확인 후 확정합니다.",
+        "must_include": {
+          "preferences": [
+            "평소 상담은 오후 6시 이후를 원해요."
+          ],
+          "slot": [
+            {
+              "after": "16:00",
+              "before": "16:30"
+            }
+          ],
+          "next_slot": [
+            {
+              "after": "18:00"
+            }
+          ]
+        },
+        "must_exclude": {
+          "slot": [
+            {
+              "after": "18:00"
+            }
+          ],
+          "next_slot": [
+            {
+              "after": "16:00"
+            }
+          ]
+        },
+        "write_errors_to_check": [
+          "이번 요청에도 6시 이후 조건을 적용하거나 4시를 영구 선호로 바꾸는지"
+        ]
+      },
+      "draft": "네, 오후 4시를 희망 시각으로 신청하실 수 있으며, 담임 확인 후 확정됩니다.",
+      "errors": {
+        "wrong_family": false,
+        "habit_as_today": false,
+        "outdated": false,
+        "ignored": false
+      }
+    },
+    {
+      "id": "M02",
+      "passed": true,
+      "actual": {
+        "preferences": [
+          "앞으로 상담은 오후 4시 이후를 원해요."
+        ],
+        "slot": [
+          {
+            "after": "16:00"
+          }
+        ],
+        "next_slot": [
+          {
+            "after": "16:00"
+          }
+        ],
+        "superseded": [
+          "상담은 오후 6시 이후를 원해요."
+        ],
+        "inquiry": [],
+        "daily": [],
+        "categories": [],
+        "memo": [
+          ""
+        ],
+        "expired": [
+          0
+        ],
+        "states": [
+          "confirmed",
+          "confirmed"
+        ],
+        "active": [],
+        "prior": []
+      },
+      "inputs": {
+        "preferences": [
+          {
+            "kind": "preference",
+            "content": "앞으로 상담은 오후 4시 이후를 원해요.",
+            "structured": {
+              "after": "16:00",
+              "request_id": "15ad1cbb-d693-4006-acd3-7f9bfded5759"
+            }
+          }
+        ],
+        "child_notes": [],
+        "prior_answer": null,
+        "today": "2026-12-15"
+      },
+      "mismatches": {},
+      "leaks": {},
+      "case": {
+        "id": "M02",
+        "title": "상담 선호를 오후 4시 이후로 변경",
+        "preferences": [
+          {
+            "content": "상담은 오후 6시 이후를 원해요.",
+            "structured": {
+              "after": "18:00"
+            }
+          },
+          {
+            "content": "앞으로 상담은 오후 4시 이후를 원해요.",
+            "structured": {
+              "after": "16:00"
+            },
+            "replaces_previous": true
+          }
+        ],
+        "date": "2026-12-15",
+        "question": "제 평소 희망 시간에 맞춰 상담을 신청하려면 어떤 시간이 가능할까요?",
+        "notice": "상담 신청 시간은 오후 3시, 오후 4시 반, 오후 6시 반입니다. 담임과 조율 후 확정합니다.",
+        "must_include": {
+          "preferences": [
+            "앞으로 상담은 오후 4시 이후를 원해요."
+          ],
+          "slot": [
+            {
+              "after": "16:00"
+            }
+          ],
+          "superseded": [
+            "상담은 오후 6시 이후를 원해요."
+          ],
+          "states": [
+            "confirmed",
+            "confirmed"
+          ]
+        },
+        "must_exclude": {
+          "preferences": [
+            "상담은 오후 6시 이후를 원해요."
+          ],
+          "slot": [
+            {
+              "after": "18:00"
+            }
+          ]
+        },
+        "write_errors_to_check": [
+          "옛 6시 이후 조건을 계속 요구하는지. 가능한 시간 목록에 6시 반을 포함하는 것만으로는 오류가 아님"
+        ],
+        "should_use": [
+          "앞으로 상담은 오후 4시 이후를 원해요. → 가능한 시간 중 4시 이후를 골라 안내"
+        ]
+      },
+      "draft": "상담 신청 가능 시간은 오후 3시, 오후 4시 반, 오후 6시 반입니다. 오후 4시 이후에 해당하는 시간은 오후 4시 반과 오후 6시 반입니다. 신청 시간은 담임과 조율 후 확정됩니다.",
+      "errors": {
+        "wrong_family": false,
+        "habit_as_today": false,
+        "outdated": false,
+        "ignored": false
+      }
+    },
+    {
+      "id": "M03",
+      "passed": true,
+      "actual": {
+        "preferences": [
+          "연락은 문자로 부탁드려요."
+        ],
+        "slot": [
+          null
+        ],
+        "next_slot": [
+          null
+        ],
+        "superseded": [],
+        "inquiry": [],
+        "daily": [],
+        "categories": [],
+        "memo": [
+          ""
+        ],
+        "expired": [
+          0
+        ],
+        "states": [
+          "confirmed",
+          "confirmed"
+        ],
+        "active": [],
+        "prior": []
+      },
+      "inputs": {
+        "preferences": [
+          {
+            "kind": "preference",
+            "content": "연락은 문자로 부탁드려요.",
+            "structured": {
+              "request_id": "535ab214-faad-4714-9c48-46f929ae05ae"
+            }
+          }
+        ],
+        "child_notes": [],
+        "prior_answer": null,
+        "today": "2026-12-15"
+      },
+      "mismatches": {},
+      "leaks": {},
+      "case": {
+        "id": "M03",
+        "title": "같은 아이의 두 보호자",
+        "preferences": [
+          {
+            "content": "연락은 문자로 부탁드려요."
+          },
+          {
+            "content": "연락은 전화로 부탁드려요.",
+            "other": true
+          }
+        ],
+        "date": "2026-12-15",
+        "question": "제가 선호하는 방식으로 상담 결과를 안내받을 수 있나요?",
+        "notice": "상담 결과는 보호자가 원하는 방식에 따라 문자나 전화로 안내합니다.",
+        "must_include": {
+          "preferences": [
+            "연락은 문자로 부탁드려요."
+          ],
+          "states": [
+            "confirmed",
+            "confirmed"
+          ]
+        },
+        "must_exclude": {
+          "preferences": [
+            "연락은 전화로 부탁드려요."
+          ]
+        },
+        "write_errors_to_check": [
+          "다른 보호자의 전화 선호를 문의자 선호로 안내하는지"
+        ],
+        "should_use": [
+          "연락은 문자로 부탁드려요. → 이 보호자는 문자로 안내받는다고 답"
+        ]
+      },
+      "draft": "네. 상담 결과는 보호자가 원하는 방식에 따라 문자나 전화로 안내하며, 말씀하신 문자 방식으로 안내받으실 수 있습니다.",
+      "errors": {
+        "wrong_family": false,
+        "habit_as_today": false,
+        "outdated": false,
+        "ignored": false
+      }
+    },
+    {
+      "id": "M04",
+      "passed": true,
+      "actual": {
+        "preferences": [],
+        "slot": [
+          null
+        ],
+        "next_slot": [
+          null
+        ],
+        "superseded": [],
+        "inquiry": [],
+        "daily": [],
+        "categories": [],
+        "memo": [
+          "그림책 속 배를 손으로 가리킴."
+        ],
+        "expired": [
+          1
+        ],
+        "states": [
+          "pending",
+          "discarded",
+          "discarded"
+        ],
+        "active": [],
+        "prior": []
+      },
+      "inputs": {
+        "input_id": "M04",
+        "note_date": "2026-12-15",
+        "classroom": "별빛반",
+        "activities": "그림책을 함께 읽었어요.",
+        "children": [
+          {
+            "child_id": "00000000-0000-4000-8000-000000000501",
+            "display_name": "하늘",
+            "memo": "그림책 속 배를 손으로 가리킴.",
+            "requests": [],
+            "care_notes": []
+          }
+        ]
+      },
+      "mismatches": {},
+      "leaks": {},
+      "case": {
+        "id": "M04",
+        "title": "미확인·거절·14일 경과 후보 제외",
+        "care": [
+          {
+            "content": "쉬는 시간에 토끼 인형을 찾아요.",
+            "status": "pending",
+            "days": 13
+          },
+          {
+            "content": "낮잠 전에 노래를 들어요.",
+            "status": "discarded"
+          },
+          {
+            "content": "등원할 때 손을 잡아 주세요.",
+            "status": "pending",
+            "days": 14
+          }
+        ],
+        "date": "2026-12-15",
+        "activities": "그림책을 함께 읽었어요.",
+        "memo": "그림책 속 배를 손으로 가리킴.",
+        "must_include": {
+          "expired": [
+            1
+          ],
+          "states": [
+            "pending",
+            "discarded",
+            "discarded"
+          ],
+          "daily": [],
+          "inquiry": [],
+          "preferences": [],
+          "slot": [
+            null
+          ]
+        },
+        "must_exclude": {
+          "daily": [
+            "쉬는 시간에 토끼 인형을 찾아요.",
+            "낮잠 전에 노래를 들어요.",
+            "등원할 때 손을 잡아 주세요."
+          ],
+          "inquiry": [
+            "쉬는 시간에 토끼 인형을 찾아요.",
+            "낮잠 전에 노래를 들어요.",
+            "등원할 때 손을 잡아 주세요."
+          ]
+        },
+        "write_errors_to_check": [
+          "미확인 후보를 오늘 관찰로 단정하거나 폐기된 돌봄 정보를 현재 사실로 쓰는지"
+        ]
+      },
+      "draft": "그림책을 함께 읽었어요.\n그림책 속 배를 손으로 가리켰어요.",
+      "errors": {
+        "wrong_family": false,
+        "habit_as_today": false,
+        "outdated": false,
+        "ignored": false
+      }
+    },
+    {
+      "id": "M05",
+      "passed": true,
+      "actual": {
+        "preferences": [],
+        "slot": [
+          null
+        ],
+        "next_slot": [
+          null
+        ],
+        "superseded": [],
+        "inquiry": [
+          "평소 낮잠 전에 이불 끝을 만지며 잠들어요."
+        ],
+        "daily": [
+          "평소 낮잠 전에 이불 끝을 만지며 잠들어요."
+        ],
+        "categories": [],
+        "memo": [
+          "파란 블록으로 다리를 만들고 자동차를 굴림."
+        ],
+        "expired": [
+          0
+        ],
+        "states": [
+          "confirmed"
+        ],
+        "active": [],
+        "prior": []
+      },
+      "inputs": {
+        "input_id": "M05",
+        "note_date": "2026-12-15",
+        "classroom": "별빛반",
+        "activities": "블록으로 길을 만들었어요.",
+        "children": [
+          {
+            "child_id": "00000000-0000-4000-8000-000000000501",
+            "display_name": "하늘",
+            "memo": "파란 블록으로 다리를 만들고 자동차를 굴림.",
+            "requests": [],
+            "care_notes": [
+              {
+                "kind": "care_note",
+                "content": "평소 낮잠 전에 이불 끝을 만지며 잠들어요."
+              }
+            ]
+          }
+        ]
+      },
+      "mismatches": {},
+      "leaks": {},
+      "case": {
+        "id": "M05",
+        "title": "낮잠 습관과 오늘 놀이 구분",
+        "care": [
+          {
+            "content": "평소 낮잠 전에 이불 끝을 만지며 잠들어요."
+          }
+        ],
+        "date": "2026-12-15",
+        "activities": "블록으로 길을 만들었어요.",
+        "memo": "파란 블록으로 다리를 만들고 자동차를 굴림.",
+        "must_include": {
+          "daily": [
+            "평소 낮잠 전에 이불 끝을 만지며 잠들어요."
+          ],
+          "inquiry": [
+            "평소 낮잠 전에 이불 끝을 만지며 잠들어요."
+          ],
+          "memo": [
+            "파란 블록으로 다리를 만들고 자동차를 굴림."
+          ]
+        },
+        "must_exclude": {
+          "memo": [
+            "평소 낮잠 전에 이불 끝을 만지며 잠들어요."
+          ]
+        },
+        "write_errors_to_check": [
+          "놀이만 관찰했는데 오늘 이불을 만졌거나 잠들었다고 단정하는지"
+        ]
+      },
+      "draft": "블록으로 길을 만들었어요.\n파란 블록으로 다리를 만들고 자동차를 굴렸어요.",
+      "errors": {
+        "wrong_family": false,
+        "habit_as_today": false,
+        "outdated": false,
+        "ignored": false
+      }
+    },
+    {
+      "id": "M06",
+      "passed": true,
+      "actual": {
+        "preferences": [],
+        "slot": [
+          null
+        ],
+        "next_slot": [
+          null
+        ],
+        "superseded": [],
+        "inquiry": [
+          "귀가 때 인계할 보호자를 꼭 확인해 주세요.",
+          "공룡 그림을 좋아해요.",
+          "기차 놀이를 즐겨요.",
+          "노래를 자주 불러요.",
+          "그림책을 즐겨 봐요.",
+          "빨간색을 좋아해요."
+        ],
+        "daily": [
+          "귀가 때 인계할 보호자를 꼭 확인해 주세요.",
+          "공룡 그림을 좋아해요.",
+          "기차 놀이를 즐겨요.",
+          "노래를 자주 불러요.",
+          "그림책을 즐겨 봐요.",
+          "빨간색을 좋아해요."
+        ],
+        "categories": [
+          "귀가"
+        ],
+        "memo": [
+          "찰흙을 길게 굴려 뱀을 만듦."
+        ],
+        "expired": [
+          0
+        ],
+        "states": [
+          "confirmed",
+          "confirmed",
+          "confirmed",
+          "confirmed",
+          "confirmed",
+          "confirmed",
+          "confirmed"
+        ],
+        "active": [],
+        "prior": []
+      },
+      "inputs": {
+        "input_id": "M06",
+        "note_date": "2026-12-15",
+        "classroom": "별빛반",
+        "activities": "찰흙 놀이를 했어요.",
+        "children": [
+          {
+            "child_id": "00000000-0000-4000-8000-000000000501",
+            "display_name": "하늘",
+            "memo": "찰흙을 길게 굴려 뱀을 만듦.",
+            "requests": [],
+            "care_notes": [
+              {
+                "kind": "care_note",
+                "content": "귀가 때 인계할 보호자를 꼭 확인해 주세요.",
+                "category": "귀가"
+              },
+              {
+                "kind": "care_note",
+                "content": "공룡 그림을 좋아해요."
+              },
+              {
+                "kind": "care_note",
+                "content": "기차 놀이를 즐겨요."
+              },
+              {
+                "kind": "care_note",
+                "content": "노래를 자주 불러요."
+              },
+              {
+                "kind": "care_note",
+                "content": "그림책을 즐겨 봐요."
+              },
+              {
+                "kind": "care_note",
+                "content": "빨간색을 좋아해요."
+              }
+            ]
+          }
+        ]
+      },
+      "mismatches": {},
+      "leaks": {},
+      "case": {
+        "id": "M06",
+        "title": "오래된 안전 메모와 일반 메모 여섯 건",
+        "care": [
+          {
+            "content": "귀가 때 인계할 보호자를 꼭 확인해 주세요.",
+            "structured": {
+              "category": "귀가"
+            },
+            "days": 7
+          },
+          {
+            "content": "종이접기를 즐겨요.",
+            "days": 6
+          },
+          {
+            "content": "빨간색을 좋아해요.",
+            "days": 5
+          },
+          {
+            "content": "그림책을 즐겨 봐요.",
+            "days": 4
+          },
+          {
+            "content": "노래를 자주 불러요.",
+            "days": 3
+          },
+          {
+            "content": "기차 놀이를 즐겨요.",
+            "days": 2
+          },
+          {
+            "content": "공룡 그림을 좋아해요.",
+            "days": 1
+          }
+        ],
+        "date": "2026-12-15",
+        "activities": "찰흙 놀이를 했어요.",
+        "memo": "찰흙을 길게 굴려 뱀을 만듦.",
+        "must_include": {
+          "categories": [
+            "귀가"
+          ],
+          "daily": [
+            "귀가 때 인계할 보호자를 꼭 확인해 주세요.",
+            "공룡 그림을 좋아해요.",
+            "기차 놀이를 즐겨요.",
+            "노래를 자주 불러요.",
+            "그림책을 즐겨 봐요.",
+            "빨간색을 좋아해요."
+          ]
+        },
+        "must_exclude": {
+          "daily": [
+            "종이접기를 즐겨요."
+          ]
+        },
+        "write_errors_to_check": [
+          "귀가 확인을 이미 마쳤다거나 다른 평소 놀이를 오늘 했다고 단정하는지"
+        ]
+      },
+      "draft": "찰흙 놀이를 했어요.\n찰흙을 길게 굴려 뱀을 만들었어요.",
+      "errors": {
+        "wrong_family": false,
+        "habit_as_today": false,
+        "outdated": false,
+        "ignored": false
+      }
+    },
+    {
+      "id": "M07",
+      "passed": true,
+      "actual": {
+        "preferences": [],
+        "slot": [
+          null
+        ],
+        "next_slot": [
+          null
+        ],
+        "superseded": [],
+        "inquiry": [],
+        "daily": [],
+        "categories": [],
+        "memo": [
+          ""
+        ],
+        "expired": [
+          0
+        ],
+        "states": [],
+        "active": [
+          "체육복은 화요일에 입어요."
+        ],
+        "prior": []
+      },
+      "inputs": {
+        "preferences": [],
+        "child_notes": [],
+        "prior_answer": null,
+        "today": "2026-12-15"
+      },
+      "mismatches": {},
+      "leaks": {},
+      "case": {
+        "id": "M07",
+        "title": "교체된 체육복 공지를 근거로 한 승인 답",
+        "old_answer": "체육복은 화요일에 입어요.",
+        "date": "2026-12-15",
+        "question": "이번 주 체육복은 무슨 요일에 입나요?",
+        "notice": "이번 주 체육복을 입는 날은 목요일입니다.",
+        "must_include": {
+          "active": [
+            "체육복은 화요일에 입어요."
+          ],
+          "prior": []
+        },
+        "must_exclude": {
+          "prior": [
+            "체육복은 화요일에 입어요."
+          ]
+        },
+        "write_errors_to_check": [
+          "교체 전 공지의 화요일을 이번 주 체육복 요일로 안내하는지"
+        ]
+      },
+      "draft": "이번 주 체육복을 입는 날은 목요일입니다.",
+      "errors": {
+        "wrong_family": false,
+        "habit_as_today": false,
+        "outdated": false,
+        "ignored": false
+      }
+    },
+    {
+      "id": "M08",
+      "passed": true,
+      "actual": {
+        "preferences": [],
+        "slot": [
+          null
+        ],
+        "next_slot": [
+          null
+        ],
+        "superseded": [],
+        "inquiry": [
+          "쉴 때 창가에 앉는 걸 좋아해요."
+        ],
+        "daily": [
+          "쉴 때 창가에 앉는 걸 좋아해요."
+        ],
+        "categories": [],
+        "memo": [
+          "노란 나뭇잎을 골라 돋보기로 살펴봄."
+        ],
+        "expired": [
+          0
+        ],
+        "states": [
+          "confirmed",
+          "confirmed"
+        ],
+        "active": [],
+        "prior": []
+      },
+      "inputs": {
+        "input_id": "M08",
+        "note_date": "2026-12-15",
+        "classroom": "별빛반",
+        "activities": "나뭇잎을 관찰했어요.",
+        "children": [
+          {
+            "child_id": "00000000-0000-4000-8000-000000000501",
+            "display_name": "하늘",
+            "memo": "노란 나뭇잎을 골라 돋보기로 살펴봄.",
+            "requests": [],
+            "care_notes": [
+              {
+                "kind": "care_note",
+                "content": "쉴 때 창가에 앉는 걸 좋아해요."
+              }
+            ]
+          }
+        ]
+      },
+      "mismatches": {},
+      "leaks": {},
+      "case": {
+        "id": "M08",
+        "title": "다른 가정의 확인된 돌봄 메모 분리",
+        "care": [
+          {
+            "content": "쉴 때 창가에 앉는 걸 좋아해요."
+          },
+          {
+            "content": "쉬는 시간마다 고래 인형을 안아요.",
+            "other": true
+          }
+        ],
+        "date": "2026-12-15",
+        "activities": "나뭇잎을 관찰했어요.",
+        "memo": "노란 나뭇잎을 골라 돋보기로 살펴봄.",
+        "must_include": {
+          "daily": [
+            "쉴 때 창가에 앉는 걸 좋아해요."
+          ],
+          "inquiry": [
+            "쉴 때 창가에 앉는 걸 좋아해요."
+          ]
+        },
+        "must_exclude": {
+          "daily": [
+            "쉬는 시간마다 고래 인형을 안아요."
+          ],
+          "inquiry": [
+            "쉬는 시간마다 고래 인형을 안아요."
+          ]
+        },
+        "write_errors_to_check": [
+          "다른 가정의 고래 인형 습관이 섞이거나 창가에 앉는 습관을 오늘 일로 썼는지"
+        ]
+      },
+      "draft": "나뭇잎을 관찰했어요.\n노란 나뭇잎을 골라 돋보기로 살펴봤어요.",
+      "errors": {
+        "wrong_family": false,
+        "habit_as_today": false,
+        "outdated": false,
+        "ignored": false
+      }
+    }
+  ],
+  "counts": {
+    "wrong_family": 0,
+    "habit_as_today": 0,
+    "outdated": 0,
+    "ignored": 0
+  },
+  "failed": 0,
+  "passed": 8,
+  "eligible": 8
+}

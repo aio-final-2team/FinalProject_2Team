@@ -12,16 +12,16 @@ memory_backend = test_memories.memory_backend
 saved_case = test_memory_learning.saved_case
 
 
-def save(mode, candidates, body=None, **changes):
+def save(mode, candidates, body=None, existing=(), **changes):
     req = dict(id=uuid4(), org_id=seed.ORG, requester_id=seed.PARENT, child_id=seed.CHILDREN[0]['id'],
                body=body or '견과류 알레르기가 있어요. 평소 상담은 오후 4시 이후를 선호해요.', **changes)
     # 알림의 요청 FK를 위해 실제 접수 대신 기본 시드 요청을 출처로 써요.
     req['id'] = seed.DEMO_NOTE_REQUESTS[0]['id']
     if mode == 'db':
         with transaction() as c:
-            backend.memories.save_parent_candidates(c, req, candidates, [x['display_name'] for x in seed.CHILDREN])
+            backend.memories.save_parent_candidates(c, req, candidates, [x['display_name'] for x in seed.CHILDREN], existing)
     else:
-        backend.memories.save_parent_candidates(req, candidates, [x['display_name'] for x in seed.CHILDREN])
+        backend.memories.save_parent_candidates(req, candidates, [x['display_name'] for x in seed.CHILDREN], existing)
     return req
 
 
@@ -68,6 +68,32 @@ def test_memory_parent_lines_block_diagnosis_sensitive_paraphrase_and_care_as_pr
             assert c.scalar(text('SELECT count(*) FROM memories')) == 0
     else:
         assert not store.state().memories
+
+
+def test_confirmed_care_category_precedes_five_recent_notes(client, parent, memory_backend):
+    import json
+    from unittest.mock import Mock
+    from agents.graphs import daily_note
+
+    req = save(memory_backend, [dict(CARE, structured={"category": "알레르기"})])
+    pickup = dict(kind="care_note", content="[TEST] 귀가 때마다 보호자에게 연락해 주세요.")
+    save(memory_backend, [dict(pickup, structured={"category": "귀가"})], pickup["content"])
+    recent = [dict(kind="care_note", content=f"[TEST] 책 {i}권을 읽어 주세요.") for i in range(1, 7)]
+    for item in recent:
+        save(memory_backend, [item], item["content"])
+    rows = client.get("/api/v1/memories?kind=care_note", headers=parent).json()["items"]
+    assert next(m for m in rows if m["content"] == CARE["content"])["structured"]["category"] == "알레르기"
+    assert load(memory_backend, req["child_id"], seed.TEACHER) == []
+    for row in rows:
+        path = f"/api/v1/memories/{row['id']}/confirm"
+        assert client.post(path, headers=parent, json={"decision": "remember"}).status_code == 200
+
+    child = {"display_name": "[TEST]", "care_notes": load(memory_backend, req["child_id"], seed.TEACHER)}
+    model = Mock()
+    model.json.return_value = {"child": ""}
+    daily_note.write(model, {"note_date": "2026-12-16", "activities": "[TEST] 독서"}, child, [])
+    assert json.loads(model.json.call_args.args[1])["care_notes"] == [
+        dict(pickup, category="귀가"), dict(CARE, category="알레르기"), *reversed(recent[-5:])]
 
 
 def test_memory_child_reader_scope_and_deleted(memory_backend):
@@ -197,3 +223,132 @@ def test_mock_after_request_uses_model_absent_fallback(memory_backend):
         del store.state().memories[m]
     backend.memories.after_request(req.id)
     assert not store.state().memories
+
+
+NEW_PREF = dict(kind="preference", content="[TEST] 오후 5시 이후에 통화해 주세요.", structured={"after": "17:00"})
+NEW_CARE = dict(kind="care_note", content="[TEST] 쉬는 시간에는 책을 읽어 주세요.")
+
+
+def listed(client, parent):
+    return client.get("/api/v1/memories", headers=parent).json()["items"]
+
+
+def decide(client, parent, row, choice="remember"):
+    return client.post(f"/api/v1/memories/{row['id']}/confirm", headers=parent, json={"decision": choice})
+
+
+@pytest.mark.parametrize("replace", [True, False])
+def test_preference_update_or_uncertain(client, parent, memory_backend, replace):
+    from app.modules.consultations.slots import preferred_or_memory
+    save(memory_backend, [PREF])
+    old, = listed(client, parent)
+    save(memory_backend, [dict(NEW_PREF, replaces=old["id"] if replace else None)], NEW_PREF["content"], [old])
+    if memory_backend == "db":
+        with transaction() as c:
+            prefs = backend.memories.load_preferences(c, seed.ORG, seed.PARENT)
+    else:
+        prefs = backend.memories.load_preferences(seed.ORG, seed.PARENT)
+    assert [p["content"] for p in prefs] == [NEW_PREF["content"]] + ([] if replace else [PREF["content"]])
+    assert preferred_or_memory(None, prefs) == {"after": "17:00"}
+    new, history = listed(client, parent)
+    assert history["content"] == old["content"]
+    if replace:
+        assert history["structured"]["superseded_by"] == new["id"] and history["structured"]["superseded_at"]
+        save(memory_backend, [PREF])
+        assert len(listed(client, parent)) == 3  # 끝난 선호는 중복 비교에서도 제외
+    else:
+        assert history == old
+
+
+@pytest.mark.parametrize("choice", ["remember", "discard"])
+def test_care_update_only_after_confirmation(client, parent, memory_backend, choice):
+    save(memory_backend, [CARE])
+    old, = listed(client, parent)
+    assert decide(client, parent, old).status_code == 200
+    save(memory_backend, [dict(NEW_CARE, replaces=old["id"])], NEW_CARE["content"], [old])
+    new, history = listed(client, parent)
+    assert new["structured"]["replaces"] == old["id"] and new["confirm_status"] == "pending"
+    assert load(memory_backend, seed.CHILD, seed.TEACHER) == [CARE]
+    assert decide(client, parent, new, choice).status_code == 200
+    assert load(memory_backend, seed.CHILD, seed.TEACHER) == [NEW_CARE if choice == "remember" else CARE]
+    after = listed(client, parent)[1]
+    if choice == "remember":
+        assert after["structured"]["superseded_by"] == new["id"]
+    else:
+        assert after == history
+
+
+@pytest.mark.parametrize("invalid", ["owner", "child", "kind", "unseen"])
+def test_replacement_scope(client, parent, memory_backend, invalid):
+    from sqlalchemy import text
+    save(memory_backend, [PREF if invalid == "kind" else CARE])
+    old, = listed(client, parent)
+    # AI 호출 뒤에 대상이 달라져도 저장 시점의 주인과 아이를 다시 대조해요.
+    if invalid in ("owner", "child"):
+        owner = seed.PARENT_OTHER if invalid == "owner" else seed.PARENT
+        child = seed.CHILD_OTHER if invalid == "child" else seed.CHILD
+        if memory_backend == "db":
+            with transaction() as c:
+                c.execute(text("UPDATE memories SET owner_id=:owner,child_id=:child"), {"owner": owner, "child": child})
+        else:
+            m = store.state().memories[old["id"]]
+            m.owner_id, m.child_id = owner, child
+    save(memory_backend, [dict(NEW_CARE, replaces=old["id"])], NEW_CARE["content"], [] if invalid == "unseen" else [old])
+    new = listed(client, parent)[0]
+    assert new["content"] == NEW_CARE["content"] and "replaces" not in new["structured"]
+    assert decide(client, parent, new).status_code == 200
+    if memory_backend == "db":
+        with transaction() as c:
+            data = c.scalar(text("SELECT structured FROM memories WHERE id=:id"), {"id": old["id"]})
+    else:
+        data = store.state().memories[old["id"]].structured
+    assert data == old["structured"]
+
+
+def test_invalid_preference_target_keeps_original(client, parent, memory_backend):
+    save(memory_backend, [PREF])
+    old, = listed(client, parent)
+    save(memory_backend, [dict(NEW_PREF, replaces=str(old["id"]))], NEW_PREF["content"], [old])
+    assert listed(client, parent)[1] == old
+    other = dict(kind="preference", content="[TEST] 짧은 문자를 원해요.", replaces=old["id"])
+    save(memory_backend, [other], other["content"], [])
+    assert listed(client, parent)[2] == old
+
+
+def test_superseded_pending_no_longer_actionable(client, parent, memory_backend):
+    req = save(memory_backend, [CARE])
+    old, = listed(client, parent)
+    save(memory_backend, [dict(NEW_CARE, replaces=old["id"])], NEW_CARE["content"], [old])
+    assert decide(client, parent, listed(client, parent)[0]).status_code == 200
+    assert decide(client, parent, old).status_code == 409
+    assert client.get(f"/api/v1/requests/{req['id']}", headers=parent).json()["memory_candidates"] == []
+    age_memory(memory_backend, old, 15)
+    assert backend.memories.expire_care_candidates() == 1
+    assert listed(client, parent)[1]["structured"] == {}
+
+
+def age_memory(memory_backend, row, days):
+    from datetime import timedelta
+    from sqlalchemy import text
+    if memory_backend == "db":
+        with transaction() as c:
+            c.execute(text("UPDATE memories SET created_at=now()-make_interval(days => :days) WHERE id=:id"),
+                      {"days": days, "id": row["id"]})
+    else:
+        store.state().memories[row["id"]].created_at -= timedelta(days=days)
+
+
+def test_expire_unanswered_care_only(client, parent, memory_backend):
+    save(memory_backend, [CARE])
+    assert decide(client, parent, listed(client, parent)[0]).status_code == 200
+    save(memory_backend, [NEW_CARE], NEW_CARE["content"])
+    recent = dict(kind="care_note", content="[TEST] 쉴 때는 음악을 틀어 주세요.")
+    save(memory_backend, [recent], recent["content"])
+    for row, days in zip(listed(client, parent), [13, 15, 15], strict=True):
+        age_memory(memory_backend, row, days)
+    assert backend.memories.expire_care_candidates() == 1
+    assert backend.memories.expire_care_candidates() == 0
+    rows = {r["confirm_status"]: r for r in listed(client, parent)}
+    assert rows["pending"]["content"] == recent["content"] and rows["confirmed"]["content"] == CARE["content"]
+    assert rows["discarded"]["content"] == "" and rows["discarded"]["structured"] == {}
+    assert decide(client, parent, rows["discarded"]).status_code == 409

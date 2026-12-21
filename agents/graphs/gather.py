@@ -35,7 +35,7 @@ def _items(chunks):
             for chunk in chunks if not suspicious_chunk(chunk["content"])]
 
 
-def _pick(results):
+def pick_candidates(results):
     """호출마다 받은 조각을 1등부터 한 개씩 번갈아 담아요. 점수는 같은 호출(같은 검색어) 안에서만 비교해요.
     검색어가 다르면 점수 기준도 달라서, 한 줄로 세우면 넓게 찾은 호출이 자리를 다 차지하고
     AI가 다음 차례에 좁혀 찾은 근거(예: "토요일 휴원")가 잘려요. 개인 근거는 지금처럼 앞에 둬요."""
@@ -49,6 +49,10 @@ def _pick(results):
                 picked.append(chunks[rank])
     personal = [c for c in picked if c.get("source") in PERSONAL]
     return (personal + [c for c in picked if c.get("source") not in PERSONAL])[:MAX_CANDIDATES]
+
+
+# 시험판에서도 쓰는 기존 이름을 유지한다.
+_pick = pick_candidates
 
 
 def gather(question, toolbox, model=None, *, today=None, trace=None, who=None) -> list[dict] | None:
@@ -103,4 +107,4 @@ def gather(question, toolbox, model=None, *, today=None, trace=None, who=None) -
             summary.append({"tool": name, "args": args, "count": len(chunks), "items": _items(chunks)})
         if not calls or (isinstance(answer, dict) and answer.get("done") is True):
             break
-    return _pick(results)
+    return pick_candidates(results)

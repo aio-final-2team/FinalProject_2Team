@@ -14,20 +14,12 @@ from sqlalchemy import text
 from app.modules.requests import graph_agent, runner
 from app.mock import seed
 from app.core.auth import issue_token
-from app.core import users
+from app.core import config, users
 from app.core.schedule import KST
 
 
 def test_graph_agent_stores_thread_and_does_not_duplicate_card(db_client, seeded_db, monkeypatch):
-    monkeypatch.setattr(runner, "settings", replace(runner.settings,
-        request_agent="app.modules.requests.graph_agent:run_request"))
-    login = db_client.post("/api/v1/auth/login", json={"login_id": "parent01", "password": "demo1234"})
-    headers = {"Authorization": "Bearer " + login.json()["access_token"]}
-    response = db_client.post("/api/v1/requests", headers=headers, json={
-        "client_request_id": str(uuid4()), "type": "inquiry", "body": "[TEST] 식단 문의",
-        "child_id": str(seed.CHILD)})
-    assert response.status_code in (200, 201, 202), response.text
-    request_id = response.json()["request"]["id"] if "request" in response.json() else response.json()["id"]
+    request_id, _ = graph_request(db_client, monkeypatch)
     with seeded_db.connect() as connection:
         before = connection.scalar(text("SELECT count(*) FROM events WHERE request_id=:id"), {"id": request_id})
         card = connection.execute(text("SELECT id, graph_thread_id FROM cards WHERE request_id=:id"),
@@ -41,8 +33,9 @@ def test_graph_agent_stores_thread_and_does_not_duplicate_card(db_client, seeded
         assert connection.scalar(text("SELECT count(*) FROM cards WHERE request_id=:id"), {"id": request_id}) == 1
         assert connection.scalar(text("SELECT count(*) FROM events WHERE request_id=:id"), {"id": request_id}) == before
 
-    teacher = {"Authorization": "Bearer " + issue_token(users.get_user(seed.TEACHER))}
-    decision = db_client.post(f"/api/v1/cards/{card['id']}/decisions", headers=teacher,
+    monkeypatch.setattr(config, "settings", replace(config.settings, agent_design="a"))
+    runner.run_request(request_id)
+    decision = db_client.post(f"/api/v1/cards/{card['id']}/decisions", headers=teacher_auth(),
                               json={"version": 1, "decision": "approve"})
     assert decision.status_code == 200, decision.text
     assert graph_agent.resume_request(card["id"]) is None  # API 커밋 뒤 이미 재개했다
@@ -274,10 +267,10 @@ def slow_prepare(monkeypatch, seen, delay=0.4):
 
     original = graph_agent.prepare_request
 
-    def slow(request_id):
+    def slow(request_id, **kwargs):
         seen.append(get_engine().pool.checkedout())
         time.sleep(delay)
-        return original(request_id)
+        return original(request_id, **kwargs)
 
     monkeypatch.setattr(graph_agent, "prepare_request", slow)
 
@@ -302,26 +295,11 @@ def test_graph_run_does_not_hold_pool_connection_while_slow(db_client, seeded_db
     assert card_for(seeded_db, request_id, "reply_draft")["graph_thread_id"] == graph_agent.thread_id(request_id)
 
 
-def test_slow_duplicate_runs_are_serialized_by_session_lock(db_client, seeded_db, monkeypatch):
-    import threading
-    import time
-
+def test_duplicate_runs_do_not_restart_waiting_thread(db_client, seeded_db, monkeypatch):
     request_id, _ = graph_request(db_client, monkeypatch)
-    state = {"active": 0, "peak": 0}
-    guard = threading.Lock()
-
-    def slow(_request_id):  # 잠금이 없으면 세 실행이 겹쳐서 peak가 2 이상이 된다
-        with guard:
-            state["active"] += 1
-            state["peak"] = max(state["peak"], state["active"])
-        time.sleep(0.4)
-        with guard:
-            state["active"] -= 1
-
-    monkeypatch.setattr(graph_agent, "prepare_request", slow)
+    monkeypatch.setattr(graph_agent, "prepare_request", lambda *a, **kw: pytest.fail("[TEST] 대기 재실행"))
     with ThreadPoolExecutor(max_workers=3) as pool:
         list(pool.map(graph_agent.run_request, [request_id] * 3))
-    assert state["peak"] == 1 and state["active"] == 0
     with seeded_db.connect() as connection:
         assert connection.scalar(text("SELECT count(*) FROM cards WHERE request_id=:id"), {"id": request_id}) == 1
     assert advisory_locks(seeded_db) == 0

@@ -35,12 +35,40 @@ else:
     from app.modules.consultations import video as consultation_video
     from app.modules.consultations import notes as consultation_notes
     from app.core import users
-    from app.modules.daily_notes import notes
+    from app.modules.daily_notes import notes as daily_notes
     from app.modules.documents import documents, search as document_search
     from app.modules.documents import calendar
     from app.modules.documents import staff_ask
     from app.modules.memories import memories
-    from app.modules.requests import requests as request_actions
+    from app.modules.requests import requests
+    from app.core import jobs
+
+    class RequestActions:
+        def __getattr__(self, name):
+            return getattr(requests, name)
+
+        def create(self, user, *, background_tasks, **data):
+            req, created = requests.create(user, background_tasks=background_tasks, **data)
+            if created:
+                jobs.dispatch_if_a(req["id"], background_tasks)
+            return req, created
+
+        def message(self, user, request_id, body, *, background_tasks):
+            response = requests.message(user, request_id, body, background_tasks=background_tasks)
+            jobs.dispatch_if_a(request_id, background_tasks)
+            return response
+
+    class NoteActions:
+        def __getattr__(self, name):
+            return getattr(daily_notes, name)
+
+        def reply(self, user, note_id, body, background_tasks, trace_id):
+            response = daily_notes.reply(user, note_id, body, background_tasks, trace_id)
+            jobs.dispatch_if_a(response["request_id"], background_tasks)
+            return response
+
+    notes = NoteActions()
+    request_actions = RequestActions()
     # T27에서 걷을 목록: 미구현 라우트 호환용 store=users 별칭(core/workflows.py 참고).
     store = users
     from app.modules.cards import cards, card_views

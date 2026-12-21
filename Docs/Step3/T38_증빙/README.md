@@ -1,6 +1,6 @@
 # T38 자기 성찰 결과서 증빙 — 기존 독립 시험 원본
 
-> 2026-12-14 등록 · 강사님 피드백 FB-033-2 "제출본 링크와 시험 원출력이 열리는지 확인해 주세요"에 따라 [T38 결과서](../T38_자기성찰_로직_테스트_결과서.md) 부록 E의 등록 후보를 올렸다.
+> 2026-12-14 등록, 12/15 추가(아래 "12/15 추가" 두 절) · 강사님 피드백 FB-033-2 "제출본 링크와 시험 원출력이 열리는지 확인해 주세요"에 따라 [T38 결과서](../T38_자기성찰_로직_테스트_결과서.md) 부록 E의 등록 후보를 올렸다.
 
 ## 무엇인가
 
@@ -52,3 +52,56 @@
 | [`unit.run.json`](unit.run.json) | 채택 실행 기록(명령·시각·결과) | `fd9544e85487` | 5 | `0f143e6291b2` |
 | [`validate.run.json`](validate.run.json) | 채택 실행 기록(명령·시각·결과) | `dc0f08e6cf76` | 6 | `41c0404fe6b6` |
 | [`artifact-hashes.json`](artifact-hashes.json) | 파일 해시(무결성 기록, 원본 그대로) | `e6f6470feaf5` | - | `af1c3b03e47c` |
+
+## 12/15 추가 — 선정 시험 JUnit 10개
+
+12/15 강사님 T38 피드백(결과서 v0.9 대상) 1번은 "실행 목록·JUnit 결과·대표 사례 원본에서 개인 PC 경로를 지운 뒤 검토자가 열 수 있게" 해 달라는 것이었다. 12/14에는 JUnit 중 `independent.xml`·`care-db-50.xml` 2개만 올렸다. 그래서 같은 작업 폴더의 `evidence/`에서 800/802의 나머지 JUnit 10개를 더 올렸다.
+
+- **원본 확인:** 10개 모두 원본 sha256이 `artifact-hashes.json`의 기록과 같았다.
+- **바꾼 것:** `external.xml`에서만 로컬 경로 2곳을 바꿨다. 작업 폴더 1곳은 `<LOCAL_WORKDIR>`로, pytest 임시 폴더 1곳은 `<LOCAL_TEMP>`로 바꿨다. XML 안이라 꺾쇠는 `&lt;LOCAL_WORKDIR&gt;`처럼 이스케이프해 넣었다(12/15 영민 리뷰: 처음에 그대로 넣어 XML이 열리지 않았다). 이 파일은 줄바꿈도 CRLF를 LF로 바꿨다. 나머지 9개는 줄바꿈이 없는 한 줄 파일이라 원본과 바이트가 같다.
+- **점검:** 키 패턴(`sk-`)에 걸린 것은 `unit.xml` 시험 이름의 `ask-complaint` 같은 `ask-…`뿐이다. `hostname`은 12/14에 올린 `independent.xml`과 같은 시험 PC 이름이다.
+- **다시 실행하지 않았다.**
+
+| 파일 | 내용 | 원본 sha256(앞 12자) | 경로 바꿈 | 올린 파일 sha256(앞 12자, 저장소 LF) |
+| --- | --- | --- | ---: | --- |
+| [`unit.xml`](unit.xml) | 선정 단위 시험 JUnit(274) | `6d706e84c516` | - | `6d706e84c516` |
+| [`external.xml`](external.xml) | 선정 외부 시험 JUnit(43, 실패 1건은 아래 재실행으로 대체) | `7a94f91663c1` | 2 | `06cc7f308373` |
+| [`quality-v1-rerun.xml`](quality-v1-rerun.xml) | external 실패 1건의 v1 기준(`4854140`) 재실행 JUnit | `6d76a8e3c827` | - | `6d76a8e3c827` |
+| [`dbgraph-0-30.xml`](dbgraph-0-30.xml) | 선정 DB Graph 시험 JUnit(38) | `6688f06813a9` | - | `6688f06813a9` |
+| [`dbgraph-1-31.xml`](dbgraph-1-31.xml) | 선정 DB Graph 시험 JUnit(38) | `b688c14d141d` | - | `b688c14d141d` |
+| [`dbhttp-0-60.xml`](dbhttp-0-60.xml) | 선정 DB HTTP 시험 JUnit(125) | `823c84a1f32b` | - | `823c84a1f32b` |
+| [`dbhttp-1-61.xml`](dbhttp-1-61.xml) | 선정 DB HTTP 시험 JUnit(125) | `8890075c66ed` | - | `8890075c66ed` |
+| [`dbhttp-2-42.xml`](dbhttp-2-42.xml) | 선정 DB HTTP 시험 JUnit(125) | `f57889ffe0cc` | - | `f57889ffe0cc` |
+| [`nd09.xml`](nd09.xml) | 독립 시험 ND-09 Mock JUnit(1) | `ff3e5e51b825` | - | `ff3e5e51b825` |
+| [`baseline-drift.xml`](baseline-drift.xml) | 독립 시험 기준 버전 변경 감지 JUnit(3) | `e0c7e16ff048` | - | `e0c7e16ff048` |
+
+### 원본으로 다시 센 결과(12/15, 재실행 아님)
+
+| 실행 | JUnit 시험 수 | 실패 | 채택 |
+| --- | ---: | ---: | --- |
+| unit | 274 | 0 | 274 PASS |
+| external + quality-v1-rerun | 43 + 1 | 1 + 0 | 43 PASS(실패 1건은 v1 fixture 불러오기 불일치라 v1 기준 재실행 결과를 채택, `execution-index.json`의 `runs` 분류) |
+| dbgraph-0-30·1-31 | 76 | 0 | 76 PASS |
+| dbhttp-0-60·1-61·2-42 | 375 | 0 | 375 PASS(첫 시도 `dbhttp-0-40`·`1-41`은 수집 단계 폴더 경합으로 중단돼 JUnit 없음, 같은 node를 다시 돌린 결과) |
+| **선정 합계** | | | **768 PASS** |
+| independent·care-db-50·nd09·baseline-drift | 27 + 3 + 1 + 3 = 34 | 2 | 32 PASS / 2 FAIL(완료 문구 2건) |
+| **전체** | | | **800/802** |
+
+- `execution-index.json`의 node 802개를 세어도 같다. 선정 768개는 모두 PASS이고, 독립 34개는 PASS 32·FAIL 2다.
+- **핵심 Mock 25개:** 12/02 집계 도구의 규칙으로 `execution-index.json`에서 다시 세면 25개 모두 PASS다. 규칙은 아래 node 이름을 고르는 것이다.
+  - `test_step67_graph.py::test_care_content_flow`(CARE-R09 제외) + `::test_internal_shape` = 21
+  - `test_step67_nd09.py` = 1
+  - `test_t38_step66_graph.py::test_sc11_checker_nonobject_then_object` = 1
+  - `test_t38_supplemental.py`의 `nonobject_json` = 2
+
+## 12/15 추가 — V2 경계 사례 원본 5개
+
+결과서 6.3의 V2-05~08은 [`findings.json`](findings.json)이 가리키는 사례 파일에 12/02 관측이 있다. 이 파일들은 12/14에 올리지 않았다. 결과서 8.2에서 12/21 재검증과 나란히 비교할 수 있게 같은 폴더의 `evidence/cases/`에서 더 올렸다. 5개 모두 원본 sha256이 `artifact-hashes.json`의 기록과 같다. 로컬 경로·자격증명은 없고, 줄바꿈만 CRLF를 LF로 바꿨다. `STRUCT-W06-1`과 `-2`는 동시 처리 1개·2개 조건의 결과이며 원본 내용이 같다.
+
+| 파일 | 내용 | 원본 sha256(앞 12자) | 경로 바꿈 | 올린 파일 sha256(앞 12자, 저장소 LF) |
+| --- | --- | --- | ---: | --- |
+| [`cases/COMPLETION-pickup.json`](cases/COMPLETION-pickup.json) | V2-05 귀가 완료 문구(기대·관측) | `1629971be575` | - | `74a4a0160f13` |
+| [`cases/COMPLETION-medication.json`](cases/COMPLETION-medication.json) | V2-06 투약 완료 문구(기대·관측) | `9f82406ac531` | - | `3b8f1b80b849` |
+| [`cases/CARE-R09.json`](cases/CARE-R09.json) | V2-07 검사 AI false 주입 | `8a6af07a4f53` | - | `d93ecd892cde` |
+| [`cases/STRUCT-W06-1.json`](cases/STRUCT-W06-1.json) | V2-08 예상 밖 예외(동시 처리 1) | `65b1bf6f5578` | - | `66b1611c4c35` |
+| [`cases/STRUCT-W06-2.json`](cases/STRUCT-W06-2.json) | V2-08 예상 밖 예외(동시 처리 2) | `65b1bf6f5578` | - | `66b1611c4c35` |

@@ -9,7 +9,7 @@ from sqlalchemy.exc import IntegrityError
 
 from app.mock import seed
 from db.seeds.demo import seed_demo
-from tests.integration.db.test_migrations import HEAD_CATALOG, catalog, schema_dump
+from tests.integration.db.test_migrations import HEAD_CATALOG, HEAD_REVISION, catalog, schema_dump
 
 
 def test_feed_revision_backfill_constraints_and_previous_revision_roundtrip(db_engine, alembic_config):
@@ -22,10 +22,11 @@ def test_feed_revision_backfill_constraints_and_previous_revision_roundtrip(db_e
     previous = schema_dump()
     command.upgrade(alembic_config, "head")
     with db_engine.begin() as connection:
+        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == HEAD_REVISION
         assert dict(catalog(connection)) == HEAD_CATALOG
         assert dict(connection.execute(text("SELECT * FROM children WHERE id=:id"),
                                        {"id": seed.CHILD}).mappings().one()) == {
-            **original, "profile_photo_path": None, "birth_date": None}
+            **original, "profile_photo_path": None, "birth_date": None, "withdrawn_at": None}
         assert not connection.scalar(text("SELECT EXISTS(SELECT 1 FROM information_schema.columns "
                                           "WHERE table_name='children' AND column_name='photo_scope')"))
         seed_demo(connection)
@@ -56,6 +57,7 @@ def test_feed_revision_backfill_constraints_and_previous_revision_roundtrip(db_e
         assert connection.scalar(text("SELECT count(*) FROM events WHERE action='photo_scope_changed'")) == 0
     command.upgrade(alembic_config, "head")
     with db_engine.connect() as connection:
+        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == HEAD_REVISION
         assert dict(catalog(connection)) == HEAD_CATALOG
 
 

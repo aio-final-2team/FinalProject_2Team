@@ -1,4 +1,4 @@
-"""[제안] 필수 동의 저장·조회와 반 현황이에요."""
+"""[제안] 확인·동의 저장·조회와 반 현황이에요."""
 
 from datetime import datetime
 from typing import Literal

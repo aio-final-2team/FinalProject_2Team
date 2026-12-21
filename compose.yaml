@@ -10,6 +10,7 @@ services:
         INSTALL_PHOTO_AI: ${INSTALL_PHOTO_AI:-1}
     environment: &api-environment
       MEDIA_DIR: ${MEDIA_DIR:-/media}
+      AGENT_DESIGN: ${AGENT_DESIGN:-a}
       DATA_BACKEND: ${DATA_BACKEND:-mock}
       VIDEO_PROVIDER: ${VIDEO_PROVIDER:-mock}
       JITSI_URL: ${JITSI_URL:-https://meet.jit.si}
@@ -61,6 +62,9 @@ services:
       LLM_MODEL_CODE: ${LLM_MODEL_CODE:-}
       LANGSMITH_API_KEY: ${LANGSMITH_API_KEY:-}
       LANGSMITH_TRACING: ${LANGSMITH_TRACING:-}
+      # 글 내용은 LangSmith로 보내지 않아요. 가상 자료만 있는 서버에서만 false로 켜요.
+      LANGSMITH_HIDE_INPUTS: ${LANGSMITH_HIDE_INPUTS:-true}
+      LANGSMITH_HIDE_OUTPUTS: ${LANGSMITH_HIDE_OUTPUTS:-true}
       LANGSMITH_RUNS_ENDPOINTS: ${LANGSMITH_RUNS_ENDPOINTS:-} # 비우면 위 키 한 계정에만 쌓여요.
       EMBEDDING_MODEL: ${EMBEDDING_MODEL:-}
       PHOTO_AI_BACKEND: ${PHOTO_AI_BACKEND:-insightface}

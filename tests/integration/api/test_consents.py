@@ -202,6 +202,17 @@ def test_classroom_permissions_and_guardian_counts(client, parent, teacher, teac
     assert (rows[str(seed.demo_id("503"))]["guardians_total"], rows[str(seed.demo_id("503"))]["complete"]) == (0, False)
 
 
+@pytest.mark.parametrize("left_out", ["child_face", "neighborhood_share"])
+def test_parent_cannot_join_without_face_or_neighborhood_consent(client, parent, consent_backend, left_out):
+    expire(consent_backend, seed.PARENT)
+    # 얼굴로 찾기·동네 공개도 서비스에 꼭 필요한 동의라, 하나라도 빠지면 아무것도 저장하지 않아요.
+    response = agree(client, parent, items=[i for i in required_items("parent") if i != left_out])
+    err(response, 422, "CONSENT_INCOMPLETE")
+    assert response.json()["error"]["details"]["missing_items"] == [left_out]
+    assert not [k for k in records(consent_backend, seed.PARENT) if k[3] == CONSENT_VERSION]
+    assert client.get(BASE + "/me", headers=parent).json()["user"]["consents_complete"] is False
+
+
 def test_consent_apis_require_login(client):
     err(client.get(BASE + "/consents"), 401, "UNAUTHENTICATED")
     err(agree(client, {}), 401, "UNAUTHENTICATED")
