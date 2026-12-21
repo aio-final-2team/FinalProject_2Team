@@ -60,6 +60,14 @@ def enqueue(conn: Connection, org_id: UUID, incident: Incident) -> UUID:
     return dispatch_id
 
 
+def reopen_dispatch(conn: Connection, org_id: UUID, dispatch_id: UUID) -> bool:
+    """사람의 재점검 결정으로 닫힌 배정을 다시 열고 이전 선점 번호를 폐기한다."""
+    return conn.scalar(text("""
+        UPDATE agent_dispatch SET status='open',attempt=attempt+1,updated_at=clock_timestamp()
+        WHERE org_id=:org AND id=:id AND status<>'open' AND lease_until IS NULL RETURNING id
+    """), dict(org=org_id, id=dispatch_id)) is not None
+
+
 def _claimed(conn, org_id, claim):
     row = get_dispatch(conn, org_id, claim.dispatch_id, lock=True)
     if (row["status"] != "open" or row["attempt"] != claim.attempt or row["lease_until"] is None
@@ -122,6 +130,16 @@ def list_items(conn: Connection, org_id: UUID, incident_id: UUID, input_version:
 
 
 def complete(conn: Connection, org_id: UUID, claim: Claim, result: RoleResult) -> None:
+    _complete(conn, org_id, claim, result,
+              "escalated" if any(r.needed == "human" for r in result.reports) else "done")
+
+
+def fail(conn: Connection, org_id: UUID, claim: Claim, result: RoleResult) -> None:
+    """실패 항목의 선점을 닫는다. 사람 인계 카드와 같은 트랜잭션에서 호출한다."""
+    _complete(conn, org_id, claim, result, "failed")
+
+
+def _complete(conn, org_id, claim, result, status):
     row = _claimed(conn, org_id, claim)
     item = result.item
     if (item.seq, item.work_type, *(item.evidence_span or (None, None))) != (
@@ -129,7 +147,7 @@ def complete(conn: Connection, org_id: UUID, claim: Claim, result: RoleResult) -
         raise ValueError("선점한 항목과 결과가 달라요")
     for hold in result.holds:
         _insert_hold(conn, row, hold)
-    _finish(conn, row, "escalated" if any(r.needed == "human" for r in result.reports) else "done")
+    _finish(conn, row, status)
 
 
 def _insert_hold(conn, row, hold):

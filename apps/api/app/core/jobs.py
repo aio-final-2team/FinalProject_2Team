@@ -60,8 +60,8 @@ def check_broker():
 
 
 def publish(job, object_id):
-    from app.worker import daily_note_drafts, request_agent, request_redraft, class_photo, growth_video, consultation_note
-    task = {"daily_note": daily_note_drafts, "request": request_agent, "redraft": request_redraft,
+    from app.worker import agent_dispatch, daily_note_drafts, request_agent, request_redraft, class_photo, growth_video, consultation_note
+    task = {"agent_dispatch": agent_dispatch, "daily_note": daily_note_drafts, "request": request_agent, "redraft": request_redraft,
             "class_photo": class_photo, "growth_video": growth_video, "consultation_note": consultation_note}[job]
     try:
         task.apply_async(args=[str(object_id)], retry=False)
@@ -88,7 +88,24 @@ def dispatch(job, object_id, background_tasks):
         from app.modules.requests.runner import run_request
         from app.modules.photos.class_photos import run as run_class_photo
         from app.core.growth_videos import run as run_growth_video
-        from app.core.consultation_notes import run as run_consultation_note
         background_tasks.add_task({"daily_note": run_daily_note_drafts, "request": run_request,
                                    "redraft": redraft_request, "class_photo": run_class_photo, "growth_video": run_growth_video,
                                    "consultation_note": run_consultation_note}[job], object_id)
+
+
+def run_consultation_note(note_id):
+    from app.core.consultation_notes import run
+    from app.modules.orchestration import entry
+
+    if settings.data_backend == "mock" or not entry.run_source("consult_summary", note_id):
+        run(note_id)
+
+
+def dispatch_if_a(request_id, background_tasks):
+    from app.core.db import transaction
+    from app.modules.orchestration import store
+
+    with transaction() as conn:
+        design = store.started_design(conn, "request", request_id)
+    if design == "a":
+        dispatch("request", request_id, background_tasks)

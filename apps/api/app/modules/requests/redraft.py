@@ -39,42 +39,28 @@ def conversation(connection, req, *, input_version=None):
     return "\n".join(lines), rows[-1]["created_at"] if rows else req["created_at"]
 
 
-def dispatch_request(incident, ports, claim, *, lease_until, **options):
-    """20에서 첫 글과 추가 글에 공통으로 사용한다. 옛 판은 분류 저장 전에 닫는다."""
-    from agents.graphs.dispatch import dispatch
+def recheck_reply(conn, scope, result):
+    """검토와 공개 카드가 같은 검증 결과를 저장하도록 원문을 다시 읽는다."""
+    from agents.compare.holds import answer_gap
+    from agents.graphs import answer
+    from agents.graphs.role_tools import stopped
     from app.modules.documents import reply_service
 
-    class Superseded(Exception):
-        pass
-
-    class VersionedRequests:
-        def __getattr__(self, name):
-            return getattr(ports.requests, name)
-
-        def save_classification(self, conn, org, rid, fields):
-            req = ports.requests.get_request(conn, org, rid, lock=True)
-            if not reply_service.current_input(conn, req, incident.input_version):
-                raise Superseded
-            ports.requests.save_classification(conn, org, rid, fields)
-
-    org = incident.org_id
-    with ports.transaction() as conn:
-        root = ports.store.get_dispatch(conn, org, claim.dispatch_id)
-        if (root["incident_id"], root["input_version"], root["seq"], root["classroom_id"], root["child_id"],
-                root["teacher_id"]) != (incident.incident_id, incident.input_version, None, incident.scope.classroom_id,
-                                       incident.scope.child_id, incident.scope.teacher_id):
-            raise PermissionError("분류 배정과 입력 판이 달라요")
-        req = reply_service.request_input(conn, incident)
-        if not reply_service.current_input(conn, req, incident.input_version):
-            ports.store.register_items(conn, org, claim, ())
-            return ()
-    try:
-        return dispatch(incident, replace(ports, requests=VersionedRequests()), claim, lease_until=lease_until,
-                        body=req["body"], **options)
-    except Superseded:
-        with ports.transaction() as conn:
-            ports.store.register_items(conn, org, claim, ())
-        return ()
+    for index, draft in enumerate(result.cards):
+        if draft.kind != "reply_draft" or not (evidence := draft.payload.get("evidence")):
+            continue
+        try:
+            # shortcut: 관찰 조회에 잠금 옵션이 생기면 재검증부터 커밋까지 삭제도 막는다.
+            reply_service._verify(conn, scope, result.item.work_type, evidence)
+        except ValueError:
+            fallback = answer.fallback([], answer.MISQUOTED)
+            payload = dict(text="", evidence=[], no_evidence=True, conflict=False, check_result=fallback["check_result"])
+            if "previous_text" in draft.payload:
+                payload["previous_text"] = draft.payload["previous_text"]
+            empty = replace(draft, payload=payload)
+            drafts = result.cards[:index] + (empty,) + result.cards[index + 1:]
+            result = stopped(replace(result, cards=drafts), answer_gap(payload))
+    return result
 
 
 def redraft_request(request_id):

@@ -77,7 +77,8 @@ def reserve(conn, org_id, dispatch_id, draft):
     child = draft.child_id or item["child_id"]
     _references(conn, item, draft, child)
     assignee = item["teacher_id"]
-    question = req and draft.kind == "needs_info" and item["work_type"] == req["type"] == "consultation"
+    question = req and item["work_type"] == req["type"] == "consultation" and (
+        draft.kind == "needs_info" or (draft.kind == "consult_slots" and draft.purpose == "manual"))
     if question:
         assignee = req["assignee_id"]
     elif draft.kind == "director_report" and item["work_type"] not in ("consult_prep", "consult_summary"):
