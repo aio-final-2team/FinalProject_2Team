@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/api/client";
 import { usePhotoUrl } from "@/api/feed";
@@ -17,6 +17,7 @@ type Day = { items: { id: string; file_url: string }[]; review: Review[] };
 export default function FacesV2() {
   const cls = useClassId();
   const { today } = thisWeek();
+  const fromNotes = useSearchParams()[0].get("return") === "notes";
   const q = useQuery({ queryKey: ["v2-photo-day", cls, today], queryFn: () => api<Day>(`/api/v1/classrooms/${cls}/class-photos?taken_on=${today}`) });
   const kids = useKids();
   const [done, setDone] = useState<Record<string, string>>({});
@@ -27,6 +28,8 @@ export default function FacesV2() {
   const photo = cur && q.data?.items.find((p) => p.id === cur.photo_id);
   const img = usePhotoUrl(photo?.file_url ?? "");
   const kid = (id?: string) => kids.data?.find((k) => k.id === id);
+  /* 알림장 활동 단계에서 왔으면 그 단계로 돌려보낸다(12/21) */
+  const back = fromNotes ? { to: "/teacher/notes?step=activity", label: "알림장" } : { to: "/teacher/photos", label: "사진" };
   const top = cur?.candidates[0];
   const assign = async (childId: string | null) => {
     await api(`/api/v1/class-photos/${cur.photo_id}/faces/${cur.id}`, { method: "PATCH", body: JSON.stringify({ child_id: childId }) });
@@ -35,7 +38,7 @@ export default function FacesV2() {
   };
   return (
     <>
-      <header className="hd"><div className="f1"><Link to="/teacher/photos" className="back"><Back />사진</Link><h1>얼굴 확인</h1><p className="sub num">{list.length ? `${list.length}장 중 ${list.length - left.length}장 확인` : "오늘 사진"}</p></div></header>
+      <header className="hd"><div className="f1"><Link to={back.to} className="back"><Back />{back.label}</Link><h1>얼굴 확인</h1><p className="sub num">{list.length ? `${list.length}장 중 ${list.length - left.length}장 확인` : "오늘 사진"}</p></div></header>
       <main className="main">
         {list.length > 0 && <div style={{ height: 6, borderRadius: 3, background: "var(--fill2)", overflow: "hidden" }}><div style={{ width: `${((list.length - left.length) / list.length) * 100}%`, height: "100%", background: "var(--blue)", transition: "width .3s" }} /></div>}
         {cur && top ? (
@@ -77,7 +80,7 @@ export default function FacesV2() {
             <section className="card" style={{ alignItems: "center", textAlign: "center", padding: 28 }}>
               <span className="ibx ok" style={{ width: 48, height: 48 }}><Check /></span>
               <p className="hl">{list.length ? "얼굴 확인을 마쳤어요" : "확인할 얼굴이 없어요"}</p>
-              {list.length > 0 && <Link to="/teacher/photos" className="btn" style={{ alignSelf: "stretch" }}>사진으로 돌아가기</Link>}
+              {list.length > 0 && <Link to={back.to} className="btn" style={{ alignSelf: "stretch" }}>{back.label}으로 돌아가기</Link>}
             </section>
           )
         )}

@@ -10,14 +10,14 @@ import { Empty } from "./InboxV2";
  * 데이터: GET /care-requests(CareRequestItem), 처리: POST /requests/{id}/care-decisions(useCareDecision). 상담은 받은함에서 본다.
  * 숫자 시각을 확인할 수 없는 요청은 '지금 챙길 일'에 둔다.
  */
-const TYPE = { medication: "투약", pickup: "하원 인계" } as const;
+export const CARE_TYPE = { medication: "투약", pickup: "하원 인계" } as const;
 const kstNow = () => new Date(Date.now() + 9 * 3600_000).toISOString().slice(11, 16);
 const clockMinutes = (time: string | null) => {
   const match = time?.trim().match(/^([01]?\d|2[0-3]):([0-5]\d)(?::[0-5]\d)?$/);
   return match ? Number(match[1]) * 60 + Number(match[2]) : null;
 };
 const hm = (iso?: string | null) => (iso ? new Date(Date.parse(iso) + 9 * 3600_000).toISOString().slice(11, 16) : "");
-const timeOf = (c: CareItem) => (c.type === "medication" ? c.medication_time : c.pickup_time) ?? null;
+export const careTimeOf = (c: CareItem) => (c.type === "medication" ? c.medication_time : c.pickup_time) ?? null;
 const today = () => new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 10);
 
 export default function CareV2() {
@@ -26,7 +26,6 @@ export default function CareV2() {
   const decide = useCareDecision();
   const photoOf = useKidPhotos();
   const [sheet, setSheet] = useState<CareItem | null>(null);
-  const [reject, setReject] = useState(false);
   /* 누른 뒤 서버 목록이 다시 오기 전까지 바로 '마친 일'로 보이게(목데이터 모드에서도) */
   const [local, setLocal] = useState<Record<string, { at: string; what: string }>>({});
   const [hour, minute] = kstNow().split(":").map(Number);
@@ -35,11 +34,11 @@ export default function CareV2() {
   const isOpen = (c: CareItem) => !local[c.id] && (c.status === "received" || c.status === "assigned");
   const open = items
     .filter(isOpen)
-    .map((item) => ({ item, minutes: clockMinutes(timeOf(item)) }))
+    .map((item) => ({ item, minutes: clockMinutes(careTimeOf(item)) }))
     .sort((a, b) => (a.minutes ?? -1) - (b.minutes ?? -1));
   const due = open.filter(({ minutes }) => minutes === null || minutes <= dueBy).map(({ item }) => item);
   const next = open.filter(({ minutes }) => minutes !== null && minutes > dueBy).map(({ item }) => item);
-  const finished = items.filter((c) => !isOpen(c)).map((c) => ({ id: c.id, name: c.child_name ?? "", type: TYPE[c.type], at: local[c.id]?.at ?? hm(c.completed_at ?? c.updated_at), what: local[c.id]?.what ?? c.status_label }));
+  const finished = items.filter((c) => !isOpen(c)).map((c) => ({ id: c.id, name: c.child_name ?? "", type: CARE_TYPE[c.type], at: local[c.id]?.at ?? hm(c.completed_at ?? c.updated_at), what: local[c.id]?.what ?? c.status_label }));
 
   const act = (c: CareItem, decision: "confirm" | "complete" | "reject", reason_text?: string) => {
     decide.mutate({ id: c.id, decision, version: c.version, type: c.type, reason_text });
@@ -47,10 +46,10 @@ export default function CareV2() {
     setSheet(null);
   };
   const row = (c: CareItem) => (
-    <button key={c.id} type="button" className="li" style={{ textAlign: "left", width: "100%" }} onClick={() => { setReject(false); setSheet(c); }}>
-      <span className="num s-now" style={{ width: 52, fontSize: 15, overflowWrap: "anywhere" }}>{timeOf(c) ?? "—"}</span>
+    <button key={c.id} type="button" className="li" style={{ textAlign: "left", width: "100%" }} onClick={() => setSheet(c)}>
+      <span className="num s-now" style={{ width: 52, fontSize: 15, overflowWrap: "anywhere" }}>{careTimeOf(c) ?? "—"}</span>
       <Face name={c.child_name ?? "?"} photo={photoOf(c.child_name ?? "")} size={32} />
-      <div className="f1" style={{ minWidth: 0 }}><p className="t">{c.child_name} · {TYPE[c.type]}</p><p className="m" style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{c.title}</p></div>
+      <div className="f1" style={{ minWidth: 0 }}><p className="t">{c.child_name} · {CARE_TYPE[c.type]}</p><p className="m" style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{c.title}</p></div>
       <span className="chev"><Chev /></span>
     </button>
   );
@@ -82,32 +81,39 @@ export default function CareV2() {
           </details>
         )}
       </main>
-      {c && (
-        <>
-          <div className="scrim" onClick={() => setSheet(null)} />
-          <div className="sheet" role="dialog" aria-label={`${c.child_name} ${TYPE[c.type]}`}>
+      {c && <CareSheet c={c} onClose={() => setSheet(null)} onAct={(d, why) => act(c, d, why)} />}
+    </>
+  );
+}
+
+/** 투약·하원 처리 시트. 오늘 케어와 아이 화면이 같이 쓴다(12/21) */
+export function CareSheet({ c, onClose, onAct }: { c: CareItem; onClose: () => void; onAct: (d: "confirm" | "complete" | "reject", why?: string) => void }) {
+  const photoOf = useKidPhotos();
+  const [reject, setReject] = useState(false);
+  return (
+    <>
+          <div className="scrim" onClick={onClose} />
+          <div className="sheet" role="dialog" aria-label={`${c.child_name} ${CARE_TYPE[c.type]}`}>
             <span className="grab" />
-            <span className="chip blue num" style={{ alignSelf: "flex-start" }}>{[timeOf(c), TYPE[c.type]].filter(Boolean).join(" ")}</span>
-            <div className="row" style={{ gap: 12 }}><Face name={c.child_name ?? "?"} photo={photoOf(c.child_name ?? "")} size={40} /><p className="hl dp" style={{ fontSize: 19 }}>{c.child_name} · {c.title}</p></div>
+            <span className="chip blue num" style={{ alignSelf: "flex-start" }}>{[careTimeOf(c), CARE_TYPE[c.type]].filter(Boolean).join(" ")}</span>
+            <div className="row" style={{ gap: 12, alignItems: "center" }}><Face name={c.child_name ?? "?"} photo={photoOf(c.child_name ?? "")} size={40} /><div className="f1" style={{ minWidth: 0 }}><p className="cap" style={{ fontWeight: 700, color: "var(--ink2)" }}>{c.child_name}</p><p className="hl dp" style={{ fontSize: 19, lineHeight: "26px", wordBreak: "keep-all" }}>{c.title}</p></div></div>
             <p className="cap num">보호자 요청 {hm(c.created_at ?? c.updated_at)}</p>
             {c.unregistered_pickup && <p className="ai"><img src="/v2/on.svg" alt="" /><span>등록되지 않은 분이 데리러 와요. 원에 먼저 확인해 주세요.</span></p>}
             {c.missing_fields.length > 0 && <p className="ai"><img src="/v2/on.svg" alt="" /><span>{c.missing_fields.map((f) => MISSING_LABEL[f] ?? f).join(", ")}이 적혀 있지 않아요.</span></p>}
             {reject ? (
-              <RejectBox kind={c.type} onCancel={() => setReject(false)} onDone={(why) => act(c, "reject", why)} />
+              <RejectBox kind={c.type} onCancel={() => setReject(false)} onDone={(why) => onAct("reject", why)} />
             ) : c.next_action === "confirm" ? (
               <>
                 <p className="cap">내용을 확인했으면 눌러 주세요. 보호자에게 확인 알림이 가요.</p>
-                <div className="row" style={{ gap: 8 }}><button type="button" className="btn gray" style={{ height: 52, flex: 1 }} onClick={() => setReject(true)}>반려</button><button type="button" className="b1" style={{ flex: 2 }} onClick={() => act(c, "confirm")}>확인했어요</button></div>
+                <div className="row" style={{ gap: 8 }}><button type="button" className="btn gray" style={{ height: 52, flex: 1 }} onClick={() => setReject(true)}>반려</button><button type="button" className="b1" style={{ flex: 2 }} onClick={() => onAct("confirm")}>확인했어요</button></div>
               </>
             ) : (
               <>
                 <p className="cap">{c.type === "medication" ? "실제로 먹인 뒤에 눌러 주세요." : "아이를 인계한 뒤에 눌러 주세요."} 누르면 보호자에게 완료 알림이 가요.</p>
-                <div className="row" style={{ gap: 8 }}><button type="button" className="btn gray" style={{ height: 52, flex: 1 }} onClick={() => setReject(true)}>반려</button><button type="button" className="b1" style={{ flex: 2 }} onClick={() => act(c, "complete")}>{c.type === "medication" ? "투약 완료 기록" : "인계했어요"}</button></div>
+                <div className="row" style={{ gap: 8 }}><button type="button" className="btn gray" style={{ height: 52, flex: 1 }} onClick={() => setReject(true)}>반려</button><button type="button" className="b1" style={{ flex: 2 }} onClick={() => onAct("complete")}>{c.type === "medication" ? "투약 완료 기록" : "인계했어요"}</button></div>
               </>
             )}
           </div>
-        </>
-      )}
     </>
   );
 }

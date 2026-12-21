@@ -17,7 +17,7 @@ export default function V2T05Source() {
 <section className="card tight"><p className="hl" style={{fontSize: "15px"}}>기록이 없는 아이 3명&nbsp;<span style={{color: "rgb(78, 91, 116)", fontSize: "11px"}}>이대로 두면 반 활동 문장만 들어가요.</span></p><p className="fn">도윤(결석) · 채아 · 준서<br /></p>
 <div className="row" style={{marginTop: "4px", textAlign: "justify"}}><Link to="/teacher/records" className="btn gray sm">기록 남기기</Link></div></section>
 </main>
-<div className="bbar"><Link to="/teacher/notes/activity" className="b1">활동 찾기</Link></div><span className="hbar"></span>
+<div className="bbar"><Link to="/t2/V2T06Activity" className="b1">활동 후보 보기</Link></div><span className="hbar"></span>
 
     </>
   );

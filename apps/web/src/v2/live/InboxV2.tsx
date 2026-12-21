@@ -4,6 +4,7 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { api } from "@/api/client";
 import { Chev } from "./Icons";
 import { Face, useKidPhotos } from "./media";
+import { AddButton } from "./HomeParts";
 
 /**
  * 받은함(v2). 12/18 성주: 한 줄 = 아이 이름 · 종류(문의/상담/민원) · 요약 + 상태 하나, 오른쪽 '>'. 기한·보낸 분은 쓰지 않는다.
@@ -40,7 +41,7 @@ export default function InboxV2() {
   const total = q.data?.total ?? 0;
   return (
     <>
-      <header className="hd"><div className="f1"><h1>받은함</h1><p className="sub">보호자 문의 · 상담 · 민원</p></div></header>
+      <header className="hd"><div className="f1"><h1>받은함</h1><p className="sub">보호자 문의 · 상담 · 민원</p></div><div className="acts"><AddButton /></div></header>
       <div className="under" role="tablist">
         {TABS.map((t) => (
           <button key={t.k} type="button" role="tab" aria-selected={tab === t.k} className={tab === t.k ? "on" : ""} onClick={() => { setTab(t.k); setSize(PAGE); }}>

@@ -1,15 +1,18 @@
 import { useEffect, useMemo, useState } from "react";
+import RecordSheet from "./RecordSheet";
+import { AddButton } from "./HomeParts";
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { api } from "@/api/client";
-import { clearInputId, loadInputId, saveInputId } from "@/api/notes";
+import { api, ApiError } from "@/api/client";
+import { loadInputId, notesQueryOptions, saveInputId } from "@/api/notes";
+import type { ActivityItem, DailyNote, DraftJob } from "@/domain/notes";
 import { useCareRequests } from "@/api/care";
 import { usePhotoUrl } from "@/api/feed";
 import { useSession } from "@/app/session";
-import { Back, Chev } from "./Icons";
+import { Back } from "./Icons";
 import { Empty } from "./InboxV2";
-import { AiLine, dayLong, EditField, thisWeek, useClassId, useKids } from "./media";
-import { COMMON_KEYS, KidNoteRows, NotePreview, type Note } from "./SentNotesV2";
+import { AiLine, EditField, thisWeek, useClassId, useKids } from "./media";
+import { noteDifferences, NotePreview, sharedNote } from "./SentNotesV2";
 
 /**
  * 오늘 알림장 흐름(v2, 캔버스 V2T05Source → V2T06Activity → 초안 → V2T07Check → V2T08Send → V2T05Sent).
@@ -18,9 +21,9 @@ import { COMMON_KEYS, KidNoteRows, NotePreview, type Note } from "./SentNotesV2"
  * API: daily-notes(목록), classrooms/{id}/class-photos·records, care-requests, note-activities/suggest, daily-notes/drafts(+/{id}), daily-notes/send.
  * 팀 API에 없는 마감 시각·읽음·되돌리기는 쓰지 않는다.
  */
-export type TodayNote = { id: string; child_id: string; input_id?: string | null; status: Note["status"]; version: number; sent_at?: string | null; open_checks: { id: string }[]; content: { items: { key: string; label: string; value: string; source?: unknown }[] }; photos?: { photo_id: string; file_url: string; caption?: string | null }[]; replies?: Note["replies"] };
-type Activity = { title: string; text: string; photo_ids: string[]; cover_photo_id: string | null; sources: string[]; confirmed: boolean; check_note?: string | null };
-type Photo = { id: string; file_url: string };
+export type TodayNote = DailyNote;
+type Activity = ActivityItem;
+type Photo = { id: string; file_url: string; status?: string };
 
 const TICK = <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg>;
 const STEP_NAMES = ["자료", "활동", "초안", "확인", "보냄"];
@@ -37,15 +40,20 @@ export function NoteSteps({ at }: { at: number }) {
 export const useTodayNotes = () => {
   const cls = useClassId();
   const { today } = thisWeek();
-  return useQuery({ queryKey: ["v2-today-notes", cls, today], queryFn: () => api<{ items: TodayNote[] }>(`/api/v1/daily-notes?date=${today}&classroom_id=${cls}&size=100`).then((r) => r.items) });
+  return useQuery(notesQueryOptions(cls, today));
 };
 
 export function NotesHeader({ sub, back }: { sub?: string; back?: { to: string; label: string } }) {
   const name = useSession().user?.classrooms?.[0]?.name ?? "우리 반";
   const kids = useKids().data?.length;
-  return <header className="hd"><div className="f1">{back && <Link to={back.to} className="back"><Back />{back.label}</Link>}<h1>오늘 알림장</h1><p className="sub num">{sub ?? (kids ? `${name} ${kids}명` : name)}</p></div><div className="acts">{/* 쓰는 중에도 어제 보낸 알림장·답장을 볼 수 있게(12/21) */}<Link to="/teacher/notes/past" className="btn gray sm">보낸 알림장</Link></div></header>;
+  return <header className="hd"><div className="f1">{back && <Link to={back.to} className="back"><Back />{back.label}</Link>}<h1>오늘 알림장</h1><p className="sub num">{sub ?? (kids ? `${name} ${kids}명` : name)}</p></div><div className="acts">{/* 쓰는 중에도 어제 보낸 알림장·답장을 볼 수 있게(12/21) */}<Link to="/teacher/notes/past" className="btn gray sm">보낸 알림장</Link><AddButton /></div></header>;
 }
 
+
+const pendingDraftKey = (classroomId: string, date: string) => `yuchion.v2.pendingDraft.${classroomId}.${date}`;
+function pendingDraft(classroomId: string, date: string) {
+  try { return sessionStorage.getItem(pendingDraftKey(classroomId, date)); } catch { return null; }
+}
 
 /** /teacher/notes */
 export default function NotesFlowV2() {
@@ -53,29 +61,33 @@ export default function NotesFlowV2() {
   const { today } = thisWeek();
   const notes = useTodayNotes();
   const [job, setJob] = useState<string | null>(null);
-  const [step, setStep] = useState<"source" | "activity">("source");
   const [params, setParams] = useSearchParams();
+  /* 얼굴 확인에서 돌아오면 활동 단계로(?step=activity, 12/21) */
+  const [step, setStep] = useState<"source" | "activity">(() => (params.get("step") === "activity" ? "activity" : "source"));
+  const navigate = useNavigate();
   if (notes.isLoading) return <NotesHeader />;
   if (notes.isError && !notes.data) return <NotesLoadError onRetry={() => void notes.refetch()} />;
   const list = notes.data ?? [];
   if (list.some((n) => n.status === "sent")) return <Navigate to="/teacher/notes/sent" replace />;
-  const activeJob = job ?? (list.length ? null : loadInputId(cls, today));
-  if (activeJob) return <DraftProgress inputId={activeJob} onFail={() => {
-    setJob(null);
-    if (list.length) setParams({ step: "activity" });
-    else {
-      clearInputId(cls, today);
-      setStep("activity");
-    }
-  }} />;
-  /* 확인 단계에서 '활동 고르기'로 돌아온 경우: 보내기 전이면 활동을 다시 골라 초안을 다시 만든다 */
+  const activeJob = job ?? pendingDraft(cls, today) ?? (list.length ? null : loadInputId(cls, today));
   const redo = list.length ? list.find((n) => n.input_id)?.input_id ?? loadInputId(cls, today) ?? "" : null;
   const want = params.get("step");
-  if (redo !== null && want === "source") return <SourceStep redo onNext={() => setParams({ step: "activity" })} />;
-  if (redo !== null && want === "activity")
-    return <ActivityStep redoInput={redo} onBack={() => setParams({ step: "source" })} onStarted={(id) => { saveInputId(cls, today, id); setParams({}, { replace: true }); setJob(id); }} />;
-  if (list.length) return <Navigate to="/teacher/notes/check" replace />;
-  return step === "source" ? <SourceStep onNext={() => setStep("activity")} /> : <ActivityStep onBack={() => setStep("source")} onStarted={(id) => { saveInputId(cls, today, id); setJob(id); }} />;
+  if (!activeJob && redo !== null && want === "source") return <SourceStep redo onNext={() => setParams({ step: "activity" })} />;
+  if (!activeJob && redo !== null && (want !== "activity" || !redo)) return <Navigate to="/teacher/notes/check" replace />;
+  if (!activeJob && redo === null && step === "source") return <SourceStep onNext={() => setStep("activity")} />;
+  return (
+    <ActivityStep
+      redoInput={redo ?? undefined}
+      inputId={activeJob}
+      onBack={() => redo ? navigate("/teacher/notes/check") : setStep("source")}
+      onStarted={(id) => {
+        saveInputId(cls, today, id);
+        try { sessionStorage.setItem(pendingDraftKey(cls, today), id); } catch { /* 저장 안 되면 현재 화면에서 계속 확인한다. */ }
+        setJob(id);
+        if (redo !== null) setParams({}, { replace: true });
+      }}
+    />
+  );
 }
 
 function NotesLoadError({ onRetry }: { onRetry: () => void }) {
@@ -91,7 +103,8 @@ function NotesLoadError({ onRetry }: { onRetry: () => void }) {
 function useDayPhotos() {
   const cls = useClassId();
   const { today } = thisWeek();
-  return useQuery({ queryKey: ["v2-day-photos", cls, today], queryFn: () => api<{ items: Photo[]; blurry: string[] }>(`/api/v1/classrooms/${cls}/class-photos?taken_on=${today}`) });
+  /* 얼굴 확인·사진 올리기 뒤 돌아오면 다시 받는다(대표 사진 가능 여부가 바뀜) */
+  return useQuery({ queryKey: ["v2-day-photos", cls, today], refetchOnMount: "always", queryFn: () => api<{ items: Photo[]; blurry: string[]; review?: { photo_id: string }[] }>(`/api/v1/classrooms/${cls}/class-photos?taken_on=${today}`) });
 }
 function useDayRecords() {
   const cls = useClassId();
@@ -109,8 +122,13 @@ function SourceStep({ onNext, redo }: { onNext: () => void; redo?: boolean }) {
   const care = useCareRequests(useClassId());
   const kids = useKids().data ?? [];
   const { today } = thisWeek();
-  const items = photos.data?.items ?? [];
+  const [recOpen, setRecOpen] = useState(false);
   const blurry = photos.data?.blurry?.length ?? 0;
+  const items = (photos.data?.items ?? []).filter((photo) =>
+    photo.status !== "removed" && photo.status !== "blurry" && !photos.data?.blurry?.includes(photo.id)
+  );
+  const loading = photos.isLoading || records.isLoading || care.isLoading;
+  const unavailable = photos.isError || records.isError || care.isError;
   const [supplies, setSuppliesRaw] = useState(() => loadSup(today));
   const setSupplies = (v: string) => { setSuppliesRaw(v); try { sessionStorage.setItem(SUP_KEY(today), v); } catch { /* 목데이터 */ } };
   const recs = records.data ?? [];
@@ -119,9 +137,11 @@ function SourceStep({ onNext, redo }: { onNext: () => void; redo?: boolean }) {
   const todayCare = (care.data ?? []).filter((c) => (c.created_at ?? c.updated_at).slice(0, 10) === today);
   return (
     <>
+      {recOpen && <RecordSheet onClose={() => { setRecOpen(false); void records.refetch(); }} />}
       <NotesHeader back={redo ? { to: "/teacher/notes/check", label: "알림장 확인" } : undefined} />
       <main className="main bb">
         <NoteSteps at={0} />
+        <AiLine who="알림장 AI">오늘 사진에서 고른 반 활동과 아이별 관찰 기록, 보호자 요청 처리 내용을 바탕으로 초안을 써요. 등록된 오늘 식단은 알림장에 자동으로 들어가요.</AiLine>
         {items.length > 0 && <AiLine who="사진 AI">{blurry ? `흐린 사진 ${blurry}장을 빼고, ` : ""}오늘 사진 {items.length}장을 모아 두었어요.</AiLine>}
         {/* 숫자 칸 3개(B안, 12/21): 누르는 곳이 아니라 오늘 모인 양만 보여 준다 */}
         <section className="card">
@@ -136,17 +156,22 @@ function SourceStep({ onNext, redo }: { onNext: () => void; redo?: boolean }) {
           <section className="card tight">
             <p className="hl" style={{ fontSize: 15 }}>기록이 없는 아이 {noRec.length}명 <span className="fn" style={{ fontSize: 12 }}>이대로 두면 반 활동 문장만 들어가요.</span></p>
             <p className="fn">{noRec.slice(0, 6).map((k) => k.display_name).join(" · ")}{noRec.length > 6 ? ` 외 ${noRec.length - 6}명` : ""}</p>
-            <div className="row" style={{ marginTop: 4 }}><Link to="/teacher/records?return=notes" className="btn gray sm">기록 남기기</Link></div>
+            <div className="row" style={{ marginTop: 4 }}><button type="button" className="btn gray sm" onClick={() => setRecOpen(true)}>기록 남기기</button></div>
           </section>
         )}
         <section className="card" style={{ gap: 8 }}>
               <label htmlFor="note-supplies" className="sh"><h2>준비물</h2><span className="cap">선택</span></label>
               <input id="note-supplies" className="field" maxLength={200} value={supplies} onChange={(e) => setSupplies(e.target.value)} placeholder="예: 내일 체육복, 여벌 옷" style={{ height: 46, padding: "0 12px", borderRadius: 12, font: "inherit", boxShadow: "inset 0 0 0 1px var(--sep)" }} />
-              <p className="cap">짧게 적어도 알림장 AI가 보호자에게 보낼 문장으로 다듬어요. 비워 두면 가정통신문에서 내일 준비물만 찾아 넣어요.</p>
+              <p className="cap">가정에 안내할 준비물이 있으면 적어 주세요. 비워 두면 다음 등원일 가정통신문의 준비 안내를 확인해요.</p>
             </section>
       </main>
       <div className="bbar">
-        {items.length ? <button type="button" className="b1" onClick={onNext}>활동 찾기</button> : <><p className="why">사진을 올리면 사진 AI가 활동을 찾아요.</p><Link to="/teacher/photos" className="b1">반 사진 올리기</Link></>}
+        {unavailable && <p className="why" role="alert">오늘 자료를 모두 불러오지 못했어요.</p>}
+        {unavailable ? (
+          <button type="button" className="b1" onClick={() => void Promise.all([photos.refetch(), records.refetch(), care.refetch()])}>자료 다시 불러오기</button>
+        ) : (
+          <button type="button" className="b1" disabled={loading} onClick={onNext}>{loading ? "오늘 자료 불러오는 중" : items.length ? "활동 찾기" : "활동 직접 쓰기"}</button>
+        )}
       </div>
     </>
   );
@@ -160,77 +185,127 @@ const loadSup = (d: string) => { try { return sessionStorage.getItem(SUP_KEY(d))
 const PICK_KEY = (d: string) => `yuchion.v2.notePick.${d}`;
 const loadPick = (d: string): { acts: Activity[]; picked: number[] } | null => { try { return JSON.parse(sessionStorage.getItem(PICK_KEY(d)) ?? "null"); } catch { return null; } };
 
-function ActivityStep({ onBack, onStarted, redoInput }: { onBack: () => void; onStarted: (inputId: string) => void; redoInput?: string }) {
+function ActivityStep({ onBack, onStarted, redoInput, inputId }: {
+  onBack: () => void;
+  onStarted: (inputId: string) => void;
+  redoInput?: string;
+  inputId: string | null;
+}) {
   const cls = useClassId();
   const { today } = thisWeek();
   const photos = useDayPhotos();
   const records = useDayRecords();
-  const usable = useMemo(() => (photos.data?.items ?? []).map((p) => p.id).filter((id) => !(photos.data?.blurry ?? []).includes(id)), [photos.data]);
-  const suggest = useMutation({ mutationFn: () => api<{ activities: Activity[] }>(`/api/v1/classrooms/${cls}/note-activities/suggest`, { method: "POST", body: JSON.stringify({ note_date: today, photo_ids: usable, teacher_text: null }) }) });
+  const usable = useMemo(() => (photos.data?.items ?? [])
+    .filter((photo) => photo.status !== "removed" && photo.status !== "blurry" && !photos.data?.blurry?.includes(photo.id))
+    .map((photo) => photo.id), [photos.data]);
+  const suggestionPhotos = usable.slice(0, 10);
+  /* 12/21 팀 규칙(#574): 확인할 얼굴이 남은 사진은 대표 사진으로 쓰지 않는다. 확인이 끝나면 다시 대표가 된다 */
+  const pending = useMemo(() => new Set((photos.data?.review ?? []).map((r) => r.photo_id)), [photos.data]);
+  const coverOf = (a?: Activity) => (a?.cover_photo_id && !pending.has(a.cover_photo_id) ? a.cover_photo_id : null);
+  const suggest = useMutation({ mutationFn: () => api<{ activities: Activity[] }>(`/api/v1/classrooms/${cls}/note-activities/suggest`, { method: "POST", body: JSON.stringify({ note_date: today, photo_ids: suggestionPhotos, teacher_text: null }) }) });
   const saved = useMemo(() => loadPick(today), [today]);
   const [acts, setActs] = useState<Activity[]>(saved?.acts ?? []);
-  const [picked, setPicked] = useState<number[]>(saved?.picked ?? [0]);
+  const [picked, setPicked] = useState<number[]>(saved?.picked.filter((index) => !!saved.acts[index]) ?? [0]);
   const [editing, setEditing] = useState<number | null>(null);
   const [limit, setLimit] = useState(false);
   const [err, setErr] = useState("");
+  const [manualOpen, setManualOpen] = useState(false);
+  const [manual, setManual] = useState("");
+  const requestSuggestions = () => suggest.mutate(undefined, { onSuccess: (r) => setActs(r.activities) });
   useEffect(() => {
-    if (photos.data && !acts.length && !suggest.data && !suggest.isPending && !suggest.isError) suggest.mutate(undefined, { onSuccess: (r) => setActs(r.activities) });
-  }, [photos.data, suggest, acts.length]);
+    if (!inputId && !redoInput && usable.length && !acts.length && !suggest.data && !suggest.isPending && !suggest.isError) {
+      suggest.mutate(undefined, { onSuccess: (r) => setActs(r.activities) });
+    }
+  }, [inputId, redoInput, usable.length, suggest, acts.length]);
   const create = useMutation({
     mutationFn: () => {
+      if (redoInput) return api<DraftJob>(`/api/v1/daily-notes/drafts/${redoInput}/regenerate`, { method: "POST" });
       const supplies = loadSup(today);
       const memo = new Map<string, string[]>();
       for (const r of records.data ?? []) memo.set(r.child_id, [...(memo.get(r.child_id) ?? []), r.body]);
-      const items = [...picked].sort((a, b) => a - b).map((i) => acts[i]).map(({ check_note: _c, ...a }) => ({ ...a, text: a.text.trim(), confirmed: true }));
+      const items = manualOpen ? [] : [...picked]
+        .sort((a, b) => a - b)
+        .map((index) => acts[index])
+        .map(({ check_note: _checkNote, ...activity }) => ({ ...activity, cover_photo_id: coverOf(activity), text: activity.text.trim(), confirmed: true }));
       try { sessionStorage.setItem(PICK_KEY(today), JSON.stringify({ acts, picked })); } catch { /* 다음에 처음부터 고르면 된다 */ }
-      const child_memos = [...memo].map(([child_id, m]) => ({ child_id, memo: m.join(" ") }));
-      /* 다시 고르기: 같은 입력(input_id)에 새 활동을 넣어 초안을 다시 쓴다. 서버 연결 때 regenerate가 activity_items를 받아야 한다(보고서 '서버 연결 때 필요한 것') */
-      if (redoInput) return api<{ input_id: string }>(`/api/v1/daily-notes/drafts/${redoInput}/regenerate`, { method: "POST", body: JSON.stringify({ activity_items: items, child_memos, supplies: supplies.trim() }) }).then((r) => ({ input_id: r.input_id ?? redoInput }));
-      return api<{ input_id: string }>("/api/v1/daily-notes/drafts", { method: "POST", body: JSON.stringify({ classroom_id: cls, note_date: today, activities: null, activity_items: items, supplies: supplies.trim(), child_memos }) });
+      const child_memos = [...memo].flatMap(([child_id, lines]) => {
+        const memo = lines.join(" ").trim().slice(0, 500);
+        return memo ? [{ child_id, memo }] : [];
+      });
+      return api<DraftJob>("/api/v1/daily-notes/drafts", {
+        method: "POST",
+        body: JSON.stringify({
+          classroom_id: cls, note_date: today,
+          activities: manualOpen ? manual.trim() : null,
+          activity_items: items,
+          supplies: supplies.trim(), child_memos,
+        }),
+      });
     },
     onSuccess: (r) => onStarted(r.input_id),
     onError: () => setErr("초안 만들기를 시작하지 못했어요. 잠시 뒤 다시 눌러 주세요."),
   });
+  const working = !!inputId || create.isPending;
+  const hint = err || (limit ? `활동은 6개, 대표 사진은 ${MAX_COVERS}장까지 골라 주세요.` : !manualOpen && acts.length && !picked.length ? "활동을 한 개 이상 골라 주세요." : "");
+  const canCreate = redoInput ? true : !records.isPending && !records.isError &&
+    (manualOpen ? !!manual.trim() : !!(picked.length && acts.length && editing === null));
   const photoOf = (id: string | null) => (photos.data?.items ?? []).find((p) => p.id === id)?.file_url;
   return (
     <>
-      <header className="hd sm"><div className="f1"><button type="button" className="back" onClick={onBack}><Back />알림장 자료</button><h1>활동 고르기</h1></div></header>
+      <header className="hd sm"><div className="f1"><button type="button" className="back" disabled={working} onClick={onBack}><Back />{redoInput ? "알림장 확인" : "알림장 자료"}</button><h1>{redoInput ? "초안 다시 만들기" : "활동 고르기"}</h1></div></header>
       <main className="main bb">
-        <NoteSteps at={1} />
+        <NoteSteps at={inputId ? 2 : 1} />
+        {inputId && <DraftProgress inputId={inputId} />}
+        {redoInput && !inputId && <AiLine who="알림장 AI">처음에 쓴 활동과 관찰 기록, 준비물로 초안을 다시 만들어요. 문장을 바꾸려면 확인 화면의 아이별 알림장에서 고칠 수 있어요.</AiLine>}
+        {!redoInput && !inputId && records.isError && (
+          <button type="button" className="btn" onClick={() => void records.refetch()}>관찰 기록 다시 불러오기</button>
+        )}
+        {!redoInput && !inputId && (
+          <section className="card">
+            <button type="button" className="ln" aria-expanded={manualOpen} disabled={working} onClick={() => setManualOpen((value) => !value)}>활동 직접 쓰기</button>
+            {manualOpen && <EditField label="오늘 반 활동" max={2000} value={manual} onChange={setManual} />}
+          </section>
+        )}
         {suggest.isPending && <AiLine who="사진 AI">오늘 사진으로 활동 후보를 찾고 있어요.</AiLine>}
-        {suggest.isError && <AiLine who="사진 AI" tone="warn">활동 후보를 찾지 못했어요. 잠시 뒤 다시 열어 주세요.</AiLine>}
-        {acts.length > 0 && (() => {
+        {suggest.isError && !redoInput && !manualOpen && <section className="card">
+          <AiLine who="사진 AI" tone="warn">활동 후보를 찾지 못했어요.</AiLine>
+          <button type="button" className="btn" onClick={requestSuggestions}>활동 다시 찾기</button>
+        </section>}
+        {!redoInput && !manualOpen && acts.length > 0 && (() => {
           /* 서버 문구가 아니라 suggest 응답(activities·사진)으로 만든 안내(가안) */
           const used = new Set(acts.flatMap((a) => a.photo_ids));
-          const left = usable.filter((id) => !used.has(id)).length;
+          const left = suggestionPhotos.filter((id) => !used.has(id)).length;
           const recN = records.data?.length ?? 0;
-          return <AiLine who="사진 AI">오늘 사진 {usable.length}장{recN ? `과 관찰 기록 ${recN}개를` : "을"} 보고 반 활동 후보 {acts.length}개를 만들었어요. 활동마다 알림장에 넣을 문장과 대표 사진을 골라 두었어요.{left ? ` 맞는 활동이 없는 사진 ${left}장은 뺐어요.` : ""}</AiLine>;
+          return <AiLine who="사진 AI">오늘 사진 {suggestionPhotos.length}장{recN ? `과 관찰 기록 ${recN}개를` : "을"} 보고 반 활동 후보 {acts.length}개를 만들었어요. 활동마다 알림장에 넣을 문장과 대표 사진을 골라 두었어요.{left ? ` 맞는 활동이 없는 사진 ${left}장은 뺐어요.` : ""}</AiLine>;
         })()}
-        {acts.length > 0 && (
+        {!redoInput && !manualOpen && acts.length > 0 && (
           <>
             <div className="sh" style={{ padding: "4px 4px 0" }}><h2>활동 후보 {acts.length}개</h2><span className="cap">{picked.length}개 고름</span></div>
             <div style={{ display: "grid", gap: 10 }}>
               {acts.map((a, i) => {
                 const on = picked.includes(i);
-                const cover = photoOf(a.cover_photo_id);
+                /* 대표가 얼굴 확인을 기다리면 같은 활동의 다른 사진을 보여 준다(보낼 때 대표로는 안 씀) */
+                const cover = photoOf(coverOf(a) ?? a.photo_ids.find((id) => !pending.has(id) && usable.includes(id)) ?? null);
+                const waitFace = !!a.cover_photo_id && !coverOf(a);
                 const toggle = () => {
                   if (on) { setLimit(false); setPicked((v) => v.filter((x) => x !== i)); return; }
                   /* 서버: 대표 사진은 하루 최대 3장(core/note_activities.py). 대표 사진이 3장을 넘게 되면 더 고르지 않는다 */
-                  const covers = new Set([...picked, i].map((x) => acts[x]?.cover_photo_id).filter(Boolean));
-                  if (covers.size > MAX_COVERS) { setLimit(true); return; }
+                  const covers = new Set([...picked, i].map((x) => coverOf(acts[x])).filter(Boolean));
+                  if (covers.size > MAX_COVERS || picked.length >= 6) { setLimit(true); return; }
                   setLimit(false);
                   setPicked((v) => [...v, i]);
                 };
                 return (
                   <section key={a.title + i} className="card" style={{ position: "relative", padding: 12, gap: 10, boxShadow: on ? "inset 0 0 0 2px var(--blue), var(--shadow)" : undefined, transition: "box-shadow .15s ease" }}>
                     <label className="row" style={{ gap: 12, cursor: "pointer", alignItems: "flex-start" }}>
-                      <input type="checkbox" aria-label={a.title} checked={on} onChange={toggle} style={{ position: "absolute", opacity: 0, width: 1, height: 1 }} />
+                      <input type="checkbox" aria-label={a.title} checked={on} disabled={working} onChange={toggle} style={{ position: "absolute", opacity: 0, width: 1, height: 1 }} />
                       {cover ? <ThumbFit url={cover} /> : <span style={{ width: 96, height: 72, borderRadius: 10, background: "var(--fill2)", flex: "none" }} />}
                       <span className="f1" style={{ minWidth: 0 }}>
                         <span className="t" style={{ display: "block", fontWeight: 700 }}>{a.title}</span>
                         <span className="m" style={{ display: "block", marginTop: 2 }}>사진 {a.photo_ids.length}장</span>
+                        {waitFace && <Link to="/teacher/photos/faces?return=notes" onClick={(e) => { e.stopPropagation(); /* 얼굴 확인하고 돌아와도 고른 활동이 남게 */ try { sessionStorage.setItem(PICK_KEY(today), JSON.stringify({ acts, picked })); } catch { /* 처음부터 고르면 된다 */ } }} className="m" style={{ display: "block", marginTop: 2, color: "var(--blue)", fontWeight: 700 }}>얼굴 확인 뒤 대표로 써요 ›</Link>}
                         {editing !== i && <span className="m" style={{ display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden", marginTop: 4, color: "var(--ink2)" }}>{a.text}</span>}
-                        {on && editing !== i && <button type="button" onClick={(e) => { e.preventDefault(); setEditing(i); }} style={{ marginTop: 6, color: "var(--blue)", fontWeight: 700, fontSize: 14, display: "inline-flex", alignItems: "center", gap: 4 }}>{I_PEN} 문장 고치기</button>}
+                        {on && !working && editing !== i && <button type="button" onClick={(e) => { e.preventDefault(); setEditing(i); }} style={{ marginTop: 6, color: "var(--blue)", fontWeight: 700, fontSize: 14, display: "inline-flex", alignItems: "center", gap: 4 }}>{I_PEN} 문장 고치기</button>}
                       </span>
                       <span aria-hidden="true" style={{ width: 24, height: 24, borderRadius: 12, flex: "none", display: "grid", placeItems: "center", background: on ? "var(--blue)" : "transparent", boxShadow: on ? "none" : "inset 0 0 0 2px var(--ink3)", color: "#fff", transition: "background .15s ease" }}>
                         {on && <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6 9 17l-5-5" /></svg>}
@@ -256,9 +331,9 @@ function ActivityStep({ onBack, onStarted, redoInput }: { onBack: () => void; on
         )}
       </main>
       <div className="bbar">
-        <p className="why" role="status">{err || (limit ? `대표 사진은 하루 ${MAX_COVERS}장까지라 활동은 ${MAX_COVERS}개까지 고를 수 있어요.` : picked.length ? "식단은 다음 단계에서 같이 확인해요." : "활동을 한 개 이상 골라 주세요.")}</p>
-        <button type="button" className={`b1${picked.length && acts.length && !create.isPending ? "" : " off"}`} disabled={!picked.length || !acts.length || create.isPending || editing !== null} onClick={() => create.mutate()}>
-          {redoInput ? "고른 활동으로 초안 다시 만들기" : picked.length > 1 ? `활동 ${picked.length}개로 초안 만들기` : "이 활동으로 초안 만들기"}
+        {hint && <p className="why" role="status">{hint}</p>}
+        <button type="button" className="b1" disabled={working || !canCreate} onClick={() => { setErr(""); create.mutate(); }}>
+          {working ? "초안 만드는 중" : redoInput ? "기존 자료로 초안 다시 만들기" : manualOpen ? "직접 쓴 활동으로 초안 만들기" : picked.length > 1 ? `활동 ${picked.length}개로 초안 만들기` : "이 활동으로 초안 만들기"}
         </button>
       </div>
     </>
@@ -272,59 +347,88 @@ function ThumbFit({ url }: { url: string }) {
 }
 
 /* ③ 초안 만드는 중: GET /daily-notes/drafts/{input_id}를 1.5초마다 본다 */
-function DraftProgress({ inputId, onFail }: { inputId: string; onFail: () => void }) {
+function DraftProgress({ inputId }: { inputId: string }) {
+  const cls = useClassId();
+  const { today } = thisWeek();
   const qc = useQueryClient();
   const nav = useNavigate();
   const kids = useKids().data?.length ?? 0;
   const [startedAt] = useState(() => Date.now()); /* 다시 만들 때 지난번 '끝남'을 캐시에서 읽지 않게 */
   const job = useQuery({ queryKey: ["v2-draft", inputId, startedAt], queryFn: () => api<{ draft_status: string; error?: { message?: string } | null }>(`/api/v1/daily-notes/drafts/${inputId}`), refetchInterval: (q) => (q.state.data?.draft_status === "succeeded" || q.state.data?.draft_status === "failed" ? false : 1500) });
+  const retry = useMutation({
+    mutationFn: () => api<DraftJob>(`/api/v1/daily-notes/drafts/${inputId}/regenerate`, { method: "POST" }),
+    onSuccess: (result) => qc.setQueryData(["v2-draft", inputId, startedAt], result),
+  });
   const st = job.data?.draft_status;
   useEffect(() => {
     if (st !== "succeeded") return;
-    void qc.invalidateQueries({ queryKey: ["v2-today-notes"] }).then(() => nav("/teacher/notes/check", { replace: true }));
-  }, [st, qc, nav]);
-  return (
-    <>
-      <NotesHeader />
-      <main className="main">
-        <NoteSteps at={2} />
-        {st === "failed" ? (
-          <>
-            <AiLine who="알림장 AI" tone="warn">초안을 다 쓰지 못했어요. 활동을 다시 골라 주세요.</AiLine>
-            <button type="button" className="b1" onClick={onFail}>활동 다시 고르기</button>
-          </>
-        ) : (
-          <>
-            <AiLine who="알림장 AI">{kids ? `${kids}명` : "아이별"} 초안을 쓰고 있어요. 다 쓰면 확인할 곳을 골라 보여 드려요.</AiLine>
-            <section className="card" aria-busy="true">
-              {[0, 1, 2].map((i) => <div key={i} style={{ height: 14, borderRadius: 7, background: "var(--fill)", width: `${90 - i * 18}%` }} />)}
-            </section>
-          </>
-        )}
-      </main>
-    </>
+    let current = true;
+    void qc.invalidateQueries({ queryKey: notesQueryOptions(cls, today).queryKey }).then(() => {
+      if (!current) return;
+      try { sessionStorage.removeItem(pendingDraftKey(cls, today)); } catch { /* 다음 조회에서 완료 상태를 다시 읽는다. */ }
+      nav("/teacher/notes/check", { replace: true });
+    });
+    return () => { current = false; };
+  }, [st, cls, today, qc, nav]);
+  if (st === "failed" || job.isError) return (
+    <section className="card">
+      <AiLine who="알림장 AI" tone="warn">초안을 준비하지 못했어요.</AiLine>
+      <button type="button" className="btn" disabled={retry.isPending || job.isFetching} onClick={st === "failed" ? () => retry.mutate() : () => void job.refetch()}>
+        {retry.isPending ? "다시 요청하는 중" : st === "failed" ? "초안 만들기 다시 시도" : "진행 상태 다시 확인"}
+      </button>
+      {retry.isError && <p className="cap" role="alert">다시 시작하지 못했어요. 잠시 뒤 다시 눌러 주세요.</p>}
+    </section>
   );
+  return <div role="status"><AiLine who="알림장 AI">{kids ? `${kids}명` : "아이별"} 초안을 쓰고 있어요. 다 쓰면 확인할 곳을 보여 드려요.</AiLine></div>;
 }
 
-/* ⑤ 보내기 확인 시트(V2T08Send). 확인 화면 아래 버튼에서 연다 */
-export function SendSheet({ notes, onClose }: { notes: TodayNote[]; onClose: () => void }) {
+export function SendPreview({ notes }: { notes: TodayNote[] }) {
   const cls = useClassId();
   const { today } = thisWeek();
   const nav = useNavigate();
   const qc = useQueryClient();
+  const kids = useKids().data ?? [];
+  const queryKey = notesQueryOptions(cls, today).queryKey;
   const [err, setErr] = useState("");
+  const [editing, setEditing] = useState<{ noteId: string; values: string[]; version: number | undefined } | null>(null);
+  const [editErr, setEditErr] = useState("");
+  const save = useMutation({
+    mutationFn: ({ note, values, version }: { note: TodayNote; values: string[]; version: number | undefined }) =>
+      api<{ note: TodayNote }>(`/api/v1/daily-notes/${note.id}`, {
+        method: "PATCH",
+        body: JSON.stringify({
+          version,
+          confirm: true,
+          content: { items: note.content.items.map(({ key, label, source }, index) =>
+            ({ key, label, source, value: values[index].trim() })) },
+        }),
+      }),
+    onSuccess: ({ note }) => {
+      qc.setQueryData<TodayNote[]>(queryKey, (current) => current?.map((item) => item.id === note.id ? note : item));
+      setEditing(null);
+    },
+    onError: (error) => {
+      if (error instanceof ApiError && error.status === 409) {
+        setEditing(null);
+        void qc.invalidateQueries({ queryKey });
+      }
+      setEditErr(error instanceof ApiError && error.status === 409
+        ? "알림장이 바뀌었어요. 최신 내용을 확인하고 다시 고쳐 주세요."
+        : "고친 내용을 저장하지 못했어요. 다시 눌러 주세요.");
+    },
+  });
   const send = useMutation({
     onMutate: () => setErr(""),
     mutationFn: async () => {
       // 검사에 통과한 draft도 서버에서 ready로 확인한 뒤에만 보낼 수 있다.
-      const latest = await api<{ items: TodayNote[] }>(`/api/v1/daily-notes?date=${today}&classroom_id=${cls}&size=100`);
+      const latest = await notesQueryOptions(cls, today).queryFn();
       const previewedVersions = new Map(notes.map((n) => [n.id, n.version]));
-      if (latest.items.length !== notes.length || latest.items.some((n) =>
+      if (latest.length !== notes.length || latest.some((n) =>
         previewedVersions.get(n.id) !== n.version || n.open_checks.length > 0 || n.status === "needs_check"
       )) {
-        throw new Error("note batch changed");
+        throw new Error("알림장이 바뀌었어요. 최신 내용을 확인하고 다시 보내 주세요.");
       }
-      for (const note of latest.items.filter((n) => n.status === "draft")) {
+      for (const note of latest.filter((n) => n.status === "draft")) {
         await api(`/api/v1/daily-notes/${note.id}`, {
           method: "PATCH",
           body: JSON.stringify({ version: note.version, confirm: true }),
@@ -334,81 +438,86 @@ export function SendSheet({ notes, onClose }: { notes: TodayNote[]; onClose: () 
         method: "POST",
         body: JSON.stringify({ classroom_id: cls, note_date: today }),
       });
-      if (!result.sent_count && latest.items.some((n) => n.status !== "sent")) throw new Error("no notes sent");
+      if (!result.sent_count && latest.some((n) => n.status !== "sent")) throw new Error("이번에 보낸 알림장이 없어요. 최신 상태를 확인해 주세요.");
+      return result.sent_count;
     },
-    onSuccess: async () => {
-      await Promise.all([
-        qc.invalidateQueries({ queryKey: ["v2-today-notes", cls, today] }),
-        qc.invalidateQueries({ queryKey: ["v2-notes", cls, today] }),
-        qc.invalidateQueries({ queryKey: ["v2-sent-one", cls, today] }),
-      ]);
-      nav("/teacher/notes/sent", { replace: true });
+    onSuccess: (sentCount) => {
+      void qc.invalidateQueries({ queryKey });
+      nav(`/teacher/notes/history?date=${today}`, { replace: true, state: { sentCount } });
     },
-    onError: () => {
-      void qc.invalidateQueries({ queryKey: ["v2-today-notes", cls, today] });
-      setErr("보내지 못했어요. 계속 확인하기를 눌러 알림장을 다시 살펴봐 주세요.");
+    onError: (error) => {
+      void qc.invalidateQueries({ queryKey });
+      if (error instanceof ApiError && error.code === "NOTE_BATCH_BLOCKED") {
+        const blocked = (error.details as { blocked?: { child_id: string; status?: string }[] } | undefined)?.blocked ?? [];
+        const missing = blocked.filter((child) => child.status === "missing");
+        const names = missing.map((child) => kids.find((kid) => kid.id === child.child_id)?.display_name).filter(Boolean);
+        setErr(missing.length
+          ? `${names.length === missing.length ? names.join(", ") : `${missing.length}명`}의 초안이 아직 없어요. 초안 상태를 다시 확인해 주세요.`
+          : "아직 보낼 수 없는 알림장이 있어요. 초안 작성이 끝났는지와 남은 확인 항목을 다시 살펴봐 주세요.");
+        return;
+      }
+      setErr(error instanceof Error && !(error instanceof ApiError) ? error.message : "보내지 못했어요. 알림장을 살펴보고 다시 보내 주세요.");
     },
   });
-  /* 보내기 전 최종 모습(12/04 결정 + 12/21): 모든 가정이 받는 공통 알림장 한 장만. 아이별 내용은 ④ 확인에서 AI가 걸러 냈고, 보낸 뒤 '보낸 알림장'에서 아이별로 본다 */
-  const first = notes[0];
-  const common = first ? { ...first, content: { items: first.content.items.filter((l) => COMMON_KEYS.includes(l.key)) } } : null;
-  const src = (l: { source?: unknown }) => (l.source as { type?: string } | undefined)?.type;
-  const story = notes.filter((x) => x.content.items.some((l) => !COMMON_KEYS.includes(l.key) && src(l) !== "request")).length;
-  const req = notes.filter((x) => x.content.items.some((l) => src(l) === "request")).length;
+  const common = sharedNote(notes);
   return (
-    <>
-      <div className="scrim" onClick={send.isPending ? undefined : onClose} />
-      <div className="sheet" role="dialog" aria-label="알림장 보내기" style={{ maxHeight: "92%", overflowY: "auto" }}>
-        <span className="grab" />
-        <p className="hl dp" style={{ fontSize: 22 }}>{notes.length}명에게 보낼까요?</p>
-        <p className="hl" style={{ fontSize: 15 }}>모든 가정이 받는 알림장</p>
-        {common && <NotePreview note={common} day={today} />}
-        <p className="cap">{[story && `아이별 이야기 ${story}명`, req && `보호자 요청 결과 ${req}명`].filter(Boolean).join(", ") || "아이별 내용"}은 그 아이 보호자에게만 보여요.</p>
-        {err && <p className="cap" style={{ color: "var(--ink)" }}>{err}</p>}
-        <div className="row" style={{ gap: 8 }}>
-          <button type="button" className="btn gray" style={{ height: 52, flex: 1 }} disabled={send.isPending} onClick={onClose}>계속 확인하기</button>
-          <button type="button" className={`b1${send.isPending ? " off" : ""}`} style={{ flex: 1.4 }} disabled={send.isPending} onClick={() => send.mutate()}>{notes.length}명에게 보내기</button>
-        </div>
+    <section className="col" aria-label="보내기 전 미리보기" style={{ gap: 12 }}>
+      <h2 className="hl">모든 가정이 받는 공통 내용</h2>
+      {common && (common.content.items.length > 0 || !!common.photos?.length) ? <NotePreview note={common} /> :
+        <p className="cap">가정별 내용은 아래에서 확인할 수 있어요.</p>}
+      <details className="card">
+        <summary className="sh" style={{ cursor: "pointer" }}><span className="hl">아이별 내용 보기 · {notes.length}명</span></summary>
+        {notes.map((note) => {
+          const name = kids.find((kid) => kid.id === note.child_id)?.display_name ?? "아이";
+          const differences = noteDifferences(note, common);
+          const isEditing = editing?.noteId === note.id;
+          return (
+            <details key={note.id}>
+              <summary className="t" style={{ paddingBlock: 8, cursor: "pointer" }}>{name}</summary>
+              <div className="col" style={{ gap: 8 }}>
+                {isEditing ? (
+                  <>
+                    {note.content.items.map((line, index) => (
+                      <EditField key={`${line.key}-${index}`} label={line.label} max={2000} value={editing.values[index] ?? ""}
+                        onChange={(value) => setEditing({ ...editing, values: editing.values.map((item, at) => at === index ? value : item) })} />
+                    ))}
+                    <div className="row" style={{ gap: 8 }}>
+                      <button type="button" className="btn gray sm" disabled={save.isPending} onClick={() => { setEditing(null); setEditErr(""); }}>취소</button>
+                      <button type="button" className="btn sm" disabled={save.isPending || editing.values.some((value) => !value.trim())}
+                        onClick={() => { setEditErr(""); save.mutate({ note, values: editing.values, version: editing.version }); }}>고친 내용 저장</button>
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    {differences.content.items.length || differences.photos?.length ? <NotePreview note={differences} /> :
+                      <p className="cap">공통 내용만 들어 있어요.</p>}
+                    <button type="button" className="btn gray sm" disabled={!!editing || send.isPending}
+                      onClick={() => { setEditErr(""); setEditing({ noteId: note.id, values: note.content.items.map((line) => line.value), version: note.version }); }}>내용 고치기</button>
+                  </>
+                )}
+              </div>
+            </details>
+          );
+        })}
+      </details>
+      {editErr && <p className="cap" role="alert">{editErr}</p>}
+      {err && <p className="cap" role="alert">{err}</p>}
+      <div className="bbar">
+        <button type="button" className="b1" disabled={send.isPending || !!editing} onClick={() => send.mutate()}>
+          {send.isPending ? "보내는 중" : `${notes.length}명에게 보내기`}
+        </button>
       </div>
-    </>
+    </section>
   );
 }
 
-/* ⑥ 보낸 뒤(V2T05Sent) /teacher/notes/sent */
+/* 이전 주소를 열어도 오늘 보낸 알림장으로 연결한다. */
 export function SentV2() {
   const notes = useTodayNotes();
   const { today } = thisWeek();
-  const [open, setOpen] = useState(true);
   if (notes.isLoading) return <NotesHeader />;
   if (notes.isError && !notes.data) return <NotesLoadError onRetry={() => void notes.refetch()} />;
-  const sent = (notes.data ?? []).filter((n) => n.status === "sent");
-  if (!sent.length) return <Navigate to="/teacher/notes" replace />;
-  const replies = sent.reduce((a, n) => a + (n.replies?.length ?? 0), 0);
-  const rows = [...sent].sort((x, y) => (y.replies?.length ?? 0) - (x.replies?.length ?? 0)); /* 답장 온 아이 먼저 */
-  return (
-    <>
-      <NotesHeader sub={dayLong(today)} />
-      <main className="main">
-        <NoteSteps at={5} />
-        {/* 12/21 성주 시안: 가운데 온 캐릭터 + 체크, 보낸 결과 한 줄, 아이별 알림장 접기 */}
-        <section className="card" style={{ alignItems: "center", textAlign: "center", padding: "24px 20px", gap: 8 }}>
-          <span style={{ position: "relative", width: 72, height: 72 }}>
-            <img src="/v2/on.svg" alt="" style={{ width: 72, height: 72 }} />
-            <span aria-hidden style={{ position: "absolute", right: -6, bottom: -6, width: 30, height: 30, borderRadius: "50%", background: "var(--blue)", color: "#fff", display: "grid", placeItems: "center", boxShadow: "0 0 0 3px var(--card)" }}><span style={{ transform: "scale(1.4)", display: "grid" }}>{TICK}</span></span>
-          </span>
-          <p className="hl dp" style={{ fontSize: 21, marginTop: 6 }}>알림장을 가정에 보냈어요</p>
-          <p className="cap" style={{ fontSize: 14 }}>보낸 알림장에서 언제든 다시 볼 수 있어요.{replies ? ` 보호자 답장 ${replies}개가 왔어요.` : ""}</p>
-        </section>
-        <section className="card flush">
-          <button type="button" className="li" aria-expanded={open} onClick={() => setOpen((v) => !v)} style={{ width: "100%", textAlign: "left" }}>
-            <div className="f1"><p className="t">보낸 알림장 {sent.length}명 보기</p></div>
-            <span className="chev" style={{ transform: open ? "rotate(90deg)" : undefined }}><Chev /></span>
-          </button>
-          {open && <div className="list"><KidNoteRows list={rows.map((n) => ({ ...n, note_date: today, sent_at: n.sent_at ?? null, replies: n.replies ?? [] }))} date={today} inline /* 보낸 직후엔 이 자리에서만 간단히, 보낸 알림장 화면으로 안 넘김(12/21) */ /></div>}
-        </section>
-      </main>
-    </>
-  );
+  return <Navigate to={notes.data?.some((n) => n.status === "sent") ? `/teacher/notes/history?date=${today}` : "/teacher/notes"} replace />;
 }
 
 function Stat({ n, unit, label }: { n: number; unit: string; label: string }) {

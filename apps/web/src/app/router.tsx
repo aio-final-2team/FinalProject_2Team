@@ -1,4 +1,5 @@
 import { createBrowserRouter, Navigate } from "react-router";
+import { HOME, useSession } from "@/app/session";
 import { Guard } from "@/features/common/Guard";
 import { RoleLayout } from "@/layouts/RoleLayout";
 import { ClassConsentsPage } from "@/features/consent/ClassConsentsPage";
@@ -50,18 +51,26 @@ import AskV2 from "@/v2/live/AskV2";
 import InboxV2 from "@/v2/live/InboxV2";
 import ThreadV2 from "@/v2/live/ThreadV2";
 import FacesV2 from "@/v2/live/FacesV2";
+import PhotosV2 from "@/v2/live/PhotosV2";
+import FeedV2 from "@/v2/live/FeedV2";
+import ChildV2 from "@/v2/live/ChildV2";
 import NoteCheckV2 from "@/v2/live/NoteCheckV2";
 import NotesFlowV2, { SentV2 } from "@/v2/live/NotesFlowV2";
-import { BusyV2, CalendarV2, ConsentsV2, JoinV2, MealsV2, MeV2, MemoryV2, NotificationsV2, NotifySettingsV2 } from "@/v2/live/MoreV2";
+import { BusyV2, CalendarV2, NoticesV2, ConsentsV2, JoinV2, MealsV2, MeV2, MemoryV2, NotificationsV2, NotifySettingsV2 } from "@/v2/live/MoreV2";
 import { PastList, SentList, SentOne } from "@/v2/live/SentNotesV2";
 import { ParentBusPage, ParentConsultationsPage } from "@/features/parent/ParentFeaturePages";
+
+function RootEntry() {
+  const { role, account } = useSession();
+  return <Navigate to={role ? HOME[role] : account ? "/signup/start" : "/login"} replace />;
+}
 
 /** 주소 목록: Docs/Step2/유치온_T12_화면지도.md 1.4 */
 export const router = createBrowserRouter([
   /* 12/18 캔버스 v2 새 뼈대(기존 화면과 분리). 데이터 연결 전 가짜 내용 */
   { path: "/t2", element: <V2App />, errorElement: <RouteError /> },
   { path: "/t2/:screen", element: <V2App />, errorElement: <RouteError /> },
-  { path: "/", element: <Navigate to="/login" replace /> },
+  { path: "/", element: <RootEntry /> },
   { path: "/login", element: <LoginPage />, errorElement: <RouteError /> },
   /* 가입: 휴대폰 인증 → 계정 → 원장은 원 열기, 선생님·보호자는 초대 코드. 시연 계정 로그인은 그대로 둔다 */
   { path: "/signup", element: <SignupFlow />, errorElement: <RouteError /> },
@@ -94,7 +103,7 @@ export const router = createBrowserRouter([
       { index: true, element: <Navigate to="home" replace /> },
       /* 12/18 리뉴얼: 틀(StaffLayout)은 그대로, 안 페이지는 캔버스 v2 화면(가짜 내용, 데이터 연결 전) */
       { path: "home", element: <V2Screen name="V2T01Busy" /> },
-      { path: "child", element: <V2Screen name="V2T02Child" /> },
+      { path: "child", element: <V2Frame><ChildV2 /></V2Frame> }, /* 12/21 v2 아이 한 명 */
       /* 리뉴얼 전 화면(비교용, 메뉴에는 안 보임) */
       { path: "old/home", element: <TeacherHome /> },
       { path: "old/notes", element: <NotebookPage /> },
@@ -102,7 +111,7 @@ export const router = createBrowserRouter([
       { path: "old/photos", element: <PhotoPage /> },
       { path: "old/ask", element: <AskPage /> },
       { path: "all", element: <V2Screen name="V2T22All" /> },
-      { path: "records", element: <RecordsPage /> },
+      { path: "records", element: <Navigate to="/teacher/home?record=1" replace /> }, /* 12/21 기록은 시트 하나로(RecordSheet). 팀 화면은 old/records */
       { path: "notifications", element: <V2Frame><NotificationsV2 /></V2Frame> },
       { path: "old/notifications", element: <TeacherNotifications /> },
       { path: "notes", element: <V2Frame><NotesFlowV2 /></V2Frame> },
@@ -113,7 +122,7 @@ export const router = createBrowserRouter([
       { path: "notes/history", element: <V2Frame><SentList /></V2Frame> },
       { path: "notes/history/:childId", element: <V2Frame><SentOne /></V2Frame> },
       { path: "notes/past", element: <V2Frame><PastList /></V2Frame> },
-      { path: "photos", element: <PhotoPage /> },
+      { path: "photos", element: <V2Frame><PhotosV2 /></V2Frame> }, /* 12/21 v2 오늘 사진(팀 기존 화면은 old/photos) */
       { path: "photos/new", element: <Navigate to="/teacher/photos" replace /> },
       { path: "photos/tidy", element: <V2Screen name="V2T09Tidy" /> },
       { path: "photos/tag", element: <V2Screen name="V2T09Tag" /> },
@@ -126,10 +135,11 @@ export const router = createBrowserRouter([
       { path: "class/:id", element: <DocumentPage /> },
       { path: "care", element: <V2Frame><CareV2 /></V2Frame> },
       { path: "old/care", element: <CarePage /> },
-      { path: "feed", element: <V2Screen name="V2T11Feed" /> },
+      { path: "feed", element: <V2Frame><FeedV2 /></V2Frame> }, /* 12/21 v2 반 피드 */
       { path: "memory", element: <V2Frame><MemoryV2 /></V2Frame> },
       { path: "old/memory", element: <MemoryPage /> },
       { path: "calendar", element: <V2Frame><CalendarV2 /></V2Frame> },
+      { path: "notices", element: <V2Frame><NoticesV2 /></V2Frame> }, /* 12/21 가정통신문: 자료 올리는 단 한 곳 */
       { path: "old/calendar", element: <CalendarPage /> },
       { path: "busy", element: <V2Frame><BusyV2 /></V2Frame> },
       { path: "old/busy", element: <BusyPage /> },

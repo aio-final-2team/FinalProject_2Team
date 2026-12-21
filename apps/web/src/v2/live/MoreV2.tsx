@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
-import { Link, useNavigate } from "react-router";
+import { Link, useNavigate, useSearchParams } from "react-router";
 import { useSession } from "@/app/session";
 import { Back, Check, Chev } from "./Icons";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/api/client";
-import { useDocuments } from "@/api/documents";
-import { AiLine, ALLERGY_RE, dayLong, dayShort, Face, MealImg, thisWeek, useAllergyNames, useClassId, useKids, useMealPhotos, useWeekMenu } from "./media";
+import { DOC_TYPE_LABEL, useDocuments } from "@/api/documents";
+import DocUploadSheet from "./DocUploadSheet";
+import { ALLERGY_RE, dayLong, dayShort, Face, MealImg, thisWeek, useAllergyNames, useClassId, useKids, useMealPhotos, useWeekMenu } from "./media";
 
 /**
  * 캔버스 v2에 시안이 없던 '전체' 안 화면들(12/18 성주 "없는 내용은 만들어줘").
@@ -29,6 +30,22 @@ function Group({ title, children }: { title: string; children: React.ReactNode }
     </section>
   );
 }
+/* 주 단위 고르기(지난주·이번주·다음주). 식단표·가정통신문이 같은 모양을 쓴다(12/21 성주: 정렬이 확실히 보이게) */
+const addDays = (iso: string, n: number) => new Date(Date.parse(`${iso}T00:00:00Z`) + n * 86400_000).toISOString().slice(0, 10);
+const md = (iso: string) => `${Number(iso.slice(5, 7))}/${Number(iso.slice(8))}`;
+function WeekTabs({ items, value, onPick }: { items: { k: string; label: string; sub?: string }[]; value: string; onPick: (k: string) => void }) {
+  return (
+    <div role="tablist" aria-label="기간" style={{ display: "grid", gridTemplateColumns: `repeat(${items.length}, 1fr)`, gap: 4, padding: 4, borderRadius: 14, background: "var(--fill2)" }}>
+      {items.map((t) => (
+        <button key={t.k} type="button" role="tab" aria-selected={value === t.k} onClick={() => onPick(t.k)}
+          style={{ padding: "7px 0", borderRadius: 10, background: value === t.k ? "var(--card)" : "transparent", boxShadow: value === t.k ? "var(--shadow)" : "none", color: "var(--ink)", display: "flex", flexDirection: "column", alignItems: "center", gap: 1 }}>
+          <span style={{ fontSize: 14, fontWeight: 700 }}>{t.label}</span>
+          {t.sub && <span className="num" style={{ fontSize: 11, color: "var(--ink2)" }}>{t.sub}</span>}
+        </button>
+      ))}
+    </div>
+  );
+}
 function useToast() {
   const [msg, setMsg] = useState<string | null>(null);
   useEffect(() => {
@@ -43,27 +60,29 @@ const Row = ({ t, m, to, right }: { t: React.ReactNode; m?: React.ReactNode; to?
   return to ? <Link to={to} className="li">{inner}</Link> : <div className="li">{inner}</div>;
 };
 
-/* ── 식단표 · 원 자료 (기존 ClassPage) ── */
+/* ── 식단표 (기존 ClassPage). 식단표 파일 목록은 가정통신문 화면으로(12/21) ── */
 /**
  * 식단표 · 원 자료. 12/18 성주: 식단은 항상 사진과 함께, 아이엠스쿨 급식 카드처럼 날짜를 골라 보는 모양.
  * 데이터는 팀 API 그대로: 식단 글 = 식단표 자료(API 29) 표, 사진 = 급식 참고 사진(API 76·77), 알레르기 번호 = 식단 안내 자료
  */
 export function MealsV2() {
-  const { today, from, to } = thisWeek();
+  const { today, from: mon } = thisWeek();
+  const [wk, setWk] = useState("0");
+  const from = addDays(mon, Number(wk) * 7), to = addDays(from, 4);
   const menu = useWeekMenu(from, to);
   const photos = useMealPhotos(from, to);
   const allergy = useAllergyNames();
-  const docs = useDocuments();
   const [pick, setPick] = useState<string | null>(null);
+  const weeks = [["-1", "지난주"], ["0", "이번 주"], ["1", "다음 주"]].map(([k, label]) => ({ k, label, sub: `${md(addDays(mon, Number(k) * 7))}~${md(addDays(mon, Number(k) * 7 + 4))}` }));
   const day = menu.data.find((m) => m.date === (pick ?? today)) ?? menu.data.find((m) => m.date > today) ?? menu.data[0];
   const photo = day && photos.data?.find((p) => p.meal_date === day.date);
   const dishes = day ? day.lunch.split(/,\s*/).map((d) => ({ name: d.replace(ALLERGY_RE, "").trim(), nums: d.match(ALLERGY_RE) ?? [] })) : [];
   const nums = [...new Set([...dishes.flatMap((d) => d.nums), ...(day?.snack.match(ALLERGY_RE) ?? [])])].sort();
-  const menuDocs = (docs.data ?? []).filter((d) => d.doc_type === "menu").sort((a, b) => b.effective_from.localeCompare(a.effective_from)).slice(0, 4);
   return (
     <>
-      <Head title="식단표 · 원 자료" sub={dayLong(today)} />
+      <Head title="식단표" />
       <main className="main">
+        <WeekTabs items={weeks} value={wk} onPick={(k) => { setWk(k); setPick(null); }} />
         {menu.data.length > 0 && (
           <div role="tablist" aria-label="요일" style={{ display: "grid", gridTemplateColumns: `repeat(${menu.data.length}, 1fr)`, gap: 6 }}>
             {menu.data.map((m) => {
@@ -103,14 +122,7 @@ export function MealsV2() {
             </div>
           </section>
         ) : (
-          !menu.isLoading && <p className="cap">등록된 식단표가 없어요</p>
-        )}
-        {menuDocs.length > 0 && (
-          <Group title="원 자료">
-            <section className="card flush"><div className="list">
-              {menuDocs.map((d) => <Row key={d.id} t={d.title} m={`${dayLong(d.effective_from).replace(/ \S+요일$/, "")}부터`} />)}
-            </div></section>
-          </Group>
+          !menu.isLoading && <p className="cap">{wk === "0" ? "등록된 식단표가 없어요" : `${weeks.find((w) => w.k === wk)?.label} 식단표가 없어요`}</p>
         )}
       </main>
     </>
@@ -118,12 +130,52 @@ export function MealsV2() {
 }
 
 /* ── 원 일정: 달력(아이엠스쿨 학사일정처럼 일정 있는 날만 점) + 고른 날 목록. 데이터는 원 일정 API(63) ── */
-type CalItem = { date: string; end_date: string | null; title: string; document_title: string; location: string; conflict?: boolean; conflict_dates?: string[]; sources?: { document_title: string }[] };
+type CalSource = { document_id: string; document_title: string; location: string };
+type CalItem = CalSource & { date: string; end_date: string | null; title: string; conflict?: boolean; conflict_dates?: string[]; sources?: CalSource[] };
 const iso = (y: number, m: number, d: number) => new Date(Date.UTC(y, m, d)).toISOString().slice(0, 10);
+const calendarName = (item: CalItem) => item.title.replace(/\s+/g, "");
+const comparisonDates = (item: CalItem) => [...new Set([item.date, ...(item.conflict_dates ?? [])])].sort();
+
+function CalendarDateComparison({ event, items, selected }: { event: CalItem; items: CalItem[]; selected: string }) {
+  return (
+    <article className="card" aria-label={`${event.title} 날짜 비교`}>
+      <div className="sh">
+        <h3 className="hl">{event.title}</h3>
+        <span className="chip ai">날짜 다름</span>
+      </div>
+      <p className="cap">원문에서 시작일을 확인해 주세요.</p>
+      <dl className="list" style={{ margin: 0 }}>
+        {comparisonDates(event).map((date) => {
+          const sources = new Map(items
+            .filter((item) => item.date === date && calendarName(item) === calendarName(event))
+            .flatMap((item) => item.sources?.length ? item.sources : [item])
+            .map((source) => [source.document_id, source]));
+          return (
+            <div key={date} className="li" style={{ display: "grid", gridTemplateColumns: "auto minmax(0, 1fr)", alignItems: "start", gap: 12 }}>
+              <dt className="t num" style={{ paddingTop: 9 }}>{dayLong(date).replace(/ [일월화수목금토]요일$/, "")}</dt>
+              <dd style={{ margin: 0, minWidth: 0 }}>
+                {[...sources.values()].map((source) => (
+                  <Link key={source.document_id} to={`/teacher/class/${source.document_id}`} state={{ calendarDate: selected }}
+                    className="row" style={{ justifyContent: "space-between", gap: 8, minHeight: 36, color: "var(--blue)", fontWeight: 700, fontSize: 14 }}>
+                    {source.document_title}<span className="chev"><Chev /></span>
+                  </Link>
+                ))}
+              </dd>
+            </div>
+          );
+        })}
+      </dl>
+    </article>
+  );
+}
+
 export function CalendarV2() {
   const { today } = thisWeek();
-  const [ym, setYm] = useState({ y: Number(today.slice(0, 4)), m: Number(today.slice(5, 7)) - 1 });
-  const [sel, setSel] = useState(today);
+  const [params] = useSearchParams();
+  const suppliedDate = params.get("date");
+  const firstDate = suppliedDate && /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(suppliedDate) ? suppliedDate : today;
+  const [ym, setYm] = useState({ y: Number(firstDate.slice(0, 4)), m: Number(firstDate.slice(5, 7)) - 1 });
+  const [sel, setSel] = useState(firstDate);
   const from = iso(ym.y, ym.m, 1), to = iso(ym.y, ym.m + 1, 0);
   const q = useQuery({ queryKey: ["calendar", from, to], queryFn: () => api<{ items: CalItem[] }>(`/api/v1/calendar?from=${from}&to=${to}`).then((r) => r.items) });
   const items = q.data ?? [];
@@ -133,10 +185,19 @@ export function CalendarV2() {
   const cells = [...Array(lead).fill(null), ...Array.from({ length: days }, (_, i) => iso(ym.y, ym.m, i + 1))];
   const move = (n: number) => { const d = new Date(Date.UTC(ym.y, ym.m + n, 1)); setYm({ y: d.getUTCFullYear(), m: d.getUTCMonth() }); setSel(d.toISOString().slice(0, 10)); };
   const picked = on(sel);
+  const comparisons = new Map(items.filter((event) => event.conflict)
+    .map((event) => [JSON.stringify([calendarName(event), comparisonDates(event)]), event]));
   return (
     <>
-      <Head title="원 일정" sub="가정통신문과 월간 일정에서 찾은 날짜" />
+      <Head title="원 일정" />
       <main className="main">
+        {comparisons.size > 0 && (
+          <Group title="먼저 확인할 일정">
+            <div className="col" style={{ gap: 10 }}>
+              {[...comparisons].map(([key, event]) => <CalendarDateComparison key={key} event={event} items={items} selected={sel} />)}
+            </div>
+          </Group>
+        )}
         <section className="card">
           <div className="row" style={{ justifyContent: "space-between" }}>
             <button type="button" className="ib44" aria-label="이전 달" onClick={() => move(-1)} style={{ transform: "scaleX(-1)" }}><Chev /></button>
@@ -147,9 +208,9 @@ export function CalendarV2() {
             {["일", "월", "화", "수", "목", "금", "토"].map((w, i) => <span key={w} className="cap" style={{ paddingBottom: 4, color: i === 0 ? "#D14343" : undefined }}>{w}</span>)}
             {cells.map((d, i) => {
               if (!d) return <span key={`e${i}`} />;
-              const has = on(d).length > 0, warn = on(d).some((e) => e.conflict), isSel = d === sel, isToday = d === today;
+              const has = on(d).length > 0, warn = items.some((e) => e.conflict && e.date === d), isSel = d === sel, isToday = d === today;
               return (
-                <button key={d} type="button" onClick={() => setSel(d)} aria-label={`${dayLong(d)}${has ? `, 일정 ${on(d).length}개` : ""}`} aria-pressed={isSel}
+                <button key={d} type="button" onClick={() => setSel(d)} aria-label={`${dayLong(d)}${has ? `, 일정 ${on(d).length}개` : ""}${warn ? ", 날짜 다름" : ""}`} aria-pressed={isSel}
                   style={{ height: 44, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 3 }}>
                   <span className="num" style={{ width: 30, height: 30, borderRadius: 15, display: "grid", placeItems: "center", fontSize: 15, fontWeight: isSel || isToday ? 700 : 500,
                     background: isSel ? "var(--ink)" : "transparent", color: isSel ? "var(--page)" : isToday ? "var(--blue)" : i % 7 === 0 ? "#D14343" : "var(--ink)" }}>{Number(d.slice(8))}</span>
@@ -159,29 +220,29 @@ export function CalendarV2() {
             })}
           </div>
         </section>
-        <Group title={dayLong(sel)}>
-          <section className="card flush"><div className="list">
-            {picked.length ? picked.map((e) => (
-              <div key={e.date + e.title + e.document_title} style={{ display: "flex", flexDirection: "column", gap: 8, padding: "10px 0", borderTop: ".5px solid var(--sep)" }}>
-                <div><p className="t" style={{ fontSize: 15, fontWeight: 600 }}>{e.title}{e.end_date && <span className="cap num"> · {Number(e.date.slice(5, 7))}/{Number(e.date.slice(8))}~{Number(e.end_date.slice(5, 7))}/{Number(e.end_date.slice(8))}</span>}</p><p className="m" style={{ fontSize: 13, color: "var(--ink2)" }}>{[e.location, ...(e.sources ?? [{ document_title: e.document_title }]).map((x) => x.document_title)].filter(Boolean).join(" · ")}</p></div>
-                {e.conflict && <AiLine who="스케줄 AI" tone="warn">다른 자료에는 {(e.conflict_dates ?? []).map((x) => `${Number(x.slice(5, 7))}/${Number(x.slice(8))}`).join(", ")}로 적혀 있어요. 원에 확인해 주세요.</AiLine>}
-              </div>
-            )) : <div className="li"><p className="m">이 날 일정이 없어요</p></div>}
-          </div></section>
-        </Group>
-        {items.length > 0 && (
-          <Group title={`${ym.m + 1}월 일정 ${items.length}`}>
+        {/* 12/21 성주: 달 전체 목록은 빼고, 고른 날짜의 일정만 보여 준다 */}
+        <Group title={`${dayLong(sel)}${sel === today ? " · 오늘" : ""}`}>
+          {picked.length > 0 ? (
             <section className="card flush"><div className="list">
-              {items.map((e) => (
-                <button key={e.date + e.title} type="button" className="li" style={{ width: "100%", textAlign: "left" }} onClick={() => setSel(e.date)}>
-                  <span className="num" style={{ width: 52, flex: "none", whiteSpace: "nowrap", fontWeight: 700, color: e.date === today ? "var(--blue)" : "var(--ink2)" }}>{Number(e.date.slice(5, 7))}/{Number(e.date.slice(8))}</span>
-                  <div className="f1"><p className="t">{e.title}</p><p className="m">{e.document_title}</p></div>
+              {picked.map((e) => (
+                <div key={e.date + e.title + e.document_title} className="li" style={{ alignItems: "flex-start" }}>
+                  <div className="f1">
+                    <p className="t" style={{ fontSize: 15, fontWeight: 600 }}>
+                      {e.title}{e.end_date && <span className="cap num"> · {md(e.date)}~{md(e.end_date)}</span>}
+                    </p>
+                    <p className="m" style={{ fontSize: 13, color: "var(--ink2)" }}>
+                      {[e.location, ...(e.sources ?? [e]).map((source) => source.document_title)].filter(Boolean).join(" · ")}
+                    </p>
+                  </div>
                   {e.conflict && <span className="chip" style={{ background: "var(--lav-tint)", color: "var(--lav)" }}>날짜 다름</span>}
-                </button>
+                </div>
               ))}
             </div></section>
-          </Group>
-        )}
+          ) : (
+            !q.isLoading && <p className="cap">일정이 없어요</p>
+          )}
+        </Group>
+        {!q.isLoading && !q.isError && items.length === 0 && <Link to="/teacher/notices" className="cap" style={{ color: "var(--blue)", fontWeight: 700 }}>가정통신문 올리기 ›</Link>}
         {q.isError && <p className="cap">일정을 불러오지 못했어요</p>}
       </main>
     </>
@@ -238,7 +299,7 @@ export function MemoryV2() {
   const kinds = [...new Set(items.map((i) => i.k))];
   return (
     <>
-      <Head title="내 AI 기억" sub="AI가 내 결정에서 배운 것이에요. 아이 이름은 가려서 저장돼요" />
+      <Head title="내 AI 기억" sub="아이 이름은 가려서 저장돼요" />
       <main className="main">
         {items.length === 0 && <p className="cap">아직 기억한 내용이 없어요</p>}
         {kinds.map((k) => (
@@ -253,7 +314,7 @@ export function MemoryV2() {
             </div></section>
           </Group>
         ))}
-        <p className="cap">지우면 AI가 더 이상 이 내용을 참고하지 않아요.</p>
+        <p className="cap">지우면 AI가 참고하지 않아요.</p>
       </main>
       {toast}
     </>
@@ -266,7 +327,7 @@ export function JoinV2() {
   const [toast, say] = useToast();
   return (
     <>
-      <Head title="보호자 연결 요청" sub="아이 보호자가 맞는지 확인하고 연결해요." />
+      <Head title="보호자 연결 요청" />
       <main className="main">
         {state === "wait" ? (
           <section className="card">
@@ -301,7 +362,7 @@ export function BusyV2() {
   const days = [...new Set(list.map((b) => b.d))];
   return (
     <>
-      <Head title="바쁜 시간" sub="수업이나 회의처럼 상담을 받을 수 없는 시간을 등록해 두세요" />
+      <Head title="바쁜 시간" sub="상담을 받을 수 없는 시간" />
       <main className="main">
         <section className="card">
           <div className="sh"><h2>바쁜 시간 등록</h2><span className="chip num">12월 11일 금요일</span></div>
@@ -364,7 +425,7 @@ export function NotifySettingsV2() {
   const same = s !== "" && s === e;
   return (
     <>
-      <Head title="알림 받는 시간" sub="정한 시간에 온 알림은 끝나는 시간에 한 번에 알려 드려요" back="알림" to="/teacher/notifications" />
+      <Head title="알림 받는 시간" back="알림" to="/teacher/notifications" />
       <main className="main">
         <section className="card">
           <div className="sh"><h2>알림을 미룰 시간</h2></div>
@@ -372,7 +433,7 @@ export function NotifySettingsV2() {
             <label className="f1"><span className="cap">시작</span><input type="time" className="field" style={{ width: "100%", marginTop: 4 }} value={s} onChange={(x) => setS(x.target.value)} /></label>
             <label className="f1"><span className="cap">끝</span><input type="time" className="field" style={{ width: "100%", marginTop: 4 }} value={e} onChange={(x) => setE(x.target.value)} /></label>
           </div>
-          <p className="cap">{same ? "시작과 끝이 같을 수 없어요" : "밤을 넘겨도 돼요. 예를 들어 22:00부터 07:00까지로 정할 수 있어요. 아이 안전 알림은 시간과 관계없이 바로 와요."}</p>
+          <p className="cap">{same ? "시작과 끝이 같을 수 없어요" : "이 시간 알림은 끝날 때 한 번에 와요. 아이 안전 알림은 바로 와요."}</p>
           <div className="row" style={{ gap: 8 }}>
             <button type="button" className="btn gray f1" onClick={() => { setS(""); setE(""); }}>비우기</button>
             <button type="button" className="btn pri f1" disabled={same} onClick={() => say("저장했어요")}>저장</button>
@@ -401,6 +462,59 @@ export function MeV2() {
         </div></section>
         <button type="button" className="btn gray" style={{ height: 52 }} onClick={() => { signOut(); nav("/login"); }}>로그아웃</button>
       </main>
+    </>
+  );
+}
+
+/* ── 가정통신문: 원 자료를 올리는 단 한 곳(12/21 성주). 원 일정·식단표는 여기 올린 자료에서 채워지고 보기만 한다.
+   목록 = 자료 목록 API(GET documents), 올리기 = 팀 자료 올리기 시트(POST documents, 날짜가 다르면 게시 보류) ── */
+const DOC_ORDER = ["notice", "schedule", "menu", "policy"] as const;
+export function NoticesV2() {
+  const { user } = useSession();
+  const docs = useDocuments();
+  const [up, setUp] = useState(false);
+  const [toastEl, toast] = useToast();
+  const [more, setMore] = useState<string[]>([]);
+  const [kind, setKind] = useState("all");
+  const { from: mon } = thisWeek();
+  const SPANS = [["next", "앞으로 적용"], ["this", `이번 주 (${md(mon)}~${md(addDays(mon, 6))})`], ["last", `지난주 (${md(addDays(mon, -7))}~${md(addDays(mon, -1))})`], ["older", "그 전"]] as const;
+  const spanOf = (d: string) => (d > addDays(mon, 6) ? "next" : d >= mon ? "this" : d >= addDays(mon, -7) ? "last" : "older");
+  const list = (docs.data ?? []).filter((d) => (DOC_ORDER as readonly string[]).includes(d.doc_type) && (d.status === "active" || d.status === "conflict_pending"))
+    .sort((a, b) => b.effective_from.localeCompare(a.effective_from));
+  const held = list.filter((d) => d.status === "conflict_pending");
+  const shown = list.filter((d) => d.status === "active" && (kind === "all" || d.doc_type === kind));
+  const from = (d: { effective_from: string }) => `${dayLong(d.effective_from).replace(/ \S+요일$/, "")}부터`;
+  return (
+    <>
+      <Head title="가정통신문" right={<button type="button" className="btn sm" onClick={() => setUp(true)}>자료 올리기</button>} />
+      <main className="main">
+        {held.length > 0 && (
+          <Group title="게시 보류">
+            <section className="card flush"><div className="list">
+              {held.map((d) => <Row key={d.id} t={d.title} m={<span style={{ color: "#D14343", fontWeight: 700 }}>다른 자료와 날짜가 달라요</span>} to={`/teacher/class/${d.id}?from=notices`} />)}
+            </div></section>
+          </Group>
+        )}
+        <WeekTabs items={[{ k: "all", label: "전체" }, ...DOC_ORDER.map((t) => ({ k: t, label: DOC_TYPE_LABEL[t] }))]} value={kind} onPick={setKind} />
+        {/* 12/21 성주: 언제 자료인지 바로 보이게 적용 시작일 기준 최신순, 이번 주·지난주·그 전으로 나눔 */}
+        {SPANS.map(([key, label]) => {
+          const rows = shown.filter((d) => spanOf(d.effective_from) === key);
+          const open = more.includes(key) || key !== "older";
+          return rows.length ? (
+            <Group key={key} title={label}>
+              <section className="card flush"><div className="list">
+                {(open ? rows : rows.slice(0, 3)).map((d) => <Row key={d.id} t={d.title} m={`${kind === "all" ? `${DOC_TYPE_LABEL[d.doc_type]} · ` : ""}${from(d)}`} to={`/teacher/class/${d.id}?from=notices`} />)}
+                {!open && rows.length > 3 && <button type="button" className="li" style={{ justifyContent: "center", color: "var(--blue)", fontWeight: 700, fontSize: 14 }} onClick={() => setMore((v) => [...v, key])}>{rows.length - 3}개 더 보기</button>}
+              </div></section>
+            </Group>
+          ) : null;
+        })}
+        {docs.isSuccess && list.length > 0 && shown.length === 0 && <p className="cap">{DOC_TYPE_LABEL[kind]} 자료가 없어요</p>}
+        {docs.isSuccess && list.length === 0 && <p className="cap">올린 자료가 없어요</p>}
+        {docs.isError && <p className="cap">자료를 불러오지 못했어요</p>}
+      </main>
+      {up && <DocUploadSheet classroomId={user?.classroom_ids[0]} onClose={() => setUp(false)} onDone={(m) => { setUp(false); toast(m); }} />}
+      {toastEl}
     </>
   );
 }
