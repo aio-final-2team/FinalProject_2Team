@@ -6,6 +6,7 @@ from datetime import timedelta
 import pytest
 from sqlalchemy import text
 
+from app.core.pii_fields import pii_text
 from agents.compare import holds
 from agents.compare.design_a.supervisor import supervise
 from tests.unit import test_compare_design_a_flow as flow
@@ -69,10 +70,11 @@ def test_close_tracks_calendar_by_version_and_reads_design_records(box, restored
     monkeypatch.setenv("NOTE_GATHER", "on")
     scope = replace(tools.STAFF, child_id=tools.PARENT.child_id)
     with restored.begin() as conn:
-        conn.execute(text("""
-            UPDATE design_a.daily_records SET body='[TEST] 탑을 쌓았어요.'
+        conn.execute(pii_text("""
+            UPDATE design_a.daily_records SET body=:body
             WHERE child_id=:child AND note_date=:day AND deleted_at IS NULL
-        """), dict(child=scope.child_id, day=scope.today))
+        """, writes={"body": "daily_records.body"}),
+                     dict(body="[TEST] 탑을 쌓았어요.", child=scope.child_id, day=scope.today))
     first = box("daily_note", scope)
     rows = first.call("calendar", {"query": "과학관"})
     assert rows
