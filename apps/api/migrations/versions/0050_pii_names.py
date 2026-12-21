@@ -6,7 +6,7 @@ from sqlalchemy import text
 from app.core.field_crypto import decrypt, encrypt, keyring
 
 revision = "0050"
-down_revision = "0037"
+down_revision = "0049"
 branch_labels = None
 depends_on = None
 

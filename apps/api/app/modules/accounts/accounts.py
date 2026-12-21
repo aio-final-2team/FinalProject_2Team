@@ -131,9 +131,9 @@ def withdraw_in(connection, account_id, password=None, *, check=True):
                    videos=f"growth_videos WHERE requester_id IN {mine}", consents=f"user_consents WHERE user_id IN {mine}",
                    guardians=f"child_guardians WHERE user_id IN {mine}", rules=f"memory_rules WHERE owner_id IN {mine}",
                    memories=f"memories WHERE owner_id IN {mine} AND (content<>'' OR structured<>'{{}}'::jsonb)",
-                   joins="join_requests WHERE account_id=:account", phones="phone_verifications WHERE phone=:phone",
+                   joins="join_requests WHERE account_id=:account", phones="phone_verifications WHERE phone_index=:phone",
                    identity="accounts WHERE id=:account AND (phone IS NOT NULL OR kakao_id IS NOT NULL OR password_hash IS NOT NULL)")
-    params = dict(key, phone=account.phone)
+    params = dict(key, phone=index_value(account.phone, "phone_verifications.phone"))
     before = row_counts(connection, targets, params)
     for member in members:
         names.extend(_delete_content(connection, member))

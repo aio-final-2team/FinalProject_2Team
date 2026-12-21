@@ -154,9 +154,12 @@ def sweep(*, model=None):
             for row in rows:
                 try:
                     with conn.begin_nested():
-                        names = conn.scalars(text("SELECT display_name FROM children WHERE org_id=:org UNION "
-                                                  "SELECT display_name FROM users WHERE org_id=:org"),
-                                             dict(org=row['org_id'])).all()
+                        from app.core.pii_fields import read_value
+                        roster = conn.execute(text("SELECT display_name, 'children.display_name' AS field "
+                                                   "FROM children WHERE org_id=:org UNION ALL "
+                                                   "SELECT display_name, 'users.display_name' AS field "
+                                                   "FROM users WHERE org_id=:org"), dict(org=row['org_id']))
+                        names = [read_value(name, field) for name, field in roster]
                         with ai_run('quality_scoring', 'judge', org_id=row['org_id'], child_id=row['child_id'],
                                     target_type=row['target_type'], target_id=row['id'], prompt_version=VERSION):
                             criteria = evaluate(row['feature'], row['inputs'], row['output'], names=names, model=model)
