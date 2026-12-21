@@ -10,7 +10,6 @@ from uuid import UUID, uuid4
 
 import pytest
 from alembic import command
-from db.seeds.pii import seed_text
 from app.core.pii_fields import codec_row
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError

@@ -8,6 +8,7 @@ from pathlib import Path
 
 import pytest
 from sqlalchemy import text
+from app.core.pii_fields import event_query
 
 from app.core.pii_fields import pii_text
 from app.core.field_crypto import encrypt
@@ -50,7 +51,7 @@ def test_bus_cleanup(seeded_db, idle):
     else:
         bus.update(actor, ride)
     with seeded_db.connect() as c:
-        rows = dict(c.execute(text("SELECT action,detail FROM events WHERE detail->>'run_id'=:ride"),
+        rows = dict(c.execute(event_query("SELECT action,jsonb_build_object('detail',detail,'secure_detail',secure_detail) AS detail FROM events WHERE detail->>'run_id'=:ride"),
                               dict(ride=str(ride))).all())
     assert rows["completed"] == dict(run_id=str(ride), reason="idle" if idle else "manual")
     assert rows["checked"] == dict(rows["completed"], remaining_position_count=0)
@@ -86,7 +87,7 @@ def test_due_deleted_remaining(seeded_db, caplog):
     log_policy.purge_expired()
     assert purge_withdrawn.purge_due(child) == 1
     with seeded_db.connect() as c:
-        detail = c.execute(text("SELECT detail FROM events WHERE action='child_records_purged'")).scalar_one()
+        detail = c.execute(event_query("SELECT jsonb_build_object('detail',detail,'secure_detail',secure_detail) AS detail FROM events WHERE action='child_records_purged'")).scalar_one()
     assert detail["due"]["children"] == detail["deleted"]["children"] == 1
     assert not any(detail["remaining"].values())
     for target in ["access_logs", "care_note"]:

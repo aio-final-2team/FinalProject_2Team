@@ -5,6 +5,7 @@ from dataclasses import replace
 
 import pytest
 from sqlalchemy import text
+from app.core.pii_fields import event_query, event_write
 
 from app.core import config, log_policy
 from app.mock import seed
@@ -25,7 +26,7 @@ def legacy_card(db_client, seeded_db, monkeypatch):
 
 def rows(engine, rid):
     with engine.connect() as conn:
-        return conn.execute(text("SELECT id,action,detail FROM events WHERE request_id=:id ORDER BY id"),
+        return conn.execute(event_query("SELECT id,action,jsonb_build_object('detail',detail,'secure_detail',secure_detail) AS detail FROM events WHERE request_id=:id ORDER BY id"),
                             dict(id=rid)).mappings().all()
 
 
@@ -45,8 +46,8 @@ def test_care_history_hides_record_only_rows(seeded_db, legacy_card):
     rid, _ = legacy_card
     with seeded_db.begin() as conn:
         for action, extra in (("checked", log_policy.RECORD_ONLY), ("checked", {})):
-            conn.execute(text("""INSERT INTO events(org_id,request_id,actor_type,action,detail)
-                VALUES (:org,:rid,'system',:action,CAST(:detail AS jsonb))"""),
+            event_write(conn, """INSERT INTO events(org_id,request_id,actor_type,action,detail,secure_detail)
+                VALUES (:org,:rid,'system',:action,CAST(:detail AS jsonb),:secure_detail)""",
                 dict(org=seed.ORG, rid=rid, action=action, detail=json.dumps(dict(extra, probe="care"))))
         req = commands.get_request(conn, seed.ORG, rid)
         history = care.history(conn, req)

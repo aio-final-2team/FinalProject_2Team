@@ -5,6 +5,7 @@ from unittest.mock import Mock
 import pytest
 from fastapi import BackgroundTasks
 from sqlalchemy import text
+from app.core.pii_fields import pii_json
 
 from app.api.schemas.actions import NoteDraftIn
 from app.mock import seed
@@ -55,9 +56,9 @@ def test_first_review_uses_claimed_connection_at_entry(teacher, seeded_db, monke
         assert check.execute(text("""
             SELECT id, status, attempt FROM agent_dispatch WHERE incident_id=:key ORDER BY seq NULLS FIRST
         """), dict(key=key)).all() == [(root.dispatch_id, "done", 1), (item.dispatch_id, "done", 1)]
-        reviews = check.execute(text("""
+        reviews = check.execute(pii_json("""
             SELECT kind, card_id, daily_note_id, payload FROM agent_reviews WHERE incident_id=:key
-        """), dict(key=key)).all()
+        """, reads=('agent_reviews.payload',)), dict(key=key)).all()
     if kind == "photo":
         assert options["inputs"] == {"photo_ids": (key,)}
         review, = reviews
@@ -89,9 +90,9 @@ def test_legacy_note_draft_and_regeneration_after_switch(teacher, seeded_db, mon
         assert conn.execute(text("""
             SELECT count(*), count(sent_at) FROM daily_notes WHERE input_id=:key
         """), args).one() == (20, 0)
-        card = conn.execute(text("""
+        card = conn.execute(pii_json("""
             SELECT kind, status, assignee_id, draft FROM cards WHERE subject_type='daily_note_batch' AND subject_id=:key
-        """), args).one()
+        """, reads=('cards.draft',)), args).one()
         assert (card.kind, card.status, card.assignee_id) == ("daily_note", "pending", teacher.id)
         assert card.draft["summary"] == "반 알림장 확인" and card.draft["regenerated_by"] == str(teacher.id)
         assert card.draft["validation_result"] == "all_children_passed"

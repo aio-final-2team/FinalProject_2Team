@@ -32,10 +32,10 @@ def test_collaboration_matches_original_card_on_conflict_and_missing_evidence(
         evidence = []
         for title, quote in citations:
             chunk_id = next((row["id"] for row in connection.execute(seed_text(connection, """
-                SELECT ch.id,d.title FROM document_chunks ch JOIN documents d ON d.id=ch.document_id
-                WHERE ch.content LIKE :quote ORDER BY ch.id
-            """, reads=('documents.title',)), {"quote": f"%{quote}%"}).mappings()
-                if row["title"] == title), None)
+                SELECT ch.id,d.title,ch.content FROM document_chunks ch JOIN documents d ON d.id=ch.document_id
+                ORDER BY ch.id
+            """, reads=('documents.title', 'document_chunks.content'))).mappings()
+                if row["title"] == title and quote in row["content"]), None)
             assert chunk_id is not None
             evidence.append({"chunk_id": chunk_id, "quote": quote})
     setup_graph(seeded_db, monkeypatch, {"text": "[TEST] 모델 초안", "evidence": evidence,

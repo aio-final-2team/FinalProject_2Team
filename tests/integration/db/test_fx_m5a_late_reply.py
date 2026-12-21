@@ -8,6 +8,7 @@ from types import SimpleNamespace
 import anyio
 import pytest
 from sqlalchemy import text
+from app.core.pii_fields import pii_json
 
 from app.core.pii_fields import pii_text
 
@@ -127,8 +128,11 @@ def test_late_reply_preserves_changed_target(db_client, seeded_db, delayed, chan
                 conn.execute(text("DELETE FROM events WHERE request_id=:id AND detail->>'handoff_reason'='ai_timeout'"),
                              dict(id=rid))
             elif change == "wrong_timeout":
-                conn.execute(text("""UPDATE events SET detail=jsonb_set(detail,'{dispatch_id}','"other"')
-                    WHERE request_id=:id AND detail->>'handoff_reason'='ai_timeout'"""), dict(id=rid))
+                from db.seeds.pii import fixture_event_rows
+                from app.core.pii_fields import event_params
+                for event in fixture_event_rows(conn, "request_id=:id AND detail->>'handoff_reason'='ai_timeout'", dict(id=rid)):
+                    conn.execute(text("UPDATE events SET detail=CAST(:detail AS jsonb),secure_detail=:secure_detail WHERE id=:id"),
+                                 event_params(dict(id=event['id'], detail=dict(event['detail'], dispatch_id='other'))))
             else:
                 conn.execute(text("UPDATE users SET is_active=false WHERE id=:id"), dict(id=seed.TEACHER))
     before = request_snapshot(seeded_db, rid)
@@ -162,7 +166,7 @@ def test_late_verification_failure_keeps_empty_card(seeded_db, delayed, monkeypa
         if failure == "exception":
             raise RuntimeError("[TEST] private@example.org")
         with seeded_db.begin() as conn:
-            conn.execute(text("UPDATE document_chunks SET content='[TEST] 다른 원문' WHERE id=:id"),
+            conn.execute(pii_json('UPDATE document_chunks SET content=:_pii_content WHERE id=:id', writes={'_pii_content': 'document_chunks.content'}, defaults={'_pii_content': '[TEST] 다른 원문'}),
                          dict(id=result.cards[0].payload["evidence"][0]["chunk_id"]))
         return result
 

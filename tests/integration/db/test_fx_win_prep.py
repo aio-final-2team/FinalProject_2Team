@@ -6,6 +6,7 @@ from uuid import uuid4
 
 import pytest
 from sqlalchemy import text
+from app.core.pii_fields import pii_json
 
 from app.core.pii_fields import pii_text
 
@@ -45,10 +46,10 @@ def test_no_booking_preparation(prep, db_client, seeded_db):
         assert db_client.get(path, headers=auth(actor)).status_code in (403, 404)
     with seeded_db.connect() as conn:
         assert not conn.scalar(text("SELECT count(*) FROM consultation_bookings"))
-        row = conn.execute(text("""
+        row = conn.execute(pii_json("""
             SELECT d.work_type,r.* FROM agent_reviews r JOIN agent_dispatch d ON d.id=r.dispatch_id
             WHERE d.source_id=:key
-        """), dict(key=key)).one()
+        """, reads=('agent_reviews.payload',)), dict(key=key)).one()
         assert (row.work_type, row.role, row.kind) == ("consult_prep", "schedule", "director_report")
         assert row.assignee_id == seed.TEACHER
         assert not row.card_id and "오늘 관찰 1건" in row.payload["summary"] and "색종이" not in str(row.payload)

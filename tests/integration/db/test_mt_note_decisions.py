@@ -6,6 +6,8 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 from sqlalchemy import text
+from app.core.pii_fields import event_query, event_params
+from db.seeds.pii import fixture_event_rows
 
 from agents.photos import decide, faces
 from app.core import class_photos as rules, config
@@ -43,7 +45,7 @@ def test_face_candidates_and_bands(teacher, seeded_db, monkeypatch, auto):
     class_photos.assign(teacher, pid, face["id"], None)
     with seeded_db.connect() as conn:
         assert conn.scalar(text("SELECT candidates FROM class_photo_faces WHERE id=:id"), dict(id=face["id"])) == []
-        rows = conn.scalars(text("SELECT detail FROM events WHERE action='class_photo_face_decided' ORDER BY id")).all()
+        rows = conn.scalars(event_query("SELECT jsonb_build_object('detail',detail,'secure_detail',secure_detail) AS detail FROM events WHERE action='class_photo_face_decided' ORDER BY id")).all()
         assert all(s not in str(rows) for s in (PRIVATE, "embedding", "box", "private"))
         first, second = rows
         assert first["top_k"] == expected and first["offered_count"] == len(expected)
@@ -68,7 +70,7 @@ def test_failure_history_and_retry(teacher, monkeypatch, seeded_db, caplog):
     assert pid not in class_photos.pending()
     with seeded_db.begin() as conn:
         assert conn.scalar(text("SELECT status FROM class_photos WHERE id=:pid"), dict(pid=pid)) == "processing"
-        details = conn.scalars(text("SELECT detail FROM events WHERE action='tool_failed' AND detail->>'tool'='photo_analysis'")).all()
+        details = conn.scalars(event_query("SELECT jsonb_build_object('detail',detail,'secure_detail',secure_detail) AS detail FROM events WHERE action='tool_failed' AND detail->>'tool'='photo_analysis'")).all()
         assert PRIVATE not in str(details) + caplog.text
         assert len(details) == 1
         assert details[0]["photo_id"] == str(pid) and details[0]["error_type"] == "OSError"
@@ -103,10 +105,11 @@ def test_damaged_analysis_does_not_block_teacher(teacher, seeded_db, monkeypatch
     pid = upload(teacher)
     face, = analyze(monkeypatch, teacher, pid, seed.CHILD)
     with seeded_db.begin() as conn:
-        conn.execute(text("""UPDATE events SET detail=jsonb_set(detail,'{bands}','null')
-            WHERE detail->>'tool'='photo_analysis' AND detail->>'photo_id'=:pid"""), dict(pid=str(pid)))
+        for row in fixture_event_rows(conn, "detail->>'tool'='photo_analysis' AND detail->>'photo_id'=:pid", dict(pid=str(pid))):
+            conn.execute(text("UPDATE events SET detail=CAST(:detail AS jsonb),secure_detail=:secure_detail WHERE id=:id"),
+                         event_params(dict(id=row['id'], detail=dict(row['detail'], bands=None))))
     class_photos.assign(teacher, pid, face["id"], None)
     with seeded_db.connect() as conn:
-        detail = conn.scalar(text("SELECT detail FROM events WHERE action='class_photo_face_decided'"))
+        detail = conn.scalar(event_query("SELECT jsonb_build_object('detail',detail,'secure_detail',secure_detail) AS detail FROM events WHERE action='class_photo_face_decided'"))
         assert detail["corrected"] and detail["cosine_band"] is None
         assert PRIVATE not in str(detail) + caplog.text

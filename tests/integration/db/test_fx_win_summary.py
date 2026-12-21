@@ -6,6 +6,7 @@ from uuid import uuid4
 
 import pytest
 from sqlalchemy import text
+from app.core.pii_fields import pii_json
 
 from agents import consultations
 from agents.guardrails.sensitive import mask_sensitive
@@ -44,12 +45,12 @@ def test_unbooked_draft(summary, seeded_db, db_client, monkeypatch):
     assert analyze.call_count == 1 and analyze.call_args.args == (mask_sensitive(summary["transcript"]),)
     with seeded_db.connect() as conn:
         assert not conn.scalar(text("SELECT count(*) FROM consultation_bookings"))
-        note = conn.execute(text("SELECT * FROM consultation_notes")).one()
+        note = conn.execute(pii_json("SELECT * FROM consultation_notes", reads=('consultation_notes.failure_reason', 'consultation_notes.content', 'consultation_notes.ai_original'))).one()
         assert str(note.id) == key and note.content == content == note.ai_original["content"]
         assert note.ai_original["transcript"] == mask_sensitive(summary["transcript"])
         assert not note.audio_path and not note.booking_id and not note.confirmed_by and not note.confirmed_at
         assert note.status == "draft" and note.created_by == seed.TEACHER
-        row = conn.execute(text("SELECT * FROM agent_reviews")).one()
+        row = conn.execute(pii_json("SELECT * FROM agent_reviews", reads=('agent_reviews.payload',))).one()
         assert row.kind == "consult_summary" and row.assignee_id == seed.TEACHER
         assert row.consultation_note_id == note.id and not row.payload and not row.card_id
         assert not conn.scalar(text("SELECT count(*) FROM events WHERE detail ? 'transcript'"))
@@ -139,10 +140,13 @@ def test_draft_migration_and_purge(summary, seeded_db, db_client, alembic_config
     from tests.integration.db.test_migrations import schema_dump
 
     key = db_client.post(URL, headers=auth(seed.TEACHER), json=summary).json()["source_id"]
+    # 원문 JSON 모양 제약은 구조 암호화 직전 판에서 확인해요.
+    command.downgrade(alembic_config, "0053")
     with seeded_db.begin() as conn:
         for change in ("dispatch_id=NULL", "audio_path='[TEST]'", "status='confirmed'", "content='{}'::jsonb"):
             with pytest.raises(IntegrityError), conn.begin_nested():
                 conn.execute(text(f"UPDATE consultation_notes SET {change} WHERE id=:key"), dict(key=key))
+    command.upgrade(alembic_config, "head")
     before = schema_dump()
     with pytest.raises(IntegrityError):
         command.downgrade(alembic_config, "0037")
@@ -205,9 +209,9 @@ def test_analysis_failure_holds_only_this_job(summary, db_client, seeded_db, mon
     # 같은 접수를 다시 보내면 요약을 한 번 더 시도한다(장애가 이어지면 같은 H2 하나만 남는다)
     assert analyze.call_count == 2
     with seeded_db.connect() as conn:
-        hold = conn.execute(text("""
+        hold = conn.execute(pii_json("""
             SELECT d.status,h.code,h.reason FROM agent_dispatch d JOIN agent_holds h ON d.id=h.dispatch_id
-        """)).one()
+        """, reads=('agent_holds.reason',))).one()
         assert hold.status == "held" and hold.code == "H2" and "비밀" not in hold.reason
         assert not conn.scalar(text("SELECT count(*) FROM consultation_notes"))
         assert not conn.scalar(text("SELECT count(*) FROM agent_reviews"))

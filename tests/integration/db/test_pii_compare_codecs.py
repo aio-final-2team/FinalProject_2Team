@@ -3,6 +3,7 @@
 from datetime import datetime
 from types import SimpleNamespace
 
+import pytest
 from sqlalchemy import text
 
 from agents.compare import registry
@@ -11,6 +12,15 @@ from app.core.field_crypto import decrypt
 from app.core.pii_fields import pii_text
 from app.mock import seed
 from app.core.schedule import KST
+
+
+@pytest.fixture(autouse=True)
+def comparison_schema(seeded_db):
+    try:
+        yield
+    finally:
+        with seeded_db.begin() as conn:
+            conn.execute(text('DROP SCHEMA IF EXISTS design_a CASCADE'))
 
 
 def test_comparison_queries_restore_original_columns(seeded_db):

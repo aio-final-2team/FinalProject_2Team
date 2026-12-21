@@ -5,6 +5,7 @@ from time import monotonic, sleep
 
 import pytest
 from sqlalchemy import text
+from app.core.pii_fields import pii_json
 
 from app.core.pii_fields import pii_text
 
@@ -57,11 +58,11 @@ def test_erasure_waits_until_reply_and_review_commit(seeded_db, observation, mon
                 other.execute(text("SET LOCAL lock_timeout='10s'"))
                 assert records.erase(other, ORG, observation) == 1
                 # 삭제가 허용된 시점에는 카드·검토·배정 상태가 한꺼번에 커밋돼 있어야 해요.
-                return other.execute(text("""
+                return other.execute(pii_json("""
                     SELECT c.draft,r.payload,d.status FROM cards c
                     JOIN agent_reviews r ON r.card_id=c.id JOIN agent_dispatch d ON d.id=r.dispatch_id
                     WHERE c.request_id=:rid AND c.kind='reply_draft'
-                """), dict(rid=rid)).all()
+                """, reads=('cards.draft', 'agent_reviews.payload')), dict(rid=rid)).all()
 
         def before_save(conn, org, key, draft):
             if draft.kind == "reply_draft":

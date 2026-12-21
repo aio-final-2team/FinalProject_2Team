@@ -1,9 +1,12 @@
 """[TEST] 카드 저장을 위임해도 기존 회신과 두 경로의 자동 복귀 결과가 같아야 한다."""
 
+import json
 from uuid import uuid4
 
 import pytest
 from sqlalchemy import text
+from db.seeds.pii import fixture_event_rows
+from app.core.pii_fields import pii_json
 
 from app.core.pii_fields import pii_text
 
@@ -17,11 +20,11 @@ from app.modules.requests import commands, requests
 def start(conn, *, design="legacy", kind="complaint", card_kind="reply_draft", teacher=seed.TEACHER):
     req, _ = commands.intake(conn, users.get_user(seed.PARENT), design=design, type=kind,
                              child_id=seed.CHILD, body="[TEST] 질문", client_request_id=str(uuid4()), trace_id="[TEST]")
-    card = conn.execute(text("""
+    card = conn.execute(pii_json("""
         INSERT INTO cards(org_id,request_id,kind,assignee_id,status,draft,check_result,check_attempts,version)
-        VALUES (:org,:rid,:kind,:teacher,'pending','{"text":"답변","source":"기존"}','{"passed": true}',2,4)
+        VALUES (:org,:rid,:kind,:teacher,'pending',CAST(:_pii_draft AS jsonb),CAST(:_pii_check_result AS jsonb),2,4)
         RETURNING *
-    """), dict(org=seed.ORG, rid=req["id"], kind=card_kind, teacher=teacher)).mappings().one()
+    """, reads=('cards.draft', 'cards.check_result'), writes={'_pii_draft': 'cards.draft', '_pii_check_result': 'cards.check_result'}, defaults={'_pii_draft': '{"text":"답변","source":"기존"}', '_pii_check_result': '{"passed": true}'}), dict(org=seed.ORG, rid=req["id"], kind=card_kind, teacher=teacher)).mappings().one()
     return req, dict(card)
 
 
@@ -73,9 +76,8 @@ def test_expired_hold_resumes_once(seeded_db, design, kind, status):
         saved = cards.get_card(conn, seed.ORG, card["id"])
         assert (saved["status"], saved["version"], saved["hold_until"]) == ("pending", 5, None)
         assert (saved["draft"], saved["check_result"]) == (card["draft"], card["check_result"])
-        assert conn.scalars(text("""
-            SELECT detail->>'automatic' FROM events WHERE card_id=:id AND action='resumed'
-        """), card).all() == ["true"]
+        assert [json.dumps(r['detail']['automatic']) for r in fixture_event_rows(
+            conn, "card_id=:id AND action='resumed'", card)] == ["true"]
         assert len(commands.messages(conn, seed.ORG, req["id"])) == 1
 
 

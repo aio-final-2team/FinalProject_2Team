@@ -5,6 +5,7 @@ from types import SimpleNamespace
 
 import pytest
 from sqlalchemy import text
+from app.core.pii_fields import event_query
 
 from app.core.schedule import KST
 from app.mock import seed
@@ -20,7 +21,7 @@ BEFORE = OPEN - timedelta(minutes=5)
 def check_deferred(conn):
     notices = conn.execute(text("SELECT * FROM notifications ORDER BY deliver_after")).mappings().all()
     assert [(n.recipient_id, n.deliver_after) for n in notices] == [(seed.PARENT, BEFORE), (seed.TEACHER, OPEN)]
-    rows = conn.execute(text("SELECT * FROM events WHERE action='notification_deferred'")).mappings().all()
+    rows = conn.execute(event_query("SELECT id,org_id,request_id,card_id,actor_type,actor_id,agent_name,action,from_status,to_status,created_at,jsonb_build_object('detail',detail,'secure_detail',secure_detail) AS detail FROM events WHERE action='notification_deferred'")).mappings().all()
     assert len(rows) == 1
     event = rows[0]
     assert event.request_id is None and event.card_id is None
@@ -56,5 +57,5 @@ def test_deferral_event_follows_the_given_clock_not_the_run_time(seeded_db, hour
     event = dict(id=102, org_id=seed.ORG, created_at=OPEN.replace(hour=hour), card_id=None)
     with seeded_db.begin() as conn:
         enqueue(conn, event, None, seed.TEACHER, "new_card", PRIVATE)
-        rows = conn.execute(text("SELECT * FROM events WHERE action='notification_deferred'")).mappings().all()
+        rows = conn.execute(event_query("SELECT id,org_id,request_id,card_id,actor_type,actor_id,agent_name,action,from_status,to_status,created_at,jsonb_build_object('detail',detail,'secure_detail',secure_detail) AS detail FROM events WHERE action='notification_deferred'")).mappings().all()
     assert len(rows) == deferred

@@ -7,6 +7,7 @@ from types import SimpleNamespace
 
 import pytest
 from sqlalchemy import text
+from app.core.pii_fields import event_query
 from sqlalchemy.exc import IntegrityError, OperationalError
 
 from agents import consultations
@@ -46,9 +47,10 @@ def consultation(booked, monkeypatch, request):
 
 def events(db, key):
     with db.connect() as conn:
-        return conn.execute(text("""
-            SELECT * FROM events WHERE detail->>'note_id'=:key ORDER BY id
-        """), dict(key=str(key))).mappings().all()
+        rows = conn.execute(event_query("""SELECT id,org_id,request_id,card_id,actor_type,actor_id,agent_name,
+            action,from_status,to_status,created_at,jsonb_build_object('detail',detail,'secure_detail',secure_detail) AS detail
+            FROM events ORDER BY id""")).mappings()
+        return [row for row in rows if row['detail'].get('note_id') == str(key)]
 
 
 def test_upload_edit_confirm_is_private_and_idempotent(seeded_db, consultation):
@@ -178,7 +180,7 @@ def test_failure_codes_preserve_retry(seeded_db, monkeypatch, error, code):
     assert row["last_error"] == code
     assert row["status"] == "pending" and row["next_attempt_at"] == NOW + timedelta(seconds=60)
     with seeded_db.connect() as conn:
-        event = conn.execute(text("SELECT * FROM events WHERE action='tool_failed'")).mappings().one()
+        event = conn.execute(event_query("SELECT id,org_id,request_id,card_id,actor_type,actor_id,agent_name,action,from_status,to_status,created_at,jsonb_build_object('detail',detail,'secure_detail',secure_detail) AS detail FROM events WHERE action='tool_failed'")).mappings().one()
     assert event.detail == dict(notification_id=nid, code=code, attempts=1)
     assert PRIVATE not in str(event) and PRIVATE not in row["last_error"]
 
@@ -201,7 +203,7 @@ def test_work_hours_delay_is_recorded_once(seeded_db, monkeypatch, retry):
     assert row["attempts"] == int(retry) and row["status"] == "pending"
     assert delivery.deliver_pending(monday) == 1
     with seeded_db.connect() as conn:
-        rows = conn.execute(text("SELECT * FROM events WHERE action='notification_deferred'")).mappings().all()
+        rows = conn.execute(event_query("SELECT id,org_id,request_id,card_id,actor_type,actor_id,agent_name,action,from_status,to_status,created_at,jsonb_build_object('detail',detail,'secure_detail',secure_detail) AS detail FROM events WHERE action='notification_deferred'")).mappings().all()
     assert len(rows) == 1
     detail = rows[0].detail
     assert detail["code"] == "OUTSIDE_WORK_HOURS" and detail["notification_id"] == nid

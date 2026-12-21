@@ -177,7 +177,7 @@ def test_one_open_correction_across_incidents(conn):
     first = dict(item=item(seed.CLASS_STAR), event="trip", conflicts='[{"date":"2026-12-16"}]')
     second = first | {"item": item(seed.CLASS_STAR)}
     assert conn.scalar(seed_text(conn, add, writes={"event":'event_checks.event_key',"conflicts":'event_checks.conflicts'}), params(first)) is True
-    reject(conn, "23505", add, **params(second))
+    reject(conn, "23505", seed_text(conn, add, writes={"event": "event_checks.event_key", "conflicts": "event_checks.conflicts"}), **params(second))
     assert conn.scalar(seed_text(conn, add, writes={"event":'event_checks.event_key',"conflicts":'event_checks.conflicts'}), params(second | {"conflicts": "[]"})) is False
     conn.execute(seed_text(conn, add, writes={"event":'event_checks.event_key',"conflicts":'event_checks.conflicts'}), params(second | {"event": "concert"}))
     conn.execute(seed_text(conn, add, writes={"event":'event_checks.event_key',"conflicts":'event_checks.conflicts'}), params(first | {"item": item(seed.CLASS_SUN)}))

@@ -3,7 +3,7 @@
 from dataclasses import replace
 
 import pytest
-from sqlalchemy import text
+from app.core.pii_fields import pii_json
 
 from app.core import config
 from app.mock import seed
@@ -33,10 +33,10 @@ def test_only_this_child_in_models_and_saved_draft(db_client, seeded_db, teacher
     assert any(c["kind"] == "other_child" for c in note["open_checks"])
     with seeded_db.connect() as conn:
         assert review.active(conn, response.json()["input_id"]) == (design == "a")
-        memos, content, original, checks = conn.execute(text("""
+        memos, content, original, checks = conn.execute(pii_json("""
             SELECT i.child_memos,n.content,n.ai_original,n.open_checks
             FROM daily_notes n JOIN daily_note_inputs i ON i.id=n.input_id WHERE n.id=:note
-        """), dict(note=note["id"])).one()
+        """, reads=('daily_note_inputs.child_memos', 'daily_notes.content', 'daily_notes.ai_original', 'daily_notes.open_checks')), dict(note=note["id"])).one()
     assert memos[0]["memo"] == memo
     for saved in (content, original):
         assert next(line["value"] for line in saved["items"] if line["key"] == "child") == memo

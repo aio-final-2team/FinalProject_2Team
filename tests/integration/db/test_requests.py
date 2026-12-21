@@ -10,7 +10,7 @@ import anyio
 import pytest
 from fastapi import BackgroundTasks
 from db.seeds.pii import seed_text
-from app.core.pii_fields import codec_row
+from app.core.pii_fields import codec_row, read_event_detail
 import json
 
 from sqlalchemy import text
@@ -38,7 +38,8 @@ def rows(engine, table, request_id):
     with engine.connect() as connection:
         # 표는 이 파일의 고정 호출에서만 받아요.
         column = "id" if table == "requests" else "request_id"
-        return [codec_row(row, table, decrypting=True) for row in connection.execute(text(f"SELECT * FROM {table} WHERE {column}=:id ORDER BY id"),
+        return [dict(row, detail=read_event_detail(row)) if table == 'events' else codec_row(row, table, decrypting=True)
+                for row in connection.execute(text(f"SELECT * FROM {table} WHERE {column}=:id ORDER BY id"),
                                                         {"id": request_id}).mappings()]
 
 

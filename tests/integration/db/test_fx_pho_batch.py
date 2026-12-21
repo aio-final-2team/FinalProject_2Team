@@ -5,6 +5,7 @@ from types import SimpleNamespace
 
 import pytest
 from sqlalchemy import text
+from app.core.pii_fields import pii_json
 
 from app.core import media, users
 from app.core.schedule import KST
@@ -24,11 +25,11 @@ def upload_batch(teacher, count):
 
 def photo_reviews(engine):
     with engine.connect() as conn:
-        return conn.execute(text("""
+        return conn.execute(pii_json("""
             SELECT d.source_id,d.incident_id,r.id,r.kind,r.payload,r.input_version
             FROM agent_reviews r JOIN agent_dispatch d ON d.id=r.dispatch_id
             WHERE d.source_kind='photo' ORDER BY r.created_at,r.id
-        """)).mappings().all()
+        """, reads=('agent_reviews.payload',))).mappings().all()
 
 
 def test_upload_batch_waits_for_members_and_excludes_separate_upload(teacher, seeded_db, monkeypatch):
@@ -111,6 +112,6 @@ def test_measurement_submits_one_selected_batch(teacher, seeded_db, monkeypatch,
     with seeded_db.connect() as conn:
         assert conn.scalar(text("SELECT count(*) FROM agent_dispatch WHERE seq IS NULL")) == 1
         assert conn.scalar(text("SELECT count(*) FROM agent_dispatch WHERE seq IS NOT NULL")) == 1
-        holds = conn.execute(text("SELECT code,evidence FROM agent_holds")).all()
+        holds = conn.execute(pii_json("SELECT code,evidence FROM agent_holds", reads=('agent_holds.evidence',))).all()
         assert holds == [("H4", list(map(str, sorted(ids))))] if withdrawn else not holds
         assert conn.scalar(text("SELECT status FROM class_photos WHERE id=:id"), dict(id=separate)) == "ready"

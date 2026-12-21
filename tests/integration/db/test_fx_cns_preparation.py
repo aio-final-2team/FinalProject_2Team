@@ -7,6 +7,7 @@ from uuid import uuid4
 
 import pytest
 from sqlalchemy import text
+from app.core.pii_fields import pii_json
 
 from app.core.pii_fields import pii_text
 
@@ -29,9 +30,8 @@ def test_private_evidence_reaches_only_current_booking_teacher(db_client, seeded
         req = conn.scalar(text("SELECT request_id FROM consultation_bookings WHERE id=:id"), dict(id=bid))
         conn.execute(text("""UPDATE consultation_bookings SET expected_end_at=upper(period)+interval '10 minutes'
             WHERE id=:id"""), dict(id=bid))
-        conn.execute(text("""INSERT INTO consultation_notes(org_id,booking_id,created_by,status,content,
-            ai_original,confirmed_at,confirmed_by) VALUES (:org,:bid,:teacher,'confirmed',
-            '{"summary":"[TEST] 이전 식사 상담"}','{}',now(),:teacher)"""),
+        conn.execute(pii_json("""INSERT INTO consultation_notes(org_id,booking_id,created_by,status,content,
+            ai_original,confirmed_at,confirmed_by) VALUES (:org,:bid,:teacher,'confirmed',CAST(:_pii_content AS jsonb),CAST(:_pii_ai_original AS jsonb),now(),:teacher)""", writes={'_pii_content': 'consultation_notes.content', '_pii_ai_original': 'consultation_notes.ai_original'}, defaults={'_pii_content': '{"summary":"[TEST] 이전 식사 상담"}', '_pii_ai_original': '{}'}),
             dict(org=seed.ORG, bid=prior, teacher=teacher.id))
         message = conn.scalar(pii_text("""INSERT INTO request_messages(org_id,request_id,sender_type,sender_id,body)
             VALUES (:org,:req,'user',:parent,:pii_value) RETURNING id""", writes={'pii_value': 'request_messages.body'}, defaults={'pii_value': '[TEST] 16시에서 17시로 변경할 수 있나요?'}),

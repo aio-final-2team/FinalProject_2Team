@@ -7,6 +7,7 @@ from unittest.mock import Mock
 
 import pytest
 from sqlalchemy import text
+from app.core.pii_fields import event_query
 
 from app import worker
 from app.core.schedule import KST
@@ -143,9 +144,11 @@ def test_sweep_cannot_take_next_recheck(eager_worker, booked, monkeypatch, caplo
     assert prepare.call_count == attempt + 1
     assert entry.sweep(later + entry.INTERVAL, "api") == 0
     with eager_worker.connect() as conn:
-        assert conn.execute(text("""
-            SELECT e.action,e.detail->'attempt',e.detail->>'handoff_reason'
+        records = conn.execute(event_query("""
+            SELECT e.action,jsonb_build_object('detail',e.detail,'secure_detail',e.secure_detail) AS detail
             FROM events e JOIN agent_dispatch d ON e.detail->>'dispatch_id'=d.id::text
             WHERE d.incident_id=:bid AND (e.action='agent_requeued' OR e.detail ? 'handoff_reason')
             ORDER BY e.id
-        """), dict(bid=bid)).all() == [("agent_requeued", n, None) for n in range(2, attempt + 2)]
+        """), dict(bid=bid)).all()
+        assert [(r.action, r.detail.get('attempt'), r.detail.get('handoff_reason')) for r in records] == [
+            ("agent_requeued", n, None) for n in range(2, attempt + 2)]

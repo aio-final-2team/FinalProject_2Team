@@ -3,7 +3,7 @@
 from dataclasses import replace
 
 import pytest
-from sqlalchemy import text
+from app.core.pii_fields import pii_json
 
 from app.core import config
 from app.mock import seed
@@ -38,8 +38,7 @@ def test_note_ai_original_and_parent_send_restore_names(db_client, seeded_db, mo
     parent = db_client.get(BASE + "/daily-notes", headers=auth(seed.PARENT), params={"date": batch()["note_date"]})
     assert parent.status_code == 200
     with seeded_db.connect() as conn:
-        content, original, checks = conn.execute(text(
-            "SELECT content,ai_original,open_checks FROM daily_notes WHERE id=:id"), dict(id=target["id"])).one()
+        content, original, checks = conn.execute(pii_json("SELECT content,ai_original,open_checks FROM daily_notes WHERE id=:id", reads=('daily_notes.content', 'daily_notes.ai_original', 'daily_notes.open_checks')), dict(id=target["id"])).one()
     assert_no_tokens((content, original, checks, parent.json()))
     for saved in (content, original):
         assert next(line["value"] for line in saved["items"] if line["key"] == "child") == memo
@@ -66,7 +65,7 @@ def test_damaged_note_placeholder_is_held_before_send(db_client, seeded_db, monk
     assert any(c["kind"] == "draft_failed" for c in target["open_checks"])
     assert db_client.post(BASE + "/daily-notes/send", headers=teacher, json=batch()).status_code == 409
     with seeded_db.connect() as conn:
-        stored = conn.execute(text("SELECT content,ai_original,open_checks,sent_at FROM daily_notes WHERE id=:id"),
+        stored = conn.execute(pii_json("SELECT content,ai_original,open_checks,sent_at FROM daily_notes WHERE id=:id", reads=('daily_notes.content', 'daily_notes.ai_original', 'daily_notes.open_checks')),
                               dict(id=target["id"])).one()
     assert stored.sent_at is None
     assert_no_tokens(stored)

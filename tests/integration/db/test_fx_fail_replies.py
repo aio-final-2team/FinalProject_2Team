@@ -4,6 +4,7 @@ import json
 
 import pytest
 from sqlalchemy import text
+from app.core.pii_fields import pii_json
 
 from app.core.pii_fields import pii_text
 
@@ -38,11 +39,11 @@ def cite(data, quote):
 
 
 def links(conn, rid):
-    return conn.execute(text("""
+    return conn.execute(pii_json("""
         SELECT d.evidence_start,d.evidence_end,d.status,r.card_id,r.kind,r.payload,r.status AS review_status
         FROM agent_dispatch d JOIN agent_reviews r ON r.dispatch_id=d.id
         WHERE d.incident_id=:rid ORDER BY d.seq
-    """), dict(rid=rid)).mappings().all()
+    """, reads=('agent_reviews.payload',)), dict(rid=rid)).mappings().all()
 
 
 @pytest.mark.parametrize("kind,same,one_source", [("inquiry", True, True), ("complaint", False, True),

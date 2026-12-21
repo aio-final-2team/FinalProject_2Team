@@ -5,8 +5,8 @@ from unittest.mock import Mock
 
 import pytest
 from sqlalchemy import text
+from app.core.pii_fields import pii_json
 
-from app.core.pii_fields import pii_text
 
 from app.modules.documents import public_sources, reply_service
 from tests.integration.db.test_a_reply import model, run, run_all, start
@@ -34,12 +34,12 @@ def upstream(monkeypatch):
 
 
 def citations(conn, card):
-    rows = conn.execute(pii_text("""
+    rows = conn.execute(pii_json("""
         SELECT d.doc_type,d.source_url,c.id,c.location,c.content,e.quote FROM card_evidence e
         JOIN document_chunks c ON (c.org_id,c.id)=(e.org_id,e.chunk_id)
         JOIN documents d ON (d.org_id,d.id)=(c.org_id,c.document_id)
         WHERE e.card_id=:card
-    """, reads=('documents.source_url', 'document_chunks.location', 'card_evidence.quote')), dict(card=card["id"])).mappings().all()
+    """, reads=('documents.source_url', 'document_chunks.location', 'card_evidence.quote', 'document_chunks.content')), dict(card=card["id"])).mappings().all()
     assert rows and all(r["id"] > 0 and r["quote"] in r["content"] for r in rows)
     return {r["doc_type"]: r for r in rows}
 
@@ -165,12 +165,12 @@ def test_inquiry_assigned_alongside_consultation(seeded_db, monkeypatch, upstrea
     run_all(seeded_db, rid, Reader(dict(items=items, care_sources=calls)))
     with seeded_db.connect() as conn:
         # 한 글의 문의 부분은 상담과 따로 실행되고, 부가 답변은 공개 카드 없이 검토 안으로만 남는다.
-        reply, = conn.execute(text("""
+        reply, = conn.execute(pii_json("""
             SELECT r.kind,r.card_id,r.payload,
                    (SELECT count(*) FROM agent_holds h WHERE h.dispatch_id=d.id AND h.released_at IS NULL) AS holds
             FROM agent_dispatch d JOIN agent_reviews r ON r.dispatch_id=d.id
             WHERE d.incident_id=:id AND d.work_type='inquiry'
-        """), dict(id=rid)).all()
+        """, reads=('agent_reviews.payload',)), dict(id=rid)).all()
         assert FakeWeather.calls == 1 and reply.kind == "reply_draft" and reply.card_id is None and not reply.holds
         assert len(reply.payload["evidence_ids"]) == 2 and "비 예보" in reply.payload["text"]
         assert not conn.scalar(text("SELECT count(*) FROM cards WHERE request_id=:id AND kind='reply_draft'"),

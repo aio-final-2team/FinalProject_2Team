@@ -51,12 +51,14 @@ def seeded_db(db_engine, alembic_config):
 
     # 시험 DB 최초 스키마 준비의 모델 사전검사는 시험 전용 벡터로 수행해요.
     from app.modules.documents import embedding
+    from app.core.field_crypto import reset_keyring
+    reset_keyring()
     with pytest.MonkeyPatch.context() as patch:
         patch.setattr(embedding, 'enabled', lambda: True)
         patch.setattr(embedding, 'embed', lambda values: [[1.0]+[0.0]*1023 for _ in values])
         command.upgrade(alembic_config, "head")
     with db_engine.begin() as connection:
-        connection.execute(text("TRUNCATE organizations, purged_orgs CASCADE"))
+        connection.execute(text("TRUNCATE organizations, purged_orgs, accounts, phone_verifications CASCADE"))
         seed_demo(connection)
     yield db_engine
     # 요청 그래프가 부르는 PostgresSaver.setup()은 체크포인트 표를 public에 만든다. 마이그레이션 표 개수

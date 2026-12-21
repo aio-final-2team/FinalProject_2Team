@@ -4,7 +4,7 @@ from dataclasses import replace
 from uuid import uuid4
 
 import pytest
-from sqlalchemy import text
+from app.core.pii_fields import pii_json
 
 from app.core.pii_fields import pii_text
 
@@ -32,7 +32,7 @@ def test_note_keeps_teacher_literal_in_saved_output(db_client, seeded_db, monkey
     assert response.status_code == 202, response.text
     target = next(n for n in notes(db_client, teacher) if n['child_id'] == str(seed.CHILD))
     with seeded_db.connect() as conn:
-        stored = conn.execute(text('SELECT content,ai_original,open_checks FROM daily_notes WHERE id=:id'), dict(id=target['id'])).one()
+        stored = conn.execute(pii_json('SELECT content,ai_original,open_checks FROM daily_notes WHERE id=:id', reads=('daily_notes.content', 'daily_notes.ai_original', 'daily_notes.open_checks')), dict(id=target['id'])).one()
     print('[TEST] literal-note', design, literal, target['status'], stored)
     assert not any(c['kind'] == 'draft_failed' for c in target['open_checks']), target
     assert memo in str(stored.content) and memo in str(stored.ai_original), stored
@@ -81,7 +81,7 @@ def test_reply_keeps_teacher_literal_in_saved_output(db_client, seeded_db, monke
     else:
         agent_stub.run_request(rid)
     with seeded_db.connect() as conn:
-        card = conn.execute(text("SELECT * FROM cards WHERE request_id=:rid AND kind='reply_draft'"), dict(rid=rid)).mappings().one()
+        card = conn.execute(pii_json("SELECT * FROM cards WHERE request_id=:rid AND kind='reply_draft'", reads=('cards.draft', 'cards.check_result')), dict(rid=rid)).mappings().one()
     assert seen and all('노을' not in str(data) and '바다' not in str(data) for _, data in seen)
     assert card['draft']['text'] == content
     assert card['check_result']['passed'], card

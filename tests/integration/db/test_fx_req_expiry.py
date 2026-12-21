@@ -1,11 +1,13 @@
 """[TEST] 자동 복귀 때 현재 회신과 새 배정을 기다리는 요청의 경계를 확인한다."""
 
+import json
 from dataclasses import replace
 from datetime import datetime, timedelta
 from uuid import UUID
 
 import pytest
 from sqlalchemy import text
+from db.seeds.pii import fixture_event_rows
 
 from app.core import config
 from app.core.schedule import KST
@@ -43,7 +45,6 @@ def test_hold_expires_before_another_draft_exists(db_client, seeded_db, monkeypa
         assert conn.execute(text("""
             SELECT status,version,hold_until FROM cards WHERE id=:id
         """), dict(id=cid)).one() == ("rejected" if replaced else "pending", 3, None)
-        assert conn.execute(text("""
-            SELECT card_id,detail->>'automatic' FROM events WHERE request_id=:id AND action='resumed'
-        """), dict(id=rid)).one() == (None if replaced else cid, "true")
+        event, = fixture_event_rows(conn, "request_id=:id AND action='resumed'", dict(id=rid))
+        assert (event['card_id'], json.dumps(event['detail']['automatic'])) == (None if replaced else cid, "true")
         assert conn.scalars(text("SELECT decision FROM approvals WHERE card_id=:id"), dict(id=cid)).all() == ["hold"]

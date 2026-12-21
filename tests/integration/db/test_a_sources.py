@@ -13,6 +13,7 @@ from uuid import uuid4
 
 import pytest
 from sqlalchemy import exc, text
+from app.core.pii_fields import event_query
 
 from app.core import config, users
 from app.core.request_id import active_trace_id
@@ -222,7 +223,7 @@ def test_org_wide_activation_and_read_only_tools(seeded_db, pending, monkeypatch
         result = staff_ask.ask(user, EVENT, Model("DOCUMENT"), Model("CHECKER"))
         assert result["evidence"]
         assert conn.scalar(text("SELECT count(*) FROM events")) == before + 1
-        added = conn.execute(text("SELECT action,detail FROM events WHERE id>:id ORDER BY id"),
+        added = conn.execute(event_query("SELECT action,jsonb_build_object('detail',detail,'secure_detail',secure_detail) AS detail FROM events WHERE id>:id ORDER BY id"),
                              dict(id=last_id)).mappings().all()
         assert [row["action"] for row in added] == ["tool_called"]
         detail = added[0]["detail"]

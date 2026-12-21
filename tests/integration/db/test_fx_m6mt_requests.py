@@ -9,6 +9,7 @@ from uuid import uuid4
 
 import pytest
 from sqlalchemy import text
+from app.core.pii_fields import pii_json
 
 from agents import llm
 from app.api.schemas.agent_reviews import ReviewDecision
@@ -115,12 +116,12 @@ def results(engine, rid, *, notices=0):
         assert [m["sender_type"] for m in messages] == ["user", *["agent"] * notices]
         assert not conn.scalar(text("SELECT 1 FROM events WHERE request_id=:id AND detail ? 'handoff_reason'"),
                                dict(id=rid))
-        return conn.execute(text("""
+        return conn.execute(pii_json("""
             SELECT d.work_type,d.status,d.evidence_start,d.evidence_end,r.kind,r.payload,r.card_id,h.code
             FROM agent_dispatch d LEFT JOIN agent_reviews r ON r.dispatch_id=d.id
               LEFT JOIN agent_holds h ON h.dispatch_id=d.id AND h.released_at IS NULL
             WHERE d.incident_id=:id AND d.seq IS NOT NULL ORDER BY d.seq
-        """), dict(id=rid)).all()
+        """, reads=('agent_reviews.payload',)), dict(id=rid)).all()
 
 
 def test_x14_concurrent_complaint_and_consultation(seeded_db, db_client, scenario):
@@ -206,7 +207,7 @@ def test_legacy_keeps_one_complaint_after_switch(seeded_db, scenario, monkeypatc
     with seeded_db.connect() as conn:
         req = commands.get_request(conn, seed.ORG, rid)
         assert (req["type"], req["status"]) == ("complaint", "awaiting_review")
-        card, = conn.execute(text("SELECT kind,status,draft FROM cards WHERE request_id=:id"), dict(id=rid))
+        card, = conn.execute(pii_json("SELECT kind,status,draft FROM cards WHERE request_id=:id", reads=('cards.draft',)), dict(id=rid))
         assert (card.kind, card.status) == ("reply_draft", "pending")
         assert card.draft["text"] == "(모의 초안) 말씀해 주셔서 감사합니다. 확인해서 다시 안내드릴게요."
 

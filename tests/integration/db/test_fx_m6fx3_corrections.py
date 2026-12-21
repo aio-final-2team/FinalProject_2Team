@@ -3,6 +3,7 @@ from dataclasses import replace
 
 import pytest
 from sqlalchemy import text
+from app.core.pii_fields import pii_json
 
 from app.core import config
 from app.modules.documents import ingest
@@ -20,10 +21,10 @@ def test_new_occurrence_duplicates_existing_correction(seeded_db, repeated):
     first, _ = upload(body)
     assert entry.run_source("event_check", first["id"])
     with seeded_db.connect() as conn:
-        before = conn.execute(text("""
+        before = sorted(conn.execute(pii_json("""
             SELECT id,event_key,facts FROM event_checks
-            WHERE has_conflict AND resolved_at IS NULL ORDER BY event_key
-        """)).all()
+            WHERE has_conflict AND resolved_at IS NULL
+        """, reads=('event_checks.event_key', 'event_checks.facts'))).all(), key=lambda row: row.event_key)
     assert len(before) == 1 + repeated
     body = "- 겨울공연: 2026-12-21(월)\n- 겨울공연: 2026-12-24(목)"
     if repeated:
@@ -32,10 +33,10 @@ def test_new_occurrence_duplicates_existing_correction(seeded_db, repeated):
     assert entry.run_source("event_check", second["id"])
     checks = [r for r in rows(seeded_db, second) if r.work_type == "event_check"]
     with seeded_db.connect() as conn:
-        after = conn.execute(text("""
+        after = sorted(conn.execute(pii_json("""
             SELECT id,event_key,facts FROM event_checks
-            WHERE has_conflict AND resolved_at IS NULL ORDER BY event_key
-        """)).all()
+            WHERE has_conflict AND resolved_at IS NULL
+        """, reads=('event_checks.event_key', 'event_checks.facts'))).all(), key=lambda row: row.event_key)
         fixes = conn.scalar(text("SELECT count(*) FROM agent_reviews WHERE purpose='correction'"))
     assert after == before, "[TEST] 같은 날짜 정정이 회차 이름 때문에 중복됐어요"
     assert fixes == len(before)
