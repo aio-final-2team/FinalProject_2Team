@@ -16,6 +16,7 @@ from app.core.ai_runs import ai_run
 from app.core.db import transaction
 from app.core.log_policy import fingerprint
 from app.core.memory_rules import mask_child_names
+from app.core.pii_fields import read_value
 from app.core.schedule import KST
 from app.modules.notifications.notifications import enqueue
 
@@ -96,6 +97,20 @@ ORDER BY j.last_attempt NULLS FIRST,generated_at,source_id,s.id LIMIT :batch
 """
 
 
+def _read_inputs(feature, inputs):
+    """SQL로 모은 본문도 원본 컬럼의 AAD로 복원해요."""
+    if feature == 'daily_note':
+        return dict(inputs, activities=read_value(inputs['activities'], 'daily_note_inputs.activities'),
+                    supplies=read_value(inputs['supplies'], 'daily_note_inputs.supplies'),
+                    records=[read_value(v, 'daily_records.body') for v in inputs['records']] if inputs['records'] is not None else None,
+                    care=[dict(r, body=read_value(r['body'], 'requests.body')) for r in inputs['care']] if inputs['care'] is not None else None)
+    if feature == 'reply':
+        return dict(inputs, request=read_value(inputs['request'], 'requests.body'),
+                    evidence=[dict(r, quote=read_value(r['quote'], 'card_evidence.quote'))
+                              for r in inputs['evidence']] if inputs['evidence'] is not None else None)
+    return inputs
+
+
 def mode():
     value = os.getenv('QUALITY_SCORING', 'off')
     if value not in ('off', 'sample', 'all'):
@@ -153,8 +168,8 @@ def sweep(*, model=None):
                                                        days=settings.ai_run_retention_days)).mappings().all()
             for row in rows:
                 try:
+                    row = dict(row, inputs=_read_inputs(row['feature'], row['inputs']))
                     with conn.begin_nested():
-                        from app.core.pii_fields import read_value
                         roster = conn.execute(text("SELECT display_name, 'children.display_name' AS field "
                                                    "FROM children WHERE org_id=:org UNION ALL "
                                                    "SELECT display_name, 'users.display_name' AS field "
@@ -166,6 +181,7 @@ def sweep(*, model=None):
                         fresh = conn.execute(text(f"SELECT inputs,output,saved_at FROM ({SAVED}) s WHERE s.org_id=:org "
                                                   "AND s.target_type=:type AND s.id=:id"),
                                              dict(org=row['org_id'], type=row['target_type'], id=row['id'])).mappings().one_or_none()
+                        fresh = dict(fresh, inputs=_read_inputs(row['feature'], fresh['inputs'])) if fresh else None
                         if not fresh or (fresh['inputs'], fresh['output'], fresh['saved_at']) != (row['inputs'], row['output'], row['saved_at']):
                             continue  # 채점 중 바뀌거나 승인된 초안에 이전 결과를 붙이지 않는다.
                         prior = conn.scalar(text("SELECT count(*) FROM ai_eval_scores WHERE org_id=:org "
