@@ -9,7 +9,15 @@ export const kstDay = (iso: string): string => new Date(new Date(iso).getTime() 
 export const kstHm = (iso: string): string => new Date(new Date(iso).getTime() + 9 * 3_600_000).toISOString().slice(11, 16);
 
 /** 원 일정. 기간 안의 일정을 날짜순으로 준다 */
-export type CalendarItem = { date: string; end_date: string | null; title: string; document_id: string; document_title: string; location: string; conflict: boolean; conflict_dates: string[] };
+type CalendarSource = { document_id: string; document_title: string; location: string };
+export type CalendarItem = CalendarSource & {
+  date: string;
+  end_date: string | null;
+  title: string;
+  sources: CalendarSource[];
+  conflict: boolean;
+  conflict_dates: string[];
+};
 export const useCalendar = (from: string, to: string) =>
   useQuery({
     queryKey: ["calendar", from, to],
