@@ -57,19 +57,21 @@ def main():
     parser.add_argument("--folder", type=Path, required=True)
     parser.add_argument("--jobs", type=int, choices=[1], default=1)
     parser.add_argument("--max-api-calls", type=int, default=3000)
+    parser.add_argument("--backend", choices=("shared", "own"), default="shared")
+    parser.add_argument("--run-dir", type=Path, help="실행 기록(raw/)이 있는 폴더. 기본은 FOLDER예요.")
     args = parser.parse_args()
     folder = args.folder.resolve()
     if folder == run.OUTPUT or args.max_api_calls < 1:
         parser.error("[TEST] 새 폴더와 양수인 전송 상한이 필요해요")
     cases = {c["id"]: c for c in run.ordered_cases(folder / "cases.json", folder, None)}
-    raw = folder / "raw"
+    raw = (args.run_dir.resolve() if args.run_dir else folder) / "raw"
     pending = targets(raw, cases, "live")
     if pending and not os.getenv("OPENAI_API_KEY"):
         parser.error("[TEST] 실측 키가 필요해요")
     env.configure()
     with (raw / RESULT).open("x", encoding="utf-8") as out:
         if pending:
-            measure(pending, cases, run.Measurement(folder, True, args.max_api_calls), out)
+            measure(pending, cases, run.Measurement(folder, True, args.max_api_calls, args.backend), out)
 
 
 if __name__ == "__main__":

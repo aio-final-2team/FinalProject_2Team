@@ -349,7 +349,7 @@ def test_background_claims_running_and_deduplicates_concurrent_input(db_client, 
     assert len(captured) == 1 and len(notes(db_client, teacher)) == 20
     payload = captured[0]
     assert set(payload) == {"input_id", "note_date", "classroom", "activities", "activity_items", "supplies",
-                            "children", "menu", "roster_names", "memories"}
+                            "children", "menu", "roster_names", "mask_names", "memories"}
     assert payload["activity_items"] == []
     assert payload["memories"] == []
     assert payload["classroom"] == {"id": str(seed.CLASS_STAR), "name": "만 4세 별빛반"}
@@ -603,3 +603,78 @@ def test_notification_uses_schedule_and_does_not_delay_parent_at_night(db_client
         after = connection.scalars(text("SELECT deliver_after FROM notifications WHERE kind='note_sent'")).all()
     assert calls == ["parent"] * 18 and len(after) == 18
     assert all(at == Night.now() for at in after)
+
+
+@pytest.fixture
+def design_a(monkeypatch):
+    from app.core import config
+
+    monkeypatch.setattr(config, "settings", replace(config.settings, agent_design="a"))
+
+
+def test_a_partial_failure_links_each_child_to_one_batch(db_client, teacher, seeded_db, design_a, monkeypatch):
+    def partial(payload):
+        return stub_writer.write(payload)[1:]
+
+    set_writer(monkeypatch, partial)
+    key = draft(db_client, teacher, supplies="").json()["input_id"]
+    listed = notes(db_client, teacher)
+    assert len(listed) == 20
+    assert sum(any(c["kind"] == "draft_failed" for c in n["open_checks"]) for n in listed) == 1
+    with seeded_db.connect() as conn:
+        assert conn.execute(text("""
+            SELECT count(*),count(DISTINCT r.card_id),count(DISTINCT r.child_id) FROM agent_reviews r
+            JOIN daily_notes n ON (n.id,n.child_id,n.org_id)=(r.daily_note_id,r.child_id,r.org_id)
+            JOIN cards c ON (c.id,c.subject_id)=(r.card_id,n.input_id)
+            WHERE n.input_id=:id AND r.payload='{}' AND r.kind='daily_note' AND n.status NOT IN ('ready','sent')
+        """), dict(id=key)).one() == (20, 1, 20)
+    assert db_client.post(BASE + "/daily-notes/send", headers=teacher, json=batch()).status_code == 409
+
+
+@pytest.mark.parametrize("document_day,code", [(1, None), (2, "H1"), (None, "H3")])
+def test_a_supplies_require_original_and_date(db_client, teacher, seeded_db, design_a, document_day, code):
+    if document_day:
+        day = datetime.now(KST).date() + timedelta(days=document_day)
+        with seeded_db.begin() as conn:
+            doc = conn.scalar(text("""
+                INSERT INTO documents(org_id,title,doc_type,source,visibility,ingest_status,content_sha256)
+                VALUES (:org,'[TEST] 행사','notice','virtual','parents','succeeded','test-supplies') RETURNING id
+            """), dict(org=seed.ORG))
+            conn.execute(text("""
+                INSERT INTO document_chunks(document_id,org_id,chunk_index,content) VALUES (:doc,:org,0,:content)
+            """), dict(doc=doc, org=seed.ORG, content=f"{day} 별빛축제 수건"))
+    key = draft(db_client, teacher, supplies="내일 별빛축제 수건").json()["input_id"]
+    listed = notes(db_client, teacher)
+    assert len(listed) == 20
+    for note in listed:
+        assert any(line["key"] == "supplies" for line in note["content"]["items"]) == (code is None)
+        if code:
+            assert any(c["kind"] == "date_check" for c in note["open_checks"])
+    with seeded_db.connect() as conn:
+        assert conn.scalar(text("""
+            SELECT h.code FROM agent_holds h JOIN agent_dispatch d ON h.dispatch_id=d.id WHERE d.source_id=:id
+        """), dict(id=key)) == code
+
+
+def test_a_processing_photo_status_only_and_no_automatic_close(db_client, teacher, seeded_db, design_a):
+    from app.modules.daily_notes.day_close_tools import DayCloseToolbox
+
+    day, pid = datetime.now(KST).date(), uuid4()
+    with seeded_db.begin() as conn:
+        conn.execute(text("""
+            INSERT INTO class_photos(id,org_id,classroom_id,uploaded_by,taken_on,storage_path,media_type,size_bytes,sha256,status)
+            VALUES (:id,:org,:room,:teacher,:day,:path,'image/jpeg',10,:sha,'ready')
+        """), dict(id=pid, org=seed.ORG, room=seed.CLASS_STAR, teacher=seed.TEACHER, day=day,
+                   path=f"[TEST]/{pid}.jpg", sha="a"*64))
+    items = [dict(title="[TEST] 활동", text="[TEST] 놀이", sources=["teacher"], confirmed=True, cover_photo_id=str(pid))]
+    box = DayCloseToolbox(users.get_user(seed.TEACHER), seed.CLASS_STAR, day, BackgroundTasks())
+    assert not box.call("start_drafts", activity_items=items)["ok"]
+    assert draft(db_client, teacher, activity_items=items).status_code == 202
+    assert notes(db_client, teacher)[0]["photos"][0]["photo_id"] == str(pid)
+    with seeded_db.begin() as conn:
+        conn.execute(text("UPDATE class_photos SET status='processing' WHERE id=:id"), dict(id=pid))
+    status = box.call("photo_status")["data"]
+    assert status["processing_count"] == 1 and str(pid) not in str(status)
+    assert all(n["photos"] == [] for n in notes(db_client, teacher))
+    with seeded_db.connect() as conn:
+        assert not conn.scalar(text("SELECT count(*) FROM agent_dispatch WHERE work_type='photo'"))

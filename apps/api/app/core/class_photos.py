@@ -151,7 +151,11 @@ def can_receive(user, photo, face_rows, children):
         f["child_id"] in children and user.id in children[f["child_id"]]["guardian_ids"] for f in face_rows)
 
 
+def eligible(child_id, photo, children, consented):
+    return (child_id in children and child_id in consented
+            and children[child_id]["classroom_id"] == photo["classroom_id"])
+
+
 def check_child(child_id, photo, children, consented):
-    if child_id is not None and (child_id not in children or child_id not in consented
-            or children[child_id]["classroom_id"] != photo["classroom_id"]):
+    if child_id is not None and not eligible(child_id, photo, children, consented):
         raise ApiError(422, "VALIDATION_FAILED", field="child_id", problem="얼굴 찾기에 동의한 우리 반 아이만 정할 수 있어요.")

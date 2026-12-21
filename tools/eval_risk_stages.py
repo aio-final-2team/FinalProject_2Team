@@ -97,7 +97,7 @@ def start_database(container):
     port_output = subprocess.check_output(["docker", "port", container, "5432/tcp"], text=True).strip()
     port = port_output.rsplit(":", 1)[1]
     os.environ.update({"DATABASE_URL": f"postgresql+psycopg://fb028:fb028-local-only@127.0.0.1:{port}/fb028",
-                       "DATA_BACKEND": "db", "ANSWER_WRITER": "graph",
+                       "DATA_BACKEND": "db", "AGENT_DESIGN": "legacy", "ANSWER_WRITER": "graph",
                        "REQUEST_AGENT": "app.modules.requests.graph_agent:run_request",
                        "REQUEST_COLLAB_GRAPH": "1", "LLM_MODEL_SUPERVISOR": "gpt-6-luna",
                        "RUN_IN": "api", "JWT_SECRET": "fb028-temp-secret-key-long-enough-for-test-only"})

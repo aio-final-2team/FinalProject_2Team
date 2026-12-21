@@ -6,6 +6,8 @@ from uuid import uuid4
 import pytest
 from sqlalchemy import text
 
+from app import backend
+from app.core import config
 from app.mock import seed
 from app.modules.requests import graph_agent, runner
 from db.seeds.documents import seed_documents
@@ -30,7 +32,10 @@ def post_request(db_client, request_type, body):
 
 
 @pytest.mark.parametrize("request_type", ["inquiry", "complaint"])
-def test_risk_goes_to_two_cards_without_send(db_client, seeded_db, monkeypatch, request_type):
+@pytest.mark.parametrize("design", ["legacy", "a"])
+def test_risk_card_count_without_send(db_client, seeded_db, monkeypatch, request_type, design):
+    monkeypatch.setattr(config, "settings", replace(config.settings, agent_design=design))
+    monkeypatch.setattr(backend, "request_actions", backend.RequestActions())
     enable(monkeypatch)
     seen = []
     monkeypatch.setattr(graph_agent, "_search_request", lambda _: seen.append("search"))
@@ -43,8 +48,15 @@ def test_risk_goes_to_two_cards_without_send(db_client, seeded_db, monkeypatch, 
     with seeded_db.connect() as connection:
         cards = connection.execute(text("SELECT kind,draft FROM cards WHERE request_id=:id"),
                                    {"id": request_id}).mappings().all()
-    assert {card["kind"] for card in cards} == {"reply_draft", "director_report"}
-    assert not next(card for card in cards if card["kind"] == "reply_draft")["draft"].get("text")
+        messages = connection.execute(text("SELECT sender_type,sender_id FROM request_messages WHERE request_id=:id"),
+                                      {"id": request_id}).all()
+        assert messages == [("user", seed.PARENT)]
+        assert not connection.scalar(text("""
+            SELECT count(*) FROM events WHERE request_id=:id AND action IN ('approved','sent','out_of_scope_answered')
+        """), {"id": request_id})
+    expected = ["director_report", "reply_draft"] if design == "legacy" else ["director_report"]
+    assert sorted(card["kind"] for card in cards) == expected
+    assert all(not card["draft"].get("text") for card in cards if card["kind"] == "reply_draft")
     assert seen == []
 
 

@@ -5,7 +5,7 @@ from sqlalchemy import text
 from app.core import meetups as rules
 from app.core.db import transaction
 from app.core.errors import ApiError
-from app.modules.documents import calendar
+from app.modules.documents import ports as documents_port
 from app.modules.feed import feed
 from app.modules.notifications.notifications import enqueue
 from app.core.constants import NOTIFICATION_TITLES
@@ -37,7 +37,7 @@ def create(user, classroom_id, body):
         children = feed.context(connection, user, "class", classroom_id)
         times = connection.scalar(text("SELECT dismissal_times FROM classrooms WHERE id=:id AND org_id=:org"),
                                   {"id": classroom_id, "org": user.org_id})
-        slots = rules.candidates(body, times, calendar.listing(user, body.date_from, body.date_to)["items"])
+        slots = rules.candidates(body, times, documents_port.calendar_items(user, body.date_from, body.date_to))
         meetup = rules.new(user, classroom_id, body, slots)
         connection.execute(text("""
             INSERT INTO class_meetups(id,org_id,classroom_id,organizer_id,title,place,created_at)

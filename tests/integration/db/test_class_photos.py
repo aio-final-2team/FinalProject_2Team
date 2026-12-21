@@ -1,6 +1,7 @@
 """[TEST] 교사 사진 정리의 같은 HTTP 계약을 mock·임시 DB에서 검사해요."""
 
 from dataclasses import replace
+from datetime import date
 import json
 from io import BytesIO
 from uuid import UUID, uuid4
@@ -14,11 +15,13 @@ from sqlalchemy import text
 from agents.photos.faces import Face
 from agents.photos import org_model
 from app import backend
-from app.core import class_photos as rules, jobs, media
+from app.core import class_photos as rules, config, jobs, media
 from app.core.auth import issue_token
 from app.core.constants import CONSENT_VERSION, MAX_PHOTO_BYTES
 from app.core.db import transaction
 from app.mock import seed, store
+from app.modules.orchestration.interfaces import Incident, Scope, WorkItem
+from app.modules.photos import ports, review
 from tests.integration.api.helpers import err
 
 BASE = "/api/v1"
@@ -310,6 +313,10 @@ def test_class_photo_withdraw_erases_gallery_tags_candidates_and_cached_model(ph
     assert all(f["child_id"] != str(seed.CHILD) for p in listing(photo_env)["items"] for f in p["faces"])
     err(photo_env[1].get(photo["file_url"], headers=auth(seed.PARENT)), 404, "NOT_FOUND")
     assert assign(photo_env, photo, OTHER).status_code == 409
+    if photo_env[0] == "db":
+        # 지운 얼굴의 표시를 해제했다가 다른 아이로 붙여 공개하는 것도 막는다.
+        assert assign(photo_env, photo, None).status_code == 409
+        err(publish(photo_env, [photo["id"]]), 409, "INVALID_TRANSITION")
 
 
 def stored_embedding(env, face_id):
@@ -477,3 +484,176 @@ def test_0034_keeps_embeddings_only_for_named_faces(db_engine, alembic_config):
                                        {"ids": [unknown, named, candidate]}).all())
         assert kept == {unknown: False, named: True, candidate: False}
     command.upgrade(alembic_config, "head")
+
+
+def revoke(item, user=seed.PARENT):
+    with transaction() as conn:
+        assert conn.execute(text("DELETE FROM user_consents WHERE user_id=:user AND item=:item AND terms_version=:v"),
+                            dict(user=user, item=item, v=CONSENT_VERSION)).rowcount == 1
+
+
+def reviews_of(photo):
+    with transaction() as conn:
+        return conn.execute(text("""
+            SELECT r.kind,r.payload,r.input_version,r.card_id,d.status,h.code,h.evidence
+            FROM agent_reviews r JOIN agent_dispatch d ON r.dispatch_id=d.id
+            LEFT JOIN agent_holds h ON h.dispatch_id=d.id
+            WHERE d.source_kind='photo' AND d.source_id=:id ORDER BY r.input_version,r.kind
+        """), dict(id=photo["id"])).mappings().all()
+
+
+@pytest.mark.parametrize("photo_env", ["db"], indirect=True)
+class TestPhotoReview:
+    @pytest.fixture(autouse=True)
+    def design_a(self, monkeypatch):
+        monkeypatch.setattr(config, "settings", replace(config.settings, agent_design="a"))
+
+    def test_blurry_duplicate_and_reclassification(self, photo_env, monkeypatch):
+        monkeypatch.setattr(rules.quality, "blur_score", lambda _: 80)
+        photo = created(photo_env)
+        assert photo["status"] == "blurry"
+        backend.class_photos.run(UUID(photo["id"]))
+        row, = reviews_of(photo)
+        assert (row.kind, row.input_version, row.status, row.card_id) == ("needs_info", 1, "done", None)
+        assert set(row.payload) == {"text", "evidence_ids"} and "흐림" in row.payload["text"]
+        assert row.payload["evidence_ids"] == [photo["id"]] and "공개 가능 후보" not in row.payload["text"]
+        monkeypatch.setattr(config, "settings", replace(config.settings, agent_design="legacy"))
+        assert assign(photo_env, photo, OTHER).status_code == 200
+        first, second = reviews_of(photo)
+        assert first == row and second.input_version > 1 and second.kind == "needs_info"
+        assert listing(photo_env)["items"][0]["status"] == "blurry"
+
+    def test_ambiguous_faces_need_teacher_not_hold(self, photo_env, monkeypatch):
+        monkeypatch.setattr(rules, "decide", lambda found, *args: [
+            dict(face=f, decision="ambiguous", child_id=None, candidates=[dict(child_id=seed.CHILD, percent=44)])
+            for f in found])
+        photo = created(photo_env)
+        row, = reviews_of(photo)
+        assert "얼굴 인식 불확실" in row.payload["text"] and "선생님" in row.payload["text"]
+        assert row.code is None and row.status == "done" and str(seed.CHILD) not in str(row.payload)
+        assert stored_embedding(photo_env, photo["faces"][0]["id"]) is None
+
+    def test_h4_rechecks_published_face_and_reports_once(self, photo_env):
+        photo = created(photo_env)
+        assert publish(photo_env, [photo["id"]]).status_code == 200
+        revoke("child_face")
+        with transaction() as conn:
+            saved = conn.execute(text("SELECT * FROM class_photos WHERE id=:id"), dict(id=photo["id"])).mappings().one()
+            for _ in range(2):
+                review.finish(conn, saved, seed.TEACHER, 2)
+        _, human, card = reviews_of(photo)
+        assert (human.kind, card.kind, card.code, card.status) == ("director_report", "needs_info", "H4", "escalated")
+        assert "공개 중단" in card.payload["text"] and "공개 동의" in human.payload["summary"]
+        assert card.evidence == [photo["id"]] and human.card_id is None
+        assert listing(photo_env)["items"][0]["status"] == "published"
+
+    @pytest.mark.parametrize("actor", [seed.PARENT, seed.TEACHER])
+    def test_no_detection_without_ai_consent(self, photo_env, monkeypatch, actor):
+        original = backend.class_photos.run
+        monkeypatch.setattr(backend.class_photos, "run", lambda pid: None)
+        photo = created(photo_env)
+        revoke("ai_processing", actor)
+        monkeypatch.setattr(rules, "detect", lambda data: pytest.fail("[TEST] 동의 없는 탐지"))
+        original(UUID(photo["id"]))
+        assert listing(photo_env)["items"][0]["status"] == "processing"
+        assert not reviews_of(photo)
+
+    def test_consent_changes_during_detection_discard_result(self, photo_env, monkeypatch):
+        def detect(data):
+            revoke("ai_processing")
+            return 180, [Face([1, 2, 3, 4], .99, VECTORS[0])]
+
+        monkeypatch.setattr(rules, "detect", detect)
+        photo = created(photo_env)
+        assert photo["status"] == "processing" and not photo["faces"] and not reviews_of(photo)
+
+    def test_save_analysis_refuses_foreign_face_and_candidate(self, photo_env, monkeypatch):
+        from app.core.errors import ApiError
+
+        monkeypatch.setattr(backend.class_photos, "run", lambda pid: None)
+        photo = created(photo_env)
+        pid = UUID(photo["id"])
+        face = dict(id=uuid4(), org_id=seed.ORG, photo_id=pid, child_id=seed.CHILD_OTHER, candidates=[])
+        with transaction() as conn:
+            for invalid in (face, dict(face, child_id=None, candidates=[{"child_id": str(seed.CHILD_OTHER)}])):
+                with pytest.raises(ApiError, match="VALIDATION_FAILED"):
+                    ports.save_analysis(conn, seed.ORG, pid, 150, [invalid])
+        assert listing(photo_env)["items"][0]["status"] == "processing" and not reviews_of(photo)
+
+    def test_metadata_is_read_only_and_child_scoped(self, photo_env, monkeypatch):
+        monkeypatch.setattr(config, "settings", replace(config.settings, agent_design="legacy"))
+        monkeypatch.setattr(rules.quality, "blur_score", lambda _: 200)
+        photo = created(photo_env)
+        scope = Scope(seed.ORG, seed.CLASS_STAR, seed.TEACHER, date.fromisoformat(DAY), seed.TEACHER, seed.CHILD)
+        with transaction() as conn:
+            status = ports.photo_status(conn, seed.ORG, scope, scope.today)
+            assert status["photo_count"] == status["publishable_count"] == 1
+            assert all(isinstance(value, int) for value in status.values())
+            assert ports.day_status(conn, seed.ORG, scope, scope.today)["ready_photo_ids"] == [UUID(photo["id"])]
+            child, = ports.child_photos(conn, seed.ORG, scope, scope.today)
+            assert child == dict(id=UUID(photo["id"]), confirmed=False, status="ready")
+            assert not ports.child_photos(conn, seed.ORG, replace(scope, child_id=OTHER), scope.today)
+            with pytest.raises(PermissionError):
+                ports.photo_status(conn, seed.ORG, replace(scope, guardian_id=seed.PARENT), scope.today)
+            with pytest.raises(PermissionError):
+                ports.photo_results(conn, uuid4(), scope, (UUID(photo["id"]),))
+        monkeypatch.setattr(config, "settings", replace(config.settings, agent_design="a"))
+        assert assign(photo_env, photo, OTHER).status_code == 200
+        assert not reviews_of(photo)
+
+    def test_server_batch_has_one_review_with_only_selected_evidence(self, photo_env):
+        first, second, _ = [created(photo_env) for _ in range(3)]
+        ids = UUID(first["id"]), UUID(second["id"])
+        scope = Scope(seed.ORG, seed.CLASS_STAR, seed.TEACHER, date.fromisoformat(DAY), seed.TEACHER)
+        event = Incident(seed.ORG, uuid4(), "photo", ids[0], 2, None, scope, "[TEST]")
+        tools = ports.PhotoTools()
+        with transaction() as conn:
+            tools.photo_results(conn, seed.ORG, scope, (*ids, ids[0]))
+            card, = tools.review_photos(conn, seed.ORG, event, WorkItem(1, "photo")).cards
+            assert card.payload["evidence_ids"] == list(map(str, ids))
+            assert len(card.payload["text"].splitlines()) == 2
+            tools.photo_results(conn, seed.ORG, scope, ids)
+            with pytest.raises(PermissionError):
+                tools.review_photos(conn, seed.ORG, replace(event, scope=replace(scope, child_id=OTHER)), WorkItem(1, "photo"))
+
+
+@pytest.mark.parametrize("photo_env", ["db"], indirect=True)
+def test_revoked_group_member_blocks_publish_list_and_original(photo_env, monkeypatch):
+    monkeypatch.setattr(rules.faces, "detect", lambda data: [
+        Face([0, 0, 20, 20], .99, VECTORS[0]), Face([30, 0, 50, 20], .99, VECTORS[1])])
+    shared, pending = created(photo_env), created(photo_env)
+    assert publish(photo_env, [shared["id"]]).status_code == 200
+    client = photo_env[1]
+    assert client.get(shared["file_url"], headers=auth(seed.PARENT_OTHER)).status_code == 200
+    revoke("child_face")
+    err(publish(photo_env, [pending["id"]]), 409, "INVALID_TRANSITION")
+    assert listing(photo_env)["items"][1]["status"] != "published"
+    for actor in (seed.PARENT, seed.PARENT_OTHER):
+        assert client.get(BASE + "/class-photos", headers=auth(actor)).json() == {"items": []}
+        err(client.get(shared["file_url"], headers=auth(actor)), 404, "NOT_FOUND")
+    assert client.get(shared["file_url"], headers=auth()).status_code == 200
+
+
+@pytest.mark.parametrize("photo_env", ["db"], indirect=True)
+def test_revoked_sent_cover_cannot_bypass_file_check(photo_env, monkeypatch):
+    photo = created(photo_env)
+    values = dict(org=seed.ORG, room=seed.CLASS_STAR, day=DAY, author=seed.TEACHER, child=OTHER,
+                  items=json.dumps([{"cover_photo_id": photo["id"]}]))
+    with transaction() as conn:
+        values["input"] = conn.scalar(text("""
+            INSERT INTO daily_note_inputs(org_id,classroom_id,note_date,author_id,activity_items)
+            VALUES (:org,:room,:day,:author,CAST(:items AS jsonb)) RETURNING id
+        """), values)
+        conn.execute(text("""
+            INSERT INTO daily_notes(org_id,input_id,child_id,note_date,status,confirmed_by,confirmed_at,sent_at)
+            VALUES (:org,:input,:child,:day,'sent',:author,now(),now())
+        """), values)
+        cover, = ports.cover_photos(conn, seed.ORG, [photo["id"]], lock=True)
+        assert cover["id"] == UUID(photo["id"])
+    assert photo_env[1].get(photo["file_url"], headers=auth(seed.PARENT_OTHER)).status_code == 200
+    revoke("child_face")
+    with transaction() as conn:
+        assert not ports.cover_photos(conn, seed.ORG, [photo["id"]])
+    for enabled in (True, False):
+        monkeypatch.setattr(config, "settings", replace(config.settings, optional_features=enabled))
+        err(photo_env[1].get(photo["file_url"], headers=auth(seed.PARENT_OTHER)), 404, "NOT_FOUND")

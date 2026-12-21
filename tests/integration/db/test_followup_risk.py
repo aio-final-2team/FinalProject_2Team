@@ -117,3 +117,47 @@ def test_followup_after_director_instruction_creates_actionable_report(db_client
     response = db_client.post(f"{BASE}/cards/{new_report['id']}/instructions", headers=auth(seed.DIRECTOR),
                               json={"version": new_report["version"], "instruction": "[TEST] 새 상황을 확인해 주세요."})
     assert response.status_code == 200, response.text
+
+
+def test_a_followup_reclassifies_whole_dialogue_and_replaces_evidence(seeded_db, monkeypatch):
+    from sqlalchemy import text
+
+    from app.modules.requests import commands
+    from tests.integration.db.test_a_reply import EVENT, ORG, QUESTION, QUOTE, model, run, start, upload
+
+    upload(f"{EVENT} {QUOTE}")
+    with seeded_db.begin() as conn:
+        rid = start(conn)
+    model(monkeypatch, lambda data: dict(text="[TEST] 물통", evidence=[
+        dict(chunk_id=next(c["chunk_id"] for c in data["chunks"] if QUOTE in c["content"]), quote=QUOTE)]))
+    initial, = run(seeded_db, rid)
+    assert initial.cards[0].payload["check_result"]["passed"]
+    previous, extra = "[TEST] 담임 답변", "[TEST] 다른 준비물도 있나요?"
+    with seeded_db.begin() as conn:
+        req = commands.get_request(conn, seed.ORG, rid, lock=True)
+        commands.set_status(conn, req, "approved", action="approved", actor_type="user", actor_id=seed.TEACHER)
+        commands.append_message(conn, ORG, rid, seed.TEACHER, previous)
+        commands.set_status(conn, req, "sent_or_booked", action="sent", actor_type="user", actor_id=seed.TEACHER)
+        mid = commands.append_message(conn, ORG, rid, seed.PARENT, extra)
+
+    seen = []
+
+    class Planner:
+        def json(self, system, user):
+            seen.append(json.loads(user)["body"])
+            return {"intent": "ask"}
+
+    model(monkeypatch, lambda data: dict(text="", evidence=[], no_evidence=True))
+    redraft.redraft_request(rid)  # legacy 재전달은 이미 A로 시작한 요청을 처리하지 않는다.
+    result, = run(seeded_db, rid, Planner())
+    assert seen == ["\n".join([QUESTION, previous, extra])]
+    assert result.cards[0].payload["previous_text"] == previous
+    with seeded_db.connect() as conn:
+        row = conn.execute(text("""
+            SELECT c.draft,c.check_result FROM agent_reviews r JOIN cards c ON c.id=r.card_id
+            WHERE r.incident_id=:rid AND r.input_version=:mid AND c.request_id=:rid
+              AND NOT EXISTS (SELECT FROM card_evidence e WHERE e.card_id=c.id)
+        """), dict(rid=rid, mid=mid)).one()
+        assert row.draft["previous_text"] == previous and row.draft["text"] == ""
+        assert not row.check_result["passed"] and commands.get_request(conn, ORG, rid)["body"] == QUESTION
+        assert len(commands.messages(conn, ORG, rid)) == 3

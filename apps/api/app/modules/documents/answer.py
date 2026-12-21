@@ -7,10 +7,15 @@ from types import SimpleNamespace
 
 from sqlalchemy import text
 from app.core.db import transaction
-from app.core.memory_rules import mask_child_names
+from app.core import config, users
+from app.core.constants import REJECTION_REASON_LABELS
+from app.core.errors import ApiError
+from app.modules.cards import commands as cards
+from app.modules.orchestration import store
+from app.modules.orchestration.interfaces import Scope
 from app.core.schedule import KST
 
-from agents.graphs.answer import draft_answer, fallback
+from agents.graphs import answer as writing
 from app.modules.documents.search import search_documents
 
 
@@ -22,8 +27,7 @@ def asked_on(req):
 
 def daily_note_chunks(req):
     """고정 검색 경로: 아이 하루를 묻는 문의면 최근 3일(오늘 포함) 보낸 알림장을 근거 후보로 더해요."""
-    from agents.graphs.answer import child_day_question
-    if req["type"] != "inquiry" or not req.get("child_id") or not child_day_question(req["body"]):
+    if req["type"] != "inquiry" or not req.get("child_id") or not writing.child_day_question(req["body"]):
         return []
     today = datetime.now(KST).date()
     return sent_note_chunks(req, today-timedelta(days=2), today)
@@ -31,16 +35,31 @@ def daily_note_chunks(req):
 
 def sent_note_chunks(req, since, until):
     """요청한 보호자가 그 아이 보호자일 때 since~until에 보낸(sent) 알림장이에요. 최근 3개까지예요."""
-    from agents.graphs.answer import note_chunk
-    with transaction() as connection:
-        rows = connection.execute(text("""
-            SELECT n.id,n.note_date,n.content FROM daily_notes n
-            WHERE n.org_id=:org AND n.child_id=:child AND n.status='sent' AND n.note_date BETWEEN :since AND :today
-              AND EXISTS (SELECT 1 FROM child_guardians g WHERE (g.org_id,g.child_id,g.user_id)=(:org,:child,:parent))
-            ORDER BY n.note_date DESC,n.id LIMIT 3
-        """), {"org": req["org_id"], "child": req["child_id"], "parent": req["requester_id"],
-               "since": since, "today": until}).mappings().all()
-    return [chunk for row in rows if (chunk := note_chunk(row["id"], row["note_date"], row["content"]))]
+    from app.modules.daily_notes.ports import daily_notes, legacy_notes
+
+    days = [until - timedelta(days=i) for i in range((until - since).days + 1)]
+    return _personal(req, daily_notes, days, legacy=legacy_notes, until=min(until, datetime.now(KST).date()))[:3]
+
+
+def _personal(req, read, days, *, legacy, until=None):
+    """옛 요청 도구도 알림장 창구에서 보호자와 아이를 다시 확인한다."""
+    if req["type"] != "inquiry" or not req.get("child_id"):
+        return []
+    try:
+        with transaction() as conn:
+            design = store.started_design(conn, "request", req["id"]) if req.get("id") else config.settings.agent_design
+            if design == "legacy":
+                return legacy(conn, req, days)
+            parent, child = req["requester_id"], req["child_id"]
+            room = req.get("classroom_id") or next(
+                (c.classroom_id for c in users.children_of(parent) if c.id == child), None)
+            if not room:
+                return []
+            scope = Scope(req["org_id"], room, parent, until or asked_on(req) or datetime.now(KST).date(),
+                          child_id=child, guardian_id=parent)
+            return [chunk for day in days for chunk in read(conn, scope.org_id, scope, day)]
+    except (ApiError, PermissionError):
+        return []
 
 
 RELATIVE_DAYS = (("그저께", 2), ("그제", 2), ("어저께", 1), ("어제", 1), ("오늘", 0))
@@ -53,8 +72,7 @@ def asked_days(body, today):
 
 def daily_record_chunks(req):
     """고정 검색 경로: 아이에 관한 문의면 질문이 가리키는 날(오늘·어제·그제, 없으면 질문 받은 날)의 담임 관찰 기록을 근거 후보로 더해요."""
-    from agents.graphs.answer import child_about_question
-    if req["type"] != "inquiry" or not req.get("child_id") or not child_about_question(req["body"]):
+    if req["type"] != "inquiry" or not req.get("child_id") or not writing.child_about_question(req["body"]):
         return []
     today = asked_on(req) or datetime.now(KST).date()
     return record_chunks(req, asked_days(req["body"], today))
@@ -63,22 +81,9 @@ def daily_record_chunks(req):
 def record_chunks(req, days):
     """요청한 보호자가 그 아이 보호자일 때 고른 날들의 담임 관찰 기록이에요. 날마다 최근 3개까지예요.
     관찰 기록은 보호자에게 바로 안 보이는 메모라, 담임이 검토하고 보내는 초안에만 쓰여요."""
-    from agents.graphs.answer import record_chunk
-    with transaction() as connection:
-        rows = connection.execute(text("""
-            SELECT id,note_date,body FROM (
-                SELECT r.id,r.note_date,r.body,r.created_at,
-                       row_number() OVER (PARTITION BY r.note_date ORDER BY r.created_at DESC,r.id) AS n
-                FROM daily_records r
-                WHERE r.org_id=:org AND r.child_id=:child AND r.deleted_at IS NULL
-                  AND r.note_date=ANY(CAST(:days AS date[]))
-                  AND EXISTS (SELECT 1 FROM child_guardians g WHERE (g.org_id,g.child_id,g.user_id)=(:org,:child,:parent))
-            ) picked WHERE n<=3 ORDER BY note_date DESC,created_at DESC,id
-        """), {"org": req["org_id"], "child": req["child_id"], "parent": req["requester_id"],
-               "days": sorted(days)}).mappings().all()
-        others = other_child_names(connection, req) if rows else []
-    return [chunk for row in rows
-            if (chunk := record_chunk(row["id"], row["note_date"], mask_child_names(row["body"], others)))]
+    from app.modules.daily_notes.ports import child_records, legacy_records
+
+    return _personal(req, child_records, sorted(set(days), reverse=True), legacy=legacy_records)
 
 
 def other_child_names(connection, req):
@@ -94,31 +99,9 @@ CARE_TITLES = {"medication": "투약 요청", "pickup": "귀가 요청"}
 
 def care_request_chunks(req, day):
     """요청한 보호자가 그 아이 보호자일 때 그날(한국 날짜로 접수한 날) 낸 투약·귀가 요청과 처리 상태예요. 최근 5개까지예요."""
-    from agents.guardrails.injection import suspicious_chunk
-    from agents.guardrails.sensitive import mask_sensitive
-    from app.api.labels import parent_label
-    from app.modules.requests.care import view
-    with transaction() as connection:
-        rows = connection.execute(text("""
-            SELECT r.id,r.org_id,r.type,r.body,r.status,r.care_detail FROM requests r
-            WHERE r.org_id=:org AND r.child_id=:child AND r.type IN ('medication','pickup')
-              AND (r.created_at AT TIME ZONE 'Asia/Seoul')::date=:day
-              AND EXISTS (SELECT 1 FROM child_guardians g WHERE (g.org_id,g.child_id,g.user_id)=(:org,:child,:parent))
-            ORDER BY r.created_at DESC,r.id LIMIT 5
-        """), {"org": req["org_id"], "child": req["child_id"], "parent": req["requester_id"], "day": day}).mappings().all()
-        others = other_child_names(connection, req) if rows else []
-        # 학부모가 취소한 요청은 반려와 다르게 '취소함'으로 보여요(요청 화면과 같은 이름).
-        cancelled = {row["id"]: view(connection, row)["cancelled_by_parent"] for row in rows if row["status"] == "rejected"}
-    chunks = []
-    for row in rows:
-        quote = mask_sensitive(mask_child_names(row["body"] or "", others)).strip()
-        if not quote or suspicious_chunk(quote):
-            continue
-        status = parent_label(row["status"], row["type"], None, cancelled_by_parent=cancelled.get(row["id"], False))
-        chunks.append({"chunk_id": None, "source": "care_request", "request_id": str(row["id"]), "request_date": str(day),
-                       "title": f"{day.month}월 {day.day}일 {CARE_TITLES[row['type']]}", "quote": quote,
-                       "content": f"{quote} (처리: {status})", "score": 1.0})
-    return chunks
+    from app.modules.daily_notes.ports import care, legacy_care
+
+    return _personal(req, care, [day], legacy=legacy_care)
 
 
 def request_who(req):
@@ -132,15 +115,39 @@ def request_who(req):
     return {"role": "학부모(이 요청을 낸 보호자)", "child": name}
 
 
+def references(req):
+    """기억·승인 답은 작성 참고로만 넘기고 인용 후보와 분리한다."""
+    from app.modules.memories import memories, saved_answers
+    from app.modules.requests.commands import homeroom_teacher
+
+    org, parent = req["org_id"], req["requester_id"]
+    try:
+        with transaction() as conn:
+            teacher = req["teacher_id"] if "teacher_id" in req else homeroom_teacher(conn, req)
+            codes = REJECTION_REASON_LABELS.keys() - {"slot_unavailable", "room_unavailable"}
+            tones = memories.load_tones(conn, org, teacher) if teacher else []
+            rules = memories.active_rules(conn, org, teacher, codes) if teacher else []
+            tones.extend({"kind": "rule", "content": rule["rule_text"]} for rule in rules)
+    except Exception:
+        tones = []
+    try:
+        with transaction() as conn:
+            preferences = memories.load_preferences(conn, org, parent)
+            notes = memories.load_child_notes(conn, org, req["child_id"], parent)
+    except Exception:
+        preferences, notes = [], []
+    return dict(memories=tones, preferences=preferences, child_notes=notes,
+                prior_answer=saved_answers.find_saved_answer(req))
+
+
 def answer_for_request(req, writer=None, checker=None, forecast=None):
     """forecast는 고정 검색 경로(ANSWER_GATHER=fixed)에서 run_request가 트랜잭션 밖에서 가져와 저장해 둔 예보 근거(없으면 None).
     ANSWER_GATHER=agent면 자료 찾는 AI가 RequestToolbox로 근거를 모으고(예보도 AI가 forecast 도구로 불러요), 못 모으면
     아래 search로 고정 검색해요. 그때만 질문 낱말(event_day)로 예보를 대역으로 가져와요."""
     from app.modules.documents.public_sources import question_forecast
     from app.modules.documents.tools import RequestToolbox
-    from agents.graphs.answer import gather_on
     user = SimpleNamespace(id=req["requester_id"], org_id=req["org_id"], role="parent")
-    late = {"forecast": forecast, "tried": forecast is not None or not gather_on() or req["type"] != "inquiry"}
+    late = {"forecast": forecast, "tried": forecast is not None or not writing.gather_on() or req["type"] != "inquiry"}
 
     def search(doc_type, query):
         if req["type"] == "complaint" and doc_type not in ("notice", "policy"):
@@ -157,49 +164,30 @@ def answer_for_request(req, writer=None, checker=None, forecast=None):
         return chunks
 
     try:
-        from app.modules.requests.graph_agent import _load_request_memory
-        from app.modules.memories.saved_answers import find_saved_answer
-        try:  # 기억을 못 읽어도 자료만으로 답을 쓴다
-            memories = _load_request_memory(req["id"])
-        except Exception:
-            memories = []
-        from app.modules.memories.memories import load_preferences, load_child_notes
-        from app.core.db import transaction
-        try:
-            with transaction() as connection:
-                preferences = load_preferences(connection, req["org_id"], req["requester_id"])
-                child_notes = load_child_notes(connection, req["org_id"], req["child_id"], req["requester_id"])
-        except Exception:  # 기억 조회 실패가 이번 답변을 막지 않아요
-            preferences, child_notes = [], []
-        return draft_answer(req["body"], search, writer=writer, checker=checker, memories=memories,
-                            prior_answer=find_saved_answer(req), preferences=preferences, child_notes=child_notes,
-                            today=asked_on(req), gather_tools=RequestToolbox(req), who=request_who(req), reply_card=True)
+        return writing.draft_answer(req["body"], search, writer=writer, checker=checker, **references(req),
+                                    today=asked_on(req), gather_tools=RequestToolbox(req), who=request_who(req),
+                                    reply_card=True)
     except Exception:  # 모델·자료 오류가 카드 생성을 막지 않도록 한다
-        return fallback(["search", "write"])
+        return writing.fallback(["search", "write"])
 
 
 def save_evidence(connection, card, answer):
-    seen = set()
-    # 알림장·관찰 기록·투약·귀가 요청은 card_evidence.chunk_id(NOT NULL)에 못 넣어 카드 초안에 따로 남겨요.
-    for field, source in (("note_evidence", "daily_note"), ("record_evidence", "daily_record"),
-                          ("care_evidence", "care_request")):
-        items = [item for item in answer["evidence"] if item.get("source") == source and item.get("chunk_id") is None]
-        if items:
-            card["draft"][field] = items
-            connection.execute(text("UPDATE cards SET draft=draft || CAST(:items AS jsonb) WHERE id=:id"),
-                               {"items": json.dumps({field: items}), "id": card["id"]})
-    for item in answer["evidence"]:
-        if item.get("chunk_id") is None:
-            continue
-        chunk_id = int(item["chunk_id"])
-        if chunk_id in seen:
-            continue
-        seen.add(chunk_id)
-        connection.execute(text("""
-            INSERT INTO card_evidence(card_id, org_id, chunk_id, rank, score, quote)
-            VALUES (:card, :org, :chunk, :rank, :score, :quote)
-        """), {"card": card["id"], "org": card["org_id"], "chunk": chunk_id,
-               "rank": len(seen), "score": item["score"], "quote": item["quote"]})
+    """legacy 최초 생성은 편집판이 오르지 않도록 카드 주인의 분리·저장 함수를 쓴다."""
+    draft, chunks = cards._split(card["draft"], answer["evidence"])
+    if draft != card["draft"]:
+        card["draft"] = draft
+        save_legacy_metadata(connection, card)
+    if chunks:
+        cards._evidence(connection, card["org_id"], card["id"], chunks)
+
+
+def save_legacy_metadata(connection, card):
+    # shortcut: 09에 편집판을 유지하는 명령이 생기면 최초 개인 근거·빈 회신 사유의 저장을 옮긴다.
+    connection.execute(text("""
+        UPDATE cards SET draft=CAST(:draft AS jsonb),check_result=CAST(:check AS jsonb)
+        WHERE org_id=:org AND id=:id
+    """), dict(org=card["org_id"], id=card["id"], draft=json.dumps(card["draft"]),
+               check=json.dumps(card["check_result"]) if card.get("check_result") is not None else None))
 
 
 def graph_enabled():

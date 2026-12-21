@@ -1,12 +1,13 @@
 import { AnimatePresence, animate, motion, useMotionValue, useReducedMotion } from "motion/react";
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import type { Role } from "@/domain/types";
+import { useSession } from "@/app/session";
 import { Buddy, SymbolMark } from "./Brand";
 import { Icon } from "./Icon";
 
 type Kind = "ok" | "undo" | "error";
 type ToastInput = { kind: Kind; title: string; sub?: string; action?: { label: string; run: () => void }; ms?: number };
-type ToastState = ToastInput & { id: number };
+type ToastState = ToastInput & { id: number; owner: string };
 
 const Ctx = createContext<(t: ToastInput) => void>(() => {});
 export const useToast = () => useContext(Ctx);
@@ -25,13 +26,17 @@ const BADGE: Record<Kind, { cls: string; icon: string }> = {
  * 왼쪽 마크: 학부모 = 말풍선 친구, 교사·원장 = '온' 심볼 + 상태 배지.
  */
 export function ToastProvider({ role, children }: { role: Role; children: ReactNode }) {
+  const { user } = useSession();
+  const owner = `${user?.org_id}:${user?.id}:${role}`;
   const [t, setT] = useState<ToastState | null>(null);
-  const show = useCallback((x: ToastInput) => setT({ ...x, id: Date.now() }), []);
+  const show = useCallback((x: ToastInput) => setT({ ...x, id: Date.now(), owner }), [owner]);
+  // 원이나 계정이 바뀌면 이전 알림과 다시 시도 동작을 퇴장 애니메이션 없이 없앤다.
+  if (t && t.owner !== owner) setT(null);
   return (
     <Ctx.Provider value={show}>
       {children}
       <div className="pointer-events-none fixed inset-x-0 top-[calc(12px+env(safe-area-inset-top))] z-[60] flex justify-center px-3 lg:top-6" /* 12/08 성주: 알림·토스트는 아래 버튼과 겹치지 않게 모두 위에서 */ role="status" aria-live="polite">
-        <AnimatePresence mode="wait">{t && <ToastView key={t.id} t={t} role={role} onDone={() => setT(null)} />}</AnimatePresence>
+        <AnimatePresence key={owner} mode="wait">{t && <ToastView key={t.id} t={t} role={role} onDone={() => setT(null)} />}</AnimatePresence>
       </div>
     </Ctx.Provider>
   );

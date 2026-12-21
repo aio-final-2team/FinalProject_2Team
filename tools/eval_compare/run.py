@@ -45,7 +45,20 @@ def demos():
     ]
 
 
+def load_designs(backend="shared", names="AB"):
+    """shared는 기존 뒷단 위 두 배정표, own은 설계마다 따로 짠 뒷단(agents/compare/design_a·design_b)이에요."""
+    if backend == "shared":
+        from agents.compare.designs import DESIGNS
+
+        return DESIGNS
+    from importlib import import_module
+
+    return {name: import_module(f"agents.compare.design_{name.lower()}").DESIGN for name in names}
+
+
 def run_case(design, case, *, model_factory=env.Metered, fixtures=env):
+    if hasattr(design, "run_case"):  # 설계별 뒷단은 사건 실행도 자기 흐름으로 해요.
+        return design.run_case(case, fixtures=fixtures, model_factory=model_factory)
     from agents.compare.runner import run_case as execute
 
     return execute(design, case, fixtures=fixtures, model_factory=model_factory)
@@ -261,10 +274,9 @@ def chunk_number(value):
 class Measurement:
     """본측정과 재측정 모두 한 명령의 호출 예산과 재시도 창을 공유해요."""
 
-    def __init__(self, folder, live, limit):
-        from agents.compare.designs import DESIGNS
-
-        self.designs = DESIGNS
+    def __init__(self, folder, live, limit, backend="shared", names="AB"):
+        self.designs = load_designs(backend, names)
+        self.backend = backend
         self.mode = "live" if live else "offline"
         rules = env.rules(folder)
         self.v2 = rules["version"] == 2
@@ -292,6 +304,8 @@ class Measurement:
             if self.v2:
                 row["pure_seconds"] = pure_seconds(row)
             print(f"[TEST] 종료 {rep} {name} {case['id']} {row['seconds']}s {row['totals']}", flush=True)
+            if self.backend != "shared":
+                row["backend"] = self.backend
             yield dict(row, rep=rep, design=name, mode=self.mode)
 
 
@@ -305,6 +319,8 @@ def main():
     parser.add_argument("--output", type=Path, help="새 JSONL 파일에 기록해요.")
     parser.add_argument("--jobs", type=int, choices=range(1, 5))
     parser.add_argument("--max-api-calls", type=int, default=3000)
+    parser.add_argument("--backend", choices=("shared", "own", *getattr(load_designs, "extra_backends", ())), default="shared",
+                        help="shared=기존 뒷단 위 배정표, own=설계마다 따로 짠 뒷단")
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--live", action="store_true")
     mode.add_argument("--offline", action="store_true")
@@ -326,7 +342,7 @@ def main():
     if reps < 1 or args.max_api_calls < 1 or not cases:
         parser.error("[TEST] 반복·상한·사건 수는 양수여야 해요")
     names = "AB" if args.design == "both" else args.design
-    run = Measurement(folder, args.live, args.max_api_calls)
+    run = Measurement(folder, args.live, args.max_api_calls, args.backend, names)
     destination = "raw" if source else "smoke"
     if run.v2 and args.offline:
         destination = "offline"
