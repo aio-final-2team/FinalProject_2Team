@@ -408,3 +408,75 @@ def test_permission_denied_event_commits_while_decision_holds_request_and_card_l
             release.set()
         response = approved.result(timeout=5)
     assert response.status_code == 200, response.text
+
+
+def test_legacy_graph_failure_replays_delivery_only(db_client, seeded_db, monkeypatch):
+    from dataclasses import replace
+    from app.core import config
+    from app.modules.requests import graph_agent
+
+    rid, cid = create(db_client, "inquiry")
+    monkeypatch.setattr(config, "settings", replace(config.settings, agent_design="a"))
+    with seeded_db.begin() as conn:
+        conn.execute(text("UPDATE cards SET graph_thread_id=:thread WHERE id=:id"),
+                     dict(thread=graph_agent.thread_id(rid), id=cid))
+    attempts = []
+
+    def fail(card_id):
+        attempts.append(str(card_id))
+        raise RuntimeError("[TEST] 전달 실패")
+
+    monkeypatch.setattr(graph_agent, "resume_request", fail)
+    url = f"{BASE}/cards/{cid}/decisions"
+    assert db_client.post(url, headers=auth(seed.TEACHER), json=dict(version=1, decision="approve")).status_code == 200
+    assert attempts == [cid]
+    graph_agent.sweep_approval_resumes()
+    assert attempts.count(cid) == 2
+    with seeded_db.connect() as conn:
+        assert conn.scalar(text("SELECT count(*) FROM approvals WHERE card_id=:id"), dict(id=cid)) == 1
+        assert conn.scalar(text("SELECT count(*) FROM request_messages WHERE request_id=:id AND sender_id=:user"),
+                           dict(id=rid, user=seed.TEACHER)) == 1
+
+
+def test_permission_rechecked_after_request_lock(db_client, seeded_db, monkeypatch):
+    from app.modules.cards import cards
+
+    rid, cid = create(db_client, "inquiry")
+    with seeded_db.begin() as conn:
+        conn.execute(text("UPDATE cards SET assignee_id=:teacher WHERE id=:cid"), dict(cid=cid, teacher=seed.TEACHER_OTHER))
+    original = cards._lock
+
+    def lock(conn, request_id):
+        # 첫 범위 확인과 요청 잠금 사이에 다른 반 선생님의 배정이 해제됐다.
+        with seeded_db.begin() as other:
+            other.execute(text("UPDATE cards SET assignee_id=:teacher WHERE id=:cid"), dict(cid=cid, teacher=seed.TEACHER))
+        return original(conn, request_id)
+
+    monkeypatch.setattr(cards, "_lock", lock)
+    response = db_client.post(f"{BASE}/cards/{cid}/decisions", headers=auth(seed.TEACHER_OTHER),
+                              json=dict(version=1, decision="hold", reason_text="[TEST] 보류",
+                                        hold_until=str(datetime.now(KST).date() + timedelta(days=1))))
+    assert response.status_code == 404, response.text
+    with seeded_db.connect() as conn:
+        assert conn.scalar(text("SELECT status FROM requests WHERE id=:rid"), dict(rid=rid)) == "awaiting_review"
+        assert not conn.scalar(text("SELECT count(*) FROM approvals WHERE card_id=:cid"), dict(cid=cid))
+
+
+def test_reassign_held_consultation_keeps_deadline_and_choices(db_client, seeded_db):
+    from tests.integration.db.test_consultations import prepare_chosen
+
+    rid, cid, slot = prepare_chosen(db_client)
+    until = datetime.now(KST).date() + timedelta(days=2)
+    held = db_client.post(f"{BASE}/cards/{cid}/decisions", headers=auth(seed.TEACHER),
+                          json=dict(version=1, decision="hold", reason_text="[TEST] 확인", hold_until=str(until)))
+    assert held.status_code == 200, held.text
+    result = db_client.post(f"{BASE}/cards/{cid}/reassign", headers=auth(seed.DIRECTOR),
+                            json=dict(assignee_id=str(seed.TEACHER_OTHER), reason="[TEST] 인계"))
+    assert result.status_code == 200, result.text
+    with seeded_db.connect() as conn:
+        assert conn.execute(text("SELECT version,status,hold_until FROM cards WHERE id=:id"),
+                            dict(id=cid)).one() == (3, "on_hold", until)
+        assert conn.scalar(text("SELECT status FROM requests WHERE id=:id"), dict(id=rid)) == "on_hold"
+        assert conn.execute(text("SELECT teacher_id,status FROM consultation_slots WHERE id=:id"),
+                            dict(id=slot["id"])).one() == (seed.TEACHER_OTHER, "chosen_by_parent")
+        assert not conn.scalar(text("SELECT count(*) FROM consultation_bookings WHERE request_id=:id"), dict(id=rid))

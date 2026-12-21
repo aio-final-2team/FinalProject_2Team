@@ -1,6 +1,7 @@
 """T46 동시 완료·감사 실패 롤백과 0008 되돌리기를 실제 임시 DB에서 검사해요."""
 
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import replace
 from threading import Event
 
 from alembic import command
@@ -9,6 +10,7 @@ from fastapi.testclient import TestClient
 import pytest
 from sqlalchemy import text
 
+from app.core import config
 from app.main import app
 from app.mock import seed
 from app.modules.requests import events
@@ -33,7 +35,9 @@ def setup_request(client):
     return rid, teacher
 
 
-def test_overlapping_completions_wait_and_create_one_event_and_notification(db_client, seeded_db, monkeypatch):
+@pytest.mark.parametrize("design", ["legacy", "a"])
+def test_overlapping_completions_wait_and_create_one_event_and_notification(db_client, seeded_db, monkeypatch, design):
+    monkeypatch.setattr(config, "settings", replace(config.settings, agent_design=design))
     rid, teacher = setup_request(db_client)
     entered, release, second_started = Event(), Event(), Event()
     original = events.record
@@ -314,3 +318,45 @@ def test_care_mutations_serialize_with_completion(db_client, seeded_db, monkeypa
     if first_action == "care_updated":
         assert detail["care"]["version"] == 2 and detail["care"]["confirmed_at"] is None
         assert detail["care"]["medication_dose"] == "[TEST] 1mL"
+
+
+def test_note_ports_limit_private_evidence_and_replay_record_erasure(seeded_db):
+    from datetime import timedelta
+    from app.modules.daily_notes import ports
+    from app.modules.daily_records import records
+    from app.modules.orchestration.interfaces import Scope
+
+    with seeded_db.begin() as conn:
+        now = conn.scalar(text("SELECT now()"))
+        day = now.date()
+        target = Scope(seed.ORG, seed.CLASS_STAR, seed.PARENT, day, seed.TEACHER, seed.CHILD, seed.PARENT)
+        args = dict(org=seed.ORG, room=seed.CLASS_STAR, child=seed.CHILD, teacher=seed.TEACHER)
+        record = conn.scalar(text("""
+            INSERT INTO daily_records(org_id,classroom_id,child_id,note_date,author_id,body)
+            VALUES (:org,:room,:child,current_date,:teacher,'[TEST] 010-1234-5678') RETURNING id
+        """), args)
+        batch = conn.scalar(text("""
+            INSERT INTO daily_note_inputs(org_id,classroom_id,note_date,author_id)
+            VALUES (:org,:room,current_date,:teacher) RETURNING id
+        """), args)
+        note = conn.scalar(text("""
+            INSERT INTO daily_notes(org_id,input_id,child_id,note_date,content)
+            VALUES (:org,:batch,:child,current_date,'{"items":[{"value":"[TEST] 놀이"}]}') RETURNING id
+        """), dict(args, batch=batch))
+        assert ports.daily_notes(conn, seed.ORG, target, day) == []
+        conn.execute(text("""
+            UPDATE daily_notes SET status='sent',confirmed_by=:teacher,confirmed_at=now(),sent_at=now() WHERE id=:id
+        """), dict(args, id=note))
+        sent, = ports.daily_notes(conn, seed.ORG, target, day)
+        assert sent["note_id"] == str(note) and sent["quote"] == "[TEST] 놀이"
+        observation, = ports.child_records(conn, seed.ORG, target, day)
+        assert observation["record_id"] == str(record) and observation["quote"] == "[TEST] [전화번호]"
+        for read in (ports.daily_notes, ports.child_records, ports.care):
+            with pytest.raises(PermissionError):
+                read(conn, seed.ORG, replace(target, guardian_id=seed.PARENT_OTHER), day)
+            with pytest.raises(PermissionError):
+                read(conn, seed.ORG, target, day + timedelta(days=1))
+        assert records.erase(conn, seed.ORG, record, str(now)) == 1
+        assert records.erase(conn, seed.ORG, record) == 0
+        assert conn.execute(text("SELECT deleted_at,body FROM daily_records WHERE id=:id"), dict(id=record)).one() == (now, "")
+        assert not ports.child_records(conn, seed.ORG, target, day)

@@ -6,7 +6,6 @@ import pytest
 
 from agents.compare.designs import DESIGNS
 from agents.compare.supervisor import _group
-from agents.guardrails.sensitive import mask_nested
 from tools.eval_compare import report, score
 
 CASES = score.contracts()
@@ -36,8 +35,8 @@ def test_frozen_before_parsing(tmp_path):
 
 def test_masked_reference_and_final_text_only():
     refs = [g[0] for g in CASES["C04"]["evidence_ids"]["main.director_report"]]
-    assert refs != mask_nested(refs)
-    for ids in (refs, mask_nested(refs)):
+    assert refs != score.mask_nested(refs)
+    for ids in (refs, score.mask_nested(refs)):
         draft = dict(text="15 시에 블록을 함께", evidence_ids=ids, check_result={"issues": ["기침약"]})
         case, row, step = sample("C04", draft)
         assert score.grade(case, row)["passed"]
