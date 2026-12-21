@@ -1,11 +1,12 @@
 """[TEST] tools/test_db.sh의 격리 DB에서 python -m pytest db/seeds/test_fill.py 로 검사해요."""
 from dataclasses import replace
+import json
 
 import pytest
 from sqlalchemy import text
 
 from app.core import media
-from app.core.pii_fields import read_value, write_row
+from app.core.pii_fields import pii_json, read_value, write_row
 from app.core.constants import CONSENT_VERSION
 from app.core.consents import required_items
 from app.core.qa_orgs import QA_ORGS, qa_id
@@ -36,15 +37,21 @@ def test_vectors_skip_uploads_and_edits(seeded_db, monkeypatch):
 def test_care_category_and_replay_preserve_decisions(seeded_db):
     with seeded_db.begin() as c:
         seed_care_notes(c)
-        assert c.scalar(text("SELECT count(*) FROM memories WHERE structured->>'category'='알레르기' "
-                             "AND confirm_status='confirmed'")) == 12
-        assert c.scalar(text("SELECT count(*) FROM memories WHERE NOT structured ? 'category'")) == 15
-        c.execute(text("UPDATE memories SET structured=jsonb_set(structured,'{category}','\"건강\"') "
-                       "WHERE owner_id=:owner AND structured ? 'category'"), {"owner": seed.PARENT})
-        c.execute(seed_text(c, "UPDATE memories SET content=:empty, structured='{}', deleted_at=now() WHERE owner_id=:owner", writes={"empty": "memories.content"}, defaults={"empty": ""}),
-                  {"owner": seed.PARENT_OTHER})
-        c.execute(seed_text(c, "UPDATE memories SET content=:empty, structured='{}', confirm_status='discarded' "
-                       "WHERE confirm_status='pending' AND deleted_at IS NULL", writes={"empty": "memories.content"}, defaults={"empty": ""}))
+        rows = list(c.execute(pii_json('SELECT id,owner_id,structured,confirm_status FROM memories',
+                                      reads=('memories.structured',))).mappings())
+        assert sum(r['structured'].get('category') == '알레르기' and r['confirm_status'] == 'confirmed' for r in rows) == 12
+        assert sum('category' not in r['structured'] for r in rows) == 15
+        for row in rows:
+            if row['owner_id'] == seed.PARENT and 'category' in row['structured']:
+                c.execute(pii_json('UPDATE memories SET structured=CAST(:data AS jsonb) WHERE id=:id',
+                                   writes={'data': 'memories.structured'}),
+                          dict(id=row['id'], data=json.dumps({**row['structured'], 'category': '건강'})))
+        c.execute(pii_json("UPDATE memories SET content=:content, structured=CAST(:data AS jsonb), deleted_at=now() WHERE owner_id=:owner",
+                           writes={'content': 'memories.content', 'data': 'memories.structured'}),
+                  {'owner': seed.PARENT_OTHER, 'content': '', 'data': '{}'})
+        c.execute(pii_json("UPDATE memories SET content=:content, structured=CAST(:data AS jsonb), confirm_status='discarded' "
+                          "WHERE confirm_status='pending' AND deleted_at IS NULL",
+                          writes={'content': 'memories.content', 'data': 'memories.structured'}), {'content': '', 'data': '{}'})
         before = c.execute(text("SELECT * FROM memories ORDER BY id")).all()
         seed_care_notes(c)
         assert c.execute(text("SELECT * FROM memories ORDER BY id")).all() == before
@@ -84,8 +91,11 @@ def test_existing_qa_org_fills_only_missing_values(seeded_db, monkeypatch, tmp_p
         c.execute(text("UPDATE children SET birth_date=NULL WHERE org_id=:org"), args)
         c.execute(text("UPDATE children SET birth_date=:birth_date WHERE id=:child"),
                   args | write_row({"birth_date": "2022-12-25"}, "children"))
-        c.execute(text("UPDATE memories SET structured=(structured-'category') || '{\"keep\": true}'::jsonb "
-                       "WHERE org_id=:org AND kind='care_note'"), args)
+        for row in c.execute(pii_json("SELECT id,structured FROM memories WHERE org_id=:org AND kind='care_note'",
+                                      reads=('memories.structured',)), args).mappings():
+            data = {key: value for key, value in row['structured'].items() if key != 'category'} | {'keep': True}
+            c.execute(pii_json('UPDATE memories SET structured=CAST(:data AS jsonb) WHERE id=:id',
+                               writes={'data': 'memories.structured'}), dict(id=row['id'], data=json.dumps(data)))
         c.execute(text("DELETE FROM staff_busy_blocks WHERE org_id=:org"), args)
         for _ in range(2):
             fill_existing(c, org, qa_password=settings.qa_password)
@@ -98,6 +108,6 @@ def test_existing_qa_org_fills_only_missing_values(seeded_db, monkeypatch, tmp_p
         assert c.scalar(text("SELECT count(*) FROM children WHERE org_id=:org AND birth_date IS NULL"), args) == 0
         assert read_value(c.scalar(text("SELECT birth_date FROM children WHERE id=:child"), args),
                           "children.birth_date").isoformat() == "2022-12-25"
-        assert c.scalar(text("SELECT count(*) FROM memories WHERE org_id=:org AND structured ? 'keep' "
-                             "AND structured->>'category'='알레르기'"), args) == 12
+        assert sum('keep' in data and data.get('category') == '알레르기' for data in c.scalars(pii_json(
+            'SELECT structured FROM memories WHERE org_id=:org', reads=('memories.structured',)), args)) == 12
         assert c.scalar(text("SELECT count(*) FROM memories WHERE org_id=:org"), {"org": seed.ORG}) == 0
