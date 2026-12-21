@@ -10,6 +10,7 @@ from sqlalchemy.engine import Connection
 from app.core import consultation_notes, users
 from app.core.db import transaction
 from app.core.schedule import KST
+from app.modules.consents import consents
 from app.modules.consultations import commands, notes, ports
 from app.modules.consultations.notes import save_summary as save_summary
 from app.modules.daily_notes import ports as records
@@ -136,7 +137,15 @@ def summarize_consultation(incident: Incident, item: WorkItem) -> RoleResult:
         booking = note["booking_id"]
         if not _same_target(conn, org, booking, scope):
             raise PermissionError("녹취 대상이 달라요")
+        # 업로드 뒤 보호자가 동의를 거둘 수 있어 모델에 보내기 직전에 지금 동의를 다시 읽어요.
+        request_id = conn.scalar(text("SELECT request_id FROM consultation_bookings WHERE id=:id AND org_id=:org"),
+                                 dict(id=booking, org=org))
+        problem = consultation_notes.consent_problem(notes.guardian(conn, org, request_id),
+                                                     lambda user: consents._get(conn, user)["complete"])
     if note["status"] == "pending":
+        if problem:
+            notes.finish(key, status="failed", ai_original=None, content=None, failure_reason=problem)
+            raise PermissionError(problem)
         try:
             draft = consultation_notes.analyze(note, check_injection=True)
             with transaction() as conn:

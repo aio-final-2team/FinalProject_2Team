@@ -23,6 +23,19 @@ JSON_FIELDS = ("ai_original", "content")
 KEEP = timedelta(days=CONSULTATION_DRAFT_KEEP_DAYS)
 
 
+def guardian(connection, org_id, request_id):
+    """상담을 요청한 보호자가 지금 AI 처리에 동의했으면 그 보호자를 돌려줘요. 업로드와 분석 직전이 같이 써요."""
+    row = connection.execute(text("""
+            SELECT p.id,p.org_id,p.role FROM requests r
+            JOIN child_guardians g ON (g.org_id,g.child_id,g.user_id)=(r.org_id,r.child_id,r.requester_id)
+            JOIN users p ON (p.org_id,p.id)=(g.org_id,g.user_id)
+            JOIN user_consents c ON (c.org_id,c.user_id)=(p.org_id,p.id)
+            WHERE r.id=:request AND r.org_id=:org AND p.role='parent'
+              AND c.item='ai_processing' AND c.terms_version=:version
+    """), {"request": request_id, "org": org_id, "version": CONSENT_VERSION}).mappings().one_or_none()
+    return SimpleNamespace(**row) if row is not None else None
+
+
 @contextmanager
 def edit(user, booking_id, *, for_upload=False):
     with transaction() as connection:
@@ -32,16 +45,8 @@ def edit(user, booking_id, *, for_upload=False):
         original = dict(row) if row else None
         box = {"note": deepcopy(original)}
         if for_upload:
-            guardian = connection.execute(text("""
-                    SELECT p.id,p.org_id,p.role FROM requests r
-                    JOIN child_guardians g ON (g.org_id,g.child_id,g.user_id)=(r.org_id,r.child_id,r.requester_id)
-                    JOIN users p ON (p.org_id,p.id)=(g.org_id,g.user_id)
-                    JOIN user_consents c ON (c.org_id,c.user_id)=(p.org_id,p.id)
-                    WHERE r.id=:request AND r.org_id=:org AND p.role='parent'
-                      AND c.item='ai_processing' AND c.terms_version=:version
-            """), {"request": booking["request_id"], "org": user.org_id, "version": CONSENT_VERSION}).mappings().one_or_none()
-            box["guardian_ai_consent"] = guardian is not None
-            box["guardian"] = SimpleNamespace(**guardian) if guardian is not None else None
+            box["guardian"] = guardian(connection, user.org_id, booking["request_id"])
+            box["guardian_ai_consent"] = box["guardian"] is not None
         yield box
         if box["note"] != original:
             note = box["note"]
