@@ -1,9 +1,11 @@
 """저장된 배정 판과 검토를 기준으로 누락과 인계를 구분한다."""
 
 from dataclasses import replace
+from sqlalchemy.engine.result import result_tuple
 from uuid import UUID
 
-from sqlalchemy import Connection, text
+from sqlalchemy import Connection
+from app.core.pii_fields import event_query
 
 from app.core.log_policy import RECORD_ONLY, is_debug
 from app.modules.orchestration.interfaces import Incident, final_check
@@ -50,12 +52,12 @@ def item_detail(row, result):
 def summarize(conn: Connection, org_id: UUID, incident: Incident) -> None:
     from app.modules.cards.reviews import reviews
     rid = incident.source_id if incident.source_kind == "request" else None
-    rows = conn.execute(text("""
-        SELECT d.id, d.status, e.detail, EXISTS (
+    rows = conn.execute(event_query("""
+        SELECT d.id, d.status, jsonb_build_object('detail',coalesce(e.detail,'{}'::jsonb),'secure_detail',e.secure_detail) AS detail, EXISTS (
             SELECT FROM agent_holds h WHERE h.org_id=d.org_id AND h.dispatch_id=d.id AND h.released_at IS NULL
         ) AS held
         FROM agent_dispatch d LEFT JOIN LATERAL (
-            SELECT detail FROM events WHERE org_id=d.org_id AND action='checked'
+            SELECT detail,secure_detail FROM events WHERE org_id=d.org_id AND action='checked'
               AND request_id IS NOT DISTINCT FROM CAST(:rid AS uuid)
               AND detail->>'dispatch_id'=d.id::text AND detail ? 'dispatch_status' ORDER BY id DESC LIMIT 1
         ) e ON true WHERE d.org_id=:org AND incident_id=:incident AND input_version=:version AND seq IS NOT NULL
@@ -93,7 +95,7 @@ def classification(fields, proposal):
 
 
 def reclassified(conn, req):
-    initial = conn.scalar(text("""SELECT detail FROM events WHERE org_id=:org_id AND request_id=:id
+    initial = conn.scalar(event_query("""SELECT jsonb_build_object('detail',detail,'secure_detail',secure_detail) AS detail FROM events WHERE org_id=:org_id AND request_id=:id
                                 AND action='classified' ORDER BY id LIMIT 1"""), req) or {}
     return dict(initial_risk_level=initial.get("initial_risk_level"), final_risk_level=req["risk_level"],
                 proposed_risk_level=initial.get("proposed_risk_level"), code_raised=initial.get("code_raised"))
@@ -106,10 +108,16 @@ def legacy(handoff):
 
 def outcomes(conn, org_id):
     """재전달·재점검이 있어도 한 요청의 마지막 판만 센다."""
-    return conn.execute(text("""
-        SELECT summary->>'started_design' AS design, sum((summary->>'completed_count')::int) AS completed_count,
-               sum((summary->>'handoff_count')::int) AS handoff_count FROM (
-            SELECT DISTINCT ON (request_id) detail AS summary FROM events
-            WHERE org_id=:org AND request_id IS NOT NULL AND detail ? 'started_design' ORDER BY request_id,id DESC
-        ) latest GROUP BY 1
-    """), dict(org=org_id)).mappings().all()
+    latest = {}
+    for request, detail in conn.execute(event_query("""
+        SELECT request_id,jsonb_build_object('detail',detail,'secure_detail',secure_detail) AS detail FROM events
+        WHERE org_id=:org AND request_id IS NOT NULL AND detail ? 'started_design' ORDER BY request_id,id DESC
+    """), dict(org=org_id)):
+        latest.setdefault(request, detail)
+    groups = {}
+    for detail in latest.values():
+        row = groups.setdefault(detail['started_design'], dict(design=detail['started_design'], completed_count=0, handoff_count=0))
+        for key in ('completed_count', 'handoff_count'):
+            row[key] += detail[key]
+    row = result_tuple(("design", "completed_count", "handoff_count"))
+    return [row((value["design"], value["completed_count"], value["handoff_count"]))._mapping for value in groups.values()]

@@ -191,6 +191,7 @@ def listing(user, kind, classroom_id, page, size):
         history = _history(conn, user, [str(r["id"]) for r in candidates])
         # shortcut: 접수 주인에 여러 ID 조회가 생기면 원본별 단건 조회를 교체한다.
         requests = {}
+        memo_summaries = {}
 
         def prepare(row):
             key = row["source_kind"], row["source_id"]
@@ -203,12 +204,18 @@ def listing(user, kind, classroom_id, page, size):
                 except (ApiError, PermissionError, LookupError, ValueError):
                     result["stale"] = True
                 else:
-                    result["payload"] = dict(row["payload"], summary=preparation.memo_reason(memo))
+                    memo_summaries[row["id"]] = preparation.memo_reason(memo)
             return result
+
+        def read(row):
+            restored = _read_holds(row)
+            if row["id"] in memo_summaries:
+                restored["payload"] = dict(restored["payload"], summary=memo_summaries[row["id"]])
+            return restored
 
         prepared = map(prepare, candidates)
         return missing_fields.with_preparation_fields(conn, user, candidates, page_of(
-            user, rooms, prepared, kind, classroom_id, page, size, read=_read_holds))
+            user, rooms, prepared, kind, classroom_id, page, size, read=read))
 
 
 def _one(conn, user, review_id, lock=False):

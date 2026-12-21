@@ -39,7 +39,32 @@ FIELDS = (
     PiiField("checkpoints", "metadata", "json", json_keys=('*',)),
     PiiField("checkpoint_blobs", "blob", "bytes"),
     PiiField("checkpoint_writes", "blob", "bytes"),
+    PiiField("daily_note_sent_versions", "content", "json", json_keys=('*', '!items.*.source.document_id', '!items.*.source.request_id', '!items.*.source.photo_id')),
+    PiiField("daily_note_revisions", "activities", "text"),
 )
+
+
+# 0038의 상태 조건을 고정해요. 본문 동등성·빈 대본 검사는 저장 전에 앱에서 해요.
+BOOKED = """
+    (status IN ('pending','processing') AND audio_path IS NOT NULL AND content IS NULL AND ai_original IS NULL)
+    OR (status='failed' AND audio_path IS NOT NULL AND failure_reason IS NOT NULL AND content IS NULL)
+    OR (status='draft' AND audio_path IS NOT NULL AND content IS NOT NULL AND ai_original IS NOT NULL AND jsonb_typeof(content)='object' AND jsonb_typeof(ai_original)='object')
+    OR (status='confirmed' AND content IS NOT NULL AND ai_original IS NOT NULL AND jsonb_typeof(content)='object' AND jsonb_typeof(ai_original)='object'
+        AND confirmed_at IS NOT NULL AND confirmed_by IS NOT NULL)
+"""
+TRANSCRIPT_SHAPE = """booking_id IS NULL AND dispatch_id IS NOT NULL AND audio_path IS NULL AND status='draft'
+    AND confirmed_at IS NULL AND confirmed_by IS NULL AND content IS NOT NULL
+    AND jsonb_typeof(content)='object' AND ai_original IS NOT NULL"""
+
+
+def _state_check(decrypting=False):
+    transcript = TRANSCRIPT_SHAPE
+    if not decrypting:
+        transcript += " AND jsonb_typeof(ai_original)='object'"
+    if decrypting:
+        transcript += " AND ai_original->'content' IS NOT DISTINCT FROM content AND coalesce(btrim(ai_original->>'transcript'),'') <> ''"
+    op.execute(f"ALTER TABLE consultation_notes ADD CONSTRAINT consultation_notes_state_check CHECK ("
+               f"(booking_id IS NOT NULL AND dispatch_id IS NULL AND ({BOOKED})) OR ({transcript}))")
 
 
 def _convert(decrypting=False):
@@ -80,7 +105,9 @@ def _convert(decrypting=False):
 def upgrade():
     keyring()
     op.execute('ALTER TABLE event_checks ADD COLUMN event_key_index text')
+    op.execute('ALTER TABLE consultation_notes DROP CONSTRAINT consultation_notes_state_check')
     _convert()
+    _state_check()
     op.execute('ALTER TABLE event_checks ALTER COLUMN event_key_index SET NOT NULL')
     op.execute('DROP INDEX event_checks_open_idx')
     op.execute('CREATE UNIQUE INDEX event_checks_open_idx ON event_checks(org_id,classroom_id,event_key_index) WHERE has_conflict AND resolved_at IS NULL')
@@ -88,7 +115,9 @@ def upgrade():
 
 def downgrade():
     keyring()
+    op.execute('ALTER TABLE consultation_notes DROP CONSTRAINT consultation_notes_state_check')
     _convert(True)
+    _state_check(True)
     op.execute('DROP INDEX event_checks_open_idx')
     op.execute('CREATE UNIQUE INDEX event_checks_open_idx ON event_checks(org_id,classroom_id,event_key) WHERE has_conflict AND resolved_at IS NULL')
     op.execute('ALTER TABLE event_checks DROP COLUMN event_key_index')

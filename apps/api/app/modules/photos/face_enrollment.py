@@ -3,6 +3,8 @@ from contextlib import contextmanager
 
 from sqlalchemy import text
 
+from app.core.pii_fields import event_query
+
 from agents.photos.org_model import forget
 from app.core.class_photos import pack, unpack
 from app.core.constants import CONSENT_VERSION
@@ -32,9 +34,12 @@ class Repository:
             raise ApiError(403, "CONSENT_REQUIRED")
 
     def latest(self):
-        row = self.conn.execute(text("""SELECT e.* FROM events e WHERE org_id=:org
+        row = self.conn.execute(event_query("""SELECT e.*,jsonb_build_object('detail',e.detail,'secure_detail',e.secure_detail) AS restored FROM events e WHERE org_id=:org
             AND detail->>'feature'='face_enrollment' AND detail->>'child_id'=CAST(:child AS text)
-            ORDER BY id DESC LIMIT 1"""), self.key).mappings().one_or_none()
+            ORDER BY id DESC LIMIT 1""", columns=("restored",)), self.key).mappings().one_or_none()
+        if row:
+            row = dict(row)
+            row["detail"] = row.pop("restored")
         if row and row["detail"]["status"] == "ready" and not self.conn.scalar(text("""SELECT EXISTS(
             SELECT 1 FROM face_gallery WHERE org_id=:org AND child_id=:child AND source='enrollment')"""), self.key):
             return None

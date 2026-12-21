@@ -98,6 +98,8 @@ FIELDS: tuple[PiiField, ...] = (
     PiiField("saved_answers", "answer", "text"),
     PiiField("document_chunks", "pii_search_restore", "text"),
     PiiField("saved_answers", "pii_search_restore", "text"),
+    PiiField("daily_note_sent_versions", "content", "json", json_keys=('*', '!items.*.source.document_id', '!items.*.source.request_id', '!items.*.source.photo_id')),
+    PiiField("daily_note_revisions", "activities", "text"),
 )
 
 # 스키마는 프로세스 동안 고정이다. 행마다 SSOT 전체를 훑지 않는다.
@@ -379,8 +381,14 @@ def _connection_value(value):
 
 
 # 이력의 일반 상세는 명시한 연결 ID와 결과 코드만 공개해요.
-EVENT_IDS = frozenset("shared_check event_incident event_version event_dispatch event_attempt pending_check from to followup_request_id face_id request_id card_id daily_note_id input_id child_id classroom_id document_id chunk_id notification_id review_id dispatch_id incident_id message_id hold_id replaces post_id comment_id photo_id meetup_id run_id slot_id resource_id trace_id card_version draft_version review_version version".split())
+EVENT_IDS = frozenset("input_version target_id recipient_id consent_id batch_id shared_check event_incident event_version event_dispatch event_attempt pending_check from to followup_request_id face_id request_id card_id daily_note_id input_id child_id classroom_id document_id chunk_id notification_id review_id dispatch_id incident_id message_id hold_id replaces post_id comment_id photo_id meetup_id run_id slot_id resource_id trace_id card_version draft_version review_version version".split())
 EVENT_CODES = {
+    "record_only": (True,),
+    "feature": ("daily_note", "reply", "consultation_note", "consultation_slots", "face_enrollment"),
+    "tool": ("guardian_delivery", "photo_analysis", "staff_ask", "photo_group_review"),
+    "dispatch_status": ("open", "done", "held", "escalated", "failed"),
+    "started_design": ("a", "legacy"),
+
     "scope_notice_kind": tuple(OUT_OF_SCOPE_MESSAGES),
     "withdrawn": (True,),
     "handoff_reason": ("ai_timeout", "ai_failed", "card_missing", "write_failed", "check_failed"),

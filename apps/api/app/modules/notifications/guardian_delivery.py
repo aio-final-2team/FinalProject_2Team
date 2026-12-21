@@ -2,7 +2,7 @@
 
 import json
 
-from sqlalchemy import text
+from app.core.pii_fields import event_query, event_write
 
 from app.core.log_policy import best_effort, identifier
 from app.core.request_id import active_trace_id
@@ -39,16 +39,15 @@ def _write(conn, row, outcome, attempts, code, actor_id):
     note = row["subject_id"] if row["subject_type"] == "daily_note" else None
     previous = 0
     if note:
-        previous = conn.scalar(text("""
-            SELECT (detail->>'retries')::int FROM events
+        previous = next((d['retries'] for d in conn.scalars(event_query("""
+            SELECT jsonb_build_object('detail',detail,'secure_detail',secure_detail) AS detail FROM events
             WHERE org_id=:org AND daily_note_id=:note AND detail->>'tool'='guardian_delivery'
-              AND detail->>'target_id'=:target AND detail->>'outcome'='requeued'
-            ORDER BY id DESC LIMIT 1
-        """), dict(org=row["org_id"], note=note, target=str(row["id"]))) or 0
+              AND detail->>'target_id'=:target ORDER BY id DESC
+        """), dict(org=row["org_id"], note=note, target=str(row["id"]))) if d.get('outcome') == 'requeued'), 0)
     data = detail(row, outcome, attempts, code, previous=previous)
-    conn.execute(text("""
-        INSERT INTO events(org_id,daily_note_id,actor_type,actor_id,action,from_status,to_status,detail)
-        SELECT org_id,:note,:actor_type,:actor,'tool_called',:before,status,CAST(:detail AS jsonb)
+    event_write(conn, """
+        INSERT INTO events(org_id,daily_note_id,actor_type,actor_id,action,from_status,to_status,detail,secure_detail)
+        SELECT org_id,:note,:actor_type,:actor,'tool_called',:before,status,CAST(:detail AS jsonb),:secure_detail
         FROM notifications WHERE org_id=:org AND id=:id
-    """), dict(org=row["org_id"], id=row["id"], note=note, actor_type="user" if actor_id else "system",
+    """, dict(org=row["org_id"], id=row["id"], note=note, actor_type="user" if actor_id else "system",
                actor=actor_id, before=row["status"], detail=json.dumps(data)))

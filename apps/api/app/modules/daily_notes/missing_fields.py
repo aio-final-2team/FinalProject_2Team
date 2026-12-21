@@ -5,7 +5,7 @@ from collections import defaultdict
 from sqlalchemy import text
 
 from app.core.care import care_view
-from app.core.pii_fields import read_rows, pii_text
+from app.core.pii_fields import read_rows, pii_json
 from app.modules.daily_notes import review
 from app.modules.daily_notes.care_service import close_inputs
 from app.modules.daily_notes.runner import care_requests
@@ -36,11 +36,11 @@ def for_class(conn, user, room, day):
     if user.role != "teacher" or not room:
         return {}
     values = dict(org=user.org_id, room=room, day=day)
-    entry = conn.execute(pii_text("""
+    entry = conn.execute(pii_json("""
         SELECT id,org_id,classroom_id,note_date,activities,activity_items,child_memos,draft_status
         FROM daily_note_inputs WHERE org_id=:org AND classroom_id=:room AND note_date=:day
           AND draft_status IN ('succeeded','failed')
-    """, reads=("daily_note_inputs.activities",)), values).mappings().one_or_none()
+    """, reads=("daily_note_inputs.activities", "daily_note_inputs.activity_items", "daily_note_inputs.child_memos")), values).mappings().one_or_none()
     if not entry or not review.active(conn, entry["id"]):
         return {}
     children = sorted(read_rows(conn.execute(text("""

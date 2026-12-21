@@ -14,8 +14,8 @@ down_revision = '0054'
 branch_labels = depends_on = None
 FIELDS = (PiiField('events', 'secure_detail', 'text'),)
 # 이 판의 공개 정책은 이후 SSOT 변경으로 달라지지 않아요.
-IDS = frozenset('shared_check event_incident event_version event_dispatch event_attempt pending_check from to followup_request_id face_id request_id card_id daily_note_id input_id child_id classroom_id document_id chunk_id notification_id review_id dispatch_id incident_id message_id hold_id replaces post_id comment_id photo_id meetup_id run_id slot_id resource_id trace_id card_version draft_version review_version version'.split())
-CODES = {'scope_notice_kind': ('payment', 'others_privacy', 'other_family', 'other_teacher', 'harmful_request'), 'withdrawn': (True,), 'handoff_reason': ('ai_timeout', 'ai_failed', 'card_missing', 'write_failed', 'check_failed'), 'review_action': ('recheck', 'release', 'dismiss', 'link'),
+IDS = frozenset('input_version target_id recipient_id consent_id batch_id shared_check event_incident event_version event_dispatch event_attempt pending_check from to followup_request_id face_id request_id card_id daily_note_id input_id child_id classroom_id document_id chunk_id notification_id review_id dispatch_id incident_id message_id hold_id replaces post_id comment_id photo_id meetup_id run_id slot_id resource_id trace_id card_version draft_version review_version version'.split())
+CODES = {"record_only": (True,), "feature": ("daily_note", "reply", "consultation_note", "consultation_slots", "face_enrollment"), "tool": ("guardian_delivery", "photo_analysis", "staff_ask", "photo_group_review"), "dispatch_status": ("open", "done", "held", "escalated", "failed"), "started_design": ("a", "legacy"), 'scope_notice_kind': ('payment', 'others_privacy', 'other_family', 'other_teacher', 'harmful_request'), 'withdrawn': (True,), 'handoff_reason': ('ai_timeout', 'ai_failed', 'card_missing', 'write_failed', 'check_failed'), 'review_action': ('recheck', 'release', 'dismiss', 'link'),
          'outcome': ('superseded',), 'code': ('UPSTREAM_UNAVAILABLE', 'DELIVERY_FAILED', 'RECIPIENT_UNAVAILABLE')}
 
 

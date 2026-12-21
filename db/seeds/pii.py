@@ -50,9 +50,9 @@ def seed_text(connection, statement, **codec):
         return pii_json(statement, **codec)
     codec = dict(codec)
     codec['reads'] = tuple(item for item in codec.get('reads', ())
-                          if field_spec(item.partition('=')[2] or item).kind != 'json' and (item.partition('=')[2] or item) != 'event_checks.event_key')
+                          if field_spec(item.partition('=')[2] or item).kind != 'json' and (item.partition('=')[2] or item) not in ('event_checks.event_key', 'daily_note_revisions.activities'))
     codec['writes'] = {name: field for name, field in codec.get('writes', {}).items()
-                       if field_spec(field).kind != 'json' and field != 'event_checks.event_key'}
+                       if field_spec(field).kind != 'json' and field not in ('event_checks.event_key', 'daily_note_revisions.activities')}
     if int(revision) >= 53:
         return pii_text(statement, **codec)
     return text(statement).bindparams(**codec.get('defaults', {}))

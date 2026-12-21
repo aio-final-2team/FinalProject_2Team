@@ -11,7 +11,7 @@ from uuid import UUID, uuid4
 from sqlalchemy import text
 
 from app.api.schemas.actions import NoteBatchIn, NoteDraftIn
-from app.core.pii_fields import patch_json, pii_json, pii_text, read_rows, read_value
+from app.core.pii_fields import pii_json, pii_text, read_rows, read_value
 from app.core import config, note_activities, scope
 from app.core.config import settings
 from app.core.db import transaction
@@ -232,9 +232,9 @@ def draft(user, body: NoteBatchIn, background_tasks, *, closing=False, child_id=
                 if entry["draft_status"] in ("queued", "running"):
                     raise ApiError(409, "INVALID_TRANSITION")
                 version = run_state(connection, entry["id"])["input_version"] + 1
-                entry = connection.execute(pii_text("""
+                entry = connection.execute(pii_json("""
                     UPDATE daily_note_inputs SET draft_status='queued' WHERE id=:id RETURNING *
-                """, reads=('daily_note_inputs.activities', 'daily_note_inputs.supplies')), dict(id=entry["id"])).mappings().one()
+                """, reads=('daily_note_inputs.activities', 'daily_note_inputs.supplies', 'daily_note_inputs.activity_items', 'daily_note_inputs.child_memos')), dict(id=entry["id"])).mappings().one()
                 requeued(connection, entry["id"], "user", user.id)
                 review.enqueue(connection, dict(entry, child_id=child_id), version)
                 created = True
@@ -242,12 +242,12 @@ def draft(user, body: NoteBatchIn, background_tasks, *, closing=False, child_id=
               and entry["draft_status"] in ("failed", "succeeded") and not connection.scalar(text(
                   "SELECT 1 FROM daily_notes WHERE input_id=:id AND status='sent' LIMIT 1"), dict(id=entry["id"]))):
             version = run_state(connection, entry["id"])["input_version"] + 1
-            entry = connection.execute(pii_text("""
+            entry = connection.execute(pii_json("""
                 UPDATE daily_note_inputs SET activities=:activities, supplies=:supplies, draft_status='queued',
                     child_memos=CAST(:memos AS jsonb), activity_items=CAST(:items AS jsonb)
                 WHERE id=:id RETURNING *
-            """, reads=("daily_note_inputs.activities", "daily_note_inputs.supplies"),
-                writes={"activities": "daily_note_inputs.activities", "supplies": "daily_note_inputs.supplies"}), dict(values, id=entry["id"])).mappings().one()
+            """, reads=("daily_note_inputs.activities", "daily_note_inputs.supplies", "daily_note_inputs.activity_items", "daily_note_inputs.child_memos"),
+                writes={"activities": "daily_note_inputs.activities", "supplies": "daily_note_inputs.supplies", "memos": "daily_note_inputs.child_memos", "items": "daily_note_inputs.activity_items"}), dict(values, id=entry["id"])).mappings().one()
             requeued(connection, entry["id"], "user", user.id)
             review.enqueue(connection, entry, version)
             created = True
@@ -576,14 +576,14 @@ def revision(user, review_id):
 
     require_complete(user)
     with transaction() as conn:
-        row = conn.execute(text("""
+        row = conn.execute(pii_text("""
             SELECT i.org_id,i.classroom_id,n.child_id,n.note_date,n.version,n.id,v.activities
             FROM daily_note_revisions v JOIN agent_reviews r ON r.id=v.review_id AND r.org_id=v.org_id
             JOIN daily_notes n ON n.id=r.daily_note_id AND n.org_id=r.org_id AND n.child_id=r.child_id
             JOIN daily_note_inputs i ON i.id=n.input_id AND i.org_id=n.org_id
             WHERE v.review_id=:id AND v.org_id=:org AND r.assignee_id=:user AND i.classroom_id=r.classroom_id
               AND n.id=v.note_id AND n.version=v.version AND n.status='sent'
-        """), dict(id=review_id, org=user.org_id, user=user.id)).mappings().one_or_none()
+        """, reads=("daily_note_revisions.activities",)), dict(id=review_id, org=user.org_id, user=user.id)).mappings().one_or_none()
         if not row:
             raise ApiError(404, "NOT_FOUND")
         target = review.close_scope(conn, user, row["classroom_id"], row["child_id"])

@@ -4,7 +4,7 @@ import logging
 from contextlib import contextmanager
 from datetime import timedelta
 
-from sqlalchemy import text
+from app.core.pii_fields import event_query
 
 from app.core.errors import ApiError
 from app.core.log_policy import RECORD_ONLY
@@ -49,16 +49,17 @@ class Candidates(list):
 
 
 def proposed(conn, org, card, candidates):
-    rid, reason, periods = conn.execute(text("""
-        SELECT c.request_id, last.code, ARRAY(
+    rid, detail, periods = conn.execute(event_query("""
+        SELECT c.request_id, jsonb_build_object('detail',coalesce(last.detail,'{}'::jsonb),'secure_detail',last.secure_detail) AS detail, ARRAY(
             SELECT s.period FROM consultation_slots s WHERE s.org_id=:org AND s.card_id=last.card_id
               AND s.round=(SELECT max(round) FROM consultation_slots WHERE card_id=last.card_id)
               AND (s.chosen_at IS NOT NULL OR NOT EXISTS (
                     SELECT FROM consultation_slots p WHERE p.card_id=s.card_id AND p.round=s.round AND p.chosen_at IS NOT NULL)))
         FROM (VALUES (CAST(:rid AS uuid))) c(request_id) LEFT JOIN LATERAL (
-            SELECT card_id,detail->>'reason_code' AS code FROM events
+            SELECT card_id,detail,secure_detail FROM events
             WHERE org_id=:org AND request_id=c.request_id AND action='rejected' ORDER BY id DESC LIMIT 1) last ON true
     """), dict(org=org, rid=get_card(conn, org, card)["request_id"])).one()
+    reason = detail.get("reason_code")
     comparable = reason == "slot_unavailable" and bool(periods)
     repeated = sum(any(row["start"] < p.upper and p.lower < row["end"] for p in periods) for row in candidates)
     record(conn, dict(id=rid, org_id=org), "checked", card=dict(id=card), feature="consultation_slots",

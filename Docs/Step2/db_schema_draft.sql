@@ -1,6 +1,6 @@
 -- 유치온 DB 스키마 초안 (T09) · 문서 버전 v0.48 (0047 기록·감사 사슬과 얼굴 등록 0049·이름 생일 암호화 0050 반영)
 -- 설계서: Docs/Step2/DB_스키마_설계서.md
--- 이 파일은 최종 설계 모양이에요. 실제 적용은 apps/api/migrations의 0001~0038 → 0044 → 0039 → 0040 → 0041 → 0046 → 0047 → 0049 → 0050 → 0051 → 0052 → 0053을 차례로 적용해요.
+-- 이 파일은 최종 설계 모양이에요. 실제 적용은 apps/api/migrations의 0001~0038 → 0044 → 0039 → 0040 → 0041 → 0046 → 0047 → 0049 → 0050 → 0051 → 0052 → 0053 → 0054 → 0055 → 0056을 차례로 적용해요.
 -- 대상: PostgreSQL 16 + pgvector 0.8 (compose.yaml의 pgvector/pgvector:pg16). Supabase는 쓰지 않는다(설계서 5.1)
 -- 기관 경계: 기관에 속한 표끼리는 (id, org_id) 짝으로 참조한다. 동네 글의 반응은 글 ID와 반응한 사람의 원을 따로 잇는다
 
@@ -1507,6 +1507,20 @@ ALTER TABLE documents ADD CONSTRAINT documents_title_pii_check CHECK (title IS N
 ALTER TABLE documents ADD CONSTRAINT documents_source_url_pii_check CHECK (source_url IS NULL OR source_url ~ '^enc:v1:[^:]+:.+$');
 ALTER TABLE document_chunks ADD CONSTRAINT document_chunks_location_pii_check CHECK (location IS NULL OR location ~ '^enc:v1:[^:]+:.+$');
 ALTER TABLE agent_holds ADD CONSTRAINT agent_holds_reason_pii_check CHECK (reason IS NULL OR reason ~ '^enc:v1:[^:]+:.+$');
+
+-- 0054: 대본의 내용 일치·공백 검사는 앱 저장 경계에서 하고 DB는 상태·객체 형태를 지켜요.
+ALTER TABLE consultation_notes DROP CONSTRAINT consultation_notes_state_check;
+ALTER TABLE consultation_notes ADD CONSTRAINT consultation_notes_state_check CHECK (
+    (booking_id IS NOT NULL AND dispatch_id IS NULL AND (
+    (status IN ('pending','processing') AND audio_path IS NOT NULL AND content IS NULL AND ai_original IS NULL)
+    OR (status='failed' AND audio_path IS NOT NULL AND failure_reason IS NOT NULL AND content IS NULL)
+    OR (status='draft' AND audio_path IS NOT NULL AND content IS NOT NULL AND ai_original IS NOT NULL AND jsonb_typeof(content)='object' AND jsonb_typeof(ai_original)='object')
+    OR (status='confirmed' AND content IS NOT NULL AND ai_original IS NOT NULL AND jsonb_typeof(content)='object' AND jsonb_typeof(ai_original)='object'
+        AND confirmed_at IS NOT NULL AND confirmed_by IS NOT NULL)
+))
+    OR (booking_id IS NULL AND dispatch_id IS NOT NULL AND audio_path IS NULL AND status='draft'
+    AND confirmed_at IS NULL AND confirmed_by IS NULL AND content IS NOT NULL
+    AND jsonb_typeof(content)='object' AND ai_original IS NOT NULL AND jsonb_typeof(ai_original)='object'));
 
 -- 0056: 이전 벡터·모델·판을 컬럼별 암호문으로 보관해요.
 ALTER TABLE document_chunks ADD COLUMN pii_search_restore text;

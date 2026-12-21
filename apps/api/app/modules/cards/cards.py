@@ -10,7 +10,6 @@ from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 
 from app.modules.orchestration import flow_audit
-from app.core.pii_fields import patch_json, pii_json, read_row
 from app.core import scope
 from app.core.db import transaction
 from app.core.errors import ApiError

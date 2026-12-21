@@ -139,7 +139,7 @@ def load_child_notes(connection, org_id, child_id, reader_id, *, prompt_limits=F
                 AND (s.valid_to IS NULL OR s.valid_to>=:today)))
         ORDER BY m.created_at DESC,m.id DESC
     """, reads=('memories.content', 'memories.structured')), {"org": org_id, "child": child_id, "reader": reader_id, "today": datetime.now(KST).date()})
-    return records.read_memories(rows.mappings(), care=True, child_id=child_id, query=query, prompt_limits=prompt_limits)
+    return records.read_memories((dict(r, category=r['structured'].get('category')) for r in rows.mappings()), care=True, child_id=child_id, query=query, prompt_limits=prompt_limits)
 
 
 def _memory_kinds(connection, req):
