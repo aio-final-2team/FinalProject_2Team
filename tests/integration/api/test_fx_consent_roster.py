@@ -58,7 +58,7 @@ def test_automatic_tags_allowed_only_with_full_class_coverage(photo_env, calls):
     if mode == "db":
         assert ready_ids() == [UUID(key)]
     remove_reference(mode, OTHER)
-    assert suggest(client, auth(), [key], note_date=DAY).status_code == 422
+    assert suggest(client, auth(), [key], note_date=DAY).json()["skipped_photo_count"] == 1
     if mode == "db":
         assert ready_ids() == []
     assert calls == [[key]]
@@ -78,10 +78,10 @@ def test_missing_consent_requires_review_and_review_cannot_replace_consent(photo
     key = photo["id"]
     assert photo["status"] == "ready" and photo["blur_score"] == 150
     assert photo["faces"][0]["child_id"] == str(seed.CHILD)
-    assert suggest(client, auth(), [key], note_date=DAY).status_code == 422
+    assert suggest(client, auth(), [key], note_date=DAY).json()["skipped_photo_count"] == 1
     assert calls == []
     assert assign(photo_env, photo, seed.CHILD).status_code == 200
     assert suggest(client, auth(), [key], note_date=DAY).status_code == 200
     remove_consent(mode, seed.PARENT, item)
-    assert suggest(client, auth(), [key], note_date=DAY).status_code == 422
+    assert suggest(client, auth(), [key], note_date=DAY).json()["skipped_photo_count"] == 1
     assert calls == [[key]]

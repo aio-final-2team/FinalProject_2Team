@@ -2764,10 +2764,10 @@ Content-Type: application/json
 | ③ 경로·쿼리 | classroom_id는 같은 원의 반 UUID예요. 쿼리는 없어요. |
 | ④ 요청 본문 | `{note_date,photo_ids,teacher_text?}`. 사진은 중복 없는 1~10개 UUID, 날짜는 한국 날짜 오늘 또는 지난날, 선생님 메모는 최대 1,000자예요. 정의하지 않은 칸은 거절해요. |
 | ⑤ 검증·권한 | 오늘 유효한 classroom_staff의 is_homeroom 담임 또는 같은 원 원장만 가능해요. 다른 반 교사·학부모는 403, 다른 원/없는 반은 404예요. 역할·기관·반 검사 뒤 사진 조회·파일 읽기·모델 호출 전에 현재 판의 필수 동의를 확인하며, 미완료면 403 CONSENT_REQUIRED예요(mock·DB 공통). 사진은 그 원·반·note_date(taken_on)의 ready·published만 허용해요. |
-| 사진 속 아이 확인 | 얼굴마다 아이가 정해져 있어야 하고, 아이마다 보호자 한 명 이상이 현재 판의 AI 처리와 자녀 개인정보 처리에 모두 동의해야 해요. 이 조건에 맞지 않는 사진이 있으면 422 `VALIDATION_FAILED`와 `details.photo_id`를 돌려주고 사진을 한 장도 보내지 않아요. 얼굴이 없는 사진은 보낼 수 있어요. |
-| ⑥ 정상 응답 | 200 `{activities:[{title,text,photo_ids,cover_photo_id,sources,confirmed,check_note}],unused_photo_ids}`예요. 후보는 1~6개예요. mock은 3~6개를 만들어요. 모델에는 3~6개를 요청하지만 1~2개도 받고, 7개 이상이면 앞 6개만 써요. |
+| 사진 속 아이 확인 | 얼굴마다 아이가 정해져 있어야 하고, 아이마다 보호자 한 명 이상이 현재 판의 AI 처리와 자녀 개인정보 처리에 모두 동의해야 해요. 하루 마감과 같은 `photo_send_check`로 현재 반 명부·얼굴 기준·동의·교사 확인을 대조해요. 조건에 맞지 않는 사진만 빼고 나머지로 찾아요. 얼굴이 하나도 없으면 담당 교사가 ‘아이 없음’을 확인해야 보낼 수 있어요. |
+| ⑥ 정상 응답 | 200 `{activities:[{title,text,photo_ids,cover_photo_id,sources,confirmed,check_note}],unused_photo_ids,skipped_photos:[{photo_id,reason}],skipped_photo_count}`예요. 보낼 사진이 있으면 후보는 1~6개예요. 전부 제외되면 AI를 부르지 않고 200과 빈 activities와 요청 사진 전체의 unused_photo_ids, 제외 수·사유를 돌려줘요. mock은 3~6개를 만들어요. 모델에는 3~6개를 요청하지만 1~2개도 받고, 7개 이상이면 앞 6개만 써요. |
 | ⑦ 오류 응답 | 토큰 오류 401 UNAUTHENTICATED, 역할 밖 403 FORBIDDEN_ROLE, 필수 동의 미완료 403 CONSENT_REQUIRED, 다른 원/없는 반 404 NOT_FOUND, 선택 기능 스위치(`OPTIONAL_FEATURES=false`)가 꺼져 있어도 404 NOT_FOUND, 날짜·중복·장수·사진 범위/상태 오류 422 VALIDATION_FAILED, 제공자 실패 503 AI_UNAVAILABLE("지금은 활동 글을 제안하지 못해요. 직접 적어 주세요.")예요. 사진 조건 실패는 details.photo_id로 어떤 사진인지 알려요. |
-| ⑧ 실행 규칙 | 동기 호출이에요. 기본 mock은 사진 수·메모·그날 관찰 기록으로 결정적인 후보를 만들며 외부 호출이 없어요. openai는 메모리에서 긴 변 1024px 이하로 줄이고 EXIF·위치 등 메타데이터를 뺀 JPEG 사본과 가린 메모·관찰 본문을 보내요. 원본은 읽기만 하고 사본은 저장하지 않아요. 모델 키 없음·30초 초과·깨진 JSON/응답·후보 0개는 503이며 자동 재시도하지 않아요. 성공 때 note_activities_suggested 이력에 photo_count·activity_count·provider만 남겨요. |
+| ⑧ 실행 규칙 | 동기 호출이에요. 기본 mock은 사진 수·메모·그날 관찰 기록으로 결정적인 후보를 만들며 외부 호출이 없어요. openai는 메모리에서 긴 변 1024px 이하로 줄이고 EXIF·위치 등 메타데이터를 뺀 JPEG 사본과 가린 메모·관찰 본문을 보내요. 원본은 읽기만 하고 사본은 저장하지 않아요. 보낼 사진이 있을 때 모델 키 없음·30초 초과·깨진 JSON/응답·모델 후보 0개는 503이며 자동 재시도하지 않아요. 성공 때 note_activities_suggested 이력에 전송 가능한 photo_count·activity_count·provider만 남겨요. 전부 제외되면 수는 0·0, provider는 none이에요. |
 
 | 필드 | 위치 | 타입 | 필수 | 빈값 | 제약 | 설명 |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -2781,7 +2781,8 @@ Content-Type: application/json
 | `activities[].sources` | 응답 | string[] | 항상 | 빈 목록 가능 | teacher_text·daily_record·photo | 실제 입력 근거가 없는 출처는 제외 |
 | `activities[].confirmed` | 응답 | boolean | 항상 | 불가 | 사진만 근거면 항상 false | 선생님이 확인한 뒤 초안에 true·sources의 teacher를 보냄 |
 | `activities[].check_note` | 응답 | string 또는 null | 항상 | null 가능 | 1~200자. confirmed=false면 항상 글이 있고 true면 null | 선생님만 보는 확인 안내. `text`는 학부모 알림장에 그대로 가는 문장이라 선생님에게 하는 말은 이 칸에 둠. 모델이 비우면 기본 안내를 채움. 초안(3.19)에는 보내지 않아도 되고 보내도 저장하지 않음 |
-| `unused_photo_ids` | 응답 | UUID[] | 항상 | 빈 목록 가능 | 요청 사진 중 채택된 후보 어디에도 없는 사진 | 7번째 이후 후보만 쓰던 사진도 미사용으로 계산 |
+| `skipped_photos`·`skipped_photo_count` | 응답 | {photo_id:UUID,reason:string}[]·integer | 항상 | 빈 목록·0 가능 | 동의·교사 확인에서 빠진 사진과 기존 검사 사유 문구 | 목록 길이가 제외 수예요 |
+| `unused_photo_ids` | 응답 | UUID[] | 항상 | 빈 목록 가능 | 요청 사진 중 채택된 후보 어디에도 없는 사진 | 제외된 사진과 7번째 이후 후보만 쓰던 사진도 미사용으로 계산 |
 
 관찰 기록은 그날 그 반의 삭제하지 않은 daily_records 본문만 모아요. 기존 아이 이름·민감정보 가림을 재사용해요. 프롬프트는 사람을 알아보거나 이름·나이·감정을 단정하지 말고 사진·메모·기록에 근거해 활동별로 묶도록 지시해요. 메모·관찰 기록에 없는 활동은 confirmed=false로 제안하고 선생님이 확인해야 초안을 만들 수 있어요. 얼굴 찾기는 기존 서버 엔진이 맡아요.
 
@@ -2802,7 +2803,7 @@ Content-Type: application/json
   {"title":"선생님이 남긴 활동","text":"[TEST] 블록으로 탑을 쌓았어요.","photo_ids":["00000000-0000-4000-8000-000000000f10"],"cover_photo_id":"00000000-0000-4000-8000-000000000f10","sources":["teacher_text"],"confirmed":true,"check_note":null},
   {"title":"함께한 활동 기록","text":"오늘 반에서 함께 활동했어요.","photo_ids":["00000000-0000-4000-8000-000000000f10"],"cover_photo_id":"00000000-0000-4000-8000-000000000f10","sources":["photo"],"confirmed":false,"check_note":"사진에서 짐작한 활동이에요. 맞는지 확인해 주세요."},
   {"title":"활동 돌아보기","text":"오늘 반에서 함께 활동했어요.","photo_ids":["00000000-0000-4000-8000-000000000f10"],"cover_photo_id":"00000000-0000-4000-8000-000000000f10","sources":["photo"],"confirmed":false,"check_note":"사진에서 짐작한 활동이에요. 맞는지 확인해 주세요."}
-],"unused_photo_ids":[]}
+],"unused_photo_ids":[],"skipped_photos":[],"skipped_photo_count":0}
 ```
 
 각 후보는 위 응답 칸을 가지며, 화면은 확인한 후보를 다음 모양으로 3.19의 초안에 넣어요. supplies는 준비물이 없을 때도 빈 문자열을 보내요.

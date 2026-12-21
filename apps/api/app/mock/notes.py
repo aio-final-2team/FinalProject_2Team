@@ -33,14 +33,14 @@ def suggest_activities(user, classroom_id, body):
         require_complete(user)
         photos = [dict(state.class_photos[key]) for key in body.photo_ids if key in state.class_photos]
         allowed = class_photos.photo_send_check(user.org_id, classroom_id)
-        note_activities.validate_suggest_photos(body, photos, user.org_id, classroom_id,
+        skipped = note_activities.validate_suggest_photos(body, photos, user.org_id, classroom_id,
                                                state.class_photo_faces.values(), allowed)
         records = [row["body"] for row in daily_records._rows(user.org_id, classroom_id, body.note_date)]
         names = [c.display_name for c in state.children.values() if c.org_id == user.org_id]
-    result, provider = note_activities.suggest(body, photos, records, names)
+    result, provider = note_activities.suggest(body, photos, records, names, skipped)
     from app.mock.feed import record
     with store._lock:
-        record(user, "note_activities_suggested", photo_count=len(photos), activity_count=len(result.activities),
+        record(user, "note_activities_suggested", photo_count=len(photos) - len(skipped), activity_count=len(result.activities),
                provider=provider)
     return result
 

@@ -47,15 +47,15 @@ def suggest_activities(user, classroom_id, body):
         target = review.user_scope(connection, user, classroom_id)
         photos = photos_port.activity_photos(connection, user, target, body.photo_ids)
         faces, allowed = note_activities.suggestion_consent(connection, user.org_id, classroom_id, body.photo_ids)
-        note_activities.validate_suggest_photos(body, photos, user.org_id, classroom_id, faces, allowed)
+        skipped = note_activities.validate_suggest_photos(body, photos, user.org_id, classroom_id, faces, allowed)
         records = list(connection.scalars(text("""SELECT body FROM daily_records
             WHERE org_id=:org AND classroom_id=:class AND note_date=:day AND deleted_at IS NULL
             ORDER BY child_id,created_at,id"""), values))
         names = list(connection.scalars(text("SELECT display_name FROM children WHERE org_id=:org"), values))
-    result, provider = note_activities.suggest(body, photos, records, names)
+    result, provider = note_activities.suggest(body, photos, records, names, skipped)
     from app.modules.feed.feed import record as record_event
     with transaction() as connection:
-        record_event(connection, user, "note_activities_suggested", photo_count=len(photos),
+        record_event(connection, user, "note_activities_suggested", photo_count=len(photos) - len(skipped),
                      activity_count=len(result.activities), provider=provider)
     return result
 

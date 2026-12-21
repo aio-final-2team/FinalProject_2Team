@@ -312,10 +312,12 @@ def test_suggest_checks_every_face_before_openai(client, teacher, consent_sugges
     if missing is None:
         assert response.status_code == 200 and len(calls) == 1 and calls[0]["photo_ids"] == ids
         return
-    err(response, 422, "VALIDATION_FAILED")
-    assert response.json()["error"]["details"] == {
-        "photo_id": ids[1], "problem": "교사가 사진 속 모든 얼굴을 확인하고 보호자 동의가 있는 사진을 골라 주세요."}
-    assert calls == [] and suggestion_events(mode) == []
+    assert response.status_code == 200, response.text
+    assert response.json()["skipped_photo_count"] == 1
+    assert response.json()["skipped_photos"] == [{
+        "photo_id": ids[1], "reason": "교사가 사진 속 모든 얼굴을 확인하고 보호자 동의가 있는 사진을 골라 주세요."}]
+    assert len(calls) == 1 and calls[0]["photo_ids"] == ids[:1]
+    assert len(suggestion_events(mode)) == 1
 
 
 def test_note_activity_suggest_current_consent_keeps_provider_result(client, teacher, consent_suggest_env):
@@ -326,7 +328,7 @@ def test_note_activity_suggest_current_consent_keeps_provider_result(client, tea
     assert response.status_code == 200, response.text
     assert len(calls) == 1 and calls[0]["photo_ids"] == ids
     assert response.json() == {"activities": [{**row, "check_note": rules.CHECK_NOTE} for row in model_answer(ids)["activities"]],
-                               "unused_photo_ids": []}
+                               "unused_photo_ids": [], "skipped_photos": [], "skipped_photo_count": 0}
     assert len(suggestion_events(mode)) == 1
 
 
@@ -520,7 +522,8 @@ def test_note_activity_suggest_keeps_valid_items(client, teacher, suggest_env, m
         assert suggestion_events(suggest_env) == []
         return
     assert response.status_code == 200, response.text
-    assert response.json() == {"activities": [{**valid, "check_note": rules.CHECK_NOTE}], "unused_photo_ids": ids[:1]}
+    assert response.json() == {"activities": [{**valid, "check_note": rules.CHECK_NOTE}], "unused_photo_ids": ids[:1],
+                               "skipped_photos": [], "skipped_photo_count": 0}
     assert suggestion_events(suggest_env)[0]["activity_count"] == 1
 
 

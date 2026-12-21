@@ -7333,7 +7333,6 @@ components:
             $ref: '#/components/schemas/SuggestedActivity'
           type: array
           maxItems: 6
-          minItems: 1
           title: Activities
         unused_photo_ids:
           items:
@@ -7341,6 +7340,15 @@ components:
             format: uuid
           type: array
           title: Unused Photo Ids
+        skipped_photos:
+          items:
+            $ref: '#/components/schemas/SkippedPhoto'
+          type: array
+          title: Skipped Photos
+        skipped_photo_count:
+          type: integer
+          title: Skipped Photo Count
+          default: 0
       type: object
       required:
       - activities
@@ -13299,6 +13307,20 @@ components:
       - memberships
       - pending_invites
       title: SignupOut
+    SkippedPhoto:
+      properties:
+        photo_id:
+          type: string
+          format: uuid
+          title: Photo Id
+        reason:
+          type: string
+          title: Reason
+      type: object
+      required:
+      - photo_id
+      - reason
+      title: SkippedPhoto
     SlotChoicesIn:
       properties:
         slot_ids:
