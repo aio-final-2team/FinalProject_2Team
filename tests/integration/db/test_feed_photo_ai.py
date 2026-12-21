@@ -63,13 +63,13 @@ def enrollment_only(env):
             store.state().face_gallery.pop(row["id"])
         key = uuid4()
         store.state().face_gallery[key] = dict(id=key, org_id=seed.ORG, child_id=seed.CHILD,
-            source="enrollment", source_face_id=None, embedding=rules.pack(VECTORS[0]))
+            source="enrollment", source_face_id=None, embedding=rules.seal_embedding(rules.pack(VECTORS[0]), table="face_gallery"))
     else:
         with transaction() as connection:
             connection.execute(text("DELETE FROM face_gallery WHERE child_id=:child"), {"child": seed.CHILD})
             connection.execute(text("""INSERT INTO face_gallery(org_id,child_id,source,embedding)
                 VALUES (:org,:child,'enrollment',:emb)"""),
-                {"org": seed.ORG, "child": seed.CHILD, "emb": rules.pack(VECTORS[0])})
+                {"org": seed.ORG, "child": seed.CHILD, "emb": rules.seal_embedding(rules.pack(VECTORS[0]), table="face_gallery")})
     assert {row["source"] for row in gallery(env)} == {"enrollment"}
 
 

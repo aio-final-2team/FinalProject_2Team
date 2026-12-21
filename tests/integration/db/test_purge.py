@@ -14,7 +14,7 @@ from sqlalchemy import text
 
 from app.core.field_crypto import encrypt
 from app.core.pii_fields import write_row
-from app.core import media
+from app.core import class_photos as rules, media
 from app.maintenance import after_restore, purge_org, purge_withdrawn, withdraw_child
 from app.mock import seed
 
@@ -67,6 +67,9 @@ def records(c, files):
              photo=seed.demo_id("f04"), route=seed.BUS_ROUTE, stop=seed.BUS_STOPS[0]["id"],
              memos=json.dumps([{"child_id": str(i), "memo": "[TEST] 메모"} for i in ids]),
              items=json.dumps([{"title": "[TEST] 활동", "photo_ids": [str(seed.demo_id("f04"))]}]))
+
+    k["face_embedding"] = rules.seal_embedding(bytes(2048), table="class_photo_faces")
+    k["gallery_embedding"] = rules.seal_embedding(bytes(2048), table="face_gallery")
 
     def sql(query, **writes):
         return c.execute(seed_text(c, query, writes=writes),
@@ -135,9 +138,9 @@ def records(c, files):
             VALUES (:org,:classroom,:child,current_date,:record,:teacher)""", record='daily_records.body')
         sql("INSERT INTO feed_photo_children(org_id,photo_id,child_id) VALUES (:org,:photo,:child)")
         k["face"] = sql("""INSERT INTO class_photo_faces(org_id,feed_photo_id,box,det,decision,child_id,embedding)
-            VALUES (:org,:photo,'[0,0,1,1]',1,'auto',:child,decode(repeat('00',2048),'hex')) RETURNING id""").scalar()
+            VALUES (:org,:photo,'[0,0,1,1]',1,'auto',:child,:face_embedding) RETURNING id""").scalar()
         sql("""INSERT INTO face_gallery(org_id,child_id,embedding,source)
-            VALUES (:org,:child,decode(repeat('00',2048),'hex'),'profile')""")
+            VALUES (:org,:child,:gallery_embedding,'profile')""")
         sql("""INSERT INTO growth_videos(org_id,child_id,requester_id,status,photo_ids,storage_path)
             VALUES (:org,:child,:parent,'done',ARRAY[gen_random_uuid(),gen_random_uuid(),gen_random_uuid()],:video)""")
         sql("""INSERT INTO bus_stop_children(org_id,child_id,direction,stop_id) VALUES (:org,:child,'inbound',:stop)""")
@@ -223,8 +226,9 @@ def test_purge_one_of_two_children(files, seeded_db, capsys, alembic_config):
         face = c.scalar(text("""INSERT INTO class_photo_faces(org_id,feed_photo_id,box,det,decision,candidates)
             VALUES (:org,:photo,'[0,0,1,1]',1,'ambiguous',CAST(:memos AS jsonb)) RETURNING id"""), old)
         last = c.scalar(text("""INSERT INTO class_photo_faces(org_id,feed_photo_id,box,det,decision,candidates,embedding)
-            VALUES (:org,:photo,'[0,0,1,1]',1,'ambiguous',CAST(:only AS jsonb),decode(repeat('00',2048),'hex'))
-            RETURNING id"""), dict(old, only=json.dumps([{"child_id": str(old["child"])}])))
+            VALUES (:org,:photo,'[0,0,1,1]',1,'ambiguous',CAST(:only AS jsonb),:face_embedding)
+            RETURNING id"""), dict(old, only=json.dumps([{"child_id": str(old["child"])}]),
+                                      face_embedding=rules.seal_embedding(bytes(2048), table="class_photo_faces")))
         before = snapshot(c, seed.ORG)
         assert purge_withdrawn.due(c, c.scalar(text("SELECT now()"))) == [old["child"]]
         plan = purge_withdrawn.plan(c, old["child"])
@@ -413,7 +417,8 @@ def test_withdrawn_class_photos(files, seeded_db, legacy):
                 dict(old, name=name))
             for child in ([old, keep] if name == "group.jpg" else [old]):
                 c.execute(text("""INSERT INTO class_photo_faces(org_id,photo_id,box,det,decision,child_id,embedding)
-                    VALUES (:org,:id,'[0,0,1,1]',1,'auto',:child,decode(repeat('00',2048),'hex'))"""), dict(child, id=photo))
+                    VALUES (:org,:id,'[0,0,1,1]',1,'auto',:child,:face_embedding)"""), dict(child, id=photo,
+                    face_embedding=rules.seal_embedding(bytes(2048), table="class_photo_faces")))
         since = c.scalar(text("SELECT now()"))
         point = c.begin_nested()
         withdraw_child.run(c, old["child"])

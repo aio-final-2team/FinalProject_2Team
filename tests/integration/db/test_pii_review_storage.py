@@ -62,14 +62,14 @@ def test_head_restart_requires_all_keys(seeded_db, process):
     args = (["bash", "apps/api/entrypoint.sh", sys.executable, "-c", "print('[TEST] READY')"] if process == "api"
             else [sys.executable, "-m", "celery", "-A", "app.worker:celery_app", process, "--help"])
     with seeded_db.connect() as connection:
-        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0056"
+        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0057"
     ready = subprocess.run(args, env=env, capture_output=True, text=True)
     assert ready.returncode == 0, ready.stderr
     for missing in ("PII_KEYS", "PII_ACTIVE_KEY", "PII_INDEX_KEY"):
         result = subprocess.run(args, env={**env, missing: ""}, capture_output=True, text=True)
         assert result.returncode != 0 and "PII_KEYS·PII_ACTIVE_KEY·PII_INDEX_KEY" in result.stderr
     with seeded_db.connect() as connection:
-        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0056"
+        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0057"
 
 
 def test_rotation_preserves_sql_null_and_json_null(seeded_db, monkeypatch):

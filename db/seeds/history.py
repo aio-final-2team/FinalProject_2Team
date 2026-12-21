@@ -20,7 +20,7 @@ from sqlalchemy import text
 from agents.graphs.daily_note import meal_text
 from agents.photos import faces, quality
 from app.core import media
-from app.core.class_photos import pack, seed_gallery, unpack
+from app.core.class_photos import pack, seal_embedding, seed_gallery, unpack
 from app.core.constants import CARE_REQUEST_TYPES, notification_title
 from app.core.schedule import KST, due_at
 from app.mock import seed
@@ -147,7 +147,7 @@ def seed_class_photos(connection, days, write_media):
                     continue
                 added.append(str(photo_id))
                 if write_media:
-                    media.save(data, metadata, file_id=photo_id)
+                    media.save(data, metadata, field="media.class_photo", file_id=photo_id)
                 # 정답표의 우리 반 아이를 얼굴마다 가장 닮은 순서로 하나씩 붙여요. 남은 얼굴은 '모르는 얼굴'이에요.
                 names = [child for child in manifest()[file] if roster.get(child) == classroom and child in gallery]
                 pairs = sorted(((float((np.asarray(gallery[child]) @ face.emb).max()), index, child)
@@ -164,7 +164,7 @@ def seed_class_photos(connection, days, write_media):
                         INSERT INTO class_photo_faces(id,org_id,photo_id,box,det,embedding,decision,candidates,child_id)
                         VALUES (:id,:org,:photo,CAST(:box AS jsonb),:det,:embedding,:decision,CAST(:candidates AS jsonb),:child)
                     """), {"id": hid("face", photo_id, index), "org": seed.ORG, "photo": photo_id,
-                           "box": json.dumps(face.box), "det": face.det, "embedding": pack(face.emb) if child and not ask else None,
+                           "box": json.dumps(face.box), "det": face.det, "embedding": seal_embedding(pack(face.emb), table="class_photo_faces") if child and not ask else None,
                            "decision": "ambiguous" if ask else "auto" if child else "unknown",
                            "candidates": json.dumps([{"child_id": str(child), "percent": 46}] if ask else []),
                            "child": None if ask else child})
@@ -303,7 +303,7 @@ def seed_feed(connection, now, write_media):
                 SELECT :org,:photo,id FROM children WHERE org_id=:org AND id=ANY(:children)
             """), {"org": seed.ORG, "photo": photo_id, "children": [c for c in manifest()[file] if c in scope]})
             if write_media:
-                media.save(data, metadata, file_id=photo_id)
+                media.save(data, metadata, field="media.feed_photo", file_id=photo_id)
         for index, (login, body) in enumerate(post["comments"]):
             comment_id, when = hid("comment", post["key"], index), created + timedelta(minutes=23 * (index + 1))
             connection.execute(seed_text(connection, """

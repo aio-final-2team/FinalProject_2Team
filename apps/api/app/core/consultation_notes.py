@@ -1,6 +1,9 @@
 """두 저장소가 같은 업로드·초안·확정 규칙을 써요."""
 
 from datetime import datetime, timedelta
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from app.core.sensitive_temp import directory
 from uuid import UUID, uuid4
 
 from agents import consultations as analysis
@@ -51,7 +54,7 @@ def upload(user, booking_id, data, virtual):
             if analysis.registered(data) is None:
                 raise ApiError(422, "VALIDATION_FAILED", field="file",
                                problem="등록된 가상 상담 음성만 올릴 수 있어요. 실제 녹음은 받지 않아요.")
-            saved = media.save(data, metadata, file_id=f"consultations/{uuid4()}", mock=_repo().is_mock)
+            saved = media.save(data, metadata, field="media.consultation_audio", file_id=f"consultations/{uuid4()}", mock=_repo().is_mock)
             now = datetime.now(KST)
             box["note"] = {"id": uuid4(), "org_id": user.org_id, "booking_id": booking_id,
                            "created_by": user.id, "status": "pending", "audio_path": saved,
@@ -104,8 +107,11 @@ def update(user, booking_id, body):
 def analyze(note, *, check_injection=False):
     """담임이 올린 음성 한 건만 사용한다. 저장소 잠금 밖에서 호출한다."""
     stub = settings.consultation_analyzer == "stub"
-    with audit.model_run(note, "transcribe"):
-        transcript = mask_sensitive(analysis.transcribe(media.path(note["audio_path"]), stub=stub))
+    with TemporaryDirectory(prefix="yc-audio-", dir=directory()) as folder:
+        audio = Path(folder) / ("audio" + Path(note["audio_path"]).suffix)
+        audio.write_bytes(media.read(note["audio_path"], field="media.consultation_audio"))
+        with audit.model_run(note, "transcribe"):
+            transcript = mask_sensitive(analysis.transcribe(audio, stub=stub))
     if not transcript.strip():
         raise ValueError("빈 받아쓰기예요.")
     if check_injection and suspicious_chunk(transcript):

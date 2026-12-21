@@ -122,7 +122,7 @@ def jev_scores(path=JEV):
 def _photos(conn):
     """history의 정답표 배정을 실제 분류 결과로 교체한다. 특징값은 저장소의 가상 사진 고정값."""
     from agents.photos.quality import BLUR_THRESHOLD
-    from app.core.class_photos import analyze
+    from app.core.class_photos import analyze, stored_face
     from app.mock import seed
     from app.modules.photos.class_photos import context
     from db.seeds import history
@@ -140,7 +140,7 @@ def _photos(conn):
             conn.execute(text("""
                 INSERT INTO class_photo_faces(id,org_id,photo_id,box,det,embedding,decision,candidates,child_id)
                 VALUES (:id,:org_id,:photo_id,CAST(:box AS jsonb),:det,:embedding,:decision,CAST(:candidates AS jsonb),:child_id)
-            """), {**face, "id": history.hid("face", pid, i), "box": json.dumps(face["box"]),
+            """), {**stored_face(face), "id": history.hid("face", pid, i), "box": json.dumps(face["box"]),
                    "candidates": json.dumps(face["candidates"])})
         # Jev 미측정 사진은 기존 앱의 키 미설정 동작처럼 라플라시안만 쓴다.
         if score < BLUR_THRESHOLD or jev_scores().get(file, 0) >= 0.5:

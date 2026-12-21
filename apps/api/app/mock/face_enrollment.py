@@ -3,7 +3,7 @@ from contextlib import contextmanager
 from uuid import uuid4
 
 from agents.photos.org_model import forget
-from app.core.class_photos import pack, unpack
+from app.core.class_photos import open_embedding, pack, seal_embedding, unpack
 from app.core.constants import CONSENT_VERSION
 from app.core.errors import ApiError
 from app.mock import consents, store
@@ -39,7 +39,7 @@ class Repository:
                       total=0 if status == "none" else 30, reason=reason).id
 
     def gallery(self):
-        return [unpack(g["embedding"]) for g in store.state().face_gallery.values()
+        return [unpack(open_embedding(g["embedding"], table="face_gallery")) for g in store.state().face_gallery.values()
                 if g["org_id"] == self.user.org_id and g["child_id"] == self.child]
 
     def replace(self, embeddings):
@@ -50,7 +50,7 @@ class Repository:
         for emb in embeddings:
             key = uuid4()
             state.face_gallery[key] = dict(id=key, org_id=self.user.org_id, child_id=self.child,
-                                           source="enrollment", embedding=pack(emb), source_face_id=None)
+                                           source="enrollment", embedding=seal_embedding(pack(emb), table="face_gallery"), source_face_id=None)
 
 
 @contextmanager

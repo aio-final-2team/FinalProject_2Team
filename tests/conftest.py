@@ -12,6 +12,9 @@ from app.core import db
 
 ROOT = Path(__file__).resolve().parents[1]
 
+if Path("/dev/shm").is_dir():
+    os.environ.setdefault("TMPDIR", "/dev/shm")  # 시험 전용 메모리 임시 저장소.
+
 # CI·로컬 시험 전용 고정 키. 운영이나 실제 데이터에 사용하지 않는다.
 os.environ.setdefault("PII_KEYS", "test:" + base64.b64encode(b"A" * 32).decode())
 os.environ.setdefault("PII_ACTIVE_KEY", "test")

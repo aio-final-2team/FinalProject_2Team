@@ -10,7 +10,9 @@ from io import BytesIO
 
 from agents.photos import audit, faces, quality
 from agents.photos.decide import decide
+from app.core.constants import FACE_EMBEDDING_BYTES
 from app.core.errors import ApiError
+from app.core.field_crypto import decrypt_bytes, encrypt_bytes
 
 
 def pack(embedding):
@@ -19,6 +21,29 @@ def pack(embedding):
 
 def unpack(embedding):
     return np.frombuffer(embedding, dtype="<f4").astype(float)
+
+
+def seal_embedding(value, *, table):
+    """512차원 float32 원본을 저장할 컬럼의 AAD로 묶어요. NULL은 그대로 둬요."""
+    if value is None:
+        return None
+    if len(value) != FACE_EMBEDDING_BYTES:
+        raise ValueError("얼굴 특징값은 512차원 float32여야 해요")
+    return encrypt_bytes(bytes(value), field=f"{table}.embedding")
+
+
+def open_embedding(value, *, table):
+    if value is None:
+        return None
+    plain = decrypt_bytes(bytes(value), field=f"{table}.embedding")
+    if len(plain) != FACE_EMBEDDING_BYTES:
+        raise ValueError("얼굴 특징값은 512차원 float32여야 해요")
+    return plain
+
+
+def stored_face(face):
+    """분석 결과의 원본과 저장한 암호문을 구분해 이중 암호화를 막아요."""
+    return {**face, "embedding": seal_embedding(face["embedding"], table="class_photo_faces")}
 
 
 @lru_cache(maxsize=1)
@@ -52,7 +77,7 @@ def analyze(photo, data, gallery_rows, children, consented, detected=None):
     gallery = {}
     for row in gallery_rows:
         if row["child_id"] in consented:
-            gallery.setdefault(row["child_id"], []).append(unpack(row["embedding"]))
+            gallery.setdefault(row["child_id"], []).append(unpack(open_embedding(row["embedding"], table="face_gallery")))
     score, found = detected if detected is not None else detect(data)
     rows = decide(found, photo["org_id"], gallery,
                   [c for c, row in children.items() if photo["classroom_id"] is None

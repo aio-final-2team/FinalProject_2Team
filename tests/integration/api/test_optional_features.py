@@ -48,7 +48,7 @@ def test_disabled_optional_sent_cover_file_still_visible(
     monkeypatch.setattr(config, "settings", replace(config.settings, optional_features=False))
     notes = client.get(BASE + "/daily-notes", headers=parent, params={"date": batch()["note_date"]}).json()["items"]
     assert notes[0]["photos"][0]["file_url"] == path
-    original = media.path(f"[TEST]/{notes[0]['photos'][0]['photo_id']}.jpg").read_bytes()
+    original = media.read(f"[TEST]/{notes[0]['photos'][0]['photo_id']}.jpg", field="media.class_photo")
     for actor in (teacher, director, parent):
         response = client.get(path, headers=actor)
         assert response.status_code == 200 and response.content == original

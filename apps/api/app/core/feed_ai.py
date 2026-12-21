@@ -62,9 +62,11 @@ def confirm(user, photo, face_id, confirmed, children, consented, prepared=None)
             if prepared["child_id"] != child:
                 raise ApiError(409, "INVALID_TRANSITION")
             face["embedding"] = prepared["embedding"]
-        elif face["embedding"] is None:
+        elif face["embedding"] is not None:
+            face["embedding"] = class_photos.open_embedding(face["embedding"], table="class_photo_faces")
+        else:
             try:
-                face["embedding"] = class_photos.face_embedding(media.path(photo["storage_path"]).read_bytes(), face["box"])
+                face["embedding"] = class_photos.face_embedding(media.read(photo["storage_path"], field="media.feed_photo"), face["box"])
             except OSError:
                 raise ApiError(409, "INVALID_TRANSITION") from None
             if face["embedding"] is None:

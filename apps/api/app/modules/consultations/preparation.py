@@ -34,7 +34,7 @@ def _scope(conn, org, booking_id, *, booking_only=False):
         # 담임 지시는 예약 대신 감독이 기록한 원래 배정으로 다시 검사한다.
         from app.modules.orchestration.staff_instructions import preparation_scope
         return preparation_scope(conn, org, booking_id)
-    teacher = users.get_member(booking.teacher_id) if booking else None
+    teacher = users.get_member(booking.teacher_id, connection=conn) if booking else None
     if not teacher or teacher.role != "teacher":
         raise PermissionError("담임의 확정 예약이 필요해요")
     req = get_request(conn, org, booking.request_id)
@@ -192,6 +192,7 @@ def summarize_consultation(incident: Incident, item: WorkItem) -> RoleResult:
             return summary_review(incident, item)
         if not _same_target(conn, org, booking, scope):
             raise PermissionError("녹취 대상이 달라요")
+        notes.authorize(conn, note)
     if note["status"] == "pending":
         try:
             note.update(org_id=org, child_id=scope.child_id, trace_id=incident.trace_id)

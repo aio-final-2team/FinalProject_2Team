@@ -13,7 +13,7 @@ from sqlalchemy.engine import Connection
 from app.core.pii_fields import read_row
 from agents.photos.quality import BLUR_THRESHOLD
 from app.core import class_photos as rules, config, consents, users
-from app.core.constants import CONSENT_VERSION
+from app.core.constants import CONSENT_VERSION, PHOTO_AI_CONSENTS
 from app.core.errors import ApiError
 from app.modules.orchestration import store
 from app.modules.orchestration.interfaces import Incident, RoleResult, Scope, WorkItem
@@ -51,7 +51,7 @@ def consent(conn, org_id):
     """), dict(org=org_id, version=CONSENT_VERSION)):
         agreed[uid][item] = at
     staff = {uid for uid, items in agreed.items() if consents.view("teacher", items)["complete"]}
-    guardians = {uid for uid, items in agreed.items() if {"ai_processing", "child_info", "child_face"} <= items.keys()}
+    guardians = {uid for uid, items in agreed.items() if PHOTO_AI_CONSENTS <= items.keys()}
     ai = {cid for cid, c in children.items()
           if consents.child_view(cid, c["display_name"], c["guardian_ids"], guardians)["complete"]}
 
@@ -105,7 +105,7 @@ def _save(conn, photo, children, consented, score, faces):
         conn.execute(text("""INSERT INTO class_photo_faces
             (id,org_id,photo_id,box,det,embedding,decision,candidates,child_id)
             VALUES (:id,:org_id,:photo_id,CAST(:box AS jsonb),:det,:embedding,:decision,CAST(:candidates AS jsonb),:child_id)
-        """), rules.kept(dict(face, box=json.dumps(face["box"]), candidates=json.dumps(face["candidates"]))))
+        """), rules.stored_face(rules.kept(dict(face, box=json.dumps(face["box"]), candidates=json.dumps(face["candidates"])))))
     conn.execute(text("UPDATE class_photos SET blur_score=:score,status=:status WHERE id=:id AND org_id=:org"),
                  dict(score=score, status="blurry" if score < BLUR_THRESHOLD else "ready", id=photo_id, org=org_id))
     review.finish(conn, photo, photo["uploaded_by"])

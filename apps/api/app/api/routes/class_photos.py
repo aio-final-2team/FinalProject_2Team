@@ -1,6 +1,7 @@
 """78~83번 API: 교사 사진 정리·얼굴 확인·공개와 내 아이 사진이에요."""
 
 from datetime import date
+from io import BytesIO
 from uuid import UUID
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Request
@@ -21,8 +22,10 @@ from app.core.constants import MAX_PHOTO_BYTES, MAX_CLASS_PHOTOS
 from app.core.errors import ApiError
 from app.modules.photos import audit
 
-router = APIRouter(tags=["교사 사진 정리"])
-file_router = APIRouter(tags=["교사 사진 정리"])
+from app.core.sensitive_upload import SensitiveRoute
+
+router = APIRouter(route_class=SensitiveRoute, tags=["교사 사진 정리"])
+file_router = APIRouter(route_class=SensitiveRoute, tags=["교사 사진 정리"])
 MAX_BODY = MAX_CLASS_PHOTOS * MAX_PHOTO_BYTES + 1024 * 1024
 
 
@@ -52,7 +55,7 @@ async def upload(classroom_id: UUID, taken_on: date, request: Request, backgroun
         return message
 
     try:
-        async with Request(request.scope, receive).form(max_files=MAX_CLASS_PHOTOS, max_fields=0) as form:
+        async with type(request)(request.scope, receive).form(max_files=MAX_CLASS_PHOTOS, max_fields=0) as form:
             files = form.getlist("files")
             audit.files(request, files)
             if not 1 <= len(files) <= MAX_CLASS_PHOTOS or any(not hasattr(f, "file") for f in files):
@@ -101,7 +104,7 @@ def file(photo_id: UUID, user: CurrentUser = Depends(current_user)):
     photo = backend.class_photos.file(user, photo_id)
     mark(result="missing")
     try:
-        handle = media.path(photo["storage_path"]).open("rb")
+        handle = BytesIO(media.read(photo["storage_path"], field="media.class_photo"))
     except FileNotFoundError:
         raise ApiError(404, "NOT_FOUND") from None
     return OpenPhotoResponse(handle, photo)

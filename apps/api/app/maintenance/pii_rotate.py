@@ -40,28 +40,33 @@ def _pickup_index(connection, row, previous_index_key, cache):
     return cache[request][row["dedupe_key"]]
 
 
-def _rotate(value, spec):
+def _rotate(value, spec, *, verify=False):
     if value is None:
         return None
     if spec.kind == "bytes":
-        return crypto.encrypt_bytes(crypto.decrypt_bytes(bytes(value), field=spec.name), field=spec.name)
+        plain = crypto.decrypt_bytes(bytes(value), field=spec.name)
+        return None if verify else crypto.encrypt_bytes(plain, field=spec.name)
+    transform = crypto.decrypt if verify else crypto.rotate
     if spec.kind == "json":
         if "*" in spec.json_keys:
-            return encode_value(decode_value(value, spec), spec)
+            plain = decode_value(value, spec)
+            return None if verify else encode_value(plain, spec)
         def walk(node):
             if isinstance(node, list):
                 return [walk(item) for item in node]
             if isinstance(node, dict):
-                return {key: crypto.rotate(item, field=spec.name) if key in spec.json_keys and isinstance(item, str)
+                return {key: transform(item, field=spec.name) if key in spec.json_keys and isinstance(item, str)
                         else walk(item) for key, item in node.items()}
             return node
         return walk(value)
-    return crypto.rotate(value, field=spec.name)
+    return transform(value, field=spec.name)
 
 
-def rotate_database(connection, *, batch_size=500, reindex=False, previous_index_key=None):
+def rotate_database(connection, *, batch_size=500, reindex=False, previous_index_key=None, verify=False):
     """호출자가 트랜잭션을 소유해요. 완료 전 예외는 전체 변경을 취소해야 해요."""
     crypto.keyring()
+    if verify and (reindex or previous_index_key is not None):
+        raise ValueError("읽기 전용 검증은 검색키 변경과 함께 실행할 수 없어요")
     if batch_size < 1 or (previous_index_key is not None and (len(previous_index_key) != 32 or not reindex)):
         raise ValueError("배치 크기·이전 검색키 설정을 확인해 주세요")
     for spec in FIELDS:
@@ -75,10 +80,11 @@ def rotate_database(connection, *, batch_size=500, reindex=False, previous_index
     tables = [name for name in tables if name not in optional or inspect(connection).has_table(name)]
     quote = connection.dialect.identifier_preparer.quote_identifier
     # 운영 중 쓰기와 섞여 옛 검색키·새 검색키가 공존하지 않도록 같은 순서로 표를 잠가요.
-    connection.execute(text("LOCK TABLE " + ",".join(quote(t) for t in tables) + " IN SHARE ROW EXCLUSIVE MODE"))
+    if not verify:
+        connection.execute(text("LOCK TABLE " + ",".join(quote(t) for t in tables) + " IN SHARE ROW EXCLUSIVE MODE"))
     metadata = MetaData()
     reflected = {name: Table(name, metadata, autoload_with=connection, resolve_fks=False) for name in tables}
-    counts = {"rotated": 0, "reindexed": 0}
+    counts = {"verified": 0} if verify else {"rotated": 0, "reindexed": 0}
     pickup_cache = {}
     for spec in FIELDS:
         if spec.table not in reflected or (spec.index_only and not reindex):
@@ -89,7 +95,9 @@ def rotate_database(connection, *, batch_size=500, reindex=False, previous_index
             while True:
                 source = reflected[spec.table]
                 keys = list(source.primary_key.columns)
-                query = select(source).order_by(*keys).limit(batch_size).with_for_update()
+                query = select(source).order_by(*keys).limit(batch_size)
+                if not verify:
+                    query = query.with_for_update()
                 if last is not None:
                     query = query.where(tuple_(*keys) > tuple_(*last))
                 rows = connection.execute(query).mappings().all()
@@ -98,6 +106,10 @@ def rotate_database(connection, *, batch_size=500, reindex=False, previous_index
                 for row in rows:
                     value = row[spec.column]
                     if value is None:
+                        continue
+                    if verify:
+                        _rotate(value, spec, verify=True)
+                        counts["verified"] += 1
                         continue
                     if spec.index_only:
                         if not value or not value.startswith("unregistered_pickup:h1:"):
@@ -127,6 +139,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--batch-size", type=int, default=500)
     parser.add_argument("--reindex", action="store_true")
+    parser.add_argument("--verify", action="store_true", help="값을 쓰지 않고 전체 복호화만 검증해요")
     parser.add_argument("--previous-index-key-file", type=Path,
                         help="검색키도 바꿀 때 이전 검색키(base64)를 담은 권한 600 파일")
     args = parser.parse_args()
@@ -147,8 +160,8 @@ def main():
         category = "DB"
         with transaction() as connection:
             counts = rotate_database(connection, batch_size=args.batch_size, reindex=args.reindex,
-                                     previous_index_key=previous)
-        print(f"rotated={counts['rotated']} reindexed={counts['reindexed']}")
+                                     previous_index_key=previous, verify=args.verify)
+        print(" ".join(f"{key}={value}" for key, value in counts.items()))
     except Exception as exc:
         # SQL·파서·복호화 오류에도 값이나 키·경로를 출력하지 않아요.
         parser.exit(1, "개인정보 회전을 취소했어요. "

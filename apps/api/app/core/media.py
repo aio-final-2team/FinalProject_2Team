@@ -3,8 +3,10 @@
 from hashlib import sha256
 from io import BytesIO
 import logging
+import os
 from pathlib import Path
 import shutil
+from tempfile import NamedTemporaryFile
 from uuid import uuid4
 from zlib import crc32
 
@@ -13,6 +15,7 @@ from PIL import Image, ImageOps
 from app.core.config import settings
 from app.core.constants import MAX_PHOTO_BYTES
 from app.core.errors import ApiError
+from app.core.field_crypto import decrypt_bytes, encrypt_bytes
 
 
 def strip_metadata(data: bytes) -> bytes | None:
@@ -128,19 +131,47 @@ def inspect(data):
     return {"media_type": kind, "extension": extension, "size_bytes": len(data), "sha256": sha256(data).hexdigest()}
 
 
-def save(data, metadata, *, file_id=None, mock=False):
+def save(data, metadata, *, field, file_id=None, mock=False):
     name = ("mock/" if mock else "") + f"{file_id or uuid4()}.{metadata['extension']}"
-    path(name).parent.mkdir(parents=True, exist_ok=True)
-    try:
-        path(name).write_bytes(data)
-    except OSError:
-        path(name).unlink(missing_ok=True)
-        raise
+    write(name, data, field=field)
     return name
 
 
+def write(name, data, *, field):
+    sealed = encrypt_bytes(data, field=field)
+    target = path(name)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    atomic_write(target, sealed)
+
+
+def atomic_write(target, data):
+    """같은 파일시스템에서 교체해 중단돼도 기존 파일을 보존해요."""
+    temporary = None
+    try:
+        with NamedTemporaryFile(dir=target.parent, prefix=".pii-", delete=False) as handle:
+            temporary = Path(handle.name)
+            handle.write(data)
+            handle.flush()
+            os.fsync(handle.fileno())
+        temporary.replace(target)
+    finally:
+        if temporary is not None:
+            temporary.unlink(missing_ok=True)
+
+
+def read(name, *, field):
+    return decrypt_bytes(path(name).read_bytes(), field=field)
+
+
 def path(name):
-    return Path(settings.media_dir) / name
+    relative = Path(name)
+    if relative.is_absolute() or ".." in relative.parts:
+        raise ValueError("미디어 저장소 안의 상대 경로가 필요해요")
+    root = Path(settings.media_dir).resolve()
+    target = root / relative
+    if any(item.is_symlink() for item in (target, *target.parents) if item != root and root in item.parents):
+        raise ValueError("미디어 심볼릭 링크는 사용할 수 없어요")
+    return target
 
 
 def remove(name):

@@ -5,6 +5,7 @@ set -Eeuo pipefail
 python -c 'from app.core.config import settings'
 if [[ "${DATA_BACKEND:-mock}" == "db" ]]; then
     python -m alembic -c apps/api/alembic.ini upgrade head
+    python -m app.maintenance.pii_media encrypt
     if [[ "${SEED_DEMO:-true}" != "false" ]]; then
         python -m db.seeds.demo
         # 자료 창고 가상 원 자료 66개(T20). 같은 내용은 건너뛰어서 다시 켜도 안전해요.

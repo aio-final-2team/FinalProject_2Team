@@ -5,6 +5,9 @@ from datetime import datetime, timezone
 import os
 import logging
 import subprocess
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from app.core.sensitive_temp import directory
 from uuid import UUID, uuid4
 
 import imageio_ffmpeg
@@ -135,14 +138,25 @@ def run(video_id):
             row["status"] = "running"
             videos.save(row)
         name = ("mock/" if backend.growth_videos.__name__.startswith("app.mock.") else "") + f"videos/{uuid4()}.mp4"
+        with TemporaryDirectory(prefix="yc-video-", dir=directory()) as folder:
+            temporary = []
+            for index, source in enumerate(paths):
+                image = Path(folder) / f"{index}{source.suffix}"
+                image.write_bytes(media.read(source.relative_to(media.path("")), field="media.feed_photo"))
+                temporary.append(image)
+            rendered = Path(folder) / "video.mp4"
+            encode(temporary, rendered)
+            for image in temporary:
+                image.unlink()
+            data = rendered.read_bytes()
         output = media.path(name)
-        encode(paths, output)
+        media.write(name, data, field="media.growth_video")
         finished = False
         with locked(video_id) as (videos, row):
             if row and row["status"] == "running":
                 refresh(videos, row)
                 if row["status"] == "running":
-                    row.update(status="done", storage_path=name, size_bytes=output.stat().st_size)
+                    row.update(status="done", storage_path=name, size_bytes=len(data))
                     videos.save(row)
                     finished = True
         kept = finished

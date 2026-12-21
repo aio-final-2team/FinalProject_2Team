@@ -108,7 +108,7 @@ def test_class_photos_have_real_files_faces_and_mixed_states(lived):
         own = [photo for photo in photos if photo["classroom_id"] == classroom]
         assert len(own) >= 12 and {"ready", "published", "blurry"} <= {photo["status"] for photo in own}
     for photo in photos:
-        data = (lived / photo["storage_path"]).read_bytes()
+        data = media.read(photo["storage_path"], field="media.class_photo")
         assert sha256(data).hexdigest() == photo["sha256"] and history.photo_bytes(photo["id"]) == data
     faces = rows("""SELECT f.decision,f.child_id,p.classroom_id,c.classroom_id AS child_class
         FROM class_photo_faces f JOIN class_photos p ON p.id=f.photo_id

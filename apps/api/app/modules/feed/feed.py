@@ -280,7 +280,7 @@ def create(user, lane, target_id, body, uploads):
                    "author": user.id, "body": body}).mappings().one())
             added = []
             for (data, metadata, tags), found in zip(uploads, detected):
-                name = media.save(data, metadata)
+                name = media.save(data, metadata, field="media.feed_photo")
                 saved.append(name)
                 photo_id = uuid4()
                 connection.execute(text("""
@@ -296,7 +296,7 @@ def create(user, lane, target_id, body, uploads):
                     connection.execute(text("""INSERT INTO class_photo_faces
                         (id,org_id,feed_photo_id,box,det,embedding,decision,candidates,child_id)
                         VALUES (:id,:org_id,:photo_id,CAST(:box AS jsonb),:det,:embedding,:decision,CAST(:candidates AS jsonb),:child_id)
-                    """), {**face, "box": json.dumps(face["box"]), "candidates": json.dumps(face["candidates"])})
+                    """), {**class_photo_rules.stored_face(face), "box": json.dumps(face["box"]), "candidates": json.dumps(face["candidates"])})
                 tags = photo["child_ids"]
                 for child_id in tags:
                     connection.execute(text("""
@@ -408,13 +408,13 @@ def confirm(user, photo_id, face_id, confirmed):
         face = feed_ai.confirm(user, photo, face_id, confirmed, children, consented, prepared)
         connection.execute(text("""UPDATE class_photo_faces SET child_id=:child_id,decision=:decision,embedding=:embedding,
             candidates=CAST(:candidates AS jsonb),decided_by=:user,decided_at=now() WHERE id=:id AND org_id=:org"""),
-            {**face, "candidates": json.dumps(face["candidates"]), "user": user.id, "org": user.org_id})
+            {**class_photo_rules.stored_face(face), "candidates": json.dumps(face["candidates"]), "user": user.id, "org": user.org_id})
         if confirmed:
             connection.execute(text("INSERT INTO feed_photo_children(photo_id,org_id,child_id) VALUES (:photo,:org,:child)"),
                                {"photo": photo_id, "org": user.org_id, "child": face["child_id"]})
             connection.execute(text("""INSERT INTO face_gallery(org_id,child_id,embedding,source,source_face_id)
                 VALUES (:org,:child,:embedding,'confirmed',:face)"""),
-                {"org": user.org_id, "child": face["child_id"], "embedding": face["embedding"], "face": face_id})
+                {"org": user.org_id, "child": face["child_id"], "embedding": class_photo_rules.seal_embedding(face["embedding"], table="face_gallery"), "face": face_id})
         event = record(connection, user, "feed_face_decided", photo_id=str(photo_id), face_id=str(face_id), confirmed=confirmed)
         notify_face(connection, event, photo_id, face, children, consented)
     forget(user.org_id)

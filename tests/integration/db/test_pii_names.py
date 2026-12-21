@@ -13,7 +13,7 @@ from sqlalchemy import text
 from app import backend
 from app.core import field_crypto, users
 from app.core.auth import issue_token
-from app.core.pii_fields import pii_text, FIELDS, read_row, read_value
+from app.core.pii_fields import FIELDS, read_row, read_value
 from app.mock import seed
 from app.modules.accounts import accounts, invites, onboarding
 from app.modules.daily_notes import notes
@@ -123,9 +123,10 @@ def test_daily_note_batch_and_masking_use_decrypted_names(seeded_db):
 
 def test_daily_note_list_json_is_unchanged(client, seeded_db):
     with seeded_db.begin() as connection:
-        entry_id = connection.scalar(pii_text("""INSERT INTO daily_note_inputs
+        entry_id = connection.scalar(seed_text(connection, """INSERT INTO daily_note_inputs
             (org_id,classroom_id,note_date,author_id,activities)
-            VALUES (:org,:room,'2030-01-01',:teacher,:pii_activity) RETURNING id""", writes={'pii_activity': 'daily_note_inputs.activities'}, defaults={'pii_activity': '놀이'}),
+            VALUES (:org,:room,'2030-01-01',:teacher,:activities) RETURNING id""",
+            writes={"activities": "daily_note_inputs.activities"}, defaults={"activities": "놀이"}),
             {"org": seed.ORG, "room": seed.CLASS_STAR, "teacher": seed.TEACHER})
         note_id = connection.scalar(seed_text(connection, """INSERT INTO daily_notes(org_id,input_id,child_id,note_date,content)
             VALUES (:org,:input,:child,'2030-01-01',CAST(:_pii_content AS jsonb)) RETURNING id""", writes={'_pii_content': 'daily_notes.content'}, defaults={'_pii_content': '{"items": []}'}),
@@ -194,7 +195,7 @@ def test_template_upgrade_uses_supplied_connection(seeded_db, alembic_config, mo
             command.downgrade(alembic_config, "0049")
             connection.execute(text("SET LOCAL DateStyle TO 'SQL, DMY'"))
             command.upgrade(alembic_config, "head")
-            assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0056"
+            assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0057"
             birthday = connection.scalar(text("SELECT birth_date FROM children WHERE id=:id"), {"id": seed.CHILD})
             assert read_value(birthday, "children.birth_date") == seed.CHILDREN[0]["birth_date"]
             connection.execute(text("SET LOCAL DateStyle TO 'ISO, MDY'"))

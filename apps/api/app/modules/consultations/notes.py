@@ -55,6 +55,9 @@ def claim(note_id):
         row = connection.execute(pii_json("UPDATE consultation_notes SET status='processing',updated_at=now() "
                                       "WHERE id=:id AND status='pending' RETURNING *", reads=('consultation_notes.failure_reason', 'consultation_notes.ai_original', 'consultation_notes.content')),
                                  {"id": note_id}).mappings().one_or_none()
+        if row:
+            # 권한 회복 뒤 재처리할 수 있게 실패하면 pending으로 롤백해요.
+            authorize(connection, dict(row))
         return dict(row, child_id=audit.legacy_child(connection, row)) if row else None
 
 
@@ -86,7 +89,7 @@ def recording(conn, org_id, note_id, teacher_id):
     if store.started_design(conn, "consult_summary", note_id) != "a":
         raise ValueError("A로 등록한 녹취가 아니에요")
     row = conn.execute(text("""
-        SELECT id,booking_id,status,audio_path,created_at FROM consultation_notes
+        SELECT id,org_id,created_by,booking_id,status,audio_path,created_at FROM consultation_notes
         WHERE org_id=:org AND id=:id AND created_by=:teacher AND status IN ('pending','draft')
           AND created_at >= clock_timestamp()-:keep FOR UPDATE
     """), dict(org=org_id, id=note_id, teacher=teacher_id,
@@ -140,3 +143,24 @@ def expire(keep):
                 SELECT id FROM consultation_notes WHERE status<>'confirmed' AND created_at < clock_timestamp()-:keep
                 ORDER BY created_at LIMIT 200 FOR UPDATE SKIP LOCKED)
             RETURNING audio_path"""), {"keep": keep}) if name]
+
+
+def authorize(connection, note):
+    from app.core import users
+    from app.modules.consents.consents import _get
+    from app.modules.consultations.preparation import _scope
+    from app.modules.consents.consents import classroom
+    target = _scope(connection, note["org_id"], note["booking_id"])
+    if target.teacher_id != note["created_by"]:
+        raise PermissionError("예약 담임이 바뀌었어요")
+    user = users.get_member(target.teacher_id, connection=connection)
+    if not user or not user.is_active or user.org_id != note["org_id"]:
+        raise PermissionError("예약 담임 권한이 만료됐어요")
+    if not _get(connection, user)["complete"]:
+        from app.core.errors import ApiError
+        raise ApiError(403, "CONSENT_REQUIRED")
+    child = connection.execute(text("SELECT * FROM children WHERE id=:id"), {"id": target.child_id}).mappings().one()
+    if child["withdrawn_at"] or not any(row["child_id"] == target.child_id and row["complete"]
+            for row in classroom(user, target.classroom_id, connection=connection)["items"]):
+        raise PermissionError("상담 대상의 현재 동의가 필요해요")
+

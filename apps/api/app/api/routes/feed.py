@@ -1,7 +1,7 @@
 """[제안] 피드: 사진은 multipart, 파일은 매번 인증·칸·같은 반 여부를 검사해요."""
 
 import json
-import os
+from io import BytesIO
 from typing import Literal
 from uuid import UUID
 
@@ -26,7 +26,9 @@ from app.core.features import optional_feature
 from app.core.consents import require_complete
 from app.modules.photos import audit
 
-router = APIRouter(tags=["[제안] 피드·앨범"])
+from app.core.sensitive_upload import SensitiveRoute
+
+router = APIRouter(route_class=SensitiveRoute, tags=["[제안] 피드·앨범"])
 Sort = Literal["-created_at", "created_at"]
 UPLOAD_DOC = {"requestBody": {"required": True, "content": {
     "multipart/form-data": {"schema": PostUpload.model_json_schema()}}}}
@@ -56,7 +58,7 @@ async def create_post(request, user, lane, target_id):
             raise MultiPartException("Upload body too large")
         return message
 
-    limited = Request(request.scope, receive)
+    limited = type(request)(request.scope, receive)
     try:
         async with limited.form(max_files=MAX_PHOTOS, max_fields=2) as form:
             audit.files(request, form.getlist("files"))
@@ -191,7 +193,7 @@ class OpenPhotoResponse(StreamingResponse):
         self.handle = handle
         super().__init__(iter(lambda: handle.read(64 * 1024), b""), media_type=photo["media_type"], headers={
             "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff",
-            "Content-Disposition": "inline", "Content-Length": str(os.fstat(handle.fileno()).st_size)})
+            "Content-Disposition": "inline", "Content-Length": str(handle.getbuffer().nbytes)})
 
     async def __call__(self, scope, receive, send):
         try:
@@ -206,9 +208,8 @@ class OpenPhotoResponse(StreamingResponse):
 def photo_file(photo_id: UUID, user: CurrentUser = Depends(current_user)):
     photo = backend.feed.file(user, photo_id)
     access_log.mark(result="missing")
-    path = media.path(photo["storage_path"])
     try:
-        handle = path.open("rb")
+        handle = BytesIO(media.read(photo["storage_path"], field="media.feed_photo"))
     except FileNotFoundError:
         raise ApiError(404, "NOT_FOUND") from None
     return OpenPhotoResponse(handle, photo)

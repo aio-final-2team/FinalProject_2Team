@@ -6,7 +6,7 @@ import logging
 from agents.photos.org_model import forget
 from agents.photos.quality import BLUR_THRESHOLD
 from app.core import class_photos as rules, config, media, note_activities
-from app.core.constants import CONSENT_VERSION
+from app.core.constants import CONSENT_VERSION, PHOTO_AI_CONSENTS
 from app.core.errors import ApiError
 from app.mock import store
 from app.mock.feed import record
@@ -46,7 +46,7 @@ def create(user, classroom_id, taken_on, uploads):
             for data, metadata, _ in uploads:
                 photos.append({"id": uuid4(), "org_id": user.org_id, "classroom_id": classroom_id,
                                "uploaded_by": user.id, "taken_on": taken_on, "status": "processing", **metadata,
-                               "storage_path": media.save(data, metadata, mock=True), "blur_score": None,
+                               "storage_path": media.save(data, metadata, field="media.class_photo", mock=True), "blur_score": None,
                                "published_by": None, "published_at": None, "created_at": store.now()})
         except Exception:
             for photo in photos:
@@ -57,20 +57,43 @@ def create(user, classroom_id, taken_on, uploads):
         return [rules.photo_view(p) for p in photos]
 
 
+def _authorize(photo, user=None):
+    from app.mock import consents
+    user = store.get_member(user.id if user else photo["uploaded_by"])
+    if not user or not user.is_active or user.org_id != photo["org_id"]:
+        raise PermissionError("업로더 권한이 만료됐어요")
+    check_access(user, photo["classroom_id"])
+    children, consented = context(photo["org_id"])
+    if config.settings.agent_design == "legacy":
+        return children, consented
+    state = store.state()
+    agreed = {uid for uid, guardian in state.users.items() if guardian.org_id == user.org_id
+              and PHOTO_AI_CONSENTS <= consents._agreed(guardian).keys()}
+    if not consents.get(user)["complete"] or any(
+            c.guardian_ids and not agreed.intersection(c.guardian_ids) for c in state.children.values()
+            if c.org_id == user.org_id and c.classroom_id == photo["classroom_id"]):
+        raise ApiError(403, "CONSENT_REQUIRED")
+    return children, consented
+
+
 def run(photo_id):
     with store._lock:
         state = store.state()
         photo = state.class_photos.get(photo_id)
         if photo is None or photo["status"] != "processing":
             return
-        children, consented = context(photo["org_id"])
+        try:
+            children, consented = _authorize(photo)
+        except (ApiError, PermissionError):
+            # DB와 같이 processing을 유지해 권한 회복 뒤 다시 정리할 수 있어요.
+            return
         gallery = [g for g in state.face_gallery.values() if g["org_id"] == photo["org_id"]]
         try:
-            score, faces = rules.analyze(photo, media.path(photo["storage_path"]).read_bytes(), gallery, children, consented)
+            score, faces = rules.analyze(photo, media.read(photo["storage_path"], field="media.class_photo"), gallery, children, consented)
         except Exception as error:
             logging.getLogger(__name__).error("사진 정리 실패 photo_id=%s error_type=%s", photo_id, type(error).__name__)
             return
-        state.class_photo_faces.update((f["id"], f) for f in faces)
+        state.class_photo_faces.update((f["id"], rules.stored_face(f)) for f in faces)
         photo.update(blur_score=score, status="blurry" if score < BLUR_THRESHOLD else "ready")
 
 
@@ -87,6 +110,8 @@ def assign(user, photo_id, face_id, child_id):
         photo = checked(user, photo_id, teacher=True)
         children, consented = context(user.org_id)
         rules.check_child(child_id, photo, children, consented)
+        if child_id is not None:
+            _authorize(photo, user)
         rows = faces_of(photo_id)
         face = next((f for f in rows if f["id"] == face_id), None)
         if face is None:
@@ -94,10 +119,10 @@ def assign(user, photo_id, face_id, child_id):
         # 아이를 정하면 그 얼굴의 특징값을 남기고(없으면 사진에서 다시 읽어요), 정한 것을 풀면 지워요.
         embedding = None
         if child_id is not None:
-            embedding = face["embedding"]
+            embedding = rules.open_embedding(face["embedding"], table="class_photo_faces")
             if embedding is None and not rules.erased(face):
                 try:
-                    embedding = rules.face_embedding(media.path(photo["storage_path"]).read_bytes(), face["box"])
+                    embedding = rules.face_embedding(media.read(photo["storage_path"], field="media.class_photo"), face["box"])
                 except OSError:
                     embedding = None
             if embedding is None:
@@ -106,13 +131,13 @@ def assign(user, photo_id, face_id, child_id):
             raise ApiError(409, "INVALID_TRANSITION", problem="이 사진에 이미 붙은 아이예요.")
         before = face["child_id"]
         face.update(child_id=child_id, decision="auto" if child_id else "unknown", candidates=[],
-                    embedding=embedding, decided_by=user.id, decided_at=store.now())
+                    embedding=rules.seal_embedding(embedding, table="class_photo_faces"), decided_by=user.id, decided_at=store.now())
         state = store.state()
         state.face_gallery = {key: g for key, g in state.face_gallery.items() if g["source_face_id"] != face_id}
         if child_id is not None:
             key = uuid4()
             state.face_gallery[key] = {"id": key, "org_id": user.org_id, "child_id": child_id,
-                                       "embedding": face["embedding"], "source": "confirmed", "source_face_id": face_id}
+                                       "embedding": rules.seal_embedding(embedding, table="face_gallery"), "source": "confirmed", "source_face_id": face_id}
         record(user, "class_photo_face_decided", photo_id=str(photo_id), face_id=str(face_id),
                before=str(before) if before else None, child_id=str(child_id) if child_id else None)
         forget(user.org_id)

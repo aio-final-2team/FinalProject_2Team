@@ -68,11 +68,11 @@ def photo_env(request, monkeypatch, tmp_path):
         if request.param == "mock":
             for g in store.state().face_gallery.values():
                 if g["child_id"] == child:
-                    g["embedding"] = rules.pack(embedding)
+                    g["embedding"] = rules.seal_embedding(rules.pack(embedding), table="face_gallery")
         else:
             with transaction() as connection:
                 connection.execute(text("UPDATE face_gallery SET embedding=:emb WHERE child_id=:child"),
-                                   {"emb": rules.pack(embedding), "child": child})
+                                   {"emb": rules.seal_embedding(rules.pack(embedding), table="face_gallery"), "child": child})
     from app import main
     monkeypatch.setattr(main, "settings", replace(main.settings, data_backend="mock"))
     with TestClient(main.app) as client:
@@ -138,7 +138,7 @@ def test_class_photo_upload_stores_metadata_free_jpeg_and_reports_clean_size(pho
     assert response.status_code == 201, response.text
     photo = response.json()["items"][0]
     saved = backend.class_photos.file(backend.users.get_user(seed.TEACHER), UUID(photo["id"]))
-    data = media.path(saved["storage_path"]).read_bytes()
+    data = media.read(saved["storage_path"], field="media.class_photo")
     assert dict(Image.open(BytesIO(data)).getexif()) == {274: 6}
     assert data == media.strip_metadata(original) and len(data) < len(original)
     assert photo["size_bytes"] == saved["size_bytes"] == len(data)
@@ -160,7 +160,7 @@ def test_class_photo_review_confirm_retrains_next_photo(photo_env, monkeypatch):
     assert assign(photo_env, photo, seed.CHILD).status_code == 200
     assert stored_embedding(photo_env, face["id"]) == rules.pack(embedding)
     learned = [g for g in gallery(photo_env) if g["source_face_id"] == UUID(face["id"])]
-    assert [bytes(g["embedding"]) for g in learned] == [rules.pack(embedding)]
+    assert [rules.open_embedding(g["embedding"], table="face_gallery") for g in learned] == [rules.pack(embedding)]
     assert len(gallery(photo_env)) == before + 1
     next_photo = created(photo_env)
     assert next_photo["faces"][0]["decision"] == "auto"
@@ -330,7 +330,7 @@ def stored_embedding(env, face_id):
     else:
         with transaction() as connection:
             value = connection.scalar(text("SELECT embedding FROM class_photo_faces WHERE id=:id"), {"id": UUID(face_id)})
-    return None if value is None else bytes(value)
+    return rules.open_embedding(value, table="class_photo_faces")
 
 
 def test_class_photo_unknown_face_keeps_no_embedding_until_teacher_names_the_child(photo_env, monkeypatch):
@@ -364,7 +364,7 @@ def test_class_photo_off_backend_leaves_blur_and_unclassified_only(photo_env, mo
     assert photo_env[1].get(BASE + "/class-photos", headers=auth(seed.PARENT)).json() == {"items": []}
 
 
-def test_0028_class_photo_migration_roundtrip_constraints_and_seed_isolation(db_engine, alembic_config):
+def test_0028_class_photo_migration_roundtrip_constraints_and_seed_isolation(db_engine, alembic_config, monkeypatch):
     from alembic import command
     from sqlalchemy.exc import IntegrityError
     from db.seeds.demo import seed_demo
@@ -385,9 +385,11 @@ def test_0028_class_photo_migration_roundtrip_constraints_and_seed_isolation(db_
                                           "WHERE table_name='children' AND column_name='photo_scope')"))
         assert connection.scalar(text("SELECT count(*) FROM events WHERE id=:id"), {"id": legacy}) == 1
         connection.execute(text("TRUNCATE organizations CASCADE"))
-        seed_demo(connection, write_media=False)
-        original = connection.scalar(text("SELECT count(*) FROM face_gallery"))
-        seed_photos(connection, write_media=False)
+        with monkeypatch.context() as preparation:
+            preparation.setattr(rules, "seal_embedding", lambda value, **kw: value)
+            seed_demo(connection, write_media=False)
+            original = connection.scalar(text("SELECT count(*) FROM face_gallery"))
+            seed_photos(connection, write_media=False)
         assert original == 42 == connection.scalar(text("SELECT count(*) FROM face_gallery"))
         foreign = connection.scalar(text("INSERT INTO organizations(name) VALUES ('[TEST] 다른 원') RETURNING id"))
         for statement, params in (
@@ -465,7 +467,7 @@ def test_photo_deleted_while_faces_were_searched_is_left_alone(photo_env, monkey
     assert "사진 정리 실패" not in caplog.text
 
 
-def test_0034_keeps_embeddings_only_for_named_faces(db_engine, alembic_config):
+def test_0034_keeps_embeddings_only_for_named_faces(db_engine, alembic_config, monkeypatch):
     from alembic import command
     from db.seeds.demo import seed_demo
     from db.seeds.photos import seed_photos
@@ -473,8 +475,10 @@ def test_0034_keeps_embeddings_only_for_named_faces(db_engine, alembic_config):
     command.downgrade(alembic_config, "0033")
     with db_engine.begin() as connection:
         connection.execute(text("TRUNCATE organizations CASCADE"))
-        seed_demo(connection, write_media=False)
-        seed_photos(connection, write_media=False)
+        with monkeypatch.context() as preparation:
+            preparation.setattr(rules, "seal_embedding", lambda value, **kw: value)
+            seed_demo(connection, write_media=False)
+            seed_photos(connection, write_media=False)
         unknown, named, candidate = uuid4(), uuid4(), uuid4()
         value = rules.pack(VECTORS[0])
         hint = json.dumps([{"child_id": str(seed.CHILD), "score": 0.4}])

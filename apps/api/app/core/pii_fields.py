@@ -43,6 +43,8 @@ FIELDS: tuple[PiiField, ...] = (
     PiiField("accounts", "kakao_id", "text", index_column="kakao_id_index", normalize="exact"),
     PiiField("phone_verifications", "phone", "text", index_column="phone_index", normalize="phone"),
     PiiField("invites", "phone", "text", index_column="phone_index", normalize="phone"),
+    PiiField("class_photo_faces", "embedding", "bytes"),
+    PiiField("face_gallery", "embedding", "bytes"),
     # 미등록 인계자 알림에만 적용한다. 다른 종류의 알림 키는 기존 형식을 유지한다.
     PiiField("notifications", "dedupe_key", "text", index_column="dedupe_key", normalize="exact"),
     PiiField("requests", "title", "text"),
@@ -459,3 +461,21 @@ def event_query(statement, *, columns=('detail',)):
 def event_value(connection, key, where, params, *, present=False):
     rows = connection.scalars(event_query("SELECT jsonb_build_object('detail',detail,'secure_detail',secure_detail) AS detail FROM events WHERE "+where), params)
     return next((value.get(key) for value in rows if not present or key in value), None)
+
+
+@dataclass(frozen=True)
+class PiiMedia:
+    table: str
+    column: str
+    field: str
+
+
+# 경로 자체는 암호화하지 않는다. 파일 종류의 AAD를 경로 컬럼과 함께 고정한다.
+MEDIA_FIELDS: tuple[PiiMedia, ...] = (
+    PiiMedia("class_photos", "storage_path", "media.class_photo"),
+    PiiMedia("feed_photos", "storage_path", "media.feed_photo"),
+    PiiMedia("children", "profile_photo_path", "media.profile_photo"),
+    PiiMedia("meal_photos", "storage_path", "media.meal_photo"),
+    PiiMedia("growth_videos", "storage_path", "media.growth_video"),
+    PiiMedia("consultation_notes", "audio_path", "media.consultation_audio"),
+)

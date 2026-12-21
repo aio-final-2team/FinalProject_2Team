@@ -39,7 +39,7 @@ def test_children_lists_and_me_carry_server_profile_photos(media_root, db_client
                                    for k in kids)
     me = db_client.get(f"{BASE}/me", headers=auth(seed.PARENT_OTHER)).json()["children"]
     assert {c["display_name"]: c["profile_photo"] is not None for c in me} == {"바다": True, "노을": True}
-    assert (media_root / f"profiles/{seed.CHILD}.jpg").read_bytes() == seed.profile_photo(seed.CHILD).read_bytes()
+    assert media.read(f"profiles/{seed.CHILD}.jpg", field="media.profile_photo") == seed.profile_photo(seed.CHILD).read_bytes()
 
 
 def test_profile_photo_follows_child_scope(media_root, db_client, seeded_db):
@@ -97,14 +97,14 @@ def test_reseed_replaces_meal_photo_when_menu_photo_changed(media_root, seeded_d
 
     meal = next(m for m in seed.meal_photos() if m["date"] == "2026-12-08")
     stored = media_root / f"meals/{seed.ORG}/2026-12-08.webp"
-    stored.write_bytes(b"[TEST] old photo")
+    media.write(stored.relative_to(media_root), b"[TEST] old photo", field="media.meal_photo")
     with seeded_db.begin() as connection:
         connection.execute(text("UPDATE meal_photos SET main_dish='[TEST] 옛 메뉴' WHERE org_id=:org AND meal_date='2026-12-08'"),
                            {"org": seed.ORG})
         seed_photos(connection)
         assert connection.scalar(text("SELECT main_dish FROM meal_photos WHERE org_id=:org AND meal_date='2026-12-08'"),
                                  {"org": seed.ORG}) == meal["main_dish"]
-    assert stored.read_bytes() == meal["path"].read_bytes()
+    assert media.read(stored.relative_to(media_root), field="media.meal_photo") == meal["path"].read_bytes()
 
 
 def test_sweep_finds_profile_files_left_without_a_child_path(media_root, seeded_db):

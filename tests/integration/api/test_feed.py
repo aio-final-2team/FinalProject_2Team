@@ -72,7 +72,7 @@ def test_upload_stores_metadata_free_jpeg_and_reports_clean_size(client, parent)
     original = output.getvalue()
     photo = post(client, parent, data=original)["photos"][0]
     saved = backend.feed.file(backend.users.get_user(seed.PARENT), UUID(photo["id"]))
-    data = media.path(saved["storage_path"]).read_bytes()
+    data = media.read(saved["storage_path"], field="media.feed_photo")
     assert dict(Image.open(BytesIO(data)).getexif()) == {274: 6}
     assert data == media.strip_metadata(original) and len(data) < len(original)
     assert photo["size_bytes"] == saved["size_bytes"] == len(data)
@@ -510,8 +510,8 @@ def test_mock_reset_removes_only_mock_files(client, parent, feed_backend):
     own = post(client, parent)
     photo = backend.feed.file(backend.users.get_user(seed.PARENT), UUID(own["photos"][0]["id"]))
     path = media.path(photo["storage_path"])
-    marker = media.save(seed.feed_png(), media.inspect(seed.feed_png()))
-    mock_orphan = media.save(seed.feed_png(), media.inspect(seed.feed_png()), mock=True)
+    marker = media.save(seed.feed_png(), media.inspect(seed.feed_png()), field="media.feed_photo")
+    mock_orphan = media.save(seed.feed_png(), media.inspect(seed.feed_png()), field="media.feed_photo", mock=True)
     store.reset()
     assert media.path(marker).is_file() and not media.path(mock_orphan).exists()
     assert path.exists() is (feed_backend == "db")
@@ -862,16 +862,20 @@ def test_growth_video_real_ffmpeg_private_file_and_other_guardian(client, parent
     assert file.headers["content-type"] == "video/mp4" and file.headers["cache-control"] == "private, no-store"
     assert len(file.content) == detail["size_bytes"]
     path = media.path(video_row(video_id)["storage_path"])
-    reader = imageio_ffmpeg.read_frames(str(path))
-    metadata = next(reader)
-    frames = list(reader)
-    assert metadata["codec"] == "h264" and metadata["size"] == (1280, 720)
-    expected_seconds = (len(video_row(video_id)["photo_ids"]) + 1) * 0.5
-    assert metadata["duration"] == pytest.approx(expected_seconds, abs=0.05)
-    assert len(frames) == pytest.approx(expected_seconds * 25, abs=1)
-    probe = subprocess.run([imageio_ffmpeg.get_ffmpeg_exe(), "-i", str(path), "-f", "null", "-"],
-                           capture_output=True, text=True, check=True)
-    assert "Audio:" not in probe.stderr
+    from tempfile import TemporaryDirectory
+    with TemporaryDirectory(prefix="[TEST]-video-") as folder:
+        decoded = Path(folder) / "video.mp4"
+        decoded.write_bytes(media.read(path.relative_to(media.path("")), field="media.growth_video"))
+        reader = imageio_ffmpeg.read_frames(str(decoded))
+        metadata = next(reader)
+        frames = list(reader)
+        assert metadata["codec"] == "h264" and metadata["size"] == (1280, 720)
+        expected_seconds = (len(video_row(video_id)["photo_ids"]) + 1) * 0.5
+        assert metadata["duration"] == pytest.approx(expected_seconds, abs=0.05)
+        assert len(frames) == pytest.approx(expected_seconds * 25, abs=1)
+        probe = subprocess.run([imageio_ffmpeg.get_ffmpeg_exe(), "-i", str(decoded), "-f", "null", "-"],
+                               capture_output=True, text=True, check=True)
+        assert "Audio:" not in probe.stderr
     for actor in (parent_other, teacher, director):
         err(client.get(url, headers=actor), 403, "FORBIDDEN")
         err(client.get(url + "/file", headers=actor), 403, "FORBIDDEN")

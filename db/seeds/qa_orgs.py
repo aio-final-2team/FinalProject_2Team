@@ -160,7 +160,7 @@ def copy_rows(connection, org, source, password_hash=None, *, generate_ids=False
                 metadata = media.inspect(data)
                 row["storage_path"] = f"{row['id']}.{metadata['extension']}"
                 if not media.path(row["storage_path"]).is_file():
-                    media.save(data, metadata, file_id=row["id"])
+                    media.save(data, metadata, field="media.class_photo" if table == "class_photos" else "media.feed_photo", file_id=row["id"])
             if table == "class_meetups" and row["fixed_slot_id"]:
                 # 모임과 확정 후보는 서로 참조해요. 열린 모임으로 넣고 후보를 넣은 뒤 확정해요.
                 fixed.append({"id": row["id"], "slot": row["fixed_slot_id"]})

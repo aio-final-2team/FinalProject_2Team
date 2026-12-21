@@ -3,7 +3,7 @@
 import json
 
 from agents.photos import faces
-from app.core.class_photos import unpack
+from app.core.class_photos import open_embedding, unpack
 from app.mock import seed, store
 from tests.integration.db.test_mt_face_enrollment import MARKER, SLOTS, URL, diverse_detector, jpeg
 
@@ -12,7 +12,7 @@ def test_registration(client, parent, parent_other, monkeypatch):
     gallery = store.state().face_gallery
     original = set(gallery)
     reference = next(row for row in gallery.values() if row["child_id"] == seed.CHILD)
-    monkeypatch.setattr(faces, "detect", diverse_detector(unpack(reference["embedding"])))
+    monkeypatch.setattr(faces, "detect", diverse_detector(unpack(open_embedding(reference["embedding"], table="face_gallery"))))
     assert client.get(URL, headers=parent_other).status_code == 403
     assert client.get(URL, headers=parent).json()["status"] == "none"
     response = client.post(URL, headers=parent, data={"slots": json.dumps(SLOTS)},
