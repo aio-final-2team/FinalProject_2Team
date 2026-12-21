@@ -8,6 +8,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 
 from app.core.field_crypto import encrypt
+from app.core.pii_fields import write_row
 from app.core import scope, users
 from app.core.auth import issue_token
 from app.core.errors import ApiError
@@ -295,7 +296,7 @@ def boundary_records(seeded_db, records):
 
 
 @pytest.mark.parametrize("statement,foreign,local,constraint", [
-    ("INSERT INTO children (org_id,classroom_id,display_name) VALUES (:local_org,:ref,'[TEST] 아이')",
+    ("INSERT INTO children (org_id,classroom_id,display_name) VALUES (:local_org,:ref,:display_name)",
      "class", "local_class", "children_classroom_id_org_id_fkey"),
     ("INSERT INTO child_guardians (org_id,child_id,user_id,relation) VALUES (:local_org,:child,:ref,'other')",
      "parent", "local_parent", "child_guardians_user_id_org_id_fkey"),
@@ -341,7 +342,8 @@ def test_database_boundary_rejects_only_foreign_reference(seeded_db, boundary_re
                                                           statement, foreign, local, constraint):
     with seeded_db.connect() as connection:
         today = connection.scalar(text("SELECT CURRENT_DATE"))
-        values = {**boundary_records, "child": seed.demo_id("5401"), "date": today,
+        values = {**boundary_records, **write_row(dict(display_name="[TEST] 아이"), "children"),
+                  "child": seed.demo_id("5401"), "date": today,
                   "wrong_date": today + timedelta(days=1),
                   "period": "[2026-11-20 10:00+09,2026-11-20 10:30+09)"}
         with pytest.raises(IntegrityError) as error, connection.begin_nested():

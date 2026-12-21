@@ -8,6 +8,7 @@ from sqlalchemy import text
 
 from agents.graphs import answer as writing
 from app.core import users
+from app.core.pii_fields import write_row
 from app.mock import seed
 from app.modules.documents import answer
 from app.modules.orchestration import entry
@@ -21,7 +22,8 @@ QUOTE = "준비물은 물통"
 
 def intake(engine, design, body=BODY):
     with engine.begin() as conn:
-        conn.execute(text("UPDATE children SET display_name='긴바다' WHERE id=:id"), {"id": seed.CHILD_OTHER})
+        conn.execute(text("UPDATE children SET display_name=:display_name WHERE id=:id"),
+                     write_row(dict(id=seed.CHILD_OTHER, display_name="긴바다"), "children"))
         req, _ = commands.intake(conn, users.get_user(seed.PARENT), type="inquiry", child_id=seed.CHILD,
                                  body=body, client_request_id=str(uuid4()), trace_id="[TEST]", design=design)
     return req
