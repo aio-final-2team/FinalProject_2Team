@@ -66,7 +66,7 @@ function original(role: StaffRole, { target, kind, event_check }: StaffReview) {
   if (role === "teacher" && (note || work === "daily_note")) {
     return { to: note ? `/teacher/notes/${note}` : "/teacher/notes", label: "알림장" };
   }
-  if (work === "event_check" && event_check) return { to: role === "director" ? "/director/overview" : "/teacher/calendar", label: role === "director" ? "원 자료에서 확인하기" : "원 일정" };
+  if ((work === "event_check" || work === "correction") && event_check) return { to: role === "director" ? "/director/overview" : "/teacher/calendar", label: role === "director" ? "원 자료에서 확인하기" : "원 일정" };
   if (card) return { to: inbox(role, card, kind === "consult_slots"), label: "받은함에서 보기" };
   if (work === "pickup" || work === "medication") return { to: `/${role}/care`, label: "귀가·투약" };
   if (work === "photo") {
@@ -96,6 +96,8 @@ function ReviewDetail({ role, item, heading, busy, pending, onDecide }: {
     <article aria-labelledby="review-title" className="min-w-0 rounded-2xl bg-card p-5 shadow-card lg:sticky lg:top-6 lg:col-start-2 lg:p-6">
       <Pill tone={item.allowed_actions.length ? "action" : "wait"}>{item.allowed_actions.length ? "내가 확인할 항목" : "읽기 전용"}</Pill>
       <h2 id="review-title" className="mt-3 text-title2 font-bold [overflow-wrap:anywhere]">{heading}</h2>
+      {item.target.work_type === "correction" && item.event_check?.document_id &&
+        <p className="mt-3 text-footnote text-ink2 [overflow-wrap:anywhere]">통신문 ID: {item.event_check.document_id}</p>}
       {item.event_check && <ul className="mt-3 grid gap-2 text-callout">
         {item.event_check.conflicts.map((conflict, i) => <li key={i}>
           {conflict.kind === "weekday" ? `${conflict.date}: 통신문에는 ${conflict.written}요일, 실제는 ${conflict.weekday}요일이에요.`
