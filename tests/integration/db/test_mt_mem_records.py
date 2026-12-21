@@ -5,6 +5,7 @@ from dataclasses import replace
 
 import pytest
 from sqlalchemy import text
+from app.core.pii_fields import pii_text
 
 from app.core import ai_runs, config, jobs, users
 from app.mock import seed
@@ -15,8 +16,7 @@ PRIVATE = '[TEST] 원문비밀은새기록에넣지않아요'
 
 
 def memory(conn, kind='care_note', status='confirmed', days=0):
-    return conn.scalar(text("""INSERT INTO memories(org_id,owner_id,child_id,kind,content,confirm_status,created_at)
-        VALUES (:org,:owner,:child,:kind,:body,:status,now()-make_interval(days=>:days)) RETURNING id"""),
+    return conn.scalar(pii_text('INSERT INTO memories(org_id,owner_id,child_id,kind,content,confirm_status,created_at)\n        VALUES (:org,:owner,:child,:kind,:body,:status,now()-make_interval(days=>:days)) RETURNING id', writes={"body": "memories.content"}),
         dict(org=seed.ORG, owner=seed.PARENT if kind!='tone' else seed.TEACHER,
              child=seed.CHILD if kind=='care_note' else None, kind=kind, body=PRIVATE, status=status, days=days))
 
@@ -30,8 +30,7 @@ def test_readers_attach_only_selected_ids(seeded_db, monkeypatch, level, caplog)
         pref = memory(c, 'preference')
         care = memory(c)
         memory(c, status='pending')
-        rule = c.scalar(text("""INSERT INTO memory_rules(org_id,owner_id,reason_code,rule_text,rule_json,status)
-            VALUES (:org,:owner,'other',:body,'{}','active') RETURNING id"""),
+        rule = c.scalar(pii_text("INSERT INTO memory_rules(org_id,owner_id,reason_code,rule_text,rule_json,status)\n            VALUES (:org,:owner,'other',:body,'{}','active') RETURNING id", writes={"body": "memory_rules.rule_text"}),
             dict(org=seed.ORG, owner=seed.TEACHER, body=PRIVATE))
     with ai_runs.ai_run('reply', 'writer', org_id=seed.ORG, target_type='request', target_id='test'):
         with seeded_db.begin() as c:
@@ -67,7 +66,7 @@ def test_removal_records_kind_age_and_reason(seeded_db, operation, reason):
         assert detail['kind'] == 'care_note' and detail['reason_code'] == reason and detail['age_days'] >= 15
         assert detail['deleted_at'] and set(detail) <= {'trace_id','kind','reason_code','age_days','deleted_at'}
         assert actor == (None if operation=='expire' else seed.PARENT)
-        assert c.scalar(text('SELECT content FROM memories WHERE id=:id'), dict(id=mid)) == ''
+        assert c.scalar(pii_text('SELECT content FROM memories WHERE id=:id', reads=("memories.content",)), dict(id=mid)) == ''
         assert PRIVATE not in str(events)
 
 
@@ -142,7 +141,7 @@ def test_tone_limit_also_records_deletion_without_erasing_original(seeded_db):
         memories.save_tones(c, users.get_user(seed.TEACHER), dict(id=None,version=1), [], [])
         detail = c.scalar(text("SELECT detail FROM events WHERE action='memory_deleted'"))
         assert detail['kind']=='tone' and detail['reason_code']=='tone_limit'
-        assert c.scalar(text('SELECT content FROM memories WHERE id=:id'), dict(id=ids[0])) == PRIVATE
+        assert c.scalar(pii_text('SELECT content FROM memories WHERE id=:id', reads=("memories.content",)), dict(id=ids[0])) == PRIVATE
         assert PRIVATE not in str(detail)
 
 
@@ -183,8 +182,7 @@ def test_real_note_graph_records_only_each_childs_selected_sources(db_client, se
     with seeded_db.begin() as c:
         tone = memory(c, 'tone')
         children = c.scalars(text('SELECT id FROM children WHERE classroom_id=:room ORDER BY id'), dict(room=seed.CLASS_STAR)).all()
-        care = {child:c.scalar(text("""INSERT INTO memories(org_id,owner_id,child_id,kind,content)
-            VALUES (:org,:owner,:child,'care_note',:body) RETURNING id"""),
+        care = {child:c.scalar(pii_text("INSERT INTO memories(org_id,owner_id,child_id,kind,content)\n            VALUES (:org,:owner,:child,'care_note',:body) RETURNING id", writes={"body": "memories.content"}),
             dict(org=seed.ORG,owner=seed.PARENT,child=child,body=PRIVATE)) for child in children}
     class Model:
         def json(self, system, user):

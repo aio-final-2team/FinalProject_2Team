@@ -5,6 +5,7 @@ from uuid import uuid4
 
 from fastapi import BackgroundTasks
 from sqlalchemy import text
+from app.core.pii_fields import pii_text
 
 from app.api.schemas.actions import NoteDraftIn
 from app.core import media, users
@@ -34,10 +35,7 @@ def listing(client, actor, day=TODAY):
 
 
 def observe(conn, child):
-    return conn.scalar(text("""
-        INSERT INTO daily_records(org_id,classroom_id,child_id,note_date,body,author_id)
-        VALUES (:org,:room,:child,:day,:memo,:teacher) RETURNING id
-    """), dict(org=seed.ORG, room=ROOM, child=child, day=TODAY, memo=MEMO, teacher=seed.TEACHER))
+    return conn.scalar(pii_text('\n        INSERT INTO daily_records(org_id,classroom_id,child_id,note_date,body,author_id)\n        VALUES (:org,:room,:child,:day,:memo,:teacher) RETURNING id\n    ', writes={"memo": "daily_records.body"}), dict(org=seed.ORG, room=ROOM, child=child, day=TODAY, memo=MEMO, teacher=seed.TEACHER))
 
 
 def assert_no_body(engine, fields):
@@ -85,7 +83,7 @@ def test_only_child_without_own_photo_and_no_send_effect(db_client, seeded_db, t
     # 현재 관찰 및 사진 동의로 다시 계산한다. 설정을 끈 뒤에도 이 마감은 A에 속한다.
     photos.design(monkeypatch, "legacy")
     with seeded_db.begin() as conn:
-        conn.execute(text("UPDATE daily_records SET deleted_at=now(),body='' WHERE id=:id"), dict(id=observation))
+        conn.execute(pii_text('UPDATE daily_records SET deleted_at=now(),body=:empty WHERE id=:id', writes={"empty": "daily_records.body"}, defaults={"empty": ""}), dict(id=observation))
     photos.revoke(seed.PARENT, "child_face")
     fields = listing(db_client, teacher).json()["missing_fields"]
     assert fields == {str(FIRST): ["photo"], str(SECOND): ["observation", "photo"]}

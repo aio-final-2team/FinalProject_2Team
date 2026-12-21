@@ -18,7 +18,7 @@ def names(values):
 
 def test_actions_survive_chain_and_round_trip(db_engine, alembic_config):
     scripts = ScriptDirectory.from_config(alembic_config)
-    assert scripts.get_heads() == ["0052"], f"통합 head가 하나여야 함: {scripts.get_heads()}"
+    assert scripts.get_heads() == ["0053"], f"통합 head가 하나여야 함: {scripts.get_heads()}"
     modules = [scripts.get_revision(revision).module for revision in CHAIN]
     assert [module.down_revision for module in modules[1:]] == list(CHAIN[:-1])
     action_modules = [module for module in modules if hasattr(module, "ACTIONS")]
@@ -67,7 +67,7 @@ def test_actions_survive_chain_and_round_trip(db_engine, alembic_config):
         command.upgrade(alembic_config, "head")
     insert_actions(("drafted", "checked"))
     with db_engine.connect() as conn:
-        assert conn.scalar(text("SELECT version_num FROM alembic_version")) == "0052"
+        assert conn.scalar(text("SELECT version_num FROM alembic_version")) == "0053"
         assert conn.scalar(text("""SELECT count(*) FROM information_schema.columns
             WHERE table_schema='public' AND (table_name,column_name) IN
             (('requests','risk_reason'),('consultation_notes','drafted_at'),('event_checks','resolved_by'),

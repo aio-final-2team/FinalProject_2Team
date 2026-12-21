@@ -10,6 +10,7 @@ import sys
 
 import pytest
 from db.seeds.pii import seed_text
+from app.core.pii_fields import codec_row
 from sqlalchemy import event, text
 
 from app.core import schedule
@@ -439,7 +440,7 @@ def owners(monkeypatch):
             clause = " FOR NO KEY UPDATE" if lock else ""
             row = conn.execute(text(f"SELECT * FROM {table} WHERE org_id=:org AND id=:id" + clause),
                                {"org": org_id, "id": key}).mappings().one()
-            return dict(row)
+            return codec_row(row, table, decrypting=True)
         return get
 
     request = reader("requests")
