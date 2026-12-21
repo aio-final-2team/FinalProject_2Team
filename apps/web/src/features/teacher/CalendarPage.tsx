@@ -22,7 +22,7 @@ export function CalendarPage() {
   const { user } = useSession();
   const [up, setUp] = useState(false);
   const docs = useDocuments();
-  const notices = (docs.data ?? []).filter((d) => d.doc_type === "notice" && d.status === "active").sort((a, b) => b.effective_from.localeCompare(a.effective_from));
+  const notices = (docs.data ?? []).filter((d) => d.doc_type === "notice" && (d.status === "active" || d.status === "conflict_pending")).sort((a, b) => b.effective_from.localeCompare(a.effective_from));
   const [moreNotice, setMoreNotice] = useState(false);
   const FOLD = 3;
   const days = new Map<string, CalendarItem[]>();
@@ -43,7 +43,9 @@ export function CalendarPage() {
                   <span className="grid size-9 shrink-0 place-items-center rounded-md bg-fill"><Icon name="document" className="size-5" /></span>
                   <span className="min-w-0 flex-1">
                     <b className="block truncate text-callout">{d.title}</b>
-                    <span className="text-caption text-ink2">{d.effective_from}부터</span>
+                    {d.status === "conflict_pending" ? (
+                      <span className="text-caption font-semibold text-danger">게시 보류 · 다른 자료와 내용 확인 필요</span>
+                    ) : <span className="text-caption text-ink2">{d.effective_from}부터</span>}
                   </span>
                   <Icon name="chevR" className="size-4 shrink-0 text-ink2" />
                 </Link>
@@ -64,13 +66,19 @@ export function CalendarPage() {
               <h2 className="mb-2 px-1 text-footnote font-semibold text-ink2">{dateLabel(date)}</h2>
               <ul className="overflow-hidden rounded-lg bg-card shadow-card [&>li+li]:border-t [&>li+li]:border-sep">
                 {items.map((i) => (
-                  <li key={`${i.document_id}-${i.title}`} className="px-3 py-3">
+                  <li key={`${i.document_id}-${i.title}-${i.end_date ?? ""}`} className="px-3 py-3">
                     <b className="block break-keep text-callout font-semibold">{i.title}</b>
                     <span className="mt-0.5 block break-keep text-footnote text-ink2">
                       {i.end_date && i.end_date !== i.date ? `${dateLabel(i.end_date)}까지` : null}
                       {i.end_date && i.end_date !== i.date && place(i) ? ", " : null}
                       {place(i)}
                     </span>
+                    {i.conflict && (
+                      <p className="mt-1 break-keep text-caption font-semibold text-danger">
+                        자료마다 날짜가 달라요
+                        {i.conflict_dates?.length ? ` · ${i.conflict_dates.map(dateLabel).join(" / ")}` : ""}
+                      </p>
+                    )}
                     <Link to={`/teacher/class/${i.document_id}`} className="mt-1 inline-block text-caption font-semibold text-accent-ink">
                       {i.document_title}
                     </Link>
