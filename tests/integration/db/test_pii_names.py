@@ -12,7 +12,7 @@ from sqlalchemy import text
 from app import backend
 from app.core import field_crypto, users
 from app.core.auth import issue_token
-from app.core.pii_fields import FIELDS, read_row, read_value
+from app.core.pii_fields import pii_text, FIELDS, read_row, read_value
 from app.mock import seed
 from app.modules.accounts import accounts, invites, onboarding
 from app.modules.daily_notes import notes
@@ -120,9 +120,9 @@ def test_daily_note_batch_and_masking_use_decrypted_names(seeded_db):
 
 def test_daily_note_list_json_is_unchanged(client, seeded_db):
     with seeded_db.begin() as connection:
-        entry_id = connection.scalar(text("""INSERT INTO daily_note_inputs
+        entry_id = connection.scalar(pii_text("""INSERT INTO daily_note_inputs
             (org_id,classroom_id,note_date,author_id,activities)
-            VALUES (:org,:room,'2030-01-01',:teacher,'놀이') RETURNING id"""),
+            VALUES (:org,:room,'2030-01-01',:teacher,:pii_activity) RETURNING id""", writes={'pii_activity': 'daily_note_inputs.activities'}, defaults={'pii_activity': '놀이'}),
             {"org": seed.ORG, "room": seed.CLASS_STAR, "teacher": seed.TEACHER})
         note_id = connection.scalar(text("""INSERT INTO daily_notes(org_id,input_id,child_id,note_date,content)
             VALUES (:org,:input,:child,'2030-01-01','{"items":[]}') RETURNING id"""),

@@ -6,6 +6,8 @@ from uuid import uuid4
 import pytest
 from sqlalchemy import text
 
+from app.core.pii_fields import pii_text
+
 from app.api.schemas.requests import CareDecisionIn
 from app.core import users
 from app.core.schedule import KST
@@ -100,10 +102,10 @@ def test_mixed_sources_keep_record_document_and_medication(seeded_db, monkeypatc
     upload(f"{EVENT} 준비물은 물통")
     with seeded_db.begin() as conn:
         target = intake(conn, kind="medication", day=TODAY, body="간식 뒤 약 부탁드려요. 010-1234-5678")
-        record = conn.scalar(text("""
+        record = conn.scalar(pii_text("""
             INSERT INTO daily_records(org_id,classroom_id,child_id,note_date,author_id,body)
-            VALUES (:o,:r,:c,:d,:t,'[TEST] 블록 쌓기') RETURNING id
-        """), dict(o=ORG, r=seed.CLASS_STAR, c=seed.CHILD, d=DAY, t=seed.TEACHER))
+            VALUES (:o,:r,:c,:d,:t,:pii_value) RETURNING id
+        """, writes={'pii_value': 'daily_records.body'}, defaults={'pii_value': '[TEST] 블록 쌓기'}), dict(o=ORG, r=seed.CLASS_STAR, c=seed.CHILD, d=DAY, t=seed.TEACHER))
         rid = start(conn, body=question)
     calls = [lookup(record_question, "child_records"), lookup(care_question, date=str(TODAY)),
              lookup(EVENT, "documents", doc_type="notice", query=EVENT)]
@@ -128,7 +130,7 @@ def test_mixed_sources_keep_record_document_and_medication(seeded_db, monkeypatc
         card = stored(conn, rid)
         assert card["draft"]["care_evidence"][0]["request_id"] == str(target)
         assert card["draft"]["record_evidence"][0]["record_id"] == str(record)
-        assert conn.scalar(text("SELECT quote FROM card_evidence WHERE card_id=:id"), dict(id=card["id"])) == "준비물은 물통"
+        assert conn.scalar(pii_text("SELECT quote FROM card_evidence WHERE card_id=:id", reads=('card_evidence.quote',)), dict(id=card["id"])) == "준비물은 물통"
 
 
 @pytest.mark.parametrize("outcome", ["empty", "timeout", "wrong_id", "invalid_date", "unquoted", "complaint", "outside"])

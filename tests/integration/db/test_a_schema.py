@@ -9,6 +9,8 @@ from alembic import command
 from sqlalchemy import func, inspect, select, table, text
 from sqlalchemy.exc import IntegrityError
 
+from app.core.pii_fields import pii_text
+
 from agents.graphs.role_policy import ReviewKind
 from agents.graphs.work_types import ROUTES, Role, WorkType
 from app.mock import seed
@@ -104,7 +106,7 @@ def dispatch(conn, *, incident=None, seq=1, work="inquiry", role="reply", room=s
 
 def reject(conn, state, sql, **params):
     with pytest.raises(IntegrityError) as exc, conn.begin_nested():
-        conn.execute(text(sql), params)
+        conn.execute(text(sql) if isinstance(sql, str) else sql, params)
     assert exc.value.orig.sqlstate == state
 
 
@@ -124,15 +126,16 @@ def test_dispatch_key_and_classification(conn):
 
 def test_hold_release_and_reopen(conn):
     item = dispatch(conn)
-    add = "INSERT INTO agent_holds(org_id,dispatch_id,code,reason) VALUES (:org,:item,:code,'[TEST]')"
+    add = pii_text("INSERT INTO agent_holds(org_id,dispatch_id,code,reason) VALUES (:org,:item,:code,:reason)",
+                   writes={"reason": "agent_holds.reason"}, defaults={"reason": "[TEST]"})
     params = dict(org=seed.ORG, item=item, code="H2")
-    conn.execute(text(add), params)
+    conn.execute(add, params)
     reject(conn, "23505", add, **params)
-    conn.execute(text(add), params | {"code": "H3"})
+    conn.execute(add, params | {"code": "H3"})
     reject(conn, "23514", "UPDATE agent_holds SET released_at=now()")
     conn.execute(text("UPDATE agent_holds SET released_by=:teacher,released_at=now() WHERE code='H2'"),
                  {"teacher": seed.TEACHER})
-    conn.execute(text(add), params)
+    conn.execute(add, params)
     assert conn.scalar(text("SELECT count(*) FROM agent_holds WHERE released_at IS NULL")) == 2
 
 
@@ -146,7 +149,8 @@ REVIEW = """
 def test_org_and_dispatch_boundaries(conn):
     item = dispatch(conn)
     reject(conn, "23503", "UPDATE agent_dispatch SET classroom_id=:room", room=seed.NEIGHBORHOOD_CLASS)
-    reject(conn, "23503", "INSERT INTO agent_holds(org_id,dispatch_id,code,reason) VALUES (:org,:id,'H1','[TEST]')",
+    reject(conn, "23503", pii_text("INSERT INTO agent_holds(org_id,dispatch_id,code,reason) VALUES (:org,:id,'H1',:reason)",
+           writes={"reason": "agent_holds.reason"}, defaults={"reason": "[TEST]"}),
            org=seed.NEIGHBORHOOD_ORG, id=item)
     conn.execute(text(REVIEW), dict(item=item, kind="reply_draft", purpose="reply"))
     reject(conn, "23503", "UPDATE agent_reviews SET child_id=:child", child=seed.NEIGHBORHOOD_CHILD)

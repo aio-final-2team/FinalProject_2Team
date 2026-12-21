@@ -6,6 +6,8 @@ from unittest.mock import Mock
 import pytest
 from sqlalchemy import text
 
+from app.core.pii_fields import pii_text
+
 from app.modules.documents import public_sources, reply_service
 from tests.integration.db.test_a_reply import model, run, run_all, start
 from tests.integration.db.test_a_sources import EVENT, TODAY, upload
@@ -32,12 +34,12 @@ def upstream(monkeypatch):
 
 
 def citations(conn, card):
-    rows = conn.execute(text("""
+    rows = conn.execute(pii_text("""
         SELECT d.doc_type,d.source_url,c.id,c.location,c.content,e.quote FROM card_evidence e
         JOIN document_chunks c ON (c.org_id,c.id)=(e.org_id,e.chunk_id)
         JOIN documents d ON (d.org_id,d.id)=(c.org_id,c.document_id)
         WHERE e.card_id=:card
-    """), dict(card=card["id"])).mappings().all()
+    """, reads=('documents.source_url', 'document_chunks.location', 'card_evidence.quote')), dict(card=card["id"])).mappings().all()
     assert rows and all(r["id"] > 0 and r["quote"] in r["content"] for r in rows)
     return {r["doc_type"]: r for r in rows}
 

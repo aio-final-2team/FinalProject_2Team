@@ -64,7 +64,13 @@ def records(c, files):
              items=json.dumps([{"title": "[TEST] 활동", "photo_ids": [str(seed.demo_id("f04"))]}]))
 
     def sql(query):
-        return c.execute(text(query), {**k, "account_name": encrypt("[TEST] 가입", field="accounts.display_name"),
+        return c.execute(text(query), {**k,
+            "request_consult": encrypt("[TEST] 상담", field="requests.body"),
+            "request_reply": encrypt("[TEST] 답장", field="requests.body"),
+            "message_body": encrypt("[TEST] 대화", field="request_messages.body"),
+            "memory_empty": encrypt("", field="memories.content"),
+            "notice_title": encrypt("[TEST]", field="notifications.title"),
+            "record_body": encrypt("[TEST] 관찰", field="daily_records.body"), "account_name": encrypt("[TEST] 가입", field="accounts.display_name"),
                                        "child_name": encrypt("[TEST] 아이", field="children.display_name")})
 
     k["input"] = sql("""INSERT INTO daily_note_inputs(org_id,classroom_id,note_date,author_id,child_memos,activity_items)
@@ -87,11 +93,11 @@ def records(c, files):
         k["note"] = sql("""INSERT INTO daily_notes(org_id,input_id,child_id,note_date)
             VALUES (:org,:input,:child,current_date) RETURNING id""").scalar()
         k["req"] = sql("""INSERT INTO requests(org_id,child_id,requester_id,client_request_id,type,body)
-            VALUES (:org,:child,:parent,gen_random_uuid(),'consultation','[TEST] 상담') RETURNING id""").scalar()
+            VALUES (:org,:child,:parent,gen_random_uuid(),'consultation',:request_consult) RETURNING id""").scalar()
         k["reply"] = sql("""INSERT INTO requests(org_id,source_note_id,requester_id,client_request_id,type,body)
-            VALUES (:org,:note,:parent,gen_random_uuid(),'inquiry','[TEST] 답장') RETURNING id""").scalar()
+            VALUES (:org,:note,:parent,gen_random_uuid(),'inquiry',:request_reply) RETURNING id""").scalar()
         sql("""INSERT INTO request_messages(org_id,request_id,sender_type,body)
-            VALUES (:org,:req,'system','[TEST] 대화')""")
+            VALUES (:org,:req,'system',:message_body)""")
         k["card"] = sql("""INSERT INTO cards(org_id,request_id,kind)
             VALUES (:org,:req,'consult_slots') RETURNING id""").scalar()
         sql("""INSERT INTO approvals(org_id,card_id,card_version,decided_by,decision)
@@ -99,14 +105,14 @@ def records(c, files):
         sql("""INSERT INTO card_evidence(org_id,card_id,chunk_id,rank)
             SELECT :org,:card,id,1 FROM document_chunks WHERE org_id=:org LIMIT 1""")
         sql("""INSERT INTO memories(org_id,owner_id,kind,content,child_id,source_card_id)
-            VALUES (:org,:teacher,'care_note','',:child,NULL),(:org,:teacher,'tone','',NULL,:card)""")
+            VALUES (:org,:teacher,'care_note',:memory_empty,:child,NULL),(:org,:teacher,'tone',:memory_empty,NULL,:card)""")
         k["answer"] = sql("""INSERT INTO saved_answers(org_id,question,question_embedding,embedding_model,
             answer,source_card_id,approved_by) VALUES (:org,'[TEST]',array_fill(1.0,ARRAY[1024])::vector,
             '[TEST]','[TEST] 승인',:card,:teacher) RETURNING id""").scalar()
         sql("""INSERT INTO notifications(org_id,recipient_id,request_id,card_id,subject_type,subject_id,kind,title,dedupe_key)
-            VALUES (:org,:teacher,:req,NULL,NULL,NULL,'new_card','[TEST]',gen_random_uuid()),
-                   (:org,:teacher,NULL,:card,NULL,NULL,'new_card','[TEST]',gen_random_uuid()),
-                   (:org,:parent,NULL,NULL,'daily_note',:note,'note_sent','[TEST]',gen_random_uuid())""")
+            VALUES (:org,:teacher,:req,NULL,NULL,NULL,'new_card',:notice_title,gen_random_uuid()),
+                   (:org,:teacher,NULL,:card,NULL,NULL,'new_card',:notice_title,gen_random_uuid()),
+                   (:org,:parent,NULL,NULL,'daily_note',:note,'note_sent',:notice_title,gen_random_uuid())""")
         k["event"] = sql("""INSERT INTO events(org_id,request_id,card_id,daily_note_id,actor_type,action)
             VALUES (:org,:req,:card,:note,'system','created') RETURNING id""").scalar()
         k["slot"] = sql("""INSERT INTO consultation_slots(org_id,card_id,teacher_id,room_id,period,rank)
@@ -117,7 +123,7 @@ def records(c, files):
         sql("""INSERT INTO consultation_notes(org_id,booking_id,created_by,audio_path)
             VALUES (:org,:booking,:teacher,:audio)""")
         sql("""INSERT INTO daily_records(org_id,classroom_id,child_id,note_date,body,author_id)
-            VALUES (:org,:classroom,:child,current_date,'[TEST] 관찰',:teacher)""")
+            VALUES (:org,:classroom,:child,current_date,:record_body,:teacher)""")
         sql("INSERT INTO feed_photo_children(org_id,photo_id,child_id) VALUES (:org,:photo,:child)")
         k["face"] = sql("""INSERT INTO class_photo_faces(org_id,feed_photo_id,box,det,decision,child_id,embedding)
             VALUES (:org,:photo,'[0,0,1,1]',1,'auto',:child,decode(repeat('00',2048),'hex')) RETURNING id""").scalar()

@@ -7,6 +7,8 @@ from pathlib import Path
 import pytest
 from sqlalchemy import text
 
+from app.core.pii_fields import pii_text
+
 from app.api.schemas.agent_reviews import ReviewDecision
 from app.core import config, users
 from app.core.schedule import KST
@@ -80,7 +82,7 @@ def test_missing_input_asks_class_teacher_once(seeded_db, body, names):
         assert item.review_id and "확인" in item.payload["summary"] and item.event_key is None
         assert name in item.payload["summary"]
     with seeded_db.connect() as conn:
-        alert, = conn.execute(text("SELECT recipient_id,body FROM notifications WHERE kind='needs_info'")).all()
+        alert, = conn.execute(pii_text("SELECT recipient_id,body FROM notifications WHERE kind='needs_info'", reads=('notifications.body',))).all()
         assert alert.recipient_id == seed.TEACHER and "행사" in alert.body and "확인" in alert.body
         assert str(doc["id"]) in alert.body and "아직" not in alert.body
 
@@ -115,7 +117,7 @@ def test_measured_sections_and_undated_section(seeded_db):
     assert all(r.classroom_id == seed.CLASS_SUN for r in items)
     assert len([r for r in items if r.code == "H3"]) == 2
     with seeded_db.connect() as conn:
-        alert, = conn.execute(text("SELECT body FROM notifications WHERE kind='needs_info'")).scalars().all()
+        alert, = conn.execute(pii_text("SELECT body FROM notifications WHERE kind='needs_info'", reads=('notifications.body',))).scalars().all()
         assert str(doc["id"]) in alert
 
 

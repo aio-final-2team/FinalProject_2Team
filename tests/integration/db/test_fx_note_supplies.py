@@ -14,7 +14,7 @@ from sqlalchemy import text
 from app.api.schemas import actions
 from app.api.schemas.actions import NoteDraftIn
 from app.core import config, schedule, users
-from app.core.pii_fields import write_row
+from app.core.pii_fields import pii_text, write_row
 from app.mock import seed
 from app.modules.daily_notes import notes, review, runner, stub_writer
 from app.modules.documents.parsing import parse_document
@@ -28,16 +28,16 @@ def upload(conn, body, room=seed.CLASS_STAR, **fields):
     key = uuid4()
     values = dict(id=key, org=seed.ORG, title="[TEST] 확정 안내", effective=date(2026, 12, 1),
                   until=None, visibility="parents", status="active", ingest="succeeded") | fields
-    conn.execute(text("""
+    conn.execute(pii_text("""
         INSERT INTO documents(id,org_id,title,doc_type,source,visibility,status,ingest_status,
                               effective_from,effective_to,content_sha256)
         VALUES (:id,:org,:title,'notice','virtual',:visibility,:status,:ingest,:effective,:until,:sha)
-    """), dict(values, sha=str(key)))
+    """, writes={'title': 'documents.title'}), dict(values, sha=str(key)))
     for index, section in enumerate(body.split("\n\n")):
-        conn.execute(text("""
+        conn.execute(pii_text("""
             INSERT INTO document_chunks(document_id,org_id,chunk_index,location,content)
             VALUES (:id,:org,:index,:location,:body)
-        """), dict(id=key, org=seed.ORG, index=index, location=f"[TEST] {index}", body=section))
+        """, writes={'location': 'document_chunks.location'}), dict(id=key, org=seed.ORG, index=index, location=f"[TEST] {index}", body=section))
     if room:
         conn.execute(text("INSERT INTO document_classrooms(document_id,org_id,classroom_id) VALUES (:id,:org,:room)"),
                      dict(id=key, org=seed.ORG, room=room))

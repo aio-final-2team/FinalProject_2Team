@@ -6,6 +6,8 @@ from uuid import uuid4
 import pytest
 from sqlalchemy import text
 
+from app.core.pii_fields import pii_text
+
 from app.core import users
 from app.mock import seed
 from app.modules.documents import answer, reply_service as reply
@@ -73,6 +75,5 @@ def test_inquiry_names_are_local_through_search_write_check_and_rewrite(seeded_d
     assert result.cards[0].payload["check_result"]["passed"]
     assert "⟪" not in str(result.cards[0].payload) and "○○" not in str(result.cards[0].payload)
     with seeded_db.connect() as conn:
-        original = conn.execute(text("SELECT r.body,m.body FROM requests r JOIN request_messages m "
-                                     "ON m.request_id=r.id WHERE r.id=:id"), {"id": rid}).one()
+        original = conn.execute(pii_text('SELECT r.body AS request_body,m.body AS message_body FROM requests r JOIN request_messages m ON m.request_id=r.id WHERE r.id=:id', reads=('request_body=requests.body', 'message_body=request_messages.body')), {"id": rid}).one()
     assert tuple(original) == (body, body)

@@ -7,6 +7,8 @@ from uuid import uuid4
 import pytest
 from sqlalchemy import text
 
+from app.core.pii_fields import pii_text
+
 from app.core import config
 from app.mock import seed
 
@@ -23,8 +25,8 @@ def recorded_rows_never_contain_body(seeded_db):
 
 def saved_reply(conn, *, run=True, org=seed.ORG, output=PRIVATE):
     args = dict(org=org, parent=seed.PARENT, room=seed.CLASS_STAR, child=seed.CHILD, key=str(uuid4()))
-    rid = conn.scalar(text("""INSERT INTO requests(org_id,classroom_id,child_id,requester_id,client_request_id,type,body)
-        VALUES (:org,:room,:child,:parent,:key,'inquiry','[TEST] 문의 010-1234-5678') RETURNING id"""), args)
+    rid = conn.scalar(pii_text("""INSERT INTO requests(org_id,classroom_id,child_id,requester_id,client_request_id,type,body)
+        VALUES (:org,:room,:child,:parent,:key,'inquiry',:pii_body) RETURNING id""", writes={'pii_body': 'requests.body'}, defaults={'pii_body': '[TEST] 문의 010-1234-5678'}), args)
     cid = conn.scalar(text("""INSERT INTO cards(org_id,request_id,kind,draft)
         VALUES (:org,:rid,'reply_draft',CAST(:draft AS jsonb)) RETURNING id"""),
         dict(args, rid=rid, draft=json.dumps(dict(text=output))))
@@ -115,14 +117,14 @@ def test_daily_and_consultation_originals_and_cross_org(seeded_db, monkeypatch):
     args = dict(org=seed.ORG, child=seed.CHILD, room=seed.CLASS_STAR, teacher=seed.TEACHER,
                 original=json.dumps(dict(text=PRIVATE)))
     with seeded_db.begin() as c:
-        batch = c.scalar(text("""INSERT INTO daily_note_inputs(org_id,classroom_id,note_date,author_id,activities)
-            VALUES (:org,:room,current_date,:teacher,'[TEST] 블록 놀이') RETURNING id"""), args)
+        batch = c.scalar(pii_text("""INSERT INTO daily_note_inputs(org_id,classroom_id,note_date,author_id,activities)
+            VALUES (:org,:room,current_date,:teacher,:pii_activities) RETURNING id""", writes={'pii_activities': 'daily_note_inputs.activities'}, defaults={'pii_activities': '[TEST] 블록 놀이'}), args)
         note = c.scalar(text("""INSERT INTO daily_notes(org_id,input_id,child_id,note_date,ai_original,content)
             VALUES (:org,:batch,:child,current_date,CAST(:original AS jsonb),'{"text":"[TEST] edited"}') RETURNING id"""), dict(args,batch=batch))
         c.execute(text("""INSERT INTO ai_runs(org_id,child_id,feature,role,model,outcome,target_type,target_id)
             VALUES (:org,:child,'daily_note','writer','test','ok','daily_note_input',:target)"""), dict(args,target=str(batch)))
-        request = c.scalar(text("""INSERT INTO requests(org_id,classroom_id,child_id,requester_id,client_request_id,type,body)
-            VALUES (:org,:room,:child,:parent,:key,'consultation','[TEST] 상담') RETURNING id"""),
+        request = c.scalar(pii_text("""INSERT INTO requests(org_id,classroom_id,child_id,requester_id,client_request_id,type,body)
+            VALUES (:org,:room,:child,:parent,:key,'consultation',:pii_body) RETURNING id""", writes={'pii_body': 'requests.body'}, defaults={'pii_body': '[TEST] 상담'}),
             dict(args,parent=seed.PARENT,key=str(uuid4())))
         booking = c.scalar(text("""INSERT INTO consultation_bookings(org_id,request_id,teacher_id,room_id,period,confirmed_by)
             SELECT :org,:request,:teacher,id,tstzrange(now()+interval '2 days',now()+interval '2 days 30 minutes'),:teacher

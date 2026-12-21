@@ -5,6 +5,8 @@ from uuid import uuid4
 
 from sqlalchemy import text
 
+from app.core.pii_fields import pii_text
+
 from app.core import config, users
 from app.mock import seed
 from app.modules.requests import commands, requests
@@ -15,10 +17,10 @@ def test_first_reply_after_legacy_notice_survives_switch(seeded_db, monkeypatch)
     with seeded_db.begin() as conn:
         req, _ = commands.intake(conn, parent, design="legacy", type="inquiry", child_id=seed.CHILD,
                                  body="[TEST] 문의", client_request_id=str(uuid4()), trace_id="[TEST]")
-        conn.execute(text("""
+        conn.execute(pii_text("""
             INSERT INTO request_messages(org_id,request_id,sender_type,body)
-            VALUES (:org_id,:id,'agent','[TEST] 안내')
-        """), req)
+            VALUES (:org_id,:id,'agent',:pii_value)
+        """, writes={'pii_value': 'request_messages.body'}, defaults={'pii_value': '[TEST] 안내'}), req)
         conn.execute(text("UPDATE requests SET status='sent_or_booked' WHERE id=:id"), req)
 
     monkeypatch.setattr(config, "settings", replace(config.settings, agent_design="a"))

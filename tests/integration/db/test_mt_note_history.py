@@ -7,6 +7,8 @@ from threading import Barrier
 import pytest
 from sqlalchemy import text
 
+from app.core.pii_fields import pii_text
+
 from app.core import config
 from app.core.log_policy import edit_metrics, fingerprint
 from app.maintenance import purge_withdrawn
@@ -65,7 +67,7 @@ def test_edit_and_each_resolution(db_client, teacher, seeded_db, note):
 
 def test_regeneration_hashes_only_replaced_children(db_client, teacher, seeded_db, note):
     with seeded_db.begin() as conn:
-        conn.execute(text("UPDATE daily_note_inputs SET activities=:body WHERE id=:key"),
+        conn.execute(pii_text("UPDATE daily_note_inputs SET activities=:body WHERE id=:key", writes={'body': 'daily_note_inputs.activities'}),
                      dict(body=PRIVATE + " 새 판", key=note.input_id))
     other = next(n for n in notes(db_client, teacher) if n["id"] != str(note.id))
     assert db_client.patch(f"{BASE}/daily-notes/{other['id']}", headers=teacher, json={"content": {"items": [
@@ -156,8 +158,8 @@ def test_care_at_completion_and_send(db_client, teacher, seeded_db):
 
 def test_wrong_class_document_denial_survives_rollback(db_client, teacher, seeded_db, note):
     with seeded_db.begin() as conn:
-        doc = conn.scalar(text("""INSERT INTO documents(org_id,title,doc_type,source,visibility,ingest_status,content_sha256)
-            VALUES (:org,:title,'notice','virtual','parents','succeeded','test-denial') RETURNING id"""),
+        doc = conn.scalar(pii_text("""INSERT INTO documents(org_id,title,doc_type,source,visibility,ingest_status,content_sha256)
+            VALUES (:org,:title,'notice','virtual','parents','succeeded','test-denial') RETURNING id""", writes={'title': 'documents.title'}),
                           dict(org=seed.ORG, title=PRIVATE))
         conn.execute(text("INSERT INTO document_classrooms(org_id,document_id,classroom_id) VALUES (:org,:doc,:room)"),
                      dict(org=seed.ORG, doc=doc, room=seed.CLASS_SUN))

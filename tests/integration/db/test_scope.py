@@ -314,19 +314,19 @@ def boundary_records(seeded_db, records):
     ("INSERT INTO events (org_id,request_id,actor_type,action) VALUES (:local_org,:ref,'system','created')",
      "request", "local_request", "events_request_id_org_id_fkey"),
     ("INSERT INTO notifications (org_id,recipient_id,kind,title,dedupe_key) "
-     "VALUES (:local_org,:ref,'new_card','[TEST] 알림','[TEST] boundary')",
+     "VALUES (:local_org,:ref,'new_card',:boundary_title,'[TEST] boundary')",
      "parent", "local_parent", "notifications_recipient_id_org_id_fkey"),
     ("INSERT INTO notifications (org_id,recipient_id,card_id,kind,title,dedupe_key) "
-     "VALUES (:local_org,:local_parent,:ref,'new_card','[TEST] 알림','[TEST] boundary')",
+     "VALUES (:local_org,:local_parent,:ref,'new_card',:boundary_title,'[TEST] boundary')",
      "card", "local_card", "notifications_card_id_org_id_fkey"),
     ("INSERT INTO request_messages (org_id,request_id,sender_type,sender_id,body) "
-     "VALUES (:local_org,:local_request,'user',:ref,'[TEST] 대화')",
+     "VALUES (:local_org,:local_request,'user',:ref,:boundary_message)",
      "teacher", "local_teacher", "request_messages_sender_id_org_id_fkey"),
     ("INSERT INTO documents (org_id,title,doc_type,source,uploaded_by,content_sha256) "
-     "VALUES (:local_org,'[TEST] 자료','notice','uploaded',:ref,'[TEST] upload')",
+     "VALUES (:local_org,:boundary_document,'notice','uploaded',:ref,'[TEST] upload')",
      "teacher", "local_teacher", "documents_uploaded_by_org_id_fkey"),
     ("INSERT INTO memories (org_id,owner_id,kind,content,source_card_id) "
-     "VALUES (:local_org,:local_teacher,'tone','[TEST] 기억',:ref)",
+     "VALUES (:local_org,:local_teacher,'tone',:boundary_memory,:ref)",
      "card", "local_card", "memories_source_card_id_org_id_fkey"),
     ("INSERT INTO consultation_bookings (org_id,request_id,teacher_id,room_id,period,confirmed_by) "
      "VALUES (:local_org,:local_request,:local_teacher,:local_room,:period,:ref)",
@@ -343,7 +343,11 @@ def test_database_boundary_rejects_only_foreign_reference(seeded_db, boundary_re
                                                           statement, foreign, local, constraint):
     with seeded_db.connect() as connection:
         today = connection.scalar(text("SELECT CURRENT_DATE"))
-        values = {**boundary_records, **write_row(dict(display_name="[TEST] 아이"), "children"),
+        values = {"boundary_title": encrypt("[TEST] 알림", field="notifications.title"),
+                  "boundary_message": encrypt("[TEST] 대화", field="request_messages.body"),
+                  "boundary_document": encrypt("[TEST] 자료", field="documents.title"),
+                  "boundary_memory": encrypt("[TEST] 기억", field="memories.content"),
+                  **boundary_records, **write_row(dict(display_name="[TEST] 아이"), "children"),
                   "child": seed.demo_id("5401"), "date": today,
                   "wrong_date": today + timedelta(days=1),
                   "period": "[2026-11-20 10:00+09,2026-11-20 10:30+09)"}

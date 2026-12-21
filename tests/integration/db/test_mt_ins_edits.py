@@ -8,6 +8,8 @@ from uuid import uuid4
 import pytest
 from sqlalchemy import text
 
+from app.core.pii_fields import pii_text
+
 from app.core import config
 from app.core.log_policy import edit_metrics
 from app.core.schedule import KST
@@ -21,8 +23,8 @@ HEADER = {"since": "2026-12-07"}
 
 
 def create_request(c):
-    return c.scalar(text("""INSERT INTO requests(org_id,classroom_id,requester_id,client_request_id,type,body,status)
-        VALUES (:org,:room,:user,:key,'inquiry','[TEST]','completed') RETURNING id"""),
+    return c.scalar(pii_text("""INSERT INTO requests(org_id,classroom_id,requester_id,client_request_id,type,body,status)
+        VALUES (:org,:room,:user,:key,'inquiry',:pii_body,'completed') RETURNING id""", writes={'pii_body': 'requests.body'}, defaults={'pii_body': '[TEST]'}),
         dict(org=seed.ORG, room=seed.CLASS_STAR, user=seed.PARENT, key=str(uuid4())))
 
 

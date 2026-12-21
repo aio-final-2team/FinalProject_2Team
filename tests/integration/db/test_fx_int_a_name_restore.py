@@ -8,7 +8,7 @@ from sqlalchemy import text
 
 from agents.graphs import answer as writing
 from app.core import users
-from app.core.pii_fields import write_row
+from app.core.pii_fields import pii_text, write_row
 from app.mock import seed
 from app.modules.documents import answer, reply_service as reply
 from app.modules.orchestration.interfaces import Incident, WorkItem
@@ -94,7 +94,7 @@ def test_reply_restores_before_validation_and_approval_or_holds(db_client, seede
     else:
         assert card["draft"]["text"] == content
         with seeded_db.connect() as conn:
-            assert conn.scalar(text("SELECT quote FROM card_evidence WHERE card_id=:id"), dict(id=card["id"])) == content
+            assert conn.scalar(pii_text("SELECT quote FROM card_evidence WHERE card_id=:id", reads=('card_evidence.quote',)), dict(id=card["id"])) == content
         approved = db_client.post(f"{BASE}/cards/{card['id']}/decisions", headers=auth(seed.TEACHER),
                                  json=dict(version=card["version"], decision="approve"))
         assert approved.status_code == 200, approved.text

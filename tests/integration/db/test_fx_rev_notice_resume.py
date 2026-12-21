@@ -8,6 +8,8 @@ import anyio
 import pytest
 from sqlalchemy import text
 
+from app.core.pii_fields import pii_text
+
 from agents.graphs.role_tools import Toolbox
 from app.core import config
 from app.core.constants import OUT_OF_SCOPE_MESSAGES
@@ -105,7 +107,7 @@ def test_recheck_h3_after_notice_and_new_evidence(db_client, seeded_db, monkeypa
     assert saved["id"] == draft["id"] and saved["version"] == 2
     assert saved["draft"]["text"] == "물통을 준비해 주세요." and saved["check_result"]["passed"]
     with seeded_db.connect() as conn:
-        assert conn.scalar(text("SELECT quote FROM card_evidence WHERE card_id=:id"), dict(id=saved["id"])) == QUOTE
+        assert conn.scalar(pii_text("SELECT quote FROM card_evidence WHERE card_id=:id", reads=('card_evidence.quote',)), dict(id=saved["id"])) == QUOTE
         assert conn.scalar(text("SELECT released_by FROM agent_holds WHERE dispatch_id=:id AND code='H3'"),
                            dict(id=normal["id"])) == seed.TEACHER
         assert conn.scalar(text("SELECT count(*) FROM agent_holds h JOIN agent_dispatch d ON d.id=h.dispatch_id "

@@ -9,6 +9,8 @@ import anyio
 import pytest
 from sqlalchemy import text
 
+from app.core.pii_fields import pii_text
+
 from app.core import config, jobs
 from app.core.schedule import KST
 from app.mock import seed
@@ -82,7 +84,7 @@ def test_timeout_fills_same_card_without_sending(db_client, seeded_db, delayed, 
     assert (after["id"], after["status"], after["version"]) == (before["id"], "pending", 2)
     assert after["check_result"]["passed"]
     with seeded_db.connect() as conn:
-        assert conn.scalar(text("SELECT quote FROM card_evidence WHERE card_id=:id"), dict(id=after["id"])) == QUOTE
+        assert conn.scalar(pii_text("SELECT quote FROM card_evidence WHERE card_id=:id", reads=('card_evidence.quote',)), dict(id=after["id"])) == QUOTE
         assert conn.scalar(text("SELECT status FROM requests WHERE id=:id"), dict(id=rid)) == "awaiting_review"
         assert conn.scalar(text("SELECT count(*) FROM request_messages WHERE request_id=:id"), dict(id=rid)) == 1
         assert conn.scalars(text("SELECT status FROM agent_dispatch WHERE incident_id=:id AND seq IS NOT NULL"),

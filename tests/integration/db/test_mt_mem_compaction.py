@@ -6,6 +6,8 @@ from dataclasses import replace
 
 from sqlalchemy import text
 
+from app.core.pii_fields import pii_text
+
 from app.mock import seed
 from app.modules.documents import reply_service as reply
 from app.modules.memories import memories
@@ -22,8 +24,8 @@ def test_old_tones_compact_only_in_a(seeded_db, caplog):
         bounded = memories.load_tones(c, seed.ORG, seed.TEACHER, prompt_limits=True)
         assert len(bounded) == 2 and len(legacy) == 8
         assert bounded[0]['content'] == PRIVATE and bounded[1]['content'].startswith('[이전 일반 대화 요약]')
-        assert c.scalar(text('SELECT count(*) FROM memories WHERE id=ANY(:ids) AND content=:body'),
-                        dict(ids=ids, body=PRIVATE)) == 8
+        assert sum(content == PRIVATE for content in c.scalars(
+            pii_text('SELECT content FROM memories WHERE id=ANY(:ids)', reads=('memories.content',)), dict(ids=ids))) == 8
     assert PRIVATE not in caplog.text
 
 
@@ -60,7 +62,7 @@ def test_old_dialogue_compacts_at_writer_without_moving_evidence_offsets(seeded_
         assert len(commands.messages(c, ORG, rid)) == 9
         care = memory(c)
         assert memories.load_child_notes(c, ORG, seed.CHILD, seed.PARENT, prompt_limits=True) == [dict(kind='care_note',content=PRIVATE)]
-        assert c.scalar(text('SELECT content FROM memories WHERE id=:id'), dict(id=care)) == PRIVATE
+        assert c.scalar(pii_text('SELECT content FROM memories WHERE id=:id', reads=('memories.content',)), dict(id=care)) == PRIVATE
 
     assert PRIVATE not in caplog.text
     if destination := os.getenv('MT_MEM_COMPACT_OUTPUT'):

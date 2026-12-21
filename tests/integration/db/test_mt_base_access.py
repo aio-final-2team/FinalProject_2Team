@@ -7,7 +7,7 @@ from uuid import uuid4
 
 import pytest
 from sqlalchemy import text
-from app.core.pii_fields import index_value
+from app.core.pii_fields import pii_text, index_value
 
 from app.core import access_log, config, log_policy, users
 from app.mock import seed
@@ -76,15 +76,15 @@ def test_view_and_reactions(db_client, seeded_db, monkeypatch, design):
             (org_id,input_id,child_id,note_date,content,status,confirmed_by,confirmed_at,sent_at)
             VALUES (:org,:input,:child,current_date,CAST(:content AS jsonb),'sent',:teacher,now(),now())
             RETURNING id,note_date"""), key).one()
-        key["req"] = c.scalar(text("""INSERT INTO requests
+        key["req"] = c.scalar(pii_text("""INSERT INTO requests
             (org_id,classroom_id,child_id,requester_id,client_request_id,type,body,source_note_id)
-            VALUES (:org,:room,:child,:parent,'note','inquiry',:body,:note) RETURNING id"""), key)
-        c.execute(text("""INSERT INTO request_messages(org_id,request_id,sender_type,sender_id,body)
+            VALUES (:org,:room,:child,:parent,'note','inquiry',:body,:note) RETURNING id""", writes={'body': 'requests.body'}), key)
+        c.execute(pii_text("""INSERT INTO request_messages(org_id,request_id,sender_type,sender_id,body)
             VALUES (:org,:req,'user',:parent,:body),(:org,:req,'user',:teacher,:body),
-                   (:org,:req,'user',:parent,:body)"""), key)
-        c.execute(text("""INSERT INTO requests
+                   (:org,:req,'user',:parent,:body)""", writes={'body': 'request_messages.body'}), key)
+        c.execute(pii_text("""INSERT INTO requests
             (org_id,classroom_id,child_id,requester_id,client_request_id,type,body,previous_request_id)
-            VALUES (:org,:room,:child,:parent,'again','inquiry',:body,:req)"""), key)
+            VALUES (:org,:room,:child,:parent,'again','inquiry',:body,:req)""", writes={'body': 'requests.body'}), key)
     parent, teacher = auth(seed.PARENT), auth(seed.TEACHER)
     url = f"{BASE}/daily-notes?date={day}"
     assert SECRET in db_client.get(url, headers=parent).text
@@ -136,8 +136,8 @@ def test_teacher_memo_records_and_review(db_client, seeded_db, booked, caplog):
     caplog.set_level(logging.INFO)
     bid, teacher = booked
     with seeded_db.begin() as c:
-        record, day = c.execute(text("""INSERT INTO daily_records(org_id,classroom_id,child_id,note_date,body,author_id)
-            VALUES (:org,:room,:child,current_date,:body,:author) RETURNING id,note_date"""),
+        record, day = c.execute(pii_text("""INSERT INTO daily_records(org_id,classroom_id,child_id,note_date,body,author_id)
+            VALUES (:org,:room,:child,current_date,:body,:author) RETURNING id,note_date""", writes={'body': 'daily_records.body'}),
             dict(org=seed.ORG, room=seed.CLASS_STAR, child=seed.CHILD, body=SECRET, author=teacher.id)).one()
         c.execute(text("""INSERT INTO consultation_notes(org_id,booking_id,created_by,audio_path)
             VALUES (:org,:bid,:author,:body)"""), dict(org=seed.ORG, bid=bid, author=teacher.id, body=SECRET))

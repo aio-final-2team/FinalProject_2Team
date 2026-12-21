@@ -7,6 +7,8 @@ from uuid import uuid4
 import pytest
 from sqlalchemy import text
 
+from app.core.pii_fields import pii_text
+
 from app.core import config
 from app.core.schedule import KST
 from app.mock import seed
@@ -27,10 +29,10 @@ def prep(db_client, monkeypatch):
 def test_no_booking_preparation(prep, db_client, seeded_db):
     teacher = auth(seed.TEACHER)
     with seeded_db.begin() as conn:
-        conn.execute(text("""
+        conn.execute(pii_text("""
             INSERT INTO daily_records(org_id,classroom_id,child_id,note_date,body,author_id)
-            VALUES (:org,:room,:child,:day,'[TEST] 색종이로 배를 접었어요',:author)
-        """), dict(org=seed.ORG, room=seed.CLASS_STAR, child=seed.CHILD, day=datetime.now(KST).date(),
+            VALUES (:org,:room,:child,:day,:pii_value,:author)
+        """, writes={'pii_value': 'daily_records.body'}, defaults={'pii_value': '[TEST] 색종이로 배를 접었어요'}), dict(org=seed.ORG, room=seed.CLASS_STAR, child=seed.CHILD, day=datetime.now(KST).date(),
                    author=seed.TEACHER))
     response = db_client.post(URL, headers=teacher, json=prep)
     assert response.status_code == 200, response.text
@@ -86,10 +88,10 @@ def test_different_visits_and_deleted_observations(prep, db_client, seeded_db):
     assert first != second
     path = f"{URL}/{first}/preparation"
     with seeded_db.begin() as conn:
-        conn.execute(text("""
+        conn.execute(pii_text("""
             INSERT INTO daily_records(org_id,classroom_id,child_id,note_date,body,author_id)
-            VALUES (:org,:room,:child,:day,'[TEST] 방금 쓴 관찰',:author)
-        """), dict(org=seed.ORG, room=seed.CLASS_STAR, child=seed.CHILD, day=datetime.now(KST).date(),
+            VALUES (:org,:room,:child,:day,:pii_value,:author)
+        """, writes={'pii_value': 'daily_records.body'}, defaults={'pii_value': '[TEST] 방금 쓴 관찰'}), dict(org=seed.ORG, room=seed.CLASS_STAR, child=seed.CHILD, day=datetime.now(KST).date(),
                    author=seed.TEACHER))
     assert db_client.get(path, headers=teacher).json()["observations"] == ["[TEST] 방금 쓴 관찰"]
     with seeded_db.begin() as conn:
