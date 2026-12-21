@@ -3,7 +3,7 @@
 import json
 from uuid import UUID
 
-from app.core.pii_fields import pii_json, pii_text
+from app.core.pii_fields import patch_json, pii_json, pii_text
 from sqlalchemy import text
 from sqlalchemy.engine import Connection
 
@@ -52,22 +52,23 @@ def _reuse_confirmation(conn, org_id, item, req, row, draft):
     kind = public_kind(item, draft.kind)
     if req and kind == "consult_slots":
         # 새 보호자 글로 닫힌 H7 담임 확인 창구만 같은 카드로 이어 준다.
-        confirmation = conn.execute(text("""
+        candidates = conn.execute(pii_json("""
             SELECT c.* FROM cards c JOIN agent_reviews r ON (r.card_id,r.org_id)=(c.id,c.org_id)
             WHERE c.org_id=:org AND c.request_id=:rid AND c.kind='consult_slots' AND c.status='rejected'
-              AND c.draft='{}'::jsonb AND r.kind='consult_slots' AND r.purpose='manual'
+              AND r.kind='consult_slots' AND r.purpose='manual'
               AND r.status='rejected' AND r.input_version<:input
-            ORDER BY c.created_at DESC,c.id LIMIT 1 FOR NO KEY UPDATE OF c
-        """), dict(org=org_id, rid=req["id"], input=item["input_version"])).mappings().one_or_none()
+            ORDER BY c.created_at DESC,c.id FOR NO KEY UPDATE OF c
+        """, reads=("cards.draft", "cards.check_result")), dict(org=org_id, rid=req["id"], input=item["input_version"])).mappings()
+        confirmation = next((card for card in candidates if card['draft'] == {}), None)
         if confirmation:
             conn.execute(text("""
                 UPDATE agent_reviews SET card_id=NULL WHERE org_id=:org AND card_id=:card AND status='rejected'
             """), dict(org=org_id, card=confirmation["id"]))
-            return conn.execute(text("""
+            return conn.execute(pii_json("""
                 UPDATE cards SET assignee_id=:owner,status=:status,closed_at=NULL,
                     version=version+1,updated_at=clock_timestamp()
                 WHERE org_id=:org AND id=:card RETURNING *
-            """), dict(org=org_id, card=confirmation["id"], owner=row["assignee_id"],
+            """, reads=("cards.draft", "cards.check_result")), dict(org=org_id, card=confirmation["id"], owner=row["assignee_id"],
                        status=row["status"])).mappings().one()
 
 
@@ -221,11 +222,11 @@ def _replace(conn, org_id, card_id, expected, changes, *, scope=None):
 
 def resume_expired_hold(conn, card):
     """접수와 카드를 잠근 뒤 기한이 지난 보류만 한 번 해제한다."""
-    row = conn.execute(text("""
+    row = conn.execute(pii_json("""
         UPDATE cards SET status='pending',hold_until=NULL,version=version+1,updated_at=clock_timestamp()
         WHERE org_id=:org_id AND id=:id AND status='on_hold' AND hold_until<=CURRENT_DATE
         RETURNING *
-    """), card).mappings().one_or_none()
+    """, reads=("cards.draft", "cards.check_result")), card).mappings().one_or_none()
     return dict(row) if row else None
 
 
@@ -241,10 +242,7 @@ def append_legacy_law(conn, card, evidence):
 
 
 def mark_legacy_law_unchecked(conn, card):
-    conn.execute(text("""
-        UPDATE cards SET draft = draft || '{"law_unchecked": true}'::jsonb
-        WHERE org_id=:org_id AND id=:id
-    """), card)
+    patch_json(conn, 'cards.draft', 'org_id=:org_id AND id=:id', card, {'law_unchecked': True})
 
 
 def link_legacy_thread(conn, request_id, route, thread):
@@ -283,20 +281,20 @@ def recover_legacy_reply_thread(conn, rejected_id, request_id, thread):
 
 def reopen_legacy_reply(conn, org_id, request_id):
     """가장 최근 회신을 다시 연다. 연달아 글이 오면 마지막으로 쓴 문안을 보존한다."""
-    card = conn.execute(text("""
+    card = conn.execute(pii_json("""
         SELECT id,draft FROM cards WHERE org_id=:org AND request_id=:request AND kind='reply_draft'
         ORDER BY created_at DESC,id DESC LIMIT 1 FOR UPDATE
-    """), dict(org=org_id, request=request_id)).mappings().one_or_none()
+    """, reads=("cards.draft",)), dict(org=org_id, request=request_id)).mappings().one_or_none()
     if card is None:
         return None
     draft = card["draft"]
     previous = draft.get("text") or draft.get("previous_text", "")
     reopened = dict(draft, previous_text=previous, text="")
-    return dict(conn.execute(text("""
+    return dict(conn.execute(pii_json("""
         UPDATE cards SET status=CASE WHEN assignee_id IS NULL THEN 'unassigned' ELSE 'pending' END,
             closed_at=NULL,hold_until=NULL,version=version+1,updated_at=clock_timestamp(),
             draft=CAST(:draft AS jsonb),check_result=NULL WHERE org_id=:org AND id=:id RETURNING *
-    """), dict(org=org_id, id=card["id"], draft=json.dumps(reopened))).mappings().one())
+    """, reads=("cards.draft", "cards.check_result"), writes={"draft": "cards.draft"}), dict(org=org_id, id=card["id"], draft=json.dumps(reopened))).mappings().one())
 
 
 def save_legacy_redraft(conn, req, card, result):
@@ -332,36 +330,32 @@ def save_approval(conn: Connection, org_id: UUID, card_id: UUID, version: int, a
 
 def create_legacy_note_batch(conn: Connection, org_id: UUID, input_id: UUID, author_id: UUID, due) -> None:
     """기존 반 카드를 만들되 배정·검토·추가 이력을 만들지 않는다."""
-    conn.execute(text("""
+    conn.execute(pii_json("""
         INSERT INTO cards (org_id, subject_type, subject_id, kind, status, assignee_id, draft, due_at)
-        VALUES (:org, 'daily_note_batch', :input, 'daily_note', 'pending', :author,
-                '{"summary": "반 알림장 확인"}', :due)
-    """), dict(org=org_id, input=input_id, author=author_id, due=due))
+        VALUES (:org, 'daily_note_batch', :input, 'daily_note', 'pending', :author, CAST(:draft AS jsonb), :due)
+    """, writes={'draft': 'cards.draft'}),
+        dict(org=org_id, input=input_id, author=author_id, due=due, draft=json.dumps({'summary': '반 알림장 확인'})))
 
 
 def requeue_legacy_note_batch(conn: Connection, input_id: UUID, trigger: str) -> None:
     """재전달 시각은 기존처럼 DB 시계로 기록한다. 이력·커밋은 호출자가 맡는다."""
-    conn.execute(text("""
-        UPDATE cards SET draft=draft || jsonb_build_object('draft_trigger',CAST(:trigger AS text),'draft_queued_at',clock_timestamp())
-        WHERE subject_type='daily_note_batch' AND subject_id=:id
-    """), dict(id=input_id, trigger=trigger))
+    fields = conn.scalar(text("SELECT jsonb_build_object('draft_trigger',CAST(:trigger AS text),'draft_queued_at',clock_timestamp())"),
+                         dict(trigger=trigger))
+    merge_legacy_note_batch(conn, input_id, fields)
 
 
 def start_legacy_note_batch(conn: Connection, org_id: UUID, input_id: UUID, queued_at) -> dict:
     """DB 시계로 시작 시각과 음수가 아닌 큐 대기시간을 합치고 실행 metadata를 반환한다."""
-    return conn.execute(text("""
-        UPDATE cards SET draft=draft || jsonb_build_object(
-            'queue_wait_ms', greatest(0,round(extract(epoch FROM clock_timestamp()-
-                coalesce((draft->>'draft_queued_at')::timestamptz,:queued_at))*1000)),
-            'draft_started_at', clock_timestamp())
-        WHERE subject_type='daily_note_batch' AND subject_id=:id AND org_id=:org RETURNING draft
-    """), dict(id=input_id, org=org_id, queued_at=queued_at)).scalar_one()
+    metadata, = patch_json(conn, 'cards.draft',
+        "subject_type='daily_note_batch' AND subject_id=:id AND org_id=:org", dict(id=input_id, org=org_id),
+        lambda draft: conn.scalar(text("""SELECT jsonb_build_object(
+            'queue_wait_ms', greatest(0,round(extract(epoch FROM clock_timestamp()-CAST(:queued AS timestamptz))*1000)),
+            'draft_started_at',clock_timestamp())"""), {'queued': draft.get('draft_queued_at') or queued_at}))
+    return metadata
 
 
 def merge_legacy_note_batch(conn: Connection, input_id: UUID, fields: dict, *, org_id: UUID | None = None) -> None:
     """기존 부가 정보만 합친다. 편집판·수정시각·상태와 호출처의 원 범위를 유지한다."""
     condition = " AND org_id=:org" if org_id is not None else ""
-    conn.execute(text("""
-        UPDATE cards SET draft=draft || CAST(:detail AS jsonb)
-        WHERE subject_type='daily_note_batch' AND subject_id=:id
-    """ + condition), dict(id=input_id, org=org_id, detail=json.dumps(fields)))
+    patch_json(conn, 'cards.draft', "subject_type='daily_note_batch' AND subject_id=:id" + condition,
+               dict(id=input_id, org=org_id), fields)

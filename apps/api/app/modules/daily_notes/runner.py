@@ -7,7 +7,7 @@ queued를 한 실행만 가져간다. writer는 트랜잭션 밖에서 호출하
 from app.modules.memories.records import draft_run, observed_model
 
 
-from app.core.pii_fields import event_query, event_write, patch_json, pii_json, pii_text, read_rows
+from app.core.pii_fields import event_query, event_write, pii_json, pii_text, read_rows
 import json
 import logging
 import re
@@ -22,7 +22,6 @@ from uuid import UUID, uuid4
 
 from sqlalchemy import text
 
-from app.core.pii_fields import patch_json, pii_json, pii_text, read_rows
 from app.api.schemas.actions import NoteContent
 from app.api.schemas.views import OpenCheck
 from app.core import scope

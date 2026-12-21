@@ -666,11 +666,11 @@ def _lock_attempt(conn, row):
 
 def _first_requeue_attempt(conn, row):
     # 번호 없는 큐 ID는 첫 재전달에만 쓴다. 순회 이력이 없는 직접 실행이면 None이다.
-    return conn.scalar(text("""
-        SELECT coalesce(detail->>'attempt','0')::integer FROM events
-        WHERE org_id=:org AND action='agent_requeued' AND detail->>'dispatch_id'=:key
-        ORDER BY id LIMIT 1
+    details = conn.scalars(event_query("""
+        SELECT jsonb_build_object('detail',detail,'secure_detail',secure_detail) AS detail FROM events
+        WHERE org_id=:org AND action='agent_requeued' AND detail->>'dispatch_id'=:key ORDER BY id LIMIT 1
     """), dict(org=row["org_id"], key=str(row["id"])))
+    return next((int(detail.get('attempt') or 0) for detail in details), None)
 
 
 def run_dispatch(dispatch_id, *, handoff=False, expected_attempt=None, inputs=None):
