@@ -97,6 +97,19 @@ def test_upgrade_downgrade_upgrade(db_engine, alembic_config):
     assert first_catalog == HEAD_CATALOG
     first_dump = schema_dump()
 
+    # 0047의 배정·검토·감사 스키마를 보존하며 얼굴 등록만 왕복해요.
+    command.downgrade(alembic_config, "0047")
+    with db_engine.connect() as connection:
+        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0047"
+        assert dict(catalog(connection)) == HEAD_CATALOG | {"triggers": 2}
+    prior_dump = schema_dump()
+    command.upgrade(alembic_config, "0049")
+    assert schema_dump() == first_dump
+    command.downgrade(alembic_config, "0047")
+    assert schema_dump() == prior_dump
+    command.upgrade(alembic_config, "0049")
+    assert schema_dump() == first_dump
+
     command.downgrade(alembic_config, "base")
     with db_engine.connect() as connection:
         assert dict(catalog(connection)) == dict.fromkeys(first_catalog, 0)
