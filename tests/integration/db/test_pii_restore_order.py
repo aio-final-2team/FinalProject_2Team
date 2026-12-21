@@ -14,6 +14,7 @@ import time
 from sqlalchemy import text
 from sqlalchemy.engine import make_url
 
+from app.core.pii_fields import pii_text
 from app.maintenance import after_restore
 from app.mock import seed
 from test_pii_backup import DOCKER, ROOT
@@ -62,15 +63,15 @@ def test_inflight_deletion_commits_before_export_and_only_recorded_services_rest
         assert result.returncode == 0, result.stdout + result.stderr
 
     with seeded_db.begin() as connection:
-        post = connection.scalar(text("""INSERT INTO feed_posts(org_id,lane,author_id,body,status)
-            VALUES (:org,'org',:author,'[TEST] pending deletion','published') RETURNING id"""),
+        post = connection.scalar(pii_text("""INSERT INTO feed_posts(org_id,lane,author_id,body,status)
+            VALUES (:org,'org',:author,:body,'published') RETURNING id""", writes={'body': 'feed_posts.body'}, defaults={'body': '[TEST] pending deletion'}),
             {"org": seed.ORG, "author": seed.PARENT})
     run("backup.sh", env_file)
     folder, = Path(environment["BACKUP_DIR"]).iterdir()
 
     def delete_inflight():
         with seeded_db.begin() as connection:
-            connection.execute(text("UPDATE feed_posts SET deleted_at=now(),body='(지운 글)' WHERE id=:id"), {"id": post})
+            connection.execute(pii_text("UPDATE feed_posts SET deleted_at=now(),body=:body WHERE id=:id", writes={"body": "feed_posts.body"}, defaults={"body": "(지운 글)"}), {"id": post})
             deadline = time.monotonic() + 60
             while not Path(environment["STOP_MARKER"]).exists():
                 assert time.monotonic() < deadline
@@ -83,7 +84,7 @@ def test_inflight_deletion_commits_before_export_and_only_recorded_services_rest
         pending.result(timeout=5)
     seeded_db.dispose()
     with seeded_db.connect() as connection:
-        row = connection.execute(text("SELECT body,deleted_at FROM feed_posts WHERE id=:id"), {"id": post}).one()
+        row = connection.execute(pii_text("SELECT body,deleted_at FROM feed_posts WHERE id=:id", reads=("feed_posts.body",)), {"id": post}).one()
         assert row.body == "(지운 글)" and row.deleted_at is not None
     calls = [json.loads(line) for line in Path(environment["CALL_LOG"]).read_text().splitlines()]
     stopped = next(i for i, args in enumerate(calls) if "stop" in args)
@@ -97,8 +98,8 @@ def test_inflight_deletion_commits_before_export_and_only_recorded_services_rest
 
 def test_export_cli_uses_one_read_snapshot_while_another_transaction_deletes(seeded_db, monkeypatch):
     with seeded_db.begin() as connection:
-        post = connection.scalar(text("""INSERT INTO feed_posts(org_id,lane,author_id,body,status)
-            VALUES (:org,'org',:author,'[TEST] snapshot','published') RETURNING id"""),
+        post = connection.scalar(pii_text("""INSERT INTO feed_posts(org_id,lane,author_id,body,status)
+            VALUES (:org,'org',:author,:body,'published') RETURNING id""", writes={'body': 'feed_posts.body'}, defaults={'body': '[TEST] snapshot'}),
             {"org": seed.ORG, "author": seed.PARENT})
 
     @contextmanager

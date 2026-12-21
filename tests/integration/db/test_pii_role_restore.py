@@ -6,13 +6,14 @@ import subprocess
 import sys
 from uuid import uuid4
 
+from alembic import command
 from sqlalchemy import create_engine, text
 from psycopg import sql
 
 from test_pii_backup import DOCKER, ROOT
 
 
-def test_skip_export_restores_dump_after_creating_missing_roles(seeded_db, tmp_path):
+def test_skip_export_restores_dump_after_creating_missing_roles(seeded_db, tmp_path, alembic_config):
     # 공용 클러스터의 yuchion_*는 다른 시험 DB도 사용한다. 이 시험의 덤프·역할 이름만 치환한다.
     prefix = 'restore_' + uuid4().hex[:10] + '_'
     docker = tmp_path / 'bin/docker'
@@ -74,6 +75,8 @@ sys.exit(subprocess.run(command, check=False).returncode)
         assert bootstrap < load
     finally:
         seeded_db.dispose()
+        # 덤프의 ACL 복원 메타데이터가 아직 참조하는 시험 역할을 지우기 전에 0060을 되돌린다.
+        command.downgrade(alembic_config, "0057")
         # 시험 전용 역할과 이 DB의 소유권만 정리한다. 공용 역할을 DROP하지 않는다.
         with seeded_db.begin() as c:
             for name in names:
@@ -83,3 +86,5 @@ sys.exit(subprocess.run(command, check=False).returncode)
                         if ' TO ' in statement:
                             identifiers.append(sql.Identifier(url.username))
                         c.exec_driver_sql(sql.SQL(statement).format(*identifiers).as_string())
+
+        command.upgrade(alembic_config, "head")

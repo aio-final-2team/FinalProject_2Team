@@ -188,7 +188,7 @@ def test_prepared_legacy_store_is_usable_without_runtime_ddl(roles, monkeypatch)
 def test_role_ownership_and_data_survive_upgrade_downgrade_upgrade(seeded_db, alembic_config):
     with seeded_db.connect() as c:
         count = c.scalar(text("SELECT count(*) FROM children"))
-    command.downgrade(alembic_config, "0037")
+    command.downgrade(alembic_config, "0057")
     with seeded_db.connect() as c:
         assert c.scalar(text("SELECT count(*) FROM children")) == count
         assert c.scalar(text("SELECT to_regnamespace('support')")) is None
@@ -201,7 +201,7 @@ def test_role_ownership_and_data_survive_upgrade_downgrade_upgrade(seeded_db, al
 
 
 def test_downgrade_restores_existing_public_acl(seeded_db, alembic_config):
-    command.downgrade(alembic_config, "0037")
+    command.downgrade(alembic_config, "0057")
     with seeded_db.begin() as c:
         c.execute(text("GRANT SELECT ON bus_positions TO PUBLIC"))
         c.execute(text("GRANT SELECT(latitude) ON bus_positions TO yuchion_app"))
@@ -222,7 +222,7 @@ def test_downgrade_restores_existing_public_acl(seeded_db, alembic_config):
         with pytest.raises(DBAPIError) as error:
             c.execute(text("CREATE TABLE public.pii_acl_probe(id int)"))
         assert error.value.orig.sqlstate == "42501"
-    command.downgrade(alembic_config, "0037")
+    command.downgrade(alembic_config, "0057")
     with seeded_db.begin() as c:
         assert c.scalar(text("SELECT EXISTS(SELECT 1 FROM pg_class t,aclexplode(t.relacl) a "
                              "WHERE t.oid='bus_positions'::regclass AND a.grantee=0 AND privilege_type='SELECT')"))
@@ -296,11 +296,11 @@ def test_scoped_location_delete_preserves_other_orgs_and_rolls_back(roles, monke
 
 
 def test_downgrade_restores_default_acl_and_removes_new_column_grants(seeded_db, alembic_config):
-    command.downgrade(alembic_config, "0037")
+    command.downgrade(alembic_config, "0057")
     with seeded_db.begin() as c:
         c.execute(text("ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT ON TABLES TO yuchion_app"))
     command.upgrade(alembic_config, "head")
-    command.downgrade(alembic_config, "0037")
+    command.downgrade(alembic_config, "0057")
     with seeded_db.begin() as c:
         assert c.scalar(text("SELECT count(*) FROM pg_default_acl d,aclexplode(d.defaclacl) a "
                              "WHERE d.defaclnamespace='public'::regnamespace AND d.defaclrole=current_user::regrole "
@@ -317,7 +317,7 @@ def test_downgrade_waits_for_analyze_before_changing_catalog(seeded_db, alembic_
     with ThreadPoolExecutor(max_workers=1) as pool:
         with seeded_db.begin() as analyzer:
             analyzer.execute(text("LOCK TABLE users IN SHARE UPDATE EXCLUSIVE MODE"))
-            future = pool.submit(command.downgrade, alembic_config, "0037")
+            future = pool.submit(command.downgrade, alembic_config, "0057")
             for _ in range(200):
                 with seeded_db.connect() as observer:
                     blocked = observer.scalar(text("SELECT EXISTS(SELECT 1 FROM pg_stat_activity "
@@ -338,7 +338,7 @@ def test_checkpoint_created_after_roles_returns_to_original_owner(seeded_db, ale
     try:
         with migration.begin() as c:
             c.execute(text('CREATE TABLE checkpoint_owner_probe(id serial PRIMARY KEY)'))
-        command.downgrade(alembic_config, '0037')
+        command.downgrade(alembic_config, '0057')
         with seeded_db.begin() as c:
             assert c.scalar(text("SELECT t.relowner=n.nspowner FROM pg_class t JOIN pg_namespace n ON n.oid=t.relnamespace WHERE t.oid='checkpoint_owner_probe'::regclass"))
             assert c.scalar(text("SELECT t.relowner=n.nspowner FROM pg_class t JOIN pg_namespace n ON n.oid=t.relnamespace WHERE t.oid='checkpoint_owner_probe_id_seq'::regclass"))

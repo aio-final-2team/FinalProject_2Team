@@ -9,7 +9,6 @@ import subprocess
 from dataclasses import replace
 from pathlib import Path
 
-import pytest
 from db.seeds.pii import seed_text
 from sqlalchemy import text
 from sqlalchemy.engine import make_url
@@ -55,12 +54,12 @@ def state(engine, post_id, memory_id, extra=None):
 
         more = {} if extra is None else {
             # 지운 글은 글 내용·사진 행·얼굴 행까지 없어져야 한다.
-            "post_body": one("SELECT body FROM feed_posts WHERE id=:id", id=post_id),
+            "post_body": read_value(one("SELECT body FROM feed_posts WHERE id=:id", id=post_id), "feed_posts.body"),
             "post_photos": one("SELECT count(*) FROM feed_photos WHERE post_id=:id", id=post_id),
-            "comment": one("SELECT body FROM feed_comments WHERE id=:id", id=extra["comment"]),
-            "record": one("SELECT body FROM daily_records WHERE id=:id", id=extra["record"]),
+            "comment": read_value(one("SELECT body FROM feed_comments WHERE id=:id", id=extra["comment"]), "feed_comments.body"),
+            "record": read_value(one("SELECT body FROM daily_records WHERE id=:id", id=extra["record"]), "daily_records.body"),
             "account_phone": read_value(one("SELECT phone FROM accounts WHERE id=:id", id=extra["account"]), "accounts.phone"),
-            "account_memory": one("SELECT content FROM memories WHERE id=:id", id=extra["account_memory"]),
+            "account_memory": read_value(one("SELECT content FROM memories WHERE id=:id", id=extra["account_memory"]), "memories.content"),
             "account_rules": one("SELECT count(*) FROM memory_rules WHERE owner_id=:id", id=seed.TEACHER_AIDE),
         }
         return more | {

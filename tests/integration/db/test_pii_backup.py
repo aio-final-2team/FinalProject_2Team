@@ -8,6 +8,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from app.core.pii_fields import pii_text, event_write
 from sqlalchemy import text
 from sqlalchemy.engine import make_url
 
@@ -81,8 +82,8 @@ def test_encrypted_scripts_restore_database_media_and_reapply_deletions(seeded_d
 
     with seeded_db.begin() as connection:
         connection.execute(text("UPDATE organizations SET name=:name WHERE id=:org"), {"name": marker, "org": seed.ORG})
-        post = connection.scalar(text("""INSERT INTO feed_posts(org_id,lane,author_id,body,status)
-            VALUES (:org,'org',:author,:body,'published') RETURNING id"""),
+        post = connection.scalar(pii_text("""INSERT INTO feed_posts(org_id,lane,author_id,body,status)
+            VALUES (:org,'org',:author,:body,'published') RETURNING id""", writes={'body': 'feed_posts.body'}),
             {"org": seed.ORG, "author": seed.PARENT, "body": marker})
         connection.execute(text("UPDATE children SET profile_photo_path='profiles/virtual.jpg' WHERE id=:child"),
                            {"child": seed.CHILD})
@@ -106,10 +107,10 @@ def test_encrypted_scripts_restore_database_media_and_reapply_deletions(seeded_d
         assert subprocess.run(["gunzip", "-c", str(artifact)], capture_output=True).returncode != 0
     with seeded_db.begin() as connection:
         connection.execute(text("UPDATE organizations SET name='[TEST] changed' WHERE id=:org"), {"org": seed.ORG})
-        connection.execute(text("UPDATE feed_posts SET deleted_at=now(),body='(지운 글)' WHERE id=:id"), {"id": post})
+        connection.execute(pii_text("UPDATE feed_posts SET deleted_at=now(),body=:body WHERE id=:id", writes={"body": "feed_posts.body"}, defaults={"body": "(지운 글)"}), {"id": post})
         # export가 실제로 푸는 이력 안에 표지를 넣어 암호문 부재 검사가 빈 검사가 되지 않게 한다.
-        connection.execute(text("""INSERT INTO events(org_id,actor_type,action,detail)
-            VALUES (:org,'system','feed_post_deleted',CAST(:detail AS jsonb))"""),
+        event_write(connection, """INSERT INTO events(org_id,actor_type,action,detail,secure_detail)
+            VALUES (:org,'system','feed_post_deleted',CAST(:detail AS jsonb),:secure_detail)""",
             {"org": seed.ORG, "detail": json.dumps({"post_id": str(post), "reason": marker})})
     photo.write_bytes(b"[TEST] changed")
     (media / "later.jpg").write_bytes(b"[TEST] later")
@@ -140,7 +141,7 @@ def test_encrypted_scripts_restore_database_media_and_reapply_deletions(seeded_d
     seeded_db.dispose()
     with seeded_db.connect() as connection:
         assert connection.scalar(text("SELECT name FROM organizations WHERE id=:org"), {"org": seed.ORG}) == marker
-        assert connection.scalar(text("SELECT body FROM feed_posts WHERE id=:id AND deleted_at IS NOT NULL"),
+        assert connection.scalar(pii_text("SELECT body FROM feed_posts WHERE id=:id AND deleted_at IS NOT NULL", reads=("feed_posts.body",)),
                                  {"id": post}) == "(지운 글)"
     assert photo.read_bytes() == b"\xff\xd8" + marker.encode() and not (media / "later.jpg").exists()
     reapply, = folder.glob("reapply-*.json.gpg")

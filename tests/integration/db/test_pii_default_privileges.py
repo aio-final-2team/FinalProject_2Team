@@ -11,7 +11,7 @@ from sqlalchemy.exc import DBAPIError
 
 
 def test_existing_global_and_public_defaults_are_revoked_and_restored(seeded_db, alembic_config):
-    command.downgrade(alembic_config, '0037')
+    command.downgrade(alembic_config, '0057')
     owners = ('yuchion_migration', seeded_db.url.username)
     with seeded_db.begin() as c:
         for owner in owners:
@@ -31,7 +31,7 @@ def test_existing_global_and_public_defaults_are_revoked_and_restored(seeded_db,
         c.execute(text('DROP TABLE public.pii_default_probe'))
         c.execute(text('DROP SEQUENCE public.pii_default_seq'))
         c.execute(text('DROP FUNCTION public.pii_default_fn()'))
-    command.downgrade(alembic_config, '0037')
+    command.downgrade(alembic_config, '0057')
     with seeded_db.begin() as c:
         for owner in owners:
             assert c.scalar(text("SELECT count(*) FROM pg_default_acl d,aclexplode(d.defaclacl) a WHERE d.defaclrole=CAST(:owner AS regrole) AND d.defaclnamespace=0 AND a.grantee=0 AND a.privilege_type='SELECT'"), {'owner': owner}) == 1
@@ -61,7 +61,7 @@ def test_role_error_logging_is_terse_without_statement_or_detail(seeded_db, alem
     # 공용 시험 컨테이너의 이번 합성 오류에 대해서만 표지 존재 여부를 검사한다.
     result = subprocess.run(['docker', 'logs', '--since', since, 'yc-test-pg-shared'], capture_output=True, text=True, check=True)
     assert marker not in result.stdout + result.stderr
-    command.downgrade(alembic_config, '0037')
+    command.downgrade(alembic_config, '0057')
     with seeded_db.connect() as c:
         assert c.execute(text("SELECT rolname,rolconfig FROM pg_roles WHERE rolname LIKE 'yuchion_%' ORDER BY rolname")).all() == global_settings
         assert not c.scalar(text("SELECT count(*) FROM pg_db_role_setting s,unnest(s.setconfig) setting WHERE s.setdatabase=(SELECT oid FROM pg_database WHERE datname=current_database()) AND setting ~ '^(log_min_error_statement|log_statement|log_error_verbosity)='"))
