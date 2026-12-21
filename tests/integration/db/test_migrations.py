@@ -103,13 +103,13 @@ def test_upgrade_downgrade_upgrade(db_engine, alembic_config):
     command.downgrade(alembic_config, "0047")
     with db_engine.connect() as connection:
         assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0047"
-        assert dict(catalog(connection)) == HEAD_CATALOG | {"triggers": 2}
+        assert dict(catalog(connection)) == HEAD_CATALOG | {"triggers": 2, "columns": 648}
     prior_dump = schema_dump()
-    command.upgrade(alembic_config, "0049")
+    command.upgrade(alembic_config, "head")
     assert schema_dump() == first_dump
     command.downgrade(alembic_config, "0047")
     assert schema_dump() == prior_dump
-    command.upgrade(alembic_config, "0049")
+    command.upgrade(alembic_config, "head")
     assert schema_dump() == first_dump
 
     command.downgrade(alembic_config, "base")

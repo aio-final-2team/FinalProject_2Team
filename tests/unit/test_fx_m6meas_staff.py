@@ -37,7 +37,7 @@ def stage(monkeypatch):
     conn.scalars.return_value = Rows()
     conn.execute.return_value = Rows()
     monkeypatch.setattr(db, "transaction", lambda: nullcontext(conn))
-    monkeypatch.setattr(users, "get_user", lambda key: teacher if key == teacher.id else None)
+    monkeypatch.setattr(users, "get_member", lambda key: teacher if key == teacher.id else None)
     monkeypatch.setattr(consents, "require_complete", Mock())
     monkeypatch.setattr(staff_instructions, "submit", Mock(return_value=uuid4()))
     monkeypatch.setattr(entry, "run_source", Mock(return_value=True))

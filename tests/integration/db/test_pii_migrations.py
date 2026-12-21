@@ -17,7 +17,7 @@ def snapshot(connection):
 
 
 def test_plaintext_upgrade_downgrade_and_preserved_deduplication(seeded_db, alembic_config):
-    command.downgrade(alembic_config, "0037")
+    command.downgrade(alembic_config, "0049")
     with seeded_db.begin() as connection:
         req = connection.execute(text("SELECT * FROM requests WHERE type='pickup' LIMIT 1")).mappings().one()
         identities = [{"pickup_name": f"[TEST] 인계 {i}", "pickup_relation": "이모"} for i in range(501)]
@@ -45,13 +45,13 @@ def test_plaintext_upgrade_downgrade_and_preserved_deduplication(seeded_db, alem
             {"org": req["org_id"], "request": req["id"], "user": req["requester_id"],
              "key": unregistered_pickup_key(req["id"], identities[0])})
         assert result.rowcount == 0
-    command.downgrade(alembic_config, "0037")
+    command.downgrade(alembic_config, "0049")
     with seeded_db.connect() as connection:
         assert snapshot(connection) == before
     command.upgrade(alembic_config, "head")
 
 
-@pytest.mark.parametrize("revision,previous", [("0050", "0037"), ("0051", "0050"), ("0052", "0051")])
+@pytest.mark.parametrize("revision,previous", [("0050", "0049"), ("0051", "0050"), ("0052", "0051")])
 @pytest.mark.parametrize("missing", ["PII_KEYS", "PII_ACTIVE_KEY", "PII_INDEX_KEY"])
 def test_each_upgrade_requires_keys(seeded_db, alembic_config, monkeypatch, revision, previous, missing):
     command.downgrade(alembic_config, previous)

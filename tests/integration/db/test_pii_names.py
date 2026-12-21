@@ -136,7 +136,7 @@ def test_daily_note_list_json_is_unchanged(client, seeded_db):
 
 
 def test_names_migration_round_trip_and_missing_keys_fail(seeded_db, alembic_config, monkeypatch):
-    command.downgrade(alembic_config, "0037")
+    command.downgrade(alembic_config, "0049")
     with seeded_db.begin() as connection:
         connection.execute(text("INSERT INTO accounts(phone,display_name,password_hash) VALUES ('01055556666','이전 가입자','hash')"))
         # 500행 경계를 넘겨 마지막 배치와 NULL 생일까지 빠짐없이 왕복하는지 확인해요.
@@ -162,9 +162,9 @@ def test_names_migration_round_trip_and_missing_keys_fail(seeded_db, alembic_con
             patch.delenv(name, raising=False)
         field_crypto.reset_keyring()
         with pytest.raises(RuntimeError, match="PII_KEYS"):
-            command.downgrade(alembic_config, "0037")
+            command.downgrade(alembic_config, "0049")
     field_crypto.reset_keyring()
-    command.downgrade(alembic_config, "0037")
+    command.downgrade(alembic_config, "0049")
     with seeded_db.connect() as connection:
         for field in NAME_FIELDS:
             assert connection.execute(text(f'SELECT id,"{field.column}" FROM "{field.table}" ORDER BY id')).all() == before[field.name]
@@ -186,7 +186,7 @@ def test_template_upgrade_uses_supplied_connection(seeded_db, alembic_config, mo
     with seeded_db.begin() as connection:
         alembic_config.attributes["connection"] = connection
         try:
-            command.downgrade(alembic_config, "0037")
+            command.downgrade(alembic_config, "0049")
             connection.execute(text("SET LOCAL DateStyle TO 'SQL, DMY'"))
             command.upgrade(alembic_config, "head")
             assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0052"

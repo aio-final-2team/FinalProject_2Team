@@ -111,7 +111,7 @@ def test_name_checks_reject_direct_plaintext_and_migrations_lock_tables(seeded_d
 
     event.listen(seeded_db, "before_cursor_execute", inspect_lock)
     try:
-        command.downgrade(alembic_config, "0037")
+        command.downgrade(alembic_config, "0049")
         command.upgrade(alembic_config, "head")
     finally:
         event.remove(seeded_db, "before_cursor_execute", inspect_lock)

@@ -3,6 +3,7 @@ from sqlalchemy import text
 
 from app.core.account_auth import issue_account_token
 from app.core.db import transaction
+from app.core.pii_fields import read_value
 from app.mock import seed
 from tests.integration.db.test_mt_face_security import account_for_parent
 from tests.integration.db.test_mt_face_enrollment import (
@@ -15,7 +16,7 @@ def test_withdrawn_child_cannot_be_enrolled_after_invite(client):
     account = account_for_parent()
     with transaction() as conn:
         run(conn, seed.CHILD)
-        birthday = str(conn.scalar(text("SELECT birth_date FROM children WHERE id=:child"), {"child": seed.CHILD}))
+        birthday = str(read_value(conn.scalar(text("SELECT birth_date FROM children WHERE id=:child"), {"child": seed.CHILD}), "children.birth_date"))
     assert client.get(URL, headers=auth()).status_code == 403
     invite = client.post("/api/v1/invites", headers=auth(seed.TEACHER), json={
         "kind": "guardian", "phone": account.phone, "child_id": str(seed.CHILD), "relation": "mother"})

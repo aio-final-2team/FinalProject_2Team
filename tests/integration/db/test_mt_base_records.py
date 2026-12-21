@@ -12,6 +12,7 @@ from sqlalchemy import inspect, text
 from sqlalchemy.exc import IntegrityError
 
 from app.core import config, jobs
+from app.core.field_crypto import encrypt
 from app.core.request_id import active_trace_id
 from app.maintenance import purge_org, purge_withdrawn
 from app.mock import seed
@@ -111,7 +112,7 @@ def test_withdrawn_then_org_delete(seeded_db):
     with seeded_db.begin() as c:
         key = dict(org=seed.ORG, room=seed.CLASS_STAR, teacher=seed.TEACHER)
         key["child"] = c.scalar(text("""INSERT INTO children(org_id,classroom_id,display_name,withdrawn_at)
-            VALUES (:org,:room,'[TEST] 퇴소',now()-interval '366 days') RETURNING id"""), key)
+            VALUES (:org,:room,:pii_name,now()-interval '366 days') RETURNING id"""), dict(key, pii_name=encrypt('[TEST] 퇴소', field='children.display_name')))
         key["input"] = c.scalar(text("""INSERT INTO daily_note_inputs(org_id,classroom_id,note_date,author_id)
             VALUES (:org,:room,current_date,:teacher) RETURNING id"""), key)
         note = c.scalar(text("""INSERT INTO daily_notes(org_id,input_id,child_id,note_date)
