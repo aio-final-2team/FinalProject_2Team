@@ -57,9 +57,11 @@ def _lock_items(conn, card, req, decision):
     """), dict(org=org, ids=ids)).all()
     releasable = {"reclassify": HoldCode.RISK, "instruct": HoldCode.OUT_OF_SCOPE}
     if any(h.code != releasable.get(decision)
-           and not (h.code == HoldCode.ANSWER_GAP and decision in ("edit_approve", "escalate")) for h in holds):
+           and not (h.code == HoldCode.ANSWER_GAP and decision in ("edit_approve", "escalate", "instruct", "reject")) for h in holds):
         raise ApiError(409, "INVALID_TRANSITION")
-    return [dict(row) for row in links], [h.id for h in holds]
+    # 원장 보고·지시·재초안 요청은 근거를 보완하지 않으므로 H3을 유지해요.
+    return [dict(row) for row in links], [h.id for h in holds
+                                        if h.code == releasable.get(decision) or decision == "edit_approve"]
 
 
 @contextmanager

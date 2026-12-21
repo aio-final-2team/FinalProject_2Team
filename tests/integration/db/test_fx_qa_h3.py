@@ -52,3 +52,30 @@ def test_unchanged_reply_keeps_gap(db_client, seeded_db, choice, content):
     assert response.status_code == 409
     with seeded_db.connect() as conn:
         assert conn.scalar(text("SELECT released_at FROM agent_holds WHERE id=:id"), dict(id=hid)) is None
+
+
+@pytest.mark.parametrize("reject_first", [False, True])
+def test_escalated_gap_survives_director_instruction_until_manual_reply(db_client, seeded_db, reject_first):
+    rid, cid, hid = held(seeded_db, "complaint")
+    escalated = decide(db_client, cid, "escalate")
+    assert escalated.status_code == 200, escalated.text
+    report = escalated.json()["next_card_id"]
+    with seeded_db.connect() as conn:
+        assert conn.scalar(text("SELECT released_at FROM agent_holds WHERE id=:id"), dict(id=hid)) is None
+    instructed = db_client.post(f"{BASE}/cards/{report}/instructions", headers=auth(seed.DIRECTOR),
+                                json=dict(version=1, instruction="[TEST] 확인한 내용을 직접 안내해 주세요."))
+    assert instructed.status_code == 200, instructed.text
+    with seeded_db.connect() as conn:
+        assert conn.scalar(text("SELECT released_at FROM agent_holds WHERE id=:id"), dict(id=hid)) is None
+    version = 2
+    if reject_first:
+        rejected = decide(db_client, cid, "reject", version=version, reason_code="tone")
+        assert rejected.status_code == 200, rejected.text
+        cid, version = rejected.json()["next_card_id"], 1
+        with seeded_db.connect() as conn:
+            assert conn.scalar(text("SELECT released_at FROM agent_holds WHERE id=:id"), dict(id=hid)) is None
+    sent = decide(db_client, cid, "edit_approve", version=version, edited_content={"text": "[TEST] 원장 지시 뒤 직접 쓴 답"})
+    assert sent.status_code == 200, sent.text
+    parent = db_client.get(f"{BASE}/requests/{rid}", headers=auth(seed.PARENT)).json()
+    assert parent["messages"][-1]["body"] == "[TEST] 원장 지시 뒤 직접 쓴 답"
+    assert parent["request"]["status"] == "sent_or_booked"
