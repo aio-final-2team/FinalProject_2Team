@@ -6,6 +6,7 @@ from datetime import timedelta
 from uuid import UUID
 
 from sqlalchemy import text
+from app.core.pii_fields import pii_json
 from sqlalchemy.engine import Connection
 
 from agents import consultations
@@ -152,18 +153,21 @@ def text_draft(transcript, day, *, mock=False):
 
 
 def save_text(conn, event, dispatch_id, draft):
-    conn.execute(text("""
+    if (not isinstance(draft.get("content"), dict) or not isinstance(draft.get("transcript"), str)
+            or not draft["transcript"].strip()):
+        raise ValueError("상담 내용과 비어 있지 않은 대본이 필요해요")
+    conn.execute(pii_json("""
         INSERT INTO consultation_notes (id,org_id,dispatch_id,created_by,status,content,ai_original)
         VALUES (:id,:org,:dispatch,:teacher,'draft',CAST(:content AS jsonb),CAST(:draft AS jsonb))
-    """), dict(id=event.source_id, org=event.org_id, dispatch=dispatch_id, teacher=event.scope.teacher_id,
+    """, writes={"content": "consultation_notes.content", "draft": "consultation_notes.ai_original"}), dict(id=event.source_id, org=event.org_id, dispatch=dispatch_id, teacher=event.scope.teacher_id,
                content=json.dumps(draft["content"]), draft=json.dumps(draft)))
 
 
 def text_summary(conn, org, scope, key):
-    note = conn.execute(text("""
+    note = conn.execute(pii_json("""
         SELECT status,content FROM consultation_notes WHERE org_id=:org AND id=:id AND created_by=:teacher
           AND booking_id IS NULL AND status='draft' AND created_at>=clock_timestamp()-:keep
-    """), dict(org=org, id=key, teacher=scope.teacher_id, keep=notes.KEEP)).mappings().one_or_none()
+    """, reads=("consultation_notes.content",)), dict(org=org, id=key, teacher=scope.teacher_id, keep=notes.KEEP)).mappings().one_or_none()
     if not note:
         raise PermissionError("상담 초안이 없어요")
     return dict(note)

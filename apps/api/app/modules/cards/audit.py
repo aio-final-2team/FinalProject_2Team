@@ -1,6 +1,6 @@
 """검토 결정과 교체 전 판을 업무 트랜잭션에 기록한다."""
 
-from sqlalchemy import text
+from app.core.pii_fields import event_query, pii_json
 
 from app.core.log_policy import RECORD_ONLY, fingerprint
 from app.modules.requests import events
@@ -19,10 +19,13 @@ def decision(conn, req, user, body, draft_version, result, **extra):
     events.record(conn, req or dict(org_id=user.org_id, id=None), "checked", **actor, **reason(body),
                   review_version=body.version, draft_version=draft_version,
                   review_action=body.action, review_result=result.model_dump(mode="json"), **extra, **RECORD_ONLY)
-    if req and body.action == "confirm" and body.reason_code == "admin_referral" and not conn.scalar(text("""
-        SELECT 1 FROM events WHERE org_id=:org_id AND request_id=:id AND action='assigned' AND detail->>'route_code'='admin'
-    """), req):
-        events.record(conn, req, "assigned", **actor, route_code="admin", **RECORD_ONLY)
+    if req and body.action == "confirm" and body.reason_code == "admin_referral":
+        routed = any(d.get('route_code') == 'admin' for d in conn.scalars(event_query("""
+            SELECT jsonb_build_object('detail',detail,'secure_detail',secure_detail) AS detail FROM events
+            WHERE org_id=:org_id AND request_id=:id AND action='assigned'
+        """), req))
+        if not routed:
+            events.record(conn, req, "assigned", **actor, route_code="admin", **RECORD_ONLY)
 
 
 def recovered(conn, rows):
@@ -42,8 +45,8 @@ def redraft(conn, req, row):
 
 
 def redraft_card(conn, req, args):
-    for row in conn.execute(text("""
+    for row in conn.execute(pii_json("""
         SELECT id, org_id, payload, version FROM agent_reviews WHERE org_id=:org AND card_id=:id
           AND status IN ('pending','unassigned') ORDER BY id FOR NO KEY UPDATE
-    """), args).mappings():
+    """, reads=("agent_reviews.payload",)), args).mappings():
         redraft(conn, req, row)

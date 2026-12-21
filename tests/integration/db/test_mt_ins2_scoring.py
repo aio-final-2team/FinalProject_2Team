@@ -6,8 +6,9 @@ from uuid import uuid4
 
 import pytest
 from sqlalchemy import text
+from app.core.pii_fields import event_write
+from app.core.pii_fields import pii_json, read_value
 
-from app.core.pii_fields import pii_text
 
 from app.core import config
 from app.mock import seed
@@ -25,17 +26,17 @@ def recorded_rows_never_contain_body(seeded_db):
 
 def saved_reply(conn, *, run=True, org=seed.ORG, output=PRIVATE):
     args = dict(org=org, parent=seed.PARENT, room=seed.CLASS_STAR, child=seed.CHILD, key=str(uuid4()))
-    rid = conn.scalar(pii_text("""INSERT INTO requests(org_id,classroom_id,child_id,requester_id,client_request_id,type,body)
-        VALUES (:org,:room,:child,:parent,:key,'inquiry',:pii_body) RETURNING id""", writes={'pii_body': 'requests.body'}, defaults={'pii_body': '[TEST] 문의 010-1234-5678'}), args)
-    cid = conn.scalar(text("""INSERT INTO cards(org_id,request_id,kind,draft)
-        VALUES (:org,:rid,'reply_draft',CAST(:draft AS jsonb)) RETURNING id"""),
+    rid = conn.scalar(pii_json("""INSERT INTO requests(org_id,classroom_id,child_id,requester_id,client_request_id,type,body)
+        VALUES (:org,:room,:child,:parent,:key,'inquiry',:_pii_body) RETURNING id""", writes={'_pii_body': 'requests.body'}, defaults={'_pii_body': '[TEST] 문의 010-1234-5678'}), args)
+    cid = conn.scalar(pii_json("""INSERT INTO cards(org_id,request_id,kind,draft)
+        VALUES (:org,:rid,'reply_draft',CAST(:draft AS jsonb)) RETURNING id""", writes={'draft': 'cards.draft'}),
         dict(args, rid=rid, draft=json.dumps(dict(text=output))))
     if run:
         source = conn.scalar(text("""INSERT INTO ai_runs(org_id,child_id,feature,role,model,outcome,target_type,target_id)
             VALUES (:org,:child,'reply','writer','test','ok','card',:target) RETURNING id"""), dict(args, target=str(cid)))
     else:
-        source = conn.scalar(text("""INSERT INTO events(org_id,request_id,card_id,actor_type,action,detail)
-            VALUES (:org,:rid,:cid,'agent','drafted','{"feature":"reply"}') RETURNING id"""), dict(args, rid=rid, cid=cid))
+        source = event_write(conn, """INSERT INTO events(org_id,request_id,card_id,actor_type,action,detail,secure_detail)
+            VALUES (:org,:rid,:cid,'agent','drafted',CAST(:detail AS jsonb),:secure_detail) RETURNING id""", dict(dict(args, rid=rid, cid=cid), detail='{"feature":"reply"}')).scalar()
     return cid, source
 
 
@@ -66,7 +67,7 @@ def test_saved_reply_is_scored_once_and_labelled(seeded_db, monkeypatch, design,
         assert (row.score, row.human_sample, row.target_id) == (40, True, str(target))
         assert row.ai_run_id == (source if run else None)
         assert PRIVATE not in str(row) and '010-1234-5678' not in str(row)
-        assert c.scalar(text('SELECT draft->>\'text\' FROM cards WHERE id=:id'), dict(id=target)) == PRIVATE
+        assert read_value(c.scalar(text('SELECT draft FROM cards WHERE id=:id'), dict(id=target)), 'cards.draft')['text'] == PRIVATE
     director = SimpleNamespace(id=seed.DIRECTOR, org_id=seed.ORG, role='director', is_active=True)
     teacher = SimpleNamespace(id=seed.TEACHER, org_id=seed.ORG, role='teacher', is_active=True)
     with pytest.raises(PermissionError):
@@ -96,7 +97,7 @@ def test_drop_notifies_once_and_failure_does_not_change_draft(seeded_db, monkeyp
             saved_reply(c)
         judge.sweep(model=JudgeModel(0))
     with seeded_db.connect() as c:
-        notices = c.execute(text("SELECT * FROM notifications WHERE dedupe_key LIKE 'quality:%'")).mappings().all()
+        notices = c.execute(pii_json("SELECT * FROM notifications WHERE dedupe_key LIKE 'quality:%'", reads=('notifications.title', 'notifications.body'))).mappings().all()
         assert len(notices) == 1 and notices[0].recipient_id == seed.DIRECTOR
         assert PRIVATE not in str(notices)
     assert 'quality_drop' in caplog.text and PRIVATE not in caplog.text
@@ -108,7 +109,7 @@ def test_drop_notifies_once_and_failure_does_not_change_draft(seeded_db, monkeyp
     assert judge.sweep(model=Failure()) == 0
     assert PRIVATE not in caplog.text
     with seeded_db.connect() as c:
-        assert c.scalar(text("SELECT draft->>'text' FROM cards WHERE id=:id"), dict(id=target)) == PRIVATE
+        assert read_value(c.scalar(text('SELECT draft FROM cards WHERE id=:id'), dict(id=target)), 'cards.draft')['text'] == PRIVATE
 
 
 def test_daily_and_consultation_originals_and_cross_org(seeded_db, monkeypatch):
@@ -117,20 +118,20 @@ def test_daily_and_consultation_originals_and_cross_org(seeded_db, monkeypatch):
     args = dict(org=seed.ORG, child=seed.CHILD, room=seed.CLASS_STAR, teacher=seed.TEACHER,
                 original=json.dumps(dict(text=PRIVATE)))
     with seeded_db.begin() as c:
-        batch = c.scalar(pii_text("""INSERT INTO daily_note_inputs(org_id,classroom_id,note_date,author_id,activities)
-            VALUES (:org,:room,current_date,:teacher,:pii_activities) RETURNING id""", writes={'pii_activities': 'daily_note_inputs.activities'}, defaults={'pii_activities': '[TEST] 블록 놀이'}), args)
-        note = c.scalar(text("""INSERT INTO daily_notes(org_id,input_id,child_id,note_date,ai_original,content)
-            VALUES (:org,:batch,:child,current_date,CAST(:original AS jsonb),'{"text":"[TEST] edited"}') RETURNING id"""), dict(args,batch=batch))
+        batch = c.scalar(pii_json("""INSERT INTO daily_note_inputs(org_id,classroom_id,note_date,author_id,activities)
+            VALUES (:org,:room,current_date,:teacher,:_pii_activities) RETURNING id""", writes={'_pii_activities': 'daily_note_inputs.activities'}, defaults={'_pii_activities': '[TEST] 블록 놀이'}), args)
+        note = c.scalar(pii_json("""INSERT INTO daily_notes(org_id,input_id,child_id,note_date,ai_original,content)
+            VALUES (:org,:batch,:child,current_date,CAST(:original AS jsonb),CAST(:_pii_content AS jsonb)) RETURNING id""", writes={'original': 'daily_notes.ai_original', '_pii_content': 'daily_notes.content'}, defaults={'_pii_content': '{"text":"[TEST] edited"}'}), dict(args,batch=batch))
         c.execute(text("""INSERT INTO ai_runs(org_id,child_id,feature,role,model,outcome,target_type,target_id)
             VALUES (:org,:child,'daily_note','writer','test','ok','daily_note_input',:target)"""), dict(args,target=str(batch)))
-        request = c.scalar(pii_text("""INSERT INTO requests(org_id,classroom_id,child_id,requester_id,client_request_id,type,body)
-            VALUES (:org,:room,:child,:parent,:key,'consultation',:pii_body) RETURNING id""", writes={'pii_body': 'requests.body'}, defaults={'pii_body': '[TEST] 상담'}),
+        request = c.scalar(pii_json("""INSERT INTO requests(org_id,classroom_id,child_id,requester_id,client_request_id,type,body)
+            VALUES (:org,:room,:child,:parent,:key,'consultation',:_pii_body) RETURNING id""", writes={'_pii_body': 'requests.body'}, defaults={'_pii_body': '[TEST] 상담'}),
             dict(args,parent=seed.PARENT,key=str(uuid4())))
         booking = c.scalar(text("""INSERT INTO consultation_bookings(org_id,request_id,teacher_id,room_id,period,confirmed_by)
             SELECT :org,:request,:teacher,id,tstzrange(now()+interval '2 days',now()+interval '2 days 30 minutes'),:teacher
             FROM rooms WHERE org_id=:org LIMIT 1 RETURNING id"""), dict(args,request=request))
-        consultation = c.scalar(text("""INSERT INTO consultation_notes(org_id,booking_id,created_by,audio_path,status,ai_original,content)
-            VALUES (:org,:booking,:teacher,'test.wav','draft',CAST(:original AS jsonb),'{"summary":"[TEST] edited"}') RETURNING id"""),
+        consultation = c.scalar(pii_json("""INSERT INTO consultation_notes(org_id,booking_id,created_by,audio_path,status,ai_original,content)
+            VALUES (:org,:booking,:teacher,'test.wav','draft',CAST(:original AS jsonb),CAST(:_pii_content AS jsonb)) RETURNING id""", writes={'original': 'consultation_notes.ai_original', '_pii_content': 'consultation_notes.content'}, defaults={'_pii_content': '{"summary":"[TEST] edited"}'}),
             dict(args,booking=booking,original=json.dumps(dict(transcript='[TEST] 가상 상담',content=dict(summary=PRIVATE)))))
         c.execute(text("""INSERT INTO ai_runs(org_id,feature,role,model,outcome,target_type,target_id)
             VALUES (:org,'consultation_note','summary','test','ok','consultation_note',:target)"""), dict(args,target=str(consultation)))
@@ -176,7 +177,7 @@ def test_changed_output_is_not_scored_and_later_recovers(seeded_db, monkeypatch)
     class Change(JudgeModel):
         def json(self, *args):
             with seeded_db.begin() as c:
-                c.execute(text("UPDATE cards SET draft='{\"text\":\"[TEST] changed\"}' WHERE id=:id"), dict(id=target))
+                c.execute(pii_json('UPDATE cards SET draft=CAST(:_pii_draft AS jsonb) WHERE id=:id', writes={'_pii_draft': 'cards.draft'}, defaults={'_pii_draft': '{"text":"[TEST] changed"}'}), dict(id=target))
             return super().json(*args)
     assert judge.sweep(model=Change()) == 0
     assert judge.sweep(model=JudgeModel(90)) == 1
@@ -196,8 +197,8 @@ def test_call_before_commit_does_not_consume_previous_saved_output(seeded_db, mo
     # 새 AI 호출 로그가 먼저 커밋돼도 아직 이전 초안인 동안에는 소비하지 않는다.
     assert judge.sweep(model=model) == 0
     with seeded_db.begin() as c:
-        c.execute(text("""UPDATE cards SET draft='{"text":"[TEST] 새 초안"}',updated_at=clock_timestamp()
-            WHERE id=:id"""), dict(id=target))
+        c.execute(pii_json("""UPDATE cards SET draft=CAST(:_pii_draft AS jsonb),updated_at=clock_timestamp()
+             WHERE id=:id""", writes={'_pii_draft': 'cards.draft'}, defaults={'_pii_draft': '{"text":"[TEST] 새 초안"}'}), dict(id=target))
     assert judge.sweep(model=model) == 1
     assert model.calls[-1]['output'] == '[TEST] 새 초안'
 
@@ -262,13 +263,13 @@ def test_sent_reply_uses_retained_ai_original_not_teacher_copy(seeded_db, monkey
             dispatch = c.scalar(text("""INSERT INTO agent_dispatch(org_id,incident_id,input_version,seq,work_type,role,
                 source_kind,source_id,classroom_id,trace_id) VALUES (:org,:incident,1,0,'inquiry','reply','request',
                 CAST(:target AS text),:room,'test') RETURNING id"""),args)
-            c.execute(text("""INSERT INTO agent_reviews(org_id,dispatch_id,incident_id,input_version,seq,classroom_id,
+            c.execute(pii_json("""INSERT INTO agent_reviews(org_id,dispatch_id,incident_id,input_version,seq,classroom_id,
                 role,kind,purpose,card_id,payload) VALUES (:org,:dispatch,:incident,1,0,:room,'reply','reply_draft',
-                'inquiry',:target,CAST(:payload AS jsonb))"""),dict(args,dispatch=dispatch,payload=json.dumps(dict(text=PRIVATE))))
+                'inquiry',:target,CAST(:payload AS jsonb))""", writes={'payload': 'agent_reviews.payload'}),dict(args,dispatch=dispatch,payload=json.dumps(dict(text=PRIVATE))))
         if edited:
             c.execute(text("""INSERT INTO approvals(org_id,card_id,card_version,decided_by,decision)
                 VALUES (:org,:target,1,:teacher,'edit_approve')"""),args)
-            c.execute(text("UPDATE cards SET draft='{\"text\":\"[TEST] teacher copy\"}' WHERE id=:target"),args)
+            c.execute(pii_json('UPDATE cards SET draft=CAST(:_pii_draft AS jsonb) WHERE id=:target', writes={'_pii_draft': 'cards.draft'}, defaults={'_pii_draft': '{"text":"[TEST] teacher copy"}'}),args)
         c.execute(text("UPDATE cards SET status='done',updated_at=clock_timestamp() WHERE id=:target"),args)
     model = JudgeModel(95)
     assert judge.sweep(model=model) == int(not edited or retained)

@@ -4,6 +4,8 @@
 AI가 옮긴 값은 보호자 글에 글자 그대로 있을 때만 저장해요(없는 약·사람을 지어 넣지 않는 선). legacy는 한 요청을 한 번만 읽고, A의 새 글은 알림장 담당이 읽어요. 읽었다는 표시와 AI가 채운 칸 이름은 care_detail.ai_read_fields에 남겨요(이력 제약·DB 판을 바꾸지 않아요).
 """
 
+from app.core.pii_fields import pii_json
+
 import json
 import logging
 import os
@@ -11,8 +13,6 @@ import re
 from itertools import islice
 from pathlib import Path
 
-from app.core.pii_fields import pii_text
-from sqlalchemy import text
 
 import agents.llm
 from agents.guardrails.sensitive import SENSITIVE, mask_sensitive
@@ -87,7 +87,7 @@ def read_care(request_id, model=None):
     if model is None and not os.getenv("LLM_MODEL_SUPERVISOR"):
         return False
     with transaction() as connection:
-        req = connection.execute(pii_text("SELECT id,type,body,status,care_detail FROM requests WHERE id=:id", reads=('requests.body',)),
+        req = connection.execute(pii_json("SELECT id,type,body,status,care_detail FROM requests WHERE id=:id", reads=('requests.body', 'requests.care_detail')),
                                  {"id": request_id}).mappings().one_or_none()
         if req is None or req["type"] not in CARE_REQUEST_TYPES or req["status"] not in ("received", "assigned"):
             return False
@@ -102,16 +102,16 @@ def read_care(request_id, model=None):
         log.warning("투약·귀가 글 읽기 실패 error_type=%s", type(error).__name__)
         return False  # 이력을 남기지 않아 주기 점검이 다시 읽어요
     with transaction() as connection:
-        row = connection.execute(pii_text("SELECT * FROM requests WHERE id=:id FOR NO KEY UPDATE", reads=('requests.title', 'requests.body')),
+        row = connection.execute(pii_json("SELECT * FROM requests WHERE id=:id FOR NO KEY UPDATE", reads=('requests.title', 'requests.body', 'requests.care_detail')),
                                  {"id": request_id}).mappings().one_or_none()
         # 그새 지워졌거나(QA 초기화·탈퇴) 보호자가 고쳤거나 처리가 끝났으면 건드리지 않아요. 사람이 넣은 값이 먼저예요.
         if row is None or row["care_detail"] != req["care_detail"] or row["status"] not in ("received", "assigned"):
             return False
         # 못 채웠어도 읽었다는 표시(ai_read_fields)는 남겨요. 같은 글을 되풀이해 읽지 않아요.
         detail = {**row["care_detail"], **values, READ_MARK: sorted(values)}
-        connection.execute(text("""
+        connection.execute(pii_json("""
             UPDATE requests SET care_detail=CAST(:care AS jsonb),missing_fields=CAST(:missing AS jsonb) WHERE id=:id
-        """), {"id": request_id, "care": json.dumps(detail),
+        """, writes={"care": 'requests.care_detail'}), {"id": request_id, "care": json.dumps(detail),
                "missing": json.dumps(care_view([], row["type"], detail)["missing_fields"])})
     return bool(values)
 
@@ -119,15 +119,15 @@ def read_care(request_id, model=None):
 def sweep_unread_care(limit=5):
     """아직 읽지 않은 열린 투약·귀가 요청(시드·옛 화면으로 들어온 것, 읽기에 실패한 것)을 조금씩 읽어요."""
     with transaction() as connection:
-        query = text("""
+        query = pii_json("""
             SELECT r.id,r.type,r.care_detail FROM requests r
             WHERE r.type IN ('medication','pickup') AND r.status IN ('received','assigned')
-              AND NOT (r.care_detail ? 'ai_read_fields')
             ORDER BY r.created_at DESC
-        """).execution_options(yield_per=50)
+        """, reads=('requests.care_detail',)).execution_options(yield_per=50)
         # shortcut: 배정 일괄 조회가 생기면 건별 시작 경로 확인을 대체한다.
         with connection.execute(query) as rows:
-            legacy = (row for row in rows.mappings() if store.started_design(connection, "request", row["id"]) == "legacy")
+            legacy = (row for row in rows.mappings() if "ai_read_fields" not in row["care_detail"]
+                      and store.started_design(connection, "request", row["id"]) == "legacy")
             unread = (row["id"] for row in islice(legacy, 50) if empty_fields(row["type"], row["care_detail"]))
             pending = list(islice(unread, limit))
     return sum(1 for request_id in pending if read_care(request_id))

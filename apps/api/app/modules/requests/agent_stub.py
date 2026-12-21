@@ -3,7 +3,7 @@
 import json
 from datetime import datetime
 
-from app.core.pii_fields import pii_text
+from app.core.pii_fields import pii_json, pii_text
 from sqlalchemy import text
 
 from agents.graphs.answer import WRITE_FAILED, card_text
@@ -50,10 +50,10 @@ def new_card(connection, req, kind, assignee, draft=None, *, check=None, evidenc
                                  CardDraft(kind, "legacy", dict(draft or {}, check_result=check, evidence=evidence or [])))
     # shortcut: 09가 thread 연결과 알림 없는 원장 카드 생성을 지원하면 이 legacy INSERT도 이관한다.
     content, chunks = cards._split(draft or {}, evidence or [])
-    card = dict(connection.execute(text("""
+    card = dict(connection.execute(pii_json("""
         INSERT INTO cards (org_id,request_id,kind,status,assignee_id,due_at,draft,check_result,graph_thread_id)
         VALUES (:org,:request,:kind,:status,:assignee,:due,CAST(:draft AS jsonb),CAST(:check AS jsonb),:thread) RETURNING *
-    """), {"org": req["org_id"], "request": req["id"], "kind": kind,
+    """, reads=('cards.check_result', 'cards.draft'), writes={"draft": 'cards.draft', "check": 'cards.check_result'}), {"org": req["org_id"], "request": req["id"], "kind": kind,
            "status": "pending" if assignee else "unassigned", "assignee": assignee,
            "due": due_at(req["created_at"], req["type"], req["risk_level"], kind),
            "draft": json.dumps(content), "check": json.dumps(check) if check else None, "thread": thread}).mappings().one())
@@ -65,10 +65,10 @@ def new_card(connection, req, kind, assignee, draft=None, *, check=None, evidenc
 
 
 def open_director_report(connection, req):
-    return connection.execute(text("""
+    return connection.execute(pii_json("""
         SELECT * FROM cards WHERE request_id=:id AND kind='director_report' AND status NOT IN ('done','rejected')
         ORDER BY created_at,id LIMIT 1
-    """), {"id": req["id"]}).mappings().one_or_none()
+    """, reads=('cards.check_result', 'cards.draft')), {"id": req["id"]}).mappings().one_or_none()
 
 
 def escalate_request(connection, req, director, *, reason="risk", draft=None):
@@ -116,7 +116,7 @@ def fill_late_draft(connection, req, answer, prefetched):
         SELECT EXISTS (SELECT 1 FROM events WHERE request_id=:id AND detail->>'handoff_reason'='ai_timeout')
     """), {"id": req["id"]}):
         return
-    rows = connection.execute(text("SELECT * FROM cards WHERE request_id=:id FOR UPDATE"),
+    rows = connection.execute(pii_json("SELECT * FROM cards WHERE request_id=:id FOR UPDATE", reads=('cards.check_result', 'cards.draft')),
                                {"id": req["id"]}).mappings().all()
     if len(rows) != 1:
         return
@@ -160,7 +160,7 @@ def run_request(request_id, prepared_answer=None, prepared_fields=None):
     drafted = None if notice else (prepared_answer if prepared_answer is not None
                                   else draft_outside_lock(initial, first, prefetched))
     with transaction() as connection:
-        row = connection.execute(pii_text("SELECT * FROM requests WHERE id=:id FOR UPDATE", reads=('requests.title', 'requests.body')),
+        row = connection.execute(pii_json("SELECT * FROM requests WHERE id=:id FOR UPDATE", reads=('requests.title', 'requests.body', 'requests.care_detail')),
                                  {"id": request_id}).mappings().one_or_none()
         if (row is not None and row["status"] == "awaiting_review" and row["body"] == initial["body"]
                 and row["type"] in ("inquiry", "complaint")):
@@ -192,7 +192,7 @@ def run_request(request_id, prepared_answer=None, prepared_fields=None):
             connection.execute(pii_text("""
                 INSERT INTO request_messages (org_id,request_id,sender_type,body)
                 VALUES (:org,:request,'agent',:body)
-            """, writes={'body': 'request_messages.body'}), {"org": req["org_id"], "request": request_id, "body": OUT_OF_SCOPE_MESSAGES[notice]})
+            """, writes={"body": 'request_messages.body'}), {"org": req["org_id"], "request": request_id, "body": OUT_OF_SCOPE_MESSAGES[notice]})
             if req["type"] == "inquiry":
                 set_status(connection, req, "sent_or_booked", action="out_of_scope_answered", kind=notice, **flow_audit.legacy(False),
                            actor_type="agent", agent_name="supervisor")

@@ -42,7 +42,8 @@ def _chunks(conn, org_id, scope, types, **options):
 def documents(conn: Connection, org_id: UUID, scope: Scope, work_type: WorkType,
               doc_type: str, query: str) -> list[dict]:
     doc_type, query = tools._doc_args({"doc_type": doc_type, "query": query}, tools.allowed_doc_types(work_type))
-    rows = _chunks(conn, org_id, scope, [doc_type], vector=search.query_vector(query, strict=True))
+    # shortcut: 호출자가 트랜잭션을 소유해요. 조회·추론 포트 계약을 분리할 때 이 경로도 잠금 밖으로 옮겨요.
+    rows = _chunks(conn, org_id, scope, [doc_type], vector=search.query_vector(query, strict=True, connection=conn, org_id=org_id))
     return search.rank(rows, query, scope.today, 8)
 
 

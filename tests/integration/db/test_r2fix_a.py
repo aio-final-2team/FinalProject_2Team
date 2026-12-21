@@ -1,5 +1,8 @@
 """[TEST] 추가 글로 바뀐 입력 판과 legacy 반려·선택 만료·배포 경계를 검증한다."""
 
+from db.seeds.pii import fixture_json_rewrite, seed_text
+
+
 from dataclasses import replace
 
 import anyio
@@ -54,9 +57,7 @@ def test_latest_report_unlocks_manual_reply(db_client, seeded_db, design_a):
 def test_legacy_rejection_keeps_personal_evidence(db_client, seeded_db):
     rid, cid = create(db_client, "inquiry")
     with seeded_db.begin() as conn:
-        conn.execute(text("""
-            UPDATE cards SET draft=draft || '{"note_evidence":[{"quote":"[TEST] 놀이"}]}'::jsonb WHERE id=:cid
-        """), dict(cid=cid))
+        fixture_json_rewrite(conn, 'cards.draft', 'id=:cid', dict(cid=cid), lambda value, values: dict(value, **{'note_evidence': [{'quote': '[TEST] 놀이'}]}))
     response = decide(db_client, cid, "reject", reason_code="wrong_fact")
     assert response.status_code == 200, response.text
     old, new = cards_of(seeded_db, rid)
@@ -124,11 +125,11 @@ def test_empty_reproposal_asks_for_another_date(db_client, seeded_db):
         assert response.status_code == 200, response.text
         assert response.json()["slots"] == [] and response.json()["request"]["status"] == "needs_info"
     with seeded_db.connect() as conn:
-        question, = conn.execute(text("""
+        question, = conn.execute(seed_text(conn, """
             SELECT c.id, c.draft FROM agent_reviews r JOIN cards c ON c.id=r.card_id
             WHERE r.dispatch_id=(SELECT dispatch_id FROM agent_reviews WHERE card_id=:cid)
               AND r.kind='needs_info' AND c.kind='reply_draft' AND c.status='pending'
-        """), dict(cid=cid)).all()
+        """, reads=('cards.draft',)), dict(cid=cid)).all()
         assert question.draft["text"] == "다른 가능한 날짜를 알려 주세요."
     assert len(db_client.get(url, headers=auth(seed.PARENT)).json()["messages"]) == 1
     sent = decide(db_client, question.id)

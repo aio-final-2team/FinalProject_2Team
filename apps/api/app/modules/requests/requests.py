@@ -2,7 +2,7 @@
 
 from typing import get_args
 
-from app.core.pii_fields import pii_text
+from app.core.pii_fields import event_value, event_query, pii_json, pii_text
 
 from sqlalchemy import text
 
@@ -25,7 +25,7 @@ from app.modules.requests.events import record
 
 
 def _lock(connection, request_id):
-    return dict(connection.execute(pii_text("SELECT * FROM requests WHERE id=:id FOR NO KEY UPDATE", reads=('requests.title', 'requests.body')),
+    return dict(connection.execute(pii_json("SELECT * FROM requests WHERE id=:id FOR NO KEY UPDATE", reads=('requests.title', 'requests.body', 'requests.care_detail')),
                                    {"id": request_id}).mappings().one())
 
 
@@ -141,7 +141,7 @@ def _expire(connection, req):
     if not expired:
         return req
     req = _lock(connection, req["id"])
-    cards = connection.execute(text("SELECT * FROM cards WHERE request_id=:id ORDER BY id FOR NO KEY UPDATE"),
+    cards = connection.execute(pii_json("SELECT * FROM cards WHERE request_id=:id ORDER BY id FOR NO KEY UPDATE", reads=('cards.check_result', 'cards.draft')),
                                {"id": req["id"]}).mappings().all()
     for row in cards:
         card = dict(row)
@@ -176,7 +176,7 @@ def sweep_expired_requests():
             "SELECT pg_try_advisory_xact_lock(hashtextextended('requests:expiry',0))"
         )):
             return 0
-        rows = connection.execute(pii_text("""
+        rows = connection.execute(pii_json("""
             SELECT r.* FROM requests r WHERE EXISTS (
                 SELECT 1 FROM cards c WHERE c.request_id=r.id AND (
                     (c.status='on_hold' AND c.hold_until<=CURRENT_DATE) OR
@@ -184,7 +184,7 @@ def sweep_expired_requests():
                         SELECT 1 FROM consultation_slots s WHERE s.card_id=c.id
                           AND s.status='chosen_by_parent' AND s.chosen_at<=now()-interval '24 hours'))))
             ORDER BY r.id FOR NO KEY UPDATE OF r SKIP LOCKED
-        """, reads=('requests.title', 'requests.body'))).mappings().all()
+        """, reads=('requests.title', 'requests.body', 'requests.care_detail'))).mappings().all()
         for row in rows:
             _expire(connection, dict(row))
         return len(rows)
@@ -247,18 +247,15 @@ def choices(user, request_id, body):
         req = _expire(connection, req)
         if req["type"] != "consultation" or req["status"] != "needs_info":
             raise ApiError(409, "INVALID_TRANSITION")
-        card = connection.execute(text("""
+        card = connection.execute(pii_json("""
             SELECT * FROM cards WHERE request_id=:id AND kind='consult_slots'
               AND status IN ('pending','in_review','unassigned') ORDER BY created_at DESC,id DESC
             LIMIT 1 FOR NO KEY UPDATE
-        """), {"id": request_id}).mappings().one_or_none()
+        """, reads=('cards.check_result', 'cards.draft')), {"id": request_id}).mappings().one_or_none()
         if card is None:
             raise ApiError(409, "INVALID_TRANSITION")
         # 접수 잠금 안에서 같은 카드의 직전 희망을 대조해 동시 재전송도 한 번만 반영한다.
-        repeat = repropose and body.preferred_times == connection.scalar(text("""
-            SELECT detail->>'preferred_times' FROM events
-            WHERE request_id=:id AND card_id=:card ORDER BY id DESC LIMIT 1
-        """), dict(id=request_id, card=card["id"]))
+        repeat = repropose and body.preferred_times == event_value(connection, 'preferred_times', 'request_id=:id AND card_id=:card ORDER BY id DESC LIMIT 1', dict(id=request_id, card=card["id"]), present=False)
         teacher = card["assignee_id"]
         if repropose and not repeat:
             from agents.graphs.role_tools import slot_question
@@ -349,8 +346,8 @@ def detail(user, request_id):
         messages = ports.messages(connection, user.org_id, request_id)
         label = parent_label if user.role == "parent" else staff_label
         timeline = []
-        for event in connection.execute(text("""
-            SELECT to_status,detail,created_at FROM events WHERE request_id=:id AND org_id=:org AND to_status IS NOT NULL ORDER BY id
+        for event in connection.execute(event_query("""
+            SELECT to_status,jsonb_build_object('detail',detail,'secure_detail',secure_detail) AS detail,created_at FROM events WHERE request_id=:id AND org_id=:org AND to_status IS NOT NULL ORDER BY id
         """), values).mappings():
             name = label(event["to_status"], req["type"], req["assignee_id"], req["parent_confirmed_at"],
                          cancelled_by_parent=event["detail"].get("cancelled_by_parent", False))
@@ -377,8 +374,8 @@ def detail(user, request_id):
             SELECT a.reason_code,a.reason_text FROM approvals a JOIN cards c ON (c.id,c.org_id)=(a.card_id,a.org_id)
             WHERE c.request_id=:id AND c.org_id=:org AND a.decision='dismiss' ORDER BY a.id DESC LIMIT 1
         """, reads=('approvals.reason_text',)), values).mappings().one_or_none() if req["status"] == "rejected" else None
-        sources = connection.execute(pii_text("""
-            SELECT d.title AS document_title,ch.location,d.effective_from,d.doc_type,d.source,c.draft->>'text' AS draft_text
+        sources = connection.execute(pii_json("""
+            SELECT d.title AS document_title,ch.location,d.effective_from,d.doc_type,d.source,c.draft
             FROM cards c JOIN card_evidence e ON (e.card_id,e.org_id)=(c.id,c.org_id)
             JOIN document_chunks ch ON (ch.id,ch.org_id)=(e.chunk_id,e.org_id)
             JOIN documents d ON (d.id,d.org_id)=(ch.document_id,ch.org_id)
@@ -386,11 +383,11 @@ def detail(user, request_id):
               AND EXISTS (SELECT 1 FROM approvals a WHERE (a.card_id,a.org_id)=(c.id,c.org_id)
                           AND a.decision IN ('approve','edit_approve'))
             ORDER BY c.created_at,c.id,e.rank,ch.id
-        """, reads=('document_title=documents.title', 'document_chunks.location')), values).mappings().all() if req["status"] in ("sent_or_booked", "completed") else []
+        """, reads=('document_title=documents.title', 'document_chunks.location', 'cards.draft')), values).mappings().all() if req["status"] in ("sent_or_booked", "completed") else []
         sources = [{key: row[key] for key in ("document_title", "location", "effective_from")} for row in sources
                    if row["doc_type"] != "law" or row["source"] != "public_api"
                    or (row["document_title"].split(" ")[0] and row["document_title"].split(" ")[0]
-                       in (row["draft_text"] or ""))]
+                       in (row["draft"].get("text") or ""))]
         care_state = care.view(connection, req) if req["type"] in CARE_REQUEST_TYPES else None
         if care_state:
             req["missing_fields"] = care_state["missing_fields"]
@@ -412,10 +409,10 @@ def listing(user, status, page, size, sort, answered_by=None, classroom_id=None,
 
     with transaction() as connection:
         # 본인 요청의 만료를 먼저 반영한 뒤 상태·정렬·쪽 나누기를 적용해요.
-        rows = connection.execute(pii_text("""
+        rows = connection.execute(pii_json("""
             SELECT * FROM requests WHERE org_id=:org AND requester_id=:user
               ORDER BY id
-        """, reads=('requests.title', 'requests.body')), {"org": user.org_id, "user": user.id}).mappings().all()
+        """, reads=('requests.title', 'requests.body', 'requests.care_detail')), {"org": user.org_id, "user": user.id}).mappings().all()
         due = _expire_due(connection, user.org_id, [row["id"] for row in rows])
         requests = [_expire(connection, dict(row)) if row["id"] in due else dict(row) for row in rows]
         requests = [req for req in requests if status is None or req["status"] == status]
@@ -447,7 +444,7 @@ def staff_listing(user, status, page, size, sort, answered_by, classroom_id, typ
     with transaction() as connection:
         if classroom_id:
             scope.classroom_in_scope(user, classroom_id, connection=connection)
-        rows = read_rows(connection.execute(pii_text("""
+        rows = read_rows(connection.execute(pii_json("""
             SELECT r.*,c.display_name AS child_name,u.display_name AS requester_name,
                 CASE WHEN EXISTS (SELECT 1 FROM events e WHERE e.org_id=r.org_id AND e.request_id=r.id
                     AND e.action='out_of_scope_answered') THEN 'agent'
@@ -467,7 +464,7 @@ def staff_listing(user, status, page, size, sort, answered_by, classroom_id, typ
                 -- 다른 반 요청도 카드를 재배정받았으면 보여요(상세 request_in_scope와 같은 예외, 기획서 2.4).
                 OR EXISTS (SELECT 1 FROM cards k WHERE k.org_id=r.org_id AND k.request_id=r.id AND k.assignee_id=:user))
             ORDER BY r.id
-        """, reads=('requests.title', 'requests.body')), {"org": user.org_id, "class": classroom_id, "type": type,
+        """, reads=('requests.title', 'requests.body', 'requests.care_detail')), {"org": user.org_id, "class": classroom_id, "type": type,
                "user": user.id, "director": user.role == "director"}).mappings().all(), child_name="children.display_name", requester_name="users.display_name")
         requests = []
         # 요청마다 만료 조회를 따로 하지 않고, 만료될 요청만 한 번에 골라 처리해요(성주 #365 리뷰).
@@ -501,11 +498,11 @@ def parent_message(connection, user, request_id, body):
     reopened = False
     if is_a:
         # 보류된 상담 후보도 새 입력으로 대체되면 선택한 시간을 돌려줘야 한다.
-        superseded = connection.execute(text("""
+        superseded = connection.execute(pii_json("""
             SELECT * FROM cards WHERE request_id=:id AND kind IN ('director_report','consult_slots','reply_draft')
               AND (status IN ('pending','in_review','unassigned') OR (kind='consult_slots' AND status='on_hold'))
             ORDER BY id FOR NO KEY UPDATE
-        """), {"id": request_id}).mappings().all()
+        """, reads=('cards.check_result', 'cards.draft')), {"id": request_id}).mappings().all()
     if req["type"] in CARE_REQUEST_TYPES:
         version = care.view(connection, req)["version"] + 1
         set_status(connection, req, "received", action="message_added", actor_type="user", actor_id=user.id,
@@ -532,10 +529,9 @@ def parent_message(connection, user, request_id, body):
             set_status(connection, req, "received", action="returned", actor_type="user", actor_id=user.id)
         return msg, False
     if req["type"] in ("inquiry", "complaint") and (req["status"] == "sent_or_booked" or (
-            req["status"] in ("awaiting_review", "escalated") and connection.scalar(text("""
-                SELECT EXISTS (SELECT 1 FROM cards WHERE request_id=:id AND kind='reply_draft'
-                               AND draft ? 'previous_text')
-            """), {"id": request_id}))):
+            req["status"] in ("awaiting_review", "escalated") and any("previous_text" in draft for draft in connection.scalars(pii_json("""
+                SELECT draft FROM cards WHERE request_id=:id AND kind='reply_draft'
+            """, reads=('cards.draft',)), {"id": request_id})))):
         card = card_commands.reopen_legacy_reply(connection, user.org_id, request_id)
         if card is None:
             from app.modules.requests.agent_stub import homeroom_teacher, new_card

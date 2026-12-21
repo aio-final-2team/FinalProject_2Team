@@ -1,5 +1,6 @@
 """상담 요청부터 확정·완료까지 이어진 가상 사례. 날짜는 최초 적재일 기준이에요."""
 
+from db.seeds.pii import seed_event_write
 import json
 from datetime import datetime, time, timedelta
 
@@ -60,18 +61,18 @@ def seed_case(connection, key, start, classroom, child, parent, teacher, *, done
         VALUES (:request,:org,:classroom,:child,:parent,:key,'consultation',:_pii_title,:body,
                 'sent_or_booked',:teacher,:created,:booked)
         ON CONFLICT DO NOTHING RETURNING *
-    """, reads=('requests.title', 'requests.body'), writes={'_pii_title': 'requests.title', 'body': 'requests.body'}, defaults={'_pii_title': '아이 생활 상담 (가상)'}), values).mappings().one_or_none()
+    """, reads=('requests.title', 'requests.body', 'requests.care_detail'), writes={'_pii_title': 'requests.title', "body": 'requests.body'}, defaults={'_pii_title': '아이 생활 상담 (가상)'}), values).mappings().one_or_none()
     if req is None:
         return None
     connection.execute(seed_text(connection, """
         INSERT INTO request_messages(org_id,request_id,sender_type,sender_id,body,created_at)
         VALUES (:org,:request,'user',:parent,:body,:created)
-    """, writes={'body': 'request_messages.body'}), values)
-    card = connection.execute(text("""
+    """, writes={"body": 'request_messages.body'}), values)
+    card = connection.execute(seed_text(connection, """
         INSERT INTO cards(id,org_id,request_id,kind,status,assignee_id,draft,version,created_at,updated_at,closed_at)
-        VALUES (:card,:org,:request,'consult_slots','done',:teacher,'{"summary":"가상 상담 예약"}',
+        VALUES (:card,:org,:request,'consult_slots','done',:teacher,CAST(:_pii_draft AS jsonb),
                 2,:created,:booked,:booked) RETURNING *
-    """), values).mappings().one()
+    """, reads=('cards.check_result', 'cards.draft'), writes={'_pii_draft': 'cards.draft'}, defaults={'_pii_draft': '{"summary": "가상 상담 예약"}'}), values).mappings().one()
     slot_id = connection.scalar(text("""
         INSERT INTO consultation_slots(org_id,card_id,teacher_id,room_id,period,rank,status,chosen_at,created_at)
         VALUES (:org,:card,:teacher,:room,tstzrange(:start,:end,'[)'),1,'confirmed',:chosen,:created) RETURNING id
@@ -79,7 +80,7 @@ def seed_case(connection, key, start, classroom, child, parent, teacher, *, done
     connection.execute(seed_text(connection, """
         INSERT INTO consultation_bookings(id,org_id,request_id,slot_id,teacher_id,room_id,period,confirmed_by,created_at,mode,video_room)
         VALUES (:booking,:org,:request,:slot,:teacher,:room,tstzrange(:start,:end,'[)'),:teacher,:booked,:mode,:video_room)
-    """, writes={'video_room': 'consultation_bookings.video_room'}), {**values, "slot": slot_id, "mode": "video" if video else "in_person",
+    """, writes={"video_room": 'consultation_bookings.video_room'}), {**values, "slot": slot_id, "mode": "video" if video else "in_person",
            "video_room": new_room() if video else None})
     connection.execute(text("""
         INSERT INTO approvals(org_id,card_id,card_version,decided_by,decision,created_at)
@@ -97,13 +98,13 @@ def seed_case(connection, key, start, classroom, child, parent, teacher, *, done
         steps.append(("completed", "sent_or_booked", "completed", teacher))
     for minute, (action, before, after, actor) in enumerate(steps):
         at = values["end"] if action == "completed" else created + timedelta(minutes=minute)
-        event = connection.execute(text("""
-            INSERT INTO events(org_id,request_id,card_id,actor_type,actor_id,action,from_status,to_status,detail,created_at)
-            VALUES (:org,:request,:card,:actor_type,:actor,:action,:before,:after,CAST(:detail AS jsonb),:at)
-            RETURNING *
-        """), {**values, "actor_type": "user" if actor else "system", "actor": actor, "action": action,
+        event = seed_event_write(connection, """
+            INSERT INTO events(org_id,request_id,card_id,actor_type,actor_id,action,from_status,to_status,detail,secure_detail,created_at)
+            VALUES (:org,:request,:card,:actor_type,:actor,:action,:before,:after,CAST(:detail AS jsonb),:secure_detail,:at)
+            RETURNING id,org_id,request_id,card_id,actor_type,actor_id,agent_name,action,from_status,to_status,jsonb_build_object('detail',detail,'secure_detail',secure_detail) AS detail,created_at,daily_note_id
+        """, {**values, "actor_type": "user" if actor else "system", "actor": actor, "action": action,
                "before": before, "after": after, "at": at,
-               "detail": json.dumps({"is_virtual": True, "slot_id": slot_id})}).mappings().one()
+               "detail": json.dumps({"is_virtual": True, "slot_id": slot_id})}, returning=True).mappings().one()
         notify_event(connection, event, req, card)
         # 과거의 시연 알림은 이미 앱에 전달된 상태예요. 외부 발송은 하지 않아요.
         connection.execute(text("""

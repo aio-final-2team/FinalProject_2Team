@@ -1,6 +1,8 @@
 """[TEST] 알림장 작성 중 변경과 발송 뒤 상태를 실제 저장 결과로 확인한다."""
 
 from db.seeds.pii import seed_text
+
+
 from sqlalchemy import text
 
 from app.core import users
@@ -132,9 +134,9 @@ def test_a_erase_during_write_discards_stale_observation(db_client, teacher, see
     key = draft(db_client, teacher, supplies="").json()["input_id"]
     assert len(notes(db_client, teacher)) == 20
     with seeded_db.connect() as conn:
-        content, original, checks = conn.execute(text("""
+        content, original, checks = conn.execute(seed_text(conn, """
             SELECT content,ai_original,open_checks FROM daily_notes WHERE input_id=:key AND child_id=:child
-        """), dict(key=key, child=seed.CHILD)).one()
+        """, reads=('daily_notes.content', 'daily_notes.ai_original', 'daily_notes.open_checks')), dict(key=key, child=seed.CHILD)).one()
         assert "지울 관찰" not in str((content, original, checks))
         assert "블록 놀이" in str(content)
         assert any(c["kind"] == "draft_failed" for c in checks)

@@ -1,5 +1,8 @@
 """T29 그래프의 체크포인트와 중복 요청 처리 경계를 실제 DB에서 확인한다."""
 
+from db.seeds.pii import seed_text
+
+
 from dataclasses import replace
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
@@ -60,9 +63,9 @@ def graph_request(db_client, monkeypatch, kind="inquiry"):
 
 def card_for(seeded_db, request_id, kind):
     with seeded_db.connect() as connection:
-        return connection.execute(text("""
+        return connection.execute(seed_text(connection, """
             SELECT * FROM cards WHERE request_id=:id AND kind=:kind ORDER BY created_at DESC,id DESC LIMIT 1
-        """), {"id": request_id, "kind": kind}).mappings().one()
+        """, reads=('cards.check_result', 'cards.draft')), {"id": request_id, "kind": kind}).mappings().one()
 
 
 def teacher_auth():

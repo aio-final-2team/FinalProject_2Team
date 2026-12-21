@@ -1,9 +1,12 @@
 """T46 팀 확인 전 초안: 보호자 요청부터 실제 확인·완료와 알림장까지 두 모드로 검사해요."""
 
+from db.seeds.pii import seed_event_query
+from db.seeds.pii import fixture_json_rewrite, seed_text
+
+
 from uuid import UUID, uuid4
 
 import pytest
-from db.seeds.pii import seed_text
 from sqlalchemy import text
 
 from app.core.field_crypto import encrypt
@@ -48,7 +51,7 @@ def events(mode, rid):
     if mode == "mock":
         return [e.__dict__ for e in store.events_of(UUID(rid))]
     with transaction() as connection:
-        return [dict(e) for e in connection.execute(text("SELECT * FROM events WHERE request_id=:id ORDER BY id"),
+        return [dict(e) for e in connection.execute(seed_event_query(connection, """SELECT id,org_id,request_id,card_id,actor_type,actor_id,agent_name,action,from_status,to_status,jsonb_build_object('detail',detail,'secure_detail',secure_detail) AS detail,created_at,daily_note_id FROM events WHERE request_id=:id ORDER BY id"""),
                                                    {"id": rid}).mappings()]
 
 
@@ -73,7 +76,7 @@ def test_care_values_live_on_request_and_receipt_only_names_fields(client, paren
         stored = store.state().requests[UUID(rid)].care_detail
     else:
         with transaction() as connection:
-            stored = connection.scalar(text("SELECT care_detail FROM requests WHERE id=:id"), {"id": rid})
+            stored = connection.scalar(seed_text(connection, "SELECT care_detail FROM requests WHERE id=:id", reads=('requests.care_detail',)), {"id": rid})
     assert stored == expected
     receipt = next(e for e in events(care_backend, rid) if e["action"] == "created" and e["to_status"] == "received")
     assert set(receipt["detail"]) == {"trace_id", "fields"}
@@ -261,7 +264,7 @@ def test_note_lines_show_current_care_state_and_sync_completion(client, parent, 
         assert saved_content(note.content) == saved_content(current["content"])
     else:
         with transaction() as connection:
-            row = connection.execute(text("SELECT content,ai_original FROM daily_notes WHERE id=:id"),
+            row = connection.execute(seed_text(connection, "SELECT content,ai_original FROM daily_notes WHERE id=:id", reads=('daily_notes.content', 'daily_notes.ai_original')),
                                      {"id": original["id"]}).mappings().one()
             assert all("request_status" not in i for i in row["content"]["items"])
             assert saved_content(row["ai_original"]) == saved_content(original["content"])
@@ -389,7 +392,7 @@ def test_unregistered_pickup_notice_distinguishes_identity_and_request(client, p
         else:
             from app.modules.requests.events import record
             with transaction() as connection:
-                req = connection.execute(seed_text(connection, "SELECT * FROM requests WHERE id=:id FOR NO KEY UPDATE", reads=('requests.title', 'requests.body')),
+                req = connection.execute(seed_text(connection, "SELECT * FROM requests WHERE id=:id FOR NO KEY UPDATE", reads=('requests.title', 'requests.body', 'requests.care_detail')),
                                          {"id": rid}).mappings().one()
                 record(connection, req, "checked", **detail)
     director_notices = [n for n in notices(care_backend, rid) if str(n["recipient_id"]) == str(seed.DIRECTOR)]
@@ -621,7 +624,7 @@ def test_parent_medication_patch_updates_values_missing_fields_and_invalidates_o
         assert stored.care_detail["medication_dose"] == "[TEST] 2mL" and stored.missing_fields == []
     else:
         with transaction() as connection:
-            stored = connection.execute(text("SELECT care_detail,missing_fields FROM requests WHERE id=:id"), {"id": rid}).mappings().one()
+            stored = connection.execute(seed_text(connection, "SELECT care_detail,missing_fields FROM requests WHERE id=:id", reads=('requests.care_detail',)), {"id": rid}).mappings().one()
             assert stored["care_detail"]["medication_dose"] == "[TEST] 2mL" and stored["missing_fields"] == []
     update = next(e for e in events(care_backend, rid) if e["action"] == "care_updated")
     assert set(update["detail"]["fields"]) == {"medication_dose", "medication_time"}
@@ -782,7 +785,7 @@ def test_pickup_time_create_stores_exact_value(client, parent, teacher, care_bac
         stored = store.state().requests[UUID(rid)].care_detail
     else:
         with transaction() as connection:
-            stored = connection.scalar(text("SELECT care_detail FROM requests WHERE id=:id"), {"id": rid})
+            stored = connection.scalar(seed_text(connection, "SELECT care_detail FROM requests WHERE id=:id", reads=('requests.care_detail',)), {"id": rid})
     assert stored["pickup_time"] == pickup_time
     confirmed = decide(client, teacher, rid, **({"pickup_guardian_id": str(seed.PARENT)} if registered else {}))
     assert confirmed.status_code == 200, confirmed.text
@@ -879,7 +882,7 @@ def test_legacy_pickup_time_is_null_without_extracting_body_or_changing_note(
         store.state().requests[UUID(rid)].care_detail.pop("pickup_time")
     else:
         with transaction() as connection:
-            connection.execute(text("UPDATE requests SET care_detail=care_detail-'pickup_time' WHERE id=:id"), {"id": rid})
+            fixture_json_rewrite(connection, 'requests.care_detail', 'id=:id', {"id": rid}, lambda value, values: {k:v for k,v in value.items() if k!="pickup_time"})
     assert client.get(f"{BASE}/requests/{rid}", headers=parent).json()["care"]["pickup_time"] is None
     request = note_input(client, teacher, care_backend, monkeypatch)[rid]
     assert request["care"]["pickup_time"] is None

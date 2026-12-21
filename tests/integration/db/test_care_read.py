@@ -1,5 +1,8 @@
 """[TEST] 글로만 온 투약·귀가 요청을 AI가 읽어 빈 칸을 채우는 흐름을 임시 DB에서 검사해요."""
 
+from db.seeds.pii import seed_text
+
+
 from dataclasses import replace
 from datetime import datetime, timedelta
 from types import SimpleNamespace
@@ -59,7 +62,7 @@ def test_text_only_medication_request_stops_warning_about_what_the_parent_wrote(
     assert care_read.read_care(rid, reader) is True
     assert listed(db_client, rid)["missing_fields"] == [] and listed(db_client, rid)["version"] == 1
     with seeded_db.connect() as connection:  # 어느 칸을 AI가 채웠는지 남아요. 이력(events)은 늘지 않아요
-        assert connection.scalar(text("SELECT care_detail->'ai_read_fields' FROM requests WHERE id=:id"), {"id": rid}) == [
+        assert connection.scalar(seed_text(connection, "SELECT care_detail FROM requests WHERE id=:id", reads=('requests.care_detail',)), {"id": rid}).get("ai_read_fields") == [
             "medication_dose", "medication_name", "medication_time"]
         assert connection.scalar(text("SELECT count(*) FROM events WHERE request_id=:id"), {"id": rid}) == 1
     care = db_client.get(f"{BASE}/requests/{rid}", headers=login(db_client, "teacher01")).json()["care"]
@@ -103,7 +106,7 @@ def test_model_failure_leaves_the_request_for_the_next_sweep(db_client, seeded_d
     rid = submit(db_client, "medication", "[TEST] 점심 먹고 콧물 시럽 2.5ml 먹여 주세요.")
     assert care_read.read_care(rid, Reader(ModelError("[TEST] 모델 오류"))) is False
     with seeded_db.connect() as connection:
-        assert "ai_read_fields" not in connection.scalar(text("SELECT care_detail FROM requests WHERE id=:id"), {"id": rid})
+        assert "ai_read_fields" not in connection.scalar(seed_text(connection, "SELECT care_detail FROM requests WHERE id=:id", reads=('requests.care_detail',)), {"id": rid})
     reader = Reader({"medication_name": "콧물 시럽", "medication_dose": "2.5ml", "medication_time": "점심 먹고"})
     monkeypatch.setenv("LLM_MODEL_SUPERVISOR", "[TEST]")
     monkeypatch.setattr(care_read, "OpenAIModel", lambda role: reader)
@@ -177,7 +180,7 @@ def test_a_care_quotes_only_empty_fields_and_keeps_review_private(db_client, see
         assert req["status"] == "received" and req["missing_fields"] == ["medication_dose"]
         assert req["care_detail"]["medication_name"] == "보호자 입력"
         assert req["care_detail"]["medication_time"] == "점심 뒤"
-        review = conn.execute(text("SELECT * FROM agent_reviews WHERE incident_id=:id"), dict(id=rid)).mappings().one()
+        review = conn.execute(seed_text(conn, "SELECT * FROM agent_reviews WHERE incident_id=:id", reads=('agent_reviews.payload',)), dict(id=rid)).mappings().one()
         assert review["kind"] == "needs_info" and review["role"] == "note" and review["card_id"] is None
         assert review["payload"] == {"text": "투약 요청에서 투약 용량 칸이 비어 있어요. 돌봄 화면에서 확인해 주세요.", "evidence_ids": [rid]}
         assert not conn.scalar(text("SELECT count(*) FROM cards WHERE request_id=:id"), dict(id=rid))
@@ -265,14 +268,14 @@ def test_a_care_syncs_unsent_note_and_masks_personal_evidence(db_client, seeded_
             INSERT INTO daily_note_inputs(org_id,classroom_id,note_date,author_id)
             VALUES (:org,:room,current_date,:teacher) RETURNING id
         """), args)
-        note = conn.scalar(text("""
+        note = conn.scalar(seed_text(conn, """
             INSERT INTO daily_notes(org_id,input_id,child_id,note_date,content)
-            VALUES (:org,:batch,:child,current_date,'{"items":[]}') RETURNING id
-        """), dict(args, batch=batch))
+            VALUES (:org,:batch,:child,current_date,CAST(:_pii_content AS jsonb)) RETURNING id
+        """, writes={'_pii_content': 'daily_notes.content'}, defaults={'_pii_content': '{"items": []}'}), dict(args, batch=batch))
         ports.care_changed(conn, seed.ORG, UUID(rid), "received")
     agent.answer = dict(medication_time="점심 뒤", medication_dose="2.5ml")
     assert run_note(rid).needs_info
     with seeded_db.connect() as conn:
-        line, = conn.scalar(text("SELECT content->'items' FROM daily_notes WHERE id=:id"), dict(id=note))
+        line, = conn.scalar(seed_text(conn, 'SELECT content FROM daily_notes WHERE id=:id', reads=('daily_notes.content',)), dict(id=note)).get("items")
         assert "시럽 2.5ml, 점심 뒤" in line["value"] and "아직 투약 완료 표시 전" in line["value"]
         assert line["source"]["request_id"] == rid

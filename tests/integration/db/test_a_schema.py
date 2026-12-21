@@ -20,6 +20,8 @@ from db.seeds.consultations import seed_consultations
 from db.seeds.demo import seed_demo
 from tests.integration.db.test_migrations import CATALOG_0037, CATALOG_0038, HEAD_CATALOG, catalog, schema_dump
 
+pytestmark = pytest.mark.usefixtures('pii_migration_vectors')
+
 WORK = {"agent_dispatch", "agent_holds"}
 REVIEWS = {"agent_reviews", "event_checks"}
 
@@ -163,20 +165,24 @@ def test_one_open_correction_across_incidents(conn):
     def item(room):
         return dispatch(conn, room=room, work="event_check", role="schedule")
 
+    from app.core.field_crypto import blind_index
+    from db.seeds.pii import seed_text
+    def params(value):
+        return dict(value, event_index=blind_index(value["event"], field='event_checks.event_key', normalize=lambda v:v))
     add = """
-        INSERT INTO event_checks(org_id,dispatch_id,classroom_id,event_key,facts,conflicts,source_version)
-        SELECT org_id,id,classroom_id,:event,'[]',CAST(:conflicts AS jsonb),1 FROM agent_dispatch WHERE id=:item
+        INSERT INTO event_checks(org_id,dispatch_id,classroom_id,event_key,event_key_index,facts,conflicts,source_version)
+        SELECT org_id,id,classroom_id,:event,:event_index,'[]',CAST(:conflicts AS jsonb),1 FROM agent_dispatch WHERE id=:item
         RETURNING has_conflict
     """
     first = dict(item=item(seed.CLASS_STAR), event="trip", conflicts='[{"date":"2026-12-16"}]')
     second = first | {"item": item(seed.CLASS_STAR)}
-    assert conn.scalar(text(add), first) is True
-    reject(conn, "23505", add, **second)
-    assert conn.scalar(text(add), second | {"conflicts": "[]"}) is False
-    conn.execute(text(add), second | {"event": "concert"})
-    conn.execute(text(add), first | {"item": item(seed.CLASS_SUN)})
-    conn.execute(text("UPDATE event_checks SET resolved_at=now() WHERE dispatch_id=:item"), first)
-    assert conn.scalar(text(add), second) is True
+    assert conn.scalar(seed_text(conn, add, writes={"event":'event_checks.event_key',"conflicts":'event_checks.conflicts'}), params(first)) is True
+    reject(conn, "23505", seed_text(conn, add, writes={"event": "event_checks.event_key", "conflicts": "event_checks.conflicts"}), **params(second))
+    assert conn.scalar(seed_text(conn, add, writes={"event":'event_checks.event_key',"conflicts":'event_checks.conflicts'}), params(second | {"conflicts": "[]"})) is False
+    conn.execute(seed_text(conn, add, writes={"event":'event_checks.event_key',"conflicts":'event_checks.conflicts'}), params(second | {"event": "concert"}))
+    conn.execute(seed_text(conn, add, writes={"event":'event_checks.event_key',"conflicts":'event_checks.conflicts'}), params(first | {"item": item(seed.CLASS_SUN)}))
+    conn.execute(text("UPDATE event_checks SET resolved_at=now() WHERE dispatch_id=:item"), params(first))
+    assert conn.scalar(seed_text(conn, add, writes={"event":'event_checks.event_key',"conflicts":'event_checks.conflicts'}), params(second)) is True
 
 
 def test_review_null_child_and_edit_version(conn):

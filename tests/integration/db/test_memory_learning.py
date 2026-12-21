@@ -1,11 +1,12 @@
 """[TEST] 가짜 모델만 써서 커밋 뒤 학습과 다음 작성 입력을 확인해요."""
 
 import json
+from db.seeds.pii import fixture_json_rewrite, seed_text
+
 from datetime import datetime
 from types import SimpleNamespace
 
 import pytest
-from db.seeds.pii import seed_text
 from sqlalchemy import text
 
 from app.core.field_crypto import encrypt
@@ -135,7 +136,7 @@ def saved_draft(db_client, seeded_db, monkeypatch):
     monkeypatch.setattr(embedding, "enabled", lambda: True)
     monkeypatch.setattr(embedding, "embed", lambda texts: [[1.0] + [0.0] * 1023])
     with transaction() as connection:
-        chunk = connection.execute(text("SELECT id,content FROM document_chunks WHERE document_id=:id LIMIT 1"),
+        chunk = connection.execute(seed_text(connection, "SELECT id,content FROM document_chunks WHERE document_id=:id LIMIT 1", reads=('document_chunks.content',)),
                                    {"id": seed.NOTICE}).mappings().one()
     setup_graph(seeded_db, monkeypatch, {"text": "[TEST] 행사는 함께 참여해요.", "no_evidence": False, "conflict": False,
                                        "evidence": [{"chunk_id": chunk["id"], "quote": chunk["content"]}]})
@@ -187,9 +188,8 @@ def test_embedding_failure_keeps_approval_and_lookup_falls_back(db_client, seede
     monkeypatch.setenv("LLM_MODEL_MEMORY", "")
     card, _, _ = create_card(db_client, "[TEST] 준비물 알려 주세요")
     with transaction() as connection:
-        connection.execute(text("UPDATE cards SET draft=draft || CAST(:flags AS jsonb) WHERE id=:id"),
-                           {"id": card["id"], "flags": json.dumps({"no_evidence": False})})
-        chunk = connection.execute(text("SELECT org_id,id,content FROM document_chunks WHERE document_id=:doc LIMIT 1"),
+        fixture_json_rewrite(connection, 'cards.draft', 'id=:id', {"id": card["id"], "flags": json.dumps({"no_evidence": False})}, lambda value, values: dict(value, **json.loads(values["flags"])))
+        chunk = connection.execute(seed_text(connection, "SELECT org_id,id,content FROM document_chunks WHERE document_id=:doc LIMIT 1", reads=('document_chunks.content',)),
                                    {"doc": seed.NOTICE}).mappings().one()
         connection.execute(seed_text(connection, """INSERT INTO card_evidence(card_id,org_id,chunk_id,rank,quote)
             VALUES (:card,:org_id,:id,1,:content)""", writes={'content': 'card_evidence.quote'}),
@@ -198,7 +198,7 @@ def test_embedding_failure_keeps_approval_and_lookup_falls_back(db_client, seede
     with transaction() as connection:
         assert connection.scalar(text("SELECT count(*) FROM saved_answers")) == 0
         assert connection.scalar(text("SELECT count(*) FROM events WHERE agent_name='memory' AND action='tool_failed'")) == 1
-        req = dict(connection.execute(seed_text(connection, "SELECT * FROM requests WHERE id=:id", reads=('requests.title', 'requests.body')), {"id": card["request_id"]}).mappings().one())
+        req = dict(connection.execute(seed_text(connection, "SELECT * FROM requests WHERE id=:id", reads=('requests.title', 'requests.body', 'requests.care_detail')), {"id": card["request_id"]}).mappings().one())
     assert find_saved_answer(req) is None
 
 
@@ -211,7 +211,7 @@ def test_active_answer_rule_reaches_answer_writer_but_slot_rule_does_not(db_clie
             connection.execute(seed_text(connection, """
                 INSERT INTO memory_rules (org_id,owner_id,reason_code,rule_text,rule_json,status)
                 VALUES (:org,:owner,:code,:text,CAST(:json AS jsonb),:status)
-            """, writes={'text': 'memory_rules.rule_text'}), {"org": seed.ORG, "owner": seed.TEACHER, "code": code, "text": rule_text,
+            """, writes={"text": 'memory_rules.rule_text', "json": 'memory_rules.rule_json'}), {"org": seed.ORG, "owner": seed.TEACHER, "code": code, "text": rule_text,
                    "json": json.dumps({"reason_code": code}), "status": status})
     card, _, _ = create_card(db_client, "[TEST] 준비물 알려 주세요")
     assert graph_agent._load_request_memory(card["request_id"]) == [

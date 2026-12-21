@@ -24,7 +24,7 @@ def save(connection, *, body="[TEST] 가방 분실", created_at=None, topic=None
     return dict(connection.execute(seed_text(connection, """
         INSERT INTO requests (org_id,classroom_id,child_id,requester_id,client_request_id,type,body,title,created_at,topic_key)
         VALUES (:org,:class,:child,:parent,:key,'complaint',:body,:_fixture_title,coalesce(:at,now()),:topic) RETURNING *
-    """, reads=('requests.title', 'requests.body'), writes={'body': 'requests.body', '_fixture_title': 'requests.title'}), copy_params({"org": seed.ORG, "class": seed.CLASS_STAR, "child": seed.CHILD, "parent": seed.PARENT,
+    """, reads=('requests.title', 'requests.body', 'requests.care_detail'), writes={"body": 'requests.body', '_fixture_title': 'requests.title'}), copy_params({"org": seed.ORG, "class": seed.CLASS_STAR, "child": seed.CHILD, "parent": seed.PARENT,
            "key": str(uuid4()), "body": body, "at": created_at, "topic": topic}, _fixture_title='body')).mappings().one())
 
 
@@ -148,7 +148,7 @@ def test_high_risk_notifications_persist_configured_after_hours_delivery_without
         rid = save(connection, body=body)["id"]
     agent_stub.run_request(rid)
     with seeded_db.begin() as connection:
-        req = connection.execute(seed_text(connection, "SELECT * FROM requests WHERE id=:id", reads=('requests.title', 'requests.body')), {"id": rid}).mappings().one()
+        req = connection.execute(seed_text(connection, "SELECT * FROM requests WHERE id=:id", reads=('requests.title', 'requests.body', 'requests.care_detail')), {"id": rid}).mappings().one()
         event = connection.execute(text("""
             UPDATE events SET created_at=:at WHERE request_id=:id AND action='escalated' RETURNING *
         """), {"id": rid, "at": at}).mappings().one()

@@ -1,11 +1,13 @@
 """T39 거절 기억·규칙 제안·주인 결정을 두 백엔드의 HTTP로 확인해요."""
 
+from db.seeds.pii import seed_text
+
+
 from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 from uuid import UUID, uuid4
 
 import pytest
-from db.seeds.pii import seed_text
 from sqlalchemy import text
 
 from app import backend
@@ -90,7 +92,7 @@ def test_third_rejection_proposes_one_card_and_retry_does_not_duplicate(client, 
     else:
         with transaction() as connection:
             saved_sources = [str(cid) for cid in connection.scalars(text("SELECT source_card_id FROM memories"))]
-            assert connection.scalar(text("SELECT rule_json FROM memory_rules WHERE id=:id"),
+            assert connection.scalar(seed_text(connection, "SELECT rule_json FROM memory_rules WHERE id=:id", reads=('memory_rules.rule_json',)),
                                      {"id": rule_id}) == {"reason_code": "tone"}
             assert connection.scalar(text("SELECT due_at FROM cards WHERE id=:id"), {"id": proposal_id}) is None
     assert set(source_cards) <= set(saved_sources)
@@ -345,7 +347,7 @@ def test_rejection_memory_without_source_request_masks_organization_names(client
         mock_memories.remember_rejection(user, card, "reject", "other", reason)
     else:
         with transaction() as connection:
-            card = dict(connection.execute(text("SELECT * FROM cards WHERE id=:id"), {"id": cid}).mappings().one())
+            card = dict(connection.execute(seed_text(connection, "SELECT * FROM cards WHERE id=:id", reads=('cards.check_result', 'cards.draft')), {"id": cid}).mappings().one())
             card["request_id"] = None
             db_memories.remember_rejection(connection, user, card, "reject", "other", reason)
     assert memories(client, teacher)[0]["content"] == "[TEST] ○○이와 다른 반 ○○도 확인해 주세요"
@@ -365,7 +367,7 @@ def test_deleted_memory_erases_content_and_structured_but_keeps_audit_row(
         with transaction() as connection:
             content, structured, deleted_at, source = connection.execute(seed_text(connection, """
                 SELECT content,structured,deleted_at,source_card_id FROM memories WHERE id=:id
-            """, reads=('memories.content',)), {"id": memory_id}).one()
+            """, reads=('memories.content', 'memories.structured')), {"id": memory_id}).one()
             assert content == "" and structured == {} and deleted_at and source
 
 

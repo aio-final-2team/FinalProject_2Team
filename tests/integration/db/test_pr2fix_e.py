@@ -1,5 +1,8 @@
 """[TEST] A 상담·회신과 행사 점검의 실제 저장 경로를 확인한다."""
 
+from db.seeds.pii import seed_text
+
+
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from datetime import datetime, time, timedelta
@@ -8,7 +11,6 @@ from types import SimpleNamespace
 from uuid import uuid4
 
 import pytest
-from db.seeds.pii import seed_text
 from sqlalchemy import text
 
 from agents.graphs.dispatch import _save
@@ -192,5 +194,5 @@ def test_expired_care_worker_cannot_write_after_reclaim(db_client, seeded_db, ag
         run_note(rid)
     assert failed.value.subgroup(ValueError) and "유효한 선점" in str(failed.value.exceptions[0])
     with seeded_db.connect() as conn:
-        detail = conn.scalar(text("SELECT care_detail FROM requests WHERE id=:id"), dict(id=rid))
+        detail = conn.scalar(seed_text(conn, "SELECT care_detail FROM requests WHERE id=:id", reads=('requests.care_detail',)), dict(id=rid))
         assert not detail.get("pickup_relation")

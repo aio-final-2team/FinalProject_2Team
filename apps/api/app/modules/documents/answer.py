@@ -7,7 +7,7 @@ from datetime import datetime, timedelta
 from types import SimpleNamespace
 
 from sqlalchemy import text
-from app.core.pii_fields import read_value
+from app.core.pii_fields import pii_json, read_value
 from app.core.db import transaction
 from app.core import config, users
 from app.core.constants import REJECTION_REASON_LABELS
@@ -190,10 +190,10 @@ def save_evidence(connection, card, answer):
 
 def save_legacy_metadata(connection, card):
     # shortcut: 09에 편집판을 유지하는 명령이 생기면 최초 개인 근거·빈 회신 사유의 저장을 옮긴다.
-    connection.execute(text("""
+    connection.execute(pii_json("""
         UPDATE cards SET draft=CAST(:draft AS jsonb),check_result=CAST(:check AS jsonb)
         WHERE org_id=:org AND id=:id
-    """), dict(org=card["org_id"], id=card["id"], draft=json.dumps(card["draft"]),
+    """, writes={"draft": 'cards.draft', 'check': 'cards.check_result'}), dict(org=card["org_id"], id=card["id"], draft=json.dumps(card["draft"]),
                check=json.dumps(card["check_result"]) if card.get("check_result") is not None else None))
 
 

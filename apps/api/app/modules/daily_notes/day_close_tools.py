@@ -1,12 +1,13 @@
 """오늘 마무리 진행 AI의 교사·반·날짜 범위 실제 도구함."""
 
+from app.core.pii_fields import event_write, pii_json
+
 import json
 import logging
 from datetime import datetime
 from time import monotonic
 from uuid import uuid4
 
-from app.core.pii_fields import pii_text
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
@@ -78,19 +79,19 @@ class DayCloseToolbox:
 
         with transaction() as connection:
             counts = {status: 0 for status in ("draft", "needs_check", "ready", "sent")}
-            note_rows = connection.execute(text("""
+            note_rows = connection.execute(pii_json("""
                 SELECT n.status,n.open_checks FROM daily_notes n
                 JOIN daily_note_inputs i ON (i.id,i.org_id)=(n.input_id,n.org_id)
                 WHERE n.org_id=:org AND i.classroom_id=:class AND i.note_date=:day
-            """), {"org": self.user.org_id, "class": self.classroom_id, "day": self.date}).mappings()
+            """, reads=('daily_notes.open_checks',)), {"org": self.user.org_id, "class": self.classroom_id, "day": self.date}).mappings()
             failed_count = 0
             for row in note_rows:
                 counts[row["status"]] = counts.get(row["status"], 0) + 1
                 failed_count += sum(check.get("kind") == "draft_failed" for check in row["open_checks"])
-            entry = connection.execute(pii_text("""
+            entry = connection.execute(pii_json("""
                 SELECT id,draft_status,child_memos,activity_items,activities FROM daily_note_inputs
                 WHERE org_id=:org AND classroom_id=:class AND note_date=:day
-            """, reads=('daily_note_inputs.activities',)), {"org": self.user.org_id, "class": self.classroom_id, "day": self.date}).mappings().one_or_none()
+            """, reads=('daily_note_inputs.activities', 'daily_note_inputs.child_memos', 'daily_note_inputs.activity_items')), {"org": self.user.org_id, "class": self.classroom_id, "day": self.date}).mappings().one_or_none()
             children = connection.scalar(text("""
                 SELECT count(*) FROM children WHERE org_id=:org AND classroom_id=:class
             """), {"org": self.user.org_id, "class": self.classroom_id})
@@ -246,8 +247,8 @@ def _error(error):
 
 def _record_event(*, user, action, detail):
     with transaction() as connection:
-        connection.execute(text("""
-            INSERT INTO events(org_id,actor_type,actor_id,agent_name,action,detail)
-            VALUES (:org,'user',:actor,'day_close',:action,CAST(:detail AS jsonb))
-        """), {"org": user.org_id, "actor": user.id, "action": action,
+        event_write(connection, """
+            INSERT INTO events(org_id,actor_type,actor_id,agent_name,action,detail,secure_detail)
+            VALUES (:org,'user',:actor,'day_close',:action,CAST(:detail AS jsonb),:secure_detail)
+        """, {"org": user.org_id, "actor": user.id, "action": action,
                "detail": json.dumps(detail, ensure_ascii=False)})

@@ -4,6 +4,9 @@
 요청은 시드의 가상 보호자 요청 GR-16(하람 보호자 "내일 준비물 있나요?")과 같은 내용이다.
 """
 
+from db.seeds.pii import seed_text
+
+
 from dataclasses import replace
 from uuid import uuid4
 
@@ -111,7 +114,7 @@ def test_out_of_scope_inquiry_uses_started_design(db_client, seeded_db, monkeypa
     assert reply["sender_type"] == "agent" and reply["body"].strip()
     assert all(s not in reply["body"] for s in ("C-DEMO-02", "[TEST]", body.removeprefix("[TEST] ")))
     with seeded_db.connect() as connection:
-        card = connection.execute(text("SELECT * FROM cards WHERE request_id=:id"),
+        card = connection.execute(seed_text(connection, "SELECT * FROM cards WHERE request_id=:id", reads=('cards.check_result', 'cards.draft')),
                                   {"id": request_id}).mappings().one()
         assert not connection.scalar(text("""
             SELECT count(*) FROM notifications n JOIN requests r ON r.id=n.request_id

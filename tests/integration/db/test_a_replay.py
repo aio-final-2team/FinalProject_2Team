@@ -1,4 +1,5 @@
 """[TEST] 실제 주인 포트와 배정 저장소에 같은 대본을 두 실행 방법으로 재생한다."""
+
 import json
 import os
 from dataclasses import replace
@@ -98,7 +99,7 @@ def prepare(engine, case, job, patch):
             row = conn.execute(seed_text(conn, """
                 INSERT INTO daily_note_inputs(org_id,classroom_id,note_date,author_id,draft_status,activities)
                 VALUES (:org,:room,current_date,:teacher,'running',:activity) RETURNING *,xmin::text AS token
-            """, reads=('daily_note_inputs.activities', 'daily_note_inputs.supplies'), writes={'activity': 'daily_note_inputs.activities'}), dict(org=ORG, room=ROOM, teacher=seed.TEACHER, activity="" if case == "H5" else "[TEST] 놀이")).mappings().one()
+            """, reads=('daily_note_inputs.activities', 'daily_note_inputs.supplies', 'daily_note_inputs.activity_items', 'daily_note_inputs.child_memos'), writes={'activity': 'daily_note_inputs.activities'}), dict(org=ORG, room=ROOM, teacher=seed.TEACHER, activity="" if case == "H5" else "[TEST] 놀이")).mappings().one()
             incident, root = review.enqueue(conn, row)
             inputs["close_inputs"] = (bool(row["activities"]), False, False)
             draft = CardDraft(job, job, dict(content={}, open_checks=[], original="{}"), seed.CHILD)

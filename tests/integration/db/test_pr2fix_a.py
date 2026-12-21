@@ -1,7 +1,10 @@
 """[TEST] 상담·접수·카드의 시작 경로별 회귀 시험."""
 
+from db.seeds.pii import seed_event_query
+from db.seeds.pii import fixture_event_rows, seed_text
+
+
 import pytest
-from db.seeds.pii import seed_text
 from sqlalchemy import text
 
 from app.mock import seed
@@ -20,8 +23,8 @@ def test_legacy_reassign_ignores_new_teacher_preferences(db_client, seeded_db):
         conn.execute(text("DELETE FROM staff_busy_blocks"))
         conn.execute(seed_text(conn, """
             INSERT INTO memory_rules (org_id,owner_id,reason_code,rule_text,rule_json,status)
-            VALUES (:org,:owner,'slot_unavailable',:_pii_rule_text,'{"after":"16:00"}','active')
-        """, writes={'_pii_rule_text': 'memory_rules.rule_text'}, defaults={'_pii_rule_text': '[TEST] 오후부터'}), dict(org=seed.ORG, owner=seed.TEACHER_OTHER))
+            VALUES (:org,:owner,'slot_unavailable',:_pii_rule_text,CAST(:_pii_rule_json AS jsonb),'active')
+        """, writes={'_pii_rule_text': 'memory_rules.rule_text', '_pii_rule_json': 'memory_rules.rule_json'}, defaults={'_pii_rule_text': '[TEST] 오후부터', '_pii_rule_json': '{"after": "16:00"}'}), dict(org=seed.ORG, owner=seed.TEACHER_OTHER))
     rid, cid, slot = prepare_chosen(db_client)
     reassign(db_client, cid)
     with seeded_db.connect() as conn:
@@ -38,14 +41,14 @@ def test_legacy_redraft_keeps_attempts_and_document_event(db_client, seeded_db):
     rid, cid = create(db_client, "inquiry")
     with seeded_db.begin() as conn:
         req = commands.get_request(conn, seed.ORG, rid)
-        card = conn.execute(text("""
-            UPDATE cards SET check_attempts=2,draft='{"previous_text":"[TEST] 이전","text":""}'
+        card = conn.execute(seed_text(conn, """
+            UPDATE cards SET check_attempts=2,draft=CAST(:_pii_draft AS jsonb)
             WHERE id=:cid RETURNING *
-        """), dict(cid=cid)).mappings().one()
+        """, reads=('cards.check_result', 'cards.draft'), writes={'_pii_draft': 'cards.draft'}, defaults={'_pii_draft': '{"previous_text": "[TEST] 이전", "text": ""}'}), dict(cid=cid)).mappings().one()
         result = dict(text="[TEST] 새 답", no_evidence=False, conflict=False, evidence=[])
         saved = reply_service.replace_reopened(conn, req, card, result)
-        event = conn.execute(text("""
-            SELECT agent_name,detail FROM events WHERE card_id=:cid AND action='drafted' ORDER BY id DESC LIMIT 1
+        event = conn.execute(seed_event_query(conn, """
+            SELECT agent_name,jsonb_build_object('detail',detail,'secure_detail',secure_detail) AS detail FROM events WHERE card_id=:cid AND action='drafted' ORDER BY id DESC LIMIT 1
         """), dict(cid=cid)).one()
         assert (saved["check_attempts"], event.agent_name, event.detail.get("redraft")) == (2, "document", True)
         assert "card_version" not in event.detail
@@ -230,7 +233,5 @@ def test_a_repeat_preference_preserves_proposal_and_event(db_client, seeded_db):
     first = propose("[TEST] 오후")
     assert first and propose("[TEST] 오후") == first
     with seeded_db.connect() as conn:
-        assert conn.scalar(text("""
-            SELECT count(*) FROM events WHERE card_id=:id AND action='info_requested' AND detail ? 'preferred_times'
-        """), dict(id=cid)) == 1
+        assert sum('preferred_times' in row["detail"] for row in fixture_event_rows(conn, "card_id=:id AND action='info_requested'", {"id": cid})) == 1
     assert propose("[TEST] 오전") != first

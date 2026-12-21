@@ -1,4 +1,7 @@
 """[TEST] 보호자 기억의 확인 전 차단과 가정·반 경계를 확인해요."""
+
+from db.seeds.pii import seed_text
+
 from uuid import uuid4
 import pytest
 from app import backend
@@ -300,7 +303,7 @@ def test_replacement_scope(client, parent, memory_backend, invalid):
     assert decide(client, parent, new).status_code == 200
     if memory_backend == "db":
         with transaction() as c:
-            data = c.scalar(text("SELECT structured FROM memories WHERE id=:id"), {"id": old["id"]})
+            data = c.scalar(seed_text(c, "SELECT structured FROM memories WHERE id=:id", reads=('memories.structured',)), {'id': old['id']})
     else:
         data = store.state().memories[old["id"]].structured
     assert data == old["structured"]

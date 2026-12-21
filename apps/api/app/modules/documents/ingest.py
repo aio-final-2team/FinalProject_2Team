@@ -13,13 +13,14 @@ API 3.x `POST /documents`(202)·`GET /documents/{id}`, DB `documents`·`document
 
 from __future__ import annotations
 
+from app.core.pii_fields import event_query, event_write, pii_text
+
 import hashlib
 import json
 import logging
 from datetime import datetime
 from uuid import uuid5
 
-from app.core.pii_fields import pii_text
 from sqlalchemy import text
 
 from app.core import config, scope
@@ -45,9 +46,9 @@ _ROW = """
         ARRAY(SELECT dc.classroom_id FROM document_classrooms dc
               WHERE (dc.document_id,dc.org_id)=(d.id,d.org_id) ORDER BY dc.classroom_id) AS classroom_ids,
         (SELECT count(*) FROM document_chunks ch WHERE (ch.document_id,ch.org_id)=(d.id,d.org_id)) AS chunk_count,
-        (SELECT e.detail FROM events e WHERE e.org_id=d.org_id AND e.action='tool_failed'
+        (SELECT jsonb_build_object('detail',e.detail,'secure_detail',e.secure_detail) FROM events e WHERE e.org_id=d.org_id AND e.action='tool_failed'
            AND e.detail->>'document_id'=CAST(d.id AS text) ORDER BY e.id DESC LIMIT 1) AS job_error,
-        (SELECT e.detail FROM events e WHERE e.org_id=d.org_id AND e.action='checked'
+        (SELECT jsonb_build_object('detail',e.detail,'secure_detail',e.secure_detail) FROM events e WHERE e.org_id=d.org_id AND e.action='checked'
            AND e.detail->>'document_id'=CAST(d.id AS text) ORDER BY e.id DESC LIMIT 1) AS job_check
     FROM documents d WHERE d.id=:id AND d.org_id=:org
 """
@@ -58,7 +59,7 @@ def _today():
 
 
 def _row(connection, org_id, document_id):
-    return connection.execute(pii_text(_ROW, reads=('documents.title', 'documents.source_url')), {"id": document_id, "org": org_id}).mappings().one_or_none()
+    return connection.execute(event_query(pii_text(_ROW, reads=('documents.title', 'documents.source_url')), columns=('job_error', 'job_check')), {"id": document_id, "org": org_id}).mappings().one_or_none()
 
 
 def in_scope(user, document_id):
@@ -84,7 +85,7 @@ def view(row, *, include_chunks=False) -> dict:
             chunks = connection.execute(pii_text("""
                 SELECT chunk_index AS index,location,content FROM document_chunks
                 WHERE document_id=:id AND org_id=:org ORDER BY chunk_index
-            """, reads=('document_chunks.location',)), {"id": row["id"], "org": row["org_id"]}).mappings().all()
+            """, reads=('document_chunks.location', 'document_chunks.content')), {"id": row["id"], "org": row["org_id"]}).mappings().all()
         item["chunks"] = [{**chunk, "suspicious": suspicious_chunk(chunk["content"])} for chunk in chunks]
     return item
 
@@ -175,7 +176,7 @@ def _others(connection, row, replaces_document_id) -> list[ParsedDocument]:
         chunks = connection.execute(pii_text("""
             SELECT chunk_index, location, content FROM document_chunks
             WHERE document_id=:id AND org_id=:org ORDER BY chunk_index
-        """, reads=('document_chunks.location',)), {"id": doc["id"], "org": doc["org_id"]}).mappings().all()
+        """, reads=('document_chunks.location', 'document_chunks.content')), {"id": doc["id"], "org": doc["org_id"]}).mappings().all()
         body = "\n".join(c["content"] for c in chunks)
         out.append(ParsedDocument(meta=_meta(doc), body=body, content_sha256=doc["content_sha256"],
                                   chunks=tuple(Chunk(c["chunk_index"], c["location"] or "", c["content"])
@@ -300,7 +301,7 @@ def event_check_calendar(conn, org, target, source_id):
         rows.extend(conn.execute(pii_text("""
             SELECT document_id,id AS chunk_id,location,content FROM document_chunks
             WHERE org_id=:org AND document_id=:id ORDER BY chunk_index
-        """, reads=("document_chunks.location",)), dict(org=org, id=source_id)).mappings())
+        """, reads=("document_chunks.location", "document_chunks.content")), dict(org=org, id=source_id)).mappings())
         rows = [dict(r, source=source["doc_type"], document_title=source["title"],
                      effective_from=source["effective_from"]) if r["document_id"] == source_id else r for r in rows]
     registered = (source["job_check"] or {}).get("conflicts", []) if source else []
@@ -357,7 +358,7 @@ def run_ingest(document_id, data: bytes, replaces, *, prior_type=None):
                 connection.execute(pii_text("""
                     INSERT INTO document_chunks (document_id, org_id, chunk_index, location, content)
                     VALUES (:d, :org, :i, :loc, :content)
-                """, writes={'loc': 'document_chunks.location'}), {"d": document_id, "org": row["org_id"], "i": chunk.index, "loc": chunk.location,
+                """, writes={'loc': 'document_chunks.location', 'content': 'document_chunks.content'}), {"d": document_id, "org": row["org_id"], "i": chunk.index, "loc": chunk.location,
                        "content": chunk.content})
             status = "conflict_pending" if conflicts else "active"
             supersedes = replaces if (replaces is not None and not conflicts) else None
@@ -373,13 +374,13 @@ def run_ingest(document_id, data: bytes, replaces, *, prior_type=None):
                     connection.execute(text(sql), params)
             if status == "active" and refresh:
                 sync_reminders(connection, row["org_id"], [*others, parsed])
-            version = connection.scalar(text("""
-                INSERT INTO events (org_id, actor_type, action, detail)
-                VALUES (:org, 'system', 'checked', CAST(:detail AS jsonb)) RETURNING id
-            """), {"org": row["org_id"], "detail": json.dumps(
+            version = event_write(connection, """
+                INSERT INTO events (org_id, actor_type, action, detail,secure_detail)
+                VALUES (:org, 'system', 'checked', CAST(:detail AS jsonb),:secure_detail) RETURNING id
+            """, {"org": row["org_id"], "detail": json.dumps(
                 {"document_id": str(document_id), "chunk_count": len(parsed.chunks), "conflicts": conflicts,
                  "suspicious_chunk_indexes": suspicious_indexes},
-                ensure_ascii=False)})
+                ensure_ascii=False)}).scalar()
             if config.settings.agent_design == "a" and affects_calendar(row["doc_type"]):
                 _enqueue_checks(connection, row, version)
     except Exception as error:  # noqa: BLE001 - 어떤 실패든 화면에 failed로 보이게 한다
@@ -388,9 +389,9 @@ def run_ingest(document_id, data: bytes, replaces, *, prior_type=None):
         with transaction() as connection:
             connection.execute(text("UPDATE documents SET ingest_status='failed' WHERE id=:id AND ingest_status='running'"),
                                {"id": document_id})
-            connection.execute(text("""
-                INSERT INTO events (org_id, actor_type, action, detail)
-                SELECT org_id, 'system', 'tool_failed', CAST(:detail AS jsonb) FROM documents WHERE id=:id
-            """), {"id": document_id, "detail": json.dumps(
+            event_write(connection, """
+                INSERT INTO events (org_id, actor_type, action, detail,secure_detail)
+                SELECT org_id, 'system', 'tool_failed', CAST(:detail AS jsonb),:secure_detail FROM documents WHERE id=:id
+            """, {"id": document_id, "detail": json.dumps(
                 {"document_id": str(document_id), "code": "UPSTREAM_UNAVAILABLE", "message": message},
                 ensure_ascii=False)})

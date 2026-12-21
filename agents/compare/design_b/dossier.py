@@ -1,9 +1,10 @@
 """알림장 마감 한 번에 필요한 자료와 아이별 사진 도구를 모아 구성해요."""
 
 import json
+import re
 from collections import defaultdict
 
-from app.core.pii_fields import read_rows
+from app.core.pii_fields import read_event_detail, read_rows
 from agents.guardrails.injection import suspicious_chunk
 from app.core.care import care_view
 from app.core.note_activities import activity_evidence
@@ -13,7 +14,8 @@ from . import queries
 
 def _care(box):
     rows = box._rows("""
-        SELECT r.id::text,r.child_id::text,r.type,r.body,r.care_detail,e.action,e.detail,e.created_at
+        SELECT r.id::text,r.child_id::text,r.type,r.body,r.care_detail,e.action,
+               jsonb_build_object('detail',e.detail,'secure_detail',e.secure_detail) AS detail,e.created_at
         FROM design_b.care_items r LEFT JOIN design_b.care_events e ON (e.org_id,e.request_id)=(r.org_id,r.id)
         WHERE r.org_id=:org AND r.classroom_id=:class AND (r.created_at AT TIME ZONE 'Asia/Seoul')::date=:today
           AND (CAST(:child AS uuid) IS NULL OR r.child_id=:child)
@@ -21,9 +23,10 @@ def _care(box):
           AND EXISTS (SELECT 1 FROM public.child_guardians g
                       WHERE (g.child_id,g.org_id,g.user_id)=(r.child_id,r.org_id,r.requester_id))
         ORDER BY r.created_at,r.id,e.id
-    """)
+    """, reads=("requests.body", "requests.care_detail"))
     groups, requests = defaultdict(list), defaultdict(list)
     for row in rows:
+        row["detail"] = read_event_detail(row["detail"]) if row["action"] else None
         groups[row["id"]].append(row)
     for events in groups.values():
         r = events[0]
@@ -35,7 +38,7 @@ def _care(box):
 
 def _menu(box):
     rows = box._rows(r"""
-        SELECT d.id AS document_id,d.title,string_agg(c.content,E'\n' ORDER BY c.chunk_index) AS text
+        SELECT d.id AS document_id,d.title,c.content AS text
         FROM design_b.documents d JOIN design_b.document_chunks c ON (c.document_id,c.org_id)=(d.id,d.org_id)
         WHERE d.org_id=:org AND d.doc_type='menu' AND d.status='active' AND d.ingest_status='succeeded'
           AND d.visibility IN ('parents','all') AND (d.effective_from IS NULL OR d.effective_from<=:today)
@@ -43,9 +46,16 @@ def _menu(box):
           AND (NOT EXISTS (SELECT 1 FROM design_b.document_classrooms dc WHERE dc.document_id=d.id AND dc.org_id=:org)
                OR EXISTS (SELECT 1 FROM design_b.document_classrooms dc
                           WHERE dc.document_id=d.id AND dc.org_id=:org AND dc.classroom_id=:class))
-        GROUP BY d.id ORDER BY bool_or(c.content ~ ('\|\s*' || :mmdd || '([^0-9]|$)')) DESC,
-                 d.effective_from DESC NULLS LAST,d.created_at DESC,d.id LIMIT 1
-    """, mmdd=str(box.s.today)[5:])
+        ORDER BY d.effective_from DESC NULLS LAST,d.created_at DESC,d.id,c.chunk_index
+    """, reads=("documents.title", "text=document_chunks.content"))
+    grouped, matches = {}, {}
+    for row in rows:
+        matches[row["document_id"]] = matches.get(row["document_id"], False) or bool(re.search(r"\|\s*" + str(box.s.today)[5:] + r"([^0-9]|$)", row["text"]))
+        if row["document_id"] in grouped:
+            grouped[row["document_id"]]["text"] += "\n" + row["text"]
+        else:
+            grouped[row["document_id"]] = row.copy()
+    rows = sorted(grouped.values(), key=lambda r: not matches[r["document_id"]])[:1]
     return rows[0] if rows and not suspicious_chunk(rows[0]["text"]) else None
 
 
@@ -64,7 +74,7 @@ def day_dossier(box):
         SELECT id,child_id::text,body FROM design_b.daily_records WHERE org_id=:org AND classroom_id=:class
           AND note_date=:today AND deleted_at IS NULL AND (CAST(:child AS uuid) IS NULL OR child_id=:child)
         ORDER BY created_at,id
-    """)
+    """, reads=("daily_records.body",))
     memos = defaultdict(list)
     for record in records:
         memos[record["child_id"]].append(record["body"])

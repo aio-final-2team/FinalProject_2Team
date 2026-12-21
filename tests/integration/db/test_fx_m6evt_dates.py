@@ -4,6 +4,7 @@ from datetime import timedelta
 
 import pytest
 from sqlalchemy import text
+from app.core.pii_fields import event_query
 
 from app.core.pii_fields import pii_text
 
@@ -137,7 +138,7 @@ def test_legacy_pending_response_and_history_remain_unchanged(seeded_db, monkeyp
                                     other_location="본문", other_value="2026-12-25")])
     assert ingest.view(notice) == expected
     with seeded_db.connect() as conn:
-        history = conn.execute(text("SELECT action,detail FROM events WHERE detail->>'document_id'=:id"),
+        history = conn.execute(event_query("SELECT action,jsonb_build_object('detail',detail,'secure_detail',secure_detail) AS detail FROM events WHERE detail->>'document_id'=:id"),
                                dict(id=str(notice["id"]))).all()
         assert history == [("checked", dict(document_id=str(notice["id"]), chunk_count=1,
                                             conflicts=expected["conflicts"], suspicious_chunk_indexes=[]))]

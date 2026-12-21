@@ -1,11 +1,13 @@
 """알림장 답장·준비물 확인을 같은 HTTP로 mock·시험 PG에 대조해요."""
 
+from db.seeds.pii import seed_text
+
+
 import json
 from concurrent.futures import ThreadPoolExecutor
 from uuid import UUID, uuid4
 
 import pytest
-from db.seeds.pii import seed_text
 from sqlalchemy import text
 
 from app.core.field_crypto import encrypt
@@ -192,7 +194,7 @@ def test_supplies_check_rejects_missing_or_empty_line(client, teacher, parent, r
             store.state().notes[UUID(note["id"])].content = {"items": items}
         else:
             with transaction() as connection:
-                connection.execute(text("UPDATE daily_notes SET content=CAST(:content AS jsonb) WHERE id=:id"),
+                connection.execute(seed_text(connection, "UPDATE daily_notes SET content=CAST(:content AS jsonb) WHERE id=:id", writes={"content": 'daily_notes.content'}),
                                    {"id": note["id"], "content": json.dumps({"items": items})})
     err(post(client, parent, note, "supplies-check"), 409, "INVALID_TRANSITION")
     assert next(n for n in note_list(client, teacher).json()["items"] if n["id"] == note["id"])["supplies_checked_at"] is None

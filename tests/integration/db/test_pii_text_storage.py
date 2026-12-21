@@ -14,6 +14,7 @@ from tests.integration.db.test_pii_texts import migration
 @pytest.fixture(autouse=True)
 def fake_migration_vectors(monkeypatch):
     from app.modules.documents import embedding
+    monkeypatch.setattr(embedding, 'enabled', lambda: True)
     monkeypatch.setattr(embedding, 'embed', lambda texts: [[1.0] + [0.0]*1023 for _ in texts])
 
 

@@ -1,5 +1,6 @@
 """알림장 상태 변경과 같은 트랜잭션에서 아이별 이력을 남긴다."""
 
+from app.core.pii_fields import event_query, event_write
 import json
 
 from sqlalchemy import text
@@ -18,10 +19,10 @@ def edited_child_ids(connection, input_id):
 
 
 def record(connection, note, action, /, *, actor_id=None, from_status=None, **detail):
-    connection.execute(text("""
-        INSERT INTO events (org_id, daily_note_id, actor_type, actor_id, action, from_status, to_status, detail)
-        VALUES (:org, :note, :actor_type, :actor, :action, :from_status, :to_status, CAST(:detail AS jsonb))
-    """), {"org": note["org_id"], "note": note["id"], "action": action,
+    event_write(connection, """
+        INSERT INTO events (org_id, daily_note_id, actor_type, actor_id, action, from_status, to_status, detail,secure_detail)
+        VALUES (:org, :note, :actor_type, :actor, :action, :from_status, :to_status, CAST(:detail AS jsonb),:secure_detail)
+    """, {"org": note["org_id"], "note": note["id"], "action": action,
            "actor_type": "user" if actor_id else "agent", "actor": actor_id,
            "from_status": from_status, "to_status": note["status"],
            "detail": json.dumps({"trace_id": identifier(active_trace_id.get()), **detail})})
@@ -30,8 +31,8 @@ def record(connection, note, action, /, *, actor_id=None, from_status=None, **de
 def run_state(connection, input_id):
     """A의 작업 시각·입력 판은 카드 편집판을 바꾸지 않는 실행 이력으로 복구한다."""
     state = {"input_version": 1}
-    for action, actor, detail, at in connection.execute(text("""
-        SELECT action,actor_id,detail,created_at FROM events
+    for action, actor, detail, at in connection.execute(event_query("""
+        SELECT action,actor_id,jsonb_build_object('detail',detail,'secure_detail',secure_detail) AS detail,created_at FROM events
         WHERE card_id IS NOT NULL AND detail->>'incident_id'=:key
           AND action IN ('agent_requeued','tool_called','held') ORDER BY id
     """), dict(key=str(input_id))):

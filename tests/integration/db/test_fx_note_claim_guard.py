@@ -6,6 +6,7 @@ from uuid import UUID, uuid4
 
 import pytest
 from sqlalchemy import text
+from app.core.pii_fields import pii_json
 
 from app.core.schedule import KST
 from app.mock import seed
@@ -46,7 +47,7 @@ def test_current_attempt_can_fill_empty_fields(db_client, seeded_db, agent, kind
         result = ports.review_care(conn, seed.ORG, event, replace(item, claim=claim))
         assert result.needs_info and not result.cards
     with seeded_db.connect() as conn:
-        req = conn.execute(text("SELECT status,care_detail FROM requests WHERE id=:id"),
+        req = conn.execute(pii_json("SELECT status,care_detail FROM requests WHERE id=:id", reads=('requests.care_detail',)),
                            dict(id=event.source_id)).mappings().one()
         assert req["status"] == "received" and req["care_detail"][field] == value
         assert req["care_detail"]["ai_read_fields"] == [field]
@@ -74,8 +75,8 @@ def test_invalid_claim_never_changes_care(db_client, seeded_db, agent, invalid):
             assert isinstance(ports.review_care(conn, seed.ORG, event, replace(item, claim=claim)),
                               care_service.SupersededCare)
     with seeded_db.connect() as conn:
-        assert not conn.scalar(text("SELECT care_detail->>'pickup_relation' FROM requests WHERE id=:id"),
-                               dict(id=event.source_id))
+        assert not conn.scalar(pii_json("SELECT care_detail FROM requests WHERE id=:id", reads=("requests.care_detail",)),
+                               dict(id=event.source_id)).get("pickup_relation")
 
 
 def test_claim_replaced_during_model_call_cannot_write(db_client, seeded_db, agent, monkeypatch):
@@ -93,5 +94,5 @@ def test_claim_replaced_during_model_call_cannot_write(db_client, seeded_db, age
         assert isinstance(ports.review_care(conn, seed.ORG, event, replace(item, claim=claim)),
                           care_service.SupersededCare)
     with seeded_db.connect() as conn:
-        assert not conn.scalar(text("SELECT care_detail->>'pickup_relation' FROM requests WHERE id=:id"),
-                               dict(id=event.source_id))
+        assert not conn.scalar(pii_json("SELECT care_detail FROM requests WHERE id=:id", reads=("requests.care_detail",)),
+                               dict(id=event.source_id)).get("pickup_relation")

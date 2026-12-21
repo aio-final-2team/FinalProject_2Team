@@ -11,6 +11,8 @@ from uuid import uuid4
 
 from sqlalchemy import text
 
+from app.core.pii_fields import pii_json
+
 from agents.graphs import note_audit
 from agents.graphs.daily_note import care_lines
 from app.api.schemas.views import OpenCheck
@@ -80,9 +82,9 @@ def record_sent_version(conn, note, sent_at, reason=None, previous=None):
         versions = [(note, sent_at, fingerprint(reason)["sha"] if reason else None)]
         if previous and previous["sent_at"]:
             versions.append((previous, previous["corrected_at"] or previous["sent_at"], None))
-        conn.execute(text("""INSERT INTO daily_note_sent_versions(org_id,note_id,version,content,sent_at,corrected_reason)
+        conn.execute(pii_json("""INSERT INTO daily_note_sent_versions(org_id,note_id,version,content,sent_at,corrected_reason)
             VALUES (:org,:note,:version,CAST(:content AS jsonb),:at,:reason) ON CONFLICT (note_id,version) DO NOTHING
-        """), [dict(org=n["org_id"], note=n["id"], version=n["version"], content=json.dumps(n["content"]),
+        """, writes={"content": "daily_note_sent_versions.content"}), [dict(org=n["org_id"], note=n["id"], version=n["version"], content=json.dumps(n["content"]),
                    at=at, reason=sha) for n, at, sha in versions])
 
 

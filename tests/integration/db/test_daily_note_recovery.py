@@ -1,11 +1,13 @@
 """알림장 초안 작업이 실패한 뒤 같은 반 묶음 카드에 incident 이력이 쌓이고 정상 복구·대체 응답·사람 이관으로 집계되는지 본다."""
 
+from db.seeds.pii import fixture_event_remove_keys, seed_event_query
+from db.seeds.pii import fixture_json_rewrite, seed_text
+
 from dataclasses import replace
 from datetime import datetime, timedelta
 from threading import Event
 
 from fastapi import BackgroundTasks
-from db.seeds.pii import seed_text
 from sqlalchemy import text
 
 from app.api.schemas.actions import NoteDraftIn
@@ -25,8 +27,8 @@ from tools.daily_note_recovery import summarize
 
 def history(engine, input_id):
     with engine.connect() as connection:
-        return connection.execute(text("""
-            SELECT e.action, e.actor_type, e.actor_id, e.detail FROM events e
+        return connection.execute(seed_event_query(connection, """
+            SELECT e.action, e.actor_type, e.actor_id, jsonb_build_object('detail',e.detail,'secure_detail',e.secure_detail) AS detail FROM events e
             JOIN cards c ON (c.id,c.org_id)=(e.card_id,e.org_id)
             WHERE c.subject_type='daily_note_batch' AND c.subject_id=:id ORDER BY e.id
         """), {"id": input_id}).mappings().all()
@@ -173,10 +175,7 @@ def test_automatic_retry_count_and_recovery_time_exclude_teacher_and_queue_wait(
         connection.execute(text("UPDATE events SET created_at=clock_timestamp()-interval '120 seconds'"))
         connection.execute(text("UPDATE daily_note_inputs SET draft_status='queued' WHERE id=:id"), {"id": input_id})
         runner.requeued(connection, input_id, "system")
-        connection.execute(text("""
-            UPDATE cards SET draft=draft || jsonb_build_object('draft_queued_at',clock_timestamp()-interval '30 seconds')
-            WHERE subject_id=:id
-        """), {"id": input_id})
+        fixture_json_rewrite(connection, 'cards.draft', 'subject_id=:id', {"id": input_id}, lambda value, values: dict(value, **{'draft_queued_at': connection.scalar(text("SELECT clock_timestamp()-interval '30 seconds'"), values).isoformat()}))
     set_writer(monkeypatch, clean_drafts)
     runner.run_daily_note_drafts(input_id)
     result = summary(seeded_db)
@@ -198,14 +197,10 @@ def test_legacy_all_template_history_counts_failure_without_inventing_child_reco
     set_writer(monkeypatch, all_templates)
     input_id = draft(db_client, teacher).json()["input_id"]
     with seeded_db.begin() as connection:
-        connection.execute(text("""
-            UPDATE events SET detail=detail-'recovery_status'-'trigger'-'queue_wait_ms'-'detection_ms'
-            WHERE action='drafted'
-        """))
-        connection.execute(text("""
-            UPDATE events SET detail=detail-'draft_failed'-'open_check_count'-'trigger'
-            WHERE action='daily_note_drafted'
-        """))
+        fixture_event_remove_keys(connection, "action='drafted'",
+                                  ('recovery_status', 'trigger', 'queue_wait_ms', 'detection_ms'))
+        fixture_event_remove_keys(connection, "action='daily_note_drafted'",
+                                  ('draft_failed', 'open_check_count', 'trigger'))
     result = summary(seeded_db)
     assert result["handed_off"] == 1 and result["recovery_rate"] == 0
     assert result["incidents"][0]["detection_ms"] is None
@@ -214,7 +209,7 @@ def test_legacy_all_template_history_counts_failure_without_inventing_child_reco
     set_writer(monkeypatch, clean_drafts)
     assert db_client.post(f"{BASE}/daily-notes/drafts/{input_id}/regenerate", headers=teacher).status_code == 202
     with seeded_db.begin() as connection:
-        connection.execute(text("UPDATE events SET detail=detail-'recovery_status' WHERE action='drafted'"))
+        fixture_event_remove_keys(connection, "action='drafted'", ('recovery_status',))
     assert summary(seeded_db)["recovered"] == 1
     assert summary(seeded_db)["child_recovery"]["recovered"] == 0
 

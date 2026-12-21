@@ -1,5 +1,6 @@
 """운행 행을 잠그고 위치·중복 알림·종료 삭제를 같은 트랜잭션에 저장해요."""
 
+from app.core.pii_fields import event_write
 import json
 
 from sqlalchemy import text
@@ -28,12 +29,13 @@ def end(c, run, reason):
     run.update(status="ended", ended_at=rules.now())
     c.execute(text("UPDATE bus_runs SET status='ended',ended_at=:ended_at WHERE id=:id"), run)
     c.execute(text("DELETE FROM bus_positions WHERE run_id=:id"), run)
-    # 종료 이력의 기존 두 칸은 유지하고 같은 운행의 삭제 검사를 붙인다.
-    detail = json.dumps({"run_id": str(run["id"]), "reason": reason})
-    c.execute(text("""INSERT INTO events(org_id,actor_type,action,detail)
-        SELECT :org_id,'system','checked',CAST(:detail AS jsonb) || jsonb_build_object('remaining_position_count',count(*))
-        FROM bus_positions WHERE run_id=:id
-        UNION ALL SELECT :org_id,'system','completed',CAST(:detail AS jsonb)"""), run | {"detail": detail})
+    # 같은 운행의 삭제 검사와 완료 이력을 함께 남겨요.
+    detail = {"run_id": str(run["id"]), "reason": reason}
+    remaining = c.scalar(text("SELECT count(*) FROM bus_positions WHERE run_id=:id"), run)
+    for action, data in (("checked", detail | {"remaining_position_count": remaining}), ("completed", detail)):
+        event_write(c, """INSERT INTO events(org_id,actor_type,action,detail,secure_detail)
+            VALUES (:org_id,'system',:action,CAST(:detail AS jsonb),:secure_detail)""",
+            run | {"action": action, "detail": json.dumps(data)})
 
 
 def auto_end(org_id=None):
@@ -107,9 +109,7 @@ def update(user, run_id, body=None):
                     {"org": user.org_id, "run": run_id, "child": assignment["child_id"]})
                 if inserted is None:
                     continue
-                event = c.execute(text("INSERT INTO events(org_id,actor_type,action,detail) "
-                    "VALUES (:org,'system','bus_arriving',jsonb_build_object('run_id',CAST(:run AS text))) RETURNING *"),
-                    {"org": user.org_id, "run": run_id}).mappings().one()
+                event = event_write(c, """INSERT INTO events(org_id,actor_type,action,detail,secure_detail) VALUES (:org,'system','bus_arriving',CAST(:detail AS jsonb),:secure_detail) RETURNING id,org_id,request_id,card_id,actor_type,actor_id,agent_name,action,from_status,to_status,jsonb_build_object('detail',detail,'secure_detail',secure_detail) AS detail,created_at,daily_note_id""", {"org": user.org_id, "run": run_id, "detail": json.dumps({"run_id": str(run_id)})}, returning=True).mappings().one()
                 for uid in c.scalars(text("SELECT u.id FROM child_guardians g JOIN users u ON (u.id,u.org_id)=(g.user_id,g.org_id) "
                     "WHERE g.child_id=:child AND g.org_id=:org AND u.role='parent' AND u.is_active"),
                     {"child": inserted, "org": user.org_id}):

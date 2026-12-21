@@ -1,5 +1,9 @@
 """요청 처리의 모델 호출이 요청 행 잠금 밖에서 돌고, 3분을 넘기면 초안 없는 카드로 넘기는지 실제 DB에서 확인한다."""
 
+from db.seeds.pii import seed_event_query
+from db.seeds.pii import fixture_event_rows, seed_text
+
+
 import threading
 from concurrent.futures import ThreadPoolExecutor
 from uuid import uuid4
@@ -9,7 +13,7 @@ from datetime import datetime, timedelta
 import anyio
 
 import pytest
-from db.seeds.pii import fixture_chunk, seed_text
+from db.seeds.pii import fixture_chunk
 from sqlalchemy import text
 from sqlalchemy.exc import OperationalError
 
@@ -64,7 +68,7 @@ def submit(db_client, trace_id=None):
 
 def cards_of(seeded_db, request_id):
     with seeded_db.connect() as connection:
-        return connection.execute(text("SELECT * FROM cards WHERE request_id=:id ORDER BY created_at,id"),
+        return connection.execute(seed_text(connection, "SELECT * FROM cards WHERE request_id=:id ORDER BY created_at,id", reads=('cards.check_result', 'cards.draft')),
                                   {"id": request_id}).mappings().all()
 
 
@@ -78,16 +82,15 @@ def handoff_reasons(seeded_db, request_id):
 def request_snapshot(seeded_db, request_id):
     with seeded_db.connect() as connection:
         return {
-            "cards": connection.execute(text("SELECT id,status,version,draft,check_result FROM cards WHERE request_id=:id ORDER BY id"),
+            "cards": connection.execute(seed_text(connection, "SELECT id,status,version,draft,check_result FROM cards WHERE request_id=:id ORDER BY id", reads=('cards.draft', 'cards.check_result')),
                                         {"id": request_id}).mappings().all(),
             "status": connection.scalar(text("SELECT status FROM requests WHERE id=:id"), {"id": request_id}),
             "evidence": connection.execute(seed_text(connection, """
                 SELECT card_id,chunk_id,quote FROM card_evidence
                 WHERE card_id IN (SELECT id FROM cards WHERE request_id=:id) ORDER BY card_id,chunk_id
             """, reads=('card_evidence.quote',)), {"id": request_id}).all(),
-            "events": connection.execute(text("""
-                SELECT id,action,detail FROM events WHERE request_id=:id AND detail->>'record_only' IS NULL ORDER BY id
-            """), {"id": request_id}).all(),
+            "events": connection.execute(seed_event_query(connection, """SELECT id,action,jsonb_build_object('detail',detail,'secure_detail',secure_detail) AS detail FROM events WHERE request_id=:id AND detail->>'record_only' IS NULL ORDER BY id"""),
+                                         {"id": request_id}).all(),
             "notifications": connection.execute(text("""
                 SELECT id,kind FROM notifications WHERE request_id=:id ORDER BY id
             """), {"id": request_id}).all(),
@@ -117,9 +120,9 @@ def test_answer_models_run_outside_request_row_lock(db_client, seeded_db, monkey
     [card] = cards_of(seeded_db, request_id)
     assert card["draft"]["text"] == "[TEST] 자료 확인 답" and card["check_result"]["passed"] is True
     with seeded_db.connect() as connection:  # 실행기 스레드에서 쓴 이력도 접수 요청과 같은 trace_id(API 1.3)
-        traces = connection.execute(text("""
-            SELECT action, detail->>'trace_id' FROM events WHERE request_id=:id AND actor_type='agent' ORDER BY id
-        """), {"id": request_id}).all()
+        traces = [(row['action'], row['detail'].get('trace_id')) for row in fixture_event_rows(connection,
+            "request_id=:id AND actor_type='agent' ORDER BY id", {"id": request_id})]
+
     assert {action for action, _ in traces} >= {"classified", "assigned", "drafted"}
     assert {trace for _, trace in traces} == {"[TEST]-y065-trace"}
 
@@ -165,9 +168,7 @@ def test_ai_timeout_hands_off_empty_card_then_fills_untouched_card_with_late_dra
     with seeded_db.connect() as connection:
         assert connection.scalar(text("SELECT status FROM requests WHERE id=:id"), {"id": request_id}) == "awaiting_review"
         assert connection.scalar(text("SELECT count(*) FROM card_evidence WHERE card_id=:id"), {"id": card["id"]}) == 1
-        assert connection.scalar(text("""
-            SELECT count(*) FROM events WHERE request_id=:id AND action='drafted' AND detail->>'late'='true'
-        """), {"id": request_id}) == 1
+        assert sum(row["detail"].get('late') is True for row in fixture_event_rows(connection, "request_id=:id AND action='drafted'", {"id": request_id})) == 1
 
 
 @pytest.mark.parametrize("decision", ["edit_approve", "reject"])

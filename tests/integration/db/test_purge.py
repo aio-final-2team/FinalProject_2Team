@@ -1,12 +1,15 @@
 """[TEST] 퇴소한 아이와 서비스를 그만둔 원의 삭제 범위를 확인해요."""
 
+from db.seeds.pii import seed_event_query
+from db.seeds.pii import seed_text
+
+
 import json
 from dataclasses import replace
 from uuid import uuid4
 
 import pytest
 from alembic import command
-from db.seeds.pii import seed_text
 from sqlalchemy import text
 
 from app.core.field_crypto import encrypt
@@ -14,6 +17,8 @@ from app.core.pii_fields import write_row
 from app.core import media
 from app.maintenance import after_restore, purge_org, purge_withdrawn, withdraw_child
 from app.mock import seed
+
+pytestmark = pytest.mark.usefixtures('pii_migration_vectors')
 
 
 def test_purge_foreign_keys(seeded_db):
@@ -63,18 +68,18 @@ def records(c, files):
              memos=json.dumps([{"child_id": str(i), "memo": "[TEST] 메모"} for i in ids]),
              items=json.dumps([{"title": "[TEST] 활동", "photo_ids": [str(seed.demo_id("f04"))]}]))
 
-    def sql(query):
-        return c.execute(text(query), {**k,
-            "request_consult": encrypt("[TEST] 상담", field="requests.body"),
-            "request_reply": encrypt("[TEST] 답장", field="requests.body"),
-            "message_body": encrypt("[TEST] 대화", field="request_messages.body"),
-            "memory_empty": encrypt("", field="memories.content"),
-            "notice_title": encrypt("[TEST]", field="notifications.title"),
-            "record_body": encrypt("[TEST] 관찰", field="daily_records.body"), "account_name": encrypt("[TEST] 가입", field="accounts.display_name"),
-                                       "child_name": encrypt("[TEST] 아이", field="children.display_name")})
+    def sql(query, **writes):
+        return c.execute(seed_text(c, query, writes=writes),
+                         {**k, "account_name": encrypt("[TEST] 가입", field="accounts.display_name"),
+                          "child_name": encrypt("[TEST] 아이", field="children.display_name"),
+                          "empty": "", "body": "[TEST] 상담", "reply_text": "[TEST] 답장",
+                          "message": "[TEST] 대화", "label": "[TEST]", "record": "[TEST] 관찰", "question": "[TEST]", "answer": "[TEST] 승인"})
 
-    k["input"] = sql("""INSERT INTO daily_note_inputs(org_id,classroom_id,note_date,author_id,child_memos,activity_items)
-        VALUES (:org,:classroom,current_date,:teacher,CAST(:memos AS jsonb),CAST(:items AS jsonb)) RETURNING id""").scalar()
+    k["input"] = c.execute(seed_text(c, """INSERT INTO daily_note_inputs(org_id,classroom_id,note_date,author_id,child_memos,activity_items,activities,supplies)
+        VALUES (:org,:classroom,current_date,:teacher,CAST(:memos AS jsonb),CAST(:items AS jsonb),:activities,:supplies) RETURNING id""",
+        writes={'memos': 'daily_note_inputs.child_memos', 'items': 'daily_note_inputs.activity_items',
+                'activities': 'daily_note_inputs.activities', 'supplies': 'daily_note_inputs.supplies'}),
+        dict(k, activities='', supplies='')).scalar()
     k["run"] = sql("""INSERT INTO bus_runs(org_id,route_id,direction,teacher_id)
         VALUES (:org,:route,'inbound',:teacher) RETURNING id""").scalar()
     k["account"] = sql("""INSERT INTO accounts(display_name,is_active) VALUES (:account_name,false) RETURNING id""").scalar()
@@ -92,12 +97,14 @@ def records(c, files):
             VALUES (:org,:child,:parent,'mother')""")
         k["note"] = sql("""INSERT INTO daily_notes(org_id,input_id,child_id,note_date)
             VALUES (:org,:input,:child,current_date) RETURNING id""").scalar()
-        k["req"] = sql("""INSERT INTO requests(org_id,child_id,requester_id,client_request_id,type,body)
-            VALUES (:org,:child,:parent,gen_random_uuid(),'consultation',:request_consult) RETURNING id""").scalar()
-        k["reply"] = sql("""INSERT INTO requests(org_id,source_note_id,requester_id,client_request_id,type,body)
-            VALUES (:org,:note,:parent,gen_random_uuid(),'inquiry',:request_reply) RETURNING id""").scalar()
+        k["req"] = sql("""INSERT INTO requests(org_id,child_id,requester_id,client_request_id,type,body,title)
+            VALUES (:org,:child,:parent,gen_random_uuid(),'consultation',:body,:empty) RETURNING id""",
+            body='requests.body', empty='requests.title').scalar()
+        k["reply"] = sql("""INSERT INTO requests(org_id,source_note_id,requester_id,client_request_id,type,body,title)
+            VALUES (:org,:note,:parent,gen_random_uuid(),'inquiry',:reply_text,:empty) RETURNING id""",
+            reply_text='requests.body', empty='requests.title').scalar()
         sql("""INSERT INTO request_messages(org_id,request_id,sender_type,body)
-            VALUES (:org,:req,'system',:message_body)""")
+            VALUES (:org,:req,'system',:message)""", message='request_messages.body')
         k["card"] = sql("""INSERT INTO cards(org_id,request_id,kind)
             VALUES (:org,:req,'consult_slots') RETURNING id""").scalar()
         sql("""INSERT INTO approvals(org_id,card_id,card_version,decided_by,decision)
@@ -105,14 +112,16 @@ def records(c, files):
         sql("""INSERT INTO card_evidence(org_id,card_id,chunk_id,rank)
             SELECT :org,:card,id,1 FROM document_chunks WHERE org_id=:org LIMIT 1""")
         sql("""INSERT INTO memories(org_id,owner_id,kind,content,child_id,source_card_id)
-            VALUES (:org,:teacher,'care_note',:memory_empty,:child,NULL),(:org,:teacher,'tone',:memory_empty,NULL,:card)""")
+            VALUES (:org,:teacher,'care_note',:empty,:child,NULL),(:org,:teacher,'tone',:empty,NULL,:card)""",
+            empty='memories.content')
         k["answer"] = sql("""INSERT INTO saved_answers(org_id,question,question_embedding,embedding_model,
-            answer,source_card_id,approved_by) VALUES (:org,'[TEST]',array_fill(1.0,ARRAY[1024])::vector,
-            '[TEST]','[TEST] 승인',:card,:teacher) RETURNING id""").scalar()
+            answer,source_card_id,approved_by) VALUES (:org,:question,array_fill(1.0,ARRAY[1024])::vector,
+            '[TEST]',:answer,:card,:teacher) RETURNING id""", question='saved_answers.question', answer='saved_answers.answer').scalar()
         sql("""INSERT INTO notifications(org_id,recipient_id,request_id,card_id,subject_type,subject_id,kind,title,dedupe_key)
-            VALUES (:org,:teacher,:req,NULL,NULL,NULL,'new_card',:notice_title,gen_random_uuid()),
-                   (:org,:teacher,NULL,:card,NULL,NULL,'new_card',:notice_title,gen_random_uuid()),
-                   (:org,:parent,NULL,NULL,'daily_note',:note,'note_sent',:notice_title,gen_random_uuid())""")
+            VALUES (:org,:teacher,:req,NULL,NULL,NULL,'new_card',:label,gen_random_uuid()),
+                   (:org,:teacher,NULL,:card,NULL,NULL,'new_card',:label,gen_random_uuid()),
+                   (:org,:parent,NULL,NULL,'daily_note',:note,'note_sent',:label,gen_random_uuid())""",
+            label='notifications.title')
         k["event"] = sql("""INSERT INTO events(org_id,request_id,card_id,daily_note_id,actor_type,action)
             VALUES (:org,:req,:card,:note,'system','created') RETURNING id""").scalar()
         k["slot"] = sql("""INSERT INTO consultation_slots(org_id,card_id,teacher_id,room_id,period,rank)
@@ -123,7 +132,7 @@ def records(c, files):
         sql("""INSERT INTO consultation_notes(org_id,booking_id,created_by,audio_path)
             VALUES (:org,:booking,:teacher,:audio)""")
         sql("""INSERT INTO daily_records(org_id,classroom_id,child_id,note_date,body,author_id)
-            VALUES (:org,:classroom,:child,current_date,:record_body,:teacher)""")
+            VALUES (:org,:classroom,:child,current_date,:record,:teacher)""", record='daily_records.body')
         sql("INSERT INTO feed_photo_children(org_id,photo_id,child_id) VALUES (:org,:photo,:child)")
         k["face"] = sql("""INSERT INTO class_photo_faces(org_id,feed_photo_id,box,det,decision,child_id,embedding)
             VALUES (:org,:photo,'[0,0,1,1]',1,'auto',:child,decode(repeat('00',2048),'hex')) RETURNING id""").scalar()
@@ -166,8 +175,10 @@ def agent_records(c, old):
         (:org,:linked,:req,1,2,:classroom,NULL,'reply','reply_draft','reply',NULL,NULL),
         (:org,:batch,:input,1,1,:classroom,:child,'note','daily_note','draft',NULL,:note)
     """), key)
-    c.execute(text("""INSERT INTO event_checks(org_id,dispatch_id,classroom_id,event_key,facts,conflicts,source_version)
-        VALUES (:org,:event_work,:classroom,'trip','[]','[]',1)"""), key)
+    from app.core.field_crypto import blind_index
+    key.update(event="trip", event_index=blind_index("trip", field="event_checks.event_key", normalize=lambda v:v))
+    c.execute(seed_text(c, """INSERT INTO event_checks(org_id,dispatch_id,classroom_id,event_key,event_key_index,facts,conflicts,source_version)
+        VALUES (:org,:event_work,:classroom,:event,:event_index,CAST(:_pii_facts AS jsonb),CAST(:_pii_conflicts AS jsonb),1)""", writes={"event": 'event_checks.event_key', '_pii_facts': 'event_checks.facts', '_pii_conflicts': 'event_checks.conflicts'}, defaults={'_pii_facts': '[]', '_pii_conflicts': '[]'}), key)
     return key
 
 
@@ -241,9 +252,9 @@ def test_purge_one_of_two_children(files, seeded_db, capsys, alembic_config):
                          old).one() == (None, keep["card"], None)
         assert c.execute(text("""SELECT request_id,card_id,daily_note_id FROM events WHERE id=:event"""),
                          keep).one() == (keep["req"], keep["card"], keep["note"])
-        assert c.execute(text("SELECT detail FROM events WHERE action='child_records_purged'")).one() == (
+        assert c.execute(seed_event_query(c, """SELECT jsonb_build_object('detail',detail,'secure_detail',secure_detail) AS detail FROM events WHERE action='child_records_purged'""")).one() == (
             {"child_id": str(old["child"]), "deleted": plan, "due": plan, "remaining": dict.fromkeys(plan, 0)},)
-        assert c.execute(text("SELECT answer,source_card_id FROM saved_answers WHERE id=:answer"),
+        assert c.execute(seed_text(c, "SELECT answer,source_card_id FROM saved_answers WHERE id=:answer", reads=('saved_answers.answer',)),
                          old).one() == ("[TEST] 승인", None)
         assert c.scalar(text("SELECT source_card_id FROM saved_answers WHERE id=:answer"), keep) == keep["card"]
         assert c.execute(text("SELECT previous_request_id FROM requests WHERE id=:req"), keep).one() == (None,)
@@ -254,7 +265,7 @@ def test_purge_one_of_two_children(files, seeded_db, capsys, alembic_config):
                          {"id": last}).one() == ([], None)
         remaining = json.loads(old["memos"])[1:]
         assert c.scalar(text("SELECT candidates FROM class_photo_faces WHERE id=:id"), {"id": face}) == remaining
-        assert c.execute(text("SELECT child_memos,activity_items FROM daily_note_inputs WHERE id=:input"),
+        assert c.execute(seed_text(c, "SELECT child_memos,activity_items FROM daily_note_inputs WHERE id=:input", reads=('daily_note_inputs.child_memos', 'daily_note_inputs.activity_items')),
                          old).one() == (remaining, json.loads(old["items"]))
         assert purge_withdrawn.plan(c, keep["child"]) == plan
         for table in ("daily_notes", "requests", "request_messages", "cards", "approvals", "card_evidence",
@@ -270,7 +281,7 @@ def test_purge_one_of_two_children(files, seeded_db, capsys, alembic_config):
     # 삭제 뒤 판을 되돌려도 출처가 사라진 승인 답은 남아요.
     command.downgrade(alembic_config, "0034")
     with seeded_db.connect() as c:
-        assert c.execute(text("SELECT answer,source_card_id FROM saved_answers WHERE id=:answer"),
+        assert c.execute(seed_text(c, "SELECT answer,source_card_id FROM saved_answers WHERE id=:answer", reads=('saved_answers.answer',)),
                          old).one() == ("[TEST] 승인", None)
     command.upgrade(alembic_config, "head")
 
@@ -415,7 +426,7 @@ def test_withdrawn_class_photos(files, seeded_db, legacy):
         assert after_restore.apply(c, data)["withdrawn_children"] == 1
         assert not c.scalar(text("SELECT id FROM class_photo_faces WHERE child_id=:child"), old)
         items = [{"cover_photo_id": str(photos["cover.jpg"]), "photo_ids": [str(photos["activity.jpg"])]}]
-        c.execute(text("UPDATE daily_note_inputs SET activity_items=CAST(:items AS jsonb) WHERE id=:input"),
+        c.execute(seed_text(c, "UPDATE daily_note_inputs SET activity_items=CAST(:items AS jsonb) WHERE id=:input", writes={"items": 'daily_note_inputs.activity_items'}),
                   dict(old, items=json.dumps(items)))
         c.execute(text("UPDATE class_photo_faces SET child_id=:child WHERE photo_id=:id"), dict(keep, id=photos["retag.jpg"]))
         c.execute(text("UPDATE children SET withdrawn_at=now()-interval '364 days' WHERE id=:child"), old)
@@ -441,5 +452,5 @@ def test_withdrawn_class_photos(files, seeded_db, legacy):
         assert not c.scalar(text("SELECT id FROM children WHERE id=:child"), old)
         # 두 번째 아이도 퇴소해도 함께 찍은 사진은 단독 사진이 되지 않아요.
         withdraw_child.run(c, keep["child"])
-        last = c.scalar(text("SELECT detail FROM events WHERE action='photo_scope_changed' ORDER BY id DESC LIMIT 1"))
+        last = c.scalar(seed_event_query(c, """SELECT jsonb_build_object('detail',detail,'secure_detail',secure_detail) AS detail FROM events WHERE action='photo_scope_changed' ORDER BY id DESC LIMIT 1"""))
         assert str(photos["group.jpg"]) not in last["solo_class_photo_ids"]

@@ -1,5 +1,9 @@
 """실제 DB 계약에서 오늘 마무리 도구가 기존 일과 함수를 감싼다."""
 
+from db.seeds.pii import seed_event_query
+from db.seeds.pii import seed_text
+
+
 from datetime import datetime
 from uuid import uuid4
 
@@ -76,14 +80,14 @@ def test_regenerate_preserves_ready_and_teacher_edited_notes_and_rejects_sent(se
         child_ids = list(connection.scalars(text("SELECT id FROM children WHERE org_id=:org AND classroom_id=:class ORDER BY id LIMIT 2"),
                                             {"org": seed.ORG, "class": seed.CLASS_STAR}))
         ready_id, edited_id = uuid4(), uuid4()
-        connection.execute(text("""
+        connection.execute(seed_text(connection, """
             INSERT INTO daily_notes(id,org_id,input_id,child_id,note_date,status,content,confirmed_by,confirmed_at)
-            VALUES (:id,:org,:input,:child,:day,'ready','{"items":[]}'::jsonb,:teacher,now())
-        """), {"id": ready_id, "org": seed.ORG, "input": input_id, "child": child_ids[0], "day": note_date, "teacher": seed.TEACHER})
-        connection.execute(text("""
+            VALUES (:id,:org,:input,:child,:day,'ready',CAST(:_pii_content AS jsonb),:teacher,now())
+        """, writes={'_pii_content': 'daily_notes.content'}, defaults={'_pii_content': '{"items": []}'}), {"id": ready_id, "org": seed.ORG, "input": input_id, "child": child_ids[0], "day": note_date, "teacher": seed.TEACHER})
+        connection.execute(seed_text(connection, """
             INSERT INTO daily_notes(id,org_id,input_id,child_id,note_date,status,content)
-            VALUES (:id,:org,:input,:child,:day,'draft','{"items":[{"value":"[TEST] 교사가 고친 문장"}]}'::jsonb)
-        """), {"id": edited_id, "org": seed.ORG, "input": input_id, "child": child_ids[1], "day": note_date})
+            VALUES (:id,:org,:input,:child,:day,'draft',CAST(:_pii_content AS jsonb))
+        """, writes={'_pii_content': 'daily_notes.content'}, defaults={'_pii_content': '{"items": [{"value": "[TEST] 교사가 고친 문장"}]}'}), {"id": edited_id, "org": seed.ORG, "input": input_id, "child": child_ids[1], "day": note_date})
         connection.execute(text("""
             INSERT INTO events(org_id,daily_note_id,actor_type,actor_id,action,detail)
             VALUES (:org,:note,'user',:teacher,'daily_note_edited','{}'::jsonb)
@@ -93,7 +97,7 @@ def test_regenerate_preserves_ready_and_teacher_edited_notes_and_rejects_sent(se
     assert result["ok"] is True
     assert result["data"]["kept_edited"] == 1
     with seeded_db.connect() as connection:
-        rows = {row["id"]: row for row in connection.execute(text("SELECT id,status,content FROM daily_notes WHERE id=ANY(:ids)"),
+        rows = {row["id"]: row for row in connection.execute(seed_text(connection, "SELECT id,status,content FROM daily_notes WHERE id=ANY(:ids)", reads=('daily_notes.content',)),
                                                               {"ids": [ready_id, edited_id]}).mappings()}
         assert rows[ready_id]["status"] == "ready"
         assert rows[edited_id]["status"] == "draft"
@@ -162,8 +166,8 @@ def test_real_toolbox_graph_calls_suggestion_without_openai_then_pauses_and_star
     with seeded_db.connect() as connection:
         assert connection.scalar(text("SELECT count(*) FROM daily_note_inputs WHERE org_id=:org AND classroom_id=:class AND note_date=:day"),
                                  {"org": seed.ORG, "class": seed.CLASS_STAR, "day": note_date}) == 1
-        events = list(connection.execute(text("""
-            SELECT action,detail FROM events WHERE agent_name='day_close' AND actor_id=:teacher ORDER BY id
+        events = list(connection.execute(seed_event_query(connection, """
+            SELECT action,jsonb_build_object('detail',detail,'secure_detail',secure_detail) AS detail FROM events WHERE agent_name='day_close' AND actor_id=:teacher ORDER BY id
         """), {"teacher": seed.TEACHER}).mappings())
     relevant = [event for event in events if event["detail"].get("date") == note_date.isoformat()]
     assert len(relevant) == 4

@@ -6,6 +6,7 @@ from uuid import uuid4
 
 import pytest
 from sqlalchemy import text
+from app.core.pii_fields import pii_json
 
 from app.core import users
 from app.core.schedule import KST
@@ -73,7 +74,7 @@ def test_law_reaches_writer_and_checker_then_is_revalidated(seeded_db, monkeypat
     assert draft.payload["check_result"]["passed"] and not result.holds
     evidence, = draft.payload["evidence"]
     with seeded_db.connect() as conn:
-        assert conn.scalar(text("SELECT content FROM document_chunks WHERE id=:id"),
+        assert conn.scalar(pii_json("SELECT content FROM document_chunks WHERE id=:id", reads=('document_chunks.content',)),
                            dict(id=evidence["chunk_id"])) == evidence["quote"] == QUOTE
         assert [m["body"] for m in commands.messages(conn, seed.ORG, req["id"])] == [QUESTION]
 

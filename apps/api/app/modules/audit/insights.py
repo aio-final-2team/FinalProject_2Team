@@ -5,7 +5,10 @@ from typing import Literal, get_args
 from uuid import UUID
 
 from pydantic import BaseModel
-from sqlalchemy import text
+from collections import defaultdict
+from statistics import mean, median
+from decimal import Decimal
+from app.core.pii_fields import event_query
 
 from app.core import access_log
 from app.core.errors import ApiError
@@ -52,44 +55,44 @@ def edit_insights(user, since=None, classroom_id=None):
     with transaction() as conn:
         if classroom_id:
             scope.classroom_in_scope(user, classroom_id, connection=conn)
-        items = conn.execute(text("""
-            WITH edits AS (
-                SELECT date_trunc('week', e.created_at AT TIME ZONE 'Asia/Seoul')::date AS week,
-                       e.actor_id AS teacher_id, e.detail->>'feature' AS feature, e.detail->'edit' AS edit,
-                       coalesce(i.classroom_id, r.classroom_id, (
-                           SELECT (array_agg(s.classroom_id))[1] FROM classroom_staff s
-                           WHERE (s.org_id, s.user_id)=(e.org_id, e.actor_id)
-                             AND (s.valid_from IS NULL OR s.valid_from <= (e.created_at AT TIME ZONE 'Asia/Seoul')::date)
-                             AND (s.valid_to IS NULL OR s.valid_to >= (e.created_at AT TIME ZONE 'Asia/Seoul')::date)
-                           HAVING count(*)=1
-                       )) AS classroom_id
-                FROM events e
-                JOIN users u ON (u.org_id,u.id)=(e.org_id,e.actor_id) AND u.role IN ('teacher','director')
-                LEFT JOIN requests r ON (r.org_id,r.id)=(e.org_id,e.request_id)
-                LEFT JOIN daily_notes n ON (n.org_id,n.id)=(e.org_id,e.daily_note_id)
-                LEFT JOIN daily_note_inputs i ON (i.org_id,i.id)=(n.org_id,n.input_id)
-                WHERE e.org_id=:org AND e.created_at>=:since AND e.actor_type='user'
-                  AND e.detail->>'feature'=ANY(:features)
-                  AND (e.action IN ('sent','daily_note_sent')
-                       OR (e.detail->>'feature'='consultation_note' AND e.to_status='confirmed'))
-            )
-            SELECT week, feature, classroom_id, teacher_id, count(*) AS count,
-                avg((edit->'unchanged'='true'::jsonb)::int) AS unchanged_rate,
-                avg((edit->>'edit_distance')::numeric) AS avg_edit_distance,
-                avg((edit->>'edit_ratio')::numeric) AS avg_edit_ratio,
-                percentile_cont(0.5) WITHIN GROUP (ORDER BY
-                    CASE WHEN jsonb_typeof(edit->'seconds_draft_to_confirm')='number'
-                         THEN (edit->>'seconds_draft_to_confirm')::float END) AS median_seconds_draft_to_confirm,
-                percentile_cont(0.5) WITHIN GROUP (ORDER BY
-                    CASE WHEN jsonb_typeof(edit->'seconds_confirm_to_send')='number'
-                         THEN (edit->>'seconds_confirm_to_send')::float END) AS median_seconds_confirm_to_send
-            FROM edits
-            WHERE (CAST(:room AS uuid) IS NULL OR classroom_id=:room)
-              AND jsonb_typeof(edit->'unchanged')='boolean'
-              AND jsonb_typeof(edit->'edit_distance')='number'
-              AND jsonb_typeof(edit->'edit_ratio')='number'
-            GROUP BY week, feature, classroom_id, teacher_id
-            ORDER BY week DESC, feature, classroom_id, teacher_id
-        """), dict(org=user.org_id, since=start, room=classroom_id, features=list(get_args(Feature)))).mappings().all()
+        rows = conn.execute(event_query("""
+            SELECT date_trunc('week', e.created_at AT TIME ZONE 'Asia/Seoul')::date AS week,
+                   e.actor_id AS teacher_id, jsonb_build_object('detail',e.detail,'secure_detail',e.secure_detail) AS detail,
+                   coalesce(i.classroom_id, r.classroom_id, (
+                       SELECT (array_agg(s.classroom_id))[1] FROM classroom_staff s
+                       WHERE (s.org_id, s.user_id)=(e.org_id, e.actor_id)
+                         AND (s.valid_from IS NULL OR s.valid_from <= (e.created_at AT TIME ZONE 'Asia/Seoul')::date)
+                         AND (s.valid_to IS NULL OR s.valid_to >= (e.created_at AT TIME ZONE 'Asia/Seoul')::date)
+                       HAVING count(*)=1
+                   )) AS classroom_id
+            FROM events e
+            JOIN users u ON (u.org_id,u.id)=(e.org_id,e.actor_id) AND u.role IN ('teacher','director')
+            LEFT JOIN requests r ON (r.org_id,r.id)=(e.org_id,e.request_id)
+            LEFT JOIN daily_notes n ON (n.org_id,n.id)=(e.org_id,e.daily_note_id)
+            LEFT JOIN daily_note_inputs i ON (i.org_id,i.id)=(n.org_id,n.input_id)
+            WHERE e.org_id=:org AND e.created_at>=:since AND e.actor_type='user'
+              AND e.detail->>'feature'=ANY(:features)
+              AND (e.action IN ('sent','daily_note_sent')
+                   OR (e.detail->>'feature'='consultation_note' AND e.to_status='confirmed'))
+            ORDER BY week DESC,e.detail->>'feature',classroom_id,teacher_id
+        """),
+            dict(org=user.org_id, since=start, features=list(get_args(Feature)))).mappings()
+        groups = defaultdict(list)
+        for row in rows:
+            edit = row['detail'].get('edit') or {}
+            if ((classroom_id is None or row['classroom_id'] == classroom_id)
+                    and type(edit.get('unchanged')) is bool
+                    and all(type(edit.get(k)) in (int, float) for k in ('edit_distance', 'edit_ratio'))):
+                groups[(row['week'], row['detail']['feature'], row['classroom_id'], row['teacher_id'])].append(edit)
+        items = []
+        for (week, feature, room, teacher), edits in groups.items():
+            timing = {}
+            for name in ('seconds_draft_to_confirm', 'seconds_confirm_to_send'):
+                values = [e[name] for e in edits if type(e.get(name)) in (int, float)]
+                timing['median_' + name] = median(values) if values else None
+            items.append(dict(week=week, feature=feature, classroom_id=room, teacher_id=teacher, count=len(edits),
+                              unchanged_rate=mean(e['unchanged'] for e in edits),
+                              avg_edit_distance=mean(Decimal(str(e['edit_distance'])) for e in edits),
+                              avg_edit_ratio=mean(Decimal(str(e['edit_ratio'])) for e in edits), **timing))
     reactions = {f: access_log.reaction_counts(user.org_id, f, start) for f in get_args(Feature)}
     return Insights(items=items, org_reactions=reactions)

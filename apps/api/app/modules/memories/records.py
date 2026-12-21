@@ -10,12 +10,12 @@ from uuid import UUID
 
 from sqlalchemy import text
 
-from app.core.pii_fields import pii_text
+from app.core.pii_fields import pii_text, event_query, event_params
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.core.ai_runs import ai_run, note_used
 from app.core.constants import CARE_NOTE_CATEGORIES
-from app.core.log_policy import RECORD_ONLY, best_effort, edit_metrics, fingerprint, write
+from app.core.log_policy import RECORD_ONLY, best_effort, edit_metrics, fingerprint
 from app.core.schedule import KST
 from app.modules.requests.events import record
 
@@ -140,10 +140,12 @@ def answer_search(req, outcome, similarity=None):
 def reuse_approval(conn, req, card, user, choice, content):
     if choice not in ('approve', 'edit_approve') or card['kind'] != 'reply_draft':
         return
-    selected = conn.execute(text("""SELECT detail FROM events WHERE request_id=:id AND org_id=:org
-        AND action='saved_answer_selected' AND detail->>'draft_sha'=:sha AND (detail->>'input_version')::bigint=(
+    selected = next((d for d in conn.scalars(event_query("""
+        SELECT jsonb_build_object('detail',detail,'secure_detail',secure_detail) AS detail FROM events
+        WHERE request_id=:id AND org_id=:org AND action='saved_answer_selected' AND (detail->>'input_version')::bigint=(
             SELECT max(id) FROM request_messages WHERE request_id=:id AND org_id=:org)
-        ORDER BY created_at DESC,id DESC LIMIT 1"""), dict(id=req['id'], org=req['org_id'], sha=fingerprint(card['draft'].get('text',''))['sha'])).scalar_one_or_none()
+        ORDER BY created_at DESC,id DESC
+    """), dict(id=req['id'], org=req['org_id'])) if d.get('draft_sha') == fingerprint(card['draft'].get('text',''))['sha']), None)
     if selected:
         record(conn, req, 'saved_answer_approved', card=card, actor_type='user', actor_id=user.id,
                card_version=card['version'], feature='reply', **{k:v for k,v in selected.items() if k not in ('trace_id', *RECORD_ONLY)},
@@ -206,8 +208,14 @@ def bind_search(result):
             body = card_text(result.get('draft', result))
         else:
             body = next((c.payload.get('text','') for c in result.cards if c.kind=='reply_draft'), '')
-        write("""UPDATE events SET detail=detail || CAST(:extra AS jsonb) WHERE id=:id RETURNING id""",
-              dict(id=current[0], extra=json.dumps(dict(draft_sha=fingerprint(body)['sha'], prior_answer_used=current[1]))))
+        from app.core.db import transaction
+        with transaction() as conn:
+            conn.execute(text("SET LOCAL lock_timeout = '250ms'"))
+            old = conn.scalar(event_query("""SELECT jsonb_build_object('detail',detail,'secure_detail',secure_detail) AS detail
+                FROM events WHERE id=:id FOR UPDATE"""), dict(id=current[0]))
+            if old is not None:
+                params = event_params(dict(id=current[0], detail=dict(old, draft_sha=fingerprint(body)['sha'], prior_answer_used=current[1])))
+                conn.execute(text("UPDATE events SET detail=CAST(:detail AS jsonb),secure_detail=:secure_detail WHERE id=:id"), params)
 
 
 def deleted_rows(conn, rows, reason):

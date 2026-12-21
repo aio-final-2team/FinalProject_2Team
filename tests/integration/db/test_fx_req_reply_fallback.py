@@ -4,6 +4,7 @@ from dataclasses import replace
 from uuid import uuid4
 
 from sqlalchemy import text
+from app.core.pii_fields import pii_json
 
 from app.core.pii_fields import pii_text
 
@@ -29,9 +30,9 @@ def test_first_reply_after_legacy_notice_survives_switch(seeded_db, monkeypatch)
     def dispatch(job, request_id, background_tasks):
         # 재작성 작업을 보낼 때 별도 연결에서도 새 카드와 요청이 함께 보여야 한다.
         with seeded_db.connect() as conn:
-            card = conn.execute(text("""
+            card = conn.execute(pii_json("""
                 SELECT id,kind,status,assignee_id,version,draft FROM cards WHERE request_id=:id
-            """), req).mappings().one()
+            """, reads=('cards.draft',)), req).mappings().one()
             assert (card["kind"], card["status"], card["assignee_id"]) == ("reply_draft", "pending", seed.TEACHER)
             assert (card["version"], card["draft"]) == (1, {"previous_text": "", "text": ""})
             saved = commands.get_request(conn, seed.ORG, request_id)

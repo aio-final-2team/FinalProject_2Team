@@ -1,5 +1,6 @@
 """C1 DB 적재: 추출한 글의 저장·실패 이력·기존 충돌 검사를 확인한다."""
 
+from db.seeds.pii import seed_event_query
 import pytest
 from db.seeds.pii import seed_text
 from sqlalchemy import text
@@ -26,7 +27,7 @@ def test_document_upload_formats_store_text_and_dedupe(db_client, teacher, seede
         assert response.status_code == 202 and doc["ingest_status"] == "succeeded" and doc["error"] is None
         detail = db_client.get(f"{BASE}/documents/{doc['id']}", headers=teacher).json()["document"]
         with seeded_db.connect() as connection:
-            stored = connection.scalars(text("SELECT content FROM document_chunks WHERE document_id=:id ORDER BY chunk_index"),
+            stored = connection.scalars(seed_text(connection, "SELECT content FROM document_chunks WHERE document_id=:id ORDER BY chunk_index", reads=('document_chunks.content',)),
                                         {"id": doc["id"]}).all()
         assert stored == [c["content"] for c in detail["chunks"]]
         assert "[TEST] picnic supplies" in stored[0] and "not body text" not in stored[0]
@@ -47,7 +48,7 @@ def test_document_upload_formats_failure_events(db_client, teacher, seeded_db):
         assert response.status_code == 202 and doc["ingest_status"] == "failed" and doc["chunk_count"] == 0
         assert doc["error"] == {"code": "UPSTREAM_UNAVAILABLE", "message": message}
         with seeded_db.connect() as connection:
-            detail = connection.scalar(text("SELECT detail FROM events WHERE action='tool_failed' AND detail->>'document_id'=:id"),
+            detail = connection.scalar(seed_event_query(connection, """SELECT jsonb_build_object('detail',detail,'secure_detail',secure_detail) AS detail FROM events WHERE action='tool_failed' AND detail->>'document_id'=:id"""),
                                        {"id": doc["id"]})
         assert {key: detail[key] for key in ("code", "message")} == doc["error"]
 

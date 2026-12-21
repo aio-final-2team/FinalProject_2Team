@@ -25,6 +25,7 @@ def test_second_batch_failure_rolls_back_everything(seeded_db, alembic_config, m
     from app.core.pii_fields import pii_text
     from app.modules.documents import embedding
 
+    monkeypatch.setattr(embedding, "enabled", lambda: True)
     monkeypatch.setattr(embedding, "embed", lambda values: [[1.0] + [0.0] * 1023 for _ in values])
 
     with seeded_db.begin() as conn:

@@ -1,5 +1,8 @@
 """실제 데모 실행 경로와 상담 시드의 보존·충돌·지연 알림을 전용 DB에서 확인해요."""
 
+from db.seeds.pii import seed_text
+
+
 import os
 import subprocess
 import sys
@@ -7,7 +10,6 @@ from datetime import datetime, time, timedelta
 from types import SimpleNamespace
 
 import pytest
-from db.seeds.pii import seed_text
 from sqlalchemy import text
 
 from app.core.schedule import KST
@@ -84,7 +86,7 @@ def test_consultation_seed_preserves_dates_state_and_history_on_later_rerun(seed
         seed_consultations(c, on=on)
         c.execute(text("UPDATE consultation_bookings SET status='cancelled' WHERE request_id=:id"), {"id": REQUEST_IDS[0]})
         c.execute(text("UPDATE notifications SET read_at=now() WHERE request_id=:id"), {"id": REQUEST_IDS[0]})
-        c.execute(text("UPDATE cards SET draft='{}',version=version+1 WHERE request_id=:id"), {"id": REQUEST_IDS[0]})
+        c.execute(seed_text(c, 'UPDATE cards SET draft=CAST(:_pii_draft AS jsonb),version=version+1 WHERE request_id=:id', writes={'_pii_draft': 'cards.draft'}, defaults={'_pii_draft': '{}'}), {"id": REQUEST_IDS[0]})
         before = snapshot(c)
         seed_consultations(c, on=on + timedelta(days=7))
         assert snapshot(c) == before

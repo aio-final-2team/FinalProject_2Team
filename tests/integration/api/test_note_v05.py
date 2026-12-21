@@ -1,12 +1,15 @@
 """v0.5의 원본·이력·재생성·개인 기억을 같은 HTTP 시험으로 대조한다."""
 
+from db.seeds.pii import seed_event_query
+from db.seeds.pii import fixture_json_rewrite, seed_text
+
+
 import json
 from copy import deepcopy
 from datetime import timedelta
 from uuid import UUID, uuid4
 
 import pytest
-from db.seeds.pii import seed_text
 from sqlalchemy import text
 from app.core.field_crypto import encrypt
 
@@ -42,7 +45,7 @@ def stored(note_backend, note_id):
     else:
         from app.core.db import transaction
         with transaction() as connection:
-            result = dict(connection.execute(text("SELECT content,ai_original FROM daily_notes WHERE id=:id"),
+            result = dict(connection.execute(seed_text(connection, "SELECT content,ai_original FROM daily_notes WHERE id=:id", reads=('daily_notes.content', 'daily_notes.ai_original')),
                                              {"id": note_id}).mappings().one())
     return {key: NoteContent.model_validate(value).model_dump(mode="json") for key, value in result.items()}
 
@@ -52,7 +55,7 @@ def events(note_backend, note_id):
         return [e.__dict__ for e in store.state().events if str(e.daily_note_id) == note_id]
     from app.core.db import transaction
     with transaction() as connection:
-        return [dict(row) for row in connection.execute(text("SELECT * FROM events WHERE daily_note_id=:id ORDER BY id"),
+        return [dict(row) for row in connection.execute(seed_event_query(connection, """SELECT id,org_id,request_id,card_id,actor_type,actor_id,agent_name,action,from_status,to_status,jsonb_build_object('detail',detail,'secure_detail',secure_detail) AS detail,created_at,daily_note_id FROM events WHERE daily_note_id=:id ORDER BY id"""),
                                                        {"id": note_id}).mappings()]
 
 
@@ -147,7 +150,7 @@ def test_regenerate_recovers_failed_or_stopped_input(client, teacher, note_backe
         with transaction() as connection:
             connection.execute(text("UPDATE daily_note_inputs SET draft_status=:status, created_at=created_at-interval '1 day' WHERE id=:id"),
                                {"id": input_id, "status": status})
-            connection.execute(text("UPDATE cards SET draft=draft-'draft_started_at' WHERE subject_id=:id"), {"id": input_id})
+            fixture_json_rewrite(connection, 'cards.draft', 'subject_id=:id', {"id": input_id}, lambda value, values: {k:v for k,v in value.items() if k!='draft_started_at'})
     response = regenerate(client, teacher, input_id)
     assert response.status_code == 202, response.text
     assert client.get(f"{BASE}/daily-notes/drafts/{input_id}", headers=teacher).json()["draft_status"] == "succeeded"
@@ -306,7 +309,7 @@ def memory_ids(note_backend):
                 mid = connection.scalar(seed_text(connection, """
                     INSERT INTO memories (org_id,owner_id,kind,content,created_at)
                     VALUES (:org,:owner,:kind,:content,:at) RETURNING id
-                """, writes={'content': 'memories.content'}), {"org": seed.ORG, "owner": owner, "kind": kind, "content": content, "at": at})
+                """, writes={"content": 'memories.content'}), {"org": seed.ORG, "owner": owner, "kind": kind, "content": content, "at": at})
         ids.append(mid)
     other_org, other_user = uuid4(), uuid4()
     if note_backend == "mock":
@@ -324,7 +327,7 @@ def memory_ids(note_backend):
             mid = connection.scalar(seed_text(connection, """
                 INSERT INTO memories (org_id,owner_id,kind,content)
                 VALUES (:org,:owner,'tone',:_pii_content) RETURNING id
-            """, writes={'_pii_content': 'memories.content'}, defaults={'_pii_content': '[TEST] 다른 기관'}), {"org": other_org, "owner": other_user})
+            """, writes={'_pii_content': 'memories.content'}, defaults={'_pii_content': "[TEST] 다른 기관"}), {"org": other_org, "owner": other_user})
     ids.append(mid)
     return ids
 

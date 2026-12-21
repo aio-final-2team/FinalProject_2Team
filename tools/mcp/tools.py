@@ -1,5 +1,7 @@
 """기존 백엔드 부품을 호출하는 MCP 입구. 검색·권한·카드·상태 전이는 기존 부품을 불러요."""
 
+from app.core.pii_fields import event_write, pii_json
+
 import json
 
 from sqlalchemy import text
@@ -65,7 +67,7 @@ def create(user, request_id, args):
             cards = [vars(c) for c in store.cards_of(request_id)]
         else:
             req = backend.request_actions._lock(connection, request_id)
-            cards = connection.execute(text("SELECT * FROM cards WHERE request_id=:id ORDER BY created_at,id"),
+            cards = connection.execute(pii_json("SELECT * FROM cards WHERE request_id=:id ORDER BY created_at,id", reads=('cards.check_result', 'cards.draft')),
                                        {"id": request_id}).mappings().all()
         old = _check(req, args, cards)
         if old:
@@ -113,8 +115,8 @@ def event(user, req, card_id, action, detail):
                             **({"org_id": user.org_id} if req is None and card_id is None else {}), **detail)
         return
     with transaction() as connection:
-        connection.execute(text("""
-            INSERT INTO events(org_id,request_id,card_id,actor_type,actor_id,agent_name,action,detail)
-            VALUES (:org,:request,:card,'user',:actor,'mcp',:action,CAST(:detail AS jsonb))
-        """), {"org": user.org_id, "request": req["id"] if req else None, "card": card_id,
+        event_write(connection, """
+            INSERT INTO events(org_id,request_id,card_id,actor_type,actor_id,agent_name,action,detail,secure_detail)
+            VALUES (:org,:request,:card,'user',:actor,'mcp',:action,CAST(:detail AS jsonb),:secure_detail)
+        """, {"org": user.org_id, "request": req["id"] if req else None, "card": card_id,
                "actor": user.id, "action": action, "detail": json.dumps(detail, ensure_ascii=False)})

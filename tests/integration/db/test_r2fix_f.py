@@ -1,9 +1,11 @@
 """[TEST] 답변 시험도 실제 접수와 같은 저장 경계를 사용한다."""
 
+from db.seeds.pii import seed_text
+
+
 from unittest.mock import Mock
 
 import pytest
-from db.seeds.pii import seed_text
 from sqlalchemy import text
 
 from agents.graphs import answer, dispatch
@@ -137,10 +139,10 @@ def test_observation_at_save(seeded_db, monkeypatch, deleted):
     reply.run(seeded_db, rid)
     card, = cards_of(seeded_db, rid)
     with seeded_db.connect() as conn:
-        row = conn.execute(text("""
+        row = conn.execute(seed_text(conn, """
             SELECT r.payload,d.status,h.code FROM agent_reviews r JOIN agent_dispatch d ON d.id=r.dispatch_id
             LEFT JOIN agent_holds h ON h.dispatch_id=d.id WHERE r.card_id=:id
-        """), dict(id=card["id"])).one()
+        """, reads=('agent_reviews.payload',)), dict(id=card["id"])).one()
     if deleted:
         assert card["draft"]["text"] == "" and not card["draft"].get("record_evidence")
         assert not card["check_result"]["passed"] and not row.payload.get("text")

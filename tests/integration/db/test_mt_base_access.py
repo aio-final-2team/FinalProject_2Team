@@ -7,6 +7,7 @@ from uuid import uuid4
 
 import pytest
 from sqlalchemy import text
+from app.core.pii_fields import pii_json
 from app.core.pii_fields import pii_text, index_value
 
 from app.core import access_log, config, log_policy, users
@@ -72,10 +73,10 @@ def test_view_and_reactions(db_client, seeded_db, monkeypatch, design):
         since = c.scalar(text("SELECT now()"))
         key["input"] = c.scalar(text("""INSERT INTO daily_note_inputs(org_id,classroom_id,note_date,author_id)
             VALUES (:org,:room,current_date,:teacher) RETURNING id"""), key)
-        key["note"], day = c.execute(text("""INSERT INTO daily_notes
+        key["note"], day = c.execute(pii_json("""INSERT INTO daily_notes
             (org_id,input_id,child_id,note_date,content,status,confirmed_by,confirmed_at,sent_at)
             VALUES (:org,:input,:child,current_date,CAST(:content AS jsonb),'sent',:teacher,now(),now())
-            RETURNING id,note_date"""), key).one()
+            RETURNING id,note_date""", writes={'content': 'daily_notes.content'}), key).one()
         key["req"] = c.scalar(pii_text("""INSERT INTO requests
             (org_id,classroom_id,child_id,requester_id,client_request_id,type,body,source_note_id)
             VALUES (:org,:room,:child,:parent,'note','inquiry',:body,:note) RETURNING id""", writes={'body': 'requests.body'}), key)

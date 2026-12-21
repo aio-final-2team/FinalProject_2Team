@@ -1,5 +1,7 @@
 """실제 DB에서 백그라운드 상태·writer 경계·원자적 저장을 검사한다."""
 
+from db.seeds.pii import fixture_json_rewrite, seed_text
+
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from datetime import UTC, datetime, time, timedelta
@@ -10,7 +12,7 @@ from threading import Event
 import pytest
 from fastapi import BackgroundTasks
 from fastapi.testclient import TestClient
-from db.seeds.pii import seed_text
+from db.seeds.pii import fixture_event_rows
 from sqlalchemy import text
 
 from app.core.auth import issue_token
@@ -60,7 +62,7 @@ def test_payload_care_pickup_time_is_exact_or_null_for_legacy(db_client, seeded_
         assert response.status_code == 202, response.text
         created.append(response.json()["request"]["id"])
     with seeded_db.begin() as connection:
-        connection.execute(text("UPDATE requests SET care_detail=care_detail-'pickup_time' WHERE id=:id"), {"id": created[1]})
+        fixture_json_rewrite(connection, 'requests.care_detail', 'id=:id', {"id": created[1]}, lambda value, values: {k:v for k,v in value.items() if k!="pickup_time"})
     with seeded_db.connect() as connection:
         payload = runner._payload(connection, {
             "id": uuid4(), "org_id": seed.ORG, "classroom_id": seed.CLASS_STAR, "author_id": seed.TEACHER,
@@ -255,11 +257,8 @@ def test_startup_recovers_running_and_queued_without_replaying_finished(seeded_d
         assert connection.scalar(text("SELECT count(*) FROM daily_notes")) == 40
         assert connection.scalar(text("SELECT count(*) FROM cards WHERE subject_type='daily_note_batch'")) == 4
         # 멈춘 running 하나만 점검 작업(시스템)이 되돌린 이력으로 남는다.
-        assert connection.execute(text("""
-            SELECT actor_type, detail->>'selected_strategy', (detail->>'retry_count')::int FROM events
-            WHERE action='agent_requeued' AND card_id IN (
-                SELECT id FROM cards WHERE subject_type='daily_note_batch')
-        """)).all() == [("system", "requeue_stale", 1)]
+        assert [(row['actor_type'], row['detail']['selected_strategy'], row['detail']['retry_count'])
+                for row in fixture_event_rows(connection, "action='agent_requeued' AND card_id IN (SELECT id FROM cards WHERE subject_type='daily_note_batch')")] == [("system", "requeue_stale", 1)]
     with TestClient(main.app):
         pass
     assert len(captured) == 2
@@ -333,7 +332,7 @@ def test_background_claims_running_and_deduplicates_concurrent_input(db_client, 
         try:
             assert started.wait(15)
             with seeded_db.connect() as connection:
-                entry = connection.execute(seed_text(connection, "SELECT * FROM daily_note_inputs", reads=('daily_note_inputs.activities', 'daily_note_inputs.supplies'))).mappings().one()
+                entry = connection.execute(seed_text(connection, "SELECT * FROM daily_note_inputs", reads=('daily_note_inputs.activities', 'daily_note_inputs.supplies', 'daily_note_inputs.activity_items', 'daily_note_inputs.child_memos'))).mappings().one()
                 assert entry["draft_status"] == "running"
                 assert connection.scalar(text("SELECT count(*) FROM daily_notes")) == 0
             duplicate = draft(db_client, teacher, activities="중복 입력")
@@ -522,13 +521,13 @@ def test_menu_with_that_days_row_wins_over_newer_preview(db_client, teacher, see
     with seeded_db.begin() as connection:
         connection.execute(text("UPDATE documents SET effective_from=:day WHERE id=:id"),
                            {"id": seed.MENU, "day": today - timedelta(days=3)})
-        connection.execute(text("UPDATE document_chunks SET content=:content WHERE document_id=:id"), {
+        connection.execute(seed_text(connection, "UPDATE document_chunks SET content=:content WHERE document_id=:id", writes={'content': 'document_chunks.content'}), {
             "id": seed.MENU, "content": f"| 날짜 | 점심 |\n| --- | --- |\n| {today:%m-%d}(오늘) | [TEST] 그날 점심 |"})
         preview = connection.scalar(seed_text(connection, """
             INSERT INTO documents (org_id,title,doc_type,source,effective_from,ingest_status,content_sha256)
             VALUES (:org,:_pii_title,'menu','virtual',:day,'succeeded','test-preview') RETURNING id
         """, writes={'_pii_title': 'documents.title'}, defaults={'_pii_title': '[TEST] 다음 주 식단 미리보기'}), {"org": seed.ORG, "day": today - timedelta(days=1)})
-        connection.execute(text("INSERT INTO document_chunks (document_id,org_id,chunk_index,content) VALUES (:id,:org,0,:content)"),
+        connection.execute(seed_text(connection, "INSERT INTO document_chunks (document_id,org_id,chunk_index,content) VALUES (:id,:org,0,:content)", writes={'content': 'document_chunks.content'}),
                            {"id": preview, "org": seed.ORG,
                             "content": f"| 날짜 | 점심 |\n| --- | --- |\n| {today + timedelta(days=7):%m-%d}(다음 주) | [TEST] 다음 주 점심 |"})
     draft(db_client, teacher)
@@ -641,9 +640,9 @@ def test_a_supplies_require_original_and_date(db_client, teacher, seeded_db, des
                 INSERT INTO documents(org_id,title,doc_type,source,visibility,ingest_status,content_sha256)
                 VALUES (:org,:_pii_title,'notice','virtual','parents','succeeded','test-supplies') RETURNING id
             """, writes={'_pii_title': 'documents.title'}, defaults={'_pii_title': '[TEST] 행사'}), dict(org=seed.ORG))
-            conn.execute(text("""
+            conn.execute(seed_text(conn, """
                 INSERT INTO document_chunks(document_id,org_id,chunk_index,content) VALUES (:doc,:org,0,:content)
-            """), dict(doc=doc, org=seed.ORG, content=f"{day} 별빛축제 수건"))
+            """, writes={'content': 'document_chunks.content'}), dict(doc=doc, org=seed.ORG, content=f"{day} 별빛축제 수건"))
     key = draft(db_client, teacher, supplies="내일 별빛축제 수건").json()["input_id"]
     listed = notes(db_client, teacher)
     assert len(listed) == 20

@@ -1,11 +1,13 @@
 """[TEST] 접수부터 회신까지 실제 저장 경로를 타고 모델 전송만 대체한다."""
 
 import json
+from collections import namedtuple
 from dataclasses import replace
 from uuid import uuid4
 
 import pytest
 from sqlalchemy import text
+from app.core.pii_fields import pii_json, event_query, read_value
 
 from agents.llm import OpenAIModel
 from app.core import config, users
@@ -76,7 +78,7 @@ def test_classification_and_reason(seeded_db, monkeypatch, design, source):
     body = PRIVATE + (" 아이가 다쳤어요" if source == "override" else " 문의")
     rid = submit(seeded_db, design, body)
     with seeded_db.begin() as conn:
-        detail = conn.scalar(text("SELECT detail FROM events WHERE request_id=:rid AND action='classified'"),
+        detail = conn.scalar(event_query("SELECT jsonb_build_object('detail',detail,'secure_detail',secure_detail) AS detail FROM events WHERE request_id=:rid AND action='classified'"),
                              dict(rid=rid))
         sources = detail["classification_sources"]
         assert sources["topic_key"] == ("fallback" if source == "fallback" else "ai")
@@ -128,7 +130,7 @@ def test_runs_for_each_rewrite(seeded_db, monkeypatch, design, level):
             assert row.detail == ({"attempts": [codes]} if level == "debug" else None)
         assert all(not row.check_issue_codes for row in runs if row.role != "checker")
         assert not any(value in str(runs) for value in (PRIVATE, QUESTION, REPLY, QUOTE))
-        assert conn.scalar(text("SELECT draft->>'text' FROM cards WHERE request_id=:rid"), dict(rid=rid)) == REPLY
+        assert read_value(conn.scalar(text("SELECT draft FROM cards WHERE request_id=:rid"), dict(rid=rid)), "cards.draft")["text"] == REPLY
 
 
 def test_legacy_collaboration_preserves_sources(seeded_db, monkeypatch):
@@ -151,12 +153,12 @@ def test_approved_reply_keeps_ai_hash(db_client, seeded_db, design, choice):
     else:
         rid, cid = create(db_client, "inquiry")
     with seeded_db.connect() as conn:
-        before = conn.scalar(text("SELECT draft->>'text' FROM cards WHERE id=:id"), dict(id=cid))
+        before = read_value(conn.scalar(text("SELECT draft FROM cards WHERE id=:id"), dict(id=cid)), "cards.draft")["text"]
     edits = dict(edited_content={"text": PRIVATE}) if choice == "edit_approve" else {}
     final = PRIVATE if edits else before
     assert decide(db_client, cid, choice, **edits).status_code == 200
     with seeded_db.connect() as conn:
-        detail, = conn.scalars(text("SELECT detail FROM events WHERE card_id=:id AND action='approved'"), dict(id=cid))
+        detail, = conn.scalars(event_query("SELECT jsonb_build_object('detail',detail,'secure_detail',secure_detail) AS detail FROM events WHERE card_id=:id AND action='approved'"), dict(id=cid))
         assert detail["feature"] == "reply" and detail["ai_hash"] == fingerprint(before)["sha"]
         assert detail["edit"] == edit_metrics(before, final)
         assert before not in str(detail) and PRIVATE not in str(detail)
@@ -171,19 +173,19 @@ def test_urgent_fingerprints_each_open_reply(db_client, seeded_db, design):
         rid, cid = create(db_client, "inquiry")
         ids = [cid]
     with seeded_db.connect() as conn:
-        before = conn.execute(text("SELECT id,version,draft->>'text' AS body FROM cards WHERE request_id=:rid"),
-                              dict(rid=rid)).all()
+        before = [namedtuple("StoredDraft", "id version body")(r.id, r.version, r.draft.get("text")) for r in conn.execute(
+            pii_json("SELECT id,version,draft FROM cards WHERE request_id=:rid", reads=("cards.draft",)), dict(rid=rid))]
     result = db_client.post(f"{BASE}/cards/{ids[0]}/reclassify", headers=auth(seed.TEACHER),
                             json=dict(version=1, risk_level="urgent", risk_category="child_safety", reason="[TEST] 확인"))
     assert result.status_code == 200, result.text
     with seeded_db.connect() as conn:
-        detail = conn.scalar(text("SELECT detail FROM events WHERE request_id=:rid AND action='risk_reclassified'"),
+        detail = conn.scalar(event_query("SELECT jsonb_build_object('detail',detail,'secure_detail',secure_detail) AS detail FROM events WHERE request_id=:rid AND action='risk_reclassified'"),
                              dict(rid=rid))
         assert sorted(detail["cleared_drafts"], key=lambda r: r["card_id"]) == [
             dict(card_id=str(r.id), version=r.version, **fingerprint(r.body)) for r in sorted(before)]
         assert all(r.body not in str(detail) for r in before)
-        assert not conn.scalar(text("""SELECT count(*) FROM cards WHERE request_id=:rid
-            AND kind='reply_draft' AND draft->>'text'<>''"""), dict(rid=rid))
+        assert not any(d.get("text") != '' for d in conn.scalars(pii_json("""SELECT draft FROM cards WHERE request_id=:rid
+            AND kind='reply_draft'""", reads=("cards.draft",)), dict(rid=rid)))
 
 
 @pytest.mark.parametrize("design", ["a", "legacy"])
@@ -204,7 +206,7 @@ def test_staff_question_events(seeded_db, monkeypatch, design, failed):
     else:
         assert staff_ask.ask(user, PRIVATE)["answer"] == PRIVATE
     with seeded_db.connect() as conn:
-        row, = conn.execute(text("SELECT * FROM events WHERE detail->>'tool'='staff_ask'")).mappings()
+        row, = conn.execute(event_query("SELECT id,org_id,actor_id,request_id,card_id,action,jsonb_build_object('detail',detail,'secure_detail',secure_detail) AS detail FROM events WHERE detail->>'tool'='staff_ask'")).mappings()
         assert row.actor_id == user.id and row.request_id is None and row.card_id is None
         assert row.action == ("tool_failed" if failed else "tool_called")
         assert PRIVATE not in str(row)
@@ -223,11 +225,12 @@ def test_split_sources_ignore_untrusted_labels(seeded_db, monkeypatch):
     model(monkeypatch, dict(items=parts, intent="notice", classification_sources=dict(topic_key=PRIVATE)))
     rid = submit(seeded_db, "a", "첫 문의? 둘째 문의?")
     with seeded_db.connect() as conn:
-        details = conn.scalars(text("""
-            SELECT detail FROM events WHERE request_id=:id AND action='assigned' AND detail ? 'flags' ORDER BY id
+        details = conn.scalars(event_query("""
+            SELECT jsonb_build_object('detail',detail,'secure_detail',secure_detail) AS detail FROM events WHERE request_id=:id AND action='assigned' ORDER BY id
         """), dict(id=rid)).all()
+        details = [d for d in details if "flags" in d]
         assert [d["classification_sources"]["topic_key"] for d in details] == ["ai", "fallback"]
-        overall = conn.scalar(text("SELECT detail FROM events WHERE request_id=:id AND action='classified'"),
+        overall = conn.scalar(event_query("SELECT jsonb_build_object('detail',detail,'secure_detail',secure_detail) AS detail FROM events WHERE request_id=:id AND action='classified'"),
                               dict(id=rid))
         assert overall["classification_sources"]["intent"] == "fallback"
         assert PRIVATE not in str((overall, details)) and "첫 문의" not in str(details)
@@ -242,9 +245,8 @@ def test_legacy_followup_reason(db_client, seeded_db, monkeypatch):
     with seeded_db.connect() as conn:
         reason = commands.get_request(conn, seed.ORG, rid)["risk_reason"]
         assert reason == fingerprint(PRIVATE)
-        detail = conn.scalar(text("""SELECT detail FROM events WHERE request_id=:id
-                                  AND agent_name='supervisor' AND detail ? 'risk_reason' ORDER BY id DESC LIMIT 1"""),
-                             dict(id=rid))
+        detail = next(d for d in conn.scalars(event_query("""SELECT jsonb_build_object('detail',detail,'secure_detail',secure_detail) AS detail FROM events
+            WHERE request_id=:id AND agent_name='supervisor' ORDER BY id DESC"""), dict(id=rid)) if 'risk_reason' in d)
         assert detail["classification_sources"]["risk_level"] == "ai"
         assert detail["risk_reason"] == reason and PRIVATE not in str(detail)
 

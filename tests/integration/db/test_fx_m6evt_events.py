@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 from sqlalchemy import text
+from app.core.pii_fields import pii_json
 
 from app.core.pii_fields import pii_text
 
@@ -35,14 +36,14 @@ def upload_pair(number, room):
 
 def rows(db, doc):
     with db.connect() as conn:
-        return conn.execute(text("""
+        return conn.execute(pii_json("""
             SELECT d.id, d.seq, d.classroom_id, d.work_type, d.role, d.status, r.kind, r.purpose, r.payload,
                    r.id AS review_id, r.card_id, e.event_key, e.facts, h.code
             FROM agent_dispatch d LEFT JOIN agent_reviews r ON r.dispatch_id=d.id
             LEFT JOIN event_checks e ON e.dispatch_id=d.id LEFT JOIN agent_holds h ON h.dispatch_id=d.id
             WHERE d.source_kind='event_check' AND d.source_id=:doc AND d.seq IS NOT NULL
             ORDER BY d.classroom_id,d.seq
-        """), dict(doc=str(doc["id"]))).all()
+        """, reads=('agent_reviews.payload', 'event_checks.event_key', 'event_checks.facts')), dict(doc=str(doc["id"]))).all()
 
 
 def test_each_calendar_event_runs_once(seeded_db, monkeypatch):

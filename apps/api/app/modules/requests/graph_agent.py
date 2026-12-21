@@ -7,10 +7,9 @@ from types import SimpleNamespace
 from datetime import datetime
 from uuid import UUID
 
-from app.core.pii_fields import pii_text
 from sqlalchemy import text
 
-from app.core.pii_fields import read_row
+from app.core.pii_fields import pii_text, read_row
 from agents.graphs.request import build_graph
 from agents.guardrails.sensitive import mask_sensitive
 from app.core import config
@@ -216,16 +215,14 @@ def _database_uri():
 
 def _invoke(request_id, payload, expected_card_id=None):
     import psycopg
-    from langgraph.checkpoint.postgres import PostgresSaver
-    from langgraph.checkpoint.serde.jsonplus import JsonPlusSerializer
+    from app.core.pii_checkpoints import PiiPostgresSaver
     from psycopg.rows import dict_row
 
     # 체크포인트에는 ID·분기·시도 횟수·인계 사유만 남긴다. 임의 Python 객체도 읽지 않는다.
-    serializer = JsonPlusSerializer(allowed_msgpack_modules=[])
     request_id = str(UUID(str(request_id)))
     key = f"request-graph:{request_id}"
     with psycopg.connect(_database_uri(), autocommit=True, row_factory=dict_row) as checkpoint_connection:
-        checkpointer = PostgresSaver(checkpoint_connection, serde=serializer)
+        checkpointer = PiiPostgresSaver(checkpoint_connection)
         checkpointer.setup()
         # 요청별 직렬화는 이 autocommit 연결의 세션 잠금으로 한다. 트랜잭션을 쥐지 않으니
         # 그래프가 도는 동안 SQLAlchemy 풀 연결은 노드가 쓰는 짧은 순간에만 빌린다.

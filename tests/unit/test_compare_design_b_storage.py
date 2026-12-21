@@ -10,6 +10,7 @@ import pytest
 from sqlalchemy import inspect, text
 
 from agents.compare.design_b import storage
+from app.core.pii_fields import pii_json
 from app.mock import seed
 from tools.eval_compare import env
 
@@ -102,7 +103,7 @@ def test_schema_and_runtime_isolation():
 
 def _chunks(engine, schema="design_b"):
     with engine.connect() as conn:
-        return dict(conn.execute(text(f"SELECT id,content FROM {schema}.document_chunks")).all())
+        return dict(conn.execute(pii_json(f"SELECT id,content FROM {schema}.document_chunks", reads=("document_chunks.content",))).all())
 
 
 def test_notice_shift_and_director_confirm(engine):
@@ -132,9 +133,9 @@ def test_recital_confirm_weekday_error_and_pending_correction(engine):
     assert storage.apply_action(engine, "pending_correction", None, []) == {"notice": changed}
     assert "재롱잔치는 12/17(목)" in _chunks(engine)[30] and _chunks(engine, "public") == original
     with engine.connect() as conn:
-        query = "SELECT draft->>'purpose' FROM {}.cards WHERE id='bd3521c2-dd34-53b4-8210-3ccc9fe11524' AND status='pending'"
-        assert conn.execute(text(query.format("design_b"))).scalar_one() == "correction"
-        assert conn.execute(text(query.format("public"))).scalar_one() != "correction"
+        query = "SELECT draft FROM {}.cards WHERE id='bd3521c2-dd34-53b4-8210-3ccc9fe11524' AND status='pending'"
+        assert conn.execute(pii_json(query.format("design_b"), reads=("cards.draft",))).scalar_one().get("purpose") == "correction"
+        assert conn.execute(pii_json(query.format("public"), reads=("cards.draft",))).scalar_one().get("purpose") != "correction"
 
 
 def test_withdrawal_refreshes_faces_and_candidates(engine):

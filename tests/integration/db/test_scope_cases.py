@@ -4,6 +4,7 @@ import json
 from dataclasses import replace
 
 import pytest
+from db.seeds.pii import fixture_event_rows
 from sqlalchemy import text
 
 from app import backend
@@ -39,9 +40,9 @@ def photo_post(client, user_id, root, tags):
 
 def denials(engine, trace):
     with engine.connect() as connection:
-        return connection.execute(text("""
-            SELECT org_id, actor_id FROM events WHERE action='permission_denied' AND detail->>'trace_id'=:trace
-        """), {"trace": trace}).all()
+        return [(row['org_id'], row['actor_id']) for row in fixture_event_rows(connection,
+            "action='permission_denied'") if row['detail'].get('trace_id') == trace]
+
 
 
 def unlink(engine, child_id, user_id):

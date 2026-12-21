@@ -1,12 +1,15 @@
 """기억 제안의 동시 임계값·결정 원자성·승인 전 상담 적용 금지를 검증해요."""
 
+from db.seeds.pii import seed_event_query
+from db.seeds.pii import fixture_event_rows, seed_text
+
+
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from threading import Barrier
 from uuid import uuid4
 
 import pytest
-from db.seeds.pii import seed_text
 from sqlalchemy import text
 
 from app.core.field_crypto import encrypt
@@ -84,7 +87,7 @@ def test_propose_rule_reuses_id_and_only_active_time_rule_changes_next_candidate
         connection.execute(seed_text(connection, """
             INSERT INTO memories (org_id,owner_id,kind,reason_code,content)
             SELECT :org,:owner,'rejection_reason','slot_unavailable',:_pii_content FROM generate_series(1,3)
-        """, writes={'_pii_content': 'memories.content'}, defaults={'_pii_content': '[TEST] 오후만 상담'}), values)
+        """, writes={'_pii_content': 'memories.content'}, defaults={'_pii_content': "[TEST] 오후만 상담"}), values)
         rid = propose_rule(connection, seed.TEACHER, "slot_unavailable", "[TEST] 오후만 상담", {"after": "14:00"},
                            org_id=seed.ORG)
         assert rid is not None
@@ -109,7 +112,7 @@ def test_propose_rule_reuses_id_and_only_active_time_rule_changes_next_candidate
         if choice == "activate":
             assert propose_rule(connection, seed.TEACHER, "slot_unavailable", "[TEST] 중복", {}, org_id=seed.ORG) == rid
         assert connection.scalar(text("SELECT count(*) FROM cards WHERE kind='rule_proposal'")) == 1
-        assert connection.scalar(text("SELECT rule_json FROM memory_rules WHERE id=:id"),
+        assert connection.scalar(seed_text(connection, "SELECT rule_json FROM memory_rules WHERE id=:id", reads=('memory_rules.rule_json',)),
                                  {"id": rid}) == {"after": "14:00"}
 
 
@@ -123,8 +126,8 @@ def test_foreign_rule_is_hidden_and_denial_event_has_no_foreign_key_link(db_clie
         """), {**({"id": owner, "org": org}), '_pii_name': encrypt('[TEST] 다른 담임', field='users.display_name')})
         connection.execute(seed_text(connection, """
             INSERT INTO memory_rules (id,org_id,owner_id,reason_code,rule_text,rule_json)
-            VALUES (:id,:org,:owner,'tone',:_pii_rule_text,'{}')
-        """, writes={'_pii_rule_text': 'memory_rules.rule_text'}, defaults={'_pii_rule_text': '[TEST] 비공개'}), {"id": rid, "org": org, "owner": owner})
+            VALUES (:id,:org,:owner,'tone',:_pii_rule_text,CAST(:_pii_rule_json AS jsonb))
+        """, writes={'_pii_rule_text': 'memory_rules.rule_text', '_pii_rule_json': 'memory_rules.rule_json'}, defaults={'_pii_rule_text': '[TEST] 비공개', '_pii_rule_json': '{}'}), {"id": rid, "org": org, "owner": owner})
         connection.execute(text("""
             INSERT INTO cards (id,org_id,kind,status,assignee_id,subject_type,subject_id)
             VALUES (:id,:org,'rule_proposal','pending',:owner,'memory_rule',:rule)
@@ -149,7 +152,7 @@ def test_memory_timestamp_after_decline_uses_save_time_even_if_transaction_start
     with seeded_db.begin() as connection:
         started = connection.scalar(text("SELECT now()"))
         rid = connection.scalar(text("SELECT id FROM memory_rules WHERE reason_code='tone'"))
-        card = dict(connection.execute(text("SELECT * FROM cards WHERE id=:id"), {"id": source}).mappings().one())
+        card = dict(connection.execute(seed_text(connection, "SELECT * FROM cards WHERE id=:id", reads=('cards.check_result', 'cards.draft')), {"id": source}).mappings().one())
         response = db_client.post(f"{BASE}/memory-rules/{rid}/decision", headers=auth(seed.TEACHER),
                                   json={"decision": "decline"})
         assert response.status_code == 200
@@ -170,8 +173,8 @@ def test_rule_notification_off_hours_and_duplicate_event_replay(db_client, seede
         _, cid = create(db_client, "inquiry")
         assert reject(db_client, cid).status_code == 200
     with seeded_db.begin() as connection:
-        card = dict(connection.execute(text("SELECT * FROM cards WHERE kind='rule_proposal'")).mappings().one())
-        event = dict(connection.execute(text("SELECT * FROM events WHERE card_id=:id AND action='created'"),
+        card = dict(connection.execute(seed_text(connection, "SELECT * FROM cards WHERE kind='rule_proposal'", reads=('cards.check_result', 'cards.draft'))).mappings().one())
+        event = dict(connection.execute(seed_event_query(connection, """SELECT id,org_id,request_id,card_id,actor_type,actor_id,agent_name,action,from_status,to_status,jsonb_build_object('detail',detail,'secure_detail',secure_detail) AS detail,created_at,daily_note_id FROM events WHERE card_id=:id AND action='created'"""),
                                         {"id": card["id"]}).mappings().one())
         connection.execute(text("DELETE FROM notifications WHERE card_id=:id"), {"id": card["id"]})
         event["created_at"] = datetime(2026, 11, 20, 20, tzinfo=KST)  # 금요일 퇴근 뒤
@@ -214,8 +217,7 @@ def test_ai_rule_from_rejection_texts_feeds_consultation_time_after_activation(d
     assert len(seen) == 1 and seen[0]["rejections"]["reason_code"] == "slot_unavailable"
     assert sorted(seen[0]["rejections"]["texts"]) == [f"[TEST] 오전은 수업이라 어려워요 {i}" for i in range(3)]
     with seeded_db.connect() as connection:
-        rid, rule_text, rule_json = connection.execute(seed_text(connection,
-            "SELECT id,rule_text,rule_json FROM memory_rules WHERE reason_code='slot_unavailable'", reads=('memory_rules.rule_text',))).one()
+        rid, rule_text, rule_json = connection.execute(seed_text(connection, "SELECT id,rule_text,rule_json FROM memory_rules WHERE reason_code='slot_unavailable'", reads=('memory_rules.rule_text', 'memory_rules.rule_json'))).one()
     assert rule_text == "[TEST] 상담은 14시 이후에만 잡아요"
     assert rule_json == {"reason_code": "slot_unavailable", "after": "14:00"}
     assert db_client.post(f"{BASE}/memory-rules/{rid}/decision", headers=auth(seed.TEACHER),
@@ -250,8 +252,7 @@ def test_ai_rule_judges_sameness_and_model_failure_uses_fixed_fallback(db_client
         texts = connection.scalars(seed_text(connection, "SELECT rule_text FROM memory_rules WHERE reason_code=:code", reads=('memory_rules.rule_text',)),
                                    {"code": code}).all()
         assert texts == ([] if expected is None else [REJECTION_RULE_TEXTS[code] if expected == "fallback" else expected])
-        assert connection.scalar(text("""SELECT count(*) FROM events WHERE action='tool_failed'
-                                         AND detail->>'tool'='suggest_rule'""")) == (1 if failed else 0)
+        assert sum(row["detail"].get('tool') == 'suggest_rule' for row in fixture_event_rows(connection, "action='tool_failed'")) == (1 if failed else 0)
 
 
 def test_rule_suggestion_model_runs_after_the_rejection_commits(db_client, seeded_db, monkeypatch):

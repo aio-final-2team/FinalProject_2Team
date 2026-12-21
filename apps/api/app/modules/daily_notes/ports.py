@@ -3,8 +3,7 @@
 from datetime import date, timedelta
 from uuid import UUID
 
-from app.core.pii_fields import pii_text
-from sqlalchemy import text
+from app.core.pii_fields import pii_json, pii_text
 from sqlalchemy.engine import Connection
 
 from agents.graphs.answer import note_chunk, record_chunk
@@ -75,10 +74,10 @@ def _record_range(conn, target, since, *, limit=None, lock=False):
 
 def daily_notes(conn: Connection, org_id: UUID, scope: Scope, day: date) -> list[dict]:
     target = _target(conn, org_id, scope, day)
-    rows = conn.execute(text("""
+    rows = conn.execute(pii_json("""
         SELECT n.id,n.content FROM daily_notes n JOIN daily_note_inputs i ON (i.id,i.org_id)=(n.input_id,n.org_id)
         WHERE n.org_id=:org AND i.classroom_id=:room AND n.child_id=:child AND n.note_date=:day AND n.status='sent'
-    """), target)
+    """, reads=('daily_notes.content',)), target)
     return _masked(conn, target, [note_chunk(r.id, day, r.content) for r in rows])
 
 
@@ -141,10 +140,10 @@ def legacy_notes(conn, req, days):
     if not days:
         return []
     target = dict(org=req["org_id"], child=req["child_id"], parent=req["requester_id"], since=days[-1], today=days[0])
-    rows = conn.execute(text("""
+    rows = conn.execute(pii_json("""
         SELECT n.id,n.note_date,n.content FROM daily_notes n
         WHERE n.org_id=:org AND n.child_id=:child AND n.status='sent' AND n.note_date BETWEEN :since AND :today
           AND EXISTS (SELECT 1 FROM child_guardians g WHERE (g.org_id,g.child_id,g.user_id)=(:org,:child,:parent))
         ORDER BY n.note_date DESC,n.id LIMIT 3
-    """), target)
+    """, reads=('daily_notes.content',)), target)
     return _masked(conn, target, [note_chunk(r.id, r.note_date, r.content) for r in rows])

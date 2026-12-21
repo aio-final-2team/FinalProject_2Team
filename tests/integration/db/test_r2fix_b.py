@@ -1,8 +1,10 @@
 """[TEST] 반 이동과 경로 전환이 마감·답장·사진 복구에 미치는 영향."""
 
+from db.seeds.pii import seed_text
+
+
 from unittest.mock import Mock
 
-from db.seeds.pii import seed_text
 from sqlalchemy import text
 
 from app.core import class_photos as rules, media, users
@@ -59,13 +61,13 @@ def test_mixed_page_keeps_legacy_replies_and_scopes_a_replies(seeded_db):
             entry = conn.execute(seed_text(conn, """
                 INSERT INTO daily_note_inputs(org_id,classroom_id,author_id,note_date)
                 VALUES (:org,:room,:teacher,:day) RETURNING *
-            """, reads=('daily_note_inputs.activities', 'daily_note_inputs.supplies')), params).mappings().one()
+            """, reads=('daily_note_inputs.activities', 'daily_note_inputs.supplies', 'daily_note_inputs.activity_items', 'daily_note_inputs.child_memos')), params).mappings().one()
             if classroom == seed.CLASS_SUN:
                 review.enqueue(conn, entry)
-            note_id = conn.scalar(text("""
+            note_id = conn.scalar(seed_text(conn, """
                 INSERT INTO daily_notes(org_id,input_id,child_id,note_date,content,status,confirmed_by,confirmed_at,sent_at)
-                VALUES (:org,:key,:child,:day,'{"items":[]}','sent',:teacher,now(),now()) RETURNING id
-            """), dict(params, key=entry["id"]))
+                VALUES (:org,:key,:child,:day,CAST(:_pii_content AS jsonb),'sent',:teacher,now(),now()) RETURNING id
+            """, writes={'_pii_content': 'daily_notes.content'}, defaults={'_pii_content': '{"items": []}'}), dict(params, key=entry["id"]))
             conn.execute(seed_text(conn, """
                 INSERT INTO requests(org_id,classroom_id,child_id,requester_id,client_request_id,type,body,source_note_id)
                 VALUES (:org,:room,:child,:author,:client,'inquiry',:_pii_body,:note)

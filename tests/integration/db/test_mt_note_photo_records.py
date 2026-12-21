@@ -5,6 +5,7 @@ from datetime import date
 
 import pytest
 from sqlalchemy import text
+from app.core.pii_fields import event_query
 
 from app.core import config, media, note_activities, users
 from app.mock import seed
@@ -31,7 +32,7 @@ def test_upload_wait_and_auto_tag_review(teacher, seeded_db, monkeypatch, caplog
     face, = analyze(monkeypatch, teacher, pid, seed.CHILD)
     class_photos.assign(teacher, pid, face["id"], None)
     with seeded_db.connect() as conn:
-        detail = conn.scalar(text("SELECT detail FROM events WHERE action='class_photo_face_decided'"))
+        detail = conn.scalar(event_query("SELECT jsonb_build_object('detail',detail,'secure_detail',secure_detail) AS detail FROM events WHERE action='class_photo_face_decided'"))
         assert PRIVATE not in str(detail) and "embedding" not in str(detail) and "box" not in str(detail)
         assert detail["training_band"] and detail["reviewed"] and detail["corrected"]
         batch = conn.scalar(text("SELECT id FROM events WHERE action='class_photo_uploaded' ORDER BY id DESC LIMIT 1"))
@@ -64,7 +65,7 @@ def test_only_explicit_group_decisions_count(seeded_db):
         with pytest.raises(ValueError):
             audit.record_group_review(conn, teacher, post_id, [(PRIVATE, True)])
         audit.record_group_review(conn, teacher, post_id, [(1, True), (1, False), (6, False)])
-        rows = conn.scalars(text("SELECT detail FROM events WHERE detail->>'tool'='photo_group_review' ORDER BY id")).all()
+        rows = conn.scalars(event_query("SELECT jsonb_build_object('detail',detail,'secure_detail',secure_detail) AS detail FROM events WHERE detail->>'tool'='photo_group_review' ORDER BY id")).all()
         assert PRIVATE not in str(rows)
         assert [(r["distance_band"], r["reviewed_pairs"], r["split_pairs"]) for r in rows] == [
             ("1", 2, 1), ("6", 1, 0)]

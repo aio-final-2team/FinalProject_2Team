@@ -1,11 +1,12 @@
 """[TEST] A 검토의 현재 권한, 보류와 사람 버튼을 실제 배정·검토·카드로 확인한다."""
 
+from db.seeds.pii import fixture_json_rewrite, seed_text
+
 from datetime import datetime, timedelta
 from unittest.mock import Mock
 
 import anyio
 import pytest
-from db.seeds.pii import seed_text
 from sqlalchemy import text
 
 from app.core import consultation_notes as core
@@ -100,9 +101,8 @@ def test_recheck_replaces_gap_with_evidence(db_client, seeded_db, monkeypatch, o
         dispatch_id = conn.scalar(text("SELECT dispatch_id FROM agent_reviews WHERE id=:key"), dict(key=key))
     if outcome == "edited":
         with seeded_db.begin() as conn:
-            conn.execute(text("""
-                UPDATE cards SET draft=jsonb_build_object('text','[TEST] 직접 작성'),version=version+1 WHERE id=:id
-            """), dict(id=card["id"]))
+            fixture_json_rewrite(conn, 'cards.draft', 'id=:id', dict(id=card["id"]), lambda value, values: {"text": "[TEST] 직접 작성"})
+            conn.execute(text('UPDATE cards SET version=version+1 WHERE id=:id'), dict(id=card["id"]))
     entry.run_dispatch(dispatch_id)
     writer.assert_called_once()
     saved, = cards_of(seeded_db, rid)

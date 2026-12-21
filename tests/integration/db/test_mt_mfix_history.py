@@ -3,7 +3,7 @@
 from dataclasses import replace
 
 import pytest
-from sqlalchemy import text
+from app.core.pii_fields import event_query
 
 from app.core import config
 from tests.integration.db.test_daily_notes_runner import BASE, draft, notes, teacher as teacher
@@ -20,7 +20,7 @@ def test_resolution_is_recorded_without_changing_note_response(db_client, teache
                               json={"resolved_checks": [c["id"] for c in note["open_checks"]]})
     assert response.status_code == 200, response.text
     with seeded_db.connect() as conn:
-        records = conn.execute(text("""SELECT detail FROM events WHERE daily_note_id=:note
+        records = conn.execute(event_query("""SELECT jsonb_build_object('detail',detail,'secure_detail',secure_detail) AS detail FROM events WHERE daily_note_id=:note
             AND action='daily_note_check_resolved' ORDER BY id"""), dict(note=note["id"])).scalars().all()
     assert len(records) == len(note["open_checks"])
     assert PRIVATE not in str(records)

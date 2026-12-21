@@ -1,10 +1,13 @@
 """행사 날짜를 대조한다. 같은 원·반·행사의 첫 충돌만 정정 업무를 요청한다."""
 
+from app.core.pii_fields import pii_json
+
 import json
 from dataclasses import replace
 from typing import NamedTuple
 from uuid import UUID, uuid5
 
+from app.core.field_crypto import blind_index
 from sqlalchemy import text
 from sqlalchemy.engine import Connection
 
@@ -46,6 +49,10 @@ def _assigned_incident(conn, incident, dispatch):
     return replace(incident, scope=replace(scope, actor_id=actor, teacher_id=dispatch["teacher_id"]))
 
 
+def _indexed(params):
+    return dict(params, key_index=blind_index(params["key"], field='event_checks.event_key', normalize=lambda v: v))
+
+
 def _target(conn, org, incident, event_key):
     scope = incident.scope
     actor = users.get_member(scope.actor_id)
@@ -56,7 +63,7 @@ def _target(conn, org, incident, event_key):
                 incident.source_id, str(scope.classroom_id)))):
         raise PermissionError("반별 행사 점검 사건이 필요해요")
     build_scope(conn, org, actor, classroom_id=scope.classroom_id, child_id=scope.child_id)
-    return dict(org=org, room=scope.classroom_id, key=_key(event_key), version=incident.input_version)
+    return _indexed(dict(org=org, room=scope.classroom_id, key=_key(event_key), version=incident.input_version))
 
 
 def _event_name(key):
@@ -68,12 +75,11 @@ def _open(conn, params, facts, conflicts):
     # 회차 번호는 앞에 일정이 끼면 바뀐다. 잠금과 미결 식별은 행사명·날짜로 고정한다.
     name = _event_name(params["key"])
     conn.execute(text("SELECT pg_advisory_xact_lock(hashtextextended(:name,0))"),
-                 dict(name=f"event:{params['org']}:{params['room']}:{name}"))
-    rows = conn.execute(text("""
+                 dict(name=f"event:{params['org']}:{params['room']}:{blind_index(name, field='event_checks.event_key')}"))
+    rows = conn.execute(pii_json("""
         SELECT * FROM event_checks WHERE org_id=:org AND classroom_id=:room
-          AND (event_key=:name OR starts_with(event_key,:prefix))
           AND has_conflict AND resolved_at IS NULL ORDER BY source_version,id FOR UPDATE
-    """), dict(params, name=name, prefix=f"{name} · ")).mappings()
+    """, reads=('event_checks.conflicts', 'event_checks.event_key', 'event_checks.facts')), params).mappings()
     days = {f["date"] for f in facts}
     invalid = {c["date_text"] for c in conflicts if c.get("date_text")}
     for row in rows:
@@ -89,10 +95,10 @@ def _open(conn, params, facts, conflicts):
 
 
 def _insert(conn, params, dispatch_id, facts, conflicts):
-    return conn.scalar(text("""
-        INSERT INTO event_checks(org_id, classroom_id, event_key, dispatch_id, facts, conflicts, source_version)
-        VALUES (:org,:room,:key,:dispatch,CAST(:facts AS jsonb),CAST(:conflicts AS jsonb),:version) RETURNING id
-    """), dict(params, dispatch=dispatch_id, facts=json.dumps(facts), conflicts=json.dumps(conflicts)))
+    return conn.scalar(pii_json("""
+        INSERT INTO event_checks(org_id, classroom_id, event_key, event_key_index, dispatch_id, facts, conflicts, source_version)
+        VALUES (:org,:room,:key,:key_index,:dispatch,CAST(:facts AS jsonb),CAST(:conflicts AS jsonb),:version) RETURNING id
+    """, writes={"key": 'event_checks.event_key', "facts": 'event_checks.facts', "conflicts": 'event_checks.conflicts'}), dict(params, dispatch=dispatch_id, facts=json.dumps(facts), conflicts=json.dumps(conflicts)))
 
 
 class CalendarEvent(NamedTuple):
@@ -116,13 +122,13 @@ def compare_calendar(rows, key, today):
 
 def pending_check(conn, org_id, classroom_id, dispatch_id):
     """첫 충돌과 그 정정을 재사용한 후속 판 모두 같은 미결 한 건을 가리킨다."""
-    return conn.execute(text("""
+    return conn.execute(pii_json("""
         SELECT id,event_key,source_version FROM event_checks
         WHERE org_id=:org AND classroom_id=:room AND has_conflict AND resolved_at IS NULL
           AND (dispatch_id=:dispatch OR id::text IN (
               SELECT detail->>'shared_check' FROM events WHERE org_id=:org AND action='checked'
                 AND detail->>'dispatch_id'=CAST(:dispatch AS text)))
-    """), dict(org=org_id, room=classroom_id, dispatch=dispatch_id)).one_or_none()
+    """, reads=("event_checks.event_key",)), dict(org=org_id, room=classroom_id, dispatch=dispatch_id)).one_or_none()
 
 
 def _held_item(conn, incident):
@@ -218,10 +224,10 @@ def review_payload(key, data):
 
 
 def _saved(conn, params, dispatch_id):
-    return conn.execute(text("""
+    return conn.execute(pii_json("""
         SELECT * FROM event_checks WHERE org_id=:org AND classroom_id=:room AND dispatch_id=:dispatch
-          AND event_key=:key AND source_version=:version
-    """), dict(params, dispatch=dispatch_id)).mappings().one_or_none()
+          AND event_key_index=:key_index AND source_version=:version
+    """, reads=('event_checks.conflicts', 'event_checks.event_key', 'event_checks.facts')), dict(params, dispatch=dispatch_id)).mappings().one_or_none()
 
 
 def event_check(conn: Connection, org_id: UUID, dispatch_id: UUID, event_key: str, facts: list[dict],
@@ -230,7 +236,7 @@ def event_check(conn: Connection, org_id: UUID, dispatch_id: UUID, event_key: st
     item = store.get_dispatch(conn, org_id, dispatch_id, lock=True)
     if item["work_type"] != "event_check" or item["input_version"] != source_version:
         raise PermissionError("행사 점검 배정과 판을 확인해 주세요")
-    params = dict(org=org_id, room=item["classroom_id"], key=_key(event_key), version=source_version)
+    params = _indexed(dict(org=org_id, room=item["classroom_id"], key=_key(event_key), version=source_version))
     pending = _open(conn, params, facts, conflicts)
     if pending and not conflicts:
         raise ValueError("정정 중인 행사는 안내할 수 없어요")
@@ -248,11 +254,11 @@ def event_check(conn: Connection, org_id: UUID, dispatch_id: UUID, event_key: st
                        event_version=source_version)
             return pending["id"]
     # 분류 배정의 근거를 해당 항목으로 옮긴다. 같은 반의 다른 문서나 모델이 준 원문은 저장하지 않는다.
-    rows = conn.execute(text("""
+    rows = conn.execute(pii_json("""
         SELECT id,dispatch_id,facts,conflicts FROM event_checks
-        WHERE org_id=:org AND classroom_id=:room AND event_key=:key AND source_version=:version
+        WHERE org_id=:org AND classroom_id=:room AND event_key_index=:key_index AND source_version=:version
           AND resolved_at IS NULL
-    """), params).mappings()
+    """, reads=('event_checks.facts', 'event_checks.conflicts')), params).mappings()
     for row in rows:
         owner = store.get_dispatch(conn, org_id, row["dispatch_id"])
         if (owner["incident_id"] == item["incident_id"] and owner["seq"] is None
@@ -266,10 +272,10 @@ def event_check(conn: Connection, org_id: UUID, dispatch_id: UUID, event_key: st
 def schedule_read(conn: Connection, org_id: UUID, incident: Incident, event_key: str) -> dict:
     """답변은 같은 사건·문서판의 해당 행사 근거만 읽는다. 과거 H1 기록도 그대로 보존한다."""
     params = _target(conn, org_id, incident, event_key)
-    rows = conn.execute(text("""
+    rows = conn.execute(pii_json("""
         SELECT dispatch_id,facts,conflicts,has_conflict AS held FROM event_checks
-        WHERE org_id=:org AND classroom_id=:room AND event_key=:key AND source_version=:version
-    """), params).mappings()
+        WHERE org_id=:org AND classroom_id=:room AND event_key_index=:key_index AND source_version=:version
+    """, reads=('event_checks.facts', 'event_checks.conflicts')), params).mappings()
     for row in rows:
         owner = store.get_dispatch(conn, org_id, row["dispatch_id"])
         if (owner["incident_id"] == incident.incident_id and owner["child_id"] == incident.scope.child_id

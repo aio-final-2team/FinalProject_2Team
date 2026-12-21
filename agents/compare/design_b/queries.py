@@ -32,7 +32,7 @@ def chunks(box, types, query=None):
                OR EXISTS (SELECT 1 FROM design_b.document_classrooms dc WHERE dc.document_id=d.id AND dc.org_id=:org
                           AND dc.classroom_id=:class))
         ORDER BY c.id
-    """, types=types, vector=vector(query) if query else None, version=embedding.VERSION)
+    """, reads=("document_title=documents.title", "document_chunks.location", "document_chunks.content"), types=types, vector=vector(query) if query else None, version=embedding.VERSION)
     return [r for r in rows if not suspicious_chunk(r["content"])]
 
 
@@ -77,18 +77,18 @@ def tones(box):
     return box._rows("""
         SELECT kind,content FROM design_b.memories WHERE org_id=:org AND owner_id=:teacher AND kind='tone'
           AND deleted_at IS NULL AND confirm_status='confirmed' ORDER BY created_at DESC,id DESC LIMIT :limit
-    """, limit=TONE_READ_LIMIT)
+    """, reads=("memories.content",), limit=TONE_READ_LIMIT)
 
 
 def child_notes(box):
     rows = box._rows("""
-        SELECT m.child_id::text,m.kind,m.content,m.structured->>'category' AS category
+        SELECT m.child_id::text,m.kind,m.content,m.structured
         FROM design_b.memories m JOIN public.children c ON (c.id,c.org_id)=(m.child_id,m.org_id)
         WHERE m.org_id=:org AND c.classroom_id=:class AND (CAST(:child AS uuid) IS NULL OR m.child_id=:child)
           AND m.kind='care_note' AND m.confirm_status='confirmed' AND m.deleted_at IS NULL
           AND NOT (m.structured ? 'superseded_by') ORDER BY m.created_at DESC,m.id DESC
-    """)
-    return {child: prioritized_child_notes((r["kind"], r["content"], r["category"]) for r in rows if r["child_id"] == child)
+    """, reads=("memories.content", "memories.structured"))
+    return {child: prioritized_child_notes((r["kind"], r["content"], (r["structured"] or {}).get("category")) for r in rows if r["child_id"] == child)
             for child in {r["child_id"] for r in rows}}
 
 
@@ -110,7 +110,7 @@ def prior_answer(box, question):
                   AND NOT EXISTS (SELECT 1 FROM design_b.document_classrooms dc WHERE dc.org_id=:org
                           AND dc.document_id=d.id AND dc.classroom_id=CAST(:class AS uuid)))))
         ORDER BY sa.question_embedding <=> CAST(:vector AS vector),sa.created_at DESC,sa.id LIMIT 1
-    """, model=embedding.MODEL, version=embedding.VERSION, vector=v, threshold=SAVED_ANSWER_MIN_SIMILARITY)
+    """, reads=("saved_answers.question", "saved_answers.answer"), model=embedding.MODEL, version=embedding.VERSION, vector=v, threshold=SAVED_ANSWER_MIN_SIMILARITY)
     return rows[0] if rows else None
 
 
@@ -120,7 +120,7 @@ def consult_slots(box, day):
     rules = box._rows("""
         SELECT rule_json FROM design_b.memory_rules WHERE org_id=:org AND owner_id=:teacher
           AND status='active' AND reason_code='slot_unavailable' ORDER BY created_at,id
-    """)
+    """, reads=("memory_rules.rule_json",))
     opening, closing = (datetime.combine(day, t, KST) for t in settings.work_hours)
     start, end = rule_bounds([r["rule_json"] for r in rules], day, opening, closing)
     interval = timedelta(minutes=30)

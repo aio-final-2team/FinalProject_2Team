@@ -2,7 +2,7 @@
 
 from datetime import datetime, time, timedelta
 
-from app.core.pii_fields import pii_text
+from app.core.pii_fields import pii_json, pii_text
 from sqlalchemy import text
 
 from app.core import scope
@@ -30,7 +30,7 @@ def report_delay(user, booking_id, expected_end_at, *, now=None):
         scope.classroom_in_scope(user, scoped_request["classroom_id"], connection=connection)
         # 점검과 직렬화하고 T35와 요청 → 담임 → 상담실 → 예약 순서를 맞춰요.
         connection.execute(text("SELECT pg_advisory_xact_lock(hashtextextended('consult:reminders',0))"))
-        req = connection.execute(pii_text("SELECT * FROM requests WHERE id=:id FOR NO KEY UPDATE", reads=('requests.title', 'requests.body')),
+        req = connection.execute(pii_json("SELECT * FROM requests WHERE id=:id FOR NO KEY UPDATE", reads=('requests.title', 'requests.body', 'requests.care_detail')),
                                  {"id": initial["request_id"]}).mappings().one()
         lock_resources(connection, [initial])
         row = connection.execute(pii_text("SELECT * FROM consultation_bookings WHERE id=:id FOR UPDATE", reads=('consultation_bookings.video_room',)),

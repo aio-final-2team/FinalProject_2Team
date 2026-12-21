@@ -1,11 +1,13 @@
 """가상 기억의 삭제 보존·권한·실제 상담 적용과 근거 연결을 확인해요."""
 
+from db.seeds.pii import seed_text
+
+
 from collections import Counter
 from datetime import datetime, timedelta
 import re
 
 import pytest
-from db.seeds.pii import seed_text
 from sqlalchemy import text
 
 from app.core.memory_rules import mask_child_names
@@ -38,14 +40,14 @@ def test_counts_repeat_and_preserve_deleted_memories_and_decisions(memory_seed):
                                        "ORDER BY classroom_id NULLS LAST")).all() == [(seed.CLASS_STAR, 20), (None, 10)]
         assert memories.seed_memories(connection) == 0
         assert {table: connection.scalar(text(f"SELECT count(*) FROM {table}")) for table in tables} == before
-        connection.execute(seed_text(connection, "UPDATE memories SET deleted_at=now(),content=:_pii_content,structured='{}' WHERE id=990200001", writes={'_pii_content': 'memories.content'}, defaults={'_pii_content': ''}))
+        connection.execute(seed_text(connection, 'UPDATE memories SET deleted_at=now(),content=:_pii_content,structured=CAST(:_pii_structured AS jsonb) WHERE id=990200001', writes={'_pii_content': 'memories.content', '_pii_structured': 'memories.structured'}, defaults={'_pii_content': "", '_pii_structured': '{}'}))
         connection.execute(text("UPDATE saved_answers SET status='off'"))
         connection.execute(text("UPDATE memory_rules SET status=CASE WHEN status='active' THEN 'off' "
                                 "ELSE 'declined' END,decided_at=now()"))
         assert memories.seed_memories(connection) == 0
         assert {table: connection.scalar(text(f"SELECT count(*) FROM {table}")) for table in tables} == before
         assert connection.execute(seed_text(connection, "SELECT content,structured,deleted_at IS NOT NULL FROM memories "
-                                       "WHERE id=990200001", reads=('memories.content',))).one() == ("", {}, True)
+                                       "WHERE id=990200001", reads=('memories.content', 'memories.structured'))).one() == ("", {}, True)
         assert connection.scalar(text("SELECT count(*) FROM saved_answers WHERE status='off'")) == 30
         assert connection.scalar(text("SELECT count(*) FROM memory_rules WHERE status IN ('active','proposed')")) == 0
 
@@ -82,11 +84,11 @@ def test_owner_only_api_and_completed_history(db_client, memory_seed, monkeypatc
         assert memories.seed_memories(connection) == 0
         assert connection.scalar(text("SELECT deleted_at IS NOT NULL FROM memories WHERE id=990200001"))
     with memory_seed.connect() as connection:
-        assert connection.scalar(text("""
-            SELECT count(*) FROM memories m JOIN approvals a ON a.card_id=m.source_card_id
-            WHERE m.owner_id=:owner AND m.kind='tone' AND m.structured->>'source'='edit_approve'
-              AND a.decision='edit_approve' AND a.edited_content->>'text' IS NOT NULL
-        """), {"owner": seed.TEACHER}) == 9
+        assert sum(1 for data, edited in connection.execute(seed_text(connection,
+            """SELECT m.structured,a.edited_content FROM memories m JOIN approvals a ON a.card_id=m.source_card_id
+               WHERE m.owner_id=:owner AND m.kind='tone' AND a.decision='edit_approve'""",
+            reads=('memories.structured','approvals.edited_content')), {"owner":seed.TEACHER})
+            if data.get("source") == "edit_approve" and edited.get("text") is not None) == 9
         earliest, latest = connection.execute(text("SELECT min(created_at),max(created_at) FROM saved_answers")).one()
         assert datetime.now(KST)-timedelta(days=21) < earliest < latest < datetime.now(KST)
 
@@ -100,8 +102,8 @@ def test_active_rule_restricts_real_consultation_candidates(db_client, memory_se
         assert len(slots) == 3
         assert all(14*60 <= slot.lower.astimezone(KST).hour*60+slot.lower.minute
                    and slot.upper.astimezone(KST).hour*60+slot.upper.minute <= 17*60 for slot in slots)
-        rules = connection.scalars(text("SELECT rule_json FROM memory_rules WHERE owner_id=:owner "
-                                        "AND status='active' AND reason_code='slot_unavailable'"),
+        rules = connection.scalars(seed_text(connection, "SELECT rule_json FROM memory_rules WHERE owner_id=:owner "
+                                        "AND status='active' AND reason_code='slot_unavailable'", reads=('memory_rules.rule_json',)),
                                    {"owner": seed.TEACHER}).all()
         late = find_consult_slots(connection, seed.TEACHER, slots[0].lower.astimezone(KST).date(),
                                   org_id=seed.ORG, rules=rules, preference={"after": "17:30"})
@@ -140,7 +142,7 @@ def test_fixture_privacy_counts_and_saved_answer_facts(memory_seed):
             JOIN card_evidence e ON e.card_id=a.source_card_id
             JOIN document_chunks c ON c.id=e.chunk_id AND c.document_id=s.document_id
             JOIN approvals ap ON ap.card_id=a.source_card_id
-        """, reads=('card_evidence.quote',))).mappings().all()
+        """, reads=('card_evidence.quote', 'approvals.edited_content', 'document_chunks.content', 'saved_answers.question', 'saved_answers.answer'))).mappings().all()
         assert len(rows) == 30
         for row in rows:
             assert row["quote"] in row["content"]

@@ -5,6 +5,7 @@ from uuid import uuid4
 
 import pytest
 from sqlalchemy import text
+from app.core.pii_fields import pii_json
 
 from agents.graphs import answer as writing
 from app.core import users
@@ -82,7 +83,7 @@ def test_reply_restores_before_validation_and_approval_or_holds(db_client, seede
     else:
         agent_stub.run_request(rid)
     with seeded_db.connect() as conn:
-        card = conn.execute(text("SELECT * FROM cards WHERE request_id=:rid AND kind='reply_draft'"),
+        card = conn.execute(pii_json("SELECT * FROM cards WHERE request_id=:rid AND kind='reply_draft'", reads=('cards.draft', 'cards.check_result')),
                             dict(rid=rid)).mappings().one()
     assert all("노을" not in str(data) and "바다" not in str(data) for _, data in seen)
     assert all(marker not in str((card["draft"], card["check_result"])) for marker in ("⟪", "⟫", "아이:", "○○"))

@@ -10,6 +10,7 @@ from types import SimpleNamespace
 import pytest
 
 from sqlalchemy import text
+from app.core.pii_fields import pii_json
 
 from app.core.pii_fields import pii_text
 
@@ -29,10 +30,10 @@ KINDS = ["preference", "care_note"]
 
 
 def insert(conn, content, rank, kind="care_note", category=None, **overrides):
-    return conn.scalar(pii_text("""INSERT INTO memories
+    return conn.scalar(pii_json("""INSERT INTO memories
         (org_id,owner_id,child_id,kind,content,structured,confirm_status,created_at)
         VALUES (:org,:owner,:child,:kind,:content,CAST(:data AS jsonb),:status,
-                now()-:rank*interval '1 day') RETURNING id""", writes={'content': 'memories.content'}),
+                now()-:rank*interval '1 day') RETURNING id""", writes={'content': 'memories.content', 'data': 'memories.structured'}),
         dict(dict(org=seed.ORG, owner=seed.PARENT, child=seed.CHILD if kind == "care_note" else None,
              kind=kind, content=content, data=json.dumps({"category": category} if category else {}),
              status="confirmed", rank=rank), **overrides))
@@ -143,8 +144,8 @@ def test_related_selection_records_only_visible_selected_ids(seeded_db, monkeypa
         gone = insert(conn, body, 0)
         conn.execute(text("UPDATE memories SET deleted_at=now() WHERE id=:id"), dict(id=gone))
         superseded = insert(conn, body, 0)
-        conn.execute(text("UPDATE memories SET structured=jsonb_build_object('superseded_by',:new) WHERE id=:id"),
-                     dict(new=old, id=superseded))
+        conn.execute(pii_json("UPDATE memories SET structured=CAST(:structured AS jsonb) WHERE id=:id", writes={'structured': 'memories.structured'}),
+                     dict(structured={'superseded_by': old}, id=superseded))
         insert(conn, body, 0, child=seed.CHILD_OTHER)
     with ai_runs.ai_run("daily_note", "writer", org_id=seed.ORG, child_id=seed.CHILD):
         with seeded_db.begin() as conn:
@@ -183,7 +184,7 @@ def test_old_replacement_reaches_model_after_setting_flip_and_waits_for_confirma
     memories.after_request(rid)
     assert len(seen) == 1
     with seeded_db.connect() as conn:
-        new = conn.execute(text("SELECT * FROM memories WHERE confirm_status='pending'")).mappings().one()
+        new = conn.execute(pii_json("SELECT * FROM memories WHERE confirm_status='pending'", reads=('memories.content', 'memories.structured'))).mappings().one()
         assert new["structured"]["replaces"] == old
         assert conn.scalar(pii_text("SELECT content FROM memories WHERE id=:id", reads=('memories.content',)), dict(id=old)) == before
     memories.confirm(users.get_user(seed.PARENT), new["id"], "remember")

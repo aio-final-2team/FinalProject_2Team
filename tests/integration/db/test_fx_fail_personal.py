@@ -6,6 +6,7 @@ from uuid import uuid4
 
 import pytest
 from sqlalchemy import text
+from app.core.pii_fields import pii_json
 
 from app.core.pii_fields import pii_text
 
@@ -31,7 +32,7 @@ def test_sent_note_observation_and_notice_without_care(seeded_db, monkeypatch):
     upload(f"{EVENT} 다른 반 준비물", [seed.CLASS_SUN])
     with seeded_db.begin() as conn:
         note = add_note(conn, DAY)
-        conn.execute(text("""UPDATE daily_notes SET content='{"items":[{"value":"여벌 셔츠"}]}' WHERE id=:id"""),
+        conn.execute(pii_json('UPDATE daily_notes SET content=CAST(:_pii_content AS jsonb) WHERE id=:id', writes={'_pii_content': 'daily_notes.content'}, defaults={'_pii_content': '{"items":[{"value":"여벌 셔츠"}]}'}),
                      dict(id=note))
         record = add_record(conn, record_day)
         add_record(conn, DAY)

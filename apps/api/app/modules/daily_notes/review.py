@@ -1,5 +1,7 @@
 """마감 사건은 입력 ID와 교사 재생성 순번으로 식별한다. 검토에는 알림장 참조만 남긴다."""
 
+from app.core.pii_fields import pii_json, pii_text
+
 import json
 from dataclasses import replace
 from datetime import date, datetime, timedelta
@@ -190,7 +192,7 @@ def save_note(conn: Connection, org_id: UUID, input_id: UUID, run_token: str, dr
     if draft.kind != "daily_note" or not draft.child_id:
         raise ValueError("아이별 알림장이 필요해요")
     data = draft.payload
-    saved = conn.scalar(text("""
+    saved = conn.scalar(pii_json("""
         INSERT INTO daily_notes (org_id,input_id,child_id,note_date,status,content,open_checks,ai_original)
         SELECT i.org_id,i.id,c.id,i.note_date,:status,CAST(:content AS jsonb),CAST(:checks AS jsonb),CAST(:original AS jsonb)
         FROM daily_note_inputs i JOIN children c ON (c.org_id,c.classroom_id)=(i.org_id,i.classroom_id)
@@ -201,7 +203,7 @@ def save_note(conn: Connection, org_id: UUID, input_id: UUID, run_token: str, dr
         WHERE daily_notes.input_id=EXCLUDED.input_id AND daily_notes.status IN ('draft','needs_check')
           AND NOT EXISTS (SELECT FROM events WHERE daily_note_id=daily_notes.id AND action='daily_note_edited')
         RETURNING id
-    """), dict(org=org_id, input=input_id, child=draft.child_id, token=run_token,
+    """, writes={"content": 'daily_notes.content', 'checks': 'daily_notes.open_checks', "original": 'daily_notes.ai_original'}), dict(org=org_id, input=input_id, child=draft.child_id, token=run_token,
                status="needs_check" if data["open_checks"] else "draft", content=json.dumps(data["content"]),
                checks=json.dumps(data["open_checks"]), original=data["original"]))
     if not saved:
@@ -276,13 +278,18 @@ def propose(conn, target, key, body):
     notes = conn.execute(text("""
         SELECT n.id,n.child_id,n.version FROM daily_notes n JOIN children c ON (c.id,c.org_id)=(n.child_id,n.org_id)
         WHERE n.org_id=:org AND n.input_id=:key AND n.status='sent' AND c.classroom_id=:room AND c.withdrawn_at IS NULL
-          AND (CAST(:child AS uuid) IS NULL OR n.child_id=:child) AND NOT EXISTS (
-              SELECT FROM daily_note_revisions v JOIN agent_reviews r ON r.id=v.review_id
-              WHERE v.note_id=n.id AND v.version=n.version AND v.activities=:activity
-                AND r.assignee_id=:teacher AND r.input_version=:version)
+          AND (CAST(:child AS uuid) IS NULL OR n.child_id=:child)
         ORDER BY n.id FOR SHARE OF n,c
     """), dict(org=org, key=key, room=target.classroom_id, child=target.child_id,
-               activity=body.activities, teacher=teacher, version=version)).all()
+               teacher=teacher, version=version)).all()
+    prior = conn.execute(pii_text("""SELECT v.note_id,v.version,v.activities
+        FROM daily_note_revisions v JOIN agent_reviews r ON r.id=v.review_id
+        WHERE v.org_id=:org AND r.assignee_id=:teacher AND r.input_version=:version
+          AND v.note_id=ANY(:ids)
+    """, reads=("daily_note_revisions.activities",)), dict(org=org, teacher=teacher, version=version,
+                                                          ids=[n.id for n in notes])).all()
+    seen = {(r.note_id, r.version) for r in prior if r.activities == body.activities}
+    notes = [n for n in notes if (n.id, n.version) not in seen]
     if not notes:
         return False
     if body.child_memos or body.supplies.strip():
@@ -299,9 +306,9 @@ def propose(conn, target, key, body):
     for note in notes:
         draft = CardDraft("daily_note", kind, {}, note.child_id, note.id)
         rid = commands.save_review(conn, org, work, draft)
-        conn.execute(text("""
+        conn.execute(pii_text("""
             INSERT INTO daily_note_revisions(review_id,org_id,note_id,version,activities)
             VALUES (:review,:org,:note,:version,:activity)
-        """), dict(review=rid, org=org, note=note.id, version=note.version, activity=body.activities))
+        """, writes={"activity": "daily_note_revisions.activities"}), dict(review=rid, org=org, note=note.id, version=note.version, activity=body.activities))
     store.complete(conn, org, claim, RoleResult(item))
     return True

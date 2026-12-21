@@ -1,5 +1,6 @@
 """[제안] 필수 동의 계약과 여섯 쓰기 경로를 mock·시험 PG에서 확인해요."""
 
+from db.seeds.pii import seed_event_query
 from concurrent.futures import ThreadPoolExecutor
 from uuid import uuid4
 
@@ -58,7 +59,7 @@ def events(mode):
     if mode == "mock":
         return [e.__dict__ for e in store.state().events if e.action == "consent_agreed"]
     with transaction() as connection:
-        return list(connection.execute(text("SELECT * FROM events WHERE action='consent_agreed'")).mappings())
+        return list(connection.execute(seed_event_query(connection, """SELECT id,org_id,request_id,card_id,actor_type,actor_id,agent_name,action,from_status,to_status,jsonb_build_object('detail',detail,'secure_detail',secure_detail) AS detail,created_at,daily_note_id FROM events WHERE action='consent_agreed'""")).mappings())
 
 
 def write_counts(mode):

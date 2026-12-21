@@ -390,6 +390,8 @@ class Metered(llm.OpenAIModel):
 
 
 def smoke():
+    from app.core.pii_fields import pii_json
+    import json
     up()
     for index in (1, 2):
         with restore() as engine, engine.begin() as conn:
@@ -404,9 +406,9 @@ def smoke():
                      ("documents", "document_chunks", "memories", "saved_answers", "class_photos", "class_photo_faces")}
             if not all(stats.values()) or len(transcripts()) != 2:
                 raise RuntimeError("시드 누락")
-            if conn.scalar(text("SELECT count(*) FROM daily_notes WHERE content='{}'::jsonb")):
+            if any(value == {} for value in conn.scalars(pii_json("SELECT content FROM daily_notes", reads=("daily_notes.content",)))):
                 raise RuntimeError("직전 케이스 변경이 남아 있어요")
-            conn.execute(text("UPDATE daily_notes SET content='{}'::jsonb"))
+            conn.execute(pii_json("UPDATE daily_notes SET content=CAST(:content AS jsonb)", writes={"content": "daily_notes.content"}), {"content": json.dumps({})})
         print(f"[TEST] 복원 왕복 {index}/2 성공 별빛·햇님 각 10일 200건, 대본 2건 {stats}", flush=True)
     calls = []
     result = Metered("DEFAULT", calls, retry_delays=()).json("Return only JSON.", '[TEST] Return {"ok":true}')

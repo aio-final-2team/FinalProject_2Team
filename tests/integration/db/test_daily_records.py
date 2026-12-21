@@ -14,6 +14,8 @@ from app.mock import seed
 from db.seeds.daily_records import seed_daily_records
 from tests.integration.db.test_migrations import schema_dump
 
+pytestmark = pytest.mark.usefixtures('pii_migration_vectors')
+
 
 def test_daily_records_revision_round_trip(seeded_db, alembic_config):
     command.downgrade(alembic_config, "0016")

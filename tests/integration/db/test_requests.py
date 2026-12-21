@@ -1,5 +1,6 @@
 """T27-a: 저장 경계·동시 접수/확인·실패 인계·카드 누락 점검을 실제 PG로 확인해요."""
 
+from db.seeds.pii import seed_event_write
 from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import replace
 from datetime import datetime, timedelta
@@ -9,7 +10,9 @@ import anyio
 import pytest
 from fastapi import BackgroundTasks
 from db.seeds.pii import seed_text
-from app.core.pii_fields import codec_row
+from app.core.pii_fields import codec_row, read_event_detail
+import json
+
 from sqlalchemy import text
 
 from app.core import config, users
@@ -35,7 +38,8 @@ def rows(engine, table, request_id):
     with engine.connect() as connection:
         # 표는 이 파일의 고정 호출에서만 받아요.
         column = "id" if table == "requests" else "request_id"
-        return [codec_row(row, table, decrypting=True) for row in connection.execute(text(f"SELECT * FROM {table} WHERE {column}=:id ORDER BY id"),
+        return [dict(row, detail=read_event_detail(row)) if table == 'events' else codec_row(row, table, decrypting=True)
+                for row in connection.execute(text(f"SELECT * FROM {table} WHERE {column}=:id ORDER BY id"),
                                                         {"id": request_id}).mappings()]
 
 
@@ -249,7 +253,7 @@ def test_text_reply_on_consultation_without_booking_sends_plain_reply_notice(db_
                              child_id=seed.CHILD, previous_request_id=None, trace_id="[TEST]-consult-reply")
     rid = req["id"]
     with seeded_db.begin() as connection:
-        row = dict(connection.execute(seed_text(connection, "SELECT * FROM requests WHERE id=:id FOR UPDATE", reads=('requests.title', 'requests.body')), {"id": rid}).mappings().one())
+        row = dict(connection.execute(seed_text(connection, "SELECT * FROM requests WHERE id=:id FOR UPDATE", reads=('requests.title', 'requests.body', 'requests.care_detail')), {"id": rid}).mappings().one())
         connection.execute(text("UPDATE requests SET assignee_id=:teacher WHERE id=:id"), {"id": rid, "teacher": seed.TEACHER})
         row["assignee_id"] = seed.TEACHER
         card = agent_stub.new_card(connection, row, "reply_draft", seed.TEACHER)
@@ -436,10 +440,10 @@ def test_expiry_read_once_and_private_hold_reason_is_hidden(db_client, parent, s
     with seeded_db.begin() as connection:
         connection.execute(text("UPDATE requests SET status='on_hold' WHERE id=:id"), {"id": rid})
         connection.execute(text("UPDATE cards SET status='on_hold',hold_until=CURRENT_DATE WHERE request_id=:id"), {"id": rid})
-        connection.execute(text("""
-            INSERT INTO events (org_id,request_id,actor_type,action,detail)
-            VALUES (:org,:id,'system','held','{"reason_text":"[TEST] 내부 보류 이유"}')
-        """), {"org": seed.ORG, "id": rid})
+        seed_event_write(connection, """
+            INSERT INTO events (org_id,request_id,actor_type,action,detail,secure_detail)
+            VALUES (:org,:id,'system','held',CAST(:detail AS jsonb),:secure_detail)
+        """, {"org": seed.ORG, "id": rid, "detail": json.dumps({"reason_text": "[TEST] 내부 보류 이유"})})
     for _ in range(2):
         response = db_client.get("/api/v1/requests?status=awaiting_review", headers=parent)
         assert rid in [row["id"] for row in response.json()["items"]]
@@ -469,7 +473,7 @@ def test_consult_slot_expiry_and_full_rejection_detail(db_client, parent, seeded
         connection.execute(seed_text(connection, """
             INSERT INTO approvals (org_id,card_id,card_version,decided_by,decision,reason_code,reason_text)
             VALUES (:org,:card,1,:teacher,'dismiss','other',:_pii_reason_text)
-        """, writes={'_pii_reason_text': 'approvals.reason_text'}, defaults={'_pii_reason_text': '[TEST] 원 업무가 아니에요'}), {"org": seed.ORG, "card": card_id, "teacher": seed.TEACHER})
+        """, writes={'_pii_reason_text': 'approvals.reason_text'}, defaults={'_pii_reason_text': "[TEST] 원 업무가 아니에요"}), {"org": seed.ORG, "card": card_id, "teacher": seed.TEACHER})
     data = db_client.get(f"/api/v1/requests/{rid}", headers=parent).json()
     assert data["rejection"] == {"reason_code": "other", "reason_text": "[TEST] 원 업무가 아니에요"}
 
@@ -483,7 +487,7 @@ def test_sse_waits_for_persisted_completion_and_has_safe_timeout(db_client, pare
     monkeypatch.setattr(streams, "MAX_SECONDS", 5)
     async def finish(_):
         with seeded_db.begin() as connection:
-            req = dict(connection.execute(seed_text(connection, "SELECT * FROM requests WHERE id=:id FOR UPDATE", reads=('requests.title', 'requests.body')),
+            req = dict(connection.execute(seed_text(connection, "SELECT * FROM requests WHERE id=:id FOR UPDATE", reads=('requests.title', 'requests.body', 'requests.care_detail')),
                                            {"id": seed.REQUEST_COUGH}).mappings().one())
             events.set_status(connection, req, "awaiting_review", action="checked", actor_type="agent", agent_name="checker")
     monkeypatch.setattr(streams.anyio, "sleep", finish)
@@ -582,7 +586,7 @@ def test_classified_intent_is_saved_and_shown_on_staff_views(db_client, seeded_d
                              previous_request_id=None, trace_id="intent")
     if proposal is None:
         with seeded_db.begin() as connection:
-            runner._handoff(connection, dict(connection.execute(seed_text(connection, "SELECT * FROM requests WHERE id=:id", reads=('requests.title', 'requests.body')),
+            runner._handoff(connection, dict(connection.execute(seed_text(connection, "SELECT * FROM requests WHERE id=:id", reads=('requests.title', 'requests.body', 'requests.care_detail')),
                                                                 {"id": req["id"]}).mappings().one()), "ai_failed")
     else:
         monkeypatch.setattr(agent_stub, "classify_request", lambda *args: proposal)

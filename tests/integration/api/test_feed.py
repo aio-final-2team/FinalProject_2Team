@@ -1,5 +1,6 @@
 """[제안] T54·AC-06: 같은 HTTP 계약을 mock·임시 PostgreSQL에서 검사해요."""
 
+from db.seeds.pii import seed_event_query
 import json
 from io import BytesIO
 from PIL import Image
@@ -86,7 +87,7 @@ def audit(mode):
     if mode == "mock":
         return [e.__dict__ for e in store.state().events]
     with transaction() as connection:
-        return [dict(e) for e in connection.execute(text("SELECT * FROM events ORDER BY id")).mappings()]
+        return [dict(e) for e in connection.execute(seed_event_query(connection, """SELECT id,org_id,request_id,card_id,actor_type,actor_id,agent_name,action,from_status,to_status,jsonb_build_object('detail',detail,'secure_detail',secure_detail) AS detail,created_at,daily_note_id FROM events ORDER BY id""")).mappings()]
 
 
 def unlink(mode, child_id, user_id):

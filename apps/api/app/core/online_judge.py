@@ -9,6 +9,7 @@ from importlib.resources import files
 from secrets import randbelow
 
 from sqlalchemy import text
+from app.core.pii_fields import read_value
 
 from agents.guardrails.sensitive import mask_sensitive
 from agents.llm import OpenAIModel
@@ -16,7 +17,6 @@ from app.core.ai_runs import ai_run
 from app.core.db import transaction
 from app.core.log_policy import fingerprint
 from app.core.memory_rules import mask_child_names
-from app.core.pii_fields import read_value
 from app.core.schedule import KST
 from app.modules.notifications.notifications import enqueue
 
@@ -43,20 +43,20 @@ SELECT n.org_id,n.child_id,'daily_note' AS feature,'daily_note' AS target_type,n
 FROM daily_notes n JOIN daily_note_inputs i ON (i.id,i.org_id)=(n.input_id,n.org_id)
 UNION ALL
 SELECT c.org_id,r.child_id,'reply','card',c.id,c.id,c.request_id,
-       coalesce(v.output,CASE WHEN NOT EXISTS (SELECT 1 FROM approvals p WHERE p.org_id=c.org_id
-           AND p.card_id=c.id AND p.decision='edit_approve') THEN c.draft->'text' END),c.updated_at,
+       jsonb_build_object('review',v.output,'draft',c.draft,'edited',EXISTS (
+           SELECT 1 FROM approvals p WHERE p.org_id=c.org_id AND p.card_id=c.id AND p.decision='edit_approve')),c.updated_at,
        jsonb_build_object('request',r.body,'evidence',
            (SELECT jsonb_agg(jsonb_build_object('quote',e.quote,'content',d.content))
             FROM card_evidence e JOIN document_chunks d ON d.id=e.chunk_id AND d.org_id=e.org_id
             WHERE e.card_id=c.id AND e.org_id=c.org_id))
 FROM cards c LEFT JOIN requests r ON (r.id,r.org_id)=(c.request_id,c.org_id)
-LEFT JOIN LATERAL (SELECT v.payload->'text' AS output FROM agent_reviews v
-    WHERE v.org_id=c.org_id AND v.card_id=c.id AND v.payload->>'text' IS NOT NULL
-    ORDER BY v.updated_at DESC,v.id DESC LIMIT 1) v ON true
+LEFT JOIN LATERAL (SELECT jsonb_agg(v.payload ORDER BY v.updated_at DESC,v.id DESC) AS output FROM agent_reviews v
+    WHERE v.org_id=c.org_id AND v.card_id=c.id AND v.payload IS NOT NULL
+) v ON true
 WHERE c.kind='reply_draft'
 UNION ALL
 SELECT n.org_id,r.child_id,'consultation_note','consultation_note',n.id,n.id,b.request_id,
-       n.ai_original->'content',n.updated_at,n.ai_original->'transcript'
+       n.ai_original,n.updated_at,n.ai_original
 FROM consultation_notes n JOIN consultation_bookings b ON (b.id,b.org_id)=(n.booking_id,n.org_id)
 JOIN requests r ON (r.id,r.org_id)=(b.request_id,b.org_id) WHERE n.status IN ('draft','confirmed')
 """
@@ -79,7 +79,7 @@ WITH saved AS ({SAVED}), sources AS (
        OR (s.target_type='card' AND e.card_id=s.id AND e.action='drafted')
        OR (e.detail->>'feature'=s.feature AND e.detail->>'target_id'=s.id::text
            AND e.action='drafted')) ORDER BY e.created_at DESC,e.id DESC LIMIT 1) e ON true
- WHERE s.output IS NOT NULL AND s.output NOT IN ('null'::jsonb,'""'::jsonb)
+ WHERE s.output IS NOT NULL
  AND NOT EXISTS (SELECT 1 FROM children ch WHERE ch.id=s.child_id AND ch.org_id=s.org_id
                  AND ch.withdrawn_at IS NOT NULL)
 )
@@ -93,7 +93,7 @@ WHERE source_id IS NOT NULL
  AND NOT EXISTS (SELECT 1 FROM ai_eval_scores q WHERE q.org_id=s.org_id AND q.feature=s.feature
      AND q.target_type=s.target_type AND q.target_id=s.id::text AND q.rubric_version=:version
      AND q.criteria->>'source_id'=s.source_id)
-ORDER BY j.last_attempt NULLS FIRST,generated_at,source_id,s.id LIMIT :batch
+ORDER BY j.last_attempt NULLS FIRST,generated_at,source_id,s.id
 """
 
 
@@ -109,6 +109,27 @@ def _read_inputs(feature, inputs):
                     evidence=[dict(r, quote=read_value(r['quote'], 'card_evidence.quote'))
                               for r in inputs['evidence']] if inputs['evidence'] is not None else None)
     return inputs
+
+
+def restored(row):
+    """문단·메모의 원본 AAD로 복원한 뒤 모델 입력과 초안 존재를 판정해요."""
+    row = dict(row)
+    feature, inputs, output = row['feature'], _read_inputs(row['feature'], row['inputs']), row['output']
+    if feature == 'daily_note':
+        output = read_value(output, 'daily_notes.ai_original')
+        inputs = dict(inputs, care=[dict(r, detail=read_value(r['detail'], 'requests.care_detail'))
+                                   for r in inputs['care']] if inputs['care'] is not None else None)
+    elif feature == 'reply':
+        reviews = (read_value(value, 'agent_reviews.payload') for value in output['review'] or [])
+        review = next((value for value in reviews if value.get('text') is not None), None)
+        draft = read_value(output['draft'], 'cards.draft')
+        output = review.get('text') if review and review.get('text') is not None else None if output['edited'] else draft.get('text')
+        inputs = dict(inputs, evidence=[dict(r, content=read_value(r['content'], 'document_chunks.content'))
+                                       for r in inputs['evidence']] if inputs['evidence'] is not None else None)
+    else:
+        original = read_value(output, 'consultation_notes.ai_original')
+        output, inputs = original.get('content'), original.get('transcript')
+    return dict(row, inputs=inputs, output=output)
 
 
 def mode():
@@ -164,11 +185,17 @@ def sweep(*, model=None):
             if not conn.scalar(text("SELECT pg_try_advisory_xact_lock(hashtextextended('quality:scoring',0))")):
                 return 0
             # 기존 judge 호출 이력으로 아직 시도하지 않은 초안을 먼저 읽어 장애 건이 뒤의 초안을 막지 않게 한다.
-            rows = conn.execute(text(CANDIDATES), dict(mode=selected, version=VERSION, batch=BATCH,
+            rows = conn.execute(text(CANDIDATES), dict(mode=selected, version=VERSION,
                                                        days=settings.ai_run_retention_days)).mappings().all()
-            for row in rows:
+            eligible = 0
+            for raw in rows:
                 try:
-                    row = dict(row, inputs=_read_inputs(row['feature'], row['inputs']))
+                    row = restored(raw)
+                    if row['output'] is None or row['output'] == '':
+                        continue
+                    eligible += 1
+                    if eligible > BATCH:
+                        break
                     with conn.begin_nested():
                         roster = conn.execute(text("SELECT display_name, 'children.display_name' AS field "
                                                    "FROM children WHERE org_id=:org UNION ALL "
@@ -178,10 +205,10 @@ def sweep(*, model=None):
                         with ai_run('quality_scoring', 'judge', org_id=row['org_id'], child_id=row['child_id'],
                                     target_type=row['target_type'], target_id=row['id'], prompt_version=VERSION):
                             criteria = evaluate(row['feature'], row['inputs'], row['output'], names=names, model=model)
-                        fresh = conn.execute(text(f"SELECT inputs,output,saved_at FROM ({SAVED}) s WHERE s.org_id=:org "
+                        fresh = conn.execute(text(f"SELECT * FROM ({SAVED}) s WHERE s.org_id=:org "
                                                   "AND s.target_type=:type AND s.id=:id"),
                                              dict(org=row['org_id'], type=row['target_type'], id=row['id'])).mappings().one_or_none()
-                        fresh = dict(fresh, inputs=_read_inputs(row['feature'], fresh['inputs'])) if fresh else None
+                        fresh = restored(fresh) if fresh else None
                         if not fresh or (fresh['inputs'], fresh['output'], fresh['saved_at']) != (row['inputs'], row['output'], row['saved_at']):
                             continue  # 채점 중 바뀌거나 승인된 초안에 이전 결과를 붙이지 않는다.
                         prior = conn.scalar(text("SELECT count(*) FROM ai_eval_scores WHERE org_id=:org "

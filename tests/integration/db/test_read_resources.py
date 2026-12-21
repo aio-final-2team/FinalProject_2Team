@@ -1,9 +1,12 @@
 """새 읽기 API의 DB 원본 메시지·기존 시드 보완·적재 실패 표시를 검사해요."""
 
+from db.seeds.pii import seed_event_write
 from datetime import datetime
 
 import pytest
 from db.seeds.pii import seed_text
+import json
+
 from sqlalchemy import text
 
 from app.mock import seed
@@ -69,11 +72,10 @@ def test_document_list_keeps_failure_details_and_defaults_missing_date(db_client
     with seeded_db.begin() as connection:
         connection.execute(text("UPDATE documents SET ingest_status='failed',created_at=:at WHERE id=:id"),
                            {"id": seed.MENU, "at": created_at})
-        connection.execute(text("""
-            INSERT INTO events (org_id,actor_type,action,detail) VALUES (:org,'system','tool_failed',
-              jsonb_build_object('document_id',CAST(:id AS text),'code','UPSTREAM_UNAVAILABLE',
-                                 'message','[TEST] 자료 적재 실패','private','[TEST] 내부값'))
-        """), {"org": seed.ORG, "id": seed.MENU})
+        seed_event_write(connection, """
+            INSERT INTO events (org_id,actor_type,action,detail,secure_detail) VALUES (:org,'system','tool_failed',
+              CAST(:detail AS jsonb),:secure_detail)
+        """, {"org": seed.ORG, "id": seed.MENU, "detail": json.dumps({"document_id": str(seed.MENU), "code": "UPSTREAM_UNAVAILABLE", "message": "[TEST] 자료 적재 실패", "private": "[TEST] 내부값"})})
     response = db_client.get("/api/v1/documents", headers=teacher)
     assert response.status_code == 200, response.text
     menu = next(d for d in response.json()["items"] if d["id"] == str(seed.MENU))

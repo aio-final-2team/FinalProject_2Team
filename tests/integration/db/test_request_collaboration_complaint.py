@@ -1,5 +1,8 @@
 """민원 일반의 자료·검사 인계와 고위험 우회를 실제 DB에서 확인한다."""
 
+from db.seeds.pii import seed_text
+
+
 from dataclasses import replace
 from uuid import uuid4
 
@@ -61,7 +64,7 @@ def submit(db_client, seeded_db, body=BODY):
     assert response.status_code == 202, response.text
     request_id = response.json()["request"]["id"]
     with seeded_db.connect() as connection:
-        cards = connection.execute(text("SELECT * FROM cards WHERE request_id=:id ORDER BY kind,id"),
+        cards = connection.execute(seed_text(connection, "SELECT * FROM cards WHERE request_id=:id ORDER BY kind,id", reads=('cards.check_result', 'cards.draft')),
                                    {"id": request_id}).mappings().all()
         status = connection.scalar(text("SELECT status FROM requests WHERE id=:id"), {"id": request_id})
         evidence = connection.scalars(text("""

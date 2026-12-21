@@ -4,6 +4,7 @@ from copy import deepcopy
 
 import pytest
 from sqlalchemy import text
+from app.core.pii_fields import event_query
 
 from app.core import note_activities
 from app.mock import seed
@@ -25,7 +26,7 @@ def test_local_activity_has_counts_without_model_metrics(photo_teacher, seeded_d
     body = note_activities.ActivitySuggestIn(note_date=DAY, photo_ids=[pid], teacher_text=PRIVATE)
     result = notes.suggest_activities(photo_teacher, seed.CLASS_STAR, body)
     with seeded_db.connect() as conn:
-        detail = conn.scalars(text("SELECT detail FROM events WHERE action='note_activities_suggested'")).one()
+        detail = conn.scalars(event_query("SELECT jsonb_build_object('detail',detail,'secure_detail',secure_detail) AS detail FROM events WHERE action='note_activities_suggested'")).one()
         assert PRIVATE not in str(detail)
         assert not conn.scalar(text("SELECT count(*) FROM ai_runs WHERE feature='photo_activity'"))
     detail.pop("trace_id")

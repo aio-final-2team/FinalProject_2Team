@@ -1,5 +1,8 @@
 """[TEST] 지정한 아이의 포토 검토와 일반 반 사진 검토의 저장 범위."""
 
+from db.seeds.pii import seed_text
+
+
 from datetime import date
 import json
 from pathlib import Path
@@ -53,12 +56,12 @@ def test_photo_review_keeps_selected_child(photos, case_id):
         incident, _ = review.enqueue(conn, selected, teacher)
         for _ in range(2):
             review.finish(conn, selected, teacher)
-        row, = conn.execute(text("""
+        row, = conn.execute(seed_text(conn, """
             SELECT d.child_id AS assigned, r.child_id, r.payload, r.status, h.code, h.evidence
             FROM agent_reviews r JOIN agent_dispatch d ON d.id=r.dispatch_id
             LEFT JOIN agent_holds h ON h.dispatch_id=d.id
             WHERE r.kind='needs_info' AND d.source_kind='photo'
-        """))
+        """, reads=('agent_reviews.payload', 'agent_holds.evidence')))
         assert row.child_id == row.assigned == incident.scope.child_id == child
         assert row.status == "pending"
         assert row.payload["evidence_ids"] == [group[0] for group in case["evidence_ids"]["main.needs_info"]]

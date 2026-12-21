@@ -5,6 +5,7 @@ from datetime import datetime
 
 import pytest
 from sqlalchemy import text
+from app.core.pii_fields import index_value
 
 from app.core import config, users
 from app.core.errors import ApiError
@@ -35,8 +36,8 @@ def _checks(engine):
         return conn.execute(text("""
             SELECT d.source_id, e.resolved_at IS NOT NULL, e.has_conflict, e.source_version=d.input_version
             FROM event_checks e JOIN agent_dispatch d ON d.id=e.dispatch_id
-            WHERE e.org_id=:org AND e.classroom_id=:room AND e.event_key=:key ORDER BY e.source_version
-        """), dict(org=ORG, room=ROOM, key=EVENT)).all()
+            WHERE e.org_id=:org AND e.classroom_id=:room AND e.event_key_index=:key ORDER BY e.source_version
+        """), dict(org=ORG, room=ROOM, key=index_value(EVENT, 'event_checks.event_key'))).all()
 
 
 def _conflict(engine):

@@ -40,10 +40,10 @@ def insert_rows(conn, rows):
         raise ValueError(f"지원하지 않는 시드 표 {sorted(unknown)}")
     for table in TABLES:
         for row in rows.get(table, []):
-            if table == "saved_answers" and "question_embedding" not in row:
+            if table == "saved_answers":
                 from app.modules.documents import embedding
 
-                vector, = embedding.embed([row["question"]])
+                vector, = embedding.embed([embedding.masked(conn, row["org_id"], row["question"])])
                 row = dict(row, question_embedding=str(vector), embedding_model=embedding.MODEL,
                            embedding_version=embedding.VERSION)
             if not row or not all(re.fullmatch("[a-z][a-z0-9_]*", key) for key in row):

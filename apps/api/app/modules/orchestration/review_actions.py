@@ -1,8 +1,8 @@
 """검토 결정은 기존 checked 이력에 남긴다. 공개 카드와 작업자가 쓴 검토안은 건드리지 않는다."""
 
+from app.core.pii_fields import event_query, decode_value
 from uuid import UUID
 
-from app.core.pii_fields import decode_value
 from sqlalchemy import text
 
 from agents.guardrails.sensitive import mask_sensitive
@@ -141,11 +141,12 @@ def _history(conn, user, ids):
     history = {}
     if not ids:
         return history
-    for actor, detail in conn.execute(text("""
-        SELECT actor_id,detail FROM events WHERE org_id=:org AND actor_type='user' AND action='checked'
-          AND detail->>'review_id'=ANY(:ids) AND detail ? 'review_result' ORDER BY id
+    for actor, detail in conn.execute(event_query("""
+        SELECT actor_id,jsonb_build_object('detail',detail,'secure_detail',secure_detail) AS detail FROM events WHERE org_id=:org AND actor_type='user' AND action='checked'
+          AND detail->>'review_id'=ANY(:ids) ORDER BY id
     """), dict(org=user.org_id, ids=ids)):
-        history.setdefault(detail["review_id"], []).append((actor, detail))
+        if "review_result" in detail:
+            history.setdefault(detail["review_id"], []).append((actor, detail))
     return history
 
 
@@ -190,6 +191,7 @@ def listing(user, kind, classroom_id, page, size):
         history = _history(conn, user, [str(r["id"]) for r in candidates])
         # shortcut: 접수 주인에 여러 ID 조회가 생기면 원본별 단건 조회를 교체한다.
         requests = {}
+        memo_summaries = {}
 
         def prepare(row):
             key = row["source_kind"], row["source_id"]
@@ -202,12 +204,18 @@ def listing(user, kind, classroom_id, page, size):
                 except (ApiError, PermissionError, LookupError, ValueError):
                     result["stale"] = True
                 else:
-                    result["payload"] = dict(row["payload"], summary=preparation.memo_reason(memo))
+                    memo_summaries[row["id"]] = preparation.memo_reason(memo)
             return result
+
+        def read(row):
+            restored = _read_holds(row)
+            if row["id"] in memo_summaries:
+                restored["payload"] = dict(restored["payload"], summary=memo_summaries[row["id"]])
+            return restored
 
         prepared = map(prepare, candidates)
         return missing_fields.with_preparation_fields(conn, user, candidates, page_of(
-            user, rooms, prepared, kind, classroom_id, page, size, read=_read_holds))
+            user, rooms, prepared, kind, classroom_id, page, size, read=read))
 
 
 def _one(conn, user, review_id, lock=False):
@@ -262,5 +270,5 @@ def decide(user, review_id, body):
 
 
 def _read_holds(row):
-    return dict(row) | {"holds": {code: dict(hold) | {"reason": decode_value(hold["reason"], "agent_holds.reason")}
+    return dict(row, payload=decode_value(row["payload"], "agent_reviews.payload")) | {"holds": {code: dict(hold) | {"reason": decode_value(hold["reason"], "agent_holds.reason")}
                                   for code, hold in row["holds"].items()}}

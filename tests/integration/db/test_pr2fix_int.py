@@ -1,5 +1,8 @@
 """[TEST] PR2 리뷰에서 막혔던 접수를 PR3의 실제 백그라운드 작업으로 처리한다."""
 
+from db.seeds.pii import seed_text
+
+
 from dataclasses import replace
 from datetime import datetime, timedelta
 from unittest.mock import Mock
@@ -7,7 +10,6 @@ from unittest.mock import Mock
 import anyio
 import pytest
 from fastapi import BackgroundTasks
-from db.seeds.pii import seed_text
 from sqlalchemy import text
 
 from agents import consultations
@@ -155,10 +157,10 @@ def test_document_sweep_runs_event_check(seeded_db):
     now = datetime.now(KST) + entry.INTERVAL
     assert entry.sweep(now, "api") == 1
     with seeded_db.connect() as conn:
-        check = conn.execute(text("""
+        check = conn.execute(seed_text(conn, """
             SELECT d.status, e.event_key, e.facts FROM event_checks e JOIN agent_dispatch d ON d.id=e.dispatch_id
             WHERE d.source_id=:id AND d.work_type='event_check' AND e.source_version=d.input_version
-        """), dict(id=str(doc["id"]))).one()
+        """, reads=('event_checks.event_key', 'event_checks.facts')), dict(id=str(doc["id"]))).one()
         assert (check.status, check.event_key) == ("done", EVENT)
         assert [fact["date"] for fact in check.facts] == [day.isoformat()]
     assert entry.sweep(now + entry.INTERVAL, "api") == 0

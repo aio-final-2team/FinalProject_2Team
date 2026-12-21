@@ -6,6 +6,7 @@ from pathlib import Path
 from sqlalchemy import bindparam, text
 
 from app.core.constants import CONSENT_VERSION
+from app.core.pii_fields import pii_json
 from app.mock import seed
 from app.modules.documents.parsing import parse_document
 
@@ -26,12 +27,17 @@ def _notice(conn, fixtures, delayed):
         shifted = original.replace("2026-12-10(목)", "2026-12-11(금)")
         shifted = shifted.replace("12/10(목)", "12/11(금)").replace("12/10 급식", "12/11 급식")
         before, after = (original, shifted) if delayed else (shifted, original)
-        changed.append(conn.execute(text("""
-            UPDATE design_b.document_chunks c SET content=:after
-            FROM design_b.documents d WHERE (d.id,d.org_id)=(c.document_id,c.org_id)
-              AND d.org_id=:org AND d.content_sha256=:sha AND d.doc_type='notice'
-              AND c.chunk_index=:idx AND c.content=:before RETURNING c.id
-        """), dict(after=after, org=seed.ORG, sha=source.content_sha256, idx=chunk.index, before=before)).scalar_one())
+        row, content = conn.execute(pii_json("""
+            SELECT c.id,c.content FROM design_b.document_chunks c
+            JOIN design_b.documents d ON (d.id,d.org_id)=(c.document_id,c.org_id)
+            WHERE d.org_id=:org AND d.content_sha256=:sha AND d.doc_type='notice'
+              AND c.chunk_index=:idx FOR UPDATE
+        """, reads=("document_chunks.content",)), dict(org=seed.ORG, sha=source.content_sha256, idx=chunk.index)).one()
+        if content != before:
+            raise ValueError("변경 전 통신문이 달라요")
+        conn.execute(pii_json("UPDATE design_b.document_chunks SET content=:after WHERE id=:id",
+                              writes={"after": "document_chunks.content"}), dict(after=after, id=row))
+        changed.append(row)
     return {"document": source.meta.id, "chunks": changed, "date": "2026-12-11" if delayed else "2026-12-10"}
 
 
@@ -41,17 +47,19 @@ def _recital_notice(conn, action):
         before, after = after, before
     elif action == "weekday_error":
         before, after = "크리스마스 행사는 12/23(수)", "크리스마스 행사는 12/23(목)"
-    chunk = conn.execute(text("""
-        UPDATE design_b.document_chunks SET content=replace(content,:before,:after)
-        WHERE org_id=:org AND id=30 AND strpos(content,:before)>0 RETURNING id
-    """), dict(org=seed.ORG, before=before, after=after)).scalar_one()
+    content = conn.scalar(pii_json("SELECT content FROM design_b.document_chunks WHERE org_id=:org AND id=30 FOR UPDATE",
+                                   reads=("document_chunks.content",)), dict(org=seed.ORG))
+    if content is None or before not in content:
+        raise ValueError("변경 전 행사 문구가 없어요")
+    chunk = conn.scalar(pii_json("UPDATE design_b.document_chunks SET content=:after WHERE org_id=:org AND id=30 RETURNING id",
+                                 writes={"after": "document_chunks.content"}), dict(org=seed.ORG, after=content.replace(before, after)))
     if action == "pending_correction":
-        conn.execute(text("""
-            UPDATE design_b.cards SET draft=jsonb_build_object('purpose','correction',
-                'text','재롱잔치 12/17과 12/18 불일치, 원장 확인 후 정정 예정')
+        conn.execute(pii_json("""
+            UPDATE design_b.cards SET draft=CAST(:draft AS jsonb)
             WHERE org_id=:org AND id='bd3521c2-dd34-53b4-8210-3ccc9fe11524'
               AND kind='reply_draft' AND status='pending' RETURNING id
-        """), dict(org=seed.ORG)).scalar_one()
+        """, writes={"draft": "cards.draft"}), dict(org=seed.ORG,
+            draft={"purpose": "correction", "text": "재롱잔치 12/17과 12/18 불일치, 원장 확인 후 정정 예정"})).scalar_one()
     return {"document": "NT-2026-34", "chunks": [chunk], "before": before, "after": after}
 
 

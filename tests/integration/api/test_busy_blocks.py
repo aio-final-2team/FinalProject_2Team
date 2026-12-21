@@ -1,5 +1,6 @@
 """59~61번의 권한·반개구간·예약 충돌을 mock·DB에서 같은 요청으로 검증해요."""
 
+from db.seeds.pii import seed_event_query
 from datetime import datetime, timedelta
 from types import SimpleNamespace
 from uuid import uuid4
@@ -68,7 +69,7 @@ def test_forbidden_scope_is_recorded_without_foreign_data(client, teacher, direc
         err(client.get(URL, headers=headers, params={**QUERY, "user_id": str(uid)}), 404, "NOT_FOUND")
     if busy_backend.engine:
         with transaction() as connection:
-            events = connection.execute(text("SELECT * FROM events WHERE action='permission_denied'")).mappings().all()
+            events = connection.execute(seed_event_query(connection, """SELECT id,org_id,request_id,card_id,actor_type,actor_id,agent_name,action,from_status,to_status,jsonb_build_object('detail',detail,'secure_detail',secure_detail) AS detail,created_at,daily_note_id FROM events WHERE action='permission_denied'""")).mappings().all()
     else:
         events = [e.__dict__ for e in store.state().events if e.action == "permission_denied"]
     assert len(events) == 4 and all(e["org_id"] == seed.ORG for e in events)

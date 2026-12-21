@@ -1,13 +1,14 @@
 """[TEST] 모의·DB의 말투와 승인 답 저장 계약을 확인해요."""
 
 import json
+from db.seeds.pii import fixture_json_rewrite, seed_text
+
 from copy import copy
 from datetime import timedelta
 from types import SimpleNamespace
 from uuid import UUID, uuid4
 
 import pytest
-from db.seeds.pii import seed_text
 from sqlalchemy import text
 
 from app import backend
@@ -63,17 +64,16 @@ def saved_case(client, parent, teacher, memory_backend, monkeypatch):
     rid, cid = create(client, parent, teacher, type="inquiry", body=f"[TEST] {name} 행사 안내 010-1234-5678")
     if memory_backend == "db":
         with transaction() as connection:
-            connection.execute(text("UPDATE cards SET draft=draft || CAST(:flags AS jsonb) WHERE id=:id"),
-                               {"id": cid, "flags": json.dumps({"no_evidence": False, "conflict": False})})
+            fixture_json_rewrite(connection, 'cards.draft', 'id=:id', {"id": cid, "flags": json.dumps({"no_evidence": False, "conflict": False})}, lambda value, values: dict(value, **json.loads(values["flags"])))
             connection.execute(text("DELETE FROM card_evidence WHERE card_id=:id"), {"id": cid})
-            chunk = connection.execute(text("SELECT org_id,id,content FROM document_chunks WHERE document_id=:doc LIMIT 1"),
+            chunk = connection.execute(seed_text(connection, "SELECT org_id,id,content FROM document_chunks WHERE document_id=:doc LIMIT 1", reads=('document_chunks.content',)),
                                        {"doc": seed.NOTICE}).mappings().one()
             connection.execute(seed_text(connection, """INSERT INTO card_evidence(card_id,org_id,chunk_id,rank,quote)
                 VALUES (:card,:org_id,:id,1,:content)""", writes={'content': 'card_evidence.quote'}),
                                dict(chunk, card=cid))
             connection.execute(text("UPDATE documents SET effective_from=current_date-10,effective_to=NULL WHERE id=:id"),
                                {"id": seed.NOTICE})
-            req = dict(connection.execute(seed_text(connection, "SELECT * FROM requests WHERE id=:id", reads=('requests.title', 'requests.body')), {"id": rid}).mappings().one())
+            req = dict(connection.execute(seed_text(connection, "SELECT * FROM requests WHERE id=:id", reads=('requests.title', 'requests.body', 'requests.care_detail')), {"id": rid}).mappings().one())
     else:
         from app.mock.records import Evidence
         card = store.state().cards[UUID(cid)]
@@ -100,7 +100,7 @@ def find(case, vector=VECTOR, **changes):
 def rows(case):
     if case.mode == "db":
         with transaction() as connection:
-            return [dict(r) for r in connection.execute(text("SELECT * FROM saved_answers")).mappings()]
+            return [dict(r) for r in connection.execute(seed_text(connection, "SELECT * FROM saved_answers", reads=('saved_answers.question', 'saved_answers.answer'))).mappings()]
     return list(store.state().saved_answers.values())
 
 
@@ -159,8 +159,7 @@ def test_ineligible_answer_is_not_saved(client, teacher, saved_case, reason, mon
             if reason == "no_sources":
                 connection.execute(text("DELETE FROM card_evidence WHERE card_id=:id"), {"id": saved_case.cid})
             else:
-                connection.execute(text("UPDATE cards SET draft=draft || CAST(:flag AS jsonb) WHERE id=:id"),
-                                   {"flag": json.dumps({reason: True}), "id": saved_case.cid})
+                fixture_json_rewrite(connection, 'cards.draft', 'id=:id', {"flag": json.dumps({reason: True}), "id": saved_case.cid}, lambda value, values: dict(value, **json.loads(values["flag"])))
     else:
         if reason == "no_sources":
             store.state().evidence.clear()

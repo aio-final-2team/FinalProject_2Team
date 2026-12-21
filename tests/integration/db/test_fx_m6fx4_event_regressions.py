@@ -3,6 +3,7 @@ from dataclasses import replace
 
 import pytest
 from sqlalchemy import text
+from app.core.pii_fields import pii_json
 
 from app.core import config
 from app.modules.documents import ingest
@@ -34,15 +35,15 @@ def test_invalid_occurrence_key_shift_duplicates(seeded_db, invalid):
     first, _ = upload(f"- 숲체험: {invalid}")
     assert entry.run_source("event_check", first["id"])
     with seeded_db.connect() as conn:
-        before = conn.execute(text("""
+        before = conn.execute(pii_json("""
             SELECT id,event_key,facts FROM event_checks WHERE has_conflict AND resolved_at IS NULL
-        """)).all()
+        """, reads=('event_checks.event_key', 'event_checks.facts'))).all()
     second, _ = upload(f"- 숲체험: 2026-12-23(수)\n- 숲체험: {invalid}", kind="schedule")
     assert entry.run_source("event_check", second["id"])
     with seeded_db.connect() as conn:
-        after = conn.execute(text("""
+        after = conn.execute(pii_json("""
             SELECT id,event_key,facts FROM event_checks WHERE has_conflict AND resolved_at IS NULL
-        """)).all()
+        """, reads=('event_checks.event_key', 'event_checks.facts'))).all()
         fixes = conn.scalar(text("SELECT count(*) FROM agent_reviews WHERE purpose='correction'"))
     assert len(after) == fixes == 1, "[TEST] 날짜 오류 정정이 회차 이름 때문에 중복됐어요"
     assert after == before

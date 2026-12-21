@@ -1,5 +1,8 @@
 """[TEST] 새 글도 처음 접수의 감독 AI 판단과 원장 보고 경로를 지난다."""
 
+from db.seeds.pii import seed_text
+
+
 import json
 from uuid import uuid4
 
@@ -120,7 +123,6 @@ def test_followup_after_director_instruction_creates_actionable_report(db_client
 
 
 def test_a_followup_reclassifies_whole_dialogue_and_replaces_evidence(seeded_db, monkeypatch):
-    from sqlalchemy import text
 
     from app.modules.requests import commands
     from tests.integration.db.test_a_reply import EVENT, ORG, QUESTION, QUOTE, model, run, start, upload
@@ -153,11 +155,11 @@ def test_a_followup_reclassifies_whole_dialogue_and_replaces_evidence(seeded_db,
     assert seen == ["\n".join([QUESTION, previous, extra])]
     assert result.cards[0].payload["previous_text"] == previous
     with seeded_db.connect() as conn:
-        row = conn.execute(text("""
+        row = conn.execute(seed_text(conn, """
             SELECT c.draft,c.check_result FROM agent_reviews r JOIN cards c ON c.id=r.card_id
             WHERE r.incident_id=:rid AND r.input_version=:mid AND c.request_id=:rid
               AND NOT EXISTS (SELECT FROM card_evidence e WHERE e.card_id=c.id)
-        """), dict(rid=rid, mid=mid)).one()
+        """, reads=('cards.draft', 'cards.check_result')), dict(rid=rid, mid=mid)).one()
         assert row.draft["previous_text"] == previous and row.draft["text"] == ""
         assert not row.check_result["passed"] and commands.get_request(conn, ORG, rid)["body"] == QUESTION
         assert len(commands.messages(conn, ORG, rid)) == 3

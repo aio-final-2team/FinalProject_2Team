@@ -3,9 +3,9 @@
 from collections import Counter
 
 from sqlalchemy import text
+from app.core.pii_fields import pii_json
 
 import json
-from app.core.pii_fields import pii_text
 
 from app.core.constants import CARE_NOTE_CATEGORIES, REJECTION_REASON_LABELS
 from app.mock import seed
@@ -34,10 +34,10 @@ def test_categories_do_not_crowd_out_each_other_or_general_notes(seeded_db):
     with seeded_db.begin() as conn:
         rid = start(conn, body=MESSAGE)
         grow(conn, rid, 0, 100)
-        conn.execute(pii_text("""
+        conn.execute(pii_json("""
             INSERT INTO memories(org_id,owner_id,child_id,kind,content,structured,confirm_status)
             VALUES (:org,:owner,:child,'care_note',:content,CAST(:structured AS jsonb),:status)
-        """, writes={"content": "memories.content"}), [dict(
+        """, writes={'content': 'memories.content', 'structured': 'memories.structured'}), [dict(
             org=ORG, owner=seed.PARENT, child=seed.CHILD, content=MARKER + str(i),
             structured=json.dumps({} if i <= 10 else {"category": "귀가"}),
             status="pending" if i == 21 else "confirmed") for i in range(1, 22)])

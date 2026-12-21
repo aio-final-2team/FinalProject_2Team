@@ -6,6 +6,7 @@ import json
 
 import pytest
 from sqlalchemy import text
+from app.core.pii_fields import pii_json
 
 from app.core.pii_fields import pii_text
 
@@ -133,10 +134,10 @@ def test_record_citation_checked_again_at_save(instruction, db_client, seeded_db
     response = db_client.post(URL, headers=auth(seed.TEACHER), json=dict(
         body="[TEST] 오늘 점토로 뭘 빚었나요?", classroom_id=str(seed.CLASS_STAR), child_id=str(seed.CHILD)))
     with seeded_db.connect() as conn:
-        row = conn.execute(text("""
+        row = conn.execute(pii_json("""
             SELECT r.payload,h.code FROM agent_reviews r LEFT JOIN agent_holds h USING(dispatch_id)
             WHERE r.incident_id=:id
-        """), dict(id=response.json()["source_id"])).one()
+        """, reads=('agent_reviews.payload',)), dict(id=response.json()["source_id"])).one()
     if deleted:
         assert row.code == "H3" and not row.payload
     else:

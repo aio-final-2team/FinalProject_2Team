@@ -1,12 +1,14 @@
 """알림장 공개 계약을 mock·DB 양쪽 HTTP에서 같은 본문으로 검증한다."""
 
+from db.seeds.pii import seed_text
+
+
 from concurrent.futures import ThreadPoolExecutor
 from copy import deepcopy
 from datetime import date, timedelta
 from uuid import UUID, uuid4
 
 import pytest
-from db.seeds.pii import seed_text
 from sqlalchemy import text
 
 from app.core.field_crypto import encrypt
@@ -513,7 +515,7 @@ def test_batch_card_shows_missing_child_and_regenerate_only_creates_unprotected_
         with transaction() as connection:
             connection.execute(text("""
                 INSERT INTO children (id,org_id,classroom_id,display_name) VALUES (:id,:org,:class,:_pii_name)
-            """), {**({"id": child_id, "org": seed.ORG, "class": seed.CLASS_STAR}), '_pii_name': encrypt('[TEST] 전입 아이', field='children.display_name')})
+            """), {**({"id": child_id, "org": seed.ORG, "class": seed.CLASS_STAR}), '_pii_name': encrypt("[TEST] 전입 아이", field='children.display_name')})
     card = batch_card(client, teacher)
     detail = client.get(f"{BASE}/cards/{card['id']}", headers=teacher).json()["card"]
     assert detail["note_batch"] == card["note_batch"]
@@ -1058,7 +1060,7 @@ def test_note_empty_content_cannot_save_confirm_or_send(client, teacher, note_ba
         import json
         from app.core.db import transaction
         with transaction() as connection:
-            connection.execute(text("UPDATE daily_notes SET content=CAST(:content AS jsonb) WHERE id=:id"),
+            connection.execute(seed_text(connection, "UPDATE daily_notes SET content=CAST(:content AS jsonb) WHERE id=:id", writes={"content": 'daily_notes.content'}),
                                {"id": target["id"], "content": json.dumps(content)})
     err(client.patch(path, headers=teacher, json={"confirm": True}), 422, "VALIDATION_FAILED")
     err(client.post(BASE + "/daily-notes/send", headers=teacher, json=batch()), 422, "VALIDATION_FAILED")

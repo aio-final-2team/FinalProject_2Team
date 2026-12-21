@@ -1,5 +1,6 @@
 """화상 상담의 권한·시간·방식·방 비밀을 두 저장소에서 확인해요."""
 
+from db.seeds.pii import seed_event_query
 from dataclasses import replace
 from datetime import datetime, timedelta
 from types import SimpleNamespace
@@ -54,7 +55,7 @@ def audit(ctx, action):
     if ctx.engine is None:
         return [e.__dict__ for e in store.state().events if e.action == action]
     with ctx.engine.connect() as c:
-        return list(c.execute(text("SELECT * FROM events WHERE action=:action ORDER BY id"), {"action": action}).mappings())
+        return list(c.execute(seed_event_query(c, """SELECT id,org_id,request_id,card_id,actor_type,actor_id,agent_name,action,from_status,to_status,jsonb_build_object('detail',detail,'secure_detail',secure_detail) AS detail,created_at,daily_note_id FROM events WHERE action=:action ORDER BY id"""), {"action": action}).mappings())
 
 
 def mode(client, auth, bid, value="video"):

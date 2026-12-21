@@ -7,9 +7,8 @@ from types import SimpleNamespace
 from uuid import UUID, uuid4
 
 import pytest
-from sqlalchemy import text
 
-from app.core.pii_fields import pii_text
+from app.core.pii_fields import pii_text, pii_json
 
 from app.core.schedule import KST
 from app.core.errors import ApiError
@@ -46,10 +45,10 @@ def test_same_thirty_comparison_records_have_no_omissions(db_engine, monkeypatch
             status text,confirmed_at int,content jsonb)""")
         for key, who, state in [(prior, teacher, "confirmed"), (prior, room, "confirmed"),
                                 (booking, teacher, "confirmed"), (prior, teacher, "draft")]:
-            conn.execute(text("""INSERT INTO consultation_notes VALUES(:org,:key,:who,:state,1,
-                jsonb_build_object('summary',CAST(:label AS text)))"""),
+            conn.execute(pii_json("""INSERT INTO consultation_notes VALUES(:org,:key,:who,:state,1,
+                CAST(:content AS jsonb))""", writes={"content": "consultation_notes.content"}),
                 dict(org=org, key=key, who=who, state=state,
-                     label="식사" if (key, who, state) == (prior, teacher, "confirmed") else "제외"))
+                     content={"summary": "식사" if (key, who, state) == (prior, teacher, "confirmed") else "제외"}))
         for i in range(30):
             lag = (0, 1, 3, 6, 7, 2)[i % 6]
             day = date(2026, 12, 14) + timedelta(days=i // 6)

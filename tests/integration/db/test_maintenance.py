@@ -1,5 +1,6 @@
 """고아 사진 정리와 퇴소 관리 작업이 고를 것만 고르고, 시키기 전에는 아무것도 바꾸지 않는지 본다."""
 
+from db.seeds.pii import seed_event_query
 import os
 from dataclasses import replace
 
@@ -117,11 +118,11 @@ def test_withdraw_dry_run_changes_nothing_then_apply_follows_four_steps(media_ro
         """), {"org": seed.ORG, "req": seed.REQUEST_COUGH})
         memory = connection.scalar(seed_text(connection, """
             INSERT INTO memories(org_id,owner_id,kind,content,structured,source_card_id)
-            VALUES (:org,:owner,'preference',:_pii_content,'{"weekday": 3}',:card) RETURNING id
-        """, writes={'_pii_content': 'memories.content'}, defaults={'_pii_content': '[TEST] 하늘이 하원 메모'}), {"org": seed.ORG, "owner": seed.TEACHER, "card": card})
+            VALUES (:org,:owner,'preference',:_pii_content,CAST(:_pii_structured AS jsonb),:card) RETURNING id
+        """, writes={'_pii_content': 'memories.content', '_pii_structured': 'memories.structured'}, defaults={'_pii_content': '[TEST] 하늘이 하원 메모', '_pii_structured': '{"weekday": 3}'}), {"org": seed.ORG, "owner": seed.TEACHER, "card": card})
         other = connection.scalar(seed_text(connection, """
             INSERT INTO memories(org_id,owner_id,kind,content) VALUES (:org,:owner,'tone',:_pii_content) RETURNING id
-        """, writes={'_pii_content': 'memories.content'}, defaults={'_pii_content': '[TEST] 남는 기억'}), {"org": seed.ORG, "owner": seed.TEACHER})
+        """, writes={'_pii_content': 'memories.content'}, defaults={'_pii_content': "[TEST] 남는 기억"}), {"org": seed.ORG, "owner": seed.TEACHER})
     parent, class_feed = auth(seed.PARENT), f"{BASE}/classrooms/{seed.CLASS_STAR}/posts"
     solo_file = media.path(f"{SOLO}.jpg")
     before = snapshot(seeded_db)
@@ -141,8 +142,7 @@ def test_withdraw_dry_run_changes_nothing_then_apply_follows_four_steps(media_ro
         memories = dict(connection.execute(seed_text(connection, "SELECT id,content FROM memories WHERE id IN (:a,:b)", reads=('memories.content',)),
                                            {"a": memory, "b": other}).all())
         assert memories == {memory: "", other: "[TEST] 남는 기억"}
-        event = connection.execute(text("SELECT actor_type,detail FROM events WHERE action='photo_scope_changed' "
-                                        "ORDER BY id DESC LIMIT 1")).one()
+        event = connection.execute(seed_event_query(connection, """SELECT actor_type,jsonb_build_object('detail',detail,'secure_detail',secure_detail) AS detail FROM events WHERE action='photo_scope_changed' ORDER BY id DESC LIMIT 1""")).one()
     assert event.actor_type == "system" and event.detail["withdrawn"] is True
     assert event.detail["photo_ids"] == [str(SOLO)] and "before" not in event.detail and "after" not in event.detail
     assert not solo_file.exists() and media.path(f"{SHARED}.jpg").exists()

@@ -23,6 +23,9 @@ PASSWORD = "[TEST] password"
 CONTACTS = tuple(f for f in FIELDS if f.index_column and not f.index_only)
 
 
+pytestmark = pytest.mark.usefixtures("pii_migration_vectors")
+
+
 @pytest.fixture
 def contacts_db(seeded_db):
     with seeded_db.begin() as connection:
@@ -193,5 +196,5 @@ def test_contact_migration_requires_each_key(contacts_db, alembic_config, monkey
             field_crypto.reset_keyring()
     with contacts_db.connect() as connection:
         assert connection.scalar(text("SELECT version_num FROM alembic_version")) == (
-            "0050" if direction == "upgrade" else "0053")
+            "0050" if direction == "upgrade" else "0056")
     command.upgrade(alembic_config, "head")

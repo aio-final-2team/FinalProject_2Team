@@ -1,9 +1,11 @@
 """[TEST] PR4의 복합 접수에서도 항목별 분류 출처와 원문 없는 기록을 유지한다."""
 
+import json
 from dataclasses import replace
 
 import pytest
 from sqlalchemy import text
+from app.core.pii_fields import event_query
 
 from app.core import config
 from tests.integration.db.test_fx_m6mt_requests import X14, items, scenario as scenario
@@ -17,7 +19,7 @@ def test_mixed_classification_preserves_audit(seeded_db, scenario, monkeypatch, 
                 for part in items(X14)]
     rid = create(X14, proposal=proposal)
     with seeded_db.connect() as conn:
-        rows = conn.execute(text("""SELECT d.work_type,d.evidence_start,d.evidence_end,e.detail
+        rows = conn.execute(event_query("""SELECT d.work_type,d.evidence_start,d.evidence_end,jsonb_build_object('detail',e.detail,'secure_detail',e.secure_detail) AS detail
             FROM agent_dispatch d JOIN events e ON e.detail->>'dispatch_id'=d.id::text
             WHERE d.incident_id=:id AND d.seq IS NOT NULL AND e.action='assigned' ORDER BY d.seq"""), dict(id=rid)).all()
         assert conn.scalar(text("SELECT count(*) FROM events WHERE request_id=:id AND action='classified'"),
@@ -50,7 +52,8 @@ def test_mixed_repeat_flag_reaches_resumed_item(seeded_db, scenario, monkeypatch
     for _ in range(3):
         rid = create(X14, proposal=proposal)
     with seeded_db.connect() as conn:
-        repeated = conn.scalar(text("""SELECT e.detail->'flags'->>'repeat'
+        details = conn.scalars(event_query("""SELECT jsonb_build_object('detail',e.detail,'secure_detail',e.secure_detail) AS detail
             FROM events e JOIN agent_dispatch d ON e.detail->>'dispatch_id'=d.id::text
-            WHERE d.incident_id=:id AND d.work_type='complaint' AND e.action='assigned' AND e.detail ? 'flags'"""), dict(id=rid))
+            WHERE d.incident_id=:id AND d.work_type='complaint' AND e.action='assigned'"""), dict(id=rid))
+        repeated = next((json.dumps(detail['flags']['repeat']) for detail in details if 'flags' in detail), None)
     assert repeated == "true"

@@ -1,5 +1,7 @@
 """문의·상담에도 위험 등급이 저장되고, 위험한 문의는 자료 AI를 부르지 않고 사람에게 넘어가요."""
 
+import pytest
+
 from uuid import uuid4
 
 from alembic import command
@@ -11,6 +13,8 @@ from app.core.db import transaction
 from app.mock import seed
 from tests.integration.db.test_answer_t33 import Writer, create_card, setup_graph
 
+pytestmark = pytest.mark.usefixtures('pii_migration_vectors')
+
 
 def test_risky_inquiry_skips_answer_model_and_saves_risk(db_client, seeded_db, monkeypatch):
     setup_graph(seeded_db, monkeypatch, {"text": "[TEST] 쓰면 안 되는 초안", "evidence": []})
@@ -18,7 +22,7 @@ def test_risky_inquiry_skips_answer_model_and_saves_risk(db_client, seeded_db, m
     assert Writer.calls == []  # 자료·검사 AI 모두 안 불렀어요
     assert not card["draft"].get("text") and card["check_result"] is None and evidence == [] and messages == 1
     with transaction() as connection:
-        req = connection.execute(seed_text(connection, "SELECT * FROM requests WHERE id=:id", reads=('requests.title', 'requests.body')), {"id": card["request_id"]}).mappings().one()
+        req = connection.execute(seed_text(connection, "SELECT * FROM requests WHERE id=:id", reads=('requests.title', 'requests.body', 'requests.care_detail')), {"id": card["request_id"]}).mappings().one()
         kinds = connection.scalars(text("SELECT kind FROM cards WHERE request_id=:id ORDER BY kind"),
                                    {"id": card["request_id"]}).all()
     assert (req["type"], req["status"], req["risk_level"], req["risk_category"]) == (

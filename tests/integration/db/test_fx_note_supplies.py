@@ -10,6 +10,7 @@ from uuid import uuid4
 import pytest
 from fastapi import BackgroundTasks
 from sqlalchemy import text
+from app.core.pii_fields import pii_json
 
 from app.api.schemas import actions
 from app.api.schemas.actions import NoteDraftIn
@@ -34,10 +35,10 @@ def upload(conn, body, room=seed.CLASS_STAR, **fields):
         VALUES (:id,:org,:title,'notice','virtual',:visibility,:status,:ingest,:effective,:until,:sha)
     """, writes={'title': 'documents.title'}), dict(values, sha=str(key)))
     for index, section in enumerate(body.split("\n\n")):
-        conn.execute(pii_text("""
+        conn.execute(pii_json("""
             INSERT INTO document_chunks(document_id,org_id,chunk_index,location,content)
             VALUES (:id,:org,:index,:location,:body)
-        """, writes={'location': 'document_chunks.location'}), dict(id=key, org=seed.ORG, index=index, location=f"[TEST] {index}", body=section))
+        """, writes={'location': 'document_chunks.location', 'body': 'document_chunks.content'}), dict(id=key, org=seed.ORG, index=index, location=f"[TEST] {index}", body=section))
     if room:
         conn.execute(text("INSERT INTO document_classrooms(document_id,org_id,classroom_id) VALUES (:id,:org,:room)"),
                      dict(id=key, org=seed.ORG, room=room))
@@ -64,7 +65,7 @@ def start(monkeypatch, day, room=seed.CLASS_STAR, design="a", supplies=""):
 def saved(engine, key):
     with engine.connect() as conn:
         assert conn.scalar(text("SELECT draft_status FROM daily_note_inputs WHERE id=:id"), dict(id=key)) == "succeeded"
-        rows = conn.execute(text("SELECT * FROM daily_notes WHERE input_id=:id ORDER BY child_id"), dict(id=key)).mappings().all()
+        rows = conn.execute(pii_json("SELECT * FROM daily_notes WHERE input_id=:id ORDER BY child_id", reads=('daily_notes.content', 'daily_notes.ai_original', 'daily_notes.open_checks')), dict(id=key)).mappings().all()
         holds = conn.scalars(text("""
             SELECT h.code FROM agent_holds h JOIN agent_dispatch d ON d.id=h.dispatch_id
             WHERE d.source_id=:id AND h.released_at IS NULL
@@ -129,7 +130,7 @@ def test_save_rechecks_document_after_writer(seeded_db, monkeypatch, change, cod
             if change == "withdraw":
                 conn.execute(text("UPDATE documents SET status='superseded' WHERE id=:id"), dict(id=doc))
             else:
-                conn.execute(text("UPDATE document_chunks SET content=:body WHERE document_id=:id"),
+                conn.execute(pii_json("UPDATE document_chunks SET content=:body WHERE document_id=:id", writes={'body': 'document_chunks.content'}),
                              dict(id=doc, body=new if change == "replace" else new.replace("(금)", "(목)")))
         rows = stub_writer.write(payload)
         for row in rows:

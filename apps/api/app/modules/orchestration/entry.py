@@ -1,5 +1,7 @@
 """커밋된 A 배정만 실행한다. 분류와 각 항목은 독립된 선점·저장 단위다."""
 
+from app.core.pii_fields import event_query, event_value, pii_json
+
 import logging
 import os
 from concurrent.futures import Future, ThreadPoolExecutor, wait
@@ -525,10 +527,7 @@ inquiry(문의), complaint(민원), consultation(면담), pickup(귀가), medica
         part = self.body[slice(*item.evidence_span)] if item.evidence_span else self.body
         if not req:
             return {}, part
-        flags = conn.scalar(text("""
-            SELECT detail->'flags' FROM events WHERE request_id=:rid AND action='assigned'
-            AND detail->>'dispatch_id'=:key AND detail ? 'flags'
-        """), dict(rid=req["id"], key=str(row["id"])))
+        flags = event_value(conn, 'flags', "request_id=:rid AND action='assigned'\n            AND detail->>'dispatch_id'=:key", dict(rid=req["id"], key=str(row["id"])), present=True)
         fields = supervisor.validate_proposal(item.work_type, part, {})
         fields.update(flags or {k: req[k] for k in ("risk_level", "urgency", "intent") if req[k]})
         if req["urgency"] == "urgent":
@@ -667,11 +666,11 @@ def _lock_attempt(conn, row):
 
 def _first_requeue_attempt(conn, row):
     # 번호 없는 큐 ID는 첫 재전달에만 쓴다. 순회 이력이 없는 직접 실행이면 None이다.
-    return conn.scalar(text("""
-        SELECT coalesce(detail->>'attempt','0')::integer FROM events
-        WHERE org_id=:org AND action='agent_requeued' AND detail->>'dispatch_id'=:key
-        ORDER BY id LIMIT 1
+    details = conn.scalars(event_query("""
+        SELECT jsonb_build_object('detail',detail,'secure_detail',secure_detail) AS detail FROM events
+        WHERE org_id=:org AND action='agent_requeued' AND detail->>'dispatch_id'=:key ORDER BY id LIMIT 1
     """), dict(org=row["org_id"], key=str(row["id"])))
+    return next((int(detail.get('attempt') or 0) for detail in details), None)
 
 
 def run_dispatch(dispatch_id, *, handoff=False, expected_attempt=None, inputs=None):
@@ -902,12 +901,12 @@ def sweep(now, mode):
 
     pending = []
     with transaction() as conn:
-        reports = conn.execute(text("""
+        reports = conn.execute(pii_json("""
             SELECT r.org_id,r.dispatch_id,r.payload FROM agent_reviews r
             WHERE kind='director_report' AND purpose='human' AND status='unassigned' AND card_id IS NULL
               AND EXISTS (SELECT FROM users WHERE org_id=r.org_id AND role='director' AND is_active)
             ORDER BY r.incident_id,r.dispatch_id
-        """)).all()
+        """, reads=("agent_reviews.payload",))).all()
         followups = missing_followups(conn)
     for row in reports:
         isolated_step("director_report", lambda: _retry_report(row))
@@ -927,12 +926,13 @@ def sweep(now, mode):
             ORDER BY id FOR UPDATE SKIP LOCKED
         """), args).mappings():
             key, org = row["id"], row["org_id"]
-            last, requeued_before = conn.execute(text("""
-                SELECT max((detail->>'requeued_at')::timestamptz)
-                           FILTER (WHERE coalesce(detail->>'attempt','0')=:attempt), count(*) > 0
-                FROM events
-                WHERE org_id=:org AND action='agent_requeued' AND detail->>'dispatch_id'=:key
-            """), dict(org=org, key=str(key), attempt=str(row["attempt"]))).one()
+            details = list(conn.scalars(event_query("""SELECT jsonb_build_object('detail',detail,'secure_detail',secure_detail) AS detail
+                FROM events WHERE org_id=:org AND action='agent_requeued' AND detail->>'dispatch_id'=:key"""),
+                dict(org=org, key=str(key))))
+            requeued_before = bool(details)
+            times = [detail['requeued_at'] for detail in details
+                     if str(detail['attempt'] if detail.get('attempt') is not None else 0) == str(row['attempt']) and detail.get('requeued_at') is not None]
+            last = conn.scalar(text('SELECT max(at::timestamptz) FROM unnest(CAST(:times AS text[])) AS at'), {'times': times})
             if last and last > args["before"]:
                 continue
             if not last:

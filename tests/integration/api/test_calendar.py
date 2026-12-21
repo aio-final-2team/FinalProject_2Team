@@ -1,5 +1,6 @@
 """[제안] 원 일정의 같은 계약을 mock·임시 PG에서 확인해요."""
 
+from db.seeds.pii import seed_event_query
 from dataclasses import asdict
 from datetime import date
 from uuid import uuid4
@@ -50,7 +51,7 @@ def add(mode, content="- 행사: 2026-12-18", targets=(), location="2쪽 3항", 
             for target in targets:
                 connection.execute(text("INSERT INTO document_classrooms(org_id,document_id,classroom_id) VALUES (:org,:doc,:class)"),
                                    {"org": doc.org_id, "doc": doc.id, "class": target})
-            connection.execute(seed_text(connection, "INSERT INTO document_chunks(org_id,document_id,chunk_index,location,content) VALUES (:org,:doc,0,:loc,:content)", writes={'loc': 'document_chunks.location'}),
+            connection.execute(seed_text(connection, "INSERT INTO document_chunks(org_id,document_id,chunk_index,location,content) VALUES (:org,:doc,0,:loc,:content)", writes={'loc': 'document_chunks.location', 'content': 'document_chunks.content'}),
                                {"org": doc.org_id, "doc": doc.id, "loc": location, "content": content})
     return str(doc.id)
 
@@ -135,7 +136,7 @@ def test_calendar_scope_status_visibility_and_current_assignments(client, parent
         store.state().children[seed.CHILD].guardian_ids.clear()
     else:
         with transaction() as connection:
-            events = connection.execute(text("SELECT * FROM events WHERE action='permission_denied'")).mappings().all()
+            events = connection.execute(seed_event_query(connection, """SELECT id,org_id,request_id,card_id,actor_type,actor_id,agent_name,action,from_status,to_status,jsonb_build_object('detail',detail,'secure_detail',secure_detail) AS detail,created_at,daily_note_id FROM events WHERE action='permission_denied'""")).mappings().all()
             connection.execute(text("UPDATE classroom_staff SET valid_to=CURRENT_DATE-1"))
             connection.execute(text("DELETE FROM child_guardians WHERE user_id=:user"), {"user": seed.PARENT})
     assert events == []

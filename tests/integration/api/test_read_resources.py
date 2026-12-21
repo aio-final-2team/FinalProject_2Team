@@ -1,5 +1,6 @@
 """알림장 화면의 요청 출처·식단 자료 읽기를 두 백엔드에서 검사해요."""
 
+from db.seeds.pii import seed_event_write
 from datetime import timedelta
 from uuid import uuid4
 
@@ -223,10 +224,10 @@ def test_document_list_and_detail_show_error_only_for_current_failure(
         with transaction() as connection:
             connection.execute(text("UPDATE documents SET ingest_status=:status WHERE id=:id"),
                                {"status": ingest_status, "id": seed.MENU})
-            connection.execute(text("""
-                INSERT INTO events(org_id,actor_type,action,detail)
-                VALUES (:org,'system','tool_failed',CAST(:detail AS jsonb))
-            """), {"org": seed.ORG, "detail": json.dumps({"document_id": str(seed.MENU), **error})})
+            seed_event_write(connection, """
+                INSERT INTO events(org_id,actor_type,action,detail,secure_detail)
+                VALUES (:org,'system','tool_failed',CAST(:detail AS jsonb),:secure_detail)
+            """, {"org": seed.ORG, "detail": json.dumps({"document_id": str(seed.MENU), **error})})
     for actor in (teacher, director):
         listed = client.get(BASE + "/documents", headers=actor)
         assert listed.status_code == 200, listed.text

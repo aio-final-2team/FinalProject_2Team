@@ -6,8 +6,8 @@ from uuid import uuid4
 
 import pytest
 from sqlalchemy import text
+from app.core.pii_fields import pii_json
 
-from app.core.pii_fields import pii_text
 
 from agents.graphs.dispatch import dispatch
 from app.api.schemas.requests import CareUpdateIn
@@ -47,11 +47,11 @@ def run(engine, kind, body, *, proposal=None, check=final_check, **fields):
         req = commands.get_request(conn, ORG, rid)
         assert all(m["sender_role"] == "parent" for m in commands.messages(conn, ORG, rid))
         assert not conn.scalar(text("SELECT count(*) FROM cards WHERE request_id=:id"), dict(id=rid))
-        reviews = conn.execute(text("SELECT * FROM agent_reviews WHERE incident_id=:id"), dict(id=rid)).mappings().all()
-        held = conn.execute(pii_text("""
+        reviews = conn.execute(pii_json('SELECT * FROM agent_reviews WHERE incident_id=:id', reads=('agent_reviews.payload',)), dict(id=rid)).mappings().all()
+        held = conn.execute(pii_json("""
             SELECT code,reason,evidence FROM agent_holds h JOIN agent_dispatch d ON d.id=h.dispatch_id
             WHERE d.incident_id=:id AND released_at IS NULL
-        """, reads=('agent_holds.reason',)), dict(id=rid)).all()
+        """, reads=('agent_holds.reason', 'agent_holds.evidence')), dict(id=rid)).all()
     return req, result, reviews, held
 
 

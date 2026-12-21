@@ -18,7 +18,9 @@ from app.core.care import unregistered_pickup_key
 from app.core.pii_fields import PiiField
 from app.maintenance import pii_rotate
 from app.mock import seed
-from db.seeds.pii import seed_text
+from db.seeds.pii import seed_event_write, seed_text
+
+pytestmark = pytest.mark.usefixtures("pii_migration_vectors")
 
 
 def test_default_mock_with_empty_keys_keeps_one_director_warning():
@@ -60,14 +62,14 @@ def test_head_restart_requires_all_keys(seeded_db, process):
     args = (["bash", "apps/api/entrypoint.sh", sys.executable, "-c", "print('[TEST] READY')"] if process == "api"
             else [sys.executable, "-m", "celery", "-A", "app.worker:celery_app", process, "--help"])
     with seeded_db.connect() as connection:
-        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0053"
+        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0056"
     ready = subprocess.run(args, env=env, capture_output=True, text=True)
     assert ready.returncode == 0, ready.stderr
     for missing in ("PII_KEYS", "PII_ACTIVE_KEY", "PII_INDEX_KEY"):
         result = subprocess.run(args, env={**env, missing: ""}, capture_output=True, text=True)
         assert result.returncode != 0 and "PII_KEYS·PII_ACTIVE_KEY·PII_INDEX_KEY" in result.stderr
     with seeded_db.connect() as connection:
-        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0053"
+        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0056"
 
 
 def test_rotation_preserves_sql_null_and_json_null(seeded_db, monkeypatch):
@@ -125,8 +127,8 @@ def test_history_once_per_request_and_invalid_snapshot_fails_closed(seeded_db, a
         req = connection.execute(text("SELECT * FROM requests WHERE type='pickup' LIMIT 1")).mappings().one()
         for snapshot in (None, [], "bad", {"pickup_name": "[TEST] one", "pickup_relation": "이모"},
                          {"pickup_name": "[TEST] two", "pickup_relation": "고모"}):
-            connection.execute(text("INSERT INTO events(org_id,request_id,actor_type,action,detail) "
-                                    "VALUES (:org,:request,'system','checked',CAST(:detail AS jsonb))"),
+            seed_event_write(connection, "INSERT INTO events(org_id,request_id,actor_type,action,detail,secure_detail) "
+                                    "VALUES (:org,:request,'system','checked',CAST(:detail AS jsonb),:secure_detail)",
                                {"org": req["org_id"], "request": req["id"],
                                 "detail": json.dumps({"unregistered_pickup": True, "pickup_snapshot": snapshot})})
             if isinstance(snapshot, dict):
@@ -137,7 +139,7 @@ def test_history_once_per_request_and_invalid_snapshot_fails_closed(seeded_db, a
     queries, locks = [], []
 
     def inspect_sql(connection, cursor, statement, params, context, many):
-        if "SELECT detail->'pickup_snapshot'" in statement:
+        if "SELECT detail->'pickup_snapshot'" in statement or "AS detail FROM events" in statement:
             queries.append(statement)
         if statement.startswith("LOCK TABLE"):
             locks.append(statement)

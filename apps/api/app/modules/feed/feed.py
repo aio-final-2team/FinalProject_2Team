@@ -1,13 +1,12 @@
 """[제안] T54 SQLAlchemy Core 구현. 파일 바이트는 PG에 넣지 않아요."""
 
+from app.core.pii_fields import event_write, pii_text, read_row
 import json
 import logging
 from uuid import uuid4
 
-from app.core.pii_fields import pii_text
 from sqlalchemy import text
 
-from app.core.pii_fields import read_row
 from app.core import class_photos as class_photo_rules, config, feed as rules, feed_ai, media
 from app.core.constants import CONSENT_VERSION
 from app.core.db import transaction
@@ -26,11 +25,11 @@ NEIGHBORHOOD_SOURCE = """FROM feed_posts p JOIN organizations o ON o.id=p.org_id
 
 
 def record(connection, user, action, **detail):
-    event = connection.execute(text("""
-        INSERT INTO events(org_id,actor_type,actor_id,action,detail)
-        VALUES (:org,'user',:actor,:action,CAST(:detail AS jsonb)) RETURNING *
-    """), {"org": user.org_id, "actor": user.id, "action": action,
-           "detail": json.dumps({**detail, "trace_id": active_trace_id.get()})}).mappings().one()
+    event = event_write(connection, """
+        INSERT INTO events(org_id,actor_type,actor_id,action,detail,secure_detail)
+        VALUES (:org,'user',:actor,:action,CAST(:detail AS jsonb),:secure_detail) RETURNING id,org_id,request_id,card_id,actor_type,actor_id,agent_name,action,from_status,to_status,jsonb_build_object('detail',detail,'secure_detail',secure_detail) AS detail,created_at,daily_note_id
+    """, {"org": user.org_id, "actor": user.id, "action": action,
+           "detail": json.dumps({**detail, "trace_id": active_trace_id.get()})}, returning=True).mappings().one()
     return event
 
 

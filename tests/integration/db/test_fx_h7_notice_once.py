@@ -8,6 +8,7 @@ from unittest.mock import Mock
 import anyio
 import pytest
 from sqlalchemy import text
+from app.core.pii_fields import pii_json
 
 from app.core.constants import OUT_OF_SCOPE_MESSAGES
 from app.mock import seed
@@ -53,11 +54,11 @@ def test_notice_once_per_request_and_kind(seeded_db, monkeypatch, design, second
     with seeded_db.connect() as conn:
         assert conn.scalar(text("SELECT status FROM requests WHERE id=:id"), dict(id=rid)) == (
             "escalated" if design == "a" else "sent_or_booked")
-        holds = conn.execute(text("""
+        holds = conn.execute(pii_json("""
             SELECT h.code,h.evidence,h.released_at FROM agent_holds h
             JOIN agent_dispatch d ON d.id=h.dispatch_id
             WHERE d.org_id=:org AND d.incident_id=:id ORDER BY d.seq
-        """), dict(org=seed.ORG, id=rid)).all()
+        """, reads=('agent_holds.evidence',)), dict(org=seed.ORG, id=rid)).all()
         assert holds == ([("H7", ["payment"], None), ("H7", [kind], None)] if design == "a" else [])
     assert [(c["kind"], c["assignee_id"]) for c in cards_of(seeded_db, rid)] == (
         [("director_report", seed.DIRECTOR)] * 2 if design == "a" else [])

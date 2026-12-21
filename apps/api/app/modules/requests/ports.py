@@ -1,10 +1,10 @@
 """접수 주인 조회. 감독이 만든 범위로 같은 원·반 안의 요청만 읽는다."""
 
+from app.core.pii_fields import read_event_detail, pii_json, pii_text
 from collections import defaultdict
 from datetime import date, timedelta
 from uuid import UUID
 
-from app.core.pii_fields import pii_text
 from sqlalchemy import text
 from sqlalchemy.engine import Connection
 
@@ -17,7 +17,7 @@ from app.modules.orchestration.interfaces import Scope
 
 def get_request(conn: Connection, org_id: UUID, request_id: UUID, *, lock: bool = False) -> dict:
     sql = "SELECT * FROM requests WHERE org_id=:org AND id=:id"
-    row = conn.execute(pii_text(sql + (" FOR NO KEY UPDATE" if lock else ""), reads=('requests.title', 'requests.body')),
+    row = conn.execute(pii_json(sql + (" FOR NO KEY UPDATE" if lock else ""), reads=('requests.title', 'requests.body', 'requests.care_detail')),
                        dict(org=org_id, id=request_id)).mappings().one_or_none()
     if not row:
         raise LookupError("요청을 찾을 수 없어요")
@@ -58,11 +58,11 @@ def inquiry_messages(conn, org_id, request_id):
 def _rows(conn, org_id, scope, types, *, day=None, since=None):
     if scope.org_id != org_id or (scope.guardian_id and not scope.child_id):
         raise PermissionError("조회 범위가 달라요")
-    rows = conn.execute(pii_text(f"""
+    rows = conn.execute(pii_json(f"""
         SELECT r.id,r.child_id,r.requester_id,r.type,r.body,r.status,r.created_at,r.topic_key,r.care_detail,
             CASE WHEN r.type IN ('medication','pickup') THEN COALESCE((
                 SELECT jsonb_agg(jsonb_build_object('action',e.action,'created_at',e.created_at,
-                    'detail',e.detail) ORDER BY e.id)
+                    'detail',jsonb_build_object('detail',e.detail,'secure_detail',e.secure_detail)) ORDER BY e.id)
                 FROM events e WHERE (e.org_id,e.request_id)=(r.org_id,r.id) AND e.card_id IS NULL
                   AND {visible_events('e')}
             ),'[]') END AS care_history
@@ -72,21 +72,22 @@ def _rows(conn, org_id, scope, types, *, day=None, since=None):
           AND (CAST(:day AS date) IS NULL OR (created_at AT TIME ZONE 'Asia/Seoul')::date=:day)
           AND (CAST(:since AS interval) IS NULL OR created_at>=now()-CAST(:since AS interval))
           AND created_at<=now() ORDER BY created_at,id
-    """, reads=('requests.body',)), dict(org=org_id, room=scope.classroom_id, child=scope.child_id, parent=scope.guardian_id,
+    """, reads=('requests.body', 'requests.care_detail')), dict(org=org_id, room=scope.classroom_id, child=scope.child_id, parent=scope.guardian_id,
                day=day, since=since, types=list(types))).mappings()
-    return [dict(row) for row in rows]
+    return [dict(row, care_history=[dict(event, detail=read_event_detail(event["detail"]))
+                                       for event in row["care_history"]] if row["care_history"] is not None else None) for row in rows]
 
 
 def legacy_care_requests(conn, req, day):
     from app.modules.requests.care import view
 
-    rows = conn.execute(pii_text("""
+    rows = conn.execute(pii_json("""
         SELECT r.id,r.org_id,r.type,r.body,r.status,r.care_detail FROM requests r
         WHERE r.org_id=:org AND r.child_id=:child AND r.type IN ('medication','pickup')
           AND (r.created_at AT TIME ZONE 'Asia/Seoul')::date=:day
           AND EXISTS (SELECT 1 FROM child_guardians g WHERE (g.org_id,g.child_id,g.user_id)=(:org,:child,:parent))
         ORDER BY r.created_at DESC,r.id LIMIT 5
-    """, reads=('requests.body',)), dict(org=req["org_id"], child=req["child_id"], parent=req["requester_id"], day=day)).mappings().all()
+    """, reads=('requests.body', 'requests.care_detail')), dict(org=req["org_id"], child=req["child_id"], parent=req["requester_id"], day=day)).mappings().all()
     return [(row, row["status"] == "rejected" and view(conn, row)["cancelled_by_parent"]) for row in rows]
 
 

@@ -1,5 +1,6 @@
 """[TEST] 활동 묶음 초안·사진 검사·재생성을 mock·DB 같은 HTTP로 확인해요."""
 
+from db.seeds.pii import seed_event_query
 from datetime import date, timedelta
 from dataclasses import replace
 from io import BytesIO
@@ -39,7 +40,7 @@ def inputs(mode):
     if mode == "mock":
         return [{**entry.__dict__} for entry in store.state().note_inputs.values()]
     with transaction() as connection:
-        return [dict(r) for r in connection.execute(seed_text(connection, "SELECT * FROM daily_note_inputs", reads=('daily_note_inputs.activities', 'daily_note_inputs.supplies'))).mappings()]
+        return [dict(r) for r in connection.execute(seed_text(connection, "SELECT * FROM daily_note_inputs", reads=('daily_note_inputs.activities', 'daily_note_inputs.supplies', 'daily_note_inputs.activity_items', 'daily_note_inputs.child_memos'))).mappings()]
 
 
 def photo(mode, *, classroom_id=seed.CLASS_STAR, org_id=seed.ORG, taken_on=None, status="ready"):
@@ -54,7 +55,7 @@ def photo(mode, *, classroom_id=seed.CLASS_STAR, org_id=seed.ORG, taken_on=None,
                 INSERT INTO class_photos
                     (id,org_id,classroom_id,taken_on,status,uploaded_by,storage_path,media_type,size_bytes,sha256)
                 VALUES (:id,:org_id,:classroom_id,:taken_on,:status,:uploaded_by,:path,'image/jpeg',1,:sha)
-            """), {**row, "path": f"[TEST]/{row['id']}.jpg", "sha": "0" * 64})
+            """), {**row, "path": f"[TEST]/{row["id"]}.jpg", "sha": "0" * 64})
     return str(row["id"])
 
 
@@ -184,7 +185,7 @@ def suggestion_events(mode):
     if mode == "mock":
         return [e.detail for e in store.state().events if e.action == "note_activities_suggested"]
     with transaction() as connection:
-        return list(connection.scalars(text("SELECT detail FROM events WHERE action='note_activities_suggested'")))
+        return list(connection.scalars(seed_event_query(connection, """SELECT jsonb_build_object('detail',detail,'secure_detail',secure_detail) AS detail FROM events WHERE action='note_activities_suggested'""")))
 
 
 def model_answer(ids, **changes):

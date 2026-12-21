@@ -1,5 +1,7 @@
 """배정의 논리 검토를 먼저 확보하고 같은 트랜잭션에서 실제 카드와 연결한다."""
 
+from app.core.pii_fields import pii_json
+
 import json
 from uuid import UUID
 
@@ -16,9 +18,9 @@ from app.modules.orchestration.interfaces import CardDraft
 
 
 def reviews(conn: Connection, org_id: UUID, dispatch_id: UUID) -> list[dict]:
-    return [dict(row) for row in conn.execute(text("""
+    return [dict(row) for row in conn.execute(pii_json("""
         SELECT * FROM agent_reviews WHERE org_id=:org AND dispatch_id=:id ORDER BY created_at,id
-    """), dict(org=org_id, id=dispatch_id)).mappings()]
+    """, reads=('agent_reviews.payload',)), dict(org=org_id, id=dispatch_id)).mappings()]
 
 
 def public_kind(item, kind):
@@ -90,13 +92,13 @@ def reserve(conn, org_id, dispatch_id, draft):
     values = dict(item, child=child, kind=draft.kind, purpose=draft.purpose, assignee=assignee,
                   state="pending" if assignee else "unassigned", daily=draft.daily_note_id,
                   consultation=draft.consultation_note_id, payload=json.dumps(payload))
-    row = conn.execute(text("""
+    row = conn.execute(pii_json("""
         INSERT INTO agent_reviews (org_id,dispatch_id,incident_id,input_version,seq,classroom_id,child_id,role,
                                    assignee_id,kind,purpose,status,payload,daily_note_id,consultation_note_id)
         VALUES (:org_id,:id,:incident_id,:input_version,:seq,:classroom_id,:child,:role,:assignee,:kind,:purpose,
                 :state,CAST(:payload AS jsonb),:daily,:consultation)
         ON CONFLICT DO NOTHING RETURNING *
-    """), values).mappings().one_or_none()
+    """, reads=('agent_reviews.payload',), writes={'payload': 'agent_reviews.payload'}), values).mappings().one_or_none()
     if question and draft.purpose == "manual":
         from app.modules.requests import commands as intake
 
@@ -110,17 +112,17 @@ def reserve(conn, org_id, dispatch_id, draft):
                 row = dict(row, assignee_id=assignee, status=values["state"])
     if row:
         return item, req, row
-    row = conn.execute(text("""
+    row = conn.execute(pii_json("""
         SELECT * FROM agent_reviews WHERE org_id=:org_id AND dispatch_id=:id AND kind=:kind AND purpose=:purpose
           AND child_id IS NOT DISTINCT FROM CAST(:child AS uuid)
-    """), values).mappings().one_or_none()
+    """, reads=('agent_reviews.payload',)), values).mappings().one_or_none()
     if not row:
         raise ApiError(409, "INVALID_TRANSITION")
     card = ports.get_card(conn, org_id, row["card_id"], lock=True) if row["card_id"] else None
     # 사람 결정과 같은 카드 → 검토 순서로 잠근 뒤 처음 읽은 연결을 대조한다.
-    locked = conn.execute(text("""
+    locked = conn.execute(pii_json("""
         SELECT * FROM agent_reviews WHERE org_id=:org AND id=:id FOR NO KEY UPDATE
-    """), dict(org=org_id, id=row["id"])).mappings().one()
+    """, reads=('agent_reviews.payload',)), dict(org=org_id, id=row["id"])).mappings().one()
     if locked["card_id"] != row["card_id"]:
         raise ApiError(409, "INVALID_TRANSITION")
     row = locked
@@ -129,11 +131,11 @@ def reserve(conn, org_id, dispatch_id, draft):
                      and row["status"] in ("pending", "unassigned") and row["payload"] != payload)
     if changed_photo or (card or row)["status"] == "rejected" or (row["status"] == "unassigned" and assignee and not card):
         review_audit.redraft(conn, req, row)
-        row = conn.execute(text("""
+        row = conn.execute(pii_json("""
             UPDATE agent_reviews SET status=:state,assignee_id=:assignee,payload=CAST(:payload AS jsonb),
                 daily_note_id=:daily,consultation_note_id=:consultation,card_id=NULL,
                 version=version+1,updated_at=clock_timestamp() WHERE org_id=:org_id AND id=:review RETURNING *
-        """), dict(values, review=row["id"])).mappings().one()
+        """, reads=('agent_reviews.payload',), writes={'payload': 'agent_reviews.payload'}), dict(values, review=row["id"])).mappings().one()
     elif (row["daily_note_id"], row["consultation_note_id"]) != (draft.daily_note_id, draft.consultation_note_id):
         raise ApiError(409, "INVALID_TRANSITION")
     return item, req, row

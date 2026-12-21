@@ -1,6 +1,8 @@
 """[TEST] 문서 주인의 실제 조회·저장과 외부 도구 오류, 문서판별 배정 경계를 확인한다."""
 
 import json
+from db.seeds.pii import seed_text
+
 import sys
 from dataclasses import replace
 from datetime import datetime, timedelta
@@ -11,6 +13,7 @@ from uuid import uuid4
 
 import pytest
 from sqlalchemy import exc, text
+from app.core.pii_fields import event_query
 
 from app.core import config, users
 from app.core.request_id import active_trace_id
@@ -183,7 +186,7 @@ def test_public_miss_and_save(seeded_db, monkeypatch):
         for source in sources:
             first = ports.save_public_source(conn, ORG, source)
             assert first == ports.save_public_source(conn, ORG, source)
-            assert conn.scalar(text("SELECT content FROM document_chunks WHERE id=:id"), dict(id=first)) == source["content"]
+            assert conn.scalar(seed_text(conn, "SELECT content FROM document_chunks WHERE id=:id", reads=('document_chunks.content',)), dict(id=first)) == source["content"]
 
 
 @pytest.mark.parametrize("design,count", [("a", 2), ("legacy", 0)])
@@ -220,7 +223,7 @@ def test_org_wide_activation_and_read_only_tools(seeded_db, pending, monkeypatch
         result = staff_ask.ask(user, EVENT, Model("DOCUMENT"), Model("CHECKER"))
         assert result["evidence"]
         assert conn.scalar(text("SELECT count(*) FROM events")) == before + 1
-        added = conn.execute(text("SELECT action,detail FROM events WHERE id>:id ORDER BY id"),
+        added = conn.execute(event_query("SELECT action,jsonb_build_object('detail',detail,'secure_detail',secure_detail) AS detail FROM events WHERE id>:id ORDER BY id"),
                              dict(id=last_id)).mappings().all()
         assert [row["action"] for row in added] == ["tool_called"]
         detail = added[0]["detail"]

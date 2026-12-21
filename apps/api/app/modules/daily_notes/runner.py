@@ -5,8 +5,12 @@ queued를 한 실행만 가져간다. writer는 트랜잭션 밖에서 호출하
 """
 
 from app.modules.memories.records import draft_run, observed_model
+
+
+from app.core.pii_fields import event_query, event_write, pii_json, pii_text, read_rows
 import json
 import logging
+import re
 from concurrent.futures import Future
 from dataclasses import replace
 from datetime import datetime, time, timedelta
@@ -16,10 +20,8 @@ from time import monotonic
 from typing import get_args
 from uuid import UUID, uuid4
 
-from app.core.pii_fields import pii_text
 from sqlalchemy import text
 
-from app.core.pii_fields import read_rows
 from app.api.schemas.actions import NoteContent
 from app.api.schemas.views import OpenCheck
 from app.core import scope
@@ -88,7 +90,7 @@ def care_requests(connection, target, day):
 def _legacy_materials(connection, entry, values):
     start = datetime.combine(entry["note_date"], time.min, KST)
     # 구조화 입력은 requests.care_detail, 확인·완료·취소·거절은 요청 이력에서 읽어요.
-    requests = connection.execute(pii_text("""
+    requests = connection.execute(pii_json("""
         SELECT r.id AS request_id, r.id, r.org_id, r.child_id, r.type, r.body AS text, r.care_detail
         FROM requests r
         WHERE r.org_id=:org AND r.classroom_id=:class AND r.type=ANY(CAST(:types AS text[]))
@@ -96,11 +98,12 @@ def _legacy_materials(connection, entry, values):
           AND EXISTS (SELECT 1 FROM child_guardians g
                       WHERE (g.child_id,g.org_id,g.user_id)=(r.child_id,r.org_id,r.requester_id))
         ORDER BY r.created_at, r.id
-    """, reads=('text=requests.body',)), {**values, "types": list(NOTE_REQUEST_TYPES), "start": start, "end": start + timedelta(days=1)}).mappings().all()
+    """, reads=('text=requests.body', 'requests.care_detail')), {**values, "types": list(NOTE_REQUEST_TYPES), "start": start, "end": start + timedelta(days=1)}).mappings().all()
     # 식단표는 다음 주 것을 미리 올려 두므로, 가장 늦게 적용된 식단보다 그날 줄(| MM-DD)이 있는 식단을 먼저 고른다.
-    menu = connection.execute(pii_text("""
+    from app.core.pii_fields import decode_value
+    menus = connection.execute(pii_text("""
         SELECT d.id AS document_id, d.title,
-               string_agg(c.content, E'\n' ORDER BY c.chunk_index) AS text
+               array_agg(c.content ORDER BY c.chunk_index) AS chunks
         FROM documents d JOIN document_chunks c ON (c.document_id,c.org_id)=(d.id,d.org_id)
         WHERE d.org_id=:org AND d.doc_type='menu' AND d.status='active' AND d.ingest_status='succeeded'
           AND d.visibility IN ('parents','all')
@@ -109,10 +112,13 @@ def _legacy_materials(connection, entry, values):
           AND (NOT EXISTS (SELECT 1 FROM document_classrooms dc WHERE dc.document_id=d.id AND dc.org_id=d.org_id)
                OR EXISTS (SELECT 1 FROM document_classrooms dc
                           WHERE dc.document_id=d.id AND dc.org_id=d.org_id AND dc.classroom_id=:class))
-        GROUP BY d.id
-        ORDER BY bool_or(c.content ~ ('\\|\\s*' || :mmdd || '([^0-9]|$)')) DESC,
-                 d.effective_from DESC NULLS LAST, d.created_at DESC, d.id LIMIT 1
-    """, reads=('documents.title',)), {**values, "mmdd": str(entry["note_date"])[5:10]}).mappings().one_or_none()
+        GROUP BY d.id ORDER BY d.effective_from DESC NULLS LAST, d.created_at DESC, d.id
+    """, reads=('documents.title',)), values).mappings().all()
+    menus = [dict(row, chunks=[decode_value(c, 'document_chunks.content') for c in row['chunks']]) for row in menus]
+    pattern = re.compile(r'\|\s*' + re.escape(str(entry['note_date'])[5:10]) + r'([^0-9]|$)')
+    matches = [any(pattern.search(chunk) for chunk in row['chunks']) for row in menus]
+    chosen = next((row for row, matches_day in zip(menus, matches) if matches_day), next(iter(menus), None))
+    menu = dict(document_id=chosen['document_id'], title=chosen['title'], text='\n'.join(chosen['chunks'])) if chosen else None
     return requests, menu
 
 
@@ -217,30 +223,28 @@ def _validated(result, payload):
 
 def batch_event(connection, input_id, action, actor_type, *, actor_id=None, **detail):
     """반 묶음 카드에 incident 이력을 남긴다. 칸 이름은 Auto-Healing incident 기록을 따르고 메모 원문은 넣지 않는다."""
-    connection.execute(text("""
-        INSERT INTO events (org_id, card_id, actor_type, actor_id, action, detail)
-        SELECT org_id, id, :actor_type, :actor, :action, CAST(:detail AS jsonb) FROM cards
+    event_write(connection, """
+        INSERT INTO events (org_id, card_id, actor_type, actor_id, action, detail,secure_detail)
+        SELECT org_id, id, :actor_type, :actor, :action, CAST(:detail AS jsonb),:secure_detail FROM cards
         WHERE subject_type='daily_note_batch' AND subject_id=:id
-    """), {"id": input_id, "actor_type": actor_type, "actor": actor_id, "action": action,
+    """, {"id": input_id, "actor_type": actor_type, "actor": actor_id, "action": action,
            "detail": json.dumps({"incident_id": str(input_id), **detail})})
 
 
 def incident_state(connection, input_id):
     """(자동 재시도 횟수, 첫 실패 뒤 큐 대기를 뺀 ms). 현재 실행 대기는 호출자가 뺀다."""
-    return connection.execute(text("""
-        WITH history AS (
-            SELECT e.* FROM events e JOIN cards c ON (c.id,c.org_id)=(e.card_id,e.org_id)
-            WHERE c.subject_type='daily_note_batch' AND c.subject_id=:id
-        ), failure AS (
-            SELECT min(created_at) AS at FROM history
-            WHERE action='tool_failed' OR (action='drafted' AND (detail->>'draft_failed')::int>0)
-        )
-        SELECT count(*) FILTER (WHERE action='agent_requeued' AND actor_type='system'),
-               ((extract(epoch FROM clock_timestamp()-(SELECT at FROM failure))*1000)::bigint
-                 - coalesce(sum((detail->>'queue_wait_ms')::bigint)
-                     FILTER (WHERE created_at>(SELECT at FROM failure) AND action IN ('drafted','tool_failed')),0))::bigint
-        FROM history
-    """), {"id": input_id}).one()
+    rows = connection.execute(event_query("""SELECT e.action,e.actor_type,e.created_at,
+        jsonb_build_object('detail',e.detail,'secure_detail',e.secure_detail) AS detail
+        FROM events e JOIN cards c ON (c.id,c.org_id)=(e.card_id,e.org_id)
+        WHERE c.subject_type='daily_note_batch' AND c.subject_id=:id ORDER BY e.id"""), {"id": input_id}).mappings().all()
+    failures = [row['created_at'] for row in rows if row['action'] == 'tool_failed'
+                or (row['action'] == 'drafted' and int(row['detail'].get('draft_failed') or 0) > 0)]
+    first = min(failures, default=None)
+    # PG의 bigint 변환 반올림과 NULL 경과 시간을 그대로 유지해요.
+    elapsed = connection.scalar(text("SELECT (extract(epoch FROM clock_timestamp()-CAST(:at AS timestamptz))*1000)::bigint"), {'at': first})
+    waiting = sum(int(row['detail'].get('queue_wait_ms') or 0) for row in rows
+                  if first and row['created_at'] > first and row['action'] in ('drafted', 'tool_failed'))
+    return sum(row['action'] == 'agent_requeued' and row['actor_type'] == 'system' for row in rows), (elapsed-waiting if elapsed is not None else None)
 
 
 def requeued(connection, input_id, actor_type, actor_id=None):
@@ -254,9 +258,9 @@ def requeued(connection, input_id, actor_type, actor_id=None):
 
 def queue_failed(input_id):
     with transaction() as connection:
-        failed = connection.execute(pii_text("""
+        failed = connection.execute(pii_json("""
             UPDATE daily_note_inputs SET draft_status='failed' WHERE id=:id AND draft_status='queued' RETURNING *
-        """, reads=('daily_note_inputs.activities', 'daily_note_inputs.supplies')), {"id": input_id}).mappings().one_or_none()
+        """, reads=('daily_note_inputs.activities', 'daily_note_inputs.supplies', 'daily_note_inputs.activity_items', 'daily_note_inputs.child_memos')), {"id": input_id}).mappings().one_or_none()
         if failed is not None:
             if review.active(connection, input_id):
                 trigger = run_state(connection, input_id).get("draft_trigger", "initial")
@@ -272,17 +276,26 @@ def queue_failed(input_id):
 def requeue_daily_note_drafts(*, stale_only=False):
     """API 단독 실행은 시작 때 복구하고, worker 모드는 제한을 넘긴 실행만 복구해요."""
     with transaction() as connection:
-        moved = connection.scalars(text("""
-            UPDATE daily_note_inputs i SET draft_status='queued' WHERE draft_status='running'
-              AND (NOT :stale_only OR coalesce((
-                SELECT max(e.created_at) FROM events e WHERE e.org_id=i.org_id AND e.action='tool_called'
-                  AND e.card_id IS NOT NULL AND e.detail->>'incident_id'=i.id::text
-              ), (
-                SELECT (c.draft->>'draft_started_at')::timestamptz FROM cards c
-                WHERE c.subject_type='daily_note_batch' AND c.subject_id=i.id AND c.org_id=i.org_id
-              ), i.created_at) < now()-make_interval(secs=>:timeout))
-            RETURNING i.id
-        """), {"stale_only": stale_only, "timeout": settings.daily_note_writer_timeout + 60}).all()
+        candidates = connection.execute(pii_json("""
+            SELECT i.id,i.created_at,c.draft,(SELECT max(e.created_at) FROM events e
+                WHERE e.org_id=i.org_id AND e.action='tool_called' AND e.card_id IS NOT NULL
+                  AND e.detail->>'incident_id'=i.id::text) AS called
+            FROM daily_note_inputs i LEFT JOIN cards c ON c.subject_type='daily_note_batch'
+              AND c.subject_id=i.id AND c.org_id=i.org_id
+            WHERE i.draft_status='running' FOR UPDATE OF i
+        """, reads=('cards.draft',))).mappings().all()
+        now = connection.scalar(text('SELECT now()'))
+        moved = []
+        for row in candidates:
+            if not stale_only:
+                moved.append(row["id"])
+                continue
+            started = (row["draft"] or {}).get('draft_started_at')
+            at = row['called'] or (datetime.fromisoformat(started) if started else row["created_at"])
+            if (now-at).total_seconds() > settings.daily_note_writer_timeout + 60:
+                moved.append(row["id"])
+        if moved:
+            connection.execute(text("UPDATE daily_note_inputs SET draft_status='queued' WHERE id=ANY(:ids)"), {'ids': moved})
         for input_id in moved:
             requeued(connection, input_id, "system")
         return connection.scalars(text("""
@@ -320,10 +333,10 @@ def _write(payload, run_token, *, toolbox_for):
 @draft_run("daily_note", "daily_note_input")
 def run_daily_note_drafts(input_id):
     with transaction() as connection:
-        entry = connection.execute(pii_text("""
+        entry = connection.execute(pii_json("""
             UPDATE daily_note_inputs SET draft_status='running' WHERE id=:id AND draft_status='queued'
             RETURNING *, xmin::text AS run_token
-        """, reads=('daily_note_inputs.activities', 'daily_note_inputs.supplies')), {"id": input_id}).mappings().one_or_none()
+        """, reads=('daily_note_inputs.activities', 'daily_note_inputs.supplies', 'daily_note_inputs.activity_items', 'daily_note_inputs.child_memos')), {"id": input_id}).mappings().one_or_none()
         if entry is None:
             return
         is_a = review.active(connection, input_id)
@@ -446,9 +459,9 @@ def _save_rows(connection, entry, payload, latest, rows, counts, metadata, trigg
     current_children = {c["child_id"]: c for c in latest["children"]}
     input_children = {c["child_id"]: c for c in payload["children"]}
     for row in rows:
-        previous = connection.execute(text("""
+        previous = connection.execute(pii_json("""
             SELECT * FROM daily_notes WHERE input_id=:input AND child_id=:child FOR UPDATE
-        """), {"input": input_id, "child": row["child_id"]}).mappings().one_or_none()
+        """, reads=('daily_notes.ai_original', 'daily_notes.content', 'daily_notes.open_checks')), {"input": input_id, "child": row["child_id"]}).mappings().one_or_none()
         if previous is not None and (previous["status"] in ("ready", "sent") or row["child_id"] in edited):
             continue
         child = input_children[row["child_id"]]
@@ -482,7 +495,7 @@ def _save_rows(connection, entry, payload, latest, rows, counts, metadata, trigg
             note_id = review.save_note(connection, entry["org_id"], entry["id"], entry["run_token"], draft)
             saved = dict(id=note_id, org_id=entry["org_id"], status="needs_check" if checks else "draft")
         else:
-            saved = connection.execute(text("""
+            saved = connection.execute(pii_json("""
                 INSERT INTO daily_notes (org_id,input_id,child_id,note_date,status,content,open_checks,ai_original)
                 VALUES (:org,:input,:child,:date,:status,CAST(:content AS jsonb),CAST(:checks AS jsonb),CAST(:original AS jsonb))
                 ON CONFLICT (child_id, note_date) DO UPDATE SET
@@ -490,7 +503,7 @@ def _save_rows(connection, entry, payload, latest, rows, counts, metadata, trigg
                     open_checks=EXCLUDED.open_checks, status=EXCLUDED.status
                 WHERE daily_notes.input_id=EXCLUDED.input_id AND daily_notes.status IN ('draft','needs_check')
                 RETURNING *
-            """), {"org": entry["org_id"], "input": input_id, "child": row["child_id"], "date": entry["note_date"],
+            """, reads=('daily_notes.ai_original', 'daily_notes.content', 'daily_notes.open_checks'), writes={"content": 'daily_notes.content', "checks": 'daily_notes.open_checks', "original": 'daily_notes.ai_original'}), {"org": entry["org_id"], "input": input_id, "child": row["child_id"], "date": entry["note_date"],
                    "status": "needs_check" if checks else "draft",
                    "content": json.dumps(row["content"], default=str), "original": original,
                    "checks": json.dumps(checks, default=str)}).mappings().one()

@@ -5,6 +5,7 @@ from types import SimpleNamespace
 import pytest
 from fastapi import BackgroundTasks
 from sqlalchemy import text
+from app.core.pii_fields import pii_json
 
 from app.api.schemas.actions import NoteBatchIn
 from app.core import users
@@ -27,11 +28,11 @@ def test_second_child_closing_is_not_a_retransmission(db_client, seeded_db, monk
         record(conn, "[TEST] 둘째 아이 종이배를 접었어요", child=second)
     key = signal(actor, child=seed.CHILD)
     with seeded_db.connect() as conn:
-        first = conn.execute(text("SELECT * FROM daily_notes WHERE input_id=:id"), dict(id=key)).one()
+        first = conn.execute(pii_json('SELECT * FROM daily_notes WHERE input_id=:id', reads=('daily_notes.content', 'daily_notes.ai_original', 'daily_notes.open_checks')), dict(id=key)).one()
     assert signal(actor, child=second) == key
     with seeded_db.connect() as conn:
-        assert conn.execute(text("SELECT * FROM daily_notes WHERE id=:id"), dict(id=first.id)).one() == first
-        rows = conn.execute(text("SELECT child_id,content FROM daily_notes WHERE input_id=:id"), dict(id=key)).all()
+        assert conn.execute(pii_json('SELECT * FROM daily_notes WHERE id=:id', reads=('daily_notes.content', 'daily_notes.ai_original', 'daily_notes.open_checks')), dict(id=first.id)).one() == first
+        rows = conn.execute(pii_json('SELECT child_id,content FROM daily_notes WHERE input_id=:id', reads=('daily_notes.content',)), dict(id=key)).all()
         assert {r.child_id for r in rows} == {seed.CHILD, second}
         assert all(("종이배" in str(r.content)) == (r.child_id == second) for r in rows)
         assert conn.scalar(text("SELECT count(*) FROM agent_reviews WHERE daily_note_id IS NOT NULL")) == 2

@@ -8,6 +8,7 @@ from statistics import median
 from time import perf_counter_ns
 
 from sqlalchemy import text
+from app.core.pii_fields import pii_json
 
 from app.core.pii_fields import pii_text
 
@@ -30,20 +31,20 @@ def grow(conn, rid, previous, size):
     params = dict(org=ORG, child=seed.CHILD, teacher=seed.TEACHER, parent=seed.PARENT,
                   lo=previous + 1, hi=size, categories=list(CARE_NOTE_CATEGORIES), codes=list(REJECTION_REASON_LABELS),
                   rid=rid, marker=MARKER, message=MESSAGE)
-    conn.execute(pii_text("""
+    conn.execute(pii_json("""
         INSERT INTO memories(org_id,owner_id,child_id,kind,content,structured)
         VALUES (:org,:owner,:child,:kind,:content,CAST(:structured AS jsonb))
-    """, writes={"content": "memories.content"}), [dict(
+    """, writes={'content': 'memories.content', 'structured': 'memories.structured'}), [dict(
         org=ORG, owner=seed.TEACHER if kind == 'tone' else seed.PARENT,
         child=seed.CHILD if kind == 'care_note' else None, kind=kind,
         content=f"{MARKER} {kind} {i:04d}", structured=json.dumps(
             {"category": CARE_NOTE_CATEGORIES[(i-1) % len(CARE_NOTE_CATEGORIES)]} if kind == 'care_note' else {}))
         for i in range(previous + 1, size + 1) for kind in ('tone', 'preference', 'care_note')])
     codes = list(REJECTION_REASON_LABELS)
-    conn.execute(pii_text("""
+    conn.execute(pii_json("""
         INSERT INTO memory_rules(org_id,owner_id,reason_code,rule_text,rule_json,status,created_at)
-        VALUES (:org,:teacher,:code,:content,'{}','active',now()+:position*interval '1 microsecond')
-    """, writes={"content": "memory_rules.rule_text"}), [dict(
+        VALUES (:org,:teacher,:code,:content,CAST(:_pii_rule_json AS jsonb),'active',now()+:position*interval '1 microsecond')
+    """, writes={'content': 'memory_rules.rule_text', '_pii_rule_json': 'memory_rules.rule_json'}, defaults={'_pii_rule_json': '{}'}), [dict(
         org=ORG, teacher=seed.TEACHER, code=codes[i-1] if i <= len(codes) else f"test_{i}",
         content=f"{MARKER} 규칙 {i:04d}", position=i) for i in range(previous + 1, size + 1)])
     return conn.scalar(pii_text("""

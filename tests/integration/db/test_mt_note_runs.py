@@ -6,6 +6,8 @@ from threading import Barrier
 
 import pytest
 from sqlalchemy import event, text
+from app.core.pii_fields import event_query
+from app.core.pii_fields import pii_json
 
 from agents import llm
 from app.core import config, media, note_activities, users
@@ -27,13 +29,13 @@ def level(request, monkeypatch):
 def test_actions_without_schema_probe(db_client, teacher, seeded_db):
     key = draft(db_client, teacher, activities=INPUT, supplies="").json()["input_id"]
     with seeded_db.connect() as conn:
-        row = conn.execute(text("SELECT * FROM daily_notes WHERE input_id=:id LIMIT 1"), {"id": key}).mappings().one()
+        row = conn.execute(pii_json("SELECT * FROM daily_notes WHERE input_id=:id LIMIT 1", reads=('daily_notes.content', 'daily_notes.ai_original', 'daily_notes.open_checks')), {"id": key}).mappings().one()
         old = dict(row, open_checks=[dict(id="1", item_key="day", kind="sensitive", sentence=INPUT)])
         queries = []
         event.listen(conn, "before_cursor_execute", lambda c, cursor, stmt, *args: queries.append(stmt))
         audit.regenerated(conn, old, row, json.dumps({"items": [INPUT]}), "auto_retry")
         audit.resolved(conn, old, row, seed.TEACHER, ["1"])
-        rows = conn.execute(text("""SELECT action,detail FROM events WHERE daily_note_id=:id
+        rows = conn.execute(event_query("""SELECT action,jsonb_build_object('detail',detail,'secure_detail',secure_detail) AS detail FROM events WHERE daily_note_id=:id
             AND action<>'daily_note_drafted' ORDER BY id"""), {"id": row.id}).all()
         assert INPUT not in str(rows) and all("event" not in r.detail for r in rows)
         assert [r.action for r in rows] == ["daily_note_regenerated", "daily_note_check_resolved"]
@@ -117,7 +119,7 @@ def test_activity_context(level, seeded_db, monkeypatch, sdk, tmp_path):
     assert (row.target_type, row.target_id, row.org_id) == ("classroom", str(seed.CLASS_STAR), seed.ORG)
     assert row.child_id is None and row.prompt_tokens == 91
     with seeded_db.connect() as conn:
-        detail = conn.scalar(text("SELECT detail FROM events WHERE action='note_activities_suggested'"))
+        detail = conn.scalar(event_query("SELECT jsonb_build_object('detail',detail,'secure_detail',secure_detail) AS detail FROM events WHERE action='note_activities_suggested'"))
     assert INPUT not in str(detail) and OUTPUT not in str(detail)
     assert detail["photo_count"] == 1 and detail["trace_id"] == row.trace_id
     assert detail["elapsed_ms"] >= row.latency_ms and "manual_switch" not in detail
@@ -136,7 +138,7 @@ def test_malformed_check_and_link_failure_keep_the_note(db_client, teacher, seed
         with seeded_db.connect() as conn:
             assert conn.scalar(text("SELECT draft_status FROM daily_note_inputs WHERE id=:id"),
                                dict(id=result.json()["input_id"])) == "succeeded"
-            assert INPUT in str(conn.scalar(text("SELECT content FROM daily_notes WHERE child_id=:id"),
+            assert INPUT in str(conn.scalar(pii_json("SELECT content FROM daily_notes WHERE child_id=:id", reads=('daily_notes.content',)),
                                             dict(id=seed.CHILD)))
         writer, malformed, ok = records(seeded_db)
         assert [r.role for r in (writer, malformed, ok)] == ["writer", "checker", "checker"]

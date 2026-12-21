@@ -1,13 +1,15 @@
 """[TEST] 예보·법령을 AI가 도구로 부르는 경로, 아동 안전 선, 새 글로 다시 쓰는 초안을 실제 DB로 확인한다."""
 
+from db.seeds.pii import fixture_json_rewrite, seed_text
+
+
 import json
 from dataclasses import replace
 from datetime import datetime, timedelta
 from uuid import uuid4
 
 import pytest
-from db.seeds.pii import fixture_chunk, seed_text, copy_params
-from sqlalchemy import text
+from db.seeds.pii import fixture_chunk, copy_params
 
 from agents.llm import ModelError
 from app.core.schedule import KST
@@ -98,7 +100,7 @@ def collab_complaint(db_client, seeded_db, monkeypatch, body):
     assert response.status_code == 202, response.text
     request_id = response.json()["request"]["id"]
     with seeded_db.connect() as connection:
-        card = connection.execute(text("SELECT * FROM cards WHERE request_id=:id AND kind='reply_draft'"),
+        card = connection.execute(seed_text(connection, "SELECT * FROM cards WHERE request_id=:id AND kind='reply_draft'", reads=('cards.check_result', 'cards.draft')),
                                   {"id": request_id}).mappings().one()
         return card, card_evidence(connection, request_id)
 
@@ -131,7 +133,7 @@ def prepared_complaint(seeded_db, monkeypatch, body, fields, answer):
         request_id = connection.scalar(seed_text(connection, """
             INSERT INTO requests (org_id,classroom_id,child_id,requester_id,client_request_id,type,body,title)
             VALUES (:org,:class,:child,:parent,:key,'complaint',:body,:_fixture_title) RETURNING id
-        """, writes={'body': 'requests.body', '_fixture_title': 'requests.title'}), copy_params({"org": seed.ORG, "class": seed.CLASS_STAR, "child": seed.CHILD, "parent": seed.PARENT,
+        """, writes={"body": 'requests.body', '_fixture_title': 'requests.title'}), copy_params({"org": seed.ORG, "class": seed.CLASS_STAR, "child": seed.CHILD, "parent": seed.PARENT,
                "key": str(uuid4()), "body": body}, _fixture_title='body'))
     check = {"passed": True, "issues": [], "attempt": 1}
     agent_stub.run_request(request_id, prepared_answer={"text": "[TEST] 확인할게요.", "evidence": [], "no_evidence": False,
@@ -139,7 +141,7 @@ def prepared_complaint(seeded_db, monkeypatch, body, fields, answer):
                            prepared_fields={"topic_key": "health_hygiene", "urgency": "normal", "risk_level": "normal",
                                             "risk_category": None, **fields})
     with seeded_db.connect() as connection:
-        card = connection.execute(text("SELECT * FROM cards WHERE request_id=:id AND kind='reply_draft'"),
+        card = connection.execute(seed_text(connection, "SELECT * FROM cards WHERE request_id=:id AND kind='reply_draft'", reads=('cards.check_result', 'cards.draft')),
                                   {"id": request_id}).mappings().one()
         return card, [e["title"] for e in card_evidence(connection, request_id)]
 
@@ -221,8 +223,7 @@ def test_follow_up_redraft_that_only_fails_check_is_saved_with_issues(db_client,
 def test_follow_up_redraft_failure_leaves_empty_card_with_the_reason(db_client, seeded_db, monkeypatch, note):
     card, _ = sent_inquiry(db_client, seeded_db, monkeypatch)
     with seeded_db.begin() as connection:
-        connection.execute(text("UPDATE cards SET draft=draft || CAST(:note AS jsonb) WHERE id=:id"),
-                           {"id": card["id"], "note": json.dumps({"teacher_note": "[TEST] 이전 메모"})})
+        fixture_json_rewrite(connection, 'cards.draft', 'id=:id', {"id": card["id"], "note": json.dumps({"teacher_note": "[TEST] 이전 메모"})}, lambda value, values: dict(value, **json.loads(values["note"])))
     Writer.answer = ({"text": "", "evidence": [], "no_evidence": True, "conflict": False, "teacher_note": note}
                      if note else ModelError("[TEST] 작성 실패"))
     after, _ = follow_up(db_client, card)
@@ -250,7 +251,7 @@ def yesterday_rain(seeded_db):
         return connection.scalar(seed_text(connection, """
             INSERT INTO requests (org_id,classroom_id,child_id,requester_id,client_request_id,type,body,title,created_at)
             VALUES (:org,:class,:child,:parent,:key,'inquiry',:body,:_fixture_title,:at) RETURNING id
-        """, writes={'body': 'requests.body', '_fixture_title': 'requests.title'}), copy_params({"org": seed.ORG, "class": seed.CLASS_STAR, "child": seed.CHILD, "parent": seed.PARENT,
+        """, writes={"body": 'requests.body', '_fixture_title': 'requests.title'}), copy_params({"org": seed.ORG, "class": seed.CLASS_STAR, "child": seed.CHILD, "parent": seed.PARENT,
                "key": str(uuid4()), "body": RAIN, "at": datetime.now(KST) - timedelta(days=1)}, _fixture_title='body'))
 
 

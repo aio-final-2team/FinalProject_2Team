@@ -1,10 +1,12 @@
 """#325 리뷰: 위험 우회, 예보 한 번, 담임 선택 조건을 확인한다."""
 
+from db.seeds.pii import seed_text
+
+
 from dataclasses import replace
 from uuid import uuid4
 
 import pytest
-from db.seeds.pii import seed_text
 from sqlalchemy import text
 
 from app import backend
@@ -47,7 +49,7 @@ def test_risk_card_count_without_send(db_client, seeded_db, monkeypatch, request
     monkeypatch.setattr(public_sources, "fetch_law", lambda _: {"unchecked": True})
     request_id = post_request(db_client, request_type, "[TEST] 아이가 다쳤어요. 확인해 주세요.")
     with seeded_db.connect() as connection:
-        cards = connection.execute(text("SELECT kind,draft FROM cards WHERE request_id=:id"),
+        cards = connection.execute(seed_text(connection, "SELECT kind,draft FROM cards WHERE request_id=:id", reads=('cards.draft',)),
                                    {"id": request_id}).mappings().all()
         messages = connection.execute(text("SELECT sender_type,sender_id FROM request_messages WHERE request_id=:id"),
                                       {"id": request_id}).all()
@@ -94,7 +96,7 @@ def test_forecast_is_cited_and_fetched_once(db_client, seeded_db, monkeypatch):
     monkeypatch.setattr(answer, "OpenAIModel", ForecastModel)
     request_id = post_request(db_client, "inquiry", "[TEST] 내일 비 오면 바깥 놀이 하나요?")
     with seeded_db.connect() as connection:
-        card = connection.execute(text("SELECT * FROM cards WHERE request_id=:id"),
+        card = connection.execute(seed_text(connection, "SELECT * FROM cards WHERE request_id=:id", reads=('cards.check_result', 'cards.draft')),
                                   {"id": request_id}).mappings().one()
         titles = connection.scalars(seed_text(connection, """
             SELECT d.title FROM card_evidence e JOIN document_chunks ch ON ch.id=e.chunk_id
@@ -117,7 +119,7 @@ def test_memory_failure_keeps_inquiry_draft(db_client, seeded_db, monkeypatch):
     monkeypatch.setattr(graph_agent, "_load_request_memory", broken)
     request_id = post_request(db_client, "inquiry", "[TEST] 겨울방학 언제부터인가요?")
     with seeded_db.connect() as connection:
-        card = connection.execute(text("SELECT * FROM cards WHERE request_id=:id"),
+        card = connection.execute(seed_text(connection, "SELECT * FROM cards WHERE request_id=:id", reads=('cards.check_result', 'cards.draft')),
                                   {"id": request_id}).mappings().one()
     assert card["draft"]["text"] == "[TEST] 자료 확인 답"
     assert card["check_result"]["memory_unavailable"] is True

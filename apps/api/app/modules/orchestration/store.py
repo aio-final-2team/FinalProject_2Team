@@ -1,10 +1,11 @@
 """A 배정 저장소. 호출자가 접수 → 배정 → 카드 → 시간 자원 순으로, 같은 종류는 ID 순으로 잠근다."""
 
+from app.core.pii_fields import pii_json
+
 import json
 from typing import Literal
 from uuid import UUID
 
-from app.core.pii_fields import pii_text
 from sqlalchemy import text
 from sqlalchemy.engine import Connection
 
@@ -157,11 +158,11 @@ def _complete(conn, org_id, claim, result, status):
 def _insert_hold(conn, row, hold, error=None):
     params = dict(row, code=hold.code.value, reason=mask_sensitive(hold.reason),
                   evidence=json.dumps(mask_nested(list(hold.evidence)), default=str))
-    hold_id = conn.scalar(pii_text("""
+    hold_id = conn.scalar(pii_json("""
         INSERT INTO agent_holds(org_id,dispatch_id,code,reason,evidence)
         VALUES (:org_id,:id,:code,:reason,CAST(:evidence AS jsonb))
         ON CONFLICT (org_id,dispatch_id,code) WHERE released_at IS NULL DO NOTHING RETURNING id
-    """, writes={'reason': 'agent_holds.reason'}), params)
+    """, writes={'reason': 'agent_holds.reason', 'evidence': 'agent_holds.evidence'}), params)
     if hold_id is None:
         return conn.execute(text("""
             SELECT id FROM agent_holds WHERE org_id=:org_id AND dispatch_id=:id AND code=:code AND released_at IS NULL

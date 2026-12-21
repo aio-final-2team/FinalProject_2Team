@@ -63,17 +63,23 @@ def search_documents(user, kindergarten_id: str, doc_type: str, query: str, clas
     if doc_type not in DOC_TYPES or not query.strip() or not 1 <= top_k <= 20:
         raise ApiError(422, "VALIDATION_FAILED")
     today = on_date or datetime.now(KST).date()
-    vector = query_vector(query)
+    with transaction() as connection:
+        masked_query = embedding.masked(connection, user.org_id, query) if embedding.enabled() else None
+    vector = query_vector(query, masked_query=masked_query) if masked_query is not None else None
     with transaction() as connection:
         rows = active_chunks(connection, user.org_id, [doc_type], classroom_id, today,
                              guardian=user.id if user.role == "parent" else None, vector=vector)
     return {"chunks": rank(rows, query, today, top_k, allowed_chunk_ids)}
 
 
-def query_vector(query, *, strict=False):
+def query_vector(query, *, strict=False, connection=None, org_id=None, masked_query=None):
     if not embedding.enabled():
         return None
-    vectors = embedding.embed([query])
+    if masked_query is None:
+        if connection is None or org_id is None:
+            raise ValueError("검색 벡터에 원 범위가 필요해요")
+        masked_query = embedding.masked(connection, org_id, query)
+    vectors = embedding.embed([masked_query])
     if vectors and len(vectors[0]) == 1024:
         return "[" + ",".join(map(str, vectors[0])) + "]"
     if strict:
@@ -123,7 +129,7 @@ def active_chunks(connection, org_id, types, classroom_id, today, *, guardian=No
     """
     params = dict(ids=ids, org=org_id, types=list(types), today=today, parent=parent, allowed_classes=allowed_classes,
                   classroom=str(classroom_id) if classroom_id else None, vector=vector, version=embedding.VERSION)
-    rows = connection.execute(pii_text(sql + (" FOR SHARE OF d, ch" if lock else ""), reads=('document_title=documents.title', 'document_chunks.location')), params).mappings().all()
+    rows = connection.execute(pii_text(sql + (" FOR SHARE OF d, ch" if lock else ""), reads=('document_title=documents.title', 'document_chunks.location', 'document_chunks.content')), params).mappings().all()
     return [row for row in rows if not suspicious_chunk(row["content"])]
 
 

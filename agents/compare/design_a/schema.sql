@@ -29,7 +29,7 @@ INSERT INTO design_a.daily_note_inputs SELECT * FROM public.daily_note_inputs;
 -- 알림장 작성에 필요한 돌봄 확인·완료 이력도 설치 때 요청별로 고정해요.
 INSERT INTO design_a.care_requests
 SELECT r.*, COALESCE((SELECT jsonb_agg(jsonb_build_object('action',e.action,'created_at',e.created_at,
-                            'detail',e.detail) ORDER BY e.id)
+                            'detail',e.detail,'secure_detail',e.secure_detail) ORDER BY e.id)
     FROM public.events e WHERE (e.org_id,e.request_id)=(r.org_id,r.id) AND e.card_id IS NULL),'[]')
 FROM public.requests r WHERE r.type IN ('medication','pickup');
 INSERT INTO design_a.care_messages SELECT m.* FROM public.request_messages m

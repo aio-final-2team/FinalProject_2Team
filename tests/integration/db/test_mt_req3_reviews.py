@@ -3,6 +3,7 @@
 
 import pytest
 from sqlalchemy import text
+from app.core.pii_fields import event_query
 
 from app.core.log_policy import fingerprint
 from app.mock import seed
@@ -20,7 +21,7 @@ PRIVATE = "[TEST] 어린이 상담 내용"
 
 def details(engine, action):
     with engine.connect() as conn:
-        rows = list(conn.scalars(text("""SELECT detail FROM events WHERE org_id=:org AND action=:action
+        rows = list(conn.scalars(event_query("""SELECT jsonb_build_object('detail',detail,'secure_detail',secure_detail) AS detail FROM events WHERE org_id=:org AND action=:action
                                         ORDER BY id"""), dict(org=ORG, action=action)))
     assert PRIVATE not in str(rows)
     return rows

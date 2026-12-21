@@ -7,6 +7,7 @@ from uuid import uuid4
 
 import pytest
 from sqlalchemy import text
+from app.core.pii_fields import pii_json, event_query
 
 from app.core import config, users
 from app.core.auth import issue_token
@@ -25,8 +26,8 @@ def headers(key):
 
 def history(engine):
     with engine.connect() as conn:
-        rows = conn.execute(text("""
-            SELECT daily_note_id,actor_id,detail FROM events
+        rows = conn.execute(event_query("""
+            SELECT daily_note_id,actor_id,jsonb_build_object('detail',detail,'secure_detail',secure_detail) AS detail FROM events
             WHERE detail->>'tool'='guardian_delivery' ORDER BY id
         """)).all()
         assert PRIVATE not in str(rows)
@@ -35,9 +36,9 @@ def history(engine):
 
 def notices(engine):
     with engine.connect() as conn:
-        return {r["id"]: dict(r) for r in conn.execute(text("""
+        return {r["id"]: dict(r) for r in conn.execute(pii_json("""
             SELECT * FROM notifications WHERE kind IN ('note_sent','note_corrected')
-        """)).mappings()}
+        """, reads=('notifications.title', 'notifications.body'))).mappings()}
 
 
 @pytest.mark.parametrize(("design", "level"), [("legacy", "basic"), ("a", "debug")])
@@ -45,7 +46,7 @@ def test_guardian_reply_and_booking(seeded_db, monkeypatch, design, level):
     monkeypatch.setattr(config, "settings", replace(config.settings, agent_design=design, log_detail=level))
     now = datetime.now(KST) + timedelta(minutes=1)
     with seeded_db.begin() as conn:
-        req = dict(conn.execute(text("SELECT * FROM requests WHERE id=:id"),
+        req = dict(conn.execute(pii_json('SELECT * FROM requests WHERE id=:id', reads=('requests.title', 'requests.body', 'requests.care_detail')),
                                 dict(id=seed.REQUEST_COUGH)).mappings().one())
         for kind, recipient in (("sent_or_booked", seed.PARENT), ("consultation_booked", seed.PARENT_OTHER),
                                 ("consultation_delayed", seed.PARENT),

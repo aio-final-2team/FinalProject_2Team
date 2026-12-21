@@ -1,5 +1,8 @@
 """[TEST] 카카오와 두 원 소속·탈퇴를 같은 HTTP 장면으로 검증해요."""
 
+from db.seeds.pii import seed_text
+
+
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from copy import deepcopy
@@ -9,7 +12,6 @@ from uuid import UUID, uuid4
 
 import jwt
 import pytest
-from db.seeds.pii import seed_text
 from sqlalchemy import text
 
 from agents.photos import org_model
@@ -82,7 +84,7 @@ def remember(mode, org_id, owner_id):
         connection.execute(seed_text(connection, """INSERT INTO memories(org_id,owner_id,kind,content)
             VALUES (:org,:owner,'tone',:_pii_content)""", writes={'_pii_content': 'memories.content'}, defaults={'_pii_content': '[TEST] 탈퇴하면 지울 말투'}), key)
         connection.execute(seed_text(connection, """INSERT INTO memory_rules(org_id,owner_id,reason_code,rule_text,rule_json)
-            VALUES (:org,:owner,'slot_unavailable',:_pii_rule_text,'{"after":"14:00"}')""", writes={'_pii_rule_text': 'memory_rules.rule_text'}, defaults={'_pii_rule_text': '[TEST] 탈퇴하면 지울 규칙'}), key)
+            VALUES (:org,:owner,'slot_unavailable',:_pii_rule_text,CAST(:_pii_rule_json AS jsonb))""", writes={'_pii_rule_text': 'memory_rules.rule_text', '_pii_rule_json': 'memory_rules.rule_json'}, defaults={'_pii_rule_text': "[TEST] 탈퇴하면 지울 규칙", '_pii_rule_json': '{"after": "14:00"}'}), key)
 
 
 def test_signup_lifecycle_kakao_signup_login_link_unlink_and_competing_accounts(client, lifecycle_backend):
@@ -355,8 +357,8 @@ def test_signup_lifecycle_withdraw_content_and_preserve_org_records(
             connection.execute(seed_text(connection, """INSERT INTO daily_note_inputs(id,org_id,classroom_id,note_date,author_id,activities)
                 VALUES (:id,:org,:class,:day,:user,:_pii_activities)""", writes={'_pii_activities': 'daily_note_inputs.activities'}, defaults={'_pii_activities': '[TEST] 활동'}),
                 {"id": input_id, "org": seed.ORG, "class": seed.CLASS_STAR, "day": date.today(), "user": seed.PARENT})
-            connection.execute(text("""INSERT INTO daily_notes(id,org_id,input_id,child_id,note_date,content)
-                VALUES (:id,:org,:input,:child,:day,'{"day":"[TEST] 원 기록"}')"""),
+            connection.execute(seed_text(connection, """INSERT INTO daily_notes(id,org_id,input_id,child_id,note_date,content)
+                VALUES (:id,:org,:input,:child,:day,CAST(:_pii_content AS jsonb))""", writes={'_pii_content': 'daily_notes.content'}, defaults={'_pii_content': '{"day": "[TEST] 원 기록"}'}),
                 {"id": note_id, "org": seed.ORG, "input": input_id, "child": seed.CHILD, "day": date.today()})
     owned_photos = {UUID(p["id"]) for item in own for p in item["photos"]}
     # 같은 아이의 다른 글 얼굴과 학습 자료는 남는지도 확인해요.

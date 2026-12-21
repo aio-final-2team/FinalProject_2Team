@@ -10,9 +10,8 @@ from types import FunctionType, SimpleNamespace
 from typing import Annotated, Literal, Protocol
 
 from pydantic import ConfigDict, Field, create_model
-from sqlalchemy import text
 
-from app.core.pii_fields import read_rows
+from app.core.pii_fields import pii_json, read_rows
 from agents import consultations, dates
 from agents.graphs import answer, daily_note, gather
 from agents.guardrails.injection import suspicious_chunk
@@ -222,9 +221,9 @@ class Toolbox:
         finally:
             record["seconds"] = round(perf_counter() - start, 6)
 
-    def _rows(self, sql, **params):
+    def _rows(self, sql, *, reads=(), **params):
         with self.engine.connect() as conn:
-            return [dict(r) for r in conn.execute(text(sql), self.params | params).mappings()]
+            return [dict(r) for r in conn.execute(pii_json(sql, reads=reads), self.params | params).mappings()]
 
     def _authorize(self):
         if self.checked:
@@ -282,7 +281,7 @@ class Toolbox:
         """오늘 또는 지난 14일 중 하루(YYYY-MM-DD)의 이 아이 관찰 기록을 찾아요."""
         day = self._child_day(date)
         rows = self._rows("""SELECT id,body FROM design_b.daily_records WHERE org_id=:org AND classroom_id=:class
-            AND child_id=:child AND note_date=:day AND deleted_at IS NULL ORDER BY created_at DESC,id LIMIT 3""", day=day)
+            AND child_id=:child AND note_date=:day AND deleted_at IS NULL ORDER BY created_at DESC,id LIMIT 3""", reads=("daily_records.body",), day=day)
         return self._collect([chunk for r in rows if (chunk := answer.record_chunk(r["id"], day, self._mask(r["body"])))])
 
     @tool
@@ -291,7 +290,7 @@ class Toolbox:
         day = self._child_day(date)
         rows = self._rows("""SELECT n.id,n.content FROM design_b.daily_notes n JOIN design_b.daily_note_inputs i
             ON (i.id,i.org_id)=(n.input_id,n.org_id) WHERE n.org_id=:org AND i.classroom_id=:class
-            AND n.child_id=:child AND n.status='sent' AND n.note_date=:day ORDER BY n.id""", day=day)
+            AND n.child_id=:child AND n.status='sent' AND n.note_date=:day ORDER BY n.id""", reads=("daily_notes.content",), day=day)
         return self._collect([chunk for r in rows if (chunk := answer.note_chunk(r["id"], day, r["content"]))])
 
     @tool
@@ -309,7 +308,7 @@ class Toolbox:
             AND (CAST(:parent AS uuid) IS NULL OR requester_id=:parent)
             AND (CAST(:job AS text) IS NULL OR type::text=:job)
             AND (CAST(:request AS uuid) IS NULL OR id=:request) ORDER BY created_at DESC,id LIMIT :limit""",
-            day=day, job=job, request=self.s.request_id if job else None, limit=None if job else 5)
+            reads=("requests.body", "requests.care_detail"), day=day, job=job, request=self.s.request_id if job else None, limit=None if job else 5)
         for row in rows:
             body = row["body"]
             row["body"] = self._mask(body) if body and not suspicious_chunk(body) else None
@@ -335,7 +334,7 @@ class Toolbox:
                 SELECT kind,content,structured FROM design_b.memories WHERE org_id=:org AND owner_id=:parent
                   AND kind='preference' AND child_id IS NULL AND confirm_status='confirmed' AND deleted_at IS NULL
                   AND NOT (structured ? 'superseded_by') ORDER BY created_at DESC,id DESC LIMIT 5
-            """)
+            """, reads=("memories.content", "memories.structured"))
         if self.s.child_id and self.job != "complaint":
             memory["child_notes"] = queries.child_notes(self).get(str(self.s.child_id), [])
         if self.job == "inquiry":
@@ -388,7 +387,7 @@ class Toolbox:
             ON (i.org_id,i.id)=(n.org_id,n.input_id) WHERE n.org_id=:org AND i.classroom_id=:class
               AND n.note_date BETWEEN :since AND :today AND (CAST(:child AS uuid) IS NULL OR n.child_id=:child)
               AND (CAST(:parent AS uuid) IS NULL OR n.status='sent') ORDER BY n.note_date,n.id""",
-                           since=self.s.today - timedelta(days=DAYS_BEFORE))
+                           reads=("daily_notes.content",), since=self.s.today - timedelta(days=DAYS_BEFORE))
         for row in notes:
             for item in row["content"].get("items", []):
                 line = item.get("value") or ""
@@ -416,19 +415,23 @@ class Toolbox:
         return cards
 
     def _open_cards(self, *, corrections_only=False):
-        return self._rows("""
-            SELECT c.id,c.kind,c.status,c.draft,c.version FROM design_b.cards c
+        rows = self._rows("""
+            SELECT c.id,c.kind,c.status,c.draft,c.version,c.event_id FROM design_b.cards c
             LEFT JOIN design_b.threads t ON (c.org_id,c.request_id)=(t.org_id,t.id)
             LEFT JOIN design_b.care_items r ON (c.org_id,c.request_id)=(r.org_id,r.id)
             LEFT JOIN design_b.daily_note_inputs i ON (c.org_id,c.subject_id)=(i.org_id,i.id) AND c.subject_type='daily_note_batch'
             WHERE c.org_id=:org AND c.status IN ('unassigned','pending','in_review','on_hold')
-              AND (NOT :corrections_only OR c.purpose='correction')
+              AND (NOT :corrections_only OR c.event_id IS NULL OR c.purpose='correction')
               AND coalesce(c.classroom_id,t.classroom_id,r.classroom_id,i.classroom_id)=:class
               AND (CAST(:child AS uuid) IS NULL OR coalesce(c.child_id,t.child_id,r.child_id)=:child)
               AND (CAST(:parent AS uuid) IS NULL OR coalesce(c.guardian_id,t.requester_id,r.requester_id)=:parent)
               AND (NOT :complaint OR (t.type='complaint' AND c.kind='reply_draft'))
             ORDER BY c.created_at,c.id
         """, complaint=self.job == "complaint", corrections_only=corrections_only)
+        for row in rows:
+            if row.pop("event_id") is None:
+                row["draft"] = read_rows([row], "cards")[0]["draft"]
+        return [r for r in rows if not corrections_only or (r["draft"] or {}).get("purpose") == "correction"]
 
     @tool
     def case_status(self):
@@ -448,7 +451,7 @@ class Toolbox:
         rows = self._rows("""SELECT id,topic_key,body FROM design_b.threads WHERE org_id=:org AND classroom_id=:class
             AND type='inquiry' AND created_at BETWEEN :since AND :now
             AND (CAST(:child AS uuid) IS NULL OR child_id=:child)
-            AND (CAST(:parent AS uuid) IS NULL OR requester_id=:parent) ORDER BY created_at,id""",
+            AND (CAST(:parent AS uuid) IS NULL OR requester_id=:parent) ORDER BY created_at,id""", reads=("requests.body",),
                           since=self.s.now - timedelta(days=DAYS_BEFORE))
         return group_inquiries(rows)
 
@@ -471,7 +474,7 @@ class Toolbox:
             JOIN design_b.threads r ON (r.org_id,r.id)=(b.org_id,b.request_id)
             LEFT JOIN design_b.consult_notes n ON (n.org_id,n.booking_id)=(b.org_id,b.id) AND n.status='confirmed'
             WHERE b.org_id=:org AND b.teacher_id=:teacher AND r.classroom_id=:class AND r.child_id=:child
-              AND (CAST(:parent AS uuid) IS NULL OR r.requester_id=:parent) ORDER BY start DESC,b.id LIMIT 5""")
+              AND (CAST(:parent AS uuid) IS NULL OR r.requester_id=:parent) ORDER BY start DESC,b.id LIMIT 5""", reads=("consultation_notes.content",))
         for row in rows:
             row["status_label"] = {"confirmed": "확정", "cancelled": "취소", "done": "종료"}.get(row["status"], row["status"])
         if self.job == "consult_prep" and not self.s.guardian_id:

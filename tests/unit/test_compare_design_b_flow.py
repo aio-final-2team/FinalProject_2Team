@@ -8,6 +8,8 @@ from types import SimpleNamespace
 import pytest
 from sqlalchemy import text
 
+from app.core.pii_fields import pii_json
+
 from agents.compare import holds
 from agents.compare.design_b import DESIGN, worker
 from agents.compare.design_b.supervisor import supervise
@@ -182,13 +184,12 @@ def test_note_checks_today_for_each_care_job_before_done(engine, script):
     answers, prompts, factory = script
     jobs = ("pickup", "medication")
     with engine.begin() as conn:
-        conn.execute(text("""
+        conn.execute(pii_json("""
             UPDATE design_b.care_items SET child_id=:child, requester_id=:parent,
-                care_detail=CASE WHEN type='medication' THEN
-                    '{"medication_name":"[TEST]","medication_dose":"[TEST]","medication_time":"[TEST]"}'
+                care_detail=CASE WHEN type='medication' THEN CAST(:pii_care_detail AS jsonb)
                     ELSE care_detail END
             WHERE classroom_id=:room AND status='received' AND (created_at AT TIME ZONE 'Asia/Seoul')::date=:day
-        """), dict(child=PARENT.child_id, parent=PARENT.guardian_id, room=PARENT.classroom_id, day=PARENT.today))
+        """, writes={'pii_care_detail': 'requests.care_detail'}, defaults={'pii_care_detail': {'medication_name': '[TEST]', 'medication_dose': '[TEST]', 'medication_time': '[TEST]'}}), dict(child=PARENT.child_id, parent=PARENT.guardian_id, room=PARENT.classroom_id, day=PARENT.today))
     row = supervise(DESIGN, Event("care", "[TEST] 당일 확인", triggers=jobs), PARENT, engine, factory)
     assert not prompts and not answers and not row["failures"] and not row["fallbacks"]
     assert [(t["tool"], t["status"]) for t in row["tools"]] == [("care", "ok")] * 2
@@ -202,11 +203,11 @@ def test_note_checks_today_for_each_care_job_before_done(engine, script):
 def test_missing_care_fields_leave_one_saved_card_for_hold_or_done(engine, script):
     answers, prompts, factory = script
     with engine.begin() as conn:
-        conn.execute(text("""
-            UPDATE design_b.care_items SET child_id=:child, requester_id=:parent, care_detail='{}'
+        conn.execute(pii_json("""
+            UPDATE design_b.care_items SET child_id=:child, requester_id=:parent, care_detail=CAST(:pii_care_detail AS jsonb)
             WHERE classroom_id=:room AND type='medication' AND status='received'
               AND (created_at AT TIME ZONE 'Asia/Seoul')::date=:day
-        """), dict(child=PARENT.child_id, parent=PARENT.guardian_id, room=PARENT.classroom_id, day=PARENT.today))
+        """, writes={'pii_care_detail': 'requests.care_detail'}, defaults={'pii_care_detail': {}}), dict(child=PARENT.child_id, parent=PARENT.guardian_id, room=PARENT.classroom_id, day=PARENT.today))
     for status, decision in (("held", {"tool": "hold", "args": {"reason": "[TEST] 확인"}}), ("done", {"done": True})):
         answers.extend([{"tool": "write_card", "args": {"kind": "needs_info", "payload": {"text": "[TEST] 중복"}}},
                         decision])

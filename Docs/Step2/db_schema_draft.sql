@@ -1,6 +1,6 @@
 -- 유치온 DB 스키마 초안 (T09) · 문서 버전 v0.48 (0047 기록·감사 사슬과 얼굴 등록 0049·이름 생일 암호화 0050 반영)
 -- 설계서: Docs/Step2/DB_스키마_설계서.md
--- 이 파일은 최종 설계 모양이에요. 실제 적용은 apps/api/migrations의 0001~0038 → 0044 → 0039 → 0040 → 0041 → 0046 → 0047 → 0049 → 0050 → 0051 → 0052 → 0053을 차례로 적용해요.
+-- 이 파일은 최종 설계 모양이에요. 실제 적용은 apps/api/migrations의 0001~0038 → 0044 → 0039 → 0040 → 0041 → 0046 → 0047 → 0049 → 0050 → 0051 → 0052 → 0053 → 0054 → 0055 → 0056을 차례로 적용해요.
 -- 대상: PostgreSQL 16 + pgvector 0.8 (compose.yaml의 pgvector/pgvector:pg16). Supabase는 쓰지 않는다(설계서 5.1)
 -- 기관 경계: 기관에 속한 표끼리는 (id, org_id) 짝으로 참조한다. 동네 글의 반응은 글 ID와 반응한 사람의 원을 따로 잇는다
 
@@ -486,6 +486,7 @@ CREATE TABLE events (
     detail       jsonb NOT NULL DEFAULT '{}',   -- 비밀값·불필요한 개인정보는 넣지 않음
     created_at   timestamptz NOT NULL DEFAULT now(),
     daily_note_id uuid,                 -- 아이별 알림장 연결(v0.9)
+    secure_detail text,
     FOREIGN KEY (request_id, org_id) REFERENCES requests(id, org_id),
     FOREIGN KEY (card_id, org_id) REFERENCES cards(id, org_id),
     FOREIGN KEY (actor_id, org_id) REFERENCES users(id, org_id)
@@ -665,8 +666,8 @@ CREATE TABLE saved_answers (
     org_id              uuid NOT NULL,
     classroom_id        uuid,              -- 없으면 원 전체에 쓰는 답
     question            text NOT NULL,
-    question_embedding  vector(1024) NOT NULL,
-    embedding_model     text NOT NULL,
+    question_embedding  vector(1024),
+    embedding_model     text,
     embedding_version   text,
     answer              text NOT NULL,
     source_card_id      uuid,              -- 0035: 원 기록 삭제 뒤에는 NULL
@@ -1323,9 +1324,10 @@ CREATE TABLE event_checks (
     resolved_by uuid,                   -- 0046: 해결한 사람
     FOREIGN KEY (resolved_by,org_id) REFERENCES users(id,org_id) ON DELETE SET NULL (resolved_by),
     CHECK (resolved_by IS NULL OR resolved_at IS NOT NULL),
+    event_key_index text NOT NULL,
     FOREIGN KEY (dispatch_id, org_id, classroom_id) REFERENCES agent_dispatch(id, org_id, classroom_id)
 );
-CREATE UNIQUE INDEX event_checks_open_idx ON event_checks (org_id, classroom_id, event_key)
+CREATE UNIQUE INDEX event_checks_open_idx ON event_checks (org_id, classroom_id, event_key_index)
     WHERE has_conflict AND resolved_at IS NULL;
 
 -- 0038_consultation_transcripts: 원래 배정을 지우면 비공개 대본 초안도 지운다.
@@ -1505,3 +1507,30 @@ ALTER TABLE documents ADD CONSTRAINT documents_title_pii_check CHECK (title IS N
 ALTER TABLE documents ADD CONSTRAINT documents_source_url_pii_check CHECK (source_url IS NULL OR source_url ~ '^enc:v1:[^:]+:.+$');
 ALTER TABLE document_chunks ADD CONSTRAINT document_chunks_location_pii_check CHECK (location IS NULL OR location ~ '^enc:v1:[^:]+:.+$');
 ALTER TABLE agent_holds ADD CONSTRAINT agent_holds_reason_pii_check CHECK (reason IS NULL OR reason ~ '^enc:v1:[^:]+:.+$');
+
+-- 0054: 대본의 내용 일치·공백 검사는 앱 저장 경계에서 하고 DB는 상태·객체 형태를 지켜요.
+ALTER TABLE consultation_notes DROP CONSTRAINT consultation_notes_state_check;
+ALTER TABLE consultation_notes ADD CONSTRAINT consultation_notes_state_check CHECK (
+    (booking_id IS NOT NULL AND dispatch_id IS NULL AND (
+    (status IN ('pending','processing') AND audio_path IS NOT NULL AND content IS NULL AND ai_original IS NULL)
+    OR (status='failed' AND audio_path IS NOT NULL AND failure_reason IS NOT NULL AND content IS NULL)
+    OR (status='draft' AND audio_path IS NOT NULL AND content IS NOT NULL AND ai_original IS NOT NULL AND jsonb_typeof(content)='object' AND jsonb_typeof(ai_original)='object')
+    OR (status='confirmed' AND content IS NOT NULL AND ai_original IS NOT NULL AND jsonb_typeof(content)='object' AND jsonb_typeof(ai_original)='object'
+        AND confirmed_at IS NOT NULL AND confirmed_by IS NOT NULL)
+))
+    OR (booking_id IS NULL AND dispatch_id IS NOT NULL AND audio_path IS NULL AND status='draft'
+    AND confirmed_at IS NULL AND confirmed_by IS NULL AND content IS NOT NULL
+    AND jsonb_typeof(content)='object' AND ai_original IS NOT NULL AND jsonb_typeof(ai_original)='object'));
+
+-- 0056: 이전 벡터·모델·판을 컬럼별 암호문으로 보관해요.
+ALTER TABLE document_chunks ADD COLUMN pii_search_restore text;
+ALTER TABLE saved_answers ADD COLUMN pii_search_restore text;
+
+-- 업무 글·검색 복원 자료는 암호문 형식만 저장해요.
+ALTER TABLE events ADD CONSTRAINT events_secure_detail_pii_check CHECK (secure_detail IS NULL OR secure_detail ~ '^enc:v1:[^:]+:.+$');
+ALTER TABLE document_chunks ADD CONSTRAINT document_chunks_content_pii_check CHECK (content IS NULL OR content ~ '^enc:v1:[^:]+:.+$');
+ALTER TABLE document_chunks ADD CONSTRAINT document_chunks_pii_search_restore_pii_check CHECK (pii_search_restore IS NULL OR pii_search_restore ~ '^enc:v1:[^:]+:.+$');
+ALTER TABLE saved_answers ADD CONSTRAINT saved_answers_question_pii_check CHECK (question IS NULL OR question ~ '^enc:v1:[^:]+:.+$');
+ALTER TABLE saved_answers ADD CONSTRAINT saved_answers_answer_pii_check CHECK (answer IS NULL OR answer ~ '^enc:v1:[^:]+:.+$');
+ALTER TABLE saved_answers ADD CONSTRAINT saved_answers_pii_search_restore_pii_check CHECK (pii_search_restore IS NULL OR pii_search_restore ~ '^enc:v1:[^:]+:.+$');
+ALTER TABLE event_checks ADD CONSTRAINT event_checks_event_key_pii_check CHECK (event_key IS NULL OR event_key ~ '^enc:v1:[^:]+:.+$');

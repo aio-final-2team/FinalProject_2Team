@@ -1,5 +1,6 @@
 """[TEST] 격리 DB에서 A 배정 저장·재전달·선점 경쟁과 항목별 복구를 검증한다."""
 
+from db.seeds.pii import seed_event_query
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from datetime import date, timedelta
@@ -184,7 +185,7 @@ def test_holds_survive_card_and_release_once(conn, incident):
     assert store.list_items(conn, ORG, incident.incident_id, 1) == []
     store.release_hold(conn, ORG, gap, seed.TEACHER)
     store.release_hold(conn, ORG, gap, seed.DIRECTOR)
-    row = conn.execute(seed_text(conn, "SELECT * FROM agent_holds WHERE id=:id", reads=('agent_holds.reason',)), {"id": gap}).mappings().one()
+    row = conn.execute(seed_text(conn, "SELECT * FROM agent_holds WHERE id=:id", reads=('agent_holds.reason', 'agent_holds.evidence')), {"id": gap}).mappings().one()
     assert row["reason"] == "[전화번호]" and row["evidence"] == [str(seed.CHILD), 42, "[이메일]"]
     assert row["released_by"] == seed.TEACHER and row["released_at"] is not None
     assert store.get_dispatch(conn, ORG, item)["status"] == "held"
@@ -192,8 +193,8 @@ def test_holds_survive_card_and_release_once(conn, incident):
     assert store.get_dispatch(conn, ORG, item)["status"] == "done"
     assert store.add_hold(conn, ORG, item, GAP) != gap
     assert store.get_dispatch(conn, ORG, item)["status"] == "held"
-    events = conn.execute(text("""
-        SELECT action,detail FROM events WHERE request_id=:id AND detail->>'dispatch_id'=:item ORDER BY id
+    events = conn.execute(seed_event_query(conn, """
+        SELECT action,jsonb_build_object('detail',detail,'secure_detail',secure_detail) AS detail FROM events WHERE request_id=:id AND detail->>'dispatch_id'=:item ORDER BY id
     """), dict(id=incident.source_id, item=str(item))).all()
     assert [e.action for e in events] == ["held", "held", "checked", "resumed", "resumed", "held"]
     assert all(e.detail["trace_id"] == "[TEST]" and "reason" not in e.detail for e in events)

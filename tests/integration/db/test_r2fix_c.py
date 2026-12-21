@@ -1,5 +1,6 @@
 """[TEST] legacy 요청의 지연 회신, 문서 검색, 누락 복구와 그래프 승인 대기."""
 
+from db.seeds.pii import seed_event_query
 from dataclasses import replace
 from datetime import datetime, timedelta
 from threading import Event
@@ -54,8 +55,8 @@ def late_reply(db, monkeypatch, run):
 def test_late_reply_has_one_document_event(db_client, seeded_db, monkeypatch):
     rid, card, _ = late_reply(seeded_db, monkeypatch, agent_stub.run_request)
     with seeded_db.connect() as conn:
-        events = conn.execute(text("""
-            SELECT card_id,agent_name,detail FROM events WHERE request_id=:id AND action='drafted' ORDER BY id
+        events = conn.execute(seed_event_query(conn, """
+            SELECT card_id,agent_name,jsonb_build_object('detail',detail,'secure_detail',secure_detail) AS detail FROM events WHERE request_id=:id AND action='drafted' ORDER BY id
         """), dict(id=rid)).all()
     assert [(cid, name, detail.get("late")) for cid, name, detail in events] == [(card["id"], "document", True)]
     stream = db_client.get(f"{BASE}/requests/{rid}/stream", headers=auth(seed.PARENT))
@@ -89,8 +90,8 @@ def test_missing_card_requeued_at_sweep_time(seeded_db, monkeypatch):
     runner.sweep_missing_cards(now)
     assert sent.count(rid) == 1
     with seeded_db.connect() as conn:
-        event = conn.execute(text("""
-            SELECT created_at,detail FROM events WHERE request_id=:id AND action='agent_requeued'
+        event = conn.execute(seed_event_query(conn, """
+            SELECT created_at,jsonb_build_object('detail',detail,'secure_detail',secure_detail) AS detail FROM events WHERE request_id=:id AND action='agent_requeued'
         """), dict(id=rid)).one()
     assert tuple(event) == (now, {})
     runner.sweep_missing_cards(now + timedelta(minutes=5))
