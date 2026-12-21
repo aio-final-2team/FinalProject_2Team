@@ -58,10 +58,11 @@ export function PhotosCard({ cid, date, picked, onPick, cover, onCover, families
                     aria-label={onCover && coverOk ? (isCover ? "대표 사진, 누르면 뺍니다" : "대표 사진으로 고르기") : `${p.status === "processing" ? "정리 중인 사진" : p.status === "blurry" ? "흐린 사진" : "사진"} 크게 보기`}
                     className={`relative block aspect-square w-full overflow-hidden rounded-xl transition-[transform,box-shadow] duration-200 active:scale-[.97] ${isCover ? "ring-[3px] ring-inset ring-accent" : ""}`}
                   >
-                    <AuthPhoto photo={p} alt="" className={`size-full ${p.status === "blurry" ? "grayscale" : ""}`} />
+                    <AuthPhoto photo={p} alt="" className={`size-full ${p.status === "blurry" ? "grayscale" : ""}`}>
+                      {p.status === "processing" && <span className="absolute inset-0 grid place-items-center bg-ink/45 text-caption font-bold text-card">정리 중</span>}
+                    </AuthPhoto>
                     {/* 대표로 고르는 순간 '대표' 표시가 튀어 오른다(나타날 때만, 기초규칙 5장) */}
                     {isCover && <span className="absolute left-1 top-1 rounded-[6px] bg-accent px-1.5 text-caption font-bold text-on-accent">대표</span>}
-                    {p.status === "processing" && <span className="absolute inset-0 grid place-items-center bg-ink/45 text-caption font-bold text-card">정리 중</span>}
                     {p.status === "blurry" && <span className="absolute bottom-1 left-1 rounded-full bg-ink/75 px-1.5 py-0.5 text-caption font-bold text-card">흐림</span>}
                   </button>
                 </li>
