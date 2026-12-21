@@ -461,6 +461,8 @@ def event_query(statement, *, columns=('detail',)):
 def event_value(connection, key, where, params, *, present=False):
     rows = connection.scalars(event_query("SELECT jsonb_build_object('detail',detail,'secure_detail',secure_detail) AS detail FROM events WHERE "+where), params)
     return next((value.get(key) for value in rows if not present or key in value), None)
+
+
 @dataclass(frozen=True)
 class PiiMedia:
     table: str

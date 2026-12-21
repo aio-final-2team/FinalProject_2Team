@@ -49,7 +49,8 @@ def _rotate(value, spec, *, verify=False):
     transform = crypto.decrypt if verify else crypto.rotate
     if spec.kind == "json":
         if "*" in spec.json_keys:
-            return encode_value(decode_value(value, spec), spec)
+            plain = decode_value(value, spec)
+            return None if verify else encode_value(plain, spec)
         def walk(node):
             if isinstance(node, list):
                 return [walk(item) for item in node]
