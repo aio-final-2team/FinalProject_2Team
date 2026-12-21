@@ -178,6 +178,7 @@ export default function NoteCheckV2() {
             </div></section>
           </>
         )}
+        {ready && <p className="cap num" role="status" style={{ fontWeight: 700, padding: "0 4px" }}>알림장 AI가 {total}명 초안을 모두 확인했어요.</p>}
         {ready && <SendPreview notes={q.data ?? []} />}
       </main>
     </>

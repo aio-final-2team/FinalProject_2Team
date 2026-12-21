@@ -189,7 +189,7 @@ export function CalendarV2() {
     .map((event) => [JSON.stringify([calendarName(event), comparisonDates(event)]), event]));
   return (
     <>
-      <Head title="원 일정" />
+      <Head title="원 일정" sub="가정통신문에서 찾은 날짜예요." />
       <main className="main">
         {comparisons.size > 0 && (
           <Group title="먼저 확인할 일정">
@@ -327,7 +327,7 @@ export function JoinV2() {
   const [toast, say] = useToast();
   return (
     <>
-      <Head title="보호자 연결 요청" />
+      <Head title="보호자 연결 요청" sub="아이 보호자가 맞는지 확인하고 연결해요." />
       <main className="main">
         {state === "wait" ? (
           <section className="card">

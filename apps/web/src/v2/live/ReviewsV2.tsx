@@ -27,7 +27,7 @@ export default function ReviewsV2() {
   if (list.isSuccess && !rows.length) return <Empty title="AI 요청이 없어요" sub={done} />;
   return (
     <>
-      {done && <p className="fn" role="status" style={{ padding: "0 4px 8px" }}>{done}</p>}
+      <p className="fn" style={{ padding: "0 4px 8px" }}>{done ?? "보호자에게는 보내지 않아요. 확인만 남겨요."}</p>
       <section className="card flush">
         <div className="list">
           {rows.map((r) => {

@@ -68,7 +68,7 @@ export function HomeKids() {
   }
   const list = [...(kids.data ?? [])].sort((a, b) => (tag.get(a.id)?.rank ?? 9) - (tag.get(b.id)?.rank ?? 9));
   const shown = all ? list : list.slice(0, 10);
-  if (!shown.length) return null;
+  if (!shown.length) return kids.isSuccess ? <section className="card"><div className="sh"><h2>아이들</h2></div><p className="fn">원장님이 아이를 등록하면 여기에 보여요.</p></section> : null;
 
   return (
     <section className="card">
