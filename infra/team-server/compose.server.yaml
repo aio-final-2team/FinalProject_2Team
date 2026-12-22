@@ -30,7 +30,7 @@ services:
       service: api
     profiles: [api2]
     # 마이그레이션·시드는 api만 해요.
-    entrypoint: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+    entrypoint: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--timeout-keep-alive", "130"]
     ports: !override
       - "127.0.0.1:${SERVER_API2_PORT:-18001}:8000"
     depends_on: !override
