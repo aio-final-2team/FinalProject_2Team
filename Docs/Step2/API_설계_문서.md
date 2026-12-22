@@ -446,6 +446,7 @@ SSE 두 개(6번·14번)는 실시간 진행 화면(NFR-10)에서 쓴다. 투약
 | `pickup_name`·`pickup_relation` | 본문 | string | 선택 | null·빈값 가능 | pickup만, 각 100자 이하 | 미등록 인계자의 이름·관계다. 추측해서 채우지 않는다. |
 | `pickup_time` | 본문 | string | 선택 | null·생략 가능 | pickup만, `HH:MM`(24시간, `00:00`~`23:59`), 두 자리씩 | 보호자가 선택한 희망 귀가 시각. 원문에서 추출하거나 추측하지 않는다. |
 | `medication_name`·`medication_dose`·`medication_time` | 본문 | string | 선택 | null·빈값 가능 | medication만, 각 100자 이하 | 약 이름·용량·시간이다. 빠진 항목은 missing_fields로 표시한다. |
+| `consult_mode` | 본문 | string | 선택 | null·생략 가능 | consultation만, `in_person`·`video` | 보호자가 바라는 상담 방식. 다른 유형에 보내면 422다 |
 
 ```http
 POST /api/v1/requests
@@ -664,12 +665,15 @@ X-Request-ID: 0e7d4a51-2c3b-4f6e-9a18-5b7c9d0e1f23
 | ⑧ 실행 규칙 | 체크한 시간은 다른 요청의 확정 예약·유효 체크와 겹치면 안 된다. 이미 시작한 후보는 체크하든 확정하든 409 `SLOT_PAST`다. 체크 만료와 보류·원장 지시 때의 처리는 아래 규칙을 따른다 |
 
 체크할 때 상담실이나 담임의 시간이 다른 요청의 확정 예약 또는 24시간 안의 체크와 겹치면 409 `SLOT_TAKEN`이다.
+확정 방식은 담임이 보낸 `mode`, 보호자가 신청 때 고른 방식(`consult_mode`), 대면 순서로 정한다. 화상으로 확정하면 화상 방을 함께 만든다.
+상담실은 대면 상담끼리만 겹침을 본다. 화상으로 신청한 요청은 상담실이 다 차 있어도 후보가 나오고, 그 체크와 예약은 상담실을 막지 않는다. 담임 시간은 방식과 관계없이 겹치면 안 된다.
+화상으로 신청한 시간을 담임이 대면으로 확정하려는데 상담실이 찼거나 다른 보호자가 대면으로 확보해 뒀으면 409 `SLOT_TAKEN`만 돌려주고 보호자의 체크는 그대로 둔다. 화상으로는 바로 확정할 수 있다.
 24시간이 지난 체크는 요청이 `awaiting_review`일 때만 풀고 `needs_info`로 돌린다. 이때 담임에게 `slot_hold_expired` 알림을 남긴다.
 보류나 원장 보고 중에는 체크와 요청 상태를 그대로 두고, 재개되거나 원장이 지시한 뒤에 만료를 검사한다.
 긴급·판단 필요 상담에는 원장 보고 카드가 함께 생기지만 요청은 `escalated`가 되지 않는다(5.7). 원장은 별도 `acknowledge`로 보고만 확인할 수 있고(3.3), 지시는 `escalated`인 요청만 받는다. 담임이 예약을 확정하거나 상담을 반려(`dismiss`)할 때 같은 요청의 열린 원장 보고 카드도 함께 닫는다. 이때 알림을 더 보내지는 않는다. 판단 필요(`uncertain`)로 결정을 막는 규칙은 재분류로 풀 수 있는 문의·민원에만 쓰고, 상담은 판단 필요여도 담임이 그대로 확정·반려한다.
 `escalated`에서는 원장이 지시하기 전에 확정할 수 없다. 원장이 지시하면 보고 카드를 닫고 상담 후보 카드로 돌려보낸다.
 최종 확정은 담임 → 상담실 순서로 거는 자문 잠금과 DB 배제 제약으로 한 건만 받는다(DB 설계서 9.1 F1-7).
-확정하면 학부모에게 `consultation_booked` 알림을 한 번 남긴다. 제목은 "상담 예약 확정", 본문은 예약한 한국 날짜·시간(`YYYY-MM-DD HH:MM~HH:MM`)이다. 문의·민원 회신 알림은 기존 `sent_or_booked`("답변 도착")를 쓴다. 예약 확정도 커밋한 뒤 바로 응답하고 그래프 재개는 응답 후 백그라운드에서 실행한다.
+확정하면 학부모에게 `consultation_booked` 알림을 한 번 남긴다. 제목은 "상담 예약 확정", 본문은 예약한 한국 날짜·시간과 방식(`YYYY-MM-DD HH:MM~HH:MM · 화상 상담`)이다. 문의·민원 회신 알림은 기존 `sent_or_booked`("답변 도착")를 쓴다. 예약 확정도 커밋한 뒤 바로 응답하고 그래프 재개는 응답 후 백그라운드에서 실행한다.
 
 `none_fit`은 기존 후보를 버리고 희망 시간과 겹치는 빈 후보를 먼저, 겹침이 없으면 시간 거리가 가까운 순으로 최대 3개 다시 제안한다. `preferred_times`(첫 후보는 상담 요청 글)는 후보를 만들 때 작은 AI 호출(감독 모델)이 `{date_from, date_to, weekdays, part_of_day, after, before}` 구조값으로 옮기고, 코드는 값이 계약 안에 있는지만 본다. 감독 모델이 없거나 실패하면 명시 날짜·오늘/내일/모레·다음 주·요일·시각·범위·이후/이전·오전/오후 정규식 대역을 쓴다. 희망이 없으면 확인된 보호자 선호의 시각·요일을, 그것도 없으면 빠른 시간 순서를 쓰고, 원문은 이력에 보존한다. 담임(없으면 원장)에게 원문을 담은 `parent_message` 알림을 남긴다. 다음 재제안·재배정에도 마지막 희망 시간을 반영한다.
 담임 없는 반은 `unassigned` 상담 카드의 생성 때 원장에게 `new_card`를 보낸다. 후보가 있으면 학부모 체크를 허용하고, 후보가 없으면 원장 재배정으로 새 담당 기준 후보를 계산한다.
@@ -687,7 +691,8 @@ X-Request-ID: 0e7d4a51-2c3b-4f6e-9a18-5b7c9d0e1f23
 | `booking.id` | 확정 응답 | string(UUID) | 항상 | 불가 | — | 예약 ID |
 | `booking.room` | 확정 응답 | string | 항상 | 불가 | — | 상담실 이름 |
 | `booking.period` | 확정 응답 | object | 항상 | 불가 | `start` < `end` | 상담 시간 |
-| `booking.mode` | 확정 응답 | string | 항상 | 불가 | `in_person`·`video`, 기본 `in_person` | 확정 뒤 예약 담임이 3.42에서 변경 |
+| `mode` | 확정 본문 | string | 선택 | null 가능 | `in_person`·`video` | 확정할 방식. 생략하면 보호자가 고른 방식, 그것도 없으면 대면 |
+| `booking.mode` | 확정 응답 | string | 항상 | 불가 | `in_person`·`video` | 확정된 방식. 뒤에 예약 담임이 3.42에서 변경 |
 | `booking.expected_end_at`·`expected_start_at`·`recording_started_at` | 확정 응답 | string 또는 null | 항상 | null 가능 | ISO 8601 | 요청 상세(3.7)의 같은 칸과 값·뜻이 같음 |
 
 ```http
@@ -717,7 +722,7 @@ HTTP/1.1 200 OK
 | 404 | `NOT_FOUND` | 남의 요청, 다른 반 카드, 그 요청의 후보가 아닌 `slot_id` |
 | 409 | `INVALID_TRANSITION` | 시간을 고를 단계(`needs_info`)가 아닌데 체크, 원장 보고 중 지시 전에 확정 |
 | 409 | `SLOT_NOT_CHOSEN` | 학부모가 체크하지 않은 후보로 확정 |
-| 409 | `SLOT_TAKEN` | 체크 때 다른 확정·유효 체크와 겹침. 확정 때 예약과 겹치면 충돌 후보만 버리고 재제안·알림까지 저장한 뒤 409 |
+| 409 | `SLOT_TAKEN` | 체크 때 다른 확정·유효 체크와 겹침. 확정 때 예약과 겹치면 충돌 후보만 버리고 재제안·알림까지 저장한 뒤 409. 화상 신청을 대면으로 확정하려다 막힌 때는 아무것도 바꾸지 않음 |
 | 409 | `SLOT_PAST` | 시작 시각이 현재 시각 이하인 후보를 체크·확정 |
 | 409 | `CARD_VERSION_CONFLICT` | 확정할 때 카드 판이 다름 |
 | 422 | `VALIDATION_FAILED` | `slot_ids` 0개·4개 이상, `none_fit`인데 `preferred_times` 없음 |
@@ -825,6 +830,7 @@ T12 화면 지도에 나온 화면들이 조회 응답에서 쓰는 칸을 여�
 | --- | --- | --- | --- | --- |
 | `consultation.slots[] { id, period, room, status }` | 목록 | 상담 요청 | 후보 시각과 상담실(3.2와 같음). 방식은 후보가 아닌 확정 예약의 칸이다 | `consultation_slots`, `rooms.name` |
 | `consultation.booking { id, room, period, mode, expected_end_at, expected_start_at, recording_started_at }` | 객체 또는 null | 상담 예약 확정 뒤 | `mode`는 `in_person`(대면)·`video`(화상), 기본 대면. 비밀 방 이름·접속 주소는 넣지 않으며, 주소는 참여자가 3.43에서 받는다. `expected_end_at`은 담임이 알린 이 상담의 예상 종료, `expected_start_at`은 앞 상담이 늦어질 때 이 상담의 예상 시작, `recording_started_at`은 녹음 중일 때 켠 시각(3.69)이다. 해당하지 않으면 셋 다 null이고, 앞 상담이 누구의 것인지는 주지 않는다 | `consultation_bookings`, `rooms.name` |
+| `consultation.requested_mode` | string 또는 null | 상담 요청 | 보호자가 신청 때 고른 방식(`in_person`·`video`). 고르지 않았거나 다른 글에서 이어진 상담이면 null. 담임 카드 상세에는 최상위 `requested_mode`로 준다 | `requests.consult_mode` |
 | `request.hold_until` | date | 보류 중 | 보류 예정일(3.2와 같음). 이유는 주지 않음 | `cards.hold_until` |
 | `rejection { reason_code, reason_text }` | 객체 | 반려된 요청 | 반려 이유. T04 2장의 학부모 표시 문구 '처리할 수 없는 요청이에요 (이유)'에 들어간다. 담임이 반려할 때는 이 글이 학부모에게 보인다는 안내를 담임 화면에 띄워야 한다 | `approvals`(`decision = dismiss`) |
 | `sources[] { document_title, location, effective_from }` | 목록 | 회신이 나간 문의·민원 | 답변 출처. 학부모에게 공개된 문서(`visibility`가 `parents`·`all`)만. 법령(`doc_type = law`) 근거는 담임이 승인한 답변 글에 그 법령 이름이 실제로 들어 있을 때만 나간다(담임 카드에는 항상 보임) | 승인된 카드의 `card_evidence` → `document_chunks` → `documents` |
@@ -2222,8 +2228,8 @@ Content-Type: image/jpeg
 | ④ 요청 본문 | `{"mode":"video"}` 또는 `{"mode":"in_person"}`. mode는 필수예요. |
 | ⑤ 검증·권한 | 예약 teacher_id와 같은 담임 본인만 가능해요. 같은 원 원장·다른 교사·보호자는 403과 permission_denied 이력, 다른 원·없는 예약은 404예요. |
 | ⑥ 정상 응답 | 200 `{"id":"00000000-0000-4000-8000-000000000901","mode":"video"}`. 방 이름·주소는 주지 않아요. |
-| ⑦ 오류 응답 | 401 UNAUTHENTICATED, 403 FORBIDDEN_ROLE, 404 NOT_FOUND, 확정 상태가 아니거나 시작 시각 이상이면 409 INVALID_TRANSITION, UUID·mode 형식 오류는 422 VALIDATION_FAILED예요. 선택 기능 스위치(`OPTIONAL_FEATURES=false`)가 꺼져 있으면 `mode=video`는 예약을 보기 전에 422 VALIDATION_FAILED(details.field=mode)이고, `in_person`으로는 그대로 바꿀 수 있어요. |
-| ⑧ 실행 규칙 | 시작 전까지만 바꿔요. 실제 변경마다 consultation_mode_changed 이력과 신청 학부모의 consultation_booked 알림을 저장해요. 같은 방식 재요청은 이력·알림을 늘리지 않아요. 화상은 무작위 방 이름을 만들고, 대면 복귀 때 지워 다음 화상 전환에 새 이름을 써요. 기존 담임·상담실의 시간 충돌 제약은 유지해요. |
+| ⑦ 오류 응답 | 401 UNAUTHENTICATED, 403 FORBIDDEN_ROLE, 404 NOT_FOUND, 확정 상태가 아니거나 시작 시각 이상이면 409 INVALID_TRANSITION, 대면으로 바꿀 때 상담실이 찼으면 409 SLOT_TAKEN, UUID·mode 형식 오류는 422 VALIDATION_FAILED예요. 선택 기능 스위치(`OPTIONAL_FEATURES=false`)가 꺼져 있으면 `mode=video`는 예약을 보기 전에 422 VALIDATION_FAILED(details.field=mode)이고, `in_person`으로는 그대로 바꿀 수 있어요. |
+| ⑧ 실행 규칙 | 시작 전까지만 바꿔요. 실제 변경마다 consultation_mode_changed 이력과 신청 학부모의 consultation_booked 알림을 저장해요. 같은 방식 재요청은 이력·알림을 늘리지 않아요. 화상은 무작위 방 이름을 만들고, 대면 복귀 때 지워 다음 화상 전환에 새 이름을 써요. 담임 시간이 겹치지 않는 규칙은 두 방식에 같아요. 화상은 상담실을 막지 않고, 대면으로 바꿀 때 그 상담실에 다른 대면 상담이나 다른 보호자가 24시간 확보한 대면 후보가 있으면 바꾸지 않아요. |
 
 알림 본문은 “상담 방식이 화상으로 바뀌었어요.” 또는 “상담 방식이 대면으로 바뀌었어요.”예요. 비밀 방 이름과 접속 주소는 알림·이력에 넣지 않아요. 데모 예약 하나는 화상으로 시작하고, QA 원을 복제할 때에는 방 이름을 새로 만들어요.
 
@@ -3427,6 +3433,7 @@ Beat는 1분마다 시작이 하루 이내인 확정 예약을 읽고, 그중 �
 | `slots[].period` · `booking.period` | `consultation_slots.period` · `consultation_bookings.period` | `tstzrange` ↔ `{ start, end }` |
 | `booking.room` | `rooms.name` | `consultation_bookings.room_id`로 이어 방 이름을 줌 |
 | `booking.mode` | `consultation_bookings.mode` | in_person·video, 후보에는 없음 |
+| `consult_mode`(본문) · `requested_mode` | `requests.consult_mode` | 같음. 상담이 아니면 null |
 | `booking.expected_end_at` · `booking.recording_started_at` | `consultation_bookings`의 같은 칸 | 녹음 시각은 상담이 끝났거나 음성이 올라온 뒤에는 null로 준다 |
 | `booking.expected_start_at` | — | 저장하지 않음. 앞 예약의 `expected_end_at`으로 조회할 때 계산 |
 | `room_url` · `provider` · `opens_at` · `closes_at` | `consultation_bookings.video_room` · `period`, 서버 VIDEO_PROVIDER | 참여자 접속 요청에서만 계산. video_room 원문은 일반 조회에 주지 않음 |
@@ -3631,4 +3638,4 @@ MVP 설정값은 서버 설정(`.env`)으로 관리한다. `.env.example`에는 
 | v0.22.21 | 2026-12-22 | 3.51의 가정 공개(API 96)가 확인할 얼굴이 남은 사진을 409로 막고 `details.faces`로 알려요. 코드에 있던 교직원 검토함 API 139·140(3.67)을 문서에 더해 활성 API는 138개예요(DB 연결 36·제안 102). | 태웅 |
 | v0.22.22 | 2026-12-22 | 반 사진 정리(3.51)에서 모든 원에 같은 흐림 판정 규칙을 적용한다. 라플라시안을 통과한 사진만 키가 있으면 Jev로 다시 본다. blur_score는 기존 라플라시안 분산을 유지한다. | 태웅 |
 | v0.22.23 | 2026-12-22 | [제안] 보호자 얼굴 등록 API 141~143과 담임이 반 아이들의 등록 상태를 보는 API 144(3.68)를 더해요. 활성 API는 142개예요(DB 연결 36·제안 106). | 태웅 |
-| v0.22.24 | 2026-12-22 | [제안] 예약 응답에 예상 종료·예상 시작·녹음 시작 시각을 더하고, 상담 녹음 상태 API 145(3.69)를 더해요. 종료 10분 전 알림과 늦어짐 알림이 상담 중인 보호자에게도 가요. 화상 입장과 입장권은 늦어진 종료 시각을 따라요(3.43). 상담 대본 글 입력도 보호자 동의를 확인해요. 활성 API는 143개예요(DB 연결 36·제안 107). | 태웅 |
+| v0.22.24 | 2026-12-22 | [제안] 예약 응답에 예상 종료·예상 시작·녹음 시작 시각을 더하고, 상담 녹음 상태 API 145(3.69)를 더해요. 종료 10분 전 알림과 늦어짐 알림이 상담 중인 보호자에게도 가요. 화상 입장과 입장권은 늦어진 종료 시각을 따라요(3.43). 상담 대본 글 입력도 보호자 동의를 확인해요. 상담 방식은 신청 때 고르고(`consult_mode`) 확정 때 정하며(`mode`), 화상은 상담실을 막지 않아요(3.1·3.4·3.42). 활성 API는 143개예요(DB 연결 36·제안 107). | 태웅 |

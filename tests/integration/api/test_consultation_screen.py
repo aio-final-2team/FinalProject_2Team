@@ -15,8 +15,9 @@ from app.core.constants import CONSENT_VERSION
 from app.core.db import get_engine
 from app.mock import seed, store
 from tests.integration.api.helpers import BASE, err
+from tests.integration.api.test_cards import detail as card_detail
 from tests.integration.api.test_consultation_reminders import NOW, booking, notices
-from tests.integration.api.test_consultations import consultation_backend as consultation_backend
+from tests.integration.api.test_consultations import choose, consultation_backend as consultation_backend
 
 
 @pytest.fixture
@@ -206,3 +207,86 @@ def test_transcript_needs_guardian_consent(ctx, client, teacher, monkeypatch):
     response = send()
     err(response, 422, "VALIDATION_FAILED")
     assert response.json()["error"]["details"]["field"] == "child_id"
+
+
+def ask(client, parent, teacher, mode=None, **changes):
+    data = {"client_request_id": str(uuid4()), "child_id": str(seed.CHILD), "type": "consultation",
+            "body": "[TEST] 친구 관계 상담", "consult_mode": mode, **changes}
+    response = client.post(BASE+"/requests", headers=parent, json=data)
+    if response.status_code != 202:
+        return response
+    rid = response.json()["request"]["id"]
+    cid = next(c["id"] for c in client.get(BASE+"/cards?size=100", headers=teacher).json()["items"] if c["request_id"] == rid)
+    return rid, cid, shown(client, parent, rid)["slots"]
+
+
+def confirm(client, teacher, cid, slot, mode=None):
+    return client.post(f"{BASE}/cards/{cid}/bookings", headers=teacher,
+                       json={"version": 1, "slot_id": slot["id"], **({"mode": mode} if mode else {})})
+
+
+@pytest.mark.parametrize("requested,chosen,expected", [(None, None, "in_person"), ("video", None, "video"),
+                                                       ("video", "in_person", "in_person"), (None, "video", "video")])
+def test_booking_mode_follows_teacher_then_request_then_in_person(ctx, client, parent, teacher, requested, chosen, expected):
+    err(ask(client, parent, teacher, "video", type="inquiry"), 422, "VALIDATION_FAILED")
+    rid, cid, slots = ask(client, parent, teacher, requested)
+    assert shown(client, parent, rid)["requested_mode"] == card_detail(client, teacher, cid)["requested_mode"] == requested
+    assert choose(client, parent, rid, slots[:1]).status_code == 200
+    response = confirm(client, teacher, cid, slots[0], chosen)
+    assert response.status_code == 200, response.text
+    assert response.json()["booking"] == shown(client, parent, rid)["booking"]
+    assert response.json()["booking"]["mode"] == expected
+    body, = [n["body"] for n in notices(ctx) if str(n["request_id"]) == rid and n["kind"] == "consultation_booked"]
+    assert body.endswith("화상 상담" if expected == "video" else "대면 상담")
+
+
+def test_full_room_blocks_only_in_person(ctx, client, parent, teacher):
+    rid, cid, slots = ask(client, parent, teacher, "video")
+    start = datetime.fromisoformat(slots[0]["period"]["start"])
+    booking(ctx, start, teacher=seed.TEACHER_OTHER)
+    offered = {mode: [s["period"]["start"] for s in ask(client, parent, teacher, mode)[2]] for mode in ("video", "in_person")}
+    assert slots[0]["period"]["start"] in offered["video"] and slots[0]["period"]["start"] not in offered["in_person"]
+    assert choose(client, parent, rid, slots[:1]).status_code == 200
+    # 대면으로는 막히지만 보호자가 고른 시간은 그대로 남아 화상으로 확정할 수 있어요.
+    err(confirm(client, teacher, cid, slots[0], "in_person"), 409, "SLOT_TAKEN")
+    assert shown(client, parent, rid)["slots"][0]["status"] == "chosen_by_parent"
+    assert confirm(client, teacher, cid, slots[0]).status_code == 200
+
+
+def test_chosen_video_slot_leaves_room_but_teacher_overlap_still_blocks(ctx, client, parent, teacher, director):
+    rid, cid, slots = ask(client, parent, teacher, "video")
+    other, other_card, others = ask(client, parent, teacher)
+    assert choose(client, parent, rid, slots[:1]).status_code == 200
+    # 같은 담임이면 화상이어도 같은 시간을 다시 고를 수 없고, 다른 담임의 대면 상담은 그 상담실을 쓸 수 있어요.
+    err(choose(client, parent, other, others[:1]), 409, "SLOT_TAKEN")
+    assert client.post(f"{BASE}/cards/{other_card}/reassign", headers=director,
+                       json={"assignee_id": str(seed.TEACHER_OTHER), "reason": "[TEST] 담당 변경"}).status_code == 200
+    assert others[0]["id"] in [s["id"] for s in shown(client, parent, other)["slots"]]
+    assert choose(client, parent, other, others[:1]).status_code == 200
+    # 그 보호자가 확보한 상담실은 화상 상담을 대면으로 확정하거나 바꾸면서 가져갈 수 없어요.
+    err(confirm(client, teacher, cid, slots[0], "in_person"), 409, "SLOT_TAKEN")
+    booked = confirm(client, teacher, cid, slots[0])
+    assert booked.status_code == 200
+    err(client.patch(f"{BASE}/consultations/{booked.json()['booking']['id']}/mode", headers=teacher,
+                     json={"mode": "in_person"}), 409, "SLOT_TAKEN")
+
+
+def test_switch_to_in_person_needs_free_room(ctx, client, teacher, monkeypatch):
+    ctx.freeze(NOW)
+    start = NOW+timedelta(minutes=5)
+    bid, rid = booking(ctx, start)
+    change(ctx, bid, mode="video", video_room=consultation_video.new_room())
+    other, _ = booking(ctx, start, teacher=seed.TEACHER_OTHER)
+
+    def switch():
+        return client.patch(f"{BASE}/consultations/{bid}/mode", headers=teacher, json={"mode": "in_person"})
+
+    err(switch(), 409, "SLOT_TAKEN")
+    if ctx.engine:  # 확인한 직후 다른 확정이 끼어들면 DB 제약이 막아요.
+        from app.modules.consultations import bookings
+        with monkeypatch.context() as patch:
+            patch.setattr(bookings, "_taken", lambda *a, **kw: False)
+            err(switch(), 409, "SLOT_TAKEN")
+    assert shown(client, teacher, rid)["booking"]["mode"] == "video"
+    change(ctx, other, status="cancelled")
+    assert switch().status_code == 200

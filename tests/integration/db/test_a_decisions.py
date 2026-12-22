@@ -1,6 +1,7 @@
 """[TEST] 접수·배정·검토를 실제로 연결하고 사람 버튼의 결과와 부작용을 검증한다."""
 
 from datetime import datetime, timedelta
+from types import SimpleNamespace
 from uuid import UUID, uuid4
 
 import pytest
@@ -21,11 +22,11 @@ from tests.integration.db.test_consultations import future_day
 ORG = seed.ORG
 
 
-def prepare(engine, kind="inquiry", count=1, question=False, urgent=False):
+def prepare(engine, kind="inquiry", count=1, question=False, urgent=False, **fields):
     # 20 실행기가 넘기는 입력과 결과를 실제 08·03·09·15 명령으로 저장한다. 설정은 legacy 그대로다.
     with engine.begin() as conn:
         req, _ = intake.intake(conn, users.get_user(seed.PARENT), design="a", type=kind,
-                               child_id=seed.CHILD, body="[TEST] 문의", client_request_id=str(uuid4()), trace_id="[TEST]")
+                               child_id=seed.CHILD, body="[TEST] 문의", client_request_id=str(uuid4()), trace_id="[TEST]", **fields)
         rid = req["id"]
         until = datetime.now(KST) + timedelta(minutes=1)
         start = conn.scalar(text("SELECT id FROM agent_dispatch WHERE incident_id=:rid"), dict(rid=rid))
@@ -171,8 +172,23 @@ def test_question_stays_needs_info_without_booking(db_client, seeded_db):
     assert decide(db_client, cid).json()["request"]["status"] == "needs_info"
     detail = db_client.get(f"{BASE}/requests/{rid}", headers=auth(seed.PARENT)).json()
     assert detail["messages"][-1]["body"] == "[TEST] 다른 희망일은요?"
-    assert detail["consultation"] == {"booking": None, "slots": []}
+    assert detail["consultation"] == {"booking": None, "slots": [], "requested_mode": None}
     assert detail["request"]["status"] == "needs_info"
+
+
+def test_requested_video_uses_busy_room_and_books_video(db_client, seeded_db):
+    from tests.integration.api.test_consultation_reminders import booking as occupy
+
+    rid, (cid,), _ = prepare(seeded_db, "consultation", consult_mode="video")
+    parent = auth(seed.PARENT)
+    slot = db_client.get(f"{BASE}/requests/{rid}", headers=parent).json()["consultation"]["slots"][0]
+    occupy(SimpleNamespace(engine=seeded_db), datetime.fromisoformat(slot["period"]["start"]), teacher=seed.TEACHER_OTHER)
+    assert db_client.post(f"{BASE}/requests/{rid}/slot-choices", headers=parent,
+                          json=dict(slot_ids=[slot["id"]])).status_code == 200
+    result = db_client.post(f"{BASE}/cards/{cid}/bookings", headers=auth(seed.TEACHER),
+                            json=dict(version=1, slot_id=slot["id"]))
+    assert result.status_code == 200, result.text
+    assert result.json()["booking"]["mode"] == "video"
 
 
 @pytest.mark.parametrize("expired", [False, True])

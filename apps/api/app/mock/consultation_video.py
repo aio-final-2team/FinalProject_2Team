@@ -28,6 +28,8 @@ def change_mode(user, booking_id, mode, *, now=None):
         booking, req = _booking(user, booking_id)
         rules.check(booking.__dict__, now or store.now())
         if booking.mode != mode:
+            if mode == "in_person" and store.room_taken(booking.org_id, booking.request_id, booking.room_id, booking.period):
+                raise ApiError(409, "SLOT_TAKEN")
             event = store.add_event(req, "consultation_mode_changed", actor_type="user", actor_id=user.id,
                                     booking_id=str(booking_id), mode=mode)
             create(event, req.requester_id, "consultation_booked", rules.mode_message(mode))

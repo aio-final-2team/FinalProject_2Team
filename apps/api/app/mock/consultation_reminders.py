@@ -36,7 +36,8 @@ def report_delay(user, booking_id, expected_end_at, *, now=None):
                        and state_req.status == "sent_or_booked" and state_req.type == "consultation"
                        and booking.period["end"] <= b.period["start"] < expected_end_at
                        and (b.expected_end_at or b.period["end"]) > now
-                       and (b.teacher_id == booking.teacher_id or b.room_id == booking.room_id)
+                       and (b.teacher_id == booking.teacher_id
+                            or (b.room_id == booking.room_id and b.mode == booking.mode == "in_person"))
                        for b in store.state().bookings.values()
                        for state_req in [store.state().requests[b.request_id]])
         return {"booking": {"id": booking_id, "period": booking.period, "status": booking.status,
@@ -73,13 +74,16 @@ def alternatives(booking, until, now):
                 if room.org_id != booking["org_id"]:
                     continue
                 if any(b.org_id == booking["org_id"] and b.status == "confirmed"
-                       and (b.teacher_id == booking["teacher_id"] or b.room_id == room.id)
+                       and (b.teacher_id == booking["teacher_id"]
+                            or (b.room_id == room.id and b.mode == booking["mode"] == "in_person"))
                        and start < (b.expected_end_at or b.period["end"]) and b.period["start"] < end
                        for b in state.bookings.values()):
                     continue
                 if any(s.org_id == booking["org_id"] and s.status == "chosen_by_parent"
                        and s.chosen_at > now-timedelta(hours=24)
-                       and (s.teacher_id == booking["teacher_id"] or s.room_id == room.id)
+                       and (s.teacher_id == booking["teacher_id"]
+                            or (s.room_id == room.id and booking["mode"] == "in_person"
+                                and store.consult_mode(state.cards[s.card_id]) != "video"))
                        and start < s.period["end"] and s.period["start"] < end for s in state.slots.values()):
                     continue
                 result.append({"start": start, "end": end})

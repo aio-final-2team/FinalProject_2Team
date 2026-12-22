@@ -2,6 +2,7 @@
 
 from uuid import uuid4
 
+from app.core import consultation_video as rules
 from app.core.errors import ApiError
 from app.core.constants import REASSIGN_AFTER_INSTRUCTION
 from app.core.request_rules import RECLASSIFY_TYPES
@@ -246,8 +247,14 @@ def book(user, card_id, body, background_tasks=None):
             raise ApiError(409, "INVALID_TRANSITION")
         if slot.period["start"] <= store.now():
             raise ApiError(409, "SLOT_PAST")
-        if store.slot_conflicts(req.org_id, slot.teacher_id, slot.room_id, slot.period) or any(
+        mode = rules.booking_mode(body.mode, req.consult_mode)
+        switched = mode == "in_person" and req.consult_mode == "video"
+        if switched and store.room_taken(req.org_id, req.id, slot.room_id, slot.period):
+            raise ApiError(409, "SLOT_TAKEN")
+        if store.slot_conflicts(req.org_id, slot.teacher_id, slot.room_id, slot.period, mode) or any(
                 b.status == "confirmed" and b.request_id == req.id for b in store.state().bookings.values()):
+            if switched:
+                raise ApiError(409, "SLOT_TAKEN")  # 보호자가 고른 시간은 화상으로 아직 쓸 수 있어요.
             slot.status = "discarded"
             round_no = max(s.round for s in store.slots_of_request(req.id) if s.card_id == card.id) + 1
             candidates = store._propose_slots(card, card.assignee_id, round_no)
@@ -257,7 +264,8 @@ def book(user, card_id, body, background_tasks=None):
                                      new_slot_ids=[candidate.id for candidate in candidates])
             raise ApiError(409, "SLOT_TAKEN")
         record(card, user, "approve")
-        booking = Booking(uuid4(), req.org_id, req.id, slot.id, slot.teacher_id, slot.room_id, dict(slot.period), user.id)
+        booking = Booking(uuid4(), req.org_id, req.id, slot.id, slot.teacher_id, slot.room_id, dict(slot.period), user.id,
+                          mode=mode, video_room=rules.new_room() if mode == "video" else None)
         store.state().bookings[booking.id] = booking
         for candidate in store.state().slots.values():
             if candidate.card_id == card.id:
@@ -310,7 +318,8 @@ def reassign(user, card_id, body):
         if req and card.kind == "consult_slots" and store.confirmed_booking_of(req.id) is None:
             slots = [s for s in store.slots_of_request(req.id) if s.card_id == card.id
                      and s.status in ("proposed", "chosen_by_parent")]
-            discarded = [s for s in slots if store.slot_conflicts(card.org_id, target.id, s.room_id, s.period)]
+            discarded = [s for s in slots if store.slot_conflicts(
+                card.org_id, target.id, s.room_id, s.period, store.consult_mode(card))]
             reset = any(s.status == "chosen_by_parent" for s in discarded)
             for slot in slots:
                 if slot in discarded:

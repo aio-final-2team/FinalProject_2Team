@@ -104,13 +104,14 @@ def mixed_items(kind, body, proposal):
 
 
 def create(user, *, background_tasks, client_request_id, type, body, child_id, previous_request_id, trace_id,
-           pickup_guardian_id=None, source_note_id=None, **care_fields):
+           pickup_guardian_id=None, source_note_id=None, consult_mode=None, **care_fields):
     design = config.settings.agent_design
     with transaction() as connection:
         req, created = commands.intake(
             connection, user, design=design, client_request_id=client_request_id, type=type, body=body,
             child_id=child_id, previous_request_id=previous_request_id, trace_id=trace_id,
-            pickup_guardian_id=pickup_guardian_id, source_note_id=source_note_id, **care_fields)
+            pickup_guardian_id=pickup_guardian_id, source_note_id=source_note_id, consult_mode=consult_mode,
+            **care_fields)
     if not created or design == "a":
         return req, created
     if req["type"] not in CARE_REQUEST_TYPES:
@@ -246,7 +247,8 @@ def _slot_candidates(connection, req, teacher, now, preference, count=3):
         if explicit.get("weekdays") and day.weekday() not in explicit["weekdays"]:
             continue
         candidates.extend(slots.find_consult_slots(connection, teacher, day, org_id=org, request_id=req["id"],
-                                                    now=now, rules=rules, preference=ranking))
+                                                    now=now, rules=rules, preference=ranking,
+                                                    mode=req.get("consult_mode")))
         if len(candidates) >= count and not ranking:
             break
     ranked = sorted(candidates, key=slots.preference_key(ranking, now))[:count]
@@ -344,15 +346,16 @@ def choices(user, request_id, body):
                     SELECT EXISTS (
                       SELECT 1 FROM consultation_bookings b
                       WHERE b.org_id=:org AND b.status='confirmed' AND b.request_id<>:request
-                        AND (b.teacher_id=:teacher OR b.room_id=:room)
+                        AND (b.teacher_id=:teacher OR (b.room_id=:room AND :in_person AND b.mode='in_person'))
                         AND tstzrange(lower(b.period),coalesce(b.expected_end_at,upper(b.period)),'[)') && :period
                       UNION ALL
-                      SELECT 1 FROM consultation_slots s JOIN cards c ON c.id=s.card_id
+                      SELECT 1 FROM consultation_slots s JOIN cards c ON c.id=s.card_id JOIN requests r ON r.id=c.request_id
                       WHERE s.org_id=:org AND c.request_id<>:request AND s.status='chosen_by_parent'
                         AND s.chosen_at>clock_timestamp()-interval '24 hours'
-                        AND (s.teacher_id=:teacher OR s.room_id=:room) AND s.period && :period)
+                        AND (s.teacher_id=:teacher OR (s.room_id=:room AND :in_person
+                             AND r.consult_mode IS DISTINCT FROM 'video')) AND s.period && :period)
                 """), {"org": user.org_id, "request": request_id, "teacher": row["teacher_id"],
-                       "room": row["room_id"], "period": row["period"]})
+                       "room": row["room_id"], "in_person": req["consult_mode"] != "video", "period": row["period"]})
                 if taken:
                     raise ApiError(409, "SLOT_TAKEN")
             if is_a:
@@ -401,7 +404,8 @@ def detail(user, request_id):
             """), values).mappings().all()
             consultation = {"slots": [{"id": row["id"], "period": {"start": row["start"], "end": row["end"]},
                                        "room": row["room"], "status": row["status"]} for row in slots],
-                            "booking": bookings.confirmed(connection, user.org_id, request_id)}
+                            "booking": bookings.confirmed(connection, user.org_id, request_id),
+                            "requested_mode": req["consult_mode"]}
         rejection = connection.execute(text("""
             SELECT a.reason_code,a.reason_text FROM approvals a JOIN cards c ON (c.id,c.org_id)=(a.card_id,a.org_id)
             WHERE c.request_id=:id AND c.org_id=:org AND a.decision='dismiss' ORDER BY a.id DESC LIMIT 1

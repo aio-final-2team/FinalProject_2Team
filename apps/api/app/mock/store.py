@@ -107,6 +107,7 @@ class Request:
     closed_at: datetime | None = None
     intent: str | None = None  # 감독 AI의 알림/부탁 분류(0022). 투약·귀가는 접수 때 'ask'
     started_design: str = field(default_factory=lambda: config.settings.agent_design)
+    consult_mode: str | None = None  # 상담 신청 때 보호자가 고른 방식(0050)
 
 
 @dataclass
@@ -376,7 +377,8 @@ def set_request_status(req: Request, to: str, **event_kw) -> None:
 
 def create_request(user, *, client_request_id: str, type: str, body: str, child_id: UUID,
                    previous_request_id: UUID | None, trace_id: str | None,
-                   pickup_guardian_id: UUID | None = None, source_note_id: UUID | None = None, **care_fields) -> tuple[Request, bool]:
+                   pickup_guardian_id: UUID | None = None, source_note_id: UUID | None = None,
+                   consult_mode: str | None = None, **care_fields) -> tuple[Request, bool]:
     """(요청, 새로 만들었는지). 같은 client_request_id면 처음 요청을 돌려준다(6.4)."""
     with _lock:
         for r in _state.requests.values():
@@ -403,7 +405,8 @@ def create_request(user, *, client_request_id: str, type: str, body: str, child_
         require_complete(user)
         req = Request(id=uuid4(), org_id=user.org_id, classroom_id=child.classroom_id, child_id=child.id,
                       requester_id=user.id, client_request_id=client_request_id, type=type, body=body,
-                      title=body.split("\n")[0][:40], previous_request_id=previous_request_id, care_detail=detail)
+                      title=body.split("\n")[0][:40], previous_request_id=previous_request_id, care_detail=detail,
+                      consult_mode=consult_mode)
         req.source_note_id = source_note_id
         if type == "medication":
             req.missing_fields = [key for key in MEDICATION_FIELDS if not (detail.get(key) or "").strip()]
@@ -597,14 +600,33 @@ def _next_weekday(d: date) -> date:
     return d
 
 
-def slot_conflicts(org_id, teacher, room, period):
+def slot_conflicts(org_id, teacher, room, period, mode=None):
+    """담임은 방식과 관계없이, 상담실은 대면끼리만 겹쳐요."""
     start, end = period["start"], period["end"]
     return any(b["org_id"] == org_id and b["user_id"] == teacher
                and start < b["period"]["end"] and b["period"]["start"] < end
                for b in _state.staff_busy_blocks) or any(
-        b.org_id == org_id and b.status == "confirmed" and (b.teacher_id == teacher or b.room_id == room)
+        b.org_id == org_id and b.status == "confirmed"
+        and (b.teacher_id == teacher or (b.room_id == room and mode != "video" and b.mode == "in_person"))
         and start < (b.expected_end_at or b.period["end"]) and b.period["start"] < end
         for b in _state.bookings.values())
+
+
+def room_taken(org_id, request_id, room, period):
+    """화상을 대면으로 바꾸기 전에 다른 대면 예약과 다른 보호자가 24시간 확보한 대면 후보를 봐요."""
+    start, end = period["start"], period["end"]
+    return any(b.org_id == org_id and b.request_id != request_id and b.status == "confirmed" and b.mode == "in_person"
+               and b.room_id == room and start < (b.expected_end_at or b.period["end"]) and b.period["start"] < end
+               for b in _state.bookings.values()) or any(
+        s.org_id == org_id and s.room_id == room and s.status == "chosen_by_parent"
+        and s.chosen_at > now()-timedelta(hours=24) and _state.cards[s.card_id].request_id != request_id
+        and consult_mode(_state.cards[s.card_id]) != "video" and start < s.period["end"] and s.period["start"] < end
+        for s in _state.slots.values())
+
+
+def consult_mode(card: Card) -> str | None:
+    req = _state.requests.get(card.request_id)
+    return req.consult_mode if req else None
 
 
 def _propose_slots(card: Card, teacher: UUID | None, round_no: int = 1, *, preferred_times=None, count=3) -> list[Slot]:
@@ -622,6 +644,7 @@ def _propose_slots(card: Card, teacher: UUID | None, round_no: int = 1, *, prefe
         req = _state.requests[card.request_id]
         preference = preferred_or_memory(preference, load_preferences(req.org_id, req.requester_id))
     first = _next_weekday(now().date())
+    mode = consult_mode(card)
     room = next(iter(_state.rooms))
     teacher = teacher or seed.TEACHER
     rules = [rule["rule_json"] for rule in active_rules(card.org_id, teacher, ("slot_unavailable",))]
@@ -636,12 +659,14 @@ def _propose_slots(card: Card, teacher: UUID | None, round_no: int = 1, *, prefe
             def overlaps(period):
                 return start < period["end"] and period["start"] < end
 
-            if start < lower or end > upper or slot_conflicts(card.org_id, teacher, room, {"start": start, "end": end}):
+            if start < lower or end > upper or slot_conflicts(
+                    card.org_id, teacher, room, {"start": start, "end": end}, mode):
                 continue
             if any(s.org_id == card.org_id and overlaps(s.period) and (
                     _state.cards[s.card_id].request_id == card.request_id
                     or (s.status == "chosen_by_parent" and s.chosen_at > now()-timedelta(hours=24)
-                        and (s.teacher_id == teacher or s.room_id == room))) for s in _state.slots.values()):
+                        and (s.teacher_id == teacher or (s.room_id == room and mode != "video"
+                             and consult_mode(_state.cards[s.card_id]) != "video")))) for s in _state.slots.values()):
                 continue
             candidates.append({"start": start, "end": end})
         day = _next_weekday(day)

@@ -5,8 +5,21 @@ from secrets import token_urlsafe
 
 import jwt
 
+from app.core import config
 from app.core.config import settings
 from app.core.errors import ApiError
+
+
+def require_available(mode, field="mode"):
+    if mode == "video" and not config.settings.optional_features:  # 화상 상담(선택 기능)이 꺼지면 대면만 골라요.
+        raise ApiError(422, "VALIDATION_FAILED", field=field, problem="지금은 화상 상담을 쓸 수 없어요.")
+
+
+def booking_mode(chosen, requested):
+    """확정 방식은 담임이 고른 값, 보호자가 신청 때 고른 값, 대면 순서로 정해요."""
+    mode = chosen or requested or "in_person"
+    require_available(mode)
+    return mode
 
 
 def new_room():

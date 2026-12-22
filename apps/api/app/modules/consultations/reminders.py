@@ -53,9 +53,10 @@ def report_delay(user, booking_id, expected_end_at, *, now=None):
             WHERE b.org_id=:org AND b.id<>:id AND b.status='confirmed' AND r.status='sent_or_booked'
               AND r.type='consultation' AND lower(b.period)>=:end AND lower(b.period)<:until
               AND coalesce(b.expected_end_at,upper(b.period))>:now
-              AND (b.teacher_id=:teacher OR b.room_id=:room)
+              AND (b.teacher_id=:teacher OR (b.room_id=:room AND :in_person AND b.mode='in_person'))
         """), {"org": row["org_id"], "id": booking_id, "end": row["period"].upper,
-               "until": expected_end_at, "now": now, "teacher": row["teacher_id"], "room": row["room_id"]})
+               "until": expected_end_at, "now": now, "teacher": row["teacher_id"], "room": row["room_id"],
+               "in_person": row["mode"] == "in_person"})
         return {"booking": {"id": booking_id, "period": {"start": row["period"].lower, "end": row["period"].upper},
                             "status": row["status"], "expected_end_at": expected_end_at}, "affected_bookings": affected}
 
@@ -85,7 +86,8 @@ def alternatives(connection, booking, until, now):
     result = []
     for offset in range(14):
         result.extend(find_consult_slots(connection, booking["teacher_id"], now.date()+timedelta(days=offset),
-                                        org_id=booking["org_id"], rules=rules, now=now, not_before=until))
+                                        org_id=booking["org_id"], rules=rules, now=now, not_before=until,
+                                        mode=booking["mode"]))
         if len(result) >= 3:
             break
     return result[:3]

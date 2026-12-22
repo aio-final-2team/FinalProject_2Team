@@ -20,7 +20,18 @@ def lock_resources(connection, slots):
                                {"key": f"consult:{kind}:{resource_id}"})
 
 
-def book_slot(connection, slot, *, request_id, confirmed_by, card=None):
+def _taken(connection, booking, start, end, *, mode, teacher=None):
+    """다른 확정 예약과 겹치는지 늦어진 시간까지 봐요. 상담실은 대면끼리만 겹치고, 담임은 teacher를 줄 때만 봐요."""
+    return connection.scalar(text("""
+        SELECT EXISTS (SELECT 1 FROM consultation_bookings b
+          WHERE b.org_id=:org AND b.status='confirmed' AND b.request_id<>:request
+            AND (b.teacher_id=CAST(:teacher AS uuid) OR (b.room_id=:room AND :in_person AND b.mode='in_person'))
+            AND tstzrange(lower(b.period),coalesce(b.expected_end_at,upper(b.period)),'[)') && tstzrange(:start,:end,'[)'))
+    """), {"org": booking["org_id"], "request": booking["request_id"], "teacher": teacher,
+           "room": booking["room_id"], "in_person": mode == "in_person", "start": start, "end": end})
+
+
+def book_slot(connection, slot, *, request_id, confirmed_by, card=None, mode="in_person"):
     try:
         lock_resources(connection, [slot])
         if connection.scalar(text("SELECT :start<=clock_timestamp()"), {"start": slot["period"].lower}):
@@ -31,22 +42,22 @@ def book_slot(connection, slot, *, request_id, confirmed_by, card=None):
             if connection.scalar(text("SELECT :chosen<=clock_timestamp()-interval '24 hours'"), {"chosen": slot["chosen_at"]}):
                 raise ApiError(409, "SLOT_NOT_CHOSEN")
             rules = slot_rules(connection, slot["org_id"], confirmed_by)
-            if not still_available(connection, card, slot, rules, booking=True):
+            if not still_available(connection, card, slot, rules, mode=mode, booking=True):
                 raise ApiError(409, "SLOT_TAKEN")
         elif connection.scalar(text("""
             SELECT EXISTS (SELECT 1 FROM staff_busy_blocks
               WHERE org_id=:org AND user_id=:teacher AND period && :period)
-            OR EXISTS (SELECT 1 FROM consultation_bookings b
-              WHERE b.org_id=:org AND b.status='confirmed'
-                AND (b.teacher_id=:teacher OR b.room_id=:room)
-                AND tstzrange(lower(b.period),coalesce(b.expected_end_at,upper(b.period)),'[)') && :period)
-        """), {"org": slot["org_id"], "teacher": slot["teacher_id"], "room": slot["room_id"], "period": slot["period"]}):
+        """), {"org": slot["org_id"], "teacher": slot["teacher_id"], "period": slot["period"]}
+        ) or _taken(connection, {**slot, "request_id": request_id}, slot["period"].lower, slot["period"].upper,
+                    mode=mode, teacher=slot["teacher_id"]):
             raise ApiError(409, "SLOT_TAKEN")
         return connection.scalar(text("""
-            INSERT INTO consultation_bookings (org_id,request_id,slot_id,teacher_id,room_id,period,confirmed_by)
-            VALUES (:org,:request,:slot,:teacher,:room,:period,:user) RETURNING id
+            INSERT INTO consultation_bookings (org_id,request_id,slot_id,teacher_id,room_id,period,confirmed_by,
+                                               mode,video_room)
+            VALUES (:org,:request,:slot,:teacher,:room,:period,:user,:mode,:video_room) RETURNING id
         """), {"org": slot["org_id"], "request": request_id, "slot": slot["id"],
-               "teacher": slot["teacher_id"], "room": slot["room_id"], "period": slot["period"], "user": confirmed_by})
+               "teacher": slot["teacher_id"], "room": slot["room_id"], "period": slot["period"], "user": confirmed_by,
+               "mode": mode, "video_room": consultation_video.new_room() if mode == "video" else None})
     except DBAPIError as error:
         slot_audit.conflict("booking", error.orig.sqlstate)
         if error.orig.sqlstate in ("40P01", "23P01") or (
@@ -54,6 +65,35 @@ def book_slot(connection, slot, *, request_id, confirmed_by, card=None):
             and error.orig.diag.constraint_name == "consultation_bookings_one_per_request"
         ):
             # 호출 쪽 savepoint를 되돌린 뒤 승인 없이 재제안·상태·알림을 저장해요.
+            raise ApiError(409, "SLOT_TAKEN") from error
+        raise
+
+
+def require_room(connection, booking, start, end):
+    """화상을 대면으로 바꾸기 전에 봐요. 다른 대면 예약이나 다른 보호자가 24시간 확보한 대면 후보가 있으면 409예요."""
+    if _taken(connection, booking, start, end, mode="in_person") or connection.scalar(text("""
+        SELECT EXISTS (SELECT 1 FROM consultation_slots s JOIN cards c ON (c.id,c.org_id)=(s.card_id,s.org_id)
+          JOIN requests q ON (q.id,q.org_id)=(c.request_id,c.org_id)
+          WHERE s.org_id=:org AND s.room_id=:room AND q.id<>:request AND s.status='chosen_by_parent'
+            AND s.chosen_at>clock_timestamp()-interval '24 hours' AND q.consult_mode IS DISTINCT FROM 'video'
+            AND s.period && tstzrange(:start,:end,'[)'))
+    """), {"org": booking["org_id"], "room": booking["room_id"], "request": booking["request_id"],
+           "start": start, "end": end}):
+        raise ApiError(409, "SLOT_TAKEN")
+
+
+def set_mode(connection, booking, mode):
+    """시작 전 예약의 방식을 바꿔요."""
+    if mode == "in_person":
+        require_room(connection, booking, booking["period"]["start"], booking["period"]["end"])
+    try:
+        with connection.begin_nested():
+            connection.execute(text("UPDATE consultation_bookings SET mode=:mode,video_room=:room WHERE id=:id"),
+                               {"id": booking["id"], "mode": mode,
+                                "room": consultation_video.new_room() if mode == "video" else None})
+    except DBAPIError as error:
+        slot_audit.conflict("mode", error.orig.sqlstate)
+        if error.orig.sqlstate in ("40P01", "23P01"):  # 확인한 뒤 같은 상담실이 동시에 확정됐어요.
             raise ApiError(409, "SLOT_TAKEN") from error
         raise
 

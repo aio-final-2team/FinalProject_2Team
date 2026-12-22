@@ -133,6 +133,7 @@ def detail(user, card_id):
                 "parent_choices": [{"slot_id": s.id, "period": s.period, "room": store.state().rooms[s.room_id].name,
                                     "chosen_at": s.chosen_at, "hold_expires_at": s.chosen_at + timedelta(hours=24)}
                                    for s in store.state().slots.values() if s.card_id == card.id and s.status == "chosen_by_parent"],
+                "requested_mode": req.consult_mode if req else None,
                 "rule": {k: getattr(rule, k) for k in ("id", "reason_code", "rule_text", "status")} if rule else None,
                 "director_instruction": {"text": instruction.reason_text, "by": person(instruction.decided_by),
                                          "at": instruction.created_at} if instruction else None,

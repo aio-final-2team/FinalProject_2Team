@@ -292,6 +292,7 @@ def detail(user, card_id):
                 }
                 for row in choices
             ],
+            "requested_mode": req["consult_mode"] if req else None,
             "rule": dict(rule) if rule else None,
             "director_instruction": {
                 "text": instruction["text"],

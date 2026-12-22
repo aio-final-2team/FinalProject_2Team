@@ -84,6 +84,8 @@ class ReclassifyIn(VersionIn):
 
 class BookingIn(VersionIn):
     slot_id: int = Field(ge=1)
+    mode: Literal["in_person", "video"] | None = Field(
+        default=None, description="확정할 방식. 생략하면 보호자가 고른 방식, 그것도 없으면 대면이에요")
 
 
 class InstructionIn(VersionIn):
