@@ -236,6 +236,28 @@
     "Region Code": "ap-northeast-2",
     "serviceName": "Amazon Elastic Compute Cloud",
     "VPCNetworkingSupport": "true"
+   },
+   {
+    "SKU": "BPHKZFPKVKXBWJYV",
+    "OfferTermCode": "JRTCKXETXF",
+    "RateCode": "BPHKZFPKVKXBWJYV.JRTCKXETXF.6YS6EN2CT7",
+    "TermType": "OnDemand",
+    "PriceDescription": "$0.8064 per On Demand Linux c7i.4xlarge Instance Hour",
+    "EffectiveDate": "2026-12-01",
+    "Unit": "Hrs",
+    "PricePerUnit": "0.8064000000",
+    "Currency": "USD",
+    "Product Family": "Compute Instance",
+    "serviceCode": "AmazonEC2",
+    "Location": "Asia Pacific (Seoul)",
+    "Instance Type": "c7i.4xlarge",
+    "vCPU": "16",
+    "Memory": "32 GiB",
+    "Tenancy": "Shared",
+    "Operating System": "Linux",
+    "usageType": "APN2-BoxUsage:c7i.4xlarge",
+    "operation": "RunInstances",
+    "Region Code": "ap-northeast-2"
    }
   ]
  },
