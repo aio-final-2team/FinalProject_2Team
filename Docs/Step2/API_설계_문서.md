@@ -1041,13 +1041,13 @@ HTTP/1.1 200 OK
 | --- | --- | --- | --- | --- | --- | --- |
 | `filter`·`request_type`·`risk_level`·`kind`·`assignee`·`page`·`size` | 쿼리 | 3.7 참고 | 선택 | 생략 가능 | 3.7 참고 | 기본 size=20, 최대 100 |
 | `items[].id`·`kind`·`status`·`version`·`title` | 응답 | UUID·string·integer | 항상 | 불가 | 카드 종류 6개, version ≥ 1 | status는 카드 내부 값 |
-| `items[].status_label`·`request_type`·`urgency`·`is_urgent` | 응답 | string·boolean | 항상 | request_type·urgency는 null 가능 | is_urgent는 요청의 risk_level이 urgent인지 여부 | 표시 이름은 요청 상태 기준 |
+| `items[].status_label`·`request_type`·`urgency`·`is_urgent` | 응답 | string·boolean | 항상 | request_type은 `inquiry`·`consultation`·`complaint`·`medication`·`pickup`(투약·귀가는 원장 보고 카드), request_type·urgency는 null 가능 | is_urgent는 요청의 risk_level이 urgent인지 여부 | 표시 이름은 요청 상태 기준 |
 | `items[].assignee`·`due_at`·`is_delayed`·`hold_until` | 응답 | object·datetime·boolean·date | 항상 | is_delayed 외 null 가능 | assignee={id, display_name}; due_at < 현재면 지연 | 화면용 더한 칸은 3.7 참고 |
 | `counts` | 응답 | object(integer) | 항상 | 불가 | 필터 6개를 모두 넣고 없으면 0 | 역할·risk_level·kind·assignee·request_type 조건 안에서, filter를 적용하기 전에 카드 수를 셈 |
 | `type_counts` | 응답 | object(integer) | 항상 | 불가 | all·complaint·consultation·inquiry | 역할·risk_level·kind·assignee·filter 조건 안에서, request_type을 적용하기 전에 셈 |
 | `total`·`page`·`size` | 응답 | integer | 항상 | 불가 | 전체 건수·요청한 쪽·크기 | 목록 공통 칸 |
 
-카드마다 아래 순서로 따져서 처음 맞는 필터 하나에만 넣는다. ① 끝난 카드·요청은 `done`(단, 회신한 민원의 reply_draft 중 거절되지 않은 것은 처리 완료 전까지 예외) ② 카드나 요청이 보류 중이면 `on_hold` ③ 담당이 없으면 `unassigned` ④ 요청이 `escalated`인 `reply_draft`는 위험 등급에 관계없이 `in_progress` ⑤ 위험 등급이 uncertain이면 `uncertain` ⑥ awaiting_review·escalated, 학부모가 확인한 회신 민원, 요청 없는 카드는 `needs_review` ⑦ 나머지는 `in_progress`. 원장 대기 중인 회신 카드는 목록과 상세의 `request.status_label`에 "원장 확인 중"을 표시하며, 원장 보고 카드는 기존 표시·필터를 유지한다. 원장 지시나 원장의 일반 재분류로 `awaiting_review`가 되면 회신 카드는 기존 위험 등급에 맞는 필터로 돌아간다. DB 뷰는 0013 마이그레이션으로 바꾼다.
+카드마다 아래 순서로 따져서 처음 맞는 필터 하나에만 넣는다. ① 끝난 카드·요청은 `done`(단, 회신한 민원의 reply_draft 중 거절되지 않은 것은 처리 완료 전까지 예외) ② 카드나 요청이 보류 중이면 `on_hold` ③ 담당이 없으면 `unassigned` ④ 요청이 `escalated`인 `reply_draft`는 위험 등급에 관계없이 `in_progress` ⑤ 위험 등급이 uncertain이면 `uncertain` ⑥ awaiting_review·escalated, 학부모가 확인한 회신 민원, 요청 없는 카드, 투약·귀가 요청의 원장 보고는 `needs_review` ⑦ 나머지는 `in_progress`. 원장 대기 중인 회신 카드는 목록과 상세의 `request.status_label`에 "원장 확인 중"을 표시하며, 원장 보고 카드는 기존 표시·필터를 유지한다. 원장 지시나 원장의 일반 재분류로 `awaiting_review`가 되면 회신 카드는 기존 위험 등급에 맞는 필터로 돌아간다. DB 뷰는 0013 마이그레이션으로 바꾼다.
 종류 건수도 요청 수가 아니라 카드 수다. `type_counts.all`은 요청 없는 카드까지 세므로 세 유형 건수를 더한 값보다 클 수 있다. 완료 카드는 counts에는 들어가지만, type_counts에서는 filter가 없을 때 빠진다.
 
 ```http

@@ -5,12 +5,14 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from datetime import datetime, timedelta
 from threading import Barrier
+from typing import get_args
 from uuid import uuid4
 
 import pytest
 from sqlalchemy import text
 
 from agents import llm
+from app.api.schemas.actions import InboxFilter
 from app.api.schemas.agent_reviews import ReviewDecision
 from app.api.schemas.staff_instructions import StaffInstruction
 from app.core import config, users
@@ -430,3 +432,22 @@ def test_director_gets_one_report_for_urgent_complaint(seeded_db, db_client, hur
     assert [c["id"] for c in listed if c["id"] == str(card.id)] == [str(card.id)]
     detail = db_client.get(f"{BASE}/cards/{card.id}", headers=auth(seed.DIRECTOR))
     assert detail.status_code == 200 and all(part in detail.text for part in HURT)
+
+
+@pytest.mark.parametrize("kind,body", [("medication", "[TEST] 진통제 3ml 먹여 주세요. 어제 원에서 손을 다쳤어요."),
+                                       ("pickup", "[TEST] 아이가 다쳐서 할머니가 지금 데리러 가요.")])
+def test_urgent_care_report_opens_with_urgent_complaint(seeded_db, db_client, scenario, kind, body):
+    create, _, _, _ = scenario
+    urgent = dict(urgency="urgent", risk_level="urgent", risk_category="child_safety")
+    care, complaint = (create([(job, part)], proposal=[dict(work_type=job, quote=part)], **urgent)
+                       for job, part in ((kind, body), ("complaint", "[TEST] 아이가 다쳤어요.")))
+    for user in (seed.TEACHER, seed.DIRECTOR):
+        tabs = {}
+        for tab in ("", *(f"&filter={f}" for f in get_args(InboxFilter))):
+            page = db_client.get(f"{BASE}/cards?size=100{tab}", headers=auth(user))
+            assert page.status_code == 200, page.text
+            tabs[tab] = {c["request_id"]: c["request_type"] for c in page.json()["items"]}
+        both = {str(care): kind, str(complaint): "complaint"}
+        for tab in ("", "&filter=needs_review"):
+            assert both.items() <= tabs.pop(tab).items()
+        assert not any(both.keys() & rows for rows in tabs.values())
