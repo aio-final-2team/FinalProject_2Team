@@ -411,5 +411,5 @@ def test_a_rollback_during_claim_redelivered_once(eager_worker, monkeypatch):
     assert final_actions(eager_worker) == before
 
 
-def test_fails_on_purpose():
+def test_fails_on_purpose(db_engine):
     assert False, "[TEST] 일부러 실패시켜요"
