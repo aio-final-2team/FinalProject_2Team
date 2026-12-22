@@ -20,7 +20,7 @@ start() {
     fi
     "${compose[@]}" up -d --no-build
 }
-[[ ${1:-} == stop ]] && { cd "$app" && exec "${compose[@]}" stop -t 60; }
+[[ ${1:-} == stop ]] && { cd "$app" && exec "${compose[@]}" stop -t 60; exit; }
 
 log "켜짐 (부팅하고 $(cut -d. -f1 /proc/uptime)초)"
 up='' seen=$SECONDS
