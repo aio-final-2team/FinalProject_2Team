@@ -7,12 +7,21 @@
 set -Eeuo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/../.."
 mode=${1:-} env_file=${SERVER_ENV_FILE:-infra/team-server/.env.server} share=${GPU_SHARE_DIR:-/srv/yuchion-gpu}
+exports=${GPU_EXPORTS:-/etc/exports.d/yuchion.exports}
+connected() {
+    { infra/team-server/compose.sh exec -T redis redis-cli CLIENT LIST | grep -oE ' addr=[0-9.]+' | cut -c7-
+        infra/team-server/compose.sh exec -T db sh -c 'psql -At -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT client_addr FROM pg_stat_activity"' || true
+    } 2>/dev/null </dev/null | grep -xE "$ips" >/dev/null
+}
 deps() { cat "$1"/apps/api/Dockerfile "$1"/apps/api/requirements*.txt 2>/dev/null | sha256sum | cut -c1-16; }
 
 case $mode in
 pause)
     rm -f "$share/ready"
-    sleep 20 # worker.sh가 10초마다 표시를 보고 일꾼을 멈춰요. 하던 사진을 마칠 시간까지 더했어요
+    # worker.sh가 표시를 보고 일꾼을 멈춰요. GPU 서버에서 온 연결이 다 끊길 때까지 기다리고, 꺼져 있으면 바로 지나가요.
+    ips=$(grep -ohE '[0-9]+(\.[0-9]+){3}' "$exports" 2>/dev/null | sort -u | paste -sd'|' || true)
+    until [[ -z $ips ]] || ! connected || ((SECONDS >= 90)); do sleep 2; done
+    ((SECONDS < 90)) || echo "90초가 지나도 GPU 서버의 연결이 남아 있어요. 갑자기 꺼진 서버의 연결로 보고 넘어가요." >&2
     ;;
 publish)
     old=$(deps "$share/app") new=$(mktemp -d "$share/new.XXXX")
@@ -31,14 +40,15 @@ print("\n".join(f"{name}={value}" for name, value in rows.items()))' > "$new/gpu
     chmod 600 "$new/gpu.env"
     rm -rf "$share/app"
     mv "$new" "$share/app"
-    touch "$share/ready"
     if [[ "$old" != "$(deps "$share/app")" ]]; then
         # 몰렸을 때 이미지를 만들면 늦어요. 지금 켜 두면 스스로 만들고, 할 일이 없으면 10분 뒤 꺼져요.
+        touch "$share/building" # 만드는 동안 switch.sh가 끄지 않게 해요
         ids=$(sed -n 's/^GPU_INSTANCE_ID=//p' "$env_file")
         # shellcheck disable=SC2086
         AWS_REGION=${AWS_REGION:-ap-northeast-2} aws ec2 start-instances --instance-ids ${ids//,/ } --query 'length(StartingInstances)' --output text >/dev/null ||
             echo "라이브러리가 바뀌었는데 GPU 서버를 켜지 못했어요. 한 번 켜서 이미지를 만들어 주세요." >&2
     fi
+    touch "$share/ready"
     ;;
 *)
     echo "사용법: $0 pause|publish" >&2

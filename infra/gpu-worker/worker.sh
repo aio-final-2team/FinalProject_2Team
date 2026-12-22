@@ -21,7 +21,9 @@ start() {
         log "라이브러리가 바뀌어 이미지를 다시 만들어요"
         timeout 1800 docker build -q -f apps/api/Dockerfile --build-arg PHOTO_GPU=1 --label "deps=$deps" -t yuchion-api:gpu . || return
         docker image prune -f >/dev/null
+        docker builder prune -f --max-used-space 5gb >/dev/null
     fi
+    [[ -e $share/ready ]] || return # 만드는 동안 배포나 복원이 시작됐을 수 있어요
     docker compose -f infra/gpu-worker/compose.gpu.yaml up -d || return
     # 켜진 직후에는 디스크에서 조금씩 읽느라 GPU 라이브러리를 여는 데 오래 걸려요. 통째로 먼저 읽어 두면 빨라요.
     docker exec -d yuchion-gpu-worker-media-1 sh -c 'cd /usr/local/lib/python3.12/site-packages &&
@@ -33,7 +35,7 @@ last=
 while :; do
     box=$(docker ps -q --filter label=com.docker.compose.project=yuchion-gpu)
     if [[ -z $box ]]; then
-        if start; then log "일꾼을 띄웠어요"; else log "아직 못 띄웠어요. 다시 해 볼게요"; fi
+        if start; then last=$SECONDS && log "일꾼을 띄웠어요"; else log "아직 못 띄웠어요. 다시 해 볼게요"; fi
     elif [[ ! -e $share/ready ]]; then
         log "배포나 복원이 시작돼 하던 사진만 마치고 멈춰요"
         docker stop -t 60 "$box" >/dev/null

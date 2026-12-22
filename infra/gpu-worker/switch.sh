@@ -8,7 +8,7 @@ IFS=, read -ra ids <<< "$(value GPU_INSTANCE_ID)" # 쉼표로 여러 대를 적�
 start_at=$(value GPU_START_AT) stop_after=$(value GPU_STOP_AFTER) daily=$(value GPU_DAILY_MINUTES)
 redis=$(value COMPOSE_PROJECT_NAME)-redis-1
 : "${ids[0]:?GPU_INSTANCE_ID를 설정해 주세요}" "${start_at:=100}" "${stop_after:=180}" "${daily:=240}"
-export AWS_REGION=${AWS_REGION:-ap-northeast-2} AWS_PAGER=""
+export AWS_REGION=${AWS_REGION:-ap-northeast-2} AWS_PAGER="" TZ=Asia/Seoul
 log() { echo "$(date +%FT%T.%3N) $*"; }
 
 # 상태를 묻지 않고 켜고 끄기만 해요. 이미 켜진(꺼진) 서버에 다시 보내도 그대로라 권한이 두 개면 돼요.
@@ -32,11 +32,14 @@ while sleep 5; do
     n=$(timeout 10 docker exec "$redis" redis-cli --raw LLEN media 2>&1)
     [[ $n =~ ^[0-9]+$ ]] || { log "밀린 일을 못 읽었어요: ${n:0:120}"; continue; }
     # 오늘 켜 둔 시간(대수 × 초). 계속 실패하는 사진이나 고장 난 GPU 때문에 하루 종일 켜 두지 않게 막아요.
-    file=$state/$(date +%F) used=$(cat "$state/$(date +%F)" 2>/dev/null || echo 0)
+    file=$state/$(date +%F)
+    used=$(cat "$file" 2>/dev/null || echo 0)
     (( on )) && used=$((used + on * (SECONDS - tick))) && echo "$used" > "$file"
     tick=$SECONDS
     # 몇 장씩 계속 들어와도 끌 수 있게, 기준의 10분의 1 아래면 잠잠한 걸로 봐요.
     busy=$((n > start_at / 10))
+    # 새 이미지를 만드는 동안(share.sh)에는 할 일이 없어도 끄지 않아요. 25분이 지나면 그만 기다려요.
+    [[ -n $(find "$share/building" -mmin -25 2>/dev/null) ]] && busy=1
     (( busy )) && quiet=$SECONDS
     want=$((n / start_at < ${#ids[@]} ? n / start_at : ${#ids[@]}))
     [[ -e $share/ready ]] || want=0 # 배포·복원 중에는 켜지 않아요
@@ -46,7 +49,8 @@ while sleep 5; do
         for id in "${ids[@]}"; do switch stop "$id" || on=1; done
     elif (( want && used < daily * 60 && (want > on || SECONDS >= again) )); then
         # 밀려 있는 동안 1분마다 다시 보내요. 도중에 죽은 GPU 서버도 이때 다시 켜져요.
-        on=$((want > on ? want : on)) again=$((SECONDS + 60))
-        for id in "${ids[@]:0:want}"; do switch start "$id" || again=$((SECONDS + 10)); done
+        ok=0 again=$((SECONDS + 60))
+        for id in "${ids[@]:0:want}"; do switch start "$id" && ok=$((ok + 1)) || again=$((SECONDS + 10)); done
+        on=$((ok > on ? ok : on)) # 끄는 중이라 못 켠 서버는 켜 둔 시간에 넣지 않아요
     fi
 done
