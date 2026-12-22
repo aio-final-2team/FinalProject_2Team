@@ -1,0 +1,262 @@
+{
+  "summary": {
+    "new": [
+      10,
+      10
+    ],
+    "renew": [
+      10,
+      10
+    ],
+    "repeat": [
+      0,
+      0
+    ],
+    "no_phone": [
+      10,
+      0
+    ]
+  },
+  "rows": [
+    {
+      "case": "new",
+      "events": 1,
+      "sms": 1,
+      "complete": true
+    },
+    {
+      "case": "new",
+      "events": 1,
+      "sms": 1,
+      "complete": true
+    },
+    {
+      "case": "new",
+      "events": 1,
+      "sms": 1,
+      "complete": true
+    },
+    {
+      "case": "new",
+      "events": 1,
+      "sms": 1,
+      "complete": true
+    },
+    {
+      "case": "new",
+      "events": 1,
+      "sms": 1,
+      "complete": true
+    },
+    {
+      "case": "new",
+      "events": 1,
+      "sms": 1,
+      "complete": true
+    },
+    {
+      "case": "new",
+      "events": 1,
+      "sms": 1,
+      "complete": true
+    },
+    {
+      "case": "new",
+      "events": 1,
+      "sms": 1,
+      "complete": true
+    },
+    {
+      "case": "new",
+      "events": 1,
+      "sms": 1,
+      "complete": true
+    },
+    {
+      "case": "new",
+      "events": 1,
+      "sms": 1,
+      "complete": true
+    },
+    {
+      "case": "renew",
+      "events": 1,
+      "sms": 1,
+      "complete": true
+    },
+    {
+      "case": "renew",
+      "events": 1,
+      "sms": 1,
+      "complete": true
+    },
+    {
+      "case": "renew",
+      "events": 1,
+      "sms": 1,
+      "complete": true
+    },
+    {
+      "case": "renew",
+      "events": 1,
+      "sms": 1,
+      "complete": true
+    },
+    {
+      "case": "renew",
+      "events": 1,
+      "sms": 1,
+      "complete": true
+    },
+    {
+      "case": "renew",
+      "events": 1,
+      "sms": 1,
+      "complete": true
+    },
+    {
+      "case": "renew",
+      "events": 1,
+      "sms": 1,
+      "complete": true
+    },
+    {
+      "case": "renew",
+      "events": 1,
+      "sms": 1,
+      "complete": true
+    },
+    {
+      "case": "renew",
+      "events": 1,
+      "sms": 1,
+      "complete": true
+    },
+    {
+      "case": "renew",
+      "events": 1,
+      "sms": 1,
+      "complete": true
+    },
+    {
+      "case": "repeat",
+      "events": 0,
+      "sms": 0,
+      "complete": true
+    },
+    {
+      "case": "repeat",
+      "events": 0,
+      "sms": 0,
+      "complete": true
+    },
+    {
+      "case": "repeat",
+      "events": 0,
+      "sms": 0,
+      "complete": true
+    },
+    {
+      "case": "repeat",
+      "events": 0,
+      "sms": 0,
+      "complete": true
+    },
+    {
+      "case": "repeat",
+      "events": 0,
+      "sms": 0,
+      "complete": true
+    },
+    {
+      "case": "repeat",
+      "events": 0,
+      "sms": 0,
+      "complete": true
+    },
+    {
+      "case": "repeat",
+      "events": 0,
+      "sms": 0,
+      "complete": true
+    },
+    {
+      "case": "repeat",
+      "events": 0,
+      "sms": 0,
+      "complete": true
+    },
+    {
+      "case": "repeat",
+      "events": 0,
+      "sms": 0,
+      "complete": true
+    },
+    {
+      "case": "repeat",
+      "events": 0,
+      "sms": 0,
+      "complete": true
+    },
+    {
+      "case": "no_phone",
+      "events": 1,
+      "sms": 0,
+      "complete": true
+    },
+    {
+      "case": "no_phone",
+      "events": 1,
+      "sms": 0,
+      "complete": true
+    },
+    {
+      "case": "no_phone",
+      "events": 1,
+      "sms": 0,
+      "complete": true
+    },
+    {
+      "case": "no_phone",
+      "events": 1,
+      "sms": 0,
+      "complete": true
+    },
+    {
+      "case": "no_phone",
+      "events": 1,
+      "sms": 0,
+      "complete": true
+    },
+    {
+      "case": "no_phone",
+      "events": 1,
+      "sms": 0,
+      "complete": true
+    },
+    {
+      "case": "no_phone",
+      "events": 1,
+      "sms": 0,
+      "complete": true
+    },
+    {
+      "case": "no_phone",
+      "events": 1,
+      "sms": 0,
+      "complete": true
+    },
+    {
+      "case": "no_phone",
+      "events": 1,
+      "sms": 0,
+      "complete": true
+    },
+    {
+      "case": "no_phone",
+      "events": 1,
+      "sms": 0,
+      "complete": true
+    }
+  ]
+}

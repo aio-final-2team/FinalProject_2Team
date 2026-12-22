@@ -48,7 +48,7 @@ export_changes() {
 }
 
 stop_services() {
-    mapfile -t running < <("${compose[@]}" ps --services --status running | grep -xE 'api|worker|beat' || true)
+    mapfile -t running < <("${compose[@]}" ps --services --status running | grep -xE 'api|worker|worker-media|beat' || true)
     if (( ${#running[@]} )); then "${compose[@]}" stop "${running[@]}"; fi
 }
 
@@ -73,7 +73,7 @@ reapply_changes() {
 echo "백업 $backup (시각 $since) → 프로젝트 $project"
 if [[ "${SKIP_EXPORT:-}" == 1 ]]; then export_note="SKIP_EXPORT=1이라 건너뜀"; else export_note="못 읽으면 멈춤, SKIP_EXPORT=1이면 건너뜀"; fi
 step "1. 지금 DB에서 백업 뒤 변경 뽑기 ($export_note)" export_changes
-step "2. api·worker·beat 멈춤" stop_services
+step "2. api·worker·worker-media·beat 멈춤" stop_services
 step "3. DB와 사진 볼륨 복원" restore_data
 step "4. 마이그레이션과 복원 뒤 다시 적용" reapply_changes
 step "5. 고아 사진 파일 정리" "${maint[@]}" app.maintenance.media_sweep --apply --min-age 0

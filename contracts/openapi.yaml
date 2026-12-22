@@ -6542,6 +6542,7 @@ paths:
       tags:
       - 교사 사진 정리
       summary: Upload
+      description: 파일 오류는 details.filename·problem으로 알려요. 하나라도 실패하면 묶음 전체를 저장하지 않아요.
       operationId: upload_api_v1_classrooms__classroom_id__class_photos_post
       security:
       - HTTPBearer: []

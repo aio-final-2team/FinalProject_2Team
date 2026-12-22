@@ -1,0 +1,1869 @@
+{
+  "commit": "ad2958df",
+  "encoding": "o200k_base",
+  "totals": {
+    "4": {
+      "n": 90,
+      "mean": 2856.23,
+      "minimum": 2797,
+      "maximum": 2955,
+      "total": 257061
+    },
+    "8": {
+      "n": 90,
+      "mean": 2940.23,
+      "minimum": 2881,
+      "maximum": 3039,
+      "total": 264621
+    },
+    "12": {
+      "n": 90,
+      "mean": 3018.23,
+      "minimum": 2959,
+      "maximum": 3117,
+      "total": 271641
+    },
+    "all": {
+      "n": 90,
+      "mean": 3103.23,
+      "minimum": 3044,
+      "maximum": 3202,
+      "total": 279291
+    }
+  },
+  "teacher_ratings": 0,
+  "examples": {
+    "A": {
+      "4": [
+        {
+          "kind": "tone",
+          "content": "아이 메모 줄 끝은 받침 있는 이름에만 이를 붙인다 예시 다온이 소식이었어요 나래 소식이었어요"
+        },
+        {
+          "kind": "tone",
+          "content": "했어요체로 두세 문장 안에서 다정하게 쓴다"
+        },
+        {
+          "kind": "tone",
+          "content": "받침 있는 이름에만 이를 붙여 부른다 예시 다온이가 나래가"
+        },
+        {
+          "kind": "tone",
+          "content": "문장마다 이모티콘을 한두 개 붙인다 예시 🧱✨🍚💕😊"
+        }
+      ],
+      "8": [
+        {
+          "kind": "tone",
+          "content": "아이 메모 줄 끝은 받침 있는 이름에만 이를 붙인다 예시 다온이 소식이었어요 나래 소식이었어요"
+        },
+        {
+          "kind": "tone",
+          "content": "했어요체로 두세 문장 안에서 다정하게 쓴다"
+        },
+        {
+          "kind": "tone",
+          "content": "받침 있는 이름에만 이를 붙여 부른다 예시 다온이가 나래가"
+        },
+        {
+          "kind": "tone",
+          "content": "문장마다 이모티콘을 한두 개 붙인다 예시 🧱✨🍚💕😊"
+        },
+        {
+          "kind": "tone",
+          "content": "놀이 이름은 줄이지 않아요"
+        },
+        {
+          "kind": "tone",
+          "content": "어려운 한자말을 풀어서 적어요"
+        },
+        {
+          "kind": "tone",
+          "content": "한 문장에 같은 조사를 거듭 쓰지 않아요"
+        },
+        {
+          "kind": "tone",
+          "content": "비교하는 표현을 피해요"
+        }
+      ],
+      "12": [
+        {
+          "kind": "tone",
+          "content": "아이 메모 줄 끝은 받침 있는 이름에만 이를 붙인다 예시 다온이 소식이었어요 나래 소식이었어요"
+        },
+        {
+          "kind": "tone",
+          "content": "했어요체로 두세 문장 안에서 다정하게 쓴다"
+        },
+        {
+          "kind": "tone",
+          "content": "받침 있는 이름에만 이를 붙여 부른다 예시 다온이가 나래가"
+        },
+        {
+          "kind": "tone",
+          "content": "문장마다 이모티콘을 한두 개 붙인다 예시 🧱✨🍚💕😊"
+        },
+        {
+          "kind": "tone",
+          "content": "놀이 이름은 줄이지 않아요"
+        },
+        {
+          "kind": "tone",
+          "content": "어려운 한자말을 풀어서 적어요"
+        },
+        {
+          "kind": "tone",
+          "content": "한 문장에 같은 조사를 거듭 쓰지 않아요"
+        },
+        {
+          "kind": "tone",
+          "content": "비교하는 표현을 피해요"
+        },
+        {
+          "kind": "tone",
+          "content": "시간 순서대로 적어요"
+        },
+        {
+          "kind": "tone",
+          "content": "관찰한 행동을 먼저 적어요"
+        },
+        {
+          "kind": "tone",
+          "content": "반복하는 낱말을 줄여요"
+        },
+        {
+          "kind": "tone",
+          "content": "한 문단에 한 가지 이야기를 담아요"
+        }
+      ],
+      "all": [
+        {
+          "kind": "tone",
+          "content": "아이 메모 줄 끝은 받침 있는 이름에만 이를 붙인다 예시 다온이 소식이었어요 나래 소식이었어요"
+        },
+        {
+          "kind": "tone",
+          "content": "했어요체로 두세 문장 안에서 다정하게 쓴다"
+        },
+        {
+          "kind": "tone",
+          "content": "받침 있는 이름에만 이를 붙여 부른다 예시 다온이가 나래가"
+        },
+        {
+          "kind": "tone",
+          "content": "문장마다 이모티콘을 한두 개 붙인다 예시 🧱✨🍚💕😊"
+        },
+        {
+          "kind": "tone",
+          "content": "놀이 이름은 줄이지 않아요"
+        },
+        {
+          "kind": "tone",
+          "content": "어려운 한자말을 풀어서 적어요"
+        },
+        {
+          "kind": "tone",
+          "content": "한 문장에 같은 조사를 거듭 쓰지 않아요"
+        },
+        {
+          "kind": "tone",
+          "content": "비교하는 표현을 피해요"
+        },
+        {
+          "kind": "tone",
+          "content": "시간 순서대로 적어요"
+        },
+        {
+          "kind": "tone",
+          "content": "관찰한 행동을 먼저 적어요"
+        },
+        {
+          "kind": "tone",
+          "content": "반복하는 낱말을 줄여요"
+        },
+        {
+          "kind": "tone",
+          "content": "한 문단에 한 가지 이야기를 담아요"
+        },
+        {
+          "kind": "tone",
+          "content": "주어가 바뀌면 이름을 밝혀요"
+        },
+        {
+          "kind": "tone",
+          "content": "외래어보다 익숙한 말을 써요"
+        },
+        {
+          "kind": "tone",
+          "content": "쉬운 낱말을 골라요"
+        },
+        {
+          "kind": "tone",
+          "content": "긴 문장은 둘로 나눠요"
+        }
+      ]
+    },
+    "B": {
+      "4": [
+        {
+          "kind": "tone",
+          "content": "한 줄에 한두 문장 사실만 짧게 쓴다"
+        },
+        {
+          "kind": "tone",
+          "content": "이모티콘 느낌표 물결표를 쓰지 않는다"
+        },
+        {
+          "kind": "tone",
+          "content": "○○ 어린이라고 부른다"
+        },
+        {
+          "kind": "tone",
+          "content": "했습니다체로 쓴다"
+        }
+      ],
+      "8": [
+        {
+          "kind": "tone",
+          "content": "한 줄에 한두 문장 사실만 짧게 쓴다"
+        },
+        {
+          "kind": "tone",
+          "content": "이모티콘 느낌표 물결표를 쓰지 않는다"
+        },
+        {
+          "kind": "tone",
+          "content": "○○ 어린이라고 부른다"
+        },
+        {
+          "kind": "tone",
+          "content": "했습니다체로 쓴다"
+        },
+        {
+          "kind": "tone",
+          "content": "놀이 이름은 줄이지 않아요"
+        },
+        {
+          "kind": "tone",
+          "content": "어려운 한자말을 풀어서 적어요"
+        },
+        {
+          "kind": "tone",
+          "content": "한 문장에 같은 조사를 거듭 쓰지 않아요"
+        },
+        {
+          "kind": "tone",
+          "content": "비교하는 표현을 피해요"
+        }
+      ],
+      "12": [
+        {
+          "kind": "tone",
+          "content": "한 줄에 한두 문장 사실만 짧게 쓴다"
+        },
+        {
+          "kind": "tone",
+          "content": "이모티콘 느낌표 물결표를 쓰지 않는다"
+        },
+        {
+          "kind": "tone",
+          "content": "○○ 어린이라고 부른다"
+        },
+        {
+          "kind": "tone",
+          "content": "했습니다체로 쓴다"
+        },
+        {
+          "kind": "tone",
+          "content": "놀이 이름은 줄이지 않아요"
+        },
+        {
+          "kind": "tone",
+          "content": "어려운 한자말을 풀어서 적어요"
+        },
+        {
+          "kind": "tone",
+          "content": "한 문장에 같은 조사를 거듭 쓰지 않아요"
+        },
+        {
+          "kind": "tone",
+          "content": "비교하는 표현을 피해요"
+        },
+        {
+          "kind": "tone",
+          "content": "시간 순서대로 적어요"
+        },
+        {
+          "kind": "tone",
+          "content": "관찰한 행동을 먼저 적어요"
+        },
+        {
+          "kind": "tone",
+          "content": "반복하는 낱말을 줄여요"
+        },
+        {
+          "kind": "tone",
+          "content": "한 문단에 한 가지 이야기를 담아요"
+        }
+      ],
+      "all": [
+        {
+          "kind": "tone",
+          "content": "한 줄에 한두 문장 사실만 짧게 쓴다"
+        },
+        {
+          "kind": "tone",
+          "content": "이모티콘 느낌표 물결표를 쓰지 않는다"
+        },
+        {
+          "kind": "tone",
+          "content": "○○ 어린이라고 부른다"
+        },
+        {
+          "kind": "tone",
+          "content": "했습니다체로 쓴다"
+        },
+        {
+          "kind": "tone",
+          "content": "놀이 이름은 줄이지 않아요"
+        },
+        {
+          "kind": "tone",
+          "content": "어려운 한자말을 풀어서 적어요"
+        },
+        {
+          "kind": "tone",
+          "content": "한 문장에 같은 조사를 거듭 쓰지 않아요"
+        },
+        {
+          "kind": "tone",
+          "content": "비교하는 표현을 피해요"
+        },
+        {
+          "kind": "tone",
+          "content": "시간 순서대로 적어요"
+        },
+        {
+          "kind": "tone",
+          "content": "관찰한 행동을 먼저 적어요"
+        },
+        {
+          "kind": "tone",
+          "content": "반복하는 낱말을 줄여요"
+        },
+        {
+          "kind": "tone",
+          "content": "한 문단에 한 가지 이야기를 담아요"
+        },
+        {
+          "kind": "tone",
+          "content": "주어가 바뀌면 이름을 밝혀요"
+        },
+        {
+          "kind": "tone",
+          "content": "외래어보다 익숙한 말을 써요"
+        },
+        {
+          "kind": "tone",
+          "content": "쉬운 낱말을 골라요"
+        },
+        {
+          "kind": "tone",
+          "content": "긴 문장은 둘로 나눠요"
+        }
+      ]
+    },
+    "C": {
+      "4": [
+        {
+          "kind": "tone",
+          "content": "이모티콘은 줄마다 많아야 한 개만 쓴다"
+        },
+        {
+          "kind": "tone",
+          "content": "메모 사실 하나마다 한 문장씩 감탄하듯 풀어 쓰고 사실은 더하지 않는다"
+        },
+        {
+          "kind": "tone",
+          "content": "했답니다와 했어요처럼 느낌표와 물결표를 자주 쓴다"
+        },
+        {
+          "kind": "tone",
+          "content": "받침 있는 이름에는 이를 붙여 우리 다온이처럼 부르고 없는 이름은 우리 나래처럼 부른다"
+        }
+      ],
+      "8": [
+        {
+          "kind": "tone",
+          "content": "이모티콘은 줄마다 많아야 한 개만 쓴다"
+        },
+        {
+          "kind": "tone",
+          "content": "메모 사실 하나마다 한 문장씩 감탄하듯 풀어 쓰고 사실은 더하지 않는다"
+        },
+        {
+          "kind": "tone",
+          "content": "했답니다와 했어요처럼 느낌표와 물결표를 자주 쓴다"
+        },
+        {
+          "kind": "tone",
+          "content": "받침 있는 이름에는 이를 붙여 우리 다온이처럼 부르고 없는 이름은 우리 나래처럼 부른다"
+        },
+        {
+          "kind": "tone",
+          "content": "놀이 이름은 줄이지 않아요"
+        },
+        {
+          "kind": "tone",
+          "content": "어려운 한자말을 풀어서 적어요"
+        },
+        {
+          "kind": "tone",
+          "content": "한 문장에 같은 조사를 거듭 쓰지 않아요"
+        },
+        {
+          "kind": "tone",
+          "content": "비교하는 표현을 피해요"
+        }
+      ],
+      "12": [
+        {
+          "kind": "tone",
+          "content": "이모티콘은 줄마다 많아야 한 개만 쓴다"
+        },
+        {
+          "kind": "tone",
+          "content": "메모 사실 하나마다 한 문장씩 감탄하듯 풀어 쓰고 사실은 더하지 않는다"
+        },
+        {
+          "kind": "tone",
+          "content": "했답니다와 했어요처럼 느낌표와 물결표를 자주 쓴다"
+        },
+        {
+          "kind": "tone",
+          "content": "받침 있는 이름에는 이를 붙여 우리 다온이처럼 부르고 없는 이름은 우리 나래처럼 부른다"
+        },
+        {
+          "kind": "tone",
+          "content": "놀이 이름은 줄이지 않아요"
+        },
+        {
+          "kind": "tone",
+          "content": "어려운 한자말을 풀어서 적어요"
+        },
+        {
+          "kind": "tone",
+          "content": "한 문장에 같은 조사를 거듭 쓰지 않아요"
+        },
+        {
+          "kind": "tone",
+          "content": "비교하는 표현을 피해요"
+        },
+        {
+          "kind": "tone",
+          "content": "시간 순서대로 적어요"
+        },
+        {
+          "kind": "tone",
+          "content": "관찰한 행동을 먼저 적어요"
+        },
+        {
+          "kind": "tone",
+          "content": "반복하는 낱말을 줄여요"
+        },
+        {
+          "kind": "tone",
+          "content": "한 문단에 한 가지 이야기를 담아요"
+        }
+      ],
+      "all": [
+        {
+          "kind": "tone",
+          "content": "이모티콘은 줄마다 많아야 한 개만 쓴다"
+        },
+        {
+          "kind": "tone",
+          "content": "메모 사실 하나마다 한 문장씩 감탄하듯 풀어 쓰고 사실은 더하지 않는다"
+        },
+        {
+          "kind": "tone",
+          "content": "했답니다와 했어요처럼 느낌표와 물결표를 자주 쓴다"
+        },
+        {
+          "kind": "tone",
+          "content": "받침 있는 이름에는 이를 붙여 우리 다온이처럼 부르고 없는 이름은 우리 나래처럼 부른다"
+        },
+        {
+          "kind": "tone",
+          "content": "놀이 이름은 줄이지 않아요"
+        },
+        {
+          "kind": "tone",
+          "content": "어려운 한자말을 풀어서 적어요"
+        },
+        {
+          "kind": "tone",
+          "content": "한 문장에 같은 조사를 거듭 쓰지 않아요"
+        },
+        {
+          "kind": "tone",
+          "content": "비교하는 표현을 피해요"
+        },
+        {
+          "kind": "tone",
+          "content": "시간 순서대로 적어요"
+        },
+        {
+          "kind": "tone",
+          "content": "관찰한 행동을 먼저 적어요"
+        },
+        {
+          "kind": "tone",
+          "content": "반복하는 낱말을 줄여요"
+        },
+        {
+          "kind": "tone",
+          "content": "한 문단에 한 가지 이야기를 담아요"
+        },
+        {
+          "kind": "tone",
+          "content": "주어가 바뀌면 이름을 밝혀요"
+        },
+        {
+          "kind": "tone",
+          "content": "외래어보다 익숙한 말을 써요"
+        },
+        {
+          "kind": "tone",
+          "content": "쉬운 낱말을 골라요"
+        },
+        {
+          "kind": "tone",
+          "content": "긴 문장은 둘로 나눠요"
+        }
+      ]
+    }
+  },
+  "cases": [
+    {
+      "case": 1,
+      "date": "2026-11-16",
+      "persona": "A",
+      "size": "4",
+      "input_tokens": [
+        2865,
+        2865,
+        2865
+      ]
+    },
+    {
+      "case": 1,
+      "date": "2026-11-16",
+      "persona": "A",
+      "size": "8",
+      "input_tokens": [
+        2949,
+        2949,
+        2949
+      ]
+    },
+    {
+      "case": 1,
+      "date": "2026-11-16",
+      "persona": "A",
+      "size": "12",
+      "input_tokens": [
+        3027,
+        3027,
+        3027
+      ]
+    },
+    {
+      "case": 1,
+      "date": "2026-11-16",
+      "persona": "A",
+      "size": "all",
+      "input_tokens": [
+        3112,
+        3112,
+        3112
+      ]
+    },
+    {
+      "case": 2,
+      "date": "2026-11-16",
+      "persona": "B",
+      "size": "4",
+      "input_tokens": [
+        2797,
+        2797,
+        2797
+      ]
+    },
+    {
+      "case": 2,
+      "date": "2026-11-16",
+      "persona": "B",
+      "size": "8",
+      "input_tokens": [
+        2881,
+        2881,
+        2881
+      ]
+    },
+    {
+      "case": 2,
+      "date": "2026-11-16",
+      "persona": "B",
+      "size": "12",
+      "input_tokens": [
+        2959,
+        2959,
+        2959
+      ]
+    },
+    {
+      "case": 2,
+      "date": "2026-11-16",
+      "persona": "B",
+      "size": "all",
+      "input_tokens": [
+        3044,
+        3044,
+        3044
+      ]
+    },
+    {
+      "case": 3,
+      "date": "2026-11-16",
+      "persona": "C",
+      "size": "4",
+      "input_tokens": [
+        2849,
+        2849,
+        2849
+      ]
+    },
+    {
+      "case": 3,
+      "date": "2026-11-16",
+      "persona": "C",
+      "size": "8",
+      "input_tokens": [
+        2933,
+        2933,
+        2933
+      ]
+    },
+    {
+      "case": 3,
+      "date": "2026-11-16",
+      "persona": "C",
+      "size": "12",
+      "input_tokens": [
+        3011,
+        3011,
+        3011
+      ]
+    },
+    {
+      "case": 3,
+      "date": "2026-11-16",
+      "persona": "C",
+      "size": "all",
+      "input_tokens": [
+        3096,
+        3096,
+        3096
+      ]
+    },
+    {
+      "case": 4,
+      "date": "2026-11-16",
+      "persona": "A",
+      "size": "4",
+      "input_tokens": [
+        2860,
+        2860,
+        2860
+      ]
+    },
+    {
+      "case": 4,
+      "date": "2026-11-16",
+      "persona": "A",
+      "size": "8",
+      "input_tokens": [
+        2944,
+        2944,
+        2944
+      ]
+    },
+    {
+      "case": 4,
+      "date": "2026-11-16",
+      "persona": "A",
+      "size": "12",
+      "input_tokens": [
+        3022,
+        3022,
+        3022
+      ]
+    },
+    {
+      "case": 4,
+      "date": "2026-11-16",
+      "persona": "A",
+      "size": "all",
+      "input_tokens": [
+        3107,
+        3107,
+        3107
+      ]
+    },
+    {
+      "case": 5,
+      "date": "2026-11-16",
+      "persona": "B",
+      "size": "4",
+      "input_tokens": [
+        2809,
+        2809,
+        2809
+      ]
+    },
+    {
+      "case": 5,
+      "date": "2026-11-16",
+      "persona": "B",
+      "size": "8",
+      "input_tokens": [
+        2893,
+        2893,
+        2893
+      ]
+    },
+    {
+      "case": 5,
+      "date": "2026-11-16",
+      "persona": "B",
+      "size": "12",
+      "input_tokens": [
+        2971,
+        2971,
+        2971
+      ]
+    },
+    {
+      "case": 5,
+      "date": "2026-11-16",
+      "persona": "B",
+      "size": "all",
+      "input_tokens": [
+        3056,
+        3056,
+        3056
+      ]
+    },
+    {
+      "case": 6,
+      "date": "2026-11-16",
+      "persona": "C",
+      "size": "4",
+      "input_tokens": [
+        2838,
+        2838,
+        2838
+      ]
+    },
+    {
+      "case": 6,
+      "date": "2026-11-16",
+      "persona": "C",
+      "size": "8",
+      "input_tokens": [
+        2922,
+        2922,
+        2922
+      ]
+    },
+    {
+      "case": 6,
+      "date": "2026-11-16",
+      "persona": "C",
+      "size": "12",
+      "input_tokens": [
+        3000,
+        3000,
+        3000
+      ]
+    },
+    {
+      "case": 6,
+      "date": "2026-11-16",
+      "persona": "C",
+      "size": "all",
+      "input_tokens": [
+        3085,
+        3085,
+        3085
+      ]
+    },
+    {
+      "case": 7,
+      "date": "2026-11-17",
+      "persona": "A",
+      "size": "4",
+      "input_tokens": [
+        2858,
+        2858,
+        2858
+      ]
+    },
+    {
+      "case": 7,
+      "date": "2026-11-17",
+      "persona": "A",
+      "size": "8",
+      "input_tokens": [
+        2942,
+        2942,
+        2942
+      ]
+    },
+    {
+      "case": 7,
+      "date": "2026-11-17",
+      "persona": "A",
+      "size": "12",
+      "input_tokens": [
+        3020,
+        3020,
+        3020
+      ]
+    },
+    {
+      "case": 7,
+      "date": "2026-11-17",
+      "persona": "A",
+      "size": "all",
+      "input_tokens": [
+        3105,
+        3105,
+        3105
+      ]
+    },
+    {
+      "case": 8,
+      "date": "2026-11-17",
+      "persona": "B",
+      "size": "4",
+      "input_tokens": [
+        2797,
+        2797,
+        2797
+      ]
+    },
+    {
+      "case": 8,
+      "date": "2026-11-17",
+      "persona": "B",
+      "size": "8",
+      "input_tokens": [
+        2881,
+        2881,
+        2881
+      ]
+    },
+    {
+      "case": 8,
+      "date": "2026-11-17",
+      "persona": "B",
+      "size": "12",
+      "input_tokens": [
+        2959,
+        2959,
+        2959
+      ]
+    },
+    {
+      "case": 8,
+      "date": "2026-11-17",
+      "persona": "B",
+      "size": "all",
+      "input_tokens": [
+        3044,
+        3044,
+        3044
+      ]
+    },
+    {
+      "case": 9,
+      "date": "2026-11-17",
+      "persona": "C",
+      "size": "4",
+      "input_tokens": [
+        2843,
+        2843,
+        2843
+      ]
+    },
+    {
+      "case": 9,
+      "date": "2026-11-17",
+      "persona": "C",
+      "size": "8",
+      "input_tokens": [
+        2927,
+        2927,
+        2927
+      ]
+    },
+    {
+      "case": 9,
+      "date": "2026-11-17",
+      "persona": "C",
+      "size": "12",
+      "input_tokens": [
+        3005,
+        3005,
+        3005
+      ]
+    },
+    {
+      "case": 9,
+      "date": "2026-11-17",
+      "persona": "C",
+      "size": "all",
+      "input_tokens": [
+        3090,
+        3090,
+        3090
+      ]
+    },
+    {
+      "case": 10,
+      "date": "2026-11-17",
+      "persona": "A",
+      "size": "4",
+      "input_tokens": [
+        2857,
+        2857,
+        2857
+      ]
+    },
+    {
+      "case": 10,
+      "date": "2026-11-17",
+      "persona": "A",
+      "size": "8",
+      "input_tokens": [
+        2941,
+        2941,
+        2941
+      ]
+    },
+    {
+      "case": 10,
+      "date": "2026-11-17",
+      "persona": "A",
+      "size": "12",
+      "input_tokens": [
+        3019,
+        3019,
+        3019
+      ]
+    },
+    {
+      "case": 10,
+      "date": "2026-11-17",
+      "persona": "A",
+      "size": "all",
+      "input_tokens": [
+        3104,
+        3104,
+        3104
+      ]
+    },
+    {
+      "case": 11,
+      "date": "2026-11-17",
+      "persona": "B",
+      "size": "4",
+      "input_tokens": [
+        2831,
+        2831,
+        2831
+      ]
+    },
+    {
+      "case": 11,
+      "date": "2026-11-17",
+      "persona": "B",
+      "size": "8",
+      "input_tokens": [
+        2915,
+        2915,
+        2915
+      ]
+    },
+    {
+      "case": 11,
+      "date": "2026-11-17",
+      "persona": "B",
+      "size": "12",
+      "input_tokens": [
+        2993,
+        2993,
+        2993
+      ]
+    },
+    {
+      "case": 11,
+      "date": "2026-11-17",
+      "persona": "B",
+      "size": "all",
+      "input_tokens": [
+        3078,
+        3078,
+        3078
+      ]
+    },
+    {
+      "case": 12,
+      "date": "2026-11-17",
+      "persona": "C",
+      "size": "4",
+      "input_tokens": [
+        2844,
+        2844,
+        2844
+      ]
+    },
+    {
+      "case": 12,
+      "date": "2026-11-17",
+      "persona": "C",
+      "size": "8",
+      "input_tokens": [
+        2928,
+        2928,
+        2928
+      ]
+    },
+    {
+      "case": 12,
+      "date": "2026-11-17",
+      "persona": "C",
+      "size": "12",
+      "input_tokens": [
+        3006,
+        3006,
+        3006
+      ]
+    },
+    {
+      "case": 12,
+      "date": "2026-11-17",
+      "persona": "C",
+      "size": "all",
+      "input_tokens": [
+        3091,
+        3091,
+        3091
+      ]
+    },
+    {
+      "case": 13,
+      "date": "2026-11-18",
+      "persona": "A",
+      "size": "4",
+      "input_tokens": [
+        2875,
+        2875,
+        2875
+      ]
+    },
+    {
+      "case": 13,
+      "date": "2026-11-18",
+      "persona": "A",
+      "size": "8",
+      "input_tokens": [
+        2959,
+        2959,
+        2959
+      ]
+    },
+    {
+      "case": 13,
+      "date": "2026-11-18",
+      "persona": "A",
+      "size": "12",
+      "input_tokens": [
+        3037,
+        3037,
+        3037
+      ]
+    },
+    {
+      "case": 13,
+      "date": "2026-11-18",
+      "persona": "A",
+      "size": "all",
+      "input_tokens": [
+        3122,
+        3122,
+        3122
+      ]
+    },
+    {
+      "case": 14,
+      "date": "2026-11-18",
+      "persona": "B",
+      "size": "4",
+      "input_tokens": [
+        2825,
+        2825,
+        2825
+      ]
+    },
+    {
+      "case": 14,
+      "date": "2026-11-18",
+      "persona": "B",
+      "size": "8",
+      "input_tokens": [
+        2909,
+        2909,
+        2909
+      ]
+    },
+    {
+      "case": 14,
+      "date": "2026-11-18",
+      "persona": "B",
+      "size": "12",
+      "input_tokens": [
+        2987,
+        2987,
+        2987
+      ]
+    },
+    {
+      "case": 14,
+      "date": "2026-11-18",
+      "persona": "B",
+      "size": "all",
+      "input_tokens": [
+        3072,
+        3072,
+        3072
+      ]
+    },
+    {
+      "case": 15,
+      "date": "2026-11-18",
+      "persona": "C",
+      "size": "4",
+      "input_tokens": [
+        2857,
+        2857,
+        2857
+      ]
+    },
+    {
+      "case": 15,
+      "date": "2026-11-18",
+      "persona": "C",
+      "size": "8",
+      "input_tokens": [
+        2941,
+        2941,
+        2941
+      ]
+    },
+    {
+      "case": 15,
+      "date": "2026-11-18",
+      "persona": "C",
+      "size": "12",
+      "input_tokens": [
+        3019,
+        3019,
+        3019
+      ]
+    },
+    {
+      "case": 15,
+      "date": "2026-11-18",
+      "persona": "C",
+      "size": "all",
+      "input_tokens": [
+        3104,
+        3104,
+        3104
+      ]
+    },
+    {
+      "case": 16,
+      "date": "2026-11-18",
+      "persona": "A",
+      "size": "4",
+      "input_tokens": [
+        2872,
+        2872,
+        2872
+      ]
+    },
+    {
+      "case": 16,
+      "date": "2026-11-18",
+      "persona": "A",
+      "size": "8",
+      "input_tokens": [
+        2956,
+        2956,
+        2956
+      ]
+    },
+    {
+      "case": 16,
+      "date": "2026-11-18",
+      "persona": "A",
+      "size": "12",
+      "input_tokens": [
+        3034,
+        3034,
+        3034
+      ]
+    },
+    {
+      "case": 16,
+      "date": "2026-11-18",
+      "persona": "A",
+      "size": "all",
+      "input_tokens": [
+        3119,
+        3119,
+        3119
+      ]
+    },
+    {
+      "case": 17,
+      "date": "2026-11-18",
+      "persona": "B",
+      "size": "4",
+      "input_tokens": [
+        2821,
+        2821,
+        2821
+      ]
+    },
+    {
+      "case": 17,
+      "date": "2026-11-18",
+      "persona": "B",
+      "size": "8",
+      "input_tokens": [
+        2905,
+        2905,
+        2905
+      ]
+    },
+    {
+      "case": 17,
+      "date": "2026-11-18",
+      "persona": "B",
+      "size": "12",
+      "input_tokens": [
+        2983,
+        2983,
+        2983
+      ]
+    },
+    {
+      "case": 17,
+      "date": "2026-11-18",
+      "persona": "B",
+      "size": "all",
+      "input_tokens": [
+        3068,
+        3068,
+        3068
+      ]
+    },
+    {
+      "case": 18,
+      "date": "2026-11-18",
+      "persona": "C",
+      "size": "4",
+      "input_tokens": [
+        2861,
+        2861,
+        2861
+      ]
+    },
+    {
+      "case": 18,
+      "date": "2026-11-18",
+      "persona": "C",
+      "size": "8",
+      "input_tokens": [
+        2945,
+        2945,
+        2945
+      ]
+    },
+    {
+      "case": 18,
+      "date": "2026-11-18",
+      "persona": "C",
+      "size": "12",
+      "input_tokens": [
+        3023,
+        3023,
+        3023
+      ]
+    },
+    {
+      "case": 18,
+      "date": "2026-11-18",
+      "persona": "C",
+      "size": "all",
+      "input_tokens": [
+        3108,
+        3108,
+        3108
+      ]
+    },
+    {
+      "case": 19,
+      "date": "2026-11-19",
+      "persona": "A",
+      "size": "4",
+      "input_tokens": [
+        2889,
+        2889,
+        2889
+      ]
+    },
+    {
+      "case": 19,
+      "date": "2026-11-19",
+      "persona": "A",
+      "size": "8",
+      "input_tokens": [
+        2973,
+        2973,
+        2973
+      ]
+    },
+    {
+      "case": 19,
+      "date": "2026-11-19",
+      "persona": "A",
+      "size": "12",
+      "input_tokens": [
+        3051,
+        3051,
+        3051
+      ]
+    },
+    {
+      "case": 19,
+      "date": "2026-11-19",
+      "persona": "A",
+      "size": "all",
+      "input_tokens": [
+        3136,
+        3136,
+        3136
+      ]
+    },
+    {
+      "case": 20,
+      "date": "2026-11-19",
+      "persona": "B",
+      "size": "4",
+      "input_tokens": [
+        2894,
+        2894,
+        2894
+      ]
+    },
+    {
+      "case": 20,
+      "date": "2026-11-19",
+      "persona": "B",
+      "size": "8",
+      "input_tokens": [
+        2978,
+        2978,
+        2978
+      ]
+    },
+    {
+      "case": 20,
+      "date": "2026-11-19",
+      "persona": "B",
+      "size": "12",
+      "input_tokens": [
+        3056,
+        3056,
+        3056
+      ]
+    },
+    {
+      "case": 20,
+      "date": "2026-11-19",
+      "persona": "B",
+      "size": "all",
+      "input_tokens": [
+        3141,
+        3141,
+        3141
+      ]
+    },
+    {
+      "case": 21,
+      "date": "2026-11-19",
+      "persona": "C",
+      "size": "4",
+      "input_tokens": [
+        2935,
+        2935,
+        2935
+      ]
+    },
+    {
+      "case": 21,
+      "date": "2026-11-19",
+      "persona": "C",
+      "size": "8",
+      "input_tokens": [
+        3019,
+        3019,
+        3019
+      ]
+    },
+    {
+      "case": 21,
+      "date": "2026-11-19",
+      "persona": "C",
+      "size": "12",
+      "input_tokens": [
+        3097,
+        3097,
+        3097
+      ]
+    },
+    {
+      "case": 21,
+      "date": "2026-11-19",
+      "persona": "C",
+      "size": "all",
+      "input_tokens": [
+        3182,
+        3182,
+        3182
+      ]
+    },
+    {
+      "case": 22,
+      "date": "2026-11-19",
+      "persona": "A",
+      "size": "4",
+      "input_tokens": [
+        2955,
+        2955,
+        2955
+      ]
+    },
+    {
+      "case": 22,
+      "date": "2026-11-19",
+      "persona": "A",
+      "size": "8",
+      "input_tokens": [
+        3039,
+        3039,
+        3039
+      ]
+    },
+    {
+      "case": 22,
+      "date": "2026-11-19",
+      "persona": "A",
+      "size": "12",
+      "input_tokens": [
+        3117,
+        3117,
+        3117
+      ]
+    },
+    {
+      "case": 22,
+      "date": "2026-11-19",
+      "persona": "A",
+      "size": "all",
+      "input_tokens": [
+        3202,
+        3202,
+        3202
+      ]
+    },
+    {
+      "case": 23,
+      "date": "2026-11-19",
+      "persona": "B",
+      "size": "4",
+      "input_tokens": [
+        2837,
+        2837,
+        2837
+      ]
+    },
+    {
+      "case": 23,
+      "date": "2026-11-19",
+      "persona": "B",
+      "size": "8",
+      "input_tokens": [
+        2921,
+        2921,
+        2921
+      ]
+    },
+    {
+      "case": 23,
+      "date": "2026-11-19",
+      "persona": "B",
+      "size": "12",
+      "input_tokens": [
+        2999,
+        2999,
+        2999
+      ]
+    },
+    {
+      "case": 23,
+      "date": "2026-11-19",
+      "persona": "B",
+      "size": "all",
+      "input_tokens": [
+        3084,
+        3084,
+        3084
+      ]
+    },
+    {
+      "case": 24,
+      "date": "2026-11-19",
+      "persona": "C",
+      "size": "4",
+      "input_tokens": [
+        2877,
+        2877,
+        2877
+      ]
+    },
+    {
+      "case": 24,
+      "date": "2026-11-19",
+      "persona": "C",
+      "size": "8",
+      "input_tokens": [
+        2961,
+        2961,
+        2961
+      ]
+    },
+    {
+      "case": 24,
+      "date": "2026-11-19",
+      "persona": "C",
+      "size": "12",
+      "input_tokens": [
+        3039,
+        3039,
+        3039
+      ]
+    },
+    {
+      "case": 24,
+      "date": "2026-11-19",
+      "persona": "C",
+      "size": "all",
+      "input_tokens": [
+        3124,
+        3124,
+        3124
+      ]
+    },
+    {
+      "case": 25,
+      "date": "2026-11-20",
+      "persona": "A",
+      "size": "4",
+      "input_tokens": [
+        2877,
+        2877,
+        2877
+      ]
+    },
+    {
+      "case": 25,
+      "date": "2026-11-20",
+      "persona": "A",
+      "size": "8",
+      "input_tokens": [
+        2961,
+        2961,
+        2961
+      ]
+    },
+    {
+      "case": 25,
+      "date": "2026-11-20",
+      "persona": "A",
+      "size": "12",
+      "input_tokens": [
+        3039,
+        3039,
+        3039
+      ]
+    },
+    {
+      "case": 25,
+      "date": "2026-11-20",
+      "persona": "A",
+      "size": "all",
+      "input_tokens": [
+        3124,
+        3124,
+        3124
+      ]
+    },
+    {
+      "case": 26,
+      "date": "2026-11-20",
+      "persona": "B",
+      "size": "4",
+      "input_tokens": [
+        2822,
+        2822,
+        2822
+      ]
+    },
+    {
+      "case": 26,
+      "date": "2026-11-20",
+      "persona": "B",
+      "size": "8",
+      "input_tokens": [
+        2906,
+        2906,
+        2906
+      ]
+    },
+    {
+      "case": 26,
+      "date": "2026-11-20",
+      "persona": "B",
+      "size": "12",
+      "input_tokens": [
+        2984,
+        2984,
+        2984
+      ]
+    },
+    {
+      "case": 26,
+      "date": "2026-11-20",
+      "persona": "B",
+      "size": "all",
+      "input_tokens": [
+        3069,
+        3069,
+        3069
+      ]
+    },
+    {
+      "case": 27,
+      "date": "2026-11-20",
+      "persona": "C",
+      "size": "4",
+      "input_tokens": [
+        2870,
+        2870,
+        2870
+      ]
+    },
+    {
+      "case": 27,
+      "date": "2026-11-20",
+      "persona": "C",
+      "size": "8",
+      "input_tokens": [
+        2954,
+        2954,
+        2954
+      ]
+    },
+    {
+      "case": 27,
+      "date": "2026-11-20",
+      "persona": "C",
+      "size": "12",
+      "input_tokens": [
+        3032,
+        3032,
+        3032
+      ]
+    },
+    {
+      "case": 27,
+      "date": "2026-11-20",
+      "persona": "C",
+      "size": "all",
+      "input_tokens": [
+        3117,
+        3117,
+        3117
+      ]
+    },
+    {
+      "case": 28,
+      "date": "2026-11-20",
+      "persona": "A",
+      "size": "4",
+      "input_tokens": [
+        2877,
+        2877,
+        2877
+      ]
+    },
+    {
+      "case": 28,
+      "date": "2026-11-20",
+      "persona": "A",
+      "size": "8",
+      "input_tokens": [
+        2961,
+        2961,
+        2961
+      ]
+    },
+    {
+      "case": 28,
+      "date": "2026-11-20",
+      "persona": "A",
+      "size": "12",
+      "input_tokens": [
+        3039,
+        3039,
+        3039
+      ]
+    },
+    {
+      "case": 28,
+      "date": "2026-11-20",
+      "persona": "A",
+      "size": "all",
+      "input_tokens": [
+        3124,
+        3124,
+        3124
+      ]
+    },
+    {
+      "case": 29,
+      "date": "2026-11-20",
+      "persona": "B",
+      "size": "4",
+      "input_tokens": [
+        2827,
+        2827,
+        2827
+      ]
+    },
+    {
+      "case": 29,
+      "date": "2026-11-20",
+      "persona": "B",
+      "size": "8",
+      "input_tokens": [
+        2911,
+        2911,
+        2911
+      ]
+    },
+    {
+      "case": 29,
+      "date": "2026-11-20",
+      "persona": "B",
+      "size": "12",
+      "input_tokens": [
+        2989,
+        2989,
+        2989
+      ]
+    },
+    {
+      "case": 29,
+      "date": "2026-11-20",
+      "persona": "B",
+      "size": "all",
+      "input_tokens": [
+        3074,
+        3074,
+        3074
+      ]
+    },
+    {
+      "case": 30,
+      "date": "2026-11-20",
+      "persona": "C",
+      "size": "4",
+      "input_tokens": [
+        2868,
+        2868,
+        2868
+      ]
+    },
+    {
+      "case": 30,
+      "date": "2026-11-20",
+      "persona": "C",
+      "size": "8",
+      "input_tokens": [
+        2952,
+        2952,
+        2952
+      ]
+    },
+    {
+      "case": 30,
+      "date": "2026-11-20",
+      "persona": "C",
+      "size": "12",
+      "input_tokens": [
+        3030,
+        3030,
+        3030
+      ]
+    },
+    {
+      "case": 30,
+      "date": "2026-11-20",
+      "persona": "C",
+      "size": "all",
+      "input_tokens": [
+        3115,
+        3115,
+        3115
+      ]
+    }
+  ]
+}

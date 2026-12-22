@@ -236,7 +236,7 @@ def _generate(entry, children, *, regenerated_by=None):
                "roster_names": [c.display_name for c in children], "children": [],
                "menu": {"document_id": menu.id, "title": menu.title, "text": meal}}
     from app.modules.daily_notes.review import teacher_supplies_check, next_attendance, notice_supplies
-    from app.modules.documents import search
+    from app.modules.documents import ports as documents
 
     def lookup(query, day=entry.note_date):
         state = store.state()
@@ -251,7 +251,7 @@ def _generate(entry, children, *, regenerated_by=None):
                 ]
         if not query:
             return rows
-        ranked = search.rank(rows, query, day, len(rows))
+        ranked = documents.rank_chunks(rows, query, day, len(rows))
         selected = {r["chunk_id"] for r in ranked if r["score"] == ranked[0]["score"]}
         return [row for row in rows if row["id"] in selected]
 

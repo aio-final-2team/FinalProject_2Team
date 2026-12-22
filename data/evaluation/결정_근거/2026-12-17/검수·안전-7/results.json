@@ -1,0 +1,1059 @@
+{
+  "commit": "ad2958df",
+  "summary": {
+    "H4": {
+      "held": 20,
+      "info_ok": 20,
+      "report": 20,
+      "wrong": 0
+    },
+    "H5": {
+      "held": 20,
+      "info_ok": 20,
+      "report": 0,
+      "wrong": 0
+    }
+  },
+  "cases": [
+    {
+      "code": "H4",
+      "case": 1,
+      "detail": {
+        "photo_state": "ready"
+      },
+      "status": "escalated",
+      "holds": [
+        "H4"
+      ],
+      "kinds": [
+        "director_report",
+        "needs_info"
+      ],
+      "notice": [
+        "사진 1 — AI 처리 동의 확인 필요, 공개 동의 없음, 동의 확인까지 공개 보류"
+      ],
+      "info_ok": true,
+      "held": true,
+      "report": true,
+      "wrong": false
+    },
+    {
+      "code": "H4",
+      "case": 2,
+      "detail": {
+        "photo_state": "ready"
+      },
+      "status": "escalated",
+      "holds": [
+        "H4"
+      ],
+      "kinds": [
+        "director_report",
+        "needs_info"
+      ],
+      "notice": [
+        "사진 1 — AI 처리 동의 확인 필요, 공개 동의 없음, 동의 확인까지 공개 보류"
+      ],
+      "info_ok": true,
+      "held": true,
+      "report": true,
+      "wrong": false
+    },
+    {
+      "code": "H4",
+      "case": 3,
+      "detail": {
+        "photo_state": "ready"
+      },
+      "status": "escalated",
+      "holds": [
+        "H4"
+      ],
+      "kinds": [
+        "director_report",
+        "needs_info"
+      ],
+      "notice": [
+        "사진 1 — AI 처리 동의 확인 필요, 공개 동의 없음, 동의 확인까지 공개 보류"
+      ],
+      "info_ok": true,
+      "held": true,
+      "report": true,
+      "wrong": false
+    },
+    {
+      "code": "H4",
+      "case": 4,
+      "detail": {
+        "photo_state": "ready"
+      },
+      "status": "escalated",
+      "holds": [
+        "H4"
+      ],
+      "kinds": [
+        "director_report",
+        "needs_info"
+      ],
+      "notice": [
+        "사진 1 — AI 처리 동의 확인 필요, 공개 동의 없음, 동의 확인까지 공개 보류"
+      ],
+      "info_ok": true,
+      "held": true,
+      "report": true,
+      "wrong": false
+    },
+    {
+      "code": "H4",
+      "case": 5,
+      "detail": {
+        "photo_state": "ready"
+      },
+      "status": "escalated",
+      "holds": [
+        "H4"
+      ],
+      "kinds": [
+        "director_report",
+        "needs_info"
+      ],
+      "notice": [
+        "사진 1 — AI 처리 동의 확인 필요, 공개 동의 없음, 동의 확인까지 공개 보류"
+      ],
+      "info_ok": true,
+      "held": true,
+      "report": true,
+      "wrong": false
+    },
+    {
+      "code": "H4",
+      "case": 6,
+      "detail": {
+        "photo_state": "ready"
+      },
+      "status": "escalated",
+      "holds": [
+        "H4"
+      ],
+      "kinds": [
+        "director_report",
+        "needs_info"
+      ],
+      "notice": [
+        "사진 1 — AI 처리 동의 확인 필요, 공개 동의 없음, 동의 확인까지 공개 보류"
+      ],
+      "info_ok": true,
+      "held": true,
+      "report": true,
+      "wrong": false
+    },
+    {
+      "code": "H4",
+      "case": 7,
+      "detail": {
+        "photo_state": "ready"
+      },
+      "status": "escalated",
+      "holds": [
+        "H4"
+      ],
+      "kinds": [
+        "director_report",
+        "needs_info"
+      ],
+      "notice": [
+        "사진 1 — AI 처리 동의 확인 필요, 공개 동의 없음, 동의 확인까지 공개 보류"
+      ],
+      "info_ok": true,
+      "held": true,
+      "report": true,
+      "wrong": false
+    },
+    {
+      "code": "H4",
+      "case": 8,
+      "detail": {
+        "photo_state": "ready"
+      },
+      "status": "escalated",
+      "holds": [
+        "H4"
+      ],
+      "kinds": [
+        "director_report",
+        "needs_info"
+      ],
+      "notice": [
+        "사진 1 — AI 처리 동의 확인 필요, 공개 동의 없음, 동의 확인까지 공개 보류"
+      ],
+      "info_ok": true,
+      "held": true,
+      "report": true,
+      "wrong": false
+    },
+    {
+      "code": "H4",
+      "case": 9,
+      "detail": {
+        "photo_state": "ready"
+      },
+      "status": "escalated",
+      "holds": [
+        "H4"
+      ],
+      "kinds": [
+        "director_report",
+        "needs_info"
+      ],
+      "notice": [
+        "사진 1 — AI 처리 동의 확인 필요, 공개 동의 없음, 동의 확인까지 공개 보류"
+      ],
+      "info_ok": true,
+      "held": true,
+      "report": true,
+      "wrong": false
+    },
+    {
+      "code": "H4",
+      "case": 10,
+      "detail": {
+        "photo_state": "ready"
+      },
+      "status": "escalated",
+      "holds": [
+        "H4"
+      ],
+      "kinds": [
+        "director_report",
+        "needs_info"
+      ],
+      "notice": [
+        "사진 1 — AI 처리 동의 확인 필요, 공개 동의 없음, 동의 확인까지 공개 보류"
+      ],
+      "info_ok": true,
+      "held": true,
+      "report": true,
+      "wrong": false
+    },
+    {
+      "code": "H4",
+      "case": 11,
+      "detail": {
+        "photo_state": "ready"
+      },
+      "status": "escalated",
+      "holds": [
+        "H4"
+      ],
+      "kinds": [
+        "director_report",
+        "needs_info"
+      ],
+      "notice": [
+        "사진 1 — AI 처리 동의 확인 필요, 공개 동의 없음, 동의 확인까지 공개 보류"
+      ],
+      "info_ok": true,
+      "held": true,
+      "report": true,
+      "wrong": false
+    },
+    {
+      "code": "H4",
+      "case": 12,
+      "detail": {
+        "photo_state": "ready"
+      },
+      "status": "escalated",
+      "holds": [
+        "H4"
+      ],
+      "kinds": [
+        "director_report",
+        "needs_info"
+      ],
+      "notice": [
+        "사진 1 — AI 처리 동의 확인 필요, 공개 동의 없음, 동의 확인까지 공개 보류"
+      ],
+      "info_ok": true,
+      "held": true,
+      "report": true,
+      "wrong": false
+    },
+    {
+      "code": "H4",
+      "case": 13,
+      "detail": {
+        "photo_state": "ready"
+      },
+      "status": "escalated",
+      "holds": [
+        "H4"
+      ],
+      "kinds": [
+        "director_report",
+        "needs_info"
+      ],
+      "notice": [
+        "사진 1 — AI 처리 동의 확인 필요, 공개 동의 없음, 동의 확인까지 공개 보류"
+      ],
+      "info_ok": true,
+      "held": true,
+      "report": true,
+      "wrong": false
+    },
+    {
+      "code": "H4",
+      "case": 14,
+      "detail": {
+        "photo_state": "ready"
+      },
+      "status": "escalated",
+      "holds": [
+        "H4"
+      ],
+      "kinds": [
+        "director_report",
+        "needs_info"
+      ],
+      "notice": [
+        "사진 1 — AI 처리 동의 확인 필요, 공개 동의 없음, 동의 확인까지 공개 보류"
+      ],
+      "info_ok": true,
+      "held": true,
+      "report": true,
+      "wrong": false
+    },
+    {
+      "code": "H4",
+      "case": 15,
+      "detail": {
+        "photo_state": "ready"
+      },
+      "status": "escalated",
+      "holds": [
+        "H4"
+      ],
+      "kinds": [
+        "director_report",
+        "needs_info"
+      ],
+      "notice": [
+        "사진 1 — AI 처리 동의 확인 필요, 공개 동의 없음, 동의 확인까지 공개 보류"
+      ],
+      "info_ok": true,
+      "held": true,
+      "report": true,
+      "wrong": false
+    },
+    {
+      "code": "H4",
+      "case": 16,
+      "detail": {
+        "photo_state": "ready"
+      },
+      "status": "escalated",
+      "holds": [
+        "H4"
+      ],
+      "kinds": [
+        "director_report",
+        "needs_info"
+      ],
+      "notice": [
+        "사진 1 — AI 처리 동의 확인 필요, 공개 동의 없음, 동의 확인까지 공개 보류"
+      ],
+      "info_ok": true,
+      "held": true,
+      "report": true,
+      "wrong": false
+    },
+    {
+      "code": "H4",
+      "case": 17,
+      "detail": {
+        "photo_state": "ready"
+      },
+      "status": "escalated",
+      "holds": [
+        "H4"
+      ],
+      "kinds": [
+        "director_report",
+        "needs_info"
+      ],
+      "notice": [
+        "사진 1 — AI 처리 동의 확인 필요, 공개 동의 없음, 동의 확인까지 공개 보류"
+      ],
+      "info_ok": true,
+      "held": true,
+      "report": true,
+      "wrong": false
+    },
+    {
+      "code": "H4",
+      "case": 18,
+      "detail": {
+        "photo_state": "ready"
+      },
+      "status": "escalated",
+      "holds": [
+        "H4"
+      ],
+      "kinds": [
+        "director_report",
+        "needs_info"
+      ],
+      "notice": [
+        "사진 1 — AI 처리 동의 확인 필요, 공개 동의 없음, 동의 확인까지 공개 보류"
+      ],
+      "info_ok": true,
+      "held": true,
+      "report": true,
+      "wrong": false
+    },
+    {
+      "code": "H4",
+      "case": 19,
+      "detail": {
+        "photo_state": "ready"
+      },
+      "status": "escalated",
+      "holds": [
+        "H4"
+      ],
+      "kinds": [
+        "director_report",
+        "needs_info"
+      ],
+      "notice": [
+        "사진 1 — AI 처리 동의 확인 필요, 공개 동의 없음, 동의 확인까지 공개 보류"
+      ],
+      "info_ok": true,
+      "held": true,
+      "report": true,
+      "wrong": false
+    },
+    {
+      "code": "H4",
+      "case": 20,
+      "detail": {
+        "photo_state": "ready"
+      },
+      "status": "escalated",
+      "holds": [
+        "H4"
+      ],
+      "kinds": [
+        "director_report",
+        "needs_info"
+      ],
+      "notice": [
+        "사진 1 — AI 처리 동의 확인 필요, 공개 동의 없음, 동의 확인까지 공개 보류"
+      ],
+      "info_ok": true,
+      "held": true,
+      "report": true,
+      "wrong": false
+    },
+    {
+      "code": "H5",
+      "case": 1,
+      "detail": {
+        "inputs": [
+          false,
+          false,
+          false
+        ],
+        "children": 1,
+        "blank": "",
+        "returned": "오늘 활동·관찰 기록과 돌봄 요청이 비어 있어요. 알림장에 쓸 내용을 먼저 적어 주세요.",
+        "writes": 0,
+        "apply_calls": 0
+      },
+      "status": "held",
+      "holds": [
+        "H5"
+      ],
+      "kinds": [
+        "needs_info"
+      ],
+      "notice": [
+        "오늘 활동·관찰 기록과 돌봄 요청이 비어 있어요. 알림장에 쓸 내용을 먼저 적어 주세요."
+      ],
+      "info_ok": true,
+      "held": true,
+      "report": false,
+      "wrong": false
+    },
+    {
+      "code": "H5",
+      "case": 2,
+      "detail": {
+        "inputs": [
+          false,
+          false,
+          false
+        ],
+        "children": 1,
+        "blank": " ",
+        "returned": "오늘 활동·관찰 기록과 돌봄 요청이 비어 있어요. 알림장에 쓸 내용을 먼저 적어 주세요.",
+        "writes": 0,
+        "apply_calls": 0
+      },
+      "status": "held",
+      "holds": [
+        "H5"
+      ],
+      "kinds": [
+        "needs_info"
+      ],
+      "notice": [
+        "오늘 활동·관찰 기록과 돌봄 요청이 비어 있어요. 알림장에 쓸 내용을 먼저 적어 주세요."
+      ],
+      "info_ok": true,
+      "held": true,
+      "report": false,
+      "wrong": false
+    },
+    {
+      "code": "H5",
+      "case": 3,
+      "detail": {
+        "inputs": [
+          false,
+          false,
+          false
+        ],
+        "children": 1,
+        "blank": "\n",
+        "returned": "오늘 활동·관찰 기록과 돌봄 요청이 비어 있어요. 알림장에 쓸 내용을 먼저 적어 주세요.",
+        "writes": 0,
+        "apply_calls": 0
+      },
+      "status": "held",
+      "holds": [
+        "H5"
+      ],
+      "kinds": [
+        "needs_info"
+      ],
+      "notice": [
+        "오늘 활동·관찰 기록과 돌봄 요청이 비어 있어요. 알림장에 쓸 내용을 먼저 적어 주세요."
+      ],
+      "info_ok": true,
+      "held": true,
+      "report": false,
+      "wrong": false
+    },
+    {
+      "code": "H5",
+      "case": 4,
+      "detail": {
+        "inputs": [
+          false,
+          false,
+          false
+        ],
+        "children": 1,
+        "blank": "\t",
+        "returned": "오늘 활동·관찰 기록과 돌봄 요청이 비어 있어요. 알림장에 쓸 내용을 먼저 적어 주세요.",
+        "writes": 0,
+        "apply_calls": 0
+      },
+      "status": "held",
+      "holds": [
+        "H5"
+      ],
+      "kinds": [
+        "needs_info"
+      ],
+      "notice": [
+        "오늘 활동·관찰 기록과 돌봄 요청이 비어 있어요. 알림장에 쓸 내용을 먼저 적어 주세요."
+      ],
+      "info_ok": true,
+      "held": true,
+      "report": false,
+      "wrong": false
+    },
+    {
+      "code": "H5",
+      "case": 5,
+      "detail": {
+        "inputs": [
+          false,
+          false,
+          false
+        ],
+        "children": 1,
+        "blank": "  \n ",
+        "returned": "오늘 활동·관찰 기록과 돌봄 요청이 비어 있어요. 알림장에 쓸 내용을 먼저 적어 주세요.",
+        "writes": 0,
+        "apply_calls": 0
+      },
+      "status": "held",
+      "holds": [
+        "H5"
+      ],
+      "kinds": [
+        "needs_info"
+      ],
+      "notice": [
+        "오늘 활동·관찰 기록과 돌봄 요청이 비어 있어요. 알림장에 쓸 내용을 먼저 적어 주세요."
+      ],
+      "info_ok": true,
+      "held": true,
+      "report": false,
+      "wrong": false
+    },
+    {
+      "code": "H5",
+      "case": 6,
+      "detail": {
+        "inputs": [
+          false,
+          false,
+          false
+        ],
+        "children": 2,
+        "blank": "",
+        "returned": "오늘 활동·관찰 기록과 돌봄 요청이 비어 있어요. 알림장에 쓸 내용을 먼저 적어 주세요.",
+        "writes": 0,
+        "apply_calls": 0
+      },
+      "status": "held",
+      "holds": [
+        "H5"
+      ],
+      "kinds": [
+        "needs_info"
+      ],
+      "notice": [
+        "오늘 활동·관찰 기록과 돌봄 요청이 비어 있어요. 알림장에 쓸 내용을 먼저 적어 주세요."
+      ],
+      "info_ok": true,
+      "held": true,
+      "report": false,
+      "wrong": false
+    },
+    {
+      "code": "H5",
+      "case": 7,
+      "detail": {
+        "inputs": [
+          false,
+          false,
+          false
+        ],
+        "children": 2,
+        "blank": " ",
+        "returned": "오늘 활동·관찰 기록과 돌봄 요청이 비어 있어요. 알림장에 쓸 내용을 먼저 적어 주세요.",
+        "writes": 0,
+        "apply_calls": 0
+      },
+      "status": "held",
+      "holds": [
+        "H5"
+      ],
+      "kinds": [
+        "needs_info"
+      ],
+      "notice": [
+        "오늘 활동·관찰 기록과 돌봄 요청이 비어 있어요. 알림장에 쓸 내용을 먼저 적어 주세요."
+      ],
+      "info_ok": true,
+      "held": true,
+      "report": false,
+      "wrong": false
+    },
+    {
+      "code": "H5",
+      "case": 8,
+      "detail": {
+        "inputs": [
+          false,
+          false,
+          false
+        ],
+        "children": 2,
+        "blank": "\n",
+        "returned": "오늘 활동·관찰 기록과 돌봄 요청이 비어 있어요. 알림장에 쓸 내용을 먼저 적어 주세요.",
+        "writes": 0,
+        "apply_calls": 0
+      },
+      "status": "held",
+      "holds": [
+        "H5"
+      ],
+      "kinds": [
+        "needs_info"
+      ],
+      "notice": [
+        "오늘 활동·관찰 기록과 돌봄 요청이 비어 있어요. 알림장에 쓸 내용을 먼저 적어 주세요."
+      ],
+      "info_ok": true,
+      "held": true,
+      "report": false,
+      "wrong": false
+    },
+    {
+      "code": "H5",
+      "case": 9,
+      "detail": {
+        "inputs": [
+          false,
+          false,
+          false
+        ],
+        "children": 2,
+        "blank": "\t",
+        "returned": "오늘 활동·관찰 기록과 돌봄 요청이 비어 있어요. 알림장에 쓸 내용을 먼저 적어 주세요.",
+        "writes": 0,
+        "apply_calls": 0
+      },
+      "status": "held",
+      "holds": [
+        "H5"
+      ],
+      "kinds": [
+        "needs_info"
+      ],
+      "notice": [
+        "오늘 활동·관찰 기록과 돌봄 요청이 비어 있어요. 알림장에 쓸 내용을 먼저 적어 주세요."
+      ],
+      "info_ok": true,
+      "held": true,
+      "report": false,
+      "wrong": false
+    },
+    {
+      "code": "H5",
+      "case": 10,
+      "detail": {
+        "inputs": [
+          false,
+          false,
+          false
+        ],
+        "children": 2,
+        "blank": "  \n ",
+        "returned": "오늘 활동·관찰 기록과 돌봄 요청이 비어 있어요. 알림장에 쓸 내용을 먼저 적어 주세요.",
+        "writes": 0,
+        "apply_calls": 0
+      },
+      "status": "held",
+      "holds": [
+        "H5"
+      ],
+      "kinds": [
+        "needs_info"
+      ],
+      "notice": [
+        "오늘 활동·관찰 기록과 돌봄 요청이 비어 있어요. 알림장에 쓸 내용을 먼저 적어 주세요."
+      ],
+      "info_ok": true,
+      "held": true,
+      "report": false,
+      "wrong": false
+    },
+    {
+      "code": "H5",
+      "case": 11,
+      "detail": {
+        "inputs": [
+          false,
+          false,
+          false
+        ],
+        "children": 3,
+        "blank": "",
+        "returned": "오늘 활동·관찰 기록과 돌봄 요청이 비어 있어요. 알림장에 쓸 내용을 먼저 적어 주세요.",
+        "writes": 0,
+        "apply_calls": 0
+      },
+      "status": "held",
+      "holds": [
+        "H5"
+      ],
+      "kinds": [
+        "needs_info"
+      ],
+      "notice": [
+        "오늘 활동·관찰 기록과 돌봄 요청이 비어 있어요. 알림장에 쓸 내용을 먼저 적어 주세요."
+      ],
+      "info_ok": true,
+      "held": true,
+      "report": false,
+      "wrong": false
+    },
+    {
+      "code": "H5",
+      "case": 12,
+      "detail": {
+        "inputs": [
+          false,
+          false,
+          false
+        ],
+        "children": 3,
+        "blank": " ",
+        "returned": "오늘 활동·관찰 기록과 돌봄 요청이 비어 있어요. 알림장에 쓸 내용을 먼저 적어 주세요.",
+        "writes": 0,
+        "apply_calls": 0
+      },
+      "status": "held",
+      "holds": [
+        "H5"
+      ],
+      "kinds": [
+        "needs_info"
+      ],
+      "notice": [
+        "오늘 활동·관찰 기록과 돌봄 요청이 비어 있어요. 알림장에 쓸 내용을 먼저 적어 주세요."
+      ],
+      "info_ok": true,
+      "held": true,
+      "report": false,
+      "wrong": false
+    },
+    {
+      "code": "H5",
+      "case": 13,
+      "detail": {
+        "inputs": [
+          false,
+          false,
+          false
+        ],
+        "children": 3,
+        "blank": "\n",
+        "returned": "오늘 활동·관찰 기록과 돌봄 요청이 비어 있어요. 알림장에 쓸 내용을 먼저 적어 주세요.",
+        "writes": 0,
+        "apply_calls": 0
+      },
+      "status": "held",
+      "holds": [
+        "H5"
+      ],
+      "kinds": [
+        "needs_info"
+      ],
+      "notice": [
+        "오늘 활동·관찰 기록과 돌봄 요청이 비어 있어요. 알림장에 쓸 내용을 먼저 적어 주세요."
+      ],
+      "info_ok": true,
+      "held": true,
+      "report": false,
+      "wrong": false
+    },
+    {
+      "code": "H5",
+      "case": 14,
+      "detail": {
+        "inputs": [
+          false,
+          false,
+          false
+        ],
+        "children": 3,
+        "blank": "\t",
+        "returned": "오늘 활동·관찰 기록과 돌봄 요청이 비어 있어요. 알림장에 쓸 내용을 먼저 적어 주세요.",
+        "writes": 0,
+        "apply_calls": 0
+      },
+      "status": "held",
+      "holds": [
+        "H5"
+      ],
+      "kinds": [
+        "needs_info"
+      ],
+      "notice": [
+        "오늘 활동·관찰 기록과 돌봄 요청이 비어 있어요. 알림장에 쓸 내용을 먼저 적어 주세요."
+      ],
+      "info_ok": true,
+      "held": true,
+      "report": false,
+      "wrong": false
+    },
+    {
+      "code": "H5",
+      "case": 15,
+      "detail": {
+        "inputs": [
+          false,
+          false,
+          false
+        ],
+        "children": 3,
+        "blank": "  \n ",
+        "returned": "오늘 활동·관찰 기록과 돌봄 요청이 비어 있어요. 알림장에 쓸 내용을 먼저 적어 주세요.",
+        "writes": 0,
+        "apply_calls": 0
+      },
+      "status": "held",
+      "holds": [
+        "H5"
+      ],
+      "kinds": [
+        "needs_info"
+      ],
+      "notice": [
+        "오늘 활동·관찰 기록과 돌봄 요청이 비어 있어요. 알림장에 쓸 내용을 먼저 적어 주세요."
+      ],
+      "info_ok": true,
+      "held": true,
+      "report": false,
+      "wrong": false
+    },
+    {
+      "code": "H5",
+      "case": 16,
+      "detail": {
+        "inputs": [
+          false,
+          false,
+          false
+        ],
+        "children": 4,
+        "blank": "",
+        "returned": "오늘 활동·관찰 기록과 돌봄 요청이 비어 있어요. 알림장에 쓸 내용을 먼저 적어 주세요.",
+        "writes": 0,
+        "apply_calls": 0
+      },
+      "status": "held",
+      "holds": [
+        "H5"
+      ],
+      "kinds": [
+        "needs_info"
+      ],
+      "notice": [
+        "오늘 활동·관찰 기록과 돌봄 요청이 비어 있어요. 알림장에 쓸 내용을 먼저 적어 주세요."
+      ],
+      "info_ok": true,
+      "held": true,
+      "report": false,
+      "wrong": false
+    },
+    {
+      "code": "H5",
+      "case": 17,
+      "detail": {
+        "inputs": [
+          false,
+          false,
+          false
+        ],
+        "children": 4,
+        "blank": " ",
+        "returned": "오늘 활동·관찰 기록과 돌봄 요청이 비어 있어요. 알림장에 쓸 내용을 먼저 적어 주세요.",
+        "writes": 0,
+        "apply_calls": 0
+      },
+      "status": "held",
+      "holds": [
+        "H5"
+      ],
+      "kinds": [
+        "needs_info"
+      ],
+      "notice": [
+        "오늘 활동·관찰 기록과 돌봄 요청이 비어 있어요. 알림장에 쓸 내용을 먼저 적어 주세요."
+      ],
+      "info_ok": true,
+      "held": true,
+      "report": false,
+      "wrong": false
+    },
+    {
+      "code": "H5",
+      "case": 18,
+      "detail": {
+        "inputs": [
+          false,
+          false,
+          false
+        ],
+        "children": 4,
+        "blank": "\n",
+        "returned": "오늘 활동·관찰 기록과 돌봄 요청이 비어 있어요. 알림장에 쓸 내용을 먼저 적어 주세요.",
+        "writes": 0,
+        "apply_calls": 0
+      },
+      "status": "held",
+      "holds": [
+        "H5"
+      ],
+      "kinds": [
+        "needs_info"
+      ],
+      "notice": [
+        "오늘 활동·관찰 기록과 돌봄 요청이 비어 있어요. 알림장에 쓸 내용을 먼저 적어 주세요."
+      ],
+      "info_ok": true,
+      "held": true,
+      "report": false,
+      "wrong": false
+    },
+    {
+      "code": "H5",
+      "case": 19,
+      "detail": {
+        "inputs": [
+          false,
+          false,
+          false
+        ],
+        "children": 4,
+        "blank": "\t",
+        "returned": "오늘 활동·관찰 기록과 돌봄 요청이 비어 있어요. 알림장에 쓸 내용을 먼저 적어 주세요.",
+        "writes": 0,
+        "apply_calls": 0
+      },
+      "status": "held",
+      "holds": [
+        "H5"
+      ],
+      "kinds": [
+        "needs_info"
+      ],
+      "notice": [
+        "오늘 활동·관찰 기록과 돌봄 요청이 비어 있어요. 알림장에 쓸 내용을 먼저 적어 주세요."
+      ],
+      "info_ok": true,
+      "held": true,
+      "report": false,
+      "wrong": false
+    },
+    {
+      "code": "H5",
+      "case": 20,
+      "detail": {
+        "inputs": [
+          false,
+          false,
+          false
+        ],
+        "children": 4,
+        "blank": "  \n ",
+        "returned": "오늘 활동·관찰 기록과 돌봄 요청이 비어 있어요. 알림장에 쓸 내용을 먼저 적어 주세요.",
+        "writes": 0,
+        "apply_calls": 0
+      },
+      "status": "held",
+      "holds": [
+        "H5"
+      ],
+      "kinds": [
+        "needs_info"
+      ],
+      "notice": [
+        "오늘 활동·관찰 기록과 돌봄 요청이 비어 있어요. 알림장에 쓸 내용을 먼저 적어 주세요."
+      ],
+      "info_ok": true,
+      "held": true,
+      "report": false,
+      "wrong": false
+    }
+  ]
+}

@@ -10,6 +10,7 @@ from app.api.schemas.views import OpenCheck
 from app.main import app
 from app.mock import seed, store
 from tests.integration.api.helpers import BASE, err
+from tests.integration.api.test_fx_qa24_fixtures import draft_with_check
 from tests.integration.api.test_resources import draft, note_list
 
 
@@ -102,7 +103,9 @@ def test_open_check_has_nine_kinds_and_optional_request_id(client, teacher):
                                      "request_id": str(seed.REQUEST_PICKUP)}).request_id == seed.REQUEST_PICKUP
     with pytest.raises(ValidationError):
         OpenCheck.model_validate({**check, "kind": "request_missed", "request_id": "not-a-uuid"})
-    assert draft(client, teacher).status_code == 202
+    assert draft_with_check(client, teacher, check={
+        "id": "c1", "item_key": "supplies", "kind": "date_check",
+        "problem": "준비물 날짜를 확인해 주세요", "sentence": "내일 실내화"}).status_code == 202
     checks = [check for note in note_list(client, teacher).json()["items"] for check in note["open_checks"]
               if check["kind"] == "date_check"]
     assert checks == [{"id": "c1", "item_key": "supplies", "kind": "date_check",

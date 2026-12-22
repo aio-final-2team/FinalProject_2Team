@@ -1,0 +1,43 @@
+{
+  "commit": "ad2958df",
+  "strength": "측정(실제 경로)",
+  "source_images": [
+    {
+      "path": "data/fixtures/virtual_photos/unknown_kids/unknown-002.jpg",
+      "sha256": "89dc9e6534b023707b97f9fc1ac305d0ebbb76a8ce7f27ea9a63997cf578663e"
+    },
+    {
+      "path": "data/fixtures/virtual_photos/unknown_kids/unknown-003.jpg",
+      "sha256": "5375b33e3c34e27647f314e2fcaa3e026dbdb8c4e068b00d8a38287f8c685939"
+    },
+    {
+      "path": "data/fixtures/virtual_photos/unknown_kids/unknown-004.jpg",
+      "sha256": "df8b196a776cea7c465c8628aacf72dbb8ac2f1065a8f5415d27d279eb43e90f"
+    }
+  ],
+  "cases": [
+    {
+      "height": 720,
+      "width": 1280,
+      "fps": "25/1",
+      "codec": "h264",
+      "audio_streams": 0,
+      "seconds": 6.102,
+      "bytes": 445608,
+      "duration": "6.520000",
+      "timeout": 180
+    },
+    {
+      "height": 1080,
+      "width": 1920,
+      "fps": "25/1",
+      "codec": "h264",
+      "audio_streams": 0,
+      "seconds": 11.678,
+      "bytes": 824196,
+      "duration": "6.520000",
+      "timeout": 180
+    }
+  ],
+  "comparison": "only scale and pad size replaced for 1080p"
+}

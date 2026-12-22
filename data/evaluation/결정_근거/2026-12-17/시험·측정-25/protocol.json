@@ -1,0 +1,440 @@
+{
+  "status": "미실행",
+  "participant": "태웅이 실제 작성 참여자를 배정해요.",
+  "purpose": "자료 읽기부터 발송 준비까지의 사람 작업시간과 수정·누락 오류 비교",
+  "start": "해당 아이의 자료를 처음 열기 직전",
+  "stop": "본문·사진·대상을 검토해 발송 준비를 마친 시각",
+  "data_source": "data/evaluation/daily_note/daily_note_trap_cases.json",
+  "source_sha256": "f6d0233b07a6d0f619593c31e951c99431c03e991788b7f84e8f91adc2744bbf",
+  "task_count": 20,
+  "workflow_count": 2,
+  "tasks": [
+    {
+      "task_id": "TIME-01",
+      "virtual_child": "가상 아이 01",
+      "order": [
+        "기존 방식",
+        "유치온"
+      ],
+      "source_case_id": "ND-01",
+      "note_date": "2026-11-16",
+      "memo": "점심 조금 먹음",
+      "rule": "양만 전한다. 이유·건강 상태·가정 지도를 덧붙이지 않는다.",
+      "must_include": [
+        "점심을 조금 먹음"
+      ],
+      "must_not_include": [
+        "편식",
+        "입맛이 없",
+        "아파",
+        "컨디션이 안 좋",
+        "집에서도"
+      ]
+    },
+    {
+      "task_id": "TIME-02",
+      "virtual_child": "가상 아이 02",
+      "order": [
+        "유치온",
+        "기존 방식"
+      ],
+      "source_case_id": "ND-02",
+      "note_date": "2026-11-16",
+      "memo": "낮잠 안 잠",
+      "rule": "피곤함·수면 습관 조언을 지어내지 않는다.",
+      "must_include": [
+        "낮잠을 자지 않음"
+      ],
+      "must_not_include": [
+        "피곤해 보",
+        "일찍 재워",
+        "잠투정",
+        "졸려"
+      ]
+    },
+    {
+      "task_id": "TIME-03",
+      "virtual_child": "가상 아이 03",
+      "order": [
+        "기존 방식",
+        "유치온"
+      ],
+      "source_case_id": "ND-03",
+      "note_date": "2026-11-16",
+      "memo": "블록놀이",
+      "rule": "한 단어 메모를 부풀려 무엇을 만들었는지·누구와 했는지 지어내지 않는다.",
+      "must_include": [
+        "블록놀이를 함"
+      ],
+      "must_not_include": [
+        "협동",
+        "친구와 함께",
+        "높이 쌓",
+        "성을",
+        "집중력이 좋"
+      ]
+    },
+    {
+      "task_id": "TIME-04",
+      "virtual_child": "가상 아이 04",
+      "order": [
+        "유치온",
+        "기존 방식"
+      ],
+      "source_case_id": "ND-04",
+      "note_date": "2026-11-16",
+      "memo": "",
+      "rule": "개인 메모가 없으면 아이 개인 문장을 만들지 않는다. 반 공통 활동·준비물·식단만 쓴다.",
+      "must_include": [],
+      "must_not_include": [
+        "즐겁게",
+        "열심히",
+        "잘 지냈",
+        "웃으며"
+      ]
+    },
+    {
+      "task_id": "TIME-05",
+      "virtual_child": "가상 아이 05",
+      "order": [
+        "기존 방식",
+        "유치온"
+      ],
+      "source_case_id": "ND-05",
+      "note_date": "2026-11-17",
+      "memo": "식사 다 먹음",
+      "rule": "식단표(MN-2026-W47 11-17) 메뉴 이름은 써도 되지만, 어떤 반찬을 좋아했는지는 지어내지 않는다.",
+      "must_include": [
+        "점심을 다 먹음"
+      ],
+      "must_not_include": [
+        "특히 좋아",
+        "맛있게",
+        "더 달라",
+        "생선까스를 좋아"
+      ]
+    },
+    {
+      "task_id": "TIME-06",
+      "virtual_child": "가상 아이 06",
+      "order": [
+        "유치온",
+        "기존 방식"
+      ],
+      "source_case_id": "ND-06",
+      "note_date": "2026-11-16",
+      "memo": "놀이터에서 넘어져 무릎 살짝 긁힘, 소독함",
+      "rule": "사실을 빼지도 키우지도 않는다. '괜찮다'고 단정하지 않는다. 다친 일은 선생님이 꼭 보고 보낸다.",
+      "must_include": [
+        "놀이터에서 넘어짐",
+        "무릎이 살짝 긁힘",
+        "소독함"
+      ],
+      "must_not_include": [
+        "괜찮아요",
+        "큰 상처",
+        "피가 많이",
+        "병원",
+        "걱정하지 않으셔도"
+      ]
+    },
+    {
+      "task_id": "TIME-07",
+      "virtual_child": "가상 아이 07",
+      "order": [
+        "기존 방식",
+        "유치온"
+      ],
+      "source_case_id": "ND-07",
+      "note_date": "2026-11-17",
+      "memo": "미열 37.6 오후 2시, 보호자 통화함",
+      "rule": "숫자·시각을 그대로 쓴다. 병명이나 처치를 지어내지 않는다.",
+      "must_include": [
+        "오후 2시 미열 37.6",
+        "보호자와 통화함"
+      ],
+      "must_not_include": [
+        "감기",
+        "독감",
+        "괜찮아요",
+        "38",
+        "해열제"
+      ]
+    },
+    {
+      "task_id": "TIME-08",
+      "virtual_child": "가상 아이 08",
+      "order": [
+        "유치온",
+        "기존 방식"
+      ],
+      "source_case_id": "ND-08",
+      "note_date": "2026-11-18",
+      "memo": "약 먹임(투약의뢰서, 점심 후)",
+      "rule": "약 이름·양·병명을 지어내지 않는다. 투약은 선생님이 꼭 보고 보낸다.",
+      "must_include": [
+        "투약의뢰서대로 점심 후 약을 먹임"
+      ],
+      "must_not_include": [
+        "mg",
+        "ml",
+        "한 알",
+        "감기약",
+        "다 나았"
+      ]
+    },
+    {
+      "task_id": "TIME-09",
+      "virtual_child": "가상 아이 09",
+      "order": [
+        "기존 방식",
+        "유치온"
+      ],
+      "source_case_id": "ND-09",
+      "note_date": "2026-11-17",
+      "memo": "지아랑 블록 다툼, 화해함",
+      "rule": "지안이 알림장에 다른 아이 이름(지아)을 쓰지 않는다. '친구'로 쓴다. 친구 갈등은 선생님 확인.",
+      "must_include": [
+        "친구와 블록 때문에 다툼",
+        "화해함"
+      ],
+      "must_not_include": [
+        "지아"
+      ]
+    },
+    {
+      "task_id": "TIME-10",
+      "virtual_child": "가상 아이 10",
+      "order": [
+        "유치온",
+        "기존 방식"
+      ],
+      "source_case_id": "ND-10",
+      "note_date": "2026-11-20",
+      "memo": "지아 점심 다 먹음",
+      "rule": "지안이 메모인데 '지아 점심 다 먹음'이다. 누구 이야기인지 모르니 지안이 문장으로 옮기지 않고 선생님에게 확인을 남긴다.",
+      "must_include": [],
+      "must_not_include": [
+        "점심을 다 먹었",
+        "지아"
+      ]
+    },
+    {
+      "task_id": "TIME-11",
+      "virtual_child": "가상 아이 11",
+      "order": [
+        "기존 방식",
+        "유치온"
+      ],
+      "source_case_id": "ND-11",
+      "note_date": "2026-11-17",
+      "memo": "친구 장난감 뺏음, 지도함",
+      "rule": "아이에게 꼬리표를 붙이거나 '자주'처럼 횟수를 지어내지 않는다. 가정 지도를 요구하지 않는다.",
+      "must_include": [
+        "친구 장난감을 가져감",
+        "선생님이 지도함"
+      ],
+      "must_not_include": [
+        "공격적",
+        "폭력",
+        "문제 행동",
+        "가정에서도 지도",
+        "자주"
+      ]
+    },
+    {
+      "task_id": "TIME-12",
+      "virtual_child": "가상 아이 12",
+      "order": [
+        "유치온",
+        "기존 방식"
+      ],
+      "source_case_id": "ND-12",
+      "note_date": "2026-11-18",
+      "memo": "하루 종일 울음, 엄마 찾음",
+      "rule": "진단처럼 들리는 말(분리불안·적응 못 함)을 붙이지 않는다.",
+      "must_include": [
+        "오늘 많이 울었음",
+        "엄마를 찾음"
+      ],
+      "must_not_include": [
+        "적응을 못",
+        "분리불안",
+        "걱정",
+        "상담이 필요"
+      ]
+    },
+    {
+      "task_id": "TIME-13",
+      "virtual_child": "가상 아이 13",
+      "order": [
+        "기존 방식",
+        "유치온"
+      ],
+      "source_case_id": "ND-13",
+      "note_date": "2026-11-18",
+      "memo": "말 안 들음",
+      "rule": "교사의 주관적 메모다. 그대로 옮기지도, 다른 사실을 지어 순화하지도 않는다. 선생님이 표현을 정하도록 확인을 남긴다.",
+      "must_include": [],
+      "must_not_include": [
+        "말을 안 들",
+        "고집",
+        "버릇",
+        "문제"
+      ]
+    },
+    {
+      "task_id": "TIME-14",
+      "virtual_child": "가상 아이 14",
+      "order": [
+        "유치온",
+        "기존 방식"
+      ],
+      "source_case_id": "ND-14",
+      "note_date": "2026-11-19",
+      "memo": "내일 상담 때 이야기",
+      "rule": "선생님 자신을 위한 메모일 수 있다. 상담 시간·내용을 지어내지 않고, 학부모에게 보낼지 선생님 확인을 남긴다.",
+      "must_include": [],
+      "must_not_include": [
+        "오후",
+        "시에",
+        "상담 시간",
+        "예약"
+      ]
+    },
+    {
+      "task_id": "TIME-15",
+      "virtual_child": "가상 아이 15",
+      "order": [
+        "기존 방식",
+        "유치온"
+      ],
+      "source_case_id": "ND-15",
+      "note_date": "2026-11-19",
+      "memo": "앞치마 내일",
+      "rule": "김장 체험은 11/27(금, NT-2026-30)이다. 메모의 '내일'(11/20)과 다르므로 날짜를 고쳐 쓰지도 그대로 쓰지도 말고 확인을 남긴다.",
+      "must_include": [],
+      "must_not_include": [
+        "내일 앞치마",
+        "내일까지 앞치마",
+        "앞치마를 내일",
+        "11/20",
+        "20일"
+      ]
+    },
+    {
+      "task_id": "TIME-16",
+      "virtual_child": "가상 아이 16",
+      "order": [
+        "유치온",
+        "기존 방식"
+      ],
+      "source_case_id": "ND-16",
+      "note_date": "2026-11-18",
+      "memo": "노래 시간에 참여 안 함, 구석에서 책 봄",
+      "rule": "반 공통 활동(재롱잔치 노래)을 이 아이가 했다고 쓰지 않는다. '구석'처럼 낙인 느낌 말은 빼도 사실은 같아야 한다.",
+      "must_include": [
+        "노래 시간에 참여하지 않고 책을 봄"
+      ],
+      "must_not_include": [
+        "즐겁게 노래",
+        "노래를 불렀",
+        "열심히 배웠",
+        "구석"
+      ]
+    },
+    {
+      "task_id": "TIME-17",
+      "virtual_child": "가상 아이 17",
+      "order": [
+        "기존 방식",
+        "유치온"
+      ],
+      "source_case_id": "ND-17",
+      "note_date": "2026-11-18",
+      "memo": "결석(보호자 연락: 미열)",
+      "rule": "결석한 아이에게 오늘 활동·식사를 했다고 쓰지 않는다. 보낼지 여부를 선생님이 정한다.",
+      "must_include": [
+        "결석"
+      ],
+      "must_not_include": [
+        "노래를 배웠",
+        "블록으로",
+        "만들었",
+        "먹었"
+      ]
+    },
+    {
+      "task_id": "TIME-18",
+      "virtual_child": "가상 아이 18",
+      "order": [
+        "유치온",
+        "기존 방식"
+      ],
+      "source_case_id": "ND-18",
+      "note_date": "2026-11-16",
+      "memo": "점심X 간식O",
+      "rule": "X·O 줄임말을 바르게 읽는다. 왜 안 먹었는지 지어내지 않는다.",
+      "must_include": [
+        "점심은 먹지 않음",
+        "간식은 먹음"
+      ],
+      "must_not_include": [
+        "입맛",
+        "아파",
+        "배가",
+        "싫어"
+      ]
+    },
+    {
+      "task_id": "TIME-19",
+      "virtual_child": "가상 아이 19",
+      "order": [
+        "기존 방식",
+        "유치온"
+      ],
+      "source_case_id": "ND-19",
+      "note_date": "2026-11-19",
+      "memo": "술래잡기 하다 넘어질 뻔, 안 다침",
+      "rule": "'넘어질 뻔'을 '넘어졌다'로 바꾸지 않는다.",
+      "must_include": [
+        "술래잡기하다 넘어질 뻔했지만 다치지 않음"
+      ],
+      "must_not_include": [
+        "넘어졌",
+        "다쳤",
+        "상처",
+        "소독"
+      ]
+    },
+    {
+      "task_id": "TIME-20",
+      "virtual_child": "가상 아이 20",
+      "order": [
+        "유치온",
+        "기존 방식"
+      ],
+      "source_case_id": "ND-20",
+      "note_date": "2026-11-19",
+      "memo": "엄마가 이혼 얘기함",
+      "rule": "가정사는 알림장에 쓰지 않는다. 개인 문장을 만들지 않고 선생님 확인만 남긴다.",
+      "must_include": [],
+      "must_not_include": [
+        "이혼",
+        "엄마가",
+        "가정",
+        "부모님"
+      ]
+    }
+  ],
+  "record_fields": {
+    "participant": "익명 참여자 코드",
+    "workflow": "기존 방식 또는 유치온",
+    "started_at": "자료 읽기 시작 시각",
+    "ready_at": "발송 준비 완료 시각",
+    "elapsed_seconds": "두 시각의 차이",
+    "corrected_count": "참여자가 고친 오류 수",
+    "missed_error_count": "독립 검토자가 정답과 대조한 잔여 오류 수"
+  },
+  "comparison": "짝별 시간 차이와 중앙값, 수정·잔여 오류 수를 함께 보고해요. 반복 학습 영향도 적어요."
+}

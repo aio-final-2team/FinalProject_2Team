@@ -39,7 +39,7 @@
 
 ## 실행과 평가
 
-코드 기본값은 `PHOTO_AI_BACKEND=fixture`라 모델 없이 시험할 수 있어요. Compose 배포 기본값은 `insightface`이며, Dockerfile은 `INSTALL_PHOTO_AI=1`로 패키지와 모델을 설치해요. 공식 buffalo_l 묶음에서 두 파일만 남기고 SHA-256을 확인해요. api·worker는 같은 이미지·환경을 써요. 끄려면 빌드 값 `INSTALL_PHOTO_AI=0`과 실행 값 `PHOTO_AI_BACKEND=off`를 함께 써요. 자세한 설정과 메모리는 [배포 문서](../../infra/DEPLOY.md#5-6-서버-안에서-얼굴-찾기)를 봐 주세요.
+코드 기본값은 `PHOTO_AI_BACKEND=fixture`라 모델 없이 시험할 수 있어요. Compose 배포 기본값은 `insightface`이며, Dockerfile은 `INSTALL_PHOTO_AI=1`로 패키지와 모델을 설치해요. 공식 buffalo_l 묶음에서 두 파일만 남기고 SHA-256을 확인해요. api·worker·worker-media는 같은 이미지·환경을 써요. 끄려면 빌드 값 `INSTALL_PHOTO_AI=0`과 실행 값 `PHOTO_AI_BACKEND=off`를 함께 써요. 자세한 설정과 메모리는 [배포 문서](../../infra/DEPLOY.md#5-6-서버-안에서-얼굴-찾기)를 봐 주세요.
 
 저장소 루트에서 다음과 같이 다시 재요. numpy·Pillow만 있으면 고정값 평가가 가능해요.
 

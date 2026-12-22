@@ -1,0 +1,3769 @@
+{
+  "commit": "ad2958df",
+  "seconds_per_photo": [
+    2,
+    5
+  ],
+  "summary": [
+    {
+      "trial": 1,
+      "count": 1,
+      "mode": "current",
+      "rejected": 0,
+      "missing": 25,
+      "shown": 30,
+      "simulated_seconds": [
+        60,
+        150
+      ],
+      "validation_seconds": 0.001448463
+    },
+    {
+      "trial": 1,
+      "count": 3,
+      "mode": "current",
+      "rejected": 0,
+      "missing": 15,
+      "shown": 90,
+      "simulated_seconds": [
+        180,
+        450
+      ],
+      "validation_seconds": 0.00140614
+    },
+    {
+      "trial": 1,
+      "count": 6,
+      "mode": "current",
+      "rejected": 30,
+      "missing": null,
+      "shown": 0,
+      "simulated_seconds": null,
+      "validation_seconds": 0.000368655
+    },
+    {
+      "trial": 1,
+      "count": 6,
+      "mode": "expanded",
+      "rejected": 0,
+      "missing": 0,
+      "shown": 180,
+      "simulated_seconds": [
+        360,
+        900
+      ],
+      "validation_seconds": 0.001370669
+    },
+    {
+      "trial": 2,
+      "count": 1,
+      "mode": "current",
+      "rejected": 0,
+      "missing": 25,
+      "shown": 30,
+      "simulated_seconds": [
+        60,
+        150
+      ],
+      "validation_seconds": 0.001725368
+    },
+    {
+      "trial": 2,
+      "count": 3,
+      "mode": "current",
+      "rejected": 0,
+      "missing": 15,
+      "shown": 90,
+      "simulated_seconds": [
+        180,
+        450
+      ],
+      "validation_seconds": 0.001689448
+    },
+    {
+      "trial": 2,
+      "count": 6,
+      "mode": "current",
+      "rejected": 30,
+      "missing": null,
+      "shown": 0,
+      "simulated_seconds": null,
+      "validation_seconds": 0.000511512
+    },
+    {
+      "trial": 2,
+      "count": 6,
+      "mode": "expanded",
+      "rejected": 0,
+      "missing": 0,
+      "shown": 180,
+      "simulated_seconds": [
+        360,
+        900
+      ],
+      "validation_seconds": 0.00163444
+    }
+  ],
+  "rows": [
+    {
+      "trial": 1,
+      "case": 1,
+      "count": 1,
+      "mode": "current",
+      "required": 1,
+      "status": "ok",
+      "shown": 1,
+      "positions": [
+        1
+      ],
+      "missing": false,
+      "ns": 101015
+    },
+    {
+      "trial": 1,
+      "case": 1,
+      "count": 3,
+      "mode": "current",
+      "required": 1,
+      "status": "ok",
+      "shown": 3,
+      "positions": [
+        1,
+        2,
+        3
+      ],
+      "missing": false,
+      "ns": 98022
+    },
+    {
+      "trial": 1,
+      "case": 1,
+      "count": 6,
+      "mode": "current",
+      "required": 1,
+      "status": "rejected",
+      "shown": 0,
+      "positions": [],
+      "missing": null,
+      "ns": 25351
+    },
+    {
+      "trial": 1,
+      "case": 1,
+      "count": 6,
+      "mode": "expanded",
+      "required": 1,
+      "status": "ok",
+      "shown": 6,
+      "positions": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "missing": false,
+      "ns": 50021
+    },
+    {
+      "trial": 1,
+      "case": 2,
+      "count": 1,
+      "mode": "current",
+      "required": 2,
+      "status": "ok",
+      "shown": 1,
+      "positions": [
+        1
+      ],
+      "missing": true,
+      "ns": 55133
+    },
+    {
+      "trial": 1,
+      "case": 2,
+      "count": 3,
+      "mode": "current",
+      "required": 2,
+      "status": "ok",
+      "shown": 3,
+      "positions": [
+        1,
+        2,
+        3
+      ],
+      "missing": false,
+      "ns": 53935
+    },
+    {
+      "trial": 1,
+      "case": 2,
+      "count": 6,
+      "mode": "current",
+      "required": 2,
+      "status": "rejected",
+      "shown": 0,
+      "positions": [],
+      "missing": null,
+      "ns": 20658
+    },
+    {
+      "trial": 1,
+      "case": 2,
+      "count": 6,
+      "mode": "expanded",
+      "required": 2,
+      "status": "ok",
+      "shown": 6,
+      "positions": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "missing": false,
+      "ns": 62238
+    },
+    {
+      "trial": 1,
+      "case": 3,
+      "count": 1,
+      "mode": "current",
+      "required": 3,
+      "status": "ok",
+      "shown": 1,
+      "positions": [
+        1
+      ],
+      "missing": true,
+      "ns": 54552
+    },
+    {
+      "trial": 1,
+      "case": 3,
+      "count": 3,
+      "mode": "current",
+      "required": 3,
+      "status": "ok",
+      "shown": 3,
+      "positions": [
+        1,
+        2,
+        3
+      ],
+      "missing": false,
+      "ns": 55931
+    },
+    {
+      "trial": 1,
+      "case": 3,
+      "count": 6,
+      "mode": "current",
+      "required": 3,
+      "status": "rejected",
+      "shown": 0,
+      "positions": [],
+      "missing": null,
+      "ns": 21650
+    },
+    {
+      "trial": 1,
+      "case": 3,
+      "count": 6,
+      "mode": "expanded",
+      "required": 3,
+      "status": "ok",
+      "shown": 6,
+      "positions": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "missing": false,
+      "ns": 65612
+    },
+    {
+      "trial": 1,
+      "case": 4,
+      "count": 1,
+      "mode": "current",
+      "required": 4,
+      "status": "ok",
+      "shown": 1,
+      "positions": [
+        1
+      ],
+      "missing": true,
+      "ns": 68430
+    },
+    {
+      "trial": 1,
+      "case": 4,
+      "count": 3,
+      "mode": "current",
+      "required": 4,
+      "status": "ok",
+      "shown": 3,
+      "positions": [
+        1,
+        2,
+        3
+      ],
+      "missing": true,
+      "ns": 61062
+    },
+    {
+      "trial": 1,
+      "case": 4,
+      "count": 6,
+      "mode": "current",
+      "required": 4,
+      "status": "rejected",
+      "shown": 0,
+      "positions": [],
+      "missing": null,
+      "ns": 19016
+    },
+    {
+      "trial": 1,
+      "case": 4,
+      "count": 6,
+      "mode": "expanded",
+      "required": 4,
+      "status": "ok",
+      "shown": 6,
+      "positions": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "missing": false,
+      "ns": 58165
+    },
+    {
+      "trial": 1,
+      "case": 5,
+      "count": 1,
+      "mode": "current",
+      "required": 5,
+      "status": "ok",
+      "shown": 1,
+      "positions": [
+        1
+      ],
+      "missing": true,
+      "ns": 61913
+    },
+    {
+      "trial": 1,
+      "case": 5,
+      "count": 3,
+      "mode": "current",
+      "required": 5,
+      "status": "ok",
+      "shown": 3,
+      "positions": [
+        1,
+        2,
+        3
+      ],
+      "missing": true,
+      "ns": 36523
+    },
+    {
+      "trial": 1,
+      "case": 5,
+      "count": 6,
+      "mode": "current",
+      "required": 5,
+      "status": "rejected",
+      "shown": 0,
+      "positions": [],
+      "missing": null,
+      "ns": 10679
+    },
+    {
+      "trial": 1,
+      "case": 5,
+      "count": 6,
+      "mode": "expanded",
+      "required": 5,
+      "status": "ok",
+      "shown": 6,
+      "positions": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "missing": false,
+      "ns": 37945
+    },
+    {
+      "trial": 1,
+      "case": 6,
+      "count": 1,
+      "mode": "current",
+      "required": 6,
+      "status": "ok",
+      "shown": 1,
+      "positions": [
+        1
+      ],
+      "missing": true,
+      "ns": 36993
+    },
+    {
+      "trial": 1,
+      "case": 6,
+      "count": 3,
+      "mode": "current",
+      "required": 6,
+      "status": "ok",
+      "shown": 3,
+      "positions": [
+        1,
+        2,
+        3
+      ],
+      "missing": true,
+      "ns": 47568
+    },
+    {
+      "trial": 1,
+      "case": 6,
+      "count": 6,
+      "mode": "current",
+      "required": 6,
+      "status": "rejected",
+      "shown": 0,
+      "positions": [],
+      "missing": null,
+      "ns": 9999
+    },
+    {
+      "trial": 1,
+      "case": 6,
+      "count": 6,
+      "mode": "expanded",
+      "required": 6,
+      "status": "ok",
+      "shown": 6,
+      "positions": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "missing": false,
+      "ns": 48783
+    },
+    {
+      "trial": 1,
+      "case": 7,
+      "count": 1,
+      "mode": "current",
+      "required": 1,
+      "status": "ok",
+      "shown": 1,
+      "positions": [
+        1
+      ],
+      "missing": false,
+      "ns": 52589
+    },
+    {
+      "trial": 1,
+      "case": 7,
+      "count": 3,
+      "mode": "current",
+      "required": 1,
+      "status": "ok",
+      "shown": 3,
+      "positions": [
+        1,
+        2,
+        3
+      ],
+      "missing": false,
+      "ns": 59746
+    },
+    {
+      "trial": 1,
+      "case": 7,
+      "count": 6,
+      "mode": "current",
+      "required": 1,
+      "status": "rejected",
+      "shown": 0,
+      "positions": [],
+      "missing": null,
+      "ns": 13151
+    },
+    {
+      "trial": 1,
+      "case": 7,
+      "count": 6,
+      "mode": "expanded",
+      "required": 1,
+      "status": "ok",
+      "shown": 6,
+      "positions": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "missing": false,
+      "ns": 40748
+    },
+    {
+      "trial": 1,
+      "case": 8,
+      "count": 1,
+      "mode": "current",
+      "required": 2,
+      "status": "ok",
+      "shown": 1,
+      "positions": [
+        1
+      ],
+      "missing": true,
+      "ns": 43217
+    },
+    {
+      "trial": 1,
+      "case": 8,
+      "count": 3,
+      "mode": "current",
+      "required": 2,
+      "status": "ok",
+      "shown": 3,
+      "positions": [
+        1,
+        2,
+        3
+      ],
+      "missing": false,
+      "ns": 52286
+    },
+    {
+      "trial": 1,
+      "case": 8,
+      "count": 6,
+      "mode": "current",
+      "required": 2,
+      "status": "rejected",
+      "shown": 0,
+      "positions": [],
+      "missing": null,
+      "ns": 10205
+    },
+    {
+      "trial": 1,
+      "case": 8,
+      "count": 6,
+      "mode": "expanded",
+      "required": 2,
+      "status": "ok",
+      "shown": 6,
+      "positions": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "missing": false,
+      "ns": 43014
+    },
+    {
+      "trial": 1,
+      "case": 9,
+      "count": 1,
+      "mode": "current",
+      "required": 3,
+      "status": "ok",
+      "shown": 1,
+      "positions": [
+        1
+      ],
+      "missing": true,
+      "ns": 48158
+    },
+    {
+      "trial": 1,
+      "case": 9,
+      "count": 3,
+      "mode": "current",
+      "required": 3,
+      "status": "ok",
+      "shown": 3,
+      "positions": [
+        1,
+        2,
+        3
+      ],
+      "missing": false,
+      "ns": 39052
+    },
+    {
+      "trial": 1,
+      "case": 9,
+      "count": 6,
+      "mode": "current",
+      "required": 3,
+      "status": "rejected",
+      "shown": 0,
+      "positions": [],
+      "missing": null,
+      "ns": 13671
+    },
+    {
+      "trial": 1,
+      "case": 9,
+      "count": 6,
+      "mode": "expanded",
+      "required": 3,
+      "status": "ok",
+      "shown": 6,
+      "positions": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "missing": false,
+      "ns": 47282
+    },
+    {
+      "trial": 1,
+      "case": 10,
+      "count": 1,
+      "mode": "current",
+      "required": 4,
+      "status": "ok",
+      "shown": 1,
+      "positions": [
+        1
+      ],
+      "missing": true,
+      "ns": 33556
+    },
+    {
+      "trial": 1,
+      "case": 10,
+      "count": 3,
+      "mode": "current",
+      "required": 4,
+      "status": "ok",
+      "shown": 3,
+      "positions": [
+        1,
+        2,
+        3
+      ],
+      "missing": true,
+      "ns": 37172
+    },
+    {
+      "trial": 1,
+      "case": 10,
+      "count": 6,
+      "mode": "current",
+      "required": 4,
+      "status": "rejected",
+      "shown": 0,
+      "positions": [],
+      "missing": null,
+      "ns": 13610
+    },
+    {
+      "trial": 1,
+      "case": 10,
+      "count": 6,
+      "mode": "expanded",
+      "required": 4,
+      "status": "ok",
+      "shown": 6,
+      "positions": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "missing": false,
+      "ns": 38239
+    },
+    {
+      "trial": 1,
+      "case": 11,
+      "count": 1,
+      "mode": "current",
+      "required": 5,
+      "status": "ok",
+      "shown": 1,
+      "positions": [
+        1
+      ],
+      "missing": true,
+      "ns": 32435
+    },
+    {
+      "trial": 1,
+      "case": 11,
+      "count": 3,
+      "mode": "current",
+      "required": 5,
+      "status": "ok",
+      "shown": 3,
+      "positions": [
+        1,
+        2,
+        3
+      ],
+      "missing": true,
+      "ns": 33156
+    },
+    {
+      "trial": 1,
+      "case": 11,
+      "count": 6,
+      "mode": "current",
+      "required": 5,
+      "status": "rejected",
+      "shown": 0,
+      "positions": [],
+      "missing": null,
+      "ns": 8417
+    },
+    {
+      "trial": 1,
+      "case": 11,
+      "count": 6,
+      "mode": "expanded",
+      "required": 5,
+      "status": "ok",
+      "shown": 6,
+      "positions": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "missing": false,
+      "ns": 37793
+    },
+    {
+      "trial": 1,
+      "case": 12,
+      "count": 1,
+      "mode": "current",
+      "required": 6,
+      "status": "ok",
+      "shown": 1,
+      "positions": [
+        1
+      ],
+      "missing": true,
+      "ns": 53187
+    },
+    {
+      "trial": 1,
+      "case": 12,
+      "count": 3,
+      "mode": "current",
+      "required": 6,
+      "status": "ok",
+      "shown": 3,
+      "positions": [
+        1,
+        2,
+        3
+      ],
+      "missing": true,
+      "ns": 44990
+    },
+    {
+      "trial": 1,
+      "case": 12,
+      "count": 6,
+      "mode": "current",
+      "required": 6,
+      "status": "rejected",
+      "shown": 0,
+      "positions": [],
+      "missing": null,
+      "ns": 10671
+    },
+    {
+      "trial": 1,
+      "case": 12,
+      "count": 6,
+      "mode": "expanded",
+      "required": 6,
+      "status": "ok",
+      "shown": 6,
+      "positions": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "missing": false,
+      "ns": 42798
+    },
+    {
+      "trial": 1,
+      "case": 13,
+      "count": 1,
+      "mode": "current",
+      "required": 1,
+      "status": "ok",
+      "shown": 1,
+      "positions": [
+        1
+      ],
+      "missing": false,
+      "ns": 43316
+    },
+    {
+      "trial": 1,
+      "case": 13,
+      "count": 3,
+      "mode": "current",
+      "required": 1,
+      "status": "ok",
+      "shown": 3,
+      "positions": [
+        1,
+        2,
+        3
+      ],
+      "missing": false,
+      "ns": 35970
+    },
+    {
+      "trial": 1,
+      "case": 13,
+      "count": 6,
+      "mode": "current",
+      "required": 1,
+      "status": "rejected",
+      "shown": 0,
+      "positions": [],
+      "missing": null,
+      "ns": 8685
+    },
+    {
+      "trial": 1,
+      "case": 13,
+      "count": 6,
+      "mode": "expanded",
+      "required": 1,
+      "status": "ok",
+      "shown": 6,
+      "positions": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "missing": false,
+      "ns": 34301
+    },
+    {
+      "trial": 1,
+      "case": 14,
+      "count": 1,
+      "mode": "current",
+      "required": 2,
+      "status": "ok",
+      "shown": 1,
+      "positions": [
+        1
+      ],
+      "missing": true,
+      "ns": 33195
+    },
+    {
+      "trial": 1,
+      "case": 14,
+      "count": 3,
+      "mode": "current",
+      "required": 2,
+      "status": "ok",
+      "shown": 3,
+      "positions": [
+        1,
+        2,
+        3
+      ],
+      "missing": false,
+      "ns": 44387
+    },
+    {
+      "trial": 1,
+      "case": 14,
+      "count": 6,
+      "mode": "current",
+      "required": 2,
+      "status": "rejected",
+      "shown": 0,
+      "positions": [],
+      "missing": null,
+      "ns": 8964
+    },
+    {
+      "trial": 1,
+      "case": 14,
+      "count": 6,
+      "mode": "expanded",
+      "required": 2,
+      "status": "ok",
+      "shown": 6,
+      "positions": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "missing": false,
+      "ns": 40560
+    },
+    {
+      "trial": 1,
+      "case": 15,
+      "count": 1,
+      "mode": "current",
+      "required": 3,
+      "status": "ok",
+      "shown": 1,
+      "positions": [
+        1
+      ],
+      "missing": true,
+      "ns": 51045
+    },
+    {
+      "trial": 1,
+      "case": 15,
+      "count": 3,
+      "mode": "current",
+      "required": 3,
+      "status": "ok",
+      "shown": 3,
+      "positions": [
+        1,
+        2,
+        3
+      ],
+      "missing": false,
+      "ns": 80984
+    },
+    {
+      "trial": 1,
+      "case": 15,
+      "count": 6,
+      "mode": "current",
+      "required": 3,
+      "status": "rejected",
+      "shown": 0,
+      "positions": [],
+      "missing": null,
+      "ns": 12864
+    },
+    {
+      "trial": 1,
+      "case": 15,
+      "count": 6,
+      "mode": "expanded",
+      "required": 3,
+      "status": "ok",
+      "shown": 6,
+      "positions": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "missing": false,
+      "ns": 40081
+    },
+    {
+      "trial": 1,
+      "case": 16,
+      "count": 1,
+      "mode": "current",
+      "required": 4,
+      "status": "ok",
+      "shown": 1,
+      "positions": [
+        1
+      ],
+      "missing": true,
+      "ns": 39245
+    },
+    {
+      "trial": 1,
+      "case": 16,
+      "count": 3,
+      "mode": "current",
+      "required": 4,
+      "status": "ok",
+      "shown": 3,
+      "positions": [
+        1,
+        2,
+        3
+      ],
+      "missing": true,
+      "ns": 40199
+    },
+    {
+      "trial": 1,
+      "case": 16,
+      "count": 6,
+      "mode": "current",
+      "required": 4,
+      "status": "rejected",
+      "shown": 0,
+      "positions": [],
+      "missing": null,
+      "ns": 11797
+    },
+    {
+      "trial": 1,
+      "case": 16,
+      "count": 6,
+      "mode": "expanded",
+      "required": 4,
+      "status": "ok",
+      "shown": 6,
+      "positions": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "missing": false,
+      "ns": 43967
+    },
+    {
+      "trial": 1,
+      "case": 17,
+      "count": 1,
+      "mode": "current",
+      "required": 5,
+      "status": "ok",
+      "shown": 1,
+      "positions": [
+        1
+      ],
+      "missing": true,
+      "ns": 36012
+    },
+    {
+      "trial": 1,
+      "case": 17,
+      "count": 3,
+      "mode": "current",
+      "required": 5,
+      "status": "ok",
+      "shown": 3,
+      "positions": [
+        1,
+        2,
+        3
+      ],
+      "missing": true,
+      "ns": 40008
+    },
+    {
+      "trial": 1,
+      "case": 17,
+      "count": 6,
+      "mode": "current",
+      "required": 5,
+      "status": "rejected",
+      "shown": 0,
+      "positions": [],
+      "missing": null,
+      "ns": 10488
+    },
+    {
+      "trial": 1,
+      "case": 17,
+      "count": 6,
+      "mode": "expanded",
+      "required": 5,
+      "status": "ok",
+      "shown": 6,
+      "positions": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "missing": false,
+      "ns": 53817
+    },
+    {
+      "trial": 1,
+      "case": 18,
+      "count": 1,
+      "mode": "current",
+      "required": 6,
+      "status": "ok",
+      "shown": 1,
+      "positions": [
+        1
+      ],
+      "missing": true,
+      "ns": 53691
+    },
+    {
+      "trial": 1,
+      "case": 18,
+      "count": 3,
+      "mode": "current",
+      "required": 6,
+      "status": "ok",
+      "shown": 3,
+      "positions": [
+        1,
+        2,
+        3
+      ],
+      "missing": true,
+      "ns": 33679
+    },
+    {
+      "trial": 1,
+      "case": 18,
+      "count": 6,
+      "mode": "current",
+      "required": 6,
+      "status": "rejected",
+      "shown": 0,
+      "positions": [],
+      "missing": null,
+      "ns": 10339
+    },
+    {
+      "trial": 1,
+      "case": 18,
+      "count": 6,
+      "mode": "expanded",
+      "required": 6,
+      "status": "ok",
+      "shown": 6,
+      "positions": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "missing": false,
+      "ns": 35835
+    },
+    {
+      "trial": 1,
+      "case": 19,
+      "count": 1,
+      "mode": "current",
+      "required": 1,
+      "status": "ok",
+      "shown": 1,
+      "positions": [
+        1
+      ],
+      "missing": false,
+      "ns": 75976
+    },
+    {
+      "trial": 1,
+      "case": 19,
+      "count": 3,
+      "mode": "current",
+      "required": 1,
+      "status": "ok",
+      "shown": 3,
+      "positions": [
+        1,
+        2,
+        3
+      ],
+      "missing": false,
+      "ns": 41126
+    },
+    {
+      "trial": 1,
+      "case": 19,
+      "count": 6,
+      "mode": "current",
+      "required": 1,
+      "status": "rejected",
+      "shown": 0,
+      "positions": [],
+      "missing": null,
+      "ns": 11177
+    },
+    {
+      "trial": 1,
+      "case": 19,
+      "count": 6,
+      "mode": "expanded",
+      "required": 1,
+      "status": "ok",
+      "shown": 6,
+      "positions": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "missing": false,
+      "ns": 42120
+    },
+    {
+      "trial": 1,
+      "case": 20,
+      "count": 1,
+      "mode": "current",
+      "required": 2,
+      "status": "ok",
+      "shown": 1,
+      "positions": [
+        1
+      ],
+      "missing": true,
+      "ns": 41426
+    },
+    {
+      "trial": 1,
+      "case": 20,
+      "count": 3,
+      "mode": "current",
+      "required": 2,
+      "status": "ok",
+      "shown": 3,
+      "positions": [
+        1,
+        2,
+        3
+      ],
+      "missing": false,
+      "ns": 34816
+    },
+    {
+      "trial": 1,
+      "case": 20,
+      "count": 6,
+      "mode": "current",
+      "required": 2,
+      "status": "rejected",
+      "shown": 0,
+      "positions": [],
+      "missing": null,
+      "ns": 10217
+    },
+    {
+      "trial": 1,
+      "case": 20,
+      "count": 6,
+      "mode": "expanded",
+      "required": 2,
+      "status": "ok",
+      "shown": 6,
+      "positions": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "missing": false,
+      "ns": 43186
+    },
+    {
+      "trial": 1,
+      "case": 21,
+      "count": 1,
+      "mode": "current",
+      "required": 3,
+      "status": "ok",
+      "shown": 1,
+      "positions": [
+        1
+      ],
+      "missing": true,
+      "ns": 34642
+    },
+    {
+      "trial": 1,
+      "case": 21,
+      "count": 3,
+      "mode": "current",
+      "required": 3,
+      "status": "ok",
+      "shown": 3,
+      "positions": [
+        1,
+        2,
+        3
+      ],
+      "missing": false,
+      "ns": 33482
+    },
+    {
+      "trial": 1,
+      "case": 21,
+      "count": 6,
+      "mode": "current",
+      "required": 3,
+      "status": "rejected",
+      "shown": 0,
+      "positions": [],
+      "missing": null,
+      "ns": 8018
+    },
+    {
+      "trial": 1,
+      "case": 21,
+      "count": 6,
+      "mode": "expanded",
+      "required": 3,
+      "status": "ok",
+      "shown": 6,
+      "positions": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "missing": false,
+      "ns": 34659
+    },
+    {
+      "trial": 1,
+      "case": 22,
+      "count": 1,
+      "mode": "current",
+      "required": 4,
+      "status": "ok",
+      "shown": 1,
+      "positions": [
+        1
+      ],
+      "missing": true,
+      "ns": 32682
+    },
+    {
+      "trial": 1,
+      "case": 22,
+      "count": 3,
+      "mode": "current",
+      "required": 4,
+      "status": "ok",
+      "shown": 3,
+      "positions": [
+        1,
+        2,
+        3
+      ],
+      "missing": true,
+      "ns": 43813
+    },
+    {
+      "trial": 1,
+      "case": 22,
+      "count": 6,
+      "mode": "current",
+      "required": 4,
+      "status": "rejected",
+      "shown": 0,
+      "positions": [],
+      "missing": null,
+      "ns": 12074
+    },
+    {
+      "trial": 1,
+      "case": 22,
+      "count": 6,
+      "mode": "expanded",
+      "required": 4,
+      "status": "ok",
+      "shown": 6,
+      "positions": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "missing": false,
+      "ns": 52616
+    },
+    {
+      "trial": 1,
+      "case": 23,
+      "count": 1,
+      "mode": "current",
+      "required": 5,
+      "status": "ok",
+      "shown": 1,
+      "positions": [
+        1
+      ],
+      "missing": true,
+      "ns": 43525
+    },
+    {
+      "trial": 1,
+      "case": 23,
+      "count": 3,
+      "mode": "current",
+      "required": 5,
+      "status": "ok",
+      "shown": 3,
+      "positions": [
+        1,
+        2,
+        3
+      ],
+      "missing": true,
+      "ns": 32877
+    },
+    {
+      "trial": 1,
+      "case": 23,
+      "count": 6,
+      "mode": "current",
+      "required": 5,
+      "status": "rejected",
+      "shown": 0,
+      "positions": [],
+      "missing": null,
+      "ns": 10740
+    },
+    {
+      "trial": 1,
+      "case": 23,
+      "count": 6,
+      "mode": "expanded",
+      "required": 5,
+      "status": "ok",
+      "shown": 6,
+      "positions": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "missing": false,
+      "ns": 46110
+    },
+    {
+      "trial": 1,
+      "case": 24,
+      "count": 1,
+      "mode": "current",
+      "required": 6,
+      "status": "ok",
+      "shown": 1,
+      "positions": [
+        1
+      ],
+      "missing": true,
+      "ns": 33643
+    },
+    {
+      "trial": 1,
+      "case": 24,
+      "count": 3,
+      "mode": "current",
+      "required": 6,
+      "status": "ok",
+      "shown": 3,
+      "positions": [
+        1,
+        2,
+        3
+      ],
+      "missing": true,
+      "ns": 39907
+    },
+    {
+      "trial": 1,
+      "case": 24,
+      "count": 6,
+      "mode": "current",
+      "required": 6,
+      "status": "rejected",
+      "shown": 0,
+      "positions": [],
+      "missing": null,
+      "ns": 8600
+    },
+    {
+      "trial": 1,
+      "case": 24,
+      "count": 6,
+      "mode": "expanded",
+      "required": 6,
+      "status": "ok",
+      "shown": 6,
+      "positions": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "missing": false,
+      "ns": 48500
+    },
+    {
+      "trial": 1,
+      "case": 25,
+      "count": 1,
+      "mode": "current",
+      "required": 1,
+      "status": "ok",
+      "shown": 1,
+      "positions": [
+        1
+      ],
+      "missing": false,
+      "ns": 52695
+    },
+    {
+      "trial": 1,
+      "case": 25,
+      "count": 3,
+      "mode": "current",
+      "required": 1,
+      "status": "ok",
+      "shown": 3,
+      "positions": [
+        1,
+        2,
+        3
+      ],
+      "missing": false,
+      "ns": 45256
+    },
+    {
+      "trial": 1,
+      "case": 25,
+      "count": 6,
+      "mode": "current",
+      "required": 1,
+      "status": "rejected",
+      "shown": 0,
+      "positions": [],
+      "missing": null,
+      "ns": 10016
+    },
+    {
+      "trial": 1,
+      "case": 25,
+      "count": 6,
+      "mode": "expanded",
+      "required": 1,
+      "status": "ok",
+      "shown": 6,
+      "positions": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "missing": false,
+      "ns": 35298
+    },
+    {
+      "trial": 1,
+      "case": 26,
+      "count": 1,
+      "mode": "current",
+      "required": 2,
+      "status": "ok",
+      "shown": 1,
+      "positions": [
+        1
+      ],
+      "missing": true,
+      "ns": 31857
+    },
+    {
+      "trial": 1,
+      "case": 26,
+      "count": 3,
+      "mode": "current",
+      "required": 2,
+      "status": "ok",
+      "shown": 3,
+      "positions": [
+        1,
+        2,
+        3
+      ],
+      "missing": false,
+      "ns": 31419
+    },
+    {
+      "trial": 1,
+      "case": 26,
+      "count": 6,
+      "mode": "current",
+      "required": 2,
+      "status": "rejected",
+      "shown": 0,
+      "positions": [],
+      "missing": null,
+      "ns": 6989
+    },
+    {
+      "trial": 1,
+      "case": 26,
+      "count": 6,
+      "mode": "expanded",
+      "required": 2,
+      "status": "ok",
+      "shown": 6,
+      "positions": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "missing": false,
+      "ns": 33711
+    },
+    {
+      "trial": 1,
+      "case": 27,
+      "count": 1,
+      "mode": "current",
+      "required": 3,
+      "status": "ok",
+      "shown": 1,
+      "positions": [
+        1
+      ],
+      "missing": true,
+      "ns": 61265
+    },
+    {
+      "trial": 1,
+      "case": 27,
+      "count": 3,
+      "mode": "current",
+      "required": 3,
+      "status": "ok",
+      "shown": 3,
+      "positions": [
+        1,
+        2,
+        3
+      ],
+      "missing": false,
+      "ns": 50662
+    },
+    {
+      "trial": 1,
+      "case": 27,
+      "count": 6,
+      "mode": "current",
+      "required": 3,
+      "status": "rejected",
+      "shown": 0,
+      "positions": [],
+      "missing": null,
+      "ns": 11334
+    },
+    {
+      "trial": 1,
+      "case": 27,
+      "count": 6,
+      "mode": "expanded",
+      "required": 3,
+      "status": "ok",
+      "shown": 6,
+      "positions": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "missing": false,
+      "ns": 56833
+    },
+    {
+      "trial": 1,
+      "case": 28,
+      "count": 1,
+      "mode": "current",
+      "required": 4,
+      "status": "ok",
+      "shown": 1,
+      "positions": [
+        1
+      ],
+      "missing": true,
+      "ns": 50558
+    },
+    {
+      "trial": 1,
+      "case": 28,
+      "count": 3,
+      "mode": "current",
+      "required": 4,
+      "status": "ok",
+      "shown": 3,
+      "positions": [
+        1,
+        2,
+        3
+      ],
+      "missing": true,
+      "ns": 44924
+    },
+    {
+      "trial": 1,
+      "case": 28,
+      "count": 6,
+      "mode": "current",
+      "required": 4,
+      "status": "rejected",
+      "shown": 0,
+      "positions": [],
+      "missing": null,
+      "ns": 14343
+    },
+    {
+      "trial": 1,
+      "case": 28,
+      "count": 6,
+      "mode": "expanded",
+      "required": 4,
+      "status": "ok",
+      "shown": 6,
+      "positions": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "missing": false,
+      "ns": 49802
+    },
+    {
+      "trial": 1,
+      "case": 29,
+      "count": 1,
+      "mode": "current",
+      "required": 5,
+      "status": "ok",
+      "shown": 1,
+      "positions": [
+        1
+      ],
+      "missing": true,
+      "ns": 44661
+    },
+    {
+      "trial": 1,
+      "case": 29,
+      "count": 3,
+      "mode": "current",
+      "required": 5,
+      "status": "ok",
+      "shown": 3,
+      "positions": [
+        1,
+        2,
+        3
+      ],
+      "missing": true,
+      "ns": 44072
+    },
+    {
+      "trial": 1,
+      "case": 29,
+      "count": 6,
+      "mode": "current",
+      "required": 5,
+      "status": "rejected",
+      "shown": 0,
+      "positions": [],
+      "missing": null,
+      "ns": 10009
+    },
+    {
+      "trial": 1,
+      "case": 29,
+      "count": 6,
+      "mode": "expanded",
+      "required": 5,
+      "status": "ok",
+      "shown": 6,
+      "positions": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "missing": false,
+      "ns": 50665
+    },
+    {
+      "trial": 1,
+      "case": 30,
+      "count": 1,
+      "mode": "current",
+      "required": 6,
+      "status": "ok",
+      "shown": 1,
+      "positions": [
+        1
+      ],
+      "missing": true,
+      "ns": 47851
+    },
+    {
+      "trial": 1,
+      "case": 30,
+      "count": 3,
+      "mode": "current",
+      "required": 6,
+      "status": "ok",
+      "shown": 3,
+      "positions": [
+        1,
+        2,
+        3
+      ],
+      "missing": true,
+      "ns": 69116
+    },
+    {
+      "trial": 1,
+      "case": 30,
+      "count": 6,
+      "mode": "current",
+      "required": 6,
+      "status": "rejected",
+      "shown": 0,
+      "positions": [],
+      "missing": null,
+      "ns": 14923
+    },
+    {
+      "trial": 1,
+      "case": 30,
+      "count": 6,
+      "mode": "expanded",
+      "required": 6,
+      "status": "ok",
+      "shown": 6,
+      "positions": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "missing": false,
+      "ns": 55970
+    },
+    {
+      "trial": 2,
+      "case": 1,
+      "count": 1,
+      "mode": "current",
+      "required": 1,
+      "status": "ok",
+      "shown": 1,
+      "positions": [
+        1
+      ],
+      "missing": false,
+      "ns": 74297
+    },
+    {
+      "trial": 2,
+      "case": 1,
+      "count": 3,
+      "mode": "current",
+      "required": 1,
+      "status": "ok",
+      "shown": 3,
+      "positions": [
+        1,
+        2,
+        3
+      ],
+      "missing": false,
+      "ns": 55820
+    },
+    {
+      "trial": 2,
+      "case": 1,
+      "count": 6,
+      "mode": "current",
+      "required": 1,
+      "status": "rejected",
+      "shown": 0,
+      "positions": [],
+      "missing": null,
+      "ns": 63448
+    },
+    {
+      "trial": 2,
+      "case": 1,
+      "count": 6,
+      "mode": "expanded",
+      "required": 1,
+      "status": "ok",
+      "shown": 6,
+      "positions": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "missing": false,
+      "ns": 91221
+    },
+    {
+      "trial": 2,
+      "case": 2,
+      "count": 1,
+      "mode": "current",
+      "required": 2,
+      "status": "ok",
+      "shown": 1,
+      "positions": [
+        1
+      ],
+      "missing": true,
+      "ns": 37995
+    },
+    {
+      "trial": 2,
+      "case": 2,
+      "count": 3,
+      "mode": "current",
+      "required": 2,
+      "status": "ok",
+      "shown": 3,
+      "positions": [
+        1,
+        2,
+        3
+      ],
+      "missing": false,
+      "ns": 46558
+    },
+    {
+      "trial": 2,
+      "case": 2,
+      "count": 6,
+      "mode": "current",
+      "required": 2,
+      "status": "rejected",
+      "shown": 0,
+      "positions": [],
+      "missing": null,
+      "ns": 11663
+    },
+    {
+      "trial": 2,
+      "case": 2,
+      "count": 6,
+      "mode": "expanded",
+      "required": 2,
+      "status": "ok",
+      "shown": 6,
+      "positions": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "missing": false,
+      "ns": 35881
+    },
+    {
+      "trial": 2,
+      "case": 3,
+      "count": 1,
+      "mode": "current",
+      "required": 3,
+      "status": "ok",
+      "shown": 1,
+      "positions": [
+        1
+      ],
+      "missing": true,
+      "ns": 33921
+    },
+    {
+      "trial": 2,
+      "case": 3,
+      "count": 3,
+      "mode": "current",
+      "required": 3,
+      "status": "ok",
+      "shown": 3,
+      "positions": [
+        1,
+        2,
+        3
+      ],
+      "missing": false,
+      "ns": 44119
+    },
+    {
+      "trial": 2,
+      "case": 3,
+      "count": 6,
+      "mode": "current",
+      "required": 3,
+      "status": "rejected",
+      "shown": 0,
+      "positions": [],
+      "missing": null,
+      "ns": 14586
+    },
+    {
+      "trial": 2,
+      "case": 3,
+      "count": 6,
+      "mode": "expanded",
+      "required": 3,
+      "status": "ok",
+      "shown": 6,
+      "positions": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "missing": false,
+      "ns": 38869
+    },
+    {
+      "trial": 2,
+      "case": 4,
+      "count": 1,
+      "mode": "current",
+      "required": 4,
+      "status": "ok",
+      "shown": 1,
+      "positions": [
+        1
+      ],
+      "missing": true,
+      "ns": 33408
+    },
+    {
+      "trial": 2,
+      "case": 4,
+      "count": 3,
+      "mode": "current",
+      "required": 4,
+      "status": "ok",
+      "shown": 3,
+      "positions": [
+        1,
+        2,
+        3
+      ],
+      "missing": true,
+      "ns": 33469
+    },
+    {
+      "trial": 2,
+      "case": 4,
+      "count": 6,
+      "mode": "current",
+      "required": 4,
+      "status": "rejected",
+      "shown": 0,
+      "positions": [],
+      "missing": null,
+      "ns": 8078
+    },
+    {
+      "trial": 2,
+      "case": 4,
+      "count": 6,
+      "mode": "expanded",
+      "required": 4,
+      "status": "ok",
+      "shown": 6,
+      "positions": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "missing": false,
+      "ns": 35350
+    },
+    {
+      "trial": 2,
+      "case": 5,
+      "count": 1,
+      "mode": "current",
+      "required": 5,
+      "status": "ok",
+      "shown": 1,
+      "positions": [
+        1
+      ],
+      "missing": true,
+      "ns": 33504
+    },
+    {
+      "trial": 2,
+      "case": 5,
+      "count": 3,
+      "mode": "current",
+      "required": 5,
+      "status": "ok",
+      "shown": 3,
+      "positions": [
+        1,
+        2,
+        3
+      ],
+      "missing": true,
+      "ns": 130352
+    },
+    {
+      "trial": 2,
+      "case": 5,
+      "count": 6,
+      "mode": "current",
+      "required": 5,
+      "status": "rejected",
+      "shown": 0,
+      "positions": [],
+      "missing": null,
+      "ns": 15950
+    },
+    {
+      "trial": 2,
+      "case": 5,
+      "count": 6,
+      "mode": "expanded",
+      "required": 5,
+      "status": "ok",
+      "shown": 6,
+      "positions": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "missing": false,
+      "ns": 59906
+    },
+    {
+      "trial": 2,
+      "case": 6,
+      "count": 1,
+      "mode": "current",
+      "required": 6,
+      "status": "ok",
+      "shown": 1,
+      "positions": [
+        1
+      ],
+      "missing": true,
+      "ns": 46719
+    },
+    {
+      "trial": 2,
+      "case": 6,
+      "count": 3,
+      "mode": "current",
+      "required": 6,
+      "status": "ok",
+      "shown": 3,
+      "positions": [
+        1,
+        2,
+        3
+      ],
+      "missing": true,
+      "ns": 34781
+    },
+    {
+      "trial": 2,
+      "case": 6,
+      "count": 6,
+      "mode": "current",
+      "required": 6,
+      "status": "rejected",
+      "shown": 0,
+      "positions": [],
+      "missing": null,
+      "ns": 11491
+    },
+    {
+      "trial": 2,
+      "case": 6,
+      "count": 6,
+      "mode": "expanded",
+      "required": 6,
+      "status": "ok",
+      "shown": 6,
+      "positions": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "missing": false,
+      "ns": 38148
+    },
+    {
+      "trial": 2,
+      "case": 7,
+      "count": 1,
+      "mode": "current",
+      "required": 1,
+      "status": "ok",
+      "shown": 1,
+      "positions": [
+        1
+      ],
+      "missing": false,
+      "ns": 34374
+    },
+    {
+      "trial": 2,
+      "case": 7,
+      "count": 3,
+      "mode": "current",
+      "required": 1,
+      "status": "ok",
+      "shown": 3,
+      "positions": [
+        1,
+        2,
+        3
+      ],
+      "missing": false,
+      "ns": 44968
+    },
+    {
+      "trial": 2,
+      "case": 7,
+      "count": 6,
+      "mode": "current",
+      "required": 1,
+      "status": "rejected",
+      "shown": 0,
+      "positions": [],
+      "missing": null,
+      "ns": 8491
+    },
+    {
+      "trial": 2,
+      "case": 7,
+      "count": 6,
+      "mode": "expanded",
+      "required": 1,
+      "status": "ok",
+      "shown": 6,
+      "positions": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "missing": false,
+      "ns": 36255
+    },
+    {
+      "trial": 2,
+      "case": 8,
+      "count": 1,
+      "mode": "current",
+      "required": 2,
+      "status": "ok",
+      "shown": 1,
+      "positions": [
+        1
+      ],
+      "missing": true,
+      "ns": 55201
+    },
+    {
+      "trial": 2,
+      "case": 8,
+      "count": 3,
+      "mode": "current",
+      "required": 2,
+      "status": "ok",
+      "shown": 3,
+      "positions": [
+        1,
+        2,
+        3
+      ],
+      "missing": false,
+      "ns": 36643
+    },
+    {
+      "trial": 2,
+      "case": 8,
+      "count": 6,
+      "mode": "current",
+      "required": 2,
+      "status": "rejected",
+      "shown": 0,
+      "positions": [],
+      "missing": null,
+      "ns": 9378
+    },
+    {
+      "trial": 2,
+      "case": 8,
+      "count": 6,
+      "mode": "expanded",
+      "required": 2,
+      "status": "ok",
+      "shown": 6,
+      "positions": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "missing": false,
+      "ns": 36578
+    },
+    {
+      "trial": 2,
+      "case": 9,
+      "count": 1,
+      "mode": "current",
+      "required": 3,
+      "status": "ok",
+      "shown": 1,
+      "positions": [
+        1
+      ],
+      "missing": true,
+      "ns": 34384
+    },
+    {
+      "trial": 2,
+      "case": 9,
+      "count": 3,
+      "mode": "current",
+      "required": 3,
+      "status": "ok",
+      "shown": 3,
+      "positions": [
+        1,
+        2,
+        3
+      ],
+      "missing": false,
+      "ns": 36452
+    },
+    {
+      "trial": 2,
+      "case": 9,
+      "count": 6,
+      "mode": "current",
+      "required": 3,
+      "status": "rejected",
+      "shown": 0,
+      "positions": [],
+      "missing": null,
+      "ns": 9073
+    },
+    {
+      "trial": 2,
+      "case": 9,
+      "count": 6,
+      "mode": "expanded",
+      "required": 3,
+      "status": "ok",
+      "shown": 6,
+      "positions": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "missing": false,
+      "ns": 36060
+    },
+    {
+      "trial": 2,
+      "case": 10,
+      "count": 1,
+      "mode": "current",
+      "required": 4,
+      "status": "ok",
+      "shown": 1,
+      "positions": [
+        1
+      ],
+      "missing": true,
+      "ns": 39212
+    },
+    {
+      "trial": 2,
+      "case": 10,
+      "count": 3,
+      "mode": "current",
+      "required": 4,
+      "status": "ok",
+      "shown": 3,
+      "positions": [
+        1,
+        2,
+        3
+      ],
+      "missing": true,
+      "ns": 34738
+    },
+    {
+      "trial": 2,
+      "case": 10,
+      "count": 6,
+      "mode": "current",
+      "required": 4,
+      "status": "rejected",
+      "shown": 0,
+      "positions": [],
+      "missing": null,
+      "ns": 8489
+    },
+    {
+      "trial": 2,
+      "case": 10,
+      "count": 6,
+      "mode": "expanded",
+      "required": 4,
+      "status": "ok",
+      "shown": 6,
+      "positions": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "missing": false,
+      "ns": 44172
+    },
+    {
+      "trial": 2,
+      "case": 11,
+      "count": 1,
+      "mode": "current",
+      "required": 5,
+      "status": "ok",
+      "shown": 1,
+      "positions": [
+        1
+      ],
+      "missing": true,
+      "ns": 37684
+    },
+    {
+      "trial": 2,
+      "case": 11,
+      "count": 3,
+      "mode": "current",
+      "required": 5,
+      "status": "ok",
+      "shown": 3,
+      "positions": [
+        1,
+        2,
+        3
+      ],
+      "missing": true,
+      "ns": 34565
+    },
+    {
+      "trial": 2,
+      "case": 11,
+      "count": 6,
+      "mode": "current",
+      "required": 5,
+      "status": "rejected",
+      "shown": 0,
+      "positions": [],
+      "missing": null,
+      "ns": 13453
+    },
+    {
+      "trial": 2,
+      "case": 11,
+      "count": 6,
+      "mode": "expanded",
+      "required": 5,
+      "status": "ok",
+      "shown": 6,
+      "positions": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "missing": false,
+      "ns": 50256
+    },
+    {
+      "trial": 2,
+      "case": 12,
+      "count": 1,
+      "mode": "current",
+      "required": 6,
+      "status": "ok",
+      "shown": 1,
+      "positions": [
+        1
+      ],
+      "missing": true,
+      "ns": 60778
+    },
+    {
+      "trial": 2,
+      "case": 12,
+      "count": 3,
+      "mode": "current",
+      "required": 6,
+      "status": "ok",
+      "shown": 3,
+      "positions": [
+        1,
+        2,
+        3
+      ],
+      "missing": true,
+      "ns": 54882
+    },
+    {
+      "trial": 2,
+      "case": 12,
+      "count": 6,
+      "mode": "current",
+      "required": 6,
+      "status": "rejected",
+      "shown": 0,
+      "positions": [],
+      "missing": null,
+      "ns": 17678
+    },
+    {
+      "trial": 2,
+      "case": 12,
+      "count": 6,
+      "mode": "expanded",
+      "required": 6,
+      "status": "ok",
+      "shown": 6,
+      "positions": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "missing": false,
+      "ns": 65208
+    },
+    {
+      "trial": 2,
+      "case": 13,
+      "count": 1,
+      "mode": "current",
+      "required": 1,
+      "status": "ok",
+      "shown": 1,
+      "positions": [
+        1
+      ],
+      "missing": false,
+      "ns": 49893
+    },
+    {
+      "trial": 2,
+      "case": 13,
+      "count": 3,
+      "mode": "current",
+      "required": 1,
+      "status": "ok",
+      "shown": 3,
+      "positions": [
+        1,
+        2,
+        3
+      ],
+      "missing": false,
+      "ns": 53311
+    },
+    {
+      "trial": 2,
+      "case": 13,
+      "count": 6,
+      "mode": "current",
+      "required": 1,
+      "status": "rejected",
+      "shown": 0,
+      "positions": [],
+      "missing": null,
+      "ns": 11147
+    },
+    {
+      "trial": 2,
+      "case": 13,
+      "count": 6,
+      "mode": "expanded",
+      "required": 1,
+      "status": "ok",
+      "shown": 6,
+      "positions": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "missing": false,
+      "ns": 37493
+    },
+    {
+      "trial": 2,
+      "case": 14,
+      "count": 1,
+      "mode": "current",
+      "required": 2,
+      "status": "ok",
+      "shown": 1,
+      "positions": [
+        1
+      ],
+      "missing": true,
+      "ns": 33976
+    },
+    {
+      "trial": 2,
+      "case": 14,
+      "count": 3,
+      "mode": "current",
+      "required": 2,
+      "status": "ok",
+      "shown": 3,
+      "positions": [
+        1,
+        2,
+        3
+      ],
+      "missing": false,
+      "ns": 44030
+    },
+    {
+      "trial": 2,
+      "case": 14,
+      "count": 6,
+      "mode": "current",
+      "required": 2,
+      "status": "rejected",
+      "shown": 0,
+      "positions": [],
+      "missing": null,
+      "ns": 9381
+    },
+    {
+      "trial": 2,
+      "case": 14,
+      "count": 6,
+      "mode": "expanded",
+      "required": 2,
+      "status": "ok",
+      "shown": 6,
+      "positions": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "missing": false,
+      "ns": 36214
+    },
+    {
+      "trial": 2,
+      "case": 15,
+      "count": 1,
+      "mode": "current",
+      "required": 3,
+      "status": "ok",
+      "shown": 1,
+      "positions": [
+        1
+      ],
+      "missing": true,
+      "ns": 56150
+    },
+    {
+      "trial": 2,
+      "case": 15,
+      "count": 3,
+      "mode": "current",
+      "required": 3,
+      "status": "ok",
+      "shown": 3,
+      "positions": [
+        1,
+        2,
+        3
+      ],
+      "missing": false,
+      "ns": 40216
+    },
+    {
+      "trial": 2,
+      "case": 15,
+      "count": 6,
+      "mode": "current",
+      "required": 3,
+      "status": "rejected",
+      "shown": 0,
+      "positions": [],
+      "missing": null,
+      "ns": 29432
+    },
+    {
+      "trial": 2,
+      "case": 15,
+      "count": 6,
+      "mode": "expanded",
+      "required": 3,
+      "status": "ok",
+      "shown": 6,
+      "positions": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "missing": false,
+      "ns": 50012
+    },
+    {
+      "trial": 2,
+      "case": 16,
+      "count": 1,
+      "mode": "current",
+      "required": 4,
+      "status": "ok",
+      "shown": 1,
+      "positions": [
+        1
+      ],
+      "missing": true,
+      "ns": 72202
+    },
+    {
+      "trial": 2,
+      "case": 16,
+      "count": 3,
+      "mode": "current",
+      "required": 4,
+      "status": "ok",
+      "shown": 3,
+      "positions": [
+        1,
+        2,
+        3
+      ],
+      "missing": true,
+      "ns": 65098
+    },
+    {
+      "trial": 2,
+      "case": 16,
+      "count": 6,
+      "mode": "current",
+      "required": 4,
+      "status": "rejected",
+      "shown": 0,
+      "positions": [],
+      "missing": null,
+      "ns": 14193
+    },
+    {
+      "trial": 2,
+      "case": 16,
+      "count": 6,
+      "mode": "expanded",
+      "required": 4,
+      "status": "ok",
+      "shown": 6,
+      "positions": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "missing": false,
+      "ns": 59427
+    },
+    {
+      "trial": 2,
+      "case": 17,
+      "count": 1,
+      "mode": "current",
+      "required": 5,
+      "status": "ok",
+      "shown": 1,
+      "positions": [
+        1
+      ],
+      "missing": true,
+      "ns": 104830
+    },
+    {
+      "trial": 2,
+      "case": 17,
+      "count": 3,
+      "mode": "current",
+      "required": 5,
+      "status": "ok",
+      "shown": 3,
+      "positions": [
+        1,
+        2,
+        3
+      ],
+      "missing": true,
+      "ns": 67278
+    },
+    {
+      "trial": 2,
+      "case": 17,
+      "count": 6,
+      "mode": "current",
+      "required": 5,
+      "status": "rejected",
+      "shown": 0,
+      "positions": [],
+      "missing": null,
+      "ns": 16498
+    },
+    {
+      "trial": 2,
+      "case": 17,
+      "count": 6,
+      "mode": "expanded",
+      "required": 5,
+      "status": "ok",
+      "shown": 6,
+      "positions": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "missing": false,
+      "ns": 39755
+    },
+    {
+      "trial": 2,
+      "case": 18,
+      "count": 1,
+      "mode": "current",
+      "required": 6,
+      "status": "ok",
+      "shown": 1,
+      "positions": [
+        1
+      ],
+      "missing": true,
+      "ns": 50131
+    },
+    {
+      "trial": 2,
+      "case": 18,
+      "count": 3,
+      "mode": "current",
+      "required": 6,
+      "status": "ok",
+      "shown": 3,
+      "positions": [
+        1,
+        2,
+        3
+      ],
+      "missing": true,
+      "ns": 48719
+    },
+    {
+      "trial": 2,
+      "case": 18,
+      "count": 6,
+      "mode": "current",
+      "required": 6,
+      "status": "rejected",
+      "shown": 0,
+      "positions": [],
+      "missing": null,
+      "ns": 35783
+    },
+    {
+      "trial": 2,
+      "case": 18,
+      "count": 6,
+      "mode": "expanded",
+      "required": 6,
+      "status": "ok",
+      "shown": 6,
+      "positions": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "missing": false,
+      "ns": 60457
+    },
+    {
+      "trial": 2,
+      "case": 19,
+      "count": 1,
+      "mode": "current",
+      "required": 1,
+      "status": "ok",
+      "shown": 1,
+      "positions": [
+        1
+      ],
+      "missing": false,
+      "ns": 59362
+    },
+    {
+      "trial": 2,
+      "case": 19,
+      "count": 3,
+      "mode": "current",
+      "required": 1,
+      "status": "ok",
+      "shown": 3,
+      "positions": [
+        1,
+        2,
+        3
+      ],
+      "missing": false,
+      "ns": 61405
+    },
+    {
+      "trial": 2,
+      "case": 19,
+      "count": 6,
+      "mode": "current",
+      "required": 1,
+      "status": "rejected",
+      "shown": 0,
+      "positions": [],
+      "missing": null,
+      "ns": 15825
+    },
+    {
+      "trial": 2,
+      "case": 19,
+      "count": 6,
+      "mode": "expanded",
+      "required": 1,
+      "status": "ok",
+      "shown": 6,
+      "positions": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "missing": false,
+      "ns": 73080
+    },
+    {
+      "trial": 2,
+      "case": 20,
+      "count": 1,
+      "mode": "current",
+      "required": 2,
+      "status": "ok",
+      "shown": 1,
+      "positions": [
+        1
+      ],
+      "missing": true,
+      "ns": 56041
+    },
+    {
+      "trial": 2,
+      "case": 20,
+      "count": 3,
+      "mode": "current",
+      "required": 2,
+      "status": "ok",
+      "shown": 3,
+      "positions": [
+        1,
+        2,
+        3
+      ],
+      "missing": false,
+      "ns": 53090
+    },
+    {
+      "trial": 2,
+      "case": 20,
+      "count": 6,
+      "mode": "current",
+      "required": 2,
+      "status": "rejected",
+      "shown": 0,
+      "positions": [],
+      "missing": null,
+      "ns": 15773
+    },
+    {
+      "trial": 2,
+      "case": 20,
+      "count": 6,
+      "mode": "expanded",
+      "required": 2,
+      "status": "ok",
+      "shown": 6,
+      "positions": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "missing": false,
+      "ns": 54789
+    },
+    {
+      "trial": 2,
+      "case": 21,
+      "count": 1,
+      "mode": "current",
+      "required": 3,
+      "status": "ok",
+      "shown": 1,
+      "positions": [
+        1
+      ],
+      "missing": true,
+      "ns": 48521
+    },
+    {
+      "trial": 2,
+      "case": 21,
+      "count": 3,
+      "mode": "current",
+      "required": 3,
+      "status": "ok",
+      "shown": 3,
+      "positions": [
+        1,
+        2,
+        3
+      ],
+      "missing": false,
+      "ns": 48001
+    },
+    {
+      "trial": 2,
+      "case": 21,
+      "count": 6,
+      "mode": "current",
+      "required": 3,
+      "status": "rejected",
+      "shown": 0,
+      "positions": [],
+      "missing": null,
+      "ns": 15107
+    },
+    {
+      "trial": 2,
+      "case": 21,
+      "count": 6,
+      "mode": "expanded",
+      "required": 3,
+      "status": "ok",
+      "shown": 6,
+      "positions": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "missing": false,
+      "ns": 53330
+    },
+    {
+      "trial": 2,
+      "case": 22,
+      "count": 1,
+      "mode": "current",
+      "required": 4,
+      "status": "ok",
+      "shown": 1,
+      "positions": [
+        1
+      ],
+      "missing": true,
+      "ns": 48704
+    },
+    {
+      "trial": 2,
+      "case": 22,
+      "count": 3,
+      "mode": "current",
+      "required": 4,
+      "status": "ok",
+      "shown": 3,
+      "positions": [
+        1,
+        2,
+        3
+      ],
+      "missing": true,
+      "ns": 48942
+    },
+    {
+      "trial": 2,
+      "case": 22,
+      "count": 6,
+      "mode": "current",
+      "required": 4,
+      "status": "rejected",
+      "shown": 0,
+      "positions": [],
+      "missing": null,
+      "ns": 19172
+    },
+    {
+      "trial": 2,
+      "case": 22,
+      "count": 6,
+      "mode": "expanded",
+      "required": 4,
+      "status": "ok",
+      "shown": 6,
+      "positions": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "missing": false,
+      "ns": 65356
+    },
+    {
+      "trial": 2,
+      "case": 23,
+      "count": 1,
+      "mode": "current",
+      "required": 5,
+      "status": "ok",
+      "shown": 1,
+      "positions": [
+        1
+      ],
+      "missing": true,
+      "ns": 52559
+    },
+    {
+      "trial": 2,
+      "case": 23,
+      "count": 3,
+      "mode": "current",
+      "required": 5,
+      "status": "ok",
+      "shown": 3,
+      "positions": [
+        1,
+        2,
+        3
+      ],
+      "missing": true,
+      "ns": 126488
+    },
+    {
+      "trial": 2,
+      "case": 23,
+      "count": 6,
+      "mode": "current",
+      "required": 5,
+      "status": "rejected",
+      "shown": 0,
+      "positions": [],
+      "missing": null,
+      "ns": 16027
+    },
+    {
+      "trial": 2,
+      "case": 23,
+      "count": 6,
+      "mode": "expanded",
+      "required": 5,
+      "status": "ok",
+      "shown": 6,
+      "positions": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "missing": false,
+      "ns": 57175
+    },
+    {
+      "trial": 2,
+      "case": 24,
+      "count": 1,
+      "mode": "current",
+      "required": 6,
+      "status": "ok",
+      "shown": 1,
+      "positions": [
+        1
+      ],
+      "missing": true,
+      "ns": 57349
+    },
+    {
+      "trial": 2,
+      "case": 24,
+      "count": 3,
+      "mode": "current",
+      "required": 6,
+      "status": "ok",
+      "shown": 3,
+      "positions": [
+        1,
+        2,
+        3
+      ],
+      "missing": true,
+      "ns": 53348
+    },
+    {
+      "trial": 2,
+      "case": 24,
+      "count": 6,
+      "mode": "current",
+      "required": 6,
+      "status": "rejected",
+      "shown": 0,
+      "positions": [],
+      "missing": null,
+      "ns": 14659
+    },
+    {
+      "trial": 2,
+      "case": 24,
+      "count": 6,
+      "mode": "expanded",
+      "required": 6,
+      "status": "ok",
+      "shown": 6,
+      "positions": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "missing": false,
+      "ns": 63449
+    },
+    {
+      "trial": 2,
+      "case": 25,
+      "count": 1,
+      "mode": "current",
+      "required": 1,
+      "status": "ok",
+      "shown": 1,
+      "positions": [
+        1
+      ],
+      "missing": false,
+      "ns": 61661
+    },
+    {
+      "trial": 2,
+      "case": 25,
+      "count": 3,
+      "mode": "current",
+      "required": 1,
+      "status": "ok",
+      "shown": 3,
+      "positions": [
+        1,
+        2,
+        3
+      ],
+      "missing": false,
+      "ns": 56619
+    },
+    {
+      "trial": 2,
+      "case": 25,
+      "count": 6,
+      "mode": "current",
+      "required": 1,
+      "status": "rejected",
+      "shown": 0,
+      "positions": [],
+      "missing": null,
+      "ns": 13529
+    },
+    {
+      "trial": 2,
+      "case": 25,
+      "count": 6,
+      "mode": "expanded",
+      "required": 1,
+      "status": "ok",
+      "shown": 6,
+      "positions": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "missing": false,
+      "ns": 62865
+    },
+    {
+      "trial": 2,
+      "case": 26,
+      "count": 1,
+      "mode": "current",
+      "required": 2,
+      "status": "ok",
+      "shown": 1,
+      "positions": [
+        1
+      ],
+      "missing": true,
+      "ns": 83368
+    },
+    {
+      "trial": 2,
+      "case": 26,
+      "count": 3,
+      "mode": "current",
+      "required": 2,
+      "status": "ok",
+      "shown": 3,
+      "positions": [
+        1,
+        2,
+        3
+      ],
+      "missing": false,
+      "ns": 56104
+    },
+    {
+      "trial": 2,
+      "case": 26,
+      "count": 6,
+      "mode": "current",
+      "required": 2,
+      "status": "rejected",
+      "shown": 0,
+      "positions": [],
+      "missing": null,
+      "ns": 21415
+    },
+    {
+      "trial": 2,
+      "case": 26,
+      "count": 6,
+      "mode": "expanded",
+      "required": 2,
+      "status": "ok",
+      "shown": 6,
+      "positions": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "missing": false,
+      "ns": 83056
+    },
+    {
+      "trial": 2,
+      "case": 27,
+      "count": 1,
+      "mode": "current",
+      "required": 3,
+      "status": "ok",
+      "shown": 1,
+      "positions": [
+        1
+      ],
+      "missing": true,
+      "ns": 66801
+    },
+    {
+      "trial": 2,
+      "case": 27,
+      "count": 3,
+      "mode": "current",
+      "required": 3,
+      "status": "ok",
+      "shown": 3,
+      "positions": [
+        1,
+        2,
+        3
+      ],
+      "missing": false,
+      "ns": 64098
+    },
+    {
+      "trial": 2,
+      "case": 27,
+      "count": 6,
+      "mode": "current",
+      "required": 3,
+      "status": "rejected",
+      "shown": 0,
+      "positions": [],
+      "missing": null,
+      "ns": 17431
+    },
+    {
+      "trial": 2,
+      "case": 27,
+      "count": 6,
+      "mode": "expanded",
+      "required": 3,
+      "status": "ok",
+      "shown": 6,
+      "positions": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "missing": false,
+      "ns": 66378
+    },
+    {
+      "trial": 2,
+      "case": 28,
+      "count": 1,
+      "mode": "current",
+      "required": 4,
+      "status": "ok",
+      "shown": 1,
+      "positions": [
+        1
+      ],
+      "missing": true,
+      "ns": 64776
+    },
+    {
+      "trial": 2,
+      "case": 28,
+      "count": 3,
+      "mode": "current",
+      "required": 4,
+      "status": "ok",
+      "shown": 3,
+      "positions": [
+        1,
+        2,
+        3
+      ],
+      "missing": true,
+      "ns": 78197
+    },
+    {
+      "trial": 2,
+      "case": 28,
+      "count": 6,
+      "mode": "current",
+      "required": 4,
+      "status": "rejected",
+      "shown": 0,
+      "positions": [],
+      "missing": null,
+      "ns": 17134
+    },
+    {
+      "trial": 2,
+      "case": 28,
+      "count": 6,
+      "mode": "expanded",
+      "required": 4,
+      "status": "ok",
+      "shown": 6,
+      "positions": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "missing": false,
+      "ns": 66671
+    },
+    {
+      "trial": 2,
+      "case": 29,
+      "count": 1,
+      "mode": "current",
+      "required": 5,
+      "status": "ok",
+      "shown": 1,
+      "positions": [
+        1
+      ],
+      "missing": true,
+      "ns": 70824
+    },
+    {
+      "trial": 2,
+      "case": 29,
+      "count": 3,
+      "mode": "current",
+      "required": 5,
+      "status": "ok",
+      "shown": 3,
+      "positions": [
+        1,
+        2,
+        3
+      ],
+      "missing": true,
+      "ns": 65467
+    },
+    {
+      "trial": 2,
+      "case": 29,
+      "count": 6,
+      "mode": "current",
+      "required": 5,
+      "status": "rejected",
+      "shown": 0,
+      "positions": [],
+      "missing": null,
+      "ns": 16991
+    },
+    {
+      "trial": 2,
+      "case": 29,
+      "count": 6,
+      "mode": "expanded",
+      "required": 5,
+      "status": "ok",
+      "shown": 6,
+      "positions": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "missing": false,
+      "ns": 70903
+    },
+    {
+      "trial": 2,
+      "case": 30,
+      "count": 1,
+      "mode": "current",
+      "required": 6,
+      "status": "ok",
+      "shown": 1,
+      "positions": [
+        1
+      ],
+      "missing": true,
+      "ns": 166743
+    },
+    {
+      "trial": 2,
+      "case": 30,
+      "count": 3,
+      "mode": "current",
+      "required": 6,
+      "status": "ok",
+      "shown": 3,
+      "positions": [
+        1,
+        2,
+        3
+      ],
+      "missing": true,
+      "ns": 71690
+    },
+    {
+      "trial": 2,
+      "case": 30,
+      "count": 6,
+      "mode": "current",
+      "required": 6,
+      "status": "rejected",
+      "shown": 0,
+      "positions": [],
+      "missing": null,
+      "ns": 20237
+    },
+    {
+      "trial": 2,
+      "case": 30,
+      "count": 6,
+      "mode": "expanded",
+      "required": 6,
+      "status": "ok",
+      "shown": 6,
+      "positions": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "missing": false,
+      "ns": 66126
+    }
+  ]
+}

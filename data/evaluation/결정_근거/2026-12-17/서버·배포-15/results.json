@@ -1,0 +1,22 @@
+{
+  "commit": "ad2958df",
+  "classification": "판단만",
+  "json_files_inspected": 99,
+  "json_parse_errors": [],
+  "arrays_1024": [],
+  "inspected": [
+    "data/evaluation/**/*.json",
+    "data/fixtures/**/*.json",
+    "Docs/Step2/DB_스키마_설계서.md:1153-1169",
+    "db/seeds/README.md:35-41"
+  ],
+  "not_measured": [
+    "실제 문서 벡터의 정확 정렬과 HNSW 상위 5건 일치율",
+    "동일 문서·반 범위에서의 검색 시간"
+  ],
+  "summary": {
+    "real_document_vector_arrays_found": 0,
+    "past_result": "설계 문서의 가상 무작위 벡터는 실제 문서 정답률을 보장하지 않아요."
+  },
+  "model_calls": 0
+}

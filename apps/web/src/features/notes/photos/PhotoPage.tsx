@@ -7,12 +7,14 @@ import { useChildren, useNotes } from "@/api/notes";
 import { ScreenTop } from "@/components/ScreenTop";
 import { AiLine } from "@/components/AiNote";
 import { AddPhotoTile, InlineAction } from "../compose/ui";
+import { PhotoProcessing } from "@/components/PhotoProcessing";
 import { AuthPhoto } from "@/components/AuthPhoto";
 import { Dock, PrimaryButton, SubButton, BackRow } from "@/components/Dock";
 import { Icon } from "@/components/Icon";
 import { Sheet } from "@/components/Sheet";
 import { useToast } from "@/components/Toast";
 import { todayKST } from "@/domain/notes";
+import { uploadError } from "./uploadError";
 import { FaceSheet } from "../compose/FaceSheet";
 
 const MAX_FILES = 20;
@@ -92,7 +94,7 @@ export function PhotoPage() {
     }
     setMsg("");
     setTab("upload"); /* 아이 확인 탭에서 올려도 올리기 탭에서 정리되는 모습을 본다 */
-    upload.mutate(files, { onError: (e) => setMsg(e instanceof ApiError ? e.message : "사진을 올리지 못했어요. 다시 시도해 주세요.") });
+    upload.mutate(files, { onError: (e) => setMsg(uploadError(e)) });
   };
   const send = () => {
     if (busy.current || !chosen.length || !publishChecked) return;
@@ -117,8 +119,9 @@ export function PhotoPage() {
     return (
       <li key={p.id} className="relative">
         <button type="button" onClick={() => { if (selecting && selectable && eligible(p)) toggle(p.id); else { setView(p.id); setSize(null); } }} aria-label={`사진 크게 보기${who.length ? `, ${who.join(", ")}` : ""}`} className={`relative block aspect-square w-full overflow-hidden rounded-xl active:opacity-90 ${on ? "ring-[3px] ring-accent ring-inset" : ""} ${reviewPhotos.has(p.id) ? "outline outline-2 -outline-offset-2 outline-lav" : ""}`}>
-          <AuthPhoto photo={p} alt="" className={`size-full ${p.status === "blurry" ? "grayscale" : ""} ${!selectable || (selecting && !eligible(p)) ? "opacity-50" : ""}`} />
-          {p.status === "processing" && <span className="absolute inset-0 grid place-items-center bg-ink/45 text-caption font-bold text-card">정리 중</span>}
+          <AuthPhoto photo={p} alt="" className={`size-full ${p.status === "blurry" ? "grayscale" : ""} ${!selectable || (selecting && !eligible(p)) ? "opacity-50" : ""}`}>
+            {p.status === "processing" && <PhotoProcessing />}
+          </AuthPhoto>
           {(who.length > 0 || p.status === "blurry" || !selectable || reviewPhotos.has(p.id)) && (
             <span className={`absolute bottom-1 left-1 max-w-[calc(100%-8px)] truncate rounded-full px-1.5 py-0.5 text-caption font-bold text-card ${selectable && p.status !== "blurry" && reviewPhotos.has(p.id) ? "bg-lav" : "bg-ink/75"}`}>
               {!selectable ? "가정에 보냄" : p.status === "blurry" ? "흐림" : reviewPhotos.has(p.id) ? "확인 필요" : who.length > 2 ? `${who.slice(0, 2).join("·")} 외 ${who.length - 2}` : who.join("·")}

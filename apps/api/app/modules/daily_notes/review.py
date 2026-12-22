@@ -18,7 +18,6 @@ from app.core.schedule import KST, working_day
 from app.modules.cards import commands
 from app.modules.daily_notes.events import run_state
 from app.modules.documents import ports as documents
-from app.modules.documents import search
 from app.modules.documents.tools import MAX_QUERY
 from app.modules.orchestration import store
 from app.modules.orchestration.interfaces import CardDraft, Hold, HoldCode, Incident, RoleResult, WorkItem
@@ -108,10 +107,15 @@ def supplies_check(conn, scope, day, supplies):
         rows = [r for r in documents._chunks(conn, scope.org_id, scope, ["notice", "schedule"])
                 if (doc := documents.document_row(conn, scope.org_id, r["document_id"]))
                 and doc["visibility"] in ("parents", "all")]
-        ranked = search.rank(rows, query, day, len(rows))
+        ranked = documents.rank_chunks(rows, query, day, len(rows))
         selected = {r["chunk_id"] for r in ranked if r["score"] == ranked[0]["score"]}
         return [dict(r, id=r["chunk_id"]) for r in rows if r["chunk_id"] in selected]
     return teacher_supplies_check(day, supplies, lookup)
+
+
+# 준비물 문장에 흔히 붙는 부탁 말·흔한 명사는 같은 행사인지 가르는 데 쓰지 않아요.
+SUPPLY_COMMON = frozenset({"주세", "보내", "가져", "가져와", "챙겨", "챙겨와", "준비", "준비해", "넣어", "입혀", "신겨",
+                           "부탁", "이름", "행사", "활동", "준비물", "오늘", "내일"})
 
 
 def teacher_supplies_check(day, supplies, lookup):
@@ -127,14 +131,16 @@ def teacher_supplies_check(day, supplies, lookup):
         rows = lookup(query)
         checks = [event_check([dict(row, content=part)], " ".join(shared), day)
                   for row in rows for part in row["content"].splitlines()
-                  if (shared := [word for word in search.terms(query) if word in part])]
+                  if (shared := [word for word in documents.query_terms(query)
+                                 if word not in SUPPLY_COMMON and word in part])]
         facts = {key: [fact for check in checks for fact in check[key]] for key in ("facts", "conflicts")}
         given = event_check([dict(id=0, source="daily_note", note_date=day, content=line)], query, day)
         expected = {f["date"] for f in given["facts"]}
         actual = {f["date"] for f in facts["facts"]}
         if not actual and not facts["conflicts"]:
             continue
-        if facts["conflicts"] or given["conflicts"] or len(actual) != 1 or (expected and actual != expected):
+        # 날짜를 쓴 문장은 같은 행사 줄 중 그 날짜가 있으면 맞아요. 날짜가 없으면 행사 날짜가 하나여야 해요.
+        if facts["conflicts"] or given["conflicts"] or (not expected & actual if expected else len(actual) != 1):
             return Hold(HoldCode.DATE_CONFLICT, "준비물 행사 날짜와 요일을 확인해 주세요.",
                         tuple(r["id"] for r in rows))
     return None
